@@ -1,7 +1,7 @@
 // #143 KK5 · #144 KK2: "Seyahatime al" akışı — alt sayfa (`SeyahatimeAl`), aktarım ve dönüş. Gezi sayfası ile Kaydettiklerim'deki
 // gezi satırı aynı akışı kullanır; Kaydettiklerim yalnız slug bilir (`GeziAlYukleyici` detayı yükler). #193: "Yeni seyahat"
 // sihirbaza gitmez — seyahat ve plan tek işlemde açılır (KK2–KK3). Dönüş: plan → o seyahatin Plan sekmesi, eklenen ilk gün
-// seçili ve kısa bildirim (KK4 · KK7); yalnız mekanlar → seyahatin Gezi sayfası (KK9). Keşfet'e gidilmez.
+// seçili ve kısa bildirim (KK4 · KK7). Keşfet'e gidilmez. #408 KK6: "Yalnız mekanlar" yolu kalktı (tek durak satırın "+"sıyla).
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -28,10 +28,6 @@ type Props = {
   onKapat: () => void;
   /** Gezi sayfası kendini Program'la değiştirir; sekmeden açılınca Program üstüne itilir. */
   gecis?: 'replace' | 'push';
-  /** #193 KK11: satır fotoğrafı (sayfanın elindeki; yeni istek yok). */
-  foto?: (d: GeziDuragi) => string | null;
-  /** Bir seyahatin Gezi sayfasından açıldıysa o seyahat: aynı seyahate "Yalnız mekanlar" sonrası yalnız sayfa kapanır. */
-  acikSeyahatId?: string;
 };
 
 /** #118 KK4: hiçbir şey eklenmediyse sebep (ilk çözülemeyen mekan ya da "hepsi zaten listende"). */
@@ -44,7 +40,7 @@ function eklenmediSebebi(cozumsuzler: { ad: string; sebep: string }[]): EklemeDu
   return { metin: t('anasayfa.ekleHata'), tur: 'hata' };
 }
 
-export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', foto, acikSeyahatId }: Props) {
+export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace' }: Props) {
   const seyahatler = useSeyahatler();
   const hedefler = useMemo(() => hedefSeyahatler(seyahatler.data), [seyahatler.data]);
   const ilk = ilkHedefId !== undefined ? ilkHedefId : (varsayilanHedef(hedefler, gezi.sehirler?.ad)?.id ?? null);
@@ -58,11 +54,6 @@ export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', f
     if (gecis === 'replace') router.replace(hedef);
     else router.push(hedef);
   };
-  /** KK9: yalnız mekanlar → seyahatin Gezi sayfası ("Sıradaki adım" atanmamış mekanları gösterir). */
-  const geziSayfasina = (seyahatId: string) => {
-    onKapat();
-    if (seyahatId !== acikSeyahatId) git({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: seyahatId } });
-  };
 
   // Aktarım sonrası Plan, eklenen ilk gün seçili; saatler Plan açılınca yeniden hesaplanır.
   const al = async (seyahatId: string, plan: AktarmaPlani, secenek: AlSecenegi, ekGunler?: string[]) => {
@@ -74,7 +65,6 @@ export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', f
         setHata(eklenmediSebebi(sonuc.cozumsuzler));
         return;
       }
-      if (secenek === 'mekan') return geziSayfasina(seyahatId);
       onKapat();
       git({
         pathname: '/seyahat/[id]/(sekmeler)/program',
@@ -84,7 +74,7 @@ export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', f
       setHata(eklemeHatasi(e, 'gezi-al', () => void al(seyahatId, plan, secenek, ekGunler)));
     }
   };
-  // KK2–KK4 · KK10: yeni seyahat akışın içinde; bitince Plan (1. gün) ya da yalnız mekanlarda Gezi sayfası.
+  // KK2–KK4: yeni seyahat akışın içinde; bitince Plan (1. gün).
   const yeniSeyahat = async (istek: YeniSeyahatIstegi) => {
     setHata(null);
     try {
@@ -93,7 +83,6 @@ export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', f
         setHata(eklenmediSebebi(sonuc.cozumsuzler));
         return;
       }
-      if (istek.secim.tur === 'mekan') return geziSayfasina(sonuc.seyahatId);
       onKapat();
       git({
         pathname: '/seyahat/[id]/(sekmeler)/program',
@@ -103,7 +92,7 @@ export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', f
       setHata(eklemeHatasi(e, 'gezi-al-yeni', () => void yeniSeyahat(istek)));
     }
   };
-  return <SeyahatimeAl gezi={gezi} seyahatler={hedefler} ilkHedefId={ilk} kimlik={kimlik} foto={foto} onKapat={onKapat} onAl={al} onYeni={yeniSeyahat} hata={hata} yukleniyor={seyahatler.isLoading} />;
+  return <SeyahatimeAl gezi={gezi} seyahatler={hedefler} ilkHedefId={ilk} kimlik={kimlik} onKapat={onKapat} onAl={al} onYeni={yeniSeyahat} hata={hata} yukleniyor={seyahatler.isLoading} />;
 }
 
 /** #144 KK2: slug'dan gezi detayı ve durakların Google kimlikleri yüklenir, sonra aynı alt sayfa. */
@@ -113,7 +102,7 @@ export function GeziAlYukleyici({ slug, onKapat, ilkHedefId }: { slug: string; o
   // #172: yalnız Google kimlikleri gerekir — fotoğraf istenmez (places-light çağrılmaz).
   const canli = useIcerikCanli(duraklar, () => gezi.data?.sehirler?.ad ?? '', !!gezi.data, { foto: false });
   const kimlik = useCallback((d: GeziDuragi) => canli.data?.get(d.id)?.place_id ?? d.place_id ?? null, [canli.data]);
-  if (gezi.data) return <GeziAl gezi={gezi.data} kimlik={kimlik} ilkHedefId={ilkHedefId} onKapat={onKapat} gecis="push" acikSeyahatId={ilkHedefId} />;
+  if (gezi.data) return <GeziAl gezi={gezi.data} kimlik={kimlik} ilkHedefId={ilkHedefId} onKapat={onKapat} gecis="push" />;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onKapat}>
       <Pressable style={s.perde} onPress={onKapat} accessibilityLabel={t('genel.vazgec')}>
