@@ -3,7 +3,7 @@
 // yüklenir; prefetch reddederse geçilir. En fazla 1,5 sn beklenir. Seyahat layout'unda bir kez tetiklenir
 // (Keşfet / Program sekmesine girmeden), Harita yalnız sonucu bekler.
 import { useEffect, useState } from 'react';
-import { Image } from 'react-native';
+import { Image, Platform } from 'react-native';
 
 import { PIN_IKONLARI } from './pinIkonlari';
 
@@ -12,6 +12,12 @@ let hazir = false;
 let soz: Promise<void> | null = null;
 
 export function pinGorselleriniYukle(): Promise<void> {
+  // #657: web haritası (Harita.web.tsx) pin PNG'lerini kullanmaz; react-native-web'de `Image.resolveAssetSource` yok ve
+  // çağrısı seyahat ekranını hata sınırına düşürüyordu (katıldıktan sonra sohbet açılamıyordu).
+  if (!soz && Platform.OS === 'web') {
+    hazir = true;
+    soz = Promise.resolve();
+  }
   if (!soz) {
     const uriler = Object.values(PIN_IKONLARI)
       .map((k) => Image.resolveAssetSource(k)?.uri)

@@ -16,4 +16,22 @@ if (process.env.YONETIM !== '1') {
   ];
 }
 
+// #657 KK1: web davet girişinde (`WEB_GIRIS=davet`, scripts/web-derle.sh) supabase-js'in realtime ve storage modülleri ilk
+// açılış paketine girmez: supabase-js'in bu iki içe aktarması tembel karşılıklarına (src/lib/supabaseTembel) yönlenir; gerçek
+// modüller gerekince ayrı parça olarak iner. Değişken yokken (tam uygulama, native, eas-update) çözümleme aynı kalır.
+if (process.env.WEB_GIRIS === 'davet') {
+  const path = require('node:path');
+  const TEMBEL = {
+    '@supabase/realtime-js': path.resolve(__dirname, 'src/lib/supabaseTembel/realtime.ts'),
+    '@supabase/storage-js': path.resolve(__dirname, 'src/lib/supabaseTembel/storage.ts'),
+  };
+  const supabaseJs = /[\\/]node_modules[\\/]@supabase[\\/]supabase-js[\\/]/;
+  const onceki = config.resolver.resolveRequest;
+  config.resolver.resolveRequest = (context, moduleName, platform) => {
+    const hedef = TEMBEL[moduleName];
+    if (hedef && platform === 'web' && supabaseJs.test(context.originModulePath)) return { type: 'sourceFile', filePath: hedef };
+    return onceki ? onceki(context, moduleName, platform) : context.resolveRequest(context, moduleName, platform);
+  };
+}
+
 module.exports = config;
