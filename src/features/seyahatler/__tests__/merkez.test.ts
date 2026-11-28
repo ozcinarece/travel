@@ -37,6 +37,6 @@ describe('#318 inceleme 4: seyahat merkezi', () => {
   it('Tekrar kur: kaynağın merkezi boşsa seçim null döner (şehir Google kimliğinden yeniden seçilir)', () => {
     const satir = { city_place_id: 'c1', city_label: 'Bursa', country_code: 'TR', tz: 'Europe/Istanbul' };
     expect(tekrarSehri({ ...satir, lat: null, lng: null })).toBeNull();
-    expect(tekrarSehri({ ...satir, lat: 40.18, lng: 29.06 })).toEqual({ place_id: 'c1', ad: 'Bursa', ikincil: '', lat: 40.18, lng: 29.06, tz: 'Europe/Istanbul', country_code: 'TR' });
+    expect(tekrarSehri({ ...satir, lat: 40.18, lng: 29.06 })).toEqual({ place_id: 'c1', ad: 'Bursa', ikincil: '', lat: 40.18, lng: 29.06, tz: 'Europe/Istanbul', country_code: 'TR', google_fetched_at: null });
   });
 });
