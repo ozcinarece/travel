@@ -136,7 +136,7 @@ begin
     raise exception 'durağın günü seyahatte yok' using errcode = '22023';
   end if;
 
-  -- #663 KK3: durak damgasının aranacağı gezi; yoksa ya da geçersizse null (bütün geziler).
+  -- #663 KK3: durak damgasının önce aranacağı gezi; yoksa ya da geçersizse null (yalnız bütün geziler).
   if pg_input_is_valid(coalesce(p_seyahat ->> 'gezi_id', ''), 'uuid') then
     v_gezi := (p_seyahat ->> 'gezi_id')::uuid;
   end if;
@@ -172,8 +172,9 @@ begin
   end if;
 
   -- #205 KK7 · #663 KK3: koordinatın tazelik damgası gezi durağından taşınır. İstemcinin damgası (yoksa now()), now() ve aynı
-  -- Google kimlikli gezi durağının damgasının en küçüğü: elle çağrılan RPC koordinata yeniden 30 gün kazandıramaz. Durak osm/elle
-  -- ya da eşleşmiyorsa istemcinin damgası. Gelecek tarihli damga now()'a iner. 30 günü geçtiyse mekan koordinatsız yazılır
+  -- Google kimlikli gezi durağının damgasının en küçüğü: elle çağrılan RPC koordinata yeniden 30 gün kazandıramaz. Seçilen gezide
+  -- (`gezi_id`) eşleşen durak yoksa (gezi_id yok, geçersiz, var olmayan ya da başka bir gezinin) bütün gezilerin en küçük damgası:
+  -- coalesce(min(seçilen gezi), min(bütün geziler)). Hiçbir gezide durak osm/elle ya da eşleşmiyorsa istemcinin damgası. Gelecek tarihli damga now()'a iner. 30 günü geçtiyse mekan koordinatsız yazılır
   -- (#318: listede kalır, haritada pin olmaz); damga kalır.
   insert into public.places (trip_id, place_id, primary_type, lat, lng, google_fetched_at, default_minutes, added_by)
   select v_trip, m ->> 'place_id', nullif(m ->> 'primary_type', ''),
@@ -186,12 +187,17 @@ begin
     select least(
       coalesce(public.damga_oku(m ->> 'google_fetched_at'), now()),
       now(),
-      (select min(coalesce(d.google_fetched_at, g.created_at))
-        from public.gezi_duraklari d
-        join public.gezi_gunleri gg on gg.id = d.gezi_gun_id
-        join public.geziler g on g.id = gg.gezi_id
-        where d.place_id = m ->> 'place_id' and d.konum_kaynagi = 'google_30g'
-          and (v_gezi is null or g.id = v_gezi))) as damga
+      coalesce(
+        (select min(coalesce(d.google_fetched_at, g.created_at))
+          from public.gezi_duraklari d
+          join public.gezi_gunleri gg on gg.id = d.gezi_gun_id
+          join public.geziler g on g.id = gg.gezi_id
+          where d.place_id = m ->> 'place_id' and d.konum_kaynagi = 'google_30g' and g.id = v_gezi),
+        (select min(coalesce(d.google_fetched_at, g.created_at))
+          from public.gezi_duraklari d
+          join public.gezi_gunleri gg on gg.id = d.gezi_gun_id
+          join public.geziler g on g.id = gg.gezi_id
+          where d.place_id = m ->> 'place_id' and d.konum_kaynagi = 'google_30g'))) as damga
   ) k
   on conflict (trip_id, place_id) do nothing;
 

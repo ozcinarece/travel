@@ -4071,6 +4071,21 @@ begin
   assert (select lat is null and google_fetched_at < now() - interval '30 days' from public.places where trip_id = v and place_id = 'ChIJ_663_ortak'),
     '#663 KK3: gezi_id yoksa bütün gezilerin en eski damgası (güvenli taraf)';
   delete from public.trips where id = v;
+  -- Geçerli biçimde ama eşleşmeyen gezi_id: seçilen gezide durak yoksa bütün gezilerin en eski damgasına düşülür; istemcinin now()'ı
+  -- kazanmaz. (a) var olmayan bir gezinin rasgele uuid'si.
+  v := public.geziden_seyahat_ac(
+    '{"gezi_id": "6630dead-beef-4000-8000-00000000abcd", "name": "Damga 663", "city_place_id": "ChIJ_663_sehir", "city_label": "Damga Şehri 663", "lat": 41.5, "lng": 29.5, "tz": "Europe/Istanbul"}', 1,
+    jsonb_build_array(jsonb_build_object('place_id', 'ChIJ_663_durak_eski', 'lat', 41.51, 'lng', 29.51, 'google_fetched_at', now(), 'dk', 45)), '[]');
+  assert (select lat is null and google_fetched_at < now() - interval '30 days' from public.places where trip_id = v and place_id = 'ChIJ_663_durak_eski'),
+    '#663 KK3: rasgele gezi_id ile damga eski kalır, koordinat boş';
+  delete from public.trips where id = v;
+  -- (b) var olan ama bu place_id'yi taşımayan başka bir gezinin id'si (durak yalnız "Damga gezisi 663"te, 31 günlük).
+  v := public.geziden_seyahat_ac(
+    '{"gezi_id": "66300000-0000-4000-8000-000000000051", "name": "Damga 663", "city_place_id": "ChIJ_663_sehir", "city_label": "Damga Şehri 663", "lat": 41.5, "lng": 29.5, "tz": "Europe/Istanbul"}', 1,
+    jsonb_build_array(jsonb_build_object('place_id', 'ChIJ_663_durak_eski', 'lat', 41.51, 'lng', 29.51, 'google_fetched_at', now(), 'dk', 45)), '[]');
+  assert (select lat is null and google_fetched_at < now() - interval '30 days' from public.places where trip_id = v and place_id = 'ChIJ_663_durak_eski'),
+    '#663 KK3: başka gezinin id''siyle damga eski kalır, koordinat boş';
+  delete from public.trips where id = v;
 end $$;
 
 -- KK4 · KK5: "Tekrar kur" (istemci, `tekrarSehri` + `sehirKonumu`) yeni seyahati kaynağın şehir damgasıyla yazar; burada yalnız
