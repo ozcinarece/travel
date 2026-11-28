@@ -25,6 +25,11 @@ jobs:
         run: npm test -- --ci
       - name: Betik testleri (migration bekçisi)
         run: node --test scripts/*.test.mjs
+      # #656 KK2: web font alt kümeleri TTF'lerden üretilmiş halle ve tr.json kapsamıyla aynı (sürümler betikteki gibi sabit).
+      - name: Font alt kümesi denetimi
+        run: |
+          python3 -m pip install --quiet --break-system-packages fonttools==4.67.0 brotli==1.2.1
+          python3 scripts/font-altkume.py --denetle
 
   # #106 KK1: yönetim paneli mobil pakete girmez — android paketinde (yonetim) rotası ya da panel kodu olmamalı.
   mobil-paket:
@@ -96,5 +101,8 @@ jobs:
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # #656 KK1: canlıda sürüm = dosya önekinden, schema_migrations.version birincil anahtar; run.sh bunu yakalamaz.
+      - name: Migration sürümleri benzersiz
+        run: node scripts/migration-surum.mjs
       - name: Migration + RLS testleri
         run: bash supabase/tests/run.sh
