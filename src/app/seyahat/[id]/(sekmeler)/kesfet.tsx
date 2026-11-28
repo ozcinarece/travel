@@ -555,6 +555,8 @@ function Kesfet({
       // #599 KK5: bugünün sırası var ama o gün `days`'te yok (hap görünmez): yer yalnız listeye girer, bunu söyleyen bildirim.
       else if (h.hedefNo !== null && ekranAcik.current) kisaBildirim(t('kesfet.listeneEklendi', { ad: y.ad }), h.bant);
     } catch (e) {
+      // #645 KK2: ekleme sürerken seyahat değiştiyse (ekran kapandı) eski eklemenin hatası yeni seyahatte gösterilmez.
+      if (!ekranAcik.current) return;
       setHata(listede ? t('kesfet.guneEklenemedi') : agHatasi(e) ? t('geziSayfasi.cevrimdisi.baglantiYok') : t('kesfet.ekleHata'));
     }
   };
@@ -573,7 +575,8 @@ function Kesfet({
       if (!hedef || h.durakListesi.some((d) => d.day_id === hedef.id && d.place_ref === m.id)) return;
       await guneAta(m, ad, { ...h, hedef }, false);
     } catch {
-      setHata(t('kesfet.guneEklenemedi'));
+      // #645 KK2: seyahat değiştiyse hata yeni seyahatte gösterilmez.
+      if (ekranAcik.current) setHata(t('kesfet.guneEklenemedi'));
     } finally {
       setAtanan(null);
     }
