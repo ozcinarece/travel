@@ -41,7 +41,11 @@ export function durakAlDugmesi(plan: AktarmaPlani, ozet: Pick<AktarmaOzeti, 'yen
 export function goreceklerSatiri(uyeler: Pick<UyeOzet, 'user_id' | 'display_name'>[], benId: string | null): { metin: string; yuzler: string[] } | null {
   const digerleri = uyeler.filter((u) => u.user_id !== benId);
   if (digerleri.length === 0) return null;
-  const adlar = digerleri.map((u, i) => u.display_name?.trim() || t(i === 0 ? 'seyahatV7.adsiz' : 'seyahatV7.adsizKucuk'));
+  // Adsız üyeler sonda tek parça: "bir arkadaşın", birden çoksa sayıyla ("Ayşe ve 2 arkadaşın", "2 arkadaşın").
+  const adlar = digerleri.map((u) => u.display_name?.trim()).filter((ad): ad is string => !!ad);
+  const adsiz = digerleri.length - adlar.length;
+  if (adsiz === 1) adlar.push(t(adlar.length ? 'seyahatV7.adsizKucuk' : 'seyahatV7.adsiz'));
+  else if (adsiz > 1) adlar.push(t('gezi.v6.arkadasSayisi', { n: adsiz }));
   const kisiler = birlestir(adlar);
   const yuzler = digerleri
     .map((u) => u.display_name?.trim())

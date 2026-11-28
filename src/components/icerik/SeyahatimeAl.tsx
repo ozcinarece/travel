@@ -48,13 +48,13 @@ import type { GeziDetay, GeziDuragi, SehirSecimi, SeyahatOzet } from '@/lib/tipl
 import { yerelTarih } from '@/lib/zaman';
 import { anaV5, baslikStili, hazirGeziV6, renk, yazi } from '@/theme';
 
-export type AlSecenegi = 'tum' | 'gunler' | 'mekan';
+export type AlSecenegi = 'tum' | 'gunler';
 export type YeniSeyahatIstegi = {
   sehir: SehirSecimi;
   gunSayisi: number;
   /** null → "Tarih sonra". */
   baslangic: string | null;
-  secim: { tur: 'plan' } | { tur: 'mekan'; duraklar: GeziDuragi[] };
+  secim: { tur: 'plan' };
 };
 
 /** Yeni seyahat formu (seyahat seçici açılıp kapanınca korunur). */
@@ -67,8 +67,6 @@ type Props = {
   ilkHedefId: string | null;
   /** Durağın çözülmüş place_id'si (mükerrer hesabı). */
   kimlik: (d: GeziDuragi) => string | null;
-  /** #193 KK11: satır fotoğrafı yalnız elde olandan — yeni istek yok. #408'den beri çekmecede satır fotoğrafı yok. */
-  foto?: (d: GeziDuragi) => string | null;
   onKapat: () => void;
   /** Mevcut seyahate; `ekGunler`: sona eklenecek sanal günler (KK5). */
   onAl: (seyahatId: string, plan: AktarmaPlani, secenek: AlSecenegi, ekGunler?: string[]) => Promise<void>;
@@ -231,7 +229,7 @@ function HedefGunleri({ gezi, seyahatId, kimlik, onAl, hata }: { gezi: GeziDetay
     kilit.current = true;
     setMesgul(true);
     try {
-      await onAl(seyahatId, plan, aktarmaSecenegi(gezi, secim), eklenecekGunler(plan, sira));
+      await onAl(seyahatId, plan, aktarmaSecenegi(gezi, secim) === 'tum' ? 'tum' : 'gunler', eklenecekGunler(plan, sira));
     } finally {
       kilit.current = false;
       setMesgul(false);

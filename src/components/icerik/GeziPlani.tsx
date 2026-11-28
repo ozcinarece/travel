@@ -56,6 +56,10 @@ function GunBolumu({ gun, ilk, canli, listede, mesgulId, onDurakEkle, eklePasif,
       {gun.gezi_duraklari.map((d, i) => {
         const c = canli?.get(d.id);
         const dk = i > 0 ? ozet.bacakDk[i - 1] : undefined;
+        const meta = `${kategoriEtiketi(d.kategori)} · ${sureMetni(d.sure_dk)}`;
+        const icinde = listede(d);
+        const mesgul = mesgulId === d.id;
+        const eylemVar = !!c?.place_id && !mesgul && !eklePasif;
         return (
           <View key={d.id}>
             {i > 0 ? (
@@ -65,8 +69,20 @@ function GunBolumu({ gun, ilk, canli, listede, mesgulId, onDurakEkle, eklePasif,
                 <Text style={s.bacakMetin}>{dk === null ? t('gezi.yolBilinmiyor') : t(ozet.bacakMod[i - 1] === 'DRIVE' ? 'gezi.arac' : 'gezi.yuruyus', { n: dk ?? 0 })}</Text>
               </View>
             ) : null}
-            {/* #172 KK7: satır DB'den çizilir; panel için yalnız Google kimliği gerekir. */}
-            <Pressable accessibilityRole="button" disabled={!onDurak || !c?.place_id} onPress={() => onDurak?.(d)} style={({ pressed }) => [s.satir, pressed && { opacity: 0.85 }]}>
+            {/* #172 KK7: satır DB'den çizilir; panel için yalnız Google kimliği gerekir. #443 (YerSatiri gibi): iOS'ta satırın
+                içindeki "+" ayrı odak almaz; ekle / çıkar satırın erişilebilirlik eylemi. Kimlik yoksa satır yine dokunulur, eylem yok. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${d.ad}, ${meta}`}
+              accessibilityState={{ selected: icinde, busy: mesgul }}
+              accessibilityHint={eklePasif ? t('ekleme.baglantiYokIpucu') : undefined}
+              accessibilityActions={eylemVar ? [{ name: 'ekle', label: icinde ? t('ilOneri.eylemCikar') : t('ilOneri.eylemEkle') }] : undefined}
+              onAccessibilityAction={(e) => {
+                if (eylemVar && e.nativeEvent.actionName === 'ekle') onDurakEkle(d);
+              }}
+              disabled={!onDurak}
+              onPress={() => onDurak?.(d)}
+              style={({ pressed }) => [s.satir, pressed && { opacity: 0.85 }]}>
               <View style={[s.numara, { backgroundColor: rengi }]}>
                 <Text style={s.numaraMetin}>{i + 1}</Text>
               </View>
@@ -76,11 +92,11 @@ function GunBolumu({ gun, ilk, canli, listede, mesgulId, onDurakEkle, eklePasif,
                   {d.ad}
                 </Text>
                 <Text style={s.meta} numberOfLines={1}>
-                  {`${kategoriEtiketi(d.kategori)} · ${sureMetni(d.sure_dk)}`}
+                  {meta}
                 </Text>
               </View>
               <View style={s.dugmeAlani}>
-                <InceEkle listede={listede(d)} mesgul={mesgulId === d.id} pasif={eklePasif} ipucu={eklePasif ? t('ekleme.baglantiYokIpucu') : undefined} onPress={() => onDurakEkle(d)} />
+                <InceEkle listede={icinde} mesgul={mesgul} pasif={eklePasif} ipucu={eklePasif ? t('ekleme.baglantiYokIpucu') : undefined} onPress={() => onDurakEkle(d)} />
               </View>
             </Pressable>
           </View>

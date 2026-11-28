@@ -3,12 +3,13 @@
 // nokta (docs/05 §2 "Diğer gün durağı"; rotaları çizilmez, §3). Renkler #310'un yeni gün renkleri (`yeniGunRengi`). Üstte
 // 40 px beyaz daireler: solda geri, sağda paylaş ve ♥. Altında gün düğmeleri (34 px hap; seçili Lacivert zemin, beyaz yazı,
 // gün renginde 8 px nokta). Harita dokunuşa kapalı (sayfa kaydırması haritada takılmasın; Seyahat v7'deki gibi).
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { Harita } from '@/components/harita/Harita';
-import type { HaritaCizgisi } from '@/components/harita/tipler';
+import type { HaritaCizgisi, HaritaSigdirma } from '@/components/harita/tipler';
 import { useKayitli } from '@/components/icerik/Kalp';
 import { BolumSiniri } from '@/components/ui/BolumSiniri';
 import { Ikon } from '@/components/ui/Ikon';
@@ -27,18 +28,21 @@ type Props = {
   onPaylas: () => void;
 };
 
-export function HazirGeziHaritasi({ gezi, gunSira, onGunSira, onGeri, onPaylas }: Props) {
+/** Gezi ve seçili gün değişmedikçe yeniden çizilmez; kadraj (`sigdir`) yeni nesne olmadıkça harita yeniden kadrajlanmaz. */
+export const HazirGeziHaritasi = memo(function HazirGeziHaritasi({ gezi, gunSira, onGunSira, onGeri, onPaylas }: Props) {
   const ust = useSafeAreaInsets().top;
   const gun = gezi.gezi_gunleri[gunSira] ?? gezi.gezi_gunleri[0];
   const { rotalar } = useGeziRotasi(gun);
   const pinler = useMemo(() => hazirGeziPinleri(gezi, gunSira), [gezi, gunSira]);
   const cizgiler = useMemo<HaritaCizgisi[]>(() => (gun ? geziGunCizgileri(gun.gezi_duraklari, gun.sira, rotalar, yeniGunRengi(gun.sira)) : []), [gun, rotalar]);
   // Kadraj seçili günün durakları; konumlu durağı yoksa bütün gezi.
-  const seciliNoktalar = pinler.filter((p) => p.etiket).map((p) => p.konum);
-  const noktalar = seciliNoktalar.length > 0 ? seciliNoktalar : pinler.map((p) => p.konum);
-  const merkez = noktalar[0] ?? { lat: 39.78, lng: 30.52 };
+  const noktalar = useMemo(() => {
+    const secili = pinler.filter((p) => p.etiket).map((p) => p.konum);
+    return secili.length > 0 ? secili : pinler.map((p) => p.konum);
+  }, [pinler]);
   const dugmeUst = Math.max(ust, 12) + 8;
   const cipUst = dugmeUst + 40 + 16;
+  const sigdir = useMemo<HaritaSigdirma>(() => ({ noktalar, ust: cipUst + 34 + 16, alt: 24 }), [noktalar, cipUst]);
   return (
     <View style={s.harita} testID="hazir-gezi-harita">
       {noktalar.length > 0 ? (
@@ -46,7 +50,7 @@ export function HazirGeziHaritasi({ gezi, gunSira, onGunSira, onGeri, onPaylas }
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <BolumSiniri ad="gezi-harita" sifirla={gun?.id}>
             <View style={StyleSheet.absoluteFill} pointerEvents="none">
-              <Harita merkez={merkez} zoom={13} pinler={pinler} cizgiler={cizgiler} sigdir={{ noktalar, ust: cipUst + 34 + 16, alt: 24 }} />
+              <Harita merkez={noktalar[0]} zoom={13} pinler={pinler} cizgiler={cizgiler} sigdir={sigdir} />
             </View>
           </BolumSiniri>
         </View>
@@ -83,7 +87,10 @@ export function HazirGeziHaritasi({ gezi, gunSira, onGunSira, onGeri, onPaylas }
       ) : null}
     </View>
   );
-}
+});
+
+/** Pano (`Sayfa_v6_HazirGezi_Harita`) ♥ yolu (`Ikon` `kalpV7` ile aynı); kayıtlıda aynı yol dolu. */
+const KALP_V7 = 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z';
 
 /**
  * ♥ (kanvas: harita üstünde 40 px beyaz dairede 18 px; kaydırınca 36 px alanda 20 px, dairesiz). Boş: Lacivert 2,2 çizgi;
@@ -94,7 +101,9 @@ export function KalpDugmesi({ geziId, boyut, stil }: { geziId: string; boyut: nu
   const kaydet = useKaydet();
   return (
     <Pressable accessibilityRole="togglebutton" accessibilityLabel={t('gezi.kaydet')} accessibilityState={{ checked: kayitli }} onPress={() => kaydet.mutate({ tur: 'gezi', hedef_id: geziId, kayitli })} style={stil} hitSlop={4}>
-      <Ikon ad={kayitli ? 'kalpDolu' : 'kalp'} boyut={boyut} renk={kayitli ? renk.vurgu : renk.metin} kalinlik={2.2} />
+      <Svg width={boyut} height={boyut} viewBox="0 0 24 24" fill="none" testID={kayitli ? 'kalp-dolu' : 'kalp-bos'}>
+        <Path d={KALP_V7} stroke={kayitli ? renk.vurgu : renk.metin} fill={kayitli ? renk.vurgu : 'none'} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
     </Pressable>
   );
 }

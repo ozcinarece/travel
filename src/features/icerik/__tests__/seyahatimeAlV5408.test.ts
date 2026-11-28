@@ -82,6 +82,11 @@ describe('#408 KK6 çekmece metinleri', () => {
     expect(goreceklerSatiri([...uyeler, { user_id: 'o', display_name: 'Okan' }], 'ben')).toEqual({ metin: 'Ayşe, Mert ve Okan da görecek', yuzler: ['A', 'M'] });
     expect(goreceklerSatiri([{ user_id: 'ben', display_name: 'Ece' }, { user_id: 'x', display_name: ' ' }], 'ben')).toEqual({ metin: 'Bir arkadaşın da görecek', yuzler: [] });
     expect(goreceklerSatiri([{ user_id: 'ben', display_name: 'Ece' }], 'ben')).toBeNull();
+    // Adsızlar sonda, birden çoksa sayıyla.
+    const adsiz = [{ user_id: 'x', display_name: '' }, { user_id: 'y', display_name: ' ' }];
+    expect(goreceklerSatiri([{ user_id: 'ben', display_name: 'Ece' }, ...adsiz], 'ben')?.metin).toBe('2 arkadaşın da görecek');
+    expect(goreceklerSatiri([{ user_id: 'x', display_name: '' }, { user_id: 'a', display_name: 'Ayşe' }, { user_id: 'y', display_name: '' }], 'ben')?.metin).toBe('Ayşe ve 2 arkadaşın da görecek');
+    expect(goreceklerSatiri([{ user_id: 'x', display_name: '' }, { user_id: 'a', display_name: 'Ayşe' }], 'ben')?.metin).toBe('Ayşe ve bir arkadaşın da görecek');
   });
   it('zaten listende: yalnız seçili günlerden', () => {
     const gezi = { gezi_gunleri: [{ id: 'g1' }, { id: 'g2' }] } as unknown as GeziDetay;

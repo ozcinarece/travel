@@ -10,6 +10,7 @@ import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { MdYazi } from '@/components/icerik/MdYazi';
 import { GeziAl } from '@/components/icerik/GeziAl';
 import { AmacKapagi } from '@/components/ortak/AmacKapagi';
+import { KapakAtfi } from '@/components/icerik/KapakAtfi';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
 import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { BolumSiniri } from '@/components/ui/BolumSiniri';
@@ -107,6 +108,13 @@ export default function GeziEkrani() {
   useEffect(() => {
     if (gezi.data) olayYaz('gezi_goruntulendi', gezi.data.id, { slug });
   }, [gezi.data, slug]);
+  // #408: haritaya giden geri çağrılar sabit (harita `memo`; yeniden çizilip kadrajlanmasın).
+  const geri = useCallback(() => router.back(), []);
+  const paylas = useCallback(() => {
+    const g = gezi.data;
+    if (!g) return;
+    Share.share({ message: t('gezi.paylasMetin', { baslik: g.baslik, link: davetLinki(`gezi/${g.slug}`).replace('/r/gezi/', '/gezi/') }) }).catch(() => {});
+  }, [gezi.data]);
 
   if (gezi.isPending) {
     return (
@@ -134,14 +142,14 @@ export default function GeziEkrani() {
   const yaziVar = !!g.yazi_md?.trim();
   const aktifSekme: Sekme = yaziVar ? sekme : 'plan';
   // #408 KK2: kapak yalnız kendi kapağımız (gezi, yoksa şehir); yoksa amacın kapağı. Google fotoğrafı kapağa gerilmez (#390).
-  const kapakUri = kapakVeAtif([g, g.sehirler ?? {}]).uri;
+  // #345 KK4: kapağın atfı (Commons / Tripmate) kapağın geldiği satırdan; başlık bloğunun altında gösterilir.
+  const { uri: kapakUri, atif: kapakAtif } = kapakVeAtif([g, g.sehirler ?? {}]);
   const ton = kapakTonu(g.amaclar, null);
   const gunDuraklari = g.gezi_gunleri.map((x) => x.gezi_duraklari.length);
   const altSatir = kartAltSatiri({ ...g, gunDuraklari });
   const kisaOzet = t('gezi.v6.ozet', { gun: gunDuraklari.length || g.gun_sayisi, durak: gunDuraklari.length ? gunDuraklari.reduce((a, b) => a + b, 0) : g.mekan_sayisi });
   const tarih = parcala(g.created_at.slice(0, 10));
   const alinmaSayisi = alinma.data ?? 0;
-  const paylas = () => Share.share({ message: t('gezi.paylasMetin', { baslik: g.baslik, link: davetLinki(`gezi/${g.slug}`).replace('/r/gezi/', '/gezi/') }) }).catch(() => {});
   // KK4: sekmeler sabit satırın (52 px) altına gelince harita gitmiştir; sabit satır ve sekmeler üstte kalır.
   const yapismaY = sekmeY - kenar.top - USTSATIR;
 
@@ -249,7 +257,7 @@ export default function GeziEkrani() {
           if (yeni !== yapisik) setYapisik(yeni);
         }}>
         {/* KK1: üstte harita; hata verirse yalnız harita kutusu kart olur (#199 KK3), düğmeler çalışır. */}
-        <HazirGeziHaritasi gezi={g} gunSira={gunSira} onGunSira={setGunSira} onGeri={() => router.back()} onPaylas={paylas} />
+        <HazirGeziHaritasi gezi={g} gunSira={gunSira} onGunSira={setGunSira} onGeri={geri} onPaylas={paylas} />
         {/* KK2: 64 px kare kapak, ad ve iki gri satır (özet; "N gün · N durak · Tripmate rehberi"). */}
         <View style={s.baslikSatiri}>
           {kucukKapak(64, 12)}
@@ -258,7 +266,7 @@ export default function GeziEkrani() {
               {g.baslik}
             </Text>
             {g.ozet ? (
-              <Text style={s.gri} numberOfLines={2}>
+              <Text style={s.gri} numberOfLines={1}>
                 {g.ozet}
               </Text>
             ) : null}
@@ -267,6 +275,8 @@ export default function GeziEkrani() {
             </Text>
           </View>
         </View>
+        {/* #345 KK4: kapak atfı (mevcut kutu stili); 64 px kapağa sığmadığı için başlık bloğunun altında. */}
+        {kapakUri && kapakAtif ? <KapakAtfi atif={kapakAtif} stil={s.atif} /> : null}
         {/* KK3 · KK4: sekmelerin yeri (yazı yoksa sekme yok; yapışma yine buradan ölçülür). */}
         <View onLayout={(e) => setSekmeY(e.nativeEvent.layout.y)}>{sekmeler}</View>
         {aktifSekme === 'plan' ? (
@@ -308,8 +318,8 @@ export default function GeziEkrani() {
       {/* KK4 (kanvas `Sayfa_v5_HazirGezi_Kayik`): kaydırınca üstte sabit satır ve altında sabit sekmeler. */}
       {yapisik ? (
         <View style={[s.yapisik, { paddingTop: kenar.top }]} testID="gezi-yapisik">
-          <View style={s.kisaSatir}>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('genel.geri')} onPress={() => router.back()} style={s.kisaDugme} hitSlop={4}>
+          <View style={[s.kisaSatir, !sekmeler && s.kisaSatirCizgi]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('genel.geri')} onPress={geri} style={s.kisaDugme} hitSlop={4}>
               <Ikon ad="geri" boyut={20} renk={renk.metin} kalinlik={2.2} />
             </Pressable>
             {kucukKapak(36, 9)}
@@ -352,7 +362,7 @@ export default function GeziEkrani() {
 
       {alAcik ? (
         <BolumSiniri ad="gezi-al" yedek={() => <AlHatasi onKapat={() => setAlAcik(false)} />}>
-          <GeziAl gezi={g} kimlik={kimlik} foto={(d) => canli.data?.get(d.id)?.foto_uri ?? null} ilkHedefId={hedef?.id ?? null} onKapat={() => setAlAcik(false)} />
+          <GeziAl gezi={g} kimlik={kimlik} ilkHedefId={hedef?.id ?? null} onKapat={() => setAlAcik(false)} />
         </BolumSiniri>
       ) : null}
       <SecimMenusu
@@ -449,7 +459,7 @@ function Sekmeler({ deger, onDeger }: { deger: Sekme; onDeger: (s: Sekme) => voi
       {(['plan', 'yazi'] as const).map((k) => {
         const secili = deger === k;
         return (
-          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: secili }} onPress={() => onDeger(k)} style={[s.sekme, secili && s.sekmeSecili]} hitSlop={{ left: 8, right: 8 }}>
+          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: secili }} onPress={() => onDeger(k)} style={[s.sekme, secili && s.sekmeSecili]} hitSlop={{ left: 8, right: 8, top: 1, bottom: 1 }}>
             <Text style={[s.sekmeMetin, secili && s.sekmeMetinSecili]}>{k === 'plan' ? t('gezi.sekmePlan') : t('gezi.sekmeYazi')}</Text>
           </Pressable>
         );
@@ -474,6 +484,9 @@ const s = StyleSheet.create({
   sekmeMetinSecili: { fontFamily: yazi.kalin, color: renk.metin },
   yapisik: { position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: renk.zemin },
   kisaSatir: { height: USTSATIR, paddingLeft: 8, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // Sekme yokken (yazısız gezi) satırın altında ayraç.
+  kisaSatirCizgi: { borderBottomWidth: 1, borderBottomColor: anaV5.cizgi },
+  atif: { position: 'relative', right: 0, bottom: 0, alignSelf: 'flex-start', marginLeft: 16, marginBottom: 10 },
   kisaDugme: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   kisaMetin: { flex: 1, minWidth: 0 },
   kisaAd: { fontFamily: yazi.ekstra, fontSize: 16, color: renk.metin },

@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import fs from 'fs';
 import path from 'path';
-import { Linking, ScrollView } from 'react-native';
+import { Linking, ScrollView, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { GeziDetay } from '@/lib/tipler';
@@ -505,6 +505,50 @@ describe('#408 hazır gezi v6 (kanvas Sayfa_v6_HazirGezi_Harita · Sayfa_v5_Hazi
     expect(within(ust).getByRole('tab', { name: 'Plan' })).toBeTruthy();
     fireEvent.scroll(sayfa, { nativeEvent: { contentOffset: { x: 0, y: 0 } } });
     await waitFor(() => expect(screen.queryByTestId('gezi-yapisik')).toBeNull());
+  });
+
+  it('inceleme 1: kendi kapağın atfı (Commons) başlık bloğunun altında mevcut kutuyla; kapaksızda atıf yok', async () => {
+    const g = mockDurum.geziler[SLUG];
+    mockDurum.geziler[SLUG] = { ...g, kapak_url: 'https://upload.wikimedia.org/k.jpg', kapak_atif: { yazar: 'Zeynep K.', lisans: 'CC BY-SA 4.0' } } as GeziDetay;
+    const r1 = ac(SLUG);
+    await screen.findByText(g.baslik);
+    expect(screen.getByLabelText('Fotoğraf: Zeynep K., lisans CC BY-SA 4.0')).toBeTruthy();
+    r1.unmount();
+    mockDurum.geziler[SLUG] = { ...g, kapak_url: null, kapak_atif: { yazar: 'Zeynep K.' } } as GeziDetay;
+    ac(SLUG);
+    await screen.findByText(g.baslik);
+    expect(screen.queryByLabelText(/Zeynep K\./)).toBeNull();
+  });
+
+  it('inceleme 2: durak satırı adı ve "tür · süre" ile okunur; ekle / çıkar satırın erişilebilirlik eylemi; kimlik yoksa eylem yok ama satır açık', async () => {
+    const g = geziKur('erisim-gezi', {
+      gezi: { baslik: 'Erişim gezi', yazi_md: '' },
+      gunler: [{ baslik: 'Gün', duraklar: [{ place_id: 'ChIJkaleTest01', ad: 'Kale', sure_dk: 45 }, { place_id: null, ad: 'Çarşı', sure_dk: 30 }] }],
+    });
+    mockDurum.geziler = { 'erisim-gezi': g };
+    ac('erisim-gezi');
+    await screen.findByText('Erişim gezi');
+    const kale = await screen.findByRole('button', { name: /^Kale, / });
+    await waitFor(() => expect(kale.props.accessibilityActions).toEqual([{ name: 'ekle', label: 'Listeye ekle' }]));
+    const carsi = screen.getByRole('button', { name: /^Çarşı, / });
+    expect(carsi.props.accessibilityActions).toBeUndefined();
+    expect(carsi.props.accessibilityState?.disabled).toBeFalsy();
+  });
+
+  it('inceleme 3 · 6: ♥ panonun yolu; yazısız gezide sabit satırın altında ayraç', async () => {
+    const tek = geziKur('yazisiz', { gezi: { baslik: 'Yazısız', yazi_md: '' }, gunler: [{ baslik: 'Gün', duraklar: [{ place_id: 'ChIJkaleTest01', ad: 'Kale', sure_dk: 45 }] }] });
+    mockDurum.geziler = { yazisiz: tek };
+    ac('yazisiz');
+    await screen.findByText('Yazısız');
+    const yollar = screen.UNSAFE_getAllByType(Path).map((x) => x.props.d);
+    expect(yollar).toContain('M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z');
+    // Sekmelerin (burada boş) yer tutucusu: stilsiz, onLayout'lu görünüm.
+    const marker = screen.UNSAFE_root.findAll((n) => typeof (n.props as { onLayout?: unknown }).onLayout === 'function' && (n.type as unknown) === 'View' && !(n.props as { style?: unknown }).style);
+    fireEvent(marker[0], 'layout', { nativeEvent: { layout: { x: 0, y: 420, width: 390, height: 0 } } });
+    fireEvent.scroll(screen.UNSAFE_getAllByType(ScrollView)[0], { nativeEvent: { contentOffset: { x: 0, y: 400 } } });
+    const ust = await screen.findByTestId('gezi-yapisik');
+    const satir = ust.children[0] as unknown as { props: { style: unknown } };
+    expect(StyleSheet.flatten(satir.props.style as never)).toEqual(expect.objectContaining({ borderBottomWidth: 1, borderBottomColor: '#E4E7EE' }));
   });
 
   it('KK5: alt çubukta "Tek bir gününü de alabilirsin" ve turuncu "Seyahatime al"; tek günlük gezide yalnız düğme', async () => {
