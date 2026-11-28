@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams, useNavigationContainerRef } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { GrupPenceresi } from '@/components/davet/GrupPenceresi';
@@ -95,8 +95,7 @@ export default function GeziEkrani() {
   const id = useSeyahatId();
   // #181 KK14: davetle gelen kullanıcı doğrudan buraya iner ("Katıldın ✓" alt sayfası bir kez).
   // #573: uygulama içi davetle gelende "Katıldın" başlığındaki ad davet edenin adıdır (sahip olmayabilir).
-  // #574: `davet=1` — "Geziyi oluştur"da "+" (davet linki) seçildi; sayfa açılınca link paylaşımı bir kez açılır.
-  const { katildin, davetEden, davet } = useLocalSearchParams<{ katildin?: string; davetEden?: string; davet?: string }>();
+  const { katildin, davetEden } = useLocalSearchParams<{ katildin?: string; davetEden?: string }>();
   const seyahat = useSeyahat(id);
   const gunler = useGunler(id);
   const duraklar = useDuraklar(id);
@@ -120,7 +119,6 @@ export default function GeziEkrani() {
       konaklamalar={konaklamaVerisi}
       katildin={katildin === '1'}
       davetEden={davetEden || undefined}
-      davetAc={davet === '1'}
       cevrimdisi={cevrimdisi}
       guncellendi={guncellendi}
     />
@@ -138,15 +136,13 @@ type SayfaProps = {
   katildin: boolean;
   /** #573: "Katıldın" çekmecesindeki davet edenin adı (uygulama içi davet); yoksa seyahatin sahibi. */
   davetEden?: string;
-  /** #574: açılışta davet linki paylaşımı bir kez açılır. */
-  davetAc?: boolean;
   /** #243: bağlantı yok — şerit görünür, düzenleme düğmeleri pasif, Google içeriği gösterilmez. */
   cevrimdisi: boolean;
   /** Planın son başarılı güncellemesi (ms). */
   guncellendi: number;
 };
 
-function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katildin, davetEden, davetAc, cevrimdisi, guncellendi }: SayfaProps) {
+function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katildin, davetEden, cevrimdisi, guncellendi }: SayfaProps) {
   const { session, hesapli } = useOturum();
   const benId = session?.user.id ?? null;
   const uyeler = useUyeler(seyahat.id);
@@ -158,15 +154,7 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   const davet = useDavetPaylas(seyahat, (sonuc) => {
     if (sonuc === 'kopyalandi') setBildirim(t('davet.linkKopyalandi'));
   });
-  const davetAcildi = useRef(false);
-  useEffect(() => {
-    if (!davetAc || davetAcildi.current || cevrimdisi) return;
-    davetAcildi.current = true;
-    // Parametre temizlenir: sayfa yeniden kurulunca (sekme dönüşü, yeniden yükleme) paylaşım tekrar açılmaz.
-    router.setParams({ davet: undefined });
-    void davet.paylas();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [davetAc, cevrimdisi]);
+  // #574'ün "+" (link) paylaşımı artık Plan sekmesinde "Planın hazır" açılınca (#667 KK1).
   // #574 KK7: arkadaş rotasından kurulduysa "Ayşe'nin rotasından" (yeni veri yok: paylaşımın kimliği ve #533 akışındaki adı).
   const kaynakPaylasimlar = useArkadasPaylasimlari(!!seyahat.kaynak_paylasim && hesapli);
   const kaynakMetni = useMemo(() => kaynakRotaMetni(seyahat.kaynak_paylasim, kaynakPaylasimlar.data), [seyahat.kaynak_paylasim, kaynakPaylasimlar.data]);
@@ -304,7 +292,7 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
 
   // ---------------------------------------------------------------- gezinti
   // Her istekte yeni `n`; önceki isteğin anahtarları (otel, gün, plan hazır, çip) açıkça boşaltılır (parametre birleşmesin).
-  const BOS_ISTEK = { program: { gun: '', otel: '', planKuruldu: '', atanmamis: '', harita: '' }, kesfet: { cip: '', cekmece: '', gun: '' } };
+  const BOS_ISTEK = { program: { gun: '', otel: '', planKuruldu: '', davet: '', harita: '' }, kesfet: { cip: '', cekmece: '', gun: '' } };
   const sekme = (ad: 'program' | 'kesfet', params: Record<string, string> = {}) =>
     router.navigate({ pathname: `/seyahat/[id]/(sekmeler)/${ad}`, params: { id: seyahat.id, ...BOS_ISTEK[ad], ...params, n: String(Date.now()) } });
   const plan = (params: Record<string, string> = {}) => sekme('program', params);
@@ -314,8 +302,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
     // Çift dokunma: dağıtım sürerken ikinci istek yok.
     if (planUygula.isPending) return;
     try {
-      const sonuc = await planUygula.mutateAsync({ mekanlar, gunler, duraklar });
-      plan({ planKuruldu: '1', atanmamis: String(sonuc.atanmamis.length) });
+      await planUygula.mutateAsync({ mekanlar, gunler, duraklar });
+      plan({ planKuruldu: '1' });
     } catch {
       setBildirim(t('geziSayfasi.kaydedilemedi'));
     }

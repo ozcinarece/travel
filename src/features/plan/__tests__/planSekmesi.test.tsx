@@ -12,7 +12,7 @@ import { gunBasligiV13 } from '@/features/plan/genelBakis';
 import { t } from '@/i18n';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek } from '@/features/yerler/api';
-import { tarihEkle } from '@/lib/takvim';
+import { tarihAraligi, tarihEkle } from '@/lib/takvim';
 import { yerelTarih } from '@/lib/zaman';
 import { gunRengi } from '@/theme';
 import { sahte, sahteSifirla, type Tablolar } from '@/testYardim/sahteSupabase';
@@ -28,12 +28,31 @@ let mockDurumDegisti: (() => void) | null = null;
 jest.mock('@/lib/supabase', () => jest.requireActual('@/testYardim/sahteSupabase'));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
+// #667 KK1: "Davetiyeyi gönder" mevcut davet linki paylaşımını (`useDavetPaylas`) açar; profil onayı açık hali testten sürülür.
+const mockPaylas = jest.fn(async () => undefined);
+let mockOnayAcik = false;
+let mockDavetSeyahati: { invite_token: string } | null = null;
+let mockPaylasimSonucu: ((s: 'paylasildi' | 'kopyalandi' | 'vazgecildi') => void) | undefined;
+jest.mock('@/features/davet/paylas', () => ({
+  useDavetPaylas: (seyahat: { invite_token: string }, onSonuc?: (s: 'paylasildi' | 'kopyalandi' | 'vazgecildi') => void) => {
+    mockDavetSeyahati = seyahat;
+    // Sonuç geri çağrısı, paylaşımı açan kancanınki (ekrandaki başka davet kancaları değil).
+    const paylas = () => {
+      mockPaylasimSonucu = onSonuc;
+      return mockPaylas();
+    };
+    return { paylas, onayAcik: mockOnayAcik, onayKapat: () => undefined, onayla: async () => undefined };
+  },
+}));
+// #667 KK1 inceleme 4: çevrimdışı hali testten sürülür (öteki işlevler gerçek).
+let mockCevrimdisi = false;
+jest.mock('@/lib/baglanti', () => ({ ...jest.requireActual<object>('@/lib/baglanti'), useCevrimdisi: () => mockCevrimdisi }));
 // Liste görünümünde harita çizilmez; yerel harita modülü jest'te yok.
 jest.mock('react-native-maps', () => ({ __esModule: true, default: () => null, Marker: () => null, Polyline: () => null, Circle: () => null, PROVIDER_GOOGLE: 'google' }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
 jest.mock('@/features/konum/useKonum', () => ({ useKonum: () => ({ konum: null, izin: 'yok' }), yakinDurakId: () => null }));
 jest.mock('expo-router', () => ({
-  router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), setParams: jest.fn(), canGoBack: () => false },
   useLocalSearchParams: () => mockParametreler,
   useGlobalSearchParams: () => ({}),
   // #667: odak kaybı (sekmeden çıkış) testten tetiklenir — temizleme işlevi `mockOdakKaybi`'na yazılır.
@@ -419,5 +438,176 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await waitFor(() => getByLabelText(t('plan.diger')));
     expect(queryByText(t('planV13.duzenle'))).toBeNull();
     // Harita açıldığı için Google istekleri (sahte, başarısız) burada beklenir; sakinleşme beklenmez.
+  });
+});
+
+// #667 KK1 (`Plan_v13_Hazir`): sihirbazın / Gezi sayfasının "Planı kur"u ve gezi oluşturma (#574) Plan sekmesini `planKuruldu`
+// ile açar; #396 çekmecesi yerine "Planın hazır" tam ekranı.
+describe('#667 KK1: Planın hazır tam ekranı', () => {
+  const hazirCiz = async (parametreler: Record<string, string> = { planKuruldu: '1' }, degistir?: (f: Tablolar) => void) => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    const f = fikstur(bas);
+    degistir?.(f);
+    sahteSifirla(f, { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    mockParametreler = parametreler;
+    const r = ciz();
+    await waitFor(() => r.getByLabelText(t('plan.diger')));
+    await sakinles(r.qc);
+    return { ...r, bas };
+  };
+  /** Planın hazır modalı; test ortamı `onShow`/`onRequestClose`'u kendiliğinden çağırmaz, testte elle tetiklenir. */
+  const hazirModali = (r: { UNSAFE_getAllByType: (t: typeof Modal) => { props: { visible?: boolean; onShow?: () => void; onRequestClose?: () => void } }[] }) =>
+    r.UNSAFE_getAllByType(Modal).find((m) => m.props.visible && !!m.props.onShow)!;
+  const goster = (r: Parameters<typeof hazirModali>[0]) => act(() => hazirModali(r).props.onShow!());
+  afterEach(() => {
+    mockParametreler = {};
+    mockPaylas.mockClear();
+    mockCevrimdisi = false;
+    (router.setParams as jest.Mock).mockClear();
+  });
+
+  it('davetiye kartı: kapak, ad, "tarih · N gün", gün çubukları (dolgu = süre / 8 sa; boş gün kesik + "Boş"), davet eden, boş gün metni', async () => {
+    const { getByTestId, getByRole, queryByText, bas } = await hazirCiz();
+    const ekran = within(getByTestId('plan-hazir'));
+    expect(ekran.getByRole('header', { name: 'Planın hazır' })).toBeTruthy();
+    // Şehrin Commons kapağı yok: seyahat kapağının yer tutucusu.
+    expect(ekran.getByTestId('seyahat-kapagi')).toBeTruthy();
+    expect(ekran.getByText('Eskişehir Gezisi')).toBeTruthy();
+    expect(ekran.getByText(`${tarihAraligi(bas, tarihEkle(bas, 2))} · 3 gün`)).toBeTruthy();
+    // Çubuklar: "1. gün" … "3. gün"; dolu günlerde dolgu genişliği = süre / 8 sa, gün renginde.
+    for (const [i, durakSayisi] of [
+      [1, 2],
+      [2, 1],
+    ] as const) {
+      const cubuk = within(getByTestId(`hazir-cubuk-${i}`));
+      expect(cubuk.getByText(`${i}. gün`)).toBeTruthy();
+      const alt = cubuk.getByText(new RegExp(`^${durakSayisi} durak · [\\d,]+ sa$`));
+      const saat = Number(String(alt.props.children).match(/· ([\d,]+) sa$/)![1].replace(',', '.'));
+      expect(saat).toBeGreaterThan(0);
+      const dolgu = StyleSheet.flatten(getByTestId(`hazir-dolgu-${i}`).props.style);
+      expect(dolgu.width).toBe(`${Math.round(Math.min(1, saat / 8) * 100)}%`);
+      expect(dolgu.backgroundColor).toBe(gunRengi(i));
+    }
+    // Boş gün: kesik çizgi ve "Boş"; dolgu yok.
+    expect(StyleSheet.flatten(getByTestId('hazir-bos-3').props.style)).toMatchObject({ borderStyle: 'dashed', borderWidth: 1.5, borderColor: '#9AA6C8' });
+    expect(within(getByTestId('hazir-cubuk-3')).getByText('Boş')).toBeTruthy();
+    expect(() => getByTestId('hazir-dolgu-3')).toThrow();
+    expect(getByTestId('hazir-cubuk-3').props.accessibilityLabel).toBe('3. gün, Boş');
+    // Davet eden (oturumdaki üye) ve boş gün metni; kartın altında "Arkadaşların bu kartı görecek".
+    expect(ekran.getByText("Ece seni Eskişehir'e çağırıyor")).toBeTruthy();
+    expect(ekran.getByText('3. günü birlikte dolduralım')).toBeTruthy();
+    expect(ekran.getByText('Arkadaşların bu kartı görecek')).toBeTruthy();
+    expect(getByRole('button', { name: 'Davetiyeyi gönder' })).toBeTruthy();
+    expect(getByRole('button', { name: 'Plana geç' })).toBeTruthy();
+    // #396 çekmecesi yok.
+    expect(queryByText('Plan hazır')).toBeNull();
+    expect(queryByText('Arkadaşlarını çağır')).toBeNull();
+    expect(queryByText('Önce plana bak')).toBeNull();
+    expect(queryByText(/de 3 gün, 3 durak$/)).toBeNull();
+    // Ekran Google'a istek atmaz.
+    expect(fetchSahte).not.toHaveBeenCalled();
+  });
+
+  it('"Davetiyeyi gönder" mevcut davet linki paylaşımını (seyahatin davet linki) açar; ekran açık kalır', async () => {
+    mockPaylas.mockClear();
+    const { getByRole, getByTestId } = await hazirCiz();
+    expect(mockPaylas).not.toHaveBeenCalled();
+    fireEvent.press(getByRole('button', { name: 'Davetiyeyi gönder' }));
+    expect(mockPaylas).toHaveBeenCalledTimes(1);
+    expect(mockDavetSeyahati?.invite_token).toBe('davet123');
+    expect(getByTestId('plan-hazir')).toBeTruthy();
+  });
+
+  it('profil onayı çekmecesi tam ekranın içinde açılır', async () => {
+    mockOnayAcik = true;
+    try {
+      const { getByTestId } = await hazirCiz();
+      expect(within(getByTestId('plan-hazir')).getByText(t('davet.onay.baslik'))).toBeTruthy();
+    } finally {
+      mockOnayAcik = false;
+    }
+  });
+
+  it('"Plana geç" ve X Plan genel bakışı açar', async () => {
+    for (const dugme of ['Plana geç', 'Kapat, plana geç']) {
+      const r = await hazirCiz();
+      fireEvent.press(r.getByRole('button', { name: dugme }));
+      await waitFor(() => expect(r.queryByTestId('plan-hazir')).toBeNull());
+      expect(r.getByLabelText(t('plan.diger'))).toBeTruthy();
+      expect(r.getByText(gunBasligiV13({ index: 1, date: r.bas }))).toBeTruthy();
+      expect(r.queryByText(t('planV13.duzenle'))).toBeNull();
+      r.unmount();
+      acik.pop()?.qc.clear();
+    }
+  });
+
+  it('Android geri (onRequestClose) Plan genel bakışı açar', async () => {
+    const r = await hazirCiz();
+    act(() => hazirModali(r).props.onRequestClose!());
+    await waitFor(() => expect(r.queryByTestId('plan-hazir')).toBeNull());
+    expect(r.getByText(gunBasligiV13({ index: 1, date: r.bas }))).toBeTruthy();
+  });
+
+  it('planKuruldu yoksa açılmaz', async () => {
+    const r = await hazirCiz({});
+    expect(r.queryByTestId('plan-hazir')).toBeNull();
+  });
+
+  it('#574 "+" (link): paylaşım ekran göründükten (onShow) sonra bir kez açılır; parametreler temizlenir', async () => {
+    const r = await hazirCiz({ planKuruldu: '1', davet: '1' });
+    expect(r.getByTestId('plan-hazir')).toBeTruthy();
+    // iOS: kayma animasyonu bitmeden paylaşım açılmaz.
+    expect(mockPaylas).not.toHaveBeenCalled();
+    goster(r);
+    expect(mockPaylas).toHaveBeenCalledTimes(1);
+    expect(router.setParams).toHaveBeenCalledWith({ davet: undefined, planKuruldu: undefined });
+    await sakinles(r.qc);
+    expect(mockPaylas).toHaveBeenCalledTimes(1);
+  });
+
+  it('#574 "+" (link): çevrimdışıyken paylaşım açılmaz, bağlantı gelince açılır', async () => {
+    mockCevrimdisi = true;
+    const r = await hazirCiz({ planKuruldu: '1', davet: '1' });
+    goster(r);
+    expect(mockPaylas).not.toHaveBeenCalled();
+    expect(router.setParams).not.toHaveBeenCalled();
+    mockCevrimdisi = false;
+    r.rerender(<ProgramEkrani />);
+    await waitFor(() => expect(mockPaylas).toHaveBeenCalledTimes(1));
+    expect(router.setParams).toHaveBeenCalledWith({ davet: undefined, planKuruldu: undefined });
+  });
+
+  it('link yoksa paylaşım açılmaz; göründükten sonra planKuruldu temizlenir (yeniden kurulumda ekran açılmaz)', async () => {
+    const r = await hazirCiz();
+    goster(r);
+    expect(mockPaylas).not.toHaveBeenCalled();
+    expect(router.setParams).toHaveBeenCalledWith({ davet: undefined, planKuruldu: undefined });
+  });
+
+  it('web\'de link kopyalanınca ekranın altında "Link kopyalandı"', async () => {
+    const r = await hazirCiz();
+    fireEvent.press(r.getByRole('button', { name: 'Davetiyeyi gönder' }));
+    act(() => mockPaylasimSonucu?.('kopyalandi'));
+    expect(within(r.getByTestId('plan-hazir')).getByText(t('davet.linkKopyalandi'))).toBeTruthy();
+  });
+
+  it('sekme açıkken Gezi sayfasının "Planı kur"u (yeni istekNo) ekranı yeniden açar', async () => {
+    const r = await hazirCiz();
+    fireEvent.press(r.getByRole('button', { name: 'Plana geç' }));
+    await waitFor(() => expect(r.queryByTestId('plan-hazir')).toBeNull());
+    // Ekran göründükten sonra parametre temizlendi; Gezi'nin yeni isteği planKuruldu ve yeni `n` ile gelir.
+    mockParametreler = { planKuruldu: '1', n: '2' };
+    r.rerender(<ProgramEkrani />);
+    await waitFor(() => r.getByTestId('plan-hazir'));
+    expect(r.getByRole('header', { name: 'Planın hazır' })).toBeTruthy();
+  });
+
+  it('davet edenin adı yoksa yüz satırı çizilmez; boş gün metni yine görünür', async () => {
+    const r = await hazirCiz(undefined, (f) => {
+      f.members = (f.members as { user_id: string; display_name: string }[]).map((u) => (u.user_id === 'ben' ? { ...u, display_name: '' } : u));
+    });
+    const ekran = within(r.getByTestId('plan-hazir'));
+    expect(ekran.queryByText(/seni .*çağırıyor$/)).toBeNull();
+    expect(ekran.getByText('3. günü birlikte dolduralım')).toBeTruthy();
   });
 });

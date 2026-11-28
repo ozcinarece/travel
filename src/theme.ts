@@ -111,6 +111,16 @@ export const planV13 = {
     { zemin: '#C9D2F2', harf: '#152A6B' },
     { zemin: '#152A6B', harf: '#FFFFFF' },
   ],
+  /** KK1 (`Plan_v13_Hazir`): "Planın hazır" davetiye kartı. */
+  hazir: {
+    /** Başlığın üstündeki 44 pt tik dairesi ve tik çizgisi. */
+    tikZemin: '#E3F4EC',
+    tik: '#16A06E',
+    /** Kartın gölgesi. */
+    kartGolge: '0 6px 24px rgba(14,20,48,0.12)',
+    /** Gün çubuğunun izi (8 pt). */
+    cubukIz: '#E8EBF2',
+  },
 } as const;
 
 /** #580 (UX önerileri kanvası `Dalga1_DurakCekmecesi` · `Dalga1_GecikmeBandi`): durak çekmecesi ve gecikme bandı. */
