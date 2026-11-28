@@ -55,6 +55,12 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
   const [mesgul, setMesgul] = useState(false);
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
+  // #675 KK1: sayfa (Modal) ayakta kaldığından yeniden açılınca eski hata satırı görünmesin. Önceki `acik` ile render sırasında sıfırlanır.
+  const [oncekiAcik, setOncekiAcik] = useState(acik);
+  if (acik !== oncekiAcik) {
+    setOncekiAcik(acik);
+    if (acik) setHata(null);
+  }
   const listeAcik = sorgu.trim().length >= 2;
   const oneriler = useOtelOnerileri(listeAcik ? sorgu : '', jeton, aramaMerkezi(seyahat, 30_000), listeAcik);
 
@@ -102,6 +108,11 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
     } finally {
       setKaydediliyor(false);
     }
+  };
+  // #675 KK1: "Her gece aynı otel" kapatılınca önceki hata satırı (seçim, otel ya da ad) artık geçerli değil; satır kalkar.
+  const hepsiAyniDegisti = (deger: boolean) => {
+    setHepsiAyni(deger);
+    if (!deger) setHata(null);
   };
   const adAc = () => {
     setAdAlani(true);
@@ -201,7 +212,7 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
             </Text>
           </Text>
         </View>
-        <Switch value={hepsiAyni} onValueChange={setHepsiAyni} trackColor={{ true: renk.ana, false: renk.ayrac }} thumbColor={renk.zemin} accessibilityLabel={t('program.otelSayfa.hepsiAyni')} />
+        <Switch value={hepsiAyni} onValueChange={hepsiAyniDegisti} trackColor={{ true: renk.ana, false: renk.ayrac }} thumbColor={renk.zemin} accessibilityLabel={t('program.otelSayfa.hepsiAyni')} />
       </View>
       {hata ? <Text style={s.hata}>{hata}</Text> : null}
       <View style={s.dugmeler}>
