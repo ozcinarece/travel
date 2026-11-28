@@ -464,7 +464,7 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. adÄ
       const doluGun = plan.gunler.filter((g) => g.mekanlar.length > 0).length;
       olayYaz('sihirbaz_bitti', tripId, { mekan: mekanlar.data.length });
       olayYaz('plan_kuruldu', tripId, { mekan: atanan, gun: doluGun, atanmamis: plan.atanmamis.length, bolge: plan.bolgeSayisi, sure_sn: Math.round((Date.now() - baslangicAni.current) / 1000) });
-      router.replace({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: tripId, planKuruldu: '1', atanmamis: String(plan.atanmamis.length) } });
+      router.replace({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: tripId, planKuruldu: '1' } });
     } catch {
       setHata(t('sihirbaz.onerilenler.planHata'));
     }
