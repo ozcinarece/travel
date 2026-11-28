@@ -307,7 +307,8 @@ const s = StyleSheet.create({
 
 /**
  * #91 (ikinci tur): bir rota yuvası — HEP aynı 4 Polyline örneği (kesik · gölge · beyaz kenar · renk; rota.rotaYuvaKatmanlari).
- * Kuş uçuşu yalnız kesik katmanı doldurur, gerçek rota üç düz katmanı; boş yuva hepsini boşaltır (koordinat yok + saydam).
+ * Kuş uçuşu yalnız kesik katmanı doldurur, gerçek rota üç düz katmanı, #667 genel bakış yalnız 4 dp renk katmanını; boş yuva
+ * hepsini boşaltır (koordinat yok + saydam).
  * Desen prop'u yalnız kesik katmanda ve sabittir (#88: Android'de deseni kaldırmak/boşaltmak güvenilmez); düz katmanlara desen
  * hiç verilmez. Kesik uç 'butt' (yuvarlak uçlu desen Android'de nokta çizer).
  */

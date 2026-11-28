@@ -51,7 +51,7 @@ export function yonOklari(cizgiler: HaritaCizgisi[], pinler: HaritaPini[], bolge
 
   const adaylar: YonOku[] = [];
   for (const c of cizgiler) {
-    if (c.kesik || c.ince || c.arac || (c.opaklik ?? 1) < 0.5 || c.noktalar.length < 2) continue;
+    if (c.kesik || c.ince || c.genel || c.arac || (c.opaklik ?? 1) < 0.5 || c.noktalar.length < 2) continue;
     let sonraki = OK_ARALIGI_PX / 2;
     let yol = 0;
     for (let i = 1; i < c.noktalar.length; i++) {
@@ -100,9 +100,9 @@ export function cizgiAnahtari(c: Pick<HaritaCizgisi, 'id' | 'kesik'>): string {
 export type RotaKatmani = { ad: 'kesik' | 'golge' | 'kenar' | 'renk'; noktalar: Konum[]; renk: string; genislik: number; zIndex: number };
 
 export const SAYDAM = '#00000000';
-/** #59 §C (RouteSpec5): gölge 11 dp %12 · beyaz kenar 9 dp · renk 5,5 dp; kuş uçuşu 3 dp. */
+/** #59 §C (RouteSpec5): gölge 11 dp %12 · beyaz kenar 9 dp · renk 5,5 dp; kuş uçuşu 3 dp. #667: genel bakış düz 4 dp. */
 /** #136: araba bacağı kuş uçuşu KESİK çizgi (logodaki gibi), 4,5 dp rota tonunda; rota gelene kadarki kuş uçuşu 3 dp. */
-export const ROTA_OLCU = { golge: 11, kenar: 9, cizgi: 5.5, ince: 3, arac: 4.5, golgeRenk: '#0e1430', golgeOpaklik: 0.12 } as const;
+export const ROTA_OLCU = { golge: 11, kenar: 9, cizgi: 5.5, ince: 3, arac: 4.5, genel: 4, golgeRenk: '#0e1430', golgeOpaklik: 0.12 } as const;
 
 /** "#rrggbb" + opaklık → "#rrggbbaa". */
 export function saydam(hex: string, opaklik: number): string {
@@ -124,10 +124,13 @@ export function rotaYuvaKatmanlari(c: HaritaCizgisi | null): RotaKatmani[] {
   const opaklik = c?.opaklik ?? 1;
   const kesik = !!c && !!c.kesik;
   const duz = !!c && !c.kesik;
+  // #667: genel bakış çizgisi yalnız renk katmanında, 4 dp; gölge ve kenar boş kalır.
+  const genel = duz && !!c.genel;
+  const katmanli = duz && !genel;
   return [
     { ad: 'kesik', noktalar: kesik ? c.noktalar : bos, renk: kesik ? saydam(c.renk, opaklik) : SAYDAM, genislik: kesik && c.arac && !c.ince ? ROTA_OLCU.arac : ROTA_OLCU.ince, zIndex: 0 },
-    { ad: 'golge', noktalar: duz ? c.noktalar : bos, renk: duz ? saydam(ROTA_OLCU.golgeRenk, ROTA_OLCU.golgeOpaklik * opaklik) : SAYDAM, genislik: ROTA_OLCU.golge, zIndex: 1 },
-    { ad: 'kenar', noktalar: duz ? c.noktalar : bos, renk: duz ? saydam('#ffffff', opaklik) : SAYDAM, genislik: ROTA_OLCU.kenar, zIndex: 2 },
-    { ad: 'renk', noktalar: duz ? c.noktalar : bos, renk: duz ? saydam(c.renk, opaklik) : SAYDAM, genislik: ROTA_OLCU.cizgi, zIndex: 3 },
+    { ad: 'golge', noktalar: katmanli ? c.noktalar : bos, renk: katmanli ? saydam(ROTA_OLCU.golgeRenk, ROTA_OLCU.golgeOpaklik * opaklik) : SAYDAM, genislik: ROTA_OLCU.golge, zIndex: 1 },
+    { ad: 'kenar', noktalar: katmanli ? c.noktalar : bos, renk: katmanli ? saydam('#ffffff', opaklik) : SAYDAM, genislik: ROTA_OLCU.kenar, zIndex: 2 },
+    { ad: 'renk', noktalar: duz ? c.noktalar : bos, renk: duz ? saydam(c.renk, opaklik) : SAYDAM, genislik: genel ? ROTA_OLCU.genel : ROTA_OLCU.cizgi, zIndex: 3 },
   ];
 }

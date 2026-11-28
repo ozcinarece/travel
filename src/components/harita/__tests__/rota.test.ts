@@ -98,7 +98,27 @@ describe('rota yuva havuzu (#91 ikinci tur — Android Polyline kaldırılmaz)',
     expect(yol.slice(1).map((k) => k.noktalar)).toEqual([[a, z], [a, z], [a, z]]);
     expect(yol[3].renk).toBe('#1f4fc2e6');
     expect(yol[2].renk).toBe('#ffffffe6');
-    // Katman sırası ve genişlikleri çizgiden bağımsız sabit: yuvadaki Polyline örnekleri yerinde güncellenir.
+    // Katman sırası sabit, yuvadaki Polyline örnekleri yerinde güncellenir; genişlik yalnız kesik (araba) ve genel bakışta (#667) değişir.
     expect(yol.map((k) => [k.ad, k.genislik, k.zIndex])).toEqual(rotaYuvaKatmanlari(null).map((k) => [k.ad, k.genislik, k.zIndex]));
+  });
+  it('#667 genel bakış: yalnız renk katmanı dolu, 4 dp; gölge ve beyaz kenar boş + saydam, kesik boş', () => {
+    const genel = rotaYuvaKatmanlari({ id: 'genel:g1', noktalar: [a, z], renk: '#1f4fc2', genel: true });
+    expect(genel.map((k) => k.ad)).toEqual(['kesik', 'golge', 'kenar', 'renk']);
+    expect(genel.slice(0, 3).every((k) => k.noktalar.length === 0 && k.renk === SAYDAM)).toBe(true);
+    expect(genel[3].noktalar).toEqual([a, z]);
+    expect(genel[3].renk).toBe('#1f4fc2ff');
+    expect(genel[3].genislik).toBe(4);
+  });
+  it('#667: ince kuş uçuşu çizgisi değişmedi (3 dp kesik, düz katmanlar boş)', () => {
+    const kus = rotaYuvaKatmanlari({ id: 'r', noktalar: [a, z], renk: '#2f6fed', kesik: true, ince: true });
+    expect(kus[0].genislik).toBe(3);
+    expect(kus[0].noktalar).toEqual([a, z]);
+    expect(kus.slice(1).every((k) => k.noktalar.length === 0)).toBe(true);
+  });
+  it('#667: genel bakış çizgisine yön oku konmaz', () => {
+    const bolge = bolgeHesapla({ lat: 41.905, lng: 12.495 }, 0.02, 0.02);
+    const c: HaritaCizgisi = { id: 'genel:g1', noktalar: [a, z], renk: '#1f4fc2', genel: true };
+    expect(yonOklari([{ ...c, genel: undefined }], [], bolge, { genislik: 400, yukseklik: 800 }).length).toBeGreaterThan(0);
+    expect(yonOklari([c], [], bolge, { genislik: 400, yukseklik: 800 })).toEqual([]);
   });
 });

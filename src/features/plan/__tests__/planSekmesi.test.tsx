@@ -22,6 +22,9 @@ import ProgramEkrani from '../../../app/seyahat/[id]/(sekmeler)/program';
 let mockParametreler: Record<string, string> = {};
 let mockOdakKaybi: (() => void) | null = null;
 let mockSekmeBasma: (() => void) | null = null;
+// #672: tab durumu (odaklı sekme) ve 'state' olayı testten sürülür.
+let mockOdakliSekme = 'program';
+let mockDurumDegisti: (() => void) | null = null;
 jest.mock('@/lib/supabase', () => jest.requireActual('@/testYardim/sahteSupabase'));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
@@ -45,10 +48,14 @@ jest.mock('expo-router', () => ({
   useNavigation: () => ({
     addListener: (olay: string, f: () => void) => {
       if (olay === 'tabPress') mockSekmeBasma = f;
+      if (olay === 'state') mockDurumDegisti = f;
       return () => {
         if (mockSekmeBasma === f) mockSekmeBasma = null;
+        if (mockDurumDegisti === f) mockDurumDegisti = null;
       };
     },
+    isFocused: () => mockOdakliSekme === 'program',
+    getState: () => ({ index: 0, routes: [{ name: mockOdakliSekme }] }),
   }),
 }));
 
@@ -335,6 +342,38 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     act(() => mockSekmeBasma?.());
     await waitFor(() => getByLabelText(t('plan.diger')));
     expect(queryByText(t('planV13.duzenle'))).toBeNull();
+    await sakinles(qc);
+  });
+
+  it('#672: detaydaki "+ Durak ekle"den Plan\'a dönünce aynı gün açık kalır; arada başka sekmeye geçilirse genel bakış', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, queryByText, qc } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    const kart = new RegExp(`^${gunBasligiV13({ index: 1, date: bas })}, 2 durak`);
+    const sekmeyeGec = (ad: string) => act(() => {
+      mockOdakliSekme = ad;
+      mockDurumDegisti?.();
+    });
+    // 1) + Durak ekle → Yer ekle → sekmeyle Plan'a dönüş: detay açık.
+    fireEvent.press(getByLabelText(kart));
+    await waitFor(() => getByText(t('planV13.duzenle')));
+    fireEvent.press(getByText(t('planV13.durakEkle')));
+    act(() => mockOdakKaybi?.());
+    sekmeyeGec('kesfet');
+    act(() => mockSekmeBasma?.()); // Plan sekmesine basıldı (henüz Yer ekle odakta)
+    sekmeyeGec('program');
+    expect(getByText(t('planV13.duzenle'))).toBeTruthy();
+    // 2) + Durak ekle → Yer ekle → Sohbet → Plan: genel bakış.
+    fireEvent.press(getByText(t('planV13.durakEkle')));
+    act(() => mockOdakKaybi?.());
+    sekmeyeGec('kesfet');
+    sekmeyeGec('sohbet');
+    sekmeyeGec('program');
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    expect(queryByText(t('planV13.duzenle'))).toBeNull();
+    mockOdakliSekme = 'program';
     await sakinles(qc);
   });
 

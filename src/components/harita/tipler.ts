@@ -73,6 +73,8 @@ export type HaritaCizgisi = {
   arac?: boolean;
   /** 3 dp, kenarsız, oksuz — #91'den beri yalnız kuş uçuşu (`kesik`) ince; diğer günlerin rotası hiç çizilmez. */
   ince?: boolean;
+  /** #667 (Plan v13 genel bakış): düz 4 dp tek renk katmanı — gölgesiz, kenarsız, oksuz, hapsız. */
+  genel?: boolean;
   etiket?: string;
   /** #47 B5 / #95: bacak hapında glif — her bacakta: yürüme `yuru`, araba `araba`. */
   etiketIkon?: 'yuru' | 'araba';

@@ -8,6 +8,7 @@ import {
   genelHaritaVerisi,
   GUN_KAPASITE_SA,
   gunBasligiV13,
+  gunDetayiOlayKarari,
   gunDetayOzeti,
   gunHaritasiCizgileri,
   gunKartiAlt,
@@ -110,7 +111,7 @@ describe('#667 KK3: genel bakış haritası', () => {
     expect(v.pinler[2].renk).toBe(gunRengi(2));
     // 1. gün iki nokta → çizgi (order_key sırası: b, a); 2. günde tek nokta → çizgi yok.
     expect(v.cizgiler).toHaveLength(1);
-    expect(v.cizgiler[0]).toMatchObject({ id: 'genel:g1', renk: rotaRengi(1), ince: true });
+    expect(v.cizgiler[0]).toMatchObject({ id: 'genel:g1', renk: rotaRengi(1), genel: true });
     expect(v.cizgiler[0].noktalar).toEqual([{ lat: 38.41, lng: 27.1 }, { lat: 38.4, lng: 27.1 }]);
     expect(v.noktalar).toHaveLength(3);
   });
@@ -141,5 +142,31 @@ describe('#667 KK4: gün haritası çizgileri ve ekleyenin yüzü', () => {
     expect(yuzRengiV13(0)).toEqual(planV13.yuzler[0]);
     expect(yuzRengiV13(2)).toEqual({ zemin: '#152A6B', harf: '#FFFFFF' });
     expect(yuzRengiV13(3)).toEqual(planV13.yuzler[0]);
+  });
+});
+
+describe('#672 gunDetayiOlayKarari: "+ Durak ekle" dönüşü ve genel bakışa dönüş', () => {
+  const sekme = (odakli: string) => ({ tur: 'sekme' as const, odakli });
+  it('normal çıkışta (bayrak yok) detay kapanır: başka sekmeden gelince genel bakış', () => {
+    expect(gunDetayiOlayKarari({ tur: 'cikis' }, false)).toEqual({ kapat: true, bayrak: false });
+  });
+  it('"+ Durak ekle" ile Yer ekle\'ye gidip Plan\'a dönünce detay açık kalır, bayrak iner', () => {
+    let b = true;
+    for (const olay of [{ tur: 'cikis' as const }, sekme('kesfet'), { tur: 'sekmeBasildi' as const, planOdakta: false }, sekme('program')]) {
+      const k = gunDetayiOlayKarari(olay, b);
+      expect(k.kapat).toBe(false);
+      b = k.bayrak;
+    }
+    expect(b).toBe(false);
+  });
+  it('açık Plan sekmesine yeniden basınca detay kapanır', () => {
+    expect(gunDetayiOlayKarari({ tur: 'sekmeBasildi', planOdakta: true }, false)).toEqual({ kapat: true, bayrak: false });
+  });
+  it('Yer ekle\'den başka bir sekmeye geçilirse detay kapanır', () => {
+    expect(gunDetayiOlayKarari(sekme('sohbet'), true)).toEqual({ kapat: true, bayrak: false });
+    expect(gunDetayiOlayKarari(sekme('gezi'), true)).toEqual({ kapat: true, bayrak: false });
+  });
+  it('bayrak yoksa sekme değişimi kendi başına bir şey yapmaz', () => {
+    expect(gunDetayiOlayKarari(sekme('kesfet'), false)).toEqual({ kapat: false, bayrak: false });
   });
 });

@@ -50,7 +50,7 @@ import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
 import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/features/mekanlar/sorgular';
 import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
-import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, yuzRengiV13 } from '@/features/plan/genelBakis';
+import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, yuzRengiV13 } from '@/features/plan/genelBakis';
 import { cekmeceAltSatiri, gezdimEylemi, yarinAltSatiri, yarinHedefi, yolAltSatiri } from '@/features/gezi/durakCekmecesi';
 import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
 import { useGuneEkle } from '@/features/gezi/bugunEkle';
@@ -1152,12 +1152,28 @@ function ProgramSekmesi({
 
   // #667 KK3: Plan sekmesi genel bakışla açılır — sekmeden çıkınca ve açık sekmeye yeniden basınca gün detayı kapanır. Gezi
   // sayfasının gün kartından (`gun` + `n`) gelince istek deseni detayı yeniden açar.
-  useFocusEffect(useCallback(() => () => setGunDetayi(false), []));
+  // #672 (inceleme 2): detayın "+ Durak ekle"si Yer ekle'ye gidince dönüşte aynı gün açık kalır (`yerEkleyeGidildi`); arada
+  // başka bir sekmeye geçilirse genel bakışa dönülür. Kararlar `gunDetayiOlayKarari`'nda (testli).
+  const yerEkleyeGidildi = useRef(false);
+  const olayaGore = useCallback((olay: GunDetayiOlayi) => {
+    const karar = gunDetayiOlayKarari(olay, yerEkleyeGidildi.current);
+    yerEkleyeGidildi.current = karar.bayrak;
+    if (karar.kapat) setGunDetayi(false);
+  }, []);
+  useFocusEffect(useCallback(() => () => olayaGore({ tur: 'cikis' }), [olayaGore]));
   const sekmeGezinme = useNavigation();
   useEffect(() => {
-    const kaldir = sekmeGezinme.addListener('tabPress' as never, () => setGunDetayi(false));
-    return kaldir;
-  }, [sekmeGezinme]);
+    // tabPress gezinmeden önce gelir: isFocused() basılmadan önceki durumu gösterir.
+    const basma = sekmeGezinme.addListener('tabPress' as never, () => olayaGore({ tur: 'sekmeBasildi', planOdakta: sekmeGezinme.isFocused() }));
+    const durumu = sekmeGezinme.addListener('state' as never, () => {
+      const durum = sekmeGezinme.getState();
+      olayaGore({ tur: 'sekme', odakli: durum?.routes[durum.index]?.name });
+    });
+    return () => {
+      basma();
+      durumu();
+    };
+  }, [sekmeGezinme, olayaGore]);
 
   // #667 KK4: Android geri tuşu gün detayından genel bakışa döner.
   useEffect(() => {
@@ -1171,6 +1187,7 @@ function ProgramSekmesi({
 
   // #534 KK7: "+ Bu güne yer ekle" ve "Akşam için yakında · Tümü ›" Yer ekle'yi o gün seçili açar (#532 KK4).
   const yerEkleAc = () => {
+    if (gun && gunDetayi) yerEkleyeGidildi.current = true;
     if (gun) router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/kesfet', params: { id: seyahat.id, gun: String(gun.index), n: String(Date.now()) } });
   };
   const listemAc = () => router.navigate({ pathname: '/seyahat/[id]/listem', params: { id: seyahat.id } });

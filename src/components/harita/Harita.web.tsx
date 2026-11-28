@@ -47,7 +47,7 @@ function SigdirGit({ sigdir }: { sigdir?: HaritaSigdirma }) {
 /**
  * #33: Maps JS Polyline (kütüphanede hazır bileşen yok). #59 §C: seçili gün üç katman (gölge 11 · beyaz 9 · renk 5,5),
  * yürüyüş bacağında beyaz yön okları (FORWARD_OPEN_ARROW, ~24 px); #65: araba bacağı aynı katmanlar, düz, oksuz; kuş uçuşu
- * 3 px ince noktalı. #91: diğer günlerin rotası hiç gelmez.
+ * 3 px ince noktalı. #91: diğer günlerin rotası hiç gelmez. #667: genel bakış düz 4 px tek katman.
  */
 function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
   const harita = useMap();
@@ -72,7 +72,10 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
             : undefined,
       });
     // #136: araba bacağı kuş uçuşu kesik 4,5 px rota tonunda (gölgesiz); kuş uçuşu ince 3 px.
-    const katmanlar = cizgi.ince
+    // #667: genel bakış düz 4 px tek katman (gölgesiz, kenarsız, oksuz).
+    const katmanlar = cizgi.genel && !cizgi.kesik
+      ? [katman(cizgi.renk, 4, 3, {})]
+      : cizgi.ince
       ? [katman(cizgi.renk, 3, 0, { noktali: cizgi.kesik })]
       : cizgi.kesik && cizgi.arac
         ? [katman(cizgi.renk, 4.5, 0, { noktali: true })]

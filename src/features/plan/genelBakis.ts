@@ -108,7 +108,7 @@ export function genelHaritaVerisi(p: { gunler: Gun[]; duraklar: Durak[]; mekanla
     }
     if (noktalar.length === 0) continue;
     lejant.push({ gunId: g.id, index: g.index, renk: gunRengi(g.index), etiket: t('planV13.gunNo', { n: g.index }) });
-    if (noktalar.length > 1) cizgiler.push({ id: `genel:${g.id}`, noktalar, renk: rotaRengi(g.index), ince: true });
+    if (noktalar.length > 1) cizgiler.push({ id: `genel:${g.id}`, noktalar, renk: rotaRengi(g.index), genel: true });
   }
   return { pinler, cizgiler, lejant, noktalar: pinler.map((x) => x.konum) };
 }
@@ -132,4 +132,23 @@ export function ekleyenYuzu<U extends { user_id: string }>(addedBy: string | nul
 export function yuzRengiV13(sira: number): { zemin: string; harf: string } {
   const n = planV13.yuzler.length;
   return planV13.yuzler[((sira % n) + n) % n];
+}
+
+/**
+ * #672 (inceleme 2): Plan sekmesindeki gün detayının gezinme olaylarına kararı. `bayrak`: detaydaki "+ Durak ekle" (ya da
+ * akşam önerilerinin "Tümü"sü, ikisi de yalnız detayda görünür) ile Yer ekle'ye gidildi.
+ * - `cikis` (Plan odaktan çıktı): bayrak yoksa detay kapanır; bayrak varsa açık kalır.
+ * - `sekmeBasildi` (Plan sekmesine basıldı; olay gezinmeden önce gelir): yalnız Plan zaten odaktaysa kapanır.
+ * - `sekme` (tab durumu değişti): Yer ekle'deyken bayrak korunur; Plan'a dönünce detay açık kalır, bayrak iner; başka bir
+ *   sekmeye geçilirse detay kapanır.
+ */
+export type GunDetayiOlayi = { tur: 'cikis' } | { tur: 'sekmeBasildi'; planOdakta: boolean } | { tur: 'sekme'; odakli: string | undefined };
+
+export function gunDetayiOlayKarari(olay: GunDetayiOlayi, bayrak: boolean): { kapat: boolean; bayrak: boolean } {
+  if (olay.tur === 'cikis') return { kapat: !bayrak, bayrak };
+  if (olay.tur === 'sekmeBasildi') return olay.planOdakta ? { kapat: true, bayrak: false } : { kapat: false, bayrak };
+  if (!bayrak) return { kapat: false, bayrak: false };
+  if (olay.odakli === 'kesfet') return { kapat: false, bayrak: true };
+  if (olay.odakli === 'program') return { kapat: false, bayrak: false };
+  return { kapat: true, bayrak: false };
 }
