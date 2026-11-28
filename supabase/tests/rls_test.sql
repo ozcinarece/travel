@@ -3986,6 +3986,204 @@ begin
 end $$;
 reset role;
 delete from public.sehirler where id in ('64200000-0000-4000-8000-000000000011', '64200000-0000-4000-8000-000000000012');
+-- ---------------------------------------------------------------- #663: 30 gün kuralı, damga takibi (#658 incelemesi)
+insert into public.sehirler (id, ad, slug, lat, lng, yayin, place_id, tz, google_fetched_at) values
+  ('66300000-0000-4000-8000-000000000001', 'Damga Şehri 663', 'damga-sehri-663', 41.5, 29.5, true, 'ChIJ_663_sehir', 'Europe/Istanbul', now() - interval '5 days');
+-- KK1 · KK5: damgası 30 günü geçmiş `bilinen` öğesi koordinatsız döner; öğe (place_id) ve kategori kalır. Taze öğe damgasını korur.
+do $$
+declare
+  b jsonb := public.bilinen_temizle(jsonb_build_object(
+    'ChIJ-663-eski-00001', jsonb_build_object('kategori', 'museum', 'lat', 40.1, 'lng', 30.1, 'google_fetched_at', now() - interval '31 days'),
+    'ChIJ-663-taze-00002', jsonb_build_object('kategori', 'park', 'lat', 40.2, 'lng', 30.2, 'google_fetched_at', now() - interval '29 days')), now());
+begin
+  assert b ? 'ChIJ-663-eski-00001' and b -> 'ChIJ-663-eski-00001' ->> 'kategori' = 'museum'
+    and b -> 'ChIJ-663-eski-00001' -> 'lat' = 'null' and b -> 'ChIJ-663-eski-00001' -> 'lng' = 'null'
+    and (b -> 'ChIJ-663-eski-00001' ->> 'google_fetched_at')::timestamptz < now() - interval '30 days',
+    '#663 KK1: eski damgalı öğe koordinatsız döner; place_id, kategori ve eski damga kalır: ' || b::text;
+  assert (b -> 'ChIJ-663-taze-00002' ->> 'lat')::float = 40.2
+    and (b -> 'ChIJ-663-taze-00002' ->> 'google_fetched_at')::timestamptz < now() - interval '28 days', '#663 KK1: taze öğe damgasıyla kalır';
+  -- Varsayılan damga (kayıtta now()) yalnız damgasız öğeye; eski damga varsayılanla tazelenmez.
+  assert public.bilinen_temizle(b, now()) = b, '#663 KK1: ikinci temizlik aynı';
+end $$;
+
+-- KK3 · KK5: "Seyahatime al"da elle verilen taze damga durağın eski damgasını geçemez; 30 günü geçtiyse mekan koordinatsız.
+insert into public.geziler (id, sehir_id, baslik, slug, yayin) values
+  ('66300000-0000-4000-8000-000000000021', '66300000-0000-4000-8000-000000000001', 'Damga gezisi 663', 'damga-gezisi-663', true);
+insert into public.gezi_gunleri (id, gezi_id, sira) values ('66300000-0000-4000-8000-000000000022', '66300000-0000-4000-8000-000000000021', 1);
+insert into public.gezi_duraklari (id, gezi_gun_id, sira, ad, place_id, lat, lng, google_fetched_at) values
+  ('66300000-0000-4000-8000-000000000031', '66300000-0000-4000-8000-000000000022', 1, 'Eski Durak 663', 'ChIJ_663_durak_eski', 41.51, 29.51, now() - interval '31 days'),
+  ('66300000-0000-4000-8000-000000000032', '66300000-0000-4000-8000-000000000022', 2, 'Taze Durak 663', 'ChIJ_663_durak_taze', 41.52, 29.52, now() - interval '10 days');
+-- Çok gezili durum: aynı place_id başka (eski) bir gezide 31 günlük damgayla, taze gezide 5 günlük damgayla duruyor.
+insert into public.geziler (id, sehir_id, baslik, slug, yayin) values
+  ('66300000-0000-4000-8000-000000000041', '66300000-0000-4000-8000-000000000001', 'Eski gezi 663', 'eski-gezi-663', true),
+  ('66300000-0000-4000-8000-000000000051', '66300000-0000-4000-8000-000000000001', 'Taze gezi 663', 'taze-gezi-663', true);
+insert into public.gezi_gunleri (id, gezi_id, sira) values
+  ('66300000-0000-4000-8000-000000000042', '66300000-0000-4000-8000-000000000041', 1),
+  ('66300000-0000-4000-8000-000000000052', '66300000-0000-4000-8000-000000000051', 1);
+insert into public.gezi_duraklari (id, gezi_gun_id, sira, ad, place_id, lat, lng, google_fetched_at) values
+  ('66300000-0000-4000-8000-000000000043', '66300000-0000-4000-8000-000000000042', 1, 'Ortak Eski 663', 'ChIJ_663_ortak', 41.54, 29.54, now() - interval '31 days'),
+  ('66300000-0000-4000-8000-000000000053', '66300000-0000-4000-8000-000000000052', 1, 'Ortak Taze 663', 'ChIJ_663_ortak', 41.55, 29.55, now() - interval '5 days');
+set role authenticated;
+select pg_temp.as_user(:YS);
+do $$
+declare
+  v uuid;
+  p public.places;
+begin
+  v := public.geziden_seyahat_ac(
+    '{"name": "Damga 663", "city_place_id": "ChIJ_663_sehir", "city_label": "Damga Şehri 663", "lat": 41.5, "lng": 29.5, "tz": "Europe/Istanbul"}', 1,
+    jsonb_build_array(
+      jsonb_build_object('place_id', 'ChIJ_663_durak_eski', 'lat', 41.51, 'lng', 29.51, 'google_fetched_at', now(), 'dk', 45),
+      jsonb_build_object('place_id', 'ChIJ_663_durak_taze', 'lat', 41.52, 'lng', 29.52, 'dk', 45),
+      jsonb_build_object('place_id', 'ChIJ_663_gezide_yok', 'lat', 41.53, 'lng', 29.53, 'google_fetched_at', now() - interval '3 days', 'dk', 45)),
+    '[{"gun": 1, "place_id": "ChIJ_663_durak_eski", "order_key": "a"}]');
+  select * into p from public.places where trip_id = v and place_id = 'ChIJ_663_durak_eski';
+  assert p.lat is null and p.lng is null and p.google_fetched_at < now() - interval '30 days',
+    '#663 KK3: elle verilen taze damga durağın eski damgasını geçemez, koordinat boş: ' || row_to_json(p)::text;
+  assert (select count(*) from public.stops where trip_id = v) = 1, '#663 KK3: konumsuz mekan yine güne girer';
+  select * into p from public.places where trip_id = v and place_id = 'ChIJ_663_durak_taze';
+  assert p.lat = 41.52 and p.google_fetched_at between now() - interval '10 days 1 minute' and now() - interval '9 days 23 hours',
+    '#663 KK3: damga göndermeyen istemcide durağın damgası (now() değil): ' || row_to_json(p)::text;
+  select * into p from public.places where trip_id = v and place_id = 'ChIJ_663_gezide_yok';
+  assert p.lat = 41.53 and p.google_fetched_at between now() - interval '3 days 1 minute' and now() - interval '2 days 23 hours',
+    '#663 KK3: gezide olmayan mekanda istemcinin damgası';
+  delete from public.trips where id = v;
+  -- Çok gezili: `gezi_id` gelince yalnız o gezinin durağına bakılır; eski gezideki eski damga taze geziden alınan seyahati
+  -- koordinatsız yazdırmaz. Elle verilen taze damga yine o gezinin durağının damgasını geçemez.
+  v := public.geziden_seyahat_ac(
+    '{"gezi_id": "66300000-0000-4000-8000-000000000051", "name": "Damga 663", "city_place_id": "ChIJ_663_sehir", "city_label": "Damga Şehri 663", "lat": 41.5, "lng": 29.5, "tz": "Europe/Istanbul"}', 1,
+    jsonb_build_array(jsonb_build_object('place_id', 'ChIJ_663_ortak', 'lat', 41.55, 'lng', 29.55, 'google_fetched_at', now(), 'dk', 45)), '[]');
+  select * into p from public.places where trip_id = v and place_id = 'ChIJ_663_ortak';
+  assert p.lat = 41.55 and p.google_fetched_at between now() - interval '5 days 1 minute' and now() - interval '4 days 23 hours',
+    '#663 KK3: seçilen gezinin durağının damgası, başka gezininki değil: ' || row_to_json(p)::text;
+  delete from public.trips where id = v;
+  -- Eski geziden alınınca o gezinin eski damgası: koordinat boş.
+  v := public.geziden_seyahat_ac(
+    '{"gezi_id": "66300000-0000-4000-8000-000000000041", "name": "Damga 663", "city_place_id": "ChIJ_663_sehir", "city_label": "Damga Şehri 663", "lat": 41.5, "lng": 29.5, "tz": "Europe/Istanbul"}', 1,
+    jsonb_build_array(jsonb_build_object('place_id', 'ChIJ_663_ortak', 'lat', 41.54, 'lng', 29.54, 'google_fetched_at', now(), 'dk', 45)), '[]');
+  assert (select lat is null and google_fetched_at < now() - interval '30 days' from public.places where trip_id = v and place_id = 'ChIJ_663_ortak'),
+    '#663 KK3: eski gezinin durağı eski damgayla, koordinatsız';
+  delete from public.trips where id = v;
+  -- gezi_id gelmezse (eski istemci) ya da geçersizse güvenli taraf: bütün gezilerin en eski damgası.
+  v := public.geziden_seyahat_ac(
+    '{"gezi_id": "bozuk", "name": "Damga 663", "city_place_id": "ChIJ_663_sehir", "city_label": "Damga Şehri 663", "lat": 41.5, "lng": 29.5, "tz": "Europe/Istanbul"}', 1,
+    jsonb_build_array(jsonb_build_object('place_id', 'ChIJ_663_ortak', 'lat', 41.55, 'lng', 29.55, 'google_fetched_at', now(), 'dk', 45)), '[]');
+  assert (select lat is null and google_fetched_at < now() - interval '30 days' from public.places where trip_id = v and place_id = 'ChIJ_663_ortak'),
+    '#663 KK3: gezi_id yoksa bütün gezilerin en eski damgası (güvenli taraf)';
+  delete from public.trips where id = v;
+  -- Geçerli biçimde ama eşleşmeyen gezi_id: seçilen gezide durak yoksa bütün gezilerin en eski damgasına düşülür; istemcinin now()'ı
+  -- kazanmaz. (a) var olmayan bir gezinin rasgele uuid'si.
+  v := public.geziden_seyahat_ac(
+    '{"gezi_id": "6630dead-beef-4000-8000-00000000abcd", "name": "Damga 663", "city_place_id": "ChIJ_663_sehir", "city_label": "Damga Şehri 663", "lat": 41.5, "lng": 29.5, "tz": "Europe/Istanbul"}', 1,
+    jsonb_build_array(jsonb_build_object('place_id', 'ChIJ_663_durak_eski', 'lat', 41.51, 'lng', 29.51, 'google_fetched_at', now(), 'dk', 45)), '[]');
+  assert (select lat is null and google_fetched_at < now() - interval '30 days' from public.places where trip_id = v and place_id = 'ChIJ_663_durak_eski'),
+    '#663 KK3: rasgele gezi_id ile damga eski kalır, koordinat boş';
+  delete from public.trips where id = v;
+  -- (b) var olan ama bu place_id'yi taşımayan başka bir gezinin id'si (durak yalnız "Damga gezisi 663"te, 31 günlük).
+  v := public.geziden_seyahat_ac(
+    '{"gezi_id": "66300000-0000-4000-8000-000000000051", "name": "Damga 663", "city_place_id": "ChIJ_663_sehir", "city_label": "Damga Şehri 663", "lat": 41.5, "lng": 29.5, "tz": "Europe/Istanbul"}', 1,
+    jsonb_build_array(jsonb_build_object('place_id', 'ChIJ_663_durak_eski', 'lat', 41.51, 'lng', 29.51, 'google_fetched_at', now(), 'dk', 45)), '[]');
+  assert (select lat is null and google_fetched_at < now() - interval '30 days' from public.places where trip_id = v and place_id = 'ChIJ_663_durak_eski'),
+    '#663 KK3: başka gezinin id''siyle damga eski kalır, koordinat boş';
+  delete from public.trips where id = v;
+end $$;
+
+-- KK4 · KK5: "Tekrar kur" (istemci, `tekrarSehri` + `sehirKonumu`) yeni seyahati kaynağın şehir damgasıyla yazar; burada yalnız
+-- veritabanının bu damgayı now()'a çevirmediği sınanır. İstemcinin damgayı taşıdığının asıl kanıtı Jest testi:
+-- `src/features/sihirbaz/__tests__/tekrarDamga663.test.ts`.
+do $$
+declare
+  kaynak uuid;
+  yeni uuid;
+  d timestamptz;
+begin
+  insert into public.trips (owner_id, city_place_id, city_label, lat, lng, tz, google_fetched_at)
+    values (auth.uid(), 'ChIJ_663_sehir', 'Damga Şehri 663', 41.5, 29.5, 'Europe/Istanbul', now() - interval '20 days')
+    returning id, google_fetched_at into kaynak, d;
+  insert into public.trips (owner_id, city_place_id, city_label, lat, lng, tz, google_fetched_at)
+    select auth.uid(), t.city_place_id, t.city_label, t.lat, t.lng, t.tz, t.google_fetched_at from public.trips t where t.id = kaynak
+    returning id into yeni;
+  assert (select google_fetched_at = d and lat = 41.5 from public.trips where id = yeni), '#663 KK4: Tekrar kur kaynağın eski şehir damgasını taşır';
+  delete from public.trips where id in (kaynak, yeni);
+end $$;
+reset role;
+
+-- KK2 · KK5: gece adımı `bilinen` taslaktaki süresi geçmiş koordinatları boşaltır, sayısını kayda yazar; ikinci çalışma bir şey
+-- değiştirmez. Taslağın `updated_at`'i oynamaz.
+insert into public.sehir_rehberi_taslak (sehir_id, bolumler, bilinen, updated_at) values ('66300000-0000-4000-8000-000000000001', '[]',
+  jsonb_build_object(
+    'ChIJ-663-eski-00001', jsonb_build_object('kategori', 'museum', 'lat', 40.1, 'lng', 30.1, 'google_fetched_at', now() - interval '31 days'),
+    'ChIJ-663-eski-00003', jsonb_build_object('kategori', 'cafe', 'lat', 40.3, 'lng', 30.3, 'google_fetched_at', now() - interval '45 days'),
+    'ChIJ-663-taze-00002', jsonb_build_object('kategori', 'park', 'lat', 40.2, 'lng', 30.2, 'google_fetched_at', now() - interval '29 days'),
+    'ChIJ-663-bos-000004', jsonb_build_object('kategori', 'store', 'lat', null, 'lng', null, 'google_fetched_at', null)),
+  '2026-01-01T00:00:00Z');
+-- Ön koşul: bütün taslaklarda boşalacak öğe yalnız bu taslağın iki eski öğesi (sayı kesin olsun).
+do $$ begin
+  assert (select sum(public.bilinen_suresi_gecen_sayi(bilinen)) from public.sehir_rehberi_taslak) = 2, '#663 ön koşul: boşalacak iki öğe';
+end $$;
+set role service_role;
+do $$
+declare
+  k public.gece_temizligi_kayit;
+begin
+  k := public.gece_temizligi();
+  assert k.bilinen = 2, '#663 KK2: gece adımı süresi geçen iki öğeyi boşaltır: ' || row_to_json(k)::text;
+  assert (select count(*) from public.gece_temizligi_kayit where id = k.id and bilinen = k.bilinen) = 1, '#663 KK2: sayı kayda yazılır';
+  k := public.gece_temizligi();
+  assert k.bilinen = 0, '#663 KK5: ikinci çalışma bir şey değiştirmez: ' || row_to_json(k)::text;
+end $$;
+reset role;
+do $$
+declare
+  t public.sehir_rehberi_taslak;
+begin
+  select * into t from public.sehir_rehberi_taslak where sehir_id = '66300000-0000-4000-8000-000000000001';
+  assert t.bilinen -> 'ChIJ-663-eski-00001' -> 'lat' = 'null' and t.bilinen -> 'ChIJ-663-eski-00001' -> 'lng' = 'null'
+    and t.bilinen -> 'ChIJ-663-eski-00003' -> 'lat' = 'null' and t.bilinen -> 'ChIJ-663-eski-00003' ->> 'kategori' = 'cafe'
+    and (t.bilinen -> 'ChIJ-663-eski-00003' ->> 'google_fetched_at')::timestamptz < now() - interval '44 days',
+    '#663 KK2: süresi geçen öğeler koordinatsız, öğe ve damgası kalır: ' || t.bilinen::text;
+  assert (t.bilinen -> 'ChIJ-663-taze-00002' ->> 'lat')::float = 40.2, '#663 KK2: taze öğe kalır';
+  assert t.bilinen ? 'ChIJ-663-bos-000004', '#663 KK2: koordinatsız öğe kalır';
+  assert t.updated_at = '2026-01-01T00:00:00Z', '#663 KK2: taslağın updated_at''i değişmez';
+end $$;
+-- Adım düşerse yalnız kendi yazdıkları geri alınır: places adımı kalır, `bilinen` boş (null) yazılır (#642 içerik adımıyla aynı düzen).
+begin;
+create or replace function public.bilinen_koordinat_bosalt() returns integer
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  update public.sehir_rehberi_taslak set bilinen = '{}' where sehir_id = '66300000-0000-4000-8000-000000000001';
+  raise exception 'test: bilinen adımı düştü';
+end;
+$$;
+update public.places set lat = 40.31, lng = 30.31, google_fetched_at = now() - interval '31 days' where place_id = 'ChIJ_262_suresi';
+set role service_role;
+do $$
+declare k public.gece_temizligi_kayit;
+begin
+  k := public.gece_temizligi();
+  assert k.yer >= 1, '#663 KK2: bilinen adımı düşünce places adımı kalır: ' || row_to_json(k)::text;
+  assert k.bilinen is null, '#663 KK2: bilinen sayısı boş yazılır';
+  assert k.konum_kontrol is not null, '#663 KK2: içerik adımı etkilenmez';
+end $$;
+reset role;
+do $$
+begin
+  assert (select lat is null from public.places where place_id = 'ChIJ_262_suresi'), '#663 KK2: places boşaltması kalır';
+  assert (select bilinen ? 'ChIJ-663-taze-00002' from public.sehir_rehberi_taslak where sehir_id = '66300000-0000-4000-8000-000000000001'),
+    '#663 KK2: düşen bilinen adımının yazdığı geri alınır';
+end $$;
+rollback;
+-- Yetki: adım yalnız postgres (gece işi).
+set role service_role;
+select pg_temp.hata_bekle($$select public.bilinen_koordinat_bosalt()$$, '42501');
+reset role;
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.hata_bekle($$select public.bilinen_koordinat_bosalt()$$, '42501');
+reset role;
+delete from public.sehir_rehberi_taslak where sehir_id = '66300000-0000-4000-8000-000000000001';
+delete from public.sehirler where id = '66300000-0000-4000-8000-000000000001';
 -- ---------------------------------------------------------------- #345 KK1: kapak atfı (geziler, sehirler, yerler)
 -- Okuma ve yazma satırın mevcut kuralıyla aynı: yayındaki satırın atfı herkese görünür, taslağınki görünmez; yalnız admin yazar.
 -- Biçim denetimi: yalnız yazar / lisans / kaynak_url, yazar zorunlu, kaynak https.
