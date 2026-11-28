@@ -836,6 +836,8 @@
       "gunAzalt": "Bir gün azalt",
       "gunArttir": "Bir gün artır",
       "tarihHata": "Tarihler kaydedilemedi. Tekrar dener misin?",
+      "tarihKaydedilemedi": "Tarihler kaydedilemedi. Gezi sayfasından tarihleri değiştirebilirsin.",
+      "enCokGunIpucu": "En çok {gun} gün seçebilirsin",
       "hata": "Seyahat oluşturulamadı. Tekrar dener misin?",
       "oncekiAy": "Önceki ay",
       "sonrakiAy": "Sonraki ay",

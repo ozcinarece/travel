@@ -597,7 +597,7 @@ describe('#649 çekmecede sınır kaynağa göre, tarih hatası söylenir', () =
     fireEvent.press(screen.getByText('aralik-sec'));
     fireEvent.press(screen.getByText('Geziyi oluştur'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: 'arkadastan' } }));
-    expect(uyari).toHaveBeenCalledWith(t('genel.hataBaslik'), t('sihirbaz.nezaman.tarihHata'));
+    expect(uyari).toHaveBeenCalledWith(t('genel.hataBaslik'), t('sihirbaz.nezaman.tarihKaydedilemedi'));
     expect(mockAl).toHaveBeenCalledTimes(1);
     uyari.mockRestore();
   });
