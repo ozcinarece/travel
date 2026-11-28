@@ -65,6 +65,23 @@ export function odakla(el: HTMLElement, konum: 'bas' | 'son' | number) {
   sec.addRange(r);
 }
 
+/**
+ * #664 KK2: öğedeki `place_id`'li mekan bağlantısının metnini seçili hâlde odaklar; editörün ilk tuşu metnin üzerine yazar
+ * ("Metne bağla"da arama metni kalıcı bağlantı metni olarak kalmasın). Bağlantı ya da seçim yoksa false (çağıran düşer).
+ */
+export function baglantiMetniniSec(el: HTMLElement, placeId: string): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  const a = [...el.querySelectorAll('a')].find((x) => x.getAttribute('href') === `mekan:${placeId}`);
+  const sec = window.getSelection();
+  if (!a || !sec) return false;
+  el.focus();
+  const r = document.createRange();
+  r.selectNodeContents(a);
+  sec.removeAllRanges();
+  sec.addRange(r);
+  return true;
+}
+
 /** Seçimin editör kabına göre dikdörtgeni (araç çubuğunu konumlamak için). */
 export function secimKutusu(kap: HTMLElement): { x: number; y: number; genislik: number } | null {
   const sec = window.getSelection();

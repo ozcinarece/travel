@@ -7,8 +7,9 @@
 -- yazdığı biçim) aynı değil; yalnız kartta geçen (bağlantı metni olmayan) mekan da eşleşmeyen sayılır.
 -- Sütunlar:
 -- - `eslesmeyen`: KK4'ün saydığı satırlar;
--- - `eslesmeyen_yalniz_rehberde`: bunlardan gezi ve yer editörünün mekan listesinde de geçmeyenler (adı başka editörden gelmiş
---   olamaz: en kesin alt küme);
+-- - `eslesmeyen_yalniz_rehberde`: bunlardan gezi ve yer editörünün mekan listesinde de geçmeyenler (daha dar küme, ama kesin
+--   değil: yer editöründe "+ Yer" ile doğrudan eklenen yer (`yerSorgulari.ts` `yerOlustur`, Google adıyla) mekan listesinde
+--   geçmeden de bu kümeye girebilir);
 -- - `rehberde_toplam`: karşılaştırma için, rehberde geçen bütün yerler.
 with baglanti as (
   select coalesce(k.m[2], k.m[3]) as place_id, left(trim(k.m[1]), 120) as metin
