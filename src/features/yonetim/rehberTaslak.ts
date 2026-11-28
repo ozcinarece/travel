@@ -1,4 +1,5 @@
 // #156 rehber taslağı — saf kurallar: canlı bölümlerden taslak, taslaktan önizleme satırları, bölüm işlemleri. Testli.
+import { ty } from './metin';
 import { mekanBaglari, rehberGovdesi, rehberYazisi, type BolumTuru, type RehberBolumu } from './sehir';
 
 /** Taslaktaki bölüm (sehir_rehberi_taslak.bolumler öğesi). `bolum` yalnız eski 4 bölümde dolu. */
@@ -35,18 +36,18 @@ export function gorunenBilinen(
 }
 
 /**
- * #642: yayında yeni yerin adı (`rehber_yayinla.p_adlar`): yazıdaki mekanlardan adı bu oturumda bilinenler. `ad`: önbellekteki
- * ad (Google'a sorulmaz). Saklanmaz; sunucu yalnız yeni açılan yerin adı için kullanır.
+ * #664 KK2: "Metne bağla" ile eklenen satır içi bağlantı. Metni editörün arama kutusuna yazdığı metin (Google adı değil: o
+ * yalnız öneri listesinde görünür, kendiliğinden yazıya ve `yerler.ad`'a geçmez). Yazılmış metin yoksa (Maps linki
+ * yapıştırıldı) null: editör mekanı kart olarak ekler.
  */
-export function yayinAdlari(bolumler: readonly TaslakBolum[], ad: (placeId: string) => string | null | undefined): Record<string, string> {
-  const sonuc: Record<string, string> = {};
-  for (const b of bolumler) {
-    for (const m of mekanBaglari(b.govde)) {
-      const a = ad(m.place_id)?.trim();
-      if (a && !sonuc[m.place_id]) sonuc[m.place_id] = a;
-    }
-  }
-  return sonuc;
+export function satirIciBaglanti(girdi: string, placeId: string): string | null {
+  const ad = girdi.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim();
+  return ad ? `[${ad}](mekan:${placeId}) ` : null;
+}
+
+/** #664 KK3: yayın sonucu mesajı; adı olmadığı için yer açmayan mekan yoksa null. */
+export function adsizMekanMesaji(n: number): string | null {
+  return n > 0 ? ty('rehber.adsizMekan', { n }) : null;
 }
 
 export type CanliBolum = RehberBolumu & { gizli?: boolean };

@@ -1535,9 +1535,10 @@ begin
   exception when serialization_failure then null;
   end;
   assert exists (select 1 from public.sehir_rehberi where id = r.ulasim), 'reddedilen yayın canlıya dokunmaz';
-  -- #642: yeni yerin adı editörün bu oturumda seçtiği addan (`p_adlar`, saklanmaz); bilinen öğesiyle yalnız place_id eşleşir.
+  -- #664 KK1 · KK5: yeni yerin adı yalnız bağlantı metninden; `p_adlar` (Google adı) verilse de okunmaz. Kart metin taşımaz:
+  -- adsız kart mekanı yer açmaz, sayılır (KK3). Bilinen öğesiyle yalnız place_id eşleşir.
   assert public.rehber_yayinla('11111111-1111-4111-8111-000000000001', v_zaman,
-    '{"ChIJ-cam-sanat-0003": "Cam Sanatları Evi", "ChIJ-yeni-dukkan-0004": "Yeni Dükkân (Google)"}') = 2, 'yayın: bilinmeyen kart ve satır mekanı taslak yer açar';
+    '{"ChIJ-cam-sanat-0003": "Cam Sanatları Evi", "ChIJ-yeni-dukkan-0004": "Yeni Dükkân (Google)"}') = 1, 'yayın: yalnız adlı satır mekanı taslak yer açar';
   assert (select count(*) from public.sehir_rehberi where sehir_id = '11111111-1111-4111-8111-000000000001') = 4, 'canlı = taslak (4 bölüm; admin gizliyi de görür)';
   assert not exists (select 1 from public.sehir_rehberi where id = r.ulasim), 'taslakta olmayan bölüm silinir';
   assert (select string_agg(baslik, ',' order by sira) from public.sehir_rehberi where sehir_id = '11111111-1111-4111-8111-000000000001') = 'Ne yenir,Mahalleler,Akşam ne yapılır,İpuçları', 'sıra taslaktan';
@@ -1545,11 +1546,12 @@ begin
   assert (select yazi_md like E'# Ne yenir\n\nTatlı için%' from public.sehir_rehberi where id = r.yemek), 'yazı: # başlık + gövde';
   assert (select string_agg(place_id || ':' || bicim, ',' order by sira) from public.icerik_mekanlari where sahip_id = r.yemek)
     = 'ChIJ-met-helva-00002:satir,ChIJ-yeni-dukkan-0004:satir,ChIJ-cam-sanat-0003:kart', 'mekanlar yazı sırasıyla';
-  assert (select ad from public.yerler where place_id = 'ChIJ-cam-sanat-0003') = 'Cam Sanatları Evi', 'kart mekanının adı editörün seçiminden';
-  assert (select ad from public.yerler where place_id = 'ChIJ-yeni-dukkan-0004') = 'Yeni Dükkân (Google)', 'satır içi mekanın adı önce seçilen ad, bağlantı metni değil';
+  assert not exists (select 1 from public.yerler where place_id = 'ChIJ-cam-sanat-0003'), '#664 KK1: adsız kart mekanı Google adıyla yer açmaz';
+  assert (select ad from public.yerler where place_id = 'ChIJ-yeni-dukkan-0004') = 'şuradaki dükkân', '#664 KK5: Google adı verilse de yerler.ad bağlantı metni';
+  assert public.rehber_adsiz_mekan_sayisi('11111111-1111-4111-8111-000000000001') = 1, '#664 KK3 · KK5: adsız kart mekanı sayılır';
   -- #642 KK2 · KK5: taze damga yere taşınır, koordinat kalır.
-  assert (select lat = 39.76 and google_fetched_at between now() - interval '1 minute' and now()
-    from public.yerler where place_id = 'ChIJ-cam-sanat-0003'), '#642 KK5: taze damgalı bilinen öğesinden açılan yer damgasını ve koordinatını korur';
+  assert (select lat = 39.77 and google_fetched_at between now() - interval '1 minute' and now()
+    from public.yerler where place_id = 'ChIJ-yeni-dukkan-0004'), '#642 KK5: taze damgalı bilinen öğesinden açılan yer damgasını ve koordinatını korur';
   assert (select yayinlandi_at >= updated_at from public.sehir_rehberi_taslak where sehir_id = '11111111-1111-4111-8111-000000000001'), 'taslak yayınlandı damgası';
   assert (select count(*) from public.sehir_rehberi_surum where sehir_id = '11111111-1111-4111-8111-000000000001' and neden = 'yayin') = 1, 'yayın sürümü';
   -- Başka şehrin bölüm kimliğiyle yayın reddedilir (Taslak Şehir'in taslağında Eskişehir'in Ne yenir'i).
@@ -1590,6 +1592,10 @@ begin
 end $$;
 select pg_temp.hata_bekle($$select public.rehber_taslak_kaydet('11111111-1111-4111-8111-000000000001', '[]')$$, '42501');
 select pg_temp.hata_bekle($$select public.rehber_yayinla('11111111-1111-4111-8111-000000000001', now())$$, '42501');
+-- #664 KK3: adsız mekan sayısı yalnız admine.
+select pg_temp.hata_bekle($$select public.rehber_adsiz_mekan_sayisi('11111111-1111-4111-8111-000000000001')$$, '42501');
+set role anon;
+select pg_temp.hata_bekle($$select public.rehber_adsiz_mekan_sayisi('11111111-1111-4111-8111-000000000001')$$, '42501');
 reset role;
 
 -- #642 KK2 · KK5: `bilinen` öğesi damgasıyla saklanır ve yayında damga `yerler`'e taşınır. 30 günü geçen ya da damgasız koordinat
@@ -1603,11 +1609,12 @@ declare
 begin
   v := public.rehber_taslak_kaydet('22222222-2222-4222-8222-000000000002',
     jsonb_build_array(jsonb_build_object('id', '64200000-0000-4000-8000-000000000001', 'baslik', 'Damga', 'gizli', false, 'govde',
-      E'::mekan[ChIJ-642-eski-000001]\n\n[Taze Yer](mekan:ChIJ-642-taze-000002)\n\n::mekan[ChIJ-642-gelecek-03]\n\n[Eski Biçim](mekan:ChIJ-642-eski-bicim4)')),
+      E'[Eski Kart](mekan:ChIJ-642-eski-000001)\n\n[Taze Yer](mekan:ChIJ-642-taze-000002)\n\n[Gelecek Kart](mekan:ChIJ-642-gelecek-03)\n\n[Eski Biçim](mekan:ChIJ-642-eski-bicim4)\n\n::mekan[ChIJ-664-adsiz-kart1]')),
     jsonb_build_object(
       'ChIJ-642-eski-000001', jsonb_build_object('kategori', 'museum', 'lat', 40.1, 'lng', 30.1, 'google_fetched_at', now() - interval '31 days'),
       'ChIJ-642-taze-000002', jsonb_build_object('ad', 'Google Taze', 'kategori', 'park', 'lat', 40.2, 'lng', 30.2, 'google_fetched_at', now() - interval '5 days'),
-      'ChIJ-642-gelecek-03', jsonb_build_object('kategori', 'cafe', 'lat', 40.3, 'lng', 30.3, 'google_fetched_at', now() + interval '10 days')),
+      'ChIJ-642-gelecek-03', jsonb_build_object('kategori', 'cafe', 'lat', 40.3, 'lng', 30.3, 'google_fetched_at', now() + interval '10 days'),
+      'ChIJ-664-adsiz-kart1', jsonb_build_object('kategori', 'cafe', 'lat', 40.5, 'lng', 30.5, 'google_fetched_at', now() - interval '1 day')),
     'kayit', v);
   assert (select (bilinen -> 'ChIJ-642-gelecek-03' ->> 'google_fetched_at')::timestamptz <= now() and not (bilinen -> 'ChIJ-642-taze-000002' ? 'ad')
     from public.sehir_rehberi_taslak where sehir_id = '22222222-2222-4222-8222-000000000002'), '#642 KK2: gelecek damga now()''a iner, ad saklanmaz';
@@ -1622,14 +1629,18 @@ set role authenticated;
 select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
 do $$
 begin
+  -- #664 KK1 · KK5: eski ve gelecek damgalı mekanlar adlı bağlantıyla geçer (yer açar); adsız kart (`p_adlar`'da Google adı
+  -- olsa da) yer açmaz, sayılır.
   assert public.rehber_yayinla('22222222-2222-4222-8222-000000000002', current_setting('test.t642')::timestamptz,
-    '{"ChIJ-642-eski-000001": "Eski Kart", "ChIJ-642-gelecek-03": "Gelecek Kart"}') = 4, '#642: dört yer açılır';
+    '{"ChIJ-642-eski-000001": "Eski Kart", "ChIJ-642-gelecek-03": "Gelecek Kart", "ChIJ-664-adsiz-kart1": "Google Kart"}') = 4, '#642: dört yer açılır';
+  assert not exists (select 1 from public.yerler where place_id = 'ChIJ-664-adsiz-kart1'), '#664 KK1: adsız kart Google adıyla yer açmaz';
+  assert public.rehber_adsiz_mekan_sayisi('22222222-2222-4222-8222-000000000002') = 1, '#664 KK3: adsız kart sayılır';
   assert (select lat is null and lng is null and google_fetched_at < now() - interval '30 days' and ad = 'Eski Kart'
     from public.yerler where place_id = 'ChIJ-642-eski-000001'), '#642 KK5: eski damgalı bilinen öğesinden yayınlanan yer koordinatsız açılır';
   assert (select lat = 40.2 and ad = 'Taze Yer'
       and google_fetched_at between now() - interval '5 days 1 minute' and now() - interval '4 days 23 hours'
     from public.yerler where place_id = 'ChIJ-642-taze-000002'), '#642 KK5: taze damgalı öğe damgasını korur';
-  assert (select lat = 40.3 and google_fetched_at <= now() from public.yerler where place_id = 'ChIJ-642-gelecek-03'), '#642 KK2: gelecek damga now()';
+  assert (select lat = 40.3 and google_fetched_at <= now() and ad = 'Gelecek Kart' from public.yerler where place_id = 'ChIJ-642-gelecek-03'), '#642 KK2: gelecek damga now()';
   assert (select lat is null and ad = 'Eski Biçim' from public.yerler where place_id = 'ChIJ-642-eski-bicim4'),
     '#642 KK2: damgasız koordinat yazılmaz; eski öğedeki Google adı kullanılmaz';
   -- KK4: temizlik kuralı — ad atılır, damgasız koordinat boşalır, damgalı öğe aynı kalır; ikinci geçiş bir şey değiştirmez.
@@ -1642,7 +1653,7 @@ begin
     '#642 KK4: yeni biçimdeki taslağa temizlik dokunmaz';
 end $$;
 reset role;
-delete from public.yerler where place_id like 'ChIJ-642-%';
+delete from public.yerler where place_id like 'ChIJ-642-%' or place_id like 'ChIJ-664-%';
 
 -- ---------------------------------------------------------------- İçerik hattı (docs/07): taslak yükle / sil, şehirler, kontrol, bütçe
 -- Yalnız postgres (Yönetim API) çalıştırır; yayin=false zorlanır; yayındaki geziye dokunulmaz; slug çakışması reddedilir;

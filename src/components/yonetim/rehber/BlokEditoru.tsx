@@ -16,6 +16,7 @@ import {
   type SlashSecenek,
 } from '@/features/yonetim/bloklar';
 import { ty } from '@/features/yonetim/metin';
+import { satirIciBaglanti } from '@/features/yonetim/rehberTaslak';
 import { useIcerikMekanlari, type BilinenMekanlar } from '@/features/icerik/mekanBilgileri';
 import { hafifOnbellek, type HafifYer, type Merkez } from '@/features/yerler/api';
 import { bilinenKategori } from '@/lib/kategori';
@@ -203,7 +204,7 @@ export function BlokEditoru({ md, onDegis, merkez, fotoYukle, onHata, onMekanSec
     setOdak({ id: hedef, konum: 'son' });
   };
 
-  const mekanSecildi = (yer: HafifYer, bicim: MekanBicimi) => {
+  const mekanSecildi = (yer: HafifYer, bicim: MekanBicimi, girdi: string) => {
     const kutu = mekanKutusu;
     setMekanKutusu(null);
     if (!kutu) return;
@@ -219,12 +220,13 @@ export function BlokEditoru({ md, onDegis, merkez, fotoYukle, onHata, onMekanSec
       return;
     }
     if (kutu.mod === 'degistir') return blokGuncelle(kutu.blok, { place_id: yer.place_id });
-    if (bicim === 'kart') {
+    // #664 KK2: bağlantı metni editörün yazdığı metin; Google adı yazıya geçmez. Yazılmış metin yoksa (Maps linki) kart.
+    const md = bicim === 'metin' ? satirIciBaglanti(girdi, yer.place_id) : null;
+    if (md === null) {
       degistir((b) => b.map((x) => (x.id === kutu.blok ? { id: kutu.blok, tur: 'mekan', place_id: yer.place_id } : x)));
       return;
     }
-    const ad = yer.ad.replace(/[[\]]/g, '');
-    degistir((b) => b.map((x) => (x.id === kutu.blok ? { id: kutu.blok, tur: 'paragraf', md: `[${ad}](mekan:${yer.place_id}) ` } : x)));
+    degistir((b) => b.map((x) => (x.id === kutu.blok ? { id: kutu.blok, tur: 'paragraf', md } : x)));
     setOdak({ id: kutu.blok, konum: 'son' });
   };
 

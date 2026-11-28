@@ -16,7 +16,8 @@ type Props = {
   sabitBicim?: MekanBicimi;
   /** "02 · Ne yenir’de de var" rozeti. */
   baskaBolumde?: (placeId: string) => { no: string; baslik: string } | null;
-  onEkle: (yer: HafifYer, bicim: MekanBicimi) => void;
+  /** `girdi`: editörün arama kutusuna yazdığı metin (#664 KK2: "Metne bağla"da bağlantı metni; Maps linkinde boş). */
+  onEkle: (yer: HafifYer, bicim: MekanBicimi, girdi: string) => void;
   onVazgec: () => void;
 };
 
@@ -52,7 +53,7 @@ export function MekanEkleKutusu({ merkez, sabitBicim, baskaBolumde, onEkle, onVa
       // Kart, adını bu cevaptan çizer (taslağa yazılana kadar) — ortak önbelleğe.
       if (yer) hafifOnbellek.yaz([yer], 'pro');
       if (!yer) throw new Error('bos');
-      onEkle(yer, bicim);
+      onEkle(yer, bicim, link ? '' : girdi);
     } catch {
       setHata(true);
     } finally {

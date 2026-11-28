@@ -529,7 +529,8 @@
     }
   },
   "rehber": {
-    "kaydedildi": "Kaydedildi · {saat}"
+    "kaydedildi": "Kaydedildi · {saat}",
+    "adsizMekan": "{n} mekânın adı yok, yer olarak açılmadı. Bağlantı metnine ad yazıp yeniden yayınla."
   },
   "rehberEditor": {
     "sayfa": "SAYFA",

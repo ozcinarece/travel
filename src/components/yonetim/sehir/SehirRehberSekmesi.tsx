@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 
 import { saatMetni } from '@/features/yonetim/gezi';
 import { ty } from '@/features/yonetim/metin';
-import { rehberMekanSayisi } from '@/features/yonetim/rehberTaslak';
+import { adsizMekanMesaji, rehberMekanSayisi } from '@/features/yonetim/rehberTaslak';
 import { cakismaMi, KAPAK_OZET, useRehberYazari } from '@/features/yonetim/rehberYazari';
 import type { SehirAlanlari } from '@/features/yonetim/sehir';
 import type { Merkez } from '@/features/yerler/api';
@@ -62,7 +62,9 @@ export function SehirRehberSekmesi({ sehirId, sehir, sekmeler, merkez, fotoYukle
     setYayinMesgul(true);
     setHata(null);
     try {
-      await y.yayinla();
+      const { adsiz } = await y.yayinla();
+      // #664 KK3: adı olmadığı için yer açmayan mekanlar aynı mesaj alanında (yeni bileşen yok).
+      setHata(adsizMekanMesaji(adsiz));
     } catch (e) {
       // Çakışmada ayrı uyarı (Yeniden yükle) görünür.
       if (!cakismaMi(e)) setHata(ty('rehberEditor.yayinHata'));
