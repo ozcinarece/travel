@@ -6,6 +6,11 @@ import { Stack } from 'expo-router';
 // kaydırma bir önceki ekrana döner. Yeni seyahat sihirbazı tam ekran (#98).
 // #624 KK1–KK3 (kanvas `Profil_v12_Kendi`): kendi profilin de bu yığında; alt menü yok, iOS kenardan kaydırma ve Android geri
 // tuşu açıldığı ekrana döner (sağ üstteki yuvarlaktan Keşfet'e, seyahatin içinden seyahate).
+// #633 KK2: yığının çapası `(menu)`. Uygulama doğrudan `/profil` (ya da `/kaydettiklerim`) ile açılınca altına Keşfet konur;
+// Android geri tuşu, iOS kaydırma ve ekrandaki ok aynı yere, Keşfet'e gider. Expo Router 57'de adı `anchor`
+// (`initialRouteName` eski adı); yalnız bu yığını etkiler, kök yığındaki `kisi/[id]`, `r/[token]` değişmez.
+export const unstable_settings = { anchor: '(menu)' };
+
 export default function AnaYiginLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>

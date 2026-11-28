@@ -121,6 +121,9 @@ export function ProfilV12({ kisi }: { kisi: string }) {
 }
 
 // #624 KK4: yığında önceki ekran varsa ona; yoksa (bağlantıyla ya da yeniden başlatmayla doğrudan profilde açılış) Keşfet'e.
+// #633 KK1: kendi profilinde alt menü yok. Ana ekran çubuğu yoksa kanvastaki 40; varsa son kart çubuğun 16 üstünde biter.
+export const kendiAltBosluk = (altKenar: number) => Math.max(40, altKenar + 16);
+
 export const profilGeri = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
 
 function UstSatir({ kendi }: { kendi: boolean }) {
@@ -163,7 +166,7 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
   const geziOlustur = (giris: GeziGirisi) => router.push({ pathname: '/(tabs)/yeni', params: geziOlusturParametreleri(sehirler.data, giris) });
   // Profil özeti önbelleğini `useProfilGuncelle` geçersiz kılar (Ayarlar'dan değişince de).
   const gizlilikSec = (g: HaritaGizliligi) => profilGuncelle.mutate({ map_visibility: g });
-  const altBosluk = o.kendi ? 40 : 52 + 12 + Math.max(30, kenar.bottom) + 16;
+  const altBosluk = o.kendi ? kendiAltBosluk(kenar.bottom) : 52 + 12 + Math.max(30, kenar.bottom) + 16;
 
   return (
     <View style={s.ekran}>
