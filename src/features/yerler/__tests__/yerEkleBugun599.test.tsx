@@ -500,6 +500,8 @@ describe('#621 Yer ekle bugün takibi 2', () => {
     expect(screen.queryByText(' bugüne eklendi')).toBeNull();
   });
 
+  // #645 KK2: davranış `Kesfet` `key={id}` ile yeniden kurulduğu için zaten sağlanıyordu; `ekranAcik` koruması önlem.
+  // Bu test, `key` kaldırılırsa diye konmuş bir regresyon testidir.
   it('#645 KK2: ekleme sürerken seyahat değişir ve ekleme hata verirse hata yeni seyahatte gösterilmez', async () => {
     let ac: () => void = () => undefined;
     mockDurakEkleme.bekle = new Promise<void>((c) => (ac = c));

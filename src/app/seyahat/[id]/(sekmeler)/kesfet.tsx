@@ -460,6 +460,7 @@ function Kesfet({
   // #621 KK6: ekleme sürerken seyahat değişirse eski eklemenin bildirimi yeni seyahatte açılmaz. `Kesfet` `key={id}` ile
   // çizildiği için seyahat değişince bu örnek kaldırılır; biten eski ekleme bildirim ve bant yan etkisi (`kisaBildirim`,
   // `cikarmaBandiniKapat`) çalıştırmaz.
+  // #645 KK2: hata yolları da `ekranAcik`'e bakar; `key` kaldırılırsa geri alma ve çıkarma hataları da korunmalı.
   const ekranAcik = useRef(true);
   useEffect(() => {
     ekranAcik.current = true;

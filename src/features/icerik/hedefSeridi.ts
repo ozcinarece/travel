@@ -33,7 +33,7 @@ export function seritKaydirma(yeniSecili: boolean, o: SeritOlcusu): SeritKaydirm
 
 /**
  * #620 KK1: hedef çip etiketindeki tarih, ekran okuyucuya "–" ve ay kısaltması olmadan: aynı ay "12 ile 14 Aralık arası",
- * farklı ay "28 Aralık ile 2 Ocak arası", farklı yıl "28 Aralık 2026 ile 2 Ocak 2027 arası" (#645), tek gün "12 Aralık". Çipte görünen metin (`tarihAraligi`) değişmez.
+ * farklı ay "28 Ekim ile 2 Kasım arası", farklı yıl "28 Aralık 2026 ile 2 Ocak 2027 arası" (#645), tek gün "12 Aralık". Çipte görünen metin (`tarihAraligi`) değişmez.
  */
 export function hedefCipTarihi(start: Tarih, end: Tarih): string {
   const b = parcala(start);
