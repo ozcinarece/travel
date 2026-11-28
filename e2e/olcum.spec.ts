@@ -42,8 +42,11 @@ async function olc(page: Page, yol: string, hazirMetin: string, ag: (typeof AG)[
   // İlk görünen metin: #549 açılış katmanı (600 ms'de belirir) ya da uygulamanın kendisi.
   await page.waitForFunction(() => (document.body?.innerText ?? '').trim().length > 0, null, { polling: 50, timeout: 120_000 });
   const ilkMetin = Date.now() - bas;
-  await expect(page.getByText(hazirMetin)).toBeVisible({ timeout: 120_000 });
+  // #657: an sayfada, her karede yoklanır. `expect(...).toBeVisible()` ilk denemelerden sonra 500 ms arayla yoklar; ölçüm
+  // ±0,5 sn kayıyordu (aynı derleme 4,7 ya da 4,9 sn). Görünürlük ayrıca doğrulanır (süreye girmez).
+  await page.waitForFunction((m) => (document.body?.innerText ?? '').includes(m), hazirMetin, { polling: 'raf', timeout: 120_000 });
   const hazir = Date.now() - bas;
+  await expect(page.getByText(hazirMetin)).toBeVisible();
   await cdp.detach();
   const rpc = cagrilar.filter((c) => /\/rpc\/(davet_ozeti|paylasim_ozeti)$/.test(c.yol)).length;
   return { ilkMetin, hazir, js, font, rpc };

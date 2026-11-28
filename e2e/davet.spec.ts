@@ -1,10 +1,13 @@
 // #550 KK3: davet (/r/{token}) ve paylaşım (/r/g/{token}) yolları web'de uçtan uca. İlk açılış küçük davet girişiyle
 // (src/davet-web) gelir; giriş, seyahat ve ana sayfa tam uygulamada açılır. Supabase taklit (supabaseTaklidi.ts).
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import tr from '../src/i18n/tr.json';
 import { ANDROID9_CHROME74, ANDROID9_WEBVIEW, chrome74Yaklasimi } from './eskiTarayici';
-import { DAVET_TOKENI, DEPO_ANAHTARI, PAYLASIM_HARITALI, PAYLASIM_TOKENI, SEYAHAT, YENI_SEYAHAT, oturum, supabaseTaklidi, type Cagri } from './supabaseTaklidi';
+import { sohbetTaklidi } from './sohbetTaklidi';
+import { DAVET_TOKENI, DEPO_ANAHTARI, PAYLASIM_HARITALI, PAYLASIM_TOKENI, SEYAHAT, SUPABASE, YENI_SEYAHAT, oturum, supabaseTaklidi, type Cagri } from './supabaseTaklidi';
 
 /** Sayfanın indirdiği giriş (entry) JS dosyaları; önden indirme (prefetch) ayrı listede. */
 function girisleriIzle(page: Page): string[] & { onden: string[] } {
@@ -245,6 +248,106 @@ test.describe('erken özet (#643)', () => {
     expect(ozet).toHaveLength(1);
     // Oturumun erişim anahtarı (JWT), anon anahtar değil: `uye` alanı oturuma bağlı.
     expect(ozet[0].yetki).toMatch(/^Bearer eyJ/);
+  });
+});
+
+// #657 KK1: davet girişinin ilk yüklemesinde Supabase realtime (Phoenix) ve storage kodu yok; ikisi derlemede ayrı parça.
+// İz: realtime-js'in `phx_join` olayı ve storage-js'in imzalı adres yolu (`/object/sign/`) supabase-js'in kendisinde geçmez.
+test.describe('davet girişi: realtime ve storage ayrı parça (#657)', () => {
+  const jsDizini = path.join(process.env.WEB_DIST ?? 'dist', '_expo/static/js/web');
+  const izler = { realtime: 'phx_join', storage: '/object/sign/' } as const;
+  /** Davet girişinin dinamik içe aktarma (`import()`) listesindeki parçalar: Metro girişe `paths:{id:"/_expo/…js"}` yazar. */
+  const davetParcalari = (girisGovdesi: string) =>
+    [...new Set([...girisGovdesi.matchAll(/"\/_expo\/static\/js\/web\/([^"/]+\.js)"/g)].map((m) => m[1]))].map((ad) => ({
+      ad,
+      govde: readFileSync(path.join(jsDizini, ad), 'utf8'),
+    }));
+
+  for (const [ad, yol, metin] of [
+    ['davet', `/r/${DAVET_TOKENI}`, tr.davet.katilGoogle],
+    ['paylaşım', `/r/g/${PAYLASIM_TOKENI}`, tr.paylasim.seyahatimeAl],
+  ] as const) {
+    test(`${ad}: ilk yüklemede inen JS'te realtime ve storage yok`, async ({ page }) => {
+      await supabaseTaklidi(page);
+      const inenler: Promise<{ ad: string; govde: string }>[] = [];
+      page.on('response', (y) => {
+        const dosya = new URL(y.url()).pathname.match(/\/_expo\/static\/js\/web\/([^/]+\.js)$/)?.[1];
+        if (dosya && !(y.request().headers()['sec-purpose'] ?? '').includes('prefetch')) inenler.push(y.text().then((govde) => ({ ad: dosya, govde })));
+      });
+      const davetGirisi = await sayfaGirisi(page, yol);
+      await page.goto(yol);
+      await expect(page.getByText(metin)).toBeVisible();
+      const js = await Promise.all(inenler);
+      expect(js.map((j) => j.ad)).toEqual([davetGirisi]);
+      const parcalar = davetParcalari(js[0].govde);
+      expect(parcalar.map((p) => p.ad)).not.toContain(davetGirisi);
+      for (const [modul, iz] of Object.entries(izler)) {
+        for (const j of js) expect(j.govde.includes(iz), `${j.ad}: ${modul}`).toBe(false);
+        // Modül davet girişinin kendi ayrı parçalarından birinde (tam uygulamanın girişi sayılmaz).
+        expect(parcalar.filter((p) => p.govde.includes(iz)).length, modul).toBeGreaterThan(0);
+      }
+    });
+  }
+});
+
+// #657 KK3: davetle katıldıktan sonra tam uygulamada sohbet (mesaj gönderme, başkasının mesajı realtime ile) ve fotoğraf
+// yükleme web'de çalışır. Taklit: e2e/sohbetTaklidi.ts (durumlu mesajlar, `sohbet` kovası, Phoenix yuvası).
+test.describe('katıldıktan sonra sohbet ve fotoğraf (#657)', () => {
+  test('mesaj gönderilir, gelen mesaj canlı düşer, fotoğraf yüklenip gösterilir', async ({ page }) => {
+    const hatalar: string[] = [];
+    page.on('pageerror', (e) => hatalar.push(e.message));
+    await girisliAc(page);
+    const cagrilar = await supabaseTaklidi(page);
+    const sohbet = await sohbetTaklidi(page);
+    await page.goto(`/r/${DAVET_TOKENI}`);
+    await page.waitForURL(new RegExp(`/seyahat/${SEYAHAT}/gezi\\?katildin=1`), { timeout: 30_000 });
+    expect(cagrilar.filter((c) => c.yol === '/rest/v1/rpc/davetle_katil')).toHaveLength(1);
+    // Katılım penceresi kapanır, Sohbet sekmesine geçilir.
+    await page.getByRole('button', { name: tr.davet.katildin.program }).first().click();
+    await page.getByText(tr.seyahatMenusu.sohbet, { exact: true }).click();
+    await expect(page.getByText(tr.sohbet.bos)).toBeVisible({ timeout: 30_000 });
+    // Seyahat kanalı mesajları dinliyor (realtime yuvası açıldı, katılım yanıtlandı).
+    await expect.poll(() => sohbet.kanallar.some((k) => k.topic === `realtime:seyahat:${SEYAHAT}` && k.tablolar.some((t) => t.table === 'mesajlar')), { timeout: 30_000 }).toBe(true);
+
+    // Mesaj gönder.
+    await page.getByLabel(tr.sohbet.yaz).fill('Merhaba, ben de geldim');
+    await page.getByRole('button', { name: tr.sohbet.gonder }).click();
+    await expect.poll(() => sohbet.mesajlar.map((m) => [m.tur, m.metin])).toEqual([['metin', 'Merhaba, ben de geldim']]);
+    await expect(page.getByText('Merhaba, ben de geldim')).toBeVisible();
+    await expect(page.getByLabel(tr.sohbet.yaz)).toHaveValue('');
+
+    // Başka üyenin mesajı realtime olayıyla gelir (sayfa yenilenmeden).
+    sohbet.digerYazar('Hoş geldin!');
+    await expect(page.getByText('Hoş geldin!')).toBeVisible({ timeout: 15_000 });
+
+    // Fotoğraf: galeri (web'de dosya seçici) → `sohbet` kovasına yükleme → fotoğraflı mesaj → imzalı adresle görüntü.
+    const jpeg = await page.evaluate(() => {
+      const tuval = document.createElement('canvas');
+      tuval.width = 8;
+      tuval.height = 8;
+      const c = tuval.getContext('2d')!;
+      c.fillStyle = '#152A6B';
+      c.fillRect(0, 0, 8, 8);
+      return tuval.toDataURL('image/jpeg', 0.9).split(',')[1];
+    });
+    const gorseller: string[] = [];
+    page.on('response', (y) => {
+      if (y.request().method() === 'GET' && y.status() === 200 && (y.headers()['content-type'] ?? '').startsWith('image/')) gorseller.push(y.url());
+    });
+    const secici = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: tr.sohbet.ek.foto }).click();
+    await (await secici).setFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') });
+    await expect.poll(() => sohbet.dosyalar.length, { timeout: 15_000 }).toBe(1);
+    const [dosya] = sohbet.dosyalar;
+    expect(dosya.kova).toBe('sohbet');
+    expect(dosya.yol).toMatch(new RegExp(`^${SEYAHAT}/[0-9a-z]+-[0-9a-z]+\\.jpg$`));
+    expect(dosya.tur).toBe('image/jpeg');
+    expect(dosya.govde.subarray(0, 2).toString('hex')).toBe('ffd8');
+    await expect.poll(() => sohbet.mesajlar.find((m) => m.tur === 'foto')?.foto_yolu).toBe(dosya.yol);
+    await expect(page.getByRole('img', { name: tr.sohbet.ek.foto })).toBeVisible({ timeout: 15_000 });
+    // Görüntü yüklenen dosyanın imzalı adresinden geldi.
+    await expect.poll(() => gorseller.some((u) => u.startsWith(`${SUPABASE}/storage/v1/object/sign/sohbet/${dosya.yol}?token=`))).toBe(true);
+    expect(hatalar).toEqual([]);
   });
 });
 
