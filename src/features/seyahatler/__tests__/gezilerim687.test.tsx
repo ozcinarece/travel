@@ -17,10 +17,11 @@ import {
   simdiBasligi,
   yaklasanAltV14,
 } from '@/features/seyahatler/gezilerim';
-import { kimlerleKisileri } from '@/features/geziKur/kimlerle';
+import { kimlerleKisileri, kimlerleSecilenler } from '@/features/geziKur/kimlerle';
 import type { SeyahatOzet } from '@/lib/tipler';
 
 import GezilerimEkrani from '../../../app/(tabs)/(menu)/seyahatler';
+import GezilerimTumuEkrani from '../../../app/gezilerim-tumu';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -37,10 +38,12 @@ jest.mock('@/components/paylasim/PaylasimCekmecesi', () => {
 let mockAkis: ArkadasPaylasimi[] = [];
 jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadasPaylasimlari: () => ({ data: mockAkis }) }));
 let mockDavetler: GelenDavet[] = [];
+let mockParam: { bolum?: string } = {};
 const mockReddet = jest.fn();
 const mockKatil = jest.fn();
 jest.mock('@/features/davet/uygulamaIci', () => ({
   ...jest.requireActual<object>('@/features/davet/uygulamaIci'),
+  useDavetlerim: () => ({ data: mockDavetler }),
   useDavetEylemleri: () => ({ davetler: mockDavetler, yenile: jest.fn(), katil: mockKatil, katilan: null, reddet: mockReddet, geriAl: jest.fn(), bekleyen: null }),
 }));
 let mockSorgu: { data?: SeyahatOzet[]; isError?: boolean; isFetching?: boolean } = { data: [] };
@@ -51,9 +54,9 @@ jest.mock('@/features/seyahatler/sorgular', () => ({
 }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParam,
 }));
-const { router: mockRouter } = jest.requireMock<{ router: Record<'push' | 'navigate', jest.Mock> }>('expo-router');
+const { router: mockRouter } = jest.requireMock<{ router: Record<'push' | 'navigate' | 'back', jest.Mock> }>('expo-router');
 
 const tz = 'Europe/Istanbul';
 const uye = (user_id: string, display_name: string, guest = false) => ({ user_id, role: user_id === 'ben' ? 'owner' : 'member', display_name, guest });
@@ -84,6 +87,7 @@ afterEach(() => {
   mockAkis = [];
   mockDavetler = [];
   mockSorgu = { data: [] };
+  mockParam = {};
   jest.clearAllMocks();
 });
 const ciz = () => {
@@ -139,10 +143,13 @@ describe('saf kurallar', () => {
     expect(davetAltV14(davet('b', { start_date: null, end_date: null, gun_sayisi: 3 }))).toBe('Tarih belli değil · 3 gün');
   });
 
-  it('KK7: ekip = benden başka, misafir olmayan üyeler; 3\'ten kalabalık ekip "Kimlerle?"de bütünüyle görünür', () => {
+  it('KK7: ekip = benden başka, misafir olmayan üyeler; "Kimlerle?" en çok 3 yuvarlak, ekibin hepsi seçili', () => {
     expect(ekipKisileri(seyahat('x', 'X', null, null, [uye('ben', 'Ece'), uye('ayse', 'Ayşe'), uye('misafir', 'Misafir', true), uye('mert', 'Mert')]), 'ben')).toEqual(['ayse', 'mert']);
     const a = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ user_id: id, ad: id, foto: null, misafir: false }));
-    expect(kimlerleKisileri(a, ['b', 'c', 'd', 'e']).map((k) => k.id)).toEqual(['b', 'c', 'd', 'e']);
+    const ilk = ['b', 'c', 'd', 'e'];
+    const kisiler = kimlerleKisileri(a, ilk);
+    expect(kisiler.map((k) => k.id)).toEqual(['b', 'c', 'd']);
+    expect(kimlerleSecilenler(a, kisiler, ilk, new Set(ilk)).map((k) => k.id)).toEqual(['b', 'c', 'd', 'e']);
   });
 
   it('KK6: arkadaşlar satırı akışın ilk 2 farklı kişisi; "Ayşe Mardin\'de, Mert Safranbolu\'da"', () => {
@@ -217,10 +224,10 @@ describe('ekran', () => {
     expect(ekran.queryByTestId('gezilerim-bos')).toBeNull();
   });
 
-  it('KK5: 3 ya da daha az geçmiş gezide "Tümü" yok; yalnız gidilen son gezide "Paylaş"', () => {
+  it('KK5: tek geçmiş gezide de "Tümü (1)" (eski listeye yol, KK8); yalnız gidilen son gezide "Paylaş"', () => {
     mockSorgu = { data: [seyahat('g1', 'Eskişehir', '2026-11-01', '2026-11-06', [uye('ben', 'Ece')])] };
     const ekran = ciz();
-    expect(ekran.queryByText(/^Tümü/)).toBeNull();
+    expect(ekran.getByRole('link', { name: 'Bütün geçmiş geziler, 1' })).toBeTruthy();
     expect(ekran.queryByText('Bu ekiple yine git')).toBeNull();
     expect(ekran.getByText('Paylaş')).toBeTruthy();
   });
@@ -246,7 +253,10 @@ describe('ekran', () => {
     fireEvent.press(baslat);
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String) } });
     expect(ekran.queryByLabelText('Linki buraya yapıştır')).toBeNull();
-    fireEvent.press(ekran.getByText('Davet linkin mi var? Geziye katıl'));
+    const katilBag = ekran.getByRole('button', { name: 'Davet linkin mi var? Geziye katıl' });
+    expect(katilBag.props.accessibilityState).toMatchObject({ expanded: false });
+    fireEvent.press(katilBag);
+    expect(ekran.getByTestId('gezilerim-katil-bag').props.accessibilityState).toMatchObject({ expanded: true });
     const alan = ekran.getByLabelText('Linki buraya yapıştır');
     fireEvent.changeText(alan, 'https://tripmate.app/r/abcd1234');
     fireEvent(alan, 'submitEditing');
@@ -273,5 +283,44 @@ describe('ekran', () => {
     expect(hata.getByText('Seyahatler yüklenemedi.')).toBeTruthy();
     fireEvent.press(hata.getByRole('button', { name: 'Tekrar dene' }));
     expect(mockYenile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Tümü ekranı (KK2 · KK5 · KK8, eski liste düzeni)', () => {
+  const cizTumu = () => {
+    istemci = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    return render(
+      <QueryClientProvider client={istemci}>
+        <GezilerimTumuEkrani />
+      </QueryClientProvider>,
+    );
+  };
+
+  it('Geçmiş: ekran başlığı "Geçmiş", GEÇMİŞ bölüm başlığı yok; bütün biten geziler', () => {
+    mockParam = { bolum: 'gecmis' };
+    mockSorgu = { data: ['a', 'b', 'c', 'd'].map((id, i) => seyahat(id, `Şehir ${id}`, `2026-0${i + 1}-01`, `2026-0${i + 1}-02`)) };
+    const ekran = cizTumu();
+    expect(ekran.getByRole('header', { name: 'Geçmiş' })).toBeTruthy();
+    expect(ekran.queryByText('GEÇMİŞ')).toBeNull();
+    expect(ekran.getAllByRole('button', { name: /^Şehir / })).toHaveLength(4);
+  });
+
+  it('Geçmiş boşsa nötr metin ("+ Seyahat" cümlesi yok)', () => {
+    mockParam = { bolum: 'gecmis' };
+    const ekran = cizTumu();
+    expect(ekran.getByText('Biten gezin olunca burada görünür.')).toBeTruthy();
+    expect(ekran.queryByText(/\+ Seyahat/)).toBeNull();
+  });
+
+  it('Davetler: bütün davetler; kutu boşalınca geri döner', () => {
+    mockParam = { bolum: 'davetler' };
+    mockDavetler = [davet('a'), davet('b'), davet('c')];
+    const ekran = cizTumu();
+    expect(ekran.getByTestId('davet-satiri-c')).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    ekran.unmount();
+    mockDavetler = [];
+    cizTumu();
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 });

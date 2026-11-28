@@ -82,7 +82,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota }: Props
   };
   const geri = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
   const kendiRota = () => {
-    const a = kimlerle.secilenler.map((k) => k.id).join(',') || undefined;
+    const a = kimlerle.secilenIdleri.join(',') || undefined;
     if (!yazili) return onKendiRota(null, a);
     // Yalnız tam eşleşmede şehir dolu 2. adım; değilse yazılan metin Nereye'de aranmış.
     onKendiRota(sehir ? { sehirId: sehir.id } : { metin: sorgu.trim() }, a);

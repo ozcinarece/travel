@@ -20,6 +20,9 @@ import { minDokunma, renk, yazi, gezilerimV14 as v14 } from '@/theme';
 
 type YuzRengi = { readonly zemin: string; readonly harf: string };
 
+/** Metin bağlantılarının dokunma alanı ≥ 44 pt (14 pt yazı + üstte ve altta 14). */
+const BAG_PAYI = { top: 14, bottom: 14, left: 8, right: 8 } as const;
+
 /** Kanvas: davet kartında davet eden yeşil (D), sonra açık mavi (M) ve Gece (A). */
 const DAVET_YUZ_RENKLERI = [v14.yuzler[3], v14.yuzler[1], v14.yuzler[2]] as const;
 
@@ -226,7 +229,7 @@ export function GecmisSatiriV14({ kimlik, kapak, yuzler, eylemler, onAc, onUzunB
           </View>
         </View>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={eylem.metin} accessibilityHint={eylem.ipucu} onPress={eylem.onPress} hitSlop={12} style={({ pressed }) => pressed && s.basili}>
+      <Pressable accessibilityRole="button" accessibilityLabel={eylem.metin} accessibilityHint={eylem.ipucu} onPress={eylem.onPress} hitSlop={8} style={({ pressed }) => [s.gecmisEylemKutu, pressed && s.basili]}>
         <Text style={s.gecmisEylem}>{eylem.metin}</Text>
       </Pressable>
     </View>
@@ -241,7 +244,7 @@ export function BolumBasligi({ baslik, sag, sagEtiket, onSag }: { baslik: string
         {baslik}
       </Text>
       {sag && onSag ? (
-        <Pressable accessibilityRole="link" accessibilityLabel={sagEtiket ?? sag} onPress={onSag} hitSlop={12}>
+        <Pressable accessibilityRole="link" accessibilityLabel={sagEtiket ?? sag} onPress={onSag} hitSlop={BAG_PAYI}>
           <Text style={s.bag}>{sag}</Text>
         </Pressable>
       ) : null}
@@ -252,17 +255,18 @@ export function BolumBasligi({ baslik, sag, sagEtiket, onSag }: { baslik: string
 /** KK2: "Tüm davetler" — kanvasta karşılığı yok (tasarım bekliyor): bölüm bağlantısı biçiminde, kartların altında sağda. */
 export function TumDavetlerBag({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="link" onPress={onPress} hitSlop={12} style={s.tumDavetler} testID="gezilerim-tum-davetler">
+    <Pressable accessibilityRole="link" accessibilityLabel={t('gezilerimV14.tumDavetler')} onPress={onPress} hitSlop={8} style={s.tumDavetler} testID="gezilerim-tum-davetler">
       <Text style={s.bag}>{t('gezilerimV14.tumDavetler')}</Text>
     </Pressable>
   );
 }
 
 /** KK6: boş hal — karşılama görseli (220 pt), başlık, alt metin, turuncu "+ Yeni gezi başlat", "Geziye katıl" bağlantısı. */
-export function BosHal({ kapak, onYeni, onKatilAc, katilAlani, arkadaslar, arkadasMetni, onArkadaslar }: {
+export function BosHal({ kapak, onYeni, onKatilAc, katilAcik, katilAlani, arkadaslar, arkadasMetni, onArkadaslar }: {
   kapak: Kapak | null;
   onYeni: () => void;
   onKatilAc: () => void;
+  katilAcik: boolean;
   /** "Geziye katıl"a dokununca açılan link / kod alanı. */
   katilAlani: ReactNode;
   arkadaslar: ArkadasNerede[];
@@ -285,7 +289,7 @@ export function BosHal({ kapak, onYeni, onKatilAc, katilAlani, arkadaslar, arkad
         <Pressable accessibilityRole="button" accessibilityLabel={t('gezilerimV14.yeniBaslatEtiket')} onPress={onYeni} style={({ pressed }) => [s.bosYeni, pressed && s.basili]} testID="gezilerim-yeni-baslat">
           <Text style={s.bosYeniMetin}>{t('gezilerimV14.yeniBaslat')}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={onKatilAc} hitSlop={12} testID="gezilerim-katil-bag">
+        <Pressable accessibilityRole="button" accessibilityLabel={t('gezilerimV14.katilBag')} accessibilityState={{ expanded: katilAcik }} onPress={onKatilAc} hitSlop={BAG_PAYI} testID="gezilerim-katil-bag">
           <Text style={s.bosKatil}>{t('gezilerimV14.katilBag')}</Text>
         </Pressable>
       </View>
@@ -340,7 +344,7 @@ const s = StyleSheet.create({
   bolum: { paddingTop: 22, paddingBottom: 10, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   bolumBaslik: { fontFamily: yazi.ekstra, fontSize: 19, color: renk.metin },
   bag: { fontFamily: yazi.kalin, fontSize: 14, color: renk.ana },
-  tumDavetler: { alignSelf: 'flex-end', paddingTop: 10 },
+  tumDavetler: { alignSelf: 'flex-end', minHeight: minDokunma, justifyContent: 'center' },
   izgara: { gap: 10 },
   izgaraSatir: { flexDirection: 'row', gap: 10 },
   izgaraBos: { flex: 1 },
@@ -355,6 +359,7 @@ const s = StyleSheet.create({
   gecmisAd: { fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
   gecmisBilgiSira: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   gecmisBilgi: { flexShrink: 1, fontFamily: yazi.normal, fontSize: 13, color: v14.ikincil },
+  gecmisEylemKutu: { minHeight: minDokunma, justifyContent: 'center' },
   gecmisEylem: { fontFamily: yazi.kalin, fontSize: 14, color: renk.ana },
   bosGorsel: { marginTop: 12, height: 220, borderRadius: 20, overflow: 'hidden', backgroundColor: renk.yuzey },
   bosMetinler: { paddingTop: 20, paddingHorizontal: 8, alignItems: 'center', gap: 6 },

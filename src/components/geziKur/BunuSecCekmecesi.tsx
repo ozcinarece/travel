@@ -311,8 +311,7 @@ const s = StyleSheet.create({
   neZaman: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 16, paddingBottom: 8 },
   bolum: { fontFamily: yazi.ekstra, fontSize: 15, color: kurRenk.metin },
   baglanti: { fontFamily: yazi.kalin, fontSize: 14, color: kurRenk.lacivert },
-  // #687 KK7: "Bu ekiple yine git"le 3'ten çok kişi gelirse yuvarlaklar alt satıra geçer (taşmaz).
-  kimler: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingTop: 14, minHeight: minDokunma },
+  kimler: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 14, minHeight: minDokunma },
   // 40 pt yuvarlak + 2,5 pt boşluk + 2 pt halka; düzende 40 pt yer tutar (kanvastaki box-shadow gibi).
   halka: { width: 49, height: 49, margin: -4.5, borderRadius: 24.5, borderWidth: 2, borderColor: kurRenk.turuncu, alignItems: 'center', justifyContent: 'center' },
   halkaIc: { width: 40, height: 40 },

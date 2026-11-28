@@ -47,7 +47,7 @@ import { renk, yazi } from '@/theme';
  * - KK2: #573'ün bekleyen davetleri en üstte; en çok 2, fazlası "Tüm davetler".
  * - KK3: süren gezi 168 pt fotoğraflı kart ("Şimdi", "{şehir} · N. gün" `trips.tz` ile, yüzler, "Aç").
  * - KK4: Yaklaşan ikili ızgara (176 pt): "tarih · N gün kaldı"; tarihsizler "Tarih bekliyor", en sonda.
- * - KK5: Geçmiş yeniden eskiye, ilk 3 + "Tümü (N)"; en son gezide "Bu ekiple yine git" (KK7), diğerlerinde "Paylaş" (#454).
+ * - KK5: Geçmiş yeniden eskiye, ilk 3 + "Tümü (N)" (her zaman; eski liste düzenine yol, KK8); en son gezide "Bu ekiple yine git" (KK7), diğerlerinde "Paylaş" (#454).
  * - KK6: gezi yoksa boş hal (karşılama görseli dönüşümlü, "+ Yeni gezi başlat", "Geziye katıl", arkadaşlar satırı).
  * - KK7: "Bu ekiple yine git" gezi oluşturmayı eski gezinin (misafir olmayan) üyeleri "Kimlerle?"de seçili açar; gezi kurulunca
  *   #574'ün yolu bu kişilere #573 daveti yollar (`davet_gonder`). Kimse otomatik eklenmez; her biri "Katıl" der.
@@ -93,7 +93,8 @@ export default function GezilerimEkrani() {
             baslik={anaSayfaBasligi(d)}
             etiket={davetEtiketi(d)}
             alt={davetAltV14(d)}
-            yuzler={d.kisiler.slice(0, 3).map((k) => ({ id: String(k.sira), ad: k.ad ?? '?', foto: k.foto }))}
+            // Adı boş kişi atlanır (`uyeYuzleri` gibi).
+            yuzler={d.kisiler.filter((k) => k.ad?.trim()).slice(0, 3).map((k) => ({ id: String(k.sira), ad: k.ad!.trim(), foto: k.foto }))}
             ipucu={dugmeIpuclari(d)}
             mesgul={davet.katilan === d.id}
             onSimdiDegil={() => davet.reddet(d)}
@@ -154,7 +155,7 @@ export default function GezilerimEkrani() {
               <>
                 <BolumBasligi
                   baslik={t('gezilerimV14.gecmis')}
-                  sag={bolumler.gecmisToplam > bolumler.gecmis.length ? t('gezilerimV14.tumu', { n: bolumler.gecmisToplam }) : undefined}
+                  sag={t('gezilerimV14.tumu', { n: bolumler.gecmisToplam })}
                   sagEtiket={t('gezilerimV14.tumuEtiket', { n: bolumler.gecmisToplam })}
                   onSag={() => router.push({ pathname: '/gezilerim-tumu', params: { bolum: 'gecmis' } })}
                 />
@@ -227,6 +228,7 @@ function BosBolum({ sehirler, hesapli, onYeni }: { sehirler: Sehir[] | undefined
       kapak={kapak}
       onYeni={onYeni}
       onKatilAc={() => setKatilAcik((a) => !a)}
+      katilAcik={katilAcik}
       katilAlani={katilAcik ? <DavetLinkAlani onToken={(token) => router.push({ pathname: '/r/[token]', params: { token } })} /> : null}
       arkadaslar={arkadaslar}
       arkadasMetni={arkadaslarNeredeMetni(arkadaslar)}

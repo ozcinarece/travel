@@ -116,7 +116,8 @@
     "yeniBaslatEtiket": "Yeni gezi başlat",
     "katilBag": "Davet linkin mi var? Geziye katıl",
     "arkadaslarBaslik": "Arkadaşların nereye gitti",
-    "arkadasNerede": "{ad} {yerde}"
+    "arkadasNerede": "{ad} {yerde}",
+    "gecmisBos": "Biten gezin olunca burada görünür."
   },
   "menu": {
     "kesfet": "Keşfet",

@@ -23,7 +23,21 @@ import { anaV5, renk, yazi, yuzRenkleri } from '@/theme';
  * aynı menünün ilk eylemi; ekran okuyucu için hepsi satırın `accessibilityActions`'ında (iç içe düğme yok).
  * #687 KK8: Gezilerim v14'ten sonra bu düzen "Tümü" ekranında (`/gezilerim-tumu`) yaşar; eylemler `useSeyahatEylemleri`'nde.
  */
-export function SeyahatlerimListesi({ yaklasan, gecmis, onBildirim }: { yaklasan: SeyahatOzet[]; gecmis: SeyahatOzet[]; onBildirim: (metin: string) => void }) {
+export function SeyahatlerimListesi({
+  yaklasan,
+  gecmis,
+  onBildirim,
+  gecmisBasligi = true,
+  bosMetin,
+}: {
+  yaklasan: SeyahatOzet[];
+  gecmis: SeyahatOzet[];
+  onBildirim: (metin: string) => void;
+  /** #687: "Geçmiş" ekranında (`/gezilerim-tumu`) başlık zaten ekranda; GEÇMİŞ bölüm başlığı çizilmez. */
+  gecmisBasligi?: boolean;
+  /** #687: boşken gösterilecek metin (verilmezse "+ Seyahat" cümlesi). */
+  bosMetin?: string;
+}) {
   const durumlar = useSeyahatDurumlari();
   const { session } = useOturum();
   const { eylemler, uzunBas } = useSeyahatEylemleri(onBildirim);
@@ -32,7 +46,9 @@ export function SeyahatlerimListesi({ yaklasan, gecmis, onBildirim }: { yaklasan
 
   // KK5 · inceleme 4: seyahat yoksa tek satır yazı (üstteki "+ Seyahat" düğmesi yeter).
   if (yaklasan.length === 0 && gecmis.length === 0)
-    return (
+    return bosMetin ? (
+      <Text style={s.bos}>{bosMetin}</Text>
+    ) : (
       <Text style={s.bos}>
         {t('seyahatlerim.bosOnce')}
         <Text style={s.bosVurgu}>{t('seyahatlerim.bosVurgu')}</Text>
@@ -58,7 +74,7 @@ export function SeyahatlerimListesi({ yaklasan, gecmis, onBildirim }: { yaklasan
       ) : null}
       {gecmis.length > 0 ? (
         <>
-          <Text style={s.baslikGecmis}>{t('seyahatler.gecmis')}</Text>
+          {gecmisBasligi ? <Text style={s.baslikGecmis}>{t('seyahatler.gecmis')}</Text> : null}
           {gecmis.map((sy) => (
             <Satir key={sy.id} seyahat={sy} alt={gecmisAlt(sy, benimId)} eylemler={eylemler(sy, true)} onPress={() => ac(sy.id)} onUzunBas={() => uzunBas(sy, true)} />
           ))}
