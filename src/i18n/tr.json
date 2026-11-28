@@ -713,20 +713,6 @@
       "hata": "Kaydedilemedi. Tekrar dene."
     },
     "ilkiniPuanla": "☆ İlkini puanla",
-    "planHazir": {
-      "ust": "Plan hazır",
-      "baslik": "{sehirde} {gun} gün, {durak} durak",
-      "baslikSehirsiz": "{gun} gün, {durak} durak",
-      "gunSatiri": "{gun} · {ad}",
-      "gunAlt": "{n} durak · {bas}–{bit}",
-      "bosGunler": "{gunler} boş",
-      "atanmamis": "{n} mekan güne sığmadı · Listede, güne atanmamış",
-      "davet": "Arkadaşlarını çağır",
-      "oncePlan": "Önce plana bak",
-      "planaBak": "Plana bak",
-      "cevre": "{ad} çevresi",
-      "gunNo": "{n}. gün"
-    },
     "otelSerit": "Otel ekle · gün otelden başlasın",
     "otelSayfa": {
       "baslik": "Nerede kalıyorsun?",
@@ -1317,7 +1303,21 @@
     "otel": "Otel: {ad}",
     "bacakArac": "{dk} dk · {mesafe} araçla",
     "sen": "Sen ekledin",
-    "ekledi": "{ad} ekledi"
+    "ekledi": "{ad} ekledi",
+    "hazir": {
+      "baslik": "Planın hazır",
+      "kapat": "Kapat, plana geç",
+      "gunSayisi": "{n} gün",
+      "cubukAlt": "{n} durak · {saat} sa",
+      "bos": "Boş",
+      "cagiriyor": "{ad} seni {sehire} çağırıyor",
+      "cagiriyorSehirsiz": "{ad} seni çağırıyor",
+      "bosGunler": "{gunler} günü birlikte dolduralım",
+      "gorecek": "Arkadaşların bu kartı görecek",
+      "gonder": "Davetiyeyi gönder",
+      "planaGec": "Plana geç",
+      "kartEtiket": "Davetiye kartı: {ad}, {tarih}"
+    }
   },
   "listem": {
     "baslik": "Listem",

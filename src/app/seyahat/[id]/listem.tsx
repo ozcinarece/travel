@@ -12,7 +12,6 @@ import { GuneEkleSayfasi } from '@/components/listem/GuneEkleSayfasi';
 import { KaydirilirSatir } from '@/components/listem/KaydirilirSatir';
 import { SigmayanlarSayfasi } from '@/components/listem/SigmayanlarSayfasi';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
-import { gunAdi } from '@/components/program/PlanHazirSayfasi';
 import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
@@ -35,6 +34,7 @@ import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { useHafifYerler } from '@/features/yerler/api';
 import { t } from '@/i18n';
+import { GUNLER, haftaGunu } from '@/lib/takvim';
 import { kacinciGun } from '@/lib/zaman';
 import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
 import { useOturum } from '@/lib/oturum';
@@ -42,6 +42,11 @@ import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
 import { dakikaSaat } from '@/schedule/tempo';
 import { yolTarifiHedefi } from '@/lib/konum';
 import { baslikStili, bosluk, gunRengi, gunUstuMetin, kose, renk, yazi } from '@/theme';
+
+/** Gün başlığı: "Cuma"; tarihsiz günde "1. gün" (#396 çekmecesinden; #667 KK1 ile çekmece kalktı). */
+function gunAdi(g: { index: number; date: string | null }): string {
+  return g.date ? GUNLER[haftaGunu(g.date)] : t('planV13.gunNo', { n: g.index });
+}
 
 type Segment = 'tumu' | 'gunlerde' | 'atanmamis';
 

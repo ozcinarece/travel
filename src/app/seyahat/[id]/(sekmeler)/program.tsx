@@ -15,7 +15,6 @@ import { GunKartlari, gunEtiketKisa, gunEtiketUzun, gunHucresi } from '@/compone
 import { GunOteliSayfasi } from '@/components/program/GunOteliSayfasi';
 import { OtelSayfasi, OtelSeridi } from '@/components/program/OtelSayfasi';
 import { OtelUcSatiri } from '@/components/program/OtelUcSatiri';
-import { PlanHazirSayfasi, type PlanGunOzeti } from '@/components/program/PlanHazirSayfasi';
 import { HarcamaFormu } from '@/components/harcama/HarcamaFormu';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
 import {
@@ -34,6 +33,7 @@ import { PuanSayfasi } from '@/components/program/PuanSayfasi';
 import { SecimMenusu, type SecimSecenegi } from '@/components/program/SecimMenusu';
 import { GunSilSayfasi } from '@/components/plan/GunSilSayfasi';
 import { PlanGenel, PlanGunDetayi, PlanHaritasi, GENEL_HARITA_BOY, GUN_HARITA_BOY, type YuzV13 } from '@/components/plan/PlanV13';
+import { PlanHazirV13 } from '@/components/plan/PlanHazirV13';
 import { DurakCekmecesi } from '@/components/gezi/DurakCekmecesi';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { SiralaListesi, type SiralaSatiri } from '@/components/program/SiralaListesi';
@@ -50,6 +50,9 @@ import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
 import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/features/mekanlar/sorgular';
 import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
+import { bosGunMetni, cagiriyorMetni, hazirCubuklari, hazirTarihSatiri } from '@/features/plan/planHazir';
+import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
+import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, yuzRengiV13 } from '@/features/plan/genelBakis';
 import { cekmeceAltSatiri, gezdimEylemi, yarinAltSatiri, yarinHedefi, yolAltSatiri } from '@/features/gezi/durakCekmecesi';
 import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
@@ -107,7 +110,7 @@ type PanelHali = 'katli' | 'yari' | 'tam';
  */
 export default function ProgramEkrani() {
   const id = useSeyahatId();
-  const { gun: gunParam, eklenenGun, eklenenDurak, eklenenMekan, atlanan, katildin, planKuruldu, atanmamis, otel: otelParam, n: istekNo, harita: haritaParam } = useLocalSearchParams<{
+  const { gun: gunParam, eklenenGun, eklenenDurak, eklenenMekan, atlanan, katildin, planKuruldu, otel: otelParam, n: istekNo, harita: haritaParam, davet: davetParam } = useLocalSearchParams<{
     /** #182: "1" → harita görünümü (Gezi sayfasının "Haritada gör"ü). */
     harita?: string;
     /** #181: Gezi sayfasından her istekte yeni; sekme zaten açıksa gün / otel / plan hazır isteği yeniden uygulanır. */
@@ -122,6 +125,8 @@ export default function ProgramEkrani() {
     planKuruldu?: string;
     atanmamis?: string;
     otel?: string;
+    /** #574 → #667 KK1: gezi oluşturulurken "+" (link) seçildi; Planın hazır açılınca davet linki paylaşımı bir kez açılır. */
+    davet?: string;
   }>();
   // #118 KK4: "Geziyi seyahatime al" sonrası bildirim ("3 durak eklendi · 11 mekan listende"; atlanan varsa eki).
   const [gezidenBildirim, setGezidenBildirim] = useState<string | null>(() => {
@@ -157,7 +162,7 @@ export default function ProgramEkrani() {
         gunParam={gunParam}
         katildin={katildin === '1'}
         planKuruldu={planKuruldu === '1'}
-        atanmamis={Number(atanmamis ?? 0)}
+        davetAc={planKuruldu === '1' && davetParam === '1'}
         otelAcik={otelParam === '1'}
         istekNo={istekNo}
         haritaAcik={haritaParam === '1'}
@@ -199,7 +204,7 @@ function ProgramSekmesi({
   gunParam,
   katildin,
   planKuruldu,
-  atanmamis = 0,
+  davetAc,
   otelAcik,
   istekNo,
   haritaAcik,
@@ -212,9 +217,10 @@ function ProgramSekmesi({
   gunParam?: string;
   /** #137 KK1: davetle katılım sonrası "Katıldın ✓" alt sayfası. */
   katildin?: boolean;
-  /** #139 KK6: sihirbazın "Planı kur"u sonrası "Plan hazır" alt sayfası; güne sığmayan mekan sayısı. */
+  /** #667 KK1: sihirbazın "Planı kur"u, Gezi sayfasının "Planı kur"u ya da gezi oluşturma (#574) sonrası "Planın hazır". */
   planKuruldu?: boolean;
-  atanmamis?: number;
+  /** #574: "Planın hazır" açılınca davet linki paylaşımı bir kez açılır. */
+  davetAc?: boolean;
   /** #144: Seyahatler'deki "Otel yok" çipi "Nerede kalıyorsun?" sayfasıyla açar. */
   otelAcik?: boolean;
   istekNo?: string;
@@ -226,7 +232,7 @@ function ProgramSekmesi({
   // #137 KK6: Grup penceresi (yüzlere dokununca); KK1 karşılama sayfası (bir kez, kapatınca kalkar).
   const [grupAcik, setGrupAcik] = useState(false);
   const [karsilamaAcik, setKarsilamaAcik] = useState(!!katildin);
-  // #139 KK6–7: Plan hazır sayfası (bir kez); otel şeridi ("Şimdi değil" cihazda hatırlanır) ve "Nerede kalıyorsun?" sayfası.
+  // #667 KK1: "Planın hazır" tam ekranı (bir kez); #139 KK7: otel şeridi ("Şimdi değil" cihazda hatırlanır) ve "Nerede kalıyorsun?" sayfası.
   const [planHazirAcik, setPlanHazirAcik] = useState(!!planKuruldu);
   const davet = useDavetPaylas(seyahat);
   const [otelSeritGizli, setOtelSeritGizli] = useState<boolean | null>(null);
@@ -360,30 +366,6 @@ function ProgramSekmesi({
     const m = d ? mekanIle.get(d.place_ref) : undefined;
     return m ? adGoster(m) : '…';
   };
-  // #139 KK6: Plan hazır özetleri — Program'ın kendi tempo hesabından (gün sırası, ilk durağın adı, yol dakikası).
-  const planOzeti = useMemo(() => {
-    const ozetler: PlanGunOzeti[] = [];
-    const bosGunler: Gun[] = [];
-    for (const g of [...gunler].sort((a, b) => a.index - b.index)) {
-      const tp = verisi.tempolar.get(g.id);
-      if (!tp || tp.durakSayisi === 0) {
-        bosGunler.push(g);
-        continue;
-      }
-      const ilk = tp.sira[0] ? mekanIle.get(tp.sira[0]) : undefined;
-      ozetler.push({
-        gun: g,
-        durakSayisi: tp.durakSayisi,
-        bas: tp.baslangic,
-        bit: tp.bitis,
-        yolDk: Math.round(tp.yuruyusDk + tp.taksiDk),
-        araba: tp.taksiDk > 0,
-        ilkAd: ilk ? adGoster(ilk) : '…',
-      });
-    }
-    return { ozetler, bosGunler };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gunler, verisi.tempolar, mekanIle, yerler.data, bilinen]);
   const otelSeridi = konaklamalar.length === 0 && otelSeritGizli === false && gunler.length > 0;
   const uyeAdi = (uid: string | null) => {
     if (!uid) return '';
@@ -1286,6 +1268,28 @@ function ProgramSekmesi({
           metre: planSatir.reduce((t0, r) => t0 + (r.gelis?.m ?? 0), 0),
         });
 
+  // ---------------------------------------------------------------- #667 KK1: "Planın hazır" tam ekranı
+  const hazirAcik = planHazirAcik && gunler.length > 0;
+  const hazirGunleri = hazirCubuklari(gunler, verisi.tempolar, (gunId) => duraklar.filter((d) => d.day_id === gunId).length);
+  // Davet eden: oturumdaki üye (yüz rengi üye sırasından, genel bakıştaki yüzlerle aynı); adı yoksa satır yok.
+  const benSira = uyeListesi.findIndex((u) => u.user_id === session?.user.id);
+  const ben = benSira >= 0 ? uyeListesi[benSira] : undefined;
+  const davetEden = ben?.display_name ? { ad: ben.display_name, url: ben.photo_url ?? null, ...yuzRengiV13(benSira), metin: cagiriyorMetni(ben.display_name, seyahat.city_label) } : null;
+  // X ve "Plana geç": Plan genel bakış.
+  const genelBakisaGec = () => {
+    setPlanHazirAcik(false);
+    setGunDetayi(false);
+    setGorunum('liste');
+  };
+  // #574: gezi oluşturulurken "+" (link) seçildiyse paylaşım bir kez açılır (Gezi sayfasındaki `davet` ile aynı).
+  const hazirDavetAcildi = useRef(false);
+  useEffect(() => {
+    if (!davetAc || !hazirAcik || hazirDavetAcildi.current) return;
+    hazirDavetAcildi.current = true;
+    void davet.paylas();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [davetAc, hazirAcik]);
+
   const listeGorunumu = harita ? null : gunDetayi && gun ? (
     <PlanGunDetayi
       baslik={gunBasligiV13(gun)}
@@ -1598,36 +1602,26 @@ function ProgramSekmesi({
       />
       <GrupPenceresi acik={grupAcik} onKapat={() => setGrupAcik(false)} seyahat={seyahat} uyeler={uyeler.data ?? []} mekanlar={mekanlar} />
       <HarcamaFormu acik={!!harcamaDuragi} onKapat={() => setHarcamaDuragi(null)} seyahat={seyahat} uyeler={uyeler.data ?? []} durakId={harcamaDuragi} />
-      <PlanHazirSayfasi
-        acik={planHazirAcik && planOzeti.ozetler.length > 0}
-        sehir={seyahat.city_label}
-        ozetler={planOzeti.ozetler}
-        bosGunler={planOzeti.bosGunler}
-        atanmamis={atanmamis}
-        grupVar={(uyeler.data ?? []).some((u) => u.user_id !== session?.user.id)}
-        onDavet={() => {
-          setPlanHazirAcik(false);
-          // #396 KK7: ölçüm; paylaşma sayfası davet linkiyle (davet_paylasildi ayrıca yazılır).
+      <PlanHazirV13
+        acik={hazirAcik}
+        kapak={kapakVeAtif(sehir ? [sehir] : [])}
+        kapakKimlik={seyahat.id}
+        ad={seyahatAdi(seyahat)}
+        tarih={hazirTarihSatiri(seyahat, gunler.length)}
+        cubuklar={hazirGunleri}
+        davetEden={davetEden}
+        bosMetni={bosGunMetni(hazirGunleri)}
+        onGonder={() => {
+          // #396 KK7: ölçüm; paylaşma sayfası davet linkiyle (davet_paylasildi ayrıca yazılır). Ekran açık kalır ("Plana geç").
           olayYaz('plan_hazir_davet', seyahat.id);
-          davet.paylas();
+          void davet.paylas();
         }}
-        onPlan={() => {
-          setPlanHazirAcik(false);
-          const ilk = planOzeti.ozetler[0]?.gun ?? gunler[0];
-          if (ilk) setSeciliGunId(ilk.id);
-          // #667 KK3: "Plana geç" genel bakışa.
-          setGunDetayi(false);
-          setGorunum('liste');
-        }}
-        onGun={(g) => {
-          setPlanHazirAcik(false);
-          setSeciliGunId(g.id);
-          setGunDetayi(true);
-          setGorunum('liste');
-        }}
-        onKapat={() => setPlanHazirAcik(false)}
-      />
-      <ProfilOnayi acik={davet.onayAcik} onKapat={davet.onayKapat} onGonder={davet.onayla} />
+        onPlanaGec={genelBakisaGec}
+        onKapat={genelBakisaGec}>
+        {/* Profil onayı tam ekranın üstünde açılsın diye modalın içinde. */}
+        {hazirAcik ? <ProfilOnayi acik={davet.onayAcik} onKapat={davet.onayKapat} onGonder={davet.onayla} /> : null}
+      </PlanHazirV13>
+      {hazirAcik ? null : <ProfilOnayi acik={davet.onayAcik} onKapat={davet.onayKapat} onGonder={davet.onayla} />}
       <OtelSayfasi
         acik={nereKaliyorAcik}
         seyahat={seyahat}

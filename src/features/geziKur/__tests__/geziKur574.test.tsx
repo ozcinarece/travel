@@ -320,7 +320,7 @@ describe('#574 KK4 rota kartı', () => {
 });
 
 describe('#574 KK5–KK7 çekmece ve Geziyi oluştur', () => {
-  it('3 dokunuş: Bunu seç → gidiş → Geziyi oluştur; "Seyahatime al" aktarımı, Gezi sayfası açılır', async () => {
+  it('3 dokunuş: Bunu seç → gidiş → Geziyi oluştur; "Seyahatime al" aktarımı, #667 KK1 "Planın hazır" açılır', async () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
     // Özet: ad ve "N gün · M durak"; "Ne zaman?" ve "Tarihim belli değil".
@@ -332,7 +332,7 @@ describe('#574 KK5–KK7 çekmece ve Geziyi oluştur', () => {
     fireEvent.press(screen.getByText('gidis-sec'));
     expect(screen.getByTestId('takvim-durum').props.children).toBe('tarihli:5–6 Aralık · Cumartesi–Pazar · 2 gün');
     fireEvent.press(screen.getByText('Geziyi oluştur'));
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: 'yeni-gezi' } }));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: 'yeni-gezi', planKuruldu: '1' } }));
     expect(mockYeni).toHaveBeenCalledWith(expect.objectContaining({ sehir: mockSehirSecimi, gunSayisi: 2, baslangic: '2026-12-05', secim: { tur: 'plan' } }));
     expect((mockYeni.mock.calls[0][0] as { gezi: { id: string } }).gezi.id).toBe('urla');
   });
@@ -397,7 +397,7 @@ describe('#574 KK5–KK7 çekmece ve Geziyi oluştur', () => {
     expect(screen.getByText('3 gün · 7 durak')).toBeTruthy();
     fireEvent.press(screen.getByText('aralik-sec'));
     fireEvent.press(screen.getByText('Geziyi oluştur'));
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: 'arkadastan' } }));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: 'arkadastan', planKuruldu: '1' } }));
     expect(mockAl).toHaveBeenCalledWith('p1');
     expect(mockTarih).toHaveBeenCalledWith({ seyahatId: 'arkadastan', secim: { tur: 'tarihli', gidis: '2026-12-05', donus: '2026-12-08' } });
     expect(mockYeni).not.toHaveBeenCalled();
@@ -444,7 +444,7 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
     await waitFor(() => expect(mockGonder).toHaveBeenCalledWith({ tripId: 'yeni-gezi', kisiler: ['u-ayse'] }));
   });
 
-  it('PR #612 inceleme 2: gönderim sürerken arka plan, kaydırma ve geri tuşu çekmeceyi kapatmaz; bitince Gezi sayfası açılır', async () => {
+  it('PR #612 inceleme 2: gönderim sürerken arka plan, kaydırma ve geri tuşu çekmeceyi kapatmaz; bitince "Planın hazır" açılır', async () => {
     let bitir: (v: Awaited<ReturnType<typeof mockYeni>>) => void = () => undefined;
     mockYeni.mockImplementationOnce(() => new Promise((r) => (bitir = r)));
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
@@ -461,7 +461,7 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
     expect(screen.getByTestId('takvim-durum').props.children).toBe('tarihli:5–6 Aralık · Cumartesi–Pazar · 2 gün');
     expect(mockRouter.replace).not.toHaveBeenCalled();
     await act(async () => bitir({ seyahatId: 'yeni-gezi', gun: 2, eklenenDurak: 8, eklenenMekan: 8, cozumsuz: 0, cozumsuzler: [] }));
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: 'yeni-gezi' } }));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: 'yeni-gezi', planKuruldu: '1' } }));
   });
 
   it('PR #612 inceleme 2: gönderim yokken arka plan çekmeceyi kapatır', () => {
@@ -502,20 +502,20 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
     fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
     fireEvent.press(screen.getByText('gidis-sec'));
     fireEvent.press(screen.getByText('Geziyi oluştur'));
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: 'yeni-gezi' } }));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: 'yeni-gezi', planKuruldu: '1' } }));
     expect(mockGonder).toHaveBeenCalledWith({ tripId: 'yeni-gezi', kisiler: ['u-ayse'] });
     expect(uyari).toHaveBeenCalledWith(t('genel.hataBaslik'), t('genel.hataMetin'));
     expect(mockYeni).toHaveBeenCalledTimes(1);
   });
 
-  it('yalnız "+" seçilirse davet gitmez; Gezi sayfası link paylaşımıyla açılır', async () => {
+  it('yalnız "+" seçilirse davet gitmez; "Planın hazır" link paylaşımıyla açılır (#667 KK1)', async () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
     fireEvent.press(screen.getByTestId('davet-arti'));
     expect(screen.getByTestId('davet-arti').props.accessibilityState).toMatchObject({ selected: true });
     fireEvent.press(screen.getByText('gidis-sec'));
     fireEvent.press(screen.getByText('Geziyi oluştur'));
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: 'yeni-gezi', davet: '1' } }));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: 'yeni-gezi', planKuruldu: '1', davet: '1' } }));
     expect(mockGonder).not.toHaveBeenCalled();
   });
 

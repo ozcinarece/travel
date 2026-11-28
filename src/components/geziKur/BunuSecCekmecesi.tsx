@@ -6,7 +6,8 @@
 // linki; seçilince gezi oluşunca link paylaşımı açılır). Turuncu "Geziyi oluştur"dan sonra seçilenlere #573 uygulama içi daveti
 // gider ve "{Gezi} hazır" çekmecesi (`DavetGonderildi`) açılır; davet gitmezse seyahat yine açılır, hata bildirilir.
 // KK7: hazır gezi mevcut "Seyahatime al" aktarımıyla (`geziden_seyahat_ac`), arkadaş rotası mevcut "Seyahatime al"la
-// (`paylasimdan_al_kimlik`; tarih seçildiyse ardından tarih kurulur). Bitince seyahatin Gezi sayfası açılır.
+// (`paylasimdan_al_kimlik`; tarih seçildiyse ardından tarih kurulur). Bitince Plan sekmesinde "Planın hazır" açılır (#667 KK1);
+// uygulama içi davet gittiyse "{Gezi} hazır" çekmecesi, oradan Gezi sayfası.
 import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -75,9 +76,15 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
   const gonderilen = useGonderilenDavetler(gonderildi?.id);
   const yeniSeyahat = useSeyahat(gonderildi?.id);
   const linkPaylas = useDavetPaylas(yeniSeyahat.data ?? { id: '', invite_token: '', city_label: '' });
-  const geziyeGit = (id: string, link: boolean) => {
+  // #573: "{Gezi} hazır" çekmecesinin "Geziye git"i Gezi sayfasını açar.
+  const geziyeGit = (id: string) => {
     onKapat();
-    router.replace({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id, ...(link ? { davet: '1' } : {}) } });
+    router.replace({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id } });
+  };
+  // #667 KK1: gezi oluşunca Plan sekmesinde "Planın hazır" tam ekranı açılır; "+" (link) seçildiyse üstünde paylaşım.
+  const planHazir = (id: string, link: boolean) => {
+    onKapat();
+    router.replace({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id, planKuruldu: '1', ...(link ? { davet: '1' } : {}) } });
   };
 
   const secim = cekmeceSecimi(aralik, tarihsizGun, rotaGun);
@@ -108,7 +115,7 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
       } else {
         id = await al.mutateAsync(rota.paylasim.id);
         // Paylaşımdan alınan seyahat tarihsiz ve rotanın gün sayısıyla açılır; seçim farklıysa taslağın tarihi kurulur.
-        // Seyahat açıldı: tarih kurulamazsa da Gezi sayfası açılır (tarih oradan değişir; ikinci seyahat açılmaz).
+        // Seyahat açıldı: tarih kurulamazsa da "Planın hazır" açılır (tarih oradan değişir; ikinci seyahat açılmaz).
         if (secim.tur === 'tarihli' || secim.gun !== rota.paylasim.gun_sayisi) await tarih.mutateAsync({ seyahatId: id, secim }).catch(() => undefined);
       }
       // KK6: seçilen arkadaşlara uygulama içi davet. Düşerse seyahat yine açılır, kullanıcıya hata söylenir.
@@ -122,7 +129,7 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
           davetHatasi();
         }
       }
-      geziyeGit(id, davet);
+      planHazir(id, davet);
     } catch {
       setHata(t('sihirbaz.nezaman.hata'));
     } finally {
@@ -139,8 +146,8 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
           acik
           gezi={baslik}
           kisiler={kisiler}
-          onGeziyeGit={() => geziyeGit(gonderildi.id, false)}
-          onKapat={() => geziyeGit(gonderildi.id, false)}
+          onGeziyeGit={() => geziyeGit(gonderildi.id)}
+          onKapat={() => geziyeGit(gonderildi.id)}
           onLinkiPaylas={() => {
             if (yeniSeyahat.data) void linkPaylas.paylas();
           }}
