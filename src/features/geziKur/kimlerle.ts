@@ -27,7 +27,8 @@ export function kimlerleKisileri(arkadaslar: readonly Arkadas[] | undefined, gir
   // Girişteki kişi zaten ilk 3'teyse sıra bozulmaz.
   if (one.every((k) => ilk3.some((x) => x.id === k.id))) return ilk3;
   const kalan = liste.filter((k) => !one.some((x) => x.id === k.id));
-  return [...one, ...kalan].slice(0, KIMLERLE_EN_COK);
+  // #687 KK7: "Bu ekiple yine git" 3'ten kalabalık ekiple gelebilir; girişteki kişilerin hepsi görünür (davet hepsine gider).
+  return [...one, ...kalan].slice(0, Math.max(KIMLERLE_EN_COK, one.length));
 }
 
 /** Çekmece ve sihirbazın ortak seçimi: girişteki kişiler seçili başlar; dokunuş seçer / kaldırır. */

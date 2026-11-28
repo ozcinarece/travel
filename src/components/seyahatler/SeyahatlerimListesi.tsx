@@ -4,14 +4,10 @@ import Svg, { Path } from 'react-native-svg';
 
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { seritAdimMetni, useSeritAdimi } from '@/features/anasayfa/serit';
-import { useSeyahattenAyril } from '@/features/davet/sorgular';
 import { useSeyahatDurumlari, type SeyahatDurumu } from '@/features/seyahatler/durum';
-import { eylemlerMenusu, sahipMi, silmeMetni } from '@/features/seyahatler/silme';
-import { useSeyahatSil } from '@/features/seyahatler/sorgular';
-import { yeniGirisNo } from '@/features/sihirbaz/girisler';
+import { erisimEylemi, erisimEylemleri, useSeyahatEylemleri, type Eylem } from '@/features/seyahatler/eylemler';
 import { gunFarki, seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
-import { onayIste } from '@/lib/onay';
 import { useOturum } from '@/lib/oturum';
 import { ayAdi, tarihAraligi } from '@/lib/takvim';
 import type { SeyahatOzet } from '@/lib/tipler';
@@ -25,48 +21,14 @@ import { anaV5, renk, yazi, yuzRenkleri } from '@/theme';
  * GEÇMİŞ — satır: "ay · gün · kişiler". Satır dokununca seyahati açar; sağda kanvastaki ok. Uzun basınca #174 menüsü: sahipte
  * "Seyahati sil", üyede "Seyahatten ayrıl"; onay, kısa bildirim. #405 inceleme 1: geçmişte "Tekrar kur" (aynı plan, yeni tarih)
  * aynı menünün ilk eylemi; ekran okuyucu için hepsi satırın `accessibilityActions`'ında (iç içe düğme yok).
+ * #687 KK8: Gezilerim v14'ten sonra bu düzen "Tümü" ekranında (`/gezilerim-tumu`) yaşar; eylemler `useSeyahatEylemleri`'nde.
  */
 export function SeyahatlerimListesi({ yaklasan, gecmis, onBildirim }: { yaklasan: SeyahatOzet[]; gecmis: SeyahatOzet[]; onBildirim: (metin: string) => void }) {
   const durumlar = useSeyahatDurumlari();
   const { session } = useOturum();
-  const sil = useSeyahatSil();
-  const ayril = useSeyahattenAyril();
+  const { eylemler, uzunBas } = useSeyahatEylemleri(onBildirim);
 
   const ac = (id: string) => router.push({ pathname: '/seyahat/[id]', params: { id } });
-  const tekrarKur = (id: string) =>
-    router.navigate({
-      pathname: '/(tabs)/yeni',
-      params: { tekrar: id, n: yeniGirisNo() },
-    });
-  /** Satırın eylemleri: geçmişte önce "Tekrar kur", sonra sahipte sil / üyede ayrıl. Uzun basma menüsü ve ekran okuyucu aynı listeyi kullanır. */
-  const eylemler = (sy: SeyahatOzet, tekrar: boolean): Eylem[] => {
-    const sahip = sahipMi(sy.members, session?.user.id);
-    const ayrilSil: Eylem = { ad: 'sil', metin: t(sahip ? 'seyahatler.sil' : 'davet.grup.ayril'), yikici: sahip, calistir: () => silYaDaAyril(sy, sahip) };
-    return tekrar ? [{ ad: 'tekrar', metin: t('seyahatler.tekrarKur'), calistir: () => tekrarKur(sy.id) }, ayrilSil] : [ayrilSil];
-  };
-  const uzunBas = async (sy: SeyahatOzet, tekrar = false) => {
-    const liste = eylemler(sy, tekrar);
-    const i = await eylemlerMenusu(seyahatAdi(sy), liste, t('genel.vazgec'));
-    if (i !== null) await liste[i].calistir();
-  };
-  const silYaDaAyril = async (sy: SeyahatOzet, sahip: boolean) => {
-    if (sahip) {
-      if (!(await onayIste(t('seyahatler.silOnay'), silmeMetni(sy.members.length), t('seyahatler.silEvet'), t('genel.vazgec')))) return;
-      try {
-        await sil.mutateAsync(sy.id);
-        onBildirim(t('seyahatler.silindi'));
-      } catch {
-        onBildirim(t('seyahatler.silHata'));
-      }
-      return;
-    }
-    if (!(await onayIste(t('davet.grup.ayrilOnay'), t('davet.grup.ayrilMetin'), t('davet.grup.ayrilEvet'), t('genel.vazgec')))) return;
-    try {
-      await ayril.mutateAsync(sy.id);
-    } catch {
-      onBildirim(t('davet.grup.ayrilHata'));
-    }
-  };
 
   // KK5 · inceleme 4: seyahat yoksa tek satır yazı (üstteki "+ Seyahat" düğmesi yeter).
   if (yaklasan.length === 0 && gecmis.length === 0)
@@ -145,13 +107,6 @@ export function kalanEtiketi(sy: Pick<SeyahatOzet, 'start_date' | 'tz'>, simdi =
   const kalan = gunFarki(yerelTarih(simdi, sy.tz), sy.start_date);
   return kalan <= 0 ? t('seyahatlerim.gezide', { n: 1 - kalan }) : t('anasayfa.v5.kalan', { n: kalan });
 }
-
-type Eylem = { ad: string; metin: string; yikici?: boolean; calistir: () => void | Promise<void> };
-
-const erisimEylemleri = (eylemler: Eylem[]) => eylemler.map((e) => ({ name: e.ad, label: e.metin }));
-const erisimEylemi = (eylemler: Eylem[]) => (o: { nativeEvent: { actionName: string } }) => {
-  void eylemler.find((e) => e.ad === o.nativeEvent.actionName)?.calistir();
-};
 
 function BuyukKart({ seyahat, eylemler, onPress, onUzunBas }: { seyahat: SeyahatOzet; eylemler: Eylem[]; onPress: () => void; onUzunBas: () => void }) {
   const adim = useSeritAdimi(seyahat);
