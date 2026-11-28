@@ -7,7 +7,7 @@
 // gider ve "{Gezi} hazır" çekmecesi (`DavetGonderildi`) açılır; davet gitmezse seyahat yine açılır, hata bildirilir.
 // KK7: hazır gezi mevcut "Seyahatime al" aktarımıyla (`geziden_seyahat_ac`), arkadaş rotası mevcut "Seyahatime al"la
 // (`paylasimdan_al_kimlik`; tarih seçildiyse ardından tarih kurulur). Bitince Plan sekmesinde "Planın hazır" açılır (#667 KK1);
-// uygulama içi davet gittiyse "{Gezi} hazır" çekmecesi, oradan Gezi sayfası.
+// uygulama içi davet gittiyse önce "{Gezi} hazır" çekmecesi, onun "Geziye git"i de "Planın hazır"ı açar.
 import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -82,12 +82,8 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
   const gonderilen = useGonderilenDavetler(gonderildi?.id);
   const yeniSeyahat = useSeyahat(gonderildi?.id);
   const linkPaylas = useDavetPaylas(yeniSeyahat.data ?? { id: '', invite_token: '', city_label: '' });
-  // #573: "{Gezi} hazır" çekmecesinin "Geziye git"i Gezi sayfasını açar.
-  const geziyeGit = (id: string) => {
-    onKapat();
-    router.replace({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id } });
-  };
-  // #667 KK1: gezi oluşunca Plan sekmesinde "Planın hazır" tam ekranı açılır; "+" (link) seçildiyse üstünde paylaşım.
+  // #667 KK1: gezi oluşunca (uygulama içi davet gittiyse "{Gezi} hazır" çekmecesinden sonra da) Plan sekmesinde "Planın hazır"
+  // tam ekranı açılır; "+" (link) seçildiyse üstünde paylaşım.
   const planHazir = (id: string, link: boolean) => {
     onKapat();
     router.replace({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id, planKuruldu: '1', ...(link ? { davet: '1' } : {}) } });
@@ -152,8 +148,8 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
           acik
           gezi={baslik}
           kisiler={kisiler}
-          onGeziyeGit={() => geziyeGit(gonderildi.id)}
-          onKapat={() => geziyeGit(gonderildi.id)}
+          onGeziyeGit={() => planHazir(gonderildi.id, false)}
+          onKapat={() => planHazir(gonderildi.id, false)}
           onLinkiPaylas={() => {
             if (yeniSeyahat.data) void linkPaylas.paylas();
           }}

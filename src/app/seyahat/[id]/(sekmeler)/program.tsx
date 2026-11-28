@@ -234,7 +234,16 @@ function ProgramSekmesi({
   const [karsilamaAcik, setKarsilamaAcik] = useState(!!katildin);
   // #667 KK1: "Planın hazır" tam ekranı (bir kez); #139 KK7: otel şeridi ("Şimdi değil" cihazda hatırlanır) ve "Nerede kalıyorsun?" sayfası.
   const [planHazirAcik, setPlanHazirAcik] = useState(!!planKuruldu);
-  const davet = useDavetPaylas(seyahat);
+  // #667 KK1: "Planın hazır"daki paylaşım; web'de link kopyalanınca ekranın altında "Link kopyalandı" (Gezi sayfasıyla aynı).
+  const [hazirBildirim, setHazirBildirim] = useState<string | null>(null);
+  const davet = useDavetPaylas(seyahat, (sonuc) => {
+    if (sonuc === 'kopyalandi') setHazirBildirim(t('davet.linkKopyalandi'));
+  });
+  useEffect(() => {
+    if (!hazirBildirim) return;
+    const z = setTimeout(() => setHazirBildirim(null), 2800);
+    return () => clearTimeout(z);
+  }, [hazirBildirim]);
   const [otelSeritGizli, setOtelSeritGizli] = useState<boolean | null>(null);
   const [nereKaliyorAcik, setNereKaliyorAcik] = useState(!!otelAcik);
   const tumGunlereOtel = useTumGunlereOtel(seyahat.id);
@@ -1275,20 +1284,28 @@ function ProgramSekmesi({
   const benSira = uyeListesi.findIndex((u) => u.user_id === session?.user.id);
   const ben = benSira >= 0 ? uyeListesi[benSira] : undefined;
   const davetEden = ben?.display_name ? { ad: ben.display_name, url: ben.photo_url ?? null, ...yuzRengiV13(benSira), metin: cagiriyorMetni(ben.display_name, seyahat.city_label) } : null;
-  // X ve "Plana geç": Plan genel bakış.
+  // Ekran göründü (Modal `onShow`; iOS'ta kayma animasyonu bitti): paylaşım ancak bundan sonra açılır.
+  const [hazirGorundu, setHazirGorundu] = useState(false);
+  // X ve "Plana geç" (Android geri dahil): Plan genel bakış.
   const genelBakisaGec = () => {
     setPlanHazirAcik(false);
+    setHazirGorundu(false);
     setGunDetayi(false);
     setGorunum('liste');
   };
-  // #574: gezi oluşturulurken "+" (link) seçildiyse paylaşım bir kez açılır (Gezi sayfasındaki `davet` ile aynı).
+  // #574: gezi oluşturulurken "+" (link) seçildiyse paylaşım bir kez açılır; çevrimdışıyken açılmaz, bağlantı gelince açılır.
+  // Ardından `planKuruldu` ve `davet` parametreleri temizlenir: sekme yeniden kurulunca ekran ve paylaşım tekrar açılmaz.
   const hazirDavetAcildi = useRef(false);
   useEffect(() => {
-    if (!davetAc || !hazirAcik || hazirDavetAcildi.current) return;
-    hazirDavetAcildi.current = true;
-    void davet.paylas();
+    if (!hazirGorundu) return;
+    if (davetAc) {
+      if (cevrimdisi || hazirDavetAcildi.current) return;
+      hazirDavetAcildi.current = true;
+      void davet.paylas();
+    }
+    if (planKuruldu) router.setParams({ davet: undefined, planKuruldu: undefined });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [davetAc, hazirAcik]);
+  }, [hazirGorundu, davetAc, cevrimdisi, planKuruldu]);
 
   const listeGorunumu = harita ? null : gunDetayi && gun ? (
     <PlanGunDetayi
@@ -1617,7 +1634,9 @@ function ProgramSekmesi({
           void davet.paylas();
         }}
         onPlanaGec={genelBakisaGec}
-        onKapat={genelBakisaGec}>
+        onKapat={genelBakisaGec}
+        onGorundu={() => setHazirGorundu(true)}
+        bildirim={hazirBildirim}>
         {/* Profil onayı tam ekranın üstünde açılsın diye modalın içinde. */}
         {hazirAcik ? <ProfilOnayi acik={davet.onayAcik} onKapat={davet.onayKapat} onGonder={davet.onayla} /> : null}
       </PlanHazirV13>

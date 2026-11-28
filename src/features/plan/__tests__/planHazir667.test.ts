@@ -2,6 +2,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { bosGunMetni, cagiriyorMetni, cubukEtiketi, hazirCubuklari, hazirTarihSatiri } from '@/features/plan/planHazir';
+import { planKur } from '@/features/sihirbaz/planKur';
 import { gunRengi } from '@/theme';
 
 const gun = (index: number) => ({ id: `g${index}`, index });
@@ -22,6 +23,21 @@ describe('#667 KK1 Planın hazır kartı', () => {
     // Durakları olup hepsi atlanan gün boş sayılmaz.
     expect(c[3]).toMatchObject({ alt: 'Hepsi atlandı', oran: 0, bos: false });
     expect(cubukEtiketi(c[2])).toBe('3. gün, Boş');
+  });
+
+  it('KK6 (#665): "Planı kur" 4 gün / 7 durak → çubuklar 2-2-2-1, boş gün yok, "birlikte dolduralım" yok', () => {
+    const yedi = Array.from({ length: 7 }, (_, i) => ({ id: `m${i}`, lat: 39.76 + i * 0.03, lng: 30.52, dakika: 60 }));
+    const gunler = [1, 2, 3, 4].map(gun);
+    const plan = planKur(yedi, gunler);
+    expect(plan.atanmamis).toEqual([]);
+    // Planı kur'un dağılımını Program'ın tempo biçimine çevir: n durak, 09:30'dan durak başı 1 saat.
+    const say = new Map(plan.gunler.map((g) => [g.gunId, g.mekanlar.length]));
+    const tempolar = new Map([...say].map(([id, n]) => [id, { durakSayisi: n, baslangic: '09:30', bitis: `${String(9 + n).padStart(2, '0')}:30` }]));
+    const c = hazirCubuklari(gunler, tempolar, (id) => say.get(id) ?? 0);
+    expect(c.map((x) => x.alt)).toEqual(['2 durak · 2 sa', '2 durak · 2 sa', '2 durak · 2 sa', '1 durak · 1 sa']);
+    expect(c.map((x) => Math.round(x.oran * 100))).toEqual([25, 25, 25, 13]);
+    expect(c.some((x) => x.bos)).toBe(false);
+    expect(bosGunMetni(c)).toBeNull();
   });
 
   it('8 saati aşan gün dolu çubuk', () => {

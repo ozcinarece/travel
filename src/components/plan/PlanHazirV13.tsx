@@ -42,6 +42,10 @@ type Props = {
   onPlanaGec: () => void;
   /** X (ve Android geri): Plan genel bakış. */
   onKapat: () => void;
+  /** Modal göründü (`onShow`; iOS'ta kayma animasyonu bitti). Otomatik paylaşım bundan sonra açılır. */
+  onGorundu?: () => void;
+  /** Ekranın altında kısa bildirim (web'de "Link kopyalandı"). */
+  bildirim?: string | null;
   /** Ekranın üstünde açılacak çekmeceler (profil onayı): tam ekran modalın içinde çizilir. */
   children?: ReactNode;
 };
@@ -51,9 +55,10 @@ export function PlanHazirV13(p: Props) {
   const satirlar: HazirCubugu[][] = [];
   for (let i = 0; i < p.cubuklar.length; i += SATIR_BASI) satirlar.push(p.cubuklar.slice(i, i + SATIR_BASI));
   return (
-    <Modal visible={p.acik} animationType="slide" onRequestClose={p.onKapat}>
+    <Modal visible={p.acik} animationType="slide" onRequestClose={p.onKapat} onShow={p.onGorundu}>
       <View style={s.ekran} testID="plan-hazir">
-        <View style={[s.ust, { paddingTop: kenar.top + 8 }]}>
+        {/* Kanvas: X ikonunun üstü durum çubuğunun 5 altında, başlık bloğu 6 altında; 44'lük kutu dikeyde negatif boşlukla. */}
+        <View style={[s.ust, { paddingTop: kenar.top + 5 }]}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('planV13.hazir.kapat')} onPress={p.onKapat} style={({ pressed }) => [s.kapat, pressed && { opacity: 0.6 }]}>
             <Ikon ad="kapat" boyut={22} renk={renk.metin} kalinlik={2.4} />
           </Pressable>
@@ -131,6 +136,11 @@ export function PlanHazirV13(p: Props) {
             </Pressable>
           </View>
         </ScrollView>
+        {p.bildirim ? (
+          <View style={[s.bildirim, { bottom: Math.max(kenar.bottom, 16) }]} pointerEvents="none" accessibilityLiveRegion="polite">
+            <Text style={s.bildirimMetin}>{p.bildirim}</Text>
+          </View>
+        ) : null}
         {p.children}
       </View>
     </Modal>
@@ -140,8 +150,9 @@ export function PlanHazirV13(p: Props) {
 const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: renk.zemin },
   // Kanvas: X sol 16'da; 44 pt dokunma alanı (ikon ortada) için kutu sola kayar.
-  ust: { paddingHorizontal: 5, flexDirection: 'row' },
-  kapat: { width: minDokunma, height: minDokunma, alignItems: 'center', justifyContent: 'center' },
+  ust: { paddingHorizontal: 5, flexDirection: 'row', zIndex: 1 },
+  // 22'lik ikon 44'lük kutunun ortasında: kutu dikeyde 11 taşar, satır kanvastaki gibi 22 yer kaplar.
+  kapat: { width: minDokunma, height: minDokunma, marginVertical: -(minDokunma - 22) / 2, alignItems: 'center', justifyContent: 'center' },
   baslikBlok: { alignItems: 'center', gap: 10, paddingTop: 6 },
   tikDaire: { width: 44, height: 44, borderRadius: 22, backgroundColor: planV13.hazir.tikZemin, alignItems: 'center', justifyContent: 'center' },
   baslik: { fontFamily: yazi.ekstra, fontSize: 26, letterSpacing: -0.26, color: renk.metin },
@@ -171,4 +182,7 @@ const s = StyleSheet.create({
   // "Plana geç": yazı bağlantısı; dokunma alanı 44 (kanvasta 14 boşluk + satır).
   planaGec: { minHeight: minDokunma, minWidth: minDokunma, paddingHorizontal: 8, marginTop: -12, justifyContent: 'center', alignItems: 'center' },
   planaGecMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.ana },
+  // Gezi sayfasının bildirimiyle aynı (Lacivert zemin, beyaz 14/600).
+  bildirim: { position: 'absolute', left: 20, right: 20, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 14, backgroundColor: renk.metin },
+  bildirimMetin: { fontFamily: yazi.yari, fontSize: 14, color: renk.zemin, textAlign: 'center' },
 });

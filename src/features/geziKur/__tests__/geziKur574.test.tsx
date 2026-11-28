@@ -495,7 +495,7 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
     expect(within(screen.getByTestId('gonderilen-u-mert')).getByText('Katıldı')).toBeTruthy();
     expect(mockRouter.replace).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId('davet-geziye-git'));
-    expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: 'yeni-gezi' } });
+    expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: 'yeni-gezi', planKuruldu: '1' } });
   });
 
   it('davet gönderilemezse seyahat yine açılır ve hata söylenir', async () => {
@@ -596,7 +596,7 @@ describe('#649 çekmecede sınır kaynağa göre, tarih hatası söylenir', () =
     fireEvent.press(screen.getByTestId('arkadas-rotasi-p1'));
     fireEvent.press(screen.getByText('aralik-sec'));
     fireEvent.press(screen.getByText('Geziyi oluştur'));
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: 'arkadastan' } }));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: 'arkadastan', planKuruldu: '1' } }));
     expect(uyari).toHaveBeenCalledWith(t('genel.hataBaslik'), t('sihirbaz.nezaman.tarihKaydedilemedi'));
     expect(mockAl).toHaveBeenCalledTimes(1);
     uyari.mockRestore();
