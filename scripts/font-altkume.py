@@ -8,10 +8,12 @@
 # çizilir; alt küme bunu değiştirmez. Atılanlar: üst/alt simge rakamları, kesirler ve kullanılmayan OpenType özellikleri
 # (stil setleri, `aalt`, `frac`, `sups`…). Tutulan özellikler: kerning, işaret konumlama, `locl` (Türkçe), `case`, `tnum`
 # (PlanListesi saat sütunu), `pnum`.
-# Gerekli: pip install fonttools brotli   ·   Kullanım: python3 scripts/font-altkume.py [--denetle]
-# --denetle: dosyaları yeniden üretmeden tr.json'daki (fontta bulunan) her karakterin alt kümede olduğunu doğrular.
-import json
+# Gerekli: pip install fonttools==4.67.0 brotli==1.2.1 (CI ile aynı; çıktı bu sürümlerde bayt bayt aynı üretilir)
+# Kullanım: python3 scripts/font-altkume.py [--denetle]
+# --denetle (#656 KK2, CI'da çalışır): repodaki dosyalara dokunmadan alt kümeleri geçici bir dizine yeniden üretir ve
+# repodakilerle bayt bayt karşılaştırır; ayrıca tr.json'daki (fontta bulunan) her karakterin alt kümede olduğunu doğrular.
 import sys
+import tempfile
 from pathlib import Path
 
 from fontTools import subset
@@ -47,11 +49,11 @@ def kaynak(agirlik):
     return KAYNAK / agirlik / f'Figtree_{agirlik}.ttf'
 
 
-def hedef(agirlik):
-    return HEDEF / f'Figtree_{agirlik}.woff2'
+def hedef(agirlik, dizin=HEDEF):
+    return dizin / f'Figtree_{agirlik}.woff2'
 
 
-def uret(agirlik):
+def uret(agirlik, dizin=HEDEF):
     secenek = subset.Options()
     secenek.flavor = 'woff2'
     secenek.layout_features = OZELLIKLER
@@ -64,8 +66,24 @@ def uret(agirlik):
     altkume = subset.Subsetter(options=secenek)
     altkume.populate(unicodes=kod_noktalari())
     altkume.subset(font)
-    HEDEF.mkdir(parents=True, exist_ok=True)
-    subset.save_font(font, str(hedef(agirlik)), secenek)
+    dizin.mkdir(parents=True, exist_ok=True)
+    subset.save_font(font, str(hedef(agirlik, dizin)), secenek)
+
+
+def uretilmis_halle_ayni():
+    hata = 0
+    with tempfile.TemporaryDirectory() as gecici:
+        for agirlik in AGIRLIKLAR:
+            uret(agirlik, Path(gecici))
+            if not hedef(agirlik).exists():
+                hata += 1
+                print(f'{agirlik}: {hedef(agirlik).relative_to(KOK)} yok')
+            elif hedef(agirlik).read_bytes() != hedef(agirlik, Path(gecici)).read_bytes():
+                hata += 1
+                print(f'{agirlik}: {hedef(agirlik).relative_to(KOK)} TTF\'den üretilen halden farklı')
+    if hata:
+        print('Alt kümeler güncel değil: python3 scripts/font-altkume.py çalıştırıp çıkan dosyaları ekle.')
+    return hata == 0
 
 
 def denetle():
@@ -73,6 +91,10 @@ def denetle():
     gerekli = {ord(c) for c in metin if ord(c) >= 0x20} | {ord(c) for c in 'ğüşöçıİĞÜŞÖÇâîû‘’“”…–—•€'}
     hata = 0
     for agirlik in AGIRLIKLAR:
+        if not hedef(agirlik).exists():
+            hata += 1
+            print(f'{agirlik}: {hedef(agirlik).relative_to(KOK)} yok')
+            continue
         asil = TTFont(str(kaynak(agirlik))).getBestCmap()
         alt = TTFont(str(hedef(agirlik))).getBestCmap()
         eksik = sorted(c for c in gerekli if c in asil and c not in alt)
@@ -86,7 +108,10 @@ def denetle():
 
 
 if __name__ == '__main__':
-    if '--denetle' not in sys.argv:
-        for a in AGIRLIKLAR:
-            uret(a)
+    if '--denetle' in sys.argv:
+        ayni = uretilmis_halle_ayni()
+        kapsam = denetle()
+        sys.exit(0 if ayni and kapsam else 1)
+    for a in AGIRLIKLAR:
+        uret(a)
     sys.exit(0 if denetle() else 1)
