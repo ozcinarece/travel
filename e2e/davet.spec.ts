@@ -1,7 +1,7 @@
 // #550 KK3: davet (/r/{token}) ve paylaşım (/r/g/{token}) yolları web'de uçtan uca. İlk açılış küçük davet girişiyle
 // (src/davet-web) gelir; giriş, seyahat ve ana sayfa tam uygulamada açılır. Supabase taklit (supabaseTaklidi.ts).
 import { expect, test, type Page } from '@playwright/test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import tr from '../src/i18n/tr.json';
@@ -256,7 +256,12 @@ test.describe('erken özet (#643)', () => {
 test.describe('davet girişi: realtime ve storage ayrı parça (#657)', () => {
   const jsDizini = path.join(process.env.WEB_DIST ?? 'dist', '_expo/static/js/web');
   const izler = { realtime: 'phx_join', storage: '/object/sign/' } as const;
-  const parcalar = (iz: string) => readdirSync(jsDizini).filter((ad) => ad.endsWith('.js') && readFileSync(path.join(jsDizini, ad), 'utf8').includes(iz));
+  /** Davet girişinin dinamik içe aktarma (`import()`) listesindeki parçalar: Metro girişe `paths:{id:"/_expo/…js"}` yazar. */
+  const davetParcalari = (girisGovdesi: string) =>
+    [...new Set([...girisGovdesi.matchAll(/"\/_expo\/static\/js\/web\/([^"/]+\.js)"/g)].map((m) => m[1]))].map((ad) => ({
+      ad,
+      govde: readFileSync(path.join(jsDizini, ad), 'utf8'),
+    }));
 
   for (const [ad, yol, metin] of [
     ['davet', `/r/${DAVET_TOKENI}`, tr.davet.katilGoogle],
@@ -274,12 +279,12 @@ test.describe('davet girişi: realtime ve storage ayrı parça (#657)', () => {
       await expect(page.getByText(metin)).toBeVisible();
       const js = await Promise.all(inenler);
       expect(js.map((j) => j.ad)).toEqual([davetGirisi]);
+      const parcalar = davetParcalari(js[0].govde);
+      expect(parcalar.map((p) => p.ad)).not.toContain(davetGirisi);
       for (const [modul, iz] of Object.entries(izler)) {
         for (const j of js) expect(j.govde.includes(iz), `${j.ad}: ${modul}`).toBe(false);
-        // Modül derlemede var: davet girişinin dışında, ayrı parçada (tam uygulamanın girişi de taşır).
-        const tasiyanlar = parcalar(iz);
-        expect(tasiyanlar.length, modul).toBeGreaterThan(0);
-        expect(tasiyanlar, modul).not.toContain(davetGirisi);
+        // Modül davet girişinin kendi ayrı parçalarından birinde (tam uygulamanın girişi sayılmaz).
+        expect(parcalar.filter((p) => p.govde.includes(iz)).length, modul).toBeGreaterThan(0);
       }
     });
   }

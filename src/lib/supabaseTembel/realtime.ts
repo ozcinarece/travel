@@ -4,6 +4,14 @@
 // saklar. Bir kanala abone olunca (sohbet, seyahat canlılığı) gerçek modül ayrı parça olarak (dinamik import) iner, saklanan
 // `setAuth` ve `.on(...)` çağrıları ona aynen aktarılır. Uygulamanın kendisi (tam giriş, native) bu dosyayı kullanmaz.
 // Tipler: uygulama kodu gerçek modülün tiplerini görür (supabase-js'in .d.ts'i); bu dosya yalnız Metro'nun çözümlemesindedir.
+//
+// Sınırlar (davet sayfalarında kullanılmayan API'ler karşılanmaz):
+// - İstemci: yalnız `setAuth`, `channel`, `getChannels`, `removeChannel`, `removeAllChannels`. `connect`, `disconnect`,
+//   `isConnected`, `onHeartbeat` vb. yok.
+// - Kanal: yalnız `on`, `subscribe`, `unsubscribe`, `topic`. `send`, `httpSend`, `track`, `untrack`, `presenceState`,
+//   `state` yok. `getChannels` gerçek kanalları değil bu sarmalayıcıları döner.
+// - Modül inemezse (`import()` reddi) aboneliğin geri çağrısı `CHANNEL_ERROR` alır; sonraki abonelik yeniden dener.
+// - realtime-js'in diğer dışa aktarımları (sabitler, `RealtimeChannel` sınıfı) supabase-js üzerinden verilmez.
 import { realtimeYukle } from './yukle';
 
 type GercekModul = typeof import('@supabase/realtime-js');
@@ -30,14 +38,21 @@ export class RealtimeClient {
     return this.gercek ? this.gercek.setAuth(token) : Promise.resolve();
   }
 
-  /** Gerçek istemciyi (ilk çağrıda modülü indirerek) kurar. */
+  /** Gerçek istemciyi (ilk çağrıda modülü indirerek) kurar. Modül inemezse sonraki çağrı yeniden dener. */
   istemci(): Promise<GercekIstemci> {
-    this.kurulum ??= realtimeYukle().then(async (m) => {
-      const g = new m.RealtimeClient(this.adres, this.secenekler);
-      if (this.yetki) await g.setAuth(...this.yetki);
-      this.gercek = g;
-      return g;
-    });
+    this.kurulum ??= realtimeYukle().then(
+      async (m) => {
+        const g = new m.RealtimeClient(this.adres, this.secenekler);
+        // Önce atanır: kurulum sürerken gelen `setAuth` doğrudan gerçeğe gider, kaybolmaz.
+        this.gercek = g;
+        if (this.yetki) await g.setAuth(...this.yetki);
+        return g;
+      },
+      (hata: unknown) => {
+        this.kurulum = null;
+        throw hata;
+      },
+    );
     return this.kurulum;
   }
 
@@ -51,8 +66,13 @@ export class RealtimeClient {
     return [...this.kanallar];
   }
 
-  async removeChannel(kanal: TembelKanal): Promise<Yanit> {
+  /** Kanalı listeden düşürür (kanalın kendi `unsubscribe`'ı da çağırır). */
+  kanalDus(kanal: TembelKanal): void {
     this.kanallar = this.kanallar.filter((k) => k !== kanal);
+  }
+
+  async removeChannel(kanal: TembelKanal): Promise<Yanit> {
+    this.kanalDus(kanal);
     const gercekKanal = kanal.kapat();
     if (!gercekKanal || !this.gercek) return 'ok';
     return this.gercek.removeChannel(gercekKanal);
@@ -102,6 +122,7 @@ export class TembelKanal {
   }
 
   async unsubscribe(sure?: number): Promise<Yanit> {
+    this.istemci.kanalDus(this);
     const kanal = this.kapat();
     return kanal ? kanal.unsubscribe(sure) : 'ok';
   }

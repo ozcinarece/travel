@@ -34,6 +34,7 @@ jest.mock('@supabase/realtime-js', () => {
     }
     async setAuth(...a: unknown[]) {
       mockRealtimeKayit.push({ tur: 'setAuth', argumanlar: a });
+      if (mockYukleme.yetkiBekle) await mockYukleme.yetkiBekle;
     }
     channel(ad: string, p?: unknown) {
       mockRealtimeKayit.push({ tur: 'channel', argumanlar: [ad, p] });
@@ -67,14 +68,27 @@ jest.mock('@supabase/storage-js', () => {
 });
 
 // jest dinamik `import()` çalıştırmaz; gerçek modüller yukarıdaki taklitlerden gelir.
-jest.mock('../supabaseTembel/yukle', () => ({
-  realtimeYukle: () => Promise.resolve(jest.requireMock('@supabase/realtime-js')),
-  storageYukle: () => Promise.resolve(jest.requireMock('@supabase/storage-js')),
-}));
+// `mockYukleme.hata` bir sonraki indirmeyi reddeder; `mockYukleme.bekle` indirmeyi o söz çözülene kadar bekletir.
+const mockYukleme: { hata: Error | null; bekle: Promise<void> | null; yetkiBekle: Promise<void> | null } = { hata: null, bekle: null, yetkiBekle: null };
+jest.mock('../supabaseTembel/yukle', () => {
+  const yukle = async (ad: string) => {
+    if (mockYukleme.bekle) await mockYukleme.bekle;
+    if (mockYukleme.hata) {
+      const h = mockYukleme.hata;
+      mockYukleme.hata = null;
+      throw h;
+    }
+    return jest.requireMock(ad);
+  };
+  return { realtimeYukle: () => yukle('@supabase/realtime-js'), storageYukle: () => yukle('@supabase/storage-js') };
+});
 
 const bekle = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
+  mockYukleme.hata = null;
+  mockYukleme.bekle = null;
+  mockYukleme.yetkiBekle = null;
   mockRealtimeKayit.length = 0;
   mockStorageKayit.length = 0;
 });
@@ -111,6 +125,43 @@ describe('tembel realtime', () => {
     await bekle();
     expect(mockRealtimeKayit.map((k) => k.tur)).not.toContain('channel');
   });
+
+  it('kurulum sürerken gelen setAuth kaybolmaz', async () => {
+    // Gerçek istemcinin ilk setAuth'u (saklanan yetki) sürerken oturum yenilenir.
+    let birak = () => {};
+    mockYukleme.yetkiBekle = new Promise<void>((r) => (birak = r));
+    const istemci = new RealtimeClient('wss://ornek/realtime/v1');
+    await istemci.setAuth('eski');
+    istemci.channel('seyahat:2').subscribe();
+    await bekle();
+    expect(mockRealtimeKayit.map((k) => k.tur)).toEqual(['kurulum', 'setAuth']);
+    void istemci.setAuth('yeni');
+    birak();
+    await bekle();
+    expect(mockRealtimeKayit.filter((k) => k.tur === 'setAuth').map((k) => k.argumanlar)).toEqual([['eski'], ['yeni']]);
+  });
+
+  it('kanalın kendi unsubscribe çağrısı onu listeden düşürür', async () => {
+    const istemci = new RealtimeClient('wss://ornek/realtime/v1');
+    const kanal = istemci.channel('seyahat:3').subscribe();
+    await bekle();
+    expect(istemci.getChannels()).toEqual([kanal]);
+    expect(await kanal.unsubscribe()).toBe('ok');
+    expect(istemci.getChannels()).toEqual([]);
+    expect(mockRealtimeKayit.at(-1)?.tur).toBe('unsubscribe');
+  });
+
+  it('modül inemezse abonelik CHANNEL_ERROR alır, sonraki abonelik yeniden dener', async () => {
+    mockYukleme.hata = new Error('ağ yok');
+    const istemci = new RealtimeClient('wss://ornek/realtime/v1');
+    const geriCagri = jest.fn();
+    istemci.channel('seyahat:4').subscribe(geriCagri);
+    await bekle();
+    expect(geriCagri).toHaveBeenCalledWith('CHANNEL_ERROR', expect.objectContaining({ message: 'ağ yok' }));
+    istemci.channel('seyahat:5').subscribe();
+    await bekle();
+    expect(mockRealtimeKayit.map((k) => k.tur)).toEqual(['kurulum', 'channel', 'subscribe']);
+  });
 });
 
 describe('tembel storage', () => {
@@ -130,6 +181,16 @@ describe('tembel storage', () => {
     expect(mockStorageKayit.filter((k) => k.tur === 'kurulum')).toHaveLength(1);
     // Vekil "thenable" değil.
     expect((istemci as unknown as { then?: unknown }).then).toBeUndefined();
+  });
+
+  it('modül inemezse fırlatmaz, { data: null, error } döner; sonraki çağrı yeniden dener', async () => {
+    mockYukleme.hata = new Error('ağ yok');
+    const istemci = new StorageClient('https://ornek/storage/v1', {});
+    const kova = istemci.from('sohbet') as { upload: (...a: unknown[]) => Promise<{ data: unknown; error: unknown }> };
+    await expect(kova.upload('1/a.jpg', 'govde')).resolves.toEqual({ data: null, error: expect.objectContaining({ message: 'ağ yok' }) });
+    expect(mockStorageKayit).toEqual([]);
+    await expect(kova.upload('1/a.jpg', 'govde')).resolves.toEqual({ data: { path: '1/a.jpg' }, error: null });
+    expect(mockStorageKayit.map((k) => k.tur)).toEqual(['kurulum', 'sohbet.upload']);
   });
 });
 

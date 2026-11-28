@@ -4,6 +4,15 @@
 // imzalı adres) gerçek modül ayrı parça olarak (dinamik import) iner ve çağrı ona aktarılır. Depolama çağrılarının hepsi zaten
 // Promise döner; tek eşzamanlı olan `getPublicUrl` ancak modül indikten sonra kullanılabilir (davet sayfalarında yok).
 // Uygulamanın kendisi (tam giriş, native) bu dosyayı kullanmaz.
+//
+// Sınırlar:
+// - Modül inemezse (`import()` reddi) çağrı fırlatmaz, supabase-js kalıbıyla `{ data: null, error }` döner; sonraki çağrı
+//   yeniden dener.
+// - `getPublicUrl` eşzamanlıdır: modül inmeden çağrılırsa fırlatır (davet sayfalarında kullanılmıyor; profil fotoğrafında
+//   yüklemeden sonra çağrıldığı için modül inmiş olur).
+// - Bilinmeyen her ad yöntem sayılır: `vectors`, `analytics` gibi alıcılar (getter) karşılanmaz.
+// - `StorageApiError` ve storage-js'in diğer dışa aktarımları supabase-js üzerinden verilmez (`undefined`); hata sınıfı
+//   karşılaştırması (`instanceof`) yapılamaz.
 import { storageYukle } from './yukle';
 
 type GercekModul = typeof import('@supabase/storage-js');
@@ -22,7 +31,11 @@ function aktaran<T extends object>(hedef: T, gercek: () => Promise<object>, esZa
         const hazir = esZamanli();
         if (hazir) return ((hazir as Record<string, Islev>)[ad] as Islev).apply(hazir, argumanlar);
         if (ad === 'getPublicUrl') throw new Error('storage: getPublicUrl modül inmeden çağrılamaz (davet girişi, #657)');
-        return gercek().then((g) => ((g as Record<string, Islev>)[ad] as Islev).apply(g, argumanlar));
+        return gercek().then(
+          (g) => ((g as Record<string, Islev>)[ad] as Islev).apply(g, argumanlar),
+          // supabase-js kalıbı: depolama çağrıları hatayı fırlatmaz, `{ data, error }` döner.
+          (hata: unknown) => ({ data: null, error: hata instanceof Error ? hata : new Error(String(hata)) }),
+        );
       };
     },
   });
@@ -38,9 +51,15 @@ export class StorageClient {
     return aktaran(this, () => this.istemci(), () => this.gercek);
   }
 
-  /** Gerçek istemciyi (ilk çağrıda modülü indirerek) kurar. */
+  /** Gerçek istemciyi (ilk çağrıda modülü indirerek) kurar. Modül inemezse sonraki çağrı yeniden dener. */
   istemci(): Promise<GercekIstemci> {
-    this.kurulum ??= storageYukle().then((m) => (this.gercek = new m.StorageClient(...this.argumanlar)));
+    this.kurulum ??= storageYukle().then(
+      (m) => (this.gercek = new m.StorageClient(...this.argumanlar)),
+      (hata: unknown) => {
+        this.kurulum = null;
+        throw hata;
+      },
+    );
     return this.kurulum;
   }
 
