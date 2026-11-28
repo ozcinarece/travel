@@ -14,3 +14,15 @@ create trigger gece_temizligi_bilinen before insert on public.gece_temizligi_kay
 -- İlk boşaltma (döner: boşaltılan öğe sayısı). Sonuç kuru sayımın yeniden çalıştırılmasıyla görülür: `suresi_gecen` ve
 -- `damgasiz` 0 olmalı.
 select public.bilinen_koordinat_bosalt() as bosaltilan_oge;
+
+-- Son kontrol (20261218100000'deki düzen): boşaltmadan sonra süresi geçmiş ya da damgasız koordinatlı öğe kalmamalı; kalırsa
+-- migration geri alınır, iş kırmızı biter (yalnız sayı yazılır).
+do $$
+declare
+  v_kalan integer;
+begin
+  select coalesce(sum(public.bilinen_suresi_gecen_sayi(t.bilinen)), 0) into v_kalan from public.sehir_rehberi_taslak t;
+  if v_kalan > 0 then
+    raise exception 'bilinen boşaltması eksik: % öğe kaldı', v_kalan;
+  end if;
+end $$;

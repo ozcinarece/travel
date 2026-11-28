@@ -4013,6 +4013,16 @@ insert into public.gezi_gunleri (id, gezi_id, sira) values ('66300000-0000-4000-
 insert into public.gezi_duraklari (id, gezi_gun_id, sira, ad, place_id, lat, lng, google_fetched_at) values
   ('66300000-0000-4000-8000-000000000031', '66300000-0000-4000-8000-000000000022', 1, 'Eski Durak 663', 'ChIJ_663_durak_eski', 41.51, 29.51, now() - interval '31 days'),
   ('66300000-0000-4000-8000-000000000032', '66300000-0000-4000-8000-000000000022', 2, 'Taze Durak 663', 'ChIJ_663_durak_taze', 41.52, 29.52, now() - interval '10 days');
+-- Çok gezili durum: aynı place_id başka (eski) bir gezide 31 günlük damgayla, taze gezide 5 günlük damgayla duruyor.
+insert into public.geziler (id, sehir_id, baslik, slug, yayin) values
+  ('66300000-0000-4000-8000-000000000041', '66300000-0000-4000-8000-000000000001', 'Eski gezi 663', 'eski-gezi-663', true),
+  ('66300000-0000-4000-8000-000000000051', '66300000-0000-4000-8000-000000000001', 'Taze gezi 663', 'taze-gezi-663', true);
+insert into public.gezi_gunleri (id, gezi_id, sira) values
+  ('66300000-0000-4000-8000-000000000042', '66300000-0000-4000-8000-000000000041', 1),
+  ('66300000-0000-4000-8000-000000000052', '66300000-0000-4000-8000-000000000051', 1);
+insert into public.gezi_duraklari (id, gezi_gun_id, sira, ad, place_id, lat, lng, google_fetched_at) values
+  ('66300000-0000-4000-8000-000000000043', '66300000-0000-4000-8000-000000000042', 1, 'Ortak Eski 663', 'ChIJ_663_ortak', 41.54, 29.54, now() - interval '31 days'),
+  ('66300000-0000-4000-8000-000000000053', '66300000-0000-4000-8000-000000000052', 1, 'Ortak Taze 663', 'ChIJ_663_ortak', 41.55, 29.55, now() - interval '5 days');
 set role authenticated;
 select pg_temp.as_user(:YS);
 do $$
@@ -4038,10 +4048,34 @@ begin
   assert p.lat = 41.53 and p.google_fetched_at between now() - interval '3 days 1 minute' and now() - interval '2 days 23 hours',
     '#663 KK3: gezide olmayan mekanda istemcinin damgası';
   delete from public.trips where id = v;
+  -- Çok gezili: `gezi_id` gelince yalnız o gezinin durağına bakılır; eski gezideki eski damga taze geziden alınan seyahati
+  -- koordinatsız yazdırmaz. Elle verilen taze damga yine o gezinin durağının damgasını geçemez.
+  v := public.geziden_seyahat_ac(
+    '{"gezi_id": "66300000-0000-4000-8000-000000000051", "name": "Damga 663", "city_place_id": "ChIJ_663_sehir", "city_label": "Damga Şehri 663", "lat": 41.5, "lng": 29.5, "tz": "Europe/Istanbul"}', 1,
+    jsonb_build_array(jsonb_build_object('place_id', 'ChIJ_663_ortak', 'lat', 41.55, 'lng', 29.55, 'google_fetched_at', now(), 'dk', 45)), '[]');
+  select * into p from public.places where trip_id = v and place_id = 'ChIJ_663_ortak';
+  assert p.lat = 41.55 and p.google_fetched_at between now() - interval '5 days 1 minute' and now() - interval '4 days 23 hours',
+    '#663 KK3: seçilen gezinin durağının damgası, başka gezininki değil: ' || row_to_json(p)::text;
+  delete from public.trips where id = v;
+  -- Eski geziden alınınca o gezinin eski damgası: koordinat boş.
+  v := public.geziden_seyahat_ac(
+    '{"gezi_id": "66300000-0000-4000-8000-000000000041", "name": "Damga 663", "city_place_id": "ChIJ_663_sehir", "city_label": "Damga Şehri 663", "lat": 41.5, "lng": 29.5, "tz": "Europe/Istanbul"}', 1,
+    jsonb_build_array(jsonb_build_object('place_id', 'ChIJ_663_ortak', 'lat', 41.54, 'lng', 29.54, 'google_fetched_at', now(), 'dk', 45)), '[]');
+  assert (select lat is null and google_fetched_at < now() - interval '30 days' from public.places where trip_id = v and place_id = 'ChIJ_663_ortak'),
+    '#663 KK3: eski gezinin durağı eski damgayla, koordinatsız';
+  delete from public.trips where id = v;
+  -- gezi_id gelmezse (eski istemci) ya da geçersizse güvenli taraf: bütün gezilerin en eski damgası.
+  v := public.geziden_seyahat_ac(
+    '{"gezi_id": "bozuk", "name": "Damga 663", "city_place_id": "ChIJ_663_sehir", "city_label": "Damga Şehri 663", "lat": 41.5, "lng": 29.5, "tz": "Europe/Istanbul"}', 1,
+    jsonb_build_array(jsonb_build_object('place_id', 'ChIJ_663_ortak', 'lat', 41.55, 'lng', 29.55, 'google_fetched_at', now(), 'dk', 45)), '[]');
+  assert (select lat is null and google_fetched_at < now() - interval '30 days' from public.places where trip_id = v and place_id = 'ChIJ_663_ortak'),
+    '#663 KK3: gezi_id yoksa bütün gezilerin en eski damgası (güvenli taraf)';
+  delete from public.trips where id = v;
 end $$;
 
--- KK4 · KK5: "Tekrar kur" (istemci, `tekrarSehri` + `sehirKonumu`) yeni seyahati kaynağın şehir damgasıyla yazar; veritabanı bu
--- damgayı now()'a çevirmez.
+-- KK4 · KK5: "Tekrar kur" (istemci, `tekrarSehri` + `sehirKonumu`) yeni seyahati kaynağın şehir damgasıyla yazar; burada yalnız
+-- veritabanının bu damgayı now()'a çevirmediği sınanır. İstemcinin damgayı taşıdığının asıl kanıtı Jest testi:
+-- `src/features/sihirbaz/__tests__/tekrarDamga663.test.ts`.
 do $$
 declare
   kaynak uuid;
@@ -4068,14 +4102,17 @@ insert into public.sehir_rehberi_taslak (sehir_id, bolumler, bilinen, updated_at
     'ChIJ-663-taze-00002', jsonb_build_object('kategori', 'park', 'lat', 40.2, 'lng', 30.2, 'google_fetched_at', now() - interval '29 days'),
     'ChIJ-663-bos-000004', jsonb_build_object('kategori', 'store', 'lat', null, 'lng', null, 'google_fetched_at', null)),
   '2026-01-01T00:00:00Z');
+-- Ön koşul: bütün taslaklarda boşalacak öğe yalnız bu taslağın iki eski öğesi (sayı kesin olsun).
+do $$ begin
+  assert (select sum(public.bilinen_suresi_gecen_sayi(bilinen)) from public.sehir_rehberi_taslak) = 2, '#663 ön koşul: boşalacak iki öğe';
+end $$;
 set role service_role;
 do $$
 declare
   k public.gece_temizligi_kayit;
-  b jsonb;
 begin
   k := public.gece_temizligi();
-  assert k.bilinen >= 2, '#663 KK2: gece adımı süresi geçen iki öğeyi boşaltır: ' || row_to_json(k)::text;
+  assert k.bilinen = 2, '#663 KK2: gece adımı süresi geçen iki öğeyi boşaltır: ' || row_to_json(k)::text;
   assert (select count(*) from public.gece_temizligi_kayit where id = k.id and bilinen = k.bilinen) = 1, '#663 KK2: sayı kayda yazılır';
   k := public.gece_temizligi();
   assert k.bilinen = 0, '#663 KK5: ikinci çalışma bir şey değiştirmez: ' || row_to_json(k)::text;

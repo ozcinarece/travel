@@ -12,7 +12,9 @@
 --   20261220100000'de kurulur.
 -- KK3: `geziden_seyahat_ac` gezi durağının damgasını yalnız istemciden almaz: istemci damgası (yoksa now()), now() ve aynı Google
 --   kimlikli gezi durağının damgasının (`gezi_duraklari`, google_30g; gece temizliğindeki gibi damgasızda gezinin `created_at`'i)
---   en küçüğü. 30 günü geçtiyse mekan koordinatsız yazılır (şehirdeki #642 KK3 kuralı).
+--   en küçüğü. Durak, istemcinin gönderdiği gezide (`p_seyahat.gezi_id`) aranır; gezi_id gelmezse (eski istemci, geçersiz değer)
+--   aynı Google kimlikli bütün (görünen) gezi duraklarında: başka gezideki eski damga koordinatı boşaltabilir ama hiçbir zaman
+--   tazeletmez (güvenli taraf). 30 günü geçtiyse mekan koordinatsız yazılır (şehirdeki #642 KK3 kuralı).
 
 -- ---------------------------------------------------------------- KK1 (20261219000000 sürümü + 30 gün)
 create or replace function public.bilinen_temizle(p_bilinen jsonb, p_varsayilan timestamptz) returns jsonb
@@ -41,17 +43,21 @@ revoke execute on function public.bilinen_temizle(jsonb, timestamptz) from publi
 grant execute on function public.bilinen_temizle(jsonb, timestamptz) to authenticated;
 
 -- ---------------------------------------------------------------- KK2: gece adımı
--- `bilinen`'deki koordinatlı (lat ve lng sayı) öğe sayısı.
-create function public.bilinen_konumlu_sayi(p_bilinen jsonb) returns integer
-language sql immutable set search_path = ''
+-- `bilinen`'de KK1 kuralıyla boşalacak öğe sayısı: koordinatlı (lat ve lng sayı) ve damgası 30 günü geçmiş ya da damgasız
+-- (geçersiz damga damgasız sayılır). Gece adımı ve ilk boşaltmanın son kontrolü (20261220100000) kullanır.
+create function public.bilinen_suresi_gecen_sayi(p_bilinen jsonb) returns integer
+language sql stable set search_path = ''
 as $$
   select count(*)::integer
   from jsonb_each(case when jsonb_typeof(p_bilinen) = 'object' then p_bilinen else '{}'::jsonb end) e
-  where jsonb_typeof(e.value -> 'lat') = 'number' and jsonb_typeof(e.value -> 'lng') = 'number';
+  where jsonb_typeof(e.value) = 'object'
+    and jsonb_typeof(e.value -> 'lat') = 'number' and jsonb_typeof(e.value -> 'lng') = 'number'
+    and coalesce(public.damga_oku(e.value ->> 'google_fetched_at') <= now() - interval '30 days', true);
 $$;
-revoke execute on function public.bilinen_konumlu_sayi(jsonb) from public, anon, authenticated, service_role;
+revoke execute on function public.bilinen_suresi_gecen_sayi(jsonb) from public, anon, authenticated, service_role;
 
--- Taslaklardaki süresi geçmiş (ya da damgasız) koordinatları KK1 kuralıyla boşaltır; döner: boşaltılan öğe sayısı. Taslağın
+-- Taslaklardaki süresi geçmiş (ya da damgasız) koordinatları KK1 kuralıyla boşaltır; döner: boşaltılan öğe sayısı. Yalnız
+-- boşalacak öğesi olan taslağa yazılır (gereksiz yazım yok). Taslağın
 -- `updated_at`'i değişmez (editörde "Taslak değişiklik var" ve eşzamanlılık damgası oynamaz). Satır kilitlenip en son hâliyle
 -- okunur: aynı anda kaydeden editörün yazdığı ezilmez. İkinci çalışma bir şey değiştirmez (0). Yalnız postgres çağırır (gece işi
 -- security definer).
@@ -60,17 +66,15 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   r record;
-  v_yeni jsonb;
   v_sayi integer := 0;
 begin
   for r in
     select t.sehir_id, t.bilinen from public.sehir_rehberi_taslak t
-    where t.bilinen <> public.bilinen_temizle(t.bilinen, null)
+    where public.bilinen_suresi_gecen_sayi(t.bilinen) > 0
     for update
   loop
-    v_yeni := public.bilinen_temizle(r.bilinen, null);
-    update public.sehir_rehberi_taslak set bilinen = v_yeni where sehir_id = r.sehir_id;
-    v_sayi := v_sayi + public.bilinen_konumlu_sayi(r.bilinen) - public.bilinen_konumlu_sayi(v_yeni);
+    update public.sehir_rehberi_taslak set bilinen = public.bilinen_temizle(r.bilinen, null) where sehir_id = r.sehir_id;
+    v_sayi := v_sayi + public.bilinen_suresi_gecen_sayi(r.bilinen);
   end loop;
   return v_sayi;
 end;
@@ -108,6 +112,7 @@ declare
   v_son date;
   v_damga timestamptz;
   v_konumlu boolean;
+  v_gezi uuid;
 begin
   if auth.uid() is null then
     raise exception 'oturum yok' using errcode = '42501';
@@ -129,6 +134,11 @@ begin
     where coalesce((x ->> 'gun')::integer, 0) not between 1 and p_gun_sayisi
   ) then
     raise exception 'durağın günü seyahatte yok' using errcode = '22023';
+  end if;
+
+  -- #663 KK3: durak damgasının aranacağı gezi; yoksa ya da geçersizse null (bütün geziler).
+  if pg_input_is_valid(coalesce(p_seyahat ->> 'gezi_id', ''), 'uuid') then
+    v_gezi := (p_seyahat ->> 'gezi_id')::uuid;
   end if;
 
   -- #642 KK3: least() null'ı atlar; eşleşen içerik şehri yoksa istemcinin damgası, o da yoksa now().
@@ -180,7 +190,8 @@ begin
         from public.gezi_duraklari d
         join public.gezi_gunleri gg on gg.id = d.gezi_gun_id
         join public.geziler g on g.id = gg.gezi_id
-        where d.place_id = m ->> 'place_id' and d.konum_kaynagi = 'google_30g')) as damga
+        where d.place_id = m ->> 'place_id' and d.konum_kaynagi = 'google_30g'
+          and (v_gezi is null or g.id = v_gezi))) as damga
   ) k
   on conflict (trip_id, place_id) do nothing;
 

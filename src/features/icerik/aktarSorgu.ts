@@ -254,7 +254,8 @@ export function useGezidenSeyahatAc() {
       if (govde.mekanlar.length === 0) return { seyahatId: null, gun: gunler.length, eklenenDurak: 0, eklenenMekan: 0, cozumsuz: cozumsuzler.length, cozumsuzler };
       const { data, error } = await supabase.rpc('geziden_seyahat_ac', {
         // #642 KK3: şehir koordinatı şehrin damgasıyla (sunucu da aynı Google kimlikli içerik şehrinin damgasına bakar).
-        p_seyahat: { name: gezi.baslik, city_place_id: sehir.place_id, city_label: sehir.ad, country_code: sehir.country_code, ...sehirKonumu(sehir), tz: sehir.tz, ...yeniSeyahatTarihleri(baslangic, gunSayisi) },
+        // #663 KK3: `gezi_id` ile sunucu durak damgasını yalnız bu gezinin duraklarında arar.
+        p_seyahat: { gezi_id: gezi.id, name: gezi.baslik, city_place_id: sehir.place_id, city_label: sehir.ad, country_code: sehir.country_code, ...sehirKonumu(sehir), tz: sehir.tz, ...yeniSeyahatTarihleri(baslangic, gunSayisi) },
         p_gun_sayisi: gunler.length,
         p_mekanlar: govde.mekanlar,
         p_duraklar: govde.duraklar,

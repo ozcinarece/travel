@@ -215,7 +215,7 @@ describe('#193 Yeni seyahat akışın içinde (KK2–KK4)', () => {
     expect(cagri).toHaveLength(1);
     expect(cagri[0].args).toEqual(
       expect.objectContaining({
-        p_seyahat: expect.objectContaining({ name: "Eskişehir'de üç gün", city_place_id: 'ChIJ_esk', city_label: 'Eskişehir', tz: 'Europe/Istanbul', start_date: tarihEkle(bugun, 2), end_date: tarihEkle(bugun, 4) }),
+        p_seyahat: expect.objectContaining({ gezi_id: 'gezi1', name: "Eskişehir'de üç gün", city_place_id: 'ChIJ_esk', city_label: 'Eskişehir', tz: 'Europe/Istanbul', start_date: tarihEkle(bugun, 2), end_date: tarihEkle(bugun, 4) }),
         p_gun_sayisi: 3,
       }),
     );
