@@ -49,7 +49,8 @@ type Props = {
 /** Kanvasta karşılığı olmayan davet hatası: genel hata metni (yeni metin yok). */
 const davetHatasi = () => Alert.alert(t('genel.hataBaslik'), t('genel.hataMetin'));
 /** #649 KK2: tarih kurulamadı (seyahat yine açılır); sihirbazdaki tarih uyarısının metni. */
-const tarihHatasi = () => Alert.alert(t('genel.hataBaslik'), t('sihirbaz.nezaman.tarihHata'));
+// #662 KK1: uyarıdan sonra Gezi sayfası açılır; "tekrar dene" yerine tarihin nereden değiştirileceği söylenir.
+const tarihHatasi = () => Alert.alert(t('genel.hataBaslik'), t('sihirbaz.nezaman.tarihKaydedilemedi'));
 
 export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
   const rotaGun = rota.tur === 'gezi' ? rota.gezi.gun_sayisi : rota.paylasim.gun_sayisi;

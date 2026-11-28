@@ -66,6 +66,8 @@ export function gunEtiketi(gun: string, secilemez: boolean): string {
 
 export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozetSatiri, dokun = tarihDokun, donusBekleniyor, enCokGun, sinirAraligi = aralik, tz }: Props) {
   const sayacEnCok = enCokGun ?? TARIHSIZ_EN_COK;
+  // #662 KK3: sınır dışı gün ve sınırdaki "+" için ekran okuyucu ipucu (görünen metin yok).
+  const enCokIpucu = t('sihirbaz.nezaman.enCokGunIpucu', { gun: sayacEnCok });
   const bugun = yerelTarih(new Date(), tz || VARSAYILAN_TZ);
   const ilk = parcala(aralik?.gidis ?? bugun);
   const [ay, setAy] = useState({ yil: ilk.yil, ay: ilk.ay });
@@ -107,12 +109,14 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
             const bandi = arada(gun);
             const basBand = bandi && gun === aralik!.gidis;
             const sonBand = bandi && gun === aralik!.donus;
-            const gecmis = gun < bugun || (enCokGun !== undefined && donusSinirDisi(sinirAraligi, gun, enCokGun));
+            const sinirDisi = enCokGun !== undefined && donusSinirDisi(sinirAraligi, gun, enCokGun);
+            const gecmis = gun < bugun || sinirDisi;
             return (
               <Pressable
                 key={gun}
                 accessibilityRole="button"
                 accessibilityLabel={gunEtiketi(gun, gecmis)}
+                accessibilityHint={sinirDisi && gun >= bugun ? enCokIpucu : undefined}
                 testID={`gun-${gun}`}
                 accessibilityState={{ selected: sec, disabled: gecmis }}
                 disabled={gecmis}
@@ -144,6 +148,7 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('sihirbaz.nezaman.gunArttir')}
+              accessibilityHint={tarihsizGun >= sayacEnCok ? enCokIpucu : undefined}
               accessibilityState={{ disabled: tarihsizGun >= sayacEnCok }}
               disabled={tarihsizGun >= sayacEnCok}
               onPress={() => onTarihsizGun(tarihsizGun + 1)}
