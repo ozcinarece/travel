@@ -4,6 +4,8 @@
 //   2. Token'a özel görsel (`og:image` = Edge Function `davetiye-gorsel`, davetiye kartının PNG'si) ve `og:url` sayfa
 //      sunulurken eklenir: Cloudflare Pages `_worker.js` yalnız `/r/{token}` isteklerinde çalışır (`_routes.json`; paylaşım
 //      /r/g/* ve diğer her şey doğrudan statik). Worker Supabase'e ya da Google'a istek atmaz; yalnız HTML'e etiket ekler.
+// #432 KK4: aynı worker paylaşım linkini (/r/g/{token}) de karşılar (scripts/web-paylasim-og.mjs): sayfaya sabit etiketler
+// derlemede yazılır; yalnız önizleme botlarının isteğinde `paylasim_onizleme` RPC'si (anon, sayaçsız) okunur. Google yok.
 // Supabase adresi istemci paketine zaten gömülü EXPO_PUBLIC_ değeridir (web-davet-ozet.mjs ile aynı kaynak).
 // Kullanım: node scripts/web-davet-og.mjs dist   (web-derle.sh'ta web-davet-ozet.mjs'ten sonra, web-yonlendirmeler.js'ten önce)
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,12 +13,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { supabaseDegerleri } from './web-davet-ozet.mjs';
+import { SAYFA as PAYLASIM_SAYFA, paylasimAyari, paylasimWorkerKodu } from './web-paylasim-og.mjs';
 
 export const SAYFA = 'r/[token].html';
 export const SABIT_ID = 'tripmate-og';
 export const GORSEL = { genislik: 1200, yukseklik: 630 };
-/** Worker'ın çalıştığı yollar: davet sayfaları; paylaşım (/r/g/*) hariç. */
-export const YOLLAR = { version: 1, include: ['/r/*'], exclude: ['/r/g/*'] };
+/** Worker'ın çalıştığı yollar: davet (/r/{token}) ve paylaşım (/r/g/{token}, #432 KK4) sayfaları. */
+export const YOLLAR = { version: 1, include: ['/r/*'], exclude: [] };
 
 export function kacir(s) {
   return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -89,9 +92,11 @@ export function tokenEkle(html, etiketler) {
 }
 
 /** Cloudflare Pages `_worker.js` (ES modülü). Hata olursa sayfa etiketsiz ama çalışır halde döner. */
-export function workerKodu(ayar) {
-  return `// Üretildi: scripts/web-davet-og.mjs (#667 KK2). Elle düzenleme.
+export function workerKodu(ayar, paylasim) {
+  return `// Üretildi: scripts/web-davet-og.mjs (#667 KK2, #432 KK4). Elle düzenleme.
 const AYAR = ${JSON.stringify(ayar)};
+const PAYLASIM = ${JSON.stringify(paylasim)};
+${paylasimWorkerKodu()}
 ${davetYolu.toString()}
 ${davetTokeni.toString()}
 ${tokenEtiketleri.toString()}
@@ -101,6 +106,7 @@ export default {
     // Worker'da beklenmeyen bir hata olursa istek statik sunucuya düşer (bugünkü davranış).
     if (ctx && typeof ctx.passThroughOnException === 'function') ctx.passThroughOnException();
     const url = new URL(istek.url);
+    if (paylasimYolu(url.pathname)) return paylasimCevabi(istek, env, url, PAYLASIM);
     if (!davetYolu(url.pathname) || (istek.method !== 'GET' && istek.method !== 'HEAD')) return env.ASSETS.fetch(istek);
     // Statik kopya (/r/_token); _redirects kuralının yaptığı yeniden yazmanın aynısı. Koşullu başlıklar (If-None-Match)
     // gönderilmez: kopyanın 304'ü bu adresin önbelleğine ait değil.
@@ -137,10 +143,18 @@ function calistir(dist) {
     process.exit(1);
   }
   writeFileSync(dosya, sabitEkle(readFileSync(dosya, 'utf8'), sabitEtiketler(tr.davet.og, tr.marka.ad)));
+  // #432 KK4: paylaşım sayfasına genel etiketler (bot tanınmazsa ya da link kapalıysa önizleme bunlarla çıkar).
+  const paylasim = paylasimAyari(tr, degerler);
+  const paylasimDosyasi = path.join(dist, PAYLASIM_SAYFA);
+  if (!existsSync(paylasimDosyasi)) {
+    console.error(`sayfa yok: ${PAYLASIM_SAYFA}`);
+    process.exit(1);
+  }
+  writeFileSync(paylasimDosyasi, sabitEkle(readFileSync(paylasimDosyasi, 'utf8'), paylasim.sabit));
   const ayar = { gorselKoku: `${degerler.url.replace(/\/+$/, '')}/functions/v1/davetiye-gorsel`, genislik: GORSEL.genislik, yukseklik: GORSEL.yukseklik, alt: tr.davet.og.gorsel };
-  writeFileSync(path.join(dist, '_worker.js'), workerKodu(ayar));
+  writeFileSync(path.join(dist, '_worker.js'), workerKodu(ayar, paylasim));
   writeFileSync(path.join(dist, '_routes.json'), JSON.stringify(YOLLAR) + '\n');
-  console.log(`önizleme etiketleri: ${SAYFA}, _worker.js, _routes.json`);
+  console.log(`önizleme etiketleri: ${SAYFA}, ${PAYLASIM_SAYFA}, _worker.js, _routes.json`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
