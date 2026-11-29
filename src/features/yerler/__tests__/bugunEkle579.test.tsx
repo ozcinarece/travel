@@ -30,9 +30,18 @@ jest.mock('expo-router', () => ({
   router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
   useLocalSearchParams: () => mockParametre,
   useGlobalSearchParams: () => ({}),
-  // #536 inceleme 4: gün bağlamı blur'da temizlenir; testte odak olayı yok.
-  useFocusEffect: () => undefined,
+  // #536 inceleme 4: gün bağlamı blur'da temizlenir. Testlerin çoğunda odak olayı yok; #539 blur testi `mockOdak.etkin` ile
+  // odaklanmayı çalıştırır, temizleme işlevini (blur) `mockOdak.kayip`'a yazar.
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('react').useEffect(() => {
+      if (!mockOdak.etkin) return undefined;
+      const temizle = cb();
+      mockOdak.kayip = temizle ?? null;
+      return temizle;
+    }, [cb]),
 }));
+const mockOdak: { etkin: boolean; kayip: (() => void) | null } = { etkin: false, kayip: null };
 
 // Harita: pinler dokunulabilir satırlar (kimlik + tür).
 jest.mock('@/components/harita/Harita', () => {
@@ -208,6 +217,8 @@ beforeEach(() => {
   mockCevrimdisi = false;
   mockYakin = { hata: false, sinir: false };
   mockParametre = {};
+  mockOdak.etkin = false;
+  mockOdak.kayip = null;
   mockAramaSonuclari = [];
   mockSecimHatasi = null;
   kesfetDurumunuSifirla();
@@ -446,7 +457,7 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     expect(screen.getByText('cikar')).toBeTruthy();
   });
 
-  it('1–2: çekmecede ✓ gün bağlamında listeden çıkarmaz; ata hata verince "Güne eklenemedi", ikinci dokunuş güne ekler', async () => {
+  it('1–2: çekmecede ✓ gün bağlamında listeden çıkarmaz; ata hata verince "{ad} listeye eklendi, güne eklenemedi", ikinci dokunuş güne ekler', async () => {
     mockDurakEkleme.hata = { message: 'durak eklenemedi' };
     // Görünür bölge öneriyi içerir (çekmece satırları bölgeye göre süzülür).
     kesfetDurumunuAl('t1').bolge = { merkez: { lat: ONERI.lat, lng: ONERI.lng }, yaricapM: 3000, latDelta: 0.05, lngDelta: 0.05, zoom: 13 };
@@ -457,7 +468,8 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     fireEvent(kok, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
     fireEvent.press(await screen.findByRole('button', { name: t('kesfet.cekmece.ac') }));
     fireEvent.press(await screen.findByLabelText(t('kesfet.bugunEkle')));
-    expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
+    // #539 KK2: liste eklemesi bitip güne atama düşünce ayrı metin.
+    expect(await screen.findByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeTruthy();
     expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1);
     expect(mockEklenen.some((e) => e.tablo === 'stops')).toBe(false);
     // Yer listede ✓ kaldı; ✓ atamayı tekrar dener (listeden çıkarma bandı yok, yeni `ekle` yok).
@@ -476,7 +488,8 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     await screen.findByTestId('gun-hapi');
     fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
-    expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
+    // #539 KK2: liste eklemesi bitip güne atama düşünce ayrı metin.
+    expect(await screen.findByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeTruthy();
     await waitFor(() => expect(screen.getByText('cikar')).toBeTruthy());
     expect(screen.getByTestId('panel-cta-metni').props.children).toBe(t('kesfet.bugunEkle'));
     mockDurakEkleme.hata = null;
@@ -485,5 +498,60 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1);
     expect((mockEklenen.find((e) => e.tablo === 'stops')?.satir as { place_ref: string }).place_ref).toBe('yeni1');
     expect(mockSilinen).toEqual([]);
+  });
+
+  it('#539 KK2: listede olan yerin güne ataması düşerse eski metin ("Güne eklenemedi"); liste metni yok', async () => {
+    mockTablolar.places = [LISTEDEKI];
+    mockDurakEkleme.hata = { message: 'durak eklenemedi' };
+    ciz();
+    await screen.findByTestId('gun-hapi');
+    fireEvent.press(await screen.findByTestId(`pin-m:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId('panel-cta'));
+    expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
+    expect(screen.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeNull();
+  });
+});
+
+describe('#539 ek (a): gün bağlamı blur\'da temizlenir (#536 inceleme 4)', () => {
+  it('Plan\'dan gelen gün (3. gün) sekmeden çıkınca bırakılır; dönünce bugün seçili, + bugüne ekler', async () => {
+    mockOdak.etkin = true;
+    mockParametre = { gun: '3', n: '1' };
+    const r = ciz();
+    expect(within(await screen.findByTestId('gun-hapi', {}, { timeout: 8000 })).getByText(`3. gün · ${gunYonelmesi(3)} ekleniyor`)).toBeTruthy();
+    expect(mockOdak.kayip).not.toBeNull();
+    // Blur: başka sekmeye geçildi.
+    act(() => mockOdak.kayip!());
+    // Aynı istek (`gun`, `n` değişmedi) yeniden uygulanmaz; sekmeye dönünce bugün (2. gün) seçili.
+    r.rerender(<KesfetEkrani />);
+    await waitFor(() => expect(within(screen.getByTestId('gun-hapi')).getByText(`2. gün · ${gunYonelmesi(2)} ekleniyor`)).toBeTruthy());
+    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId('panel-cta'));
+    await screen.findByTestId('geri-al-bandi');
+    expect((mockEklenen.find((e) => e.tablo === 'stops')?.satir as { day_id: string }).day_id).toBe('g2');
+  });
+
+  it('tarihsiz seyahatte Plan\'dan gelen gün bağlamı blur\'da kalkar; + yalnız listeye ekler (eski güne sessizce değil)', async () => {
+    fikstur(false);
+    mockOdak.etkin = true;
+    mockParametre = { gun: '3', n: '1' };
+    const r = ciz();
+    expect(await screen.findByText(t('kesfet.guneEkliyorsun', { n: 3 }), {}, { timeout: 8000 })).toBeTruthy();
+    act(() => mockOdak.kayip!());
+    r.rerender(<KesfetEkrani />);
+    await waitFor(() => expect(screen.queryByText(t('kesfet.guneEkliyorsun', { n: 3 }))).toBeNull());
+    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId('panel-cta'));
+    await waitFor(() => expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1));
+    await new Promise((c) => setTimeout(c, 30));
+    expect(mockEklenen.some((e) => e.tablo === 'stops')).toBe(false);
+  });
+
+  it('karşı sınama: blur olmadan Plan\'dan gelen gün kalır', async () => {
+    mockOdak.etkin = true;
+    mockParametre = { gun: '3', n: '1' };
+    const r = ciz();
+    await screen.findByTestId('gun-hapi', {}, { timeout: 8000 });
+    r.rerender(<KesfetEkrani />);
+    expect(within(screen.getByTestId('gun-hapi')).getByText(`3. gün · ${gunYonelmesi(3)} ekleniyor`)).toBeTruthy();
   });
 });

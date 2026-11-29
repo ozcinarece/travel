@@ -517,7 +517,7 @@ describe('#621 Yer ekle bugün takibi 2', () => {
     mockDurakEkleme.bekle = null;
     ac();
     await bekle(80);
-    expect(screen.queryByText(t('kesfet.guneEklenemedi'))).toBeNull();
+    expect(screen.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeNull();
     expect(screen.queryByText(t('kesfet.ekleHata'))).toBeNull();
   });
 
@@ -526,7 +526,8 @@ describe('#621 Yer ekle bugün takibi 2', () => {
     ciz();
     await screen.findByTestId('gun-hapi', {}, ILK);
     await pindenEkle(ONERI);
-    expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
+    // #539 KK2: liste eklemesi bitti, güne atama düştü.
+    expect(await screen.findByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeTruthy();
   });
 
   it('KK7: tarihsiz günde bant ekleme sürerken açıldıysa kalır; "{n}. güne eklendi" gösterilmez, silme gitmez', async () => {

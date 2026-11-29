@@ -880,7 +880,8 @@ function ProgramSekmesi({
     : null;
   // #140 KK4: güne atanmamış mekanlar haritada yok → Listem (#141). #553 KK5: kesikli kutu yerine listedeki satır (#534 KK7).
   const atanmamisSayisi = mekanlar.filter((m) => !durakIle.has(m.id)).length;
-  const listemeGit = () => router.navigate({ pathname: '/seyahat/[id]/listem', params: { id: seyahat.id } });
+  // #539 KK3: bir günün içinden açılınca `gun` (gün sırası) geçer; Listem'in Güne ekle sayfası o günü üstte ve vurgulu açar (#532 KK4).
+  const listemeGit = () => router.navigate({ pathname: '/seyahat/[id]/listem', params: gun ? { id: seyahat.id, gun: String(gun.index) } : { id: seyahat.id } });
   const atanmamisKutusu = atanmamisSayisi > 0 ? <ListemBekliyorSatiri n={atanmamisSayisi} onPress={listemeGit} /> : null;
 
   // #55 §B7 → #140 (kanvas 11): alt sayfa üst şeridi. Katlı: ilerleme çizgisi + "Sırayı gör ve düzenle ˄". Açık: gün karesi

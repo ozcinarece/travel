@@ -540,6 +540,7 @@
     "koordinatMekan": "Linkte mekan değil yalnızca konum var; mekanı adıyla ara.",
     "ekleHata": "Eklenemedi. Tekrar dene.",
     "guneEklenemedi": "Güne eklenemedi. Tekrar dene.",
+    "listeyeEklendiGuneEklenemedi": "{ad} listeye eklendi, güne eklenemedi.",
     "geriAlinamadi": "Geri alınamadı.",
     "listeneEklendi": "{ad} listene eklendi",
     "secimHata": "Mekan bilgisi alınamadı.",

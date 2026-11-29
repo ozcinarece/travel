@@ -536,8 +536,8 @@ function Kesfet({
     setHata(null);
     // #387: bant açıkken aynı mekan yeniden eklenirse çıkarma geri alınır (silinmemişti).
     if (geriAlinabilir.bekleyen?.placeId === y.place_id) return geriAlinabilir.geriAl();
-    // #598 değişiklik 2: liste eklemesi bittiyse sonraki hata "Güne eklenemedi. Tekrar dene." — yer listede ✓ kalır, ✓ atamayı
-    // tekrar dener (`listedekiniGuneAta`).
+    // #598 değişiklik 2 → #539 KK2: liste eklemesi bittiyse sonraki hata "{ad} listeye eklendi, güne eklenemedi." — yer listede ✓
+    // kalır, ✓ atamayı tekrar dener (`listedekiniGuneAta`).
     let listede = false;
     try {
       const h = await hedefGunuBul(biten.current);
@@ -558,7 +558,8 @@ function Kesfet({
     } catch (e) {
       // #645 KK2: ekleme sürerken seyahat değiştiyse (ekran kapandı) eski eklemenin hatası yeni seyahatte gösterilmez.
       if (!ekranAcik.current) return;
-      setHata(listede ? t('kesfet.guneEklenemedi') : agHatasi(e) ? t('geziSayfasi.cevrimdisi.baglantiYok') : t('kesfet.ekleHata'));
+      // #539 KK2: liste eklemesi bitip güne atama düştüyse ayrı metin ("{ad} listeye eklendi, güne eklenemedi.").
+      setHata(listede ? t('kesfet.listeyeEklendiGuneEklenemedi', { ad: y.ad }) : agHatasi(e) ? t('geziSayfasi.cevrimdisi.baglantiYok') : t('kesfet.ekleHata'));
     }
   };
   // #598 değişiklik 1–2: gün bağlamında listede olan ama seçili günde olmayan yer — ✓ ve panel düğmesi listeden çıkarmaz, yeri
