@@ -1127,6 +1127,12 @@
       "durakAl": "{n} durağı al",
       "seyahatDegistir": "Seyahati değiştir",
       "arkadasSayisi": "{n} arkadaşın"
+    },
+    "v7": {
+      "eklendi": "{seyahat} gezine eklendi",
+      "degistir": "Değiştir",
+      "tasinmadi": "{ad} taşınamadı.",
+      "eskisindenCikmadi": "{ad} {seyahat} gezine eklendi ama eskisinden çıkarılamadı."
     }
   },
   "ui": {

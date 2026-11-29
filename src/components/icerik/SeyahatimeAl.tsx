@@ -74,18 +74,22 @@ type Props = {
   hata: EklemeDurumu | null;
   /** #587 inceleme: seyahat listesi daha gelmediyse hedef ve içerik yükleniyor halinde; boş listeden "Yeni seyahat"e düşülmez. */
   yukleniyor?: boolean;
+  /** #681 KK1: "Değiştir"den açılınca seyahat seçici açık gelir. */
+  seciciAcik?: boolean;
+  /** #681 KK1: verilirse seçicide bir seyahate dokunmak onu bildirir (yer oraya taşınır); "Yeni seyahat" bugünkü gibi. */
+  onSeyahatSec?: (seyahatId: string) => void;
 };
 
 const YENI = 'yeni';
 
-export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, onAl, onYeni, hata, yukleniyor = false }: Props) {
+export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, onAl, onYeni, hata, yukleniyor = false, seciciAcik: ilkSeciciAcik = false, onSeyahatSec }: Props) {
   // #583 KK1: hedef verilmediyse (aynı şehirde seyahat yok) "Yeni seyahat" seçili gelir; ilk seyahate düşülmez.
   // #587 inceleme: kullanıcı bir çipe dokunana kadar hedef her çizimde listeden hesaplanır; liste geç gelirse verilen hedef
   // seçili olur (açılışta boş listeden kalıcı "Yeni seyahat" yok). Dokunulduysa seçim korunur.
   const [secilen, setHedefId] = useState<string | null>(null);
   const hedefId = secilen ?? baslangicHedefi(seyahatler, ilkHedefId) ?? YENI;
   const hedef = hedefId === YENI ? null : (seyahatler.find((s) => s.id === hedefId) ?? null);
-  const [seciciAcik, setSeciciAcik] = useState(false);
+  const [seciciAcik, setSeciciAcik] = useState(ilkSeciciAcik);
   const [form, setForm] = useState<Form>(() => ({ gunSayisi: gunSiniri(gezi.gezi_gunleri.length || gezi.gun_sayisi || 1), baslangic: null, tarihsiz: false }));
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onKapat}>
@@ -113,6 +117,7 @@ export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, on
                         hedefId={hedef?.id ?? null}
                         sehirAdi={gezi.sehirler?.ad}
                         onSec={(id) => {
+                          if (id && onSeyahatSec) return onSeyahatSec(id);
                           setHedefId(id ?? YENI);
                           setSeciciAcik(false);
                         }}

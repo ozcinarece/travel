@@ -164,13 +164,13 @@ function mevcutSeyahat() {
 }
 
 let qc: QueryClient;
-function ac(ilkHedefId?: string | null) {
+function ac(ilkHedefId?: string | null, ek: { seciciAcik?: boolean; onSeyahatSec?: (id: string) => void } = {}) {
   // gcTime sonsuz: gözlemcisi kalkan sorgu / mutasyon zamanlayıcı kurmaz (jest açık kalmaz).
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const onKapat = jest.fn();
   render(
     <QueryClientProvider client={qc}>
-      <GeziAl gezi={gezi} kimlik={kimlik} ilkHedefId={ilkHedefId} onKapat={onKapat} />
+      <GeziAl gezi={gezi} kimlik={kimlik} ilkHedefId={ilkHedefId} onKapat={onKapat} {...ek} />
     </QueryClientProvider>,
   );
   return onKapat;
@@ -401,6 +401,20 @@ describe('#193 Mevcut seyahat (KK5–KK9)', () => {
     fireEvent.press(screen.getByRole('button', { name: /Yeni seyahat/ }));
     expect(screen.getByText('Seyahati aç ve planı al')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Yeni seyahat' }).props.accessibilityState).toEqual(expect.objectContaining({ expanded: false }));
+  });
+});
+
+describe('#681 KK1: "Değiştir" — seçici açık gelir, seçilen seyahat bildirilir', () => {
+  it('seçici açık; seyahat çipine dokununca onSeyahatSec çağrılır, sayfa o seyahatin gün seçimine geçmez; "Yeni seyahat" bugünkü gibi', () => {
+    mevcutSeyahat();
+    const onSeyahatSec = jest.fn<(id: string) => void>();
+    ac('t1', { seciciAcik: true, onSeyahatSec });
+    expect(screen.getByRole('button', { expanded: true, name: /Eskişehir Gezisi · 17–18 May/ })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { selected: true, name: /Eskişehir Gezisi/ }));
+    expect(onSeyahatSec).toHaveBeenCalledWith('t1');
+    fireEvent.press(screen.getByRole('button', { name: /Yeni seyahat/ }));
+    expect(onSeyahatSec).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Seyahati aç ve planı al')).toBeTruthy();
   });
 });
 

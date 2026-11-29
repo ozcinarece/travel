@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 
 import { googleYazarBaglantisi, lisansKisaAdi, tripmateMi, type KapakAtfi as Atif } from '@/features/icerik/kapakAtfi';
 import { t } from '@/i18n';
-import { renk, yazi } from '@/theme';
+import { anaV5, renk, yazi } from '@/theme';
 
 import { KapakAtfiPenceresi } from './KapakAtfiPenceresi';
 
@@ -18,8 +18,9 @@ export const ATIF_BASLIK_BOSLUGU = 44;
  * en çok 220 px, yazar "…" ile kısalır, lisans kesilmez. Commons fotoğrafında dokununca "Fotoğraf hakkında" (E) açılır;
  * "Foto: Tripmate" dokunulmaz. Dokunma alanı 44 pt (görünmez dolgu).
  */
-export function KapakAtfi({ atif, stil, sade = false }: { atif: Atif; stil?: StyleProp<ViewStyle>; sade?: boolean }) {
+export function KapakAtfi({ atif, stil, sade = false, satir = false }: { atif: Atif; stil?: StyleProp<ViewStyle>; sade?: boolean; satir?: boolean }) {
   const [acik, setAcik] = useState(false);
+  if (satir) return <AtifSatiri atif={atif} stil={stil} />;
   const konum = [s.konum, sade && s.sadeKonum, stil];
   if (tripmateMi(atif)) {
     return (
@@ -90,6 +91,43 @@ export function GoogleFotoAtfi({ yazar, uri, stil }: { yazar: string | null | un
   );
 }
 
+/**
+ * #681 KK2 (kanvas `HazirGezi_v7_Plan`): hazır gezide atıf kutusuz, başlık bloğunun son satırı — 12 px `#5B6178`, ince alt
+ * çizgi (`#C3C9D6`). Metin ve ekran okuyucu etiketi kutuyla aynı; yazar "…" ile kısalır, lisans kesilmez. Dokununca
+ * "Fotoğraf hakkında" açılır; kaynak yoksa (ör. "Foto: Tripmate") dokunulmaz ve alt çizgi yok. Dokunma alanı 44 pt.
+ */
+function AtifSatiri({ atif, stil }: { atif: Atif; stil?: StyleProp<ViewStyle> }) {
+  const [acik, setAcik] = useState(false);
+  const tripmate = tripmateMi(atif);
+  const kisa = tripmate ? null : lisansKisaAdi(atif.lisans);
+  const etiket = tripmate ? t('kapak.erisimTripmate') : atif.lisans ? t('kapak.erisim', { yazar: atif.yazar, lisans: atif.lisans }) : t('kapak.erisimLisanssiz', { yazar: atif.yazar });
+  const dokunulur = !tripmate && !!atif.kaynak_url;
+  const metin = [s.satirMetin, dokunulur && s.satirCizgi];
+  const icerik = (
+    <View style={s.satirKap}>
+      <Text style={[metin, s.yazar]} numberOfLines={1} ellipsizeMode="tail">
+        {tripmate ? t('kapak.atifTripmate') : t('kapak.atif', { yazar: atif.yazar })}
+      </Text>
+      {kisa ? <Text style={[metin, s.ek]}>{` ${t('kapak.atifLisans', { lisans: kisa })}`}</Text> : null}
+    </View>
+  );
+  if (!dokunulur) {
+    return (
+      <View style={[s.satir, stil]} accessible accessibilityLabel={etiket} testID="kapak-atif-satiri">
+        {icerik}
+      </View>
+    );
+  }
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('kapak.erisimKaynak', { atif: etiket })} onPress={() => setAcik(true)} hitSlop={{ top: 14, bottom: 14 }} style={[s.satir, stil]} testID="kapak-atif-satiri">
+        {icerik}
+      </Pressable>
+      <KapakAtfiPenceresi atif={atif} acik={acik} onKapat={() => setAcik(false)} />
+    </>
+  );
+}
+
 function AtifKutusu({ yazar, ek, sade = false }: { yazar: string; ek: string | null; sade?: boolean }) {
   const metin = sade ? s.sadeMetin : s.metin;
   return (
@@ -113,5 +151,9 @@ const s = StyleSheet.create({
   sadeKutu: { maxWidth: 220, flexDirection: 'row', alignItems: 'center', gap: 3 },
   sadeMetin: { fontFamily: yazi.normal, fontSize: 10, lineHeight: 13, color: 'rgba(255,255,255,0.85)' },
   yazar: { flexShrink: 1, minWidth: 0 },
+  satir: { alignSelf: 'flex-start', maxWidth: '100%', paddingTop: 2 },
+  satirKap: { flexDirection: 'row', alignItems: 'center' },
+  satirMetin: { fontFamily: yazi.normal, fontSize: 12, lineHeight: 16, color: anaV5.ikincil },
+  satirCizgi: { textDecorationLine: 'underline', textDecorationColor: anaV5.inceKenar },
   ek: { flexShrink: 0 },
 });

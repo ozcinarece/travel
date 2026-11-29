@@ -23,10 +23,13 @@ type Props = {
    * eklendi") sabit kalır.
    */
   kesilen?: string;
+  /** #681 KK1: düğmenin metni ("Değiştir"); verilmezse "Geri al". */
+  dugmeMetni?: string;
 };
 
-export function GeriAlBandi({ metin, onGeriAl, alt = 16, olay, yazili, kesilen }: Props) {
-  const duyuru = onGeriAl ? `${metin}. ${t('listem.geriAl')}` : metin;
+export function GeriAlBandi({ metin, onGeriAl, alt = 16, olay, yazili, kesilen, dugmeMetni }: Props) {
+  const dugme = dugmeMetni ?? t('listem.geriAl');
+  const duyuru = onGeriAl ? `${metin}. ${dugme}` : metin;
   useOlayDuyurusu(duyuru, olay);
   return (
     <View style={[s.bant, yazili && s.bantYazili, { bottom: alt }]} pointerEvents={onGeriAl ? 'auto' : 'none'} testID="geri-al-bandi">
@@ -46,7 +49,7 @@ export function GeriAlBandi({ metin, onGeriAl, alt = 16, olay, yazili, kesilen }
       )}
       {onGeriAl ? (
         <Pressable accessibilityRole="button" onPress={onGeriAl} hitSlop={yazili ? 4 : 8} style={yazili ? s.dugmeYazili : s.dugme}>
-          <Text style={yazili ? s.dugmeYaziliMetin : s.dugmeMetin}>{t('listem.geriAl')}</Text>
+          <Text style={yazili ? s.dugmeYaziliMetin : s.dugmeMetin}>{dugme}</Text>
         </Pressable>
       ) : null}
     </View>

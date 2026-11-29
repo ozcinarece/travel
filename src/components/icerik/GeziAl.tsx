@@ -28,6 +28,9 @@ type Props = {
   onKapat: () => void;
   /** Gezi sayfası kendini Program'la değiştirir; sekmeden açılınca Program üstüne itilir. */
   gecis?: 'replace' | 'push';
+  /** #681 KK1: "Değiştir" — seçici açık gelir; seçilen seyahat çağırana bildirilir. */
+  seciciAcik?: boolean;
+  onSeyahatSec?: (seyahatId: string) => void;
 };
 
 /** #118 KK4: hiçbir şey eklenmediyse sebep (ilk çözülemeyen mekan ya da "hepsi zaten listende"). */
@@ -40,7 +43,7 @@ function eklenmediSebebi(cozumsuzler: { ad: string; sebep: string }[]): EklemeDu
   return { metin: t('anasayfa.ekleHata'), tur: 'hata' };
 }
 
-export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace' }: Props) {
+export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', seciciAcik, onSeyahatSec }: Props) {
   const seyahatler = useSeyahatler();
   const hedefler = useMemo(() => hedefSeyahatler(seyahatler.data), [seyahatler.data]);
   const ilk = ilkHedefId !== undefined ? ilkHedefId : (varsayilanHedef(hedefler, gezi.sehirler?.ad)?.id ?? null);
@@ -92,7 +95,7 @@ export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace' }:
       setHata(eklemeHatasi(e, 'gezi-al-yeni', () => void yeniSeyahat(istek)));
     }
   };
-  return <SeyahatimeAl gezi={gezi} seyahatler={hedefler} ilkHedefId={ilk} kimlik={kimlik} onKapat={onKapat} onAl={al} onYeni={yeniSeyahat} hata={hata} yukleniyor={seyahatler.isLoading} />;
+  return <SeyahatimeAl gezi={gezi} seyahatler={hedefler} ilkHedefId={ilk} kimlik={kimlik} onKapat={onKapat} onAl={al} onYeni={yeniSeyahat} hata={hata} yukleniyor={seyahatler.isLoading} seciciAcik={seciciAcik} onSeyahatSec={onSeyahatSec} />;
 }
 
 /** #144 KK2: slug'dan gezi detayı ve durakların Google kimlikleri yüklenir, sonra aynı alt sayfa. */
