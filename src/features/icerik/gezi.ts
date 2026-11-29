@@ -23,6 +23,9 @@ export type GeziGunOzeti = {
   bacakMod: ('WALK' | 'DRIVE')[];
   /** En az bir bacak kestirim (gerçek yolu henüz yok) → özet "~" ile. */
   kestirim: boolean;
+  /** #709 KK1: i. durağa gelen bacak kestirim mi (rotası gelmedi) → satırda süre "~" ile (Program'daki gibi). Süresi bilinmeyen
+   * (null) bacakta false: orada süre yok, "Yol süresi bilinmiyor" yazar. */
+  bacakKestirim: boolean[];
 };
 
 type OzetDuragi = Pick<GeziDuragi, 'lat' | 'lng' | 'sure_dk'> & { id?: string; gelis?: GeziDuragi['gelis'] };
@@ -52,6 +55,7 @@ function bacakGorunumu(gelis: GeziDuragi['gelis'] | undefined, r: GeziRotaBacagi
 export function geziGunOzeti(duraklar: OzetDuragi[], rotalar?: GeziRotalari): GeziGunOzeti {
   const bacakDk: (number | null)[] = [];
   const bacakMod: ('WALK' | 'DRIVE')[] = [];
+  const bacakKestirim: boolean[] = [];
   let yuruyusM = 0;
   let kestirim = false;
   for (let i = 1; i < duraklar.length; i++) {
@@ -63,12 +67,14 @@ export function geziGunOzeti(duraklar: OzetDuragi[], rotalar?: GeziRotalari): Ge
       kestirim = true;
       bacakDk.push(null);
       bacakMod.push('WALK');
+      bacakKestirim.push(false);
       continue;
     }
     const r = a.id && b.id ? rotalar?.get(bacakAnahtari(a.id, b.id)) : undefined;
     const ka = { lat: a.lat, lng: a.lng };
     const kb = { lat: b.lat, lng: b.lng };
     const g = bacakGorunumu(b.gelis, r);
+    bacakKestirim.push(g.tur === 'aracKestirim' || g.tur === 'yuruKestirim');
     if (g.tur === 'aracYol') {
       bacakDk.push(Math.max(1, Math.round(g.r.arac_saniye! / 60)));
       bacakMod.push('DRIVE');
@@ -88,7 +94,7 @@ export function geziGunOzeti(duraklar: OzetDuragi[], rotalar?: GeziRotalari): Ge
     }
   }
   const toplamDk = duraklar.reduce((n, d) => n + (sayi(d.sure_dk) ? d.sure_dk : 0), 0) + bacakDk.reduce<number>((n, d) => n + (d ?? 0), 0);
-  return { toplamDk, yuruyusM, bacakDk, bacakMod, kestirim };
+  return { toplamDk, yuruyusM, bacakDk, bacakMod, kestirim, bacakKestirim };
 }
 
 /**

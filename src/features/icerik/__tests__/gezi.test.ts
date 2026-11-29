@@ -21,7 +21,7 @@ describe('gezi gün özeti (#143 KK2)', () => {
     expect(Math.round(o.yuruyusM)).toBe(1446);
   });
   it('tek durakta yürüyüş yok', () => {
-    expect(geziGunOzeti([{ lat: 1, lng: 1, sure_dk: 30 }])).toEqual({ toplamDk: 30, yuruyusM: 0, bacakDk: [], bacakMod: [], kestirim: false });
+    expect(geziGunOzeti([{ lat: 1, lng: 1, sure_dk: 30 }])).toEqual({ toplamDk: 30, yuruyusM: 0, bacakDk: [], bacakMod: [], kestirim: false, bacakKestirim: [] });
   });
   it('kestirimde özet "~" ile (kestirim: true)', () => {
     expect(geziGunOzeti([{ lat: 39.76, lng: 30.52, sure_dk: 60 }, { lat: 39.77, lng: 30.52, sure_dk: 45 }]).kestirim).toBe(true);
