@@ -21,7 +21,7 @@ export async function listedekiMekan(seyahatId: string, placeId: string): Promis
 /** #579 KK3: "Geri al"ın geri aldığı ekleme — eklenen durak ve mekan satırı bu eylemle mi oluştu. */
 export type GunEklemesi = { mekanId: string; gunId: string; orderKey: string; yeniMekan: boolean };
 
-/** #539 KK2: yer listeye girdi ama güne atama düştü ("{ad} listeye eklendi, güne eklenemedi."). */
+/** #539 KK2: yer bu eklemeyle listeye girdi ama güne atama düştü ("{ad} listeye eklendi, güne eklenemedi."). */
 export class GuneEklenemedi extends Error {
   constructor(readonly neden: unknown) {
     super('güne eklenemedi');
@@ -33,7 +33,20 @@ export function useGuneEkle(seyahatId: string) {
   const yereEkle = useYereEkle();
   const ata = useDuragaAta(seyahatId);
   return useMutation({
-    mutationFn: async ({ mekan, yer, gunId, gunDuraklari }: { mekan?: Mekan; yer?: IcerikYeri; gunId: string; gunDuraklari: Durak[] }): Promise<GunEklemesi> => {
+    mutationFn: async ({
+      mekan,
+      yer,
+      gunId,
+      gunDuraklari,
+      sonrasi,
+    }: {
+      mekan?: Mekan;
+      yer?: IcerikYeri;
+      gunId: string;
+      gunDuraklari: Durak[];
+      /** #539 inceleme 2 (#621 KK2 gibi): sıra anahtarı bundan da sonra gelir (art arda iki + aynı anahtarı almaz). */
+      sonrasi?: string;
+    }): Promise<GunEklemesi> => {
       let hedef = mekan;
       let yeniMekan = false;
       if (!hedef) {
@@ -42,15 +55,15 @@ export function useGuneEkle(seyahatId: string) {
         try {
           hedef = await listedekiMekan(seyahatId, yer.place_id);
         } catch (e) {
-          throw new GuneEklenemedi(e);
+          throw yeniMekan ? new GuneEklenemedi(e) : e;
         }
       }
       try {
-        const { order_key } = await ata.mutateAsync({ mekan: hedef, gunId, mevcut: undefined, gunDuraklari });
+        const { order_key } = await ata.mutateAsync({ mekan: hedef, gunId, mevcut: undefined, gunDuraklari, sonrasi });
         return { mekanId: hedef.id, gunId, orderKey: order_key, yeniMekan };
       } catch (e) {
-        // Listede zaten olan yer (`mekan`) için liste adımı yok; düz hata.
-        throw mekan ? e : new GuneEklenemedi(e);
+        // #539 inceleme 3: "listeye eklendi" yalnız yer bu eklemeyle listeye girdiyse; önceden listedeyse (ya da `mekan`) düz hata.
+        throw yeniMekan ? new GuneEklenemedi(e) : e;
       }
     },
   });

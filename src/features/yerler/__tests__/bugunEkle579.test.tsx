@@ -512,6 +512,19 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
   });
 });
 
+describe('#539 öz-inceleme 3: yer önceden listedeyse "listeye eklendi" denmez', () => {
+  it('+ ile eklenen yer başkasınca az önce eklenmişse (23505) ve güne atama düşerse "Güne eklenemedi"', async () => {
+    mockEkleme.hata = { code: '23505' };
+    mockDurakEkleme.hata = { message: 'durak eklenemedi' };
+    ciz();
+    await screen.findByTestId('gun-hapi', {}, { timeout: 8000 });
+    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId('panel-cta'));
+    expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
+    expect(screen.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeNull();
+  });
+});
+
 describe('#539 ek (a): gün bağlamı blur\'da temizlenir (#536 inceleme 4)', () => {
   it('Plan\'dan gelen gün (3. gün) sekmeden çıkınca bırakılır; dönünce bugün seçili, + bugüne ekler', async () => {
     mockOdak.etkin = true;

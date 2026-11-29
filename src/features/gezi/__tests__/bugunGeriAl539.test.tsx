@@ -37,6 +37,8 @@ const mockEklenen: { tablo: string; satir: Record<string, unknown> }[] = [];
 const mockSilinen: Record<string, unknown>[] = [];
 /** Tablo eklemesi hata verebilir (ör. `stops`: güne atama düşer). */
 const mockEklemeHatasi: Record<string, unknown> = {};
+/** Durak eklemesi bekletilebilir (yarış testleri). */
+const mockDurakKapisi: { bekle: Promise<void> | null } = { bekle: null };
 /** PostgREST zincirini taklit eder: `await` tablonun satırlarını, `.single()`/`.maybeSingle()` ilk satırı verir. */
 function mockSorgu(tablo: string) {
   let tek = false;
@@ -57,7 +59,11 @@ function mockSorgu(tablo: string) {
         }
         if (ad === 'insert') {
           return async (satir: Record<string, unknown>) => {
-            if (mockEklemeHatasi[tablo]) return { error: mockEklemeHatasi[tablo] };
+            if (tablo === 'stops' && mockDurakKapisi.bekle) await mockDurakKapisi.bekle;
+            const hata = mockEklemeHatasi[tablo] as { code?: string } | undefined;
+            // 23505: aynı yeri az önce başkası listeye eklemiş (satır var, bu ekleme yeni değil).
+            if (tablo === 'places' && hata?.code === '23505') (mockTablolar.places ??= []).unshift({ id: 'baskasi1', created_at: '2026-11-01T00:00:00Z', ...satir, added_by: 'ayse' });
+            if (hata) return { error: hata };
             mockEklenen.push({ tablo, satir });
             // Eklenen mekan listede bulunsun (`listedekiMekan` ilk satırı okur).
             if (tablo === 'places') (mockTablolar.places ??= []).unshift({ id: 'yeni1', created_at: '2026-11-01T00:00:00Z', ...satir });
@@ -91,7 +97,11 @@ function mockSorgu(tablo: string) {
 jest.mock('@/lib/supabase', () => ({
   supabase: {
     from: (tablo: string) => mockSorgu(tablo),
-    rpc: async (ad: string) => ({ data: ad === 'icerik_mekan_bilgileri' ? [] : null, error: ad === 'icerik_mekan_bilgileri' ? null : { message: `beklenmeyen rpc ${ad}` } }),
+    rpc: async (ad: string, args: { p_place_ids?: string[] }) => {
+      if (ad !== 'icerik_mekan_bilgileri') return { data: null, error: { message: `beklenmeyen rpc ${ad}` } };
+      const db: Record<string, string> = { 'ChIJ-db-1': 'Odunpazarı Evleri' };
+      return { data: (args.p_place_ids ?? []).filter((id) => db[id]).map((id) => ({ place_id: id, ad: db[id], kategori: 'tourist_attraction', lat: 39.77, lng: 30.52, kapak_url: null, foto_yol: null })), error: null };
+    },
     functions: { invoke: async () => ({ data: null, error: { message: 'Google isteği beklenmiyordu' } }) },
     channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
     removeChannel: () => undefined,
@@ -178,6 +188,7 @@ beforeEach(() => {
   mockEklenen.length = 0;
   mockSilinen.length = 0;
   for (const k of Object.keys(mockEklemeHatasi)) delete mockEklemeHatasi[k];
+  mockDurakKapisi.bekle = null;
 });
 afterEach(async () => {
   while (acik.length) {
@@ -313,5 +324,103 @@ describe('#539 ek (b): aday yokken "Tümü" yok', () => {
     expect(screen.getByRole('button', { name: t('seyahatV7.bugunYerEkleSatiri') })).toBeTruthy();
     expect(screen.queryByText(t('seyahatV7.yakindaBugune'))).toBeNull();
     expect(screen.queryByText(t('seyahatV7.tumu'))).toBeNull();
+  });
+});
+
+describe('#539 öz-inceleme', () => {
+  const durakEklemeleri = () => mockEklenen.filter((e) => e.tablo === 'stops').map((e) => e.satir as { place_ref: string; order_key: string });
+
+  it('1: "Günden çıkar" bandı açıkken + → çıkarma kesinleşir, tek bant "{ad} bugüne eklendi · Geri al"', async () => {
+    ciz();
+    const arti = await artiDugmesi(REHBER);
+    fireEvent.press(screen.getByRole('button', { name: /^Odunpazarı Evleri, / }));
+    fireEvent.press(await waitFor(() => screen.getByRole('button', { name: t('durakCekmecesi.cikar') })));
+    await screen.findByText(t('durakCekmecesi.bugundenCikti', { ad: 'Odunpazarı Evleri' }));
+    expect(mockSilinen).toEqual([]);
+    fireEvent.press(arti);
+    const bant = within(await screen.findByTestId('geri-al-bandi'));
+    expect(bant.getByLabelText(t('kesfet.bugunEklendi', { ad: REHBER }))).toBeTruthy();
+    expect(screen.getAllByTestId('geri-al-bandi')).toHaveLength(1);
+    expect(screen.queryByText(t('durakCekmecesi.bugundenCikti', { ad: 'Odunpazarı Evleri' }))).toBeNull();
+    // Bekleyen çıkarma kesinleşti (yalnız durak silinir).
+    await waitFor(() => expect(mockSilinen).toEqual([{ tablo: 'stops', id: 'd1' }]));
+  }, 15000);
+
+  it('2: art arda iki + aynı order_key\'i almaz; ikinci birincinin ardından', async () => {
+    ciz();
+    const a = await artiDugmesi(REHBER);
+    const b = await artiDugmesi(/^Park, bugüne ekle$/);
+    fireEvent.press(a);
+    fireEvent.press(b);
+    await waitFor(() => expect(durakEklemeleri()).toHaveLength(2));
+    const [ilk, ikinci] = durakEklemeleri();
+    expect(ilk.place_ref).toBe('yeni1');
+    expect(ikinci.place_ref).toBe('m3');
+    expect(ikinci.order_key > ilk.order_key).toBe(true);
+    expect(ilk.order_key > 'a1').toBe(true);
+  });
+
+  it('3: yer önceden listedeyse (23505) ve güne atama düşerse "listeye eklendi" denmez', async () => {
+    mockEklemeHatasi.places = { code: '23505' };
+    mockEklemeHatasi.stops = { message: 'durak eklenemedi' };
+    ciz();
+    fireEvent.press(await artiDugmesi(REHBER));
+    expect(await screen.findByText(t('geziSayfasi.kaydedilemedi'))).toBeTruthy();
+    expect(screen.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: REHBER }))).toBeNull();
+  });
+
+  it('3: yer önceden listedeyse (23505) Geri al yalnız durağı siler', async () => {
+    mockEklemeHatasi.places = { code: '23505' };
+    ciz();
+    fireEvent.press(await artiDugmesi(REHBER));
+    const bant = within(await screen.findByTestId('geri-al-bandi'));
+    const durakSatiri = durakEklemeleri()[0];
+    expect(durakSatiri.place_ref).toBe('baskasi1');
+    fireEvent.press(bant.getByRole('button', { name: t('listem.geriAl') }));
+    await waitFor(() => expect(mockSilinen).toEqual([{ tablo: 'stops', trip_id: 't1', day_id: 'g1', place_ref: 'baskasi1', order_key: durakSatiri.order_key }]));
+    await new Promise((c) => setTimeout(c, 20));
+    expect(mockSilinen.some((x) => x.tablo === 'places')).toBe(false);
+  });
+
+  it('4: A eklendi, B sürerken A\'nın Geri al\'ı yalnız A\'yı siler; B bitince kendi bandı gelir', async () => {
+    ciz();
+    const a = await artiDugmesi(REHBER);
+    const b = await artiDugmesi(/^Park, bugüne ekle$/);
+    fireEvent.press(a);
+    const bantA = within(await screen.findByTestId('geri-al-bandi'));
+    expect(bantA.getByLabelText(t('kesfet.bugunEklendi', { ad: REHBER }))).toBeTruthy();
+    const durakA = durakEklemeleri()[0];
+    let ac: () => void = () => undefined;
+    mockDurakKapisi.bekle = new Promise<void>((c) => (ac = c));
+    fireEvent.press(b);
+    await new Promise((c) => setTimeout(c, 20));
+    fireEvent.press(bantA.getByRole('button', { name: t('listem.geriAl') }));
+    await waitFor(() =>
+      expect(mockSilinen).toEqual([
+        { tablo: 'stops', trip_id: 't1', day_id: 'g1', place_ref: 'yeni1', order_key: durakA.order_key },
+        { tablo: 'places', id: 'yeni1' },
+      ]),
+    );
+    mockDurakKapisi.bekle = null;
+    ac();
+    const bantB = within(await screen.findByTestId('geri-al-bandi'));
+    expect(bantB.getByLabelText(t('kesfet.bugunEklendi', { ad: 'Park' }))).toBeTruthy();
+    expect(durakEklemeleri()[1]).toMatchObject({ place_ref: 'm3' });
+    await new Promise((c) => setTimeout(c, 20));
+    expect(mockSilinen).toHaveLength(2);
+  });
+
+  it('4: A ve B ardışık eklendi; B\'nin bandındaki Geri al yalnız B\'yi siler', async () => {
+    ciz();
+    const a = await artiDugmesi(REHBER);
+    const b = await artiDugmesi(/^Park, bugüne ekle$/);
+    fireEvent.press(a);
+    await screen.findByLabelText(t('kesfet.bugunEklendi', { ad: REHBER }));
+    fireEvent.press(b);
+    const bantB = within(await screen.findByTestId('geri-al-bandi'));
+    await waitFor(() => expect(bantB.getByLabelText(t('kesfet.bugunEklendi', { ad: 'Park' }))).toBeTruthy());
+    const durakB = durakEklemeleri()[1];
+    fireEvent.press(bantB.getByRole('button', { name: t('listem.geriAl') }));
+    await waitFor(() => expect(mockSilinen).toEqual([{ tablo: 'stops', trip_id: 't1', day_id: 'g1', place_ref: 'm3', order_key: durakB.order_key }]));
   });
 });
