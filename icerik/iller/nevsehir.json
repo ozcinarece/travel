@@ -1,7 +1,7 @@
 {
   "il": "Nevşehir",
   "slug": "nevsehir",
-  "guncelleme": "2026-11-19",
+  "guncelleme": "2026-11-29",
   "oneriler": [
     {
       "sira": 1,
@@ -52,7 +52,7 @@
       "ilce": "Avanos",
       "merkeze_km": 14,
       "neden": "Birkaç başlıklı peri bacalarının en sık durduğu yer; bir bacada keşiş hücresi var",
-      "osm": "node/9382198517",
+      "osm": "node/9252564322",
       "place_id": "ChIJu28TZHlnKhURu02RVFXJs3I"
     },
     {
@@ -118,9 +118,9 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 10,
-      "neden": "Yamaçlara oyulmuş güvercinlikler; Uçhisar'dan Göreme'ye inen patika vadiden geçer",
-      "osm": "node/5338426121",
-      "place_id": "ChIJM5r3OOVoKhURdOZ_Jxgobmk"
+      "neden": "Yamaçlara oyulmuş güvercinlikler; Uçhisar'daki seyir noktasından tüm vadi görünür",
+      "osm": "node/5278061222",
+      "place_id": "ChIJQ-XtLr1pKhURFv0gKfsqCrA"
     },
     {
       "sira": 10,
