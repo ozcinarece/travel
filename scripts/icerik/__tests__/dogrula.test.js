@@ -29,6 +29,8 @@ import {
   mesafeM,
   OSM_ESLESME_M,
   OSM_ALAN_ESLESME_M,
+  OSM_ALAN_KUTU_EN_COK_M,
+  osmDbKaydi,
   eslemeKareleri,
   eslemeYaricapi,
   yemekMi,
@@ -708,18 +710,46 @@ describe('#424: doğa ve alan nesneleri (alan sınır kutusunun içinde ya da ku
     expect(osmEslestir(nokta, [{ osm: 'node/4240008', adlar: ['Kanaat Lokantası'], lat: 40.4602, lng: 31.2002 }])).toBeNull();
   });
 
-  it('osm-esle: merkezi 150 m\'den uzak alan eşleşmesi veritabanına gönderilmez, kimlikle elle listesine girer', () => {
+  it('#733 KK4: osm-esle alan eşleşmesini sınır kutusuyla gönderir; elle listesinde yalnız veritabanı kuralını geçmeyenler', () => {
+    // Abant kutusu ~1,7 km × 1,3 km (köşegen < 5 km). Büyük alan: ~0,05° × 0,05° (köşegen ~6,8 km > 5 km).
+    const buyuk = { osm: 'relation/4240009', adlar: ['Büyük Orman'], lat: 40.725, lng: 31.425, sinir: [40.7, 31.4, 40.75, 31.45] };
+    const sinirsiz = { osm: 'way/4240010', adlar: ['Kutusuz Park'], lat: 40.8, lng: 31.5 };
     const satirlar = [
       { tablo: 'gezi_duraklari', id: 'u-kiyi', ...kiyi },
       { tablo: 'yerler', id: 'u-ic', ad: 'Abant Gölü', lat: 40.6062, lng: 31.2801 },
       { tablo: 'yerler', id: 'u-yok', ad: 'Yedigöller', lat: 40.606, lng: 31.28 },
+      { tablo: 'yerler', id: 'u-buyuk', ad: 'Büyük Orman', lat: 40.72, lng: 31.42 },
+      { tablo: 'sehirler', id: 'u-kutusuz', ad: 'Kutusuz Park', lat: 40.8005, lng: 31.5 },
     ];
-    const r = osmEsleAyir(satirlar, [abant]);
-    expect(r.elle).toEqual([{ tablo: 'gezi_duraklari', id: 'u-kiyi', osm_id: 'way/4240001' }]);
-    expect(r.eslesmeler).toEqual([{ tablo: 'yerler', id: 'u-ic', osm_id: 'way/4240001', lat: 40.606, lng: 31.28 }]);
+    const r = osmEsleAyir(satirlar, [abant, buyuk, sinirsiz]);
+    const kutu = { minlat: 40.6, minlon: 31.27, maxlat: 40.612, maxlon: 31.29 };
+    // Merkezi ~1 km uzak kıyı noktası artık veritabanına kutusuyla gider (eskiden elle listesindeydi).
+    expect(r.eslesmeler).toEqual([
+      { tablo: 'gezi_duraklari', id: 'u-kiyi', osm_id: 'way/4240001', lat: 40.606, lng: 31.28, sinir: kutu },
+      { tablo: 'yerler', id: 'u-ic', osm_id: 'way/4240001', lat: 40.606, lng: 31.28, sinir: kutu },
+    ]);
+    // Kutusu 5 km'den büyük alan ve kutusu okunamamış way (merkeze 150 m ile seçildi) veritabanına gidemez.
+    expect(r.elle).toEqual([
+      { tablo: 'yerler', id: 'u-buyuk', osm_id: 'relation/4240009' },
+      { tablo: 'sehirler', id: 'u-kutusuz', osm_id: 'way/4240010' },
+    ]);
     expect(r.eslesmeyen).toEqual([{ tablo: 'yerler', id: 'u-yok' }]);
     expect(JSON.stringify(r.elle)).not.toMatch(/40\.|31\./);
-    expect(osmEsleAyir(satirlar, []).eslesmeyen).toHaveLength(3);
+    expect(osmEsleAyir(satirlar, []).eslesmeyen).toHaveLength(5);
+  });
+
+  it('#733: osmDbKaydi veritabanı kuralının aynısı (node 150 m; alan kutu ≤ 5 km, merkez kutuda, kutuya ≤ 500 m)', () => {
+    expect(OSM_ALAN_KUTU_EN_COK_M).toBe(5000);
+    const satir = { tablo: 'yerler', id: 'u', ...kiyi };
+    expect(osmDbKaydi(satir, abant)?.sinir).toEqual({ minlat: 40.6, minlon: 31.27, maxlat: 40.612, maxlon: 31.29 });
+    // Kutunun ~600 m doğusu.
+    expect(osmDbKaydi({ ...satir, lng: 31.2972 }, abant)).toBeNull();
+    // Merkez kutunun dışında: reddedilir.
+    expect(osmDbKaydi(satir, { ...abant, lat: 40.7 })).toBeNull();
+    // Node: kutu gönderilmez, merkeze 150 m.
+    const node = { osm: 'node/4240011', adlar: [], lat: 40.6061, lng: 31.2918 };
+    expect(osmDbKaydi(satir, node)).toEqual({ tablo: 'yerler', id: 'u', osm_id: 'node/4240011', lat: 40.6061, lng: 31.2918 });
+    expect(osmDbKaydi(satir, { ...node, lat: 40.608 })).toBeNull();
   });
 
   it('KK-ek2: Overpass öğesinden konum ve sınır kutusu (`out bb`); node\'da sınır yok', () => {

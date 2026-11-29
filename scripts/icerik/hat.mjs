@@ -372,8 +372,9 @@ async function googleSatirlari() {
 }
 
 /**
- * #205 KK3: mevcut google_30g satırlar OSM eşleşmesiyle taşınır (ad + OSM merkezi en çok 150 m: veritabanı kuralı). #424: alan
- * kuralıyla (sınır kutusu ≤ 500 m) eşleşip merkezi 150 m'den uzak satırlar gönderilmez, "elle işaretle" diye raporlanır. Şehir başına, şehir merkezi çevresindeki
+ * #205 KK3: mevcut google_30g satırlar OSM eşleşmesiyle taşınır (ad + node'da OSM merkezi en çok 150 m). #424/#733: alan
+ * (way/relation) eşleşmeleri sınır kutusuyla gönderilir, veritabanı kutuya ≤ 500 m kuralını yeniden denetler; yalnız bu kuralı
+ * geçemeyenler (kutu yok ya da köşegeni 5 km'den büyük) gönderilmez, "elle işaretle" diye raporlanır. Şehir başına, şehir merkezi çevresindeki
  * daire en çok 6 km'lik karelere bölünüp sorulur; satır koordinatı dışarı gönderilmez, eşleştirme yerelde yapılır. Google'a gidilmez.
  * KURU (varsayılan): eşleştirir, icerik_konum_osm_esle'yi çağırır ve geri alır; yalnız sayılar raporlanır.
  * Eşleşmeyenler tablo başına sayı ve satır kimliğiyle (uuid) özete girer; ad ve koordinat yazılmaz.
@@ -421,7 +422,7 @@ async function osmEsle() {
       }
     }
     sehirOzeti.push(`| ${merkez.slug} | ${ilerleme.kare}/${ilerleme.toplamKare} | ${Math.round((Date.now() - basla) / 1000)} sn | ${durum} |`);
-    // #424: alan kuralıyla eşleşip merkezi 150 m'den uzak satır veritabanına gönderilmez (DB kuralı 150 m); ayrı sayılır.
+    // #733: alan eşleşmesi kutusuyla gönderilir; veritabanı kuralını geçemeyen (kutusuz ya da kutusu 5 km'den büyük) ayrı sayılır.
     for (const s of liste) sayi[s.tablo].toplam += 1;
     const ayrim = osmEsleAyir(liste, adaylar);
     for (const e of ayrim.eslesmeler) {
@@ -439,7 +440,7 @@ async function osmEsle() {
       `${t}: google_30g ${sayi[t].toplam} · eşleşen ${sayi[t].eslesen} · ${KURU ? 'yazılacak' : 'yazılan'} ${sonuc.yazilan?.[t] ?? 0} · atlanan ${sonuc.atlanan?.[t] ?? 0} · alan eşleşmesi (elle) ${sayi[t].elle.length} · eşleşmeyen ${sayi[t].eslesmeyen.length}`,
   );
   const elleSayi = TABLOLAR.reduce((n, t) => n + sayi[t].elle.length, 0);
-  if (elleSayi) satir.push(`alan eşleşmesi ${elleSayi}: veritabanı kuralı 150 m (merkeze), gönderilmedi — BO'da elle işaretle (özette kimlikler)`);
+  if (elleSayi) satir.push(`alan eşleşmesi ${elleSayi}: sınır kutusu yok ya da 5 km'den büyük, veritabanı kabul etmez, gönderilmedi — BO'da elle işaretle (özette kimlikler)`);
   if (hataliSehir.length) satir.push(`Overpass yanıt vermedi ya da bütçe doldu (bu şehirlerin satırları eşleşmeyen sayıldı): ${hataliSehir.join(', ')}`);
   if (merkezsiz) satir.push(`şehir merkezi olmadığı için atlanan satır: ${merkezsiz}`);
   satir.push(KURU ? 'KURU: yazılmadı (işlem geri alındı)' : 'yazıldı');
@@ -453,7 +454,7 @@ async function osmEsle() {
     '|---|---|---|---|',
     ...sehirOzeti,
     '',
-    '#### Alan eşleşmesi, veritabanı kuralı 150 m — BO\'da elle işaretle (satır kimliği → OSM kimliği; #424)',
+    '#### Alan eşleşmesi, sınır kutusu yok ya da 5 km\'den büyük — BO\'da elle işaretle (satır kimliği → OSM kimliği; #733)',
     ...TABLOLAR.flatMap((t) => (sayi[t].elle.length ? [`- ${t}: ${sayi[t].elle.join(', ')}`] : [])),
     '',
     '#### Eşleşmeyen satırlar (kimlik)',

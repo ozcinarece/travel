@@ -3253,7 +3253,8 @@ begin
 end $$;
 delete from public.places_gunluk_sayac;
 
--- #205 KK3: icerik_konum_osm_esle — yalnız google_30g satır, yalnız 150 m içi; osm + osm_id yazılır, damga boşalır.
+-- #205 KK3: icerik_konum_osm_esle — yalnız google_30g satır, node'da yalnız 150 m içi; osm + osm_id yazılır, damga boşalır.
+-- #733: way/relation sınır kutusuyla gelir (kutu ~10 m, kural 500 m: bu blokta hepsi kutuya yakın).
 insert into public.sehirler (id, ad, slug, lat, lng, yayin) values ('20500000-0000-4000-8000-000000000031', 'Eşleme Şehri', 'esleme-sehri', 40, 30, false);
 insert into public.yerler (id, sehir_id, ad, lat, lng) values
   ('20500000-0000-4000-8000-000000000032', '20500000-0000-4000-8000-000000000031', 'Yakın Yer', 40, 30),
@@ -3269,29 +3270,32 @@ declare
 begin
   r := public.icerik_konum_osm_esle(jsonb_build_array(
     jsonb_build_object('tablo', 'sehirler', 'id', '20500000-0000-4000-8000-000000000031', 'osm_id', 'node/1', 'lat', 40.0005, 'lng', 30),
-    jsonb_build_object('tablo', 'yerler', 'id', '20500000-0000-4000-8000-000000000032', 'osm_id', 'way/2', 'lat', 40.001, 'lng', 30),
-    jsonb_build_object('tablo', 'yerler', 'id', '20500000-0000-4000-8000-000000000033', 'osm_id', 'way/3', 'lat', 40.002, 'lng', 30),
-    jsonb_build_object('tablo', 'yerler', 'id', '20500000-0000-4000-8000-000000000034', 'osm_id', 'way/4', 'lat', 40, 'lng', 30),
-    jsonb_build_object('tablo', 'yerler', 'id', '20500000-0000-4000-8000-0000000000ff', 'osm_id', 'way/5', 'lat', 40, 'lng', 30),
-    jsonb_build_object('tablo', 'gezi_duraklari', 'id', '20500000-0000-4000-8000-000000000037', 'osm_id', 'relation/6', 'lat', 40, 'lng', 30.001)));
+    jsonb_build_object('tablo', 'yerler', 'id', '20500000-0000-4000-8000-000000000032', 'osm_id', 'way/2', 'lat', 40.001, 'lng', 30,
+      'sinir', jsonb_build_object('minlat', 40.00095, 'minlon', 29.99995, 'maxlat', 40.00105, 'maxlon', 30.00005)),
+    jsonb_build_object('tablo', 'yerler', 'id', '20500000-0000-4000-8000-000000000033', 'osm_id', 'node/3', 'lat', 40.002, 'lng', 30),
+    jsonb_build_object('tablo', 'yerler', 'id', '20500000-0000-4000-8000-000000000034', 'osm_id', 'way/4', 'lat', 40, 'lng', 30,
+      'sinir', jsonb_build_object('minlat', 39.99995, 'minlon', 29.99995, 'maxlat', 40.00005, 'maxlon', 30.00005)),
+    jsonb_build_object('tablo', 'yerler', 'id', '20500000-0000-4000-8000-0000000000ff', 'osm_id', 'node/5', 'lat', 40, 'lng', 30),
+    jsonb_build_object('tablo', 'gezi_duraklari', 'id', '20500000-0000-4000-8000-000000000037', 'osm_id', 'relation/6', 'lat', 40, 'lng', 30.001,
+      'sinir', jsonb_build_object('minlat', 39.99995, 'minlon', 30.00095, 'maxlat', 40.00005, 'maxlon', 30.00105))));
   assert r = '{"yazilan": {"sehirler": 1, "yerler": 1, "gezi_duraklari": 1}, "atlanan": {"sehirler": 0, "yerler": 3, "gezi_duraklari": 0}}'::jsonb,
     format('KK3: sayılar beklenen gibi değil: %s', r);
   assert (select konum_kaynagi = 'osm' and osm_id = 'way/2' and google_fetched_at is null and lat = 40.001
-            from public.yerler where id = '20500000-0000-4000-8000-000000000032'), 'KK3: 111 m içi eşleşme osm olarak yazılır, damga boşalır';
+            from public.yerler where id = '20500000-0000-4000-8000-000000000032'), 'KK3: kutuya ~105 m eşleşme osm olarak yazılır, damga boşalır';
   assert (select konum_kaynagi = 'google_30g' and osm_id is null and lat = 40
-            from public.yerler where id = '20500000-0000-4000-8000-000000000033'), 'KK3: 150 m dışı eşleşme yazılmaz';
+            from public.yerler where id = '20500000-0000-4000-8000-000000000033'), 'KK3: node 150 m dışı eşleşme yazılmaz (#733: node kuralı aynı)';
   assert (select konum_kaynagi = 'elle' and osm_id is null from public.yerler where id = '20500000-0000-4000-8000-000000000034'),
     'KK3: elle satıra dokunulmaz';
   assert (select konum_kaynagi = 'osm' and osm_id = 'node/1' from public.sehirler where id = '20500000-0000-4000-8000-000000000031'), 'KK3: şehir';
   assert (select konum_kaynagi = 'osm' and osm_id = 'relation/6' from public.gezi_duraklari where id = '20500000-0000-4000-8000-000000000037'), 'KK3: durak';
   -- İkinci çalıştırma: artık google_30g değil, atlanır (tekrar çalıştırmak güvenli).
   r := public.icerik_konum_osm_esle(jsonb_build_array(
-    jsonb_build_object('tablo', 'yerler', 'id', '20500000-0000-4000-8000-000000000032', 'osm_id', 'way/9', 'lat', 40, 'lng', 30)));
+    jsonb_build_object('tablo', 'yerler', 'id', '20500000-0000-4000-8000-000000000032', 'osm_id', 'node/9', 'lat', 40, 'lng', 30)));
   assert (r -> 'atlanan' ->> 'yerler')::int = 1 and (select osm_id = 'way/2' from public.yerler where id = '20500000-0000-4000-8000-000000000032'),
     'KK3: osm satırın üzerine yazılmaz';
   -- Bozuk girdi reddedilir.
   begin
-    perform public.icerik_konum_osm_esle('[{"tablo": "places", "id": "20500000-0000-4000-8000-000000000032", "osm_id": "way/1", "lat": 40, "lng": 30}]');
+    perform public.icerik_konum_osm_esle('[{"tablo": "places", "id": "20500000-0000-4000-8000-000000000032", "osm_id": "node/1", "lat": 40, "lng": 30}]');
     raise exception 'KK3: places tablosu kabul edildi';
   exception when invalid_parameter_value then null;
   end;
@@ -3322,6 +3326,101 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 delete from public.sehirler where id = '20500000-0000-4000-8000-000000000031';
+
+-- #733 KK1/KK3: icerik_konum_osm_esle alan kuralı — way/relation'da satır sınır kutusunun içindeyse 0 m (merkezi ~1 km uzak olsa da)
+-- eşleşir; kutuya 600 m eşleşmez; node kuralı (merkeze 150 m) aynı; kutusuz ya da köşegeni 5 km'den büyük istek reddedilir;
+-- yönetici olmayan çağıramaz. Koordinatlar uydurma. Kutu saklanmaz: yazılan yalnız lat/lng, osm_id.
+insert into public.sehirler (id, ad, slug, lat, lng, yayin) values ('73300000-0000-4000-8000-000000000001', 'Alan Şehri', 'alan-sehri', 41, 29, false);
+insert into public.yerler (id, sehir_id, ad, lat, lng) values
+  ('73300000-0000-4000-8000-000000000002', '73300000-0000-4000-8000-000000000001', 'Kutu İçi Göl', 41.005, 29.012),
+  ('73300000-0000-4000-8000-000000000003', '73300000-0000-4000-8000-000000000001', 'Kutuya 600 m', 41.005, 29.0272),
+  ('73300000-0000-4000-8000-000000000004', '73300000-0000-4000-8000-000000000001', 'Kutuya 400 m', 41.005, 29.0248),
+  ('73300000-0000-4000-8000-000000000005', '73300000-0000-4000-8000-000000000001', 'Reddedilen', 41.005, 29.01);
+do $$
+declare
+  r jsonb;
+  -- ~1,7 km × 1,1 km'lik alan; merkezi (41.005, 29.01). Doğu kenarı 29.02: 41° enleminde 0,001° boylam ~84 m.
+  k jsonb := jsonb_build_object('minlat', 41, 'minlon', 29, 'maxlat', 41.01, 'maxlon', 29.02);
+begin
+  r := public.icerik_konum_osm_esle(jsonb_build_array(
+    jsonb_build_object('tablo', 'yerler', 'id', '73300000-0000-4000-8000-000000000002', 'osm_id', 'way/7331', 'lat', 41.005, 'lng', 29.01, 'sinir', k),
+    jsonb_build_object('tablo', 'yerler', 'id', '73300000-0000-4000-8000-000000000003', 'osm_id', 'relation/7332', 'lat', 41.005, 'lng', 29.01, 'sinir', k),
+    jsonb_build_object('tablo', 'yerler', 'id', '73300000-0000-4000-8000-000000000004', 'osm_id', 'way/7333', 'lat', 41.005, 'lng', 29.01, 'sinir', k)));
+  assert r = '{"yazilan": {"sehirler": 0, "yerler": 2, "gezi_duraklari": 0}, "atlanan": {"sehirler": 0, "yerler": 1, "gezi_duraklari": 0}}'::jsonb,
+    format('#733 KK3: sayılar beklenen gibi değil: %s', r);
+  assert (select konum_kaynagi = 'osm' and osm_id = 'way/7331' and lat = 41.005 and lng = 29.01 and google_fetched_at is null
+            from public.yerler where id = '73300000-0000-4000-8000-000000000002'), '#733 KK3: kutu içi (merkeze ~170 m) eşleşir, OSM konumu yazılır';
+  assert (select konum_kaynagi = 'google_30g' and osm_id is null and lng = 29.0272
+            from public.yerler where id = '73300000-0000-4000-8000-000000000003'), '#733 KK3: kutuya 600 m eşleşmez';
+  assert (select konum_kaynagi = 'osm' and osm_id = 'way/7333' from public.yerler where id = '73300000-0000-4000-8000-000000000004'),
+    '#733 KK1: kutuya 400 m (merkeze ~1,2 km) eşleşir';
+  -- Node kuralı aynı: aynı uzaklıkta (kutuya 0 m olacak yerde) node merkeze 150 m'den uzaksa eşleşmez, kutu yok sayılır.
+  r := public.icerik_konum_osm_esle(jsonb_build_array(
+    jsonb_build_object('tablo', 'yerler', 'id', '73300000-0000-4000-8000-000000000005', 'osm_id', 'node/7334', 'lat', 41.005, 'lng', 29.0125, 'sinir', k)));
+  assert (r -> 'atlanan' ->> 'yerler')::int = 1, '#733 KK1: node merkeze ~210 m eşleşmez (kutu node için kullanılmaz)';
+  -- Kutusuz, köşegeni 5 km'den büyük, bozuk ya da OSM konumu dışında kalan kutu: istek reddedilir.
+  begin
+    perform public.icerik_konum_osm_esle(jsonb_build_array(
+      jsonb_build_object('tablo', 'yerler', 'id', '73300000-0000-4000-8000-000000000005', 'osm_id', 'way/7335', 'lat', 41.005, 'lng', 29.01)));
+    raise exception '#733 KK1: kutusuz way kabul edildi';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.icerik_konum_osm_esle(jsonb_build_array(
+      jsonb_build_object('tablo', 'yerler', 'id', '73300000-0000-4000-8000-000000000005', 'osm_id', 'relation/7336', 'lat', 41.02, 'lng', 29.02,
+        'sinir', jsonb_build_object('minlat', 41, 'minlon', 29, 'maxlat', 41.04, 'maxlon', 29.04))));
+    raise exception '#733 KK1: köşegeni ~5,5 km kutu kabul edildi';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.icerik_konum_osm_esle(jsonb_build_array(
+      jsonb_build_object('tablo', 'yerler', 'id', '73300000-0000-4000-8000-000000000005', 'osm_id', 'way/7337', 'lat', 41.005, 'lng', 29.01,
+        'sinir', jsonb_build_object('minlat', 41.01, 'minlon', 29, 'maxlat', 41, 'maxlon', 29.02))));
+    raise exception '#733 KK1: ters kutu kabul edildi';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.icerik_konum_osm_esle(jsonb_build_array(
+      jsonb_build_object('tablo', 'yerler', 'id', '73300000-0000-4000-8000-000000000005', 'osm_id', 'way/7338', 'lat', 41.02, 'lng', 29.01, 'sinir', k)));
+    raise exception '#733 KK1: kutu dışındaki OSM konumu kabul edildi';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.icerik_konum_osm_esle(jsonb_build_array(
+      jsonb_build_object('tablo', 'yerler', 'id', '73300000-0000-4000-8000-000000000005', 'osm_id', 'way/7339', 'lat', 41.005, 'lng', 29.01,
+        'sinir', jsonb_build_object('minlat', 'a', 'minlon', 29, 'maxlat', 41.01, 'maxlon', 29.02))));
+    raise exception '#733 KK1: sayı olmayan kutu kabul edildi';
+  exception when invalid_parameter_value then null;
+  end;
+  assert (select konum_kaynagi = 'google_30g' and osm_id is null from public.yerler where id = '73300000-0000-4000-8000-000000000005'),
+    '#733 KK1: reddedilen istek yazmaz';
+end $$;
+-- #733 KK3: yönetici olmayan (girişli kullanıcı, anonim, service_role) kutulu isteği de çağıramaz.
+set role authenticated;
+select pg_temp.as_user(:A);
+select pg_temp.hata_bekle($$select public.icerik_konum_osm_esle('[{"tablo": "yerler", "id": "73300000-0000-4000-8000-000000000005", "osm_id": "way/7331", "lat": 41.005, "lng": 29.01, "sinir": {"minlat": 41, "minlon": 29, "maxlat": 41.01, "maxlon": 29.02}}]')$$, '42501');
+reset role;
+set role anon;
+select pg_temp.hata_bekle($$select public.icerik_konum_osm_esle('[{"tablo": "yerler", "id": "73300000-0000-4000-8000-000000000005", "osm_id": "way/7331", "lat": 41.005, "lng": 29.01, "sinir": {"minlat": 41, "minlon": 29, "maxlat": 41.01, "maxlon": 29.02}}]')$$, '42501');
+reset role;
+set role service_role;
+do $$
+begin
+  perform public.icerik_konum_osm_esle('[{"tablo": "yerler", "id": "73300000-0000-4000-8000-000000000005", "osm_id": "way/7331", "lat": 41.005, "lng": 29.01, "sinir": {"minlat": 41, "minlon": 29, "maxlat": 41.01, "maxlon": 29.02}}]');
+  raise exception '#733: service_role eşleştirmeyi çağırabildi';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+do $$
+begin
+  assert (select konum_kaynagi = 'google_30g' from public.yerler where id = '73300000-0000-4000-8000-000000000005'), '#733 KK3: yetkisiz çağrı yazmadı';
+  assert (select not prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'public.icerik_konum_osm_esle(jsonb)'::regprocedure),
+    '#733 KK2: security invoker, search_path boş';
+  assert not has_function_privilege('authenticated', 'public.icerik_konum_osm_esle(jsonb)', 'execute')
+     and not has_function_privilege('anon', 'public.icerik_konum_osm_esle(jsonb)', 'execute')
+     and not has_function_privilege('service_role', 'public.icerik_konum_osm_esle(jsonb)', 'execute'), '#733 KK2: yetki aynı';
+end $$;
+delete from public.sehirler where id = '73300000-0000-4000-8000-000000000001';
 
 -- #229 KK1: profil yalnız sahibine ve ortak seyahati olana görünür; seyahatten çıkınca görünmez.
 insert into auth.users (id) values ('22900000-0000-4000-8000-000000000001'), ('22900000-0000-4000-8000-000000000002'), ('22900000-0000-4000-8000-000000000003');
