@@ -9,6 +9,9 @@
 // Kapak: seyahatin şehrinin editör kapağı (Commons küçük resmi ya da kendi `icerik` kovamız; izin listesi davetiye-gorsel'in
 // `kapakIndirilebilir`'i ile aynı). Google fotoğrafı ya da başka adres hiç yazılmaz. Kapak yoksa og:image yok (amaç zemini
 // için statik görsel yok: tasarım bekliyor). Yeni Edge Function ya da görsel çizimi yok.
+// #707 ürün kararı (Commons atfı B): WhatsApp/iMessage og:image:alt'ı göstermez, yani atıf kartta görünmez. Bu yüzden
+// og:image yalnız atıf gerektirmeyen kapakta yazılır: kendi fotoğrafımız (`kapak_atif.yazar` = "Tripmate") ya da CC0 /
+// kamu malı (PD) lisansı (`atifsizGorsel`). CC BY / CC BY-SA ya da atfı bilinmeyen kapakta görsel yok; başlık ve açıklama kalır.
 // Bu dosya saf modüldür (Node API'si ve import.meta yok): Jest de içe aktarır (uygulama metinleriyle eşlik testi).
 
 export const SAYFA = 'r/g/[token].html';
@@ -114,6 +117,19 @@ export function kapakAdresi(adres, depo) {
   return m && Number(m[1]) <= 1280 ? adres : null;
 }
 
+/**
+ * #707: kapak, önizleme kartında atıfsız gösterilebilir mi. Evet: kendi fotoğrafımız (yazar "Tripmate") ya da atıf
+ * gerektirmeyen lisans: CC0 ("CC0", "CC0 1.0", "cc-zero"…) ve kamu malı ("PD", "PD-old", "Public domain", "Public Domain
+ * Mark 1.0", "Kamu malı"…); büyük-küçük harf ve sürüm eki fark etmez (kapakAtfi.ts `lisansKisaAdi`, scripts/icerik/kapak.mjs
+ * `lisansCoz` ile aynı tanıma). CC BY, CC BY-SA, lisanssız yazar, bozuk ya da eksik atıf: hayır.
+ */
+export function atifsizGorsel(atif) {
+  if (!atif || typeof atif !== 'object' || Array.isArray(atif)) return false;
+  if (typeof atif.yazar === 'string' && atif.yazar.trim() === 'Tripmate') return true;
+  const l = typeof atif.lisans === 'string' ? atif.lisans.trim() : '';
+  return /^cc[- ]?(0|zero)(\b|$)/i.test(l) || /^(pd(\b|$)|public[- ]domain|kamu mal[ıiIİ])/i.test(l);
+}
+
 /** Görselin alt metni: "Eskişehir kapak fotoğrafı. Fotoğraf: X, lisans CC BY-SA 4.0" (atıf `kapak.erisim*` metinleriyle). */
 export function kapakAlti(sehir, atif, M) {
   const alt = yaz(M.gorsel, { sehir });
@@ -129,7 +145,7 @@ export function kapakAlti(sehir, atif, M) {
 export function onizlemeEtiketleri(oz, token, koken, P) {
   const metin = onizlemeMetni(oz, P.metin);
   if (!metin) return null;
-  const gorsel = kapakAdresi(oz.kapak_url, P.depo);
+  const gorsel = atifsizGorsel(oz.kapak_atif) ? kapakAdresi(oz.kapak_url, P.depo) : null;
   return ogEtiketleri({
     marka: P.marka,
     baslik: metin.baslik,
@@ -196,7 +212,7 @@ export async function paylasimCevabi(istek, env, url, P) {
 
 /** Worker'a eklenen kaynak (fonksiyonlar). `PAYLASIM` sabiti web-davet-og.mjs `workerKodu`'nda yazılır. */
 export function paylasimWorkerKodu() {
-  return [paylasimYolu, paylasimTokeni, onizlemeBotu, ogEtiketleri, yaz, ilgiEkli, onizlemeMetni, kapakAdresi, kapakAlti, onizlemeEtiketleri, onizlemeAl, paylasimCevabi]
+  return [paylasimYolu, paylasimTokeni, onizlemeBotu, ogEtiketleri, yaz, ilgiEkli, onizlemeMetni, kapakAdresi, atifsizGorsel, kapakAlti, onizlemeEtiketleri, onizlemeAl, paylasimCevabi]
     .map((f) => f.toString())
     .join('\n');
 }

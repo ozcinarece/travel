@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { sabitEkle, workerKodu } from './web-davet-og.mjs';
-import { kapakAdresi, kapakAlti, ilgiEkli, onizlemeBotu, onizlemeEtiketleri, onizlemeMetni, paylasimAyari, paylasimTokeni } from './web-paylasim-og.mjs';
+import { atifsizGorsel, kapakAdresi, kapakAlti, ilgiEkli, onizlemeBotu, onizlemeEtiketleri, onizlemeMetni, paylasimAyari, paylasimTokeni } from './web-paylasim-og.mjs';
 
 const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 const KOK = 'https://ornek.supabase.co';
@@ -22,8 +22,11 @@ const OZET = {
   kisi_sayisi: 3,
   kisi_kip: 'gezdi',
   kapak_url: COMMONS,
-  kapak_atif: { yazar: 'Ali Veli', lisans: 'CC BY-SA 4.0', kaynak_url: 'https://commons.wikimedia.org/wiki/File:X.jpg' },
+  kapak_atif: { yazar: 'Ali Veli', lisans: 'CC0', kaynak_url: 'https://commons.wikimedia.org/wiki/File:X.jpg' },
 };
+/** #707: atıf gereken kapak (Commons CC BY-SA); önizlemede görsel yok. */
+const BYSA = { yazar: 'Ali Veli', lisans: 'CC BY-SA 4.0', kaynak_url: 'https://commons.wikimedia.org/wiki/File:X.jpg' };
+const KOVA = KOK + '/storage/v1/object/public/icerik/sehir/eskisehir.jpg';
 const WHATSAPP = 'WhatsApp/2.23.20.0 A';
 const IMESSAGE = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0';
 const INSAN = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
@@ -87,7 +90,7 @@ test('kapak: yalnız Commons küçük resmi (≤1280) ya da kendi icerik kovamı
 });
 
 test('kapak alt metni atfı taşır', () => {
-  assert.equal(kapakAlti('Eskişehir', OZET.kapak_atif, P.metin), 'Eskişehir kapak fotoğrafı. Fotoğraf: Ali Veli, lisans CC BY-SA 4.0');
+  assert.equal(kapakAlti('Eskişehir', BYSA, P.metin), 'Eskişehir kapak fotoğrafı. Fotoğraf: Ali Veli, lisans CC BY-SA 4.0');
   assert.equal(kapakAlti('Eskişehir', { yazar: 'Tripmate' }, P.metin), 'Eskişehir kapak fotoğrafı. Fotoğraf: Tripmate');
   assert.equal(kapakAlti('Eskişehir', { yazar: 'Ali' }, P.metin), 'Eskişehir kapak fotoğrafı. Fotoğraf: Ali');
   assert.equal(kapakAlti('Eskişehir', null, P.metin), 'Eskişehir kapak fotoğrafı');
@@ -109,6 +112,37 @@ test('bota özel etiketler: kaçışlı; kapaksızda og:image yok', () => {
   assert.doesNotMatch(onizlemeEtiketleri({ ...OZET, paylasan: 'Ay"şe<b>' }, TOKEN, 'https://x', P), /<b>|"şe/);
   assert.match(kotu, /A&amp;B&quot;&lt;i&gt;/);
   assert.equal(onizlemeEtiketleri({ ...OZET, sehir: null }, TOKEN, 'https://x', P), null);
+});
+
+test('#707 Commons atfı B: og:image yalnız Tripmate ve CC0/PD kapakta; atıf gereken kapakta yok', () => {
+  for (const lisans of ['CC0', 'CC0 1.0', 'cc0', 'CC-Zero', 'PD', 'pd', 'PD-old-70', 'Public domain', 'Public Domain Mark 1.0', 'Kamu malı', 'KAMU MALI']) {
+    assert.equal(atifsizGorsel({ yazar: 'Ali', lisans }), true, lisans);
+  }
+  assert.equal(atifsizGorsel({ yazar: 'Tripmate' }), true);
+  assert.equal(atifsizGorsel({ yazar: ' Tripmate ', lisans: null }), true);
+  for (const lisans of ['CC BY-SA 4.0', 'CC BY-SA 3.0', 'cc by-sa', 'CC BY 4.0', 'CC BY 2.0', 'GFDL', 'PDM', 'CC01', '', null]) {
+    assert.equal(atifsizGorsel({ yazar: 'Ali', lisans }), false, String(lisans));
+  }
+  for (const a of [null, undefined, 'CC0', ['CC0'], {}, { lisans: 'CC BY-SA 4.0' }]) assert.equal(atifsizGorsel(a), false, JSON.stringify(a));
+
+  const etiket = (oz) => onizlemeEtiketleri({ ...OZET, ...oz }, TOKEN, 'https://gezi-web.pages.dev', P);
+  // Atıf gereken: görsel, alt, twitter görseli yok; başlık ve açıklama kalır.
+  for (const kapak_atif of [BYSA, { ...BYSA, lisans: 'CC BY 4.0' }, { yazar: 'Ali' }, null]) {
+    const e = etiket({ kapak_atif });
+    assert.doesNotMatch(e, /og:image|twitter:card|twitter:image/, JSON.stringify(kapak_atif));
+    assert.match(e, /og:title" content="Ayşe'nin Eskişehir gezisi"/);
+    assert.match(e, /og:description" content="3 gün · 12 durak · 3 kişi gezdi"/);
+  }
+  // Kendi kovamızdaki Tripmate fotoğrafı, Commons CC0 ve PD: görsel var.
+  const tripmate = etiket({ kapak_url: KOVA, kapak_atif: { yazar: 'Tripmate' } });
+  assert.ok(tripmate.includes('og:image" content="' + KOVA + '"'));
+  assert.match(tripmate, /og:image:alt" content="Eskişehir kapak fotoğrafı\. Fotoğraf: Tripmate"/);
+  const cc0 = etiket({});
+  assert.ok(cc0.includes('og:image" content="' + COMMONS + '"'));
+  assert.match(cc0, /twitter:card" content="summary_large_image"/);
+  assert.ok(etiket({ kapak_atif: { ...BYSA, lisans: 'Public domain' } }).includes('og:image" content="' + COMMONS + '"'));
+  // İzin listesi hâlâ geçerli: CC0 bile olsa Google adresi yazılmaz.
+  assert.doesNotMatch(etiket({ kapak_url: 'https://lh3.googleusercontent.com/p/abc' }), /og:image/);
 });
 
 async function worker() {
@@ -167,6 +201,21 @@ test('worker: WhatsApp ve iMessage botuna gezinin başlığı, açıklaması ve 
       assert.equal(cagrilar[0].basliklar.apikey, 'sb_publishable_ornek');
     });
   }
+});
+
+test('#707 worker: CC BY-SA kapakta bota görsel yok (başlık ve açıklama var); Tripmate kapakta var', async () => {
+  const w = await worker();
+  await supabaseIle({ ...OZET, kapak_atif: BYSA }, async (cagrilar) => {
+    const html = await (await iste(w, '/r/g/' + TOKEN, WHATSAPP, sahteAssets())).text();
+    assert.match(html, /og:title" content="Ayşe'nin Eskişehir gezisi"/);
+    assert.match(html, /og:description" content="3 gün · 12 durak · 3 kişi gezdi"/);
+    assert.doesNotMatch(html, /og:image|twitter:image|upload\.wikimedia/);
+    assert.equal(cagrilar.length, 1);
+  });
+  await supabaseIle({ ...OZET, kapak_url: KOVA, kapak_atif: { yazar: 'Tripmate' } }, async () => {
+    const html = await (await iste(w, '/r/g/' + TOKEN, IMESSAGE, sahteAssets())).text();
+    assert.ok(html.includes('og:image" content="' + KOVA + '"'));
+  });
 });
 
 test('worker: insan ziyaretçide RPC yok, kopya sayfa olduğu gibi (genel etiketlerle)', async () => {
