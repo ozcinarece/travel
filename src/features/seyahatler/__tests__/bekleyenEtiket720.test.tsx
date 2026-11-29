@@ -48,10 +48,10 @@ describe('#720 KK2 Yer ekle: ✓ aynı metni okur', () => {
     expect(screen.getByLabelText(t('ui.ekle.listede'))).toBeTruthy();
   });
 
-  it('il listesi satırı: bekleyen ✓ aynı etiket, satır eylemi "Tekrar dene"', () => {
+  it('il listesi satırı: bekleyen ✓ aynı etiket, satır eylemi "Güne eklemeyi tekrar dene"', () => {
     render(<YerSatiri ad="Kale" alt="" foto={null} ekle={{ listede: true, bekliyor: true, mesgul: false, onPress: () => undefined }} onPress={() => undefined} />);
     expect(screen.getByLabelText(BEKLIYOR)).toBeTruthy();
     const satir = screen.getByLabelText('Kale');
-    expect(satir.props.accessibilityActions).toEqual([{ name: 'ekle', label: t('ilOneri.tekrarDene') }]);
+    expect(satir.props.accessibilityActions).toEqual([{ name: 'ekle', label: t('ilOneri.eylemGuneTekrar') }]);
   });
 });

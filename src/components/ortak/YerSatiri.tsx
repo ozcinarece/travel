@@ -102,7 +102,7 @@ export function YerSatiri({ ad, alt, neden, foto, ekle, onPress, ayrac }: Props)
       </View>
     );
   }
-  const eylemler = ekle && !ekle.mesgul ? [{ name: 'ekle', label: ekle.listede ? (ekle.bekliyor ? t('ilOneri.tekrarDene') : t('ilOneri.eylemCikar')) : t('ilOneri.eylemEkle') }] : undefined;
+  const eylemler = ekle && !ekle.mesgul ? [{ name: 'ekle', label: ekle.listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : t('ilOneri.eylemEkle') }] : undefined;
   const eylem = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'ekle') ekle?.onPress();
   };
