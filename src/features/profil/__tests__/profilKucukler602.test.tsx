@@ -18,13 +18,17 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn()
 // Sunucu: `mockHata` doluysa profil güncellemesi ve istek ekleme düşer (çevrimdışı).
 let mockOzet: ProfilOzeti;
 let mockHata = false;
+let mockGuncellemeSayisi = 0;
 jest.mock('@/lib/supabase', () => {
   const hata = { message: 'Network request failed', code: '' };
   const zincir = (): Record<string, unknown> => {
     const z: Record<string, unknown> = {};
     z.select = () => z;
     z.eq = () => z;
-    z.update = () => z;
+    z.update = () => {
+      mockGuncellemeSayisi += 1;
+      return z;
+    };
     z.single = async () => (mockHata ? { data: null, error: hata } : { data: { id: 'ece', map_visibility: 'me' }, error: null });
     z.insert = async () => ({ error: mockHata ? hata : null });
     return z;
@@ -68,6 +72,7 @@ let istemci: QueryClient | undefined;
 afterEach(() => {
   istemci?.clear();
   mockHata = false;
+  mockGuncellemeSayisi = 0;
   jest.clearAllMocks();
 });
 const ciz = (kisi = 'ece') => {
@@ -113,6 +118,9 @@ describe('#602 Profil v12 küçükleri', () => {
     fireEvent.press(await e.findByTestId('istek-ekle-cip'));
     fireEvent.press(await e.findByTestId('il-sec-35'));
     await waitFor(() => expect(e.getByText('Kaydedilemedi. Bağlantını kontrol et.')).toBeTruthy());
+    // Pencere kapanır (bildirim Modal'ın altında kalmaz); iyimser il geri alınır.
+    await waitFor(() => expect(e.queryByText('İl ara')).toBeNull());
+    expect(e.queryByTestId('istek-35')).toBeNull();
   });
 
   it('KK3: gezi düğmelerinin etiketinde şehir geçer', async () => {
@@ -136,6 +144,15 @@ describe('#602 Profil v12 küçükleri', () => {
     await waitFor(() => expect(e.getByText('Birlikte gezdiğim kişiler ✓')).toBeTruthy());
     expect(e.getByText('Yalnız ben')).toBeTruthy();
     expect(e.queryByText('Herkes')).toBeNull();
+  });
+
+  it('KK5: görünen seçenek yeniden seçilirse kayıt yazılmaz (eski `everyone` kalır)', async () => {
+    mockOzet = ozet({ gizlilik: 'everyone' });
+    const e = ciz();
+    fireEvent.press(await e.findByTestId('profil-gizlilik'));
+    fireEvent.press(await e.findByText('Birlikte gezdiğim kişiler ✓'));
+    await waitFor(() => expect(e.queryByText('Birlikte gezdiğim kişiler ✓')).toBeNull());
+    expect(mockGuncellemeSayisi).toBe(0);
   });
 
   it('KK5: `me` satırı', async () => {

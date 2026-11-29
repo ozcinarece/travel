@@ -161,9 +161,14 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
   const [secimAcik, setSecimAcik] = useState(false);
   const [tumu, setTumu] = useState(false);
   const [paylasilan, setPaylasilan] = useState<ProfilGezisi | null>(null);
-  // #602 KK2: gizlilik ya da il değişikliği kaydedilemezse (iyimser değer geri alınır) kullanıcı bunu görsün.
+  // #602 KK2: gizlilik ya da il değişikliği kaydedilemezse kullanıcı bunu görsün (il seçimi iyimser, geri alınır).
+  // Yalnız kendi profilinde çağrılır; orada alttaki sabit "… ile gezi planla" yok.
   const bildirim = useKisaBildirim();
   const kaydedilemedi = () => bildirim.goster(t('profilV12.kaydedilemedi'));
+  const ilKaydedilemedi = () => {
+    setSecimAcik(false);
+    kaydedilemedi();
+  };
   // #614 madde 11: misafire uygulama içi davet gidemez; profil sahibi misafirse "… ile gezi planla" yok. Bilgi ortak seyahat
   // listesinden (`arkadaslarim`, "Kimlerle?" ile aynı süzgeç; çoğunlukla önbellekte). Liste gelene kadar düğme yok (misafirde
   // görünüp kaybolmasın); liste okunamazsa düğme kalır.
@@ -180,7 +185,11 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
 
   const geziOlustur = (giris: GeziGirisi) => router.push({ pathname: '/(tabs)/yeni', params: geziOlusturParametreleri(sehirler.data, giris) });
   // Profil özeti önbelleğini `useProfilGuncelle` geçersiz kılar (Ayarlar'dan değişince de).
-  const gizlilikSec = (g: HaritaGizliligi) => profilGuncelle.mutate({ map_visibility: g }, { onError: kaydedilemedi });
+  // Görünen değer zaten seçiliyse yazılmaz (eski `everyone` kaydı olduğu gibi kalır, #602 KK5).
+  const gizlilikSec = (g: 'friends' | 'me') => {
+    if (o.gizlilik && gorunenGizlilik(o.gizlilik) === g) return;
+    profilGuncelle.mutate({ map_visibility: g }, { onError: kaydedilemedi });
+  };
   const altBosluk = !planlaGorunur ? kendiAltBosluk(kenar.bottom) : 52 + 12 + Math.max(30, kenar.bottom) + 16;
 
   return (
@@ -361,7 +370,13 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
             }))}
             onKapat={() => setGizlilikAcik(false)}
           />
-          <IlSecici acik={secimAcik} onKapat={() => setSecimAcik(false)} secili={o.istek} onDegistir={(plaka, ekle) => istekDegistir.mutate({ plaka, ekle }, { onError: kaydedilemedi })} />
+          <IlSecici
+            acik={secimAcik}
+            onKapat={() => setSecimAcik(false)}
+            secili={o.istek}
+            // İl seçici bir Modal; bildirim altında kalmasın diye hata olunca pencere kapanır (#602 KK2).
+            onDegistir={(plaka, ekle) => istekDegistir.mutate({ plaka, ekle }, { onError: ilKaydedilemedi })}
+          />
           {paylasilan ? (
             <PaylasimCekmecesi
               acik
@@ -382,7 +397,7 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
           ) : null}
         </>
       ) : null}
-      <KisaBildirim metin={bildirim.metin} alt={planlaGorunur ? 52 + Math.max(30, kenar.bottom) + 12 : Math.max(24, kenar.bottom + 8)} />
+      <KisaBildirim metin={bildirim.metin} alt={Math.max(24, kenar.bottom + 8)} />
     </View>
   );
 }
