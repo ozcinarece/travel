@@ -8,8 +8,11 @@
 // Sınırlar:
 // - Modül inemezse (`import()` reddi) çağrı fırlatmaz, supabase-js kalıbıyla `{ data: null, error }` döner; sonraki çağrı
 //   yeniden dener.
-// - `getPublicUrl` eşzamanlıdır: modül inmeden çağrılırsa fırlatır (davet sayfalarında kullanılmıyor; profil fotoğrafında
-//   yüklemeden sonra çağrıldığı için modül inmiş olur).
+// - `getPublicUrl` eşzamanlıdır: modül inmeden çağrılırsa fırlatmaz, `{ data: null, error }` döner ve modülü indirmeye başlar
+//   (#682 KK2; davet sayfalarında kullanılmıyor; profil fotoğrafında yüklemeden sonra çağrıldığı için modül inmiş olur).
+//   supabase-js'in tipinde `error` yok: davet girişinde çağıran `data`'yı okumadan önce `error`'a bakmalı, yoksa
+//   `data.publicUrl` TypeError verir. Dönen hata düz `Error`'dır (`isStorageError` false).
+//   Davet girişinin içe aktarma ağacındaki yeni kullanımları `src/lib/__tests__/davetGirisiTembelKoruma682.test.ts` yakalar.
 // - Bilinmeyen her ad yöntem sayılır: `vectors`, `analytics` gibi alıcılar (getter) karşılanmaz.
 // - `StorageApiError` ve storage-js'in diğer dışa aktarımları supabase-js üzerinden verilmez (`undefined`); hata sınıfı
 //   karşılaştırması (`instanceof`) yapılamaz.
@@ -30,7 +33,12 @@ function aktaran<T extends object>(hedef: T, gercek: () => Promise<object>, esZa
       return (...argumanlar: unknown[]) => {
         const hazir = esZamanli();
         if (hazir) return ((hazir as Record<string, Islev>)[ad] as Islev).apply(hazir, argumanlar);
-        if (ad === 'getPublicUrl') throw new Error('storage: getPublicUrl modül inmeden çağrılamaz (davet girişi, #657)');
+        if (ad === 'getPublicUrl') {
+          // #682 KK2: fırlatmaz; supabase-js kalıbıyla `{ data: null, error }` döner ve modülü indirmeye başlar
+          // (sonraki çağrı gerçek adresi verir). İndirme hatası burada yutulur; sonraki Promise çağrısı yeniden dener.
+          gercek().catch(() => undefined);
+          return { data: null, error: new Error('storage: getPublicUrl modül inmeden desteklenmiyor (davet girişi, #657)') };
+        }
         return gercek().then(
           (g) => ((g as Record<string, Islev>)[ad] as Islev).apply(g, argumanlar),
           // supabase-js kalıbı: depolama çağrıları hatayı fırlatmaz, `{ data, error }` döner.
