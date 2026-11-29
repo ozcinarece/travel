@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { sabitEkle, workerKodu } from './web-davet-og.mjs';
-import { atifsizGorsel, kapakAdresi, kapakAlti, ilgiEkli, onizlemeBotu, onizlemeEtiketleri, onizlemeMetni, paylasimAyari, paylasimTokeni } from './web-paylasim-og.mjs';
+import { AMAC_OG_TONLARI } from './og-amac-gorselleri.mjs';
+import { amacTonu, atifsizGorsel, kapakAdresi, kapakAlti, ilgiEkli, onizlemeBotu, onizlemeEtiketleri, onizlemeMetni, paylasimAyari, paylasimTokeni } from './web-paylasim-og.mjs';
 
 const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 const KOK = 'https://ornek.supabase.co';
@@ -96,15 +97,17 @@ test('kapak alt metni atfı taşır', () => {
   assert.equal(kapakAlti('Eskişehir', null, P.metin), 'Eskişehir kapak fotoğrafı');
 });
 
-test('bota özel etiketler: kaçışlı; kapaksızda og:image yok', () => {
+test('bota özel etiketler: kaçışlı; kapaksızda amaç zemini (#715)', () => {
   const e = onizlemeEtiketleri(OZET, TOKEN, 'https://gezi-web.pages.dev', P);
   assert.match(e, /og:title" content="Ayşe'nin Eskişehir gezisi"/);
   assert.match(e, /og:description" content="3 gün · 12 durak · 3 kişi gezdi"/);
   assert.match(e, new RegExp('og:url" content="https://gezi-web\\.pages\\.dev/r/g/' + TOKEN + '"'));
   assert.ok(e.includes('og:image" content="' + COMMONS + '"'));
   assert.match(e, /twitter:card" content="summary_large_image"/);
+  // Kapak görselinde ölçü yazılmaz (kova görselinin ölçüsü bilinmiyor; #707).
+  assert.doesNotMatch(e, /og:image:width|og:image:height/);
   const kapaksiz = onizlemeEtiketleri({ ...OZET, kapak_url: null }, TOKEN, 'https://gezi-web.pages.dev', P);
-  assert.doesNotMatch(kapaksiz, /og:image|twitter:card/);
+  assert.ok(kapaksiz.includes('og:image" content="https://gezi-web.pages.dev/og/amac-yok.png"'), kapaksiz);
   const kotu = onizlemeEtiketleri({ ...OZET, paylasan: '"><script>alert(1)</script>', sehir: 'A&B"<i>' }, TOKEN, 'https://x"><b>', P);
   // Her `<` bir meta etiketini açar; her öznitelik değeri tırnakla kapanır ve ardından boşluk ya da `>` gelir.
   assert.ok(kotu.split('<').slice(1).every((p) => p.startsWith('meta ')), kotu);
@@ -114,7 +117,7 @@ test('bota özel etiketler: kaçışlı; kapaksızda og:image yok', () => {
   assert.equal(onizlemeEtiketleri({ ...OZET, sehir: null }, TOKEN, 'https://x', P), null);
 });
 
-test('#707 Commons atfı B: og:image yalnız Tripmate ve CC0/PD kapakta; atıf gereken kapakta yok', () => {
+test('#707 Commons atfı B: kapak yalnız Tripmate ve CC0/PD kapakta; atıf gereken kapakta amaç zemini (#715)', () => {
   for (const lisans of ['CC0', ' CC0 ', 'CC0 1.0', 'CC0-1.0', 'CC0 1.0 Universal', 'cc0', 'CC-Zero', 'CC Zero', 'PD', 'pd', 'PD-old-70', 'PD-US', 'Public domain', 'Public Domain Mark 1.0', 'Kamu malı', 'KAMU MALI']) {
     assert.equal(atifsizGorsel({ yazar: 'Ali', lisans }), true, lisans);
   }
@@ -132,10 +135,11 @@ test('#707 Commons atfı B: og:image yalnız Tripmate ve CC0/PD kapakta; atıf g
   for (const a of [null, undefined, 'CC0', ['CC0'], {}, { lisans: 'CC BY-SA 4.0' }]) assert.equal(atifsizGorsel(a), false, JSON.stringify(a));
 
   const etiket = (oz) => onizlemeEtiketleri({ ...OZET, ...oz }, TOKEN, 'https://gezi-web.pages.dev', P);
-  // Atıf gereken: görsel, alt, twitter görseli yok; başlık ve açıklama kalır.
+  // Atıf gereken: kapak yazılmaz, yerine amaç zemini (#715); başlık ve açıklama kalır.
   for (const kapak_atif of [BYSA, { ...BYSA, lisans: 'CC BY 4.0' }, { ...BYSA, lisans: 'CC0, CC BY-SA 4.0' }, { ...BYSA, yazar: 'Tripmate' }, { yazar: 'Ali' }, null]) {
     const e = etiket({ kapak_atif });
-    assert.doesNotMatch(e, /og:image|twitter:card|twitter:image/, JSON.stringify(kapak_atif));
+    assert.doesNotMatch(e, /upload\.wikimedia|kapak fotoğrafı/, JSON.stringify(kapak_atif));
+    assert.ok(e.includes('og:image" content="https://gezi-web.pages.dev/og/amac-yok.png"'), JSON.stringify(kapak_atif));
     assert.match(e, /og:title" content="Ayşe'nin Eskişehir gezisi"/);
     assert.match(e, /og:description" content="3 gün · 12 durak · 3 kişi gezdi"/);
   }
@@ -147,8 +151,52 @@ test('#707 Commons atfı B: og:image yalnız Tripmate ve CC0/PD kapakta; atıf g
   assert.ok(cc0.includes('og:image" content="' + COMMONS + '"'));
   assert.match(cc0, /twitter:card" content="summary_large_image"/);
   assert.ok(etiket({ kapak_atif: { ...BYSA, lisans: 'Public domain' } }).includes('og:image" content="' + COMMONS + '"'));
-  // İzin listesi hâlâ geçerli: CC0 bile olsa Google adresi yazılmaz.
-  assert.doesNotMatch(etiket({ kapak_url: 'https://lh3.googleusercontent.com/p/abc' }), /og:image/);
+  // İzin listesi hâlâ geçerli: CC0 bile olsa Google adresi yazılmaz (kapak yok sayılır → amaç zemini).
+  const google = etiket({ kapak_url: 'https://lh3.googleusercontent.com/p/abc' });
+  assert.doesNotMatch(google, /googleusercontent/);
+  assert.ok(google.includes('og:image" content="https://gezi-web.pages.dev/og/amac-yok.png"'));
+});
+
+test('#715 KK2–KK5: kapaksız ya da atıf gereken kapakta amaç zemini; ölçü ve alt yalnız onda', () => {
+  const KOKEN = 'https://gezi-web.pages.dev';
+  const etiket = (oz) => onizlemeEtiketleri({ ...OZET, ...oz }, TOKEN, KOKEN, P);
+  const meta = (e, ad) => (new RegExp('property="' + ad + '" content="([^"]*)"').exec(e) || [])[1];
+  // KK5: CC BY-SA kapak → amaç görseli (tam etiket seti).
+  const bysa = etiket({ kapak_atif: BYSA, amac: 'lezzet' });
+  assert.equal(meta(bysa, 'og:image'), KOKEN + '/og/amac-lezzet.png');
+  assert.equal(meta(bysa, 'og:image:width'), '1200');
+  assert.equal(meta(bysa, 'og:image:height'), '630');
+  assert.equal(meta(bysa, 'og:image:alt'), 'Eskişehir gezisi');
+  assert.match(bysa, /twitter:card" content="summary_large_image"/);
+  assert.ok(bysa.includes('twitter:image" content="' + KOKEN + '/og/amac-lezzet.png"'));
+  assert.doesNotMatch(bysa, /upload\.wikimedia|Ali Veli/);
+  assert.match(bysa, /og:title" content="Ayşe'nin Eskişehir gezisi"/);
+  // Sıra: og:image, ölçüler, alt (davet kartıyla aynı).
+  assert.ok(bysa.indexOf('og:image"') < bysa.indexOf('og:image:width') && bysa.indexOf('og:image:height') < bysa.indexOf('og:image:alt'));
+  // KK5: kapaksız → amaç görseli; amacı olmayan → `yok`.
+  for (const ton of Object.keys(AMAC_OG_TONLARI)) {
+    assert.equal(meta(etiket({ kapak_url: null, kapak_atif: null, amac: ton }), 'og:image'), KOKEN + '/og/amac-' + ton + '.png', ton);
+  }
+  assert.equal(meta(etiket({ kapak_url: null, kapak_atif: null }), 'og:image'), KOKEN + '/og/amac-yok.png');
+  // KK5: bilinmeyen amaç → `yok` (adres dışına yol yazılamaz).
+  for (const amac of ['deniz', 'LEZZET', '../x', 'lezzet.png', '', null, 3, ['lezzet'], { a: 1 }, 'constructor', 'toString']) {
+    assert.equal(amacTonu(amac), 'yok', JSON.stringify(amac));
+    assert.equal(meta(etiket({ kapak_url: null, amac }), 'og:image'), KOKEN + '/og/amac-yok.png', JSON.stringify(amac));
+  }
+  // KK5: Tripmate kapak → kapak; ölçü ve "{Şehir} gezisi" yok (bugünkü davranış).
+  const tripmate = etiket({ kapak_url: KOVA, kapak_atif: { yazar: 'Tripmate' }, amac: 'lezzet' });
+  assert.equal(meta(tripmate, 'og:image'), KOVA);
+  assert.equal(meta(tripmate, 'og:image:alt'), 'Eskişehir kapak fotoğrafı. Fotoğraf: Tripmate');
+  assert.doesNotMatch(tripmate, /og:image:width|og:image:height|amac-|og:image:alt" content="Eskişehir gezisi"/);
+  // CC0 kapak da kapak kalır.
+  assert.equal(meta(etiket({ amac: 'gece' }), 'og:image'), COMMONS);
+  // KK4: alt metni tr.json'dan; şehir kaçışlı.
+  assert.equal(tr.paylasim.og.amacGorsel, '{sehir} gezisi');
+  assert.equal(meta(etiket({ kapak_url: null, sehir: 'A"<b>' }), 'og:image:alt'), 'A&quot;&lt;b&gt; gezisi');
+  // Ölçü, üretilen görselle aynı; amaç listesi görsellerle aynı.
+  assert.deepEqual([P.amacGorsel.genislik, P.amacGorsel.yukseklik], [1200, 630]);
+  const amaclar = Object.keys(AMAC_OG_TONLARI).filter((t) => t !== 'yok');
+  assert.deepEqual(amaclar.map(amacTonu), amaclar);
 });
 
 async function worker() {
@@ -209,13 +257,15 @@ test('worker: WhatsApp ve iMessage botuna gezinin başlığı, açıklaması ve 
   }
 });
 
-test('#707 worker: CC BY-SA kapakta bota görsel yok (başlık ve açıklama var); Tripmate kapakta var', async () => {
+test('#707 · #715 worker: CC BY-SA kapakta bota amaç zemini (başlık ve açıklama var); Tripmate kapakta kapak', async () => {
   const w = await worker();
-  await supabaseIle({ ...OZET, kapak_atif: BYSA }, async (cagrilar) => {
+  await supabaseIle({ ...OZET, kapak_atif: BYSA, amac: 'doga' }, async (cagrilar) => {
     const html = await (await iste(w, '/r/g/' + TOKEN, WHATSAPP, sahteAssets())).text();
     assert.match(html, /og:title" content="Ayşe'nin Eskişehir gezisi"/);
     assert.match(html, /og:description" content="3 gün · 12 durak · 3 kişi gezdi"/);
-    assert.doesNotMatch(html, /og:image|twitter:image|upload\.wikimedia/);
+    assert.doesNotMatch(html, /upload\.wikimedia/);
+    assert.ok(html.includes('og:image" content="https://gezi-web.pages.dev/og/amac-doga.png"'), html);
+    assert.match(html, /og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Eskişehir gezisi"/);
     assert.equal(cagrilar.length, 1);
   });
   await supabaseIle({ ...OZET, kapak_url: KOVA, kapak_atif: { yazar: 'Tripmate' } }, async () => {

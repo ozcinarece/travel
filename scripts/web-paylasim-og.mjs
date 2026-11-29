@@ -7,11 +7,13 @@
 //      olarak çağırır ve sabit etiketlerin yerine gezinin başlığını ("Ayşe'nin Eskişehir gezisi"), açıklamasını
 //      ("3 gün · 12 durak · 3 kişi gezdi") ve kapağını yazar. İnsan ziyaretçide RPC yok, sayfa statik kopyadır.
 // Kapak: seyahatin şehrinin editör kapağı (Commons küçük resmi ya da kendi `icerik` kovamız; izin listesi davetiye-gorsel'in
-// `kapakIndirilebilir`'i ile aynı). Google fotoğrafı ya da başka adres hiç yazılmaz. Kapak yoksa og:image yok (amaç zemini
-// için statik görsel yok: tasarım bekliyor). Yeni Edge Function ya da görsel çizimi yok.
+// `kapakIndirilebilir`'i ile aynı). Google fotoğrafı ya da başka adres hiç yazılmaz. Yeni Edge Function ya da görsel çizimi yok.
 // #707 ürün kararı (Commons atfı B): WhatsApp/iMessage og:image:alt'ı göstermez, yani atıf kartta görünmez. Bu yüzden
 // og:image yalnız atıf gerektirmeyen kapakta yazılır: kendi fotoğrafımız (`kapak_atif.yazar` = "Tripmate", kaynaksız) ya da CC0 /
-// kamu malı (PD) lisansı (`atifsizGorsel`). CC BY / CC BY-SA ya da atfı bilinmeyen kapakta görsel yok; başlık ve açıklama kalır.
+// kamu malı (PD) lisansı (`atifsizGorsel`).
+// #715: kapak yoksa ya da atıf gerektiriyorsa (CC BY / CC BY-SA, atfı bilinmeyen) og:image amaç zemini görselidir: kanvas 3f,
+// web yayınında sabit `/og/amac-<ton>.png` (1200×630, scripts/og-amac-gorselleri.mjs; derlemede dist/og/'ye kopyalanır).
+// Ton: seyahat bir hazır geziden geldiyse o gezinin ilk amacı (`paylasim_onizleme` `amac`), yoksa ya da tanınmıyorsa `yok`.
 // Bu dosya saf modüldür (Node API'si ve import.meta yok): Jest de içe aktarır (uygulama metinleriyle eşlik testi).
 
 export const SAYFA = 'r/g/[token].html';
@@ -19,6 +21,8 @@ export const SAYFA = 'r/g/[token].html';
 export const SABIT_ID = 'tripmate-og';
 /** Supabase'e en çok bu kadar beklenir; sonra sabit etiketlerle dönülür (WhatsApp'ın tarayıcısı birkaç saniye bekler). */
 export const ZAMAN_ASIMI_MS = 2500;
+/** #715: amaç zemini görsellerinin ölçüsü (scripts/og-amac-gorselleri.mjs `OG_OLCU`) ve web'deki klasörü. */
+export const AMAC_GORSEL = { genislik: 1200, yukseklik: 630, klasor: 'og' };
 
 // ---- Worker'a olduğu gibi kopyalanan fonksiyonlar (dış değişken kullanmazlar; testler doğrudan çağırır) ----
 
@@ -61,7 +65,10 @@ export function ogEtiketleri(o) {
     '<meta name="description" content="' + k(o.aciklama) + '">';
   if (o.url) e += m('og:url', o.url);
   if (o.gorsel) {
-    e += m('og:image', o.gorsel) + m('og:image:alt', o.alt || o.baslik);
+    e += m('og:image', o.gorsel);
+    // #715 KK4: ölçü yalnız boyutu bilinen görselde (amaç zemini 1200×630).
+    if (o.genislik && o.yukseklik) e += m('og:image:width', o.genislik) + m('og:image:height', o.yukseklik);
+    e += m('og:image:alt', o.alt || o.baslik);
     e += '<meta name="twitter:card" content="summary_large_image">' + '<meta name="twitter:image" content="' + k(o.gorsel) + '">';
   }
   return e;
@@ -145,18 +152,28 @@ export function kapakAlti(sehir, atif, M) {
   return alt + '. ' + a;
 }
 
+/**
+ * #715 KK3: amaç zemini görselinin tonu. `src/theme.ts` `amacTonlari` anahtarlarından biri (`yok` dahil); başka her değer
+ * (null, bilinmeyen amaç) `yok`. Liste scripts/og-amac-gorselleri.mjs `AMAC_OG_TONLARI` ile aynı (test).
+ */
+export function amacTonu(amac) {
+  return ['kultur_tarih', 'lezzet', 'doga', 'yavas', 'gece', 'cocuklu'].indexOf(amac) >= 0 ? amac : 'yok';
+}
+
 /** Bota özel blok; özet kullanılamazsa null (sabit etiketler kalır). */
 export function onizlemeEtiketleri(oz, token, koken, P) {
   const metin = onizlemeMetni(oz, P.metin);
   if (!metin) return null;
-  const gorsel = atifsizGorsel(oz.kapak_atif) ? kapakAdresi(oz.kapak_url, P.depo) : null;
+  const kapak = atifsizGorsel(oz.kapak_atif) ? kapakAdresi(oz.kapak_url, P.depo) : null;
+  const ortak = { marka: P.marka, baslik: metin.baslik, aciklama: metin.aciklama, url: koken + '/r/g/' + token };
+  if (kapak) return ogEtiketleri({ ...ortak, gorsel: kapak, alt: kapakAlti(metin.sehir, oz.kapak_atif, P.metin) });
+  // #715 KK2 · KK4: kapak yok ya da atıf gerektiriyor → amaç zemini (statik, boyutu bilinen); alt "{Şehir} gezisi".
   return ogEtiketleri({
-    marka: P.marka,
-    baslik: metin.baslik,
-    aciklama: metin.aciklama,
-    url: koken + '/r/g/' + token,
-    gorsel,
-    alt: gorsel ? kapakAlti(metin.sehir, oz.kapak_atif, P.metin) : null,
+    ...ortak,
+    gorsel: koken + '/' + P.amacGorsel.klasor + '/amac-' + amacTonu(oz.amac) + '.png',
+    genislik: P.amacGorsel.genislik,
+    yukseklik: P.amacGorsel.yukseklik,
+    alt: yaz(P.metin.amacGorsel, { sehir: metin.sehir }),
   });
 }
 
@@ -216,7 +233,7 @@ export async function paylasimCevabi(istek, env, url, P) {
 
 /** Worker'a eklenen kaynak (fonksiyonlar). `PAYLASIM` sabiti web-davet-og.mjs `workerKodu`'nda yazılır. */
 export function paylasimWorkerKodu() {
-  return [paylasimYolu, paylasimTokeni, onizlemeBotu, ogEtiketleri, yaz, ilgiEkli, onizlemeMetni, kapakAdresi, atifsizGorsel, kapakAlti, onizlemeEtiketleri, onizlemeAl, paylasimCevabi]
+  return [paylasimYolu, paylasimTokeni, onizlemeBotu, ogEtiketleri, yaz, ilgiEkli, onizlemeMetni, kapakAdresi, atifsizGorsel, kapakAlti, amacTonu, onizlemeEtiketleri, onizlemeAl, paylasimCevabi]
     .map((f) => f.toString())
     .join('\n');
 }
@@ -234,6 +251,7 @@ export function paylasimAyari(tr, supabase) {
     anahtar: supabase.anahtar,
     depo: kok,
     zamanAsimi: ZAMAN_ASIMI_MS,
+    amacGorsel: AMAC_GORSEL,
     metin: {
       kimin: p.kimin,
       kiminsiz: p.kiminsiz,
@@ -243,6 +261,7 @@ export function paylasimAyari(tr, supabase) {
       kisiGidiyor: p.kisiGidiyor,
       kisiGeziyor: p.kisiGeziyor,
       gorsel: p.og.gorsel,
+      amacGorsel: p.og.amacGorsel,
       erisim: k.erisim,
       erisimLisanssiz: k.erisimLisanssiz,
       erisimTripmate: k.erisimTripmate,

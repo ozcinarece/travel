@@ -4719,8 +4719,9 @@ begin
   assert (o ->> 'gun_sayisi')::int = 2 and (o ->> 'durak_sayisi')::int = 3 and (o ->> 'kisi_sayisi')::int = 2 and o ->> 'kisi_kip' = 'gezdi', '#432 KK4: sayılar: ' || m;
   assert o ->> 'kapak_url' like 'https://upload.wikimedia.org/%' and o #>> '{kapak_atif,yazar}' = 'Ali Veli', '#432 KK4: şehrin editör kapağı ve atfı: ' || m;
   assert (select array_agg(k order by k) from jsonb_object_keys(o) k)
-    = array['durak_sayisi', 'gun_sayisi', 'kapak_atif', 'kapak_url', 'kisi_kip', 'kisi_sayisi', 'paylasan', 'sehir'],
-    '#432 KK4: yalnız önizleme alanları: ' || m;
+    = array['amac', 'durak_sayisi', 'gun_sayisi', 'kapak_atif', 'kapak_url', 'kisi_kip', 'kisi_sayisi', 'paylasan', 'sehir'],
+    '#432 KK4 · #715 KK3: yalnız önizleme alanları: ' || m;
+  assert o -> 'amac' = 'null'::jsonb, '#715 KK3: hazır geziden gelmeyen seyahatte amaç yok: ' || m;
   assert position('Berk' in m) = 0 and position('Paylaşılan Roma' in m) = 0 and position('ChIJ' in m) = 0 and position('2026-10' in m) = 0
      and position('41.9' in m) = 0 and position('gizli not' in m) = 0, '#432 KK4: ad, tarih, konum, Google kimliği, not dönmez: ' || m;
   assert public.paylasim_onizleme('bilinmeyen-token-xxxxxxxx') is null and public.paylasim_onizleme('kisa') is null
@@ -4751,6 +4752,48 @@ begin
 end $$;
 reset role;
 delete from public.sehirler where id = '43200000-0000-4000-8000-0000000000c1';
+-- #715 KK3: önizlemenin amacı. Seyahat hazır geziden geldiyse (olaylar.gezi_alindi, meta.seyahat) o gezinin ilk amacı:
+-- önce "Yeni seyahat" ile açılış, yoksa ilk aktarılan gezi. Yalnız seyahatin üyelerinin kaydı ve yalnız yayındaki gezi sayılır.
+insert into public.sehirler (id, ad, slug, lat, lng, yayin) values ('71500000-0000-4000-8000-0000000000c1', 'Amaç 715', 'amac-715', 10, 10, true);
+insert into public.geziler (id, sehir_id, baslik, slug, yayin, amaclar) values
+  ('71500000-0000-4000-8000-000000000001', '71500000-0000-4000-8000-0000000000c1', 'Lezzet 715', 'lezzet-715', true, array['lezzet', 'doga']),
+  ('71500000-0000-4000-8000-000000000002', '71500000-0000-4000-8000-0000000000c1', 'Doğa 715', 'doga-715', true, array['doga']),
+  ('71500000-0000-4000-8000-000000000003', '71500000-0000-4000-8000-0000000000c1', 'Taslak 715', 'taslak-715', false, array['gece']),
+  ('71500000-0000-4000-8000-000000000004', '71500000-0000-4000-8000-0000000000c1', 'Kültür 715', 'kultur-715', true, array['kultur_tarih']);
+insert into public.olaylar (user_id, tur, hedef_id, meta, created_at) values
+  -- Üye olmayanın kaydı (aynı seyahat kimliğiyle bile) sayılmaz.
+  (:PX, 'gezi_alindi', '71500000-0000-4000-8000-000000000004', '{"seyahat": "43200000-0000-4000-8000-000000000001", "yeni_seyahat": true}', now() - interval '5 days'),
+  -- Yayında olmayan gezi sayılmaz.
+  (:PA, 'gezi_alindi', '71500000-0000-4000-8000-000000000003', '{"seyahat": "43200000-0000-4000-8000-000000000001", "yeni_seyahat": true}', now() - interval '4 days'),
+  -- Başka seyahatin kaydı sayılmaz.
+  (:PA, 'gezi_alindi', '71500000-0000-4000-8000-000000000004', '{"seyahat": "43200000-0000-4000-8000-0000000000ff", "yeni_seyahat": true}', now() - interval '4 days'),
+  -- Üye B'nin aktarması (yeni seyahat değil).
+  (:PB, 'gezi_alindi', '71500000-0000-4000-8000-000000000002', '{"seyahat": "43200000-0000-4000-8000-000000000001", "secenek": "tum"}', now() - interval '3 days');
+set role anon;
+do $$ begin
+  assert public.paylasim_onizleme(current_setting('test.paylasim_token')) ->> 'amac' = 'doga', '#715 KK3: yalnız aktarılan gezi varsa onun ilk amacı';
+end $$;
+reset role;
+insert into public.olaylar (user_id, tur, hedef_id, meta, created_at) values
+  (:PA, 'gezi_alindi', '71500000-0000-4000-8000-000000000001', '{"seyahat": "43200000-0000-4000-8000-000000000001", "yeni_seyahat": true}', now() - interval '2 days');
+set role anon;
+do $$
+declare o jsonb := public.paylasim_onizleme(current_setting('test.paylasim_token'));
+begin
+  assert o ->> 'amac' = 'lezzet', '#715 KK3: seyahati açan gezinin İLK amacı (önceki aktarmadan önce gelir): ' || o::text;
+  assert position('715' in o::text) = 0 and position('71500000' in o::text) = 0, '#715 KK3: gezi adı ya da kimliği dönmez: ' || o::text;
+end $$;
+reset role;
+-- Seyahati açan gezinin amacı yoksa amaç yok (aktarılan başka gezinin amacına düşülmez; worker `yok`).
+update public.geziler set amaclar = '{}' where id = '71500000-0000-4000-8000-000000000001';
+set role anon;
+do $$ begin
+  assert public.paylasim_onizleme(current_setting('test.paylasim_token')) -> 'amac' = 'null'::jsonb, '#715 KK3: gezinin amacı yoksa null';
+end $$;
+reset role;
+delete from public.olaylar where hedef_id in (select id from public.geziler where sehir_id = '71500000-0000-4000-8000-0000000000c1');
+delete from public.geziler where sehir_id = '71500000-0000-4000-8000-0000000000c1';
+delete from public.sehirler where id = '71500000-0000-4000-8000-0000000000c1';
 do $$ begin
   assert has_function_privilege('anon', 'public.paylasim_onizleme(text)', 'execute'), '#432 KK4: anon çağırır';
   assert (select provolatile = 's' from pg_proc where oid = 'public.paylasim_onizleme(text)'::regprocedure), '#432 KK4: stable (yazmaz)';
