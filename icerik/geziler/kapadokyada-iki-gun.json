@@ -28,7 +28,6 @@
       "duraklar": [
         {
           "place_id": "ChIJ7eS75-xnKhUR_syP0bAUyrs",
-          "osm": "way/26045752",
           "ad": "Göreme Açık Hava Müzesi",
           "sure_dk": 120,
           "sure_gerekcesi": "varsayılan 90; Karanlık ve Tokalı dahil sekizden çok kilise",
@@ -40,7 +39,7 @@
         },
         {
           "place_id": "ChIJu28TZHlnKhURu02RVFXJs3I",
-          "osm": "node/9382198517",
+          "osm": "node/9252564322",
           "ad": "Paşabağları",
           "sure_dk": 45,
           "kapali_gunler": [],
@@ -79,7 +78,7 @@
         },
         {
           "place_id": "ChIJ____v3doKhURDVATlblKsSY",
-          "osm": "way/22271687",
+          "osm": "node/87819399",
           "ad": "Zelve Açık Hava Müzesi",
           "sure_dk": 75,
           "sure_gerekcesi": "varsayılan 90; üç vadiden bir ya da ikisi",
@@ -93,7 +92,6 @@
         },
         {
           "place_id": "ChIJndxIMOpnKhURC0UwP-5X5U4",
-          "osm": "node/2402626256",
           "ad": "Güllüdere Vadisi",
           "sure_dk": 60,
           "sure_gerekcesi": "varsayılan 45; kısa yürüyüş ve gün batımını bekleme",
@@ -125,7 +123,7 @@
         },
         {
           "place_id": "ChIJM5r3OOVoKhURdOZ_Jxgobmk",
-          "osm": "node/5338426121",
+          "osm": "node/5278061222",
           "ad": "Güvercinlik Vadisi",
           "sure_dk": 45,
           "sure_gerekcesi": "varsayılan 60; yalnız seyir noktası, patika yürüyüşü yok",
@@ -198,7 +196,7 @@
       "[Plan · Sehir] · Kapadokya sehir.yeni ile açılıyor (#299 sıra 4, merkez Göreme); place_id 'Göreme' kimlik sorgusundan (tek sonuç, tipsiz) · BO'da şehir satırı",
       "[Plan · gelis] · 12 durağın 10'unda gelis: arac var; #311 migration'ı (20261224100000) canlıya çıkmadan yukle 'migration uygulanmamış' HATA'sı verir · supabase-migrate (#644)",
       "[Plan · kapali_gunler] · Göreme, Zelve-Paşabağları ve Kaymaklı her gün açık; yaz 08:00–19:00, kış 08:00–17:00, gişe 18:15/16:15 (turkishmuseums.com). Tık Tık her gün 10:00–18:00 (Michelin). Fatıma'nın Sofrası, Güray Müze, Uçhisar Kalesi ve Konstantin-Eleni Kilisesi için kapalı gün bulunamadı, [] yazıldı · işletmeler, yerinde",
-      "[Plan · g1.d6] · Güllüdere'nin OSM noktası (node/2402626256) vadinin bir ucu; Google noktasına uzaklığı 150 m'yi aşarsa kuru yükleme HATA verir, o durumda osm alanı kaldırılır · kuru yukle",
+      "[Plan · osm] · İl listesindeki OSM kimlikleri ilk kuru yüklemede Google noktasından uzak çıktı (Göreme AHM alanı 314 m, Paşabağ Vadisi 321 m, Zelve alanı 466 m, Güllüdere 635 m, Güvercinlik Vadisi başlangıcı 2,6 km). Paşabağları, Zelve ve Güvercinlik için aynı mekanın başka OSM nesnesi denendi; Göreme AHM ve Güllüdere'de aynı mekanı gösteren başka nesne yok, osm alanı kaldırıldı (konum Google'dan 30 gün) · BO'da elle işaretle ya da OSM'de giriş noktası",
       "[Plan · g1.d3, g2.d4] · Fatıma'nın Sofrası ve Tık Tık OSM aday listesinde yok; konum Google'dan 30 gün · OSM'e eklenmesi",
       "[Plan · g2.d3] · Kaymaklı'nın OSM'de iki noktası var (node/27151654, node/939100433); birincisi seçildi · kuru yukle",
       "[Yazı · g1] · Zelve kışın 17:00'de kapanıyor, gişe 16:15; planda 15:00 civarında giriliyor. Güllüdere gün batımı kışın 16:45 civarı, yazın 20:00'ye yakın · turkishmuseums.com",
