@@ -465,14 +465,13 @@ describe('#408 hazır gezi v6 (kanvas Sayfa_v6_HazirGezi_Harita · Sayfa_v5_Hazi
     expect(screen.getByText(`${g.gezi_gunleri.length} gün · ${durak} durak · Tripmate rehberi`)).toBeTruthy();
   });
 
-  it('KK3: alt çizgili Plan · Yazı; günler alt alta (ilk gün başlıksız); "tür · süre", ince "+"; rozet ve kesikli bağlam kutusu yok', async () => {
+  it('KK3: alt çizgili Plan · Yazı; günler alt alta (#680 KK1: ilk gün de başlıklı); "tür · süre", ince "+"; rozet ve kesikli bağlam kutusu yok', async () => {
     const g = mockDurum.geziler[SLUG];
     ac(SLUG);
     await screen.findByText(g.baslik);
     expect(screen.getByRole('tab', { name: 'Plan' }).props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     expect(screen.getByRole('tab', { name: 'Yazı' })).toBeTruthy();
-    expect(screen.queryByText(`1. gün · ${g.gezi_gunleri[0].baslik}`)).toBeNull();
-    for (const gun of g.gezi_gunleri.slice(1)) {
+    for (const gun of g.gezi_gunleri) {
       expect(screen.getByText(`${gun.sira}. gün · ${gun.baslik}`)).toBeTruthy();
     }
     expect(screen.getAllByText(`${g.gezi_gunleri[1].gezi_duraklari.length} durak`).length).toBeGreaterThan(0);
@@ -549,6 +548,48 @@ describe('#408 hazır gezi v6 (kanvas Sayfa_v6_HazirGezi_Harita · Sayfa_v5_Hazi
     const ust = await screen.findByTestId('gezi-yapisik');
     const satir = ust.children[0] as unknown as { props: { style: unknown } };
     expect(StyleSheet.flatten(satir.props.style as never)).toEqual(expect.objectContaining({ borderBottomWidth: 1, borderBottomColor: '#E4E7EE' }));
+  });
+
+  it('#680 KK1: gün hapı listeyi o günün başlığına, sabit satırın ve sekmelerin altına kaydırır; Yazı sekmesindeyken kaydırmaz', async () => {
+    const g = mockDurum.geziler[SLUG];
+    ac(SLUG);
+    await screen.findByText(g.baslik);
+    const sayfa = screen.UNSAFE_getAllByType(ScrollView)[0];
+    const kaydir = jest.fn();
+    (sayfa.instance as { scrollTo: unknown }).scrollTo = kaydir;
+    // Plan bölümü sayfada 520'de; günler planın içinde 8 / 400 / 900'de.
+    const olcenUst = (n: ReturnType<typeof screen.getByText>) => {
+      // Bileşen ve yerel View aynı onLayout'u taşır; bir üstteki farklı ölçücüye çıkılır.
+      let x = n.parent;
+      while (x && (typeof x.props.onLayout !== 'function' || x.props.onLayout === n.props.onLayout)) x = x.parent;
+      return x!;
+    };
+    const gunBasliklari = g.gezi_gunleri.map((gun) => screen.getByText(`${gun.sira}. gün · ${gun.baslik}`));
+    const gunKaplari = gunBasliklari.map(olcenUst);
+    const plan = olcenUst(gunKaplari[0]);
+    fireEvent(plan, 'layout', { nativeEvent: { layout: { x: 0, y: 520, width: 390, height: 1400 } } });
+    [8, 400, 900].forEach((y, i) => fireEvent(gunKaplari[i], 'layout', { nativeEvent: { layout: { x: 0, y, width: 358, height: 380 } } }));
+    fireEvent.press(screen.getByRole('tab', { name: '2. gün' }));
+    // 520 + 400 − (güvenli alan 0 + sabit satır 52 + sekmeler 43).
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 520 + 400 - 52 - 43, animated: true });
+    fireEvent.press(screen.getByRole('tab', { name: '1. gün' }));
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 520 + 8 - 52 - 43, animated: true });
+    expect(screen.getByRole('tab', { name: '1. gün' }).props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+    // Yazı sekmesinde liste yok: hap yalnız haritadaki günü değiştirir.
+    kaydir.mockClear();
+    fireEvent.press(screen.getByRole('tab', { name: 'Yazı' }));
+    fireEvent.press(screen.getByRole('tab', { name: '3. gün' }));
+    expect(kaydir).not.toHaveBeenCalledWith(expect.objectContaining({ animated: true }));
+    expect(screen.getByRole('tab', { name: '3. gün' }).props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+  });
+
+  it('#680 KK2: alt çubuğun alt boşluğu güvenli alan dahil 30 px', async () => {
+    const g = mockDurum.geziler[SLUG];
+    ac(SLUG);
+    await screen.findByText(g.baslik);
+    let cubuk = screen.getByRole('button', { name: 'Seyahatime al' }).parent;
+    while (cubuk && typeof cubuk.props.onLayout !== 'function') cubuk = cubuk.parent;
+    expect(StyleSheet.flatten(cubuk!.props.style).paddingBottom).toBe(30);
   });
 
   it('KK5: alt çubukta "Tek bir gününü de alabilirsin" ve turuncu "Seyahatime al"; tek günlük gezide yalnız düğme', async () => {

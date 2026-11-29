@@ -54,6 +54,8 @@ Tüm pinlerde gölge: `0 2px 6px rgba(15,15,15,.22)`. **Dokunma alanı:** her pi
 
 Listede, durak, otel ve seçili pinler her zoom'da tam boyutta çizilir.
 
+**Hazır gezi sayfası (#680):** Hazır gezi sayfasındaki harita statik; dokunuş sayfa kaydırmasına bırakılır (`HazirGeziHaritasi.tsx`).
+
 ## 3. Rota çizgileri
 
 | Tür | Katmanlar |
