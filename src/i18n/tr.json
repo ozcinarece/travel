@@ -41,11 +41,6 @@
     "musait": "Müsait",
     "alinmis": "Alınmış",
     "kural": "3–24 karakter: küçük harf, rakam, nokta, alt çizgi",
-    "gizlilik": {
-      "friends": "Arkadaşlarım",
-      "everyone": "Herkes",
-      "me": "Sadece ben"
-    },
     "kontrolHata": "Kontrol yapılamadı. Bağlantını kontrol et; sorun sürerse veritabanı kurulumu eksik olabilir."
   },
   "seyahatler": {
@@ -188,7 +183,7 @@
     "ilSayisi": "{n} il",
     "yolArkadasi": "{n} yol arkadaşı",
     "haritaSayi": "/ 81 il",
-    "haritaEtiket": "{gidilen} ile gitti, {istek} ile gitmek istiyor",
+    "haritaEtiket": "Türkiye haritası: {gidilen} il gidildi, {istek} il isteniyor",
     "lejant": {
       "gittigi": "Gittiği",
       "istedigi": "Gitmek istediği",

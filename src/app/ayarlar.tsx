@@ -11,13 +11,12 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
 import { KisaBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
 import { cikis } from '@/features/auth/giris';
+import { GIZLILIK_SECENEKLERI, gorunenGizlilik } from '@/features/profil/profilV12';
 import { useProfil, useProfilGuncelle } from '@/features/profil/sorgular';
 import { t } from '@/i18n';
 import { sonHatayiOku, sonHatayiSil, type SonHata } from '@/lib/izler';
-import type { HaritaGizliligi } from '@/lib/tipler';
 import { baslikStili, bosluk, kose, renk, yazi } from '@/theme';
 
-const GIZLILIKLER: HaritaGizliligi[] = ['friends', 'everyone', 'me'];
 /** Yardım ve geri bildirim e-postası (ortam değişkeni; yoksa satır gösterilmez). */
 const DESTEK_EPOSTA = process.env.EXPO_PUBLIC_DESTEK_EPOSTA ?? '';
 const OSM_TELIF = 'https://www.openstreetmap.org/copyright';
@@ -76,7 +75,7 @@ export default function AyarlarEkrani() {
 
         <View style={{ gap: 18 }}>
           <View>
-            <Satir baslik={t('profil.gizlilik')} deger={p ? t(`profilKur.gizlilik.${p.map_visibility}`) : ''} onPress={() => setGizlilikAcik(true)} />
+            <Satir baslik={t('profil.gizlilik')} deger={p ? t(`profilV12.gizlilikSecenek.${gorunenGizlilik(p.map_visibility)}`) : ''} onPress={() => setGizlilikAcik(true)} />
             <Satir baslik={t('profil.bildirimler')} onPress={ayarlar} />
             <Satir
               baslik={t('profil.konum')}
@@ -137,7 +136,16 @@ export default function AyarlarEkrani() {
       <SecimMenusu
         acik={gizlilikAcik}
         baslik={t('profil.gizlilikSec')}
-        secenekler={GIZLILIKLER.map((g) => ({ etiket: `${t(`profilKur.gizlilik.${g}`)}${p?.map_visibility === g ? ' ✓' : ''}`, onPress: () => guncelle.mutate({ map_visibility: g }) }))}
+        secenekler={GIZLILIK_SECENEKLERI.map((g) => {
+          // #732 KK1: eski `everyone` kaydı "Birlikte gezdiğim kişiler ✓" görünür; aynı seçeneğe dokunmak bir şey yazmaz.
+          const secili = !!p && gorunenGizlilik(p.map_visibility) === g;
+          return {
+            etiket: `${t(`profilV12.gizlilikSecenek.${g}`)}${secili ? ` ${t('profilV12.secili')}` : ''}`,
+            onPress: () => {
+              if (!secili) guncelle.mutate({ map_visibility: g });
+            },
+          };
+        })}
         onKapat={() => setGizlilikAcik(false)}
       />
     </SafeAreaView>
