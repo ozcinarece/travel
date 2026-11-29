@@ -164,6 +164,6 @@ describe('#602 Profil v12 küçükleri', () => {
   it('KK6: harita ekran okuyucu metni', async () => {
     mockOzet = ozet({ gidilen: [6, 34], istek: [36, 34] });
     const e = ciz();
-    await waitFor(() => expect(e.getByLabelText('2 ile gitti, 1 ile gitmek istiyor')).toBeTruthy());
+    await waitFor(() => expect(e.getByLabelText('Türkiye haritası: 2 il gidildi, 1 il isteniyor')).toBeTruthy());
   });
 });

@@ -20,6 +20,8 @@ import { useArkadaslarim } from '@/features/arkadaslar/sorgular';
 import { useSehirler } from '@/features/icerik/sorgular';
 import { ilkAd } from '@/features/paylasim/baslik';
 import {
+  GIZLILIK_SECENEKLERI,
+  gorunenGizlilik,
   ilAdi,
   istekSirasi,
   rozetListesi,
@@ -36,7 +38,7 @@ import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
 import { useOturum } from '@/lib/oturum';
 import { ayAdi, parcala } from '@/lib/takvim';
-import type { HaritaGizliligi, Sehir } from '@/lib/tipler';
+import type { Sehir } from '@/lib/tipler';
 import { yerelTarih } from '@/lib/zaman';
 import { yazi } from '@/theme';
 
@@ -64,12 +66,6 @@ const YUZLER: readonly (readonly [string, string])[] = [
   [profilRenk.lacivert, profilRenk.beyaz],
 ];
 
-/**
- * #602 KK5: sunucu `everyone`'ı `friends` gibi uygular (profil yalnız birlikte gezilen kişilere açık), seçicide iki seçenek var.
- * Eski `everyone` kaydı olduğu gibi kalır, `friends` olarak görünür.
- */
-const GIZLILIKLER: ('friends' | 'me')[] = ['friends', 'me'];
-export const gorunenGizlilik = (g: HaritaGizliligi): 'friends' | 'me' => (g === 'me' ? 'me' : 'friends');
 /** Kanvas: 2 satır ve "Tümü" (kendi profilinde Seyahatlerim'e gider, arkadaşta hepsini açar). */
 const ILK_GEZI = 2;
 
@@ -364,7 +360,7 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
           <SecimMenusu
             acik={gizlilikAcik}
             baslik={t('profil.gizlilikSec')}
-            secenekler={GIZLILIKLER.map((g) => ({
+            secenekler={GIZLILIK_SECENEKLERI.map((g) => ({
               etiket: `${t(`profilV12.gizlilikSecenek.${g}`)}${o.gizlilik && gorunenGizlilik(o.gizlilik) === g ? ` ${t('profilV12.secili')}` : ''}`,
               onPress: () => gizlilikSec(g),
             }))}
