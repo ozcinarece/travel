@@ -33,14 +33,18 @@ export function seritKaydirma(yeniSecili: boolean, o: SeritOlcusu): SeritKaydirm
 
 /**
  * #620 KK1: hedef çip etiketindeki tarih, ekran okuyucuya "–" ve ay kısaltması olmadan: aynı ay "12 ile 14 Aralık arası",
- * farklı ay "28 Aralık ile 2 Ocak arası", tek gün "12 Aralık". Çipte görünen metin (`tarihAraligi`) değişmez.
+ * farklı ay "28 Ekim ile 2 Kasım arası", farklı yıl "28 Aralık 2026 ile 2 Ocak 2027 arası" (#645), tek gün "12 Aralık". Çipte görünen metin (`tarihAraligi`) değişmez.
  */
 export function hedefCipTarihi(start: Tarih, end: Tarih): string {
   const b = parcala(start);
   const s = parcala(end);
+  if (start === end) return `${s.gun} ${AYLAR[s.ay - 1]}`;
+  // #645 KK1: uçlar farklı yıldaysa iki uç da yılıyla: "28 Aralık 2026 ile 2 Ocak 2027 arası" (aynı kalıp).
+  if (b.yil !== s.yil) {
+    return t('gezi.hedefCipOkunur.aralik', { bas: `${b.gun} ${AYLAR[b.ay - 1]} ${b.yil}`, bit: `${s.gun} ${AYLAR[s.ay - 1]} ${s.yil}` });
+  }
   const bitis = `${s.gun} ${AYLAR[s.ay - 1]}`;
-  if (start === end) return bitis;
-  const bas = b.yil === s.yil && b.ay === s.ay ? String(b.gun) : `${b.gun} ${AYLAR[b.ay - 1]}`;
+  const bas = b.ay === s.ay ? String(b.gun) : `${b.gun} ${AYLAR[b.ay - 1]}`;
   return t('gezi.hedefCipOkunur.aralik', { bas, bit: bitis });
 }
 
