@@ -76,8 +76,9 @@ describe('depolamasız tarayıcıda davet sayfası (#537)', () => {
   it('özet ve "Google ile katıl" görünür', () => {
     render(<Ekran />);
     expect(screen.getByText(t('davet.katilGoogle'))).toBeTruthy();
-    expect(screen.getByText(t('davet.planBaslik'))).toBeTruthy();
-    expect(screen.getByText(t('davet.davetEden', { ad: 'Ayşe' }))).toBeTruthy();
+    // #667 KK2: özet, "Planın hazır" davetiye kartı olarak.
+    expect(screen.getByTestId('davetiye-karti')).toBeTruthy();
+    expect(screen.getByText(t('planV13.hazir.cagiriyor', { ad: 'Ayşe', sehire: "Eskişehir'e" }))).toBeTruthy();
   });
 
   // #552: bellekteki PKCE doğrulayıcısı Google'a tam sayfa yönlendirmede silinir; dönüşte bağlamsız giriş ekranı ve

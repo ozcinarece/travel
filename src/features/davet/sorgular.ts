@@ -1,10 +1,11 @@
 // #137 Davetle katılma: özet (anon), katılım, web → uygulama karşılaması, bekleyen davet ve profil onayı (cihazda).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { olayYaz } from '@/features/icerik/sorgular';
+import type { DavetiyeKartGunu } from '@/features/plan/planHazir';
 import { erkenOzetiAl } from '@/lib/erkenOzet';
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
@@ -33,6 +34,33 @@ export function useDavetOzeti(token: string | undefined) {
       return (data as DavetOzeti | null) ?? null;
     },
   });
+}
+
+/** Bu oturumda sunucuya yazılmış son kart (seyahat → gün satırlarının JSON'u): aynı kart ikinci kez yazılmaz. */
+const yazilanKartlar = new Map<string, string>();
+/** Plan hesabı (matris, rota) otururken art arda gelen ara sonuçlar yazılmasın diye bekleme. */
+export const KART_YAZMA_BEKLEMESI_MS = 2500;
+
+/**
+ * #667 KK2: Plan sekmesi açıkken davetiye kartının gün sayıları (`davetiyeKartGunleri`) sunucuya yazılır; linki açan kişide
+ * (web davet sayfası) ve önizleme görselinde kart bu sayılardan aynı çizilir. Yalnız üye yazar (RPC denetler); yalnız
+ * sayılar gider (ad, saat, konum yok). Değişmediyse istek yok; ağ yoksa sessizce geçer, kart bir sonraki açılışta yazılır.
+ * `hazir`: tempo hesabı oturdu (matris yükleniyorken ara sonuç yazılmaz).
+ */
+export function useDavetiyeKartiniYaz(tripId: string | undefined, gunler: DavetiyeKartGunu[], hazir: boolean) {
+  const json = JSON.stringify(gunler);
+  useEffect(() => {
+    if (!tripId || !hazir || gunler.length === 0 || yazilanKartlar.get(tripId) === json) return;
+    const zaman = setTimeout(() => {
+      supabase
+        .rpc('davetiye_karti_yaz', { seyahat: tripId, gunler: JSON.parse(json) })
+        .then(({ error }) => {
+          if (!error) yazilanKartlar.set(tripId, json);
+        }, () => undefined);
+    }, KART_YAZMA_BEKLEMESI_MS);
+    return () => clearTimeout(zaman);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tripId, json, hazir]);
 }
 
 /** Katılım: üyelik yazılır (zaten üyeyse dokunulmaz); `davet_katildi` olayı (kanal). Seyahat listesi yenilenir. */

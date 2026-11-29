@@ -1,12 +1,12 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
-import { AltPencere } from '@/components/ui/AltPencere';
-import { commonsMu, googleYazarBaglantisi, lisansKisaAdi, tripmateMi, type KapakAtfi as Atif } from '@/features/icerik/kapakAtfi';
+import { googleYazarBaglantisi, lisansKisaAdi, tripmateMi, type KapakAtfi as Atif } from '@/features/icerik/kapakAtfi';
 import { t } from '@/i18n';
 import { renk, yazi } from '@/theme';
+
+import { KapakAtfiPenceresi } from './KapakAtfiPenceresi';
 
 /** Kanvas 29i: kutu kapağın sağ alt köşesinde, sağdan 16, alttan 12. Başlık bu kadar yukarıda durur (üst üste binmez). */
 export const ATIF_BASLIK_BOSLUGU = 44;
@@ -47,38 +47,7 @@ export function KapakAtfi({ atif, stil, sade = false }: { atif: Atif; stil?: Sty
       <Pressable accessibilityRole="button" accessibilityLabel={t('kapak.erisimKaynak', { atif: temel })} onPress={() => setAcik(true)} hitSlop={sade ? undefined : { top: 11, bottom: 11, left: 8, right: 8 }} style={konum} testID="kapak-atfi">
         {kutu}
       </Pressable>
-      <AltPencere acik={acik} onKapat={() => setAcik(false)} kapatEtiketi={t('kapak.kapat')}>
-        <View style={{ gap: 10 }}>
-          <Text accessibilityRole="header" style={s.pencereBaslik}>
-            {t('kapak.pencereBaslik')}
-          </Text>
-          <Text style={s.pencereMetin}>
-            {atif.yazar}
-            {atif.lisans ? (
-              <>
-                {' · '}
-                <Text style={{ fontFamily: yazi.kalin }}>{atif.lisans}</Text>
-              </>
-            ) : null}
-            {commonsMu(atif) ? `\n${t('kapak.pencereCommons')}` : null}
-          </Text>
-        </View>
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => {
-            setAcik(false);
-            WebBrowser.openBrowserAsync(atif.kaynak_url!).catch(() => {});
-          }}
-          style={({ pressed }) => [s.kaynak, pressed && { opacity: 0.85 }]}>
-          <Text style={s.kaynakMetin}>{t('kapak.kaynakAc')}</Text>
-          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={renk.ana} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <Path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />
-          </Svg>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => setAcik(false)} style={s.kapat}>
-          <Text style={s.kapatMetin}>{t('kapak.kapat')}</Text>
-        </Pressable>
-      </AltPencere>
+      <KapakAtfiPenceresi atif={atif} acik={acik} onKapat={() => setAcik(false)} />
     </>
   );
 }
@@ -145,10 +114,4 @@ const s = StyleSheet.create({
   sadeMetin: { fontFamily: yazi.normal, fontSize: 10, lineHeight: 13, color: 'rgba(255,255,255,0.85)' },
   yazar: { flexShrink: 1, minWidth: 0 },
   ek: { flexShrink: 0 },
-  pencereBaslik: { fontFamily: yazi.ekstra, fontSize: 18, color: renk.metin },
-  pencereMetin: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 21, color: '#232b48' },
-  kaynak: { height: 48, borderRadius: 14, backgroundColor: renk.yuzey, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  kaynakMetin: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.ana },
-  kapat: { height: 44, alignItems: 'center', justifyContent: 'center' },
-  kapatMetin: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.ikincil },
 });

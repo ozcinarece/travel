@@ -231,7 +231,13 @@ export type DavetOzeti = {
   inviter_photo?: string | null;
   /** Soran kullanıcı zaten üye mi (anon için false). */
   uye: boolean;
-  gunler: { index: number; date: string | null; durak: number }[];
+  /** `durak`: günün bütün durakları; #667 KK2 `etkin` / `dakika`: atlanmamış durak sayısı ve süre toplamı (kart yedeği). */
+  gunler: { index: number; date: string | null; durak: number; etkin?: number; dakika?: number }[];
+  /** #667 KK2: uygulamanın yazdığı davetiye kartı (gün sayıları; `davetiye_karti_yaz`); yoksa null. */
+  kart?: { index: number; durak: number; saat: number; oran: number; hepsi_atlandi: boolean }[] | null;
+  /** #667 KK2: şehrin editör kapağı (Commons ya da kendi fotoğrafımız) ve atfı; eşleşen şehir ya da kapak yoksa null. */
+  kapak_url?: string | null;
+  kapak_atif?: unknown;
 };
 
 /** #137: davetle_katil cevabı. */

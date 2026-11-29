@@ -6,18 +6,18 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Avatar } from '@/components/ui/Avatar';
+import { DavetiyeKarti } from '@/components/plan/DavetiyeKarti';
 import { Ikon } from '@/components/ui/Ikon';
 import { Buton } from '@/components/ui/Buton';
 import { appleIleGiris, appleKullanilabilir, girisHataAnahtari, googleIleGiris, iptalMi, tarayiciUygunDegilMi } from '@/features/auth/giris';
-import { davetAdimi, davetSeyahatAdi, yonelmeEki } from '@/features/davet/katilim';
+import { davetAdimi } from '@/features/davet/katilim';
+import { davetiyeKartiModeli } from '@/features/davet/davetiyeKarti';
 import { DAVET_KANALI, bekleyenDavetiSil, bekleyenDavetiYaz, useDavetKarsilandi, useDavetOzeti, useDavetleKatil } from '@/features/davet/sorgular';
 import { olayYaz } from '@/features/icerik/sorgular';
 import { useProfil } from '@/features/profil/sorgular';
 import { t } from '@/i18n';
 import { acilisKarariniKapat } from '@/lib/acilis';
 import { useOturum } from '@/lib/oturum';
-import { tarihAraligi } from '@/lib/takvim';
 import { baslikStili, bosluk, renk, yazi } from '@/theme';
 
 type Saglayici = 'google' | 'apple';
@@ -161,32 +161,17 @@ export default function DavetEkrani() {
   }
 
   const o = ozet.data;
-  const seyahatAd = davetSeyahatAdi(o);
-  const tarih = o.start_date && o.end_date ? tarihAraligi(o.start_date, o.end_date) : t('davet.tarihsiz');
+  // #667 KK2: linki açan kişi, davet edenin uygulamada gördüğü "Planın hazır" davetiye kartının aynısını görür (aynı bileşen).
+  const kart = davetiyeKartiModeli(o);
   const katiliyor = (adim === 'katil' || adim === 'uye') && !katilimHatasi;
   return (
     <SafeAreaView style={s.ekran}>
       <ScrollView contentContainerStyle={s.icerik}>
-        <View style={s.davetci}>
-          <Avatar ad={o.inviter_name ?? '?'} url={o.inviter_photo} boyut={44} arkaPlan={renk.vurgu} />
-          <Text style={s.davetciMetin}>{t('davet.davetEden', { ad: o.inviter_name ?? t('davet.biri') })}</Text>
+        {/* KK1'deki gibi kart kenardan 24. */}
+        <View style={s.kartKenar}>
+          <DavetiyeKarti {...kart} />
         </View>
-        <Text accessibilityRole="header" style={s.baslik}>
-          {t('davet.baslik', { ad: o.inviter_name ?? t('davet.biri'), seyahatEk: yonelmeEki(seyahatAd) })}
-        </Text>
-        <Text style={s.alt}>{t('davet.ozet', { tarih, gun: o.day_count, mekan: o.place_count, kisi: o.member_count })}</Text>
-
-        <View style={s.plan}>
-          <Text style={s.planBaslik}>{t('davet.planBaslik')}</Text>
-          {o.gunler.map((g) => (
-            <View key={g.index} style={s.gunSatiri}>
-              <Text style={s.gunAd}>{g.date ? tarihAraligi(g.date, g.date) : t('davet.gunSatiri', { gun: g.index })}</Text>
-              <Text style={s.gunDurak}>{g.durak > 0 ? t('davet.gunDurak', { n: g.durak }) : t('davet.gunBos')}</Text>
-            </View>
-          ))}
-          {o.gunler.length === 0 ? <Text style={s.gunDurak}>{t('davet.gunYok')}</Text> : null}
-          <Text style={s.planNot}>{t('davet.planNot')}</Text>
-        </View>
+        <Text style={s.planNot}>{t('davet.planNot')}</Text>
 
         <View style={s.altKisim}>
           {hata ? (
@@ -219,16 +204,10 @@ export default function DavetEkrani() {
 const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: renk.zemin },
   icerik: { flexGrow: 1, padding: bosluk.kenar, paddingTop: 28, gap: 12, maxWidth: 520, width: '100%', alignSelf: 'center' },
-  davetci: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  davetciMetin: { fontFamily: yazi.kalin, fontSize: 13, color: renk.ikincil },
   baslik: { ...baslikStili(28), lineHeight: 32, color: renk.metin },
   alt: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 22, color: renk.ikincil },
-  plan: { marginTop: 8, padding: 16, borderRadius: 22, backgroundColor: renk.yuzey, gap: 8 },
-  planBaslik: { fontFamily: yazi.ekstra, fontSize: 12, letterSpacing: 0.5, color: renk.ikincil },
-  gunSatiri: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
-  gunAd: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
-  gunDurak: { fontFamily: yazi.normal, fontSize: 13, color: renk.ikincil },
-  planNot: { fontFamily: yazi.normal, fontSize: 11, lineHeight: 15, color: renk.soluk, paddingTop: 4 },
+  kartKenar: { marginHorizontal: 24 - bosluk.kenar },
+  planNot: { fontFamily: yazi.normal, fontSize: 11, lineHeight: 15, color: renk.soluk, textAlign: 'center' },
   hataEkran: { flex: 1, backgroundColor: renk.haritaZemin },
   hataIcerik: { flex: 1, paddingHorizontal: 24, paddingTop: 96, paddingBottom: 34, maxWidth: 520, width: '100%', alignSelf: 'center' },
   hataUst: { gap: 14 },

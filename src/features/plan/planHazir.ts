@@ -6,9 +6,21 @@ import { tarihAraligi } from '@/lib/takvim';
 import type { Gun } from '@/lib/tipler';
 import { gunRengi } from '@/theme';
 
-import { gunKartiOzeti, saatSayisi } from './genelBakis';
+import { GUN_KAPASITE_SA, gunKartiOzeti, saatSayisi } from './genelBakis';
 
-export type HazirCubugu = { id: string; index: number; etiket: string; alt: string; oran: number; renk: string; bos: boolean };
+export type HazirCubugu = {
+  id: string;
+  index: number;
+  etiket: string;
+  alt: string;
+  oran: number;
+  renk: string;
+  bos: boolean;
+  /** KK2: kartın sayıları (web davet sayfası ve önizleme görseli aynı çubuğu bunlardan kurar). */
+  durak: number;
+  saat: number;
+  hepsiAtlandi: boolean;
+};
 
 type Tempo = { durakSayisi: number; baslangic: string; bitis: string };
 
@@ -19,7 +31,45 @@ export function hazirCubuklari(gunler: Pick<Gun, 'id' | 'index'>[], tempolar: Ma
     .map((g) => {
       const o = gunKartiOzeti(g, tempolar.get(g.id), toplamDurak(g.id));
       const alt = o.bos ? t('planV13.hazir.bos') : o.hepsiAtlandi ? t('plan.hepsiAtlandi') : t('planV13.hazir.cubukAlt', { n: o.durak, saat: saatSayisi(o.saat) });
-      return { id: g.id, index: g.index, etiket: t('planV13.gunNo', { n: g.index }), alt, oran: o.oran, renk: gunRengi(g.index), bos: o.bos };
+      return { id: g.id, index: g.index, etiket: t('planV13.gunNo', { n: g.index }), alt, oran: o.oran, renk: gunRengi(g.index), bos: o.bos, durak: o.durak, saat: o.saat, hepsiAtlandi: o.hepsiAtlandi };
+    });
+}
+
+/** Çubuğun görünen kısmı sayılardan: "Boş" · "Hepsi atlandı" · "4 durak · 5 sa". */
+function cubukKur(p: { index: number; durak: number; saat: number; oran: number; bos: boolean; hepsiAtlandi: boolean }): HazirCubugu {
+  const alt = p.bos ? t('planV13.hazir.bos') : p.hepsiAtlandi ? t('plan.hepsiAtlandi') : t('planV13.hazir.cubukAlt', { n: p.durak, saat: saatSayisi(p.saat) });
+  return { id: `gun-${p.index}`, index: p.index, etiket: t('planV13.gunNo', { n: p.index }), alt, oran: p.oran, renk: gunRengi(p.index), bos: p.bos, durak: p.durak, saat: p.saat, hepsiAtlandi: p.hepsiAtlandi };
+}
+
+/** KK2: `davetiye_karti_yaz`'a giden satırlar — yalnız sayılar (ad, saat, konum yok). */
+export type DavetiyeKartGunu = { index: number; durak: number; saat: number; oran: number; hepsi_atlandi: boolean };
+
+export function davetiyeKartGunleri(cubuklar: HazirCubugu[]): DavetiyeKartGunu[] {
+  return cubuklar.map((c) => ({ index: c.index, durak: c.durak, saat: c.saat, oran: Math.round(c.oran * 1000) / 1000, hepsi_atlandi: c.hepsiAtlandi }));
+}
+
+/** `davet_ozeti`'nin gün satırı (#137 + KK2 yedeği: atlanmamış durak ve süre toplamı). */
+export type OzetGunu = { index: number; durak: number; etkin?: number; dakika?: number };
+
+/**
+ * KK2: linki açan kişideki kartın çubukları. Her gün, uygulamanın Plan sekmesinde hesaplayıp yazdığı kart satırından
+ * (`kart`; tempo hesabı, yürüyüş ve araç dahil) gelir. Kart yoksa ya da o günün atlanmamış durak sayısı kartla tutmuyorsa
+ * (kart eski) yedek: durakların süre toplamı (yol süresi yok), yarım saate yuvarlı. Durağı hiç olmayan gün her zaman boş.
+ */
+export function ozetCubuklari(gunler: OzetGunu[], kart: DavetiyeKartGunu[] | null | undefined): HazirCubugu[] {
+  const kartta = new Map((kart ?? []).map((k) => [k.index, k]));
+  return [...gunler]
+    .sort((a, b) => a.index - b.index)
+    .map((g) => {
+      if (g.durak === 0) return cubukKur({ index: g.index, durak: 0, saat: 0, oran: 0, bos: true, hepsiAtlandi: false });
+      const etkin = g.etkin ?? g.durak;
+      const k = kartta.get(g.index);
+      if (k && k.durak === etkin && k.hepsi_atlandi === (etkin === 0)) {
+        return cubukKur({ index: g.index, durak: k.durak, saat: k.saat, oran: Math.min(1, Math.max(0, k.oran)), bos: false, hepsiAtlandi: k.hepsi_atlandi });
+      }
+      if (etkin === 0) return cubukKur({ index: g.index, durak: 0, saat: 0, oran: 0, bos: false, hepsiAtlandi: true });
+      const saat = Math.round((g.dakika ?? 0) / 30) / 2;
+      return cubukKur({ index: g.index, durak: etkin, saat, oran: Math.min(1, saat / GUN_KAPASITE_SA), bos: false, hepsiAtlandi: false });
     });
 }
 
