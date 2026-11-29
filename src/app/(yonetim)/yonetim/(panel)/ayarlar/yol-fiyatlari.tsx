@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Alan, AlanSatiri, MetinKutusu } from '@/components/yonetim/Form';
@@ -44,10 +44,11 @@ export default function YolFiyatlariSayfasi() {
   return (
     <YonetimSayfasi baslik={ty('yol.baslik')}>
       {ayarlar.isError || ciftler.isError ? <Aciklama>{ty('yol.yuklenemedi')}</Aciklama> : null}
-      {ayarlar.data ? <GenelAyarlar key={ayarlar.data.guncellendi + ayarlar.data.benzin_kurus} ayarlar={ayarlar.data} /> : null}
+      {/* K5: key yalnız kimlik — kayıttan sonra yeniden yüklenen veri formu sıfırlamaz, "Kaydedildi" görünür kalır. */}
+      {ayarlar.data ? <GenelAyarlar ayarlar={ayarlar.data} /> : null}
       {ciftler.data ? <YeniCift /> : null}
       {sirali.map((c) => (
-        <CiftKarti key={`${c.id}:${c.guncellendi}`} cift={c} />
+        <CiftKarti key={c.id} cift={c} />
       ))}
       {ciftler.data ? <Aciklama>{ty('yol.yardim')}</Aciklama> : null}
     </YonetimSayfasi>
@@ -103,11 +104,19 @@ function YeniCift() {
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [hata, setHata] = useState<string | null>(null);
+  const [eklenen, setEklenen] = useState<string | null>(null);
+  const [mesgul, setMesgul] = useState(false);
+  // Çift dokunma koruması: istek sürerken ikinci çağrı yok sayılır (durum güncellenmeden önce de).
+  const suruyor = useRef(false);
   const ekle = async () => {
-    if (!a.trim() || !b.trim()) return;
+    if (suruyor.current || !a.trim() || !b.trim()) return;
+    suruyor.current = true;
+    setMesgul(true);
     setHata(null);
+    setEklenen(null);
     try {
       await yolCiftiEkle(a, b);
+      setEklenen(ty('yol.eklendi', { cift: `${a.trim()} – ${b.trim()}` }));
       setA('');
       setB('');
     } catch (e) {
@@ -115,6 +124,8 @@ function YeniCift() {
       setHata(ty(kod === '23505' ? 'yol.ciftVar' : kod === '23514' ? 'yol.ayniSehir' : 'yol.kaydedilemedi'));
     }
     await qc.invalidateQueries({ queryKey: YOL_CIFTLERI });
+    suruyor.current = false;
+    setMesgul(false);
   };
   return (
     <Kart style={s.kart}>
@@ -127,10 +138,11 @@ function YeniCift() {
           <MetinKutusu value={b} onChangeText={setB} maxLength={60} onSubmitEditing={() => void ekle()} accessibilityLabel={ty('yol.sehir2')} />
         </Alan>
         <View style={s.ekleDugme}>
-          <Hap kucuk tur="birincil" baslik={ty('yol.ciftEkle')} onPress={() => void ekle()} />
+          <Hap kucuk tur="birincil" baslik={ty('yol.ciftEkle')} yukleniyor={mesgul} onPress={() => void ekle()} />
         </View>
       </AlanSatiri>
       {hata ? <Text style={s.hata}>{hata}</Text> : null}
+      {eklenen && !hata ? <KayitDurumu metin={eklenen} /> : null}
     </Kart>
   );
 }
@@ -195,13 +207,13 @@ function CiftKarti({ cift }: { cift: YolCifti }) {
             <MetinKutusu value={form[t].min} onChangeText={(v) => tur(t, 'min', v)} hatali={hatalar.includes(`${t}.min`)} inputMode="decimal" accessibilityLabel={ty('yol.enAz', { tur: ty(`yol.tur.${t}`) })} />
           </Alan>
           <Alan etiket={ty('yol.enCok')} genislik={110}>
-            <MetinKutusu value={form[t].max} onChangeText={(v) => tur(t, 'max', v)} hatali={hatalar.includes(`${t}.max`)} inputMode="decimal" accessibilityLabel={ty('yol.enCok')} />
+            <MetinKutusu value={form[t].max} onChangeText={(v) => tur(t, 'max', v)} hatali={hatalar.includes(`${t}.max`)} inputMode="decimal" accessibilityLabel={ty('yol.enCokEtiket', { tur: ty(`yol.tur.${t}`) })} />
           </Alan>
           <Alan etiket={ty('yol.sure')} genislik={110}>
-            <MetinKutusu value={form[t].dakika} onChangeText={(v) => tur(t, 'dakika', v)} hatali={hatalar.includes(`${t}.dakika`)} inputMode="numeric" accessibilityLabel={ty('yol.sure')} />
+            <MetinKutusu value={form[t].dakika} onChangeText={(v) => tur(t, 'dakika', v)} hatali={hatalar.includes(`${t}.dakika`)} inputMode="numeric" accessibilityLabel={ty('yol.sureEtiket', { tur: ty(`yol.tur.${t}`) })} />
           </Alan>
           <Alan etiket={ty('yol.altSatir')}>
-            <MetinKutusu value={form[t].alt} onChangeText={(v) => tur(t, 'alt', v)} hatali={hatalar.includes(`${t}.alt`)} maxLength={80} accessibilityLabel={ty('yol.altSatir')} />
+            <MetinKutusu value={form[t].alt} onChangeText={(v) => tur(t, 'alt', v)} hatali={hatalar.includes(`${t}.alt`)} maxLength={80} accessibilityLabel={ty('yol.altSatirEtiket', { tur: ty(`yol.tur.${t}`) })} />
           </Alan>
         </AlanSatiri>
       ))}

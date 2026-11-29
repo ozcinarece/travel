@@ -22,6 +22,12 @@ describe('#737 KK3 yol mesafesi', () => {
     expect(c.yer_a < c.yer_b).toBe(true);
   });
 
+  it('E1: sıra bayt sırası (veritabanında collate "C" ile aynı): büyük harf ve "_" küçük harften önce', () => {
+    expect(ciftAnahtari('ChIJaaaaaaaaaa', 'ChIJZzzzzzzzzz')).toEqual({ yer_a: 'ChIJZzzzzzzzzz', yer_b: 'ChIJaaaaaaaaaa' });
+    expect(ciftAnahtari('ChIJaaaaaaaaaa', 'ChIJ_zzzzzzzzz')).toEqual({ yer_a: 'ChIJ_zzzzzzzzz', yer_b: 'ChIJaaaaaaaaaa' });
+    expect(ciftAnahtari('ChIJ-aaaaaaaaa', 'ChIJ0zzzzzzzzz')).toEqual({ yer_a: 'ChIJ-aaaaaaaaa', yer_b: 'ChIJ0zzzzzzzzz' });
+  });
+
   it('aynı şehir ya da geçersiz kimlik: Google’a gidilmez (null)', () => {
     expect(ciftAnahtari(ISTANBUL, ISTANBUL)).toBeNull();
     expect(ciftAnahtari(ISTANBUL, null)).toBeNull();

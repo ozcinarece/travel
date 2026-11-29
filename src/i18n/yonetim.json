@@ -765,6 +765,10 @@
     "vazgec": "Vazgeç",
     "silBaslik": "{cift} silinsin mi?",
     "silMetin": "Bu çiftin fiyatları uygulamada görünmez.",
-    "yardim": "Bilet fiyatları kişi başı ve tek yön; süre kapıdan kapıya (istasyon, otogar ve havalimanı yolları dahil). Gidiş-dönüşü uygulama ikiyle çarpar. Boş bırakılan türün kartı çıkmaz. Çift yönsüzdür: İstanbul – Eskişehir ile Eskişehir – İstanbul aynı kayıttır."
+    "yardim": "Bilet fiyatları kişi başı ve tek yön; süre kapıdan kapıya (istasyon, otogar ve havalimanı yolları dahil). Gidiş-dönüşü uygulama ikiyle çarpar. Boş bırakılan türün kartı çıkmaz. Çift yönsüzdür: İstanbul – Eskişehir ile Eskişehir – İstanbul aynı kayıttır.",
+    "eklendi": "{cift} eklendi",
+    "enCokEtiket": "{tur} · en çok ₺",
+    "sureEtiket": "{tur} · süre (dk)",
+    "altSatirEtiket": "{tur} · alt satır (isteğe bağlı)"
   }
 }

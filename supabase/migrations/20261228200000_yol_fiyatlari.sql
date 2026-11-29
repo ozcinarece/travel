@@ -38,8 +38,9 @@ create table public.yol_ayarlari (
 -- Köprü/otoyol otomobil, tek yön. Bir ulaşım türünün alanları birlikte dolu ya da birlikte boştur; boşsa o kart çıkmaz (KK6).
 create table public.yol_ciftleri (
   id uuid primary key default gen_random_uuid(),
-  sehir_a text not null check (sehir_a ~ '^[a-z0-9-]{2,60}$'),
-  sehir_b text not null check (sehir_b ~ '^[a-z0-9-]{2,60}$'),
+  -- Sıra (a < b) bayt sırasıyla (collate "C"): veritabanının yerel sıralaması uygulamanınkinden farklı olabilir.
+  sehir_a text collate "C" not null check (sehir_a ~ '^[a-z0-9-]{2,60}$'),
+  sehir_b text collate "C" not null check (sehir_b ~ '^[a-z0-9-]{2,60}$'),
   ad_a text not null check (char_length(btrim(ad_a)) between 1 and 60),
   ad_b text not null check (char_length(btrim(ad_b)) between 1 and 60),
   kopru_otoyol_kurus integer check (kopru_otoyol_kurus between 0 and 10000000),
@@ -85,7 +86,7 @@ begin
   if new.sehir_a = new.sehir_b then
     raise exception 'çiftin iki ucu aynı şehir olamaz' using errcode = '23514';
   end if;
-  if new.sehir_a > new.sehir_b then
+  if new.sehir_a collate "C" > new.sehir_b collate "C" then
     ad := new.ad_a;
     anahtar := new.sehir_a;
     new.ad_a := new.ad_b;
@@ -164,8 +165,10 @@ insert into public.yol_ciftleri (ad_a, ad_b, kopru_otoyol_kurus,
 -- Anahtar: iki şehrin Google place_id'si (süresiz saklanabilir), sıralı (yer_a < yer_b). metre/saniye boşsa Google'da yol çıkmadı
 -- (30 gün yeniden sorulmaz).
 create table public.yol_mesafeleri (
-  yer_a text not null check (yer_a ~ '^[A-Za-z0-9_-]{10,255}$'),
-  yer_b text not null check (yer_b ~ '^[A-Za-z0-9_-]{10,255}$'),
+  -- collate "C": Edge Function JS `<` ile (kod birimi = ASCII bayt sırası) sıralar; yerel sıralamada büyük/küçük harf ve `_`
+  -- farklı dizilir, CHECK ve anahtar uyuşmazdı.
+  yer_a text collate "C" not null check (yer_a ~ '^[A-Za-z0-9_-]{10,255}$'),
+  yer_b text collate "C" not null check (yer_b ~ '^[A-Za-z0-9_-]{10,255}$'),
   metre integer check (metre > 0),
   saniye integer check (saniye > 0),
   fetched_at timestamptz not null default now(),

@@ -6295,6 +6295,16 @@ reset role;
 select pg_temp.hata_bekle($$insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye) values ('ChIJbbbbbbbbbb', 'ChIJaaaaaaaaaa', 1, 1)$$, '23514');
 select pg_temp.hata_bekle($$insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye) values ('ChIJaaaaaaaaaa', 'ChIJbbbbbbbbbb', 1, null)$$, '23514');
 insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye) values ('ChIJaaaaaaaaaa', 'ChIJbbbbbbbbbb', 330000, 13200);
+-- E1: Edge Function JS `<` (kod birimi) ile sıralar; sütunlar collate "C" olduğu için veritabanının yereli ne olursa olsun aynı
+-- sıra geçer (büyük harf ve "_" küçük harften önce). Çift anahtarı da (yol_ciftleri) bayt sırasıyla.
+insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye) values ('ChIJZzzzzzzzzz', 'ChIJaaaaaaaaaa', 1, 1), ('ChIJ_zzzzzzzzz', 'ChIJaaaaaaaaaa', 1, 1);
+select pg_temp.hata_bekle($$insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye) values ('ChIJaaaaaaaaaa', 'ChIJZzzzzzzzzz', 1, 1)$$, '23514');
+do $$
+begin
+  assert (select count(*) from pg_catalog.pg_attribute a join pg_catalog.pg_collation c on c.oid = a.attcollation
+          where a.attrelid in ('public.yol_mesafeleri'::regclass, 'public.yol_ciftleri'::regclass)
+            and a.attname in ('yer_a', 'yer_b', 'sehir_a', 'sehir_b') and c.collname = 'C') = 4, 'E1: anahtar sütunları collate "C"';
+end $$;
 insert into public.yol_mesafeleri (yer_a, yer_b) values ('ChIJaaaaaaaaaa', 'ChIJcccccccccc');
 delete from public.yol_mesafeleri;
 
@@ -6404,6 +6414,29 @@ begin
   assert exists (select 1 from public.changes where entity = 'harcamalar' and entity_id = h::text and field = 'taslak'), 'kesinleştirme akışa düşer';
 end $$;
 select pg_temp.hata_bekle(format('select public.harcama_kesinlestir(%L, 100)', current_setting('test.t1')), '22023');
+-- Ö1: kesinleştirme "Son değişiklikler"den geri alınamaz (sürücü, ekleyen, sahip); tutar ve kesinlik yerinde kalır.
+select pg_temp.hata_bekle(format('select public.degisikligi_geri_al(%s)',
+  (select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and field = 'tl_kurus')), '22023');
+select pg_temp.as_user(:YU);
+select pg_temp.hata_bekle(format('select public.degisikligi_geri_al(%s)',
+  (select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and field = 'tl_kurus')), '22023');
+select pg_temp.hata_bekle(format('select public.degisikligi_geri_al(%s)',
+  (select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and field = 'taslak')), '22023');
+select pg_temp.as_user(:YS);
+select pg_temp.hata_bekle(format('select public.degisikligi_geri_al(%s)',
+  (select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and field = 'tl_kurus')), '22023');
+do $$
+declare h uuid := current_setting('test.t1')::uuid;
+begin
+  assert (select not taslak and tl_kurus = 360000 from public.harcamalar where id = h), 'Ö1: kesinleştirme geri alınmadı';
+  assert (select sum(pay_kurus) from public.harcama_paylari where harcama_id = h) = 360000, 'Ö1: paylar yerinde';
+end $$;
+-- Kesinleşen harcamanın sonraki düzenlemesi bugünkü kuralla (ekleyen ya da sahip) ve geri alınabilir.
+select pg_temp.as_user(:YU);
+update public.harcamalar set aciklama = 'Araba · dönüş dahil' where id = :'t1';
+select public.degisikligi_geri_al((select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and field = 'aciklama'));
+do $$ begin assert (select aciklama from public.harcamalar where id = current_setting('test.t1')::uuid) = 'Araba · gidiş-dönüş', 'kesin harcamada geri al çalışır'; end $$;
+select pg_temp.as_user(:YD);
 -- Silme: taslağı ekleyen de sürücü de siler (sürücü ekleyen ya da sahip olmasa da).
 select pg_temp.as_user(:YS);
 select public.harcama_taslak_ekle(:'y_trip', 'Araba', 9000, :YD, array[:YS, :YD]::uuid[]) as t2 \gset
