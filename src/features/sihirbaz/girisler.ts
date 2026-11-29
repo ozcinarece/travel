@@ -77,8 +77,11 @@ export function useTekrarKaynagi(id: string | undefined) {
     enabled: hesapli && !!id,
     // #683: aynı kaynaktan Tekrar kur yeniden açıldığında yeni bir `hafifYerler` çağrısı gitmesin.
     staleTime: Infinity,
-    // #318 inceleme 4: `sehirSecimi` Google'a (Pro Details) gidebilir; hata anında en çok bir yeniden deneme.
-    retry: birKezDene,
+    // #717 KK5: ekran kapanınca önbellek atılır; adı değişmiş kaynakta eski ad gelmez.
+    gcTime: 0,
+    // #717 KK4: `sehirSecimi` Google'a (Pro Details) gidebilir; otomatik yeniden deneme yok, kullanıcı "Tekrar dene"ye dokunur
+    // (Tekrar kur girişi başına en çok 1 `hafifYerler`).
+    retry: false,
     queryFn: async () => {
       const { data, error } = await supabase.from('trips').select('id, name, city_place_id, city_label, country_code, lat, lng, tz, google_fetched_at').eq('id', id!).single();
       if (error) throw error;

@@ -503,6 +503,28 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
   // Seyahat kurulduktan sonra (geri dönülse de) davet gitmiş olur: satır yalnız seyahat kurulmadan görünür.
   const kimlerSatiri = !tripId && kimlerle.kisiler.length > 0 ? <KimlerleSatiri kimlerle={kimlerle} /> : undefined;
 
+  // #717 KK1–KK3: Tekrar kur kaynağı (ya da şehrin yeniden seçimi) gelene kadar boş "Nereye" yerine çark; düşerse hata ve
+  // yalnız bu sorguyu yeniden çalıştıran "Tekrar dene". Bu sırada adım değiştirilemez, kaynak gelince plan her zaman kurulur.
+  // Sorgu kapalıysa (`idle`, hata yok) eski davranış sürer; sonsuz çark olmasın.
+  const tekrarBekliyor = !!giris.tekrar && girisAnahtari !== uygulananGiris && (tekrarKaynagi.isError || tekrarKaynagi.fetchStatus !== 'idle');
+  // Sekme ekranı açık kalır: önceki giriş 2./3. adımda bırakıldıysa bekleme 1. adımda gösterilir; geri (‹ ve Android) çıkar,
+  // gizli adımı geri almaz. Kaynak gelince giriş 2. adımı açar.
+  if (tekrarBekliyor && adim !== 'nereye') setAdim('nereye');
+  if (tekrarBekliyor) {
+    return (
+      <AdimKabugu adim="nereye" baslik="" onGeri={geri} geriPasif={kayitSuruyor}>
+        {tekrarKaynagi.isError ? (
+          <View style={s.hataKutu}>
+            <Text style={s.hata} accessibilityRole="alert" accessibilityLiveRegion="polite">{t('sihirbaz.tekrarKaynakHata')}</Text>
+            {/* Dokunuş yalnız kaynak sorgusunu yeniden çalıştırır; sürerken çark görünür (veri yokken hata sıfırlanır). */}
+            <Buton baslik={t('sihirbaz.onerilenler.tekrarDene')} onPress={() => void tekrarKaynagi.refetch()} />
+          </View>
+        ) : (
+          <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} />
+        )}
+      </AdimKabugu>
+    );
+  }
   if (adim === 'nereye') {
     return (
       <>
