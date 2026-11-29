@@ -1,16 +1,28 @@
 // #432 2/3b (KK5, KK6, KK8): linki açan arkadaşın ekranı (`/r/g/{token}`, kanvas `Sos_v6_Alici` · `Sos_v6_Kapali`).
-// Veri girişsiz `paylasim_ozeti` RPC'sinden (1/3); Places isteği yok (Ürün kararı 2b): durak adı yalnız bizim içeriğimizden,
-// yoksa "Durak 3" + tür adı. Özet açılış sayacını artırdığı için aynı oturumda bir kez çağrılır (Ürün kararı 3): sorgu
+// Veri girişsiz `paylasim_ozeti` RPC'sinden (1/3). Durak adı bizim içeriğimizden, yoksa "Durak 3" + tür adı. #519: girişli
+// (hesaplı) alıcıda özet adsız durakların `place_id`'sini de döndürür; ad ekranda `places-light` ile çözülür (`useDurakAdlari`),
+// DB'ye ve cihaz önbelleğine yazılmaz. Özet açılış sayacını artırdığı için aynı oturumda bir kez çağrılır (Ürün kararı 3): sorgu
 // bayatlamaz, odaklanınca ya da bağlantı gelince yeniden çekilmez, cihazdaki önbelleğe yazılmaz (izinli anahtar değil).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
+import { hafifOnbellek } from '@/features/yerler/api';
+import { HAFIF_OMUR_MS } from '@/features/yerler/hafifOnbellek';
 import { t } from '@/i18n';
 import { erkenOzetiAl } from '@/lib/erkenOzet';
 import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
 import { supabase } from '@/lib/supabase';
 
-export type PaylasimDuragi = { ad: string | null; tur: string | null; dakika: number | null; lat: number | null; lng: number | null };
+export type PaylasimDuragi = {
+  ad: string | null;
+  tur: string | null;
+  dakika: number | null;
+  lat: number | null;
+  lng: number | null;
+  /** #519 KK1: yalnız girişli çağrıda ve yalnız adı bizim içeriğimizde olmayan durakta döner. */
+  place_id?: string;
+};
 export type PaylasimGunu = { gun: number; duraklar: PaylasimDuragi[] };
 export type AcikPaylasimOzeti = {
   kapali: false;
@@ -47,9 +59,10 @@ export function usePaylasimOzeti(token: string | undefined, hesapli: boolean, ot
       if (!token || (!TOKEN_BICIMI.test(token) && !kimlikMi(token))) return null;
       if (kimlikMi(token) && !hesapli) return null;
       // #643 KK1 (web): HTML'deki betiğin başlattığı istek varsa onun sonucu; ikinci istek (ikinci açılış sayımı) yok.
-      // `paylasim_ozeti` oturuma bağlı değil; kimlikli link erken başlatılmaz.
+      // #519: sonuç oturuma bağlı (girişliye adsız durakların `place_id`'si döner); erken istek başka yetkiyle atıldıysa
+      // kullanılmaz. Kimlikli link erken başlatılmaz.
       if (!kimlikMi(token)) {
-        const erken = await erkenOzetiAl('paylasim_ozeti', { p_token: token });
+        const erken = await erkenOzetiAl('paylasim_ozeti', { p_token: token }, async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
         if (erken) return (erken.data as PaylasimOzeti) ?? null;
       }
       const { data, error } = kimlikMi(token)
@@ -93,11 +106,55 @@ export function usePaylasimdanAl() {
 
 export { aliciBasligi } from './baslik';
 
-/** Durak satırı (Ürün kararı 9): adı varsa "Ad" / "Müze · 45 dk"; yoksa "Durak 3" / "Kafe". */
-export function durakSatiri(d: PaylasimDuragi, sira: number): { ust: string; alt: string } {
+/**
+ * Durak satırı (Ürün kararı 9): adı varsa "Ad" / "Müze · 45 dk"; yoksa "Durak 3" / "Kafe". #519 KK2: `canliAd` (girişli
+ * alıcıda places-light'tan, yalnız bellekte) adlı satırla aynı biçimde gösterilir; yoksa (KK4) "Durak 3" / "Kafe" kalır.
+ */
+export function durakSatiri(d: PaylasimDuragi, sira: number, canliAd?: string | null): { ust: string; alt: string } {
   const tur = kategoriEtiketi(d.tur);
-  if (d.ad) return { ust: d.ad, alt: d.dakika ? `${tur} · ${sureMetni(d.dakika)}` : tur };
+  const ad = d.ad || canliAd;
+  if (ad) return { ust: ad, alt: d.dakika ? `${tur} · ${sureMetni(d.dakika)}` : tur };
   return { ust: t('paylasim.durakNo', { n: sira }), alt: tur };
+}
+
+/** #519 KK2: alıcı açılışında en çok bir places-light isteği; o istek en çok 25 kimlik taşır. */
+export const AD_SINIRI = 25;
+
+/** Gezide adı bizim içeriğimizde olmayan durak var mı (girişsizde "Giriş yapınca durakların adlarını görür, bu geziye dönersin"). */
+export const adsizDurakVar = (o: AcikPaylasimOzeti) => o.gunler.some((g) => g.duraklar.some((d) => !d.ad));
+
+/** Adı ekranda çözülecek kimlikler: adsız duraklarınki, gün ve durak sırasıyla, tekil, en çok `AD_SINIRI`. */
+export function adiCozulecekler(o: AcikPaylasimOzeti): string[] {
+  const ids = new Set<string>();
+  for (const g of o.gunler)
+    for (const d of g.duraklar) {
+      if (ids.size >= AD_SINIRI) return [...ids];
+      if (!d.ad && typeof d.place_id === 'string' && d.place_id) ids.add(d.place_id);
+    }
+  return [...ids];
+}
+
+/**
+ * #519 KK2–KK4: girişli alıcıda adsız durakların adı. Ortak `hafifOnbellek` (yalnız bellek, 24 sa) temel grupla, yani Pro
+ * maskeyle (`puansiz: true`; saat ve fotoğraf yok) ister. Sorgu `hafif-yerler` başlığında: cihaza yazılan sorgular arasında
+ * değil (`kaliciOnbellek`), bağlantı dönünce yeniden gitmez (`baglanti` Google listesi). Girişsizde (ve misafirde) özet
+ * `place_id` taşımaz, istek gitmez. İstek düşerse ya da günlük sınır doluysa yeniden denenmez ve ad `null` döner: satır
+ * "Durak 3 · Kafe" kalır, hata gösterilmez.
+ * Google'a etki: açılış başına en çok 1 places-light isteği (≤ 25 kimlik); oturumda önbellekte olan kimlik istenmez.
+ */
+export function useDurakAdlari(o: AcikPaylasimOzeti, hesapli: boolean): (d: PaylasimDuragi) => string | null {
+  const ids = useMemo(() => (hesapli ? adiCozulecekler(o).sort() : []), [o, hesapli]);
+  const adlar = useQuery({
+    queryKey: ['hafif-yerler', 'alici', ids],
+    enabled: ids.length > 0,
+    staleTime: HAFIF_OMUR_MS,
+    gcTime: HAFIF_OMUR_MS,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: () => hafifOnbellek.getirHepsi(ids, []),
+  });
+  return (d) => (hesapli && !d.ad && d.place_id ? (adlar.data?.[d.place_id]?.ad ?? null) : null);
 }
 
 // ---------------------------------------------------------------- giriş sonrası dönüş

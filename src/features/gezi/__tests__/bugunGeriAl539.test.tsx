@@ -179,7 +179,14 @@ function fikstur(): Tablolar {
 const REHBER = 'Eti Arkeoloji Müzesi';
 const eskiFetch = globalThis.fetch;
 const acik: { unmount: () => void; qc: QueryClient }[] = [];
+// Saat sabit (İstanbul 12:00): 17:00'den sonra akşam kuralı (`yakinda.ts` `AKSAM_DK`) parkı adaylardan çıkarır ve "Park, bugüne
+// ekle" testleri akşam koşulunca düşerdi. Yalnız `Date` sahte; zamanlayıcılar gerçek.
+const OGLE = () => new Date(`${yerelTarih(new Date(), IST)}T09:00:00Z`);
 beforeEach(() => {
+  jest.useFakeTimers({
+    now: OGLE(),
+    doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'queueMicrotask', 'nextTick', 'hrtime', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'],
+  });
   globalThis.fetch = (async () => {
     throw new Error('ağ isteği beklenmiyordu');
   }) as unknown as typeof fetch;
@@ -191,6 +198,7 @@ beforeEach(() => {
   mockDurakKapisi.bekle = null;
 });
 afterEach(async () => {
+  jest.useRealTimers();
   while (acik.length) {
     const r = acik.pop()!;
     r.unmount();

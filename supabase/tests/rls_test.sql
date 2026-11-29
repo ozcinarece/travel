@@ -4646,6 +4646,41 @@ begin
 end $$;
 reset role;
 do $$ begin assert (select acilma_sayisi from public.gezi_paylasim where token = current_setting('test.paylasim_token')) = 1, '#432 KK8: girişsiz açılış sayacı +1'; end $$;
+-- #519 KK5: girişsiz çağrıda hiçbir durakta `place_id` anahtarı yok; girişli (hesaplı) çağrıda yalnız adsız duraklarda var.
+-- Misafir (anonim oturum) girişsiz sayılır: alıcı ekranı ona "Giriş yapınca…" satırını gösterir, ad çözmez.
+set role anon;
+select pg_temp.as_user(null);
+do $$
+declare o jsonb := public.paylasim_ozeti(current_setting('test.paylasim_token'));
+begin
+  assert o ->> 'kapali' = 'false', 'ön koşul: özet açık: ' || o::text;
+  assert not exists (select 1 from jsonb_array_elements(o -> 'gunler') g, jsonb_array_elements(g -> 'duraklar') d where d ? 'place_id'),
+    '#519 KK1: girişsiz çağrıda place_id yok: ' || o::text;
+end $$;
+reset role;
+set role authenticated;
+select pg_temp.as_user(:PM, true);
+do $$
+declare o jsonb := public.paylasim_ozeti(current_setting('test.paylasim_token'));
+begin
+  assert o ->> 'kapali' = 'false', 'ön koşul: misafire özet açık: ' || o::text;
+  assert not exists (select 1 from jsonb_array_elements(o -> 'gunler') g, jsonb_array_elements(g -> 'duraklar') d where d ? 'place_id'),
+    '#519 KK1: misafir çağrıda place_id yok: ' || o::text;
+end $$;
+select pg_temp.as_user(:PX);
+do $$
+declare o jsonb := public.paylasim_ozeti(current_setting('test.paylasim_token'));
+begin
+  assert o #>> '{gunler,0,duraklar,0,ad}' is null and o #>> '{gunler,0,duraklar,0,place_id}' = 'ChIJ-muze-432',
+    '#519 KK1: girişli çağrıda adsız durakta place_id: ' || o::text;
+  assert o #>> '{gunler,0,duraklar,1,ad}' = 'Kolezyum' and not (o #> '{gunler,0,duraklar,1}' ? 'place_id'),
+    '#519 KK1: adı olan durakta place_id yok: ' || o::text;
+  assert o #>> '{gunler,1,duraklar,0,ad}' is null and o #>> '{gunler,1,duraklar,0,place_id}' = 'ChIJ-havuz-432',
+    '#519 KK1: yayında olmayan içerikteki durak adsız, place_id döner: ' || o::text;
+  assert position('gizli not' in o::text) = 0 and position('Berk' in o::text) = 0, '#519: girişli özette de not ve diğer üyenin adı yok';
+end $$;
+reset role;
+select pg_temp.as_user(null);
 -- #517 KK-ek1: linkte paylaşanın yalnız ilk adı; KK3: kip (başlamış/bitmiş "gezdi", başlamamış ya da tarihsiz "gidiyor").
 update public.members set display_name = 'Ece Soyadıgizli' where trip_id = '43200000-0000-4000-8000-000000000001' and user_id = :PA;
 set role anon;
@@ -5115,6 +5150,36 @@ begin
   assert not public.paylasim_harita_izni_kimlik(current_setting('test.l2')::uuid), '#533 8c: birlikte gezilmeyenin haritası kimlikle açılmaz';
   assert not public.paylasim_harita_izni_kimlik(current_setting('test.l4')::uuid), '#533 8c: eski linkin haritası kimlikle açılmaz';
 end $$;
+-- #519 KK5: kimlikle açılış (`paylasim_ozeti_kimlik`, aynı gövde): girişli B'ye yalnız adsız durakta place_id döner.
+-- Duraklar yalnız bu test için eklenir ve sonra silinir (sonraki testlerin gün/durak sayıları değişmesin).
+reset role;
+insert into public.sehirler (id, ad, slug, lat, lng, yayin) values ('51900000-0000-4000-8000-000000000020', 'Deneme 519', 'deneme-519', 36.9, 30.7, true);
+insert into public.yerler (sehir_id, place_id, ad, lat, lng, yayin) values
+  ('51900000-0000-4000-8000-000000000020', 'ChIJ-adli-519', 'Deneme Müzesi 519', 36.88, 30.70, true);
+insert into public.places (id, trip_id, place_id, primary_type, lat, lng, added_by) values
+  ('51900000-0000-4000-8000-000000000011', '40700000-0000-4000-8000-000000000003', 'ChIJ-adli-519', 'museum', 36.88, 30.70, :FA),
+  ('51900000-0000-4000-8000-000000000012', '40700000-0000-4000-8000-000000000003', 'ChIJ-adsiz-519', 'cafe', 36.89, 30.71, :FA);
+insert into public.stops (trip_id, day_id, place_ref, order_key, minutes)
+select '40700000-0000-4000-8000-000000000003', d.id, x.p::uuid, x.k, 30
+from (values ('51900000-0000-4000-8000-000000000011', 'a'), ('51900000-0000-4000-8000-000000000012', 'b')) x(p, k)
+join public.days d on d.trip_id = '40700000-0000-4000-8000-000000000003' and d.index = 1;
+set role authenticated;
+select pg_temp.as_user(:FB);
+do $$
+declare o jsonb := public.paylasim_ozeti_kimlik(current_setting('test.l3')::uuid);
+begin
+  assert o #>> '{gunler,0,duraklar,0,ad}' = 'Deneme Müzesi 519' and not (o #> '{gunler,0,duraklar,0}' ? 'place_id'),
+    '#519 KK1: kimlikle açılışta adı olan durakta place_id yok: ' || o::text;
+  assert o #>> '{gunler,0,duraklar,1,ad}' is null and o #>> '{gunler,0,duraklar,1,place_id}' = 'ChIJ-adsiz-519',
+    '#519 KK1: kimlikle açılışta adsız durakta place_id: ' || o::text;
+end $$;
+reset role;
+delete from public.stops where place_ref in ('51900000-0000-4000-8000-000000000011', '51900000-0000-4000-8000-000000000012');
+delete from public.places where id in ('51900000-0000-4000-8000-000000000011', '51900000-0000-4000-8000-000000000012');
+delete from public.yerler where place_id = 'ChIJ-adli-519';
+delete from public.sehirler where id = '51900000-0000-4000-8000-000000000020';
+set role authenticated;
+select pg_temp.as_user(:FB);
 -- #540 KK3: akış izleyenden başlar (kısmi indeks); A ile iki ortak seyahat olsa da kart bir kez gelir.
 do $$ begin assert (select indexdef like '%(olusturan) WHERE (acik AND akista)' from pg_indexes where indexname = 'gezi_paylasim_olusturan_akista'), '#540 KK3: kısmi indeks'; end $$;
 reset role;
