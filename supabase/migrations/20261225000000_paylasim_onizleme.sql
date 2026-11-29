@@ -4,9 +4,11 @@
 --
 -- Neden `paylasim_ozeti` değil: o fonksiyon açılış sayacını artırır ("Link açık · N kez açıldı"); önizleme bir açılış
 -- değildir. Bu fonksiyon hiçbir şey yazmaz (stable) ve özetin yalnız önizlemeye gereken alt kümesini döndürür:
---   - `paylasim_ozeti_govde`'den: paylaşanın ilk adı, şehir, gün/durak/kişi sayısı ve kişi kipi (girişsiz özette zaten var);
---   - `kapak_url` / `kapak_atif`: seyahatin şehrinin editör kapağı (Commons ya da kendi fotoğrafımız; `sehirler`, yayında
---     olan ve anon'a zaten açık), `davet_ozeti` (20261221500000) ile aynı eşleştirme kuralıyla.
+--   - paylaşanın ilk adı, şehir, gün/durak/kişi sayısı ve kişi kipi: `paylasim_ozeti_govde` (20261212000000) ile aynı
+--     kurallar, ama yalnız sayılar (durak listesi kurulmaz; bot taklidiyle yük çoğaltılamasın);
+--   - `kapak_url` / `kapak_atif`: seyahatin şehrinin editör kapağı, önce geniş kapak (3:2, önizleme kartına uygun), yoksa
+--     karo kapağı (Commons ya da kendi fotoğrafımız; `sehirler`, yayında olan ve anon'a zaten açık), `davet_ozeti`
+--     (20261221500000) ile aynı eşleştirme kuralıyla.
 -- Durak listesi, seyahat adı, tarih, konum ve Google verisi (ad, puan, foto) dönmez. Kapalı ya da bilinmeyen linkte null.
 -- Veri silmez; yeni tablo ya da politika yok.
 
@@ -16,7 +18,7 @@ as $$
 declare
   g public.gezi_paylasim;
   t public.trips;
-  o jsonb;
+  bugun date;
   sh record;
 begin
   if p_token is null or p_token !~ '^[A-Za-z0-9_-]{24}$' then
@@ -27,9 +29,9 @@ begin
     return null;
   end if;
   select * into t from public.trips x where x.id = g.trip_id;
-  o := public.paylasim_ozeti_govde(g.id);
+  bugun := (now() at time zone coalesce(t.tz, 'Europe/Istanbul'))::date;
   -- `davet_ozeti`'nin şehir kapağı kuralı (uygulamanın `sehirEslestir`'i): önce adla, yoksa 25 km içindeki ilk şehir.
-  select s.kapak_url, s.kapak_atif into sh
+  select coalesce(s.genis_kapak_url, s.kapak_url) as kapak_url, s.kapak_atif into sh
     from public.sehirler s
    where s.yayin
      and (lower(s.ad) = lower(trim(t.city_label))
@@ -38,12 +40,15 @@ begin
    order by (lower(s.ad) = lower(trim(t.city_label))) desc, s.ad
    limit 1;
   return jsonb_build_object(
-    'paylasan', o -> 'paylasan',
-    'sehir', o -> 'sehir',
-    'gun_sayisi', o -> 'gun_sayisi',
-    'durak_sayisi', o -> 'durak_sayisi',
-    'kisi_sayisi', o -> 'kisi_sayisi',
-    'kisi_kip', o -> 'kisi_kip',
+    'paylasan', public.ilk_kelime((select m.display_name from public.members m where m.trip_id = t.id and m.user_id = g.olusturan)),
+    'sehir', t.city_label,
+    'gun_sayisi', (select count(*) from public.days d where d.trip_id = t.id),
+    'durak_sayisi', (select count(*) from public.stops s where s.trip_id = t.id),
+    'kisi_sayisi', (select count(*) from public.members m where m.trip_id = t.id),
+    'kisi_kip', case
+      when t.start_date is null or t.end_date is null or t.start_date > bugun then 'gidiyor'
+      when t.end_date < bugun then 'gezdi'
+      else 'geziyor' end,
     'kapak_url', sh.kapak_url,
     'kapak_atif', sh.kapak_atif
   );
