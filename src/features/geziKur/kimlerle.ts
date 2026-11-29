@@ -30,6 +30,31 @@ export function kimlerleKisileri(arkadaslar: readonly Arkadas[] | undefined, gir
   return [...one, ...kalan].slice(0, KIMLERLE_EN_COK);
 }
 
+/**
+ * #687 KK7: davet gidecek kişiler. Görünen ve seçili yuvarlaklar, sonra yuvarlağa sığmayan girişteki kişiler ("Bu ekiple yine
+ * git" 3'ten kalabalık ekiple gelebilir; kanvas en çok 3 yuvarlak gösterir, ama ekibin hepsi seçili kalır ve davet alır).
+ * Girişteki kişi de birlikte gezilenlerden (misafir olmayan) olmalı.
+ */
+export function kimlerleSecilenler(arkadaslar: readonly Arkadas[] | undefined, kisiler: readonly KimlerleKisi[], giristeki: readonly string[], secili: ReadonlySet<string>): KimlerleKisi[] {
+  const gorunen = kisiler.filter((k) => secili.has(k.id));
+  const liste = (arkadaslar ?? []).filter((a) => !a.misafir);
+  const gizli = giristeki
+    .filter((id) => secili.has(id) && !kisiler.some((k) => k.id === id))
+    .map((id) => liste.find((a) => a.user_id === id))
+    .filter((a): a is Arkadas => !!a)
+    .map((a) => ({ id: a.user_id, ad: a.ad, foto: a.foto }));
+  return [...gorunen, ...gizli];
+}
+
+/**
+ * #687 öz-inceleme 2: seçili kişilerin kimlikleri. `arkadaslarim()` henüz gelmediyse (kişiler bilinmiyor) girişteki seçili
+ * kimlikler olduğu gibi döner; "Kendi rotanı kur"a erken dokunulsa da ekip düşmez (sihirbaz listeyi kendisi süzer).
+ */
+export function kimlerleSecilenIdleri(arkadaslar: readonly Arkadas[] | undefined, secilenler: readonly KimlerleKisi[], giristeki: readonly string[], secili: ReadonlySet<string>): string[] {
+  if (arkadaslar === undefined) return giristeki.filter((id) => secili.has(id));
+  return secilenler.map((k) => k.id);
+}
+
 /** Çekmece ve sihirbazın ortak seçimi: girişteki kişiler seçili başlar; dokunuş seçer / kaldırır. */
 export function useKimlerle(arkadas: string | null | undefined) {
   const arkadaslar = useArkadaslarim();
@@ -43,9 +68,10 @@ export function useKimlerle(arkadas: string | null | undefined) {
       else y.add(id);
       return y;
     });
-  /** Görünen ve seçili kişiler (davet bunlara gider). */
-  const secilenler = kisiler.filter((k) => secili.has(k.id));
-  return { kisiler, secili, degistir, secilenler, sifirla: (a: string | null | undefined) => setSecili(new Set(giristekiler(a))) };
+  /** Seçili kişiler (davet bunlara gider): görünen yuvarlaklar ve yuvarlağa sığmayan girişteki ekip. */
+  const secilenler = kimlerleSecilenler(arkadaslar.data, kisiler, ilk, secili);
+  const secilenIdleri = kimlerleSecilenIdleri(arkadaslar.data, secilenler, ilk, secili);
+  return { kisiler, secili, degistir, secilenler, secilenIdleri, sifirla: (a: string | null | undefined) => setSecili(new Set(giristekiler(a))) };
 }
 
 export type Kimlerle = ReturnType<typeof useKimlerle>;

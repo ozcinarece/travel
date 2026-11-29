@@ -41,6 +41,8 @@ function Yigin({ girisTamam }: { girisTamam: boolean }) {
         <Stack.Screen name="kisi/[id]" />
         <Stack.Screen name="ayarlar" />
         <Stack.Screen name="lisanslar" />
+        {/* #687: Gezilerim v14 "Tümü (N)" ve "Tüm davetler" (eski liste düzeni). */}
+        <Stack.Screen name="gezilerim-tumu" />
       </Stack.Protected>
       <Stack.Screen name="r/[token]" />
       {/* #432 2/3b: paylaşılan gezi (girişsiz de açılır). */}

@@ -123,6 +123,33 @@ export const planV13 = {
   },
 } as const;
 
+/** #687 (UX önerileri kanvası `Gezilerim_v14_Dolu` · `Gezilerim_v14_Bos`): Gezilerim v14. */
+export const gezilerimV14 = {
+  /** Davet kartı ve "Arkadaşların nereye gitti" satırının zemini. */
+  kutuZemin: '#F6F7FA',
+  /** İkincil metin ("Şimdi değil", tarih satırları). */
+  ikincil: '#5B6178',
+  /** "Şimdi" etiketi. */
+  simdi: '#16A06E',
+  /** Fotoğraflı kartların alttan koyulaşan geçişi (Lacivert #0E1430). */
+  gecis: '#0E1430',
+  /** Satır sonundaki ›. */
+  ok: '#9AA1B2',
+  /** Kişi yüzleri sırası (kanvas E · M · A · D · K): zemin ve baş harf. */
+  yuzler: [
+    { zemin: '#FFE3CC', harf: '#0E1430' },
+    { zemin: '#C9D2F2', harf: '#152A6B' },
+    { zemin: '#152A6B', harf: '#FFFFFF' },
+    { zemin: '#E3F4EC', harf: '#0E7A52' },
+    { zemin: '#EFE5FA', harf: '#5B2DA0' },
+  ],
+  /** Boş haldeki arkadaş yüzleri (kanvas A · M). */
+  arkadasYuzleri: [
+    { zemin: '#152A6B', harf: '#FFFFFF' },
+    { zemin: '#C9D2F2', harf: '#152A6B' },
+  ],
+} as const;
+
 /** #580 (UX önerileri kanvası `Dalga1_DurakCekmecesi` · `Dalga1_GecikmeBandi`): durak çekmecesi ve gecikme bandı. */
 export const durakCekmecesi = {
   /** Satır ikonlarının 36 pt dairesi. */
