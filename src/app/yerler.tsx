@@ -14,6 +14,7 @@ import { hedefSeyahatler, useYereEkle } from '@/features/icerik/yerEkle';
 import { useGeriAlinabilirSil } from '@/features/mekanlar/geriAlinabilirSil';
 import { useMekanlar } from '@/features/mekanlar/sorgular';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
+import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
 import { bosluk, renk, yazi } from '@/theme';
@@ -70,7 +71,8 @@ export default function YerlerEkrani() {
     // #387: bant açıkken aynı mekana + basılırsa çıkarma geri alınır (silinmemişti).
     const pid = canli.data?.get(y.id)?.place_id;
     if (pid && geriAlinabilir.bekleyen?.placeId === pid) return geriAlinabilir.geriAl();
-    if (hedefler.length === 0) return router.navigate('/(tabs)/yeni');
+    // #614 madde 3: yeni gezi girişi temiz açılır (`n`).
+    if (hedefler.length === 0) return router.navigate({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo() } });
     if (hedefler.length === 1) return yereEkle(y, hedefler[0].id);
     setSecimYeri(y);
   };

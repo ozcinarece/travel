@@ -104,7 +104,7 @@ describe('#407 Arkadaşlar', () => {
     render(<ArkadaslarEkrani />);
     fireEvent.press(screen.getByTestId('arkadas-begen-11111111-1111-4111-8111-111111111111'));
     expect(mockBegen).toHaveBeenCalledWith({ id: '11111111-1111-4111-8111-111111111111', begen: true }, expect.anything());
-    expect(screen.getByTestId('arkadas-begen-22222222-2222-4222-8222-222222222222').props.accessibilityLabel).toBe('Beğeniyi geri al');
+    expect(screen.getByTestId('arkadas-begen-22222222-2222-4222-8222-222222222222').props.accessibilityLabel).toBe("Ayşe'nin paylaşımında beğeniyi geri al");
     fireEvent.press(screen.getByTestId('arkadas-begen-22222222-2222-4222-8222-222222222222'));
     expect(mockBegen).toHaveBeenLastCalledWith({ id: '22222222-2222-4222-8222-222222222222', begen: false }, expect.anything());
   });
@@ -158,7 +158,8 @@ describe('#407 Arkadaşlar', () => {
   it('#533 5: "Davet et" seyahat yoksa Yeni seyahat sihirbazını açar, varsa seyahatin davetini paylaşır', async () => {
     render(<ArkadaslarEkrani />);
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Davet et' })));
-    expect(mockPush).toHaveBeenCalledWith('/(tabs)/yeni');
+    // #614 madde 3: giriş numarasıyla (`n`), "Nasıl bir gezi?" temiz açılır.
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String) } });
     expect(mockPaylas).not.toHaveBeenCalled();
 
     // Seyahat günü trips.tz ile hesaplanır; UTC tarihi İstanbul gece yarısından sonra bir gün geride kalır.

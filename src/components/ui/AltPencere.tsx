@@ -38,13 +38,18 @@ type Props = {
    * #580 (`Dalga1_DurakCekmecesi`): `davet` ile aynı, yalnız tutamacın altı 14 (kanvas).
    */
   gorunus?: 'v5' | 'v6' | 'davet' | 'v11' | 'durak';
+  /**
+   * #614 madde 7–8: kilitli sayfa (ör. gönderim sürerken) aşağı çekilmez; arka plandaki kapatma alanı ekran okuyucuya pasif
+   * okunur. Kapatma kararını yine `onKapat` verir (geri tuşu dahil).
+   */
+  kilitli?: boolean;
 };
 
 /**
  * #136 (kanvas 2 · 3c · 16): tutamaçlı alt sayfa — beyaz, üst köşeler 30, perde Lacivert %45; dışına dokununca kapanır.
  * #164 KK7: tutamaktan ya da içeriğin herhangi bir yerinden aşağı çekilerek de kapanır (kaydırılan içerik en üstteyken).
  */
-export function AltPencere({ acik, onKapat, children, kaydirilir, klavye, kaydiriciRef, kapatEtiketi, stil, gorunus }: Props) {
+export function AltPencere({ acik, onKapat, children, kaydirilir, klavye, kaydiriciRef, kapatEtiketi, stil, gorunus, kilitli = false }: Props) {
   const v5 = gorunus === 'v5';
   const v6 = gorunus === 'v6';
   const v11 = gorunus === 'v11';
@@ -55,8 +60,8 @@ export function AltPencere({ acik, onKapat, children, kaydirilir, klavye, kaydir
       <GestureHandlerRootView style={modalKokuStili}>
         <KeyboardAvoidingView style={s.klavye} enabled={!!klavye} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={[s.perde, v5 && s.perdeYok, v6 && s.perdeV6, dv && s.perdeDavet]}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={kapatEtiketi} />
-            <CekilenSayfa onKapat={onKapat} style={[s.sayfa, v5 && s.sayfaV5, v6 && s.sayfaV6, dv && s.sayfaDavet, kaydirilir && s.sinirli]}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} disabled={kilitli} accessibilityLabel={kapatEtiketi} accessibilityState={{ disabled: kilitli }} />
+            <CekilenSayfa onKapat={onKapat} kilitli={kilitli} style={[s.sayfa, v5 && s.sayfaV5, v6 && s.sayfaV6, dv && s.sayfaDavet, kaydirilir && s.sinirli]}>
               <View style={[s.tutamac, (v5 || v6) && s.tutamacV5, v6 && s.tutamacV6, dv && s.tutamacDavet, v11 && s.tutamacV11, durak && s.tutamacDurak]} />
               {kaydirilir ? (
                 <SayfaKaydirici ref={kaydiriciRef} keyboardShouldPersistTaps={klavye ? 'handled' : undefined} contentContainerStyle={[s.icerik, v6 && s.icerikV6, dv && s.icerikDavet, stil]} showsVerticalScrollIndicator={false}>

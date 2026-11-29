@@ -16,6 +16,7 @@ import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
 import { gittiMetni, YUZ_EN_COK, type GidenArkadas } from '@/features/geziKur/geziKur';
 import type { KapakAtfi as Atif } from '@/features/icerik/kapakAtfi';
 import { ilkAd } from '@/features/paylasim/baslik';
+import { kisiRengi } from '@/features/seyahatler/gezilerim';
 import { t } from '@/i18n';
 import { ilgiEkli } from '@/lib/ek';
 import { renk, yazi } from '@/theme';
@@ -37,6 +38,14 @@ export const YUZLER: readonly (readonly [string, string])[] = [
   [kurRenk.acikMavi, kurRenk.lacivert],
   ['#E3F4EC', '#0E7A52'],
 ];
+
+/**
+ * #614 madde 4: bir kişinin yüz rengi (zemin, harf) kimliğinden türetilir; rota kartındaki yüz ile "Kimlerle?" yuvarlağı aynı
+ * kişiye aynı rengi verir (sıradan bağımsız). Karma Gezilerim'deki `kisiRengi` (#692); renkler kanvastaki üçlü (`YUZLER`).
+ */
+export function kisiYuzu(kimlik: string): readonly [string, string] {
+  return kisiRengi(kimlik, YUZLER);
+}
 
 export type Kapak = { uri: string | null; atif: Atif | null };
 
@@ -83,7 +92,7 @@ export function RotaKarti({ id, ad, alt, kapak, gidenler, yukseklik, onSec }: Ro
             <View style={s.gidenler} testID={`gidenler-${id}`}>
               <View style={s.yuzler}>
                 {yuzler.map((g, i) => {
-                  const [zemin, harf] = YUZLER[i % YUZLER.length];
+                  const [zemin, harf] = kisiYuzu(g.id);
                   return (
                     <View key={g.id} style={[s.yuzKenar, { marginLeft: i === 0 ? 0 : -9 }]}>
                       <Avatar ad={g.ad} url={g.foto} boyut={32} arkaPlan={zemin} harfRengi={harf} harfBoyutu={12} yuvarlak />
@@ -118,11 +127,11 @@ export function arkadasRotasiMetni(p: Pick<ArkadasPaylasimi, 'paylasan_ad'>): st
   return ekli ? t('geziKur.arkadasAlt', { ad: ekli }) : null;
 }
 
-export function ArkadasRotaKarti({ p, sira, onSec }: { p: ArkadasPaylasimi; sira: number; onSec: () => void }) {
+export function ArkadasRotaKarti({ p, onSec }: { p: ArkadasPaylasimi; onSec: () => void }) {
   const ad = ilkAd(p.paylasan_ad) ?? t('seyahatV7.adsiz');
   const baslik = t('geziKur.arkadasBaslik', { sehir: p.sehir, n: p.gun_sayisi });
   const alt = arkadasRotasiMetni(p);
-  const [zemin, harf] = YUZLER[sira % YUZLER.length];
+  const [zemin, harf] = kisiYuzu(p.paylasan);
   return (
     <Pressable
       accessibilityRole="button"

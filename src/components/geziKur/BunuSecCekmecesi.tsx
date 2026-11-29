@@ -9,8 +9,8 @@
 // (`paylasimdan_al_kimlik`; tarih seçildiyse ardından tarih kurulur). Bitince Plan sekmesinde "Planın hazır" açılır (#667 KK1);
 // uygulama içi davet gittiyse önce "{Gezi} hazır" çekmecesi, onun "Geziye git"i de "Planın hazır"ı açar.
 import { router } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { DavetGonderildi } from '@/components/davet/DavetGonderildi';
@@ -36,7 +36,7 @@ import { useTaslakTarihi } from '@/features/sihirbaz/taslak';
 import { t } from '@/i18n';
 import { minDokunma, renk, yazi } from '@/theme';
 
-import { kurRenk, type Kapak } from './RotaKarti';
+import { kisiYuzu, kurRenk, type Kapak } from './RotaKarti';
 
 export type SecilenRota = { tur: 'gezi'; gezi: AkisGezisi; kapak: Kapak } | { tur: 'arkadas'; paylasim: ArkadasPaylasimi; baslik: string };
 
@@ -51,6 +51,8 @@ type Props = {
 const davetHatasi = () => Alert.alert(t('genel.hataBaslik'), t('genel.hataMetin'));
 /** #649 KK2: tarih kurulamadı (seyahat yine açılır); sihirbazdaki tarih uyarısının metni. */
 // #662 KK1: uyarıdan sonra Gezi sayfası açılır; "tekrar dene" yerine tarihin nereden değiştirileceği söylenir.
+/** #614 madde 1: "{Gezi} hazır" çekmecesinin kayarak açılması bitsin diye kendiliğinden paylaşım biraz bekler. */
+const OTOMATIK_PAYLASIM_MS = 400;
 const tarihHatasi = () => Alert.alert(t('genel.hataBaslik'), t('sihirbaz.nezaman.tarihKaydedilemedi'));
 
 export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
@@ -82,6 +84,46 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
   const gonderilen = useGonderilenDavetler(gonderildi?.id);
   const yeniSeyahat = useSeyahat(gonderildi?.id);
   const linkPaylas = useDavetPaylas(yeniSeyahat.data ?? { id: '', invite_token: '', city_label: '' });
+  // #614 madde 1–2: link paylaşımı istendi (kişi + "+" seçiliyken kendiliğinden ya da "Linki de paylaş"a basıldı) ama seyahat
+  // verisi henüz yok: veri gelince paylaşım bir kez açılır; o ana kadar düğme meşgul görünür.
+  // Her istek bir kez karşılanır: `linkIstegi` istek sayacı, `karsilanan` açılan son istek.
+  const [linkIstegi, setLinkIstegi] = useState(0);
+  const karsilanan = useRef(0);
+  // Kendiliğinden istek (madde 1): "{Gezi} hazır" çekmecesi kayarak açılırken iOS ikinci bir sayfa sunamaz; kısa bekleme.
+  const otomatik = useRef(false);
+  const linkHazir = !!yeniSeyahat.data;
+  const linkHatasi = yeniSeyahat.isError;
+  const { paylas } = linkPaylas;
+  const paylasRef = useRef(paylas);
+  useEffect(() => {
+    paylasRef.current = paylas;
+  });
+  useEffect(() => {
+    if (linkIstegi <= karsilanan.current) return;
+    // Seyahat okunamadı: düğme kilitli kalmaz, hata söylenir (yeniden basınca yeniden denenir).
+    if (linkHatasi) {
+      karsilanan.current = linkIstegi;
+      otomatik.current = false;
+      davetHatasi();
+      return;
+    }
+    if (!linkHazir) return;
+    karsilanan.current = linkIstegi;
+    if (!otomatik.current) {
+      void paylasRef.current();
+      return;
+    }
+    otomatik.current = false;
+    const zaman = setTimeout(() => void paylasRef.current(), OTOMATIK_PAYLASIM_MS);
+    return () => clearTimeout(zaman);
+  }, [linkIstegi, linkHazir, linkHatasi]);
+  const linkIste = () => setLinkIstegi((n) => n + 1);
+  const linkiPaylas = () => {
+    // Veri hazırsa paylaşım doğrudan dokunuştan açılır (web'de tarayıcı paylaşımı kullanıcı dokunuşu ister).
+    if (linkHazir) return void paylas();
+    if (linkHatasi) void yeniSeyahat.refetch();
+    linkIste();
+  };
   // #667 KK1: gezi oluşunca (uygulama içi davet gittiyse "{Gezi} hazır" çekmecesinden sonra da) Plan sekmesinde "Planın hazır"
   // tam ekranı açılır; "+" (link) seçildiyse üstünde paylaşım.
   const planHazir = (id: string, link: boolean) => {
@@ -126,6 +168,12 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
         try {
           await davetGonder.mutateAsync({ tripId: id, kisiler: kisiler.map((k) => k.id) });
           setGonderildi({ id, kisiler });
+          // #614 madde 1: "+" da seçiliyse "{Gezi} hazır" açıldıktan sonra link paylaşımı da açılır.
+          // Web'de tarayıcı paylaşımı dokunuş ister: orada kendiliğinden açılmaz, "Linki de paylaş" hazır kalır.
+          if (davet && Platform.OS !== 'web') {
+            otomatik.current = true;
+            linkIste();
+          }
           return;
         } catch {
           davetHatasi();
@@ -150,9 +198,8 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
           kisiler={kisiler}
           onGeziyeGit={() => planHazir(gonderildi.id, false)}
           onKapat={() => planHazir(gonderildi.id, false)}
-          onLinkiPaylas={() => {
-            if (yeniSeyahat.data) void linkPaylas.paylas();
-          }}
+          onLinkiPaylas={linkiPaylas}
+          linkMesgul={linkIstegi > 0 && !linkHazir && !linkHatasi}
         />
         {linkPaylas.onayAcik ? <ProfilOnayi acik onKapat={linkPaylas.onayKapat} onGonder={linkPaylas.onayla} /> : null}
       </>
@@ -161,7 +208,8 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
 
   return (
     // PR #612 inceleme 2: gönderim sürerken kaydırma, arka plan ve geri tuşu çekmeceyi kapatmaz (yarım kalan seçim kaybolmasın).
-    <AltPencere acik onKapat={() => (kilit.current ? undefined : onKapat())} kapatEtiketi={t('geziKur.kapat')} gorunus="v11" kaydirilir>
+    // #614 madde 7–8: kilitliyken çekme jesti başlamaz, arka plandaki "Kapat" pasif okunur.
+    <AltPencere acik onKapat={() => (kilit.current ? undefined : onKapat())} kapatEtiketi={t('geziKur.kapat')} gorunus="v11" kaydirilir kilitli={mesgul}>
       <View style={s.ozet}>
         {rota.tur === 'gezi' && rota.kapak.uri ? (
           <Foto source={{ uri: rota.kapak.uri }} style={s.kucukKapak} contentFit="cover" accessible={false} />
@@ -228,13 +276,6 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
   );
 }
 
-/** Kanvas (`Kur_v11_Cekmece`): yuvarlakların zemini ve harfi sırayla (M #C9D2F2/#152A6B, A #152A6B/beyaz, D #E3F4EC/#0E7A52). */
-const KIMLER_YUZ: readonly (readonly [string, string])[] = [
-  [kurRenk.acikMavi, kurRenk.lacivert],
-  [kurRenk.lacivert, kurRenk.beyaz],
-  ['#E3F4EC', '#0E7A52'],
-];
-
 /**
  * KK6 · KK-ek1: "Kimlerle?" satırı — son gezilen arkadaşlar (40 pt yuvarlak, en çok 3; seçili olan Mandalina halka + tik;
  * dokunma alanı 44 pt) ve isteğe bağlı "+" (davet linki). Sihirbaz da aynı satırı kullanır ("+" yok).
@@ -243,9 +284,10 @@ export function KimlerleSatiri({ kimlerle, davet, onDavet }: { kimlerle: Pick<Ki
   return (
     <View style={s.kimler}>
       <Text style={[s.bolum, { marginRight: 4 }]}>{t('geziKur.kimlerle')}</Text>
-      {kimlerle.kisiler.map((k, i) => {
+      {kimlerle.kisiler.map((k) => {
         const sec = kimlerle.secili.has(k.id);
-        const [zemin, harf] = KIMLER_YUZ[i % KIMLER_YUZ.length];
+        // #614 madde 4: renk kişinin kimliğinden (rota kartındaki yüzle aynı).
+        const [zemin, harf] = kisiYuzu(k.id);
         const yuz = <Avatar ad={k.ad} url={k.foto} boyut={40} arkaPlan={zemin} harfRengi={harf} harfBoyutu={14} yuvarlak />;
         return (
           <Pressable

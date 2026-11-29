@@ -4,7 +4,7 @@
 // ve ikincil "Linki de paylaş" (48 pt, Gece yazı 15/700, 18 px bağlantı ikonu). Çekmece: perde Lacivert %38, köşe 22.
 // Bileşen yalnız görünüş; #574 "Geziyi oluştur" sonrası bağlar: kişiler `arkadaslarim()` adları + `useGonderilenDavetler`
 // durumları (`kisiDurumu`), "Linki de paylaş" mevcut davet linkiyle sistem paylaşım menüsü (`useDavetPaylas`).
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AltPencere } from '@/components/ui/AltPencere';
@@ -29,9 +29,11 @@ type Props = {
   onGeziyeGit: () => void;
   onLinkiPaylas: () => void;
   onKapat: () => void;
+  /** #614 madde 2: seyahat verisi gelene kadar "Linki de paylaş" meşgul görünür; veri gelince paylaşım kendiliğinden açılır. */
+  linkMesgul?: boolean;
 };
 
-export function DavetGonderildi({ acik, gezi, kisiler, onGeziyeGit, onLinkiPaylas, onKapat }: Props) {
+export function DavetGonderildi({ acik, gezi, kisiler, onGeziyeGit, onLinkiPaylas, onKapat, linkMesgul = false }: Props) {
   return (
     <AltPencere acik={acik} onKapat={onKapat} kapatEtiketi={t('davet.gonderildi.geziyeGit')} gorunus="davet">
       <Text accessibilityRole="header" style={s.baslik}>
@@ -61,11 +63,24 @@ export function DavetGonderildi({ acik, gezi, kisiler, onGeziyeGit, onLinkiPayla
       <Pressable accessibilityRole="button" onPress={onGeziyeGit} style={({ pressed }) => [s.birincil, pressed && s.basili]} testID="davet-geziye-git">
         <Text style={s.birincilMetin}>{t('davet.gonderildi.geziyeGit')}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={onLinkiPaylas} style={({ pressed }) => [s.ikincil, pressed && s.basili]} testID="davet-linki-paylas">
-        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={renk.ana} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <Path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
-          <Path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
-        </Svg>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: linkMesgul, busy: linkMesgul }}
+        disabled={linkMesgul}
+        onPress={onLinkiPaylas}
+        style={({ pressed }) => [s.ikincil, pressed && s.basili]}
+        testID="davet-linki-paylas">
+        {linkMesgul ? (
+          // Veri beklenirken bağlantı ikonunun yerinde Gece döner gösterge (metin aynı kalır).
+          <View style={s.ikonYeri}>
+            <ActivityIndicator size="small" color={renk.ana} />
+          </View>
+        ) : (
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={renk.ana} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <Path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+            <Path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+          </Svg>
+        )}
         <Text style={s.ikincilMetin}>{t('davet.gonderildi.linkiPaylas')}</Text>
       </Pressable>
     </AltPencere>
@@ -85,5 +100,7 @@ const s = StyleSheet.create({
   birincil: { marginTop: 20, height: 52, borderRadius: 26, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' },
   birincilMetin: { fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
   ikincil: { marginTop: 8, height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  // Gösterge ikonun 18 pt yerinde durur; metin kaymaz.
+  ikonYeri: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   ikincilMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.ana },
 });

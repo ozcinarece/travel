@@ -17,6 +17,9 @@ jest.mock('@/features/auth/giris', () => ({ cikis: jest.fn() }));
 jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: [] }) }));
 jest.mock('@/lib/baglanti', () => ({ useCevrimdisi: () => false }));
 jest.mock('@/components/paylasim/PaylasimCekmecesi', () => ({ PaylasimCekmecesi: () => null }));
+// #614 madde 11: profil sahibinin misafir olup olmadığı ortak seyahat listesinden (`arkadaslarim`).
+let mockArkadaslar: { user_id: string; ad: string; foto: null; misafir: boolean }[] = [];
+jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: mockArkadaslar }) }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ece' } }, hazir: true, hesapli: true }) }));
 jest.mock('expo-router', () => {
   const { Fragment } = jest.requireActual<typeof import('react')>('react');

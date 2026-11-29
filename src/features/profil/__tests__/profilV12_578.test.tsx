@@ -23,6 +23,9 @@ jest.mock('@/lib/supabase', () => ({
 jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: [{ id: 'sehir-mugla', ad: 'Muğla' }] }) }));
 jest.mock('@/features/profil/sorgular', () => ({ useProfilGuncelle: () => ({ mutate: jest.fn() }) }));
 jest.mock('@/lib/baglanti', () => ({ useCevrimdisi: () => false }));
+// #614 madde 11: profil sahibinin misafir olup olmadığı ortak seyahat listesinden (`arkadaslarim`).
+let mockArkadaslar: { user_id: string; ad: string; foto: null; misafir: boolean }[] = [];
+jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: mockArkadaslar }) }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ece' } } }) }));
 let mockHata = false;
 jest.mock('@/components/paylasim/PaylasimCekmecesi', () => ({ PaylasimCekmecesi: () => null }));
@@ -188,6 +191,20 @@ describe('#578 arkadaşın profili (`Profil_v12_Arkadas`)', () => {
     expect(e.queryByTestId('profil-harita')).toBeNull();
     expect(e.queryByText('Gezileri')).toBeNull();
     expect(e.getByText('Deniz ile gezi planla')).toBeTruthy();
+  });
+
+  it('#614 madde 11: profil sahibi misafirse "{Ad} ile gezi planla" yok; profilin geri kalanı aynı. Normal kişide düğme var', async () => {
+    mockArkadaslar = [{ user_id: 'deniz', ad: 'Deniz Kaya', foto: null, misafir: true }];
+    const e = ciz(arkadas);
+    await waitFor(() => expect(e.getByText('Deniz Kaya')).toBeTruthy());
+    expect(e.getByText('7 il · 6 yol arkadaşı')).toBeTruthy();
+    expect(e.getByText('Gezileri')).toBeTruthy();
+    expect(e.queryByTestId('profil-planla')).toBeNull();
+    e.unmount();
+    mockArkadaslar = [{ user_id: 'deniz', ad: 'Deniz Kaya', foto: null, misafir: false }];
+    const n = ciz(arkadas);
+    await waitFor(() => expect(n.getByText('Deniz ile gezi planla')).toBeTruthy());
+    mockArkadaslar = [];
   });
 
   it('birlikte gezmediğin kişi: profil yok', async () => {
