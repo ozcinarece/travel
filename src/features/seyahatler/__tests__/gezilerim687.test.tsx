@@ -14,10 +14,13 @@ import {
   ekipKisileri,
   gecmisAltV14,
   gezilerimBolumleri,
+  kisiRengi,
   simdiBasligi,
   yaklasanAltV14,
 } from '@/features/seyahatler/gezilerim';
 import { kimlerleKisileri, kimlerleSecilenler } from '@/features/geziKur/kimlerle';
+import { SimdiKarti, YaklasanKarti } from '@/components/seyahatler/GezilerimV14';
+import { gezilerimV14 } from '@/theme';
 import type { SeyahatOzet } from '@/lib/tipler';
 
 import GezilerimEkrani from '../../../app/(tabs)/(menu)/seyahatler';
@@ -322,5 +325,37 @@ describe('Tümü ekranı (KK2 · KK5 · KK8, eski liste düzeni)', () => {
     mockDavetler = [];
     cizTumu();
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('yüz rengi kişiye sabit (#692 inceleme)', () => {
+  const zemin = (ekran: ReturnType<typeof render>, ad: string) =>
+    StyleSheet.flatten(ekran.getByLabelText(ad, { includeHiddenElements: true }).props.style).backgroundColor;
+
+  it('aynı kişi iki kartta (farklı sırada) aynı renk; renk paletten ve sıradan bağımsız', () => {
+    const ece = { id: 'u-ece', ad: 'Ece' };
+    const mert = { id: 'u-mert', ad: 'Mert' };
+    const ayse = { id: 'u-ayse', ad: 'Ayşe' };
+    const ortak = { kapak: null, eylemler: [], onAc: () => {}, onUzunBas: () => {} };
+    const ekran = render(
+      <>
+        <SimdiKarti {...ortak} kimlik="s1" baslik="Bursa · 2. gün" yuzler={[ece, mert]} />
+        <YaklasanKarti {...ortak} kimlik="s2" ad="Mardin" alt="Mart" yuzler={[ayse, mert, ece]} />
+      </>,
+    );
+    const eceZeminleri = ekran.getAllByLabelText('Ece', { includeHiddenElements: true }).map((n) => StyleSheet.flatten(n.props.style).backgroundColor);
+    expect(eceZeminleri).toHaveLength(2);
+    expect(eceZeminleri[0]).toBe(eceZeminleri[1]);
+    expect(eceZeminleri[0]).toBe(kisiRengi('u-ece', gezilerimV14.yuzler).zemin);
+    const mertZeminleri = ekran.getAllByLabelText('Mert', { includeHiddenElements: true }).map((n) => StyleSheet.flatten(n.props.style).backgroundColor);
+    expect(mertZeminleri[0]).toBe(mertZeminleri[1]);
+    expect(zemin(ekran, 'Ayşe')).toBe(kisiRengi('u-ayse', gezilerimV14.yuzler).zemin);
+  });
+
+  it('kisiRengi kararlı ve paletin içinde; farklı kimlikler paleti dolaşır', () => {
+    expect(kisiRengi('u-ece', gezilerimV14.yuzler)).toBe(kisiRengi('u-ece', gezilerimV14.yuzler));
+    const secilenler = new Set(Array.from({ length: 50 }, (_, i) => kisiRengi(`kisi-${i}`, gezilerimV14.yuzler)));
+    for (const r of secilenler) expect(gezilerimV14.yuzler).toContain(r);
+    expect(secilenler.size).toBeGreaterThan(1);
   });
 });

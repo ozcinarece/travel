@@ -82,6 +82,19 @@ export function ekipKisileri(sy: Pick<SeyahatOzet, 'members'>, benId: string | n
 
 export type Yuz = { id: string; ad: string; foto?: string | null };
 
+/**
+ * #692 inceleme: yüz rengi kişiye sabit — kimliğin (`user_id`) FNV-1a karması paletin bir rengini seçer; kişi hangi kartta,
+ * hangi sırada olursa olsun aynı rengi alır (kanvasta her kişinin rengi her kartta aynı).
+ */
+export function kisiRengi<T>(id: string, palet: readonly T[]): T {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return palet[(h >>> 0) % palet.length];
+}
+
 /** Kart yüzleri: ben önce, adı boş üye atlanır, en çok `n`. */
 export function uyeYuzleri(uyeler: readonly { user_id: string; display_name: string }[], benId: string | null | undefined, n: number): Yuz[] {
   return [...uyeler]

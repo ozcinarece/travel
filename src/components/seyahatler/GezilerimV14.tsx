@@ -14,7 +14,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Foto } from '@/components/ui/Foto';
 import type { Kapak } from '@/features/anasayfa/v9';
 import { erisimEylemi, erisimEylemleri, type Eylem } from '@/features/seyahatler/eylemler';
-import type { ArkadasNerede, Yuz } from '@/features/seyahatler/gezilerim';
+import { kisiRengi, type ArkadasNerede, type Yuz } from '@/features/seyahatler/gezilerim';
 import { t } from '@/i18n';
 import { minDokunma, renk, yazi, gezilerimV14 as v14 } from '@/theme';
 
@@ -26,13 +26,16 @@ const BAG_PAYI = { top: 14, bottom: 14, left: 8, right: 8 } as const;
 /** Kanvas: davet kartında davet eden yeşil (D), sonra açık mavi (M) ve Gece (A). */
 const DAVET_YUZ_RENKLERI = [v14.yuzler[3], v14.yuzler[1], v14.yuzler[2]] as const;
 
-/** Kanvas: yüz dairesi `cap` (+ 2 px beyaz kenar), üst üste 8 binme, baş harf 11/800. */
-export function Yuzler({ yuzler, cap, renkler = v14.yuzler }: { yuzler: readonly Yuz[]; cap: number; renkler?: readonly YuzRengi[] }) {
+/**
+ * Kanvas: yüz dairesi `cap` (+ 2 px beyaz kenar), üst üste 8 binme, baş harf 11/800. Renk kişiye sabit (`kisiRengi`, #692);
+ * `renkler` verilirse kanvastaki sabit sıra kullanılır (davet kartı, arkadaş satırı).
+ */
+export function Yuzler({ yuzler, cap, renkler }: { yuzler: readonly Yuz[]; cap: number; renkler?: readonly YuzRengi[] }) {
   if (yuzler.length === 0) return null;
   return (
     <View style={s.yuzler} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       {yuzler.map((y, i) => {
-        const r = renkler[i % renkler.length];
+        const r = renkler ? renkler[i % renkler.length] : kisiRengi(y.id, v14.yuzler);
         return (
           <View key={y.id} style={[s.yuzKenar, { width: cap + 4, height: cap + 4, borderRadius: (cap + 4) / 2 }, i > 0 && s.yuzBinme]}>
             <Avatar ad={y.ad} url={y.foto} boyut={cap} arkaPlan={r.zemin} harfRengi={r.harf} yuvarlak harfBoyutu={11} />
