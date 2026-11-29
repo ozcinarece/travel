@@ -49,8 +49,50 @@ export const GELISLER = ['yuru', 'arac'];
 
 /** OSM nesne kimliği (#205 KK2): `osm` işleminin aday listesindeki `osm` alanı. */
 export const OSM_ID = /^(node|way|relation)\/[0-9]{1,19}$/;
-/** #205: OSM adayı ile Google yeri aynı mekan sayılırken konumlar arası en çok mesafe (KK3 eşleşme kuralı ile aynı). */
+/** #205: OSM adayı ile Google yeri aynı mekan sayılırken konumlar arası en çok mesafe (KK3 eşleşme kuralı ile aynı). Nokta (`node`) nesnelerinde. */
 export const OSM_ESLESME_M = 150;
+/**
+ * #424 KK-ek1: alan (`way` / `relation`) nesnelerinde Google noktası alanın içindeyse ya da sınırına en çok bu kadar yakınsa
+ * eşleşir (merkeze göre değil; göl, vadi, ören yeri gibi büyük alanların merkezi Google noktasından doğal olarak uzak düşer).
+ * Alan, Overpass'ın aynı sorguda verdiği sınır kutusudur (`out … bb`, KK-ek2). Ad yine uymalı.
+ */
+export const OSM_ALAN_ESLESME_M = 500;
+
+/** Overpass öğesinin sınır kutusu `[güney, batı, kuzey, doğu]` (`bounds`, `out bb`); yoksa ya da bozuksa null. */
+export function osmSinir(e) {
+  const b = e?.bounds;
+  const s = b ? [b.minlat, b.minlon, b.maxlat, b.maxlon] : null;
+  return s && s.every((x) => typeof x === 'number' && Number.isFinite(x)) && s[0] <= s[2] && s[1] <= s[3] ? s : null;
+}
+
+/**
+ * Overpass öğesinin konumu: node'da kendisi; way/relation'da `center` ya da sınır kutusunun ortası (Overpass'ın `center`'ı da
+ * sınır kutusunun ortasıdır). Alanda `sinir` da döner. Konum yoksa null.
+ */
+export function osmOgeKonumu(e) {
+  const sinir = e?.type === 'node' ? null : osmSinir(e);
+  const lat = e?.lat ?? e?.center?.lat ?? (sinir ? (sinir[0] + sinir[2]) / 2 : undefined);
+  const lng = e?.lon ?? e?.center?.lon ?? (sinir ? (sinir[1] + sinir[3]) / 2 : undefined);
+  if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+  return sinir ? { lat, lng, sinir } : { lat, lng };
+}
+
+/**
+ * #424 KK-ek1: Google noktası ile OSM nesnesi arasındaki eşleşme mesafesi ve sınırı. Alanda (`way`/`relation` ve `sinir`
+ * varsa) nokta kutunun içindeyse 0, dışındaysa kutunun en yakın kenarına uzaklık; sınır `OSM_ALAN_ESLESME_M`. Node'da ya da
+ * sınırı okunamamış alanda merkeze uzaklık; sınır `OSM_ESLESME_M`. `{ m, enCok, alan, uyar }`.
+ */
+export function osmUzaklik(nokta, osm) {
+  const alan = typeof osm?.osm === 'string' && !osm.osm.startsWith('node/') && Array.isArray(osm.sinir);
+  if (!alan) {
+    const m = mesafeM(nokta, osm);
+    return { m, enCok: OSM_ESLESME_M, alan: false, uyar: m <= OSM_ESLESME_M };
+  }
+  const [g, b, k, d] = osm.sinir;
+  const en = { lat: Math.min(Math.max(nokta.lat, g), k), lng: Math.min(Math.max(nokta.lng, b), d) };
+  const m = en.lat === nokta.lat && en.lng === nokta.lng ? 0 : mesafeM(nokta, en);
+  return { m, enCok: OSM_ALAN_ESLESME_M, alan: true, uyar: m <= OSM_ALAN_ESLESME_M };
+}
 
 /** Plan dosyasına girmemesi gereken Google alanları (PRD §7: koordinat, puan, adres, saat, yorum). */
 const YASAK_ALANLAR = new Set(['lat', 'lng', 'konum', 'location', 'puan', 'rating', 'puan_sayisi', 'userRatingCount', 'yorum', 'yorumlar', 'reviews', 'adres', 'address', 'saatler', 'periyotlar', 'openingHours']);
@@ -462,12 +504,14 @@ export function osmKimlikSorgusu(idler) {
   const parca = Object.entries(tur)
     .filter(([, n]) => n.length)
     .map(([t, n]) => `  ${t}(id:${n.join(',')});`);
-  return `[out:json][timeout:60];\n(\n${parca.join('\n')}\n);\nout center;`;
+  // #424 KK-ek2: `out bb` way/relation'a sınır kutusunu ekler (merkez kutunun ortası); node'lar konumuyla gelir. Ek istek yok.
+  return `[out:json][timeout:60];\n(\n${parca.join('\n')}\n);\nout bb;`;
 }
 
 /**
- * #205 KK2: OSM adayı Google'daki yerle aynı mekan mı? OSM nesnesi bulunmalı ve konumu Google konumuna en çok 150 m uzak
- * olmalı. Hata satırlarında koordinat yok; yalnız durak kodu, OSM kimliği ve metre (log herkese açık).
+ * #205 KK2: OSM adayı Google'daki yerle aynı mekan mı? OSM nesnesi bulunmalı; node'un konumu Google konumuna en çok 150 m
+ * uzak olmalı, alan nesnesinde (#424 KK-ek1) Google konumu alanın içinde ya da sınırına en çok 500 m olmalı (`osmUzaklik`).
+ * Hata satırlarında koordinat yok; yalnız durak kodu, OSM kimliği ve metre (log herkese açık).
  */
 export function osmKonumDenetle(plan, detaylar, osmKonumlari) {
   const hatalar = [];
@@ -476,9 +520,17 @@ export function osmKonumDenetle(plan, detaylar, osmKonumlari) {
       if (typeof d?.osm !== 'string' || !OSM_ID.test(d.osm)) return;
       const o = osmKonumlari.get(d.osm);
       const det = detaylar.get(d.place_id);
-      if (!o) hatalar.push(`${durakKodu(gi, di)}: OSM nesnesi bulunamadı (${d.osm})`);
-      else if (det && mesafeM(o, det) > OSM_ESLESME_M) {
-        hatalar.push(`${durakKodu(gi, di)}: OSM konumu Google konumundan ${Math.round(mesafeM(o, det))} m uzakta (en çok ${OSM_ESLESME_M}; ${d.osm})`);
+      if (!o) {
+        hatalar.push(`${durakKodu(gi, di)}: OSM nesnesi bulunamadı (${d.osm})`);
+        return;
+      }
+      const u = det ? osmUzaklik(det, { ...o, osm: d.osm }) : null;
+      if (u && !u.uyar) {
+        hatalar.push(
+          u.alan
+            ? `${durakKodu(gi, di)}: Google konumu OSM alanının sınırından ${Math.round(u.m)} m uzakta (en çok ${u.enCok}; ${d.osm})`
+            : `${durakKodu(gi, di)}: OSM konumu Google konumundan ${Math.round(u.m)} m uzakta (en çok ${u.enCok}; ${d.osm})`,
+        );
       }
     }),
   );
@@ -624,19 +676,24 @@ export function adUyar(a, b) {
 }
 
 /**
- * KK3 eşleşme kuralı: adı uyan ve en çok 150 m uzaktaki OSM adaylarından en yakını; yoksa null.
- * aday: { osm: 'node/1', adlar: [name, name:tr, …], lat, lng }.
+ * KK3 eşleşme kuralı: adı uyan ve `osmUzaklik` kuralına uyan OSM adaylarından en yakını; yoksa null. Node'da en çok 150 m;
+ * alanda (#424 KK-ek1) satır alanın içinde ya da sınırına en çok 500 m. Eşitlikte merkezi yakın olan seçilir.
+ * aday: { osm: 'node/1', adlar: [name, name:tr, …], lat, lng, sinir?: [güney, batı, kuzey, doğu] }.
  */
 export function osmEslestir(satir, adaylar) {
   let enIyi = null;
   let enIyiM = Infinity;
+  let enIyiMerkez = Infinity;
   for (const a of adaylar) {
     if (typeof a?.osm !== 'string' || !OSM_ID.test(a.osm)) continue;
     if (!(a.adlar ?? []).some((ad) => adUyar(satir.ad, ad))) continue;
-    const m = mesafeM(satir, a);
-    if (m <= OSM_ESLESME_M && m < enIyiM) {
+    const u = osmUzaklik(satir, a);
+    if (!u.uyar) continue;
+    const merkez = mesafeM(satir, a);
+    if (u.m < enIyiM || (u.m === enIyiM && merkez < enIyiMerkez)) {
       enIyi = a;
-      enIyiM = m;
+      enIyiM = u.m;
+      enIyiMerkez = merkez;
     }
   }
   return enIyi ? { osm_id: enIyi.osm, lat: enIyi.lat, lng: enIyi.lng } : null;

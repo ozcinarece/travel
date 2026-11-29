@@ -1,6 +1,7 @@
 // #328: `osm` işleminin aday listesi (içerik hattı, docs/07). Overpass `overpassYeniden` ile (429/502/503/504 ve ağ hatasında
 // bekleyip yeniden dener, `Retry-After`'a uyar) ve süre bütçesiyle sorulur. Google'a gidilmez. Loglara sorgu ya da yanıt
 // yazılmaz; hata satırında yalnız durum kodu ve deneme sayısı var. `hat.mjs` üst düzey `await` kullandığı için ayrı dosya.
+import { osmOgeKonumu } from './dogrula.mjs';
 import { OsmOkumaHatasi, overpassHataSatiri } from './konum.mjs';
 import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs';
 
@@ -8,10 +9,21 @@ import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs
 export const OSM_ADAY_BUTCE_MS = 15 * 60_000;
 
 /** OSM etiketlerinden yalnız aday seçimine yarayanlar (ODbL; atıf: © OpenStreetMap katkıcıları). */
-export const OSM_ETIKETLERI = ['name', 'name:tr', 'name:en', 'tourism', 'historic', 'amenity', 'leisure', 'religion', 'cuisine', 'opening_hours', 'wikipedia', 'wikidata', 'website', 'heritage'];
+export const OSM_ETIKETLERI = ['name', 'name:tr', 'name:en', 'tourism', 'historic', 'amenity', 'leisure', 'natural', 'waterway', 'religion', 'cuisine', 'opening_hours', 'wikipedia', 'wikidata', 'website', 'heritage'];
+
+/**
+ * #424 KK1 ve 26 Kasım eki: adlı doğa nesneleri (göl, zirve, plaj, mağara, şelale, kaynak, vadi, kanyon). Aday ve eşleştirme
+ * (`hat.mjs` `eslemeSorgusu`) sorguları aynı listeyi kullanır.
+ */
+export const OSM_DOGA = '^(water|peak|beach|cave_entrance|waterfall|spring|valley|gorge)$';
+
+/** Overpass sorgusunun doğa satırları; `a`: alan süzgeci (`(around:…)` ya da kare). Ad zorunlu. */
+export const dogaSatirlari = (a) => `  nwr${a}["natural"~"${OSM_DOGA}"]["name"];
+  nwr${a}["waterway"="waterfall"]["name"];`;
 
 export function overpassSorgusu({ lat, lng }, yaricap) {
   const a = `(around:${Math.round(yaricap)},${lat},${lng})`;
+  // #424 KK-ek2: `bb` way/relation'a sınır kutusunu ekler (merkez kutunun ortası); alan eşleşmesi onu kullanır. Ek istek yok.
   return `[out:json][timeout:90];
 (
   nwr${a}["tourism"~"^(museum|attraction|viewpoint|gallery|artwork|zoo|theme_park)$"]["name"];
@@ -19,18 +31,22 @@ export function overpassSorgusu({ lat, lng }, yaricap) {
   nwr${a}["amenity"="place_of_worship"]["name"];
   nwr${a}["leisure"~"^(park|garden)$"]["name"];
   nwr${a}["amenity"~"^(restaurant|cafe)$"]["name"];
+${dogaSatirlari(a)}
 );
-out center tags;`;
+out tags bb;`;
 }
 
-/** Overpass yanıtı → aday listesi (adı ve konumu olanlar). */
+/**
+ * Overpass yanıtı → aday listesi (adı ve konumu olanlar). #424 KK-ek1: alan (way/relation) adayında `sinir`
+ * ([güney, batı, kuzey, doğu]) da var; Google noktası alanın içinde ya da sınırına en çok 500 m ise aynı yer sayılır
+ * (`dogrula.mjs` `osmUzaklik`, gezi hattıyla aynı kural).
+ */
 export function adaylariAyikla(veri) {
   return (veri?.elements ?? [])
     .map((e) => {
-      const lat = e.lat ?? e.center?.lat;
-      const lng = e.lon ?? e.center?.lon;
+      const konum = osmOgeKonumu(e);
       const etiketler = Object.fromEntries(OSM_ETIKETLERI.filter((k) => e.tags?.[k] !== undefined).map((k) => [k, e.tags[k]]));
-      return { osm: `${e.type}/${e.id}`, ad: e.tags?.['name:tr'] ?? e.tags?.name, lat, lng, etiketler };
+      return { osm: `${e.type}/${e.id}`, ad: e.tags?.['name:tr'] ?? e.tags?.name, lat: konum?.lat, lng: konum?.lng, ...(konum?.sinir ? { sinir: konum.sinir } : {}), etiketler };
     })
     .filter((a) => a.ad && typeof a.lat === 'number' && typeof a.lng === 'number');
 }

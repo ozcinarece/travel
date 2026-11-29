@@ -28,6 +28,13 @@ const osmCevabi = {
     { type: 'way', id: 2, center: { lat: 40.19, lon: 29.07 } },
   ],
 };
+// #424 KK-ek2: `out bb` yanıtı (way'de sınır kutusu, merkez kutunun ortası).
+const osmCevabiBb = {
+  elements: [
+    { type: 'node', id: 1, lat: 40.18, lon: 29.06 },
+    { type: 'way', id: 2, bounds: { minlat: 40.18, minlon: 29.06, maxlat: 40.2, maxlon: 29.08 } },
+  ],
+};
 const googleSahte = () =>
   jest.fn(async ({ idler }) => ({
     yerler: idler.map((id) => ({
@@ -58,6 +65,17 @@ describe('yuklemeKonumlari (#323)', () => {
       idler: ['p1', 'p2', 'p3'],
     });
     expect(r.yerler).toHaveLength(3);
+  });
+
+  it('#424 KK-ek2: alan nesnesinde sınır kutusu da okunur; node\'da yalnız konum', async () => {
+    const fetchFn = sahteFetch(yanit(200, osmCevabiBb));
+    const r = await yuklemeKonumlari(plan, { googleFn: googleSahte(), overpass: { fetchFn, bekle } });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(r.osmKonumlari.get('node/1')).toEqual({ lat: 40.18, lng: 29.06 });
+    const way = r.osmKonumlari.get('way/2');
+    expect(way.sinir).toEqual([40.18, 29.06, 40.2, 29.08]);
+    expect(way.lat).toBeCloseTo(40.19, 10);
+    expect(way.lng).toBeCloseTo(29.07, 10);
   });
 
   it('KK1: OSM, Google detayından önce okunur', async () => {

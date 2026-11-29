@@ -1,5 +1,6 @@
 // #328 KK1–KK4: `osm` aday listesi Overpass'ı yeniden denemeyle ve süre bütçesiyle sorar; düşerse tek satırlık hata.
-import { OSM_ADAY_BUTCE_MS, osmAdaylariOku } from '../aday.mjs';
+import { adaylariAyikla, OSM_ADAY_BUTCE_MS, osmAdaylariOku, overpassSorgusu } from '../aday.mjs';
+import { osmEslestir } from '../dogrula.mjs';
 import { OsmOkumaHatasi } from '../konum.mjs';
 
 const yanit = (status, govde = { elements: [] }) => ({
@@ -69,5 +70,49 @@ describe('osmAdaylariOku (#328)', () => {
     const hata = await osmAdaylariOku(merkez, 8000, { fetchFn, bekle }).catch((e) => e);
     expect(hata.message).toBe('OSM aday listesi okunamadı (Overpass 400, 1 deneme)');
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+});
+
+// #424 KK1 (26 Kasım eki): aday sorgusu adlı doğa nesnelerini de getirir; alan adayında sınır kutusu (`out bb`, KK-ek2).
+// Örnekler SENTETİK (Erzincan/Gümüşhane benzeri; kimlik ve koordinat yaklaşık); Google verisi değil.
+describe('osm aday listesi: doğa nesneleri (#424)', () => {
+  it('KK1: sorgu natural (cave_entrance|waterfall|water|spring|peak|valley|gorge|beach) ve waterway=waterfall sorar; ad zorunlu; tek sorgu, `out tags bb`', () => {
+    const q = overpassSorgusu(merkez, 8000);
+    expect(q).toContain('nwr(around:8000,38.42,27.14)["natural"~"^(water|peak|beach|cave_entrance|waterfall|spring|valley|gorge)$"]["name"];');
+    expect(q).toContain('nwr(around:8000,38.42,27.14)["waterway"="waterfall"]["name"];');
+    expect(q.match(/\[out:json\]/g)).toHaveLength(1);
+    expect(q.trim().endsWith('out tags bb;')).toBe(true);
+    for (const satir of q.split('\n').filter((x) => x.startsWith('  nwr'))) expect(satir).toContain('["name"]');
+  });
+
+  const doga = {
+    elements: [
+      // Mağara girişi (node).
+      { type: 'node', id: 4241, lat: 39.62, lon: 39.05, tags: { name: 'Karaca Mağarası', natural: 'cave_entrance' } },
+      // Şelale (node, waterway=waterfall).
+      { type: 'node', id: 4242, lat: 39.7, lon: 39.6, tags: { name: 'Girlevik Şelalesi', waterway: 'waterfall' } },
+      // Göl (way, sınır kutusuyla).
+      { type: 'way', id: 4243, bounds: { minlat: 40.3, minlon: 39.4, maxlat: 40.31, maxlon: 39.42 }, tags: { name: 'Limni Gölü', natural: 'water' } },
+      // Adsız göl alınmaz.
+      { type: 'way', id: 4244, bounds: { minlat: 40.3, minlon: 39.4, maxlat: 40.31, maxlon: 39.42 }, tags: { natural: 'water' } },
+    ],
+  };
+
+  it('KK-ek: mağara, şelale ve göl adayı çıkar; gölde sınır kutusu ve merkez var', async () => {
+    const fetchFn = sahteFetch(yanit(200, doga));
+    const adaylar = await osmAdaylariOku(merkez, 8000, { fetchFn, bekle });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(adaylar).toEqual([
+      { osm: 'node/4241', ad: 'Karaca Mağarası', lat: 39.62, lng: 39.05, etiketler: { name: 'Karaca Mağarası', natural: 'cave_entrance' } },
+      { osm: 'node/4242', ad: 'Girlevik Şelalesi', lat: 39.7, lng: 39.6, etiketler: { name: 'Girlevik Şelalesi', waterway: 'waterfall' } },
+      { osm: 'way/4243', ad: 'Limni Gölü', lat: 40.305, lng: 39.41, sinir: [40.3, 39.4, 40.31, 39.42], etiketler: { name: 'Limni Gölü', natural: 'water' } },
+    ]);
+  });
+
+  it('KK2/KK-ek1: il listesi adayında da gezi hattının kuralı: göl kıyısındaki nokta eşleşir, aynı uzaklıktaki mağara (node) eşleşmez', () => {
+    const [magara, , gol] = adaylariAyikla(doga).map((a) => ({ ...a, adlar: [a.ad] }));
+    // Gölün kuzey kıyısının ~110 m dışında, merkezine ~660 m.
+    expect(osmEslestir({ ad: 'Limni Gölü', lat: 40.311, lng: 39.41 }, [gol])?.osm_id).toBe('way/4243');
+    expect(osmEslestir({ ad: 'Karaca Mağarası', lat: 39.626, lng: 39.05 }, [magara])).toBeNull();
   });
 });

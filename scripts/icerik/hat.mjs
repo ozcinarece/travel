@@ -19,6 +19,7 @@ import {
   gelisYazimHatasi,
   osmEslestir,
   osmKonumDenetle,
+  osmOgeKonumu,
   planDenetle,
   REHBER_DOSYA,
   SEHIR_SLUG,
@@ -27,7 +28,7 @@ import {
   yuklemeVerisi,
   mekanDurumuDenetle,
 } from './dogrula.mjs';
-import { osmAdaylariOku } from './aday.mjs';
+import { dogaSatirlari, osmAdaylariOku } from './aday.mjs';
 import { commonsBilgisi, kapakDenetimi, kapakIndir, kapakIstekleri, kapakVerisi } from './kapak.mjs';
 import { ilDenetle, ilListesiOku, ilOsmIdleri, ilYuklemeVerisi, kategoriDagilimi } from './il.mjs';
 import { OsmOkumaHatasi, osmKonumlariOku, yuklemeKonumlari } from './konum.mjs';
@@ -318,7 +319,7 @@ async function osm() {
   await sifreliYaz({ zaman: new Date().toISOString(), kaynak: '© OpenStreetMap katkıcıları (ODbL)', merkez, yaricap_m: yaricap, adaylar }, acik);
   const say = (f) => adaylar.filter(f).length;
   const satir = [
-    `${adaylar.length} aday · müze/galeri ${say((a) => /museum|gallery/.test(a.etiketler.tourism ?? ''))} · tarihi ${say((a) => a.etiketler.historic)} · ibadet ${say((a) => a.etiketler.amenity === 'place_of_worship')} · park ${say((a) => a.etiketler.leisure)} · yemek/kafe ${say((a) => /restaurant|cafe/.test(a.etiketler.amenity ?? ''))}`,
+    `${adaylar.length} aday · müze/galeri ${say((a) => /museum|gallery/.test(a.etiketler.tourism ?? ''))} · tarihi ${say((a) => a.etiketler.historic)} · ibadet ${say((a) => a.etiketler.amenity === 'place_of_worship')} · park ${say((a) => a.etiketler.leisure)} · yemek/kafe ${say((a) => /restaurant|cafe/.test(a.etiketler.amenity ?? ''))} · doğa ${say((a) => a.etiketler.natural || a.etiketler.waterway)}`,
     `wikidata ${say((a) => a.etiketler.wikidata)} · opening_hours ${say((a) => a.etiketler.opening_hours)}`,
     `şifreli sonuç: icerik-sonuc/${ortam.GITHUB_RUN_ID}`,
   ];
@@ -327,7 +328,8 @@ async function osm() {
 }
 
 /**
- * #205 KK3: eşleştirme için bir karedeki adlı OSM nesneleri (aday seçiminden geniş: her amenity, place).
+ * #205 KK3: eşleştirme için bir karedeki adlı OSM nesneleri (aday seçiminden geniş: her amenity, place). #424 KK1: adlı doğa
+ * nesneleri de (aday sorgusuyla aynı liste); KK-ek2: `bb` alanın sınır kutusunu aynı istekte getirir (ek istek yok).
  * Kare: [güney, batı, kuzey, doğu] (eslemeKareleri); büyük şehir tek sorguda zaman aşımına düştüğü için parça parça sorulur.
  */
 export function eslemeSorgusu([g, b, k, d]) {
@@ -339,8 +341,9 @@ export function eslemeSorgusu([g, b, k, d]) {
   nwr${a}["amenity"]["name"];
   nwr${a}["leisure"]["name"];
   nwr${a}["place"]["name"];
+${dogaSatirlari(a)}
 );
-out center tags;`;
+out tags bb;`;
 }
 
 /**
@@ -356,13 +359,13 @@ async function eslemeAdaylari(merkez, yaricap, bitis, ilerleme) {
     const veri = await overpassYeniden(eslemeSorgusu(kare), { bitis });
     ilerleme.kare = i + 1;
     for (const e of veri.elements ?? []) {
+      const konum = osmOgeKonumu(e);
       const a = {
         osm: `${e.type}/${e.id}`,
         adlar: [e.tags?.name, e.tags?.['name:tr'], e.tags?.['name:en'], e.tags?.alt_name, e.tags?.official_name].filter(Boolean),
-        lat: e.lat ?? e.center?.lat,
-        lng: e.lon ?? e.center?.lon,
+        ...konum,
       };
-      if (a.adlar.length && typeof a.lat === 'number' && typeof a.lng === 'number') adaylar.set(a.osm, a);
+      if (a.adlar.length && konum) adaylar.set(a.osm, a);
     }
   }
   return [...adaylar.values()];
@@ -387,7 +390,7 @@ async function googleSatirlari() {
 }
 
 /**
- * #205 KK3: mevcut google_30g satırlar OSM eşleşmesiyle taşınır (ad + en çok 150 m). Şehir başına, şehir merkezi çevresindeki
+ * #205 KK3: mevcut google_30g satırlar OSM eşleşmesiyle taşınır (ad + node'da en çok 150 m; #424 alanda içinde ya da sınırına ≤ 500 m). Şehir başına, şehir merkezi çevresindeki
  * daire en çok 6 km'lik karelere bölünüp sorulur; satır koordinatı dışarı gönderilmez, eşleştirme yerelde yapılır. Google'a gidilmez.
  * KURU (varsayılan): eşleştirir, icerik_konum_osm_esle'yi çağırır ve geri alır; yalnız sayılar raporlanır.
  * Eşleşmeyenler tablo başına sayı ve satır kimliğiyle (uuid) özete girer; ad ve koordinat yazılmaz.
@@ -520,7 +523,7 @@ async function yukle() {
     throw new HatHatasi('kapalı ya da bulunamayan mekan var; yüklenmedi');
   }
 
-  // #205 KK2: OSM adayı olan duraklarda konum OSM'den (süresiz, atıfla); aday Google'daki yerle aynı mekan olmalı (≤ 150 m).
+  // #205 KK2: OSM adayı olan duraklarda konum OSM'den (süresiz, atıfla); aday Google'daki yerle aynı mekan olmalı (node ≤ 150 m; #424 alan: içinde ya da sınırına ≤ 500 m).
   const osmSorunlari = osmKonumDenetle(plan, detaylar, osmKonumlari);
   if (osmSorunlari.length) {
     duyuru('error', `OSM sorunu (${osmSorunlari.length}) · ${plan.gezi.slug}`, osmSorunlari);
