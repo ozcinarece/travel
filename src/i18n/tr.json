@@ -1653,7 +1653,12 @@
     "yakinHata": "Yakındaki yerler alınamadı.",
     "yakinYukleniyor": "Yakındaki yerler yükleniyor",
     "listeYukleniyor": "Öneriler yükleniyor",
-    "tekrarDene": "Tekrar dene"
+    "tekrarDene": "Tekrar dene",
+    "gezilecekBaslik": "{il} gezilecek yerler",
+    "yerSayisi": "{n} yer",
+    "rehberGiris": "{il} gezilecek {n} yer",
+    "listeyiGor": "Listeyi gör",
+    "rehbereDon": "Şehir rehberine dön"
   },
   "degisiklik": {
     "paylasimAcildi": "geziyi linkle paylaştı",

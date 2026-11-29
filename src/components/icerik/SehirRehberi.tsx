@@ -9,12 +9,13 @@ import { MdYazi } from '@/components/icerik/MdYazi';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
 import { AnaGeziKarti } from '@/components/ortak/AnaGeziKarti';
-import { InceEkle, Kamera } from '@/components/ortak/YerSatiri';
+import { Kamera, YerSatiri } from '@/components/ortak/YerSatiri';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import { Buton } from '@/components/ui/Buton';
 import { Foto } from '@/components/ui/Foto';
 import { kapakTonu } from '@/features/anasayfa/v5';
 import { icerikHafif, type IcerikHafif } from '@/features/icerik/fotolar';
+import { ilBulunma, ilYeriAltSatiri, type IlYeri } from '@/features/icerik/ilOnerileri';
 import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
 import { useIcerikMekanlari, type BilinenMekanlar } from '@/features/icerik/mekanBilgileri';
 import { bolumYazisi, doluBolumler, rehberKartIdleri, rehberMekanIdleri } from '@/features/icerik/rehber';
@@ -40,6 +41,12 @@ type Props = {
   onRehberMekanlari?: () => void;
   /** #172: BO önizlemesi — taslağın bildiği mekanlar (yayından önce DB'de yazı satırı yok). */
   bilinen?: BilinenMekanlar;
+  /**
+   * #401 KK6 (`Ekran07cIlOnerileri` D): ilin yayındaki listesi. Doluysa (ve seyahatten açıldıysa) gri satır "{il}'de gezilecek
+   * N yer · Listeyi gör" olur ve `onGezilecekYerler`'i açar; bölümdeki mekan listede varsa satırı "Kategori · İlçe · N km" + neden.
+   */
+  ilYerleri?: readonly IlYeri[];
+  onGezilecekYerler?: () => void;
 };
 
 /**
@@ -49,7 +56,7 @@ type Props = {
  * içindeki mekanlar sade satır (56 px foto, ad, kategori, ince + / tik); en altta şehrin hazır gezileri ana sayfa kartıyla
  * alt alta. Önceki sürümün çipleri, yapışkan başlığı ve okuma çizgisi kalktı.
  */
-export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onRehberMekanlari, bilinen }: Props) {
+export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onRehberMekanlari, bilinen, ilYerleri, onGezilecekYerler }: Props) {
   const kenar = useSafeAreaInsets();
   const rehber = useSehirRehberi(sehir?.id);
   const geziler = useGeziler(sehir?.id);
@@ -60,6 +67,7 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
   // puan gösterilmez. Panel saat / puan için Google'a yalnız açılınca gider (places-full, KK10).
   const kartIdleri = useMemo(() => rehberKartIdleri(bolumler.map((b) => b.yazi_md)), [bolumler]);
   const icerik = useIcerikMekanlari(mekanIdleri, { kartlar: kartIdleri, bilinen });
+  const ilIle = useMemo(() => new Map((ilYerleri ?? []).flatMap((y) => (y.place_id ? [[y.place_id, y] as const] : []))), [ilYerleri]);
   const hafifYeri = (placeId: string): IcerikHafif | undefined => {
     const m = icerik.mekan(placeId);
     return m ? icerikHafif(placeId, m) : undefined;
@@ -119,31 +127,29 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
     );
   }
 
-  // #397 KK5: sade satır — 56 px foto ya da kamera, ad, kategori; sağda ince "+" ya da tik.
+  // #397 KK5 → #401 KK6: v5 sade yer satırı (`YerSatiri`, il listesiyle aynı) — 56 px foto ya da kamera, ad, alt satır; sağda
+  // ince "+" ya da tik. Mekan il listesindeyse alt satır "Kategori · İlçe · N km" ve neden (en çok 2 satır); değilse kategori.
   const mekanKarti = (placeId: string) => {
     const y = hafifYeri(placeId);
     if (!y) return null;
-    const foto = icerik.foto(placeId);
-    const listede = !!listedeki(placeId);
+    const il = ilIle.get(placeId);
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={[y.ad, bilinenKategori(y.primary_type)].filter(Boolean).join(', ')} onPress={() => setPanelId(placeId)} style={({ pressed }) => [s.satir, pressed && { opacity: 0.85 }]}>
-        <View style={s.satirFoto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : <Kamera />}</View>
-        <View style={s.satirMetin}>
-          <Text style={s.satirAd} numberOfLines={1}>
-            {y.ad}
-          </Text>
-          <Text style={s.satirAlt} numberOfLines={1}>
-            {bilinenKategori(y.primary_type)}
-          </Text>
-        </View>
-        {seyahat ? <InceEkle listede={listede} mesgul={mesgulId === placeId} onPress={() => degistir(y)} /> : null}
-      </Pressable>
+      <YerSatiri
+        ad={y.ad}
+        alt={il ? ilYeriAltSatiri(il) : (bilinenKategori(y.primary_type) ?? '')}
+        neden={il?.neden}
+        foto={icerik.foto(placeId)}
+        ekle={seyahat ? { listede: !!listedeki(placeId), mesgul: mesgulId === placeId, onPress: () => degistir(y) } : undefined}
+        onPress={() => setPanelId(placeId)}
+      />
     );
   };
   const panelYeri = panelId ? hafifYeri(panelId) : undefined;
   const panelMekani = panelId ? listedeki(panelId) : undefined;
 
   const mekanSayisi = sehirYerleri.data?.length ?? 0;
+  // #401 KK6: ilin yayında listesi varsa gri satır il listesine gider (D); yoksa bugünkü "N rehber mekânı" satırı.
+  const ilSayisi = onGezilecekYerler ? (ilYerleri?.length ?? 0) : 0;
   // #345 KK4: kapak varsa atfı (sağ altta).
   const sehirAtif = kapakVeAtif([sehir]).atif;
 
@@ -167,7 +173,16 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
           ) : null}
         </View>
         {/* KK3: yalnız seyahatten açıldıysa; ekranın tek turuncu eylemi. */}
-        {seyahat && mekanSayisi > 0 && onRehberMekanlari ? (
+        {seyahat && ilSayisi > 0 && onGezilecekYerler ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t('ilOneri.rehberGiris', { il: ilBulunma(sehir.ad), n: ilSayisi })}, ${t('ilOneri.listeyiGor')}`}
+            onPress={onGezilecekYerler}
+            style={({ pressed }) => [s.griSatir, pressed && { opacity: 0.85 }]}>
+            <Text style={s.griSatirMetin}>{t('ilOneri.rehberGiris', { il: ilBulunma(sehir.ad), n: ilSayisi })}</Text>
+            <Text style={s.griSatirEylem}>{t('ilOneri.listeyiGor')}</Text>
+          </Pressable>
+        ) : seyahat && mekanSayisi > 0 && onRehberMekanlari ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`${t('rehber.mekanSayisi', { n: mekanSayisi })}, ${t('rehber.listeyeEkle')}`} onPress={onRehberMekanlari} style={({ pressed }) => [s.griSatir, pressed && { opacity: 0.85 }]}>
             <Text style={s.griSatirMetin}>{t('rehber.mekanSayisi', { n: mekanSayisi })}</Text>
             <Text style={s.griSatirEylem}>{t('rehber.listeyeEkle')}</Text>
@@ -249,11 +264,6 @@ const s = StyleSheet.create({
   griSatirMetin: { flex: 1, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
   griSatirEylem: { fontFamily: yazi.kalin, fontSize: 15, color: anaV5.adim },
   bolum: { paddingTop: 14, paddingHorizontal: 16 },
-  satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  satirFoto: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden', backgroundColor: anaV5.fotoYok },
-  satirMetin: { flex: 1, minWidth: 0, gap: 1 },
-  satirAd: { fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
-  satirAlt: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
   geziler: { paddingHorizontal: 16, paddingTop: 24, gap: 16 },
   gezilerBaslik: { fontFamily: yazi.ekstra, fontSize: 20, color: renk.metin },
   hata: { fontFamily: yazi.kalin, fontSize: 13, color: renk.uyari, textAlign: 'center' },

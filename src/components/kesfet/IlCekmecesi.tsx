@@ -1,0 +1,53 @@
+// #401 KK6 (Marka kimliği kanvası, `Ekran07cIlOnerileri` C): ilin yayında listesi olan şehirde Yer ekle çekmecesi. Başlık
+// "{il}'de gezilecek yerler" (18/800); Turistik · Yemek · Kafe · ★ Rehberden çipleri yerine il listesinin altı çizili kategori
+// sekmeleri (sihirbaz ve Şehir rehberiyle aynı bileşen); gövde il listesinin ortak gövdesi (`IlYerListesi`), en altta kapalı
+// "Yakındaki diğer yerler · Sonuçlar: Google". Liste yoksa Keşfet'in bugünkü çekmecesi (`OneriCekmecesi`) kalır.
+import type { ComponentProps } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import type { SayfaHali } from '@/components/harita/AltSayfa';
+import { IlYerListesi } from '@/components/ortak/IlYerListesi';
+import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
+import { Ikon } from '@/components/ui/Ikon';
+import { SayfaKaydirmasi, useSayfaKaydirma } from '@/components/ui/sayfaCekme';
+import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
+import type { IlKategori } from '@/features/yonetim/ilOneri';
+import { t } from '@/i18n';
+import { bosluk, renk, yazi } from '@/theme';
+
+/** Üst şerit: tutamak, başlık; katlı halde yalnız başlık (dokununca yarım hal), açıkken altında kategori sekmeleri. */
+export function IlCekmeceSeridi({ hal, onHal, baslik, kategoriler, sekme, onSekme }: { hal: SayfaHali; onHal: (h: SayfaHali) => void; baslik: string; kategoriler: readonly IlKategori[]; sekme: IlSekmesi; onSekme: (k: IlSekmesi) => void }) {
+  const katli = hal === 'katli';
+  return (
+    <View style={s.serit}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t(katli ? 'kesfet.cekmece.ac' : 'kesfet.cekmece.kapat')} onPress={() => onHal(katli ? 'yari' : 'katli')} hitSlop={8} style={s.tutamakDokunma}>
+        <View style={s.tutamak} />
+      </Pressable>
+      <Pressable accessibilityRole="header" disabled={!katli} onPress={() => onHal('yari')} style={s.baslikSatir}>
+        <Text style={s.baslik} numberOfLines={1}>
+          {baslik}
+        </Text>
+        {katli ? <Ikon ad="yukari" boyut={18} renk={renk.metin} kalinlik={2.2} /> : null}
+      </Pressable>
+      {katli ? null : <KategoriSekmeleri kategoriler={kategoriler} secili={sekme} onSec={onSekme} />}
+    </View>
+  );
+}
+
+/** Gövde: il listesi çekmecenin içinde kayar; liste en üstteyken aşağı çekiş çekmeceyi indirir (#164 KK7). */
+export function IlCekmeceGovdesi({ yukseklik, ...p }: { yukseklik: number } & Omit<ComponentProps<typeof IlYerListesi>, 'stil' | 'onScroll' | 'cekmece' | 'ust'>) {
+  const sayfaKaydirma = useSayfaKaydirma();
+  return (
+    <SayfaKaydirmasi>
+      <IlYerListesi {...p} stil={{ height: yukseklik }} onScroll={sayfaKaydirma} cekmece />
+    </SayfaKaydirmasi>
+  );
+}
+
+const s = StyleSheet.create({
+  serit: { paddingBottom: 0 },
+  tutamakDokunma: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 30 },
+  tutamak: { width: 40, height: 5, borderRadius: 3, backgroundColor: renk.ayrac },
+  baslikSatir: { minHeight: 36, paddingHorizontal: bosluk.kenar, paddingBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  baslik: { flex: 1, minWidth: 0, fontFamily: yazi.ekstra, fontSize: 18, color: renk.metin },
+});

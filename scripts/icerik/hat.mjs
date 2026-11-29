@@ -486,11 +486,23 @@ async function rehberleriOku(plan) {
   return rehberler;
 }
 
+/** #401 KK7: şehrin il önerileri dosyası (icerik/iller/<şehir slug>.json); yoksa ya da okunamıyorsa null (ilk 5 denetimi atlanır). */
+async function ilListesiOku(plan) {
+  const slug = plan?.sehir?.slug ?? plan?.sehir?.yeni?.slug;
+  if (typeof slug !== 'string' || !/^[a-z0-9-]{2,60}$/.test(slug)) return null;
+  try {
+    return JSON.parse(await readFile(`icerik/iller/${slug}.json`, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 async function yukle() {
   const plan = await planOku();
   const { yeniden } = istekAl();
   const rehberler = await rehberleriOku(plan);
-  const { hatalar, uyarilar } = planDenetle(plan, { rehberler });
+  const il = await ilListesiOku(plan);
+  const { hatalar, uyarilar } = planDenetle(plan, { rehberler, il });
   if (hatalar.length) {
     duyuru('error', `HATA (${hatalar.length}) · ${plan.gezi.slug}`, hatalar);
     throw new HatHatasi(`plan dosyasında ${hatalar.length} hata; yüklenmedi`);

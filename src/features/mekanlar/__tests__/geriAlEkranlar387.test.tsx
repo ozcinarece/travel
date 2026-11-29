@@ -121,6 +121,9 @@ afterEach(() => {
 });
 
 const SEHIR = { id: 's1', ad: 'Eskişehir', slug: 'eskisehir', kapak_url: null } as never;
+// #401 KK6: şehir rehberinin mekan satırı il listesiyle aynı `YerSatiri` (düğme etiketinde mekan adı); öteki ekranlar `EkleDugmesi`.
+const LISTEDE = new RegExp(`^(${t('ui.ekle.listede')}|${t('ilOneri.listende', { ad: 'Atlıhan' })})$`);
+const EKLE = new RegExp(`^(${t('ui.ekle.ekle')}|${t('ilOneri.ekle', { ad: 'Atlıhan' })})$`);
 const EKRANLAR: [string, () => React.ReactElement][] = [
   ['Hazır gezi', () => <GeziEkrani />],
   ['Yerler', () => <YerlerEkrani />],
@@ -131,22 +134,22 @@ describe.each(EKRANLAR)('#387 %s: ✓ geri alınabilir', (_ad, ekran) => {
   it('✓ → bant → Geri al: silme isteği gitmez, ✓ geri gelir', () => {
     jest.useFakeTimers();
     render(ekran());
-    fireEvent.press(screen.getByLabelText(t('ui.ekle.listede')));
+    fireEvent.press(screen.getByLabelText(LISTEDE));
     const bant = within(screen.getByTestId('geri-al-bandi'));
     expect(bant.getByText('Atlıhan listeden çıktı')).toBeTruthy();
     // Bant açıkken düğme + olur (listede sayılmaz).
-    expect(screen.queryByLabelText(t('ui.ekle.listede'))).toBeNull();
+    expect(screen.queryByLabelText(LISTEDE)).toBeNull();
     fireEvent.press(bant.getByRole('button', { name: t('listem.geriAl') }));
     act(() => jest.advanceTimersByTime(10_000));
     expect(mockSil).not.toHaveBeenCalled();
     expect(screen.queryByTestId('geri-al-bandi')).toBeNull();
-    expect(screen.getByLabelText(t('ui.ekle.listede'))).toBeTruthy();
+    expect(screen.getByLabelText(LISTEDE)).toBeTruthy();
   });
 
   it('✓ → 5 sn → mekan bir kez silinir', () => {
     jest.useFakeTimers();
     render(ekran());
-    fireEvent.press(screen.getByLabelText(t('ui.ekle.listede')));
+    fireEvent.press(screen.getByLabelText(LISTEDE));
     act(() => jest.advanceTimersByTime(4999));
     expect(mockSil).not.toHaveBeenCalled();
     act(() => jest.advanceTimersByTime(1));
@@ -157,14 +160,14 @@ describe.each(EKRANLAR)('#387 %s: ✓ geri alınabilir', (_ad, ekran) => {
   it('KK2: güne atanmış mekanda bant günü söyler', () => {
     mockDuraklar = [{ place_ref: 'm1', day_id: 'g2' }];
     render(ekran());
-    fireEvent.press(screen.getByLabelText(t('ui.ekle.listede')));
+    fireEvent.press(screen.getByLabelText(LISTEDE));
     expect(screen.getByText('Atlıhan 2. günden de çıktı')).toBeTruthy();
   });
 
   it('bant açıkken + basılırsa çıkarma geri alınır; ekleme isteği gitmez', () => {
     render(ekran());
-    fireEvent.press(screen.getByLabelText(t('ui.ekle.listede')));
-    fireEvent.press(screen.getByLabelText(t('ui.ekle.ekle')));
+    fireEvent.press(screen.getByLabelText(LISTEDE));
+    fireEvent.press(screen.getByLabelText(EKLE));
     expect(screen.queryByTestId('geri-al-bandi')).toBeNull();
     expect(mockEkle).not.toHaveBeenCalled();
     expect(mockSil).not.toHaveBeenCalled();
@@ -185,7 +188,7 @@ describe('#387 inceleme', () => {
     jest.useFakeTimers();
     mockSil.mockImplementation((_id, o) => (o as { onError?: () => void } | undefined)?.onError?.());
     render(<SehirRehberi sehir={SEHIR} sehirlerYukleniyor={false} onGeri={() => undefined} seyahat={HEDEF as never} />);
-    fireEvent.press(screen.getByLabelText(t('ui.ekle.listede')));
+    fireEvent.press(screen.getByLabelText(LISTEDE));
     act(() => jest.advanceTimersByTime(5000));
     expect(mockSil).toHaveBeenCalledTimes(1);
     expect(within(screen.getByTestId('geri-al-bandi')).getByText(t('listem.hata'))).toBeTruthy();

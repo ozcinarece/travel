@@ -1,0 +1,275 @@
+// #401 KK6 (`Ekran07cIlOnerileri` C): ilin yayında listesi olan şehirde Yer ekle — çekmece başlığı "{il}'de gezilecek
+// yerler", hızlı çipler ve filtre düğmesi yerine altı çizili kategori sekmeleri, satırlar il listesinden (`sira`), haritadaki
+// öneriler il listesinin seçili sekmesi; açılışta Google şehir listesi istenmez. Liste yoksa ekran bugünkü gibi.
+// Düzen #387 testiyle aynı (kesfetGeriAl387.test.tsx).
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
+import { kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
+import { hafifOnbellek, type HafifYer } from '@/features/yerler/api';
+import { t } from '@/i18n';
+
+import KesfetEkrani from '../../../app/seyahat/[id]/(sekmeler)/kesfet';
+
+jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
+jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
+let mockCevrimdisi = false;
+jest.mock('@/lib/baglanti', () => ({
+  useCevrimdisi: () => mockCevrimdisi,
+  agHatasi: (e: unknown) => (e as { message?: string } | null)?.message === 'TypeError: Network request failed',
+}));
+let mockParametre: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  useLocalSearchParams: () => mockParametre,
+  useGlobalSearchParams: () => ({}),
+  // #536 inceleme 4: gün bağlamı blur'da temizlenir; testte odak olayı yok.
+  useFocusEffect: () => undefined,
+}));
+
+// Harita: pinler dokunulabilir satırlar (kimlik + tür).
+jest.mock('@/components/harita/Harita', () => {
+  const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    Harita: ({ pinler, onPinBas }: { pinler: { id: string; tur: string }[]; onPinBas: (id: string) => void }) => (
+      <View>
+        {pinler.map((p) => (
+          <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
+            <Text>{p.tur}</Text>
+          </Pressable>
+        ))}
+      </View>
+    ),
+  };
+});
+// Mekan paneli: yalnız CTA (ekle / çıkar) ve meşgul hali.
+jest.mock('@/components/mekan/MekanPaneli', () => {
+  const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    MekanPaneli: ({ icinde, mesgul, onCta, onKapat }: { icinde: boolean; mesgul: boolean; onCta: () => void; onKapat: () => void }) => (
+      <>
+        <Pressable testID="panel-cta" onPress={onCta} accessibilityState={{ busy: mesgul }}>
+          <Text>{icinde ? 'cikar' : 'ekle'}</Text>
+        </Pressable>
+        <Pressable testID="panel-kapat" onPress={onKapat}>
+          <Text>kapat</Text>
+        </Pressable>
+      </>
+    ),
+  };
+});
+
+// Arama: öneri listesi ve seçim (places-full) taklit edilir; seçim hatası testte ayarlanır.
+let mockAramaSonuclari: { place_id: string; ana: string; ikincil: string }[] = [];
+let mockSecimHatasi: unknown = null;
+jest.mock('@/features/yerler/api', () => {
+  const gercek = jest.requireActual<typeof import('@/features/yerler/api')>('@/features/yerler/api');
+  return {
+    ...gercek,
+    useOneriler: () => ({ data: mockAramaSonuclari, isFetching: false, isError: false, error: null }),
+    aramaSecimi: async () => {
+      throw mockSecimHatasi ?? new Error('seçim beklenmiyordu');
+    },
+  };
+});
+const ONERI: HafifYer = { place_id: 'ChIJ-oneri-1', ad: 'Eti Arkeoloji Müzesi', lat: 39.78, lng: 30.48, primary_type: 'museum', tz: null, puan: 4.6, puan_sayisi: 900, acik: null, ulke_kodu: 'TR' };
+let mockYakin = { hata: false, sinir: false };
+// Liste kimliği sabit (ekran liste değişince çekmece durumunu sıfırlar).
+const mockYerler = [ONERI];
+const mockArananlar: never[] = [];
+const mockYakinCagri = jest.fn((..._a: unknown[]) => undefined);
+jest.mock('@/features/yerler/kesfetYukleme', () => ({
+  useKesfetOnerileri: (...a: unknown[]) => (mockYakinCagri(...a), {
+    yerler: mockYerler,
+    yukleniyor: false,
+    hata: mockYakin.hata,
+    sinir: mockYakin.sinir,
+    sehirAlani: null,
+    arananlar: mockArananlar,
+    genisAlan: null,
+    alanAraniyor: false,
+    alandaAra: () => undefined,
+  }),
+  kesfetSayaci: { istek: 0, hata: 0 },
+}));
+
+// Supabase: tablolar fikstürden; `places` eklemesi bekletilebilir / hata verebilir; `olaylar` eklemesi kaydedilir.
+const mockTablolar: Record<string, unknown[]> = {};
+const mockEkleme: { hata: unknown; bekle: Promise<void> | null } = { hata: null, bekle: null };
+const mockOlaylar: unknown[] = [];
+const mockSilinen: { tablo: string; id: unknown }[] = [];
+jest.mock('@/lib/supabase', () => {
+  const zincir = (tablo: string): unknown =>
+    new Proxy(
+      {},
+      {
+        get(_h, ad) {
+          if (ad === 'then') return (coz: (v: unknown) => unknown) => Promise.resolve({ data: mockTablolar[tablo] ?? [], error: null }).then(coz);
+          if (ad === 'single' || ad === 'maybeSingle')
+            return () => ({ then: (coz: (v: unknown) => unknown) => Promise.resolve({ data: (mockTablolar[tablo] ?? [])[0] ?? null, error: null }).then(coz) });
+          if (ad === 'delete')
+            return () => ({
+              eq: (_k: string, v: unknown) => {
+                mockSilinen.push({ tablo, id: v });
+                return Promise.resolve({ error: null });
+              },
+            });
+          if (ad === 'insert')
+            return async (satir: unknown) => {
+              if (tablo === 'olaylar') {
+                mockOlaylar.push(satir);
+                return { error: null };
+              }
+              if (mockEkleme.bekle) await mockEkleme.bekle;
+              return { error: mockEkleme.hata };
+            };
+          return () => zincir(tablo);
+        },
+      },
+    );
+  return {
+    supabase: {
+      from: (tablo: string) => zincir(tablo),
+      rpc: async () => ({ data: [], error: null }),
+      functions: { invoke: async () => ({ data: null, error: { message: 'Google isteği beklenmiyordu' } }) },
+      channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
+      removeChannel: () => undefined,
+    },
+  };
+});
+
+function fikstur() {
+  Object.assign(mockTablolar, {
+    trips: [{ id: 't1', name: 'Eskişehir Gezisi', city_label: 'Eskişehir', country_code: 'TR', lat: 39.7767, lng: 30.5206, tz: 'Europe/Istanbul', start_date: null, end_date: null, invite_token: 'd' }],
+    stays: [],
+    places: [{ id: 'm1', trip_id: 't1', place_id: ONERI.place_id, primary_type: 'museum', lat: ONERI.lat, lng: ONERI.lng, default_minutes: 60, added_by: 'ben', created_at: '2026-10-01T00:00:00Z' }],
+    days: [{ id: 'g1', trip_id: 't1', index: 1 }],
+    stops: [{ id: 'd1', trip_id: 't1', day_id: 'g1', place_ref: 'm1', order_key: 'a', skipped: false }],
+    members: [{ trip_id: 't1', user_id: 'ben', guest: false, display_name: 'Ece', role: 'owner', joined_at: '2026-10-01T00:00:00Z' }],
+    profiles: [],
+    sehirler: [],
+  });
+}
+
+// Gerçek ağ isteği yok (açık soket jest'i kapatmaz).
+const eskiFetch = globalThis.fetch;
+const acik: { unmount: () => void; qc: QueryClient }[] = [];
+beforeEach(() => {
+  globalThis.fetch = (async () => {
+    throw new Error('ağ isteği beklenmiyordu');
+  }) as unknown as typeof fetch;
+  hafifOnbellek.temizle();
+  for (const k of Object.keys(mockTablolar)) delete mockTablolar[k];
+  fikstur();
+  mockEkleme.hata = null;
+  mockEkleme.bekle = null;
+  mockOlaylar.length = 0;
+  mockSilinen.length = 0;
+  mockCevrimdisi = false;
+  mockYakin = { hata: false, sinir: false };
+  mockParametre = {};
+  mockAramaSonuclari = [];
+  mockSecimHatasi = null;
+  kesfetDurumunuSifirla();
+});
+afterEach(async () => {
+  while (acik.length) {
+    const r = acik.pop()!;
+    r.unmount();
+    // Yolda kalan (yeniden denenen) sorgular durdurulur; yoksa bitince 24 sa'lik gc zamanlayıcısı jest'i açık tutar.
+    await r.qc.cancelQueries();
+    r.qc.clear();
+  }
+  globalThis.fetch = eskiFetch;
+});
+
+function ciz() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: 0 } } });
+  const sarmal = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={qc}>
+      <SeyahatIdSaglayici id="t1">{children}</SeyahatIdSaglayici>
+    </QueryClientProvider>
+  );
+  const r = render(<KesfetEkrani />, { wrapper: sarmal });
+  acik.push({ unmount: r.unmount, qc });
+  return { ...r, qc };
+}
+
+const il = (sira: number, ad: string, kategori: string, ilce: string, km: number | null, neden: string) => ({
+  id: `il${sira}`,
+  sira,
+  ad,
+  kategori,
+  ilce,
+  merkeze_km: km,
+  neden,
+  place_id: `ChIJ-il-${sira}`,
+  primary_type: null,
+  lat: 39.77 + sira / 1000,
+  lng: 30.52,
+  il_listeleri: { yayinda: true },
+});
+const IL_LISTESI = [
+  il(2, 'Sazova Parkı', 'doga', 'Tepebaşı', 6, 'Göl kıyısında masal şatosu ve geniş çimenler'),
+  il(1, 'Odunpazarı Evleri', 'tarih', 'Odunpazarı', 2, 'Cumbalı ahşap evlerin sokakları'),
+  il(3, 'Çibörekçi', 'yemek', 'Odunpazarı', 1, 'Kırım Tatar çiböreği'),
+];
+
+/** Çekmece ekran yüksekliği ölçülünce çizilir (HaritaEkrani `onLayout`); il listesi gelince (pin) ölçülür. */
+async function olc(pin: string) {
+  await screen.findByTestId(pin);
+  fireEvent(screen.root, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 800 } } });
+}
+
+describe('#401 KK6 Yer ekle il listesiyle', () => {
+  it('il listesi varsa: hızlı çip ve filtre yok, açılışta Google şehir listesi istenmez, çekmece başlığı il listesinin', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    expect(await screen.findByText("Eskişehir'de gezilecek yerler")).toBeTruthy();
+    expect(screen.queryByText(t('kesfet.filtre.turistik'))).toBeNull();
+    expect(screen.queryByLabelText(t('kesfet.filtre.ac'))).toBeNull();
+    expect(mockYakinCagri.mock.calls.at(-1)?.[1]).toBeNull();
+    // Haritadaki öneriler il listesinden (seçili sekme Hepsi).
+    expect(screen.getByTestId('pin-o:ChIJ-il-1')).toBeTruthy();
+    expect(screen.getByTestId('pin-o:ChIJ-il-3')).toBeTruthy();
+    expect(screen.queryByTestId(`pin-o:${ONERI.place_id}`)).toBeNull();
+  });
+
+  it('çekmece açılınca kategori sekmeleri ve sıra `sira`; sekme listeyi ve haritayı süzer', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(await screen.findByText("Eskişehir'de gezilecek yerler"));
+    expect(screen.getAllByRole('tab').map((s) => s.props.accessibilityLabel)).toEqual(['Hepsi', 'Doğa', 'Yemek', 'Tarih']);
+    const adlar = screen.getAllByText(/Odunpazarı Evleri|Sazova Parkı|Çibörekçi/).map((n) => n.props.children);
+    expect(adlar).toEqual(['Odunpazarı Evleri', 'Sazova Parkı', 'Çibörekçi']);
+    expect(screen.getByText('Doğa · Tepebaşı · 6 km')).toBeTruthy();
+    expect(screen.getByText('Cumbalı ahşap evlerin sokakları')).toBeTruthy();
+    expect(screen.getByText(t('ilOneri.yakindaki'))).toBeTruthy();
+    fireEvent.press(screen.getByRole('tab', { name: 'Yemek' }));
+    expect(screen.queryByText('Sazova Parkı')).toBeNull();
+    expect(screen.getByTestId('pin-o:ChIJ-il-3')).toBeTruthy();
+    expect(screen.queryByTestId('pin-o:ChIJ-il-2')).toBeNull();
+  });
+
+  it('+ il satırını listeye ekler (kaynak rehber)', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(await screen.findByText("Eskişehir'de gezilecek yerler"));
+    fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: 'Sazova Parkı' })));
+    await waitFor(() => expect(mockOlaylar).toEqual([expect.objectContaining({ meta: expect.objectContaining({ place_id: 'ChIJ-il-2', kaynak: 'rehber' }) })]));
+  });
+
+  it('il listesi yoksa bugünkü ekran: hızlı çipler ve Google şehir listesi', async () => {
+    ciz();
+    expect(await screen.findByText(t('kesfet.filtre.turistik'))).toBeTruthy();
+    expect(screen.queryByText("Eskişehir'de gezilecek yerler")).toBeNull();
+    await waitFor(() => expect(mockYakinCagri.mock.calls.at(-1)?.[1]).not.toBeNull());
+  });
+});

@@ -191,12 +191,43 @@ export function rehberDenetle(md) {
   return { hatalar, uyarilar };
 }
 
+/** #401 KK7: gezinin il listesinin kaç ilk yerine bakılır. */
+export const IL_ILK = 5;
+
+/**
+ * #401 KK7: bir gezinin durakları il listesinin (`icerik/iller/<il>.json`) ilk 5'inden (`sira` 1–5) hiçbirini içermiyorsa
+ * UYARI; gerekçe `notlar.il_ilk5`'te istenir (doluysa uyarı yok). Eşleşme `place_id` ya da `osm` ile. İl dosyası yoksa ya da
+ * okunamıyorsa denetim yok. İletide yer adı yazılmaz (loglar herkese açık).
+ */
+export function ilIlk5Denetle(plan, il) {
+  const liste = Array.isArray(il?.oneriler) ? il.oneriler : [];
+  const ilk = liste
+    .filter((o) => o && Number.isInteger(o.sira))
+    .sort((a, b) => a.sira - b.sira)
+    .slice(0, IL_ILK);
+  if (ilk.length === 0) return [];
+  const gerekce = plan?.notlar?.il_ilk5;
+  if (typeof gerekce === 'string' && gerekce.trim()) return [];
+  const idler = new Set();
+  const osmler = new Set();
+  for (const gun of Array.isArray(plan?.gunler) ? plan.gunler : []) {
+    for (const d of Array.isArray(gun?.duraklar) ? gun.duraklar : []) {
+      if (d?.place_id) idler.add(d.place_id);
+      if (d?.osm) osmler.add(d.osm);
+    }
+  }
+  const varMi = ilk.some((o) => (o.place_id && idler.has(o.place_id)) || (o.osm && osmler.has(o.osm)));
+  if (varMi) return [];
+  return [`il listesi (${il.slug ?? '?'}): duraklar ilk ${IL_ILK} yerden hiçbirini içermiyor; gerekçeyi notlar.il_ilk5'e yaz`];
+}
+
 /**
  * Plan dosyasının durağan denetimi (Google verisi gerekmeden).
  * `bilinenIdler`: araştırmada bulunan place_id'ler (yazıda durak dışı mekan anılırsa); `plan.ek_mekanlar` da sayılır.
  * `rehberler`: durak.rehber → mekan rehberi metni (icerik/yerler/<şehir>/<rehber>.md; hat okur).
+ * `il`: şehrin il önerileri dosyası (icerik/iller/<şehir slug>.json; hat okur, yoksa null) — #401 KK7 ilk 5 uyarısı.
  */
-export function planDenetle(plan, { bilinenIdler = [], rehberler = new Map() } = {}) {
+export function planDenetle(plan, { bilinenIdler = [], rehberler = new Map(), il = null } = {}) {
   const hatalar = [];
   const uyarilar = [];
   if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return { hatalar: ['plan bir JSON nesnesi olmalı'], uyarilar };
@@ -299,6 +330,7 @@ export function planDenetle(plan, { bilinenIdler = [], rehberler = new Map() } =
   const kucuk = md.toLocaleLowerCase('tr');
   for (const k of KLISELER) if (kucuk.includes(k)) uyarilar.push(`yazi_md: klişe "${k}"`);
   if (/\d\.\d+\s?(sa|km)\b/.test(md)) uyarilar.push('yazi_md: ondalıkta virgül kullan (1,5 sa)');
+  uyarilar.push(...ilIlk5Denetle(plan, il));
 
   return { hatalar, uyarilar };
 }

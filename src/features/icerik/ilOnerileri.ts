@@ -1,5 +1,5 @@
 // #401 KK5–KK8 (Marka kimliği kanvası, `Ekran07cIlOnerileri`): uygulamada il önerileri. Yayındaki il listesi sihirbazın
-// "Neleri görmek istersin?" adımını doldurur: sıra her zaman `sira`, üstte yalnız dolu kategorilerin altı çizili sekmeleri,
+// "Neleri görmek istersin?" adımını, Yer ekle çekmecesini ve Şehir rehberi › Gezilecek yerler sayfasını (KK6) doldurur: sıra her zaman `sira`, üstte yalnız dolu kategorilerin altı çizili sekmeleri,
 // Google yakın araması yalnız listenin altındaki "Yakındaki diğer yerler" açılınca (kapalıyken 0 istek).
 // Saf kurallar üstte (testli), veri kancaları altta. PRD §7: tablodan yalnız place_id, primary_type ve konum gelir; ad ve
 // `neden` Rehber'in ya da Ece'nin metni.
@@ -11,6 +11,7 @@ import { birKezDene, hafifOnbellek, oneriSirala, type HafifYer, type OneriCipi }
 import { SUZGEC_SIRASI, type IlKategori } from '@/features/yonetim/ilOneri';
 import { slugUret } from '@/features/yonetim/gezi';
 import { t } from '@/i18n';
+import { bulunmaEkli } from '@/lib/ek';
 import { kategoriEtiketi, varsayilanDakika } from '@/lib/kategori';
 import { konaklamaMi } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
@@ -73,6 +74,28 @@ export function eklenebilir(y: IlYeri): y is IlYeri & { place_id: string; lat: n
 export function ilYeriMekani(y: IlYeri, foto: string | null | undefined): OnerilenMekan | null {
   if (!eklenebilir(y)) return null;
   return { place_id: y.place_id, ad: y.ad, primary_type: y.primary_type, lat: y.lat, lng: y.lng, puan: null, puan_sayisi: null, foto_uri: foto ?? null, neden: 'rehber', dakika: varsayilanDakika(y.primary_type) };
+}
+
+/**
+ * #401 KK6: il satırı ya da Google satırı (sihirbaz kaydı) → Keşfet'in hafif yeri (listeye ekleme ve panel başlığı). Puan
+ * yalnız Google satırında vardır; ad ve puan yalnız bellekte (PRD §7).
+ */
+export function mekanHafifi(m: OnerilenMekan): HafifYer {
+  return { place_id: m.place_id, ad: m.ad, lat: m.lat, lng: m.lng, primary_type: m.primary_type, tz: null, puan: m.puan, puan_sayisi: m.puan_sayisi, acik: null, ulke_kodu: null, foto_uri: m.foto_uri };
+}
+
+/** #401 KK6 (`Ekran07cIlOnerileri` C): Yer ekle haritasında il listesinin seçili sekmesi — yalnız eklenebilir (kimlikli, konumlu) yerler. */
+export function ilHaritaYerleri(liste: readonly IlYeri[], sekme: IlSekmesi): HafifYer[] {
+  return sekmeyeGore(liste, sekme).flatMap((y) => {
+    const m = ilYeriMekani(y, null);
+    return m ? [mekanHafifi(m)] : [];
+  });
+}
+
+/** #401 KK6: il adı bulunma ekiyle ("Bolu'da"); ek bulunamazsa adın kendisi. */
+export function ilBulunma(ad: string): string {
+  const temiz = ad.split(',')[0].trim();
+  return bulunmaEkli(temiz) ?? temiz;
 }
 
 /** "Yakındaki diğer yerler": sekmenin Google yakın arama kümesi (Edge Function CIP_TIPLERI anahtarı). */
