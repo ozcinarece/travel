@@ -1,6 +1,7 @@
 // #683 KK2: damgası olmayan ya da 30 günü geçmiş kaynakta "Tekrar kur" koordinatı now() ile tazelemez; şehir Google kimliğinden
-// yeniden seçilir. KK3(2) (karar C, sunucu tetikleyicisi yok): damga vermeden yazılmış bir kopyadan kurulan yeni seyahat, kaynağın
-// koordinatını now() damgasıyla yazmaz. Maliyet: en çok 1 `hafifYerler` çağrısı. Supabase ve Places sahte.
+// yeniden seçilir. KK3(2) (karar C, sunucu tetikleyicisi yok): istemci, damgasız kaynağın koordinatını yeni seyahate taşımaz.
+// DB'de sütun NOT NULL; damgasız insert now() alır. Elle yazılan eski koordinat açığı karar C ile kayıtlı (#683); bu testler
+// yalnız istemcinin savunma dalını doğrular, açığı kapatmaz. Maliyet: en çok 1 `hafifYerler` çağrısı. Supabase ve Places sahte.
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
@@ -87,10 +88,25 @@ describe('#683 KK2: damgasız ya da eski damgalı kaynak', () => {
     unmount();
     qc.clear();
   });
+
+  it('aynı kaynaktan Tekrar kur yeniden açılınca ikinci hafifYerler çağrısı yok (staleTime: Infinity)', async () => {
+    const { qc, Sarici } = sarici();
+    const ilk = renderHook(() => useTekrarKaynagi('kaynak'), { wrapper: Sarici });
+    await waitFor(() => expect(ilk.result.current.data).toBeDefined());
+    ilk.unmount();
+    const ikinci = renderHook(() => useTekrarKaynagi('kaynak'), { wrapper: Sarici });
+    await waitFor(() => expect(ikinci.result.current.data).toBeDefined());
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(ikinci.result.current.isFetching).toBe(false);
+    expect(mockHafif).toHaveBeenCalledTimes(1);
+    ikinci.unmount();
+    qc.clear();
+  });
 });
 
-describe('#683 KK3(2): damga vermeden yazılan kopya (istemci, karar C)', () => {
-  it('damgasız kopyadan Tekrar kur: yeni seyahat kaynağın koordinatını now() damgasıyla yazmaz, Google koordinatı yazılır', async () => {
+// DB'de sütun NOT NULL; damgasız insert now() alır. Elle yazılan eski koordinat açığı karar C ile kayıtlı (#683).
+describe('#683 KK3(2): damga vermeden yazılan kopya, istemci savunması (karar C; DB açığı kayıtlı)', () => {
+  it('damgasız kaynak satırı (canlıda NOT NULL, savunma): istemci kaynağın koordinatını taşımaz, Google koordinatı yazılır', async () => {
     const once = Date.now();
     const yazilan = await tekrarKur();
     expect(mockHafif).toHaveBeenCalledTimes(1);

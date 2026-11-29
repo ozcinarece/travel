@@ -58,7 +58,8 @@ type TekrarSatiri = {
  * kaynağın şehir damgasını taşır (yeni seyahat `sehirKonumu()` ile bu damgayla yazılır, now() ile değil). Damga 30 günü geçtiyse
  * (gece temizliği henüz boşaltmadıysa) merkez boşalmış sayılır: yeni seyahat null merkezle doğmaz, şehir yeniden seçilir.
  * #683 KK2: damgası olmayan kaynakta da (yaşı bilinmiyor) null; damga now() sayılıp koordinat tazelenmez, şehir yeniden seçilir
- * (en çok 1 `hafifYerler`). Karar C: kural yalnız istemcide (sunucu tetikleyicisi yok).
+ * (en çok 1 `hafifYerler`). Karar C: kural yalnız istemcide (sunucu tetikleyicisi yok). DB'de sütun NOT NULL; damgasız insert
+ * now() alır, bu yüzden null dalı canlıda savunma amaçlıdır. Elle yazılan eski koordinat açığı karar C ile kayıtlı (#683).
  */
 export function tekrarSehri(d: TekrarSatiri, simdi: Date = new Date()): SehirSecimi | null {
   if (typeof d.lat !== 'number' || typeof d.lng !== 'number') return null;
@@ -74,6 +75,8 @@ export function useTekrarKaynagi(id: string | undefined) {
   return useQuery({
     queryKey: ['sihirbaz', 'tekrar', id],
     enabled: hesapli && !!id,
+    // #683: aynı kaynaktan Tekrar kur yeniden açıldığında yeni bir `hafifYerler` çağrısı gitmesin.
+    staleTime: Infinity,
     // #318 inceleme 4: `sehirSecimi` Google'a (Pro Details) gidebilir; hata anında en çok bir yeniden deneme.
     retry: birKezDene,
     queryFn: async () => {
