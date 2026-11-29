@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { KonumIzniUyarisi } from '@/components/gezi/KonumIzniSatiri';
 import { BolumBasligi, BugunBosV7, TuruncuDugme, type BosGunYeri } from '@/components/gezi/SeyahatV7';
 import { Harita } from '@/components/harita/Harita';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
@@ -179,6 +180,8 @@ export function PlanGunDetayi(p: {
   aksam: { yerler: BosGunYeri[]; eklenenler: Set<string>; onEkle: (id: string) => void; pasif?: boolean; onTumu: () => void } | null;
   onDurakEkle: () => void;
   uyari: string | null;
+  /** #242 KK4 (kanvas 23d-C): bugünde konum izni reddedildiyse uyarı satırı ve "Ayarları aç"; değilse null. */
+  onKonumAyarlari?: (() => void) | null;
 }) {
   const ust = useSafeAreaInsets().top;
   return (
@@ -202,6 +205,11 @@ export function PlanGunDetayi(p: {
         {p.harita}
         <View style={s.gunGovde}>
           {p.ozet ? <Text style={s.ozet}>{p.ozet}</Text> : null}
+          {p.onKonumAyarlari ? (
+            <View style={s.konumUyari}>
+              <KonumIzniUyarisi onAyarlar={p.onKonumAyarlari} />
+            </View>
+          ) : null}
           {p.uyari ? <Text style={s.uyari}>{p.uyari}</Text> : null}
           {p.otel ? (
             <Pressable accessibilityRole="button" onPress={p.otel.onPress} style={({ pressed }) => [s.otel, pressed && { opacity: 0.8 }]}>
@@ -309,6 +317,8 @@ const s = StyleSheet.create({
   gunBaslik: { flexShrink: 1, fontFamily: yazi.ekstra, fontSize: 20, color: renk.metin },
   duzenle: { fontFamily: yazi.kalin, fontSize: 15, color: renk.ana },
   gunGovde: { paddingTop: 10, paddingHorizontal: 16 },
+  /** #242 (23d-C): uyarı ile alttaki satırlar arası 10. */
+  konumUyari: { marginBottom: 10 },
   ozet: { fontFamily: yazi.normal, fontSize: 14, color: anaV5.ikincil, paddingBottom: 4 },
   otel: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 44 },
   saat: { width: 44, fontFamily: yazi.kalin, fontSize: 14, color: anaV5.ikincil, fontVariant: ['tabular-nums'] },

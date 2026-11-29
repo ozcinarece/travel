@@ -698,7 +698,7 @@
     "listedenSilMetin": "{ad} listeden ve tüm günlerden silinecek.",
     "gezidenEklendi": "{durak} durak eklendi · {mekan} mekan listende",
     "gezidenEklendiListe": "{mekan} mekan listene eklendi",
-    "konumIzni": "Konum izni verilmedi; canlı ilerleme kapalı.",
+    "konumIzni": "Konum izni kapalı. Vardığın duraklar kendiliğinden işaretlenmiyor.",
     "diger": "Diğer",
     "haritadaGor": "Haritada gör",
     "paneliAc": "Çizelgeyi aç",
@@ -1208,6 +1208,12 @@
     "gerideyiz": "{dk} dk gerideyiz",
     "saatleriKaydir": "Saatleri kaydır",
     "plandaVarirsin": "Planda {plan} · şimdi {simdi} varırsın"
+  },
+  "konumIzni": {
+    "sorulmadi": "Durağa vardığında Buradasın ve mekan rehberi kendiliğinden açılır",
+    "izinVer": "Konuma izin ver",
+    "kapali": "Konum izni kapalı. Durağa vardığını göremiyoruz.",
+    "ayarlariAc": "Ayarları aç"
   },
   "geziSayfasi": {
     "cevrimdisi": {
