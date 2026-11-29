@@ -26,6 +26,9 @@ import {
   eslemeKareleri,
   eslemeYaricapi,
   yemekMi,
+  GELISLER,
+  aracDk,
+  gelisYazimHatasi,
 } from '../dogrula.mjs';
 import { anahtarCifti, coz, sifrele } from '../sifre.mjs';
 import { VARSAYILAN_DAKIKA as UYGULAMA_DAKIKA } from '../../../src/lib/kategori';
@@ -275,6 +278,75 @@ describe('gunleriDenetle', () => {
         'g1.d4: süre 400 dk, varsayılan 45; sure_gerekcesi yaz',
       ]),
     );
+  });
+});
+
+describe('#311 gelis (bacak modu)', () => {
+  // Kafe Sazova'ya taşınır: Odunpazarı'ndan ~6 km, yürüyerek ~100 dk.
+  const uzakPlan = (gelis) => {
+    const p = ornekPlan();
+    p.gunler[0].duraklar[4] = { ...p.gunler[0].duraklar[4], place_id: ID.sazova, ...(gelis === undefined ? {} : { gelis }) };
+    return p;
+  };
+
+  it('KK1: "yuru" ve "arac" geçerli; alan yoksa ya da null ise sorun yok', () => {
+    expect(GELISLER).toEqual(['yuru', 'arac']);
+    for (const g of [undefined, null, 'yuru', 'arac']) {
+      const p = ornekPlan();
+      if (g !== undefined) p.gunler[0].duraklar[1].gelis = g;
+      const { hatalar, uyarilar } = planDenetle(p, { rehberler: REHBERLER });
+      expect(hatalar.filter((h) => h.includes('gelis'))).toEqual([]);
+      expect(uyarilar.filter((u) => u.includes('gelis'))).toEqual([]);
+    }
+  });
+
+  it('KK1: başka değer HATA; ilk durakta gelis UYARI', () => {
+    const p = ornekPlan();
+    p.gunler[0].duraklar[1].gelis = 'taksi';
+    p.gunler[0].duraklar[2].gelis = true;
+    p.gunler[0].duraklar[0].gelis = 'arac';
+    const { hatalar, uyarilar } = planDenetle(p, { rehberler: REHBERLER });
+    expect(hatalar).toEqual(expect.arrayContaining(['g1.d2: gelis "yuru" ya da "arac" olmalı', 'g1.d3: gelis "yuru" ya da "arac" olmalı']));
+    expect(uyarilar).toContain('g1.d1: günün ilk durağında gelis yok sayılır (önceki durak yok)');
+  });
+
+  it('KK1: yükleme verisine yalnız geçerli gelis girer', () => {
+    const p = ornekPlan();
+    p.gunler[0].duraklar[1].gelis = 'arac';
+    p.gunler[0].duraklar[2].gelis = 'yuru';
+    p.gunler[0].duraklar[3].gelis = null;
+    const d = yuklemeVerisi(p, detaylar()).gunler[0].duraklar;
+    expect(d.map((x) => x.gelis)).toEqual([undefined, 'arac', 'yuru', undefined, undefined]);
+    expect(d[3]).not.toHaveProperty('gelis');
+  });
+
+  it('KK4: uzun yürüme uyarısı "arac" bacağında çıkmaz; "yuru" ve boş bacakta çıkar', () => {
+    const uzun = (g) => gunleriDenetle(uzakPlan(g), detaylar()).uyarilar.filter((u) => u.startsWith('g1.d5: önceki duraktan tahmini yürüme'));
+    expect(uzun(undefined)).toHaveLength(1);
+    expect(uzun('yuru')).toHaveLength(1);
+    expect(uzun('arac')).toEqual([]);
+  });
+
+  it('A2: eski yükleme fonksiyonu gelis\'i yutarsa HATA; plan gelis içermiyorsa denetim yok', () => {
+    const p = ornekPlan();
+    p.gunler[0].duraklar[1].gelis = 'arac';
+    p.gunler[0].duraklar[2].gelis = 'yuru';
+    const v = yuklemeVerisi(p, detaylar());
+    expect(gelisYazimHatasi(v, { slug: 'x' })).toMatch(/^gelis yazılmadı: plan 2 durakta .*migration 20261224100000_gezi_durak_gelis uygulanmamış/);
+    expect(gelisYazimHatasi(v, { gelis_yazilan: 1 })).toBe('gelis eksik yazıldı: plan 2, yazılan 1');
+    expect(gelisYazimHatasi(v, { gelis_yazilan: 2 })).toBeNull();
+    expect(gelisYazimHatasi(yuklemeVerisi(ornekPlan(), detaylar()), { slug: 'x' })).toBeNull();
+  });
+
+  it('KK4: araç bacağı yürümeye sayılmaz; süre araç tahminiyle gün toplamına girer', () => {
+    const yuru = gunleriDenetle(uzakPlan(undefined), detaylar()).gunler[0];
+    const arac = gunleriDenetle(uzakPlan('arac'), detaylar()).gunler[0];
+    const a = aracDk(detaylar().get(ID.ogle), detaylar().get(ID.sazova));
+    expect(arac.arac).toBe(a);
+    expect(arac.yurume).toBeLessThan(yuru.yurume);
+    expect(yuru.arac).toBe(0);
+    expect(a).toBeGreaterThan(3);
+    expect(a).toBeLessThan(yurumeDk(detaylar().get(ID.ogle), detaylar().get(ID.sazova)));
   });
 });
 

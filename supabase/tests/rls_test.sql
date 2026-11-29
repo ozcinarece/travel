@@ -1824,6 +1824,22 @@ select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_
 select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.icerik_ornek('hat-osm-bozuk'), '{gunler,0,duraklar,0,osm_id}', '123'))$$, '22023');
 do $$ begin assert not exists (select 1 from public.geziler where slug = 'hat-osm-bozuk'), 'KK2: bozuk osm_id iz bırakmaz'; end $$;
 
+-- #311 KK1: durağın `gelis`'i ("yuru" | "arac") yazılır; yoksa ya da null ise boş; başka değer reddedilir, iz bırakmaz.
+do $$
+declare g uuid; r jsonb;
+begin
+  r := public.icerik_gezi_taslak_yukle(jsonb_set(jsonb_set(jsonb_set(pg_temp.icerik_ornek('hat-gelis'),
+    '{gunler,0,duraklar,1,gelis}', '"arac"'), '{gunler,1,duraklar,1,gelis}', '"yuru"'), '{gunler,1,duraklar,0,gelis}', 'null'));
+  assert (r ->> 'gelis_yazilan')::int = 2, format('A2: gelis_yazilan döner: %s', r);
+  g := (select id from public.geziler where slug = 'hat-gelis');
+  assert (select array_agg(coalesce(d.gelis, '-') order by gg.sira, d.sira) from public.gezi_duraklari d join public.gezi_gunleri gg on gg.id = d.gezi_gun_id where gg.gezi_id = g)
+    = '{-,arac,-,yuru}', 'KK1: gelis yazılır';
+end $$;
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.icerik_ornek('hat-gelis-bozuk'), '{gunler,0,duraklar,1,gelis}', '"taksi"'))$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.icerik_ornek('hat-gelis-bozuk'), '{gunler,0,duraklar,1,gelis}', 'true'))$$, '22023');
+select pg_temp.hata_bekle($$insert into public.gezi_duraklari (gezi_gun_id, sira, ad, lat, lng, gelis) select id, 99, 'x', 39.7, 30.5, 'otobus' from public.gezi_gunleri limit 1$$, '23514');
+do $$ begin assert not exists (select 1 from public.geziler where slug = 'hat-gelis-bozuk'), 'KK1: bozuk gelis iz bırakmaz'; end $$;
+
 -- p_yeniden: taslağı yeniden yazar (kimlik, kapak ve sıra kalır; yayın tarihi sıfırlanır).
 update public.geziler set kapak_url = 'https://ornek/kapak.webp', sira = 7, yayin_at = now() + interval '3 days' where slug = 'hat-eskisehir';
 do $$

@@ -141,7 +141,7 @@ Google'dan taze alınır. Mekan rehberleri ayrı dosyalarda: `icerik/yerler/<şe
       "duraklar": [
         {
           "place_id": "ChIJ…", "osm": "way/123456", "ad": "…", "sure_dk": 75, "sure_gerekcesi": "varsayılan 90; koleksiyon küçük",
-          "kapali_gunler": ["pazartesi"], "rehber": "mardin-muzesi", "amaclar": ["kultur_tarih"]
+          "kapali_gunler": ["pazartesi"], "rehber": "mardin-muzesi", "amaclar": ["kultur_tarih"], "gelis": "arac"
         }
       ]
     }
@@ -167,6 +167,10 @@ Google'dan taze alınır. Mekan rehberleri ayrı dosyalarda: `icerik/yerler/<şe
   `kultur_tarih` Kültür ve tarih · `lezzet` Lezzet · `doga` Doğa · `yavas` Yavaş ve keyifli · `gece` Gece hayatı ·
   `cocuklu` Çocuklu. Gezininki `geziler.amaclar`'a yazılır (yeniden yüklemede plan kaynaktır). Durağınki `yerler.amaclar`'a
   yazılır: rehberle aynı kural, yalnız taslak ve amaçları boş yer satırına; yer satırı yoksa açılmaz. Atlananlar raporda.
+- `gelis` (isteğe bağlı; durakta, #311): önceki duraktan bu durağa gidiş şekli, `"yuru"` ya da `"arac"`. Boşsa uygulama
+  bugünkü kuralla seçer (yürüyüş 40 dk'yı aşarsa araç). `"arac"` bacağı haritada araç çizgisiyle çizilir, rota gelmezse
+  süresi araç hızıyla tahmin edilir; doğrulayıcının uzun yürüme uyarısı çıkmaz. Günün ilk durağında yok sayılır (UYARI).
+  `gezi_duraklari.gelis`'e yazılır.
 - `ek_mekanlar` (isteğe bağlı): yazıda anılan ama durak olmayan mekanlar (araştırmadan). Yüklemede bunların da kapalı
   olup olmadığına bakılır; veritabanına durak olarak girmez.
 - `kapak` (isteğe bağlı; gezide, `sehir`'de ve durakta, #345): `{"commons": "File:Koza Han.jpg"}`. `yukle` lisansı
@@ -187,8 +191,8 @@ HATA yüklemeyi durdurur, UYARI rapora girer. İletilerde durak adı yazılmaz; 
 | HATA | UYARI |
 |---|---|
 | başlık ≤ 50, özet ≤ 70, gün başlığı ≤ 30, durak adı ≤ 120 | günde 4'ten az ya da 7'den çok durak |
-| slug `^[a-z0-9-]{2,80}$`, place_id `^[A-Za-z0-9_-]{10,255}$` | gün toplamı (durak + tahmini yürüme) 8 saati aşıyor |
-| 1–30 gün, her günde en az 1 durak, `sure_dk` 15–480 tam sayı | ardışık iki durak arası tahmini yürüme > 25 dk |
+| slug `^[a-z0-9-]{2,80}$`, place_id `^[A-Za-z0-9_-]{10,255}$` | gün toplamı (durak + tahmini yürüme + araç) 8 saati aşıyor |
+| 1–30 gün, her günde en az 1 durak, `sure_dk` 15–480 tam sayı | ardışık iki durak arası tahmini yürüme > 25 dk (`gelis: "arac"` bacağında yok) |
 | `yayin` / `yayin_at` alanı | 12:00–14:00 arasına yemek durağı düşmüyor |
 | Google alanı (koordinat, puan, adres, saat, yorum) | durak `kapali_gunler`'e göre kapalı güne düşüyor |
 | `#`, `###`, tablo, numaralı ya da iç içe liste, `* `/`+ ` madde | varsayılandan sapan süre için `sure_gerekcesi` yok |
@@ -197,6 +201,7 @@ HATA yüklemeyi durdurur, UYARI rapora girer. İletilerde durak adı yazılmaz; 
 | köşeli parantezli not (`[doğrula]`, kaynak notu), TODO | klişe ("muhteşem", "eşsiz" …); ondalıkta nokta |
 | yazıdaki `mekan:id` / `::mekan[id]` ne durakta ne `ek_mekanlar`'da | aynı mekan iki durakta |
 | `kapali_gunler` yok ya da gün adı değil | durağın mekan rehberi yok |
+| `gelis` `"yuru"` ya da `"arac"` değil (#311) | günün ilk durağında `gelis` |
 | `osm` biçimi geçersiz; yüklemede OSM nesnesi yok ya da Google konumundan > 150 m (#205) | durağın OSM adayı (`osm`) yok |
 | `amaclar` dizi değil, listede olmayan değer ya da tekrar (#300) | |
 | rehber dosyası yok; rehberde tek `>` İPUCU değil, `::mekan` kartı, yukarıdaki sözdizimi hataları | rehber 150–300 kelime dışı; fiyat ya da saat geçiyor; klişe |

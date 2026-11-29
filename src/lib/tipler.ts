@@ -194,7 +194,11 @@ export type GeziDuragi = { id: string; gezi_gun_id: string; sira: number; place_
   lng: number | null;
   /** #205 KK7: koordinat Google'dan geldiyse alınma anı (osm/elle durakta null); "Seyahatime al" places'a taşır. */
   google_fetched_at?: string | null;
+  /** #311 KK1: önceki duraktan bu durağa gidiş şekli (plan dosyasından); null = 40 dk kuralı. */
+  gelis?: GeziGelis | null;
 };
+/** #311: hazır gezide bacak modu içerikten — yürüyerek ya da araçla. */
+export type GeziGelis = 'yuru' | 'arac';
 export type GeziGunu = { id: string; gezi_id: string; sira: number; baslik: string | null; gezi_duraklari: GeziDuragi[] };
 export type GeziDetay = Gezi & { gezi_gunleri: GeziGunu[] };
 export type KaydedilenTuru = 'gezi' | 'yer';
