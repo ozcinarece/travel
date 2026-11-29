@@ -1071,6 +1071,7 @@
     "yolBilinmiyor": "Yol süresi bilinmiyor",
     "yuruyus": "{n} dk yürüyüş",
     "arac": "{n} dk araçla",
+    "tahmini": "~{n}",
     "zatenListende": "{n} zaten listende",
     "gunSecin": "Bir gün seç",
     "yeniDuragiAl": "{n} yeni durağı al · {gunler}",

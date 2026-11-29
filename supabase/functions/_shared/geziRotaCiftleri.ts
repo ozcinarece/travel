@@ -46,3 +46,43 @@ export function geziRotaCiftleri(duraklar: GeziDuraklari[]): { konumlu: KonumluD
   }
   return { konumlu, ciftler };
 }
+
+/**
+ * #709 KK2: `gezi-rota`'nın okuduğu durak sütunları, açık liste (`*` değil). Böylece ileride `gezi_duraklari`'na eklenen bir sütun
+ * kendiliğinden sorguya girmez. `gelis` adıyla isteniyor: bu fonksiyon yalnız `supabase-migrate`'in migration adımından SONRA
+ * dağıtılır, yani sütun canlıda olmadan bu sürüm çalışmaz.
+ */
+export const GEZI_ROTA_DURAK_SUTUNLARI = 'id, sira, lat, lng, gelis';
+
+type Yol = { seconds: number; meters: number; polyline: string };
+export type RotaSatiriAlanlari = {
+  mod: 'WALK' | 'DRIVE';
+  polyline: string;
+  saniye: number;
+  metre: number;
+  arac_saniye: number | null;
+  arac_metre: number | null;
+  arac_polyline: string | null;
+};
+
+/**
+ * #709 KK3: bir bacağın önbellek satırı alanları. Yürüyüş yolu varsa yürüyüş alanları ondan, araç yolu (DRIVE'da) ayrı alanlarda.
+ * Yürüyüş yolu Google'da çıkmamış ama bacak DRIVE ise ve araç yolu geldiyse satır yine yazılır: tabloda yürüyüş alanları zorunlu
+ * (not null), bu yüzden araç yolunun değerleri oraya da konur. İstemci DRIVE satırında süreyi `arac_saniye`'den okur; `gelis:
+ * "yuru"` olursa satır modla çelişir ve gün yeniden hesaplanır, yani bu değerler yürüyüş diye gösterilmez. İkisi de yoksa null
+ * (satır yazılmaz; istemci araç kestirimine düşer).
+ */
+export function rotaSatiriAlanlari(mod: 'WALK' | 'DRIVE', yuruyus: Yol | null | undefined, arac: Yol | null | undefined): RotaSatiriAlanlari | null {
+  const a = mod === 'DRIVE' && arac ? arac : null;
+  const w = yuruyus ?? a;
+  if (!w) return null;
+  return {
+    mod,
+    polyline: w.polyline,
+    saniye: w.seconds,
+    metre: w.meters,
+    arac_saniye: a?.seconds ?? null,
+    arac_metre: a?.meters ?? null,
+    arac_polyline: a?.polyline ?? null,
+  };
+}

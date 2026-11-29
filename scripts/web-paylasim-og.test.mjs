@@ -246,6 +246,27 @@ test('worker: insan ziyaretçide RPC yok, kopya sayfa olduğu gibi (genel etiket
   });
 });
 
+test('#709 KK4: her cevapta Vary: User-Agent; biçim dışı tokenda HEAD bot cevabı değil, statik kopyanın başlıkları', async () => {
+  const w = await worker();
+  await supabaseIle(OZET, async (cagrilar) => {
+    const insan = await iste(w, '/r/g/' + TOKEN, INSAN, sahteAssets());
+    assert.match(insan.headers.get('vary') || '', /User-Agent/);
+    assert.notEqual(insan.headers.get('cache-control'), 'private, no-store');
+    const bot = await iste(w, '/r/g/' + TOKEN, WHATSAPP, sahteAssets());
+    assert.match(bot.headers.get('vary') || '', /User-Agent/);
+    assert.match(await bot.text(), /og:title/);
+    const rpc = cagrilar.length;
+    for (const yol of ['/r/g/kisa', '/r/g/' + TOKEN]) {
+      const bas = await iste(w, yol, WHATSAPP, sahteAssets(), { method: 'HEAD' });
+      assert.equal(bas.status, 200, yol);
+      assert.equal(await bas.text(), '', yol);
+      assert.match(bas.headers.get('vary') || '', /User-Agent/, yol);
+      assert.notEqual(bas.headers.get('cache-control'), 'private, no-store', yol);
+    }
+    assert.equal(cagrilar.length, rpc);
+  });
+});
+
 test('worker: kapalı/bilinmeyen link, Supabase hatası ya da zaman aşımı → genel etiketler (sayfa yine açılır)', async () => {
   const w = await worker();
   const durumlar = [
