@@ -536,9 +536,10 @@ function Kesfet({
     setHata(null);
     // #387: bant açıkken aynı mekan yeniden eklenirse çıkarma geri alınır (silinmemişti).
     if (geriAlinabilir.bekleyen?.placeId === y.place_id) return geriAlinabilir.geriAl();
-    // #598 değişiklik 2: liste eklemesi bittiyse sonraki hata "Güne eklenemedi. Tekrar dene." — yer listede ✓ kalır, ✓ atamayı
-    // tekrar dener (`listedekiniGuneAta`).
+    // #598 değişiklik 2 → #539 KK2: liste eklemesi bittiyse sonraki hata "{ad} listeye eklendi, güne eklenemedi." (yer önceden
+    // listedeyse "Güne eklenemedi.") — yer listede ✓ kalır, ✓ atamayı tekrar dener (`listedekiniGuneAta`).
     let listede = false;
+    let yeni = false;
     try {
       const h = await hedefGunuBul(biten.current);
       const eklenen = await ekle.mutateAsync({
@@ -550,6 +551,7 @@ function Kesfet({
         kaynak,
       });
       listede = true;
+      yeni = eklenen.yeni;
       // #532 KK4: gün bağlamı varsa yer o günün sonuna da eklenir (listedeki gerçek satırla).
       // #579 KK3: gezi günlerinde de (bugün ya da "Değiştir"le seçilen gün) sonuna.
       if (h.hedef) await guneAta(await listedekiMekan(seyahat.id, y.place_id), y.ad, { ...h, hedef: h.hedef }, eklenen.yeni);
@@ -558,7 +560,9 @@ function Kesfet({
     } catch (e) {
       // #645 KK2: ekleme sürerken seyahat değiştiyse (ekran kapandı) eski eklemenin hatası yeni seyahatte gösterilmez.
       if (!ekranAcik.current) return;
-      setHata(listede ? t('kesfet.guneEklenemedi') : agHatasi(e) ? t('geziSayfasi.cevrimdisi.baglantiYok') : t('kesfet.ekleHata'));
+      // #539 KK2: yer bu eklemeyle listeye girip güne atama düştüyse ayrı metin ("{ad} listeye eklendi, güne eklenemedi."); yer
+      // önceden listedeyse (23505) eski metin.
+      setHata(listede ? (yeni ? t('kesfet.listeyeEklendiGuneEklenemedi', { ad: y.ad }) : t('kesfet.guneEklenemedi')) : agHatasi(e) ? t('geziSayfasi.cevrimdisi.baglantiYok') : t('kesfet.ekleHata'));
     }
   };
   // #598 değişiklik 1–2: gün bağlamında listede olan ama seçili günde olmayan yer — ✓ ve panel düğmesi listeden çıkarmaz, yeri

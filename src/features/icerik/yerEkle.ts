@@ -52,6 +52,8 @@ export function useYereEkle() {
       const { error } = await supabase.from('places').insert({ trip_id: y.seyahatId, place_id: y.place_id, primary_type: y.primary_type, lat: y.lat, lng: y.lng, default_minutes: y.dakika ? Math.min(480, Math.max(15, Math.round(y.dakika))) : varsayilanDakika(y.primary_type), added_by: session.user.id });
       if (error && error.code !== '23505') throw error;
       await olayYaz('yer_eklendi', y.yerId, { seyahat: y.seyahatId, place_id: y.place_id });
+      // #539 KK1: yer bu çağrıyla mı listeye girdi (23505: zaten listedeydi). "Geri al" mekan satırını yalnız o zaman siler.
+      return { yeni: !error };
     },
     onSuccess: (_d, y) => {
       qc.invalidateQueries({ queryKey: ['mekanlar', y.seyahatId] });

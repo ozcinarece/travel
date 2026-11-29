@@ -18,24 +18,56 @@ export async function listedekiMekan(seyahatId: string, placeId: string): Promis
   return data as Mekan;
 }
 
+/** #579 KK3: "Geri al"ın geri aldığı ekleme — eklenen durak ve mekan satırı bu eylemle mi oluştu. */
+export type GunEklemesi = { mekanId: string; gunId: string; orderKey: string; yeniMekan: boolean };
+
+/** #539 KK2: yer bu eklemeyle listeye girdi ama güne atama düştü ("{ad} listeye eklendi, güne eklenemedi."). */
+export class GuneEklenemedi extends Error {
+  constructor(readonly neden: unknown) {
+    super('güne eklenemedi');
+  }
+}
+
+/** #539 KK1: dönen `GunEklemesi` bildirimdeki "Geri al"a verilir (`useGunEklemesiniGeriAl`). */
 export function useGuneEkle(seyahatId: string) {
   const yereEkle = useYereEkle();
   const ata = useDuragaAta(seyahatId);
   return useMutation({
-    mutationFn: async ({ mekan, yer, gunId, gunDuraklari }: { mekan?: Mekan; yer?: IcerikYeri; gunId: string; gunDuraklari: Durak[] }) => {
+    mutationFn: async ({
+      mekan,
+      yer,
+      gunId,
+      gunDuraklari,
+      sonrasi,
+    }: {
+      mekan?: Mekan;
+      yer?: IcerikYeri;
+      gunId: string;
+      gunDuraklari: Durak[];
+      /** #539 inceleme 2 (#621 KK2 gibi): sıra anahtarı bundan da sonra gelir (art arda iki + aynı anahtarı almaz). */
+      sonrasi?: string;
+    }): Promise<GunEklemesi> => {
       let hedef = mekan;
+      let yeniMekan = false;
       if (!hedef) {
         if (!yer) throw new Error('yer yok');
-        await yereEkle.mutateAsync({ seyahatId, yerId: yer.yerId, place_id: yer.place_id, primary_type: yer.primary_type, lat: yer.lat, lng: yer.lng });
-        hedef = await listedekiMekan(seyahatId, yer.place_id);
+        ({ yeni: yeniMekan } = await yereEkle.mutateAsync({ seyahatId, yerId: yer.yerId, place_id: yer.place_id, primary_type: yer.primary_type, lat: yer.lat, lng: yer.lng }));
+        try {
+          hedef = await listedekiMekan(seyahatId, yer.place_id);
+        } catch (e) {
+          throw yeniMekan ? new GuneEklenemedi(e) : e;
+        }
       }
-      await ata.mutateAsync({ mekan: hedef, gunId, mevcut: undefined, gunDuraklari });
+      try {
+        const { order_key } = await ata.mutateAsync({ mekan: hedef, gunId, mevcut: undefined, gunDuraklari, sonrasi });
+        return { mekanId: hedef.id, gunId, orderKey: order_key, yeniMekan };
+      } catch (e) {
+        // #539 inceleme 3: "listeye eklendi" yalnız yer bu eklemeyle listeye girdiyse; önceden listedeyse (ya da `mekan`) düz hata.
+        throw yeniMekan ? new GuneEklenemedi(e) : e;
+      }
     },
   });
 }
-
-/** #579 KK3: "Geri al"ın geri aldığı ekleme — eklenen durak ve mekan satırı bu eylemle mi oluştu. */
-export type GunEklemesi = { mekanId: string; gunId: string; orderKey: string; yeniMekan: boolean };
 
 /**
  * #579 KK3 · inceleme 1: Yer ekle'de bugüne eklemenin geri alınması. Yalnız bu eylemin oluşturduğu durak silinir; mekan satırı

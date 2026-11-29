@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams, useNavigationContainerRef } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { GrupPenceresi } from '@/components/davet/GrupPenceresi';
@@ -21,7 +21,8 @@ import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { useDavetPaylas } from '@/features/davet/paylas';
 import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
 import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
-import { useGuneEkle } from '@/features/gezi/bugunEkle';
+import { GuneEklenemedi, useGuneEkle, useGunEklemesiniGeriAl, type GunEklemesi } from '@/features/gezi/bugunEkle';
+import { GUN_BILDIRIMI_MS } from '@/features/yerler/gunBaglami';
 import { cekmeceAltSatiri, gecikmeBandiGorunur, gecikmeliSimdiAlti, gecikmeMetni, gezdimEylemi, yarinAltSatiri, yarinHedefi, yolAltSatiri } from '@/features/gezi/durakCekmecesi';
 import { REHBER_YAKIN_M } from '@/features/plan/planListesi';
 import { adayKonumu, AKSAM_DK, eklenenleriSabitle, yakindaAdaylari, yakindaGorunur, type YakinAday } from '@/features/gezi/yakinda';
@@ -179,6 +180,13 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
     const z = setTimeout(() => setBildirim(null), 2800);
     return () => clearTimeout(z);
   }, [bildirim, bantAcik]);
+  // #539 KK1: "Yakında, bugüne ekle" + ile eklenince 4 sn "{ad} bugüne eklendi · Geri al" (Yer ekle'deki #579 KK3 bildirimi).
+  const [eklendiBildirimi, setEklendiBildirimi] = useState<{ metin: string; ad: string; ekleme: GunEklemesi; placeId: string; sayac: number } | null>(null);
+  useEffect(() => {
+    if (!eklendiBildirimi) return;
+    const z = setTimeout(() => setEklendiBildirimi(null), GUN_BILDIRIMI_MS);
+    return () => clearTimeout(z);
+  }, [eklendiBildirimi]);
   const gorunenDuraklar = useMemo(() => (gizliDurak ? duraklar.filter((d) => d.id !== gizliDurak) : duraklar), [duraklar, gizliDurak]);
   const [eklenenler, setEklenenler] = useState<Set<string>>(() => new Set());
   const [otelErtelendi, setOtelErtelendi] = useState(false);
@@ -529,40 +537,80 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
     cekmeceyiKapat();
     // #599 KK2: aynı anda iki bant yok.
     setBildirim(null);
+    setEklendiBildirimi(null);
     geriAlinabilir.cikar(k.durakId, k.ad);
   };
   const cekmeceYolDk = cekmeceKart ? (cekmeceSimdi ? simdiDk : (cekmeceKart.gelis?.dk ?? null)) : null;
 
   const guneEkle = useGuneEkle(seyahat.id);
+  const eklemeyiGeriAlMut = useGunEklemesiniGeriAl(seyahat.id);
   const adayAdi = (a: YakinAday) => (a.kaynak === 'liste' ? adiYaDaKategori(a.mekan.id) : a.ad);
-  // #532 KK2: + soru sormadan bugünün sonuna ekler; bildirim "{ad}, bugüne eklendi", satır ✓.
+  const eklenmediSay = (placeId: string) => {
+    setEklenenler((e) => {
+      const y = new Set(e);
+      y.delete(placeId);
+      return y;
+    });
+    setSabitYakinAdaylar((m) => {
+      const y = new Map(m);
+      y.delete(placeId);
+      return y;
+    });
+  };
+  // #539 inceleme 2 (Yer ekle'deki #599 KK6 / #621 KK2 gibi): eklemeler sıraya girer; her güne son verilen `order_key` tutulur ve
+  // sonraki ekleme onun ardına düşer (eldeki durak listesi eski kalsa da art arda iki + aynı anahtarı almaz).
+  const eklemeKuyrugu = useRef<Promise<unknown>>(Promise.resolve());
+  const sonVerilen = useRef(new Map<string, string>());
+  // #532 KK2: + soru sormadan bugünün sonuna ekler; satır ✓. #539 KK1: bildirim Yer ekle'deki gibi (#598, aynı `GeriAlBandi`)
+  // "{ad} bugüne eklendi · Geri al"; 4 sn. KK2: yer bu eklemeyle listeye girip güne atama düşerse "{ad} listeye eklendi, güne
+  // eklenemedi." `mutateAsync`: art arda iki + basılırsa iki eklemenin de sonucu işlenir.
   const bugunaEkle = (placeId: string) => {
     const a = yakinAdaylar.find((y) => y.place_id === placeId);
     // #536 inceleme 5: çift dokunuşta ikinci ekleme yok.
     if (!a || !bugunGun || eklenenler.has(placeId)) return;
+    // #539 inceleme 1 (Yer ekle'deki #599 KK2 gibi): açık "Günden çıkar" bandı + ile kapanır, bekleyen çıkarma kesinleşir; aynı
+    // anda iki bant yok, ekleme bildirimi görünür.
+    if (geriAlinabilir.simdikiBant()) geriAlinabilir.kapat();
     setEklenenler((e) => new Set(e).add(placeId));
     setSabitYakinAdaylar((m) => new Map(m).set(placeId, { aday: a, sira: yakinAdaylar.indexOf(a) }));
-    guneEkle.mutate(
-      a.kaynak === 'liste'
-        ? { mekan: a.mekan, gunId: bugunGun.id, gunDuraklari: bugunDuraklari }
-        : { yer: { place_id: a.place_id, yerId: a.yerId, primary_type: a.tip, lat: a.lat, lng: a.lng }, gunId: bugunGun.id, gunDuraklari: bugunDuraklari },
-      {
-        onSuccess: () => setBildirim(t('seyahatV7.bugunEklendi', { ad: adayAdi(a) })),
-        onError: () => {
-          setEklenenler((e) => {
-            const y = new Set(e);
-            y.delete(placeId);
-            return y;
-          });
-          setSabitYakinAdaylar((m) => {
-            const y = new Map(m);
-            y.delete(placeId);
-            return y;
-          });
-          setBildirim(t('geziSayfasi.kaydedilemedi'));
-        },
-      },
-    );
+    const ad = adayAdi(a);
+    const gun = bugunGun;
+    const gunDuraklari = bugunDuraklari;
+    const is = eklemeKuyrugu.current
+      .catch(() => undefined)
+      .then(async () => {
+        const istek =
+          a.kaynak === 'liste'
+            ? { mekan: a.mekan, gunId: gun.id, gunDuraklari }
+            : { yer: { place_id: a.place_id, yerId: a.yerId, primary_type: a.tip, lat: a.lat, lng: a.lng }, gunId: gun.id, gunDuraklari };
+        const ekleme = await guneEkle.mutateAsync({ ...istek, sonrasi: sonVerilen.current.get(gun.id) });
+        sonVerilen.current.set(gun.id, ekleme.orderKey);
+        return ekleme;
+      });
+    eklemeKuyrugu.current = is;
+    is.then((ekleme) => {
+      // #599 değişiklik 1 gibi: ekleme sürerken açılan "Günden çıkar" bandı kalır (kullanıcı bir şey yapmadan çıkarma
+      // kesinleşmez); bu eklemenin bildirimi gösterilmez, satır ✓ kalır.
+      if (geriAlinabilir.simdikiBant()) return;
+      setBildirim(null);
+      setEklendiBildirimi((o) => ({ metin: t('kesfet.bugunEklendi', { ad }), ad, ekleme, placeId, sayac: (o?.sayac ?? 0) + 1 }));
+    }).catch((e: unknown) => {
+      eklenmediSay(placeId);
+      // Aynı anda iki bant yok; hata görünür kalsın.
+      setEklendiBildirimi(null);
+      setBildirim(e instanceof GuneEklenemedi ? t('kesfet.listeyeEklendiGuneEklenemedi', { ad }) : t('geziSayfasi.kaydedilemedi'));
+    });
+  };
+  // #539 KK1: "Geri al" — bu eklemenin durağı günden çıkar; mekan satırı yalnız bu ekleme listeye soktuysa silinir (önceden
+  // listedeyse kalır). Satır yeniden + olur.
+  const eklemeyiGeriAl = () => {
+    const b = eklendiBildirimi;
+    if (!b) return;
+    setEklendiBildirimi(null);
+    eklemeyiGeriAlMut
+      .mutateAsync(b.ekleme)
+      .then(() => eklenmediSay(b.placeId))
+      .catch(() => setBildirim(t('kesfet.geriAlinamadi')));
   };
 
   const yakinSatirlari = yakinAdaylar.map((a) => ({
@@ -659,6 +707,9 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
 
       {geriAlinabilir.bekleyen ? (
         <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} />
+      ) : eklendiBildirimi ? (
+        // #539 KK1: Yer ekle'deki bildirimle aynı (kanvas `Dalga1_BuguneEkle`): uzun adda yalnız ad kesilir.
+        <GeriAlBandi metin={eklendiBildirimi.metin} kesilen={eklendiBildirimi.ad} olay={eklendiBildirimi.sayac} onGeriAl={eklemeyiGeriAl} alt={12} yazili />
       ) : bildirim ? (
         <View style={s.bildirim} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
