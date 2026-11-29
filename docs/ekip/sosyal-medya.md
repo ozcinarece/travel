@@ -73,6 +73,9 @@ Her gönderi üç şeye bağlıdır; takvim satırında üçü de yazılır.
 - **Kendi çizdiğimiz rota animasyonu:** gün renkli rota çizgisi, durak noktaları, kısa yazılar. Google harita karosu kullanılmaz. Ya stilize kendi çizimimiz ya da OSM tabanlı çizim, atıfla.
 - **Uygulama tanıtımları:** kanvastaki onaylı ekranlardan (UX önerileri: https://claude.ai/artifact/Sqk1ALZjYpfWFLQV1tX8Wk) ve canlı web sayfalarından Playwright + ffmpeg ile ekran akışı.
 - **Lisanslı fotoğraflar üzerine metin animasyonu:** Wikimedia Commons gibi uygun lisans; atıf `metin.md`'de ve açıklamada.
+- **Ücretsiz lisanslı stok video (Pexels, Pixabay):** yalnız yer görüntüsü (sokak, manzara, sofra, yol) için. Kişilerin uygulamamızı kullanıyormuş ya da önerdiğini ima eden kurgu yok (Pexels lisansı bunu yasaklar). Kaynak linki ve lisans `metin.md`'ye yazılır. Aynı klip başka markalarda da dönebilir; videonun ana karesi değil, ara görüntüsü olur.
+- **Yapay zekayla üretilmiş video kullanılmaz:** kişi, mekân ya da "arkadaş grubu" sahnesi üretilmez (AI kokusu, yanıltıcılık).
+- **Çekim listesi:** Ece ya da ekibinden biri bir geziye çıkacaksa, telefonla çekilecek 10–15 kısa klibin listesi (`cekim-listesi.md`) gezi öncesinde hazırlanır. Gelen klipler Drive'daki `_ham-cekimler/<şehir>` klasörüne konur ve sonraki videolarda kullanılır.
 - **UGC çekim senaryosu:** "Grupta herkes başka bir şey istiyor" gibi gerçek anlar; Ece ya da arkadaşları çeker.
 
 **Ön kontrol:** Her günün içeriğini kaydetmeden önce bağımsız bir alt ajana incelet. Alt ajan `ai-denetci.md` ve `sosyallik.md` ölçütlerini kullanır.
