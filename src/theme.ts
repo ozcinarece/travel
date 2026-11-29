@@ -27,6 +27,8 @@ export const renk = {
   vurguZemin: '#fff1e6',
   uyari: '#d93a2b',
   uyariZemin: '#fbe7e4',
+  /** #464 Hata metni: uyariZemin üstündeki hata yazısı (kanvas Temel › RENKLER, #B42318; kontrast ≥ 4,5:1). Beyaz zeminde yazı, kenarlık, silme düğmesi uyari kalır. */
+  uyariMetin: '#b42318',
   /** Başarı: Listede ✓ zemini / ikon metni. */
   basari: '#16a06e',
   basariMetin: '#0e7a52',

@@ -273,5 +273,5 @@ const s = StyleSheet.create({
   pasif: { opacity: 0.4 },
   // #317 hata kutusu (Yer ekle) ile aynı biçim.
   hataKutu: { padding: 10, borderRadius: 12, backgroundColor: renk.uyariZemin },
-  hataMetin: { fontFamily: yazi.yari, fontSize: 12, color: renk.uyari, textAlign: 'center' },
+  hataMetin: { fontFamily: yazi.yari, fontSize: 12, color: renk.uyariMetin, textAlign: 'center' },
 });

@@ -920,7 +920,7 @@ function Kesfet({
         aramaAcik ? (
           <>
           <View style={[s.sonuclar, s.golge]}>
-            {oneriler.isError ? <Text style={s.hataMetin}>{placesHatasi(oneriler.error, t('kesfet.araHata'))}</Text> : null}
+            {oneriler.isError ? <Text style={s.aramaHataMetin}>{placesHatasi(oneriler.error, t('kesfet.araHata'))}</Text> : null}
             {oneriler.data?.length === 0 ? <Text style={s.bos}>{t('kesfet.sonucYok')}</Text> : null}
             {oneriler.data?.map((o) => (
               <Pressable key={o.place_id} accessibilityRole="button" onPress={() => sec(o.place_id, o.ana)} style={s.sonuc}>
@@ -1210,7 +1210,15 @@ const s = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: renk.uyariZemin,
   },
+  /** #464: uyariZemin kutusundaki yazı uyariMetin. */
   hataMetin: {
+    fontFamily: yazi.yari,
+    fontSize: 12,
+    color: renk.uyariMetin,
+    textAlign: 'center',
+  },
+  /** Beyaz arama sonuçları kutusundaki hata yazısı uyari kalır (#464 KK3). */
+  aramaHataMetin: {
     fontFamily: yazi.yari,
     fontSize: 12,
     color: renk.uyari,

@@ -349,7 +349,7 @@ const s = StyleSheet.create({
   alDugmeMetin: { fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
   // Çekmecedeki hata kutusuyla aynı (`PaylasimCekmecesi`).
   hataKutu: { padding: 10, borderRadius: 12, backgroundColor: renk.uyariZemin },
-  hataMetin: { fontFamily: yazi.yari, fontSize: 12, color: renk.uyari, textAlign: 'center' },
+  hataMetin: { fontFamily: yazi.yari, fontSize: 12, color: renk.uyariMetin, textAlign: 'center' },
   basili: { opacity: 0.8 },
   bilgi: { flex: 1, paddingHorizontal: 32, alignItems: 'center', justifyContent: 'center', gap: 12 },
   bilgiIkon: { width: 72, height: 72, borderRadius: 36, backgroundColor: anaV5.satirZemin, alignItems: 'center', justifyContent: 'center' },
