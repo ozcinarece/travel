@@ -169,7 +169,8 @@ describe('tembel storage', () => {
     const istemci = new StorageClient('https://ornek/storage/v1', { apikey: 'a' });
     const kova = istemci.from('sohbet') as { upload: (...a: unknown[]) => Promise<unknown>; getPublicUrl: (y: string) => unknown };
     expect(mockStorageKayit).toEqual([]);
-    expect(() => kova.getPublicUrl('x.jpg')).toThrow(/getPublicUrl/);
+    // #682 KK2: modül inmeden fırlatmaz; supabase-js kalıbıyla hata döner.
+    expect(kova.getPublicUrl('x.jpg')).toEqual({ data: null, error: expect.objectContaining({ message: expect.stringMatching(/getPublicUrl.*desteklenmiyor/) }) });
     await expect(kova.upload('1/a.jpg', 'govde', { contentType: 'image/jpeg' })).resolves.toEqual({ data: { path: '1/a.jpg' }, error: null });
     expect(mockStorageKayit).toEqual([
       { tur: 'kurulum', argumanlar: ['https://ornek/storage/v1', { apikey: 'a' }] },
@@ -191,6 +192,19 @@ describe('tembel storage', () => {
     expect(mockStorageKayit).toEqual([]);
     await expect(kova.upload('1/a.jpg', 'govde')).resolves.toEqual({ data: { path: '1/a.jpg' }, error: null });
     expect(mockStorageKayit.map((k) => k.tur)).toEqual(['kurulum', 'sohbet.upload']);
+  });
+
+  it('#682 KK2: getPublicUrl modül inmeden hata döner, indirmeyi başlatır; indirme düşerse de fırlatmaz', async () => {
+    mockYukleme.hata = new Error('ağ yok');
+    const istemci = new StorageClient('https://ornek/storage/v1', {});
+    const kova = istemci.from('avatars') as { getPublicUrl: (y: string) => { data: unknown; error?: unknown } };
+    expect(kova.getPublicUrl('a.jpg')).toEqual({ data: null, error: expect.any(Error) });
+    await bekle();
+    expect(mockStorageKayit).toEqual([]);
+    // İndirme başarılı olunca (yeniden deneme) sonraki çağrı gerçek adresi verir.
+    expect(kova.getPublicUrl('a.jpg').data).toBeNull();
+    await bekle();
+    expect(kova.getPublicUrl('a.jpg')).toEqual({ data: { publicUrl: 'https://ornek/avatars/a.jpg' } });
   });
 });
 
