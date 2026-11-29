@@ -89,17 +89,33 @@ describe('#683 KK2: damgasız ya da eski damgalı kaynak', () => {
     qc.clear();
   });
 
-  it('aynı kaynaktan Tekrar kur yeniden açılınca ikinci hafifYerler çağrısı yok (staleTime: Infinity)', async () => {
+  it('ekran açıkken ikinci gözlemci yeni hafifYerler çağrısı yapmaz (staleTime: Infinity); kapanınca önbellek atılır (#717 KK5)', async () => {
     const { qc, Sarici } = sarici();
     const ilk = renderHook(() => useTekrarKaynagi('kaynak'), { wrapper: Sarici });
     await waitFor(() => expect(ilk.result.current.data).toBeDefined());
-    ilk.unmount();
     const ikinci = renderHook(() => useTekrarKaynagi('kaynak'), { wrapper: Sarici });
-    await waitFor(() => expect(ikinci.result.current.data).toBeDefined());
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(ikinci.result.current.data).toBeDefined();
     expect(ikinci.result.current.isFetching).toBe(false);
     expect(mockHafif).toHaveBeenCalledTimes(1);
+    ilk.unmount();
     ikinci.unmount();
+    // gcTime: 0 → gözlemci kalmayınca kaynak önbellekten düşer (adı değişmiş kaynakta eski ad gelmez).
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(qc.getQueryCache().find({ queryKey: ['sihirbaz', 'tekrar', 'kaynak'] })).toBeUndefined();
+    qc.clear();
+  });
+
+  it('#717 KK4: şehir seçimi düşerse otomatik yeniden deneme yok (en çok 1 hafifYerler)', async () => {
+    mockHafif.mockRejectedValueOnce(new Error('ağ'));
+    const { qc, Sarici } = sarici();
+    // Varsayılanı açık bırakılan istemci: sorgunun kendi `retry: false`'u geçerli olmalı.
+    qc.setDefaultOptions({ queries: { retry: 3, retryDelay: 1 } });
+    const { result, unmount } = renderHook(() => useTekrarKaynagi('kaynak'), { wrapper: Sarici });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(mockHafif).toHaveBeenCalledTimes(1);
+    unmount();
     qc.clear();
   });
 });
