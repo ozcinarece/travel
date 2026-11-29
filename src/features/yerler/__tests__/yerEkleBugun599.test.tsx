@@ -500,6 +500,35 @@ describe('#621 Yer ekle bugün takibi 2', () => {
     expect(screen.queryByText(' bugüne eklendi')).toBeNull();
   });
 
+  // #645 KK2: davranış `Kesfet` `key={id}` ile yeniden kurulduğu için zaten sağlanıyordu; `ekranAcik` koruması önlem.
+  // Bu test, `key` kaldırılırsa diye konmuş bir regresyon testidir.
+  it('#645 KK2: ekleme sürerken seyahat değişir ve ekleme hata verirse hata yeni seyahatte gösterilmez', async () => {
+    let ac: () => void = () => undefined;
+    mockDurakEkleme.bekle = new Promise<void>((c) => (ac = c));
+    mockDurakEkleme.hata = { message: 'hata' };
+    const r = ciz();
+    await screen.findByTestId('gun-hapi', {}, ILK);
+    await pindenEkle(ONERI);
+    await waitFor(() => expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1));
+    mockTablolar.trips = [{ ...(mockTablolar.trips as object[])[0], id: 't2', name: 'Ankara Gezisi' }];
+    mockSeyahatId = 't2';
+    r.rerender(<KesfetEkrani />);
+    await screen.findByTestId('gun-hapi', {}, ILK);
+    mockDurakEkleme.bekle = null;
+    ac();
+    await bekle(80);
+    expect(screen.queryByText(t('kesfet.guneEklenemedi'))).toBeNull();
+    expect(screen.queryByText(t('kesfet.ekleHata'))).toBeNull();
+  });
+
+  it('#645 KK2 karşı sınama: seyahat değişmezse aynı hata gösterilir', async () => {
+    mockDurakEkleme.hata = { message: 'hata' };
+    ciz();
+    await screen.findByTestId('gun-hapi', {}, ILK);
+    await pindenEkle(ONERI);
+    expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
+  });
+
   it('KK7: tarihsiz günde bant ekleme sürerken açıldıysa kalır; "{n}. güne eklendi" gösterilmez, silme gitmez', async () => {
     fikstur(false);
     mockParametre = { gun: '2', n: '1' };

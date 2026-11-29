@@ -1,5 +1,6 @@
 // #276 KK2 · KK-ek1: açılış kuralı ve Keşfet'e dönüş.
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
+import { useEffect } from 'react';
 
 import { yerelTarih } from '@/lib/zaman';
 
@@ -50,6 +51,20 @@ export const ACILIS_BEKLEME_MS = 1500;
 /** Ana ekran açılış kararını beklemeden kurulduysa (ör. davet akışı önce geldi) kural bu oturumda artık işlemez. */
 export function acilisKarariniKapat() {
   kapat();
+}
+
+/**
+ * #633 KK2 · KK3: `(tabs)` yığınının çapası `(menu)` olduğundan uygulama doğrudan `/profil`, `/yeni` ya da `/kaydettiklerim`
+ * ile açılınca Keşfet görünmeden altta kurulur. Kullanıcı Keşfet'i hiç görmeden açılış kuralı işlemesin (açtığı ekranın üstüne
+ * Gezi itilmesin): Keşfet odakta değilken kurulduysa bayrak bu oturumda kapanır. Açılış kuralının etkisinden ÖNCE çağrılır.
+ */
+export function useArkaPlandaKurulumBekcisi() {
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (!navigation.isFocused()) kapat();
+    // Yalnız ilk kurulumda bakılır; sonraki odak değişimleri Keşfet'in kendi `useFocusEffect`'inde.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 }
 
 /** Yalnız testler için. */

@@ -1,14 +1,14 @@
-// #405 KK2 · KK5 (kanvas `Ana_v6_Seyahatlerim`): Seyahatlerim sekmesi — YAKLAŞAN (en yakını büyük kapakla), GEÇMİŞ, boş hal.
+// #405 KK2 · KK5 (kanvas `Ana_v6_Seyahatlerim`): Seyahatlerim listesi — YAKLAŞAN (en yakını büyük kapakla), GEÇMİŞ, boş hal.
+// #687 KK8: Gezilerim v14'ten sonra bu "eski liste düzeni" `/gezilerim-tumu`'da yaşar; burada bileşen doğrudan çizilir.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Alert, Platform } from 'react-native';
 
 import { KAPAK_TONLARI, kapakTonu } from '@/components/seyahatler/SeyahatKapagi';
-import { kalanEtiketi } from '@/components/seyahatler/SeyahatlerimListesi';
+import { kalanEtiketi, SeyahatlerimListesi } from '@/components/seyahatler/SeyahatlerimListesi';
+import { biten, bitmemis, siniflandir } from '@/features/seyahatler/siniflandir';
 import type { SeyahatOzet } from '@/lib/tipler';
-
-import SeyahatlerimEkrani from '../../../app/(tabs)/(menu)/seyahatler';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-location', () => ({ getForegroundPermissionsAsync: async () => ({ status: 'granted' }) }));
@@ -68,7 +68,7 @@ const ciz = () => {
   istemci = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   return render(
     <QueryClientProvider client={istemci}>
-      <SeyahatlerimEkrani />
+      <SeyahatlerimListesi yaklasan={bitmemis(siniflandir(mockSeyahatler))} gecmis={biten(siniflandir(mockSeyahatler))} onBildirim={() => {}} />
     </QueryClientProvider>,
   );
 };
@@ -83,8 +83,6 @@ describe('Seyahatlerim (#405 KK2)', () => {
     ];
     const ekran = ciz();
     await waitFor(() => expect(istemci?.isFetching()).toBe(0));
-    // #594 KK2: başlık sekmeyle aynı, "Gezilerim".
-    expect(ekran.getByRole('header', { name: 'Gezilerim' })).toBeTruthy();
     const metinler = ekran.getAllByText(/./).map((n) => ([] as unknown[]).concat(n.props.children).join(''));
     const konumlar = ['YAKLAŞAN', 'Bursa', 'Mardin', 'İzmir', 'GEÇMİŞ', 'Eskişehir'].map((m) => metinler.indexOf(m));
     expect(konumlar.every((k) => k >= 0)).toBe(true);
@@ -98,20 +96,12 @@ describe('Seyahatlerim (#405 KK2)', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/seyahat/[id]', params: { id: 'sonraki' } });
     // İnceleme 1: satırda "Tekrar kur" düğmesi yok (iç içe düğme kalktı), kanvastaki ok var.
     expect(ekran.queryByText('Tekrar kur')).toBeNull();
-    fireEvent.press(ekran.getByRole('button', { name: 'Yeni seyahat' }));
-    // #574 KK1: her girişte yeni `n` → "Nasıl bir gezi?" temiz açılır.
-    expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String) } });
-    const ilk = mockRouter.push.mock.calls.at(-1)![0] as { params: { n: string } };
-    fireEvent.press(ekran.getByRole('button', { name: 'Yeni seyahat' }));
-    expect((mockRouter.push.mock.calls.at(-1)![0] as { params: { n: string } }).params.n).not.toBe(ilk.params.n);
   });
 
-  it('KK5: seyahat yoksa tek satır yazı ve "+ Seyahat"', async () => {
+  it('KK5: seyahat yoksa tek satır yazı', async () => {
     const ekran = ciz();
     await waitFor(() => expect(istemci?.isFetching()).toBe(0));
     expect(ekran.getByText('Henüz seyahatin yok. + Seyahat ile ilkini başlat.')).toBeTruthy();
-    expect(ekran.getByText('+ Seyahat', { exact: true })).toBeTruthy();
-    expect(ekran.getByRole('button', { name: 'Yeni seyahat' })).toBeTruthy();
     expect(ekran.queryByText('YAKLAŞAN')).toBeNull();
   });
 
@@ -137,19 +127,6 @@ describe('Seyahatlerim (#405 KK2)', () => {
     await waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledWith(expect.objectContaining({ params: expect.objectContaining({ tekrar: 'eski' }) })));
     expect(uyari).toHaveBeenCalledTimes(1);
     Object.defineProperty(Platform, 'OS', { value: onceki, configurable: true });
-  });
-
-  it('inceleme 2: yüklenirken gösterge, hatada metin + Tekrar dene (ham hata yok)', () => {
-    mockSorgu = { data: undefined, isError: false, isFetching: true };
-    const yukleme = ciz();
-    expect(yukleme.getByLabelText('Seyahatler yükleniyor')).toBeTruthy();
-    expect(yukleme.queryByText(/Henüz seyahatin yok/)).toBeNull();
-    yukleme.unmount();
-    mockSorgu = { data: undefined, isError: true, isFetching: false };
-    const hata = ciz();
-    expect(hata.getByText('Seyahatler yüklenemedi.')).toBeTruthy();
-    fireEvent.press(hata.getByRole('button', { name: 'Tekrar dene' }));
-    expect(mockYenile).toHaveBeenCalledTimes(1);
   });
 
   it('inceleme 2: kapak kanvastaki yer tutucu; ton seyahatten kararlı, 4 tonun içinde', () => {

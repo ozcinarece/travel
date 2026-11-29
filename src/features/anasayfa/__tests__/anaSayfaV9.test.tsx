@@ -93,6 +93,8 @@ let mockParametre: { bildirim?: string } = {};
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), setParams: jest.fn() },
   useLocalSearchParams: () => mockParametre,
+  // #633: Keşfet odakta kurulur (çapayla arkada kurulduğu hal `profilYigin633`'te).
+  useNavigation: () => ({ isFocused: () => true }),
   useFocusEffect: () => undefined,
 }));
 const { router } = jest.requireMock<{ router: Record<'push' | 'navigate', jest.Mock> }>('expo-router');

@@ -67,6 +67,8 @@ jest.mock('@/features/icerik/sorgular', () => ({ sehirEslestir: jest.requireActu
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), setParams: jest.fn(), dismissTo: jest.fn(), dismissAll: jest.fn() },
   useLocalSearchParams: () => ({ token: 'x' }),
+  // #633: Keşfet odakta kurulur (çapayla arkada kurulduğu hal `profilYigin633`'te).
+  useNavigation: () => ({ isFocused: () => true }),
   // Ana ekran kendiliğinden odak kaybetmez; temizleyici unmount'ta ya da `odakKaybet()` ile (başka ekran açıldı) çalışır.
   useFocusEffect: (cb: () => void | (() => void)) =>
     jest.requireActual<typeof import('react')>('react').useEffect(() => {

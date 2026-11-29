@@ -22,7 +22,7 @@ import {
   secimGunVeBaslangic,
   tarihSatiri,
 } from '@/features/geziKur/geziKur';
-import { giristekiler, kimlerleKisileri } from '@/features/geziKur/kimlerle';
+import { giristekiler, kimlerleKisileri, kimlerleSecilenIdleri, kimlerleSecilenler } from '@/features/geziKur/kimlerle';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
 import { t } from '@/i18n';
 import tr from '@/i18n/tr.json';
@@ -81,18 +81,21 @@ const paylasim = (id: string, paylasan: string, ad: string, sehir: string, isim:
 });
 let mockPaylasimlar: ArkadasPaylasimi[] = [];
 let mockGeziYukleniyor = false;
+// #687 öz-inceleme 2: arkadaslarim() henüz gelmedi.
+let mockArkadaslarBekliyor = false;
 jest.mock('@/features/icerik/kesfetAkisi', () => ({ useKesfetAkisi: () => ({ data: mockGeziler, isLoading: false, isError: false }) }));
 jest.mock('@/features/arkadaslar/sorgular', () => ({
   useArkadasPaylasimlari: () => ({ data: mockPaylasimlar }),
   // arkadaslarim(): en son birlikte gezilen önde.
   useArkadaslarim: () => ({
-    data: [
+    data: mockArkadaslarBekliyor ? undefined : [
       // Misafir (anonim) yol arkadaşı: davet alamaz, "Kimlerle?"de görünmez (PR #612 inceleme 1).
       { user_id: 'u-misafir', ad: 'Misafir', foto: null, misafir: true },
       { user_id: 'u-ayse', ad: 'Ayşe', foto: null, misafir: false },
       { user_id: 'u-mert', ad: 'Mert', foto: null, misafir: false },
       { user_id: 'u-deniz', ad: 'Deniz', foto: null, misafir: false },
       { user_id: 'u-can', ad: 'Can', foto: null, misafir: false },
+      { user_id: 'u-zeynep', ad: 'Zeynep', foto: null, misafir: false },
     ],
   }),
 }));
@@ -520,6 +523,40 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
     fireEvent.press(screen.getByText('Geziyi oluştur'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/program', params: { id: 'yeni-gezi', planKuruldu: '1', davet: '1' } }));
     expect(mockGonder).not.toHaveBeenCalled();
+  });
+
+  it('#687 KK7: 5 kişilik ekip ("Bu ekiple yine git") — en çok 3 yuvarlak, ama 5 kişinin hepsine davet gider', async () => {
+    render(<GeziKurEkrani arkadas="u-ayse,u-mert,u-deniz,u-can,u-zeynep" onKendiRota={jest.fn()} />);
+    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    expect(screen.getAllByTestId(/^kimlerle-/).map((x) => x.props.testID)).toEqual(['kimlerle-u-ayse', 'kimlerle-u-mert', 'kimlerle-u-deniz']);
+    fireEvent.press(screen.getByText('gidis-sec'));
+    fireEvent.press(screen.getByText('Geziyi oluştur'));
+    await waitFor(() => expect(mockGonder).toHaveBeenCalledWith({ tripId: 'yeni-gezi', kisiler: ['u-ayse', 'u-mert', 'u-deniz', 'u-can', 'u-zeynep'] }));
+  });
+
+  it('#687 öz-inceleme 2: arkadaslarim() gelmeden "Kendi rotanı kur" — ekip girişteki kimliklerle sihirbaza geçer', () => {
+    mockArkadaslarBekliyor = true;
+    try {
+      const onKendi = jest.fn();
+      render(<GeziKurEkrani arkadas="u-ayse,u-mert,u-deniz,u-can" onKendiRota={onKendi} />);
+      fireEvent.press(screen.getByText('Kendi rotanı kur'));
+      expect(onKendi).toHaveBeenCalledWith(null, 'u-ayse,u-mert,u-deniz,u-can');
+    } finally {
+      mockArkadaslarBekliyor = false;
+    }
+  });
+
+  it('#687: kimlerleSecilenler / kimlerleSecilenIdleri — gizli girişteki kişiler seçili kalır; misafir ve tanınmayan düşer', () => {
+    const a = ['ayse', 'mert', 'deniz', 'can'].map((x) => ({ user_id: x, ad: x, foto: null, misafir: false }));
+    const misafirli = [...a, { user_id: 'misafir', ad: 'm', foto: null, misafir: true }];
+    const ilk = ['ayse', 'mert', 'deniz', 'can', 'misafir', 'yabanci'];
+    const kisiler = kimlerleKisileri(misafirli, ilk);
+    expect(kisiler.map((k) => k.id)).toEqual(['ayse', 'mert', 'deniz']);
+    const secili = new Set(ilk.filter((x) => x !== 'mert'));
+    const secilenler = kimlerleSecilenler(misafirli, kisiler, ilk, secili);
+    expect(secilenler.map((k) => k.id)).toEqual(['ayse', 'deniz', 'can']);
+    expect(kimlerleSecilenIdleri(misafirli, secilenler, ilk, secili)).toEqual(['ayse', 'deniz', 'can']);
+    expect(kimlerleSecilenIdleri(undefined, [], ilk, secili)).toEqual(['ayse', 'deniz', 'can', 'misafir', 'yabanci']);
   });
 
   it('`arkadas` verilmişse o kişi yuvarlaklarda seçili gelir (ilk 3\'te değilse başa), dokununca kalkar; şehir kutusu dolu', () => {
