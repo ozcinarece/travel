@@ -771,8 +771,9 @@ function Kesfet({
   // #720 KK2: yalnız gün bağlamında, hâlâ listede ve seçili günde olmayan bekleyenler (başka ekrandan güne girdiyse okunmaz).
   const gorunenBekleyen = new Set(gunBaglami ? havuz.filter((m) => guneBekleyen.get(m.place_id) === gunBaglami.id && !seciliGunde(m)).map((m) => m.place_id) : []);
   // #736 KK1: gün bağlamında listede olup seçili günde ve bekleyende olmayan yerler; ✓ dokununca güne atar
-  // (`cekmecedenCikar` → `listedekiniGuneAta`), "{ad}, listende. {n}. güne eklemek için dokun." okunur.
-  const guneEklenir = new Set(gunBaglami ? havuz.filter((m) => !gorunenBekleyen.has(m.place_id) && !seciliGunde(m)).map((m) => m.place_id) : []);
+  // (`cekmecedenCikar` → `listedekiniGuneAta`), "{ad}, listende. {n}. güne eklemek için dokun." okunur. İyimser (geçici) satır
+  // atanamadığı için girmez (öz-inceleme 2).
+  const guneEklenir = new Set(gunBaglami ? havuz.filter((m) => !geciciMi(m) && !gorunenBekleyen.has(m.place_id) && !seciliGunde(m)).map((m) => m.place_id) : []);
   const gunNo = gunBaglami?.index ?? null;
   const cekmeceOrtak = {
     havuz: havuzIdleri,
