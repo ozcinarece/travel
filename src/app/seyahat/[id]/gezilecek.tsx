@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { GezilecekYerler } from '@/components/icerik/GezilecekYerler';
+import { GezilecekYerler, RehbereDonUst } from '@/components/icerik/GezilecekYerler';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Buton } from '@/components/ui/Buton';
 import { ilSlugu, useIlYerleri } from '@/features/icerik/ilOnerileri';
@@ -21,6 +22,7 @@ export default function GezilecekYerlerEkrani() {
   const id = useSeyahatId();
   const seyahat = useSeyahat(id);
   const sehirler = useSehirler();
+  const kenar = useSafeAreaInsets();
   const sehir = seyahat.data ? sehirEslestir(sehirler.data, { ad: seyahat.data.city_label, lat: seyahat.data.lat, lng: seyahat.data.lng }) : undefined;
   const yerler = useIlYerleri(seyahat.data && !sehirler.isPending ? ilSlugu(sehir, seyahat.data.city_label) : null);
   const geri = () => (router.canGoBack() ? router.back() : id ? router.replace({ pathname: '/seyahat/[id]/rehber', params: { id } }) : undefined);
@@ -30,18 +32,22 @@ export default function GezilecekYerlerEkrani() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listeYok]);
   if (!id || !seyahat.data) return <SeyahatYukleme sorgular={[seyahat]} kimlikYok={!id} />;
-  if (yerler.isError && !yerler.data?.length) {
-    return (
-      <View style={s.ortala} testID="il-liste-hata">
-        <Text style={s.metin}>{t('kesfet.oneriHata')}</Text>
-        <Buton baslik={t('ilOneri.tekrarDene')} tur="ikincil" onPress={() => yerler.refetch()} yukleniyor={yerler.isFetching} />
-      </View>
-    );
-  }
+  // #700: yükleme ve hata hallerinde de üstte "Şehir rehberine dön" (yığında başlık yok).
   if (!yerler.data || yerler.data.length === 0) {
+    const hata = yerler.isError;
     return (
-      <View style={s.ortala}>
-        <ActivityIndicator color={renk.ana} accessibilityLabel={t('ilOneri.listeYukleniyor')} />
+      <View style={[s.ekran, { paddingTop: kenar.top + 8 }]}>
+        <RehbereDonUst onGeri={geri} />
+        <View style={s.ortala} testID={hata ? 'il-liste-hata' : undefined}>
+          {hata ? (
+            <>
+              <Text style={s.metin}>{t('ilOneri.listeHata')}</Text>
+              <Buton baslik={t('ilOneri.tekrarDene')} tur="ikincil" onPress={() => yerler.refetch()} yukleniyor={yerler.isFetching} />
+            </>
+          ) : (
+            <ActivityIndicator color={renk.ana} accessibilityLabel={t('ilOneri.listeYukleniyor')} />
+          )}
+        </View>
       </View>
     );
   }
@@ -49,6 +55,7 @@ export default function GezilecekYerlerEkrani() {
 }
 
 const s = StyleSheet.create({
-  ortala: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: bosluk.kenar, backgroundColor: renk.zemin },
+  ekran: { flex: 1, backgroundColor: renk.zemin },
+  ortala: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: bosluk.kenar },
   metin: { fontFamily: yazi.yari, fontSize: 14, color: renk.ikincil, textAlign: 'center' },
 });

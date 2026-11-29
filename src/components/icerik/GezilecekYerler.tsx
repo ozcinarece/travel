@@ -70,13 +70,7 @@ export function GezilecekYerler({ seyahat, il, yerler, onGeri }: Props) {
 
   return (
     <View style={[s.ekran, { paddingTop: kenar.top + 8 }]}>
-      <View style={s.ust}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('ilOneri.rehbereDon')} onPress={onGeri} style={({ pressed }) => [s.geri, pressed && { opacity: 0.7 }]}>
-          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
-            <Path d="M15 5l-7 7 7 7" />
-          </Svg>
-        </Pressable>
-      </View>
+      <RehbereDonUst onGeri={onGeri} />
       <View style={s.baslikBlok}>
         <Text accessibilityRole="header" style={s.baslik}>
           {t('ilOneri.gezilecekBaslik', { il: ilBulunma(il) })}
@@ -124,6 +118,19 @@ export function GezilecekYerler({ seyahat, il, yerler, onGeri }: Props) {
       ) : bildirim ? (
         <GeriAlBandi metin={bildirim} alt={kenar.bottom + 16} />
       ) : null}
+    </View>
+  );
+}
+
+/** Üstteki "Şehir rehberine dön" oku (`Ekran07cIlOnerileri` D); #700: ekranın yükleme ve hata hallerinde de aynısı. */
+export function RehbereDonUst({ onGeri }: { onGeri: () => void }) {
+  return (
+    <View style={s.ust}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('ilOneri.rehbereDon')} onPress={onGeri} style={({ pressed }) => [s.geri, pressed && { opacity: 0.7 }]}>
+        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M15 5l-7 7 7 7" />
+        </Svg>
+      </Pressable>
     </View>
   );
 }

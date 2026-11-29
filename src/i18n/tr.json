@@ -1658,7 +1658,8 @@
     "yerSayisi": "{n} yer",
     "rehberGiris": "{il} gezilecek {n} yer",
     "listeyiGor": "Listeyi gör",
-    "rehbereDon": "Şehir rehberine dön"
+    "rehbereDon": "Şehir rehberine dön",
+    "listeHata": "Gezilecek yerler alınamadı. Bağlantını kontrol edip tekrar dene."
   },
   "degisiklik": {
     "paylasimAcildi": "geziyi linkle paylaştı",
