@@ -114,6 +114,28 @@
     "arkadasNerede": "{ad} {yerde}",
     "gecmisBos": "Biten gezin olunca burada görünür."
   },
+  "gezilerimV17": {
+    "secildi": "{n} seçildi",
+    "cik": "Seçimden çık",
+    "tumunuSec": "Tümünü seç",
+    "secimiKaldir": "Seçimi kaldır",
+    "secimIpucu": "Seçer ya da seçimi bırakır",
+    "uzunBasIpucu": "Basılı tutunca birden çok gezi seçilir",
+    "sil": "{n} geziyi sil",
+    "onayBaslik": "{n} gezi silinsin mi?",
+    "ve": " ve ",
+    "tekSil": "{adlar} kalıcı olarak silinir.",
+    "ortakSil": "{gezi} {kisiler} var; onlar için de silinir.",
+    "ayrilSil": "{geziler} ayrılırsın; diğerleri için durur.",
+    "bulunmaYedek": "gezisinde",
+    "ayrilmaYedek": "gezisinden",
+    "kisiDaha": "{ad} ve {n} kişi daha",
+    "kisiDahaYalniz": "{n} kişi daha",
+    "geriAlinamaz": "Bu geri alınamaz.",
+    "siliniyor": "Geziler siliniyor",
+    "silindi": "{n} gezi silindi",
+    "kismenSilindi": "{n} gezi silindi, {h} silinemedi"
+  },
   "menu": {
     "kesfet": "Keşfet",
     "seyahatlerim": "Gezilerim",

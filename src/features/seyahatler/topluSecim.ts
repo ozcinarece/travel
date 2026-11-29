@@ -1,0 +1,214 @@
+// #754 Gezilerim v17 (UX önerileri kanvası, satır r35 "Gezilerim v17": `Gezilerim_v17_Secim` · `Gezilerim_v17_SilOnay`, not
+// `nSec17`): basılı tutunca çoklu seçim, toplu silme / ayrılma. Saf kurallar (test edilir) ve seçim kancası burada; ekran
+// parçaları `components/seyahatler/SecimModu.tsx`'te. Yetki RLS'de (trips_delete = sahip, members_delete = kendi satırın).
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { BackHandler } from 'react-native';
+
+import { useSeyahattenAyril } from '@/features/davet/sorgular';
+import { sahipMi } from '@/features/seyahatler/silme';
+import { useSeyahatSil } from '@/features/seyahatler/sorgular';
+import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
+import { t } from '@/i18n';
+import { ayrilmaEkli, bulunmaEkli, dahiBaglaci } from '@/lib/ek';
+import { useOturum } from '@/lib/oturum';
+import type { SeyahatOzet } from '@/lib/tipler';
+
+/** Onay metninin bir parçası; `kalin` gezi adları (kanvasta kalın). */
+export type Parca = { metin: string; kalin?: boolean };
+
+/** KK4: seçimin üç grubu. */
+export type SilmeGruplari = {
+  /** 1. Sahibi olduğun, tek başına olduğun geziler: kalıcı olarak silinir. */
+  tek: SeyahatOzet[];
+  /** 2. Sahibi olduğun ortak geziler: herkes için silinir. */
+  ortak: SeyahatOzet[];
+  /** 3. Sahibi olmadığın geziler: ayrılırsın, diğerleri için durur. */
+  ayril: SeyahatOzet[];
+};
+
+export function silmeGruplari(secilen: readonly SeyahatOzet[], benId: string | null | undefined): SilmeGruplari {
+  const g: SilmeGruplari = { tek: [], ortak: [], ayril: [] };
+  for (const sy of secilen) {
+    if (!sahipMi(sy.members, benId ?? undefined)) g.ayril.push(sy);
+    else if (sy.members.some((m) => m.user_id !== benId)) g.ortak.push(sy);
+    else g.tek.push(sy);
+  }
+  return g;
+}
+
+/** "A", "A ve B", "A, B ve C" — her ad ayrı parça (kalın), bağlaçlar düz. */
+function adlarParcasi(adlar: readonly Parca[][]): Parca[] {
+  const sonuc: Parca[] = [];
+  adlar.forEach((ad, i) => {
+    if (i > 0) sonuc.push({ metin: i === adlar.length - 1 ? t('gezilerimV17.ve') : ', ' });
+    sonuc.push(...ad);
+  });
+  return sonuc;
+}
+
+/** Gezi adı kalın, eki düz: "**Bursa Gezisi**'nde". Ek bulunamazsa (adın sonu harf değil) "gezisinde" gibi yedek kelime. */
+function ekliAd(ad: string, ekle: (ad: string) => string | null, yedek: string): Parca[] {
+  const ekli = ekle(ad);
+  const temiz = ad.trim();
+  return [{ metin: temiz, kalin: true }, { metin: ekli ? ekli.slice(temiz.length) : ` ${yedek}` }];
+}
+
+/**
+ * KK4 · grup 2: gezideki diğer kişiler (ben hariç). Adı görünen en çok iki kişi "Ayşe ve Mert de"; daha fazlası "Ayşe ve 3 kişi
+ * daha". #510: adı gizli (boş) üye adıyla yazılmaz, "1 kişi daha" diye sayılır.
+ */
+export function kisilerMetni(uyeler: SeyahatOzet['members'], benId: string | null | undefined): string {
+  const digerleri = uyeler.filter((u) => u.user_id !== benId);
+  const adlar = digerleri.map((u) => u.display_name.trim().split(/\s+/)[0]).filter(Boolean);
+  const gizli = digerleri.length - adlar.length;
+  if (gizli === 0 && adlar.length <= 2) {
+    const metin = adlar.length === 2 ? `${adlar[0]}${t('gezilerimV17.ve')}${adlar[1]}` : adlar[0];
+    return `${metin} ${dahiBaglaci(adlar[adlar.length - 1])}`;
+  }
+  if (adlar.length === 0) return t('gezilerimV17.kisiDahaYalniz', { n: digerleri.length });
+  return t('gezilerimV17.kisiDaha', { ad: adlar[0], n: digerleri.length - 1 });
+}
+
+/** `{ad}` yer tutuculu şablonu parçalara böler; yer tutucunun yerine verilen parçalar girer. */
+export function sablonParcala(sablon: string, degerler: Record<string, Parca[]>): Parca[] {
+  const sonuc: Parca[] = [];
+  let son = 0;
+  for (const m of sablon.matchAll(/\{(\w+)\}/g)) {
+    if (m.index > son) sonuc.push({ metin: sablon.slice(son, m.index) });
+    sonuc.push(...(degerler[m[1]] ?? [{ metin: m[0] }]));
+    son = m.index + m[0].length;
+  }
+  if (son < sablon.length) sonuc.push({ metin: sablon.slice(son) });
+  return sonuc;
+}
+
+/** KK4: onay sayfasının maddeleri; yalnız boş olmayan gruplar, ortak gezilerde her gezi ayrı madde (kişileri ayrı). */
+export function onayMaddeleri(g: SilmeGruplari, benId: string | null | undefined): Parca[][] {
+  const maddeler: Parca[][] = [];
+  if (g.tek.length > 0) maddeler.push(sablonParcala(t('gezilerimV17.tekSil'), { adlar: adlarParcasi(g.tek.map((sy) => [{ metin: seyahatAdi(sy), kalin: true }])) }));
+  for (const sy of g.ortak)
+    maddeler.push(
+      sablonParcala(t('gezilerimV17.ortakSil'), {
+        gezi: ekliAd(seyahatAdi(sy), bulunmaEkli, t('gezilerimV17.bulunmaYedek')),
+        kisiler: [{ metin: kisilerMetni(sy.members, benId) }],
+      }),
+    );
+  if (g.ayril.length > 0) {
+    const adlar = g.ayril.map((sy, i) => (i === g.ayril.length - 1 ? ekliAd(seyahatAdi(sy), ayrilmaEkli, t('gezilerimV17.ayrilmaYedek')) : [{ metin: seyahatAdi(sy), kalin: true }]));
+    maddeler.push(sablonParcala(t('gezilerimV17.ayrilSil'), { geziler: adlarParcasi(adlar) }));
+  }
+  return maddeler;
+}
+
+/** KK5: "3 gezi silindi" ya da "2 gezi silindi, 1 silinemedi"; hiçbiri olmadıysa "Silinemedi. Tekrar dene." */
+export function sonucMetni(basarili: number, hatali: number): string {
+  if (hatali === 0) return t('gezilerimV17.silindi', { n: basarili });
+  if (basarili === 0) return t('seyahatler.silHata');
+  return t('gezilerimV17.kismenSilindi', { n: basarili, h: hatali });
+}
+
+/** KK5: seçilenleri sırayla siler ya da ayrılır; biri hata verirse diğerleri sürer. */
+export async function topluCalistir(
+  g: SilmeGruplari,
+  sil: (id: string) => Promise<unknown>,
+  ayril: (id: string) => Promise<unknown>,
+): Promise<{ basarili: number; hatali: number }> {
+  let basarili = 0;
+  let hatali = 0;
+  const isler = [...g.tek.map((sy) => () => sil(sy.id)), ...g.ortak.map((sy) => () => sil(sy.id)), ...g.ayril.map((sy) => () => ayril(sy.id))];
+  for (const is of isler) {
+    try {
+      await is();
+      basarili++;
+    } catch {
+      hatali++;
+    }
+  }
+  return { basarili, hatali };
+}
+
+/** KK2: seçim kümesinde bir geziyi açar ya da kapatır; küme boşalırsa mod kapanır (null). */
+export function secimDegistir(secili: ReadonlySet<string> | null, id: string): Set<string> | null {
+  const yeni = new Set(secili ?? []);
+  if (yeni.has(id)) yeni.delete(id);
+  else yeni.add(id);
+  return yeni.size > 0 ? yeni : null;
+}
+
+/** KK2: "Tümünü seç"; hepsi seçiliyken "Seçimi kaldır" → seçim 0 → mod kapanır. */
+export function tumunuDegistir(secili: ReadonlySet<string> | null, idler: readonly string[]): Set<string> | null {
+  const hepsi = idler.length > 0 && idler.every((id) => secili?.has(id));
+  return hepsi || idler.length === 0 ? null : new Set(idler);
+}
+
+/**
+ * Seçim modu: `liste` ekranda seçilebilen geziler (sırasıyla). Liste değişirse (gezi silindi, ayrıldın) seçim listede kalanlarla
+ * sınırlanır. Android geri tuşu modu kapatır.
+ */
+export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin: string) => void) {
+  const { session } = useOturum();
+  const benId = session?.user.id;
+  const qc = useQueryClient();
+  const silK = useSeyahatSil();
+  const ayrilK = useSeyahattenAyril();
+  const [ham, setHam] = useState<Set<string> | null>(null);
+  const [onayAcik, setOnayAcik] = useState(false);
+  const [calisiyor, setCalisiyor] = useState(false);
+
+  const idler = useMemo(() => liste.map((sy) => sy.id), [liste]);
+  const secilen = useMemo(() => (ham ? liste.filter((sy) => ham.has(sy.id)) : []), [ham, liste]);
+  const acik = secilen.length > 0;
+
+  const kapat = () => {
+    setHam(null);
+    setOnayAcik(false);
+  };
+
+  useEffect(() => {
+    if (!acik) return;
+    const abone = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (onayAcik) setOnayAcik(false);
+      else kapat();
+      return true;
+    });
+    return () => abone.remove();
+  }, [acik, onayAcik]);
+
+  const gruplar = useMemo(() => silmeGruplari(secilen, benId), [secilen, benId]);
+  const maddeler = useMemo(() => onayMaddeleri(gruplar, benId), [gruplar, benId]);
+  const kalan = (s: Set<string> | null) => s && new Set([...s].filter((x) => idler.includes(x)));
+
+  const calistir = async () => {
+    setCalisiyor(true);
+    try {
+      const { basarili, hatali } = await topluCalistir(gruplar, (id) => silK.mutateAsync(id), (id) => ayrilK.mutateAsync(id));
+      if (hatali > 0) void qc.invalidateQueries({ queryKey: ['seyahatler'] });
+      kapat();
+      onBildirim(sonucMetni(basarili, hatali));
+    } finally {
+      setCalisiyor(false);
+    }
+  };
+
+  return {
+    acik,
+    secilen,
+    seciliMi: (id: string) => acik && !!ham?.has(id),
+    hepsiSecili: acik && secilen.length === idler.length,
+    /** KK1: basılı tutulan gezi seçili gelir. */
+    baslat: (id: string) => setHam(new Set([id])),
+    degistir: (id: string) => setHam((s) => secimDegistir(kalan(s), id)),
+    tumunu: () => setHam((s) => tumunuDegistir(kalan(s), idler)),
+    kapat,
+    onayAcik,
+    onayAc: () => setOnayAcik(true),
+    onayKapat: () => setOnayAcik(false),
+    gruplar,
+    maddeler,
+    calisiyor,
+    calistir,
+  };
+}
+
+export type TopluSecim = ReturnType<typeof useTopluSecim>;

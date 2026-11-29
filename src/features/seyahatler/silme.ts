@@ -1,7 +1,6 @@
 // #174 Seyahat silme (yalnız sahip; DB: trips_delete = is_owner, bağlı tablolar on delete cascade). Saf yardımcılar burada
 // (test edilir); kanca sorgular.ts'te.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActionSheetIOS, Alert, Platform } from 'react-native';
 
 import { OTEL_SERIT_ONEKI } from '@/features/konaklama/otelSeridi';
 import { t } from '@/i18n';
@@ -33,40 +32,4 @@ export const kendiSildiklerim = new Set<string>();
 const YEREL_ONEKLER = [OTEL_SERIT_ONEKI];
 export async function yerelKayitlariTemizle(seyahatId: string): Promise<void> {
   await Promise.all(YEREL_ONEKLER.map((o) => AsyncStorage.removeItem(o + seyahatId).catch(() => undefined)));
-}
-
-/**
- * KK1: platformun eylem menüsü (iOS ActionSheet, Android Alert); seçilirse true. Web'de menü yok — ardından gelen onay
- * penceresi (window.confirm) seçimi karşılar.
- */
-export function eylemMenusu(baslik: string, eylem: { metin: string; yikici?: boolean }, vazgec: string): Promise<boolean> {
-  return eylemlerMenusu(baslik, [eylem], vazgec).then((i) => i === 0);
-}
-
-/**
- * #405 inceleme 1: birden çok eylemli uzun basma menüsü (ör. geçmiş seyahatte "Tekrar kur" + "Seyahati sil"). Seçilen eylemin
- * sırası ya da vazgeçte null. Android Alert en çok 3 düğme gösterir: vazgeç + en çok 2 eylem. Web'de menü yok; eskisi gibi son
- * (yıkıcı) eylem seçilir, ardından gelen onay penceresi korur.
- */
-export function eylemlerMenusu(baslik: string, eylemler: { metin: string; yikici?: boolean }[], vazgec: string): Promise<number | null> {
-  if (Platform.OS === 'web') return Promise.resolve(eylemler.length - 1);
-  return new Promise((coz) => {
-    if (Platform.OS === 'ios') {
-      const yikici = eylemler.findIndex((e) => e.yikici);
-      ActionSheetIOS.showActionSheetWithOptions(
-        { title: baslik, options: [...eylemler.map((e) => e.metin), vazgec], destructiveButtonIndex: yikici >= 0 ? yikici : undefined, cancelButtonIndex: eylemler.length },
-        (i) => coz(i < eylemler.length ? i : null),
-      );
-      return;
-    }
-    Alert.alert(
-      baslik,
-      undefined,
-      [
-        { text: vazgec, style: 'cancel', onPress: () => coz(null) },
-        ...eylemler.map((e, i) => ({ text: e.metin, style: e.yikici ? ('destructive' as const) : ('default' as const), onPress: () => coz(i) })),
-      ],
-      { cancelable: true, onDismiss: () => coz(null) },
-    );
-  });
 }

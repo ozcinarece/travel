@@ -1,13 +1,12 @@
-// #405 inceleme 1 → #687 KK8: seyahat kartının gizli eylem menüsü (uzun basma) ve ekran okuyucu eylemleri. Geçmişte önce
-// "Tekrar kur" (aynı plan, yeni tarih), sonra sahipte "Seyahati sil", üyede "Seyahatten ayrıl"; onay ve kısa bildirim.
-// Gezilerim v14 ekranı ve eski liste düzeni ("Tümü") aynı kancayı kullanır.
+// #405 inceleme 1 → #687 KK8: seyahat kartının ekran okuyucu eylemleri. Geçmişte önce "Tekrar kur" (aynı plan, yeni tarih),
+// sonra sahipte "Seyahati sil", üyede "Seyahatten ayrıl"; onay ve kısa bildirim. Gezilerim v14 ekranı ve eski liste düzeni
+// ("Tümü") aynı kancayı kullanır. #754 KK6: uzun basma menüsü kalktı; basılı tutmak çoklu seçimi açar (`topluSecim.ts`).
 import { router } from 'expo-router';
 
 import { useSeyahattenAyril } from '@/features/davet/sorgular';
-import { eylemlerMenusu, sahipMi, silmeMetni } from '@/features/seyahatler/silme';
+import { sahipMi, silmeMetni } from '@/features/seyahatler/silme';
 import { useSeyahatSil } from '@/features/seyahatler/sorgular';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
-import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
 import { onayIste } from '@/lib/onay';
 import { useOturum } from '@/lib/oturum';
@@ -46,18 +45,12 @@ export function useSeyahatEylemleri(onBildirim: (metin: string) => void) {
     }
   };
 
-  /** Satırın eylemleri: geçmişte önce "Tekrar kur", sonra sahipte sil / üyede ayrıl. Uzun basma menüsü ve ekran okuyucu aynı listeyi kullanır. */
+  /** Satırın ekran okuyucu eylemleri: geçmişte önce "Tekrar kur", sonra sahipte sil / üyede ayrıl. */
   const eylemler = (sy: SeyahatOzet, tekrar: boolean): Eylem[] => {
     const sahip = sahipMi(sy.members, session?.user.id);
     const ayrilSil: Eylem = { ad: 'sil', metin: t(sahip ? 'seyahatler.sil' : 'davet.grup.ayril'), yikici: sahip, calistir: () => silYaDaAyril(sy, sahip) };
     return tekrar ? [{ ad: 'tekrar', metin: t('seyahatler.tekrarKur'), calistir: () => tekrarKur(sy.id) }, ayrilSil] : [ayrilSil];
   };
 
-  const uzunBas = async (sy: SeyahatOzet, tekrar = false) => {
-    const liste = eylemler(sy, tekrar);
-    const i = await eylemlerMenusu(seyahatAdi(sy), liste, t('genel.vazgec'));
-    if (i !== null) await liste[i].calistir();
-  };
-
-  return { eylemler, uzunBas };
+  return { eylemler, tekrarKur };
 }

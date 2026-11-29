@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import { Alert, Platform } from 'react-native';
+import { Alert } from 'react-native';
 
 import { KAPAK_TONLARI, kapakTonu } from '@/components/seyahatler/SeyahatKapagi';
 import { kalanEtiketi, SeyahatlerimListesi } from '@/components/seyahatler/SeyahatlerimListesi';
@@ -64,11 +64,11 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-const ciz = () => {
+const ciz = (onUzunBas?: (sy: SeyahatOzet) => void) => {
   istemci = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   return render(
     <QueryClientProvider client={istemci}>
-      <SeyahatlerimListesi yaklasan={bitmemis(siniflandir(mockSeyahatler))} gecmis={biten(siniflandir(mockSeyahatler))} onBildirim={() => {}} />
+      <SeyahatlerimListesi yaklasan={bitmemis(siniflandir(mockSeyahatler))} gecmis={biten(siniflandir(mockSeyahatler))} onBildirim={() => {}} onUzunBas={onUzunBas} />
     </QueryClientProvider>,
   );
 };
@@ -105,9 +105,10 @@ describe('Seyahatlerim (#405 KK2)', () => {
     expect(ekran.queryByText('YAKLAŞAN')).toBeNull();
   });
 
-  it('inceleme 1: geçmişte "Tekrar kur" uzun basma menüsünde ve satırın erişilebilirlik eylemlerinde; yaklaşanda yalnız sil', async () => {
+  it('inceleme 1: geçmişte "Tekrar kur" satırın erişilebilirlik eylemlerinde; yaklaşanda yalnız sil. #754 KK6: uzun basma menü açmaz, seçimi başlatır', async () => {
     mockSeyahatler = [seyahat('eski', 'Eskişehir', '2026-09-01', '2026-09-02'), seyahat('gelecek', 'Bursa', '2099-01-12', '2099-01-14'), seyahat('sonraki', 'Mardin', '2099-03-01', '2099-03-02')];
-    const ekran = ciz();
+    const uzunBas = jest.fn();
+    const ekran = ciz(uzunBas);
     const etiketler = (n: { props: Record<string, unknown> }) => (n.props.accessibilityActions as { label: string }[]).map((a) => a.label);
     const gecmisSatir = ekran.getByRole('button', { name: /^Eskişehir,/ });
     expect(etiketler(gecmisSatir)).toEqual(['Tekrar kur', 'Seyahati sil']);
@@ -115,18 +116,10 @@ describe('Seyahatlerim (#405 KK2)', () => {
     expect(etiketler(ekran.getByTestId('seyahatlerim-buyuk-kart'))).toEqual(['Seyahati sil']);
     fireEvent(gecmisSatir, 'accessibilityAction', { nativeEvent: { actionName: 'tekrar' } });
     expect(mockRouter.navigate).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/(tabs)/yeni', params: expect.objectContaining({ tekrar: 'eski' }) }));
-    mockRouter.navigate.mockClear();
-    // Uzun basma (Android Alert): vazgeç + Tekrar kur + Seyahati sil; "Tekrar kur" seçilince aynı yol.
-    const onceki = Platform.OS;
-    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
-    const uyari = jest.spyOn(Alert, 'alert').mockImplementation((_b, _m, dugmeler) => {
-      expect(dugmeler?.map((d) => d.text)).toEqual(['Vazgeç', 'Tekrar kur', 'Seyahati sil']);
-      dugmeler?.[1].onPress?.();
-    });
+    const uyari = jest.spyOn(Alert, 'alert');
     fireEvent(gecmisSatir, 'longPress');
-    await waitFor(() => expect(mockRouter.navigate).toHaveBeenCalledWith(expect.objectContaining({ params: expect.objectContaining({ tekrar: 'eski' }) })));
-    expect(uyari).toHaveBeenCalledTimes(1);
-    Object.defineProperty(Platform, 'OS', { value: onceki, configurable: true });
+    expect(uyari).not.toHaveBeenCalled();
+    expect(uzunBas).toHaveBeenCalledWith(expect.objectContaining({ id: 'eski' }));
   });
 
   it('inceleme 2: kapak kanvastaki yer tutucu; ton seyahatten kararlı, 4 tonun içinde', () => {

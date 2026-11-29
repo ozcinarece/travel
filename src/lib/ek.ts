@@ -80,6 +80,15 @@ export function bulunmaEkli(ad: string): string | null {
 }
 
 /**
+ * #754: özel adın ayrılma eki — "Bursa'dan", "Eskişehir'den", "Kars'tan", "Bursa Gezisi'nden". Bulunma ekinin sonuna -n
+ * (aynı ünlü uyumu, aynı sertleşme, aynı -n- kaynaştırması). Harfle bitmeyen adda karar verilemez → null.
+ */
+export function ayrilmaEkli(ad: string): string | null {
+  const bulunma = bulunmaEkli(ad);
+  return bulunma ? `${bulunma}n` : null;
+}
+
+/**
  * #432 KK9: özel adın ilgi eki — "Ayşe'nin", "Mert'in", "Okan'ın", "Burcu'nun", "Göktürk'ün". Son ünlüye göre -ın/-in/-un/-ün;
  * ünlüyle biten adda kaynaştırma -n-. Harfle bitmeyen adda karar verilemez → null.
  */

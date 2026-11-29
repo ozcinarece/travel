@@ -18,10 +18,10 @@ import { anaV5, renk, yazi, yuzRenkleri } from '@/theme';
  * #275 KK4 → #405 KK2 (UX önerileri kanvası, `Ana_v6_Seyahatlerim`): Seyahatlerim sekmesinin listesi.
  * YAKLAŞAN — bitmemiş seyahatler ve taslaklar (tarih sırası, taslaklar sonda). En yakını büyük kapakla: "N gün kaldı"
  * etiketi, ad, "tarih · gün · durak", turuncu "Sıradaki adım: …" (`serit.ts`), sağda kişi yüzleri; diğerleri satır.
- * GEÇMİŞ — satır: "ay · gün · kişiler". Satır dokununca seyahati açar; sağda kanvastaki ok. Uzun basınca #174 menüsü: sahipte
- * "Seyahati sil", üyede "Seyahatten ayrıl"; onay, kısa bildirim. #405 inceleme 1: geçmişte "Tekrar kur" (aynı plan, yeni tarih)
- * aynı menünün ilk eylemi; ekran okuyucu için hepsi satırın `accessibilityActions`'ında (iç içe düğme yok).
- * #687 KK8: Gezilerim v14'ten sonra bu düzen "Tümü" ekranında (`/gezilerim-tumu`) yaşar; eylemler `useSeyahatEylemleri`'nde.
+ * GEÇMİŞ — satır: "ay · gün · kişiler". Satır dokununca seyahati açar; sağda kanvastaki ok. #174 eylemleri (sahipte "Seyahati
+ * sil", üyede "Seyahatten ayrıl"; #405 inceleme 1: geçmişte önce "Tekrar kur") ekran okuyucu için satırın `accessibilityActions`'ında
+ * (iç içe düğme yok). #687 KK8: Gezilerim v14'ten sonra bu düzen "Tümü" ekranında (`/gezilerim-tumu`) yaşar; eylemler
+ * `useSeyahatEylemleri`'nde. #754 KK6: uzun basma menüsü kalktı; basılı tutmak `onUzunBas` ile çoklu seçimi açar.
  */
 export function SeyahatlerimListesi({
   yaklasan,
@@ -29,6 +29,7 @@ export function SeyahatlerimListesi({
   onBildirim,
   gecmisBasligi = true,
   bosMetin,
+  onUzunBas,
 }: {
   yaklasan: SeyahatOzet[];
   gecmis: SeyahatOzet[];
@@ -37,10 +38,13 @@ export function SeyahatlerimListesi({
   gecmisBasligi?: boolean;
   /** #687: boşken gösterilecek metin (verilmezse "+ Seyahat" cümlesi). */
   bosMetin?: string;
+  /** #754 KK1: basılı tutulan gezi (seçim modu); verilmezse uzun basma bir şey yapmaz. */
+  onUzunBas?: (sy: SeyahatOzet) => void;
 }) {
   const durumlar = useSeyahatDurumlari();
   const { session } = useOturum();
-  const { eylemler, uzunBas } = useSeyahatEylemleri(onBildirim);
+  const { eylemler } = useSeyahatEylemleri(onBildirim);
+  const uzunBas = (sy: SeyahatOzet) => onUzunBas?.(sy);
 
   const ac = (id: string) => router.push({ pathname: '/seyahat/[id]', params: { id } });
 
@@ -76,7 +80,7 @@ export function SeyahatlerimListesi({
         <>
           {gecmisBasligi ? <Text style={s.baslikGecmis}>{t('seyahatler.gecmis')}</Text> : null}
           {gecmis.map((sy) => (
-            <Satir key={sy.id} seyahat={sy} alt={gecmisAlt(sy, benimId)} eylemler={eylemler(sy, true)} onPress={() => ac(sy.id)} onUzunBas={() => uzunBas(sy, true)} />
+            <Satir key={sy.id} seyahat={sy} alt={gecmisAlt(sy, benimId)} eylemler={eylemler(sy, true)} onPress={() => ac(sy.id)} onUzunBas={() => uzunBas(sy)} />
           ))}
         </>
       ) : null}

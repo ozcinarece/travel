@@ -6,18 +6,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DavetlerBolumu } from '@/components/davet/DavetlerBolumu';
 import { EkranBasligi } from '@/components/EkranBasligi';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
+import { SecimEkrani } from '@/components/seyahatler/SecimModu';
 import { SeyahatlerimListesi } from '@/components/seyahatler/SeyahatlerimListesi';
 import { KisaBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
 import { useDavetEylemleri, useDavetlerim } from '@/features/davet/uygulamaIci';
 import { biten, siniflandir } from '@/features/seyahatler/siniflandir';
+import { useSeyahatEylemleri } from '@/features/seyahatler/eylemler';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
+import { useTopluSecim } from '@/features/seyahatler/topluSecim';
 import { t } from '@/i18n';
 import { renk } from '@/theme';
 
 /**
  * #687 KK2 · KK5 · KK8: Gezilerim v14'ün "Tümü (N)" ve "Tüm davetler" bağlantıları. Kanvasta bu ekranların çizimi yok
  * (tasarım bekliyor): eski liste düzeni korunur — geçmişte #405 satırları (uzun basınca "Tekrar kur" menüsü), davetlerde #573
- * DAVETLER kutuları. Başlık ve geri düğmesi mevcut `EkranBasligi`; ekran başlığı "Geçmiş" olduğundan listenin GEÇMİŞ bölüm başlığı
+ * DAVETLER kutuları. #754 (Gezilerim v17): geçmişte satıra basılı tutunca çoklu seçim (`SecimEkrani`), toplu silme / ayrılma. Başlık ve geri düğmesi mevcut `EkranBasligi`; ekran başlığı "Geçmiş" olduğundan listenin GEÇMİŞ bölüm başlığı
  * çizilmez. Davetlerde kutu boşalınca (hepsi yanıtlandı, Geri al süresi de bitti) Gezilerim'e dönülür.
  */
 export default function GezilerimTumuEkrani() {
@@ -33,6 +36,16 @@ export default function GezilerimTumuEkrani() {
   useEffect(() => {
     if (kutuBos) geri();
   }, [kutuBos]);
+  const { tekrarKur } = useSeyahatEylemleri(bildirim.goster);
+  const secilebilir = useMemo(() => (davetler ? [] : gecmis), [davetler, gecmis]);
+  const gecmisIdler = useMemo(() => new Set(gecmis.map((sy) => sy.id)), [gecmis]);
+  const secim = useTopluSecim(secilebilir, bildirim.goster);
+  if (secim.acik)
+    return (
+      <SafeAreaView style={s.ekran} edges={['top']}>
+        <SecimEkrani secim={secim} liste={secilebilir} tekrarKurulur={gecmisIdler} onTekrarKur={tekrarKur} />
+      </SafeAreaView>
+    );
   return (
     <SafeAreaView style={s.ekran} edges={['top']}>
       <EkranBasligi baslik={t(davetler ? 'gezilerimV14.davetlerBaslik' : 'gezilerimV14.gecmis')} geri={geri} />
@@ -40,7 +53,7 @@ export default function GezilerimTumuEkrani() {
         {davetler ? (
           <DavetlerBolumu davetler={davet.davetler} onHayir={davet.reddet} onKatil={davet.katil} katilan={davet.katilan} />
         ) : seyahatler.data ? (
-          <SeyahatlerimListesi yaklasan={[]} gecmis={gecmis} onBildirim={bildirim.goster} gecmisBasligi={false} bosMetin={t('gezilerimV14.gecmisBos')} />
+          <SeyahatlerimListesi yaklasan={[]} gecmis={gecmis} onBildirim={bildirim.goster} gecmisBasligi={false} bosMetin={t('gezilerimV14.gecmisBos')} onUzunBas={(sy) => secim.baslat(sy.id)} />
         ) : (
           <ActivityIndicator color={renk.ana} style={s.yukleniyor} accessibilityLabel={t('seyahatlerim.yukleniyor')} />
         )}
