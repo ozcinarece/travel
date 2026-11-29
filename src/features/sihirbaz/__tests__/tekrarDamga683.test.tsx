@@ -1,0 +1,116 @@
+// #683 KK2: damgası olmayan ya da 30 günü geçmiş kaynakta "Tekrar kur" koordinatı now() ile tazelemez; şehir Google kimliğinden
+// yeniden seçilir. KK3(2) (karar C, sunucu tetikleyicisi yok): damga vermeden yazılmış bir kopyadan kurulan yeni seyahat, kaynağın
+// koordinatını now() damgasıyla yazmaz. Maliyet: en çok 1 `hafifYerler` çağrısı. Supabase ve Places sahte.
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { useSeyahatOlustur } from '@/features/seyahatler/sorgular';
+
+import { tekrarSehri, useTekrarKaynagi } from '../girisler';
+
+const mockKaynak = {
+  id: 'kaynak',
+  name: 'Bursa gezisi',
+  city_place_id: 'c1',
+  city_label: 'Bursa',
+  country_code: 'TR',
+  lat: 40.18,
+  lng: 29.06,
+  tz: 'Europe/Istanbul',
+  google_fetched_at: null as string | null,
+};
+const mockYazilan: Record<string, unknown>[] = [];
+jest.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: () => ({
+      select: () => ({ eq: () => ({ single: async () => ({ data: mockKaynak, error: null }) }) }),
+      insert: (satir: Record<string, unknown>) => {
+        mockYazilan.push(satir);
+        return { select: () => ({ single: async () => ({ data: { id: 'yeni' }, error: null }) }) };
+      },
+    }),
+  },
+}));
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ hesapli: true, session: { user: { id: 'u1' } } }) }));
+const mockHafif = jest.fn(async (ids: string[]) => ids.map((place_id) => ({ place_id, ad: 'Bursa', lat: 40.19, lng: 29.07, tz: 'Europe/Istanbul', ulke_kodu: 'TR' })));
+jest.mock('@/features/yerler/api', () => ({
+  ...jest.requireActual<object>('@/features/yerler/api'),
+  hafifYerler: (ids: string[]) => mockHafif(ids),
+}));
+
+const satir = { city_place_id: 'c1', city_label: 'Bursa', country_code: 'TR', tz: 'Europe/Istanbul', lat: 40.18, lng: 29.06 };
+const gunOnce = (n: number) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
+
+function sarici() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const Sarici = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+  return { qc, Sarici };
+}
+
+/** Tekrar kur akışı: kaynağı oku, yeni seyahati yaz; yazılan satırı döndürür. */
+async function tekrarKur() {
+  const { qc, Sarici } = sarici();
+  const { result, unmount } = renderHook(() => ({ kaynak: useTekrarKaynagi('kaynak'), olustur: useSeyahatOlustur() }), { wrapper: Sarici });
+  await waitFor(() => expect(result.current.kaynak.data).toBeDefined());
+  await act(async () => {
+    await result.current.olustur.mutateAsync({ sehir: result.current.kaynak.data!.sehir, name: null, start_date: null, end_date: null });
+  });
+  unmount();
+  qc.clear();
+  return mockYazilan[mockYazilan.length - 1];
+}
+
+beforeEach(() => {
+  mockHafif.mockClear();
+  mockYazilan.length = 0;
+  mockKaynak.google_fetched_at = null;
+});
+
+describe('#683 KK2: damgasız ya da eski damgalı kaynak', () => {
+  it('tekrarSehri null döner (damga now() sayılmaz)', () => {
+    expect(tekrarSehri({ ...satir, google_fetched_at: null })).toBeNull();
+    expect(tekrarSehri({ ...satir })).toBeNull();
+    expect(tekrarSehri({ ...satir, google_fetched_at: '' })).toBeNull();
+    expect(tekrarSehri({ ...satir, google_fetched_at: gunOnce(31) })).toBeNull();
+  });
+
+  it('şehir yeniden seçilir; tek hafifYerler çağrısı, seçim kaynağın koordinatını taşımaz', async () => {
+    const { qc, Sarici } = sarici();
+    const { result, unmount } = renderHook(() => useTekrarKaynagi('kaynak'), { wrapper: Sarici });
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(mockHafif).toHaveBeenCalledTimes(1);
+    expect(mockHafif).toHaveBeenCalledWith(['c1']);
+    expect(result.current.data?.sehir).toMatchObject({ place_id: 'c1', lat: 40.19, lng: 29.07 });
+    expect(result.current.data?.sehir.google_fetched_at ?? null).toBeNull();
+    unmount();
+    qc.clear();
+  });
+});
+
+describe('#683 KK3(2): damga vermeden yazılan kopya (istemci, karar C)', () => {
+  it('damgasız kopyadan Tekrar kur: yeni seyahat kaynağın koordinatını now() damgasıyla yazmaz, Google koordinatı yazılır', async () => {
+    const once = Date.now();
+    const yazilan = await tekrarKur();
+    expect(mockHafif).toHaveBeenCalledTimes(1);
+    expect(yazilan).toMatchObject({ city_place_id: 'c1', lat: 40.19, lng: 29.07 });
+    // Damga, koordinatın Google'dan alındığı an (şimdi); yaşı bilinmeyen kaynak koordinatına verilmez.
+    expect(new Date(yazilan.google_fetched_at as string).getTime()).toBeGreaterThanOrEqual(once - 1000);
+  });
+
+  it('30 günü geçmiş damgalı kaynaktan Tekrar kur: şehir yeniden seçilir, eski koordinat yazılmaz', async () => {
+    mockKaynak.google_fetched_at = gunOnce(31);
+    const yazilan = await tekrarKur();
+    expect(mockHafif).toHaveBeenCalledTimes(1);
+    expect(yazilan).toMatchObject({ lat: 40.19, lng: 29.07 });
+  });
+
+  it('taze damgalı kaynaktan Tekrar kur: Google çağrısı yok, kaynağın damgası taşınır', async () => {
+    const damga = gunOnce(10);
+    mockKaynak.google_fetched_at = damga;
+    const yazilan = await tekrarKur();
+    expect(mockHafif).not.toHaveBeenCalled();
+    expect(yazilan).toMatchObject({ lat: 40.18, lng: 29.06, google_fetched_at: damga });
+  });
+});

@@ -57,10 +57,13 @@ type TekrarSatiri = {
  * Kaynak seyahatin şehri seçim olarak; merkezi boşaldıysa null (çağıran şehri Google kimliğinden yeniden seçer). #663 KK4: seçim
  * kaynağın şehir damgasını taşır (yeni seyahat `sehirKonumu()` ile bu damgayla yazılır, now() ile değil). Damga 30 günü geçtiyse
  * (gece temizliği henüz boşaltmadıysa) merkez boşalmış sayılır: yeni seyahat null merkezle doğmaz, şehir yeniden seçilir.
+ * #683 KK2: damgası olmayan kaynakta da (yaşı bilinmiyor) null; damga now() sayılıp koordinat tazelenmez, şehir yeniden seçilir
+ * (en çok 1 `hafifYerler`). Karar C: kural yalnız istemcide (sunucu tetikleyicisi yok).
  */
 export function tekrarSehri(d: TekrarSatiri, simdi: Date = new Date()): SehirSecimi | null {
   if (typeof d.lat !== 'number' || typeof d.lng !== 'number') return null;
   const google_fetched_at = d.google_fetched_at ?? null;
+  if (!google_fetched_at) return null;
   if (sehirKonumu({ lat: d.lat, lng: d.lng, google_fetched_at }, simdi).lat === null) return null;
   return { place_id: d.city_place_id, ad: d.city_label, ikincil: '', lat: d.lat, lng: d.lng, tz: d.tz, country_code: d.country_code, google_fetched_at };
 }
