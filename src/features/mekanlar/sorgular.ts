@@ -134,6 +134,12 @@ export function useMekanSil(seyahatId: string) {
   });
 }
 
+/** #681 inceleme 4: verilen seyahatin mekan listesini yeniler (kanca o an başka seyahate bakarken de doğru anahtar). */
+export function useMekanlariYenile() {
+  const qc = useQueryClient();
+  return (seyahatId: string) => qc.invalidateQueries({ queryKey: ['mekanlar', seyahatId] });
+}
+
 /**
  * PRD §5.5 / 3.4 KK8: seyahat açıkken places, stops, days, members Realtime aboneliği;
  * her değişiklikte ilgili sorgu yenilenir (2 sn içinde ekran güncellenir).

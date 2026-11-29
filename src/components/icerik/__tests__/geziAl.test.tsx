@@ -405,16 +405,25 @@ describe('#193 Mevcut seyahat (KK5–KK9)', () => {
 });
 
 describe('#681 KK1: "Değiştir" — seçici açık gelir, seçilen seyahat bildirilir', () => {
-  it('seçici açık; seyahat çipine dokununca onSeyahatSec çağrılır, sayfa o seyahatin gün seçimine geçmez; "Yeni seyahat" bugünkü gibi', () => {
+  it('seçici açık; seyahat çipine dokununca onSeyahatSec çağrılır; "Yeni seyahat" çipi ve bütün planı alma bölümü yok', () => {
     mevcutSeyahat();
     const onSeyahatSec = jest.fn<(id: string) => void>();
     ac('t1', { seciciAcik: true, onSeyahatSec });
     expect(screen.getByRole('button', { expanded: true, name: /Eskişehir Gezisi · 17–18 May/ })).toBeTruthy();
+    // İnceleme 2–3: yer taşıma çekmecesinde yalnız seyahat seçici; yeni seyahat ve "N durağı al" yok.
+    expect(screen.queryByRole('button', { name: /Yeni seyahat/ })).toBeNull();
+    expect(screen.queryByText(/durağı al/)).toBeNull();
+    expect(screen.queryByText(/Cuma 17'ye/)).toBeNull();
+    expect(screen.queryByText('Seyahati aç ve planı al')).toBeNull();
     fireEvent.press(screen.getByRole('button', { selected: true, name: /Eskişehir Gezisi/ }));
     expect(onSeyahatSec).toHaveBeenCalledWith('t1');
-    fireEvent.press(screen.getByRole('button', { name: /Yeni seyahat/ }));
-    expect(onSeyahatSec).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Seyahati aç ve planı al')).toBeTruthy();
+  });
+
+  it('"Değiştir" dışında (onSeyahatSec yok) "Yeni seyahat" çipi ve plan bölümü bugünkü gibi', () => {
+    mevcutSeyahat();
+    ac('t1', { seciciAcik: true });
+    expect(screen.getByRole('button', { name: /Yeni seyahat/ })).toBeTruthy();
+    expect(screen.getByText('3 durağı al')).toBeTruthy();
   });
 });
 

@@ -21,9 +21,11 @@ type Props = {
   /** İçeriğin şehri ("Farklı şehir" eki için). */
   sehirAdi: string | null | undefined;
   onSec: (id: string | null) => void;
+  /** #681 inceleme 2: "Değiştir" (yer taşıma) çekmecesinde "Yeni seyahat" çipi yok. */
+  yeniYok?: boolean;
 };
 
-export function HedefSeridi({ seyahatler, hedefId, sehirAdi, onSec }: Props) {
+export function HedefSeridi({ seyahatler, hedefId, sehirAdi, onSec, yeniYok = false }: Props) {
   const ref = useRef<ScrollView>(null);
   // Yalnız açılışta bir kez kaydırılır; kullanıcı çipe dokunduktan ya da kaydırdıktan sonra şerit kendi kendine oynamaz.
   const bitti = useRef(false);
@@ -93,10 +95,12 @@ export function HedefSeridi({ seyahatler, hedefId, sehirAdi, onSec }: Props) {
           </Pressable>
         );
       })}
-      <Pressable accessibilityRole="button" accessibilityState={{ selected: hedefId == null }} onPress={() => sec(null)} style={[s.cip, s.cipYeni, hedefId == null && s.cipSecili]}>
-        <Ikon ad="arti" boyut={14} renk={hedefId == null ? renk.zemin : renk.ana} kalinlik={3} />
-        <Text style={[s.cipMetin, hedefId == null && s.cipMetinSecili]}>{t('gezi.yeniSeyahat')}</Text>
-      </Pressable>
+      {yeniYok ? null : (
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: hedefId == null }} onPress={() => sec(null)} style={[s.cip, s.cipYeni, hedefId == null && s.cipSecili]}>
+          <Ikon ad="arti" boyut={14} renk={hedefId == null ? renk.zemin : renk.ana} kalinlik={3} />
+          <Text style={[s.cipMetin, hedefId == null && s.cipMetinSecili]}>{t('gezi.yeniSeyahat')}</Text>
+        </Pressable>
+      )}
     </ScrollView>
   );
 }

@@ -2,9 +2,11 @@
 // KK2 kapak atfı başlık bloğunun son satırı, KK3 Yazı sekmesindeki mekan Plan satırı. Veri kancaları taklit; ekran gerçek.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { InceEkle } from '@/components/ortak/YerSatiri';
 import { t } from '@/i18n';
+import { anaV5 } from '@/theme';
 
 import GeziEkrani from '../../../app/gezi/[slug]';
 
@@ -30,10 +32,12 @@ const mockSil = jest.fn(async (id: string) => {
 });
 // Liste önbelleği ekleme sonrası henüz yenilenmemiş gibi (`bayat`): taşıma eski satırı taze okumalı.
 const mockOnbellek = { bayat: false };
+const mockYenile = jest.fn(async (_seyahatId: string) => undefined);
 const mockIdBul = jest.fn(async (seyahatId: string, placeId: string) => mockListe[seyahatId]?.find((m) => m.place_id === placeId)?.id ?? null);
 jest.mock('@/features/mekanlar/sorgular', () => ({
   mekanIdBul: (a: string, b: string) => mockIdBul(a, b),
   useMekanlar: (id?: string) => ({ data: id ? (mockOnbellek.bayat ? [] : [...(mockListe[id] ?? [])]) : undefined }),
+  useMekanlariYenile: () => mockYenile,
   useMekanSil: () => ({ mutate: (id: string) => void mockSil(id), mutateAsync: mockSil, isPending: false }),
   useMekanGuncelle: () => ({ mutate: jest.fn() }),
 }));
@@ -138,6 +142,7 @@ beforeEach(() => {
   mockEkle.mockClear();
   mockSil.mockClear();
   mockIdBul.mockClear();
+  mockYenile.mockClear();
   mockOnbellek.bayat = false;
   mockAlProps.son = null;
   mockGezi = geziKur();
@@ -179,6 +184,8 @@ describe('#681 KK1: ilk "+" nereye ekledi', () => {
     await bekle();
     expect(mockEkle).toHaveBeenLastCalledWith(expect.objectContaining({ seyahatId: 't2', place_id: 'p1' }));
     expect(mockSil).toHaveBeenCalledWith(eskiId);
+    // İnceleme 4: silme kancası sayfanın yeni seyahatine bağlı; eski seyahatin listesi açıkça yenilenir.
+    expect(mockYenile).toHaveBeenCalledWith('t1');
     expect(mockListe.t1).toHaveLength(0);
     expect(mockListe.t2.map((m) => m.place_id)).toEqual(['p1']);
     expect(screen.queryByTestId('gezi-al')).toBeNull();
@@ -232,6 +239,13 @@ describe('#681 KK1: ilk "+" nereye ekledi', () => {
 });
 
 describe('#681 KK2: kapak atfı satırı', () => {
+  it('kaynak yoksa ("Foto: Tripmate") dokunulmaz ve alt çizgi yok', () => {
+    mockGezi = geziKur({ kapak_url: 'https://foto.test/k.jpg', kapak_atif: { yazar: 'Tripmate' } });
+    render(<GeziEkrani />);
+    const yazi = within(screen.getByTestId('kapak-atif-satiri')).getByText(t('kapak.atifTripmate'));
+    expect(StyleSheet.flatten(yazi.parent?.parent?.props.style).borderBottomWidth).toBeUndefined();
+  });
+
   it('kapak fotoğrafı yoksa satır yok', () => {
     render(<GeziEkrani />);
     expect(screen.queryByTestId('kapak-atif-satiri')).toBeNull();
@@ -246,6 +260,10 @@ describe('#681 KK2: kapak atfı satırı', () => {
     expect(within(satir).getByText(' · CC BY-SA')).toBeTruthy();
     // Eski koyu kutu (`kapak-atfi`) yok.
     expect(screen.queryByTestId('kapak-atfi')).toBeNull();
+    // İnceleme 1: alt çizgi kabın alt kenarı (#C3C9D6, iki platformda aynı); metin süsü yok.
+    const yazi = within(satir).getByText('Foto: Ali Veli');
+    expect(StyleSheet.flatten(yazi.parent?.parent?.props.style)).toEqual(expect.objectContaining({ borderBottomWidth: 1, borderBottomColor: anaV5.inceKenar, paddingBottom: 2 }));
+    expect(StyleSheet.flatten(yazi.props.style).textDecorationLine).toBeUndefined();
     fireEvent.press(satir);
     expect(screen.getByText(t('kapak.pencereBaslik'))).toBeTruthy();
   });

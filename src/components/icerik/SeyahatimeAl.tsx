@@ -76,7 +76,10 @@ type Props = {
   yukleniyor?: boolean;
   /** #681 KK1: "Değiştir"den açılınca seyahat seçici açık gelir. */
   seciciAcik?: boolean;
-  /** #681 KK1: verilirse seçicide bir seyahate dokunmak onu bildirir (yer oraya taşınır); "Yeni seyahat" bugünkü gibi. */
+  /**
+   * #681 KK1: verilirse "Değiştir" modu — seçicide bir seyahate dokunmak onu bildirir (yer oraya taşınır). İnceleme 2–3: bu
+   * modda "Yeni seyahat" çipi ve bütün planı alma bölümü (gün eşleşmesi, "N durağı al", yeni seyahat formu) yok.
+   */
   onSeyahatSec?: (seyahatId: string) => void;
 };
 
@@ -116,6 +119,7 @@ export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, on
                         seyahatler={seyahatler}
                         hedefId={hedef?.id ?? null}
                         sehirAdi={gezi.sehirler?.ad}
+                        yeniYok={!!onSeyahatSec}
                         onSec={(id) => {
                           if (id && onSeyahatSec) return onSeyahatSec(id);
                           setHedefId(id ?? YENI);
@@ -125,7 +129,7 @@ export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, on
                     ) : null}
                   </>
                 ) : null}
-                {!hedef ? (
+                {onSeyahatSec ? null : !hedef ? (
                   <YeniSeyahat gezi={gezi} form={form} setForm={setForm} onYeni={onYeni} hata={hata} />
                 ) : (
                   // Seyahat değişince gün seçimi ve eşleşme baştan kurulur.

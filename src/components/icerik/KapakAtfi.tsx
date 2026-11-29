@@ -93,7 +93,7 @@ export function GoogleFotoAtfi({ yazar, uri, stil }: { yazar: string | null | un
 
 /**
  * #681 KK2 (kanvas `HazirGezi_v7_Plan`): hazır gezide atıf kutusuz, başlık bloğunun son satırı — 12 px `#5B6178`, ince alt
- * çizgi (`#C3C9D6`). Metin ve ekran okuyucu etiketi kutuyla aynı; yazar "…" ile kısalır, lisans kesilmez. Dokununca
+ * çizgi (`#C3C9D6`, kabın alt kenarı). Metin ve ekran okuyucu etiketi kutuyla aynı; yazar "…" ile kısalır, lisans kesilmez. Dokununca
  * "Fotoğraf hakkında" açılır; kaynak yoksa (ör. "Foto: Tripmate") dokunulmaz ve alt çizgi yok. Dokunma alanı 44 pt.
  */
 function AtifSatiri({ atif, stil }: { atif: Atif; stil?: StyleProp<ViewStyle> }) {
@@ -102,9 +102,10 @@ function AtifSatiri({ atif, stil }: { atif: Atif; stil?: StyleProp<ViewStyle> })
   const kisa = tripmate ? null : lisansKisaAdi(atif.lisans);
   const etiket = tripmate ? t('kapak.erisimTripmate') : atif.lisans ? t('kapak.erisim', { yazar: atif.yazar, lisans: atif.lisans }) : t('kapak.erisimLisanssiz', { yazar: atif.yazar });
   const dokunulur = !tripmate && !!atif.kaynak_url;
-  const metin = [s.satirMetin, dokunulur && s.satirCizgi];
+  const metin = s.satirMetin;
+  // #681 inceleme 1: alt çizgi metin süsü değil kabın alt kenarı (Android `textDecorationColor`'ı yok saymaz, iki platform aynı).
   const icerik = (
-    <View style={s.satirKap}>
+    <View style={[s.satirKap, dokunulur && s.satirCizgi]}>
       <Text style={[metin, s.yazar]} numberOfLines={1} ellipsizeMode="tail">
         {tripmate ? t('kapak.atifTripmate') : t('kapak.atif', { yazar: atif.yazar })}
       </Text>
@@ -154,6 +155,6 @@ const s = StyleSheet.create({
   satir: { alignSelf: 'flex-start', maxWidth: '100%', paddingTop: 2 },
   satirKap: { flexDirection: 'row', alignItems: 'center' },
   satirMetin: { fontFamily: yazi.normal, fontSize: 12, lineHeight: 16, color: anaV5.ikincil },
-  satirCizgi: { textDecorationLine: 'underline', textDecorationColor: anaV5.inceKenar },
+  satirCizgi: { borderBottomWidth: 1, borderBottomColor: anaV5.inceKenar, paddingBottom: 2 },
   ek: { flexShrink: 0 },
 });

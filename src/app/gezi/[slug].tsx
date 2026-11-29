@@ -27,7 +27,7 @@ import { rehberKartIdleri, rehberMekanIdleri } from '@/features/icerik/rehber';
 import { cozumSebebi, olayYaz, useGezi, useGeziAlinma } from '@/features/icerik/sorgular';
 import { hedefSeyahatler, useYereEkle, varsayilanHedef } from '@/features/icerik/yerEkle';
 import { useGeriAlinabilirSil } from '@/features/mekanlar/geriAlinabilirSil';
-import { mekanIdBul, useMekanGuncelle, useMekanlar, useMekanSil } from '@/features/mekanlar/sorgular';
+import { mekanIdBul, useMekanGuncelle, useMekanlar, useMekanlariYenile, useMekanSil } from '@/features/mekanlar/sorgular';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
@@ -106,6 +106,7 @@ export default function GeziEkrani() {
   const [eklendi, setEklendi] = useState<{ yer: Yer; seyahatId: string; metin: string } | null>(null);
   const [tasinan, setTasinan] = useState<{ yer: Yer; seyahatId: string } | null>(null);
   const sil = useMekanSil(hedef?.id ?? '');
+  const mekanlariYenile = useMekanlariYenile();
   useEffect(() => {
     if (!eklendi) return;
     const z = setTimeout(() => setEklendi(null), EKLENDI_MS);
@@ -237,7 +238,11 @@ export default function GeziEkrani() {
       eklendiMi = true;
       const onbellek = hedef?.id === t0.seyahatId ? hedefMekanlar.data?.find((m) => m.place_id === t0.yer.place_id)?.id : undefined;
       const eskiId = onbellek ?? (await mekanIdBul(t0.seyahatId, t0.yer.place_id));
-      if (eskiId) await sil.mutateAsync(eskiId);
+      if (eskiId) {
+        await sil.mutateAsync(eskiId);
+        // #681 inceleme 4: `sil` sayfanın o anki seyahatine bağlı; taşımadan sonra eski seyahatin listesi açıkça yenilenir.
+        void mekanlariYenile(t0.seyahatId);
+      }
       setAlHata(null);
       if (sy) setEklendi({ yer: t0.yer, seyahatId: yeniId, metin: eklendiMetni(sy) });
     } catch (e) {
