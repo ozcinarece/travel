@@ -133,6 +133,7 @@ describe('#670 KK1 büyük yazıda ipucu kesilmez', () => {
     // Kopya ekran okuyucuya okunmaz; görünen ipucu kopyanın üstünde durur, akışta yer kaplamaz.
     expect(yer().props.importantForAccessibility).toBe('no-hide-descendants');
     expect(yer().props.accessibilityElementsHidden).toBe(true);
+    expect(yer().props['aria-hidden']).toBe(true);
     expect(StyleSheet.flatten(screen.getByTestId('donus-ipucu').props.style)).toMatchObject({ position: 'absolute' });
     expect(screen.getByTestId('donus-ipucu').props.children).toBe('');
     rerender(<AdimNeZaman {...ortak} aralik={{ gidis: '2099-01-10', donus: null }} enCokGun={60} />);
@@ -192,7 +193,7 @@ describe('#670 KK3 ekleme düşerse plan kalır', () => {
 describe('#670 KK4 tarih seçicide "bugün" seyahatin saatiyle', () => {
   const gunRengi = (gun: string) => StyleSheet.flatten(within(screen.getByLabelText(gun)).getByText(String(Number(gun.slice(8)))).props.style).color;
 
-  it('cihaz UTC 23:30 → İstanbul ertesi gün: 14 Ocak geçmiş gün', () => {
+  it('dilim verilmezse İstanbul: UTC 23:30 → ertesi gün, 14 Ocak geçmiş gün', () => {
     simdi('2027-01-14T23:30:00Z');
     render(<TarihSecici acik deger={null} onKapat={jest.fn()} onSec={jest.fn()} />);
     expect(gunRengi('2027-01-14')).toBe(gunRengi('2027-01-13'));

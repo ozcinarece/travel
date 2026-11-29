@@ -487,7 +487,7 @@ describe('#670 KK4 yeni seyahat şeridinde "bugün" şehrin saatiyle', () => {
   const simdi = (iso: string) =>
     jest.useFakeTimers({ now: new Date(iso), doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'] });
 
-  it('cihaz UTC 23:30 → İstanbul ertesi gün: şerit 15 Ocak\'tan başlar', async () => {
+  it('İstanbul şehri: UTC 23:30 → ertesi gün, şerit 15 Ocak\'tan başlar', async () => {
     simdi('2027-01-14T23:30:00Z');
     ac(null);
     await sehirHazir();

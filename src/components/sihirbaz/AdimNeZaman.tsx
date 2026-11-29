@@ -87,7 +87,7 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
       {/* #670 KK1: ipucu kesilmez, büyük yazıda iki satıra iner. Satırın yeri görünmez bir kopyayla hep ayrılı (kopya ipucunun
           kendisi olduğundan her yazı boyutunda aynı yükseklikte); ipucu çıkınca takvim kaymaz. */}
       <View style={s.ipucuYeri}>
-        <Text style={[s.ipucu, s.ipucuKopya]} testID="donus-ipucu-yeri" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Text style={[s.ipucu, s.ipucuKopya]} testID="donus-ipucu-yeri" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {ipucu}
         </Text>
         <Text style={[s.ipucu, s.ipucuUst]} testID="donus-ipucu" accessibilityLiveRegion="polite">
