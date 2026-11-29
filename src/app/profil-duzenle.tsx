@@ -11,14 +11,13 @@ import { MetinAlani } from '@/components/ui/MetinAlani';
 import { ibanBicimle, ibanGecerli, ibanTemizle } from '@/features/harcama/hesap';
 import { useIbanKaydet, useIbanlar } from '@/features/harcama/sorgular';
 import { kullaniciAdiDurumu } from '@/features/profil/kullaniciAdiDurumu';
+import { GIZLILIK_SECENEKLERI, gorunenGizlilik } from '@/features/profil/profilV12';
 import { fotografSecVeYukle, useKullaniciAdiMusait, useProfil, useProfilGuncelle } from '@/features/profil/sorgular';
 import { t } from '@/i18n';
 import { temizle } from '@/lib/kullaniciAdi';
 import { useOturum } from '@/lib/oturum';
 import type { HaritaGizliligi } from '@/lib/tipler';
 import { bosluk, renk, yazi } from '@/theme';
-
-const GIZLILIKLER: HaritaGizliligi[] = ['friends', 'everyone', 'me'];
 
 /**
  * #138 KK2–3: Profil › Düzenle — foto, ad, kullanıcı adı (300 ms müsaitlik), harita gizliliği. Otomatik profil buradan değişir.
@@ -120,9 +119,13 @@ export default function ProfilDuzenle() {
             <View style={{ gap: 8, paddingTop: 6 }}>
               <Text style={s.gizlilikBaslik}>{t('profil.gizlilikSec')}</Text>
               <View style={s.cipler}>
-                {GIZLILIKLER.map((g) => (
-                  <Cip key={g} baslik={t(`profilKur.gizlilik.${g}`)} secili={gizlilik === g} onPress={() => setGizlilik(g)} />
-                ))}
+                {GIZLILIK_SECENEKLERI.map((g) => {
+                  // #732 KK1: eski `everyone` kaydı "Birlikte gezdiğim kişiler" seçili görünür. Kayıtlı seçeneğe dönmek kaydı
+                  // değiştirmez (`everyone` yerine `friends` yazılmaz).
+                  const secili = gorunenGizlilik(gizlilik) === g;
+                  const sec = () => setGizlilik(p && gorunenGizlilik(p.map_visibility) === g ? p.map_visibility : g);
+                  return <Cip key={g} baslik={t(`profilV12.gizlilikSecenek.${g}`)} secili={secili} onPress={sec} />;
+                })}
               </View>
               <Text style={s.not}>{t('profil.gizlilikNot')}</Text>
             </View>
