@@ -3,7 +3,7 @@
 // "Şimdi değil" → gün ilk duraktan başlar (şerit gizlenir).
 // #631 (kanvas 6b · Otele ad ver): seçili kartın altında "Ad ekle" → "Otele verdiğin ad" alanı (≤ 80) → Kaydet otelden sonra
 // takma adı yazar; adı olan kart ilk satırda takma adı, altta "{Google adı} · {semt}" gösterir.
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View, type ScrollView } from 'react-native';
 
 import { AltPencere } from '@/components/ui/AltPencere';
@@ -61,6 +61,13 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
     setOncekiAcik(acik);
     if (acik) setHata(null);
   }
+  // #685 KK2: istek sayfa kapalıyken reddedilirse hata satırı yazılmaz (kapanma animasyonunda görünmesin, açılış sıfırlamasını atlatmasın).
+  // Yeniden açılışta düğme hâlâ dönüyorsa o isteğin hatası bu açılışta görünür; kullanıcı sessiz kalan bir dönen düğmeyle bırakılmaz.
+  // Layout effect commit ile aynı eşzamanlı adımda çalışır; kapanış ile ref güncellemesi arasına bir ret giremez.
+  const acikRef = useRef(acik);
+  useLayoutEffect(() => {
+    acikRef.current = acik;
+  }, [acik]);
   const listeAcik = sorgu.trim().length >= 2;
   const oneriler = useOtelOnerileri(listeAcik ? sorgu : '', jeton, aramaMerkezi(seyahat, 30_000), listeAcik);
 
@@ -82,7 +89,7 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
       setSorgu('');
       setJeton(yeniOturumJetonu());
     } catch (e) {
-      setHata(placesHatasi(e, t('gunOteli.secimHata')));
+      if (acikRef.current) setHata(placesHatasi(e, t('gunOteli.secimHata')));
     } finally {
       setMesgul(false);
     }
@@ -104,7 +111,7 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
       setAdAlani(false);
       onKapat();
     } catch {
-      setHata(t(otelYazildi ? 'program.otelSayfa.adHata' : 'program.otelSayfa.hata'));
+      if (acikRef.current) setHata(t(otelYazildi ? 'program.otelSayfa.adHata' : 'program.otelSayfa.hata'));
     } finally {
       setKaydediliyor(false);
     }
