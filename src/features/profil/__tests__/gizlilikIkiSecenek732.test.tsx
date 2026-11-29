@@ -3,7 +3,7 @@
 // hiçbir yerde yok (KK2). Kayıtlı seçeneğe dokunmak `everyone`'ı `friends`'e çevirmez; veri taşınmaz.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import { ProfilV12 } from '@/components/profil/ProfilV12';
 import type { ProfilOzeti } from '@/features/profil/profilV12';
@@ -110,6 +110,10 @@ describe('#732 KK4: eski `everyone` kaydı üç ekranda da "Birlikte gezdiğim k
     expect(e.queryByText(/Herkes|Arkadaşlarım|Sadece ben/)).toBeNull();
 
     fireEvent.press(e.getByText('Birlikte gezdiğim kişiler ✓'));
+    // `mutate` yazmayı bir mikro görev sonra yapar: önce bekle, sonra yazılmadığını doğrula.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
     expect(mockYazilan).toHaveLength(0);
 
     fireEvent.press(e.getByText('Haritanı kimler görsün'));
@@ -130,7 +134,12 @@ describe('#732 KK4: eski `everyone` kaydı üç ekranda da "Birlikte gezdiğim k
     await waitFor(() => expect(e.getByRole('button', { name: 'Yalnız ben' }).props.accessibilityState).toMatchObject({ selected: true }));
     fireEvent.press(e.getByRole('button', { name: 'Birlikte gezdiğim kişiler' }));
     await waitFor(() => expect(e.getByRole('button', { name: 'Birlikte gezdiğim kişiler' }).props.accessibilityState).toMatchObject({ selected: true }));
-    fireEvent.press(e.getByRole('button', { name: 'Kaydet' }));
+    const kaydet = e.getByRole('button', { name: 'Kaydet' });
+    expect(kaydet.props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(kaydet);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
     expect(mockYazilan).toHaveLength(0);
   });
 });
