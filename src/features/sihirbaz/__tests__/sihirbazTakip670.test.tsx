@@ -1,7 +1,7 @@
 // #670 sihirbaz takibi 3: büyük yazıda ipucu kesilmez (KK1); kaydedilen yerler gelmeyince söylenir (KK2); ekleme düşerse plan
 // kalır (KK3); tarih seçicilerde "bugün" şehrin saatiyle (KK4); etikette yıl (KK5).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { AdimNeZaman, gunEtiketi } from '@/components/sihirbaz/AdimNeZaman';
@@ -162,30 +162,35 @@ describe('#670 KK2 ilk kurulumda kaydedilen yerler gelmediyse', () => {
     mockYerlerGeldi = true;
     ekran.rerender(<SihirbazEkrani />);
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));
-    await waitFor(() => expect(mockYerEkle.mutateAsync).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByText(t('sihirbaz.nezaman.baslik'))).toBeNull());
+    expect(await screen.findByText(t('sihirbaz.onerilenler.baslik'))).toBeTruthy();
+    expect(mockYerEkle.mutateAsync).toHaveBeenCalledTimes(1);
     expect(mockOlustur).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('#670 KK3 ekleme düşerse plan kalır', () => {
   it('ilk kurulumda ekleme düşer → 3. adıma geçilir; geri dönüp Devam yerleri yeniden ekler, sonra bir daha eklemez', async () => {
+    const ucuncuAdim = () => screen.findByText(t('sihirbaz.onerilenler.baslik'));
+    const ikinciAdimaDon = async () => {
+      fireEvent.press(screen.getByLabelText(t('sihirbaz.geri')));
+      expect(await screen.findByText(t('sihirbaz.nezaman.baslik'))).toBeTruthy();
+    };
     mockYerEkle.mutateAsync.mockRejectedValueOnce(new Error('ağ'));
     await yerlerleBasla();
     fireEvent.press(screen.getByText(t('sihirbaz.devam')));
-    await waitFor(() => expect(mockYerEkle.mutateAsync).toHaveBeenCalledTimes(1));
     // Bugünkü davranış: sessiz geçilir.
-    await waitFor(() => expect(screen.queryByText(t('sihirbaz.nezaman.baslik'))).toBeNull());
-    fireEvent.press(screen.getByLabelText(t('sihirbaz.geri')));
-    fireEvent.press(await screen.findByText(t('sihirbaz.devam')));
-    await waitFor(() => expect(mockYerEkle.mutateAsync).toHaveBeenCalledTimes(2));
+    expect(await ucuncuAdim()).toBeTruthy();
+    expect(mockYerEkle.mutateAsync).toHaveBeenCalledTimes(1);
+    await ikinciAdimaDon();
+    fireEvent.press(screen.getByText(t('sihirbaz.devam')));
+    expect(await ucuncuAdim()).toBeTruthy();
+    expect(mockYerEkle.mutateAsync).toHaveBeenCalledTimes(2);
     expect(mockYerEkle.mutateAsync).toHaveBeenLastCalledWith({ seyahatId: 'yeni', yerler: [expect.objectContaining({ place_id: 'pid-y1' }), expect.objectContaining({ place_id: 'pid-y2' })] });
     expect(mockOlustur).toHaveBeenCalledTimes(1);
     // Bu kez eklendi: plan temizlendi, üçüncü Devam eklemez.
-    await waitFor(() => expect(screen.queryByText(t('sihirbaz.nezaman.baslik'))).toBeNull());
-    fireEvent.press(screen.getByLabelText(t('sihirbaz.geri')));
-    fireEvent.press(await screen.findByText(t('sihirbaz.devam')));
-    await waitFor(() => expect(screen.queryByText(t('sihirbaz.nezaman.baslik'))).toBeNull());
+    await ikinciAdimaDon();
+    fireEvent.press(screen.getByText(t('sihirbaz.devam')));
+    expect(await ucuncuAdim()).toBeTruthy();
     expect(mockYerEkle.mutateAsync).toHaveBeenCalledTimes(2);
   });
 });
