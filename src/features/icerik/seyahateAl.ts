@@ -5,6 +5,7 @@ import { tarihEkle } from '@/lib/takvim';
 import { pinKategorisi } from '@/lib/pinIkonu';
 import type { GeziDetay, GeziDuragi, GeziGunu, Gun } from '@/lib/tipler';
 import { sonAnahtar } from '@/schedule/sira';
+import type { BacakSecimi } from '@/schedule/tempo';
 
 import { aktarmaPlani, type AktarmaPlani } from './aktar';
 
@@ -63,7 +64,11 @@ export type YeniSeyahatDuragi = { gun: number; place_id: string; order_key: stri
  * `geziden_seyahat_ac` gövdesi: tekil mekanlar (Listem) + günlere sırayla duraklar (gün içinde sona eklenir gibi anahtar).
  * `kimlik`: durak → çözülmüş Google kimliği; çözülemeyen durak atlanır. Aynı mekan iki günde geçiyorsa ilk günde kalır.
  */
-export function yeniSeyahatGovdesi(plan: AktarmaPlani, gunler: Gun[], kimlik: Map<string, string | null>): { mekanlar: YeniSeyahatMekani[]; duraklar: YeniSeyahatDuragi[] } {
+export function yeniSeyahatGovdesi(
+  plan: AktarmaPlani,
+  gunler: Gun[],
+  kimlik: Map<string, string | null>,
+): { mekanlar: YeniSeyahatMekani[]; duraklar: YeniSeyahatDuragi[]; /** #708: her güne sırayla giden gezi durakları (`gelisBacakModlari`). */ diziler: GeziDuragi[][] } {
   const mekanlar = new Map<string, YeniSeyahatMekani>();
   for (const d of plan.duraklar) {
     const pid = kimlik.get(d.id);
@@ -71,10 +76,12 @@ export function yeniSeyahatGovdesi(plan: AktarmaPlani, gunler: Gun[], kimlik: Ma
   }
   const atanan = new Set<string>();
   const duraklar: YeniSeyahatDuragi[] = [];
+  const diziler: GeziDuragi[][] = [];
   for (const a of plan.atamalar) {
     const gun = gunler.find((g) => g.id === a.gunId)?.index;
     if (!gun) continue;
     const anahtarlar: string[] = [];
+    const dizi: GeziDuragi[] = [];
     for (const d of a.duraklar) {
       const pid = kimlik.get(d.id);
       if (!pid || atanan.has(pid) || !mekanlar.has(pid)) continue;
@@ -82,9 +89,11 @@ export function yeniSeyahatGovdesi(plan: AktarmaPlani, gunler: Gun[], kimlik: Ma
       const order_key = sonAnahtar(anahtarlar);
       anahtarlar.push(order_key);
       duraklar.push({ gun, place_id: pid, order_key, dk: durakSuresi(d) });
+      dizi.push(d);
     }
+    diziler.push(dizi);
   }
-  return { mekanlar: [...mekanlar.values()], duraklar };
+  return { mekanlar: [...mekanlar.values()], duraklar, diziler };
 }
 
 /** KK2 bilgi satırı: "**Eskişehir'de üç gün** adıyla yeni seyahat açılır, 3 günün 14 durağı aynı sırayla gelir. Otel ve davet sonra." */
@@ -141,4 +150,34 @@ export function mekanSecimPlani(gruplar: MekanGrubu[], secili: Set<string>): Akt
     .filter((s) => secili.has(s.durak.id))
     .map((s) => s.durak);
   return { duraklar, atamalar: [], listeyeKalan: duraklar };
+}
+
+/** #708: seyahatin `bacak_modlari` satırı (anahtarlar place_id; `features/program/sorgular`). */
+export type GelisBacakModu = { from_key: string; to_key: string; mod: BacakSecimi };
+
+/**
+ * #708 KK1 · KK3: hazır gezideki `gelis` seyahatin bacak seçimine başlangıç olarak. `diziler`: seyahatin her gününe bu aktarımda
+ * sırayla (art arda) eklenen gezi durakları. Bacak yalnız iki durak gezide de aynı günde art arda ise yazılır (arada atlanan durak
+ * varsa `gelis` o bacağı anlatmaz); günün ilk durağının `gelis`'i yok sayılır (önceki durak yok; otelden ilk durağa bacak
+ * kullanıcınındır). `gelis` boşsa satır yok → bugünkü 40 dk kuralı. Aynı çift bir kez.
+ */
+export function gelisBacakModlari(gezi: Pick<GeziDetay, 'gezi_gunleri'>, diziler: GeziDuragi[][], kimlik: Map<string, string | null>): GelisBacakModu[] {
+  const onceki = new Map<string, string>();
+  for (const g of gezi.gezi_gunleri) {
+    const sirali = [...g.gezi_duraklari].sort((a, b) => a.sira - b.sira);
+    for (let i = 1; i < sirali.length; i++) onceki.set(sirali[i].id, sirali[i - 1].id);
+  }
+  const sonuc = new Map<string, GelisBacakModu>();
+  for (const dizi of diziler)
+    for (let i = 1; i < dizi.length; i++) {
+      const o = dizi[i - 1];
+      const d = dizi[i];
+      if (!d.gelis || onceki.get(d.id) !== o.id) continue;
+      const from = kimlik.get(o.id);
+      const to = kimlik.get(d.id);
+      if (!from || !to || from === to) continue;
+      const cift = `${from}>${to}`;
+      if (!sonuc.has(cift)) sonuc.set(cift, { from_key: from, to_key: to, mod: d.gelis === 'arac' ? 'araba' : 'yurume' });
+    }
+  return [...sonuc.values()];
 }
