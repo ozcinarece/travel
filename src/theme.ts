@@ -93,9 +93,9 @@ export const seyahatV7 = {
 
 /** #242 (kanvas 23d · Konum izni): Bugün kartındaki izin satırı (Buz zemin, mavi iğne) ve Plan'daki uyarı (açık turuncu, kahve ikon). */
 export const konumIzni = {
-  ikon: '#2C64F5',
-  planZemin: '#FFF6E6',
-  planIkon: '#B4531A',
+  ikon: '#2c64f5',
+  planZemin: '#fff6e6',
+  planIkon: '#b4531a',
 } as const;
 
 /** #667 (UX önerileri kanvası `Plan_v13_Genel` · `Plan_v13_Gun`): Plan genel bakışı ve gün detayı. */
