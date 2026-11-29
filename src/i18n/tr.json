@@ -270,6 +270,7 @@
     "onizlemeHata": "Seyahatler yüklenemedi; bağlantını kontrol edip tekrar dene."
   },
   "davet": {
+    "tarihsiz": "Tarih belli değil",
     "alan": {
       "yer": "Linki buraya yapıştır",
       "git": "Katıl",
