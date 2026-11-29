@@ -23,6 +23,12 @@ import {
   adSade,
   adUyar,
   osmEslestir,
+  osmOgeKonumu,
+  osmUzaklik,
+  osmEsleAyir,
+  mesafeM,
+  OSM_ESLESME_M,
+  OSM_ALAN_ESLESME_M,
   eslemeKareleri,
   eslemeYaricapi,
   yemekMi,
@@ -440,7 +446,7 @@ describe('yükleme verisi', () => {
   });
 
   it('#205 KK2: OSM kimlik sorgusu türlere ayrılır; geçersiz kimlik sorguya girmez', () => {
-    expect(osmKimlikSorgusu(['node/1', 'way/2', 'node/3'])).toBe('[out:json][timeout:60];\n(\n  node(id:1,3);\n  way(id:2);\n);\nout center;');
+    expect(osmKimlikSorgusu(['node/1', 'way/2', 'node/3'])).toBe('[out:json][timeout:60];\n(\n  node(id:1,3);\n  way(id:2);\n);\nout bb;');
     expect(() => osmKimlikSorgusu(['node/1);out;'])).toThrow('osm kimliği biçimi geçersiz');
   });
 
@@ -623,5 +629,145 @@ describe('VARSAYILAN_DAKIKA (#440)', () => {
   });
   it('lokanta restoran kadar sürer', () => {
     expect(VARSAYILAN_DAKIKA.cafeteria).toBe(75);
+  });
+});
+
+// #424 KK2/KK3, KK-ek1, KK-ek3: alan (way/relation) nesnelerinde Google noktası alanın içindeyse ya da sınır kutusuna en çok
+// 500 m ise eşleşir; node'da 150 m kalır. Koordinatlar ve sınır kutuları SENTETİK (yaklaşık, küçültülmüş); Google verisi değil.
+describe('#424: doğa ve alan nesneleri (alan sınır kutusunun içinde ya da kutuya ≤ 500 m)', () => {
+  // Abant benzeri göl: ~1,3 km × 1,7 km'lik sınır kutusu, merkezi (40.606, 31.280).
+  const abant = { osm: 'way/4240001', adlar: ['Abant Gölü'], lat: 40.606, lng: 31.28, sinir: [40.6, 31.27, 40.612, 31.29] };
+  // Gölcük benzeri küçük göl.
+  const golcuk = { osm: 'way/4240002', adlar: ['Gölcük'], lat: 40.6555, lng: 31.627, sinir: [40.654, 31.625, 40.657, 31.629] };
+  // Google noktası gölün doğu kıyısının ~150 m dışında; göl merkezine ~1 km.
+  const kiyi = { ad: 'Abant Gölü', lat: 40.606, lng: 31.2918 };
+
+  it('sabitler: node 150 m, alan 500 m', () => {
+    expect(OSM_ESLESME_M).toBe(150);
+    expect(OSM_ALAN_ESLESME_M).toBe(500);
+  });
+
+  it('KK3: göl 1 km uzaktaki noktayla eşleşir (merkeze göre değil, sınıra göre)', () => {
+    expect(mesafeM(kiyi, abant)).toBeGreaterThan(950);
+    const u = osmUzaklik(kiyi, abant);
+    expect(u).toMatchObject({ alan: true, enCok: 500, uyar: true });
+    expect(Math.round(u.m)).toBeLessThan(200);
+    expect(osmEslestir(kiyi, [abant])).toEqual({ osm_id: 'way/4240001', lat: 40.606, lng: 31.28 });
+  });
+
+  it('KK3: alanın içindeki nokta 0 m sayılır', () => {
+    const ic = { ad: 'Gölcük Tabiat Parkı Gölcük', lat: 40.656, lng: 31.6262 };
+    expect(osmUzaklik(ic, golcuk).m).toBe(0);
+    expect(osmEslestir(ic, [golcuk])?.osm_id).toBe('way/4240002');
+  });
+
+  it('KK3: aynı mesafede bir restoran (node) eşleşmez', () => {
+    const restoran = { osm: 'node/4240003', adlar: ['Abant Gölü'], lat: 40.606, lng: 31.28 };
+    expect(osmUzaklik(kiyi, restoran)).toMatchObject({ alan: false, enCok: 150, uyar: false });
+    expect(osmEslestir(kiyi, [restoran])).toBeNull();
+  });
+
+  it('KK3: adı uymayan göl eşleşmez', () => {
+    expect(osmEslestir(kiyi, [{ ...abant, adlar: ['Yedigöller'] }])).toBeNull();
+  });
+
+  it('KK-ek1: alan sınırına 500 m\'den uzak nokta eşleşmez; sınırı okunamamış alan merkeze göre 150 m', () => {
+    // Kutunun doğusundan ~0,0072° boylam (~600 m).
+    const uzak = { ad: 'Abant Gölü', lat: 40.606, lng: 31.2972 };
+    expect(osmUzaklik(uzak, abant).uyar).toBe(false);
+    expect(osmEslestir(uzak, [abant])).toBeNull();
+    const { sinir, ...sinirsiz } = abant;
+    expect(sinir).toHaveLength(4);
+    expect(osmEslestir(kiyi, [sinirsiz])).toBeNull();
+  });
+
+  it('KK-ek1: içinde olan alan, sınırı yakın olan alandan önce gelir', () => {
+    const komsu = { ...golcuk, osm: 'relation/4240004', adlar: ['Abant Gölü'], sinir: [40.6, 31.2905, 40.612, 31.295], lat: 40.606, lng: 31.2927 };
+    expect(osmEslestir(kiyi, [abant, komsu])?.osm_id).toBe('relation/4240004');
+  });
+
+  it('node önceliği: 150 m içinde aynı adlı node varsa noktayı içine alan aynı adlı alan yerine node seçilir', () => {
+    const nokta = { ad: 'Abant Gölü', lat: 40.606, lng: 31.28 };
+    // ~60 m kuzeyde node; alan noktayı içine alıyor (0 m).
+    const node = { osm: 'node/4240006', adlar: ['Abant Gölü'], lat: 40.60654, lng: 31.28 };
+    expect(Math.round(mesafeM(nokta, node))).toBe(60);
+    expect(osmUzaklik(nokta, abant).m).toBe(0);
+    expect(osmEslestir(nokta, [abant, node])?.osm_id).toBe('node/4240006');
+    expect(osmEslestir(nokta, [node, abant])?.osm_id).toBe('node/4240006');
+  });
+
+  it('KK-ek1 türe değil geometriye bakar: bina olarak çizilmiş (way) aynı adlı restoran sınır kutusuna 400 m ise eşleşir', () => {
+    // ~30 m'lik bina; Google noktası kutunun ~400 m güneyinde (0,0036° enlem).
+    const bina = { osm: 'way/4240007', adlar: ['Kanaat Lokantası'], lat: 40.4602, lng: 31.2002, sinir: [40.46, 31.2, 40.4604, 31.2004] };
+    const nokta = { ad: 'Kanaat Lokantası', lat: 40.4564, lng: 31.2002 };
+    const u = osmUzaklik(nokta, bina);
+    expect(u.alan).toBe(true);
+    expect(Math.round(u.m)).toBe(400);
+    expect(osmEslestir(nokta, [bina])?.osm_id).toBe('way/4240007');
+    // Aynı yer node olarak çizilseydi eşleşmezdi.
+    expect(osmEslestir(nokta, [{ osm: 'node/4240008', adlar: ['Kanaat Lokantası'], lat: 40.4602, lng: 31.2002 }])).toBeNull();
+  });
+
+  it('osm-esle: merkezi 150 m\'den uzak alan eşleşmesi veritabanına gönderilmez, kimlikle elle listesine girer', () => {
+    const satirlar = [
+      { tablo: 'gezi_duraklari', id: 'u-kiyi', ...kiyi },
+      { tablo: 'yerler', id: 'u-ic', ad: 'Abant Gölü', lat: 40.6062, lng: 31.2801 },
+      { tablo: 'yerler', id: 'u-yok', ad: 'Yedigöller', lat: 40.606, lng: 31.28 },
+    ];
+    const r = osmEsleAyir(satirlar, [abant]);
+    expect(r.elle).toEqual([{ tablo: 'gezi_duraklari', id: 'u-kiyi', osm_id: 'way/4240001' }]);
+    expect(r.eslesmeler).toEqual([{ tablo: 'yerler', id: 'u-ic', osm_id: 'way/4240001', lat: 40.606, lng: 31.28 }]);
+    expect(r.eslesmeyen).toEqual([{ tablo: 'yerler', id: 'u-yok' }]);
+    expect(JSON.stringify(r.elle)).not.toMatch(/40\.|31\./);
+    expect(osmEsleAyir(satirlar, []).eslesmeyen).toHaveLength(3);
+  });
+
+  it('KK-ek2: Overpass öğesinden konum ve sınır kutusu (`out bb`); node\'da sınır yok', () => {
+    expect(osmOgeKonumu({ type: 'way', id: 1, bounds: { minlat: 40.6, minlon: 31.27, maxlat: 40.612, maxlon: 31.29 } })).toEqual({ lat: 40.606, lng: 31.28, sinir: [40.6, 31.27, 40.612, 31.29] });
+    expect(osmOgeKonumu({ type: 'way', id: 1, center: { lat: 1, lon: 2 } })).toEqual({ lat: 1, lng: 2 });
+    expect(osmOgeKonumu({ type: 'node', id: 1, lat: 1, lon: 2, bounds: { minlat: 0, minlon: 0, maxlat: 3, maxlon: 3 } })).toEqual({ lat: 1, lng: 2 });
+    expect(osmOgeKonumu({ type: 'relation', id: 1, bounds: { minlat: 2, minlon: 0, maxlat: 1, maxlon: 3 } })).toBeNull();
+    expect(osmOgeKonumu({ type: 'way', id: 1 })).toBeNull();
+  });
+
+  // KK-ek3: Kapadokya (#718). Kimlikler OSM'den (Göreme, Zelve); Güllüdere'nin kimliği burada örnektir. Kutular sentetik.
+  describe('KK-ek3: Kapadokya kuru yüklemesi (osmKonumDenetle)', () => {
+    const osm = new Map([
+      ['way/26045752', { lat: 38.64075, lng: 34.84575, sinir: [38.6395, 34.844, 38.642, 34.8475] }],
+      ['way/22271687', { lat: 38.673, lng: 34.86, sinir: [38.67, 34.856, 38.676, 34.864] }],
+      ['way/4240005', { lat: 38.6465, lng: 34.8625, sinir: [38.638, 34.855, 38.655, 34.87] }],
+    ]);
+    const plan = {
+      gunler: [
+        {
+          duraklar: [
+            { place_id: 'g_goreme', osm: 'way/26045752' },
+            { place_id: 'g_zelve', osm: 'way/22271687' },
+            { place_id: 'g_gulludere', osm: 'way/4240005' },
+          ],
+        },
+      ],
+    };
+    // Göreme: girişte, kutunun ~190 m batısında; Zelve: alanın içinde; Güllüdere: vadinin kuzey ucuna ~330 m.
+    const detay = (gulludere) =>
+      new Map([
+        ['g_goreme', { lat: 38.64, lng: 34.8418 }],
+        ['g_zelve', { lat: 38.6705, lng: 34.8565 }],
+        ['g_gulludere', gulludere],
+      ]);
+
+    it('üç durak eşleşir; eski 150 m kuralında üçü de reddedilirdi', () => {
+      const d = detay({ lat: 38.658, lng: 34.86 });
+      expect(osmKonumDenetle(plan, d, osm)).toEqual([]);
+      for (const [pid, id] of [['g_goreme', 'way/26045752'], ['g_zelve', 'way/22271687'], ['g_gulludere', 'way/4240005']]) {
+        expect(mesafeM(d.get(pid), osm.get(id))).toBeGreaterThan(OSM_ESLESME_M);
+      }
+    });
+
+    it('sınırdan 500 m\'den uzaksa hata; satırda koordinat yok', () => {
+      const h = osmKonumDenetle(plan, detay({ lat: 38.662, lng: 34.86 }), osm);
+      expect(h).toEqual(['g1.d3: Google konumu OSM alanının sınır kutusundan 778 m uzakta (en çok 500; way/4240005)']);
+      expect(h.join(' ')).not.toMatch(/38\.|34\./);
+    });
   });
 });
