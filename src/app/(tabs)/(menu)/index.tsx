@@ -32,7 +32,7 @@ import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { t } from '@/i18n';
 import { useAnaSayfaBolumleri } from '@/lib/anaSayfa';
-import { ACILIS_BEKLEME_MS, acilisKarariAcik, acilisKarariAl, acilisKarariniKapat, acilisKarariniYenile } from '@/lib/acilis';
+import { ACILIS_BEKLEME_MS, acilisKarariAcik, acilisKarariAl, acilisKarariniKapat, acilisKarariniYenile, useArkaPlandaKurulumBekcisi } from '@/lib/acilis';
 import { useOturum } from '@/lib/oturum';
 import type { Sehir, SeyahatOzet } from '@/lib/tipler';
 import { aktifMi } from '@/lib/zaman';
@@ -83,6 +83,8 @@ export default function AnaSayfa() {
         if (r.isError && r.data) bildirim.goster(t('kesfetAkisi.guncellenemedi'));
       }),
     ]);
+  // #633: doğrudan `/profil` ya da `/yeni` ile açılışta altta kurulan Keşfet, açılan ekranın üstüne Gezi itmez (etkilerden önce).
+  useArkaPlandaKurulumBekcisi();
   // #137: giriş öncesi görülen davet → /r/{token}; web'de katılıp uygulamayı ilk açan → doğrudan seyahat (KK2). İkisi de
   // bilinene kadar yükleniyor gösterilir (ilk açılış ekranı bir an görünüp kaybolmasın); geçişler tek seferlik replace.
   const [bekleyenDavet, setBekleyenDavet] = useState<null | undefined>(undefined);
