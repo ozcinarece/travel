@@ -289,8 +289,8 @@ describe('#539 KK2: listeye eklendi, güne eklenemedi', () => {
     expect(screen.queryByTestId('geri-al-bandi')).toBeNull();
     expect(screen.queryByText(t('geziSayfasi.kaydedilemedi'))).toBeNull();
     // #702 KK1: Yer ekle'deki gibi yer listede, satır ✓ kalır (+'ya dönmez); yer bugünde olmadığı için "bugüne eklendi" okunmaz,
-    // düğme etkin kalır ve dokunuş güne atamayı yeniden dener.
-    const dugme = screen.getByRole('button', { name: t('seyahatV7.bugunEkle', { ad: REHBER }) });
+    // düğme etkin kalır ve dokunuş güne atamayı yeniden dener. #720 KK1: "{ad}, güne eklenemedi. Tekrar dene." okunur.
+    const dugme = screen.getByRole('button', { name: t('seyahatV7.guneEklenemediTekrar', { ad: REHBER }) });
     expect(dugme.props.accessibilityState).toMatchObject({ disabled: false });
     expect(screen.queryByRole('button', { name: t('seyahatV7.bugunEklendi', { ad: REHBER }) })).toBeNull();
     delete mockEklemeHatasi.stops;
