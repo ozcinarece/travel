@@ -45,6 +45,15 @@ export function sabitEkle(html, etiketler) {
 
 // ---- Worker'a olduğu gibi kopyalanan fonksiyonlar (dış değişken kullanmazlar; testler doğrudan çağırır) ----
 
+/**
+ * `_redirects`'teki "/r/:token /r/_token 200" kuralının kapsadığı yol mu (tek parça). Worker bu yolların hepsini kopya
+ * sayfayla kendisi cevaplar: Pages, worker'ın karşıladığı isteklerde `_redirects`'e güvenilmez; bozuk token da bugünkü gibi
+ * davet sayfasını ("link tanınmadı") açsın, 404 olmasın.
+ */
+export function davetYolu(yol) {
+  return /^\/r\/[^/]+\/?$/.test(yol);
+}
+
 /** `/r/{token}` yolundan token; biçim dışıysa (ya da kopya sayfanın kendisi) null. */
 export function davetTokeni(yol) {
   const m = /^\/r\/([^/]+)\/?$/.exec(yol);
@@ -83,18 +92,24 @@ export function tokenEkle(html, etiketler) {
 export function workerKodu(ayar) {
   return `// Üretildi: scripts/web-davet-og.mjs (#667 KK2). Elle düzenleme.
 const AYAR = ${JSON.stringify(ayar)};
+${davetYolu.toString()}
 ${davetTokeni.toString()}
 ${tokenEtiketleri.toString()}
 ${tokenEkle.toString()}
 export default {
-  async fetch(istek, env) {
+  async fetch(istek, env, ctx) {
+    // Worker'da beklenmeyen bir hata olursa istek statik sunucuya düşer (bugünkü davranış).
+    if (ctx && typeof ctx.passThroughOnException === 'function') ctx.passThroughOnException();
     const url = new URL(istek.url);
-    const token = davetTokeni(url.pathname);
-    if (!token || (istek.method !== 'GET' && istek.method !== 'HEAD')) return env.ASSETS.fetch(istek);
-    // Statik kopya (/r/_token); _redirects kuralının yaptığı yeniden yazmanın aynısı.
-    const sayfa = await env.ASSETS.fetch(new Request(new URL('/r/_token', url), istek));
+    if (!davetYolu(url.pathname) || (istek.method !== 'GET' && istek.method !== 'HEAD')) return env.ASSETS.fetch(istek);
+    // Statik kopya (/r/_token); _redirects kuralının yaptığı yeniden yazmanın aynısı. Koşullu başlıklar (If-None-Match)
+    // gönderilmez: kopyanın 304'ü bu adresin önbelleğine ait değil.
+    const sayfa = await env.ASSETS.fetch(new Request(new URL('/r/_token', url), { method: 'GET', headers: { accept: istek.headers.get('accept') || 'text/html' } }));
     // Kopya gelmezse (yönlendirme, hata) istek olduğu gibi statik sunucuya: sayfa etiketsiz ama bugünkü gibi açılır.
     if (sayfa.status !== 200 || !(sayfa.headers.get('content-type') || '').includes('text/html')) return env.ASSETS.fetch(istek);
+    const token = davetTokeni(url.pathname);
+    // Biçim dışı token: kopya etiketsiz (sayfa "link tanınmadı" der; görsel isteği yok).
+    if (!token) return istek.method === 'HEAD' ? new Response(null, { status: 200, headers: sayfa.headers }) : sayfa;
     try {
       const html = tokenEkle(await sayfa.text(), tokenEtiketleri(token, url.origin, AYAR));
       const basliklar = new Headers(sayfa.headers);

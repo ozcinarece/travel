@@ -169,7 +169,7 @@ export default function DavetEkrani() {
       <ScrollView contentContainerStyle={s.icerik}>
         {/* KK1'deki gibi kart kenardan 24. */}
         <View style={s.kartKenar}>
-          <DavetiyeKarti {...kart} />
+          <DavetiyeKarti {...kart} baslik />
         </View>
         <Text style={s.planNot}>{t('davet.planNot')}</Text>
 

@@ -71,8 +71,16 @@ test('worker: /r/{token} sayfasına görsel etiketi ekler; dış istek yok', asy
     assert.deepEqual(assets.istekler, ['/r/_token']);
     // Diğer yollar ve bozuk token: statik sunucuya olduğu gibi.
     assert.doesNotMatch(await (await w.fetch(new Request('https://gezi-web.pages.dev/r/_token'), { ASSETS: assets })).text(), /og:image/);
-    for (const yol of ['/r/g/Pq1Rs2Tu3Vw4Xy5Za6Bc7De8', '/r/x', '/giris']) {
+    for (const yol of ['/r/g/Pq1Rs2Tu3Vw4Xy5Za6Bc7De8', '/r/a/b', '/giris', '/assets/x.js', '/.well-known/assetlinks.json']) {
       assert.equal(await (await w.fetch(new Request('https://gezi-web.pages.dev' + yol), { ASSETS: assets })).text(), 'statik ' + yol);
+    }
+    // Biçim dışı token: _redirects'in yaptığı gibi davet sayfası (etiketsiz), 404 değil.
+    for (const yol of ['/r/x', '/r/a%22b']) {
+      const c2 = await w.fetch(new Request('https://gezi-web.pages.dev' + yol), { ASSETS: assets });
+      assert.equal(c2.status, 200, yol);
+      const h2 = await c2.text();
+      assert.match(h2, /og:title/, yol);
+      assert.doesNotMatch(h2, /og:image/, yol);
     }
   } finally {
     globalThis.fetch = disaIstek;
@@ -84,4 +92,23 @@ test('worker: kopya sayfa gelmezse istek olduğu gibi statik sunucuya (sayfa yin
   const assets = sahteAssets({ durum: 308, tur: 'text/plain', govde: '' });
   const c = await w.fetch(new Request('https://gezi-web.pages.dev/r/Ab3dE5gH'), { ASSETS: assets });
   assert.equal(await c.text(), 'statik /r/Ab3dE5gH');
+});
+
+test('worker: kopya istenirken koşullu başlık gitmez; hata olursa statik sunucuya düşer', async () => {
+  const w = await worker();
+  const gorulen = [];
+  const assets = {
+    fetch: async (istek) => {
+      gorulen.push(istek.headers.get('if-none-match'));
+      return new Response(HTML, { status: 200, headers: { 'content-type': 'text/html' } });
+    },
+  };
+  let gecis = false;
+  const c = await w.fetch(new Request('https://gezi-web.pages.dev/r/Ab3dE5gH', { headers: { 'if-none-match': '"x"' } }), { ASSETS: assets }, { passThroughOnException: () => (gecis = true) });
+  assert.equal(c.status, 200);
+  assert.deepEqual(gorulen, [null]);
+  assert.equal(gecis, true);
+  const bas = await w.fetch(new Request('https://gezi-web.pages.dev/r/Ab3dE5gH', { method: 'HEAD' }), { ASSETS: assets });
+  assert.equal(bas.status, 200);
+  assert.equal(await bas.text(), '');
 });

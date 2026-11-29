@@ -22,6 +22,9 @@ const KOVA = 'davetiye';
 const TOKEN = /^[A-Za-z0-9_-]{6,64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const KAPAK_EN_COK = 4 * 1024 * 1024;
+/** Dış istekler (kapak, soğuk başlangıçta yazı tipi ve wasm) en çok bu kadar bekler; takılan istek fonksiyonu tutmaz. */
+const KAPAK_SURESI_MS = 4000;
+const CDN_SURESI_MS = 8000;
 const RESVG_SURUM = '2.6.2';
 const FIGTREE_SURUM = '0.4.1';
 const CDNLER = ['https://cdn.jsdelivr.net/npm', 'https://unpkg.com'];
@@ -31,12 +34,12 @@ const KULLANICI_AJANI = 'TripmateDavetiye/1.0 (https://github.com/ozcinarece/tra
 const cevap = (govde: BodyInit | null, durum: number, ek: Record<string, string> = {}) =>
   new Response(govde, { status: durum, headers: { 'Access-Control-Allow-Origin': '*', ...ek } });
 const yok = () => cevap('bulunamadı', 404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=60' });
-const png = (veri: Uint8Array | Blob) => cevap(veri as BodyInit, 200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=600' });
+const png = (veri: Uint8Array | Blob, sure = 600) => cevap(veri as BodyInit, 200, { 'content-type': 'image/png', 'cache-control': `public, max-age=${sure}` });
 
 async function cdndenAl(yol: string): Promise<Uint8Array> {
   for (const kok of CDNLER) {
     try {
-      const c = await fetch(`${kok}/${yol}`);
+      const c = await fetch(`${kok}/${yol}`, { signal: AbortSignal.timeout(CDN_SURESI_MS) });
       if (c.ok) return new Uint8Array(await c.arrayBuffer());
       await c.body?.cancel();
     } catch {
@@ -77,18 +80,43 @@ function hazirla() {
   return hazirlik;
 }
 
-/** Kapak fotoğrafı data: adresi; JPEG/PNG değilse, büyükse ya da inmezse null (yer tutucu çizilir). */
+/** Gövdeyi en çok `sinir` bayta kadar okur; aşarsa okumayı keser ve null döner (content-length olmasa da bellek sınırlı). */
+async function sinirliOku(c: Response, sinir: number): Promise<Uint8Array | null> {
+  if (!c.body) return null;
+  const okuyucu = c.body.getReader();
+  const parcalar: Uint8Array[] = [];
+  let toplam = 0;
+  for (;;) {
+    const { done, value } = await okuyucu.read();
+    if (done) break;
+    toplam += value.byteLength;
+    if (toplam > sinir) {
+      await okuyucu.cancel();
+      return null;
+    }
+    parcalar.push(value);
+  }
+  const veri = new Uint8Array(toplam);
+  let i = 0;
+  for (const p of parcalar) {
+    veri.set(p, i);
+    i += p.byteLength;
+  }
+  return veri;
+}
+
+/** Kapak fotoğrafı data: adresi; JPEG/PNG değilse, büyükse, geç kalırsa ya da inmezse null (yer tutucu çizilir). */
 async function kapakVerisi(url: string): Promise<string | null> {
   try {
-    const c = await fetch(url, { headers: { 'user-agent': KULLANICI_AJANI }, redirect: 'error' });
+    const c = await fetch(url, { headers: { 'user-agent': KULLANICI_AJANI }, redirect: 'error', signal: AbortSignal.timeout(KAPAK_SURESI_MS) });
     const tur = (c.headers.get('content-type') ?? '').split(';')[0].trim();
     const boyut = Number(c.headers.get('content-length') ?? '0');
     if (!c.ok || !['image/jpeg', 'image/png'].includes(tur) || boyut > KAPAK_EN_COK) {
       await c.body?.cancel();
       return null;
     }
-    const veri = new Uint8Array(await c.arrayBuffer());
-    if (veri.byteLength > KAPAK_EN_COK) return null;
+    const veri = await sinirliOku(c, KAPAK_EN_COK);
+    if (!veri) return null;
     let ikili = '';
     for (let i = 0; i < veri.length; i += 0x8000) ikili += String.fromCharCode(...veri.subarray(i, i + 0x8000));
     return `data:${tur};base64,${btoa(ikili)}`;
@@ -128,15 +156,29 @@ Deno.serve(async (istek) => {
 
   // Önbellekte yok: çiz, yaz, aynı seyahatin eski görsellerini sil.
   let cizim: Uint8Array;
+  let kapak: string | null = null;
   try {
     const fonts = await hazirla();
-    const kapak = model.kapak ? await kapakVerisi(model.kapak.url) : null;
-    const svg = await satori(kartAgaci(model, kapak) as unknown as Parameters<typeof satori>[0], { width: GORSEL.genislik, height: GORSEL.yukseklik, fonts });
-    cizim = new Resvg(svg, { fitTo: { mode: 'width', value: GORSEL.genislik } }).render().asPng();
+    const ciz = async (k: string | null) => {
+      const svg = await satori(kartAgaci(model, k) as unknown as Parameters<typeof satori>[0], { width: GORSEL.genislik, height: GORSEL.yukseklik, fonts });
+      return new Resvg(svg, { fitTo: { mode: 'width', value: GORSEL.genislik } }).render().asPng();
+    };
+    kapak = model.kapak ? await kapakVerisi(model.kapak.url) : null;
+    try {
+      cizim = await ciz(kapak);
+    } catch (e) {
+      // Kapak çözülemediyse (bozuk dosya) kart yer tutucuyla çizilir; görsel yine çıkar.
+      if (!kapak) throw e;
+      kapak = null;
+      cizim = await ciz(null);
+    }
   } catch (e) {
     console.error('davetiye-gorsel: çizilemedi', e instanceof Error ? e.name : '');
     return cevap('geçici hata', 503, { 'retry-after': '30' });
   }
+  // Kapak bekleniyordu ama inmedi (geçici olabilir): yer tutuculu görsel bu anahtarla önbelleğe yazılmaz (yoksa kart
+  // değişene kadar kapaksız kalır) ve kısa süre önbelleklenir; sonraki istek kapağı yeniden dener.
+  if (model.kapak && !kapak) return png(cizim, 60);
   const { error: yazmaHatasi } = await kova.upload(yol, cizim, { contentType: 'image/png', upsert: true });
   if (yazmaHatasi) {
     console.error('davetiye-gorsel: önbelleğe yazılamadı');

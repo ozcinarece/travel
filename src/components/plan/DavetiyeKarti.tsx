@@ -32,6 +32,8 @@ export type DavetiyeKartiProps = {
   davetEden: DavetEden | null;
   /** "3. günü birlikte dolduralım"; boş gün yoksa null. */
   bosMetni: string | null;
+  /** Web davet sayfasında kartın adı sayfanın başlığıdır (ekran okuyucu başlıkla atlar); görünüm aynı. */
+  baslik?: boolean;
 };
 
 export function DavetiyeKarti(p: DavetiyeKartiProps) {
@@ -49,7 +51,7 @@ export function DavetiyeKarti(p: DavetiyeKartiProps) {
           {p.kapak.uri && p.kapak.atif ? <KapakAtfi atif={p.kapak.atif} sade stil={s.atif} /> : null}
         </View>
         <View style={s.govde}>
-          <View style={s.adBlok} accessible accessibilityLabel={t('planV13.hazir.kartEtiket', { ad: p.ad, tarih: p.tarih })}>
+          <View style={s.adBlok} accessible accessibilityRole={p.baslik ? 'header' : undefined} accessibilityLabel={t('planV13.hazir.kartEtiket', { ad: p.ad, tarih: p.tarih })}>
             <Text style={s.ad} numberOfLines={2}>
               {p.ad}
             </Text>
