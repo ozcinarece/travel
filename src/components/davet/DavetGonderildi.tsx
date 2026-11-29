@@ -72,7 +72,9 @@ export function DavetGonderildi({ acik, gezi, kisiler, onGeziyeGit, onLinkiPayla
         testID="davet-linki-paylas">
         {linkMesgul ? (
           // Veri beklenirken bağlantı ikonunun yerinde Gece döner gösterge (metin aynı kalır).
-          <ActivityIndicator size="small" color={renk.ana} />
+          <View style={s.ikonYeri}>
+            <ActivityIndicator size="small" color={renk.ana} />
+          </View>
         ) : (
           <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={renk.ana} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <Path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
@@ -98,5 +100,7 @@ const s = StyleSheet.create({
   birincil: { marginTop: 20, height: 52, borderRadius: 26, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' },
   birincilMetin: { fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
   ikincil: { marginTop: 8, height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  // Gösterge ikonun 18 pt yerinde durur; metin kaymaz.
+  ikonYeri: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   ikincilMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.ana },
 });

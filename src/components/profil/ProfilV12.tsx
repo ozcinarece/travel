@@ -156,9 +156,10 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
   const [tumu, setTumu] = useState(false);
   const [paylasilan, setPaylasilan] = useState<ProfilGezisi | null>(null);
   // #614 madde 11: misafire uygulama içi davet gidemez; profil sahibi misafirse "… ile gezi planla" yok. Bilgi ortak seyahat
-  // listesinden (`arkadaslarim`, "Kimlerle?" ile aynı süzgeç; çoğunlukla önbellekte). Liste yokken ya da düşerse düğme kalır.
+  // listesinden (`arkadaslarim`, "Kimlerle?" ile aynı süzgeç; çoğunlukla önbellekte). Liste gelene kadar düğme yok (misafirde
+  // görünüp kaybolmasın); liste okunamazsa düğme kalır.
   const arkadaslar = useArkadaslarim(!o.kendi);
-  const planlaGorunur = !o.kendi && !arkadaslar.data?.some((a) => a.user_id === o.id && a.misafir);
+  const planlaGorunur = !o.kendi && (arkadaslar.isError || (!!arkadaslar.data && !arkadaslar.data.some((a) => a.user_id === o.id && a.misafir)));
 
   const ad = ilkAd(o.ad) ?? o.ad;
   const gidilen = o.gidilen ?? [];

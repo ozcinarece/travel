@@ -3,6 +3,7 @@
 // arka plandaki "Kapat" (madde 7–8).
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 
 import { KimlerleSatiri } from '@/components/geziKur/BunuSecCekmecesi';
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
@@ -107,8 +108,14 @@ jest.mock('@/features/davet/uygulamaIci', () => ({
 }));
 // #614: yeni seyahatin verisi (davet linki için) testte sonradan gelebilir.
 let mockSeyahatVar = true;
+let mockSeyahatHata = false;
+const mockRefetch = jest.fn(async () => undefined);
 jest.mock('@/features/seyahatler/sorgular', () => ({
-  useSeyahat: (id?: string) => ({ data: id && mockSeyahatVar ? { id, invite_token: 'tok', city_label: 'İzmir' } : undefined }),
+  useSeyahat: (id?: string) => ({
+    data: id && mockSeyahatVar && !mockSeyahatHata ? { id, invite_token: 'tok', city_label: 'İzmir' } : undefined,
+    isError: !!id && mockSeyahatHata,
+    refetch: mockRefetch,
+  }),
 }));
 const mockPaylas = jest.fn(async () => undefined);
 jest.mock('@/features/davet/paylas', () => ({ useDavetPaylas: () => ({ paylas: mockPaylas, onayAcik: false, onayKapat: jest.fn(), onayla: jest.fn() }) }));
@@ -146,6 +153,7 @@ jest.mock('@/components/sihirbaz/AdimNeZaman', () => {
 
 beforeEach(() => {
   mockSeyahatVar = true;
+  mockSeyahatHata = false;
   mockPaylasimlar = [];
   mockGeziYukleniyor = false;
   jest.clearAllMocks();
@@ -196,6 +204,31 @@ describe('#614 madde 1–2: davetten sonra link paylaşımı', () => {
   });
 });
 
+describe('#614 öz-inceleme', () => {
+  it('kişi + "+" seçiliyken veri gecikirse düğme meşgul; veri gelince paylaşım bir kez açılır', async () => {
+    mockSeyahatVar = false;
+    const e = await olusturVeGonder(true, true);
+    expect(screen.getByTestId('davet-linki-paylas').props.accessibilityState).toMatchObject({ busy: true });
+    mockSeyahatVar = true;
+    e.rerender(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    await waitFor(() => expect(mockPaylas).toHaveBeenCalledTimes(1));
+    e.rerender(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    expect(mockPaylas).toHaveBeenCalledTimes(1);
+  });
+
+  it('seyahat okunamazsa düğme kilitli kalmaz; hata söylenir, yeniden basınca yeniden denenir', async () => {
+    const uyari = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockSeyahatHata = true;
+    await olusturVeGonder(true, true);
+    await waitFor(() => expect(uyari).toHaveBeenCalledWith(t('genel.hataBaslik'), t('genel.hataMetin')));
+    expect(screen.getByTestId('davet-linki-paylas').props.accessibilityState).toMatchObject({ busy: false, disabled: false });
+    fireEvent.press(screen.getByTestId('davet-linki-paylas'));
+    expect(mockRefetch).toHaveBeenCalled();
+    expect(mockPaylas).not.toHaveBeenCalled();
+    uyari.mockRestore();
+  });
+});
+
 describe('#614 madde 4: kişinin rengi kimliğinden', () => {
   it('kisiYuzu aynı kimliğe hep aynı rengi, kanvastaki üçlüden verir; farklı kimlikler üç rengi de kullanır', () => {
     expect(kisiYuzu('u-ayse')).toBe(kisiYuzu('u-ayse'));
@@ -213,7 +246,7 @@ describe('#614 madde 4: kişinin rengi kimliğinden', () => {
     const kart = render(<RotaKarti id="r" ad="Rota" alt="2 gün" kapak={{ uri: null, atif: null }} gidenler={[{ id: 'u-deniz', ad: 'Deniz', foto: null }]} yukseklik={236} onSec={jest.fn()} />);
     expect(renk(kart)).toEqual([zemin, harf]);
     kart.unmount();
-    const p = { id: 'p1', paylasan: 'u-deniz', paylasan_ad: 'Deniz', foto: null, sehir: 'Mardin', ad: null, olusturuldu: '2026-11-20', gun_sayisi: 3, durak_sayisi: 7, kisi_sayisi: 2, kisi_kip: 'gezdi', begendim: false } as ArkadasPaylasimi;
+    const p = paylasim('p1', 'u-deniz', 'Deniz', 'Mardin', null, 3);
     const ark = render(<ArkadasRotaKarti p={p} onSec={jest.fn()} />);
     expect(renk(ark)).toEqual([zemin, harf]);
     ark.unmount();

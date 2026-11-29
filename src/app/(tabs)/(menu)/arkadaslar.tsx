@@ -181,9 +181,18 @@ function KisiOgesi({ kisi, renk: zemin }: { kisi: Arkadas; renk: string }) {
   );
 }
 
+/** #614 madde 5: "Ayşe'nin paylaşımını beğen"; ad yoksa ya da ek konamazsa eski kısa etiket. */
+function begeniEtiketi(begendim: boolean, ad: string | null): string {
+  const ekli = ad ? ilgiEkli(ad) : null;
+  if (!ekli) return t(begendim ? 'arkadaslar.begeniGeriAl' : 'arkadaslar.begen');
+  return t(begendim ? 'arkadaslar.begeniGeriAlKisi' : 'arkadaslar.begenKisi', { ad: ekli });
+}
+
 function PaylasimKarti({ p, ad, foto, renk: zemin, onBegen }: { p: ArkadasPaylasimi; ad: string; foto: string | null; renk: string; onBegen: () => void }) {
   const ac = () => router.push({ pathname: '/r/g/[token]', params: { token: p.id } });
   const zaman = gecenZaman(p.olusturuldu);
+  // Ad bulunamadıysa ("Bir arkadaşın") ♥ etiketine ad eklenmez.
+  const adVar = ad !== t('seyahatV7.adsiz');
   const ozet = paylasimOzeti(p.gun_sayisi, p.durak_sayisi, p.kisi_sayisi, p.kisi_kip);
   // #533 incelemesi 7: başlık satırı, kapak ve özet aynı ekranı açar; ♥ kapağın üstünde ayrı Pressable. Ekran okuyucu için kart
   // tek düğme (başlık satırı), kapak ve özet ikinci kez okunmaz.
@@ -208,7 +217,7 @@ function PaylasimKarti({ p, ad, foto, renk: zemin, onBegen }: { p: ArkadasPaylas
         <Pressable
           accessibilityRole="button"
           // #614 madde 5: etiket kimin paylaşımı olduğunu da söyler ("Ayşe'nin paylaşımını beğen").
-          accessibilityLabel={t(p.begendim ? 'arkadaslar.begeniGeriAlKisi' : 'arkadaslar.begenKisi', { ad: ilgiEkli(ad) ?? ad })}
+          accessibilityLabel={begeniEtiketi(p.begendim, adVar ? ad : null)}
           onPress={onBegen}
           hitSlop={7}
           style={s.kalp}

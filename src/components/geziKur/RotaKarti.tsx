@@ -16,6 +16,7 @@ import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
 import { gittiMetni, YUZ_EN_COK, type GidenArkadas } from '@/features/geziKur/geziKur';
 import type { KapakAtfi as Atif } from '@/features/icerik/kapakAtfi';
 import { ilkAd } from '@/features/paylasim/baslik';
+import { kisiRengi } from '@/features/seyahatler/gezilerim';
 import { t } from '@/i18n';
 import { ilgiEkli } from '@/lib/ek';
 import { renk, yazi } from '@/theme';
@@ -40,12 +41,10 @@ export const YUZLER: readonly (readonly [string, string])[] = [
 
 /**
  * #614 madde 4: bir kişinin yüz rengi (zemin, harf) kimliğinden türetilir; rota kartındaki yüz ile "Kimlerle?" yuvarlağı aynı
- * kişiye aynı rengi verir (sıradan bağımsız). Renkler kanvastaki üçlü (`YUZLER`).
+ * kişiye aynı rengi verir (sıradan bağımsız). Karma Gezilerim'deki `kisiRengi` (#692); renkler kanvastaki üçlü (`YUZLER`).
  */
 export function kisiYuzu(kimlik: string): readonly [string, string] {
-  let h = 0;
-  for (let i = 0; i < kimlik.length; i++) h = (h * 31 + kimlik.charCodeAt(i)) >>> 0;
-  return YUZLER[h % YUZLER.length];
+  return kisiRengi(kimlik, YUZLER);
 }
 
 export type Kapak = { uri: string | null; atif: Atif | null };

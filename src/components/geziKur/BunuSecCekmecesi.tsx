@@ -10,7 +10,7 @@
 // uygulama içi davet gittiyse önce "{Gezi} hazır" çekmecesi, onun "Geziye git"i de "Planın hazır"ı açar.
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { DavetGonderildi } from '@/components/davet/DavetGonderildi';
@@ -51,6 +51,8 @@ type Props = {
 const davetHatasi = () => Alert.alert(t('genel.hataBaslik'), t('genel.hataMetin'));
 /** #649 KK2: tarih kurulamadı (seyahat yine açılır); sihirbazdaki tarih uyarısının metni. */
 // #662 KK1: uyarıdan sonra Gezi sayfası açılır; "tekrar dene" yerine tarihin nereden değiştirileceği söylenir.
+/** #614 madde 1: "{Gezi} hazır" çekmecesinin kayarak açılması bitsin diye kendiliğinden paylaşım biraz bekler. */
+const OTOMATIK_PAYLASIM_MS = 400;
 const tarihHatasi = () => Alert.alert(t('genel.hataBaslik'), t('sihirbaz.nezaman.tarihKaydedilemedi'));
 
 export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
@@ -87,14 +89,41 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
   // Her istek bir kez karşılanır: `linkIstegi` istek sayacı, `karsilanan` açılan son istek.
   const [linkIstegi, setLinkIstegi] = useState(0);
   const karsilanan = useRef(0);
+  // Kendiliğinden istek (madde 1): "{Gezi} hazır" çekmecesi kayarak açılırken iOS ikinci bir sayfa sunamaz; kısa bekleme.
+  const otomatik = useRef(false);
   const linkHazir = !!yeniSeyahat.data;
+  const linkHatasi = yeniSeyahat.isError;
   const { paylas } = linkPaylas;
+  const paylasRef = useRef(paylas);
   useEffect(() => {
-    if (!linkHazir || linkIstegi <= karsilanan.current) return;
+    paylasRef.current = paylas;
+  });
+  useEffect(() => {
+    if (linkIstegi <= karsilanan.current) return;
+    // Seyahat okunamadı: düğme kilitli kalmaz, hata söylenir (yeniden basınca yeniden denenir).
+    if (linkHatasi) {
+      karsilanan.current = linkIstegi;
+      otomatik.current = false;
+      davetHatasi();
+      return;
+    }
+    if (!linkHazir) return;
     karsilanan.current = linkIstegi;
-    void paylas();
-  }, [linkIstegi, linkHazir, paylas]);
+    if (!otomatik.current) {
+      void paylasRef.current();
+      return;
+    }
+    otomatik.current = false;
+    const zaman = setTimeout(() => void paylasRef.current(), OTOMATIK_PAYLASIM_MS);
+    return () => clearTimeout(zaman);
+  }, [linkIstegi, linkHazir, linkHatasi]);
   const linkIste = () => setLinkIstegi((n) => n + 1);
+  const linkiPaylas = () => {
+    // Veri hazırsa paylaşım doğrudan dokunuştan açılır (web'de tarayıcı paylaşımı kullanıcı dokunuşu ister).
+    if (linkHazir) return void paylas();
+    if (linkHatasi) void yeniSeyahat.refetch();
+    linkIste();
+  };
   // #667 KK1: gezi oluşunca (uygulama içi davet gittiyse "{Gezi} hazır" çekmecesinden sonra da) Plan sekmesinde "Planın hazır"
   // tam ekranı açılır; "+" (link) seçildiyse üstünde paylaşım.
   const planHazir = (id: string, link: boolean) => {
@@ -140,7 +169,11 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
           await davetGonder.mutateAsync({ tripId: id, kisiler: kisiler.map((k) => k.id) });
           setGonderildi({ id, kisiler });
           // #614 madde 1: "+" da seçiliyse "{Gezi} hazır" açıldıktan sonra link paylaşımı da açılır.
-          if (davet) linkIste();
+          // Web'de tarayıcı paylaşımı dokunuş ister: orada kendiliğinden açılmaz, "Linki de paylaş" hazır kalır.
+          if (davet && Platform.OS !== 'web') {
+            otomatik.current = true;
+            linkIste();
+          }
           return;
         } catch {
           davetHatasi();
@@ -165,9 +198,8 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
           kisiler={kisiler}
           onGeziyeGit={() => planHazir(gonderildi.id, false)}
           onKapat={() => planHazir(gonderildi.id, false)}
-          // Veri hazırsa paylaşım doğrudan dokunuştan açılır (web'de tarayıcı paylaşımı kullanıcı dokunuşu ister).
-          onLinkiPaylas={() => (linkHazir ? void paylas() : linkIste())}
-          linkMesgul={linkIstegi > 0 && !linkHazir}
+          onLinkiPaylas={linkiPaylas}
+          linkMesgul={linkIstegi > 0 && !linkHazir && !linkHatasi}
         />
         {linkPaylas.onayAcik ? <ProfilOnayi acik onKapat={linkPaylas.onayKapat} onGonder={linkPaylas.onayla} /> : null}
       </>
