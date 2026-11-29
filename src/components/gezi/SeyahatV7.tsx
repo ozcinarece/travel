@@ -340,7 +340,8 @@ export type BosGunYeri = { id: string; ad: string; alt: string; foto: string | n
 /** Boş gün: yakındaki 3 yer, artıyla bugüne eklenir (turuncu düğme yok). */
 /**
  * `onEkle` yoksa (bugünün günü bulunamadı) artı düğmesi gösterilmez. #702 KK1: `guneBekleyen`deki yer listeye girdi ama güne
- * atanamadı — ✓ görünür (Yer ekle'deki gibi), düğme etkin kalır ve "bugüne ekle" okunur; dokunuş atamayı yeniden dener.
+ * atanamadı — ✓ görünür (Yer ekle'deki gibi), düğme etkin kalır; dokunuş atamayı yeniden dener. #720 KK1: bu satır
+ * "{ad}, güne eklenemedi. Tekrar dene." okunur (görünen ✓ ile okunan hal aynı; Yer ekle de aynı metni okur).
  */
 export function BugunBosV7({ yerler, eklenenler, guneBekleyen, onEkle, pasif }: { yerler: BosGunYeri[]; eklenenler: Set<string>; guneBekleyen?: Set<string>; onEkle?: (id: string) => void; pasif?: boolean }) {
   return (
@@ -361,7 +362,7 @@ export function BugunBosV7({ yerler, eklenenler, guneBekleyen, onEkle, pasif }: 
             {onEkle ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t(eklendi ? 'seyahatV7.bugunEklendi' : 'seyahatV7.bugunEkle', { ad: y.ad })}
+                accessibilityLabel={t(bekliyor ? 'seyahatV7.guneEklenemediTekrar' : eklendi ? 'seyahatV7.bugunEklendi' : 'seyahatV7.bugunEkle', { ad: y.ad })}
                 accessibilityState={{ disabled: eklendi || !!pasif }}
                 disabled={eklendi || pasif}
                 onPress={() => onEkle(y.id)}

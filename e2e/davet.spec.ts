@@ -7,7 +7,7 @@ import path from 'node:path';
 import tr from '../src/i18n/tr.json';
 import { ANDROID9_CHROME74, ANDROID9_WEBVIEW, chrome74Yaklasimi } from './eskiTarayici';
 import { sohbetTaklidi } from './sohbetTaklidi';
-import { DAVET_TOKENI, DEPO_ANAHTARI, PAYLASIM_HARITALI, PAYLASIM_TOKENI, SEYAHAT, SUPABASE, YENI_SEYAHAT, oturum, supabaseTaklidi, type Cagri } from './supabaseTaklidi';
+import { DAVET_TOKENI, DEPO_ANAHTARI, PAYLASIM_ADLI, PAYLASIM_HARITALI, PAYLASIM_TOKENI, SEYAHAT, SUPABASE, YENI_SEYAHAT, oturum, supabaseTaklidi, type Cagri } from './supabaseTaklidi';
 
 /** Sayfanın indirdiği giriş (entry) JS dosyaları; önden indirme (prefetch) ayrı listede. */
 function girisleriIzle(page: Page): string[] & { onden: string[] } {
@@ -133,7 +133,9 @@ test.describe('paylaşım /r/g/{token}', () => {
     const davetGirisi = await sayfaGirisi(page, `/r/g/${PAYLASIM_TOKENI}`);
     await page.goto(`/r/g/${PAYLASIM_TOKENI}`);
     await expect(page.getByText('Test · paylaşım-550')).toBeVisible();
-    await expect(page.getByText(tr.paylasim.girisNot)).toBeVisible();
+    // #519 KK3: taklit özette duraklar adsız; tek cümle adları ve dönüşü birlikte söyler.
+    await expect(page.getByText(tr.paylasim.girisNotAdlar)).toBeVisible();
+    await expect(page.getByText(tr.paylasim.girisNot, { exact: true })).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
     expect([...girisler]).toEqual([davetGirisi]);
 
@@ -142,6 +144,14 @@ test.describe('paylaşım /r/g/{token}', () => {
     await expect(page.getByText(tr.giris.google)).toBeVisible();
     const bekleyen = await page.evaluate(() => Object.entries(window.localStorage).find(([, v]) => v.includes('Pq1Rs2Tu3Vw4Xy5Za6Bc7De8')));
     expect(bekleyen).toBeTruthy();
+  });
+
+  test('girişsiz, bütün duraklar adlı: alt satır "bu geziye geri dönersin" (#519 KK3)', async ({ page }) => {
+    await supabaseTaklidi(page);
+    await page.goto(`/r/g/${PAYLASIM_ADLI}`);
+    await expect(page.getByText('Test Müzesi')).toBeVisible();
+    await expect(page.getByText(tr.paylasim.girisNot, { exact: true })).toBeVisible();
+    await expect(page.getByText(tr.paylasim.girisNotAdlar)).toHaveCount(0);
   });
 
   test('girişli: Seyahatime al → paylasimdan_al → yeni seyahat', async ({ page }) => {

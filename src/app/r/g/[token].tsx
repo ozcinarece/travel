@@ -2,7 +2,8 @@
 // Kanvas `Sos_v6_Alici` (açık link) ve `Sos_v6_Kapali` (kapalı link; bilinmeyen linkte başlık "Bu link açılmıyor").
 // Salt okunur: başlık, "N gün · N durak · N kişi gezdi", "Haritada gör" (basınca 220 px harita; günlük sınır doluysa gri satır),
 // gün çipleri, durak listesi (adı yoksa "Durak 3" + tür adı), altta "Seyahatime al". Girişsiz kişi girişe gider, sonra
-// buraya döner. Places isteği yok; harita yalnız "Haritada gör"e basınca yüklenir (açılış başına en çok 1 yükleme).
+// buraya döner. Harita yalnız "Haritada gör"e basınca yüklenir (açılış başına en çok 1 yükleme). #519: girişli kişide adsız
+// durakların adı places-light ile ekranda çözülür (açılış başına en çok 1 istek, ≤ 25 kimlik; `useDurakAdlari`).
 // #515 inceleme: girişli açılışta bekleyen link silinir (girişten sonra ana sayfa bir daha buraya atmasın); logo dokunulabilir,
 // girişliyi ana sayfaya, girişsizi girişe götürür (uygulama kapalıyken açılan linkte yığında başka ekran yok).
 import { router, useLocalSearchParams } from 'expo-router';
@@ -19,12 +20,14 @@ import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { LogoYazi } from '@/components/ui/Logo';
 import { olayYaz } from '@/features/icerik/sorgular';
 import {
+  adsizDurakVar,
   aliciBasligi,
   bekleyenPaylasimiSil,
   bekleyenPaylasimiYaz,
   durakSatiri,
   haritaIzniAl,
   kimlikMi,
+  useDurakAdlari,
   usePaylasimdanAl,
   usePaylasimOzeti,
   type AcikPaylasimOzeti,
@@ -73,6 +76,7 @@ function AcikEkran({ token, o, onKapandi }: { token: string; o: AcikPaylasimOzet
   const { hesapli } = useOturum();
   const kenar = useSafeAreaInsets();
   const al = usePaylasimdanAl();
+  const canliAd = useDurakAdlari(o, hesapli);
 
   // Girişten sonra bu ekrana dönen kişi için bekleyen link artık gerekmez; kalırsa ana sayfa onu yeniden buraya atar.
   useEffect(() => {
@@ -193,9 +197,10 @@ function AcikEkran({ token, o, onKapandi }: { token: string; o: AcikPaylasimOzet
         <View style={s.liste}>
           {duraklar.length === 0 ? <Text style={s.gunBos}>{t('paylasim.gunBos')}</Text> : null}
           {duraklar.map((d, i) => {
-            const satir = durakSatiri(d, i + 1);
+            const ad = canliAd(d);
+            const satir = durakSatiri(d, i + 1, ad);
             return (
-              <View key={i} style={[s.durak, i < duraklar.length - 1 && s.durakCizgi]} accessible accessibilityLabel={d.ad ? `${i + 1}. ${satir.ust}, ${satir.alt}` : `${satir.ust}, ${satir.alt}`}>
+              <View key={i} style={[s.durak, i < duraklar.length - 1 && s.durakCizgi]} accessible accessibilityLabel={d.ad || ad ? `${i + 1}. ${satir.ust}, ${satir.alt}` : `${satir.ust}, ${satir.alt}`}>
                 <View style={[s.no, { backgroundColor: paylasimGunRengi(gunNo) }]}>
                   <Text style={s.noMetin}>{i + 1}</Text>
                 </View>
@@ -218,7 +223,10 @@ function AcikEkran({ token, o, onKapandi }: { token: string; o: AcikPaylasimOzet
           </View>
         ) : null}
         <View style={[s.altSatir, hesapli && s.altSatirGirisli]}>
-          {!hesapli ? <Text style={s.altNot}>{t('paylasim.girisNot')}</Text> : null}
+          {!hesapli ? (
+            // #519 KK3 (kanvas `Sos_v6_Alici`, tek cümle): adsız durak varsa satır adları söyler, yoksa bugünkü metin.
+            <Text style={s.altNot}>{t(adsizDurakVar(o) ? 'paylasim.girisNotAdlar' : 'paylasim.girisNot')}</Text>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ busy: al.isPending, disabled: al.isPending }}

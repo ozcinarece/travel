@@ -90,7 +90,7 @@ describe('#600 madde 1: Ayarlar → Profil gizlilik', () => {
         <ProfilV12 kisi="ece" />
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(profil.getByText('Haritanı arkadaşların görüyor · Değiştir')).toBeTruthy());
+    await waitFor(() => expect(profil.getByText('Haritanı yol arkadaşların görüyor · Değiştir')).toBeTruthy());
 
     const ayarlar = render(
       <QueryClientProvider client={qc}>

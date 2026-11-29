@@ -1,7 +1,7 @@
 // #323: `yukle`'nin konum okuması (içerik hattı, docs/07). Önce OSM (Overpass, yeniden denemeyle ve süre bütçesiyle), sonra
 // Google `detay`: Overpass düşerse Google'a hiç istek gitmez. Kuru ve gerçek yükleme aynı yoldan geçer. Loglara sorgu, yanıt
 // ya da Google verisi yazılmaz; hata satırında yalnız durum kodu ve deneme sayısı var.
-import { detayIdleri, osmIdleri, osmKimlikSorgusu } from './dogrula.mjs';
+import { detayIdleri, osmIdleri, osmKimlikSorgusu, osmOgeKonumu } from './dogrula.mjs';
 import {
   OverpassHatasi,
   overpassYeniden,
@@ -27,7 +27,7 @@ export function overpassHataSatiri(e) {
 }
 
 /**
- * OSM kimliği → konum. Bulunamayan kimlik haritada olmaz. KK2: `overpassYeniden` ile (429/502/503/504 ve ağ hatasında bekleyip
+ * OSM kimliği → konum ({ lat, lng }, alanda ayrıca `sinir`). Bulunamayan kimlik haritada olmaz. KK2: `overpassYeniden` ile (429/502/503/504 ve ağ hatasında bekleyip
  * yeniden dener) ve `osm-esle`'deki gibi süre bütçesiyle; düşerse `OsmOkumaHatasi`. Seçenekler testte sahtedir.
  */
 export async function osmKonumlariOku(
@@ -51,11 +51,10 @@ export async function osmKonumlariOku(
       `OSM konumları okunamadı (${overpassHataSatiri(e)}); Google'a gidilmedi, yüklenmedi`,
     );
   }
+  // #424 KK-ek1: alanda sınır kutusu da (`sinir`) gelir; eşleşme denetimi onu kullanır, yazılan konum merkezdir.
   for (const e of veri.elements ?? []) {
-    const lat = e.lat ?? e.center?.lat;
-    const lng = e.lon ?? e.center?.lon;
-    if (typeof lat === 'number' && typeof lng === 'number')
-      harita.set(`${e.type}/${e.id}`, { lat, lng });
+    const k = osmOgeKonumu(e);
+    if (k) harita.set(`${e.type}/${e.id}`, k);
   }
   return harita;
 }
