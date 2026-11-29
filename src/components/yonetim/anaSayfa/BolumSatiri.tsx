@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AKIS_AMACLARI } from '@/features/icerik/amaclar';
-import { kapakAtfiOku, TRIPMATE } from '@/features/icerik/kapakAtfi';
+import { kapakAtfiOku, TRIPMATE, tripmateMi } from '@/features/icerik/kapakAtfi';
 import {
   BANNER_HEDEF_TURLERI,
   bannerAdresiGecerli,
@@ -205,9 +205,13 @@ function Duzenleyici({
         ) : null}
       </AlanSatiri>
       {bekleyenTur ? (
-        <Text accessibilityRole="alert" style={s.hata}>
-          {ty('anaSayfa.turDegisOnay')}
-        </Text>
+        <View style={s.onaySatiri}>
+          <Text accessibilityRole="alert" style={s.hata}>
+            {ty('anaSayfa.turDegisOnay')}
+          </Text>
+          {/* #439: onaydan vazgeçme (il önerilerindeki "Vazgeç" kalıbı). */}
+          <Hap kucuk baslik={ty('anaSayfa.vazgec')} onPress={() => setBekleyenTur(null)} />
+        </View>
       ) : null}
       {bolum.tur === 'raf' ? <RafAlanlari bolum={bolum} secenekler={secenekler} onGuncelle={onGuncelle} /> : null}
       {bolum.tur === 'banner' ? <BannerAlanlari key={bolum.id} bolum={bolum} secenekler={secenekler} onGuncelle={onGuncelle} onKirli={onKirli} /> : null}
@@ -333,9 +337,11 @@ function BannerAlanlari({
   const [gorselHata, setGorselHata] = useState<{ alan: 'adres' | 'yazar' | 'kaynak'; metin: string } | null>(null);
   // #439 KK3: Tripmate'e yüklenen görselde atıf otomatik "Tripmate" (#345 kendi fotoğraf kuralı); yazar, lisans, kaynak gizli.
   const depoda = tripmateDeposundaMi(adres.trim());
-  // #438 inceleme 2: yazılan görsel alanları kayıtlı olandan farklıysa "Görsel kaydedilmedi".
+  // #438 inceleme 2: yazılan görsel alanları kayıtlı olandan farklıysa "Görsel kaydedilmedi". #439: depodaki görselin
+  // kayıtlı atfı "Tripmate" değilse de kirli (kaydet atfı düzeltir).
   const kirli =
     adres.trim() !== (i.kapak_url ?? '') ||
+    (depoda && !(atif && tripmateMi(atif))) ||
     (!!adres.trim() && !depoda && (yazar.trim() !== (atif?.yazar ?? '') || lisans.trim() !== (atif?.lisans ?? '') || kaynak.trim() !== (atif?.kaynak_url ?? '')));
   const kirliBildir = useEffectEvent((k: boolean) => onKirli(k));
   useEffect(() => kirliBildir(kirli), [kirli]);
@@ -361,7 +367,8 @@ function BannerAlanlari({
       yaz({ kapak_url: a, kapak_atif: { yazar: TRIPMATE } });
       return;
     }
-    if (!yazar.trim()) return setGorselHata({ alan: 'yazar', metin: ty('anaSayfa.gorselAtifHata') });
+    // #439: "Tripmate" atfı yalnız kendi depomuzdaki görsele; Commons görselinde fotoğrafın yazarı yazılmalı.
+    if (!yazar.trim() || yazar.trim() === TRIPMATE) return setGorselHata({ alan: 'yazar', metin: ty('anaSayfa.gorselAtifHata') });
     const k = kaynak.trim();
     if (k && !/^https:\/\//.test(k)) return setGorselHata({ alan: 'kaynak', metin: ty('anaSayfa.gorselKaynakHata') });
     setGorselHata(null);
@@ -428,6 +435,12 @@ function BannerAlanlari({
         <MetinKutusu
           value={adres}
           onChangeText={(x) => {
+            // #439: depodaki görselden başka adrese geçince gizli atıf alanları ("Tripmate") taşınmaz.
+            if (depoda && !tripmateDeposundaMi(x.trim())) {
+              setYazar('');
+              setLisans('');
+              setKaynak('');
+            }
             setAdres(x);
             setGorselHata(null);
           }}
@@ -508,6 +521,7 @@ const s = StyleSheet.create({
   eskiEtiket: { fontFamily: yazi.kalin, fontSize: 11, color: yRenk.ikincil },
   hata: { fontFamily: yazi.yari, fontSize: 11.5, color: yRenk.hata },
   gorselEylem: { flexDirection: 'row', gap: 8 },
+  onaySatiri: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
   metinler: { flex: 1, minWidth: 0, gap: 2 },
   baslik: { fontFamily: yazi.ekstra, fontSize: 13, color: yRenk.metin },

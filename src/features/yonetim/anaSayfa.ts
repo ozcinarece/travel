@@ -50,12 +50,17 @@ export function bannerIcerigi(eski: AnaSayfaBolumu['icerik'], degisen: Partial<P
  * listesi (`A-Z a-z 0-9 . _ ~ / : ( ) , -` ve `%XX`) dışındaki karakter (boşluk, sekme, `'`, `?`, `#` …), kodlanmış kontrol
  * karakteri ve yol hilesi reddedilir.
  */
+/** Commons görsellerinin öneki. */
+const COMMONS_ONEKI = 'https://upload.wikimedia.org/wikipedia/commons/';
+/** #439: Tripmate deposu (`icerik` kovası) öneki; doğrulama ve "yüklenen görsel mi" aynı sabiti kullanır. */
+const DEPO_ONEKI = 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/';
+
 export function bannerAdresiGecerli(adres: string): boolean {
   return (
     adres.length <= 500 &&
     /^(?:[A-Za-z0-9._~/:(),-]|%[0-9A-Fa-f]{2})+$/.test(adres) &&
     !/%(?:[01][0-9a-f]|7f)/i.test(adres) &&
-    /^https:\/\/(upload\.wikimedia\.org\/wikipedia\/commons\/|xwqeobelyeuzoxyuvauw\.supabase\.co\/storage\/v1\/object\/public\/icerik\/)/.test(adres) &&
+    (adres.startsWith(COMMONS_ONEKI) || adres.startsWith(DEPO_ONEKI)) &&
     !/(\.\.|%2e|%2f|%5c|%25|\\)/i.test(adres)
   );
 }
@@ -65,7 +70,7 @@ export function bannerAdresiGecerli(adres: string): boolean {
  * otomatik "Tripmate" (`tripmateMi`: yazar Tripmate, kaynak yok); yazar, lisans ve kaynak alanları gizlenir.
  */
 export function tripmateDeposundaMi(adres: string): boolean {
-  return bannerAdresiGecerli(adres) && adres.startsWith('https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/');
+  return bannerAdresiGecerli(adres) && adres.startsWith(DEPO_ONEKI);
 }
 
 type Adli = { id: string; ad: string };

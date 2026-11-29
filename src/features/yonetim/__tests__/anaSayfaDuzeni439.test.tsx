@@ -47,11 +47,11 @@ describe('Ana sayfa düzeni: Yayınla (#439)', () => {
     expect(r.getByRole('alert').props.children).toMatch("'Kış' banner'ının görseli kaydedilmedi.");
   });
 
-  it('KK-ek4: Yayınla hatası alert + canlı bölge', async () => {
+  it('KK-ek4: Yayınla hatası alert olarak duyurulur; duyuru bir düğmenin içinde değil', async () => {
     mockYayinla.mockRejectedValueOnce(new Error('ağ'));
     const r = render(<AnaSayfaDuzeniSayfasi />);
     fireEvent.press(r.getByRole('button', { name: 'Yayınla' }));
     await waitFor(() => expect(r.getByRole('alert').props.children).toBe('Yayınlanamadı. Yeniden dene.'));
-    expect(r.getByRole('alert').props.accessibilityLiveRegion).toBe('polite');
+    expect(r.queryByRole('button', { name: 'Yayınlanamadı. Yeniden dene.' })).toBeNull();
   });
 });

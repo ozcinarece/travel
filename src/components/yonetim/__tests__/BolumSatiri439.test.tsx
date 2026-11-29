@@ -63,6 +63,32 @@ describe('#439 KK3 · KK5: yüklenen görselde atıf "Tripmate", atıf alanları
   });
 });
 
+describe('#439 öz-inceleme: depo ↔ Commons geçişi ve kayıtlı atıf', () => {
+  it('depodaki görselden Commons adresine geçince gizli "Tripmate" taşınmaz; Commons görseli "Tripmate" atfıyla kaydedilmez', () => {
+    const onGuncelle = jest.fn();
+    const r = satir({ ...banner, icerik: { kapak_url: YUKLENEN, kapak_atif: { yazar: 'Tripmate' } } }, onGuncelle);
+    fireEvent.changeText(r.getByLabelText(ADRES), COMMONS);
+    expect(r.getByLabelText('FOTOĞRAFIN YAZARI').props.value).toBe('');
+    fireEvent.press(r.getByRole('button', { name: 'Görseli kaydet' }));
+    expect(r.getByText('Görselin atfı için fotoğrafın yazarını yaz.')).toBeTruthy();
+    fireEvent.changeText(r.getByLabelText('FOTOĞRAFIN YAZARI'), 'Tripmate');
+    fireEvent.press(r.getByRole('button', { name: 'Görseli kaydet' }));
+    expect(r.getByText('Görselin atfı için fotoğrafın yazarını yaz.')).toBeTruthy();
+    expect(onGuncelle).not.toHaveBeenCalled();
+    fireEvent.changeText(r.getByLabelText('FOTOĞRAFIN YAZARI'), 'Ali Veli');
+    fireEvent.press(r.getByRole('button', { name: 'Görseli kaydet' }));
+    expect(onGuncelle).toHaveBeenLastCalledWith({ icerik: { kapak_url: COMMONS, kapak_atif: { yazar: 'Ali Veli' } } });
+  });
+
+  it('depodaki görselin kayıtlı atfı "Tripmate" değilse kirli; kaydet atfı düzeltir', () => {
+    const onGuncelle = jest.fn();
+    const r = satir({ ...banner, icerik: { kapak_url: YUKLENEN, kapak_atif: { yazar: 'Ali Veli', lisans: 'CC BY-SA 4.0' } } }, onGuncelle);
+    expect(r.getByText('Görsel kaydedilmedi')).toBeTruthy();
+    fireEvent.press(r.getByRole('button', { name: 'Görseli kaydet' }));
+    expect(onGuncelle).toHaveBeenLastCalledWith({ icerik: { kapak_url: YUKLENEN, kapak_atif: { yazar: 'Tripmate' } } });
+  });
+});
+
 describe('#439 KK-ek2: hedef boşken kaydedilmemiş görsel adresi varsa Raf\'a geçiş onay ister', () => {
   it('ilk seçimde onay, ikinci seçimde tür değişir', () => {
     const onGuncelle = jest.fn();
@@ -73,6 +99,19 @@ describe('#439 KK-ek2: hedef boşken kaydedilmemiş görsel adresi varsa Raf\'a 
     expect(r.getByText('Tür değişince içerik silinir; değiştirmek için yeniden seç')).toBeTruthy();
     sec(r.getByLabelText('TÜR') as never, 'raf');
     expect(onGuncelle).toHaveBeenLastCalledWith({ tur: 'raf', kaynak: 'elle', icerik: { raf_turu: 'elle', gezi_idler: [] } });
+  });
+
+  it('onaydan "Vazgeç" ile çıkılır', () => {
+    const onGuncelle = jest.fn();
+    const r = satir(banner, onGuncelle);
+    fireEvent.changeText(r.getByLabelText(ADRES), COMMONS);
+    sec(r.getByLabelText('TÜR') as never, 'raf');
+    fireEvent.press(r.getByRole('button', { name: 'Vazgeç' }));
+    expect(r.queryByText('Tür değişince içerik silinir; değiştirmek için yeniden seç')).toBeNull();
+    expect(onGuncelle).not.toHaveBeenCalled();
+    // Vazgeçtikten sonra yeni seçim yeniden onay ister.
+    sec(r.getByLabelText('TÜR') as never, 'raf');
+    expect(onGuncelle).not.toHaveBeenCalled();
   });
 
   it('adres yazılmamışsa onay sorulmaz', () => {

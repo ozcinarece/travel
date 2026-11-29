@@ -133,9 +133,10 @@ export default function AnaSayfaDuzeniSayfasi() {
       <ScrollView style={s.orta} contentContainerStyle={s.ortaIc}>
         <Text style={s.aciklama}>{ty('anaSayfa.aciklama')}</Text>
         {hata ? (
-          <Pressable accessibilityRole="button" onPress={() => setHata(null)}>
-            {/* #439 KK-ek4: hata ekran okuyucuya duyurulur (Ortak `Bildirim` kalıbı). */}
-            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.hata}>
+          // #439 KK-ek4: hata ekran okuyucuya duyurulur (paneldeki hata satırı kalıbı: `role="alert"`). Dokununca kapanma
+          // fare kolaylığı; düğme rolü yok, duyuru düğmenin içinde kalmaz.
+          <Pressable accessible={false} onPress={() => setHata(null)}>
+            <Text accessibilityRole="alert" style={s.hata}>
               {hata}
             </Text>
           </Pressable>

@@ -326,6 +326,7 @@
     "gorselKaydedilmedi": "Görsel kaydedilmedi",
     "yayinGorselBekliyor": "'{baslik}' banner'ının görseli kaydedilmedi. Önce \"Görseli kaydet\"e bas ya da \"Görseli kaldır\".",
     "turDegisOnay": "Tür değişince içerik silinir; değiştirmek için yeniden seç",
+    "vazgec": "Vazgeç",
     "gezilerYukleniyor": "Geziler yükleniyor",
     "onizlemeHata": "Geziler okunamadı; önizleme eksik olabilir.",
     "onizlemeAmacNotu": "Rafların görünmüyor; uygulamanın amaç rafları gösteriliyor",
