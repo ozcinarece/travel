@@ -303,9 +303,10 @@ describe('#184 Sohbet ekranı', () => {
     // KK3: oylama — sayılar, oy vermeyen, kapanış, kazanan mekan listede ama planda değil → Plana ekle.
     expect(getByText("Mert oy vermedi · yarın 12:00'de kapanır")).toBeTruthy();
     expect(getByText('Plana ekle')).toBeTruthy();
-    // KK4: sistem satırları (changes) + KK5 harcama satırı "payın".
-    expect(getByText(/Kurşunlu Külliyesi mekanını 2\. güne taşıdı/)).toBeTruthy();
-    expect(getByText(/550 ₺ harcama ekledi · payın 183,34 ₺/)).toBeTruthy();
+    // KK4: sistem satırları (changes) + KK5 harcama satırı "payın". Ayrı sorgulardan gelir;
+    // CI yükünde `sakinles`'ten sonra başlayabildikleri için beklenir.
+    await waitFor(() => getByText(/Kurşunlu Külliyesi mekanını 2\. güne taşıdı/), { timeout: 4000 });
+    await waitFor(() => getByText(/550 ₺ harcama ekledi · payın 183,34 ₺/), { timeout: 4000 });
     // KK8: açılınca okundu.
     expect(mockKayit.rpc.some((r) => r.ad === 'sohbet_okundu')).toBe(true);
     expect(mockKayit.invoke).toEqual([]);
