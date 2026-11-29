@@ -10,7 +10,7 @@
 // `kapakIndirilebilir`'i ile aynı). Google fotoğrafı ya da başka adres hiç yazılmaz. Kapak yoksa og:image yok (amaç zemini
 // için statik görsel yok: tasarım bekliyor). Yeni Edge Function ya da görsel çizimi yok.
 // #707 ürün kararı (Commons atfı B): WhatsApp/iMessage og:image:alt'ı göstermez, yani atıf kartta görünmez. Bu yüzden
-// og:image yalnız atıf gerektirmeyen kapakta yazılır: kendi fotoğrafımız (`kapak_atif.yazar` = "Tripmate") ya da CC0 /
+// og:image yalnız atıf gerektirmeyen kapakta yazılır: kendi fotoğrafımız (`kapak_atif.yazar` = "Tripmate", kaynaksız) ya da CC0 /
 // kamu malı (PD) lisansı (`atifsizGorsel`). CC BY / CC BY-SA ya da atfı bilinmeyen kapakta görsel yok; başlık ve açıklama kalır.
 // Bu dosya saf modüldür (Node API'si ve import.meta yok): Jest de içe aktarır (uygulama metinleriyle eşlik testi).
 
@@ -118,16 +118,20 @@ export function kapakAdresi(adres, depo) {
 }
 
 /**
- * #707: kapak, önizleme kartında atıfsız gösterilebilir mi. Evet: kendi fotoğrafımız (yazar "Tripmate") ya da atıf
- * gerektirmeyen lisans: CC0 ("CC0", "CC0 1.0", "cc-zero"…) ve kamu malı ("PD", "PD-old", "Public domain", "Public Domain
- * Mark 1.0", "Kamu malı"…); büyük-küçük harf ve sürüm eki fark etmez (kapakAtfi.ts `lisansKisaAdi`, scripts/icerik/kapak.mjs
- * `lisansCoz` ile aynı tanıma). CC BY, CC BY-SA, lisanssız yazar, bozuk ya da eksik atıf: hayır.
+ * #707: kapak, önizleme kartında atıfsız gösterilebilir mi. Evet: kendi fotoğrafımız (yazar "Tripmate", kaynak sayfası yok;
+ * kapakAtfi.ts `tripmateMi` ile aynı) ya da atıf gerektirmeyen TEK lisans: CC0 ("CC0", "CC0 1.0", "CC0-1.0 Universal",
+ * "CC Zero"…) ve kamu malı ("PD", "PD-old-70", "Public domain", "Public Domain Mark 1.0", "Kamu malı"…). Büyük-küçük harf
+ * ve sürüm eki fark etmez; değer baştan sona eşleşmeli: "CC0, CC BY-SA 4.0", "PD + CC BY" gibi birleşik ifade hayır.
+ * CC BY, CC BY-SA, "PDM", lisanssız yazar, bozuk ya da eksik atıf: hayır.
  */
 export function atifsizGorsel(atif) {
   if (!atif || typeof atif !== 'object' || Array.isArray(atif)) return false;
-  if (typeof atif.yazar === 'string' && atif.yazar.trim() === 'Tripmate') return true;
+  if (typeof atif.yazar === 'string' && atif.yazar.trim() === 'Tripmate' && !atif.kaynak_url) return true;
   const l = typeof atif.lisans === 'string' ? atif.lisans.trim() : '';
-  return /^cc[- ]?(0|zero)(\b|$)/i.test(l) || /^(pd(\b|$)|public[- ]domain|kamu mal[ıiIİ])/i.test(l);
+  return (
+    /^cc[- ]?(?:0|zero)(?:[ -]v?\d+(?:\.\d+)*)?(?: universal)?$/i.test(l) ||
+    /^(?:pd(?:-[a-z0-9]+)*|public[- ]domain(?: mark(?: v?\d+(?:\.\d+)*)?)?|kamu mal[ıiIİ])$/i.test(l)
+  );
 }
 
 /** Görselin alt metni: "Eskişehir kapak fotoğrafı. Fotoğraf: X, lisans CC BY-SA 4.0" (atıf `kapak.erisim*` metinleriyle). */

@@ -115,19 +115,25 @@ test('bota özel etiketler: kaçışlı; kapaksızda og:image yok', () => {
 });
 
 test('#707 Commons atfı B: og:image yalnız Tripmate ve CC0/PD kapakta; atıf gereken kapakta yok', () => {
-  for (const lisans of ['CC0', 'CC0 1.0', 'cc0', 'CC-Zero', 'PD', 'pd', 'PD-old-70', 'Public domain', 'Public Domain Mark 1.0', 'Kamu malı', 'KAMU MALI']) {
+  for (const lisans of ['CC0', ' CC0 ', 'CC0 1.0', 'CC0-1.0', 'CC0 1.0 Universal', 'cc0', 'CC-Zero', 'CC Zero', 'PD', 'pd', 'PD-old-70', 'PD-US', 'Public domain', 'Public Domain Mark 1.0', 'Kamu malı', 'KAMU MALI']) {
     assert.equal(atifsizGorsel({ yazar: 'Ali', lisans }), true, lisans);
   }
   assert.equal(atifsizGorsel({ yazar: 'Tripmate' }), true);
   assert.equal(atifsizGorsel({ yazar: ' Tripmate ', lisans: null }), true);
-  for (const lisans of ['CC BY-SA 4.0', 'CC BY-SA 3.0', 'cc by-sa', 'CC BY 4.0', 'CC BY 2.0', 'GFDL', 'PDM', 'CC01', '', null]) {
+  // `tripmateMi` gibi: kaynak sayfası olan "Tripmate" atfı kendi fotoğrafımız sayılmaz; lisansına bakılır.
+  assert.equal(atifsizGorsel({ yazar: 'Tripmate', lisans: 'CC BY-SA 4.0', kaynak_url: 'https://commons.wikimedia.org/wiki/File:X.jpg' }), false);
+  assert.equal(atifsizGorsel({ yazar: 'Tripmate', kaynak_url: 'https://commons.wikimedia.org/wiki/File:X.jpg' }), false);
+  assert.equal(atifsizGorsel({ yazar: 'Tripmate', lisans: 'CC0', kaynak_url: 'https://commons.wikimedia.org/wiki/File:X.jpg' }), true);
+  for (const lisans of ['CC BY-SA 4.0', 'CC BY-SA 3.0', 'cc by-sa', 'CC BY 4.0', 'CC BY 2.0', 'GFDL', 'PDM', 'CC01', '', null,
+    // Birleşik ifade: değer tek lisans olmalı (#707 öz-inceleme).
+    'CC0, CC BY-SA 4.0', 'PD, CC BY 2.0', 'CC0; CC BY 4.0', 'CC0 + CC BY-SA', 'PD + CC BY', 'Public domain, CC BY-SA 4.0', 'Kamu malı / CC BY', 'CC0 1.0 CC BY-SA', 'PD-old CC BY']) {
     assert.equal(atifsizGorsel({ yazar: 'Ali', lisans }), false, String(lisans));
   }
   for (const a of [null, undefined, 'CC0', ['CC0'], {}, { lisans: 'CC BY-SA 4.0' }]) assert.equal(atifsizGorsel(a), false, JSON.stringify(a));
 
   const etiket = (oz) => onizlemeEtiketleri({ ...OZET, ...oz }, TOKEN, 'https://gezi-web.pages.dev', P);
   // Atıf gereken: görsel, alt, twitter görseli yok; başlık ve açıklama kalır.
-  for (const kapak_atif of [BYSA, { ...BYSA, lisans: 'CC BY 4.0' }, { yazar: 'Ali' }, null]) {
+  for (const kapak_atif of [BYSA, { ...BYSA, lisans: 'CC BY 4.0' }, { ...BYSA, lisans: 'CC0, CC BY-SA 4.0' }, { ...BYSA, yazar: 'Tripmate' }, { yazar: 'Ali' }, null]) {
     const e = etiket({ kapak_atif });
     assert.doesNotMatch(e, /og:image|twitter:card|twitter:image/, JSON.stringify(kapak_atif));
     assert.match(e, /og:title" content="Ayşe'nin Eskişehir gezisi"/);

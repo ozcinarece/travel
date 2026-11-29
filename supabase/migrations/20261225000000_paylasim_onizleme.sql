@@ -6,9 +6,10 @@
 -- değildir. Bu fonksiyon hiçbir şey yazmaz (stable) ve özetin yalnız önizlemeye gereken alt kümesini döndürür:
 --   - paylaşanın ilk adı, şehir, gün/durak/kişi sayısı ve kişi kipi: `paylasim_ozeti_govde` (20261212000000) ile aynı
 --     kurallar, ama yalnız sayılar (durak listesi kurulmaz; bot taklidiyle yük çoğaltılamasın);
---   - `kapak_url` / `kapak_atif`: seyahatin şehrinin editör kapağı, önce geniş kapak (3:2, önizleme kartına uygun), yoksa
---     karo kapağı (Commons ya da kendi fotoğrafımız; `sehirler`, yayında olan ve anon'a zaten açık), `davet_ozeti`
---     (20261221500000) ile aynı eşleştirme kuralıyla.
+--   - `kapak_url` / `kapak_atif`: seyahatin şehrinin editör karo kapağı ve onun atfı (Commons ya da kendi fotoğrafımız;
+--     `sehirler`, yayında olan ve anon'a zaten açık), `davet_ozeti` (20261221500000) ile aynı eşleştirme kuralıyla.
+--     Geniş kapak (`genis_kapak_url`) kullanılmaz: atfı yok, `kapak_atif` karo kapağa aittir. Görsel ile lisans aynı
+--     fotoğrafa ait olsun diye yalnız atfı bilinen `kapak_url` döner (#707 öz-inceleme; worker lisansa göre süzer).
 -- Durak listesi, seyahat adı, tarih, konum ve Google verisi (ad, puan, foto) dönmez. Kapalı ya da bilinmeyen linkte null.
 -- Veri silmez; yeni tablo ya da politika yok.
 
@@ -31,7 +32,7 @@ begin
   select * into t from public.trips x where x.id = g.trip_id;
   bugun := (now() at time zone coalesce(t.tz, 'Europe/Istanbul'))::date;
   -- `davet_ozeti`'nin şehir kapağı kuralı (uygulamanın `sehirEslestir`'i): önce adla, yoksa 25 km içindeki ilk şehir.
-  select coalesce(s.genis_kapak_url, s.kapak_url) as kapak_url, s.kapak_atif into sh
+  select s.kapak_url, s.kapak_atif into sh
     from public.sehirler s
    where s.yayin
      and (lower(s.ad) = lower(trim(t.city_label))

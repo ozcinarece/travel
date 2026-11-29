@@ -4699,11 +4699,18 @@ begin
 end $$;
 reset role;
 do $$ begin assert (select acilma_sayisi = 12 from public.gezi_paylasim where token = current_setting('test.paylasim_token')), '#432 KK4: önizleme açılış sayılmaz'; end $$;
--- Geniş kapak (3:2) varsa önce o.
-update public.sehirler set genis_kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/RomaGenis.jpg/1280px-RomaGenis.jpg'
+-- #707: geniş kapağın atfı yok (`kapak_atif` karo kapağa ait); geniş kapak olsa da görsel atfı bilinen karo kapak.
+update public.sehirler set genis_kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/RomaGenis.jpg/1280px-RomaGenis.jpg',
+       kapak_atif = '{"yazar": "Ali Veli", "lisans": "CC0"}'
  where id = '43200000-0000-4000-8000-0000000000c1';
 set role anon;
-do $$ begin assert public.paylasim_onizleme(current_setting('test.paylasim_token')) ->> 'kapak_url' like '%RomaGenis%', '#432 KK4: geniş kapak önce'; end $$;
+do $$
+declare o jsonb := public.paylasim_onizleme(current_setting('test.paylasim_token'));
+begin
+  assert o ->> 'kapak_url' = 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Roma.jpg/1280px-Roma.jpg'
+     and o #>> '{kapak_atif,lisans}' = 'CC0' and position('RomaGenis' in o::text) = 0,
+    '#707: geniş kapak dönmez, görsel ve atıf aynı (karo) fotoğrafın: ' || o::text;
+end $$;
 reset role;
 -- Şehir yayında değilse kapak yok (25 km içindeki "Roma 432" kapaksız); özet yine döner.
 update public.sehirler set yayin = false where id = '43200000-0000-4000-8000-0000000000c1';
