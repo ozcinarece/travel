@@ -42,10 +42,11 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
   const url = Deno.env.get('SUPABASE_URL')!;
   const servis = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-  // Gün + duraklar (sıralı) ve yetki: yayınlı gezi herkese, taslak yalnız admine.
+  // Gün + duraklar (sıralı) ve yetki: yayınlı gezi herkese, taslak yalnız admine. #311: duraklar `*` ile — `gelis` sütunu
+  // migration'dan önce yoksa sorgu düşmez, gelis undefined → 40 dk kuralı.
   const { data: gun, error: gunHata } = await servis
     .from('gezi_gunleri')
-    .select('id, gezi_id, gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey(id, sira, lat, lng, gelis)')
+    .select('id, gezi_id, gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey(*)')
     .eq('id', gunId)
     .maybeSingle();
   if (gunHata) return hata('sunucu hatası', 500);

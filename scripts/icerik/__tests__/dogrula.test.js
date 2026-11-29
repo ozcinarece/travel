@@ -28,6 +28,7 @@ import {
   yemekMi,
   GELISLER,
   aracDk,
+  gelisYazimHatasi,
 } from '../dogrula.mjs';
 import { anahtarCifti, coz, sifrele } from '../sifre.mjs';
 import { VARSAYILAN_DAKIKA as UYGULAMA_DAKIKA } from '../../../src/lib/kategori';
@@ -324,6 +325,17 @@ describe('#311 gelis (bacak modu)', () => {
     expect(uzun(undefined)).toHaveLength(1);
     expect(uzun('yuru')).toHaveLength(1);
     expect(uzun('arac')).toEqual([]);
+  });
+
+  it('A2: eski yükleme fonksiyonu gelis\'i yutarsa HATA; plan gelis içermiyorsa denetim yok', () => {
+    const p = ornekPlan();
+    p.gunler[0].duraklar[1].gelis = 'arac';
+    p.gunler[0].duraklar[2].gelis = 'yuru';
+    const v = yuklemeVerisi(p, detaylar());
+    expect(gelisYazimHatasi(v, { slug: 'x' })).toMatch(/^gelis yazılmadı: plan 2 durakta .*migration 20261224100000_gezi_durak_gelis uygulanmamış/);
+    expect(gelisYazimHatasi(v, { gelis_yazilan: 1 })).toBe('gelis eksik yazıldı: plan 2, yazılan 1');
+    expect(gelisYazimHatasi(v, { gelis_yazilan: 2 })).toBeNull();
+    expect(gelisYazimHatasi(yuklemeVerisi(ornekPlan(), detaylar()), { slug: 'x' })).toBeNull();
   });
 
   it('KK4: araç bacağı yürümeye sayılmaz; süre araç tahminiyle gün toplamına girer', () => {

@@ -520,6 +520,19 @@ export function yuklemeVerisi(plan, detaylar, rehberler = new Map(), osmKonumlar
 }
 
 /**
+ * #311 (A2): yükleme RPC'si plandaki `gelis`'leri yazdı mı. Eski RPC (migration 20261224100000 uygulanmamış) alanı sessizce
+ * yutar ve `gelis_yazilan` döndürmez. Sorun varsa HATA metni, yoksa null.
+ */
+export function gelisYazimHatasi(yukleme, sonuc) {
+  const beklenen = (yukleme?.gunler ?? []).reduce((n, g) => n + (g.duraklar ?? []).filter((d) => GELISLER.includes(d.gelis)).length, 0);
+  if (beklenen === 0) return null;
+  const yazilan = sonuc?.gelis_yazilan;
+  if (typeof yazilan !== 'number') return `gelis yazılmadı: plan ${beklenen} durakta gelis içeriyor ama yükleme fonksiyonu bu alanı tanımıyor (migration 20261224100000_gezi_durak_gelis uygulanmamış)`;
+  if (yazilan !== beklenen) return `gelis eksik yazıldı: plan ${beklenen}, yazılan ${yazilan}`;
+  return null;
+}
+
+/**
  * #335: yüklemede her place_id'nin Google detayını denetler. HATA yüklemeyi durdurur, UYARI rapora girer.
  * - detay ya da konum yoksa HATA;
  * - işletme durumu boşsa (`null` ya da yok) UYARI (tarihî yerlerde Google çoğu zaman boş döndürür, KK1);

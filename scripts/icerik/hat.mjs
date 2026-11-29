@@ -16,6 +16,7 @@ import {
   eslemeKareleri,
   eslemeYaricapi,
   gunleriDenetle,
+  gelisYazimHatasi,
   osmEslestir,
   osmKonumDenetle,
   planDenetle,
@@ -536,6 +537,12 @@ async function yukle() {
   const osmDurak = yukleme.gunler.reduce((t, g) => t + g.duraklar.filter((d) => d.osm_id).length, 0);
   const etiket = dolarEtiketi(veri);
   const r = await yazanCagri(`public.icerik_gezi_taslak_yukle(${etiket}${veri}${etiket}::jsonb, ${yeniden === true})`, veri);
+  // #311 (A2): eski yükleme fonksiyonu gelis'i sessizce yutmasın. KURU değilse yazılmış olur; gezi taslak kalır, düzeltip yeniden yüklenir.
+  const gelisHatasi = gelisYazimHatasi(yukleme, r);
+  if (gelisHatasi) {
+    duyuru('error', `gelis · ${plan.gezi.slug}`, [gelisHatasi]);
+    throw new HatHatasi(gelisHatasi);
+  }
 
   const gunSatirlari = gun.gunler.map((g, i) => `${i + 1}. gün · ${g.durak} durak · ${g.sure} dk durak + ${g.yurume} dk yürüme${g.arac ? ` + ${g.arac} dk araç` : ''} · tahmini bitiş ${g.bitis}`);
   const satir = [

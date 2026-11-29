@@ -1826,10 +1826,11 @@ do $$ begin assert not exists (select 1 from public.geziler where slug = 'hat-os
 
 -- #311 KK1: durağın `gelis`'i ("yuru" | "arac") yazılır; yoksa ya da null ise boş; başka değer reddedilir, iz bırakmaz.
 do $$
-declare g uuid;
+declare g uuid; r jsonb;
 begin
-  perform public.icerik_gezi_taslak_yukle(jsonb_set(jsonb_set(jsonb_set(pg_temp.icerik_ornek('hat-gelis'),
+  r := public.icerik_gezi_taslak_yukle(jsonb_set(jsonb_set(jsonb_set(pg_temp.icerik_ornek('hat-gelis'),
     '{gunler,0,duraklar,1,gelis}', '"arac"'), '{gunler,1,duraklar,1,gelis}', '"yuru"'), '{gunler,1,duraklar,0,gelis}', 'null'));
+  assert (r ->> 'gelis_yazilan')::int = 2, format('A2: gelis_yazilan döner: %s', r);
   g := (select id from public.geziler where slug = 'hat-gelis');
   assert (select array_agg(coalesce(d.gelis, '-') order by gg.sira, d.sira) from public.gezi_duraklari d join public.gezi_gunleri gg on gg.id = d.gezi_gun_id where gg.gezi_id = g)
     = '{-,arac,-,yuru}', 'KK1: gelis yazılır';

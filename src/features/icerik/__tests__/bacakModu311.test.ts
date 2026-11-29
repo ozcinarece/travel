@@ -3,6 +3,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { kestirimTaksiSn, kestirimYuruyusSn } from '@/schedule/tempo';
 
 import { geziGunCizgileri, geziGunOzeti } from '../gezi';
+import { GEZI_GUNLERI_GOMME } from '../gommeler';
 import { gunTamMi, rotaHaritasi, type GeziRotaBacagi } from '../geziRota';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -141,5 +142,31 @@ describe('#311 önbellek tamlığı (istemci)', () => {
     expect(gunTamMi(d, [satir('A', 'B'), satir('B', 'C', { mod: 'DRIVE' })], simdi)).toBe(true);
     expect(gunTamMi(d, [satir('A', 'B'), satir('B', 'C')], simdi)).toBe(false);
     expect(gunTamMi(d, [satir('A', 'B', { mod: 'DRIVE' }), satir('B', 'C', { mod: 'DRIVE' })], simdi)).toBe(false);
+  });
+});
+
+describe('#311 A1 sütun yok (migration uygulanmadan giden JS)', () => {
+  it('gömme `gelis`i adıyla istemez (PostgREST 42703 olmaz); duraklar `*` ile', () => {
+    expect(GEZI_GUNLERI_GOMME).toContain('gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey(*)');
+    expect(GEZI_GUNLERI_GOMME).not.toMatch(/gelis/);
+  });
+  it('durakta gelis alanı hiç yoksa bugünkü davranış: satırın modu (40 dk kuralı), rota yoksa yürüyüş tahmini', () => {
+    const yalin = [A, B, C, D].map((x) => ({ id: x.id, lat: x.lat, lng: x.lng, sure_dk: x.sure_dk }));
+    const rotalar = rotaHaritasi([
+      satir('A', 'B', { mod: 'DRIVE', saniye: 3000, arac_saniye: 500 }),
+      satir('B', 'C', { saniye: 9000, metre: 14000 }),
+    ]);
+    const o = geziGunOzeti(yalin, rotalar);
+    expect(o.bacakMod).toEqual(['DRIVE', 'WALK', 'WALK']);
+    expect(o.bacakDk.slice(0, 2)).toEqual([dk(500), 150]);
+    expect(o.bacakDk[2]).toBe(dk(kestirimYuruyusSn(C, D)));
+    const [ab, bc, cd] = geziGunCizgileri(yalin, 0, rotalar);
+    expect(ab).toEqual(expect.objectContaining({ kesik: true, arac: true }));
+    expect(bc.arac).toBeFalsy();
+    expect(cd).toEqual(expect.objectContaining({ kesik: true, ince: true }));
+    expect(gunTamMi(yalin, rotalar.size ? [...rotalar.values()] : [], Date.parse('2026-11-29T00:00:00Z'))).toBe(false);
+    expect(gunTamMi(yalin.slice(0, 3), [...rotalar.values()], Date.parse('2026-11-29T00:00:00Z'))).toBe(true);
+    expect(sunucu.geziBacakModu(undefined, 3000)).toBe('DRIVE');
+    expect(sunucu.geziBacakModu(undefined, 600)).toBe('WALK');
   });
 });

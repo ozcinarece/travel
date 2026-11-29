@@ -270,7 +270,10 @@ begin
       'gezi_id', ge.id, 'slug', ge.slug, 'gun_sayisi', ge.gun_sayisi, 'mekan_sayisi', ge.mekan_sayisi,
       'updated_at', ge.updated_at, 'yazidaki_mekan', v_mekan, 'yeni_sehir', v_yeni_sehir, 'yeniden', v_yeniden,
       'yer_acilan', v_yer_acilan, 'rehber_yazilan', v_rehber_yazilan, 'rehber_atlanan', v_rehber_atlanan,
-      'amaclar', to_jsonb(ge.amaclar), 'amac_yazilan', v_amac_yazilan, 'amac_atlanan', v_amac_atlanan)
+      'amaclar', to_jsonb(ge.amaclar), 'amac_yazilan', v_amac_yazilan, 'amac_atlanan', v_amac_atlanan,
+      -- #311: hat, plandaki gelis sayısıyla karşılaştırır (bu alan yoksa migration uygulanmamıştır).
+      'gelis_yazilan', (select count(*) from public.gezi_duraklari gd join public.gezi_gunleri gn on gn.id = gd.gezi_gun_id
+        where gn.gezi_id = v_gezi_id and gd.gelis is not null))
   into v_sonuc
   from public.geziler ge where ge.id = v_gezi_id;
   return v_sonuc;
