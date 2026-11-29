@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { ty } from '../metin';
 import {
+  adsizMekanMesaji,
   bolumCogalt,
   bolumGeriAl,
   bolumKartSayisi,
@@ -12,11 +14,12 @@ import {
   rehberMekanSayisi,
   gorunenBilinen,
   saklanacakBilinen,
+  satirIciBaglanti,
   taslakDegisti,
-  yayinAdlari,
   yeniBolum,
   type TaslakBolum,
 } from '../rehberTaslak';
+import { mekanBaglari } from '../sehir';
 
 const S = '11111111-1111-4111-8111-000000000001';
 const bolumler: TaslakBolum[] = [
@@ -100,12 +103,24 @@ describe('#642 bilinen mekanlar', () => {
     });
   });
 
-  it('yayın adları: yazıdaki mekanlardan adı bilinenler', () => {
-    const adlar = new Map([
-      ['ChIJ-cam-sanat-0003', ' Cam Evi '],
-      ['ChIJ-met-helva-00002', 'Met'],
-      ['ChIJ-yazida-yok-0001', 'Yok'],
-    ]);
-    expect(yayinAdlari(bolumler, (id) => adlar.get(id))).toEqual({ 'ChIJ-cam-sanat-0003': 'Cam Evi', 'ChIJ-met-helva-00002': 'Met' });
+});
+
+// #664: yeni yerin adı yalnız editörün metninden; Google adı öneri, yazıya ve yayına kendiliğinden geçmez.
+describe('rehber adı editörden (#664)', () => {
+  it('KK2: "Metne bağla" bağlantı metni editörün yazdığı metin; köşeli parantez ve fazla boşluk atılır', () => {
+    expect(satirIciBaglanti('  cam   evi ', 'ChIJ-cam-sanat-0003')).toBe('[cam evi](mekan:ChIJ-cam-sanat-0003) ');
+    expect(satirIciBaglanti('[Cam] Evi', 'ChIJ-cam-sanat-0003')).toBe('[Cam Evi](mekan:ChIJ-cam-sanat-0003) ');
+    expect(mekanBaglari(satirIciBaglanti('Cam Evi', 'ChIJ-cam-sanat-0003'))).toEqual([{ place_id: 'ChIJ-cam-sanat-0003', bicim: 'satir', ad: 'Cam Evi' }]);
+  });
+
+  it('KK2: yazılmış metin yoksa (Maps linki) bağlantı yok: editör kart ekler, Google adı yazılmaz', () => {
+    expect(satirIciBaglanti('', 'ChIJ-cam-sanat-0003')).toBeNull();
+    expect(satirIciBaglanti(' [] ', 'ChIJ-cam-sanat-0003')).toBeNull();
+  });
+
+  it('KK3 · KK5: adsız mekan sayısı yayın sonucu mesajında; yoksa satır yok', () => {
+    expect(adsizMekanMesaji(0)).toBeNull();
+    expect(adsizMekanMesaji(2)).toBe('2 mekânın adı yok, yer olarak açılmadı. Bağlantı metnine ad yazıp yeniden yayınla.');
+    expect(adsizMekanMesaji(1)).toBe(ty('rehber.adsizMekan', { n: 1 }));
   });
 });

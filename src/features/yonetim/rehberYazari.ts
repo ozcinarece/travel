@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { hafifOnbellek, type HafifYer } from '@/features/yerler/api';
+import type { HafifYer } from '@/features/yerler/api';
 
 import {
   bolumCogalt,
@@ -16,11 +16,10 @@ import {
   yeniBolum,
   gorunenBilinen,
   saklanacakBilinen,
-  yayinAdlari,
   type SecilenMekan,
   type TaslakBolum,
 } from './rehberTaslak';
-import { rehberAnahtari, rehberTaslakKaydet, rehberYayinla, surumAnahtari, taslakAnahtari, useRehberBolumleri, useRehberTaslagi, type RehberSurumu } from './sehirSorgulari';
+import { rehberAdsizSayisi, rehberAnahtari, rehberTaslakKaydet, rehberYayinla, surumAnahtari, taslakAnahtari, useRehberBolumleri, useRehberTaslagi, type RehberSurumu } from './sehirSorgulari';
 
 export const KAPAK_OZET = 'kapak';
 export type Silinen = { bolum: TaslakBolum; indeks: number; kart: number };
@@ -63,7 +62,7 @@ export function useRehberYazari(sehirId: string, bekleme = 2000) {
   // #642 KK2: kayda giden seçimler; ad kayda gitmez (`saklanacakBilinen`), damga seçim anı.
   const yeniBilinen = useRef<Record<string, SecilenMekan>>({});
   // #172 KK7: editör ve önizleme kart adlarını taslağın bildiği mekanlardan çizer (Google'a sorulmaz); bu oturumda seçilenler de.
-  // #642: Google adı yalnız bu oturumun belleğinde.
+  // #642 · #664 KK2: Google adı yalnız bu oturumun belleğinde ve yalnız çizim için; kayda da yayına da gitmez.
   const [oturumBilinen, setOturumBilinen] = useState<Record<string, SecilenMekan>>({});
   const kirli = useRef(false);
   const zamanlayici = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -221,22 +220,23 @@ export function useRehberYazari(sehirId: string, bekleme = 2000) {
     yenidenYukle,
     /**
      * Yayınla: süren ve bekleyen kayıt beklenir (taslak yoksa oluşturulur); kayıt başarısızsa yayın yapılmaz.
-     * Sunucu, editörün gördüğü taslağı yayınlar (başka yerde değiştiyse 40001). Döner: açılan taslak yer sayısı.
+     * Sunucu, editörün gördüğü taslağı yayınlar (başka yerde değiştiyse 40001). Döner: açılan taslak yer sayısı ve (#664 KK3)
+     * adı olmadığı için yer açmayan mekan sayısı.
      */
-    yayinla: async () => {
+    yayinla: async (): Promise<{ acilan: number; adsiz: number }> => {
       if (!(await sunucuyuGuncelle())) throw new Error('kayit');
       try {
-        // #642: yeni yerin adı bu oturumda bilinen addan (seçim ya da önbellek; saklanmaz, Google'a sorulmaz).
-        const yazilan = son.current ?? guncel.current.ilk ?? [];
-        const adlar = yayinAdlari(yazilan, (id) => oturumBilinen[id]?.ad ?? hafifOnbellek.oku(id)?.ad);
-        const acilan = await rehberYayinla(sehirId, tabanAl()!, adlar);
+        // #664 KK1 · KK2: yeni yerin adı yalnız bağlantı metninden (sunucu); Google adı gönderilmez.
+        const acilan = await rehberYayinla(sehirId, tabanAl()!);
+        // Sayım yayını düşürmez: okunamazsa mesaj satırsız kalır.
+        const adsiz = await rehberAdsizSayisi(sehirId).catch(() => 0);
         setZamanYerel(null);
         await Promise.all([
           qc.invalidateQueries({ queryKey: rehberAnahtari(sehirId) }),
           qc.invalidateQueries({ queryKey: taslakAnahtari(sehirId) }),
           qc.invalidateQueries({ queryKey: ['icerik', 'rehber', sehirId] }),
         ]);
-        return acilan;
+        return { acilan, adsiz };
       } catch (e) {
         if (cakismaMi(e)) setCakisma(true);
         throw e;

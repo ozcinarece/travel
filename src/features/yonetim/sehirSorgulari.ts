@@ -141,16 +141,21 @@ export async function rehberTaslakKaydet(
 }
 
 /**
- * Yayınla: `beklenen` damgalı taslak canlıya (değiştiyse 40001); mekan bağlantıları yazılır. `adlar`: yeni açılacak yerin adı
- * (#642: taslakta saklanmaz). Döner: açılan taslak yer sayısı.
+ * Yayınla: `beklenen` damgalı taslak canlıya (değiştiyse 40001); mekan bağlantıları yazılır. Döner: açılan taslak yer sayısı.
+ * #664 KK1 · KK2: yeni yerin adı yalnız editörün bağlantı metninden; Google adı (`p_adlar`) gönderilmez. İki argüman her
+ * sürümde çalışır (#642 fonksiyonunda `p_adlar` varsayılanlı).
  */
-export async function rehberYayinla(sehirId: string, beklenen: string, adlar: Record<string, string> = {}): Promise<number> {
-  const temel = { p_sehir: sehirId, p_beklenen: beklenen };
-  // #642 yayın sırası: yeni BO, `p_adlar`'lı migration canlıya girmeden (bekçide beklerken) yayına çıkabilir. Ad yoksa parametre
-  // hiç gönderilmez; eski fonksiyon bulunamadı (PGRST202) derse bir kez iki argümanla denenir (adlar o zaman eski taslaktan).
-  if (Object.keys(adlar).length === 0) return (await hataVer(supabase.rpc('rehber_yayinla', temel))) as number;
-  const { data, error } = await supabase.rpc('rehber_yayinla', { ...temel, p_adlar: adlar });
-  if (!error) return data as number;
-  if ((error as { code?: unknown }).code !== 'PGRST202') throw error;
-  return (await hataVer(supabase.rpc('rehber_yayinla', temel))) as number;
+export async function rehberYayinla(sehirId: string, beklenen: string): Promise<number> {
+  return (await hataVer(supabase.rpc('rehber_yayinla', { p_sehir: sehirId, p_beklenen: beklenen }))) as number;
+}
+
+/**
+ * #664 KK3: yayından sonra adı olmadığı için yer olarak açılmayan mekan sayısı (yalnız sayı). Fonksiyon henüz canlıda yoksa
+ * (migration bekliyor: PGRST202) 0; yayın sonucu mesajı o zaman satırsız kalır.
+ */
+export async function rehberAdsizSayisi(sehirId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('rehber_adsiz_mekan_sayisi', { p_sehir: sehirId });
+  if (!error) return typeof data === 'number' ? data : 0;
+  if ((error as { code?: unknown }).code === 'PGRST202') return 0;
+  throw error;
 }
