@@ -4,7 +4,7 @@
 // Düzen #387 testiyle aynı (kesfetGeriAl387.test.tsx).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
@@ -66,11 +66,26 @@ jest.mock('@/components/mekan/MekanPaneli', () => {
 // Arama: öneri listesi ve seçim (places-full) taklit edilir; seçim hatası testte ayarlanır.
 let mockAramaSonuclari: { place_id: string; ana: string; ikincil: string }[] = [];
 let mockSecimHatasi: unknown = null;
+const mockFotoCagri = jest.fn((_ids: string[]) => undefined);
+// "Yakındaki diğer yerler": Google yakın araması taklit edilir (açılınca bir sonuç).
+const mockGoogleYer = { place_id: 'ChIJ-google-1', ad: 'Kent Park', lat: 39.79, lng: 30.5, primary_type: 'park', tz: null, puan: 4.4, puan_sayisi: 120, acik: null, ulke_kodu: 'TR', foto_uri: null };
+jest.mock('@/features/sihirbaz/onerilenler', () => ({
+  ...jest.requireActual<object>('@/features/sihirbaz/onerilenler'),
+  useGoogleListesi: (_a: string, _c: string, _m: unknown, etkin: boolean) => ({ data: etkin ? [mockGoogleYer] : undefined, isPending: !etkin, isError: false, isFetching: false, refetch: () => undefined }),
+}));
+jest.mock('@/features/icerik/ilOnerileri', () => ({
+  ...jest.requireActual<object>('@/features/icerik/ilOnerileri'),
+  useIlFotolari: () => ({ data: {} }),
+}));
+// İl listesi sorgusu bekletilebilir (yüklenirken eski Keşfet parçaları görünmemeli).
+let mockIlBekle: Promise<void> | null = null;
 jest.mock('@/features/yerler/api', () => {
   const gercek = jest.requireActual<typeof import('@/features/yerler/api')>('@/features/yerler/api');
   return {
     ...gercek,
     useOneriler: () => ({ data: mockAramaSonuclari, isFetching: false, isError: false, error: null }),
+    // #401: il listesinde çekmecenin Google fotoğraf isteği (`useYerFotolari`) boş kalmalı.
+    useYerFotolari: (ids: string[]) => (mockFotoCagri(ids), { data: undefined }),
     aramaSecimi: async () => {
       throw mockSecimHatasi ?? new Error('seçim beklenmiyordu');
     },
@@ -108,7 +123,9 @@ jest.mock('@/lib/supabase', () => {
       {},
       {
         get(_h, ad) {
-          if (ad === 'then') return (coz: (v: unknown) => unknown) => Promise.resolve({ data: mockTablolar[tablo] ?? [], error: null }).then(coz);
+          if (ad === 'then')
+            return (coz: (v: unknown) => unknown) =>
+              (tablo === 'il_oneriler' && mockIlBekle ? mockIlBekle : Promise.resolve()).then(() => coz({ data: mockTablolar[tablo] ?? [], error: null }));
           if (ad === 'single' || ad === 'maybeSingle')
             return () => ({ then: (coz: (v: unknown) => unknown) => Promise.resolve({ data: (mockTablolar[tablo] ?? [])[0] ?? null, error: null }).then(coz) });
           if (ad === 'delete')
@@ -159,6 +176,9 @@ function fikstur() {
 const eskiFetch = globalThis.fetch;
 const acik: { unmount: () => void; qc: QueryClient }[] = [];
 beforeEach(() => {
+  mockYakinCagri.mockClear();
+  mockFotoCagri.mockClear();
+  mockIlBekle = null;
   globalThis.fetch = (async () => {
     throw new Error('ağ isteği beklenmiyordu');
   }) as unknown as typeof fetch;
@@ -233,7 +253,9 @@ describe('#401 KK6 Yer ekle il listesiyle', () => {
     expect(await screen.findByText("Eskişehir'de gezilecek yerler")).toBeTruthy();
     expect(screen.queryByText(t('kesfet.filtre.turistik'))).toBeNull();
     expect(screen.queryByLabelText(t('kesfet.filtre.ac'))).toBeNull();
-    expect(mockYakinCagri.mock.calls.at(-1)?.[1]).toBeNull();
+    // Hiçbir çizimde (şehirler ve il listesi gelirken de) Google şehir listesinin merkezi verilmez.
+    expect(mockYakinCagri.mock.calls.length).toBeGreaterThan(0);
+    expect(mockYakinCagri.mock.calls.every((c) => c[1] === null)).toBe(true);
     // Haritadaki öneriler il listesinden (seçili sekme Hepsi).
     expect(screen.getByTestId('pin-o:ChIJ-il-1')).toBeTruthy();
     expect(screen.getByTestId('pin-o:ChIJ-il-3')).toBeTruthy();
@@ -264,6 +286,39 @@ describe('#401 KK6 Yer ekle il listesiyle', () => {
     fireEvent.press(await screen.findByText("Eskişehir'de gezilecek yerler"));
     fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: 'Sazova Parkı' })));
     await waitFor(() => expect(mockOlaylar).toEqual([expect.objectContaining({ meta: expect.objectContaining({ place_id: 'ChIJ-il-2', kaynak: 'rehber' }) })]));
+  });
+
+  it('il listesi gelirken hızlı çipler, filtre ve Google şehir listesi yok; liste boş gelince bugünkü ekran', async () => {
+    let bitir: () => void = () => undefined;
+    mockIlBekle = new Promise<void>((r) => (bitir = r));
+    ciz();
+    await screen.findByText(t('kesfet.ekranBasligi'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(t('kesfet.filtre.turistik'))).toBeNull();
+    expect(screen.queryByLabelText(t('kesfet.filtre.ac'))).toBeNull();
+    expect(mockYakinCagri.mock.calls.every((c) => c[1] === null)).toBe(true);
+    await act(async () => bitir());
+    expect(await screen.findByText(t('kesfet.filtre.turistik'))).toBeTruthy();
+  });
+
+  it('"Yakındaki diğer yerler"den açılan Google yerinin pini çizilir', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(await screen.findByText("Eskişehir'de gezilecek yerler"));
+    expect(screen.queryByTestId('pin-o:ChIJ-google-1')).toBeNull();
+    fireEvent.press(screen.getByText(t('ilOneri.yakindaki')));
+    fireEvent.press(await screen.findByText('Kent Park'));
+    expect(await screen.findByTestId('pin-o:ChIJ-google-1')).toBeTruthy();
+  });
+
+  it('il listesinde çekmece açıkken Keşfet satır fotoğrafı istenmez', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(await screen.findByText("Eskişehir'de gezilecek yerler"));
+    expect(await screen.findByText('Sazova Parkı')).toBeTruthy();
+    expect(mockFotoCagri.mock.calls.every((c) => c[0].length === 0)).toBe(true);
   });
 
   it('il listesi yoksa bugünkü ekran: hızlı çipler ve Google şehir listesi', async () => {

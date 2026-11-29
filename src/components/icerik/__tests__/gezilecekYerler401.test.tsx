@@ -2,7 +2,7 @@
 // bölüm içindeki mekan satırı il listesindeyse "Kategori · İlçe · N km" + neden; Gezilecek yerler sayfası: başlık, "N yer",
 // Hepsi + dolu kategori sekmeleri, sıra `sira`, + listeye ekler, "Yakındaki diğer yerler" kapalıyken Google'a istek yok.
 import { describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { GezilecekYerler } from '@/components/icerik/GezilecekYerler';
 import { SehirRehberi } from '@/components/icerik/SehirRehberi';
@@ -113,8 +113,7 @@ describe('#401 KK6 Gezilecek yerler (D)', () => {
   it('+ seyahatin listesine ekler (kaynak rehber)', async () => {
     render(<GezilecekYerler seyahat={SEYAHAT} il="Bolu" yerler={YERLER} onGeri={jest.fn()} />);
     fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: 'Yedigöller Milli Parkı' })));
-    await Promise.resolve();
-    expect(mockEkle).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'p2', kaynak: 'rehber' }));
+    await waitFor(() => expect(mockEkle).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'p2', kaynak: 'rehber' })));
   });
 
   it('"Yakındaki diğer yerler" kapalıyken Google isteği yok; açınca o sekmenin kümesiyle istenir', () => {

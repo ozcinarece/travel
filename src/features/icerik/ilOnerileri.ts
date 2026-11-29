@@ -135,6 +135,8 @@ export function useIlYerleri(slug: string | null) {
     queryKey: ['il-yerleri', slug],
     enabled: !!slug,
     staleTime: 60 * 60 * 1000,
+    // Liste yoksa ya da alınamazsa Keşfet bugünkü akışa (Google şehir listesi) geçer; uzun yeniden denemeler onu geciktirmesin.
+    retry: birKezDene,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('il_oneriler')

@@ -1,6 +1,7 @@
 // #401 KK7: gezi doğrulayıcısı — duraklar il listesinin ilk 5'inden (sira 1–5) hiçbirini içermiyorsa UYARI ve gerekçe
 // `notlar.il_ilk5`'te istenir. Eşleşme place_id ya da osm ile; gerekçe yazılmışsa ya da il dosyası yoksa uyarı yok.
 import { IL_ILK, ilIlk5Denetle, planDenetle } from '../dogrula.mjs';
+import { ilListesiOku } from '../il.mjs';
 
 const IL = {
   il: 'Bolu',
@@ -47,10 +48,18 @@ describe('#401 KK7 il listesinin ilk 5 uyarısı', () => {
     expect(ilIlk5Denetle(plan(duraklar, { il_ilk5: '   ' }), IL)).toHaveLength(1);
   });
 
-  it('il dosyası yoksa ya da listesi boşsa denetim yok', () => {
+  it('il listesi boşsa ilk 5 denetimi yok; slug verilmeden il yoksa da yok', () => {
     const duraklar = [{ place_id: 'ChIJbaskayer0001' }];
     expect(ilIlk5Denetle(plan(duraklar), null)).toEqual([]);
     expect(ilIlk5Denetle(plan(duraklar), { slug: 'bolu', oneriler: [] })).toEqual([]);
+  });
+
+  it('il dosyası bulunamadıysa sessiz geçmez: "il listesi bulunamadı (<slug>)" UYARISI (hata değil)', () => {
+    const p = { ...plan([{ place_id: 'ChIJbaskayer0001', ad: 'Yer', sure_dk: 45, kapali_gunler: [] }]), sehir: { slug: 'safranbolu' } };
+    expect(ilIlk5Denetle(p, null, 'safranbolu')).toEqual([`il listesi bulunamadı (safranbolu); ilk ${IL_ILK} denetimi yapılmadı`]);
+    const { hatalar, uyarilar } = planDenetle(p, { il: null, ilSlug: 'safranbolu' });
+    expect(uyarilar).toContain(`il listesi bulunamadı (safranbolu); ilk ${IL_ILK} denetimi yapılmadı`);
+    expect(hatalar.some((h) => /il listesi/.test(h))).toBe(false);
   });
 
   it('planDenetle uyarılarına girer (HATA değil); il verilmezse girmez', () => {
@@ -59,5 +68,38 @@ describe('#401 KK7 il listesinin ilk 5 uyarısı', () => {
     expect(ile.uyarilar.some((u) => UYARI.test(u))).toBe(true);
     expect(ile.hatalar.some((h) => UYARI.test(h))).toBe(false);
     expect(planDenetle(p).uyarilar.some((u) => UYARI.test(u))).toBe(false);
+  });
+});
+
+describe('#401 KK7 ilListesiOku (hat)', () => {
+  it('şehir slug\'ıyla icerik/iller/<slug>.json okunur', async () => {
+    const yollar = [];
+    const sonuc = await ilListesiOku({ sehir: { slug: 'bolu' } }, async (yol) => {
+      yollar.push(yol);
+      return JSON.stringify(IL);
+    });
+    expect(yollar).toEqual(['icerik/iller/bolu.json']);
+    expect(sonuc).toEqual({ slug: 'bolu', il: IL });
+  });
+
+  it('yeni şehirde sehir.yeni.slug kullanılır', async () => {
+    const sonuc = await ilListesiOku({ sehir: { yeni: { slug: 'duzce', ad: 'Düzce' } } }, async () => JSON.stringify(IL));
+    expect(sonuc.slug).toBe('duzce');
+  });
+
+  it('dosya yoksa ya da bozuksa il null, slug kalır (doğrulayıcı uyarır)', async () => {
+    const yok = await ilListesiOku({ sehir: { slug: 'sapanca' } }, async () => {
+      throw Object.assign(new Error('yok'), { code: 'ENOENT' });
+    });
+    expect(yok).toEqual({ slug: 'sapanca', il: null });
+    expect(await ilListesiOku({ sehir: { slug: 'amasra' } }, async () => '{bozuk')).toEqual({ slug: 'amasra', il: null });
+  });
+
+  it('geçersiz slug okunmaz (yol dışına çıkılmaz)', async () => {
+    const oku = async () => {
+      throw new Error('okunmamalı');
+    };
+    expect(await ilListesiOku({ sehir: { slug: '../gizli' } }, oku)).toEqual({ slug: null, il: null });
+    expect(await ilListesiOku({}, oku)).toEqual({ slug: null, il: null });
   });
 });

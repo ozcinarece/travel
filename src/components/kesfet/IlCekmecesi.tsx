@@ -23,7 +23,7 @@ export function IlCekmeceSeridi({ hal, onHal, baslik, kategoriler, sekme, onSekm
       <Pressable accessibilityRole="button" accessibilityLabel={t(katli ? 'kesfet.cekmece.ac' : 'kesfet.cekmece.kapat')} onPress={() => onHal(katli ? 'yari' : 'katli')} hitSlop={8} style={s.tutamakDokunma}>
         <View style={s.tutamak} />
       </Pressable>
-      <Pressable accessibilityRole="header" disabled={!katli} onPress={() => onHal('yari')} style={s.baslikSatir}>
+      <Pressable accessibilityRole={katli ? 'button' : 'header'} disabled={!katli} onPress={() => onHal('yari')} style={s.baslikSatir}>
         <Text style={s.baslik} numberOfLines={1}>
           {baslik}
         </Text>

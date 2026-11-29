@@ -8,6 +8,7 @@ import { ilSlugu, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
+import { t } from '@/i18n';
 import { renk } from '@/theme';
 
 /**
@@ -30,7 +31,7 @@ export default function GezilecekYerlerEkrani() {
   if (!yerler.data || yerler.data.length === 0) {
     return (
       <View style={s.ortala}>
-        <ActivityIndicator color={renk.ana} />
+        <ActivityIndicator color={renk.ana} accessibilityLabel={t('ilOneri.listeYukleniyor')} />
       </View>
     );
   }

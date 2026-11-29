@@ -196,10 +196,12 @@ export const IL_ILK = 5;
 
 /**
  * #401 KK7: bir gezinin durakları il listesinin (`icerik/iller/<il>.json`) ilk 5'inden (`sira` 1–5) hiçbirini içermiyorsa
- * UYARI; gerekçe `notlar.il_ilk5`'te istenir (doluysa uyarı yok). Eşleşme `place_id` ya da `osm` ile. İl dosyası yoksa ya da
- * okunamıyorsa denetim yok. İletide yer adı yazılmaz (loglar herkese açık).
+ * UYARI; gerekçe `notlar.il_ilk5`'te istenir (doluysa uyarı yok). Eşleşme `place_id` ya da `osm` ile. `slug` verilip il dosyası
+ * bulunamadıysa (ilçe slug'lı gezi: safranbolu, sapanca …) bu da UYARI — denetim sessizce atlanmaz. İletide yer adı yazılmaz
+ * (loglar herkese açık).
  */
-export function ilIlk5Denetle(plan, il) {
+export function ilIlk5Denetle(plan, il, slug = null) {
+  if (!il) return slug ? [`il listesi bulunamadı (${slug}); ilk ${IL_ILK} denetimi yapılmadı`] : [];
   const liste = Array.isArray(il?.oneriler) ? il.oneriler : [];
   const ilk = liste
     .filter((o) => o && Number.isInteger(o.sira))
@@ -226,8 +228,9 @@ export function ilIlk5Denetle(plan, il) {
  * `bilinenIdler`: araştırmada bulunan place_id'ler (yazıda durak dışı mekan anılırsa); `plan.ek_mekanlar` da sayılır.
  * `rehberler`: durak.rehber → mekan rehberi metni (icerik/yerler/<şehir>/<rehber>.md; hat okur).
  * `il`: şehrin il önerileri dosyası (icerik/iller/<şehir slug>.json; hat okur, yoksa null) — #401 KK7 ilk 5 uyarısı.
+ * `ilSlug`: hattın aradığı il dosyasının slug'ı; verilip `il` yoksa "il listesi bulunamadı" UYARISI.
  */
-export function planDenetle(plan, { bilinenIdler = [], rehberler = new Map(), il = null } = {}) {
+export function planDenetle(plan, { bilinenIdler = [], rehberler = new Map(), il = null, ilSlug = null } = {}) {
   const hatalar = [];
   const uyarilar = [];
   if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return { hatalar: ['plan bir JSON nesnesi olmalı'], uyarilar };
@@ -330,7 +333,7 @@ export function planDenetle(plan, { bilinenIdler = [], rehberler = new Map(), il
   const kucuk = md.toLocaleLowerCase('tr');
   for (const k of KLISELER) if (kucuk.includes(k)) uyarilar.push(`yazi_md: klişe "${k}"`);
   if (/\d\.\d+\s?(sa|km)\b/.test(md)) uyarilar.push('yazi_md: ondalıkta virgül kullan (1,5 sa)');
-  uyarilar.push(...ilIlk5Denetle(plan, il));
+  uyarilar.push(...ilIlk5Denetle(plan, il, ilSlug));
 
   return { hatalar, uyarilar };
 }

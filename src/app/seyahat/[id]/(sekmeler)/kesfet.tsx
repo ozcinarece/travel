@@ -276,7 +276,9 @@ function Kesfet({
   // liste yoksa (ya da alınamadıysa) ekran bugünkü gibi.
   const ilYerleri = useIlYerleri(ilSlug);
   const ilListesi = ilYerleri.data && ilYerleri.data.length > 0 ? ilYerleri.data : null;
-  const ilBekliyor = ilYerleri.isLoading;
+  // Şehirler ya da il listesi gelirken eski Keşfet parçaları (hızlı çipler, filtre, şerit) çizilmez; sonra kaybolmasınlar.
+  const ilBekliyor = sehirler.isPending || ilYerleri.isLoading;
+  const ilEkrani = !!ilListesi || ilBekliyor;
   const [ilSekme, setIlSekme] = useState<IlSekmesi>(null);
   const ilKategorileri = useMemo(() => (ilListesi ? doluKategoriler(ilListesi) : []), [ilListesi]);
   // Seçili sekme listede yoksa (ör. Yemek isteği, ilde yemek yok) Hepsi.
@@ -318,14 +320,14 @@ function Kesfet({
   // #69 §A: öne çıkanlar — şehrin yüklenmiş mekanları arasında en üst %10; liste büyüdükçe en fazla 10 sn'de bir yeniden hesap.
   const oneCikan = useOneCikanlar(oneriListesi);
   // #69 KK5: filtre açıkken eşleşmeyen öneri pinleri gizlenir; listedekiler ve seçili pin her zaman görünür.
-  const filtreli = !ilListesi && filtreAktif(filtre);
+  const filtreli = !ilEkrani && filtreAktif(filtre);
   // #164 KK3: açılış filtresi (Turistik) düğmeyi koyulaştırmaz, özet hapı çıkarmaz (kanvas 9); rozet yine sayıyı gösterir.
   const varsayilan = varsayilanMi(filtre);
   const gecenler = useMemo(() => (filtreli ? oneriListesi.filter((y) => filtredenGecer(y, filtre, oneCikan)) : oneriListesi), [oneriListesi, filtreli, filtre, oneCikan]);
   // #189 Ek 2 KK9: "Bu alanda ara" hapı — şehir dışına kaydırınca ya da şehir içinde görünümde az öneri kalınca; aynı alan için bir
   // kez. Dokununca görünüm için tek istek (az sonuçta bir kez 3 kat yarıçap).
   // #317 KK2: aranan alan çipiyle kaydedilir; çip değişince hap aynı alanda yeniden çıkar.
-  const alanHapi = !ilListesi && !yakin.yukleniyor && alandaAraGorunur({ bolge, sehir: yakin.sehirAlani, arananlar: yakin.arananlar, oneriler: gecenler, cip: alanCipi(filtre) });
+  const alanHapi = !ilEkrani && !yakin.yukleniyor && alandaAraGorunur({ bolge, sehir: yakin.sehirAlani, arananlar: yakin.arananlar, oneriler: gecenler, cip: alanCipi(filtre) });
   const alandaAra = () => {
     if (bolge) yakin.alandaAra(bolge, alanCipi(filtre));
   };
@@ -352,7 +354,14 @@ function Kesfet({
   // (aşılırsa görünür alan dışındakiler; listede kalırlar). #68 🔴2: liste oturum boyu büyür — tek geçişte Set ile ayıklanır,
   // yalnız girdileri değişince yeniden kurulur.
   // #69 KK5: filtre açıkken yalnız geçenler + seçili pin; gizli sayısı listedekileri ve seçili pini saymaz.
-  const seciliOneri = secim && filtreli ? oneriListesi.find((y) => y.place_id === secim.place_id) : undefined;
+  // #401 KK6: il listesinde "Yakındaki diğer yerler"den (ya da sekme değişince listeden düşen) açılan yerin pini de çizilir.
+  const seciliOneri = secim
+    ? filtreli
+      ? oneriListesi.find((y) => y.place_id === secim.place_id)
+      : ilListesi && acilanYer?.place_id === secim.place_id
+        ? acilanYer
+        : undefined
+    : undefined;
   const oneriPinleri = useMemo((): HaritaPini[] => {
     const gorulen = new Set(listedeSayilan);
     const adaylar: HafifYer[] = [];
@@ -684,7 +693,8 @@ function Kesfet({
   const cekmeceGosterilen = yalnizListe ? listeYerleri : bolgeListesi;
   // Satır / kart fotoğrafları: yalnız ilk 12 öneri için. #172 KK2–KK3: ad ve puan Nearby'den / listeden zaten elde —
   // yalnız fotoğraf, ortak önbellekten (eksik kimlik için Pro foto maskesi). Rehber yerlerinin fotoğrafı kendinde.
-  const fotoIdleri = useMemo(() => (rehberGorunur ? [] : cekmeceGosterilen.slice(0, 12).map((y) => y.place_id).sort()), [rehberGorunur, cekmeceGosterilen]);
+  // #401 KK6: il listesinde satır fotoğrafları il gövdesinin kendisinde (`useIlFotolari`); burada istenmez.
+  const fotoIdleri = useMemo(() => (rehberGorunur || ilListesi ? [] : cekmeceGosterilen.slice(0, 12).map((y) => y.place_id).sort()), [rehberGorunur, ilListesi, cekmeceGosterilen]);
   const fotolar = useYerFotolari(cekmece !== 'katli' ? fotoIdleri : []);
   // "Rehberden" çipi (tam hal): şehir yayınlı rehberle eşleşiyorsa içerik ekibinin yerleri (#98 KK6 ile aynı kaynak).
   const rehber = useOnerilenler(seyahat, rehberSehir, 'rehber');
@@ -854,7 +864,7 @@ function Kesfet({
       }
       aramaSag={
         // #69 §C: 46 px filtre düğmesi; aktif filtre varsa siyah + sağ üstte turuncu sayı rozeti. #401 KK6: il listesinde yok.
-        ilListesi ? undefined : (
+        ilEkrani ? undefined : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('kesfet.filtre.ac')}
@@ -903,7 +913,7 @@ function Kesfet({
                 </Pressable>
               </View>
             ) : null}
-            {ilListesi ? null : <HizliCipler filtre={filtre} onFiltre={filtreyiDegistir} />}
+            {ilEkrani ? null : <HizliCipler filtre={filtre} onFiltre={filtreyiDegistir} />}
             {gunBaglami && bugunSirasi !== null ? (
               <View testID="gun-hapi" style={s.beyazHap}>
                 <View style={[s.hapNokta, { backgroundColor: gunRengi(gunBaglami.index) }]} />
@@ -942,7 +952,7 @@ function Kesfet({
         tamGuvenli: true,
         ust: ilListesi ? (
           <IlCekmeceSeridi hal={cekmece} onHal={setCekmece} baslik={t('ilOneri.gezilecekBaslik', { il: ilBulunma(sehirAdi) })} kategoriler={ilKategorileri} sekme={ilSekmesi} onSekme={setIlSekme} />
-        ) : (
+        ) : ilBekliyor ? null : (
           <CekmeceSeridi
             hal={cekmece}
             sayi={cekmeceSayi}
@@ -966,7 +976,7 @@ function Kesfet({
           />
         ),
         govde: (yukseklik) =>
-          cekmece === 'katli' ? null : ilListesi ? (
+          cekmece === 'katli' || (ilBekliyor && !ilListesi) ? null : ilListesi ? (
             <IlCekmeceGovdesi yukseklik={yukseklik} yerler={ilListesi} sekme={ilSekmesi} {...ilOrtak} />
           ) : cekmece === 'yari' ? (
             <CekmeceSatirlari liste={cekmeceOgeleri} yukseklik={yukseklik} {...cekmeceOrtak} />
