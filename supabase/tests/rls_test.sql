@@ -5839,24 +5839,30 @@ set role authenticated;
 select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
 create temp table once_518 as select public.yonetim_paylasim_hunisi(7) as h7, public.yonetim_paylasim_hunisi(30) as h30;
 reset role;
--- 7 gün: iki link (biri kapalı); 10 gün önce bir link (önceki 7 gün ve 30 gün).
-insert into public.gezi_paylasim (trip_id, olusturan, acilma_sayisi, created_at) values
-  ('51800000-0000-4000-8000-000000000001', :H518, 7, now() - interval '1 day');
-insert into public.gezi_paylasim (trip_id, olusturan, acik, kapatildi_at, acilma_sayisi, created_at) values
-  ('51800000-0000-4000-8000-000000000001', :H518, false, now() - interval '1 day', 3, now() - interval '2 days'),
-  ('51800000-0000-4000-8000-000000000001', :H518, false, now() - interval '9 days', 100, now() - interval '10 days');
+-- Kohort: 7 gün içinde iki link (biri kapalı); 10 gün önce bir link (önceki 7 gün ve 30 gün); 40 gün önce bir link (dışarıda).
+insert into public.gezi_paylasim (id, trip_id, olusturan, acilma_sayisi, created_at) values
+  ('51800000-0000-4000-8000-000000000011', '51800000-0000-4000-8000-000000000001', :H518, 7, now() - interval '1 day');
+insert into public.gezi_paylasim (id, trip_id, olusturan, acik, kapatildi_at, acilma_sayisi, created_at) values
+  ('51800000-0000-4000-8000-000000000012', '51800000-0000-4000-8000-000000000001', :H518, false, now() - interval '1 day', 3, now() - interval '2 days'),
+  ('51800000-0000-4000-8000-000000000013', '51800000-0000-4000-8000-000000000001', :H518, false, now() - interval '9 days', 100, now() - interval '10 days'),
+  ('51800000-0000-4000-8000-000000000014', '51800000-0000-4000-8000-000000000001', :H518, false, now() - interval '39 days', 50, now() - interval '40 days');
 insert into public.olaylar (user_id, tur, hedef_id, meta, created_at) values
-  (:H518, 'paylasim_olustu', null, '{"kaynak": "menu"}', now() - interval '1 day'),
-  (:H518, 'paylasim_olustu', null, '{"kaynak": "menu", "tekrar": true}', now() - interval '20 hours'),
-  (:H518, 'paylasim_olustu', null, '{"kaynak": "siradaki_adim", "tekrar": true}', now() - interval '2 hours'),
+  (:H518, 'paylasim_olustu', '51800000-0000-4000-8000-000000000011', '{"kaynak": "menu"}', now() - interval '1 day'),
+  (:H518, 'paylasim_olustu', '51800000-0000-4000-8000-000000000011', '{"kaynak": "menu", "tekrar": true}', now() - interval '20 hours'),
+  (:H518, 'paylasim_olustu', '51800000-0000-4000-8000-000000000011', '{"kaynak": "siradaki_adim", "tekrar": true}', now() - interval '2 hours'),
   -- meta istemciden: metin "true" tekrar sayılmaz (yalnız jsonb true).
-  (:H518, 'paylasim_olustu', null, '{"tekrar": "true"}', now() - interval '2 hours'),
-  (:H518, 'paylasim_olustu', null, '{"tekrar": true}', now() - interval '10 days'),
-  (:K518, 'paylasimdan_alindi', null, null, now() - interval '1 hour'),
-  (:K518, 'paylasimdan_alindi', null, null, now() - interval '1 day'),
-  (:K518, 'paylasimdan_alindi', null, null, now() - interval '6 days'),
-  (:K518, 'paylasimdan_alindi', null, null, now() - interval '10 days'),
-  (:K518, 'paylasimdan_alindi', null, null, now() - interval '20 days');
+  (:H518, 'paylasim_olustu', '51800000-0000-4000-8000-000000000011', '{"tekrar": "true"}', now() - interval '2 hours'),
+  (:H518, 'paylasim_olustu', '51800000-0000-4000-8000-000000000013', '{"tekrar": true}', now() - interval '10 days'),
+  -- Bu dönemin linklerinden 3 alım.
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000011', null, now() - interval '1 hour'),
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000011', null, now() - interval '1 day'),
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000012', null, now() - interval '1 day'),
+  -- Önceki dönemin linkinden 2 alım: biri bu dönemde olsa da bu döneme değil, linkin kohortuna (önceki) sayılır.
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000013', null, now() - interval '9 days'),
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000013', null, now() - interval '2 hours'),
+  -- Eski linkten (40 gün) bugünkü alım ve hedefsiz olay hiçbir döneme sayılmaz.
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000014', null, now() - interval '1 hour'),
+  (:K518, 'paylasimdan_alindi', null, null, now() - interval '1 hour');
 grant select on once_518 to authenticated;
 set role authenticated;
 select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
@@ -5870,14 +5876,14 @@ begin
   select * into o from once_518;
   fark7 := jsonb_build_object(
     'link', (h7 ->> 'link')::int - (o.h7 ->> 'link')::int,
-    'link_onceki', (h7 ->> 'link_onceki')::int - (o.h7 ->> 'link_onceki')::int,
     'tekrar', (h7 ->> 'tekrar')::int - (o.h7 ->> 'tekrar')::int,
     'acilis', (h7 ->> 'acilis')::int - (o.h7 ->> 'acilis')::int,
     'alinan', (h7 ->> 'alinan')::int - (o.h7 ->> 'alinan')::int,
     'alinan_onceki', (h7 ->> 'alinan_onceki')::int - (o.h7 ->> 'alinan_onceki')::int);
   assert (h7 ->> 'olay_var')::boolean and (h7 ->> 'donem')::int = 7, format('#518: olay var: %s', h7);
-  assert fark7 = '{"link": 2, "link_onceki": 1, "tekrar": 2, "acilis": 10, "alinan": 3, "alinan_onceki": 1}'::jsonb,
-    format('#518 KK1/KK3: 7 gün farkı (tekrar link sayısına girmez): %s', fark7);
+  assert fark7 = '{"link": 2, "tekrar": 2, "acilis": 10, "alinan": 3, "alinan_onceki": 2}'::jsonb,
+    format('#518 KK1/KK3: 7 gün farkı (kohort; tekrar link sayısına, eski linkten alım döneme girmez): %s', fark7);
+  assert not h7 ? 'link_onceki', '#518: kullanılmayan alan dönmez';
   assert (h30 ->> 'link')::int - (o.h30 ->> 'link')::int = 3
      and (h30 ->> 'acilis')::int - (o.h30 ->> 'acilis')::int = 110
      and (h30 ->> 'tekrar')::int - (o.h30 ->> 'tekrar')::int = 3

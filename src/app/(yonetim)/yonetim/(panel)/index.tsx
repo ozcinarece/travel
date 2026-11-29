@@ -119,8 +119,16 @@ export default function GenelBakisSayfasi() {
               alt={<AltMetin once={o.gezi.en_cok ? ty('genel.gezi.enCok', { baslik: o.gezi.en_cok }) : ty('genel.gezi.yok')} />}
             />
           </View>
-          {/* #518 paylaşım hunisi: ayrı çağrı; gelmediyse satır yok, hata verirse kısa not. */}
-          {huni.data ? <PaylasimSatiri huni={huni.data} donem={donem} /> : huni.isError ? <AltMetin once={ty('genel.paylasim.hata')} /> : null}
+          {/* #518 paylaşım hunisi: ayrı çağrı. Dönem değişirken önceki dönemin satırı kalır (kıyas metni verinin dönemiyle);
+              hata verirse genel bakışın hata kalıbı: kısa not + "Yeniden dene". */}
+          {huni.isError ? (
+            <View style={s.satir}>
+              <AltMetin once={ty('genel.paylasim.hata')} />
+              <Hap kucuk baslik={ty('genel.yeniden')} onPress={() => huni.refetch()} />
+            </View>
+          ) : huni.data ? (
+            <PaylasimSatiri huni={huni.data} />
+          ) : null}
           <View style={s.sira}>
             <HaftaGrafigi hafta={o.hafta} bekleniyor={!o.hafta_olay_var} />
             <GoogleKarti google={o.google} />

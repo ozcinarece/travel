@@ -50,24 +50,31 @@ describe('Genel bakış kartları (#157)', () => {
 
 // #518 paylaşım hunisi satırı: KK1 metin, KK2 kurulan plan kartının kıyas biçimi, KK3 tekrar sayısı ipucunda.
 describe('Paylaşım hunisi satırı (#518)', () => {
-  const huni: PaylasimHunisi = { donem: 7, olay_var: true, link: 4, link_onceki: 3, tekrar: 5, acilis: 1250, alinan: 3, alinan_onceki: 2 };
+  const huni: PaylasimHunisi = { donem: 7, olay_var: true, link: 4, tekrar: 5, acilis: 1250, alinan: 3, alinan_onceki: 2 };
 
   it('KK1–KK3: link · açılış · Seyahatime al, önceki haftaya göre değişim; tekrar ipucunda, link sayısında değil', () => {
-    const { getByText, UNSAFE_getByType } = render(<PaylasimSatiri huni={huni} donem={7} />);
+    const { getByText, UNSAFE_getByType } = render(<PaylasimSatiri huni={huni} />);
     expect(getByText(/^Paylaşım: 4 link · 1\.250 açılış · 3 Seyahatime al · /)).toBeTruthy();
     expect(StyleSheet.flatten(getByText('+%50').props.style).color).toBe(yRenk.basariMetin);
     expect(getByText(/geçen haftaya göre/)).toBeTruthy();
-    expect(UNSAFE_getByType('div' as never).props.title).toMatch(/yeniden gönderimi: 5/);
+    const kap = UNSAFE_getByType('div' as never);
+    expect(kap.props.title).toMatch(/yeniden gönderimi: 5/);
+    expect(kap.props.title).toMatch(/eski linklerden gelenler sayılmaz/);
+    // Klavye ve ekran okuyucu: odaklanır, ipucu gizli açıklama olarak bağlı.
+    expect(kap.props.tabIndex).toBe(0);
+    const aciklama = UNSAFE_getByType('span' as never);
+    expect(aciklama.props.hidden).toBe(true);
+    expect(aciklama.props.id).toBe(kap.props['aria-describedby']);
   });
 
   it('düşüşte kırmızı; önceki dönem yoksa kıyas yok; hiç link yoksa veri bekleniyor', () => {
-    const { getByText, queryByText, rerender } = render(<PaylasimSatiri huni={{ ...huni, alinan: 1 }} donem={30} />);
+    const { getByText, queryByText, rerender } = render(<PaylasimSatiri huni={{ ...huni, donem: 30, alinan: 1 }} />);
     expect(StyleSheet.flatten(getByText('−%50').props.style).color).toBe(yRenk.hata);
     expect(getByText(/önceki 30 güne göre/)).toBeTruthy();
-    rerender(<PaylasimSatiri huni={{ ...huni, alinan_onceki: 0 }} donem={7} />);
+    rerender(<PaylasimSatiri huni={{ ...huni, alinan_onceki: 0 }} />);
     expect(getByText('Paylaşım: 4 link · 1.250 açılış · 3 Seyahatime al')).toBeTruthy();
     expect(queryByText(/göre/)).toBeNull();
-    rerender(<PaylasimSatiri huni={{ ...huni, olay_var: false }} donem={7} />);
+    rerender(<PaylasimSatiri huni={{ ...huni, olay_var: false }} />);
     expect(getByText('Paylaşım: veri bekleniyor')).toBeTruthy();
   });
 });

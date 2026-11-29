@@ -1,5 +1,5 @@
 // #157 genel bakış — `yonetim_genel` (admin; 10 dk önbellek). Olay yoksa parça `olay_var: false` (panel "veri bekleniyor").
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase';
 
@@ -24,6 +24,8 @@ export function usePaylasimHunisi(donem: Donem) {
   return useQuery({
     queryKey: ['yonetim', 'paylasimHunisi', donem],
     staleTime: ON_DAKIKA,
+    // Dönem değişirken satır kaybolup sayfa kaymasın; yeni dönem gelene dek öncekisi kalır.
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('yonetim_paylasim_hunisi', { p_gun: donem });
       if (error) throw error;

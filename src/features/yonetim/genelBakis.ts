@@ -27,11 +27,11 @@ export type Genel = {
 };
 
 /**
- * #518 paylaşım hunisi (`yonetim_paylasim_hunisi(p_gun)`, ayrı çağrı): link (dönemde oluşan, tekrar sayılmaz) · açılış
- * (dönemde oluşan linklerin sayacı) · Seyahatime al (dönemdeki olay; önceki dönemle kıyaslanır). `tekrar`: aynı linkin
- * yeniden gönderimi (ipucunda). Hiç link yoksa `olay_var: false`.
+ * #518 paylaşım hunisi (`yonetim_paylasim_hunisi(p_gun)`, ayrı çağrı), kohort: dönemde oluşan linkler (tekrar sayılmaz) ·
+ * onların açılışı · onlardan Seyahatime al (önceki dönemin kohortuyla kıyaslanır). `tekrar`: aynı linkin yeniden gönderimi
+ * (ipucunda). Hiç link yoksa `olay_var: false`.
  */
-export type PaylasimHunisi = { donem: Donem; olay_var: boolean; link: number; link_onceki: number; tekrar: number; acilis: number; alinan: number; alinan_onceki: number };
+export type PaylasimHunisi = { donem: Donem; olay_var: boolean; link: number; tekrar: number; acilis: number; alinan: number; alinan_onceki: number };
 
 /** İlk saatlik plan hedefi (#139): 3 dakika. */
 export const PLAN_HEDEF_SN = 180;
