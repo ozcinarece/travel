@@ -288,9 +288,18 @@ describe('#539 KK2: listeye eklendi, güne eklenemedi', () => {
     expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1);
     expect(screen.queryByTestId('geri-al-bandi')).toBeNull();
     expect(screen.queryByText(t('geziSayfasi.kaydedilemedi'))).toBeNull();
-    // #702 KK1: Yer ekle'deki gibi yer listede, satır ✓ kalır (+'ya dönmez).
-    expect(screen.getByRole('button', { name: t('seyahatV7.bugunEklendi', { ad: REHBER }) })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: t('seyahatV7.bugunEkle', { ad: REHBER }) })).toBeNull();
+    // #702 KK1: Yer ekle'deki gibi yer listede, satır ✓ kalır (+'ya dönmez); yer bugünde olmadığı için "bugüne eklendi" okunmaz,
+    // düğme etkin kalır ve dokunuş güne atamayı yeniden dener.
+    const dugme = screen.getByRole('button', { name: t('seyahatV7.bugunEkle', { ad: REHBER }) });
+    expect(dugme.props.accessibilityState).toMatchObject({ disabled: false });
+    expect(screen.queryByRole('button', { name: t('seyahatV7.bugunEklendi', { ad: REHBER }) })).toBeNull();
+    delete mockEklemeHatasi.stops;
+    mockEklemeHatasi.places = { code: '23505' };
+    fireEvent.press(dugme);
+    const bant = within(await screen.findByTestId('geri-al-bandi'));
+    expect(bant.getByLabelText(t('kesfet.bugunEklendi', { ad: REHBER }))).toBeTruthy();
+    expect(mockEklenen.filter((e) => e.tablo === 'stops')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: t('seyahatV7.bugunEklendi', { ad: REHBER }) }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it('liste eklemesi düşerse eski metin ("Kaydedilemedi")', async () => {

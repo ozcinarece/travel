@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ikon } from '@/components/ui/Ikon';
 import { donusSinirDisi, gunFarki, tarihDokun, TARIHSIZ_EN_AZ, TARIHSIZ_EN_COK, type Aralik } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
-import { AYLAR, GUNLER, ayIzgarasi, ayKaydir, haftaGunu, parcala } from '@/lib/takvim';
+import { AYLAR, GUNLER, ayIzgarasi, ayKaydir, haftaGunu, okunurGun, parcala } from '@/lib/takvim';
 import { VARSAYILAN_TZ, yerelTarih } from '@/lib/zaman';
 import { baslikStili, kose, renk, yazi } from '@/theme';
 
@@ -62,9 +62,7 @@ export { VARSAYILAN_TZ };
  * #670 KK5: `buYil` verilip gün başka bir yıldaysa yıl da okunur: "2 Ocak 2027 Cumartesi, seçilemez".
  */
 export function gunEtiketi(gun: string, secilemez: boolean, buYil?: number): string {
-  const p = parcala(gun);
-  const yil = buYil !== undefined && p.yil !== buYil ? ` ${p.yil}` : '';
-  const tarih = `${p.gun} ${AYLAR[p.ay - 1]}${yil} ${GUNLER[haftaGunu(gun)]}`;
+  const tarih = okunurGun(gun, buYil);
   return secilemez ? t('sihirbaz.nezaman.secilemez', { tarih }) : tarih;
 }
 

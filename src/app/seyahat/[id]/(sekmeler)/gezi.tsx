@@ -189,6 +189,16 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   }, [eklendiBildirimi]);
   const gorunenDuraklar = useMemo(() => (gizliDurak ? duraklar.filter((d) => d.id !== gizliDurak) : duraklar), [duraklar, gizliDurak]);
   const [eklenenler, setEklenenler] = useState<Set<string>>(() => new Set());
+  // #702 KK1: listeye girip güne atanamayan yerler — satır ✓ kalır ama dokunulabilir; dokunuş güne atamayı yeniden dener.
+  const [guneBekleyen, setGuneBekleyen] = useState<Set<string>>(() => new Set());
+  const bekleyeniDegistir = (placeId: string, ekle: boolean) =>
+    setGuneBekleyen((b) => {
+      if (b.has(placeId) === ekle) return b;
+      const y = new Set(b);
+      if (ekle) y.add(placeId);
+      else y.delete(placeId);
+      return y;
+    });
   const [otelErtelendi, setOtelErtelendi] = useState(false);
   const [harcamaFormu, setHarcamaFormu] = useState(false);
   // Sekme odaktayken: otel şeridi kararı (Plan'da "Şimdi değil" denmiş olabilir) yeniden okunur; konum yalnız odaktayken izlenir
@@ -567,7 +577,9 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   const bugunaEkle = (placeId: string) => {
     const a = yakinAdaylar.find((y) => y.place_id === placeId);
     // #536 inceleme 5: çift dokunuşta ikinci ekleme yok.
-    if (!a || !bugunGun || eklenenler.has(placeId)) return;
+    const yeniden = guneBekleyen.has(placeId);
+    if (!a || !bugunGun || (eklenenler.has(placeId) && !yeniden)) return;
+    bekleyeniDegistir(placeId, false);
     // #539 inceleme 1 (Yer ekle'deki #599 KK2 gibi): açık "Günden çıkar" bandı + ile kapanır, bekleyen çıkarma kesinleşir; aynı
     // anda iki bant yok, ekleme bildirimi görünür.
     if (geriAlinabilir.simdikiBant()) geriAlinabilir.kapat();
@@ -597,7 +609,9 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
     }).catch((e: unknown) => {
       // #702 KK1: yer bu eklemeyle listeye girdiyse (Yer ekle'deki gibi) yer listede, satır ✓ kalır; diğer hatalarda satır +'ya döner.
       const listeyeGirdi = e instanceof GuneEklenemedi && e.listeyeGirdi;
-      if (!listeyeGirdi) eklenmediSay(placeId);
+      // Yeniden denemede yer zaten listede (bu dokunuşla girmedi) ama satır yine ✓ kalır, yine denenebilir.
+      if (listeyeGirdi || (yeniden && e instanceof GuneEklenemedi)) bekleyeniDegistir(placeId, true);
+      else eklenmediSay(placeId);
       // Aynı anda iki bant yok; hata görünür kalsın.
       setEklendiBildirimi(null);
       // #702 KK2: yer zaten listedeyse güne atama hatası Yer ekle'deki metinle ("Güne eklenemedi. Tekrar dene.").
@@ -678,7 +692,7 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
               {yakindaAcik && yakinSatirlari.length > 0 && bugunGun ? (
                 <>
                   <BolumBasligi baslik={t('seyahatV7.yakindaBugune')} baglanti={t('seyahatV7.tumu')} onBaglanti={bugunYerEkle} />
-                  <BugunBosV7 yerler={yakinSatirlari} eklenenler={eklenenler} onEkle={bugunaEkle} pasif={cevrimdisi} />
+                  <BugunBosV7 yerler={yakinSatirlari} eklenenler={eklenenler} guneBekleyen={guneBekleyen} onEkle={bugunaEkle} pasif={cevrimdisi} />
                 </>
               ) : null}
             </View>
@@ -689,7 +703,7 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
             {/* #522 inceleme 4 + 2. inceleme 4: öneri yoksa, şehir bilinmiyorsa ya da bugünün günü yoksa tek satır. #599 KK3: gezi
                 modundaki `ArtiSatiri` ile aynı biçim ve metin (#579 KK4). */}
             {yakinSatirlari.length > 0 && bugunGun ? (
-              <BugunBosV7 yerler={yakinSatirlari} eklenenler={eklenenler} onEkle={bugunaEkle} pasif={cevrimdisi} />
+              <BugunBosV7 yerler={yakinSatirlari} eklenenler={eklenenler} guneBekleyen={guneBekleyen} onEkle={bugunaEkle} pasif={cevrimdisi} />
             ) : (
               <ArtiSatiri metin={t('seyahatV7.bugunYerEkleSatiri')} onPress={bugunYerEkle} />
             )}

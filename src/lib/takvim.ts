@@ -1,4 +1,5 @@
-// Takvim yardımcıları: `YYYY-MM-DD` metinleri üzerinde, saat dilimsiz (UTC) gün aritmetiği.
+// Takvim yardımcıları: `YYYY-MM-DD` metinleri üzerinde, saat dilimsiz (UTC) gün aritmetiği. "Bu yıl" gereken yerde (`ayAdi`) dilim
+// verilir (`lib/zaman`, CLAUDE.md: seyahat zamanı `trips.tz`).
 // v1 yalnızca Türkçe; ay/gün adları burada (Intl'e bağımlı olmadan aynı sonuç her platformda).
 
 import { yerelTarih } from './zaman';
@@ -54,6 +55,16 @@ export function ayIzgarasi(yil: number, ay: number): (Tarih | null)[] {
 export function ayKaydir(yil: number, ay: number, adim: number): { yil: number; ay: number } {
   const d = new Date(Date.UTC(yil, ay - 1 + adim, 1));
   return { yil: d.getUTCFullYear(), ay: d.getUTCMonth() + 1 };
+}
+
+/**
+ * #648 KK1 · #670 KK5: gün hücresinin ekran okuyucu metni, "16 Ekim Cuma"; `buYil` verilip gün başka bir yıldaysa yıllı ("2 Ocak 2027
+ * Cumartesi"). #702 KK5: sihirbaz takvimi ve `TarihSecici` ortak.
+ */
+export function okunurGun(gun: Tarih, buYil?: number): string {
+  const p = parcala(gun);
+  const yil = buYil !== undefined && p.yil !== buYil ? ` ${p.yil}` : '';
+  return `${p.gun} ${AYLAR[p.ay - 1]}${yil} ${GUNLER[haftaGunu(gun)]}`;
 }
 
 /** "12 Eki, Pzt" — 3.2 tarih kutuları. */

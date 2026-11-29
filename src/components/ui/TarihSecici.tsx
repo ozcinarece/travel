@@ -3,10 +3,9 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
-import { gunEtiketi } from '@/components/sihirbaz/AdimNeZaman';
 import { Buton } from '@/components/ui/Buton';
 import { t } from '@/i18n';
-import { AYLAR, GUNLER_KISA, ayIzgarasi, ayKaydir, parcala, type Tarih } from '@/lib/takvim';
+import { AYLAR, GUNLER_KISA, ayIzgarasi, ayKaydir, okunurGun, parcala, type Tarih } from '@/lib/takvim';
 import { VARSAYILAN_TZ, yerelTarih } from '@/lib/zaman';
 import { bosluk, minDokunma, renk, yazi } from '@/theme';
 
@@ -93,7 +92,7 @@ export function TarihSecici({ acik, deger, onKapat, onSec, tz }: Props) {
                   key={gun}
                   accessibilityRole="button"
                   // #702 KK5: ekran okuyucu ISO tarih değil, sihirbazdaki biçimi okur ("14 Ocak Perşembe"; başka yıldaysa yıllı).
-                  accessibilityLabel={gunEtiketi(gun, false, buYil)}
+                  accessibilityLabel={okunurGun(gun, buYil)}
                   accessibilityState={{ selected: gun === gidis || gun === donus }}
                   onPress={() => dokun(gun)}
                   style={[

@@ -4,7 +4,7 @@
 // seçilmez), "1'i zaten listende" ve tek turuncu "N durağı al". "Planı al / Yalnız mekanlar" seçicisi, tarih eşleme çipleri ve
 // açıklama paragrafı kalktı; tek durak sayfadaki satırın "+"sıyla eklenir. "Yeni seyahat" sihirbaza gitmez (#193): aynı sayfada
 // şehir (gezinin, kilitli), kaç gün, ne zaman; seyahat ve plan tek işlemde açılır.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
@@ -334,9 +334,10 @@ export function YeniSeyahatFormu({ sehirAdi, form, setForm, tz }: { sehirAdi: st
   // #670 KK4: "bugün" gezinin şehrinin saatiyle (CLAUDE.md: cihaz saati değil); dilim gelmeden İstanbul.
   const bugun = useMemo(() => yerelTarih(new Date(), tz || VARSAYILAN_TZ), [tz]);
   const gunler = useMemo(() => Array.from({ length: SERIT_GUN }, (_, i) => tarihEkle(bugun, i)), [bugun]);
-  // #702 KK4: `tz` geç gelip "bugün" kayınca İstanbul'a göre seçilmiş başlangıç şeridin dışında kalabilir; o zaman seçim temizlenir.
+  // #702 KK4: `tz` geç gelip "bugün" kayınca İstanbul'a göre seçilmiş başlangıç şeridin dışında kalabilir; o zaman seçim temizlenir
+  // (layout effect: eski seçim ve etkin "Planı aç" bir kare bile görünmez).
   const seritDisi = !!form.baslangic && (form.baslangic < gunler[0] || form.baslangic > gunler[gunler.length - 1]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (seritDisi) setForm({ ...form, baslangic: null });
   }, [seritDisi, form, setForm]);
   const son = form.baslangic ? tarihEkle(form.baslangic, form.gunSayisi - 1) : null;
