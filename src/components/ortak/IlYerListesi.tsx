@@ -53,11 +53,18 @@ export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, mesgulId
   const digerleri = useMemo(() => yakindakiDigerleri(google.data ?? [], ilIdleri), [google.data, ilIdleri]);
 
   const alt = (
-    <View style={s.yakin}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: yakinAcik }} onPress={() => setYakinAcik((a) => !a)} style={({ pressed }) => [s.yakinBaslik, pressed && { opacity: 0.8 }]}>
+    // #700 inceleme (`Ekran07cIlOnerileri` C/B): kapalıyken gri düğme (#F6F7FA, köşe 14, en az 48, üstte 6); açıkken 6 px
+    // ayraç çizgisi altında saydam başlık.
+    <View style={yakinAcik ? s.yakinAcik : s.yakinKapali} testID="yakin-kutu">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: yakinAcik }}
+        onPress={() => setYakinAcik((a) => !a)}
+        testID="yakin-baslik"
+        style={({ pressed }) => [yakinAcik ? s.yakinBaslik : s.yakinDugme, pressed && { opacity: 0.8 }]}>
         <Text style={s.yakinMetin}>{t('ilOneri.yakindaki')}</Text>
         <Text style={s.atif}>{t('ilOneri.googleAtif')}</Text>
-        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+        <Svg testID={yakinAcik ? 'yakin-ok-yukari' : 'yakin-ok-asagi'} width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
           <Path d={yakinAcik ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
         </Svg>
       </Pressable>
@@ -129,8 +136,10 @@ export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, mesgulId
 const s = StyleSheet.create({
   liste: { paddingHorizontal: KENAR, paddingBottom: 16 },
   hata: { alignItems: 'center', gap: 4, paddingBottom: 16 },
-  yakin: { marginTop: 14, paddingTop: 12, borderTopWidth: 6, borderTopColor: anaV5.satirZemin },
+  yakinAcik: { marginTop: 14, paddingTop: 12, borderTopWidth: 6, borderTopColor: anaV5.satirZemin },
+  yakinKapali: { marginTop: 6 },
   yakinBaslik: { minHeight: minDokunma, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  yakinDugme: { minHeight: 48, borderRadius: 14, backgroundColor: anaV5.satirZemin, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   yakinMetin: { flex: 1, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
   atif: { fontFamily: yazi.normal, fontSize: 11, color: renk.soluk },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24 },

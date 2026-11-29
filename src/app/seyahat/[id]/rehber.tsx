@@ -53,6 +53,7 @@ export default function RehberEkrani() {
       onRehberMekanlari={() => router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/kesfet', params: { id, cekmece: 'rehber' } })}
       // #401 KK6 (`Ekran07cIlOnerileri` D): "{il}'de gezilecek N yer · Listeyi gör" → Gezilecek yerler.
       ilYerleri={ilYerleri.data}
+      ilYukleniyor={sehirler.isPending || ilYerleri.isLoading}
       onGezilecekYerler={() => router.push({ pathname: '/seyahat/[id]/gezilecek', params: { id } })}
     />
   );

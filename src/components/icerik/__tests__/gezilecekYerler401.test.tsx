@@ -3,6 +3,7 @@
 // Hepsi + dolu kategori sekmeleri, sıra `sira`, + listeye ekler, "Yakındaki diğer yerler" kapalıyken Google'a istek yok.
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { GezilecekYerler } from '@/components/icerik/GezilecekYerler';
 import { SehirRehberi } from '@/components/icerik/SehirRehberi';
@@ -79,6 +80,12 @@ describe('#401 KK6 şehir rehberi il listesiyle', () => {
     expect(screen.queryByText(t('ilOneri.listeyiGor'))).toBeNull();
   });
 
+  it('#700 inceleme: il listesi yüklenirken gri satır yok (eski "N rehber mekânı" bir an görünmez)', () => {
+    render(<SehirRehberi sehir={SEHIR} sehirlerYukleniyor={false} onGeri={() => undefined} seyahat={SEYAHAT_KISA} onRehberMekanlari={jest.fn()} ilYukleniyor onGezilecekYerler={jest.fn()} />);
+    expect(screen.queryByText('18 rehber mekânı')).toBeNull();
+    expect(screen.queryByText(t('ilOneri.listeyiGor'))).toBeNull();
+  });
+
   it('bölümdeki mekan il listesindeyse satır "Kategori · İlçe" (5 km ve altında km yok) ve neden', () => {
     render(<SehirRehberi sehir={SEHIR} sehirlerYukleniyor={false} onGeri={() => undefined} seyahat={SEYAHAT_KISA} ilYerleri={YERLER} onGezilecekYerler={jest.fn()} />);
     expect(screen.getByText('Hanzade')).toBeTruthy();
@@ -123,6 +130,24 @@ describe('#401 KK6 Gezilecek yerler (D)', () => {
     fireEvent.press(screen.getByText(t('ilOneri.yakindaki')));
     expect(mockGoogle.mock.calls.at(-1)?.[3]).toBe(true);
     expect(screen.getByText(t('ilOneri.googleAtif'))).toBeTruthy();
+  });
+
+  it('#700 inceleme: "Yakındaki diğer yerler" kapalıyken C düğmesi (#F6F7FA, köşe 14, en az 48, üstte 6, aşağı ok); açınca B (6 px ayraç, saydam, yukarı ok)', () => {
+    render(<GezilecekYerler seyahat={SEYAHAT} il="Bolu" yerler={YERLER} onGeri={jest.fn()} />);
+    const kutu = () => StyleSheet.flatten(screen.getByTestId('yakin-kutu').props.style);
+    const baslik = () => StyleSheet.flatten(screen.getByTestId('yakin-baslik').props.style);
+    expect(baslik()).toEqual(expect.objectContaining({ backgroundColor: '#F6F7FA', borderRadius: 14, minHeight: 48 }));
+    expect(kutu().marginTop).toBe(6);
+    expect(kutu().borderTopWidth).toBeUndefined();
+    expect(screen.getByTestId('yakin-ok-asagi')).toBeTruthy();
+    expect(screen.queryByTestId('yakin-ok-yukari')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('yakin-baslik'));
+    expect(kutu()).toEqual(expect.objectContaining({ marginTop: 14, paddingTop: 12, borderTopWidth: 6, borderTopColor: '#F6F7FA' }));
+    expect(baslik().backgroundColor).toBeUndefined();
+    expect(baslik().borderRadius).toBeUndefined();
+    expect(screen.getByTestId('yakin-ok-yukari')).toBeTruthy();
+    expect(screen.queryByTestId('yakin-ok-asagi')).toBeNull();
   });
 
   it('geri: "Şehir rehberine dön"', () => {

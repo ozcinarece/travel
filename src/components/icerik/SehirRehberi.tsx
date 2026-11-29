@@ -46,6 +46,8 @@ type Props = {
    * N yer · Listeyi gör" olur ve `onGezilecekYerler`'i açar; bölümdeki mekan listede varsa satırı "Kategori · İlçe · N km" + neden.
    */
   ilYerleri?: readonly IlYeri[];
+  /** #700 inceleme: il listesi daha gelmediyse gri satır hiç görünmez ("N rehber mekânı" bir an görünüp değişmesin). */
+  ilYukleniyor?: boolean;
   onGezilecekYerler?: () => void;
 };
 
@@ -56,7 +58,7 @@ type Props = {
  * içindeki mekanlar sade satır (56 px foto, ad, kategori, ince + / tik); en altta şehrin hazır gezileri ana sayfa kartıyla
  * alt alta. Önceki sürümün çipleri, yapışkan başlığı ve okuma çizgisi kalktı.
  */
-export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onRehberMekanlari, bilinen, ilYerleri, onGezilecekYerler }: Props) {
+export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onRehberMekanlari, bilinen, ilYerleri, ilYukleniyor, onGezilecekYerler }: Props) {
   const kenar = useSafeAreaInsets();
   const rehber = useSehirRehberi(sehir?.id);
   const geziler = useGeziler(sehir?.id);
@@ -173,7 +175,7 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
           ) : null}
         </View>
         {/* KK3: yalnız seyahatten açıldıysa; ekranın tek turuncu eylemi. */}
-        {seyahat && ilSayisi > 0 && onGezilecekYerler ? (
+        {ilYukleniyor ? null : seyahat && ilSayisi > 0 && onGezilecekYerler ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${t('ilOneri.rehberGiris', { il: ilBulunma(sehir.ad), n: ilSayisi })}, ${t('ilOneri.listeyiGor')}`}
