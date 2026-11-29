@@ -86,7 +86,7 @@ export default function AyarlarEkrani() {
             <Satir baslik={t('profil.dil')} deger={t('profil.dilDeger')} okYok />
             {DESTEK_EPOSTA ? <Satir baslik={t('profil.yardim')} onPress={() => Linking.openURL(`mailto:${DESTEK_EPOSTA}?subject=${encodeURIComponent(t('profil.yardimKonu'))}`).catch(() => {})} /> : null}
             {/* #578 KK2: Türkiye il haritasının (turkey-map-react, MIT) lisansı. */}
-            <Satir baslik={t('profilV12.lisanslar')} onPress={() => router.push('/lisanslar')} />
+            <Satir baslik={t('lisanslar.baslik')} onPress={() => router.push('/lisanslar')} />
             <Satir baslik={t('profil.cikis')} tehlike onPress={cikis} okYok />
           </View>
 

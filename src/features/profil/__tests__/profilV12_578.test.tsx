@@ -220,7 +220,7 @@ describe('#578 kendi profilin (`Profil_v12_Kendi`)', () => {
     expect(e.getByText('Düzenle')).toBeTruthy();
     expect(e.getByText('Gittiğin')).toBeTruthy();
     expect(e.getByText('Gitmek istediğin')).toBeTruthy();
-    expect(e.getByText('Haritanı arkadaşların görüyor · Değiştir')).toBeTruthy();
+    expect(e.getByText('Haritanı yol arkadaşların görüyor · Değiştir')).toBeTruthy();
     expect(e.getByText('Gitmek istediğin yerler')).toBeTruthy();
     expect(e.getByText('+ Ekle')).toBeTruthy();
     expect(e.queryByText('İKİNİZ DE')).toBeNull();

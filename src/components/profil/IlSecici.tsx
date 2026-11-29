@@ -49,7 +49,7 @@ export function IlSecici({ acik, onKapat, secili, onDegistir }: Props) {
               style={({ pressed }) => [s.satir, pressed && { opacity: 0.7 }]}
               testID={`il-sec-${il.plaka}`}>
               <Text style={s.ad}>{il.ad}</Text>
-              {var_ ? <Text style={s.tik}>✓</Text> : null}
+              {var_ ? <Text style={s.tik}>{t('profilV12.secili')}</Text> : null}
             </Pressable>
           );
         })}
