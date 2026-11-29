@@ -400,6 +400,12 @@
       "enCok": "en çok: {baslik}",
       "yok": "bu dönemde alınan gezi yok"
     },
+    "paylasim": {
+      "satir": "Paylaşım: {link} link · {acilis} açılış · {alinan} Seyahatime al",
+      "ipucu": "Aynı linkin yeniden gönderimi: {tekrar} (link sayısına girmez). Açılış: bu dönemde oluşan linklerin toplam açılışı.",
+      "bekleniyor": "Paylaşım: veri bekleniyor",
+      "hata": "Paylaşım: alınamadı"
+    },
     "hafta": {
       "baslik": "Bu hafta",
       "plan": "Kurulan plan",

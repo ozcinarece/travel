@@ -71,6 +71,14 @@ export function usePaylasimOlustur(tripId: string, kaynak: PaylasimKaynagi = 'me
   });
 }
 
+/**
+ * #518 KK3: açık link yeniden gönderildi ("Linki gönder" → `linkiGonder` "paylaşıldı"). Olay `paylasim_olustu`, `meta.tekrar: true`;
+ * BO paylaşım hunisinde link sayısına girmez (link = `gezi_paylasim` satırı), tekrar sayısı satırın ipucunda.
+ */
+export function paylasimTekrarYaz(id: string, kaynak: PaylasimKaynagi) {
+  void olayYaz('paylasim_olustu', id, { kaynak, tekrar: true });
+}
+
 /** "Paylaşımı kapat" (kapalı link yeniden açılmaz). */
 export function usePaylasimGuncelle(tripId: string) {
   const qc = useQueryClient();
