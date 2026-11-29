@@ -7,6 +7,7 @@ import { BackHandler, LayoutAnimation, Linking, Platform, Pressable, StyleSheet,
 import { GrupPenceresi } from '@/components/davet/GrupPenceresi';
 import { KatilimSayfasi } from '@/components/davet/KatilimSayfasi';
 import { ProfilOnayi } from '@/components/davet/ProfilOnayi';
+import { KonumIzniUyarisi } from '@/components/gezi/KonumIzniSatiri';
 import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
 import type { HaritaOdagi, HaritaSigdirma } from '@/components/harita/tipler';
 import { BacakSecici, BacakSegmenti, SECICI_GENISLIK } from '@/components/program/BacakSecici';
@@ -386,7 +387,7 @@ function ProgramSekmesi({
   // #42 KK7 / #43 KK4: yalnız seyahat gününde konum (ön plan izni).
   const bugun = !!gun && gun.index === bugunIndex;
   const an = useSimdi(true);
-  const { konum, izin } = useKonum(bugun);
+  const { konum, izin, ayarlariAc: konumAyarlari } = useKonum(bugun);
   const buradaId = useMemo(
     () => (konum ? yakinDurakId(konum, gunDurak.filter((d) => !d.skipped && !d.completed_at).map((d) => ({ id: d.id, konum: konumu(mekanIle.get(d.place_ref)) }))) : null),
     [konum, gunDurak, mekanIle],
@@ -951,12 +952,17 @@ function ProgramSekmesi({
       )}
     </View>
   );
-  const ustUyari = (verisi.matrisHata ? 20 : 0) + (hata ? 20 : 0) + (bugun && izin === 'reddedildi' ? 20 : 0);
+  const ustUyari = (verisi.matrisHata ? 20 : 0) + (hata ? 20 : 0) + (bugun && izin === 'reddedildi' ? 66 : 0); // #242: izin uyarısı 44 pt düğmeli satır + 6 üst boşluk
   const govde = (yukseklik: number) =>
     panel === 'katli' || !gun || !prog ? null : (
       <>
         {verisi.matrisHata ? <Text style={s.uyariMetin}>{t(verisi.matrisSiniri ? 'yerler.gunlukSinir' : 'program.yuruyusHata')}</Text> : null}
-        {bugun && izin === 'reddedildi' ? <Text style={s.uyariMetin}>{t('program.konumIzni')}</Text> : null}
+        {/* #242 KK4 (kanvas 23d-C): metin + "Ayarları aç". */}
+        {bugun && izin === 'reddedildi' ? (
+          <View style={{ paddingTop: 6 }}>
+            <KonumIzniUyarisi onAyarlar={konumAyarlari} />
+          </View>
+        ) : null}
         {hata ? <Text style={s.hata}>{hata}</Text> : null}
         {siralaSatirlari.length === 0 ? (
           <View style={{ gap: 10 }}>
@@ -1349,7 +1355,9 @@ function ProgramSekmesi({
       // KK4: "Akşam için yakında" yalnız bugünün gün detayında.
       aksam={prog?.bugun && aksamSatirlari.length > 0 ? { yerler: aksamSatirlari, eklenenler: aksamEklenenler, onEkle: aksamEkle, pasif: cevrimdisi, onTumu: yerEkleAc } : null}
       onDurakEkle={yerEkleAc}
-      uyari={bugun && izin === 'reddedildi' ? t('program.konumIzni') : hata}
+      uyari={hata}
+      // #242 KK4 (kanvas 23d-C): reddedilmiş izin uyarısı ve "Ayarları aç".
+      onKonumAyarlari={bugun && izin === 'reddedildi' ? konumAyarlari : null}
     />
   ) : (
     <PlanGenel

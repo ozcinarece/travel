@@ -57,6 +57,11 @@ export const OSM_ESLESME_M = 150;
  * Alan, Overpass'ın aynı sorguda verdiği sınır kutusudur (`out … bb`, KK-ek2). Ad yine uymalı.
  */
 export const OSM_ALAN_ESLESME_M = 500;
+/**
+ * #733: veritabanı (`icerik_konum_osm_esle`) alan eşleşmesinde sınır kutusunun köşegenini en çok bu kadar kabul eder; daha
+ * büyük kutuyla (ya da kutusuz) gelen way/relation isteği reddedilir. Hat böyle eşleşmeleri göndermez, elle listesine koyar.
+ */
+export const OSM_ALAN_KUTU_EN_COK_M = 5000;
 
 /** Overpass öğesinin sınır kutusu `[güney, batı, kuzey, doğu]` (`bounds`, `out bb`); yoksa ya da bozuksa null. */
 export function osmSinir(e) {
@@ -682,6 +687,12 @@ export function adUyar(a, b) {
  * aday: { osm: 'node/1', adlar: [name, name:tr, …], lat, lng, sinir?: [güney, batı, kuzey, doğu] }.
  */
 export function osmEslestir(satir, adaylar) {
+  const a = osmEnIyiAday(satir, adaylar);
+  return a ? { osm_id: a.osm, lat: a.lat, lng: a.lng } : null;
+}
+
+/** `osmEslestir`'in seçtiği aday nesnesi (sınır kutusu dahil); yoksa null. */
+function osmEnIyiAday(satir, adaylar) {
   let enIyi = null;
   let enIyiM = Infinity;
   let enIyiMerkez = Infinity;
@@ -701,22 +712,43 @@ export function osmEslestir(satir, adaylar) {
       enIyiMerkez = merkez;
     }
   }
-  return enIyi ? { osm_id: enIyi.osm, lat: enIyi.lat, lng: enIyi.lng } : null;
+  return enIyi;
 }
 
 /**
- * `osm-esle` (#205 KK3, #424): bir şehrin satırlarını eşleştirir ve ayırır. Veritabanı (`icerik_konum_osm_esle`) OSM merkezini
- * satırın konumuna en çok 150 m kabul eder; alan kuralıyla eşleşip merkezi 150 m'den uzak olan satır oraya gönderilmez
- * (sessizce `atlanan` olurdu), `elle`'ye girer: BO'da elle işaretlenir. Dönüş yalnız kimlik taşır (koordinat `eslesmeler`'de,
- * veritabanına gider; rapora yazılmaz): `{ eslesmeler: [{tablo, id, osm_id, lat, lng}], elle: [{tablo, id, osm_id}], eslesmeyen: [{tablo, id}] }`.
+ * #733: bir eşleşmenin veritabanı kuralını (`icerik_konum_osm_esle`) geçip geçmediği; geçerse gönderilecek kayıt, geçmezse null.
+ * Node: OSM konumu satıra en çok 150 m. Way/relation: sınır kutusu olmalı, köşegeni en çok 5 km, OSM konumu kutunun içinde ve
+ * satır kutunun içinde ya da kutuya en çok 500 m. Kutu `{minlat, minlon, maxlat, maxlon}` olarak gider (saklanmaz).
+ */
+export function osmDbKaydi(satir, aday) {
+  const temel = { tablo: satir.tablo, id: satir.id, osm_id: aday.osm, lat: aday.lat, lng: aday.lng };
+  if (aday.osm.startsWith('node/')) return mesafeM(satir, aday) <= OSM_ESLESME_M ? temel : null;
+  if (!Array.isArray(aday.sinir)) return null;
+  const [g, b, k, d] = aday.sinir;
+  if (!(g <= k && b <= d && aday.lat >= g && aday.lat <= k && aday.lng >= b && aday.lng <= d)) return null;
+  if (mesafeM({ lat: g, lng: b }, { lat: k, lng: d }) > OSM_ALAN_KUTU_EN_COK_M) return null;
+  if (!osmUzaklik(satir, aday).uyar) return null;
+  return { ...temel, sinir: { minlat: g, minlon: b, maxlat: k, maxlon: d } };
+}
+
+/**
+ * `osm-esle` (#205 KK3, #424, #733): bir şehrin satırlarını eşleştirir ve ayırır. Veritabanı (`icerik_konum_osm_esle`) node'da
+ * merkeze 150 m, way/relation'da gönderilen sınır kutusuna 500 m kuralını yeniden denetler; alan eşleşmeleri kutuyla gönderilir.
+ * Yalnız veritabanı kuralını geçmeyen eşleşme (kutusu yok ya da köşegeni 5 km'den büyük alan) `elle`'ye girer: BO'da elle
+ * işaretlenir. Dönüş: `{ eslesmeler: [{tablo, id, osm_id, lat, lng, sinir?}], elle: [{tablo, id, osm_id}], eslesmeyen: [{tablo, id}] }`
+ * (koordinat ve kutu yalnız `eslesmeler`'de, veritabanına gider; rapora yazılmaz).
  */
 export function osmEsleAyir(satirlar, adaylar) {
   const sonuc = { eslesmeler: [], elle: [], eslesmeyen: [] };
   for (const s of satirlar) {
-    const e = adaylar.length ? osmEslestir(s, adaylar) : null;
-    if (!e) sonuc.eslesmeyen.push({ tablo: s.tablo, id: s.id });
-    else if (mesafeM(s, e) > OSM_ESLESME_M) sonuc.elle.push({ tablo: s.tablo, id: s.id, osm_id: e.osm_id });
-    else sonuc.eslesmeler.push({ tablo: s.tablo, id: s.id, ...e });
+    const a = adaylar.length ? osmEnIyiAday(s, adaylar) : null;
+    if (!a) {
+      sonuc.eslesmeyen.push({ tablo: s.tablo, id: s.id });
+      continue;
+    }
+    const kayit = osmDbKaydi(s, a);
+    if (kayit) sonuc.eslesmeler.push(kayit);
+    else sonuc.elle.push({ tablo: s.tablo, id: s.id, osm_id: a.osm });
   }
   return sonuc;
 }

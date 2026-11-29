@@ -13,6 +13,7 @@ import { KatilimSayfasi } from '@/components/davet/KatilimSayfasi';
 import { ProfilOnayi } from '@/components/davet/ProfilOnayi';
 import { CevrimdisiSeridi } from '@/components/gezi/CevrimdisiSeridi';
 import { DurakCekmecesi } from '@/components/gezi/DurakCekmecesi';
+import { KonumIzniSatiri } from '@/components/gezi/KonumIzniSatiri';
 import { GeziMenusu } from '@/components/gezi/GeziMenusu';
 import { HarcamaFormu } from '@/components/harcama/HarcamaFormu';
 import { HatirlatmaSatiri } from '@/components/harcama/HatirlatmaSatiri';
@@ -287,7 +288,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   const kartlar = useMemo(() => gunKartlari({ gunler, duraklar, mekanlar, tempolar: verisi.tempolar, ad: bilinen.ad }), [gunler, duraklar, mekanlar, verisi.tempolar, bilinen.ad]);
 
   // ---------------------------------------------------------------- gezi modu: bugünün kartı ve grup
-  const { konum } = useKonum(mod === 'gezi' && odakta);
+  // #242 KK1: izin sayfa açılınca istenmez; Bugün kartının altındaki satırdan istenir (KK2: reddedildiyse Ayarlar).
+  const { konum, izin: konumIzni, iste: konumIzniIste, ayarlariAc: konumAyarlari } = useKonum(mod === 'gezi' && odakta);
   const bugunDuraklari = useMemo(() => (bugunGun ? gunDuraklari(bugunGun, gorunenDuraklar) : []), [bugunGun, gorunenDuraklar]);
   const buradaId = useMemo(
     () => (konum ? yakinDurakId(konum, bugunDuraklari.filter((d) => !d.skipped && !d.completed_at).map((d) => ({ id: d.id, konum: konumu(mekanIle.get(d.place_ref)) }))) : null),
@@ -684,6 +686,12 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
                 <ArtiSatiri metin={t('seyahatV7.bugunYerEkleSatiri')} onPress={bugunYerEkle} />
               </View>
             )}
+            {/* #242 KK1–KK3 (kanvas 23d-A · B): izin sorulmadıysa ya da reddedildiyse Bugün kartının altında tek satır. */}
+            {konumIzni === 'sorulmadi' || konumIzni === 'reddedildi' ? (
+              <View style={s.serit}>
+                <KonumIzniSatiri izin={konumIzni} onIzinVer={konumIzniIste} onAyarlar={konumAyarlari} />
+              </View>
+            ) : null}
             <View style={s.bolum}>
               <BolumBasligi baslik={t('seyahatV7.bugununPlani')} baglanti={t('seyahatV7.planiAc')} onBaglanti={() => plan({ gun: String(bugunGun?.index ?? 1) })} />
               <BugununPlaniV7 satirlar={planSatirlari} onSatir={cekmeceyiAc} />

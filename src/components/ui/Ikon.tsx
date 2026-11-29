@@ -112,7 +112,11 @@ export type IkonAdi =
   | 'galeri'
   // #184 (kanvas 26): oylama çubukları, gönder.
   | 'grafik'
-  | 'gonder';
+  | 'gonder'
+  // #242 (kanvas 23d · Konum izni): satırdaki iğne (A · B), "Ayarları aç" dişlisi (B), Plan uyarısındaki bilgi dairesi (C).
+  | 'konumIzin'
+  | 'ayarDisli'
+  | 'bilgi';
 
 type Props = {
   ad: IkonAdi;
@@ -133,7 +137,22 @@ export function Ikon({ ad, boyut = 24, renk, kalinlik = 2, dolgu }: Props) {
   const ortak = { stroke: renk, strokeWidth: kalinlik, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: dolguSaydam ? renk : 'none', fillOpacity: dolguSaydam || 1 };
   return (
     <Svg width={boyut} height={boyut} viewBox="0 0 24 24">
-      {ad === 'pusula' ? (
+      {ad === 'konumIzin' ? (
+        <>
+          <Path d="M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11z" {...ortak} />
+          <Circle cx={12} cy={10} r={2.2} {...ortak} />
+        </>
+      ) : ad === 'ayarDisli' ? (
+        <>
+          <Circle cx={12} cy={12} r={3} {...ortak} />
+          <Path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" {...ortak} />
+        </>
+      ) : ad === 'bilgi' ? (
+        <>
+          <Circle cx={12} cy={12} r={9} {...ortak} />
+          <Path d="M12 8v.5M12 11v5" {...ortak} />
+        </>
+      ) : ad === 'pusula' ? (
         <>
           <Circle cx={12} cy={12} r={9} {...ortak} />
           <Path d="M15.5 8.5l-2 5-5 2 2-5z" {...ortak} fill={renk} />
