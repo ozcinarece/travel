@@ -120,7 +120,7 @@ export function durakSatiri(d: PaylasimDuragi, sira: number, canliAd?: string | 
 /** #519 KK2: alıcı açılışında en çok bir places-light isteği; o istek en çok 25 kimlik taşır. */
 export const AD_SINIRI = 25;
 
-/** Gezide adı bizim içeriğimizde olmayan durak var mı (girişsizde "Giriş yapınca durakların adlarını da görürsün"). */
+/** Gezide adı bizim içeriğimizde olmayan durak var mı (girişsizde "Giriş yapınca durakların adlarını görür, bu geziye dönersin"). */
 export const adsizDurakVar = (o: AcikPaylasimOzeti) => o.gunler.some((g) => g.duraklar.some((d) => !d.ad));
 
 /** Adı ekranda çözülecek kimlikler: adsız duraklarınki, gün ve durak sırasıyla, tekil, en çok `AD_SINIRI`. */

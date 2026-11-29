@@ -7,6 +7,8 @@ export const DEPO_ANAHTARI = 'sb-ornek-auth-token';
 export const DAVET_TOKENI = 'Ab3dE5gH';
 export const PAYLASIM_TOKENI = 'Pq1Rs2Tu3Vw4Xy5Za6Bc7De8';
 export const PAYLASIM_HARITALI = 'Hr1Hr2Hr3Hr4Hr5Hr6Hr7Hr8';
+/** #519 KK3: bütün durakları adlı (bizim içeriğimizden) paylaşım; girişsiz alt satır `girisNot` kalır. */
+export const PAYLASIM_ADLI = 'Ad1Ad2Ad3Ad4Ad5Ad6Ad7Ad8';
 export const SEYAHAT = '11111111-2222-4333-8444-555555555555';
 export const YENI_SEYAHAT = '66666666-7777-4888-8999-000000000000';
 const KULLANICI = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -110,6 +112,9 @@ function yanitla(yontem: string, adres: string, basliklar: Record<string, string
       // Haritalı paylaşım: sentetik koordinatlar (şehir merkezi civarı, Google verisi değil).
       if (tk === PAYLASIM_HARITALI)
         return json({ ...PAYLASIM_OZETI, gunler: [{ gun: 1, duraklar: [{ ad: null, tur: 'park', dakika: 30, lat: 39.77, lng: 30.52 }, { ad: null, tur: 'cafe', dakika: 30, lat: 39.78, lng: 30.51 }] }] });
+      // Adlı paylaşım: sentetik adlar (bizim içeriğimiz yerine; Google verisi değil), bütün duraklar adlı.
+      if (tk === PAYLASIM_ADLI)
+        return json({ ...PAYLASIM_OZETI, gunler: [{ gun: 1, duraklar: [{ ad: 'Test Müzesi', tur: 'museum', dakika: 60, lat: null, lng: null }, { ad: 'Test Kafesi', tur: 'cafe', dakika: 30, lat: null, lng: null }] }] });
       return json(tk === PAYLASIM_TOKENI ? PAYLASIM_OZETI : null);
     }
     case '/rest/v1/rpc/paylasim_harita_izni':
