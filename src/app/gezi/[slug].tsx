@@ -16,8 +16,8 @@ import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { BolumSiniri } from '@/components/ui/BolumSiniri';
 import { Buton } from '@/components/ui/Buton';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
-import { EkleDugmesi } from '@/components/ui/EkleDugmesi';
 import { Ikon } from '@/components/ui/Ikon';
+import { InceEkle, Kamera } from '@/components/ortak/YerSatiri';
 import { Logo } from '@/components/ui/Logo';
 import { kapakTonu, kartAltSatiri } from '@/features/anasayfa/v5';
 import { cevrimdisiDurumu, eklemeHatasi, type EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
@@ -27,7 +27,7 @@ import { rehberKartIdleri, rehberMekanIdleri } from '@/features/icerik/rehber';
 import { cozumSebebi, olayYaz, useGezi, useGeziAlinma } from '@/features/icerik/sorgular';
 import { hedefSeyahatler, useYereEkle, varsayilanHedef } from '@/features/icerik/yerEkle';
 import { useGeriAlinabilirSil } from '@/features/mekanlar/geriAlinabilirSil';
-import { useMekanGuncelle, useMekanlar } from '@/features/mekanlar/sorgular';
+import { mekanIdBul, useMekanGuncelle, useMekanlar, useMekanlariYenile, useMekanSil } from '@/features/mekanlar/sorgular';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
@@ -36,11 +36,12 @@ import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
 import { davetLinki } from '@/lib/davetLinki';
+import { hataBildir } from '@/lib/hataRaporu';
 import { hataOzeti } from '@/lib/izler';
 import { kategoriEtiketi, sureMetni, varsayilanDakika } from '@/lib/kategori';
 import { okumaSuresiDk } from '@/lib/markdown';
 import { AYLAR, parcala, tarihAraligi } from '@/lib/takvim';
-import type { GeziDuragi } from '@/lib/tipler';
+import type { GeziDuragi, SeyahatOzet } from '@/lib/tipler';
 import { anaV5, bosluk, renk, yazi } from '@/theme';
 
 type Sekme = 'plan' | 'yazi';
@@ -99,6 +100,18 @@ export default function GeziEkrani() {
   const ekle = useYereEkle();
   const guncelle = useMekanGuncelle(hedef?.id ?? '');
   const [mesgulId, setMesgulId] = useState<string | null>(null);
+  // #681 KK1 (kanvas `HazirGezi_v7_Plan`): sayfadaki ilk "+" hangi seyahate eklediğini söyler; bant 5 sn, sayfada bir kez.
+  // "Değiştir" Seyahatime al çekmecesini seçici açık açar; orada başka seyahat seçilirse yer oraya taşınır.
+  const eklendiGosterildi = useRef(false);
+  const [eklendi, setEklendi] = useState<{ yer: Yer; seyahatId: string; metin: string } | null>(null);
+  const [tasinan, setTasinan] = useState<{ yer: Yer; seyahatId: string } | null>(null);
+  const sil = useMekanSil(hedef?.id ?? '');
+  const mekanlariYenile = useMekanlariYenile();
+  useEffect(() => {
+    if (!eklendi) return;
+    const z = setTimeout(() => setEklendi(null), EKLENDI_MS);
+    return () => clearTimeout(z);
+  }, [eklendi]);
 
   const duraklar = useMemo(() => gezi.data?.gezi_gunleri.flatMap((g) => g.gezi_duraklari) ?? [], [gezi.data]);
   const canli = useIcerikCanli(duraklar, () => gezi.data?.sehirler?.ad ?? '', !!gezi.data);
@@ -179,8 +192,14 @@ export default function GeziEkrani() {
     eklemeKilidi.current = true;
     setMesgulId(y.anahtar);
     try {
-      await ekle.mutateAsync({ seyahatId, yerId: null, place_id: y.place_id, primary_type: y.primary_type, lat: y.lat, lng: y.lng, dakika: y.dakika });
+      const sonuc = await ekle.mutateAsync({ seyahatId, yerId: null, place_id: y.place_id, primary_type: y.primary_type, lat: y.lat, lng: y.lng, dakika: y.dakika });
       setAlHata(null);
+      const sy = hedefler.find((x) => x.id === seyahatId);
+      // Yalnız bu dokunuşla listeye giren yer (taşınırsa eski seyahatten silinir; zaten listedeyse dokunulmaz).
+      if (!eklendiGosterildi.current && sonuc?.yeni && sy) {
+        eklendiGosterildi.current = true;
+        setEklendi({ yer: y, seyahatId, metin: eklendiMetni(sy) });
+      }
     } catch (e) {
       setAlHata(eklemeHatasi(e, 'gezi-mekan-ekle', () => void hedefeEkle(y, seyahatId)));
     } finally {
@@ -196,6 +215,46 @@ export default function GeziEkrani() {
     if (hedef && cikan?.placeId === y.place_id) return geriAlinabilir.geriAl();
     if (hedef) return hedefeEkle(y, hedef.id);
     setHedefMenusu({ bekleyen: y });
+  };
+  // #681 KK1: "Değiştir" → başka seyahat seçildi. Önce yeni seyahate eklenir, sonra eskisinden silinir (ekleme düşerse yer
+  // eskisinde kalır). Eski satır önbellekte yoksa (liste daha yenilenmedi) taze okunur. Silme düşerse sayfa yeni seyahate geçer,
+  // "eskisinden çıkarılamadı" ve "Tekrar dene" (ekleme yinelenmez: zaten listede). Taşınınca bant yeni seyahatle bir kez daha.
+  const tasi = async (t0: { yer: Yer; seyahatId: string }, yeniId: string) => {
+    setAlAcik(false);
+    setTasinan(null);
+    if (yeniId === t0.seyahatId) return;
+    const tekrar = () => void tasi(t0, yeniId);
+    if (eklemeKilidi.current) {
+      setAlHata({ metin: t('gezi.v7.tasinmadi', { ad: t0.yer.ad }), tur: 'hata', tekrar });
+      return;
+    }
+    setEklendi(null);
+    const sy = hedefler.find((x) => x.id === yeniId);
+    eklemeKilidi.current = true;
+    setMesgulId(t0.yer.anahtar);
+    let eklendiMi = false;
+    try {
+      await ekle.mutateAsync({ seyahatId: yeniId, yerId: null, place_id: t0.yer.place_id, primary_type: t0.yer.primary_type, lat: t0.yer.lat, lng: t0.yer.lng, dakika: t0.yer.dakika });
+      eklendiMi = true;
+      const onbellek = hedef?.id === t0.seyahatId ? hedefMekanlar.data?.find((m) => m.place_id === t0.yer.place_id)?.id : undefined;
+      const eskiId = onbellek ?? (await mekanIdBul(t0.seyahatId, t0.yer.place_id));
+      if (eskiId) {
+        await sil.mutateAsync(eskiId);
+        // #681 inceleme 4: `sil` sayfanın o anki seyahatine bağlı; taşımadan sonra eski seyahatin listesi açıkça yenilenir.
+        void mekanlariYenile(t0.seyahatId);
+      }
+      setAlHata(null);
+      if (sy) setEklendi({ yer: t0.yer, seyahatId: yeniId, metin: eklendiMetni(sy) });
+    } catch (e) {
+      if (eklendiMi) {
+        hataBildir(e, 'gezi-mekan-tasi-sil');
+        setAlHata({ metin: t('gezi.v7.eskisindenCikmadi', { ad: t0.yer.ad, seyahat: sy ? eklendiAdi(sy) : '' }), tur: 'hata', tekrar });
+      } else setAlHata(eklemeHatasi(e, 'gezi-mekan-tasi', tekrar));
+    } finally {
+      if (eklendiMi) setSecilenHedefId(yeniId);
+      eklemeKilidi.current = false;
+      setMesgulId(null);
+    }
   };
   const durakYeri = (d: GeziDuragi): Yer | null => {
     const pid = kimlik(d);
@@ -244,24 +303,45 @@ export default function GeziEkrani() {
     const m = yaziMekan.mekan(placeId) ?? (durak ? { ad: durak.ad, kategori: durak.kategori, lat: durak.lat, lng: durak.lng } : null);
     return m ? { hafif: icerikHafif(placeId, m), durak } : null;
   };
+  // #681 KK3 (kanvas `HazirGezi_v7_Yazi`): yazıdaki mekan kart değil Plan satırı — 52 pt görsel, ad ve "tür · süre", sağda
+  // Plan'daki ince "+" ya da ✓; üstte ve altta 1 px çizgi. Satır paneli açar; ekle / çıkar satırın erişilebilirlik eylemi de.
   const mekanKarti = (placeId: string) => {
     const bilgi = yaziYeri(placeId);
     if (!bilgi) return null;
     const { hafif, durak } = bilgi;
     const foto = yaziMekan.mekan(placeId)?.foto ?? (durak ? canli.data?.get(durak.id)?.foto_uri : null) ?? yaziMekan.foto(placeId);
     const y: Yer = { anahtar: placeId, place_id: placeId, ad: hafif.ad, primary_type: hafif.primary_type, lat: hafif.lat, lng: hafif.lng, dakika: durak?.sure_dk };
+    const meta = [kategoriEtiketi(y.primary_type), durak ? sureMetni(durak.sure_dk) : null].filter(Boolean).join(' · ');
+    const icinde = !!listedeki(placeId);
+    const mesgul = mesgulId === placeId;
+    const eylemVar = !mesgul && !cevrimdisi;
     return (
-      <Pressable accessibilityRole="button" onPress={() => paneliAc(placeId, hafif, listedeki(placeId)?.default_minutes ?? durak?.sure_dk)} style={({ pressed }) => [s.kart, pressed && { opacity: 0.85 }]}>
-        <View style={s.kartFoto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}</View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.kartAd} numberOfLines={1}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[hafif.ad, meta].filter(Boolean).join(', ')}
+        accessibilityState={{ selected: icinde, busy: mesgul }}
+        accessibilityHint={cevrimdisi ? t('ekleme.baglantiYokIpucu') : undefined}
+        accessibilityActions={eylemVar ? [{ name: 'ekle', label: icinde ? t('ilOneri.eylemCikar') : t('ilOneri.eylemEkle') }] : undefined}
+        onAccessibilityAction={(e) => {
+          if (eylemVar && e.nativeEvent.actionName === 'ekle') degistir(y);
+        }}
+        onPress={() => paneliAc(placeId, hafif, listedeki(placeId)?.default_minutes ?? durak?.sure_dk)}
+        style={({ pressed }) => [s.yaziSatir, pressed && { opacity: 0.85 }]}
+        testID="gezi-yazi-mekan">
+        <View style={s.yaziFoto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : <Kamera />}</View>
+        <View style={s.yaziMetin}>
+          <Text style={s.yaziAd} numberOfLines={1}>
             {hafif.ad}
           </Text>
-          <Text style={s.kartAlt} numberOfLines={1}>
-            {[kategoriEtiketi(y.primary_type), durak ? sureMetni(durak.sure_dk) : null].filter(Boolean).join(' · ')}
-          </Text>
+          {meta ? (
+            <Text style={s.yaziMeta} numberOfLines={1}>
+              {meta}
+            </Text>
+          ) : null}
         </View>
-        <EkleDugmesi listede={!!listedeki(placeId)} mesgul={mesgulId === placeId} pasif={cevrimdisi} ipucu={cevrimdisi ? t('ekleme.baglantiYokIpucu') : undefined} onPress={() => degistir(y)} />
+        <View style={s.dugmeAlani}>
+          <InceEkle listede={icinde} mesgul={mesgul} pasif={cevrimdisi} ipucu={cevrimdisi ? t('ekleme.baglantiYokIpucu') : undefined} onPress={() => degistir(y)} />
+        </View>
       </Pressable>
     );
   };
@@ -297,10 +377,10 @@ export default function GeziEkrani() {
             <Text style={s.gri} numberOfLines={1}>
               {altSatir}
             </Text>
+            {/* #681 KK2 (#345 KK4): kapak atfı kutusuz, başlık bloğunun son satırı; kapak fotoğrafı yoksa yok. */}
+            {kapakUri && kapakAtif ? <KapakAtfi atif={kapakAtif} satir /> : null}
           </View>
         </View>
-        {/* #345 KK4: kapak atfı (mevcut kutu stili); 64 px kapağa sığmadığı için başlık bloğunun altında. */}
-        {kapakUri && kapakAtif ? <KapakAtfi atif={kapakAtif} stil={s.atif} /> : null}
         {/* KK3 · KK4: sekmelerin yeri (yazı yoksa sekme yok; yapışma yine buradan ölçülür). */}
         <View onLayout={(e) => setSekmeY(e.nativeEvent.layout.y)}>{sekmeler}</View>
         {aktifSekme === 'plan' ? (
@@ -379,6 +459,7 @@ export default function GeziEkrani() {
             stil={s.alDugmesi}
             onPress={() => {
               setAlHata(null);
+              setTasinan(null);
               setAlAcik(true);
             }}
           />
@@ -387,7 +468,17 @@ export default function GeziEkrani() {
 
       {alAcik ? (
         <BolumSiniri ad="gezi-al" yedek={() => <AlHatasi onKapat={() => setAlAcik(false)} />}>
-          <GeziAl gezi={g} kimlik={kimlik} ilkHedefId={hedef?.id ?? null} onKapat={() => setAlAcik(false)} />
+          <GeziAl
+            gezi={g}
+            kimlik={kimlik}
+            ilkHedefId={tasinan?.seyahatId ?? hedef?.id ?? null}
+            seciciAcik={!!tasinan}
+            onSeyahatSec={tasinan ? (id) => void tasi(tasinan, id) : undefined}
+            onKapat={() => {
+              setAlAcik(false);
+              setTasinan(null);
+            }}
+          />
         </BolumSiniri>
       ) : null}
       <SecimMenusu
@@ -434,7 +525,25 @@ export default function GeziEkrani() {
         </View>
       ) : null}
       {/* #387 inceleme 1: "Geri al" bandı alt çubuğun hemen üstünde ve mekan panelinden SONRA çizilir (paneldeki ✓'te de görünür). */}
-      {cikan ? <GeriAlBandi metin={cikan.metin} olay={cikan} onGeriAl={geriAlinabilir.geriAl} alt={altCubukH + 8} /> : silHata ? <GeriAlBandi metin={silHata} alt={altCubukH + 8} /> : null}
+      {cikan ? (
+        <GeriAlBandi metin={cikan.metin} olay={cikan} onGeriAl={geriAlinabilir.geriAl} alt={altCubukH + 8} />
+      ) : silHata ? (
+        <GeriAlBandi metin={silHata} alt={altCubukH + 8} />
+      ) : eklendi && !alAcik && !panel ? (
+        // #681 KK1: "Seyahatime al" çubuğunun 12 pt üstünde.
+        <GeriAlBandi
+          metin={eklendi.metin}
+          olay={eklendi}
+          dugmeMetni={t('gezi.v7.degistir')}
+          onGeriAl={() => {
+            setTasinan({ yer: eklendi.yer, seyahatId: eklendi.seyahatId });
+            setEklendi(null);
+            setAlHata(null);
+            setAlAcik(true);
+          }}
+          alt={altCubukH + 12}
+        />
+      ) : null}
     </View>
   );
 }
@@ -472,6 +581,21 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       <Buton baslik={t('genel.geri')} tur="ikincil" onPress={() => router.back()} />
     </View>
   );
+}
+
+/** #681 KK1: "… gezine eklendi" bandı bu kadar kalır. */
+const EKLENDI_MS = 5000;
+
+/** #681 KK1: bantta seyahatin adı — önerilen ad "Eskişehir Gezisi" ise "gezisi" tekrarlanmaz (Türkçe büyük/küçük harfle). */
+function eklendiAdi(sy: Pick<SeyahatOzet, 'name' | 'city_label'>): string {
+  const ad = seyahatAdi(sy).trim();
+  const kirpik = ad.toLocaleLowerCase('tr-TR').endsWith(' gezisi') ? ad.slice(0, -' gezisi'.length).trim() : ad;
+  return kirpik || ad;
+}
+
+/** #681 KK1: "{seyahat} gezine eklendi". */
+function eklendiMetni(sy: Pick<SeyahatOzet, 'name' | 'city_label'>): string {
+  return t('gezi.v7.eklendi', { seyahat: eklendiAdi(sy) });
 }
 
 /** Sabit satırın yüksekliği (kanvas `Sayfa_v5_HazirGezi_Kayik`). */
@@ -515,7 +639,6 @@ const s = StyleSheet.create({
   kisaSatir: { height: USTSATIR, paddingLeft: 8, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   // Sekme yokken (yazısız gezi) satırın altında ayraç.
   kisaSatirCizgi: { borderBottomWidth: 1, borderBottomColor: anaV5.cizgi },
-  atif: { position: 'relative', right: 0, bottom: 0, alignSelf: 'flex-start', marginLeft: 16, marginBottom: 10 },
   kisaDugme: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   kisaMetin: { flex: 1, minWidth: 0 },
   kisaAd: { fontFamily: yazi.ekstra, fontSize: 16, color: renk.metin },
@@ -525,10 +648,14 @@ const s = StyleSheet.create({
   yazar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22 },
   yazarKare: { width: 28, height: 28, borderRadius: 9, backgroundColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
   yazarMetin: { flex: 1, fontFamily: yazi.yari, fontSize: 13, color: renk.ikincil },
-  kart: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18, borderWidth: 1.5, borderColor: renk.ayrac, backgroundColor: renk.zemin },
-  kartFoto: { width: 52, height: 52, borderRadius: 14, overflow: 'hidden', backgroundColor: renk.yuzey },
-  kartAd: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },
-  kartAlt: { fontFamily: yazi.normal, fontSize: 12, color: renk.ikincil },
+  // #681 KK3: Plan satırı dilinde; üst ve alt 1 px çizgi. Bloklar arası 14 olduğundan paragraflarla arası -2 ile 12.
+  yaziSatir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, marginVertical: -2, borderTopWidth: 1, borderBottomWidth: 1, borderColor: anaV5.cizgi },
+  yaziFoto: { width: 52, height: 52, borderRadius: 12, overflow: 'hidden', backgroundColor: anaV5.fotoYok },
+  yaziMetin: { flex: 1, minWidth: 0, gap: 1 },
+  yaziAd: { fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
+  yaziMeta: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
+  // 32 pt ince "+" 44 pt dokunma alanında; görünür kenar satırın sağına hizalı (Plan ile aynı).
+  dugmeAlani: { width: 44, height: 44, marginRight: -6, alignItems: 'center', justifyContent: 'center' },
   altCubuk: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, backgroundColor: renk.zemin, borderTopWidth: 1, borderTopColor: anaV5.cizgi, gap: 8 },
   altSatir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   altMetin: { flex: 1, minWidth: 0, fontFamily: yazi.normal, fontSize: 14, color: anaV5.ikincil },

@@ -409,7 +409,8 @@ describe('#199 önerilen gezi ekranı', () => {
     expect(screen.getByText('Yol tarifi')).toBeTruthy();
     const sonra = screen.getAllByHintText(ipucu);
     expect(sonra.length).toBe(once + 1);
-    expect(sonra.every((d) => d.props.accessibilityState?.disabled === true)).toBe(true);
+    // #681 KK3: Yazı satırı da ipucunu taşır ama dokununca paneli açar (pasif değil); düğmeler pasif.
+    expect(sonra.filter((d) => d.props.testID !== 'gezi-yazi-mekan').every((d) => d.props.accessibilityState?.disabled === true)).toBe(true);
   });
 });
 

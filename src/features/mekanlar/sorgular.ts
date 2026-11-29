@@ -116,6 +116,13 @@ export function useMekanGuncelle(seyahatId: string) {
   });
 }
 
+/** #681 KK1: seyahatte o yerin satırı; önbellek henüz yenilenmediyse taze okunur (taşımada eskisinden silmek için). */
+export async function mekanIdBul(seyahatId: string, placeId: string): Promise<string | null> {
+  const { data, error } = await supabase.from('places').select('id').eq('trip_id', seyahatId).eq('place_id', placeId).maybeSingle();
+  if (error) throw error;
+  return (data as { id: string } | null)?.id ?? null;
+}
+
 export function useMekanSil(seyahatId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -125,6 +132,12 @@ export function useMekanSil(seyahatId: string) {
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['mekanlar', seyahatId] }),
   });
+}
+
+/** #681 inceleme 4: verilen seyahatin mekan listesini yeniler (kanca o an başka seyahate bakarken de doğru anahtar). */
+export function useMekanlariYenile() {
+  const qc = useQueryClient();
+  return (seyahatId: string) => qc.invalidateQueries({ queryKey: ['mekanlar', seyahatId] });
 }
 
 /**
