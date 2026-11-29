@@ -224,11 +224,8 @@ function AcikEkran({ token, o, onKapandi }: { token: string; o: AcikPaylasimOzet
         ) : null}
         <View style={[s.altSatir, hesapli && s.altSatirGirisli]}>
           {!hesapli ? (
-            <Text style={s.altNot}>
-              {t('paylasim.girisNot')}
-              {/* #519 KK3: girişsizde adsız durak varsa aynı satır adları da söyler (yeni görsel yok). */}
-              {adsizDurakVar(o) ? `\n${t('paylasim.girisNotAdlar')}` : null}
-            </Text>
+            // #519 KK3 (kanvas `Sos_v6_Alici`, tek cümle): adsız durak varsa satır adları söyler, yoksa bugünkü metin.
+            <Text style={s.altNot}>{t(adsizDurakVar(o) ? 'paylasim.girisNotAdlar' : 'paylasim.girisNot')}</Text>
           ) : null}
           <Pressable
             accessibilityRole="button"

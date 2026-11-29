@@ -1,6 +1,6 @@
 // #519: girişli alıcıda adsız durakların adı places-light ile ekranda çözülür (en çok 1 istek, ≤ 25 kimlik, `puansiz`,
 // saat ve fotoğraf yok); istek düşerse ya da günlük sınır doluysa satır sessizce "Durak N · tür" kalır; girişsizde istek
-// gitmez ve "Giriş yapınca…" satırı adları da söyler. Ad cihaz önbelleğine yazılmaz. Adlar uydurmadır.
+// gitmez ve "Giriş yapınca…" satırı (tek cümle) adsız durak varsa adları söyler. Ad cihaz önbelleğine yazılmaz. Adlar uydurmadır.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react-native';
@@ -174,20 +174,20 @@ describe('#519 alıcı ekranında canlı durak adı', () => {
     expect(screen.queryByText(t('paylasim.alHata'))).toBeNull();
   });
 
-  it('KK3: girişsizde istek gitmez, satır "Durak N · tür"; "Giriş yapınca…" satırı adları da söyler', async () => {
+  it('KK3: girişsizde istek gitmez, satır "Durak N · tür"; "Giriş yapınca…" satırı tek cümleyle adları söyler', async () => {
     // Girişsiz özet place_id taşımaz; taşısa bile (eski önbellek vb.) girişsizde istenmez.
     cizdir(ozet('k3', [[durak({ place_id: 'k3-kafe' }), durak({ ad: 'Deneme Müzesi', tur: 'museum' })]]));
     await sakin();
     expect(mockIstekler).toHaveLength(0);
     expect(screen.getByText(t('paylasim.durakNo', { n: 1 }))).toBeTruthy();
-    expect(screen.getByText(t('paylasim.girisNotAdlar'), { exact: false })).toBeTruthy();
-    expect(screen.getByText(t('paylasim.girisNot'), { exact: false })).toBeTruthy();
+    expect(screen.getByText(t('paylasim.girisNotAdlar'))).toBeTruthy();
+    expect(screen.queryByText(t('paylasim.girisNot'))).toBeNull();
   });
 
-  it('KK3: bütün durakların adı varsa "Giriş yapınca…" satırı ad cümlesini söylemez', () => {
+  it('KK3: bütün durakların adı varsa "Giriş yapınca…" satırı bugünkü metin', () => {
     cizdir(ozet('k3b', [[durak({ ad: 'Deneme Müzesi', tur: 'museum' })]]));
-    expect(screen.getByText(t('paylasim.girisNot'), { exact: false })).toBeTruthy();
-    expect(screen.queryByText(t('paylasim.girisNotAdlar'), { exact: false })).toBeNull();
+    expect(screen.getByText(t('paylasim.girisNot'))).toBeTruthy();
+    expect(screen.queryByText(t('paylasim.girisNotAdlar'))).toBeNull();
   });
 
   it('girişlide bütün duraklar adlıysa istek gitmez', async () => {
