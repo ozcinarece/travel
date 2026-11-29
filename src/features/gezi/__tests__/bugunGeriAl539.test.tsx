@@ -288,6 +288,9 @@ describe('#539 KK2: listeye eklendi, güne eklenemedi', () => {
     expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1);
     expect(screen.queryByTestId('geri-al-bandi')).toBeNull();
     expect(screen.queryByText(t('geziSayfasi.kaydedilemedi'))).toBeNull();
+    // #702 KK1: Yer ekle'deki gibi yer listede, satır ✓ kalır (+'ya dönmez).
+    expect(screen.getByRole('button', { name: t('seyahatV7.bugunEklendi', { ad: REHBER }) })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: t('seyahatV7.bugunEkle', { ad: REHBER }) })).toBeNull();
   });
 
   it('liste eklemesi düşerse eski metin ("Kaydedilemedi")', async () => {
@@ -298,11 +301,14 @@ describe('#539 KK2: listeye eklendi, güne eklenemedi', () => {
     expect(screen.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: REHBER }))).toBeNull();
   });
 
-  it('Listem\'deki yerin güne ataması düşerse liste metni yok ("Kaydedilemedi")', async () => {
+  it('#702 KK2: Listem\'deki yerin güne ataması düşerse Yer ekle\'deki metin ("Güne eklenemedi. Tekrar dene."), satır yine +', async () => {
     mockEklemeHatasi.stops = { message: 'durak eklenemedi' };
     ciz();
     fireEvent.press(await artiDugmesi(/^Park, bugüne ekle$/));
-    expect(await screen.findByText(t('geziSayfasi.kaydedilemedi'))).toBeTruthy();
+    expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
+    expect(t('kesfet.guneEklenemedi')).toBe('Güne eklenemedi. Tekrar dene.');
+    expect(screen.queryByText(t('geziSayfasi.kaydedilemedi'))).toBeNull();
+    expect(screen.getByRole('button', { name: /^Park, bugüne ekle$/ })).toBeTruthy();
   });
 });
 
@@ -360,12 +366,12 @@ describe('#539 öz-inceleme', () => {
     expect(ilk.order_key > 'a1').toBe(true);
   });
 
-  it('3: yer önceden listedeyse (23505) ve güne atama düşerse "listeye eklendi" denmez', async () => {
+  it('3: yer önceden listedeyse (23505) ve güne atama düşerse "listeye eklendi" denmez (#702 KK2: "Güne eklenemedi.")', async () => {
     mockEklemeHatasi.places = { code: '23505' };
     mockEklemeHatasi.stops = { message: 'durak eklenemedi' };
     ciz();
     fireEvent.press(await artiDugmesi(REHBER));
-    expect(await screen.findByText(t('geziSayfasi.kaydedilemedi'))).toBeTruthy();
+    expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
     expect(screen.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: REHBER }))).toBeNull();
   });
 

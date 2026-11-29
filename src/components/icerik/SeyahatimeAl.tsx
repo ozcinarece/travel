@@ -4,7 +4,7 @@
 // seçilmez), "1'i zaten listende" ve tek turuncu "N durağı al". "Planı al / Yalnız mekanlar" seçicisi, tarih eşleme çipleri ve
 // açıklama paragrafı kalktı; tek durak sayfadaki satırın "+"sıyla eklenir. "Yeni seyahat" sihirbaza gitmez (#193): aynı sayfada
 // şehir (gezinin, kilitli), kaç gün, ne zaman; seyahat ve plan tek işlemde açılır.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
@@ -58,7 +58,7 @@ export type YeniSeyahatIstegi = {
 };
 
 /** Yeni seyahat formu (seyahat seçici açılıp kapanınca korunur). */
-type Form = { gunSayisi: number; baslangic: string | null; tarihsiz: boolean };
+export type Form = { gunSayisi: number; baslangic: string | null; tarihsiz: boolean };
 
 type Props = {
   gezi: GeziDetay;
@@ -330,10 +330,15 @@ function YeniSeyahat({ gezi, form, setForm, onYeni, hata }: { gezi: GeziDetay; f
 /** Tarih şeridi: bugünden itibaren bu kadar gün. */
 const SERIT_GUN = 120;
 
-function YeniSeyahatFormu({ sehirAdi, form, setForm, tz }: { sehirAdi: string; form: Form; setForm: (f: Form) => void; tz?: string | null }) {
+export function YeniSeyahatFormu({ sehirAdi, form, setForm, tz }: { sehirAdi: string; form: Form; setForm: (f: Form) => void; tz?: string | null }) {
   // #670 KK4: "bugün" gezinin şehrinin saatiyle (CLAUDE.md: cihaz saati değil); dilim gelmeden İstanbul.
   const bugun = useMemo(() => yerelTarih(new Date(), tz || VARSAYILAN_TZ), [tz]);
   const gunler = useMemo(() => Array.from({ length: SERIT_GUN }, (_, i) => tarihEkle(bugun, i)), [bugun]);
+  // #702 KK4: `tz` geç gelip "bugün" kayınca İstanbul'a göre seçilmiş başlangıç şeridin dışında kalabilir; o zaman seçim temizlenir.
+  const seritDisi = !!form.baslangic && (form.baslangic < gunler[0] || form.baslangic > gunler[gunler.length - 1]);
+  useEffect(() => {
+    if (seritDisi) setForm({ ...form, baslangic: null });
+  }, [seritDisi, form, setForm]);
   const son = form.baslangic ? tarihEkle(form.baslangic, form.gunSayisi - 1) : null;
   const ay = AYLAR[parcala(form.baslangic ?? bugun).ay - 1];
   const gunSayisi = (n: number) => setForm({ ...form, gunSayisi: gunSiniri(n) });

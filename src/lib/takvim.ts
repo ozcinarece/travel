@@ -1,6 +1,8 @@
 // Takvim yardımcıları: `YYYY-MM-DD` metinleri üzerinde, saat dilimsiz (UTC) gün aritmetiği.
 // v1 yalnızca Türkçe; ay/gün adları burada (Intl'e bağımlı olmadan aynı sonuç her platformda).
 
+import { yerelTarih } from './zaman';
+
 export const AYLAR = [
   'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
   'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
@@ -66,8 +68,11 @@ export function ayYil(t: Tarih): string {
   return `${AYLAR[ay - 1]} ${yil}`;
 }
 
-/** #405: "Eylül" — Seyahatlerim GEÇMİŞ satırı; bu yıldan değilse "Eylül 2025". */
-export function ayAdi(t: Tarih, buYil: number = new Date().getFullYear()): string {
+/**
+ * #405: "Eylül" — Seyahatlerim GEÇMİŞ satırı; bu yıldan değilse "Eylül 2025". #702 KK6: "bu yıl" cihaz saatinden değil, verilen
+ * dilimden (seyahatin `tz`'si; CLAUDE.md).
+ */
+export function ayAdi(t: Tarih, tz: string, buYil: number = parcala(yerelTarih(new Date(), tz)).yil): string {
   const { yil, ay } = parcala(t);
   return yil === buYil ? AYLAR[ay - 1] : `${AYLAR[ay - 1]} ${yil}`;
 }

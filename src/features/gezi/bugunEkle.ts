@@ -21,9 +21,15 @@ export async function listedekiMekan(seyahatId: string, placeId: string): Promis
 /** #579 KK3: "Geri al"ın geri aldığı ekleme — eklenen durak ve mekan satırı bu eylemle mi oluştu. */
 export type GunEklemesi = { mekanId: string; gunId: string; orderKey: string; yeniMekan: boolean };
 
-/** #539 KK2: yer bu eklemeyle listeye girdi ama güne atama düştü ("{ad} listeye eklendi, güne eklenemedi."). */
+/**
+ * #539 KK2: güne atama düştü. `listeyeGirdi`: yer bu eklemeyle listeye girdi ("{ad} listeye eklendi, güne eklenemedi.");
+ * değilse yer zaten listedeydi (#702 KK2: Yer ekle'deki gibi "Güne eklenemedi. Tekrar dene.").
+ */
 export class GuneEklenemedi extends Error {
-  constructor(readonly neden: unknown) {
+  constructor(
+    readonly neden: unknown,
+    readonly listeyeGirdi: boolean = true,
+  ) {
     super('güne eklenemedi');
   }
 }
@@ -62,8 +68,9 @@ export function useGuneEkle(seyahatId: string) {
         const { order_key } = await ata.mutateAsync({ mekan: hedef, gunId, mevcut: undefined, gunDuraklari, sonrasi });
         return { mekanId: hedef.id, gunId, orderKey: order_key, yeniMekan };
       } catch (e) {
-        // #539 inceleme 3: "listeye eklendi" yalnız yer bu eklemeyle listeye girdiyse; önceden listedeyse (ya da `mekan`) düz hata.
-        throw yeniMekan ? new GuneEklenemedi(e) : e;
+        // #539 inceleme 3: "listeye eklendi" yalnız yer bu eklemeyle listeye girdiyse. #702 KK2: önceden listedeyse (ya da `mekan`)
+        // de güne atama hatası (Yer ekle'deki "Güne eklenemedi.").
+        throw new GuneEklenemedi(e, yeniMekan);
       }
     },
   });

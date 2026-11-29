@@ -595,10 +595,13 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
       setBildirim(null);
       setEklendiBildirimi((o) => ({ metin: t('kesfet.bugunEklendi', { ad }), ad, ekleme, placeId, sayac: (o?.sayac ?? 0) + 1 }));
     }).catch((e: unknown) => {
-      eklenmediSay(placeId);
+      // #702 KK1: yer bu eklemeyle listeye girdiyse (Yer ekle'deki gibi) yer listede, satır ✓ kalır; diğer hatalarda satır +'ya döner.
+      const listeyeGirdi = e instanceof GuneEklenemedi && e.listeyeGirdi;
+      if (!listeyeGirdi) eklenmediSay(placeId);
       // Aynı anda iki bant yok; hata görünür kalsın.
       setEklendiBildirimi(null);
-      setBildirim(e instanceof GuneEklenemedi ? t('kesfet.listeyeEklendiGuneEklenemedi', { ad }) : t('geziSayfasi.kaydedilemedi'));
+      // #702 KK2: yer zaten listedeyse güne atama hatası Yer ekle'deki metinle ("Güne eklenemedi. Tekrar dene.").
+      setBildirim(listeyeGirdi ? t('kesfet.listeyeEklendiGuneEklenemedi', { ad }) : e instanceof GuneEklenemedi ? t('kesfet.guneEklenemedi') : t('geziSayfasi.kaydedilemedi'));
     });
   };
   // #539 KK1: "Geri al" — bu eklemenin durağı günden çıkar; mekan satırı yalnız bu ekleme listeye soktuysa silinir (önceden
