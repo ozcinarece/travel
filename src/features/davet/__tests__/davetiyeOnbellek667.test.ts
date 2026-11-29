@@ -154,7 +154,7 @@ describe('#667 KK2 Commons yalnız küçük resim', () => {
     kapak_atif: { yazar: 'Ahmet' },
   });
 
-  it('thumb adresi indirilir; özgün dosya, çok geniş thumb ve izin listesi dışı indirilmez (kart kapaksız)', () => {
+  it('thumb adresi (en çok 1280 px) indirilir; özgün dosya, çok geniş thumb ve izin listesi dışı indirilmez (kart kapaksız)', () => {
     const uygun = [
       THUMB,
       'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Plan.tif/lossy-page1-1280px-Plan.tif.jpg',
@@ -165,11 +165,13 @@ describe('#667 KK2 Commons yalnız küçük resim', () => {
       'https://upload.wikimedia.org/wikipedia/commons/a/ab/Izmir_Saat_Kulesi.jpg',
       'https://upload.wikimedia.org/wikipedia/commons/a/ab/Buyuk.webp',
       `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/${COMMONS_THUMB_EN_GENIS + 1}px-X.jpg`,
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/2560px-X.jpg',
       'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg',
       'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/1280px-X.jpg/ek',
       'https://upload.wikimedia.org/wikipedia/en/thumb/a/ab/X.jpg/1280px-X.jpg',
       'https://lh3.googleusercontent.com/p/abc',
     ];
+    expect(COMMONS_THUMB_EN_GENIS).toBe(1280);
     for (const a of uygun) expect([a, kapakIndirilebilir(a, DEPO)]).toEqual([a, true]);
     for (const a of uygunDegil) expect([a, kapakIndirilebilir(a, DEPO)]).toEqual([a, false]);
     // İzin listesinden daha dar: indirilebilen her adres izinli.

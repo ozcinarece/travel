@@ -1,6 +1,6 @@
 // #137 KK5: "Davet linkini gönder" — ilk kez basıldığında profil onayı alt sayfası, sonra sistem paylaşım sayfası.
 // Web'de navigator.share; yoksa link panoya kopyalanır. Olay: davet_paylasildi (#110 sayacı).
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Platform, Share } from 'react-native';
 
 import { olayYaz } from '@/features/icerik/sorgular';
@@ -22,12 +22,22 @@ export async function davetiPaylas(seyahat: SeyahatOzeti): Promise<'paylasildi' 
   try {
     if (Platform.OS === 'web') {
       const nav = globalThis.navigator as Navigator | undefined;
-      if (nav?.share) {
-        await nav.share({ text: metin });
-        sonuc = 'paylasildi';
-      } else if (nav?.clipboard) {
-        await nav.clipboard.writeText(link);
+      const kopyala = async () => {
+        await nav!.clipboard.writeText(link);
         sonuc = 'kopyalandi';
+      };
+      if (nav?.share) {
+        try {
+          await nav.share({ text: metin });
+          sonuc = 'paylasildi';
+        } catch (e) {
+          // Tarayıcı paylaşımı reddetti (Safari: dokunuştan sonra kullanıcı etkinliği düştü): link panoya kopyalanır.
+          // Kullanıcının kapattığı paylaşım (AbortError) vazgeçme sayılır.
+          if ((e as { name?: string } | null)?.name !== 'NotAllowedError' || !nav.clipboard) throw e;
+          await kopyala();
+        }
+      } else if (nav?.clipboard) {
+        await kopyala();
       }
     } else {
       const r = await Share.share({ message: metin });
@@ -40,23 +50,34 @@ export async function davetiPaylas(seyahat: SeyahatOzeti): Promise<'paylasildi' 
   return sonuc;
 }
 
+/**
+ * Paylaşım kart yazımını bekleyebilir: o arada ikinci dokunuş ikinci paylaşım sayfası açmaz. Dönen işlev, önceki iş
+ * sürerken çağrılırsa hiçbir şey yapmaz.
+ */
+export function useTekSeferde() {
+  const suruyor = useRef(false);
+  return useCallback(async (is: () => Promise<void>) => {
+    if (suruyor.current) return;
+    suruyor.current = true;
+    try {
+      await is();
+    } finally {
+      suruyor.current = false;
+    }
+  }, []);
+}
+
 export function useDavetPaylas(seyahat: SeyahatOzeti, onSonuc?: (s: 'paylasildi' | 'kopyalandi' | 'vazgecildi') => void) {
   const { session } = useOturum();
   const kullaniciId = session?.user.id;
   const [onayAcik, setOnayAcik] = useState(false);
-  // Paylaşım kart yazımını bekleyebilir (en çok birkaç saniye): o arada ikinci dokunuş ikinci paylaşım sayfası açmaz.
-  const suruyor = useRef(false);
-  const gonder = async () => {
-    if (suruyor.current) return;
-    suruyor.current = true;
-    try {
-      // Sonuç önce alınır: `onSonuc?.(await …)` geri çağrı yoksa paylaşımı hiç çalıştırmıyordu (BunuSecCekmecesi).
+  const tekSeferde = useTekSeferde();
+  // Sonuç önce alınır: `onSonuc?.(await …)` geri çağrı yoksa paylaşımı hiç çalıştırmıyordu (BunuSecCekmecesi).
+  const gonder = () =>
+    tekSeferde(async () => {
       const sonuc = await davetiPaylas(seyahat);
       onSonuc?.(sonuc);
-    } finally {
-      suruyor.current = false;
-    }
-  };
+    });
   const paylas = async () => {
     if (await profilOnayiVerildiMi(kullaniciId)) return gonder();
     setOnayAcik(true);

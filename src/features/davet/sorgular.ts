@@ -41,10 +41,11 @@ const yazilanKartlar = new Map<string, string>();
 /** Plan hesabı (matris, rota) otururken art arda gelen ara sonuçlar yazılmasın diye bekleme. */
 export const KART_YAZMA_BEKLEMESI_MS = 2500;
 /**
- * Paylaşım açılmadan önce kart yazımı en çok bu kadar beklenir; geç kalırsa paylaşım yine açılır. Web'de kısa: tarayıcı
- * `navigator.share`'i yalnız dokunuştan hemen sonra açar (kullanıcı etkinliği birkaç saniyede düşer).
+ * Paylaşım açılmadan önce kart yazımı en çok bu kadar beklenir; geç kalırsa paylaşım yine açılır (yazım yine gider). Web'de
+ * çok kısa: tarayıcı `navigator.share`'i yalnız dokunuştan hemen sonra açar (Safari'de kullanıcı etkinliği çabuk düşer;
+ * düşerse `davetiPaylas` linki panoya kopyalar).
  */
-export const PAYLASIM_ONCESI_YAZMA_SINIRI_MS = Platform.OS === 'web' ? 1000 : 3000;
+export const PAYLASIM_ONCESI_YAZMA_SINIRI_MS = Platform.OS === 'web' ? 300 : 3000;
 /** Beklemede olan yazım (seyahat → hemen gönder): "Davetiyeyi gönder" beklemeyi keser. */
 const bekleyenYazimlar = new Map<string, () => void>();
 /** Sunucuya gitmiş, cevabı beklenen yazım (seyahat → bitince çözülür; hata vermez). */
@@ -99,6 +100,9 @@ export function useDavetiyeKartiniYaz(tripId: string | undefined, gunler: Daveti
  * #667 KK2 (inceleme 2): davet linki paylaşılmadan önce bekleyen kart yazımı hemen gönderilir ve en çok `sinirMs` beklenir;
  * önizleme tarayıcısı (WhatsApp) görseli ilk açılışta çekip önbelleğe aldığı için kart linkten önce sunucuda olmalı.
  * Hata ya da zaman aşımında da çözülür (paylaşım yine açılır). Bekleyen yazım yoksa hemen döner.
+ * Sınır: yalnız Plan sekmesinde `useDavetiyeKartiniYaz`'ın beklettiği yazım gönderilir. Plan hesabı oturmamışsa (`hazir`
+ * false) ya da Plan sekmesi bu oturumda açılmadıysa (başka ekrandan paylaşım) bekleyen yazım yoktur; önizleme sunucudaki
+ * son kartla (yoksa süre toplamı yedeğiyle) çizilir.
  */
 export async function kartYaziminiBitir(tripId: string, sinirMs = PAYLASIM_ONCESI_YAZMA_SINIRI_MS): Promise<void> {
   bekleyenYazimlar.get(tripId)?.();

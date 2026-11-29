@@ -3,7 +3,7 @@
 // ilk açılışta çekip önbelleğe aldığı için kart linkten önce sunucuda olmalı; hata ya da zaman aşımında paylaşım yine açılır.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react-native';
-import { Share } from 'react-native';
+import { Platform, Share } from 'react-native';
 
 import { davetiPaylas, useDavetPaylas } from '@/features/davet/paylas';
 import { KART_YAZMA_BEKLEMESI_MS, PAYLASIM_ONCESI_YAZMA_SINIRI_MS, useDavetiyeKartiniYaz } from '@/features/davet/sorgular';
@@ -141,5 +141,49 @@ describe('#667 KK2 paylaşımdan önce kart yazımı', () => {
     });
     expect(mockRpc).toHaveBeenCalledTimes(1);
     expect(paylasim).toHaveBeenCalledTimes(1);
+  });
+
+  describe('web', () => {
+    const nav = globalThis.navigator as unknown as Record<string, unknown>;
+    const eski = { os: Platform.OS, share: nav.share, clipboard: nav.clipboard };
+    const yaz = jest.fn(async (_: string) => undefined);
+    const paylas = jest.fn(async (_: unknown): Promise<void> => undefined);
+    beforeEach(() => {
+      Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+      nav.share = paylas;
+      nav.clipboard = { writeText: yaz };
+      yaz.mockClear();
+      paylas.mockReset();
+    });
+    afterEach(() => {
+      Object.defineProperty(Platform, 'OS', { value: eski.os, configurable: true });
+      nav.share = eski.share;
+      nav.clipboard = eski.clipboard;
+    });
+
+    it('bekleme sınırı web\'de kısa (dokunuşun kullanıcı etkinliği düşmesin)', () => {
+      jest.isolateModules(() => {
+        // Modül yeniden yüklenince react-native de yenisi: web, sorgular yüklenmeden önce o örnekte kurulur.
+        Object.defineProperty(jest.requireActual<typeof import('react-native')>('react-native').Platform, 'OS', { value: 'web', configurable: true });
+        const { PAYLASIM_ONCESI_YAZMA_SINIRI_MS: web } = jest.requireActual<typeof import('@/features/davet/sorgular')>('@/features/davet/sorgular');
+        expect(web).toBeLessThanOrEqual(300);
+      });
+    });
+
+    it('tarayıcı paylaşımı reddederse (NotAllowedError) link panoya kopyalanır; kullanıcı kapatırsa vazgeçilir', async () => {
+      paylas.mockRejectedValueOnce(Object.assign(new Error('etkinlik yok'), { name: 'NotAllowedError' }));
+      await act(async () => {
+        expect(await davetiPaylas(seyahat('W1'))).toBe('kopyalandi');
+      });
+      expect(yaz).toHaveBeenCalledWith(expect.stringContaining('abc123'));
+      paylas.mockRejectedValueOnce(Object.assign(new Error('kapattı'), { name: 'AbortError' }));
+      await act(async () => {
+        expect(await davetiPaylas(seyahat('W1'))).toBe('vazgecildi');
+      });
+      expect(yaz).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        expect(await davetiPaylas(seyahat('W1'))).toBe('paylasildi');
+      });
+    });
   });
 });

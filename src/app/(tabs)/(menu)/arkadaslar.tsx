@@ -25,7 +25,7 @@ import {
   type ArkadasPaylasimi,
 } from '@/features/arkadaslar/sorgular';
 import { gecenZaman } from '@/features/arkadaslar/zaman';
-import { davetiPaylas } from '@/features/davet/paylas';
+import { davetiPaylas, useTekSeferde } from '@/features/davet/paylas';
 import { profilOnayiniYaz, profilOnayiVerildiMi } from '@/features/davet/sorgular';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
 import { siniflandir } from '@/features/seyahatler/siniflandir';
@@ -52,29 +52,33 @@ function useDavetEt() {
   const { session } = useOturum();
   const seyahatler = useSeyahatler();
   const [bekleyen, setBekleyen] = useState<Seyahat | null>(null);
-  const davetEt = async () => {
-    const s = seyahatler.data ? siniflandir(seyahatler.data) : null;
-    const hedef = s?.aktif[0] ?? s?.yaklasan[0] ?? null;
-    if (!hedef) {
-      router.push('/(tabs)/yeni');
-      return;
-    }
-    const { data, error } = await supabase.from('trips').select(SEYAHAT_ALANLARI).eq('id', hedef.id).single();
-    if (error || !data) {
-      hataUyarisi();
-      return;
-    }
-    const seyahat = data as unknown as Seyahat;
-    if (await profilOnayiVerildiMi(session?.user.id)) await davetiPaylas(seyahat);
-    else setBekleyen(seyahat);
-  };
-  const onayla = async () => {
-    const seyahat = bekleyen;
-    setBekleyen(null);
-    if (!seyahat) return;
-    await profilOnayiniYaz(session?.user.id);
-    await davetiPaylas(seyahat);
-  };
+  // Çift dokunuş ikinci paylaşım sayfası açmaz (paylaşım kart yazımını bekleyebilir).
+  const tekSeferde = useTekSeferde();
+  const davetEt = () =>
+    tekSeferde(async () => {
+      const s = seyahatler.data ? siniflandir(seyahatler.data) : null;
+      const hedef = s?.aktif[0] ?? s?.yaklasan[0] ?? null;
+      if (!hedef) {
+        router.push('/(tabs)/yeni');
+        return;
+      }
+      const { data, error } = await supabase.from('trips').select(SEYAHAT_ALANLARI).eq('id', hedef.id).single();
+      if (error || !data) {
+        hataUyarisi();
+        return;
+      }
+      const seyahat = data as unknown as Seyahat;
+      if (await profilOnayiVerildiMi(session?.user.id)) await davetiPaylas(seyahat);
+      else setBekleyen(seyahat);
+    });
+  const onayla = () =>
+    tekSeferde(async () => {
+      const seyahat = bekleyen;
+      setBekleyen(null);
+      if (!seyahat) return;
+      await profilOnayiniYaz(session?.user.id);
+      await davetiPaylas(seyahat);
+    });
   return { davetEt, onayAcik: !!bekleyen, onayKapat: () => setBekleyen(null), onayla };
 }
 

@@ -162,8 +162,11 @@ export function kapakAdresiUygun(adres: string | null | undefined, depo: string)
   return adres.startsWith('https://upload.wikimedia.org/wikipedia/commons/') || (/^https:\/\//.test(kova) && adres.startsWith(kova));
 }
 
-/** Commons küçük resmi en çok bu genişlikte indirilir (çözülen görüntü wasm belleğine sığsın; kart kapağı ~600 px). */
-export const COMMONS_THUMB_EN_GENIS = 2560;
+/**
+ * Commons küçük resmi en çok bu genişlikte indirilir: kart kapağı görselde ~600 px; 1280 iki kat payla yeter ve çözülen
+ * görüntü wasm belleğinde küçük kalır.
+ */
+export const COMMONS_THUMB_EN_GENIS = 1280;
 const COMMONS_THUMB = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/[^/]+\/(?:(?:lossy|lossless)-)?(?:page\d+-)?(\d{2,5})px-[^/]+$/;
 
 /**
