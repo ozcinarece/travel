@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { AKIS_AMACLARI } from '@/features/icerik/amaclar';
-import { kapakAtfiOku, TRIPMATE } from '@/features/icerik/kapakAtfi';
+import { kapakAtfiOku, TRIPMATE, tripmateMi } from '@/features/icerik/kapakAtfi';
 import {
   BANNER_HEDEF_TURLERI,
   bannerAdresiGecerli,
@@ -17,6 +17,7 @@ import {
   RAF_TURLERI,
   rafIcerigi,
   seciliIdler,
+  tripmateDeposundaMi,
   V6_TURLERI,
   v6BosIcerik,
   type BannerUyarisi,
@@ -114,7 +115,7 @@ export function BolumSatiri({ bolum, indeks, secenekler, acik, onAcKapa, onGunce
       {/* Kaydedilmemiş görsel varken düzenleyici kapanınca da yazılanlar kalsın: gizlenir, sökülmez. */}
       {acik || kirli ? (
         <View style={acik ? null : s.gizli}>
-          <Duzenleyici bolum={bolum} secenekler={secenekler} onGuncelle={onGuncelle} onSil={onSil} onKirli={kirliDegis} />
+          <Duzenleyici bolum={bolum} secenekler={secenekler} kirli={kirli} onGuncelle={onGuncelle} onSil={onSil} onKirli={kirliDegis} />
         </View>
       ) : null}
     </View>
@@ -133,12 +134,14 @@ export function Anahtar({ acik, etiket, onDegis }: { acik: boolean; etiket: stri
 function Duzenleyici({
   bolum,
   secenekler,
+  kirli,
   onGuncelle,
   onSil,
   onKirli,
 }: {
   bolum: TaslakBolum;
   secenekler: IcerikSecenekleri;
+  kirli: boolean;
   onGuncelle: Props['onGuncelle'];
   onSil: () => void;
   onKirli: (kirli: boolean) => void;
@@ -169,7 +172,8 @@ function Duzenleyici({
               deger={bolum.tur as 'banner' | 'raf'}
               onDegis={(yeni) => {
                 if (yeni === bolum.tur) return setBekleyenTur(null);
-                if (icerikDoluMu(bolum) && bekleyenTur !== yeni) return setBekleyenTur(yeni);
+                // #439 KK-ek2: kaydedilmemiş görsel adresi de içerik sayılır.
+                if (icerikDoluMu(bolum, kirli) && bekleyenTur !== yeni) return setBekleyenTur(yeni);
                 setBekleyenTur(null);
                 onGuncelle({ tur: yeni, kaynak: 'elle', icerik: v6BosIcerik(yeni) });
               }}
@@ -201,9 +205,13 @@ function Duzenleyici({
         ) : null}
       </AlanSatiri>
       {bekleyenTur ? (
-        <Text accessibilityRole="alert" style={s.hata}>
-          {ty('anaSayfa.turDegisOnay')}
-        </Text>
+        <View style={s.onaySatiri}>
+          <Text accessibilityRole="alert" style={s.hata}>
+            {ty('anaSayfa.turDegisOnay')}
+          </Text>
+          {/* #439: onaydan vazgeçme (il önerilerindeki "Vazgeç" kalıbı). */}
+          <Hap kucuk baslik={ty('anaSayfa.vazgec')} onPress={() => setBekleyenTur(null)} />
+        </View>
       ) : null}
       {bolum.tur === 'raf' ? <RafAlanlari bolum={bolum} secenekler={secenekler} onGuncelle={onGuncelle} /> : null}
       {bolum.tur === 'banner' ? <BannerAlanlari key={bolum.id} bolum={bolum} secenekler={secenekler} onGuncelle={onGuncelle} onKirli={onKirli} /> : null}
@@ -326,11 +334,17 @@ function BannerAlanlari({
   const [lisans, setLisans] = useState(atif?.lisans ?? '');
   const [kaynak, setKaynak] = useState(atif?.kaynak_url ?? '');
   // #438 inceleme 5: hata hangi alana aitse kırmızı kenar orada.
-  const [gorselHata, setGorselHata] = useState<{ alan: 'adres' | 'yazar' | 'kaynak'; metin: string } | null>(null);
-  // #438 inceleme 2: yazılan görsel alanları kayıtlı olandan farklıysa "Görsel kaydedilmedi".
+  // #712 Ürün: `n` her hatada artar; aynı metin yeniden çıkınca alert yeniden kurulur, ekran okuyucu yine duyurur.
+  const [gorselHata, setGorselHataDurumu] = useState<{ alan: 'adres' | 'yazar' | 'kaynak'; metin: string; n: number } | null>(null);
+  const setGorselHata = (h: { alan: 'adres' | 'yazar' | 'kaynak'; metin: string } | null) => setGorselHataDurumu((e) => (h ? { ...h, n: (e?.n ?? 0) + 1 } : null));
+  // #439 KK3: Tripmate'e yüklenen görselde atıf otomatik "Tripmate" (#345 kendi fotoğraf kuralı); yazar, lisans, kaynak gizli.
+  const depoda = tripmateDeposundaMi(adres.trim());
+  // #438 inceleme 2: yazılan görsel alanları kayıtlı olandan farklıysa "Görsel kaydedilmedi". #439: depodaki görselin
+  // kayıtlı atfı "Tripmate" değilse de kirli (kaydet atfı düzeltir).
   const kirli =
     adres.trim() !== (i.kapak_url ?? '') ||
-    (!!adres.trim() && (yazar.trim() !== (atif?.yazar ?? '') || lisans.trim() !== (atif?.lisans ?? '') || kaynak.trim() !== (atif?.kaynak_url ?? '')));
+    (depoda && !(atif && tripmateMi(atif))) ||
+    (!!adres.trim() && !depoda && (yazar.trim() !== (atif?.yazar ?? '') || lisans.trim() !== (atif?.lisans ?? '') || kaynak.trim() !== (atif?.kaynak_url ?? '')));
   const kirliBildir = useEffectEvent((k: boolean) => onKirli(k));
   useEffect(() => kirliBildir(kirli), [kirli]);
   // #438 inceleme 2 (3. tur): tür rafa dönünce ya da banner alanları sökülünce yazılan görsel gider; "kaydedilmemiş" kalmasın.
@@ -350,14 +364,21 @@ function BannerAlanlari({
       return;
     }
     if (!bannerAdresiGecerli(a)) return setGorselHata({ alan: 'adres', metin: ty('anaSayfa.gorselAdresHata') });
+    if (depoda) {
+      setGorselHata(null);
+      yaz({ kapak_url: a, kapak_atif: { yazar: TRIPMATE } });
+      return;
+    }
+    // #439: "Tripmate" atfı yalnız kendi depomuzdaki görsele; Commons görselinde fotoğrafın yazarı yazılmalı.
     if (!yazar.trim()) return setGorselHata({ alan: 'yazar', metin: ty('anaSayfa.gorselAtifHata') });
+    if (yazar.trim() === TRIPMATE) return setGorselHata({ alan: 'yazar', metin: ty('anaSayfa.gorselAtifTripmateHata') });
     const k = kaynak.trim();
     if (k && !/^https:\/\//.test(k)) return setGorselHata({ alan: 'kaynak', metin: ty('anaSayfa.gorselKaynakHata') });
     setGorselHata(null);
     yaz({ kapak_url: a, kapak_atif: { yazar: yazar.trim(), ...(lisans.trim() ? { lisans: lisans.trim() } : {}), ...(k ? { kaynak_url: k } : {}) } });
   };
-  // #586 KK4: "Görsel yükle" dosyayı `icerik/anasayfa/`e yükler, adresi alana yazar; atıf boşsa kendi fotoğrafımız
-  // ("Tripmate"). Kayıt yine "Görseli kaydet" ile (kaydedilmeden "Görsel kaydedilmedi" uyarısı görünür).
+  // #586 KK4: "Görsel yükle" dosyayı `icerik/anasayfa/`e yükler, adresi alana yazar; atıf kendi fotoğrafımız ("Tripmate",
+  // #439 KK3). Kayıt yine "Görseli kaydet" ile (kaydedilmeden "Görsel kaydedilmedi" uyarısı görünür).
   const [yukleniyor, setYukleniyor] = useState(false);
   const gorselYukle = () =>
     dosyaSec(false, async ([dosya]) => {
@@ -366,7 +387,6 @@ function BannerAlanlari({
       setGorselHata(null);
       try {
         setAdres(await anaSayfaGorseliYukle(dosya));
-        if (!yazar.trim()) setYazar(TRIPMATE);
       } catch (e) {
         setGorselHata({ alan: 'adres', metin: ty(`sehir.fotoHata.${fotoHataAnahtari(e)}`) });
       } finally {
@@ -418,6 +438,12 @@ function BannerAlanlari({
         <MetinKutusu
           value={adres}
           onChangeText={(x) => {
+            // #439: depodaki görselden başka adrese geçince gizli atıf alanları ("Tripmate") taşınmaz.
+            if (depoda && !tripmateDeposundaMi(x.trim())) {
+              setYazar('');
+              setLisans('');
+              setKaynak('');
+            }
             setAdres(x);
             setGorselHata(null);
           }}
@@ -428,19 +454,23 @@ function BannerAlanlari({
           accessibilityLabel={ty('anaSayfa.alan.gorsel')}
         />
       </Alan>
-      <AlanSatiri>
-        <Alan etiket={ty('anaSayfa.alan.atifYazar')}>
-          <MetinKutusu value={yazar} onChangeText={setYazar} hatali={gorselHata?.alan === 'yazar'} maxLength={200} accessibilityLabel={ty('anaSayfa.alan.atifYazar')} />
-        </Alan>
-        <Alan etiket={ty('anaSayfa.alan.atifLisans')} genislik={150}>
-          <MetinKutusu value={lisans} onChangeText={setLisans} maxLength={60} placeholder="CC BY-SA 4.0" accessibilityLabel={ty('anaSayfa.alan.atifLisans')} />
-        </Alan>
-      </AlanSatiri>
-      <Alan etiket={ty('anaSayfa.alan.atifKaynak')}>
-        <MetinKutusu value={kaynak} onChangeText={setKaynak} hatali={gorselHata?.alan === 'kaynak'} maxLength={500} autoCapitalize="none" autoCorrect={false} placeholder="https://commons.wikimedia.org/wiki/File:…" accessibilityLabel={ty('anaSayfa.alan.atifKaynak')} />
-      </Alan>
+      {depoda ? null : (
+        <>
+          <AlanSatiri>
+            <Alan etiket={ty('anaSayfa.alan.atifYazar')}>
+              <MetinKutusu value={yazar} onChangeText={setYazar} hatali={gorselHata?.alan === 'yazar'} maxLength={200} accessibilityLabel={ty('anaSayfa.alan.atifYazar')} />
+            </Alan>
+            <Alan etiket={ty('anaSayfa.alan.atifLisans')} genislik={150}>
+              <MetinKutusu value={lisans} onChangeText={setLisans} maxLength={60} placeholder="CC BY-SA 4.0" accessibilityLabel={ty('anaSayfa.alan.atifLisans')} />
+            </Alan>
+          </AlanSatiri>
+          <Alan etiket={ty('anaSayfa.alan.atifKaynak')}>
+            <MetinKutusu value={kaynak} onChangeText={setKaynak} hatali={gorselHata?.alan === 'kaynak'} maxLength={500} autoCapitalize="none" autoCorrect={false} placeholder="https://commons.wikimedia.org/wiki/File:…" accessibilityLabel={ty('anaSayfa.alan.atifKaynak')} />
+          </Alan>
+        </>
+      )}
       {gorselHata ? (
-        <Text accessibilityRole="alert" style={s.hata}>
+        <Text key={gorselHata.n} accessibilityRole="alert" style={s.hata}>
           {gorselHata.metin}
         </Text>
       ) : null}
@@ -450,7 +480,8 @@ function BannerAlanlari({
         {/* #438 inceleme 3 (3. tur): Yayınla uyarısı bu düğmeyi gösteriyor; kaydedilmemiş görsel varken de görünür. */}
         {i.kapak_url || kirli ? <Hap kucuk baslik={ty('anaSayfa.gorselKaldir')} onPress={gorselKaldir} /> : null}
       </View>
-      <Text style={s.not}>{ty('anaSayfa.bannerNotu')}</Text>
+      {/* #712 Ürün (a): depodaki görselde aynı not satırı otomatik atfı söyler (yeni öğe yok). */}
+      <Text style={s.not}>{ty(depoda ? 'anaSayfa.bannerNotuDepo' : 'anaSayfa.bannerNotu')}</Text>
     </>
   );
 }
@@ -494,6 +525,7 @@ const s = StyleSheet.create({
   eskiEtiket: { fontFamily: yazi.kalin, fontSize: 11, color: yRenk.ikincil },
   hata: { fontFamily: yazi.yari, fontSize: 11.5, color: yRenk.hata },
   gorselEylem: { flexDirection: 'row', gap: 8 },
+  onaySatiri: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
   metinler: { flex: 1, minWidth: 0, gap: 2 },
   baslik: { fontFamily: yazi.ekstra, fontSize: 13, color: yRenk.metin },

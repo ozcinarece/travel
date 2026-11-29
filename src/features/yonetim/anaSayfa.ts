@@ -50,14 +50,31 @@ export function bannerIcerigi(eski: AnaSayfaBolumu['icerik'], degisen: Partial<P
  * listesi (`A-Z a-z 0-9 . _ ~ / : ( ) , -` ve `%XX`) dışındaki karakter (boşluk, sekme, `'`, `?`, `#` …), kodlanmış kontrol
  * karakteri ve yol hilesi reddedilir.
  */
+/** Commons görsellerinin öneki. */
+const COMMONS_ONEKI = 'https://upload.wikimedia.org/wikipedia/commons/';
+/** #439: Tripmate deposu (`icerik` kovası) öneki; doğrulama ve "yüklenen görsel mi" aynı sabiti kullanır. */
+const DEPO_ONEKI = 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/';
+
 export function bannerAdresiGecerli(adres: string): boolean {
   return (
     adres.length <= 500 &&
     /^(?:[A-Za-z0-9._~/:(),-]|%[0-9A-Fa-f]{2})+$/.test(adres) &&
     !/%(?:[01][0-9a-f]|7f)/i.test(adres) &&
-    /^https:\/\/(upload\.wikimedia\.org\/wikipedia\/commons\/|xwqeobelyeuzoxyuvauw\.supabase\.co\/storage\/v1\/object\/public\/icerik\/)/.test(adres) &&
+    (adres.startsWith(COMMONS_ONEKI) || adres.startsWith(DEPO_ONEKI)) &&
     !/(\.\.|%2e|%2f|%5c|%25|\\)/i.test(adres)
   );
+}
+
+/** #439: panelin "Görsel yükle"si (`anaSayfaGorseliYukle` → `anaSayfaGorselYolu`) yalnız bu öneke yazar. */
+const ANASAYFA_ONEKI = `${DEPO_ONEKI}anasayfa/`;
+
+/**
+ * #439 KK3: Tripmate'e yüklenen görsel mi (`icerik/anasayfa/`)? Öyleyse atıf #345'teki kendi fotoğraf kuralıyla
+ * otomatik "Tripmate" (`tripmateMi`: yazar Tripmate, kaynak yok); yazar, lisans ve kaynak alanları gizlenir. #712: kovanın
+ * öteki adresleri (`izinli`/`telifsiz` gezi ve yer fotoğrafları, `fotolar.ts`) Commons gibi; atıf elle yazılır.
+ */
+export function tripmateDeposundaMi(adres: string): boolean {
+  return bannerAdresiGecerli(adres) && adres.startsWith(ANASAYFA_ONEKI);
 }
 
 type Adli = { id: string; ad: string };
@@ -160,9 +177,10 @@ export function yeniBolum(bolumler: readonly { sira: number }[], baslik: string,
 }
 
 /** Tür değişince içerik silinecek mi (#438 inceleme 3: doluysa "yeniden bas" onayı). */
-export function icerikDoluMu(b: Pick<AnaSayfaBolumu, 'tur' | 'icerik'>): boolean {
+export function icerikDoluMu(b: Pick<AnaSayfaBolumu, 'tur' | 'icerik'>, kirli = false): boolean {
   const i = b.icerik;
-  if (b.tur === 'banner') return Object.keys(i).length > 0;
+  // #439 KK-ek2: yazılmış ama kaydedilmemiş görsel adresi de içerik sayılır (tür değişimi onay sorar).
+  if (b.tur === 'banner') return kirli || Object.keys(i).length > 0;
   if (b.tur === 'raf') return !!i.amac || !!i.sehir_id || (i.gezi_idler?.length ?? 0) > 0;
   return seciliIdler(b).length > 0;
 }
