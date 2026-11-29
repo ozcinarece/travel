@@ -5,7 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { Buton } from '@/components/ui/Buton';
 import { t } from '@/i18n';
-import { AYLAR, GUNLER_KISA, ayIzgarasi, ayKaydir, parcala, type Tarih } from '@/lib/takvim';
+import { AYLAR, GUNLER_KISA, ayIzgarasi, ayKaydir, okunurGun, parcala, type Tarih } from '@/lib/takvim';
 import { VARSAYILAN_TZ, yerelTarih } from '@/lib/zaman';
 import { bosluk, minDokunma, renk, yazi } from '@/theme';
 
@@ -26,6 +26,7 @@ type Props = {
  */
 export function TarihSecici({ acik, deger, onKapat, onSec, tz }: Props) {
   const bugun = yerelTarih(new Date(), tz || VARSAYILAN_TZ);
+  const buYil = parcala(bugun).yil;
   const baslangic = parcala(deger?.gidis ?? bugun);
   const [gorunen, setGorunen] = useState({ yil: baslangic.yil, ay: baslangic.ay });
   const [gidis, setGidis] = useState<Tarih | null>(deger?.gidis ?? null);
@@ -90,7 +91,8 @@ export function TarihSecici({ acik, deger, onKapat, onSec, tz }: Props) {
                 <Pressable
                   key={gun}
                   accessibilityRole="button"
-                  accessibilityLabel={gun}
+                  // #702 KK5: ekran okuyucu ISO tarih değil, sihirbazdaki biçimi okur ("14 Ocak Perşembe"; başka yıldaysa yıllı).
+                  accessibilityLabel={okunurGun(gun, buYil)}
                   accessibilityState={{ selected: gun === gidis || gun === donus }}
                   onPress={() => dokun(gun)}
                   style={[

@@ -65,9 +65,9 @@ export function yaklasanAltV14(sy: Pick<SeyahatOzet, 'start_date' | 'tz'>, an: D
 }
 
 /** KK5: "Kasım · 6 gün" (bu yıldan değilse "Kasım 2025 · 6 gün"); tarihsizde yalnız "Tarihi belli değil". */
-export function gecmisAltV14(sy: Pick<SeyahatOzet, 'start_date' | 'end_date'>, buYil?: number): string {
+export function gecmisAltV14(sy: Pick<SeyahatOzet, 'start_date' | 'end_date' | 'tz'>, buYil?: number): string {
   if (!sy.end_date) return t('seyahatler.tarihBelliDegil');
-  const parcalar = [ayAdi(sy.end_date, buYil)];
+  const parcalar = [ayAdi(sy.end_date, sy.tz, buYil)];
   if (sy.start_date) parcalar.push(t('seyahatlerim.gun', { n: gunFarki(sy.start_date, sy.end_date) + 1 }));
   return parcalar.join(' · ');
 }

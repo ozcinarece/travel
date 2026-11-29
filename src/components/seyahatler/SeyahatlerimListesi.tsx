@@ -107,7 +107,7 @@ export function yaklasanAlt(sy: SeyahatOzet, d: SeyahatDurumu | undefined): stri
 
 /** "Eylül · 2 gün · Ayşe ile" (iki kişi), "Haziran · 3 gün · 4 kişi" (üç ve üstü); yalnızsan kişi yok. */
 export function gecmisAlt(sy: SeyahatOzet, benimId: string | undefined): string {
-  const parcalar = [sy.end_date ? ayAdi(sy.end_date) : t('seyahatler.tarihBelliDegil')];
+  const parcalar = [sy.end_date ? ayAdi(sy.end_date, sy.tz) : t('seyahatler.tarihBelliDegil')];
   const gun = gunSayisi(sy);
   if (gun) parcalar.push(t('seyahatlerim.gun', { n: gun }));
   if (sy.members.length === 2) {

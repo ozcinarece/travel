@@ -1,5 +1,8 @@
-// Takvim yardımcıları: `YYYY-MM-DD` metinleri üzerinde, saat dilimsiz (UTC) gün aritmetiği.
+// Takvim yardımcıları: `YYYY-MM-DD` metinleri üzerinde, saat dilimsiz (UTC) gün aritmetiği. "Bu yıl" gereken yerde (`ayAdi`) dilim
+// verilir (`lib/zaman`, CLAUDE.md: seyahat zamanı `trips.tz`).
 // v1 yalnızca Türkçe; ay/gün adları burada (Intl'e bağımlı olmadan aynı sonuç her platformda).
+
+import { yerelTarih } from './zaman';
 
 export const AYLAR = [
   'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
@@ -54,6 +57,16 @@ export function ayKaydir(yil: number, ay: number, adim: number): { yil: number; 
   return { yil: d.getUTCFullYear(), ay: d.getUTCMonth() + 1 };
 }
 
+/**
+ * #648 KK1 · #670 KK5: gün hücresinin ekran okuyucu metni, "16 Ekim Cuma"; `buYil` verilip gün başka bir yıldaysa yıllı ("2 Ocak 2027
+ * Cumartesi"). #702 KK5: sihirbaz takvimi ve `TarihSecici` ortak.
+ */
+export function okunurGun(gun: Tarih, buYil?: number): string {
+  const p = parcala(gun);
+  const yil = buYil !== undefined && p.yil !== buYil ? ` ${p.yil}` : '';
+  return `${p.gun} ${AYLAR[p.ay - 1]}${yil} ${GUNLER[haftaGunu(gun)]}`;
+}
+
 /** "12 Eki, Pzt" — 3.2 tarih kutuları. */
 export function kisaTarih(t: Tarih): string {
   const { ay, gun } = parcala(t);
@@ -66,8 +79,11 @@ export function ayYil(t: Tarih): string {
   return `${AYLAR[ay - 1]} ${yil}`;
 }
 
-/** #405: "Eylül" — Seyahatlerim GEÇMİŞ satırı; bu yıldan değilse "Eylül 2025". */
-export function ayAdi(t: Tarih, buYil: number = new Date().getFullYear()): string {
+/**
+ * #405: "Eylül" — Seyahatlerim GEÇMİŞ satırı; bu yıldan değilse "Eylül 2025". #702 KK6: "bu yıl" cihaz saatinden değil, verilen
+ * dilimden (seyahatin `tz`'si; CLAUDE.md).
+ */
+export function ayAdi(t: Tarih, tz: string, buYil: number = parcala(yerelTarih(new Date(), tz)).yil): string {
   const { yil, ay } = parcala(t);
   return yil === buYil ? AYLAR[ay - 1] : `${AYLAR[ay - 1]} ${yil}`;
 }

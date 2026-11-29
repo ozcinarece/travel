@@ -196,7 +196,8 @@ describe('#670 KK3 ekleme düşerse plan kalır', () => {
 });
 
 describe('#670 KK4 tarih seçicide "bugün" seyahatin saatiyle', () => {
-  const gunRengi = (gun: string) => StyleSheet.flatten(within(screen.getByLabelText(gun)).getByText(String(Number(gun.slice(8)))).props.style).color;
+  // #702 KK5: hücre etiketi ISO değil, `gunEtiketi` biçiminde ("14 Ocak Perşembe").
+  const gunRengi = (gun: string) => StyleSheet.flatten(within(screen.getByLabelText(gunEtiketi(gun, false, 2027))).getByText(String(Number(gun.slice(8)))).props.style).color;
 
   it('dilim verilmezse İstanbul: UTC 23:30 → ertesi gün, 14 Ocak geçmiş gün', () => {
     simdi('2027-01-14T23:30:00Z');
