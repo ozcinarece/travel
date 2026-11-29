@@ -69,6 +69,16 @@ describe('#540', () => {
     expect(screen.queryByText('Bir seyahate arkadaşını davet edince burada görünür.')).toBeNull();
   });
 
+  it('#614 madde 12: misafir oturumda "Davet et" yuvarlağı yok, yalnız hesap cümlesi; hesaplıda yuvarlak var', () => {
+    mockOturum.hesapli = false;
+    const e = render(<ArkadaslarEkrani />);
+    expect(screen.getByText(MISAFIR)).toBeTruthy();
+    expect(screen.queryByTestId('arkadaslar-davet')).toBeNull();
+    mockOturum.hesapli = true;
+    e.rerender(<ArkadaslarEkrani />);
+    expect(screen.getByTestId('arkadaslar-davet')).toBeTruthy();
+  });
+
   it('KK1: hesaplı kullanıcı eski boş cümleyi görür', () => {
     render(<ArkadaslarEkrani />);
     expect(screen.queryByText(MISAFIR)).toBeNull();
@@ -82,12 +92,12 @@ describe('#540', () => {
     expect(kart.props.accessibilityHint).toBe('Geziyi açar');
   });
 
-  it('KK2: ♥ beğenilmemişken "Beğen", beğenilmişken "Beğeniyi geri al"', () => {
+  it('KK2 · #614 madde 5: ♥ etiketi kimin paylaşımı olduğunu söyler ("Ayşe\'nin paylaşımını beğen" / "… beğeniyi geri al")', () => {
     mockDurum.akis = [paylasim(), paylasim({ id: '22222222-2222-4222-8222-222222222222', begendim: true })];
     render(<ArkadaslarEkrani />);
-    expect(screen.getByTestId('arkadas-begen-11111111-1111-4111-8111-111111111111').props.accessibilityLabel).toBe('Beğen');
-    expect(screen.getByTestId('arkadas-begen-22222222-2222-4222-8222-222222222222').props.accessibilityLabel).toBe('Beğeniyi geri al');
-    expect(screen.getAllByRole('button', { name: 'Beğeniyi geri al' })).toHaveLength(1);
+    expect(screen.getByTestId('arkadas-begen-11111111-1111-4111-8111-111111111111').props.accessibilityLabel).toBe("Ayşe'nin paylaşımını beğen");
+    expect(screen.getByTestId('arkadas-begen-22222222-2222-4222-8222-222222222222').props.accessibilityLabel).toBe("Ayşe'nin paylaşımında beğeniyi geri al");
+    expect(screen.getAllByRole('button', { name: "Ayşe'nin paylaşımında beğeniyi geri al" })).toHaveLength(1);
     expect(screen.getByTestId('arkadas-begen-22222222-2222-4222-8222-222222222222').props.accessibilityState?.selected).toBeUndefined();
   });
 });

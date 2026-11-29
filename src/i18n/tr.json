@@ -135,6 +135,8 @@
     "kapattiMetin": "{ad} bu paylaşımı kapattı.",
     "begen": "Beğen",
     "begeniGeriAl": "Beğeniyi geri al",
+    "begenKisi": "{ad} paylaşımını beğen",
+    "begeniGeriAlKisi": "{ad} paylaşımında beğeniyi geri al",
     "kartEtiket": "{ad} {sehir} gezisini paylaştı, {zaman}. {ozet}",
     "kartIpucu": "Geziyi açar",
     "hata": "Arkadaşların yüklenemedi.",

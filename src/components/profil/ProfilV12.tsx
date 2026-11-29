@@ -15,6 +15,7 @@ import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { Avatar } from '@/components/ui/Avatar';
 import { Buton } from '@/components/ui/Buton';
+import { useArkadaslarim } from '@/features/arkadaslar/sorgular';
 import { useSehirler } from '@/features/icerik/sorgular';
 import { ilkAd } from '@/features/paylasim/baslik';
 import {
@@ -154,6 +155,10 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
   const [secimAcik, setSecimAcik] = useState(false);
   const [tumu, setTumu] = useState(false);
   const [paylasilan, setPaylasilan] = useState<ProfilGezisi | null>(null);
+  // #614 madde 11: misafire uygulama içi davet gidemez; profil sahibi misafirse "… ile gezi planla" yok. Bilgi ortak seyahat
+  // listesinden (`arkadaslarim`, "Kimlerle?" ile aynı süzgeç; çoğunlukla önbellekte). Liste yokken ya da düşerse düğme kalır.
+  const arkadaslar = useArkadaslarim(!o.kendi);
+  const planlaGorunur = !o.kendi && !arkadaslar.data?.some((a) => a.user_id === o.id && a.misafir);
 
   const ad = ilkAd(o.ad) ?? o.ad;
   const gidilen = o.gidilen ?? [];
@@ -166,7 +171,7 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
   const geziOlustur = (giris: GeziGirisi) => router.push({ pathname: '/(tabs)/yeni', params: geziOlusturParametreleri(sehirler.data, giris) });
   // Profil özeti önbelleğini `useProfilGuncelle` geçersiz kılar (Ayarlar'dan değişince de).
   const gizlilikSec = (g: HaritaGizliligi) => profilGuncelle.mutate({ map_visibility: g });
-  const altBosluk = o.kendi ? kendiAltBosluk(kenar.bottom) : 52 + 12 + Math.max(30, kenar.bottom) + 16;
+  const altBosluk = !planlaGorunur ? kendiAltBosluk(kenar.bottom) : 52 + 12 + Math.max(30, kenar.bottom) + 16;
 
   return (
     <View style={s.ekran}>
@@ -302,7 +307,7 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
         ) : null}
       </ScrollView>
 
-      {o.kendi ? null : (
+      {!planlaGorunur ? null : (
         <View style={[s.altSabit, { paddingBottom: Math.max(30, kenar.bottom) }]} pointerEvents="box-none">
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" pointerEvents="none">
             <Defs>

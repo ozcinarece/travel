@@ -29,6 +29,7 @@ import { hedefSeyahatler, useYereEkle, varsayilanHedef } from '@/features/icerik
 import { useGeriAlinabilirSil } from '@/features/mekanlar/geriAlinabilirSil';
 import { useMekanGuncelle, useMekanlar } from '@/features/mekanlar/sorgular';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
+import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { yolTarifiHedefi } from '@/lib/konum';
 import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
@@ -233,7 +234,8 @@ export default function GeziEkrani() {
 
   const yeniSeyahat = () => {
     setAlAcik(false);
-    router.navigate('/(tabs)/yeni');
+    // #614 madde 3: yeni gezi girişi temiz açılır (`n`).
+    router.navigate({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo() } });
   };
 
   /** Yazıdaki mekanın DB verisi (yazının yer satırı, yoksa aynı mekanın gezi durağı) — panelin yedeği, kart, listeye ekleme. */

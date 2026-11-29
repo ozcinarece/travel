@@ -69,12 +69,6 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota }: Props
   const sehir = eslesme.tam;
   const gorunenGeziler = useMemo(() => (yazili ? sehirGezileri(geziler, eslesme.sehirler) : geziSuz(geziler, suzgec)), [yazili, geziler, eslesme, suzgec]);
   const gorunenArkadaslar = useMemo(() => arkadasRotalari(arkadasListesi, yazili ? sorgu : '', sehir), [arkadasListesi, yazili, sorgu, sehir]);
-  // Arkadaşın yüz rengi kişiye göre sabit (aynı kişinin kartları aynı renkte; ana sayfa rafıyla aynı kural).
-  const kisiSirasi = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const p of arkadasListesi) if (!m.has(p.paylasan)) m.set(p.paylasan, m.size);
-    return m;
-  }, [arkadasListesi]);
 
   const kapakBul = (g: AkisGezisi): Kapak => {
     const s = sehirler.data?.find((x) => x.id === g.sehir_id);
@@ -118,7 +112,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota }: Props
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.raf}>
           {gorunenArkadaslar.map((p) => (
-            <ArkadasRotaKarti key={p.id} p={p} sira={kisiSirasi.get(p.paylasan) ?? 0} onSec={() => arkadasSec(p)} />
+            <ArkadasRotaKarti key={p.id} p={p} onSec={() => arkadasSec(p)} />
           ))}
         </ScrollView>
       </View>

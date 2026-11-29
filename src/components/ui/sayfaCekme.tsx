@@ -238,7 +238,20 @@ const YAY = { useNativeDriver: true, tension: 140, friction: 20 } as const;
  * parmağı izler; yeterince çekilince (ya da fırlatılınca) aşağı kayıp `onKapat` çağrılır, değilse yerine yaylanır. Modal'ın
  * kökü `GestureHandlerRootView` olmalı (Android'de Modal ayrı pencere).
  */
-export function CekilenSayfa({ onKapat, style, children, accessibilityViewIsModal }: { onKapat: () => void; style?: StyleProp<ViewStyle>; children: ReactNode; accessibilityViewIsModal?: boolean }) {
+export function CekilenSayfa({
+  onKapat,
+  style,
+  children,
+  accessibilityViewIsModal,
+  kilitli = false,
+}: {
+  onKapat: () => void;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+  accessibilityViewIsModal?: boolean;
+  /** #614 madde 7: kilitliyken (ör. gönderim sürerken) çekme jesti hiç başlamaz; sayfa kaymaz, geri yaylanmaz. */
+  kilitli?: boolean;
+}) {
   const [y] = useState(() => new Animated.Value(0));
   const yukseklik = useRef(0);
   // Üst bileşen kapatmazsa (ör. işlem sürerken) sayfa ekran dışında kalmasın: kısa süre sonra hâlâ kuruluysa yerine döner.
@@ -250,7 +263,7 @@ export function CekilenSayfa({ onKapat, style, children, accessibilityViewIsModa
     [],
   );
   const { govde, deger } = useIcerikCekme({
-    etkin: true,
+    etkin: !kilitli,
     onBasla: () => y.stopAnimation(),
     onCek: (dy) => y.setValue(dy),
     onBirak: (b) => {

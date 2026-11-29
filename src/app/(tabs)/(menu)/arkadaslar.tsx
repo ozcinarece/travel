@@ -30,8 +30,10 @@ import { profilOnayiniYaz, profilOnayiVerildiMi } from '@/features/davet/sorgula
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
 import { siniflandir } from '@/features/seyahatler/siniflandir';
 import { SEYAHAT_ALANLARI } from '@/features/seyahatler/alanlar';
+import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { ilkAd, paylasimOzeti } from '@/features/paylasim/baslik';
 import { t } from '@/i18n';
+import { ilgiEkli } from '@/lib/ek';
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
 import type { Seyahat } from '@/lib/tipler';
@@ -59,7 +61,8 @@ function useDavetEt() {
       const s = seyahatler.data ? siniflandir(seyahatler.data) : null;
       const hedef = s?.aktif[0] ?? s?.yaklasan[0] ?? null;
       if (!hedef) {
-        router.push('/(tabs)/yeni');
+        // #614 madde 3: her giriş "Nasıl bir gezi?"yi temiz açar (önceki şehir ya da süzgeç kalmaz).
+        router.push({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo() } });
         return;
       }
       const { data, error } = await supabase.from('trips').select(SEYAHAT_ALANLARI).eq('id', hedef.id).single();
@@ -121,14 +124,17 @@ export default function ArkadaslarEkrani() {
               {liste.map((k, i) => (
                 <KisiOgesi key={k.user_id} kisi={k} renk={kisiRengi(i)} />
               ))}
-              <Pressable accessibilityRole="button" accessibilityLabel={t('arkadaslar.davetEt')} onPress={() => void davet.davetEt()} style={s.kisi} testID="arkadaslar-davet">
-                <View style={s.davetDaire}>
-                  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={renk.ana} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                    <Path d="M12 6v12M6 12h12" />
-                  </Svg>
-                </View>
-                <Text style={s.davetYazi}>{t('arkadaslar.davetEt')}</Text>
-              </Pressable>
+              {/* #614 madde 12: misafir davet gönderemez; "Davet et" yuvarlağı yok, yalnız hesap cümlesi kalır. */}
+              {hesapli ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={t('arkadaslar.davetEt')} onPress={() => void davet.davetEt()} style={s.kisi} testID="arkadaslar-davet">
+                  <View style={s.davetDaire}>
+                    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={renk.ana} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                      <Path d="M12 6v12M6 12h12" />
+                    </Svg>
+                  </View>
+                  <Text style={s.davetYazi}>{t('arkadaslar.davetEt')}</Text>
+                </Pressable>
+              ) : null}
             </ScrollView>
             {/* #540 KK1: sunucu misafire akışı hiç döndürmez; boş cümle yerine hesap cümlesi. */}
             {!hesapli ? (
@@ -201,7 +207,8 @@ function PaylasimKarti({ p, ad, foto, renk: zemin, onBegen }: { p: ArkadasPaylas
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t(p.begendim ? 'arkadaslar.begeniGeriAl' : 'arkadaslar.begen')}
+          // #614 madde 5: etiket kimin paylaşımı olduğunu da söyler ("Ayşe'nin paylaşımını beğen").
+          accessibilityLabel={t(p.begendim ? 'arkadaslar.begeniGeriAlKisi' : 'arkadaslar.begenKisi', { ad: ilgiEkli(ad) ?? ad })}
           onPress={onBegen}
           hitSlop={7}
           style={s.kalp}
