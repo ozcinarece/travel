@@ -105,7 +105,7 @@ function AtifSatiri({ atif, stil }: { atif: Atif; stil?: StyleProp<ViewStyle> })
   const metin = s.satirMetin;
   // #681 inceleme 1: alt çizgi metin süsü değil kabın alt kenarı (Android `textDecorationColor`'ı yok saymaz, iki platform aynı).
   const icerik = (
-    <View style={[s.satirKap, dokunulur && s.satirCizgi]}>
+    <View style={[s.satirKap, dokunulur && s.satirCizgi]} testID="kapak-atif-satir-kap">
       <Text style={[metin, s.yazar]} numberOfLines={1} ellipsizeMode="tail">
         {tripmate ? t('kapak.atifTripmate') : t('kapak.atif', { yazar: atif.yazar })}
       </Text>

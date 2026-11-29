@@ -24,6 +24,7 @@ const MEKAN = { id: 'm1', place_id: 'p1', primary_type: 'museum', lat: 39.7, lng
 jest.mock('@/features/mekanlar/sorgular', () => ({
   useMekanlar: (id?: string) => ({ data: id ? [MEKAN] : undefined }),
   useMekanSil: () => ({ mutate: mockSil, mutateAsync: mockSil, isPending: false }),
+  useMekanlariYenile: () => jest.fn(),
   useMekanEkle: () => ({ mutateAsync: mockEkle }),
   useMekanGuncelle: () => ({ mutate: jest.fn() }),
 }));

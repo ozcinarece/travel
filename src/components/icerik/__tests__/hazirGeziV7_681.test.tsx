@@ -184,7 +184,7 @@ describe('#681 KK1: ilk "+" nereye ekledi', () => {
     await bekle();
     expect(mockEkle).toHaveBeenLastCalledWith(expect.objectContaining({ seyahatId: 't2', place_id: 'p1' }));
     expect(mockSil).toHaveBeenCalledWith(eskiId);
-    // İnceleme 4: silme kancası sayfanın yeni seyahatine bağlı; eski seyahatin listesi açıkça yenilenir.
+    // İnceleme 4: silme kancası sayfanın o anki seyahatine bağlı; eski seyahatin listesi ayrıca, açıkça yenilenir.
     expect(mockYenile).toHaveBeenCalledWith('t1');
     expect(mockListe.t1).toHaveLength(0);
     expect(mockListe.t2.map((m) => m.place_id)).toEqual(['p1']);
@@ -242,8 +242,9 @@ describe('#681 KK2: kapak atfı satırı', () => {
   it('kaynak yoksa ("Foto: Tripmate") dokunulmaz ve alt çizgi yok', () => {
     mockGezi = geziKur({ kapak_url: 'https://foto.test/k.jpg', kapak_atif: { yazar: 'Tripmate' } });
     render(<GeziEkrani />);
-    const yazi = within(screen.getByTestId('kapak-atif-satiri')).getByText(t('kapak.atifTripmate'));
-    expect(StyleSheet.flatten(yazi.parent?.parent?.props.style).borderBottomWidth).toBeUndefined();
+    const satir = screen.getByTestId('kapak-atif-satiri');
+    expect(within(satir).getByText(t('kapak.atifTripmate'))).toBeTruthy();
+    expect(StyleSheet.flatten(within(satir).getByTestId('kapak-atif-satir-kap').props.style).borderBottomWidth).toBeUndefined();
   });
 
   it('kapak fotoğrafı yoksa satır yok', () => {
@@ -262,7 +263,7 @@ describe('#681 KK2: kapak atfı satırı', () => {
     expect(screen.queryByTestId('kapak-atfi')).toBeNull();
     // İnceleme 1: alt çizgi kabın alt kenarı (#C3C9D6, iki platformda aynı); metin süsü yok.
     const yazi = within(satir).getByText('Foto: Ali Veli');
-    expect(StyleSheet.flatten(yazi.parent?.parent?.props.style)).toEqual(expect.objectContaining({ borderBottomWidth: 1, borderBottomColor: anaV5.inceKenar, paddingBottom: 2 }));
+    expect(StyleSheet.flatten(within(satir).getByTestId('kapak-atif-satir-kap').props.style)).toEqual(expect.objectContaining({ borderBottomWidth: 1, borderBottomColor: anaV5.inceKenar, paddingBottom: 2 }));
     expect(StyleSheet.flatten(yazi.props.style).textDecorationLine).toBeUndefined();
     fireEvent.press(satir);
     expect(screen.getByText(t('kapak.pencereBaslik'))).toBeTruthy();
