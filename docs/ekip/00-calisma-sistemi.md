@@ -18,8 +18,9 @@ Tripmate'i birkaç yapay zekâ ajanı birlikte geliştirir. Ece komut verir, bü
 | **Sosyallik denetçisi** | `sosyallik.md` | Her karar ve ekran arkadaşlarla gezmeye ve paylaşmaya yaklaştırıyor mu, ana amaçtan uzaklaşıyor muyuz diye bakar | Kapsam kararı vermez |
 | **AR-GE** | `arge.md` | Haftada bir 3 gelecek fikri üretir (yakın, orta, uçuk); sahne, fizibilite ve en küçük deneyle | Fikri Ece onaylamadan işe çevirmez |
 | **Rehber** (içerik editörü) | zamanlanmış görevin istemi | #299 iş listesinden gezi içeriği hazırlar, `İçerik:` PR'ı açar; Ürün onaylayınca birleştirir ve BO'ya **taslak** yükler | Yayınlamaz (yayını Ece yapar); uygulama kodu yazmaz |
+| **Sosyal medya uzmanı** | `sosyal-medya.md` | Sosyal medya planını yazar, günlük gönderileri (görsel + video + metin) hazırlar, influencer programını kurar; içerik Drive'da, plan Claude Docs'ta | Paylaşmaz, hesaba girmez, para harcamaz, kimseyle iletişime geçmez; içeriği repoya yazmaz |
 
-Bütün ajanlar aynı GitHub hesabını kullanır. Bu yüzden **her yorum ve issue rol etiketiyle başlar**: `**[Ürün]**`, `**[Geliştirici]**`, `**[UX]**`, `**[Sadelik]**`, `**[Büyüme]**`, `**[Maliyet-Güvenlik]**`, `**[Rehber]**`, `**[AI Denetçi]**`, `**[Sosyallik]**`, `**[AR-GE]**`. Ece kendi yorumlarını etiketsiz yazar; etiketsiz yorum Ece'nindir ve her şeyden önce gelir.
+Bütün ajanlar aynı GitHub hesabını kullanır. Bu yüzden **her yorum ve issue rol etiketiyle başlar**: `**[Ürün]**`, `**[Geliştirici]**`, `**[UX]**`, `**[Sadelik]**`, `**[Büyüme]**`, `**[Maliyet-Güvenlik]**`, `**[Rehber]**`, `**[Sosyal Medya]**`, `**[AI Denetçi]**`, `**[Sosyallik]**`, `**[AR-GE]**`. Ece kendi yorumlarını etiketsiz yazar; etiketsiz yorum Ece'nindir ve her şeyden önce gelir.
 
 ## 2. Masa: GitHub
 
