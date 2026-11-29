@@ -35,13 +35,15 @@ jest.mock('expo-router', () => ({
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    Harita: ({ pinler, onPinBas }: { pinler: { id: string; tur: string }[]; onPinBas: (id: string) => void }) => (
+    // #758: pinin türü, hap rozeti, numarası ve metni (`tur:rozet:etiket:metin`); sığdırma isteğinin nokta sayısı.
+    Harita: ({ pinler, onPinBas, sigdir }: { pinler: { id: string; tur: string; hapRozet?: string; etiket?: string; hapMetin?: string }[]; onPinBas: (id: string) => void; sigdir?: { noktalar: unknown[] } }) => (
       <View>
         {pinler.map((p) => (
           <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
-            <Text>{p.tur}</Text>
+            <Text>{`${p.tur}:${p.hapRozet ?? ''}:${p.etiket ?? ''}:${p.hapMetin ?? ''}`}</Text>
           </Pressable>
         ))}
+        {sigdir ? <Text testID="sigdir">{String(sigdir.noktalar.length)}</Text> : null}
       </View>
     ),
   };
@@ -239,6 +241,9 @@ const IL_LISTESI = [
   il(3, 'Çibörekçi', 'yemek', 'Odunpazarı', 1, 'Kırım Tatar çiböreği'),
 ];
 
+/** #758 KK6: çekmece başlığı "{il}'da öne çıkanlar"; çekmece yarı açık başlar. */
+const BASLIK = "Eskişehir'de öne çıkanlar";
+
 /** Çekmece ekran yüksekliği ölçülünce çizilir (HaritaEkrani `onLayout`); il listesi gelince (pin) ölçülür. */
 async function olc(pin: string) {
   await screen.findByTestId(pin);
@@ -250,7 +255,7 @@ describe('#401 KK6 Yer ekle il listesiyle', () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    expect(await screen.findByText("Eskişehir'de gezilecek yerler")).toBeTruthy();
+    expect(await screen.findByText(BASLIK)).toBeTruthy();
     expect(screen.queryByText(t('kesfet.filtre.turistik'))).toBeNull();
     expect(screen.queryByLabelText(t('kesfet.filtre.ac'))).toBeNull();
     // Hiçbir çizimde (şehirler ve il listesi gelirken de) Google şehir listesinin merkezi verilmez.
@@ -266,15 +271,17 @@ describe('#401 KK6 Yer ekle il listesiyle', () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    fireEvent.press(await screen.findByText("Eskişehir'de gezilecek yerler"));
+    await screen.findByText(BASLIK);
     expect(screen.getAllByRole('tab').map((s) => s.props.accessibilityLabel)).toEqual(['Hepsi', 'Doğa', 'Yemek', 'Tarih']);
-    const adlar = screen.getAllByText(/Odunpazarı Evleri|Sazova Parkı|Çibörekçi/).map((n) => n.props.children);
-    expect(adlar).toEqual(['Odunpazarı Evleri', 'Sazova Parkı', 'Çibörekçi']);
-    expect(screen.getByText('Doğa · Tepebaşı · 6 km')).toBeTruthy();
-    expect(screen.getByText('Cumbalı ahşap evlerin sokakları')).toBeTruthy();
+    // #758 KK6: satır "N · ad" ve "kategori · merkeze X km" (otel yok: seyahat merkezine kuş uçuşu); neden satırı yok.
+    const adlar = screen.getAllByText(/^\d+ · (Odunpazarı Evleri|Sazova Parkı|Çibörekçi)$/).map((n) => n.props.children);
+    expect(adlar).toEqual(['1 · Odunpazarı Evleri', '2 · Sazova Parkı', '3 · Çibörekçi']);
+    expect(screen.getByText('Doğa · merkeze 1 km')).toBeTruthy();
+    expect(screen.queryByText('Cumbalı ahşap evlerin sokakları')).toBeNull();
     expect(screen.getByText(t('ilOneri.yakindaki'))).toBeTruthy();
     fireEvent.press(screen.getByRole('tab', { name: 'Yemek' }));
-    expect(screen.queryByText('Sazova Parkı')).toBeNull();
+    expect(screen.queryByText('2 · Sazova Parkı')).toBeNull();
+    expect(screen.getByText('1 · Çibörekçi')).toBeTruthy();
     expect(screen.getByTestId('pin-o:ChIJ-il-3')).toBeTruthy();
     expect(screen.queryByTestId('pin-o:ChIJ-il-2')).toBeNull();
   });
@@ -283,7 +290,7 @@ describe('#401 KK6 Yer ekle il listesiyle', () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    fireEvent.press(await screen.findByText("Eskişehir'de gezilecek yerler"));
+    await screen.findByText(BASLIK);
     fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: 'Sazova Parkı' })));
     await waitFor(() => expect(mockOlaylar).toEqual([expect.objectContaining({ meta: expect.objectContaining({ place_id: 'ChIJ-il-2', kaynak: 'rehber' }) })]));
   });
@@ -292,7 +299,7 @@ describe('#401 KK6 Yer ekle il listesiyle', () => {
     let bitir: () => void = () => undefined;
     mockIlBekle = new Promise<void>((r) => (bitir = r));
     ciz();
-    await screen.findByText(t('kesfet.ekranBasligi'));
+    await screen.findByLabelText(t('kesfet.ara'));
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText(t('kesfet.filtre.turistik'))).toBeNull();
     expect(screen.queryByLabelText(t('kesfet.filtre.ac'))).toBeNull();
@@ -305,7 +312,7 @@ describe('#401 KK6 Yer ekle il listesiyle', () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    fireEvent.press(await screen.findByText("Eskişehir'de gezilecek yerler"));
+    await screen.findByText(BASLIK);
     expect(screen.queryByTestId('pin-o:ChIJ-google-1')).toBeNull();
     fireEvent.press(screen.getByText(t('ilOneri.yakindaki')));
     fireEvent.press(await screen.findByText('Kent Park'));
@@ -316,15 +323,53 @@ describe('#401 KK6 Yer ekle il listesiyle', () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    fireEvent.press(await screen.findByText("Eskişehir'de gezilecek yerler"));
-    expect(await screen.findByText('Sazova Parkı')).toBeTruthy();
+    await screen.findByText(BASLIK);
+    expect(await screen.findByText('2 · Sazova Parkı')).toBeTruthy();
     expect(mockFotoCagri.mock.calls.every((c) => c[0].length === 0)).toBe(true);
   });
 
   it('il listesi yoksa bugünkü ekran: hızlı çipler ve Google şehir listesi', async () => {
     ciz();
     expect(await screen.findByText(t('kesfet.filtre.turistik'))).toBeTruthy();
-    expect(screen.queryByText("Eskişehir'de gezilecek yerler")).toBeNull();
+    expect(screen.queryByText(BASLIK)).toBeNull();
     await waitFor(() => expect(mockYakinCagri.mock.calls.at(-1)?.[1]).not.toBeNull());
+  });
+});
+
+describe('#758 Parça 1 Yer ekle v18 (il listesi)', () => {
+  it('KK2: başlık hapı ve üst satır yok, arama yer tutucusu "{il}\'de yer ara ya da link yapıştır"', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    expect(screen.queryByText(t('kesfet.ekranBasligi'))).toBeNull();
+    expect(screen.queryByLabelText(t('seyahat.grup.baslik'))).toBeNull();
+    expect(screen.getByPlaceholderText("Eskişehir'de yer ara ya da link yapıştır")).toBeTruthy();
+  });
+
+  it('KK3–KK4: numaralı isimli haplar, listedeki yer tikli hap; bölge hapı haritayı o bölgeye sığdırır', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    (mockTablolar.places as unknown[]).push({ id: 'm2', trip_id: 't1', place_id: 'ChIJ-il-2', primary_type: 'park', lat: 39.772, lng: 30.52, default_minutes: 60, added_by: 'ben', created_at: '2026-10-02T00:00:00Z' });
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    expect(await screen.findByText('hap:numara:1:Odunpazarı Evleri')).toBeTruthy();
+    expect(screen.getByText('hap:numara:3:Çibörekçi')).toBeTruthy();
+    expect(screen.getByText('hap:tik::Sazova Parkı')).toBeTruthy();
+    expect(screen.queryByTestId('pin-o:ChIJ-il-2')).toBeNull();
+    // KK6: "Listende N ›" ve satırda "Eklendi".
+    expect(screen.getByText('Listende 2 ›')).toBeTruthy();
+    expect(screen.getByLabelText(t('ilOneri.listende', { ad: 'Sazova Parkı' }))).toBeTruthy();
+    // KK3: üç yer birbirine ≤ 8 km → tek grup, seyahat merkezine en yakın: "Merkez".
+    expect(screen.getByText('Tüm Eskişehir')).toBeTruthy();
+    expect(screen.queryByTestId('sigdir')).toBeNull();
+    fireEvent.press(screen.getByText('Merkez'));
+    expect(screen.getByTestId('sigdir').props.children).toBe('3');
+  });
+
+  it('KK7: pine dokununca yer seçilir (panel açılır)', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
+    expect(await screen.findByTestId('panel-cta')).toBeTruthy();
   });
 });

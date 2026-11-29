@@ -6,7 +6,7 @@ import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
 import { gunUstuMetin, renk, yazi } from '@/theme';
 
-import { etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALKA, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALKA, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -157,6 +157,7 @@ export function PinIcerigi({
    */
   glifAyri?: boolean;
 }) {
+  if (pin.tur === 'hap' || pin.tur === 'nokta' || pin.tur === 'kume') return <V18Pin pin={pin} />;
   if (pin.tur === 'aday') {
     const puan = puanMetni(pin.puan);
     return (
@@ -281,7 +282,72 @@ export function PinIcerigi({
   );
 }
 
+/**
+ * #758 KK4–KK5 (UX önerileri kanvası `YerEkle_v18_Acilis` · `YerEkle_v18_Secili`): Yer ekle v18 pinleri — görünümlü işaretçi
+ * (PNG yok; Android bitmap'i imza değişince yeniden alınır, `isaretciImzasi`). Hap: 30 pt beyaz, köşe 15, sol 5 / sağ 10, 13/800
+ * Lacivert ad, solda 20 pt rozet (lacivert daire + 11/800 beyaz numara · Mandalina daire + Lacivert tik); seçili lacivert
+ * dolgu, beyaz ad; otel: lacivert hap, 16 pt beyaz ev, "Otel" (sol 6, aralık 5). Nokta: 14 pt lacivert, 2 pt beyaz kenar.
+ * Küme: 34 pt lacivert balon, 3 pt %90 beyaz kenar, 13/800 beyaz sayı. Gölge pay içinde (bitmap sınırında kesilmesin).
+ */
+function V18Pin({ pin }: { pin: HaritaPini }) {
+  if (pin.tur === 'nokta') {
+    return (
+      <View style={s.v18Pay} collapsable={false}>
+        <View style={[s.v18Nokta, s.v18KucukGolge]} />
+      </View>
+    );
+  }
+  if (pin.tur === 'kume') {
+    return (
+      <View style={s.v18Pay} collapsable={false}>
+        <View style={[s.v18Kume, s.v18Golge]}>
+          <Text style={s.v18KumeMetin}>{pin.etiket ?? ''}</Text>
+        </View>
+      </View>
+    );
+  }
+  const ev = pin.hapRozet === 'ev';
+  const koyu = ev || !!pin.secili;
+  return (
+    <View style={s.v18HapPay} collapsable={false}>
+      <View style={[s.v18Hap, s.v18Golge, ev && s.v18OtelHap, koyu && { backgroundColor: renk.ana }]}>
+        {ev ? (
+          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+            <Path d="M4 11l8-6 8 6v9H4z" />
+            <Path d="M10 20v-5h4v5" />
+          </Svg>
+        ) : pin.hapRozet === 'tik' ? (
+          <View style={[s.v18Rozet, { backgroundColor: renk.vurgu }]}>
+            <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M5 12.5l4.5 4.5L19 7.5" />
+            </Svg>
+          </View>
+        ) : (
+          <View style={[s.v18Rozet, { backgroundColor: renk.ana }]}>
+            <Text style={s.v18RozetMetin}>{pin.etiket ?? ''}</Text>
+          </View>
+        )}
+        <Text style={[s.v18HapMetin, koyu && { color: renk.zemin }]} numberOfLines={1}>
+          {kisaAd(pin.hapMetin ?? '')}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  v18Pay: { padding: 3 },
+  v18HapPay: { padding: V18_HAP_PAY },
+  v18Hap: { height: V18_HAP_YUKSEKLIK, paddingLeft: 5, paddingRight: 10, borderRadius: V18_HAP_YUKSEKLIK / 2, backgroundColor: renk.zemin, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  v18OtelHap: { paddingLeft: 6, gap: 5 },
+  v18Golge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.22, shadowRadius: 3, elevation: 3 },
+  v18KucukGolge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 1.5, elevation: 2 },
+  v18Rozet: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  v18RozetMetin: { fontFamily: yazi.ekstra, fontSize: 11, color: renk.zemin },
+  v18HapMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.metin },
+  v18Nokta: { width: 14, height: 14, borderRadius: 7, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin },
+  v18Kume: { width: 34, height: 34, borderRadius: 17, backgroundColor: renk.ana, borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)', alignItems: 'center', justifyContent: 'center' },
+  v18KumeMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.zemin },
   sutun: { alignItems: 'center', width: 140 },
   daire: { borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   kare: { borderWidth: 3, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },

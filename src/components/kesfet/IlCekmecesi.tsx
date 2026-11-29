@@ -2,7 +2,9 @@
 // "{il}'de gezilecek yerler" (18/800); Turistik · Yemek · Kafe · ★ Rehberden çipleri yerine il listesinin altı çizili kategori
 // sekmeleri (sihirbaz ve Şehir rehberiyle aynı bileşen); gövde il listesinin ortak gövdesi (`IlYerListesi`), en altta kapalı
 // "Yakındaki diğer yerler · Sonuçlar: Google". Liste yoksa Keşfet'in bugünkü çekmecesi (`OneriCekmecesi`) kalır.
-import type { ComponentProps } from 'react';
+// #758 KK6 (UX önerileri kanvası `YerEkle_v18_Acilis`): başlık "{il}'da öne çıkanlar" (18/800), sağda "Listende N ›" hapı;
+// tutamak 40 × 5 #D5DAE5; altında il listesinin kategori sekmeleri; satırlar v18 (`YerEkleSatiri`).
+import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { SayfaHali } from '@/components/harita/AltSayfa';
@@ -13,10 +15,10 @@ import { SayfaKaydirmasi, useSayfaKaydirma } from '@/components/ui/sayfaCekme';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
-import { bosluk, renk, yazi } from '@/theme';
+import { bosluk, renk, yazi, yerEkleV18 } from '@/theme';
 
 /** Üst şerit: tutamak, başlık; katlı halde yalnız başlık (dokununca yarım hal), açıkken altında kategori sekmeleri. */
-export function IlCekmeceSeridi({ hal, onHal, baslik, kategoriler, sekme, onSekme }: { hal: SayfaHali; onHal: (h: SayfaHali) => void; baslik: string; kategoriler: readonly IlKategori[]; sekme: IlSekmesi; onSekme: (k: IlSekmesi) => void }) {
+export function IlCekmeceSeridi({ hal, onHal, baslik, kategoriler, sekme, onSekme, sag }: { hal: SayfaHali; onHal: (h: SayfaHali) => void; baslik: string; kategoriler: readonly IlKategori[]; sekme: IlSekmesi; onSekme: (k: IlSekmesi) => void; /** #758 KK6: başlığın sağında ("Listende N ›"). */ sag?: ReactNode }) {
   const katli = hal === 'katli';
   return (
     <View style={s.serit}>
@@ -28,6 +30,7 @@ export function IlCekmeceSeridi({ hal, onHal, baslik, kategoriler, sekme, onSekm
           {baslik}
         </Text>
         {katli ? <Ikon ad="yukari" boyut={18} renk={renk.metin} kalinlik={2.2} /> : null}
+        {sag}
       </Pressable>
       {katli ? null : <KategoriSekmeleri kategoriler={kategoriler} secili={sekme} onSec={onSekme} />}
     </View>
@@ -47,7 +50,7 @@ export function IlCekmeceGovdesi({ yukseklik, ...p }: { yukseklik: number } & Om
 const s = StyleSheet.create({
   serit: { paddingBottom: 0 },
   tutamakDokunma: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 30 },
-  tutamak: { width: 40, height: 5, borderRadius: 3, backgroundColor: renk.ayrac },
-  baslikSatir: { minHeight: 36, paddingHorizontal: bosluk.kenar, paddingBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tutamak: { width: 40, height: 5, borderRadius: 3, backgroundColor: yerEkleV18.tutamak },
+  baslikSatir: { minHeight: 36, paddingHorizontal: bosluk.kenar, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
   baslik: { flex: 1, minWidth: 0, fontFamily: yazi.ekstra, fontSize: 18, color: renk.metin },
 });

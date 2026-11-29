@@ -66,6 +66,11 @@ type Props = {
    */
   hata?: ReactNode;
   harita: HaritaProps;
+  /**
+   * #758 KK2 (UX önerileri kanvası `YerEkle_v18_Acilis`): üst satır (başlık hapı) yok, arama 48 pt tam yuvarlak (köşe 24),
+   * hafif gölge (0 2 8 %14). Altında `ustEk` (bölge hapları) 10 pt aralıkla.
+   */
+  v18?: boolean;
 };
 
 /** #55 §B7: yarı açık sayfa ekranın ~%45'i. */
@@ -81,7 +86,7 @@ export const HATA_KATMANI = 16;
  * #17 KK2: tam ekran harita kabuğu — 3.3 Otel, 3.4 Keşfet ve 3.5 bunu paylaşır.
  * Harita ekranın tamamını kaplar; üstte ve altta yüzen katmanlar dokunuşu yalnız kendi alanlarında yakalar.
  */
-export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag, ustEk, altNot, altSerbest, altPanel, onUstYukseklik, altMenuVar, panelTam, altBaslik, altSayfa, altSayfaGizli, ustKatman, hata, harita }: Props) {
+export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag, ustEk, altNot, altSerbest, altPanel, onUstYukseklik, altMenuVar, panelTam, altBaslik, altSayfa, altSayfaGizli, ustKatman, hata, harita, v18 }: Props) {
   const kenar = useSafeAreaInsets();
   const [ustY, setUstY] = useState(0);
   const [panelY, setPanelY] = useState(0);
@@ -131,13 +136,15 @@ export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag
           setUstY(h);
           onUstYukseklik?.(h);
         }}>
-        <View style={s.ustSatir} pointerEvents="box-none" onLayout={(e) => setBaslikAlt(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-          {altBaslik !== undefined ? <BuyukBaslik baslik={baslik} alt={altBaslik} onGeri={geri} /> : baslikHapi ? <BaslikHapi baslik={baslik} /> : <GeriHapi baslik={baslik} onPress={geri} />}
-          {sagUst}
-        </View>
+        {v18 ? null : (
+          <View style={s.ustSatir} pointerEvents="box-none" onLayout={(e) => setBaslikAlt(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+            {altBaslik !== undefined ? <BuyukBaslik baslik={baslik} alt={altBaslik} onGeri={geri} /> : baslikHapi ? <BaslikHapi baslik={baslik} /> : <GeriHapi baslik={baslik} onPress={geri} />}
+            {sagUst}
+          </View>
+        )}
         {arama ? (
-          <View style={s.aramaSatir} pointerEvents="box-none" onLayout={(e) => setAramaAlt(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-            <View style={[s.arama, s.golge, { flex: 1 }]}>{arama}</View>
+          <View style={[s.aramaSatir, v18 && { gap: 10 }]} pointerEvents="box-none" onLayout={(e) => setAramaAlt(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+            <View style={[s.arama, v18 ? s.aramaV18 : s.golge, { flex: 1 }]}>{arama}</View>
             {aramaSag}
           </View>
         ) : null}
@@ -314,6 +321,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  aramaV18: { borderRadius: 24, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 4, elevation: 3 },
   eylemSatir: { alignItems: 'center' },
   eylemHap: { height: 34, minHeight: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: renk.metin, justifyContent: 'center' },
   eylemMetin: { fontFamily: yazi.kalin, fontSize: 12, color: renk.zemin },
