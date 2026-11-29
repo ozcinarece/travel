@@ -1018,6 +1018,54 @@ begin
   delete from public.members where user_id = auth.uid();
   assert (select count(*) from public.trips) = 0, 'ayrılan seyahati görmez';
 end $$;
+-- #667 KK2: davetiye kartı. Kartın gün sayılarını yalnız üye yazar (biçim denetimli); özet `kart`, gün başına `etkin` ve
+-- `dakika`, şehrin editör kapağını (adla eşleşen yayınlı şehir) döner. Tablo istemciye kapalı; görsel kovası özel.
+reset role;
+insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif)
+values ('66766766-0000-4000-8000-000000000001', 'İzmir', 'izmir-667', 38.42, 27.14, true, 'https://upload.wikimedia.org/izmir.jpg', '{"yazar": "Y", "lisans": "CC BY-SA 4.0"}');
+select set_config('test.davet_trip', (select id::text from public.trips where city_place_id = 'ChIJ-izmir'), false);
+set role anon;
+select pg_temp.as_user(null);
+do $$
+declare o jsonb := public.davet_ozeti(current_setting('test.davet_token'));
+begin
+  assert o -> 'kart' = 'null'::jsonb, 'kart yazılmadan null';
+  assert (o ->> 'kapak_url') = 'https://upload.wikimedia.org/izmir.jpg' and (o -> 'kapak_atif' ->> 'yazar') = 'Y', 'şehrin kapağı ve atfı: ' || o::text;
+  assert (o -> 'gunler' -> 0 ->> 'etkin') = '0' and (o -> 'gunler' -> 0 ->> 'dakika') = '0', 'gün yedeği: etkin ve dakika';
+  assert o -> 'lat' is null and o -> 'lng' is null, 'özet konum taşımaz';
+end $$;
+select pg_temp.hata_bekle($$select public.davetiye_karti_yaz(current_setting('test.davet_trip')::uuid, '[]')$$, '42501');
+select pg_temp.hata_bekle($$select * from public.davetiye_kartlari$$, '42501');
+set role authenticated;
+-- Üye olmayan (ayrılan) yazamaz; tabloyu kimse doğrudan okuyamaz.
+select pg_temp.as_user(:WG);
+select pg_temp.hata_bekle($$select public.davetiye_karti_yaz(current_setting('test.davet_trip')::uuid, '[]')$$, '42501');
+select pg_temp.hata_bekle($$select * from public.davetiye_kartlari$$, '42501');
+select pg_temp.as_user(:DV);
+select pg_temp.hata_bekle($$select * from public.davetiye_kartlari$$, '42501');
+select pg_temp.hata_bekle($$select public.davetiye_karti_yaz(current_setting('test.davet_trip')::uuid, '{"index": 1}')$$, '22023');
+select pg_temp.hata_bekle($$select public.davetiye_karti_yaz(current_setting('test.davet_trip')::uuid, '[{"index": 1, "durak": 2, "saat": 3, "oran": 1.5, "hepsi_atlandi": false}]')$$, '22023');
+select pg_temp.hata_bekle($$select public.davetiye_karti_yaz(current_setting('test.davet_trip')::uuid, '[{"index": 1, "durak": 2, "saat": 3, "oran": 0.4}]')$$, '22023');
+select pg_temp.hata_bekle($$select public.davetiye_karti_yaz(current_setting('test.davet_trip')::uuid, '[{"index": 0, "durak": 2, "saat": 3, "oran": 0.4, "hepsi_atlandi": false}]')$$, '22023');
+select pg_temp.hata_bekle($$select public.davetiye_karti_yaz(current_setting('test.davet_trip')::uuid, '[{"index": 1, "durak": 2, "saat": 3, "oran": 0.4, "hepsi_atlandi": false}, {"index": 1, "durak": 1, "saat": 1, "oran": 0.1, "hepsi_atlandi": false}]')$$, '22023');
+select public.davetiye_karti_yaz(current_setting('test.davet_trip')::uuid,
+  '[{"index": 2, "durak": 0, "saat": 0, "oran": 0, "hepsi_atlandi": false}, {"index": 1, "durak": 4, "saat": 5.2, "oran": 0.62549, "hepsi_atlandi": false, "ad": "Kordon"}]');
+set role anon;
+select pg_temp.as_user(null);
+do $$
+declare k jsonb := public.davet_ozeti(current_setting('test.davet_token')) -> 'kart';
+begin
+  assert jsonb_array_length(k) = 2 and (k -> 0 ->> 'index') = '1', 'kart gün sırasıyla: ' || k::text;
+  assert (k -> 0 ->> 'saat')::numeric = 5 and (k -> 0 ->> 'oran')::numeric = 0.625 and (k -> 0 ->> 'durak') = '4', 'sayılar yuvarlanır';
+  assert not (k -> 0 ? 'ad'), 'bilinmeyen alan (ad) saklanmaz';
+end $$;
+reset role;
+do $$
+begin
+  assert (select public from storage.buckets where id = 'davetiye') = false, 'görsel kovası özel';
+  assert not exists (select 1 from pg_policies where schemaname = 'storage' and coalesce(qual, '') || coalesce(with_check, '') like '%davetiye%'),
+    'kovada istemci politikası yok';
+end $$;
 -- KK8: link yenilenince eski token geçersiz — özet null, katılım P0002.
 select pg_temp.as_user(:DV);
 select set_config('test.eski_token', current_setting('test.davet_token'), false);

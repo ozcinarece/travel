@@ -24,9 +24,13 @@ export const DAVET_OZETI = {
   inviter_photo: null,
   uye: false,
   gunler: [
-    { index: 1, date: '2026-12-12', durak: 2 },
-    { index: 2, date: '2026-12-13', durak: 1 },
+    { index: 1, date: '2026-12-12', durak: 2, etkin: 2, dakika: 150 },
+    { index: 2, date: '2026-12-13', durak: 1, etkin: 1, dakika: 60 },
   ],
+  // #667 KK2: uygulamanın yazdığı kart (1. gün tempo hesabıyla 3 sa); 2. gün kartta yok → süre toplamı yedeği (1 sa).
+  kart: [{ index: 1, durak: 2, saat: 3, oran: 0.375, hepsi_atlandi: false }],
+  kapak_url: null,
+  kapak_atif: null,
 };
 
 export const PAYLASIM_OZETI = {

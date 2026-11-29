@@ -270,21 +270,13 @@
     "onizlemeHata": "Seyahatler yüklenemedi; bağlantını kontrol edip tekrar dene."
   },
   "davet": {
+    "tarihsiz": "Tarih belli değil",
     "alan": {
       "yer": "Linki buraya yapıştır",
       "git": "Katıl",
       "hata": "Bu link tanınmadı. Biçim: …/r/xxxxxxxx"
     },
     "biri": "Bir arkadaşın",
-    "davetEden": "{ad} davet ediyor",
-    "baslik": "{ad} seni {seyahatEk} davet etti",
-    "ozet": "{tarih} · {gun} gün · {mekan} mekan · {kisi} kişi",
-    "tarihsiz": "Tarih belli değil",
-    "planBaslik": "PLAN",
-    "gunSatiri": "{gun}. gün",
-    "gunDurak": "{n} durak",
-    "gunBos": "henüz durak yok",
-    "gunYok": "Günler henüz planlanmadı",
     "planNot": "Mekan adları ve saatler katılınca açılır.",
     "katilGoogle": "Google ile katıl",
     "katilApple": "Apple ile katıl",
@@ -300,6 +292,11 @@
     "depolamaYok": "Bu tarayıcının ayarları girişe izin vermiyor. Linki başka bir tarayıcıda aç.",
     "gomuluTarayici": "Instagram ya da Facebook gibi bir uygulamanın içinden giriş yapılamıyor. Linki uygulamanın menüsünden tarayıcıda aç ya da sohbetteki linke basılı tutup kopyala, Chrome veya Safari'ye yapıştır.",
     "webNot": "Uygulaman yoksa da sorun yok: burada katıl; sonra indirirsen aynı hesapla doğrudan seyahate düşersin.",
+    "og": {
+      "baslik": "Tripmate · Seyahat planına davet",
+      "aciklama": "Planı gör, tek dokunuşla katıl.",
+      "gorsel": "Davetiye kartı: gezi adı, tarih ve gün çubukları"
+    },
     "webAcilis": {
       "baslik": "Davetin açılıyor",
       "metin": "Arkadaşının gezi planı birazdan burada.",

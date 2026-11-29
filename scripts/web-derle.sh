@@ -19,6 +19,8 @@ node scripts/web-davet-girisi.mjs "$cikti" "$davet"
 node scripts/web-davet-acilis.mjs "$cikti"
 # #643 KK1: davet ve paylaşım sayfalarında özet RPC'si sayfa JS'i gelmeden, HTML'deki satır içi betikle başlar.
 node scripts/web-davet-ozet.mjs "$cikti"
+# #667 KK2 (#231): davet sayfasına önizleme (Open Graph) etiketleri; token'a özel görsel `_worker.js` ile (yalnız /r/{token}).
+node scripts/web-davet-og.mjs "$cikti"
 # Dinamik rotalar: "[x]" sayfaları köşeli parantezsiz kopyalanır, Pages yeniden yazar (istemci rotayı adres çubuğundan çözer).
 node scripts/web-yonlendirmeler.js "$cikti"
 rm -rf "$davet"

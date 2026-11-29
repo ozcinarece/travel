@@ -65,8 +65,11 @@ test.describe('davet /r/{token}', () => {
     expect(davetGirisi).not.toBe(uygulamaGirisi);
 
     await page.goto(`/r/${DAVET_TOKENI}`);
-    await expect(page.getByText(/^Deneme seni Test · davet-550.* davet etti$/)).toBeVisible();
-    await expect(page.getByText(tr.davet.planBaslik)).toBeVisible();
+    // #667 KK2: özet, uygulamadaki "Planın hazır" davetiye kartıyla aynı.
+    await expect(page.getByTestId('davetiye-karti')).toBeVisible();
+    await expect(page.getByText("Deneme seni Eskişehir'e çağırıyor")).toBeVisible();
+    await expect(page.getByText('2 durak · 3 sa')).toBeVisible();
+    await expect(page.getByText('1 durak · 1 sa')).toBeVisible();
     await expect(page.getByText(tr.davet.katilGoogle)).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
     // #549 açılış katmanı kalkar.
@@ -215,7 +218,7 @@ test.describe('erken özet (#643)', () => {
     await expect.poll(() => ozetCagrilari(cagrilar, 'davet_ozeti').length).toBe(1);
     expect(ozetCagrilari(cagrilar, 'davet_ozeti')[0]).toMatchObject({ govde: { token: DAVET_TOKENI }, yetki: 'Bearer ornek' });
     paket.birak();
-    await expect(page.getByText(/^Deneme seni Test · davet-550.* davet etti$/)).toBeVisible();
+    await expect(page.getByText("Deneme seni Eskişehir'e çağırıyor")).toBeVisible();
     await expect(page.getByText(tr.davet.katilGoogle)).toBeVisible();
     expect(ozetCagrilari(cagrilar, 'davet_ozeti')).toHaveLength(1);
   });

@@ -22,7 +22,10 @@ jest.mock('@/features/arkadaslar/sorgular', () => ({
   useOdaktaTazele: () => undefined,
 }));
 jest.mock('@/features/seyahatler/sorgular', () => ({ useSeyahatler: () => ({ data: [] }) }));
-jest.mock('@/features/davet/paylas', () => ({ davetiPaylas: jest.fn() }));
+jest.mock('@/features/davet/paylas', () => ({
+  davetiPaylas: jest.fn(),
+  useTekSeferde: jest.requireActual<typeof import('@/features/davet/paylas')>('@/features/davet/paylas').useTekSeferde,
+}));
 jest.mock('@/features/davet/sorgular', () => ({ profilOnayiVerildiMi: async () => true, profilOnayiniYaz: async () => undefined }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 

@@ -32,7 +32,10 @@ jest.mock('@/features/arkadaslar/sorgular', () => ({
 }));
 jest.mock('@/features/seyahatler/sorgular', () => ({ useSeyahatler: () => ({ data: mockDurum.seyahatler }) }));
 const mockPaylas = jest.fn(async (..._a: unknown[]) => 'paylasildi');
-jest.mock('@/features/davet/paylas', () => ({ davetiPaylas: (...a: unknown[]) => mockPaylas(...a) }));
+jest.mock('@/features/davet/paylas', () => ({
+  davetiPaylas: (...a: unknown[]) => mockPaylas(...a),
+  useTekSeferde: jest.requireActual<typeof import('@/features/davet/paylas')>('@/features/davet/paylas').useTekSeferde,
+}));
 jest.mock('@/features/davet/sorgular', () => ({ profilOnayiVerildiMi: async () => true, profilOnayiniYaz: async () => undefined }));
 const mockSeyahatSatiri = { id: 'T1', name: null, city_label: 'Bursa', invite_token: 'abcd1234' };
 jest.mock('@/lib/supabase', () => ({
@@ -166,6 +169,21 @@ describe('#407 Arkadaşlar', () => {
     await act(async () => fireEvent.press(screen.getAllByRole('button', { name: 'Davet et' }).at(-1)!));
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockPaylas).toHaveBeenCalledWith(mockSeyahatSatiri);
+  });
+
+  it('#667 KK2: paylaşım sürerken ikinci "Davet et" dokunuşu ikinci paylaşım sayfası açmaz', async () => {
+    const bugun = yerelTarih(new Date(), 'Europe/Istanbul');
+    mockDurum.seyahatler = [{ id: 'T1', name: null, city_label: 'Bursa', start_date: bugun, end_date: bugun, tz: 'Europe/Istanbul' }];
+    let bitir: (s: string) => void = () => undefined;
+    mockPaylas.mockImplementationOnce(() => new Promise<string>((coz) => (bitir = coz)));
+    render(<ArkadaslarEkrani />);
+    const dugme = screen.getAllByRole('button', { name: 'Davet et' }).at(-1)!;
+    await act(async () => fireEvent.press(dugme));
+    await act(async () => fireEvent.press(dugme));
+    expect(mockPaylas).toHaveBeenCalledTimes(1);
+    await act(async () => bitir('paylasildi'));
+    await act(async () => fireEvent.press(dugme));
+    expect(mockPaylas).toHaveBeenCalledTimes(2);
   });
 
   it('#611: İstanbul 00:30 iken (UTC 21:30, UTC tarihi bir gün geride) bugünkü seyahatin daveti paylaşılır', async () => {
