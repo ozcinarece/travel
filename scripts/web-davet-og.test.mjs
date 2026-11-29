@@ -25,7 +25,8 @@ test('token yalnız /r/{token} yolundan ve davet token biçiminde', () => {
   for (const yol of ['/r/_token', '/r/g/Pq1Rs2Tu3Vw4Xy5Za6Bc7De8', '/r/', '/r/a', '/r/%E0%A4%A', '/r/a%22b%3Cc', '/r/' + 'a'.repeat(65), '/giris']) {
     assert.equal(davetTokeni(yol), null, yol);
   }
-  assert.deepEqual(YOLLAR, { version: 1, include: ['/r/*'], exclude: ['/r/g/*'] });
+  // #432 KK4: paylaşım (/r/g/*) da worker'dan geçer (web-paylasim-og.test.mjs).
+  assert.deepEqual(YOLLAR, { version: 1, include: ['/r/*'], exclude: [] });
 });
 
 test('token etiketleri: görsel Edge Function\'dan, 1200×630; adres kaçışlı', () => {
@@ -37,8 +38,10 @@ test('token etiketleri: görsel Edge Function\'dan, 1200×630; adres kaçışlı
   assert.doesNotMatch(tokenEtiketleri('a_b-c1', 'https://x"><script>', AYAR), /"><script>/);
 });
 
+const PAYLASIM = { sabit: '<meta id="tripmate-og">', marka: 'Tripmate', rpc: 'https://ornek.supabase.co/rest/v1/rpc/paylasim_onizleme', anahtar: 'anon', depo: 'https://ornek.supabase.co', zamanAsimi: 100, metin: {} };
+
 async function worker() {
-  const kod = workerKodu(AYAR);
+  const kod = workerKodu(AYAR, PAYLASIM);
   return (await import('data:text/javascript,' + encodeURIComponent(kod))).default;
 }
 
@@ -71,7 +74,7 @@ test('worker: /r/{token} sayfasına görsel etiketi ekler; dış istek yok', asy
     assert.deepEqual(assets.istekler, ['/r/_token']);
     // Diğer yollar ve bozuk token: statik sunucuya olduğu gibi.
     assert.doesNotMatch(await (await w.fetch(new Request('https://gezi-web.pages.dev/r/_token'), { ASSETS: assets })).text(), /og:image/);
-    for (const yol of ['/r/g/Pq1Rs2Tu3Vw4Xy5Za6Bc7De8', '/r/a/b', '/giris', '/assets/x.js', '/.well-known/assetlinks.json']) {
+    for (const yol of ['/r/a/b', '/r/g/a/b', '/giris', '/assets/x.js', '/.well-known/assetlinks.json']) {
       assert.equal(await (await w.fetch(new Request('https://gezi-web.pages.dev' + yol), { ASSETS: assets })).text(), 'statik ' + yol);
     }
     // Biçim dışı token: _redirects'in yaptığı gibi davet sayfası (etiketsiz), 404 değil.

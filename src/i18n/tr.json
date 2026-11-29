@@ -263,7 +263,7 @@
     "sahipYok": "Sahibi olduğun seyahat yok.",
     "devir": "Sahipliği {ad} alır",
     "silinir": "Silinir (başka üye yok)",
-    "uyeNot": "Üyesi olduğun diğer planlardan çıkarsın; eklediğin mekanlar ve notlar planlarda kalır.",
+    "uyeNot": "Üyesi olduğun diğer planlardan çıkarsın; eklediğin mekanlar, notlar, mesajlar ve harcamalar planlarda kalır. Paylaştığın linkler kapanır.",
     "onayBaslik": "Hesabın silinsin mi?",
     "onayMetin": "Bu işlem geri alınamaz.",
     "onayla": "Sil",
@@ -1713,7 +1713,12 @@
     "gecersizMetin": "Link eksik ya da hatalı olabilir.",
     "hazirGeziler": "Hazır gezilere bak",
     "agBaslik": "Bağlanamadık",
-    "agMetin": "Gezinin bilgileri yüklenemedi. Bağlantın düzelince tekrar dene."
+    "agMetin": "Gezinin bilgileri yüklenemedi. Bağlantın düzelince tekrar dene.",
+    "og": {
+      "baslik": "Tripmate · Paylaşılan gezi",
+      "aciklama": "Günleri ve durakları gör, beğenirsen kendi seyahatine al.",
+      "gorsel": "{sehir} kapak fotoğrafı"
+    }
   },
   "geziKur": {
     "baslik": "Nasıl bir gezi?",

@@ -1,13 +1,14 @@
 // gezi-rota — #192: önerilen gezinin bir günü için GERÇEK yol (Routes API computeRoutes WALK, ara noktalı tek istek). İstek:
 // { gezi_gun_id }. Günün ardışık durakları arasındaki bacakların hepsi önbellekte (gezi_rota_onbellek, ≤ 30 gün) varsa Google'a
-// gidilmez; biri bile eksik ya da eskiyse gün tek istekte yeniden hesaplanır ve yazılır (service_role). Yürüyüşü 40 dk'yı aşan
-// bacak ayrıca DRIVE ile alınır (mevcut bacak modu kuralı; route-legs ile aynı eşik). Yayınlı gezide herkes (anon dahil)
+// gidilmez; biri bile eksik ya da eskiyse gün tek istekte yeniden hesaplanır ve yazılır (service_role). #311 KK2: varış durağının
+// `gelis`'i doluysa bacak modu odur ("arac" → DRIVE, "yuru" → WALK); boşsa yürüyüşü 40 dk'yı aşan bacak DRIVE (mevcut bacak
+// modu kuralı; route-legs ile aynı eşik). DRIVE bacağı ayrıca araç rotasıyla alınır. Yayınlı gezide herkes (anon dahil)
 // çağırabilir; yayınlanmamış gezide (BO önizleme) yalnız admin. Cevap yalnız çağırana döner.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { GoogleHatasi } from '../_shared/google.ts';
 import { govde, hata, json, onKontrol } from '../_shared/http.ts';
-import { geziRotaCiftleri, type GeziDuraklari } from '../_shared/geziRotaCiftleri.ts';
+import { gelisleCelisir, geziBacakModu, geziRotaCiftleri, type GeziDuraklari } from '../_shared/geziRotaCiftleri.ts';
 import { gunRotasi, rotaBacagi, type Nokta } from '../_shared/routes.ts';
 import { sayacli } from '../_shared/sayac.ts';
 
@@ -29,8 +30,6 @@ type Satir = {
 };
 
 const ONBELLEK_GUN = 30;
-/** PRD §5.1 (#33): bu süreyi aşan yürüyüş bacağı araçla alınır (route-legs ile aynı). */
-const TAKSI_ESIGI_SN = 40 * 60;
 const SUTUNLAR = 'gezi_gun_id, kimden_durak_id, kime_durak_id, mod, polyline, saniye, metre, arac_saniye, arac_metre, arac_polyline, fetched_at';
 
 Deno.serve(sayacli('gezi-rota', async (istek) => {
@@ -43,10 +42,11 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
   const url = Deno.env.get('SUPABASE_URL')!;
   const servis = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-  // Gün + duraklar (sıralı) ve yetki: yayınlı gezi herkese, taslak yalnız admine.
+  // Gün + duraklar (sıralı) ve yetki: yayınlı gezi herkese, taslak yalnız admine. #311: duraklar `*` ile — `gelis` sütunu
+  // migration'dan önce yoksa sorgu düşmez, gelis undefined → 40 dk kuralı.
   const { data: gun, error: gunHata } = await servis
     .from('gezi_gunleri')
-    .select('id, gezi_id, gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey(id, sira, lat, lng)')
+    .select('id, gezi_id, gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey(*)')
     .eq('id', gunId)
     .maybeSingle();
   if (gunHata) return hata('sunucu hatası', 500);
@@ -71,14 +71,17 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
   const guncel = new Set(ciftler.map((c) => anahtar(c.a.id, c.b.id)));
   const onceki = (eski ?? []) as Satir[];
   const taze = onceki.filter((s) => Date.parse(s.fetched_at) >= sinir);
-  const bilinen = new Map(taze.map((s) => [anahtar(s.kimden_durak_id, s.kime_durak_id), s]));
+  // #311: satırın modu durağın `gelis`'iyle çelişiyorsa (gelis sonradan yazıldı) o satır yok sayılır, gün yeniden hesaplanır.
+  const gelisi = new Map(ciftler.map((c) => [anahtar(c.a.id, c.b.id), c.b.gelis]));
+  const uyumlu = taze.filter((s) => !gelisleCelisir(gelisi.get(anahtar(s.kimden_durak_id, s.kime_durak_id)), s.mod));
+  const bilinen = new Map(uyumlu.map((s) => [anahtar(s.kimden_durak_id, s.kime_durak_id), s]));
   const hazir = ciftler.map((c) => bilinen.get(anahtar(c.a.id, c.b.id)));
   const tamam = hazir.every(Boolean);
-  const hesaplanmis = onceki.length > 0 && taze.length === onceki.length && onceki.every((s) => guncel.has(anahtar(s.kimden_durak_id, s.kime_durak_id)));
+  const hesaplanmis = onceki.length > 0 && uyumlu.length === onceki.length && onceki.every((s) => guncel.has(anahtar(s.kimden_durak_id, s.kime_durak_id)));
   if (tamam || hesaplanmis) return json({ bacaklar: hazir.filter(Boolean), onbellek: true, ...(tamam ? {} : { eksik: true }) });
 
-  // Gün tek istekte (11 bacaktan uzunsa parçalı) yeniden hesaplanır; 40 dk'yı aşan bacak için ayrıca DRIVE (alınamazsa yürüyüş
-  // yolu yine yazılır; Program'daki route-legs araç yolunu sonra tamamlar).
+  // Gün tek istekte (11 bacaktan uzunsa parçalı) yeniden hesaplanır; DRIVE bacağı (gelis "arac" ya da gelis boşken 40 dk'yı aşan)
+  // için ayrıca araç rotası (alınamazsa yürüyüş yolu yine yazılır; istemci araç bacağını araç hızıyla tahmin eder, #311 KK3).
   try {
     const nokta = (d: { id: string; lat: number; lng: number }): Nokta => ({ key: d.id, lat: d.lat, lng: d.lng });
     const yuruyus = await gunRotasi(konumlu.map(nokta), 'WALK');
@@ -88,9 +91,9 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
         ciftler.map(async ({ a, b, bacak }): Promise<Satir | null> => {
           const w = yuruyus[bacak];
           if (!w) return null;
-          const uzun = w.seconds > TAKSI_ESIGI_SN;
+          const mod = geziBacakModu(b.gelis, w.seconds);
           let arac: Awaited<ReturnType<typeof rotaBacagi>> = null;
-          if (uzun) {
+          if (mod === 'DRIVE') {
             try {
               arac = await rotaBacagi(nokta(a), nokta(b), 'DRIVE');
             } catch (e) {
@@ -102,8 +105,8 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
             gezi_gun_id: gunId,
             kimden_durak_id: a.id,
             kime_durak_id: b.id,
-            // route-legs ile aynı anlam: mode otomatik öneridir (yürüyüş 40 dk'yı aşarsa DRIVE); araç yolu ayrı sütunlarda.
-            mod: uzun ? 'DRIVE' : 'WALK',
+            // route-legs ile aynı anlam: mode öneridir (gelis ya da 40 dk kuralı); araç yolu ayrı sütunlarda.
+            mod,
             polyline: w.polyline,
             saniye: w.seconds,
             metre: w.meters,

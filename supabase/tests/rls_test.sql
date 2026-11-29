@@ -212,8 +212,17 @@ begin
   assert not exists (select 1 from auth.users where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'auth kaydı silinmeli';
   assert not exists (select 1 from public.profiles where id = 'aaaaaaaa-0000-0000-0000-000000000001'), 'profil silinmeli';
   assert (select added_by from public.places where place_id = 'ChIJ-kolezyum') is null, 'A''nın mekanı kalır, ekleyen boşalır';
-  assert exists (select 1 from public.changes where field = 'ownership_transferred' and old = '"Ece"' and new = '"Deniz"'),
-    'sahiplik devri adlarla kaydedilmeli';
+  -- #383: devir kaydında ad yok (kim `user_id`, seyahat `entity_id`); `changes`'ın hiçbir satırında silinenin adı geçmez.
+  assert exists (select 1 from public.changes where field = 'ownership_transferred' and old is null and new is null),
+    '#383: sahiplik devri adsız kaydedilmeli';
+  assert exists (select 1 from public.changes where entity = 'members' and entity_id = 'aaaaaaaa-0000-0000-0000-000000000001'
+                 and field is null and old is not null and new is null), '#383: A''nın ayrılışı kayıtlı';
+  assert not exists (select 1 from public.changes c
+                     where position('"Ece"' in coalesce(c.old::text, '') || coalesce(c.new::text, '')) > 0),
+    '#383: hesap silinince changes''ta ad kalmaz';
+  assert not exists (select 1 from public.changes c where c.entity = 'members'
+                     and (coalesce(c.old ? 'display_name', false) or coalesce(c.new ? 'display_name', false)
+                          or c.field = 'display_name')), '#383: üyelik kaydında display_name yok';
   assert (select owner_id from public.trips) = 'bbbbbbbb-0000-0000-0000-000000000002', 'sahiplik B''ye geçmeli';
   assert (select role from public.members where user_id = 'bbbbbbbb-0000-0000-0000-000000000002') = 'owner', 'B sahip rolünde';
   assert (select count(*) from public.members where role = 'owner') = 1, 'tek sahip kalmalı';
@@ -906,7 +915,11 @@ begin
   assert (select role from public.members where trip_id = 'dddddddd-1111-4111-8111-000000000001' and user_id = 'aaaaaaaa-1111-0000-0000-000000000012') = 'owner', 'K sahip rolünde';
   assert not exists (select 1 from public.trips where id = 'dddddddd-1111-4111-8111-000000000002'), 'tek kişilik seyahat silindi';
   assert (select count(*) from public.members where trip_id = 'dddddddd-1111-4111-8111-000000000003') = 1, 'K''nin seyahatinden Z çıktı';
-  assert exists (select 1 from public.changes where trip_id = 'dddddddd-1111-4111-8111-000000000001' and field = 'ownership_transferred'), 'devir akışa yazıldı';
+  assert exists (select 1 from public.changes where trip_id = 'dddddddd-1111-4111-8111-000000000001' and field = 'ownership_transferred'
+                 and old is null and new is null), 'devir akışa yazıldı (#383: adsız)';
+  assert not exists (select 1 from public.changes c
+                     where position('Zeynep' in coalesce(c.old::text, '') || coalesce(c.new::text, '')) > 0),
+    '#383: admin silmesinden sonra changes''ta ad kalmaz';
 end $$;
 
 -- KK4 şehir rehberi sorgusu: admin yayınsız şehrin rehberini düzenler; uygulama yalnız yayınlı şehri okur; sıra tek deyimde.
@@ -1823,6 +1836,22 @@ end $$;
 select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.icerik_ornek('hat-osm-bozuk'), '{gunler,0,duraklar,0,osm_id}', '"node/abc"'))$$, '22023');
 select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.icerik_ornek('hat-osm-bozuk'), '{gunler,0,duraklar,0,osm_id}', '123'))$$, '22023');
 do $$ begin assert not exists (select 1 from public.geziler where slug = 'hat-osm-bozuk'), 'KK2: bozuk osm_id iz bırakmaz'; end $$;
+
+-- #311 KK1: durağın `gelis`'i ("yuru" | "arac") yazılır; yoksa ya da null ise boş; başka değer reddedilir, iz bırakmaz.
+do $$
+declare g uuid; r jsonb;
+begin
+  r := public.icerik_gezi_taslak_yukle(jsonb_set(jsonb_set(jsonb_set(pg_temp.icerik_ornek('hat-gelis'),
+    '{gunler,0,duraklar,1,gelis}', '"arac"'), '{gunler,1,duraklar,1,gelis}', '"yuru"'), '{gunler,1,duraklar,0,gelis}', 'null'));
+  assert (r ->> 'gelis_yazilan')::int = 2, format('A2: gelis_yazilan döner: %s', r);
+  g := (select id from public.geziler where slug = 'hat-gelis');
+  assert (select array_agg(coalesce(d.gelis, '-') order by gg.sira, d.sira) from public.gezi_duraklari d join public.gezi_gunleri gg on gg.id = d.gezi_gun_id where gg.gezi_id = g)
+    = '{-,arac,-,yuru}', 'KK1: gelis yazılır';
+end $$;
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.icerik_ornek('hat-gelis-bozuk'), '{gunler,0,duraklar,1,gelis}', '"taksi"'))$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_gezi_taslak_yukle(jsonb_set(pg_temp.icerik_ornek('hat-gelis-bozuk'), '{gunler,0,duraklar,1,gelis}', 'true'))$$, '22023');
+select pg_temp.hata_bekle($$insert into public.gezi_duraklari (gezi_gun_id, sira, ad, lat, lng, gelis) select id, 99, 'x', 39.7, 30.5, 'otobus' from public.gezi_gunleri limit 1$$, '23514');
+do $$ begin assert not exists (select 1 from public.geziler where slug = 'hat-gelis-bozuk'), 'KK1: bozuk gelis iz bırakmaz'; end $$;
 
 -- p_yeniden: taslağı yeniden yazar (kimlik, kapak ve sıra kalır; yayın tarihi sıfırlanır).
 update public.geziler set kapak_url = 'https://ornek/kapak.webp', sira = 7, yayin_at = now() + interval '3 days' where slug = 'hat-eskisehir';
@@ -4675,6 +4704,57 @@ set role anon;
 select public.paylasim_ozeti(current_setting('test.paylasim_token'));
 reset role;
 do $$ begin assert (select acilma_sayisi = 12 and acilma_gun_sayisi = 1 from public.gezi_paylasim where token = current_setting('test.paylasim_token')), '#517 KK-ek2: ertesi gün yeniden sayar'; end $$;
+-- #432 KK4: önizleme (Open Graph) özeti. Anon okur; sayaç artmaz; yalnız başlık, sayılar ve şehrin yayındaki editör kapağı.
+-- Durak listesi, seyahat adı, tarih, konum, place_id ve diğer üyelerin adı dönmez.
+insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif) values
+  ('43200000-0000-4000-8000-0000000000c1', 'Roma', 'roma-432-kk4', 41.9, 12.49, true,
+   'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Roma.jpg/1280px-Roma.jpg', '{"yazar": "Ali Veli", "lisans": "CC BY-SA 4.0"}');
+set role anon;
+do $$
+declare
+  o jsonb := public.paylasim_onizleme(current_setting('test.paylasim_token'));
+  m text := o::text;
+begin
+  assert o ->> 'paylasan' = 'Ece' and o ->> 'sehir' = 'Roma', '#432 KK4: paylaşan ve şehir: ' || m;
+  assert (o ->> 'gun_sayisi')::int = 2 and (o ->> 'durak_sayisi')::int = 3 and (o ->> 'kisi_sayisi')::int = 2 and o ->> 'kisi_kip' = 'gezdi', '#432 KK4: sayılar: ' || m;
+  assert o ->> 'kapak_url' like 'https://upload.wikimedia.org/%' and o #>> '{kapak_atif,yazar}' = 'Ali Veli', '#432 KK4: şehrin editör kapağı ve atfı: ' || m;
+  assert (select array_agg(k order by k) from jsonb_object_keys(o) k)
+    = array['durak_sayisi', 'gun_sayisi', 'kapak_atif', 'kapak_url', 'kisi_kip', 'kisi_sayisi', 'paylasan', 'sehir'],
+    '#432 KK4: yalnız önizleme alanları: ' || m;
+  assert position('Berk' in m) = 0 and position('Paylaşılan Roma' in m) = 0 and position('ChIJ' in m) = 0 and position('2026-10' in m) = 0
+     and position('41.9' in m) = 0 and position('gizli not' in m) = 0, '#432 KK4: ad, tarih, konum, Google kimliği, not dönmez: ' || m;
+  assert public.paylasim_onizleme('bilinmeyen-token-xxxxxxxx') is null and public.paylasim_onizleme('kisa') is null
+     and public.paylasim_onizleme(null) is null, '#432 KK4: bilinmeyen ya da biçim dışı token null';
+end $$;
+reset role;
+do $$ begin assert (select acilma_sayisi = 12 from public.gezi_paylasim where token = current_setting('test.paylasim_token')), '#432 KK4: önizleme açılış sayılmaz'; end $$;
+-- #707: geniş kapağın atfı yok (`kapak_atif` karo kapağa ait); geniş kapak olsa da görsel atfı bilinen karo kapak.
+update public.sehirler set genis_kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/RomaGenis.jpg/1280px-RomaGenis.jpg',
+       kapak_atif = '{"yazar": "Ali Veli", "lisans": "CC0"}'
+ where id = '43200000-0000-4000-8000-0000000000c1';
+set role anon;
+do $$
+declare o jsonb := public.paylasim_onizleme(current_setting('test.paylasim_token'));
+begin
+  assert o ->> 'kapak_url' = 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Roma.jpg/1280px-Roma.jpg'
+     and o #>> '{kapak_atif,lisans}' = 'CC0' and position('RomaGenis' in o::text) = 0,
+    '#707: geniş kapak dönmez, görsel ve atıf aynı (karo) fotoğrafın: ' || o::text;
+end $$;
+reset role;
+-- Şehir yayında değilse kapak yok (25 km içindeki "Roma 432" kapaksız); özet yine döner.
+update public.sehirler set yayin = false where id = '43200000-0000-4000-8000-0000000000c1';
+set role anon;
+do $$
+declare o jsonb := public.paylasim_onizleme(current_setting('test.paylasim_token'));
+begin
+  assert o ->> 'sehir' = 'Roma' and o -> 'kapak_url' = 'null'::jsonb and o -> 'kapak_atif' = 'null'::jsonb, '#432 KK4: yayında olmayan şehrin kapağı dönmez: ' || o::text;
+end $$;
+reset role;
+delete from public.sehirler where id = '43200000-0000-4000-8000-0000000000c1';
+do $$ begin
+  assert has_function_privilege('anon', 'public.paylasim_onizleme(text)', 'execute'), '#432 KK4: anon çağırır';
+  assert (select provolatile = 's' from pg_proc where oid = 'public.paylasim_onizleme(text)'::regprocedure), '#432 KK4: stable (yazmaz)';
+end $$;
 -- #510: anahtar kalktı. Oluşturan kolonu güncelleyemez; kolon açık olsa bile (eski satır ya da eski uygulamanın insert'ü) adlar dönmez.
 set role authenticated;
 select pg_temp.as_user(:PA);
@@ -4861,6 +4941,7 @@ select pg_temp.hata_bekle($$update public.gezi_paylasim set acik = true$$, '4250
 reset role;
 set role anon;
 do $$ begin assert public.paylasim_ozeti(current_setting('test.paylasim_token')) = '{"kapali": true}'::jsonb, '#432 KK3: kapalı link'; end $$;
+do $$ begin assert public.paylasim_onizleme(current_setting('test.paylasim_token')) is null, '#432 KK4: kapalı linkte önizleme özeti yok'; end $$;
 do $$ begin assert not public.paylasim_harita_izni(current_setting('test.paylasim_token')), '#432: kapalı linkte harita yok'; end $$;
 reset role;
 set role authenticated;
@@ -5953,5 +6034,77 @@ end $$;
 delete from public.olaylar where user_id in (:H518, :K518);
 delete from public.trips where id = '51800000-0000-4000-8000-000000000001';
 delete from auth.users where id in (:H518, :K518);
+
+-- #383 ── changes'ta üye adı: yeni kayıtta yazılmaz; eski satırlar temizlik migration'ıyla (20261226100000) adsız olur, ikinci
+-- geçiş hiçbir satırı değiştirmez.
+\set U383 '''38300000-0000-4000-8000-000000000001'''
+\set V383 '''38300000-0000-4000-8000-000000000002'''
+insert into auth.users (id, is_anonymous) values (:U383, false), (:V383, false);
+insert into public.profiles (id, name, username) values (:U383, 'Selin Gizliad', 'selin383'), (:V383, 'Okan Gizliad', 'okan383');
+insert into public.trips (id, owner_id, city_place_id, city_label, lat, lng, tz) values
+  ('38300000-0000-4000-8000-000000000010', :U383, 'ChIJ-izmir', 'İzmir', 38.4, 27.1, 'Europe/Istanbul');
+insert into public.members (trip_id, user_id, display_name) values ('38300000-0000-4000-8000-000000000010', :V383, 'Okan Gizliad');
+-- KK1: profilde ad değişince üyelik satırı güncellenir; ad için alan satırı oluşmaz, ekleme satırında ad yok.
+update public.members set display_name = 'Okan Yeniad' where user_id = :V383;
+do $$
+begin
+  assert exists (select 1 from public.changes where trip_id = '38300000-0000-4000-8000-000000000010' and entity = 'members'
+                 and entity_id = '38300000-0000-4000-8000-000000000002' and field is null and new ->> 'user_id' is not null),
+    '#383: katılış kaydı var';
+  assert not exists (select 1 from public.changes where trip_id = '38300000-0000-4000-8000-000000000010'
+                     and position('Gizliad' in coalesce(old::text, '') || coalesce(new::text, '') || coalesce(field, '')) > 0),
+    '#383 KK1: üyelik kaydında ad yok';
+  assert not exists (select 1 from public.changes where trip_id = '38300000-0000-4000-8000-000000000010' and field = 'display_name'),
+    '#383 KK1: ad değişikliği alan satırı yazılmaz';
+end $$;
+-- Eski tetikleyicinin yazdığı biçimde satırlar (ekleme/silme jsonb'sinde ad, ad değişikliği alan satırı, adlı devir) + dokunulmayacak
+-- bir satır (başka varlık, `display_name` anahtarlı değil).
+insert into public.changes (trip_id, user_id, entity, entity_id, field, old, new) values
+  ('38300000-0000-4000-8000-000000000010', :V383, 'members', '38300000-0000-4000-8000-000000000002', null, null,
+   '{"user_id": "38300000-0000-4000-8000-000000000002", "display_name": "Okan Gizliad", "role": "member"}'),
+  ('38300000-0000-4000-8000-000000000010', null, 'members', '38300000-0000-4000-8000-000000000002', null,
+   '{"user_id": "38300000-0000-4000-8000-000000000002", "display_name": "Okan Gizliad", "role": "member"}', null),
+  ('38300000-0000-4000-8000-000000000010', :V383, 'members', '38300000-0000-4000-8000-000000000002', 'display_name', '"Okan Gizliad"', '"Okan Eskiad"'),
+  ('38300000-0000-4000-8000-000000000010', null, 'trips', '38300000-0000-4000-8000-000000000010', 'ownership_transferred', '"Selin Gizliad"', '"Okan Gizliad"'),
+  ('38300000-0000-4000-8000-000000000010', :U383, 'stays', 's383', null, null, '{"id": "s383", "label": "Otel"}');
+create temp table once_383 as select count(*) as n from public.changes;
+\i migrations/20261226100000_changes_uye_adi_temizligi.sql
+create temp table sonra_383 as select id, xmin::text as x from public.changes where trip_id = '38300000-0000-4000-8000-000000000010';
+do $$
+begin
+  assert (select count(*) from public.changes) = (select n from once_383), '#383: temizlik satır silmez';
+  assert not exists (select 1 from public.changes
+                     where position('Gizliad' in coalesce(old::text, '') || coalesce(new::text, '')) > 0
+                        or position('Eskiad' in coalesce(old::text, '') || coalesce(new::text, '')) > 0),
+    '#383: temizlikten sonra changes''ta ad yok';
+  assert (select count(*) from public.changes where trip_id = '38300000-0000-4000-8000-000000000010' and entity = 'members'
+          and field is null and (old ->> 'role' = 'member' or new ->> 'role' = 'member')) = 3, '#383: üyelik satırı kalır (katılış + iki eski), yalnız ad çıkar';
+  assert not exists (select 1 from public.changes where entity = 'members'
+                     and (coalesce(old ? 'display_name', false) or coalesce(new ? 'display_name', false))), '#383: display_name anahtarı kalmaz';
+  assert exists (select 1 from public.changes where trip_id = '38300000-0000-4000-8000-000000000010' and field = 'ownership_transferred'
+                 and old is null and new is null), '#383: devir kaydı adsız kalır';
+  assert exists (select 1 from public.changes where entity = 'stays' and entity_id = 's383' and new ->> 'label' = 'Otel'),
+    '#383: başka satıra dokunulmaz';
+end $$;
+-- İkinci geçiş: hiçbir satır değişmez (xmin aynı kalır).
+\i migrations/20261226100000_changes_uye_adi_temizligi.sql
+do $$
+begin
+  assert not exists (select 1 from public.changes c join sonra_383 s on s.id = c.id where c.xmin::text <> s.x),
+    '#383: temizlik ikinci geçişte satır değiştirmez';
+end $$;
+-- Sahip hesabını silerse: devir adsız, ad hiçbir satırda yok.
+select pg_temp.as_user(:U383);
+select public.delete_account();
+reset role;
+do $$
+begin
+  assert (select owner_id from public.trips where id = '38300000-0000-4000-8000-000000000010') = '38300000-0000-4000-8000-000000000002', '#383: devir';
+  assert not exists (select 1 from public.changes
+                     where position('Selin' in coalesce(old::text, '') || coalesce(new::text, '')) > 0), '#383: silinenin adı changes''ta yok';
+end $$;
+drop table once_383, sonra_383;
+delete from public.trips where id = '38300000-0000-4000-8000-000000000010';
+delete from auth.users where id in (:U383, :V383);
 
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

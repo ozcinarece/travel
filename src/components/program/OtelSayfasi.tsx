@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View
 
 import { AltPencere } from '@/components/ui/AltPencere';
 import { Buton } from '@/components/ui/Buton';
+import { useIosDuyuru } from '@/components/ui/EklemeDurumSatiri';
 import { Ikon } from '@/components/ui/Ikon';
 import { SayfaMetinAlani } from '@/components/ui/sayfaCekme';
 import { GoogleAtfi } from '@/components/yerler/GoogleAtfi';
@@ -68,6 +69,8 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
   useLayoutEffect(() => {
     acikRef.current = acik;
   }, [acik]);
+  // #697 KK4: hata satırı ekran okuyucuya duyurulur. Android'de canlı bölge, web'de `aria-live`; iOS'ta canlı bölge olmadığından bir kez duyuru.
+  useIosDuyuru(hata);
   const listeAcik = sorgu.trim().length >= 2;
   const oneriler = useOtelOnerileri(listeAcik ? sorgu : '', jeton, aramaMerkezi(seyahat, 30_000), listeAcik);
 
@@ -109,7 +112,8 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
       // Sayfa (Modal) ayakta kalır: yeniden açılınca eski ad yeniden yazılmasın.
       setAdDokunuldu(false);
       setAdAlani(false);
-      onKapat();
+      // #697 KK5: kayıt sürerken sayfa kapandıysa (Vazgeç, dışarı dokunuş) `onKapat` zaten çağrıldı; ikinci kez çağrılmaz.
+      if (acikRef.current) onKapat();
     } catch {
       if (acikRef.current) setHata(t(otelYazildi ? 'program.otelSayfa.adHata' : 'program.otelSayfa.hata'));
     } finally {
@@ -221,7 +225,11 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
         </View>
         <Switch value={hepsiAyni} onValueChange={hepsiAyniDegisti} trackColor={{ true: renk.ana, false: renk.ayrac }} thumbColor={renk.zemin} accessibilityLabel={t('program.otelSayfa.hepsiAyni')} />
       </View>
-      {hata ? <Text style={s.hata}>{hata}</Text> : null}
+      {hata ? (
+        <Text style={s.hata} accessibilityLiveRegion="polite" aria-live="polite">
+          {hata}
+        </Text>
+      ) : null}
       <View style={s.dugmeler}>
         <Buton baslik={t('program.otelSayfa.simdiDegil')} tur="ikincil" boy="buyuk" onPress={onSimdiDegil} stil={{ flex: 1 }} />
         <Buton baslik={hepsiAyni ? t('program.otelSayfa.kaydet') : t('program.otelSayfa.geceler')} boy="buyuk" onPress={kaydet} pasif={hepsiAyni && !secim} yukleniyor={kaydediliyor} stil={{ flex: 1.4 }} />
