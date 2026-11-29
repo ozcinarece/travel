@@ -1719,7 +1719,8 @@
     "og": {
       "baslik": "Tripmate · Paylaşılan gezi",
       "aciklama": "Günleri ve durakları gör, beğenirsen kendi seyahatine al.",
-      "gorsel": "{sehir} kapak fotoğrafı"
+      "gorsel": "{sehir} kapak fotoğrafı",
+      "amacGorsel": "{sehir} gezisi"
     }
   },
   "geziKur": {
