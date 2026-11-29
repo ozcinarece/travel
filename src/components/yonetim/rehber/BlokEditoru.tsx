@@ -25,7 +25,7 @@ import { baslikStili, yazi } from '@/theme';
 
 import { dosyaSec } from '../surukle';
 import { yRenk } from '../tema';
-import { baglantiMetniniSec, imlecBasta, imlectenBol, imlecSonda, odakla, secimKutusu } from './dom';
+import { imlecBasta, imlectenBol, imlecSonda, odakla, secimKutusu } from './dom';
 import { MekanEkleKutusu, type MekanBicimi } from './MekanEkleKutusu';
 
 type Props = {
@@ -46,7 +46,7 @@ type Props = {
 type MetinTuru = 'paragraf' | 'baslik' | 'ipucu' | 'liste';
 type MekanKutusu = { blok: string; mod: 'slash' | 'degistir' | 'baglan' };
 /** konum: baş, son ya da metin içinde karakter sırası (Backspace birleştirmesinde birleşme noktası). */
-type Odak = { id: string; konum: 'bas' | 'son' | number; baglanti?: string };
+type Odak = { id: string; konum: 'bas' | 'son' | number };
 
 const SLASH_ETIKET = (): Record<SlashSecenek, string[]> =>
   Object.fromEntries(SLASH_SECENEKLERI.map((o) => [o, [ty(`rehberEditor.slash.${o}`), ...ty(`rehberEditor.slashAnahtar.${o}`).split(',')]])) as Record<SlashSecenek, string[]>;
@@ -115,8 +115,6 @@ export function BlokEditoru({ md, onDegis, merkez, fotoYukle, onHata, onMekanSec
     const el = ogeler.current.get(o.id);
     if (!el) return;
     odak.current = null;
-    // #664 KK2: yeni satır içi bağlantının metni seçili gelir (ilk tuş üzerine yazar); bulunamazsa imleç sona.
-    if (o.baglanti && baglantiMetniniSec(el, o.baglanti)) return;
     odakla(el, o.konum);
   }, [odakSayaci, bloklar]);
 
@@ -229,7 +227,7 @@ export function BlokEditoru({ md, onDegis, merkez, fotoYukle, onHata, onMekanSec
       return;
     }
     degistir((b) => b.map((x) => (x.id === kutu.blok ? { id: kutu.blok, tur: 'paragraf', md } : x)));
-    setOdak({ id: kutu.blok, konum: 'son', baglanti: yer.place_id });
+    setOdak({ id: kutu.blok, konum: 'son' });
   };
 
   // ---------------------------------------------------------------- klavye
