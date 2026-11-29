@@ -196,7 +196,10 @@ beforeEach(() => {
   mockRouter.push.mockClear();
   mockOlay.mockClear();
 });
-afterEach(() => qc?.clear());
+afterEach(() => {
+  qc?.clear();
+  jest.useRealTimers();
+});
 
 describe('#193 Yeni seyahat akışın içinde (KK2–KK4)', () => {
   it('seyahat yoksa "Yeni seyahat" seçili; tek işlem RPC: ad = gezi başlığı, şehir, tarihler, 3 gün, plan; Plan 1. gün + bildirim', async () => {
@@ -210,7 +213,8 @@ describe('#193 Yeni seyahat akışın içinde (KK2–KK4)', () => {
     expect(screen.queryByText('Yalnız mekanlar')).toBeNull();
     expect(screen.queryByText(/adıyla yeni seyahat açılır/)).toBeNull();
     // Tarih seçilmeden düğme pasif; başlangıç gününe dokununca 3 gün.
-    const bugun = yerelTarih(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+    // #670 KK4: "bugün" gezinin şehrinin saatiyle (Eskişehir → İstanbul), cihaz saatiyle değil.
+    const bugun = yerelTarih(new Date(), 'Europe/Istanbul');
     fireEvent.press(screen.getByLabelText(kisaTarih(tarihEkle(bugun, 2))));
     fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
@@ -475,5 +479,27 @@ describe('#587 inceleme: seyahat listesi geç gelir, "Farklı şehir" kesilmez',
     expect(screen.getByText(/^Kapadokya Hafta Sonu Balon ve Vadiler Gezisi/).props.children).not.toContain('Farklı şehir');
     expect(StyleSheet.flatten(ek.props.style).flexShrink).toBe(0);
     expect(StyleSheet.flatten(screen.getByText(/^Kapadokya/).props.style).flexShrink).toBe(1);
+  });
+});
+
+describe('#670 KK4 yeni seyahat şeridinde "bugün" şehrin saatiyle', () => {
+  /** Saat ilerletmeden yalnız "şimdi"yi sabitler (render, sorgu ve testing-library zamanlayıcıları gerçek kalır). */
+  const simdi = (iso: string) =>
+    jest.useFakeTimers({ now: new Date(iso), doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+
+  it('cihaz UTC 23:30 → İstanbul ertesi gün: şerit 15 Ocak\'tan başlar', async () => {
+    simdi('2027-01-14T23:30:00Z');
+    ac(null);
+    await sehirHazir();
+    expect(screen.getByLabelText(kisaTarih('2027-01-15'))).toBeTruthy();
+    expect(screen.queryByLabelText(kisaTarih('2027-01-14'))).toBeNull();
+  });
+
+  it('şehrin dilimi kullanılır (Los Angeles: bugün hâlâ 14 Ocak)', async () => {
+    simdi('2027-01-15T03:30:00Z');
+    mockDb.sehir = { ...KIMLIKLI_SEHIR, tz: 'America/Los_Angeles' };
+    ac(null);
+    await sehirHazir();
+    expect(screen.getByLabelText(kisaTarih('2027-01-14'))).toBeTruthy();
   });
 });

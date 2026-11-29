@@ -6,7 +6,7 @@ import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { Buton } from '@/components/ui/Buton';
 import { t } from '@/i18n';
 import { AYLAR, GUNLER_KISA, ayIzgarasi, ayKaydir, parcala, type Tarih } from '@/lib/takvim';
-import { yerelTarih } from '@/lib/zaman';
+import { VARSAYILAN_TZ, yerelTarih } from '@/lib/zaman';
 import { bosluk, minDokunma, renk, yazi } from '@/theme';
 
 export type TarihAraligi = { gidis: Tarih; donus: Tarih } | null;
@@ -16,14 +16,16 @@ type Props = {
   deger: TarihAraligi;
   onKapat: () => void;
   onSec: (aralik: TarihAraligi) => void;
+  /** #670 KK4: "bugün"ün hesaplandığı IANA dilimi (seyahatin `tz`'si); cihaz saati kullanılmaz. Verilmezse `Europe/Istanbul`. */
+  tz?: string | null;
 };
 
 /**
  * Gidiş–dönüş seçici (PRD 3.2 KK2). Kendi ay ızgaramız: web ve iki platformda aynı görünüm, ek paket yok.
  * İlk dokunuş gidiş, ikinci dokunuş dönüş; dönüş gidişten önceyse gidiş yeniden başlar. Tek gün için aynı güne iki kez.
  */
-export function TarihSecici({ acik, deger, onKapat, onSec }: Props) {
-  const bugun = yerelTarih(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+export function TarihSecici({ acik, deger, onKapat, onSec, tz }: Props) {
+  const bugun = yerelTarih(new Date(), tz || VARSAYILAN_TZ);
   const baslangic = parcala(deger?.gidis ?? bugun);
   const [gorunen, setGorunen] = useState({ yil: baslangic.yil, ay: baslangic.ay });
   const [gidis, setGidis] = useState<Tarih | null>(deger?.gidis ?? null);

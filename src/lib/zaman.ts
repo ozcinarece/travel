@@ -1,6 +1,9 @@
 // Seyahat saat dilimi yardımcıları (PRD v0.2 §8 trips.tz, 3.7 KK5).
 // "Bugün" cihazın değil seyahat şehrinin takvimine göredir.
 
+/** #648 KK2 / #670 KK4: dilim bilinmezken "bugün"ün hesaplandığı varsayılan dilim. */
+export const VARSAYILAN_TZ = 'Europe/Istanbul';
+
 /** `YYYY-MM-DD` biçiminde, verilen IANA diliminde takvim günü. */
 export function yerelTarih(an: Date, tz: string): string {
   const parcalar = new Intl.DateTimeFormat('en-CA', {

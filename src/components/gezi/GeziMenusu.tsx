@@ -119,6 +119,7 @@ export function GeziMenusu({ acik, onKapat, seyahat, gunler, duraklar, sahip, uy
           deger={seyahat.start_date && seyahat.end_date ? { gidis: seyahat.start_date, donus: seyahat.end_date } : null}
           onKapat={() => setTarihAcik(false)}
           onSec={tarihSec}
+          tz={seyahat.tz}
         />
       ) : null}
     </>
