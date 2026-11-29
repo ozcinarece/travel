@@ -537,7 +537,7 @@ async function yukle() {
   const etiket = dolarEtiketi(veri);
   const r = await yazanCagri(`public.icerik_gezi_taslak_yukle(${etiket}${veri}${etiket}::jsonb, ${yeniden === true})`, veri);
 
-  const gunSatirlari = gun.gunler.map((g, i) => `${i + 1}. gün · ${g.durak} durak · ${g.sure} dk durak + ${g.yurume} dk yürüme · tahmini bitiş ${g.bitis}`);
+  const gunSatirlari = gun.gunler.map((g, i) => `${i + 1}. gün · ${g.durak} durak · ${g.sure} dk durak + ${g.yurume} dk yürüme${g.arac ? ` + ${g.arac} dk araç` : ''} · tahmini bitiş ${g.bitis}`);
   const satir = [
     `${KURU ? 'KURU: denetimler geçti, hiçbir şey yazılmadı' : 'YÜKLENDİ (taslak)'} · ${r.slug} · gezi_id ${r.gezi_id}${KURU ? ' (geri alındı)' : ''}`,
     `${r.gun_sayisi} gün · ${r.mekan_sayisi} durak · yazıda ${r.yazidaki_mekan} mekan izi · ${r.yeniden ? 'yeniden yazıldı' : 'yeni'}${r.yeni_sehir ? ' · yeni şehir (taslak)' : ''} · updated_at ${r.updated_at}`,

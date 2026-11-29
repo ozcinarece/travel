@@ -44,6 +44,9 @@ export function amacHatasi(amaclar) {
   return null;
 }
 
+/** #311 KK1: durağın `gelis` alanı — önceki duraktan bu durağa yürüyerek mi, araçla mı. */
+export const GELISLER = ['yuru', 'arac'];
+
 /** OSM nesne kimliği (#205 KK2): `osm` işleminin aday listesindeki `osm` alanı. */
 export const OSM_ID = /^(node|way|relation)\/[0-9]{1,19}$/;
 /** #205: OSM adayı ile Google yeri aynı mekan sayılırken konumlar arası en çok mesafe (KK3 eşleşme kuralı ile aynı). */
@@ -292,6 +295,11 @@ export function planDenetle(plan, { bilinenIdler = [], rehberler = new Map(), il
       else if (typeof d.osm !== 'string' || !OSM_ID.test(d.osm)) hatalar.push(`${dk}: osm "node/123", "way/45" ya da "relation/6" olmalı`);
       const durakAmac = amacHatasi(d?.amaclar);
       if (durakAmac) hatalar.push(`${dk}: ${durakAmac}`);
+      // #311 KK1: önceki duraktan bu durağa gidiş şekli (isteğe bağlı); boşsa uygulama 40 dk eşiğiyle seçer.
+      if (d?.gelis !== undefined && d.gelis !== null) {
+        if (!GELISLER.includes(d.gelis)) hatalar.push(`${dk}: gelis "yuru" ya da "arac" olmalı`);
+        else if (di === 0) uyarilar.push(`${dk}: günün ilk durağında gelis yok sayılır (önceki durak yok)`);
+      }
       if (d?.rehber === undefined) uyarilar.push(`${dk}: mekan rehberi yok (rehber)`);
       else if (typeof d.rehber !== 'string' || !REHBER_DOSYA.test(d.rehber)) hatalar.push(`${dk}: rehber dosya adı ^[a-z0-9-]{2,80}$ olmalı`);
       else if (!rehberler.has(d.rehber)) hatalar.push(`${dk}: rehber dosyası bulunamadı (${d.rehber}.md)`);
@@ -354,6 +362,9 @@ export function mesafeM(a, b) {
 /** Yürüme tahmini (dk): kuş uçuşu × 1,3 ÷ 75 m/dk, yukarı yuvarlanır. */
 export const yurumeDk = (a, b) => Math.ceil((mesafeM(a, b) * 1.3) / 75);
 
+/** #311: araç tahmini (dk) — uygulamanın kestirimiyle aynı (src/schedule/tempo.ts kestirimTaksiSn): kuş uçuşu × 1,4 ÷ 25 km/sa + 3 dk. */
+export const aracDk = (a, b) => Math.ceil((mesafeM(a, b) * 1.4) / (25_000 / 60) + 3);
+
 const GUNLER = { pazar: 0, pazartesi: 1, sali: 2, salı: 2, carsamba: 3, çarşamba: 3, persembe: 4, perşembe: 4, cuma: 5, cumartesi: 6 };
 export const GUN_ADI = ['pazar', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cuma', 'cumartesi'];
 
@@ -382,7 +393,8 @@ export const yemekMi = (tip) => !!tip && YEMEK.test(tip);
 /**
  * Detaylarla gün denetimi (UYARI). `detaylar`: place_id → {lat, lng, primary_type}; kapalı gün plandaki `kapali_gunler`'den
  * (resmî site ya da OSM opening_hours; Google saatleri istenmez). Gün 09:30'da başlar;
- * saatler kestirimdir (uygulama kendi hesaplar). Döner: { uyarilar, gunler: [{durak, sure, yurume}] } (yalnız sayı).
+ * saatler kestirimdir (uygulama kendi hesaplar). #311: `gelis: "arac"` bacağı yürümeye sayılmaz, araç tahminiyle `arac`'a girer.
+ * Döner: { uyarilar, gunler: [{durak, sure, yurume, arac, bitis}] } (yalnız sayı).
  */
 export function gunleriDenetle(plan, detaylar, { baslangic = '09:30' } = {}) {
   const uyarilar = [];
@@ -393,15 +405,21 @@ export function gunleriDenetle(plan, detaylar, { baslangic = '09:30' } = {}) {
     let t = dakika(baslangic);
     let sure = 0;
     let yurume = 0;
+    let arac = 0;
     let ogle = false;
     let onceki = null;
     (gun.duraklar ?? []).forEach((d, di) => {
       const kod = durakKodu(gi, di);
       const det = detaylar.get(d.place_id);
       if (!det) return;
-      if (onceki) {
+      if (onceki && d.gelis === 'arac') {
+        // #311 KK4: araç bacağında uzun yürüme uyarısı yok; süre araç tahminiyle.
+        const a = aracDk(onceki, det);
+        arac += a;
+        t += a;
+      } else if (onceki) {
         const y = yurumeDk(onceki, det);
-        if (y > SINIR.gecisDk) uyarilar.push(`${kod}: önceki duraktan tahmini yürüme ${y} dk (> ${SINIR.gecisDk}); yazıda tramvay ya da taksi öner`);
+        if (y > SINIR.gecisDk) uyarilar.push(`${kod}: önceki duraktan tahmini yürüme ${y} dk (> ${SINIR.gecisDk}); yazıda tramvay ya da taksi öner ya da gelis: "arac" yaz`);
         yurume += y;
         t += y;
       }
@@ -414,9 +432,9 @@ export function gunleriDenetle(plan, detaylar, { baslangic = '09:30' } = {}) {
       t += d.sure_dk;
       onceki = det;
     });
-    if (sure + yurume > SINIR.gunDk) uyarilar.push(`${gi + 1}. gün: ${sure + yurume} dk (> ${SINIR.gunDk}; durak ${sure} + yürüme ${yurume})`);
+    if (sure + yurume + arac > SINIR.gunDk) uyarilar.push(`${gi + 1}. gün: ${sure + yurume + arac} dk (> ${SINIR.gunDk}; durak ${sure} + yürüme ${yurume}${arac ? ` + araç ${arac}` : ''})`);
     if ((gun.duraklar ?? []).length && !ogle) uyarilar.push(`${gi + 1}. gün: 12:00–14:00 arasına yemek durağı düşmüyor`);
-    ozet.push({ durak: (gun.duraklar ?? []).length, sure, yurume, bitis: saat(t) });
+    ozet.push({ durak: (gun.duraklar ?? []).length, sure, yurume, arac, bitis: saat(t) });
   });
   return { uyarilar, gunler: ozet };
 }
@@ -495,7 +513,7 @@ export function yuklemeVerisi(plan, detaylar, rehberler = new Map(), osmKonumlar
         const rehber = d.rehber ? rehberler.get(d.rehber)?.replace(/\r\n?/g, '\n').trim() : undefined;
         const osm = typeof d.osm === 'string' ? osmKonumlari.get(d.osm) : undefined;
         const konum = osm ? { lat: osm.lat, lng: osm.lng, osm_id: d.osm } : { lat: det.lat, lng: det.lng };
-        return { place_id: d.place_id, ad: d.ad.trim(), kategori: det.primary_type ?? null, sure_dk: d.sure_dk, ...konum, ...(rehber ? { rehber_md: rehber } : {}), ...(Array.isArray(d.amaclar) && d.amaclar.length ? { amaclar: d.amaclar } : {}) };
+        return { place_id: d.place_id, ad: d.ad.trim(), kategori: det.primary_type ?? null, sure_dk: d.sure_dk, ...konum, ...(rehber ? { rehber_md: rehber } : {}), ...(Array.isArray(d.amaclar) && d.amaclar.length ? { amaclar: d.amaclar } : {}), ...(GELISLER.includes(d.gelis) ? { gelis: d.gelis } : {}) };
       }),
     })),
   };

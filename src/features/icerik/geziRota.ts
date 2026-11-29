@@ -9,7 +9,7 @@ import type { GeziDuragi, GeziGunu } from '@/lib/tipler';
 export type GeziRotaBacagi = {
   kimden_durak_id: string;
   kime_durak_id: string;
-  /** Mevcut bacak modu kuralı: yürüyüş 40 dk'yı aşarsa DRIVE. */
+  /** #311: varış durağının `gelis`'i ("arac" → DRIVE, "yuru" → WALK); boşsa mevcut kural: yürüyüş 40 dk'yı aşarsa DRIVE. */
   mod: 'WALK' | 'DRIVE';
   /** Yürüyüş rotası (kodlu polyline), süresi ve mesafesi. */
   polyline: string;
@@ -36,10 +36,16 @@ export function gunCiftleri(duraklar: Pick<GeziDuragi, 'id'>[]): string[] {
   return duraklar.slice(1).map((d, i) => bacakAnahtari(duraklar[i].id, d.id));
 }
 
-/** Günün bütün bacakları var ve 30 günden yeni mi. */
-export function gunTamMi(duraklar: Pick<GeziDuragi, 'id'>[], satirlar: GeziRotaBacagi[], simdi = Date.now()): boolean {
+/** #311: satırın modu varış durağının `gelis`'iyle çelişiyor mu (gezi-rota'daki `gelisleCelisir` ile aynı). */
+export const gelisleCelisir = (gelis: GeziDuragi['gelis'], mod: string) => (gelis === 'arac' && mod !== 'DRIVE') || (gelis === 'yuru' && mod !== 'WALK');
+
+/** Günün bütün bacakları var, 30 günden yeni ve (#311) modu durağın `gelis`'iyle uyumlu mu; değilse `gezi-rota` yeniden hesaplar. */
+export function gunTamMi(duraklar: Pick<GeziDuragi, 'id' | 'gelis'>[], satirlar: GeziRotaBacagi[], simdi = Date.now()): boolean {
   const sinir = simdi - ROTA_ONBELLEK_GUN * 24 * 60 * 60 * 1000;
-  const taze = new Set(satirlar.filter((s) => Date.parse(s.fetched_at) >= sinir).map((s) => bacakAnahtari(s.kimden_durak_id, s.kime_durak_id)));
+  const gelisi = new Map(duraklar.map((d) => [d.id, d.gelis]));
+  const taze = new Set(
+    satirlar.filter((s) => Date.parse(s.fetched_at) >= sinir && !gelisleCelisir(gelisi.get(s.kime_durak_id), s.mod)).map((s) => bacakAnahtari(s.kimden_durak_id, s.kime_durak_id)),
+  );
   return gunCiftleri(duraklar).every((c) => taze.has(c));
 }
 
