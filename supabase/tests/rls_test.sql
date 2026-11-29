@@ -6436,6 +6436,25 @@ select pg_temp.as_user(:YU);
 update public.harcamalar set aciklama = 'Araba · dönüş dahil' where id = :'t1';
 select public.degisikligi_geri_al((select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and field = 'aciklama'));
 do $$ begin assert (select aciklama from public.harcamalar where id = current_setting('test.t1')::uuid) = 'Araba · gidiş-dönüş', 'kesin harcamada geri al çalışır'; end $$;
+-- Geri al: `taslak` sütunu gelmeden silinmiş harcamanın kaydında (`changes.old`) `taslak` anahtarı yok; silme geri alınınca
+-- harcama kesin (`taslak = false`) olarak döner, NOT NULL'a takılmaz.
+select set_config('test.k1', :'k1', false);
+select pg_temp.as_user(:YS);
+delete from public.harcamalar where id = :'k1';
+reset role;
+update public.changes set old = old - 'taslak'
+  where entity = 'harcamalar' and entity_id = :'k1' and field is null and new is null;
+do $$ begin
+  assert (select count(*) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.k1')
+          and field is null and new is null and not old ? 'taslak') = 1, 'eski kayıtta taslak anahtarı yok';
+end $$;
+set role authenticated;
+select pg_temp.as_user(:YS);
+select public.degisikligi_geri_al((select max(id) from public.changes where entity = 'harcamalar' and entity_id = :'k1' and field is null and new is null));
+do $$ begin
+  assert (select not taslak and tl_kurus = 3000 from public.harcamalar where id = current_setting('test.k1')::uuid), 'taslak anahtarsız silme geri alındı, kesin';
+  assert (select sum(pay_kurus) from public.harcama_paylari where harcama_id = current_setting('test.k1')::uuid) = 3000, 'paylar da döndü';
+end $$;
 select pg_temp.as_user(:YD);
 -- Silme: taslağı ekleyen de sürücü de siler (sürücü ekleyen ya da sahip olmasa da).
 select pg_temp.as_user(:YS);

@@ -269,6 +269,8 @@ begin
         hr.olusturan := null;
       end if;
       hr.fis_yolu := null;
+      -- #737: bu göçten önce silinen harcamanın kaydında `taslak` yok (null → NOT NULL'a takılır); eski harcama kesindir.
+      hr.taslak := coalesce(hr.taslak, false);
       insert into public.harcamalar select hr.* on conflict do nothing;
       insert into public.harcama_paylari
         select (jsonb_populate_record(null::public.harcama_paylari, x.old)).*

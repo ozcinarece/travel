@@ -26,9 +26,8 @@ export function useHarcamalar(seyahatId: string | undefined, secenek: SorguSecen
         .from('harcamalar')
         .select('*, harcama_paylari(user_id, pay_kurus)')
         .eq('trip_id', seyahatId!)
-        // #737 Parça 1: taslak harcamanın listede görünümü ("Taslak") Parça 2'de; o gelene kadar liste, özet ve bakiyeler yalnız
-        // kesin harcamaları görür. Hesaplar ayrıca taslağı dışarıda bırakır (hesap.ts › kesinler).
-        .eq('taslak', false)
+        // #737 Parça 1: `taslak` sütunu sunucuda henüz yok (göç Parça 2 ile gider); burada sütuna süzgeç yok. Liste süzgeci ve
+        // "Taslak" görünümü Parça 2'de. Hesaplar alanı olmayan kaydı kesin sayar (hesap.ts › kesinler).
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data ?? []) as Harcama[];
