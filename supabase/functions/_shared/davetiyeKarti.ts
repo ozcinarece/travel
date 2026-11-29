@@ -162,6 +162,22 @@ export function kapakAdresiUygun(adres: string | null | undefined, depo: string)
   return adres.startsWith('https://upload.wikimedia.org/wikipedia/commons/') || (/^https:\/\//.test(kova) && adres.startsWith(kova));
 }
 
+/** Commons küçük resmi en çok bu genişlikte indirilir (çözülen görüntü wasm belleğine sığsın; kart kapağı ~600 px). */
+export const COMMONS_THUMB_EN_GENIS = 2560;
+const COMMONS_THUMB = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/[^/]+\/(?:(?:lossy|lossless)-)?(?:page\d+-)?(\d{2,5})px-[^/]+$/;
+
+/**
+ * Önizleme görselinde kapak yalnız boyutu bilinen kaynaktan indirilir: kendi `icerik` kovamız ya da Commons'un küçük resmi
+ * (`/thumb/…/<genişlik>px-…`, en çok `COMMONS_THUMB_EN_GENIS`). Commons'un özgün dosyası (boyutu ve biçimi belirsiz;
+ * WebP/TIFF, çok büyük JPEG) indirilmez, kart kapaksız (yer tutucuyla) çizilir. Önce `kapakAdresiUygun` (izin listesi).
+ */
+export function kapakIndirilebilir(adres: string | null | undefined, depo: string): boolean {
+  if (!kapakAdresiUygun(adres, depo)) return false;
+  if (!adres!.startsWith('https://upload.wikimedia.org/')) return true;
+  const m = COMMONS_THUMB.exec(adres!);
+  return !!m && Number(m[1]) <= COMMONS_THUMB_EN_GENIS;
+}
+
 /** SeyahatKapagi.kapakTonu'nun aynısı (seyahat kimliğinden kararlı ton). */
 export function kapakTonu(kimlik: string): number {
   let h = 0;
@@ -178,7 +194,7 @@ export function kartModeli(o: OzetGirdisi, depo: string): KartModeli {
     tarih: o.start_date && o.end_date ? `${tarihAraligi(o.start_date, o.end_date)} · ${gun}` : gun,
     cubuklar,
     bosMetni: bosGunMetni(cubuklar),
-    kapak: kapakUrl && kapakAdresiUygun(kapakUrl, depo) ? { url: kapakUrl, atif: atifMetni(o.kapak_atif) } : null,
+    kapak: kapakUrl && kapakIndirilebilir(kapakUrl, depo) ? { url: kapakUrl, atif: atifMetni(o.kapak_atif) } : null,
     ton: kapakTonu(o.trip_id),
   };
 }

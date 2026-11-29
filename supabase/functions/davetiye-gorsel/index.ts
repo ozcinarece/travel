@@ -5,17 +5,20 @@
 // token'ı bilen herkes görür, yani davet sayfasının (/r/{token}) zaten gösterdiğinden fazlası yok; davet edenin adı ve
 // yüzü görselde hiç yok (#231). Veri yalnız `davet_ozeti`nden (sayfanın kullandığı RPC).
 //
-// Önbellek: anahtar = SHA-256(görsel sürümü + kartın görünen her şeyi). Görsel özel `davetiye` kovasında
-// `{trip_id}/{anahtar}.png`; aynı kart için ikinci kez çizilmez. Kart değişince yeni görsel çizilir, aynı seyahatin eski
-// görselleri silinir (yalnız önbellek). Cevap `Cache-Control: public, max-age=600`.
+// Önbellek (`_shared/davetiyeOnbellek.ts`): anahtar = SHA-256(görsel sürümü + kartın görünen her şeyi). Görsel özel
+// `davetiye` kovasında `{trip_id}/{anahtar}.png`; aynı kart için ikinci kez çizilmez. Kapak inmediyse yer tutuculu görsel
+// 15 dk'lık kısa önbelleğe yazılır (o sürede Commons'a gidilmez, yeniden çizilmez). Kart değişince yeni görsel çizilir, aynı
+// seyahatin eski görselleri silinir (yalnız önbellek). Cevap `Cache-Control: public, max-age=600` (kapaksızsa 60).
 //
-// Dış istek: Google'a SIFIR. Kapak yalnız Commons ya da kendi `icerik` kovamızdan (izin listesi); yazı tipi ve resvg
-// WebAssembly'si yalnız soğuk başlangıçta bir kez, sabit sürümle npm CDN'inden. Log'a token, seyahat kimliği yazılmaz.
+// Dış istek: Google'a SIFIR. Kapak yalnız Commons küçük resminden (`/thumb/…/<genişlik>px-`) ya da kendi `icerik`
+// kovamızdan (izin listesi, `kapakIndirilebilir`); yazı tipi ve resvg WebAssembly'si yalnız soğuk başlangıçta bir kez,
+// sabit sürümle npm CDN'inden. Log'a token, seyahat kimliği yazılmaz.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import satori from 'npm:satori@0.18.3';
 import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 
 import { GORSEL, kartAgaci, kartModeli, onbellekGirdisi, type OzetGirdisi } from '../_shared/davetiyeKarti.ts';
+import { davetiyeGorseli } from '../_shared/davetiyeOnbellek.ts';
 
 const KOVA = 'davetiye';
 /** Davet token'ı (trips.invite_token) biçimi; başka her şey 404 (veritabanına gitmeden). */
@@ -149,43 +152,36 @@ Deno.serve(async (istek) => {
   if (!o || typeof o.trip_id !== 'string' || !UUID.test(o.trip_id)) return yok();
 
   const model = kartModeli(o, url);
-  const yol = `${o.trip_id}/${await ozetle(onbellekGirdisi(model))}.png`;
   const kova = servis.storage.from(KOVA);
-  const { data: onbellekte } = await kova.download(yol);
-  if (onbellekte) return png(onbellekte);
-
-  // Önbellekte yok: çiz, yaz, aynı seyahatin eski görsellerini sil.
-  let cizim: Uint8Array;
-  let kapak: string | null = null;
   try {
-    const fonts = await hazirla();
-    const ciz = async (k: string | null) => {
-      const svg = await satori(kartAgaci(model, k) as unknown as Parameters<typeof satori>[0], { width: GORSEL.genislik, height: GORSEL.yukseklik, fonts });
-      return new Resvg(svg, { fitTo: { mode: 'width', value: GORSEL.genislik } }).render().asPng();
-    };
-    kapak = model.kapak ? await kapakVerisi(model.kapak.url) : null;
-    try {
-      cizim = await ciz(kapak);
-    } catch (e) {
-      // Kapak çözülemediyse (bozuk dosya) kart yer tutucuyla çizilir; görsel yine çıkar.
-      if (!kapak) throw e;
-      kapak = null;
-      cizim = await ciz(null);
-    }
+    const { veri, sure } = await davetiyeGorseli({
+      tripId: o.trip_id,
+      anahtar: await ozetle(onbellekGirdisi(model)),
+      kapakBekleniyor: !!model.kapak,
+      simdi: Date.now(),
+      kapakIndir: () => (model.kapak ? kapakVerisi(model.kapak.url) : Promise.resolve(null)),
+      // Yazı tipi ve wasm yalnız çizim gerekince (önbellekten dönen istek soğuk başlangıçta CDN'e gitmez).
+      ciz: async (k) => {
+        const fonts = await hazirla();
+        const svg = await satori(kartAgaci(model, k) as unknown as Parameters<typeof satori>[0], { width: GORSEL.genislik, height: GORSEL.yukseklik, fonts });
+        return new Resvg(svg, { fitTo: { mode: 'width', value: GORSEL.genislik } }).render().asPng();
+      },
+      depo: {
+        indir: async (yol) => (await kova.download(yol)).data,
+        yukle: async (yol, veri) => {
+          const { error: yazmaHatasi } = await kova.upload(yol, veri, { contentType: 'image/png', upsert: true });
+          if (yazmaHatasi) console.error('davetiye-gorsel: önbelleğe yazılamadı');
+          return !yazmaHatasi;
+        },
+        listele: async (klasor) => (await kova.list(klasor, { limit: 100 })).data,
+        sil: async (yollar) => {
+          await kova.remove(yollar);
+        },
+      },
+    });
+    return png(veri, sure);
   } catch (e) {
     console.error('davetiye-gorsel: çizilemedi', e instanceof Error ? e.name : '');
     return cevap('geçici hata', 503, { 'retry-after': '30' });
   }
-  // Kapak bekleniyordu ama inmedi (geçici olabilir): yer tutuculu görsel bu anahtarla önbelleğe yazılmaz (yoksa kart
-  // değişene kadar kapaksız kalır) ve kısa süre önbelleklenir; sonraki istek kapağı yeniden dener.
-  if (model.kapak && !kapak) return png(cizim, 60);
-  const { error: yazmaHatasi } = await kova.upload(yol, cizim, { contentType: 'image/png', upsert: true });
-  if (yazmaHatasi) {
-    console.error('davetiye-gorsel: önbelleğe yazılamadı');
-  } else {
-    const { data: liste } = await kova.list(o.trip_id, { limit: 100 });
-    const eskiler = (liste ?? []).map((d) => `${o.trip_id}/${d.name}`).filter((ad) => ad !== yol && ad.endsWith('.png'));
-    if (eskiler.length > 0) await kova.remove(eskiler);
-  }
-  return png(cizim);
 });

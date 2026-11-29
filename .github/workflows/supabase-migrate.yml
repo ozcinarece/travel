@@ -79,7 +79,9 @@ jobs:
           # Sürüm sabit: token sabitlenmemiş bir pakete görünmesin.
           npx --yes supabase@3.4.0 functions deploy --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
           # #667 KK2: davet önizleme görseli herkese açık (WhatsApp gibi önizleme tarayıcıları JWT taşımaz); erişimi davet
-          # token'ı belirler (davet sayfasıyla aynı). Yalnız bu fonksiyon geçitsiz yeniden dağıtılır.
+          # token'ı belirler (davet sayfasıyla aynı). Yalnız bu fonksiyon geçitsiz yeniden dağıtılır. Geçitsiz olduğu için
+          # fonksiyon kendini sınırlar: token biçimi veritabanından önce denetlenir, görsel kart başına önbellekte (kapak
+          # inmediyse de 15 dk), kapak yalnız izinli kaynaktan ve Commons küçük resminden (davetiye-gorsel/index.ts başı).
           npx --yes supabase@3.4.0 functions deploy davetiye-gorsel --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes --no-verify-jwt
       - name: Özet
         if: always()

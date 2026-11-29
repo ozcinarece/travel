@@ -1,6 +1,6 @@
 // #137 KK5: "Davet linkini gönder" — ilk kez basıldığında profil onayı alt sayfası, sonra sistem paylaşım sayfası.
 // Web'de navigator.share; yoksa link panoya kopyalanır. Olay: davet_paylasildi (#110 sayacı).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, Share } from 'react-native';
 
 import { olayYaz } from '@/features/icerik/sorgular';
@@ -9,11 +9,13 @@ import { t } from '@/i18n';
 import { davetLinki } from '@/lib/davetLinki';
 import { useOturum } from '@/lib/oturum';
 
-import { profilOnayiVerildiMi, profilOnayiniYaz } from './sorgular';
+import { kartYaziminiBitir, profilOnayiVerildiMi, profilOnayiniYaz } from './sorgular';
 
 type SeyahatOzeti = { id: string; invite_token: string; name?: string | null; city_label: string };
 
 export async function davetiPaylas(seyahat: SeyahatOzeti): Promise<'paylasildi' | 'kopyalandi' | 'vazgecildi'> {
+  // #667 KK2: önizleme görseli linkle birlikte çekilir; bekleyen davetiye kartı önce sunucuya (kısa süre sınırıyla).
+  await kartYaziminiBitir(seyahat.id);
   const link = davetLinki(seyahat.invite_token);
   const metin = t('davet.paylasMetin', { ad: seyahatAdi(seyahat), link });
   let sonuc: 'paylasildi' | 'kopyalandi' | 'vazgecildi' = 'vazgecildi';
@@ -42,7 +44,19 @@ export function useDavetPaylas(seyahat: SeyahatOzeti, onSonuc?: (s: 'paylasildi'
   const { session } = useOturum();
   const kullaniciId = session?.user.id;
   const [onayAcik, setOnayAcik] = useState(false);
-  const gonder = async () => onSonuc?.(await davetiPaylas(seyahat));
+  // Paylaşım kart yazımını bekleyebilir (en çok birkaç saniye): o arada ikinci dokunuş ikinci paylaşım sayfası açmaz.
+  const suruyor = useRef(false);
+  const gonder = async () => {
+    if (suruyor.current) return;
+    suruyor.current = true;
+    try {
+      // Sonuç önce alınır: `onSonuc?.(await …)` geri çağrı yoksa paylaşımı hiç çalıştırmıyordu (BunuSecCekmecesi).
+      const sonuc = await davetiPaylas(seyahat);
+      onSonuc?.(sonuc);
+    } finally {
+      suruyor.current = false;
+    }
+  };
   const paylas = async () => {
     if (await profilOnayiVerildiMi(kullaniciId)) return gonder();
     setOnayAcik(true);

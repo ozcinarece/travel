@@ -40,27 +40,73 @@ export function useDavetOzeti(token: string | undefined) {
 const yazilanKartlar = new Map<string, string>();
 /** Plan hesabı (matris, rota) otururken art arda gelen ara sonuçlar yazılmasın diye bekleme. */
 export const KART_YAZMA_BEKLEMESI_MS = 2500;
+/**
+ * Paylaşım açılmadan önce kart yazımı en çok bu kadar beklenir; geç kalırsa paylaşım yine açılır. Web'de kısa: tarayıcı
+ * `navigator.share`'i yalnız dokunuştan hemen sonra açar (kullanıcı etkinliği birkaç saniyede düşer).
+ */
+export const PAYLASIM_ONCESI_YAZMA_SINIRI_MS = Platform.OS === 'web' ? 1000 : 3000;
+/** Beklemede olan yazım (seyahat → hemen gönder): "Davetiyeyi gönder" beklemeyi keser. */
+const bekleyenYazimlar = new Map<string, () => void>();
+/** Sunucuya gitmiş, cevabı beklenen yazım (seyahat → bitince çözülür; hata vermez). */
+const surenYazimlar = new Map<string, Promise<void>>();
+
+function kartiGonder(tripId: string, json: string): Promise<void> {
+  const yazim: Promise<void> = Promise.resolve()
+    .then(() => supabase.rpc('davetiye_karti_yaz', { seyahat: tripId, gunler: JSON.parse(json) }))
+    .then(
+      ({ error }) => {
+        if (!error) yazilanKartlar.set(tripId, json);
+      },
+      () => undefined,
+    )
+    .finally(() => {
+      if (surenYazimlar.get(tripId) === yazim) surenYazimlar.delete(tripId);
+    });
+  surenYazimlar.set(tripId, yazim);
+  return yazim;
+}
 
 /**
  * #667 KK2: Plan sekmesi açıkken davetiye kartının gün sayıları (`davetiyeKartGunleri`) sunucuya yazılır; linki açan kişide
  * (web davet sayfası) ve önizleme görselinde kart bu sayılardan aynı çizilir. Yalnız üye yazar (RPC denetler); yalnız
  * sayılar gider (ad, saat, konum yok). Değişmediyse istek yok; ağ yoksa sessizce geçer, kart bir sonraki açılışta yazılır.
- * `hazir`: tempo hesabı oturdu (matris yükleniyorken ara sonuç yazılmaz).
+ * `hazir`: tempo hesabı oturdu (matris yükleniyorken ara sonuç yazılmaz). Paylaşımdan önce `kartYaziminiBitir` bekleyen
+ * yazımı hemen gönderir.
  */
 export function useDavetiyeKartiniYaz(tripId: string | undefined, gunler: DavetiyeKartGunu[], hazir: boolean) {
   const json = JSON.stringify(gunler);
   useEffect(() => {
     if (!tripId || !hazir || gunler.length === 0 || yazilanKartlar.get(tripId) === json) return;
-    const zaman = setTimeout(() => {
-      supabase
-        .rpc('davetiye_karti_yaz', { seyahat: tripId, gunler: JSON.parse(json) })
-        .then(({ error }) => {
-          if (!error) yazilanKartlar.set(tripId, json);
-        }, () => undefined);
-    }, KART_YAZMA_BEKLEMESI_MS);
-    return () => clearTimeout(zaman);
+    let gitti = false;
+    const gonder = () => {
+      if (gitti) return;
+      gitti = true;
+      clearTimeout(zaman);
+      if (bekleyenYazimlar.get(tripId) === gonder) bekleyenYazimlar.delete(tripId);
+      void kartiGonder(tripId, json);
+    };
+    const zaman = setTimeout(gonder, KART_YAZMA_BEKLEMESI_MS);
+    bekleyenYazimlar.set(tripId, gonder);
+    return () => {
+      clearTimeout(zaman);
+      if (bekleyenYazimlar.get(tripId) === gonder) bekleyenYazimlar.delete(tripId);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tripId, json, hazir]);
+}
+
+/**
+ * #667 KK2 (inceleme 2): davet linki paylaşılmadan önce bekleyen kart yazımı hemen gönderilir ve en çok `sinirMs` beklenir;
+ * önizleme tarayıcısı (WhatsApp) görseli ilk açılışta çekip önbelleğe aldığı için kart linkten önce sunucuda olmalı.
+ * Hata ya da zaman aşımında da çözülür (paylaşım yine açılır). Bekleyen yazım yoksa hemen döner.
+ */
+export async function kartYaziminiBitir(tripId: string, sinirMs = PAYLASIM_ONCESI_YAZMA_SINIRI_MS): Promise<void> {
+  bekleyenYazimlar.get(tripId)?.();
+  const yazim = surenYazimlar.get(tripId);
+  if (!yazim) return;
+  let zaman: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([yazim, new Promise<void>((coz) => (zaman = setTimeout(coz, sinirMs)))]);
+  clearTimeout(zaman);
 }
 
 /** Katılım: üyelik yazılır (zaten üyeyse dokunulmaz); `davet_katildi` olayı (kanal). Seyahat listesi yenilenir. */
