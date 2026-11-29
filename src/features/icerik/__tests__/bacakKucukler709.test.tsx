@@ -10,7 +10,7 @@ import { kestirimTaksiSn, kestirimYuruyusSn } from '@/schedule/tempo';
 
 import { geziGunOzeti } from '../gezi';
 import { GEZI_GUNLERI_GOMME } from '../gommeler';
-import type { GeziRotaBacagi, GeziRotalari } from '../geziRota';
+import { geziRotaAnahtari, type GeziRotaBacagi, type GeziRotalari } from '../geziRota';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 let mockRotalar: GeziRotalari = new Map();
@@ -122,5 +122,13 @@ describe('#709 KK3 araç bacağında yürüyüş yolu yoksa da araç rotası', (
     expect(o.bacakDk).toEqual([10]);
     expect(o.bacakKestirim).toEqual([false]);
     expect(o.yuruyusM).toBe(0);
+  });
+});
+
+describe('#709 gelis değişince rota önbelleği yeniden okunur', () => {
+  it('sorgu anahtarı durağın gelis\'ini içerir', () => {
+    const gun = (gelis?: 'yuru' | 'arac') => ({ id: 'g', gezi_duraklari: [{ id: 'A' }, { id: 'B', gelis }] as unknown as GeziDuragi[] });
+    expect(geziRotaAnahtari(gun('arac'))).not.toEqual(geziRotaAnahtari(gun('yuru')));
+    expect(geziRotaAnahtari(gun())[3]).toBe('A,B');
   });
 });
