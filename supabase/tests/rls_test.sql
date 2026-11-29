@@ -6314,4 +6314,268 @@ drop table once_383, sonra_383;
 delete from public.trips where id = '38300000-0000-4000-8000-000000000010';
 delete from auth.users where id in (:U383, :V383);
 
+-- ---------------------------------------------------------------- #737 Parça 1: yol fiyatları (BO), mesafe önbelleği, oylar
+-- KK16: herkes (oturumlu) okur, yalnız admin yazar; çift yönsüz (ters sırayla eklenen aynı çift reddedilir); başlangıç verisi.
+reset role;
+\set YS '''73700000-0000-4000-8000-000000000001'''
+\set YU '''73700000-0000-4000-8000-000000000002'''
+\set YD '''73700000-0000-4000-8000-000000000003'''
+\set YN '''73700000-0000-4000-8000-000000000004'''
+insert into auth.users (id, is_anonymous) values (:YS, false), (:YU, false), (:YD, false), (:YN, false);
+insert into public.profiles (id, name, username) values (:YS, 'Selin', 'selin737'), (:YU, 'Umut', 'umut737'), (:YD, 'Deniz', 'deniz737'), (:YN, 'Disari', 'disari737');
+do $$
+begin
+  assert public.yol_sehir_anahtari('  İstanbul ') = 'istanbul', 'anahtar: İ ve boşluk';
+  assert public.yol_sehir_anahtari('ESKİŞEHİR') = 'eskisehir', 'anahtar: büyük harf';
+  assert public.yol_sehir_anahtari('Afyon Karahisar') = 'afyon-karahisar', 'anahtar: boşluk tire olur';
+  assert (select count(*) from public.yol_ciftleri where sehir_a = 'istanbul' or sehir_b = 'istanbul') = 5, 'başlangıç: İstanbul''dan beş çift';
+  assert (select sehir_a || '>' || sehir_b from public.yol_ciftleri where ad_a = 'Eskişehir' or ad_b = 'Eskişehir') = 'eskisehir>istanbul', 'çift sıralı yazılır';
+  assert (select ad_a from public.yol_ciftleri where sehir_b = 'istanbul' and sehir_a = 'eskisehir') = 'Eskişehir', 'adlar anahtarla birlikte yer değiştirir';
+  assert (select benzin_kurus from public.yol_ayarlari) > 0, 'genel ayar var';
+end $$;
+set role authenticated;
+select pg_temp.as_user(:YU);
+do $$
+begin
+  assert (select count(*) from public.yol_ciftleri) >= 5, 'üye fiyatları okur';
+  assert (select count(*) from public.yol_ayarlari) = 1, 'üye genel ayarı okur';
+end $$;
+update public.yol_ayarlari set benzin_kurus = 1;
+update public.yol_ciftleri set kopru_otoyol_kurus = 1;
+delete from public.yol_ciftleri;
+do $$
+begin
+  assert (select benzin_kurus from public.yol_ayarlari) = 5500, 'admin olmayan genel ayarı değiştiremez';
+  assert not exists (select 1 from public.yol_ciftleri where kopru_otoyol_kurus = 1), 'admin olmayan fiyatı değiştiremez';
+  assert (select count(*) from public.yol_ciftleri) >= 5, 'admin olmayan çift silemez';
+end $$;
+select pg_temp.hata_bekle($$insert into public.yol_ciftleri (ad_a, ad_b) values ('Bolu', 'Düzce')$$, '42501');
+select pg_temp.as_user(:YU, true);
+do $$ begin assert (select count(*) from public.yol_ciftleri) >= 5, 'misafir de okur'; end $$;
+reset role;
+set role anon;
+select pg_temp.as_user(null);
+select pg_temp.hata_bekle($$select count(*) from public.yol_ciftleri$$, '42501');
+reset role;
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+insert into public.yol_ciftleri (ad_a, ad_b, kopru_otoyol_kurus) values ('Düzce', 'Bolu', 12000);
+do $$
+begin
+  assert (select ad_a || '–' || ad_b from public.yol_ciftleri where sehir_a = 'bolu' and sehir_b = 'duzce') = 'Bolu–Düzce', 'admin ekler; sıralanır';
+end $$;
+select pg_temp.hata_bekle($$insert into public.yol_ciftleri (ad_a, ad_b) values ('BOLU', 'düzce')$$, '23505');
+select pg_temp.hata_bekle($$insert into public.yol_ciftleri (ad_a, ad_b) values ('Bolu', ' bolu ')$$, '23514');
+-- Tren alanları birlikte; en az ≤ en çok; alt satır fiyatsız olmaz.
+select pg_temp.hata_bekle($$update public.yol_ciftleri set tren_min_kurus = 100 where sehir_a = 'bolu'$$, '23514');
+select pg_temp.hata_bekle($$update public.yol_ciftleri set tren_min_kurus = 200, tren_max_kurus = 100, tren_dakika = 60 where sehir_a = 'bolu'$$, '23514');
+select pg_temp.hata_bekle($$update public.yol_ciftleri set otobus_alt = 'x' where sehir_a = 'bolu'$$, '23514');
+-- Fiyat değişince güncelleme tarihi bugün olur (elle verilmediyse).
+update public.yol_ciftleri set guncellendi = '2026-01-01' where sehir_a = 'bolu';
+update public.yol_ciftleri set otobus_min_kurus = 20000, otobus_max_kurus = 30000, otobus_dakika = 70 where sehir_a = 'bolu';
+update public.yol_ayarlari set benzin_kurus = 5600;
+do $$
+begin
+  assert (select guncellendi from public.yol_ciftleri where sehir_a = 'bolu') = current_date, 'fiyat değişince tarih bugün';
+  assert (select benzin_kurus from public.yol_ayarlari) = 5600, 'admin genel ayarı değiştirir';
+  assert (select guncellendi from public.yol_ayarlari) = current_date, 'genel ayar tarihi bugün';
+end $$;
+select pg_temp.hata_bekle($$insert into public.yol_ayarlari (id, benzin_kurus, tuketim_l_100km) values (false, 1000, 7)$$, '23514');
+delete from public.yol_ciftleri where sehir_a = 'bolu';
+do $$ begin assert not exists (select 1 from public.yol_ciftleri where sehir_a = 'bolu'), 'admin siler'; end $$;
+update public.yol_ayarlari set benzin_kurus = 5500;
+
+-- KK3: mesafe önbelleği istemciye kapalı (admin dahil); yalnız service_role.
+select pg_temp.hata_bekle($$select count(*) from public.yol_mesafeleri$$, '42501');
+select pg_temp.as_user(:YU);
+select pg_temp.hata_bekle($$select count(*) from public.yol_mesafeleri$$, '42501');
+select pg_temp.hata_bekle($$insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye) values ('ChIJaaaaaaaaaa', 'ChIJbbbbbbbbbb', 1, 1)$$, '42501');
+reset role;
+select pg_temp.hata_bekle($$insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye) values ('ChIJbbbbbbbbbb', 'ChIJaaaaaaaaaa', 1, 1)$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye) values ('ChIJaaaaaaaaaa', 'ChIJbbbbbbbbbb', 1, null)$$, '23514');
+insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye) values ('ChIJaaaaaaaaaa', 'ChIJbbbbbbbbbb', 330000, 13200);
+-- E1: Edge Function JS `<` (kod birimi) ile sıralar; sütunlar collate "C" olduğu için veritabanının yereli ne olursa olsun aynı
+-- sıra geçer (büyük harf ve "_" küçük harften önce). Çift anahtarı da (yol_ciftleri) bayt sırasıyla.
+insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye) values ('ChIJZzzzzzzzzz', 'ChIJaaaaaaaaaa', 1, 1), ('ChIJ_zzzzzzzzz', 'ChIJaaaaaaaaaa', 1, 1);
+select pg_temp.hata_bekle($$insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye) values ('ChIJaaaaaaaaaa', 'ChIJZzzzzzzzzz', 1, 1)$$, '23514');
+do $$
+begin
+  assert (select count(*) from pg_catalog.pg_attribute a join pg_catalog.pg_collation c on c.oid = a.attcollation
+          where a.attrelid in ('public.yol_mesafeleri'::regclass, 'public.yol_ciftleri'::regclass)
+            and a.attname in ('yer_a', 'yer_b', 'sehir_a', 'sehir_b') and c.collname = 'C') = 4, 'E1: anahtar sütunları collate "C"';
+end $$;
+insert into public.yol_mesafeleri (yer_a, yer_b) values ('ChIJaaaaaaaaaa', 'ChIJcccccccccc');
+delete from public.yol_mesafeleri;
+
+-- KK8: oylar. Selin seyahati kurar, Umut ve Deniz katılır; dışarıdan biri göremez, yazamaz.
+set role authenticated;
+select pg_temp.as_user(:YS);
+insert into public.trips (owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date)
+  values (:YS, 'ChIJ-yol737', 'Eskişehir', 'TR', 39.77, 30.52, 'Europe/Istanbul', '2026-12-05', '2026-12-06');
+reset role;
+select id as y_trip, invite_token as y_token from public.trips where owner_id = :YS \gset
+select set_config('test.y_trip', :'y_trip', false);
+set role authenticated;
+select pg_temp.as_user(:YU);
+select public.join_trip(:'y_token', 'Umut');
+select pg_temp.as_user(:YD);
+select public.join_trip(:'y_token', 'Deniz');
+select pg_temp.as_user(:YS);
+insert into public.yol_oylari (trip_id, user_id, secenek) values (:'y_trip', :YS, 'araba');
+select pg_temp.hata_bekle(format('insert into public.yol_oylari (trip_id, user_id, secenek) values (%L, %L, %L)',
+  current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000002', 'tren'), '42501');
+select pg_temp.hata_bekle(format('insert into public.yol_oylari (trip_id, user_id, secenek) values (%L, %L, %L)',
+  current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000001', 'tren'), '23505');
+select pg_temp.hata_bekle(format('insert into public.yol_oylari (trip_id, user_id, secenek) values (%L, %L, %L) on conflict (trip_id, user_id) do update set secenek = excluded.secenek',
+  current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000001', 'gemi'), '23514');
+-- Oyu taşımak: upsert (tek oy kalır).
+insert into public.yol_oylari (trip_id, user_id, secenek) values (:'y_trip', :YS, 'tren')
+  on conflict (trip_id, user_id) do update set secenek = excluded.secenek, updated_at = now();
+select pg_temp.as_user(:YU);
+insert into public.yol_oylari (trip_id, user_id, secenek) values (:'y_trip', :YU, 'araba');
+update public.yol_oylari set secenek = 'ucak' where user_id = :YS;
+delete from public.yol_oylari where user_id = :YS;
+do $$
+declare t uuid := current_setting('test.y_trip')::uuid;
+begin
+  assert (select count(*) from public.yol_oylari where trip_id = t) = 2, 'üye bütün oyları okur';
+  assert (select secenek from public.yol_oylari where trip_id = t and user_id = '73700000-0000-4000-8000-000000000001') = 'tren',
+    'oy taşındı; başkası değiştiremez, silemez';
+end $$;
+select pg_temp.hata_bekle(format('update public.yol_oylari set user_id = %L where user_id = %L',
+  '73700000-0000-4000-8000-000000000003', '73700000-0000-4000-8000-000000000002'), '42501');
+delete from public.yol_oylari where user_id = :YU;
+do $$ begin assert not exists (select 1 from public.yol_oylari where user_id = '73700000-0000-4000-8000-000000000002'), 'üye kendi oyunu geri alır'; end $$;
+select pg_temp.as_user(:YN);
+do $$ begin assert (select count(*) from public.yol_oylari) = 0, 'üye olmayan oyları göremez'; end $$;
+select pg_temp.hata_bekle(format('insert into public.yol_oylari (trip_id, user_id, secenek) values (%L, %L, %L)',
+  current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000004', 'araba'), '42501');
+
+-- KK14–KK15: taslak harcama. Umut (ekleyen) Deniz'i sürücü yapar; 4.000 ₺ arabadaki üç kişiye eşit (kalan kuruş sürücüye).
+select pg_temp.as_user(:YU);
+select public.harcama_taslak_ekle(:'y_trip', 'Araba · gidiş-dönüş', 400001, :YD, array[:YS, :YU, :YD]::uuid[]) as t1 \gset
+select set_config('test.t1', :'t1', false);
+do $$
+declare h uuid := current_setting('test.t1')::uuid; t uuid := current_setting('test.y_trip')::uuid;
+begin
+  assert (select taslak and kategori = 'ulasim' and odeyen_id = '73700000-0000-4000-8000-000000000003' and olusturan = auth.uid()
+          from public.harcamalar where id = h), 'taslak: ulaşım, ödeyen sürücü, ekleyen çağıran';
+  assert (select sum(pay_kurus) from public.harcama_paylari where harcama_id = h) = 400001, 'paylar toplamı';
+  assert (select pay_kurus from public.harcama_paylari where harcama_id = h and user_id = '73700000-0000-4000-8000-000000000003') = 133335, 'kalan kuruş sürücüye';
+  assert public.seyahat_net(t, '73700000-0000-4000-8000-000000000003') = 0, 'taslak bakiyeye girmez (sürücü)';
+  assert public.seyahat_net(t, '73700000-0000-4000-8000-000000000001') = 0, 'taslak bakiyeye girmez (pay sahibi)';
+  assert not public.seyahat_hesabinda(t, '73700000-0000-4000-8000-000000000001'), 'taslak hesapta saymaz';
+end $$;
+-- Taslak yüzünden hesaplaşma açılamaz (açık borç yok).
+select pg_temp.hata_bekle(format('insert into public.odesmeler (trip_id, kimden, kime, tl_kurus) values (%L, %L, %L, 100)',
+  current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000002', '73700000-0000-4000-8000-000000000003'), '22023');
+-- Doğrudan taslak eklenemez; üye olmayan sürücü / kişi, boş liste, sıfır tutar reddedilir.
+select pg_temp.hata_bekle(format('insert into public.harcamalar (trip_id, tutar_kurus, tl_kurus, odeyen_id, taslak) values (%L, 100, 100, %L, true)',
+  current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000002'), '42501');
+select pg_temp.hata_bekle(format('select public.harcama_taslak_ekle(%L, %L, 100, %L, array[%L]::uuid[])', current_setting('test.y_trip'), 'x',
+  '73700000-0000-4000-8000-000000000004', '73700000-0000-4000-8000-000000000002'), '22023');
+select pg_temp.hata_bekle(format('select public.harcama_taslak_ekle(%L, %L, 100, %L, array[%L]::uuid[])', current_setting('test.y_trip'), 'x',
+  '73700000-0000-4000-8000-000000000002', '73700000-0000-4000-8000-000000000004'), '22023');
+select pg_temp.hata_bekle(format('select public.harcama_taslak_ekle(%L, %L, 100, %L, %L::uuid[])', current_setting('test.y_trip'), 'x',
+  '73700000-0000-4000-8000-000000000002', '{}'), '22023');
+select pg_temp.hata_bekle(format('select public.harcama_taslak_ekle(%L, %L, 0, %L, array[%L]::uuid[])', current_setting('test.y_trip'), 'x',
+  '73700000-0000-4000-8000-000000000002', '73700000-0000-4000-8000-000000000002'), '22023');
+-- Kimse taslağı düzenleyemez: ekleyen (doğrudan ve harcama_kaydet), sahip, sürücü bile doğrudan; kesin harcama taslağa çevrilemez.
+select pg_temp.hata_bekle(format('update public.harcamalar set aciklama = %L where id = %L', 'x', current_setting('test.t1')), '42501');
+select pg_temp.hata_bekle(format('update public.harcamalar set taslak = false where id = %L', current_setting('test.t1')), '42501');
+select pg_temp.hata_bekle(format('select public.harcama_kaydet(%L, %L, %L, 100, %L, 100, %L, %L, null, null, %L)',
+  current_setting('test.y_trip'), current_setting('test.t1'), 'x', 'TRY', 'ulasim', '73700000-0000-4000-8000-000000000003',
+  '[{"user_id": "73700000-0000-4000-8000-000000000003", "pay_kurus": 100}]'), '42501');
+select pg_temp.as_user(:YS);
+select pg_temp.hata_bekle(format('update public.harcamalar set tl_kurus = 100, tutar_kurus = 100 where id = %L', current_setting('test.t1')), '42501');
+select pg_temp.hata_bekle(format('select public.harcama_kesinlestir(%L, 100)', current_setting('test.t1')), '42501');
+-- Sahip taslağı silemez (ekleyen ya da sürücü değil).
+select pg_temp.hata_bekle(format('delete from public.harcamalar where id = %L', current_setting('test.t1')), '42501');
+select pg_temp.hata_bekle(format('select public.degisikligi_geri_al(%s)',
+  (select id from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and old is null)), '42501');
+do $$ begin assert exists (select 1 from public.harcamalar where id = current_setting('test.t1')::uuid), 'sahip taslağı silemedi'; end $$;
+select public.harcama_kaydet(:'y_trip', null, 'Kahve', 3000, 'TRY', 3000, 'yemek', :YS, null, null,
+  jsonb_build_array(jsonb_build_object('user_id', :YS, 'pay_kurus', 1500), jsonb_build_object('user_id', :YU, 'pay_kurus', 1500))) as k1 \gset
+select pg_temp.hata_bekle(format('update public.harcamalar set taslak = true where id = %L', :'k1'), '42501');
+do $$ begin assert public.seyahat_net(current_setting('test.y_trip')::uuid, '73700000-0000-4000-8000-000000000001') = 1500, 'kesin harcama bakiyeye girer'; end $$;
+-- Sürücü gerçek tutarı yazar ve kesinleştirir: paylar aynı üç kişiye yeniden eşit; bakiyeye girer.
+select pg_temp.as_user(:YD);
+update public.harcamalar set tl_kurus = 360000, tutar_kurus = 360000 where id = :'t1';
+do $$ begin assert (select tl_kurus from public.harcamalar where id = current_setting('test.t1')::uuid) = 400001, 'sürücü de doğrudan düzenleyemez'; end $$;
+select pg_temp.hata_bekle(format('select public.harcama_kesinlestir(%L, 0)', current_setting('test.t1')), '22023');
+select public.harcama_kesinlestir(:'t1', 360000);
+do $$
+declare h uuid := current_setting('test.t1')::uuid; t uuid := current_setting('test.y_trip')::uuid;
+begin
+  assert (select not taslak and tl_kurus = 360000 and tutar_kurus = 360000 from public.harcamalar where id = h), 'kesinleşti';
+  assert (select count(*) from public.harcama_paylari where harcama_id = h and pay_kurus = 120000) = 3, 'paylar yeniden eşit';
+  assert public.seyahat_net(t, '73700000-0000-4000-8000-000000000003') = 240000, 'kesinleşince bakiyeye girer';
+  assert exists (select 1 from public.changes where entity = 'harcamalar' and entity_id = h::text and field = 'taslak'), 'kesinleştirme akışa düşer';
+end $$;
+select pg_temp.hata_bekle(format('select public.harcama_kesinlestir(%L, 100)', current_setting('test.t1')), '22023');
+-- Ö1: kesinleştirme "Son değişiklikler"den geri alınamaz (sürücü, ekleyen, sahip); tutar ve kesinlik yerinde kalır.
+select pg_temp.hata_bekle(format('select public.degisikligi_geri_al(%s)',
+  (select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and field = 'tl_kurus')), '22023');
+select pg_temp.as_user(:YU);
+select pg_temp.hata_bekle(format('select public.degisikligi_geri_al(%s)',
+  (select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and field = 'tl_kurus')), '22023');
+select pg_temp.hata_bekle(format('select public.degisikligi_geri_al(%s)',
+  (select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and field = 'taslak')), '22023');
+select pg_temp.as_user(:YS);
+select pg_temp.hata_bekle(format('select public.degisikligi_geri_al(%s)',
+  (select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and field = 'tl_kurus')), '22023');
+do $$
+declare h uuid := current_setting('test.t1')::uuid;
+begin
+  assert (select not taslak and tl_kurus = 360000 from public.harcamalar where id = h), 'Ö1: kesinleştirme geri alınmadı';
+  assert (select sum(pay_kurus) from public.harcama_paylari where harcama_id = h) = 360000, 'Ö1: paylar yerinde';
+end $$;
+-- Kesinleşen harcamanın sonraki düzenlemesi bugünkü kuralla (ekleyen ya da sahip) ve geri alınabilir.
+select pg_temp.as_user(:YU);
+update public.harcamalar set aciklama = 'Araba · dönüş dahil' where id = :'t1';
+select public.degisikligi_geri_al((select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.t1') and field = 'aciklama'));
+do $$ begin assert (select aciklama from public.harcamalar where id = current_setting('test.t1')::uuid) = 'Araba · gidiş-dönüş', 'kesin harcamada geri al çalışır'; end $$;
+-- Geri al: `taslak` sütunu gelmeden silinmiş harcamanın kaydında (`changes.old`) `taslak` anahtarı yok; silme geri alınınca
+-- harcama kesin (`taslak = false`) olarak döner, NOT NULL'a takılmaz.
+select set_config('test.k1', :'k1', false);
+select pg_temp.as_user(:YS);
+delete from public.harcamalar where id = :'k1';
+reset role;
+update public.changes set old = old - 'taslak'
+  where entity = 'harcamalar' and entity_id = :'k1' and field is null and new is null;
+do $$ begin
+  assert (select count(*) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.k1')
+          and field is null and new is null and not old ? 'taslak') = 1, 'eski kayıtta taslak anahtarı yok';
+end $$;
+set role authenticated;
+select pg_temp.as_user(:YS);
+select public.degisikligi_geri_al((select max(id) from public.changes where entity = 'harcamalar' and entity_id = :'k1' and field is null and new is null));
+do $$ begin
+  assert (select not taslak and tl_kurus = 3000 from public.harcamalar where id = current_setting('test.k1')::uuid), 'taslak anahtarsız silme geri alındı, kesin';
+  assert (select sum(pay_kurus) from public.harcama_paylari where harcama_id = current_setting('test.k1')::uuid) = 3000, 'paylar da döndü';
+end $$;
+select pg_temp.as_user(:YD);
+-- Silme: taslağı ekleyen de sürücü de siler (sürücü ekleyen ya da sahip olmasa da).
+select pg_temp.as_user(:YS);
+select public.harcama_taslak_ekle(:'y_trip', 'Araba', 9000, :YD, array[:YS, :YD]::uuid[]) as t2 \gset
+select public.harcama_taslak_ekle(:'y_trip', 'Araba', 9000, :YD, array[:YS, :YD]::uuid[]) as t3 \gset
+select pg_temp.as_user(:YU);
+delete from public.harcamalar where id = :'t2';
+do $$ begin assert (select count(*) from public.harcamalar where taslak) = 2, 'üçüncü kişi taslağı silemez'; end $$;
+select pg_temp.as_user(:YD);
+delete from public.harcamalar where id = :'t2';
+select pg_temp.as_user(:YS);
+delete from public.harcamalar where id = :'t3';
+do $$ begin assert not exists (select 1 from public.harcamalar where taslak), 'sürücü ve ekleyen siler'; end $$;
+-- Yabancı anahtar boşalması (durak / ekleyen) taslakta engellenmez; seyahat silinince taslak da gider.
+select public.harcama_taslak_ekle(:'y_trip', 'Araba', 9000, :YD, array[:YS, :YD]::uuid[]) as t4 \gset
+reset role;
+update public.harcamalar set stop_id = null, olusturan = null where id = :'t4';
+set role authenticated;
+select pg_temp.as_user(:YS);
+delete from public.trips where id = :'y_trip';
+reset role;
+do $$ begin assert not exists (select 1 from public.harcamalar where trip_id = current_setting('test.y_trip')::uuid), 'seyahatle taslak da silindi'; end $$;
+delete from auth.users where id in (:YS, :YU, :YD, :YN);
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

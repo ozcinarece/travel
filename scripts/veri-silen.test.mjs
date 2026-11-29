@@ -245,3 +245,15 @@ test('#663 KK6: bilinen boşaltma dosyası durur, tanım dosyası durmaz', async
   const veri = dosyalar.find((d) => d.ad === '20261220100000_bilinen_suresi_gecen_bosaltma.sql').sql;
   assert.equal(veriSilebilir(veri), false);
 });
+
+// #737 Ö2: yol_mesafeleri'ni gece temizliğine ekleyen dosya (temizliği bir kez de çalıştırır) bekçide durur; tablo ve taslak
+// tanım dosyaları durmaz.
+test('#737 Ö2: yol mesafesi temizliği durur, tanım dosyaları durmaz', async () => {
+  const klasor = new URL('../supabase/migrations/', import.meta.url);
+  const adlar = (await readdir(klasor)).filter((a) => a.endsWith('.sql')).sort();
+  const dosyalar = await Promise.all(adlar.map(async (ad) => ({ ad, sql: await readFile(new URL(ad, klasor), 'utf8') })));
+  const sonuc = bekciSonuclari(dosyalar);
+  assert.equal(sonuc.get('20261228200000_yol_fiyatlari.sql'), false);
+  assert.equal(sonuc.get('20261228210000_harcama_taslagi.sql'), false);
+  assert.equal(sonuc.get('20261228220000_yol_mesafesi_temizligi.sql'), true);
+});

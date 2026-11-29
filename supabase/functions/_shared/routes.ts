@@ -82,6 +82,33 @@ export async function rotaBacagi(a: Nokta, b: Nokta, mod: RotaModu): Promise<Rot
   return { seconds: sn, meters: Math.round(r.distanceMeters ?? 0), polyline: r.polyline.encodedPolyline };
 }
 
+// ---------------------------------------------------------------- #737 şehirler arası yol (computeRoutes, DRIVE)
+
+/**
+ * #737 KK3: iki şehir arasındaki araç yolu — süre ve mesafe (polyline istenmez). Uçlar Google place_id'siyle verilir (koordinat
+ * gerekmez). Rota yoksa null.
+ */
+export async function sehirlerArasiYol(kimden: string, kime: string): Promise<{ seconds: number; meters: number } | null> {
+  const anahtar = Deno.env.get('GOOGLE_SERVER_KEY');
+  if (!anahtar) throw new Error('GOOGLE_SERVER_KEY tanımlı değil');
+  googleSay();
+  const cevap = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-goog-api-key': anahtar,
+      'x-goog-fieldmask': 'routes.duration,routes.distanceMeters',
+    },
+    body: JSON.stringify({ origin: { placeId: kimden }, destination: { placeId: kime }, travelMode: 'DRIVE', routingPreference: 'TRAFFIC_UNAWARE' }),
+  });
+  if (!cevap.ok) throw new GoogleHatasi(cevap.status, (await cevap.text()).slice(0, 300));
+  const r = ((await cevap.json()) as RotaCevabi).routes?.[0];
+  const sn = Math.round(Number((r?.duration ?? '0s').replace('s', '')));
+  const m = Math.round(r?.distanceMeters ?? 0);
+  if (!r || !Number.isFinite(sn) || sn <= 0 || m <= 0) return null;
+  return { seconds: sn, meters: m };
+}
+
 // ---------------------------------------------------------------- #192 önerilen gezi günü (tek istekte ara noktalı rota)
 
 /** Essentials SKU'da kalmak için istek başına en çok 10 ara nokta (12 nokta = 11 bacak); daha uzun gün parçalara bölünür. */

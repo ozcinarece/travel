@@ -7,17 +7,21 @@
 // `polyline` her zaman yürüme, `drive_polyline` araba (24 sa istemci / 30 gün sunucu önbelleği).
 // Önbellek: walk_cache satırı (route-matrix ile aynı anahtar) polyline/mode/drive_* sütunlarıyla; ≤ 30 gün.
 // Yalnızca polyline'ı eksik bacaklar (ya da arabası gerekip eksik olanlar) Google'a sorulur; service_role ile yazılır.
+// #737 KK3 `yol` işlemi: { trip_id, yol: { kalkis_place_id } } → kalkış şehri ile seyahatin şehri (trips.city_place_id, DB'den)
+// arasındaki araç yolu: { yol: { metre, saniye } | null, onbellek }. Şehir çifti (yönsüz) başına Google'a bir kez gidilir
+// (computeRoutes DRIVE, `rota` sayacında 1 eleman); yalnız metre ve saniye `yol_mesafeleri`ne yazılır (≤ 30 gün).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { GoogleHatasi } from '../_shared/google.ts';
-import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
+import { govde, hata, json, kullaniciDogrula, type Kullanici } from '../_shared/http.ts';
 import { anahtarAl, noktalariCoz, noktalariOku } from '../_shared/rotaNoktalari.ts';
-import { rotaBacagi, type Nokta, type RotaModu } from '../_shared/routes.ts';
+import { rotaBacagi, sehirlerArasiYol, type Nokta, type RotaModu } from '../_shared/routes.ts';
 import { sayacli } from '../_shared/sayac.ts';
 import { sinirKontrol } from '../_shared/sinir.ts';
+import { ciftAnahtari, placeIdGecerli, tazeMi, yolCevabi, type YolSatiri } from '../_shared/yolMesafesi.ts';
 
 type IstekBacagi = { from: Nokta; to: Nokta };
-type Istek = { trip_id: string; bacaklar: unknown[]; arac?: boolean };
+type Istek = { trip_id: string; bacaklar: unknown[]; arac?: boolean; yol?: { kalkis_place_id?: unknown } };
 
 type CevapBacagi = {
   from_key: string;
@@ -48,6 +52,7 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   const g = await govde<Istek>(istek);
   const tripId = typeof g.trip_id === 'string' ? g.trip_id : '';
   if (!/^[0-9a-f-]{36}$/.test(tripId)) return hata('trip_id geçersiz');
+  if (g.yol !== undefined) return yolIslemi(istek, k, tripId, g.yol?.kalkis_place_id);
   const ciftler = (Array.isArray(g.bacaklar) ? g.bacaklar : [])
     .map((b) => ({ from: anahtarAl((b as { from?: unknown } | null)?.from), to: anahtarAl((b as { to?: unknown } | null)?.to) }))
     .filter((b): b is { from: string; to: string } => b.from !== null && b.to !== null && b.from !== b.to)
@@ -158,3 +163,53 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   }
   return json({ bacaklar: bacaklar.map((b) => bilinen.get(`${b.from.key}>${b.to.key}`)).filter(Boolean), ...(eksik ? { eksik: true } : {}) });
 }));
+
+/** #737 KK3: kalkış şehrinden seyahatin şehrine araç yolu (yönsüz şehir çifti başına bir Google isteği, 30 gün önbellek). */
+async function yolIslemi(istek: Request, k: Kullanici, tripId: string, kalkis: unknown): Promise<Response> {
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const kullanici = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: istek.headers.get('authorization')! } },
+  });
+  // RLS: üye değilse satır dönmez. Varış şehri istemciden alınmaz.
+  const { data: seyahat, error: uyelikHatasi } = await kullanici.from('trips').select('id, city_place_id').eq('id', tripId).maybeSingle();
+  if (uyelikHatasi) return hata('seyahat okunamadı', 500);
+  if (!seyahat) return hata('seyahat bulunamadı', 404);
+  // K2: seyahatin şehri tanımsızsa (kimliği yok ya da biçimi tanınmıyor) istemcinin yolladığı değer suçlanmaz.
+  if (!placeIdGecerli(seyahat.city_place_id)) return hata('seyahatin şehri tanımsız', 422);
+  if (!placeIdGecerli(kalkis)) return hata('kalkış şehri geçersiz');
+  const cift = ciftAnahtari(kalkis, seyahat.city_place_id);
+  // Aynı şehir: yol yok, Google'a gidilmez (Parça 2'de giriş zaten gizli, KK1).
+  if (!cift) return json({ yol: null, onbellek: true, ayni_sehir: true });
+
+  const servis = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const { data: eski, error: okumaHatasi } = await servis
+    .from('yol_mesafeleri')
+    .select('metre, saniye, fetched_at')
+    .eq('yer_a', cift.yer_a)
+    .eq('yer_b', cift.yer_b)
+    .maybeSingle();
+  if (okumaHatasi) return hata('önbellek okunamadı', 500);
+  // ≤ 30 günlük satır sayaçtan önce döner: günlük sınır doluyken de önbellekteki yol verilir (K2). Süresi geçmiş satır hiçbir
+  // yolda istemciye dönmez (Ö2).
+  if (tazeMi(eski as YolSatiri | null, Date.now())) return json({ yol: yolCevabi(eski as YolSatiri), onbellek: true });
+
+  const sinir = await sinirKontrol(k, 'rota', 1);
+  if (sinir) return sinir;
+  try {
+    const yol = await sehirlerArasiYol(cift.yer_a, cift.yer_b);
+    const satir = { ...cift, metre: yol?.meters ?? null, saniye: yol?.seconds ?? null, fetched_at: new Date().toISOString() };
+    // Yazılamazsa cevap yine döner (Google faturalandı); hata kodu loglanır (içerik değil). Sıra kuralı CHECK'le aynı: ciftAnahtari
+    // JS `<` (kod birimi), sütunlar collate "C".
+    const { error } = await servis.from('yol_mesafeleri').upsert(satir, { onConflict: 'yer_a,yer_b' });
+    if (error) console.error('yol_mesafeleri upsert', error.code ?? '', error.message);
+    return json({ yol: yolCevabi(satir), onbellek: false });
+  } catch (e) {
+    if (e instanceof GoogleHatasi) {
+      console.error('route-legs yol google', e.durum, e.message);
+      // Süresi geçmiş satır sunulmaz (Ö2); istemci yolu bilemez, kart "yüklenemedi" gösterir (Parça 2).
+      return json({ yol: null, onbellek: false, eksik: true });
+    }
+    console.error('route-legs yol', e);
+    return hata('sunucu hatası', 500);
+  }
+}
