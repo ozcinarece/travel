@@ -1,6 +1,6 @@
 // #97 B → #143 → #408 KK3 (UX önerileri kanvası `Sayfa_v6_HazirGezi_Harita` · `Sayfa_v5_HazirGezi_Kayik`): hazır gezinin
-// Plan sekmesi. Bütün günler alt alta; ilk gün başlıksız başlar (gün düğmeleri haritanın altında), sonraki günlerin başında
-// "2. gün · Sazova ve Porsuk" (17/800) ve sağda "6 durak". Durak satırı: gün renginde 24 px numara dairesi (#310 yeni gün
+// Plan sekmesi. Bütün günler alt alta; her günün başında (#680 KK1: ilki de) "2. gün · Sazova ve Porsuk" (17/800) ve sağda
+// "6 durak". Durak satırı: gün renginde 24 px numara dairesi (#310 yeni gün
 // renkleri), 52 px foto ya da kamera, ad (15/700), "tür · süre" (13), sağda ince "+" ya da tik (`InceEkle`). Satırlar arasında
 // 2 × 16 px çizgi ve "6 dk yürüyüş" / "12 dk araçla" (12). #192: süreler gerçek yoldan (gezi_rota_onbellek; gün başına bir kez
 // hesaplanır, 30 gün saklanır); yol gelene kadar kestirim. Mini harita, gün çipleri ve gün özeti kalktı (harita üstte, KK1).
@@ -27,32 +27,34 @@ type Props = {
   eklePasif?: boolean;
   /** Satıra dokunuldu (mekan rehberi). */
   onDurak?: (d: GeziDuragi) => void;
+  /** #680 KK1: günün başlığının listedeki yeri (gün sırası `gezi_gunleri` dizinidir); gün hapı listeyi oraya kaydırır. */
+  onGunY?: (gunDizini: number, y: number) => void;
 };
 
-export function GeziPlani({ gezi, ...p }: Props) {
+export function GeziPlani({ gezi, onGunY, ...p }: Props) {
   return (
     <View style={s.kap}>
       {gezi.gezi_gunleri.map((g, i) => (
-        <GunBolumu key={g.id} gun={g} ilk={i === 0} {...p} />
+        <View key={g.id} onLayout={onGunY ? (e) => onGunY(i, e.nativeEvent.layout.y) : undefined}>
+          <GunBolumu gun={g} {...p} />
+        </View>
       ))}
     </View>
   );
 }
 
-function GunBolumu({ gun, ilk, canli, listede, mesgulId, onDurakEkle, eklePasif, onDurak }: Omit<Props, 'gezi'> & { gun: GeziGunu; ilk: boolean }) {
+function GunBolumu({ gun, canli, listede, mesgulId, onDurakEkle, eklePasif, onDurak }: Omit<Props, 'gezi' | 'onGunY'> & { gun: GeziGunu }) {
   const { rotalar } = useGeziRotasi(gun);
   const ozet = useMemo(() => geziGunOzeti(gun.gezi_duraklari, rotalar), [gun, rotalar]);
   const rengi = yeniGunRengi(gun.sira);
   return (
     <View>
-      {ilk ? null : (
-        <View style={s.gunBaslik}>
-          <Text style={s.gunAd} accessibilityRole="header" numberOfLines={1}>
-            {`${t('gezi.gunKisa', { n: gun.sira })}${gun.baslik ? ` · ${gun.baslik}` : ''}`}
-          </Text>
-          <Text style={s.gunSayi}>{t('gezi.v6.gunDurak', { n: gun.gezi_duraklari.length })}</Text>
-        </View>
-      )}
+      <View style={s.gunBaslik}>
+        <Text style={s.gunAd} accessibilityRole="header" numberOfLines={1}>
+          {`${t('gezi.gunKisa', { n: gun.sira })}${gun.baslik ? ` · ${gun.baslik}` : ''}`}
+        </Text>
+        <Text style={s.gunSayi}>{t('gezi.v6.gunDurak', { n: gun.gezi_duraklari.length })}</Text>
+      </View>
       {gun.gezi_duraklari.map((d, i) => {
         const c = canli?.get(d.id);
         const dk = i > 0 ? ozet.bacakDk[i - 1] : undefined;

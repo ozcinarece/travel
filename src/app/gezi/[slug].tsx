@@ -70,6 +70,10 @@ export default function GeziEkrani() {
   const [alAcik, setAlAcik] = useState(false);
   const [alHata, setAlHata] = useState<EklemeDurumu | null>(null);
   const [altCubukH, setAltCubukH] = useState(88);
+  // #680 KK1: gün hapı listeyi o günün başlığına kaydırır. Haritaya giden geri çağrı sabit kalsın diye ölçüler ref'te.
+  const planY = useRef(0);
+  const gunY = useRef<Record<number, number>>({});
+  const kaydirma = useRef({ planAcik: true, ustOrtu: 0, icerikH: 0, gorunurH: 0 });
   // #388 KK5 (kanvas 23c): bağlantı yokken + düğmeleri pasif.
   const cevrimdisi = useCevrimdisi();
 
@@ -110,11 +114,27 @@ export default function GeziEkrani() {
   }, [gezi.data, slug]);
   // #408: haritaya giden geri çağrılar sabit (harita `memo`; yeniden çizilip kadrajlanmasın).
   const geri = useCallback(() => router.back(), []);
+  const gunSec = useCallback((i: number) => {
+    setGunSira(i);
+    const y = gunY.current[i];
+    if (!kaydirma.current.planAcik || y === undefined) return;
+    // Başlık, kaydırınca üstte duran sabit satırın (ve sekmelerin) hemen altına gelir.
+    // Kısa son günde hedef, kaydırılabilecek en alt noktayı geçmesin (iOS'ta boşluk kalmasın).
+    const { ustOrtu, icerikH, gorunurH } = kaydirma.current;
+    const enAlt = icerikH > 0 && gorunurH > 0 ? Math.max(0, icerikH - gorunurH) : Infinity;
+    kaydirici.current?.scrollTo({ y: Math.max(0, Math.min(enAlt, planY.current + y - ustOrtu)), animated: true });
+  }, []);
   const paylas = useCallback(() => {
     const g = gezi.data;
     if (!g) return;
     Share.share({ message: t('gezi.paylasMetin', { baslik: g.baslik, link: davetLinki(`gezi/${g.slug}`).replace('/r/gezi/', '/gezi/') }) }).catch(() => {});
   }, [gezi.data]);
+  useEffect(() => {
+    const yaziVar = !!gezi.data?.yazi_md?.trim();
+    // Sekme yokken satırın alt çizgisi 52 px'in içinde.
+    kaydirma.current.planAcik = !yaziVar || sekme === 'plan';
+    kaydirma.current.ustOrtu = kenar.top + USTSATIR + (yaziVar ? SEKMELER_H : 0);
+  }, [gezi.data, sekme, kenar.top]);
 
   if (gezi.isPending) {
     return (
@@ -251,13 +271,15 @@ export default function GeziEkrani() {
         ref={kaydirici}
         contentContainerStyle={{ paddingBottom: 112 + kenar.bottom }}
         scrollEventThrottle={32}
+        onLayout={(e) => (kaydirma.current.gorunurH = e.nativeEvent.layout.height)}
+        onContentSizeChange={(_, h) => (kaydirma.current.icerikH = h)}
         onScroll={(e) => {
           const y = e.nativeEvent.contentOffset.y;
           const yeni = sekmeY > 0 && y >= yapismaY;
           if (yeni !== yapisik) setYapisik(yeni);
         }}>
         {/* KK1: üstte harita; hata verirse yalnız harita kutusu kart olur (#199 KK3), düğmeler çalışır. */}
-        <HazirGeziHaritasi gezi={g} gunSira={gunSira} onGunSira={setGunSira} onGeri={geri} onPaylas={paylas} />
+        <HazirGeziHaritasi gezi={g} gunSira={gunSira} onGunSira={gunSec} onGeri={geri} onPaylas={paylas} />
         {/* KK2: 64 px kare kapak, ad ve iki gri satır (özet; "N gün · N durak · Tripmate rehberi"). */}
         <View style={s.baslikSatiri}>
           {kucukKapak(64, 12)}
@@ -280,7 +302,7 @@ export default function GeziEkrani() {
         {/* KK3 · KK4: sekmelerin yeri (yazı yoksa sekme yok; yapışma yine buradan ölçülür). */}
         <View onLayout={(e) => setSekmeY(e.nativeEvent.layout.y)}>{sekmeler}</View>
         {aktifSekme === 'plan' ? (
-          <View style={s.plan}>
+          <View style={s.plan} onLayout={(e) => (planY.current = e.nativeEvent.layout.y)}>
             {/* Sekmeler aynı yerde: anahtar, bir sekmenin hatası öbürüne taşınmasın diye. */}
             <BolumSiniri key="plan" ad="gezi-plan">
               <GeziPlani
@@ -290,6 +312,7 @@ export default function GeziEkrani() {
                 mesgulId={mesgulId}
                 onDurakEkle={durakArti}
                 eklePasif={cevrimdisi}
+                onGunY={(i, y) => (gunY.current[i] = y)}
                 onDurak={(d) => {
                   const pid = kimlik(d);
                   if (pid) paneliAc(pid, icerikHafif(pid, d), listedeki(pid)?.default_minutes ?? d.sure_dk);
@@ -340,7 +363,7 @@ export default function GeziEkrani() {
         </View>
       ) : null}
 
-      <View style={[s.altCubuk, { paddingBottom: Math.max(kenar.bottom, 12) + 8 }]} onLayout={(e) => setAltCubukH(e.nativeEvent.layout.height)}>
+      <View style={[s.altCubuk, { paddingBottom: Math.max(kenar.bottom, ALT_BOSLUK) }]} onLayout={(e) => setAltCubukH(e.nativeEvent.layout.height)}>
         {/* #388 inceleme: çevrimdışıyken + / ✓ pasif; nedeni aynı satırda. */}
         {alAcik ? null : alHata ? <EklemeDurumSatiri durum={alHata} metinStili={s.hata} /> : cevrimdisi ? <EklemeDurumSatiri durum={cevrimdisiDurumu()} metinStili={s.hata} /> : null}
         {/* KK5: solda "Tek bir gününü de alabilirsin" (tek günlük gezide yok), sağda turuncu "Seyahatime al". */}
@@ -451,6 +474,10 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 /** Sabit satırın yüksekliği (kanvas `Sayfa_v5_HazirGezi_Kayik`). */
 const USTSATIR = 52;
+/** Sekmeler: 42 px + 1 px alt çizgi. */
+const SEKMELER_H = 43;
+/** #680 KK2: alt çubuğun alt boşluğu, güvenli alan dahil 30 px (pano; Profil'deki sabit düğmeyle aynı kural). */
+const ALT_BOSLUK = 30;
 
 /** KK3 (kanvas): alt çizgili sekmeler — 42 px, seçili 3 px Mandalina çizgi ve 15/700 Lacivert; diğeri 15/500 gri. */
 function Sekmeler({ deger, onDeger }: { deger: Sekme; onDeger: (s: Sekme) => void }) {

@@ -21,7 +21,7 @@ type Props = { gezi: GeziDetay; sehirAdi: string; sayfa: 0 | 1 };
  * aynı kod); kapak, yazar satırı ve alt çubuk kanvastaki önizleme çizimi. Metinler uygulamanın tr.json'undan.
  */
 export function GeziOnizleme({ gezi, sehirAdi, sayfa }: Props) {
-  return <View style={s.telefon}>{sayfa === 0 ? <YaziSayfasi gezi={gezi} sehirAdi={sehirAdi} /> : <PlanSayfasi gezi={gezi} sehirAdi={sehirAdi} />}</View>;
+  return <View style={s.telefon}>{sayfa === 0 ? <YaziSayfasi gezi={gezi} sehirAdi={sehirAdi} /> : <PlanSayfasi gezi={gezi} />}</View>;
 }
 
 /** Ölçekli çerçeve (kanvas: 390 × 844, 0,62 → 242 × 524, 18 yarıçap). */
@@ -83,28 +83,15 @@ function YaziSayfasi({ gezi, sehirAdi }: { gezi: GeziDetay; sehirAdi: string }) 
   );
 }
 
-function PlanSayfasi({ gezi, sehirAdi }: { gezi: GeziDetay; sehirAdi: string }) {
+/**
+ * #680 KK4: uygulamanın gezi sayfası #408'de değişti (harita üstte, sabit satır, "Seyahatime al" çubuğu). Önizleme eski başlık ve
+ * alt çubuğu yeni durak satırlarıyla karıştırmasın diye yalnız durak listesini (uygulamanın `GeziPlani`'si) gösterir.
+ */
+function PlanSayfasi({ gezi }: { gezi: GeziDetay }) {
   return (
-    <>
-      <ScrollView style={s.govde} contentContainerStyle={s.planIc}>
-        {/* Kanvas BekleyenTasarim21 ekran 5: 36 px gri geri dairesi + başlık 20 / 800 + alt satır. */}
-        <View style={s.planUst}>
-          <View style={[s.yuvarlak, s.griYuvarlak]}>
-            <CizgiIkon d="M15 18l-6-6 6-6" />
-          </View>
-          <View style={s.planMetin}>
-            <Text style={s.planBaslik}>{`${sehirAdi} · ${t('gezi.gunAdet', { n: gezi.gun_sayisi })}`}</Text>
-            <Text style={s.altOzet}>{t('gezi.sayfa2', { gun: gezi.gun_sayisi, mekan: gezi.mekan_sayisi })}</Text>
-          </View>
-        </View>
-        <GeziPlani gezi={gezi} canli={undefined} onDurakEkle={() => {}} listede={() => false} mesgulId={null} />
-      </ScrollView>
-      <View style={s.altCubuk}>
-        <View style={[s.siyahDugme, { flex: 1 }]}>
-          <Text style={s.siyahMetin}>{t('gezi.al')}</Text>
-        </View>
-      </View>
-    </>
+    <ScrollView style={s.govde} contentContainerStyle={s.planIc} testID="onizleme-plan">
+      <GeziPlani gezi={gezi} canli={undefined} onDurakEkle={() => {}} listede={() => false} mesgulId={null} />
+    </ScrollView>
   );
 }
 
@@ -140,9 +127,6 @@ const s = StyleSheet.create({
   altSayfa: { fontFamily: yazi.ekstra, fontSize: 13, color: yRenk.metin },
   siyahDugme: { height: 50, paddingHorizontal: 22, borderRadius: 999, backgroundColor: yRenk.metin, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   siyahMetin: { fontFamily: yazi.ekstra, fontSize: 14, color: yRenk.zemin },
-  planIc: { paddingTop: 56, paddingHorizontal: 20, paddingBottom: 20, gap: 12 },
-  planUst: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  planMetin: { flex: 1, minWidth: 0 },
-  griYuvarlak: { backgroundColor: yRenk.yuzey, boxShadow: 'none' },
-  planBaslik: { fontFamily: yazi.ekstra, fontSize: 20, lineHeight: 21, letterSpacing: -0.6, color: yRenk.metin },
+  // Uygulamadaki plan: 16 px yan boşluk; üstte durum çubuğu payı.
+  planIc: { paddingTop: 56, paddingHorizontal: 16, paddingBottom: 20 },
 });
