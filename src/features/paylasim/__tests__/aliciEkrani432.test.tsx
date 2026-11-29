@@ -45,6 +45,8 @@ jest.mock('@/features/paylasim/alici', () => {
     bekleyenPaylasimiYaz: (tk: string) => mockBekleyen(tk),
     bekleyenPaylasimiSil: () => mockBekleyenSil(),
     usePaylasimdanAl: () => ({ mutateAsync: (tk: string) => mockAl(tk), isPending: false }),
+    // #519: canlı ad çözümü ayrı testte (aliciAdlari519); burada adsız durak "Durak N" kalır.
+    useDurakAdlari: () => () => null,
   };
 });
 
@@ -89,7 +91,8 @@ describe('#432 2/3b alıcı ekranı', () => {
     expect(screen.getByText(`${t('paylasim.gun', { n: 2 })} · ${t('paylasim.durak', { n: 3 })} · ${t('paylasim.kisi', { n: 3 })}`)).toBeTruthy();
     expect(screen.getByText('Kurşunlu Külliyesi')).toBeTruthy();
     expect(screen.getByText(t('paylasim.durakNo', { n: 2 }))).toBeTruthy();
-    expect(screen.getByText(t('paylasim.girisNot'))).toBeTruthy();
+    // #519 KK3: gezide adsız durak var; satır tek cümleyle adları söyler.
+    expect(screen.getByText(t('paylasim.girisNotAdlar'))).toBeTruthy();
   });
 
   it('#517 KK3–KK4: plandaki gezi "gidiyor"; tek kişilik seyahatte kişi sayısı yok', () => {
@@ -115,6 +118,7 @@ describe('#432 2/3b alıcı ekranı', () => {
     expect(mockOlay).toHaveBeenCalledTimes(1);
     expect(mockOlay).toHaveBeenCalledWith('paylasim_acildi', 'P1');
     expect(screen.queryByText(t('paylasim.girisNot'))).toBeNull();
+    expect(screen.queryByText(t('paylasim.girisNotAdlar'))).toBeNull();
   });
 
   it('girişsiz açılışta olay yazılmaz', () => {
