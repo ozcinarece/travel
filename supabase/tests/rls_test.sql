@@ -4675,6 +4675,44 @@ set role anon;
 select public.paylasim_ozeti(current_setting('test.paylasim_token'));
 reset role;
 do $$ begin assert (select acilma_sayisi = 12 and acilma_gun_sayisi = 1 from public.gezi_paylasim where token = current_setting('test.paylasim_token')), '#517 KK-ek2: ertesi gün yeniden sayar'; end $$;
+-- #432 KK4: önizleme (Open Graph) özeti. Anon okur; sayaç artmaz; yalnız başlık, sayılar ve şehrin yayındaki editör kapağı.
+-- Durak listesi, seyahat adı, tarih, konum, place_id ve diğer üyelerin adı dönmez.
+insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif) values
+  ('43200000-0000-4000-8000-0000000000c1', 'Roma', 'roma-432-kk4', 41.9, 12.49, true,
+   'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Roma.jpg/1280px-Roma.jpg', '{"yazar": "Ali Veli", "lisans": "CC BY-SA 4.0"}');
+set role anon;
+do $$
+declare
+  o jsonb := public.paylasim_onizleme(current_setting('test.paylasim_token'));
+  m text := o::text;
+begin
+  assert o ->> 'paylasan' = 'Ece' and o ->> 'sehir' = 'Roma', '#432 KK4: paylaşan ve şehir: ' || m;
+  assert (o ->> 'gun_sayisi')::int = 2 and (o ->> 'durak_sayisi')::int = 3 and (o ->> 'kisi_sayisi')::int = 2 and o ->> 'kisi_kip' = 'gezdi', '#432 KK4: sayılar: ' || m;
+  assert o ->> 'kapak_url' like 'https://upload.wikimedia.org/%' and o #>> '{kapak_atif,yazar}' = 'Ali Veli', '#432 KK4: şehrin editör kapağı ve atfı: ' || m;
+  assert (select array_agg(k order by k) from jsonb_object_keys(o) k)
+    = array['durak_sayisi', 'gun_sayisi', 'kapak_atif', 'kapak_url', 'kisi_kip', 'kisi_sayisi', 'paylasan', 'sehir'],
+    '#432 KK4: yalnız önizleme alanları: ' || m;
+  assert position('Berk' in m) = 0 and position('Paylaşılan Roma' in m) = 0 and position('ChIJ' in m) = 0 and position('2026-10' in m) = 0
+     and position('41.9' in m) = 0 and position('gizli not' in m) = 0, '#432 KK4: ad, tarih, konum, Google kimliği, not dönmez: ' || m;
+  assert public.paylasim_onizleme('bilinmeyen-token-xxxxxxxx') is null and public.paylasim_onizleme('kisa') is null
+     and public.paylasim_onizleme(null) is null, '#432 KK4: bilinmeyen ya da biçim dışı token null';
+end $$;
+reset role;
+do $$ begin assert (select acilma_sayisi = 12 from public.gezi_paylasim where token = current_setting('test.paylasim_token')), '#432 KK4: önizleme açılış sayılmaz'; end $$;
+-- Şehir yayında değilse kapak yok (25 km içindeki "Roma 432" kapaksız); özet yine döner.
+update public.sehirler set yayin = false where id = '43200000-0000-4000-8000-0000000000c1';
+set role anon;
+do $$
+declare o jsonb := public.paylasim_onizleme(current_setting('test.paylasim_token'));
+begin
+  assert o ->> 'sehir' = 'Roma' and o -> 'kapak_url' = 'null'::jsonb and o -> 'kapak_atif' = 'null'::jsonb, '#432 KK4: yayında olmayan şehrin kapağı dönmez: ' || o::text;
+end $$;
+reset role;
+delete from public.sehirler where id = '43200000-0000-4000-8000-0000000000c1';
+do $$ begin
+  assert has_function_privilege('anon', 'public.paylasim_onizleme(text)', 'execute'), '#432 KK4: anon çağırır';
+  assert (select provolatile = 's' from pg_proc where oid = 'public.paylasim_onizleme(text)'::regprocedure), '#432 KK4: stable (yazmaz)';
+end $$;
 -- #510: anahtar kalktı. Oluşturan kolonu güncelleyemez; kolon açık olsa bile (eski satır ya da eski uygulamanın insert'ü) adlar dönmez.
 set role authenticated;
 select pg_temp.as_user(:PA);
@@ -4861,6 +4899,7 @@ select pg_temp.hata_bekle($$update public.gezi_paylasim set acik = true$$, '4250
 reset role;
 set role anon;
 do $$ begin assert public.paylasim_ozeti(current_setting('test.paylasim_token')) = '{"kapali": true}'::jsonb, '#432 KK3: kapalı link'; end $$;
+do $$ begin assert public.paylasim_onizleme(current_setting('test.paylasim_token')) is null, '#432 KK4: kapalı linkte önizleme özeti yok'; end $$;
 do $$ begin assert not public.paylasim_harita_izni(current_setting('test.paylasim_token')), '#432: kapalı linkte harita yok'; end $$;
 reset role;
 set role authenticated;

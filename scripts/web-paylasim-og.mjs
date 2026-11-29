@@ -1,0 +1,231 @@
+// #432 KK4: gezi paylaşım linkinin (/r/g/{token}) WhatsApp ve iMessage önizlemesi (Open Graph). Önizleme tarayıcıları JS
+// çalıştırmaz; etiketler HTML'de olmalı. #696'daki davet kalıbının (scripts/web-davet-og.mjs) genişlemesi:
+//   1. Sabit etiketler (genel başlık ve açıklama; tr.json `paylasim.og`) derlemede `r/g/[token].html`'e yazılır. Bot
+//      tanınmazsa, link kapalıysa ya da Supabase cevap vermezse önizleme bunlarla çıkar.
+//   2. Cloudflare Pages `_worker.js` (web-davet-og.mjs üretir) `/r/g/{token}` isteğinde, YALNIZ önizleme botlarında
+//      (WhatsApp, iMessage'ın kullandığı facebookexternalhit/Twitterbot, Telegram…) `paylasim_onizleme` RPC'sini anon
+//      olarak çağırır ve sabit etiketlerin yerine gezinin başlığını ("Ayşe'nin Eskişehir gezisi"), açıklamasını
+//      ("3 gün · 12 durak · 3 kişi gezdi") ve kapağını yazar. İnsan ziyaretçide RPC yok, sayfa statik kopyadır.
+// Kapak: seyahatin şehrinin editör kapağı (Commons küçük resmi ya da kendi `icerik` kovamız; izin listesi davetiye-gorsel'in
+// `kapakIndirilebilir`'i ile aynı). Google fotoğrafı ya da başka adres hiç yazılmaz. Kapak yoksa og:image yok (amaç zemini
+// için statik görsel yok: tasarım bekliyor). Yeni Edge Function ya da görsel çizimi yok.
+// Bu dosya saf modüldür (Node API'si ve import.meta yok): Jest de içe aktarır (uygulama metinleriyle eşlik testi).
+
+export const SAYFA = 'r/g/[token].html';
+/** Sabit etiket bloğunun kimliği (davet sayfasınınkiyle aynı ad; her sayfada bir blok). */
+export const SABIT_ID = 'tripmate-og';
+/** Supabase'e en çok bu kadar beklenir; sonra sabit etiketlerle dönülür (WhatsApp'ın tarayıcısı birkaç saniye bekler). */
+export const ZAMAN_ASIMI_MS = 2500;
+
+// ---- Worker'a olduğu gibi kopyalanan fonksiyonlar (dış değişken kullanmazlar; testler doğrudan çağırır) ----
+
+/** `_redirects`'teki "/r/g/:token /r/g/_token 200" kuralının kapsadığı yol (tek parça; kimlikli link `/r/g/{uuid}` dahil). */
+export function paylasimYolu(yol) {
+  return /^\/r\/g\/[^/]+\/?$/.test(yol);
+}
+
+/** `/r/g/{token}` yolundan token (24 karakter, `TOKEN_BICIMI`); kimlikli link, kopya sayfa ve biçim dışı → null. */
+export function paylasimTokeni(yol) {
+  const m = /^\/r\/g\/([^/]+)\/?$/.exec(yol);
+  if (!m) return null;
+  let t;
+  try {
+    t = decodeURIComponent(m[1]);
+  } catch (e) {
+    return null;
+  }
+  return /^[A-Za-z0-9_-]{24}$/.test(t) ? t : null;
+}
+
+/**
+ * Link önizlemesi yapan bot mu. iMessage (Apple) kullanıcı ajanında "facebookexternalhit … Twitterbot" geçer; WhatsApp
+ * "WhatsApp/…". Tanınmayan bot sabit etiketleri görür (önizleme yine çıkar, yalnız genel metinle).
+ */
+export function onizlemeBotu(ua) {
+  return /WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|SkypeUriPreview|Viber/i.test(String(ua || ''));
+}
+
+/** Open Graph bloğu. Sabit etiketler (derleme) ve bota özel etiketler (worker) aynı fonksiyonla yazılır. */
+export function ogEtiketleri(o) {
+  const k = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const m = (ad, deger) => '<meta property="' + ad + '" content="' + k(deger) + '">';
+  let e =
+    '<meta id="tripmate-og" property="og:site_name" content="' + k(o.marka) + '">' +
+    m('og:type', 'website') +
+    m('og:locale', 'tr_TR') +
+    m('og:title', o.baslik) +
+    m('og:description', o.aciklama) +
+    '<meta name="description" content="' + k(o.aciklama) + '">';
+  if (o.url) e += m('og:url', o.url);
+  if (o.gorsel) {
+    e += m('og:image', o.gorsel) + m('og:image:alt', o.alt || o.baslik);
+    e += '<meta name="twitter:card" content="summary_large_image">' + '<meta name="twitter:image" content="' + k(o.gorsel) + '">';
+  }
+  return e;
+}
+
+/** `src/i18n` `t`'nin yer tutucu biçimi: "{ad}". */
+export function yaz(metin, degerler) {
+  return String(metin).replace(/\{(\w+)\}/g, (tam, ad) => (degerler[ad] === undefined ? tam : String(degerler[ad])));
+}
+
+/** `src/lib/ek.ts` `ilgiEkli`'nin aynısı (eşlik testi: src/features/paylasim/__tests__/paylasimOnizleme432.test.ts). */
+export function ilgiEkli(ad) {
+  const UNLU = 'aeıioöuü';
+  const temiz = ad.trim();
+  const son = temiz.slice(-1).toLocaleLowerCase('tr');
+  if (!/\p{L}/u.test(son)) return null;
+  const sonUnlu = [...temiz.toLocaleLowerCase('tr')].reverse().find((h) => UNLU.includes(h)) || 'e';
+  const unlu = 'aı'.includes(sonUnlu) ? 'ı' : 'ei'.includes(sonUnlu) ? 'i' : 'ou'.includes(sonUnlu) ? 'u' : 'ü';
+  return temiz + "'" + (UNLU.includes(son) ? 'n' : '') + unlu + 'n';
+}
+
+/**
+ * Başlık ve açıklama; uygulamanın paylaşım mesajıyla aynı (PaylasimCekmecesi `paylasimBasligi`, baslik.ts
+ * `paylasimOzeti`): "Ayşe'nin Eskişehir gezisi" · "3 gün · 12 durak · 3 kişi gezdi". Özet beklenen biçimde değilse null.
+ */
+export function onizlemeMetni(oz, M) {
+  if (!oz || typeof oz !== 'object') return null;
+  const sayi = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
+  const sehir = typeof oz.sehir === 'string' ? oz.sehir.trim().slice(0, 120) : '';
+  const gun = sayi(oz.gun_sayisi);
+  const durak = sayi(oz.durak_sayisi);
+  const kisi = sayi(oz.kisi_sayisi);
+  if (!sehir || gun === null || durak === null) return null;
+  const ad = typeof oz.paylasan === 'string' ? oz.paylasan.trim().slice(0, 60) : '';
+  const ekli = ad ? ilgiEkli(ad) : null;
+  const baslik = ekli ? yaz(M.kimin, { ad: ekli, sehir }) : yaz(M.kiminsiz, { sehir });
+  const parcalar = [yaz(M.gun, { n: gun }), yaz(M.durak, { n: durak })];
+  const kip = oz.kisi_kip === 'gidiyor' ? M.kisiGidiyor : oz.kisi_kip === 'geziyor' ? M.kisiGeziyor : M.kisi;
+  if (kisi !== null && kisi > 1) parcalar.push(yaz(kip, { n: kisi }));
+  return { baslik, aciklama: parcalar.join(' · '), sehir };
+}
+
+/**
+ * Kapak yalnız editörün kaynaklarından: Commons küçük resmi (`/thumb/…/<genişlik>px-…`, en çok 1280) ya da kendi `icerik`
+ * kovamız. supabase/functions/_shared/davetiyeKarti.ts `kapakIndirilebilir` ile aynı kural; başka adres (Google dahil) yok.
+ */
+export function kapakAdresi(adres, depo) {
+  if (typeof adres !== 'string' || !adres || adres.length > 500) return null;
+  if (!/^(?:[A-Za-z0-9._~/:(),-]|%[0-9A-Fa-f]{2})+$/.test(adres) || /(\.\.|%2e|%2f|%5c|%25|\\)/i.test(adres)) return null;
+  const kova = String(depo).replace(/\/+$/, '') + '/storage/v1/object/public/icerik/';
+  if (/^https:\/\//.test(kova) && adres.startsWith(kova)) return adres;
+  const m = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/[^/]+\/(?:(?:lossy|lossless)-)?(?:page\d+-)?(\d{2,5})px-[^/]+$/.exec(adres);
+  return m && Number(m[1]) <= 1280 ? adres : null;
+}
+
+/** Görselin alt metni: "Eskişehir kapak fotoğrafı. Fotoğraf: X, lisans CC BY-SA 4.0" (atıf `kapak.erisim*` metinleriyle). */
+export function kapakAlti(sehir, atif, M) {
+  const alt = yaz(M.gorsel, { sehir });
+  if (!atif || typeof atif !== 'object' || Array.isArray(atif)) return alt;
+  const yazar = typeof atif.yazar === 'string' ? atif.yazar.trim().slice(0, 200) : '';
+  if (!yazar) return alt;
+  const lisans = typeof atif.lisans === 'string' ? atif.lisans.trim().slice(0, 60) : '';
+  const a = yazar === 'Tripmate' ? M.erisimTripmate : lisans ? yaz(M.erisim, { yazar, lisans }) : yaz(M.erisimLisanssiz, { yazar });
+  return alt + '. ' + a;
+}
+
+/** Bota özel blok; özet kullanılamazsa null (sabit etiketler kalır). */
+export function onizlemeEtiketleri(oz, token, koken, P) {
+  const metin = onizlemeMetni(oz, P.metin);
+  if (!metin) return null;
+  const gorsel = kapakAdresi(oz.kapak_url, P.depo);
+  return ogEtiketleri({
+    marka: P.marka,
+    baslik: metin.baslik,
+    aciklama: metin.aciklama,
+    url: koken + '/r/g/' + token,
+    gorsel,
+    alt: gorsel ? kapakAlti(metin.sehir, oz.kapak_atif, P.metin) : null,
+  });
+}
+
+/** `paylasim_onizleme` (anon; sayaç artmaz). Hata, zaman aşımı ya da kapalı/bilinmeyen link → null. */
+export async function onizlemeAl(token, P) {
+  const c = new AbortController();
+  const z = setTimeout(() => c.abort(), P.zamanAsimi);
+  try {
+    const r = await fetch(P.rpc, {
+      method: 'POST',
+      headers: { apikey: P.anahtar, Authorization: 'Bearer ' + P.anahtar, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ p_token: token }),
+      signal: c.signal,
+    });
+    if (!r.ok) return null;
+    const o = await r.json();
+    return o && typeof o === 'object' && !Array.isArray(o) ? o : null;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(z);
+  }
+}
+
+/**
+ * `/r/g/{…}` isteği. Pages, worker'ın karşıladığı isteklerde `_redirects`'e güvenilmez: kopya sayfa (`/r/g/_token`) burada
+ * istenir (davet sayfasıyla aynı). İnsan ziyaretçi ve tanınmayan bot kopyayı olduğu gibi alır.
+ */
+export async function paylasimCevabi(istek, env, url, P) {
+  if (istek.method !== 'GET' && istek.method !== 'HEAD') return env.ASSETS.fetch(istek);
+  const sayfa = await env.ASSETS.fetch(new Request(new URL('/r/g/_token', url), { method: 'GET', headers: { accept: istek.headers.get('accept') || 'text/html' } }));
+  if (sayfa.status !== 200 || !(sayfa.headers.get('content-type') || '').includes('text/html')) return env.ASSETS.fetch(istek);
+  const token = paylasimTokeni(url.pathname);
+  if (istek.method === 'HEAD') return new Response(null, { status: 200, headers: sayfa.headers });
+  if (!token || !onizlemeBotu(istek.headers.get('user-agent'))) return sayfa;
+  const html = await sayfa.text();
+  const basliklar = new Headers(sayfa.headers);
+  basliklar.delete('content-length');
+  basliklar.delete('etag');
+  let govde = html;
+  try {
+    // Sabit blok bulunamazsa (derleme değişti) etiket yazılmaz: iki og:title olmasın.
+    if (html.includes(P.sabit)) {
+      const ozet = await onizlemeAl(token, P);
+      const etiket = ozet ? onizlemeEtiketleri(ozet, token, url.origin, P) : null;
+      if (etiket) {
+        govde = html.replace(P.sabit, () => etiket);
+        // Linke özel içerik paylaşılan önbelleğe girmez (link sonradan kapanabilir).
+        basliklar.set('cache-control', 'private, no-store');
+      }
+    }
+  } catch (e) {
+    govde = html;
+  }
+  return new Response(govde, { status: 200, headers: basliklar });
+}
+
+/** Worker'a eklenen kaynak (fonksiyonlar). `PAYLASIM` sabiti web-davet-og.mjs `workerKodu`'nda yazılır. */
+export function paylasimWorkerKodu() {
+  return [paylasimYolu, paylasimTokeni, onizlemeBotu, ogEtiketleri, yaz, ilgiEkli, onizlemeMetni, kapakAdresi, kapakAlti, onizlemeEtiketleri, onizlemeAl, paylasimCevabi]
+    .map((f) => f.toString())
+    .join('\n');
+}
+
+/** Derleme: sabit blok (genel metin) ve worker ayarı. `supabase`: { url, anahtar } (EXPO_PUBLIC_ değerleri). */
+export function paylasimAyari(tr, supabase) {
+  const kok = supabase.url.replace(/\/+$/, '');
+  const sabit = ogEtiketleri({ marka: tr.marka.ad, baslik: tr.paylasim.og.baslik, aciklama: tr.paylasim.og.aciklama });
+  const p = tr.paylasim;
+  const k = tr.kapak;
+  return {
+    sabit,
+    marka: tr.marka.ad,
+    rpc: kok + '/rest/v1/rpc/paylasim_onizleme',
+    anahtar: supabase.anahtar,
+    depo: kok,
+    zamanAsimi: ZAMAN_ASIMI_MS,
+    metin: {
+      kimin: p.kimin,
+      kiminsiz: p.kiminsiz,
+      gun: p.gun,
+      durak: p.durak,
+      kisi: p.kisi,
+      kisiGidiyor: p.kisiGidiyor,
+      kisiGeziyor: p.kisiGeziyor,
+      gorsel: p.og.gorsel,
+      erisim: k.erisim,
+      erisimLisanssiz: k.erisimLisanssiz,
+      erisimTripmate: k.erisimTripmate,
+    },
+  };
+}

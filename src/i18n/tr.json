@@ -1711,7 +1711,12 @@
     "gecersizMetin": "Link eksik ya da hatalı olabilir.",
     "hazirGeziler": "Hazır gezilere bak",
     "agBaslik": "Bağlanamadık",
-    "agMetin": "Gezinin bilgileri yüklenemedi. Bağlantın düzelince tekrar dene."
+    "agMetin": "Gezinin bilgileri yüklenemedi. Bağlantın düzelince tekrar dene.",
+    "og": {
+      "baslik": "Tripmate · Paylaşılan gezi",
+      "aciklama": "Günleri ve durakları gör, beğenirsen kendi seyahatine al.",
+      "gorsel": "{sehir} kapak fotoğrafı"
+    }
   },
   "geziKur": {
     "baslik": "Nasıl bir gezi?",
