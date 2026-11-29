@@ -528,7 +528,7 @@ export function osmKonumDenetle(plan, detaylar, osmKonumlari) {
       if (u && !u.uyar) {
         hatalar.push(
           u.alan
-            ? `${durakKodu(gi, di)}: Google konumu OSM alanının sınırından ${Math.round(u.m)} m uzakta (en çok ${u.enCok}; ${d.osm})`
+            ? `${durakKodu(gi, di)}: Google konumu OSM alanının sınır kutusundan ${Math.round(u.m)} m uzakta (en çok ${u.enCok}; ${d.osm})`
             : `${durakKodu(gi, di)}: OSM konumu Google konumundan ${Math.round(u.m)} m uzakta (en çok ${u.enCok}; ${d.osm})`,
         );
       }
@@ -677,26 +677,48 @@ export function adUyar(a, b) {
 
 /**
  * KK3 eşleşme kuralı: adı uyan ve `osmUzaklik` kuralına uyan OSM adaylarından en yakını; yoksa null. Node'da en çok 150 m;
- * alanda (#424 KK-ek1) satır alanın içinde ya da sınırına en çok 500 m. Eşitlikte merkezi yakın olan seçilir.
+ * alanda (#424 KK-ek1) satır alanın sınır kutusunun içinde ya da kutuya en çok 500 m. Merkez kuralıyla uyan (node ya da
+ * sınırı okunamamış alan) önce gelir; sonra sınıra yakın olan, eşitlikte merkezi yakın olan.
  * aday: { osm: 'node/1', adlar: [name, name:tr, …], lat, lng, sinir?: [güney, batı, kuzey, doğu] }.
  */
 export function osmEslestir(satir, adaylar) {
   let enIyi = null;
   let enIyiM = Infinity;
   let enIyiMerkez = Infinity;
+  let enIyiSira = Infinity;
   for (const a of adaylar) {
     if (typeof a?.osm !== 'string' || !OSM_ID.test(a.osm)) continue;
     if (!(a.adlar ?? []).some((ad) => adUyar(satir.ad, ad))) continue;
     const u = osmUzaklik(satir, a);
     if (!u.uyar) continue;
     const merkez = mesafeM(satir, a);
-    if (u.m < enIyiM || (u.m === enIyiM && merkez < enIyiMerkez)) {
+    // Merkez kuralıyla (150 m) uyan nesne, alan kuralıyla uyan nesneden önce gelir (aynı adlı bina noktası > çevreleyen alan).
+    const sira = u.alan ? 1 : 0;
+    if (sira < enIyiSira || (sira === enIyiSira && (u.m < enIyiM || (u.m === enIyiM && merkez < enIyiMerkez)))) {
       enIyi = a;
+      enIyiSira = sira;
       enIyiM = u.m;
       enIyiMerkez = merkez;
     }
   }
   return enIyi ? { osm_id: enIyi.osm, lat: enIyi.lat, lng: enIyi.lng } : null;
+}
+
+/**
+ * `osm-esle` (#205 KK3, #424): bir şehrin satırlarını eşleştirir ve ayırır. Veritabanı (`icerik_konum_osm_esle`) OSM merkezini
+ * satırın konumuna en çok 150 m kabul eder; alan kuralıyla eşleşip merkezi 150 m'den uzak olan satır oraya gönderilmez
+ * (sessizce `atlanan` olurdu), `elle`'ye girer: BO'da elle işaretlenir. Dönüş yalnız kimlik taşır (koordinat `eslesmeler`'de,
+ * veritabanına gider; rapora yazılmaz): `{ eslesmeler: [{tablo, id, osm_id, lat, lng}], elle: [{tablo, id, osm_id}], eslesmeyen: [{tablo, id}] }`.
+ */
+export function osmEsleAyir(satirlar, adaylar) {
+  const sonuc = { eslesmeler: [], elle: [], eslesmeyen: [] };
+  for (const s of satirlar) {
+    const e = adaylar.length ? osmEslestir(s, adaylar) : null;
+    if (!e) sonuc.eslesmeyen.push({ tablo: s.tablo, id: s.id });
+    else if (mesafeM(s, e) > OSM_ESLESME_M) sonuc.elle.push({ tablo: s.tablo, id: s.id, osm_id: e.osm_id });
+    else sonuc.eslesmeler.push({ tablo: s.tablo, id: s.id, ...e });
+  }
+  return sonuc;
 }
 
 /**

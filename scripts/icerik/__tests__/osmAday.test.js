@@ -1,5 +1,5 @@
 // #328 KK1–KK4: `osm` aday listesi Overpass'ı yeniden denemeyle ve süre bütçesiyle sorar; düşerse tek satırlık hata.
-import { adaylariAyikla, OSM_ADAY_BUTCE_MS, osmAdaylariOku, overpassSorgusu } from '../aday.mjs';
+import { adaylariAyikla, eslemeSorgusu, OSM_ADAY_BUTCE_MS, osmAdaylariOku, overpassSorgusu } from '../aday.mjs';
 import { osmEslestir } from '../dogrula.mjs';
 import { OsmOkumaHatasi } from '../konum.mjs';
 
@@ -83,6 +83,20 @@ describe('osm aday listesi: doğa nesneleri (#424)', () => {
     expect(q.match(/\[out:json\]/g)).toHaveLength(1);
     expect(q.trim().endsWith('out tags bb;')).toBe(true);
     for (const satir of q.split('\n').filter((x) => x.startsWith('  nwr'))) expect(satir).toContain('["name"]');
+  });
+
+  it('KK1/KK-ek2: osm-esle kare sorgusu da doğa satırlarını sorar, `out tags bb` ile biter; tek sorgu', () => {
+    expect(eslemeSorgusu([40.1, 31.2, 40.2, 31.3])).toBe(`[out:json][timeout:90];
+(
+  nwr(40.1,31.2,40.2,31.3)["tourism"]["name"];
+  nwr(40.1,31.2,40.2,31.3)["historic"]["name"];
+  nwr(40.1,31.2,40.2,31.3)["amenity"]["name"];
+  nwr(40.1,31.2,40.2,31.3)["leisure"]["name"];
+  nwr(40.1,31.2,40.2,31.3)["place"]["name"];
+  nwr(40.1,31.2,40.2,31.3)["natural"~"^(water|peak|beach|cave_entrance|waterfall|spring|valley|gorge)$"]["name"];
+  nwr(40.1,31.2,40.2,31.3)["waterway"="waterfall"]["name"];
+);
+out tags bb;`);
   });
 
   const doga = {

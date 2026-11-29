@@ -17,7 +17,7 @@ import {
   eslemeYaricapi,
   gunleriDenetle,
   gelisYazimHatasi,
-  osmEslestir,
+  osmEsleAyir,
   osmKonumDenetle,
   osmOgeKonumu,
   planDenetle,
@@ -28,7 +28,7 @@ import {
   yuklemeVerisi,
   mekanDurumuDenetle,
 } from './dogrula.mjs';
-import { dogaSatirlari, osmAdaylariOku } from './aday.mjs';
+import { eslemeSorgusu, osmAdaylariOku } from './aday.mjs';
 import { commonsBilgisi, kapakDenetimi, kapakIndir, kapakIstekleri, kapakVerisi } from './kapak.mjs';
 import { ilDenetle, ilListesiOku, ilOsmIdleri, ilYuklemeVerisi, kategoriDagilimi } from './il.mjs';
 import { OsmOkumaHatasi, osmKonumlariOku, yuklemeKonumlari } from './konum.mjs';
@@ -327,24 +327,6 @@ async function osm() {
   await ozet(['### OSM adayları', ...satir.map((x) => `- ${x}`)]);
 }
 
-/**
- * #205 KK3: eşleştirme için bir karedeki adlı OSM nesneleri (aday seçiminden geniş: her amenity, place). #424 KK1: adlı doğa
- * nesneleri de (aday sorgusuyla aynı liste); KK-ek2: `bb` alanın sınır kutusunu aynı istekte getirir (ek istek yok).
- * Kare: [güney, batı, kuzey, doğu] (eslemeKareleri); büyük şehir tek sorguda zaman aşımına düştüğü için parça parça sorulur.
- */
-export function eslemeSorgusu([g, b, k, d]) {
-  const a = `(${g},${b},${k},${d})`;
-  return `[out:json][timeout:90];
-(
-  nwr${a}["tourism"]["name"];
-  nwr${a}["historic"]["name"];
-  nwr${a}["amenity"]["name"];
-  nwr${a}["leisure"]["name"];
-  nwr${a}["place"]["name"];
-${dogaSatirlari(a)}
-);
-out tags bb;`;
-}
 
 /**
  * Bir şehrin eşleştirme adayları: kareler sırayla sorulur, OSM kimliğiyle tekilleştirilir. Bir kare düşerse şehir hatalıdır.
@@ -390,7 +372,8 @@ async function googleSatirlari() {
 }
 
 /**
- * #205 KK3: mevcut google_30g satırlar OSM eşleşmesiyle taşınır (ad + node'da en çok 150 m; #424 alanda içinde ya da sınırına ≤ 500 m). Şehir başına, şehir merkezi çevresindeki
+ * #205 KK3: mevcut google_30g satırlar OSM eşleşmesiyle taşınır (ad + OSM merkezi en çok 150 m: veritabanı kuralı). #424: alan
+ * kuralıyla (sınır kutusu ≤ 500 m) eşleşip merkezi 150 m'den uzak satırlar gönderilmez, "elle işaretle" diye raporlanır. Şehir başına, şehir merkezi çevresindeki
  * daire en çok 6 km'lik karelere bölünüp sorulur; satır koordinatı dışarı gönderilmez, eşleştirme yerelde yapılır. Google'a gidilmez.
  * KURU (varsayılan): eşleştirir, icerik_konum_osm_esle'yi çağırır ve geri alır; yalnız sayılar raporlanır.
  * Eşleşmeyenler tablo başına sayı ve satır kimliğiyle (uuid) özete girer; ad ve koordinat yazılmaz.
@@ -401,7 +384,7 @@ const OSM_ESLE_BUTCE_MS = 25 * 60_000;
 async function osmEsle() {
   const { satirlar, merkezler } = await googleSatirlari();
   const TABLOLAR = ['sehirler', 'yerler', 'gezi_duraklari'];
-  const sayi = Object.fromEntries(TABLOLAR.map((t) => [t, { toplam: 0, eslesen: 0, eslesmeyen: [] }]));
+  const sayi = Object.fromEntries(TABLOLAR.map((t) => [t, { toplam: 0, eslesen: 0, elle: [], eslesmeyen: [] }]));
   const eslesmeler = [];
   const sehirSatirlari = new Map();
   for (const s of satirlar) {
@@ -438,22 +421,25 @@ async function osmEsle() {
       }
     }
     sehirOzeti.push(`| ${merkez.slug} | ${ilerleme.kare}/${ilerleme.toplamKare} | ${Math.round((Date.now() - basla) / 1000)} sn | ${durum} |`);
-    for (const s of liste) {
-      sayi[s.tablo].toplam += 1;
-      const e = adaylar.length ? osmEslestir(s, adaylar) : null;
-      if (e) {
-        sayi[s.tablo].eslesen += 1;
-        eslesmeler.push({ tablo: s.tablo, id: s.id, ...e });
-      } else sayi[s.tablo].eslesmeyen.push(s.id);
+    // #424: alan kuralıyla eşleşip merkezi 150 m'den uzak satır veritabanına gönderilmez (DB kuralı 150 m); ayrı sayılır.
+    for (const s of liste) sayi[s.tablo].toplam += 1;
+    const ayrim = osmEsleAyir(liste, adaylar);
+    for (const e of ayrim.eslesmeler) {
+      sayi[e.tablo].eslesen += 1;
+      eslesmeler.push(e);
     }
+    for (const e of ayrim.elle) sayi[e.tablo].elle.push(`${e.id} → ${e.osm_id}`);
+    for (const e of ayrim.eslesmeyen) sayi[e.tablo].eslesmeyen.push(e.id);
   }
   const sonuc = eslesmeler.length
     ? await yazanCagri(`public.icerik_konum_osm_esle('${JSON.stringify(eslesmeler).replace(/'/g, "''")}'::jsonb)`, 'osm-esle')
     : { yazilan: {}, atlanan: {} };
   const satir = TABLOLAR.map(
     (t) =>
-      `${t}: google_30g ${sayi[t].toplam} · eşleşen ${sayi[t].eslesen} · ${KURU ? 'yazılacak' : 'yazılan'} ${sonuc.yazilan?.[t] ?? 0} · atlanan ${sonuc.atlanan?.[t] ?? 0} · eşleşmeyen ${sayi[t].eslesmeyen.length}`,
+      `${t}: google_30g ${sayi[t].toplam} · eşleşen ${sayi[t].eslesen} · ${KURU ? 'yazılacak' : 'yazılan'} ${sonuc.yazilan?.[t] ?? 0} · atlanan ${sonuc.atlanan?.[t] ?? 0} · alan eşleşmesi (elle) ${sayi[t].elle.length} · eşleşmeyen ${sayi[t].eslesmeyen.length}`,
   );
+  const elleSayi = TABLOLAR.reduce((n, t) => n + sayi[t].elle.length, 0);
+  if (elleSayi) satir.push(`alan eşleşmesi ${elleSayi}: veritabanı kuralı 150 m (merkeze), gönderilmedi — BO'da elle işaretle (özette kimlikler)`);
   if (hataliSehir.length) satir.push(`Overpass yanıt vermedi ya da bütçe doldu (bu şehirlerin satırları eşleşmeyen sayıldı): ${hataliSehir.join(', ')}`);
   if (merkezsiz) satir.push(`şehir merkezi olmadığı için atlanan satır: ${merkezsiz}`);
   satir.push(KURU ? 'KURU: yazılmadı (işlem geri alındı)' : 'yazıldı');
@@ -466,6 +452,9 @@ async function osmEsle() {
     '| Şehir | Kare | Süre | Durum |',
     '|---|---|---|---|',
     ...sehirOzeti,
+    '',
+    '#### Alan eşleşmesi, veritabanı kuralı 150 m — BO\'da elle işaretle (satır kimliği → OSM kimliği; #424)',
+    ...TABLOLAR.flatMap((t) => (sayi[t].elle.length ? [`- ${t}: ${sayi[t].elle.join(', ')}`] : [])),
     '',
     '#### Eşleşmeyen satırlar (kimlik)',
     ...TABLOLAR.flatMap((t) => (sayi[t].eslesmeyen.length ? [`- ${t}: ${sayi[t].eslesmeyen.join(', ')}`] : [])),
@@ -523,7 +512,7 @@ async function yukle() {
     throw new HatHatasi('kapalı ya da bulunamayan mekan var; yüklenmedi');
   }
 
-  // #205 KK2: OSM adayı olan duraklarda konum OSM'den (süresiz, atıfla); aday Google'daki yerle aynı mekan olmalı (node ≤ 150 m; #424 alan: içinde ya da sınırına ≤ 500 m).
+  // #205 KK2: OSM adayı olan duraklarda konum OSM'den (süresiz, atıfla); aday Google'daki yerle aynı mekan olmalı (node ≤ 150 m; #424 alan: sınır kutusunun içinde ya da kutuya ≤ 500 m).
   const osmSorunlari = osmKonumDenetle(plan, detaylar, osmKonumlari);
   if (osmSorunlari.length) {
     duyuru('error', `OSM sorunu (${osmSorunlari.length}) · ${plan.gezi.slug}`, osmSorunlari);

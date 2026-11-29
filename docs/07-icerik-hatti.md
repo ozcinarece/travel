@@ -29,7 +29,7 @@ oturum ◀── adım durumları ve duyurular (yalnız sayı, slug, id) · şif
 |---|---|---|
 | `sehirler` | Şehirler: slug, ad, yayında mı, geziler (slug, durum, gün, durak). #197: Google kimliği ve saat dilimi eksik şehirleri listeler; `kuru=false` ise bir kez doldurur (Autocomplete `cities` + hafif yer, şehir başına ≤ 2 istek; Google'ın şehri bizimkinden 50 km'den uzaksa yazmaz). Mevcut şehirlerin tek seferlik doldurması budur | `kuru=false` ise (yalnız boş kimlik) |
 | `osm` | Şehrin OSM aday listesi (Overpass): ad, konum, tür, opening_hours, wikipedia/wikidata; #424: adlı doğa nesneleri de (`natural` = water, peak, beach, cave_entrance, waterfall, spring, valley, gorge; `waterway=waterfall`), alan adayında sınır kutusu (`sinir`); sonuç şifreli geçici dalda | Hayır |
-| `osm-esle` | #205 KK3: konumu Google'dan (`google_30g`) olan mevcut şehir, yer ve durak satırlarını OSM'le eşleştirir (ad + OSM eşleşme kuralı, aşağıda; şehir başına tek Overpass sorgusu, şehir merkezi çevresinde, eşleştirme yerelde). Eşleşen satır `osm` olur (`icerik_konum_osm_esle`, 150 m'yi yeniden denetler). Rapor yalnız sayı; eşleşmeyenler özette satır kimliğiyle | `kuru=false` ise |
+| `osm-esle` | #205 KK3: konumu Google'dan (`google_30g`) olan mevcut şehir, yer ve durak satırlarını OSM'le eşleştirir (ad + OSM merkezi satıra en çok 150 m: veritabanı kuralı; şehir başına tek Overpass sorgusu, şehir merkezi çevresinde, eşleştirme yerelde). Eşleşen satır `osm` olur (`icerik_konum_osm_esle`, 150 m'yi yeniden denetler). #424: adaylar OSM eşleşme kuralıyla (aşağıda) seçilir; alan kuralıyla eşleşip merkezi 150 m'den uzak satır veritabanına gönderilmez, "alan eşleşmesi, veritabanı kuralı 150 m — BO'da elle işaretle" diye satır kimliği ve OSM kimliğiyle (koordinatsız) raporlanır. Rapor yalnız sayı; eşleşmeyenler özette satır kimliğiyle | `kuru=false` ise |
 | `arastir` | `kimlik` (OSM adayının place_id'si, ücretsiz) ve/veya `puan` (kısa liste ≤ 30); sonuç şifreli geçici dalda | Hayır (DB'ye) |
 | `yukle` | Plan dosyasını ve mekan rehberlerini denetler, duraklar için detay alır (kapalı mı, konum, kategori), `icerik_gezi_taslak_yukle`. Yeni şehir açtıysa şehrin kimliğini de yazar (place_id plandan, saat dilimi ve ülke kodu tek hafif yer isteğiyle; olmazsa uyarı, `sehirler` sonra doldurur) | `kuru=false` ise |
 | `kontrol` | Slug için: durum, gün ve durak sayısı, place_id'si eksik durak, yazıdaki mekanlar, updated_at, BO linki | Hayır |
@@ -100,9 +100,11 @@ Hata kodları: `22023` geçersiz veri · `23505` slug ya da şehir zaten var · 
    Overpass'tan okunur (ücretsiz) ve OSM eşleşme kuralına uymalı (değilse ya da nesne bulunamazsa HATA);
    veritabanına OSM konumu ve `osm_id` yazılır (`konum_kaynagi = osm`).
 
-   **OSM eşleşme kuralı** (#205, #424 KK-ek1; `dogrula.mjs` `osmUzaklik`; `yukle`, `osm-esle` ve il listesi adayları için aynı):
+   **OSM eşleşme kuralı** (#205, #424 KK-ek1; `dogrula.mjs` `osmUzaklik`; `yukle` ve il listesi adayları için; `osm-esle` ayrıca veritabanının
+   150 m merkez kuralına bağlı, yukarıda):
    ad uymalı; nokta (`node`) nesnesi Google konumuna en çok 150 m; alan (`way`/`relation`) nesnesinde Google konumu alanın
-   sınır kutusunun içinde ya da kutuya en çok 500 m. Sınır kutusu aynı Overpass sorgusundan gelir (`out bb`, ek istek yok);
+   sınır kutusunun içinde ya da kutuya en çok 500 m. Merkez kuralıyla uyan node, aynı adlı alandan önce seçilir. Kural türe değil geometriye bakar:
+   bina olarak çizilmiş (way) bir lokanta da alan sayılır. Sınır kutusu aynı Overpass sorgusundan gelir (`out bb`, ek istek yok);
    yazılan konum alanın merkezidir (kutunun ortası).
 
 ### Maliyet (liste fiyatı, ücretsiz kota düşülmeden)
@@ -207,7 +209,7 @@ HATA yüklemeyi durdurur, UYARI rapora girer. İletilerde durak adı yazılmaz; 
 | yazıdaki `mekan:id` / `::mekan[id]` ne durakta ne `ek_mekanlar`'da | aynı mekan iki durakta |
 | `kapali_gunler` yok ya da gün adı değil | durağın mekan rehberi yok |
 | `gelis` `"yuru"` ya da `"arac"` değil (#311) | günün ilk durağında `gelis` |
-| `osm` biçimi geçersiz; yüklemede OSM nesnesi yok ya da eşleşme kuralına uymuyor (node > 150 m; alan sınırına > 500 m) (#205, #424) | durağın OSM adayı (`osm`) yok |
+| `osm` biçimi geçersiz; yüklemede OSM nesnesi yok ya da eşleşme kuralına uymuyor (node > 150 m; alanın sınır kutusuna > 500 m) (#205, #424) | durağın OSM adayı (`osm`) yok |
 | `amaclar` dizi değil, listede olmayan değer ya da tekrar (#300) | |
 | rehber dosyası yok; rehberde tek `>` İPUCU değil, `::mekan` kartı, yukarıdaki sözdizimi hataları | rehber 150–300 kelime dışı; fiyat ya da saat geçiyor; klişe |
 | | duraklar şehrin il listesinin (`icerik/iller/<şehir slug>.json`) ilk 5'inden (`sira` 1–5) hiçbirini içermiyor; gerekçe `notlar.il_ilk5`'e yazılır, yazılınca uyarı kalkar (#401 KK7; eşleşme `place_id` ya da `osm`) · il dosyası bulunamadı (`il listesi bulunamadı (<slug>)`; ilçe slug'lı gezilerde ilk 5 denetimi yapılmaz) |
