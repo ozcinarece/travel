@@ -150,7 +150,8 @@ Google'dan taze alınır. Mekan rehberleri ayrı dosyalarda: `icerik/yerler/<şe
   "notlar": {
     "dogrulanacaklar": ["[Alan] · \"yazıdaki ifade\" · neden şüpheli · nereden kontrol edilir"],
     "fotograf_onerileri": [{ "ne": "…", "altyazi": "…", "arama": "…" }],
-    "varsayimlar": ["Hafta sonu: 1. gün cumartesi"]
+    "varsayimlar": ["Hafta sonu: 1. gün cumartesi"],
+    "il_ilk5": "(isteğe bağlı, #401 KK7) duraklar il listesinin ilk 5'inden hiçbirini içermiyorsa gerekçe"
   }
 }
 ```
@@ -199,6 +200,7 @@ HATA yüklemeyi durdurur, UYARI rapora girer. İletilerde durak adı yazılmaz; 
 | `osm` biçimi geçersiz; yüklemede OSM nesnesi yok ya da Google konumundan > 150 m (#205) | durağın OSM adayı (`osm`) yok |
 | `amaclar` dizi değil, listede olmayan değer ya da tekrar (#300) | |
 | rehber dosyası yok; rehberde tek `>` İPUCU değil, `::mekan` kartı, yukarıdaki sözdizimi hataları | rehber 150–300 kelime dışı; fiyat ya da saat geçiyor; klişe |
+| | duraklar şehrin il listesinin (`icerik/iller/<şehir slug>.json`) ilk 5'inden (`sira` 1–5) hiçbirini içermiyor; gerekçe `notlar.il_ilk5`'e yazılır, yazılınca uyarı kalkar (#401 KK7; eşleşme `place_id` ya da `osm`) · il dosyası bulunamadı (`il listesi bulunamadı (<slug>)`; ilçe slug'lı gezilerde ilk 5 denetimi yapılmaz) |
 
 Gezi yazısında durak başına 1–3 cümle; ayrıntı mekan rehberinde.
 

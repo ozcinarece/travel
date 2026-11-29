@@ -65,7 +65,7 @@ describe('#397 şehir rehberi v5', () => {
     expect(screen.queryByText(t('rehber.listeyeEkle'))).toBeNull();
     fireEvent.press(screen.getByRole('tab', { name: 'Ne yenir' }));
     expect(screen.getByText('Öz Kırım Tatar Çibörek')).toBeTruthy();
-    expect(screen.queryByLabelText(t('ui.ekle.ekle'))).toBeNull();
+    expect(screen.queryByLabelText(t('ilOneri.ekle', { ad: 'Öz Kırım Tatar Çibörek' }))).toBeNull();
   });
 
   it('KK4: yalnız içi dolu bölüm sekme; ad bölüm türünden kısa ad (serbest bölümde başlık); sekme seçili bölümün yazısını gösterir', () => {
@@ -84,8 +84,9 @@ describe('#397 şehir rehberi v5', () => {
     render(<SehirRehberi sehir={SEHIR} sehirlerYukleniyor={false} onGeri={() => undefined} seyahat={SEYAHAT} />);
     fireEvent.press(screen.getByRole('tab', { name: 'Ne yenir' }));
     expect(screen.getByText('Öz Kırım Tatar Çibörek')).toBeTruthy();
-    expect(screen.getAllByLabelText(t('ui.ekle.ekle'))).toHaveLength(1);
-    expect(screen.getAllByLabelText(t('ui.ekle.listede'))).toHaveLength(1);
+    // #401 KK6: satır il listesiyle aynı `YerSatiri`; düğme etiketi mekan adıyla.
+    expect(screen.getAllByLabelText(t('ilOneri.ekle', { ad: 'Öz Kırım Tatar Çibörek' }))).toHaveLength(1);
+    expect(screen.getAllByLabelText(t('ilOneri.listende', { ad: 'Köftes Balaban' }))).toHaveLength(1);
   });
 
   it('KK6: hazır geziler alt alta ana sayfa kartıyla; dokununca gezi sayfası', () => {

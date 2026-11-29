@@ -1,7 +1,7 @@
 // #397 KK5 → #401 KK5–KK6 (`Sayfa_v5_SehirRehberi`, `Ekran07cIlOnerileri`): v5 sade yer satırı — 56 px foto ya da kamera,
 // ad (15/700), alt satır (13, ikincil), isteğe bağlı `neden` (en çok 2 satır); sağda 44 px dokunma alanında 32 px ince "+"
-// ya da yeşil tik. Seçili satıra çerçeve ya da zemin yok. Bugün sihirbazın il listesi (`AdimIlOnerileri`) satırın tamamını,
-// Şehir rehberi `Kamera` ve `InceEkle`'yi kullanır; Yer ekle 2/2b'de bu satıra geçecek.
+// ya da yeşil tik. Seçili satıra çerçeve ya da zemin yok. İl listesinin ortak gövdesi (`IlYerListesi`: sihirbaz, Yer ekle,
+// Gezilecek yerler) ve Şehir rehberinin bölüm içi mekan satırları (#401 KK6) bu satırı kullanır.
 // #443 inceleme 2: iOS'ta satırın içindeki "+" ayrı odak almaz; ekle/çıkar satırın erişilebilirlik eylemi olarak da sunulur,
 // etikete `neden` girer. inceleme 5: dokunulacak bir şey yoksa (place_id ya da konum yok) satır düğme değil, düz metindir.
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';

@@ -28,7 +28,7 @@ import {
 } from './dogrula.mjs';
 import { osmAdaylariOku } from './aday.mjs';
 import { commonsBilgisi, kapakDenetimi, kapakIndir, kapakIstekleri, kapakVerisi } from './kapak.mjs';
-import { ilDenetle, ilOsmIdleri, ilYuklemeVerisi, kategoriDagilimi } from './il.mjs';
+import { ilDenetle, ilListesiOku, ilOsmIdleri, ilYuklemeVerisi, kategoriDagilimi } from './il.mjs';
 import { OsmOkumaHatasi, osmKonumlariOku, yuklemeKonumlari } from './konum.mjs';
 import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs';
 import { sehirKimligiCoz as sehirKimligiCozGoogle } from './sehir.mjs';
@@ -490,7 +490,8 @@ async function yukle() {
   const plan = await planOku();
   const { yeniden } = istekAl();
   const rehberler = await rehberleriOku(plan);
-  const { hatalar, uyarilar } = planDenetle(plan, { rehberler });
+  const { slug: ilSlug, il } = await ilListesiOku(plan);
+  const { hatalar, uyarilar } = planDenetle(plan, { rehberler, il, ilSlug });
   if (hatalar.length) {
     duyuru('error', `HATA (${hatalar.length}) · ${plan.gezi.slug}`, hatalar);
     throw new HatHatasi(`plan dosyasında ${hatalar.length} hata; yüklenmedi`);

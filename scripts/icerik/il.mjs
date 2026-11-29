@@ -2,6 +2,8 @@
 // Kurallar Ece'nin 19 Kasım 15:52 güncellemesiyle: 20–50 yer, kategori zorunlu ve tek değer, bulunan her kategoride en az
 // 3 yer, `sira` tekil ve 1'den ardışık, `neden` en çok 90 karakter, Google alanı yok. Hata satırlarında yalnız sıra ve alan adı
 // yazılır (loglar herkese açık).
+import { readFile } from 'node:fs/promises';
+
 import { AMACLAR, amacHatasi, OSM_ID, SEHIR_SLUG } from './dogrula.mjs';
 
 /** Veritabanındaki `public.il_kategori_listesi()` ile aynı olmalı. */
@@ -110,4 +112,18 @@ export function kategoriDagilimi(veri) {
   const say = new Map();
   for (const o of veri.oneriler ?? []) say.set(o.kategori, (say.get(o.kategori) ?? 0) + 1);
   return IL_KATEGORILERI.filter((k) => say.has(k)).map((k) => `${k} ${say.get(k)}`).join(' · ');
+}
+
+/**
+ * #401 KK7: şehrin il önerileri dosyası (icerik/iller/<şehir slug>.json). Döner `{ slug, il }`; dosya yoksa ya da okunamıyorsa
+ * `il: null` (doğrulayıcı "il listesi bulunamadı" UYARISI verir). Slug geçersizse `{ slug: null, il: null }`.
+ */
+export async function ilListesiOku(plan, oku = (yol) => readFile(yol, 'utf8')) {
+  const slug = plan?.sehir?.slug ?? plan?.sehir?.yeni?.slug;
+  if (typeof slug !== 'string' || !/^[a-z0-9-]{2,60}$/.test(slug)) return { slug: null, il: null };
+  try {
+    return { slug, il: JSON.parse(await oku(`icerik/iller/${slug}.json`)) };
+  } catch {
+    return { slug, il: null };
+  }
 }
