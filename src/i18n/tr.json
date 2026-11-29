@@ -1655,6 +1655,8 @@
     "listende": "{ad} listende, çıkarmak için dokun",
     "eylemEkle": "Listeye ekle",
     "eylemGuneTekrar": "Güne eklemeyi tekrar dene",
+    "listendeGuneEkle": "{ad}, listende. {n}. güne eklemek için dokun.",
+    "eylemGuneEkle": "Güne ekle",
     "eylemCikar": "Listeden çıkar",
     "yakinHata": "Yakındaki yerler alınamadı.",
     "yakinYukleniyor": "Yakındaki yerler yükleniyor",

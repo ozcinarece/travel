@@ -29,6 +29,9 @@ type Props = {
   listede: (placeId: string) => boolean;
   /** #720 KK2: listede ama güne atanamadı (Yer ekle gün bağlamı); ✓ "{ad}, güne eklenemedi. Tekrar dene." okunur. */
   bekleyen?: (placeId: string) => boolean;
+  /** #736 KK1–KK2: gün bağlamında listede, seçili günde ve bekleyende olmayan yerin ✓'ü dokununca güne ekler: seçili günün sırası
+   * (yoksa null — ✓ "listende, çıkarmak için dokun"). */
+  guneEklenir?: (placeId: string) => number | null;
   mesgulId: string | null;
   /** + / ✓. İl satırında `neden` = 'rehber', Google satırında null ya da 'oneCikan'. */
   onDegistir: (m: OnerilenMekan) => void;
@@ -42,7 +45,7 @@ type Props = {
   cekmece?: boolean;
 };
 
-export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, bekleyen, mesgulId, onDegistir, onAc, ust, stil, onScroll, cekmece }: Props) {
+export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, bekleyen, guneEklenir, mesgulId, onDegistir, onAc, ust, stil, onScroll, cekmece }: Props) {
   const [yakinAcik, setYakinAcik] = useState(false);
   const [fotoSiniri, setFotoSiniri] = useState(FOTO_PARCASI);
   const gorunen = useMemo(() => sekmeyeGore(yerler, sekme), [yerler, sekme]);
@@ -91,7 +94,7 @@ export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, bekleyen
                 alt={googleAltSatiri(y, merkez)}
                 foto={y.foto_uri}
                 ayrac={i < digerleri.length - 1}
-                ekle={{ listede: listede(y.place_id), bekliyor: bekleyen?.(y.place_id), mesgul: mesgulId === y.place_id, onPress: () => onDegistir(m) }}
+                ekle={{ listede: listede(y.place_id), bekliyor: bekleyen?.(y.place_id), gunNo: guneEklenir?.(y.place_id), mesgul: mesgulId === y.place_id, onPress: () => onDegistir(m) }}
                 onPress={() => onAc(m)}
               />
             );
@@ -126,7 +129,7 @@ export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, bekleyen
             neden={item.neden}
             foto={m?.foto_uri}
             ayrac={index < gorunen.length - 1}
-            ekle={m ? { listede: listede(m.place_id), bekliyor: bekleyen?.(m.place_id), mesgul: mesgulId === m.place_id, onPress: () => onDegistir(m) } : undefined}
+            ekle={m ? { listede: listede(m.place_id), bekliyor: bekleyen?.(m.place_id), gunNo: guneEklenir?.(m.place_id), mesgul: mesgulId === m.place_id, onPress: () => onDegistir(m) } : undefined}
             onPress={m ? () => onAc(m) : undefined}
           />
         );
