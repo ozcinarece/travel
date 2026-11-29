@@ -261,7 +261,7 @@
     "sahipYok": "Sahibi olduğun seyahat yok.",
     "devir": "Sahipliği {ad} alır",
     "silinir": "Silinir (başka üye yok)",
-    "uyeNot": "Üyesi olduğun diğer planlardan çıkarsın; eklediğin mekanlar ve notlar planlarda kalır.",
+    "uyeNot": "Üyesi olduğun diğer planlardan çıkarsın; eklediğin mekanlar, notlar, mesajlar ve harcamalar planlarda kalır. Paylaştığın linkler kapanır.",
     "onayBaslik": "Hesabın silinsin mi?",
     "onayMetin": "Bu işlem geri alınamaz.",
     "onayla": "Sil",
