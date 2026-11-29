@@ -1,10 +1,12 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
-import type { Genel } from '@/features/yonetim/genelBakis';
+import type { Genel, PaylasimHunisi } from '@/features/yonetim/genelBakis';
 
-import { GoogleKarti, GostergeKarti, IcerikSagligi } from '../genel/GenelKartlar';
+import { GoogleKarti, GostergeKarti, IcerikSagligi, PaylasimSatiri } from '../genel/GenelKartlar';
+import { yRenk } from '../tema';
 
 jest.mock('expo-router', () => ({ Link: ({ children }: { children: ReactNode }) => children }));
 
@@ -43,5 +45,36 @@ describe('Genel bakış kartları (#157)', () => {
     expect(getByText('Rehber 5 bölüm · 8 mekan · 2 hazır gezi')).toBeTruthy();
     expect(getByText('Rehberde 2 bölüm boş')).toBeTruthy();
     expect(getByText('Geniş kapak fotoğrafı yok')).toBeTruthy();
+  });
+});
+
+// #518 paylaşım hunisi satırı: KK1 metin, KK2 kurulan plan kartının kıyas biçimi, KK3 tekrar sayısı ipucunda.
+describe('Paylaşım hunisi satırı (#518)', () => {
+  const huni: PaylasimHunisi = { donem: 7, olay_var: true, link: 4, tekrar: 5, acilis: 1250, alinan: 3, alinan_onceki: 2 };
+
+  it('KK1–KK3: link · açılış · Seyahatime al, önceki haftaya göre değişim; tekrar ipucunda, link sayısında değil', () => {
+    const { getByText, UNSAFE_getByType } = render(<PaylasimSatiri huni={huni} />);
+    expect(getByText(/^Paylaşım: 4 link · 1\.250 açılış · 3 Seyahatime al · /)).toBeTruthy();
+    expect(StyleSheet.flatten(getByText('+%50').props.style).color).toBe(yRenk.basariMetin);
+    expect(getByText(/geçen haftaya göre/)).toBeTruthy();
+    const kap = UNSAFE_getByType('div' as never);
+    expect(kap.props.title).toMatch(/yeniden gönderimi: 5/);
+    expect(kap.props.title).toMatch(/eski linklerden gelenler sayılmaz/);
+    // Klavye ve ekran okuyucu: odaklanır, ipucu gizli açıklama olarak bağlı.
+    expect(kap.props.tabIndex).toBe(0);
+    const aciklama = UNSAFE_getByType('span' as never);
+    expect(aciklama.props.hidden).toBe(true);
+    expect(aciklama.props.id).toBe(kap.props['aria-describedby']);
+  });
+
+  it('düşüşte kırmızı; önceki dönem yoksa kıyas yok; hiç link yoksa veri bekleniyor', () => {
+    const { getByText, queryByText, rerender } = render(<PaylasimSatiri huni={{ ...huni, donem: 30, alinan: 1 }} />);
+    expect(StyleSheet.flatten(getByText('−%50').props.style).color).toBe(yRenk.hata);
+    expect(getByText(/önceki 30 güne göre/)).toBeTruthy();
+    rerender(<PaylasimSatiri huni={{ ...huni, alinan_onceki: 0 }} />);
+    expect(getByText('Paylaşım: 4 link · 1.250 açılış · 3 Seyahatime al')).toBeTruthy();
+    expect(queryByText(/göre/)).toBeNull();
+    rerender(<PaylasimSatiri huni={{ ...huni, olay_var: false }} />);
+    expect(getByText('Paylaşım: veri bekleniyor')).toBeTruthy();
   });
 });

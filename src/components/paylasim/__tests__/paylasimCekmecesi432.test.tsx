@@ -17,6 +17,7 @@ type GuncelleSecenek = { onSuccess?: () => void; onError?: () => void };
 const mockGuncelle = jest.fn((_d: unknown, _s?: GuncelleSecenek) => undefined);
 const mockGonder = jest.fn(async (_metin: string, _link: string) => 'paylasildi');
 const mockOnay = jest.fn(async () => true);
+const mockTekrar = jest.fn();
 
 jest.mock('@/components/seyahatler/SeyahatKapagi', () => ({ SeyahatKapagi: () => null }));
 jest.mock('@/lib/onay', () => ({ onayIste: (...a: unknown[]) => mockOnay(...(a as [])) }));
@@ -26,6 +27,7 @@ jest.mock('@/features/paylasim/sorgular', () => ({
   usePaylasimGuncelle: () => ({ mutate: mockGuncelle, isPending: false }),
   paylasimLinki: (token: string) => `https://gezi-web.pages.dev/r/g/${token}`,
   linkiGonder: (metin: string, link: string) => mockGonder(metin, link),
+  paylasimTekrarYaz: (...a: unknown[]) => mockTekrar(...a),
 }));
 
 const onKapat = jest.fn();
@@ -164,6 +166,24 @@ describe('PaylasimCekmecesi (#432 2/3)', () => {
     expect(link).toBe(`https://gezi-web.pages.dev/r/g/${'A'.repeat(24)}`);
     // #517 KK3: linkin mesajı önizlemeyle aynı metni kullanır.
     expect(metin).toBe(`Ayşe'nin Eskişehir gezisi · 3 gün · 12 durak · 3 kişi gezdi\n${link}`);
+    // #518 KK3: yeni linkin olayı oluşturulurken yazılır; tekrar olayı yok.
+    expect(mockTekrar).not.toHaveBeenCalled();
+  });
+
+  it('#518 KK3: açık link yeniden paylaşılınca tekrar olayı (kaynakla); kopyalanınca ya da vazgeçilince yazılmaz', async () => {
+    mockDurum.link = { id: 'P9', token: 'B'.repeat(24), acilma_sayisi: 4 };
+    cekmece();
+    fireEvent.press(screen.getByText('Linki gönder'));
+    await waitFor(() => expect(mockTekrar).toHaveBeenCalledWith('P9', 'menu'));
+    for (const sonuc of ['kopyalandi', 'vazgecildi']) {
+      mockTekrar.mockClear();
+      mockGonder.mockClear();
+      mockGonder.mockResolvedValueOnce(sonuc);
+      fireEvent.press(screen.getByText('Linki gönder'));
+      await waitFor(() => expect(mockGonder).toHaveBeenCalled());
+      await act(async () => {});
+      expect(mockTekrar).not.toHaveBeenCalled();
+    }
   });
 
   it('link açıkken: durum satırı, aynı link gönderilir, "Paylaşımı kapat" onayla kapatır', async () => {

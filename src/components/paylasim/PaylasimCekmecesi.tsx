@@ -18,7 +18,7 @@ import { AltPencere } from '@/components/ui/AltPencere';
 import { Buton } from '@/components/ui/Buton';
 import { Ikon } from '@/components/ui/Ikon';
 import { aliciBasligi, ilkAd, paylasimOzeti, type KisiKipi } from '@/features/paylasim/baslik';
-import { linkiGonder, paylasimLinki, useAcikPaylasim, usePaylasimGuncelle, usePaylasimOlustur, type PaylasimKaynagi } from '@/features/paylasim/sorgular';
+import { linkiGonder, paylasimLinki, paylasimTekrarYaz, useAcikPaylasim, usePaylasimGuncelle, usePaylasimOlustur, type PaylasimKaynagi } from '@/features/paylasim/sorgular';
 import { t } from '@/i18n';
 import { ilgiEkli } from '@/lib/ek';
 import { onayIste } from '@/lib/onay';
@@ -106,6 +106,8 @@ export function PaylasimCekmecesi({ acik, onKapat, seyahat, benimAdim, gunSayisi
       const hedef = link ?? (await olustur.mutateAsync());
       const url = paylasimLinki(hedef.token);
       const sonuc = await linkiGonder(t('paylasim.mesaj', { baslik, ozet, link: url }), url);
+      // #518 KK3: yeni linkin olayı oluşturulurken yazıldı; var olan link yeniden paylaşılınca `tekrar: true`.
+      if (link && sonuc === 'paylasildi') paylasimTekrarYaz(link.id, kaynak);
       if (sonuc === 'kopyalandi') bilgi(t('davet.linkKopyalandi'));
     } catch {
       hata(t('paylasim.hata'));

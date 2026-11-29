@@ -5827,4 +5827,83 @@ end $$;
 delete from public.trips where id::text like '58400000-%';
 delete from auth.users where id in (:O584, :M584, :Y584);
 
+-- #518 BO paylaşım hunisi (`yonetim_paylasim_hunisi`): KK1 link · açılış · Seyahatime al dönemle; KK3 tekrar olayı link
+-- sayısına girmez, ayrı sayılır; KK4 yalnız yönetici. Önceki testlerin satırları da sayıldığından fark (delta) karşılaştırılır.
+reset role;
+\set H518 '''51800000-0000-4000-8000-0000000000a1'''
+\set K518 '''51800000-0000-4000-8000-0000000000a2'''
+insert into auth.users (id, is_anonymous) values (:H518, false), (:K518, false);
+insert into public.trips (id, owner_id, city_place_id, city_label, lat, lng, tz) values
+  ('51800000-0000-4000-8000-000000000001', :H518, 'ChIJ-518', 'İzmir', 38.42, 27.14, 'Europe/Istanbul');
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+create temp table once_518 as select public.yonetim_paylasim_hunisi(7) as h7, public.yonetim_paylasim_hunisi(30) as h30;
+reset role;
+-- Kohort: 7 gün içinde iki link (biri kapalı); 10 gün önce bir link (önceki 7 gün ve 30 gün); 40 gün önce bir link (dışarıda).
+insert into public.gezi_paylasim (id, trip_id, olusturan, acilma_sayisi, created_at) values
+  ('51800000-0000-4000-8000-000000000011', '51800000-0000-4000-8000-000000000001', :H518, 7, now() - interval '1 day');
+insert into public.gezi_paylasim (id, trip_id, olusturan, acik, kapatildi_at, acilma_sayisi, created_at) values
+  ('51800000-0000-4000-8000-000000000012', '51800000-0000-4000-8000-000000000001', :H518, false, now() - interval '1 day', 3, now() - interval '2 days'),
+  ('51800000-0000-4000-8000-000000000013', '51800000-0000-4000-8000-000000000001', :H518, false, now() - interval '9 days', 100, now() - interval '10 days'),
+  ('51800000-0000-4000-8000-000000000014', '51800000-0000-4000-8000-000000000001', :H518, false, now() - interval '39 days', 50, now() - interval '40 days');
+insert into public.olaylar (user_id, tur, hedef_id, meta, created_at) values
+  (:H518, 'paylasim_olustu', '51800000-0000-4000-8000-000000000011', '{"kaynak": "menu"}', now() - interval '1 day'),
+  (:H518, 'paylasim_olustu', '51800000-0000-4000-8000-000000000011', '{"kaynak": "menu", "tekrar": true}', now() - interval '20 hours'),
+  (:H518, 'paylasim_olustu', '51800000-0000-4000-8000-000000000011', '{"kaynak": "siradaki_adim", "tekrar": true}', now() - interval '2 hours'),
+  -- meta istemciden: metin "true" tekrar sayılmaz (yalnız jsonb true).
+  (:H518, 'paylasim_olustu', '51800000-0000-4000-8000-000000000011', '{"tekrar": "true"}', now() - interval '2 hours'),
+  (:H518, 'paylasim_olustu', '51800000-0000-4000-8000-000000000013', '{"tekrar": true}', now() - interval '10 days'),
+  -- Bu dönemin linklerinden 3 alım.
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000011', null, now() - interval '1 hour'),
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000011', null, now() - interval '1 day'),
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000012', null, now() - interval '1 day'),
+  -- Önceki dönemin linkinden 2 alım: biri bu dönemde olsa da bu döneme değil, linkin kohortuna (önceki) sayılır.
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000013', null, now() - interval '9 days'),
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000013', null, now() - interval '2 hours'),
+  -- Eski linkten (40 gün) bugünkü alım ve hedefsiz olay hiçbir döneme sayılmaz.
+  (:K518, 'paylasimdan_alindi', '51800000-0000-4000-8000-000000000014', null, now() - interval '1 hour'),
+  (:K518, 'paylasimdan_alindi', null, null, now() - interval '1 hour');
+grant select on once_518 to authenticated;
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$
+declare
+  o once_518;
+  h7 jsonb := public.yonetim_paylasim_hunisi(7);
+  h30 jsonb := public.yonetim_paylasim_hunisi(30);
+  fark7 jsonb;
+begin
+  select * into o from once_518;
+  fark7 := jsonb_build_object(
+    'link', (h7 ->> 'link')::int - (o.h7 ->> 'link')::int,
+    'tekrar', (h7 ->> 'tekrar')::int - (o.h7 ->> 'tekrar')::int,
+    'acilis', (h7 ->> 'acilis')::int - (o.h7 ->> 'acilis')::int,
+    'alinan', (h7 ->> 'alinan')::int - (o.h7 ->> 'alinan')::int,
+    'alinan_onceki', (h7 ->> 'alinan_onceki')::int - (o.h7 ->> 'alinan_onceki')::int);
+  assert (h7 ->> 'olay_var')::boolean and (h7 ->> 'donem')::int = 7, format('#518: olay var: %s', h7);
+  assert fark7 = '{"link": 2, "tekrar": 2, "acilis": 10, "alinan": 3, "alinan_onceki": 2}'::jsonb,
+    format('#518 KK1/KK3: 7 gün farkı (kohort; tekrar link sayısına, eski linkten alım döneme girmez): %s', fark7);
+  assert not h7 ? 'link_onceki', '#518: kullanılmayan alan dönmez';
+  assert (h30 ->> 'link')::int - (o.h30 ->> 'link')::int = 3
+     and (h30 ->> 'acilis')::int - (o.h30 ->> 'acilis')::int = 110
+     and (h30 ->> 'tekrar')::int - (o.h30 ->> 'tekrar')::int = 3
+     and (h30 ->> 'alinan')::int - (o.h30 ->> 'alinan')::int = 5, format('#518 KK1: 30 gün: %s / %s', o.h30, h30);
+  assert (public.yonetim_paylasim_hunisi(1) ->> 'alinan')::int >= 0, '#518: Bugün dönemi çalışır';
+end $$;
+select pg_temp.hata_bekle($$select public.yonetim_paylasim_hunisi(14)$$, '22023');
+-- KK4: normal kullanıcı (seyahat sahibi bile) ve girişsiz çağıramaz.
+select pg_temp.as_user(:H518);
+select pg_temp.hata_bekle($$select public.yonetim_paylasim_hunisi(7)$$, '42501');
+select pg_temp.as_user(:B);
+select pg_temp.hata_bekle($$select public.yonetim_paylasim_hunisi(30)$$, '42501');
+set role anon;
+select pg_temp.hata_bekle($$select public.yonetim_paylasim_hunisi(7)$$, '42501');
+reset role;
+do $$ begin
+  assert not has_function_privilege('anon', 'public.yonetim_paylasim_hunisi(integer)', 'execute'), '#518 KK4: anon yetkisi yok';
+end $$;
+delete from public.olaylar where user_id in (:H518, :K518);
+delete from public.trips where id = '51800000-0000-4000-8000-000000000001';
+delete from auth.users where id in (:H518, :K518);
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

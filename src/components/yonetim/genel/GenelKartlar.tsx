@@ -1,11 +1,12 @@
 import { Foto } from '@/components/ui/Foto';
 import { Link } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import {
+  degisimMetni,
   dolarMetni,
   googleOzeti,
   HAFTA_GRAFIGI,
@@ -13,6 +14,7 @@ import {
   icerikDurumu,
   type Genel,
   type IcerikSehri,
+  type PaylasimHunisi,
 } from '@/features/yonetim/genelBakis';
 import { ty } from '@/features/yonetim/metin';
 import { binlik } from '@/features/yonetim/yer';
@@ -44,6 +46,32 @@ export function AltMetin({ once, vurgu, sonra, vurguRengi = yRenk.basariMetin }:
 }
 
 export { Rozet };
+
+/**
+ * #518 paylaşım hunisi satırı: "Paylaşım: N link · N açılış · N Seyahatime al", ardından kurulan plan kartının kıyas biçimi
+ * ("+%18 geçen haftaya göre"; düşüşte kırmızı) Seyahatime al için. Tekrar gönderim sayısı ipucunda (panel web: `title`);
+ * klavyeyle odaklanır, ekran okuyucu ipucunu açıklama olarak okur (gizli `aria-describedby` hedefi, görünmez).
+ */
+export function PaylasimSatiri({ huni }: { huni: PaylasimHunisi }) {
+  const ipucuId = `paylasim-ipucu-${useId().replace(/:/g, '')}`;
+  if (!huni.olay_var) return <AltMetin once={ty('genel.paylasim.bekleniyor')} />;
+  const degisim = degisimMetni(huni.alinan, huni.alinan_onceki);
+  const satir = ty('genel.paylasim.satir', { link: binlik(huni.link), acilis: binlik(huni.acilis), alinan: binlik(huni.alinan) });
+  const ipucu = ty('genel.paylasim.ipucu', { tekrar: binlik(huni.tekrar) });
+  return (
+    <div title={ipucu} tabIndex={0} aria-describedby={ipucuId}>
+      <span id={ipucuId} hidden>
+        {ipucu}
+      </span>
+      <AltMetin
+        once={degisim ? `${satir} · ` : satir}
+        vurgu={degisim}
+        vurguRengi={huni.alinan < huni.alinan_onceki ? yRenk.hata : undefined}
+        sonra={degisim ? ` ${ty(`genel.plan.degisim.${huni.donem}`)}` : undefined}
+      />
+    </div>
+  );
+}
 
 /** KK3 "BU HAFTA" (kanvas 660 × 272): günlere göre kurulan plan (Gece) ve davetle katılım (Mandalina) çubukları. */
 export function HaftaGrafigi({ hafta, bekleniyor }: { hafta: Genel['hafta']; bekleniyor: boolean }) {
