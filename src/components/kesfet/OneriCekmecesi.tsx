@@ -41,7 +41,12 @@ type Ortak = {
   azMetni?: string | null;
   /** #579 KK3: gün bağlamında "+" düğmesinin ekran okuyucu etiketi ("Bugüne ekle", "Cuma'ya ekle"). */
   ekleEtiketi?: string | null;
+  /** #720 KK2: gün bağlamında listeye girip güne atanamayan yerler; ✓ "{ad}, güne eklenemedi. Tekrar dene." okunur. */
+  guneBekleyen?: Set<string>;
 };
+
+/** #720 KK2: Gezi'deki `BugunBosV7` ile aynı metin. */
+const bekleyenEtiketi = (o: Ortak, y: Pick<CekmeceOgesi, 'place_id' | 'ad'>) => (o.guneBekleyen?.has(y.place_id) ? t('seyahatV7.guneEklenemediTekrar', { ad: y.ad }) : null);
 
 /** #165 KK3/KK7: "Kategori · ★ 4,7 · 1 sa". */
 export function ogeMetni(o: Pick<CekmeceOgesi, 'primary_type' | 'puan' | 'dakika'>): string {
@@ -170,7 +175,7 @@ export function CekmeceSatirlari({ liste, yukseklik, ...o }: Ortak & { liste: Ce
                 </Text>
               </View>
               {/* #136 KK5: tek EkleDugmesi — listedeyse açık yeşil ✓, dokununca çıkar. */}
-              <EkleDugmesi listede={listede} etiket={o.ekleEtiketi} mesgul={o.mesgulId === y.place_id} onPress={() => (listede ? o.onCikar(y.place_id) : o.onEkle(y.yer))} />
+              <EkleDugmesi listede={listede} etiket={o.ekleEtiketi} listedeEtiket={bekleyenEtiketi(o, y)} mesgul={o.mesgulId === y.place_id} onPress={() => (listede ? o.onCikar(y.place_id) : o.onEkle(y.yer))} />
             </Pressable>
           );
         }}
@@ -260,7 +265,7 @@ function OneriKarti({ oge, genislik, ...o }: Ortak & { oge: CekmeceOgesi; genisl
           </View>
         ) : null}
         <View style={s.kartEkle}>
-          <EkleDugmesi listede={listede} etiket={o.ekleEtiketi} mesgul={o.mesgulId === oge.place_id} onPress={() => (listede ? o.onCikar(oge.place_id) : o.onEkle(oge.yer))} />
+          <EkleDugmesi listede={listede} etiket={o.ekleEtiketi} listedeEtiket={bekleyenEtiketi(o, oge)} mesgul={o.mesgulId === oge.place_id} onPress={() => (listede ? o.onCikar(oge.place_id) : o.onEkle(oge.yer))} />
         </View>
       </View>
       <Text style={s.kartAd} numberOfLines={2}>

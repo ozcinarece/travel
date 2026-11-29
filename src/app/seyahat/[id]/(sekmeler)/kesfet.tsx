@@ -566,6 +566,22 @@ function Kesfet({
       }));
     });
   };
+  // #720 KK2: gün bağlamında listede olup seçili güne atanamayan yerler (Gezi'deki `guneBekleyen` gibi). ✓ görünür ve atamayı
+  // yeniden dener; ekran okuyucu "{ad}, güne eklenemedi. Tekrar dene." okur. Gün bağlamı değişince sıfırlanır.
+  const [guneBekleyen, setGuneBekleyen] = useState<Set<string>>(() => new Set());
+  const bekleyeniDegistir = (placeId: string, bekliyor: boolean) =>
+    setGuneBekleyen((o) => {
+      if (o.has(placeId) === bekliyor) return o;
+      const y = new Set(o);
+      if (bekliyor) y.add(placeId);
+      else y.delete(placeId);
+      return y;
+    });
+  const [bekleyenGunu, setBekleyenGunu] = useState(gunBaglami?.id ?? null);
+  if (bekleyenGunu !== (gunBaglami?.id ?? null)) {
+    setBekleyenGunu(gunBaglami?.id ?? null);
+    if (guneBekleyen.size > 0) setGuneBekleyen(new Set());
+  }
   const listeyeEkle = async (y: HafifYer, kaynak: EklemeKaynagi) => {
     setHata(null);
     // #387: bant açıkken aynı mekan yeniden eklenirse çıkarma geri alınır (silinmemişti).
@@ -588,12 +604,16 @@ function Kesfet({
       yeni = eklenen.yeni;
       // #532 KK4: gün bağlamı varsa yer o günün sonuna da eklenir (listedeki gerçek satırla).
       // #579 KK3: gezi günlerinde de (bugün ya da "Değiştir"le seçilen gün) sonuna.
-      if (h.hedef) await guneAta(await listedekiMekan(seyahat.id, y.place_id), y.ad, { ...h, hedef: h.hedef }, eklenen.yeni);
+      if (h.hedef) {
+        await guneAta(await listedekiMekan(seyahat.id, y.place_id), y.ad, { ...h, hedef: h.hedef }, eklenen.yeni);
+        bekleyeniDegistir(y.place_id, false);
+      }
       // #599 KK5: bugünün sırası var ama o gün `days`'te yok (hap görünmez): yer yalnız listeye girer, bunu söyleyen bildirim.
       else if (h.hedefNo !== null && ekranAcik.current) kisaBildirim(t('kesfet.listeneEklendi', { ad: y.ad }), h.bant);
     } catch (e) {
       // #645 KK2: ekleme sürerken seyahat değiştiyse (ekran kapandı) eski eklemenin hatası yeni seyahatte gösterilmez.
       if (!ekranAcik.current) return;
+      if (listede && gunBaglami) bekleyeniDegistir(y.place_id, true);
       // #539 KK2: yer bu eklemeyle listeye girip güne atama düştüyse ayrı metin ("{ad} listeye eklendi, güne eklenemedi."); yer
       // önceden listedeyse (23505) eski metin.
       setHata(listede ? (yeni ? t('kesfet.listeyeEklendiGuneEklenemedi', { ad: y.ad }) : t('kesfet.guneEklenemedi')) : agHatasi(e) ? t('geziSayfasi.cevrimdisi.baglantiYok') : t('kesfet.ekleHata'));
@@ -611,11 +631,14 @@ function Kesfet({
     try {
       const h = await hedefGunuBul(biten.current);
       const hedef = h.hedef;
-      if (!hedef || h.durakListesi.some((d) => d.day_id === hedef.id && d.place_ref === m.id)) return;
-      await guneAta(m, ad, { ...h, hedef }, false);
+      if (!hedef) return;
+      if (!h.durakListesi.some((d) => d.day_id === hedef.id && d.place_ref === m.id)) await guneAta(m, ad, { ...h, hedef }, false);
+      bekleyeniDegistir(m.place_id, false);
     } catch {
       // #645 KK2: seyahat değiştiyse hata yeni seyahatte gösterilmez.
-      if (ekranAcik.current) setHata(t('kesfet.guneEklenemedi'));
+      if (!ekranAcik.current) return;
+      setHata(t('kesfet.guneEklenemedi'));
+      bekleyeniDegistir(m.place_id, true);
     } finally {
       setAtanan(null);
     }
@@ -634,6 +657,7 @@ function Kesfet({
     // #317 KK3: iyimser satır henüz sunucuda değil; ekleme bitmeden çıkarılamaz.
     if (geciciMi(m)) return;
     setHata(null);
+    bekleyeniDegistir(m.place_id, false);
     // #599 KK2: aynı anda iki bant yok — kısa bildirim ve (gizlenecek) ekleme bandı kapanır.
     setGunBildirimi(null);
     setEklendiBildirimi(null);
@@ -739,6 +763,8 @@ function Kesfet({
   // Görünüm "Bu alanda ara" ile aranmış bir alandaysa liste o alanındır: başlık eski haliyle ("Bu bölgede önerilen").
   const aranmisAlanda = !!cekmeceBolgesi && yakin.arananlar.some((a) => alanIcinde(gorunumAlani(cekmeceBolgesi), a));
   const sehirBasligi = aranmisAlanda ? null : bulunmaEkli(sehirAdi);
+  // #720 KK2: yalnız gün bağlamında, hâlâ listede ve seçili günde olmayan bekleyenler (başka ekrandan güne girdiyse okunmaz).
+  const gorunenBekleyen = new Set(gunBaglami ? havuz.filter((m) => guneBekleyen.has(m.place_id) && !seciliGunde(m)).map((m) => m.place_id) : []);
   const cekmeceOrtak = {
     havuz: havuzIdleri,
     mesgulId: cekmeceMesgul,
@@ -748,6 +774,7 @@ function Kesfet({
     azMetni: genisletildi ? t('kesfet.cekmece.genis') : azOneri ? t('kesfet.cekmece.az') : null,
     // #579 KK3: gün bağlamında "+" "Bugüne ekle" / "Cuma'ya ekle" diye okunur.
     ekleEtiketi: gunBaglami ? gunEkleEtiketi(gunBaglami, bugunSirasi) : null,
+    guneBekleyen: gorunenBekleyen,
   };
   // #165 KK10: süre mekanın varsayılan kalış süresi (listedeyse kendi süresi — Program'la aynı kaynak); puan ve fotoğraf
   // çekmecenin elindeki veriden (ek Google isteği yok).
@@ -785,6 +812,7 @@ function Kesfet({
     anahtar: seyahat.id,
     merkez: sehirLat == null || sehirLng == null ? null : { lat: sehirLat, lng: sehirLng },
     listede: (placeId: string) => havuzIdleri.has(placeId),
+    bekleyen: (placeId: string) => gorunenBekleyen.has(placeId),
     mesgulId: cekmeceMesgul,
     onDegistir: (m: OnerilenMekan) => (havuzIdleri.has(m.place_id) ? cekmecedenCikar(m.place_id) : listeyeEkle(mekanHafifi(m), m.neden === 'rehber' ? 'rehber' : 'oneri')),
     onAc: (m: OnerilenMekan) => {

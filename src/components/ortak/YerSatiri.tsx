@@ -55,7 +55,8 @@ type Props = {
   neden?: string | null;
   foto: string | null | undefined;
   /** Verilmezse sağda düğme yok (seyahat dışı). */
-  ekle?: { listede: boolean; mesgul: boolean; onPress: () => void };
+  /** #720 KK2: `bekliyor` — listede ama güne atanamadı; ✓ "{ad}, güne eklenemedi. Tekrar dene." okunur. */
+  ekle?: { listede: boolean; mesgul: boolean; onPress: () => void; bekliyor?: boolean };
   onPress?: () => void;
   /** Altında 1 px ayraç (listenin son satırında yok). */
   ayrac?: boolean;
@@ -88,7 +89,7 @@ export function YerSatiri({ ad, alt, neden, foto, ekle, onPress, ayrac }: Props)
       </View>
       {ekle ? (
         <View style={s.dugmeAlani}>
-          <InceEkle listede={ekle.listede} mesgul={ekle.mesgul} onPress={ekle.onPress} etiket={ekle.listede ? t('ilOneri.listende', { ad }) : t('ilOneri.ekle', { ad })} />
+          <InceEkle listede={ekle.listede} mesgul={ekle.mesgul} onPress={ekle.onPress} etiket={ekle.listede ? (ekle.bekliyor ? t('seyahatV7.guneEklenemediTekrar', { ad }) : t('ilOneri.listende', { ad })) : t('ilOneri.ekle', { ad })} />
         </View>
       ) : null}
     </>
@@ -101,7 +102,7 @@ export function YerSatiri({ ad, alt, neden, foto, ekle, onPress, ayrac }: Props)
       </View>
     );
   }
-  const eylemler = ekle && !ekle.mesgul ? [{ name: 'ekle', label: ekle.listede ? t('ilOneri.eylemCikar') : t('ilOneri.eylemEkle') }] : undefined;
+  const eylemler = ekle && !ekle.mesgul ? [{ name: 'ekle', label: ekle.listede ? (ekle.bekliyor ? t('ilOneri.tekrarDene') : t('ilOneri.eylemCikar')) : t('ilOneri.eylemEkle') }] : undefined;
   const eylem = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'ekle') ekle?.onPress();
   };

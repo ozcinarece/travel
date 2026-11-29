@@ -1185,6 +1185,7 @@
     "rehber": "Rehber ›",
     "bugunEkle": "{ad}, bugüne ekle",
     "bugunEklendi": "{ad} bugüne eklendi",
+    "guneEklenemediTekrar": "{ad}, güne eklenemedi. Tekrar dene.",
     "yeniMesaj": "yeni mesaj gönderdi",
     "bugunYerEkleSatiri": "Bugüne yer ekle",
     "yakindaBugune": "Yakında, bugüne ekle",

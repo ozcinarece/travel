@@ -1,0 +1,57 @@
+// #720: güne atanmayı bekleyen satır (✓ görünür, düğme atamayı yeniden dener) ekran okuyucuya "{ad}, güne eklenemedi. Tekrar
+// dene." okunur — Gezi'deki boş gün satırı (KK1) ve Yer ekle'deki ✓ (KK2: çekmece satırı, kartı, il listesi) aynı metni okur.
+import { describe, expect, it, jest } from '@jest/globals';
+import { render, screen } from '@testing-library/react-native';
+
+import { BugunBosV7 } from '@/components/gezi/SeyahatV7';
+import { CekmeceKartlari, CekmeceSatirlari, type CekmeceOgesi } from '@/components/kesfet/OneriCekmecesi';
+import { YerSatiri } from '@/components/ortak/YerSatiri';
+import type { HafifYer } from '@/features/yerler/api';
+import { t } from '@/i18n';
+
+jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
+
+const BEKLIYOR = 'Kale, güne eklenemedi. Tekrar dene.';
+const yer = [{ id: 'p1', ad: 'Kale', foto: null, alt: '' }];
+const oge: CekmeceOgesi = { place_id: 'p1', ad: 'Kale', primary_type: 'museum', puan: 4.6, foto_uri: null, oneCikan: false, dakika: 90, yer: { place_id: 'p1' } as HafifYer };
+const ortak = { havuz: new Set(['p1']), mesgulId: null, onEkle: () => undefined, onCikar: () => undefined, onAc: () => undefined, ekleEtiketi: 'Bugüne ekle' };
+
+describe('#720 KK1 Gezi: güne atanmayı bekleyen satırın etiketi', () => {
+  it('metin tr.json seyahatV7 bölümünde', () => {
+    expect(t('seyahatV7.guneEklenemediTekrar', { ad: 'Kale' })).toBe(BEKLIYOR);
+  });
+
+  it('bekleyen satır "güne eklenemedi" okunur ve dokunulabilir; başarılı yeniden denemeden sonra "bugüne eklendi"', () => {
+    const onEkle = jest.fn();
+    const r = render(<BugunBosV7 yerler={yer} eklenenler={new Set(['p1'])} guneBekleyen={new Set(['p1'])} onEkle={onEkle} />);
+    const dugme = screen.getByRole('button', { name: BEKLIYOR });
+    expect(dugme.props.accessibilityState).toMatchObject({ disabled: false });
+    // KK3: yeniden deneme başarılı → `guneBekleyen`den çıkar.
+    r.rerender(<BugunBosV7 yerler={yer} eklenenler={new Set(['p1'])} guneBekleyen={new Set()} onEkle={onEkle} />);
+    expect(screen.getByRole('button', { name: 'Kale bugüne eklendi' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: BEKLIYOR })).toBeNull();
+  });
+});
+
+describe('#720 KK2 Yer ekle: ✓ aynı metni okur', () => {
+  it('çekmece satırı ve kartı: bekleyen ✓ Gezi ile aynı etiket; bekleyen değilse "Listende"', () => {
+    render(<CekmeceSatirlari liste={[oge]} yukseklik={400} {...ortak} guneBekleyen={new Set(['p1'])} />);
+    expect(screen.getByLabelText(BEKLIYOR)).toBeTruthy();
+    screen.unmount();
+    render(<CekmeceKartlari liste={[oge]} yukseklik={400} {...ortak} guneBekleyen={new Set(['p1'])} onHaritayaDon={() => undefined} />);
+    expect(screen.getByLabelText(BEKLIYOR)).toBeTruthy();
+    screen.unmount();
+    render(<CekmeceSatirlari liste={[oge]} yukseklik={400} {...ortak} guneBekleyen={new Set()} />);
+    expect(screen.queryByLabelText(BEKLIYOR)).toBeNull();
+    expect(screen.getByLabelText(t('ui.ekle.listede'))).toBeTruthy();
+  });
+
+  it('il listesi satırı: bekleyen ✓ aynı etiket, satır eylemi "Tekrar dene"', () => {
+    render(<YerSatiri ad="Kale" alt="" foto={null} ekle={{ listede: true, bekliyor: true, mesgul: false, onPress: () => undefined }} onPress={() => undefined} />);
+    expect(screen.getByLabelText(BEKLIYOR)).toBeTruthy();
+    const satir = screen.getByLabelText('Kale');
+    expect(satir.props.accessibilityActions).toEqual([{ name: 'ekle', label: t('ilOneri.tekrarDene') }]);
+  });
+});
