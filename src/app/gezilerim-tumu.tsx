@@ -19,7 +19,7 @@ import { renk } from '@/theme';
 
 /**
  * #687 KK2 · KK5 · KK8: Gezilerim v14'ün "Tümü (N)" ve "Tüm davetler" bağlantıları. Kanvasta bu ekranların çizimi yok
- * (tasarım bekliyor): eski liste düzeni korunur — geçmişte #405 satırları (uzun basınca "Tekrar kur" menüsü), davetlerde #573
+ * (tasarım bekliyor): eski liste düzeni korunur — geçmişte #405 satırları ("Tekrar kur" ekran okuyucu eyleminde), davetlerde #573
  * DAVETLER kutuları. #754 (Gezilerim v17): geçmişte satıra basılı tutunca çoklu seçim (`SecimEkrani`), toplu silme / ayrılma. Başlık ve geri düğmesi mevcut `EkranBasligi`; ekran başlığı "Geçmiş" olduğundan listenin GEÇMİŞ bölüm başlığı
  * çizilmez. Davetlerde kutu boşalınca (hepsi yanıtlandı, Geri al süresi de bitti) Gezilerim'e dönülür.
  */

@@ -195,6 +195,8 @@ describe('ekran', () => {
     expect(e.getByText('Bu geri alınamaz.')).toBeTruthy();
     expect(e.getByText(/Mardin ve Eskişehir Gezisi/)).toBeTruthy();
     expect(e.getByText(/Ayşe de var; onlar için de silinir\./)).toBeTruthy();
+    // Çift dokunuş ikinci kez silmez.
+    fireEvent.press(e.getByTestId('secim-onay-sil'));
     fireEvent.press(e.getByTestId('secim-onay-sil'));
     await waitFor(() => expect(e.getByText('2 gezi silindi, 1 silinemedi')).toBeTruthy());
     expect(mockSil.mock.calls.map((c) => c[0])).toEqual(['y1', 'g1', 'g2']);

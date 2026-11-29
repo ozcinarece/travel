@@ -2,7 +2,7 @@
 // `nSec17`): basılı tutunca çoklu seçim, toplu silme / ayrılma. Saf kurallar (test edilir) ve seçim kancası burada; ekran
 // parçaları `components/seyahatler/SecimModu.tsx`'te. Yetki RLS'de (trips_delete = sahip, members_delete = kendi satırın).
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 
 import { useSeyahattenAyril } from '@/features/davet/sorgular';
@@ -155,19 +155,28 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
   const [ham, setHam] = useState<Set<string> | null>(null);
   const [onayAcik, setOnayAcik] = useState(false);
   const [calisiyor, setCalisiyor] = useState(false);
+  // Onaya basıldığı andaki seçim: silindikçe liste kısalır, ama sayaç, sayfa ve mod iş bitene kadar bu seçimle kalır.
+  const [donmus, setDonmus] = useState<SeyahatOzet[] | null>(null);
+  const kosuyor = useRef(false);
 
   const idler = useMemo(() => liste.map((sy) => sy.id), [liste]);
-  const secilen = useMemo(() => (ham ? liste.filter((sy) => ham.has(sy.id)) : []), [ham, liste]);
+  const canli = useMemo(() => (ham ? liste.filter((sy) => ham.has(sy.id)) : []), [ham, liste]);
+  const secilen = donmus ?? canli;
   const acik = secilen.length > 0;
 
   const kapat = () => {
+    if (kosuyor.current) return;
     setHam(null);
     setOnayAcik(false);
+  };
+  const onayKapat = () => {
+    if (!kosuyor.current) setOnayAcik(false);
   };
 
   useEffect(() => {
     if (!acik) return;
     const abone = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (kosuyor.current) return true;
       if (onayAcik) setOnayAcik(false);
       else kapat();
       return true;
@@ -178,32 +187,44 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
   const gruplar = useMemo(() => silmeGruplari(secilen, benId), [secilen, benId]);
   const maddeler = useMemo(() => onayMaddeleri(gruplar, benId), [gruplar, benId]);
   const kalan = (s: Set<string> | null) => s && new Set([...s].filter((x) => idler.includes(x)));
+  /** Silme sürerken seçim değişmez. */
+  const seciminDegis = (f: (s: Set<string> | null) => Set<string> | null) => {
+    if (!kosuyor.current) setHam((s) => f(kalan(s)));
+  };
 
   const calistir = async () => {
+    // Çift dokunuş aynı gezileri ikinci kez silmesin.
+    if (kosuyor.current) return;
+    kosuyor.current = true;
+    const g = gruplar;
+    setDonmus(secilen);
     setCalisiyor(true);
     try {
-      const { basarili, hatali } = await topluCalistir(gruplar, (id) => silK.mutateAsync(id), (id) => ayrilK.mutateAsync(id));
+      const { basarili, hatali } = await topluCalistir(g, (id) => silK.mutateAsync(id), (id) => ayrilK.mutateAsync(id));
       if (hatali > 0) void qc.invalidateQueries({ queryKey: ['seyahatler'] });
-      kapat();
       onBildirim(sonucMetni(basarili, hatali));
     } finally {
+      kosuyor.current = false;
       setCalisiyor(false);
+      setDonmus(null);
+      setHam(null);
+      setOnayAcik(false);
     }
   };
 
   return {
     acik,
     secilen,
-    seciliMi: (id: string) => acik && !!ham?.has(id),
-    hepsiSecili: acik && secilen.length === idler.length,
+    seciliMi: (id: string) => acik && secilen.some((sy) => sy.id === id),
+    hepsiSecili: acik && idler.length > 0 && idler.every((id) => secilen.some((sy) => sy.id === id)),
     /** KK1: basılı tutulan gezi seçili gelir. */
-    baslat: (id: string) => setHam(new Set([id])),
-    degistir: (id: string) => setHam((s) => secimDegistir(kalan(s), id)),
-    tumunu: () => setHam((s) => tumunuDegistir(kalan(s), idler)),
+    baslat: (id: string) => seciminDegis(() => new Set([id])),
+    degistir: (id: string) => seciminDegis((s) => secimDegistir(s, id)),
+    tumunu: () => seciminDegis((s) => tumunuDegistir(s, idler)),
     kapat,
     onayAcik,
     onayAc: () => setOnayAcik(true),
-    onayKapat: () => setOnayAcik(false),
+    onayKapat,
     gruplar,
     maddeler,
     calisiyor,
