@@ -41,4 +41,11 @@ describe('#383 Grup › Son değişiklikler: silinen kişi', () => {
     expect(queryByText('?')).toBeNull();
     expect(queryByText('Biri')).toBeNull();
   });
+
+  it('gruptan ayrılmış kişinin (user_id dolu, üye listesinde yok) kaydı da "Ayrılan üye" okunur', () => {
+    mockDegisiklikler = [satir(3, 'mert', '2026-11-29T11:30:00Z')];
+    const { getByText, queryByText } = render(<GrupPenceresi acik onKapat={() => undefined} seyahat={seyahat} uyeler={uyeler} mekanlar={[] as Mekan[]} />);
+    expect(getByText('Ayrılan üye')).toBeTruthy();
+    expect(queryByText('?')).toBeNull();
+  });
 });
