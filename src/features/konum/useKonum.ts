@@ -2,7 +2,7 @@
 // #242: izin sayfa açılınca istenmez; yalnız okunur. Sistem penceresi yalnız `iste()` ile (Bugün kartındaki "Konuma izin ver")
 // açılır; reddedilmişse `ayarlariAc()` Ayarlar'a götürür. Uygulama ön plana dönünce izin yeniden okunur (Ayarlar'dan dönüş).
 import * as Location from 'expo-location';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 
 import type { Konum } from '@/components/harita/tipler';
@@ -14,10 +14,14 @@ export type KonumIzni = 'bekliyor' | 'sorulmadi' | 'verildi' | 'reddedildi';
 /** "Bir durağın içinde" sayılan yarıçap (metre). #140 KK9: 60 → 100 m. */
 export const DURAK_YARICAPI_M = 100;
 
-/** #242: expo-location izin durumu → uygulamanın izin hali. */
-export function izinHali(status: string | undefined): KonumIzni {
+/**
+ * #242: expo-location izin durumu → uygulamanın izin hali. Android'de ilk retten sonra `canAskAgain` true kalır; sistem
+ * penceresi bir kez daha açılabildiği için bu hal `sorulmadi` sayılır ("Konuma izin ver"). Yeniden sorulamıyorsa Ayarlar.
+ */
+export function izinHali(status: string | undefined, canAskAgain?: boolean): KonumIzni {
   if (status === 'granted') return 'verildi';
   if (status === 'undetermined') return 'sorulmadi';
+  if (status === 'denied' && canAskAgain === true) return 'sorulmadi';
   return 'reddedildi';
 }
 
@@ -28,6 +32,13 @@ export function konumAyarlariniAc(): void {
 export function useKonum(aktif: boolean): { konum: Konum | null; izin: KonumIzni; iste: () => void; ayarlariAc: () => void } {
   const [konum, setKonum] = useState<Konum | null>(null);
   const [izin, setIzin] = useState<KonumIzni>('bekliyor');
+  const bagli = useRef(true);
+  useEffect(() => {
+    bagli.current = true;
+    return () => {
+      bagli.current = false;
+    };
+  }, []);
 
   // KK1 · KK3: izin yalnız okunur (pencere açılmaz); uygulama ön plana dönünce yeniden okunur.
   useEffect(() => {
@@ -36,7 +47,7 @@ export function useKonum(aktif: boolean): { konum: Konum | null; izin: KonumIzni
     const oku = () => {
       Location.getForegroundPermissionsAsync()
         .then((r) => {
-          if (!iptal) setIzin(izinHali(r.status));
+          if (!iptal) setIzin(izinHali(r.status, r.canAskAgain));
         })
         .catch(() => {
           if (!iptal) setIzin('reddedildi');
@@ -74,8 +85,12 @@ export function useKonum(aktif: boolean): { konum: Konum | null; izin: KonumIzni
   // KK1: sistem penceresi yalnız bu çağrıyla açılır.
   const iste = useCallback(() => {
     Location.requestForegroundPermissionsAsync()
-      .then((r) => setIzin(izinHali(r.status)))
-      .catch(() => setIzin('reddedildi'));
+      .then((r) => {
+        if (bagli.current) setIzin(izinHali(r.status, r.canAskAgain));
+      })
+      .catch(() => {
+        if (bagli.current) setIzin('reddedildi');
+      });
   }, []);
 
   return { konum: aktif && verildi ? konum : null, izin, iste, ayarlariAc: konumAyarlariniAc };

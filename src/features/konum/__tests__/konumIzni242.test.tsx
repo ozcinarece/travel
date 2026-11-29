@@ -38,6 +38,9 @@ describe('#242 izinHali', () => {
     expect(izinHali('undetermined')).toBe('sorulmadi');
     expect(izinHali('granted')).toBe('verildi');
     expect(izinHali('denied')).toBe('reddedildi');
+    expect(izinHali('denied', false)).toBe('reddedildi');
+    // Android: ilk retten sonra yeniden sorulabilir → "Konuma izin ver".
+    expect(izinHali('denied', true)).toBe('sorulmadi');
   });
 });
 
