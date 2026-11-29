@@ -166,3 +166,19 @@ jobs:
           npx --yes wrangler@4 pages deploy dist --project-name="$PROJE" --branch=main --commit-dirty=true
           echo "### Web" >> "$GITHUB_STEP_SUMMARY"
           echo "- https://${APP_DOMAIN:-<APP_DOMAIN tanımlı değil>}/r/{token}" >> "$GITHUB_STEP_SUMMARY"
+      # #542 KK2, #537 KK3 (sunucu yarısı): yayından sonra canlıda fontlar (`/r/{uydurma}`, 200 + font türü) ve
+      # assetlinks.json (paket + SHA-256) ölçülür; sonuç adım özetine yazılır. Pages dağıtımı birkaç saniyede yayılır,
+      # bu yüzden 3 deneme. Loga yalnız yol, durum kodu ve içerik türü yazılır.
+      - name: Canlı ölçüm
+        if: steps.kosul.outputs.hazir == '1' && env.APP_DOMAIN != ''
+        run: |
+          npx playwright install --with-deps chromium
+          for deneme in 1 2 3; do
+            if node scripts/web-canli-olcum.mjs "https://$APP_DOMAIN" > olcum.md; then
+              cat olcum.md >> "$GITHUB_STEP_SUMMARY"; cat olcum.md; exit 0
+            fi
+            echo "deneme $deneme geçmedi"; cat olcum.md; [ "$deneme" = 3 ] || sleep 20
+          done
+          cat olcum.md >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Canlı ölçüm geçmedi (fontlar ya da assetlinks.json); ayrıntı adım özetinde."
+          exit 1
