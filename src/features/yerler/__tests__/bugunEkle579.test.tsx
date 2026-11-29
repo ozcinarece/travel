@@ -474,9 +474,11 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     expect(mockEklenen.some((e) => e.tablo === 'stops')).toBe(false);
     // Yer listede ✓ kaldı; ✓ atamayı tekrar dener (listeden çıkarma bandı yok, yeni `ekle` yok).
     mockDurakEkleme.hata = null;
-    fireEvent.press(await screen.findByLabelText(t('ui.ekle.listede')));
+    // #720 KK2: bekleyen ✓ Gezi'deki satırla aynı metni okur; başarılı denemeden sonra "güne eklenemedi" okunmaz.
+    fireEvent.press(await screen.findByLabelText(t('seyahatV7.guneEklenemediTekrar', { ad: ONERI.ad })));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     expect(bant.getByText(' bugüne eklendi')).toBeTruthy();
+    expect(screen.queryByLabelText(t('seyahatV7.guneEklenemediTekrar', { ad: ONERI.ad }))).toBeNull();
     expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1);
     expect((mockEklenen.find((e) => e.tablo === 'stops')?.satir as { day_id: string; place_ref: string })).toMatchObject({ day_id: 'g2', place_ref: 'yeni1' });
     expect(mockSilinen).toEqual([]);
