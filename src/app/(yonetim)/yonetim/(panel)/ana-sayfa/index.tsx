@@ -72,7 +72,11 @@ export default function AnaSayfaDuzeniSayfasi() {
   const planli = planliSatirlar(bolumler, ty);
 
   const yayinla = async () => {
-    if (kaydedilmemis) return setHata(ty('anaSayfa.yayinGorselBekliyor', { baslik: kaydedilmemis.baslik }));
+    if (kaydedilmemis) {
+      // #439 KK-ek1: uyarının gösterdiği "Görseli kaldır" görünsün; satır kapalıysa açılır.
+      setAcikId(kaydedilmemis.id);
+      return setHata(ty('anaSayfa.yayinGorselBekliyor', { baslik: kaydedilmemis.baslik }));
+    }
     setMesgul(true);
     setHata(null);
     try {
@@ -130,7 +134,10 @@ export default function AnaSayfaDuzeniSayfasi() {
         <Text style={s.aciklama}>{ty('anaSayfa.aciklama')}</Text>
         {hata ? (
           <Pressable accessibilityRole="button" onPress={() => setHata(null)}>
-            <Text style={s.hata}>{hata}</Text>
+            {/* #439 KK-ek4: hata ekran okuyucuya duyurulur (Ortak `Bildirim` kalıbı). */}
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.hata}>
+              {hata}
+            </Text>
           </Pressable>
         ) : null}
         <KarsilamaGorselleri

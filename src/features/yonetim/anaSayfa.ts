@@ -60,6 +60,14 @@ export function bannerAdresiGecerli(adres: string): boolean {
   );
 }
 
+/**
+ * #439 KK3: Tripmate'e yüklenen görsel mi (kendi `icerik` kovamız)? Öyleyse atıf #345'teki kendi fotoğraf kuralıyla
+ * otomatik "Tripmate" (`tripmateMi`: yazar Tripmate, kaynak yok); yazar, lisans ve kaynak alanları gizlenir.
+ */
+export function tripmateDeposundaMi(adres: string): boolean {
+  return bannerAdresiGecerli(adres) && adres.startsWith('https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/');
+}
+
 type Adli = { id: string; ad: string };
 
 /** "20 Eki 09:00" (panel kullanıcısının yerel saati). */
@@ -160,9 +168,10 @@ export function yeniBolum(bolumler: readonly { sira: number }[], baslik: string,
 }
 
 /** Tür değişince içerik silinecek mi (#438 inceleme 3: doluysa "yeniden bas" onayı). */
-export function icerikDoluMu(b: Pick<AnaSayfaBolumu, 'tur' | 'icerik'>): boolean {
+export function icerikDoluMu(b: Pick<AnaSayfaBolumu, 'tur' | 'icerik'>, kirli = false): boolean {
   const i = b.icerik;
-  if (b.tur === 'banner') return Object.keys(i).length > 0;
+  // #439 KK-ek2: yazılmış ama kaydedilmemiş görsel adresi de içerik sayılır (tür değişimi onay sorar).
+  if (b.tur === 'banner') return kirli || Object.keys(i).length > 0;
   if (b.tur === 'raf') return !!i.amac || !!i.sehir_id || (i.gezi_idler?.length ?? 0) > 0;
   return seciliIdler(b).length > 0;
 }

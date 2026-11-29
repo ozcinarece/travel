@@ -12,6 +12,7 @@ import {
   planliSatirlar,
   rafIcerigi,
   seciliIdler,
+  tripmateDeposundaMi,
   yayindakiGeziler,
   yayindanFarkli,
   yeniBolum,
@@ -81,6 +82,8 @@ describe('ana sayfa düzeni — panel kuralları (#109)', () => {
     expect(l.map((x) => x.id)).toEqual(['b1', 'b2', 'r1', 'r2']);
     expect(icerikDoluMu({ tur: 'banner', icerik: {} })).toBe(false);
     expect(icerikDoluMu({ tur: 'banner', icerik: { ust_yazi: 'Bu kış' } })).toBe(true);
+    // #439 KK-ek2: kaydedilmemiş görsel adresi (kirli) de içerik sayılır.
+    expect(icerikDoluMu({ tur: 'banner', icerik: {} }, true)).toBe(true);
     expect(icerikDoluMu({ tur: 'raf', icerik: { raf_turu: 'elle', gezi_idler: [] } })).toBe(false);
     expect(icerikDoluMu({ tur: 'raf', icerik: { raf_turu: 'amac', amac: 'lezzet' } })).toBe(true);
   });
@@ -180,6 +183,14 @@ describe('ana sayfa düzeni — panel kuralları (#109)', () => {
       ]) {
         expect([kotu, bannerAdresiGecerli(kotu)]).toEqual([kotu, false]);
       }
+    });
+
+    it('#439 KK3: Tripmate deposundaki görsel (atıf otomatik "Tripmate"); Commons ve geçersiz adres değil', () => {
+      const kova = 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/';
+      expect(tripmateDeposundaMi(`${kova}anasayfa/b1-1.webp`)).toBe(true);
+      expect(tripmateDeposundaMi('https://upload.wikimedia.org/wikipedia/commons/a/ab/Bursa.jpg')).toBe(false);
+      expect(tripmateDeposundaMi(`${kova}../avatars/u1/a.jpg`)).toBe(false);
+      expect(tripmateDeposundaMi('')).toBe(false);
     });
   });
 });
