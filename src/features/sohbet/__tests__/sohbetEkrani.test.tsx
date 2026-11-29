@@ -364,6 +364,16 @@ describe('#184 Sohbet ekranı', () => {
     await waitFor(() => expect(mockKayit.dosyaSil).toEqual(['t1/manzara.jpg']));
     expect(mockKayit.yaz.find((y) => y.tablo === 'mesajlar')?.islem).toBe('update');
   });
+
+  it('#383 KK4: silinmiş hesabın (changes.user_id boş) gri sistem satırı "Ayrılan üye" der, "Biri" değil', async () => {
+    mockTablolar.changes = [{ ...(mockTablolar.changes[1] as Record<string, unknown>), user_id: null }];
+    const { getByText, queryByText, qc } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('Çibörek mi, balık mı?'));
+    await sakinles(qc);
+    await waitFor(() => getByText(/Kurşunlu Külliyesi mekanını 2\. güne taşıdı/), { timeout: 4000 });
+    expect(getByText('Ayrılan üye')).toBeTruthy();
+    expect(queryByText('Biri')).toBeNull();
+  });
 });
 
 

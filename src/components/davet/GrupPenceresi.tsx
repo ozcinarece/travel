@@ -52,7 +52,8 @@ export function GrupPenceresi({ acik, onKapat, seyahat, uyeler, mekanlar }: Prop
 
   const benim = (uid: string | null) => !!session && uid === session.user.id;
   const sahipMi = uyeler.some((u) => u.user_id === session?.user.id && u.role === 'owner');
-  const uyeAdi = (uid: string | null) => uyeler.find((u) => u.user_id === uid)?.display_name ?? '?';
+  // #383: kimi boş kayıt silinmiş hesabın; Sohbet ve Harcama ile aynı söz ("Ayrılan üye").
+  const uyeAdi = (uid: string | null) => (uid ? (uyeler.find((u) => u.user_id === uid)?.display_name ?? '?') : t('harcama.ayrilan'));
   const mekanAdi = (placesId: string | null | undefined) => {
     const m = mekanlar.find((x) => x.id === placesId);
     return m ? (yerler.data?.[m.place_id]?.ad ?? '…') : '';
