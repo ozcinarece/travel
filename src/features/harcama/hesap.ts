@@ -22,8 +22,15 @@ export type Harcama = {
   olusturan: string | null;
   created_at: string;
   updated_at: string;
+  /** #737 KK14: taslak (araba yolu tahmini) bakiyeye ve hesaplaşmaya girmez; sürücü kesinleştirince girer. */
+  taslak?: boolean;
   harcama_paylari: HarcamaPayi[];
 };
+
+/** #737 KK14: bakiyeye ve toplamlara giren (taslak olmayan) harcamalar. */
+export function kesinler<T extends { taslak?: boolean }>(harcamalar: T[]): T[] {
+  return harcamalar.filter((h) => !h.taslak);
+}
 
 export type Odesme = { id: string; trip_id: string; kimden: string; kime: string; tl_kurus: number; olusturan: string | null; created_at: string };
 
@@ -110,10 +117,14 @@ export function tlKarsiligi(tutarKurus: number, kur: number): number {
 
 /** KK6: kişi başına net (₺ kuruş): + alacaklı, − borçlu. Ödeyen harcamanın tamamını alacaklanır, her pay sahibi payı kadar borçlanır;
  * ödeşmede veren alacaklanır, alan borçlanır. */
-export function netBakiyeler(harcamalar: Pick<Harcama, 'odeyen_id' | 'tl_kurus' | 'harcama_paylari'>[], odesmeler: Pick<Odesme, 'kimden' | 'kime' | 'tl_kurus'>[]): Map<string, number> {
+export function netBakiyeler(
+  harcamalar: Pick<Harcama, 'odeyen_id' | 'tl_kurus' | 'harcama_paylari' | 'taslak'>[],
+  odesmeler: Pick<Odesme, 'kimden' | 'kime' | 'tl_kurus'>[],
+): Map<string, number> {
   const net = new Map<string, number>();
   const ekle = (id: string, n: number) => net.set(id, (net.get(id) ?? 0) + n);
-  for (const h of harcamalar) {
+  // #737 KK14: taslak bakiyeye girmez (sunucuda seyahat_net ile aynı).
+  for (const h of kesinler(harcamalar)) {
     ekle(h.odeyen_id, h.tl_kurus);
     for (const p of h.harcama_paylari) ekle(p.user_id, -p.pay_kurus);
   }
@@ -230,9 +241,10 @@ export function harcamaOzeti(p: { harcamalar: Harcama[]; odesmeler: Odesme[]; be
       : benimNet < 0
         ? transferler.filter((t) => t.kimden === p.benId).map((t) => ({ id: t.kime, tutar: t.tutar }))
         : [];
-  const bugunun = p.harcamalar.filter((h) => p.gununTarihi(h.created_at) === p.bugun).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  const kesin = kesinler(p.harcamalar);
+  const bugunun = kesin.filter((h) => p.gununTarihi(h.created_at) === p.bugun).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   return {
-    toplam: p.harcamalar.reduce((a, h) => a + h.tl_kurus, 0),
+    toplam: kesin.reduce((a, h) => a + h.tl_kurus, 0),
     net,
     transferler,
     benimNet,
