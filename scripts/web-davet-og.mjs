@@ -8,12 +8,13 @@
 // derlemede yazılır; yalnız önizleme botlarının isteğinde `paylasim_onizleme` RPC'si (anon, sayaçsız) okunur. Google yok.
 // Supabase adresi istemci paketine zaten gömülü EXPO_PUBLIC_ değeridir (web-davet-ozet.mjs ile aynı kaynak).
 // Kullanım: node scripts/web-davet-og.mjs dist   (web-derle.sh'ta web-davet-ozet.mjs'ten sonra, web-yonlendirmeler.js'ten önce)
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { supabaseDegerleri } from './web-davet-ozet.mjs';
-import { SAYFA as PAYLASIM_SAYFA, paylasimAyari, paylasimWorkerKodu } from './web-paylasim-og.mjs';
+import { AMAC_OG_TONLARI, amacOgDosyasi } from './og-amac-gorselleri.mjs';
+import { AMAC_GORSEL, SAYFA as PAYLASIM_SAYFA, paylasimAyari, paylasimWorkerKodu } from './web-paylasim-og.mjs';
 
 export const SAYFA = 'r/[token].html';
 export const SABIT_ID = 'tripmate-og';
@@ -91,6 +92,21 @@ export function tokenEkle(html, etiketler) {
   return i < 0 ? html : html.slice(0, i) + etiketler + html.slice(i);
 }
 
+/**
+ * #715 KK1: amaç zemini görselleri (assets/og/, scripts/og-amac-gorselleri.mjs) web yayınında sabit adreste:
+ * `dist/og/amac-<ton>.png` → `/og/amac-<ton>.png`. Biri eksikse derleme durur (worker o adresi yazar).
+ */
+export function amacGorselleriniKopyala(dist, kaynak = fileURLToPath(new URL('../assets/og/', import.meta.url))) {
+  const hedef = path.join(dist, AMAC_GORSEL.klasor);
+  mkdirSync(hedef, { recursive: true });
+  return Object.keys(AMAC_OG_TONLARI).map((ton) => {
+    const ad = amacOgDosyasi(ton);
+    if (!existsSync(path.join(kaynak, ad))) throw new Error(`amaç görseli yok: ${ad} (node scripts/og-amac-gorselleri.mjs)`);
+    copyFileSync(path.join(kaynak, ad), path.join(hedef, ad));
+    return AMAC_GORSEL.klasor + '/' + ad;
+  });
+}
+
 /** Cloudflare Pages `_worker.js` (ES modülü). Hata olursa sayfa etiketsiz ama çalışır halde döner. */
 export function workerKodu(ayar, paylasim) {
   return `// Üretildi: scripts/web-davet-og.mjs (#667 KK2, #432 KK4). Elle düzenleme.
@@ -151,10 +167,12 @@ function calistir(dist) {
     process.exit(1);
   }
   writeFileSync(paylasimDosyasi, sabitEkle(readFileSync(paylasimDosyasi, 'utf8'), paylasim.sabit));
+  // #715 KK1: kapaksız ya da atıf gereken kapaklı gezinin önizleme görseli.
+  const gorseller = amacGorselleriniKopyala(dist);
   const ayar = { gorselKoku: `${degerler.url.replace(/\/+$/, '')}/functions/v1/davetiye-gorsel`, genislik: GORSEL.genislik, yukseklik: GORSEL.yukseklik, alt: tr.davet.og.gorsel };
   writeFileSync(path.join(dist, '_worker.js'), workerKodu(ayar, paylasim));
   writeFileSync(path.join(dist, '_routes.json'), JSON.stringify(YOLLAR) + '\n');
-  console.log(`önizleme etiketleri: ${SAYFA}, ${PAYLASIM_SAYFA}, _worker.js, _routes.json`);
+  console.log(`önizleme etiketleri: ${SAYFA}, ${PAYLASIM_SAYFA}, _worker.js, _routes.json; ${gorseller.length} amaç görseli (${AMAC_GORSEL.klasor}/)`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
