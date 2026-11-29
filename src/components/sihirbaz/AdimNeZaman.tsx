@@ -10,7 +10,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import { donusSinirDisi, gunFarki, tarihDokun, TARIHSIZ_EN_AZ, TARIHSIZ_EN_COK, type Aralik } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
 import { AYLAR, GUNLER, ayIzgarasi, ayKaydir, haftaGunu, parcala } from '@/lib/takvim';
-import { yerelTarih } from '@/lib/zaman';
+import { VARSAYILAN_TZ, yerelTarih } from '@/lib/zaman';
 import { baslikStili, kose, renk, yazi } from '@/theme';
 
 const GUN_KISA = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
@@ -54,13 +54,17 @@ type Props = {
   tz?: string | null;
 };
 
-/** #648 KK2: şehir bilinmezken "bugün"ün dilimi. */
-export const VARSAYILAN_TZ = 'Europe/Istanbul';
+/** #648 KK2: şehir bilinmezken "bugün"ün dilimi (#670: `lib/zaman`'da, tarih seçicilerle ortak). */
+export { VARSAYILAN_TZ };
 
-/** #648 KK1: gün hücresinin ekran okuyucu etiketi, "16 Ekim Cuma"; pasif gün "16 Ekim Cuma, seçilemez". */
-export function gunEtiketi(gun: string, secilemez: boolean): string {
+/**
+ * #648 KK1: gün hücresinin ekran okuyucu etiketi, "16 Ekim Cuma"; pasif gün "16 Ekim Cuma, seçilemez".
+ * #670 KK5: `buYil` verilip gün başka bir yıldaysa yıl da okunur: "2 Ocak 2027 Cumartesi, seçilemez".
+ */
+export function gunEtiketi(gun: string, secilemez: boolean, buYil?: number): string {
   const p = parcala(gun);
-  const tarih = `${p.gun} ${AYLAR[p.ay - 1]} ${GUNLER[haftaGunu(gun)]}`;
+  const yil = buYil !== undefined && p.yil !== buYil ? ` ${p.yil}` : '';
+  const tarih = `${p.gun} ${AYLAR[p.ay - 1]}${yil} ${GUNLER[haftaGunu(gun)]}`;
   return secilemez ? t('sihirbaz.nezaman.secilemez', { tarih }) : tarih;
 }
 
@@ -68,7 +72,9 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
   const sayacEnCok = enCokGun ?? TARIHSIZ_EN_COK;
   // #662 KK3: sınır dışı gün ve sınırdaki "+" için ekran okuyucu ipucu (görünen metin yok).
   const enCokIpucu = t('sihirbaz.nezaman.enCokGunIpucu', { gun: sayacEnCok });
+  const ipucu = t('sihirbaz.nezaman.donusIpucu', { n: sayacEnCok });
   const bugun = yerelTarih(new Date(), tz || VARSAYILAN_TZ);
+  const buYil = parcala(bugun).yil;
   const ilk = parcala(aralik?.gidis ?? bugun);
   const [ay, setAy] = useState({ yil: ilk.yil, ay: ilk.ay });
   const secili = (g: string) => !!aralik && (g === aralik.gidis || g === aralik.donus);
@@ -78,9 +84,16 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
   const hucreler = ayIzgarasi(ay.yil, ay.ay);
   return (
     <View style={s.kap}>
-      <Text style={s.ipucu} accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-        {(donusBekleniyor ?? (!!aralik && !aralik.donus)) ? t('sihirbaz.nezaman.donusIpucu', { n: sayacEnCok }) : ''}
-      </Text>
+      {/* #670 KK1: ipucu kesilmez, büyük yazıda iki satıra iner. Satırın yeri görünmez bir kopyayla hep ayrılı (kopya ipucunun
+          kendisi olduğundan her yazı boyutunda aynı yükseklikte); ipucu çıkınca takvim kaymaz. */}
+      <View style={s.ipucuYeri}>
+        <Text style={[s.ipucu, s.ipucuKopya]} testID="donus-ipucu-yeri" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {ipucu}
+        </Text>
+        <Text style={[s.ipucu, s.ipucuUst]} testID="donus-ipucu" accessibilityLiveRegion="polite">
+          {(donusBekleniyor ?? (!!aralik && !aralik.donus)) ? ipucu : ''}
+        </Text>
+      </View>
       <View style={s.kart}>
         <View style={s.ayBasi}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('sihirbaz.nezaman.oncekiAy')} onPress={() => setAy(ayKaydir(ay.yil, ay.ay, -1))} style={s.ok}>
@@ -115,7 +128,7 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
               <Pressable
                 key={gun}
                 accessibilityRole="button"
-                accessibilityLabel={gunEtiketi(gun, gecmis)}
+                accessibilityLabel={gunEtiketi(gun, gecmis, buYil)}
                 accessibilityHint={sinirDisi && gun >= bugun ? enCokIpucu : undefined}
                 testID={`gun-${gun}`}
                 accessibilityState={{ selected: sec, disabled: gecmis }}
@@ -181,8 +194,11 @@ const s = StyleSheet.create({
   kap: { gap: 16 },
   not: { fontFamily: yazi.normal, fontSize: 13, color: renk.ikincil },
   ozetSatir: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin, paddingTop: 6 },
-  // KK1: yeri hep ayrılı (boşken de); ipucu çıkınca takvim kaymaz. #648: uzun metin tek satırda kalır (büyük yazıda küçülür).
-  ipucu: { fontFamily: yazi.kalin, fontSize: 15, lineHeight: 20, minHeight: 20, color: renk.ana, marginBottom: -8 },
+  // KK1: yeri hep ayrılı (boşken de); ipucu çıkınca takvim kaymaz. #670 KK1: kesilmez, büyük yazıda satır sayısı artar.
+  ipucuYeri: { marginBottom: -8 },
+  ipucu: { fontFamily: yazi.kalin, fontSize: 15, lineHeight: 20, minHeight: 20, color: renk.ana },
+  ipucuKopya: { opacity: 0 },
+  ipucuUst: { position: 'absolute', top: 0, left: 0, right: 0 },
   kart: { borderWidth: 1, borderColor: renk.ayrac, borderRadius: kose.kart, paddingTop: 14, paddingHorizontal: 12, paddingBottom: 10, gap: 8 },
   ayBasi: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
   ok: { width: 40, height: 40, borderRadius: kose.alan, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },

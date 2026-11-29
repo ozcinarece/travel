@@ -333,20 +333,32 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
     setTripId(null);
   };
   // #144 Bu şehre seyahat kur: kaydedilen yerler listeye (3. adımda listede görünür). #648 KK3: ilk kurulum yarıda düştüyse
-  // yeniden denemede de eklenir; listede zaten olan yer ikinci kez eklenmez (`useYerleriEkle` de tekrarı eler). Ekleme düşerse
-  // sessiz (bugünkü davranış). Kaydedilen yerler henüz gelmediyse false: plan temizlenmez, sonraki Devam yine dener.
-  const girisYerleriniEkle = async (id: string, mevcut: readonly { place_id: string | null }[]): Promise<boolean> => {
-    if (girisPlani?.tur !== 'yerler' || !sehir || girisPlani.sehirId !== sehir.place_id) return true;
-    if (girisYerIdleri.length > 0 && !girisYerleri.data) return false;
-    if (!girisYerleri.data?.length) return true;
+  // yeniden denemede de eklenir; listede zaten olan yer ikinci kez eklenmez (`useYerleriEkle` de tekrarı eler).
+  // #670 KK2: kaydedilen yerler henüz gelmediyse 'bekliyor' (Devam "bilgiler gelmedi" der, 3. adıma geçilmez).
+  // #670 KK3: ekleme düşerse 'eklenemedi': sessiz geçilir (bugünkü davranış) ama plan temizlenmez, sonraki Devam yine dener.
+  const girisYerleriniEkle = async (id: string, mevcut: readonly { place_id: string | null }[]): Promise<'tamam' | 'bekliyor' | 'eklenemedi'> => {
+    if (girisPlani?.tur !== 'yerler' || !sehir || girisPlani.sehirId !== sehir.place_id) return 'tamam';
+    if (girisYerIdleri.length > 0 && !girisYerleri.data) return 'bekliyor';
+    if (!girisYerleri.data?.length) return 'tamam';
     const satirlar = await Promise.all(
       girisYerleri.data.map(async (y) => ({ yerId: y.id, place_id: await icerikPlaceId(y, y.sehirler?.ad ?? sehir.ad), primary_type: y.kategori, lat: y.lat, lng: y.lng })),
     );
     const listede = new Set(mevcut.map((m) => m.place_id).filter((x): x is string => !!x));
     const yeniler = satirlar.filter((x) => !x.place_id || !listede.has(x.place_id));
-    if (yeniler.length) await yerleriEkle.mutateAsync({ seyahatId: id, yerler: yeniler }).catch(() => undefined);
+    if (yeniler.length) {
+      try {
+        await yerleriEkle.mutateAsync({ seyahatId: id, yerler: yeniler });
+      } catch {
+        return 'eklenemedi';
+      }
+    }
     setTutulan(new Set(satirlar.map((x) => x.place_id).filter((x): x is string => !!x)));
-    return true;
+    return 'tamam';
+  };
+  /** #670 KK2: kaydedilen yerler gelmedi → ilk kurulumda da yeniden denemedeki uyarı; sorgu düştüyse yeniden istenir. */
+  const yerlerBekliyor = () => {
+    setHata(t('sihirbaz.nereye.veriBekleniyor'));
+    if (girisYerleri.isError) void girisYerleri.refetch();
   };
   // 2 → 3: seyahat oluşturulur (tarihli ya da tarihsiz N gün). #581 KK3a: taslak varsa yenisi açılmaz, tarihi güncellenir.
   const seyahatiKur = async () => {
@@ -390,18 +402,18 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
         // #648 KK3: ilk kurulum yerler eklenmeden düştüyse (gün kurma, yer kimliği) yeniden deneme de ekler.
         if (girisPlani?.tur === 'yerler') {
           // Seyahat zaten var: "Seyahat oluşturulamadı" değil, bilgiler gelmedi uyarısı (#603 KK1 ile aynı ilke).
-          let tamam = false;
+          let sonuc: 'tamam' | 'bekliyor' | 'eklenemedi' = 'bekliyor';
           try {
-            tamam = await girisYerleriniEkle(tripId, mekanlar.data ?? []);
+            sonuc = await girisYerleriniEkle(tripId, mekanlar.data ?? []);
           } catch {
-            tamam = false;
+            sonuc = 'bekliyor';
           }
-          if (!tamam) {
-            setHata(t('sihirbaz.nereye.veriBekleniyor'));
-            if (girisYerleri.isError) void girisYerleri.refetch();
+          if (sonuc === 'bekliyor') {
+            yerlerBekliyor();
             return;
           }
-          setGirisPlani(null);
+          // #670 KK3: plan yalnız ekleme başarılı olunca temizlenir.
+          if (sonuc === 'tamam') setGirisPlani(null);
         }
       } finally {
         kuruluyorRef.current = false;
@@ -438,8 +450,14 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
         await tekrarKopyala(girisPlani.kaynak, id);
         return;
       }
-      // Kaydedilen yerler henüz gelmediyse plan kalır: 3. adımdan geri dönüp Devam yeniden dener.
-      if (await girisYerleriniEkle(id, [])) setGirisPlani(null);
+      // #670 KK2: kaydedilen yerler henüz gelmediyse sessizce 3. adıma geçilmez; seyahat kuruldu, sonraki Devam aynı taslağı dener.
+      // #670 KK3: ekleme düşerse plan kalır; 3. adımdan geri dönüp Devam yeniden dener.
+      const sonuc = await girisYerleriniEkle(id, []);
+      if (sonuc === 'bekliyor') {
+        yerlerBekliyor();
+        return;
+      }
+      if (sonuc === 'tamam') setGirisPlani(null);
       setAdim('onerilenler');
     } catch {
       setHata(t('sihirbaz.nezaman.hata'));

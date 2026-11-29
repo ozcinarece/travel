@@ -96,9 +96,10 @@ describe('#662 KK2/KK3 ekran okuyucu', () => {
 
   it('gün hücresi okunur tarih; sınır dışı gün ipucu taşır, sınır içi ve geçmiş gün taşımaz', () => {
     takvim(HAZIR_GEZI_EN_COK_GUN);
-    expect(hucre('2027-01-30').accessibilityLabel).toBe('30 Ocak Cumartesi');
+    // #670 KK5: "bugün" 2026'da; 2027 günleri yılıyla okunur.
+    expect(hucre('2027-01-30').accessibilityLabel).toBe('30 Ocak 2027 Cumartesi');
     expect(hucre('2027-01-30').accessibilityHint).toBeUndefined();
-    expect(hucre('2027-01-31').accessibilityLabel).toBe(t('sihirbaz.nezaman.secilemez', { tarih: '31 Ocak Pazar' }));
+    expect(hucre('2027-01-31').accessibilityLabel).toBe(t('sihirbaz.nezaman.secilemez', { tarih: '31 Ocak 2027 Pazar' }));
     expect(hucre('2027-01-31').accessibilityHint).toBe('En çok 30 gün seçebilirsin');
     expect(screen.queryByText('En çok 30 gün seçebilirsin')).toBeNull();
   });

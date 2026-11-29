@@ -128,8 +128,9 @@ describe('#648 KK1 sınır yazsın', () => {
     render(<AdimNeZaman {...ortak} aralik={{ gidis: '2099-01-01', donus: null }} enCokGun={1} />);
     expect(gunEtiketi('2099-01-01', false)).toBe('1 Ocak Perşembe');
     expect(gunEtiketi('2099-01-02', true)).toBe('2 Ocak Cuma, seçilemez');
-    expect(screen.getByLabelText('1 Ocak Perşembe').props.accessibilityState).toMatchObject({ disabled: false });
-    expect(screen.getByLabelText('2 Ocak Cuma, seçilemez').props.accessibilityState).toMatchObject({ disabled: true });
+    // #670 KK5: bu yılın dışındaki gün yılıyla okunur.
+    expect(screen.getByLabelText('1 Ocak 2099 Perşembe').props.accessibilityState).toMatchObject({ disabled: false });
+    expect(screen.getByLabelText('2 Ocak 2099 Cuma, seçilemez').props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByLabelText('2099-01-02')).toBeNull();
   });
 });

@@ -45,7 +45,7 @@ import { iyelikEkli } from '@/lib/ek';
 import { useOturum } from '@/lib/oturum';
 import { AYLAR, AYLAR_KISA, GUNLER_KISA, haftaGunu, kisaTarih, parcala, tarihEkle } from '@/lib/takvim';
 import type { GeziDetay, GeziDuragi, SehirSecimi, SeyahatOzet } from '@/lib/tipler';
-import { yerelTarih } from '@/lib/zaman';
+import { VARSAYILAN_TZ, yerelTarih } from '@/lib/zaman';
 import { anaV5, baslikStili, hazirGeziV6, renk, yazi } from '@/theme';
 
 export type AlSecenegi = 'tum' | 'gunler';
@@ -300,7 +300,7 @@ function YeniSeyahat({ gezi, form, setForm, onYeni, hata }: { gezi: GeziDetay; f
   return (
     <>
       <SayfaKaydirici style={s.kaydirma} contentContainerStyle={{ gap: 12 }}>
-        <YeniSeyahatFormu sehirAdi={sehirAdi} form={form} setForm={setForm} />
+        <YeniSeyahatFormu sehirAdi={sehirAdi} form={form} setForm={setForm} tz={sehir.data?.tz ?? sehirKaydi?.tz} />
         {sehirHatasi ? (
           <View style={s.sehirHata}>
             <Text style={[s.hata, { flex: 1 }]}>{t('gezi.yeniSehirHata')}</Text>
@@ -330,8 +330,9 @@ function YeniSeyahat({ gezi, form, setForm, onYeni, hata }: { gezi: GeziDetay; f
 /** Tarih şeridi: bugünden itibaren bu kadar gün. */
 const SERIT_GUN = 120;
 
-function YeniSeyahatFormu({ sehirAdi, form, setForm }: { sehirAdi: string; form: Form; setForm: (f: Form) => void }) {
-  const bugun = useMemo(() => yerelTarih(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+function YeniSeyahatFormu({ sehirAdi, form, setForm, tz }: { sehirAdi: string; form: Form; setForm: (f: Form) => void; tz?: string | null }) {
+  // #670 KK4: "bugün" gezinin şehrinin saatiyle (CLAUDE.md: cihaz saati değil); dilim gelmeden İstanbul.
+  const bugun = useMemo(() => yerelTarih(new Date(), tz || VARSAYILAN_TZ), [tz]);
   const gunler = useMemo(() => Array.from({ length: SERIT_GUN }, (_, i) => tarihEkle(bugun, i)), [bugun]);
   const son = form.baslangic ? tarihEkle(form.baslangic, form.gunSayisi - 1) : null;
   const ay = AYLAR[parcala(form.baslangic ?? bugun).ay - 1];
