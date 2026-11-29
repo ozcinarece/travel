@@ -65,12 +65,16 @@ export function bannerAdresiGecerli(adres: string): boolean {
   );
 }
 
+/** #439: panelin "Görsel yükle"si (`anaSayfaGorseliYukle` → `anaSayfaGorselYolu`) yalnız bu öneke yazar. */
+const ANASAYFA_ONEKI = `${DEPO_ONEKI}anasayfa/`;
+
 /**
- * #439 KK3: Tripmate'e yüklenen görsel mi (kendi `icerik` kovamız)? Öyleyse atıf #345'teki kendi fotoğraf kuralıyla
- * otomatik "Tripmate" (`tripmateMi`: yazar Tripmate, kaynak yok); yazar, lisans ve kaynak alanları gizlenir.
+ * #439 KK3: Tripmate'e yüklenen görsel mi (`icerik/anasayfa/`)? Öyleyse atıf #345'teki kendi fotoğraf kuralıyla
+ * otomatik "Tripmate" (`tripmateMi`: yazar Tripmate, kaynak yok); yazar, lisans ve kaynak alanları gizlenir. #712: kovanın
+ * öteki adresleri (`izinli`/`telifsiz` gezi ve yer fotoğrafları, `fotolar.ts`) Commons gibi; atıf elle yazılır.
  */
 export function tripmateDeposundaMi(adres: string): boolean {
-  return bannerAdresiGecerli(adres) && adres.startsWith(DEPO_ONEKI);
+  return bannerAdresiGecerli(adres) && adres.startsWith(ANASAYFA_ONEKI);
 }
 
 type Adli = { id: string; ad: string };

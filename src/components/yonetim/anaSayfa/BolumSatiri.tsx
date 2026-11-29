@@ -334,7 +334,9 @@ function BannerAlanlari({
   const [lisans, setLisans] = useState(atif?.lisans ?? '');
   const [kaynak, setKaynak] = useState(atif?.kaynak_url ?? '');
   // #438 inceleme 5: hata hangi alana aitse kırmızı kenar orada.
-  const [gorselHata, setGorselHata] = useState<{ alan: 'adres' | 'yazar' | 'kaynak'; metin: string } | null>(null);
+  // #712 Ürün: `n` her hatada artar; aynı metin yeniden çıkınca alert yeniden kurulur, ekran okuyucu yine duyurur.
+  const [gorselHata, setGorselHataDurumu] = useState<{ alan: 'adres' | 'yazar' | 'kaynak'; metin: string; n: number } | null>(null);
+  const setGorselHata = (h: { alan: 'adres' | 'yazar' | 'kaynak'; metin: string } | null) => setGorselHataDurumu((e) => (h ? { ...h, n: (e?.n ?? 0) + 1 } : null));
   // #439 KK3: Tripmate'e yüklenen görselde atıf otomatik "Tripmate" (#345 kendi fotoğraf kuralı); yazar, lisans, kaynak gizli.
   const depoda = tripmateDeposundaMi(adres.trim());
   // #438 inceleme 2: yazılan görsel alanları kayıtlı olandan farklıysa "Görsel kaydedilmedi". #439: depodaki görselin
@@ -368,7 +370,8 @@ function BannerAlanlari({
       return;
     }
     // #439: "Tripmate" atfı yalnız kendi depomuzdaki görsele; Commons görselinde fotoğrafın yazarı yazılmalı.
-    if (!yazar.trim() || yazar.trim() === TRIPMATE) return setGorselHata({ alan: 'yazar', metin: ty('anaSayfa.gorselAtifHata') });
+    if (!yazar.trim()) return setGorselHata({ alan: 'yazar', metin: ty('anaSayfa.gorselAtifHata') });
+    if (yazar.trim() === TRIPMATE) return setGorselHata({ alan: 'yazar', metin: ty('anaSayfa.gorselAtifTripmateHata') });
     const k = kaynak.trim();
     if (k && !/^https:\/\//.test(k)) return setGorselHata({ alan: 'kaynak', metin: ty('anaSayfa.gorselKaynakHata') });
     setGorselHata(null);
@@ -467,7 +470,7 @@ function BannerAlanlari({
         </>
       )}
       {gorselHata ? (
-        <Text accessibilityRole="alert" style={s.hata}>
+        <Text key={gorselHata.n} accessibilityRole="alert" style={s.hata}>
           {gorselHata.metin}
         </Text>
       ) : null}
@@ -477,7 +480,8 @@ function BannerAlanlari({
         {/* #438 inceleme 3 (3. tur): Yayınla uyarısı bu düğmeyi gösteriyor; kaydedilmemiş görsel varken de görünür. */}
         {i.kapak_url || kirli ? <Hap kucuk baslik={ty('anaSayfa.gorselKaldir')} onPress={gorselKaldir} /> : null}
       </View>
-      <Text style={s.not}>{ty('anaSayfa.bannerNotu')}</Text>
+      {/* #712 Ürün (a): depodaki görselde aynı not satırı otomatik atfı söyler (yeni öğe yok). */}
+      <Text style={s.not}>{ty(depoda ? 'anaSayfa.bannerNotuDepo' : 'anaSayfa.bannerNotu')}</Text>
     </>
   );
 }

@@ -55,3 +55,20 @@ describe('Ana sayfa düzeni: Yayınla (#439)', () => {
     expect(r.queryByRole('button', { name: 'Yayınlanamadı. Yeniden dene.' })).toBeNull();
   });
 });
+
+describe('Ana sayfa düzeni: Yayınla (#712 Ürün)', () => {
+  it("aynı uyarı ikinci Yayınla'da yeniden kurulur; liste satıra ve hataya kaydırılır", () => {
+    const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const kaydir = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: unknown) => void }, 'scrollTo').mockImplementation(() => {});
+    const r = render(<AnaSayfaDuzeniSayfasi />);
+    fireEvent.press(r.getByRole('button', { name: 'Düzenle' }));
+    fireEvent.changeText(r.getByLabelText(ADRES), 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Bursa.jpg');
+    fireEvent.press(r.getByRole('button', { name: 'Yayınla' }));
+    const ilk = r.getByRole('alert');
+    fireEvent.press(r.getByRole('button', { name: 'Yayınla' }));
+    expect(() => ilk.props).toThrow();
+    expect(r.getByRole('alert').props.children).toMatch("'Kış' banner'ının görseli kaydedilmedi.");
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 0, animated: true });
+    kaydir.mockRestore();
+  });
+});

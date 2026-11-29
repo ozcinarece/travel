@@ -73,7 +73,8 @@ describe('#439 öz-inceleme: depo ↔ Commons geçişi ve kayıtlı atıf', () =
     expect(r.getByText('Görselin atfı için fotoğrafın yazarını yaz.')).toBeTruthy();
     fireEvent.changeText(r.getByLabelText('FOTOĞRAFIN YAZARI'), 'Tripmate');
     fireEvent.press(r.getByRole('button', { name: 'Görseli kaydet' }));
-    expect(r.getByText('Görselin atfı için fotoğrafın yazarını yaz.')).toBeTruthy();
+    // #712 Ürün: hata nedenini söyler.
+    expect(r.getByText("Tripmate yalnız Tripmate'e yüklenen görsel için; Commons görselinde fotoğrafın yazarını yaz.")).toBeTruthy();
     expect(onGuncelle).not.toHaveBeenCalled();
     fireEvent.changeText(r.getByLabelText('FOTOĞRAFIN YAZARI'), 'Ali Veli');
     fireEvent.press(r.getByRole('button', { name: 'Görseli kaydet' }));
@@ -128,5 +129,39 @@ describe('#439 KK-ek3: adres hatası doğrulamayla aynı şeyi söyler', () => {
     fireEvent.changeText(r.getByLabelText(ADRES), 'https://lh3.googleusercontent.com/places/a.jpg');
     fireEvent.press(r.getByRole('button', { name: 'Görseli kaydet' }));
     expect(r.getByRole('alert').props.children).toMatch("Görsel Wikimedia Commons ya da Tripmate'e yüklenen görsel olmalı.");
+  });
+});
+
+describe('#712 Ürün: Tripmate yalnız icerik/anasayfa/; not satırı; hata yeniden duyurulur', () => {
+  const NOT = 'Görsel boşsa hedefin kapağı kullanılır. Uygulamada aynı anda yalnız ilk banner görünür; hedefi seçilmemiş banner görünmez.';
+  const NOT_DEPO = 'Atıf otomatik: Foto: Tripmate. Uygulamada aynı anda yalnız ilk banner görünür; hedefi seçilmemiş banner görünmez.';
+
+  it('icerik/sehirler/x.jpg → atıf alanları görünür, yazarsız kaydedilmez; icerik/anasayfa/x.jpg → Tripmate', () => {
+    const onGuncelle = jest.fn();
+    const r = satir(banner, onGuncelle);
+    fireEvent.changeText(r.getByLabelText(ADRES), `${KOVA}sehirler/x.jpg`);
+    expect(r.getByLabelText('FOTOĞRAFIN YAZARI')).toBeTruthy();
+    expect(r.getByLabelText('LİSANS')).toBeTruthy();
+    expect(r.getByLabelText('KAYNAK SAYFASI')).toBeTruthy();
+    expect(r.getByText(NOT)).toBeTruthy();
+    fireEvent.press(r.getByRole('button', { name: 'Görseli kaydet' }));
+    expect(r.getByText('Görselin atfı için fotoğrafın yazarını yaz.')).toBeTruthy();
+    expect(onGuncelle).not.toHaveBeenCalled();
+    fireEvent.changeText(r.getByLabelText(ADRES), `${KOVA}anasayfa/x.jpg`);
+    expect(r.queryByLabelText('FOTOĞRAFIN YAZARI')).toBeNull();
+    expect(r.getByText(NOT_DEPO)).toBeTruthy();
+    fireEvent.press(r.getByRole('button', { name: 'Görseli kaydet' }));
+    expect(onGuncelle).toHaveBeenLastCalledWith({ icerik: { kapak_url: `${KOVA}anasayfa/x.jpg`, kapak_atif: { yazar: 'Tripmate' } } });
+  });
+
+  it('aynı hata tekrar çıkınca alert yeniden kurulur (ekran okuyucu yeniden duyurur)', () => {
+    const r = satir(banner);
+    fireEvent.changeText(r.getByLabelText(ADRES), COMMONS);
+    fireEvent.press(r.getByRole('button', { name: 'Görseli kaydet' }));
+    const ilk = r.getByRole('alert');
+    fireEvent.press(r.getByRole('button', { name: 'Görseli kaydet' }));
+    // İlk alert söküldü (yeniden kuruldu); metin aynı.
+    expect(() => ilk.props).toThrow();
+    expect(r.getByRole('alert').props.children).toBe('Görselin atfı için fotoğrafın yazarını yaz.');
   });
 });

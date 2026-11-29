@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -34,7 +34,13 @@ export default function AnaSayfaDuzeniSayfasi() {
   const sehirler = useYonetimSehirleri();
   const is = useBolumIslemleri();
   const [acikId, setAcikId] = useState<string | null>(null);
-  const [hata, setHata] = useState<string | null>(null);
+  // #712 Ürün: `n` her hatada artar; aynı hata yeniden çıkınca alert yeniden kurulur, ekran okuyucu yine duyurur.
+  const [hata, setHataDurumu] = useState<{ metin: string; n: number } | null>(null);
+  const setHata = (metin: string | null) => setHataDurumu((e) => (metin === null ? null : { metin, n: (e?.n ?? 0) + 1 }));
+  // #712 Ürün: Yayınla kaydedilmemiş satırı açınca satır ve hata görünsün diye liste kaydırılır.
+  const kaydirici = useRef<ScrollView>(null);
+  const satirYerleri = useRef(new Map<string, number>());
+  const gorunurYukseklik = useRef(0);
   const [mesgul, setMesgul] = useState(false);
   // #438 inceleme 2: görseli yazılıp kaydedilmemiş banner'lar; Yayınla bunlar varken durur.
   const [kirliler, setKirliler] = useState<ReadonlySet<string>>(new Set());
@@ -75,6 +81,9 @@ export default function AnaSayfaDuzeniSayfasi() {
     if (kaydedilmemis) {
       // #439 KK-ek1: uyarının gösterdiği "Görseli kaldır" görünsün; satır kapalıysa açılır.
       setAcikId(kaydedilmemis.id);
+      // Hata listenin başında: satır görünen alanın üst yarısındaysa başa (hata ve satır birlikte), değilse satırın başına.
+      const y = satirYerleri.current.get(kaydedilmemis.id) ?? 0;
+      kaydirici.current?.scrollTo({ y: y < gorunurYukseklik.current / 2 ? 0 : Math.max(0, y - 8), animated: true });
       return setHata(ty('anaSayfa.yayinGorselBekliyor', { baslik: kaydedilmemis.baslik }));
     }
     setMesgul(true);
@@ -130,14 +139,14 @@ export default function AnaSayfaDuzeniSayfasi() {
           <Hap tur="vurgu" baslik={ty('gezi.yayinla')} onPress={yayinla} yukleniyor={mesgul} />
         </>
       }>
-      <ScrollView style={s.orta} contentContainerStyle={s.ortaIc}>
+      <ScrollView ref={kaydirici} style={s.orta} contentContainerStyle={s.ortaIc} onLayout={(e) => (gorunurYukseklik.current = e.nativeEvent.layout.height)}>
         <Text style={s.aciklama}>{ty('anaSayfa.aciklama')}</Text>
         {hata ? (
           // #439 KK-ek4: hata ekran okuyucuya duyurulur (paneldeki hata satırı kalıbı: `role="alert"`). Dokununca kapanma
           // fare kolaylığı; düğme rolü yok, duyuru düğmenin içinde kalmaz.
-          <Pressable accessible={false} onPress={() => setHata(null)}>
+          <Pressable key={hata.n} accessible={false} onPress={() => setHata(null)}>
             <Text accessibilityRole="alert" style={s.hata}>
-              {hata}
+              {hata.metin}
             </Text>
           </Pressable>
         ) : null}
@@ -150,23 +159,25 @@ export default function AnaSayfaDuzeniSayfasi() {
         />
         {liste.map((b, i) =>
           b.tur === 'karsilama' ? null : (
-            <BolumSatiri
-              key={b.id}
-              bolum={b}
-              indeks={i}
-              secenekler={secenekler}
-              acik={acikId === b.id}
-              uyari={uyari(b)}
-              onKirli={(k) => kirliDegis(b.id, k)}
-              onAcKapa={() => setAcikId(acikId === b.id ? null : b.id)}
-              onGuncelle={(alanlar) => dene(is.guncelle(b.id, alanlar))}
-              onSil={() => {
-                kirliDegis(b.id, false);
-                return dene(is.sil(b.id));
-              }}
-              // Karşılama ve banner'lar başta sabit: raf onların üstüne bırakılamaz.
-              onBirak={(k, h) => dene(is.sirala(tasi(liste, k, Math.max(h, sabitSayisi))))}
-            />
+            // #712: sarmalayıcı yalnız satırın kaydırma konumunu ölçer; stili yok, görünüm değişmez.
+            <View key={b.id} onLayout={(e) => satirYerleri.current.set(b.id, e.nativeEvent.layout.y)}>
+              <BolumSatiri
+                bolum={b}
+                indeks={i}
+                secenekler={secenekler}
+                acik={acikId === b.id}
+                uyari={uyari(b)}
+                onKirli={(k) => kirliDegis(b.id, k)}
+                onAcKapa={() => setAcikId(acikId === b.id ? null : b.id)}
+                onGuncelle={(alanlar) => dene(is.guncelle(b.id, alanlar))}
+                onSil={() => {
+                  kirliDegis(b.id, false);
+                  return dene(is.sil(b.id));
+                }}
+                // Karşılama ve banner'lar başta sabit: raf onların üstüne bırakılamaz.
+                onBirak={(k, h) => dene(is.sirala(tasi(liste, k, Math.max(h, sabitSayisi))))}
+              />
+            </View>
           ),
         )}
         <View style={s.ekleSatiri}>

@@ -191,6 +191,11 @@ describe('ana sayfa düzeni — panel kuralları (#109)', () => {
       expect(tripmateDeposundaMi('https://upload.wikimedia.org/wikipedia/commons/a/ab/Bursa.jpg')).toBe(false);
       expect(tripmateDeposundaMi(`${kova}../avatars/u1/a.jpg`)).toBe(false);
       expect(tripmateDeposundaMi('')).toBe(false);
+      // #712 Ürün 1: yalnız `icerik/anasayfa/`; kovanın öteki adresleri (izinli/telifsiz gezi, yer fotoğrafı) Tripmate değil.
+      expect(tripmateDeposundaMi(`${kova}anasayfa/x.jpg`)).toBe(true);
+      expect(tripmateDeposundaMi(`${kova}sehirler/x.jpg`)).toBe(false);
+      expect(tripmateDeposundaMi(`${kova}x.jpg`)).toBe(false);
+      expect(tripmateDeposundaMi(`${kova}anasayfa-eski/x.jpg`)).toBe(false);
     });
   });
 });
