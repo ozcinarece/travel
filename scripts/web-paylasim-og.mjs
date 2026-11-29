@@ -207,10 +207,15 @@ export async function paylasimCevabi(istek, env, url, P) {
   const sayfa = await env.ASSETS.fetch(new Request(new URL('/r/g/_token', url), { method: 'GET', headers: { accept: istek.headers.get('accept') || 'text/html' } }));
   if (sayfa.status !== 200 || !(sayfa.headers.get('content-type') || '').includes('text/html')) return env.ASSETS.fetch(istek);
   const token = paylasimTokeni(url.pathname);
-  if (istek.method === 'HEAD') return new Response(null, { status: 200, headers: sayfa.headers });
-  if (!token || !onizlemeBotu(istek.headers.get('user-agent'))) return sayfa;
+  // #709 KK4: cevap User-Agent'a göre değişir (bot önizleme etiketlerini alır); paylaşılan önbellek statik kopyayı bota, bot
+  // cevabını insana vermesin diye her cevapta `Vary: User-Agent`. HEAD gövdesiz ve RPC'siz: hiçbir zaman bot cevabı değil,
+  // statik kopyanın durumu ve başlıkları (biçim dışı token'da da GET'in döndüğü kopyayla aynı).
+  const statik = new Headers(sayfa.headers);
+  statik.append('vary', 'User-Agent');
+  if (istek.method === 'HEAD') return new Response(null, { status: sayfa.status, headers: statik });
+  if (!token || !onizlemeBotu(istek.headers.get('user-agent'))) return new Response(sayfa.body, { status: sayfa.status, headers: statik });
   const html = await sayfa.text();
-  const basliklar = new Headers(sayfa.headers);
+  const basliklar = new Headers(statik);
   basliklar.delete('content-length');
   basliklar.delete('etag');
   let govde = html;

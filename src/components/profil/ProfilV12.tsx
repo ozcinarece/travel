@@ -34,7 +34,7 @@ import { gunFarki } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
 import { useOturum } from '@/lib/oturum';
-import { ayAdi } from '@/lib/takvim';
+import { ayAdi, parcala } from '@/lib/takvim';
 import type { HaritaGizliligi, Sehir } from '@/lib/tipler';
 import { yerelTarih } from '@/lib/zaman';
 import { yazi } from '@/theme';
@@ -88,7 +88,7 @@ export function geziOlusturParametreleri(sehirler: Sehir[] | undefined, { plaka,
 
 /** Gezi satırının alt metni: geçmişte ay ("Kasım"), yaklaşanda "N gün kaldı", sürende "Bugün · N. gün" (seyahat saat dilimi). */
 export function geziAltMetni(g: ProfilGezisi, an: Date = new Date()): string {
-  if (g.bitti) return ayAdi(g.start_date);
+  if (g.bitti) return ayAdi(g.start_date, g.tz, parcala(yerelTarih(an, g.tz)).yil);
   const bugun = yerelTarih(an, g.tz);
   if (bugun < g.start_date) return t('profilV12.geziler.kaldi', { n: gunFarki(bugun, g.start_date) });
   return t('profilV12.geziler.bugun', { n: gunFarki(g.start_date, bugun) + 1 });

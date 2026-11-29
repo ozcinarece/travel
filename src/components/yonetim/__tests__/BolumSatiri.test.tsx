@@ -106,9 +106,12 @@ describe('BolumSatiri v6 (#406 2/2)', () => {
     fireEvent.press(r.getByRole('button', { name: 'Görseli kaldır' }));
     expect(onKirli).toHaveBeenLastCalledWith(false);
     expect(r.queryByText('Görsel kaydedilmedi')).toBeNull();
-    // Yeniden yaz, kaydetmeden tür Raf: içerik boş olduğu için onay sorulmaz; kirli bilgisi sıfırlanır.
+    // Yeniden yaz, kaydetmeden tür Raf: kaydedilmemiş adres içerik sayılır, onay sorulur (#439 KK-ek2); onaylanınca kirli bilgisi sıfırlanır.
     fireEvent.changeText(r.getByLabelText('GÖRSEL ADRESİ (boşsa hedefin kapağı)'), 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Bursa.jpg');
     expect(onKirli).toHaveBeenLastCalledWith(true);
+    onGuncelle.mockClear();
+    sec(r.getByLabelText('TÜR') as never, 'raf');
+    expect(onGuncelle).not.toHaveBeenCalled();
     sec(r.getByLabelText('TÜR') as never, 'raf');
     expect(onGuncelle).toHaveBeenLastCalledWith({ tur: 'raf', kaynak: 'elle', icerik: { raf_turu: 'elle', gezi_idler: [] } });
     r.rerender(<BolumSatiri bolum={{ ...banner, tur: 'raf', icerik: { raf_turu: 'elle', gezi_idler: [] } }} acik {...ortak} />);
@@ -146,7 +149,7 @@ describe('BolumSatiri v6 (#406 2/2)', () => {
 
     fireEvent.changeText(getByLabelText('GÖRSEL ADRESİ (boşsa hedefin kapağı)'), 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/.\t./avatars/u1/a.jpg');
     fireEvent.press(getByRole('button', { name: 'Görseli kaydet' }));
-    expect(getByText(/Görsel Wikimedia Commons'tan olmalı\./)).toBeTruthy();
+    expect(getByText(/Görsel Wikimedia Commons ya da Tripmate'e yüklenen görsel olmalı\./)).toBeTruthy();
     expect(onGuncelle).not.toHaveBeenCalled();
 
     fireEvent.changeText(getByLabelText('GÖRSEL ADRESİ (boşsa hedefin kapağı)'), 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Bursa.jpg');

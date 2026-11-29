@@ -11,7 +11,8 @@ export type GeziRotaBacagi = {
   kime_durak_id: string;
   /** #311: varış durağının `gelis`'i ("arac" → DRIVE, "yuru" → WALK); boşsa mevcut kural: yürüyüş 40 dk'yı aşarsa DRIVE. */
   mod: 'WALK' | 'DRIVE';
-  /** Yürüyüş rotası (kodlu polyline), süresi ve mesafesi. */
+  /** Yürüyüş rotası (kodlu polyline), süresi ve mesafesi. #709 KK3: `mod = 'DRIVE'` satırında yürüyüş yolu çıkmadıysa bu alanlarda
+   * araç yolunun değerleri durur (sütunlar not null). */
   polyline: string;
   saniye: number;
   metre: number;
@@ -58,8 +59,15 @@ export async function gunRotasiniGetir(gun: Pick<GeziGunu, 'id' | 'gezi_duraklar
   return c?.bacaklar ?? [];
 }
 
-/** Sorgu anahtarı: gün + durak sırası (duraklar değişince yeniden okunur). */
-export const geziRotaAnahtari = (gun: Pick<GeziGunu, 'id' | 'gezi_duraklari'>) => ['icerik', 'gezi-rota', gun.id, gun.gezi_duraklari.map((d) => d.id).join(',')];
+/** Sorgu anahtarı: gün + durak sırası (duraklar değişince yeniden okunur). #709: durağın `gelis`'i de anahtarda; değişirse önbellek
+ * yeniden okunur ve modla çelişen satır (`gunTamMi`) yeniden hesaplanır. Araç satırının yürüyüş alanları araç değerleri olabilir
+ * (KK3), bu yüzden eski satır yürüyüş diye gösterilmemeli. */
+export const geziRotaAnahtari = (gun: Pick<GeziGunu, 'id' | 'gezi_duraklari'>) => [
+  'icerik',
+  'gezi-rota',
+  gun.id,
+  gun.gezi_duraklari.map((d) => (d.gelis ? `${d.id}:${d.gelis}` : d.id)).join(','),
+];
 export const GEZI_ROTA_TAZE_MS = 24 * 60 * 60 * 1000;
 
 export function rotaHaritasi(satirlar: GeziRotaBacagi[] | undefined): GeziRotalari {

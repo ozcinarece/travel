@@ -1,7 +1,7 @@
 {
   "il": "Nevşehir",
   "slug": "nevsehir",
-  "guncelleme": "2026-11-19",
+  "guncelleme": "2026-11-29",
   "oneriler": [
     {
       "sira": 1,
@@ -52,7 +52,7 @@
       "ilce": "Avanos",
       "merkeze_km": 14,
       "neden": "Birkaç başlıklı peri bacalarının en sık durduğu yer; bir bacada keşiş hücresi var",
-      "osm": "node/9382198517",
+      "osm": "node/9252564322",
       "place_id": "ChIJu28TZHlnKhURu02RVFXJs3I"
     },
     {

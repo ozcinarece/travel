@@ -338,12 +338,17 @@ export function BugununPlaniV7({ satirlar, onSatir }: { satirlar: PlanSatiriV7[]
 export type BosGunYeri = { id: string; ad: string; alt: string; foto: string | null };
 
 /** Boş gün: yakındaki 3 yer, artıyla bugüne eklenir (turuncu düğme yok). */
-/** `onEkle` yoksa (bugünün günü bulunamadı) artı düğmesi gösterilmez. */
-export function BugunBosV7({ yerler, eklenenler, onEkle, pasif }: { yerler: BosGunYeri[]; eklenenler: Set<string>; onEkle?: (id: string) => void; pasif?: boolean }) {
+/**
+ * `onEkle` yoksa (bugünün günü bulunamadı) artı düğmesi gösterilmez. #702 KK1: `guneBekleyen`deki yer listeye girdi ama güne
+ * atanamadı — ✓ görünür (Yer ekle'deki gibi), düğme etkin kalır ve "bugüne ekle" okunur; dokunuş atamayı yeniden dener.
+ */
+export function BugunBosV7({ yerler, eklenenler, guneBekleyen, onEkle, pasif }: { yerler: BosGunYeri[]; eklenenler: Set<string>; guneBekleyen?: Set<string>; onEkle?: (id: string) => void; pasif?: boolean }) {
   return (
     <>
       {yerler.map((y) => {
-        const eklendi = eklenenler.has(y.id);
+        const bekliyor = !!guneBekleyen?.has(y.id);
+        const eklendi = eklenenler.has(y.id) && !bekliyor;
+        const tik = eklenenler.has(y.id);
         return (
           <View key={y.id} style={s.yerSatiri}>
             <View style={s.yerFoto}>{y.foto ? <Image source={{ uri: y.foto }} style={StyleSheet.absoluteFill} /> : <Ikon ad="kamera" boyut={22} renk={anaV5.ok} kalinlik={1.8} />}</View>
@@ -362,7 +367,7 @@ export function BugunBosV7({ yerler, eklenenler, onEkle, pasif }: { yerler: BosG
                 onPress={() => onEkle(y.id)}
                 hitSlop={6}
                 style={[s.yerArti, pasif && s.pasif]}>
-                <Ikon ad={eklendi ? 'tik' : 'artiV7'} boyut={16} renk={eklendi ? renk.basari : renk.metin} kalinlik={2.2} />
+                <Ikon ad={tik ? 'tik' : 'artiV7'} boyut={16} renk={tik ? renk.basari : renk.metin} kalinlik={2.2} />
               </Pressable>
             ) : null}
           </View>

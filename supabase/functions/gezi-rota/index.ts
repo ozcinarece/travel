@@ -8,7 +8,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { GoogleHatasi } from '../_shared/google.ts';
 import { govde, hata, json, onKontrol } from '../_shared/http.ts';
-import { gelisleCelisir, geziBacakModu, geziRotaCiftleri, type GeziDuraklari } from '../_shared/geziRotaCiftleri.ts';
+import { GEZI_ROTA_DURAK_SUTUNLARI, gelisleCelisir, geziBacakModu, geziRotaCiftleri, rotaSatiriAlanlari, type GeziDuraklari } from '../_shared/geziRotaCiftleri.ts';
 import { gunRotasi, rotaBacagi, type Nokta } from '../_shared/routes.ts';
 import { sayacli } from '../_shared/sayac.ts';
 
@@ -42,11 +42,11 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
   const url = Deno.env.get('SUPABASE_URL')!;
   const servis = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-  // Gün + duraklar (sıralı) ve yetki: yayınlı gezi herkese, taslak yalnız admine. #311: duraklar `*` ile — `gelis` sütunu
-  // migration'dan önce yoksa sorgu düşmez, gelis undefined → 40 dk kuralı.
+  // Gün + duraklar (sıralı) ve yetki: yayınlı gezi herkese, taslak yalnız admine. #709 KK2: durak sütunları açık listeyle
+  // (`gelis` dahil); fonksiyon migration'dan sonra dağıtıldığı için sütun her zaman var.
   const { data: gun, error: gunHata } = await servis
     .from('gezi_gunleri')
-    .select('id, gezi_id, gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey(*)')
+    .select(`id, gezi_id, gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey(${GEZI_ROTA_DURAK_SUTUNLARI})`)
     .eq('id', gunId)
     .maybeSingle();
   if (gunHata) return hata('sunucu hatası', 500);
@@ -82,6 +82,8 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
 
   // Gün tek istekte (11 bacaktan uzunsa parçalı) yeniden hesaplanır; DRIVE bacağı (gelis "arac" ya da gelis boşken 40 dk'yı aşan)
   // için ayrıca araç rotası (alınamazsa yürüyüş yolu yine yazılır; istemci araç bacağını araç hızıyla tahmin eder, #311 KK3).
+  // #709 KK3: `gelis: "arac"` bacağının yürüyüş yolu çıkmasa da araç rotası istenir. Ek istek o bacak için günün yeniden
+  // hesaplandığı turda en çok 1; satır yazıldığı için 30 gün yeniden sorulmaz.
   try {
     const nokta = (d: { id: string; lat: number; lng: number }): Nokta => ({ key: d.id, lat: d.lat, lng: d.lng });
     const yuruyus = await gunRotasi(konumlu.map(nokta), 'WALK');
@@ -90,8 +92,8 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
       await Promise.all(
         ciftler.map(async ({ a, b, bacak }): Promise<Satir | null> => {
           const w = yuruyus[bacak];
-          if (!w) return null;
-          const mod = geziBacakModu(b.gelis, w.seconds);
+          const mod = geziBacakModu(b.gelis, w?.seconds ?? null);
+          if (!w && mod !== 'DRIVE') return null;
           let arac: Awaited<ReturnType<typeof rotaBacagi>> = null;
           if (mod === 'DRIVE') {
             try {
@@ -101,20 +103,10 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
               console.error('gezi-rota google (DRIVE)', e.durum, e.message);
             }
           }
-          return {
-            gezi_gun_id: gunId,
-            kimden_durak_id: a.id,
-            kime_durak_id: b.id,
-            // route-legs ile aynı anlam: mode öneridir (gelis ya da 40 dk kuralı); araç yolu ayrı sütunlarda.
-            mod,
-            polyline: w.polyline,
-            saniye: w.seconds,
-            metre: w.meters,
-            arac_saniye: arac?.seconds ?? null,
-            arac_metre: arac?.meters ?? null,
-            arac_polyline: arac?.polyline ?? null,
-            fetched_at: simdi,
-          };
+          // route-legs ile aynı anlam: mode öneridir (gelis ya da 40 dk kuralı); araç yolu ayrı sütunlarda.
+          const alanlar = rotaSatiriAlanlari(mod, w, arac);
+          if (!alanlar) return null;
+          return { gezi_gun_id: gunId, kimden_durak_id: a.id, kime_durak_id: b.id, ...alanlar, fetched_at: simdi };
         }),
       )
     ).filter((x): x is Satir => !!x);

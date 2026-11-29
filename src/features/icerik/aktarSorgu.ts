@@ -12,7 +12,7 @@ import { sonAnahtar } from '@/schedule/sira';
 
 import { sanalGunMu, type AktarmaPlani } from './aktar';
 import { GEZI_ROTA_TAZE_MS, geziRotaAnahtari, gunRotasiniGetir } from './geziRota';
-import { durakSuresi, yeniSeyahatGovdesi, yeniSeyahatGunleri, yeniSeyahatPlani, yeniSeyahatTarihleri } from './seyahateAl';
+import { durakSuresi, gelisBacakModlari, yeniSeyahatGovdesi, yeniSeyahatGunleri, yeniSeyahatPlani, yeniSeyahatTarihleri } from './seyahateAl';
 import { cozumSebebi, icerikPlaceId, olayYaz } from './sorgular';
 
 export type AktarmaSonucu = {
@@ -57,6 +57,24 @@ async function rotayiKopyala(qc: QueryClient, seyahatId: string, gunler: GeziGun
   } catch {
     // rota kopyası olmadan da aktarma tamam; Program eksik bacakları kendisi ister.
     return 0;
+  }
+}
+
+/**
+ * #708 KK1–KK3: gezideki `gelis` seyahatin bacak seçimine başlangıç olarak (`bacak_modlari`, üye yazar; RLS). Var olan satır
+ * ezilmez (kullanıcının önceki seçimi korunur; `ignoreDuplicates`). Google'a istek yok; isteğe bağlı: hata aktarmayı bozmaz
+ * (satır yoksa bacak bugünkü 40 dk kuralıyla).
+ */
+async function gelisiYaz(seyahatId: string, gezi: Pick<GeziDetay, 'gezi_gunleri'>, diziler: GeziDuragi[][], kimlik: Map<string, string | null>): Promise<void> {
+  const satirlar = gelisBacakModlari(gezi, diziler, kimlik);
+  if (satirlar.length === 0) return;
+  try {
+    await supabase.from('bacak_modlari').upsert(
+      satirlar.map((b) => ({ trip_id: seyahatId, ...b })),
+      { onConflict: 'trip_id,from_key,to_key', ignoreDuplicates: true },
+    );
+  } catch {
+    // seçim yazılamazsa bacak bugünkü kuralla; aktarma tamam.
   }
 }
 
@@ -142,6 +160,7 @@ export function useGeziAktar() {
         atamalar = atamalar.map((a) => (sanalGunMu(a.gunId) ? { ...a, gunId: harita.get(a.gunId) ?? a.gunId } : a));
       }
       atamalar = atamalar.filter((a) => !sanalGunMu(a.gunId));
+      const diziler: GeziDuragi[][] = [];
       if (atamalar.length > 0) {
         const [{ data: havuz, error: e1 }, { data: duraklar, error: e2 }] = await Promise.all([
           supabase.from('places').select('id, place_id, default_minutes').eq('trip_id', seyahatId),
@@ -153,6 +172,9 @@ export function useGeziAktar() {
         const atanmis = new Map((duraklar ?? []).map((s) => [s.place_ref as string, s]));
         for (const a of atamalar) {
           const anahtarlar = (duraklar ?? []).filter((s) => s.day_id === a.gunId).map((s) => s.order_key as string);
+          // #708: bu güne art arda eklenenler (`gelis` → bacak seçimi).
+          const dizi: GeziDuragi[] = [];
+          diziler.push(dizi);
           for (const d of a.duraklar as GeziDuragi[]) {
             const pid = kimlik.get(d.id);
             const m = pid ? havuzIle.get(pid) : undefined;
@@ -170,6 +192,7 @@ export function useGeziAktar() {
             const { error } = await supabase.from('stops').insert({ trip_id: seyahatId, day_id: a.gunId, place_ref: m.id, order_key, minutes: sure(d) });
             if (error) throw error;
             atanmis.set(m.id, { id: '', day_id: a.gunId, place_ref: m.id, order_key });
+            dizi.push(d);
             eklenenDurak += 1;
             ilkGunId ??= a.gunId;
           }
@@ -177,6 +200,7 @@ export function useGeziAktar() {
         }
       }
       const rotaBacagi = eklenenDurak > 0 && gunler?.length ? await rotayiKopyala(qc, seyahatId, gunler, cozulen, kimlik) : 0;
+      if (eklenenDurak > 1 && gunler?.length) await gelisiYaz(seyahatId, { gezi_gunleri: gunler }, diziler, kimlik);
       // Program ekranı günü `gun` (index) parametresiyle seçer.
       let ilkGunIndex: number | null = null;
       if (ilkGunId) {
@@ -200,6 +224,7 @@ export function useGeziAktar() {
       qc.invalidateQueries({ queryKey: ['mekanlar', v.seyahatId] });
       qc.invalidateQueries({ queryKey: ['duraklar', v.seyahatId] });
       qc.invalidateQueries({ queryKey: ['rota-onbellek', v.seyahatId] });
+      qc.invalidateQueries({ queryKey: ['bacak-modlari', v.seyahatId] });
       if (v.ekGunler?.length) {
         qc.invalidateQueries({ queryKey: ['gunler', v.seyahatId] });
         qc.invalidateQueries({ queryKey: ['seyahat', v.seyahatId] });
@@ -263,6 +288,7 @@ export function useGezidenSeyahatAc() {
       if (error) throw error;
       const seyahatId = data as string;
       if (govde.duraklar.length > 0) await rotayiKopyala(qc, seyahatId, gezi.gezi_gunleri, cozulen, kimlik);
+      if (govde.duraklar.length > 1) await gelisiYaz(seyahatId, gezi, govde.diziler, kimlik);
       const doluGun = new Set(govde.duraklar.map((d) => d.gun)).size;
       await olayYaz('gezi_alindi', gezi.id, {
         seyahat: seyahatId,

@@ -68,7 +68,7 @@ function GunBolumu({ gun, canli, listede, mesgulId, onDurakEkle, eklePasif, onDu
               // #205 Parça 1: bir ucu konumsuz bacak — süre yok, "Yol süresi bilinmiyor".
               <View style={s.bacak} testID={dk === null ? 'gezi-bacak-bilinmiyor' : undefined}>
                 <View style={s.bacakCizgi} />
-                <Text style={s.bacakMetin}>{dk === null ? t('gezi.yolBilinmiyor') : t(ozet.bacakMod[i - 1] === 'DRIVE' ? 'gezi.arac' : 'gezi.yuruyus', { n: dk ?? 0 })}</Text>
+                <Text style={s.bacakMetin}>{dk === null ? t('gezi.yolBilinmiyor') : t(ozet.bacakMod[i - 1] === 'DRIVE' ? 'gezi.arac' : 'gezi.yuruyus', { n: ozet.bacakKestirim[i - 1] ? t('gezi.tahmini', { n: dk ?? 0 }) : (dk ?? 0) })}</Text>
               </View>
             ) : null}
             {/* #172 KK7: satır DB'den çizilir; panel için yalnız Google kimliği gerekir. #443 (YerSatiri gibi): iOS'ta satırın
