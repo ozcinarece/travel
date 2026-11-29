@@ -43,10 +43,15 @@ type Ortak = {
   ekleEtiketi?: string | null;
   /** #720 KK2: gün bağlamında listeye girip güne atanamayan yerler; ✓ "{ad}, güne eklenemedi. Tekrar dene." okunur. */
   guneBekleyen?: Set<string>;
+  /** #736 KK1: gün bağlamında listede olup seçili günde ve bekleyende olmayan yerler; ✓ "{ad}, listende. {n}. güne eklemek için
+   * dokun." okunur (`gunNo` seçili günün sırası). */
+  guneEklenir?: Set<string>;
+  gunNo?: number | null;
 };
 
-/** #720 KK2: Gezi'deki `BugunBosV7` ile aynı metin. */
-const bekleyenEtiketi = (o: Ortak, y: Pick<CekmeceOgesi, 'place_id' | 'ad'>) => (o.guneBekleyen?.has(y.place_id) ? t('seyahatV7.guneEklenemediTekrar', { ad: y.ad }) : null);
+/** #720 KK2: Gezi'deki `BugunBosV7` ile aynı metin. #736 KK1: güne eklenecek ✓ kendi metniyle; ikisi de değilse "Listende". */
+const bekleyenEtiketi = (o: Ortak, y: Pick<CekmeceOgesi, 'place_id' | 'ad'>) =>
+  o.guneBekleyen?.has(y.place_id) ? t('seyahatV7.guneEklenemediTekrar', { ad: y.ad }) : o.gunNo != null && o.guneEklenir?.has(y.place_id) ? t('ilOneri.listendeGuneEkle', { ad: y.ad, n: o.gunNo }) : null;
 
 /** #165 KK3/KK7: "Kategori · ★ 4,7 · 1 sa". */
 export function ogeMetni(o: Pick<CekmeceOgesi, 'primary_type' | 'puan' | 'dakika'>): string {
@@ -175,7 +180,7 @@ export function CekmeceSatirlari({ liste, yukseklik, ...o }: Ortak & { liste: Ce
                 </Text>
               </View>
               {/* #136 KK5: tek EkleDugmesi — listedeyse açık yeşil ✓, dokununca çıkar. */}
-              <EkleDugmesi listede={listede} etiket={o.ekleEtiketi} listedeEtiket={bekleyenEtiketi(o, y)} mesgul={o.mesgulId === y.place_id} onPress={() => (listede ? o.onCikar(y.place_id) : o.onEkle(y.yer))} />
+              <EkleDugmesi listede={listede} etiket={o.ekleEtiketi} listedeEtiket={bekleyenEtiketi(o, y)} bekliyor={!!o.guneBekleyen?.has(y.place_id)} mesgul={o.mesgulId === y.place_id} onPress={() => (listede ? o.onCikar(y.place_id) : o.onEkle(y.yer))} />
             </Pressable>
           );
         }}
@@ -265,7 +270,7 @@ function OneriKarti({ oge, genislik, ...o }: Ortak & { oge: CekmeceOgesi; genisl
           </View>
         ) : null}
         <View style={s.kartEkle}>
-          <EkleDugmesi listede={listede} etiket={o.ekleEtiketi} listedeEtiket={bekleyenEtiketi(o, oge)} mesgul={o.mesgulId === oge.place_id} onPress={() => (listede ? o.onCikar(oge.place_id) : o.onEkle(oge.yer))} />
+          <EkleDugmesi listede={listede} etiket={o.ekleEtiketi} listedeEtiket={bekleyenEtiketi(o, oge)} bekliyor={!!o.guneBekleyen?.has(oge.place_id)} mesgul={o.mesgulId === oge.place_id} onPress={() => (listede ? o.onCikar(oge.place_id) : o.onEkle(oge.yer))} />
         </View>
       </View>
       <Text style={s.kartAd} numberOfLines={2}>

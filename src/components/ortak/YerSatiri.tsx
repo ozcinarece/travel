@@ -27,12 +27,13 @@ export function Kamera() {
  * #397 KK5: ince "+" (32 px daire, 1,5 kenar) ↔ tik (satır zemini, yeşil). Etiketler `EkleDugmesi` ile aynı; dokunma alanı 44.
  * #408: `pasif` (#388 KK5, çevrimdışı) %40 ve dokunulmaz; `ipucu` nedeni ekran okuyucuya söyler.
  */
-export function InceEkle({ listede, mesgul, onPress, etiket, pasif, ipucu }: { listede: boolean; mesgul: boolean; onPress: () => void; etiket?: string; pasif?: boolean; ipucu?: string }) {
+export function InceEkle({ listede, mesgul, onPress, etiket, pasif, ipucu, bekliyor }: { listede: boolean; mesgul: boolean; onPress: () => void; etiket?: string; pasif?: boolean; ipucu?: string; bekliyor?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={etiket ?? (listede ? t('ui.ekle.listede') : t('ui.ekle.ekle'))}
-      accessibilityState={{ selected: listede, busy: mesgul, disabled: !!pasif }}
+      // #736 KK3: güne atanmayı bekleyen ✓ "seçili" bildirmez (ekran okuyucu "seçili … güne eklenemedi" demesin).
+      accessibilityState={{ selected: listede && !bekliyor, busy: mesgul, disabled: !!pasif }}
       accessibilityHint={ipucu}
       disabled={mesgul || !!pasif}
       onPress={onPress}
@@ -55,8 +56,10 @@ type Props = {
   neden?: string | null;
   foto: string | null | undefined;
   /** Verilmezse sağda düğme yok (seyahat dışı). */
-  /** #720 KK2: `bekliyor` — listede ama güne atanamadı; ✓ "{ad}, güne eklenemedi. Tekrar dene." okunur. */
-  ekle?: { listede: boolean; mesgul: boolean; onPress: () => void; bekliyor?: boolean };
+  /** #720 KK2: `bekliyor` — listede ama güne atanamadı; ✓ "{ad}, güne eklenemedi. Tekrar dene." okunur.
+   * #736 KK1–KK2: `gunNo` — gün bağlamında listede ama seçili günde değil (bekleyen de değil); ✓ dokununca güne ekler:
+   * "{ad}, listende. {n}. güne eklemek için dokun.", satır eylemi "Güne ekle". */
+  ekle?: { listede: boolean; mesgul: boolean; onPress: () => void; bekliyor?: boolean; gunNo?: number | null };
   onPress?: () => void;
   /** Altında 1 px ayraç (listenin son satırında yok). */
   ayrac?: boolean;
@@ -67,8 +70,17 @@ export function yerSatiriEtiketi(ad: string, alt: string, neden?: string | null)
   return [ad, alt, neden].filter(Boolean).join(', ');
 }
 
+/** #736: ✓ / + düğmesinin etiketi ve satırın erişilebilirlik eylemi (bekleyen → güne ekler → listeden çıkarır). */
+function ekleMetinleri(ad: string, e: NonNullable<Props['ekle']>): { etiket: string; eylem: string } {
+  if (!e.listede) return { etiket: t('ilOneri.ekle', { ad }), eylem: t('ilOneri.eylemEkle') };
+  if (e.bekliyor) return { etiket: t('seyahatV7.guneEklenemediTekrar', { ad }), eylem: t('ilOneri.eylemGuneTekrar') };
+  if (e.gunNo != null) return { etiket: t('ilOneri.listendeGuneEkle', { ad, n: e.gunNo }), eylem: t('ilOneri.eylemGuneEkle') };
+  return { etiket: t('ilOneri.listende', { ad }), eylem: t('ilOneri.eylemCikar') };
+}
+
 export function YerSatiri({ ad, alt, neden, foto, ekle, onPress, ayrac }: Props) {
   const etiket = yerSatiriEtiketi(ad, alt, neden);
+  const metinler = ekle ? ekleMetinleri(ad, ekle) : null;
   const icerik = (
     <>
       <View style={s.foto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : <Kamera />}</View>
@@ -89,7 +101,7 @@ export function YerSatiri({ ad, alt, neden, foto, ekle, onPress, ayrac }: Props)
       </View>
       {ekle ? (
         <View style={s.dugmeAlani}>
-          <InceEkle listede={ekle.listede} mesgul={ekle.mesgul} onPress={ekle.onPress} etiket={ekle.listede ? (ekle.bekliyor ? t('seyahatV7.guneEklenemediTekrar', { ad }) : t('ilOneri.listende', { ad })) : t('ilOneri.ekle', { ad })} />
+          <InceEkle listede={ekle.listede} bekliyor={ekle.bekliyor} mesgul={ekle.mesgul} onPress={ekle.onPress} etiket={metinler?.etiket} />
         </View>
       ) : null}
     </>
@@ -102,7 +114,7 @@ export function YerSatiri({ ad, alt, neden, foto, ekle, onPress, ayrac }: Props)
       </View>
     );
   }
-  const eylemler = ekle && !ekle.mesgul ? [{ name: 'ekle', label: ekle.listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : t('ilOneri.eylemEkle') }] : undefined;
+  const eylemler = ekle && metinler && !ekle.mesgul ? [{ name: 'ekle', label: metinler.eylem }] : undefined;
   const eylem = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'ekle') ekle?.onPress();
   };
@@ -110,7 +122,7 @@ export function YerSatiri({ ad, alt, neden, foto, ekle, onPress, ayrac }: Props)
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={etiket}
-      accessibilityState={ekle ? { selected: ekle.listede, busy: ekle.mesgul } : undefined}
+      accessibilityState={ekle ? { selected: ekle.listede && !ekle.bekliyor, busy: ekle.mesgul } : undefined}
       accessibilityActions={eylemler}
       onAccessibilityAction={eylem}
       onPress={onPress}
