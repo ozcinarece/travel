@@ -136,7 +136,12 @@ export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag
           setUstY(h);
           onUstYukseklik?.(h);
         }}>
-        {v18 ? null : (
+        {v18 ? (
+          // #758: görünür başlık yok; ekran okuyucu yine ekranın adını başlık olarak okur.
+          <Text accessibilityRole="header" style={s.gizliBaslik}>
+            {baslik}
+          </Text>
+        ) : (
           <View style={s.ustSatir} pointerEvents="box-none" onLayout={(e) => setBaslikAlt(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
             {altBaslik !== undefined ? <BuyukBaslik baslik={baslik} alt={altBaslik} onGeri={geri} /> : baslikHapi ? <BaslikHapi baslik={baslik} /> : <GeriHapi baslik={baslik} onPress={geri} />}
             {sagUst}
@@ -321,6 +326,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  // Görünmez ama erişilebilir (opacity 0 iOS'ta ekran okuyucudan da gizler): 1 px kutu, saydam metin.
+  gizliBaslik: { position: 'absolute', left: 0, top: 0, width: 1, height: 1, overflow: 'hidden', color: 'transparent' },
   aramaV18: { borderRadius: 24, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.14, shadowRadius: 4, elevation: 3 },
   eylemSatir: { alignItems: 'center' },
   eylemHap: { height: 34, minHeight: 34, paddingHorizontal: 14, borderRadius: 999, backgroundColor: renk.metin, justifyContent: 'center' },

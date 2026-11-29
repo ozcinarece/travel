@@ -4,7 +4,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { kisaAd, mesafeM } from '@/components/harita/geo';
 import type { HaritaBolgesi } from '@/components/harita/tipler';
-import { BOLGE_ESIGI_M, bolgeHaplari, kisaYerAdi, oneriPinPlani, uzaklikMetni, type BolgeYeri, type PlanYeri } from '@/features/yerler/yerEkleV18';
+import { BOLGE_ESIGI_M, KUME_KAPALI_ZOOM, bolgeHaplari, kisaYerAdi, oneriPinPlani, uzaklikMetni, type BolgeYeri, type PlanYeri } from '@/features/yerler/yerEkleV18';
 
 // Bolu benzeri: otel şehir merkezinde; Gölcük (~10 km güney), Abant (~28 km batı), Yedigöller (~24 km kuzey) çevresi.
 const OTEL = { lat: 40.7356, lng: 31.6061 };
@@ -47,8 +47,17 @@ describe('#758 KK3 bölge hapları', () => {
     const c = y(3, 'C Yeri', 40.108, 31.0);
     expect(mesafeM(a, b)).toBeLessThanOrEqual(BOLGE_ESIGI_M);
     expect(mesafeM(a, c)).toBeGreaterThan(BOLGE_ESIGI_M);
-    const haplar = bolgeHaplari([a, b, c], null, 'İl');
-    expect(haplar.map((h) => h.metin)).toEqual(['Tüm İl', 'A çevresi']);
+    const d = y(4, 'D Yeri', 41.0, 31.0);
+    const haplar = bolgeHaplari([a, b, c, d], null, 'İl');
+    expect(haplar.map((h) => h.metin)).toEqual(['Tüm İl', 'A çevresi', 'D Yeri']);
+    expect(haplar[1].noktalar).toHaveLength(3);
+  });
+
+  it('tek grup varsa hap satırı yok', () => {
+    const a = y(1, 'A Yeri', 40.0, 31.0);
+    const b = y(2, 'B Yeri', 40.054, 31.0);
+    expect(bolgeHaplari([a, b], OTEL, 'İl')).toEqual([]);
+    expect(bolgeHaplari([a], OTEL, 'İl')).toEqual([]);
   });
 
   it('merkez yoksa "Merkez" hapı yok; yer yoksa hap yok', () => {
@@ -86,6 +95,16 @@ describe('#758 KK4–KK5 öneri pin planı', () => {
     expect(kumeler.get('kume:p1')).toHaveLength(3);
     // 0,02° ≈ 211 pt uzaktaki yer tek başına: isimli hap.
     expect(pinler.find((x) => x.id === 'o:p4')).toMatchObject({ tur: 'hap', etiket: '4' });
+  });
+
+  it('zoom ≥ 18\'de kümeleme kapalı: üst üste düşen pinler ayrı çizilir (sonsuz küme döngüsü yok)', () => {
+    const yerler = [p(1, 40.7, 31.6), p(2, 40.7, 31.6), p(3, 40.70001, 31.6)];
+    const yakin: HaritaBolgesi = { merkez: { lat: 40.7, lng: 31.6 }, latDelta: 0.0014, lngDelta: 0.0007, yaricapM: 40, zoom: KUME_KAPALI_ZOOM };
+    const { pinler, kumeler } = oneriPinPlani(yerler, null, yakin, EKRAN);
+    expect(kumeler.size).toBe(0);
+    expect(pinler.map((x) => x.tur)).toEqual(['hap', 'hap', 'hap']);
+    // Bir adım uzakta aynı yerler kümelenir.
+    expect(oneriPinPlani(yerler, null, { ...yakin, zoom: KUME_KAPALI_ZOOM - 0.5 }, EKRAN).kumeler.size).toBe(1);
   });
 
   it('seçili yer hiçbir zaman kümeye girmez ve isimli haptır (sırası 8\'den büyük olsa da)', () => {

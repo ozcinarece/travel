@@ -52,6 +52,12 @@ export function pinGorseli(pin: HaritaPini): ImageRequireSource | undefined {
 export function pinGorselAdi(pin: HaritaPini): string | undefined {
   // #73: boy kademesi (28 / 30 / 32 / 34) PNG adına girer; seçili iğne 28 tabanlı (`igne-`) ya da 34 tabanlı (`igne34-`).
   const boy = pin.boy ?? 28;
+  // #758 KK4–KK5: v18 noktası ve sayılı küme balonu hazır PNG (`v18-kume-2` … `-50`); daha büyük küme görünümle çizilir.
+  if (pin.tur === 'nokta') return 'v18-nokta';
+  if (pin.tur === 'kume') {
+    const kume = `v18-kume-${pin.etiket ?? ''}`;
+    return kume in PIN_IKONLARI ? kume : undefined;
+  }
   if (pin.tur === 'otel') return `otel-${boy}`;
   if (pin.tur !== 'oneri' && pin.tur !== 'bos' && pin.tur !== 'listede' && !(pin.tur === 'durak' && pin.tamam)) return undefined;
   // #66: zoom < 13'te öneri küçük pin (20 px). #65: seçili = iğne (çapa ucu); değilse daire (çapa merkez).

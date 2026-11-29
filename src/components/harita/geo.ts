@@ -93,6 +93,9 @@ export function etiketOnceligi(p: HaritaPini): number {
   }
   if (p.tur === 'listede') return 70;
   if (p.tur === 'otel') return 60;
+  // #758: ev hapı otel, tikli hap listede önceliğinde.
+  if (p.tur === 'hap' && p.hapRozet === 'tik') return 70;
+  if (p.tur === 'hap' && p.hapRozet === 'ev') return 60;
   if (p.tur === 'bos') return 40;
   // #69: öne çıkan önerinin adı sıradan öneriyi yener.
   if (p.tur === 'oneri') return p.oneCikan ? 35 : 30;

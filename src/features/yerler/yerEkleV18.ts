@@ -25,7 +25,8 @@ export function kisaYerAdi(ad: string): string {
  * KK3: il listesindeki konumlu yerler yakınlıkla gruplanır — aralarında ≤ 8 km olan yerler aynı grupta (zincirleme: A–B ve
  * B–C yakınsa üçü bir grup). Seyahat merkezine (ya da otele) en yakın grup "Merkez"; diğerleri "<grubun en üst sıradaki
  * yerinin kısa adı> çevresi", tek yerlik grupta yalnız ad. İlk hap "Tüm {il}" (bütün yerler); Merkez ondan hemen sonra
- * (kanvas), kalanlar en üst sıradaki yerlerine göre; en çok 5 hap.
+ * (kanvas), kalanlar en üst sıradaki yerlerine göre; en çok 5 hap. Tek grup varsa hap satırı yok (boş liste): haplar
+ * aynı yerleri gösterirdi.
  */
 export function bolgeHaplari(yerler: readonly BolgeYeri[], merkez: Konum | null, ilAdi: string): BolgeHapi[] {
   if (yerler.length === 0) return [];
@@ -48,6 +49,7 @@ export function bolgeHaplari(yerler: readonly BolgeYeri[], merkez: Konum | null,
   });
   // Map sırası kök indeksine göre: en üst sıradaki yeri daha üstte olan grup önce.
   const liste = [...gruplar.entries()].sort((a, b) => a[0] - b[0]).map(([, g]) => g);
+  if (liste.length < 2) return [];
   const merkezGrubu = merkez ? enYakinGrup(liste, merkez) : -1;
   const haplar: BolgeHapi[] = [{ id: 'tum', metin: t('kesfet.v18.tumIl', { il: ilAdi }), noktalar: sirali.map(konumu) }];
   if (merkezGrubu >= 0) haplar.push({ id: `bolge:${liste[merkezGrubu][0].place_id}`, metin: t('kesfet.v18.merkez'), noktalar: liste[merkezGrubu].map(konumu) });
@@ -82,6 +84,11 @@ function enYakinGrup(gruplar: BolgeYeri[][], merkez: Konum): number {
 export const ISIMLI_PIN_SAYISI = 8;
 /** KK5: ekranda bu kadar pt'den yakın düşen öneri pinleri tek kümede. */
 export const KUME_ESIGI_PT = 40;
+/**
+ * KK5: bu zoom'da ve daha yakında kümeleme kapalı — aynı yerdeki (ya da çok yakın) pinlerin kümesine dokunmak haritayı daha
+ * fazla yaklaştıramaz; sonsuz "dokun → yine küme" döngüsü olmasın, pinler ayrı çizilir.
+ */
+export const KUME_KAPALI_ZOOM = 18;
 
 export type PlanYeri = { place_id: string; ad: string; lat: number; lng: number; /** Listedeki sıra numarası (1'den). */ no: number };
 
@@ -96,7 +103,7 @@ export type PinPlani = {
  * haptır. Kalanlar sıra numarasına göre dolaşılır: ekranda bir kümenin ilk (en üst sıradaki) pinine 40 pt'den yakın düşen
  * pin o kümeye katılır. İki ve daha çok pinli küme sayılı lacivert balon (kümenin ortası); tek kalanlardan görünür alandaki
  * ilk 8'i (sıra numarasına göre) numaralı isimli hap, diğerleri 14 pt lacivert nokta. Bölge yoksa (harita henüz bildirmedi)
- * kümeleme yok, ilk 8 hap.
+ * kümeleme yok, ilk 8 hap. Zoom ≥ 18'de de kümeleme yok (`KUME_KAPALI_ZOOM`).
  */
 export function oneriPinPlani(yerler: readonly PlanYeri[], seciliPlaceId: string | null, bolge: HaritaBolgesi | null, ekran: { genislik: number; yukseklik: number }): PinPlani {
   const sirali = [...yerler].sort((a, b) => a.no - b.no);
@@ -114,7 +121,7 @@ export function oneriPinPlani(yerler: readonly PlanYeri[], seciliPlaceId: string
       pinler.push(hap(y));
       continue;
     }
-    if (!gecerli) {
+    if (!gecerli || bolge!.zoom >= KUME_KAPALI_ZOOM) {
       gruplar.push({ tohum: { x: 0, y: 0 }, uyeler: [y] });
       continue;
     }

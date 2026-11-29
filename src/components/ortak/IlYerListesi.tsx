@@ -162,7 +162,8 @@ export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, bekleyen
               ad={item.ad}
               alt={[kategoriAdi(item.kategori), v18.uzaklik(item)].filter(Boolean).join(' · ')}
               foto={m?.foto_uri}
-              ayrac={index < gorunen.length - 1}
+              // #758 KK6: kanvasta son satırın altında da çizgi var.
+              ayrac
               ekle={m ? { listede: listede(m.place_id), bekliyor: bekleyen?.(m.place_id), mesgul: mesgulId === m.place_id, onPress: () => onDegistir(m) } : undefined}
               onPress={m ? () => onAc(m) : undefined}
             />

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { FlatList } from 'react-native';
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
@@ -36,7 +37,19 @@ jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     // #758: pinin türü, hap rozeti, numarası ve metni (`tur:rozet:etiket:metin`); sığdırma isteğinin nokta sayısı.
-    Harita: ({ pinler, onPinBas, sigdir }: { pinler: { id: string; tur: string; hapRozet?: string; etiket?: string; hapMetin?: string }[]; onPinBas: (id: string) => void; sigdir?: { noktalar: unknown[] } }) => (
+    Harita: ({
+      pinler,
+      onPinBas,
+      sigdir,
+      odak,
+      seciliId,
+    }: {
+      pinler: { id: string; tur: string; hapRozet?: string; etiket?: string; hapMetin?: string }[];
+      onPinBas: (id: string) => void;
+      sigdir?: { noktalar: unknown[] };
+      odak?: { konum: { lat: number } };
+      seciliId?: string | null;
+    }) => (
       <View>
         {pinler.map((p) => (
           <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
@@ -44,6 +57,8 @@ jest.mock('@/components/harita/Harita', () => {
           </Pressable>
         ))}
         {sigdir ? <Text testID="sigdir">{String(sigdir.noktalar.length)}</Text> : null}
+        {odak ? <Text testID="odak">{String(odak.konum.lat)}</Text> : null}
+        {seciliId ? <Text testID="secili">{seciliId}</Text> : null}
       </View>
     ),
   };
@@ -336,18 +351,21 @@ describe('#401 KK6 Yer ekle il listesiyle', () => {
   });
 });
 
+/** #758 KK3: ~14 km kuzeyde ikinci bölge (iki grup → bölge hapları görünür). */
+const UZAK = { ...il(4, 'Uzak Yayla', 'doga', 'Seyitgazi', 14, 'Yayla'), lat: 39.9 };
+
 describe('#758 Parça 1 Yer ekle v18 (il listesi)', () => {
-  it('KK2: başlık hapı ve üst satır yok, arama yer tutucusu "{il}\'de yer ara ya da link yapıştır"', async () => {
+  it('KK2: görünür başlık ve üst satır yok (ekran okuyucuya gizli başlık), arama yer tutucusu "{il}\'de yer ara ya da link yapıştır"', async () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    expect(screen.queryByText(t('kesfet.ekranBasligi'))).toBeNull();
+    expect(screen.getByRole('header', { name: t('kesfet.ekranBasligi') })).toBeTruthy();
     expect(screen.queryByLabelText(t('seyahat.grup.baslik'))).toBeNull();
     expect(screen.getByPlaceholderText("Eskişehir'de yer ara ya da link yapıştır")).toBeTruthy();
   });
 
-  it('KK3–KK4: numaralı isimli haplar, listedeki yer tikli hap; bölge hapı haritayı o bölgeye sığdırır', async () => {
-    mockTablolar.il_oneriler = IL_LISTESI;
+  it('KK3–KK4: numaralı isimli haplar, listedeki yer tikli hap; açılışta harita ile sığar, bölge hapı o bölgeye sığdırır', async () => {
+    mockTablolar.il_oneriler = [...IL_LISTESI, UZAK];
     (mockTablolar.places as unknown[]).push({ id: 'm2', trip_id: 't1', place_id: 'ChIJ-il-2', primary_type: 'park', lat: 39.772, lng: 30.52, default_minutes: 60, added_by: 'ben', created_at: '2026-10-02T00:00:00Z' });
     ciz();
     await olc('pin-o:ChIJ-il-1');
@@ -358,18 +376,65 @@ describe('#758 Parça 1 Yer ekle v18 (il listesi)', () => {
     // KK6: "Listende N ›" ve satırda "Eklendi".
     expect(screen.getByText('Listende 2 ›')).toBeTruthy();
     expect(screen.getByLabelText(t('ilOneri.listende', { ad: 'Sazova Parkı' }))).toBeTruthy();
-    // KK3: üç yer birbirine ≤ 8 km → tek grup, seyahat merkezine en yakın: "Merkez".
+    // Açılış: "Tüm Eskişehir" seçili, harita ilin dört yerine sığar.
     expect(screen.getByText('Tüm Eskişehir')).toBeTruthy();
-    expect(screen.queryByTestId('sigdir')).toBeNull();
+    expect(screen.getByTestId('sigdir').props.children).toBe('4');
+    // Merkezdeki üç yer tek grup ("Merkez"), uzak yayla ayrı grup (tek yer: yalnız ad).
+    expect(screen.getByText('Uzak Yayla')).toBeTruthy();
     fireEvent.press(screen.getByText('Merkez'));
     expect(screen.getByTestId('sigdir').props.children).toBe('3');
   });
 
-  it('KK7: pine dokununca yer seçilir (panel açılır)', async () => {
+  it('KK3: tek grup varsa bölge hapı satırı yok', async () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
-    expect(await screen.findByTestId('panel-cta')).toBeTruthy();
+    expect(screen.queryByText('Tüm Eskişehir')).toBeNull();
+    expect(screen.queryByText('Merkez')).toBeNull();
+  });
+
+  it('KK6: "Listende N ›" çekmeceyi açıp kapatmaz', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    expect(await screen.findByText('2 · Sazova Parkı')).toBeTruthy();
+    fireEvent.press(screen.getByText('Listende 1 ›'));
+    expect(screen.getByText('2 · Sazova Parkı')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Hepsi' })).toBeTruthy();
+  });
+
+  it('KK6: gün bağlamı hapı çekmece tam açıkken de görünür', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    mockParametre = { cekmece: 'rehber', gun: '1', n: '1' };
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    expect(await screen.findByText(t('kesfet.guneEkliyorsun', { n: 1 }))).toBeTruthy();
+  });
+
+  it('KK7: pine dokununca yer seçilir ve liste o satıra kayar', async () => {
+    const kaydir = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+    try {
+      mockTablolar.il_oneriler = IL_LISTESI;
+      ciz();
+      await olc('pin-o:ChIJ-il-1');
+      await screen.findByText('3 · Çibörekçi');
+      fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
+      expect(await screen.findByTestId('panel-cta')).toBeTruthy();
+      expect(screen.getByTestId('secili').props.children).toBe('o:ChIJ-il-3');
+      await waitFor(() => expect(kaydir).toHaveBeenCalledWith(expect.objectContaining({ index: 2 })));
+    } finally {
+      kaydir.mockRestore();
+    }
+  });
+
+  it('KK7: satıra dokununca harita o pine odaklanır ve pin seçili olur', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    expect(screen.queryByTestId('odak')).toBeNull();
+    fireEvent.press(await screen.findByText('2 · Sazova Parkı'));
+    expect(screen.getByTestId('secili').props.children).toBe('o:ChIJ-il-2');
+    // Kamera seçilen yere (panelin üstünde kalacak kadar güneye kaydırılmış) gider.
+    expect(Number(screen.getByTestId('odak').props.children)).toBeCloseTo(39.772, 2);
   });
 });

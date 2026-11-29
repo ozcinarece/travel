@@ -32,7 +32,7 @@ import { AlandaAraHapi, CekmeceKartlari, CekmeceSatirlari, CekmeceSeridi, Harita
 import { EkCip, HizliCipler } from '@/components/kesfet/HizliCipler';
 import { IlCekmeceGovdesi, IlCekmeceSeridi } from '@/components/kesfet/IlCekmecesi';
 import type { SayfaHali } from '@/components/harita/AltSayfa';
-import { doluKategoriler, ilBulunma, ilHaritaYerleri, ilSlugu, mekanHafifi, sekmeyeGore, useIlYerleri, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
+import { doluKategoriler, ilHaritaYerleri, ilSlugu, mekanHafifi, sekmeyeGore, useIlYerleri, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
 import { bolgeHaplari, oneriPinPlani, uzaklikMetni, type BolgeHapi } from '@/features/yerler/yerEkleV18';
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { kartKamerasi } from '@/features/program/durakKarti';
@@ -299,6 +299,8 @@ function Kesfet({
   const merkezKonumu = useMemo((): Konum | null => (typeof seyahatLat === 'number' && typeof seyahatLng === 'number' ? { lat: seyahatLat, lng: seyahatLng } : null), [seyahatLat, seyahatLng]);
   // #758 KK3: bölge hapları — yalnız yayında il listesi olan şehirde; listenin konumlu yerleri yakınlıkla gruplanır.
   const ilAdi = sehirAdi.split(',')[0].trim();
+  // #758: il adının bulunma eki ("Bolu'da"); ek bulunamazsa ekli metinler yerine eksiz metin kullanılır.
+  const ilEkli = useMemo(() => { const ad = sehirAdi.split(',')[0].trim(); return ad ? bulunmaEkli(ad) : null; }, [sehirAdi]);
   const bolgeHapListesi = useMemo(
     (): BolgeHapi[] =>
       ilListesi
@@ -447,6 +449,7 @@ function Kesfet({
     return oneriListesi.filter((y) => !listedeSayilan.has(y.place_id) && !gecen.has(y.place_id) && y.place_id !== secim?.place_id).length;
   }, [filtreli, oneriListesi, gecenler, listedeSayilan, secim?.place_id]);
 
+  const gorunumde = (lat: number, lng: number) => !bolge || (Math.abs(lat - bolge.merkez.lat) <= bolge.latDelta / 2 && Math.abs(lng - bolge.merkez.lng) <= bolge.lngDelta / 2);
   const pinler: HaritaPini[] = [
     // #318: koordinatı boşalmış otel ve mekan haritada pin olmaz.
     // #758 KK4: il listesinde otel ev ikonlu lacivert hap ("Otel").
@@ -459,14 +462,16 @@ function Kesfet({
     // #61 §4: listeye eklenen = kategori renginde dolu daire + beyaz kategori ikonu; altında ad (öncelikli), yakınken ★ puan · yorum.
     // #758 KK4: il listesinde listedeki yer turuncu tikli isimli hap (ad il listesinden, yoksa eldeki hafif veriden).
     ...havuz.filter(konumVar).map((m): HaritaPini => {
-      const v18Ad = ilListesi ? (ilAdlari.get(m.place_id) ?? havuzAdlari.data?.[m.place_id]?.ad) : undefined;
+      // Android başarımı: görünümlü hap yalnız görünür alandakilere; dışarıdakiler PNG pin (ekranda görünmez).
+      const v18Ad = ilListesi && gorunumde(m.lat, m.lng) ? (ilAdlari.get(m.place_id) ?? havuzAdlari.data?.[m.place_id]?.ad) : undefined;
       if (v18Ad) return { id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.metin, tur: 'hap', hapRozet: 'tik', hapMetin: v18Ad };
       return {
       id: `m:${m.place_id}`,
       konum: { lat: m.lat, lng: m.lng },
       renk: renk.metin,
       ...kategoriPini(m.primary_type),
-      ad: havuzAdlari.data?.[m.place_id]?.ad,
+      // #758: il listesinde (görünür alan dışında) ad etiketi yok — ad işaretçisi görünümlüdür.
+      ad: ilListesi ? undefined : havuzAdlari.data?.[m.place_id]?.ad,
       puan: havuzAdlari.data?.[m.place_id]?.puan ?? null,
       yorumSayisi: havuzAdlari.data?.[m.place_id]?.puan_sayisi ?? null,
       tur: 'listede' as const,
@@ -758,6 +763,12 @@ function Kesfet({
   if (ilListesi && !ilCekmecesiAcildi) {
     setIlCekmecesiAcildi(true);
     if (cekmece === 'katli') setCekmece('yari');
+    // #758 KK3: açılışta "Tüm {il}" seçili — harita bir kez ilin bütün yerlerine sığar (kanvas). Ekran yeniden kurulup son
+    // görünümden açılıyorsa (#79 KK1) ya da derin linkle bir yer açılıyorsa kamera bozulmaz.
+    if (!baslangicBolge && !ilkMekan) {
+      const tumYerler = ilListesi.flatMap((y) => (typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : []));
+      if (tumYerler.length > 0) sigdirAt(tumYerler);
+    }
   }
   const [cekmeceCip, setCekmeceCip] = useState<CekmeceCipi>('bolge');
   const [tutulan, setTutulan] = useState<Set<string>>(() => new Set());
@@ -956,6 +967,13 @@ function Kesfet({
       </View>
     ) : null;
 
+  const gunHapiAlani = (
+    <View style={s.gunHapiAlt} pointerEvents="box-none">
+      {gunHapiRenkli}
+      {gunHapiBeyaz}
+    </View>
+  );
+
   return (
     <HaritaEkrani
       baslik={t('kesfet.ekranBasligi')}
@@ -972,7 +990,7 @@ function Kesfet({
           <TextInput
             accessibilityLabel={t('kesfet.ara')}
             // #758 KK2: "{il}'da yer ara ya da link yapıştır".
-            placeholder={ilAdi ? t('kesfet.v18.araYerIl', { il: ilBulunma(ilAdi) }) : t('kesfet.araYer')}
+            placeholder={ilEkli ? t('kesfet.v18.araYerIl', { il: ilEkli }) : t('kesfet.araYer')}
             placeholderTextColor={anaV5.ikincil}
             value={sorgu}
             onChangeText={yaz}
@@ -1090,7 +1108,9 @@ function Kesfet({
           <IlCekmeceSeridi
             hal={cekmece}
             onHal={setCekmece}
-            baslik={t('kesfet.v18.oneCikanlar', { il: ilBulunma(sehirAdi) })}
+            baslik={ilEkli ? t('kesfet.v18.oneCikanlar', { il: ilEkli }) : t('kesfet.v18.oneCikanlarEksiz')}
+            // #758 KK6: çekmece tam açıkken yüzen alan çizilmez; gün bağlamı hapı başlığın üstüne taşınır.
+            ustunde={cekmece === 'tam' && gunBaglami ? gunHapiAlani : null}
             kategoriler={ilKategorileri}
             sekme={ilSekmesi}
             onSekme={setIlSekme}
@@ -1143,12 +1163,7 @@ function Kesfet({
           ),
         ustunde: (
         <View style={s.alt} pointerEvents="box-none">
-          {ilListesi && gunBaglami ? (
-            <View style={s.gunHapiAlt} pointerEvents="box-none">
-              {gunHapiRenkli}
-              {gunHapiBeyaz}
-            </View>
-          ) : null}
+          {ilListesi && gunBaglami ? gunHapiAlani : null}
           {tani ? (
             <View style={s.tani} pointerEvents="none">
               <Text style={s.taniMetin}>
