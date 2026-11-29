@@ -17,6 +17,14 @@ export const ILLER = iller as Il[];
 const IL_ADI = new Map(ILLER.map((i) => [i.plaka, i.ad]));
 export const ilAdi = (plaka: number) => IL_ADI.get(plaka) ?? '';
 
+/**
+ * #602 KK5, #732 KK1: sunucu `everyone`'ı `friends` gibi uygular (profil yalnız birlikte gezilen kişilere açık). Profil, Ayarlar
+ * ve Profil Düzenle aynı iki seçeneği gösterir; eski `everyone` kaydı olduğu gibi kalır, `friends` olarak görünür.
+ */
+export type GorunenGizlilik = 'friends' | 'me';
+export const GIZLILIK_SECENEKLERI: GorunenGizlilik[] = ['friends', 'me'];
+export const gorunenGizlilik = (g: HaritaGizliligi): GorunenGizlilik => (g === 'me' ? 'me' : 'friends');
+
 export type ProfilGezisi = {
   id: string;
   sehir: string;
