@@ -1,0 +1,152 @@
+// #602 Profil v12 takibi: boş istek listesinde "+ Ekle" çipi (KK1), kaydedilemeyen değişiklikte kısa bildirim (KK2), gezi
+// düğmelerinde şehir (KK3), iki gizlilik seçeneği (KK5; eski `everyone` "Birlikte gezdiğim kişiler" görünür), harita etiketi (KK6).
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+
+import { ProfilV12 } from '@/components/profil/ProfilV12';
+import type { ProfilGezisi, ProfilOzeti } from '@/features/profil/profilV12';
+
+jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
+jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: [] }) }));
+jest.mock('@/lib/baglanti', () => ({ useCevrimdisi: () => false }));
+jest.mock('@/components/paylasim/PaylasimCekmecesi', () => ({ PaylasimCekmecesi: () => null }));
+jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: [] }) }));
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ece' } }, hazir: true, hesapli: true }) }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true } }));
+
+// Sunucu: `mockHata` doluysa profil güncellemesi ve istek ekleme düşer (çevrimdışı).
+let mockOzet: ProfilOzeti;
+let mockHata = false;
+jest.mock('@/lib/supabase', () => {
+  const hata = { message: 'Network request failed', code: '' };
+  const zincir = (): Record<string, unknown> => {
+    const z: Record<string, unknown> = {};
+    z.select = () => z;
+    z.eq = () => z;
+    z.update = () => z;
+    z.single = async () => (mockHata ? { data: null, error: hata } : { data: { id: 'ece', map_visibility: 'me' }, error: null });
+    z.insert = async () => ({ error: mockHata ? hata : null });
+    return z;
+  };
+  return { supabase: { from: () => zincir(), rpc: jest.fn(async () => ({ data: mockOzet, error: null })) } };
+});
+
+const gezi = (o: Partial<ProfilGezisi>): ProfilGezisi => ({
+  id: 'g1',
+  sehir: 'Mardin',
+  ad: null,
+  start_date: '2026-09-10',
+  end_date: '2026-09-12',
+  tz: 'Europe/Istanbul',
+  gun_sayisi: 3,
+  durak_sayisi: 8,
+  kisi_sayisi: 2,
+  bitti: true,
+  uyesiyim: false,
+  kisiler: [],
+  ...o,
+});
+
+const ozet = (o: Partial<ProfilOzeti> = {}): ProfilOzeti => ({
+  id: 'ece',
+  ad: 'Ece Özçınar',
+  foto: null,
+  kendi: true,
+  gizlilik: 'friends',
+  harita_acik: true,
+  gidilen: [6, 34],
+  istek: [36],
+  benim_istek: null,
+  yol_arkadasi: 2,
+  rozetler: {},
+  geziler: [],
+  ...o,
+});
+
+let istemci: QueryClient | undefined;
+afterEach(() => {
+  istemci?.clear();
+  mockHata = false;
+  jest.clearAllMocks();
+});
+const ciz = (kisi = 'ece') => {
+  istemci = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+  return render(
+    <QueryClientProvider client={istemci}>
+      <ProfilV12 kisi={kisi} />
+    </QueryClientProvider>,
+  );
+};
+
+describe('#602 Profil v12 küçükleri', () => {
+  it('KK1: istek listesi boşken başlığın altında yalnız "+ Ekle" çipi var; dokununca il seçici açılır', async () => {
+    mockOzet = ozet({ istek: [] });
+    const e = ciz();
+    await waitFor(() => expect(e.getByTestId('istek-ekle-cip')).toBeTruthy());
+    expect(e.getAllByText('+ Ekle')).toHaveLength(1);
+    fireEvent.press(e.getByTestId('istek-ekle-cip'));
+    await waitFor(() => expect(e.getByText('İl ara')).toBeTruthy());
+  });
+
+  it('KK1: liste doluyken çip yok, "+ Ekle" başlıkta', async () => {
+    mockOzet = ozet();
+    const e = ciz();
+    await waitFor(() => expect(e.getByTestId('istek-36')).toBeTruthy());
+    expect(e.queryByTestId('istek-ekle-cip')).toBeNull();
+    expect(e.getAllByText('+ Ekle')).toHaveLength(1);
+  });
+
+  it('KK2: gizlilik kaydedilemezse "Kaydedilemedi. Bağlantını kontrol et." görünür', async () => {
+    mockOzet = ozet();
+    mockHata = true;
+    const e = ciz();
+    fireEvent.press(await e.findByTestId('profil-gizlilik'));
+    fireEvent.press(await e.findByText('Yalnız ben'));
+    await waitFor(() => expect(e.getByText('Kaydedilemedi. Bağlantını kontrol et.')).toBeTruthy());
+  });
+
+  it('KK2: il eklenemezse aynı bildirim görünür', async () => {
+    mockOzet = ozet({ istek: [] });
+    mockHata = true;
+    const e = ciz();
+    fireEvent.press(await e.findByTestId('istek-ekle-cip'));
+    fireEvent.press(await e.findByTestId('il-sec-35'));
+    await waitFor(() => expect(e.getByText('Kaydedilemedi. Bağlantını kontrol et.')).toBeTruthy());
+  });
+
+  it('KK3: gezi düğmelerinin etiketinde şehir geçer', async () => {
+    mockOzet = ozet({ geziler: [gezi({}), gezi({ id: 'g2', sehir: 'Datça', bitti: false, start_date: '2099-01-01', end_date: '2099-01-03' })] });
+    const e = ciz();
+    await waitFor(() => expect(e.getByLabelText('Mardin gezisini paylaş')).toBeTruthy());
+    expect(e.getByLabelText('Datça gezisini aç')).toBeTruthy();
+  });
+
+  it('KK3: arkadaşın gezisinde "Rotayı al" etiketi şehirle', async () => {
+    mockOzet = ozet({ id: 'deniz', ad: 'Deniz', kendi: false, gizlilik: null, geziler: [gezi({ uyesiyim: true })] });
+    const e = ciz('deniz');
+    await waitFor(() => expect(e.getByLabelText('Mardin gezisinin rotasını al')).toBeTruthy());
+  });
+
+  it('KK5: eski `everyone` kaydı "yol arkadaşların" satırıyla ve "Birlikte gezdiğim kişiler ✓" ile görünür; iki seçenek var', async () => {
+    mockOzet = ozet({ gizlilik: 'everyone' });
+    const e = ciz();
+    await waitFor(() => expect(e.getByText('Haritanı yol arkadaşların görüyor · Değiştir')).toBeTruthy());
+    fireEvent.press(e.getByTestId('profil-gizlilik'));
+    await waitFor(() => expect(e.getByText('Birlikte gezdiğim kişiler ✓')).toBeTruthy());
+    expect(e.getByText('Yalnız ben')).toBeTruthy();
+    expect(e.queryByText('Herkes')).toBeNull();
+  });
+
+  it('KK5: `me` satırı', async () => {
+    mockOzet = ozet({ gizlilik: 'me' });
+    const e = ciz();
+    await waitFor(() => expect(e.getByText('Haritanı yalnız sen görüyorsun · Değiştir')).toBeTruthy());
+  });
+
+  it('KK6: harita ekran okuyucu metni', async () => {
+    mockOzet = ozet({ gidilen: [6, 34], istek: [36, 34] });
+    const e = ciz();
+    await waitFor(() => expect(e.getByLabelText('2 ile gitti, 1 ile gitmek istiyor')).toBeTruthy());
+  });
+});

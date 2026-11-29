@@ -15,6 +15,7 @@ import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { Avatar } from '@/components/ui/Avatar';
 import { Buton } from '@/components/ui/Buton';
+import { KisaBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
 import { useArkadaslarim } from '@/features/arkadaslar/sorgular';
 import { useSehirler } from '@/features/icerik/sorgular';
 import { ilkAd } from '@/features/paylasim/baslik';
@@ -63,7 +64,12 @@ const YUZLER: readonly (readonly [string, string])[] = [
   [profilRenk.lacivert, profilRenk.beyaz],
 ];
 
-const GIZLILIKLER: HaritaGizliligi[] = ['friends', 'everyone', 'me'];
+/**
+ * #602 KK5: sunucu `everyone`'ı `friends` gibi uygular (profil yalnız birlikte gezilen kişilere açık), seçicide iki seçenek var.
+ * Eski `everyone` kaydı olduğu gibi kalır, `friends` olarak görünür.
+ */
+const GIZLILIKLER: ('friends' | 'me')[] = ['friends', 'me'];
+export const gorunenGizlilik = (g: HaritaGizliligi): 'friends' | 'me' => (g === 'me' ? 'me' : 'friends');
 /** Kanvas: 2 satır ve "Tümü" (kendi profilinde Seyahatlerim'e gider, arkadaşta hepsini açar). */
 const ILK_GEZI = 2;
 
@@ -155,6 +161,9 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
   const [secimAcik, setSecimAcik] = useState(false);
   const [tumu, setTumu] = useState(false);
   const [paylasilan, setPaylasilan] = useState<ProfilGezisi | null>(null);
+  // #602 KK2: gizlilik ya da il değişikliği kaydedilemezse (iyimser değer geri alınır) kullanıcı bunu görsün.
+  const bildirim = useKisaBildirim();
+  const kaydedilemedi = () => bildirim.goster(t('profilV12.kaydedilemedi'));
   // #614 madde 11: misafire uygulama içi davet gidemez; profil sahibi misafirse "… ile gezi planla" yok. Bilgi ortak seyahat
   // listesinden (`arkadaslarim`, "Kimlerle?" ile aynı süzgeç; çoğunlukla önbellekte). Liste gelene kadar düğme yok (misafirde
   // görünüp kaybolmasın); liste okunamazsa düğme kalır.
@@ -171,7 +180,7 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
 
   const geziOlustur = (giris: GeziGirisi) => router.push({ pathname: '/(tabs)/yeni', params: geziOlusturParametreleri(sehirler.data, giris) });
   // Profil özeti önbelleğini `useProfilGuncelle` geçersiz kılar (Ayarlar'dan değişince de).
-  const gizlilikSec = (g: HaritaGizliligi) => profilGuncelle.mutate({ map_visibility: g });
+  const gizlilikSec = (g: HaritaGizliligi) => profilGuncelle.mutate({ map_visibility: g }, { onError: kaydedilemedi });
   const altBosluk = !planlaGorunur ? kendiAltBosluk(kenar.bottom) : 52 + 12 + Math.max(30, kenar.bottom) + 16;
 
   return (
@@ -229,7 +238,7 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
         {o.kendi && o.gizlilik ? (
           <Pressable accessibilityRole="button" onPress={() => setGizlilikAcik(true)} hitSlop={{ top: 8, bottom: 12 }} style={s.gizlilik} testID="profil-gizlilik">
             <Text style={s.gizlilikMetin}>
-              {t(`profilV12.gizlilik.${o.gizlilik}`)} · <Text style={s.gizlilikDegistir}>{t('profilV12.gizlilik.degistir')}</Text>
+              {t(`profilV12.gizlilik.${gorunenGizlilik(o.gizlilik)}`)} · <Text style={s.gizlilikDegistir}>{t('profilV12.gizlilik.degistir')}</Text>
             </Text>
           </Pressable>
         ) : null}
@@ -239,7 +248,8 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
           <>
             <Bolum
               baslik={t(o.kendi ? 'profilV12.istek.baslikKendi' : 'profilV12.istek.baslik')}
-              sag={o.kendi ? t('profilV12.istek.ekle') : undefined}
+              // #602 KK1: liste boşken "+ Ekle" başlığın altında çip olarak durur (başlıkta ikinci kez yazılmaz).
+              sag={o.kendi && istekler.length > 0 ? t('profilV12.istek.ekle') : undefined}
               sagEtiket={t('profilV12.istek.ekleEtiket')}
               onSag={() => setSecimAcik(true)}
             />
@@ -261,6 +271,17 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
                   {ortak ? <Text style={s.ikiniz}>{t('profilV12.istek.ikinizDe')}</Text> : null}
                 </Pressable>
               ))}
+              {o.kendi && istekler.length === 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('profilV12.istek.ekleEtiket')}
+                  onPress={() => setSecimAcik(true)}
+                  hitSlop={{ top: 3, bottom: 3 }}
+                  style={({ pressed }) => [s.cip, s.cipBos, pressed && { opacity: 0.8 }]}
+                  testID="istek-ekle-cip">
+                  <Text style={[s.cipMetin, { color: profilRenk.lacivert }]}>{t('profilV12.istek.ekle')}</Text>
+                </Pressable>
+              ) : null}
             </ScrollView>
           </>
         ) : null}
@@ -334,10 +355,13 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
           <SecimMenusu
             acik={gizlilikAcik}
             baslik={t('profil.gizlilikSec')}
-            secenekler={GIZLILIKLER.map((g) => ({ etiket: `${t(`profilKur.gizlilik.${g}`)}${o.gizlilik === g ? ' ✓' : ''}`, onPress: () => gizlilikSec(g) }))}
+            secenekler={GIZLILIKLER.map((g) => ({
+              etiket: `${t(`profilV12.gizlilikSecenek.${g}`)}${o.gizlilik && gorunenGizlilik(o.gizlilik) === g ? ` ${t('profilV12.secili')}` : ''}`,
+              onPress: () => gizlilikSec(g),
+            }))}
             onKapat={() => setGizlilikAcik(false)}
           />
-          <IlSecici acik={secimAcik} onKapat={() => setSecimAcik(false)} secili={o.istek} onDegistir={(plaka, ekle) => istekDegistir.mutate({ plaka, ekle })} />
+          <IlSecici acik={secimAcik} onKapat={() => setSecimAcik(false)} secili={o.istek} onDegistir={(plaka, ekle) => istekDegistir.mutate({ plaka, ekle }, { onError: kaydedilemedi })} />
           {paylasilan ? (
             <PaylasimCekmecesi
               acik
@@ -358,6 +382,7 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
           ) : null}
         </>
       ) : null}
+      <KisaBildirim metin={bildirim.metin} alt={planlaGorunur ? 52 + Math.max(30, kenar.bottom) + 12 : Math.max(24, kenar.bottom + 8)} />
     </View>
   );
 }
@@ -381,12 +406,13 @@ function GeziSatiri({ g, kendi, onAc, onPaylas, onRotayiAl }: { g: ProfilGezisi;
   const baslik = t('profilV12.geziler.satir', { sehir: g.sehir, n: g.gun_sayisi });
   // Kendi gezin: yaklaşan/süren "Aç", geçmiş "Paylaş". Arkadaşın gezisi: "Rotayı al" yalnız izleyen de o gezideyse (planını
   // okuyabildiği gezi; başkasının gezisini kopyalamak tasarım bekliyor).
-  const eylem: { metin: string; onPress: () => void } | null = kendi
+  // #602 KK3: düğme etiketinde gezinin şehri de geçer ("Mardin gezisini aç").
+  const eylem: { metin: string; etiket: string; onPress: () => void } | null = kendi
     ? g.bitti
-      ? { metin: t('profilV12.geziler.paylas'), onPress: onPaylas }
-      : { metin: t('profilV12.geziler.ac'), onPress: onAc }
+      ? { metin: t('profilV12.geziler.paylas'), etiket: t('profilV12.geziler.paylasEtiket', { sehir: g.sehir }), onPress: onPaylas }
+      : { metin: t('profilV12.geziler.ac'), etiket: t('profilV12.geziler.acEtiket', { sehir: g.sehir }), onPress: onAc }
     : g.uyesiyim
-      ? { metin: t('profilV12.geziler.rotayiAl'), onPress: onRotayiAl }
+      ? { metin: t('profilV12.geziler.rotayiAl'), etiket: t('profilV12.geziler.rotayiAlEtiket', { sehir: g.sehir }), onPress: onRotayiAl }
       : null;
   const icerik: ReactNode = (
     <>
@@ -422,7 +448,7 @@ function GeziSatiri({ g, kendi, onAc, onPaylas, onRotayiAl }: { g: ProfilGezisi;
         </View>
       )}
       {eylem ? (
-        <Pressable accessibilityRole="button" onPress={eylem.onPress} hitSlop={{ left: 12, right: 12 }} style={s.dokunmaSatir}>
+        <Pressable accessibilityRole="button" accessibilityLabel={eylem.etiket} onPress={eylem.onPress} hitSlop={{ left: 12, right: 12 }} style={s.dokunmaSatir}>
           <Text style={s.geziEylem}>{eylem.metin}</Text>
         </Pressable>
       ) : null}

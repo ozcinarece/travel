@@ -188,7 +188,7 @@
     "ilSayisi": "{n} il",
     "yolArkadasi": "{n} yol arkadaşı",
     "haritaSayi": "/ 81 il",
-    "haritaEtiket": "Türkiye haritası: {gidilen} il gidildi, {istek} il gitmek isteniyor",
+    "haritaEtiket": "{gidilen} ile gitti, {istek} ile gitmek istiyor",
     "lejant": {
       "gittigi": "Gittiği",
       "istedigi": "Gitmek istediği",
@@ -196,8 +196,7 @@
       "istedigin": "Gitmek istediğin"
     },
     "gizlilik": {
-      "friends": "Haritanı arkadaşların görüyor",
-      "everyone": "Haritanı birlikte gezdiğin kişiler görüyor",
+      "friends": "Haritanı yol arkadaşların görüyor",
       "me": "Haritanı yalnız sen görüyorsun",
       "degistir": "Değiştir"
     },
@@ -234,7 +233,10 @@
       "bugun": "Bugün · {n}. gün",
       "ac": "Aç",
       "paylas": "Paylaş",
-      "rotayiAl": "Rotayı al"
+      "rotayiAl": "Rotayı al",
+      "acEtiket": "{sehir} gezisini aç",
+      "paylasEtiket": "{sehir} gezisini paylaş",
+      "rotayiAlEtiket": "{sehir} gezisinin rotasını al"
     },
     "planla": "{ad} ile gezi planla",
     "ilSecici": {
@@ -245,7 +247,12 @@
     "hata": "Profil yüklenemedi.",
     "tekrarDene": "Tekrar dene",
     "yok": "Bu profili göremiyorsun.",
-    "lisanslar": "Lisanslar"
+    "gizlilikSecenek": {
+      "friends": "Birlikte gezdiğim kişiler",
+      "me": "Yalnız ben"
+    },
+    "secili": "✓",
+    "kaydedilemedi": "Kaydedilemedi. Bağlantını kontrol et."
   },
   "lisanslar": {
     "baslik": "Lisanslar",
