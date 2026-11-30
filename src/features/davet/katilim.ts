@@ -20,6 +20,8 @@ export function davetAdimi(g: { ozet: DavetOzeti | null | undefined; ozetBekliyo
 
 const ON = 'aeıioöuü';
 const INCE = 'eiöü';
+/** Dört yönlü uyum: son ünlü → ek ünlüsü (a/ı → ı, e/i → i, o/u → u, ö/ü → ü). */
+const DORTLU: Record<string, string> = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' };
 
 /**
  * "{Ad}'e / 'a / 'ne / 'na / 'ye / 'ya": ünlü uyumu + kaynaştırma. Son ünlü ince → e, kalın → a. Ünlüyle bitiyorsa
@@ -83,6 +85,26 @@ export function bulunmaEki(ad: string): string {
 export function ayrilmaEki(ad: string): string {
   const b = bulunmaEki(ad);
   return b ? `${b}n` : '';
+}
+
+/**
+ * #230 KK1: "{Ad}'ın / 'in / 'un / 'ün" (tamlayan): dört yönlü ünlü uyumu; ünlüyle bitenlerde kaynaştırma n ("Ayşe'nin",
+ * "Mert'in", "Burak'ın", "Umut'un", "Göktürk'ün", "Ali'nin"). Son ünlü yoksa "'in".
+ */
+export function tamlayanEki(ad: string): string {
+  const temiz = ad.trim();
+  if (!temiz) return '';
+  const kucuk = temiz.toLocaleLowerCase('tr');
+  let sonUnlu = '';
+  for (let i = kucuk.length - 1; i >= 0; i--) {
+    if (ON.includes(kucuk[i])) {
+      sonUnlu = kucuk[i];
+      break;
+    }
+  }
+  const unlu = DORTLU[sonUnlu] ?? 'i';
+  const kaynastirma = ON.includes(kucuk[kucuk.length - 1]) ? 'n' : '';
+  return `${temiz}'${kaynastirma}${unlu}n`;
 }
 
 /** "{Davet eden} seni {Seyahat}'e ekledi" gibi başlıklar için seyahat adı (ad yoksa şehir). */

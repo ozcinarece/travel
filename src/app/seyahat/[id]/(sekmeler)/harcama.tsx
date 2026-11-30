@@ -113,7 +113,7 @@ function Harcamalar({ seyahat, uyeler, harcamalar, odesmeler, mekanlar }: { seya
           {t('harcama.baslik')}
         </Text>
 
-        {hatirlatmaVakti(seyahat, an) ? <HatirlatmaSatiri ozet={ozet} k={k} ibanlar={ibanlar.data} onBakiyeler={bakiyeler} /> : null}
+        {hatirlatmaVakti(seyahat, an) ? <HatirlatmaSatiri ozet={ozet} k={k} ibanlar={ibanlar.data} onBakiyeler={bakiyeler} seyahatId={seyahat.id} /> : null}
 
         {/* KK1: Gece özet kartı */}
         <View style={s.gece}>

@@ -22,9 +22,11 @@ jest.mock('@/lib/baglanti', () => ({ ...jest.requireActual<object>('@/lib/baglan
 jest.mock('react-native-maps', () => ({ __esModule: true, default: () => null, Marker: () => null, Polyline: () => null, Circle: () => null, PROVIDER_GOOGLE: 'google' }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
 jest.mock('@/features/konum/useKonum', () => ({ useKonum: () => ({ konum: null, izin: 'yok' }), yakinDurakId: () => null }));
+// #230 KK2: Bakiyeler'den gelen hazır metin (`taslak`).
+let mockParametreler: Record<string, string> = {};
 jest.mock('expo-router', () => ({
-  router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
-  useLocalSearchParams: () => ({}),
+  router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false, setParams: jest.fn() },
+  useLocalSearchParams: () => mockParametreler,
   useGlobalSearchParams: () => ({}),
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
@@ -563,6 +565,31 @@ describe('#293 çevrimdışı: sohbet ekranı ve oylama adları', () => {
     expect(mockKayit.invoke).toEqual([]);
   });
 
+});
+
+describe('#230 KK2: Sohbette iste', () => {
+  afterEach(() => {
+    mockParametreler = {};
+  });
+  it('hazır metin yazı alanına gelir, gönderilmez; parametre silinir', async () => {
+    mockParametreler = { id: 't1', taslak: "Mert, sana 160 ₺ göndereceğim. IBAN'ını atar mısın?" };
+    const { getByText, getByLabelText, qc } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('Cumartesi akşam için oylama açtım:'));
+    await sakinles(qc);
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe("Mert, sana 160 ₺ göndereceğim. IBAN'ını atar mısın?");
+    expect(mockKayit.yaz.some((y) => y.tablo === 'mesajlar')).toBe(false);
+    const { router } = jest.requireMock<{ router: { setParams: jest.Mock } }>('expo-router');
+    expect(router.setParams).toHaveBeenCalledWith({ taslak: undefined });
+  });
+  it('yarım yazılmış metin ezilmez', async () => {
+    const { getByText, getByLabelText, qc, rerender } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('Cumartesi akşam için oylama açtım:'));
+    await sakinles(qc);
+    fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'Selam');
+    mockParametreler = { id: 't1', taslak: 'Hazır metin' };
+    rerender(<SohbetSekmesi />);
+    await waitFor(() => expect(getByLabelText('Mesaj yaz…').props.value).toBe('Selam'));
+  });
 });
 
 describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {

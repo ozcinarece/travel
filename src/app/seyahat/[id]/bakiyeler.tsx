@@ -1,12 +1,14 @@
 // #183 KK6 (kanvas 25c): Bakiyeler — kişi başına net durum kartları; "Kim kime" sadeleştirilmiş (en az transfer); alan kişi
 // "Ödendi işaretle", veren kişi "Ödedim" → ödeşme kaydı; "Ödeşmeler" geçmişi (iki taraf geri alabilir). KK7: borçluya alacaklının
-// IBAN'ı yazılır (yalnız ona borçlu olan görür); IBAN profil ayarlarından eklenir. Hatırlatma uygulama içi: "Gezi bitince
+// IBAN'ı yazılır (yalnız ona borçlu olan görür); IBAN profil ayarlarından eklenir. #230 (kanvas 25e): IBAN gri kutuda "Paylaş" ile;
+// alacaklı IBAN eklemediyse "Sohbette iste". Hatırlatma uygulama içi: "Gezi bitince
 // Bakiyeler burada seni bekler" (gerçek bildirim push işiyle ayrı).
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IbanKutusu } from '@/components/harcama/IbanKutusu';
 import { GeriHapi } from '@/components/harita/HaritaEkrani';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
@@ -116,25 +118,24 @@ export default function BakiyelerEkrani() {
               const veren = x.kimden === benId;
               const iban = veren ? ibanlar.data?.get(x.kime) : undefined;
               return (
-                <View key={`${x.kimden}>${x.kime}`} style={s.satir}>
-                  <Avatar ad={k.ad(veren ? x.kime : x.kimden)} url={k.foto(veren ? x.kime : x.kimden)} boyut={36} arkaPlan={k.renk(veren ? x.kime : x.kimden)} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.satirMetin} numberOfLines={1}>
-                      <Text style={s.kalin}>{kisiKisa(x.kimden, benId, k, 'yalin')}</Text> → <Text style={s.kalin}>{kisiKisa(x.kime, benId, k, 'yonelme')}</Text>
-                    </Text>
-                    <Text style={s.satirAlt}>{paraMetni(x.tutar)}</Text>
-                    {iban ? (
-                      <Text style={s.iban} selectable>
-                        {ibanBicimle(iban)}
+                <View key={`${x.kimden}>${x.kime}`} style={s.transfer}>
+                  <View style={s.transferUst}>
+                    <Avatar ad={k.ad(veren ? x.kime : x.kimden)} url={k.foto(veren ? x.kime : x.kimden)} boyut={36} arkaPlan={k.renk(veren ? x.kime : x.kimden)} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={s.satirMetin} numberOfLines={1}>
+                        <Text style={s.kalin}>{kisiKisa(x.kimden, benId, k, 'yalin')}</Text> → <Text style={s.kalin}>{kisiKisa(x.kime, benId, k, 'yonelme')}</Text>
                       </Text>
+                      <Text style={s.satirAlt}>{paraMetni(x.tutar)}</Text>
+                    </View>
+                    {alan || veren ? (
+                      <Pressable accessibilityRole="button" disabled={odesmeEkle.isPending} onPress={() => odendi(x)} hitSlop={ODEME_PAYI} style={({ pressed }) => [s.buz, pressed && { opacity: 0.8 }]}>
+                        <Ikon ad="tik" boyut={14} renk={renk.ana} kalinlik={2.6} />
+                        <Text style={s.buzMetin}>{alan ? t('harcama.bakiye.odendiIsaretle') : t('harcama.bakiye.odedim')}</Text>
+                      </Pressable>
                     ) : null}
                   </View>
-                  {alan || veren ? (
-                    <Pressable accessibilityRole="button" disabled={odesmeEkle.isPending} onPress={() => odendi(x)} hitSlop={ODEME_PAYI} style={({ pressed }) => [s.buz, pressed && { opacity: 0.8 }]}>
-                      <Ikon ad="tik" boyut={14} renk={renk.ana} kalinlik={2.6} />
-                      <Text style={s.buzMetin}>{alan ? t('harcama.bakiye.odendiIsaretle') : t('harcama.bakiye.odedim')}</Text>
-                    </Pressable>
-                  ) : null}
+                  {/* #230: borçluya, IBAN sorgusu yanıt verince (yüklenirken "eklemedi" yanlış görünmesin). */}
+                  {veren && ibanlar.data ? <IbanKutusu ad={k.ad(x.kime)} iban={iban} tutar={x.tutar} seyahatId={id} /> : null}
                 </View>
               );
             })
@@ -205,7 +206,8 @@ const s = StyleSheet.create({
   satirMetin: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 18, color: renk.metin },
   satirAlt: { fontFamily: yazi.normal, fontSize: 12, color: renk.ikincil },
   kalin: { fontFamily: yazi.ekstra },
-  iban: { fontFamily: yazi.kalin, fontSize: 12, color: renk.metin, marginTop: 2 },
+  transfer: { gap: 10, padding: 12, borderRadius: 16, backgroundColor: renk.zemin },
+  transferUst: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   buz: { height: 34, paddingHorizontal: 12, borderRadius: 12, backgroundColor: renk.yuzey, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   buzMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },
   geriAl: { fontFamily: yazi.ekstra, fontSize: 12, color: renk.ana },

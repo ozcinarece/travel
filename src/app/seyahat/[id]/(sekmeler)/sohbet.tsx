@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Foto } from '@/components/ui/Foto';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -135,6 +135,17 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   const mekanEkle = useMekanEkle(seyahat.id);
 
   const [metin, setMetin] = useState('');
+  // #230 KK2: Bakiyeler'deki "Sohbette iste" hazır metni yazı alanına koyar; gönderilmez. Yarım yazılmış metin ezilmez.
+  // Parametre bir kez okunup silinir (aynı metin sonra yine gelebilsin).
+  const { taslak } = useLocalSearchParams<{ taslak?: string }>();
+  const [okunanTaslak, setOkunanTaslak] = useState<string | undefined>(undefined);
+  if (taslak !== okunanTaslak) {
+    setOkunanTaslak(taslak);
+    if (taslak) setMetin((m) => (m.trim() ? m : taslak));
+  }
+  useEffect(() => {
+    if (taslak) router.setParams({ taslak: undefined });
+  }, [taslak]);
   const [acik, setAcik] = useState<Acik>(null);
   const [menuMesaj, setMenuMesaj] = useState<Mesaj | null>(null);
   const [fotoYukleniyor, setFotoYukleniyor] = useState(false);

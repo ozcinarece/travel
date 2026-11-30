@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { DavetOzeti } from '@/lib/tipler';
 
-import { bulunmaEki, davetAdimi, yonelmeEki } from '../katilim';
+import { bulunmaEki, davetAdimi, tamlayanEki, yonelmeEki } from '../katilim';
 
 const ozet: DavetOzeti = { trip_id: 't', name: 'İzmir Gezisi', city_label: 'İzmir', start_date: null, end_date: null, member_count: 1, place_count: 3, day_count: 2, inviter_name: 'Ece', uye: false, gunler: [] };
 
@@ -66,5 +66,19 @@ describe('#181 bulunmaEki', () => {
     expect(bulunmaEki('Ankara')).toBe("Ankara'da");
     expect(bulunmaEki('Kapadokya')).toBe("Kapadokya'da");
     expect(bulunmaEki('Kaş')).toBe("Kaş'ta");
+  });
+});
+
+describe('#230 tamlayanEki', () => {
+  it('dört yönlü uyum ve kaynaştırma', () => {
+    expect(tamlayanEki('Ayşe')).toBe("Ayşe'nin");
+    expect(tamlayanEki('Mert')).toBe("Mert'in");
+    expect(tamlayanEki('Burak')).toBe("Burak'ın");
+    expect(tamlayanEki('Umut')).toBe("Umut'un");
+    expect(tamlayanEki('Göktürk')).toBe("Göktürk'ün");
+    expect(tamlayanEki('Ali')).toBe("Ali'nin");
+    expect(tamlayanEki('Defne')).toBe("Defne'nin");
+    expect(tamlayanEki('Mustafa')).toBe("Mustafa'nın");
+    expect(tamlayanEki(' ')).toBe('');
   });
 });
