@@ -144,7 +144,8 @@ test('KK2 worker: WhatsApp ve iMessage botuna gezinin başlığı ve açıklamas
       assert.equal((html.match(/og:title/g) || []).length, 1);
       assert.doesNotMatch(html, /hazır gezi"/, 'genel blok değişti');
       assert.doesNotMatch(html, /google/i);
-      assert.equal(c.headers.get('cache-control'), 'private, no-store');
+      // #816 KK3: yayındaki hazır gezi kısa süre paylaşılan önbelleğe girer; User-Agent'a göre ayrılır.
+      assert.equal(c.headers.get('cache-control'), 'public, max-age=60');
       assert.match(c.headers.get('vary') || '', /User-Agent/);
       assert.deepEqual(assets.istekler, ['/r/h/_slug']);
       assert.equal(cagrilar.length, 1);
@@ -165,7 +166,8 @@ test('KK2: insan ziyaretçide Supabase isteği yok; kopya sayfa sabit etiketlerl
         assert.equal(meta(html, 'og:title'), "Tripmate'te hazır gezi", yol);
         assert.doesNotMatch(html, /og:image/, yol);
         assert.match(c.headers.get('vary') || '', /User-Agent/);
-        assert.notEqual(c.headers.get('cache-control'), 'private, no-store');
+        // #816 KK3: insan ziyaretçi cevabı değişmez (statik kopyanın başlıkları; taklitte Cache-Control yok).
+        assert.equal(c.headers.get('cache-control'), null, yol);
       }
     }
     // Bot da olsa biçim dışı slug ve kopya sayfanın kendisi: RPC yok.
@@ -198,7 +200,8 @@ test('KK1 · KK4: yayında olmayan/bilinmeyen gezi (RPC null), Supabase hatası 
       const html = await c.text();
       assert.equal(meta(html, 'og:title'), "Tripmate'te hazır gezi");
       assert.doesNotMatch(html, /og:image|Eskişehir/);
-      assert.notEqual(c.headers.get('cache-control'), 'private, no-store');
+      // #816 KK3: sabit etiketli cevap statik kopyanın başlıklarıyla; kısa önbellek yalnız gezinin özetinde.
+      assert.equal(c.headers.get('cache-control'), null);
     });
   }
 });

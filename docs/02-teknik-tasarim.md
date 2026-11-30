@@ -145,6 +145,7 @@ Google'ın tip sayfasına bu ortamdan erişemedim. Tip adları Sprint 2 başınd
 - **Sonradan hesap açma.** Anonim kullanıcıya Apple ya da Google kimliği bağlanır (`linkIdentity`). `user_id` değişmediği için aynı cihazda birleştirme gerekmez. Farklı cihazda birleştirme v2'ye kalır.
 - **Universal link / App Link.** `apple-app-site-association` ve `assetlinks.json` aynı alan adından servis edilir. Uygulama yüklüyse `/r/{token}` doğrudan uygulamayı açar (KK5).
 - **Token.** 8 karakter base62 (~47 bit). `join_trip` IP başına hız sınırlıdır. İptal etmek token'ı yeniler. İsteğe bağlı olarak anonim oturum açarken Cloudflare Turnstile kullanılabilir.
+- **`/r/*` hız sınırı önerisi (#816 KK4).** Önizleme botlarına giden `/r/g` ve `/r/h` cevapları (`scripts/web-paylasim-og.mjs`) her istekte anon bir Supabase RPC'si çağırır. Öneri: Cloudflare'de alan adının Security → WAF → Rate limiting rules bölümünde `/r/*` yoluna IP başına tek kural (örnek: 10 saniyede 30 istek aşılırsa 10 saniye engelle). Ücretsiz planda bir kural açılabiliyor; bu öneri ona sığar. Ücretli plan ya da ek ürün açılmaz; gerekirse `ece-karari`. `/r/h` bot cevabı ayrıca `public, max-age=60` ile kısa süre önbelleğe girer (KK3).
 
 ## 5. Veri modeli ve hesaplama kuralları (PRD v0.2 §5, §8 ile uyumlu)
 

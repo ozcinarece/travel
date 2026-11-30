@@ -255,8 +255,9 @@ export async function onizlemeAl(govde, P) {
  * Önizleme sayfası isteği (`/r/g/{…}`, `/r/h/{…}`). Pages, worker'ın karşıladığı isteklerde `_redirects`'e güvenilmez:
  * kopya sayfa (`kopya`: `/r/g/_token`, `/r/h/_slug`) burada istenir (davet sayfasıyla aynı). İnsan ziyaretçi, tanınmayan
  * bot ve biçim dışı kimlik (`kimlik` null) kopyayı olduğu gibi alır; Supabase'e istek yalnız `uret()` içinde, yalnız botta.
+ * `onbellek`: linke özel bot cevabının `Cache-Control`'ü (varsayılan `private, no-store`; #816 KK3: `/r/h` kısa süre paylaşılır).
  */
-export async function botCevabi(istek, env, url, kopya, kimlik, sabit, uret) {
+export async function botCevabi(istek, env, url, kopya, kimlik, sabit, uret, onbellek = 'private, no-store') {
   if (istek.method !== 'GET' && istek.method !== 'HEAD') return env.ASSETS.fetch(istek);
   const sayfa = await env.ASSETS.fetch(new Request(new URL(kopya, url), { method: 'GET', headers: { accept: istek.headers.get('accept') || 'text/html' } }));
   if (sayfa.status !== 200 || !(sayfa.headers.get('content-type') || '').includes('text/html')) return env.ASSETS.fetch(istek);
@@ -278,8 +279,9 @@ export async function botCevabi(istek, env, url, kopya, kimlik, sabit, uret) {
       const etiket = await uret();
       if (etiket) {
         govde = html.replace(sabit, () => etiket);
-        // Linke özel içerik paylaşılan önbelleğe girmez (link sonradan kapanabilir, gezi yayından kalkabilir).
-        basliklar.set('cache-control', 'private, no-store');
+        // `/r/g`: linke özel içerik paylaşılan önbelleğe girmez (link sonradan kapanabilir). `/r/h` (#816 KK3): yayındaki
+        // hazır gezi herkese açık; `public, max-age=60` ile yayından kalkan gezi en çok 1 dakika görünür.
+        basliklar.set('cache-control', onbellek);
       }
     }
   } catch (e) {
@@ -303,7 +305,7 @@ export function hazirCevabi(istek, env, url, H) {
   return botCevabi(istek, env, url, '/r/h/_slug', slug, H.sabit, async () => {
     const ozet = await onizlemeAl({ p_slug: slug }, H);
     return ozet ? hazirEtiketleri(ozet, slug, url.origin, H) : null;
-  });
+  }, 'public, max-age=60');
 }
 
 /** Worker'a eklenen kaynak (fonksiyonlar). `PAYLASIM` ve `HAZIR` sabitleri web-davet-og.mjs `workerKodu`'nda yazılır. */
