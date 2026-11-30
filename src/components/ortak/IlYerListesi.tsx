@@ -3,13 +3,14 @@
 // ★ yok), sıra her zaman `sira`, seçili sekmeye göre süzülür. En altta kapalı "Yakındaki diğer yerler": dokununca o sekmenin
 // Google yakın araması çalışır (kapalıyken 0 istek), satırlarda ★ puan kalır; alınamazsa hata metni ve "Tekrar dene".
 // Sekme satırı ve süzme durumu ekranın elinde (sekme satırı listenin dışında, sabit; harita da aynı sekmeyle süzülür).
-import { useMemo, useState, type ReactElement } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { ActivityIndicator, FlatList, type ViewToken, Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Buton } from '@/components/ui/Buton';
+import { YerEkleSatiri } from '@/components/kesfet/YerEkleSatiri';
 import { YerSatiri } from '@/components/ortak/YerSatiri';
-import { googleAltSatiri, ilYeriAltSatiri, ilYeriMekani, sekmeyeGore, useIlFotolari, YAKIN_CIP, yakindakiDigerleri, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
+import { googleAltSatiri, kategoriAdi, ilYeriAltSatiri, ilYeriMekani, sekmeyeGore, useIlFotolari, YAKIN_CIP, yakindakiDigerleri, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
 import { googleMekani, useGoogleListesi, type OnerilenMekan } from '@/features/sihirbaz/onerilenler';
 import { t } from '@/i18n';
 import { anaV5, minDokunma, renk, yazi } from '@/theme';
@@ -43,13 +44,45 @@ type Props = {
   stil?: StyleProp<ViewStyle>;
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   cekmece?: boolean;
+  /**
+   * #758 KK6 (Yer ekle v18): satır "N · ad" + "kategori · otele X km" + Ekle / Eklendi (`YerEkleSatiri`); fotoğraf yalnız
+   * ekranda görünen (görülmüş) satırlar için. `uzaklik`: kuş uçuşu parça (ör. "otele 13 km"), yoksa null.
+   */
+  v18?: { uzaklik: (y: IlYeri) => string | null };
+  /** #758 KK7: pine dokununca liste o satıra kayar (her yeni `sayac` bir kaydırma). */
+  kaydir?: { placeId: string; sayac: number } | null;
 };
 
-export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, bekleyen, guneEklenir, mesgulId, onDegistir, onAc, ust, stil, onScroll, cekmece }: Props) {
+/** #758 KK7: kaydırma hedefi bulunamazsa (satır henüz ölçülmedi) tahmini satır yüksekliği (56 foto + 2 × 10 + 1 çizgi). */
+const TAHMINI_SATIR = 77;
+
+export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, bekleyen, guneEklenir, mesgulId, onDegistir, onAc, ust, stil, onScroll, cekmece, v18, kaydir }: Props) {
   const [yakinAcik, setYakinAcik] = useState(false);
   const [fotoSiniri, setFotoSiniri] = useState(FOTO_PARCASI);
   const gorunen = useMemo(() => sekmeyeGore(yerler, sekme), [yerler, sekme]);
-  const fotoIdleri = useMemo(() => gorunen.slice(0, fotoSiniri).flatMap((y) => (y.place_id ? [y.place_id] : [])), [gorunen, fotoSiniri]);
+  // #758 KK6: v18'de fotoğraf yalnız ekranda görünmüş satırlar için (birikir; aynı kimlik ortak önbellekte bir kez).
+  const [gorulen, setGorulen] = useState<ReadonlySet<string>>(() => new Set());
+  // FlatList bu işlevin değişmemesini ister (boş bağımlılık).
+  const gorunurlukDegisti = useCallback(({ viewableItems }: { viewableItems: ViewToken<IlYeri>[] }) => {
+    const yeni = viewableItems.flatMap((v) => (v.item?.place_id ? [v.item.place_id] : []));
+    setGorulen((o) => (yeni.every((id) => o.has(id)) ? o : new Set([...o, ...yeni])));
+  }, []);
+  const fotoIdleri = useMemo(
+    () => (v18 ? gorunen.flatMap((y) => (y.place_id && gorulen.has(y.place_id) ? [y.place_id] : [])) : gorunen.slice(0, fotoSiniri).flatMap((y) => (y.place_id ? [y.place_id] : []))),
+    [v18, gorunen, gorulen, fotoSiniri],
+  );
+  // #758 KK7: pine dokunulunca o satıra kayar (satır bu sekmede yoksa kaymaz).
+  const liste = useRef<FlatList<IlYeri>>(null);
+  const kaydirSayac = kaydir?.sayac;
+  useEffect(() => {
+    if (!kaydir) return;
+    const i = gorunen.findIndex((y) => y.place_id === kaydir.placeId);
+    if (i >= 0) liste.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kaydirSayac]);
+  const kaydirilamadi = useCallback((e: { index: number }) => {
+    liste.current?.scrollToOffset({ offset: e.index * TAHMINI_SATIR, animated: true });
+  }, []);
   const fotolar = useIlFotolari(fotoIdleri);
   const ilIdleri = useMemo(() => new Set(yerler.flatMap((y) => (y.place_id ? [y.place_id] : []))), [yerler]);
 
@@ -106,7 +139,10 @@ export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, bekleyen
 
   return (
     <FlatList
+      ref={liste}
       data={gorunen}
+      onViewableItemsChanged={v18 ? gorunurlukDegisti : undefined}
+      onScrollToIndexFailed={kaydirilamadi}
       keyExtractor={(y) => y.id}
       style={stil}
       onScroll={onScroll}
@@ -122,6 +158,19 @@ export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, bekleyen
       onEndReached={() => setFotoSiniri((n) => (n < gorunen.length ? n + FOTO_PARCASI : n))}
       renderItem={({ item, index }) => {
         const m = ilYeriMekani(item, item.place_id ? fotolar.data?.[item.place_id] : null);
+        if (v18)
+          return (
+            <YerEkleSatiri
+              no={index + 1}
+              ad={item.ad}
+              alt={[kategoriAdi(item.kategori), v18.uzaklik(item)].filter(Boolean).join(' · ')}
+              foto={m?.foto_uri}
+              // #758 KK6: kanvasta son satırın altında da çizgi var.
+              ayrac
+              ekle={m ? { listede: listede(m.place_id), bekliyor: bekleyen?.(m.place_id), mesgul: mesgulId === m.place_id, onPress: () => onDegistir(m) } : undefined}
+              onPress={m ? () => onAc(m) : undefined}
+            />
+          );
         return (
           <YerSatiri
             ad={item.ad}

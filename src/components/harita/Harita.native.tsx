@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PixelRatio, StyleSheet, View, useWindowDimensions } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
-import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, pinCapasi, pinZ, seciliKareMi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, pinCapasi, pinZ, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { ACIK_HARITA_STILI } from './haritaStili';
 
 import { izBirak } from '@/lib/hataRaporu';
@@ -397,8 +397,10 @@ function OzelIsaretci({
   };
   const durt = yuklenenPng !== null && yuklenenPng === beklenenPng;
   // #95: hapın çapası glif yuvasının merkezi — bacağın orta noktası oraya düşer, glif PNG işaretçisi aynı noktada.
+  // #758: v18 hap ucu konumda; nokta ve küme merkezde.
   const capa =
-    p.tur === 'aday' ? { x: 0.1, y: 0.5 } : bacakHapi ? bacakHapCapasi(p.etiket ?? '') : p.tur === 'otel' || p.tur === 'konum' || !p.tur ? { x: 0.5, y: 0.5 } : yalnizEtiket && p.secili ? { x: 0.5, y: 0 } : pinCapasi(p, detay);
+    v18Capasi(p) ??
+    (p.tur === 'aday' ? { x: 0.1, y: 0.5 } : bacakHapi ? bacakHapCapasi(p.etiket ?? '') : p.tur === 'otel' || p.tur === 'konum' || !p.tur ? { x: 0.5, y: 0.5 } : yalnizEtiket && p.secili ? { x: 0.5, y: 0 } : pinCapasi(p, detay));
   // #73: dokunuş işaretçide değil haritanın onPress'inde çözülür (en yakın pin); `tappable` yalnız iOS'ta anlamlı.
   const bacak = !dokunusuIletir(p);
   return (

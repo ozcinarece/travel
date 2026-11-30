@@ -165,6 +165,21 @@ function pinSvg(i) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}" viewBox="0 0 ${W} ${W}">${GOLGE}<g filter="url(#g)">${sekil}</g>${glif(i, i.ikonPx ?? 14, c, c)}${rz}</svg>`;
 }
 
+// ---- #758 KK4–KK5 (UX önerileri kanvası `YerEkle_v18_Acilis`): Yer ekle v18 noktası ve sayılı küme balonu — Android'de
+// görünüm yakalaması olmadan `image` işaretçisi. Nokta: 14 px Gece (#152A6B), 2 px beyaz kenar, gölge 0 1 3 %30. Küme: 34 px
+// Gece, 3 px %90 beyaz kenar, 13/800 beyaz Figtree sayı, gölge 0 2 6 %30. Sayı 2–V18_KUME_EN_COK; fazlası görünümle çizilir.
+// Çapa merkez (pay her yanda eşit).
+const V18_KUME_EN_COK = 50;
+const figtree800 = readFileSync(join(kok, 'assets/fonts/figtree/Figtree_800ExtraBold.woff2')).toString('base64');
+const V18_STIL = `<style>@font-face{font-family:F;font-weight:800;src:url(data:font/woff2;base64,${figtree800}) format('woff2')}</style>`;
+const v18Istekleri = [
+  { ad: 'v18-nokta', html: `<div style="padding:8px"><div style="width:14px;height:14px;border-radius:7px;background:#152A6B;border:2px solid #FFFFFF;box-sizing:border-box;box-shadow:0 1px 3px rgba(14,20,48,0.3)"></div></div>` },
+  ...Array.from({ length: V18_KUME_EN_COK - 1 }, (_, i) => i + 2).map((n) => ({
+    ad: `v18-kume-${n}`,
+    html: `${V18_STIL}<div style="padding:8px"><div style="width:34px;height:34px;border-radius:17px;background:#152A6B;border:3px solid rgba(255,255,255,0.9);box-sizing:border-box;color:#FFFFFF;font-family:F;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(14,20,48,0.3)">${n}</div></div>`,
+  })),
+];
+
 const cikti = join(kok, 'assets/pin');
 // Eski üretimden kalan görseller silinir (ad değişince artık paketlenmesinler).
 rmSync(cikti, { recursive: true, force: true });
@@ -175,17 +190,22 @@ for (const olcek of [1, 2, 3]) {
   const sayfa = await baglam.newPage();
   const ciz = async (svg, ad) => {
     await sayfa.setContent(`<body style="margin:0;background:transparent"><div id="k" style="display:inline-block;line-height:0">${svg}</div></body>`);
+    // #758: küme sayısının yazı tipi (data URI) yüklenmeden ekran görüntüsü alınmasın.
+    await sayfa.evaluate(() => document.fonts.ready);
     const png = await sayfa.locator('#k').screenshot({ omitBackground: true, type: 'png' });
     writeFileSync(join(cikti, `${ad}${olcek === 1 ? '' : `@${olcek}x`}.png`), png);
   };
   for (const i of istekler) await ciz(svgMetni(i), dosyaAdi(i));
   for (const i of pinIstekleri) await ciz(pinSvg(i), i.ad);
+  for (const i of v18Istekleri) {
+    await ciz(i.html, i.ad);
+  }
   await baglam.close();
 }
 await tarayici.close();
 
 // ---- Statik require haritası (Metro yalnız sabit yolları paketler).
-const satirlar = [...istekler.map(dosyaAdi), ...pinIstekleri.map((i) => i.ad)].map((ad) => `  '${ad}': require('../../../assets/pin/${ad}.png'),`).join('\n');
+const satirlar = [...istekler.map(dosyaAdi), ...pinIstekleri.map((i) => i.ad), ...v18Istekleri.map((i) => i.ad)].map((ad) => `  '${ad}': require('../../../assets/pin/${ad}.png'),`).join('\n');
 writeFileSync(
   join(kok, 'src/components/harita/pinIkonlari.ts'),
   `// ÜRETİLMİŞ DOSYA — scripts/pin-ikonlari.mjs (#59 B). Elle düzenleme; ikon/renk değişince betiği çalıştır.

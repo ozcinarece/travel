@@ -5,7 +5,7 @@ import { Text, View, useWindowDimensions } from 'react-native';
 import { t } from '@/i18n';
 import { renk } from '@/theme';
 
-import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, pinCapasi, pinZ, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { PinIcerigi } from './PinIcerigi';
@@ -161,8 +161,10 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
           const detay = detayGoster(p, etiketBolge.zoom) && !gizli.detay.has(p.id);
           const bacak = p.tur === 'etiket' || p.tur === 'konum';
           const yuzde = ({ x, y }: { x: number; y: number }) => [`${x * 100}%`, `${y * 100}%`];
-          const capa =
-            p.tur === 'aday' ? ['10%', '50%'] : p.tur === 'etiket' ? yuzde(bacakHapCapasi(p.etiket ?? '')) : p.tur === 'otel' || bacak ? ['50%', '50%'] : yuzde(pinCapasi(p, detay));
+          const v18 = v18Capasi(p);
+          const capa = v18
+            ? yuzde(v18)
+            : p.tur === 'aday' ? ['10%', '50%'] : p.tur === 'etiket' ? yuzde(bacakHapCapasi(p.etiket ?? '')) : p.tur === 'otel' || bacak ? ['50%', '50%'] : yuzde(pinCapasi(p, detay));
           return p.tur ? (
             <AdvancedMarker
               key={p.id}

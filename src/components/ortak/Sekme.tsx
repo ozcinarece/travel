@@ -14,11 +14,13 @@ type Props = {
   onPress: () => void;
   /** Yazı boyutu (px); varsayılan 14 (ana sayfa). */
   boyut?: number;
+  /** #758: seçili alt çizginin kalınlığı (px); varsayılan 2. */
+  cizgi?: number;
 };
 
-export function Sekme({ baslik, etiket, secili, onPress, boyut = 14 }: Props) {
+export function Sekme({ baslik, etiket, secili, onPress, boyut = 14, cizgi }: Props) {
   return (
-    <Pressable accessibilityRole="tab" accessibilityLabel={etiket ?? baslik} accessibilityState={{ selected: secili }} onPress={onPress} style={[s.sekme, secili && s.sekmeSecili]}>
+    <Pressable accessibilityRole="tab" accessibilityLabel={etiket ?? baslik} accessibilityState={{ selected: secili }} onPress={onPress} style={[s.sekme, secili && s.sekmeSecili, cizgi !== undefined && { borderBottomWidth: cizgi }]}>
       <Text style={[s.metin, { fontSize: boyut }, secili && s.metinSecili]} numberOfLines={1}>
         {baslik}
       </Text>

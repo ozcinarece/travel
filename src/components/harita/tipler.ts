@@ -28,9 +28,14 @@ export type HaritaPini = {
    * durak: gün renginde dolu daire + sıra numarası (3.5) · listede: siyah daire + tik (3.4, listeye eklenmiş) ·
    * oneri: beyaz daire + kategori ikonu (3.4 öneri) · bos: beyaz daire + kategori ikonu (3.5 güne atanmamış) ·
    * otel: siyah kare + ev · aday: beyaz hap "★ puan · ad" (3.3) · etiket: küçük beyaz hap (rota bacağı süresi, #33) ·
-   * konum: kullanıcının yeri (mavi nokta, #42) · varsayılan: standart iğne.
+   * konum: kullanıcının yeri (mavi nokta, #42) · #758 (Yer ekle v18, il listesi): hap = isimli hap (`hapRozet` numara / tik /
+   * ev, `hapMetin`), nokta = 14 pt lacivert nokta, kume = sayılı lacivert balon (`etiket` = sayı) · varsayılan: standart iğne.
    */
-  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum';
+  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume';
+  /** #758 KK4: hap pininin solundaki rozet — lacivert daire içinde numara (`etiket`), turuncu tik (listede) ya da ev (otel). */
+  hapRozet?: 'numara' | 'tik' | 'ev';
+  /** #758 KK4: hap pininin metni (en çok 18 karakter, fazlası "…"). Ad etiketi (`ad`) değil: çakışma hesabına girmez. */
+  hapMetin?: string;
   /** Vurgulu (seçili) pin: büyük daire; aday için siyah hap. #42 KK5: Program'da ayrıca turuncu halka. */
   secili?: boolean;
   /** #69: öne çıkan (şehrin en iyi %10'u) — sol üstte turuncu ★ rozeti; her zoom'da tam boy, adının altında ★ puan. */
