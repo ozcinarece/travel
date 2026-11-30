@@ -13,6 +13,7 @@ import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
 import { hafifOnbellek, type HafifYer } from '@/features/yerler/api';
 import { t } from '@/i18n';
+import { gunRengi } from '@/theme';
 
 import KesfetEkrani from '../../../app/seyahat/[id]/(sekmeler)/kesfet';
 
@@ -44,6 +45,7 @@ jest.mock('@/components/harita/Harita', () => {
       onPinBas,
       onHaritaBas,
       onKaydir,
+      onBolgeDegisti,
       sigdir,
       odak,
       seciliId,
@@ -52,8 +54,9 @@ jest.mock('@/components/harita/Harita', () => {
       onPinBas: (id: string) => void;
       onHaritaBas?: () => void;
       onKaydir?: () => void;
+      onBolgeDegisti?: (b: unknown) => void;
       sigdir?: { noktalar: unknown[] };
-      odak?: { konum: { lat: number } };
+      odak?: { konum: { lat: number }; delta?: { lat: number; lng: number } };
       seciliId?: string | null;
     }) => (
       <View>
@@ -68,6 +71,9 @@ jest.mock('@/components/harita/Harita', () => {
         {onKaydir ? <Pressable testID="harita-kaydir" onPress={onKaydir} /> : null}
         {sigdir ? <Text testID="sigdir">{String(sigdir.noktalar.length)}</Text> : null}
         {odak ? <Text testID="odak">{String(odak.konum.lat)}</Text> : null}
+        {odak?.delta ? <Text testID="odak-delta">{`${odak.delta.lat},${odak.delta.lng}`}</Text> : null}
+        {/* #776 KK1: haritanın bildirdiği görünür bölge (Listendekiler ✕ buna döner). */}
+        <Pressable testID="harita-bolge" onPress={() => onBolgeDegisti?.({ merkez: { lat: 39.775, lng: 30.5 }, yaricapM: 3000, latDelta: 0.05, lngDelta: 0.08, zoom: 13.5 })} />
         {seciliId ? <Text testID="secili">{seciliId}</Text> : null}
       </View>
     ),
@@ -124,9 +130,13 @@ let mockYakin = { hata: false, sinir: false };
 const mockYerler = [ONERI];
 const mockArananlar: never[] = [];
 const mockYakinCagri = jest.fn((..._a: unknown[]) => undefined);
-// #758 KK11: "Yakınında" isteği kaydedilir; sonuçları testte verilir.
-const mockYakinindaAra = jest.fn((..._a: unknown[]) => undefined);
+// #758 KK11 · #776 KK2–KK3: "Yakınında" çip dokunuşu kaydedilir; seçim, yolda, sonuç sayısı ve hata testte verilir.
+const mockYakinindaDegistir = jest.fn((..._a: unknown[]) => undefined);
 let mockYakinindaYerleri: HafifYer[] = [];
+let mockYakinindaSecili = new Set<string>();
+let mockYakinindaYolda = new Set<string>();
+let mockYakinindaSayilari = new Map<string, number>();
+let mockYakinindaHata: { anahtar: string; sinir: boolean } | null = null;
 jest.mock('@/features/yerler/kesfetYukleme', () => ({
   useKesfetOnerileri: (...a: unknown[]) => (mockYakinCagri(...a), {
     yerler: mockYerler,
@@ -139,8 +149,11 @@ jest.mock('@/features/yerler/kesfetYukleme', () => ({
     alanAraniyor: false,
     alandaAra: () => undefined,
     yakinindaYerleri: mockYakinindaYerleri,
-    yakinindaYolda: null,
-    yakinindaAra: mockYakinindaAra,
+    yakinindaSecili: mockYakinindaSecili,
+    yakinindaYolda: mockYakinindaYolda,
+    yakinindaSayilari: mockYakinindaSayilari,
+    yakinindaDegistir: mockYakinindaDegistir,
+    yakinindaHata: mockYakinindaHata,
   }),
   kesfetSayaci: { istek: 0, hata: 0 },
 }));
@@ -210,8 +223,12 @@ const eskiFetch = globalThis.fetch;
 const acik: { unmount: () => void; qc: QueryClient }[] = [];
 beforeEach(() => {
   mockYakinCagri.mockClear();
-  mockYakinindaAra.mockClear();
+  mockYakinindaDegistir.mockClear();
   mockYakinindaYerleri = [];
+  mockYakinindaSecili = new Set();
+  mockYakinindaYolda = new Set();
+  mockYakinindaSayilari = new Map();
+  mockYakinindaHata = null;
   mockFotoCagri.mockClear();
   mockIlBekle = null;
   globalThis.fetch = (async () => {
@@ -411,14 +428,12 @@ describe('#758 Parça 1 Yer ekle v18 (il listesi)', () => {
     expect(screen.queryByText('Merkez')).toBeNull();
   });
 
-  it('KK6: "Listende N ›" çekmeceyi açıp kapatmaz', async () => {
+  it('KK6: "Listende N ›" düğme olarak okunur (dokununca #776 KK1 Listendekiler)', async () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
     expect(await screen.findByText('2 · Sazova Parkı')).toBeTruthy();
-    fireEvent.press(screen.getByText('Listende 1 ›'));
-    expect(screen.getByText('2 · Sazova Parkı')).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Hepsi' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('kesfet.v18.listendeEtiket', { n: 1 }) })).toBeTruthy();
   });
 
   it('KK6: gün bağlamı hapı çekmece tam açıkken de görünür', async () => {
@@ -563,8 +578,8 @@ describe('#758 Parça 2 Yer ekle v18: gün pinleri, arkadaş, yüzen kart, Yakı
     fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
     const kart = await screen.findByTestId('yuzen-kart');
     fireEvent.press(within(kart).getByText('Kahve'));
-    expect(mockYakinindaAra).toHaveBeenCalledTimes(1);
-    const [anahtar, yer, cip] = mockYakinindaAra.mock.calls[0] as [string, { lat: number; lng: number }, string];
+    expect(mockYakinindaDegistir).toHaveBeenCalledTimes(1);
+    const [anahtar, yer, cip] = mockYakinindaDegistir.mock.calls[0] as [string, { lat: number; lng: number }, string];
     expect(anahtar).toBe('ChIJ-il-3|kafe');
     expect(cip).toBe('kafe');
     expect(yer).toEqual({ lat: 39.773, lng: 30.52 });
@@ -586,5 +601,129 @@ describe('#758 Parça 2 Yer ekle v18: gün pinleri, arkadaş, yüzen kart, Yakı
     const bant = await screen.findByTestId('geri-al-bandi');
     expect(screen.getByTestId('yuzen-kart')).toBeTruthy();
     expect(StyleSheet.flatten(bant.props.style).bottom).toBe(YUZEN_KART_ALT + YUZEN_KART_YUKSEKLIK + 8);
+  });
+});
+
+describe('#776 Yer ekle v18 Parça 3: Listendekiler, Yakınında halleri, gün dairesinde arkadaş', () => {
+  /** İki listedeki yer: m1 (müze, 1. günde; kendi eklediğin), m2 (Sazova, günsüz; Ayşe ekledi); bir otel. */
+  function listeFiksturu() {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    (mockTablolar.members as unknown[]).push({ trip_id: 't1', user_id: 'u2', guest: false, display_name: 'Ayşe Yılmaz', role: 'member', joined_at: '2026-10-02T00:00:00Z' });
+    (mockTablolar.places as unknown[]).push({ id: 'm2', trip_id: 't1', place_id: 'ChIJ-il-2', primary_type: 'park', lat: 39.772, lng: 30.52, default_minutes: 60, added_by: 'u2', created_at: '2026-10-02T00:00:00Z' });
+    mockTablolar.stays = [{ id: 's1', trip_id: 't1', name: 'Otel', lat: 39.78, lng: 30.51, check_in: null, check_out: null, place_id: null }];
+  }
+
+  it('KK1: "Listende N ›" → "Listendekiler · N" + ✕; satırda gün noktası + "N. gün" / "Güne atanmadı", kategori, "{ad} ekledi"; harita yalnız listedekiler + otel ve onlara sığar', async () => {
+    listeFiksturu();
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(screen.getByTestId('harita-bolge'));
+    fireEvent.press(await screen.findByText('Listende 2 ›'));
+    expect(await screen.findByText('Listendekiler · 2')).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('kesfet.v18.listendekilerKapat') })).toBeTruthy();
+    // Öneri satırları ve kategori sekmeleri yok.
+    expect(screen.queryByText('1 · Odunpazarı Evleri')).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Hepsi' })).toBeNull();
+    // Satırlar.
+    const muze = screen.getByTestId(`listende-${ONERI.place_id}`);
+    expect(within(muze).getByText(/^1\. gün · Müze/)).toBeTruthy();
+    const sazova = screen.getByTestId('listende-ChIJ-il-2');
+    expect(within(sazova).getByText('Sazova Parkı')).toBeTruthy();
+    expect(within(sazova).getByText('Güne atanmadı · Doğa · Ayşe ekledi')).toBeTruthy();
+    expect(within(sazova).getByRole('button', { name: t('kesfet.v18.cikarEtiket', { ad: 'Sazova Parkı' }) })).toBeTruthy();
+    // Gün noktası: 1. gün renginde; günsüzde gri #C4C9D4 (10 pt).
+    const noktaRengi = (satir: ReturnType<typeof screen.getByTestId>) =>
+      satir.findAll((n) => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.width === 10).map((n) => StyleSheet.flatten(n.props.style).backgroundColor)[0];
+    expect(noktaRengi(sazova)).toBe('#C4C9D4');
+    expect(noktaRengi(muze)).toBe(gunRengi(1));
+    // Harita: öneri pinleri ve gün dairesi yok; listedekiler tikli hap; otel; sığdırma 2 yer + otel.
+    expect(screen.queryByTestId('pin-o:ChIJ-il-1')).toBeNull();
+    expect(screen.queryByTestId('pin-g:d1')).toBeNull();
+    expect(screen.getByTestId(`pin-m:${ONERI.place_id}`)).toBeTruthy();
+    expect(screen.getByTestId('pin-m:ChIJ-il-2')).toBeTruthy();
+    expect(screen.getByTestId('pin-otel:s1')).toBeTruthy();
+    expect(screen.getByTestId('sigdir').props.children).toBe('3');
+    // ✕: önerilere ve önceki görünüme (aynı açıklık) döner.
+    fireEvent.press(screen.getByRole('button', { name: t('kesfet.v18.listendekilerKapat') }));
+    expect(await screen.findByText(BASLIK)).toBeTruthy();
+    expect(screen.getByTestId('pin-o:ChIJ-il-1')).toBeTruthy();
+    expect(screen.getByTestId('pin-g:d1')).toBeTruthy();
+    expect(screen.getByTestId('odak').props.children).toBe('39.775');
+    expect(screen.getByTestId('odak-delta').props.children).toBe('0.05,0.08');
+  });
+
+  it('KK1: "Çıkar" mevcut geri alınabilir silmeyi kullanır (Geri al bandı, satır o sürede düşer; Geri al geri getirir)', async () => {
+    listeFiksturu();
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(await screen.findByText('Listende 2 ›'));
+    fireEvent.press(await screen.findByRole('button', { name: t('kesfet.v18.cikarEtiket', { ad: 'Sazova Parkı' }) }));
+    expect(await screen.findByTestId('geri-al-bandi')).toBeTruthy();
+    expect(screen.getByText('Listendekiler · 1')).toBeTruthy();
+    expect(screen.queryByTestId('listende-ChIJ-il-2')).toBeNull();
+    // Henüz silinmedi (5 sn bekler).
+    expect(mockSilinen).toEqual([]);
+    fireEvent.press(within(screen.getByTestId('geri-al-bandi')).getByText(t('listem.geriAl')));
+    expect(await screen.findByTestId('listende-ChIJ-il-2')).toBeTruthy();
+    expect(screen.getByText('Listendekiler · 2')).toBeTruthy();
+  });
+
+  it('KK2: seçili çip Lacivert dolgu ve beyaz metin; istek sürerken 14 pt halka; dokunuş seçimi aç / kapa ister', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    mockYakinindaSecili = new Set(['ChIJ-il-3|yemek']);
+    mockYakinindaYolda = new Set(['ChIJ-il-3|yemek']);
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
+    const kart = await screen.findByTestId('yuzen-kart');
+    const yemek = within(kart).getByRole('button', { name: t('kesfet.v18.yakinindaEtiket', { yer: 'Çibörekçi', kategori: 'Yemek' }) });
+    expect(yemek.props.accessibilityState).toEqual(expect.objectContaining({ selected: true, busy: true }));
+    expect(StyleSheet.flatten(yemek.props.style).backgroundColor).toBe('#152a6b');
+    expect(StyleSheet.flatten(within(yemek).getByText('Yemek').props.style).color).toBe('#ffffff');
+    expect(within(kart).getByTestId('yakininda-halka', { includeHiddenElements: true })).toBeTruthy();
+    const kahve = within(kart).getByRole('button', { name: t('kesfet.v18.yakinindaEtiket', { yer: 'Çibörekçi', kategori: 'Kahve' }) });
+    expect(kahve.props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+    expect(StyleSheet.flatten(kahve.props.style).backgroundColor).toBeUndefined();
+    // Aynı çipe dokunmak seçimi kaldırma isteğidir (kanca kaldırır; istek yok).
+    fireEvent.press(yemek);
+    expect(mockYakinindaDegistir).toHaveBeenCalledWith('ChIJ-il-3|yemek', { lat: 39.773, lng: 30.52 }, 'yemek');
+  });
+
+  it('KK3: 0 sonuçta kartın altında "1,5 km içinde {kategori} yok."; istek hatasında aynı yerde hata metni (hata katmanında değil)', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    const r = ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
+    let kart = await screen.findByTestId('yuzen-kart');
+    expect(within(kart).queryByText(/Başka bir çip dene/)).toBeNull();
+    fireEvent.press(within(kart).getByText('Doğa'));
+    // Kanca: seçildi, istek bitti, 0 sonuç.
+    mockYakinindaSecili = new Set(['ChIJ-il-3|park']);
+    mockYakinindaSayilari = new Map([['ChIJ-il-3|park', 0]]);
+    r.rerender(<KesfetEkrani />);
+    kart = await screen.findByTestId('yuzen-kart');
+    expect(within(kart).getByText('1,5 km içinde doğa alanı yok. Başka bir çip dene.')).toBeTruthy();
+    expect(StyleSheet.flatten(within(kart).getByText(/doğa alanı yok/).props.style)).toEqual(expect.objectContaining({ fontSize: 13, color: '#5B6178' }));
+    // İstek hatası: aynı yerde mevcut hata metni; seçim kalkar.
+    fireEvent.press(within(kart).getByText('Kahve'));
+    mockYakinindaSecili = new Set(['ChIJ-il-3|park']);
+    mockYakinindaHata = { anahtar: 'ChIJ-il-3|kafe', sinir: false };
+    r.rerender(<KesfetEkrani />);
+    kart = await screen.findByTestId('yuzen-kart');
+    expect(within(kart).getByText(t('kesfet.oneriHata'))).toBeTruthy();
+    expect(within(kart).queryByText(/doğa alanı yok/)).toBeNull();
+    expect(screen.getAllByText(t('kesfet.oneriHata'))).toHaveLength(1);
+  });
+
+  it('KK4: başka üyenin eklediği ve güne atanmış durakta gün dairesinde avatar; adı gizli üyede baş harfsiz', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    (mockTablolar.members as unknown[]).push({ trip_id: 't1', user_id: 'u2', guest: false, display_name: 'Ayşe', role: 'member', joined_at: '2026-10-02T00:00:00Z' }, { trip_id: 't1', user_id: 'u3', guest: false, display_name: '', role: 'member', joined_at: '2026-10-02T00:00:00Z' });
+    (mockTablolar.places as unknown[])[0] = { ...(mockTablolar.places as Record<string, unknown>[])[0], added_by: 'u2' };
+    (mockTablolar.places as unknown[]).push({ id: 'm2', trip_id: 't1', place_id: 'ChIJ-il-2', primary_type: 'park', lat: 39.772, lng: 30.52, default_minutes: 60, added_by: 'u3', created_at: '2026-10-02T00:00:00Z' });
+    (mockTablolar.stops as unknown[]).push({ id: 'd2', trip_id: 't1', day_id: 'g1', place_ref: 'm2', order_key: 'b', skipped: false });
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    expect((await screen.findByTestId('arkadas-g:d1')).props.children).toBe('A');
+    expect((await screen.findByTestId('arkadas-g:d2')).props.children).toBe('gizli');
   });
 });

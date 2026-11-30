@@ -15,12 +15,17 @@ import {
   ekleyenBilgisi,
   gorunurGunPinleri,
   gunDurakPinleri,
+  isaretciErisimi,
   kartaGoreKaydirma,
+  listedekiGunleri,
+  listendeAltSatir,
+  listendeNoktaRengi,
   kisaYerAdi,
   oneriPinPlani,
   pinErisimEtiketi,
   uzaklikMetni,
   yakinindaAnahtari,
+  yakinindaYokMetni,
   type BolgeYeri,
   type PlanYeri,
 } from '@/features/yerler/yerEkleV18';
@@ -217,7 +222,21 @@ describe('#758 KK8 gün pinleri', () => {
       ['g:d4', '1', gunRengi(2), 'p4', 2],
     ]);
     expect(pinler.every((p) => p.tur === 'gun' && p.opaklik === GUN_PIN_OPAKLIK && GUN_PIN_OPAKLIK === 0.9)).toBe(true);
+    // #776 KK5: "{N}. gün, {sıra}. durak, {ad}"; ad bilinmiyorsa son parça yok.
     expect(pinErisimEtiketi(pinler[1])).toBe('1. gün, 2. durak');
+    const adli = gunDurakPinleri([durak('d1', 'g1', 'm1', 'a'), durak('d2', 'g1', 'm2', 'b')], gunler, havuz, { adlar: (id) => (id === 'p2' ? 'Gölcük' : undefined) });
+    expect(pinErisimEtiketi(adli[1])).toBe('1. gün, 2. durak, Gölcük');
+  });
+
+  it('#776 KK4: başka üyenin eklediği durakta avatar (arkadas); kendi eklediğin ya da bilinmeyen yerde yok; görünüm imzasına girer', () => {
+    const ekleyenler = new Map([
+      ['p1', { harf: 'A', metin: 'Ayşe ekledi' }],
+      ['p2', { harf: null, metin: 'Bir arkadaşın ekledi' }],
+    ]);
+    const pinler = gunDurakPinleri([durak('d1', 'g1', 'm1', 'a'), durak('d2', 'g1', 'm2', 'b'), durak('d4', 'g2', 'm4', 'a')], gunler, havuz, { ekleyenler });
+    expect(pinler.map((p) => p.arkadas?.harf)).toEqual(['A', null, undefined]);
+    expect(pinler[2].arkadas).toBeUndefined();
+    expect(isaretciImzasi(pinler[0], false, false)).not.toBe(isaretciImzasi({ ...pinler[0], arkadas: undefined }, false, false));
   });
 
   it('gün daireleri öneri noktalarının altında; çapa merkezde, 22 pt kutu', () => {
@@ -304,6 +323,25 @@ describe('#758 KK10 seçili pin kartın altında kalmaz (yalnız kaydırma)', ()
   });
 });
 
+describe('#776 KK1 Listendekiler', () => {
+  const havuz = [mekan('m1', 'p1', { lat: 40.64, lng: 31.62 }), mekan('m2', 'p2', { lat: 40.73, lng: 31.6 }), mekan('m3', 'p3', null)];
+  it('satırın günü: yerin en küçük gün sırası; güne atanmamışsa yok', () => {
+    const gunler = [gun('g1', 1), gun('g2', 2)];
+    const g = listedekiGunleri([durak('d1', 'g2', 'm1', 'a'), durak('d2', 'g1', 'm1', 'b'), durak('d3', 'g2', 'm2', 'a'), durak('d4', 'g9', 'm3', 'a')], gunler, havuz);
+    expect([...g]).toEqual([
+      ['p1', 1],
+      ['p2', 2],
+    ]);
+  });
+  it('alt satır "N. gün · kategori · {ad} ekledi"; ekleyen yoksa uzaklık; günsüzde "Güne atanmadı" ve gri nokta', () => {
+    expect(listendeAltSatir(2, 'Doğa', 'Ayşe ekledi', 'otele 13 km')).toBe('2. gün · Doğa · Ayşe ekledi');
+    expect(listendeAltSatir(1, 'Doğa', null, 'otele 42 km')).toBe('1. gün · Doğa · otele 42 km');
+    expect(listendeAltSatir(null, 'Doğa', null, null)).toBe('Güne atanmadı · Doğa');
+    expect(listendeNoktaRengi(null)).toBe('#C4C9D4');
+    expect(listendeNoktaRengi(2)).toBe(gunRengi(2));
+  });
+});
+
 describe('#758 KK11 Yakınında', () => {
   it('üç çip: Yemek → yemek, Kahve → kafe, Doğa → park; anahtar yer + çip', () => {
     expect(YAKININDA_CIPLERI.map((c) => [c.id, c.cip])).toEqual([
@@ -316,17 +354,28 @@ describe('#758 KK11 Yakınında', () => {
   it('yarıçap sabit 1500 m (zoom kademesi yok)', () => {
     expect(YAKININDA_YARICAP_M).toBe(1500);
   });
+  it('#776 KK3: 0 sonuç metni çipin kategorisiyle', () => {
+    expect(yakinindaYokMetni('yemek')).toBe('1,5 km içinde yemek yeri yok. Başka bir çip dene.');
+    expect(yakinindaYokMetni('kahve')).toBe('1,5 km içinde kahve yeri yok. Başka bir çip dene.');
+    expect(yakinindaYokMetni('doga')).toBe('1,5 km içinde doğa alanı yok. Başka bir çip dene.');
+  });
 });
 
-describe('#758 KK13 pinlerin ekran okuyucu metni', () => {
+describe('#758 KK13 · #776 KK5 pinlerin ekran okuyucu metni', () => {
   const p = { id: 'x', konum: { lat: 0, lng: 0 }, renk: '#000' };
   it('numaralı hap, listedeki hap (+ ekleyen), otel ve küme ad / sayıyla okunur; diğerleri yok', () => {
-    expect(pinErisimEtiketi({ ...p, tur: 'hap', hapRozet: 'numara', etiket: '3', hapMetin: 'Yedigöller' })).toBe('3. Yedigöller');
+    expect(pinErisimEtiketi({ ...p, tur: 'hap', hapRozet: 'numara', etiket: '3', hapMetin: 'Yedigöller' })).toBe('3, Yedigöller');
     expect(pinErisimEtiketi({ ...p, tur: 'hap', hapRozet: 'tik', hapMetin: 'Gölcük' })).toBe('Gölcük, listende');
     expect(pinErisimEtiketi({ ...p, tur: 'hap', hapRozet: 'tik', hapMetin: 'Gölcük', arkadas: { harf: 'A', metin: 'Ayşe ekledi' } })).toBe('Gölcük, listende, Ayşe ekledi');
     expect(pinErisimEtiketi({ ...p, tur: 'hap', hapRozet: 'ev', hapMetin: 'Otel' })).toBe('Otel');
-    expect(pinErisimEtiketi({ ...p, tur: 'kume', etiket: '4' })).toBe('4 yer');
+    expect(pinErisimEtiketi({ ...p, tur: 'kume', etiket: '4' })).toBe('4 yer, yakınlaştırmak için dokun');
+    expect(pinErisimEtiketi({ ...p, tur: 'gun', erisim: '1. gün, 2. durak, Gölcük' })).toBe('1. gün, 2. durak, Gölcük');
     expect(pinErisimEtiketi({ ...p, tur: 'nokta' })).toBeNull();
     expect(pinErisimEtiketi({ ...p, tur: 'oneri' })).toBeNull();
+  });
+  it('native Marker özellikleri: metni olan pinde accessible + accessibilityLabel, diğerlerinde boş', () => {
+    expect(isaretciErisimi({ ...p, tur: 'kume', etiket: '4' })).toEqual({ accessible: true, accessibilityLabel: '4 yer, yakınlaştırmak için dokun' });
+    expect(isaretciErisimi({ ...p, tur: 'nokta' })).toEqual({});
+    expect(isaretciErisimi({ ...p, tur: 'oneri' })).toEqual({});
   });
 });

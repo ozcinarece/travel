@@ -80,6 +80,10 @@ export const yerEkleV18 = {
   tutamak: '#D5DAE5',
   /** Bölge hapı ve "Listende N" hapının gölgesi. */
   golge: 'rgba(14,20,48,0.14)',
+  /** #776 (`YerEkle_v18_Listende` · `YerEkle_v18_Haller`): güne atanmamış yerin noktası; gün dairesinde adı gizli üyenin avatarı. */
+  gunsuz: '#C4C9D4',
+  /** #776 KK1 (`YerEkle_v18_Listende`): "Çıkar" düğmesinin 1,5 pt gri çerçevesi. */
+  cikarKenar: '#D5DAE5',
 } as const;
 
 /** #405 alt menü sekme renkleri (`AltMenu`); #308 KK7 seyahat içi menü de aynı. */

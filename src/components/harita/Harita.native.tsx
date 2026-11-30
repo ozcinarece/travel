@@ -5,6 +5,7 @@ import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native
 import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, pinCapasi, pinZ, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { ACIK_HARITA_STILI } from './haritaStili';
 
+import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
 import { izBirak } from '@/lib/hataRaporu';
 import { GunHapiIcerigi } from './GunHapi';
 import { HAP_UCGEN, hapCapasi, hapYerlesimi, noktaEkranX, seciciYerlesimi } from './hap';
@@ -91,8 +92,9 @@ export function Harita({
       ref.current?.animateCamera({ center: { latitude: odak.konum.lat, longitude: odak.konum.lng } }, { duration: 450 });
       return;
     }
+    // #776 KK1: önceki görünüme dönüşte bölge kaydedilen açıklıkla (kare bölge hafif uzaklaştırırdı).
     const d = zoomDelta(odak.zoom);
-    ref.current?.animateToRegion({ latitude: odak.konum.lat, longitude: odak.konum.lng, latitudeDelta: d, longitudeDelta: d }, 450);
+    ref.current?.animateToRegion({ latitude: odak.konum.lat, longitude: odak.konum.lng, latitudeDelta: odak.delta?.lat ?? d, longitudeDelta: odak.delta?.lng ?? d }, 450);
   }, [odak]);
 
   const sigdirKamera = (noktalar: Konum[], kenar: { top: number; right: number; bottom: number; left: number }) => {
@@ -297,6 +299,8 @@ export function Harita({
             tracksViewChanges={false}
             opacity={p.opaklik ?? 1}
             zIndex={pinZ(p)}
+            // #776 KK5: PNG küme balonu da ekran okuyucuda "{N} yer, yakınlaştırmak için dokun".
+            {...isaretciErisimi(p)}
             draggable={p.surukle}
             onDragEnd={(e) => onPinSuruklendi?.(p.id, { lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude })}
           />
@@ -431,6 +435,8 @@ function OzelIsaretci({
       anchor={capa}
       tracksViewChanges={izle}
       tappable={!bacak}
+      // #776 KK5 (#758 KK13 takibi): v18 hap, gün dairesi ve küme ekran okuyucuda okunur; ad işaretçisi (yalnız etiket) okunmaz.
+      {...(yalnizEtiket ? {} : isaretciErisimi(p))}
       // #42 KK5: seçili güne ait olmayan pinler soluk.
       opacity={p.opaklik ?? 1}
       zIndex={pinZ(p)}

@@ -2,7 +2,11 @@
 // sekme çubuğunun 12 pt üstünde; beyaz, köşe 20, gölge 0 4 18 %18, dolgu 12, aralık 10. Üstte 64 pt foto (köşe 14), ad (17/800),
 // "kategori · otele X km" (13, #5B6178), varsa 18 pt avatar + "{ad} ekledi" (KK9); sağda "+ Ekle" / "✓ Eklendi" (satırla aynı).
 // Altında 1 pt #E4E7EE çizgi ve "Yakınında:" (13/700, #5B6178) + 34 pt çerçeveli çipler (1 pt #E4E7EE, 13/700 Lacivert).
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+// #776 KK2–KK3 (kanvas `YerEkle_v18_Haller` 1–2): seçili çip Lacivert dolgu, beyaz metin; istek sürerken çipte 14 pt beyaz
+// halka döner. Kartın altında 13 px gri satır (0 sonuç ya da istek hatası, `bilgi`).
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
 import { Kamera, yerSatiriEtiketi } from '@/components/ortak/YerSatiri';
@@ -11,7 +15,7 @@ import type { Ekleyen } from '@/features/yerler/yerEkleV18';
 import { t } from '@/i18n';
 import { anaV5, renk, yazi } from '@/theme';
 
-export type YakinindaCipi = { id: string; metin: string; mesgul: boolean; onPress: () => void };
+export type YakinindaCipi = { id: string; metin: string; secili: boolean; mesgul: boolean; onPress: () => void };
 
 type Props = {
   ad: string;
@@ -24,9 +28,11 @@ type Props = {
   onAyrinti: () => void;
   /** KK11: "Yakınında" çipleri; boşsa satır çizilmez. */
   yakininda: YakinindaCipi[];
+  /** #776 KK3: kartın altındaki 13 px gri satır ("1,5 km içinde … yok." ya da istek hatası); yoksa çizilmez. */
+  bilgi?: string | null;
 };
 
-export function YuzenKart({ ad, alt, foto, ekleyen, ekle, onAyrinti, yakininda }: Props) {
+export function YuzenKart({ ad, alt, foto, ekleyen, ekle, onAyrinti, yakininda, bilgi }: Props) {
   return (
     <View style={s.kart} testID="yuzen-kart">
       <View style={s.ust}>
@@ -66,16 +72,41 @@ export function YuzenKart({ ad, alt, foto, ekleyen, ekle, onAyrinti, yakininda }
               key={c.id}
               accessibilityRole="button"
               accessibilityLabel={t('kesfet.v18.yakinindaEtiket', { yer: ad, kategori: c.metin })}
-              accessibilityState={{ busy: c.mesgul }}
+              accessibilityState={{ selected: c.secili, busy: c.mesgul }}
               onPress={c.onPress}
               hitSlop={5}
-              style={({ pressed }) => [s.cip, pressed && { opacity: 0.7 }]}>
-              <Text style={s.cipMetin}>{c.metin}</Text>
+              style={({ pressed }) => [s.cip, c.secili && s.cipSecili, pressed && { opacity: 0.7 }]}>
+              <Text style={[s.cipMetin, c.secili && s.cipMetinSecili]}>{c.metin}</Text>
+              {c.secili && c.mesgul ? <YukleniyorHalkasi /> : null}
             </Pressable>
           ))}
         </View>
       ) : null}
+      {bilgi ? (
+        <Text style={s.bilgiSatiri} accessibilityLiveRegion="polite">
+          {bilgi}
+        </Text>
+      ) : null}
     </View>
+  );
+}
+
+/** #776 KK2 (kanvas `YerEkle_v18_Haller` 1): 14 pt halka — %35 beyaz iz, üstünde dönen çeyrek beyaz yay (3 pt). */
+function YukleniyorHalkasi() {
+  const [donus] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const dongu = Animated.loop(Animated.timing(donus, { toValue: 1, duration: 800, easing: Easing.linear, useNativeDriver: true }));
+    dongu.start();
+    return () => dongu.stop();
+  }, [donus]);
+  const rotate = donus.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  return (
+    <Animated.View testID="yakininda-halka" style={{ width: 14, height: 14, transform: [{ rotate }] }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+        <Circle cx={12} cy={12} r={9} stroke="rgba(255,255,255,0.35)" strokeWidth={3} />
+        <Path d="M12 3a9 9 0 0 1 9 9" stroke={renk.zemin} strokeWidth={3} strokeLinecap="round" />
+      </Svg>
+    </Animated.View>
   );
 }
 
@@ -112,6 +143,11 @@ const s = StyleSheet.create({
   avatarMetin: { fontFamily: yazi.ekstra, fontSize: 10, color: renk.zemin },
   yakin: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: anaV5.cizgi, paddingTop: 10 },
   yakinBaslik: { fontFamily: yazi.kalin, fontSize: 13, color: anaV5.ikincil },
-  cip: { height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: anaV5.cizgi, justifyContent: 'center' },
+  cip: { height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: anaV5.cizgi, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // #776 KK2: seçili çip Lacivert dolgu (kanvasta çerçevesiz; kenar dolguyla aynı renk, ölçü değişmez).
+  cipSecili: { backgroundColor: renk.ana, borderColor: renk.ana },
   cipMetin: { fontFamily: yazi.kalin, fontSize: 13, color: renk.metin },
+  cipMetinSecili: { color: renk.zemin },
+  // #776 KK3: 13 px #5B6178, çip satırının 8 pt altında (kanvas: aralık 10, −2).
+  bilgiSatiri: { marginTop: -2, fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
 });
