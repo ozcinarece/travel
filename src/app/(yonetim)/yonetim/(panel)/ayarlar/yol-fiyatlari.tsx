@@ -13,6 +13,7 @@ import {
   ciftAlanlari,
   ciftFormu,
   ciftSirasi,
+  istatistikDegerleri,
   tarihMetni,
   tlMetni,
   tuketime,
@@ -21,9 +22,20 @@ import {
   type CiftFormu,
   type YolAyarlari,
   type YolCifti,
+  type YolCiftIstatistigi,
   type YolTuru,
 } from '@/features/yonetim/yolFiyat';
-import { YOL_AYARLARI, YOL_CIFTLERI, useYolAyarlari, useYolCiftleri, yolAyarlariKaydet, yolCiftiEkle, yolCiftiKaydet, yolCiftiSil } from '@/features/yonetim/yolFiyatSorgulari';
+import {
+  YOL_AYARLARI,
+  YOL_CIFTLERI,
+  useYolAyarlari,
+  useYolCiftIstatistikleri,
+  useYolCiftleri,
+  yolAyarlariKaydet,
+  yolCiftiEkle,
+  yolCiftiKaydet,
+  yolCiftiSil,
+} from '@/features/yonetim/yolFiyatSorgulari';
 import { onayIste } from '@/lib/onay';
 import { yerelTarih } from '@/lib/zaman';
 import { yazi } from '@/theme';
@@ -36,9 +48,12 @@ type Durum = 'kaydedildi' | 'hata' | null;
 // #737 KK16: /yonetim/ayarlar/yol-fiyatlari. Genel ayarlar (benzin ₺/L, varsayılan L/100 km, güncelleme tarihi) ve şehir çifti
 // kayıtları (köprü/otoyol otomobil tek yön; tren/otobüs/uçak kişi başı tek yön fiyat aralığı, kapıdan kapıya süre, isteğe bağlı
 // alt satır; güncelleme tarihi). Çift yönsüz. Yalnız mevcut BO bileşenleri (Kart, Alan, MetinKutusu, Hap, KayitDurumu).
+// #788 KK4: her çiftin başlığının altında tek metin satırı "Kesinleşen N · ortanca gerçek · ortanca sapma %" (yalnız toplam;
+// N < 3 ise "—"). Sayılar yüklenemezse satır çıkmaz (fiyat düzenleme etkilenmez).
 export default function YolFiyatlariSayfasi() {
   const ayarlar = useYolAyarlari();
   const ciftler = useYolCiftleri();
+  const istatistik = useYolCiftIstatistikleri();
   const sirali = useMemo(() => [...(ciftler.data ?? [])].sort(ciftSirasi), [ciftler.data]);
 
   return (
@@ -48,9 +63,10 @@ export default function YolFiyatlariSayfasi() {
       {ayarlar.data ? <GenelAyarlar ayarlar={ayarlar.data} /> : null}
       {ciftler.data ? <YeniCift /> : null}
       {sirali.map((c) => (
-        <CiftKarti key={c.id} cift={c} />
+        <CiftKarti key={c.id} cift={c} istatistik={istatistik.data ? (istatistik.data.get(c.id) ?? null) : undefined} />
       ))}
       {ciftler.data ? <Aciklama>{ty('yol.yardim')}</Aciklama> : null}
+      {ciftler.data && istatistik.data ? <Aciklama>{ty('yol.ogrenmeYardim')}</Aciklama> : null}
     </YonetimSayfasi>
   );
 }
@@ -147,13 +163,15 @@ function YeniCift() {
   );
 }
 
-function CiftKarti({ cift }: { cift: YolCifti }) {
+/** `istatistik`: undefined = sayılar yok (yükleniyor ya da okunamadı, satır çıkmaz); null = bu çiftte kesinleşme yok. */
+function CiftKarti({ cift, istatistik }: { cift: YolCifti; istatistik: YolCiftIstatistigi | null | undefined }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<CiftFormu>(() => ciftFormu(cift));
   const [hatalar, setHatalar] = useState<string[]>([]);
   const [durum, setDurum] = useState<Durum>(null);
   const [mesgul, setMesgul] = useState(false);
   const ad = `${cift.ad_a} – ${cift.ad_b}`;
+  const ogrenme = istatistik === undefined ? null : istatistikDegerleri(istatistik ?? undefined);
 
   const tur = (t: YolTuru, alan: keyof CiftFormu[YolTuru], deger: string) => setForm((f) => ({ ...f, [t]: { ...f[t], [alan]: deger } }));
   const kaydet = async () => {
@@ -189,6 +207,7 @@ function CiftKarti({ cift }: { cift: YolCifti }) {
         <KartEtiketi>{ad}</KartEtiketi>
         <Aciklama>{ty('yol.guncellendi', { tarih: tarihMetni(cift.guncellendi) })}</Aciklama>
       </View>
+      {istatistik !== undefined ? <Aciklama>{ogrenme ? ty('yol.ogrenme', ogrenme) : ty('yol.ogrenmeYok')}</Aciklama> : null}
       <AlanSatiri>
         <Alan etiket={ty('yol.kopru')} genislik={200}>
           <MetinKutusu

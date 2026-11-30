@@ -6652,6 +6652,109 @@ insert into public.yol_oylari (trip_id, user_id, secenek) values (:'y_trip', :YD
 do $$ begin
   assert (select count(*) from public.mesajlar where trip_id = current_setting('test.y_trip')::uuid and tur = 'yol') = 1, 'KK10: silinen kart yeniden düşmez';
 end $$;
+
+-- ---------------------------------------------------------------- #788: yol tahmini ve şehir çifti kaydı
+-- KK2: taslak ilk tahmini ve şehir çiftini yazar (kalkış açıklamadan, varış seyahatin şehri; çift yönsüz: kayıt
+-- Eskişehir–İstanbul sırasında, kalkış İstanbul). Çift yoksa bağ
+-- boş, taslak yine eklenir. KK3/KK6: kesinleşme ikisine dokunmaz. KK5: istemci yazamaz; BO sayısını yalnız yönetici okur.
+select pg_temp.as_user(:YU);
+select public.harcama_taslak_ekle(:'y_trip', 'Yol · İstanbul → Eskişehir', 300000, :YD, array[:YS, :YU, :YD]::uuid[]) as y788a \gset
+select public.harcama_taslak_ekle(:'y_trip', 'Yol ·  İSTANBUL  → eskişehir', 300000, :YD, array[:YS, :YD]::uuid[]) as y788b \gset
+select public.harcama_taslak_ekle(:'y_trip', 'Yol · İstanbul → Eskişehir', 300000, :YD, array[:YU, :YD]::uuid[]) as y788c \gset
+select public.harcama_taslak_ekle(:'y_trip', 'Yol · Sinop → Eskişehir', 250000, :YD, array[:YS, :YD]::uuid[]) as y788d \gset
+select set_config('test.y788a', :'y788a', false), set_config('test.y788b', :'y788b', false),
+       set_config('test.y788c', :'y788c', false), set_config('test.y788d', :'y788d', false);
+do $$
+declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul');
+begin
+  assert (select yol_cifti_id = ie and tahmin_kurus = 300000 and taslak from public.harcamalar where id = current_setting('test.y788a')::uuid),
+    '#788 KK2: taslak çifti ve tahmini yazar';
+  assert (select yol_cifti_id from public.harcamalar where id = current_setting('test.y788b')::uuid) = ie, '#788 KK2: büyük harf ve boşluk fark etmez';
+  assert (select yol_cifti_id is null and tahmin_kurus = 250000 and taslak from public.harcamalar where id = current_setting('test.y788d')::uuid),
+    '#788 KK2: çift yoksa bağ boş, taslak yine eklenir';
+  assert (select yol_cifti_id is null and tahmin_kurus = 400001 and tl_kurus = 360000 and not taslak
+          from public.harcamalar where id = current_setting('test.t1')::uuid), '#788: açıklamasında rota olmayan taslak (t1) bağsız, tahmin kaldı';
+end $$;
+-- KK5: istemci iki sütunu yazamaz (ekleme, kesin harcamada güncelleme); taslakta zaten düzenleme yok.
+select pg_temp.hata_bekle(format('insert into public.harcamalar (trip_id, tutar_kurus, tl_kurus, odeyen_id, tahmin_kurus) values (%L, 100, 100, %L, 100)',
+  current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000002'), '42501');
+select pg_temp.hata_bekle(format('insert into public.harcamalar (trip_id, tutar_kurus, tl_kurus, odeyen_id, yol_cifti_id) values (%L, 100, 100, %L, %L)',
+  current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000002', (select id from public.yol_ciftleri where sehir_b = 'istanbul' limit 1)), '42501');
+select pg_temp.hata_bekle(format('update public.harcamalar set tahmin_kurus = 1 where id = %L', current_setting('test.t1')), '42501');
+select pg_temp.hata_bekle(format('update public.harcamalar set yol_cifti_id = %L where id = %L',
+  (select id from public.yol_ciftleri where sehir_b = 'istanbul' limit 1), current_setting('test.t1')), '42501');
+select pg_temp.hata_bekle(format('update public.harcamalar set tahmin_kurus = 1 where id = %L', current_setting('test.y788a')), '42501');
+-- KK3 / KK6: sürücü kesinleştirir; tahmin ve çift aynı kalır, tutar gerçek olur.
+select pg_temp.as_user(:YD);
+select public.harcama_kesinlestir(:'y788a', 330000);
+select public.harcama_kesinlestir(:'y788b', 300000);
+do $$
+declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul');
+begin
+  assert (select not taslak and tl_kurus = 330000 and tutar_kurus = 330000 and tahmin_kurus = 300000 and yol_cifti_id = ie
+          from public.harcamalar where id = current_setting('test.y788a')::uuid), '#788 KK6: kesinleşince tahmin ve çift aynı';
+  assert not exists (select 1 from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.y788a')
+                     and field in ('tahmin_kurus', 'yol_cifti_id')), '#788 KK3: kesinleşme iki sütuna dokunmaz';
+end $$;
+select pg_temp.as_user(:YU);
+select pg_temp.hata_bekle(format('update public.harcamalar set yol_cifti_id = null where id = %L', current_setting('test.y788a')), '42501');
+select pg_temp.as_user(:YD);
+-- KK5: BO sayısını üye (yönetici olmayan), üye olmayan, misafir ve oturumsuz okuyamaz.
+select pg_temp.hata_bekle($$select * from public.yol_cifti_istatistikleri()$$, '42501');
+select pg_temp.as_user(:YN);
+select pg_temp.hata_bekle($$select * from public.yol_cifti_istatistikleri()$$, '42501');
+select pg_temp.as_user(:YU, true);
+select pg_temp.hata_bekle($$select * from public.yol_cifti_istatistikleri()$$, '42501');
+reset role;
+set role anon;
+select pg_temp.as_user(null);
+select pg_temp.hata_bekle($$select * from public.yol_cifti_istatistikleri()$$, '42501');
+reset role;
+-- KK4: N < 3 ise ortancalar boş; yönetici okur. Üye olmadığı seyahatin harcamasını yine göremez (yalnız toplam).
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$
+declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul'); r record;
+begin
+  select * into r from public.yol_cifti_istatistikleri() where yol_cifti_id = ie;
+  assert r.kesinlesen = 2 and r.ortanca_gercek_kurus is null and r.ortanca_sapma_yuzde is null, '#788 KK4: N < 3 ise ortanca yok';
+  assert (select count(*) from public.yol_cifti_istatistikleri()) = 1, '#788 KK4: taslak ve bağsız harcama sayılmaz';
+  assert not exists (select 1 from public.harcamalar where id = current_setting('test.y788a')::uuid), '#788 KK5: yönetici harcamayı doğrudan göremez';
+end $$;
+select pg_temp.as_user(:YD);
+select public.harcama_kesinlestir(:'y788c', 240000);
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$
+declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul'); r record;
+begin
+  select * into r from public.yol_cifti_istatistikleri() where yol_cifti_id = ie;
+  -- Gerçek: 240.000 / 300.000 / 330.000 → ortanca 300.000; sapma: %25 / %0 / %9,09 → ortanca %9.
+  assert r.kesinlesen = 3 and r.ortanca_gercek_kurus = 300000 and r.ortanca_sapma_yuzde = 9,
+    format('#788 KK4: üç kesinleşmeyle ortancalar (%s, %s, %s)', r.kesinlesen, r.ortanca_gercek_kurus, r.ortanca_sapma_yuzde);
+end $$;
+-- Çift silinince bağ boşalır (taslakta da; silme engellenmez). Silinen taslak geri alınırsa çift yoksa bağsız döner.
+insert into public.yol_ciftleri (ad_a, ad_b) values ('Bolu', 'Eskişehir');
+select pg_temp.as_user(:YU);
+select public.harcama_taslak_ekle(:'y_trip', 'Yol · Bolu → Eskişehir', 120000, :YD, array[:YU, :YD]::uuid[]) as y788e \gset
+select public.harcama_taslak_ekle(:'y_trip', 'Yol · Bolu → Eskişehir', 120000, :YD, array[:YU, :YD]::uuid[]) as y788f \gset
+select set_config('test.y788e', :'y788e', false), set_config('test.y788f', :'y788f', false);
+delete from public.harcamalar where id = :'y788f';
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+delete from public.yol_ciftleri where sehir_a = 'bolu';
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.yol_ciftleri where sehir_a = 'bolu'), '#788: yönetici bağlı taslağı olan çifti siler';
+  assert (select taslak and yol_cifti_id is null and tahmin_kurus = 120000 from public.harcamalar where id = current_setting('test.y788e')::uuid),
+    '#788: çift silinince bağ boşalır, tahmin kalır';
+end $$;
+set role authenticated;
+select pg_temp.as_user(:YU);
+select public.degisikligi_geri_al((select max(id) from public.changes where entity = 'harcamalar' and entity_id = :'y788f' and field is null and new is null));
+do $$ begin
+  assert (select taslak and yol_cifti_id is null and tahmin_kurus = 120000 from public.harcamalar where id = current_setting('test.y788f')::uuid),
+    '#788: silinen taslak geri gelir; çift yoksa bağsız';
+end $$;
+
 select pg_temp.as_user(:YS);
 delete from public.trips where id = :'y_trip';
 reset role;
