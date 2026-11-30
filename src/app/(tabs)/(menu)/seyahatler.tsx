@@ -1,12 +1,12 @@
 import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DavetLinkAlani } from '@/components/DavetLinkAlani';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { PaylasimCekmecesi } from '@/components/paylasim/PaylasimCekmecesi';
-import { SECIM_CUBUGU_YUKSEKLIGI, SecimEkrani } from '@/components/seyahatler/SecimModu';
+import { SecimEkrani, secimBildirimAlti } from '@/components/seyahatler/SecimModu';
 import { BolumBasligi, BosHal, DavetKartiV14, GecmisSatiriV14, Izgara, SimdiKarti, TumDavetlerBag, YaklasanKarti, YeniGeziDugmesi } from '@/components/seyahatler/GezilerimV14';
 import { Buton } from '@/components/ui/Buton';
 import { KisaBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
@@ -78,6 +78,7 @@ export default function GezilerimEkrani() {
   const gecmisIdler = useMemo(() => new Set(bolumler.gecmis.map((sy) => sy.id)), [bolumler]);
   const secim = useTopluSecim(secilebilir, bildirim.goster);
   const kaydirma = useKaydirmaYeri(secim.acik);
+  const alan = useSafeAreaInsets();
   const gezinme = useNavigation();
   // Boyamadan önce: mod açıldığı ilk karede menü görünmesin.
   useLayoutEffect(() => {
@@ -96,7 +97,7 @@ export default function GezilerimEkrani() {
       <SafeAreaView style={s.ekran} edges={['top']}>
         <SecimEkrani secim={secim} liste={secilebilir} kapak={kapak} tekrarKurulur={gecmisIdler} onTekrarKur={tekrarKur} />
         {/* #763 KK2: hata sonrası mod açık kaldığında sonuç bildirimi alt çubuğun üstünde görünür. */}
-        <KisaBildirim metin={bildirim.metin} alt={SECIM_CUBUGU_YUKSEKLIGI + 12} />
+        <KisaBildirim metin={bildirim.metin} alt={secimBildirimAlti(alan.bottom)} />
       </SafeAreaView>
     );
 

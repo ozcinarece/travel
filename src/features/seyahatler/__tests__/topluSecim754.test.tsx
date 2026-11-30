@@ -307,7 +307,9 @@ describe('ekran', () => {
     const kaydir = jest.spyOn(ScrollView.prototype, 'scrollTo');
     mockVeri = [gecmis1, gecmis2, gelecek];
     const e = ciz();
-    fireEvent.scroll(e.UNSAFE_getAllByType(ScrollView)[0], { nativeEvent: { contentOffset: { x: 0, y: 420 } } });
+    const ana = e.UNSAFE_getAllByType(ScrollView)[0];
+    fireEvent(ana, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
+    fireEvent(ana, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: 420 } } });
     fireEvent(e.getByTestId('gezilerim-gecmis-g2').children[0] as never, 'longPress');
     fireEvent(e.getByTestId('secim-liste'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } } });
     fireEvent(e.getByTestId('secim-satir-g2'), 'layout', { nativeEvent: { layout: { x: 0, y: 400, width: 390, height: 88 } } });
@@ -316,6 +318,14 @@ describe('ekran', () => {
     kaydir.mockClear();
     fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'contentSizeChange', 390, 1600);
     expect(kaydir).toHaveBeenLastCalledWith({ y: 420, animated: false });
+    // Liste kısaldıysa (silme sonrası) yer içerik boyuyla sınırlanır.
+    fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
+    fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: 420 } } });
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    fireEvent.press(e.getByTestId('secim-cik'));
+    fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
+    fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'contentSizeChange', 390, 900);
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 200, animated: false });
     kaydir.mockRestore();
   });
 

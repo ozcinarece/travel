@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DavetlerBolumu } from '@/components/davet/DavetlerBolumu';
 import { EkranBasligi } from '@/components/EkranBasligi';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
-import { SECIM_CUBUGU_YUKSEKLIGI, SecimEkrani } from '@/components/seyahatler/SecimModu';
+import { SecimEkrani, secimBildirimAlti } from '@/components/seyahatler/SecimModu';
 import { SeyahatlerimListesi } from '@/components/seyahatler/SeyahatlerimListesi';
 import { KisaBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
 import { useDavetEylemleri, useDavetlerim } from '@/features/davet/uygulamaIci';
@@ -42,12 +42,13 @@ export default function GezilerimTumuEkrani() {
   const gecmisIdler = useMemo(() => new Set(gecmis.map((sy) => sy.id)), [gecmis]);
   const secim = useTopluSecim(secilebilir, bildirim.goster);
   const kaydirma = useKaydirmaYeri(secim.acik);
+  const alan = useSafeAreaInsets();
   if (secim.acik)
     return (
       <SafeAreaView style={s.ekran} edges={['top']}>
         <SecimEkrani secim={secim} liste={secilebilir} tekrarKurulur={gecmisIdler} onTekrarKur={tekrarKur} />
         {/* #763 KK2: hata sonrası mod açık kaldığında sonuç bildirimi alt çubuğun üstünde görünür. */}
-        <KisaBildirim metin={bildirim.metin} alt={SECIM_CUBUGU_YUKSEKLIGI + 12} />
+        <KisaBildirim metin={bildirim.metin} alt={secimBildirimAlti(alan.bottom)} />
       </SafeAreaView>
     );
   return (

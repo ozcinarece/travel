@@ -32,8 +32,10 @@ export const gezilerimV17 = {
   tutamac: '#D5DAE5',
 } as const;
 
-/** Alt çubuğun güvenli alan payı hariç yüksekliği (12 + 52 + 12); bildirim bunun üstünde durur. */
-export const SECIM_CUBUGU_YUKSEKLIGI = 76;
+/** #763 KK2: mod ekranındaki kısa bildirimin alttan payı: alt çubuk (12 + 52 + güvenli alan, en az 12) ve 12 boşluk. */
+export function secimBildirimAlti(altGuvenli: number): number {
+  return 12 + 52 + Math.max(12, altGuvenli) + 12;
+}
 
 /** Satırın alt yazısı: "Kasım · 5 gün · 3 kişi" (yalnızsan kişi yok). */
 export function secimAlt(sy: SeyahatOzet): string {
