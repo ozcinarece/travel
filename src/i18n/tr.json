@@ -121,7 +121,9 @@
     "secimiKaldir": "Seçimi kaldır",
     "secimIpucu": "Seçer ya da seçimi bırakır",
     "sil": "{n} geziyi sil",
+    "ayril": "Ayrıl",
     "onayBaslik": "{n} gezi silinsin mi?",
+    "onayBaslikAyril": "{n} geziden ayrılınsın mı?",
     "ve": " ve ",
     "tekSil": "{adlar} kalıcı olarak silinir.",
     "ortakSil": "{gezi} {kisiler} var; onlar için de silinir.",
@@ -132,8 +134,11 @@
     "kisiDahaYalniz": "{n} kişi daha",
     "geriAlinamaz": "Bu geri alınamaz.",
     "siliniyor": "Geziler siliniyor",
+    "ayriliyor": "Gezilerden ayrılıyorsun",
     "silindi": "{n} gezi silindi",
-    "kismenSilindi": "{n} gezi silindi, {h} silinemedi"
+    "ayrildin": "{n} geziden ayrıldın",
+    "silinemedi": "{h} silinemedi",
+    "islenemedi": "{h} işlenemedi"
   },
   "menu": {
     "kesfet": "Keşfet",

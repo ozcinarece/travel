@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useNavigation } from 'expo-router';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -55,7 +55,8 @@ import { renk, yazi } from '@/theme';
  *   #574'ün yolu bu kişilere #573 daveti yollar (`davet_gonder`). Kimse otomatik eklenmez; her biri "Katıl" der.
  * - KK8: eski liste düzeni "Tümü" ekranında (`/gezilerim-tumu`).
  * - #754 (Gezilerim v17): karta basılı tutunca çoklu seçim (`SecimEkrani`); ekrandaki bütün geziler satır olarak listelenir,
- *   toplu silme / ayrılma onay sayfasıyla. Ekran okuyucu eylemleri tek kart için aynen kalır.
+ *   toplu silme / ayrılma onay sayfasıyla. Modda alt menü gizlenir (`Gezilerim_v17_Secim`'de yok; `AltMenu` `tabBarStyle`
+ *   `display: 'none'`'a uyar). Ekran okuyucu eylemleri tek kart için aynen kalır.
  * Google'a istek yok: kapaklar BO'dan, yüzler baş harf.
  */
 export default function GezilerimEkrani() {
@@ -75,6 +76,11 @@ export default function GezilerimEkrani() {
   const secilebilir = useMemo(() => [...bolumler.simdi, ...bolumler.yaklasan, ...bolumler.gecmis], [bolumler]);
   const gecmisIdler = useMemo(() => new Set(bolumler.gecmis.map((sy) => sy.id)), [bolumler]);
   const secim = useTopluSecim(secilebilir, bildirim.goster);
+  const gezinme = useNavigation();
+  // Boyamadan önce: mod açıldığı ilk karede menü görünmesin.
+  useLayoutEffect(() => {
+    gezinme.setOptions({ tabBarStyle: secim.acik ? { display: 'none' } : undefined });
+  }, [gezinme, secim.acik]);
   const bos = !!seyahatler.data && bosMu(bolumler);
   const davetler = davetleriBol(davet.davetler);
 
@@ -86,7 +92,7 @@ export default function GezilerimEkrani() {
   if (secim.acik)
     return (
       <SafeAreaView style={s.ekran} edges={['top']}>
-        <SecimEkrani secim={secim} liste={secilebilir} kapak={kapak} tekrarKurulur={gecmisIdler} onTekrarKur={tekrarKur} altMenuVar />
+        <SecimEkrani secim={secim} liste={secilebilir} kapak={kapak} tekrarKurulur={gecmisIdler} onTekrarKur={tekrarKur} />
       </SafeAreaView>
     );
 

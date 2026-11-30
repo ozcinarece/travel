@@ -2,7 +2,8 @@
 // `nSec17`): basılı tutunca çoklu seçim, toplu silme / ayrılma. Saf kurallar (test edilir) ve seçim kancası burada; ekran
 // parçaları `components/seyahatler/SecimModu.tsx`'te. Yetki RLS'de (trips_delete = sahip, members_delete = kendi satırın).
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 
 import { useSeyahattenAyril } from '@/features/davet/sorgular';
@@ -101,11 +102,25 @@ export function onayMaddeleri(g: SilmeGruplari, benId: string | null | undefined
   return maddeler;
 }
 
-/** KK5: "3 gezi silindi" ya da "2 gezi silindi, 1 silinemedi"; hiçbiri olmadıysa "Silinemedi. Tekrar dene." */
-export function sonucMetni(basarili: number, hatali: number): string {
-  if (hatali === 0) return t('gezilerimV17.silindi', { n: basarili });
-  if (basarili === 0) return t('seyahatler.silHata');
-  return t('gezilerimV17.kismenSilindi', { n: basarili, h: hatali });
+/** Seçimin tamamı ayrılma mı (sahibi olmadığın geziler)? O zaman onayda ve düğmelerde "sil" denmez (#761 inceleme 2). */
+export function yalnizAyrilma(g: SilmeGruplari): boolean {
+  return g.ayril.length > 0 && g.tek.length === 0 && g.ortak.length === 0;
+}
+
+export type TopluSonuc = { silinen: number; ayrilan: number; hatali: number };
+
+/**
+ * KK5 · #761 inceleme 2: "3 gezi silindi", "2 geziden ayrıldın", karışıkta "2 gezi silindi, 1 geziden ayrıldın". Hata varsa
+ * sonuna yalnız silmede ", 1 silinemedi", ayrılma da varsa ", 1 işlenemedi". Hiçbiri olmadıysa silme ya da ayrılma hatası.
+ */
+export function sonucMetni(sonuc: TopluSonuc, g: SilmeGruplari): string {
+  const { silinen, ayrilan, hatali } = sonuc;
+  if (silinen === 0 && ayrilan === 0) return t(yalnizAyrilma(g) ? 'davet.grup.ayrilHata' : 'seyahatler.silHata');
+  const parcalar: string[] = [];
+  if (silinen > 0) parcalar.push(t('gezilerimV17.silindi', { n: silinen }));
+  if (ayrilan > 0) parcalar.push(t('gezilerimV17.ayrildin', { n: ayrilan }));
+  if (hatali > 0) parcalar.push(t(g.ayril.length > 0 ? 'gezilerimV17.islenemedi' : 'gezilerimV17.silinemedi', { h: hatali }));
+  return parcalar.join(', ');
 }
 
 /** KK5: seçilenleri sırayla siler ya da ayrılır; biri hata verirse diğerleri sürer. */
@@ -113,19 +128,22 @@ export async function topluCalistir(
   g: SilmeGruplari,
   sil: (id: string) => Promise<unknown>,
   ayril: (id: string) => Promise<unknown>,
-): Promise<{ basarili: number; hatali: number }> {
-  let basarili = 0;
-  let hatali = 0;
-  const isler = [...g.tek.map((sy) => () => sil(sy.id)), ...g.ortak.map((sy) => () => sil(sy.id)), ...g.ayril.map((sy) => () => ayril(sy.id))];
-  for (const is of isler) {
+): Promise<TopluSonuc> {
+  const sonuc: TopluSonuc = { silinen: 0, ayrilan: 0, hatali: 0 };
+  const isler: readonly (readonly [() => Promise<unknown>, 'silinen' | 'ayrilan'])[] = [
+    ...g.tek.map((sy) => [() => sil(sy.id), 'silinen'] as const),
+    ...g.ortak.map((sy) => [() => sil(sy.id), 'silinen'] as const),
+    ...g.ayril.map((sy) => [() => ayril(sy.id), 'ayrilan'] as const),
+  ];
+  for (const [is, tur] of isler) {
     try {
       await is();
-      basarili++;
+      sonuc[tur]++;
     } catch {
-      hatali++;
+      sonuc.hatali++;
     }
   }
-  return { basarili, hatali };
+  return sonuc;
 }
 
 /** KK2: seçim kümesinde bir geziyi açar ya da kapatır; küme boşalırsa mod kapanır (null). */
@@ -144,7 +162,7 @@ export function tumunuDegistir(secili: ReadonlySet<string> | null, idler: readon
 
 /**
  * Seçim modu: `liste` ekranda seçilebilen geziler (sırasıyla). Liste değişirse (gezi silindi, ayrıldın) seçim listede kalanlarla
- * sınırlanır. Android geri tuşu modu kapatır.
+ * sınırlanır. Android geri tuşu modu kapatır; dinleyici yalnız ekran odaktayken kuruludur (başka sekmede geri tuşu yutulmaz).
  */
 export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin: string) => void) {
   const { session } = useOturum();
@@ -173,16 +191,21 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
     if (!kosuyor.current) setOnayAcik(false);
   };
 
-  useEffect(() => {
-    if (!acik) return;
-    const abone = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (kosuyor.current) return true;
-      if (onayAcik) setOnayAcik(false);
-      else kapat();
-      return true;
-    });
-    return () => abone.remove();
-  }, [acik, onayAcik]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!acik) return;
+      const abone = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (kosuyor.current) return true;
+        if (onayAcik) setOnayAcik(false);
+        else {
+          setHam(null);
+          setOnayAcik(false);
+        }
+        return true;
+      });
+      return () => abone.remove();
+    }, [acik, onayAcik]),
+  );
 
   const gruplar = useMemo(() => silmeGruplari(secilen, benId), [secilen, benId]);
   const maddeler = useMemo(() => onayMaddeleri(gruplar, benId), [gruplar, benId]);
@@ -200,9 +223,9 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
     setDonmus(secilen);
     setCalisiyor(true);
     try {
-      const { basarili, hatali } = await topluCalistir(g, (id) => silK.mutateAsync(id), (id) => ayrilK.mutateAsync(id));
-      if (hatali > 0) void qc.invalidateQueries({ queryKey: ['seyahatler'] });
-      onBildirim(sonucMetni(basarili, hatali));
+      const sonuc = await topluCalistir(g, (id) => silK.mutateAsync(id), (id) => ayrilK.mutateAsync(id));
+      if (sonuc.hatali > 0) void qc.invalidateQueries({ queryKey: ['seyahatler'] });
+      onBildirim(sonucMetni(sonuc, g));
     } finally {
       kosuyor.current = false;
       setCalisiyor(false);
@@ -226,6 +249,8 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
     onayAc: () => setOnayAcik(true),
     onayKapat,
     gruplar,
+    /** Seçimin tamamı ayrılma: başlık "N geziden ayrılınsın mı?", düğmeler "Ayrıl". */
+    yalnizAyril: yalnizAyrilma(gruplar),
     maddeler,
     calisiyor,
     calistir,

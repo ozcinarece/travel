@@ -5,8 +5,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Alert, BackHandler } from 'react-native';
 
+import { AltMenu } from '@/components/menu/AltMenu';
 import { secimAlt } from '@/components/seyahatler/SecimModu';
-import { kisilerMetni, onayMaddeleri, secimDegistir, silmeGruplari, sonucMetni, topluCalistir, tumunuDegistir, type Parca } from '@/features/seyahatler/topluSecim';
+import { kisilerMetni, onayMaddeleri, secimDegistir, silmeGruplari, sonucMetni, topluCalistir, tumunuDegistir, yalnizAyrilma, type Parca } from '@/features/seyahatler/topluSecim';
 import { ayrilmaEkli } from '@/lib/ek';
 import type { SeyahatOzet } from '@/lib/tipler';
 
@@ -36,10 +37,16 @@ jest.mock('@/features/seyahatler/sorgular', () => ({
   useSeyahatSil: () => ({ mutateAsync: mockSil }),
 }));
 let mockParam: { bolum?: string } = {};
+const mockSecenek = jest.fn<(o: { tabBarStyle?: { display?: string } }) => void>();
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParam,
+  useNavigation: () => mockNavigasyon,
+  // Odak kancası: testte ekran hep odakta; `useFocusEffect` gibi cb değişince yeniden kurulur.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
 }));
+const mockNavigasyon = { setOptions: (o: { tabBarStyle?: { display?: string } }) => mockSecenek(o) };
 const { router: mockRouter } = jest.requireMock<{ router: Record<'push' | 'navigate', jest.Mock> }>('expo-router');
 
 const tz = 'Europe/Istanbul';
@@ -114,12 +121,28 @@ describe('saf kurallar', () => {
     const ayril = jest.fn(async (id: string) => {
       sira.push(id);
     });
-    const sonuc = await topluCalistir(silmeGruplari([tek, tek2, ortak, uyeOlunan], 'ben'), sil, ayril);
-    expect(sonuc).toEqual({ basarili: 3, hatali: 1 });
+    const g = silmeGruplari([tek, tek2, ortak, uyeOlunan], 'ben');
+    const sonuc = await topluCalistir(g, sil, ayril);
+    expect(sonuc).toEqual({ silinen: 2, ayrilan: 1, hatali: 1 });
     expect(sira).toEqual(['t1', 't2', 'o1', 'u1']);
-    expect(sonucMetni(3, 0)).toBe('3 gezi silindi');
-    expect(sonucMetni(2, 1)).toBe('2 gezi silindi, 1 silinemedi');
-    expect(sonucMetni(0, 2)).toBe('Silinemedi. Tekrar dene.');
+    const yalnizSil = silmeGruplari([tek, tek2, ortak], 'ben');
+    expect(sonucMetni({ silinen: 3, ayrilan: 0, hatali: 0 }, yalnizSil)).toBe('3 gezi silindi');
+    expect(sonucMetni({ silinen: 2, ayrilan: 0, hatali: 1 }, yalnizSil)).toBe('2 gezi silindi, 1 silinemedi');
+    expect(sonucMetni({ silinen: 0, ayrilan: 0, hatali: 2 }, yalnizSil)).toBe('Silinemedi. Tekrar dene.');
+  });
+
+  it('#761 inceleme 2: yalnız ayrılmada "sil" denmez; karışıkta silinen ve ayrılan ayrı sayılır, hata "işlenemedi"', () => {
+    const u2 = seyahat('u2', 'Kars', null, null, [uye('d', 'Deniz', 'owner'), uye('ben', 'Ece Ö')]);
+    const ayrilma = silmeGruplari([uyeOlunan, u2], 'ben');
+    expect(yalnizAyrilma(ayrilma)).toBe(true);
+    expect(yalnizAyrilma(silmeGruplari([tek, uyeOlunan], 'ben'))).toBe(false);
+    expect(yalnizAyrilma(silmeGruplari([tek], 'ben'))).toBe(false);
+    expect(sonucMetni({ silinen: 0, ayrilan: 2, hatali: 0 }, ayrilma)).toBe('2 geziden ayrıldın');
+    expect(sonucMetni({ silinen: 0, ayrilan: 1, hatali: 1 }, ayrilma)).toBe('1 geziden ayrıldın, 1 işlenemedi');
+    expect(sonucMetni({ silinen: 0, ayrilan: 0, hatali: 2 }, ayrilma)).toBe('Ayrılamadın. Tekrar dene.');
+    const karisik = silmeGruplari([tek, tek2, uyeOlunan], 'ben');
+    expect(sonucMetni({ silinen: 2, ayrilan: 1, hatali: 0 }, karisik)).toBe('2 gezi silindi, 1 geziden ayrıldın');
+    expect(sonucMetni({ silinen: 2, ayrilan: 0, hatali: 1 }, karisik)).toBe('2 gezi silindi, 1 işlenemedi');
   });
 
   it('KK2: seçim 0 → mod kapanır; hepsi seçiliyken "Seçimi kaldır" boşaltır', () => {
@@ -152,11 +175,21 @@ describe('ekran', () => {
     expect(e.getByText('2 seçildi')).toBeTruthy();
     expect(e.getByText('2 geziyi sil')).toBeTruthy();
     expect(mockRouter.push).not.toHaveBeenCalled();
+    // #761 inceleme 1: modda alt menü gizli (kanvas `Gezilerim_v17_Secim`).
+    expect(mockSecenek).toHaveBeenLastCalledWith({ tabBarStyle: { display: 'none' } });
     fireEvent.press(e.getByTestId('secim-satir-y1'));
     // KK3: yalnız 1 geçmiş gezi seçili → "Tekrar kur".
     fireEvent.press(e.getByTestId('secim-tekrar'));
     expect(mockRouter.navigate).toHaveBeenCalledWith(expect.objectContaining({ params: expect.objectContaining({ tekrar: 'g1' }) }));
     expect(e.queryByTestId('secim-modu')).toBeNull();
+    expect(mockSecenek).toHaveBeenLastCalledWith({ tabBarStyle: undefined });
+  });
+
+  it('#761 inceleme 1: odaktaki ekran tabBarStyle display none verince alt menü çizilmez', () => {
+    const state = { index: 0, routes: [{ key: 's', name: 'seyahatler' }] };
+    const props = (tabBarStyle?: object) => ({ state, descriptors: { s: { options: { tabBarStyle } } }, navigation: { emit: jest.fn(), navigate: jest.fn() } }) as unknown as Parameters<typeof AltMenu>[0];
+    expect(render(<AltMenu {...props({ display: 'none' })} />).queryByTestId('alt-menu-seyahatlerim')).toBeNull();
+    expect(render(<AltMenu {...props()} />).getByTestId('alt-menu-seyahatlerim')).toBeTruthy();
   });
 
   it('KK2: "Tümünü seç" → "Seçimi kaldır" → mod kapanır; ✕ ve Android geri tuşu kapatır', () => {
@@ -212,10 +245,15 @@ describe('ekran', () => {
     fireEvent(e.getByRole('button', { name: /^Düzce Gezisi,/ }), 'longPress');
     expect(e.getByText('1 seçildi')).toBeTruthy();
     expect(e.getByTestId('secim-tekrar')).toBeTruthy();
+    // #761 inceleme 2: yalnız ayrılmada "sil" denmez.
+    expect(e.getByTestId('secim-sil').props.accessibilityLabel).toBe('Ayrıl');
     fireEvent.press(e.getByTestId('secim-sil'));
+    expect(e.getByText('1 geziden ayrılınsın mı?')).toBeTruthy();
+    expect(e.queryByText('1 gezi silinsin mi?')).toBeNull();
     expect(e.getByText("Düzce Gezisi'nden ayrılırsın; diğerleri için durur.")).toBeTruthy();
+    expect(e.getByTestId('secim-onay-sil').props.accessibilityLabel).toBe('Ayrıl');
     fireEvent.press(e.getByTestId('secim-onay-sil'));
-    await waitFor(() => expect(e.getByText('1 gezi silindi')).toBeTruthy());
+    await waitFor(() => expect(e.getByText('1 geziden ayrıldın')).toBeTruthy());
     expect(mockAyril).toHaveBeenCalledWith('u1');
     expect(mockSil).not.toHaveBeenCalled();
   });

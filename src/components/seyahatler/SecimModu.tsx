@@ -103,11 +103,16 @@ function SecimSatiri({ seyahat, kapak, secili, onPress }: { seyahat: SeyahatOzet
   );
 }
 
-/** KK3: alt çubuk — kırmızı çerçeveli "N geziyi sil"; yalnız 1 geçmiş gezi seçiliyse solunda ikincil "Tekrar kur". */
+/** Seçimin tamamı ayrılmaysa "Ayrıl", değilse "N geziyi sil" (#761 inceleme 2). */
+function silMetni(secim: TopluSecim): string {
+  return secim.yalnizAyril ? t('gezilerimV17.ayril') : t('gezilerimV17.sil', { n: secim.secilen.length });
+}
+
+/** KK3: alt çubuk — kırmızı çerçeveli "N geziyi sil" (yalnız ayrılmada "Ayrıl"); yalnız 1 geçmiş gezi seçiliyse solunda ikincil "Tekrar kur". */
 function AltCubuk({ secim, tekrarKur, altBosluk }: { secim: TopluSecim; tekrarKur?: () => void; altBosluk: number }) {
-  const metin = t('gezilerimV17.sil', { n: secim.secilen.length });
+  const metin = silMetni(secim);
   return (
-    <View style={[s.cubuk, { paddingBottom: 12 + altBosluk }]}>
+    <View style={[s.cubuk, { paddingBottom: Math.max(12, altBosluk) }]}>
       {tekrarKur ? (
         <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatler.tekrarKur')} onPress={tekrarKur} style={({ pressed }) => [s.cubukDugme, s.tekrar, pressed && s.basili]} testID="secim-tekrar">
           <Text style={s.tekrarMetin}>{t('seyahatler.tekrarKur')}</Text>
@@ -136,14 +141,17 @@ function Madde({ parcalar }: { parcalar: Parca[] }) {
   );
 }
 
-/** KK4: onay sayfası — "N gezi silinsin mi?", gruplar, "Bu geri alınamaz.", kırmızı "N geziyi sil", "Vazgeç". */
+/**
+ * KK4: onay sayfası — "N gezi silinsin mi?", gruplar, "Bu geri alınamaz.", kırmızı "N geziyi sil", "Vazgeç". Seçimin tamamı
+ * ayrılmaysa başlık "N geziden ayrılınsın mı?", düğme "Ayrıl" (aynı kırmızı).
+ */
 function TopluSilOnayi({ secim }: { secim: TopluSecim }) {
   const n = secim.secilen.length;
-  const sil = t('gezilerimV17.sil', { n });
+  const sil = silMetni(secim);
   return (
     <AltPencere acik={secim.onayAcik} onKapat={secim.onayKapat} kapatEtiketi={t('genel.vazgec')} gorunus="durak" kilitli={secim.calisiyor} kaydirilir>
       <Text style={s.onayBaslik} accessibilityRole="header">
-        {t('gezilerimV17.onayBaslik', { n })}
+        {t(secim.yalnizAyril ? 'gezilerimV17.onayBaslikAyril' : 'gezilerimV17.onayBaslik', { n })}
       </Text>
       <View style={s.maddeler}>
         {secim.maddeler.map((m, i) => (
@@ -153,7 +161,7 @@ function TopluSilOnayi({ secim }: { secim: TopluSecim }) {
       <Text style={s.geriAlinamaz}>{t('gezilerimV17.geriAlinamaz')}</Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={secim.calisiyor ? t('gezilerimV17.siliniyor') : sil}
+        accessibilityLabel={secim.calisiyor ? t(secim.yalnizAyril ? 'gezilerimV17.ayriliyor' : 'gezilerimV17.siliniyor') : sil}
         accessibilityState={{ busy: secim.calisiyor, disabled: secim.calisiyor }}
         disabled={secim.calisiyor}
         onPress={() => void secim.calistir()}
@@ -170,8 +178,8 @@ function TopluSilOnayi({ secim }: { secim: TopluSecim }) {
 
 /**
  * Seçim modunun bütün ekranı: üst satır, gezi satırları, alt çubuk ve onay sayfası. `liste` ekranda seçilebilen geziler;
- * `tekrarKurulur` "Tekrar kur"un çıkabileceği (geçmiş) geziler. `altMenuVar`: sekme ekranında alt menü çubuğun altında kalır, güvenli
- * alan payı alt menüde.
+ * `tekrarKurulur` "Tekrar kur"un çıkabileceği (geçmiş) geziler. Alt menü modda gizlidir (kanvas `Gezilerim_v17_Secim`), alt çubuk
+ * ekranın dibinde ve güvenli alan payını kendisi alır.
  */
 export function SecimEkrani({
   secim,
@@ -179,14 +187,12 @@ export function SecimEkrani({
   kapak,
   tekrarKurulur,
   onTekrarKur,
-  altMenuVar = false,
 }: {
   secim: TopluSecim;
   liste: readonly SeyahatOzet[];
   kapak?: (sy: SeyahatOzet) => Kapak | null;
   tekrarKurulur: ReadonlySet<string>;
   onTekrarKur: (id: string) => void;
-  altMenuVar?: boolean;
 }) {
   const alan = useSafeAreaInsets();
   const tek = secim.secilen.length === 1 && tekrarKurulur.has(secim.secilen[0].id) ? secim.secilen[0] : null;
@@ -200,7 +206,7 @@ export function SecimEkrani({
       </ScrollView>
       <AltCubuk
         secim={secim}
-        altBosluk={altMenuVar ? 0 : alan.bottom}
+        altBosluk={alan.bottom}
         tekrarKur={
           tek
             ? () => {
