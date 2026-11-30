@@ -4,7 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
-import { anaV5, gunUstuMetin, renk, yazi } from '@/theme';
+import { anaV5, gunUstuMetin, renk, yazi, yerEkleV18 } from '@/theme';
 
 import { GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALKA, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
@@ -72,6 +72,19 @@ export function pinGorselAdi(pin: HaritaPini): string | undefined {
   else ad = `${on}daire-${pin.ikon ?? 'kamera'}${son}`;
   return ad in PIN_IKONLARI ? ad : undefined;
 }
+
+/**
+ * #776 KK4: işaretçinin (Marker / AdvancedMarker) opaklığı. Gün dairesinin %90'ı içeride yalnız daireye verilir (avatar tam
+ * opak), işaretçi 1; diğer pinlerde `opaklik`.
+ */
+export function isaretciOpakligi(pin: HaritaPini): number {
+  return pin.tur === 'gun' ? 1 : (pin.opaklik ?? 1);
+}
+
+/** #776 KK4: gün dairesindeki avatarın dış çapı ve daireden taşması (kanvas: sağdan 8, üstten 10). */
+const GUN_AVATAR_CAP = 16;
+const GUN_AVATAR_TASMA_SAG = 8;
+const GUN_AVATAR_TASMA_UST = 10;
 
 /** İğne SVG'sinin yerleşim kutusundan dışa payı (siyah halka + küçük gölge). */
 const IGNE_PAY = 6;
@@ -300,10 +313,21 @@ export function PinIcerigi({
  */
 function V18Pin({ pin }: { pin: HaritaPini }) {
   if (pin.tur === 'gun') {
+    const gunArkadas = pin.arkadas;
     return (
-      <View style={s.v18Pay} collapsable={false}>
-        <View style={[s.v18Gun, s.v18KucukGolge, { backgroundColor: pin.renk }]}>
-          <Text style={[s.v18GunMetin, { color: gunUstuMetin(pin.renk) }]}>{pin.etiket ?? ''}</Text>
+      // #776 KK4: avatar taşması için pay her yanda eşit (çapa daire merkezinde kalır). Avatar dairenin KARDEŞİ: mutlak konum
+      // kenarsız sarmalayıcıdan ölçülür (dairenin 2 pt kenarının içinden değil), taşma tam sağdan 8 / üstten 10. %90 opaklık
+      // (`opaklik`) yalnız dairede; avatar tam opak (işaretçi opaklığı `isaretciOpakligi` ile 1).
+      <View style={[s.v18Pay, gunArkadas && s.v18GunAvatarPay]} collapsable={false}>
+        <View testID="gun-sarmal" style={s.v18GunSarmal}>
+          <View testID="gun-daire" style={[s.v18Gun, s.v18KucukGolge, { backgroundColor: pin.renk, opacity: pin.opaklik ?? 1 }]}>
+            <Text style={[s.v18GunMetin, { color: gunUstuMetin(pin.renk) }]}>{pin.etiket ?? ''}</Text>
+          </View>
+          {gunArkadas ? (
+            <View testID="gun-avatar" style={[s.v18GunAvatar, !gunArkadas.harf && s.v18GunAvatarGizli]}>
+              {gunArkadas.harf ? <Text style={s.v18GunAvatarMetin}>{gunArkadas.harf}</Text> : null}
+            </View>
+          ) : null}
         </View>
       </View>
     );
@@ -376,6 +400,13 @@ const s = StyleSheet.create({
   v18AvatarMetin: { fontFamily: yazi.ekstra, fontSize: 10, color: renk.zemin },
   v18Gun: { width: GUN_PIN_CAP, height: GUN_PIN_CAP, borderRadius: GUN_PIN_CAP / 2, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   v18GunMetin: { fontFamily: yazi.ekstra, fontSize: 11 },
+  // #776 KK4 (kanvas `YerEkle_v18_Haller` 3): 22 pt dairenin sağ üstünde dıştan 16 pt Gece avatar (sağdan 8, üstten 10 taşar),
+  // 2 pt beyaz kenar, 8/800 beyaz baş harf; adı gizli üyede (#510) baş harfsiz gri #C4C9D4.
+  v18GunAvatarPay: { padding: GUN_AVATAR_TASMA_UST },
+  v18GunSarmal: { width: GUN_PIN_CAP, height: GUN_PIN_CAP },
+  v18GunAvatar: { position: 'absolute', top: -GUN_AVATAR_TASMA_UST, right: -GUN_AVATAR_TASMA_SAG, width: GUN_AVATAR_CAP, height: GUN_AVATAR_CAP, borderRadius: GUN_AVATAR_CAP / 2, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  v18GunAvatarGizli: { backgroundColor: yerEkleV18.gunsuz },
+  v18GunAvatarMetin: { fontFamily: yazi.ekstra, fontSize: 8, lineHeight: 10, color: renk.zemin },
   v18Kume: { width: 34, height: 34, borderRadius: 17, backgroundColor: renk.ana, borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)', alignItems: 'center', justifyContent: 'center' },
   v18KumeMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.zemin },
   sutun: { alignItems: 'center', width: 140 },

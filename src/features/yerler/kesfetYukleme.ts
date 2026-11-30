@@ -22,7 +22,19 @@ const sehirYaricaplari = new Map<string, number>();
  * ayrı tutulur; harita bunları il listesinin yanında gösterir); `yakinindaArananlar` — oturumda aranmış "yer|çip" anahtarları
  * (`yakinindaIstegi`; zoom'dan bağımsız).
  */
-type Birikim = { yerler: Map<string, HafifYer>; surum: number; arananlar: Alan[]; yakininda: Map<string, HafifYer>; yakinindaArananlar: Set<string> };
+/**
+ * #776 KK2–KK3: `yakinindaSonuclari` — her "yer|çip" isteğinin (süzgeçten geçen) sonuç kimlikleri (0 sonuç da kaydedilir);
+ * `yakinindaSecili` — seçili çipler (haritada yalnız bunların sonuçları; oturum boyu, ekran yeniden açılsa da).
+ */
+type Birikim = {
+  yerler: Map<string, HafifYer>;
+  surum: number;
+  arananlar: Alan[];
+  yakininda: Map<string, HafifYer>;
+  yakinindaArananlar: Set<string>;
+  yakinindaSonuclari: Map<string, string[]>;
+  yakinindaSecili: Set<string>;
+};
 const birikimler = new Map<string, Birikim>();
 /** Oturum başına Nearby isteği sayısı (KK10 ölçümü, tanı şeridi). */
 export const kesfetSayaci = { istek: 0, hata: 0 };
@@ -39,7 +51,7 @@ export function kesfetBelleginiSifirla() {
 export function birikimiAl(seyahatId: string): Birikim {
   let b = birikimler.get(seyahatId);
   if (!b) {
-    b = { yerler: new Map(), surum: 0, arananlar: [], yakininda: new Map(), yakinindaArananlar: new Set() };
+    b = { yerler: new Map(), surum: 0, arananlar: [], yakininda: new Map(), yakinindaArananlar: new Set(), yakinindaSonuclari: new Map(), yakinindaSecili: new Set() };
     birikimler.set(seyahatId, b);
   }
   return b;
@@ -48,14 +60,14 @@ export function birikimiAl(seyahatId: string): Birikim {
 const merkezAnahtari = (m: Konum) => `${m.lat.toFixed(4)},${m.lng.toFixed(4)}`;
 
 /** Bir Nearby isteği; konaklama birincil tipli sonuç süzülür (#164 KK2), birikime eklenir. Gelen (süzgeçten geçen) sayıyı döner. */
-async function iste(seyahatId: string, cip: OneriCipi, merkez: Konum & { yaricapM?: number }, sehir: boolean, hedef: 'yerler' | 'yakininda' = 'yerler'): Promise<{ gelen: number; yaricapM: number }> {
+async function iste(seyahatId: string, cip: OneriCipi, merkez: Konum & { yaricapM?: number }, sehir: boolean, hedef: 'yerler' | 'yakininda' = 'yerler'): Promise<{ gelen: number; yaricapM: number; idler: string[] }> {
   kesfetSayaci.istek += 1;
   try {
     const { yerler, yaricapM } = await kesfetYerleri({ cip, merkez, sehir });
     const b = birikimiAl(seyahatId);
     const uygun = yerler.filter((y) => !konaklamaMi(y.primary_type));
     if (birikimeEkle(b[hedef], uygun) > 0) b.surum += 1;
-    return { gelen: uygun.length, yaricapM };
+    return { gelen: uygun.length, yaricapM, idler: uygun.map((y) => y.place_id) };
   } catch (e) {
     kesfetSayaci.hata += 1;
     throw e;
@@ -133,7 +145,8 @@ export async function yakinindaAra(seyahatId: string, anahtar: string, yer: Konu
   if (b.yakinindaArananlar.has(onbellek)) return { istek: 0, genisletildi: false, alan, hata: false, tekrar: true };
   b.yakinindaArananlar.add(onbellek);
   try {
-    await iste(seyahatId, cip, { ...alan.merkez, yaricapM: alan.yaricapM }, false, 'yakininda');
+    const { idler } = await iste(seyahatId, cip, { ...alan.merkez, yaricapM: alan.yaricapM }, false, 'yakininda');
+    b.yakinindaSonuclari.set(onbellek, idler);
     return { istek: 1, genisletildi: false, alan, hata: false, tekrar: false };
   } catch (e) {
     b.yakinindaArananlar.delete(onbellek);
@@ -163,17 +176,25 @@ export type KesfetOnerileri = {
   /** "Bu alanda ara" isteği yolda. */
   alanAraniyor: boolean;
   alandaAra: (bolge: HaritaBolgesi, cip: OneriCipi) => void;
-  /** #758 KK11: "Yakınında" sonuçları (oturum boyu birikir). */
+  /** #758 KK11 · #776 KK2: seçili "Yakınında" çiplerinin sonuçları (seçimi kaldırılan çipin pinleri gizlenir). */
   yakinindaYerleri: HafifYer[];
-  /** #758 KK11: "Yakınında" isteği yolda olan anahtar (yer + çip); yoksa null. */
-  yakinindaYolda: string | null;
-  /** `yer`: kartta açık yerin konumu (aramanın merkezi). */
-  yakinindaAra: (anahtar: string, yer: Konum, cip: OneriCipi) => void;
+  /** #776 KK2: seçili çiplerin anahtarları (yer + çip). */
+  yakinindaSecili: ReadonlySet<string>;
+  /** #758 KK11: "Yakınında" isteği yolda olan anahtarlar (yer + çip). */
+  yakinindaYolda: ReadonlySet<string>;
+  /** #776 KK3: biten isteklerin sonuç sayısı (anahtar → sayı; 0 dahil). */
+  yakinindaSayilari: ReadonlyMap<string, number>;
   /**
-   * #758 KK11: son "Yakınında" isteğinin hatası — ortak öneri hatasından (`hata` / `sinir`) ayrı: başarılı bir "Yakınında"
-   * isteği şehir / "Bu alanda ara" hatasını (429 dahil) silmez. `sinir`: günlük Places sınırı. Hata yoksa null.
+   * #776 KK2: çipe dokunma — seçili değilse seçer (oturumda aranmamışsa tek istek; arandıysa önbellekten, istek yok), seçiliyse
+   * seçimi kaldırır. `yer`: kartta açık yerin konumu (aramanın merkezi).
    */
-  yakinindaHata: { sinir: boolean } | null;
+  yakinindaDegistir: (anahtar: string, yer: Konum, cip: OneriCipi) => void;
+  /**
+   * #758 KK11: son düşen "Yakınında" isteğinin hatası (hangi anahtar) — ortak öneri hatasından (`hata` / `sinir`) ayrı: başarılı
+   * bir "Yakınında" isteği şehir / "Bu alanda ara" hatasını (429 dahil) silmez. `sinir`: günlük Places sınırı. Düşen çipin seçimi
+   * kalkar; yeniden dokunmak yeniden dener. Hata yoksa null.
+   */
+  yakinindaHata: { anahtar: string; sinir: boolean } | null;
 };
 
 /**
@@ -245,20 +266,40 @@ export function useKesfetOnerileri(seyahatId: string, merkez: Konum | null, cipl
   );
 
   // #758 KK11: "Yakınında" — tek istek; aynı anahtar oturumda bir kez (`yakinindaAra` kendisi de korur).
-  const [yakinindaYolda, setYakinindaYolda] = useState<string | null>(null);
-  const [yakinindaHata, setYakinindaHata] = useState<{ sinir: boolean } | null>(null);
-  const yakinindaIste = useCallback(
+  // #776 KK2: çip seçimi aç / kapa; seçim birikimde (oturum boyu), `secimSurum` ekranı tazeler.
+  const [yakinindaYolda, setYakinindaYolda] = useState<ReadonlySet<string>>(() => new Set());
+  const [yakinindaHata, setYakinindaHata] = useState<{ anahtar: string; sinir: boolean } | null>(null);
+  const [secimSurum, setSecimSurum] = useState(0);
+  const yakinindaDegistir = useCallback(
     (anahtar: string, yer: Konum, cip: OneriCipi) => {
+      const b = birikimiAl(seyahatId);
+      setSecimSurum((n) => n + 1);
+      if (b.yakinindaSecili.has(anahtar)) {
+        b.yakinindaSecili.delete(anahtar);
+        return;
+      }
+      b.yakinindaSecili.add(anahtar);
+      setYakinindaHata((o) => (o?.anahtar === anahtar ? null : o));
+      // Oturumda arandı (ya da istek yolda): önbellekten, yeni istek yok.
       if (yakinindaArandi(seyahatId, anahtar)) return;
-      setYakinindaYolda(anahtar);
+      setYakinindaYolda((o) => new Set(o).add(anahtar));
       yakinindaAra(seyahatId, anahtar, yer, cip)
         .then((s) => {
-          if (!canli.current || s.tekrar) return;
-          setYakinindaHata(s.hata ? { sinir: s.sinir === true } : null);
+          if (s.tekrar) return;
+          if (s.hata) b.yakinindaSecili.delete(anahtar);
+          if (!canli.current) return;
+          setYakinindaHata((o) => (s.hata ? { anahtar, sinir: s.sinir === true } : o?.anahtar === anahtar ? null : o));
           setSurum(birikimiAl(seyahatId).surum);
+          setSecimSurum((n) => n + 1);
         })
         .finally(() => {
-          if (canli.current) setYakinindaYolda((o) => (o === anahtar ? null : o));
+          if (!canli.current) return;
+          setYakinindaYolda((o) => {
+            if (!o.has(anahtar)) return o;
+            const y = new Set(o);
+            y.delete(anahtar);
+            return y;
+          });
         });
     },
     [seyahatId],
@@ -267,10 +308,18 @@ export function useKesfetOnerileri(seyahatId: string, merkez: Konum | null, cipl
   // Liste yalnız sürüm değişince yeniden sıralanır (#68 🔴2). Aranan alanlar da sürümle (ve yükleme bitince) tazelenir.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const yerler = useMemo(() => birikimListesi(birikimiAl(seyahatId).yerler), [seyahatId, surum]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const yakinindaYerleri = useMemo(() => birikimListesi(birikimiAl(seyahatId).yakininda), [seyahatId, surum]);
+  // #776 KK2: yalnız seçili çiplerin sonuçları.
+  const yakinindaSecimi = useMemo(() => {
+    const b = birikimiAl(seyahatId);
+    const secili = new Set(b.yakinindaSecili);
+    const sayilar = new Map([...b.yakinindaSonuclari].map(([k, v]) => [k, v.length] as const));
+    const idler = new Set([...secili].flatMap((k) => b.yakinindaSonuclari.get(k) ?? []));
+    const yerler = birikimListesi(b.yakininda).filter((y) => idler.has(y.place_id));
+    return { secili, sayilar, yerler };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seyahatId, surum, secimSurum]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const arananlar = useMemo(() => [...birikimiAl(seyahatId).arananlar], [seyahatId, surum, alanYolda]);
   const sehirAlani = useMemo(() => (lat == null || lng == null ? null : { merkez: { lat, lng }, yaricapM: yaricap ?? VARSAYILAN_SEHIR_YARICAPI_M }), [lat, lng, yaricap]);
-  return { yerler, yukleniyor: yolda > 0 || alanYolda > 0, hata, sinir, sehirAlani, arananlar, genisAlan: genis, alanAraniyor: alanYolda > 0, alandaAra: ara, yakinindaYerleri, yakinindaYolda, yakinindaAra: yakinindaIste, yakinindaHata };
+  return { yerler, yukleniyor: yolda > 0 || alanYolda > 0, hata, sinir, sehirAlani, arananlar, genisAlan: genis, alanAraniyor: alanYolda > 0, alandaAra: ara, yakinindaYerleri: yakinindaSecimi.yerler, yakinindaSecili: yakinindaSecimi.secili, yakinindaYolda, yakinindaSayilari: yakinindaSecimi.sayilar, yakinindaDegistir, yakinindaHata };
 }
