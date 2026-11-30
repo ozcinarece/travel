@@ -86,19 +86,22 @@ export default function GirisEkrani() {
 }
 
 // Kanvastaki tanıtım kartı: sabit örnek program parçası (beyaz kart, yeşil "Şu an seyahatte", Mandalina durak).
+// #381: örnek, yayındaki `istanbulda-bir-gun`'un ilk iki durağı (Sultanahmet Camii 30 dk → Ayasofya); metin ve saatler tr.json'da.
 function OnizlemeKarti() {
   return (
     <View style={k.kart}>
       <Text style={k.durum}>{t('giris.onizleme.durum')}</Text>
-      <View style={k.satir}>
-        <Text style={k.saat}>10:42</Text>
-        <Text style={k.durak} numberOfLines={1}>
+      {/* #381: durak iki satıra inince saat ilk satırla hizalı kalır (kanvas `align-items: baseline`). */}
+      <View style={[k.satir, k.satirIlk]} testID="onizleme-satir1">
+        <Text style={k.saat}>{t('giris.onizleme.saat1')}</Text>
+        {/* #381: kanvasta durak adında kesme yok; "Sultanahmet Camii · 30 dk" dar kartta iki satıra iner, süre kesilmez. */}
+        <Text style={k.durak} numberOfLines={2}>
           {t('giris.onizleme.durak1')} <Text style={k.ek}>{t('giris.onizleme.sure1')}</Text>
         </Text>
       </View>
       <Text style={k.yuruyus}>{t('giris.onizleme.yuruyus')}</Text>
-      <View style={k.satir}>
-        <Text style={k.saat}>12:00</Text>
+      <View style={k.satir} testID="onizleme-satir2">
+        <Text style={k.saat}>{t('giris.onizleme.saat2')}</Text>
         <View style={k.vurgu}>
           <Text style={k.durak} numberOfLines={1}>
             {t('giris.onizleme.durak2')} <Text style={k.ekKoyu}>{t('giris.onizleme.ekleyen')}</Text>
@@ -125,6 +128,7 @@ const k = StyleSheet.create({
   kart: { position: 'absolute', right: 30, top: '42%', width: 220, padding: 14, borderRadius: 18, backgroundColor: renk.zemin, gap: 8, ...haritaGolgesi },
   durum: { fontFamily: yazi.ekstra, fontSize: 11, color: renk.basari },
   satir: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  satirIlk: { alignItems: 'baseline' },
   saat: { width: 36, fontFamily: yazi.ekstra, fontSize: 12, color: renk.ikincil },
   durak: { flexShrink: 1, fontFamily: yazi.ekstra, fontSize: 13, color: renk.metin },
   ek: { fontFamily: yazi.yari, color: renk.ikincil },
