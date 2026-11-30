@@ -161,7 +161,7 @@ begin
            round(percentile_cont(0.5) within group (order by h.tl_kurus))::bigint as gercek,
            round(percentile_cont(0.5) within group (order by abs(h.tl_kurus - h.tahmin_kurus)::double precision / h.tl_kurus) * 100)::integer as sapma
     from public.harcamalar h
-    where not h.taslak and h.yol_cifti_id is not null and h.tahmin_kurus is not null and h.tl_kurus > 0
+    where not h.taslak and h.kategori = 'ulasim' and h.yol_cifti_id is not null and h.tahmin_kurus is not null and h.tl_kurus > 0
     group by h.yol_cifti_id
   ) s;
 end;

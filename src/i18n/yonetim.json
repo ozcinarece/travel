@@ -776,6 +776,6 @@
     "altSatirEtiket": "{tur} · alt satır (isteğe bağlı)",
     "ogrenme": "Kesinleşen {n} · ortanca gerçek {gercek} · ortanca sapma %{sapma}",
     "ogrenmeYok": "Kesinleşen: —",
-    "ogrenmeYardim": "Kesinleşen: sürücünün gerçek tutarı yazdığı yol taslakları (bütün ekiplerin toplamı). Sapma, ilk tahminle gerçek tutar arasındaki farkın gerçek tutara oranıdır. 3'ten az kesinleşmede — görünür."
+    "ogrenmeYardim": "Kesinleşen: sürücünün gerçek tutarı yazdığı yol taslakları (bütün seyahatlerin toplamı). Sapma, ilk tahminle gerçek tutar arasındaki farkın gerçek tutara oranıdır. 3'ten az kesinleşmede — görünür."
   }
 }
