@@ -119,7 +119,10 @@ export type IkonAdi =
   // #242 (kanvas 23d · Konum izni): satırdaki iğne (A · B), "Ayarları aç" dişlisi (B), Plan uyarısındaki bilgi dairesi (C).
   | 'konumIzin'
   | 'ayarDisli'
-  | 'bilgi';
+  | 'bilgi'
+  // #230 (kanvas 25e): Bakiyeler IBAN kutusu — Paylaş oku ve "Sohbette iste" balonu.
+  | 'paylasIban'
+  | 'sohbetIste';
 
 type Props = {
   ad: IkonAdi;
@@ -392,6 +395,10 @@ export function Ikon({ ad, boyut = 24, renk, kalinlik = 2, dolgu }: Props) {
           <Path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" {...ortak} />
           <Path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" {...ortak} />
         </>
+      ) : ad === 'paylasIban' ? (
+        <Path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6" {...ortak} />
+      ) : ad === 'sohbetIste' ? (
+        <Path d="M4 5h16v11H9l-5 4z" {...ortak} />
       ) : ad === 'paylas' ? (
         <>
           <Path d="M12 3v12M8 7l4-4 4 4" {...ortak} />

@@ -1574,8 +1574,16 @@
     "hatirlatma": {
       "baslik": "Gezi bitti · kim kime ne borçlu",
       "borcun": "Borcun: {liste}",
-      "alacagin": "Sana borçlular: {liste}",
-      "iban": "IBAN: {iban}"
+      "alacagin": "Sana borçlular: {liste}"
+    },
+    "ibanKutusu": {
+      "etiket": "{sahibi} IBAN'ı",
+      "paylas": "Paylaş",
+      "paylasEtiket": "{sahibi} IBAN'ını paylaş",
+      "eklemedi": "{ad} IBAN eklemedi",
+      "iste": "Sohbette iste",
+      "isteEtiket": "{sahibi} IBAN'ını sohbette iste",
+      "isteMetin": "{ad}, sana {tutar} göndereceğim. IBAN'ını atar mısın?"
     },
     "taslak": {
       "etiket": "Taslak",
