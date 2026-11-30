@@ -32,6 +32,8 @@ type BalonProps = {
   /** #737 KK10: "Nasıl gidelim?" kartı dokununca yol ekranını açar. */
   onPress?: () => void;
   ipucu?: string;
+  /** #780 KK4: ekran okuyucu etiketi (yol kartının özeti). */
+  etiket?: string;
   /**
    * #227 KK4: saatin altında (kendi mesajımda bir kez "basılı tut" ipucu). #775 KK1: balonun Pressable'ının dışında, kardeş öge:
    * ekran okuyucu ipucuna ve Tamam'a ayrı odaklanır, ipucuna uzun basmak silme menüsünü açmaz.
@@ -39,7 +41,7 @@ type BalonProps = {
   alt?: ReactNode;
 };
 
-export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, saat, okundu, ek, onUzunBas, onPress, ipucu, alt }: BalonProps) {
+export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, saat, okundu, ek, onUzunBas, onPress, ipucu, etiket, alt }: BalonProps) {
   const metinVar = silindi || metin.trim().length > 0;
   const govde = (
     <View style={[s.sutun, { alignItems: benim ? 'flex-end' : 'flex-start' }]}>
@@ -62,6 +64,7 @@ export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, 
       delayLongPress={350}
       disabled={!onUzunBas && !onPress}
       accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={etiket}
       accessibilityHint={ipucu ?? (onUzunBas ? t('sohbet.uzunBas') : undefined)}>
       {benim ? (
         govde

@@ -1941,6 +1941,13 @@
     "yuklenemedi": "Yol seçenekleri yüklenemedi",
     "tekrarDene": "Tekrar dene",
     "sohbetKartiIpucu": "Yol seçeneklerini açar",
+    "sohbetKarti": {
+      "etiket": "YOL OYLAMASI",
+      "oyVerdi": "{n}/{m} kişi oy verdi",
+      "bak": "Seçeneklere bak",
+      "erisim": "Nasıl gidelim? {ozet}",
+      "satirErisim": "{ad} {n} oy"
+    },
     "kalkis": {
       "baslik": "Nereden yola çıkıyorsun?",
       "ara": "Şehir ara",

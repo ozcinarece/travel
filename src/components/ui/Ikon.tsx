@@ -74,6 +74,8 @@ export type IkonAdi =
   // #737 (UX önerileri kanvası `Yol_v15_Karsilastir`): Nasıl gidelim? kartlarında hızlı tren ve otobüs (araba `arabaV7p`).
   | 'trenV15'
   | 'otobusV15'
+  // #780 (UX önerileri kanvası `Yol_v15_SohbetKarti` hal 3): Nasıl gidelim? Uçak seçeneği.
+  | 'ucakV15'
   // #580 (UX önerileri kanvası `Dalga1_DurakCekmecesi` · `Dalga1_GecikmeBandi`): çekmecede Atla, Yarına taşı, Çıkar; gecikme
   // bandındaki saat.
   | 'atlaD1'
@@ -354,6 +356,8 @@ export function Ikon({ ad, boyut = 24, renk, kalinlik = 2, dolgu }: Props) {
           <Rect x={4} y={4} width={16} height={13} rx={2} {...ortak} />
           <Path d="M4 11h16M7 20v-3M17 20v-3" {...ortak} />
         </>
+      ) : ad === 'ucakV15' ? (
+        <Path d="M12 3c1 0 1.5 1 1.5 2.5V19M10.5 19V5.5C10.5 4 11 3 12 3M4 14l6.5-3.5M20 14l-6.5-3.5M9 21l1.5-2h3L15 21" {...ortak} />
       ) : ad === 'yatakV7p' ? (
         <Path d="M4 18V8M4 13h16v5M8 13v-2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" {...ortak} />
       ) : ad === 'arabaV7p' ? (
