@@ -10,12 +10,12 @@ describe('seciliKaydirma (#421)', () => {
     expect(seciliKaydirma(16, 80, 0, 360)).toBeNull();
   });
   it('sağda taşan sekme kenarıyla birlikte görünür alana gelir', () => {
-    // 5. sekme: x 367, genişlik 81 → sağ kenar 448 + 16 = 464; 360 px'te 104 kaydırılır.
-    expect(seciliKaydirma(367, 81, 0, 360)).toBe(104);
+    // 5. sekme: x 367, genişlik 81 → sağ kenar 448 + 24 (#829 KK2) = 472; 360 px'te 112 kaydırılır.
+    expect(seciliKaydirma(367, 81, 0, 360)).toBe(112);
   });
   it('solda kalan sekmeye geri kaydırılır (0’ın altına inmez)', () => {
     expect(seciliKaydirma(16, 80, 104, 360)).toBe(0);
-    expect(seciliKaydirma(120, 57, 200, 360)).toBe(104);
+    expect(seciliKaydirma(120, 57, 200, 360)).toBe(96);
   });
   it('genişlik bilinmeden kaydırılmaz', () => {
     expect(seciliKaydirma(367, 81, 0, 0)).toBeNull();
@@ -49,7 +49,7 @@ describe('SekmeSatiri (#421)', () => {
     e.getAllByRole('tab').forEach((t, i) => fireEvent(t.parent!, 'layout', { nativeEvent: { layout: { x: xler[i], y: 0, width: wler[i], height: 44 } } }));
     expect(kaydir).not.toHaveBeenCalled();
     e.rerender(ciz(4));
-    expect(kaydir).toHaveBeenLastCalledWith({ x: 104, animated: true });
+    expect(kaydir).toHaveBeenLastCalledWith({ x: 112, animated: true });
     kaydir.mockRestore();
   });
 });
