@@ -23,10 +23,12 @@
     "gomuluTarayici": "Instagram ya da Facebook gibi bir uygulamanın içinden giriş yapılamıyor. Linki uygulamanın menüsünden tarayıcıda aç ya da sohbetteki linke basılı tutup kopyala, Chrome veya Safari'ye yapıştır.",
     "onizleme": {
       "durum": "● Şu an seyahatte",
-      "durak1": "Forum Romanum",
-      "sure1": "· 1 sa",
-      "yuruyus": "18 dk yürüyüş",
-      "durak2": "Pantheon",
+      "saat1": "10:42",
+      "durak1": "Sultanahmet Camii",
+      "sure1": "· 30 dk",
+      "yuruyus": "5 dk yürüyüş",
+      "saat2": "11:17",
+      "durak2": "Ayasofya",
       "ekleyen": "· Ayşe ekledi"
     },
     "profilHata": "Profilin hazırlanamadı. Bağlantını kontrol edip tekrar dene."
