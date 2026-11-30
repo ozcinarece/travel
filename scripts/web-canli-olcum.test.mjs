@@ -57,7 +57,7 @@ test("fontlar: HTML dönen (#542 belirtisi) ya da 404 olan geçmez", () => {
     { yol: "/c.ttf", durum: 200, tur: "font/ttf" },
   ]);
   assert.equal(s.gecti, false);
-  assert.equal(s.neden, "2 font isteği geçmedi");
+  assert.equal(s.neden, "2 font adresi geçmedi");
 });
 
 test("fontlar: hiç istek yoksa ölçüm geçersiz", () => {
@@ -138,4 +138,60 @@ test("uzantı sayımı: ttf hiç yoksa da yazılır (#542 KK2 web'de woff2 ile �
     { yol: "/f/b.woff2", durum: 200, tur: "text/html" },
   ]);
   assert.equal(uzantiSayilari(s.satirlar), "ttf 0 · woff2 1/2");
+});
+
+test("fontlar: önce 200 dönen adrese gelen 304 geçer, adres bir kez yazılır (#542, 30 Kasım web-yayin)", () => {
+  const s = fontlariDegerlendir([
+    { yol: "/Figtree_400Regular.ttf", durum: 200, tur: "font/ttf" },
+    { yol: "/Figtree_700Bold.ttf", durum: 200, tur: "font/ttf" },
+    { yol: "/Figtree_700Bold.ttf", durum: 304, tur: undefined },
+    { yol: "/Figtree_400Regular.ttf", durum: 304, tur: "" },
+  ]);
+  assert.equal(s.gecti, true);
+  assert.equal(s.satirlar.length, 2);
+  assert.deepEqual(
+    s.satirlar.map((x) => [x.yol, x.durum]),
+    [
+      ["/Figtree_400Regular.ttf", 200],
+      ["/Figtree_700Bold.ttf", 200],
+    ],
+  );
+});
+
+test("fontlar: önünde 200 olmayan 304 geçmez", () => {
+  const s = fontlariDegerlendir([{ yol: "/a.ttf", durum: 304, tur: "" }]);
+  assert.equal(s.gecti, false);
+  assert.equal(s.neden, "1 font adresi geçmedi");
+});
+
+test("fontlar: tekrar istekte HTML ya da 404 dönerse adres düşer; ilk hata korunur", () => {
+  const s = fontlariDegerlendir([
+    { yol: "/a.ttf", durum: 200, tur: "font/ttf" },
+    { yol: "/a.ttf", durum: 200, tur: "text/html" },
+    { yol: "/b.ttf", durum: 404, tur: "text/html" },
+    { yol: "/b.ttf", durum: 200, tur: "font/ttf" },
+  ]);
+  assert.equal(s.gecti, false);
+  assert.equal(s.neden, "2 font adresi geçmedi");
+  assert.equal(s.satirlar.find((x) => x.yol === "/a.ttf").tur, "text/html");
+  assert.equal(s.satirlar.find((x) => x.yol === "/b.ttf").durum, 404);
+});
+
+test("rapor: tekrar istenen fontlar tabloda ve sayımda bir kez görünür; yetim 304 nedenini yazar", () => {
+  const font = fontlariDegerlendir([
+    { yol: "/a.ttf", durum: 200, tur: "font/ttf" },
+    { yol: "/b.ttf", durum: 200, tur: "font/ttf" },
+    { yol: "/a.ttf", durum: 304, tur: "" },
+    { yol: "/b.ttf", durum: 304, tur: "" },
+  ]);
+  assert.equal(uzantiSayilari(font.satirlar), "ttf 2/2");
+  const md = rapor("https://x.dev", font, { gecti: true, neden: "" });
+  assert.equal(md.split("\n").filter((l) => l.startsWith("| `")).length, 2);
+  assert.doesNotMatch(md, /304/);
+
+  const yetim = fontlariDegerlendir([{ yol: "/c.ttf", durum: 304, tur: "" }]);
+  assert.match(
+    rapor("https://x.dev", yetim, { gecti: true, neden: "" }),
+    /\| `\/c\.ttf` \| 304 ❌ \| önünde 200 yok \|/,
+  );
 });
