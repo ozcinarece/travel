@@ -29,9 +29,12 @@ type BalonProps = {
   /** Mekan kartı, oylama, fotoğraf. */
   ek?: ReactNode;
   onUzunBas?: () => void;
+  /** #737 KK10: "Nasıl gidelim?" kartı dokununca yol ekranını açar. */
+  onPress?: () => void;
+  ipucu?: string;
 };
 
-export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, saat, okundu, ek, onUzunBas }: BalonProps) {
+export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, saat, okundu, ek, onUzunBas, onPress, ipucu }: BalonProps) {
   const metinVar = silindi || metin.trim().length > 0;
   const govde = (
     <View style={[s.sutun, { alignItems: benim ? 'flex-end' : 'flex-start' }]}>
@@ -48,7 +51,13 @@ export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, 
     </View>
   );
   return (
-    <Pressable onLongPress={onUzunBas} delayLongPress={350} disabled={!onUzunBas} accessibilityHint={onUzunBas ? t('sohbet.uzunBas') : undefined}>
+    <Pressable
+      onPress={onPress}
+      onLongPress={onUzunBas}
+      delayLongPress={350}
+      disabled={!onUzunBas && !onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityHint={ipucu ?? (onUzunBas ? t('sohbet.uzunBas') : undefined)}>
       {benim ? (
         govde
       ) : (

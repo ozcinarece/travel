@@ -285,3 +285,22 @@ export const bosluk = { kenar: 20, arasi: 12 } as const;
 
 // PRD §11: dokunma hedefleri ≥ 44 pt.
 export const minDokunma = 44;
+
+/** #737 (UX önerileri kanvası `Yol_v15_Karsilastir` · `Yol_v15_Taslak`): "Nasıl gidelim?" ve harcama taslağı. */
+export const yolV15 = {
+  /** İkincil metin (süre, alt satır, "N oy"). */
+  ikincil: '#5B6178',
+  /** Kart kenarı, stepper kenarı, sheet satır çizgisi. */
+  cizgi: '#E4E7EE',
+  /** Şehir çipi, segment zemini, kart ikon dairesi. */
+  zemin: '#F6F7FA',
+  /** Seçili segmentin gölgesi. */
+  golge: 'rgba(14,20,48,0.12)',
+  /** Kişi yüzleri sırası (kanvas M · E · A · D): zemin ve baş harf. */
+  yuzler: [
+    { zemin: '#C9D2F2', harf: '#152A6B' },
+    { zemin: '#FFE3CC', harf: '#0E1430' },
+    { zemin: '#152A6B', harf: '#FFFFFF' },
+    { zemin: '#E3F4EC', harf: '#0E7A52' },
+  ],
+} as const;

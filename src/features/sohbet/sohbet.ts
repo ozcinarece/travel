@@ -4,7 +4,8 @@ import type { DegisiklikGrubu } from '@/features/program/degisiklikMetni';
 import { AYLAR_KISA, GUNLER_KISA, haftaGunu, parcala, tarihEkle } from '@/lib/takvim';
 import { saatEkli, yerelSaatDk, yerelTarih } from '@/lib/zaman';
 
-export type MesajTuru = 'metin' | 'mekan' | 'oylama' | 'foto';
+/** #737 KK10: `yol` — tek seferlik "Nasıl gidelim?" kartı (metni dolu; bilmeyen sürüm düz balon gösterir). */
+export type MesajTuru = 'metin' | 'mekan' | 'oylama' | 'foto' | 'yol';
 
 export type Mesaj = {
   id: string;
