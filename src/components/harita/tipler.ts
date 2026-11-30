@@ -29,13 +29,21 @@ export type HaritaPini = {
    * oneri: beyaz daire + kategori ikonu (3.4 öneri) · bos: beyaz daire + kategori ikonu (3.5 güne atanmamış) ·
    * otel: siyah kare + ev · aday: beyaz hap "★ puan · ad" (3.3) · etiket: küçük beyaz hap (rota bacağı süresi, #33) ·
    * konum: kullanıcının yeri (mavi nokta, #42) · #758 (Yer ekle v18, il listesi): hap = isimli hap (`hapRozet` numara / tik /
-   * ev, `hapMetin`), nokta = 14 pt lacivert nokta, kume = sayılı lacivert balon (`etiket` = sayı) · varsayılan: standart iğne.
+   * ev, `hapMetin`), nokta = 14 pt lacivert nokta, kume = sayılı lacivert balon (`etiket` = sayı), gun = gün renginde 22 pt
+   * numaralı daire (KK8, `opaklik` 0,9, önerilerin altında) · varsayılan: standart iğne.
    */
-  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume';
+  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun';
   /** #758 KK4: hap pininin solundaki rozet — lacivert daire içinde numara (`etiket`), turuncu tik (listede) ya da ev (otel). */
   hapRozet?: 'numara' | 'tik' | 'ev';
   /** #758 KK4: hap pininin metni (en çok 18 karakter, fazlası "…"). Ad etiketi (`ad`) değil: çakışma hesabına girmez. */
   hapMetin?: string;
+  /**
+   * #758 KK9: yeri başka bir üye ekledi — hapın sağ üst köşesinde 20 pt avatar (baş harf; adı gizli üyede `harf` null: baş
+   * harfsiz gri). `metin` ("Ayşe ekledi") ekran okuyucu metnine girer.
+   */
+  arkadas?: { harf: string | null; metin: string };
+  /** #758 KK13: ekran okuyucu metni hazır verilirse (gün dairesi: "1. gün, 2. durak"). */
+  erisim?: string;
   /** Vurgulu (seçili) pin: büyük daire; aday için siyah hap. #42 KK5: Program'da ayrıca turuncu halka. */
   secili?: boolean;
   /** #69: öne çıkan (şehrin en iyi %10'u) — sol üstte turuncu ★ rozeti; her zoom'da tam boy, adının altında ★ puan. */
@@ -124,6 +132,8 @@ export type HaritaProps = {
   onPinSuruklendi?: (id: string, konum: Konum) => void;
   /** Kullanıcı ya da animasyon durduğunda görünür alan (#17: "Bu bölgede ara" için). */
   onBolgeDegisti?: (bolge: HaritaBolgesi) => void;
+  /** #758 KK10: kullanıcı haritayı parmakla kaydırmaya başladı (programla kamera hareketinde çağrılmaz). */
+  onKaydir?: () => void;
   /** #47 A1: alt paneli kadar harita dolgusu (Google logosu panelin üstünde kalır). */
   altBosluk?: number;
   /** #55 §A6: ekranın üstünden bu kadar px (başlık alanı) içine düşen rota hapları gizlenir. */

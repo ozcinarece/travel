@@ -4,9 +4,9 @@ import Svg, { Path } from 'react-native-svg';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
-import { gunUstuMetin, renk, yazi } from '@/theme';
+import { anaV5, gunUstuMetin, renk, yazi } from '@/theme';
 
-import { V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALKA, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { GUN_PIN_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALKA, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -163,7 +163,7 @@ export function PinIcerigi({
    */
   glifAyri?: boolean;
 }) {
-  if (pin.tur === 'hap' || pin.tur === 'nokta' || pin.tur === 'kume') return <V18Pin pin={pin} />;
+  if (pin.tur === 'hap' || pin.tur === 'nokta' || pin.tur === 'kume' || pin.tur === 'gun') return <V18Pin pin={pin} />;
   if (pin.tur === 'aday') {
     const puan = puanMetni(pin.puan);
     return (
@@ -294,8 +294,20 @@ export function PinIcerigi({
  * Lacivert ad, solda 20 pt rozet (lacivert daire + 11/800 beyaz numara · Mandalina daire + Lacivert tik); seçili lacivert
  * dolgu, beyaz ad; otel: lacivert hap, 16 pt beyaz ev, "Otel" (sol 6, aralık 5). Nokta: 14 pt lacivert, 2 pt beyaz kenar.
  * Küme: 34 pt lacivert balon, 3 pt %90 beyaz kenar, 13/800 beyaz sayı. Gölge pay içinde (bitmap sınırında kesilmesin).
+ * #758 KK8: gün dairesi 22 pt gün renginde, 2 pt beyaz kenar, 11/800 numara (gün renginin üstündeki yazı rengi), küçük gölge;
+ * %90 opaklık işaretçide (`opaklik`). KK9: başka üyenin eklediği listedeki hapta sağ üst köşede 20 pt Gece avatar (2 pt beyaz
+ * kenar, 10/800 beyaz baş harf; adı gizli üyede baş harfsiz gri).
  */
 function V18Pin({ pin }: { pin: HaritaPini }) {
+  if (pin.tur === 'gun') {
+    return (
+      <View style={s.v18Pay} collapsable={false}>
+        <View style={[s.v18Gun, s.v18KucukGolge, { backgroundColor: pin.renk }]}>
+          <Text style={[s.v18GunMetin, { color: gunUstuMetin(pin.renk) }]}>{pin.etiket ?? ''}</Text>
+        </View>
+      </View>
+    );
+  }
   if (pin.tur === 'nokta') {
     return (
       <View style={s.v18Pay} collapsable={false}>
@@ -314,8 +326,9 @@ function V18Pin({ pin }: { pin: HaritaPini }) {
   }
   const ev = pin.hapRozet === 'ev';
   const koyu = ev || !!pin.secili;
+  const arkadas = pin.arkadas;
   return (
-    <View style={s.v18HapPay} collapsable={false}>
+    <View style={[s.v18HapPay, arkadas && s.v18AvatarPay]} collapsable={false}>
       <View style={[s.v18Hap, s.v18Golge, ev && s.v18OtelHap, koyu && { backgroundColor: renk.ana }]}>
         {ev ? (
           <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
@@ -336,6 +349,11 @@ function V18Pin({ pin }: { pin: HaritaPini }) {
         <Text style={[s.v18HapMetin, koyu && { color: renk.zemin }]} numberOfLines={1}>
           {kisaAd(pin.hapMetin ?? '')}
         </Text>
+        {arkadas ? (
+          <View style={[s.v18Avatar, !arkadas.harf && s.v18AvatarGizli]}>
+            {arkadas.harf ? <Text style={s.v18AvatarMetin}>{arkadas.harf}</Text> : null}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -352,6 +370,12 @@ const s = StyleSheet.create({
   v18RozetMetin: { fontFamily: yazi.ekstra, fontSize: 11, color: renk.zemin },
   v18HapMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.metin },
   v18Nokta: { width: 14, height: 14, borderRadius: 7, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin },
+  v18AvatarPay: { paddingHorizontal: V18_HAP_PAY + V18_AVATAR_TASMA },
+  v18Avatar: { position: 'absolute', top: -4, right: -V18_AVATAR_TASMA, width: 20, height: 20, borderRadius: 10, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  v18AvatarGizli: { backgroundColor: anaV5.fotoYok },
+  v18AvatarMetin: { fontFamily: yazi.ekstra, fontSize: 10, color: renk.zemin },
+  v18Gun: { width: GUN_PIN_CAP, height: GUN_PIN_CAP, borderRadius: GUN_PIN_CAP / 2, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  v18GunMetin: { fontFamily: yazi.ekstra, fontSize: 11 },
   v18Kume: { width: 34, height: 34, borderRadius: 17, backgroundColor: renk.ana, borderWidth: 3, borderColor: 'rgba(255,255,255,0.9)', alignItems: 'center', justifyContent: 'center' },
   v18KumeMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.zemin },
   sutun: { alignItems: 'center', width: 140 },

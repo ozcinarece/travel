@@ -10,6 +10,7 @@ import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
+import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaProps, HaritaSigdirma } from './tipler';
 
 const anahtar = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY;
@@ -90,7 +91,7 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
 }
 
 // Web'de `altBosluk` yok sayılır (Maps JS logosu konumlanmaz; panel web'de ikincil); uzun basma yok.
-export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, ustBosluk = 0, sigdir, seciliId = null, hap = null }: HaritaProps) {
+export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, ustBosluk = 0, sigdir, seciliId = null, hap = null }: HaritaProps) {
   const ekran = useWindowDimensions();
   const [bolge, setBolge] = useState<HaritaBolgesi>(() => bolgeHesapla(merkez, zoomDelta(zoom), zoomDelta(zoom)));
   const olcu = useMemo(() => ({ genislik: ekran.width, yukseklik: ekran.height }), [ekran.width, ekran.height]);
@@ -126,6 +127,8 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
         disableDefaultUI
         gestureHandling="greedy"
         onClick={() => onHaritaBas?.()}
+        // #758 KK10: kullanıcı haritayı sürüklemeye başladı.
+        onDragstart={onKaydir ? () => onKaydir() : undefined}
         onIdle={(e) => {
           const b = e.map.getBounds();
           const c = e.map.getCenter();
@@ -171,6 +174,8 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
               position={p.konum}
               draggable={p.surukle}
               zIndex={pinZ(p)}
+              // #758 KK13: v18 pinleri ekran okuyucuda ad ve sayıyla okunur (işaretçinin erişilebilir adı).
+              title={pinErisimEtiketi(p) ?? undefined}
               anchorPoint={capa as [string, string]}
               clickable={!bacak}
               onClick={() => {

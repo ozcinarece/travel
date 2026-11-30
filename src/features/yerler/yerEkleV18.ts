@@ -1,10 +1,14 @@
 // #758 Parça 1 (UX önerileri kanvası r36 `YerEkle_v18_Acilis` · `YerEkle_v18_Secili`, not `nYer18`): Yer ekle v18'in saf
 // kuralları — bölge hapları (KK3), isimli pin / nokta / küme planı (KK4–KK5) ve satırdaki kuş uçuşu uzaklık (KK6). Hepsi
 // eldeki il listesinden ve kendi konum verimizden; Google / Routes isteği yok.
-import { kisaAd, mesafeM } from '@/components/harita/geo';
+// #758 Parça 2: gün pinleri (KK8), arkadaş rozeti (KK9), "Yakınında" çipleri (KK11) ve pinlerin ekran okuyucu metni (KK13).
+import { kisaAd, mesafeM, zoomDelta } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
+import type { OneriCipi } from '@/features/yerler/api';
+import { ilkAd } from '@/features/paylasim/baslik';
 import { t } from '@/i18n';
-import { renk } from '@/theme';
+import type { Durak, Gun, Mekan, Uye } from '@/lib/tipler';
+import { gunRengi, renk } from '@/theme';
 
 // ---------------------------------------------------------------- KK3 bölge hapları
 
@@ -162,4 +166,92 @@ export function uzaklikMetni(yer: { lat: number | null; lng: number | null }, ot
   if (!hedef) return null;
   const km = Math.max(1, Math.round(mesafeM(hedef, { lat: yer.lat, lng: yer.lng }) / 1000));
   return t(otel ? 'kesfet.v18.oteleKm' : 'kesfet.v18.merkezeKm', { km });
+}
+
+// ---------------------------------------------------------------- KK8 gün pinleri
+
+/** KK8: gün durağı dairesinin opaklığı (öneri pinlerinin altında, arka planda). */
+export const GUN_PIN_OPAKLIK = 0.9;
+
+export type GunPini = HaritaPini & { gunNo: number; placeId: string };
+
+/**
+ * KK8: günlere atanmış durakların pinleri — gün renginde (`gunRengi`) numaralı daire; numara günün içindeki sıra
+ * (`order_key`). Yalnız listede (`havuz`) olan ve konumu olan yerler; kimlik `g:<durak id>`. Bir yer birden çok günde ise
+ * her günün dairesi ayrı çizilir. Günü bulunamayan durak atlanır.
+ */
+export function gunDurakPinleri(duraklar: readonly Durak[], gunler: readonly Gun[], havuz: readonly Mekan[]): GunPini[] {
+  const gunIle = new Map(gunler.map((g) => [g.id, g] as const));
+  const mekanIle = new Map(havuz.map((m) => [m.id, m] as const));
+  const gunDuraklari = new Map<string, Durak[]>();
+  for (const d of duraklar) {
+    if (!gunIle.has(d.day_id)) continue;
+    gunDuraklari.set(d.day_id, [...(gunDuraklari.get(d.day_id) ?? []), d]);
+  }
+  const pinler: GunPini[] = [];
+  for (const [gunId, liste] of gunDuraklari) {
+    const gun = gunIle.get(gunId)!;
+    const sirali = [...liste].sort((a, b) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0));
+    sirali.forEach((d, i) => {
+      const m = mekanIle.get(d.place_ref);
+      if (!m || typeof m.lat !== 'number' || typeof m.lng !== 'number') return;
+      pinler.push({ id: `g:${d.id}`, konum: { lat: m.lat, lng: m.lng }, renk: gunRengi(gun.index), tur: 'gun', etiket: String(i + 1), opaklik: GUN_PIN_OPAKLIK, erisim: t('kesfet.v18.gunEtiket', { gun: gun.index, n: i + 1 }), gunNo: gun.index, placeId: m.place_id });
+    });
+  }
+  return pinler;
+}
+
+// ---------------------------------------------------------------- KK9 arkadaş rozeti
+
+/** KK9: yeri ekleyen başka üye — avatardaki baş harf (adı gizliyse null: baş harfsiz gri avatar) ve "{ad} ekledi". */
+export type Ekleyen = { harf: string | null; metin: string };
+
+/**
+ * KK9: yeri başka bir üye eklediyse rozet bilgisi; kendi eklediğin yerde, ekleyen bilinmiyorsa (`added_by` yok) ya da üye listesi
+ * henüz gelmediyse null. #510 kararı: adı gizli (boş) üyede — ya da seyahatten ayrılmış üyede — baş harf yok, metin
+ * "Bir arkadaşın ekledi". Ad ilk sözcüğüyle ("Ayşe Yılmaz" → "Ayşe").
+ */
+export function ekleyenBilgisi(addedBy: string | null | undefined, benId: string | null | undefined, uyeler: readonly Pick<Uye, 'user_id' | 'display_name'>[] | undefined): Ekleyen | null {
+  if (!addedBy || !uyeler || addedBy === benId) return null;
+  const ad = ilkAd(uyeler.find((u) => u.user_id === addedBy)?.display_name);
+  if (!ad) return { harf: null, metin: t('kesfet.v18.arkadasinEkledi') };
+  return { harf: ad.charAt(0).toLocaleUpperCase('tr'), metin: t('kesfet.v18.ekledi', { ad }) };
+}
+
+// ---------------------------------------------------------------- KK11 Yakınında
+
+/** KK11 (kanvas `YerEkle_v18_Secili`): yüzen kartın altındaki çipler ve "Bu alanda ara" isteğinin kategorisi. */
+export const YAKININDA_CIPLERI: readonly { id: 'yemek' | 'kahve' | 'doga'; cip: OneriCipi }[] = [
+  { id: 'yemek', cip: 'yemek' },
+  { id: 'kahve', cip: 'kafe' },
+  { id: 'doga', cip: 'park' },
+];
+
+/** KK11: "aynı yer + çip oturumda bir kez" anahtarı. */
+export function yakinindaAnahtari(placeId: string, cip: OneriCipi): string {
+  return `${placeId}|${cip}`;
+}
+
+/** KK11: arama görünümü kartta açık yeri ortalar (o anki görünümün ölçeğiyle; harita henüz bildirmediyse zoom 15). */
+export function yakinindaBolgesi(yer: Konum, bolge: HaritaBolgesi | null): HaritaBolgesi {
+  const merkez = { lat: yer.lat, lng: yer.lng };
+  if (bolge) return { ...bolge, merkez };
+  const d = zoomDelta(15);
+  return { merkez, yaricapM: Math.round(mesafeM(merkez, { lat: merkez.lat + d / 2, lng: merkez.lng })), latDelta: d, lngDelta: d, zoom: 15 };
+}
+
+// ---------------------------------------------------------------- KK13 ekran okuyucu
+
+/**
+ * KK13: v18 pininin ekran okuyucu metni — numaralı hap "3. Yedigöller", listedeki "Gölcük, listende" (+ "Ayşe ekledi"),
+ * otel "Otel", küme "4 yer", gün dairesi "1. gün, 2. durak". Diğer pinlerde null.
+ */
+export function pinErisimEtiketi(p: HaritaPini): string | null {
+  if (p.tur === 'kume') return t('kesfet.v18.kumeEtiket', { n: p.etiket ?? '' });
+  if (p.tur === 'gun') return p.erisim ?? null;
+  if (p.tur !== 'hap') return null;
+  if (p.hapRozet === 'ev') return t('kesfet.v18.otel');
+  const ad = p.hapMetin ?? '';
+  if (p.hapRozet === 'tik') return [t('kesfet.v18.listedeEtiket', { ad }), p.arkadas?.metin].filter(Boolean).join(', ');
+  return t('kesfet.v18.numaraEtiket', { n: p.etiket ?? '', ad });
 }

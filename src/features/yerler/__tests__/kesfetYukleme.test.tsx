@@ -114,3 +114,48 @@ describe('#189 Ek 2 useKesfetOnerileri', () => {
     expect(mockKesfetYerleri.mock.calls.map(([s]) => s.cip)).toEqual(['yemek', 'yemek', 'kafe']);
   });
 });
+
+describe('#758 KK11 Yakınında', () => {
+  beforeEach(() => {
+    kesfetBelleginiSifirla();
+    mockKesfetYerleri.mockReset();
+    alanSonucu = 2;
+    sahteSunucu();
+  });
+
+  it('il listesinde (merkez yok): yer + çip için tek istek (az sonuçta genişletme yok), oturumda bir kez; sonuçlar ayrı listede', async () => {
+    const { result, unmount } = renderHook(() => useKesfetOnerileri('s1', null, ['turistik_muze']));
+    const yerinGorunumu = ekran(16, { lat: 39.78, lng: 30.5 });
+    act(() => result.current.yakinindaAra('p1|yemek', yerinGorunumu, 'yemek'));
+    await waitFor(() => expect(result.current.yakinindaYerleri).toHaveLength(2));
+    expect(mockKesfetYerleri).toHaveBeenCalledTimes(1);
+    const [istek] = mockKesfetYerleri.mock.calls[0];
+    expect(istek.cip).toBe('yemek');
+    expect(istek.sehir).toBe(false);
+    expect({ lat: istek.merkez.lat, lng: istek.merkez.lng }).toEqual({ lat: 39.78, lng: 30.5 });
+    // Şehir listesi ve "Bu alanda ara" birikimi değişmez.
+    expect(result.current.yerler).toHaveLength(0);
+    // Aynı yer + çip: istek yok (ekran yeniden açılsa da).
+    act(() => result.current.yakinindaAra('p1|yemek', yerinGorunumu, 'yemek'));
+    unmount();
+    const ikinci = renderHook(() => useKesfetOnerileri('s1', null, ['turistik_muze']));
+    act(() => ikinci.result.current.yakinindaAra('p1|yemek', yerinGorunumu, 'yemek'));
+    expect(ikinci.result.current.yakinindaYerleri).toHaveLength(2);
+    // Başka çip: yeni istek.
+    act(() => ikinci.result.current.yakinindaAra('p1|kafe', yerinGorunumu, 'kafe'));
+    await waitFor(() => expect(mockKesfetYerleri).toHaveBeenCalledTimes(2));
+    ikinci.unmount();
+  });
+
+  it('istek düşerse hata gösterilir ve aynı çip yeniden denenebilir', async () => {
+    mockKesfetYerleri.mockRejectedValueOnce(new Error('502'));
+    const { result } = renderHook(() => useKesfetOnerileri('s1', null, ['turistik_muze']));
+    const g = ekran(16);
+    act(() => result.current.yakinindaAra('p1|park', g, 'park'));
+    await waitFor(() => expect(result.current.hata).toBe(true));
+    await waitFor(() => expect(result.current.yakinindaYolda).toBeNull());
+    act(() => result.current.yakinindaAra('p1|park', g, 'park'));
+    await waitFor(() => expect(result.current.hata).toBe(false));
+    expect(mockKesfetYerleri).toHaveBeenCalledTimes(2);
+  });
+});

@@ -584,7 +584,21 @@
       "oteleKm": "otele {km} km",
       "merkezeKm": "merkeze {km} km",
       "ekle": "Ekle",
-      "eklendi": "Eklendi"
+      "eklendi": "Eklendi",
+      "ekledi": "{ad} ekledi",
+      "arkadasinEkledi": "Bir arkadaşın ekledi",
+      "yakininda": "Yakınında:",
+      "yakinindaCip": {
+        "yemek": "Yemek",
+        "kahve": "Kahve",
+        "doga": "Doğa"
+      },
+      "yakinindaEtiket": "{yer} yakınında {kategori} ara",
+      "kartAyrinti": "Ayrıntıları açar",
+      "kumeEtiket": "{n} yer",
+      "gunEtiket": "{gun}. gün, {n}. durak",
+      "listedeEtiket": "{ad}, listende",
+      "numaraEtiket": "{n}. {ad}"
     }
   },
   "mekan": {

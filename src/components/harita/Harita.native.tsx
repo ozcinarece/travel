@@ -36,6 +36,7 @@ export function Harita({
   onHaritaBas,
   onPinSuruklendi,
   onBolgeDegisti,
+  onKaydir,
   altBosluk = 0,
   ustBosluk = 0,
   sigdir,
@@ -208,6 +209,8 @@ export function Harita({
       onMarkerPress={(e) => dokun(e.nativeEvent.coordinate, true)}
       onLongPress={(e) => uzunBas(e.nativeEvent.coordinate)}
       onRegionChange={secici ? () => seciciNoktasiniBul() : undefined}
+      // #758 KK10: yalnız parmakla kaydırma (Google `REASON_GESTURE`); `animateToRegion` / `fitToCoordinates` çağırmaz.
+      onRegionChangeStart={onKaydir ? (_b, d) => d?.isGesture && onKaydir() : undefined}
       onRegionChangeComplete={(b) => {
         const yeni = bolgeHesapla({ lat: b.latitude, lng: b.longitude }, b.latitudeDelta, b.longitudeDelta);
         taniSayaclari.bolgeOlayi += 1;
