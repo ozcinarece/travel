@@ -10,6 +10,7 @@ import {
   adaGoreTekil,
   cantaKisileri,
   cantamiEtkiler,
+  ortagiEtkiler,
   ortakBolumleri,
   ortakOzeti,
   ustlendiklerim,
@@ -248,5 +249,16 @@ describe('#806 KK+P2-8 Realtime: benim çantamı etkileyen olay', () => {
     expect(cantamiEtkiler({ new: { id: 'o1', kapsam: 'ortak', getiren_id: 'mert' }, old: { id: 'o1' } }, 'ben', ['m1'])).toBe(false);
     expect(cantamiEtkiler({ new: {}, old: { id: 'm1' } }, 'ben', ['m1'])).toBe(true);
     expect(cantamiEtkiler({ new: {}, old: { id: 'o9' } }, 'ben', ['m1'])).toBe(false);
+  });
+});
+
+describe('#826 KK4 Realtime: ortak listeyi etkileyen olay', () => {
+  it('silmede kimlik önbellekteki ortak maddelerdeyse yeniler, değilse (başka gezi) yenilemez; belirsizse yeniler', () => {
+    expect(ortagiEtkiler({ eventType: 'DELETE', old: { id: 'o1' } }, ['o1', 'o2'])).toBe(true);
+    expect(ortagiEtkiler({ eventType: 'DELETE', old: { id: 'x9' } }, ['o1', 'o2'])).toBe(false);
+    expect(ortagiEtkiler({ eventType: 'DELETE', old: { id: 'x9' } }, undefined)).toBe(true);
+    expect(ortagiEtkiler({ eventType: 'DELETE', old: {} }, ['o1'])).toBe(true);
+    expect(ortagiEtkiler({ eventType: 'INSERT', old: {} }, ['o1'])).toBe(true);
+    expect(ortagiEtkiler({ eventType: 'UPDATE', old: { id: 'x9' } }, ['o1'])).toBe(true);
   });
 });

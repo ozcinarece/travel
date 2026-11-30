@@ -144,6 +144,7 @@ export function useCantaTuru(seyahatId: string | undefined) {
  */
 export function useCantaTuruKaydet(seyahatId: string) {
   const qc = useQueryClient();
+  // #826 KK3: sıra bir kez kurulur ve `seyahatId`'nin ilk değerini tutar; ekran gezi kimliğiyle (`key={id}`) yeniden kurulduğundan sorun yok.
   const [sira] = useState(() =>
     sonYazilanKazanir<string[]>(
       async (turler) => {
