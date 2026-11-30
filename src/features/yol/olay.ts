@@ -1,5 +1,6 @@
 // #795 KK2–KK3: "Nasıl gidelim?" ölçüm olayları. Meta yalnız { tur, kisi }: ad, tutar, şehir adı, konum yazılmaz. Veritabanı da
 // başka alanı reddeder (`olaylar_yol_meta_check`). hedef_id: seyahat.
+// `yol_acildi`: açılışta seçim olmadığından `tur` her zaman 'araba' (kısıt alanı zorunlu tutar); hunide türe göre okunmaz.
 import { olayYaz } from '@/features/icerik/sorgular';
 
 import { kisiSiniri, type YolSecenegi } from './hesap';

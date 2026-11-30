@@ -2,6 +2,7 @@
 // kişi başı, altında "Araba · gidiş-dönüş toplam ~X ₺ · N kişiye bölünür"; "Arabada kimler var?" (isimli yüzler, çoklu seçim,
 // varsayılan herkes), "Kim sürüyor?" (tek seçim, varsayılan arabaya oy verenlerden ilki), yakıt ve köprü/otoyol satırları;
 // "Taslağı ekle" → harcama_taslak_ekle (ödeyen = sürücü, arabadakilere eşit). Tutar yalnız arabadakilere bölünür.
+// #790 KK1–KK2: sayfa "Nasıl gidelim?" stepper'ındaki sayıyla açılır (`kisi`): ilk N üye seçili, önce arabaya oy verenler.
 // Sürücü listesinin açılır hali kanvasta yok (tasarım bekliyor): "Mert ›"e dokununca arabadakiler aynı satır biçimiyle dizilir.
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,7 +10,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { TuruncuDugme } from '@/components/gezi/SeyahatV7';
 import { AltPencere } from '@/components/ui/AltPencere';
 import { Ikon } from '@/components/ui/Ikon';
-import { taslakHesabi, varsayilanSurucu, yaklasik, type Yon, type YolKarti } from '@/features/yol/hesap';
+import { taslakHesabi, taslakVarsayilanSecili, varsayilanSurucu, yaklasik, type Yon, type YolKarti } from '@/features/yol/hesap';
 import { t } from '@/i18n';
 import { renk, yazi, yolV15 } from '@/theme';
 
@@ -26,16 +27,20 @@ type Props = {
   benId: string | null;
   /** Arabaya oy verenler (oy sırasıyla). */
   arabaVerenler: string[];
+  /** #790: "Nasıl gidelim?" stepper'ındaki kişi sayısı; kartın kişi başı da buna göre. */
+  kisi: number;
   mesgul: boolean;
   pasif?: boolean;
   onEkle: (g: { tl_kurus: number; odeyen: string; kisiler: string[] }) => void;
 };
 
-export function TaslakSayfasi({ acik, onKapat, araba, yon, kisiler, benId, arabaVerenler, mesgul, pasif, onEkle }: Props) {
+export function TaslakSayfasi({ acik, onKapat, araba, yon, kisiler, benId, arabaVerenler, kisi, mesgul, pasif, onEkle }: Props) {
   const herkes = useMemo(() => kisiler.map((k) => k.id), [kisiler]);
-  // KK13 varsayılanları: herkes arabada, sürücü arabaya oy verenlerden ilki. Sayfa her açılışta yeniden kurulur (çağıran `key`).
-  const [secili, setSecili] = useState<string[]>(herkes);
-  const [surucu, setSurucu] = useState<string | null>(() => varsayilanSurucu(arabaVerenler, herkes));
+  // KK13 varsayılanları: stepper'daki kadar kişi arabada (#790), sürücü arabaya oy verenlerden ilki. Sayfa her açılışta yeniden
+  // kurulur (çağıran `key`).
+  const [ilkSecim] = useState(() => taslakVarsayilanSecili(herkes, arabaVerenler, kisi));
+  const [secili, setSecili] = useState<string[]>(ilkSecim);
+  const [surucu, setSurucu] = useState<string | null>(() => varsayilanSurucu(arabaVerenler, ilkSecim));
   const [surucuListesi, setSurucuListesi] = useState(false);
   const arabadakiler = herkes.filter((id) => secili.includes(id));
   const gecerliSurucu = surucu && arabadakiler.includes(surucu) ? surucu : varsayilanSurucu(arabaVerenler, arabadakiler);

@@ -41,6 +41,7 @@ import {
   type Yon,
   type YolSecenegi,
 } from '@/features/yol/hesap';
+import { yolOlayiYaz } from '@/features/yol/olay';
 import {
   useEvSehri,
   useTaslakEkle,
@@ -112,6 +113,16 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
   const [kisiOzel, setKisiOzel] = useState<number | null>(null);
   const kisi = kisiOzel ?? kisiSiniri(uyeler.length || 1);
   const [yon, setYon] = useState<Yon>('gidisDonus');
+  // #790 (#795 KK2 ek): ekran açılınca `yol_acildi` bir kez yazılır. Meta yalnız { tur, kisi }: açılışta seçim olmadığından tür ilk
+  // kart (araba), kişi stepper'ın varsayılanı (üye sayısı, 1–12).
+  const acildiYazildi = useRef(false);
+  useEffect(() => {
+    if (acildiYazildi.current) return;
+    acildiYazildi.current = true;
+    void yolOlayiYaz('yol_acildi', seyahat.id, { tur: 'araba', kisi });
+    // yalnız ilk açılışta; sonraki stepper değişiklikleri olay yazmaz
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [secili, setSecili] = useState<YolSecenegi | null>(null);
   const [taslakAcik, setTaslakAcik] = useState(false);
   // Taslak sayfası her açılışta varsayılanlarla başlar (KK13).
@@ -254,6 +265,7 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
         kisiler={taslakKisileri}
         benId={benId}
         arabaVerenler={oz.verenler.araba}
+        kisi={kisi}
         mesgul={taslakEkle.isPending}
         pasif={cevrimdisi}
         onEkle={(g) => {
