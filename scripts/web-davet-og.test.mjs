@@ -40,8 +40,10 @@ test('token etiketleri: görsel Edge Function\'dan, 1200×630; adres kaçışlı
 
 const PAYLASIM = { sabit: '<meta id="tripmate-og">', marka: 'Tripmate', rpc: 'https://ornek.supabase.co/rest/v1/rpc/paylasim_onizleme', anahtar: 'anon', depo: 'https://ornek.supabase.co', zamanAsimi: 100, metin: {} };
 
+const HAZIR = { ...PAYLASIM, rpc: 'https://ornek.supabase.co/rest/v1/rpc/hazir_onizleme' };
+
 async function worker() {
-  const kod = workerKodu(AYAR, PAYLASIM);
+  const kod = workerKodu(AYAR, PAYLASIM, HAZIR);
   return (await import('data:text/javascript,' + encodeURIComponent(kod))).default;
 }
 

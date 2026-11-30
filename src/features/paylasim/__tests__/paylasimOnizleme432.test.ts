@@ -3,7 +3,7 @@
 // Worker TypeScript ve `t` kullanamadığı için ek ve metin kuralı orada kopya; bu test kopyanın ayrışmadığını denetler.
 import { describe, expect, it, jest } from '@jest/globals';
 
-import { ilgiEkli as workerIlgiEkli, onizlemeMetni, paylasimAyari } from '../../../../scripts/web-paylasim-og.mjs';
+import { hazirAyari, hazirMetni, ilgiEkli as workerIlgiEkli, onizlemeMetni, paylasimAyari } from '../../../../scripts/web-paylasim-og.mjs';
 import { paylasimBasligi } from '@/components/paylasim/PaylasimCekmecesi';
 import { paylasimOzeti, type KisiKipi } from '@/features/paylasim/baslik';
 import tr from '@/i18n/tr.json';
@@ -13,6 +13,7 @@ import { ilgiEkli } from '@/lib/ek';
 jest.mock('@/features/paylasim/sorgular', () => ({}));
 
 const P = paylasimAyari(tr, { url: 'https://ornek.supabase.co', anahtar: 'x' });
+const H = hazirAyari(tr, { url: 'https://ornek.supabase.co', anahtar: 'x' });
 
 describe('paylaşım önizlemesi (#432 KK4)', () => {
   it('ilgi eki worker kopyasında aynı', () => {
@@ -30,5 +31,14 @@ describe('paylaşım önizlemesi (#432 KK4)', () => {
           expect(m?.baslik).toBe(paylasimBasligi(paylasan, 'Eskişehir'));
           expect(m?.aciklama).toBe(paylasimOzeti(3, 12, kisi, kip));
         }
+  });
+
+  // #808 KK2: hazır gezinin önizleme açıklaması girişsiz alıcı ekranının özet satırıyla aynı (kişi yok: "3 gün · 12 durak").
+  it('hazır gezi açıklaması uygulamanın özet satırıyla aynı (#808)', () => {
+    for (const [gun, durak] of [[1, 0], [1, 4], [3, 12], [7, 31]]) {
+      const m = hazirMetni({ baslik: 'Eskişehir’de bir gün', sehir: 'Eskişehir', gun_sayisi: gun, durak_sayisi: durak }, H.metin);
+      expect(m?.aciklama).toBe(paylasimOzeti(gun, durak, 0, 'gezdi'));
+      expect(m?.baslik).toBe('Eskişehir’de bir gün');
+    }
   });
 });

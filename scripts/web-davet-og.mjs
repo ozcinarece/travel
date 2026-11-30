@@ -2,10 +2,11 @@
 // etiketler HTML'de olmalı. İki parça:
 //   1. Sabit etiketler (başlık, açıklama; tr.json `davet.og`) derlemede `r/[token].html`'e yazılır (#231 1. adım).
 //   2. Token'a özel görsel (`og:image` = Edge Function `davetiye-gorsel`, davetiye kartının PNG'si) ve `og:url` sayfa
-//      sunulurken eklenir: Cloudflare Pages `_worker.js` yalnız `/r/{token}` isteklerinde çalışır (`_routes.json`; paylaşım
-//      /r/g/* ve diğer her şey doğrudan statik). Worker Supabase'e ya da Google'a istek atmaz; yalnız HTML'e etiket ekler.
+//      sunulurken eklenir: Cloudflare Pages `_worker.js` yalnız `/r/{token}` isteklerinde çalışır (`_routes.json`; /r/g/* ve
+//      /r/h/* de worker'da; diğer her şey doğrudan statik). Worker Supabase'e ya da Google'a istek atmaz; yalnız HTML'e etiket ekler.
 // #432 KK4: aynı worker paylaşım linkini (/r/g/{token}) de karşılar (scripts/web-paylasim-og.mjs): sayfaya sabit etiketler
 // derlemede yazılır; yalnız önizleme botlarının isteğinde `paylasim_onizleme` RPC'si (anon, sayaçsız) okunur. Google yok.
+// #808: hazır gezi linki (/r/h/{slug}) de aynı kalıpla: sabit etiketler `r/h/[slug].html`'e, botta `hazir_onizleme`.
 // Supabase adresi istemci paketine zaten gömülü EXPO_PUBLIC_ değeridir (web-davet-ozet.mjs ile aynı kaynak).
 // Kullanım: node scripts/web-davet-og.mjs dist   (web-derle.sh'ta web-davet-ozet.mjs'ten sonra, web-yonlendirmeler.js'ten önce)
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 import { supabaseDegerleri } from './web-davet-ozet.mjs';
 import { AMAC_OG_TONLARI, amacOgDosyasi } from './og-amac-gorselleri.mjs';
-import { AMAC_GORSEL, SAYFA as PAYLASIM_SAYFA, paylasimAyari, paylasimWorkerKodu } from './web-paylasim-og.mjs';
+import { AMAC_GORSEL, HAZIR_SAYFA, SAYFA as PAYLASIM_SAYFA, hazirAyari, paylasimAyari, paylasimWorkerKodu } from './web-paylasim-og.mjs';
 
 export const SAYFA = 'r/[token].html';
 export const SABIT_ID = 'tripmate-og';
@@ -60,7 +61,8 @@ export function davetYolu(yol) {
 
 /**
  * #803: hazır gezi paylaş linki (`/r/h/{slug}`, tek parça). `_routes.json` bütün `/r/*`'ı worker'a verdiği için Pages'in
- * `_redirects` yeniden yazması bu yolda çalışmaz; worker kopya sayfayı (`/r/h/_slug`) kendisi getirir. Etiket eklenmez.
+ * `_redirects` yeniden yazması bu yolda çalışmaz; worker kopya sayfayı (`/r/h/_slug`) kendisi getirir. #808: yalnız
+ * önizleme botlarına gezinin etiketleri (web-paylasim-og.mjs `hazirCevabi`).
  */
 export function hazirYolu(yol) {
   return /^\/r\/h\/[^/]+\/?$/.test(yol);
@@ -116,10 +118,11 @@ export function amacGorselleriniKopyala(dist, kaynak = fileURLToPath(new URL('..
 }
 
 /** Cloudflare Pages `_worker.js` (ES modülü). Hata olursa sayfa etiketsiz ama çalışır halde döner. */
-export function workerKodu(ayar, paylasim) {
-  return `// Üretildi: scripts/web-davet-og.mjs (#667 KK2, #432 KK4). Elle düzenleme.
+export function workerKodu(ayar, paylasim, hazir) {
+  return `// Üretildi: scripts/web-davet-og.mjs (#667 KK2, #432 KK4, #808). Elle düzenleme.
 const AYAR = ${JSON.stringify(ayar)};
 const PAYLASIM = ${JSON.stringify(paylasim)};
+const HAZIR = ${JSON.stringify(hazir)};
 ${paylasimWorkerKodu()}
 ${davetYolu.toString()}
 ${hazirYolu.toString()}
@@ -132,12 +135,9 @@ export default {
     if (ctx && typeof ctx.passThroughOnException === 'function') ctx.passThroughOnException();
     const url = new URL(istek.url);
     if (paylasimYolu(url.pathname)) return paylasimCevabi(istek, env, url, PAYLASIM);
-    // #803: hazır gezi paylaş linki: "/r/h/:slug /r/h/_slug 200" kuralının yaptığı yeniden yazmanın aynısı (etiketsiz).
-    if (hazirYolu(url.pathname) && (istek.method === 'GET' || istek.method === 'HEAD')) {
-      const kopya = await env.ASSETS.fetch(new Request(new URL('/r/h/_slug', url), { method: 'GET', headers: { accept: istek.headers.get('accept') || 'text/html' } }));
-      if (kopya.status !== 200 || !(kopya.headers.get('content-type') || '').includes('text/html')) return env.ASSETS.fetch(istek);
-      return istek.method === 'HEAD' ? new Response(null, { status: 200, headers: kopya.headers }) : kopya;
-    }
+    // #803: hazır gezi paylaş linki: "/r/h/:slug /r/h/_slug 200" kuralının yaptığı yeniden yazmanın aynısı; #808: yalnız
+    // önizleme botuna gezinin etiketleri (insan ziyaretçide Supabase isteği yok).
+    if (hazirYolu(url.pathname)) return hazirCevabi(istek, env, url, HAZIR);
     if (!davetYolu(url.pathname) || (istek.method !== 'GET' && istek.method !== 'HEAD')) return env.ASSETS.fetch(istek);
     // Statik kopya (/r/_token); _redirects kuralının yaptığı yeniden yazmanın aynısı. Koşullu başlıklar (If-None-Match)
     // gönderilmez: kopyanın 304'ü bu adresin önbelleğine ait değil.
@@ -182,12 +182,20 @@ function calistir(dist) {
     process.exit(1);
   }
   writeFileSync(paylasimDosyasi, sabitEkle(readFileSync(paylasimDosyasi, 'utf8'), paylasim.sabit));
+  // #808 KK1: hazır gezi sayfasına genel etiketler (bot tanınmazsa, slug bozuksa ya da Supabase cevap vermezse bunlar).
+  const hazir = hazirAyari(tr, degerler);
+  const hazirDosyasi = path.join(dist, HAZIR_SAYFA);
+  if (!existsSync(hazirDosyasi)) {
+    console.error(`sayfa yok: ${HAZIR_SAYFA}`);
+    process.exit(1);
+  }
+  writeFileSync(hazirDosyasi, sabitEkle(readFileSync(hazirDosyasi, 'utf8'), hazir.sabit));
   // #715 KK1: kapaksız ya da atıf gereken kapaklı gezinin önizleme görseli.
   const gorseller = amacGorselleriniKopyala(dist);
   const ayar = { gorselKoku: `${degerler.url.replace(/\/+$/, '')}/functions/v1/davetiye-gorsel`, genislik: GORSEL.genislik, yukseklik: GORSEL.yukseklik, alt: tr.davet.og.gorsel };
-  writeFileSync(path.join(dist, '_worker.js'), workerKodu(ayar, paylasim));
+  writeFileSync(path.join(dist, '_worker.js'), workerKodu(ayar, paylasim, hazir));
   writeFileSync(path.join(dist, '_routes.json'), JSON.stringify(YOLLAR) + '\n');
-  console.log(`önizleme etiketleri: ${SAYFA}, ${PAYLASIM_SAYFA}, _worker.js, _routes.json; ${gorseller.length} amaç görseli (${AMAC_GORSEL.klasor}/)`);
+  console.log(`önizleme etiketleri: ${SAYFA}, ${PAYLASIM_SAYFA}, ${HAZIR_SAYFA}, _worker.js, _routes.json; ${gorseller.length} amaç görseli (${AMAC_GORSEL.klasor}/)`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

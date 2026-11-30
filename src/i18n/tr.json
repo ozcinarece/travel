@@ -1850,6 +1850,12 @@
       "amacGorsel": "{sehir} gezisi"
     }
   },
+  "hazirGezi": {
+    "og": {
+      "baslik": "Tripmate'te hazır gezi",
+      "aciklama": "Gün gün plan, haritada duraklar. Arkadaşlarınla birlikte gez."
+    }
+  },
   "geziKur": {
     "baslik": "Nasıl bir gezi?",
     "sehirYer": "Hangi şehir?",
