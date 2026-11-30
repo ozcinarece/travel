@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
+import type { ReactTestInstance } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, StyleSheet, TextInput, type AppStateStatus } from 'react-native';
 
@@ -665,6 +666,12 @@ describe('#230 KK2: Sohbette iste', () => {
   });
 });
 
+/** En yakın Modal atası (geri tuşu = onRequestClose). */
+function modalAtasi(o: ReactTestInstance | null): () => void {
+  for (let d = o; d; d = d.parent) if (typeof d.props.onRequestClose === 'function') return d.props.onRequestClose as () => void;
+  throw new Error('Modal yok');
+}
+
 describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {
   // Yükleme ve mesaj sözleri çözülene kadar bekle (önizleme mesaj yazılınca kapanır).
   const bekle = () =>
@@ -783,12 +790,69 @@ describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {
   });
 
   it('#775 KK1: ipucu balonun basılabilir alanının dışında; ipucuna uzun basmak silme menüsünü açmaz', async () => {
-    const { getByText, queryByText } = await hazir();
+    const { getByRole, getByText, queryByText } = await hazir();
     const ipucu = await waitFor(() => getByText('Kendi mesajını silmek için basılı tut.'));
     // Atalarında uzun basma dinleyen öge yok.
     for (let o: typeof ipucu | null = ipucu; o; o = o.parent) expect(o.props.onLongPress).toBeUndefined();
     fireEvent(ipucu, 'longPress');
     expect(queryByText('Mesajı sil')).toBeNull();
+    // #785 KK1: hiçbir ata ipucuyu tek odakta gruplamıyor; Tamam ayrı odak.
+    for (let o = ipucu.parent; o; o = o.parent) if (typeof o.type === 'string') expect(o.props.accessible).not.toBe(true);
+    expect(getByRole('button', { name: 'Tamam' })).toBeTruthy();
+  });
+
+  it('#785 KK2–KK3: yazma hatasından sonra Vazgeç, önizlemede değiştirilen notu ana kutuya aktarır (kutu boşsa ya da hâlâ ön dolumsa)', async () => {
+    mockFotoYolu = 't1/vazgec.jpg';
+    mockYazmaHatasi = 'mesajlar';
+    const { getByRole, getByText, getByLabelText, getByTestId, queryByLabelText } = await hazir();
+    const hataSonrasiVazgec = async (not: string) => {
+      fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+      await waitFor(() => getByLabelText('Not'));
+      fireEvent.changeText(getByLabelText('Not'), not);
+      fireEvent.press(getByTestId('foto-gonder'));
+      await waitFor(() => getByText('Gönderilemedi. Bağlantını kontrol edip tekrar dene.'));
+      await waitFor(() => expect(getByLabelText('Vazgeç').props.accessibilityState?.disabled).toBe(false));
+      fireEvent.press(getByLabelText('Vazgeç'));
+      await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
+    };
+    // Ana kutu boş: hata → not değişti → Vazgeç → not ana kutuda.
+    await hataSonrasiVazgec('  Köprüde gün batımı ');
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('Köprüde gün batımı');
+    // Ana kutu hâlâ ön dolum: not ön dolumdan türedi, yerine geçer.
+    fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'Akşam');
+    await hataSonrasiVazgec('Akşam buluşalım');
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('Akşam buluşalım');
+  });
+
+  it('#785 KK2: ana kutuda başka metin varsa ezilmez; yükleme hatasında ve geri tuşunda da aynı', async () => {
+    mockFotoYolu = 't1/yukleme.jpg';
+    mockYuklemeHatasi = true;
+    const { getByRole, getByText, getByLabelText, getByTestId, queryByLabelText } = await hazir();
+    // Yükleme düştü, geri tuşuyla (onRequestClose) çıkıldı: not ana kutuya geldi.
+    fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+    await waitFor(() => getByLabelText('Not'));
+    fireEvent.changeText(getByLabelText('Not'), 'Göl');
+    fireEvent.press(getByTestId('foto-gonder'));
+    await waitFor(() => getByText('Fotoğraf yüklenemedi. Tekrar dener misin?'));
+    await waitFor(() => expect(getByLabelText('Vazgeç').props.accessibilityState?.disabled).toBe(false));
+    // Ön dolumdan sonra ana kutuya başka metin yazılmış gibi: önizleme açıkken kutu değişti.
+    fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'Yarın sabah');
+    const geriTusu = modalAtasi(getByLabelText('Vazgeç'));
+    act(() => geriTusu());
+    await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('Yarın sabah');
+    mockYuklemeHatasi = false;
+  });
+
+  it('#785 KK2: hata olmadan Vazgeç notu ana kutuya taşımaz', async () => {
+    mockFotoYolu = 't1/hatasiz.jpg';
+    const { getByRole, getByLabelText, queryByLabelText } = await hazir();
+    fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+    await waitFor(() => getByLabelText('Not'));
+    fireEvent.changeText(getByLabelText('Not'), 'Vazgeçtim');
+    fireEvent.press(getByLabelText('Vazgeç'));
+    await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('');
   });
 
   it('KK2: not fotoğrafla aynı balonda, altında; ayrı metin balonu yok', async () => {

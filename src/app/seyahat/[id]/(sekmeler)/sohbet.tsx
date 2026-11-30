@@ -454,11 +454,14 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   // KK1: galeriden seçim yalnız önizlemeyi açar; hiçbir şey yüklenmez.
   // #775 KK3: önizleme açılırken ana kutudaki metin (notun ön dolumu); Gönder'de not bununla karşılaştırılır.
   const [onizlemeOnDolum, setOnizlemeOnDolum] = useState('');
+  // #785 KK2: bu önizlemede yükleme ya da mesaj yazma düştü mü; Vazgeç'te not ana kutuya aktarılır.
+  const [fotoHatasi, setFotoHatasi] = useState(false);
   const fotoSec = async () => {
     const onDolum = metin.trim();
     try {
       const foto = await sohbetFotoSec();
       if (foto) {
+        setFotoHatasi(false);
         setOnizlemeOnDolum(onDolum);
         setSecilenFoto(foto);
       }
@@ -479,7 +482,10 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
       try {
         yol = await sohbetFotoYukle(seyahat.id, foto);
       } catch {
-        if (canli.current) bildir(t('sohbet.fotoYuklenemedi'));
+        if (canli.current) {
+          setFotoHatasi(true);
+          bildir(t('sohbet.fotoYuklenemedi'));
+        }
         return;
       }
       let mesajId: string | null;
@@ -488,7 +494,10 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         mesajId = await gonder.mutateAsync({ tur: 'foto', foto_yolu: yol, metin: not.slice(0, 2000) });
       } catch {
         void sohbetFotoSil(yol);
-        if (canli.current) bildir(t('sohbet.gonderilemedi'));
+        if (canli.current) {
+          setFotoHatasi(true);
+          bildir(t('sohbet.gonderilemedi'));
+        }
         return;
       }
       if (canli.current) {
@@ -623,8 +632,13 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
           gonderiliyor={fotoYukleniyor}
           cevrimdisi={cevrimdisi}
           bildirim={bildirim}
-          onVazgec={() => {
-            if (!fotoGonderiliyor.current) setSecilenFoto(null);
+          onVazgec={(not) => {
+            if (fotoGonderiliyor.current) return;
+            setSecilenFoto(null);
+            // #785 KK2: yazma hatasından sonra Vazgeç notu kaybetmez. Ana kutuda başka metin varsa üzerine yazılmaz; kutu hâlâ
+            // notun ön dolumuysa (not onunla başladı) yerine not gelir, kimsenin yazdığı kaybolmaz.
+            const aktarilacak = not.trim();
+            if (fotoHatasi && aktarilacak) setMetin((m) => (m.trim() && m.trim() !== onizlemeOnDolum ? m : aktarilacak));
           }}
           onGonder={(not) => void fotoGonder(secilenFoto, not, onizlemeOnDolum)}
         />
