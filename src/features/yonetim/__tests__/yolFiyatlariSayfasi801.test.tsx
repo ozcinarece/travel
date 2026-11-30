@@ -5,7 +5,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import YolFiyatlariSayfasi from '@/app/(yonetim)/yonetim/(panel)/ayarlar/yol-fiyatlari';
 
 const mockYeniden = jest.fn();
-let mockIstatistik: { data?: Map<string, unknown>; isError: boolean; refetch: () => void } = { isError: true, refetch: mockYeniden };
+let mockIstatistik: { data?: Map<string, unknown>; isError: boolean; isFetching?: boolean; refetch: () => void } = { isError: true, refetch: mockYeniden };
 
 jest.mock('@/components/yonetim/Kabuk', () => {
   const { Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -43,7 +43,7 @@ const sar = (ui: React.ReactElement) => <QueryClientProvider client={new QueryCl
 // #801 KK1: sayılar alınamazsa çift kartındaki satır kaybolmaz; Genel bakış kalıbıyla not + "Yeniden dene".
 describe('#801 KK1 Yol fiyatları hata hali', () => {
   it('istatistik hatasında "Kesinleşen: alınamadı" ve Yeniden dene', () => {
-    mockIstatistik = { isError: true, refetch: mockYeniden };
+    mockIstatistik = { isError: true, isFetching: false, refetch: mockYeniden };
     const { getByText } = render(sar(<YolFiyatlariSayfasi />));
     expect(getByText('Kesinleşen: alınamadı')).toBeTruthy();
     fireEvent.press(getByText('Yeniden dene'));

@@ -69,6 +69,7 @@ export default function YolFiyatlariSayfasi() {
           cift={c}
           istatistik={istatistik.data ? (istatistik.data.get(c.id) ?? null) : undefined}
           istatistikHatasi={istatistik.isError}
+          yenileniyor={istatistik.isFetching}
           onYenidenDene={() => void istatistik.refetch()}
         />
       ))}
@@ -178,11 +179,13 @@ function CiftKarti({
   cift,
   istatistik,
   istatistikHatasi,
+  yenileniyor,
   onYenidenDene,
 }: {
   cift: YolCifti;
   istatistik: YolCiftIstatistigi | null | undefined;
   istatistikHatasi: boolean;
+  yenileniyor: boolean;
   onYenidenDene: () => void;
 }) {
   const qc = useQueryClient();
@@ -231,7 +234,7 @@ function CiftKarti({
       ) : istatistikHatasi ? (
         <View style={s.ogrenmeHata}>
           <Aciklama>{ty('yol.ogrenmeHata')}</Aciklama>
-          <Hap kucuk baslik={ty('genel.yeniden')} onPress={onYenidenDene} />
+          <Hap kucuk baslik={ty('genel.yeniden')} yukleniyor={yenileniyor} onPress={onYenidenDene} />
         </View>
       ) : null}
       <AlanSatiri>
