@@ -621,10 +621,23 @@
       },
       "yakinindaEtiket": "{yer} yakınında {kategori} ara",
       "kartAyrinti": "Ayrıntıları açar",
-      "kumeEtiket": "{n} yer",
-      "gunEtiket": "{gun}. gün, {n}. durak",
+      "kumeEtiket": "{n} yer, yakınlaştırmak için dokun",
+      "gunEtiket": "{gun}. gün, {n}. durak, {ad}",
       "listedeEtiket": "{ad}, listende",
-      "numaraEtiket": "{n}. {ad}"
+      "numaraEtiket": "{n}, {ad}",
+      "listendeIpucu": "Listendeki yerleri gösterir",
+      "listendekiler": "Listendekiler · {n}",
+      "listendekilerKapat": "Listendekileri kapat, önerilere dön",
+      "gunNo": "{n}. gün",
+      "guneAtanmadi": "Güne atanmadı",
+      "cikar": "Çıkar",
+      "cikarEtiket": "{ad}, listeden çıkar",
+      "yakinindaYok": "{km} km içinde {kategori} yok. Başka bir çip dene.",
+      "yakinindaYokKategori": {
+        "yemek": "yemek yeri",
+        "kahve": "kahve yeri",
+        "doga": "doğa alanı"
+      }
     }
   },
   "mekan": {
