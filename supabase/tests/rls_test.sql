@@ -6909,6 +6909,62 @@ reset role;
 do $$ begin
   assert (select sayi from public.hazir_harita_sayaci where gezi_id = '80300000-0000-4000-8000-000000000b01') = 1, '#803: yeni günde sayaç 1';
 end $$;
+-- #808 KK4: hazır gezi linkinin önizleme özeti (`hazir_onizleme`). Anon çağırır, yazmaz; yalnız yayındaki gezi. Taslak,
+-- yayın anı gelmemiş, şehri yayında olmayan, bilinmeyen ya da biçim dışı slug null (başlık sızmaz).
+update public.sehirler set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/P808.jpg/1280px-P808.jpg',
+       kapak_atif = '{"yazar": "Ali Veli", "lisans": "CC0"}'
+ where id = '80300000-0000-4000-8000-000000000a01';
+update public.geziler set amaclar = array['lezzet', 'doga'] where id = '80300000-0000-4000-8000-000000000b01';
+update public.geziler set amaclar = array['gece'] where id = '80300000-0000-4000-8000-000000000b02';
+insert into public.gezi_gunleri (id, gezi_id, sira) values ('80300000-0000-4000-8000-000000000c03', '80300000-0000-4000-8000-000000000b01', 2);
+insert into public.gezi_duraklari (id, gezi_gun_id, sira, ad, kategori, lat, lng) values
+  ('80300000-0000-4000-8000-000000000d03', '80300000-0000-4000-8000-000000000c03', 1, 'Durak iki', 'park', 39.772, 30.522),
+  ('80300000-0000-4000-8000-000000000d04', '80300000-0000-4000-8000-000000000c03', 2, 'Durak üç', 'cafe', 39.773, 30.523);
+set role anon;
+do $$
+declare
+  o jsonb := public.hazir_onizleme('hazir-gezi-803');
+  m text := o::text;
+begin
+  assert o ->> 'baslik' = 'Hazır gezi 803' and o ->> 'sehir' = 'Paylaşımlı', '#808 KK2: gezinin başlığı ve şehri: ' || m;
+  assert (o ->> 'gun_sayisi')::int = 2 and (o ->> 'durak_sayisi')::int = 3, '#808 KK2: gün ve durak sayısı: ' || m;
+  assert o ->> 'kapak_url' like 'https://upload.wikimedia.org/%P808%' and o #>> '{kapak_atif,lisans}' = 'CC0', '#808 KK3: şehrin editör kapağı ve atfı: ' || m;
+  assert o ->> 'amac' = 'lezzet', '#808 KK3: gezinin ilk amacı: ' || m;
+  assert (select array_agg(k order by k) from jsonb_object_keys(o) k)
+    = array['amac', 'baslik', 'durak_sayisi', 'gun_sayisi', 'kapak_atif', 'kapak_url', 'sehir'], '#808 KK4: yalnız önizleme alanları: ' || m;
+  assert position('Durak bir' in m) = 0 and position('39.77' in m) = 0 and position('80300000' in m) = 0 and position('Taslak' in m) = 0,
+    '#808 KK4: durak adı, konum, kimlik ve taslak dönmez: ' || m;
+  assert public.hazir_onizleme('taslak-gezi-803') is null, '#808 KK4: taslak gezinin başlığı sızmaz';
+  assert public.hazir_onizleme('yok-808') is null and public.hazir_onizleme('_slug') is null and public.hazir_onizleme('Hazir-Gezi-803') is null
+     and public.hazir_onizleme('x') is null and public.hazir_onizleme(null) is null, '#808 KK4: bilinmeyen ya da biçim dışı slug null';
+end $$;
+reset role;
+-- Yayın anı gelmemiş gezi ve yayında olmayan şehir: null.
+update public.geziler set yayin_at = now() + interval '1 day' where id = '80300000-0000-4000-8000-000000000b01';
+set role anon;
+do $$ begin assert public.hazir_onizleme('hazir-gezi-803') is null, '#808 KK4: yayın anı gelmemiş gezi null'; end $$;
+reset role;
+update public.geziler set yayin_at = null where id = '80300000-0000-4000-8000-000000000b01';
+update public.sehirler set yayin = false where id = '80300000-0000-4000-8000-000000000a01';
+set role anon;
+do $$ begin assert public.hazir_onizleme('hazir-gezi-803') is null, '#808 KK4: şehri yayında olmayan gezi null'; end $$;
+reset role;
+update public.sehirler set yayin = true, kapak_url = null, kapak_atif = null where id = '80300000-0000-4000-8000-000000000a01';
+update public.geziler set amaclar = '{}' where id = '80300000-0000-4000-8000-000000000b01';
+-- Girişli kullanıcı da aynı özeti alır; kapak ve amaç yoksa null (worker `amac-yok.png`).
+set role authenticated;
+select pg_temp.as_user(:S803);
+do $$
+declare o jsonb := public.hazir_onizleme('hazir-gezi-803');
+begin
+  assert o -> 'kapak_url' = 'null'::jsonb and o -> 'kapak_atif' = 'null'::jsonb and o -> 'amac' = 'null'::jsonb, '#808 KK3: kapaksız ve amaçsız: ' || o::text;
+  assert public.hazir_onizleme('taslak-gezi-803') is null, '#808 KK4: girişliye de taslak null';
+end $$;
+reset role;
+do $$ begin
+  assert has_function_privilege('anon', 'public.hazir_onizleme(text)', 'execute'), '#808 KK4: anon çağırır';
+  assert (select provolatile = 's' and prosecdef from pg_proc where oid = 'public.hazir_onizleme(text)'::regprocedure), '#808 KK4: stable (yazmaz, sayaç yok)';
+end $$;
 delete from public.olaylar where user_id in (:S803, :D803);
 delete from public.geziler where id in ('80300000-0000-4000-8000-000000000b01', '80300000-0000-4000-8000-000000000b02');
 delete from public.sehirler where id = '80300000-0000-4000-8000-000000000a01';

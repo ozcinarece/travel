@@ -14,9 +14,14 @@
 // #715: kapak yoksa ya da atıf gerektiriyorsa (CC BY / CC BY-SA, atfı bilinmeyen) og:image amaç zemini görselidir: kanvas 3f,
 // web yayınında sabit `/og/amac-<ton>.png` (1200×630, scripts/og-amac-gorselleri.mjs; derlemede dist/og/'ye kopyalanır).
 // Ton: seyahat bir hazır geziden geldiyse o gezinin ilk amacı (`paylasim_onizleme` `amac`), yoksa ya da tanınmıyorsa `yok`.
+// #808: hazır gezi linki (/r/h/{slug}, #803) aynı kalıbı kullanır: sabit etiketler (tr.json `hazirGezi.og`) derlemede
+// `r/h/[slug].html`'e; yalnız önizleme botlarında `hazir_onizleme` RPC'si (anon, sayaçsız, yalnız yayındaki gezi) ile
+// gezinin başlığı ("og:title" = gezinin başlığı), "3 gün · 12 durak" ve aynı görsel kuralı (`gorselliEtiketler`).
 // Bu dosya saf modüldür (Node API'si ve import.meta yok): Jest de içe aktarır (uygulama metinleriyle eşlik testi).
 
 export const SAYFA = 'r/g/[token].html';
+/** #808: hazır gezi linkinin sayfası (`/r/h/{slug}`, #803). */
+export const HAZIR_SAYFA = 'r/h/[slug].html';
 /** Sabit etiket bloğunun kimliği (davet sayfasınınkiyle aynı ad; her sayfada bir blok). */
 export const SABIT_ID = 'tripmate-og';
 /** Supabase'e en çok bu kadar beklenir; sonra sabit etiketlerle dönülür (WhatsApp'ın tarayıcısı birkaç saniye bekler). */
@@ -160,32 +165,80 @@ export function amacTonu(amac) {
   return ['kultur_tarih', 'lezzet', 'doga', 'yavas', 'gece', 'cocuklu'].indexOf(amac) >= 0 ? amac : 'yok';
 }
 
-/** Bota özel blok; özet kullanılamazsa null (sabit etiketler kalır). */
-export function onizlemeEtiketleri(oz, token, koken, P) {
-  const metin = onizlemeMetni(oz, P.metin);
-  if (!metin) return null;
+/**
+ * Kartın görseli (#707 · #715): atıf gerektirmeyen editör kapağı, yoksa amaç zemini (`/og/amac-<ton>.png`). `ortak`:
+ * marka, başlık, açıklama, url. Paylaşım (/r/g) ve hazır gezi (/r/h, #808) aynı kuralı kullanır.
+ */
+export function gorselliEtiketler(ortak, oz, sehir, koken, P) {
   const kapak = atifsizGorsel(oz.kapak_atif) ? kapakAdresi(oz.kapak_url, P.depo) : null;
-  const ortak = { marka: P.marka, baslik: metin.baslik, aciklama: metin.aciklama, url: koken + '/r/g/' + token };
-  if (kapak) return ogEtiketleri({ ...ortak, gorsel: kapak, alt: kapakAlti(metin.sehir, oz.kapak_atif, P.metin) });
+  if (kapak) return ogEtiketleri({ ...ortak, gorsel: kapak, alt: kapakAlti(sehir, oz.kapak_atif, P.metin) });
   // #715 KK2 · KK4: kapak yok ya da atıf gerektiriyor → amaç zemini (statik, boyutu bilinen); alt "{Şehir} gezisi".
   return ogEtiketleri({
     ...ortak,
     gorsel: koken + '/' + P.amacGorsel.klasor + '/amac-' + amacTonu(oz.amac) + '.png',
     genislik: P.amacGorsel.genislik,
     yukseklik: P.amacGorsel.yukseklik,
-    alt: yaz(P.metin.amacGorsel, { sehir: metin.sehir }),
+    alt: yaz(P.metin.amacGorsel, { sehir }),
   });
 }
 
-/** `paylasim_onizleme` (anon; sayaç artmaz). Hata, zaman aşımı ya da kapalı/bilinmeyen link → null. */
-export async function onizlemeAl(token, P) {
+/** Bota özel blok; özet kullanılamazsa null (sabit etiketler kalır). */
+export function onizlemeEtiketleri(oz, token, koken, P) {
+  const metin = onizlemeMetni(oz, P.metin);
+  if (!metin) return null;
+  return gorselliEtiketler({ marka: P.marka, baslik: metin.baslik, aciklama: metin.aciklama, url: koken + '/r/g/' + token }, oz, metin.sehir, koken, P);
+}
+
+/**
+ * #808: hazır gezi linki (`/r/h/{slug}`) yolundan slug; `geziler.slug` biçimi (`^[a-z0-9-]{2,80}$`, uygulamada
+ * `SLUG_BICIMI`). Kopya sayfa (`_slug`), iki parçalı yol ve biçim dışı → null (RPC gitmez).
+ */
+export function hazirSlugu(yol) {
+  const m = /^\/r\/h\/([^/]+)\/?$/.exec(yol);
+  if (!m) return null;
+  let s;
+  try {
+    s = decodeURIComponent(m[1]);
+  } catch (e) {
+    return null;
+  }
+  return /^[a-z0-9-]{2,80}$/.test(s) ? s : null;
+}
+
+/**
+ * #808 KK2: hazır gezinin başlığı (`og:title` = gezinin başlığı) ve açıklaması ("3 gün · 12 durak"; paylaşımın sayı
+ * metinleri, kişi yok). Özet beklenen biçimde değilse null.
+ */
+export function hazirMetni(oz, M) {
+  if (!oz || typeof oz !== 'object' || Array.isArray(oz)) return null;
+  const sayi = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
+  const baslik = typeof oz.baslik === 'string' ? oz.baslik.trim().slice(0, 120) : '';
+  const sehir = typeof oz.sehir === 'string' ? oz.sehir.trim().slice(0, 120) : '';
+  const gun = sayi(oz.gun_sayisi);
+  const durak = sayi(oz.durak_sayisi);
+  if (!baslik || !sehir || gun === null || durak === null) return null;
+  return { baslik, aciklama: yaz(M.gun, { n: gun }) + ' · ' + yaz(M.durak, { n: durak }), sehir };
+}
+
+/** #808: hazır gezinin bota özel bloğu (görsel kuralı paylaşımla aynı); özet kullanılamazsa null. */
+export function hazirEtiketleri(oz, slug, koken, P) {
+  const metin = hazirMetni(oz, P.metin);
+  if (!metin) return null;
+  return gorselliEtiketler({ marka: P.marka, baslik: metin.baslik, aciklama: metin.aciklama, url: koken + '/r/h/' + slug }, oz, metin.sehir, koken, P);
+}
+
+/**
+ * Önizleme RPC'si (`P.rpc`: `paylasim_onizleme` ya da `hazir_onizleme`; anon, sayaç artmaz). `govde`: RPC parametreleri.
+ * Hata, zaman aşımı ya da kapalı/bilinmeyen link → null.
+ */
+export async function onizlemeAl(govde, P) {
   const c = new AbortController();
   const z = setTimeout(() => c.abort(), P.zamanAsimi);
   try {
     const r = await fetch(P.rpc, {
       method: 'POST',
       headers: { apikey: P.anahtar, Authorization: 'Bearer ' + P.anahtar, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ p_token: token }),
+      body: JSON.stringify(govde),
       signal: c.signal,
     });
     if (!r.ok) return null;
@@ -199,21 +252,21 @@ export async function onizlemeAl(token, P) {
 }
 
 /**
- * `/r/g/{…}` isteği. Pages, worker'ın karşıladığı isteklerde `_redirects`'e güvenilmez: kopya sayfa (`/r/g/_token`) burada
- * istenir (davet sayfasıyla aynı). İnsan ziyaretçi ve tanınmayan bot kopyayı olduğu gibi alır.
+ * Önizleme sayfası isteği (`/r/g/{…}`, `/r/h/{…}`). Pages, worker'ın karşıladığı isteklerde `_redirects`'e güvenilmez:
+ * kopya sayfa (`kopya`: `/r/g/_token`, `/r/h/_slug`) burada istenir (davet sayfasıyla aynı). İnsan ziyaretçi, tanınmayan
+ * bot ve biçim dışı kimlik (`kimlik` null) kopyayı olduğu gibi alır; Supabase'e istek yalnız `uret()` içinde, yalnız botta.
  */
-export async function paylasimCevabi(istek, env, url, P) {
+export async function botCevabi(istek, env, url, kopya, kimlik, sabit, uret) {
   if (istek.method !== 'GET' && istek.method !== 'HEAD') return env.ASSETS.fetch(istek);
-  const sayfa = await env.ASSETS.fetch(new Request(new URL('/r/g/_token', url), { method: 'GET', headers: { accept: istek.headers.get('accept') || 'text/html' } }));
+  const sayfa = await env.ASSETS.fetch(new Request(new URL(kopya, url), { method: 'GET', headers: { accept: istek.headers.get('accept') || 'text/html' } }));
   if (sayfa.status !== 200 || !(sayfa.headers.get('content-type') || '').includes('text/html')) return env.ASSETS.fetch(istek);
-  const token = paylasimTokeni(url.pathname);
   // #709 KK4: cevap User-Agent'a göre değişir (bot önizleme etiketlerini alır); paylaşılan önbellek statik kopyayı bota, bot
   // cevabını insana vermesin diye her cevapta `Vary: User-Agent`. HEAD gövdesiz ve RPC'siz: hiçbir zaman bot cevabı değil,
-  // statik kopyanın durumu ve başlıkları (biçim dışı token'da da GET'in döndüğü kopyayla aynı).
+  // statik kopyanın durumu ve başlıkları (biçim dışı kimlikte de GET'in döndüğü kopyayla aynı).
   const statik = new Headers(sayfa.headers);
   statik.append('vary', 'User-Agent');
   if (istek.method === 'HEAD') return new Response(null, { status: sayfa.status, headers: statik });
-  if (!token || !onizlemeBotu(istek.headers.get('user-agent'))) return new Response(sayfa.body, { status: sayfa.status, headers: statik });
+  if (!kimlik || !onizlemeBotu(istek.headers.get('user-agent'))) return new Response(sayfa.body, { status: sayfa.status, headers: statik });
   const html = await sayfa.text();
   const basliklar = new Headers(statik);
   basliklar.delete('content-length');
@@ -221,12 +274,11 @@ export async function paylasimCevabi(istek, env, url, P) {
   let govde = html;
   try {
     // Sabit blok bulunamazsa (derleme değişti) etiket yazılmaz: iki og:title olmasın.
-    if (html.includes(P.sabit)) {
-      const ozet = await onizlemeAl(token, P);
-      const etiket = ozet ? onizlemeEtiketleri(ozet, token, url.origin, P) : null;
+    if (html.includes(sabit)) {
+      const etiket = await uret();
       if (etiket) {
-        govde = html.replace(P.sabit, () => etiket);
-        // Linke özel içerik paylaşılan önbelleğe girmez (link sonradan kapanabilir).
+        govde = html.replace(sabit, () => etiket);
+        // Linke özel içerik paylaşılan önbelleğe girmez (link sonradan kapanabilir, gezi yayından kalkabilir).
         basliklar.set('cache-control', 'private, no-store');
       }
     }
@@ -236,9 +288,30 @@ export async function paylasimCevabi(istek, env, url, P) {
   return new Response(govde, { status: 200, headers: basliklar });
 }
 
-/** Worker'a eklenen kaynak (fonksiyonlar). `PAYLASIM` sabiti web-davet-og.mjs `workerKodu`'nda yazılır. */
+/** `/r/g/{…}` isteği (#432 KK4): yalnız botta `paylasim_onizleme`. */
+export function paylasimCevabi(istek, env, url, P) {
+  const token = paylasimTokeni(url.pathname);
+  return botCevabi(istek, env, url, '/r/g/_token', token, P.sabit, async () => {
+    const ozet = await onizlemeAl({ p_token: token }, P);
+    return ozet ? onizlemeEtiketleri(ozet, token, url.origin, P) : null;
+  });
+}
+
+/** #808: `/r/h/{slug}` isteği; yalnız botta `hazir_onizleme` (anon, sayaçsız, yalnız yayındaki gezi). */
+export function hazirCevabi(istek, env, url, H) {
+  const slug = hazirSlugu(url.pathname);
+  return botCevabi(istek, env, url, '/r/h/_slug', slug, H.sabit, async () => {
+    const ozet = await onizlemeAl({ p_slug: slug }, H);
+    return ozet ? hazirEtiketleri(ozet, slug, url.origin, H) : null;
+  });
+}
+
+/** Worker'a eklenen kaynak (fonksiyonlar). `PAYLASIM` ve `HAZIR` sabitleri web-davet-og.mjs `workerKodu`'nda yazılır. */
 export function paylasimWorkerKodu() {
-  return [paylasimYolu, paylasimTokeni, onizlemeBotu, ogEtiketleri, yaz, ilgiEkli, onizlemeMetni, kapakAdresi, atifsizGorsel, kapakAlti, amacTonu, onizlemeEtiketleri, onizlemeAl, paylasimCevabi]
+  return [
+    paylasimYolu, paylasimTokeni, onizlemeBotu, ogEtiketleri, yaz, ilgiEkli, onizlemeMetni, kapakAdresi, atifsizGorsel, kapakAlti, amacTonu,
+    gorselliEtiketler, onizlemeEtiketleri, hazirSlugu, hazirMetni, hazirEtiketleri, onizlemeAl, botCevabi, paylasimCevabi, hazirCevabi,
+  ]
     .map((f) => f.toString())
     .join('\n');
 }
@@ -271,5 +344,19 @@ export function paylasimAyari(tr, supabase) {
       erisimLisanssiz: k.erisimLisanssiz,
       erisimTripmate: k.erisimTripmate,
     },
+  };
+}
+
+/**
+ * #808 KK1 · KK2: hazır gezi sayfasının sabit bloğu (tr.json `hazirGezi.og`) ve worker ayarı. Sayı metinleri, kapak ve
+ * amaç görseli kuralı paylaşımınkiyle aynı; RPC `hazir_onizleme`.
+ */
+export function hazirAyari(tr, supabase) {
+  const p = paylasimAyari(tr, supabase);
+  const o = tr.hazirGezi.og;
+  return {
+    ...p,
+    sabit: ogEtiketleri({ marka: tr.marka.ad, baslik: o.baslik, aciklama: o.aciklama }),
+    rpc: p.depo + '/rest/v1/rpc/hazir_onizleme',
   };
 }
