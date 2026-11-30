@@ -396,4 +396,19 @@ describe('#582 planOnceliginiOku', () => {
     await planOnceliginiOku('t', mekanlar, [], false);
     expect(mockCagrilar).toContainEqual({ tablo: 'il_oneriler', yontem: 'eq', arg: ['il_slug', 'eskisehir'] });
   });
+
+  it('#777 KK2: ilçe seyahatinde il sırası ekrandaki gibi (önce o ilçe, sonra ilin geri kalanı; ilce sütunu okunur)', async () => {
+    mockCagrilar.length = 0;
+    mockVeri.trips = [{ city_label: 'Bodrum', lat: 37.03, lng: 27.43 }];
+    mockVeri.sehirler = [];
+    mockVeri.il_oneriler = [
+      { place_id: 'P2', sira: 1, ilce: 'Fethiye' },
+      { place_id: 'P1', sira: 3, ilce: 'Bodrum' },
+    ];
+    const o = await planOnceliginiOku('t', mekanlar, [], false);
+    expect(mockCagrilar).toContainEqual({ tablo: 'il_oneriler', yontem: 'eq', arg: ['il_slug', 'mugla'] });
+    expect(mockCagrilar).toContainEqual({ tablo: 'il_oneriler', yontem: 'select', arg: ['place_id, sira, ilce, il_listeleri!inner(yayinda)'] });
+    expect(o.ilSira?.get('P1')).toBe(1);
+    expect(o.ilSira?.get('P2')).toBe(2);
+  });
 });

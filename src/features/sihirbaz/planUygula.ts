@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import type { Konum } from '@/components/harita/tipler';
-import { ilSlugu } from '@/features/icerik/ilOnerileri';
+import { ilceOnde, ilEslesmesi, type IlEslesmesi } from '@/features/icerik/ilOnerileri';
 import { sehirEslestir } from '@/features/icerik/sorgular';
 import { hafifOnbellek, useSaatOnbellegi } from '@/features/yerler/api';
 import { supabase } from '@/lib/supabase';
@@ -86,8 +86,8 @@ export function sureli<T>(is: Promise<T>, ms: number): Promise<T | undefined> {
   });
 }
 
-/** Seyahatin il listesi anahtarı (uygulamadaki `ilSlugu` — `ilEslesmesi` — ile aynı, #777 KK1). Okunamazsa null. */
-async function seyahatIlSlugu(seyahatId: string): Promise<string | null> {
+/** Seyahatin il listesi eşleşmesi (uygulamadaki `ilEslesmesi` ile aynı, #777 KK1). Okunamazsa null. */
+async function seyahatIlEslesmesi(seyahatId: string): Promise<IlEslesmesi | null> {
   const [seyahat, sehirler] = await Promise.all([
     supabase.from('trips').select('city_label, lat, lng').eq('id', seyahatId).maybeSingle(),
     supabase.from('sehirler').select('id, ad, slug, lat, lng'),
@@ -95,7 +95,7 @@ async function seyahatIlSlugu(seyahatId: string): Promise<string | null> {
   const s = seyahat.data as { city_label: string | null; lat: number | null; lng: number | null } | null;
   if (seyahat.error || !s) return null;
   const sehir = sehirEslestir((sehirler.data ?? undefined) as Sehir[] | undefined, s.city_label ? { ad: s.city_label, lat: s.lat, lng: s.lng } : null);
-  return ilSlugu(sehir, s.city_label);
+  return ilEslesmesi(sehir, s.city_label);
 }
 
 /** #595 KK1: "Planı kur" başına en çok bu kadar yer için açılış saati istenir (Place Details). Önbellekteki saat sayılmaz. */
@@ -110,22 +110,26 @@ async function oylariOku(seyahatId: string): Promise<Map<string, number> | undef
   return say;
 }
 
-/** İl listesi sırası: place_id → sıra (yalnız seyahatin ilinin yayındaki listesi). `ilSlug` verilmezse seyahatten çözülür. */
+/**
+ * İl listesi sırası: place_id → sıra (yalnız seyahatin ilinin yayındaki listesi). `ilSlug` verilmezse seyahatten çözülür.
+ * #777 KK2: ilçe/bölge seyahatinde sıra ekrandaki gibi (`ilceOnde`: önce o ilçeler, sonra ilin geri kalanı; her grupta `sira`).
+ */
 async function ilSirasiniOku(seyahatId: string, placeIdler: string[], ilSlug: string | null | undefined): Promise<Map<string, number> | undefined> {
   if (placeIdler.length === 0) return undefined;
-  const slug = ilSlug !== undefined ? ilSlug : await seyahatIlSlugu(seyahatId);
+  const es = ilSlug !== undefined ? (ilSlug ? { slug: ilSlug, ilceler: null } : null) : await seyahatIlEslesmesi(seyahatId);
+  const slug = es?.slug ?? null;
   // Başka ilin listesindeki sıra karışmaz: yalnız bu ilin listesi.
   if (!slug) return undefined;
   const { data, error } = await supabase
     .from('il_oneriler')
-    .select('place_id, sira, il_listeleri!inner(yayinda)')
+    .select('place_id, sira, ilce, il_listeleri!inner(yayinda)')
     .eq('il_slug', slug)
     .in('place_id', placeIdler)
     .eq('gorunur', true)
     .eq('il_listeleri.yayinda', true);
   if (error) return undefined;
   const sira = new Map<string, number>();
-  for (const r of (data ?? []) as { place_id: string | null; sira: number }[]) {
+  for (const r of ilceOnde((data ?? []) as { place_id: string | null; sira: number; ilce: string | null }[], es?.ilceler)) {
     if (!r.place_id) continue;
     const eski = sira.get(r.place_id);
     if (eski === undefined || r.sira < eski) sira.set(r.place_id, r.sira);

@@ -200,7 +200,8 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
   const onerilenAd = seyahatAdiOner(sehir ? [sehir.ad] : []);
   const rehberSehir = sehirEslestir(sehirler.data, sehir);
   // #401 KK5: ilin yayında listesi varsa 3. adım ondan dolar (seyahat açılınca önceden istenir; 2. adımda hazır olur).
-  const ilYerleri = useIlYerleri(tripId ? ilEslesmesi(rehberSehir, sehir?.ad ?? seyahat.data?.city_label) : null);
+  const ilEs = tripId ? ilEslesmesi(rehberSehir, sehir?.ad ?? seyahat.data?.city_label) : null;
+  const ilYerleri = useIlYerleri(ilEs);
   const taslakSehri = useTaslakSehri();
   const taslakTarihi = useTaslakTarihi();
   // Taslağın kayıtlı şehri (KK3b: Vazgeç'te şehir buna döner).
@@ -632,7 +633,7 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
       <AdimKabugu
         adim={adim}
         baslik={t('sihirbaz.onerilenler.baslik')}
-        alt={ilListesi ? t('sihirbaz.onerilenler.altIl', { il: sehir?.ad ?? seyahat.data.city_label }) : t('sihirbaz.onerilenler.alt')}
+        alt={ilListesi ? t('sihirbaz.onerilenler.altIl', { il: ilEs?.ad ?? sehir?.ad ?? seyahat.data.city_label }) : t('sihirbaz.onerilenler.alt')}
         onGeri={geri} geriPasif={kayitSuruyor}
         hata={hata}
         kaydirmasiz

@@ -34,11 +34,55 @@ export const BELDELER = [
   { ad: 'Ayder', il: 'rize', ilce: 'Çamlıhemşin' },
   { ad: 'Ölüdeniz', il: 'mugla', ilce: 'Fethiye' },
   { ad: 'Dalyan', il: 'mugla', ilce: 'Ortaca' },
-  { ad: 'Akyaka', il: 'mugla', ilce: 'Ula' },
 ];
 
-/** İl dosyaları → { iller: slug → ad, ilceler: anahtar → { il, ilce }, belirsiz: birden çok ilde geçen ilçe adları }. */
-export function tabloUret(dosyalar) {
+/**
+ * Türkiye'nin resmî ilçe listesinde (İçişleri, 973 ilçe) birden çok ilde geçen ilçe adları. İl listelerimizde yalnız birinde
+ * geçse bile adın hangi il olduğu belli değildir (ör. Ereğli: Konya ve Zonguldak): tabloya girmez, eşleşme null (Google yedeği).
+ * "Akyaka" Kars'ın ilçesi ve Muğla'da belde: o da belirsiz.
+ */
+export const RESMI_BELIRSIZ = [
+  'Aksu', // Antalya, Isparta
+  'Akyaka', // Kars (ilçe), Muğla/Ula (belde)
+  'Altınyayla', // Burdur, Sivas
+  'Ayvacık', // Çanakkale, Samsun
+  'Aydıncık', // Mersin, Yozgat
+  'Bayat', // Afyonkarahisar, Çorum
+  'Bozkurt', // Denizli, Kastamonu
+  'Edremit', // Balıkesir, Van
+  'Ereğli', // Konya, Zonguldak
+  'Gölbaşı', // Adıyaman, Ankara
+  'Gönen', // Balıkesir, Isparta
+  'Kale', // Denizli, Malatya
+  'Kemer', // Antalya, Burdur
+  'Köprübaşı', // Manisa, Trabzon
+  'Ortaköy', // Aksaray, Çorum
+  'Pazar', // Rize, Tokat
+  'Pınarbaşı', // Kastamonu, Kayseri
+  'Saray', // Tekirdağ, Van
+  'Ulubey', // Ordu, Uşak
+  'Yenice', // Çanakkale, Karabük
+  'Yenipazar', // Aydın, Bilecik
+  'Yenişehir', // Bursa, Diyarbakır, Mersin
+  'Yeşilyurt', // Malatya, Tokat
+];
+
+/**
+ * #777 KK1.4: rehber bölge adları (il olmayan rehber şehirleri) şehir adı yolunda da ile çözülür; rehber listesi
+ * yüklenmemişken "Kapadokya" seyahati de Nevşehir'i bulur. Uygulamadaki `REHBER_ILI` ile aynı olduğu testte denetlenir.
+ */
+export const BOLGELER = [
+  { ad: 'Kapadokya', il: 'nevsehir', ilceler: ['Merkez', 'Ürgüp', 'Avanos', 'Derinkuyu', 'Gülşehir'] },
+  { ad: 'Safranbolu', il: 'karabuk', ilceler: ['Safranbolu'] },
+  { ad: 'Amasra', il: 'bartin', ilceler: ['Amasra'] },
+  { ad: 'Sapanca', il: 'sakarya', ilceler: ['Sapanca'] },
+];
+
+/**
+ * İl dosyaları → { iller: slug → ad, ilceler: anahtar → { il, ilceler }, belirsiz }. Belirsiz: "Merkez", listelerimizde birden
+ * çok ilde geçen ve resmî listede birden çok ilde geçen (`RESMI_BELIRSIZ`) adlar.
+ */
+export function tabloUret(dosyalar, { beldeler = BELDELER, bolgeler = BOLGELER } = {}) {
   const iller = {};
   const ilIlceleri = {};
   const adaGore = new Map();
@@ -57,23 +101,32 @@ export function tabloUret(dosyalar) {
     }
   }
   const ilceler = {};
-  const belirsiz = [];
+  const resmi = new Set(RESMI_BELIRSIZ.map(anahtar));
+  const belirsiz = new Set(resmi);
+  belirsiz.add('merkez');
   for (const [k, iller_] of adaGore) {
-    // "Merkez" her ilde var; birden çok ilde geçen ad (Gölbaşı, Edremit…) hangi il olduğunu söylemez: tabloya girmez.
-    if (k === 'merkez' || iller_.size > 1) {
-      belirsiz.push(k);
+    // "Merkez" her ilde var; birden çok ilde geçen ad (Gölbaşı, Ereğli…) hangi il olduğunu söylemez: tabloya girmez.
+    if (belirsiz.has(k) || iller_.size > 1) {
+      belirsiz.add(k);
       continue;
     }
     const [[il, ilce]] = [...iller_];
-    ilceler[k] = { il, ilce };
+    ilceler[k] = { il, ilceler: [ilce] };
   }
-  for (const b of BELDELER) {
-    if (!ilIlceleri[b.il]?.has(b.ilce)) throw new Error(`belde ${b.ad}: ${b.il} listesinde "${b.ilce}" ilçesi yok`);
-    const k = anahtar(b.ad);
-    if (ilceler[k] || belirsiz.includes(k)) throw new Error(`belde ${b.ad} zaten ilçe adı`);
-    ilceler[k] = { il: b.il, ilce: b.ilce };
+  const ekle = (ad, il, ilceListesi, tur) => {
+    for (const ilce of ilceListesi) if (!ilIlceleri[il]?.has(ilce)) throw new Error(`${tur} ${ad}: ${il} listesinde "${ilce}" ilçesi yok`);
+    const k = anahtar(ad);
+    if (belirsiz.has(k)) throw new Error(`${tur} ${ad} belirsiz bir ad`);
+    if (ilceler[k] && ilceler[k].il !== il) throw new Error(`${tur} ${ad} başka ilin ilçesi (${ilceler[k].il})`);
+    ilceler[k] = { il, ilceler: [...ilceListesi] };
+  };
+  for (const b of beldeler) {
+    if (ilceler[anahtar(b.ad)]) throw new Error(`belde ${b.ad} zaten ilçe adı`);
+    ekle(b.ad, b.il, [b.ilce], 'belde');
   }
-  return { iller, ilceler, belirsiz: belirsiz.sort() };
+  // Bölge adı aynı adlı ilçeyle (Safranbolu, Amasra, Sapanca) çakışabilir: aynı ilde olmalı; bölgenin ilçe kümesi geçerli.
+  for (const b of bolgeler) ekle(b.ad, b.il, b.ilceler, 'bölge');
+  return { iller, ilceler, belirsiz: [...belirsiz].sort() };
 }
 
 const sirali = (o) => Object.keys(o).sort();
@@ -89,9 +142,12 @@ export function dosyaMetni({ iller, ilceler }) {
     ...sirali(iller).map((k) => `  ${s(k)}: ${s(iller[k])},`),
     '};',
     '',
-    '/** İlçe (ya da belde) adının anahtarı (`slugUret`) → il slug\'ı ve il listesindeki `ilce` adı. Belirsiz adlar ve "Merkez" yok. */',
-    'export const ILCE_ILI: Readonly<Record<string, { il: string; ilce: string }>> = {',
-    ...sirali(ilceler).map((k) => `  ${s(k)}: { il: ${s(ilceler[k].il)}, ilce: ${s(ilceler[k].ilce)} },`),
+    '/**',
+    ' * İlçe, belde ya da rehber bölgesi adının anahtarı (`slugUret`) → il slug\'ı ve il listesindeki `ilce` adları (KK2\'de önce',
+    ' * gelir). Belirsiz adlar (birden çok ilde geçen ilçeler) ve "Merkez" yok.',
+    ' */',
+    'export const ILCE_ILI: Readonly<Record<string, { il: string; ilceler: readonly string[] }>> = {',
+    ...sirali(ilceler).map((k) => `  ${s(k)}: { il: ${s(ilceler[k].il)}, ilceler: ${s(ilceler[k].ilceler).replace(/,/g, ', ')} },`),
     '};',
     '',
   ].join('\n');

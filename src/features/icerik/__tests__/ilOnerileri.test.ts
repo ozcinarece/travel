@@ -81,7 +81,7 @@ describe('#777 il listesi: ilçe ve bölge seyahatleri kendi ilinin listesini bu
   const ilDosyasi = (slug: string) => JSON.parse(readFileSync(join(kok, 'icerik/iller', `${slug}.json`), 'utf8')) as { oneriler: { ilce?: string }[] };
 
   it('KK1.1: rehber şehri il slug’ıysa o', () => {
-    expect(ilEslesmesi({ slug: 'bolu' }, 'Bolu')).toEqual({ slug: 'bolu', ilceler: null });
+    expect(ilEslesmesi({ slug: 'bolu' }, 'Bolu')).toEqual({ slug: 'bolu', ad: 'Bolu', ilceler: null });
     expect(ilSlugu({ slug: 'bolu' }, 'Bolu')).toBe('bolu');
   });
 
@@ -110,7 +110,7 @@ describe('#777 il listesi: ilçe ve bölge seyahatleri kendi ilinin listesini bu
 
   it('KK1.3: city_label’ın her virgüllü parçası 81 il adıyla; Türkçe harf ve büyük harf fark etmez', () => {
     expect(Object.keys(ILLER)).toHaveLength(81);
-    expect(ilEslesmesi(undefined, 'Bodrum, Muğla')).toEqual({ slug: 'mugla', ilceler: null });
+    expect(ilEslesmesi(undefined, 'Bodrum, Muğla')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: null });
     expect(ilSlugu(undefined, 'Bodrum, MUĞLA, Türkiye')).toBe('mugla');
     expect(ilSlugu(undefined, 'İZMİR')).toBe('izmir');
     expect(ilSlugu(undefined, 'Iğdır')).toBe('igdir');
@@ -121,11 +121,11 @@ describe('#777 il listesi: ilçe ve bölge seyahatleri kendi ilinin listesini bu
   });
 
   it('KK1.4 · KK4: ilçe ve belde adları (Bodrum, Fethiye, Göreme, Pamukkale, Uzungöl) ilçe → il tablosuyla', () => {
-    expect(ilEslesmesi(undefined, 'Bodrum')).toEqual({ slug: 'mugla', ilceler: ['Bodrum'] });
-    expect(ilEslesmesi(undefined, 'Fethiye')).toEqual({ slug: 'mugla', ilceler: ['Fethiye'] });
-    expect(ilEslesmesi(undefined, 'Göreme')).toEqual({ slug: 'nevsehir', ilceler: ['Merkez'] });
-    expect(ilEslesmesi(undefined, 'Pamukkale')).toEqual({ slug: 'denizli', ilceler: ['Pamukkale'] });
-    expect(ilEslesmesi(undefined, 'Uzungöl, Çaykara')).toEqual({ slug: 'trabzon', ilceler: ['Çaykara'] });
+    expect(ilEslesmesi(undefined, 'Bodrum')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: ['Bodrum'] });
+    expect(ilEslesmesi(undefined, 'Fethiye')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: ['Fethiye'] });
+    expect(ilEslesmesi(undefined, 'Göreme')).toEqual({ slug: 'nevsehir', ad: 'Nevşehir', ilceler: ['Merkez'] });
+    expect(ilEslesmesi(undefined, 'Pamukkale')).toEqual({ slug: 'denizli', ad: 'Denizli', ilceler: ['Pamukkale'] });
+    expect(ilEslesmesi(undefined, 'Uzungöl, Çaykara')).toEqual({ slug: 'trabzon', ad: 'Trabzon', ilceler: ['Çaykara'] });
     expect(ilSlugu(undefined, 'UZUNGÖL')).toBe('trabzon');
     expect(ilSlugu(undefined, 'fethiye')).toBe('mugla');
     // İl adı ilçe adından önce gelir (3. yol 4. yoldan önce), sıra parçadan bağımsız.
@@ -139,6 +139,25 @@ describe('#777 il listesi: ilçe ve bölge seyahatleri kendi ilinin listesini bu
     expect(ilSlugu({ slug: 'kapadokya' }, null)).toBe('nevsehir');
   });
 
+  it('KK1.4: rehber bölge adı rehber yüklenmemişken de (yalnız city_label) ile ve bölge ilçeleriyle çözülür; tablolar aynı', () => {
+    expect(ilEslesmesi(undefined, 'Kapadokya')).toEqual({ slug: 'nevsehir', ad: 'Nevşehir', ilceler: REHBER_ILI.kapadokya.ilceler });
+    expect(ilEslesmesi(undefined, 'KAPADOKYA, Türkiye')?.slug).toBe('nevsehir');
+    for (const [bolge, v] of Object.entries(REHBER_ILI)) expect([bolge, ILCE_ILI[bolge]]).toEqual([bolge, v]);
+  });
+
+  it('KK1.4: resmî listede birden çok ilde geçen ilçe adları (Ereğli, Kemer, Yenişehir…) belirsiz → null', () => {
+    for (const ad of ['Ereğli', 'Kemer', 'Yenişehir', 'Saray', 'Kale', 'Yenice', 'Yeşilyurt', 'Ortaköy', 'Altınyayla', 'Pınarbaşı', 'Akyaka']) expect([ad, ilEslesmesi(undefined, ad)]).toEqual([ad, null]);
+    // İl adı varsa 3. yoldan çözülür.
+    expect(ilSlugu(undefined, 'Ereğli, Konya')).toBe('konya');
+    expect(ilSlugu(undefined, 'Kemer, Antalya')).toBe('antalya');
+  });
+
+  it('KK3: eşleşme il adını taşır (başlıklar "Muğla\'da", "Nevşehir\'de")', () => {
+    expect(ilEslesmesi({ slug: 'kapadokya' }, 'Kapadokya')?.ad).toBe('Nevşehir');
+    expect(ilEslesmesi(undefined, 'Fethiye')?.ad).toBe('Muğla');
+    expect(ilEslesmesi(undefined, 'İzmir')?.ad).toBe('İzmir');
+  });
+
   it('KK4: eşleşmeyen ad ("Atlantis") ve belirsiz ilçe (Merkez, Pazar) null → Google yedeği', () => {
     expect(ilEslesmesi(undefined, 'Atlantis')).toBeNull();
     expect(ilSlugu(undefined, 'Atlantis')).toBeNull();
@@ -148,10 +167,10 @@ describe('#777 il listesi: ilçe ve bölge seyahatleri kendi ilinin listesini bu
     expect(ilSlugu(undefined, null)).toBeNull();
   });
 
-  it('üretilen ilçe tablosu (KK1.4): anahtar = slugUret(ilçe) (beldeler hariç), her satır kendi iline çözülür', () => {
-    const beldeler = new Set(['goreme', 'uchisar', 'uzungol', 'ayder', 'oludeniz', 'dalyan', 'akyaka']);
+  it('üretilen ilçe tablosu (KK1.4): anahtar = slugUret(ilçe) (belde ve bölgeler hariç), her satır kendi iline çözülür', () => {
+    const ozel = new Set(['goreme', 'uchisar', 'uzungol', 'ayder', 'oludeniz', 'dalyan', 'kapadokya']);
     for (const [k, v] of Object.entries(ILCE_ILI)) {
-      expect([k, ILLER[v.il] !== undefined, slugUret(v.ilce) === k || beldeler.has(k)]).toEqual([k, true, true]);
+      expect([k, ILLER[v.il] !== undefined, v.ilceler.some((i) => slugUret(i) === k) || ozel.has(k)]).toEqual([k, true, true]);
       if (!ILLER[k]) expect([k, ilSlugu(undefined, k)]).toEqual([k, v.il]);
     }
     expect(ILCE_ILI.merkez).toBeUndefined();

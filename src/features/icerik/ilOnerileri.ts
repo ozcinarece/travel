@@ -41,7 +41,7 @@ export const KM_ESIGI = 5;
 
 /**
  * #777 KK1.2: il olmayan rehber şehri → il ve şehrin ilçeleri (KK2'de önce gelir). Rehberdeki her şehrin bir ile çözüldüğü
- * testte denetlenir (`icerik/yerler`, `icerik/geziler`).
+ * testte denetlenir (`icerik/yerler`, `icerik/geziler`); scripts/il-tablosu.mjs `BOLGELER` ile aynı (o da 4. yolda).
  */
 export const REHBER_ILI: Readonly<Record<string, { il: string; ilceler: readonly string[] }>> = {
   kapadokya: { il: 'nevsehir', ilceler: ['Merkez', 'Ürgüp', 'Avanos', 'Derinkuyu', 'Gülşehir'] },
@@ -50,28 +50,34 @@ export const REHBER_ILI: Readonly<Record<string, { il: string; ilceler: readonly
   sapanca: { il: 'sakarya', ilceler: ['Sapanca'] },
 };
 
-/** Seyahatin il listesi eşleşmesi: il slug'ı ve (yalnız rehber bölgesi ya da ilçe yolunda) önce gelecek ilçeler. */
-export type IlEslesmesi = { slug: string; ilceler: readonly string[] | null };
+/**
+ * Seyahatin il listesi eşleşmesi: il slug'ı, il adı (KK3: il listesi başlıkları, "Muğla'da öne çıkanlar") ve (yalnız rehber
+ * bölgesi ya da ilçe yolunda) önce gelecek ilçeler.
+ */
+export type IlEslesmesi = { slug: string; ad: string; ilceler: readonly string[] | null };
+
+const eslesme = (slug: string, ilceler: readonly string[] | null): IlEslesmesi => ({ slug, ad: ILLER[slug] ?? slug, ilceler });
 
 /**
  * #777 KK1: il listesinin anahtarı kendi verimizden (Google yok); ilk eşleşen kazanır:
  * 1. rehber şehrinin slug'ı bir il slug'ıysa o; 2. rehber şehri → il tablosu (`REHBER_ILI`); 3. `city_label`'ın virgülle
- * ayrılmış her parçası 81 il adıyla; 4. aynı parçalar ilçe → il tablosuyla (`ILCE_ILI`, icerik/iller'den üretilir).
+ * ayrılmış her parçası 81 il adıyla; 4. aynı parçalar ilçe → il tablosuyla (`ILCE_ILI`, icerik/iller'den üretilir; rehber
+ * bölge adları da orada, rehber listesi yüklenmemişken "Kapadokya" da Nevşehir'i bulur; birden çok ilde geçen ilçe adı null).
  * Karşılaştırma BO slug kuralıyla (`slugUret`: "MUĞLA" = "Muğla" = "mugla", "İ" dahil). Eşleşme yoksa null (Google yedeği).
  */
 export function ilEslesmesi(rehberSehir: { slug: string } | undefined, sehirAdi: string | null | undefined): IlEslesmesi | null {
   const rehber = rehberSehir?.slug;
-  if (rehber && ILLER[rehber]) return { slug: rehber, ilceler: null };
-  if (rehber && REHBER_ILI[rehber]) return { slug: REHBER_ILI[rehber].il, ilceler: REHBER_ILI[rehber].ilceler };
+  if (rehber && ILLER[rehber]) return eslesme(rehber, null);
+  if (rehber && REHBER_ILI[rehber]) return eslesme(REHBER_ILI[rehber].il, REHBER_ILI[rehber].ilceler);
   const parcalar = (sehirAdi ?? '')
     .split(',')
     .map((p) => p.trim())
     .filter((p) => p.length >= 2)
     .map(slugUret);
   const il = parcalar.find((p) => ILLER[p]);
-  if (il) return { slug: il, ilceler: null };
+  if (il) return eslesme(il, null);
   const ilce = parcalar.map((p) => ILCE_ILI[p]).find(Boolean);
-  return ilce ? { slug: ilce.il, ilceler: [ilce.ilce] } : null;
+  return ilce ? eslesme(ilce.il, ilce.ilceler) : null;
 }
 
 /** İl listesinin anahtarı (`ilEslesmesi` ile aynı kural; sihirbaz planı); eşleşme yoksa null. */

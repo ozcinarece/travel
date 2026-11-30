@@ -297,10 +297,10 @@ function Kesfet({
   const seyahatLat = seyahatMerkezi?.lat;
   const seyahatLng = seyahatMerkezi?.lng;
   const merkezKonumu = useMemo((): Konum | null => (typeof seyahatLat === 'number' && typeof seyahatLng === 'number' ? { lat: seyahatLat, lng: seyahatLng } : null), [seyahatLat, seyahatLng]);
-  // #758 KK3: bölge hapları — yalnız yayında il listesi olan şehirde; listenin konumlu yerleri yakınlıkla gruplanır.
-  const ilAdi = sehirAdi.split(',')[0].trim();
+  // #758 KK3: bölge hapları — yalnız yayında il listesi olan şehirde; listenin konumlu yerleri yakınlıkla gruplanır. #777 KK3: il adı eşleşmeden.
+  const ilAdi = ilEs?.ad ?? sehirAdi.split(',')[0].trim();
   // #758: il adının bulunma eki ("Bolu'da"); ek bulunamazsa ekli metinler yerine eksiz metin kullanılır.
-  const ilEkli = useMemo(() => { const ad = sehirAdi.split(',')[0].trim(); return ad ? bulunmaEkli(ad) : null; }, [sehirAdi]);
+  const ilEkli = useMemo(() => (ilAdi ? bulunmaEkli(ilAdi) : null), [ilAdi]);
   const bolgeHapListesi = useMemo(
     (): BolgeHapi[] =>
       ilListesi
