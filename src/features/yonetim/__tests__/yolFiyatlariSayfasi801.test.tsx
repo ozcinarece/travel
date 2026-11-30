@@ -20,15 +20,16 @@ jest.mock('@/features/yonetim/yolFiyatSorgulari', () => ({
   useYolAyarlari: () => ({ data: null, isError: false }),
   useYolCiftleri: () => ({
     data: [
-      {
-        id: 'c1',
-        ad_a: 'Eskişehir',
-        ad_b: 'İstanbul',
-        kopru_otoyol_kurus: null,
-        guncellendi: '2026-11-29',
-        ...Object.fromEntries(['tren', 'otobus', 'ucak'].flatMap((t) => [[`${t}_min_kurus`, null], [`${t}_max_kurus`, null], [`${t}_dakika`, null], [`${t}_alt`, null]])),
-      },
-    ],
+      ['c1', 'Eskişehir', 'İstanbul'],
+      ['c2', 'Ankara', 'İstanbul'],
+    ].map(([id, ad_a, ad_b]) => ({
+      id,
+      ad_a,
+      ad_b,
+      kopru_otoyol_kurus: null,
+      guncellendi: '2026-11-29',
+      ...Object.fromEntries(['tren', 'otobus', 'ucak'].flatMap((t) => [[`${t}_min_kurus`, null], [`${t}_max_kurus`, null], [`${t}_dakika`, null], [`${t}_alt`, null]])),
+    })),
     isError: false,
   }),
   useYolCiftIstatistikleri: () => mockIstatistik,
@@ -40,14 +41,25 @@ jest.mock('@/features/yonetim/yolFiyatSorgulari', () => ({
 
 const sar = (ui: React.ReactElement) => <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>;
 
-// #801 KK1: sayılar alınamazsa çift kartındaki satır kaybolmaz; Genel bakış kalıbıyla not + "Yeniden dene".
-describe('#801 KK1 Yol fiyatları hata hali', () => {
-  it('istatistik hatasında "Kesinleşen: alınamadı" ve Yeniden dene', () => {
+// #801 KK1: sayılar alınamazsa çift kartındaki satır kaybolmaz. #811 KK3: not + "Yeniden dene" sayfanın üstünde tek; kartlarda
+// yalnız "Kesinleşen: —".
+describe('#801 KK1 · #811 KK3 Yol fiyatları hata hali', () => {
+  it('istatistik hatasında üstte tek "Kesinleşen: alınamadı" ve Yeniden dene, kartlarda "Kesinleşen: —"', () => {
     mockIstatistik = { isError: true, isFetching: false, refetch: mockYeniden };
-    const { getByText } = render(sar(<YolFiyatlariSayfasi />));
-    expect(getByText('Kesinleşen: alınamadı')).toBeTruthy();
-    fireEvent.press(getByText('Yeniden dene'));
+    const { getAllByText } = render(sar(<YolFiyatlariSayfasi />));
+    expect(getAllByText('Kesinleşen: alınamadı')).toHaveLength(1);
+    expect(getAllByText('Kesinleşen: —')).toHaveLength(2);
+    const dugmeler = getAllByText('Yeniden dene');
+    expect(dugmeler).toHaveLength(1);
+    fireEvent.press(dugmeler[0]);
     expect(mockYeniden).toHaveBeenCalled();
+  });
+
+  it('önceki sayılar varken yeniden deneme düşerse kartlar eski sayıyı gösterir, üst satır çıkmaz', () => {
+    mockIstatistik = { isError: true, refetch: mockYeniden, data: new Map() };
+    const { queryByText, getAllByText } = render(sar(<YolFiyatlariSayfasi />));
+    expect(queryByText('Kesinleşen: alınamadı')).toBeNull();
+    expect(getAllByText('Kesinleşen: —')).toHaveLength(2);
   });
 
   it('yüklenirken satır çıkmaz; veri gelince 1–2 kesinleşmede N görünür', () => {
@@ -57,5 +69,6 @@ describe('#801 KK1 Yol fiyatları hata hali', () => {
     mockIstatistik = { isError: false, refetch: mockYeniden, data: new Map([['c1', { yol_cifti_id: 'c1', kesinlesen: 2, ortanca_gercek_kurus: null, ortanca_sapma_yuzde: null }]]) };
     rerender(sar(<YolFiyatlariSayfasi />));
     expect(queryByText('Kesinleşen 2 · —')).toBeTruthy();
+    expect(queryByText('Yeniden dene')).toBeNull();
   });
 });

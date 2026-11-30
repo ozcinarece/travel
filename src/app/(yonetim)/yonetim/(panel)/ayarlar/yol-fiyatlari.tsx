@@ -50,7 +50,7 @@ type Durum = 'kaydedildi' | 'hata' | null;
 // alt satır; güncelleme tarihi). Çift yönsüz. Yalnız mevcut BO bileşenleri (Kart, Alan, MetinKutusu, Hap, KayitDurumu).
 // #788 KK4: her çiftin başlığının altında tek metin satırı "Kesinleşen N · ortanca gerçek · ortanca sapma ±%" (yalnız toplam;
 // N < 3 ise "—"). #801 KK1: sayılar alınamazsa satır kaybolmaz, "Kesinleşen: alınamadı · Yeniden dene" (Genel bakış kalıbı);
-// fiyat düzenleme etkilenmez.
+// fiyat düzenleme etkilenmez. #811 KK3: hata satırı ve "Yeniden dene" sayfanın üstünde tek; kartlarda yalnız "Kesinleşen: —".
 export default function YolFiyatlariSayfasi() {
   const ayarlar = useYolAyarlari();
   const ciftler = useYolCiftleri();
@@ -60,6 +60,12 @@ export default function YolFiyatlariSayfasi() {
   return (
     <YonetimSayfasi baslik={ty('yol.baslik')}>
       {ayarlar.isError || ciftler.isError ? <Aciklama>{ty('yol.yuklenemedi')}</Aciklama> : null}
+      {istatistik.isError && !istatistik.data && sirali.length > 0 ? (
+        <View style={s.ogrenmeHata}>
+          <Aciklama>{ty('yol.ogrenmeHata')}</Aciklama>
+          <Hap kucuk baslik={ty('genel.yeniden')} yukleniyor={istatistik.isFetching} onPress={() => void istatistik.refetch()} />
+        </View>
+      ) : null}
       {/* K5: key yalnız kimlik — kayıttan sonra yeniden yüklenen veri formu sıfırlamaz, "Kaydedildi" görünür kalır. */}
       {ayarlar.data ? <GenelAyarlar ayarlar={ayarlar.data} /> : null}
       {ciftler.data ? <YeniCift /> : null}
@@ -69,8 +75,6 @@ export default function YolFiyatlariSayfasi() {
           cift={c}
           istatistik={istatistik.data ? (istatistik.data.get(c.id) ?? null) : undefined}
           istatistikHatasi={istatistik.isError}
-          yenileniyor={istatistik.isFetching}
-          onYenidenDene={() => void istatistik.refetch()}
         />
       ))}
       {ciftler.data ? <Aciklama>{ty('yol.yardim')}</Aciklama> : null}
@@ -172,21 +176,17 @@ function YeniCift() {
 }
 
 /**
- * `istatistik`: undefined = sayılar yok (yükleniyorsa satır çıkmaz; okunamadıysa `istatistikHatasi` ile hata satırı); null = bu
- * çiftte kesinleşme yok.
+ * `istatistik`: undefined = sayılar yok (yükleniyorsa satır çıkmaz; okunamadıysa `istatistikHatasi` ile "Kesinleşen: —", #811
+ * KK3: hata ve "Yeniden dene" sayfanın üstünde tek); null = bu çiftte kesinleşme yok.
  */
 function CiftKarti({
   cift,
   istatistik,
   istatistikHatasi,
-  yenileniyor,
-  onYenidenDene,
 }: {
   cift: YolCifti;
   istatistik: YolCiftIstatistigi | null | undefined;
   istatistikHatasi: boolean;
-  yenileniyor: boolean;
-  onYenidenDene: () => void;
 }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<CiftFormu>(() => ciftFormu(cift));
@@ -232,10 +232,7 @@ function CiftKarti({
       {istatistik !== undefined ? (
         <Aciklama>{ogrenmeMetni(istatistik)}</Aciklama>
       ) : istatistikHatasi ? (
-        <View style={s.ogrenmeHata}>
-          <Aciklama>{ty('yol.ogrenmeHata')}</Aciklama>
-          <Hap kucuk baslik={ty('genel.yeniden')} yukleniyor={yenileniyor} onPress={onYenidenDene} />
-        </View>
+        <Aciklama>{ty('yol.ogrenmeYok')}</Aciklama>
       ) : null}
       <AlanSatiri>
         <Alan etiket={ty('yol.kopru')} genislik={200}>
