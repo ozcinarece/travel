@@ -1,0 +1,318 @@
+// #835 (UX önerileri kanvası r38 "Harita v24 · ONAYLI": `YerEkle_v24_TumIl`, `YerEkle_v24_BolgeKategori`, not `nHarita24`):
+// bölünmüş harita–liste. Yer ekle ve sihirbazın "Neleri görmek istersin?" adımı aynı bileşeni kullanır (KK1, KK8):
+// [üst (arama + süzgeç)] → bölge hapları → sabit 300 pt harita → kategori sekmeleri → kaydırılan liste. Liste kayınca harita
+// yerinde kalır (harita listenin dışında). Kümeleme, yüzen kart ve çekmece yok. Google / Routes isteği yok: bölgeler, pinler,
+// uzaklık ve süre eldeki listeden ve kendi konum verimizden.
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import { Harita } from '@/components/harita/Harita';
+import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
+import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
+import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
+import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
+import type { IlKategori } from '@/features/yonetim/ilOneri';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, kategoriyeGore, oneriPinleri, pinBicimi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { t } from '@/i18n';
+import { anaV5, renk, yazi } from '@/theme';
+
+/** Kanvas: sabit harita yüksekliği (sürüklenebilir çekmece değil). */
+export const HARITA_YUKSEKLIK = 300;
+/** Satır ölçüm tahmini (12 + 32/40 + 12 + 1): kaydırma hedefi ölçülmediyse. */
+const TAHMINI_SATIR = 66;
+
+export type HaritaListeYeri = V24Yer & { kategoriAdi: string };
+
+type Props = {
+  /** Bütün yerler (il listesi `sira` sırasıyla ya da KK10'da Google önerileri); `no` liste numarası. */
+  yerler: readonly HaritaListeYeri[];
+  /** KK5: dolu kategoriler (Hepsi + bunlar). null: sekme satırı yok. */
+  kategoriler: readonly IlKategori[] | null;
+  kategori: IlSekmesi;
+  onKategori: (k: IlSekmesi) => void;
+  /** KK2: "Tüm {il}" hapındaki il adı; null (KK10: il listesi yok) → yalnız "Bu alanda · N", bölge yok. */
+  ilAdi: string | null;
+  /** KK6: otel (yoksa seyahat merkezi) — uzaklık / süre ve "Merkez" bölgesi. */
+  otel: Konum | null;
+  merkez: Konum | null;
+  ilkMerkez: Konum;
+  ilkZoom: number;
+  /** #79 KK1: ekran yeniden kurulunca son bölge (verilirse açılışta sığdırma yok). */
+  ilkBolge?: HaritaBolgesi | null;
+  onBolgeDegisti?: (b: HaritaBolgesi) => void;
+  listede: (placeId: string) => boolean;
+  ekleDurumu?: (placeId: string) => { mesgul: boolean; bekliyor?: boolean };
+  onDegistir: (y: HaritaListeYeri) => void;
+  /** KK6: satırdaki ada dokununca mekan paneli (mevcut). */
+  onAc: (y: HaritaListeYeri) => void;
+  /** #769: başka üyenin eklediği yer — pinde avatar. */
+  ekleyen?: (placeId: string) => { harf: string | null; metin: string } | null | undefined;
+  /** Önerilerin dışındaki pinler (otel, gün durakları, listedeki diğer yerler, arama sonucu) — pin biçimine göre. */
+  ekPinler?: (bicim: 'daire' | 'hap') => HaritaPini[];
+  /** Öneri pini çizilmeyecek yerler (gün dairesiyle çizilen durak, #769: aynı yerde iki pin olmasın). */
+  pinsiz?: ReadonlySet<string>;
+  /** Ek pine dokunma (öneri pini dışında). */
+  onEkPinBas?: (pinId: string) => void;
+  /** KK7: verilirse öneriler yerine yalnız bu pinler (Listendekiler) ve liste yerine bu içerik. */
+  listendekiler?: { pinler: HaritaPini[]; icerik: ReactNode } | null;
+  /** Arama satırı (Yer ekle); sihirbazda yok. */
+  ust?: ReactNode;
+  /** Dışarıdan kamera isteği (arama sonucu, Listendekiler). */
+  odak?: HaritaOdagi;
+  sigdir?: HaritaSigdirma;
+  /** Dışarıdan vurgu (seçim) — panel açıkken pin vurgulu kalır. */
+  seciliPinId?: string | null;
+  onHaritaBas?: () => void;
+  /** Listenin altı (sihirbazda alt çubuğun payı). */
+  listeAltPay?: number;
+  testID?: string;
+};
+
+export function HaritaListe(p: Props) {
+  const { yerler, kategori, ilAdi } = p;
+  const [bolge, setBolge] = useState<HaritaBolgesi | null>(p.ilkBolge ?? null);
+  const [seciliBolge, setSeciliBolge] = useState<string>('tum');
+  // KK3: elle kaydırma / yakınlaştırma — seçili bölge kalkar, liste görünen alana iner.
+  const [elle, setElle] = useState(!ilAdi);
+  const [vurgu, setVurgu] = useState<string | null>(null);
+  const [odak, setOdak] = useState<HaritaOdagi | undefined>();
+  // KK2: açılışta "Tüm {il}" — harita bir kez bütün yerlere sığar (son görünümden açılıyorsa sığdırma yok, #79 KK1).
+  const [sigdirme, setSigdirme] = useState<HaritaSigdirma | undefined>(() => {
+    if (p.ilkBolge || !ilAdi) return undefined;
+    const noktalar = kategoriyeGore(yerler, kategori).flatMap((y) => (typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : []));
+    return noktalar.length > 0 ? { noktalar, ust: 40, alt: 16 } : undefined;
+  });
+  const liste = useRef<FlatList<HaritaListeYeri>>(null);
+  // Dışarıdan gelen kamera istekleri ("önceki render" deseni) iç isteklerle aynı sayaçta.
+  const [disOdak, setDisOdak] = useState(p.odak);
+  if (disOdak !== p.odak) {
+    setDisOdak(p.odak);
+    if (p.odak) setOdak((o) => ({ ...p.odak!, sayac: Math.max(o?.sayac ?? 0, p.odak!.sayac) + 1 }));
+  }
+  const [disSigdir, setDisSigdir] = useState(p.sigdir);
+  if (disSigdir !== p.sigdir) {
+    setDisSigdir(p.sigdir);
+    if (p.sigdir) setSigdirme(p.sigdir);
+  }
+
+  const bolgeler = useMemo(() => (ilAdi ? bolgeleriTuret(yerler, p.otel ?? p.merkez) : []), [yerler, ilAdi, p.otel, p.merkez]);
+  const gecenler = useMemo(() => kategoriyeGore(yerler, kategori), [yerler, kategori]);
+  const alanda = useMemo(() => alandakiler(gecenler, bolge), [gecenler, bolge]);
+  const haplar = useMemo(() => bolgeHapSatiri({ bolgeler, gecenler, ilAdi, elle, alanSayisi: alanda.length }), [bolgeler, gecenler, ilAdi, elle, alanda.length]);
+  const satirlar = useMemo(() => (elle ? alanda : bolgedekiler(gecenler, bolgeler, seciliBolge)), [elle, alanda, gecenler, bolgeler, seciliBolge]);
+  const bicim = pinBicimi(!elle && seciliBolge === 'tum', bolge);
+
+  const sigdirAt = useCallback((noktalar: Konum[]) => {
+    if (noktalar.length > 0) setSigdirme({ noktalar, ust: 40, alt: 16 });
+  }, []);
+
+  const hapBas = (id: string, noktalar: Konum[]) => {
+    if (id === 'alan') return;
+    setElle(false);
+    setSeciliBolge(id);
+    sigdirAt(noktalar);
+  };
+
+  const pinler = useMemo((): HaritaPini[] => {
+    if (p.listendekiler) return p.listendekiler.pinler;
+    const pinli = p.pinsiz && p.pinsiz.size > 0 ? gecenler.filter((y) => !p.pinsiz!.has(y.place_id)) : gecenler;
+    return [...(p.ekPinler?.(bicim) ?? []), ...oneriPinleri(pinli, bicim, p.listede, p.ekleyen)];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.listendekiler, p.ekPinler, p.pinsiz, bicim, gecenler, p.listede, p.ekleyen]);
+
+  // KK6: satıra dokununca pin vurgulanır ve görünen alanda değilse harita ona kayar (zoom aynı).
+  const satirBas = (y: HaritaListeYeri) => {
+    setVurgu(y.place_id);
+    if (typeof y.lat !== 'number' || typeof y.lng !== 'number') return;
+    const ic = alandakiler([y], bolge).length > 0 && !!bolge;
+    if (!ic) setOdak((o) => ({ konum: { lat: y.lat!, lng: y.lng! }, zoom: bolge?.zoom ?? p.ilkZoom, sayac: (o?.sayac ?? 0) + 1, yalnizKaydir: !!bolge }));
+  };
+  // KK6: pine dokununca liste o satıra kayar, satır vurgulanır.
+  const pinBas = (pinId: string) => {
+    const id = pinYeri(pinId);
+    const y = id ? yerler.find((x) => x.place_id === id) : undefined;
+    if (!id || !y) {
+      p.onEkPinBas?.(pinId);
+      return;
+    }
+    setVurgu(id);
+    const i = satirlar.findIndex((x) => x.place_id === id);
+    if (i >= 0) liste.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0 });
+  };
+  const kaydirilamadi = useCallback((e: { index: number }) => liste.current?.scrollToOffset({ offset: e.index * TAHMINI_SATIR, animated: true }), []);
+
+  const seciliId = p.seciliPinId ?? (vurgu ? `o:${vurgu}` : null);
+  const bos = elle ? (ilAdi ? t('kesfet.v24.bosAlan', { il: ilAdi }) : t('kesfet.v24.bosAlanEksiz')) : t('kesfet.v24.bosListe');
+
+  return (
+    <View style={s.kap} testID={p.testID}>
+      {p.ust}
+      {/* KK2 · KK3 (kanvas): 34 pt hap, köşe 17, 14 px; seçili Lacivert dolgu, beyaz 800; diğerleri #F6F7FA, 700; aralık 8. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={t('kesfet.v18.bolgeler')} style={s.hapKaydir} contentContainerStyle={s.hapSatir} keyboardShouldPersistTaps="handled">
+        {haplar.map((h) => {
+          const secili = h.id === 'alan' ? elle : !elle && h.id === seciliBolge;
+          return (
+            <Pressable
+              key={h.id}
+              testID={`bolge-${h.id}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: secili }}
+              hitSlop={{ top: 5, bottom: 5 }}
+              onPress={() => hapBas(h.id, h.noktalar)}
+              style={({ pressed }) => [s.hap, secili && s.hapSecili, pressed && { opacity: 0.85 }]}>
+              <Text style={[s.hapMetin, secili && s.hapMetinSecili]} numberOfLines={1}>
+                {h.metin}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <View style={s.harita} accessibilityLabel={t('kesfet.v24.harita')}>
+        <Harita
+          merkez={p.ilkMerkez}
+          zoom={p.ilkZoom}
+          ilkBolge={p.ilkBolge}
+          pinler={pinler}
+          seciliId={seciliId}
+          odak={odak}
+          sigdir={sigdirme}
+          onPinBas={pinBas}
+          onHaritaBas={() => {
+            setVurgu(null);
+            p.onHaritaBas?.();
+          }}
+          onElle={() => setElle(true)}
+          onBolgeDegisti={(b) => {
+            setBolge(b);
+            p.onBolgeDegisti?.(b);
+          }}
+        />
+      </View>
+      {p.listendekiler ? (
+        p.listendekiler.icerik
+      ) : (
+        <>
+          {p.kategoriler ? <KategoriSekmeleri kategoriler={p.kategoriler} secili={kategori} onSec={p.onKategori} olcu={V24_SEKME} /> : null}
+          <FlatList
+            ref={liste}
+            data={satirlar}
+            keyExtractor={(y) => y.place_id}
+            style={s.liste}
+            contentContainerStyle={{ paddingBottom: p.listeAltPay ?? 0 }}
+            onScrollToIndexFailed={kaydirilamadi}
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={<Text style={s.bos}>{bos}</Text>}
+            renderItem={({ item }) => (
+              <YerSatiri24
+                yer={item}
+                alt={satirAltMetni(item.kategoriAdi || null, item, p.otel, p.merkez)}
+                listede={p.listede(item.place_id)}
+                durum={p.ekleDurumu?.(item.place_id)}
+                vurgulu={vurgu === item.place_id}
+                onPress={() => satirBas(item)}
+                onAc={() => p.onAc(item)}
+                onDegistir={() => p.onDegistir(item)}
+              />
+            )}
+          />
+        </>
+      )}
+    </View>
+  );
+}
+
+/** Kanvas: sekmeler 15 px, aralık 20, alt çizgi 2,5. */
+const V24_SEKME = { boyut: 15, aralik: 20, cizgi: 2.5 };
+
+/**
+ * KK6 · KK9 (kanvas `YerEkle_v24_TumIl`): satır — 32 pt numara dairesi (2 pt Lacivert kenar, 14/800; ekli: Mandalina dolgu +
+ * 15 pt Gece tik), ad 16/800, "kategori · otele X km · ~Y dk" 13 #5B6178, sağda "+ Ekle" / "✓ Eklendi"; 12/16 dolgu, altında
+ * 1 pt #E4E7EE çizgi. Fotoğraf yok. Satıra dokunma pini vurgular; ada dokunma mekan panelini açar.
+ */
+export function YerSatiri24({
+  yer,
+  alt,
+  listede,
+  durum,
+  vurgulu,
+  onPress,
+  onAc,
+  onDegistir,
+}: {
+  yer: HaritaListeYeri;
+  alt: string;
+  listede: boolean;
+  durum?: { mesgul: boolean; bekliyor?: boolean };
+  vurgulu: boolean;
+  onPress: () => void;
+  onAc: () => void;
+  onDegistir: () => void;
+}) {
+  const ekle = { listede, mesgul: durum?.mesgul ?? false, bekliyor: durum?.bekliyor, onPress: onDegistir };
+  const eylemler = [
+    { name: 'ac', label: t('kesfet.v24.adAc', { ad: yer.ad }) },
+    ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : t('ilOneri.eylemEkle') }]),
+  ];
+  const eylem = (e: AccessibilityActionEvent) => {
+    if (e.nativeEvent.actionName === 'ac') onAc();
+    if (e.nativeEvent.actionName === 'ekle') onDegistir();
+  };
+  return (
+    <Pressable
+      testID={`satir-${yer.place_id}`}
+      accessibilityRole="button"
+      accessibilityLabel={[t(listede ? 'kesfet.v24.pinListede' : 'kesfet.v24.pinNumara', { n: yer.no, ad: yer.ad }), alt].filter(Boolean).join(', ')}
+      accessibilityHint={t('kesfet.v24.satirVurgu')}
+      accessibilityState={{ selected: vurgulu }}
+      accessibilityActions={eylemler}
+      onAccessibilityAction={eylem}
+      onPress={onPress}
+      style={({ pressed }) => [s.satir, vurgulu && s.satirVurgu, pressed && { opacity: 0.85 }]}>
+      {listede ? (
+        <View style={[s.no, s.noEkli]}>
+          <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+            <Path d="M5 12.5l4.5 4.5L19 7.5" />
+          </Svg>
+        </View>
+      ) : (
+        <View style={[s.no, s.noKenar]}>
+          <Text style={s.noMetin}>{yer.no}</Text>
+        </View>
+      )}
+      <View style={s.metin}>
+        <Text testID={`ad-${yer.place_id}`} onPress={onAc} style={s.ad} numberOfLines={1} suppressHighlighting>
+          {yer.ad}
+        </Text>
+        {alt ? (
+          <Text style={s.alt} numberOfLines={1}>
+            {alt}
+          </Text>
+        ) : null}
+      </View>
+      <V18EkleDugmesi ekle={ekle} etiket={v18EkleEtiketi(yer.ad, ekle)} />
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  kap: { flex: 1, backgroundColor: renk.zemin },
+  hapKaydir: { flexGrow: 0, flexShrink: 0 },
+  hapSatir: { paddingHorizontal: 16, paddingTop: 10, gap: 8 },
+  hap: { height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: anaV5.satirZemin, justifyContent: 'center' },
+  hapSecili: { backgroundColor: renk.ana },
+  hapMetin: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
+  hapMetinSecili: { fontFamily: yazi.ekstra, color: renk.zemin },
+  harita: { marginTop: 12, height: HARITA_YUKSEKLIK, overflow: 'hidden', backgroundColor: renk.haritaZemin },
+  liste: { flex: 1 },
+  bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
+  satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi },
+  satirVurgu: { backgroundColor: anaV5.satirZemin },
+  no: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  noKenar: { borderWidth: 2, borderColor: renk.ana },
+  noEkli: { backgroundColor: renk.vurgu },
+  noMetin: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.ana },
+  metin: { flex: 1, minWidth: 0, gap: 2 },
+  ad: { fontFamily: yazi.ekstra, fontSize: 16, color: renk.metin },
+  alt: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
+});

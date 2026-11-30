@@ -1,8 +1,8 @@
-// #401 KK5 (`Ekran07cIlOnerileri` A–B): sihirbazda il listesi — Hepsi + dolu kategori sekmeleri, sıra `sira`, satırda
-// "Kategori · İlçe · N km" ve neden, ✓ / +, "Yakındaki diğer yerler" kapalıyken Google'a istek yok.
+// #401 KK5 → #835 KK8–KK9 (UX önerileri kanvası `Sihirbaz_v24_AltCubuk`, not `nHarita24`): sihirbazda il listesi Yer ekle ile
+// aynı bölünmüş harita–liste — bölge hapları, sabit harita, Hepsi + dolu kategori sekmeleri, numaralı satır ("kategori · merkeze
+// X km"), + / ✓; fotoğraf ve "Yakındaki diğer yerler" yok (Google isteği yok). Alt çubuk v24: boş / seçili.
 import { describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { FlatList } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
 import { PlanCubugu } from '@/components/sihirbaz/PlanCubugu';
@@ -10,7 +10,23 @@ import type { IlYeri } from '@/features/icerik/ilOnerileri';
 import { t } from '@/i18n';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
-jest.mock('@/components/sihirbaz/SecimHaritasi', () => ({ SecimHaritasi: () => null }));
+// Harita: pinler kimlik + tür + rozet + numara; dokunulabilir.
+jest.mock('@/components/harita/Harita', () => {
+  const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    Harita: ({ pinler, onPinBas, seciliId }: { pinler: { id: string; tur: string; hapRozet?: string; etiket?: string }[]; onPinBas: (id: string) => void; seciliId?: string | null }) => (
+      <View>
+        {pinler.map((p) => (
+          <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
+            <Text>{`${p.tur}:${p.hapRozet ?? ''}:${p.etiket ?? ''}`}</Text>
+          </Pressable>
+        ))}
+        {seciliId ? <Text testID="secili">{seciliId}</Text> : null}
+      </View>
+    ),
+  };
+});
+jest.mock('@/features/konaklama/sorgular', () => ({ useKonaklamalar: () => ({ data: [] }) }));
 const mockEkle = jest.fn(async (_: unknown) => undefined);
 jest.mock('@/features/mekanlar/sorgular', () => ({
   useMekanEkle: () => ({ mutateAsync: mockEkle }),
@@ -30,7 +46,7 @@ jest.mock('@/features/sihirbaz/onerilenler', () => ({
 }));
 jest.mock('@/features/icerik/ilOnerileri', () => ({
   ...jest.requireActual<object>('@/features/icerik/ilOnerileri'),
-  useIlFotolari: () => ({ data: {} }),
+  useIlFotolari: () => ({ data: { a: 'https://ornek/a.jpg' } }),
 }));
 
 const yer = (sira: number, ad: string, kategori: IlYeri['kategori'], ilce: string, km: number | null, neden: string | null): IlYeri => ({
@@ -47,91 +63,125 @@ const yer = (sira: number, ad: string, kategori: IlYeri['kategori'], ilce: strin
   lng: 31.6,
 });
 const YERLER = [
-  yer(2, 'Yedigöller Milli Parkı', 'doga', 'Mengen', 26, 'Orman içinde birbirine akan yedi göl'),
-  yer(1, 'Abant Gölü', 'doga', 'Mudurnu', 31, 'Göl kıyısını dolaşan 7 km’lik yol'),
-  yer(3, 'Gölcük Tabiat Parkı', 'doga', 'Merkez', 4, null),
-  yer(4, 'Mudurnu Arasta Çarşısı', 'carsi', 'Mudurnu', 45, null),
+  { ...yer(2, 'Yedigöller Milli Parkı', 'doga', 'Mengen', 26, 'Orman içinde birbirine akan yedi göl'), lat: 40.94, lng: 31.75 },
+  { ...yer(1, 'Abant Gölü', 'doga', 'Mudurnu', 31, 'Göl kıyısını dolaşan 7 km’lik yol'), lat: 40.61, lng: 31.28 },
+  { ...yer(3, 'Gölcük Tabiat Parkı', 'doga', 'Merkez', 4, null), lat: 40.66, lng: 31.63 },
+  { ...yer(4, 'Mudurnu Arasta Çarşısı', 'carsi', 'Mudurnu', 45, null), lat: 40.47, lng: 31.21 },
 ];
 const SEYAHAT = { id: 't1', name: 'Bolu', city_label: 'Bolu', lat: 40.73, lng: 31.6 } as never;
 const HAVUZ = [{ id: 'm1', place_id: 'p1', primary_type: null, lat: 40.7, lng: 31.6, default_minutes: 90 }] as never;
 
-describe('#401 sihirbaz il listesi', () => {
-  it('Hepsi + dolu kategoriler; sıra sira; alt satır ve neden; listede ✓', () => {
-    render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} onTut={jest.fn()} onHata={jest.fn()} onAc={jest.fn()} />);
-    const sekmeler = screen.getAllByRole('tab').map((s) => s.props.accessibilityLabel);
-    expect(sekmeler).toEqual(['Hepsi', 'Doğa', 'Çarşı']);
+describe('#835 sihirbaz il listesi (v24)', () => {
+  const ciz = (p: Partial<Parameters<typeof AdimIlOnerileri>[0]> = {}) =>
+    render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} ilAdi="Bolu" onTut={jest.fn()} onHata={jest.fn()} onAc={jest.fn()} {...p} />);
+
+  it('KK8: bölge hapları + harita + Hepsi ve dolu kategoriler; numaralı satırlar (sira), "kategori · merkeze X km"; fotoğraf yok', () => {
+    ciz();
+    expect(screen.getByText('Tüm Bolu · 4')).toBeTruthy();
+    expect(screen.getByText('Mengen · 1')).toBeTruthy();
+    expect(screen.getAllByRole('tab').map((s) => s.props.accessibilityLabel)).toEqual(['Hepsi', 'Doğa', 'Çarşı']);
     const adlar = screen.getAllByText(/Abant Gölü|Yedigöller|Gölcük|Arasta/).map((n) => n.props.children);
     expect(adlar).toEqual(['Abant Gölü', 'Yedigöller Milli Parkı', 'Gölcük Tabiat Parkı', 'Mudurnu Arasta Çarşısı']);
-    expect(screen.getByText('Doğa · Mudurnu · 31 km')).toBeTruthy();
-    expect(screen.getByText('Doğa · Merkez')).toBeTruthy();
-    expect(screen.getByText('Orman içinde birbirine akan yedi göl')).toBeTruthy();
+    expect(screen.getAllByText(/^Doğa · merkeze \d+ km$/)).toHaveLength(3);
+    // Listede: turuncu tikli satır (numara yok) ve "Eklendi".
     expect(screen.getByLabelText(t('ilOneri.listende', { ad: 'Abant Gölü' }))).toBeTruthy();
     expect(screen.getByLabelText(t('ilOneri.ekle', { ad: 'Yedigöller Milli Parkı' }))).toBeTruthy();
-    expect(screen.queryByText(/★/)).toBeNull();
+    expect(screen.queryByText('Orman içinde birbirine akan yedi göl')).toBeNull();
+    expect(screen.queryByText(t('ilOneri.yakindaki'))).toBeNull();
+    expect(mockGoogle).not.toHaveBeenCalled();
   });
 
-  it('sekme listeyi süzer', () => {
-    render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} onTut={jest.fn()} onHata={jest.fn()} onAc={jest.fn()} />);
+  it('KK4: tüm il görünümünde numaralı daire, listede tik; kümeleme yok', () => {
+    ciz();
+    expect(screen.getByTestId('pin-o:p1')).toHaveTextContent('daire:tik:1');
+    expect(screen.getByTestId('pin-o:p2')).toHaveTextContent('daire:numara:2');
+    expect(screen.queryAllByText(/^kume:/)).toHaveLength(0);
+  });
+
+  it('KK5: sekme listeyi, pinleri ve bölge sayılarını süzer', () => {
+    ciz();
     fireEvent.press(screen.getByRole('tab', { name: 'Çarşı' }));
     expect(screen.getByText('Mudurnu Arasta Çarşısı')).toBeTruthy();
     expect(screen.queryByText('Abant Gölü')).toBeNull();
+    expect(screen.queryByTestId('pin-o:p1')).toBeNull();
+    expect(screen.getByText('Tüm Bolu · 1')).toBeTruthy();
+    expect(screen.queryByText('Mengen · 1')).toBeNull();
   });
 
-  it('+ listeye ekler', async () => {
-    const onTut = jest.fn();
-    render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} onTut={onTut} onHata={jest.fn()} onAc={jest.fn()} />);
+  it('KK2: bölge hapı listeyi o bölgeye indirir, "Tüm"e basınca geri döner', () => {
+    ciz();
+    fireEvent.press(screen.getByText('Mengen · 1'));
+    expect(screen.getByText('Yedigöller Milli Parkı')).toBeTruthy();
+    expect(screen.queryByText('Abant Gölü')).toBeNull();
+    fireEvent.press(screen.getByText('Tüm Bolu · 4'));
+    expect(screen.getByText('Abant Gölü')).toBeTruthy();
+  });
+
+  it('KK6: satır ↔ pin — satıra dokununca pin vurgulu, pine dokununca satır vurgulu', () => {
+    ciz();
+    fireEvent.press(screen.getByTestId('satir-p3'));
+    expect(screen.getByTestId('secili')).toHaveTextContent('o:p3');
+    expect(screen.getByTestId('satir-p3').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+    fireEvent.press(screen.getByTestId('pin-o:p2'));
+    expect(screen.getByTestId('satir-p2').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+    expect(screen.getByTestId('satir-p3').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+  });
+
+  it('ada dokunma paneli açar; + listeye ekler', async () => {
+    const onAc = jest.fn();
+    mockEkle.mockClear();
+    ciz({ onAc });
+    fireEvent.press(screen.getByTestId('ad-p2'));
+    expect(onAc).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'p2' }));
     fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: 'Yedigöller Milli Parkı' })));
     await screen.findByText('Yedigöller Milli Parkı');
-    expect(mockEkle).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'p2', lat: 40.7, lng: 31.6 }));
+    expect(mockEkle).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'p2', lat: 40.94, lng: 31.75 }));
   });
 
-  it('Yakındaki diğer yerler kapalı başlar (Google isteği yok); açılınca sekmenin kümesi istenir', () => {
-    mockGoogle.mockClear();
-    render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} onTut={jest.fn()} onHata={jest.fn()} onAc={jest.fn()} />);
-    expect(mockGoogle.mock.calls.every((c) => c[3] === false)).toBe(true);
-    expect(screen.getByText(t('ilOneri.googleAtif'))).toBeTruthy();
-    fireEvent.press(screen.getByRole('tab', { name: 'Doğa' }));
-    fireEvent.press(screen.getByText(t('ilOneri.yakindaki')));
-    expect(mockGoogle).toHaveBeenLastCalledWith('t1', 'park', { lat: 40.73, lng: 31.6 }, true);
-  });
-
-  // #443 inceleme
-  it('1: sekme satırı listenin dışında (kaydırınca kaybolmaz)', () => {
-    const r = render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} onTut={jest.fn()} onHata={jest.fn()} onAc={jest.fn()} />);
-    const liste = r.UNSAFE_getByType(FlatList);
-    expect(within(liste).queryAllByRole('tab')).toHaveLength(0);
-    expect(screen.getAllByRole('tab')).toHaveLength(3);
-  });
-
-  it('2: satırda ekle/çıkar erişilebilirlik eylemi; etikette neden', async () => {
-    const onTut = jest.fn();
+  it('KK11: satırda ekle/çıkar ve aç erişilebilirlik eylemleri; etiket sıra ve adla', async () => {
     mockEkle.mockClear();
-    render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} onTut={onTut} onHata={jest.fn()} onAc={jest.fn()} />);
-    const satir = screen.getByLabelText('Yedigöller Milli Parkı, Doğa · Mengen · 26 km, Orman içinde birbirine akan yedi göl');
-    expect(satir.props.accessibilityActions).toEqual([{ name: 'ekle', label: t('ilOneri.eylemEkle') }]);
+    ciz();
+    const satir = screen.getByTestId('satir-p2');
+    expect(satir.props.accessibilityLabel).toBe('2, Yedigöller Milli Parkı, Doğa · merkeze 27 km');
+    expect(satir.props.accessibilityActions).toEqual([
+      { name: 'ac', label: t('kesfet.v24.adAc', { ad: 'Yedigöller Milli Parkı' }) },
+      { name: 'ekle', label: t('ilOneri.eylemEkle') },
+    ]);
     fireEvent(satir, 'accessibilityAction', { nativeEvent: { actionName: 'ekle' } });
     await screen.findByText('Yedigöller Milli Parkı');
     expect(mockEkle).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'p2' }));
-    const listede = screen.getByLabelText('Abant Gölü, Doğa · Mudurnu · 31 km, Göl kıyısını dolaşan 7 km’lik yol');
-    expect(listede.props.accessibilityActions).toEqual([{ name: 'ekle', label: t('ilOneri.eylemCikar') }]);
+    expect(screen.getByTestId('satir-p1').props.accessibilityActions).toEqual(expect.arrayContaining([{ name: 'ekle', label: t('ilOneri.eylemCikar') }]));
   });
 
-  it('5: place_id ya da konumu olmayan satır düz metin; düğme ve + yok', () => {
-    const konumsuz = { ...yer(5, 'Konumsuz Yer', 'carsi', 'Merkez', null, null), place_id: null, lat: null, lng: null } as unknown as IlYeri;
-    render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={[...YERLER, konumsuz]} havuz={HAVUZ} onTut={jest.fn()} onHata={jest.fn()} onAc={jest.fn()} />);
-    const satir = screen.getByLabelText('Konumsuz Yer, Çarşı · Merkez');
-    expect(satir.props.accessibilityRole).toBeUndefined();
-    expect(screen.queryByLabelText(t('ilOneri.ekle', { ad: 'Konumsuz Yer' }))).toBeNull();
+  it('place_id olmayan yer satırda yok (eklenemez)', () => {
+    const kimliksiz = { ...yer(5, 'Kimliksiz Yer', 'carsi', 'Merkez', null, null), place_id: null } as unknown as IlYeri;
+    ciz({ yerler: [...YERLER, kimliksiz] });
+    expect(screen.queryByText('Kimliksiz Yer')).toBeNull();
   });
 
-  it('4: Yakındaki diğer yerler hata halinde Tekrar dene', () => {
-    mockGoogle.mockImplementation(() => ({ data: [], isPending: false, isError: true, isFetching: false, refetch: mockRefetch }));
-    render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} onTut={jest.fn()} onHata={jest.fn()} onAc={jest.fn()} />);
-    fireEvent.press(screen.getByText(t('ilOneri.yakindaki')));
-    expect(screen.getByText(t('ilOneri.yakinHata'))).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: t('ilOneri.tekrarDene') }));
-    expect(mockRefetch).toHaveBeenCalled();
-    mockGoogle.mockImplementation(() => ({ data: [], isPending: false, isError: false, isFetching: false, refetch: mockRefetch }));
+  it('KK8–KK9: v24 alt çubuğu — boşken "Beğendiğin yerleri + ile ekle", gri Planı kur, Haritaya geç yok', () => {
+    const r = render(<PlanCubugu ozet={{ mekan: 0, bolge: 0, saat: 0 }} doluluk={{ gun: 2, dolu: 0, cubuklar: [0, 0] }} v24={{ secilenler: [] }} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />);
+    expect(r.getByText(t('sihirbaz.onerilenler.ozetBosV24'))).toBeTruthy();
+    expect(r.queryByText(t('sihirbaz.onerilenler.haritayaGec'))).toBeNull();
+    expect(r.getByRole('button', { name: t('sihirbaz.onerilenler.planiKur') }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+  });
+
+  it('KK8–KK9: seçilince küçük fotoğraflar (yoksa kategori karosu) + "N yer" + doluluk + Planı kur', () => {
+    const onPlaniKur = jest.fn();
+    const r = render(
+      <PlanCubugu
+        ozet={{ mekan: 3, bolge: 1, saat: 5 }}
+        doluluk={{ gun: 2, dolu: 1, cubuklar: [1, 0] }}
+        v24={{ secilenler: [{ id: 'a', tip: 'park' }, { id: 'b', tip: 'park' }, { id: 'c', tip: 'restaurant' }] }}
+        onPlaniKur={onPlaniKur}
+        onHaritayaGec={jest.fn()}
+      />,
+    );
+    expect(r.getByText(t('sihirbaz.onerilenler.ozetYer', { n: 3 }))).toBeTruthy();
+    expect(r.getByText(t('sihirbaz.onerilenler.ozetDoluluk', { gun: 2, dolu: "1'i" }))).toBeTruthy();
+    expect(r.getAllByTestId('kategori-ikonu', { includeHiddenElements: true })).toHaveLength(2);
+    fireEvent.press(r.getByRole('button', { name: t('sihirbaz.onerilenler.planiKur') }));
+    expect(onPlaniKur).toHaveBeenCalled();
   });
 
   it('3: 360 px ya da büyük yazıda doluluk ikinci satıra iner, 390 px tek satır', () => {

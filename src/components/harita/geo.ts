@@ -148,8 +148,8 @@ export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; 
     const en = 36 + Math.min(kisaAd(p.hapMetin ?? '').length, ETIKET_EN_FAZLA) * HARF_PX;
     return { x1: cx - en / 2, y1: cy - V18_HAP_YUKSEKLIK, x2: cx + en / 2, y2: cy };
   }
-  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun') {
-    const r = p.tur === 'nokta' ? 7 : p.tur === 'gun' ? GUN_PIN_CAP / 2 : 17;
+  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire') {
+    const r = p.tur === 'nokta' ? 7 : p.tur === 'gun' ? GUN_PIN_CAP / 2 : p.tur === 'daire' ? V24_DAIRE / 2 : 17;
     return { x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r };
   }
   if (p.secili && p.tur !== 'etiket' && p.tur !== 'konum' && p.tur !== 'aday' && !seciliKareMi(p)) {
@@ -310,6 +310,9 @@ export function pinZ(p: HaritaPini): number {
   if (p.tur === 'konum') return 50;
   if (p.secili) return 40;
   if (p.tur === 'otel') return 30;
+  // #835 KK4: ev dairesi otel gibi; numaralı daire / hap sıra numarasına göre (`z`, küçük numara üstte).
+  if (p.tur === 'daire' && p.hapRozet === 'ev') return 30;
+  if (p.z !== undefined) return p.z;
   if (p.tur === 'durak' && (p.opaklik ?? 1) >= 1) {
     const sira = Number(p.etiket);
     return 29 - (Number.isFinite(sira) && sira > 0 ? Math.min(sira, 19) : 19);
@@ -349,6 +352,8 @@ export const V18_AVATAR_CAP = 24;
  * bu kadar büyür, çapa ortada kalır.
  */
 export const V18_AVATAR_TASMA = V18_AVATAR_CAP - 4;
+/** #835 KK4 (kanvas `YerEkle_v24_TumIl`): numaralı daire 30 pt. */
+export const V24_DAIRE = 30;
 /** #758 KK8 (kanvas `YerEkle_v18_Acilis`): gün durağı dairesi 22 pt. */
 export const GUN_PIN_CAP = 22;
 /**
@@ -357,7 +362,7 @@ export const GUN_PIN_CAP = 22;
  */
 export function v18Capasi(p: Pick<HaritaPini, 'tur'>): { x: number; y: number } | null {
   if (p.tur === 'hap') return { x: 0.5, y: (V18_HAP_YUKSEKLIK + V18_HAP_PAY) / (V18_HAP_YUKSEKLIK + 2 * V18_HAP_PAY) };
-  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun') return { x: 0.5, y: 0.5 };
+  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire') return { x: 0.5, y: 0.5 };
   return null;
 }
 

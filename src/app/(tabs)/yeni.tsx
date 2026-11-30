@@ -652,12 +652,14 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
             onPlaniKur={planiKur}
             onHaritayaGec={haritayaGec}
             yukleniyor={planUygula.isPending}
+            // #835 KK8–KK9: il listesinde v24 alt çubuğu — ilk 3 seçilenin küçük fotoğrafı (yoksa kategori karosu).
+            v24={ilListesi ? { secilenler: havuz.slice(0, 3).map((m) => ({ id: m.place_id, tip: m.primary_type })) } : undefined}
           />
         }>
         {ilBekliyor ? (
           <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} accessibilityLabel={t('ilOneri.listeYukleniyor')} />
         ) : ilListesi ? (
-          <AdimIlOnerileri seyahat={seyahat.data} yerler={ilListesi} havuz={havuz} onTut={tut} onHata={setHata} onAc={setPanel} />
+          <AdimIlOnerileri seyahat={seyahat.data} yerler={ilListesi} havuz={havuz} ilAdi={ilEs?.ad ?? sehir?.ad ?? seyahat.data.city_label} onTut={tut} onHata={setHata} onAc={setPanel} />
         ) : (
           <AdimOnerilenler seyahat={seyahat.data} rehberSehir={rehberSehir} havuz={havuz} tutulan={tutulan} onTut={tut} onHata={setHata} onAc={setPanel} />
         )}

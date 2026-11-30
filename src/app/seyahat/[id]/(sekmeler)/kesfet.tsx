@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -33,7 +33,7 @@ import { EkCip, HizliCipler } from '@/components/kesfet/HizliCipler';
 import { IlCekmeceGovdesi, IlCekmeceSeridi } from '@/components/kesfet/IlCekmecesi';
 import type { SayfaHali } from '@/components/harita/AltSayfa';
 import { doluKategoriler, ilEslesmesi, ilHaritaYerleri, ilYeriMekani, kategoriAdi, mekanHafifi, sekmeyeGore, useIlFotolari, useIlYerleri, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
-import { bolgeHaplari, ekleyenBilgisi, gorunurGunPinleri, gunDurakPinleri, kartaGoreKaydirma, listedekiGunleri, listendeAltSatir, listendeNoktaRengi, oneriPinPlani, uzaklikMetni, YAKININDA_CIPLERI, yakinindaAnahtari, yakinindaYokMetni, type BolgeHapi, type PlanYeri, type Ekleyen } from '@/features/yerler/yerEkleV18';
+import { ekleyenBilgisi, gorunurGunPinleri, gunDurakPinleri, kartaGoreKaydirma, listedekiGunleri, listendeAltSatir, listendeNoktaRengi, oneriPinPlani, uzaklikMetni, YAKININDA_CIPLERI, yakinindaAnahtari, yakinindaYokMetni, type PlanYeri, type Ekleyen } from '@/features/yerler/yerEkleV18';
 import { YUZEN_KART_ALT, YUZEN_KART_YUKSEKLIK, YuzenKart, type YakinindaCipi } from '@/components/kesfet/YuzenKart';
 import { ListendekilerGovdesi, ListendekilerSeridi, type ListendekiSatir } from '@/components/kesfet/ListendekilerCekmecesi';
 import { useOturum } from '@/lib/oturum';
@@ -62,6 +62,9 @@ import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
 import { anaV5, bosluk, gunRengi, gunUstuMetin, renk, yazi } from '@/theme';
 import { haritaMerkezi, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
+import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
+import { SuzgecMenusu } from '@/components/haritaListe/SuzgecMenusu';
+import { ilListesiYerleri, otelPini, pinErisimMetni } from '@/features/yerler/haritaV24';
 
 // PRD 3.4 Keşfet: HaritaEkrani kabuğu (#17) — üstte şehir hapı + üyeler, arama, çipler; altta öneri kartları; en altta liste çubuğu.
 export default function KesfetEkrani() {
@@ -311,6 +314,9 @@ function Kesfet({
   // #758 KK4: pin numarası = çekmecedeki satır numarası (seçili sekmenin `sira` dizisinde, 1'den). İl listesinin adı da buradan.
   const ilSiralari = useMemo(() => new Map((ilListesi ? sekmeyeGore(ilListesi, ilSekmesi) : []).flatMap((y, i) => (y.place_id ? [[y.place_id, { no: i + 1, ad: y.ad }] as const] : []))), [ilListesi, ilSekmesi]);
   const ilAdlari = useMemo(() => new Map((ilListesi ?? []).flatMap((y) => (y.place_id ? [[y.place_id, y.ad] as const] : []))), [ilListesi]);
+  // #835: bölünmüş düzenin yerleri — numara il listesinin `sira` sırası (kategori değişse de aynı, kanvas).
+  const ilDuzen = useMemo(() => (ilListesi ? ilListesiYerleri(ilListesi, (k) => kategoriAdi(k as IlYeri['kategori'])) : []), [ilListesi]);
+  const ilSiraTum = useMemo(() => new Set(ilDuzen.map((y) => y.place_id)), [ilDuzen]);
   // #758 KK3 · KK6: uzaklık ve "Merkez" bölgesi otele (yoksa seyahat merkezine) göre; kendi konum verimizden, istek yok.
   const otelLat = ilkOtel?.lat;
   const otelLng = ilkOtel?.lng;
@@ -322,27 +328,17 @@ function Kesfet({
   const ilAdi = ilEs?.ad ?? sehirAdi.split(',')[0].trim();
   // #758: il adının bulunma eki ("Bolu'da"); ek bulunamazsa ekli metinler yerine eksiz metin kullanılır.
   const ilEkli = useMemo(() => (ilAdi ? bulunmaEkli(ilAdi) : null), [ilAdi]);
-  const bolgeHapListesi = useMemo(
-    (): BolgeHapi[] =>
-      ilListesi
-        ? bolgeHaplari(
-            ilListesi.flatMap((y: IlYeri) => (typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ place_id: y.place_id ?? y.id, ad: y.ad, sira: y.sira, lat: y.lat, lng: y.lng }] : [])),
-            otelKonumu ?? merkezKonumu,
-            ilAdi,
-          )
-        : [],
-    [ilListesi, otelKonumu, merkezKonumu, ilAdi],
-  );
-  const [seciliBolge, setSeciliBolge] = useState('tum');
   // #758 KK3 · KK5: bölge hapına ya da kümeye dokununca harita o noktalara sığar (Google isteği yok).
   const [sigdirme, setSigdirme] = useState<HaritaSigdirma | undefined>();
   const sigdirAt = (noktalar: Konum[]) =>
-    setSigdirme({
+    setSigdirme(ilListesi ? { noktalar, ust: 40, alt: 16 } : {
       noktalar,
       // Üstte arama + bölge hapları; altta native'de harita dolgusu çekmeceyi zaten içerir (web'de içermez).
       ust: kenar.top + 12 + 48 + 10 + 34 + 16,
       alt: Platform.OS === 'web' ? Math.round(ekran.height * V18_YARI_ORAN) : 24,
     });
+  // #835 KK7: süzgeç menüsü ("Yalnız listemdekiler").
+  const [suzgecAcik, setSuzgecAcik] = useState(false);
   // #758 KK7: pine dokununca çekmece listesi o satıra kayar.
   const [kaydirIstegi, setKaydirIstegi] = useState<{ placeId: string; sayac: number } | null>(null);
   const yakin = useKesfetOnerileri(seyahat.id, ilListesi || ilBekliyor ? null : sehirMerkezi, cipler);
@@ -388,6 +384,8 @@ function Kesfet({
     [tumHavuz, benId, uyeler.data],
   );
   const havuzIdleri = useMemo(() => new Set(havuz.map((m) => m.place_id)), [havuz]);
+  const v24Listede = useCallback((id: string) => havuzIdleri.has(id), [havuzIdleri]);
+  const v24Ekleyen = useCallback((id: string) => ekleyenler.get(id), [ekleyenler]);
   // #200 KK8: kimliği farklı ama listedeki mekana 60 m'den yakın ve adı benzer öneri de listede sayılır (gösterilmez). Ad eldeki
   // hafif veriden; ek Google isteği yok.
   const listedeSayilan = useMemo(() => {
@@ -1176,14 +1174,7 @@ function Kesfet({
     </View>
   );
 
-  return (
-    <HaritaEkrani
-      baslik={t('kesfet.ekranBasligi')}
-      // #758 KK2 (kanvas `YerEkle_v18_Acilis`): "Yer ekle" başlık hapı ve üst satır yok; arama + süzgeç en üstte.
-      v18
-      altMenuVar
-      geri={() => geziyeGit(seyahat.id)}
-      arama={
+  const aramaIcerigi = (
         <>
           <Svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
             <Circle cx={11} cy={11} r={7} />
@@ -1209,7 +1200,255 @@ function Kesfet({
             </Pressable>
           ) : null}
         </>
+  );
+  const ustKatmanIcerigi = (
+        <>
+          <FiltreSayfasi acik={filtreAcik} filtre={filtre} onFiltre={filtreyiDegistir} sayi={gecenler.length} onKapat={() => setFiltreAcik(false)} />
+          {kartAcik ? (
+            // #758 KK10 (kanvas `YerEkle_v18_Secili`): çekmecenin yerine yüzen kart; + / ✓ satırdaki gibi (gün bağlamı dahil).
+            <YuzenKart
+              ad={kartAdi}
+              alt={kartAlt}
+              foto={seciliHafif?.foto_uri ?? kartFotosu.data?.[secim.place_id]}
+              ekleyen={seciliMekan ? (ekleyenler.get(secim.place_id) ?? null) : null}
+              ekle={
+                seciliMekan || kartHafifi()
+                  ? {
+                      listede: !!seciliMekan,
+                      bekliyor: gorunenBekleyen.has(secim.place_id),
+                      mesgul: cekmeceMesgul === secim.place_id || (!!seciliMekan && (geciciMi(seciliMekan) || atanan === seciliMekan.place_id)),
+                      onPress: () => {
+                        const y = kartHafifi();
+                        if (seciliMekan) void cekmecedenCikar(secim.place_id);
+                        // #758 KK10: il listesindeki yer satırdaki gibi 'rehber'; diğerleri (Yakınında sonucu) 'pin'.
+                        else if (y) void listeyeEkle(y, kartIlYeri ? 'rehber' : 'pin');
+                      },
+                    }
+                  : undefined
+              }
+              onAyrinti={() => setKartYeri(null)}
+              yakininda={kartYakininda}
+              bilgi={kartBilgi}
+              onYukseklik={setOlculenKart}
+            />
+          ) : secim ? (
+          <MekanPaneli
+            placeId={secim.place_id}
+            tz={seyahat.tz}
+            hafif={seciliHafif}
+            oneCikan={oneCikan.has(secim.place_id)}
+            ekleyenAd={seciliMekan ? uyeAdi(seciliMekan.added_by) : undefined}
+            dakika={seciliDakika}
+            onSure={sureDegistir}
+            baglam="kesfet"
+            icinde={!!seciliMekan}
+            mesgul={!!seciliMekan && (geciciMi(seciliMekan) || atanan === seciliMekan.place_id)}
+            onCta={() =>
+              seciliMekan
+                ? seciliGuneAtanir
+                  ? listedekiniGuneAta(seciliMekan, mekanAdi(seciliMekan.place_id))
+                  : listedenCikar(seciliMekan)
+                : seciliHafif && listeyeEkle(seciliHafif, secimKaynagi(secim.kaynak))
+            }
+            // #579 inceleme 2: gün bağlamında düğme "Bugüne ekle" / "Cuma'ya ekle" der. #598 değişiklik 1: listedeki ama seçili günde
+            // olmayan yerde de; yer seçili gündeyse "Listeden çıkar" kalır.
+            ctaMetni={gunBaglami && (!seciliMekan || seciliGuneAtanir) ? gunEkleEtiketi(gunBaglami, bugunSirasi) : null}
+            onYolTarifi={yolTarifi}
+            onKapat={() => setSecim(null)}
+          />
+          ) : null}
+          {gunBildirimi ? (
+            <View style={s.gunBildirim} pointerEvents="none" accessibilityLiveRegion="polite">
+              <Text style={s.gunBildirimMetin}>{gunBildirimi.metin}</Text>
+            </View>
+          ) : null}
+          {geriAlinabilir.bekleyen ? (
+            <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={kartAcik ? kartUstuBantAlt(kartPt) : 16} />
+          ) : eklendiBildirimi ? (
+            // #579 inceleme 7 (kanvas `Dalga1_BuguneEkle`): sekme çubuğunun 12 pt üstünde; KK10: kart açıkken kartın 8 pt üstünde.
+            <GeriAlBandi metin={eklendiBildirimi.metin} kesilen={eklendiBildirimi.ad} olay={eklendiBildirimi.sayac} onGeriAl={eklemeyiGeriAl} alt={kartAcik ? kartUstuBantAlt(kartPt) : 12} yazili />
+          ) : null}
+          <GuneEkleSayfasi
+            acik={gunSecimiAcik}
+            ad={null}
+            secenekler={gunSecenekleri}
+            mesgul={false}
+            baglamGunId={gunBaglami?.id ?? null}
+            bugunIndex={bugunSirasi}
+            bugun={bugunCekmece}
+            kalsin={false}
+            onSec={(o) => {
+              setGunBaglamiIndex(o.gun.index);
+              setGunSecimiAcik(false);
+            }}
+            onKapat={() => setGunSecimiAcik(false)}
+          />
+        </>
+  );
+
+  // #835 (UX önerileri kanvası r38 "Harita v24 · ONAYLI"): il listesi yayındaysa bölünmüş harita–liste düzeni (`HaritaListe`,
+  // sihirbazla ortak). Çekmece, yüzen kart, kümeleme ve "Yakınında" çipleri yok; arama, mekan paneli, gün bağlamı, Geri al
+  // bandı ve Listendekiler (#776, süzgeç menüsünden, KK7) kalır.
+  if (ilListesi) {
+    const ilYeriBul = (id: string) => ilListesi.find((y) => y.place_id === id);
+    const mekanOf = (y: HaritaListeYeri) => {
+      const il = ilYeriBul(y.place_id);
+      return il ? ilYeriMekani(il, null) : null;
+    };
+    const ekPinler = (bicim: 'daire' | 'hap'): HaritaPini[] => [
+      ...konaklamalar.filter(konumVar).map((k) => otelPini(`otel:${k.id}`, { lat: k.lat, lng: k.lng }, bicim)),
+      // İl listesinde olmayan listedeki yerler: numarasız tikli pin (ad eldeki hafif veriden).
+      ...havuz
+        .filter(konumVar)
+        .filter((m) => !ilSiraTum.has(m.place_id) && !gundekiler.has(m.place_id))
+        .map((m): HaritaPini => {
+          const ad = havuzAdlari.data?.[m.place_id]?.ad ?? '';
+          return { id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: ad, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) };
+        }),
+      ...gorunurGunleri,
+      // Arama sonucu (il listesinde ve listede değilse): rozetsiz hap.
+      ...(aramaSonucu && !havuzIdleri.has(aramaSonucu.place_id) && !ilSiraTum.has(aramaSonucu.place_id)
+        ? [{ id: `o:${aramaSonucu.place_id}`, konum: { lat: aramaSonucu.lat, lng: aramaSonucu.lng }, renk: renk.ana, tur: 'hap' as const, hapMetin: aramaSonucu.ad, erisim: aramaSonucu.ad }]
+        : []),
+    ];
+    const ekPinBas = (pinId: string) => {
+      if (pinId.startsWith('otel:')) return;
+      if (pinId.startsWith('g:')) {
+        const g = gunPinleri.find((p) => p.id === pinId);
+        if (g) setSecim({ place_id: g.placeId, kaynak: 'liste' });
+        return;
       }
+      setSecim({ place_id: pinId.slice(2), kaynak: pinId.startsWith('m:') ? 'liste' : 'arama' });
+    };
+    const listendekiPinleri: HaritaPini[] = [
+      ...konaklamalar.filter(konumVar).map((k) => otelPini(`otel:${k.id}`, { lat: k.lat, lng: k.lng }, 'hap')),
+      ...havuz.filter(konumVar).map((m): HaritaPini => {
+        const ad = ilAdlari.get(m.place_id) ?? havuzAdlari.data?.[m.place_id]?.ad ?? '';
+        return { id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: 'hap', hapRozet: 'tik', hapMetin: ad, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) };
+      }),
+    ];
+    const seciliPin = secim ? (ilSiraTum.has(secim.place_id) ? `o:${secim.place_id}` : havuzIdleri.has(secim.place_id) ? `m:${secim.place_id}` : `o:${secim.place_id}`) : null;
+    return (
+      <View style={s.v24Ekran}>
+        <HaritaListe
+          testID="harita-liste"
+          ust={
+            <View style={[s.v24Ust, { paddingTop: kenar.top + 6 }]}>
+              {/* Kanvas: 46 pt #F6F7FA arama (köşe 23, 19 pt büyüteç, 15 px ipucu) + 46 pt süzgeç dairesi, aralık 10. */}
+              <View style={s.v24AramaSatir}>
+                <View style={s.v24Arama}>{aramaIcerigi}</View>
+                <Pressable
+                  testID="suzgec-dugmesi"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('kesfet.v24.suzgec')}
+                  accessibilityState={{ selected: listendekilerAcik }}
+                  onPress={() => setSuzgecAcik(true)}
+                  onLongPress={() => setTaniAcik((a) => !a)}
+                  style={({ pressed }) => [s.v24Suzgec, listendekilerAcik && { backgroundColor: renk.ana }, pressed && { opacity: 0.85 }]}>
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={listendekilerAcik ? renk.zemin : renk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+                    <Path d="M4 7h16M7 12h10M10 17h4" />
+                  </Svg>
+                </Pressable>
+              </View>
+              {gunBaglami ? <View style={s.v24Gun}>{gunHapiRenkli}{gunHapiBeyaz}</View> : null}
+            </View>
+          }
+          yerler={ilDuzen}
+          kategoriler={ilKategorileri}
+          kategori={ilSekmesi}
+          onKategori={setIlSekme}
+          ilAdi={ilAdi}
+          otel={otelKonumu}
+          merkez={merkezKonumu}
+          ilkMerkez={ilkMerkez}
+          ilkZoom={ilkZoom}
+          ilkBolge={baslangicBolge}
+          onBolgeDegisti={setBolge}
+          listede={v24Listede}
+          ekleDurumu={(id) => {
+            const m = havuz.find((x) => x.place_id === id);
+            return { mesgul: cekmeceMesgul === id || (!!m && (geciciMi(m) || atanan === id)), bekliyor: gorunenBekleyen.has(id) };
+          }}
+          onDegistir={(y) => {
+            const m = mekanOf(y);
+            if (m) void ilOrtak.onDegistir(m);
+          }}
+          onAc={(y) => {
+            const m = mekanOf(y);
+            if (!m) return;
+            setAcilanYer(mekanHafifi(m));
+            setKartYeri(null);
+            setSecim({ place_id: m.place_id, kaynak: 'rehber' });
+          }}
+          ekleyen={v24Ekleyen}
+          ekPinler={ekPinler}
+          pinsiz={gundekiler}
+          onEkPinBas={ekPinBas}
+          listendekiler={
+            listendekiler
+              ? {
+                  pinler: listendekiPinleri,
+                  icerik: (
+                    <View style={{ flex: 1 }}>
+                      <ListendekilerSeridi v24 sayi={havuz.length} hal="yari" onHal={() => undefined} onKapat={listendekileriKapat} />
+                      <ListendekilerGovdesi v24 satirlar={listendeSatirlari} bos={t('kesfet.v24.listendekilerBos')} />
+                    </View>
+                  ),
+                }
+              : null
+          }
+          odak={odak}
+          sigdir={sigdirme}
+          seciliPinId={seciliPin}
+        />
+        {aramaAcik ? (
+          <View style={[s.v24Sonuclar, { top: kenar.top + 6 + 46 + 8 }]} pointerEvents="box-none">
+            <View style={[s.sonuclar, s.golge]}>
+              {oneriler.isError ? <Text style={s.aramaHataMetin}>{placesHatasi(oneriler.error, t('kesfet.araHata'))}</Text> : null}
+              {oneriler.data?.length === 0 ? <Text style={s.bos}>{t('kesfet.sonucYok')}</Text> : null}
+              {oneriler.data?.map((o) => (
+                <Pressable key={o.place_id} accessibilityRole="button" onPress={() => sec(o.place_id, o.ana)} style={s.sonuc}>
+                  <Text style={s.sonucAna} numberOfLines={1}>
+                    {o.ana}
+                  </Text>
+                  <Text style={s.sonucAlt} numberOfLines={1}>
+                    {o.ikincil}
+                  </Text>
+                </Pressable>
+              ))}
+              {oneriler.data && oneriler.data.length > 0 ? <GoogleAtfi /> : null}
+            </View>
+            {hataKutulari.length > 0 ? <View testID="sonuc-alti-hata" style={s.sonucAltiHata}>{hataKutulari}</View> : null}
+          </View>
+        ) : hataKutulari.length > 0 ? (
+          <View style={[s.v24Sonuclar, { top: kenar.top + 6 + 46 + 8 }]} pointerEvents="none">
+            {hataKutulari}
+          </View>
+        ) : null}
+        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          {ustKatmanIcerigi}
+        </View>
+        <SuzgecMenusu
+          acik={suzgecAcik}
+          yalnizListe={listendekilerAcik}
+          onSec={(yalniz) => {
+            if (yalniz && !listendekilerAcik) listendekileriAc();
+            else if (!yalniz && listendekilerAcik) listendekileriKapat();
+          }}
+          onKapat={() => setSuzgecAcik(false)}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <HaritaEkrani
+      baslik={t('kesfet.ekranBasligi')}
+      // #758 KK2 (kanvas `YerEkle_v18_Acilis`): "Yer ekle" başlık hapı ve üst satır yok; arama + süzgeç en üstte.
+      v18
+      altMenuVar
+      geri={() => geziyeGit(seyahat.id)}
+      arama={aramaIcerigi}
       aramaSag={
         // #69 §C: 46 px filtre düğmesi; aktif filtre varsa siyah + sağ üstte turuncu sayı rozeti. #401 KK6: il listesinde yok.
         ilEkrani ? undefined : (
@@ -1257,29 +1496,6 @@ function Kesfet({
                 renginde glif). Öne çıkan / puan / yorum ve Müze · İbadet · Manzara alt seçenekleri filtre sayfasında. */}
             {/* #579 KK2 (kanvas `Dalga1_BuguneEkle`) hap aşağıda, çiplerin altında; gezi günü dışında #532 hapı. */}
             {/* #758 KK3: il listesinde aramanın altında bölge hapları; KK6: gün bağlamı hapı çekmecenin üstünde. */}
-            {ilListesi && bolgeHapListesi.length > 0 ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={t('kesfet.v18.bolgeler')} style={s.bolgeKaydir} contentContainerStyle={s.bolgeSatir} keyboardShouldPersistTaps="handled">
-                {bolgeHapListesi.map((h) => {
-                  const secili = h.id === seciliBolge || (h.id === 'tum' && !bolgeHapListesi.some((b) => b.id === seciliBolge));
-                  return (
-                    <Pressable
-                      key={h.id}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: secili }}
-                      hitSlop={{ top: 5, bottom: 5 }}
-                      onPress={() => {
-                        setSeciliBolge(h.id);
-                        sigdirAt(h.noktalar);
-                      }}
-                      style={({ pressed }) => [s.bolgeHap, secili && s.bolgeHapSecili, pressed && { opacity: 0.85 }]}>
-                      <Text style={[s.bolgeMetin, secili && { color: renk.zemin }]} numberOfLines={1}>
-                        {h.metin}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            ) : null}
             {ilListesi ? null : gunHapiRenkli}
             {ilEkrani ? null : <HizliCipler filtre={filtre} onFiltre={filtreyiDegistir} />}
             {ilListesi ? null : gunHapiBeyaz}
@@ -1397,90 +1613,7 @@ function Kesfet({
         ),
       }}
       // #80: mekan paneli en üst katmanda; harita dolgusu değişmez (kamera yerinde). Pin değişince içerik değişir, panel kalır.
-      ustKatman={
-        <>
-          <FiltreSayfasi acik={filtreAcik} filtre={filtre} onFiltre={filtreyiDegistir} sayi={gecenler.length} onKapat={() => setFiltreAcik(false)} />
-          {kartAcik ? (
-            // #758 KK10 (kanvas `YerEkle_v18_Secili`): çekmecenin yerine yüzen kart; + / ✓ satırdaki gibi (gün bağlamı dahil).
-            <YuzenKart
-              ad={kartAdi}
-              alt={kartAlt}
-              foto={seciliHafif?.foto_uri ?? kartFotosu.data?.[secim.place_id]}
-              ekleyen={seciliMekan ? (ekleyenler.get(secim.place_id) ?? null) : null}
-              ekle={
-                seciliMekan || kartHafifi()
-                  ? {
-                      listede: !!seciliMekan,
-                      bekliyor: gorunenBekleyen.has(secim.place_id),
-                      mesgul: cekmeceMesgul === secim.place_id || (!!seciliMekan && (geciciMi(seciliMekan) || atanan === seciliMekan.place_id)),
-                      onPress: () => {
-                        const y = kartHafifi();
-                        if (seciliMekan) void cekmecedenCikar(secim.place_id);
-                        // #758 KK10: il listesindeki yer satırdaki gibi 'rehber'; diğerleri (Yakınında sonucu) 'pin'.
-                        else if (y) void listeyeEkle(y, kartIlYeri ? 'rehber' : 'pin');
-                      },
-                    }
-                  : undefined
-              }
-              onAyrinti={() => setKartYeri(null)}
-              yakininda={kartYakininda}
-              bilgi={kartBilgi}
-              onYukseklik={setOlculenKart}
-            />
-          ) : secim ? (
-          <MekanPaneli
-            placeId={secim.place_id}
-            tz={seyahat.tz}
-            hafif={seciliHafif}
-            oneCikan={oneCikan.has(secim.place_id)}
-            ekleyenAd={seciliMekan ? uyeAdi(seciliMekan.added_by) : undefined}
-            dakika={seciliDakika}
-            onSure={sureDegistir}
-            baglam="kesfet"
-            icinde={!!seciliMekan}
-            mesgul={!!seciliMekan && (geciciMi(seciliMekan) || atanan === seciliMekan.place_id)}
-            onCta={() =>
-              seciliMekan
-                ? seciliGuneAtanir
-                  ? listedekiniGuneAta(seciliMekan, mekanAdi(seciliMekan.place_id))
-                  : listedenCikar(seciliMekan)
-                : seciliHafif && listeyeEkle(seciliHafif, secimKaynagi(secim.kaynak))
-            }
-            // #579 inceleme 2: gün bağlamında düğme "Bugüne ekle" / "Cuma'ya ekle" der. #598 değişiklik 1: listedeki ama seçili günde
-            // olmayan yerde de; yer seçili gündeyse "Listeden çıkar" kalır.
-            ctaMetni={gunBaglami && (!seciliMekan || seciliGuneAtanir) ? gunEkleEtiketi(gunBaglami, bugunSirasi) : null}
-            onYolTarifi={yolTarifi}
-            onKapat={() => setSecim(null)}
-          />
-          ) : null}
-          {gunBildirimi ? (
-            <View style={s.gunBildirim} pointerEvents="none" accessibilityLiveRegion="polite">
-              <Text style={s.gunBildirimMetin}>{gunBildirimi.metin}</Text>
-            </View>
-          ) : null}
-          {geriAlinabilir.bekleyen ? (
-            <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={kartAcik ? kartUstuBantAlt(kartPt) : 16} />
-          ) : eklendiBildirimi ? (
-            // #579 inceleme 7 (kanvas `Dalga1_BuguneEkle`): sekme çubuğunun 12 pt üstünde; KK10: kart açıkken kartın 8 pt üstünde.
-            <GeriAlBandi metin={eklendiBildirimi.metin} kesilen={eklendiBildirimi.ad} olay={eklendiBildirimi.sayac} onGeriAl={eklemeyiGeriAl} alt={kartAcik ? kartUstuBantAlt(kartPt) : 12} yazili />
-          ) : null}
-          <GuneEkleSayfasi
-            acik={gunSecimiAcik}
-            ad={null}
-            secenekler={gunSecenekleri}
-            mesgul={false}
-            baglamGunId={gunBaglami?.id ?? null}
-            bugunIndex={bugunSirasi}
-            bugun={bugunCekmece}
-            kalsin={false}
-            onSec={(o) => {
-              setGunBaglamiIndex(o.gun.index);
-              setGunSecimiAcik(false);
-            }}
-            onKapat={() => setGunSecimiAcik(false)}
-          />
-        </>
-      }
+      ustKatman={ustKatmanIcerigi}
       // #317 KK1: hatalar (ekleme, öneri, 429) ve "Bağlantı yok" çekmecenin ve panelin her halinde görünür.
       hata={hataMetinleri.length > 0 && !aramaAcik ? hataKutulari : null}
       harita={{
@@ -1518,6 +1651,14 @@ function secimKaynagi(k: 'oneri' | 'arama' | 'liste' | 'pin' | 'rehber'): Ekleme
 
 const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: renk.yuzey },
+  // #835 (kanvas `YerEkle_v24_TumIl`): beyaz zemin; üstte 16 kenar, 46 pt arama + 46 pt süzgeç (#F6F7FA), aralık 10.
+  v24Ekran: { flex: 1, backgroundColor: renk.zemin },
+  v24Ust: { paddingHorizontal: 16 },
+  v24AramaSatir: { flexDirection: 'row', gap: 10 },
+  v24Arama: { flex: 1, height: 46, borderRadius: 23, backgroundColor: anaV5.satirZemin, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  v24Suzgec: { width: 46, height: 46, borderRadius: 23, backgroundColor: anaV5.satirZemin, alignItems: 'center', justifyContent: 'center' },
+  v24Gun: { alignItems: 'flex-start' },
+  v24Sonuclar: { position: 'absolute', left: 16, right: 16, zIndex: 20, elevation: 20 },
   // #532 KK4, kanvas `YerEkle_Gunle`: gün renginde 34 pt hap, 13 pt kalın metin, 24 pt ✕ dairesi.
   gunHapi: { alignSelf: 'flex-start', height: 34, paddingLeft: 14, paddingRight: 8, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
   gunHapiMetin: { fontFamily: yazi.ekstra, fontSize: 13 },

@@ -1,42 +1,47 @@
-// #401 KK5 (Marka kimliği kanvası, `Ekran07cIlOnerileri` A–B): ilin yayında listesi varsa sihirbazın 3. adımı. Üstte
-// altı çizili kategori sekmeleri (Hepsi + dolu kategoriler), altında 132 px mini harita; liste ve harita seçili sekmeye göre
-// birlikte süzülür, sıra her zaman `sira`. Satır v5 sade yer satırı ("Kategori · İlçe · N km" + neden). En altta kapalı
-// "Yakındaki diğer yerler": dokununca o sekmenin Google yakın araması çalışır (kapalıyken 0 istek), satırlarda ★ puan kalır;
-// alınamazsa hata metni ve "Tekrar dene". Listede olanlar gizlenmez (✓ ile kalır); karta dokunma mekan panelini açar.
-// #443 inceleme 1: sekme satırı listenin dışında, başlığın altında sabit; kayan yalnız harita ve liste.
-// #401 KK6: liste gövdesi Yer ekle ve Şehir rehberiyle ortak (`IlYerListesi`).
-import { useMemo, useState } from 'react';
+// #401 KK5 → #835 KK8 (UX önerileri kanvası r38 "Harita v24 · ONAYLI", not `nHarita24`): ilin yayında listesi varsa sihirbazın
+// "Neleri görmek istersin?" adımı Yer ekle ile aynı bölünmüş harita–liste düzenidir (`HaritaListe`): bölge hapları → sabit
+// 300 pt harita → kategori sekmeleri → liste; aynı pin, satır, bölge ve kategori kuralları. Harita önizlemesi (büyüt) ve
+// "Yakındaki diğer yerler" yok; satırda fotoğraf yok (KK9). Ada dokunma mekan panelini açar; + / ✓ listeye ekler / çıkarır.
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { IlYerListesi } from '@/components/ortak/IlYerListesi';
-import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
-import { doluKategoriler, sekmeyeGore, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
+import type { HaritaPini } from '@/components/harita/tipler';
+import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
+import { doluKategoriler, ilYeriMekani, kategoriAdi, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
+import { useKonaklamalar } from '@/features/konaklama/sorgular';
 import { useMekanEkle, useMekanSil } from '@/features/mekanlar/sorgular';
 import type { OnerilenMekan } from '@/features/sihirbaz/onerilenler';
+import { ilListesiYerleri, otelPini } from '@/features/yerler/haritaV24';
+import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
 import { haritaMerkezi, konumu, konumVar } from '@/lib/konum';
 import type { Mekan, Seyahat } from '@/lib/tipler';
-
-import { SecimHaritasi, type HaritaNoktasi } from './SecimHaritasi';
-
-export { FOTO_PARCASI } from '@/components/ortak/IlYerListesi';
+import { renk } from '@/theme';
 
 type Props = {
   seyahat: Seyahat;
   yerler: IlYeri[];
   havuz: Mekan[];
+  /** KK2: "Tüm {il} · N" hapındaki il adı. */
+  ilAdi: string;
   onTut: (placeId: string) => void;
   onHata: (m: string | null) => void;
   onAc: (m: OnerilenMekan) => void;
+  /** Alt çubuğun payı (liste en altta çubuğun altında kalmasın). */
+  altPay?: number;
 };
 
-export function AdimIlOnerileri({ seyahat, yerler, havuz, onTut, onHata, onAc }: Props) {
+export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onTut, onHata, onAc, altPay }: Props) {
   const [sekme, setSekme] = useState<IlSekmesi>(null);
-  const [odakId, setOdakId] = useState<string | null>(null);
   const kategoriler = useMemo(() => doluKategoriler(yerler), [yerler]);
-  const gorunen = useMemo(() => sekmeyeGore(yerler, sekme), [yerler, sekme]);
+  const duzen = useMemo(() => ilListesiYerleri(yerler, (k) => kategoriAdi(k as IlKategori)), [yerler]);
+  const ilIle = useMemo(() => new Map(yerler.flatMap((y) => (y.place_id ? [[y.place_id, y] as const] : []))), [yerler]);
   const havuzIle = useMemo(() => new Map(havuz.map((m) => [m.place_id, m])), [havuz]);
   const merkez = konumu(seyahat);
+  const konaklamalar = useKonaklamalar(seyahat.id);
+  const otel = konaklamalar.data?.find(konumVar) ?? null;
+  const otelKonumu = otel ? { lat: otel.lat, lng: otel.lng } : null;
+  const ilkMerkez = haritaMerkezi(otel, merkez, duzen.find((y) => typeof y.lat === 'number'));
 
   const ekle = useMekanEkle(seyahat.id);
   const sil = useMekanSil(seyahat.id);
@@ -44,7 +49,6 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, onTut, onHata, onAc }:
   const degistir = async (m: OnerilenMekan) => {
     onHata(null);
     setMesgul(m.place_id);
-    setOdakId(m.place_id);
     try {
       const kayit = havuzIle.get(m.place_id);
       if (kayit) await sil.mutateAsync(kayit.id);
@@ -58,39 +62,45 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, onTut, onHata, onAc }:
       setMesgul(null);
     }
   };
+  const mekani = (y: HaritaListeYeri) => {
+    const il = ilIle.get(y.place_id);
+    return il ? ilYeriMekani(il, null) : null;
+  };
 
-  // Harita: seçilenler (havuz) + seçili sekmenin listede olmayan yerleri.
-  const secilenler = useMemo<HaritaNoktasi[]>(
-    () => havuz.filter(konumVar).map((m) => ({ id: m.place_id, lat: m.lat, lng: m.lng, ad: yerler.find((y) => y.place_id === m.place_id)?.ad ?? '', primary_type: m.primary_type })),
-    [havuz, yerler],
+  // Otel ve il listesinde olmayan seçilenler (tikli) ek pin.
+  const ekPinler = useCallback(
+    (bicim: 'daire' | 'hap'): HaritaPini[] => [
+      ...(otel && konumVar(otel) ? [otelPini(`otel:${otel.id}`, { lat: otel.lat, lng: otel.lng }, bicim)] : []),
+      ...havuz.filter(konumVar).filter((m) => !ilIle.has(m.place_id)).map((m): HaritaPini => ({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: '' })),
+    ],
+    [otel, havuz, ilIle],
   );
-  const haritadakiler = useMemo<HaritaNoktasi[]>(
-    () => gorunen.flatMap((y) => (y.place_id && konumVar(y) && !havuzIle.has(y.place_id) ? [{ id: y.place_id, lat: y.lat, lng: y.lng, ad: y.ad, primary_type: y.primary_type }] : [])),
-    [gorunen, havuzIle],
-  );
-
-  const ust = (
-    <View style={s.harita}>
-      <SecimHaritasi kisa secilenler={secilenler} digerleri={haritadakiler} odakId={odakId && havuzIle.has(odakId) ? odakId : null} merkez={haritaMerkezi(seyahat, secilenler[0], haritadakiler[0])} baslik={seyahat.name ?? seyahat.city_label} />
-    </View>
-  );
+  const listede = useCallback((id: string) => havuzIle.has(id), [havuzIle]);
 
   return (
     <View style={s.kap}>
-      <KategoriSekmeleri kategoriler={kategoriler} secili={sekme} onSec={setSekme} />
-      <IlYerListesi
-        yerler={yerler}
-        sekme={sekme}
-        anahtar={seyahat.id}
-        merkez={merkez}
-        listede={(id) => havuzIle.has(id)}
-        mesgulId={mesgul}
-        onDegistir={degistir}
-        onAc={(m) => {
-          setOdakId(m.place_id);
-          onAc(m);
+      <HaritaListe
+        yerler={duzen}
+        kategoriler={kategoriler}
+        kategori={sekme}
+        onKategori={setSekme}
+        ilAdi={ilAdi}
+        otel={otelKonumu}
+        merkez={merkez ?? null}
+        ilkMerkez={ilkMerkez}
+        ilkZoom={11}
+        listede={listede}
+        ekleDurumu={(id) => ({ mesgul: mesgul === id })}
+        onDegistir={(y) => {
+          const m = mekani(y);
+          if (m) void degistir(m);
         }}
-        ust={ust}
+        onAc={(y) => {
+          const m = mekani(y);
+          if (m) onAc(m);
+        }}
+        ekPinler={ekPinler}
+        listeAltPay={altPay}
       />
     </View>
   );
@@ -98,5 +108,4 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, onTut, onHata, onAc }:
 
 const s = StyleSheet.create({
   kap: { flex: 1 },
-  harita: { marginTop: 12, paddingBottom: 4 },
 });

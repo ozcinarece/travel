@@ -38,6 +38,7 @@ export function Harita({
   onPinSuruklendi,
   onBolgeDegisti,
   onKaydir,
+  onElle,
   altBosluk = 0,
   ustBosluk = 0,
   sigdir,
@@ -221,7 +222,7 @@ export function Harita({
       // #758 KK10: yalnız parmak hareketi (Google `REASON_GESTURE`; `animateToRegion` / `fitToCoordinates` değil) ve yalnız
       // kaydırma: hareket bitince merkez anlamlı kaydıysa ve zoom değişmediyse (`kaydirmaMi`) `onKaydir`.
       onRegionChangeStart={
-        onKaydir
+        onKaydir || onElle
           ? (b, d) => {
               if (d?.isGesture && !kaydirmaBasi.current) kaydirmaBasi.current = bolgeHesapla({ lat: b.latitude, lng: b.longitude }, b.latitudeDelta, b.longitudeDelta);
             }
@@ -232,6 +233,7 @@ export function Harita({
         const bas = kaydirmaBasi.current;
         kaydirmaBasi.current = null;
         if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
+        if (bas && onElle) onElle();
         taniSayaclari.bolgeOlayi += 1;
         setBolge(yeni);
         setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));

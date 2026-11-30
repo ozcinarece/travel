@@ -649,6 +649,30 @@
         "kahve": "kahve yeri",
         "doga": "doğa alanı"
       }
+    },
+    "v24": {
+      "tumIl": "Tüm {il} · {n}",
+      "bolge": "{ad} · {n}",
+      "buAlanda": "Bu alanda · {n}",
+      "merkez": "Merkez",
+      "sureDk": "~{dk} dk",
+      "sureSa": "~{sa} sa",
+      "sureSaDk": "~{sa} sa {dk} dk",
+      "bosAlan": "Bu alanda yer yok. Haritayı kaydır ya da Tüm {il}'e dön.",
+      "bosAlanEksiz": "Bu alanda yer yok. Haritayı kaydır.",
+      "bosListe": "Bu kategoride yer yok.",
+      "suzgec": "Süzgeç",
+      "suzgecBaslik": "Göster",
+      "hepsiniGoster": "Bütün öneriler",
+      "yalnizListem": "Yalnız listemdekiler",
+      "digerSuzgecler": "Diğer süzgeçler",
+      "listendekilerBos": "Listende henüz yer yok.",
+      "pinNumara": "{n}, {ad}",
+      "pinListede": "{n}, {ad}, listende",
+      "pinListedeNumarasiz": "{ad}, listende",
+      "adAc": "{ad}, ayrıntıları aç",
+      "satirVurgu": "Haritada göster",
+      "harita": "Harita"
     }
   },
   "mekan": {
@@ -983,6 +1007,7 @@
       "ozetMekan": "{n} mekan",
       "ozetAlt": "{bolge} bölge · ~{saat} saat",
       "ozetBos": "Beğendiklerini ekle",
+      "ozetBosV24": "Beğendiğin yerleri + ile ekle",
       "ozetBosAlt": "Ya da şimdilik haritaya geç",
       "planiKur": "Planı kur",
       "haritaBuyut": "Haritayı büyüt",

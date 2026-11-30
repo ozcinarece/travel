@@ -1,0 +1,161 @@
+// #835 (UX önerileri kanvası r38 "Harita v24 · ONAYLI"): bölünmüş harita–liste düzeninin saf kuralları — bölge türetme (KK2),
+// alan süzme (KK3), kategori süzme (KK5), pin biçimi / çakışma sırası / satır ↔ pin eşleşmesi (KK4, KK6) ve satır metni (KK6).
+import { describe, expect, it } from '@jest/globals';
+
+import { pinZ } from '@/components/harita/geo';
+import type { HaritaBolgesi } from '@/components/harita/tipler';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_COK_BOLGE, gorunumKm, ilListesiYerleri, kategoriyeGore, oneriPinleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
+
+// Bolu: merkez 40.735, 31.607. Gölcük ~13 km güney; Abant ~30 km batı (Mudurnu ilçesi); Mudurnu ~50 km batı; Yedigöller ~40 km kuzey.
+const MERKEZ = { lat: 40.735, lng: 31.607 };
+const yer = (no: number, ad: string, lat: number, lng: number, ilce: string | null, kategori = 'doga'): V24Yer => ({ place_id: `p${no}`, ad, no, lat, lng, ilce, kategori });
+const BOLU: V24Yer[] = [
+  yer(1, 'Abant Gölü', 40.61, 31.28, 'Mudurnu'),
+  yer(2, 'Gölcük Tabiat Parkı', 40.66, 31.63, 'Merkez'),
+  yer(3, 'Yedigöller Milli Parkı', 40.94, 31.75, 'Merkez'),
+  yer(4, 'Mudurnu Tarihi Evleri', 40.47, 31.21, 'Mudurnu', 'tarih'),
+  yer(5, 'Kökez Çarşısı', 40.736, 31.61, 'Merkez', 'carsi'),
+  yer(6, 'Mengen Aşçısı', 40.738, 31.605, 'Merkez', 'yemek'),
+  yer(7, 'Yedigöller Kamp', 40.945, 31.76, 'Merkez'),
+  yer(8, 'Konumsuz', null as unknown as number, null as unknown as number, 'Merkez'),
+];
+
+describe('KK2 · bölge türetme', () => {
+  it('önce ilçe; aynı ilçede > 15 km uzak grup en önemli yerin kısa adıyla; otel çevresi "Merkez" önde', () => {
+    const b = bolgeleriTuret(BOLU, MERKEZ);
+    expect(b.map((x) => x.ad)).toEqual(['Merkez', 'Abant', 'Yedigöller', 'Mudurnu']);
+    // Merkez: Gölcük (13 km) Kökez ve Mengen'le zincirleme aynı grupta; Yedigöller (> 15 km) ayrı.
+    expect(b[0].yerler).toEqual(['p2', 'p5', 'p6']);
+    // Mudurnu ilçesinde Abant ile Mudurnu ~17 km: ayrı; ilçe adı adında "Mudurnu" geçen yerin grubunda, Abant kendi adıyla.
+    expect(b.find((x) => x.ad === 'Yedigöller')?.yerler).toEqual(['p3', 'p7']);
+  });
+
+  it('aynı ilçede iki grup: adı ilçeyi içeren (yoksa en önemli) grup ilçe adını, diğeri en önemli yerinin kısa adını alır', () => {
+    const b = bolgeleriTuret(BOLU, null);
+    // Merkez yokken sıra en önemli yerlere göre: Abant(1) · Merkez ilçesi(2, adında "Merkez" geçen yer yok → en önemli grup) ·
+    // Yedigöller(3) · Mudurnu(4).
+    expect(b.map((x) => x.ad)).toEqual(['Abant', 'Merkez', 'Yedigöller', 'Mudurnu']);
+    expect(b.map((x) => x.yerler[0])).toEqual(['p1', 'p2', 'p3', 'p4']);
+  });
+
+  it('ilçesiz grup en önemli yerin kısa adıyla; tek grup varsa bölge yok; en çok 6 bölge', () => {
+    expect(bolgeleriTuret([yer(1, 'Abant Gölü', 40.61, 31.28, null), yer(2, 'Gölcük', 40.95, 31.75, null)], null).map((b) => b.ad)).toEqual(['Abant', 'Gölcük']);
+    expect(bolgeleriTuret([yer(1, 'A', 40.7, 31.6, 'X'), yer(2, 'B', 40.71, 31.6, 'X')], null)).toEqual([]);
+    const cok = Array.from({ length: 9 }, (_, i) => yer(i + 1, `Yer${i}`, 40 + i * 0.5, 31, `Ilce${i}`));
+    expect(bolgeleriTuret(cok, null)).toHaveLength(EN_COK_BOLGE);
+  });
+
+  it('hap satırı: "Tüm {il} · N" + "Ad · N"; sayılar kategoriye göre, 0 olan bölge yok', () => {
+    const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
+    const hepsi = bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0 });
+    expect(hepsi.map((h) => h.metin)).toEqual(['Tüm Bolu · 8', 'Merkez · 3', 'Abant · 1', 'Yedigöller · 2', 'Mudurnu · 1']);
+    const yemek = bolgeHapSatiri({ bolgeler, gecenler: kategoriyeGore(BOLU, 'yemek'), ilAdi: 'Bolu', elle: false, alanSayisi: 0 });
+    expect(yemek.map((h) => h.metin)).toEqual(['Tüm Bolu · 1', 'Merkez · 1']);
+    // Dokununca harita o bölgenin (seçili kategorideki) yerlerine sığar.
+    expect(yemek[1].noktalar).toEqual([{ lat: 40.738, lng: 31.605 }]);
+  });
+});
+
+const bolge = (lat: number, lng: number, d: number): HaritaBolgesi => ({ merkez: { lat, lng }, latDelta: d, lngDelta: d, yaricapM: 0, zoom: 12 });
+
+describe('KK3 · elle gezinme ve alan süzme', () => {
+  it('görünen alandaki yerler (sıra korunur, konumsuz yok); bölge yoksa hepsi', () => {
+    expect(alandakiler(BOLU, bolge(40.736, 31.607, 0.02)).map((y) => y.place_id)).toEqual(['p5', 'p6']);
+    expect(alandakiler(BOLU, null)).toHaveLength(8);
+  });
+
+  it('elle gezinmede ilk hap "Bu alanda · N", "Tüm {il}" ikinci (geri dönüş); il listesi yoksa (KK10) yalnız "Bu alanda"', () => {
+    const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
+    expect(bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: true, alanSayisi: 2 }).slice(0, 2).map((h) => h.metin)).toEqual(['Bu alanda · 2', 'Tüm Bolu · 8']);
+    expect(bolgeHapSatiri({ bolgeler: [], gecenler: BOLU, ilAdi: null, elle: false, alanSayisi: 5 }).map((h) => h.metin)).toEqual(['Bu alanda · 5']);
+  });
+
+  it('seçili bölgenin yerleri; tüm/alan hepsi', () => {
+    const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
+    expect(bolgedekiler(BOLU, bolgeler, bolgeler[0].id).map((y) => y.place_id)).toEqual(['p2', 'p5', 'p6']);
+    expect(bolgedekiler(BOLU, bolgeler, 'tum')).toHaveLength(8);
+  });
+});
+
+describe('KK5 · kategori süzme', () => {
+  it('Hepsi (null) ya da tek kategori; sıra korunur', () => {
+    expect(kategoriyeGore(BOLU, null)).toHaveLength(8);
+    expect(kategoriyeGore(BOLU, 'doga').map((y) => y.no)).toEqual([1, 2, 3, 7, 8]);
+  });
+});
+
+describe('KK4 · pinler', () => {
+  it('tüm il ya da > 25 km alan: daire; yakın görünüm: isimli hap', () => {
+    expect(pinBicimi(true, bolge(40.7, 31.6, 0.05))).toBe('daire');
+    expect(pinBicimi(false, bolge(40.7, 31.6, 0.5))).toBe('daire');
+    expect(pinBicimi(false, bolge(40.7, 31.6, 0.1))).toBe('hap');
+    expect(gorunumKm(bolge(40.7, 31.6, 0.1))).toBeCloseTo(11.1, 0);
+  });
+
+  it('numaralı daire (listede turuncu tik), kimlik o:<place_id>; küme yok, küçük numara üstte', () => {
+    const pinler = oneriPinleri(BOLU.slice(0, 3), 'daire', (id) => id === 'p2');
+    expect(pinler.map((p) => [p.id, p.tur, p.hapRozet, p.etiket])).toEqual([
+      ['o:p1', 'daire', 'numara', '1'],
+      ['o:p2', 'daire', 'tik', '2'],
+      ['o:p3', 'daire', 'numara', '3'],
+    ]);
+    expect(pinler.every((p) => p.tur !== 'kume')).toBe(true);
+    expect(pinZ(pinler[0])).toBeGreaterThan(pinZ(pinler[1]));
+    expect(pinZ(pinler[1])).toBeGreaterThan(pinZ(pinler[2]));
+    expect(siraZ(1)).toBeGreaterThan(siraZ(12));
+    // Seçili pin ve otel yine üstte.
+    expect(pinZ({ ...pinler[2], secili: true })).toBeGreaterThan(pinZ(pinler[0]));
+    expect(pinZ(otelPini('otel:1', { lat: 0, lng: 0 }, 'daire'))).toBeGreaterThan(pinZ(pinler[0]));
+  });
+
+  it('isimli hap: ad kısalır (en çok 18), ekran okuyucu ad ve sırayla; konumsuz yer pinsiz; avatar rozeti listedeki yerde', () => {
+    const pinler = oneriPinleri(BOLU, 'hap', (id) => id === 'p5', (id) => (id === 'p5' ? { harf: 'A', metin: 'Ayşe ekledi' } : null));
+    expect(pinler).toHaveLength(7);
+    expect(pinler[0]).toMatchObject({ tur: 'hap', hapRozet: 'numara', hapMetin: 'Abant Gölü' });
+    expect(pinErisimEtiketi(pinler[0])).toBe('1, Abant Gölü');
+    expect(pinErisimEtiketi(pinler.find((p) => p.id === 'o:p5')!)).toBe('5, Kökez Çarşısı, listende');
+    expect(pinler.find((p) => p.id === 'o:p5')?.arkadas).toEqual({ harf: 'A', metin: 'Ayşe ekledi' });
+    expect(pinler.find((p) => p.id === 'o:p1')?.arkadas).toBeUndefined();
+  });
+
+  it('satır ↔ pin eşleşmesi: pin kimliği satırın yerine döner', () => {
+    const pinler = oneriPinleri(BOLU, 'daire', () => false);
+    expect(pinler.map((p) => pinYeri(p.id))).toEqual(BOLU.filter((y) => typeof y.lat === 'number').map((y) => y.place_id));
+    expect(pinYeri('otel:1')).toBeNull();
+    expect(pinYeri('g:5')).toBeNull();
+  });
+});
+
+describe('KK6 · satır metni', () => {
+  const OTEL = { lat: 40.735, lng: 31.607 };
+  it('"kategori · otele X km · ~Y dk" — kuş uçuşu, tahmin modeli (40 dk üstü araç)', () => {
+    expect(satirAltMetni('Yemek', { lat: 40.738, lng: 31.605 }, OTEL, null)).toBe('Yemek · otele 1 km · ~6 dk');
+    expect(satirAltMetni('Doğa', { lat: 40.61, lng: 31.28 }, OTEL, null)).toMatch(/^Doğa · otele 31 km · ~1 sa \d+ dk$/);
+  });
+  it('otel yoksa "merkeze X km", süre yok; konum yoksa yalnız kategori', () => {
+    expect(satirAltMetni('Doğa', { lat: 40.66, lng: 31.63 }, null, MERKEZ)).toBe('Doğa · merkeze 9 km');
+    expect(satirAltMetni('Doğa', { lat: null, lng: null }, OTEL, MERKEZ)).toBe('Doğa');
+  });
+  it('süre biçimi', () => {
+    expect(sureMetni(OTEL, OTEL)).toBe('~1 dk');
+    expect(sureMetni(OTEL, { lat: 40.745, lng: 31.607 })).toBe('~19 dk');
+  });
+});
+
+describe('il listesi → düzen yerleri', () => {
+  it('numara `sira` sırası; kimliksiz yer düşer ama numarayı tüketir', () => {
+    const y = ilListesiYerleri(
+      [
+        { place_id: 'b', ad: 'B', sira: 2, lat: 1, lng: 1, ilce: null, kategori: 'yemek', primary_type: null },
+        { place_id: null, ad: 'X', sira: 1, lat: 1, lng: 1, ilce: null, kategori: 'doga', primary_type: null },
+        { place_id: 'c', ad: 'C', sira: 3, lat: 1, lng: 1, ilce: null, kategori: 'doga', primary_type: null },
+      ],
+      (k) => k.toUpperCase(),
+    );
+    expect(y.map((x) => [x.place_id, x.no, x.kategoriAdi])).toEqual([
+      ['b', 2, 'YEMEK'],
+      ['c', 3, 'DOGA'],
+    ]);
+  });
+});
