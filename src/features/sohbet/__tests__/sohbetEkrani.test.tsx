@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
@@ -11,7 +12,7 @@ import { hafifOnbellek } from '@/features/yerler/api';
 import { tarihEkle } from '@/lib/takvim';
 import { yerelAn, yerelTarih } from '@/lib/zaman';
 
-import SohbetSekmesi from '../../../app/seyahat/[id]/(sekmeler)/sohbet';
+import SohbetSekmesi, { FOTO_GERI_AL_MS, UZUN_BAS_IPUCU_ANAHTARI } from '../../../app/seyahat/[id]/(sekmeler)/sohbet';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
@@ -30,11 +31,22 @@ jest.mock('expo-router', () => ({
   useNavigationContainerRef: () => ({ getRootState: () => undefined }),
 }));
 
-// #302: verilirse galeri seçimi ve yükleme atlanır, bu yol dönülür.
+// #302: verilirse galeri seçimi ve yükleme atlanır: seçim sahte bir dosya döner, yükleme bu yolu. #227: yüklemeler sayılır.
 let mockFotoYolu: string | null = null;
+const mockYuklemeler: string[] = [];
+let mockYuklemeHatasi = false;
 jest.mock('@/features/sohbet/sorgular', () => {
-  const gercek = jest.requireActual<Record<string, unknown> & { sohbetFotoSecVeYukle: (id: string) => Promise<string | null> }>('@/features/sohbet/sorgular');
-  return { ...gercek, sohbetFotoSecVeYukle: (id: string) => (mockFotoYolu ? Promise.resolve(mockFotoYolu) : gercek.sohbetFotoSecVeYukle(id)) };
+  type MockGercek = Record<string, unknown> & { sohbetFotoSec: () => Promise<unknown>; sohbetFotoYukle: (id: string, f: unknown) => Promise<string> };
+  const gercek = jest.requireActual<MockGercek>('@/features/sohbet/sorgular');
+  return {
+    ...gercek,
+    sohbetFotoSec: () => (mockFotoYolu ? Promise.resolve({ uri: 'file:///galeri/kare.jpg', mimeType: 'image/jpeg', genislik: 800, yukseklik: 600 }) : gercek.sohbetFotoSec()),
+    sohbetFotoYukle: (id: string, f: unknown) => {
+      if (!mockFotoYolu) return gercek.sohbetFotoYukle(id, f);
+      mockYuklemeler.push(mockFotoYolu);
+      return mockYuklemeHatasi ? Promise.reject(new Error('yükleme')) : Promise.resolve(mockFotoYolu);
+    },
+  };
 });
 
 type Tablolar = Record<string, unknown[]>;
@@ -242,7 +254,10 @@ const fetchSahte = jest.fn(async () => {
 });
 const eskiFetch = globalThis.fetch;
 const acik: { unmount: () => void; qc: QueryClient }[] = [];
-beforeEach(() => {
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  mockYuklemeler.length = 0;
+  mockYuklemeHatasi = false;
   fetchSahte.mockClear();
   globalThis.fetch = fetchSahte as unknown as typeof fetch;
   hafifOnbellek.temizle();
@@ -513,11 +528,14 @@ describe('#293 çevrimdışı: sohbet ekranı ve oylama adları', () => {
   it('fotoğraf gönderimi düşerse yazılan not geri gelir, yüklenen dosya silinir', async () => {
     mockYazmaHatasi = 'mesajlar';
     mockFotoYolu = 't1/deneme.jpg';
-    const { getByText, getByLabelText, getByRole, qc } = ciz(<SohbetSekmesi />);
+    const { getByText, getByLabelText, getByRole, getByTestId, qc } = ciz(<SohbetSekmesi />);
     await waitFor(() => getByText('Çibörek mi, balık mı?'));
     await sakinles(qc);
     fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'Manzaraya bakın');
     fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+    // #227: yazılan metin önizlemenin notuna geçer; Gönder'e basılınca gider.
+    await waitFor(() => expect(getByLabelText('Not').props.value).toBe('Manzaraya bakın'));
+    fireEvent.press(getByTestId('foto-gonder'));
     await waitFor(() => expect(mockKayit.yaz.some((y) => y.tablo === 'mesajlar')).toBe(true));
     await waitFor(() => expect(getByLabelText('Mesaj yaz…').props.value).toBe('Manzaraya bakın'));
     await waitFor(() => expect(mockKayit.dosyaSil).toEqual(['t1/deneme.jpg']));
@@ -547,3 +565,93 @@ describe('#293 çevrimdışı: sohbet ekranı ve oylama adları', () => {
 
 });
 
+describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {
+  const hazir = async () => {
+    const r = ciz(<SohbetSekmesi />);
+    await waitFor(() => r.getByText('Çibörek mi, balık mı?'));
+    await sakinles(r.qc);
+    return r;
+  };
+
+  it('KK1: seçilen fotoğraf önizlemede açılır; Vazgeç hiçbir şey yüklemez ve göndermez', async () => {
+    mockFotoYolu = 't1/kare.jpg';
+    const { getByRole, getByText, getByLabelText, queryByLabelText } = await hazir();
+    fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'yarım kalan');
+    fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+    await waitFor(() => getByLabelText('Vazgeç'));
+    expect(getByText("Eskişehir Gezisi'ne gönder")).toBeTruthy();
+    expect(getByLabelText('Seçilen fotoğraf')).toBeTruthy();
+    expect(getByLabelText('Not').props.placeholder).toBe('Not ekle…');
+    // Önizleme açıkken yükleme başlamamış.
+    expect(mockYuklemeler).toEqual([]);
+    fireEvent.press(getByLabelText('Vazgeç'));
+    await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
+    expect(mockYuklemeler).toEqual([]);
+    expect(mockKayit.yaz.some((y) => y.tablo === 'mesajlar')).toBe(false);
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('yarım kalan');
+  });
+
+  it('KK1–KK3: Gönder yükler, not mesajla gider; 5 sn "Fotoğraf gönderildi · Geri al"; Geri al mesajı ve dosyayı siler', async () => {
+    mockFotoYolu = 't1/gol.jpg';
+    const { getByRole, getByText, getByLabelText, getByTestId, queryByText, queryByLabelText } = await hazir();
+    fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+    await waitFor(() => getByLabelText('Not'));
+    fireEvent.changeText(getByLabelText('Not'), '  Göl kenarı ');
+    fireEvent.press(getByTestId('foto-gonder'));
+    // Yükleme sözü çözülene kadar bekle (önizleme yükleme bitince kapanır).
+    await act(async () => {
+      await new Promise((c) => setTimeout(c, 50));
+    });
+    await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
+    await waitFor(() => expect(mockKayit.yaz.find((y) => y.tablo === 'mesajlar')).toEqual({ tablo: 'mesajlar', islem: 'insert', satir: { trip_id: 't1', tur: 'foto', foto_yolu: 't1/gol.jpg', metin: 'Göl kenarı' } }));
+    expect(mockYuklemeler).toEqual(['t1/gol.jpg']);
+    await waitFor(() => getByText('Fotoğraf gönderildi'));
+    expect(FOTO_GERI_AL_MS).toBe(5000);
+    // Bildirimdeki Geri al (sistem satırlarında da "Geri al" var).
+    const bildirim = getByText('Fotoğraf gönderildi').parent!.parent!;
+    fireEvent.press(within(bildirim).getByRole('button', { name: 'Geri al' }));
+    await waitFor(() => expect(mockKayit.yaz.some((y) => y.tablo === 'mesajlar' && y.islem === 'update')).toBe(true));
+    await waitFor(() => expect(mockKayit.dosyaSil).toEqual(['t1/gol.jpg']));
+    expect(queryByText('Fotoğraf gönderildi')).toBeNull();
+  });
+
+  it('çift dokunuş tek yükleme ve tek mesaj; yükleme düşerse önizleme açık kalır, hata orada görünür', async () => {
+    mockFotoYolu = 't1/cift.jpg';
+    mockYuklemeHatasi = true;
+    const { getByRole, getByText, getByLabelText, getByTestId } = await hazir();
+    fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+    await waitFor(() => getByLabelText('Not'));
+    fireEvent.changeText(getByLabelText('Not'), 'Göl');
+    fireEvent.press(getByTestId('foto-gonder'));
+    fireEvent.press(getByTestId('foto-gonder'));
+    await waitFor(() => getByText('Fotoğraf yüklenemedi. Tekrar dener misin?'));
+    expect(mockYuklemeler).toEqual(['t1/cift.jpg']);
+    // Fotoğraf ve not kaybolmadı; tekrar denenebilir.
+    expect(getByLabelText('Vazgeç')).toBeTruthy();
+    expect(getByLabelText('Not').props.value).toBe('Göl');
+    mockYuklemeHatasi = false;
+    fireEvent.press(getByTestId('foto-gonder'));
+    fireEvent(getByLabelText('Not'), 'submitEditing');
+    await waitFor(() => expect(mockKayit.yaz.filter((y) => y.tablo === 'mesajlar' && y.islem === 'insert')).toHaveLength(1));
+    expect(mockYuklemeler).toEqual(['t1/cift.jpg', 't1/cift.jpg']);
+  });
+
+  it('KK2: not fotoğrafla aynı balonda, altında; ayrı metin balonu yok', async () => {
+    mockTablolar.mesajlar = [mesaj('k6', 'ayse', an(bugun, 9, 20), { tur: 'foto', metin: 'Göl kenarı', foto_yolu: 't1/gol.jpg' }), ...mockTablolar.mesajlar];
+    const { getAllByText } = await hazir();
+    expect(getAllByText('Göl kenarı')).toHaveLength(1);
+  });
+
+  it('KK4: ipucu en yeni kendi mesajımın altında bir kez; Tamam cihazda işaretler, bir daha çıkmaz', async () => {
+    const ilk = await hazir();
+    await waitFor(() => ilk.getByText('Kendi mesajını silmek için basılı tut.'));
+    expect(ilk.getAllByText('Kendi mesajını silmek için basılı tut.')).toHaveLength(1);
+    fireEvent.press(ilk.getByRole('button', { name: 'Tamam' }));
+    expect(ilk.queryByText('Kendi mesajını silmek için basılı tut.')).toBeNull();
+    await waitFor(async () => expect(await AsyncStorage.getItem(UZUN_BAS_IPUCU_ANAHTARI)).toBe('1'));
+    ilk.unmount();
+    const ikinci = await hazir();
+    await new Promise((c) => setTimeout(c, 20));
+    expect(ikinci.queryByText('Kendi mesajını silmek için basılı tut.')).toBeNull();
+  });
+});

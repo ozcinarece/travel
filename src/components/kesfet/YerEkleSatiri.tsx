@@ -26,7 +26,7 @@ type Props = {
 export function YerEkleSatiri({ no, ad, alt, foto, ekle, onPress, ayrac }: Props) {
   const baslik = t('kesfet.v18.satir', { n: no, ad });
   const etiket = yerSatiriEtiketi(baslik, alt);
-  const dugmeEtiketi = ekle ? (ekle.listede ? (ekle.bekliyor ? t('seyahatV7.guneEklenemediTekrar', { ad }) : t('ilOneri.listende', { ad })) : t('ilOneri.ekle', { ad })) : '';
+  const dugmeEtiketi = ekle ? v18EkleEtiketi(ad, ekle) : '';
   const icerik = (
     <>
       <View style={s.foto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : <Kamera />}</View>
@@ -40,27 +40,7 @@ export function YerEkleSatiri({ no, ad, alt, foto, ekle, onPress, ayrac }: Props
           </Text>
         ) : null}
       </View>
-      {ekle ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={dugmeEtiketi}
-          accessibilityState={{ selected: ekle.listede, busy: ekle.mesgul }}
-          disabled={ekle.mesgul}
-          onPress={ekle.onPress}
-          hitSlop={5}
-          style={({ pressed }) => [s.dugme, ekle.listede ? s.eklendi : s.ekle, pressed && { opacity: 0.7 }]}>
-          {ekle.mesgul ? (
-            <ActivityIndicator size="small" color={renk.ana} />
-          ) : (
-            <>
-              <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={ekle.listede ? EKLENDI_METIN : renk.ana} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-                <Path d={ekle.listede ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 5v14M5 12h14'} />
-              </Svg>
-              <Text style={[s.dugmeMetin, { color: ekle.listede ? EKLENDI_METIN : renk.ana }]}>{t(ekle.listede ? 'kesfet.v18.eklendi' : 'kesfet.v18.ekle')}</Text>
-            </>
-          )}
-        </Pressable>
-      ) : null}
+      {ekle ? <V18EkleDugmesi ekle={ekle} etiket={dugmeEtiketi} /> : null}
     </>
   );
   if (!onPress) {
@@ -86,6 +66,36 @@ export function YerEkleSatiri({ no, ad, alt, foto, ekle, onPress, ayrac }: Props
       {icerik}
     </Pressable>
   );
+}
+
+/** #758 KK6 · KK10: satırın ve yüzen kartın "+ Ekle" / "✓ Eklendi" hapı (34 pt). */
+export function V18EkleDugmesi({ ekle, etiket }: { ekle: NonNullable<Props['ekle']>; etiket: string }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={etiket}
+      accessibilityState={{ selected: ekle.listede, busy: ekle.mesgul }}
+      disabled={ekle.mesgul}
+      onPress={ekle.onPress}
+      hitSlop={5}
+      style={({ pressed }) => [s.dugme, ekle.listede ? s.eklendi : s.ekle, pressed && { opacity: 0.7 }]}>
+      {ekle.mesgul ? (
+        <ActivityIndicator size="small" color={renk.ana} />
+      ) : (
+        <>
+          <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={ekle.listede ? EKLENDI_METIN : renk.ana} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+            <Path d={ekle.listede ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 5v14M5 12h14'} />
+          </Svg>
+          <Text style={[s.dugmeMetin, { color: ekle.listede ? EKLENDI_METIN : renk.ana }]}>{t(ekle.listede ? 'kesfet.v18.eklendi' : 'kesfet.v18.ekle')}</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+/** Ekle düğmesinin ekran okuyucu etiketi (satır ve yüzen kart aynı). */
+export function v18EkleEtiketi(ad: string, ekle: NonNullable<Props['ekle']>): string {
+  return ekle.listede ? (ekle.bekliyor ? t('seyahatV7.guneEklenemediTekrar', { ad }) : t('ilOneri.listende', { ad })) : t('ilOneri.ekle', { ad });
 }
 
 const s = StyleSheet.create({
