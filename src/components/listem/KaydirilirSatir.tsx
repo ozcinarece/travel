@@ -1,6 +1,8 @@
 // #141 KK4 (kanvas 13): satırı sola kaydır → altta kırmızı "Çıkar" (92 px). Yarıdan fazla çekilirse açık kalır; dokununca
 // kapanır. Dikey kaydırmayla çakışmasın diye yalnız belirgin yatay hareket yakalanır.
 // #800 KK3/KK6: Çanta satırları da kullanır — düğme metni ("Sil", "Bu geziden çıkar"), genişliği ve köşesi verilebilir.
+// #817 (kanvas r40 `Canta_v21_Ver` 2 · `Canta_v21_Ortak` 6a): `ek` — çıkar düğmesinin soluna ikinci düğme ("Ver", 92 px Gece,
+// yalnız yazı); `ikon` false: çöp ikonsuz yalnız yazı (ortak satırda "Sil").
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -10,11 +12,16 @@ import { renk, yazi } from '@/theme';
 
 const GENISLIK = 92;
 
-type Props = { children: ReactNode; onCikar: () => void; etiket: string; metin?: string; genislik?: number; kose?: number };
+/** Çıkar düğmesinin solundaki ikinci düğme: yalnız yazı (13/800 beyaz), verilen zemin ve genişlikte. */
+export type KaydirmaEki = { metin: string; zemin: string; genislik: number; onPress: () => void };
 
-export function KaydirilirSatir({ children, onCikar, etiket, metin = t('listem.cikar'), genislik = GENISLIK, kose = 14 }: Props) {
+type Props = { children: ReactNode; onCikar: () => void; etiket: string; metin?: string; genislik?: number; kose?: number; ek?: KaydirmaEki; ikon?: boolean };
+
+export function KaydirilirSatir({ children, onCikar, etiket, metin = t('listem.cikar'), genislik: cikarGenislik = GENISLIK, kose = 14, ek, ikon = true }: Props) {
   const [x] = useState(() => new Animated.Value(0));
   const acik = useRef(false);
+  // Açıkken satırın kaydığı toplam genişlik (ek varsa iki düğme).
+  const genislik = cikarGenislik + (ek?.genislik ?? 0);
   const yerles = (ac: boolean) => {
     acik.current = ac;
     Animated.spring(x, { toValue: ac ? -genislik : 0, useNativeDriver: true, bounciness: 0, speed: 20 }).start();
@@ -33,7 +40,21 @@ export function KaydirilirSatir({ children, onCikar, etiket, metin = t('listem.c
     [x, genislik],
   );
   return (
-    <View style={[s.kap, { borderRadius: kose }]}>
+    <View style={[s.kap, { borderRadius: kose }, ek ? { backgroundColor: ek.zemin } : null]}>
+      {ek ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${ek.metin} · ${etiket}`}
+          onPress={() => {
+            yerles(false);
+            ek.onPress();
+          }}
+          style={[s.cikar, { right: cikarGenislik, width: ek.genislik, backgroundColor: ek.zemin }]}>
+          <Text style={s.cikarMetin} numberOfLines={2}>
+            {ek.metin}
+          </Text>
+        </Pressable>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${metin} · ${etiket}`}
@@ -41,8 +62,8 @@ export function KaydirilirSatir({ children, onCikar, etiket, metin = t('listem.c
           yerles(false);
           onCikar();
         }}
-        style={[s.cikar, { width: genislik }]}>
-        <Ikon ad="cop" boyut={18} renk={renk.zemin} kalinlik={2.4} />
+        style={[s.cikar, s.cikarZemin, { width: cikarGenislik }]}>
+        {ikon ? <Ikon ad="cop" boyut={18} renk={renk.zemin} kalinlik={2.4} /> : null}
         <Text style={s.cikarMetin} numberOfLines={2}>
           {metin}
         </Text>
@@ -57,6 +78,7 @@ export function KaydirilirSatir({ children, onCikar, etiket, metin = t('listem.c
 const s = StyleSheet.create({
   kap: { backgroundColor: renk.uyari, overflow: 'hidden' },
   cikar: { position: 'absolute', right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 6 },
+  cikarZemin: { backgroundColor: renk.uyari },
   cikarMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.zemin, textAlign: 'center' },
   on: { backgroundColor: renk.zemin },
 });

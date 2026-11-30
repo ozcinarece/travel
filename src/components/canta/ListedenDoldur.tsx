@@ -6,6 +6,8 @@
 // #806 KK+T3 (kanvas r38 `Canta_v20_Haller` 3a · 3b): eklenecek eşya yoksa gri kutu ("Eklenecek eşya yok", duruma göre "Listendeki
 // her şey çantanda." ya da "Eşya listen boş.", "Eşya listeme git") ve alttaki düğme "Çantaya geç". Hata alttaki koyu bantta.
 // #822 KK2: listede eşya var ama seçilen türlere uyan yoksa aynı kutuda "Bu türlere uyan eşya yok."; tür hapları görünür kalır.
+// #817 KK8 (kanvas r40 `Canta_v21_Doldur`): 3c — türlere uyan yoksa kutuda yalnız "Bu türlere uyan eşya yok." (15) ve "Eşya listeme
+// git"; 3d — hiç tür seçili değilse kutu yok, "Bu gezi ne tür?"ün altında 13 `#5B6178` "En az bir tür seç", "Çantaya geç" pasif.
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -68,11 +70,17 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
     onTurDegistir(ETIKETLER.filter((x) => yeni.includes(x)));
   };
   const bos = esyalar !== null && uyanlar.length === 0;
+  // #817 KK8 (3d): hiç tür seçili değilse kutu da liste de yok (türsüz "her gezi" eşyaları dahil); "En az bir tür seç" ipucu ve
+  // pasif "Çantaya geç". Eşya listesi boşken (3b) ya da her şey çantadayken (3a) de aynı.
+  const turSecilmedi = esyalar !== null && secilenTurler.length === 0;
+  const altBos = bos || turSecilmedi;
   // #822 KK2: "Listendeki her şey çantanda." yalnız listedeki her eşya (türüne bakmadan) çantadayken; listede eşya var ama seçilen
   // türlere uyan yoksa "Bu türlere uyan eşya yok." — tür hapları üstte görünür kalır, oradan değiştirilir.
   // #822 KK3: hata bandı görünürken son satırlar bandın altında kalmasın (bugünkü taban 170; dolu halde alt alanın alt boşluğu 26).
-  const { altBosluk, olcum } = useBantBoslugu(bant, { taban: 170, alt: bos ? 34 : 26 });
+  const { altBosluk, olcum } = useBantBoslugu(bant, { taban: 170, alt: altBos ? 34 : 26 });
   const hepsiCantada = useMemo(() => bos && uyanEsyalar(esyalar ?? [], ETIKETLER, maddeler, ortak, benId).length === 0, [bos, esyalar, maddeler, ortak, benId]);
+  // #817 KK8 (3c): listede çantaya girmemiş eşya var ama hiçbiri seçilen türlere uymuyor.
+  const tureUyanYok = bos && esyalar !== null && esyalar.length > 0 && !hepsiCantada;
   const isaretDegistir = (id: string) =>
     setDegisen((x) => {
       const y = new Set(x);
@@ -93,7 +101,12 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
             {t('canta.doldur.baslik')}
           </Text>
         </View>
-        <Text style={s.soru}>{t('canta.doldur.geziTuru')}</Text>
+        <Text style={[s.soru, turSecilmedi && s.soruIpuculu]}>{t('canta.doldur.geziTuru')}</Text>
+        {turSecilmedi ? (
+          <Text accessibilityRole="text" accessibilityLiveRegion="polite" style={s.ipucu}>
+            {t('canta.doldur.enAzBirTur')}
+          </Text>
+        ) : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.haplar}>
           {haplar.map((e) => (
             <Hap key={e} rol="checkbox" tikli metin={etiketAdi(e)} secili={secilenTurler.includes(e)} onPress={() => turDegistir(e)} />
@@ -109,12 +122,18 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
           </View>
         ) : esyalar === null ? (
           <ActivityIndicator color={cantaV20.ikincil} style={{ paddingTop: 24 }} />
-        ) : bos ? (
+        ) : turSecilmedi ? null : bos ? (
           <View style={s.bosKutu}>
-            <Text accessibilityRole="header" style={s.bosBaslik}>
-              {t('canta.doldur.bosBaslik')}
-            </Text>
-            <Text style={s.bosMetin}>{esyalar.length === 0 ? t('canta.doldur.bosListe') : hepsiCantada ? t('canta.doldur.bosHepsiCantada') : t('canta.doldur.bosTureUyanYok')}</Text>
+            {tureUyanYok ? (
+              <Text style={s.bosMetinTur}>{t('canta.doldur.bosTureUyanYok')}</Text>
+            ) : (
+              <>
+                <Text accessibilityRole="header" style={s.bosBaslik}>
+                  {t('canta.doldur.bosBaslik')}
+                </Text>
+                <Text style={s.bosMetin}>{esyalar.length === 0 ? t('canta.doldur.bosListe') : t('canta.doldur.bosHepsiCantada')}</Text>
+              </>
+            )}
             <Pressable accessibilityRole="link" onPress={onListemeGit} style={s.bosBaglanti}>
               <Text style={s.bosBaglantiMetin}>{t('canta.doldur.listemeGit')}</Text>
             </Pressable>
@@ -150,9 +169,9 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
         )}
       </ScrollView>
 
-      {bos ? (
+      {altBos ? (
         <AltAlan bant={bant} olcum={olcum}>
-          <TuruncuDugme metin={t('canta.doldur.cantayaGec')} onPress={() => onBosBasla(turSirali)} />
+          <TuruncuDugme metin={t('canta.doldur.cantayaGec')} onPress={() => onBosBasla(turSirali)} pasif={turSecilmedi} />
         </AltAlan>
       ) : (
         <AltAlan alt={26} bant={bant} olcum={olcum}>
@@ -175,6 +194,9 @@ const s = StyleSheet.create({
   gezi: { paddingTop: 10, fontFamily: yazi.kalin, fontSize: 13, color: cantaV20.ikincil },
   baslik: { fontFamily: yazi.ekstra, fontSize: 24, color: renk.metin },
   soru: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 8, fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },
+  // #817 KK8 3d: başlığın alt boşluğu 2, ipucu 13 `#5B6178` (yan 16, alt 8).
+  soruIpuculu: { paddingBottom: 2 },
+  ipucu: { paddingHorizontal: 16, paddingBottom: 8, fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
   haplar: { gap: 8, paddingHorizontal: 16 },
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi },
   satirMetin: { flex: 1 },
@@ -186,6 +208,8 @@ const s = StyleSheet.create({
   bosKutu: { marginTop: 24, marginHorizontal: 16, paddingTop: 20, paddingHorizontal: 16, paddingBottom: 8, borderRadius: 16, backgroundColor: cantaV20.hapZemin, alignItems: 'flex-start', gap: 6 },
   bosBaslik: { fontFamily: yazi.ekstra, fontSize: 17, color: renk.metin },
   bosMetin: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 19.6, color: cantaV20.ikincil },
+  // #817 KK8 3c: kutuda yalnız metin 15 (satır 1,4).
+  bosMetinTur: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 21, color: cantaV20.ikincil },
   bosBaglanti: { minHeight: 44, justifyContent: 'center' },
   bosBaglantiMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.ana },
   altIc: { alignItems: 'center', gap: 10 },

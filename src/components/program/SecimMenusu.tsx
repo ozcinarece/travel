@@ -6,7 +6,8 @@ import { t } from '@/i18n';
 import { minDokunma, renk, yazi } from '@/theme';
 
 /** `ayrac`: satırın üstünde ince çizgi (#554 KK4: ⋯ menüsünde "Günü sil"). `ipucu`: ekran okuyucu ipucu (#570: pasif satırın sebebi). */
-export type SecimSecenegi = { etiket: string; onPress: () => void; tehlike?: boolean; pasif?: boolean; ayrac?: boolean; ipucu?: string };
+/** `rozet` (#817 KK7, kanvas r40 `Canta_v21_Ver` 7): etiketin 8 px sağında Mandalina sayı rozeti; `rozet.etiket` ekran okuyucu etiketi. */
+export type SecimSecenegi = { etiket: string; onPress: () => void; tehlike?: boolean; pasif?: boolean; ayrac?: boolean; ipucu?: string; rozet?: { sayi: number; etiket: string } };
 
 /** `v7p` (#554, kanvas `Plan_v7p_Haller` 4a): Plan çekmecesi — perde %38, 22 köşe, tutamak, 18/800 başlık, 48 px satırlar. */
 /** `onKapandi`: Modal tamamen kapandıktan sonra (iOS `onDismiss`; diğerlerinde kapanır kapanmaz) — #570 KK8: kapanan Modal'ın
@@ -46,12 +47,18 @@ export function SecimMenusu({ acik, baslik, secenekler, onKapat, gorunus, onKapa
                 // #570 KK4: pasif satır "…, devre dışı" okunur.
                 accessibilityState={o.pasif ? { disabled: true } : undefined}
                 accessibilityHint={o.ipucu}
+                accessibilityLabel={o.rozet?.etiket}
                 onPress={() => {
                   onKapat();
                   o.onPress();
                 }}
-                style={({ pressed }) => [s.satir, v && s.satirV7p, o.ayrac && s.ayrac, pressed && { backgroundColor: renk.yuzey }, o.pasif && { opacity: 0.4 }]}>
+                style={({ pressed }) => [s.satir, v && s.satirV7p, o.ayrac && s.ayrac, o.rozet && s.satirRozetli, pressed && { backgroundColor: renk.yuzey }, o.pasif && { opacity: 0.4 }]}>
                 <Text style={[s.satirMetin, o.tehlike && { color: renk.uyari }]}>{o.etiket}</Text>
+                {o.rozet ? (
+                  <View style={s.rozet} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                    <Text style={s.rozetMetin}>{o.rozet.sayi}</Text>
+                  </View>
+                ) : null}
               </Pressable>
             ))}
             <Pressable accessibilityRole="button" onPress={onKapat} style={v ? [v7pCekmece.vazgec, { marginTop: 8 }] : s.vazgec}>
@@ -72,6 +79,10 @@ const s = StyleSheet.create({
   satirV7p: { minHeight: 48, paddingHorizontal: 0, borderRadius: 0 },
   ayrac: { borderTopWidth: 1, borderTopColor: '#E4E7EE', marginTop: 4 },
   satirMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
+  satirRozetli: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 8 },
+  // Kanvas: en az 22 × 22, köşe 11, yatay 6, Mandalina; rakam 12/800 Gece.
+  rozet: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' },
+  rozetMetin: { fontFamily: yazi.ekstra, fontSize: 12, color: renk.ana },
   vazgec: { marginTop: 6, height: 48, borderRadius: 999, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },
   vazgecMetin: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
 });
