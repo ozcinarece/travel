@@ -33,7 +33,10 @@ export type HaritaPini = {
    * numaralı daire (KK8, `opaklik` 0,9, önerilerin altında) · varsayılan: standart iğne.
    */
   tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun';
-  /** #758 KK4: hap pininin solundaki rozet — lacivert daire içinde numara (`etiket`), turuncu tik (listede) ya da ev (otel). */
+  /**
+   * #758 KK4: hap pininin solundaki rozet — lacivert daire içinde numara (`etiket`), turuncu tik (listede) ya da ev (otel).
+   * Yok: rozetsiz hap (KK11, seçili numarasız "Yakınında" sonucu).
+   */
   hapRozet?: 'numara' | 'tik' | 'ev';
   /** #758 KK4: hap pininin metni (en çok 18 karakter, fazlası "…"). Ad etiketi (`ad`) değil: çakışma hesabına girmez. */
   hapMetin?: string;
@@ -96,7 +99,8 @@ export type HaritaCizgisi = {
 };
 
 /** Kamerayı programla taşıma isteği; `sayac` her değişimde yeni animasyon (aynı konuma yeniden gidebilmek için). */
-export type HaritaOdagi = { konum: Konum; zoom: number; sayac: number };
+/** `yalnizKaydir`: #758 KK10 — kamera yalnız merkeze kayar, zoom değişmez (`zoom` yok sayılır). */
+export type HaritaOdagi = { konum: Konum; zoom: number; sayac: number; yalnizKaydir?: boolean };
 
 /**
  * #55 §A5: noktaları görünür alana sığdır (fitToCoordinates). `ust` / `alt`: kenar boşlukları (px) — üstte başlık +

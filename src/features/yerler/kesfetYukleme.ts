@@ -9,7 +9,7 @@ import { izBirak } from '@/lib/hataRaporu';
 import { konaklamaMi } from '@/lib/pinIkonu';
 
 import { GunlukSinir, kesfetYerleri, type HafifYer, type OneriCipi } from './api';
-import { yakinindaYaricapi } from './yerEkleV18';
+import { YAKININDA_YARICAP_M } from './yerEkleV18';
 import { birikimeEkle, birikimListesi, genisAlan, genisletilmeli, gorunumAlani, VARSAYILAN_SEHIR_YARICAPI_M, type Alan } from './sehirListesi';
 
 type Durum = 'yolda' | 'tamam';
@@ -19,8 +19,8 @@ const sehirIstekleri = new Map<string, Durum>();
 const sehirYaricaplari = new Map<string, number>();
 /**
  * #758 KK11: `yakininda` — yüzen kartın "Yakınında" çiplerinin sonuçları (il listesi olan şehirde şehir isteği yapılmadığı için
- * ayrı tutulur; harita bunları il listesinin yanında gösterir); `yakinindaArananlar` — oturumda aranmış
- * "yer|çip@merkez|yarıçap" anahtarları (`yakinindaIstegi`).
+ * ayrı tutulur; harita bunları il listesinin yanında gösterir); `yakinindaArananlar` — oturumda aranmış "yer|çip" anahtarları
+ * (`yakinindaIstegi`; zoom'dan bağımsız).
  */
 type Birikim = { yerler: Map<string, HafifYer>; surum: number; arananlar: Alan[]; yakininda: Map<string, HafifYer>; yakinindaArananlar: Set<string> };
 const birikimler = new Map<string, Birikim>();
@@ -115,24 +115,21 @@ export async function alandaAra(seyahatId: string, bolge: HaritaBolgesi, cip: On
 }
 
 /**
- * #758 KK11: "Yakınında" isteğinin alanı ve önbellek anahtarı — merkez yer (4 ondalığa yuvarlı, ~11 m), yarıçap görünümün yarı
- * köşegeninden kademeli ve en çok 3000 m (`yakinindaYaricapi`; "Tüm il" görünümünde 15 km'lik "yakınında" olmasın). Anahtar
- * isteğin kendisiyle aynı değerlerden kurulur: aynı yer + çip + (yuvarlı) alan oturumda bir kez.
+ * #758 KK11: "Yakınında" isteğinin alanı ve önbellek anahtarı — merkez yer (4 ondalığa yuvarlı, ~11 m), yarıçap sabit
+ * `YAKININDA_YARICAP_M` (1500 m; zoom'dan bağımsız). Önbellek anahtarı yalnız yer + çip: aynı yer + çip oturumda bir kez.
  */
-export function yakinindaIstegi(anahtar: string, bolge: HaritaBolgesi): { alan: Alan; onbellek: string } {
-  const merkez = { lat: Number(bolge.merkez.lat.toFixed(4)), lng: Number(bolge.merkez.lng.toFixed(4)) };
-  const yaricapM = yakinindaYaricapi(gorunumAlani(bolge).yaricapM);
-  return { alan: { merkez, yaricapM }, onbellek: `${anahtar}@${merkezAnahtari(merkez)}|${yaricapM}` };
+export function yakinindaIstegi(anahtar: string, yer: Konum): { alan: Alan; onbellek: string } {
+  const merkez = { lat: Number(yer.lat.toFixed(4)), lng: Number(yer.lng.toFixed(4)) };
+  return { alan: { merkez, yaricapM: YAKININDA_YARICAP_M }, onbellek: anahtar };
 }
 
 /**
- * #758 KK11: "Yakınında" — kartta açık yerin çevresinde "Bu alanda ara"nın isteği (merkez = yer, yarıçap `yakinindaIstegi`,
- * kategori = çip). Tek istek: az sonuçta genişletme yok. Aynı yer + çip + alan oturumda bir kez; istek düşerse anahtar
- * bırakılır (yeniden denenebilir).
+ * #758 KK11: "Yakınında" — kartta açık yerin çevresinde "Bu alanda ara"nın isteği (merkez = yer, yarıçap 1500 m, kategori = çip).
+ * Tek istek: az sonuçta genişletme yok. Aynı yer + çip oturumda bir kez; istek düşerse anahtar bırakılır (yeniden denenebilir).
  */
-export async function yakinindaAra(seyahatId: string, anahtar: string, bolge: HaritaBolgesi, cip: OneriCipi): Promise<AlanSonucu & { tekrar: boolean }> {
+export async function yakinindaAra(seyahatId: string, anahtar: string, yer: Konum, cip: OneriCipi): Promise<AlanSonucu & { tekrar: boolean }> {
   const b = birikimiAl(seyahatId);
-  const { alan, onbellek } = yakinindaIstegi(anahtar, bolge);
+  const { alan, onbellek } = yakinindaIstegi(anahtar, yer);
   if (b.yakinindaArananlar.has(onbellek)) return { istek: 0, genisletildi: false, alan, hata: false, tekrar: true };
   b.yakinindaArananlar.add(onbellek);
   try {
@@ -146,9 +143,9 @@ export async function yakinindaAra(seyahatId: string, anahtar: string, bolge: Ha
   }
 }
 
-/** #758 KK11: bu yer + çip bu alan için oturumda arandı mı (ya da istek yolda mı)? */
-export function yakinindaArandi(seyahatId: string, anahtar: string, bolge: HaritaBolgesi): boolean {
-  return birikimiAl(seyahatId).yakinindaArananlar.has(yakinindaIstegi(anahtar, bolge).onbellek);
+/** #758 KK11: bu yer + çip oturumda arandı mı (ya da istek yolda mı)? */
+export function yakinindaArandi(seyahatId: string, anahtar: string): boolean {
+  return birikimiAl(seyahatId).yakinindaArananlar.has(anahtar);
 }
 
 export type KesfetOnerileri = {
@@ -170,7 +167,8 @@ export type KesfetOnerileri = {
   yakinindaYerleri: HafifYer[];
   /** #758 KK11: "Yakınında" isteği yolda olan anahtar (yer + çip); yoksa null. */
   yakinindaYolda: string | null;
-  yakinindaAra: (anahtar: string, bolge: HaritaBolgesi, cip: OneriCipi) => void;
+  /** `yer`: kartta açık yerin konumu (aramanın merkezi). */
+  yakinindaAra: (anahtar: string, yer: Konum, cip: OneriCipi) => void;
   /**
    * #758 KK11: son "Yakınında" isteğinin hatası — ortak öneri hatasından (`hata` / `sinir`) ayrı: başarılı bir "Yakınında"
    * isteği şehir / "Bu alanda ara" hatasını (429 dahil) silmez. `sinir`: günlük Places sınırı. Hata yoksa null.
@@ -250,10 +248,10 @@ export function useKesfetOnerileri(seyahatId: string, merkez: Konum | null, cipl
   const [yakinindaYolda, setYakinindaYolda] = useState<string | null>(null);
   const [yakinindaHata, setYakinindaHata] = useState<{ sinir: boolean } | null>(null);
   const yakinindaIste = useCallback(
-    (anahtar: string, bolge: HaritaBolgesi, cip: OneriCipi) => {
-      if (yakinindaArandi(seyahatId, anahtar, bolge)) return;
+    (anahtar: string, yer: Konum, cip: OneriCipi) => {
+      if (yakinindaArandi(seyahatId, anahtar)) return;
       setYakinindaYolda(anahtar);
-      yakinindaAra(seyahatId, anahtar, bolge, cip)
+      yakinindaAra(seyahatId, anahtar, yer, cip)
         .then((s) => {
           if (!canli.current || s.tekrar) return;
           setYakinindaHata(s.hata ? { sinir: s.sinir === true } : null);

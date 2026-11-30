@@ -86,6 +86,11 @@ export function Harita({
   // Odak değişince kamera animasyonla gider; initialRegion yalnız ilk kurulumda okunur.
   useEffect(() => {
     if (!odak) return;
+    // #758 KK10: yalnız kaydırma — zoom'u olduğu gibi bırakan kamera (merkez dışındaki alanlar korunur).
+    if (odak.yalnizKaydir) {
+      ref.current?.animateCamera({ center: { latitude: odak.konum.lat, longitude: odak.konum.lng } }, { duration: 450 });
+      return;
+    }
     const d = zoomDelta(odak.zoom);
     ref.current?.animateToRegion({ latitude: odak.konum.lat, longitude: odak.konum.lng, latitudeDelta: d, longitudeDelta: d }, 450);
   }, [odak]);

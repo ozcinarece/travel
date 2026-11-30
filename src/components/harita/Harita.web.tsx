@@ -20,7 +20,8 @@ function OdakGit({ odak }: { odak?: HaritaOdagi }) {
   useEffect(() => {
     if (!odak || !harita) return;
     harita.panTo(odak.konum);
-    harita.setZoom(odak.zoom);
+    // #758 KK10: yalnız kaydırma — zoom değişmez.
+    if (!odak.yalnizKaydir) harita.setZoom(odak.zoom);
   }, [harita, odak]);
   return null;
 }

@@ -6,8 +6,8 @@ import { bolgeHesapla, zoomDelta } from '@/components/harita/geo';
 import { BOS_FILTRE, VARSAYILAN_FILTRE, type Filtre } from '../filtre';
 import { GunlukSinir, type HafifYer, type OneriCipi } from '../api';
 import { birikimiAl, kesfetBelleginiSifirla, kesfetSayaci, useKesfetOnerileri, yakinindaIstegi } from '../kesfetYukleme';
-import { YAKININDA_EN_BUYUK_M } from '../yerEkleV18';
-import { alanCipi, gorunumAlani, sehirCipleri } from '../sehirListesi';
+import { YAKININDA_YARICAP_M } from '../yerEkleV18';
+import { alanCipi, sehirCipleri } from '../sehirListesi';
 
 type Istek = { cip: OneriCipi; merkez: { lat: number; lng: number; yaricapM?: number }; sehir?: boolean };
 const mockKesfetYerleri = jest.fn<(s: Istek) => Promise<{ yerler: HafifYer[]; yaricapM: number }>>();
@@ -126,7 +126,7 @@ describe('#758 KK11 Yakınında', () => {
 
   it('il listesinde (merkez yok): yer + çip için tek istek (az sonuçta genişletme yok), oturumda bir kez; sonuçlar ayrı listede', async () => {
     const { result, unmount } = renderHook(() => useKesfetOnerileri('s1', null, ['turistik_muze']));
-    const yerinGorunumu = ekran(16, { lat: 39.78, lng: 30.5 });
+    const yerinGorunumu = { lat: 39.78, lng: 30.5 };
     act(() => result.current.yakinindaAra('p1|yemek', yerinGorunumu, 'yemek'));
     await waitFor(() => expect(result.current.yakinindaYerleri).toHaveLength(2));
     expect(mockKesfetYerleri).toHaveBeenCalledTimes(1);
@@ -151,7 +151,7 @@ describe('#758 KK11 Yakınında', () => {
   it('istek düşerse kendi hatası gösterilir (ortak öneri hatası değil) ve aynı çip yeniden denenebilir', async () => {
     mockKesfetYerleri.mockRejectedValueOnce(new Error('502'));
     const { result } = renderHook(() => useKesfetOnerileri('s1', null, ['turistik_muze']));
-    const g = ekran(16);
+    const g = eskisehir;
     act(() => result.current.yakinindaAra('p1|park', g, 'park'));
     await waitFor(() => expect(result.current.yakinindaHata).toEqual({ sinir: false }));
     expect(result.current.hata).toBe(false);
@@ -166,36 +166,32 @@ describe('#758 KK11 Yakınında', () => {
     const { result } = renderHook(() => useKesfetOnerileri('s1', eskisehir, ['turistik_muze']));
     await waitFor(() => expect(result.current.sinir).toBe(true));
     expect(result.current.hata).toBe(true);
-    act(() => result.current.yakinindaAra('p1|yemek', ekran(16), 'yemek'));
+    act(() => result.current.yakinindaAra('p1|yemek', eskisehir, 'yemek'));
     await waitFor(() => expect(result.current.yakinindaYerleri).toHaveLength(2));
     expect(result.current.hata).toBe(true);
     expect(result.current.sinir).toBe(true);
     expect(result.current.yakinindaHata).toBeNull();
   });
 
-  it('yarıçap üst sınırı 3000 m ("Tüm il" görünümünde de); önbellek anahtarı yuvarlı merkez + sınırlı yarıçapla', async () => {
+  it('yarıçap sabit 1500 m; önbellek anahtarı yalnız yer + çip (zoom ve görünümden bağımsız)', async () => {
     const { result } = renderHook(() => useKesfetOnerileri('s1', null, ['turistik_muze']));
-    // "Tüm il" görünümü: yarı köşegen ~15 km'yi aşar.
-    const il = ekran(9);
-    expect(gorunumAlani(il).yaricapM).toBeGreaterThan(10_000);
-    act(() => result.current.yakinindaAra('p1|yemek', il, 'yemek'));
+    act(() => result.current.yakinindaAra('p1|yemek', eskisehir, 'yemek'));
     await waitFor(() => expect(mockKesfetYerleri).toHaveBeenCalledTimes(1));
-    expect(mockKesfetYerleri.mock.calls[0][0].merkez.yaricapM).toBe(YAKININDA_EN_BUYUK_M);
-    expect(YAKININDA_EN_BUYUK_M).toBe(3000);
-    // Anahtar istekle aynı değerlerden: merkez 4 ondalığa yuvarlı, yarıçap sınırlı.
-    expect(yakinindaIstegi('p1|yemek', il)).toEqual({
-      alan: { merkez: { lat: 39.7767, lng: 30.5206 }, yaricapM: 3000 },
-      onbellek: 'p1|yemek@39.7767,30.5206|3000',
+    expect(YAKININDA_YARICAP_M).toBe(1500);
+    expect(mockKesfetYerleri.mock.calls[0][0].merkez.yaricapM).toBe(1500);
+    // Anahtar yer + çip; alan merkezi 4 ondalığa yuvarlı yer, yarıçap sabit.
+    expect(yakinindaIstegi('p1|yemek', { lat: 39.77670001, lng: 30.52060004 })).toEqual({
+      alan: { merkez: { lat: 39.7767, lng: 30.5206 }, yaricapM: 1500 },
+      onbellek: 'p1|yemek',
     });
     await waitFor(() => expect(result.current.yakinindaYolda).toBeNull());
-    // Başka geniş görünüm (zoom 8), aynı yer: yarıçap yine 3000 → aynı anahtar, istek yok. ~1 m oynayan merkez de aynı.
-    act(() => result.current.yakinindaAra('p1|yemek', ekran(8, { lat: 39.77670001, lng: 30.52060004 }), 'yemek'));
+    // Kullanıcı yakınlaşıp uzaklaştıktan sonra aynı yer + çip: istek yok (önceden zoom'a göre 6 farklı yarıçap = 6 istek olabiliyordu).
+    for (let i = 0; i < 6; i++) act(() => result.current.yakinindaAra('p1|yemek', eskisehir, 'yemek'));
     await act(async () => undefined);
     expect(mockKesfetYerleri).toHaveBeenCalledTimes(1);
-    // Yakın görünüm (zoom 16): küçük yarıçap → ayrı alan, yeni istek; yarıçap 500 m kademeli.
-    act(() => result.current.yakinindaAra('p1|yemek', ekran(16), 'yemek'));
+    // Başka yer, aynı çip: yeni istek; yine 1500 m.
+    act(() => result.current.yakinindaAra('p2|yemek', { lat: 39.8, lng: 30.6 }, 'yemek'));
     await waitFor(() => expect(mockKesfetYerleri).toHaveBeenCalledTimes(2));
-    expect(mockKesfetYerleri.mock.calls[1][0].merkez.yaricapM! % 500).toBe(0);
-    expect(mockKesfetYerleri.mock.calls[1][0].merkez.yaricapM).toBeLessThan(3000);
+    expect(mockKesfetYerleri.mock.calls[1][0].merkez.yaricapM).toBe(1500);
   });
 });

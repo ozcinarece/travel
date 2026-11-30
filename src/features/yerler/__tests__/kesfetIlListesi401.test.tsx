@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { FlatList } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
 
+import { YUZEN_KART_ALT, YUZEN_KART_YUKSEKLIK } from '@/components/kesfet/YuzenKart';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
 import { hafifOnbellek, type HafifYer } from '@/features/yerler/api';
@@ -556,14 +557,34 @@ describe('#758 Parça 2 Yer ekle v18: gün pinleri, arkadaş, yüzen kart, Yakı
     mockYakinindaYerleri = [{ ...ONERI, place_id: 'ChIJ-yakin-1', ad: 'Köşe Kahvecisi', primary_type: 'cafe' }];
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    expect(await screen.findByTestId('pin-o:ChIJ-yakin-1')).toBeTruthy();
+    // Ürün (PR #769): il listesi açıkken "Yakınında" sonucu eski beyaz daire / iğne değil, numarasız v18 pini — 14 pt nokta.
+    const yakinPin = await screen.findByTestId('pin-o:ChIJ-yakin-1');
+    expect(within(yakinPin).getByText('nokta:::')).toBeTruthy();
     fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
     const kart = await screen.findByTestId('yuzen-kart');
     fireEvent.press(within(kart).getByText('Kahve'));
     expect(mockYakinindaAra).toHaveBeenCalledTimes(1);
-    const [anahtar, bolge, cip] = mockYakinindaAra.mock.calls[0] as [string, { merkez: { lat: number; lng: number } }, string];
+    const [anahtar, yer, cip] = mockYakinindaAra.mock.calls[0] as [string, { lat: number; lng: number }, string];
     expect(anahtar).toBe('ChIJ-il-3|kafe');
     expect(cip).toBe('kafe');
-    expect(bolge.merkez).toEqual({ lat: 39.773, lng: 30.52 });
+    expect(yer).toEqual({ lat: 39.773, lng: 30.52 });
+    // Seçilince numara rozetsiz isimli hap (seçili hap lacivert); numaralı il pinleri numaralı kalır.
+    fireEvent.press(screen.getByTestId('pin-o:ChIJ-yakin-1'));
+    await waitFor(() => expect(within(screen.getByTestId('pin-o:ChIJ-yakin-1')).getByText('hap:::Köşe Kahvecisi')).toBeTruthy());
+    expect(within(screen.getByTestId('pin-o:ChIJ-il-1')).getByText(/^hap:numara:1:/)).toBeTruthy();
+  });
+
+  it('KK10: kart açıkken Geri al bandı kartın 8 pt üstünde (Yakınında çiplerini örtmez)', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    (mockTablolar.places as unknown[]).push({ id: 'm2', trip_id: 't1', place_id: 'ChIJ-il-2', primary_type: 'park', lat: 39.772, lng: 30.52, default_minutes: 60, added_by: 'ben', created_at: '2026-10-02T00:00:00Z' });
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(await screen.findByTestId('pin-m:ChIJ-il-2'));
+    const kart = await screen.findByTestId('yuzen-kart');
+    // Karttaki ✓ listeden çıkarır → "Geri al" bandı (5 sn); kart açık kalır.
+    fireEvent.press(within(kart).getByText('Eklendi'));
+    const bant = await screen.findByTestId('geri-al-bandi');
+    expect(screen.getByTestId('yuzen-kart')).toBeTruthy();
+    expect(StyleSheet.flatten(bant.props.style).bottom).toBe(YUZEN_KART_ALT + YUZEN_KART_YUKSEKLIK + 8);
   });
 });

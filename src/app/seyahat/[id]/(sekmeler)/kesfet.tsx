@@ -33,7 +33,7 @@ import { EkCip, HizliCipler } from '@/components/kesfet/HizliCipler';
 import { IlCekmeceGovdesi, IlCekmeceSeridi } from '@/components/kesfet/IlCekmecesi';
 import type { SayfaHali } from '@/components/harita/AltSayfa';
 import { doluKategoriler, ilHaritaYerleri, ilSlugu, ilYeriMekani, kategoriAdi, mekanHafifi, sekmeyeGore, useIlFotolari, useIlYerleri, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
-import { bolgeHaplari, ekleyenBilgisi, gorunurGunPinleri, gunDurakPinleri, oneriPinPlani, uzaklikMetni, YAKININDA_CIPLERI, yakinindaAnahtari, yakinindaBolgesi, type BolgeHapi, type Ekleyen } from '@/features/yerler/yerEkleV18';
+import { bolgeHaplari, ekleyenBilgisi, gorunurGunPinleri, gunDurakPinleri, kartaGoreKaydirma, oneriPinPlani, uzaklikMetni, YAKININDA_CIPLERI, yakinindaAnahtari, type BolgeHapi, type PlanYeri, type Ekleyen } from '@/features/yerler/yerEkleV18';
 import { YUZEN_KART_ALT, YUZEN_KART_YUKSEKLIK, YuzenKart, type YakinindaCipi } from '@/components/kesfet/YuzenKart';
 import { useOturum } from '@/lib/oturum';
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
@@ -83,6 +83,8 @@ const BOS_GUNLER: Gun[] = [];
 const BOS_DURAKLAR: Durak[] = [];
 const BOS_MEKANLAR: Mekan[] = [];
 const BOS_YERLER: HafifYer[] = [];
+/** #758 KK10 (Ürün, PR #769): yüzen kart açıkken Geri al bandı kartın 8 pt üstünde (Yakınında çiplerini örtmesin). */
+const KART_USTU_BANT_ALT = YUZEN_KART_ALT + YUZEN_KART_YUKSEKLIK + 8;
 
 function Kesfet({
   seyahat,
@@ -352,7 +354,7 @@ function Kesfet({
   // çıkarma istek kümesini değiştirmesin diye tüm liste (#387).
   const havuzAdlari = useHafifYerler(tumHavuz.map((m) => m.place_id), { puan: true });
   const uyeAdi = (uid: string | null) => uyeler.data?.find((u) => u.user_id === uid)?.display_name ?? '';
-  // #758 KK11: il listesinde "Yakınında" sonuçları da haritada (il listesinin seçili sekmesinde olmayanlar, normal pin kurallarıyla).
+  // #758 KK11: il listesinde "Yakınında" sonuçları da haritada (il listesinin seçili sekmesinde olmayanlar; numarasız v18 pini, `v18Plani`).
   const yakinindaYerleri = yakin.yakinindaYerleri ?? BOS_YERLER;
   const oneriListesi: HafifYer[] = useMemo(() => {
     if (!ilHaritasi) return yakin.yerler;
@@ -433,17 +435,20 @@ function Kesfet({
   }, [gecenler, seciliOneri, listedeSayilan, aramaSonucu, bolge]);
   // #758 KK4–KK5: il listesinde öneriler numaralı isimli hap / nokta / küme (`oneriPinPlani`); arama sonucu ve "Yakındaki diğer
   // yerler"den açılan Google yeri bugünkü pinle kalır. Seçili yer hiç kümelenmez.
+  // KK11 (Ürün, PR #769): "Yakınında" sonuçları da plana girer, numarasız (nokta; seçiliyken lacivert hap; kümelenir).
   const seciliPlaceId = secim?.place_id ?? null;
+  const yakinindaIdleri = useMemo(() => new Set(yakinindaYerleri.map((y) => y.place_id)), [yakinindaYerleri]);
   const v18Plani = useMemo(() => {
     if (!ilListesi) return null;
-    const yerler = oneriAdaylari.flatMap((y) => {
+    const yerler: PlanYeri[] = oneriAdaylari.flatMap((y) => {
       const sira = ilSiralari.get(y.place_id);
-      return sira ? [{ place_id: y.place_id, ad: sira.ad, lat: y.lat, lng: y.lng, no: sira.no }] : [];
+      if (sira) return [{ place_id: y.place_id, ad: sira.ad, lat: y.lat, lng: y.lng, no: sira.no }];
+      return yakinindaIdleri.has(y.place_id) ? [{ place_id: y.place_id, ad: y.ad, lat: y.lat, lng: y.lng }] : [];
     });
     return oneriPinPlani(yerler, seciliPlaceId, bolge, { genislik: ekran.width, yukseklik: ekran.height });
-  }, [ilListesi, oneriAdaylari, ilSiralari, seciliPlaceId, bolge, ekran.width, ekran.height]);
+  }, [ilListesi, oneriAdaylari, ilSiralari, yakinindaIdleri, seciliPlaceId, bolge, ekran.width, ekran.height]);
   const oneriPinleri = useMemo((): HaritaPini[] => {
-    const eski = v18Plani ? oneriAdaylari.filter((y) => !ilSiralari.has(y.place_id)) : oneriAdaylari;
+    const eski = v18Plani ? oneriAdaylari.filter((y) => !ilSiralari.has(y.place_id) && !yakinindaIdleri.has(y.place_id)) : oneriAdaylari;
     return [...(v18Plani?.pinler ?? []), ...eski.map((y) => ({
       id: `o:${y.place_id}`,
       konum: { lat: y.lat, lng: y.lng },
@@ -455,7 +460,7 @@ function Kesfet({
       tur: 'oneri' as const,
       oneCikan: oneCikan.has(y.place_id),
     }))];
-  }, [v18Plani, oneriAdaylari, ilSiralari, oneCikan]);
+  }, [v18Plani, oneriAdaylari, ilSiralari, yakinindaIdleri, oneCikan]);
   // #75: seçim pin listesinden ayrı (Harita `seciliId`): seçim değişince liste ve çakışma hesabı yeniden kurulmaz.
   const seciliId = secim ? (havuzIdleri.has(secim.place_id) ? `m:${secim.place_id}` : `o:${secim.place_id}`) : null;
   // #75: dokunuş → kart (#80: panel) süresi — panel `secim` ile aynı render'da; commit sonrası ölçülür.
@@ -780,7 +785,7 @@ function Kesfet({
     geriAlinabilir.cikar(m, havuzAdlari.data?.[m.place_id]?.ad ?? seciliHafif?.ad ?? '');
   };
 
-  // #29: pine dokunmak seçimdir (ekleme karttan). #32: harita kaymaz.
+  // #29: pine dokunmak seçimdir (ekleme karttan). #32: harita yakınlaşmaz (#758 KK10: yalnız kart pini örterse kayar).
   const pinBas = (pinId: string) => {
     // #758 KK5: kümeye dokununca harita kümedeki yerlere yakınlaşır.
     if (pinId.startsWith('kume:')) {
@@ -806,6 +811,10 @@ function Kesfet({
     if (ilListesi) {
       setKartYeri(placeId);
       setKaydirIstegi((o) => ({ placeId, sayac: (o?.sayac ?? 0) + 1 }));
+      // KK10 (Ürün, PR #769): zoom yok (#32); pin kartın altına düşüyorsa harita yalnız kayar, pin kartın üstünde kalır.
+      const pin = pinler.find((p) => p.id === pinId);
+      const yeni = pin ? kartaGoreKaydirma(pin.konum, bolge, ekran.height, YUZEN_KART_YUKSEKLIK + YUZEN_KART_ALT) : null;
+      if (yeni) setOdak((o) => ({ konum: yeni, zoom: bolge?.zoom ?? o?.zoom ?? 15, sayac: (o?.sayac ?? 0) + 1, yalnizKaydir: true }));
     }
   };
   // #80 KK3: Yol tarifi — Google Maps derin linki (yürüyüş).
@@ -999,7 +1008,7 @@ function Kesfet({
             id: c.id,
             metin: t(`kesfet.v18.yakinindaCip.${c.id}`),
             mesgul: yakin.yakinindaYolda === anahtar,
-            onPress: () => yakin.yakinindaAra?.(anahtar, yakinindaBolgesi(kartKonumu, bolge), c.cip),
+            onPress: () => yakin.yakinindaAra?.(anahtar, { lat: kartKonumu.lat, lng: kartKonumu.lng }, c.cip),
           };
         })
       : [];
@@ -1356,10 +1365,10 @@ function Kesfet({
             </View>
           ) : null}
           {geriAlinabilir.bekleyen ? (
-            <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={16} />
+            <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={kartAcik ? KART_USTU_BANT_ALT : 16} />
           ) : eklendiBildirimi ? (
-            // #579 inceleme 7 (kanvas `Dalga1_BuguneEkle`): sekme çubuğunun 12 pt üstünde.
-            <GeriAlBandi metin={eklendiBildirimi.metin} kesilen={eklendiBildirimi.ad} olay={eklendiBildirimi.sayac} onGeriAl={eklemeyiGeriAl} alt={12} yazili />
+            // #579 inceleme 7 (kanvas `Dalga1_BuguneEkle`): sekme çubuğunun 12 pt üstünde; KK10: kart açıkken kartın 8 pt üstünde.
+            <GeriAlBandi metin={eklendiBildirimi.metin} kesilen={eklendiBildirimi.ad} olay={eklendiBildirimi.sayac} onGeriAl={eklemeyiGeriAl} alt={kartAcik ? KART_USTU_BANT_ALT : 12} yazili />
           ) : null}
           <GuneEkleSayfasi
             acik={gunSecimiAcik}

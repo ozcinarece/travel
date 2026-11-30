@@ -2,7 +2,7 @@
 // kuralları — bölge hapları (KK3), isimli pin / nokta / küme planı (KK4–KK5) ve satırdaki kuş uçuşu uzaklık (KK6). Hepsi
 // eldeki il listesinden ve kendi konum verimizden; Google / Routes isteği yok.
 // #758 Parça 2: gün pinleri (KK8), arkadaş rozeti (KK9), "Yakınında" çipleri (KK11) ve pinlerin ekran okuyucu metni (KK13).
-import { bolgeHesapla, kisaAd, mesafeM, zoomDelta } from '@/components/harita/geo';
+import { kisaAd, mesafeM } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import type { OneriCipi } from '@/features/yerler/api';
 import { ilkAd } from '@/features/paylasim/baslik';
@@ -94,7 +94,14 @@ export const KUME_ESIGI_PT = 40;
  */
 export const KUME_KAPALI_ZOOM = 18;
 
-export type PlanYeri = { place_id: string; ad: string; lat: number; lng: number; /** Listedeki sıra numarası (1'den). */ no: number };
+export type PlanYeri = {
+  place_id: string;
+  ad: string;
+  lat: number;
+  lng: number;
+  /** Listedeki sıra numarası (1'den). Yok: il listesinde olmayan yer (KK11 "Yakınında" sonucu) — numarasız. */
+  no?: number;
+};
 
 export type PinPlani = {
   pinler: HaritaPini[];
@@ -108,12 +115,17 @@ export type PinPlani = {
  * pin o kümeye katılır. İki ve daha çok pinli küme sayılı lacivert balon (kümenin ortası); tek kalanlardan görünür alandaki
  * ilk 8'i (sıra numarasına göre) numaralı isimli hap, diğerleri 14 pt lacivert nokta. Bölge yoksa (harita henüz bildirmedi)
  * kümeleme yok, ilk 8 hap. Zoom ≥ 18'de de kümeleme yok (`KUME_KAPALI_ZOOM`).
+ * KK11 (Ürün, PR #769): numarasız yerler ("Yakınında" sonuçları) numaralılardan sonra dolaşılır ve aynı kümeleme kuralına girer;
+ * tek kalınca hep 14 pt nokta (ilk 8 isimli hapa sayılmaz), seçiliyken numara rozetsiz lacivert hap.
  */
 export function oneriPinPlani(yerler: readonly PlanYeri[], seciliPlaceId: string | null, bolge: HaritaBolgesi | null, ekran: { genislik: number; yukseklik: number }): PinPlani {
-  const sirali = [...yerler].sort((a, b) => a.no - b.no);
+  const sirali = [...yerler].sort((a, b) => (a.no ?? Infinity) - (b.no ?? Infinity));
   const kumeler = new Map<string, Konum[]>();
   const pinler: HaritaPini[] = [];
-  const hap = (y: PlanYeri): HaritaPini => ({ id: `o:${y.place_id}`, konum: konumu(y), renk: renk.ana, tur: 'hap', hapRozet: 'numara', etiket: String(y.no), hapMetin: y.ad });
+  const hap = (y: PlanYeri): HaritaPini =>
+    y.no === undefined
+      ? { id: `o:${y.place_id}`, konum: konumu(y), renk: renk.ana, tur: 'hap', hapMetin: y.ad }
+      : { id: `o:${y.place_id}`, konum: konumu(y), renk: renk.ana, tur: 'hap', hapRozet: 'numara', etiket: String(y.no), hapMetin: y.ad };
   const nokta = (y: PlanYeri): HaritaPini => ({ id: `o:${y.place_id}`, konum: konumu(y), renk: renk.ana, tur: 'nokta' });
   const gecerli = !!bolge && bolge.latDelta > 0 && bolge.lngDelta > 0;
   const pxLat = gecerli ? ekran.yukseklik / bolge!.latDelta : 0;
@@ -146,7 +158,7 @@ export function oneriPinPlani(yerler: readonly PlanYeri[], seciliPlaceId: string
       continue;
     }
     const y = g.uyeler[0];
-    if (isimli < ISIMLI_PIN_SAYISI && icinde(y)) {
+    if (y.no !== undefined && isimli < ISIMLI_PIN_SAYISI && icinde(y)) {
       isimli += 1;
       pinler.push(hap(y));
     } else pinler.push(nokta(y));
@@ -229,6 +241,26 @@ export function ekleyenBilgisi(addedBy: string | null | undefined, benId: string
   return { harf: ad.charAt(0).toLocaleUpperCase('tr'), metin: t('kesfet.v18.ekledi', { ad }) };
 }
 
+// ---------------------------------------------------------------- KK10 seçili pin kartın altında kalmasın
+
+/** KK10: pinin kartın üst kenarına en az bu kadar (pt) uzak olması gerekir (nokta 7 pt aşağı taşar). */
+export const KART_PIN_PAYI_PT = 8;
+
+/**
+ * KK10 (Ürün, PR #769): pine dokununca kamera kural #32 gereği yakınlaşmaz. Pin yüzen kartın alanına (ekranın altından
+ * `kartPt` kadar + `KART_PIN_PAYI_PT`) düşüyorsa harita yalnız kaydırılır (zoom aynı): yeni merkez, pini kartın üstündeki
+ * alanın ortasına getirir (`kartaOdakla` gibi; boylam aynı kalır, yalnız dikey kayma). Pin kartın üstündeki görünür alandaysa
+ * ya da bölge henüz bilinmiyorsa null (kamera kalır).
+ */
+export function kartaGoreKaydirma(pin: Konum, bolge: HaritaBolgesi | null, ekranYukseklik: number, kartPt: number): Konum | null {
+  if (!bolge || !(bolge.latDelta > 0) || !(ekranYukseklik > 0)) return null;
+  const ust = bolge.merkez.lat + bolge.latDelta / 2;
+  const y = ((ust - pin.lat) / bolge.latDelta) * ekranYukseklik;
+  if (y + KART_PIN_PAYI_PT <= ekranYukseklik - kartPt) return null;
+  const derecePx = bolge.latDelta / ekranYukseklik;
+  return { lat: pin.lat - (kartPt / 2) * derecePx, lng: bolge.merkez.lng };
+}
+
 // ---------------------------------------------------------------- KK11 Yakınında
 
 /** KK11 (kanvas `YerEkle_v18_Secili`): yüzen kartın altındaki çipler ve "Bu alanda ara" isteğinin kategorisi. */
@@ -244,34 +276,10 @@ export function yakinindaAnahtari(placeId: string, cip: OneriCipi): string {
 }
 
 /**
- * KK11: "Yakınında" aramasının yarıçap üst sınırı — "Tüm il" görünümünde yarı köşegen (15 km'ye kadar) "yakınında" değil.
+ * KK11 (Ürün, PR #769): "Yakınında" aramasının sabit yarıçapı. Zoom'dan bağımsız: aynı yer + çip oturumda tek Google isteği
+ * (önbellek anahtarı yalnız yer + çip, `yakinindaAnahtari`).
  */
-export const YAKININDA_EN_BUYUK_M = 3000;
-/** KK11: yarıçap kademesi — önbellek anahtarı küçük zoom oynamalarında değişmesin (yukarı yuvarlanır, üst sınırda kesilir). */
-export const YAKININDA_KADEME_M = 500;
-
-/** KK11: "Yakınında" isteğinin yarıçapı (görünümün yarı köşegeninden): kademeye yukarı yuvarlanır, en çok 3000 m. */
-export function yakinindaYaricapi(gorunumYaricapiM: number): number {
-  const r = Math.max(YAKININDA_KADEME_M, Math.ceil(gorunumYaricapiM / YAKININDA_KADEME_M) * YAKININDA_KADEME_M);
-  return Math.min(YAKININDA_EN_BUYUK_M, r);
-}
-
-/**
- * KK11: arama görünümü kartta açık yeri ortalar (o anki görünümün ölçeğiyle; harita henüz bildirmediyse zoom 15). Görünümün
- * yarı köşegeni `YAKININDA_EN_BUYUK_M`'yi aşarsa görünüm o yarıçapa küçültülür (deltalar ve `yaricapM` tutarlı).
- */
-export function yakinindaBolgesi(yer: Konum, bolge: HaritaBolgesi | null): HaritaBolgesi {
-  const merkez = { lat: yer.lat, lng: yer.lng };
-  if (bolge) {
-    // Yarı köşegen (`gorunumAlani` ile aynı ölçü: isteğin yarıçapı bundan çıkar).
-    const r = mesafeM(merkez, { lat: merkez.lat + bolge.latDelta / 2, lng: merkez.lng + bolge.lngDelta / 2 });
-    if (r <= YAKININDA_EN_BUYUK_M) return { ...bolge, merkez };
-    const k = YAKININDA_EN_BUYUK_M / r;
-    return bolgeHesapla(merkez, bolge.latDelta * k, bolge.lngDelta * k, bolge.zoom - Math.log2(k));
-  }
-  const d = zoomDelta(15);
-  return { merkez, yaricapM: Math.round(mesafeM(merkez, { lat: merkez.lat + d / 2, lng: merkez.lng })), latDelta: d, lngDelta: d, zoom: 15 };
-}
+export const YAKININDA_YARICAP_M = 1500;
 
 // ---------------------------------------------------------------- KK13 ekran okuyucu
 
@@ -285,6 +293,8 @@ export function pinErisimEtiketi(p: HaritaPini): string | null {
   if (p.tur !== 'hap') return null;
   if (p.hapRozet === 'ev') return t('kesfet.v18.otel');
   const ad = p.hapMetin ?? '';
+  // KK11: numarasız (seçili "Yakınında" sonucu) hap yalnız ad.
+  if (!p.hapRozet) return ad || null;
   if (p.hapRozet === 'tik') return [t('kesfet.v18.listedeEtiket', { ad }), p.arkadas?.metin].filter(Boolean).join(', ');
   return t('kesfet.v18.numaraEtiket', { n: p.etiket ?? '', ad });
 }

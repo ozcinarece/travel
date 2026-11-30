@@ -2,30 +2,30 @@
 // (KK4–KK5), pin hapı adı kısaltması ve satırdaki kuş uçuşu uzaklık (KK6).
 import { describe, expect, it } from '@jest/globals';
 
-import { bolgeHesapla, GUN_PIN_CAP, isaretciImzasi, kaydirmaMi, kisaAd, mesafeM, pinZ, v18Capasi, zoomDelta } from '@/components/harita/geo';
+import { bolgeHesapla, GUN_PIN_CAP, isaretciImzasi, kaydirmaMi, kisaAd, mesafeM, pinZ, v18Capasi } from '@/components/harita/geo';
 import type { HaritaBolgesi } from '@/components/harita/tipler';
 import {
   BOLGE_ESIGI_M,
   GUN_PIN_OPAKLIK,
+  KART_PIN_PAYI_PT,
   KUME_KAPALI_ZOOM,
   YAKININDA_CIPLERI,
-  YAKININDA_EN_BUYUK_M,
+  YAKININDA_YARICAP_M,
   bolgeHaplari,
   ekleyenBilgisi,
   gorunurGunPinleri,
   gunDurakPinleri,
+  kartaGoreKaydirma,
   kisaYerAdi,
   oneriPinPlani,
   pinErisimEtiketi,
   uzaklikMetni,
   yakinindaAnahtari,
-  yakinindaBolgesi,
-  yakinindaYaricapi,
   type BolgeYeri,
   type PlanYeri,
 } from '@/features/yerler/yerEkleV18';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
-import { gunRengi } from '@/theme';
+import { gunRengi, renk } from '@/theme';
 
 // Bolu benzeri: otel şehir merkezinde; Gölcük (~10 km güney), Abant (~28 km batı), Yedigöller (~24 km kuzey) çevresi.
 const OTEL = { lat: 40.7356, lng: 31.6061 };
@@ -144,6 +144,27 @@ describe('#758 KK4–KK5 öneri pin planı', () => {
     expect(pinler.find((x) => x.id === 'o:p10')?.tur).toBe('nokta');
   });
 
+  it('KK11: numarasız yer ("Yakınında" sonucu) tek kalınca nokta (hap hakkı almaz); seçiliyken rozetsiz lacivert hap; kümelenir', () => {
+    const yakin = (id: string, lat: number, lng: number): PlanYeri => ({ place_id: id, ad: `Yakın ${id}`, lat, lng });
+    const yerler = [yakin('y1', 40.69, 31.6), p(1, 40.7, 31.6), yakin('y2', 40.7004, 31.6), yakin('y3', 40.71, 31.61)];
+    const { pinler, kumeler } = oneriPinPlani(yerler, null, BOLGE, EKRAN);
+    // Numarasız tek yer: 14 pt lacivert nokta (görünür alanda ve hap hakkı varken bile).
+    expect(pinler.find((x) => x.id === 'o:y1')).toMatchObject({ tur: 'nokta', renk: renk.ana });
+    expect(pinler.find((x) => x.id === 'o:y3')).toMatchObject({ tur: 'nokta' });
+    expect(pinler.find((x) => x.id === 'o:y1')?.etiket).toBeUndefined();
+    // Numaralı yerin 40 pt yakınındaki numarasız yer onun kümesine girer (numaralılardan sonra dolaşılır).
+    expect(pinler.find((x) => x.tur === 'kume')).toMatchObject({ id: 'kume:p1', etiket: '2' });
+    expect(kumeler.get('kume:p1')).toHaveLength(2);
+    // Seçiliyken: kümeye girmez, numara rozetsiz hap (Harita seçili hapı lacivert çizer).
+    const secili = oneriPinPlani(yerler, 'y2', BOLGE, EKRAN).pinler;
+    const hap = secili.find((x) => x.id === 'o:y2');
+    expect(hap).toMatchObject({ tur: 'hap', renk: renk.ana, hapMetin: 'Yakın y2' });
+    expect(hap?.hapRozet).toBeUndefined();
+    expect(hap?.etiket).toBeUndefined();
+    expect(secili.find((x) => x.id === 'o:p1')).toMatchObject({ tur: 'hap', hapRozet: 'numara', etiket: '1' });
+    expect(pinErisimEtiketi(hap!)).toBe('Yakın y2');
+  });
+
   it('hap adı en çok 18 karakter, fazlası "…"', () => {
     expect(kisaAd('Gölcük Doğa Kafe')).toBe('Gölcük Doğa Kafe');
     expect(kisaAd('Gölcük Tabiat Parkı Doğa Alanı')).toBe('Gölcük Tabiat Par…');
@@ -255,6 +276,34 @@ describe('#758 KK9 arkadaş rozeti', () => {
   });
 });
 
+describe('#758 KK10 seçili pin kartın altında kalmaz (yalnız kaydırma)', () => {
+  // Ekran 800 pt, kart alanı alttan 155 pt: kartın üst kenarı y = 645. Bölge: üst kenar 40.74, 0,08° = 800 pt (1 pt = 0,0001°).
+  const b: HaritaBolgesi = { merkez: { lat: 40.7, lng: 31.6 }, latDelta: 0.08, lngDelta: 0.04, yaricapM: 2000, zoom: 12 };
+  const H = 800;
+  const KART = 155;
+  const latY = (yPt: number) => 40.74 - yPt * 0.0001;
+  it('kartın üstündeki görünür alandaki pin: kamera kalır', () => {
+    expect(kartaGoreKaydirma({ lat: latY(100), lng: 31.6 }, b, H, KART)).toBeNull();
+    expect(kartaGoreKaydirma({ lat: latY(645 - KART_PIN_PAYI_PT), lng: 31.61 }, b, H, KART)).toBeNull();
+  });
+  it('kart alanına düşen pin: yalnız dikey kayma, pin kartın üstündeki alanın ortasına; boylam aynı', () => {
+    const pin = { lat: latY(700), lng: 31.61 };
+    const yeni = kartaGoreKaydirma(pin, b, H, KART);
+    expect(yeni).not.toBeNull();
+    expect(yeni!.lng).toBe(b.merkez.lng);
+    // Yeni bölgede (aynı deltalar, zoom aynı) pinin ekran y'si = (H − kart) / 2 → kartın üst kenarının üstünde.
+    const yeniY = ((yeni!.lat + b.latDelta / 2 - pin.lat) / b.latDelta) * H;
+    expect(yeniY).toBeCloseTo((H - KART) / 2, 6);
+    expect(yeniY + KART_PIN_PAYI_PT).toBeLessThan(H - KART);
+    // Kart kenarına pay kadar yakın pin de kaydırılır.
+    expect(kartaGoreKaydirma({ lat: latY(645 - KART_PIN_PAYI_PT + 1), lng: 31.6 }, b, H, KART)).not.toBeNull();
+  });
+  it('bölge bilinmiyorsa kamera kalır', () => {
+    expect(kartaGoreKaydirma({ lat: 40.7, lng: 31.6 }, null, H, KART)).toBeNull();
+    expect(kartaGoreKaydirma({ lat: 40.7, lng: 31.6 }, { ...b, latDelta: 0 }, H, KART)).toBeNull();
+  });
+});
+
 describe('#758 KK11 Yakınında', () => {
   it('üç çip: Yemek → yemek, Kahve → kafe, Doğa → park; anahtar yer + çip', () => {
     expect(YAKININDA_CIPLERI.map((c) => [c.id, c.cip])).toEqual([
@@ -264,26 +313,8 @@ describe('#758 KK11 Yakınında', () => {
     ]);
     expect(yakinindaAnahtari('p1', 'kafe')).toBe('p1|kafe');
   });
-  it('yarıçap: 500 m kademesine yukarı yuvarlanır, en az 500, en çok 3000', () => {
-    expect(yakinindaYaricapi(120)).toBe(500);
-    expect(yakinindaYaricapi(1201)).toBe(1500);
-    expect(yakinindaYaricapi(3000)).toBe(3000);
-    expect(yakinindaYaricapi(15_000)).toBe(3000);
-  });
-  it('arama görünümü yeri ortalar, ölçek o anki görünümün; görünüm yoksa zoom 15', () => {
-    const bolge: HaritaBolgesi = { merkez: { lat: 1, lng: 2 }, yaricapM: 900, latDelta: 0.02, lngDelta: 0.01, zoom: 15.5 };
-    expect(yakinindaBolgesi({ lat: 40.6, lng: 31.6 }, bolge)).toEqual({ ...bolge, merkez: { lat: 40.6, lng: 31.6 } });
-    // "Tüm il" görünümü (yarı köşegen ~15 km+): görünüm 3000 m yarı köşegene küçültülür, oran korunur, zoom büyür.
-    const il = bolgeHesapla({ lat: 40.7, lng: 31.6 }, zoomDelta(9), zoomDelta(9) / 2, 9);
-    const k = yakinindaBolgesi({ lat: 40.6, lng: 31.6 }, il);
-    expect(k.merkez).toEqual({ lat: 40.6, lng: 31.6 });
-    expect(mesafeM(k.merkez, { lat: 40.6 + k.latDelta / 2, lng: 31.6 + k.lngDelta / 2 })).toBeCloseTo(YAKININDA_EN_BUYUK_M, -1);
-    expect(k.lngDelta / k.latDelta).toBeCloseTo(0.5, 6);
-    expect(k.zoom).toBeGreaterThan(9);
-    const yok = yakinindaBolgesi({ lat: 40.6, lng: 31.6 }, null);
-    expect(yok.merkez).toEqual({ lat: 40.6, lng: 31.6 });
-    expect(yok.zoom).toBe(15);
-    expect(yok.latDelta).toBeGreaterThan(0);
+  it('yarıçap sabit 1500 m (zoom kademesi yok)', () => {
+    expect(YAKININDA_YARICAP_M).toBe(1500);
   });
 });
 

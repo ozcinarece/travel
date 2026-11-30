@@ -341,11 +341,11 @@ function V18Pin({ pin }: { pin: HaritaPini }) {
               <Path d="M5 12.5l4.5 4.5L19 7.5" />
             </Svg>
           </View>
-        ) : (
+        ) : pin.hapRozet === 'numara' ? (
           <View style={[s.v18Rozet, { backgroundColor: renk.ana }]}>
             <Text style={s.v18RozetMetin}>{pin.etiket ?? ''}</Text>
           </View>
-        )}
+        ) : null}
         <Text style={[s.v18HapMetin, koyu && { color: renk.zemin }]} numberOfLines={1}>
           {kisaAd(pin.hapMetin ?? '')}
         </Text>
