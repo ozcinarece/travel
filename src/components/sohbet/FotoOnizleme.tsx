@@ -2,7 +2,7 @@
 // ortada "{seyahat}'ne gönder"; altta "Not ekle…" ve Mandalina "Gönder". Vazgeç (ya da geri tuşu) hiçbir şey yüklemez; yükleme
 // yalnız Gönder'e basılınca, çağıran tarafta başlar.
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Foto } from '@/components/ui/Foto';
@@ -20,7 +20,7 @@ type Props = {
   /** Yükleme sürerken Gönder ve Vazgeç pasif. */
   gonderiliyor: boolean;
   cevrimdisi: boolean;
-  /** Önizleme açıkken çıkan hata (yükleme düştü) burada gösterilir; ekranın bildirimi Modal'ın arkasında kalır. */
+  /** Önizleme açıkken çıkan hata (yükleme ya da mesaj yazılamadı) burada gösterilir; ekranın bildirimi Modal'ın arkasında kalır. */
   bildirim: string | null;
   onVazgec: () => void;
   onGonder: (not: string) => void;
@@ -41,7 +41,8 @@ export function FotoOnizleme({ foto, seyahatAdi, ilkNot, gonderiliyor, cevrimdis
 
   return (
     <Modal visible animationType="fade" onRequestClose={onVazgec} statusBarTranslucent>
-      <KeyboardAvoidingView style={s.ekran} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      {/* #775 KK4: Android'de de klavye kadar kalk (#117: Modal içinde pencere yeniden boyutlanmaz); "Not ekle…" ve Gönder klavyenin üstünde. */}
+      <KeyboardAvoidingView style={s.ekran} behavior="padding">
         <View style={[s.ust, { paddingTop: kenar.top + 8 }]}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('sohbet.foto.vazgec')} accessibilityState={{ disabled: gonderiliyor }} disabled={gonderiliyor} onPress={onVazgec} style={({ pressed }) => [s.vazgec, pressed && { opacity: 0.8 }]}>
             <Ikon ad="kapat" boyut={18} renk={renk.zemin} kalinlik={2.3} />
