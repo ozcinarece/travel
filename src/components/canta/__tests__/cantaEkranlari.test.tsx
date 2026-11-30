@@ -2,6 +2,7 @@
 // benim çantam (KK6), eşya ekle sayfası (KK4); onay daireleri checkbox rolüyle (KK11).
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
 
 import type { CantaMaddesi, Esya, UyanEsya } from '@/features/canta/canta';
 
@@ -125,7 +126,8 @@ describe('#800 KK5 Listemden doldur', () => {
   });
 
   it('#806 KK+T3: eklenecek eşya yoksa "Eklenecek eşya yok", duruma göre metin, "Eşya listeme git" ve "Çantaya geç"', () => {
-    const hepsi = LISTE.filter((e) => !e.etiketler.length || e.etiketler.some((x) => ['kamp', 'araba'].includes(x))).map((e) => madde(e.ad, e.kategori!, false));
+    // #822 KK2: "Listendeki her şey çantanda." yalnız listedeki her eşya (türü uymayanlar da) çantadayken.
+    const hepsi = LISTE.map((e) => madde(e.ad, e.kategori!, false));
     const { onBosBasla, onListemeGit } = ciz(hepsi);
     expect(screen.getByText('Eklenecek eşya yok')).toBeTruthy();
     expect(screen.getByText('Listendeki her şey çantanda.')).toBeTruthy();
@@ -134,6 +136,26 @@ describe('#800 KK5 Listemden doldur', () => {
     expect(onListemeGit).toHaveBeenCalled();
     fireEvent.press(screen.getByText('Çantaya geç'));
     expect(onBosBasla).toHaveBeenCalledWith(['kamp', 'araba']);
+  });
+
+  it('#822 KK2: listede eşya var ama seçilen türlere uyan yoksa "Bu türlere uyan eşya yok."; tür hapları görünür kalır', () => {
+    // Kamp ve araba eşyaları çantada; Mayo ve Şnorkel (deniz) çantada değil ama türe uymuyor.
+    const kampAraba = LISTE.filter((e) => !e.etiketler.length || e.etiketler.some((x) => ['kamp', 'araba'].includes(x))).map((e) => madde(e.ad, e.kategori!, false));
+    ciz(kampAraba);
+    expect(screen.getByText('Eklenecek eşya yok')).toBeTruthy();
+    expect(screen.getByText('Bu türlere uyan eşya yok.')).toBeTruthy();
+    expect(screen.queryByText('Listendeki her şey çantanda.')).toBeNull();
+    expect(screen.queryByText('Türü değiştir')).toBeNull();
+    // Haplar yerinde: deniz seçilince Mayo ve Şnorkel gelir.
+    fireEvent.press(hap('Deniz tatili'));
+    expect(screen.getByText('Mayo')).toBeTruthy();
+    expect(screen.getByText('2 eşyayı çantama ekle')).toBeTruthy();
+  });
+
+  it('#822 KK2: ilk açılış, çanta boş, bütün eşyalar başka türlerde etiketli: "Listendeki her şey çantanda." çıkmaz', () => {
+    ciz([], [esya('Mayo', 'kiyafet', ['deniz']), esya('Şnorkel', 'plaj', ['deniz'])]);
+    expect(screen.getByText('Bu türlere uyan eşya yok.')).toBeTruthy();
+    expect(screen.queryByText('Listendeki her şey çantanda.')).toBeNull();
   });
 
   it('#806 KK+T3: eşya listesi boşsa "Eşya listen boş."', () => {
@@ -244,17 +266,68 @@ describe('#800 KK6 Benim çantam', () => {
   });
 });
 
-describe('#806 KK+P2-4 seçici', () => {
-  it('üstlenilmeyen sayısı ayrı, küçülmeyen parça; yazı %85e kadar küçülür (iki basamaklı sayı)', () => {
-    render(<CantaSecici kip="benim" benimSayi={13} ortakSayi={18} ustlenilmedi={12} onSec={() => {}} />);
-    const son = screen.getByTestId('secici-ustlenilmedi');
-    expect(son.props.children).toBe('12 üstlenilmedi)');
-    expect(son.props.minimumFontScale).toBe(0.85);
-    expect(son.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ flexShrink: 0 })]));
-    const bas = screen.getByText('Ortak (18 · ');
-    expect(bas.props.adjustsFontSizeToFit).toBe(true);
-    expect(bas.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ flexShrink: 1 })]));
-    expect(screen.getByRole('tab', { name: 'Ortak (18 · 12 üstlenilmedi)' })).toBeTruthy();
+describe('#822 KK3 bant son satırı örtmez', () => {
+  const ciz = (bant: boolean) =>
+    render(
+      <BenimCantam
+        geziAdi="Kazdağları hafta sonu"
+        turler={[]}
+        maddeler={[madde('Powerbank', 'elektronik', false)]}
+        ozelKategoriler={[]}
+        secici={null}
+        bant={bant ? <CantaBandi metin="Kaydedilemedi" eylem={{ metin: 'Tekrar dene', onPress: () => {} }} /> : null}
+        onGeri={() => {}}
+        onMenu={() => {}}
+        onDoldur={() => {}}
+        onIsaretle={() => {}}
+        onCikar={() => {}}
+        onEsyaEkle={() => {}}
+      />,
+    );
+  const altBosluk = () => screen.UNSAFE_getByType(ScrollView).props.contentContainerStyle.paddingBottom;
+
+  it('bant yokken 130; bant görünürken bandın yüksekliği kadar artar (ölçülene kadar 52, ölçülünce ölçülen)', () => {
+    const { rerender } = ciz(false);
+    expect(altBosluk()).toBe(130);
+    rerender(
+      <BenimCantam
+        geziAdi="Kazdağları hafta sonu"
+        turler={[]}
+        maddeler={[madde('Powerbank', 'elektronik', false)]}
+        ozelKategoriler={[]}
+        secici={null}
+        bant={<CantaBandi metin="Kaydedilemedi" eylem={{ metin: 'Tekrar dene', onPress: () => {} }} />}
+        onGeri={() => {}}
+        onMenu={() => {}}
+        onDoldur={() => {}}
+        onIsaretle={() => {}}
+        onCikar={() => {}}
+        onEsyaEkle={() => {}}
+      />,
+    );
+    // Bant üst kenarı alttan ~163 (alt alan 99 + 12 + bant 52): boşluk 182, son satır bandın üstünde kalır.
+    expect(altBosluk()).toBe(182);
+    fireEvent(screen.getByTestId('canta-bant-yeri'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 343, height: 70 } } });
+    expect(altBosluk()).toBe(200);
+  });
+});
+
+describe('#822 KK1 seçici', () => {
+  it('"Ortak (n · m boşta)" tek Text; bütün yazı birlikte %85e kadar küçülür (iki basamaklı sayı)', () => {
+    render(<CantaSecici kip="benim" benimSayi={13} ortakSayi={12} ustlenilmedi={10} onSec={() => {}} />);
+    const metin = screen.getByText('Ortak (12 · 10 boşta)');
+    expect(metin.props.children).toBe('Ortak (12 · 10 boşta)');
+    expect(metin.props.numberOfLines).toBe(1);
+    expect(metin.props.adjustsFontSizeToFit).toBe(true);
+    expect(metin.props.minimumFontScale).toBe(0.85);
+    // Sekmenin içinde tek yazı: iki parça, iki yazı boyutu yok.
+    expect(screen.getByRole('tab', { name: 'Ortak (12 · 10 boşta)' })).toBeTruthy();
+    expect(screen.queryByText(/üstlenilmedi/)).toBeNull();
+  });
+
+  it('boşta yoksa "Ortak (n)"', () => {
+    render(<CantaSecici kip="ortak" benimSayi={1} ortakSayi={4} ustlenilmedi={0} onSec={() => {}} />);
+    expect(screen.getByRole('tab', { name: 'Ortak (4)' })).toBeTruthy();
   });
 });
 

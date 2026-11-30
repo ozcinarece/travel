@@ -2,11 +2,13 @@
 // (trips.canta_turleri, üyeler) ve kişisel çanta maddeleri (yalnız sahibine; RLS). Google ya da AI isteği yok. Madde ve eşya
 // adları olaylar'a, loglara ve Sentry'ye yazılmaz (Maliyet-Güvenlik, #755).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
 
 import { adAnahtari, baslangicListesi, type CantaMaddesi, type Esya, type KategoriSecimi, type OzelKategori } from './canta';
+import { sonYazilanKazanir } from './sonYazilanKazanir';
 
 const ESYA_ALANLARI = 'id, ad, kategori, kategori_id, etiketler, created_at';
 const MADDE_ALANLARI = 'id, trip_id, kapsam, sahip_id, ad, kategori, kategori_id, cantada, getiren_id, esya_id, created_at';
@@ -135,16 +137,29 @@ export function useCantaTuru(seyahatId: string | undefined) {
   });
 }
 
+/**
+ * #822 KK4: tür yazımı sırayla; art arda dokunuşta son seçim yazılır. Ekran iyimser değeri hemen görür; bir yazım sürerken
+ * yenisi gönderilmez, beklerken gelenlerden yalnız sonuncusu gider (`sonYazilanKazanir`). Sorgu yalnız sıra boşalınca yenilenir
+ * (aradaki yenileme eski değeri geri getirmesin); son yazım düşerse `onError` ve yenileme iyimser değeri geri alır.
+ */
 export function useCantaTuruKaydet(seyahatId: string) {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (turler: string[]) => {
-      const { error } = await supabase.from('trips').update({ canta_turleri: turler }).eq('id', seyahatId);
-      if (error) throw error;
+  const [sira] = useState(() =>
+    sonYazilanKazanir<string[]>(
+      async (turler) => {
+        const { error } = await supabase.from('trips').update({ canta_turleri: turler }).eq('id', seyahatId);
+        if (error) throw error;
+      },
+      () => void qc.invalidateQueries({ queryKey: turAnahtari(seyahatId) }),
+    ),
+  );
+  return {
+    mutate: (turler: string[], secenek?: { onError?: () => void }) => {
+      void qc.cancelQueries({ queryKey: turAnahtari(seyahatId) });
+      qc.setQueryData(turAnahtari(seyahatId), turler);
+      sira.yaz(turler, secenek?.onError);
     },
-    onMutate: (turler) => qc.setQueryData(turAnahtari(seyahatId), turler),
-    onSettled: () => qc.invalidateQueries({ queryKey: turAnahtari(seyahatId) }),
-  });
+  };
 }
 
 /** KK6: benim çantam — bu gezideki kişisel maddelerim (eklenme sırasıyla). */
@@ -197,6 +212,8 @@ export function useDoldurmaGosterildiYaz(seyahatId: string) {
       if (error) throw error;
     },
     onMutate: () => qc.setQueryData(doldurmaAnahtari(seyahatId, uid), true),
+    // #822 KK6: yazım düşerse iyimser bayrak geri alınır (sunucudaki değer yeniden okunur).
+    onError: () => qc.invalidateQueries({ queryKey: doldurmaAnahtari(seyahatId, uid) }),
   });
 }
 

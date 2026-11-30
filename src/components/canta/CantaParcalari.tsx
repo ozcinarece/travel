@@ -97,7 +97,7 @@ export function OnayDairesi({ isaretli }: { isaretli: boolean }) {
  * Altta sabit beyaz alan: üstte 1 pt çizgi, kenar 16, üst 12, alt 34 (Listeden doldur'da 26 ve arada 10). `bant` (#806 KK1,
  * KK+T4): alanın 12 pt üstünde, kenarlarda 16; liste ne kadar uzun olursa olsun görünür (kaydırılan alanın içinde değil).
  */
-export function AltAlan({ children, alt = 34, bant }: { children: ReactNode; alt?: number; bant?: ReactNode }) {
+export function AltAlan({ children, alt = 34, bant, onBantYuksekligi }: { children: ReactNode; alt?: number; bant?: ReactNode; onBantYuksekligi?: (h: number) => void }) {
   const kenar = useSafeAreaInsets();
   const altBosluk = Math.max(alt, kenar.bottom + 12);
   // Ölçülene kadar tek düğmeli alanın yüksekliği (çizgi 1 + üst 12 + düğme 52 + alt).
@@ -105,7 +105,11 @@ export function AltAlan({ children, alt = 34, bant }: { children: ReactNode; alt
   return (
     <>
       {bant ? (
-        <View pointerEvents="box-none" testID="canta-bant-yeri" style={[s.bantYeri, { bottom: (yukseklik || 65 + altBosluk) + 12 }]}>
+        <View
+          pointerEvents="box-none"
+          testID="canta-bant-yeri"
+          onLayout={onBantYuksekligi ? (e) => onBantYuksekligi(e.nativeEvent.layout.height) : undefined}
+          style={[s.bantYeri, { bottom: (yukseklik || 65 + altBosluk) + 12 }]}>
           {bant}
         </View>
       ) : null}
@@ -114,6 +118,20 @@ export function AltAlan({ children, alt = 34, bant }: { children: ReactNode; alt
       </View>
     </>
   );
+}
+
+/** Kaydırma alanının bugünkü alt boşluğu (alt alanın üstünde son satır görünür). */
+export const LISTE_ALT_BOSLUK = 130;
+/** Bant ölçülene kadar varsayılan yükseklik: iç 12 + 12, eylem 28. */
+const BANT_VARSAYILAN = 52;
+
+/**
+ * #822 KK3: bant görünürken kaydırma alanının alt boşluğu bandın yüksekliği kadar artar; son satır bandın altında kalmaz
+ * (bant üst kenarı alttan ~163, boşluk 130 + 52 = 182). `onBantYuksekligi` `AltAlan`'a verilir, `altBosluk` kaydırma alanına.
+ */
+export function useBantBoslugu(bant: ReactNode, taban = LISTE_ALT_BOSLUK): { altBosluk: number; onBantYuksekligi: (h: number) => void } {
+  const [olculen, setOlculen] = useState(0);
+  return { altBosluk: taban + (bant ? olculen || BANT_VARSAYILAN : 0), onBantYuksekligi: setOlculen };
 }
 
 /**
@@ -197,25 +215,21 @@ export type CantaKipi = 'benim' | 'ortak';
 
 /**
  * KK7 seçici: 40 pt, `#F6F7FA`, iç boşluk 4, köşe 20; seçili yarı beyaz (köşe 15, gölge 0 1 3 %12) 14/800 Lacivert, diğeri
- * 14/700 `#5B6178`. "Benim çantam (13)" · "Ortak (8 · 2 üstlenilmedi)".
- * #806 KK+P2-4: yazı sığmazsa %85'e kadar küçülür (`minimumFontScale` 0,85). "N üstlenilmedi)" ayrı parça ve küçülmez: yer yine
- * yetmezse yalnız baştaki "Ortak (N · " kısalır, üstlenilmeyen sayısı hiçbir genişlikte kaybolmaz.
+ * 14/700 `#5B6178`. "Benim çantam (13)" · "Ortak (8 · 2 boşta)".
+ * #822 KK1: her yarı tek `Text`; sığmazsa bütün yazı birlikte %85'e kadar küçülür (`minimumFontScale` 0,85), iki parçada iki
+ * yazı boyutu görünmez. 375 pt'de "Ortak (12 · 10 boşta)" %85'te sığar.
  */
 export function CantaSecici({ kip, benimSayi, ortakSayi, ustlenilmedi, onSec }: { kip: CantaKipi; benimSayi: number; ortakSayi: number; ustlenilmedi: number; onSec: (k: CantaKipi) => void }) {
-  const secenekler: { k: CantaKipi; metin: string; bas: string; son: string | null }[] = [
-    { k: 'benim', metin: t('canta.secici.benim', { n: benimSayi }), bas: t('canta.secici.benim', { n: benimSayi }), son: null },
-    ustlenilmedi > 0
-      ? {
-          k: 'ortak',
-          metin: t('canta.secici.ortakUstlenilmedi', { n: ortakSayi, u: ustlenilmedi }),
-          bas: t('canta.secici.ortakOn', { n: ortakSayi }),
-          son: t('canta.secici.ortakSon', { u: ustlenilmedi }),
-        }
-      : { k: 'ortak', metin: t('canta.secici.ortak', { n: ortakSayi }), bas: t('canta.secici.ortak', { n: ortakSayi }), son: null },
+  const secenekler: { k: CantaKipi; metin: string }[] = [
+    { k: 'benim', metin: t('canta.secici.benim', { n: benimSayi }) },
+    {
+      k: 'ortak',
+      metin: ustlenilmedi > 0 ? t('canta.secici.ortakBosta', { n: ortakSayi, m: ustlenilmedi }) : t('canta.secici.ortak', { n: ortakSayi }),
+    },
   ];
   return (
     <View style={s.secici} accessibilityRole="tablist">
-      {secenekler.map(({ k, metin, bas, son }) => (
+      {secenekler.map(({ k, metin }) => (
         <Pressable
           key={k}
           accessibilityRole="tab"
@@ -225,16 +239,9 @@ export function CantaSecici({ kip, benimSayi, ortakSayi, ustlenilmedi, onSec }: 
           // 32 pt yarı + 6/6: dokunma alanı 44.
           hitSlop={{ top: 6, bottom: 6 }}
           style={[s.seciciYari, kip === k && s.seciciSecili]}>
-          <View style={s.seciciSatir}>
-            <Text style={[s.seciciMetin, kip === k && s.seciciMetinSecili, s.seciciBas]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-              {bas}
-            </Text>
-            {son ? (
-              <Text style={[s.seciciMetin, kip === k && s.seciciMetinSecili, s.seciciSon]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} testID="secici-ustlenilmedi">
-                {son}
-              </Text>
-            ) : null}
-          </View>
+          <Text style={[s.seciciMetin, kip === k && s.seciciMetinSecili]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+            {metin}
+          </Text>
         </Pressable>
       ))}
     </View>
@@ -281,9 +288,6 @@ const s = StyleSheet.create({
     shadowRadius: 3,
     elevation: 1,
   },
-  seciciSatir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', maxWidth: '100%' },
-  seciciBas: { flexShrink: 1 },
-  seciciSon: { flexShrink: 0 },
   seciciMetin: { fontFamily: yazi.kalin, fontSize: 14, color: cantaV20.ikincil },
   seciciMetinSecili: { fontFamily: yazi.ekstra, color: renk.metin },
   ilerleme: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4 },

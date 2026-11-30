@@ -177,6 +177,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   const ozet = ortakOzeti(ortak);
 
   const geri = () => (router.canGoBack() ? router.back() : router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: seyahat.id } }));
+  // #822 KK4: art arda dokunuşta yazımlar sıralı, son seçim yazılır (`useCantaTuruKaydet`).
   const turuYaz = (yeni: string[]) => {
     const ayni = yeni.length === turler.length && yeni.every((x) => turler.includes(x));
     if (!ayni) turKaydet.mutate(yeni, { onError: () => hataGoster(() => turuYaz(yeni)) });

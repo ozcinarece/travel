@@ -2080,6 +2080,7 @@
       "bosBaslik": "Eklenecek eşya yok",
       "bosHepsiCantada": "Listendeki her şey çantanda.",
       "bosListe": "Eşya listen boş.",
+      "bosTureUyanYok": "Bu türlere uyan eşya yok.",
       "listemeGit": "Eşya listeme git",
       "cantayaGec": "Çantaya geç"
     },
@@ -2100,9 +2101,7 @@
     "secici": {
       "benim": "Benim çantam ({n})",
       "ortak": "Ortak ({n})",
-      "ortakUstlenilmedi": "Ortak ({n} · {u} üstlenilmedi)",
-      "ortakOn": "Ortak ({n} · ",
-      "ortakSon": "{u} üstlenilmedi)"
+      "ortakBosta": "Ortak ({n} · {m} boşta)"
     },
     "ortak": {
       "ilerleme": "{n}/{m} ortak eşya çantada",

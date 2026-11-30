@@ -16,7 +16,7 @@ import { useGeriAlinabilirIslem } from '@/features/mekanlar/geriAlinabilirSil';
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
-import { AltAlan, CantaBandi, cantaStil, EtiketHapi, GeriDugmesi, GrupBasligi, Hap, TuruncuDugme } from './CantaParcalari';
+import { AltAlan, CantaBandi, cantaStil, EtiketHapi, GeriDugmesi, GrupBasligi, Hap, TuruncuDugme, useBantBoslugu } from './CantaParcalari';
 import { EsyaSayfasi, type EsyaKaydi } from './EsyaSayfasi';
 
 export function EsyaListem() {
@@ -80,6 +80,9 @@ export function EsyaListem() {
       }}
     />
   ) : null;
+  // #822 KK3: bant görünürken son satır bandın altında kalmasın.
+  const gorunenBant = sayfa ? null : bant;
+  const { altBosluk, onBantYuksekligi } = useBantBoslugu(gorunenBant);
 
   return (
     <View style={cantaStil.ekran}>
@@ -114,7 +117,7 @@ export function EsyaListem() {
               <Hap key={h} metin={suzgecAdi(h)} secili={h === suzgec} onPress={() => setSecilen(h)} />
             ))}
           </ScrollView>
-          <ScrollView contentContainerStyle={{ paddingBottom: 130 }} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={{ paddingBottom: altBosluk }} showsVerticalScrollIndicator={false}>
             {gruplar.map((g) => (
               <View key={g.anahtar}>
                 <GrupBasligi baslik={g.baslik} sayi={String(g.ogeler.length)} />
@@ -145,7 +148,7 @@ export function EsyaListem() {
         </>
       )}
 
-      <AltAlan bant={sayfa ? null : bant}>
+      <AltAlan bant={gorunenBant} onBantYuksekligi={onBantYuksekligi}>
         <TuruncuDugme metin={t('canta.esyaEkle')} arti onPress={() => ac(null)} pasif={!esyalar.data || !ozel.data} />
       </AltAlan>
 

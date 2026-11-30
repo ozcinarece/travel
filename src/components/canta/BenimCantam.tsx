@@ -12,7 +12,7 @@ import { ilerleme, kategoriGruplari, type CantaMaddesi, type OzelKategori } from
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
-import { AltAlan, CantaBasligi, cantaStil, CerceveliDugme, GrupBasligi, IlerlemeCubugu, OnayDairesi, TuruncuDugme } from './CantaParcalari';
+import { AltAlan, CantaBasligi, cantaStil, CerceveliDugme, GrupBasligi, IlerlemeCubugu, OnayDairesi, TuruncuDugme, useBantBoslugu } from './CantaParcalari';
 
 type Props = {
   geziAdi: string;
@@ -40,6 +40,8 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
   const ilk = ilerleme([...ustlendiklerim, ...maddeler]);
   const bos = ilk.toplam === 0;
   const gruplar = kategoriGruplari(maddeler, ozelKategoriler);
+  // #822 KK3: bant görünürken son satır bandın altında kalmasın.
+  const { altBosluk, onBantYuksekligi } = useBantBoslugu(bant);
   const satir = (m: CantaMaddesi) => (
     <Pressable
       accessibilityRole="checkbox"
@@ -63,7 +65,7 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
       <CantaBasligi geziAdi={geziAdi} turler={turler} onGeri={onGeri} onMenu={onMenu} />
       {secici}
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 130 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: altBosluk }} showsVerticalScrollIndicator={false}>
         {bos ? (
           <View style={s.bos}>
             <Text accessibilityRole="header" style={s.bosBaslik}>
@@ -101,7 +103,7 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
         ))}
       </ScrollView>
 
-      <AltAlan bant={bant}>
+      <AltAlan bant={bant} onBantYuksekligi={onBantYuksekligi}>
         <TuruncuDugme metin={t('canta.esyaEkle')} arti onPress={onEsyaEkle} />
       </AltAlan>
     </View>

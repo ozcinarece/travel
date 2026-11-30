@@ -5,6 +5,7 @@
 // getirdiğim ortak eşya zaten çantamda sayılır.
 // #806 KK+T3 (kanvas r38 `Canta_v20_Haller` 3a · 3b): eklenecek eşya yoksa gri kutu ("Eklenecek eşya yok", duruma göre "Listendeki
 // her şey çantanda." ya da "Eşya listen boş.", "Eşya listeme git") ve alttaki düğme "Çantaya geç". Hata alttaki koyu bantta.
+// #822 KK2: listede eşya var ama seçilen türlere uyan yoksa aynı kutuda "Bu türlere uyan eşya yok."; tür hapları görünür kalır.
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -67,6 +68,9 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
     onTurDegistir(ETIKETLER.filter((x) => yeni.includes(x)));
   };
   const bos = esyalar !== null && uyanlar.length === 0;
+  // #822 KK2: "Listendeki her şey çantanda." yalnız listedeki her eşya (türüne bakmadan) çantadayken; listede eşya var ama seçilen
+  // türlere uyan yoksa "Bu türlere uyan eşya yok." — tür hapları üstte görünür kalır, oradan değiştirilir.
+  const hepsiCantada = useMemo(() => bos && uyanEsyalar(esyalar ?? [], ETIKETLER, maddeler, ortak, benId).length === 0, [bos, esyalar, maddeler, ortak, benId]);
   const isaretDegistir = (id: string) =>
     setDegisen((x) => {
       const y = new Set(x);
@@ -108,7 +112,7 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
             <Text accessibilityRole="header" style={s.bosBaslik}>
               {t('canta.doldur.bosBaslik')}
             </Text>
-            <Text style={s.bosMetin}>{esyalar.length === 0 ? t('canta.doldur.bosListe') : t('canta.doldur.bosHepsiCantada')}</Text>
+            <Text style={s.bosMetin}>{esyalar.length === 0 ? t('canta.doldur.bosListe') : hepsiCantada ? t('canta.doldur.bosHepsiCantada') : t('canta.doldur.bosTureUyanYok')}</Text>
             <Pressable accessibilityRole="link" onPress={onListemeGit} style={s.bosBaglanti}>
               <Text style={s.bosBaglantiMetin}>{t('canta.doldur.listemeGit')}</Text>
             </Pressable>

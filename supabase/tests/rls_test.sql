@@ -7439,6 +7439,28 @@ do $$ begin
   assert (select prosrc like '%for key share%' from pg_proc where oid = 'public.canta_maddeleri_guard()'::regprocedure), '#806 KK+P2-7: üyelik kilidi';
 end $$;
 
+-- #822 KK5: yetkisiz eklemede sınır tetikleyicisi kilit almadan ve saymadan döner; liste dolu olsa da ret RLS'ten (42501, 23514
+-- değil). K2'nin eşya, kişisel ve ortak listesi dolu.
+set role authenticated;
+select pg_temp.as_user(:K1);
+select pg_temp.hata_bekle(format($$insert into public.esyalar (user_id, ad, kategori) values (%L, 'x', 'elektronik')$$, :K2), '42501');
+select pg_temp.hata_bekle(format($$insert into public.esya_kategorileri (user_id, ad) values (%L, 'x')$$, :K2), '42501');
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (%L, %L, 'x', 'kiyafet')$$, :'k_trip', :K2), '42501');
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, kapsam, ad, ekleyen) values (%L, 'ortak', 'x', %L)$$, :'k_trip', :K2), '42501');
+select pg_temp.as_user(:K4);
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, kapsam, ad) values (%L, 'ortak', 'x')$$, :'k_trip'), '42501');
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (%L, %L, 'x', 'kiyafet')$$, :'k_trip', :K4), '42501');
+-- Yetkili eklemede sınır yerinde.
+select pg_temp.as_user(:K2);
+select pg_temp.hata_bekle($$insert into public.esyalar (ad, kategori) values ('Eşya 301', 'elektronik')$$, '23514');
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, kapsam, ad) values (%L, 'ortak', 'Ortak 201')$$, :'k_trip'), '23514');
+reset role;
+do $$ begin
+  assert (select count(*) from public.esyalar where user_id = '80600000-0000-4000-8000-000000000002') = 300, '#822 KK5: K2 eşyaları 300';
+  assert (select count(*) from public.esya_kategorileri where user_id = '80600000-0000-4000-8000-000000000002') = 0, '#822 KK5: K2 adına kategori eklenmedi';
+  assert (select count(*) from public.canta_maddeleri where trip_id = current_setting('test.k_trip')::uuid and kapsam = 'ortak') = 200, '#822 KK5: ortak 200';
+end $$;
+
 -- KK+P2-9: ayrılan üye ortak listeye ekleyemez (42501), ortak maddeyi silemez ve değiştiremez; kimse ona devredemez.
 set role authenticated;
 -- Sınır dolu olmasın (sınır tetikleyicisi RLS'ten önce çalışır): bir ortak madde silinir.
