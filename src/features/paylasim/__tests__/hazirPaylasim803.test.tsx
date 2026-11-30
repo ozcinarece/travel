@@ -25,6 +25,26 @@ const mockOlay = jest.fn();
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), geriVar: false };
 const mockParam: { slug: string | string[]; eski?: string } = { slug: 'eskisehirde-bir-gun' };
 const mockOdak = { var: true };
+// #809 KK3: gerçek StackRouter ile kök yığın taklidi. Bu ekranın route key'i `rh`; `dispatch` eylemi yalnız hedef bu yığınsa uygular.
+type YiginDurumu = { key: string; index: number; routes: { key: string; name: string }[]; routeNames: string[]; type: 'stack'; stale: false };
+const mockYigin: { durum: YiginDurumu } = { durum: null as unknown as YiginDurumu };
+const yigin = (...adlar: string[]): YiginDurumu => ({
+  key: 'kok',
+  index: adlar.length - 1,
+  routes: adlar.map((a) => ({ key: a === 'r/h/[slug]' ? 'rh' : `${a}-k`, name: a })),
+  routeNames: ['(tabs)', 'r/h/[slug]', 'gezi/[slug]'],
+  type: 'stack',
+  stale: false,
+});
+// Gerçek kural (useOnAction): hedefsiz eylem de bu yığına uygulanır; StackRouter POP hedefsizse yığının üstünü kapatır.
+const mockYiginaUygula = (e: { type: string; payload?: object; source?: string; target?: string }) => {
+  const { StackRouter } = jest.requireActual<typeof import('expo-router')>('expo-router');
+  const r = StackRouter({});
+  if (e.target !== undefined && e.target !== mockYigin.durum.key) return;
+  const yeni = r.getStateForAction(mockYigin.durum as never, e as never, { routeNames: mockYigin.durum.routeNames, routeParamList: {}, routeGetIdList: {} });
+  if (yeni) mockYigin.durum = yeni as unknown as YiginDurumu;
+};
+const mockGezinme = { getState: () => mockYigin.durum, dispatch: jest.fn(mockYiginaUygula) };
 
 /** Supabase sahte: tablo okumaları kaydedilir; Edge Function (Places) çağrısı testi düşürür. */
 const mockTablolar: string[] = [];
@@ -50,10 +70,16 @@ jest.mock('expo-router', () => ({
   router: {
     push: (...a: unknown[]) => mockRouter.push(...a),
     replace: (...a: unknown[]) => mockRouter.replace(...a),
-    back: () => mockRouter.back(),
+    // `router.back()` yığına hedefsiz POP olarak uygulanır (üstteki ekranı kapatır).
+    back: () => {
+      mockRouter.back();
+      if (mockYigin.durum) mockYiginaUygula({ type: 'POP', payload: { count: 1 } });
+    },
     canGoBack: () => mockRouter.geriVar,
   },
   useLocalSearchParams: () => mockParam,
+  useNavigation: () => mockGezinme,
+  useRoute: () => ({ key: 'rh', name: 'r/h/[slug]' }),
   // Odaktaysa (mockOdak.var) geri çağrı etkin; #809 KK3 için odak dışı / odağa dönüş taklit edilir.
   useFocusEffect: (cb: () => void) => {
     const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -104,6 +130,7 @@ beforeEach(async () => {
   mockOturum.hazir = true;
   mockRouter.geriVar = false;
   mockOdak.var = true;
+  mockYigin.durum = yigin('(tabs)', 'r/h/[slug]');
   for (const k of Object.keys(mockParam)) delete (mockParam as Record<string, unknown>)[k];
   mockParam.slug = SLUG;
   mockSorgu.data = ozet;
@@ -320,34 +347,56 @@ describe('#803 KK5 gidiş-dönüş: girişsiz "Seyahatime al" → giriş → ayn
     expect(geziAcilislari()).toHaveLength(0);
   });
 
-  it('#809 KK3: ana sayfa kaydı aldıysa ekran yüklemede kalmaz; odağa dönünce kendini yığından çıkarır', async () => {
+  it('#809 KK3: ana sayfa kaydı aldıysa odağa dönünce yalnız bu ekran yığından çıkar; çıkana kadar yükleme görünür', async () => {
     const ekran = await girisYap();
     expect(await gercek.bekleyenHaziriAl()).toEqual({ slug: SLUG, al: true, paylasim: true });
-    // Hazır gezi bu ekranın üstünde açık: odak dışındayken geri çağrılmaz (üstteki hazır gezi kapanmasın).
+    // Hazır gezi bu ekranın üstünde açık: odak dışındayken çıkış yok.
+    mockYigin.durum = yigin('(tabs)', 'r/h/[slug]', 'gezi/[slug]');
     mockOdak.var = false;
     mockOturum.hesapli = true;
-    mockRouter.geriVar = true;
     ekran.rerender(<HazirPaylasimEkrani />);
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20));
     });
-    expect(mockRouter.back).not.toHaveBeenCalled();
-    expect(screen.toJSON()).toBeNull();
-    // Geri tuşuyla bu ekrana dönüldü: yükleme görünmeden kendini çıkarır.
+    expect(mockGezinme.dispatch).not.toHaveBeenCalled();
+    expect(screen.toJSON()).not.toBeNull();
+    // Geri tuşuyla bu ekrana dönüldü (hazır gezi kapandı): ekran kendi key'iyle çıkar, ana sayfa kalır.
+    mockYigin.durum = yigin('(tabs)', 'r/h/[slug]');
     mockOdak.var = true;
     ekran.rerender(<HazirPaylasimEkrani />);
-    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockGezinme.dispatch).toHaveBeenCalledTimes(1));
+    expect(mockGezinme.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'POP', source: 'rh', target: 'kok' }));
+    expect(mockYigin.durum.routes.map((r) => r.name)).toEqual(['(tabs)']);
+    expect(mockRouter.back).not.toHaveBeenCalled();
     expect(mockRouter.replace).not.toHaveBeenCalled();
     expect(geziAcilislari()).toHaveLength(0);
   });
 
-  it('#809 KK3: yığında önceki ekran yoksa ana sayfaya geçer', async () => {
+  it('#809 KK3: ekran odaktayken üstüne hazır gezi itilirse itilen ekran kapanmaz; yalnız bu ekran kalkar', async () => {
+    const ekran = await girisYap();
+    expect(await gercek.bekleyenHaziriAl()).toEqual({ slug: SLUG, al: true, paylasim: true });
+    // Ana sayfa kaydı aldı ve hazır geziyi itti; bu ekranın odak geri çağrısı itmeyle aynı anda çalışıyor (en kötü sıra;
+    // gerçekte itme sonrası odak düşer). Eski `router.back()` burada üstteki hazır geziyi kapatırdı.
+    mockYigin.durum = yigin('(tabs)', 'r/h/[slug]', 'gezi/[slug]');
+    mockRouter.geriVar = true;
+    mockOdak.var = true;
+    mockOturum.hesapli = true;
+    ekran.rerender(<HazirPaylasimEkrani />);
+    await waitFor(() => expect(mockGezinme.dispatch).toHaveBeenCalledTimes(1));
+    expect(mockYigin.durum.routes.map((r) => r.name)).toEqual(['(tabs)', 'gezi/[slug]']);
+    expect(mockYigin.durum.index).toBe(1);
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it('#809 KK3: yığında altında ekran yoksa ana sayfaya geçer', async () => {
     const ekran = await girisYap();
     await gercek.bekleyenHaziriAl();
+    mockYigin.durum = yigin('r/h/[slug]');
     mockOturum.hesapli = true;
-    mockRouter.geriVar = false;
     ekran.rerender(<HazirPaylasimEkrani />);
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/(tabs)'));
+    expect(mockGezinme.dispatch).not.toHaveBeenCalled();
     expect(mockRouter.back).not.toHaveBeenCalled();
     expect(geziAcilislari()).toHaveLength(0);
   });

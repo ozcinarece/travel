@@ -6,10 +6,12 @@
 // yok. Bulunmayan / yayında olmayan slug: "Bu link açılmıyor" (`Sos_v6_Kapali`). "Seyahatime al" → giriş; girişten sonra
 // aynı hazır gezi Seyahatime al çekmecesi açık açılır (`bekleyenHaziriYaz`). Girişten sonra hem ana sayfa hem yığında kalan
 // bu ekran bekleyen kaydı arar; kaydı yalnız biri alır (`bekleyenHaziriAl`), hazır gezi bir kez açılır. Kaydı ana sayfa
-// aldıysa bu ekran odağa gelince kendini yığından çıkarır (#809 KK3).
+// aldıysa bu ekran odağa gelince kendini yığından çıkarır (#809 KK3): çıkış bu ekranın route key'ine bağlı, yığının üstünü
+// (az önce açılan hazır gezi) kapatmaz.
 // KK9: girişsiz açılışta olay yazılmaz; girişli açılışın olayını hazır gezi ekranı yazar (`paylasim=1`). Eski `/gezi/`
 // linkinden (`eski=1`) gelende olay yok.
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, useNavigation, useRoute } from 'expo-router';
+import { StackActions } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
@@ -60,16 +62,22 @@ function GirisliYonlendirme({ slug, paylasim, girisBekleniyor }: { slug: string;
       router.replace('/(tabs)');
     })();
   }, [slug, paylasim, girisBekleniyor]);
-  // KK3: hazır gezi bu ekranın üstünde açık; geri tuşuyla buraya dönülünce (odak) ekran kendini yığından çıkarır. Odak
-  // dışındayken çıkmaz: `back` üstteki hazır geziyi kapatırdı.
+  // KK3: hazır gezi bu ekranın üstünde açık; geri tuşuyla buraya dönülünce (odak) ekran kendini yığından çıkarır. Çıkış
+  // `back` değil, bu ekranın kendi route key'iyle POP: ana sayfa hazır geziyi bu ekran odaktayken üstüne itse de yalnız bu
+  // ekran kalkar, itilen hazır gezi açık kalır. Yığında altında ekran yoksa ana sayfaya geçilir.
+  const gezinme = useNavigation();
+  const rota = useRoute();
   useFocusEffect(
     useCallback(() => {
       if (!cik) return;
-      if (router.canGoBack()) router.back();
+      const durum = gezinme.getState();
+      const sira = durum?.routes.findIndex((r) => r.key === rota.key) ?? -1;
+      if (durum && sira > 0) gezinme.dispatch({ ...StackActions.pop(), source: rota.key, target: durum.key });
       else router.replace('/(tabs)');
-    }, [cik]),
+    }, [cik, gezinme, rota.key]),
   );
-  return cik ? null : <AliciYukleniyor />;
+  // Çıkana kadar yükleme görünür (zeminsiz boş kare yok).
+  return <AliciYukleniyor />;
 }
 
 function GirissizEkran({ slug, paylasim, onGiriseGidiyor }: { slug: string; paylasim: boolean; onGiriseGidiyor: () => void }) {
