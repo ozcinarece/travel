@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { FlatList, StyleSheet } from 'react-native';
+import { AccessibilityInfo, FlatList, Platform, StyleSheet } from 'react-native';
 
 import { YUZEN_KART_ALT, YUZEN_KART_YUKSEKLIK } from '@/components/kesfet/YuzenKart';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
@@ -19,6 +19,9 @@ import KesfetEkrani from '../../../app/seyahat/[id]/(sekmeler)/kesfet';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
+// #776 inceleme 6: ekran okuyucu odağı istekleri (test ağacında yerel tutamak yok); hangi görünüm için çağrıldığı kaydedilir.
+const mockErisimOdagi = jest.fn((_g: unknown) => undefined);
+jest.mock('@/lib/erisimOdagi', () => ({ erisimOdagi: (g: unknown) => mockErisimOdagi(g) }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
 let mockCevrimdisi = false;
 jest.mock('@/lib/baglanti', () => ({
@@ -100,6 +103,7 @@ jest.mock('@/components/mekan/MekanPaneli', () => {
 let mockAramaSonuclari: { place_id: string; ana: string; ikincil: string }[] = [];
 let mockSecimHatasi: unknown = null;
 const mockFotoCagri = jest.fn((_ids: string[]) => undefined);
+const mockIlFotoCagri = jest.fn((_ids: readonly string[]) => undefined);
 // "Yakındaki diğer yerler": Google yakın araması taklit edilir (açılınca bir sonuç).
 const mockGoogleYer = { place_id: 'ChIJ-google-1', ad: 'Kent Park', lat: 39.79, lng: 30.5, primary_type: 'park', tz: null, puan: 4.4, puan_sayisi: 120, acik: null, ulke_kodu: 'TR', foto_uri: null };
 jest.mock('@/features/sihirbaz/onerilenler', () => ({
@@ -108,7 +112,8 @@ jest.mock('@/features/sihirbaz/onerilenler', () => ({
 }));
 jest.mock('@/features/icerik/ilOnerileri', () => ({
   ...jest.requireActual<object>('@/features/icerik/ilOnerileri'),
-  useIlFotolari: () => ({ data: {} }),
+  // #776 inceleme 3: Listendekiler gövdesinin fotoğraf isteği kaydedilir.
+  useIlFotolari: (ids: readonly string[]) => (mockIlFotoCagri(ids), { data: {} }),
 }));
 // İl listesi sorgusu bekletilebilir (yüklenirken eski Keşfet parçaları görünmemeli).
 let mockIlBekle: Promise<void> | null = null;
@@ -230,6 +235,7 @@ beforeEach(() => {
   mockYakinindaSayilari = new Map();
   mockYakinindaHata = null;
   mockFotoCagri.mockClear();
+  mockIlFotoCagri.mockClear();
   mockIlBekle = null;
   globalThis.fetch = (async () => {
     throw new Error('ağ isteği beklenmiyordu');
@@ -726,4 +732,87 @@ describe('#776 Yer ekle v18 Parça 3: Listendekiler, Yakınında halleri, gün d
     expect((await screen.findByTestId('arkadas-g:d1')).props.children).toBe('A');
     expect((await screen.findByTestId('arkadas-g:d2')).props.children).toBe('gizli');
   });
+
+  it('inceleme 2: kart yüksekliği ölçülür (bilgi satırı çıkınca uzar); Geri al bandı ölçülen kartın 8 pt üstünde', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    (mockTablolar.places as unknown[]).push({ id: 'm2', trip_id: 't1', place_id: 'ChIJ-il-2', primary_type: 'park', lat: 39.772, lng: 30.52, default_minutes: 60, added_by: 'ben', created_at: '2026-10-02T00:00:00Z' });
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(await screen.findByTestId('pin-m:ChIJ-il-2'));
+    const kart = await screen.findByTestId('yuzen-kart');
+    fireEvent(kart, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 366, height: 170 } } });
+    fireEvent.press(within(kart).getByText('Eklendi'));
+    const bant = await screen.findByTestId('geri-al-bandi');
+    expect(StyleSheet.flatten(bant.props.style).bottom).toBe(YUZEN_KART_ALT + 170 + 8);
+  });
+
+  it('inceleme 3: Listendekiler fotoğrafları yalnız ekranda görünmüş satırlar için istenir', async () => {
+    listeFiksturu();
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(await screen.findByText('Listende 2 ›'));
+    const liste = await screen.findByTestId('listendekiler-liste');
+    // Görünürlük bildirilmeden hiçbir listedeki yerin fotoğrafı istenmez.
+    expect(mockIlFotoCagri.mock.calls.some((c) => c[0].includes('ChIJ-il-2') || c[0].includes(ONERI.place_id))).toBe(false);
+    act(() => liste.props.onViewableItemsChanged({ viewableItems: [{ item: { placeId: 'ChIJ-il-2' } }], changed: [] }));
+    expect(mockIlFotoCagri.mock.calls.at(-1)?.[0]).toEqual(['ChIJ-il-2']);
+  });
+
+  it('inceleme 4: ✕ çekmece halini de geri yükler; Rehber isteği (cekmece=rehber) Listendekiler\'i ✕ gibi kapatır (görünüm geri gelir)', async () => {
+    listeFiksturu();
+    const r = ciz();
+    await olc('pin-o:ChIJ-il-1');
+    fireEvent.press(screen.getByTestId('harita-bolge'));
+    fireEvent.press(await screen.findByText('Listende 2 ›'));
+    await screen.findByText('Listendekiler · 2');
+    // Listendekiler'de çekmece indirilir; ✕ açılıştaki yarı hale döner (il satırları görünür).
+    fireEvent.press(screen.getByRole('button', { name: t('kesfet.cekmece.kapat') }));
+    expect(screen.queryByTestId(`listende-${ONERI.place_id}`)).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: t('kesfet.v18.listendekilerKapat') }));
+    expect(await screen.findByText('2 · Sazova Parkı')).toBeTruthy();
+    // Yeniden aç, sonra Rehber isteği gelsin.
+    fireEvent.press(screen.getByText('Listende 2 ›'));
+    await screen.findByText('Listendekiler · 2');
+    const onceki = screen.getByTestId('odak').props.children;
+    mockParametre = { cekmece: 'rehber' };
+    r.rerender(<KesfetEkrani />);
+    await waitFor(() => expect(screen.queryByText('Listendekiler · 2')).toBeNull());
+    expect(screen.getByTestId('odak-delta').props.children).toBe('0.05,0.08');
+    expect(screen.getByTestId('odak').props.children).toBe('39.775');
+    expect(onceki).toBe('39.775');
+  });
+
+  it('inceleme 5: kartın bilgi satırı iOS\'ta duyurulur', async () => {
+    const eskiOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    try {
+      mockTablolar.il_oneriler = IL_LISTESI;
+      const r = ciz();
+      await olc('pin-o:ChIJ-il-1');
+      fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
+      fireEvent.press(within(await screen.findByTestId('yuzen-kart')).getByText('Yemek'));
+      mockYakinindaSecili = new Set(['ChIJ-il-3|yemek']);
+      mockYakinindaSayilari = new Map([['ChIJ-il-3|yemek', 0]]);
+      r.rerender(<KesfetEkrani />);
+      await waitFor(() => expect(duyur).toHaveBeenCalledWith('1,5 km içinde yemek yeri yok. Başka bir çip dene.'));
+    } finally {
+      duyur.mockRestore();
+      Object.defineProperty(Platform, 'OS', { value: eskiOS, configurable: true });
+    }
+  });
+
+  it('inceleme 6: açılınca ekran okuyucu odağı Listendekiler başlığına, kapanınca "Listende N" düğmesine', async () => {
+    listeFiksturu();
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    mockErisimOdagi.mockClear();
+    fireEvent.press(await screen.findByText('Listende 2 ›'));
+    await screen.findByText('Listendekiler · 2');
+    await waitFor(() => expect(mockErisimOdagi).toHaveBeenCalledTimes(1));
+    fireEvent.press(screen.getByRole('button', { name: t('kesfet.v18.listendekilerKapat') }));
+    await screen.findByText('Listende 2 ›');
+    await waitFor(() => expect(mockErisimOdagi).toHaveBeenCalledTimes(2));
+  });
 });
+

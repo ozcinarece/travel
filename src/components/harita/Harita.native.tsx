@@ -10,7 +10,7 @@ import { izBirak } from '@/lib/hataRaporu';
 import { GunHapiIcerigi } from './GunHapi';
 import { HAP_UCGEN, hapCapasi, hapYerlesimi, noktaEkranX, seciciYerlesimi } from './hap';
 import { dokunusuIletir, isaretciPlani, planFarki } from './isaretciler';
-import { PinIcerigi, pinPngAnahtari } from './PinIcerigi';
+import { isaretciOpakligi, PinIcerigi, pinPngAnahtari } from './PinIcerigi';
 import { IGNE_CAPA, IGNE_CAPA_34, PIN_IKONLARI } from './pinIkonlari';
 import { usePinGorselleri } from './pinOnYukleme';
 import { bacakEtiketPinleri, hapGlifAnahtari, rotaYuvaKatmanlari, yonOklari, yuvaSayisi } from './rota';
@@ -297,7 +297,7 @@ export function Harita({
             // #65: seçili iğnenin çapası ucu; dairelerde merkez.
             anchor={p.secili && !seciliKareMi(p) ? (p.boy === 34 ? IGNE_CAPA_34 : IGNE_CAPA) : { x: 0.5, y: 0.5 }}
             tracksViewChanges={false}
-            opacity={p.opaklik ?? 1}
+            opacity={isaretciOpakligi(p)}
             zIndex={pinZ(p)}
             // #776 KK5: PNG küme balonu da ekran okuyucuda "{N} yer, yakınlaştırmak için dokun".
             {...isaretciErisimi(p)}
@@ -438,7 +438,7 @@ function OzelIsaretci({
       // #776 KK5 (#758 KK13 takibi): v18 hap, gün dairesi ve küme ekran okuyucuda okunur; ad işaretçisi (yalnız etiket) okunmaz.
       {...(yalnizEtiket ? {} : isaretciErisimi(p))}
       // #42 KK5: seçili güne ait olmayan pinler soluk.
-      opacity={p.opaklik ?? 1}
+      opacity={isaretciOpakligi(p)}
       zIndex={pinZ(p)}
       draggable={!yalnizEtiket && p.surukle}
       onDragEnd={(e) =>

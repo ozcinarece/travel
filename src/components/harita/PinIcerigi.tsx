@@ -73,6 +73,14 @@ export function pinGorselAdi(pin: HaritaPini): string | undefined {
   return ad in PIN_IKONLARI ? ad : undefined;
 }
 
+/**
+ * #776 KK4: işaretçinin (Marker / AdvancedMarker) opaklığı. Gün dairesinin %90'ı içeride yalnız daireye verilir (avatar tam
+ * opak), işaretçi 1; diğer pinlerde `opaklik`.
+ */
+export function isaretciOpakligi(pin: HaritaPini): number {
+  return pin.tur === 'gun' ? 1 : (pin.opaklik ?? 1);
+}
+
 /** #776 KK4: gün dairesindeki avatarın dış çapı ve daireden taşması (kanvas: sağdan 8, üstten 10). */
 const GUN_AVATAR_CAP = 16;
 const GUN_AVATAR_TASMA_SAG = 8;
@@ -307,10 +315,14 @@ function V18Pin({ pin }: { pin: HaritaPini }) {
   if (pin.tur === 'gun') {
     const gunArkadas = pin.arkadas;
     return (
-      // #776 KK4: avatar taşması için pay her yanda eşit (çapa daire merkezinde kalır).
+      // #776 KK4: avatar taşması için pay her yanda eşit (çapa daire merkezinde kalır). Avatar dairenin KARDEŞİ: mutlak konum
+      // kenarsız sarmalayıcıdan ölçülür (dairenin 2 pt kenarının içinden değil), taşma tam sağdan 8 / üstten 10. %90 opaklık
+      // (`opaklik`) yalnız dairede; avatar tam opak (işaretçi opaklığı `isaretciOpakligi` ile 1).
       <View style={[s.v18Pay, gunArkadas && s.v18GunAvatarPay]} collapsable={false}>
-        <View style={[s.v18Gun, s.v18KucukGolge, { backgroundColor: pin.renk }]}>
-          <Text style={[s.v18GunMetin, { color: gunUstuMetin(pin.renk) }]}>{pin.etiket ?? ''}</Text>
+        <View testID="gun-sarmal" style={s.v18GunSarmal}>
+          <View testID="gun-daire" style={[s.v18Gun, s.v18KucukGolge, { backgroundColor: pin.renk, opacity: pin.opaklik ?? 1 }]}>
+            <Text style={[s.v18GunMetin, { color: gunUstuMetin(pin.renk) }]}>{pin.etiket ?? ''}</Text>
+          </View>
           {gunArkadas ? (
             <View testID="gun-avatar" style={[s.v18GunAvatar, !gunArkadas.harf && s.v18GunAvatarGizli]}>
               {gunArkadas.harf ? <Text style={s.v18GunAvatarMetin}>{gunArkadas.harf}</Text> : null}
@@ -391,6 +403,7 @@ const s = StyleSheet.create({
   // #776 KK4 (kanvas `YerEkle_v18_Haller` 3): 22 pt dairenin sağ üstünde dıştan 16 pt Gece avatar (sağdan 8, üstten 10 taşar),
   // 2 pt beyaz kenar, 8/800 beyaz baş harf; adı gizli üyede (#510) baş harfsiz gri #C4C9D4.
   v18GunAvatarPay: { padding: GUN_AVATAR_TASMA_UST },
+  v18GunSarmal: { width: GUN_PIN_CAP, height: GUN_PIN_CAP },
   v18GunAvatar: { position: 'absolute', top: -GUN_AVATAR_TASMA_UST, right: -GUN_AVATAR_TASMA_SAG, width: GUN_AVATAR_CAP, height: GUN_AVATAR_CAP, borderRadius: GUN_AVATAR_CAP / 2, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   v18GunAvatarGizli: { backgroundColor: yerEkleV18.gunsuz },
   v18GunAvatarMetin: { fontFamily: yazi.ekstra, fontSize: 8, lineHeight: 10, color: renk.zemin },

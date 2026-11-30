@@ -3,14 +3,17 @@
 // 2,6 çizgi), altında 10 pt boşluk ve 1 pt #E4E7EE çizgi. Satır: 56 pt foto (köşe 12) ya da kamera, ad (16/800 Lacivert), alt
 // satırda 10 pt gün rengi noktası (güne atanmamışsa gri #C4C9D4) + "N. gün · kategori · {ad} ekledi" (13, #5B6178); sağda
 // 34 pt "Çıkar" (1,5 pt #D5DAE5 çerçeve, 13/800 Lacivert). Satır 10 pt üst/alt, altında 1 pt #E4E7EE çizgi, aralık 12, kenar 16.
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View, type ViewToken } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { SayfaHali } from '@/components/harita/AltSayfa';
 import { Kamera } from '@/components/ortak/YerSatiri';
 import { Foto } from '@/components/ui/Foto';
 import { SayfaKaydirmasi, useSayfaKaydirma } from '@/components/ui/sayfaCekme';
+import { useIlFotolari } from '@/features/icerik/ilOnerileri';
 import { t } from '@/i18n';
+import { erisimOdagi } from '@/lib/erisimOdagi';
 import { anaV5, renk, yazi, yerEkleV18 } from '@/theme';
 
 export type ListendekiSatir = {
@@ -20,23 +23,28 @@ export type ListendekiSatir = {
   alt: string;
   /** Noktanın rengi (`listendeNoktaRengi`). */
   nokta: string;
-  foto: string | null | undefined;
   /** Verilmezse "Çıkar" yok (iyimser satır henüz sunucuda değil). */
   onCikar?: () => void;
 };
 
 const KENAR = 16;
 
+
 /** Şerit; tutamağa dokunmak çekmeceyi `IlCekmeceSeridi` gibi açar / indirir (✕ değil: Listendekiler açık kalır). */
 export function ListendekilerSeridi({ sayi, hal, onHal, onKapat }: { sayi: number; hal: SayfaHali; onHal: (h: SayfaHali) => void; onKapat: () => void }) {
   const katli = hal === 'katli';
+  // #776 inceleme 6: açılınca ekran okuyucu odağı başlığa.
+  const baslik = useRef<Text>(null);
+  useEffect(() => {
+    erisimOdagi(baslik.current as unknown as View | null);
+  }, []);
   return (
     <View style={s.serit}>
       <Pressable accessibilityRole="button" accessibilityLabel={t(katli ? 'kesfet.cekmece.ac' : 'kesfet.cekmece.kapat')} onPress={() => onHal(katli ? 'yari' : 'katli')} hitSlop={8} style={s.tutamakDokunma}>
         <View style={s.tutamak} />
       </Pressable>
       <View style={s.baslikSatir}>
-        <Text style={s.baslik} accessibilityRole="header" numberOfLines={1}>
+        <Text ref={baslik} style={s.baslik} accessibilityRole="header" numberOfLines={1}>
           {t('kesfet.v18.listendekiler', { n: sayi })}
         </Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t('kesfet.v18.listendekilerKapat')} onPress={onKapat} hitSlop={4} style={({ pressed }) => [s.kapat, pressed && { opacity: 0.7 }]}>
@@ -49,12 +57,23 @@ export function ListendekilerSeridi({ sayi, hal, onHal, onKapat }: { sayi: numbe
   );
 }
 
+/** Gövde. Fotoğraf yalnız ekranda görünmüş satırlar için istenir (`IlYerListesi` v18 kalıbı; birikir, aynı kimlik bir kez). */
 export function ListendekilerGovdesi({ yukseklik, satirlar }: { yukseklik: number; satirlar: readonly ListendekiSatir[] }) {
   const kaydirma = useSayfaKaydirma();
+  const [gorulen, setGorulen] = useState<ReadonlySet<string>>(() => new Set());
+  // FlatList bu işlevin değişmemesini ister (boş bağımlılık).
+  const gorunurlukDegisti = useCallback(({ viewableItems }: { viewableItems: ViewToken<ListendekiSatir>[] }) => {
+    const yeni = viewableItems.flatMap((v) => (v.item ? [v.item.placeId] : []));
+    setGorulen((o) => (yeni.every((id) => o.has(id)) ? o : new Set([...o, ...yeni])));
+  }, []);
+  const fotoIdleri = useMemo(() => satirlar.flatMap((x) => (gorulen.has(x.placeId) ? [x.placeId] : [])), [satirlar, gorulen]);
+  const fotolar = useIlFotolari(fotoIdleri);
   return (
     <SayfaKaydirmasi>
       <FlatList
+        testID="listendekiler-liste"
         data={satirlar}
+        onViewableItemsChanged={gorunurlukDegisti}
         keyExtractor={(x) => x.placeId}
         style={{ height: yukseklik }}
         contentContainerStyle={s.liste}
@@ -62,17 +81,17 @@ export function ListendekilerGovdesi({ yukseklik, satirlar }: { yukseklik: numbe
         scrollEventThrottle={16}
         bounces={false}
         overScrollMode="never"
-        renderItem={({ item }) => <ListendekiSatiri satir={item} />}
+        renderItem={({ item }) => <ListendekiSatiri satir={item} foto={fotolar.data?.[item.placeId]} />}
       />
     </SayfaKaydirmasi>
   );
 }
 
-function ListendekiSatiri({ satir }: { satir: ListendekiSatir }) {
+function ListendekiSatiri({ satir, foto }: { satir: ListendekiSatir; foto: string | null | undefined }) {
   return (
     <View style={s.satir} testID={`listende-${satir.placeId}`}>
       <View style={s.bilgi} accessible accessibilityLabel={[satir.ad, satir.alt].filter(Boolean).join(', ')}>
-        <View style={s.foto}>{satir.foto ? <Foto source={{ uri: satir.foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : <Kamera />}</View>
+        <View style={s.foto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : <Kamera />}</View>
         <View style={s.metin}>
           <Text style={s.ad} numberOfLines={1}>
             {satir.ad}

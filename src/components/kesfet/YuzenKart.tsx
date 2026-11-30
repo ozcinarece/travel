@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { useIosDuyuru } from '@/components/ui/EklemeDurumSatiri';
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
 import { Kamera, yerSatiriEtiketi } from '@/components/ortak/YerSatiri';
 import { Foto } from '@/components/ui/Foto';
@@ -30,11 +31,15 @@ type Props = {
   yakininda: YakinindaCipi[];
   /** #776 KK3: kartın altındaki 13 px gri satır ("1,5 km içinde … yok." ya da istek hatası); yoksa çizilmez. */
   bilgi?: string | null;
+  /** #776 KK3: kartın ölçülen yüksekliği (bilgi satırı çıkınca uzar); bant ve kamera hesabı bunu kullanır. */
+  onYukseklik?: (pt: number) => void;
 };
 
-export function YuzenKart({ ad, alt, foto, ekleyen, ekle, onAyrinti, yakininda, bilgi }: Props) {
+export function YuzenKart({ ad, alt, foto, ekleyen, ekle, onAyrinti, yakininda, bilgi, onYukseklik }: Props) {
+  // #776 KK3: iOS'ta canlı bölge yok; bilgi / hata satırı değişince bir kez duyurulur.
+  useIosDuyuru(bilgi);
   return (
-    <View style={s.kart} testID="yuzen-kart">
+    <View style={s.kart} testID="yuzen-kart" onLayout={onYukseklik ? (e) => onYukseklik(Math.round(e.nativeEvent.layout.height)) : undefined}>
       <View style={s.ust}>
         <Pressable
           accessibilityRole="button"
@@ -110,7 +115,7 @@ function YukleniyorHalkasi() {
   );
 }
 
-/** Kartın kamera hesabındaki yaklaşık yüksekliği (64 foto + 2 × 12 dolgu + 10 aralık + 1 + 10 + 34 çip satırı). */
+/** Kartın kamera hesabındaki yaklaşık yüksekliği (ölçüm gelmeden; #776 KK3: ölçülünce `onYukseklik`) (64 foto + 2 × 12 dolgu + 10 aralık + 1 + 10 + 34 çip satırı). */
 export const YUZEN_KART_YUKSEKLIK = 143;
 /** Kartın sekme çubuğuna uzaklığı (kanvas: alt 96 = 84 sekme çubuğu + 12). */
 export const YUZEN_KART_ALT = 12;
