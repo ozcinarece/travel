@@ -8,7 +8,7 @@ import { renk } from '@/theme';
 import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
-import { PinIcerigi } from './PinIcerigi';
+import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaProps, HaritaSigdirma } from './tipler';
@@ -198,7 +198,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
                 const konum = e.latLng;
                 if (konum) onPinSuruklendi?.(p.id, { lat: konum.lat(), lng: konum.lng() });
               }}>
-              <View style={{ opacity: p.opaklik ?? 1 }}>
+              <View style={{ opacity: isaretciOpakligi(p) }}>
                 <PinIcerigi pin={p} etiketGizli={gizli.etiket.has(p.id) && !p.secili} detay={detay} />
               </View>
             </AdvancedMarker>
