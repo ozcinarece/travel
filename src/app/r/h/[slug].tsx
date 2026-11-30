@@ -5,11 +5,12 @@
 // KK3–KK6: girişsiz kişi alıcı ekranını (kanvas `Sos_v6_Alici`) hazır gezi verisiyle görür; paylaşan adı ve "N kişi gezdi"
 // yok. Bulunmayan / yayında olmayan slug: "Bu link açılmıyor" (`Sos_v6_Kapali`). "Seyahatime al" → giriş; girişten sonra
 // aynı hazır gezi Seyahatime al çekmecesi açık açılır (`bekleyenHaziriYaz`). Girişten sonra hem ana sayfa hem yığında kalan
-// bu ekran bekleyen kaydı arar; kaydı yalnız biri alır (`bekleyenHaziriAl`), hazır gezi bir kez açılır.
+// bu ekran bekleyen kaydı arar; kaydı yalnız biri alır (`bekleyenHaziriAl`), hazır gezi bir kez açılır. Kaydı ana sayfa
+// aldıysa bu ekran odağa gelince kendini yığından çıkarır (#809 KK3).
 // KK9: girişsiz açılışta olay yazılmaz; girişli açılışın olayını hazır gezi ekranı yazar (`paylasim=1`). Eski `/gezi/`
 // linkinden (`eski=1`) gelende olay yok.
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { AgHatasi, AliciGovdesi, AliciYukleniyor, KapaliEkran } from '@/components/paylasim/AliciEkrani';
@@ -36,13 +37,18 @@ export default function HazirPaylasimEkrani() {
 /** KK2 · KK5: girişliyi hazır gezi ekranına götürür (bir kez). */
 function GirisliYonlendirme({ slug, paylasim, girisBekleniyor }: { slug: string; paylasim: boolean; girisBekleniyor: boolean }) {
   const gitti = useRef(false);
+  // #809 KK3: girişten dönüşte hazır geziyi ana sayfa açtıysa bu ekranın işi biter; yığında yükleme olarak kalmaz.
+  const [cik, setCik] = useState(false);
   useEffect(() => {
     if (gitti.current) return;
     gitti.current = true;
     void (async () => {
       const b = await bekleyenHaziriAl(slug);
       // Girişten dönüşte kaydı ana sayfa aldıysa hazır geziyi o açtı; bu ekran ikinci kez açmaz.
-      if (!b && girisBekleniyor) return;
+      if (!b && girisBekleniyor) {
+        setCik(true);
+        return;
+      }
       const hedef = { slug, al: b?.al ?? false, paylasim: b?.paylasim ?? paylasim };
       acilisKarariniKapat();
       if (Platform.OS !== 'web' && router.canGoBack()) {
@@ -54,7 +60,16 @@ function GirisliYonlendirme({ slug, paylasim, girisBekleniyor }: { slug: string;
       router.replace('/(tabs)');
     })();
   }, [slug, paylasim, girisBekleniyor]);
-  return <AliciYukleniyor />;
+  // KK3: hazır gezi bu ekranın üstünde açık; geri tuşuyla buraya dönülünce (odak) ekran kendini yığından çıkarır. Odak
+  // dışındayken çıkmaz: `back` üstteki hazır geziyi kapatırdı.
+  useFocusEffect(
+    useCallback(() => {
+      if (!cik) return;
+      if (router.canGoBack()) router.back();
+      else router.replace('/(tabs)');
+    }, [cik]),
+  );
+  return cik ? null : <AliciYukleniyor />;
 }
 
 function GirissizEkran({ slug, paylasim, onGiriseGidiyor }: { slug: string; paylasim: boolean; onGiriseGidiyor: () => void }) {

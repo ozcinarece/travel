@@ -24,6 +24,7 @@ const mockIzin = jest.fn(async (_s: string) => true);
 const mockOlay = jest.fn();
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), geriVar: false };
 const mockParam: { slug: string | string[]; eski?: string } = { slug: 'eskisehirde-bir-gun' };
+const mockOdak = { var: true };
 
 /** Supabase sahte: tablo okumaları kaydedilir; Edge Function (Places) çağrısı testi düşürür. */
 const mockTablolar: string[] = [];
@@ -53,6 +54,12 @@ jest.mock('expo-router', () => ({
     canGoBack: () => mockRouter.geriVar,
   },
   useLocalSearchParams: () => mockParam,
+  // Odaktaysa (mockOdak.var) geri çağrı etkin; #809 KK3 için odak dışı / odağa dönüş taklit edilir.
+  useFocusEffect: (cb: () => void) => {
+    const { useEffect } = jest.requireActual<typeof import('react')>('react');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useEffect(() => (mockOdak.var ? cb() : undefined), [cb, mockOdak.var]);
+  },
 }));
 // Yalnız veri sorgusu ve harita izni taklit; bekleyen kayıt (bekleyenHaziri*) gerçek, depolama bellek içi AsyncStorage taklidi.
 jest.mock('@/features/paylasim/hazir', () => {
@@ -96,6 +103,7 @@ beforeEach(async () => {
   mockOturum.hesapli = false;
   mockOturum.hazir = true;
   mockRouter.geriVar = false;
+  mockOdak.var = true;
   for (const k of Object.keys(mockParam)) delete (mockParam as Record<string, unknown>)[k];
   mockParam.slug = SLUG;
   mockSorgu.data = ozet;
@@ -309,6 +317,38 @@ describe('#803 KK5 gidiş-dönüş: girişsiz "Seyahatime al" → giriş → ayn
       await new Promise((r) => setTimeout(r, 20));
     });
     expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(geziAcilislari()).toHaveLength(0);
+  });
+
+  it('#809 KK3: ana sayfa kaydı aldıysa ekran yüklemede kalmaz; odağa dönünce kendini yığından çıkarır', async () => {
+    const ekran = await girisYap();
+    expect(await gercek.bekleyenHaziriAl()).toEqual({ slug: SLUG, al: true, paylasim: true });
+    // Hazır gezi bu ekranın üstünde açık: odak dışındayken geri çağrılmaz (üstteki hazır gezi kapanmasın).
+    mockOdak.var = false;
+    mockOturum.hesapli = true;
+    mockRouter.geriVar = true;
+    ekran.rerender(<HazirPaylasimEkrani />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(screen.toJSON()).toBeNull();
+    // Geri tuşuyla bu ekrana dönüldü: yükleme görünmeden kendini çıkarır.
+    mockOdak.var = true;
+    ekran.rerender(<HazirPaylasimEkrani />);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(geziAcilislari()).toHaveLength(0);
+  });
+
+  it('#809 KK3: yığında önceki ekran yoksa ana sayfaya geçer', async () => {
+    const ekran = await girisYap();
+    await gercek.bekleyenHaziriAl();
+    mockOturum.hesapli = true;
+    mockRouter.geriVar = false;
+    ekran.rerender(<HazirPaylasimEkrani />);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/(tabs)'));
+    expect(mockRouter.back).not.toHaveBeenCalled();
     expect(geziAcilislari()).toHaveLength(0);
   });
 });

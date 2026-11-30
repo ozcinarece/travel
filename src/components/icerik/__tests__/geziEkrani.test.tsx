@@ -9,7 +9,9 @@ import fs from 'fs';
 import path from 'path';
 import { Linking, ScrollView, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { router } from 'expo-router';
 
+import { t } from '@/i18n';
 import type { GeziDetay } from '@/lib/tipler';
 
 import GeziEkrani from '@/app/gezi/[slug]';
@@ -83,13 +85,14 @@ jest.mock('@/lib/supabase', () => {
     let secim = '';
     const filtre: Record<string, unknown> = {};
     let tek = false;
+    let kati = false;
     let yazma: Satir | null = null;
     const z: Record<string, unknown> = {};
     for (const k of ['order', 'in', 'gte', 'not', 'limit', 'match', 'delete', 'is', 'neq', 'gt', 'lt']) z[k] = () => z;
     z.select = (s = '') => ((secim = s), z);
     z.insert = (r: Satir) => ((yazma = r), z);
     z.eq = (k: string, v: unknown) => ((filtre[k] = v), z);
-    z.single = () => ((tek = true), z);
+    z.single = () => ((tek = true), (kati = true), z);
     z.maybeSingle = () => ((tek = true), z);
     z.then = (coz: (v: unknown) => unknown, red: (e: unknown) => unknown) => {
       const cevap = (v: unknown) => Promise.resolve(v).then(coz, red);
@@ -106,7 +109,10 @@ jest.mock('@/lib/supabase', () => {
         if (mockDurum.belirsizSema && /gezi_duraklari\(/.test(secim)) {
           return cevap({ data: null, error: { code: 'PGRST201', message: "Could not embed because more than one relationship was found for 'gezi_gunleri' and 'gezi_duraklari'" } });
         }
-        return cevap({ data: mockDurum.geziler[filtre.slug as string] ?? null, error: null });
+        const g = mockDurum.geziler[filtre.slug as string];
+        // `.single()` satır bulamazsa PostgREST PGRST116 döner (bulunmayan ya da yayından kalkmış gezi, #809).
+        if (!g && kati) return cevap({ data: null, error: { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' } });
+        return cevap({ data: g ?? null, error: null });
       }
       return cevap({ data: tek ? null : [], error: null });
     };
@@ -200,9 +206,10 @@ const GEZILER: Record<string, JsonGezi> = {
 const istemciler: QueryClient[] = [];
 afterEach(() => istemciler.splice(0).forEach((qc) => qc.clear()));
 
-function ac(slug: string) {
+function ac(slug: string, retry: number | false = false) {
   mockDurum.slug = slug;
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
+  // `useGezi` kendi yeniden deneme kuralını taşır; testte bekleme olmasın.
+  const qc = new QueryClient({ defaultOptions: { queries: { retry, retryDelay: 0, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   istemciler.push(qc);
   return render(
     <QueryClientProvider client={qc}>
@@ -264,11 +271,29 @@ describe('#199 önerilen gezi ekranı', () => {
   });
 
   it('gezi yüklenemezse sebep görünür ve "Yeniden dene" sayfayı açar', async () => {
-    mockDurum.hataVer = 1;
+    // İlk deneme ve 3 yeniden deneme düşer (`useGezi` ağ / sunucu hatasında yeniden dener).
+    mockDurum.hataVer = 4;
     ac('eskisehirde-uc-gun');
     expect(await screen.findByText(/PGRST201 · Could not embed/)).toBeTruthy();
-    fireEvent.press(screen.getByText('Yeniden dene'));
+    fireEvent.press(screen.getByText(t('genel.yenidenDene')));
     expect(await screen.findByText(mockDurum.geziler['eskisehirde-uc-gun'].baslik)).toBeTruthy();
+  });
+
+  it('#809 KK2: bulunmayan ya da yayından kalkmış gezi "Bu link açılmıyor" (Sos_v6_Kapali); hata kodu ve "Yeniden dene" yok', async () => {
+    ac('yayindan-kalkmis-gezi');
+    expect(await screen.findByText(t('paylasim.gecersizBaslik'))).toBeTruthy();
+    expect(screen.getByText(t('paylasim.gecersizMetin'))).toBeTruthy();
+    expect(screen.queryByText(t('genel.yenidenDene'))).toBeNull();
+    expect(screen.queryByText(/PGRST116/)).toBeNull();
+    fireEvent.press(screen.getByText(t('paylasim.hazirGeziler')));
+    expect(router.replace).toHaveBeenCalledWith('/geziler');
+  });
+
+  it('#809 KK2: kayıt yoksa yeniden denenmez (tek istek); ağ hatası yeniden denenir', async () => {
+    ac('yayindan-kalkmis-gezi', 3);
+    expect(await screen.findByText(t('paylasim.gecersizBaslik'))).toBeTruthy();
+    await bekle();
+    expect(mockDurum.secimler).toHaveLength(1);
   });
 
   it('KK3: harita hata verirse yalnız harita bölümü kart olur; başlık, geri, gün düğmeleri ve duraklar çalışır', async () => {
