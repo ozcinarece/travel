@@ -16,7 +16,7 @@ import { Buton } from '@/components/ui/Buton';
 import { useDavetGonder } from '@/features/davet/uygulamaIci';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
-import { ilSlugu, useIlYerleri } from '@/features/icerik/ilOnerileri';
+import { ilEslesmesi, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { icerikPlaceId, olayYaz, sehirEslestir, useSehirler, useYerlerIle } from '@/features/icerik/sorgular';
 import { useYerleriEkle } from '@/features/icerik/yerEkle';
 import { useMekanEkle, useMekanGuncelle, useMekanlar, useMekanSil } from '@/features/mekanlar/sorgular';
@@ -200,7 +200,7 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
   const onerilenAd = seyahatAdiOner(sehir ? [sehir.ad] : []);
   const rehberSehir = sehirEslestir(sehirler.data, sehir);
   // #401 KK5: ilin yayında listesi varsa 3. adım ondan dolar (seyahat açılınca önceden istenir; 2. adımda hazır olur).
-  const ilYerleri = useIlYerleri(tripId ? ilSlugu(rehberSehir, sehir?.ad ?? seyahat.data?.city_label) : null);
+  const ilYerleri = useIlYerleri(tripId ? ilEslesmesi(rehberSehir, sehir?.ad ?? seyahat.data?.city_label) : null);
   const taslakSehri = useTaslakSehri();
   const taslakTarihi = useTaslakTarihi();
   // Taslağın kayıtlı şehri (KK3b: Vazgeç'te şehir buna döner).

@@ -72,7 +72,7 @@ jest.mock('@/features/icerik/sorgular', () => ({
 jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: [] }) }));
 jest.mock('@/features/davet/uygulamaIci', () => ({ useDavetGonder: () => ({ mutateAsync: jest.fn() }) }));
 jest.mock('@/features/icerik/yerEkle', () => ({ useYerleriEkle: () => mockYerEkle }));
-jest.mock('@/features/icerik/ilOnerileri', () => ({ ilSlugu: () => null, useIlYerleri: () => mockBos }));
+jest.mock('@/features/icerik/ilOnerileri', () => ({ ilSlugu: () => null, ilEslesmesi: () => null, useIlYerleri: () => mockBos }));
 jest.mock('@/features/sihirbaz/planUygula', () => ({ ...jest.requireActual<object>('@/features/sihirbaz/planUygula'), usePlaniUygula: () => mockMut, usePlanOnizlemeOnceligi: () => undefined }));
 jest.mock('@/features/sihirbaz/taslak', () => ({
   ...jest.requireActual<object>('@/features/sihirbaz/taslak'),

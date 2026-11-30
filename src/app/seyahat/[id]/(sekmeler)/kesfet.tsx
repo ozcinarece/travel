@@ -32,7 +32,7 @@ import { AlandaAraHapi, CekmeceKartlari, CekmeceSatirlari, CekmeceSeridi, Harita
 import { EkCip, HizliCipler } from '@/components/kesfet/HizliCipler';
 import { IlCekmeceGovdesi, IlCekmeceSeridi } from '@/components/kesfet/IlCekmecesi';
 import type { SayfaHali } from '@/components/harita/AltSayfa';
-import { doluKategoriler, ilHaritaYerleri, ilSlugu, mekanHafifi, sekmeyeGore, useIlYerleri, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
+import { doluKategoriler, ilEslesmesi, ilHaritaYerleri, mekanHafifi, sekmeyeGore, useIlYerleri, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
 import { bolgeHaplari, oneriPinPlani, uzaklikMetni, type BolgeHapi } from '@/features/yerler/yerEkleV18';
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { kartKamerasi } from '@/features/program/durakKarti';
@@ -267,7 +267,7 @@ function Kesfet({
   const sehirler = useSehirler();
   const rehberSehir = sehirEslestir(sehirler.data, { ad: seyahat.city_label, lat: seyahatMerkezi?.lat ?? null, lng: seyahatMerkezi?.lng ?? null });
   // #401 KK6: il listesinin anahtarı (aşağıda).
-  const ilSlug = sehirler.isPending ? null : ilSlugu(rehberSehir, seyahat.city_label);
+  const ilEs = sehirler.isPending ? null : ilEslesmesi(rehberSehir, seyahat.city_label);
   const sehirLat = sehirler.isPending ? null : (rehberSehir?.lat ?? seyahatMerkezi?.lat ?? null);
   const sehirLng = sehirler.isPending ? null : (rehberSehir?.lng ?? seyahatMerkezi?.lng ?? null);
   const sehirMerkezi = useMemo(() => (sehirLat == null || sehirLng == null ? null : { lat: sehirLat, lng: sehirLng }), [sehirLat, sehirLng]);
@@ -277,7 +277,7 @@ function Kesfet({
   // altı çizili kategori sekmeleri); Keşfet'in hızlı çipleri, filtre düğmesi ve açılıştaki şehir listesi (Google yakın arama)
   // kalkar — Google yalnız çekmecenin altındaki "Yakındaki diğer yerler" açılınca istenir. Liste istenirken de Google'a gidilmez;
   // liste yoksa (ya da alınamadıysa) ekran bugünkü gibi.
-  const ilYerleri = useIlYerleri(ilSlug);
+  const ilYerleri = useIlYerleri(ilEs);
   const ilListesi = ilYerleri.data && ilYerleri.data.length > 0 ? ilYerleri.data : null;
   // Şehirler ya da il listesi gelirken eski Keşfet parçaları (hızlı çipler, filtre, şerit) çizilmez; sonra kaybolmasınlar.
   const ilBekliyor = sehirler.isPending || ilYerleri.isLoading;

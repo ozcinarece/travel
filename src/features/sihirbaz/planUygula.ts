@@ -86,7 +86,7 @@ export function sureli<T>(is: Promise<T>, ms: number): Promise<T | undefined> {
   });
 }
 
-/** Seyahatin il listesi anahtarı (uygulamadaki `ilSlugu` ile aynı: rehber şehri, yoksa şehir adı). Okunamazsa null. */
+/** Seyahatin il listesi anahtarı (uygulamadaki `ilSlugu` — `ilEslesmesi` — ile aynı, #777 KK1). Okunamazsa null. */
 async function seyahatIlSlugu(seyahatId: string): Promise<string | null> {
   const [seyahat, sehirler] = await Promise.all([
     supabase.from('trips').select('city_label, lat, lng').eq('id', seyahatId).maybeSingle(),
