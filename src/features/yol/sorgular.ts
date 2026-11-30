@@ -6,7 +6,7 @@
 // PGRST205) `useYolHazir` false döner ve hiçbir giriş görünmez; mevcut ekranların sorgularına yeni sütun ya da süzgeç eklenmez.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import { harcamaAnahtari } from '@/features/harcama/sorgular';
 import { YOL_CIFTI_ALANLARI, type YolAyarlari, type YolCifti } from '@/features/yonetim/yolFiyat';
@@ -136,32 +136,19 @@ export function useYolCanli(seyahatId: string | undefined, etkin: boolean) {
   }, [seyahatId, session, etkin, qc]);
 }
 
-/** Sohbet kartının metni (tr.json'dan) ve 23505 = kart zaten düştü (KK10: seyahat başına bir kez). */
-export async function sohbetKartiDusur(seyahatId: string, metin: string): Promise<void> {
-  const { error } = await supabase.from('mesajlar').insert({ trip_id: seyahatId, tur: 'yol', metin });
-  if (error && error.code !== '23505') throw error;
-}
-
 /**
- * KK8: oy ver / taşı (upsert; üye başına tek oy). KK10: kişinin ilk oyu ise sohbete "Nasıl gidelim?" kartı düşer; kart
- * sunucuda seyahat başına tektir, ikinci deneme yok sayılır. Kart düşmezse oy yine geçerlidir.
+ * KK8: oy ver / taşı (upsert; üye başına tek oy). KK10: gezideki ilk oyda sohbete "Nasıl gidelim?" kartı sunucuda düşer
+ * (`yol_oylari` ekleme tetikleyicisi, seyahat başına bir kez); istemci kart yazmaz. İlk oyda sohbet yenilenir.
  */
-export function useYolOyVer(seyahatId: string, kartMetni: string) {
+export function useYolOyVer(seyahatId: string) {
   const qc = useQueryClient();
   const { session } = useOturum();
   return useMutation({
-    mutationFn: async ({ secenek, ilkOy }: { secenek: YolSecenegi; ilkOy: boolean }) => {
+    mutationFn: async ({ secenek }: { secenek: YolSecenegi; ilkOy: boolean }) => {
       const { error } = await supabase
         .from('yol_oylari')
         .upsert({ trip_id: seyahatId, user_id: session!.user.id, secenek, updated_at: new Date().toISOString() }, { onConflict: 'trip_id,user_id' });
       if (error) throw error;
-      if (ilkOy) {
-        try {
-          await sohbetKartiDusur(seyahatId, kartMetni);
-        } catch {
-          // kart düşmedi: oy geçerli, akış sürer
-        }
-      }
     },
     onMutate: ({ secenek }) => {
       const ben = session?.user.id;
@@ -249,27 +236,35 @@ export function evSehriCoz(ham: string | null): Kalkis | null {
   }
 }
 
+/** React Query anahtarı: ev şehri tek ortak kaynaktan okunur (gezi sayfasındaki giriş ile yol ekranı aynı değeri görür, KK1). */
+export const evSehriSorguAnahtari = (uid: string | undefined) => ['yol-ev-sehri', uid] as const;
+
 export function useEvSehri(): { evSehri: Kalkis | null; yuklendi: boolean; kaydet: (k: Kalkis) => void } {
+  const qc = useQueryClient();
   const { session } = useOturum();
   const uid = session?.user.id;
-  const [durum, setDurum] = useState<{ uid: string | undefined; deger: Kalkis | null; yuklendi: boolean }>({ uid, deger: null, yuklendi: false });
-  useEffect(() => {
-    let iptal = false;
-    if (!uid) return;
-    AsyncStorage.getItem(evSehriAnahtari(uid))
-      .then((ham) => !iptal && setDurum({ uid, deger: evSehriCoz(ham), yuklendi: true }))
-      .catch(() => !iptal && setDurum({ uid, deger: null, yuklendi: true }));
-    return () => {
-      iptal = true;
-    };
-  }, [uid]);
+  const q = useQuery({
+    queryKey: evSehriSorguAnahtari(uid),
+    enabled: !!uid,
+    // Cihazdan okunur: çevrimdışında da çalışsın; değer yalnız `kaydet` ile değişir.
+    networkMode: 'always',
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      try {
+        return evSehriCoz(await AsyncStorage.getItem(evSehriAnahtari(uid!)));
+      } catch {
+        return null;
+      }
+    },
+  });
   const kaydet = useCallback(
     (k: Kalkis) => {
-      setDurum({ uid, deger: k, yuklendi: true });
-      if (uid) void AsyncStorage.setItem(evSehriAnahtari(uid), JSON.stringify(k)).catch(() => undefined);
+      if (!uid) return;
+      qc.setQueryData(evSehriSorguAnahtari(uid), k);
+      void AsyncStorage.setItem(evSehriAnahtari(uid), JSON.stringify(k)).catch(() => undefined);
     },
-    [uid],
+    [qc, uid],
   );
-  const gecerli = durum.uid === uid;
-  return { evSehri: gecerli ? durum.deger : null, yuklendi: gecerli && durum.yuklendi, kaydet };
+  return { evSehri: q.data ?? null, yuklendi: q.isSuccess, kaydet };
 }

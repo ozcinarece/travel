@@ -2,13 +2,14 @@
 // PGRST205) "Nasıl gidelim?" girişi görünmez ve yeniden denenmez; ana harcama sorgusuna `taslak` süzgeci eklenmez.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { useHarcamalar } from '@/features/harcama/sorgular';
 
 import { useYolGirisi } from '../giris';
-import { useYolHazir } from '../sorgular';
+import { evSehriAnahtari, useEvSehri, useYolHazir } from '../sorgular';
 
 const mockDurum: { yolHatasi: { code: string; message: string } | null; istekler: string[]; esitlikler: [string, unknown][] } = {
   yolHatasi: null,
@@ -52,7 +53,8 @@ function sarmal() {
 
 const seyahat = { city_place_id: 'ChIJ-eskisehir', city_label: 'Eskişehir' };
 
-beforeEach(() => {
+beforeEach(async () => {
+  await AsyncStorage.clear();
   mockDurum.yolHatasi = null;
   mockDurum.istekler = [];
   mockDurum.esitlikler = [];
@@ -87,6 +89,37 @@ describe('useYolHazir / useYolGirisi', () => {
     await waitFor(() => expect(result.current.hazir).toBe(true));
     await waitFor(() => expect(result.current.giris.gorunur).toBe(true));
     expect(result.current.giris.varis).toBe('Eskişehir');
+  });
+});
+
+describe('KK1 ev şehri ortak kaynaktan', () => {
+  it('yol ekranında kaydedilen ev şehri, ayrı bileşendeki gezi sayfası girişini hemen günceller ve cihaza yazılır', async () => {
+    const Sarmal = sarmal();
+    const giris = renderHook(() => useYolGirisi(seyahat), { wrapper: Sarmal });
+    const ekran = renderHook(() => useEvSehri(), { wrapper: Sarmal });
+    await waitFor(() => expect(giris.result.current.gorunur).toBe(true));
+    expect(giris.result.current.kalkis).toBeNull();
+
+    const istanbul = { place_id: 'ChIJ-istanbul-737', ad: 'İstanbul' };
+    act(() => ekran.result.current.kaydet(istanbul));
+    await waitFor(() => expect(ekran.result.current.evSehri).toEqual(istanbul));
+    await waitFor(() => expect(giris.result.current.kalkis).toEqual(istanbul));
+    expect(giris.result.current.gorunur).toBe(true);
+    await waitFor(async () => expect(await AsyncStorage.getItem(evSehriAnahtari('ben'))).toBe(JSON.stringify(istanbul)));
+  });
+
+  it('cihazdaki değer bir kez okunur ve bütün bileşenlere aynı gelir', async () => {
+    await AsyncStorage.setItem(evSehriAnahtari('ben'), JSON.stringify({ place_id: 'ChIJ-ankara-7370', ad: 'Ankara' }));
+    const okuma = jest.spyOn(AsyncStorage, 'getItem');
+    okuma.mockClear();
+    const Sarmal = sarmal();
+    const a = renderHook(() => useEvSehri(), { wrapper: Sarmal });
+    const b = renderHook(() => useEvSehri(), { wrapper: Sarmal });
+    await waitFor(() => expect(a.result.current.yuklendi && b.result.current.yuklendi).toBe(true));
+    expect(a.result.current.evSehri?.ad).toBe('Ankara');
+    expect(b.result.current.evSehri?.ad).toBe('Ankara');
+    expect(okuma.mock.calls.filter(([k]) => k === evSehriAnahtari('ben'))).toHaveLength(1);
+    okuma.mockRestore();
   });
 });
 

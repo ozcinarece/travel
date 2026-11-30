@@ -1817,6 +1817,7 @@
     "geri": "Geri",
     "girisAlt": "{kalkis} → {varis}",
     "rota": "{kalkis} → {varis}",
+    "nereden": "Nereden?",
     "kalkisDegistir": "Kalkış şehrini değiştir",
     "kisi": "{n} kişi",
     "kisiAzalt": "Bir kişi azalt",
@@ -1869,13 +1870,13 @@
     "yolYok": "Araba yolu şu an hesaplanamadı",
     "yuklenemedi": "Yol seçenekleri yüklenemedi",
     "tekrarDene": "Tekrar dene",
-    "sohbetKarti": "Nasıl gidelim?",
     "sohbetKartiIpucu": "Yol seçeneklerini açar",
     "kalkis": {
       "baslik": "Nereden yola çıkıyorsun?",
       "ara": "Şehir ara",
       "sonucYok": "Sonuç bulunamadı",
       "araHata": "Şehirler yüklenemedi. Tekrar dene.",
+      "ayniSehir": "Bu, gezinin şehri. Başka bir kalkış şehri seç.",
       "kapat": "Kapat"
     },
     "taslak": {

@@ -6459,7 +6459,13 @@ select public.join_trip(:'y_token', 'Umut');
 select pg_temp.as_user(:YD);
 select public.join_trip(:'y_token', 'Deniz');
 select pg_temp.as_user(:YS);
+-- KK10: oy yokken sohbette yol kartı yok; ilk oy kartı sunucuda düşürür (Selin adına, sabit metin).
+do $$ begin assert not exists (select 1 from public.mesajlar where trip_id = current_setting('test.y_trip')::uuid and tur = 'yol'), 'KK10: oy yokken kart yok'; end $$;
 insert into public.yol_oylari (trip_id, user_id, secenek) values (:'y_trip', :YS, 'araba');
+do $$ begin
+  assert (select count(*) from public.mesajlar where trip_id = current_setting('test.y_trip')::uuid and tur = 'yol'
+          and metin = 'Nasıl gidelim?' and user_id = '73700000-0000-4000-8000-000000000001') = 1, 'KK10: ilk oyla kart düşer';
+end $$;
 select pg_temp.hata_bekle(format('insert into public.yol_oylari (trip_id, user_id, secenek) values (%L, %L, %L)',
   current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000002', 'tren'), '42501');
 select pg_temp.hata_bekle(format('insert into public.yol_oylari (trip_id, user_id, secenek) values (%L, %L, %L)',
@@ -6610,24 +6616,39 @@ select public.harcama_taslak_ekle(:'y_trip', 'Araba', 9000, :YD, array[:YS, :YD]
 reset role;
 update public.harcamalar set stop_id = null, olusturan = null where id = :'t4';
 set role authenticated;
--- #737 Parça 2 KK10: sohbetin "Nasıl gidelim?" kartı (tur 'yol') seyahat başına bir kez; boş metinle ya da ekle eklenemez;
--- dışarıdan biri ekleyemez. Silinen kart yerini korur (yeniden düşmez).
+-- #737 Parça 2 KK10: sohbetin "Nasıl gidelim?" kartını (tur 'yol') yalnız sunucu yazar: üye de dışarıdan biri de istemciden
+-- ekleyemez (RLS). Başka oylar, oy taşıma ve geri alıp yeniden oylama ikinci kart düşürmez; silinen kart yerini korur.
 select pg_temp.as_user(:YU);
-insert into public.mesajlar (trip_id, tur, metin) values (:'y_trip', 'yol', 'Nasıl gidelim?');
-select pg_temp.as_user(:YD);
-select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, tur, metin) values (%L, %L, %L)', current_setting('test.y_trip'), 'yol', 'Nasıl gidelim?'), '23505');
+select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, tur, metin) values (%L, %L, %L)', current_setting('test.y_trip'), 'yol', 'Nasıl gidelim?'), '42501');
+select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, user_id, tur, metin) values (%L, %L, %L, %L)', current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000002', 'yol', 'Sahte kart'), '42501');
+insert into public.mesajlar (trip_id, tur, metin) values (:'y_trip', 'metin', 'Düz mesaj yine yazılır');
 select pg_temp.as_user(:YN);
 select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, tur, metin) values (%L, %L, %L)', current_setting('test.y_trip'), 'yol', 'Nasıl gidelim?'), '42501');
-reset role;
-select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, user_id, tur, metin) values (%L, %L, %L, %L)', current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000003', 'yol', '  '), '23514');
-select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, user_id, tur, metin, place_id) values (%L, %L, %L, %L, %L)', current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000003', 'yol', 'Nasıl gidelim?', 'ChIJaaaaaaaaaa'), '23514');
-set role authenticated;
-select pg_temp.as_user(:YU);
-update public.mesajlar set silindi_at = now() where trip_id = :'y_trip' and tur = 'yol';
 select pg_temp.as_user(:YD);
-select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, tur, metin) values (%L, %L, %L)', current_setting('test.y_trip'), 'yol', 'Nasıl gidelim?'), '23505');
+insert into public.yol_oylari (trip_id, user_id, secenek) values (:'y_trip', :YD, 'otobus');
+select pg_temp.as_user(:YU);
+insert into public.yol_oylari (trip_id, user_id, secenek) values (:'y_trip', :YU, 'tren');
+select pg_temp.as_user(:YS);
+insert into public.yol_oylari (trip_id, user_id, secenek) values (:'y_trip', :YS, 'araba')
+  on conflict (trip_id, user_id) do update set secenek = excluded.secenek, updated_at = now();
 do $$ begin
   assert (select count(*) from public.mesajlar where trip_id = current_setting('test.y_trip')::uuid and tur = 'yol') = 1, 'KK10: kart bir kez';
+end $$;
+reset role;
+select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, user_id, tur, metin) values (%L, %L, %L, %L)', current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000003', 'yol', 'Nasıl gidelim?'), '23505');
+select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, user_id, tur, metin) values (%L, %L, %L, %L)', current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000003', 'yol', '  '), '23514');
+select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, user_id, tur, metin, place_id) values (%L, %L, %L, %L, %L)', current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000003', 'yol', 'Nasıl gidelim?', 'ChIJaaaaaaaaaa'), '23514');
+do $$ begin
+  assert has_function_privilege('authenticated', 'public.yol_sohbet_karti()', 'execute') = false, 'KK10: kart fonksiyonu doğrudan çağrılamaz';
+end $$;
+set role authenticated;
+select pg_temp.as_user(:YS);
+update public.mesajlar set silindi_at = now() where trip_id = :'y_trip' and tur = 'yol';
+select pg_temp.as_user(:YD);
+delete from public.yol_oylari where user_id = :YD;
+insert into public.yol_oylari (trip_id, user_id, secenek) values (:'y_trip', :YD, 'araba');
+do $$ begin
+  assert (select count(*) from public.mesajlar where trip_id = current_setting('test.y_trip')::uuid and tur = 'yol') = 1, 'KK10: silinen kart yeniden düşmez';
 end $$;
 select pg_temp.as_user(:YS);
 delete from public.trips where id = :'y_trip';

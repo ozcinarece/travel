@@ -10,9 +10,10 @@ import { GoogleAtfi } from '@/components/yerler/GoogleAtfi';
 import type { Kalkis } from '@/features/yol/hesap';
 import { placesHatasi, useSehirOnerileri, yeniOturumJetonu } from '@/features/yerler/api';
 import { t } from '@/i18n';
-import { baslikStili, minDokunma, renk, yazi } from '@/theme';
+import { baslikStili, minDokunma, renk, yazi, yolV15 } from '@/theme';
 
-export function KalkisSecici({ acik, onKapat, onSec }: { acik: boolean; onKapat: () => void; onSec: (k: Kalkis) => void }) {
+/** `uyari`: seçim kabul edilmediyse (ör. gezinin kendi şehri) arama kutusunun altında kısa not; sayfa açık kalır. */
+export function KalkisSecici({ acik, onKapat, onSec, uyari }: { acik: boolean; onKapat: () => void; onSec: (k: Kalkis) => void; uyari?: string | null }) {
   const [sorgu, setSorgu] = useState('');
   const [jeton, setJeton] = useState(yeniOturumJetonu);
   const listeAcik = acik && sorgu.trim().length >= 2;
@@ -43,6 +44,11 @@ export function KalkisSecici({ acik, onKapat, onSec }: { acik: boolean; onKapat:
           />
           {listeAcik && oneriler.isFetching ? <ActivityIndicator color={renk.ikincil} /> : null}
         </View>
+        {uyari ? (
+          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={s.uyari}>
+            {uyari}
+          </Text>
+        ) : null}
         {listeAcik ? (
           <View>
             {oneriler.isError ? <Text style={s.bos}>{placesHatasi(oneriler.error, t('yol.kalkis.araHata'))}</Text> : null}
@@ -77,5 +83,7 @@ const s = StyleSheet.create({
   ana: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },
   ikincil: { fontFamily: yazi.normal, fontSize: 12, color: renk.ikincil },
   ok: { fontFamily: yazi.kalin, fontSize: 18, color: renk.soluk },
+  // Yol ekranının not satırıyla aynı (12 pt, ikincil).
+  uyari: { fontFamily: yazi.normal, fontSize: 12, color: yolV15.ikincil },
   bos: { fontFamily: yazi.normal, fontSize: 14, color: renk.ikincil, paddingVertical: 10 },
 });

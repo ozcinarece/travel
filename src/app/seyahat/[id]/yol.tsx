@@ -1,7 +1,7 @@
 // #737 Parça 2 (UX önerileri kanvası `Yol_v15_Karsilastir` · `Yol_v15_Taslak`, not `nYol15`): "Nasıl gidelim?" — kalkış →
 // seyahat şehri çipi (KK2, dokununca değişir), kişi stepper'ı 1–12, Gidiş-dönüş / Tek yön (KK4), seçenek kartları (KK5–KK7: araba
 // Routes süresi + yakıt ve köprü/otoyol, BO'daki tren/otobüs/uçak kayıtları; kişi başı ARALIK, "en ucuz" etiketi yok), kartta
-// oylar (KK8–KK9, gerçek zamanlı; en çok oy alan lacivert çerçeve; üst satırda oy vermeyenler), turuncu düğme önde gideni söyler
+// oylar (KK8–KK9, gerçek zamanlı; yalnız tek lider varken o kart lacivert çerçeveli; üst satırda oy vermeyenler), turuncu düğme önde gideni söyler
 // (KK11): araba → harcama taslağı (KK12–KK14), diğerleri sohbete "{Tren}le gidiyoruz". Çevrimdışında son değerler + şerit (KK17).
 // Google: yalnız route-legs `yol` (şehir çifti başına sunucuda bir Routes isteği, 30 gün) ve kalkış şehri seçerken Autocomplete.
 import { router } from 'expo-router';
@@ -77,22 +77,35 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
   const ciftler = useYolCiftleri();
   const ev = useEvSehri();
   const [kalkisOzel, setKalkisOzel] = useState<Kalkis | null>(null);
-  const kalkis = kalkisOzel ?? ev.evSehri;
+  // Kalkış yalnız seyahatin şehrinden farklıysa geçerli; yoksa (seçilmedi ya da ev şehri gezinin şehri) çip "Nereden?" der.
+  const kalkisAday = kalkisOzel ?? ev.evSehri;
+  const kalkis = kalkisAday && farkliSehir(kalkisAday, seyahat) ? kalkisAday : null;
   const varis = sehirAdi(seyahat.city_label);
-  const farkli = !!kalkis && farkliSehir(kalkis, seyahat);
+  const farkli = !!kalkis;
   const mesafe = useYolMesafesi(hazir && farkli ? seyahat.id : undefined, kalkis?.place_id);
   const oylar = useYolOylari(seyahat.id, hazir);
   useYolCanli(seyahat.id, hazir);
-  const oyVer = useYolOyVer(seyahat.id, t('yol.sohbetKarti'));
+  const oyVer = useYolOyVer(seyahat.id);
   const mesaj = useYolMesaji(seyahat.id);
   const taslakEkle = useTaslakEkle(seyahat.id);
 
-  // KK2: ev şehri yoksa ilk açılışta sorulur; çipe dokununca da açılır.
+  // KK2: geçerli kalkış yoksa ilk açılışta sorulur; çipe dokununca da açılır. Gezinin kendi şehri seçilirse sayfa kapanmaz,
+  // içinde kısa bir uyarı çıkar.
   const [seciciAcik, setSeciciAcik] = useState<boolean | null>(null);
-  const seciciGorunur = seciciAcik ?? (ev.yuklendi && !ev.evSehri);
+  const [kalkisUyari, setKalkisUyari] = useState<string | null>(null);
+  const seciciGorunur = seciciAcik ?? (ev.yuklendi && !kalkis);
   const kalkisSec = (k: Kalkis) => {
+    if (!farkliSehir(k, seyahat)) {
+      setKalkisUyari(t('yol.kalkis.ayniSehir'));
+      return;
+    }
+    setKalkisUyari(null);
     if (!ev.evSehri) ev.kaydet(k);
     setKalkisOzel(k);
+    setSeciciAcik(false);
+  };
+  const seciciKapat = () => {
+    setKalkisUyari(null);
     setSeciciAcik(false);
   };
 
@@ -136,6 +149,8 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
     setSecili(tur);
     oyVer.mutate({ secenek: tur, ilkOy: oz.benimOyum === null }, { onError: () => bildir(t('yol.oyVerilemedi')) });
   };
+  // Çift gönderim yok: istek sürerken (düğme `mesgul` olmadan önceki aynı karedeki ikinci dokunuş dahil) yeni istek gitmez.
+  const gonderiliyor = useRef(false);
   const devam = () => {
     if (!onde) return;
     if (onde === 'araba') {
@@ -143,7 +158,15 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
       setTaslakAcik(true);
       return;
     }
-    mesaj.mutate(gidiyoruzMetni(onde), { onSuccess: () => bildir(t('yol.sohbeteYazildi')), onError: () => bildir(t('yol.sohbeteYazilamadi')) });
+    if (gonderiliyor.current || mesaj.isPending) return;
+    gonderiliyor.current = true;
+    mesaj.mutate(gidiyoruzMetni(onde), {
+      onSuccess: () => bildir(t('yol.sohbeteYazildi')),
+      onError: () => bildir(t('yol.sohbeteYazilamadi')),
+      onSettled: () => {
+        gonderiliyor.current = false;
+      },
+    });
   };
   const taslakKisileri: TaslakKisisi[] = uyeler.map((u) => ({ id: u.user_id, ad: u.display_name, r: renkIle.get(u.user_id) ?? yolV15.yuzler[0] }));
 
@@ -174,7 +197,7 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
         ) : (
           <>
             <View style={s.satir}>
-              <SehirCipi metin={t('yol.rota', { kalkis: kalkis?.ad ?? '…', varis })} onPress={() => setSeciciAcik(true)} />
+              <SehirCipi metin={t('yol.rota', { kalkis: kalkis?.ad ?? t('yol.nereden'), varis })} onPress={() => setSeciciAcik(true)} />
               <KisiStepper n={kisi} onDegis={(n) => setKisiOzel(kisiSiniri(n))} enAz={KISI_EN_AZ} enCok={KISI_EN_COK} />
             </View>
             <YonSegmenti yon={yon} onYon={setYon} />
@@ -190,7 +213,8 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
                 alt={k.tur === 'araba' ? arabaAltSatiri(k, kisi) : k.alt}
                 oylar={kartOylari(k.tur)}
                 benimOyum={oz.benimOyum === k.tur}
-                cerceve={onde === k.tur}
+                cerceve={oz.lider === k.tur}
+                secili={onde === k.tur}
                 pasif={cevrimdisi || oyVer.isPending}
                 onSec={() => setSecili(k.tur)}
                 onOy={() => oyla(k.tur)}
@@ -220,7 +244,7 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
         </View>
       ) : null}
 
-      <KalkisSecici acik={hazir && seciciGorunur} onKapat={() => setSeciciAcik(false)} onSec={kalkisSec} />
+      <KalkisSecici acik={hazir && seciciGorunur} onKapat={seciciKapat} onSec={kalkisSec} uyari={kalkisUyari} />
       <TaslakSayfasi
         key={taslakSayaci}
         acik={taslakAcik}
@@ -232,7 +256,9 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
         arabaVerenler={oz.verenler.araba}
         mesgul={taslakEkle.isPending}
         pasif={cevrimdisi}
-        onEkle={(g) =>
+        onEkle={(g) => {
+          if (gonderiliyor.current || taslakEkle.isPending) return;
+          gonderiliyor.current = true;
           taslakEkle.mutate(
             { ...g, aciklama: t('yol.taslak.aciklama', { kalkis: kalkis?.ad ?? '', varis }).slice(0, 80) },
             {
@@ -241,9 +267,12 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
                 bildir(t('yol.taslak.eklendi'));
               },
               onError: () => bildir(t('yol.taslak.eklenemedi')),
+              onSettled: () => {
+                gonderiliyor.current = false;
+              },
             },
-          )
-        }
+          );
+        }}
       />
     </View>
   );

@@ -80,23 +80,38 @@ export function SecenekKarti(p: {
   alt: string | null;
   oylar: KartOyu[];
   benimOyum: boolean;
+  /** KK9: yalnız tek lider kartta lacivert çerçeve. */
   cerceve: boolean;
+  /** Turuncu düğmenin söylediği kart (ekran okuyucuda "seçili"). */
+  secili: boolean;
   pasif?: boolean;
   onSec: () => void;
   onOy: () => void;
 }) {
   const ikon = IKON[p.tur];
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: p.cerceve }} onPress={p.onSec} style={[s.kart, p.cerceve && s.kartCerceve]}>
-      <View style={s.kartUst}>
-        <View style={s.ikonDaire}>{ikon ? <Ikon ad={ikon} boyut={22} renk={renk.ana} kalinlik={2} /> : null}</View>
-        <View style={s.kartAd}>
-          <Text style={s.kartBaslik}>{t(`yol.ad.${p.tur}`)}</Text>
-          <Text style={s.ikincil}>{p.sure}</Text>
+    // KK8 erişilebilirlik: dış sarmalayıcı yalnız dokunmayla seçer (ekran okuyucuya tek düğme olarak görünmez); kartın bilgi
+    // kısmı ayrı bir seçim düğmesi, "Oy ver" ayrı düğme — ekran okuyucu ikisine de ayrı ayrı odaklanır.
+    <Pressable accessible={false} testID={`yol-kart-${p.tur}`} onPress={p.onSec} style={[s.kart, p.cerceve && s.kartCerceve]}>
+      <View
+        accessible
+        accessibilityRole="button"
+        accessibilityState={{ selected: p.secili }}
+        accessibilityActions={[{ name: 'activate' }]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === 'activate') p.onSec();
+        }}
+        style={s.kartBilgi}>
+        <View style={s.kartUst}>
+          <View style={s.ikonDaire}>{ikon ? <Ikon ad={ikon} boyut={22} renk={renk.ana} kalinlik={2} /> : null}</View>
+          <View style={s.kartAd}>
+            <Text style={s.kartBaslik}>{t(`yol.ad.${p.tur}`)}</Text>
+            <Text style={s.ikincil}>{p.sure}</Text>
+          </View>
+          <Text style={s.kartFiyat}>{p.fiyat}</Text>
         </View>
-        <Text style={s.kartFiyat}>{p.fiyat}</Text>
+        {p.alt ? <Text style={[s.ikincil, s.girintili]}>{p.alt}</Text> : null}
       </View>
-      {p.alt ? <Text style={[s.ikincil, s.girintili]}>{p.alt}</Text> : null}
       <View style={s.oySatiri}>
         <View style={s.oyYuzler}>
           {p.oylar.length > 0 ? (
@@ -142,6 +157,7 @@ const s = StyleSheet.create({
   segmentMetinSecili: { fontFamily: yazi.ekstra, color: renk.metin },
   kart: { marginTop: 10, marginHorizontal: 16, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: yolV15.cizgi, gap: 6 },
   kartCerceve: { borderWidth: 2, borderColor: renk.ana, paddingVertical: 11, paddingHorizontal: 13 },
+  kartBilgi: { gap: 6 },
   kartUst: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   ikonDaire: { width: 40, height: 40, borderRadius: 20, backgroundColor: yolV15.zemin, alignItems: 'center', justifyContent: 'center' },
   kartAd: { flex: 1 },
