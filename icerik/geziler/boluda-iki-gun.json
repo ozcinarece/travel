@@ -90,6 +90,7 @@
         {
           "place_id": "ChIJC6wS-1xGnUARarWWaEMm0qc",
           "ad": "Gölcük Tabiat Parkı",
+          "osm": "way/126755240",
           "sure_dk": 120,
           "sure_gerekcesi": "varsayılan 45; göl turu ve orman patikası",
           "kapali_gunler": [],
@@ -108,6 +109,7 @@
         {
           "place_id": "ChIJs13emcRmnUARCbOVpuq01mk",
           "ad": "Abant Gölü",
+          "osm": "way/19786571",
           "sure_dk": 150,
           "sure_gerekcesi": "varsayılan 45; göl çevresinde 7 km yürüyüş",
           "kapali_gunler": [],
@@ -171,9 +173,9 @@
       "[Plan · Bolu Müzesi] · kapali_gunler [] · turkishmuseums.com (19 Kasım) her gün 08:30–17:30 veriyor, kapalı gün yazmıyor; OSM'de saat yok · muze.gov.tr, il kültür turizm müdürlüğü",
       "[Plan · Bolu Müzesi] · place_id müzenin kendi kaydı mı · aynı binada il kültür turizm müdürlüğü de olabilir; ad sorgusu ve konum aynı kaydı verdi · BO'da haritadan",
       "[Plan · Kadı Camii] · place_id ad sorgusuyla eşlendi, ayrıca adla kontrol edilmedi · BO'da haritadan",
-      "[Plan · Gölcük, Kanaat Lokantası] · osm yok · Gölcük OSM'de su alanı (way/relation) ama hattın aday sorgusu natural=water getirmiyor; bu oturumdan Overpass/OSM'e erişim yok, kimlik okunamadı · BO'da elle ya da aday sorgusu genişleyince osm-esle",
+      "[Plan · Gölcük] · osm way/126755240 (göl alanı, natural=water, Wikidata Q65220312; #424 kuru osm 29 Kasım, run 46306513675) · durak tabiat parkı kaydı, OSM nesnesi göl; alan kuralı (kutu içi ya da ≤ 500 m) bir sonraki kuru yüklemede/osm-esle'de denetlenecek · kuru yukle ya da osm-esle", "[Plan · Kanaat Lokantası] · osm yok · Mudurnu çarşısında OSM adayı bulunamadı · BO'da elle",
       "[Plan · Kanaat Lokantası] · kapali_gunler [] kaynaksız; 2. gün pazar · OSM'de opening_hours yok, işletme sitesi bulunamadı · işletmeyi ara",
-      "[Plan · Abant Gölü] · osm kaldırıldı: iki OSM adayı da (node/3015469233, node/2821261858) göl kaydının konumundan 150 m'den uzak çıktı (kuru yükleme, 19 Kasım); durak google_30g kalır, BO'da elle işaretlenebilir (#220 B)",
+      "[Plan · Abant Gölü] · osm way/19786571 (göl alanı, natural=water, Wikidata Q305501; #424 kuru osm 29 Kasım, run 46306701576). İki seyir noktası node'u (node/3015469233, node/2821261858) 19 Kasım'da 150 m kuralına uymamıştı; alan kuralı bir sonraki kuru yüklemede/osm-esle'de denetlenecek · kuru yukle ya da osm-esle",
       "[Rehber · Bolu Müzesi] · 1976 kuruluş, 1981 açılış, Herakles heykeli, Hermes büstü, gladyatör steli, tuğla Roma mezarı, sikke ve etnografya salonu, bahçede lahitler · turkishmuseums.com · yerinde",
       "[Rehber · Yıldırım Bayezid Camii (Bolu)] · \"14. yüzyıl sonu\", \"yangın ve depremlerden sonra yeniden yapıldı\", \"iki minare\" · TDV İslâm Ansiklopedisi 'Bolu' çifte minareli Ulucami diyor, yeniden yapım tarihleri bulunamadı · Vakıflar Kastamonu Bölge Müdürlüğü",
       "[Rehber · Kadı Camii] · \"1499\", \"ahşap tavan ve son cemaat yeri\" · il listesindeki bilgi, birincil kaynak okunmadı · Vakıflar, yerinde",
