@@ -84,7 +84,7 @@ test('#550 KK-ek2: role="status" kapsayıcıda değil, yalnız 8 sn notunda', ()
 });
 
 test('#550: tam uygulamaya geçiş sayfaları (giriş, ana sayfa, seyahat gezi) da katmanı alır', () => {
-  assert.deepEqual(DAVET_SAYFALARI, ['r/[token].html', 'r/g/[token].html']);
+  assert.deepEqual(DAVET_SAYFALARI, ['r/[token].html', 'r/g/[token].html', 'r/h/[slug].html']);
   for (const sayfa of ['giris.html', 'index.html', 'seyahat/[id]/gezi.html', 'seyahat/[id]/(sekmeler)/gezi.html']) {
     assert.ok(GECIS_SAYFALARI.includes(sayfa), sayfa);
   }

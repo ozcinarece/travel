@@ -6838,4 +6838,80 @@ end $$;
 delete from public.olaylar where user_id in (:S795, :D795);
 delete from auth.users where id in (:S795, :D795);
 
+
+-- #803 hazır gezi paylaş linki: KK9 `hazir_paylasim_acildi` girişliye yazılır (eski türler de geçer), girişsiz (anon) olay
+-- yazamaz, başka kullanıcı adına yazılamaz; KK4 girişsiz alıcı ekranı içerik tablolarını anon okur (taslak gezi görünmez);
+-- "Haritada gör" hazır gezi başına günde 200 (`hazir_harita_izni`), sayaç tablosu istemciye kapalı.
+reset role;
+\set S803 '''80300000-0000-4000-8000-000000000001'''
+\set D803 '''80300000-0000-4000-8000-000000000002'''
+insert into auth.users (id, is_anonymous) values (:S803, false), (:D803, false);
+insert into public.sehirler (id, ad, slug, lat, lng, yayin) values ('80300000-0000-4000-8000-000000000a01', 'Paylaşımlı', 'paylasimli-803', 39.77, 30.52, true);
+insert into public.geziler (id, sehir_id, baslik, slug, yayin) values
+  ('80300000-0000-4000-8000-000000000b01', '80300000-0000-4000-8000-000000000a01', 'Hazır gezi 803', 'hazir-gezi-803', true),
+  ('80300000-0000-4000-8000-000000000b02', '80300000-0000-4000-8000-000000000a01', 'Taslak gezi 803', 'taslak-gezi-803', false);
+insert into public.gezi_gunleri (id, gezi_id, sira) values
+  ('80300000-0000-4000-8000-000000000c01', '80300000-0000-4000-8000-000000000b01', 1),
+  ('80300000-0000-4000-8000-000000000c02', '80300000-0000-4000-8000-000000000b02', 1);
+insert into public.gezi_duraklari (id, gezi_gun_id, sira, ad, kategori, lat, lng) values
+  ('80300000-0000-4000-8000-000000000d01', '80300000-0000-4000-8000-000000000c01', 1, 'Durak bir', 'museum', 39.770, 30.520),
+  ('80300000-0000-4000-8000-000000000d02', '80300000-0000-4000-8000-000000000c02', 1, 'Taslak durak', 'cafe', 39.771, 30.521);
+-- KK9: girişli kişi kendi adına yazar; eski türler de geçer (kısıt silmeden yeniden kuruldu).
+set role authenticated;
+select pg_temp.as_user(:S803);
+insert into public.olaylar (tur, hedef_id) values
+  ('hazir_paylasim_acildi', '80300000-0000-4000-8000-000000000b01'),
+  ('paylasim_acildi', null),
+  ('gezi_goruntulendi', '80300000-0000-4000-8000-000000000b01'),
+  ('ana_kur_ac', null);
+insert into public.olaylar (tur, meta) values ('yol_oy', '{"tur": "araba", "kisi": 2}');
+select pg_temp.hata_bekle(format($$insert into public.olaylar (user_id, tur, hedef_id) values (%L, 'hazir_paylasim_acildi', '80300000-0000-4000-8000-000000000b01')$$, '80300000-0000-4000-8000-000000000002'), '42501');
+select pg_temp.hata_bekle($$insert into public.olaylar (tur) values ('hazir_paylasim_gizli')$$, '23514');
+-- KK9: girişsiz açılışta olay yazılamaz (anon'un olaylar'a yetkisi yok).
+set role anon;
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, hedef_id) values ('hazir_paylasim_acildi', '80300000-0000-4000-8000-000000000b01')$$, '42501');
+-- KK4 · KK6: anon yayındaki gezinin gününü ve durağını okur; taslak gezi (ve günü, durağı) görünmez → "Bu link açılmıyor".
+do $$
+begin
+  assert (select count(*) from public.geziler where slug = 'hazir-gezi-803') = 1, '#803 KK4: yayındaki gezi anon okunur';
+  assert (select count(*) from public.gezi_duraklari d join public.gezi_gunleri g on g.id = d.gezi_gun_id
+          where g.gezi_id = '80300000-0000-4000-8000-000000000b01') = 1, '#803 KK4: durak anon okunur';
+  assert (select count(*) from public.geziler where slug = 'taslak-gezi-803') = 0, '#803 KK6: taslak gezi anon görünmez';
+  assert (select count(*) from public.gezi_duraklari where gezi_gun_id = '80300000-0000-4000-8000-000000000c02') = 0, '#803 KK6: taslak durak görünmez';
+end $$;
+-- Harita izni: yayındaki gezide verilir; taslak ve bilinmeyen slug'da verilmez; sayaç istemciye kapalı.
+do $$
+begin
+  assert public.hazir_harita_izni('hazir-gezi-803'), '#803: yayındaki hazır gezide harita izni';
+  assert not public.hazir_harita_izni('taslak-gezi-803'), '#803: taslak gezide harita yok';
+  assert not public.hazir_harita_izni('yok-803'), '#803: bilinmeyen slug''da harita yok';
+end $$;
+select pg_temp.hata_bekle($$select * from public.hazir_harita_sayaci$$, '42501');
+select pg_temp.hata_bekle($$insert into public.hazir_harita_sayaci (gezi_id, sayi) values ('80300000-0000-4000-8000-000000000b01', 0)$$, '42501');
+set role authenticated;
+select pg_temp.as_user(:S803);
+select pg_temp.hata_bekle($$select * from public.hazir_harita_sayaci$$, '42501');
+select pg_temp.hata_bekle($$update public.hazir_harita_sayaci set sayi = 0$$, '42501');
+-- Günde 200: 200. yükleme izinli, 201. izinsiz; ertesi gün sayaç sıfırlanır.
+reset role;
+update public.hazir_harita_sayaci set gun = current_date, sayi = 199 where gezi_id = '80300000-0000-4000-8000-000000000b01';
+set role anon;
+do $$
+begin
+  assert public.hazir_harita_izni('hazir-gezi-803'), '#803: 200. harita yüklemesi izinli';
+  assert not public.hazir_harita_izni('hazir-gezi-803'), '#803: 201. harita yüklemesi izinsiz';
+end $$;
+reset role;
+update public.hazir_harita_sayaci set gun = current_date - 1 where gezi_id = '80300000-0000-4000-8000-000000000b01';
+set role anon;
+do $$ begin assert public.hazir_harita_izni('hazir-gezi-803'), '#803: ertesi gün sayaç sıfırlanır'; end $$;
+reset role;
+do $$ begin
+  assert (select sayi from public.hazir_harita_sayaci where gezi_id = '80300000-0000-4000-8000-000000000b01') = 1, '#803: yeni günde sayaç 1';
+end $$;
+delete from public.olaylar where user_id in (:S803, :D803);
+delete from public.geziler where id in ('80300000-0000-4000-8000-000000000b01', '80300000-0000-4000-8000-000000000b02');
+delete from public.sehirler where id = '80300000-0000-4000-8000-000000000a01';
+delete from auth.users where id in (:S803, :D803);
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

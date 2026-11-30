@@ -50,6 +50,8 @@ function Yigin({ girisTamam }: { girisTamam: boolean }) {
       <Stack.Screen name="r/[token]" />
       {/* #432 2/3b: paylaşılan gezi (girişsiz de açılır). */}
       <Stack.Screen name="r/g/[token]" />
+      {/* #803: hazır gezi paylaş linki (girişsiz de açılır; girişli `gezi/[slug]`'a gider). */}
+      <Stack.Screen name="r/h/[slug]" />
     </Stack>
   );
 }

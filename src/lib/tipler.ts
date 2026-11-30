@@ -220,6 +220,8 @@ export type OlayTuru = 'gezi_goruntulendi' | 'gezi_alindi' | 'yer_eklendi' | 'da
   | 'paylasim_olustu'
   | 'paylasim_acildi'
   | 'paylasimdan_alindi'
+  // #803 KK9: hazır gezi paylaş linkinin (`/r/h/{slug}`) girişli açılışı (hedef_id: gezi; girişsizde olay yok).
+  | 'hazir_paylasim_acildi'
   // #795 KK2: "Nasıl gidelim?" (meta yalnız { tur, kisi }: `src/features/yol/olay.ts`).
   | 'yol_acildi'
   | 'yol_oy'

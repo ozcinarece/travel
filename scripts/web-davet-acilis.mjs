@@ -15,7 +15,8 @@ export const KATMAN_ID = 'davet-acilis';
 export const BELIRME_MS = 600;
 /** #557: JS paketi hiç gelmezse 3e-B notu bu süreden sonra "sayfayı yenile" der (yalnız CSS). */
 export const YENILE_SN = 30;
-export const DAVET_SAYFALARI = ['r/[token].html', 'r/g/[token].html'];
+/** #803: hazır gezi paylaş linki (`/r/h/{slug}`) de davet girişiyle açılır. */
+export const DAVET_SAYFALARI = ['r/[token].html', 'r/g/[token].html', 'r/h/[slug].html'];
 /** #550: davet ekranlarının tam yeniden yüklemeyle geçtiği tam uygulama sayfaları (Google dönüşü, katılım → seyahat, ana sayfa). */
 export const GECIS_SAYFALARI = ['giris.html', 'index.html', 'seyahat/[id]/gezi.html', 'seyahat/[id]/(sekmeler)/gezi.html'];
 
