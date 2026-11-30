@@ -93,6 +93,9 @@ export function etiketOnceligi(p: HaritaPini): number {
   }
   if (p.tur === 'listede') return 70;
   if (p.tur === 'otel') return 60;
+  // #758: ev hapı otel, tikli hap listede önceliğinde.
+  if (p.tur === 'hap' && p.hapRozet === 'tik') return 70;
+  if (p.tur === 'hap' && p.hapRozet === 'ev') return 60;
   if (p.tur === 'bos') return 40;
   // #69: öne çıkan önerinin adı sıradan öneriyi yener.
   if (p.tur === 'oneri') return p.oneCikan ? 35 : 30;
@@ -140,6 +143,15 @@ export const IGNE_GORUNEN_BOY = igneGorunenBoy(IGNE);
 export const KUCUK_PIN = 20;
 /** Pinin ekran kutusu (engel): daire konumun ortasında; seçili iğne konumun üstünde. */
 export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; y1: number; x2: number; y2: number } {
+  // #758: hap konumun üstünde (ucu konumda), nokta 14 pt, küme 34 pt.
+  if (p.tur === 'hap') {
+    const en = 36 + Math.min(kisaAd(p.hapMetin ?? '').length, ETIKET_EN_FAZLA) * HARF_PX;
+    return { x1: cx - en / 2, y1: cy - V18_HAP_YUKSEKLIK, x2: cx + en / 2, y2: cy };
+  }
+  if (p.tur === 'nokta' || p.tur === 'kume') {
+    const r = p.tur === 'nokta' ? 7 : 17;
+    return { x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r };
+  }
   if (p.secili && p.tur !== 'etiket' && p.tur !== 'konum' && p.tur !== 'aday' && !seciliKareMi(p)) {
     const o = igneOlcusu(p);
     return { x1: cx - o.en / 2, y1: cy - igneGorunenBoy(o), x2: cx + o.en / 2, y2: cy };
@@ -288,6 +300,9 @@ export function pinZ(p: HaritaPini): number {
     return 29 - (Number.isFinite(sira) && sira > 0 ? Math.min(sira, 19) : 19);
   }
   if (p.tur === 'durak' || p.tur === 'listede') return 9;
+  // #758 KK4–KK5: ev hapı otel gibi; listede (tik) hapı listede gibi; küme numaralı hapların, haplar noktaların üstünde.
+  if (p.tur === 'hap') return p.hapRozet === 'ev' ? 30 : p.hapRozet === 'tik' ? 9 : 5;
+  if (p.tur === 'kume') return 7;
   if (p.tur === 'etiket') return 0;
   return p.oneCikan ? 5 : 1;
 }
@@ -303,6 +318,19 @@ export function pinCapasi(p: HaritaPini, detay = false): { x: number; y: number 
   }
   const d = pinCapi(p);
   return { x: 0.5, y: d / 2 / (d + 2 + etiketYuksekligi(detay)) };
+}
+
+/** #758 KK4: hap pininin gölge payı (px) — Android işaretçi bitmap'i görünüm sınırında kesilir; gölge pay içinde kalır. */
+export const V18_HAP_PAY = 4;
+export const V18_HAP_YUKSEKLIK = 30;
+/**
+ * #758 KK4–KK5: v18 pinlerinin çapası — hap ucu konumda (kanvas: translate(-50%, -100%), altta pay kadar boşluk), nokta ve
+ * küme merkezde. Diğer türlerde null.
+ */
+export function v18Capasi(p: Pick<HaritaPini, 'tur'>): { x: number; y: number } | null {
+  if (p.tur === 'hap') return { x: 0.5, y: (V18_HAP_YUKSEKLIK + V18_HAP_PAY) / (V18_HAP_YUKSEKLIK + 2 * V18_HAP_PAY) };
+  if (p.tur === 'nokta' || p.tur === 'kume') return { x: 0.5, y: 0.5 };
+  return null;
 }
 
 /** Google zoom → enlem aralığı (yaklaşık): 360 / 2^zoom. */
@@ -365,7 +393,7 @@ export function izlemeGerekli(imza: string, yakalanan: string | null, beklenenPn
  * KURULMAZ; anahtar yalnız pin kimliğidir). Konum, opaklık ve z-sırası native özelliktir, imzaya girmez.
  */
 export function isaretciImzasi(p: HaritaPini, etiketGizli: boolean, detay: boolean): string {
-  return [p.tur ?? '', p.renk, p.etiket ?? '', p.ikon ?? '', p.kategoriRenk ?? '', p.etiketIkon ?? '', p.secili ? 1 : 0, p.kucuk ? 1 : 0, p.oneCikan ? 1 : 0, p.tamam ? 1 : 0, p.ad && !etiketGizli ? p.ad : '', detay ? 1 : 0, p.puan ?? '', p.yorumSayisi ?? ''].join('|');
+  return [p.tur ?? '', p.renk, p.etiket ?? '', p.hapRozet ?? '', p.hapMetin ?? '', p.ikon ?? '', p.kategoriRenk ?? '', p.etiketIkon ?? '', p.secili ? 1 : 0, p.kucuk ? 1 : 0, p.oneCikan ? 1 : 0, p.tamam ? 1 : 0, p.ad && !etiketGizli ? p.ad : '', detay ? 1 : 0, p.puan ?? '', p.yorumSayisi ?? ''].join('|');
 }
 
 /** #73 B: dokunma hedefi — pin merkezine en çok bu kadar px (≥ 44 px kutu). Uzun basmada 28 (eski kural). */
@@ -390,7 +418,7 @@ export function enYakinPin(
   let enYakin: { id: string; d: number; z: number } | null = null;
   for (const p of pinler) {
     if (haric(p)) continue;
-    const basY = p.secili ? (() => { const o = igneOlcusu(p); return o.boy - o.en / 2; })() : 0;
+    const basY = p.secili && !v18Capasi(p) ? (() => { const o = igneOlcusu(p); return o.boy - o.en / 2; })() : 0;
     const d = Math.hypot((p.konum.lng - konum.lng) * pxLng, (p.konum.lat - konum.lat) * pxLat + basY);
     if (d > esikPx) continue;
     const z = pinZ(p);

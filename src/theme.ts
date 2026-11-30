@@ -27,6 +27,8 @@ export const renk = {
   vurguZemin: '#fff1e6',
   uyari: '#d93a2b',
   uyariZemin: '#fbe7e4',
+  /** #464 Hata metni: uyariZemin üstündeki hata yazısı (kanvas Temel › RENKLER, #B42318; kontrast ≥ 4,5:1). Beyaz zeminde yazı, kenarlık, silme düğmesi uyari kalır. */
+  uyariMetin: '#b42318',
   /** Başarı: Listede ✓ zemini / ikon metni. */
   basari: '#16a06e',
   basariMetin: '#0e7a52',
@@ -68,6 +70,16 @@ export const anaV5 = {
   tasma: '#D93A2B',
   /** #432 (`Sos_v6_PaylasAcik`): "Paylaşımı kapat" kırmızı metin düğmesi. */
   kapat: '#B42318',
+} as const;
+
+/** #758 (UX önerileri kanvası `YerEkle_v18_Acilis`): Yer ekle v18 çekmecesi. */
+export const yerEkleV18 = {
+  /** "Eklendi" hapının metni ve tiki (açık Mandalina `renk.vurguZemin` üstünde). */
+  eklendiMetin: '#B4520A',
+  /** Çekmece tutamağı. */
+  tutamak: '#D5DAE5',
+  /** Bölge hapı ve "Listende N" hapının gölgesi. */
+  golge: 'rgba(14,20,48,0.14)',
 } as const;
 
 /** #405 alt menü sekme renkleri (`AltMenu`); #308 KK7 seyahat içi menü de aynı. */

@@ -21,7 +21,7 @@ const ROZET: Record<RozetTuru, { zemin: string; metin: string }> = {
   bekliyor: { zemin: yRenk.bekliyorZemin, metin: yRenk.bekliyorMetin },
   /** Seçili bölüm numarası */
   vurgu: { zemin: yRenk.vurgu, metin: yRenk.metin },
-  hata: { zemin: yRenk.hataZemin, metin: yRenk.hata },
+  hata: { zemin: yRenk.hataZemin, metin: yRenk.hataMetin },
 };
 
 /** Rozet: 26 px, 8 köşe, 12 px 800 (kanvas "Taslak değişiklik var", "Örnek veri"). */

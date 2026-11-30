@@ -10,15 +10,22 @@ import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
 import { anaV5 } from '@/theme';
 
-type Props = { kategoriler: readonly IlKategori[]; secili: IlSekmesi; onSec: (k: IlSekmesi) => void };
+type Props = {
+  kategoriler: readonly IlKategori[];
+  secili: IlSekmesi;
+  onSec: (k: IlSekmesi) => void;
+  /** #758 KK6 (Yer ekle v18, kanvas `YerEkle_v18_Acilis`): yazı boyutu, aralık ve alt çizgi; verilmezse 15 px / 22 / 2. */
+  olcu?: { boyut: number; aralik: number; cizgi: number };
+};
 
-export function KategoriSekmeleri({ kategoriler, secili, onSec }: Props) {
+export function KategoriSekmeleri({ kategoriler, secili, onSec, olcu }: Props) {
+  const boyut = olcu?.boyut ?? 15;
   return (
     <View style={s.kap}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.satir} accessibilityRole="tablist" accessibilityLabel={t('ilOneri.kategoriEtiketi')} keyboardShouldPersistTaps="handled">
-        <Sekme baslik={t('ilOneri.hepsi')} boyut={15} secili={secili === null} onPress={() => onSec(null)} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.satir, olcu && { gap: olcu.aralik }]} accessibilityRole="tablist" accessibilityLabel={t('ilOneri.kategoriEtiketi')} keyboardShouldPersistTaps="handled">
+        <Sekme baslik={t('ilOneri.hepsi')} boyut={boyut} cizgi={olcu?.cizgi} secili={secili === null} onPress={() => onSec(null)} />
         {kategoriler.map((k) => (
-          <Sekme key={k} baslik={kategoriAdi(k)} boyut={15} secili={secili === k} onPress={() => onSec(k)} />
+          <Sekme key={k} baslik={kategoriAdi(k)} boyut={boyut} cizgi={olcu?.cizgi} secili={secili === k} onPress={() => onSec(k)} />
         ))}
       </ScrollView>
     </View>

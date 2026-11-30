@@ -185,8 +185,8 @@ function KapakOzet({ sehir, onOzet, onFotolar }: { sehir: SehirAlanlari; onOzet:
 const c: Record<string, CSSProperties> = {
   orta: { flex: 1, minWidth: 0, position: 'relative', display: 'flex' },
   kaydir: { flex: 1, minWidth: 0, overflowY: 'auto', padding: '24px 0', display: 'flex', flexDirection: 'column', gap: 12 },
-  hata: { alignSelf: 'center', border: 0, borderRadius: 10, padding: '8px 12px', background: yRenk.hataZemin, color: yRenk.hata, fontFamily: yazi.yari, fontSize: 13, cursor: 'pointer' },
-  cakisma: { alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 12, borderRadius: 12, padding: '8px 8px 8px 14px', background: yRenk.hataZemin, color: yRenk.hata, fontFamily: yazi.yari, fontSize: 13 },
+  hata: { alignSelf: 'center', border: 0, borderRadius: 10, padding: '8px 12px', background: yRenk.hataZemin, color: yRenk.hataMetin, fontFamily: yazi.yari, fontSize: 13, cursor: 'pointer' },
+  cakisma: { alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 12, borderRadius: 12, padding: '8px 8px 8px 14px', background: yRenk.hataZemin, color: yRenk.hataMetin, fontFamily: yazi.yari, fontSize: 13 },
   bilgi: { fontFamily: yazi.normal, fontSize: 13, color: yRenk.ikincil },
   kagit: { width: '100%', maxWidth: 620, margin: '0 auto', flexGrow: 1, flexShrink: 0, background: yRenk.zemin, borderRadius: 24, boxShadow: '0 10px 30px rgba(21,42,107,0.08)', padding: '34px 44px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16 },
   etiket: { fontFamily: yazi.ekstra, fontSize: 12, letterSpacing: '0.08em', color: yRenk.ikincil },

@@ -568,7 +568,24 @@
       "onerilereDon": "Önerilere dön",
       "listeBaslik": "Listende · {n}"
     },
-    "tumu": "Tümü"
+    "tumu": "Tümü",
+    "v18": {
+      "araYerIl": "{il} yer ara ya da link yapıştır",
+      "bolgeler": "Bölgeler",
+      "tumIl": "Tüm {il}",
+      "merkez": "Merkez",
+      "cevresi": "{ad} çevresi",
+      "oneCikanlar": "{il} öne çıkanlar",
+      "oneCikanlarEksiz": "Öne çıkanlar",
+      "listende": "Listende {n} ›",
+      "listendeEtiket": "Listende {n} yer",
+      "otel": "Otel",
+      "satir": "{n} · {ad}",
+      "oteleKm": "otele {km} km",
+      "merkezeKm": "merkeze {km} km",
+      "ekle": "Ekle",
+      "eklendi": "Eklendi"
+    }
   },
   "mekan": {
     "hata": "Mekan bilgisi alınamadı.",
