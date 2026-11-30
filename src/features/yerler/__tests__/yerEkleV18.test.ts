@@ -173,11 +173,11 @@ describe('#758 KK8 gün pinleri', () => {
     expect(isaretciImzasi(pinler[0], false, false)).not.toBe(isaretciImzasi({ ...pinler[0], arkadas: undefined }, false, false));
   });
 
-  it('gün daireleri öneri noktalarının altında; çapa merkezde, 22 pt kutu', () => {
+  it('gün daireleri öneri noktalarının altında; çapa merkezde, 24 pt kutu (#835)', () => {
     const p = gunDurakPinleri([durak('d1', 'g1', 'm1', 'a')], gunler, havuz)[0];
     expect(pinZ(p)).toBeLessThan(pinZ({ id: 'o:x', konum: p.konum, renk: '#000', tur: 'nokta' }));
     expect(v18Capasi(p)).toEqual({ x: 0.5, y: 0.5 });
-    expect(GUN_PIN_CAP).toBe(22);
+    expect(GUN_PIN_CAP).toBe(24);
   });
 });
 

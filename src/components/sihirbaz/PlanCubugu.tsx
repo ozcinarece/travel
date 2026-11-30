@@ -151,7 +151,7 @@ function PlanCubugu24({ ozet, doluluk, secilenler, onPlaniKur, yukleniyor }: { o
           </>
         )}
       </View>
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: bos || !!yukleniyor, busy: !!yukleniyor }} disabled={bos || !!yukleniyor} onPress={onPlaniKur} style={({ pressed }) => [s.dugme24, bos && s.dugme24Bos, pressed && { opacity: 0.85 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('sihirbaz.onerilenler.planiKur')} accessibilityState={{ disabled: bos || !!yukleniyor, busy: !!yukleniyor }} disabled={bos || !!yukleniyor} onPress={onPlaniKur} style={({ pressed }) => [s.dugme24, bos && s.dugme24Bos, pressed && { opacity: 0.85 }]}>
         {yukleniyor ? (
           <ActivityIndicator color={renk.metin} />
         ) : (
@@ -166,7 +166,8 @@ function PlanCubugu24({ ozet, doluluk, secilenler, onPlaniKur, yukleniyor }: { o
 }
 
 const s = StyleSheet.create({
-  cubuk24: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: anaV5.cizgi, marginHorizontal: -16, paddingHorizontal: 16 },
+  // Kanvas: 12 üst / 30 alt (kabuğun 10'una 20 eklenir).
+  cubuk24: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingBottom: 20, borderTopWidth: 1, borderTopColor: anaV5.cizgi, marginHorizontal: -16, paddingHorizontal: 16 },
   fotolar: { flexDirection: 'row' },
   foto24: { borderWidth: 2, borderColor: renk.zemin },
   metin24: { flex: 1, minWidth: 0 },

@@ -276,9 +276,11 @@ function Kesfet({
   }, [seyahatMerkezi?.lat, seyahatMerkezi?.lng]);
 
   // KK2: Autocomplete görünür alan merkezine 15 km yanlı (#28).
+  // #835: v24'te görünen bölge Keşfet'in durumuna değil seyahat belleğine yazılır (her kamera duruşunda ekran çizilmesin).
+  const aramaBolgesi = kesfetDurumunuAl(seyahat.id).bolge ?? bolge ?? ilkBolge;
   const aramaMerkezi = {
-    lat: (bolge ?? ilkBolge).merkez.lat,
-    lng: (bolge ?? ilkBolge).merkez.lng,
+    lat: aramaBolgesi.merkez.lat,
+    lng: aramaBolgesi.merkez.lng,
     yaricapM: 15_000,
   };
   const linkMi = linkGibiMi(sorgu);
@@ -438,6 +440,8 @@ function Kesfet({
         : undefined
     : undefined;
   const oneriAdaylari = useMemo((): HafifYer[] => {
+    // #835: il listesinde v24 düzeni (`HaritaListe`) kendi pinlerini kurar; eski öneri pinleri hesaplanmaz.
+    if (ilListesi) return [];
     const gorulen = new Set(listedeSayilan);
     const adaylar: HafifYer[] = [];
     for (const y of [...(aramaSonucu ? [aramaSonucu] : []), ...gecenler, ...(seciliOneri ? [seciliOneri] : [])]) {
@@ -446,14 +450,15 @@ function Kesfet({
       adaylar.push(y);
     }
     return gorunurOneriler(adaylar, bolge);
-  }, [gecenler, seciliOneri, listedeSayilan, aramaSonucu, bolge]);
+  }, [ilListesi, gecenler, seciliOneri, listedeSayilan, aramaSonucu, bolge]);
   // #758 KK4–KK5: il listesinde öneriler numaralı isimli hap / nokta / küme (`oneriPinPlani`); arama sonucu ve "Yakındaki diğer
   // yerler"den açılan Google yeri bugünkü pinle kalır. Seçili yer hiç kümelenmez.
   // KK11 (Ürün, PR #769): "Yakınında" sonuçları da plana girer, numarasız (nokta; seçiliyken lacivert hap; kümelenir).
   const seciliPlaceId = secim?.place_id ?? null;
   const yakinindaIdleri = useMemo(() => new Set(yakinindaYerleri.map((y) => y.place_id)), [yakinindaYerleri]);
   const v18Plani = useMemo(() => {
-    if (!ilListesi) return null;
+    // #835: il listesinde v24 çizilir (aday listesi boş) — v18 pin planı hesaplanmaz.
+    if (!ilListesi || oneriAdaylari.length === 0) return null;
     const yerler: PlanYeri[] = oneriAdaylari.flatMap((y) => {
       const sira = ilSiralari.get(y.place_id);
       if (sira) return [{ place_id: y.place_id, ad: sira.ad, lat: y.lat, lng: y.lng, no: sira.no }];
@@ -1289,13 +1294,9 @@ function Kesfet({
   // #835 (UX önerileri kanvası r38 "Harita v24 · ONAYLI"): il listesi yayındaysa bölünmüş harita–liste düzeni (`HaritaListe`,
   // sihirbazla ortak). Çekmece, yüzen kart, kümeleme ve "Yakınında" çipleri yok; arama, mekan paneli, gün bağlamı, Geri al
   // bandı ve Listendekiler (#776, süzgeç menüsünden, KK7) kalır.
-  if (ilListesi) {
-    const ilYeriBul = (id: string) => ilListesi.find((y) => y.place_id === id);
-    const mekanOf = (y: HaritaListeYeri) => {
-      const il = ilYeriBul(y.place_id);
-      return il ? ilYeriMekani(il, null) : null;
-    };
-    const ekPinler = (bicim: 'daire' | 'hap'): HaritaPini[] => [
+  // #835 başarım: v24 pin üreticileri sabit (HaritaListe pinleri yalnız girdileri değişince yeniden kurar).
+  const v24EkPinler = useCallback(
+    (bicim: 'daire' | 'hap'): HaritaPini[] => [
       ...konaklamalar.filter(konumVar).map((k) => otelPini(`otel:${k.id}`, { lat: k.lat, lng: k.lng }, bicim)),
       // İl listesinde olmayan listedeki yerler: numarasız tikli pin (ad eldeki hafif veriden).
       ...havuz
@@ -1305,12 +1306,34 @@ function Kesfet({
           const ad = havuzAdlari.data?.[m.place_id]?.ad ?? '';
           return { id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: ad, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) };
         }),
-      ...gorunurGunleri,
+      // Gün daireleri hepsi: görünen alana süzme `HaritaListe`'de (pay ile).
+      ...gunPinleri,
       // Arama sonucu (il listesinde ve listede değilse): rozetsiz hap.
       ...(aramaSonucu && !havuzIdleri.has(aramaSonucu.place_id) && !ilSiraTum.has(aramaSonucu.place_id)
         ? [{ id: `o:${aramaSonucu.place_id}`, konum: { lat: aramaSonucu.lat, lng: aramaSonucu.lng }, renk: renk.ana, tur: 'hap' as const, hapMetin: aramaSonucu.ad, erisim: aramaSonucu.ad }]
         : []),
-    ];
+    ],
+    [konaklamalar, havuz, ilSiraTum, gundekiler, havuzAdlari.data, ekleyenler, gunPinleri, aramaSonucu, havuzIdleri],
+  );
+  const v24ListendekiPinleri = useMemo(
+    (): HaritaPini[] => [
+      ...konaklamalar.filter(konumVar).map((k) => otelPini(`otel:${k.id}`, { lat: k.lat, lng: k.lng }, 'hap')),
+      ...havuz.filter(konumVar).map((m): HaritaPini => {
+        const ad = ilAdlari.get(m.place_id) ?? havuzAdlari.data?.[m.place_id]?.ad ?? '';
+        return { id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: 'hap', hapRozet: 'tik', hapMetin: ad, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) };
+      }),
+    ],
+    [konaklamalar, havuz, ilAdlari, havuzAdlari.data, ekleyenler],
+  );
+  const v24BolgeYaz = useCallback((b: HaritaBolgesi) => {
+    kesfetDurumunuAl(seyahat.id).bolge = b;
+  }, [seyahat.id]);
+  if (ilListesi) {
+    const ilYeriBul = (id: string) => ilListesi.find((y) => y.place_id === id);
+    const mekanOf = (y: HaritaListeYeri) => {
+      const il = ilYeriBul(y.place_id);
+      return il ? ilYeriMekani(il, null) : null;
+    };
     const ekPinBas = (pinId: string) => {
       if (pinId.startsWith('otel:')) return;
       if (pinId.startsWith('g:')) {
@@ -1320,13 +1343,6 @@ function Kesfet({
       }
       setSecim({ place_id: pinId.slice(2), kaynak: pinId.startsWith('m:') ? 'liste' : 'arama' });
     };
-    const listendekiPinleri: HaritaPini[] = [
-      ...konaklamalar.filter(konumVar).map((k) => otelPini(`otel:${k.id}`, { lat: k.lat, lng: k.lng }, 'hap')),
-      ...havuz.filter(konumVar).map((m): HaritaPini => {
-        const ad = ilAdlari.get(m.place_id) ?? havuzAdlari.data?.[m.place_id]?.ad ?? '';
-        return { id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: 'hap', hapRozet: 'tik', hapMetin: ad, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) };
-      }),
-    ];
     const seciliPin = secim ? (ilSiraTum.has(secim.place_id) ? `o:${secim.place_id}` : havuzIdleri.has(secim.place_id) ? `m:${secim.place_id}` : `o:${secim.place_id}`) : null;
     return (
       <View style={s.v24Ekran}>
@@ -1363,7 +1379,7 @@ function Kesfet({
           ilkMerkez={ilkMerkez}
           ilkZoom={ilkZoom}
           ilkBolge={baslangicBolge}
-          onBolgeDegisti={setBolge}
+          onBolgeDegisti={v24BolgeYaz}
           listede={v24Listede}
           ekleDurumu={(id) => {
             const m = havuz.find((x) => x.place_id === id);
@@ -1381,13 +1397,13 @@ function Kesfet({
             setSecim({ place_id: m.place_id, kaynak: 'rehber' });
           }}
           ekleyen={v24Ekleyen}
-          ekPinler={ekPinler}
+          ekPinler={v24EkPinler}
           pinsiz={gundekiler}
           onEkPinBas={ekPinBas}
           listendekiler={
             listendekiler
               ? {
-                  pinler: listendekiPinleri,
+                  pinler: v24ListendekiPinleri,
                   icerik: (
                     <View style={{ flex: 1 }}>
                       <ListendekilerSeridi v24 sayi={havuz.length} hal="yari" onHal={() => undefined} onKapat={listendekileriKapat} />

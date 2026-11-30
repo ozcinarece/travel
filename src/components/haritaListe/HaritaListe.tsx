@@ -3,7 +3,7 @@
 // [üst (arama + süzgeç)] → bölge hapları → sabit 300 pt harita → kategori sekmeleri → kaydırılan liste. Liste kayınca harita
 // yerinde kalır (harita listenin dışında). Kümeleme, yüzen kart ve çekmece yok. Google / Routes isteği yok: bölgeler, pinler,
 // uzaklık ve süre eldeki listeden ve kendi konum verimizden.
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -13,7 +13,7 @@ import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatir
 import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
-import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, kategoriyeGore, oneriPinleri, pinBicimi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, oneriPinleri, pinBicimi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
 import { t } from '@/i18n';
 import { anaV5, renk, yazi } from '@/theme';
 
@@ -72,7 +72,7 @@ type Props = {
 export function HaritaListe(p: Props) {
   const { yerler, kategori, ilAdi } = p;
   const [bolge, setBolge] = useState<HaritaBolgesi | null>(p.ilkBolge ?? null);
-  const [seciliBolge, setSeciliBolge] = useState<string>('tum');
+  const [seciliBolgeHam, setSeciliBolge] = useState<string>('tum');
   // KK3: elle kaydırma / yakınlaştırma — seçili bölge kalkar, liste görünen alana iner.
   const [elle, setElle] = useState(!ilAdi);
   const [vurgu, setVurgu] = useState<string | null>(null);
@@ -100,8 +100,12 @@ export function HaritaListe(p: Props) {
   const gecenler = useMemo(() => kategoriyeGore(yerler, kategori), [yerler, kategori]);
   const alanda = useMemo(() => alandakiler(gecenler, bolge), [gecenler, bolge]);
   const haplar = useMemo(() => bolgeHapSatiri({ bolgeler, gecenler, ilAdi, elle, alanSayisi: alanda.length }), [bolgeler, gecenler, ilAdi, elle, alanda.length]);
+  // KK2 · KK5: seçili bölgenin sayısı kategori yüzünden 0 olduysa (hap yok) seçim "Tüm {il}".
+  const seciliBolge = gecerliBolge(seciliBolgeHam, haplar);
   const satirlar = useMemo(() => (elle ? alanda : bolgedekiler(gecenler, bolgeler, seciliBolge)), [elle, alanda, gecenler, bolgeler, seciliBolge]);
-  const bicim = pinBicimi(!elle && seciliBolge === 'tum', bolge);
+  // KK4: biçim eşiği çevresinde (±3 km) korunur — işaretçiler sınırda gidip gelmesin.
+  const [alanBicimi, setAlanBicimi] = useState<'daire' | 'hap'>(() => pinBicimi(false, p.ilkBolge ?? null));
+  const bicim = !elle && seciliBolge === 'tum' ? 'daire' : alanBicimi;
 
   const sigdirAt = useCallback((noktalar: Konum[]) => {
     if (noktalar.length > 0) setSigdirme({ noktalar, ust: 40, alt: 16 });
@@ -114,21 +118,36 @@ export function HaritaListe(p: Props) {
     sigdirAt(noktalar);
   };
 
-  const pinler = useMemo((): HaritaPini[] => {
+  const seciliId = p.seciliPinId ?? (vurgu ? `o:${vurgu}` : null);
+  const tumPinler = useMemo((): HaritaPini[] => {
     if (p.listendekiler) return p.listendekiler.pinler;
     const pinli = p.pinsiz && p.pinsiz.size > 0 ? gecenler.filter((y) => !p.pinsiz!.has(y.place_id)) : gecenler;
     return [...(p.ekPinler?.(bicim) ?? []), ...oneriPinleri(pinli, bicim, p.listede, p.ekleyen)];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.listendekiler, p.ekPinler, p.pinsiz, bicim, gecenler, p.listede, p.ekleyen]);
+  // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin hep çizilir.
+  const pinler = useMemo(() => gorunurPinler(tumPinler, bolge, new Set(seciliId ? [seciliId] : [])), [tumPinler, bolge, seciliId]);
 
   // KK6: satıra dokununca pin vurgulanır ve görünen alanda değilse harita ona kayar (zoom aynı).
-  const satirBas = (y: HaritaListeYeri) => {
-    setVurgu(y.place_id);
-    if (typeof y.lat !== 'number' || typeof y.lng !== 'number') return;
-    const ic = alandakiler([y], bolge).length > 0 && !!bolge;
-    if (!ic) setOdak((o) => ({ konum: { lat: y.lat!, lng: y.lng! }, zoom: bolge?.zoom ?? p.ilkZoom, sayac: (o?.sayac ?? 0) + 1, yalnizKaydir: !!bolge }));
-  };
-  // KK6: pine dokununca liste o satıra kayar, satır vurgulanır.
+  const bolgeRef = useRef(bolge);
+  useEffect(() => {
+    bolgeRef.current = bolge;
+  }, [bolge]);
+  const ilkZoom = p.ilkZoom;
+  const satirBas = useCallback(
+    (y: HaritaListeYeri) => {
+      setVurgu(y.place_id);
+      if (typeof y.lat !== 'number' || typeof y.lng !== 'number') return;
+      const b = bolgeRef.current;
+      const ic = !!b && alandakiler([y], b).length > 0;
+      if (!ic) setOdak((o) => ({ konum: { lat: y.lat!, lng: y.lng! }, zoom: b?.zoom ?? ilkZoom, sayac: (o?.sayac ?? 0) + 1, yalnizKaydir: !!b }));
+    },
+    [ilkZoom],
+  );
+  // KK6: pine dokununca liste o satıra kayar, satır vurgulanır. Satır seçili bölgede değilse (komşu bölgenin pini) önce
+  // "Tüm {il}"e geçilir; kaydırma liste yenilenince yapılır.
+  const bekleyenKaydirma = useRef<string | null>(null);
+  const [kaydirSayac, setKaydirSayac] = useState(0);
   const pinBas = (pinId: string) => {
     const id = pinYeri(pinId);
     const y = id ? yerler.find((x) => x.place_id === id) : undefined;
@@ -137,12 +156,54 @@ export function HaritaListe(p: Props) {
       return;
     }
     setVurgu(id);
-    const i = satirlar.findIndex((x) => x.place_id === id);
-    if (i >= 0) liste.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0 });
+    if (!satirlar.some((x) => x.place_id === id) && !elle) setSeciliBolge('tum');
+    bekleyenKaydirma.current = id;
+    setKaydirSayac((n) => n + 1);
   };
-  const kaydirilamadi = useCallback((e: { index: number }) => liste.current?.scrollToOffset({ offset: e.index * TAHMINI_SATIR, animated: true }), []);
+  useEffect(() => {
+    const id = bekleyenKaydirma.current;
+    if (!id) return;
+    const i = satirlar.findIndex((x) => x.place_id === id);
+    if (i < 0) return;
+    bekleyenKaydirma.current = null;
+    liste.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0 });
+  }, [kaydirSayac, satirlar]);
+  // Satır henüz ölçülmediyse tahmini konuma kaydırılır, ardından bir kez yeniden denenir.
+  const kaydirilamadi = useCallback((e: { index: number }) => {
+    liste.current?.scrollToOffset({ offset: e.index * TAHMINI_SATIR, animated: true });
+    setTimeout(() => liste.current?.scrollToIndex({ index: e.index, animated: true, viewPosition: 0 }), 150);
+  }, []);
 
-  const seciliId = p.seciliPinId ?? (vurgu ? `o:${vurgu}` : null);
+  // Satır başına alt metin (uzaklık + tempo kestirimi) yalnız yerler / otel / merkez değişince.
+  const altMetinler = useMemo(() => new Map(yerler.map((y) => [y.place_id, satirAltMetni(y.kategoriAdi || null, y, p.otel, p.merkez)] as const)), [yerler, p.otel, p.merkez]);
+  // Satır geri çağrıları sabit (memo'lu satırlar yeniden çizilmesin); en son prop'lar ref'ten okunur.
+  const cagrilar = useRef({ onAc: p.onAc, onDegistir: p.onDegistir });
+  useEffect(() => {
+    cagrilar.current = { onAc: p.onAc, onDegistir: p.onDegistir };
+  });
+  const satirAc = useCallback((y: HaritaListeYeri) => cagrilar.current.onAc(y), []);
+  const satirDegistir = useCallback((y: HaritaListeYeri) => cagrilar.current.onDegistir(y), []);
+  const { listede, ekleDurumu } = p;
+  const renderItem = useCallback(
+    ({ item }: { item: HaritaListeYeri }) => {
+      const d = ekleDurumu?.(item.place_id);
+      return (
+        <YerSatiri24
+          yer={item}
+          alt={altMetinler.get(item.place_id) ?? ''}
+          listede={listede(item.place_id)}
+          mesgul={d?.mesgul ?? false}
+          bekliyor={d?.bekliyor ?? false}
+          vurgulu={vurgu === item.place_id}
+          onPress={satirBas}
+          onAc={satirAc}
+          onDegistir={satirDegistir}
+        />
+      );
+    },
+    [altMetinler, listede, ekleDurumu, vurgu, satirBas, satirAc, satirDegistir],
+  );
+
   const bos = elle ? (ilAdi ? t('kesfet.v24.bosAlan', { il: ilAdi }) : t('kesfet.v24.bosAlanEksiz')) : t('kesfet.v24.bosListe');
 
   return (
@@ -185,6 +246,7 @@ export function HaritaListe(p: Props) {
           onElle={() => setElle(true)}
           onBolgeDegisti={(b) => {
             setBolge(b);
+            setAlanBicimi((o) => pinBicimi(false, b, o));
             p.onBolgeDegisti?.(b);
           }}
         />
@@ -197,24 +259,14 @@ export function HaritaListe(p: Props) {
           <FlatList
             ref={liste}
             data={satirlar}
+            extraData={renderItem}
             keyExtractor={(y) => y.place_id}
             style={s.liste}
             contentContainerStyle={{ paddingBottom: p.listeAltPay ?? 0 }}
             onScrollToIndexFailed={kaydirilamadi}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={<Text style={s.bos}>{bos}</Text>}
-            renderItem={({ item }) => (
-              <YerSatiri24
-                yer={item}
-                alt={satirAltMetni(item.kategoriAdi || null, item, p.otel, p.merkez)}
-                listede={p.listede(item.place_id)}
-                durum={p.ekleDurumu?.(item.place_id)}
-                vurgulu={vurgu === item.place_id}
-                onPress={() => satirBas(item)}
-                onAc={() => p.onAc(item)}
-                onDegistir={() => p.onDegistir(item)}
-              />
-            )}
+            renderItem={renderItem}
           />
         </>
       )}
@@ -230,26 +282,31 @@ const V24_SEKME = { boyut: 15, aralik: 20, cizgi: 2.5 };
  * 15 pt Gece tik), ad 16/800, "kategori · otele X km · ~Y dk" 13 #5B6178, sağda "+ Ekle" / "✓ Eklendi"; 12/16 dolgu, altında
  * 1 pt #E4E7EE çizgi. Fotoğraf yok. Satıra dokunma pini vurgular; ada dokunma mekan panelini açar.
  */
-export function YerSatiri24({
+export const YerSatiri24 = memo(function YerSatiri24({
   yer,
   alt,
   listede,
-  durum,
+  mesgul,
+  bekliyor,
   vurgulu,
-  onPress,
-  onAc,
-  onDegistir,
+  onPress: onPressYer,
+  onAc: onAcYer,
+  onDegistir: onDegistirYer,
 }: {
   yer: HaritaListeYeri;
   alt: string;
   listede: boolean;
-  durum?: { mesgul: boolean; bekliyor?: boolean };
+  mesgul: boolean;
+  bekliyor: boolean;
   vurgulu: boolean;
-  onPress: () => void;
-  onAc: () => void;
-  onDegistir: () => void;
+  onPress: (y: HaritaListeYeri) => void;
+  onAc: (y: HaritaListeYeri) => void;
+  onDegistir: (y: HaritaListeYeri) => void;
 }) {
-  const ekle = { listede, mesgul: durum?.mesgul ?? false, bekliyor: durum?.bekliyor, onPress: onDegistir };
+  const onPress = () => onPressYer(yer);
+  const onAc = () => onAcYer(yer);
+  const onDegistir = () => onDegistirYer(yer);
+  const ekle = { listede, mesgul, bekliyor, onPress: onDegistir };
   const eylemler = [
     { name: 'ac', label: t('kesfet.v24.adAc', { ad: yer.ad }) },
     ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : t('ilOneri.eylemEkle') }]),
@@ -293,7 +350,7 @@ export function YerSatiri24({
       <V18EkleDugmesi ekle={ekle} etiket={v18EkleEtiketi(yer.ad, ekle)} />
     </Pressable>
   );
-}
+});
 
 const s = StyleSheet.create({
   kap: { flex: 1, backgroundColor: renk.zemin },

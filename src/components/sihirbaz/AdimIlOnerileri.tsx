@@ -71,7 +71,7 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onTut, onHata, 
   const ekPinler = useCallback(
     (bicim: 'daire' | 'hap'): HaritaPini[] => [
       ...(otel && konumVar(otel) ? [otelPini(`otel:${otel.id}`, { lat: otel.lat, lng: otel.lng }, bicim)] : []),
-      ...havuz.filter(konumVar).filter((m) => !ilIle.has(m.place_id)).map((m): HaritaPini => ({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: '' })),
+      ...havuz.filter(konumVar).filter((m) => !ilIle.has(m.place_id)).map((m): HaritaPini => ({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: '', erisim: t('kesfet.v24.pinListedeAdsiz') })),
     ],
     [otel, havuz, ilIle],
   );

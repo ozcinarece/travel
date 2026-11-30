@@ -5,7 +5,7 @@ import { Text, View, useWindowDimensions } from 'react-native';
 import { t } from '@/i18n';
 import { renk } from '@/theme';
 
-import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, elleMi, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
@@ -149,7 +149,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
           const bas = kaydirmaBasi.current;
           kaydirmaBasi.current = null;
           if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
-          if (bas && onElle) onElle();
+          if (bas && onElle && elleMi(bas, yeni, olcu)) onElle();
           setBolge(yeni);
           setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));
           onBolgeDegisti?.(yeni);

@@ -5,6 +5,7 @@
 import { kisaAd, mesafeM } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
+import { mesafeMetni } from '@/lib/mesafe';
 import { renk } from '@/theme';
 import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
 
@@ -24,11 +25,14 @@ export type Bolge = { id: string; ad: string; yerler: readonly string[] };
 const konumlu = <T extends { lat: number | null; lng: number | null }>(y: T): y is T & Konum => typeof y.lat === 'number' && typeof y.lng === 'number';
 
 /**
- * KK2: il listesinin konumlu yerlerinden bölgeler. Önce `ilce` alanı (boş ilçe kendi başına bir grup); aynı ilçede yerler
- * ≤ 15 km zincirleme gruplanır. İlçede tek grup varsa adı ilçe; birden çok grup varsa adı ilçe adını içeren yeri olan grup
- * (yoksa en önemli yeri en önde olan grup) ilçe adını alır, diğerleri en önemli yerlerinin kısa adıyla (ilk sözcük, "Abant
- * Gölü" → "Abant"). İlçesiz grup en önemli yerinin kısa adıyla. "Merkez": otel ya da seyahat merkezine (`merkez`) en yakın yeri 15 km içinde olan grup — en
- * yakın tek grup. Sıra: Merkez önde (kanvas), kalanlar en önemli yerlerine göre; en çok 6. Tek grup varsa bölge yok (boş).
+ * KK2: il listesinin konumlu yerlerinden bölgeler. Önce `ilce` alanı (boş ilçe kendi başına bir grup); aynı ilçede her yer, en
+ * önemli yeri (tohum) kendisine ≤ 15 km olan ilk gruba girer, yoksa yeni grup açar — zincirleme yok, grup çapı en çok 30 km.
+ * İlçede tek grup varsa adı ilçe. Birden çok grup varsa ilçe adını alan grup: adı ilçe adını içeren yeri olan grup; ilçe
+ * "Merkez" ise otel / merkeze en yakın grup; yoksa en önemli grup. Diğer gruplar en önemli yerlerinin adıyla (en çok 18
+ * karakter, `kisaYerAdi`). "Merkez": otel ya da seyahat merkezine (`merkez`) en yakın yeri 15 km içinde olan grup; o grup başka
+ * bir ilçedeyse ve listede "Merkez" adlı bir bölge zaten varsa ad çakışmasın diye ilçe adı korunur. Aynı ad iki grupta
+ * çıkarsa sonrakiler en önemli yerlerinin adıyla. Sıra: Merkez önde (kanvas), kalanlar en önemli yerlerine göre; en çok 6.
+ * Tek grup varsa bölge yok (boş).
  */
 export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null): Bolge[] {
   const sirali = yerler.filter(konumlu).sort((a, b) => a.no - b.no);
@@ -37,15 +41,28 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null):
     const k = (y.ilce ?? '').trim();
     ilceler.set(k, [...(ilceler.get(k) ?? []), y]);
   }
+  const MERKEZ_AD = t('kesfet.v24.merkez');
+  const kucukHarf = (x: string) => x.toLocaleLowerCase('tr');
+  const enYakin = (g: readonly Konum[]) => (merkez ? Math.min(...g.map((y) => mesafeM(merkez, y))) : Infinity);
   type Grup = { ad: string; uyeler: (V24Yer & Konum)[] };
   const gruplar: Grup[] = [];
   for (const [ilce, liste] of ilceler) {
-    const parcalar = yakinlikGruplari(liste);
-    // İlçe adını alan grup: adı ilçe adını içeren bir yeri olan ilk grup ("Mudurnu Tarihi Evleri" → Mudurnu); yoksa en önemli
-    // yeri en önde olan grup (`yakinlikGruplari` onu önce verir). Diğerleri en önemli yerlerinin kısa adıyla ("Abant").
-    const kucuk = ilce.toLocaleLowerCase('tr');
-    const adli = ilce ? parcalar.findIndex((g) => g.some((y) => y.ad.toLocaleLowerCase('tr').includes(kucuk))) : -1;
-    const ilceGrubu = ilce ? (adli >= 0 ? adli : 0) : -1;
+    const parcalar = tohumGruplari(liste);
+    let ilceGrubu = -1;
+    if (ilce) {
+      const adli = parcalar.findIndex((g) => g.some((y) => kucukHarf(y.ad).includes(kucukHarf(ilce))));
+      if (adli >= 0) ilceGrubu = adli;
+      else if (kucukHarf(ilce) === kucukHarf(MERKEZ_AD) && merkez) {
+        let enD = Infinity;
+        parcalar.forEach((g, i) => {
+          const d = enYakin(g);
+          if (d < enD) {
+            enD = d;
+            ilceGrubu = i;
+          }
+        });
+      } else ilceGrubu = 0;
+    }
     parcalar.forEach((g, i) => gruplar.push({ ad: i === ilceGrubu ? ilce : kisaYerAdi(g[0].ad), uyeler: g }));
   }
   if (gruplar.length < 2) return [];
@@ -53,46 +70,54 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null):
   if (merkez) {
     let enD = BOLGE_AYRIM_M;
     gruplar.forEach((g, i) => {
-      const d = Math.min(...g.uyeler.map((y) => mesafeM(merkez, y)));
+      const d = enYakin(g.uyeler);
       if (d <= enD) {
         enD = d;
         merkezGrubu = i;
       }
     });
   }
+  // (a) Başka bir grup zaten "Merkez" adını (ilçe adı) taşıyorsa otel grubu yeniden adlandırılmaz.
+  if (merkezGrubu >= 0 && kucukHarf(gruplar[merkezGrubu].ad) !== kucukHarf(MERKEZ_AD) && gruplar.some((g) => kucukHarf(g.ad) === kucukHarf(MERKEZ_AD))) merkezGrubu = -1;
   const bolgeler = gruplar.map((g, i): Bolge & { ust: number; merkez: boolean } => ({
     id: `bolge:${g.uyeler[0].place_id}`,
-    ad: i === merkezGrubu ? t('kesfet.v24.merkez') : g.ad,
+    ad: i === merkezGrubu ? MERKEZ_AD : g.ad,
     yerler: g.uyeler.map((y) => y.place_id),
     ust: g.uyeler[0].no,
     merkez: i === merkezGrubu,
   }));
   bolgeler.sort((a, b) => (a.merkez === b.merkez ? a.ust - b.ust : a.merkez ? -1 : 1));
+  // Aynı ad iki kez: sonraki grup en önemli yerinin adıyla.
+  const goruldu = new Set<string>();
+  for (const b of bolgeler) {
+    if (goruldu.has(kucukHarf(b.ad))) {
+      // Sırayla grubun yerlerinin adları denenir; hepsi çakışırsa ad kalır.
+      const adaylar = b.yerler.flatMap((id) => sirali.filter((y) => y.place_id === id).map((y) => kisaYerAdi(y.ad)));
+      const bos = adaylar.find((a) => !goruldu.has(kucukHarf(a)));
+      if (bos) b.ad = bos;
+    }
+    goruldu.add(kucukHarf(b.ad));
+  }
   return bolgeler.slice(0, EN_COK_BOLGE).map(({ id, ad, yerler: y }) => ({ id, ad, yerler: y }));
 }
 
-/** Zincirleme (≤ 15 km) gruplar; her grup `no` sırasıyla, gruplar en önemli yerlerine göre. */
-function yakinlikGruplari<T extends Konum & { no: number }>(liste: readonly T[]): T[][] {
-  const ana = liste.map((_, i) => i);
-  const kok = (i: number): number => (ana[i] === i ? i : (ana[i] = kok(ana[i])));
-  for (let i = 0; i < liste.length; i++)
-    for (let j = i + 1; j < liste.length; j++) {
-      if (mesafeM(liste[i], liste[j]) > BOLGE_AYRIM_M) continue;
-      const a = kok(i);
-      const b = kok(j);
-      if (a !== b) ana[Math.max(a, b)] = Math.min(a, b);
-    }
-  const gruplar = new Map<number, T[]>();
-  liste.forEach((y, i) => {
-    const k = kok(i);
-    gruplar.set(k, [...(gruplar.get(k) ?? []), y]);
-  });
-  return [...gruplar.entries()].sort((a, b) => a[0] - b[0]).map(([, g]) => g);
+/**
+ * Tohumlu gruplar: yerler `no` sırasıyla dolaşılır; her yer tohumu (grubun en önemli yeri) kendisine ≤ 15 km olan ilk gruba
+ * girer, yoksa yeni grubun tohumu olur. Zincirleme yok (60 km'lik tek bölge olmaz).
+ */
+function tohumGruplari<T extends Konum & { no: number }>(liste: readonly T[]): T[][] {
+  const gruplar: T[][] = [];
+  for (const y of [...liste].sort((a, b) => a.no - b.no)) {
+    const g = gruplar.find((x) => mesafeM(x[0], y) <= BOLGE_AYRIM_M);
+    if (g) g.push(y);
+    else gruplar.push([y]);
+  }
+  return gruplar;
 }
 
-/** Hap adındaki kısa ad: adın ilk sözcüğü ("Gölcük Tabiat Parkı" → "Gölcük"). */
+/** Hap adındaki yer adı: tam ad, en çok 18 karakter ("Tarihi Çarşı", "Yedigöller Milli …"). */
 export function kisaYerAdi(ad: string): string {
-  return ad.trim().split(/\s+/)[0] ?? '';
+  return kisaAd(ad);
 }
 
 /** KK2 · KK3 · KK5: bölge hapı — `tum` (Tüm {il}), `alan` (Bu alanda) ya da bölge; sayı seçili kategoriye göre. */
@@ -109,18 +134,25 @@ export function bolgeHapSatiri(p: { bolgeler: readonly Bolge[]; gecenler: readon
     const y = ile.get(id);
     return y && konumlu(y) ? [{ lat: y.lat, lng: y.lng }] : [];
   });
-  const ilk: BolgeHapi24 =
-    p.elle || !p.ilAdi
-      ? { id: 'alan', metin: t('kesfet.v24.buAlanda', { n: p.alanSayisi }), sayi: p.alanSayisi, noktalar: [] }
-      : { id: 'tum', metin: t('kesfet.v24.tumIl', { il: p.ilAdi, n: p.gecenler.length }), sayi: p.gecenler.length, noktalar: noktalar(p.gecenler.map((y) => y.place_id)) };
+  // "Tüm {il}" yalnız konumlu yerleri sayar (bölge ve alan sayılarıyla tutarlı).
+  const tumNoktalar = noktalar(p.gecenler.map((y) => y.place_id));
+  const tumHap = (il: string): BolgeHapi24 => ({ id: 'tum', metin: t('kesfet.v24.tumIl', { il, n: tumNoktalar.length }), sayi: tumNoktalar.length, noktalar: tumNoktalar });
+  const ilk: BolgeHapi24 = p.elle || !p.ilAdi ? { id: 'alan', metin: t('kesfet.v24.buAlanda', { n: p.alanSayisi }), sayi: p.alanSayisi, noktalar: [] } : tumHap(p.ilAdi);
   if (!p.ilAdi) return [ilk];
   const bolgeler = p.bolgeler.flatMap((b): BolgeHapi24[] => {
     const sayi = b.yerler.filter((id) => ile.has(id)).length;
     return sayi > 0 ? [{ id: b.id, metin: t('kesfet.v24.bolge', { ad: b.ad, n: sayi }), sayi, noktalar: noktalar(b.yerler) }] : [];
   });
   // Elle gezinmede "Tüm {il}"e dönüş hapı ikinci sırada kalır (KK3: "Tüm {il}"e basınca geri döner).
-  const tum: BolgeHapi24[] = p.elle ? [{ id: 'tum', metin: t('kesfet.v24.tumIl', { il: p.ilAdi, n: p.gecenler.length }), sayi: p.gecenler.length, noktalar: noktalar(p.gecenler.map((y) => y.place_id)) }] : [];
+  const tum: BolgeHapi24[] = p.elle ? [tumHap(p.ilAdi)] : [];
   return [ilk, ...tum, ...bolgeler];
+}
+
+/**
+ * KK2 · KK5: seçili bölge hap satırında yoksa (kategori değişti, bölgenin sayısı 0 oldu) seçim "Tüm {il}"e döner.
+ */
+export function gecerliBolge(secili: string, haplar: readonly Pick<BolgeHapi24, 'id'>[]): string {
+  return secili === 'tum' || haplar.some((h) => h.id === secili) ? secili : 'tum';
 }
 
 // ---------------------------------------------------------------- KK3 alan süzme · KK5 kategori süzme
@@ -156,19 +188,36 @@ export function gorunumKm(bolge: HaritaBolgesi): number {
   return Math.max(enlemKm, boylamKm);
 }
 
-/** KK4: tüm il görünümü (seçili hap "Tüm {il}") ya da gösterilen alan > ~25 km ise daire; bölge ya da yakın görünümde hap. */
-export function pinBicimi(tumIl: boolean, bolge: HaritaBolgesi | null): 'daire' | 'hap' {
+/** KK4: geçişte gidip gelme olmasın diye eşiğin iki yanında pay (km): daireden hapa 22 km altında, haptan daireye 28 km üstünde. */
+export const BICIM_PAYI_KM = 3;
+
+/**
+ * KK4: tüm il görünümü (seçili hap "Tüm {il}") ya da gösterilen alan > ~25 km ise daire; bölge ya da yakın görünümde hap.
+ * `onceki` verilirse eşik çevresinde biçim korunur (±3 km): işaretçiler sınırda gereksiz yere yeniden çizilmez.
+ */
+export function pinBicimi(tumIl: boolean, bolge: HaritaBolgesi | null, onceki?: 'daire' | 'hap'): 'daire' | 'hap' {
   if (tumIl) return 'daire';
-  if (!bolge) return 'daire';
-  return gorunumKm(bolge) > YAKIN_GORUNUM_KM ? 'daire' : 'hap';
+  if (!bolge) return onceki ?? 'daire';
+  const km = gorunumKm(bolge);
+  if (onceki === 'hap') return km > YAKIN_GORUNUM_KM + BICIM_PAYI_KM ? 'daire' : 'hap';
+  if (onceki === 'daire') return km < YAKIN_GORUNUM_KM - BICIM_PAYI_KM ? 'hap' : 'daire';
+  return km > YAKIN_GORUNUM_KM ? 'daire' : 'hap';
+}
+
+/** Görünen alanın her yanında `pay` katı taşmayla içerideki pinler (Android görünümlü işaretçi sayısı az kalsın). */
+export function gorunurPinler<T extends { id: string; konum: Konum }>(pinler: readonly T[], bolge: HaritaBolgesi | null, korunan: ReadonlySet<string>, pay = 0.5): T[] {
+  if (!bolge || !(bolge.latDelta > 0) || !(bolge.lngDelta > 0)) return [...pinler];
+  const yLat = bolge.latDelta * (0.5 + pay);
+  const yLng = bolge.lngDelta * (0.5 + pay);
+  return pinler.filter((p) => korunan.has(p.id) || (Math.abs(p.konum.lat - bolge.merkez.lat) <= yLat && Math.abs(p.konum.lng - bolge.merkez.lng) <= yLng));
 }
 
 /**
- * KK4: kümeleme yok; çakışmada sıra numarası küçük olan üstte. Haritanın çizim sırası (`pinZ`) bu değeri kullanır: 5 ile 6
- * arasında, numara küçüldükçe büyür (seçili pin, otel ve konum yine üstte; gün daireleri altta).
+ * KK4: kümeleme yok; çakışmada sıra numarası küçük olan üstte. Haritanın çizim sırası (`pinZ`) bu TAMSAYIYI kullanır
+ * (react-native-maps zIndex'i yuvarlar): 1000 − no (1–999); seçili pin, otel ve konum yine üstte, gün daireleri (0) altta.
  */
 export function siraZ(no: number): number {
-  return 5 + 1 / (1 + Math.max(0, no));
+  return 1000 - Math.min(Math.max(1, Math.round(no)), 999);
 }
 
 /**
@@ -240,8 +289,10 @@ export function satirAltMetni(kategori: string | null, yer: { lat: number | null
   if (konumlu(yer)) {
     const hedef = otel ?? merkez;
     if (hedef) {
-      const km = Math.max(1, Math.round(mesafeM(hedef, yer) / 1000));
-      parcalar.push(t(otel ? 'kesfet.v18.oteleKm' : 'kesfet.v18.merkezeKm', { km }));
+      const m = mesafeM(hedef, yer);
+      // 1 km altı uygulamanın mesafe biçimiyle ("450 m"); üstü tam km (kanvas).
+      if (m < 950) parcalar.push(t(otel ? 'kesfet.v24.oteleMesafe' : 'kesfet.v24.merkezeMesafe', { mesafe: mesafeMetni(m) }));
+      else parcalar.push(t(otel ? 'kesfet.v18.oteleKm' : 'kesfet.v18.merkezeKm', { km: Math.round(m / 1000) }));
       if (otel) parcalar.push(sureMetni(otel, { lat: yer.lat, lng: yer.lng }));
     }
   }

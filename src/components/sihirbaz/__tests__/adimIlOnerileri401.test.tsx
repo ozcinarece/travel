@@ -3,6 +3,7 @@
 // X km"), + / ✓; fotoğraf ve "Yakındaki diğer yerler" yok (Google isteği yok). Alt çubuk v24: boş / seçili.
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { FlatList } from 'react-native';
 
 import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
 import { PlanCubugu } from '@/components/sihirbaz/PlanCubugu';
@@ -80,7 +81,7 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     expect(screen.getByText('Tüm Bolu · 4')).toBeTruthy();
     expect(screen.getByText('Mengen · 1')).toBeTruthy();
     expect(screen.getAllByRole('tab').map((s) => s.props.accessibilityLabel)).toEqual(['Hepsi', 'Doğa', 'Çarşı']);
-    const adlar = screen.getAllByText(/Abant Gölü|Yedigöller|Gölcük|Arasta/).map((n) => n.props.children);
+    const adlar = screen.getAllByText(/^(Abant Gölü|Yedigöller Milli Parkı|Gölcük Tabiat Parkı|Mudurnu Arasta Çarşısı)$/).map((n) => n.props.children);
     expect(adlar).toEqual(['Abant Gölü', 'Yedigöller Milli Parkı', 'Gölcük Tabiat Parkı', 'Mudurnu Arasta Çarşısı']);
     expect(screen.getAllByText(/^Doğa · merkeze \d+ km$/)).toHaveLength(3);
     // Listede: turuncu tikli satır (numara yok) ve "Eklendi".
@@ -115,6 +116,28 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     expect(screen.queryByText('Abant Gölü')).toBeNull();
     fireEvent.press(screen.getByText('Tüm Bolu · 4'));
     expect(screen.getByText('Abant Gölü')).toBeTruthy();
+  });
+
+  it('KK2 · KK5: bölge seçiliyken kategori o bölgeyi 0 yaparsa seçim "Tüm"e döner', () => {
+    ciz();
+    fireEvent.press(screen.getByText('Mengen · 1'));
+    expect(screen.getByTestId('bolge-bolge:p2').props.accessibilityState).toEqual({ selected: true });
+    fireEvent.press(screen.getByRole('tab', { name: 'Çarşı' }));
+    expect(screen.queryByText('Mengen · 1')).toBeNull();
+    expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByText('Mudurnu Arasta Çarşısı')).toBeTruthy();
+  });
+
+  it('KK6: bölge seçiliyken komşu bölgenin pinine basınca "Tüm"e geçer, satıra kayar ve vurgular', () => {
+    const kaydir = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+    ciz();
+    fireEvent.press(screen.getByText('Mengen · 1'));
+    expect(screen.queryByTestId('satir-p4')).toBeNull();
+    fireEvent.press(screen.getByTestId('pin-o:p4'));
+    expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('satir-p4').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+    expect(kaydir).toHaveBeenLastCalledWith({ index: 3, animated: true, viewPosition: 0 });
+    kaydir.mockRestore();
   });
 
   it('KK6: satır ↔ pin — satıra dokununca pin vurgulu, pine dokununca satır vurgulu', () => {

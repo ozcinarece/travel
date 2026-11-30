@@ -71,13 +71,14 @@ jest.mock('@/components/harita/Harita', () => {
         ))}
         <Pressable testID="harita-bosluk" onPress={() => onHaritaBas?.()} />
         {onKaydir ? <Pressable testID="harita-kaydir" onPress={onKaydir} /> : null}
-        {/* #835 KK3: elle kaydırma — dar bir alana (yalnız 1. yer) gelinir. */}
+        {/* #835 KK3: elle kaydırma — dar bir alana (yalnız 1. yer) gelinir. Sıra gerçek koddaki gibi (Harita.native
+            onRegionChangeComplete): önce onElle, sonra onBolgeDegisti. */}
         {onElle ? (
           <Pressable
             testID="harita-elle"
             onPress={() => {
-              onBolgeDegisti?.({ merkez: { lat: 39.771, lng: 30.52 }, yaricapM: 50, latDelta: 0.0008, lngDelta: 0.0008, zoom: 17 });
               onElle();
+              onBolgeDegisti?.({ merkez: { lat: 39.771, lng: 30.52 }, yaricapM: 50, latDelta: 0.0008, lngDelta: 0.0008, zoom: 17 });
             }}
           />
         ) : null}
@@ -381,7 +382,7 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     await screen.findByText(TUM);
     expect(screen.getAllByRole('tab').map((x) => x.props.accessibilityLabel)).toEqual(['Hepsi', 'Doğa', 'Yemek', 'Tarih']);
     expect(screen.getAllByText(/^(Odunpazarı Evleri|Sazova Parkı|Çibörekçi)$/).map((n) => n.props.children)).toEqual(['Odunpazarı Evleri', 'Sazova Parkı', 'Çibörekçi']);
-    expect(screen.getByText('Doğa · merkeze 1 km')).toBeTruthy();
+    expect(screen.getByText(/^Doğa · merkeze \d+ m$/)).toBeTruthy();
     expect(screen.queryByText('Cumbalı ahşap evlerin sokakları')).toBeNull();
     fireEvent.press(screen.getByRole('tab', { name: 'Yemek' }));
     expect(screen.queryByText('Sazova Parkı')).toBeNull();

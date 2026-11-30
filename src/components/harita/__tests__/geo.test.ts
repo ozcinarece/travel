@@ -278,7 +278,7 @@ describe('pin düşürme yok, zoom\'a göre küçük pin (#66)', () => {
     expect(enYakinPin([a, b], bolge, ekran, { lat: roma.lat, lng: roma.lng + 60 * px })).toBeNull();
     expect(enYakinPin([a], bolge, ekran, { lat: roma.lat + 22.5 * px, lng: roma.lng })).toBeNull();
     expect(enYakinPin([a], bolge, ekran, { lat: roma.lat + 21.5 * px, lng: roma.lng })).toBe('a');
-    // Eşit uzaklıkta pinZ yüksek olan (listede 9 > öneri 1).
+    // Eşit uzaklıkta pinZ yüksek olan (listede 900 > öneri 100).
     const l = p('l', 30, 0, { tur: 'listede' });
     expect(enYakinPin([a, l], bolge, ekran, { lat: roma.lat, lng: roma.lng + 15 * px })).toBe('l');
     // Seçili iğne: baş merkezi koordinatın 27 px üstünde — uca değil başa dokunulur.

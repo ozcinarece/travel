@@ -194,6 +194,18 @@ export function kaydirmaMi(bas: HaritaBolgesi, son: HaritaBolgesi, olcu: { genis
   return Math.hypot(dx, dy) >= KAYDIRMA_ESIGI_PX;
 }
 
+/**
+ * #835 KK3: parmak hareketi "elle gezinme" mi — zoom en az `KAYDIRMA_ZOOM_ESIGI` değiştiyse ya da merkez en az
+ * `KAYDIRMA_ESIGI_PX` kaydıysa. Küçük kıpırdama (dokunuşta titreme) seçili bölgeyi bozmaz.
+ */
+export function elleMi(bas: HaritaBolgesi, son: HaritaBolgesi, olcu: { genislik: number; yukseklik: number }): boolean {
+  if (Math.abs(son.zoom - bas.zoom) >= KAYDIRMA_ZOOM_ESIGI) return true;
+  if (!(bas.latDelta > 0) || !(bas.lngDelta > 0)) return false;
+  const dx = ((son.merkez.lng - bas.merkez.lng) / bas.lngDelta) * olcu.genislik;
+  const dy = ((son.merkez.lat - bas.merkez.lat) / bas.latDelta) * olcu.yukseklik;
+  return Math.hypot(dx, dy) >= KAYDIRMA_ESIGI_PX;
+}
+
 const ETIKET_YUKSEKLIK = 16;
 /** İkinci satır (★ puan · yorum) ile etiket yüksekliği. */
 const DETAY_YUKSEKLIK = 30;
@@ -305,25 +317,28 @@ export function gizliEtiketler(
 /**
  * Pinlerin üst üste binme sırası (#59 §A3): konum > seçili > otel > seçili günün durakları (sıra no küçük üstte, #61 §5:
  * üst üste binen duraklarda görünen numara ve altındaki ad aynı pine ait olsun) > listede / diğer gün durağı > diğer > hap.
+ * #835 KK4: değerler TAMSAYI — react-native-maps zIndex'i Android'de `Math.round`, iOS'ta `(int)` ile yuvarlar; kesirli sıra
+ * cihazda kaybolur. Numaralı v24 pini (`z`) 1–999 aralığında (`1000 - no`), gün daireleri (0) altta, otel / seçili üstte.
  */
 export function pinZ(p: HaritaPini): number {
-  if (p.tur === 'konum') return 50;
-  if (p.secili) return 40;
-  if (p.tur === 'otel') return 30;
+  if (p.tur === 'konum') return 5000;
+  if (p.secili) return 4000;
+  if (p.tur === 'otel') return 3000;
   // #835 KK4: ev dairesi otel gibi; numaralı daire / hap sıra numarasına göre (`z`, küçük numara üstte).
-  if (p.tur === 'daire' && p.hapRozet === 'ev') return 30;
-  if (p.z !== undefined) return p.z;
+  if (p.tur === 'daire' && p.hapRozet === 'ev') return 3000;
+  if (p.z !== undefined) return Math.round(p.z);
   if (p.tur === 'durak' && (p.opaklik ?? 1) >= 1) {
     const sira = Number(p.etiket);
-    return 29 - (Number.isFinite(sira) && sira > 0 ? Math.min(sira, 19) : 19);
+    return 2900 - (Number.isFinite(sira) && sira > 0 ? Math.min(sira, 19) : 19) * 10;
   }
-  if (p.tur === 'durak' || p.tur === 'listede') return 9;
+  if (p.tur === 'durak' || p.tur === 'listede') return 900;
   // #758 KK4–KK5: ev hapı otel gibi; listede (tik) hapı listede gibi; küme numaralı hapların, haplar noktaların üstünde.
-  if (p.tur === 'hap') return p.hapRozet === 'ev' ? 30 : p.hapRozet === 'tik' ? 9 : 5;
-  if (p.tur === 'kume') return 7;
-  // #758 KK8: gün daireleri arka planda — öneri noktalarının (1) altında.
+  // #835: tikli daire (il listesinde olmayan listedeki yer, `z`'siz) tikli hapla aynı.
+  if (p.tur === 'hap' || p.tur === 'daire') return p.hapRozet === 'ev' ? 3000 : p.hapRozet === 'tik' ? 900 : 500;
+  if (p.tur === 'kume') return 700;
+  // #758 KK8: gün daireleri arka planda — öneri noktalarının (100) altında.
   if (p.tur === 'etiket' || p.tur === 'gun') return 0;
-  return p.oneCikan ? 5 : 1;
+  return p.oneCikan ? 500 : 100;
 }
 
 /**
@@ -354,8 +369,8 @@ export const V18_AVATAR_CAP = 24;
 export const V18_AVATAR_TASMA = V18_AVATAR_CAP - 4;
 /** #835 KK4 (kanvas `YerEkle_v24_TumIl`): numaralı daire 30 pt. */
 export const V24_DAIRE = 30;
-/** #758 KK8 (kanvas `YerEkle_v18_Acilis`): gün durağı dairesi 22 pt. */
-export const GUN_PIN_CAP = 22;
+/** #758 KK8 → #835 (kanvas `YerEkle_v24_TumIl`): gün durağı dairesi 24 pt (yalnız Yer ekle v24 haritası kullanır). */
+export const GUN_PIN_CAP = 24;
 /**
  * #758 KK4–KK5: v18 pinlerinin çapası — hap ucu konumda (kanvas: translate(-50%, -100%), altta pay kadar boşluk), nokta,
  * küme ve gün dairesi (KK8) merkezde. Diğer türlerde null.
