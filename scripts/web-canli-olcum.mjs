@@ -1,7 +1,8 @@
 // #542 KK2 ve #537 KK3 (sunucu yarısı): web yayınından sonra canlı sitede iki ölçüm.
-//   1. Fontlar: `/r/{uydurma}` sayfası mobil Chromium'da açılır; bütün font istekleri (.ttf/.otf/.woff/.woff2) 200 ve font
-//      türüyle (`font/*`, `application/font-*`, `application/x-font-*` ya da `application/octet-stream`) dönmeli. En az bir
-//      font isteği beklenir (hiç yoksa ölçüm geçersiz sayılır).
+//   1. Fontlar: `/r/{uydurma}` sayfası mobil Chromium'da açılır; her font adresi (.ttf/.otf/.woff/.woff2) bir kez
+//      değerlendirilir ve 200 ile font türüyle (`font/*`, `application/font-*`, `application/x-font-*` ya da
+//      `application/octet-stream`) dönmeli. Aynı adrese 200'den sonra gelen 304 geçer. En az bir font isteği beklenir
+//      (hiç yoksa ölçüm geçersiz sayılır).
 //   2. Android App Links: `/.well-known/assetlinks.json` 200, JSON ve içinde beklenen paket adı ile SHA-256 parmak izi var.
 //      (Telefondaki doğrulama ayrıca APK'nın imzasına bağlıdır; bu betik yalnız sitenin yarısını ölçer.)
 // Loglara yalnız yol, durum kodu ve içerik türü yazılır; token gerçek değil, sabit bir uydurmadır.
@@ -23,20 +24,38 @@ export function fontMu(url) {
   }
 }
 
-/** Font yanıtlarını değerlendirir: [{ yol, durum, tur }] → { gecti, satirlar, neden }. */
+/**
+ * Font yanıtlarını değerlendirir: [{ yol, durum, tur }] → { gecti, satirlar, neden }.
+ * Her adres bir kez değerlendirilir (tek satır). Aynı adrese daha önce font türüyle 200 dönmüşse sonraki 304
+ * (önbellekten yeniden kullan) geçti sayılır; önünde 200 olmayan 304'ün içeriği doğrulanamadığı için geçmez.
+ * Tekrar isteklerden biri geçmezse o adresin satırı o yanıtla düşer; ilk hata satırda kalır.
+ */
 export function fontlariDegerlendir(yanitlar) {
   if (yanitlar.length === 0) {
     return { gecti: false, satirlar: [], neden: "hiç font isteği görülmedi" };
   }
-  const satirlar = yanitlar.map((y) => {
+  const adresler = new Map();
+  for (const y of yanitlar) {
     const tur = (y.tur ?? "").split(";")[0].trim();
-    return { ...y, tur, gecti: y.durum === 200 && FONT_TURU.test(tur) };
-  });
+    const onceki = adresler.get(y.yol);
+    if (!onceki) {
+      adresler.set(y.yol, {
+        ...y,
+        tur: y.durum === 304 ? "önünde 200 yok" : tur,
+        gecti: y.durum === 200 && FONT_TURU.test(tur),
+      });
+      continue;
+    }
+    if (!onceki.gecti) continue;
+    const gecti = y.durum === 304 || (y.durum === 200 && FONT_TURU.test(tur));
+    if (!gecti) adresler.set(y.yol, { ...y, tur, gecti: false });
+  }
+  const satirlar = [...adresler.values()];
   const kalan = satirlar.filter((s) => !s.gecti).length;
   return {
     gecti: kalan === 0,
     satirlar,
-    neden: kalan ? `${kalan} font isteği geçmedi` : "",
+    neden: kalan ? `${kalan} font adresi geçmedi` : "",
   };
 }
 
