@@ -17,6 +17,7 @@ import {
   type OlcumHunisi,
   type PaylasimHunisi,
   sureMetni,
+  yolSatiri,
   yuzde,
 } from '@/features/yonetim/genelBakis';
 import { ty } from '@/features/yonetim/metin';
@@ -78,11 +79,15 @@ export function PaylasimSatiri({ huni }: { huni: PaylasimHunisi }) {
 
 /**
  * #795 ölçüm satırları (paylaşım satırının biçimi, yalnız toplam): "İlk açılıştan plana · ortanca 2 dk 40 sn · 3 dk altı %63"
- * ve "Yol: 12 açıldı → 5 oy → 2 taslak". Olay yoksa "veri bekleniyor".
+ * ve "Yol: 12 açıldı → 5 oy → 2 taslak". Olay yoksa "veri bekleniyor". #801: yol satırının metni `yolSatiri`'nda; olay sayısı
+ * olduğu ipucunda (paylaşım satırıyla aynı `title` kalıbı).
  */
 export function OlcumSatirlari({ huni }: { huni: OlcumHunisi }) {
   const ilk = huni.ilk_acilis;
   const oran = yuzde(ilk.alti, ilk.n);
+  const ipucuId = `yol-ipucu-${useId().replace(/:/g, '')}`;
+  const yol = yolSatiri(huni.yol);
+  const ipucu = ty('genel.olcum.yolIpucu');
   return (
     <>
       <AltMetin
@@ -94,13 +99,16 @@ export function OlcumSatirlari({ huni }: { huni: OlcumHunisi }) {
               : ty('genel.olcum.ilkAcilisBekleniyor')
         }
       />
-      <AltMetin
-        once={
-          huni.yol.olay_var
-            ? ty('genel.olcum.yol', { acildi: binlik(huni.yol.acildi), oy: binlik(huni.yol.oy), taslak: binlik(huni.yol.taslak) })
-            : ty('genel.olcum.yolBekleniyor')
-        }
-      />
+      {huni.yol.olay_var ? (
+        <div title={ipucu} tabIndex={0} aria-describedby={ipucuId}>
+          <span id={ipucuId} hidden>
+            {ipucu}
+          </span>
+          <AltMetin once={yol} />
+        </div>
+      ) : (
+        <AltMetin once={yol} />
+      )}
     </>
   );
 }

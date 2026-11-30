@@ -13,7 +13,7 @@ import {
   ciftAlanlari,
   ciftFormu,
   ciftSirasi,
-  istatistikDegerleri,
+  ogrenmeMetni,
   tarihMetni,
   tlMetni,
   tuketime,
@@ -48,8 +48,9 @@ type Durum = 'kaydedildi' | 'hata' | null;
 // #737 KK16: /yonetim/ayarlar/yol-fiyatlari. Genel ayarlar (benzin ₺/L, varsayılan L/100 km, güncelleme tarihi) ve şehir çifti
 // kayıtları (köprü/otoyol otomobil tek yön; tren/otobüs/uçak kişi başı tek yön fiyat aralığı, kapıdan kapıya süre, isteğe bağlı
 // alt satır; güncelleme tarihi). Çift yönsüz. Yalnız mevcut BO bileşenleri (Kart, Alan, MetinKutusu, Hap, KayitDurumu).
-// #788 KK4: her çiftin başlığının altında tek metin satırı "Kesinleşen N · ortanca gerçek · ortanca sapma %" (yalnız toplam;
-// N < 3 ise "—"). Sayılar yüklenemezse satır çıkmaz (fiyat düzenleme etkilenmez).
+// #788 KK4: her çiftin başlığının altında tek metin satırı "Kesinleşen N · ortanca gerçek · ortanca sapma ±%" (yalnız toplam;
+// N < 3 ise "—"). #801 KK1: sayılar alınamazsa satır kaybolmaz, "Kesinleşen: alınamadı · Yeniden dene" (Genel bakış kalıbı);
+// fiyat düzenleme etkilenmez.
 export default function YolFiyatlariSayfasi() {
   const ayarlar = useYolAyarlari();
   const ciftler = useYolCiftleri();
@@ -63,7 +64,14 @@ export default function YolFiyatlariSayfasi() {
       {ayarlar.data ? <GenelAyarlar ayarlar={ayarlar.data} /> : null}
       {ciftler.data ? <YeniCift /> : null}
       {sirali.map((c) => (
-        <CiftKarti key={c.id} cift={c} istatistik={istatistik.data ? (istatistik.data.get(c.id) ?? null) : undefined} />
+        <CiftKarti
+          key={c.id}
+          cift={c}
+          istatistik={istatistik.data ? (istatistik.data.get(c.id) ?? null) : undefined}
+          istatistikHatasi={istatistik.isError}
+          yenileniyor={istatistik.isFetching}
+          onYenidenDene={() => void istatistik.refetch()}
+        />
       ))}
       {ciftler.data ? <Aciklama>{ty('yol.yardim')}</Aciklama> : null}
       {ciftler.data && istatistik.data ? <Aciklama>{ty('yol.ogrenmeYardim')}</Aciklama> : null}
@@ -163,15 +171,29 @@ function YeniCift() {
   );
 }
 
-/** `istatistik`: undefined = sayılar yok (yükleniyor ya da okunamadı, satır çıkmaz); null = bu çiftte kesinleşme yok. */
-function CiftKarti({ cift, istatistik }: { cift: YolCifti; istatistik: YolCiftIstatistigi | null | undefined }) {
+/**
+ * `istatistik`: undefined = sayılar yok (yükleniyorsa satır çıkmaz; okunamadıysa `istatistikHatasi` ile hata satırı); null = bu
+ * çiftte kesinleşme yok.
+ */
+function CiftKarti({
+  cift,
+  istatistik,
+  istatistikHatasi,
+  yenileniyor,
+  onYenidenDene,
+}: {
+  cift: YolCifti;
+  istatistik: YolCiftIstatistigi | null | undefined;
+  istatistikHatasi: boolean;
+  yenileniyor: boolean;
+  onYenidenDene: () => void;
+}) {
   const qc = useQueryClient();
   const [form, setForm] = useState<CiftFormu>(() => ciftFormu(cift));
   const [hatalar, setHatalar] = useState<string[]>([]);
   const [durum, setDurum] = useState<Durum>(null);
   const [mesgul, setMesgul] = useState(false);
   const ad = `${cift.ad_a} – ${cift.ad_b}`;
-  const ogrenme = istatistik === undefined ? null : istatistikDegerleri(istatistik ?? undefined);
 
   const tur = (t: YolTuru, alan: keyof CiftFormu[YolTuru], deger: string) => setForm((f) => ({ ...f, [t]: { ...f[t], [alan]: deger } }));
   const kaydet = async () => {
@@ -207,7 +229,14 @@ function CiftKarti({ cift, istatistik }: { cift: YolCifti; istatistik: YolCiftIs
         <KartEtiketi>{ad}</KartEtiketi>
         <Aciklama>{ty('yol.guncellendi', { tarih: tarihMetni(cift.guncellendi) })}</Aciklama>
       </View>
-      {istatistik !== undefined ? <Aciklama>{ogrenme ? ty('yol.ogrenme', ogrenme) : ty('yol.ogrenmeYok')}</Aciklama> : null}
+      {istatistik !== undefined ? (
+        <Aciklama>{ogrenmeMetni(istatistik)}</Aciklama>
+      ) : istatistikHatasi ? (
+        <View style={s.ogrenmeHata}>
+          <Aciklama>{ty('yol.ogrenmeHata')}</Aciklama>
+          <Hap kucuk baslik={ty('genel.yeniden')} yukleniyor={yenileniyor} onPress={onYenidenDene} />
+        </View>
+      ) : null}
       <AlanSatiri>
         <Alan etiket={ty('yol.kopru')} genislik={200}>
           <MetinKutusu
@@ -252,5 +281,6 @@ const s = StyleSheet.create({
   alt: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   eylemler: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 },
   ekleDugme: { justifyContent: 'flex-end' },
+  ogrenmeHata: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
   hata: { fontFamily: yazi.kalin, fontSize: 13, color: yRenk.hata },
 });

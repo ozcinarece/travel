@@ -2,6 +2,9 @@
 // içerik sağlığı. Veri `yonetim_genel(p_gun)` tek çağrı. Testli.
 import { AYLAR, GUNLER, GUNLER_KISA } from '@/lib/takvim';
 
+import { ty } from './metin';
+import { binlik } from './yer';
+
 /** getUTCDay (Pazar 0) → Pazartesi başlı dizin. */
 const pztDizin = (gun: number) => (gun + 6) % 7;
 
@@ -43,6 +46,20 @@ export type OlcumHunisi = {
   ilk_acilis: { olay_var: boolean; n: number; medyan_sn: number | null; alti: number };
   yol: { olay_var: boolean; acildi: number; oy: number; taslak: number };
 };
+
+/**
+ * #801 yol satırı. Hiç olay yoksa "veri bekleniyor"; seçili dönemde `yol_*` olayı yoksa "bu dönemde yok" (KK5); dönemde oy ya
+ * da taslak var ama `yol_acildi` yoksa (açılış olayı #790'la yazılmaya başladı) "açılış bekleniyor": ters huni çıkmaz (KK6).
+ * Huni `yol_acildi`'nin `tur` alanını okumaz, yalnız sayar (KK+2).
+ */
+export function yolSatiri(yol: OlcumHunisi['yol']): string {
+  if (!yol.olay_var) return ty('genel.olcum.yolBekleniyor');
+  if (yol.acildi + yol.oy + yol.taslak === 0) return ty('genel.olcum.yolYok');
+  const oy = binlik(yol.oy);
+  const taslak = binlik(yol.taslak);
+  if (yol.acildi === 0) return ty('genel.olcum.yolAcilisBekleniyor', { oy, taslak });
+  return ty('genel.olcum.yol', { acildi: binlik(yol.acildi), oy, taslak });
+}
 
 /** İlk saatlik plan hedefi (#139): 3 dakika. */
 export const PLAN_HEDEF_SN = 180;

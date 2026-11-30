@@ -38,7 +38,7 @@ export function TaslakSayfasi({ acik, onKapat, araba, yon, kisiler, benId, araba
   const herkes = useMemo(() => kisiler.map((k) => k.id), [kisiler]);
   // KK13 varsayılanları: stepper'daki kadar kişi arabada (#790), sürücü arabaya oy verenlerden ilki. Sayfa her açılışta yeniden
   // kurulur (çağıran `key`).
-  const [ilkSecim] = useState(() => taslakVarsayilanSecili(herkes, arabaVerenler, kisi));
+  const [ilkSecim] = useState(() => taslakVarsayilanSecili(herkes, arabaVerenler, kisi, benId));
   const [secili, setSecili] = useState<string[]>(ilkSecim);
   const [surucu, setSurucu] = useState<string | null>(() => varsayilanSurucu(arabaVerenler, ilkSecim));
   const [surucuListesi, setSurucuListesi] = useState(false);
