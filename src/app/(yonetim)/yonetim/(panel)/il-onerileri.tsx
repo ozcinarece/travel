@@ -13,6 +13,7 @@ import { useYonetimSehirleri } from '@/features/yonetim/geziSorgulari';
 import { ilceler, kategoriSayilari, kategoriTahmini, silindiSirasi, suz, tasi, yeniSira, zamanEtiketi, type IlKategori, type IlOneri } from '@/features/yonetim/ilOneri';
 import {
   IL_LISTELERI,
+  ilListeleriniYayinla,
   ilListesiYayinla,
   ilOneriEkle,
   ilOneriGuncelle,
@@ -21,6 +22,7 @@ import {
   ilOnerileriAnahtari,
   useIlListeleri,
   useIlOnerileri,
+  useYayinlanabilirIller,
   type IlOneriAlanlari,
 } from '@/features/yonetim/ilOneriSorgulari';
 import { ty } from '@/features/yonetim/metin';
@@ -37,6 +39,7 @@ export default function IlOnerileriSayfasi() {
   const liste = listeler.data?.find((l) => l.il_slug === slug);
   const oneriler = useIlOnerileri(slug);
   const sehirler = useYonetimSehirleri();
+  const yayinlanabilir = useYayinlanabilirIller();
   const [kategori, setKategori] = useState<IlKategori | null>(null);
   const [ilce, setIlce] = useState<string | null>(null);
   const [aramaAcik, setAramaAcik] = useState(false);
@@ -45,6 +48,8 @@ export default function IlOnerileriSayfasi() {
   const [yeniAd, setYeniAd] = useState('');
   const [hata, setHata] = useState(false);
   const [yayinMesgul, setYayinMesgul] = useState(false);
+  const [topluMesgul, setTopluMesgul] = useState(false);
+  const [topluSonuc, setTopluSonuc] = useState<{ n: number; m: number } | null>(null);
 
   const tum = useMemo(() => oneriler.data ?? [], [oneriler.data]);
   const gorunen = useMemo(() => suz(tum, { kategori, ilce }), [tum, kategori, ilce]);
@@ -56,6 +61,7 @@ export default function IlOnerileriSayfasi() {
   /** Yazar, önbelleği tazeler; başarılıysa true. */
   const yaz = async (is: () => Promise<void>, iyimser?: (l: IlOneri[]) => IlOneri[]): Promise<boolean> => {
     setHata(false);
+    setTopluSonuc(null);
     if (iyimser) qc.setQueryData<IlOneri[]>(anahtar, (l) => (l ? iyimser(l) : l));
     let tamam = true;
     try {
@@ -120,6 +126,30 @@ export default function IlOnerileriSayfasi() {
     await yaz(() => ilListesiYayinla(slug));
     setYayinMesgul(false);
   };
+  // #757 KK1–KK4: taslakta bekleyen ve en az 1 görünür yeri olan bütün il listeleri tek güncellemeyle yayına girer.
+  const taslakIller = yayinlanabilir.data ?? [];
+  const topluYayinla = async () => {
+    if (!taslakIller.length || topluMesgul) return;
+    setTopluMesgul(true);
+    setHata(false);
+    setTopluSonuc(null);
+    // Onaydan hemen önce taze liste: başka sekmede son yeri gizlenen il boş liste olarak yayına girmesin.
+    const taze = await yayinlanabilir.refetch();
+    const sluglar = taze.data ?? [];
+    if (taze.isError) setHata(true);
+    if (!sluglar.length || !window.confirm(ty('ilOneri.topluOnay', { n: sluglar.length }))) {
+      setTopluMesgul(false);
+      return;
+    }
+    let n = 0;
+    const tamam = await yaz(async () => {
+      n = await ilListeleriniYayinla(sluglar);
+      // RLS reddi ya da başkasının önce yayınlaması hata vermez, 0 satır döner: başarı gibi gösterilmez.
+      if (n === 0) throw new Error('yayinlanmadi');
+    });
+    if (tamam) setTopluSonuc({ n, m: sluglar.length });
+    setTopluMesgul(false);
+  };
 
   const ozet = liste
     ? ty('ilOneri.ozet', {
@@ -144,6 +174,7 @@ export default function IlOnerileriSayfasi() {
                 onChange={(e) => {
                   setKategori(null);
                   setIlce(null);
+                  setTopluSonuc(null);
                   router.setParams({ il: e.target.value });
                 }}
                 style={ilDom}>
@@ -164,15 +195,32 @@ export default function IlOnerileriSayfasi() {
         ) : undefined
       }
       eylemler={
-        liste ? (
+        liste || taslakIller.length ? (
           <>
-            <Dugme baslik={ty('ilOneri.yerEkle')} onPress={aramaAcKapa} />
-            <Dugme vurgu baslik={ty('ilOneri.yayinla')} yukleniyor={yayinMesgul} onPress={() => void yayinla()} />
+            {taslakIller.length ? (
+              <Dugme baslik={ty('ilOneri.topluYayinla', { n: taslakIller.length })} yukleniyor={topluMesgul} onPress={() => void topluYayinla()} />
+            ) : null}
+            {liste ? (
+              <>
+                <Dugme baslik={ty('ilOneri.yerEkle')} onPress={aramaAcKapa} />
+                <Dugme vurgu baslik={ty('ilOneri.yayinla')} yukleniyor={yayinMesgul} onPress={() => void yayinla()} />
+              </>
+            ) : null}
           </>
         ) : undefined
       }>
       {listeler.isError || oneriler.isError ? <Aciklama>{ty('ilOneri.yuklenemedi')}</Aciklama> : null}
       {listeler.data && !listeler.data.length ? <Aciklama>{ty('ilOneri.bos')}</Aciklama> : null}
+      {topluSonuc ? (
+        <Text style={s.sonuc} accessibilityRole="alert">
+          {topluSonuc.n < topluSonuc.m ? ty('ilOneri.topluEksik', topluSonuc) : ty('ilOneri.topluSonuc', { n: topluSonuc.n })}
+        </Text>
+      ) : null}
+      {hata && !liste ? (
+        <Text style={s.hata} accessibilityRole="alert">
+          {ty('ilOneri.kaydedilemedi')}
+        </Text>
+      ) : null}
       {liste ? (
         <View style={s.govde}>
           {aramaAcik ? (
@@ -221,7 +269,11 @@ export default function IlOnerileriSayfasi() {
               </View>
             ) : null}
           </View>
-          {hata ? <Text style={s.hata}>{ty('ilOneri.kaydedilemedi')}</Text> : null}
+          {hata ? (
+            <Text style={s.hata} accessibilityRole="alert">
+              {ty('ilOneri.kaydedilemedi')}
+            </Text>
+          ) : null}
           <IlOneriTablosu satirlar={gorunen} onDegis={degis} onTasi={surukle} onSil={sil} />
           <Text style={s.yardim}>{ty('ilOneri.yardim')}</Text>
         </View>
@@ -306,6 +358,7 @@ const s = StyleSheet.create({
   cipSecili: { backgroundColor: yIl.metin },
   cipMetin: { fontFamily: yazi.kalin, fontSize: 13, color: yIl.metin },
   cipMetinSecili: { color: '#FFFFFF' },
+  sonuc: { fontFamily: yazi.kalin, fontSize: 13, color: yIl.metin },
   hata: { fontFamily: yazi.kalin, fontSize: 13, color: yRenk.hata },
   yardim: { fontFamily: yazi.normal, fontSize: 13, color: yIl.ikincil },
 });

@@ -48,6 +48,8 @@ jest.mock('@/features/yonetim/ilOneriSorgulari', () => ({
   useIlOnerileri: () => ({ data: [] }),
   ilOneriEkle: (...a: unknown[]) => mockEkle(...a),
   ilListesiYayinla: jest.fn(),
+  ilListeleriniYayinla: jest.fn(),
+  useYayinlanabilirIller: () => ({ data: [] }),
   ilOneriGuncelle: jest.fn(),
   ilOneriSil: jest.fn(),
   ilOneriSirala: jest.fn(),
