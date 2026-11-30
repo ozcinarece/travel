@@ -2,7 +2,8 @@
 // (32 pt kesik daire, ad 16/700, "Ben getiririm"); "Üstlenilenler (x/y çantada)": yüz, ad, getirenin adı ("Sen"), sağda
 // "Çantasında" (yeşil ✓) ya da "Henüz çantada değil". Kendi satırımda "Çantamda" hapı; çantada değilse "Çantama koydum" (kanvasta
 // çizili değil: "Ben getiririm" düğmesinin biçimi, tasarım bekliyor). Satıra dokun = "Kim getirecek?" (KK8); uzun bas = "Başkasına
-// ver" (KK9); kaydır = sil. Altta "+ Ortak listeye ekle".
+// ver" (KK9); kaydır = sil (#806 KK+P2-1: bantta "Geri al"). Altta "+ Ortak listeye ekle". Hata ve Geri al alttaki koyu bantta
+// (`bant`, #806 KK+P2-2: Benim çantam ile aynı).
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -20,7 +21,8 @@ type Props = {
   benId: string | undefined;
   /** Başlık ve seçici (ekran verir). */
   ust: ReactNode;
-  hata?: string | null;
+  /** Alttaki koyu bant (hata ya da Geri al; `CantaBandi`). */
+  bant?: ReactNode;
   onUstlen: (m: CantaMaddesi) => void;
   onIsaretle: (m: CantaMaddesi) => void;
   onAc: (m: CantaMaddesi) => void;
@@ -29,7 +31,7 @@ type Props = {
   onEkle: () => void;
 };
 
-export function OrtakListe({ ortak, kisiler, benId, ust, hata, onUstlen, onIsaretle, onAc, onVer, onSil, onEkle }: Props) {
+export function OrtakListe({ ortak, kisiler, benId, ust, bant, onUstlen, onIsaretle, onAc, onVer, onSil, onEkle }: Props) {
   const ozet = ortakOzeti(ortak);
   const { ustlenilmedi, ustlenilen } = ortakBolumleri(ortak);
   const kisi = (id: string | null) => kisiler.find((k) => k.id === id);
@@ -125,13 +127,7 @@ export function OrtakListe({ ortak, kisiler, benId, ust, hata, onUstlen, onIsare
         ) : null}
       </ScrollView>
 
-      <AltAlan>
-        {/* Hata alt düğme alanının hemen üstünde, sabit (Ürün, #806 KK1). */}
-        {hata ? (
-          <Text accessibilityLiveRegion="polite" style={s.hata}>
-            {hata}
-          </Text>
-        ) : null}
+      <AltAlan bant={bant}>
         <TuruncuDugme metin={t('canta.ortak.ekle')} arti onPress={onEkle} />
       </AltAlan>
     </View>
@@ -200,5 +196,4 @@ const s = StyleSheet.create({
   durum: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
   cantasinda: { fontFamily: yazi.kalin, fontSize: 13, color: cantaV20.yesil },
   degil: { fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil, flexShrink: 0 },
-  hata: { paddingBottom: 8, fontFamily: yazi.yari, fontSize: 13, color: renk.uyari },
 });

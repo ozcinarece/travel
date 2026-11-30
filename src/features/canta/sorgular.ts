@@ -15,6 +15,7 @@ export const esyaAnahtari = (uid: string | undefined) => ['esyalar', uid] as con
 export const kategoriAnahtari = (uid: string | undefined) => ['esya-kategorileri', uid] as const;
 export const turAnahtari = (seyahatId: string | undefined) => ['canta-turu', seyahatId] as const;
 export const cantaAnahtari = (seyahatId: string | undefined, uid: string | undefined) => ['canta', seyahatId, uid] as const;
+export const doldurmaAnahtari = (seyahatId: string | undefined, uid: string | undefined) => ['canta-doldurma', seyahatId, uid] as const;
 
 async function esyalariOku(): Promise<Esya[]> {
   const { data, error } = await supabase.from('esyalar').select(ESYA_ALANLARI).order('created_at', { ascending: true });
@@ -164,6 +165,38 @@ export function useCantam(seyahatId: string | undefined) {
       if (error) throw error;
       return (data ?? []) as CantaMaddesi[];
     },
+  });
+}
+
+/**
+ * #806 KK3: "Listemden doldur" bu gezide bana kendiliğinden gösterildi mi (veritabanında bayrak, `canta_doldurma`; yalnız benim
+ * satırım görünür). Gösterildiyse bir daha kendiliğinden gelmez; ⋯ menüsünden açılır.
+ */
+export function useDoldurmaGosterildi(seyahatId: string | undefined) {
+  const { session } = useOturum();
+  const uid = session?.user.id;
+  return useQuery({
+    queryKey: doldurmaAnahtari(seyahatId, uid),
+    enabled: !!uid && !!seyahatId,
+    queryFn: async () => {
+      const { count, error } = await supabase.from('canta_doldurma').select('trip_id', { count: 'exact', head: true }).eq('trip_id', seyahatId!);
+      if (error) throw error;
+      return (count ?? 0) > 0;
+    },
+  });
+}
+
+/** #806 KK3: bayrağı yazar (ikinci yazım çakışmaz: `on conflict do nothing`). */
+export function useDoldurmaGosterildiYaz(seyahatId: string) {
+  const { session } = useOturum();
+  const uid = session?.user.id;
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('canta_doldurma').upsert({ trip_id: seyahatId }, { onConflict: 'trip_id,user_id', ignoreDuplicates: true });
+      if (error) throw error;
+    },
+    onMutate: () => qc.setQueryData(doldurmaAnahtari(seyahatId, uid), true),
   });
 }
 
