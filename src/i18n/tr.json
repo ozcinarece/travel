@@ -138,7 +138,10 @@
     "silindi": "{n} gezi silindi",
     "ayrildin": "{n} geziden ayrıldın",
     "silinemedi": "{h} silinemedi",
-    "islenemedi": "{h} işlenemedi"
+    "islenemedi": "{h} işlenemedi",
+    "ayrilamadi": "{h} ayrılamadı",
+    "yapilamadi": "Yapılamadı. Tekrar dene.",
+    "davetGerekir": "Yeniden katılmak için davet gerekir."
   },
   "menu": {
     "kesfet": "Keşfet",

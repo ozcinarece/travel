@@ -6,12 +6,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DavetlerBolumu } from '@/components/davet/DavetlerBolumu';
 import { EkranBasligi } from '@/components/EkranBasligi';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
-import { SecimEkrani } from '@/components/seyahatler/SecimModu';
+import { SECIM_CUBUGU_YUKSEKLIGI, SecimEkrani } from '@/components/seyahatler/SecimModu';
 import { SeyahatlerimListesi } from '@/components/seyahatler/SeyahatlerimListesi';
 import { KisaBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
 import { useDavetEylemleri, useDavetlerim } from '@/features/davet/uygulamaIci';
 import { biten, siniflandir } from '@/features/seyahatler/siniflandir';
 import { useSeyahatEylemleri } from '@/features/seyahatler/eylemler';
+import { useKaydirmaYeri } from '@/features/seyahatler/kaydirmaYeri';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
 import { useTopluSecim } from '@/features/seyahatler/topluSecim';
 import { t } from '@/i18n';
@@ -40,16 +41,19 @@ export default function GezilerimTumuEkrani() {
   const secilebilir = useMemo(() => (davetler ? [] : gecmis), [davetler, gecmis]);
   const gecmisIdler = useMemo(() => new Set(gecmis.map((sy) => sy.id)), [gecmis]);
   const secim = useTopluSecim(secilebilir, bildirim.goster);
+  const kaydirma = useKaydirmaYeri(secim.acik);
   if (secim.acik)
     return (
       <SafeAreaView style={s.ekran} edges={['top']}>
         <SecimEkrani secim={secim} liste={secilebilir} tekrarKurulur={gecmisIdler} onTekrarKur={tekrarKur} />
+        {/* #763 KK2: hata sonrası mod açık kaldığında sonuç bildirimi alt çubuğun üstünde görünür. */}
+        <KisaBildirim metin={bildirim.metin} alt={SECIM_CUBUGU_YUKSEKLIGI + 12} />
       </SafeAreaView>
     );
   return (
     <SafeAreaView style={s.ekran} edges={['top']}>
       <EkranBasligi baslik={t(davetler ? 'gezilerimV14.davetlerBaslik' : 'gezilerimV14.gecmis')} geri={geri} />
-      <ScrollView contentContainerStyle={s.icerik}>
+      <ScrollView {...kaydirma} contentContainerStyle={s.icerik}>
         {davetler ? (
           <DavetlerBolumu davetler={davet.davetler} onHayir={davet.reddet} onKatil={davet.katil} katilan={davet.katilan} />
         ) : seyahatler.data ? (
