@@ -57,8 +57,10 @@ begin
   if auth.uid() is null then
     return new;
   end if;
+  -- Bağ yalnız çift silinince boşalır (yabancı anahtar); elle boşaltmak da değiştirmek sayılır.
   if new.tahmin_kurus is distinct from old.tahmin_kurus
-     or (new.yol_cifti_id is distinct from old.yol_cifti_id and new.yol_cifti_id is not null) then
+     or (new.yol_cifti_id is distinct from old.yol_cifti_id
+         and (new.yol_cifti_id is not null or exists (select 1 from public.yol_ciftleri c where c.id = old.yol_cifti_id))) then
     raise exception 'yol tahmini değiştirilemez' using errcode = '42501';
   end if;
   if not old.taslak then

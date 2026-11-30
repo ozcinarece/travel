@@ -6696,6 +6696,9 @@ begin
   assert not exists (select 1 from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.y788a')
                      and field in ('tahmin_kurus', 'yol_cifti_id')), '#788 KK3: kesinleşme iki sütuna dokunmaz';
 end $$;
+select pg_temp.as_user(:YU);
+select pg_temp.hata_bekle(format('update public.harcamalar set yol_cifti_id = null where id = %L', current_setting('test.y788a')), '42501');
+select pg_temp.as_user(:YD);
 -- KK5: BO sayısını üye (yönetici olmayan), üye olmayan, misafir ve oturumsuz okuyamaz.
 select pg_temp.hata_bekle($$select * from public.yol_cifti_istatistikleri()$$, '42501');
 select pg_temp.as_user(:YN);
