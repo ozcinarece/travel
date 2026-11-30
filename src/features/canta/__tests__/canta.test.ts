@@ -9,6 +9,7 @@ import {
   BASLANGIC,
   adaGoreTekil,
   cantaKisileri,
+  cantamiEtkiler,
   ortakBolumleri,
   ortakOzeti,
   ustlendiklerim,
@@ -73,9 +74,9 @@ describe('#800 KK2 başlangıç listesi', () => {
     expect(liste.find((e) => e.ad === 'Powerbank')?.etiketler).toEqual([]);
   });
 
-  it('kategori ve etiket adları not nCanta20 ile aynı; kategori sırası kanvas EsyaEkle sırası', () => {
+  it('kategori ve etiket adları not nCanta20 ile aynı; kategori sırası kanvas r38 Duzenle sırası (#806 KK+T5)', () => {
     expect(KATEGORILER.map((k) => tr.canta.kategoriler[k])).toEqual([
-      'Kişisel bakım', 'Kıyafet', 'Elektronik', 'Kamp ekipmanı', 'Sağlık', 'Plaj', 'Bebek', 'Çocuk', 'Belgeler', 'Yiyecek ve içecek',
+      'Kişisel bakım', 'Kıyafet', 'Elektronik', 'Kamp ekipmanı', 'Sağlık', 'Plaj', 'Bebek', 'Belgeler', 'Çocuk', 'Yiyecek ve içecek',
     ]);
     expect(ETIKETLER.map((e) => tr.canta.etiketler[e])).toEqual([
       'Şehir', 'Deniz tatili', 'Kamp', 'Kaplıca', 'Kış ve kayak', 'Doğa yürüyüşü', 'Yurt dışı', 'Araba yolculuğu',
@@ -194,18 +195,22 @@ const ortakMadde = (ad: string, getiren_id: string | null, cantada = false): Can
 });
 
 describe('#800 Parça 2 ortak liste', () => {
-  it('kişi sırası: önce ben, sonra katılma sırası; yüz renkleri sırayla döner', () => {
-    const renkler = [{ zemin: 'E', harf: 'e' }, { zemin: 'M', harf: 'm' }];
+  it('kişi sırası: önce ben, sonra katılma sırası; yüz rengi kişiye sabit (#806 KK+P2-5)', () => {
+    const renkler: Record<string, { zemin: string; harf: string }> = { ben: { zemin: 'E', harf: 'e' }, mert: { zemin: 'M', harf: 'm' }, ayse: { zemin: 'E', harf: 'e' } };
+    const renk = (id: string) => renkler[id];
     const uyeler = [
       { user_id: 'mert', display_name: 'Mert' },
       { user_id: 'ben', display_name: 'Ece', photo_url: 'f.jpg' },
       { user_id: 'ayse', display_name: 'Ayşe' },
     ];
-    expect(cantaKisileri(uyeler, 'ben', renkler)).toEqual([
+    expect(cantaKisileri(uyeler, 'ben', renk)).toEqual([
       { id: 'ben', ad: 'Ece', ben: true, zemin: 'E', harf: 'e', foto: 'f.jpg' },
       { id: 'mert', ad: 'Mert', ben: false, zemin: 'M', harf: 'm', foto: null },
       { id: 'ayse', ad: 'Ayşe', ben: false, zemin: 'E', harf: 'e', foto: null },
     ]);
+    // Sıra değişse de (Mert önce gelirse ya da Ayşe ayrılırsa) aynı kişi aynı renkte.
+    const ikinci = cantaKisileri([uyeler[0], uyeler[1]], 'ben', renk);
+    expect(ikinci.find((k) => k.id === 'mert')).toMatchObject({ zemin: 'M', harf: 'm' });
   });
 
   it('KK7/KK10: özet (N/M çantada, üstlenilmeyen sayısı) ve bölümler (eklenme sırası korunur)', () => {
@@ -232,5 +237,16 @@ describe('#800 Parça 2 ortak liste', () => {
       ['JBL hoparlör', null],
       ['Powerbank', null],
     ]);
+  });
+});
+
+describe('#806 KK+P2-8 Realtime: benim çantamı etkileyen olay', () => {
+  it('kişisel kayıt ya da getireni ben (önce/sonra) ise; silmede kimlik çantamdaysa; başkasının ortak maddesi etkilemez', () => {
+    expect(cantamiEtkiler({ new: { id: 'm1', kapsam: 'kisisel', getiren_id: null }, old: { id: 'm1' } }, 'ben', [])).toBe(true);
+    expect(cantamiEtkiler({ new: { id: 'o1', kapsam: 'ortak', getiren_id: 'ben' }, old: { id: 'o1' } }, 'ben', [])).toBe(true);
+    expect(cantamiEtkiler({ new: { id: 'o1', kapsam: 'ortak', getiren_id: 'mert' }, old: { id: 'o1', getiren_id: 'ben' } }, 'ben', [])).toBe(true);
+    expect(cantamiEtkiler({ new: { id: 'o1', kapsam: 'ortak', getiren_id: 'mert' }, old: { id: 'o1' } }, 'ben', ['m1'])).toBe(false);
+    expect(cantamiEtkiler({ new: {}, old: { id: 'm1' } }, 'ben', ['m1'])).toBe(true);
+    expect(cantamiEtkiler({ new: {}, old: { id: 'o9' } }, 'ben', ['m1'])).toBe(false);
   });
 });

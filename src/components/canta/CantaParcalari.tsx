@@ -1,8 +1,9 @@
 // #800 Çanta v20 (UX önerileri kanvası `Canta_v20_Listem` · `Canta_v20_EsyaEkle` · `Canta_v20_Aktar` · `Canta_v20_Benim` ·
 // `Canta_v20_Ortak` · `Canta_v20_KimGetirecek`): ortak parçalar — geri düğmesi, hap, etiket hapı, kategori grup başlığı, onay
 // dairesi, alttaki turuncu düğme alanı; Parça 2: çanta başlığı, "Benim çantam / Ortak" seçici, ilerleme çubuğu, kişi yüzü.
+// #806 (kanvas r38 `Canta_v20_Haller` · `Canta_v20_Duzenle`): ⋯ düğmesi, alttaki koyu bant (hata, Geri al), çerçeveli düğme.
 // Ölçüler kanvastan.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type AccessibilityRole } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +11,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
 import { cantaAltSatiri, trBuyuk, type CantaKisi } from '@/features/canta/canta';
 import { t } from '@/i18n';
+import { useOlayDuyurusu } from '@/lib/duyuru';
 import { cantaV20, renk, yazi } from '@/theme';
 
 /** 40 pt beyaz daire, gölge 0 1 4 Lacivert %12; ok 20 pt, çizgi 2,4. */
@@ -21,7 +23,7 @@ export function GeriDugmesi({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** 40 pt beyaz daire, ⋯ (Benim çantam başlık menüsü; kanvasta yok: geri düğmesinin biçimi, kapak ⋯ ikonu). */
+/** 40 pt beyaz daire, gölge 0 1 4 Lacivert %12; ⋯ 18 pt (kanvas r38 `Canta_v20_Benim` · `Canta_v20_Haller` 1, #806 KK+T1). */
 export function MenuDugmesi({ onPress, etiket }: { onPress: () => void; etiket: string }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={etiket} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.geri, pressed && { opacity: 0.8 }]}>
@@ -91,10 +93,57 @@ export function OnayDairesi({ isaretli }: { isaretli: boolean }) {
   );
 }
 
-/** Altta sabit beyaz alan: üstte 1 pt çizgi, kenar 16, üst 12, alt 34 (Listeden doldur'da 26 ve arada 10). */
-export function AltAlan({ children, alt = 34 }: { children: ReactNode; alt?: number }) {
+/**
+ * Altta sabit beyaz alan: üstte 1 pt çizgi, kenar 16, üst 12, alt 34 (Listeden doldur'da 26 ve arada 10). `bant` (#806 KK1,
+ * KK+T4): alanın 12 pt üstünde, kenarlarda 16; liste ne kadar uzun olursa olsun görünür (kaydırılan alanın içinde değil).
+ */
+export function AltAlan({ children, alt = 34, bant }: { children: ReactNode; alt?: number; bant?: ReactNode }) {
   const kenar = useSafeAreaInsets();
-  return <View style={[s.altAlan, { paddingBottom: Math.max(alt, kenar.bottom + 12) }]}>{children}</View>;
+  const altBosluk = Math.max(alt, kenar.bottom + 12);
+  // Ölçülene kadar tek düğmeli alanın yüksekliği (çizgi 1 + üst 12 + düğme 52 + alt).
+  const [yukseklik, setYukseklik] = useState(0);
+  return (
+    <>
+      {bant ? (
+        <View pointerEvents="box-none" testID="canta-bant-yeri" style={[s.bantYeri, { bottom: (yukseklik || 65 + altBosluk) + 12 }]}>
+          {bant}
+        </View>
+      ) : null}
+      <View onLayout={(e) => setYukseklik(e.nativeEvent.layout.height)} style={[s.altAlan, { paddingBottom: altBosluk }]}>
+        {children}
+      </View>
+    </>
+  );
+}
+
+/**
+ * #806 KK+T4 · KK+T5 (kanvas r38 `Canta_v20_Haller` 4, `Canta_v20_Duzenle` 2): koyu bant — `#0E1430`, köşe 14, iç 12/16; metin
+ * 13/700 beyaz ("Kaydedilemedi", "{ad} silindi"); eylem 13/800 Mandalina yazı ("Tekrar dene", "Geri al"; dokunma alanı 44).
+ * Ekran okuyucu bant her açıldığında (`olay`) duyurur.
+ */
+export function CantaBandi({ metin, eylem, olay }: { metin: string; eylem?: { metin: string; onPress: () => void }; olay?: unknown }) {
+  useOlayDuyurusu(eylem ? `${metin}. ${eylem.metin}` : metin, olay);
+  return (
+    <View style={s.bant} testID="canta-bandi">
+      <Text style={s.bantMetin}>{metin}</Text>
+      {eylem ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={eylem.metin} onPress={eylem.onPress} hitSlop={8} style={s.bantDugme}>
+          <Text style={s.bantDugmeMetin}>{eylem.metin}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** #806 KK+T3 (kanvas r38 `Canta_v20_Haller` 2): çerçeveli düğme — 48 pt, yatay 22, tam yuvarlak, 1,5 Gece kenar, Gece 15/800. */
+export function CerceveliDugme({ metin, onPress }: { metin: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={metin} onPress={onPress} style={({ pressed }) => [s.cerceveli, pressed && { opacity: 0.8 }]}>
+      <Text style={s.cerceveliMetin} numberOfLines={1}>
+        {metin}
+      </Text>
+    </Pressable>
+  );
 }
 
 /** Turuncu düğme: 52 pt, tam yuvarlak, Mandalina; Lacivert 16/700; isteğe bağlı + (18 pt, çizgi 2,6, sağda 6). */
@@ -125,7 +174,7 @@ export function TuruncuDugme({ metin, onPress, arti, pasif, mesgul }: { metin: s
   );
 }
 
-/** Çanta başlığı: geri, "Çanta" 22/800 ve "Gezi · türler" 13 `#5B6178`; sağda isteğe bağlı ⋯ (kanvasta yok: tasarım bekliyor). */
+/** Çanta başlığı: geri, "Çanta" 22/800 ve "Gezi · türler" 13 `#5B6178`; sağda isteğe bağlı ⋯ ("Çanta menüsü", #806 KK+T1). */
 export function CantaBasligi({ geziAdi, turler, onGeri, onMenu }: { geziAdi: string; turler: string[]; onGeri: () => void; onMenu?: () => void }) {
   const kenar = useSafeAreaInsets();
   return (
@@ -149,15 +198,24 @@ export type CantaKipi = 'benim' | 'ortak';
 /**
  * KK7 seçici: 40 pt, `#F6F7FA`, iç boşluk 4, köşe 20; seçili yarı beyaz (köşe 15, gölge 0 1 3 %12) 14/800 Lacivert, diğeri
  * 14/700 `#5B6178`. "Benim çantam (13)" · "Ortak (8 · 2 üstlenilmedi)".
+ * #806 KK+P2-4: yazı sığmazsa %85'e kadar küçülür (`minimumFontScale` 0,85). "N üstlenilmedi)" ayrı parça ve küçülmez: yer yine
+ * yetmezse yalnız baştaki "Ortak (N · " kısalır, üstlenilmeyen sayısı hiçbir genişlikte kaybolmaz.
  */
 export function CantaSecici({ kip, benimSayi, ortakSayi, ustlenilmedi, onSec }: { kip: CantaKipi; benimSayi: number; ortakSayi: number; ustlenilmedi: number; onSec: (k: CantaKipi) => void }) {
-  const secenekler: { k: CantaKipi; metin: string }[] = [
-    { k: 'benim', metin: t('canta.secici.benim', { n: benimSayi }) },
-    { k: 'ortak', metin: ustlenilmedi > 0 ? t('canta.secici.ortakUstlenilmedi', { n: ortakSayi, u: ustlenilmedi }) : t('canta.secici.ortak', { n: ortakSayi }) },
+  const secenekler: { k: CantaKipi; metin: string; bas: string; son: string | null }[] = [
+    { k: 'benim', metin: t('canta.secici.benim', { n: benimSayi }), bas: t('canta.secici.benim', { n: benimSayi }), son: null },
+    ustlenilmedi > 0
+      ? {
+          k: 'ortak',
+          metin: t('canta.secici.ortakUstlenilmedi', { n: ortakSayi, u: ustlenilmedi }),
+          bas: t('canta.secici.ortakOn', { n: ortakSayi }),
+          son: t('canta.secici.ortakSon', { u: ustlenilmedi }),
+        }
+      : { k: 'ortak', metin: t('canta.secici.ortak', { n: ortakSayi }), bas: t('canta.secici.ortak', { n: ortakSayi }), son: null },
   ];
   return (
     <View style={s.secici} accessibilityRole="tablist">
-      {secenekler.map(({ k, metin }) => (
+      {secenekler.map(({ k, metin, bas, son }) => (
         <Pressable
           key={k}
           accessibilityRole="tab"
@@ -167,9 +225,16 @@ export function CantaSecici({ kip, benimSayi, ortakSayi, ustlenilmedi, onSec }: 
           // 32 pt yarı + 6/6: dokunma alanı 44.
           hitSlop={{ top: 6, bottom: 6 }}
           style={[s.seciciYari, kip === k && s.seciciSecili]}>
-          <Text style={[s.seciciMetin, kip === k && s.seciciMetinSecili]} numberOfLines={1}>
-            {metin}
-          </Text>
+          <View style={s.seciciSatir}>
+            <Text style={[s.seciciMetin, kip === k && s.seciciMetinSecili, s.seciciBas]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+              {bas}
+            </Text>
+            {son ? (
+              <Text style={[s.seciciMetin, kip === k && s.seciciMetinSecili, s.seciciSon]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} testID="secici-ustlenilmedi">
+                {son}
+              </Text>
+            ) : null}
+          </View>
         </Pressable>
       ))}
     </View>
@@ -216,6 +281,9 @@ const s = StyleSheet.create({
     shadowRadius: 3,
     elevation: 1,
   },
+  seciciSatir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', maxWidth: '100%' },
+  seciciBas: { flexShrink: 1 },
+  seciciSon: { flexShrink: 0 },
   seciciMetin: { fontFamily: yazi.kalin, fontSize: 14, color: cantaV20.ikincil },
   seciciMetinSecili: { fontFamily: yazi.ekstra, color: renk.metin },
   ilerleme: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4 },
@@ -249,6 +317,13 @@ const s = StyleSheet.create({
   daireDolu: { backgroundColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
   daireBos: { borderWidth: 2, borderColor: cantaV20.bosKenar },
   altAlan: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: renk.zemin, paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: cantaV20.cizgi },
+  bantYeri: { position: 'absolute', left: 16, right: 16 },
+  bant: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 14, backgroundColor: renk.metin, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  bantMetin: { flex: 1, fontFamily: yazi.kalin, fontSize: 13, color: renk.zemin },
+  bantDugme: { minHeight: 28, justifyContent: 'center' },
+  bantDugmeMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.vurgu },
+  cerceveli: { marginTop: 14, height: 48, paddingHorizontal: 22, borderRadius: 24, borderWidth: 1.5, borderColor: renk.ana, backgroundColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  cerceveliMetin: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.ana },
   turuncu: { height: 52, borderRadius: 26, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   turuncuMetin: { flexShrink: 1, fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
 });

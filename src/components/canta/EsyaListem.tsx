@@ -1,6 +1,9 @@
 // #800 KK3 (UX önerileri kanvası `Canta_v20_Listem`): Profil › Eşya listem — başlık ve "N eşya", süzgeç hapları (Tümü, Her gezi,
 // sonra kullanılan etiketler), kategori grupları (sayılı), satırda etiketler ya da "Her gezi". Satıra dokun = düzenle (Eşya ekle
 // sayfası, "Sil" ile); kaydırınca sil. Altta "+ Eşya ekle". KK2: liste ilk açılışta boşsa başlangıç listesi yüklenir (useEsyalar).
+// #806 KK+T5 (kanvas r38 `Canta_v20_Duzenle` 2): silme onaysız; satır hemen düşer, alttaki bantta "{ad} silindi" + "Geri al" 5 sn.
+// Silme bant kapanınca yazılır (Listem'deki mekan çıkarma gibi, #387: `useGeriAlinabilirIslem`); Geri al basılırsa hiçbir şey
+// silinmez. Silinemezse bantta "Kaydedilemedi" + "Tekrar dene" (KK+T4).
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -9,10 +12,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KaydirilirSatir } from '@/components/listem/KaydirilirSatir';
 import { etiketAdi, ETIKETLER, kategoriGruplari, suz, suzgecAdi, suzgecler, type Esya, type Suzgec } from '@/features/canta/canta';
 import { useEsyaKaydet, useEsyalar, useEsyaSil, useKategoriEkle, useOzelKategoriler } from '@/features/canta/sorgular';
+import { useGeriAlinabilirIslem } from '@/features/mekanlar/geriAlinabilirSil';
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
-import { AltAlan, cantaStil, EtiketHapi, GeriDugmesi, GrupBasligi, Hap, TuruncuDugme } from './CantaParcalari';
+import { AltAlan, CantaBandi, cantaStil, EtiketHapi, GeriDugmesi, GrupBasligi, Hap, TuruncuDugme } from './CantaParcalari';
 import { EsyaSayfasi, type EsyaKaydi } from './EsyaSayfasi';
 
 export function EsyaListem() {
@@ -26,8 +30,18 @@ export function EsyaListem() {
   // Sayfa her açılışta yeniden kurulur (`n`): düzenlenen eşyanın değerleriyle ya da boş.
   const [sayfa, setSayfa] = useState<{ esya: Esya | null; n: number } | null>(null);
   const [hata, setHata] = useState<string | null>(null);
+  // Silinemeyen eşya: bantta "Tekrar dene".
+  const [silHatasi, setSilHatasi] = useState<{ esya: Esya; olay: number } | null>(null);
+  const silMutate = sil.mutate;
+  const kesinSil = (e: Esya) =>
+    silMutate(e.id, {
+      onError: () => setSilHatasi({ esya: e, olay: Date.now() }),
+    });
+  const { bekleyen, baslat, geriAl } = useGeriAlinabilirIslem<{ metin: string; esya: Esya }>('esya-listem', (b) => kesinSil(b.esya));
+  // Bant açıkken (ve silme yazılırken) satır listede görünmez.
+  const gizli = bekleyen?.esya.id ?? (sil.isPending ? sil.variables : undefined);
 
-  const liste = esyalar.data ?? [];
+  const liste = (esyalar.data ?? []).filter((e) => e.id !== gizli);
   const ozelListe = ozel.data ?? [];
   const haplar = suzgecler(liste);
   // Süzülen etiket listeden kalktıysa Tümü.
@@ -47,8 +61,25 @@ export function EsyaListem() {
     );
   };
   const esyaSil = (esya: Esya) => {
-    sil.mutate(esya.id, { onError: () => setHata(t('canta.listem.silinemedi')) });
+    setSilHatasi(null);
+    baslat({ metin: t('canta.bant.silindi', { ad: esya.ad }), esya });
   };
+  const bant = bekleyen ? (
+    <CantaBandi metin={bekleyen.metin} olay={bekleyen} eylem={{ metin: t('canta.bant.geriAl'), onPress: geriAl }} />
+  ) : silHatasi ? (
+    <CantaBandi
+      metin={t('canta.bant.kaydedilemedi')}
+      olay={silHatasi.olay}
+      eylem={{
+        metin: t('canta.bant.tekrarDene'),
+        onPress: () => {
+          const e = silHatasi.esya;
+          setSilHatasi(null);
+          kesinSil(e);
+        },
+      }}
+    />
+  ) : null;
 
   return (
     <View style={cantaStil.ekran}>
@@ -110,12 +141,11 @@ export function EsyaListem() {
                 ))}
               </View>
             ))}
-            {hata && !sayfa ? <Text style={s.hata}>{hata}</Text> : null}
           </ScrollView>
         </>
       )}
 
-      <AltAlan>
+      <AltAlan bant={sayfa ? null : bant}>
         <TuruncuDugme metin={t('canta.esyaEkle')} arti onPress={() => ac(null)} pasif={!esyalar.data || !ozel.data} />
       </AltAlan>
 
@@ -157,5 +187,4 @@ const s = StyleSheet.create({
   etiketler: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4, flexShrink: 1 },
   herGezi: { fontFamily: yazi.normal, fontSize: 12, color: cantaV20.ikincil },
   hataKutu: { paddingTop: 16, paddingHorizontal: 16, gap: 8 },
-  hata: { paddingTop: 12, paddingHorizontal: 16, fontFamily: yazi.yari, fontSize: 13, color: renk.uyari },
 });

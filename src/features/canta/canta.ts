@@ -3,10 +3,10 @@
 import { t } from '@/i18n';
 
 /**
- * Öntanımlı kategoriler, "Eşya ekle" hap sırası: kanvas `Canta_v20_EsyaEkle` (Kişisel bakım, Kıyafet, Elektronik, Kamp ekipmanı,
- * Sağlık, Plaj, Bebek); kanvasta görünmeyen Çocuk, Belgeler, Yiyecek ve içecek ardından.
+ * Öntanımlı kategoriler, "Eşya ekle" ve "Eşyayı düzenle" hap sırası (kanvas r38 `Canta_v20_Duzenle`, #806 KK+T5): Kişisel bakım,
+ * Kıyafet, Elektronik, Kamp ekipmanı, Sağlık, Plaj, Bebek, Belgeler, Çocuk, Yiyecek ve içecek; sonra kullanıcının kategorileri.
  */
-export const KATEGORILER = ['kisisel_bakim', 'kiyafet', 'elektronik', 'kamp_ekipmani', 'saglik', 'plaj', 'bebek', 'cocuk', 'belgeler', 'yiyecek'] as const;
+export const KATEGORILER = ['kisisel_bakim', 'kiyafet', 'elektronik', 'kamp_ekipmani', 'saglik', 'plaj', 'bebek', 'belgeler', 'cocuk', 'yiyecek'] as const;
 export type KategoriAnahtari = (typeof KATEGORILER)[number];
 
 /** Gezi etiketleri ("Hangi gezilerde?", "Bu gezi ne tür?"). */
@@ -225,17 +225,17 @@ export function kategoriAlanlari(k: { kategori: string | null; kategori_id: stri
 export type CantaKisi = { id: string; ad: string; ben: boolean; zemin: string; harf: string; foto: string | null };
 
 /**
- * Kişi sırası ve yüz renkleri (kanvas `Canta_v20_KimGetirecek`: E · M · A · D): önce ben, sonra üyeler katılma sırasıyla;
- * renkler sırayla döner.
+ * Kişi sırası (kanvas `Canta_v20_KimGetirecek`): önce ben, sonra üyeler katılma sırasıyla. Yüz rengi kişiye sabit: `renk` kimlikten
+ * seçer (ekran `kisiRengi` verir, #692; #806 KK+P2-5), sıra ya da üye sayısı değişse de aynı kişi aynı renkte.
  */
 export function cantaKisileri(
   uyeler: readonly { user_id: string; display_name: string; photo_url?: string | null }[],
   benId: string | undefined,
-  renkler: readonly { zemin: string; harf: string }[],
+  renk: (kimlik: string) => { zemin: string; harf: string },
 ): CantaKisi[] {
   const sirali = [...uyeler.filter((u) => u.user_id === benId), ...uyeler.filter((u) => u.user_id !== benId)];
-  return sirali.map((u, i) => {
-    const r = renkler[i % renkler.length];
+  return sirali.map((u) => {
+    const r = renk(u.user_id);
     return { id: u.user_id, ad: u.display_name, ben: u.user_id === benId, zemin: r.zemin, harf: r.harf, foto: u.photo_url ?? null };
   });
 }
@@ -263,4 +263,23 @@ export function ustlendiklerim(ortak: readonly CantaMaddesi[], benId: string | u
 export function ortaktaGetiren(ad: string, ortak: readonly CantaMaddesi[]): string | null {
   const a = adAnahtari(ad);
   return ortak.find((m) => !!m.getiren_id && adAnahtari(m.ad) === a)?.getiren_id ?? null;
+}
+
+/**
+ * #806 KK+P2-8: Realtime `canta_maddeleri` olayı benim çantamı (`'canta'` sorgusu) etkiler mi? Kayıt kişiselse (yalnız sahibine
+ * gelir) ya da getireni bensem (önce ya da sonra). Güncellemede ve silmede `old` yalnız birincil anahtarı taşır (replica identity
+ * varsayılan): silmede kimlik çantamdaysa etkiler.
+ */
+export function cantamiEtkiler(
+  olay: { new?: Partial<Pick<CantaMaddesi, 'id' | 'kapsam' | 'getiren_id'>> | null; old?: Partial<Pick<CantaMaddesi, 'id' | 'kapsam' | 'getiren_id'>> | null },
+  benId: string | undefined,
+  cantamIdleri: readonly string[],
+): boolean {
+  for (const k of [olay.new, olay.old]) {
+    if (!k) continue;
+    if (k.kapsam === 'kisisel') return true;
+    if (benId && k.getiren_id === benId) return true;
+    if (k.id && cantamIdleri.includes(k.id)) return true;
+  }
+  return false;
 }

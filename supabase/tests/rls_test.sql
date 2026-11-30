@@ -7284,6 +7284,13 @@ do $$ declare n integer; begin
   assert n = 0, '#800 KK7: üye olmayan ortak maddeyi silemez';
 end $$;
 reset role;
+-- #806 KK+P2-9: yetkisiz canta_baskasina_ver çağrılarından sonra maddeler yerinde ve aynı getirenle kalır.
+do $$ begin
+  assert (select getiren_id from public.canta_maddeleri where ad = 'Çaydanlık' and kapsam = 'ortak') = '80000000-0000-4000-8000-000000000011',
+    '#806 KK+P2-9: Çaydanlık yerinde kalır';
+  assert (select getiren_id from public.canta_maddeleri where ad = 'JBL hoparlör' and kapsam = 'ortak') = '80000000-0000-4000-8000-000000000013',
+    '#806 KK+P2-9: JBL hoparlör yerinde kalır';
+end $$;
 do $$ begin
   assert not has_function_privilege('anon', 'public.canta_baskasina_ver(uuid, uuid)', 'execute'), '#800 KK9: anon veremez';
   assert not has_function_privilege('authenticated', 'public.canta_uye_cikti()', 'execute'), '#800: tetikleyici fonksiyonu doğrudan çağrılmaz';
@@ -7348,5 +7355,114 @@ do $$ begin
   assert not exists (select 1 from public.canta_maddeleri where trip_id = current_setting('test.ortak_trip')::uuid), '#800: seyahat silinince maddeler gider';
 end $$;
 delete from public.trips where id = :'ikinci_trip';
+
+-- ── #806 Çanta küçükleri: doldurma bayrağı (KK3), ekleyen kilidi (KK4), sınırlarda kilit (KK5, KK6), üyelikte satır kilidi
+-- (KK+P2-7), ayrılan üye (KK+P2-9).
+reset role;
+\set K1 '''80600000-0000-4000-8000-000000000001'''
+\set K2 '''80600000-0000-4000-8000-000000000002'''
+\set K3 '''80600000-0000-4000-8000-000000000003'''
+\set K4 '''80600000-0000-4000-8000-000000000004'''
+insert into auth.users (id, is_anonymous) values (:K1, false), (:K2, false), (:K3, false), (:K4, false);
+insert into public.profiles (id, name, username) values (:K1, 'Ece', 'ece806'), (:K2, 'Mert', 'mert806'), (:K3, 'Ayse', 'ayse806'), (:K4, 'Dis', 'dis806');
+set role authenticated;
+select pg_temp.as_user(:K1);
+insert into public.trips (owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date)
+  values (:K1, 'ChIJ-kazdaglari', 'Kazdağları', 'TR', 39.7, 26.8, 'Europe/Istanbul', '2026-12-12', '2026-12-13');
+reset role;
+select id as k_trip, invite_token as k_token from public.trips where owner_id = :K1 \gset
+select set_config('test.k_trip', :'k_trip', false);
+set role authenticated;
+select pg_temp.as_user(:K2);
+select public.join_trip(:'k_token', 'Mert');
+select pg_temp.as_user(:K3);
+select public.join_trip(:'k_token', 'Ayşe');
+
+-- KK3: doldurma ekranı bayrağı yalnız kendi adıma ve üyesi olduğum gezide yazılır; yalnız ben görürüm; ikinci yazım çakışmaz.
+select pg_temp.as_user(:K2);
+insert into public.canta_doldurma (trip_id) values (:'k_trip');
+insert into public.canta_doldurma (trip_id) values (:'k_trip') on conflict do nothing;
+select pg_temp.hata_bekle(format($$insert into public.canta_doldurma (trip_id, user_id) values (%L, %L)$$, :'k_trip', :K1), '42501');
+do $$ begin
+  assert (select count(*) from public.canta_doldurma where trip_id = current_setting('test.k_trip')::uuid) = 1, '#806 KK3: bayrak bir kez yazılır';
+end $$;
+select pg_temp.hata_bekle(format($$delete from public.canta_doldurma where trip_id = %L$$, :'k_trip'), '42501');
+select pg_temp.hata_bekle(format($$update public.canta_doldurma set created_at = now() where trip_id = %L$$, :'k_trip'), '42501');
+select pg_temp.as_user(:K1);
+do $$ begin
+  assert (select count(*) from public.canta_doldurma) = 0, '#806 KK3: başkasının bayrağı görünmez';
+end $$;
+select pg_temp.as_user(:K4);
+select pg_temp.hata_bekle(format($$insert into public.canta_doldurma (trip_id) values (%L)$$, :'k_trip'), '42501');
+reset role;
+do $$ begin
+  assert not has_table_privilege('anon', 'public.canta_doldurma', 'select'), '#806 KK3: anon okuyamaz';
+  assert not has_table_privilege('anon', 'public.canta_doldurma', 'insert'), '#806 KK3: anon yazamaz';
+end $$;
+
+-- KK4: ekleyen hiçbir üye tarafından boşaltılamaz ya da değiştirilemez (hesap silinince boşalması Parça 1 testinde).
+set role authenticated;
+select pg_temp.as_user(:K2);
+insert into public.canta_maddeleri (trip_id, kapsam, ad) values (:'k_trip', 'ortak', 'Çadır');
+select pg_temp.hata_bekle($$update public.canta_maddeleri set ekleyen = null where ad = 'Çadır'$$, '42501');
+select pg_temp.as_user(:K1);
+select pg_temp.hata_bekle($$update public.canta_maddeleri set ekleyen = null where ad = 'Çadır'$$, '42501');
+select pg_temp.hata_bekle($$update public.canta_maddeleri set ekleyen = auth.uid() where ad = 'Çadır'$$, '42501');
+do $$ begin
+  assert (select ekleyen from public.canta_maddeleri where ad = 'Çadır') = '80600000-0000-4000-8000-000000000002', '#806 KK4: ekleyen yerinde';
+end $$;
+
+-- KK6: başkasının kimliğiyle ekleme (politika: ekleyen = auth.uid()).
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, kapsam, ad, ekleyen) values (%L, 'ortak', 'x', %L)$$, :'k_trip', :K2), '42501');
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori, ekleyen) values (%L, %L, 'x', 'plaj', %L)$$, :'k_trip', :K1, :K2), '42501');
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, kapsam, ad, ekleyen) values (%L, 'ortak', 'x', null)$$, :'k_trip'), '42501');
+
+-- KK6: sayı sınırları — 301. eşya, 201. kişisel madde, 201. ortak madde.
+select pg_temp.as_user(:K2);
+insert into public.esyalar (ad, kategori) select 'Eşya ' || g, 'elektronik' from generate_series(1, 300) g;
+select pg_temp.hata_bekle($$insert into public.esyalar (ad, kategori) values ('Eşya 301', 'elektronik')$$, '23514');
+insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) select :'k_trip', :K2, 'Madde ' || g, 'kiyafet' from generate_series(1, 200) g;
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (%L, %L, 'Madde 201', 'kiyafet')$$, :'k_trip', :K2), '23514');
+-- Ortak listede Çadır var: 199 daha ile 200.
+insert into public.canta_maddeleri (trip_id, kapsam, ad) select :'k_trip', 'ortak', 'Ortak ' || g from generate_series(1, 199) g;
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, kapsam, ad) values (%L, 'ortak', 'Ortak 201')$$, :'k_trip'), '23514');
+-- Kişisel sınır kişi başına: başka üye kendi çantasına ekleyebilir.
+select pg_temp.as_user(:K1);
+insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (:'k_trip', :K1, 'Mayo', 'kiyafet');
+reset role;
+do $$ begin
+  assert (select count(*) from public.esyalar where user_id = '80600000-0000-4000-8000-000000000002') = 300, '#806 KK6: 300 eşya';
+  assert (select count(*) from public.canta_maddeleri where sahip_id = '80600000-0000-4000-8000-000000000002') = 200, '#806 KK6: 200 kişisel';
+  assert (select count(*) from public.canta_maddeleri where trip_id = current_setting('test.k_trip')::uuid and kapsam = 'ortak') = 200, '#806 KK6: 200 ortak';
+  -- KK5: sayımdan önce danışma kilidi (eşzamanlı iki ekleme sırayla sayılır); KK+P2-7: getirenin üyeliği kilitlenerek okunur.
+  assert (select prosrc like '%pg_advisory_xact_lock%' from pg_proc where oid = 'public.canta_siniri()'::regprocedure), '#806 KK5: danışma kilidi';
+  assert (select prosrc like '%for key share%' from pg_proc where oid = 'public.canta_maddeleri_guard()'::regprocedure), '#806 KK+P2-7: üyelik kilidi';
+end $$;
+
+-- KK+P2-9: ayrılan üye ortak listeye ekleyemez (42501), ortak maddeyi silemez ve değiştiremez; kimse ona devredemez.
+set role authenticated;
+-- Sınır dolu olmasın (sınır tetikleyicisi RLS'ten önce çalışır): bir ortak madde silinir.
+select pg_temp.as_user(:K2);
+delete from public.canta_maddeleri where ad = 'Ortak 199';
+select pg_temp.as_user(:K3);
+delete from public.members where trip_id = :'k_trip' and user_id = auth.uid();
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, kapsam, ad) values (%L, 'ortak', 'Kızak')$$, :'k_trip'), '42501');
+do $$ declare n integer; begin
+  delete from public.canta_maddeleri where trip_id = current_setting('test.k_trip')::uuid;
+  get diagnostics n = row_count;
+  assert n = 0, '#806 KK+P2-9: ayrılan üye ortak maddeyi silemez';
+end $$;
+select pg_temp.as_user(:K1);
+select pg_temp.hata_bekle(format($$update public.canta_maddeleri set getiren_id = %L where ad = 'Çadır'$$, :K3), '23514');
+reset role;
+do $$ begin
+  assert exists (select 1 from public.canta_maddeleri where ad = 'Çadır' and trip_id = current_setting('test.k_trip')::uuid and getiren_id is null),
+    '#806 KK+P2-9: Çadır yerinde, getireni yok';
+end $$;
+delete from public.trips where id = :'k_trip';
+delete from auth.users where id in (:K1, :K2, :K3, :K4);
+do $$ begin
+  assert not exists (select 1 from public.canta_doldurma where trip_id = current_setting('test.k_trip')::uuid), '#806 KK3: seyahat silinince bayrak gider';
+end $$;
 
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

@@ -1,9 +1,11 @@
-// #800 KK5 (UX önerileri kanvası `Canta_v20_Aktar`): "Çantanı listenden doldur" — gezinin adı, "Bu gezi ne tür?" hapları (seçim
-// gezinin türüne yazılır, sonraki açılışlarda dolu gelir), türe uyan eşyalar (etiket kesişimi + her gezi) kategoriye göre işaretli;
+// #800 KK5 (UX önerileri kanvası `Canta_v20_Aktar`): "Listemden doldur" (#806 KK+T2) — gezinin adı, "Bu gezi ne tür?" hapları
+// (#806 KK2: dokunuşta gezinin türüne yazılır, geri çıkınca kaybolmaz), türe uyan eşyalar (etiket kesişimi + her gezi) kategoriye göre işaretli;
 // satır altında eşleşen etiketler. Çantada olan tekrar listelenmez. "N eşyayı çantama ekle", "Boş başla".
 // Parça 2: ortak listede başkasının getirdiği aynı adlı eşya işaretsiz gelir, altında "Ortak listede · {ad} getiriyor"; benim
 // getirdiğim ortak eşya zaten çantamda sayılır.
-import { useMemo, useState } from 'react';
+// #806 KK+T3 (kanvas r38 `Canta_v20_Haller` 3a · 3b): eklenecek eşya yoksa gri kutu ("Eklenecek eşya yok", duruma göre "Listendeki
+// her şey çantanda." ya da "Eşya listen boş.", "Eşya listeme git") ve alttaki düğme "Çantaya geç". Hata alttaki koyu bantta.
+import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -31,13 +33,18 @@ type Props = {
   /** Gezinin kayıtlı türü (açılıştaki değer; sayfa kendi seçimini tutar). */
   turler: string[];
   mesgul: boolean;
-  hata?: string | null;
+  /** Alttaki koyu bant (hata; `CantaBandi`). */
+  bant?: ReactNode;
   onGeri: () => void;
+  /** #806 KK2: tür hapına dokununca seçim hemen yazılır. */
+  onTurDegistir: (turler: string[]) => void;
+  /** Boş haldeki "Eşya listeme git". */
+  onListemeGit: () => void;
   onEkle: (esyalar: UyanEsya[], turler: string[]) => void;
   onBosBasla: (turler: string[]) => void;
 };
 
-export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKategoriler, maddeler, ortak = BOS, benId, kisiAdi, turler, mesgul, hata, onGeri, onEkle, onBosBasla }: Props) {
+export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKategoriler, maddeler, ortak = BOS, benId, kisiAdi, turler, mesgul, bant, onGeri, onTurDegistir, onListemeGit, onEkle, onBosBasla }: Props) {
   const kenar = useSafeAreaInsets();
   const [secilenTurler, setSecilenTurler] = useState<string[]>(turler);
   // İşareti varsayılandan değiştirilen eşyalar. Varsayılan: uyanlar işaretli; ortak listede başkasının getirdiği işaretsiz.
@@ -54,7 +61,12 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
   const secili = uyanlar.filter(isaretliMi);
   const turSirali = ETIKETLER.filter((e) => secilenTurler.includes(e));
 
-  const turDegistir = (e: string) => setSecilenTurler((x) => (x.includes(e) ? x.filter((y) => y !== e) : [...x, e]));
+  const turDegistir = (e: string) => {
+    const yeni = secilenTurler.includes(e) ? secilenTurler.filter((y) => y !== e) : [...secilenTurler, e];
+    setSecilenTurler(yeni);
+    onTurDegistir(ETIKETLER.filter((x) => yeni.includes(x)));
+  };
+  const bos = esyalar !== null && uyanlar.length === 0;
   const isaretDegistir = (id: string) =>
     setDegisen((x) => {
       const y = new Set(x);
@@ -91,6 +103,16 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
           </View>
         ) : esyalar === null ? (
           <ActivityIndicator color={cantaV20.ikincil} style={{ paddingTop: 24 }} />
+        ) : bos ? (
+          <View style={s.bosKutu}>
+            <Text accessibilityRole="header" style={s.bosBaslik}>
+              {t('canta.doldur.bosBaslik')}
+            </Text>
+            <Text style={s.bosMetin}>{esyalar.length === 0 ? t('canta.doldur.bosListe') : t('canta.doldur.bosHepsiCantada')}</Text>
+            <Pressable accessibilityRole="link" onPress={onListemeGit} style={s.bosBaglanti}>
+              <Text style={s.bosBaglantiMetin}>{t('canta.doldur.listemeGit')}</Text>
+            </Pressable>
+          </View>
         ) : (
           gruplar.map((g) => (
             <View key={g.anahtar}>
@@ -120,19 +142,24 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
             </View>
           ))
         )}
-        {hata ? <Text style={s.hata}>{hata}</Text> : null}
       </ScrollView>
 
-      <AltAlan alt={26}>
-        <View style={s.altIc}>
-          <View style={s.dugme}>
-            <TuruncuDugme metin={t('canta.doldur.ekle', { n: secili.length })} onPress={() => onEkle(secili, turSirali)} pasif={secili.length === 0} mesgul={mesgul} />
+      {bos ? (
+        <AltAlan bant={bant}>
+          <TuruncuDugme metin={t('canta.doldur.cantayaGec')} onPress={() => onBosBasla(turSirali)} />
+        </AltAlan>
+      ) : (
+        <AltAlan alt={26} bant={bant}>
+          <View style={s.altIc}>
+            <View style={s.dugme}>
+              <TuruncuDugme metin={t('canta.doldur.ekle', { n: secili.length })} onPress={() => onEkle(secili, turSirali)} pasif={secili.length === 0} mesgul={mesgul} />
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => onBosBasla(turSirali)} disabled={mesgul} style={s.bos}>
+              <Text style={cantaStil.baglanti}>{t('canta.doldur.bosBasla')}</Text>
+            </Pressable>
           </View>
-          <Pressable accessibilityRole="button" onPress={() => onBosBasla(turSirali)} disabled={mesgul} style={s.bos}>
-            <Text style={cantaStil.baglanti}>{t('canta.doldur.bosBasla')}</Text>
-          </Pressable>
-        </View>
-      </AltAlan>
+        </AltAlan>
+      )}
     </View>
   );
 }
@@ -149,7 +176,12 @@ const s = StyleSheet.create({
   adOrtakta: { color: cantaV20.ikincil },
   alt: { fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
   hataKutu: { paddingTop: 16, paddingHorizontal: 16, gap: 8 },
-  hata: { paddingTop: 12, paddingHorizontal: 16, fontFamily: yazi.yari, fontSize: 13, color: renk.uyari },
+  // Kanvas: dış 24/16, iç 20 16 8, köşe 16, `#F6F7FA`, aralık 6; başlık 17/800, metin 14 (satır 1,4), bağlantı 15/700 Gece, 44 pt.
+  bosKutu: { marginTop: 24, marginHorizontal: 16, paddingTop: 20, paddingHorizontal: 16, paddingBottom: 8, borderRadius: 16, backgroundColor: cantaV20.hapZemin, alignItems: 'flex-start', gap: 6 },
+  bosBaslik: { fontFamily: yazi.ekstra, fontSize: 17, color: renk.metin },
+  bosMetin: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 19.6, color: cantaV20.ikincil },
+  bosBaglanti: { minHeight: 44, justifyContent: 'center' },
+  bosBaglantiMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.ana },
   altIc: { alignItems: 'center', gap: 10 },
   dugme: { alignSelf: 'stretch' },
   // "Boş başla" 14/700 Gece; dokunma alanı 44 (kanvasta yalnız yazı).

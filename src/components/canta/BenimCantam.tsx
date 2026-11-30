@@ -1,7 +1,9 @@
 // #800 KK6 (UX önerileri kanvası `Canta_v20_Benim`): Benim çantam — "Çanta" ve "Gezi · türler", "Benim çantam / Ortak" seçici
 // (Parça 2), ilerleme "N/M çantada" ve çubuk, en üstte "Üstlendiğin ortak eşyalar" (KK9; işaret ortak listedekiyle aynı), sonra
 // kategori grupları (x/y) ve onay daireleri (işaretli madde üstü çizili). Kaydırınca "Bu geziden çıkar"; uzun basınca "Başkasına
-// ver" (KK9). Altta "+ Eşya ekle". Başlık menüsünde "Listelerimden doldur" (⋯ düğmesi kanvasta yok: tasarım bekliyor).
+// ver" (KK9). Altta "+ Eşya ekle". Başlıkta ⋯ (#806 KK+T1: "Listemden doldur"). Boşken (#806 KK+T3, kanvas r38
+// `Canta_v20_Haller` 2) ilerleme çubuğu yok: ortada "Çantan boş", açıklama ve çerçeveli "Listemden doldur". Hata ve Geri al alttaki
+// koyu bantta (`bant`, KK1 · KK+T4).
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -10,7 +12,7 @@ import { ilerleme, kategoriGruplari, type CantaMaddesi, type OzelKategori } from
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
-import { AltAlan, CantaBasligi, cantaStil, GrupBasligi, IlerlemeCubugu, OnayDairesi, TuruncuDugme } from './CantaParcalari';
+import { AltAlan, CantaBasligi, cantaStil, CerceveliDugme, GrupBasligi, IlerlemeCubugu, OnayDairesi, TuruncuDugme } from './CantaParcalari';
 
 type Props = {
   geziAdi: string;
@@ -21,9 +23,12 @@ type Props = {
   ozelKategoriler: OzelKategori[];
   /** Başlığın altındaki "Benim çantam / Ortak" seçici. */
   secici?: ReactNode;
-  hata?: string | null;
+  /** Alttaki koyu bant (hata ya da Geri al; `CantaBandi`). */
+  bant?: ReactNode;
   onGeri: () => void;
   onMenu: () => void;
+  /** Boş haldeki "Listemden doldur". */
+  onDoldur: () => void;
   onIsaretle: (m: CantaMaddesi) => void;
   onCikar: (m: CantaMaddesi) => void;
   /** KK9: uzun bas → "Başkasına ver". */
@@ -31,8 +36,9 @@ type Props = {
   onEsyaEkle: () => void;
 };
 
-export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], ozelKategoriler, secici, hata, onGeri, onMenu, onIsaretle, onCikar, onVer, onEsyaEkle }: Props) {
+export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], ozelKategoriler, secici, bant, onGeri, onMenu, onDoldur, onIsaretle, onCikar, onVer, onEsyaEkle }: Props) {
   const ilk = ilerleme([...ustlendiklerim, ...maddeler]);
+  const bos = ilk.toplam === 0;
   const gruplar = kategoriGruplari(maddeler, ozelKategoriler);
   const satir = (m: CantaMaddesi) => (
     <Pressable
@@ -58,7 +64,17 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
       {secici}
 
       <ScrollView contentContainerStyle={{ paddingBottom: 130 }} showsVerticalScrollIndicator={false}>
-        <IlerlemeCubugu metin={t('canta.benim.ilerleme', { n: ilk.cantada, m: ilk.toplam })} cantada={ilk.cantada} toplam={ilk.toplam} oran={ilk.oran} />
+        {bos ? (
+          <View style={s.bos}>
+            <Text accessibilityRole="header" style={s.bosBaslik}>
+              {t('canta.benim.bosBaslik')}
+            </Text>
+            <Text style={s.bosMetin}>{t('canta.benim.bosMetin')}</Text>
+            <CerceveliDugme metin={t('canta.benim.listedenDoldur')} onPress={onDoldur} />
+          </View>
+        ) : (
+          <IlerlemeCubugu metin={t('canta.benim.ilerleme', { n: ilk.cantada, m: ilk.toplam })} cantada={ilk.cantada} toplam={ilk.toplam} oran={ilk.oran} />
+        )}
 
         {ustlendiklerim.length > 0 ? (
           <View>
@@ -83,10 +99,9 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
             ))}
           </View>
         ))}
-        {hata ? <Text style={s.hata}>{hata}</Text> : null}
       </ScrollView>
 
-      <AltAlan>
+      <AltAlan bant={bant}>
         <TuruncuDugme metin={t('canta.esyaEkle')} arti onPress={onEsyaEkle} />
       </AltAlan>
     </View>
@@ -97,5 +112,8 @@ const s = StyleSheet.create({
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi, backgroundColor: renk.zemin },
   ad: { flex: 1, fontFamily: yazi.normal, fontSize: 16, color: renk.metin },
   adCantada: { textDecorationLine: 'line-through', color: cantaV20.ikincil },
-  hata: { paddingTop: 12, paddingHorizontal: 16, fontFamily: yazi.yari, fontSize: 13, color: renk.uyari },
+  // Kanvas: üst 120, yan 32, ortalı, aralık 8; başlık 20/800, açıklama 15 `#5B6178` (satır 1,4).
+  bos: { paddingTop: 120, paddingHorizontal: 32, alignItems: 'center', gap: 8 },
+  bosBaslik: { fontFamily: yazi.ekstra, fontSize: 20, color: renk.metin, textAlign: 'center' },
+  bosMetin: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 21, color: cantaV20.ikincil, textAlign: 'center' },
 });

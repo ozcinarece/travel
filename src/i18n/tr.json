@@ -2051,8 +2051,7 @@
       "tumu": "Tümü",
       "sil": "Sil",
       "yuklenemedi": "Eşya listen açılamadı.",
-      "tekrarDene": "Tekrar dene",
-      "silinemedi": "Silinemedi. Tekrar dener misin?"
+      "tekrarDene": "Tekrar dene"
     },
     "esya": {
       "baslikEkle": "Eşya ekle",
@@ -2067,17 +2066,22 @@
       "kaydet": "Kaydet",
       "sil": "Sil",
       "kapat": "Kapat",
-      "kaydedilemedi": "Kaydedilemedi. Tekrar dener misin?",
-      "kategoriEklenemedi": "Kategori eklenemedi. Tekrar dener misin?"
+      "kaydedilemedi": "Kaydedilemedi.",
+      "kategoriEklenemedi": "Kategori eklenemedi.",
+      "listemeKaydetAlt": "Sonraki gezilerde de listende olur"
     },
     "doldur": {
-      "baslik": "Çantanı listenden doldur",
+      "baslik": "Listemden doldur",
       "geziTuru": "Bu gezi ne tür?",
       "ekle": "{n} eşyayı çantama ekle",
       "bosBasla": "Boş başla",
       "grupSayi": "{n}/{m}",
-      "eklenemedi": "Eklenemedi. Tekrar dener misin?",
-      "ortaktaGetiriyor": "Ortak listede · {ad} getiriyor"
+      "ortaktaGetiriyor": "Ortak listede · {ad} getiriyor",
+      "bosBaslik": "Eklenecek eşya yok",
+      "bosHepsiCantada": "Listendeki her şey çantanda.",
+      "bosListe": "Eşya listen boş.",
+      "listemeGit": "Eşya listeme git",
+      "cantayaGec": "Çantaya geç"
     },
     "benim": {
       "baslik": "Çanta",
@@ -2086,16 +2090,19 @@
       "grupSayi": "{n}/{m}",
       "cikar": "Bu geziden çıkar",
       "menu": "Çanta menüsü",
-      "listedenDoldur": "Listelerimden doldur",
-      "degistirilemedi": "Kaydedilemedi. Tekrar dener misin?",
+      "listedenDoldur": "Listemden doldur",
       "ustlendiklerin": "Üstlendiğin ortak eşyalar",
-      "satirIpucu": "Başkasına vermek için uzun bas"
+      "satirIpucu": "Başkasına vermek için uzun bas",
+      "bosBaslik": "Çantan boş",
+      "bosMetin": "Listendeki uygun eşyaları tek seferde ekleyebilirsin."
     },
     "menuSayili": "Çanta ({n} üstlenilmedi)",
     "secici": {
       "benim": "Benim çantam ({n})",
       "ortak": "Ortak ({n})",
-      "ortakUstlenilmedi": "Ortak ({n} · {u} üstlenilmedi)"
+      "ortakUstlenilmedi": "Ortak ({n} · {u} üstlenilmedi)",
+      "ortakOn": "Ortak ({n} · ",
+      "ortakSon": "{u} üstlenilmedi)"
     },
     "ortak": {
       "ilerleme": "{n}/{m} ortak eşya çantada",
@@ -2114,7 +2121,6 @@
       "duzenle": "Ortak eşya",
       "satirIpucu": "Kimin getireceğini seçmek için dokun, başkasına vermek için uzun bas",
       "eklenemedi": "Eklenemedi. Tekrar dener misin?",
-      "degistirilemedi": "Kaydedilemedi. Tekrar dener misin?",
       "azOnceUstlendi": "Bunu az önce {ad} üstlendi.",
       "satirEtiketi": "{ad}, {kim}"
     },
@@ -2128,7 +2134,13 @@
       "baslik": "Başkasına ver",
       "dugme": "Ver",
       "kimseYok": "Gezide senden başka kimse yok.",
-      "verilemedi": "Verilemedi. Tekrar dener misin?"
+      "verildi": "{ad} → {kisi} getirecek"
+    },
+    "bant": {
+      "kaydedilemedi": "Kaydedilemedi",
+      "tekrarDene": "Tekrar dene",
+      "geriAl": "Geri al",
+      "silindi": "{ad} silindi"
     }
   }
 }
