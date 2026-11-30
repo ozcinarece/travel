@@ -2,7 +2,7 @@
 // ve 2 px alt çizgi; değilse 500 ikincil. Satırın altında 1 px ince çizgi. Ana sayfada 14 px / 20 aralık, Kaydettiklerim'de
 // 15 px / 24 aralık (kanvas). Dokunma alanı 44 px.
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { anaV5, minDokunma, renk, yazi } from '@/theme';
 
@@ -28,18 +28,23 @@ export function Sekme({ baslik, etiket, secili, onPress, boyut = 14, cizgi }: Pr
   );
 }
 
-/** Sekmelerin satırı: 16 px kenar, altında 1 px çizgi. */
+/**
+ * Sekmelerin satırı: 16 px kenar, altında 1 px çizgi. #421 KK3: sekmeler sığmazsa "…" ile kesilmez, satır yatay kayar
+ * (kaydırma çubuğu gizli); sığıyorsa görünüm aynı.
+ */
 export function SekmeSatiri({ children, aralik = 20 }: { children: ReactNode; aralik?: number }) {
   return (
-    <View style={[s.satir, { gap: aralik }]} accessibilityRole="tablist">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.satir} contentContainerStyle={[s.satirIc, { gap: aralik }]} accessibilityRole="tablist">
       {children}
-    </View>
+    </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  satir: { paddingHorizontal: 16, flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: anaV5.cizgi },
-  sekme: { height: minDokunma, minWidth: 44, justifyContent: 'center', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent', flexShrink: 1 },
+  // Yatay ScrollView varsayılanı flexGrow 1: dikey yerleşimde satır uzamasın.
+  satir: { flexGrow: 0, flexShrink: 0, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi },
+  satirIc: { paddingHorizontal: 16, flexDirection: 'row' },
+  sekme: { height: minDokunma, minWidth: 44, justifyContent: 'center', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent', flexShrink: 0 },
   sekmeSecili: { borderBottomColor: renk.metin },
   metin: { fontFamily: yazi.orta, color: anaV5.ikincil },
   metinSecili: { fontFamily: yazi.kalin, color: renk.metin },

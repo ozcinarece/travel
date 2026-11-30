@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
+import { Aciklama } from '@/components/yonetim/Kabuk';
 import { ty } from '@/features/yonetim/metin';
 import { bolumKartSayisi, type TaslakBolum } from '@/features/yonetim/rehberTaslak';
 import { KAPAK_OZET } from '@/features/yonetim/rehberYazari';
+import { t } from '@/i18n';
 import { yazi } from '@/theme';
 
 import { yRenk } from '../tema';
@@ -102,17 +104,21 @@ export function BolumListesi({ bolumler, seciliId, mekanSayisi, onSec, onEkle, o
               </svg>
             </span>
             <span style={{ ...c.no, ...(secili ? c.noSecili : null), opacity: b.gizli ? 0.55 : 1 }}>{String(i + 1).padStart(2, '0')}</span>
-            {adlandirilan === b.id ? (
-              <AdGirdisi
-                ilk={b.baslik}
-                onBitti={(ad) => {
-                  setAdlandirilan(null);
-                  if (ad && ad !== b.baslik) onAdlandir(b.id, ad);
-                }}
-              />
-            ) : (
-              <span style={{ ...c.ad, ...(secili ? { color: yRenk.ana } : null), opacity: b.gizli ? 0.55 : 1 }}>{b.baslik}</span>
-            )}
+            <div style={c.adSutun}>
+              {adlandirilan === b.id ? (
+                <AdGirdisi
+                  ilk={b.baslik}
+                  onBitti={(ad) => {
+                    setAdlandirilan(null);
+                    if (ad && ad !== b.baslik) onAdlandir(b.id, ad);
+                  }}
+                />
+              ) : (
+                <span style={{ ...c.ad, ...(secili ? { color: yRenk.ana } : null), opacity: b.gizli ? 0.55 : 1 }}>{b.baslik}</span>
+              )}
+              {/* #421 KK1–KK2: türlü bölümün uygulamadaki sekme adı tr.json'dan gelir (ad değil); serbest bölümde not yok. */}
+              {b.bolum ? <Aciklama>{ty('rehberEditor.sekmeAdi', { ad: t(`rehber.bolum.${b.bolum}`) })}</Aciklama> : null}
+            </div>
             {b.gizli ? <span style={c.gizli}>{ty('rehberEditor.gizliRozet')}</span> : kart ? <span style={c.sayi}>{ty('rehberEditor.mekanSayi', { n: kart })}</span> : null}
             {secili ? (
               <button
@@ -249,8 +255,9 @@ const c: Record<string, CSSProperties> = {
   no: { width: 26, height: 26, flexShrink: 0, borderRadius: 8, background: yRenk.yuzey, color: yRenk.ana, fontFamily: yazi.ekstra, fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' },
   noSecili: { background: yRenk.vurgu, color: yRenk.metin },
   // Ad iki satıra iner (kanvas); yer kalmazsa "N mekan" daralır, ad değil.
-  ad: { flex: '1 1 0', minWidth: 0, fontFamily: yazi.ekstra, fontSize: 14, lineHeight: 1.25, color: yRenk.metin, overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' },
-  adGirdi: { flex: 1, minWidth: 0, height: 30, padding: '0 8px', border: `1.5px solid ${yRenk.ana}`, borderRadius: 8, fontFamily: yazi.ekstra, fontSize: 14, color: yRenk.metin, outline: 'none' },
+  adSutun: { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column' },
+  ad: { minWidth: 0, fontFamily: yazi.ekstra, fontSize: 14, lineHeight: 1.25, color: yRenk.metin, overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' },
+  adGirdi: { width: '100%', minWidth: 0, height: 30, boxSizing: 'border-box', padding: '0 8px', border: `1.5px solid ${yRenk.ana}`, borderRadius: 8, fontFamily: yazi.ekstra, fontSize: 14, color: yRenk.metin, outline: 'none' },
   sayi: { minWidth: 0, flexShrink: 1, overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: yazi.normal, fontSize: 12, color: yRenk.ikincil, whiteSpace: 'nowrap' },
   gizli: { height: 20, padding: '0 6px', borderRadius: 6, background: yRenk.yuzey, fontFamily: yazi.ekstra, fontSize: 10, color: yRenk.ikincil, display: 'flex', alignItems: 'center' },
   menuDugme: { width: 26, height: 26, flexShrink: 0, border: 0, borderRadius: 8, background: yRenk.zemin, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 },

@@ -558,6 +558,7 @@
     "bolumEkle": "+ Bölüm ekle",
     "yeniBolum": "Yeni bölüm",
     "ipucu": "Sürükle = sıra. ··· = adlandır, çoğalt, gizle, sil. Bölüm adı serbest.",
+    "sekmeAdi": "Uygulamada sekme adı: {ad}",
     "rehberMekanlari": "Rehberdeki mekanlar · {n}",
     "rehberMekanlariAciklama": "Kartlardan kendiliğinden toplanır; uygulamada “Rehberdeki {n} mekan” sayfası.",
     "menu": {
