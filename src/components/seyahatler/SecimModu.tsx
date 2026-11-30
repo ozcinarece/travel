@@ -254,16 +254,20 @@ export function SecimEkrani({
   const alan = useSafeAreaInsets();
   const tek = secim.secilen.length === 1 && tekrarKurulur.has(secim.secilen[0].id) ? secim.secilen[0] : null;
   // #763 KK1: basılı tutulan gezinin satırı ekranın dışında kalıyorsa ortalanarak ona kaydırılır (bir kez, açılışta).
+  // Hedef içerik boyuyla sınırlanır: iOS programla kaydırmayı kendisi sınırlamaz, son satırda altta boşluk kalırdı (#793 inceleme 1).
   const kaydirici = useRef<ScrollView>(null);
   const gorunurYukseklik = useRef(0);
+  const icerikBoyu = useRef(0);
   const satirYeri = useRef<{ y: number; h: number } | null>(null);
   const kaydirildi = useRef(false);
   const gorunurYap = () => {
     const yer = satirYeri.current;
-    if (kaydirildi.current || !yer || gorunurYukseklik.current === 0) return;
+    if (kaydirildi.current || !yer || gorunurYukseklik.current === 0 || icerikBoyu.current === 0) return;
     kaydirildi.current = true;
     if (yer.y + yer.h <= gorunurYukseklik.current) return;
-    kaydirici.current?.scrollTo({ y: Math.max(0, yer.y - (gorunurYukseklik.current - yer.h) / 2), animated: false });
+    const ortala = yer.y - (gorunurYukseklik.current - yer.h) / 2;
+    const enCok = icerikBoyu.current - gorunurYukseklik.current;
+    kaydirici.current?.scrollTo({ y: Math.max(0, Math.min(ortala, enCok)), animated: false });
   };
   return (
     <View style={s.ekran} testID="secim-modu">
@@ -273,6 +277,10 @@ export function SecimEkrani({
         contentContainerStyle={s.liste}
         onLayout={(e) => {
           gorunurYukseklik.current = e.nativeEvent.layout.height;
+          gorunurYap();
+        }}
+        onContentSizeChange={(_w, h) => {
+          icerikBoyu.current = h;
           gorunurYap();
         }}
         testID="secim-liste">

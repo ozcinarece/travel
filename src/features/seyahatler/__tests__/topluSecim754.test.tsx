@@ -313,6 +313,9 @@ describe('ekran', () => {
     fireEvent(e.getByTestId('gezilerim-gecmis-g2').children[0] as never, 'longPress');
     fireEvent(e.getByTestId('secim-liste'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } } });
     fireEvent(e.getByTestId('secim-satir-g2'), 'layout', { nativeEvent: { layout: { x: 0, y: 400, width: 390, height: 88 } } });
+    // İçerik boyu belli olmadan kaydırılmaz.
+    expect(kaydir).not.toHaveBeenCalled();
+    fireEvent(e.getByTestId('secim-liste'), 'contentSizeChange', 390, 1000);
     expect(kaydir).toHaveBeenLastCalledWith({ y: 294, animated: false });
     fireEvent.press(e.getByTestId('secim-cik'));
     kaydir.mockClear();
@@ -326,6 +329,21 @@ describe('ekran', () => {
     fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
     fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'contentSizeChange', 390, 900);
     expect(kaydir).toHaveBeenLastCalledWith({ y: 200, animated: false });
+    kaydir.mockRestore();
+  });
+
+  it('#793 inceleme 1: son satıra basılı tutunca hedef içerik boyuyla sınırlanır (iOS\'ta altta boşluk kalmaz)', () => {
+    const kaydir = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    mockVeri = [gecmis1, gecmis2, gelecek];
+    const e = ciz();
+    fireEvent(e.getByTestId('gezilerim-gecmis-g2').children[0] as never, 'longPress');
+    const liste = e.getByTestId('secim-liste');
+    fireEvent(liste, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } } });
+    fireEvent(e.getByTestId('secim-satir-g2'), 'layout', { nativeEvent: { layout: { x: 0, y: 900, width: 390, height: 88 } } });
+    fireEvent(liste, 'contentSizeChange', 390, 988);
+    // Ortalamak 794 isterdi; en büyük kaydırma 988 - 300 = 688.
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 688, animated: false });
+    expect(kaydir).toHaveBeenCalledTimes(1);
     kaydir.mockRestore();
   });
 
