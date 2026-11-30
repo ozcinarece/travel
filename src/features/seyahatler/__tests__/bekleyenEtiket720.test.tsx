@@ -55,3 +55,64 @@ describe('#720 KK2 Yer ekle: ✓ aynı metni okur', () => {
     expect(satir.props.accessibilityActions).toEqual([{ name: 'ekle', label: t('ilOneri.eylemGuneTekrar') }]);
   });
 });
+
+// #736: gün bağlamında listede olup seçili günde ve bekleyende olmayan yerin ✓'ü güne ekler; ekran okuyucu bunu söyler (KK1),
+// il listesi satırının eylemi "Güne ekle" (KK2); bekleyen ✓ "seçili" bildirmez (KK3).
+const GUNE_EKLER = 'Kale, listende. 2. güne eklemek için dokun.';
+
+describe('#736 KK1 Yer ekle: güne eklenecek ✓ okunur', () => {
+  it('metin tr.json ilOneri bölümünde', () => {
+    expect(t('ilOneri.listendeGuneEkle', { ad: 'Kale', n: 2 })).toBe(GUNE_EKLER);
+  });
+
+  it('çekmece satırı ve kartı: güne eklenecek ✓ "listende. 2. güne eklemek için dokun"; bekleyen önce gelir; gün yoksa "Listende"', () => {
+    render(<CekmeceSatirlari liste={[oge]} yukseklik={400} {...ortak} guneEklenir={new Set(['p1'])} gunNo={2} />);
+    expect(screen.getByLabelText(GUNE_EKLER)).toBeTruthy();
+    screen.unmount();
+    render(<CekmeceKartlari liste={[oge]} yukseklik={400} {...ortak} guneEklenir={new Set(['p1'])} gunNo={2} onHaritayaDon={() => undefined} />);
+    expect(screen.getByLabelText(GUNE_EKLER)).toBeTruthy();
+    screen.unmount();
+    render(<CekmeceSatirlari liste={[oge]} yukseklik={400} {...ortak} guneBekleyen={new Set(['p1'])} guneEklenir={new Set(['p1'])} gunNo={2} />);
+    expect(screen.getByLabelText(BEKLIYOR)).toBeTruthy();
+    expect(screen.queryByLabelText(GUNE_EKLER)).toBeNull();
+    screen.unmount();
+    render(<CekmeceSatirlari liste={[oge]} yukseklik={400} {...ortak} guneEklenir={new Set(['p1'])} gunNo={null} />);
+    expect(screen.getByLabelText(t('ui.ekle.listede'))).toBeTruthy();
+  });
+
+  it('il listesi satırı: ✓ aynı metni okur', () => {
+    render(<YerSatiri ad="Kale" alt="" foto={null} ekle={{ listede: true, gunNo: 2, mesgul: false, onPress: () => undefined }} onPress={() => undefined} />);
+    expect(screen.getByLabelText(GUNE_EKLER)).toBeTruthy();
+  });
+});
+
+describe('#736 KK2 il listesi satırının eylemi', () => {
+  it('gün bağlamında "Güne ekle"; gün bağlamı yoksa "Listeden çıkar"', () => {
+    render(<YerSatiri ad="Kale" alt="" foto={null} ekle={{ listede: true, gunNo: 2, mesgul: false, onPress: () => undefined }} onPress={() => undefined} />);
+    expect(screen.getByLabelText('Kale').props.accessibilityActions).toEqual([{ name: 'ekle', label: t('ilOneri.eylemGuneEkle') }]);
+    expect(t('ilOneri.eylemGuneEkle')).toBe('Güne ekle');
+    screen.unmount();
+    render(<YerSatiri ad="Kale" alt="" foto={null} ekle={{ listede: true, gunNo: null, mesgul: false, onPress: () => undefined }} onPress={() => undefined} />);
+    expect(screen.getByLabelText('Kale').props.accessibilityActions).toEqual([{ name: 'ekle', label: t('ilOneri.eylemCikar') }]);
+    expect(screen.getByLabelText(t('ilOneri.listende', { ad: 'Kale' }))).toBeTruthy();
+  });
+});
+
+describe('#736 KK3 bekleyen ✓ "seçili" bildirmez', () => {
+  it('EkleDugmesi (çekmece satırı ve kartı): bekleyende selected false, yalnız listedeyse true', () => {
+    render(<CekmeceSatirlari liste={[oge]} yukseklik={400} {...ortak} guneBekleyen={new Set(['p1'])} />);
+    expect(screen.getByLabelText(BEKLIYOR).props.accessibilityState).toMatchObject({ selected: false });
+    screen.unmount();
+    render(<CekmeceKartlari liste={[oge]} yukseklik={400} {...ortak} guneBekleyen={new Set(['p1'])} onHaritayaDon={() => undefined} />);
+    expect(screen.getByLabelText(BEKLIYOR).props.accessibilityState).toMatchObject({ selected: false });
+    screen.unmount();
+    render(<CekmeceSatirlari liste={[oge]} yukseklik={400} {...ortak} />);
+    expect(screen.getByLabelText(t('ui.ekle.listede')).props.accessibilityState).toMatchObject({ selected: true });
+  });
+
+  it('il listesi satırı: bekleyende ne ✓ ne satır "seçili" bildirir', () => {
+    render(<YerSatiri ad="Kale" alt="" foto={null} ekle={{ listede: true, bekliyor: true, mesgul: false, onPress: () => undefined }} onPress={() => undefined} />);
+    expect(screen.getByLabelText(BEKLIYOR).props.accessibilityState).toMatchObject({ selected: false });
+    expect(screen.getByLabelText('Kale').props.accessibilityState).toMatchObject({ selected: false });
+  });
+});

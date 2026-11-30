@@ -25,6 +25,8 @@ export const yRenk = {
   basariZemin: renk.basariZemin,
   hata: renk.uyari,
   hataZemin: renk.uyariZemin,
+  /** #464: hataZemin üstündeki yazı (kanvas "Hata metni"). */
+  hataMetin: renk.uyariMetin,
   /** Kanvas "Taslak değişiklik var" rozeti. */
   bekliyorZemin: '#fff6e6',
   bekliyorMetin: '#8a5a00',
