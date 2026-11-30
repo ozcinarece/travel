@@ -91,7 +91,8 @@ function OnizlemeKarti() {
   return (
     <View style={k.kart}>
       <Text style={k.durum}>{t('giris.onizleme.durum')}</Text>
-      <View style={k.satir}>
+      {/* #381: durak iki satıra inince saat ilk satırla hizalı kalır (kanvas `align-items: baseline`). */}
+      <View style={[k.satir, k.satirIlk]} testID="onizleme-satir1">
         <Text style={k.saat}>{t('giris.onizleme.saat1')}</Text>
         {/* #381: kanvasta durak adında kesme yok; "Sultanahmet Camii · 30 dk" dar kartta iki satıra iner, süre kesilmez. */}
         <Text style={k.durak} numberOfLines={2}>
@@ -99,7 +100,7 @@ function OnizlemeKarti() {
         </Text>
       </View>
       <Text style={k.yuruyus}>{t('giris.onizleme.yuruyus')}</Text>
-      <View style={k.satir}>
+      <View style={k.satir} testID="onizleme-satir2">
         <Text style={k.saat}>{t('giris.onizleme.saat2')}</Text>
         <View style={k.vurgu}>
           <Text style={k.durak} numberOfLines={1}>
@@ -127,6 +128,7 @@ const k = StyleSheet.create({
   kart: { position: 'absolute', right: 30, top: '42%', width: 220, padding: 14, borderRadius: 18, backgroundColor: renk.zemin, gap: 8, ...haritaGolgesi },
   durum: { fontFamily: yazi.ekstra, fontSize: 11, color: renk.basari },
   satir: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  satirIlk: { alignItems: 'baseline' },
   saat: { width: 36, fontFamily: yazi.ekstra, fontSize: 12, color: renk.ikincil },
   durak: { flexShrink: 1, fontFamily: yazi.ekstra, fontSize: 13, color: renk.metin },
   ek: { fontFamily: yazi.yari, color: renk.ikincil },

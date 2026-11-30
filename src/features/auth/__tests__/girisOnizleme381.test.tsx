@@ -3,7 +3,7 @@
 // yerde geçmez.
 import { describe, expect, it, jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import GirisEkrani from '@/app/(auth)/giris';
 
@@ -33,6 +33,13 @@ describe('#381 giriş tanıtım kartı', () => {
     expect(screen.getByText('11:17')).toBeTruthy();
     expect(screen.getByText(/Ayasofya/)).toBeTruthy();
     expect(screen.getByText('· Ayşe ekledi')).toBeTruthy();
+  });
+
+  it('Hizalama: 1. satır taban çizgisine (kanvas baseline), 2. satır (26 px hap) ortaya', async () => {
+    render(<GirisEkrani />);
+    await screen.findByText('10:42');
+    expect(StyleSheet.flatten(screen.getByTestId('onizleme-satir1').props.style).alignItems).toBe('baseline');
+    expect(StyleSheet.flatten(screen.getByTestId('onizleme-satir2').props.style).alignItems).toBe('center');
   });
 
   it('KK2: Roma, Forum Romanum ve Pantheon geçmez', async () => {
