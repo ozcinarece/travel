@@ -135,7 +135,7 @@ export default {
     // #803: hazır gezi paylaş linki: "/r/h/:slug /r/h/_slug 200" kuralının yaptığı yeniden yazmanın aynısı (etiketsiz).
     if (hazirYolu(url.pathname) && (istek.method === 'GET' || istek.method === 'HEAD')) {
       const kopya = await env.ASSETS.fetch(new Request(new URL('/r/h/_slug', url), { method: 'GET', headers: { accept: istek.headers.get('accept') || 'text/html' } }));
-      if (kopya.status !== 200) return env.ASSETS.fetch(istek);
+      if (kopya.status !== 200 || !(kopya.headers.get('content-type') || '').includes('text/html')) return env.ASSETS.fetch(istek);
       return istek.method === 'HEAD' ? new Response(null, { status: 200, headers: kopya.headers }) : kopya;
     }
     if (!davetYolu(url.pathname) || (istek.method !== 'GET' && istek.method !== 'HEAD')) return env.ASSETS.fetch(istek);

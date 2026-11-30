@@ -144,4 +144,9 @@ test('#803 KK7: worker /r/h/{slug} için hazır gezi kopya sayfasını getirir (
     fetch: async (istek) => (new URL(istek.url).pathname === '/r/h/_slug' ? new Response('', { status: 404 }) : new Response('statik', { status: 200 })),
   };
   assert.equal(await (await w.fetch(new Request('https://gezi-web.pages.dev/r/h/x-y'), { ASSETS: yok })).text(), 'statik');
+  // Kopya HTML değilse (ör. hata sayfası metni) de statik sunucuya.
+  const duz = {
+    fetch: async (istek) => new Response(new URL(istek.url).pathname === '/r/h/_slug' ? 'duz metin' : 'statik', { status: 200, headers: { 'content-type': 'text/plain' } }),
+  };
+  assert.equal(await (await w.fetch(new Request('https://gezi-web.pages.dev/r/h/x-y?eski=1'), { ASSETS: duz })).text(), 'statik');
 });

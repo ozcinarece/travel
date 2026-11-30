@@ -1,60 +1,77 @@
 // #803: hazır gezi paylaş linki (`/r/h/{slug}`; uygulama + web, giriş korumasının dışında).
-// KK2: girişli kişi mevcut hazır gezi ekranına (`gezi/[slug]`) gider. Yığında önceki ekran varsa onun üstüne (yerine konur);
-// yoksa (uygulama linkle açıldı, ya da web davet girişi) ana sayfaya gidilir ve ana sayfa hazır geziyi üstüne açar: geri
-// tuşu ana sayfaya döner. Web'de `/gezi/{slug}` adresi `/r/h/{slug}`'a 301'lendiği için tam uygulamaya ana sayfadan geçilir.
+// KK2: girişli kişi mevcut hazır gezi ekranına (`gezi/[slug]`) gider. Yığında önceki ekran varsa onun yerine açılır; yoksa
+// (uygulama linkle açıldı, ya da web davet girişi) ana sayfaya gidilir ve ana sayfa hazır geziyi üstüne açar: geri tuşu ana
+// sayfaya döner. Web'de `/gezi/{slug}` adresi `/r/h/{slug}?eski=1`'e 301'lendiği için tam uygulamaya ana sayfadan geçilir.
 // KK3–KK6: girişsiz kişi alıcı ekranını (kanvas `Sos_v6_Alici`) hazır gezi verisiyle görür; paylaşan adı ve "N kişi gezdi"
 // yok. Bulunmayan / yayında olmayan slug: "Bu link açılmıyor" (`Sos_v6_Kapali`). "Seyahatime al" → giriş; girişten sonra
-// ana sayfa aynı hazır geziyi Seyahatime al çekmecesi açık olarak açar (`bekleyenHaziriYaz`).
-// KK9: girişsiz açılışta olay yazılmaz; girişli açılışın olayını hazır gezi ekranı yazar (`paylasim=1`).
+// aynı hazır gezi Seyahatime al çekmecesi açık açılır (`bekleyenHaziriYaz`). Girişten sonra hem ana sayfa hem yığında kalan
+// bu ekran bekleyen kaydı arar; kaydı yalnız biri alır (`bekleyenHaziriAl`), hazır gezi bir kez açılır.
+// KK9: girişsiz açılışta olay yazılmaz; girişli açılışın olayını hazır gezi ekranı yazar (`paylasim=1`). Eski `/gezi/`
+// linkinden (`eski=1`) gelende olay yok.
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { AgHatasi, AliciGovdesi, AliciYukleniyor, KapaliEkran } from '@/components/paylasim/AliciEkrani';
-import { bekleyenHaziriYaz, hazirGeziHedefi, hazirHaritaIzniAl, useHazirOzeti } from '@/features/paylasim/hazir';
+import { bekleyenHaziriAl, bekleyenHaziriYaz, hazirGeziHedefi, hazirHaritaIzniAl, useHazirOzeti } from '@/features/paylasim/hazir';
 import type { AcikPaylasimOzeti } from '@/features/paylasim/alici';
 import { t } from '@/i18n';
 import { acilisKarariniKapat } from '@/lib/acilis';
 import { useOturum } from '@/lib/oturum';
 
+const ilk = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
 export default function HazirPaylasimEkrani() {
-  const { slug: ham } = useLocalSearchParams<{ slug: string | string[] }>();
-  const slug = (Array.isArray(ham) ? ham[0] : ham) ?? '';
+  const p = useLocalSearchParams<{ slug: string | string[]; eski?: string | string[] }>();
+  const slug = ilk(p.slug) ?? '';
+  const paylasim = ilk(p.eski) !== '1';
   const { hesapli, hazir } = useOturum();
+  // Bu ekrandan girişe gidildi: girişten sonraki yönlendirmeyi bekleyen kaydı alan yapar (ana sayfa ya da bu ekran).
+  const [girisBekleniyor, setGirisBekleniyor] = useState(false);
   if (!hazir) return <AliciYukleniyor />;
-  return hesapli ? <GirisliYonlendirme slug={slug} /> : <GirissizEkran slug={slug} />;
+  if (hesapli) return <GirisliYonlendirme slug={slug} paylasim={paylasim} girisBekleniyor={girisBekleniyor} />;
+  return <GirissizEkran slug={slug} paylasim={paylasim} onGiriseGidiyor={() => setGirisBekleniyor(true)} />;
 }
 
-/** KK2: girişliyi hazır gezi ekranına götürür (bir kez). */
-function GirisliYonlendirme({ slug }: { slug: string }) {
+/** KK2 · KK5: girişliyi hazır gezi ekranına götürür (bir kez). */
+function GirisliYonlendirme({ slug, paylasim, girisBekleniyor }: { slug: string; paylasim: boolean; girisBekleniyor: boolean }) {
   const gitti = useRef(false);
   useEffect(() => {
     if (gitti.current) return;
     gitti.current = true;
-    acilisKarariniKapat();
-    if (Platform.OS !== 'web' && router.canGoBack()) {
-      router.replace(hazirGeziHedefi(slug));
-      return;
-    }
-    void bekleyenHaziriYaz({ slug, al: false }).then(() => router.replace('/(tabs)'));
-  }, [slug]);
+    void (async () => {
+      const b = await bekleyenHaziriAl(slug);
+      // Girişten dönüşte kaydı ana sayfa aldıysa hazır geziyi o açtı; bu ekran ikinci kez açmaz.
+      if (!b && girisBekleniyor) return;
+      const hedef = { slug, al: b?.al ?? false, paylasim: b?.paylasim ?? paylasim };
+      acilisKarariniKapat();
+      if (Platform.OS !== 'web' && router.canGoBack()) {
+        router.replace(hazirGeziHedefi(hedef.slug, hedef.al, hedef.paylasim));
+        return;
+      }
+      // Yığın boş: ana sayfa açılır ve kaydı alıp hazır geziyi üstüne açar (bu ekran yerini ana sayfaya bırakır).
+      await bekleyenHaziriYaz(hedef);
+      router.replace('/(tabs)');
+    })();
+  }, [slug, paylasim, girisBekleniyor]);
   return <AliciYukleniyor />;
 }
 
-function GirissizEkran({ slug }: { slug: string }) {
+function GirissizEkran({ slug, paylasim, onGiriseGidiyor }: { slug: string; paylasim: boolean; onGiriseGidiyor: () => void }) {
   const ozet = useHazirOzeti(slug, true);
   if (ozet.isPending) return <AliciYukleniyor />;
   if (ozet.isError) return <AgHatasi onTekrar={() => ozet.refetch()} mesgul={ozet.isFetching} />;
   if (!ozet.data) return <KapaliEkran baslik={t('paylasim.gecersizBaslik')} metin={t('paylasim.gecersizMetin')} />;
-  return <AcikEkran slug={slug} o={ozet.data} />;
+  return <AcikEkran slug={slug} paylasim={paylasim} o={ozet.data} onGiriseGidiyor={onGiriseGidiyor} />;
 }
 
 const adYok = () => null;
 
-function AcikEkran({ slug, o }: { slug: string; o: AcikPaylasimOzeti }) {
-  // KK5: "Giriş yapınca bu geziye geri dönersin": ana sayfa girişten sonra bu hazır geziyi çekmece açık açar.
+function AcikEkran({ slug, paylasim, o, onGiriseGidiyor }: { slug: string; paylasim: boolean; o: AcikPaylasimOzeti; onGiriseGidiyor: () => void }) {
+  // KK5: "Giriş yapınca bu geziye geri dönersin": girişten sonra bu hazır gezi çekmece açık açılır.
   const seyahatimeAl = async () => {
-    await bekleyenHaziriYaz({ slug, al: true });
+    await bekleyenHaziriYaz({ slug, al: true, paylasim });
+    onGiriseGidiyor();
     router.push('/giris');
   };
   return <AliciGovdesi kapakKimligi={slug} o={o} canliAd={adYok} haritaIzni={() => hazirHaritaIzniAl(slug)} onAl={seyahatimeAl} alMesgul={false} alHata={false} />;

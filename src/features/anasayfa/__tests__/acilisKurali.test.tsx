@@ -240,7 +240,7 @@ describe('Hazır gezi linkinden dönüş (#803)', () => {
   });
 
   it('girişsiz "Seyahatime al" → girişten sonra aynı hazır gezi, çekmece açık; bekleyen silinir', async () => {
-    await bekleyenHaziriYaz({ slug: 'eskisehir-bir-gun', al: true });
+    await bekleyenHaziriYaz({ slug: 'eskisehir-bir-gun', al: true, paylasim: true });
     render(<AnaSayfa />);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: 'eskisehir-bir-gun', paylasim: '1', al: '1' } }));
     expect(router.push).not.toHaveBeenCalledWith(geziye('aktif'));
@@ -249,9 +249,17 @@ describe('Hazır gezi linkinden dönüş (#803)', () => {
   });
 
   it('girişli, yığını boş açılış → hazır gezi (çekmece kapalı)', async () => {
-    await bekleyenHaziriYaz({ slug: 'eskisehir-bir-gun', al: false });
+    await bekleyenHaziriYaz({ slug: 'eskisehir-bir-gun', al: false, paylasim: true });
     render(<AnaSayfa />);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: 'eskisehir-bir-gun', paylasim: '1' } }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('eski /gezi/ linkinden (`eski=1`) gelende hazır gezi olay bayrağı olmadan açılır (KK9)', async () => {
+    await bekleyenHaziriYaz({ slug: 'eskisehir-bir-gun', al: false, paylasim: false });
+    render(<AnaSayfa />);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: 'eskisehir-bir-gun' } }));
     await new Promise((r) => setTimeout(r, 50));
     expect(router.push).toHaveBeenCalledTimes(1);
   });

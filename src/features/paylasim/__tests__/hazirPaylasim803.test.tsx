@@ -1,7 +1,8 @@
 // #803: hazır gezi paylaş linki `/r/h/{slug}`. KK1 link biçimi; KK2 girişli kişi hazır gezi ekranına (yığın boşsa ana sayfa
 // üzerinden); KK3 girişsiz kişi alıcı ekranını görür (paylaşan adı ve "N kişi gezdi" yok); KK4 veri yalnız içerik
-// tablolarından (Places isteği yok), adsız durak "Durak N" + tür; KK5 girişsiz "Seyahatime al" bekleyen linki yazıp girişe
-// gider (gidiş-dönüş); KK6 bulunmayan slug "Bu link açılmıyor"; KK9 girişsizde olay yazılmaz. Veriler uydurmadır.
+// tablolarından (Places isteği yok), adı boş gelen durak "Durak N" + tür; KK5 girişsiz "Seyahatime al" → giriş → aynı hazır
+// gezi, çekmece açık, bir kez (bekleyen kayıt gerçek depolamayla; ana sayfa ile bu ekranın yarışı); KK6 bulunmayan slug
+// "Bu link açılmıyor"; KK9 girişsizde ve eski `/gezi/` linkinden (`eski=1`) olay bayrağı yok. Veriler uydurmadır.
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -20,14 +21,13 @@ const mockOturum = { hesapli: false, hazir: true };
 const mockSorgu = { data: null as AcikPaylasimOzeti | null, isPending: false, isError: false, isFetching: false, refetch: jest.fn() };
 const mockSorguEtkin = jest.fn((_s: string | undefined, _e: boolean) => undefined);
 const mockIzin = jest.fn(async (_s: string) => true);
-const mockBekleyen = jest.fn(async (_b: { slug: string; al: boolean }) => undefined);
 const mockOlay = jest.fn();
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), geriVar: false };
-const mockSlug = { deger: 'eskisehirde-bir-gun' as string | string[] };
+const mockParam: { slug: string | string[]; eski?: string } = { slug: 'eskisehirde-bir-gun' };
 
 /** Supabase sahte: tablo okumaları kaydedilir; Edge Function (Places) çağrısı testi düşürür. */
 const mockTablolar: string[] = [];
-const mockVeri: { gezi: unknown; yerler: unknown[] } = { gezi: null, yerler: [] };
+const mockVeri: { gezi: unknown } = { gezi: null };
 const mockInvoke = jest.fn();
 jest.mock('@/lib/supabase', () => {
   const sorgu = (tablo: string) => {
@@ -35,7 +35,6 @@ jest.mock('@/lib/supabase', () => {
     const z: Record<string, unknown> = {};
     for (const k of ['select', 'eq', 'in', 'order']) z[k] = () => z;
     z.maybeSingle = async () => ({ data: mockVeri.gezi, error: null });
-    z.then = (coz: (v: unknown) => unknown) => Promise.resolve({ data: tablo === 'yerler' ? mockVeri.yerler : [], error: null }).then(coz);
     return z;
   };
   return { supabase: { from: sorgu, rpc: jest.fn(), functions: { invoke: (...a: unknown[]) => mockInvoke(...a) } } };
@@ -53,8 +52,9 @@ jest.mock('expo-router', () => ({
     back: () => mockRouter.back(),
     canGoBack: () => mockRouter.geriVar,
   },
-  useLocalSearchParams: () => ({ slug: mockSlug.deger }),
+  useLocalSearchParams: () => mockParam,
 }));
+// Yalnız veri sorgusu ve harita izni taklit; bekleyen kayıt (bekleyenHaziri*) gerçek, depolama bellek içi AsyncStorage taklidi.
 jest.mock('@/features/paylasim/hazir', () => {
   const asil = jest.requireActual<typeof HazirModulu>('../hazir');
   return {
@@ -64,7 +64,6 @@ jest.mock('@/features/paylasim/hazir', () => {
       return mockSorgu;
     },
     hazirHaritaIzniAl: (s: string) => mockIzin(s),
-    bekleyenHaziriYaz: (b: { slug: string; al: boolean }) => mockBekleyen(b),
   };
 });
 
@@ -73,33 +72,37 @@ const ham = {
   baslik: 'Eskişehir’de bir gün',
   sehirler: { ad: 'Eskişehir' },
   gezi_gunleri: [
-    {
-      sira: 2,
-      gezi_duraklari: [{ sira: 1, ad: 'Atlıhan', kategori: 'market', sure_dk: 30, lat: null, lng: null, place_id: 'p3' }],
-    },
+    { sira: 2, gezi_duraklari: [{ sira: 1, ad: 'Atlıhan', kategori: 'market', sure_dk: 30, lat: null, lng: null }] },
     {
       sira: 1,
       gezi_duraklari: [
-        { sira: 2, ad: '  ', kategori: 'cafe', sure_dk: 60, lat: 39.78, lng: 30.51, place_id: 'p2' },
-        { sira: 1, ad: 'Kurşunlu Külliyesi', kategori: 'museum', sure_dk: 45, lat: 39.77, lng: 30.52, place_id: 'p1' },
+        { sira: 2, ad: '  ', kategori: 'cafe', sure_dk: 60, lat: 39.78, lng: 30.51 },
+        { sira: 1, ad: 'Kurşunlu Külliyesi', kategori: 'museum', sure_dk: 45, lat: 39.77, lng: 30.52 },
       ],
     },
   ],
 };
 const ozet = gercek.hazirOzeti(ham);
+const SLUG = 'eskisehirde-bir-gun';
+const kayit = async () => {
+  const ham = await AsyncStorage.getItem('hazir:bekleyen');
+  return ham ? JSON.parse(ham) : null;
+};
+const geziAcilislari = () =>
+  [...mockRouter.replace.mock.calls, ...mockRouter.push.mock.calls].filter((c) => (c[0] as { pathname?: string })?.pathname === '/gezi/[slug]');
 
 beforeEach(async () => {
   jest.clearAllMocks();
   mockOturum.hesapli = false;
   mockOturum.hazir = true;
   mockRouter.geriVar = false;
-  mockSlug.deger = 'eskisehirde-bir-gun';
+  for (const k of Object.keys(mockParam)) delete (mockParam as Record<string, unknown>)[k];
+  mockParam.slug = SLUG;
   mockSorgu.data = ozet;
   mockSorgu.isPending = false;
   mockSorgu.isError = false;
   mockTablolar.length = 0;
   mockVeri.gezi = null;
-  mockVeri.yerler = [];
   mockInvoke.mockImplementation(() => {
     throw new Error('Places isteği gitmemeli');
   });
@@ -108,35 +111,27 @@ beforeEach(async () => {
 
 describe('#803 KK1: paylaş linki', () => {
   it('https://{alan}/r/h/{slug}; /gezi/ biçimi yok', () => {
-    expect(gercek.hazirPaylasimLinki('eskisehirde-bir-gun', 'tripmate.app')).toBe('https://tripmate.app/r/h/eskisehirde-bir-gun');
-    expect(gercek.hazirPaylasimLinki('eskisehirde-bir-gun', 'tripmate.app')).not.toMatch(/\/gezi\//);
+    expect(gercek.hazirPaylasimLinki(SLUG, 'tripmate.app')).toBe('https://tripmate.app/r/h/eskisehirde-bir-gun');
+    expect(gercek.hazirPaylasimLinki(SLUG, 'tripmate.app')).not.toMatch(/\/gezi\//);
     // Alan adı yoksa (yerel geliştirme) yalnız yol.
-    expect(gercek.hazirPaylasimLinki('eskisehirde-bir-gun', '')).toBe('/r/h/eskisehirde-bir-gun');
+    expect(gercek.hazirPaylasimLinki(SLUG, '')).toBe('/r/h/eskisehirde-bir-gun');
   });
 });
 
 describe('#803 KK4: girişsiz veri (içerik tabloları)', () => {
-  it('günler ve duraklar sırayla; paylaşan ve kişi sayısı yok; adsız durak "Durak N" + tür adı', () => {
+  it('günler ve duraklar sırayla; paylaşan ve kişi sayısı yok; adı boş gelen durak "Durak N" + tür adı (istemci savunması)', () => {
     expect(ozet).toMatchObject({ kapali: false, id: 'gz1', paylasan: null, ad: 'Eskişehir’de bir gün', sehir: 'Eskişehir', gun_sayisi: 2, durak_sayisi: 3, kisi_sayisi: 0 });
     expect(ozet.gunler.map((g) => g.gun)).toEqual([1, 2]);
     expect(ozet.gunler[0].duraklar.map((d) => d.ad)).toEqual(['Kurşunlu Külliyesi', null]);
     expect(ozet.gunler[0].duraklar[1]).toEqual({ ad: null, tur: 'cafe', dakika: 60, lat: 39.78, lng: 30.51 });
-    // Durak satırında place_id taşınmaz (girişli alıcıdaki ad çözümü burada yok).
-    expect(ozet.gunler[0].duraklar[1]).not.toHaveProperty('place_id');
     expect(durakSatiri(ozet.gunler[0].duraklar[1], 2)).toEqual({ ust: t('paylasim.durakNo', { n: 2 }), alt: kategoriEtiketi('cafe') });
   });
 
-  it('adı içerikte boş durağın adı aynı mekanın `yerler` satırından', () => {
-    expect(gercek.adsizKimlikler(ham)).toEqual(['p2']);
-    expect(gercek.hazirOzeti(ham, { p2: 'Kahve Durağı' }).gunler[0].duraklar[1].ad).toBe('Kahve Durağı');
-  });
-
-  it('yükleyici yalnız geziler ve yerler tablolarını okur; Places (Edge Function) isteği yok', async () => {
+  it('yükleyici yalnız geziler sorgusunu atar (günler ve duraklar gömülü); Places (Edge Function) isteği yok', async () => {
     mockVeri.gezi = ham;
-    mockVeri.yerler = [{ place_id: 'p2', ad: 'Kahve Durağı' }];
-    const o = await gercek.hazirOzetiGetir('eskisehirde-bir-gun');
-    expect(o?.gunler[0].duraklar[1].ad).toBe('Kahve Durağı');
-    expect(mockTablolar).toEqual(['geziler', 'yerler']);
+    const o = await gercek.hazirOzetiGetir(SLUG);
+    expect(o?.durak_sayisi).toBe(3);
+    expect(mockTablolar).toEqual(['geziler']);
     expect(mockInvoke).not.toHaveBeenCalled();
   });
 
@@ -149,23 +144,31 @@ describe('#803 KK4: girişsiz veri (içerik tabloları)', () => {
   });
 });
 
-describe('#803 KK5: bekleyen hazır gezi (gidiş-dönüş)', () => {
-  it('yazılan okunur, silinince yok; bozuk kayıt yok sayılır', async () => {
-    await gercek.bekleyenHaziriYaz({ slug: 'eskisehirde-bir-gun', al: true });
-    expect(await gercek.bekleyenHaziriOku()).toEqual({ slug: 'eskisehirde-bir-gun', al: true });
+describe('#803 KK5: bekleyen hazır gezi', () => {
+  it('yazılan okunur, silinince yok; bozuk kayıt yok sayılır; paylaşılan gezinin kaydına dokunmaz', async () => {
+    await gercek.bekleyenHaziriYaz({ slug: SLUG, al: true, paylasim: true });
+    expect(await gercek.bekleyenHaziriOku()).toEqual({ slug: SLUG, al: true, paylasim: true });
     await gercek.bekleyenHaziriSil();
     expect(await gercek.bekleyenHaziriOku()).toBeNull();
     await AsyncStorage.setItem('hazir:bekleyen', '{bozuk');
     expect(await gercek.bekleyenHaziriOku()).toBeNull();
     await AsyncStorage.setItem('hazir:bekleyen', JSON.stringify({ slug: '../x', al: true }));
     expect(await gercek.bekleyenHaziriOku()).toBeNull();
-    // Paylaşılan gezinin bekleyen linkine dokunmaz (ayrı anahtar).
     expect(await AsyncStorage.getItem('paylasim:bekleyen')).toBeNull();
   });
 
-  it('ana sayfanın açacağı hedef: hazır gezi, linkten (`paylasim=1`), çekmece isteğe bağlı', () => {
+  it('aynı anda iki alıcı (ana sayfa ve r/h): kaydı yalnız biri alır; başka slug için kayıt yerinde kalır', async () => {
+    await gercek.bekleyenHaziriYaz({ slug: SLUG, al: true, paylasim: true });
+    expect(await gercek.bekleyenHaziriAl('baska-gezi')).toBeNull();
+    const [a, b] = await Promise.all([gercek.bekleyenHaziriAl(), gercek.bekleyenHaziriAl(SLUG)]);
+    expect([a, b].filter(Boolean)).toEqual([{ slug: SLUG, al: true, paylasim: true }]);
+    expect(await kayit()).toBeNull();
+  });
+
+  it('ana sayfanın açacağı hedef: hazır gezi; `paylasim=1` yalnız yeni linkten, çekmece isteğe bağlı', () => {
     expect(gercek.hazirGeziHedefi('a-b', true)).toEqual({ pathname: '/gezi/[slug]', params: { slug: 'a-b', paylasim: '1', al: '1' } });
     expect(gercek.hazirGeziHedefi('a-b')).toEqual({ pathname: '/gezi/[slug]', params: { slug: 'a-b', paylasim: '1' } });
+    expect(gercek.hazirGeziHedefi('a-b', false, false)).toEqual({ pathname: '/gezi/[slug]', params: { slug: 'a-b' } });
   });
 });
 
@@ -181,7 +184,7 @@ describe('#803 girişsiz alıcı ekranı (KK3–KK6, KK9)', () => {
     expect(screen.getByText(t('paylasim.durakNo', { n: 2 }))).toBeTruthy();
     expect(screen.getByText(t('paylasim.haritadaGor'))).toBeTruthy();
     expect(screen.getByText(t('paylasim.seyahatimeAl'))).toBeTruthy();
-    expect(mockSorguEtkin).toHaveBeenCalledWith('eskisehirde-bir-gun', true);
+    expect(mockSorguEtkin).toHaveBeenCalledWith(SLUG, true);
   });
 
   it('KK4: harita yalnız "Haritada gör"e basınca, hazır gezinin günlük sınırıyla', async () => {
@@ -189,16 +192,23 @@ describe('#803 girişsiz alıcı ekranı (KK3–KK6, KK9)', () => {
     expect(screen.queryByTestId('paylasim-harita')).toBeNull();
     expect(mockIzin).not.toHaveBeenCalled();
     await act(async () => fireEvent.press(screen.getByText(t('paylasim.haritadaGor'))));
-    expect(mockIzin).toHaveBeenCalledWith('eskisehirde-bir-gun');
+    expect(mockIzin).toHaveBeenCalledWith(SLUG);
     expect(screen.getByTestId('paylasim-harita')).toBeTruthy();
   });
 
   it('KK5: "Seyahatime al" bekleyen hazır geziyi (çekmece açık) yazar ve girişe gider; olay yazılmaz (KK9)', async () => {
     render(<HazirPaylasimEkrani />);
     await act(async () => fireEvent.press(screen.getByText(t('paylasim.seyahatimeAl'))));
-    expect(mockBekleyen).toHaveBeenCalledWith({ slug: 'eskisehirde-bir-gun', al: true });
+    expect(await kayit()).toEqual({ slug: SLUG, al: true, paylasim: true });
     expect(mockRouter.push).toHaveBeenCalledWith('/giris');
     expect(mockOlay).not.toHaveBeenCalled();
+  });
+
+  it('KK9: eski /gezi/ linkinden (`eski=1`) gelende bekleyen kayıtta olay bayrağı yok', async () => {
+    mockParam.eski = '1';
+    render(<HazirPaylasimEkrani />);
+    await act(async () => fireEvent.press(screen.getByText(t('paylasim.seyahatimeAl'))));
+    expect(await kayit()).toEqual({ slug: SLUG, al: true, paylasim: false });
   });
 
   it('KK6: bulunmayan ya da yayında olmayan slug "Bu link açılmıyor"', () => {
@@ -218,26 +228,33 @@ describe('#803 girişsiz alıcı ekranı (KK3–KK6, KK9)', () => {
   });
 });
 
-describe('#803 KK2: girişli kişi', () => {
+describe('#803 KK2: girişli açılış', () => {
   beforeEach(() => {
     mockOturum.hesapli = true;
   });
 
-  it('yığında önceki ekran varsa hazır gezi ekranı onun yerine açılır; veri sorgusu ve olay yok', async () => {
+  it('yığında önceki ekran varsa hazır gezi ekranı onun yerine açılır; kayıt yazılmaz, veri sorgusu ve olay yok', async () => {
     mockRouter.geriVar = true;
     render(<HazirPaylasimEkrani />);
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: 'eskisehirde-bir-gun', paylasim: '1' } }));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: SLUG, paylasim: '1' } }));
     expect(mockRouter.replace).toHaveBeenCalledTimes(1);
-    expect(mockBekleyen).not.toHaveBeenCalled();
+    expect(await kayit()).toBeNull();
     expect(mockSorguEtkin).not.toHaveBeenCalled();
     expect(mockOlay).not.toHaveBeenCalled();
   });
 
-  it('yığın boşsa (linkle açıldı) ana sayfaya gidilir, hazır gezi ana sayfanın üstünde açılır (geri ana sayfaya)', async () => {
+  it('yığın boşsa (linkle açıldı) ana sayfaya gidilir; ana sayfa hazır geziyi (çekmece kapalı) üstüne açar', async () => {
     render(<HazirPaylasimEkrani />);
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/(tabs)'));
-    expect(mockBekleyen).toHaveBeenCalledWith({ slug: 'eskisehirde-bir-gun', al: false });
+    expect(await kayit()).toEqual({ slug: SLUG, al: false, paylasim: true });
     expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('KK9: eski linkten (`eski=1`) olay bayrağı olmadan açılır', async () => {
+    mockParam.eski = '1';
+    mockRouter.geriVar = true;
+    render(<HazirPaylasimEkrani />);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: SLUG } }));
   });
 
   it('oturum okunmadan karar verilmez', () => {
@@ -245,5 +262,53 @@ describe('#803 KK2: girişli kişi', () => {
     render(<HazirPaylasimEkrani />);
     expect(mockRouter.replace).not.toHaveBeenCalled();
     expect(mockSorguEtkin).not.toHaveBeenCalled();
+  });
+});
+
+describe('#803 KK5 gidiş-dönüş: girişsiz "Seyahatime al" → giriş → aynı hazır gezi, çekmece açık, bir kez', () => {
+  /** Girişsiz açılış, "Seyahatime al", sonra giriş tamamlanır (ekran yığında kalır, oturum hesaplı olur). */
+  async function girisYap() {
+    const ekran = render(<HazirPaylasimEkrani />);
+    await act(async () => fireEvent.press(screen.getByText(t('paylasim.seyahatimeAl'))));
+    expect(mockRouter.push).toHaveBeenCalledWith('/giris');
+    return ekran;
+  }
+
+  it('yığın boşsa bu ekran kaydı al:true korunarak ana sayfaya bırakır; ana sayfa çekmece açık bir kez açar', async () => {
+    const ekran = await girisYap();
+    mockOturum.hesapli = true;
+    ekran.rerender(<HazirPaylasimEkrani />);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/(tabs)'));
+    // Son kayıt al:true (al:false ile ezilmedi).
+    expect(await kayit()).toEqual({ slug: SLUG, al: true, paylasim: true });
+    // Ana sayfanın aldığı kayıt (index.tsx: bekleyenHaziriAl → push(hazirGeziHedefi(...))).
+    const ana = await gercek.bekleyenHaziriAl();
+    expect(ana).toEqual({ slug: SLUG, al: true, paylasim: true });
+    expect(geziAcilislari()).toHaveLength(0);
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('yığında ekran varsa bu ekran hazır geziyi çekmece açık bir kez açar; ana sayfaya kayıt kalmaz', async () => {
+    const ekran = await girisYap();
+    mockOturum.hesapli = true;
+    mockRouter.geriVar = true;
+    ekran.rerender(<HazirPaylasimEkrani />);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: SLUG, paylasim: '1', al: '1' } }));
+    expect(await gercek.bekleyenHaziriAl()).toBeNull();
+    expect(geziAcilislari()).toHaveLength(1);
+  });
+
+  it('ana sayfa kaydı önce aldıysa bu ekran ikinci kez açmaz', async () => {
+    const ekran = await girisYap();
+    // Giriş sonrası ana sayfa açıldı ve kaydı aldı (hazır geziyi o açar).
+    expect(await gercek.bekleyenHaziriAl()).toEqual({ slug: SLUG, al: true, paylasim: true });
+    mockOturum.hesapli = true;
+    mockRouter.geriVar = true;
+    ekran.rerender(<HazirPaylasimEkrani />);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(geziAcilislari()).toHaveLength(0);
   });
 });

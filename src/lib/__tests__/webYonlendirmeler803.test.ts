@@ -28,9 +28,9 @@ describe('#803 web yönlendirmeleri', () => {
     expect(kurallar).toContain('/r/g/:token /r/g/_token 200');
   });
 
-  it('KK8: /gezi/:slug → /r/h/:slug 301, tam uygulamanın /gezi/:slug sayfa kuralından önce (ilk satır)', () => {
+  it('KK8: /gezi/:slug → /r/h/:slug?eski=1 301 (KK9 olayı yazılmaz), tam uygulamanın /gezi/:slug sayfa kuralından önce (ilk satır)', () => {
     const kurallar = derle({ 'r/[token].html': 'davet', 'r/h/[slug].html': 'hazir', 'gezi/[slug].html': 'gezi' });
-    expect(kurallar[0]).toBe('/gezi/:slug /r/h/:slug 301');
+    expect(kurallar[0]).toBe('/gezi/:slug /r/h/:slug?eski=1 301');
     const sayfa = kurallar.indexOf('/gezi/:slug /gezi/_slug 200');
     expect(sayfa).toBeGreaterThan(0);
     expect(kurallar.filter((k) => k.startsWith('/gezi/:slug '))).toHaveLength(2);

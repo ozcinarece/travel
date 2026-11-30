@@ -39,8 +39,9 @@ if (fs.existsSync(path.join(kok, 'seyahat/_id/kesfet.html'))) kurallar.push('/se
 // Rota grupları "(sekmeler)/program.html" gibi klasörlerde de kalır (aynı kural iki kez) → tekilleştir; en özelden genele.
 const tekil = [...new Set(kurallar)].sort((a, b) => b.split('/').length - a.split('/').length);
 // #803 KK8: eski hazır gezi linkleri (`/gezi/{slug}`) yeni paylaş linkine kalıcı yönlenir; daha önce paylaşılanlar ölmez.
+// `eski=1`: hazır gezi ekranı bu açılışta paylaş linki olayını (`hazir_paylasim_acildi`, KK9) yazmaz.
 // Pages ilk eşleşen kuralı uygular: yönlendirme, tam uygulamanın `/gezi/:slug` sayfa kuralından önce yazılır.
-const kalicilar = fs.existsSync(path.join(kok, 'r/h/_slug.html')) ? ['/gezi/:slug /r/h/:slug 301'] : [];
+const kalicilar = fs.existsSync(path.join(kok, 'r/h/_slug.html')) ? ['/gezi/:slug /r/h/:slug?eski=1 301'] : [];
 const satirlar = [...kalicilar, ...tekil];
 fs.writeFileSync(path.join(kok, '_redirects'), satirlar.join('\n') + '\n');
 console.log(`${satirlar.length} yönlendirme:\n${satirlar.join('\n')}`);
