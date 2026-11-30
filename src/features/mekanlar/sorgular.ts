@@ -170,6 +170,8 @@ export function useSeyahatCanli(seyahatId: string | undefined) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mesajlar', filter: `trip_id=eq.${seyahatId}` }, yenile('mesajlar', 'oylamalar', 'sohbet-okunmamis'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'oylama_oylari', filter: `trip_id=eq.${seyahatId}` }, yenile('oylamalar'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mesaj_okuma', filter: `trip_id=eq.${seyahatId}` }, yenile('mesaj-okuma'))
+      // #800 Çanta: ortak liste ve menüdeki üstlenilmeyen sayısı (kişisel madde olayı RLS gereği yalnız sahibine gelir).
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'canta_maddeleri', filter: `trip_id=eq.${seyahatId}` }, yenile('canta-ortak', 'canta-ortak-sayi', 'canta'))
       .subscribe();
     return () => {
       supabase.removeChannel(kanal);

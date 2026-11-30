@@ -1,5 +1,6 @@
 // #800 Çanta v20 Parça 1: saf hesaplar — başlangıç listesi (KK2), süzgeçler ve kategori grupları (KK3), gezinin türüne uyan
-// eşyalar (KK5), ilerleme ve başlık alt satırı (KK6), Türkçe büyük harf (KK11).
+// eşyalar (KK5), ilerleme ve başlık alt satırı (KK6), Türkçe büyük harf (KK11). Parça 2: kişi sırası ve yüz renkleri, ortak
+// liste özeti ve bölümleri (KK7, KK10), "Üstlendiğin ortak eşyalar" (KK9), doldurmada ortak listedeki aynı adlı eşya.
 import { describe, expect, it } from '@jest/globals';
 
 import tr from '@/i18n/tr.json';
@@ -7,6 +8,10 @@ import tr from '@/i18n/tr.json';
 import {
   BASLANGIC,
   adaGoreTekil,
+  cantaKisileri,
+  ortakBolumleri,
+  ortakOzeti,
+  ustlendiklerim,
   baslangicListesi,
   hapSirasi,
   cantaAltSatiri,
@@ -176,5 +181,56 @@ describe('#800 KK6 ilerleme ve başlık', () => {
   it('alt satır: gezi · türler (sabit sırada); tür yoksa yalnız gezi', () => {
     expect(cantaAltSatiri('Kazdağları hafta sonu', ['araba', 'kamp'])).toBe('Kazdağları hafta sonu · Kamp, Araba yolculuğu');
     expect(cantaAltSatiri('Kazdağları hafta sonu', [])).toBe('Kazdağları hafta sonu');
+  });
+});
+
+const ortakMadde = (ad: string, getiren_id: string | null, cantada = false): CantaMaddesi => ({
+  ...madde(ad, null, cantada),
+  id: `o-${ad}`,
+  kapsam: 'ortak',
+  sahip_id: null,
+  kategori: null,
+  getiren_id,
+});
+
+describe('#800 Parça 2 ortak liste', () => {
+  it('kişi sırası: önce ben, sonra katılma sırası; yüz renkleri sırayla döner', () => {
+    const renkler = [{ zemin: 'E', harf: 'e' }, { zemin: 'M', harf: 'm' }];
+    const uyeler = [
+      { user_id: 'mert', display_name: 'Mert' },
+      { user_id: 'ben', display_name: 'Ece', photo_url: 'f.jpg' },
+      { user_id: 'ayse', display_name: 'Ayşe' },
+    ];
+    expect(cantaKisileri(uyeler, 'ben', renkler)).toEqual([
+      { id: 'ben', ad: 'Ece', ben: true, zemin: 'E', harf: 'e', foto: 'f.jpg' },
+      { id: 'mert', ad: 'Mert', ben: false, zemin: 'M', harf: 'm', foto: null },
+      { id: 'ayse', ad: 'Ayşe', ben: false, zemin: 'E', harf: 'e', foto: null },
+    ]);
+  });
+
+  it('KK7/KK10: özet (N/M çantada, üstlenilmeyen sayısı) ve bölümler (eklenme sırası korunur)', () => {
+    const ortak = [ortakMadde('JBL hoparlör', null), ortakMadde('Çadır', 'mert', true), ortakMadde('İlk yardım', null), ortakMadde('Çöp poşeti', 'ben')];
+    expect(ortakOzeti(ortak)).toEqual({ cantada: 1, toplam: 4, oran: 0.25, ustlenilmedi: 2 });
+    const b = ortakBolumleri(ortak);
+    expect(b.ustlenilmedi.map((m) => m.ad)).toEqual(['JBL hoparlör', 'İlk yardım']);
+    expect(b.ustlenilen.map((m) => m.ad)).toEqual(['Çadır', 'Çöp poşeti']);
+    expect(ortakOzeti([])).toEqual({ cantada: 0, toplam: 0, oran: 0, ustlenilmedi: 0 });
+  });
+
+  it('KK9: Üstlendiğin ortak eşyalar yalnız getireni ben olanlar', () => {
+    const ortak = [ortakMadde('Çadır', 'mert'), ortakMadde('Çöp poşeti', 'ben')];
+    expect(ustlendiklerim(ortak, 'ben').map((m) => m.ad)).toEqual(['Çöp poşeti']);
+    expect(ustlendiklerim(ortak, undefined)).toEqual([]);
+  });
+
+  it('KK5: ortakta başkasının getirdiği aynı adlı eşya `ortakGetiren` ile gelir; benim getirdiğim gelmez; üstlenilmeyen etkilemez', () => {
+    const liste = [esya('Çadır', 'kamp_ekipmani'), esya('çöp  POŞETİ', 'kisisel_bakim'), esya('JBL hoparlör', 'elektronik'), esya('Powerbank', 'elektronik')];
+    const ortak = [ortakMadde('Çadır', 'mert'), ortakMadde('Çöp poşeti', 'ben'), ortakMadde('JBL hoparlör', null)];
+    const uyan = uyanEsyalar(liste, [], [], ortak, 'ben');
+    expect(uyan.map((e) => [e.ad, e.ortakGetiren])).toEqual([
+      ['Çadır', 'mert'],
+      ['JBL hoparlör', null],
+      ['Powerbank', null],
+    ]);
   });
 });

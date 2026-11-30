@@ -1,7 +1,8 @@
 // #800 KK5 (UX önerileri kanvası `Canta_v20_Aktar`): "Çantanı listenden doldur" — gezinin adı, "Bu gezi ne tür?" hapları (seçim
 // gezinin türüne yazılır, sonraki açılışlarda dolu gelir), türe uyan eşyalar (etiket kesişimi + her gezi) kategoriye göre işaretli;
 // satır altında eşleşen etiketler. Çantada olan tekrar listelenmez. "N eşyayı çantama ekle", "Boş başla".
-// Parça 2 (ortak listede başkasının getirdiği aynı adlı eşya işaretsiz, "Ortak listede · {ad} getiriyor") ortak liste ile gelir.
+// Parça 2: ortak listede başkasının getirdiği aynı adlı eşya işaretsiz gelir, altında "Ortak listede · {ad} getiriyor"; benim
+// getirdiğim ortak eşya zaten çantamda sayılır.
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +13,8 @@ import { cantaV20, renk, yazi } from '@/theme';
 
 import { AltAlan, cantaStil, GeriDugmesi, GrupBasligi, Hap, OnayDairesi, TuruncuDugme } from './CantaParcalari';
 
+const BOS: CantaMaddesi[] = [];
+
 type Props = {
   geziAdi: string;
   /** Eşya listesi (yüklenmediyse null: gösterge). */
@@ -21,6 +24,10 @@ type Props = {
   onTekrar?: () => void;
   ozelKategoriler: OzelKategori[];
   maddeler: CantaMaddesi[];
+  /** Parça 2: gezinin ortak listesi ve ben (aynı adlı ortak eşya); `kisiAdi`: getirenin adı. */
+  ortak?: CantaMaddesi[];
+  benId?: string;
+  kisiAdi?: (id: string) => string;
   /** Gezinin kayıtlı türü (açılıştaki değer; sayfa kendi seçimini tutar). */
   turler: string[];
   mesgul: boolean;
@@ -30,25 +37,26 @@ type Props = {
   onBosBasla: (turler: string[]) => void;
 };
 
-export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKategoriler, maddeler, turler, mesgul, hata, onGeri, onEkle, onBosBasla }: Props) {
+export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKategoriler, maddeler, ortak = BOS, benId, kisiAdi, turler, mesgul, hata, onGeri, onEkle, onBosBasla }: Props) {
   const kenar = useSafeAreaInsets();
   const [secilenTurler, setSecilenTurler] = useState<string[]>(turler);
-  // İşareti kaldırılan eşyalar (varsayılan: uyanların hepsi işaretli).
-  const [kaldirilan, setKaldirilan] = useState<Set<string>>(() => new Set());
+  // İşareti varsayılandan değiştirilen eşyalar. Varsayılan: uyanlar işaretli; ortak listede başkasının getirdiği işaretsiz.
+  const [degisen, setDegisen] = useState<Set<string>>(() => new Set());
+  const isaretliMi = (e: UyanEsya) => !e.ortakGetiren !== degisen.has(e.id);
   // Hap sırası liste gelince bir kez kurulur (dokunuşta zıplamaz): kayıtlı türler önde, sonra eşya listesinde en çok geçenler
   // (kanvas: Kamp, Araba yolculuğu ✓, Doğa yürüyüşü, Şehir).
   const [sira, setSira] = useState<Etiket[] | null>(() => (esyalar ? hapSirasi(turler, esyalar) : null));
   if (sira === null && esyalar) setSira(hapSirasi(turler, esyalar));
   const haplar = sira ?? hapSirasi(turler);
 
-  const uyanlar = useMemo(() => uyanEsyalar(esyalar ?? [], secilenTurler, maddeler), [esyalar, secilenTurler, maddeler]);
+  const uyanlar = useMemo(() => uyanEsyalar(esyalar ?? [], secilenTurler, maddeler, ortak, benId), [esyalar, secilenTurler, maddeler, ortak, benId]);
   const gruplar = kategoriGruplari(uyanlar, ozelKategoriler);
-  const secili = uyanlar.filter((e) => !kaldirilan.has(e.id));
+  const secili = uyanlar.filter(isaretliMi);
   const turSirali = ETIKETLER.filter((e) => secilenTurler.includes(e));
 
   const turDegistir = (e: string) => setSecilenTurler((x) => (x.includes(e) ? x.filter((y) => y !== e) : [...x, e]));
   const isaretDegistir = (id: string) =>
-    setKaldirilan((x) => {
+    setDegisen((x) => {
       const y = new Set(x);
       if (y.has(id)) y.delete(id);
       else y.add(id);
@@ -86,10 +94,12 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
         ) : (
           gruplar.map((g) => (
             <View key={g.anahtar}>
-              <GrupBasligi baslik={g.baslik} sayi={t('canta.doldur.grupSayi', { n: g.ogeler.filter((e) => !kaldirilan.has(e.id)).length, m: g.ogeler.length })} ustBosluk={16} />
+              <GrupBasligi baslik={g.baslik} sayi={t('canta.doldur.grupSayi', { n: g.ogeler.filter(isaretliMi).length, m: g.ogeler.length })} ustBosluk={16} />
               {g.ogeler.map((e) => {
-                const isaretli = !kaldirilan.has(e.id);
-                const alt = e.eslesen.map(etiketAdi).join(', ');
+                const isaretli = isaretliMi(e);
+                const alt = e.ortakGetiren
+                  ? t('canta.doldur.ortaktaGetiriyor', { ad: kisiAdi?.(e.ortakGetiren) ?? t('canta.ortak.birUye') })
+                  : e.eslesen.map(etiketAdi).join(', ');
                 return (
                   <Pressable
                     key={e.id}
@@ -100,7 +110,8 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
                     style={s.satir}>
                     <OnayDairesi isaretli={isaretli} />
                     <View style={s.satirMetin}>
-                      <Text style={s.ad}>{e.ad}</Text>
+                      {/* Ortakta başkasının getirdiği eşya: ad ikincil renkte (kanvas `Canta_v20_Aktar`). */}
+                      <Text style={[s.ad, e.ortakGetiren ? s.adOrtakta : null]}>{e.ad}</Text>
                       {alt ? <Text style={s.alt}>{alt}</Text> : null}
                     </View>
                   </Pressable>
@@ -135,6 +146,7 @@ const s = StyleSheet.create({
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi },
   satirMetin: { flex: 1 },
   ad: { fontFamily: yazi.normal, fontSize: 16, color: renk.metin },
+  adOrtakta: { color: cantaV20.ikincil },
   alt: { fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
   hataKutu: { paddingTop: 16, paddingHorizontal: 16, gap: 8 },
   hata: { paddingTop: 12, paddingHorizontal: 16, fontFamily: yazi.yari, fontSize: 13, color: renk.uyari },
