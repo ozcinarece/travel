@@ -26,8 +26,9 @@ export function useHarcamalar(seyahatId: string | undefined, secenek: SorguSecen
         .from('harcamalar')
         .select('*, harcama_paylari(user_id, pay_kurus)')
         .eq('trip_id', seyahatId!)
-        // #737 Parça 1: `taslak` sütunu sunucuda henüz yok (göç Parça 2 ile gider); burada sütuna süzgeç yok. Liste süzgeci ve
-        // "Taslak" görünümü Parça 2'de. Hesaplar alanı olmayan kaydı kesin sayar (hesap.ts › kesinler).
+        // #737: `taslak` sütununun migration'ı (20261228210000) Parça 1'de yazıldı ama canlıya henüz gitmedi (veri silen dosyayla
+        // aynı kuyrukta, bekçide bekliyor). Bu yüzden sütuna süzgeç yok (`select *` sütun yoksa da çalışır). Taslak ayrımı
+        // istemcide `taslak?: boolean` alanıyla: alan yoksa kesin (hesap.ts › kesinler); listede "Taslak" etiketi (HarcamaSatiri).
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data ?? []) as Harcama[];

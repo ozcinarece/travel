@@ -19,6 +19,7 @@ import { HarcamaFormu } from '@/components/harcama/HarcamaFormu';
 import { HatirlatmaSatiri } from '@/components/harcama/HatirlatmaSatiri';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
+import { YolGirisSatiri } from '@/components/yol/YolGirisi';
 import { useDavetPaylas } from '@/features/davet/paylas';
 import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
 import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
@@ -72,6 +73,7 @@ import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { usePlaniUygula } from '@/features/sihirbaz/planUygula';
 import { useMesajlar, useOkunmamis, useOylamalar } from '@/features/sohbet/sorgular';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
+import { useYolGirisi } from '@/features/yol/giris';
 import type { HafifYer } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
@@ -471,6 +473,9 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
           : null
       : null;
 
+  // #737 KK1: "Nasıl gidelim?" — yol ayarları okunabiliyorsa ve kalkış şehri seyahatin şehrinden farklıysa (plan modunda).
+  const yol = useYolGirisi(seyahat);
+
   // KK5 gövdeleri.
   const gunSatirlari: GunSatiriV7[] = kartlar.map((k) => ({ id: String(k.gun.index), renk: k.renk, ...gunSatiri(k) }));
   const atananlar = useMemo(() => new Set(duraklar.map((d) => d.place_ref)), [duraklar]);
@@ -725,6 +730,12 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
               <BolumBasligi baslik={t('seyahatV7.gunler')} baglanti={gunSatirlari.length > GUN_SINIRI ? t('seyahatV7.planiAc') : undefined} onBaglanti={() => plan()} />
               <GunlerV7 satirlar={gunSatirlari.slice(0, GUN_SINIRI)} onGun={(gun) => plan({ gun })} />
               <ListemSatiriV7 alt={gunsuz > 0 ? t('seyahatV7.listemGunsuz', { n: gunsuz }) : null} onPress={() => listemiAc()} />
+              {yol.gorunur ? (
+                <YolGirisSatiri
+                  alt={yol.kalkis ? t('yol.girisAlt', { kalkis: yol.kalkis.ad, varis: yol.varis }) : null}
+                  onPress={() => router.push({ pathname: '/seyahat/[id]/yol', params: { id: seyahat.id } })}
+                />
+              ) : null}
             </View>
           </>
         )}

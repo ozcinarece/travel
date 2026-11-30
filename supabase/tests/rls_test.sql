@@ -6572,6 +6572,25 @@ select public.harcama_taslak_ekle(:'y_trip', 'Araba', 9000, :YD, array[:YS, :YD]
 reset role;
 update public.harcamalar set stop_id = null, olusturan = null where id = :'t4';
 set role authenticated;
+-- #737 Parça 2 KK10: sohbetin "Nasıl gidelim?" kartı (tur 'yol') seyahat başına bir kez; boş metinle ya da ekle eklenemez;
+-- dışarıdan biri ekleyemez. Silinen kart yerini korur (yeniden düşmez).
+select pg_temp.as_user(:YU);
+insert into public.mesajlar (trip_id, tur, metin) values (:'y_trip', 'yol', 'Nasıl gidelim?');
+select pg_temp.as_user(:YD);
+select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, tur, metin) values (%L, %L, %L)', current_setting('test.y_trip'), 'yol', 'Nasıl gidelim?'), '23505');
+select pg_temp.as_user(:YN);
+select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, tur, metin) values (%L, %L, %L)', current_setting('test.y_trip'), 'yol', 'Nasıl gidelim?'), '42501');
+reset role;
+select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, user_id, tur, metin) values (%L, %L, %L, %L)', current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000003', 'yol', '  '), '23514');
+select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, user_id, tur, metin, place_id) values (%L, %L, %L, %L, %L)', current_setting('test.y_trip'), '73700000-0000-4000-8000-000000000003', 'yol', 'Nasıl gidelim?', 'ChIJaaaaaaaaaa'), '23514');
+set role authenticated;
+select pg_temp.as_user(:YU);
+update public.mesajlar set silindi_at = now() where trip_id = :'y_trip' and tur = 'yol';
+select pg_temp.as_user(:YD);
+select pg_temp.hata_bekle(format('insert into public.mesajlar (trip_id, tur, metin) values (%L, %L, %L)', current_setting('test.y_trip'), 'yol', 'Nasıl gidelim?'), '23505');
+do $$ begin
+  assert (select count(*) from public.mesajlar where trip_id = current_setting('test.y_trip')::uuid and tur = 'yol') = 1, 'KK10: kart bir kez';
+end $$;
 select pg_temp.as_user(:YS);
 delete from public.trips where id = :'y_trip';
 reset role;

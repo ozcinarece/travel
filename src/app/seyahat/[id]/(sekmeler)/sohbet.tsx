@@ -311,6 +311,9 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
           okundu={benim && !silindi && okunduMu(m, okumalar.data ?? [], uyeIdleri, benId)}
           ek={ek}
           onUzunBas={benim && !silindi && !m.id.startsWith('gecici-') ? () => setMenuMesaj(m) : undefined}
+          // #737 KK10: "Nasıl gidelim?" kartı (kanvasta ayrı kart görünümü yok — tasarım bekliyor; balon biçiminde) dokununca yol ekranı.
+          onPress={m.tur === 'yol' && !silindi ? () => router.push({ pathname: '/seyahat/[id]/yol', params: { id: seyahat.id } }) : undefined}
+          ipucu={m.tur === 'yol' && !silindi ? t('yol.sohbetKartiIpucu') : undefined}
         />
       </View>
     );

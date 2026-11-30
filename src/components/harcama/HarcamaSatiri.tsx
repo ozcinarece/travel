@@ -30,7 +30,9 @@ export function HarcamaSatiri({ h, benId, k, onPress }: { h: Harcama; benId: str
           {harcamaBasligi(h)}
         </Text>
         <Text style={s.alt} numberOfLines={1}>
-          {satirAltMetni(h, benId, k)}
+          {/* #737 KK14: taslak listede "Taslak" diye görünür; bakiyeye ve toplamlara girmez. Ayrı bir rozet kanvasta yok
+              (tasarım bekliyor); şimdilik alt satırın başında, aynı yazıyla. */}
+          {h.taslak ? `${t('harcama.taslak.etiket')} · ${satirAltMetni(h, benId, k)}` : satirAltMetni(h, benId, k)}
         </Text>
       </View>
       <View style={s.sag}>

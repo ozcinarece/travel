@@ -1538,6 +1538,21 @@
       "borcun": "Borcun: {liste}",
       "alacagin": "Sana borçlular: {liste}",
       "iban": "IBAN: {iban}"
+    },
+    "taslak": {
+      "etiket": "Taslak",
+      "baslik": "Gerçek tutarı yaz",
+      "alt": "Tahmin {tutar}. Yazdığın tutar arabadakilere eşit bölünür; kesinleşince bakiyelere girer.",
+      "tutar": "Tutar (₺)",
+      "kesinlestir": "Kesinleştir",
+      "kesinlesti": "Harcama kesinleşti",
+      "kesinlesmedi": "Kesinleştirilemedi. Tekrar dene.",
+      "tutarHatali": "Geçerli bir tutar yaz",
+      "sil": "Taslağı sil",
+      "silindi": "Taslak silindi",
+      "silinemedi": "Taslak silinemedi. Tekrar dene.",
+      "surucuYazar": "Gerçek tutarı {ad} yazar; o zaman bakiyelere girer.",
+      "kapat": "Kapat"
     }
   },
   "sohbet": {
@@ -1779,5 +1794,94 @@
     "rotasindan": "{ad} rotasından",
     "kapat": "Kapat",
     "kisiSec": "{ad}: davet etmek için dokun"
+  },
+  "yol": {
+    "baslik": "Nasıl gidelim?",
+    "geri": "Geri",
+    "girisAlt": "{kalkis} → {varis}",
+    "rota": "{kalkis} → {varis}",
+    "kalkisDegistir": "Kalkış şehrini değiştir",
+    "kisi": "{n} kişi",
+    "kisiAzalt": "Bir kişi azalt",
+    "kisiArtir": "Bir kişi artır",
+    "gidisDonus": "Gidiş-dönüş",
+    "tekYon": "Tek yön",
+    "ustSatir": "Kapıdan kapıya · kişi başı",
+    "vermedi1": "{ad} henüz oy vermedi",
+    "vermedi2": "{a} ve {b} henüz oy vermedi",
+    "vermediN": "{n} kişi henüz oy vermedi",
+    "ad": {
+      "araba": "Araba",
+      "tren": "Hızlı tren",
+      "otobus": "Otobüs",
+      "ucak": "Uçak"
+    },
+    "sure": {
+      "saDk": "{sa} sa {dk} dk",
+      "sa": "{sa} sa",
+      "dk": "{dk} dk"
+    },
+    "dahil": {
+      "tren": "istasyon yolları dahil",
+      "otobus": "otogar yolları dahil",
+      "ucak": "havalimanı yolları dahil"
+    },
+    "arabaAlt": "Yakıt {yakit} · köprü ve otoyol {kopru}, {n} bölünür",
+    "arabaAltKopruHaric": "Yakıt {yakit} · köprü ve otoyol hariç, {n} bölünür",
+    "oy": "{n} oy",
+    "oyYok": "Henüz oy yok",
+    "oyVer": "Oy ver",
+    "oyVerdin": "Oy verdin",
+    "oyVerilemedi": "Oy verilemedi. Tekrar dene.",
+    "ucusYok": "{sehir} uçuş yok",
+    "dipnot": "Tahmini · fiyatlar {tarih} güncellemesi",
+    "dipnotUcusYok": "{ucus} · tahmini; fiyatlar {tarih} güncellemesi",
+    "devam": {
+      "araba": "Arabayla devam et",
+      "tren": "Trenle devam et",
+      "otobus": "Otobüsle devam et",
+      "ucak": "Uçakla devam et"
+    },
+    "gidiyoruz": {
+      "tren": "Trenle gidiyoruz",
+      "otobus": "Otobüsle gidiyoruz",
+      "ucak": "Uçakla gidiyoruz"
+    },
+    "sohbeteYazildi": "Sohbete yazıldı",
+    "sohbeteYazilamadi": "Sohbete yazılamadı. Tekrar dene.",
+    "yolYok": "Araba yolu şu an hesaplanamadı",
+    "yuklenemedi": "Yol seçenekleri yüklenemedi",
+    "tekrarDene": "Tekrar dene",
+    "sohbetKarti": "Nasıl gidelim?",
+    "sohbetKartiIpucu": "Yol seçeneklerini açar",
+    "kalkis": {
+      "baslik": "Nereden yola çıkıyorsun?",
+      "ara": "Şehir ara",
+      "sonucYok": "Sonuç bulunamadı",
+      "araHata": "Şehirler yüklenemedi. Tekrar dene.",
+      "kapat": "Kapat"
+    },
+    "taslak": {
+      "baslik": "Yolu harcamaya ekleyelim mi?",
+      "alt": "Taslak olarak eklenir; dönüşte {ad} gerçek tutarı yazar",
+      "altSen": "Taslak olarak eklenir; dönüşte gerçek tutarı sen yazarsın",
+      "kisiBasi": "kişi başı",
+      "ozet": "Araba · {yon} toplam {toplam} · {n} kişiye bölünür",
+      "yonGidisDonus": "gidiş-dönüş",
+      "yonTekYon": "tek yön",
+      "kimlerVar": "Arabada kimler var?",
+      "kimSuruyor": "Kim sürüyor?",
+      "surucu": "{ad} ›",
+      "surucuSec": "Sürücüyü değiştir",
+      "sen": "Sen",
+      "yakit": "Yakıt",
+      "kopru": "Köprü ve otoyol",
+      "kopruHaric": "hariç",
+      "ekle": "Taslağı ekle",
+      "eklendi": "Taslak harcamalara eklendi",
+      "eklenemedi": "Taslak eklenemedi. Tekrar dene.",
+      "aciklama": "Yol · {kalkis} → {varis}",
+      "kapat": "Kapat"
+    }
   }
 }

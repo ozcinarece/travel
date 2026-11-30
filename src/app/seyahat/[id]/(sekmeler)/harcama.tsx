@@ -11,6 +11,7 @@ import { HarcamaFormu } from '@/components/harcama/HarcamaFormu';
 import { HarcamaSatiri } from '@/components/harcama/HarcamaSatiri';
 import { HatirlatmaSatiri } from '@/components/harcama/HatirlatmaSatiri';
 import { OzetPenceresi } from '@/components/harcama/OzetPenceresi';
+import { TaslakPenceresi } from '@/components/harcama/TaslakPenceresi';
 import { GeriHapi } from '@/components/harita/HaritaEkrani';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
@@ -19,7 +20,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import { SegmentSecici } from '@/components/ui/SegmentSecici';
 import { yonelmeEki } from '@/features/davet/katilim';
 import { geziyeGit } from '@/features/gezi/gezinti';
-import { gunGruplari, harcamaOzeti, hatirlatmaVakti, KATEGORILER, paraMetni, sayiBicimi, yaklasikPara, type Harcama, type HarcamaKategorisi, type Odesme } from '@/features/harcama/hesap';
+import { gunGruplari, harcamaOzeti, hatirlatmaVakti, kesinler, KATEGORILER, paraMetni, sayiBicimi, yaklasikPara, type Harcama, type HarcamaKategorisi, type Odesme } from '@/features/harcama/hesap';
 import { kisiler as kisiKaynagi } from '@/features/harcama/metin';
 import { useHarcamalar, useIbanlar, useOdesmeler } from '@/features/harcama/sorgular';
 import { useMekanlar, useUyeler } from '@/features/mekanlar/sorgular';
@@ -66,6 +67,8 @@ function Harcamalar({ seyahat, uyeler, harcamalar, odesmeler, mekanlar }: { seya
   const [filtre, setFiltre] = useState<Filtre>('tumu');
   const [kategori, setKategori] = useState<HarcamaKategorisi | null>(null);
   const [form, setForm] = useState<{ harcama: Harcama | null } | null>(null);
+  // #737 KK15: taslağa dokununca düzenleme formu yerine taslak sayfası (sürücü kesinleştirir; sürücü ya da ekleyen siler).
+  const [taslak, setTaslak] = useState<Harcama | null>(null);
   const [ozetAcik, setOzetAcik] = useState(false);
   const [grupAcik, setGrupAcik] = useState(false);
   const [bildirim, setBildirim] = useState<string | null>(null);
@@ -181,7 +184,7 @@ function Harcamalar({ seyahat, uyeler, harcamalar, odesmeler, mekanlar }: { seya
                   <Text style={s.gunMetin}>{paraMetni(g.toplam)}</Text>
                 </View>
                 {g.harcamalar.map((h) => (
-                  <HarcamaSatiri key={h.id} h={h} benId={benId} k={k} onPress={() => setForm({ harcama: h })} />
+                  <HarcamaSatiri key={h.id} h={h} benId={benId} k={k} onPress={() => (h.taslak ? setTaslak(h) : setForm({ harcama: h }))} />
                 ))}
               </View>
             ))}
@@ -202,7 +205,9 @@ function Harcamalar({ seyahat, uyeler, harcamalar, odesmeler, mekanlar }: { seya
       ) : null}
 
       <HarcamaFormu acik={!!form} onKapat={() => setForm(null)} seyahat={seyahat} uyeler={uyeler} harcama={form?.harcama ?? null} onBildirim={bildir} />
-      <OzetPenceresi acik={ozetAcik} onKapat={() => setOzetAcik(false)} harcamalar={harcamalar} k={k} benId={benId} />
+      <TaslakPenceresi harcama={taslak} seyahatId={seyahat.id} benId={benId} k={k} onKapat={() => setTaslak(null)} onBildirim={bildir} />
+      {/* #737 KK14: taslak Özet'e (kategori, kim ne ödedi) girmez. */}
+      <OzetPenceresi acik={ozetAcik} onKapat={() => setOzetAcik(false)} harcamalar={kesinler(harcamalar)} k={k} benId={benId} />
       <GrupPenceresi acik={grupAcik} onKapat={() => setGrupAcik(false)} seyahat={seyahat} uyeler={uyeler} mekanlar={mekanlar} />
     </View>
   );

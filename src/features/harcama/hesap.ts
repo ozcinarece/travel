@@ -283,8 +283,9 @@ export function sonKur(harcamalar: Pick<Harcama, 'para_birimi' | 'tutar_kurus' |
 
 // ---------------------------------------------------------------- liste yardımcıları
 
-/** KK2: harcamalar seyahat gününe (saat dilimi) göre gruplanır; günler ve gün içi yeniden eskiye. */
-export function gunGruplari<T extends Pick<Harcama, 'created_at' | 'tl_kurus'>>(harcamalar: T[], gununTarihi: (iso: string) => string): { tarih: string; toplam: number; harcamalar: T[] }[] {
+/** KK2: harcamalar seyahat gününe (saat dilimi) göre gruplanır; günler ve gün içi yeniden eskiye. #737 KK14: taslak listede
+ * görünür ama gün toplamına girmez. */
+export function gunGruplari<T extends Pick<Harcama, 'created_at' | 'tl_kurus'> & { taslak?: boolean }>(harcamalar: T[], gununTarihi: (iso: string) => string): { tarih: string; toplam: number; harcamalar: T[] }[] {
   const gruplar = new Map<string, T[]>();
   for (const h of [...harcamalar].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) {
     const t = gununTarihi(h.created_at);
@@ -292,7 +293,13 @@ export function gunGruplari<T extends Pick<Harcama, 'created_at' | 'tl_kurus'>>(
   }
   return [...gruplar.entries()]
     .sort((a, b) => (a[0] < b[0] ? 1 : -1))
-    .map(([tarih, liste]) => ({ tarih, toplam: liste.reduce((a, h) => a + h.tl_kurus, 0), harcamalar: liste }));
+    .map(([tarih, liste]) => ({ tarih, toplam: kesinler(liste).reduce((a, h) => a + h.tl_kurus, 0), harcamalar: liste }));
+}
+
+/** #737 KK15: taslağı yalnız sürücü (ödeyen) kesinleştirir; sürücü ya da ekleyen siler. Alanı olmayan kayıt kesindir. */
+export function taslakYetkisi(h: Pick<Harcama, 'odeyen_id' | 'olusturan'> & { taslak?: boolean }, benId: string | null): { kesinlestirir: boolean; siler: boolean } {
+  if (!h.taslak || !benId) return { kesinlestirir: false, siler: false };
+  return { kesinlestirir: h.odeyen_id === benId, siler: h.odeyen_id === benId || h.olusturan === benId };
 }
 
 /** KK1 Özet: kategori başına ₺ toplamı (büyükten küçüğe). */

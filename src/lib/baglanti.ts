@@ -35,6 +35,8 @@ const GOOGLE: readonly (readonly string[])[] = [
   ['icerik-canli'],
   ['icerik', 'gezi-rota'],
   ['rota'],
+  // #737 KK3: şehirler arası araç yolu (route-legs `yol` → Routes; sunucuda şehir çifti başına 30 gün önbellek).
+  ['yol-mesafe'],
   ['yuruyus'],
   ['sihirbaz-oneri'],
   ['sihirbaz-rehber'],
