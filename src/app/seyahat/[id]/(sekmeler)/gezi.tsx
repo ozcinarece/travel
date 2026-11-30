@@ -669,7 +669,7 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
         {ipucu ? <SohbetIpucu kim={ipucu.kim} metin={ipucu.metin} onPress={sohbeteGit} /> : null}
         {hatirlatmaVakti(seyahat, an) && mod === 'gezi' ? (
           <View style={s.serit}>
-            <HatirlatmaSatiri ozet={hOzet} k={kisiler} ibanlar={ibanlar.data} onBakiyeler={bakiyeler} kenarsiz />
+            <HatirlatmaSatiri ozet={hOzet} k={kisiler} ibanlar={ibanlar.data} onBakiyeler={bakiyeler} seyahatId={seyahat.id} kenarsiz />
           </View>
         ) : null}
 

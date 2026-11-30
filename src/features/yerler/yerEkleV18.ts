@@ -8,7 +8,7 @@ import type { OneriCipi } from '@/features/yerler/api';
 import { ilkAd } from '@/features/paylasim/baslik';
 import { t } from '@/i18n';
 import type { Durak, Gun, Mekan, Uye } from '@/lib/tipler';
-import { gunRengi, renk } from '@/theme';
+import { gunRengi, renk, yerEkleV18 } from '@/theme';
 
 // ---------------------------------------------------------------- KK3 bölge hapları
 
@@ -191,8 +191,15 @@ export type GunPini = HaritaPini & { gunNo: number; placeId: string };
  * KK8: günlere atanmış durakların pinleri — gün renginde (`gunRengi`) numaralı daire; numara günün içindeki sıra
  * (`order_key`). Yalnız listede (`havuz`) olan ve konumu olan yerler; kimlik `g:<durak id>`. Bir yer birden çok günde ise
  * her günün dairesi ayrı çizilir. Günü bulunamayan durak atlanır.
+ * #776 KK4: `ekleyenler` (place_id → başka üye) verilirse dairenin sağ üstünde avatar (`arkadas`). KK5: ekran okuyucu metni
+ * "{N}. gün, {sıra}. durak, {ad}" (`adlar`: place_id → ad; yoksa ad boş).
  */
-export function gunDurakPinleri(duraklar: readonly Durak[], gunler: readonly Gun[], havuz: readonly Mekan[]): GunPini[] {
+export function gunDurakPinleri(
+  duraklar: readonly Durak[],
+  gunler: readonly Gun[],
+  havuz: readonly Mekan[],
+  ek: { adlar?: (placeId: string) => string | undefined; ekleyenler?: ReadonlyMap<string, Ekleyen> } = {},
+): GunPini[] {
   const gunIle = new Map(gunler.map((g) => [g.id, g] as const));
   const mekanIle = new Map(havuz.map((m) => [m.id, m] as const));
   const gunDuraklari = new Map<string, Durak[]>();
@@ -207,7 +214,9 @@ export function gunDurakPinleri(duraklar: readonly Durak[], gunler: readonly Gun
     sirali.forEach((d, i) => {
       const m = mekanIle.get(d.place_ref);
       if (!m || typeof m.lat !== 'number' || typeof m.lng !== 'number') return;
-      pinler.push({ id: `g:${d.id}`, konum: { lat: m.lat, lng: m.lng }, renk: gunRengi(gun.index), tur: 'gun', etiket: String(i + 1), opaklik: GUN_PIN_OPAKLIK, erisim: t('kesfet.v18.gunEtiket', { gun: gun.index, n: i + 1 }), gunNo: gun.index, placeId: m.place_id });
+      const arkadas = ek.ekleyenler?.get(m.place_id);
+      const erisim = t('kesfet.v18.gunEtiket', { gun: gun.index, n: i + 1, ad: ek.adlar?.(m.place_id) ?? '' }).replace(/, $/, '');
+      pinler.push({ id: `g:${d.id}`, konum: { lat: m.lat, lng: m.lng }, renk: gunRengi(gun.index), tur: 'gun', etiket: String(i + 1), opaklik: GUN_PIN_OPAKLIK, erisim, gunNo: gun.index, placeId: m.place_id, ...(arkadas ? { arkadas } : {}) });
     });
   }
   return pinler;
@@ -222,6 +231,39 @@ export function gorunurGunPinleri<T extends HaritaPini>(pinler: readonly T[], bo
   const yLat = bolge.latDelta * (0.5 + pay);
   const yLng = bolge.lngDelta * (0.5 + pay);
   return pinler.filter((p) => Math.abs(p.konum.lat - bolge.merkez.lat) <= yLat && Math.abs(p.konum.lng - bolge.merkez.lng) <= yLng);
+}
+
+// ---------------------------------------------------------------- #776 KK1 Listendekiler
+
+/**
+ * #776 KK1 (kanvas `YerEkle_v18_Listende`): listedeki her yerin satırdaki günü — yerin durak olduğu en küçük gün sırası
+ * (birden çok gündeyse ilki); güne atanmamışsa yok. Anahtar place_id.
+ */
+export function listedekiGunleri(duraklar: readonly Durak[], gunler: readonly Gun[], havuz: readonly Mekan[]): Map<string, number> {
+  const gunIle = new Map(gunler.map((g) => [g.id, g.index] as const));
+  const mekanIle = new Map(havuz.map((m) => [m.id, m.place_id] as const));
+  const sonuc = new Map<string, number>();
+  for (const d of duraklar) {
+    const no = gunIle.get(d.day_id);
+    const placeId = mekanIle.get(d.place_ref);
+    if (no === undefined || !placeId) continue;
+    const onceki = sonuc.get(placeId);
+    if (onceki === undefined || no < onceki) sonuc.set(placeId, no);
+  }
+  return sonuc;
+}
+
+/**
+ * #776 KK1: Listendekiler satırının alt satırı — "N. gün" (ya da "Güne atanmadı") · kategori · "{ad} ekledi"; başka üye
+ * eklemediyse kanvastaki gibi "otele X km" (varsa). Boş parçalar atlanır.
+ */
+export function listendeAltSatir(gunNo: number | null, kategori: string | null, ekleyen: string | null, uzaklik: string | null): string {
+  return [gunNo === null ? t('kesfet.v18.guneAtanmadi') : t('kesfet.v18.gunNo', { n: gunNo }), kategori, ekleyen ?? uzaklik].filter(Boolean).join(' · ');
+}
+
+/** #776 KK1: satırdaki noktanın rengi — gün rengi; güne atanmamışsa gri #C4C9D4. */
+export function listendeNoktaRengi(gunNo: number | null): string {
+  return gunNo === null ? yerEkleV18.gunsuz : gunRengi(gunNo);
 }
 
 // ---------------------------------------------------------------- KK9 arkadaş rozeti
@@ -281,11 +323,21 @@ export function yakinindaAnahtari(placeId: string, cip: OneriCipi): string {
  */
 export const YAKININDA_YARICAP_M = 1500;
 
+/**
+ * #776 KK3 (kanvas `YerEkle_v18_Haller` 2): 0 sonuçta kartın altındaki satır — "1,5 km içinde {kategori} yok. Başka bir çip
+ * dene." Kategori çipin adıyla: yemek yeri, kahve yeri, doğa alanı. Uzaklık `YAKININDA_YARICAP_M`'den (Türkçe ondalık virgül).
+ */
+export function yakinindaYokMetni(id: (typeof YAKININDA_CIPLERI)[number]['id']): string {
+  const km = String(YAKININDA_YARICAP_M / 1000).replace('.', ',');
+  return t('kesfet.v18.yakinindaYok', { km, kategori: t(`kesfet.v18.yakinindaYokKategori.${id}`) });
+}
+
 // ---------------------------------------------------------------- KK13 ekran okuyucu
 
 /**
- * KK13: v18 pininin ekran okuyucu metni — numaralı hap "3. Yedigöller", listedeki "Gölcük, listende" (+ "Ayşe ekledi"),
- * otel "Otel", küme "4 yer", gün dairesi "1. gün, 2. durak". Diğer pinlerde null.
+ * KK13 · #776 KK5: v18 pininin ekran okuyucu metni — numaralı hap "3, Yedigöller", listedeki "Gölcük, listende" (+ "Ayşe
+ * ekledi"), otel "Otel", küme "4 yer, yakınlaştırmak için dokun", gün dairesi "1. gün, 2. durak, Gölcük". Diğer pinlerde null.
+ * Web'de işaretçinin `title`'ı, native'de Marker'ın `accessibilityLabel`'ı (`isaretciErisimi`).
  */
 export function pinErisimEtiketi(p: HaritaPini): string | null {
   if (p.tur === 'kume') return t('kesfet.v18.kumeEtiket', { n: p.etiket ?? '' });
@@ -297,4 +349,13 @@ export function pinErisimEtiketi(p: HaritaPini): string | null {
   if (!p.hapRozet) return ad || null;
   if (p.hapRozet === 'tik') return [t('kesfet.v18.listedeEtiket', { ad }), p.arkadas?.metin].filter(Boolean).join(', ');
   return t('kesfet.v18.numaraEtiket', { n: p.etiket ?? '', ad });
+}
+
+/**
+ * #776 KK5: native Marker'ın erişilebilirlik özellikleri — metni olan v18 pini (hap, gün dairesi, küme) ekran okuyucuda tek
+ * öğe olarak okunur (`accessible` + `accessibilityLabel`); diğer işaretçilerde boş (bugünkü gibi).
+ */
+export function isaretciErisimi(p: HaritaPini): { accessible?: boolean; accessibilityLabel?: string } {
+  const etiket = pinErisimEtiketi(p);
+  return etiket ? { accessible: true, accessibilityLabel: etiket } : {};
 }

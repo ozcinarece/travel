@@ -100,7 +100,14 @@ export type HaritaCizgisi = {
 
 /** Kamerayı programla taşıma isteği; `sayac` her değişimde yeni animasyon (aynı konuma yeniden gidebilmek için). */
 /** `yalnizKaydir`: #758 KK10 — kamera yalnız merkeze kayar, zoom değişmez (`zoom` yok sayılır). */
-export type HaritaOdagi = { konum: Konum; zoom: number; sayac: number; yalnizKaydir?: boolean };
+export type HaritaOdagi = {
+  konum: Konum;
+  zoom: number;
+  sayac: number;
+  yalnizKaydir?: boolean;
+  /** #776 KK1: kaydedilmiş bir görünüme dönüş — native'de bölge tam bu açıklıkla kurulur (web'de `zoom` yeter). */
+  delta?: { lat: number; lng: number };
+};
 
 /**
  * #55 §A5: noktaları görünür alana sığdır (fitToCoordinates). `ust` / `alt`: kenar boşlukları (px) — üstte başlık +

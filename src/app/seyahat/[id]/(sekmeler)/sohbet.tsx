@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Foto } from '@/components/ui/Foto';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -135,6 +135,17 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   const mekanEkle = useMekanEkle(seyahat.id);
 
   const [metin, setMetin] = useState('');
+  // #230 KK2: Bakiyeler'deki "Sohbette iste" hazır metni yazı alanına koyar; gönderilmez. Yarım yazılmış metin ezilmez.
+  // Parametre bir kez okunup silinir (aynı metin sonra yine gelebilsin).
+  const { taslak } = useLocalSearchParams<{ taslak?: string }>();
+  const [okunanTaslak, setOkunanTaslak] = useState<string | undefined>(undefined);
+  if (taslak !== okunanTaslak) {
+    setOkunanTaslak(taslak);
+    if (taslak) setMetin((m) => (m.trim() ? m : taslak));
+  }
+  useEffect(() => {
+    if (taslak) router.setParams({ taslak: undefined });
+  }, [taslak]);
   const [acik, setAcik] = useState<Acik>(null);
   const [menuMesaj, setMenuMesaj] = useState<Mesaj | null>(null);
   const [fotoYukleniyor, setFotoYukleniyor] = useState(false);
@@ -407,18 +418,25 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     );
   };
   // KK1: galeriden seçim yalnız önizlemeyi açar; hiçbir şey yüklenmez.
+  // #775 KK3: önizleme açılırken ana kutudaki metin (notun ön dolumu); Gönder'de not bununla karşılaştırılır.
+  const [onizlemeOnDolum, setOnizlemeOnDolum] = useState('');
   const fotoSec = async () => {
+    const onDolum = metin.trim();
     try {
       const foto = await sohbetFotoSec();
-      if (foto) setSecilenFoto(foto);
+      if (foto) {
+        setOnizlemeOnDolum(onDolum);
+        setSecilenFoto(foto);
+      }
     } catch {
       bildir(t('sohbet.fotoYuklenemedi'));
     }
   };
-  // KK1: yükleme ancak Gönder'e basılınca başlar; önizleme yükleme bitene kadar açık kalır (düşerse fotoğraf ve not kaybolmaz).
-  // Not ana kutudan geldiyse kutu boşalır; mesaj yazılamazsa geri gelir. Çift dokunuş ikinci yüklemeyi başlatmaz.
+  // KK1: yükleme ancak Gönder'e basılınca başlar. #775 KK2: önizleme mesaj satırı yazılınca kapanır; yükleme ya da satır düşerse
+  // fotoğraf ve not önizlemede kalır, hata orada görünür; kovaya yüklenen dosya silinir, yeni deneme yeniden yükler.
+  // #775 KK3: ana kutu yalnız not ön dolumla (ana kutudaki metin) aynı kaldıysa boşalır. Çift dokunuş ikinci yüklemeyi başlatmaz.
   const fotoGonderiliyor = useRef(false);
-  const fotoGonder = async (foto: SecilenFoto, not: string) => {
+  const fotoGonder = async (foto: SecilenFoto, not: string, onDolum: string) => {
     if (fotoGonderiliyor.current || cevrimdisi) return;
     fotoGonderiliyor.current = true;
     setFotoYukleniyor(true);
@@ -430,22 +448,21 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         if (canli.current) bildir(t('sohbet.fotoYuklenemedi'));
         return;
       }
-      if (canli.current) {
-        setSecilenFoto(null);
-        setMetin('');
-      }
+      let mesajId: string | null;
       try {
         // mutateAsync: ekrandan çıkılsa da sonuç gelir; yazılamayan mesajın dosyası kovada kalmaz.
-        const mesajId = await gonder.mutateAsync({ tur: 'foto', foto_yolu: yol, metin: not.slice(0, 2000) });
-        // KK3: gerçek mesaj kimliğiyle "Geri al".
-        if (mesajId) void geriAlGoster(mesajId, yol);
+        mesajId = await gonder.mutateAsync({ tur: 'foto', foto_yolu: yol, metin: not.slice(0, 2000) });
       } catch {
         void sohbetFotoSil(yol);
-        if (canli.current) {
-          setMetin((m) => m || not);
-          bildir(t('sohbet.gonderilemedi'));
-        }
+        if (canli.current) bildir(t('sohbet.gonderilemedi'));
+        return;
       }
+      if (canli.current) {
+        setSecilenFoto(null);
+        if (not === onDolum) setMetin('');
+      }
+      // KK3 (#227): gerçek mesaj kimliğiyle "Geri al".
+      if (mesajId) void geriAlGoster(mesajId, yol);
     } finally {
       fotoGonderiliyor.current = false;
       if (canli.current) setFotoYukleniyor(false);
@@ -567,14 +584,14 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         <FotoOnizleme
           foto={secilenFoto}
           seyahatAdi={seyahatAdi(seyahat)}
-          ilkNot={metin.trim()}
+          ilkNot={onizlemeOnDolum}
           gonderiliyor={fotoYukleniyor}
           cevrimdisi={cevrimdisi}
           bildirim={bildirim}
           onVazgec={() => {
             if (!fotoGonderiliyor.current) setSecilenFoto(null);
           }}
-          onGonder={(not) => void fotoGonder(secilenFoto, not)}
+          onGonder={(not) => void fotoGonder(secilenFoto, not, onizlemeOnDolum)}
         />
       ) : null}
 

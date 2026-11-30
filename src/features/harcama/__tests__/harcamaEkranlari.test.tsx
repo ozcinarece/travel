@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Share, StyleSheet } from 'react-native';
 import type { ReactElement, ReactNode } from 'react';
 
 import { paraMetni } from '@/features/harcama/hesap';
@@ -406,6 +406,54 @@ describe('#183 KK6 Bakiyeler', () => {
     await waitFor(() => expect(mockKayit.ekle).toHaveLength(1));
     expect(mockKayit.ekle[0]).toEqual({ tablo: 'odesmeler', satir: { trip_id: 't1', kimden: 'ayse', kime: 'ben', tl_kurus: 21333 } });
     googleYok();
+  });
+});
+
+describe('#230 Bakiyeler IBAN kutusu (kanvas 25e)', () => {
+  /** Ben Ayşe'ye 500 ₺ (IBAN'ı var), Mert'e 160 ₺ (IBAN yok) borçluyum. */
+  function borcluFikstur(): Tablolar {
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    f.harcamalar = [
+      harcama('h1', 'Otel', 50000, 'ayse', [pay('ben', 50000)], '2026-10-17T11:00:00Z', 'konaklama'),
+      harcama('h2', 'Benzin', 16000, 'mert', [pay('ben', 16000)], '2026-10-17T09:30:00Z', 'ulasim'),
+    ];
+    return f;
+  }
+  it('KK1: IBAN gri kutuda "Ayşe\'nin IBAN\'ı"; 44 pt Paylaş → Share.share({ message: iban })', async () => {
+    mockTablolar = borcluFikstur();
+    const paylas = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+    const { getByText, getByLabelText, qc } = ciz(<BakiyelerEkrani />);
+    await waitFor(() => getByText("Ayşe'nin IBAN'ı"));
+    await sakinles(qc);
+    expect(getByText('TR33 0006 1005 1978 6457 8413 26')).toBeTruthy();
+    const dugme = getByLabelText("Ayşe'nin IBAN'ını paylaş");
+    expect(StyleSheet.flatten(dugme.props.style)).toMatchObject({ height: 44 });
+    fireEvent.press(dugme);
+    expect(paylas).toHaveBeenCalledWith({ message: 'TR330006100519786457841326' });
+    paylas.mockRestore();
+    googleYok();
+  });
+  it('KK2: IBAN yoksa "Mert IBAN eklemedi"; Sohbette iste → Sohbet, hazır metinle', async () => {
+    mockTablolar = borcluFikstur();
+    const { router } = jest.requireMock<{ router: { navigate: jest.Mock } }>('expo-router');
+    router.navigate.mockClear();
+    const { getByText, getByLabelText, qc } = ciz(<BakiyelerEkrani />);
+    await waitFor(() => getByText('Mert IBAN eklemedi'));
+    await sakinles(qc);
+    fireEvent.press(getByLabelText("Mert'in IBAN'ını sohbette iste"));
+    expect(router.navigate).toHaveBeenCalledWith({
+      pathname: '/seyahat/[id]/(sekmeler)/sohbet',
+      params: { id: 't1', taslak: "Mert, sana 160 ₺ göndereceğim. IBAN'ını atar mısın?" },
+    });
+    googleYok();
+  });
+  it('alacaklı ben isem IBAN kutusu çıkmaz', async () => {
+    mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    const { getByText, queryByText, qc } = ciz(<BakiyelerEkrani />);
+    await waitFor(() => getByText('Kim kime'));
+    await sakinles(qc);
+    expect(queryByText(/IBAN eklemedi/)).toBeNull();
+    expect(queryByText(/IBAN'ı$/)).toBeNull();
   });
 });
 
