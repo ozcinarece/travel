@@ -21,7 +21,12 @@ const mockD = {
   oylar: [] as YolOyu[],
   mesajMutate: jest.fn(),
   oyMutate: jest.fn(),
+  olay: jest.fn(),
+  uyeler: [] as { trip_id: string; user_id: string; display_name: string; guest: boolean; role: string; joined_at: string }[],
 };
+
+const uye = (user_id: string, display_name: string, role = 'member') => ({ trip_id: 'T1', user_id, display_name, guest: false, role, joined_at: '2026-11-01' });
+const ucUye = () => [uye('ben', 'Ece', 'owner'), uye('u2', 'Umut'), uye('u3', 'Deniz')];
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), navigate: jest.fn(), push: jest.fn(), canGoBack: () => true } }));
@@ -38,16 +43,9 @@ jest.mock('@/features/seyahatler/sorgular', () => ({
   }),
 }));
 jest.mock('@/features/mekanlar/sorgular', () => ({
-  useUyeler: () => ({
-    isPending: false,
-    isError: false,
-    data: [
-      { trip_id: 'T1', user_id: 'ben', display_name: 'Ece', guest: false, role: 'owner', joined_at: '2026-11-01' },
-      { trip_id: 'T1', user_id: 'u2', display_name: 'Umut', guest: false, role: 'member', joined_at: '2026-11-01' },
-      { trip_id: 'T1', user_id: 'u3', display_name: 'Deniz', guest: false, role: 'member', joined_at: '2026-11-01' },
-    ],
-  }),
+  useUyeler: () => ({ isPending: false, isError: false, data: mockD.uyeler }),
 }));
+jest.mock('@/features/yol/olay', () => ({ yolOlayiYaz: (...a: unknown[]) => mockD.olay(...a) }));
 jest.mock('@/components/ui/AltPencere', () => {
   const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
@@ -127,6 +125,8 @@ beforeEach(() => {
   mockD.oylar = [];
   mockD.mesajMutate.mockReset();
   mockD.oyMutate.mockReset();
+  mockD.olay.mockReset();
+  mockD.uyeler = ucUye();
 });
 
 describe('1) kalkış yokken', () => {
@@ -235,5 +235,79 @@ describe('çift gönderim', () => {
     fireEvent.press(dugme);
     fireEvent.press(dugme);
     expect(mockD.mesajMutate).toHaveBeenCalledTimes(1);
+  });
+});
+
+// #790: taslak sayfası stepper'daki sayıyla açılır; ekran açılınca `yol_acildi` bir kez yazılır.
+describe('#790 tek sayı', () => {
+  const alti = () => [uye('ben', 'Ece', 'owner'), uye('u2', 'Umut'), uye('u3', 'Deniz'), uye('u4', 'Ayşe'), uye('u5', 'Mert'), uye('u6', 'Can')];
+  const secililer = () =>
+    screen
+      .getAllByRole('checkbox')
+      .filter((k) => k.props.accessibilityState?.checked)
+      .map((k) => k.props.accessibilityLabel);
+  const azalt = (kez: number) => {
+    for (let i = 0; i < kez; i++) fireEvent.press(screen.getByLabelText(t('yol.kisiAzalt')));
+  };
+
+  beforeEach(() => {
+    mockD.ev.evSehri = istanbul;
+  });
+
+  it('KK3: 6 üyede stepper 4 → taslak 4 seçili açılır ve kişi başı kartla aynı sayıya bölünür', () => {
+    mockD.uyeler = alti();
+    render(<YolEkrani />);
+    azalt(2);
+    // Kart 4'e bölüyor: 4.341 ₺ / 4 ≈ 1.085 ₺ → aralık ±%10 = 980–1.190 ₺ (sayfadaki ~1.090 ₺ bu aralığın ortası).
+    const kart = within(screen.getByTestId('yol-kart-araba'));
+    expect(kart.getByText(/4'e bölünür/)).toBeTruthy();
+    expect(kart.getByText('980–1.190 ₺')).toBeTruthy();
+    fireEvent.press(screen.getByText(t('yol.devam.araba')));
+    expect(secililer()).toEqual([t('yol.taslak.sen'), 'Umut', 'Deniz', 'Ayşe']);
+    // 330 km × 7 L/100 km × 55 ₺ × 2 = 2.541 ₺ yakıt + 1.800 ₺ köprü = 4.341 ₺ → ~4.340 ₺ / 4 = ~1.090 ₺ (kart 4'e bölünür).
+    expect(screen.getByText('~1.090 ₺')).toBeTruthy();
+    expect(screen.getByText(t('yol.taslak.ozet', { yon: t('yol.taslak.yonGidisDonus'), toplam: '~4.340 ₺', n: 4 }))).toBeTruthy();
+  });
+
+  it('KK1: önce arabaya oy verenler (oy sırasıyla), sonra katılma sırası', () => {
+    mockD.uyeler = alti();
+    mockD.oylar = [oy('u6', 'araba', 1), oy('u5', 'araba', 2), oy('u2', 'tren', 3)];
+    render(<YolEkrani />);
+    azalt(3);
+    fireEvent.press(screen.getByTestId('yol-kart-araba'));
+    fireEvent.press(screen.getByText(t('yol.devam.araba')));
+    // Stepper 3: Can ve Mert (arabaya oy verenler), sonra katılma sırasında ilk kalan (Ece). Sayfa sırası katılma sırası.
+    expect(secililer()).toEqual([t('yol.taslak.sen'), 'Mert', 'Can']);
+  });
+
+  it('KK2: stepper üye sayısından büyükse herkes seçili (bugünkü davranış)', () => {
+    render(<YolEkrani />);
+    fireEvent.press(screen.getByLabelText(t('yol.kisiArtir')));
+    fireEvent.press(screen.getByText(t('yol.devam.araba')));
+    expect(secililer()).toEqual([t('yol.taslak.sen'), 'Umut', 'Deniz']);
+  });
+
+  it('stepper değişmezse (üye sayısı) herkes seçili', () => {
+    mockD.uyeler = alti();
+    render(<YolEkrani />);
+    fireEvent.press(screen.getByText(t('yol.devam.araba')));
+    expect(secililer()).toHaveLength(6);
+  });
+
+  it('ek KK: ekran açılınca yol_acildi bir kez yazılır; meta yalnız { tur, kisi }', () => {
+    mockD.uyeler = alti();
+    const { rerender } = render(<YolEkrani />);
+    azalt(1);
+    rerender(<YolEkrani />);
+    expect(mockD.olay).toHaveBeenCalledTimes(1);
+    expect(mockD.olay).toHaveBeenCalledWith('yol_acildi', 'T1', { tur: 'araba', kisi: 6 });
+  });
+
+  it('ek KK: ekrandan çıkıp yeniden açınca yeniden yazılır (her açılışta bir kez)', () => {
+    const ilk = render(<YolEkrani />);
+    ilk.unmount();
+    render(<YolEkrani />);
+    expect(mockD.olay).toHaveBeenCalledTimes(2);
+    expect(mockD.olay).toHaveBeenLastCalledWith('yol_acildi', 'T1', { tur: 'araba', kisi: 3 });
   });
 });
