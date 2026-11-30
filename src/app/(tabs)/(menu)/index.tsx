@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { KartKaydirici } from '@/components/anasayfa/KartKaydirici';
 import { ArkadasRotalari, RafV9 } from '@/components/anasayfa/RafV9';
@@ -49,8 +50,9 @@ import { anaV5, renk, yazi } from '@/theme';
  * #569 v9 (kanvas "Ana sayfa v9 · ONAYLI": `Ana_v9_GeziOncesi` · `_GeziSirasi` · `_GeziYok`; `Ana_v6_Kesfet` ve `Ana_v5_*`
  * yerine): üstte logo ve profil yuvarlağı (KK1); kayan seyahat kartları ya da "Sıradaki rota neresi?" kartı (KK2–KK5);
  * "Nereye gitmek istersin?" kutusu (KK7); "Arkadaşlarının
- * rotaları" ve BO rafları (KK8). Banner, Planlamaya devam ve Harcamaları kapat kanvasta yok, kalktı. ♥ Kaydettiklerim kanvasta yok ama tek giriş olduğu
- * için kaldı (tasarım bekliyor).
+ * rotaları" ve BO rafları (KK8). Banner, Planlamaya devam ve Harcamaları kapat kanvasta yok, kalktı.
+ * #597 (UX önerileri kanvası, `Ana_v9_Kaydettiklerim` ve "Kaydettiklerim girişi notları (#597)"): üst çubukta profil
+ * yuvarlağının solunda çizgi ♥ → Kaydettiklerim. Yalnız Keşfet'te; Gezilerim ve Arkadaşlar'da yok.
  * #573 KK2 (kanvas `Davet_v1_AnaSayfa`): bekleyen uygulama içi davet varsa şeridin ilk kartları davet kartlarıdır; seyahat
  * kartları (ya da gezisi olmayan kart) yanında kalır. Hayır → kart kalkar, altta 5 sn "Daveti geri çevirdin · Geri al".
  * #753 (Ece 30 Kasım; kanvas r34, not `nAra16`): "+ Yeni gezi oluştur" satırı ve ana sayfadaki arama sonuçları kalktı.
@@ -244,7 +246,7 @@ export default function AnaSayfa() {
         <View style={s.ust}>
           <LogoYazi boyut={36} />
           <View style={s.ustDugmeler}>
-            {/* Kanvasta yok (tasarım bekliyor): Kaydettiklerim'in tek girişi; eski ♥ düğmesi olduğu gibi. */}
+            {/* #597 KK1–KK2 (kanvas `Ana_v9_Kaydettiklerim`): ♥ profil yuvarlağının solunda, arada 4 pt. */}
             <KaydettiklerimDugmesi />
             <Pressable accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.profilEtiket')} onPress={() => router.navigate('/(tabs)/profil')} hitSlop={4} style={({ pressed }) => pressed && s.basili} testID="ana-profil">
               <Avatar ad={profilAd} url={profil.data?.photo_url} boyut={36} arkaPlan={renk.vurgu} yuvarlak harfBoyutu={14} />
@@ -333,11 +335,16 @@ export default function AnaSayfa() {
   );
 }
 
-/** #361 KK2: ♥ → Kaydettiklerim (22 px, Gece, 2,4 çizgi; 36 px daire, 44 px dokunma). v9 kanvasında yok; tasarım bekliyor. */
+/**
+ * #597 KK1–KK3 (kanvas `Ana_v9_Kaydettiklerim`): 24 px çizgi kalp, Gece (#152A6B), 2 px çizgi, içi boş; arka plan dairesi
+ * yok; 44×44 pt dokunma alanı; rozet ya da sayı yok. Çizim kanvastaki SVG'nin kendisi (`Ikon`'daki eski `kalp` değil).
+ */
 function KaydettiklerimDugmesi() {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={t('anasayfa.kaydettiklerim')} onPress={() => router.push('/(tabs)/kaydettiklerim')} hitSlop={4} style={({ pressed }) => [s.daire, pressed && s.basili]}>
-      <Ikon ad="kalp" boyut={22} renk={renk.ana} kalinlik={2.4} />
+    <Pressable accessibilityRole="button" accessibilityLabel={t('anasayfa.kaydettiklerim')} onPress={() => router.push('/(tabs)/kaydettiklerim')} style={({ pressed }) => [s.kalpDugme, pressed && s.basili]} testID="ana-kaydettiklerim">
+      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={renk.ana} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z" />
+      </Svg>
     </Pressable>
   );
 }
@@ -370,11 +377,12 @@ const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: renk.zemin },
   ortala: { alignItems: 'center', justifyContent: 'center' },
   kenar: { paddingHorizontal: 16 },
-  // Kanvas: üst çubuk durum çubuğunun altında, alttan 12; 36 pt öğeler.
+  // Kanvas: üst çubuk durum çubuğunun altında, alttan 12; 36 pt logo ve profil, 44 pt ♥ düğmesi (#597).
   ust: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   basili: { opacity: 0.85 },
-  ustDugmeler: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  daire: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  // #597 KK1: ♥ (44×44) ile profil yuvarlağı arası 4 pt.
+  ustDugmeler: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  kalpDugme: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   seyahatHata: { gap: 12, alignItems: 'flex-start' },
   seyahatHataMetin: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 21, color: renk.metin },
   // KK7: 52 pt, köşe 26, #F6F7FA zemin, iç boşluk 18, aralık 10; yazı 16, ikincil.
