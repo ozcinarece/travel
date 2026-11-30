@@ -13,7 +13,7 @@ import { ortakBolumleri, ortakOzeti, type CantaKisi, type CantaMaddesi } from '@
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
-import { AltAlan, GrupBasligi, IlerlemeCubugu, KisiYuzu, TuruncuDugme } from './CantaParcalari';
+import { AltAlan, GrupBasligi, IlerlemeCubugu, KisiYuzu, TuruncuDugme, useBantBoslugu } from './CantaParcalari';
 
 type Props = {
   ortak: CantaMaddesi[];
@@ -35,10 +35,12 @@ export function OrtakListe({ ortak, kisiler, benId, ust, bant, onUstlen, onIsare
   const ozet = ortakOzeti(ortak);
   const { ustlenilmedi, ustlenilen } = ortakBolumleri(ortak);
   const kisi = (id: string | null) => kisiler.find((k) => k.id === id);
+  // #822 KK3: bant görünürken son satır bandın altında kalmasın.
+  const { altBosluk, olcum } = useBantBoslugu(bant);
   return (
     <View style={s.ekran}>
       {ust}
-      <ScrollView contentContainerStyle={{ paddingBottom: 130 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: altBosluk }} showsVerticalScrollIndicator={false}>
         <IlerlemeCubugu metin={t('canta.ortak.ilerleme', { n: ozet.cantada, m: ozet.toplam })} cantada={ozet.cantada} toplam={ozet.toplam} oran={ozet.oran} />
 
         {ustlenilmedi.length > 0 ? (
@@ -127,7 +129,7 @@ export function OrtakListe({ ortak, kisiler, benId, ust, bant, onUstlen, onIsare
         ) : null}
       </ScrollView>
 
-      <AltAlan bant={bant}>
+      <AltAlan bant={bant} olcum={olcum}>
         <TuruncuDugme metin={t('canta.ortak.ekle')} arti onPress={onEkle} />
       </AltAlan>
     </View>

@@ -323,7 +323,7 @@ describe('#800 Parça 2 · ortak liste', () => {
   it('KK7/KK9: seçici sayıları; Benim çantam\'da "Üstlendiğin ortak eşyalar"; işaret ortak satıra yazılır', async () => {
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Benim çantam (2)' })).toBeTruthy());
-    expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' })).toBeTruthy();
     expect(screen.getByText('ÜSTLENDİĞİN ORTAK EŞYALAR')).toBeTruthy();
     expect(screen.getAllByText('0/2 çantada').length).toBeGreaterThan(0);
     fireEvent.press(screen.getByRole('checkbox', { name: 'Çöp poşeti' }));
@@ -334,8 +334,8 @@ describe('#800 Parça 2 · ortak liste', () => {
 
   it('KK7: Ortak sekmesi — ilerleme, Üstlenilmedi üstte ("Ben getiririm"), Üstlenilenler (yüz, ad, durum, "Çantama koydum")', async () => {
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy());
-    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' }));
     expect(screen.getAllByText('1/3 ortak eşya çantada').length).toBeGreaterThan(0);
     expect(screen.getByText('ÜSTLENİLMEDİ')).toBeTruthy();
     expect(screen.getByText('ÜSTLENİLENLER')).toBeTruthy();
@@ -354,8 +354,8 @@ describe('#800 Parça 2 · ortak liste', () => {
 
   it('KK8: "Ortak listeye ekle" — ad ve "Kim getirecek?" (Ben, Mert, Sonra); seçilen başkasıysa not; ekleme', async () => {
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy());
-    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' }));
     fireEvent.press(screen.getByRole('button', { name: 'Ortak listeye ekle' }));
     expect(screen.getByText('Kim getirecek?')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Sonra' }).props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
@@ -371,8 +371,8 @@ describe('#800 Parça 2 · ortak liste', () => {
 
   it('KK8: satıra dokununca aynı seçim açılır; "Sonra" ile bırakılır', async () => {
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy());
-    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' }));
     fireEvent.press(screen.getByRole('button', { name: 'Çadır, Mert' }));
     expect(screen.getByText('Ortak eşya')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Mert' }).props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
@@ -410,8 +410,8 @@ describe('#800 Parça 2 · ortak liste', () => {
 
   it('KK9: ortak listede uzun bas → "Başkasına ver" getireni değiştirir (bant kapanınca)', async () => {
     const { unmount } = render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy());
-    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' }));
     fireEvent(screen.getByRole('button', { name: 'Çöp poşeti, Sen' }), 'longPress');
     fireEvent.press(screen.getByRole('radio', { name: 'Mert' }));
     fireEvent.press(screen.getByRole('button', { name: 'Ver' }));
@@ -441,8 +441,8 @@ describe('#800 Parça 2 · ortak liste', () => {
 
   it('KK7: "Ben getiririm" koşullu yazılır; bu arada başkası üstlendiyse "Bunu az önce Mert üstlendi." ve liste yenilenir', async () => {
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy());
-    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' }));
     expect(screen.getByRole('button', { name: 'JBL hoparlör, Üstlenilmedi' })).toBeTruthy();
     // Başka cihazda Mert üstlendi (ekran henüz yenilenmedi).
     mockDb.tablolar.canta_maddeleri = mockDb.tablolar.canta_maddeleri.map((m) => (m.id === 'o1' ? { ...m, getiren_id: 'mert' } : m));
@@ -454,8 +454,8 @@ describe('#800 Parça 2 · ortak liste', () => {
 
   it('#806 KK+P2-1: ortak maddeyi kaydırıp Sil — satır düşer, bantta "{ad} silindi" + Geri al; Geri al hiçbir şey silmez', async () => {
     const { unmount } = render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy());
-    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' }));
     fireEvent.press(screen.getByLabelText('Sil · Çadır'));
     expect(screen.getByText('Çadır silindi')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Çadır, Mert' })).toBeNull();
@@ -471,8 +471,8 @@ describe('#800 Parça 2 · ortak liste', () => {
 
   it('KK8: düzenlemede değişiklik yoksa istek atılmaz; KK9: ortak maddede bugünkü getiren verilecekler arasında yok', async () => {
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy());
-    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 boşta)' }));
     fireEvent.press(screen.getByRole('button', { name: 'Çadır, Mert' }));
     fireEvent.press(screen.getByRole('button', { name: 'Kaydet' }));
     await waitFor(() => expect(screen.queryByText('Ortak eşya')).toBeNull());
