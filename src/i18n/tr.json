@@ -610,7 +610,21 @@
       "oteleKm": "otele {km} km",
       "merkezeKm": "merkeze {km} km",
       "ekle": "Ekle",
-      "eklendi": "Eklendi"
+      "eklendi": "Eklendi",
+      "ekledi": "{ad} ekledi",
+      "arkadasinEkledi": "Bir arkadaşın ekledi",
+      "yakininda": "Yakınında:",
+      "yakinindaCip": {
+        "yemek": "Yemek",
+        "kahve": "Kahve",
+        "doga": "Doğa"
+      },
+      "yakinindaEtiket": "{yer} yakınında {kategori} ara",
+      "kartAyrinti": "Ayrıntıları açar",
+      "kumeEtiket": "{n} yer",
+      "gunEtiket": "{gun}. gün, {n}. durak",
+      "listedeEtiket": "{ad}, listende",
+      "numaraEtiket": "{n}. {ad}"
     }
   },
   "mekan": {
@@ -1663,6 +1677,20 @@
       "kapanis_yarin": "Yarın 12:00",
       "not": "Not (isteğe bağlı)",
       "gonder": "Oylamayı gönder"
+    },
+    "foto": {
+      "onizlemeBaslik": "{hedef} gönder",
+      "onizlemeBaslikEksiz": "Sohbete gönder",
+      "vazgec": "Vazgeç",
+      "secilen": "Seçilen fotoğraf",
+      "not": "Not",
+      "notEkle": "Not ekle…",
+      "gonder": "Gönder",
+      "gonderildi": "Fotoğraf gönderildi",
+      "geriAl": "Geri al",
+      "gonderilen": "Gönderilen fotoğraf",
+      "silmeIpucu": "Kendi mesajını silmek için basılı tut.",
+      "tamam": "Tamam"
     }
   },
   "serit": {

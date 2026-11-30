@@ -2,10 +2,12 @@
 // (benim sağda Gece, diğerleri solda beyaz + avatar ve ad; saat, kendi mesajımda "okundu"), mekan kartı, oylama, fotoğraf ve plan /
 // harcama değişikliklerinin gri satırları (changes akışından; aynı kişinin 2 dk içindekiler tek satır, "Geri al"). Altta hızlı ekler
 // (Mekan · Oylama · Fotoğraf · Harcama) ve giriş + Mandalina gönder. Ekran açıkken okundu işaretlenir (rozet sıfırlanır).
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import { Foto } from '@/components/ui/Foto';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GrupPenceresi } from '@/components/davet/GrupPenceresi';
@@ -14,6 +16,7 @@ import { GeriHapi } from '@/components/harita/HaritaEkrani';
 import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { CevrimdisiSeridi } from '@/components/gezi/CevrimdisiSeridi';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
+import { FotoOnizleme } from '@/components/sohbet/FotoOnizleme';
 import { MekanKarti } from '@/components/sohbet/MekanKarti';
 import { MekanSecici } from '@/components/sohbet/MekanSecici';
 import { MesajBalonu, SistemSatiri, TarihAyraci } from '@/components/sohbet/MesajParcalari';
@@ -52,8 +55,9 @@ import {
   type SistemSatiri as SistemSatiriTipi,
 } from '@/features/sohbet/sohbet';
 import {
-  sohbetFotoSecVeYukle,
+  sohbetFotoSec,
   sohbetFotoSil,
+  sohbetFotoYukle,
   useMesajGonder,
   useMesajlar,
   useMesajOkumalari,
@@ -64,6 +68,7 @@ import {
   useSohbetDegisiklikleri,
   useSohbetFotoAdresi,
   useSohbetOkundu,
+  type SecilenFoto,
 } from '@/features/sohbet/sorgular';
 import { useHafifYerler } from '@/features/yerler/api';
 import { t } from '@/i18n';
@@ -75,6 +80,13 @@ import { yerelTarih } from '@/lib/zaman';
 import { kestirimYuruyusSn } from '@/schedule/tempo';
 import { renk, yazi } from '@/theme';
 import { konumu } from '@/lib/konum';
+
+/** #227 KK3: "Fotoğraf gönderildi · Geri al" bu kadar görünür. */
+export const FOTO_GERI_AL_MS = 5000;
+/** Ekran okuyucu açıkken Geri al'a ulaşmak için daha uzun (WCAG 2.2.1). */
+export const FOTO_GERI_AL_OKUYUCU_MS = 15000;
+/** #227 KK4: "basılı tut" ipucu Tamam'a basılınca bir daha gösterilmez (cihazda). */
+export const UZUN_BAS_IPUCU_ANAHTARI = 'sohbet.uzunBasIpucu';
 
 /** Aynı kişinin art arda mesajları (bu süre içinde) tek kümede: avatar ve ad yalnız ilkinde. */
 const KUME_MS = 5 * 60 * 1000;
@@ -141,6 +153,44 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   const bildir = (m: string) => {
     setBildirim(m);
     setTimeout(() => setBildirim(null), 2500);
+  };
+
+  // #227 KK1: seçilen fotoğraf önce önizlemede; KK3: gönderilen fotoğrafın 5 sn "Geri al"ı; KK4: bir kezlik basılı tut ipucu.
+  const [secilenFoto, setSecilenFoto] = useState<SecilenFoto | null>(null);
+  const [geriAlinacak, setGeriAlinacak] = useState<{ id: string; fotoYolu: string } | null>(null);
+  const geriAlZamani = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const canli = useRef(true);
+  useEffect(() => {
+    canli.current = true;
+    return () => {
+      canli.current = false;
+      if (geriAlZamani.current) clearTimeout(geriAlZamani.current);
+    };
+  }, []);
+  const geriAlGoster = async (id: string, fotoYolu: string) => {
+    const okuyucu = await AccessibilityInfo.isScreenReaderEnabled().catch(() => false);
+    if (!canli.current) return;
+    if (geriAlZamani.current) clearTimeout(geriAlZamani.current);
+    setGeriAlinacak({ id, fotoYolu });
+    // iOS'ta canlı bölge yok: bildirim ayrıca okunur.
+    AccessibilityInfo.announceForAccessibility(`${t('sohbet.foto.gonderildi')} · ${t('sohbet.foto.geriAl')}`);
+    geriAlZamani.current = setTimeout(() => setGeriAlinacak(null), okuyucu ? FOTO_GERI_AL_OKUYUCU_MS : FOTO_GERI_AL_MS);
+  };
+  const [altYukseklik, setAltYukseklik] = useState(0);
+  // null: cihazdan henüz okunmadı (ipucu gösterilmez).
+  const [ipucuGoruldu, setIpucuGoruldu] = useState<boolean | null>(null);
+  useEffect(() => {
+    let canli = true;
+    AsyncStorage.getItem(UZUN_BAS_IPUCU_ANAHTARI)
+      .then((v) => canli && setIpucuGoruldu(v === '1'))
+      .catch(() => canli && setIpucuGoruldu(false));
+    return () => {
+      canli = false;
+    };
+  }, []);
+  const ipucuKapat = () => {
+    setIpucuGoruldu(true);
+    AsyncStorage.setItem(UZUN_BAS_IPUCU_ANAHTARI, '1').catch(() => undefined);
   };
 
   // KK8: ekran açıkken (ve yeni mesaj geldikçe) okundu. Uygulama arka plandayken gelen mesaj okunmuş sayılmaz; öne gelince işaretlenir.
@@ -263,6 +313,11 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     return ust;
   }, [cizelge]);
   const tersCizelge = useMemo(() => [...cizelge].reverse(), [cizelge]);
+  // KK4: ipucu, uzun basılabilen (silinebilir) en yeni kendi mesajımın altında.
+  const ipucuMesajId = useMemo(
+    () => (ipucuGoruldu === false ? (mesajlar.find((m) => m.user_id === benId && !m.silindi_at && !m.id.startsWith('gecici-'))?.id ?? null) : null),
+    [ipucuGoruldu, mesajlar, benId],
+  );
   const oylamaIle = useMemo(() => new Map(oylamalar.map((o) => [o.id, o])), [oylamalar]);
   const uyeIdleri = k.uyeIdleri;
   const bugun = yerelTarih(an, seyahat.tz);
@@ -305,8 +360,10 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         );
       }
     } else if (m.tur === 'foto' && m.foto_yolu) {
-      ek = <FotoMesaji yol={m.foto_yolu} />;
+      // KK2: not, fotoğrafla aynı balonda, fotoğrafın altında (kanvas 26b-B).
+      ek = <FotoMesaji yol={m.foto_yolu} not={m.metin} benim={benim} />;
     }
+    const fotoMu = m.tur === 'foto' && !!m.foto_yolu;
     const ad = m.user_id ? k.ad(m.user_id) : t('sohbet.biri');
     return (
       <View style={{ alignSelf: benim ? 'flex-end' : 'stretch' }}>
@@ -316,7 +373,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
           avatarRenk={m.user_id ? k.renk(m.user_id) : renk.anaAcik}
           foto={m.user_id ? k.foto(m.user_id) : null}
           ust={ustler.has(item.anahtar)}
-          metin={m.metin}
+          metin={fotoMu ? '' : m.metin}
           silindi={silindi}
           saat={saatMetni(m.created_at, seyahat.tz)}
           okundu={benim && !silindi && okunduMu(m, okumalar.data ?? [], uyeIdleri, benId)}
@@ -325,6 +382,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
           // #737 KK10: "Nasıl gidelim?" kartı (kanvasta ayrı kart görünümü yok — tasarım bekliyor; balon biçiminde) dokununca yol ekranı.
           onPress={m.tur === 'yol' && !silindi ? () => router.push({ pathname: '/seyahat/[id]/yol', params: { id: seyahat.id } }) : undefined}
           ipucu={m.tur === 'yol' && !silindi ? t('yol.sohbetKartiIpucu') : undefined}
+          alt={m.id === ipucuMesajId ? <UzunBasIpucu onTamam={ipucuKapat} /> : undefined}
         />
       </View>
     );
@@ -359,35 +417,64 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
       },
     );
   };
-  const fotoGonder = async () => {
-    setFotoYukleniyor(true);
+  // KK1: galeriden seçim yalnız önizlemeyi açar; hiçbir şey yüklenmez.
+  const fotoSec = async () => {
     try {
-      const yol = await sohbetFotoSecVeYukle(seyahat.id);
-      if (yol) {
-        const not = metin.trim();
-        setMetin('');
-        gonder.mutate(
-          { tur: 'foto', foto_yolu: yol, metin: not.slice(0, 2000) },
-          {
-            onError: () => {
-              void sohbetFotoSil(yol);
-              setMetin((m) => m || not);
-              bildir(t('sohbet.gonderilemedi'));
-            },
-          },
-        );
-      }
+      const foto = await sohbetFotoSec();
+      if (foto) setSecilenFoto(foto);
     } catch {
       bildir(t('sohbet.fotoYuklenemedi'));
-    } finally {
-      setFotoYukleniyor(false);
     }
+  };
+  // KK1: yükleme ancak Gönder'e basılınca başlar; önizleme yükleme bitene kadar açık kalır (düşerse fotoğraf ve not kaybolmaz).
+  // Not ana kutudan geldiyse kutu boşalır; mesaj yazılamazsa geri gelir. Çift dokunuş ikinci yüklemeyi başlatmaz.
+  const fotoGonderiliyor = useRef(false);
+  const fotoGonder = async (foto: SecilenFoto, not: string) => {
+    if (fotoGonderiliyor.current || cevrimdisi) return;
+    fotoGonderiliyor.current = true;
+    setFotoYukleniyor(true);
+    try {
+      let yol: string;
+      try {
+        yol = await sohbetFotoYukle(seyahat.id, foto);
+      } catch {
+        if (canli.current) bildir(t('sohbet.fotoYuklenemedi'));
+        return;
+      }
+      if (canli.current) {
+        setSecilenFoto(null);
+        setMetin('');
+      }
+      try {
+        // mutateAsync: ekrandan çıkılsa da sonuç gelir; yazılamayan mesajın dosyası kovada kalmaz.
+        const mesajId = await gonder.mutateAsync({ tur: 'foto', foto_yolu: yol, metin: not.slice(0, 2000) });
+        // KK3: gerçek mesaj kimliğiyle "Geri al".
+        if (mesajId) void geriAlGoster(mesajId, yol);
+      } catch {
+        void sohbetFotoSil(yol);
+        if (canli.current) {
+          setMetin((m) => m || not);
+          bildir(t('sohbet.gonderilemedi'));
+        }
+      }
+    } finally {
+      fotoGonderiliyor.current = false;
+      if (canli.current) setFotoYukleniyor(false);
+    }
+  };
+  // KK3: Geri al, uzun basma menüsündeki silmeyle aynı yol (mesaj silinir, dosya kovadan gider).
+  const fotoyuGeriAl = () => {
+    const g = geriAlinacak;
+    if (!g) return;
+    if (geriAlZamani.current) clearTimeout(geriAlZamani.current);
+    setGeriAlinacak(null);
+    sil.mutate({ id: g.id, fotoYolu: g.fotoYolu }, { onError: () => bildir(t('sohbet.gonderilemedi')) });
   };
 
   const ekler: { ad: string; ikon: IkonAdi; onPress: () => void }[] = [
     { ad: t('sohbet.ek.mekan'), ikon: 'pin', onPress: () => setAcik('mekan') },
     { ad: t('sohbet.ek.oylama'), ikon: 'grafik', onPress: () => setAcik('oylama') },
-    { ad: t('sohbet.ek.foto'), ikon: 'galeri', onPress: () => void fotoGonder() },
+    { ad: t('sohbet.ek.foto'), ikon: 'galeri', onPress: () => void fotoSec() },
     { ad: t('sohbet.ek.harcama'), ikon: 'cuzdan', onPress: () => setAcik('harcama') },
   ];
 
@@ -430,7 +517,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         }
       />
 
-      <View style={[s.alt, { paddingBottom: 10 }]}>
+      <View style={[s.alt, { paddingBottom: 10 }]} onLayout={(e) => setAltYukseklik(e.nativeEvent.layout.height)}>
         <View style={s.ekler}>
           {ekler.map((e) => (
             <Pressable
@@ -476,8 +563,34 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         </View>
       </View>
 
-      {bildirim ? (
-        <View style={s.bildirim} pointerEvents="none">
+      {geriAlinacak ? (
+        <View style={[s.geriAlBildirim, { bottom: altYukseklik + 12 }]} accessibilityLiveRegion="polite">
+          <Text style={s.geriAlMetin} accessibilityRole="text">
+            {t('sohbet.foto.gonderildi')}
+          </Text>
+          <Pressable accessibilityRole="button" onPress={fotoyuGeriAl} hitSlop={GERI_AL_PAYI} style={({ pressed }) => [s.geriAlDugme, pressed && { opacity: 0.8 }]}>
+            <Text style={s.geriAlDugmeMetin}>{t('sohbet.foto.geriAl')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {secilenFoto ? (
+        <FotoOnizleme
+          foto={secilenFoto}
+          seyahatAdi={seyahatAdi(seyahat)}
+          ilkNot={metin.trim()}
+          gonderiliyor={fotoYukleniyor}
+          cevrimdisi={cevrimdisi}
+          bildirim={bildirim}
+          onVazgec={() => {
+            if (!fotoGonderiliyor.current) setSecilenFoto(null);
+          }}
+          onGonder={(not) => void fotoGonder(secilenFoto, not)}
+        />
+      ) : null}
+
+      {bildirim && !secilenFoto ? (
+        <View style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + 72 }]} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
         </View>
       ) : null}
@@ -524,11 +637,32 @@ function grupCumlesi(g: DegisiklikGrubu, kaynak: Parameters<typeof grupMetni>[1]
   return grupMetni(g, kaynak);
 }
 
-function FotoMesaji({ yol }: { yol: string }) {
+/** #227 KK2 (kanvas 26b-B): fotoğraf ve notu tek balonda — 220 px, 4 px iç boşluk, fotoğraf 160 px köşe 13, not altta. */
+function FotoMesaji({ yol, not, benim }: { yol: string; not: string; benim: boolean }) {
   const adres = useSohbetFotoAdresi(yol);
+  const notVar = not.trim().length > 0;
   return (
-    <View style={s.foto}>
-      {adres.data ? <Foto source={{ uri: adres.data }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessibilityLabel={t('sohbet.ek.foto')} /> : <ActivityIndicator color={renk.ana} />}
+    <View style={[s.fotoBalon, benim ? s.fotoBalonBenim : s.fotoBalonDiger]}>
+      <View style={s.foto}>
+        {adres.data ? (
+          <Foto source={{ uri: adres.data }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessibilityLabel={t('sohbet.foto.gonderilen')} />
+        ) : (
+          <ActivityIndicator color={benim ? renk.zemin : renk.ana} />
+        )}
+      </View>
+      {notVar ? <Text style={[s.fotoNot, benim && { color: renk.zemin }]}>{not}</Text> : null}
+    </View>
+  );
+}
+
+/** #227 KK4 (kanvas 26b-B): kişinin kendi mesajının altında bir kez; Tamam'a basılınca cihazda işaretlenir. */
+function UzunBasIpucu({ onTamam }: { onTamam: () => void }) {
+  return (
+    <View style={s.ipucu}>
+      <Text style={s.ipucuMetin}>{t('sohbet.foto.silmeIpucu')}</Text>
+      <Pressable accessibilityRole="button" onPress={onTamam} hitSlop={TAMAM_PAYI} style={({ pressed }) => [s.ipucuTamam, pressed && { opacity: 0.8 }]}>
+        <Text style={s.ipucuTamamMetin}>{t('sohbet.foto.tamam')}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -540,6 +674,11 @@ function FotoMesaji({ yol }: { yol: string }) {
 const EK_PAYI = { top: 7, bottom: 7, left: 3, right: 3 };
 const YUZ_PAYI = { top: 6, bottom: 6 };
 const KONUM_PAYI = 4;
+/** #227 KK4 ipucu zemini (kanvas 26b-B, açık Mandalina-krem). */
+const IPUCU_ZEMIN = '#fff6e6';
+/** #227: Geri al 36 + 4'er, Tamam 32 + 6'şar → 44 pt. */
+const GERI_AL_PAYI = { top: 4, bottom: 4 };
+const TAMAM_PAYI = { top: 6, bottom: 6, left: 4, right: 4 };
 
 const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: renk.haritaZemin },
@@ -561,7 +700,19 @@ const s = StyleSheet.create({
   girisSatiri: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   giris: { flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, borderRadius: 14, backgroundColor: renk.haritaZemin, fontFamily: yazi.normal, fontSize: 14, color: renk.metin },
   gonder: { width: 44, height: 44, borderRadius: 14, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' },
-  foto: { width: 220, height: 160, borderRadius: 14, overflow: 'hidden', backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },
+  fotoBalon: { width: 220, padding: 4 },
+  fotoBalonBenim: { backgroundColor: renk.ana, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomLeftRadius: 16, borderBottomRightRadius: 4 },
+  fotoBalonDiger: { backgroundColor: renk.zemin, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomRightRadius: 16, borderBottomLeftRadius: 4 },
+  foto: { height: 160, borderRadius: 13, overflow: 'hidden', backgroundColor: renk.anaAcik, alignItems: 'center', justifyContent: 'center' },
+  fotoNot: { paddingTop: 6, paddingHorizontal: 8, paddingBottom: 4, fontFamily: yazi.normal, fontSize: 14, lineHeight: 19, color: renk.metin },
+  geriAlBildirim: { position: 'absolute', left: 16, right: 16, height: 48, paddingLeft: 14, paddingRight: 8, borderRadius: 14, backgroundColor: renk.metin, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  geriAlMetin: { fontFamily: yazi.normal, fontSize: 14, color: renk.zemin },
+  geriAlDugme: { height: 36, paddingHorizontal: 12, borderRadius: 10, justifyContent: 'center' },
+  geriAlDugmeMetin: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.vurgu },
+  ipucu: { maxWidth: 260, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: IPUCU_ZEMIN, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  ipucuMetin: { flexShrink: 1, fontFamily: yazi.normal, fontSize: 13, lineHeight: 18, color: renk.metin },
+  ipucuTamam: { height: 32, paddingHorizontal: 10, borderRadius: 10, backgroundColor: renk.zemin, justifyContent: 'center' },
+  ipucuTamamMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },
   bildirim: { position: 'absolute', left: 20, right: 20, bottom: 120, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 14, backgroundColor: renk.metin },
   bildirimMetin: { fontFamily: yazi.yari, fontSize: 14, color: renk.zemin, textAlign: 'center' },
 });

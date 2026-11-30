@@ -32,9 +32,11 @@ type BalonProps = {
   /** #737 KK10: "Nasıl gidelim?" kartı dokununca yol ekranını açar. */
   onPress?: () => void;
   ipucu?: string;
+  /** #227 KK4: saatin altında (kendi mesajımda bir kez "basılı tut" ipucu). */
+  alt?: ReactNode;
 };
 
-export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, saat, okundu, ek, onUzunBas, onPress, ipucu }: BalonProps) {
+export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, saat, okundu, ek, onUzunBas, onPress, ipucu, alt }: BalonProps) {
   const metinVar = silindi || metin.trim().length > 0;
   const govde = (
     <View style={[s.sutun, { alignItems: benim ? 'flex-end' : 'flex-start' }]}>
@@ -48,6 +50,7 @@ export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, 
       ) : null}
       {!silindi ? ek : null}
       <Text style={s.saat}>{okundu ? `${saat} · ${t('sohbet.okundu')}` : saat}</Text>
+      {alt}
     </View>
   );
   return (
