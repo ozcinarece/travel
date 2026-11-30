@@ -81,6 +81,7 @@ export function BolumListesi({ bolumler, seciliId, mekanSayisi, onSec, onEkle, o
             aria-pressed={secili}
             aria-label={b.baslik}
             aria-describedby={b.bolum ? `bolum-sekme-${b.id}` : undefined}
+            title={b.bolum ? ty('rehberEditor.sekmeAdi', { ad: t(`rehber.bolum.${b.bolum}`) }) : undefined}
             onClick={() => onSec(b.id)}
             onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onSec(b.id)}
             onDragOver={(e) => suruklenen && e.preventDefault()}
@@ -117,8 +118,13 @@ export function BolumListesi({ bolumler, seciliId, mekanSayisi, onSec, onEkle, o
               ) : (
                 <span style={{ ...c.ad, ...(secili ? { color: yRenk.ana } : null), opacity: b.gizli ? 0.55 : 1 }}>{b.baslik}</span>
               )}
-              {/* #421 KK1–KK2: türlü bölümün uygulamadaki sekme adı tr.json'dan gelir (ad değil); serbest bölümde not yok. */}
-              {b.bolum ? <Aciklama nativeID={`bolum-sekme-${b.id}`}>{ty('rehberEditor.sekmeAdi', { ad: t(`rehber.bolum.${b.bolum}`) })}</Aciklama> : null}
+              {/* #421 KK1–KK2: türlü bölümün uygulamadaki sekme adı tr.json'dan gelir (ad değil); serbest bölümde not yok. 250 px
+                  sütunda kısa not ("Sekmede: …"), tam cümle satırın title ipucunda; gizli bölümde ad gibi soluk. */}
+              {b.bolum ? (
+                <div style={{ opacity: b.gizli ? 0.55 : 1 }}>
+                  <Aciklama nativeID={`bolum-sekme-${b.id}`}>{ty('rehberEditor.sekmeNotu', { ad: t(`rehber.bolum.${b.bolum}`) })}</Aciklama>
+                </div>
+              ) : null}
             </div>
             {b.gizli ? <span style={c.gizli}>{ty('rehberEditor.gizliRozet')}</span> : kart ? <span style={c.sayi}>{ty('rehberEditor.mekanSayi', { n: kart })}</span> : null}
             {secili ? (
