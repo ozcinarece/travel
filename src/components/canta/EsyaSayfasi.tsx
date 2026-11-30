@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { AltPencere } from '@/components/ui/AltPencere';
-import { AD_EN_COK, ETIKETLER, KATEGORI_AD_EN_COK, KATEGORILER, etiketAdi, type Esya, type KategoriSecimi, type OzelKategori } from '@/features/canta/canta';
+import { AD_EN_COK, ETIKETLER, hapSirasi, KATEGORI_AD_EN_COK, KATEGORILER, etiketAdi, type Esya, type KategoriSecimi, type OzelKategori } from '@/features/canta/canta';
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
@@ -37,6 +37,8 @@ export function EsyaSayfasi({ acik, onKapat, esya, ozelKategoriler, mod, mesgul,
   const [yeniAcik, setYeniAcik] = useState(false);
   const [yeniAd, setYeniAd] = useState('');
   const [kategoriHatasi, setKategoriHatasi] = useState(false);
+  // Gezi hapları: açılıştaki seçililer önde (kanvas: Deniz tatili, Kamp ✓, sonra Şehir …); dokunuşta yer değiştirmez.
+  const [etiketSirasi] = useState(() => hapSirasi(esya?.etiketler ?? []));
   const etiketSor = mod === 'liste' || listemeKaydet;
   const hazir = ad.trim().length > 0 && !!secim;
 
@@ -127,7 +129,7 @@ export function EsyaSayfasi({ acik, onKapat, esya, ozelKategoriler, mod, mesgul,
           <Text style={[s.bolum, s.bolumNotlu]}>{t('canta.esya.hangiGeziler')}</Text>
           <Text style={s.not}>{t('canta.esya.hangiGezilerNot')}</Text>
           <View style={s.haplar}>
-            {ETIKETLER.map((e) => (
+            {etiketSirasi.map((e) => (
               <Hap key={e} rol="checkbox" tikli metin={etiketAdi(e)} secili={etiketler.includes(e)} onPress={() => etiketDegistir(e)} />
             ))}
           </View>

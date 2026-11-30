@@ -12,7 +12,12 @@ import CantaEkrani from '../../../app/seyahat/[id]/canta';
 import { EsyaListem } from '../EsyaListem';
 
 type Satir = Record<string, unknown>;
-const mockDb: { tablolar: Record<string, Satir[]>; rpc: { ad: string; args: unknown }[]; yazilan: { tablo: string; tur: string; veri: unknown }[] } = { tablolar: {}, rpc: [], yazilan: [] };
+const mockDb: { tablolar: Record<string, Satir[]>; rpc: { ad: string; args: unknown }[]; yazilan: { tablo: string; tur: string; veri: unknown }[]; eklemeHatasi: Record<string, number> } = {
+  tablolar: {},
+  rpc: [],
+  yazilan: [],
+  eklemeHatasi: {},
+};
 
 jest.mock('@/lib/supabase', () => {
   let sira = 0;
@@ -26,6 +31,12 @@ jest.mock('@/lib/supabase', () => {
         get(_h, ad) {
           if (ad === 'then') {
             let satirlar = mockDb.tablolar[tablo] ?? [];
+            // Sınamada istenen sayıda ekleme başarısız olur (ağ hatası gibi).
+            if (yazim?.tur === 'insert' && (mockDb.eklemeHatasi[tablo] ?? 0) > 0) {
+              mockDb.eklemeHatasi[tablo] -= 1;
+              const hata = { data: null, error: { message: 'ağ' } };
+              return (coz: (v: unknown) => unknown, red: (e: unknown) => unknown) => Promise.resolve(hata).then(coz, red);
+            }
             if (yazim?.tur === 'insert') {
               const yeni = (Array.isArray(yazim.veri) ? yazim.veri : [yazim.veri]).map((v) => ({ id: yeniId(), created_at: new Date(Date.now() + sira).toISOString(), cantada: false, ...(v as Satir) }));
               mockDb.tablolar[tablo] = [...satirlar, ...yeni];
@@ -98,6 +109,7 @@ beforeEach(() => {
   mockDb.tablolar = {};
   mockDb.rpc = [];
   mockDb.yazilan = [];
+  mockDb.eklemeHatasi = {};
 });
 
 describe('#800 KK2–KK3 Eşya listem', () => {
@@ -160,6 +172,32 @@ describe('#800 KK5–KK6 Çanta', () => {
     expect(mockDb.yazilan.find((y) => y.tablo === 'trips' && y.tur === 'update')?.veri).toEqual({ canta_turleri: ['kamp', 'kaplica'] });
     expect(screen.getAllByText('0/2 çantada').length).toBeGreaterThan(0);
     expect(screen.getByRole('checkbox', { name: 'Powerbank' })).toBeTruthy();
+  });
+
+  it('"Eşya listeme de kaydet": madde eklenemeyip yeniden denenince eşya listeye ikinci kez yazılmaz', async () => {
+    mockDb.tablolar.trips = [SEYAHAT];
+    mockDb.tablolar.esyalar = [{ id: 'e1', ad: 'Powerbank', kategori: 'elektronik', kategori_id: null, etiketler: [], created_at: '2026-11-30T10:00:00Z' }];
+    mockDb.tablolar.canta_maddeleri = [
+      { id: 'm1', trip_id: 't1', kapsam: 'kisisel', sahip_id: 'ben', ad: 'Powerbank', kategori: 'elektronik', kategori_id: null, cantada: false, getiren_id: null, esya_id: 'e1', created_at: '2026-11-30T10:00:00Z' },
+    ];
+    mockDb.eklemeHatasi.canta_maddeleri = 1;
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getAllByText('0/1 çantada').length).toBeGreaterThan(0));
+    fireEvent.press(screen.getByLabelText('Eşya ekle'));
+    fireEvent.changeText(screen.getByLabelText('Eşyanın adı'), 'Hoparlör');
+    fireEvent.press(screen.getByRole('radio', { name: 'Elektronik' }));
+    fireEvent(screen.getByLabelText('Eşya listeme de kaydet'), 'valueChange', true);
+    fireEvent.press(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(screen.getByText('Kaydedilemedi. Tekrar dener misin?')).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(mockDb.yazilan.filter((y) => y.tablo === 'canta_maddeleri').length).toBe(2));
+    await waitFor(() => expect(screen.queryByLabelText('Eşyanın adı')).toBeNull());
+    const esyaEklemeleri = mockDb.yazilan.filter((y) => y.tablo === 'esyalar' && y.tur === 'insert');
+    expect(esyaEklemeleri).toHaveLength(1);
+    const yeniEsya = mockDb.tablolar.esyalar.find((e) => e.ad === 'Hoparlör')!;
+    const maddeEklemeleri = mockDb.yazilan.filter((y) => y.tablo === 'canta_maddeleri' && y.tur === 'insert');
+    expect(maddeEklemeleri).toHaveLength(2);
+    expect(maddeEklemeleri[1].veri).toEqual([{ trip_id: 't1', kapsam: 'kisisel', sahip_id: 'ben', ad: 'Hoparlör', kategori: 'elektronik', kategori_id: null, esya_id: yeniEsya.id }]);
   });
 
   it('çantam doluysa doğrudan Benim çantam; başlık menüsünden "Listelerimden doldur"', async () => {

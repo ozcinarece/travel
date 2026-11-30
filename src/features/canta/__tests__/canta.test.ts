@@ -6,7 +6,9 @@ import tr from '@/i18n/tr.json';
 
 import {
   BASLANGIC,
+  adaGoreTekil,
   baslangicListesi,
+  hapSirasi,
   cantaAltSatiri,
   ETIKETLER,
   ilerleme,
@@ -66,9 +68,9 @@ describe('#800 KK2 başlangıç listesi', () => {
     expect(liste.find((e) => e.ad === 'Powerbank')?.etiketler).toEqual([]);
   });
 
-  it('kategori ve etiket adları not nCanta20 ile aynı; veritabanı anahtarlarıyla eşleşir', () => {
+  it('kategori ve etiket adları not nCanta20 ile aynı; kategori sırası kanvas EsyaEkle sırası', () => {
     expect(KATEGORILER.map((k) => tr.canta.kategoriler[k])).toEqual([
-      'Kişisel bakım', 'Kıyafet', 'Belgeler', 'Elektronik', 'Sağlık', 'Bebek', 'Çocuk', 'Plaj', 'Kamp ekipmanı', 'Yiyecek ve içecek',
+      'Kişisel bakım', 'Kıyafet', 'Elektronik', 'Kamp ekipmanı', 'Sağlık', 'Plaj', 'Bebek', 'Çocuk', 'Belgeler', 'Yiyecek ve içecek',
     ]);
     expect(ETIKETLER.map((e) => tr.canta.etiketler[e])).toEqual([
       'Şehir', 'Deniz tatili', 'Kamp', 'Kaplıca', 'Kış ve kayak', 'Doğa yürüyüşü', 'Yurt dışı', 'Araba yolculuğu',
@@ -99,6 +101,28 @@ describe('#800 KK3 süzgeçler ve gruplar', () => {
     expect(suzgecler([])).toEqual(['tumu', 'herGezi']);
   });
 
+  it('kullanılan etiketler çoktan aza (kanvas: Kamp, Deniz tatili, …); eşitlikte sabit sıra', () => {
+    const ornek = [
+      esya('Mayo', 'kiyafet', ['deniz']),
+      esya('Şnorkel', 'plaj', ['deniz']),
+      esya('Çadır', 'kamp_ekipmani', ['kamp']),
+      esya('Tulum', 'kamp_ekipmani', ['kamp']),
+      esya('Mat', 'kamp_ekipmani', ['kamp']),
+      esya('Harita', 'belgeler', ['sehir']),
+    ];
+    expect(suzgecler(ornek)).toEqual(['tumu', 'herGezi', 'kamp', 'deniz', 'sehir']);
+    // Başlangıç listesinde: Kamp 7, Deniz tatili 5, Doğa yürüyüşü 3, Araba yolculuğu 3 (eşit: sabit sıra), Kaplıca 2, Kış ve kayak 1, Yurt dışı 1.
+    const baslangic = baslangicListesi().map((e) => esya(e.ad, e.kategori, e.etiketler));
+    expect(suzgecler(baslangic)).toEqual(['tumu', 'herGezi', 'kamp', 'deniz', 'doga', 'araba', 'kaplica', 'kis', 'yurtdisi']);
+  });
+
+  it('hap sırası: seçililer önde; diğerleri sabit sırada ya da listede kullanım sıklığına göre', () => {
+    // Kanvas EsyaEkle: Deniz tatili, Kamp ✓, sonra Şehir, Kaplıca, Kış ve kayak, Doğa yürüyüşü, Yurt dışı, Araba yolculuğu.
+    expect(hapSirasi(['kamp', 'deniz'])).toEqual(['deniz', 'kamp', 'sehir', 'kaplica', 'kis', 'doga', 'yurtdisi', 'araba']);
+    // Kanvas Aktar: Kamp, Araba yolculuğu ✓, Doğa yürüyüşü, Şehir (Doğa listede geçiyor, Şehir geçmiyor).
+    expect(hapSirasi(['araba', 'kamp'], [esya('Kafa lambası', 'kamp_ekipmani', ['kamp', 'doga'])]).slice(0, 4)).toEqual(['kamp', 'araba', 'doga', 'sehir']);
+  });
+
   it('süzgeç: Her gezi etiketsizler, etiket o etiketi taşıyanlar', () => {
     expect(suz(liste, 'herGezi').map((e) => e.ad)).toEqual(['Telefon şarj aleti', 'Diş fırçası ve macun', 'Tripod']);
     expect(suz(liste, 'araba').map((e) => e.ad)).toEqual(['Araç içi telefon tutucu', 'Termos']);
@@ -125,6 +149,12 @@ describe('#800 KK5 gezinin türüne uyan eşyalar', () => {
     expect(uyan.map((e) => e.ad)).toEqual(['Telefon şarj aleti', 'Powerbank', 'Araç içi telefon tutucu', 'Termos']);
     expect(uyan.find((e) => e.ad === 'Termos')?.eslesen).toEqual(['kamp', 'araba']);
     expect(uyan.find((e) => e.ad === 'Powerbank')?.eslesen).toEqual([]);
+  });
+
+  it('aynı adlı iki eşya birlikte gelmez (Türkçe küçük harf, boşluk); adaGoreTekil ilkini tutar', () => {
+    const iki = [esya('Şarj aleti', 'elektronik'), esya(' ŞARJ  ALETİ', 'elektronik', ['kamp']), esya('Islak mendil', 'saglik'), esya('ıslak mendil', 'saglik')];
+    expect(uyanEsyalar(iki, ['kamp'], []).map((e) => e.ad)).toEqual(['Şarj aleti', 'Islak mendil']);
+    expect(adaGoreTekil(iki).map((e) => e.ad)).toEqual(['Şarj aleti', 'Islak mendil']);
   });
 
   it('tür seçilmemişse yalnız her gezi eşyaları', () => {

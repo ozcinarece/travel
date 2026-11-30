@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ETIKETLER, etiketAdi, kategoriGruplari, uyanEsyalar, type CantaMaddesi, type Esya, type OzelKategori, type UyanEsya } from '@/features/canta/canta';
+import { ETIKETLER, etiketAdi, hapSirasi, kategoriGruplari, uyanEsyalar, type CantaMaddesi, type Etiket, type Esya, type OzelKategori, type UyanEsya } from '@/features/canta/canta';
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
@@ -16,6 +16,9 @@ type Props = {
   geziAdi: string;
   /** Eşya listesi (yüklenmediyse null: gösterge). */
   esyalar: Esya[] | null;
+  /** Eşya listesi okunamadı: "Eşya listen açılamadı." ve "Tekrar dene" (`onTekrar`). */
+  esyaHatasi?: boolean;
+  onTekrar?: () => void;
   ozelKategoriler: OzelKategori[];
   maddeler: CantaMaddesi[];
   /** Gezinin kayıtlı türü (açılıştaki değer; sayfa kendi seçimini tutar). */
@@ -27,13 +30,16 @@ type Props = {
   onBosBasla: (turler: string[]) => void;
 };
 
-export function ListedenDoldur({ geziAdi, esyalar, ozelKategoriler, maddeler, turler, mesgul, hata, onGeri, onEkle, onBosBasla }: Props) {
+export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKategoriler, maddeler, turler, mesgul, hata, onGeri, onEkle, onBosBasla }: Props) {
   const kenar = useSafeAreaInsets();
   const [secilenTurler, setSecilenTurler] = useState<string[]>(turler);
   // İşareti kaldırılan eşyalar (varsayılan: uyanların hepsi işaretli).
   const [kaldirilan, setKaldirilan] = useState<Set<string>>(() => new Set());
-  // Hap sırası açılışta sabitlenir: kayıtlı türler önde (kanvas: Kamp, Araba yolculuğu, Doğa yürüyüşü, Şehir), sonra diğerleri.
-  const [hapSirasi] = useState<string[]>(() => [...ETIKETLER.filter((e) => turler.includes(e)), ...ETIKETLER.filter((e) => !turler.includes(e))]);
+  // Hap sırası liste gelince bir kez kurulur (dokunuşta zıplamaz): kayıtlı türler önde, sonra eşya listesinde en çok geçenler
+  // (kanvas: Kamp, Araba yolculuğu ✓, Doğa yürüyüşü, Şehir).
+  const [sira, setSira] = useState<Etiket[] | null>(() => (esyalar ? hapSirasi(turler, esyalar) : null));
+  if (sira === null && esyalar) setSira(hapSirasi(turler, esyalar));
+  const haplar = sira ?? hapSirasi(turler);
 
   const uyanlar = useMemo(() => uyanEsyalar(esyalar ?? [], secilenTurler, maddeler), [esyalar, secilenTurler, maddeler]);
   const gruplar = kategoriGruplari(uyanlar, ozelKategoriler);
@@ -63,12 +69,19 @@ export function ListedenDoldur({ geziAdi, esyalar, ozelKategoriler, maddeler, tu
         </View>
         <Text style={s.soru}>{t('canta.doldur.geziTuru')}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.haplar}>
-          {hapSirasi.map((e) => (
+          {haplar.map((e) => (
             <Hap key={e} rol="checkbox" tikli metin={etiketAdi(e)} secili={secilenTurler.includes(e)} onPress={() => turDegistir(e)} />
           ))}
         </ScrollView>
 
-        {esyalar === null ? (
+        {esyalar === null && esyaHatasi ? (
+          <View style={s.hataKutu}>
+            <Text style={cantaStil.ikincil}>{t('canta.listem.yuklenemedi')}</Text>
+            <Pressable accessibilityRole="button" onPress={onTekrar} hitSlop={10}>
+              <Text style={cantaStil.baglanti}>{t('canta.listem.tekrarDene')}</Text>
+            </Pressable>
+          </View>
+        ) : esyalar === null ? (
           <ActivityIndicator color={cantaV20.ikincil} style={{ paddingTop: 24 }} />
         ) : (
           gruplar.map((g) => (
@@ -123,6 +136,7 @@ const s = StyleSheet.create({
   satirMetin: { flex: 1 },
   ad: { fontFamily: yazi.normal, fontSize: 16, color: renk.metin },
   alt: { fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
+  hataKutu: { paddingTop: 16, paddingHorizontal: 16, gap: 8 },
   hata: { paddingTop: 12, paddingHorizontal: 16, fontFamily: yazi.yari, fontSize: 13, color: renk.uyari },
   altIc: { alignItems: 'center', gap: 10 },
   dugme: { alignSelf: 'stretch' },

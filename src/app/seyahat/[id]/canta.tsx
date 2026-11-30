@@ -8,7 +8,7 @@ import { EsyaSayfasi, type EsyaKaydi } from '@/components/canta/EsyaSayfasi';
 import { ListedenDoldur } from '@/components/canta/ListedenDoldur';
 import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
-import type { CantaMaddesi, Esya, OzelKategori, UyanEsya } from '@/features/canta/canta';
+import { adaGoreTekil, type CantaMaddesi, type OzelKategori, type UyanEsya } from '@/features/canta/canta';
 import {
   useCantam,
   useCantaTuru,
@@ -56,6 +56,8 @@ function Canta({ seyahat, maddeler, turler, ozelKategoriler }: { seyahat: Seyaha
   const [sayfa, setSayfa] = useState(0);
   const [hata, setHata] = useState<string | null>(null);
   const gonderiliyor = useRef(false);
+  // "Eşya listeme de kaydet": listeye yazılan eşya (madde eklenemezse yeniden denemede listeye ikinci kez yazılmasın).
+  const kaydedilenEsya = useRef<string | null>(null);
   const geziAdi = seyahatAdi(seyahat);
 
   const geri = () => (router.canGoBack() ? router.back() : router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: seyahat.id } }));
@@ -69,7 +71,7 @@ function Canta({ seyahat, maddeler, turler, ozelKategoriler }: { seyahat: Seyaha
     setHata(null);
     turuYaz(yeniTurler);
     ekle.mutate(
-      secilen.map((e: Esya) => ({ ad: e.ad, esya_id: e.id, ...(e.kategori ? { kategori: e.kategori, kategori_id: null } : { kategori: null, kategori_id: e.kategori_id! }) })),
+      adaGoreTekil(secilen).map((e) => ({ ad: e.ad, esya_id: e.id, ...(e.kategori ? { kategori: e.kategori, kategori_id: null } : { kategori: null, kategori_id: e.kategori_id! }) })),
       {
         onSuccess: () => setKip('benim'),
         onError: () => setHata(t('canta.doldur.eklenemedi')),
@@ -91,8 +93,11 @@ function Canta({ seyahat, maddeler, turler, ozelKategoriler }: { seyahat: Seyaha
     const kategori = k.kategori ? { kategori: k.kategori, kategori_id: null } : { kategori: null, kategori_id: k.kategori_id! };
     try {
       // "Eşya listeme de kaydet": önce profildeki listeye, sonra (kaynağıyla) çantaya.
-      const esya = k.listemeKaydet ? await esyaKaydet.mutateAsync({ id: null, ad: k.ad, etiketler: k.etiketler, ...kategori }) : null;
-      await ekle.mutateAsync([{ ad: k.ad, esya_id: esya?.id ?? null, ...kategori }]);
+      if (k.listemeKaydet && !kaydedilenEsya.current) {
+        kaydedilenEsya.current = (await esyaKaydet.mutateAsync({ id: null, ad: k.ad, etiketler: k.etiketler, ...kategori })).id;
+      }
+      await ekle.mutateAsync([{ ad: k.ad, esya_id: k.listemeKaydet ? kaydedilenEsya.current : null, ...kategori }]);
+      kaydedilenEsya.current = null;
       setSayfa(0);
     } catch {
       setHata(t('canta.esya.kaydedilemedi'));
@@ -107,6 +112,8 @@ function Canta({ seyahat, maddeler, turler, ozelKategoriler }: { seyahat: Seyaha
         <ListedenDoldur
           geziAdi={geziAdi}
           esyalar={esyalar.data ?? null}
+          esyaHatasi={esyalar.isError}
+          onTekrar={() => void esyalar.refetch()}
           ozelKategoriler={ozelKategoriler}
           maddeler={maddeler}
           turler={turler}
@@ -129,6 +136,7 @@ function Canta({ seyahat, maddeler, turler, ozelKategoriler }: { seyahat: Seyaha
           onCikar={(m) => cikar.mutate(m.id, { onError: () => setHata(t('canta.benim.degistirilemedi')) })}
           onEsyaEkle={() => {
             setHata(null);
+            kaydedilenEsya.current = null;
             setSayfa(1);
           }}
         />

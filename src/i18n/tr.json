@@ -2038,7 +2038,6 @@
       "sayi": "{n} eşya",
       "tumu": "Tümü",
       "sil": "Sil",
-      "duzenle": "Düzenle · {ad}",
       "yuklenemedi": "Eşya listen açılamadı.",
       "tekrarDene": "Tekrar dene",
       "silinemedi": "Silinemedi. Tekrar dener misin?"
@@ -2075,7 +2074,6 @@
       "cikar": "Bu geziden çıkar",
       "menu": "Çanta menüsü",
       "listedenDoldur": "Listelerimden doldur",
-      "yuklenemedi": "Çantan açılamadı.",
       "degistirilemedi": "Kaydedilemedi. Tekrar dener misin?"
     }
   }

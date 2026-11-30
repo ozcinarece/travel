@@ -6931,7 +6931,17 @@ update public.trips set canta_turleri = '{kamp,araba}' where id = :'canta_trip';
 select pg_temp.as_user(:C1);
 do $$ begin
   assert (select canta_turleri from public.trips where id = current_setting('test.canta_trip')::uuid) = array['kamp', 'araba'], '#800 KK5: üye türü yazar, sahip okur';
+  -- Tür seçimi grup geçmişine ve sohbete "seyahati değiştirdi" diye düşmez.
+  assert not exists (select 1 from public.changes where entity = 'trips' and field = 'canta_turleri'),
+    '#800: canta_turleri changes''e yazılmaz';
 end $$;
+-- Aynı güncellemede başka alan değişirse yalnız o alan yazılır.
+update public.trips set canta_turleri = '{kamp}', name = 'Kazdağları hafta sonu' where id = :'canta_trip';
+do $$ begin
+  assert exists (select 1 from public.changes where entity = 'trips' and field = 'name' and trip_id = current_setting('test.canta_trip')::uuid), '#800: ad değişikliği yine yazılır';
+  assert not exists (select 1 from public.changes where entity = 'trips' and field = 'canta_turleri'), '#800: canta_turleri yine yazılmaz';
+end $$;
+update public.trips set canta_turleri = '{kamp,araba}' where id = :'canta_trip';
 select pg_temp.hata_bekle(format($$update public.trips set canta_turleri = '{gece}' where id = %L$$, :'canta_trip'), '23514');
 select pg_temp.as_user(:C3);
 do $$ declare n integer; begin
@@ -6972,8 +6982,15 @@ insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (:'c
 -- Ortak maddede "çantada" işaretini yalnız getiren koyar (Parça 2 şeması); getiren gezinin üyesi olmalı.
 select pg_temp.hata_bekle($$update public.canta_maddeleri set cantada = true where ad = 'Çadır'$$, '42501');
 select pg_temp.hata_bekle(format($$update public.canta_maddeleri set getiren_id = %L where ad = 'Çadır'$$, :C3), '23514');
+-- Getiren değişince işaret kalkar: üstlenip aynı anda "çantada" demek işaret koymaz.
 update public.canta_maddeleri set getiren_id = auth.uid(), cantada = true where ad = 'Çadır';
+do $$ begin assert not (select cantada from public.canta_maddeleri where ad = 'Çadır'), '#800: getiren değişince çantada false'; end $$;
+update public.canta_maddeleri set cantada = true where ad = 'Çadır';
+do $$ begin assert (select cantada from public.canta_maddeleri where ad = 'Çadır'), '#800: getiren çantada işaretler'; end $$;
 select pg_temp.hata_bekle(format($$update public.canta_maddeleri set trip_id = %L where ad = 'Çadır'$$, :'baska_trip'), '42501');
+-- Kapsam ve sahip güncellemeyle değişmez (kişisel ↔ ortak geçişi yeni satırla).
+select pg_temp.hata_bekle($$update public.canta_maddeleri set kapsam = 'ortak', sahip_id = null where ad = 'Kafa lambası'$$, '42501');
+select pg_temp.hata_bekle(format($$update public.canta_maddeleri set kapsam = 'kisisel', sahip_id = %L, kategori = 'kamp_ekipmani', getiren_id = null where ad = 'Çadır'$$, :C2), '42501');
 select pg_temp.as_user(:C1);
 do $$ begin
   assert (select count(*) from public.canta_maddeleri) = 3, '#800 KK1: sahip kendi 2 maddesini ve ortak maddeyi görür, üyenin kişiselini görmez';

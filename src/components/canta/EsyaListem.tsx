@@ -57,18 +57,25 @@ export function EsyaListem() {
         <Text accessibilityRole="header" style={s.baslik} numberOfLines={1}>
           {t('canta.listem.baslik')}
         </Text>
-        {esyalar.data ? <Text style={s.sayi}>{t('canta.listem.sayi', { n: liste.length })}</Text> : null}
+        {esyalar.data && ozel.data ? <Text style={s.sayi}>{t('canta.listem.sayi', { n: liste.length })}</Text> : null}
       </View>
 
-      {esyalar.isPending ? (
-        <ActivityIndicator color={cantaV20.ikincil} style={{ paddingTop: 24 }} />
-      ) : esyalar.isError ? (
+      {/* Özel kategorilerin adları gelmeden gruplar çizilmez (boş başlık olmasın); ikisinden biri okunamazsa aynı hata hali. */}
+      {esyalar.isError || ozel.isError ? (
         <View style={s.hataKutu}>
           <Text style={cantaStil.ikincil}>{t('canta.listem.yuklenemedi')}</Text>
-          <Pressable accessibilityRole="button" onPress={() => void esyalar.refetch()} hitSlop={10}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              if (esyalar.isError) void esyalar.refetch();
+              if (ozel.isError) void ozel.refetch();
+            }}
+            hitSlop={10}>
             <Text style={cantaStil.baglanti}>{t('canta.listem.tekrarDene')}</Text>
           </Pressable>
         </View>
+      ) : esyalar.isPending || ozel.isPending ? (
+        <ActivityIndicator color={cantaV20.ikincil} style={{ paddingTop: 24 }} />
       ) : (
         <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.haplarKap} contentContainerStyle={s.haplar}>
@@ -109,7 +116,7 @@ export function EsyaListem() {
       )}
 
       <AltAlan>
-        <TuruncuDugme metin={t('canta.esyaEkle')} arti onPress={() => ac(null)} pasif={!esyalar.data} />
+        <TuruncuDugme metin={t('canta.esyaEkle')} arti onPress={() => ac(null)} pasif={!esyalar.data || !ozel.data} />
       </AltAlan>
 
       {sayfa ? (

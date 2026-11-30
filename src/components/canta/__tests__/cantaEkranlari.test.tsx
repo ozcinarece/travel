@@ -112,6 +112,30 @@ describe('#800 KK5 Çantanı listenden doldur', () => {
   });
 });
 
+describe('#800 KK5 eşya listesi okunamazsa', () => {
+  it('sonsuz gösterge yerine "Eşya listen açılamadı." ve Tekrar dene', () => {
+    const onTekrar = jest.fn();
+    render(
+      <ListedenDoldur
+        geziAdi="Kazdağları hafta sonu"
+        esyalar={null}
+        esyaHatasi
+        onTekrar={onTekrar}
+        ozelKategoriler={[]}
+        maddeler={[]}
+        turler={[]}
+        mesgul={false}
+        onGeri={() => {}}
+        onEkle={() => {}}
+        onBosBasla={() => {}}
+      />,
+    );
+    expect(screen.getByText('Eşya listen açılamadı.')).toBeTruthy();
+    fireEvent.press(screen.getByText('Tekrar dene'));
+    expect(onTekrar).toHaveBeenCalled();
+  });
+});
+
 describe('#800 KK6 Benim çantam', () => {
   const maddeler = [
     madde('Telefon şarj aleti', 'elektronik', true),
@@ -196,6 +220,14 @@ describe('#800 KK4 Eşya ekle sayfası', () => {
       <EsyaSayfasi acik onKapat={() => {}} esya={esya('Mayo', 'kiyafet', ['deniz'])} ozelKategoriler={[]} mod="liste" mesgul={false} onKaydet={() => {}} onSil={onSil} onKategoriEkle={async (ad) => ({ id: 'k', ad })} />,
     );
     expect(screen.getByText('Eşyayı düzenle')).toBeTruthy();
+    // Kanvas sırası: seçili gezi hapları önde; kategoriler Kişisel bakım, Kıyafet, Elektronik, Kamp ekipmanı, Sağlık, Plaj, Bebek …
+    const gezi = screen.getAllByRole('checkbox').map((x) => x.props.accessibilityLabel);
+    expect(gezi.slice(0, 3)).toEqual(['Deniz tatili', 'Şehir', 'Kamp']);
+    expect(screen.getAllByRole('radio').slice(0, 7).map((x) => x.props.accessibilityLabel)).toEqual(['Kişisel bakım', 'Kıyafet', 'Elektronik', 'Kamp ekipmanı', 'Sağlık', 'Plaj', 'Bebek']);
+    // Dokunuşta yer değiştirmez.
+    fireEvent.press(hap('Deniz tatili'));
+    expect(screen.getAllByRole('checkbox')[0].props.accessibilityLabel).toBe('Deniz tatili');
+    fireEvent.press(hap('Deniz tatili'));
     expect(screen.getByLabelText('Eşyanın adı').props.value).toBe('Mayo');
     expect(screen.getByRole('radio', { name: 'Kıyafet' }).props.accessibilityState).toEqual({ selected: true });
     expect(hap('Deniz tatili').props.accessibilityState).toEqual({ checked: true });

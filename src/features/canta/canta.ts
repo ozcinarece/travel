@@ -2,8 +2,11 @@
 // hesapları. Kategori ve etiket anahtarları veritabanındaki `canta_kategorileri()` / `canta_etiketleri()` ile aynı; adları tr.json'da.
 import { t } from '@/i18n';
 
-/** Öntanımlı kategoriler (not `nCanta20` sırası). */
-export const KATEGORILER = ['kisisel_bakim', 'kiyafet', 'belgeler', 'elektronik', 'saglik', 'bebek', 'cocuk', 'plaj', 'kamp_ekipmani', 'yiyecek'] as const;
+/**
+ * Öntanımlı kategoriler, "Eşya ekle" hap sırası: kanvas `Canta_v20_EsyaEkle` (Kişisel bakım, Kıyafet, Elektronik, Kamp ekipmanı,
+ * Sağlık, Plaj, Bebek); kanvasta görünmeyen Çocuk, Belgeler, Yiyecek ve içecek ardından.
+ */
+export const KATEGORILER = ['kisisel_bakim', 'kiyafet', 'elektronik', 'kamp_ekipmani', 'saglik', 'plaj', 'bebek', 'cocuk', 'belgeler', 'yiyecek'] as const;
 export type KategoriAnahtari = (typeof KATEGORILER)[number];
 
 /** Gezi etiketleri ("Hangi gezilerde?", "Bu gezi ne tür?"). */
@@ -113,10 +116,30 @@ export function kategoriGruplari<T extends { kategori: string | null; kategori_i
 
 export type Suzgec = 'tumu' | 'herGezi' | Etiket;
 
-/** KK3 süzgeç hapları: Tümü, Her gezi, sonra listede kullanılan etiketler (sabit sırada). */
+/** Etiketler, listede kaç eşyada geçtiğine göre çoktan aza; eşitlikte sabit sıra (ETIKETLER). */
+export function siklikSirasi(esyalar: readonly Esya[], etiketler: readonly string[] = ETIKETLER): Etiket[] {
+  const sayi = new Map<string, number>();
+  for (const e of esyalar) for (const x of new Set(e.etiketler)) sayi.set(x, (sayi.get(x) ?? 0) + 1);
+  return ETIKETLER.filter((e) => etiketler.includes(e)).sort((a, b) => (sayi.get(b) ?? 0) - (sayi.get(a) ?? 0));
+}
+
+/**
+ * KK3 süzgeç hapları (kanvas `Canta_v20_Listem`: Tümü, Her gezi, Kamp, Deniz tatili, …): sonra listede kullanılan etiketler,
+ * en çok eşyada geçenden aza.
+ */
 export function suzgecler(esyalar: readonly Esya[]): Suzgec[] {
   const kullanilan = new Set(esyalar.flatMap((e) => e.etiketler));
-  return ['tumu', 'herGezi', ...ETIKETLER.filter((e) => kullanilan.has(e))];
+  return ['tumu', 'herGezi', ...siklikSirasi(esyalar).filter((e) => kullanilan.has(e))];
+}
+
+/**
+ * Hap sırası (açılışta bir kez kurulur, dokunuşta zıplamaz): seçililer önde sabit sırada, sonra diğerleri. "Bu gezi ne tür?"de
+ * diğerleri eşya listesinde kullanım sıklığına göre (kanvas `Canta_v20_Aktar`: Kamp, Araba yolculuğu ✓, sonra Doğa yürüyüşü,
+ * Şehir); "Hangi gezilerde?"de sabit sırada (kanvas `Canta_v20_EsyaEkle`).
+ */
+export function hapSirasi(secili: readonly string[], esyalar?: readonly Esya[]): Etiket[] {
+  const diger = ETIKETLER.filter((e) => !secili.includes(e));
+  return [...ETIKETLER.filter((e) => secili.includes(e)), ...(esyalar ? siklikSirasi(esyalar, diger) : diger)];
 }
 
 export function suz(esyalar: readonly Esya[], suzgec: Suzgec): Esya[] {
@@ -139,17 +162,32 @@ export type UyanEsya = Esya & { eslesen: string[] };
 
 /**
  * KK5: gezinin türüne uyan eşyalar — etiketsiz (her gezi) ya da etiketi türle kesişen; çantada olanlar çıkar. `eslesen`: satır
- * altında gösterilen eşleşen etiketler (sabit sırada).
+ * altında gösterilen eşleşen etiketler (sabit sırada). Listede aynı adlı iki eşya varsa yalnız ilki gelir (çantaya iki kez girmez).
  */
 export function uyanEsyalar(esyalar: readonly Esya[], turler: readonly string[], maddeler: readonly CantaMaddesi[]): UyanEsya[] {
   const sonuc: UyanEsya[] = [];
+  const gorulen = new Set<string>();
   for (const e of esyalar) {
     const eslesen = ETIKETLER.filter((x) => e.etiketler.includes(x) && turler.includes(x));
     if (e.etiketler.length > 0 && eslesen.length === 0) continue;
     if (cantadaVar(e, maddeler)) continue;
+    const ad = adAnahtari(e.ad);
+    if (gorulen.has(ad)) continue;
+    gorulen.add(ad);
     sonuc.push({ ...e, eslesen });
   }
   return sonuc;
+}
+
+/** Eklenecekler ada göre tekil (Türkçe küçük harf, boşluk farkı yok sayılır); ilk geçen kalır. */
+export function adaGoreTekil<T extends { ad: string }>(ogeler: readonly T[]): T[] {
+  const gorulen = new Set<string>();
+  return ogeler.filter((o) => {
+    const ad = adAnahtari(o.ad);
+    if (gorulen.has(ad)) return false;
+    gorulen.add(ad);
+    return true;
+  });
 }
 
 /** KK6: "N/M çantada" ve çubuk oranı (0–1). */

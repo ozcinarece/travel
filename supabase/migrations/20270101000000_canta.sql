@@ -150,16 +150,17 @@ $$;
 
 create trigger esyalar_guard before update on public.esyalar for each row execute function public.esyalar_guard();
 
--- Madde: seyahat, ekleyen (hesap silinmedikçe) ve oluşma zamanı değişmez; getiren gezinin üyesi olmalı; ortak maddede "çantada" işaretini yalnız
--- getiren koyar ya da kaldırır (KK7, Parça 2).
+-- Madde: seyahat, kapsam, sahip, ekleyen (hesap silinmedikçe) ve oluşma zamanı değişmez; getiren gezinin üyesi olmalı; ortak
+-- maddede "çantada" işaretini yalnız getiren koyar ya da kaldırır, getiren değişince işaret kalkar (KK7, Parça 2).
 create function public.canta_maddeleri_guard()
 returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
   if tg_op = 'UPDATE' then
-    -- Ekleyen yalnız hesabı silinince boşalır (yabancı anahtar).
+    -- Ekleyen yalnız hesabı silinince boşalır (yabancı anahtar). Kapsam ve sahip değişmez: kişisel ↔ ortak geçişi yeni satırla.
     if new.trip_id is distinct from old.trip_id or new.created_at is distinct from old.created_at
+       or new.kapsam is distinct from old.kapsam or new.sahip_id is distinct from old.sahip_id
        or (new.ekleyen is distinct from old.ekleyen and new.ekleyen is not null) then
       raise exception 'değiştirilemez alan' using errcode = '42501';
     end if;
@@ -169,7 +170,10 @@ begin
      and not exists (select 1 from public.members m where m.trip_id = new.trip_id and m.user_id = new.getiren_id) then
     raise exception 'getiren gezinin üyesi değil' using errcode = '23514';
   end if;
-  if new.kapsam = 'ortak'
+  if new.kapsam = 'ortak' and tg_op = 'UPDATE' and new.getiren_id is distinct from old.getiren_id then
+    -- Getiren değişince (üstlenme, devir, bırakma ya da hesabın silinmesi) yeni getiren henüz çantasına koymamıştır.
+    new.cantada := false;
+  elsif new.kapsam = 'ortak'
      and (case when tg_op = 'INSERT' then new.cantada else new.cantada is distinct from old.cantada end)
      and new.getiren_id is distinct from auth.uid() then
     raise exception 'çantada işaretini yalnız getiren koyar' using errcode = '42501';
@@ -246,6 +250,51 @@ $$;
 revoke execute on function public.esya_listesi_baslat(jsonb) from public, anon;
 grant execute on function public.esya_listesi_baslat(jsonb) to authenticated;
 revoke execute on function public.canta_siniri(), public.canta_maddeleri_guard(), public.esyalar_guard() from public, anon;
+
+-- ---------------------------------------------------------------- grup geçmişi
+
+-- Gezinin türü (canta_turleri) "Son değişiklikler"e ve sohbete "seyahati değiştirdi" diye düşmesin: trips_log güncellemesinde
+-- atlanan alanlara eklenir. Gövde 20261226000000 sürümüyle aynı; yalnız atlanan alan listesi uzadı.
+create or replace function public.log_change()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  eski jsonb := case when tg_op <> 'INSERT' then to_jsonb(old) end;
+  yeni jsonb := case when tg_op <> 'DELETE' then to_jsonb(new) end;
+  satir jsonb := coalesce(yeni, eski);
+  seyahat uuid := case when tg_table_name = 'trips' then (satir ->> 'id')::uuid else (satir ->> 'trip_id')::uuid end;
+  varlik_id text := coalesce(satir ->> 'id', satir ->> 'user_id');
+  kim uuid := (select u.id from auth.users u where u.id = auth.uid());
+  alan text;
+begin
+  -- Seyahat silinirken alt satırların silinmesini kaydetmeye gerek yok.
+  if tg_op = 'DELETE' and not exists (select 1 from public.trips where id = seyahat) then
+    return old;
+  end if;
+
+  -- #383: üyenin görünen adı geçmişe girmez.
+  if tg_table_name = 'members' then
+    eski := eski - 'display_name';
+    yeni := yeni - 'display_name';
+  end if;
+
+  if tg_op = 'UPDATE' then
+    for alan in select jsonb_object_keys(yeni) loop
+      if alan not in ('google_fetched_at', 'hotel_fetched_at', 'lat', 'lng', 'hotel_lat', 'hotel_lng', 'canta_turleri')
+         and (eski -> alan) is distinct from (yeni -> alan) then
+        insert into public.changes (trip_id, user_id, entity, entity_id, field, old, new)
+        values (seyahat, kim, tg_table_name, varlik_id, alan, eski -> alan, yeni -> alan);
+      end if;
+    end loop;
+  else
+    -- Koordinat damgasıyla birlikte kalır; gece işi 30 günde boşaltır (changes_koordinat_bosalt).
+    insert into public.changes (trip_id, user_id, entity, entity_id, field, old, new)
+    values (seyahat, kim, tg_table_name, varlik_id, null, eski, yeni);
+  end if;
+  return coalesce(new, old);
+end;
+$$;
 
 comment on table public.canta_maddeleri is
   'Gezi çantası (#800): kişisel madde yalnız sahibine, ortak madde üyelere görünür. log_change ve Realtime yok (kişisel metin grup geçmişine girmez).';
