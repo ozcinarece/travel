@@ -3,7 +3,8 @@
 // Edge Function çağrıları ve fetch sayılır — bu ekranların hiçbiri Google'a gitmez.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { ReactElement, ReactNode } from 'react';
 
 import { paraMetni } from '@/features/harcama/hesap';
@@ -313,6 +314,83 @@ describe('#183 Harcamalar sekmesi', () => {
     const args = mockKayit.rpc.find((r) => r.ad === 'harcama_kaydet')!.args as { p_paylar: { pay_kurus: number }[] };
     expect(args).toMatchObject({ p_tutar_kurus: 4500, p_para_birimi: 'EUR', p_tl_kurus: 163125 });
     expect(args.p_paylar.reduce((a, p) => a + p.pay_kurus, 0)).toBe(163125);
+  });
+});
+
+describe('#224 Harcama ekle: sabit alt çubuk (kanvas 25d)', () => {
+  const dortKisi = () => {
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    (f.members as unknown[]).push({ trip_id: 't1', user_id: 'deniz', guest: false, display_name: 'Deniz', role: 'member', joined_at: '2026-10-04T00:00:00Z' });
+    return f;
+  };
+  const formuAc = async () => {
+    const r = ciz(<HarcamaSekmesi />);
+    await waitFor(() => r.getByText('Toplam · 4 kişi'));
+    await sakinles(r.qc);
+    fireEvent.press(r.getByLabelText('Harcama ekle'));
+    await waitFor(() => r.getByLabelText('Tutar'));
+    return r;
+  };
+
+  it('KK1 · KK4: 4 kişi, tutar odakta (klavye açık) → fiş ve Kaydet kayan gövdenin dışında, alt çubukta; Kaydet basılır', async () => {
+    mockTablolar = dortKisi();
+    const { getByLabelText, getByTestId } = await formuAc();
+    const tutar = getByLabelText('Tutar');
+    fireEvent(tutar, 'focus');
+    fireEvent.changeText(tutar, '550');
+    const govde = getByTestId('harcama-form-govde');
+    const cubuk = getByTestId('harcama-alt-cubuk');
+    expect(within(govde).queryByText('Kaydet')).toBeNull();
+    expect(within(govde).queryByLabelText('Fiş fotoğrafı ekle')).toBeNull();
+    expect(within(cubuk).getByLabelText('Fiş fotoğrafı ekle')).toBeTruthy();
+    expect(StyleSheet.flatten(cubuk.props.style)).toMatchObject({ borderTopWidth: 1, borderTopColor: '#dde3f6', backgroundColor: '#ffffff' });
+    // Bölüşümdeki 4 kişi gövdede (arkada kayar).
+    for (const ad of ['Ayşe', 'Mert', 'Deniz']) expect(within(govde).getByRole('checkbox', { name: ad })).toBeTruthy();
+    fireEvent.press(within(cubuk).getByText('Kaydet'));
+    await waitFor(() => expect(mockKayit.rpc.some((r) => r.ad === 'harcama_kaydet')).toBe(true));
+    const args = mockKayit.rpc.find((r) => r.ad === 'harcama_kaydet')!.args as { p_paylar: { pay_kurus: number }[] };
+    expect(args.p_paylar).toHaveLength(4);
+    expect(args.p_paylar.reduce((a, p) => a + p.pay_kurus, 0)).toBe(55000);
+    googleYok();
+  });
+
+  it('KK2: Kaydet soluksa nedeni çubukta tek satır: tutar yok → kimse seçili değil → Tutar modunda kalan', async () => {
+    mockTablolar = dortKisi();
+    const { getByLabelText, getByRole, getByText, getByTestId, queryByText } = await formuAc();
+    const cubuk = () => getByTestId('harcama-alt-cubuk');
+    expect(within(cubuk()).getByText('Tutarı yaz')).toBeTruthy();
+    fireEvent.changeText(getByLabelText('Tutar'), '100');
+    await waitFor(() => expect(queryByText('Tutarı yaz')).toBeNull());
+    for (const ad of ['Ece', 'Ayşe', 'Mert', 'Deniz']) fireEvent.press(getByRole('checkbox', { name: ad }));
+    await waitFor(() => within(cubuk()).getByText('Bölüşecek en az bir kişi seç'));
+    fireEvent.press(getByRole('checkbox', { name: 'Ayşe' }));
+    await waitFor(() => expect(queryByText('Bölüşecek en az bir kişi seç')).toBeNull());
+    // Tutar modu: Ayşe'nin kutusu 100 ile dolar; 40'a inince kalan uyarısı çubuğa taşınır (gövdede yok).
+    fireEvent.press(getByText('Tutar'));
+    fireEvent.changeText(getByLabelText('Ayşe tutarı'), '40');
+    await waitFor(() => within(cubuk()).getByText(`Dağıtılacak ${paraMetni(6000)} kaldı`));
+    expect(within(getByTestId('harcama-form-govde')).queryByText(`Dağıtılacak ${paraMetni(6000)} kaldı`)).toBeNull();
+    expect(StyleSheet.flatten(within(cubuk()).getByText(`Dağıtılacak ${paraMetni(6000)} kaldı`).props.style)).toMatchObject({ fontSize: 13, color: '#b4531a' });
+  });
+
+  it('KK2: TRY dışı para biriminde kur boşsa neden "EUR kurunu yaz"', async () => {
+    mockTablolar = dortKisi();
+    const { getByLabelText, getByText, getByTestId } = await formuAc();
+    fireEvent.changeText(getByLabelText('Tutar'), '45');
+    fireEvent.press(getByLabelText('Para birimi'));
+    fireEvent.press(getByText('€ EUR'));
+    await waitFor(() => within(getByTestId('harcama-alt-cubuk')).getByText('EUR kurunu yaz'));
+  });
+
+  it('KK3: tutar alanı odaktayken kutu 2 px #2C64F5 kenar alır, odak gidince kenar saydam (yer değişmez)', async () => {
+    mockTablolar = dortKisi();
+    const { getByLabelText, getByTestId } = await formuAc();
+    const kutu = () => StyleSheet.flatten(getByTestId('harcama-tutar-kutu').props.style);
+    expect(kutu()).toMatchObject({ borderWidth: 2, borderColor: 'transparent' });
+    fireEvent(getByLabelText('Tutar'), 'focus');
+    await waitFor(() => expect(kutu()).toMatchObject({ borderWidth: 2, borderColor: '#2c64f5' }));
+    fireEvent(getByLabelText('Tutar'), 'blur');
+    await waitFor(() => expect(kutu()).toMatchObject({ borderColor: 'transparent' }));
   });
 });
 
