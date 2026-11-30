@@ -6984,10 +6984,15 @@ declare o jsonb := public.hazir_onizleme('hazir-gezi-803');
 begin
   assert o -> 'kapak_url' = 'null'::jsonb and o -> 'kapak_atif' = 'null'::jsonb and o -> 'amac' = 'null'::jsonb, '#808 KK3: kapaksız ve amaçsız: ' || o::text;
   assert public.hazir_onizleme('taslak-gezi-803') is null, '#808 KK4: girişliye de taslak null';
+  -- #826 KK1: girişli, yönetici olmayan kullanıcı taslak slug'la null alır; RLS taslağı ona da süzer.
+  assert not public.is_admin(), '#826 KK1: ön koşul: kullanıcı yönetici değil';
+  assert public.hazir_onizleme('taslak-gezi-803') is null
+     and (select count(*) from public.geziler where slug = 'taslak-gezi-803') = 0, '#826 KK1: yönetici olmayan girişliye taslak null';
 end $$;
 reset role;
 do $$ begin
   assert has_function_privilege('anon', 'public.hazir_onizleme(text)', 'execute'), '#808 KK4: anon çağırır';
+  assert has_function_privilege('authenticated', 'public.hazir_onizleme(text)', 'execute'), '#826 KK2: girişli kullanıcı çağırır';
   assert (select provolatile = 's' from pg_proc where oid = 'public.hazir_onizleme(text)'::regprocedure), '#808 KK4: stable (yazmaz, sayaç yok)';
   assert (select not prosecdef from pg_proc where oid = 'public.hazir_onizleme(text)'::regprocedure), '#816 KK1: security invoker (RLS çağıranın yetkisiyle)';
   assert not has_function_privilege('public', 'public.hazir_onizleme(text)', 'execute'), '#808 KK4: public çağıramaz';
