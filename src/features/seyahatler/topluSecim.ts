@@ -4,7 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { BackHandler } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform } from 'react-native';
 
 import { useSeyahattenAyril } from '@/features/davet/sorgular';
 import { sahipMi } from '@/features/seyahatler/silme';
@@ -185,6 +185,8 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
   // #763 KK1: modu açan (basılı tutulan) gezi; seçim ekranı açılınca bu satır görünür kalır.
   const [ilkId, setIlkId] = useState<string | null>(null);
   const kosuyor = useRef(false);
+  // #794 KK3: toplu değişiklik sayacı; "N seçildi" yalnız bu artınca duyurulur (tek satır dokunuşunda değil).
+  const [topluSurum, setTopluSurum] = useState(0);
 
   const idler = useMemo(() => liste.map((sy) => sy.id), [liste]);
   const canli = useMemo(() => (ham ? liste.filter((sy) => ham.has(sy.id)) : []), [ham, liste]);
@@ -238,7 +240,14 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
       const sonuc = await topluCalistir(g, (id) => silK.mutateAsync(id), (id) => ayrilK.mutateAsync(id));
       if (sonuc.hatali > 0) void qc.invalidateQueries({ queryKey: ['seyahatler'] });
       kalanSecim = sonuc.hataliIdler.length > 0 ? new Set(sonuc.hataliIdler) : null;
-      onBildirim(sonucMetni(sonuc, g));
+      const metin = sonucMetni(sonuc, g);
+      onBildirim(metin);
+      // #794 KK2 · KK3: iOS'ta kısmen ya da tamamen düşünce sonuç ve kalan seçim tek duyuruda okunur (Android'de bildirim
+      // `accessibilityLiveRegion` ile okunur). İki ayrı duyuru olsaydı ikincisi birincisini keserdi.
+      if (Platform.OS === 'ios' && sonuc.hataliIdler.length > 0) {
+        const nokta = /[.!?…]$/.test(metin) ? metin : `${metin}.`;
+        AccessibilityInfo.announceForAccessibility(`${nokta} ${t('gezilerimV17.secildi', { n: sonuc.hataliIdler.length })}`);
+      }
     } finally {
       kosuyor.current = false;
       setCalisiyor(false);
@@ -262,7 +271,13 @@ export function useTopluSecim(liste: readonly SeyahatOzet[], onBildirim: (metin:
     /** #763 KK1: modu açan gezi (seçim ekranı bu satırı görünür tutar). */
     ilkId,
     degistir: (id: string) => seciminDegis((s) => secimDegistir(s, id)),
-    tumunu: () => seciminDegis((s) => tumunuDegistir(s, idler)),
+    tumunu: () => {
+      if (kosuyor.current) return;
+      seciminDegis((s) => tumunuDegistir(s, idler));
+      setTopluSurum((n) => n + 1);
+    },
+    /** #794 KK3: Tümünü seç / Seçimi kaldır her basışta artar; seçim ekranı bununla "N seçildi" duyurur. */
+    topluSurum,
     kapat,
     onayAcik,
     onayAc: () => setOnayAcik(true),
