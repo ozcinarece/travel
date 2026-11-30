@@ -4637,6 +4637,44 @@ select pg_temp.hata_bekle($$select public.icerik_il_taslak_yukle('{"il": "Deneme
 do $$ begin assert (select count(*) from public.il_oneriler where il_slug = 'il-deneme') = 4, '#401 KK3: yayındaki listeye dokunulmaz'; end $$;
 delete from public.il_listeleri where il_slug = 'il-deneme';
 
+-- ---------------------------------------------------------------- #757 KK2–KK3: taslak il listelerini toplu yayınla
+-- BO tek güncellemeyle (`update … where il_slug in (…) and not yayinda`) yayınlar; yetki `il_listeleri_admin` RLS'inde.
+insert into public.il_listeleri (il_slug, il) values ('il-757a', 'Bir'), ('il-757b', 'İki'), ('il-757c', 'Üç');
+insert into public.il_oneriler (il_slug, sira, ad, kategori) values ('il-757a', 1, 'Göl', 'doga');
+insert into public.il_oneriler (il_slug, sira, ad, kategori, gorunur) values ('il-757b', 1, 'Gizli', 'doga', false);
+update public.il_listeleri set degistiren = 'rehber', degisti_at = now() - interval '1 day' where il_slug like 'il-757_';
+set role authenticated;
+select pg_temp.as_user(:A);
+update public.il_listeleri set yayinda = true, yayinlandi_at = now(), degistiren = 'yonetim'
+ where il_slug in ('il-757a', 'il-757b', 'il-757c') and not yayinda;
+reset role;
+do $$
+begin
+  assert not exists (select 1 from public.il_listeleri where il_slug like 'il-757_' and (yayinda or degistiren <> 'rehber')),
+    '#757 KK3: admin olmayan toplu yayınlayamaz';
+end $$;
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+-- KK1: N = taslakta olup en az 1 görünür yeri olan il (istemcideki il_oneriler!inner + gorunur süzgecinin karşılığı).
+do $$
+begin
+  assert (select array_agg(l.il_slug order by l.il_slug) from public.il_listeleri l
+           where l.il_slug like 'il-757_' and not l.yayinda
+             and exists (select 1 from public.il_oneriler o where o.il_slug = l.il_slug and o.gorunur)) = '{il-757a}',
+    '#757 KK1: yalnız görünür yeri olan taslak sayılır';
+end $$;
+update public.il_listeleri set yayinda = true, yayinlandi_at = now(), degistiren = 'yonetim', degisti_at = now()
+ where il_slug in ('il-757a') and not yayinda;
+reset role;
+do $$
+begin
+  assert (select yayinda and yayinlandi_at is not null and degistiren = 'yonetim' and degisti_at > now() - interval '1 minute'
+            from public.il_listeleri where il_slug = 'il-757a'), '#757 KK2: admin toplu yayınladı, tarih ve yonetim yazıldı';
+  assert (select count(*) from public.il_listeleri where il_slug in ('il-757b', 'il-757c') and not yayinda) = 2,
+    '#757 KK1: görünür yeri olmayan taslak yayına girmez';
+end $$;
+delete from public.il_listeleri where il_slug like 'il-757_';
+
 -- #432 1/3: gezi paylaşımı (KK3 link + RLS, KK5 girişsiz özet, KK6 kaynak_paylasim, KK8 ölçüm).
 \set PA '''43200000-0000-4000-8000-0000000000a1'''
 \set PB '''43200000-0000-4000-8000-0000000000b2'''

@@ -52,6 +52,47 @@ export async function ilOneriEkle(slug: string, yer: { place_id: string; ad: str
   );
 }
 
+export const YAYINLANABILIR_ILLER = ['yonetim', 'il-listeleri', 'yayinlanabilir'] as const;
+
+/**
+ * #757 KK1: taslakta olup en az 1 görünür yeri olan illerin slug'ları. Gömülü `il_oneriler!inner` süzgeci görünür yeri olmayan
+ * ili düşürür; il başına tek satır gelsin diye gömülü kayıt 1 ile sınırlı (81 il, sayfa sınırının altında).
+ */
+export function useYayinlanabilirIller() {
+  return useQuery({
+    queryKey: YAYINLANABILIR_ILLER,
+    queryFn: async () => {
+      const satirlar = (await hataVer(
+        supabase
+          .from('il_listeleri')
+          .select('il_slug, il_oneriler!inner(id)')
+          .eq('yayinda', false)
+          .eq('il_oneriler.gorunur', true)
+          .limit(1, { referencedTable: 'il_oneriler' }),
+      )) as { il_slug: string }[];
+      return satirlar.map((s) => s.il_slug);
+    },
+  });
+}
+
+/**
+ * #757 KK2: verilen taslak illerin hepsi tek güncellemeyle yayına girer; yayın tarihi ve `degistiren = 'yonetim'` yazılır.
+ * Yetki `il_listeleri_admin` RLS'inde: admin olmayanın güncellemesi hiçbir satıra dokunmaz. Dönen sayı gerçekten yayınlanan il.
+ */
+export async function ilListeleriniYayinla(sluglar: string[]): Promise<number> {
+  if (!sluglar.length) return 0;
+  const simdi = new Date().toISOString();
+  const satirlar = (await hataVer(
+    supabase
+      .from('il_listeleri')
+      .update({ yayinda: true, yayinlandi_at: simdi, degistiren: 'yonetim', degisti_at: simdi })
+      .in('il_slug', sluglar)
+      .eq('yayinda', false)
+      .select('il_slug'),
+  )) as { il_slug: string }[];
+  return satirlar.length;
+}
+
 export async function ilListesiYayinla(slug: string): Promise<void> {
   await hataVer(supabase.from('il_listeleri').update({ yayinda: true, yayinlandi_at: new Date().toISOString() }).eq('il_slug', slug));
 }
