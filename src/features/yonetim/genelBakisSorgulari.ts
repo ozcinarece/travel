@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase';
 
-import type { Donem, Genel, PaylasimHunisi } from './genelBakis';
+import type { Donem, Genel, OlcumHunisi, PaylasimHunisi } from './genelBakis';
 
 const ON_DAKIKA = 10 * 60 * 1000;
 
@@ -30,6 +30,20 @@ export function usePaylasimHunisi(donem: Donem) {
       const { data, error } = await supabase.rpc('yonetim_paylasim_hunisi', { p_gun: donem });
       if (error) throw error;
       return data as PaylasimHunisi;
+    },
+  });
+}
+
+/** #795 ölçüm satırları — `yonetim_olcum_hunisi` (admin; aynı 10 dk önbellek, dönem değişirken öncekisi kalır). */
+export function useOlcumHunisi(donem: Donem) {
+  return useQuery({
+    queryKey: ['yonetim', 'olcumHunisi', donem],
+    staleTime: ON_DAKIKA,
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('yonetim_olcum_hunisi', { p_gun: donem });
+      if (error) throw error;
+      return data as OlcumHunisi;
     },
   });
 }

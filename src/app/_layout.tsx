@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AcilisKapisi, KokHataEkrani, KokSaglayicilari, kokuBaslat } from '@/components/kok/KokKabugu';
+import { ilkAcilisiKaydet } from '@/features/olcum/ilkAcilis';
 import { acilisGecisi } from '@/lib/acilis';
 import { hataRaporunuBaslat, hataRaporuyla } from '@/lib/hataRaporu';
 
@@ -11,6 +12,8 @@ hataRaporunuBaslat();
 SplashScreen.preventAutoHideAsync();
 // Sorgu istemcisi, kalıcı önbellek ve bağlantı izleme: main'deki sırayla, hata raporu ve açılış ekranından sonra.
 kokuBaslat();
+// #795 KK1: cihazda ilk açılışın anı (bir kez; ilk planın süresi için).
+void ilkAcilisiKaydet();
 
 // #550: sağlayıcılar, açılış kapısı ve kök hata ekranı `KokKabugu`'nda; web davet girişi (`src/davet-web`) de onları kullanır.
 function Kok() {

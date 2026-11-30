@@ -219,7 +219,11 @@ export type OlayTuru = 'gezi_goruntulendi' | 'gezi_alindi' | 'yer_eklendi' | 'da
   // #432 KK8: gezi paylaşımı (hedef_id: paylaşım; girişsiz açılış yalnız sayaçta).
   | 'paylasim_olustu'
   | 'paylasim_acildi'
-  | 'paylasimdan_alindi';
+  | 'paylasimdan_alindi'
+  // #795 KK2: "Nasıl gidelim?" (meta yalnız { tur, kisi }: `src/features/yol/olay.ts`).
+  | 'yol_acildi'
+  | 'yol_oy'
+  | 'yol_taslak';
 
 /** #137: /r/{token} özeti (davet_ozeti; giriş gerektirmez). Google verisi yok: yalnız sayılar ve günler. */
 export type DavetOzeti = {

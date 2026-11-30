@@ -7,6 +7,7 @@ import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
 import type { Gezi, GeziDetay, Kaydedilen, KaydedilenTuru, OlayTuru, Sehir, SehirRehberi, Yer } from '@/lib/tipler';
 
+import { ilkPlanEki } from '../olcum/ilkAcilis';
 import { fonksiyonHatasi, otomatikTamamla, yeniOturumJetonu } from '../yerler/api';
 import { GEZI_GUNLERI_GOMME } from './gommeler';
 
@@ -233,10 +234,14 @@ export function useKaydet() {
   });
 }
 
-/** Analitik olayı (sessiz; hata yutulur). */
+/**
+ * Analitik olayı (sessiz; hata yutulur). #795 KK1: kullanıcının ilk `plan_kuruldu` olayına cihazın ilk açılışından geçen süre
+ * (`meta.ilk_acilistan_sn`) eklenir; sonrakilere eklenmez (`ilkPlanEki`).
+ */
 export async function olayYaz(tur: OlayTuru, hedef_id: string | null, meta?: Record<string, unknown>) {
   try {
-    await supabase.from('olaylar').insert({ tur, hedef_id, meta: meta ?? null });
+    const ek = tur === 'plan_kuruldu' ? await ilkPlanEki() : null;
+    await supabase.from('olaylar').insert({ tur, hedef_id, meta: ek ? { ...meta, ...ek } : (meta ?? null) });
   } catch {
     // analitik akışı kullanıcıyı durdurmaz
   }
