@@ -177,6 +177,43 @@ describe('#800 KK5 Listemden doldur', () => {
     expect(screen.getByText('2 eşyayı çantama ekle')).toBeTruthy();
   });
 
+  it('#817 KK8 (3d): tür seçili değil + eşya listesi boş: kutu yok, ipucu, "Çantaya geç" pasif', () => {
+    render(
+      <ListedenDoldur geziAdi="Kazdağları hafta sonu" esyalar={[]} ozelKategoriler={[]} maddeler={[]} turler={[]} mesgul={false} onGeri={jest.fn()} onTurDegistir={jest.fn()} onListemeGit={jest.fn()} onEkle={jest.fn()} onBosBasla={jest.fn()} />,
+    );
+    expect(screen.queryByText('Eşya listen boş.')).toBeNull();
+    expect(screen.queryByText('Eşya listeme git')).toBeNull();
+    expect(screen.getByText('En az bir tür seç')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Çantaya geç' }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+  });
+
+  it('#817 KK8 (3d): tür seçili değil + türsüz ("her gezi") eşyalar: liste de yok, "N eşyayı çantama ekle" yerine pasif "Çantaya geç"', () => {
+    render(
+      <ListedenDoldur
+        geziAdi="Kazdağları hafta sonu"
+        esyalar={[esya('Telefon şarj aleti', 'elektronik'), esya('Mayo', 'kiyafet', ['deniz'])]}
+        ozelKategoriler={[]}
+        maddeler={[]}
+        turler={[]}
+        mesgul={false}
+        onGeri={jest.fn()}
+        onTurDegistir={jest.fn()}
+        onListemeGit={jest.fn()}
+        onEkle={jest.fn()}
+        onBosBasla={jest.fn()}
+      />,
+    );
+    expect(screen.queryByText('Telefon şarj aleti')).toBeNull();
+    expect(screen.queryByText(/eşyayı çantama ekle/)).toBeNull();
+    expect(screen.queryByText('Boş başla')).toBeNull();
+    expect(screen.getByText('En az bir tür seç')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Çantaya geç' }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    // Tür seçilince liste döner.
+    fireEvent.press(hap('Deniz tatili'));
+    expect(screen.getByText('Telefon şarj aleti')).toBeTruthy();
+    expect(screen.getByText('2 eşyayı çantama ekle')).toBeTruthy();
+  });
+
   it('#806 KK+T3: eşya listesi boşsa "Eşya listen boş."', () => {
     ciz([], []);
     expect(screen.getByText('Eşya listen boş.')).toBeTruthy();

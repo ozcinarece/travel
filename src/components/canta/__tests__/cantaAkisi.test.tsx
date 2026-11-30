@@ -5,7 +5,7 @@
 // (KK+T4), ortak silmede ve Başkasına ver'de Geri al (KK+P2-1, KK+P2-3). Google'a istek yok.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { Ikon } from '@/components/ui/Ikon';
@@ -392,8 +392,8 @@ describe('#800 Parça 2 · ortak liste', () => {
     // #817 KK3: "Kime verilsin?", altında madde adı; seçim yokken Ver pasif.
     expect(screen.getByText('Kime verilsin?')).toBeTruthy();
     expect(screen.getAllByText('Powerbank').length).toBeGreaterThan(1);
-    // Çekmecedeki "Ver" (kaydırmadaki "Ver · …" düğmeleri de var; çekmece en sonda).
-    const verDugmesi = () => screen.getAllByRole('button', { name: 'Ver' }).at(-1)!;
+    // Çekmecedeki "Ver" (kaydırmadaki "Ver · …" düğmeleri de var).
+    const verDugmesi = () => within(screen.getByTestId('ver-cekmecesi-dugme')).getByRole('button', { name: 'Ver' });
     expect(verDugmesi().props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
     // Kendime verilmez: yalnız diğer üyeler.
     expect(screen.queryByRole('radio', { name: 'Ben' })).toBeNull();
@@ -562,6 +562,18 @@ describe('#817 Çanta v21 (kanvas r40 `Canta_v21_*`)', () => {
     expect(screen.getByRole('button', { name: 'Bu geziden çıkar · Powerbank' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ver · Powerbank' })).toBeNull();
     fireEvent(screen.getByRole('checkbox', { name: 'Powerbank' }), 'longPress');
+    expect(screen.queryByText('Kime verilsin?')).toBeNull();
+  });
+  it('KK2: ortak satırda verilecek kimse yoksa (iki kişilik gezi, getiren diğer üye) uzun basma yok, ipucu yalnız dokunma', async () => {
+    mockDb.tablolar.members = UYELER.slice(0, 2);
+    mockDb.tablolar.canta_maddeleri = [mockDb.tablolar.canta_maddeleri[0], madde({ id: 'o2', ad: 'Çadır', getiren_id: 'mert', created_at: '2026-11-30T10:00:02Z' })];
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (1)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (1)' }));
+    const satir = screen.getByRole('button', { name: 'Çadır, Mert' });
+    expect(satir.props.accessibilityHint).toBe('Kimin getireceğini seçmek için dokun');
+    expect(satir.props.accessibilityActions).toBeUndefined();
+    fireEvent(satir, 'longPress');
     expect(screen.queryByText('Kime verilsin?')).toBeNull();
   });
 });

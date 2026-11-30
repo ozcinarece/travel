@@ -123,6 +123,8 @@ type VerProps = {
  */
 export function BaskasinaVerSayfasi({ acik, onKapat, maddeAdi, kisiler, onVer }: VerProps) {
   const [secili, setSecili] = useState<string | null>(null);
+  // Verilecek kimse yoksa (ekran zaten açmaz; ör. üye bu arada ayrıldı) boş çekmece çizilmez.
+  if (kisiler.length === 0) return null;
   return (
     <AltPencere acik={acik} onKapat={onKapat} kapatEtiketi={t('canta.esya.kapat')} kaydirilir gorunus="durak" stil={s.icerik}>
       <Text accessibilityRole="header" style={s.baslik}>
@@ -151,7 +153,7 @@ export function BaskasinaVerSayfasi({ acik, onKapat, maddeAdi, kisiler, onVer }:
           );
         })}
       </View>
-      <View style={{ paddingTop: 18 }}>
+      <View style={{ paddingTop: 18 }} testID="ver-cekmecesi-dugme">
         <TuruncuDugme metin={t('canta.ver.dugme')} onPress={() => secili && onVer(secili)} pasif={!secili} />
       </View>
     </AltPencere>

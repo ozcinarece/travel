@@ -424,7 +424,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
           onKaydet={ortakKaydet}
         />
       ) : null}
-      {verilecek ? (
+      {verilecek && verilecekKisiler.length > 0 ? (
         <BaskasinaVerSayfasi
           key={verilecek.id}
           acik

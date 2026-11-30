@@ -70,14 +70,17 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
     onTurDegistir(ETIKETLER.filter((x) => yeni.includes(x)));
   };
   const bos = esyalar !== null && uyanlar.length === 0;
+  // #817 KK8 (3d): hiç tür seçili değilse kutu da liste de yok (türsüz "her gezi" eşyaları dahil); "En az bir tür seç" ipucu ve
+  // pasif "Çantaya geç". Eşya listesi boşken (3b) ya da her şey çantadayken (3a) de aynı.
+  const turSecilmedi = esyalar !== null && secilenTurler.length === 0;
+  const altBos = bos || turSecilmedi;
   // #822 KK2: "Listendeki her şey çantanda." yalnız listedeki her eşya (türüne bakmadan) çantadayken; listede eşya var ama seçilen
   // türlere uyan yoksa "Bu türlere uyan eşya yok." — tür hapları üstte görünür kalır, oradan değiştirilir.
   // #822 KK3: hata bandı görünürken son satırlar bandın altında kalmasın (bugünkü taban 170; dolu halde alt alanın alt boşluğu 26).
-  const { altBosluk, olcum } = useBantBoslugu(bant, { taban: 170, alt: bos ? 34 : 26 });
+  const { altBosluk, olcum } = useBantBoslugu(bant, { taban: 170, alt: altBos ? 34 : 26 });
   const hepsiCantada = useMemo(() => bos && uyanEsyalar(esyalar ?? [], ETIKETLER, maddeler, ortak, benId).length === 0, [bos, esyalar, maddeler, ortak, benId]);
-  // #817 KK8: listede çantaya girmemiş eşya var ama hiçbiri seçilen türlere uymuyor (3c) — hiç tür seçili değilse 3d.
+  // #817 KK8 (3c): listede çantaya girmemiş eşya var ama hiçbiri seçilen türlere uymuyor.
   const tureUyanYok = bos && esyalar !== null && esyalar.length > 0 && !hepsiCantada;
-  const turSecilmedi = tureUyanYok && secilenTurler.length === 0;
   const isaretDegistir = (id: string) =>
     setDegisen((x) => {
       const y = new Set(x);
@@ -166,7 +169,7 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
         )}
       </ScrollView>
 
-      {bos ? (
+      {altBos ? (
         <AltAlan bant={bant} olcum={olcum}>
           <TuruncuDugme metin={t('canta.doldur.cantayaGec')} onPress={() => onBosBasla(turSirali)} pasif={turSecilmedi} />
         </AltAlan>
