@@ -2,7 +2,7 @@
 // maddelerde yok) ortak liste sorgularını yenilemez; bu gezininki yeniler.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook } from '@testing-library/react-native';
+import { renderHook, type RenderHookResult } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import type { CantaMaddesi } from '@/features/canta/canta';
@@ -22,6 +22,8 @@ jest.mock('@/lib/supabase', () => {
   };
   return { supabase: { channel: () => kanal, removeChannel: () => undefined } };
 });
+// Gerçek modül Sentry'yi yükler (zamanlayıcı jest'i açık tutar); bu kanca kullanmaz.
+jest.mock('@/features/icerik/sorgular', () => ({ olayYaz: jest.fn() }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } } }) }));
 
 const madde = (id: string): CantaMaddesi => ({ id, kapsam: 'ortak', ad: id, getiren_id: null }) as unknown as CantaMaddesi;
@@ -30,6 +32,10 @@ const sil = (id: string): Olay => ({ eventType: 'DELETE', new: {}, old: { id } }
 let qc: QueryClient;
 const sar = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 const yenilendi = (anahtar: string) => qc.getQueryState([anahtar, 't1'])?.isInvalidated;
+let kancalar: RenderHookResult<void, unknown>[] = [];
+const bagla = () => {
+  kancalar.push(renderHook(() => useSeyahatCanli('t1'), { wrapper: sar }));
+};
 
 beforeEach(() => {
   mockKanal.cantaDinleyici = null;
@@ -39,12 +45,14 @@ beforeEach(() => {
   qc.setQueryData(['canta', 't1', 'ben'], []);
 });
 afterEach(() => {
+  for (const k of kancalar) k.unmount();
+  kancalar = [];
   qc.clear();
 });
 
 describe('#826 KK4 çanta silme olayı', () => {
   it('başka gezinin silme olayı ortak listeyi ve sayıyı yenilemez', () => {
-    renderHook(() => useSeyahatCanli('t1'), { wrapper: sar });
+    bagla();
     mockKanal.cantaDinleyici!(sil('baska-gezinin-maddesi'));
     expect(yenilendi('canta-ortak')).toBe(false);
     expect(yenilendi('canta-ortak-sayi')).toBe(false);
@@ -52,14 +60,14 @@ describe('#826 KK4 çanta silme olayı', () => {
   });
 
   it('bu gezinin silme olayı ortak listeyi ve sayıyı yeniler', () => {
-    renderHook(() => useSeyahatCanli('t1'), { wrapper: sar });
+    bagla();
     mockKanal.cantaDinleyici!(sil('o2'));
     expect(yenilendi('canta-ortak')).toBe(true);
     expect(yenilendi('canta-ortak-sayi')).toBe(true);
   });
 
   it('ekleme ve güncelleme (süzgeçten geçer) her zaman yeniler', () => {
-    renderHook(() => useSeyahatCanli('t1'), { wrapper: sar });
+    bagla();
     mockKanal.cantaDinleyici!({ eventType: 'INSERT', new: { id: 'o3', kapsam: 'ortak', getiren_id: null }, old: {} });
     expect(yenilendi('canta-ortak')).toBe(true);
     expect(yenilendi('canta-ortak-sayi')).toBe(true);
@@ -67,8 +75,26 @@ describe('#826 KK4 çanta silme olayı', () => {
 
   it('ortak liste önbellekte yoksa ayırt edilemez, silme yenilenir', () => {
     qc.removeQueries({ queryKey: ['canta-ortak', 't1'] });
-    renderHook(() => useSeyahatCanli('t1'), { wrapper: sar });
+    bagla();
     mockKanal.cantaDinleyici!(sil('baska-gezinin-maddesi'));
+    expect(yenilendi('canta-ortak-sayi')).toBe(true);
+  });
+
+  it('ortak liste geçersizse (eski olabilir) ayırt edilemez, silme yenilenir', () => {
+    void qc.invalidateQueries({ queryKey: ['canta-ortak', 't1'] });
+    bagla();
+    mockKanal.cantaDinleyici!(sil('baska-gezinin-maddesi'));
+    expect(yenilendi('canta-ortak-sayi')).toBe(true);
+  });
+
+  it('ekleme ortak listeyi geçersiz bıraktıysa (yeniden okunmadı) aynı maddenin silinmesi sayıyı yeniler', () => {
+    bagla();
+    mockKanal.cantaDinleyici!({ eventType: 'INSERT', new: { id: 'o3', kapsam: 'ortak', getiren_id: null }, old: {} });
+    expect(yenilendi('canta-ortak')).toBe(true);
+    // Sayı arada yeniden okundu; ortak liste hâlâ geçersiz ve o3'ü içermiyor.
+    qc.setQueryData(['canta-ortak-sayi', 't1'], 3);
+    expect(yenilendi('canta-ortak-sayi')).toBe(false);
+    mockKanal.cantaDinleyici!(sil('o3'));
     expect(yenilendi('canta-ortak-sayi')).toBe(true);
   });
 });

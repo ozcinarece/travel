@@ -176,8 +176,10 @@ export function useSeyahatCanli(seyahatId: string | undefined) {
       // KK+P2-8: benim çantam yalnız kayıt kişiselse ya da getireni bensem yenilenir (silmede kimlik çantamdaysa). #826 KK4:
       // silme süzgeçsiz gelir; kimlik önbellekteki ortak maddelerde yoksa (başka gezi) ortak liste yenilenmez.
       .on('postgres_changes', { event: '*', schema: 'public', table: 'canta_maddeleri', filter: `trip_id=eq.${seyahatId}` }, (olay) => {
-        const ortak = qc.getQueryData<CantaMaddesi[]>(ortakAnahtari(seyahatId));
-        if (ortagiEtkiler(olay, ortak?.map((m) => m.id))) yenile('canta-ortak', 'canta-ortak-sayi')();
+        // Önbellek yalnız taze ve boştaysa ayırt eder (geçersiz ya da yükleniyorsa eksik olabilir, yenilenir).
+        const durum = qc.getQueryState<CantaMaddesi[]>(ortakAnahtari(seyahatId));
+        const idler = durum?.data && !durum.isInvalidated && durum.fetchStatus === 'idle' ? durum.data.map((m) => m.id) : undefined;
+        if (ortagiEtkiler(olay, idler)) yenile('canta-ortak', 'canta-ortak-sayi')();
         const benId = session.user.id;
         const cantam = qc.getQueryData<CantaMaddesi[]>(cantaAnahtari(seyahatId, benId)) ?? [];
         if (cantamiEtkiler(olay, benId, cantam.map((m) => m.id))) qc.invalidateQueries({ queryKey: cantaAnahtari(seyahatId, benId) });

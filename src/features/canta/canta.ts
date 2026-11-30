@@ -288,7 +288,8 @@ export function cantamiEtkiler(
  * #826 KK4: Realtime `canta_maddeleri` olayı ortak liste sorgularını (`'canta-ortak'`, `'canta-ortak-sayi'`) yenilesin mi?
  * Silme olayları süzgeçsiz gelir (Supabase DELETE'te `trip_id` filtresi uygulamaz), yani her gezinin silmesi her istemciye
  * düşer. Silmede kimlik önbellekteki ortak maddelerde yoksa yenilenmez. Ortak liste henüz önbellekte yoksa ya da kimlik
- * gelmediyse ayırt edilemez, yenilenir. Ekleme ve güncelleme süzgeçten geçtiği için hep yeniler.
+ * gelmediyse ayırt edilemez, yenilenir. Ekleme ve güncelleme süzgeçten geçtiği için hep yeniler. Bu gezideki kişisel
+ * maddenin silinmesi de ortak listeyi yenilemez; beklenen budur (kişisel madde ortak listede ve sayıda yok).
  */
 export function ortagiEtkiler(
   olay: { eventType?: string; old?: Partial<Pick<CantaMaddesi, 'id'>> | null },
