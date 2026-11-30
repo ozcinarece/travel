@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { Alert, BackHandler } from 'react-native';
+import { AccessibilityInfo, Alert, BackHandler, Platform, ScrollView, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AltMenu } from '@/components/menu/AltMenu';
 import { secimAlt } from '@/components/seyahatler/SecimModu';
@@ -123,7 +123,7 @@ describe('saf kurallar', () => {
     });
     const g = silmeGruplari([tek, tek2, ortak, uyeOlunan], 'ben');
     const sonuc = await topluCalistir(g, sil, ayril);
-    expect(sonuc).toEqual({ silinen: 2, ayrilan: 1, hatali: 1 });
+    expect(sonuc).toEqual({ silinen: 2, ayrilan: 1, hatali: 1, hataliIdler: ['t2'] });
     expect(sira).toEqual(['t1', 't2', 'o1', 'u1']);
     const yalnizSil = silmeGruplari([tek, tek2, ortak], 'ben');
     expect(sonucMetni({ silinen: 3, ayrilan: 0, hatali: 0 }, yalnizSil)).toBe('3 gezi silindi');
@@ -138,11 +138,15 @@ describe('saf kurallar', () => {
     expect(yalnizAyrilma(silmeGruplari([tek, uyeOlunan], 'ben'))).toBe(false);
     expect(yalnizAyrilma(silmeGruplari([tek], 'ben'))).toBe(false);
     expect(sonucMetni({ silinen: 0, ayrilan: 2, hatali: 0 }, ayrilma)).toBe('2 geziden ayrıldın');
-    expect(sonucMetni({ silinen: 0, ayrilan: 1, hatali: 1 }, ayrilma)).toBe('1 geziden ayrıldın, 1 işlenemedi');
+    // #763 KK+1: yalnız ayrılmada kısmi hata "ayrılamadı"; "işlenemedi" yalnız karışıkta.
+    expect(sonucMetni({ silinen: 0, ayrilan: 1, hatali: 1 }, ayrilma)).toBe('1 geziden ayrıldın, 1 ayrılamadı');
     expect(sonucMetni({ silinen: 0, ayrilan: 0, hatali: 2 }, ayrilma)).toBe('Ayrılamadın. Tekrar dene.');
     const karisik = silmeGruplari([tek, tek2, uyeOlunan], 'ben');
     expect(sonucMetni({ silinen: 2, ayrilan: 1, hatali: 0 }, karisik)).toBe('2 gezi silindi, 1 geziden ayrıldın');
     expect(sonucMetni({ silinen: 2, ayrilan: 0, hatali: 1 }, karisik)).toBe('2 gezi silindi, 1 işlenemedi');
+    expect(sonucMetni({ silinen: 0, ayrilan: 1, hatali: 2 }, karisik)).toBe('1 geziden ayrıldın, 2 işlenemedi');
+    // #763 KK+2: karışıkta hepsi düşerse "Silinemedi" değil.
+    expect(sonucMetni({ silinen: 0, ayrilan: 0, hatali: 3 }, karisik)).toBe('Yapılamadı. Tekrar dene.');
   });
 
   it('KK2: seçim 0 → mod kapanır; hepsi seçiliyken "Seçimi kaldır" boşaltır', () => {
@@ -168,7 +172,7 @@ describe('ekran', () => {
     expect(uyari).not.toHaveBeenCalled();
     expect(e.getByTestId('secim-modu')).toBeTruthy();
     expect(e.getByText('1 seçildi')).toBeTruthy();
-    expect(e.getByTestId('secim-satir-y1').props.accessibilityState).toEqual({ checked: true });
+    expect(e.getByTestId('secim-satir-y1').props.accessibilityState).toMatchObject({ checked: true });
     // Yaklaşan gezi seçili: "Tekrar kur" yok.
     expect(e.queryByTestId('secim-tekrar')).toBeNull();
     fireEvent.press(e.getByTestId('secim-satir-g1'));
@@ -214,7 +218,7 @@ describe('ekran', () => {
     expect(e.queryByTestId('secim-modu')).toBeNull();
   });
 
-  it('KK4 · KK5: onay sayfası grupları yazar; biri silinemezse diğerleri sürer, kısa bildirim, mod kapanır', async () => {
+  it('KK4 · KK5 · #763 KK2: onay sayfası grupları yazar; biri silinemezse diğerleri sürer, mod açık kalır, yalnız düşen seçili', async () => {
     mockVeri = [gecmis1, gecmis2, gelecek];
     mockSil.mockImplementation(async (id) => {
       if (id === 'g2') throw new Error('x');
@@ -233,7 +237,114 @@ describe('ekran', () => {
     fireEvent.press(e.getByTestId('secim-onay-sil'));
     await waitFor(() => expect(e.getByText('2 gezi silindi, 1 silinemedi')).toBeTruthy());
     expect(mockSil.mock.calls.map((c) => c[0])).toEqual(['y1', 'g1', 'g2']);
+    // Silinenler listeden kalkınca (yenileme) yalnız düşen g2 seçili kalır.
+    mockVeri = [gecmis2];
+    e.rerender(
+      <QueryClientProvider client={istemci!}>
+        <GezilerimEkrani />
+      </QueryClientProvider>,
+    );
+    expect(e.getByTestId('secim-modu')).toBeTruthy();
+    expect(e.getByText('1 seçildi')).toBeTruthy();
+    expect(e.getByTestId('secim-satir-g2').props.accessibilityState).toMatchObject({ checked: true });
+    expect(e.queryByText('1 gezi silinsin mi?')).toBeNull();
+  });
+
+  it('#763 KK2: hepsi düşerse mod açık, seçim aynen kalır; hepsi geçerse mod kapanır', async () => {
+    mockVeri = [gecmis1, gelecek];
+    mockSil.mockRejectedValue(new Error('x'));
+    const e = ciz();
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    fireEvent.press(e.getByTestId('secim-satir-g1'));
+    fireEvent.press(e.getByTestId('secim-sil'));
+    fireEvent.press(e.getByTestId('secim-onay-sil'));
+    await waitFor(() => expect(e.getByText('Silinemedi. Tekrar dene.')).toBeTruthy());
+    expect(e.getByText('2 seçildi')).toBeTruthy();
+    mockSil.mockResolvedValue(undefined);
+    fireEvent.press(e.getByTestId('secim-sil'));
+    fireEvent.press(e.getByTestId('secim-onay-sil'));
+    await waitFor(() => expect(e.getByText('2 gezi silindi')).toBeTruthy());
     expect(e.queryByTestId('secim-modu')).toBeNull();
+  });
+
+  it('#763 KK3: silme sürerken ✕, Tümünü seç, satırlar ve Vazgeç soluk ve kilitli', async () => {
+    mockVeri = [gecmis1, gelecek];
+    let bitir: () => void = () => {};
+    mockSil.mockImplementation(() => new Promise<void>((c) => (bitir = c)));
+    const e = ciz();
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    fireEvent.press(e.getByTestId('secim-sil'));
+    fireEvent.press(e.getByTestId('secim-onay-sil'));
+    const soluk = (id: string) => StyleSheet.flatten(e.getByTestId(id).props.style as StyleProp<ViewStyle>).opacity;
+    await waitFor(() => expect(soluk('secim-cik')).toBe(0.4));
+    expect(soluk('secim-tumu')).toBe(0.4);
+    expect(soluk('secim-satir-g1')).toBe(0.4);
+    expect(soluk('secim-onay-vazgec')).toBe(0.4);
+    expect(e.getByTestId('secim-satir-g1').props.accessibilityState).toMatchObject({ checked: false, disabled: true });
+    fireEvent.press(e.getByTestId('secim-satir-g1'));
+    expect(e.getByText('1 seçildi')).toBeTruthy();
+    await act(async () => bitir());
+    await waitFor(() => expect(e.queryByTestId('secim-modu')).toBeNull());
+  });
+
+  it('#763 KK4: iOS\'ta seçim sayısı değişince "N seçildi" duyurulur; açılışta duyurulmaz', () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const os = Platform.OS;
+    Platform.OS = 'ios';
+    try {
+      mockVeri = [gecmis1, gelecek];
+      const e = ciz();
+      fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+      expect(duyur).not.toHaveBeenCalled();
+      fireEvent.press(e.getByTestId('secim-satir-g1'));
+      expect(duyur).toHaveBeenLastCalledWith('2 seçildi');
+    } finally {
+      Platform.OS = os;
+    }
+  });
+
+  it('#763 KK1: basılan satır ekran dışındaysa ona kaydırılır; moddan çıkınca liste eski yerine döner', () => {
+    const kaydir = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    mockVeri = [gecmis1, gecmis2, gelecek];
+    const e = ciz();
+    const ana = e.UNSAFE_getAllByType(ScrollView)[0];
+    fireEvent(ana, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
+    fireEvent(ana, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: 420 } } });
+    fireEvent(e.getByTestId('gezilerim-gecmis-g2').children[0] as never, 'longPress');
+    fireEvent(e.getByTestId('secim-liste'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } } });
+    fireEvent(e.getByTestId('secim-satir-g2'), 'layout', { nativeEvent: { layout: { x: 0, y: 400, width: 390, height: 88 } } });
+    // İçerik boyu belli olmadan kaydırılmaz.
+    expect(kaydir).not.toHaveBeenCalled();
+    fireEvent(e.getByTestId('secim-liste'), 'contentSizeChange', 390, 1000);
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 294, animated: false });
+    fireEvent.press(e.getByTestId('secim-cik'));
+    kaydir.mockClear();
+    fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'contentSizeChange', 390, 1600);
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 420, animated: false });
+    // Liste kısaldıysa (silme sonrası) yer içerik boyuyla sınırlanır.
+    fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
+    fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: 420 } } });
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    fireEvent.press(e.getByTestId('secim-cik'));
+    fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
+    fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'contentSizeChange', 390, 900);
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 200, animated: false });
+    kaydir.mockRestore();
+  });
+
+  it('#793 inceleme 1: son satıra basılı tutunca hedef içerik boyuyla sınırlanır (iOS\'ta altta boşluk kalmaz)', () => {
+    const kaydir = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    mockVeri = [gecmis1, gecmis2, gelecek];
+    const e = ciz();
+    fireEvent(e.getByTestId('gezilerim-gecmis-g2').children[0] as never, 'longPress');
+    const liste = e.getByTestId('secim-liste');
+    fireEvent(liste, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } } });
+    fireEvent(e.getByTestId('secim-satir-g2'), 'layout', { nativeEvent: { layout: { x: 0, y: 900, width: 390, height: 88 } } });
+    fireEvent(liste, 'contentSizeChange', 390, 988);
+    // Ortalamak 794 isterdi; en büyük kaydırma 988 - 300 = 688.
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 688, animated: false });
+    expect(kaydir).toHaveBeenCalledTimes(1);
+    kaydir.mockRestore();
   });
 
   it('Geçmiş ekranında da basılı tutunca seçim; üyesi olduğun gezi ayrılır', async () => {
@@ -251,6 +362,9 @@ describe('ekran', () => {
     expect(e.getByText('1 geziden ayrılınsın mı?')).toBeTruthy();
     expect(e.queryByText('1 gezi silinsin mi?')).toBeNull();
     expect(e.getByText("Düzce Gezisi'nden ayrılırsın; diğerleri için durur.")).toBeTruthy();
+    // #763 KK+3: yalnız ayrılmada "Bu geri alınamaz." yerine davet notu.
+    expect(e.getByText('Yeniden katılmak için davet gerekir.')).toBeTruthy();
+    expect(e.queryByText('Bu geri alınamaz.')).toBeNull();
     expect(e.getByTestId('secim-onay-sil').props.accessibilityLabel).toBe('Ayrıl');
     fireEvent.press(e.getByTestId('secim-onay-sil'));
     await waitFor(() => expect(e.getByText('1 geziden ayrıldın')).toBeTruthy());

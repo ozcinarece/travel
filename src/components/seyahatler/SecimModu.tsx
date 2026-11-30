@@ -5,7 +5,8 @@
 // #E4E7EE, 12 · 16 iç; 52 pt köşe 26 kırmızı #D93A3A 1,5 px çerçeveli "N geziyi sil", 18 pt çöp 2,2) ve onay sayfası (perde
 // Lacivert %38, köşe 22, tutamaç 40 × 5 #D5DAE5; 20/800 başlık; 6 pt madde noktası, 15 / 21 madde, adlar kalın; 14 #5B6178 "Bu
 // geri alınamaz."; 52 pt kırmızı dolu düğme, 15/700 Gece "Vazgeç"). Google fotoğrafı yok: kapak BO'dan ya da yer tutucu.
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -31,6 +32,11 @@ export const gezilerimV17 = {
   tutamac: '#D5DAE5',
 } as const;
 
+/** #763 KK2: mod ekranındaki kısa bildirimin alttan payı: alt çubuk (12 + 52 + güvenli alan, en az 12) ve 12 boşluk. */
+export function secimBildirimAlti(altGuvenli: number): number {
+  return 12 + 52 + Math.max(12, altGuvenli) + 12;
+}
+
 /** Satırın alt yazısı: "Kasım · 5 gün · 3 kişi" (yalnızsan kişi yok). */
 export function secimAlt(sy: SeyahatOzet): string {
   const parcalar = [gecmisAltV14(sy)];
@@ -54,12 +60,31 @@ function Cop() {
   );
 }
 
-/** KK2: üst satır — ✕ (moddan çık), "N seçildi", "Tümünü seç" / "Seçimi kaldır". */
+/** #763 KK4: iOS'ta sayı değişince "N seçildi" duyurulur (Android'de `accessibilityLiveRegion` var). İlk açılış duyurulmaz. */
+function useSayiDuyurusu(n: number) {
+  const onceki = useRef(n);
+  useEffect(() => {
+    if (onceki.current === n) return;
+    onceki.current = n;
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('gezilerimV17.secildi', { n }));
+  }, [n]);
+}
+
+/** KK2: üst satır — ✕ (moddan çık), "N seçildi", "Tümünü seç" / "Seçimi kaldır". #763 KK3: silme sürerken soluk ve kilitli. */
 function SecimUstu({ secim }: { secim: TopluSecim }) {
   const sag = t(secim.hepsiSecili ? 'gezilerimV17.secimiKaldir' : 'gezilerimV17.tumunuSec');
+  const kilitli = secim.calisiyor;
+  useSayiDuyurusu(secim.secilen.length);
   return (
     <View style={s.ust}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('gezilerimV17.cik')} onPress={secim.kapat} style={({ pressed }) => [s.cik, pressed && s.basili]} testID="secim-cik">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('gezilerimV17.cik')}
+        accessibilityState={{ disabled: kilitli }}
+        disabled={kilitli}
+        onPress={secim.kapat}
+        style={({ pressed }) => [s.cik, pressed && s.basili, kilitli && s.kilitli]}
+        testID="secim-cik">
         <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <Path d="M6 6l12 12M18 6L6 18" />
         </Svg>
@@ -67,7 +92,15 @@ function SecimUstu({ secim }: { secim: TopluSecim }) {
       <Text style={s.sayac} accessibilityRole="header" accessibilityLiveRegion="polite">
         {t('gezilerimV17.secildi', { n: secim.secilen.length })}
       </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={sag} onPress={secim.tumunu} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }} testID="secim-tumu">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={sag}
+        accessibilityState={{ disabled: kilitli }}
+        disabled={kilitli}
+        onPress={secim.tumunu}
+        hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+        style={kilitli ? s.kilitli : undefined}
+        testID="secim-tumu">
         <Text style={s.tumu}>{sag}</Text>
       </Pressable>
     </View>
@@ -75,7 +108,21 @@ function SecimUstu({ secim }: { secim: TopluSecim }) {
 }
 
 /** KK1 · KK2: seçim satırı — dokunmak seçer ya da bırakır (gezi açılmaz). */
-function SecimSatiri({ seyahat, kapak, secili, onPress }: { seyahat: SeyahatOzet; kapak: Kapak | null; secili: boolean; onPress: () => void }) {
+function SecimSatiri({
+  seyahat,
+  kapak,
+  secili,
+  kilitli,
+  onPress,
+  onLayout,
+}: {
+  seyahat: SeyahatOzet;
+  kapak: Kapak | null;
+  secili: boolean;
+  kilitli: boolean;
+  onPress: () => void;
+  onLayout?: (y: number, h: number) => void;
+}) {
   const ad = seyahatAdi(seyahat);
   const alt = secimAlt(seyahat);
   return (
@@ -83,9 +130,11 @@ function SecimSatiri({ seyahat, kapak, secili, onPress }: { seyahat: SeyahatOzet
       accessibilityRole="checkbox"
       accessibilityLabel={`${ad}, ${alt}`}
       accessibilityHint={t('gezilerimV17.secimIpucu')}
-      accessibilityState={{ checked: secili }}
+      accessibilityState={{ checked: secili, disabled: kilitli }}
+      disabled={kilitli}
       onPress={onPress}
-      style={({ pressed }) => [s.satir, secili && s.satirSecili, pressed && s.basili]}
+      onLayout={onLayout ? (e) => onLayout(e.nativeEvent.layout.y, e.nativeEvent.layout.height) : undefined}
+      style={({ pressed }) => [s.satir, secili && s.satirSecili, pressed && s.basili, kilitli && s.kilitli]}
       testID={`secim-satir-${seyahat.id}`}>
       <View style={[s.daire, secili ? s.daireSecili : s.daireBos]}>{secili ? <Tik boyut={15} renkli={renk.zemin} kalinlik={3} /> : null}</View>
       <View style={s.foto}>
@@ -158,7 +207,8 @@ function TopluSilOnayi({ secim }: { secim: TopluSecim }) {
           <Madde key={i} parcalar={m} />
         ))}
       </View>
-      <Text style={s.geriAlinamaz}>{t('gezilerimV17.geriAlinamaz')}</Text>
+      {/* #763 KK+3: yalnız ayrılmada geri dönüş yolu var: yeniden davet. */}
+      <Text style={s.geriAlinamaz}>{t(secim.yalnizAyril ? 'gezilerimV17.davetGerekir' : 'gezilerimV17.geriAlinamaz')}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={secim.calisiyor ? t(secim.yalnizAyril ? 'gezilerimV17.ayriliyor' : 'gezilerimV17.siliniyor') : sil}
@@ -169,7 +219,14 @@ function TopluSilOnayi({ secim }: { secim: TopluSecim }) {
         testID="secim-onay-sil">
         {secim.calisiyor ? <ActivityIndicator color={renk.zemin} /> : <Text style={s.onayDugmeMetin}>{sil}</Text>}
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('genel.vazgec')} onPress={secim.onayKapat} disabled={secim.calisiyor} style={s.vazgec} testID="secim-onay-vazgec">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('genel.vazgec')}
+        accessibilityState={{ disabled: secim.calisiyor }}
+        onPress={secim.onayKapat}
+        disabled={secim.calisiyor}
+        style={[s.vazgec, secim.calisiyor && s.kilitli]}
+        testID="secim-onay-vazgec">
         <Text style={s.vazgecMetin}>{t('genel.vazgec')}</Text>
       </Pressable>
     </AltPencere>
@@ -196,12 +253,54 @@ export function SecimEkrani({
 }) {
   const alan = useSafeAreaInsets();
   const tek = secim.secilen.length === 1 && tekrarKurulur.has(secim.secilen[0].id) ? secim.secilen[0] : null;
+  // #763 KK1: basılı tutulan gezinin satırı ekranın dışında kalıyorsa ortalanarak ona kaydırılır (bir kez, açılışta).
+  // Hedef içerik boyuyla sınırlanır: iOS programla kaydırmayı kendisi sınırlamaz, son satırda altta boşluk kalırdı (#793 inceleme 1).
+  const kaydirici = useRef<ScrollView>(null);
+  const gorunurYukseklik = useRef(0);
+  const icerikBoyu = useRef(0);
+  const satirYeri = useRef<{ y: number; h: number } | null>(null);
+  const kaydirildi = useRef(false);
+  const gorunurYap = () => {
+    const yer = satirYeri.current;
+    if (kaydirildi.current || !yer || gorunurYukseklik.current === 0 || icerikBoyu.current === 0) return;
+    kaydirildi.current = true;
+    if (yer.y + yer.h <= gorunurYukseklik.current) return;
+    const ortala = yer.y - (gorunurYukseklik.current - yer.h) / 2;
+    const enCok = icerikBoyu.current - gorunurYukseklik.current;
+    kaydirici.current?.scrollTo({ y: Math.max(0, Math.min(ortala, enCok)), animated: false });
+  };
   return (
     <View style={s.ekran} testID="secim-modu">
       <SecimUstu secim={secim} />
-      <ScrollView contentContainerStyle={s.liste}>
+      <ScrollView
+        ref={kaydirici}
+        contentContainerStyle={s.liste}
+        onLayout={(e) => {
+          gorunurYukseklik.current = e.nativeEvent.layout.height;
+          gorunurYap();
+        }}
+        onContentSizeChange={(_w, h) => {
+          icerikBoyu.current = h;
+          gorunurYap();
+        }}
+        testID="secim-liste">
         {liste.map((sy) => (
-          <SecimSatiri key={sy.id} seyahat={sy} kapak={kapak?.(sy) ?? null} secili={secim.seciliMi(sy.id)} onPress={() => secim.degistir(sy.id)} />
+          <SecimSatiri
+            key={sy.id}
+            seyahat={sy}
+            kapak={kapak?.(sy) ?? null}
+            secili={secim.seciliMi(sy.id)}
+            kilitli={secim.calisiyor}
+            onPress={() => secim.degistir(sy.id)}
+            onLayout={
+              sy.id === secim.ilkId
+                ? (y, h) => {
+                    satirYeri.current = { y, h };
+                    gorunurYap();
+                  }
+                : undefined
+            }
+          />
         ))}
       </ScrollView>
       <AltCubuk
@@ -223,6 +322,7 @@ export function SecimEkrani({
 
 const s = StyleSheet.create({
   basili: { opacity: 0.85 },
+  kilitli: { opacity: 0.4 },
   ekran: { flex: 1, backgroundColor: renk.zemin },
   ust: { paddingTop: 10, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 },
   cik: { width: minDokunma, height: minDokunma, borderRadius: minDokunma / 2, backgroundColor: gezilerimV17.dugmeZemin, alignItems: 'center', justifyContent: 'center' },

@@ -1,12 +1,12 @@
 import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DavetLinkAlani } from '@/components/DavetLinkAlani';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { PaylasimCekmecesi } from '@/components/paylasim/PaylasimCekmecesi';
-import { SecimEkrani } from '@/components/seyahatler/SecimModu';
+import { SecimEkrani, secimBildirimAlti } from '@/components/seyahatler/SecimModu';
 import { BolumBasligi, BosHal, DavetKartiV14, GecmisSatiriV14, Izgara, SimdiKarti, TumDavetlerBag, YaklasanKarti, YeniGeziDugmesi } from '@/components/seyahatler/GezilerimV14';
 import { Buton } from '@/components/ui/Buton';
 import { KisaBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
@@ -17,6 +17,7 @@ import { anaSayfaBasligi, davetEtiketi, dugmeIpuclari, useDavetEylemleri } from 
 import { useSehirler } from '@/features/icerik/sorgular';
 import { useProfil } from '@/features/profil/sorgular';
 import { useSeyahatEylemleri } from '@/features/seyahatler/eylemler';
+import { useKaydirmaYeri } from '@/features/seyahatler/kaydirmaYeri';
 import {
   arkadaslarNerede,
   arkadaslarNeredeMetni,
@@ -76,6 +77,8 @@ export default function GezilerimEkrani() {
   const secilebilir = useMemo(() => [...bolumler.simdi, ...bolumler.yaklasan, ...bolumler.gecmis], [bolumler]);
   const gecmisIdler = useMemo(() => new Set(bolumler.gecmis.map((sy) => sy.id)), [bolumler]);
   const secim = useTopluSecim(secilebilir, bildirim.goster);
+  const kaydirma = useKaydirmaYeri(secim.acik);
+  const alan = useSafeAreaInsets();
   const gezinme = useNavigation();
   // Boyamadan önce: mod açıldığı ilk karede menü görünmesin.
   useLayoutEffect(() => {
@@ -93,12 +96,14 @@ export default function GezilerimEkrani() {
     return (
       <SafeAreaView style={s.ekran} edges={['top']}>
         <SecimEkrani secim={secim} liste={secilebilir} kapak={kapak} tekrarKurulur={gecmisIdler} onTekrarKur={tekrarKur} />
+        {/* #763 KK2: hata sonrası mod açık kaldığında sonuç bildirimi alt çubuğun üstünde görünür. */}
+        <KisaBildirim metin={bildirim.metin} alt={secimBildirimAlti(alan.bottom)} />
       </SafeAreaView>
     );
 
   return (
     <SafeAreaView style={s.ekran} edges={['top']}>
-      <ScrollView contentContainerStyle={s.icerik} refreshControl={<RefreshControl refreshing={seyahatler.isRefetching} onRefresh={() => Promise.all([seyahatler.refetch(), davet.yenile()])} />}>
+      <ScrollView {...kaydirma} contentContainerStyle={s.icerik} refreshControl={<RefreshControl refreshing={seyahatler.isRefetching} onRefresh={() => Promise.all([seyahatler.refetch(), davet.yenile()])} />}>
         <View style={s.ust}>
           <Text accessibilityRole="header" style={s.baslik}>
             {t('seyahatlerim.baslik')}
