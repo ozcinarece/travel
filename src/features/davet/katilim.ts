@@ -94,16 +94,18 @@ export function ayrilmaEki(ad: string): string {
 export function tamlayanEki(ad: string): string {
   const temiz = ad.trim();
   if (!temiz) return '';
-  const kucuk = temiz.toLocaleLowerCase('tr');
+  // #779 KK3: sondaki harf olmayan karakterler (emoji, nokta, boşluk) uyuma katılmaz: "Ayşe 🌸" → "Ayşe 🌸'nin".
+  const harfler = Array.from(temiz.normalize('NFC').toLocaleLowerCase('tr')).filter((c) => /\p{L}/u.test(c));
   let sonUnlu = '';
-  for (let i = kucuk.length - 1; i >= 0; i--) {
-    if (ON.includes(kucuk[i])) {
-      sonUnlu = kucuk[i];
+  for (let i = harfler.length - 1; i >= 0; i--) {
+    if (ON.includes(harfler[i])) {
+      sonUnlu = harfler[i];
       break;
     }
   }
   const unlu = DORTLU[sonUnlu] ?? 'i';
-  const kaynastirma = ON.includes(kucuk[kucuk.length - 1]) ? 'n' : '';
+  const sonHarf = harfler[harfler.length - 1];
+  const kaynastirma = sonHarf && ON.includes(sonHarf) ? 'n' : '';
   return `${temiz}'${kaynastirma}${unlu}n`;
 }
 

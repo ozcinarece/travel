@@ -4,7 +4,7 @@ import { degisiklikGruplari } from '@/features/program/degisiklikMetni';
 import type { Degisiklik } from '@/lib/tipler';
 import { yerelAn } from '@/lib/zaman';
 
-import { enYakinGun, kapanisSecenekleri, kapanisZamani, okunduMu, oylamaOzeti, sistemSatirlari, tarihEtiketi, zamanCizelgesi, type Mesaj, type Oylama } from '../sohbet';
+import { enYakinGun, kapanisSecenekleri, kapanisZamani, okunduMu, oylamaOzeti, sistemSatirlari, tarihEtiketi, taslagiEkle, zamanCizelgesi, type Mesaj, type Oylama } from '../sohbet';
 
 const IST = 'Europe/Istanbul';
 const d = (id: number, at: string, ek: Partial<Degisiklik> = {}): Degisiklik => ({ id, user_id: 'mert', entity: 'stops', entity_id: `s${id}`, field: 'day_id', old: 'g1', new: 'g2', at, ...ek });
@@ -119,5 +119,19 @@ describe('#184 KK2 mekan kartı: en yakın gün', () => {
     const sn = (a: { lat: number }, b: { lat: number }) => Math.abs(a.lat - b.lat) * 100_000;
     expect(enYakinGun({ lat: 1, lng: 0 }, [{ gunIndex: 2, konum: { lat: 1.01, lng: 0 } }, { gunIndex: 1, konum: { lat: 1.0054, lng: 0 } }], sn)).toEqual({ gunIndex: 1, dk: 9 });
     expect(enYakinGun({ lat: 1, lng: 0 }, [], sn)).toBeNull();
+  });
+});
+
+describe('#779 KK1 taslagiEkle', () => {
+  it('boş alana hazır metin olduğu gibi gelir', () => {
+    expect(taslagiEkle('', 'IBAN atar mısın?')).toBe('IBAN atar mısın?');
+    expect(taslagiEkle('  \n', 'IBAN atar mısın?')).toBe('IBAN atar mısın?');
+  });
+  it('dolu alanda kullanıcının metni kalır, hazır metin alt satıra eklenir', () => {
+    expect(taslagiEkle('Selam ', 'IBAN atar mısın?')).toBe('Selam\nIBAN atar mısın?');
+    expect(taslagiEkle('Selam\n\n', 'IBAN atar mısın?')).toBe('Selam\nIBAN atar mısın?');
+  });
+  it('aynı hazır metin ikinci kez eklenmez', () => {
+    expect(taslagiEkle('Selam\nIBAN atar mısın?', 'IBAN atar mısın?')).toBe('Selam\nIBAN atar mısın?');
   });
 });

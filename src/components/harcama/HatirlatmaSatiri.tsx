@@ -43,7 +43,7 @@ export function HatirlatmaSatiri({
           <Text style={s.dugmeMetin}>{t('harcama.bakiyeler')}</Text>
         </Pressable>
       </View>
-      {alacakli ? <IbanKutusu ad={k.ad(alacakli.id)} iban={ibanlar?.get(alacakli.id)} tutar={alacakli.tutar} seyahatId={seyahatId} /> : null}
+      {alacakli ? <IbanKutusu ad={k.ad(alacakli.id)} iban={ibanlar?.get(alacakli.id)} tutar={alacakli.tutar} seyahatId={seyahatId} ayrildi={!k.uyeIdleri.includes(alacakli.id)} /> : null}
     </View>
   );
 }

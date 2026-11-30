@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState, StyleSheet, type AppStateStatus } from 'react-native';
+import { AppState, StyleSheet, TextInput, type AppStateStatus } from 'react-native';
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek } from '@/features/yerler/api';
@@ -645,14 +645,23 @@ describe('#230 KK2: Sohbette iste', () => {
     const { router } = jest.requireMock<{ router: { setParams: jest.Mock } }>('expo-router');
     expect(router.setParams).toHaveBeenCalledWith({ taslak: undefined });
   });
-  it('yarım yazılmış metin ezilmez', async () => {
+  it('#779 KK4: hazır metin gelince yazı alanı odaklanır', async () => {
+    const odak = jest.spyOn(TextInput.prototype as unknown as { focus: () => void }, 'focus');
+    mockParametreler = { id: 't1', taslak: 'Hazır metin' };
+    const { getByText, qc } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('Cumartesi akşam için oylama açtım:'));
+    await sakinles(qc);
+    await waitFor(() => expect(odak).toHaveBeenCalled());
+    odak.mockRestore();
+  });
+  it('yarım yazılmış metin ezilmez; hazır metin altına yeni satırla eklenir (#779 KK1)', async () => {
     const { getByText, getByLabelText, qc, rerender } = ciz(<SohbetSekmesi />);
     await waitFor(() => getByText('Cumartesi akşam için oylama açtım:'));
     await sakinles(qc);
     fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'Selam');
     mockParametreler = { id: 't1', taslak: 'Hazır metin' };
     rerender(<SohbetSekmesi />);
-    await waitFor(() => expect(getByLabelText('Mesaj yaz…').props.value).toBe('Selam'));
+    await waitFor(() => expect(getByLabelText('Mesaj yaz…').props.value).toBe('Selam\nHazır metin'));
   });
 });
 
