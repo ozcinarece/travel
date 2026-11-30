@@ -56,10 +56,15 @@ describe('#801 KK1 · #811 KK3 Yol fiyatları hata hali', () => {
   });
 
   it('önceki sayılar varken yeniden deneme düşerse kartlar eski sayıyı gösterir, üst satır çıkmaz', () => {
-    mockIstatistik = { isError: true, refetch: mockYeniden, data: new Map() };
+    mockIstatistik = {
+      isError: true,
+      refetch: mockYeniden,
+      data: new Map([['c1', { yol_cifti_id: 'c1', kesinlesen: 2, ortanca_gercek_kurus: null, ortanca_sapma_yuzde: null }]]),
+    };
     const { queryByText, getAllByText } = render(sar(<YolFiyatlariSayfasi />));
     expect(queryByText('Kesinleşen: alınamadı')).toBeNull();
-    expect(getAllByText('Kesinleşen: —')).toHaveLength(2);
+    expect(queryByText('Kesinleşen 2 · —')).toBeTruthy();
+    expect(getAllByText('Kesinleşen: —')).toHaveLength(1);
   });
 
   it('yüklenirken satır çıkmaz; veri gelince 1–2 kesinleşmede N görünür', () => {

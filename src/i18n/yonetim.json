@@ -415,7 +415,7 @@
       "ilkAcilisBekleniyor": "İlk açılıştan plana · veri bekleniyor",
       "yol": "Yol: {acildi} açıldı → {oy} oy → {taslak} taslak",
       "yolAcilisBekleniyor": "Yol: açılış bekleniyor → {oy} oy → {taslak} taslak",
-      "yolKismi": "Yol: {acildi} açıldı (sayım yeni, önceki açılışlar yok) → {oy} oy → {taslak} taslak",
+      "yolKismi": "Yol: {acildi} açıldı (sayım sonradan başladı, öncekiler sayılmadı) → {oy} oy → {taslak} taslak",
       "yolYok": "Yol · bu dönemde yok",
       "yolIpucu": "Olay sayısı; tekrar açılış ve oy değişikliği de sayılır.",
       "yolBekleniyor": "Yol: veri bekleniyor",
