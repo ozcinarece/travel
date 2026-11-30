@@ -39,6 +39,16 @@ describe('#421 BO bölüm listesi: sekme adı notu', () => {
     expect(ty('rehberEditor.sekmeAdi', { ad: tr.rehber.bolum.yemek })).toBe('Uygulamada sekme adı: Ne yenir');
   });
 
+  it('not satıra aria-describedby ile bağlı; serbest bölümde bağ yok', () => {
+    const ekran = ciz([bolum('b1', 'Ne yenir', 'yemek'), bolum('b2', 'Gece hayatı', null)]);
+    const not = ekran.getByText(ty('rehberEditor.sekmeAdi', { ad: tr.rehber.bolum.yemek }));
+    const satirlar = ekran.UNSAFE_root.findAll((n) => n.type === 'div' && n.props.role === 'button');
+    expect(satirlar).toHaveLength(2);
+    expect(satirlar[0].props['aria-describedby']).toBe(not.props.nativeID);
+    expect(not.props.nativeID).toBe('bolum-sekme-b1');
+    expect(satirlar[1].props['aria-describedby']).toBeUndefined();
+  });
+
   it('KK2: serbest bölümde not çıkmaz', () => {
     const ekran = ciz([bolum('b1', 'Gece hayatı', null)]);
     expect(ekran.queryByText(/Uygulamada sekme adı/)).toBeNull();
