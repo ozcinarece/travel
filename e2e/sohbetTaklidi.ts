@@ -91,7 +91,10 @@ export async function sohbetTaklidi(page: Page): Promise<SohbetTaklidi> {
     if (yol === '/rest/v1/mesajlar') {
       if (yontem === 'POST') {
         const govde = istek.postDataJSON() as Partial<Mesaj> | Partial<Mesaj>[];
-        for (const m of Array.isArray(govde) ? govde : [govde]) mesajlar.unshift(yeniMesaj({ ...m, user_id: oturum().user.id }));
+        const yeniler = (Array.isArray(govde) ? govde : [govde]).map((m) => yeniMesaj({ ...m, user_id: oturum().user.id }));
+        for (const m of yeniler) mesajlar.unshift(m);
+        // #227: `insert().select('id').single()` eklenen satırı ister (Geri al gerçek kimliği siler).
+        if (url.searchParams.get('select')) return route.fulfill({ status: 201, headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify(tek ? yeniler[0] : yeniler) });
         return route.fulfill({ status: 201, headers: CORS, body: '' });
       }
       if (yontem === 'GET') return json(mesajlar.filter((m) => m.trip_id === SEYAHAT));
