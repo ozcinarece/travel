@@ -302,7 +302,8 @@ const BASLIK = "Eskişehir'de öne çıkanlar";
 
 /** Çekmece ekran yüksekliği ölçülünce çizilir (HaritaEkrani `onLayout`); il listesi gelince (pin) ölçülür. */
 async function olc(pin: string) {
-  await screen.findByTestId(pin);
+  // CI'da suite'in ilk çizimi soğuk (il listesi + Yakınında + Listendekiler): varsayılan 1 sn yetmeyebiliyor (bugunEkle579 kalıbı).
+  await screen.findByTestId(pin, {}, { timeout: 8000 });
   fireEvent(screen.root, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 800 } } });
 }
 
