@@ -1,0 +1,145 @@
+// #800 KK5 (UX önerileri kanvası `Canta_v20_Aktar`): "Çantanı listenden doldur" — gezinin adı, "Bu gezi ne tür?" hapları (seçim
+// gezinin türüne yazılır, sonraki açılışlarda dolu gelir), türe uyan eşyalar (etiket kesişimi + her gezi) kategoriye göre işaretli;
+// satır altında eşleşen etiketler. Çantada olan tekrar listelenmez. "N eşyayı çantama ekle", "Boş başla".
+// Parça 2 (ortak listede başkasının getirdiği aynı adlı eşya işaretsiz, "Ortak listede · {ad} getiriyor") ortak liste ile gelir.
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ETIKETLER, etiketAdi, hapSirasi, kategoriGruplari, uyanEsyalar, type CantaMaddesi, type Etiket, type Esya, type OzelKategori, type UyanEsya } from '@/features/canta/canta';
+import { t } from '@/i18n';
+import { cantaV20, renk, yazi } from '@/theme';
+
+import { AltAlan, cantaStil, GeriDugmesi, GrupBasligi, Hap, OnayDairesi, TuruncuDugme } from './CantaParcalari';
+
+type Props = {
+  geziAdi: string;
+  /** Eşya listesi (yüklenmediyse null: gösterge). */
+  esyalar: Esya[] | null;
+  /** Eşya listesi okunamadı: "Eşya listen açılamadı." ve "Tekrar dene" (`onTekrar`). */
+  esyaHatasi?: boolean;
+  onTekrar?: () => void;
+  ozelKategoriler: OzelKategori[];
+  maddeler: CantaMaddesi[];
+  /** Gezinin kayıtlı türü (açılıştaki değer; sayfa kendi seçimini tutar). */
+  turler: string[];
+  mesgul: boolean;
+  hata?: string | null;
+  onGeri: () => void;
+  onEkle: (esyalar: UyanEsya[], turler: string[]) => void;
+  onBosBasla: (turler: string[]) => void;
+};
+
+export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKategoriler, maddeler, turler, mesgul, hata, onGeri, onEkle, onBosBasla }: Props) {
+  const kenar = useSafeAreaInsets();
+  const [secilenTurler, setSecilenTurler] = useState<string[]>(turler);
+  // İşareti kaldırılan eşyalar (varsayılan: uyanların hepsi işaretli).
+  const [kaldirilan, setKaldirilan] = useState<Set<string>>(() => new Set());
+  // Hap sırası liste gelince bir kez kurulur (dokunuşta zıplamaz): kayıtlı türler önde, sonra eşya listesinde en çok geçenler
+  // (kanvas: Kamp, Araba yolculuğu ✓, Doğa yürüyüşü, Şehir).
+  const [sira, setSira] = useState<Etiket[] | null>(() => (esyalar ? hapSirasi(turler, esyalar) : null));
+  if (sira === null && esyalar) setSira(hapSirasi(turler, esyalar));
+  const haplar = sira ?? hapSirasi(turler);
+
+  const uyanlar = useMemo(() => uyanEsyalar(esyalar ?? [], secilenTurler, maddeler), [esyalar, secilenTurler, maddeler]);
+  const gruplar = kategoriGruplari(uyanlar, ozelKategoriler);
+  const secili = uyanlar.filter((e) => !kaldirilan.has(e.id));
+  const turSirali = ETIKETLER.filter((e) => secilenTurler.includes(e));
+
+  const turDegistir = (e: string) => setSecilenTurler((x) => (x.includes(e) ? x.filter((y) => y !== e) : [...x, e]));
+  const isaretDegistir = (id: string) =>
+    setKaldirilan((x) => {
+      const y = new Set(x);
+      if (y.has(id)) y.delete(id);
+      else y.add(id);
+      return y;
+    });
+
+  return (
+    <View style={cantaStil.ekran}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 170 }} showsVerticalScrollIndicator={false}>
+        <View style={[s.ust, { paddingTop: kenar.top + 8 }]}>
+          <GeriDugmesi onPress={onGeri} />
+          <Text style={s.gezi} numberOfLines={1}>
+            {geziAdi}
+          </Text>
+          <Text accessibilityRole="header" style={s.baslik}>
+            {t('canta.doldur.baslik')}
+          </Text>
+        </View>
+        <Text style={s.soru}>{t('canta.doldur.geziTuru')}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.haplar}>
+          {haplar.map((e) => (
+            <Hap key={e} rol="checkbox" tikli metin={etiketAdi(e)} secili={secilenTurler.includes(e)} onPress={() => turDegistir(e)} />
+          ))}
+        </ScrollView>
+
+        {esyalar === null && esyaHatasi ? (
+          <View style={s.hataKutu}>
+            <Text style={cantaStil.ikincil}>{t('canta.listem.yuklenemedi')}</Text>
+            <Pressable accessibilityRole="button" onPress={onTekrar} hitSlop={10}>
+              <Text style={cantaStil.baglanti}>{t('canta.listem.tekrarDene')}</Text>
+            </Pressable>
+          </View>
+        ) : esyalar === null ? (
+          <ActivityIndicator color={cantaV20.ikincil} style={{ paddingTop: 24 }} />
+        ) : (
+          gruplar.map((g) => (
+            <View key={g.anahtar}>
+              <GrupBasligi baslik={g.baslik} sayi={t('canta.doldur.grupSayi', { n: g.ogeler.filter((e) => !kaldirilan.has(e.id)).length, m: g.ogeler.length })} ustBosluk={16} />
+              {g.ogeler.map((e) => {
+                const isaretli = !kaldirilan.has(e.id);
+                const alt = e.eslesen.map(etiketAdi).join(', ');
+                return (
+                  <Pressable
+                    key={e.id}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: isaretli }}
+                    accessibilityLabel={alt ? `${e.ad}, ${alt}` : e.ad}
+                    onPress={() => isaretDegistir(e.id)}
+                    style={s.satir}>
+                    <OnayDairesi isaretli={isaretli} />
+                    <View style={s.satirMetin}>
+                      <Text style={s.ad}>{e.ad}</Text>
+                      {alt ? <Text style={s.alt}>{alt}</Text> : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))
+        )}
+        {hata ? <Text style={s.hata}>{hata}</Text> : null}
+      </ScrollView>
+
+      <AltAlan alt={26}>
+        <View style={s.altIc}>
+          <View style={s.dugme}>
+            <TuruncuDugme metin={t('canta.doldur.ekle', { n: secili.length })} onPress={() => onEkle(secili, turSirali)} pasif={secili.length === 0} mesgul={mesgul} />
+          </View>
+          <Pressable accessibilityRole="button" onPress={() => onBosBasla(turSirali)} disabled={mesgul} style={s.bos}>
+            <Text style={cantaStil.baglanti}>{t('canta.doldur.bosBasla')}</Text>
+          </Pressable>
+        </View>
+      </AltAlan>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  ust: { paddingHorizontal: 16, gap: 4 },
+  gezi: { paddingTop: 10, fontFamily: yazi.kalin, fontSize: 13, color: cantaV20.ikincil },
+  baslik: { fontFamily: yazi.ekstra, fontSize: 24, color: renk.metin },
+  soru: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 8, fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },
+  haplar: { gap: 8, paddingHorizontal: 16 },
+  satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi },
+  satirMetin: { flex: 1 },
+  ad: { fontFamily: yazi.normal, fontSize: 16, color: renk.metin },
+  alt: { fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
+  hataKutu: { paddingTop: 16, paddingHorizontal: 16, gap: 8 },
+  hata: { paddingTop: 12, paddingHorizontal: 16, fontFamily: yazi.yari, fontSize: 13, color: renk.uyari },
+  altIc: { alignItems: 'center', gap: 10 },
+  dugme: { alignSelf: 'stretch' },
+  // "Boş başla" 14/700 Gece; dokunma alanı 44 (kanvasta yalnız yazı).
+  bos: { minHeight: 44, marginVertical: -13, justifyContent: 'center', paddingHorizontal: 16 },
+});
