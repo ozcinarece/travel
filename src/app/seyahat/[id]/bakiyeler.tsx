@@ -135,7 +135,7 @@ export default function BakiyelerEkrani() {
                     ) : null}
                   </View>
                   {/* #230: borçluya, IBAN sorgusu yanıt verince (yüklenirken "eklemedi" yanlış görünmesin). */}
-                  {veren && ibanlar.data ? <IbanKutusu ad={k.ad(x.kime)} iban={iban} tutar={x.tutar} seyahatId={id} /> : null}
+                  {veren && ibanlar.data ? <IbanKutusu ad={k.ad(x.kime)} iban={iban} tutar={x.tutar} seyahatId={id} ayrildi={!k.uyeIdleri.includes(x.kime)} /> : null}
                 </View>
               );
             })
@@ -208,7 +208,7 @@ const s = StyleSheet.create({
   kalin: { fontFamily: yazi.ekstra },
   transfer: { gap: 10, padding: 12, borderRadius: 16, backgroundColor: renk.zemin },
   transferUst: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  buz: { height: 34, paddingHorizontal: 12, borderRadius: 12, backgroundColor: renk.yuzey, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+  buz: { height: 34, paddingHorizontal: 14, borderRadius: 12, backgroundColor: renk.yuzey, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   buzMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },
   geriAl: { fontFamily: yazi.ekstra, fontSize: 12, color: renk.ana },
   gece: { padding: 14, borderRadius: 20, backgroundColor: renk.ana, gap: 8 },

@@ -48,6 +48,7 @@ import {
   saatMetni,
   sistemSatirlari,
   tarihEtiketi,
+  taslagiEkle,
   zamanCizelgesi,
   type CizelgeOgesi,
   type Mesaj,
@@ -138,17 +139,36 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   const mekanEkle = useMekanEkle(seyahat.id);
 
   const [metin, setMetin] = useState('');
-  // #230 KK2: Bakiyeler'deki "Sohbette iste" hazır metni yazı alanına koyar; gönderilmez. Yarım yazılmış metin ezilmez.
+  // #230 KK2: Bakiyeler'deki "Sohbette iste" hazır metni yazı alanına koyar; gönderilmez. Yarım yazılmış metin ezilmez:
+  // hazır metin onun altına yeni satırla eklenir (#779 KK1). Alan odaklanır, klavye açılır (#779 KK4, kanvas 25e-B).
   // Parametre bir kez okunup silinir (aynı metin sonra yine gelebilsin).
   const { taslak } = useLocalSearchParams<{ taslak?: string }>();
+  const girisRef = useRef<TextInput>(null);
+  const cevrimdisiRef = useRef(cevrimdisi);
+  useEffect(() => {
+    cevrimdisiRef.current = cevrimdisi;
+  }, [cevrimdisi]);
   const [okunanTaslak, setOkunanTaslak] = useState<string | undefined>(undefined);
+  // Her yeni hazır metinde artar; odak ayrı etkide verilir ki parametre silinince (taslak → undefined) zamanlayıcı iptal olmasın.
+  const [odakIstegi, setOdakIstegi] = useState(0);
   if (taslak !== okunanTaslak) {
     setOkunanTaslak(taslak);
-    if (taslak) setMetin((m) => (m.trim() ? m : taslak));
+    if (taslak) {
+      setMetin((m) => taslagiEkle(m, taslak));
+      setOdakIstegi((n) => n + 1);
+    }
   }
   useEffect(() => {
     if (taslak) router.setParams({ taslak: undefined });
   }, [taslak]);
+  useEffect(() => {
+    if (odakIstegi === 0) return;
+    // Sekme geçişi bitsin diye kısa gecikme; çevrimdışıyken alan yazılamaz, odak verilmez.
+    const z = setTimeout(() => {
+      if (!cevrimdisiRef.current) girisRef.current?.focus();
+    }, 50);
+    return () => clearTimeout(z);
+  }, [odakIstegi]);
   const [acik, setAcik] = useState<Acik>(null);
   const [menuMesaj, setMenuMesaj] = useState<Mesaj | null>(null);
   const [fotoYukleniyor, setFotoYukleniyor] = useState(false);
@@ -557,6 +577,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         </View>
         <View style={s.girisSatiri}>
           <TextInput
+            ref={girisRef}
             value={metin}
             onChangeText={setMetin}
             placeholder={t('sohbet.yaz')}

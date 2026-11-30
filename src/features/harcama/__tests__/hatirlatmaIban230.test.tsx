@@ -9,8 +9,8 @@ import type { Kisiler } from '@/features/harcama/metin';
 
 jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), push: jest.fn() } }));
 
-const AD: Record<string, string> = { ayse: 'Ayşe', mert: 'Mert' };
-const k = { ad: (id: string) => AD[id] ?? id, foto: () => null, renk: () => '#152a6b' } as unknown as Kisiler;
+const AD: Record<string, string> = { ayse: 'Ayşe', mert: 'Mert', mertY: 'Mert Yılmaz' };
+const k = { ad: (id: string) => AD[id] ?? 'Ayrılan üye', foto: () => null, renk: () => '#152a6b', uyeIdleri: Object.keys(AD) } as unknown as Kisiler;
 const ozet = (karsilar: { id: string; tutar: number }[]) => ({ benimNet: -karsilar.reduce((a, x) => a + x.tutar, 0), karsilar }) as unknown as HarcamaOzeti;
 
 describe('#230 HatirlatmaSatiri IBAN kutusu', () => {
@@ -34,5 +34,18 @@ describe('#230 HatirlatmaSatiri IBAN kutusu', () => {
     expect(r1.queryByText(/IBAN/)).toBeNull();
     const r2 = render(<HatirlatmaSatiri ozet={ozet([{ id: 'mert', tutar: 16000 }, { id: 'ayse', tutar: 100 }])} k={k} ibanlar={new Map()} onBakiyeler={() => {}} seyahatId="t1" />);
     expect(r2.queryByText(/IBAN/)).toBeNull();
+  });
+  it('#779 KK2: B satırında ve hazır metinde yalnız ilk ad', () => {
+    const { router } = jest.requireMock<{ router: { navigate: jest.Mock } }>('expo-router');
+    router.navigate.mockClear();
+    const { getByText, getByLabelText } = render(<HatirlatmaSatiri ozet={ozet([{ id: 'mertY', tutar: 16000 }])} k={k} ibanlar={new Map()} onBakiyeler={() => {}} seyahatId="t1" />);
+    expect(getByText('Mert IBAN eklemedi')).toBeTruthy();
+    fireEvent.press(getByLabelText("Mert'in IBAN'ını sohbette iste"));
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/sohbet', params: { id: 't1', taslak: "Mert, sana 160 ₺ göndereceğim. IBAN'ını atar mısın?" } });
+  });
+  it('#779 KK2: ayrılan üyeye Sohbette iste yok, yalnız "IBAN eklemedi"', () => {
+    const { getByText, queryByRole } = render(<HatirlatmaSatiri ozet={ozet([{ id: 'eski', tutar: 16000 }])} k={k} ibanlar={new Map()} onBakiyeler={() => {}} seyahatId="t1" />);
+    expect(getByText('Ayrılan üye IBAN eklemedi')).toBeTruthy();
+    expect(queryByRole('button', { name: /sohbette iste/ })).toBeNull();
   });
 });

@@ -1,12 +1,14 @@
 // #230 (kanvas 25e): borçlunun satırında alacaklının IBAN kutusu. A: gri kutuda "{Ad}'ın IBAN'ı" + IBAN, yanında 44 pt "Paylaş"
 // (React Native Share; Kopyala telefonun paylaşım penceresinde, yeni paket yok). B: IBAN yoksa "{Ad} IBAN eklemedi" + "Sohbette iste";
 // dokununca Sohbet açılır, yazı alanına hazır metin gelir (gönderilmez).
+// #779 KK2: B satırında ve hazır metinde yalnız ilk ad ("Mert Yılmaz" → "Mert"); seyahatten ayrılan üyeye "Sohbette iste" yok.
 import { router } from 'expo-router';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Ikon } from '@/components/ui/Ikon';
 import { tamlayanEki } from '@/features/davet/katilim';
 import { ibanBicimle, paraMetni } from '@/features/harcama/hesap';
+import { ilkAd } from '@/features/paylasim/baslik';
 import { t } from '@/i18n';
 import { renk, yazi } from '@/theme';
 
@@ -15,7 +17,20 @@ export function ibanIsteMetni(ad: string, tutarKurus: number): string {
   return t('harcama.ibanKutusu.isteMetin', { ad, tutar: paraMetni(tutarKurus) });
 }
 
-export function IbanKutusu({ ad, iban, tutar, seyahatId }: { ad: string; iban: string | undefined; tutar: number; seyahatId: string }) {
+export function IbanKutusu({
+  ad,
+  iban,
+  tutar,
+  seyahatId,
+  ayrildi = false,
+}: {
+  ad: string;
+  iban: string | undefined;
+  tutar: number;
+  seyahatId: string;
+  /** Alacaklı seyahatten ayrıldı: yalnız "IBAN eklemedi" satırı; adı ("Ayrılan üye") kısaltılmaz. */
+  ayrildi?: boolean;
+}) {
   const sahibi = tamlayanEki(ad);
   if (iban) {
     return (
@@ -38,14 +53,22 @@ export function IbanKutusu({ ad, iban, tutar, seyahatId }: { ad: string; iban: s
       </View>
     );
   }
+  if (ayrildi) {
+    return (
+      <View style={s.kutu}>
+        <Text style={[s.sol, s.eklemedi]}>{t('harcama.ibanKutusu.eklemedi', { ad })}</Text>
+      </View>
+    );
+  }
+  const kisa = ilkAd(ad) ?? ad;
   // Bakiyeler (sekmeler) ile aynı yığında: navigate açık Sohbet sekmesine geçer, ikinci bir kopya açmaz.
-  const iste = () => router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/sohbet', params: { id: seyahatId, taslak: ibanIsteMetni(ad, tutar) } });
+  const iste = () => router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/sohbet', params: { id: seyahatId, taslak: ibanIsteMetni(kisa, tutar) } });
   return (
     <View style={s.kutu}>
-      <Text style={[s.sol, s.eklemedi]}>{t('harcama.ibanKutusu.eklemedi', { ad })}</Text>
+      <Text style={[s.sol, s.eklemedi]}>{t('harcama.ibanKutusu.eklemedi', { ad: kisa })}</Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('harcama.ibanKutusu.isteEtiket', { sahibi })}
+        accessibilityLabel={t('harcama.ibanKutusu.isteEtiket', { sahibi: tamlayanEki(kisa) })}
         onPress={iste}
         style={({ pressed }) => [s.dugme, s.iste, pressed && { opacity: 0.85 }]}
       >

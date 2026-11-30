@@ -176,3 +176,14 @@ export function enYakinGun(
   }
   return en;
 }
+
+/**
+ * #779 KK1: "Sohbette iste" hazır metni yazı alanına gelir. Alan boşsa metin olduğu gibi konur; doluysa kullanıcının metni
+ * silinmez, hazır metin altına yeni satırla eklenir (sondaki boşluk ve satır sonları kırpılır). Aynı hazır metin zaten alanın sonundaysa
+ * (gönderilmeden ikinci kez "Sohbette iste") tekrar eklenmez.
+ */
+export function taslagiEkle(mevcut: string, taslak: string): string {
+  if (!mevcut.trim()) return taslak;
+  if (mevcut.trimEnd().endsWith(taslak)) return mevcut;
+  return `${mevcut.replace(/\s+$/, '')}\n${taslak}`;
+}

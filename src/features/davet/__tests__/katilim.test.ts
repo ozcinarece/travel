@@ -81,4 +81,11 @@ describe('#230 tamlayanEki', () => {
     expect(tamlayanEki('Mustafa')).toBe("Mustafa'nın");
     expect(tamlayanEki(' ')).toBe('');
   });
+  it('#779 KK3: sondaki emoji, nokta ve boşluk atlanır, son harfe bakılır', () => {
+    expect(tamlayanEki('Ayşe 🌸')).toBe("Ayşe 🌸'nin");
+    expect(tamlayanEki('Mert.')).toBe("Mert.'in");
+    expect(tamlayanEki('Burak 🚗 ')).toBe("Burak 🚗'ın");
+    expect(tamlayanEki('Defne!!')).toBe("Defne!!'nin");
+    expect(tamlayanEki('🌸')).toBe("🌸'in");
+  });
 });
