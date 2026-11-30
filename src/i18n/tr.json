@@ -1669,6 +1669,20 @@
       "kapanis_yarin": "Yarın 12:00",
       "not": "Not (isteğe bağlı)",
       "gonder": "Oylamayı gönder"
+    },
+    "foto": {
+      "onizlemeBaslik": "{hedef} gönder",
+      "onizlemeBaslikEksiz": "Sohbete gönder",
+      "vazgec": "Vazgeç",
+      "secilen": "Seçilen fotoğraf",
+      "not": "Not",
+      "notEkle": "Not ekle…",
+      "gonder": "Gönder",
+      "gonderildi": "Fotoğraf gönderildi",
+      "geriAl": "Geri al",
+      "gonderilen": "Gönderilen fotoğraf",
+      "silmeIpucu": "Kendi mesajını silmek için basılı tut.",
+      "tamam": "Tamam"
     }
   },
   "serit": {

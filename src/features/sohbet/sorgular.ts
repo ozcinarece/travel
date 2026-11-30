@@ -127,9 +127,11 @@ export function useMesajGonder(seyahatId: string) {
   const qc = useQueryClient();
   const { session } = useOturum();
   return useMutation({
-    mutationFn: async (m: YeniMesaj) => {
-      const { error } = await supabase.from('mesajlar').insert({ trip_id: seyahatId, ...m });
+    // #227 KK3: sunucunun verdiği kimlik döner ("Geri al" gerçek mesajı siler).
+    mutationFn: async (m: YeniMesaj): Promise<string | null> => {
+      const { data, error } = await supabase.from('mesajlar').insert({ trip_id: seyahatId, ...m }).select('id').single();
       if (error) throw error;
+      return (data as { id?: string } | null)?.id ?? null;
     },
     // İyimser: mesaj hemen balonda görünür, sunucu yanıtıyla gerçeği gelir.
     onMutate: (m) => {
@@ -199,16 +201,24 @@ export function useOylamaOlustur(seyahatId: string) {
   });
 }
 
-/** KK6: tek fotoğraf, galeriden (kamera izni metni app.config'te yok — yeni build ister) → sohbet/{seyahat}/…jpg. */
-export async function sohbetFotoSecVeYukle(seyahatId: string): Promise<string | null> {
+/** Galeriden seçilen, henüz yüklenmemiş fotoğraf (#227 KK1: önizlemede gösterilir, Gönder'e basılınca yüklenir). */
+export type SecilenFoto = { uri: string; mimeType: string | null; genislik: number | null; yukseklik: number | null };
+
+/** KK6: tek fotoğraf, galeriden (kamera izni metni app.config'te yok — yeni build ister). Vazgeçilirse null; hiçbir şey yüklenmez. */
+export async function sohbetFotoSec(): Promise<SecilenFoto | null> {
   const secim = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
-  if (secim.canceled) return null;
+  if (secim.canceled || !secim.assets[0]) return null;
   const dosya = secim.assets[0];
+  return { uri: dosya.uri, mimeType: dosya.mimeType ?? null, genislik: dosya.width || null, yukseklik: dosya.height || null };
+}
+
+/** Seçilen fotoğrafı sohbet/{seyahat}/…jpg olarak yükler, yolunu döner. */
+export async function sohbetFotoYukle(seyahatId: string, foto: SecilenFoto): Promise<string> {
   // #270: konum (GPS/XMP) meta verisi yüklemeden önce silinir; görüntü verisi değişmez.
-  const ham: ArrayBuffer = await fetch(dosya.uri).then((y) => y.arrayBuffer());
+  const ham: ArrayBuffer = await fetch(foto.uri).then((y) => y.arrayBuffer());
   const govde = konumuTemizle(new Uint8Array(ham)).slice().buffer;
   const yol = `${seyahatId}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  const { error } = await supabase.storage.from('sohbet').upload(yol, govde, { contentType: dosya.mimeType ?? 'image/jpeg', upsert: false });
+  const { error } = await supabase.storage.from('sohbet').upload(yol, govde, { contentType: foto.mimeType ?? 'image/jpeg', upsert: false });
   if (error) throw error;
   return yol;
 }

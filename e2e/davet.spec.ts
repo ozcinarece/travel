@@ -350,6 +350,10 @@ test.describe('katıldıktan sonra sohbet ve fotoğraf (#657)', () => {
     const secici = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: tr.sohbet.ek.foto }).click();
     await (await secici).setFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') });
+    // #227 KK1: önce önizleme; yükleme yalnız Gönder'le başlar.
+    await expect(page.getByRole('img', { name: tr.sohbet.foto.secilen })).toBeVisible({ timeout: 15_000 });
+    expect(sohbet.dosyalar).toHaveLength(0);
+    await page.getByTestId('foto-gonder').click();
     await expect.poll(() => sohbet.dosyalar.length, { timeout: 15_000 }).toBe(1);
     const [dosya] = sohbet.dosyalar;
     expect(dosya.kova).toBe('sohbet');
@@ -357,7 +361,9 @@ test.describe('katıldıktan sonra sohbet ve fotoğraf (#657)', () => {
     expect(dosya.tur).toBe('image/jpeg');
     expect(dosya.govde.subarray(0, 2).toString('hex')).toBe('ffd8');
     await expect.poll(() => sohbet.mesajlar.find((m) => m.tur === 'foto')?.foto_yolu).toBe(dosya.yol);
-    await expect(page.getByRole('img', { name: tr.sohbet.ek.foto })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('img', { name: tr.sohbet.foto.gonderilen })).toBeVisible({ timeout: 15_000 });
+    // #227 KK3: 5 sn Geri al bildirimi.
+    await expect(page.getByText(tr.sohbet.foto.gonderildi)).toBeVisible();
     // Görüntü yüklenen dosyanın imzalı adresinden geldi.
     await expect.poll(() => gorseller.some((u) => u.startsWith(`${SUPABASE}/storage/v1/object/sign/sohbet/${dosya.yol}?token=`))).toBe(true);
     expect(hatalar).toEqual([]);
