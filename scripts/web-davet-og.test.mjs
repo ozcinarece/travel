@@ -115,3 +115,38 @@ test('worker: kopya istenirken koşullu başlık gitmez; hata olursa statik sunu
   assert.equal(bas.status, 200);
   assert.equal(await bas.text(), '');
 });
+
+test('#803 KK7: worker /r/h/{slug} için hazır gezi kopya sayfasını getirir (etiketsiz); diğer iki parçalı yollar statik', async () => {
+  const w = await worker();
+  const istekler = [];
+  const assets = {
+    fetch: async (istek) => {
+      const u = new URL(istek.url);
+      istekler.push(u.pathname);
+      if (u.pathname === '/r/h/_slug') return new Response('hazir sayfa', { status: 200, headers: { 'content-type': 'text/html' } });
+      return new Response('statik ' + u.pathname, { status: 200, headers: { 'content-type': 'text/plain' } });
+    },
+  };
+  for (const yol of ['/r/h/eskisehir-bir-gun', '/r/h/eskisehir-bir-gun/']) {
+    const c = await w.fetch(new Request('https://gezi-web.pages.dev' + yol), { ASSETS: assets });
+    assert.equal(c.status, 200, yol);
+    assert.equal(await c.text(), 'hazir sayfa', yol);
+  }
+  assert.deepEqual(istekler, ['/r/h/_slug', '/r/h/_slug']);
+  const bas = await w.fetch(new Request('https://gezi-web.pages.dev/r/h/x-y', { method: 'HEAD' }), { ASSETS: assets });
+  assert.equal(bas.status, 200);
+  assert.equal(await bas.text(), '');
+  for (const yol of ['/r/h/a/b', '/r/a/b', '/gezi/x-y']) {
+    assert.equal(await (await w.fetch(new Request('https://gezi-web.pages.dev' + yol), { ASSETS: assets })).text(), 'statik ' + yol);
+  }
+  // Kopya gelmezse istek olduğu gibi statik sunucuya.
+  const yok = {
+    fetch: async (istek) => (new URL(istek.url).pathname === '/r/h/_slug' ? new Response('', { status: 404 }) : new Response('statik', { status: 200 })),
+  };
+  assert.equal(await (await w.fetch(new Request('https://gezi-web.pages.dev/r/h/x-y'), { ASSETS: yok })).text(), 'statik');
+  // Kopya HTML değilse (ör. hata sayfası metni) de statik sunucuya.
+  const duz = {
+    fetch: async (istek) => new Response(new URL(istek.url).pathname === '/r/h/_slug' ? 'duz metin' : 'statik', { status: 200, headers: { 'content-type': 'text/plain' } }),
+  };
+  assert.equal(await (await w.fetch(new Request('https://gezi-web.pages.dev/r/h/x-y?eski=1'), { ASSETS: duz })).text(), 'statik');
+});

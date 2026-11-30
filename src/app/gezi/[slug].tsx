@@ -28,6 +28,7 @@ import { cozumSebebi, olayYaz, useGezi, useGeziAlinma } from '@/features/icerik/
 import { hedefSeyahatler, useYereEkle, varsayilanHedef } from '@/features/icerik/yerEkle';
 import { useGeriAlinabilirSil } from '@/features/mekanlar/geriAlinabilirSil';
 import { mekanIdBul, useMekanGuncelle, useMekanlar, useMekanlariYenile, useMekanSil } from '@/features/mekanlar/sorgular';
+import { hazirPaylasimLinki, useHazirPaylasimOlayi } from '@/features/paylasim/hazir';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
@@ -35,7 +36,6 @@ import { yolTarifiHedefi } from '@/lib/konum';
 import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
-import { davetLinki } from '@/lib/davetLinki';
 import { hataBildir } from '@/lib/hataRaporu';
 import { hataOzeti } from '@/lib/izler';
 import { kategoriEtiketi, sureMetni, varsayilanDakika } from '@/lib/kategori';
@@ -58,7 +58,8 @@ type Yer = { anahtar: string; place_id: string; ad: string; primary_type: string
  * göre; seyahat yoksa + ilk dokunuşta "Hangi seyahate?" (#143 KK3; kesikli bağlam kutusu kalktı).
  */
 export default function GeziEkrani() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  // #803: paylaş linkinden (`/r/h/{slug}`) gelişte `paylasim=1` (açılış olayı), girişten sonra dönüşte `al=1` (çekmece açık).
+  const { slug, al, paylasim } = useLocalSearchParams<{ slug: string; al?: string; paylasim?: string }>();
   const gezi = useGezi(slug);
   const alinma = useGeziAlinma(gezi.data?.id);
   const kenar = useSafeAreaInsets();
@@ -126,8 +127,18 @@ export default function GeziEkrani() {
   useEffect(() => {
     if (gezi.data) olayYaz('gezi_goruntulendi', gezi.data.id, { slug });
   }, [gezi.data, slug]);
+  // #803 KK9: paylaş linkinden girişli açılış (gezi kimliğiyle, bir kez).
+  useHazirPaylasimOlayi(gezi.data?.id, paylasim === '1');
+  // #803 KK5: girişsiz "Seyahatime al"dan sonra giriş yapan kişide çekmece gezi yüklenince bir kez açılır.
+  const alAcildi = useRef(false);
+  useEffect(() => {
+    if (al !== '1' || !gezi.data || alAcildi.current) return;
+    alAcildi.current = true;
+    setAlAcik(true);
+  }, [al, gezi.data]);
   // #408: haritaya giden geri çağrılar sabit (harita `memo`; yeniden çizilip kadrajlanmasın).
-  const geri = useCallback(() => router.back(), []);
+  // #803 KK2: yığın boşsa (linkle açıldı) geri ana sayfaya gider.
+  const geri = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/(tabs)')), []);
   const gunSec = useCallback((i: number) => {
     setGunSira(i);
     const y = gunY.current[i];
@@ -141,7 +152,7 @@ export default function GeziEkrani() {
   const paylas = useCallback(() => {
     const g = gezi.data;
     if (!g) return;
-    Share.share({ message: t('gezi.paylasMetin', { baslik: g.baslik, link: davetLinki(`gezi/${g.slug}`).replace('/r/gezi/', '/gezi/') }) }).catch(() => {});
+    Share.share({ message: t('gezi.paylasMetin', { baslik: g.baslik, link: hazirPaylasimLinki(g.slug) }) }).catch(() => {});
   }, [gezi.data]);
   useEffect(() => {
     const yaziVar = !!gezi.data?.yazi_md?.trim();

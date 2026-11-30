@@ -19,7 +19,7 @@ import { AMAC_GORSEL, SAYFA as PAYLASIM_SAYFA, paylasimAyari, paylasimWorkerKodu
 export const SAYFA = 'r/[token].html';
 export const SABIT_ID = 'tripmate-og';
 export const GORSEL = { genislik: 1200, yukseklik: 630 };
-/** Worker'ın çalıştığı yollar: davet (/r/{token}) ve paylaşım (/r/g/{token}, #432 KK4) sayfaları. */
+/** Worker'ın çalıştığı yollar: davet (/r/{token}), paylaşım (/r/g/{token}, #432 KK4) ve hazır gezi (/r/h/{slug}, #803) sayfaları. */
 export const YOLLAR = { version: 1, include: ['/r/*'], exclude: [] };
 
 export function kacir(s) {
@@ -56,6 +56,14 @@ export function sabitEkle(html, etiketler) {
  */
 export function davetYolu(yol) {
   return /^\/r\/[^/]+\/?$/.test(yol);
+}
+
+/**
+ * #803: hazır gezi paylaş linki (`/r/h/{slug}`, tek parça). `_routes.json` bütün `/r/*`'ı worker'a verdiği için Pages'in
+ * `_redirects` yeniden yazması bu yolda çalışmaz; worker kopya sayfayı (`/r/h/_slug`) kendisi getirir. Etiket eklenmez.
+ */
+export function hazirYolu(yol) {
+  return /^\/r\/h\/[^/]+\/?$/.test(yol);
 }
 
 /** `/r/{token}` yolundan token; biçim dışıysa (ya da kopya sayfanın kendisi) null. */
@@ -114,6 +122,7 @@ const AYAR = ${JSON.stringify(ayar)};
 const PAYLASIM = ${JSON.stringify(paylasim)};
 ${paylasimWorkerKodu()}
 ${davetYolu.toString()}
+${hazirYolu.toString()}
 ${davetTokeni.toString()}
 ${tokenEtiketleri.toString()}
 ${tokenEkle.toString()}
@@ -123,6 +132,12 @@ export default {
     if (ctx && typeof ctx.passThroughOnException === 'function') ctx.passThroughOnException();
     const url = new URL(istek.url);
     if (paylasimYolu(url.pathname)) return paylasimCevabi(istek, env, url, PAYLASIM);
+    // #803: hazır gezi paylaş linki: "/r/h/:slug /r/h/_slug 200" kuralının yaptığı yeniden yazmanın aynısı (etiketsiz).
+    if (hazirYolu(url.pathname) && (istek.method === 'GET' || istek.method === 'HEAD')) {
+      const kopya = await env.ASSETS.fetch(new Request(new URL('/r/h/_slug', url), { method: 'GET', headers: { accept: istek.headers.get('accept') || 'text/html' } }));
+      if (kopya.status !== 200 || !(kopya.headers.get('content-type') || '').includes('text/html')) return env.ASSETS.fetch(istek);
+      return istek.method === 'HEAD' ? new Response(null, { status: 200, headers: kopya.headers }) : kopya;
+    }
     if (!davetYolu(url.pathname) || (istek.method !== 'GET' && istek.method !== 'HEAD')) return env.ASSETS.fetch(istek);
     // Statik kopya (/r/_token); _redirects kuralının yaptığı yeniden yazmanın aynısı. Koşullu başlıklar (If-None-Match)
     // gönderilmez: kopyanın 304'ü bu adresin önbelleğine ait değil.
