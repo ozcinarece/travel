@@ -1,11 +1,12 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useNavigation } from 'expo-router';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DavetLinkAlani } from '@/components/DavetLinkAlani';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { PaylasimCekmecesi } from '@/components/paylasim/PaylasimCekmecesi';
+import { SecimEkrani } from '@/components/seyahatler/SecimModu';
 import { BolumBasligi, BosHal, DavetKartiV14, GecmisSatiriV14, Izgara, SimdiKarti, TumDavetlerBag, YaklasanKarti, YeniGeziDugmesi } from '@/components/seyahatler/GezilerimV14';
 import { Buton } from '@/components/ui/Buton';
 import { KisaBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
@@ -30,6 +31,7 @@ import {
   yaklasanAltV14,
 } from '@/features/seyahatler/gezilerim';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
+import { useTopluSecim } from '@/features/seyahatler/topluSecim';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
@@ -51,7 +53,10 @@ import { renk, yazi } from '@/theme';
  * - KK6: gezi yoksa boş hal (karşılama görseli dönüşümlü, "+ Yeni gezi başlat", "Geziye katıl", arkadaşlar satırı).
  * - KK7: "Bu ekiple yine git" gezi oluşturmayı eski gezinin (misafir olmayan) üyeleri "Kimlerle?"de seçili açar; gezi kurulunca
  *   #574'ün yolu bu kişilere #573 daveti yollar (`davet_gonder`). Kimse otomatik eklenmez; her biri "Katıl" der.
- * - KK8: kartlarda uzun basınca gizli menü (geçmişte "Tekrar kur"); eski liste düzeni "Tümü" ekranında (`/gezilerim-tumu`).
+ * - KK8: eski liste düzeni "Tümü" ekranında (`/gezilerim-tumu`).
+ * - #754 (Gezilerim v17): karta basılı tutunca çoklu seçim (`SecimEkrani`); ekrandaki bütün geziler satır olarak listelenir,
+ *   toplu silme / ayrılma onay sayfasıyla. Modda alt menü gizlenir (`Gezilerim_v17_Secim`'de yok; `AltMenu` `tabBarStyle`
+ *   `display: 'none'`'a uyar). Ekran okuyucu eylemleri tek kart için aynen kalır.
  * Google'a istek yok: kapaklar BO'dan, yüzler baş harf.
  */
 export default function GezilerimEkrani() {
@@ -63,10 +68,19 @@ export default function GezilerimEkrani() {
   const sehirler = useSehirler();
   const profil = useProfil();
   const cevrimdisi = useCevrimdisi();
-  const { eylemler, uzunBas } = useSeyahatEylemleri(bildirim.goster);
+  const { eylemler, tekrarKur } = useSeyahatEylemleri(bildirim.goster);
   const [paylasilan, setPaylasilan] = useState<SeyahatOzet | null>(null);
 
   const bolumler = useMemo(() => gezilerimBolumleri(seyahatler.data ?? []), [seyahatler.data]);
+  // #754 KK1: seçim modunda ekrandaki geziler (süren, yaklaşan, Geçmiş'in görünen ilk 3'ü) bu sırayla satır olur.
+  const secilebilir = useMemo(() => [...bolumler.simdi, ...bolumler.yaklasan, ...bolumler.gecmis], [bolumler]);
+  const gecmisIdler = useMemo(() => new Set(bolumler.gecmis.map((sy) => sy.id)), [bolumler]);
+  const secim = useTopluSecim(secilebilir, bildirim.goster);
+  const gezinme = useNavigation();
+  // Boyamadan önce: mod açıldığı ilk karede menü görünmesin.
+  useLayoutEffect(() => {
+    gezinme.setOptions({ tabBarStyle: secim.acik ? { display: 'none' } : undefined });
+  }, [gezinme, secim.acik]);
   const bos = !!seyahatler.data && bosMu(bolumler);
   const davetler = davetleriBol(davet.davetler);
 
@@ -74,6 +88,13 @@ export default function GezilerimEkrani() {
   const ac = (id: string) => router.push({ pathname: '/seyahat/[id]', params: { id } });
   const kapak = (sy: SeyahatOzet) => seyahatKapagi(sy, sehirler.data);
   const yineGit = (ekip: string[]) => router.push({ pathname: '/(tabs)/yeni', params: { arkadas: ekip.join(','), n: yeniGirisNo() } });
+
+  if (secim.acik)
+    return (
+      <SafeAreaView style={s.ekran} edges={['top']}>
+        <SecimEkrani secim={secim} liste={secilebilir} kapak={kapak} tekrarKurulur={gecmisIdler} onTekrarKur={tekrarKur} />
+      </SafeAreaView>
+    );
 
   return (
     <SafeAreaView style={s.ekran} edges={['top']}>
@@ -126,7 +147,7 @@ export default function GezilerimEkrani() {
                 yuzler={uyeYuzleri(sy.members, benId, 4)}
                 eylemler={eylemler(sy, false)}
                 onAc={() => ac(sy.id)}
-                onUzunBas={() => uzunBas(sy)}
+                onUzunBas={() => secim.baslat(sy.id)}
               />
             ))}
 
@@ -144,7 +165,7 @@ export default function GezilerimEkrani() {
                       yuzler={uyeYuzleri(sy.members, benId, 3)}
                       eylemler={eylemler(sy, false)}
                       onAc={() => ac(sy.id)}
-                      onUzunBas={() => uzunBas(sy)}
+                      onUzunBas={() => secim.baslat(sy.id)}
                     />
                   ))}
                 </Izgara>
@@ -177,7 +198,7 @@ export default function GezilerimEkrani() {
                       yuzler={uyeYuzleri(sy.members, benId, 3)}
                       eylemler={eylemler(sy, true)}
                       onAc={() => ac(sy.id)}
-                      onUzunBas={() => uzunBas(sy, true)}
+                      onUzunBas={() => secim.baslat(sy.id)}
                       eylem={eylem}
                     />
                   );

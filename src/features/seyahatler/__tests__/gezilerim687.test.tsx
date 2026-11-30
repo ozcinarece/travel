@@ -58,6 +58,9 @@ jest.mock('@/features/seyahatler/sorgular', () => ({
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => mockParam,
+  useNavigation: () => ({ setOptions: jest.fn() }),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
 }));
 const { router: mockRouter } = jest.requireMock<{ router: Record<'push' | 'navigate' | 'back', jest.Mock> }>('expo-router');
 

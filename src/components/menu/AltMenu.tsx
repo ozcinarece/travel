@@ -4,7 +4,7 @@
 // #407 KK5 (`Ana_v6_Arkadaslar`): Keşfet · Seyahatlerim · Arkadaşlar · Profil.
 // #569 KK1 (`Ana_v9_*`): üç sekme — Keşfet · Gezilerim · Arkadaşlar. #624: profil `(tabs)` yığınında, sekme gezgininde değil.
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
@@ -44,8 +44,15 @@ function SekmeIkonu({ sekme, renk: r }: { sekme: MenuSekmesi; renk: string }) {
   );
 }
 
-export function AltMenu({ state, navigation }: BottomTabBarProps) {
+/** Odaktaki ekran `tabBarStyle: { display: 'none' }` verdiyse menü çizilmez (#754: Gezilerim'in seçim modu). */
+export function altMenuGizli({ state, descriptors }: Pick<BottomTabBarProps, 'state' | 'descriptors'>): boolean {
+  const stil = StyleSheet.flatten(descriptors[state.routes[state.index]?.key]?.options.tabBarStyle) as ViewStyle | undefined;
+  return stil?.display === 'none';
+}
+
+export function AltMenu({ state, navigation, descriptors }: BottomTabBarProps) {
   const alt = useSafeAreaInsets().bottom;
+  if (altMenuGizli({ state, descriptors })) return null;
   return (
     <View style={[s.menu, { paddingBottom: Math.max(alt, 8) }]} accessibilityRole="tablist">
       {state.routes.map((route, i) => {
