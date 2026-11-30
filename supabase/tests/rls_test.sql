@@ -6761,4 +6761,81 @@ reset role;
 do $$ begin assert not exists (select 1 from public.harcamalar where trip_id = current_setting('test.y_trip')::uuid), 'seyahatle taslak da silindi'; end $$;
 delete from auth.users where id in (:YS, :YU, :YD, :YN);
 
+
+-- #795 ölçüm: KK2 `yol_*` olay türleri (eski türler de geçer); KK3 meta yalnız { tur, kisi }; KK5 başka kullanıcı adına `yol_*`
+-- yazılamaz; KK4 `yonetim_olcum_hunisi` yalnız yönetici, yalnız toplam (ilk plan kullanıcı başına bir kez).
+reset role;
+\set S795 '''79500000-0000-4000-8000-000000000001'''
+\set D795 '''79500000-0000-4000-8000-000000000002'''
+insert into auth.users (id, is_anonymous) values (:S795, false), (:D795, false);
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+create temp table once_795 as select public.yonetim_olcum_hunisi(7) as h7;
+-- KK2 + KK3: kendi adına geçerli meta ile yazılır; eski tür de yazılır (kısıt silmeden yeniden kuruldu).
+select pg_temp.as_user(:S795);
+insert into public.olaylar (tur, hedef_id, meta) values
+  ('yol_acildi', null, '{"tur": "araba", "kisi": 4}'),
+  ('yol_acildi', null, '{"tur": "tren", "kisi": 1}'),
+  ('yol_oy', null, '{"tur": "otobus", "kisi": 12}'),
+  ('yol_taslak', null, '{"tur": "araba", "kisi": 3}'),
+  ('ana_kur_ac', null, null);
+-- KK5: başka kullanıcı adına `yol_*` yazılamaz (RLS).
+select pg_temp.hata_bekle(format($$insert into public.olaylar (user_id, tur, meta) values (%L, 'yol_acildi', '{"tur": "araba", "kisi": 2}')$$, '79500000-0000-4000-8000-000000000002'), '42501');
+select pg_temp.hata_bekle(format($$insert into public.olaylar (user_id, tur, meta) values (%L, 'yol_oy', '{"tur": "tren", "kisi": 2}')$$, '79500000-0000-4000-8000-000000000002'), '42501');
+select pg_temp.hata_bekle(format($$insert into public.olaylar (user_id, tur, meta) values (%L, 'yol_taslak', '{"tur": "araba", "kisi": 2}')$$, '79500000-0000-4000-8000-000000000002'), '42501');
+-- KK3: ad, tutar, şehir, konum ya da bozuk meta reddedilir.
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, meta) values ('yol_oy', '{"tur": "araba", "kisi": 2, "sehir": "Bursa"}')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, meta) values ('yol_taslak', '{"tur": "araba", "kisi": 2, "tutar": 240000}')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, meta) values ('yol_acildi', '{"tur": "araba", "kisi": 2, "lat": 40.1, "lng": 29.0}')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, meta) values ('yol_acildi', null)$$, '23514');
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, meta) values ('yol_acildi', '{"tur": "araba"}')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, meta) values ('yol_acildi', '{"tur": "yuru", "kisi": 2}')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, meta) values ('yol_acildi', '{"tur": "araba", "kisi": "2"}')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, meta) values ('yol_acildi', '{"tur": "araba", "kisi": 0}')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, meta) values ('yol_acildi', '{"tur": "araba", "kisi": 2.5}')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, meta) values ('yol_acildi', '[1]')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.olaylar (tur, meta) values ('yol_gizli', '{"tur": "araba", "kisi": 2}')$$, '23514');
+-- KK4: ilk plan kullanıcı başına bir kez (S795'in ikinci planındaki 900 sn sayılmaz); 40 gün önceki yol olayı 7 güne girmez.
+reset role;
+insert into public.olaylar (user_id, tur, meta, created_at) values
+  (:S795, 'plan_kuruldu', '{"sure_sn": 90, "ilk_acilistan_sn": 100}', now() - interval '2 days'),
+  (:S795, 'plan_kuruldu', '{"sure_sn": 90, "ilk_acilistan_sn": 900}', now() - interval '1 hour'),
+  (:D795, 'plan_kuruldu', '{"ilk_acilistan_sn": 400}', now() - interval '1 day'),
+  (:D795, 'yol_oy', '{"tur": "ucak", "kisi": 2}', now() - interval '40 days');
+grant select on once_795 to authenticated;
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$
+declare
+  o once_795;
+  h7 jsonb := public.yonetim_olcum_hunisi(7);
+  fark jsonb;
+begin
+  select * into o from once_795;
+  fark := jsonb_build_object(
+    'n', (h7 #>> '{ilk_acilis,n}')::int - (o.h7 #>> '{ilk_acilis,n}')::int,
+    'alti', (h7 #>> '{ilk_acilis,alti}')::int - (o.h7 #>> '{ilk_acilis,alti}')::int,
+    'acildi', (h7 #>> '{yol,acildi}')::int - (o.h7 #>> '{yol,acildi}')::int,
+    'oy', (h7 #>> '{yol,oy}')::int - (o.h7 #>> '{yol,oy}')::int,
+    'taslak', (h7 #>> '{yol,taslak}')::int - (o.h7 #>> '{yol,taslak}')::int);
+  assert fark = '{"n": 2, "alti": 1, "acildi": 2, "oy": 1, "taslak": 1}'::jsonb, format('#795 KK4: 7 gün farkı: %s', fark);
+  assert (h7 #>> '{ilk_acilis,medyan_sn}')::int = 250, format('#795 KK4: ortanca (100 ve 400): %s', h7);
+  assert (h7 #>> '{ilk_acilis,olay_var}')::boolean and (h7 #>> '{yol,olay_var}')::boolean, format('#795: olay var: %s', h7);
+  assert (public.yonetim_olcum_hunisi(30) #>> '{yol,oy}')::int = (h7 #>> '{yol,oy}')::int, '#795: 40 gün önceki olay 30 güne de girmez';
+  assert (public.yonetim_olcum_hunisi(1) #>> '{yol,acildi}')::int >= 2, '#795: Bugün dönemi çalışır';
+  assert h7::text not like '%79500000%', '#795 KK4: kişi kimliği dönmez';
+end $$;
+select pg_temp.hata_bekle($$select public.yonetim_olcum_hunisi(14)$$, '22023');
+-- KK4: normal kullanıcı ve girişsiz çağıramaz.
+select pg_temp.as_user(:S795);
+select pg_temp.hata_bekle($$select public.yonetim_olcum_hunisi(7)$$, '42501');
+set role anon;
+select pg_temp.hata_bekle($$select public.yonetim_olcum_hunisi(7)$$, '42501');
+reset role;
+do $$ begin
+  assert not has_function_privilege('anon', 'public.yonetim_olcum_hunisi(integer)', 'execute'), '#795 KK4: anon yetkisi yok';
+end $$;
+delete from public.olaylar where user_id in (:S795, :D795);
+delete from auth.users where id in (:S795, :D795);
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

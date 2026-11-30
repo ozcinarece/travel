@@ -14,7 +14,10 @@ import {
   icerikDurumu,
   type Genel,
   type IcerikSehri,
+  type OlcumHunisi,
   type PaylasimHunisi,
+  sureMetni,
+  yuzde,
 } from '@/features/yonetim/genelBakis';
 import { ty } from '@/features/yonetim/metin';
 import { binlik } from '@/features/yonetim/yer';
@@ -70,6 +73,35 @@ export function PaylasimSatiri({ huni }: { huni: PaylasimHunisi }) {
         sonra={degisim ? ` ${ty(`genel.plan.degisim.${huni.donem}`)}` : undefined}
       />
     </div>
+  );
+}
+
+/**
+ * #795 ölçüm satırları (paylaşım satırının biçimi, yalnız toplam): "İlk açılıştan plana · ortanca 2 dk 40 sn · 3 dk altı %63"
+ * ve "Yol: 12 açıldı → 5 oy → 2 taslak". Olay yoksa "veri bekleniyor".
+ */
+export function OlcumSatirlari({ huni }: { huni: OlcumHunisi }) {
+  const ilk = huni.ilk_acilis;
+  const oran = yuzde(ilk.alti, ilk.n);
+  return (
+    <>
+      <AltMetin
+        once={
+          ilk.olay_var && ilk.medyan_sn !== null && oran
+            ? ty('genel.olcum.ilkAcilis', { sure: sureMetni(ilk.medyan_sn), oran, n: binlik(ilk.n) })
+            : ilk.olay_var
+              ? ty('genel.olcum.ilkAcilisYok')
+              : ty('genel.olcum.ilkAcilisBekleniyor')
+        }
+      />
+      <AltMetin
+        once={
+          huni.yol.olay_var
+            ? ty('genel.olcum.yol', { acildi: binlik(huni.yol.acildi), oy: binlik(huni.yol.oy), taslak: binlik(huni.yol.taslak) })
+            : ty('genel.olcum.yolBekleniyor')
+        }
+      />
+    </>
   );
 }
 

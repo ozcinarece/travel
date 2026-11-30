@@ -409,6 +409,14 @@
       "bekleniyor": "Paylaşım: veri bekleniyor",
       "hata": "Paylaşım: alınamadı"
     },
+    "olcum": {
+      "ilkAcilis": "İlk açılıştan plana · ortanca {sure} · 3 dk altı {oran} · {n} kişi",
+      "ilkAcilisYok": "İlk açılıştan plana · bu dönemde yok",
+      "ilkAcilisBekleniyor": "İlk açılıştan plana · veri bekleniyor",
+      "yol": "Yol: {acildi} açıldı → {oy} oy → {taslak} taslak",
+      "yolBekleniyor": "Yol: veri bekleniyor",
+      "hata": "İlk açılış ve yol ölçümü: alınamadı"
+    },
     "hafta": {
       "baslik": "Bu hafta",
       "plan": "Kurulan plan",

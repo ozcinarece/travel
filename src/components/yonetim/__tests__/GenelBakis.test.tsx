@@ -3,9 +3,9 @@ import { render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
-import type { Genel, PaylasimHunisi } from '@/features/yonetim/genelBakis';
+import type { Genel, OlcumHunisi, PaylasimHunisi } from '@/features/yonetim/genelBakis';
 
-import { GoogleKarti, GostergeKarti, IcerikSagligi, PaylasimSatiri } from '../genel/GenelKartlar';
+import { GoogleKarti, GostergeKarti, IcerikSagligi, OlcumSatirlari, PaylasimSatiri } from '../genel/GenelKartlar';
 import { yRenk } from '../tema';
 
 jest.mock('expo-router', () => ({ Link: ({ children }: { children: ReactNode }) => children }));
@@ -76,5 +76,28 @@ describe('Paylaşım hunisi satırı (#518)', () => {
     expect(queryByText(/göre/)).toBeNull();
     rerender(<PaylasimSatiri huni={{ ...huni, olay_var: false }} />);
     expect(getByText('Paylaşım: veri bekleniyor')).toBeTruthy();
+  });
+});
+
+// #795 KK4: iki ölçüm satırı, yalnız toplam (kişi ya da seyahat adı yok).
+describe('Ölçüm satırları (#795)', () => {
+  const huni: OlcumHunisi = {
+    donem: 7,
+    ilk_acilis: { olay_var: true, n: 8, medyan_sn: 160, alti: 5 },
+    yol: { olay_var: true, acildi: 1200, oy: 40, taslak: 3 },
+  };
+
+  it('ilk açılıştan plana: ortanca, 3 dk altı oranı; yol: açıldı → oy → taslak', () => {
+    const { getByText } = render(<OlcumSatirlari huni={huni} />);
+    expect(getByText('İlk açılıştan plana · ortanca 2 dk 40 sn · 3 dk altı %63 · 8 kişi')).toBeTruthy();
+    expect(getByText('Yol: 1.200 açıldı → 40 oy → 3 taslak')).toBeTruthy();
+  });
+
+  it('olay yoksa veri bekleniyor; dönemde yoksa "bu dönemde yok" (sıfır oran gösterilmez)', () => {
+    const { getByText, rerender } = render(<OlcumSatirlari huni={{ ...huni, ilk_acilis: { olay_var: false, n: 0, medyan_sn: null, alti: 0 }, yol: { olay_var: false, acildi: 0, oy: 0, taslak: 0 } }} />);
+    expect(getByText('İlk açılıştan plana · veri bekleniyor')).toBeTruthy();
+    expect(getByText('Yol: veri bekleniyor')).toBeTruthy();
+    rerender(<OlcumSatirlari huni={{ ...huni, ilk_acilis: { olay_var: true, n: 0, medyan_sn: null, alti: 0 } }} />);
+    expect(getByText('İlk açılıştan plana · bu dönemde yok')).toBeTruthy();
   });
 });

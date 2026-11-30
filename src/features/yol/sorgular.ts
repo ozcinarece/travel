@@ -13,7 +13,8 @@ import { YOL_CIFTI_ALANLARI, type YolAyarlari, type YolCifti } from '@/features/
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
 
-import type { Kalkis, Mesafe, YolOyu, YolSecenegi } from './hesap';
+import { kisiSiniri, type Kalkis, type Mesafe, type YolOyu, type YolSecenegi } from './hesap';
+import { yolOlayiYaz } from './olay';
 
 export const yolAyarAnahtari = ['yol', 'ayarlar'] as const;
 export const yolCiftAnahtari = ['yol', 'ciftler'] as const;
@@ -140,16 +141,19 @@ export function useYolCanli(seyahatId: string | undefined, etkin: boolean, kanal
 /**
  * KK8: oy ver / taşı (upsert; üye başına tek oy). KK10: gezideki ilk oyda sohbete "Nasıl gidelim?" kartı sunucuda düşer
  * (`yol_oylari` ekleme tetikleyicisi, seyahat başına bir kez); istemci kart yazmaz. İlk oyda sohbet yenilenir.
+ * #795 KK2: oy yazılınca `yol_oy` olayı ({ tur: seçenek, kisi }). `kisi` verilmezse ekranın varsayılanı (üye sayısı, 1–12).
  */
 export function useYolOyVer(seyahatId: string) {
   const qc = useQueryClient();
   const { session } = useOturum();
   return useMutation({
-    mutationFn: async ({ secenek }: { secenek: YolSecenegi; ilkOy: boolean }) => {
+    mutationFn: async ({ secenek, kisi }: { secenek: YolSecenegi; ilkOy: boolean; kisi?: number }) => {
       const { error } = await supabase
         .from('yol_oylari')
         .upsert({ trip_id: seyahatId, user_id: session!.user.id, secenek, updated_at: new Date().toISOString() }, { onConflict: 'trip_id,user_id' });
       if (error) throw error;
+      const uyeSayisi = qc.getQueryData<unknown[]>(['uyeler', seyahatId])?.length ?? 1;
+      void yolOlayiYaz('yol_oy', seyahatId, { tur: secenek, kisi: kisi ?? kisiSiniri(uyeSayisi) });
     },
     onMutate: ({ secenek }) => {
       const ben = session?.user.id;
@@ -180,7 +184,10 @@ export function useYolMesaji(seyahatId: string) {
 
 // ---------------------------------------------------------------- taslak harcama (KK14–KK15)
 
-/** KK14: "Taslağı ekle" → `harcama_taslak_ekle` (kategori ulaşım, ödeyen = sürücü, arabadakilere eşit). */
+/**
+ * KK14: "Taslağı ekle" → `harcama_taslak_ekle` (kategori ulaşım, ödeyen = sürücü, arabadakilere eşit). #795 KK2: eklenince
+ * `yol_taslak` olayı ({ tur: araba, kisi: arabadakiler }); açıklama ve tutar olaya yazılmaz.
+ */
 export function useTaslakEkle(seyahatId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -193,6 +200,7 @@ export function useTaslakEkle(seyahatId: string) {
         p_kisiler: g.kisiler,
       });
       if (error) throw error;
+      void yolOlayiYaz('yol_taslak', seyahatId, { tur: 'araba', kisi: g.kisiler.length });
       return data as string;
     },
     onSettled: () => {

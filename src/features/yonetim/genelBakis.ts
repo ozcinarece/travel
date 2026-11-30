@@ -33,6 +33,17 @@ export type Genel = {
  */
 export type PaylasimHunisi = { donem: Donem; olay_var: boolean; link: number; tekrar: number; acilis: number; alinan: number; alinan_onceki: number };
 
+/**
+ * #795 ölçüm satırları (`yonetim_olcum_hunisi(p_gun)`, ayrı çağrı), yalnız toplam. `ilk_acilis`: dönemde ilk planını kuran ve
+ * süresi ölçülen kullanıcı sayısı, cihazın ilk açılışından ilk plana ortanca sn, 180 sn altı sayısı. `yol`: dönemdeki
+ * "Nasıl gidelim?" açılış → oy → taslak olay sayıları. Hiç olay yoksa parçanın `olay_var: false`.
+ */
+export type OlcumHunisi = {
+  donem: Donem;
+  ilk_acilis: { olay_var: boolean; n: number; medyan_sn: number | null; alti: number };
+  yol: { olay_var: boolean; acildi: number; oy: number; taslak: number };
+};
+
 /** İlk saatlik plan hedefi (#139): 3 dakika. */
 export const PLAN_HEDEF_SN = 180;
 
