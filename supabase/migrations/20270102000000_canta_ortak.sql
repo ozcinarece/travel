@@ -9,6 +9,9 @@
 -- - KK+P2b: ayrılan üyenin üstlendiği ortak maddelerde getiren boşalır, madde "Üstlenilmedi"ye döner (koruma "çantada"yı da
 --   kaldırır).
 -- - KK10: canta_maddeleri'ne log_change bağlı değil; ortak listeye ekleme ve atama sohbete ve "Son değişiklikler"e düşmez.
+-- - Ortak liste canlı: canta_maddeleri Realtime yayınına girer. postgres_changes RLS'e uyar: ekleme ve güncelleme yalnız satırı
+--   görebilene gider (kişisel madde yalnız sahibine); silmede yalnız birincil anahtar gider (replica identity varsayılan), metin
+--   gitmez. Uygulama olayda yalnız sorguyu yeniler.
 --
 -- Bekçi (scripts/veri-silen.mjs): migration sırasında hiçbir satır silinmez ya da güncellenmez. `delete from` ve `update`
 -- yalnız fonksiyon gövdelerinde; bu dosya ne bu fonksiyonları çağırır ne de members'a yazar. Google ya da AI isteği yok.
@@ -69,7 +72,18 @@ create trigger canta_uye_cikti after delete on public.members
 
 revoke execute on function public.canta_uye_cikti() from public, anon, authenticated;
 
+-- Ortak liste canlı (öz-inceleme 1): "Ben getiririm" çakışmasında diğer üyenin ekranı da hemen yenilenir.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    alter publication supabase_realtime add table public.canta_maddeleri;
+  end if;
+end;
+$$;
+
 comment on function public.canta_baskasina_ver(uuid, uuid) is
   'Başkasına ver (#800 KK9): kişisel madde, seçilen üye adına ortak listeye geçer; kişisel satır silinir (tek işlem).';
 comment on function public.canta_uye_cikti() is
   'Üye çıkınca (#800 KK+P2a, KK+P2b): o gezideki kişisel çanta maddeleri silinir, üstlendiği ortak maddelerin getireni boşalır.';
+comment on table public.canta_maddeleri is
+  'Gezi çantası (#800): kişisel madde yalnız sahibine, ortak madde üyelere görünür. log_change yok (sohbete düşmez); Realtime var (RLS''e uyar, kişisel madde olayı yalnız sahibine).';

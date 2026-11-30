@@ -46,6 +46,7 @@ export function OrtakListe({ ortak, kisiler, benId, ust, hata, onUstlen, onIsare
               <Satir
                 key={m.id}
                 m={m}
+                kim={t('canta.ortak.ustlenilmedi')}
                 onAc={onAc}
                 onVer={onVer}
                 onSil={onSil}
@@ -77,6 +78,7 @@ export function OrtakListe({ ortak, kisiler, benId, ust, hata, onUstlen, onIsare
                 <Satir
                   key={m.id}
                   m={m}
+                  kim={benim ? t('canta.ortak.sen') : (k?.ad ?? t('canta.ortak.birUye'))}
                   onAc={onAc}
                   onVer={onVer}
                   onSil={onSil}
@@ -121,10 +123,15 @@ export function OrtakListe({ ortak, kisiler, benId, ust, hata, onUstlen, onIsare
             })}
           </View>
         ) : null}
-        {hata ? <Text style={s.hata}>{hata}</Text> : null}
       </ScrollView>
 
       <AltAlan>
+        {/* Hata alt düğme alanının hemen üstünde, sabit (Ürün, #806 KK1). */}
+        {hata ? (
+          <Text accessibilityLiveRegion="polite" style={s.hata}>
+            {hata}
+          </Text>
+        ) : null}
         <TuruncuDugme metin={t('canta.ortak.ekle')} arti onPress={onEkle} />
       </AltAlan>
     </View>
@@ -135,14 +142,35 @@ export function OrtakListe({ ortak, kisiler, benId, ust, hata, onUstlen, onIsare
  * Satır: dokun = "Kim getirecek?", uzun bas = "Başkasına ver", kaydır = "Sil". 12/16 iç boşluk, alt çizgi. Sağdaki düğme (`children`)
  * satırın dokunma alanının kardeşi: ekran okuyucu ikisine ayrı ayrı ulaşır.
  */
-function Satir({ m, sol, children, onAc, onVer, onSil }: { m: CantaMaddesi; sol: ReactNode; children: ReactNode; onAc: (m: CantaMaddesi) => void; onVer: (m: CantaMaddesi) => void; onSil: (m: CantaMaddesi) => void }) {
+function Satir({
+  m,
+  kim,
+  sol,
+  children,
+  onAc,
+  onVer,
+  onSil,
+}: {
+  m: CantaMaddesi;
+  /** Getirenin adı ("Sen") ya da "Üstlenilmedi": ekran okuyucu etiketine girer. */
+  kim: string;
+  sol: ReactNode;
+  children: ReactNode;
+  onAc: (m: CantaMaddesi) => void;
+  onVer: (m: CantaMaddesi) => void;
+  onSil: (m: CantaMaddesi) => void;
+}) {
   return (
     <KaydirilirSatir etiket={m.ad} metin={t('canta.listem.sil')} genislik={92} kose={0} onCikar={() => onSil(m)}>
       <View style={s.satir}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={m.ad}
+          accessibilityLabel={t('canta.ortak.satirEtiketi', { ad: m.ad, kim })}
           accessibilityHint={t('canta.ortak.satirIpucu')}
+          accessibilityActions={[{ name: 'longpress', label: t('canta.ver.baslik') }]}
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName === 'longpress') onVer(m);
+          }}
           onPress={() => onAc(m)}
           onLongPress={() => onVer(m)}
           style={s.satirSol}>
@@ -172,5 +200,5 @@ const s = StyleSheet.create({
   durum: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 },
   cantasinda: { fontFamily: yazi.kalin, fontSize: 13, color: cantaV20.yesil },
   degil: { fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil, flexShrink: 0 },
-  hata: { paddingTop: 12, paddingHorizontal: 16, fontFamily: yazi.yari, fontSize: 13, color: renk.uyari },
+  hata: { paddingBottom: 8, fontFamily: yazi.yari, fontSize: 13, color: renk.uyari },
 });

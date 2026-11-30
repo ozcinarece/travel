@@ -158,7 +158,15 @@ export function CantaSecici({ kip, benimSayi, ortakSayi, ustlenilmedi, onSec }: 
   return (
     <View style={s.secici} accessibilityRole="tablist">
       {secenekler.map(({ k, metin }) => (
-        <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: kip === k }} accessibilityLabel={metin} onPress={() => onSec(k)} style={[s.seciciYari, kip === k && s.seciciSecili]}>
+        <Pressable
+          key={k}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: kip === k }}
+          accessibilityLabel={metin}
+          onPress={() => onSec(k)}
+          // 32 pt yarı + 6/6: dokunma alanı 44.
+          hitSlop={{ top: 6, bottom: 6 }}
+          style={[s.seciciYari, kip === k && s.seciciSecili]}>
           <Text style={[s.seciciMetin, kip === k && s.seciciMetinSecili]} numberOfLines={1}>
             {metin}
           </Text>

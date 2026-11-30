@@ -42,6 +42,11 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
       accessibilityHint={onVer ? t('canta.benim.satirIpucu') : undefined}
       onPress={() => onIsaretle(m)}
       onLongPress={onVer ? () => onVer(m) : undefined}
+      // Ekran okuyucuda uzun basma yerine "Başkasına ver" eylemi.
+      accessibilityActions={onVer ? [{ name: 'longpress', label: t('canta.ver.baslik') }] : undefined}
+      onAccessibilityAction={(e) => {
+        if (onVer && e.nativeEvent.actionName === 'longpress') onVer(m);
+      }}
       style={s.satir}>
       <OnayDairesi isaretli={m.cantada} />
       <Text style={[s.ad, m.cantada && s.adCantada]}>{m.ad}</Text>

@@ -46,8 +46,10 @@ jest.mock('@/lib/supabase', () => {
               mockDb.tablolar[tablo] = [...(mockDb.tablolar[tablo] ?? []), ...yeni];
               satirlar = yeni;
             } else if (yazim?.tur === 'update') {
-              mockDb.tablolar[tablo] = (mockDb.tablolar[tablo] ?? []).map((r) => (uyar(r) ? { ...r, ...(yazim!.veri as Satir) } : r));
-              satirlar = mockDb.tablolar[tablo].filter(uyar);
+              // Dönen satırlar: güncellemeden önce süzgece uyanların yeni hali (`.is('getiren_id', null)` koşullu yazım).
+              const ids = new Set(satirlar.map((r) => r.id));
+              mockDb.tablolar[tablo] = (mockDb.tablolar[tablo] ?? []).map((r) => (ids.has(r.id) ? { ...r, ...(yazim!.veri as Satir) } : r));
+              satirlar = mockDb.tablolar[tablo].filter((r) => ids.has(r.id));
             } else if (yazim?.tur === 'delete') {
               mockDb.tablolar[tablo] = (mockDb.tablolar[tablo] ?? []).filter((r) => !uyar(r));
             }
@@ -94,6 +96,14 @@ jest.mock('@/lib/supabase', () => {
       channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
       removeChannel: () => undefined,
     },
+  };
+});
+// Üye sorgusu sahte veritabanından (gerçek modül konum ve hata raporu modüllerini de yükler; jest açık kalır).
+jest.mock('@/features/mekanlar/sorgular', () => {
+  const { useQuery } = jest.requireActual<typeof import('@tanstack/react-query')>('@tanstack/react-query');
+  return {
+    useUyeler: (seyahatId: string | undefined) =>
+      useQuery({ queryKey: ['uyeler', seyahatId], queryFn: async () => (mockDb.tablolar.members ?? []).filter((u) => u.trip_id === seyahatId) }),
   };
 });
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
@@ -237,6 +247,7 @@ const madde = (m: Satir): Satir => ({ trip_id: 't1', kapsam: 'ortak', sahip_id: 
 const UYELER = [
   { trip_id: 't1', user_id: 'ben', display_name: 'Ece', role: 'owner', guest: false, joined_at: '2026-11-01T10:00:00Z' },
   { trip_id: 't1', user_id: 'mert', display_name: 'Mert', role: 'member', guest: false, joined_at: '2026-11-02T10:00:00Z' },
+  { trip_id: 't1', user_id: 'ayse', display_name: 'Ayşe', role: 'member', guest: false, joined_at: '2026-11-03T10:00:00Z' },
 ];
 
 describe('#800 Parça 2 · ortak liste', () => {
@@ -305,7 +316,7 @@ describe('#800 Parça 2 · ortak liste', () => {
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy());
     fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' }));
-    fireEvent.press(screen.getByRole('button', { name: 'Çadır' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Çadır, Mert' }));
     expect(screen.getByText('Ortak eşya')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Mert' }).props.accessibilityState).toEqual({ selected: true });
     fireEvent.press(screen.getByRole('radio', { name: 'Sonra' }));
@@ -332,7 +343,7 @@ describe('#800 Parça 2 · ortak liste', () => {
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy());
     fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' }));
-    fireEvent(screen.getByRole('button', { name: 'Çöp poşeti' }), 'longPress');
+    fireEvent(screen.getByRole('button', { name: 'Çöp poşeti, Sen' }), 'longPress');
     fireEvent.press(screen.getByRole('radio', { name: 'Mert' }));
     fireEvent.press(screen.getByRole('button', { name: 'Ver' }));
     await waitFor(() => expect(mockDb.tablolar.canta_maddeleri.find((m) => m.id === 'o3')?.getiren_id).toBe('mert'));
@@ -353,5 +364,33 @@ describe('#800 Parça 2 · ortak liste', () => {
     expect(screen.getByRole('checkbox', { name: 'Çadır, Ortak listede · Mert getiriyor' }).props.accessibilityState).toEqual({ checked: false });
     // Benim getirdiğim ortak eşya zaten çantamda: listelenmez.
     expect(screen.queryByText('Çöp poşeti')).toBeNull();
+  });
+
+  it('KK7: "Ben getiririm" koşullu yazılır; bu arada başkası üstlendiyse "Bunu az önce Mert üstlendi." ve liste yenilenir', async () => {
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' }));
+    expect(screen.getByRole('button', { name: 'JBL hoparlör, Üstlenilmedi' })).toBeTruthy();
+    // Başka cihazda Mert üstlendi (ekran henüz yenilenmedi).
+    mockDb.tablolar.canta_maddeleri = mockDb.tablolar.canta_maddeleri.map((m) => (m.id === 'o1' ? { ...m, getiren_id: 'mert' } : m));
+    fireEvent.press(screen.getByRole('button', { name: 'Ben getiririm · JBL hoparlör' }));
+    await waitFor(() => expect(screen.getByText('Bunu az önce Mert üstlendi.')).toBeTruthy());
+    expect(mockDb.tablolar.canta_maddeleri.find((m) => m.id === 'o1')?.getiren_id).toBe('mert');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'JBL hoparlör, Mert' })).toBeTruthy());
+  });
+
+  it('KK8: düzenlemede değişiklik yoksa istek atılmaz; KK9: ortak maddede bugünkü getiren verilecekler arasında yok', async () => {
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak (3 · 1 üstlenilmedi)' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Çadır, Mert' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(screen.queryByText('Ortak eşya')).toBeNull());
+    expect(mockDb.yazilan.some((y) => y.tur === 'update')).toBe(false);
+    fireEvent(screen.getByRole('button', { name: 'Çadır, Mert' }), 'accessibilityAction', { nativeEvent: { actionName: 'longpress' } });
+    expect(screen.getByText('Başkasına ver')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Mert' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Ben' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Ayşe' })).toBeTruthy();
   });
 });

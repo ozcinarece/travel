@@ -110,7 +110,8 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
                     style={s.satir}>
                     <OnayDairesi isaretli={isaretli} />
                     <View style={s.satirMetin}>
-                      <Text style={s.ad}>{e.ad}</Text>
+                      {/* Ortakta başkasının getirdiği eşya: ad ikincil renkte (kanvas `Canta_v20_Aktar`). */}
+                      <Text style={[s.ad, e.ortakGetiren ? s.adOrtakta : null]}>{e.ad}</Text>
                       {alt ? <Text style={s.alt}>{alt}</Text> : null}
                     </View>
                   </Pressable>
@@ -145,6 +146,7 @@ const s = StyleSheet.create({
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi },
   satirMetin: { flex: 1 },
   ad: { fontFamily: yazi.normal, fontSize: 16, color: renk.metin },
+  adOrtakta: { color: cantaV20.ikincil },
   alt: { fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
   hataKutu: { paddingTop: 16, paddingHorizontal: 16, gap: 8 },
   hata: { paddingTop: 12, paddingHorizontal: 16, fontFamily: yazi.yari, fontSize: 13, color: renk.uyari },

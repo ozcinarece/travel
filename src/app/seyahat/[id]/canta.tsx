@@ -29,7 +29,9 @@ import {
   useOrtakEkle,
   useOrtakGuncelle,
   useOrtakSil,
+  useOrtakUstlen,
   useOzelKategoriler,
+  UstlenildiHatasi,
 } from '@/features/canta/sorgular';
 import { useUyeler } from '@/features/mekanlar/sorgular';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
@@ -81,6 +83,7 @@ function Canta({ seyahat, maddeler, ortak, uyeler, benId, turler, ozelKategorile
   const ortakEkle = useOrtakEkle(seyahat.id);
   const ortakGuncelle = useOrtakGuncelle(seyahat.id);
   const ortakSil = useOrtakSil(seyahat.id);
+  const ortakUstlen = useOrtakUstlen(seyahat.id);
   const baskasinaVer = useBaskasinaVer(seyahat.id);
   // KK5: çanta ilk açıldığında (çantam boş) doldurma sayfası gelir; "Boş başla" ya da ekledikten sonra Benim çantam.
   const [ilkKip] = useState<Kip>(() => (maddeler.length === 0 ? 'doldur' : 'benim'));
@@ -101,7 +104,8 @@ function Canta({ seyahat, maddeler, ortak, uyeler, benId, turler, ozelKategorile
   const kaydedilenEsya = useRef<string | null>(null);
   const geziAdi = seyahatAdi(seyahat);
   const kisiler = cantaKisileri(uyeler, benId, cantaV20.yuzler);
-  const digerKisiler = kisiler.filter((k) => !k.ben);
+  // KK9: verilecek kişiler — ben ve (ortak maddede) bugünkü getiren hariç.
+  const verilecekKisiler = kisiler.filter((k) => !k.ben && k.id !== verilecek?.getiren_id);
   const benimOrtak = ustlendiklerim(ortak, benId);
   const ozet = ortakOzeti(ortak);
 
@@ -166,6 +170,11 @@ function Canta({ seyahat, maddeler, ortak, uyeler, benId, turler, ozelKategorile
     const madde = ortakSayfa?.madde;
     setOrtakHata(null);
     if (madde) {
+      // Değişiklik yoksa istek atılmaz, sayfa kapanır.
+      if (ad === madde.ad && getiren_id === madde.getiren_id) {
+        setOrtakSayfa(null);
+        return;
+      }
       ortakDegistir({ id: madde.id, ...(ad !== madde.ad ? { ad } : {}), ...(getiren_id !== madde.getiren_id ? { getiren_id } : {}) });
       setOrtakSayfa(null);
       return;
@@ -236,7 +245,14 @@ function Canta({ seyahat, maddeler, ortak, uyeler, benId, turler, ozelKategorile
           }
           hata={ortakSayfa ? null : ortakHata}
           onUstlen={(m) => {
-            if (benId) ortakDegistir({ id: m.id, getiren_id: benId });
+            setOrtakHata(null);
+            ortakUstlen.mutate(m.id, {
+              onError: (e) => {
+                // Başka cihazımdan üstlendiysem hata yok; liste yenilenir.
+                if (e instanceof UstlenildiHatasi && e.getiren_id === benId) return;
+                setOrtakHata(e instanceof UstlenildiHatasi && e.getiren_id ? t('canta.ortak.azOnceUstlendi', { ad: kisiAdi(e.getiren_id) }) : t('canta.ortak.degistirilemedi'));
+              },
+            });
           }}
           onIsaretle={(m) => ortakDegistir({ id: m.id, cantada: !m.cantada })}
           onAc={(m) => {
@@ -327,7 +343,7 @@ function Canta({ seyahat, maddeler, ortak, uyeler, benId, turler, ozelKategorile
           acik
           onKapat={() => setVerilecek(null)}
           maddeAdi={verilecek.ad}
-          kisiler={digerKisiler}
+          kisiler={verilecekKisiler}
           mesgul={baskasinaVer.isPending}
           hata={verHata}
           onVer={ver}

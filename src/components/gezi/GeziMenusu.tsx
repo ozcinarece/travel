@@ -9,8 +9,7 @@ import { AltPencere } from '@/components/ui/AltPencere';
 import { Buton } from '@/components/ui/Buton';
 import { MetinAlani } from '@/components/ui/MetinAlani';
 import { TarihSecici } from '@/components/ui/TarihSecici';
-import { ortakOzeti } from '@/features/canta/canta';
-import { useOrtak } from '@/features/canta/sorgular';
+import { useUstlenilmediSayisi } from '@/features/canta/sorgular';
 import { useSeyahattenAyril } from '@/features/davet/sorgular';
 import { silmeMetni } from '@/features/seyahatler/silme';
 import { useSeyahatAdiKaydet, useSeyahatSil, useTarihleriDegistir } from '@/features/seyahatler/sorgular';
@@ -43,8 +42,7 @@ export function GeziMenusu({ acik, onKapat, seyahat, gunler, duraklar, sahip, uy
   const sil = useSeyahatSil();
   const ayril = useSeyahattenAyril();
   // #800 KK10: ortak listede üstlenilmeyen eşya sayısı "Çanta" satırında (sohbete satır düşmez).
-  const ortak = useOrtak(seyahat.id);
-  const ustlenilmedi = ortak.data ? ortakOzeti(ortak.data).ustlenilmedi : 0;
+  const ustlenilmedi = useUstlenilmediSayisi(seyahat.id).data ?? 0;
 
   const adlandir = () => {
     setAd(seyahatAdi(seyahat));

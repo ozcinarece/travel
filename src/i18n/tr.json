@@ -2105,7 +2105,9 @@
       "duzenle": "Ortak eşya",
       "satirIpucu": "Kimin getireceğini seçmek için dokun, başkasına vermek için uzun bas",
       "eklenemedi": "Eklenemedi. Tekrar dener misin?",
-      "degistirilemedi": "Kaydedilemedi. Tekrar dener misin?"
+      "degistirilemedi": "Kaydedilemedi. Tekrar dener misin?",
+      "azOnceUstlendi": "Bunu az önce {ad} üstlendi.",
+      "satirEtiketi": "{ad}, {kim}"
     },
     "kim": {
       "soru": "Kim getirecek?",

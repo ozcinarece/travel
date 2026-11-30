@@ -7128,9 +7128,27 @@ update public.canta_maddeleri set cantada = true where ad = 'Kahve demliği';
 do $$ begin
   assert (select cantada from public.canta_maddeleri where ad = 'Kahve demliği' and getiren_id = auth.uid()), '#800 KK9: alan kişi işaretler';
 end $$;
--- Dışarıdan biri fonksiyonla da başkasının maddesini veremez.
+-- Ortak madde fonksiyonla verilmez (yalnız kişisel; ortakta getiren güncellenir).
+select pg_temp.as_user(:O2);
+select pg_temp.hata_bekle(format($$select public.canta_baskasina_ver((select id from public.canta_maddeleri where ad = 'JBL hoparlör'), %L)$$, :O1), 'P0002');
+reset role;
+select id as o_jbl from public.canta_maddeleri where ad = 'JBL hoparlör' \gset
+set role authenticated;
+-- Dışarıdan biri fonksiyonla da başkasının maddesini veremez; ortak maddede getireni ve işareti değiştiremez.
 select pg_temp.as_user(:O4);
 select pg_temp.hata_bekle(format($$select public.canta_baskasina_ver(%L, %L)$$, :'o2_caydanlik', :O1), 'P0002');
+select pg_temp.hata_bekle(format($$select public.canta_baskasina_ver(%L, %L)$$, :'o_jbl', :O1), 'P0002');
+do $$ declare n integer; begin
+  update public.canta_maddeleri set getiren_id = auth.uid() where trip_id = current_setting('test.ortak_trip')::uuid;
+  get diagnostics n = row_count;
+  assert n = 0, '#800 KK7: üye olmayan getireni değiştiremez';
+  update public.canta_maddeleri set cantada = false where trip_id = current_setting('test.ortak_trip')::uuid;
+  get diagnostics n = row_count;
+  assert n = 0, '#800 KK7: üye olmayan çantada işaretini değiştiremez';
+  delete from public.canta_maddeleri where trip_id = current_setting('test.ortak_trip')::uuid;
+  get diagnostics n = row_count;
+  assert n = 0, '#800 KK7: üye olmayan ortak maddeyi silemez';
+end $$;
 reset role;
 do $$ begin
   assert not has_function_privilege('anon', 'public.canta_baskasina_ver(uuid, uuid)', 'execute'), '#800 KK9: anon veremez';
@@ -7149,6 +7167,13 @@ select pg_temp.as_user(:O1);
 insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (:'ortak_trip', :O1, 'Diş fırçası', 'kisisel_bakim');
 select pg_temp.as_user(:O3);
 delete from public.members where trip_id = :'ortak_trip' and user_id = auth.uid();
+-- Ayrılan üye ortak listeyi artık göremez ve yazamaz.
+do $$ declare n integer; begin
+  assert (select count(*) from public.canta_maddeleri where trip_id = current_setting('test.ortak_trip')::uuid) = 0, '#800: ayrılan üye ortak listeyi görmez';
+  update public.canta_maddeleri set getiren_id = auth.uid() where trip_id = current_setting('test.ortak_trip')::uuid;
+  get diagnostics n = row_count;
+  assert n = 0, '#800: ayrılan üye ortak maddeyi üstlenemez';
+end $$;
 reset role;
 do $$
 declare
