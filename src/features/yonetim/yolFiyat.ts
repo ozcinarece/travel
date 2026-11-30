@@ -1,6 +1,8 @@
 // #737 KK16: BO › Yol fiyatları — saf yardımcılar (satır ↔ form). Fiyatlar veritabanında kuruş; formda ₺ (tamsayı ya da
 // "1.250,50"). Bilet fiyatları kişi başı TEK YÖN, süre kapıdan kapıya dakika; köprü/otoyol otomobil tek yön.
-import { paraMetni, sayiBicimi, tutarAyristir } from '@/features/harcama/hesap';
+import { sayiBicimi, tutarAyristir, yaklasikPara } from '@/features/harcama/hesap';
+
+import { ty } from './metin';
 
 export const YOL_TURLERI = ['tren', 'otobus', 'ucak'] as const;
 export type YolTuru = (typeof YOL_TURLERI)[number];
@@ -123,7 +125,10 @@ export function ciftSirasi(a: Pick<YolCifti, 'ad_a' | 'ad_b'>, b: Pick<YolCifti,
 
 // ---------------------------------------------------------------- #788 KK4: gerçek tutarla öğrenme (yalnız toplam)
 
-/** `yol_cifti_istatistikleri()` satırı: çift başına kesinleşen yol harcaması; N < 3 ise ortancalar boş gelir. */
+/**
+ * `yol_cifti_istatistikleri()` satırı: çift başına kesinleşen yol harcaması; N < 3 ise ortancalar boş gelir. Sapma bugün mutlak
+ * (|gerçek − tahmin| / gerçek); #801 KK3'ün işaretli hali veritabanı değişikliği ister, ayrı adımda.
+ */
 export type YolCiftIstatistigi = {
   yol_cifti_id: string;
   kesinlesen: number;
@@ -134,8 +139,14 @@ export type YolCiftIstatistigi = {
 /** En az bu kadar kesinleşme yoksa ortanca gösterilmez ("—"). */
 export const ISTATISTIK_ESIGI = 3;
 
-/** Satır metninin değerleri; N < 3 (ya da hiç kesinleşme yoksa) null → "—". */
-export function istatistikDegerleri(i: YolCiftIstatistigi | undefined): { n: number; gercek: string; sapma: number } | null {
-  if (!i || i.kesinlesen < ISTATISTIK_ESIGI || i.ortanca_gercek_kurus == null || i.ortanca_sapma_yuzde == null) return null;
-  return { n: i.kesinlesen, gercek: paraMetni(i.ortanca_gercek_kurus), sapma: i.ortanca_sapma_yuzde };
+/**
+ * Çift kartındaki tek satır. Hiç kesinleşme yok → "Kesinleşen: —"; 1–2 → "Kesinleşen 2 · —" (#801 KK2, N görünür); 3 ve üstü →
+ * "Kesinleşen 7 · ortanca gerçek 3.121 ₺ · ortanca sapma %9" (#801 KK3, tam lira).
+ */
+export function ogrenmeMetni(i: YolCiftIstatistigi | null | undefined): string {
+  if (!i || i.kesinlesen <= 0) return ty('yol.ogrenmeYok');
+  if (i.kesinlesen < ISTATISTIK_ESIGI || i.ortanca_gercek_kurus == null || i.ortanca_sapma_yuzde == null) {
+    return ty('yol.ogrenmeAz', { n: i.kesinlesen });
+  }
+  return ty('yol.ogrenme', { n: i.kesinlesen, gercek: yaklasikPara(i.ortanca_gercek_kurus), sapma: i.ortanca_sapma_yuzde });
 }

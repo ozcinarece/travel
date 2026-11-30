@@ -263,13 +263,16 @@ export function taslakHesabi(araba: Pick<YolKarti, 'toplamKurus'>, arabadaki: nu
 /**
  * #790 KK1–KK2: taslak sayfası stepper'daki sayıyla açılır. Stepper üye sayısından küçük ya da eşitse ilk N üye seçili gelir:
  * önce arabaya oy verenler (oy sırasıyla), sonra katılma sırası (`herkes` sırası). Stepper üye sayısından büyükse herkes seçili.
+ * #801 KK+1: taslağı açan kişi (`acan`, üyeyse) her zaman seçili gelir: kalan N − 1 yer önce oy verenlerle, sonra katılma
+ * sırasıyla dolar (oy veren açan kişi zaten listede ilk sıralardadır).
  */
-export function taslakVarsayilanSecili(herkes: string[], arabaVerenler: string[], kisi: number): string[] {
+export function taslakVarsayilanSecili(herkes: string[], arabaVerenler: string[], kisi: number, acan?: string | null): string[] {
   const n = kisiSiniri(kisi);
   if (n >= herkes.length) return herkes;
   const verenler = arabaVerenler.filter((id, i) => herkes.includes(id) && arabaVerenler.indexOf(id) === i);
   const sira = [...verenler, ...herkes.filter((id) => !verenler.includes(id))];
-  const secilen = new Set(sira.slice(0, n));
+  const ben = acan && herkes.includes(acan) ? acan : null;
+  const secilen = new Set(ben ? [ben, ...sira.filter((id) => id !== ben)].slice(0, n) : sira.slice(0, n));
   return herkes.filter((id) => secilen.has(id));
 }
 

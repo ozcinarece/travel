@@ -101,3 +101,32 @@ describe('Ölçüm satırları (#795)', () => {
     expect(getByText('İlk açılıştan plana · bu dönemde yok')).toBeTruthy();
   });
 });
+
+// #801 KK5–KK7: yol satırı dönemde yoksa "bu dönemde yok"; açılış olayı yokken "açılış bekleniyor"; olay sayısı ipucunda.
+describe('Yol satırı (#801)', () => {
+  const huni: OlcumHunisi = {
+    donem: 7,
+    ilk_acilis: { olay_var: true, n: 8, medyan_sn: 160, alti: 5 },
+    yol: { olay_var: true, acildi: 12, oy: 5, taslak: 2 },
+  };
+
+  it('dönemde olay yoksa "bu dönemde yok"', () => {
+    const { getByText } = render(<OlcumSatirlari huni={{ ...huni, yol: { olay_var: true, acildi: 0, oy: 0, taslak: 0 } }} />);
+    expect(getByText('Yol · bu dönemde yok')).toBeTruthy();
+  });
+
+  it('açılış yokken oy varsa "açılış bekleniyor"', () => {
+    const { getByText } = render(<OlcumSatirlari huni={{ ...huni, yol: { olay_var: true, acildi: 0, oy: 5, taslak: 2 } }} />);
+    expect(getByText('Yol: açılış bekleniyor → 5 oy → 2 taslak')).toBeTruthy();
+  });
+
+  it('ipucu: olay sayısı, tekrar açılış ve oy değişikliği de sayılır', () => {
+    const { UNSAFE_getByType } = render(<OlcumSatirlari huni={huni} />);
+    const kap = UNSAFE_getByType('div' as never);
+    expect(kap.props.title).toBe('Olay sayısı; tekrar açılış ve oy değişikliği de sayılır.');
+    expect(kap.props.tabIndex).toBe(0);
+    const aciklama = UNSAFE_getByType('span' as never);
+    expect(aciklama.props.hidden).toBe(true);
+    expect(aciklama.props.id).toBe(kap.props['aria-describedby']);
+  });
+});

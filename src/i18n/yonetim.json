@@ -376,7 +376,7 @@
     "yok": "—",
     "ilkPlan": {
       "baslik": "İlk saatlik plana kadar",
-      "alt": "medyan · {n} kişi · hedef < 3 dk",
+      "alt": "ortanca · {n} kişi · hedef < 3 dk",
       "hedefte": "hedefte",
       "hedefUstu": "hedef üstü",
       "bekleniyorAlt": "plan_kuruldu olayı bekleniyor"
@@ -414,6 +414,9 @@
       "ilkAcilisYok": "İlk açılıştan plana · bu dönemde yok",
       "ilkAcilisBekleniyor": "İlk açılıştan plana · veri bekleniyor",
       "yol": "Yol: {acildi} açıldı → {oy} oy → {taslak} taslak",
+      "yolAcilisBekleniyor": "Yol: açılış bekleniyor → {oy} oy → {taslak} taslak",
+      "yolYok": "Yol · bu dönemde yok",
+      "yolIpucu": "Olay sayısı; tekrar açılış ve oy değişikliği de sayılır.",
       "yolBekleniyor": "Yol: veri bekleniyor",
       "hata": "İlk açılış ve yol ölçümü: alınamadı"
     },
@@ -783,7 +786,9 @@
     "sureEtiket": "{tur} · süre (dk)",
     "altSatirEtiket": "{tur} · alt satır (isteğe bağlı)",
     "ogrenme": "Kesinleşen {n} · ortanca gerçek {gercek} · ortanca sapma %{sapma}",
+    "ogrenmeAz": "Kesinleşen {n} · —",
     "ogrenmeYok": "Kesinleşen: —",
+    "ogrenmeHata": "Kesinleşen: alınamadı",
     "ogrenmeYardim": "Kesinleşen: sürücünün gerçek tutarı yazdığı yol taslakları (bütün seyahatlerin toplamı). Sapma, ilk tahminle gerçek tutar arasındaki farkın gerçek tutara oranıdır. 3'ten az kesinleşmede — görünür."
   }
 }
