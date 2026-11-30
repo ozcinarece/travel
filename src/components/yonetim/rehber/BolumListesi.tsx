@@ -9,6 +9,14 @@ import { yazi } from '@/theme';
 
 import { yRenk } from '../tema';
 
+/** #818 KK4: serbest bölüm adı bu kadar karakteri geçince uygulamadaki sekmede kısalabilir (sekme en çok 200 px). */
+export const SEKME_AD_SINIRI = 20;
+
+/** #818 KK4: serbest (türsüz) ad sekmede kısalabilir mi; harf sayısı kod noktasıyla (emoji tek sayılır). */
+export function sekmedeKisalir(ad: string): boolean {
+  return [...ad.trim()].length > SEKME_AD_SINIRI;
+}
+
 type Props = {
   bolumler: TaslakBolum[];
   seciliId: string;
@@ -80,7 +88,7 @@ export function BolumListesi({ bolumler, seciliId, mekanSayisi, onSec, onEkle, o
             tabIndex={0}
             aria-pressed={secili}
             aria-label={b.baslik}
-            aria-describedby={b.bolum ? `bolum-sekme-${b.id}` : undefined}
+            aria-describedby={b.bolum ? `bolum-sekme-${b.id}` : adlandirilan !== b.id && sekmedeKisalir(b.baslik) ? `bolum-kisalir-${b.id}` : undefined}
             title={b.bolum ? ty('rehberEditor.sekmeAdi', { ad: t(`rehber.bolum.${b.bolum}`) }) : undefined}
             onClick={() => onSec(b.id)}
             onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onSec(b.id)}
@@ -110,6 +118,7 @@ export function BolumListesi({ bolumler, seciliId, mekanSayisi, onSec, onEkle, o
               {adlandirilan === b.id ? (
                 <AdGirdisi
                   ilk={b.baslik}
+                  notId={b.bolum ? undefined : `bolum-kisalir-${b.id}`}
                   onBitti={(ad) => {
                     setAdlandirilan(null);
                     if (ad && ad !== b.baslik) onAdlandir(b.id, ad);
@@ -123,6 +132,11 @@ export function BolumListesi({ bolumler, seciliId, mekanSayisi, onSec, onEkle, o
               {b.bolum ? (
                 <div style={{ opacity: b.gizli ? 0.55 : 1 }}>
                   <Aciklama nativeID={`bolum-sekme-${b.id}`}>{ty('rehberEditor.sekmeNotu', { ad: t(`rehber.bolum.${b.bolum}`) })}</Aciklama>
+                </div>
+              ) : adlandirilan !== b.id && sekmedeKisalir(b.baslik) ? (
+                // #818 KK4 (kanvas C, satır 05): uzun serbest ad uygulamada sekmede üç noktayla kısalır.
+                <div style={{ opacity: b.gizli ? 0.55 : 1 }}>
+                  <Aciklama nativeID={`bolum-kisalir-${b.id}`}>{ty('rehberEditor.sekmedeKisalir')}</Aciklama>
                 </div>
               ) : null}
             </div>
@@ -172,25 +186,35 @@ export function BolumListesi({ bolumler, seciliId, mekanSayisi, onSec, onEkle, o
   );
 }
 
-function AdGirdisi({ ilk, onBitti }: { ilk: string; onBitti: (ad: string) => void }) {
+/** `notId`: serbest bölümde verilir; yazılan ad 20 karakteri geçince altında "Uygulamada sekmede kısalabilir" (#818 KK4). */
+function AdGirdisi({ ilk, notId, onBitti }: { ilk: string; notId?: string; onBitti: (ad: string) => void }) {
   const [ad, setAd] = useState(ilk);
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.select(), []);
+  const kisalir = notId !== undefined && sekmedeKisalir(ad);
   return (
-    <input
-      ref={ref}
-      value={ad}
-      maxLength={120}
-      aria-label={ty('rehberEditor.menu.adlandir')}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => setAd(e.target.value)}
-      onBlur={() => onBitti(ad.trim())}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') onBitti(ad.trim());
-        if (e.key === 'Escape') onBitti(ilk);
-      }}
-      style={c.adGirdi}
-    />
+    <>
+      <input
+        ref={ref}
+        value={ad}
+        maxLength={120}
+        aria-label={ty('rehberEditor.menu.adlandir')}
+        aria-describedby={kisalir ? notId : undefined}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => setAd(e.target.value)}
+        onBlur={() => onBitti(ad.trim())}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') onBitti(ad.trim());
+          if (e.key === 'Escape') onBitti(ilk);
+        }}
+        style={c.adGirdi}
+      />
+      {kisalir ? (
+        <div style={c.kisalirNot}>
+          <Aciklama nativeID={notId}>{ty('rehberEditor.sekmedeKisalir')}</Aciklama>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -264,6 +288,8 @@ const c: Record<string, CSSProperties> = {
   // Ad iki satıra iner (kanvas); yer kalmazsa "N mekan" daralır, ad değil.
   adSutun: { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column' },
   ad: { minWidth: 0, fontFamily: yazi.ekstra, fontSize: 14, lineHeight: 1.25, color: yRenk.metin, overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' },
+  // Kanvas C, satır 05: girdinin altında 4 px boşluk.
+  kisalirNot: { marginTop: 4 },
   adGirdi: { width: '100%', minWidth: 0, height: 30, boxSizing: 'border-box', padding: '0 8px', border: `1.5px solid ${yRenk.ana}`, borderRadius: 8, fontFamily: yazi.ekstra, fontSize: 14, color: yRenk.metin, outline: 'none' },
   sayi: { minWidth: 0, flexShrink: 1, overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: yazi.normal, fontSize: 12, color: yRenk.ikincil, whiteSpace: 'nowrap' },
   gizli: { height: 20, padding: '0 6px', borderRadius: 6, background: yRenk.yuzey, fontFamily: yazi.ekstra, fontSize: 10, color: yRenk.ikincil, display: 'flex', alignItems: 'center' },
