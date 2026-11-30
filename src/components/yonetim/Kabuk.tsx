@@ -214,8 +214,12 @@ export function YonetimSayfasi({ sutunlu, children, ust, ...baslik }: BaslikProp
 }
 
 /** Gövde açıklama satırı (13 px Gri mavi). */
-export function Aciklama({ children }: { children: ReactNode }) {
-  return <Text style={s.aciklama}>{children}</Text>;
+export function Aciklama({ children, nativeID }: { children: ReactNode; nativeID?: string }) {
+  return (
+    <Text nativeID={nativeID} style={s.aciklama}>
+      {children}
+    </Text>
+  );
 }
 
 /** Editör sütunları (kanvas BO-1): yan sütunlar beyaz + Çizgi kenar; ortası Buz üstünde beyaz kâğıt. */

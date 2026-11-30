@@ -193,7 +193,7 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
           </Pressable>
         ) : null}
         {doluBolum.length > 0 ? (
-          <SekmeSatiri aralik={24}>
+          <SekmeSatiri aralik={24} etiket={t('rehber.bolumler')}>
             {doluBolum.map((b, i) => (
               <Sekme key={b.id} baslik={b.bolum ? t(`rehber.bolum.${b.bolum}`) : b.baslik} boyut={15} secili={i === secIndex} onPress={() => setSeciliId(b.id)} />
             ))}
