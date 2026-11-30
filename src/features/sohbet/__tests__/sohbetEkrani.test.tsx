@@ -527,7 +527,7 @@ describe('#293 çevrimdışı: sohbet ekranı ve oylama adları', () => {
     await waitFor(() => expect(getByLabelText('Mesaj yaz…').props.value).toBe('Buraya gidelim'));
   });
 
-  it('fotoğraf gönderimi düşerse yazılan not geri gelir, yüklenen dosya silinir', async () => {
+  it('fotoğraf gönderimi düşerse yazılan not kaybolmaz (önizlemede ve ana kutuda), yüklenen dosya silinir', async () => {
     mockYazmaHatasi = 'mesajlar';
     mockFotoYolu = 't1/deneme.jpg';
     const { getByText, getByLabelText, getByRole, getByTestId, qc } = ciz(<SohbetSekmesi />);
@@ -539,8 +539,10 @@ describe('#293 çevrimdışı: sohbet ekranı ve oylama adları', () => {
     await waitFor(() => expect(getByLabelText('Not').props.value).toBe('Manzaraya bakın'));
     fireEvent.press(getByTestId('foto-gonder'));
     await waitFor(() => expect(mockKayit.yaz.some((y) => y.tablo === 'mesajlar')).toBe(true));
-    await waitFor(() => expect(getByLabelText('Mesaj yaz…').props.value).toBe('Manzaraya bakın'));
     await waitFor(() => expect(mockKayit.dosyaSil).toEqual(['t1/deneme.jpg']));
+    // #775 KK2: önizleme açık kalır, not orada; ana kutu hiç boşalmadı.
+    expect(getByLabelText('Not').props.value).toBe('Manzaraya bakın');
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('Manzaraya bakın');
   });
 
   it('KK5: bağlantı varken şerit yok, giriş açık', async () => {
@@ -593,6 +595,11 @@ describe('#230 KK2: Sohbette iste', () => {
 });
 
 describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {
+  // Yükleme ve mesaj sözleri çözülene kadar bekle (önizleme mesaj yazılınca kapanır).
+  const bekle = () =>
+    act(async () => {
+      await new Promise((c) => setTimeout(c, 50));
+    });
   const hazir = async () => {
     const r = ciz(<SohbetSekmesi />);
     await waitFor(() => r.getByText('Çibörek mi, balık mı?'));
@@ -625,7 +632,7 @@ describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {
     await waitFor(() => getByLabelText('Not'));
     fireEvent.changeText(getByLabelText('Not'), '  Göl kenarı ');
     fireEvent.press(getByTestId('foto-gonder'));
-    // Yükleme sözü çözülene kadar bekle (önizleme yükleme bitince kapanır).
+    // Yükleme ve mesaj sözleri çözülene kadar bekle (#775 KK2: önizleme mesaj yazılınca kapanır).
     await act(async () => {
       await new Promise((c) => setTimeout(c, 50));
     });
@@ -661,6 +668,56 @@ describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {
     fireEvent(getByLabelText('Not'), 'submitEditing');
     await waitFor(() => expect(mockKayit.yaz.filter((y) => y.tablo === 'mesajlar' && y.islem === 'insert')).toHaveLength(1));
     expect(mockYuklemeler).toEqual(['t1/cift.jpg', 't1/cift.jpg']);
+  });
+
+  it('#775 KK2: mesaj yazılamazsa önizleme açık kalır, hata orada; dosya silinir, yeni deneme yeniden yükler', async () => {
+    mockFotoYolu = 't1/tekrar.jpg';
+    mockYazmaHatasi = 'mesajlar';
+    const { getByRole, getByText, getByLabelText, getByTestId, queryByLabelText } = await hazir();
+    fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+    await waitFor(() => getByLabelText('Not'));
+    fireEvent.changeText(getByLabelText('Not'), 'Köprü');
+    fireEvent.press(getByTestId('foto-gonder'));
+    await waitFor(() => getByText('Gönderilemedi. Bağlantını kontrol edip tekrar dene.'));
+    await waitFor(() => expect(mockKayit.dosyaSil).toEqual(['t1/tekrar.jpg']));
+    expect(getByLabelText('Vazgeç')).toBeTruthy();
+    expect(getByLabelText('Seçilen fotoğraf')).toBeTruthy();
+    expect(getByLabelText('Not').props.value).toBe('Köprü');
+    mockYazmaHatasi = null;
+    await waitFor(() => expect(getByTestId('foto-gonder').props.accessibilityState?.disabled).toBe(false));
+    fireEvent.press(getByTestId('foto-gonder'));
+    await bekle();
+    await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
+    expect(mockYuklemeler).toEqual(['t1/tekrar.jpg', 't1/tekrar.jpg']);
+  });
+
+  it('#775 KK3: ana kutu yalnız not ön dolumla aynıysa boşalır; değiştirilen ya da silinen notta metin kalır', async () => {
+    mockFotoYolu = 't1/kutu.jpg';
+    const { getByRole, getByLabelText, getByTestId, queryByLabelText } = await hazir();
+    const gonder = async (yeniNot: string | null) => {
+      fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+      await waitFor(() => getByLabelText('Not'));
+      if (yeniNot !== null) fireEvent.changeText(getByLabelText('Not'), yeniNot);
+      fireEvent.press(getByTestId('foto-gonder'));
+      await bekle();
+      await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
+    };
+    fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'Akşam buluşalım');
+    await gonder('Göl');
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('Akşam buluşalım');
+    await gonder('');
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('Akşam buluşalım');
+    await gonder(null);
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('');
+  });
+
+  it('#775 KK1: ipucu balonun basılabilir alanının dışında; ipucuna uzun basmak silme menüsünü açmaz', async () => {
+    const { getByText, queryByText } = await hazir();
+    const ipucu = await waitFor(() => getByText('Kendi mesajını silmek için basılı tut.'));
+    // Atalarında uzun basma dinleyen öge yok.
+    for (let o: typeof ipucu | null = ipucu; o; o = o.parent) expect(o.props.onLongPress).toBeUndefined();
+    fireEvent(ipucu, 'longPress');
+    expect(queryByText('Mesajı sil')).toBeNull();
   });
 
   it('KK2: not fotoğrafla aynı balonda, altında; ayrı metin balonu yok', async () => {

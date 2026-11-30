@@ -32,7 +32,10 @@ type BalonProps = {
   /** #737 KK10: "Nasıl gidelim?" kartı dokununca yol ekranını açar. */
   onPress?: () => void;
   ipucu?: string;
-  /** #227 KK4: saatin altında (kendi mesajımda bir kez "basılı tut" ipucu). */
+  /**
+   * #227 KK4: saatin altında (kendi mesajımda bir kez "basılı tut" ipucu). #775 KK1: balonun Pressable'ının dışında, kardeş öge:
+   * ekran okuyucu ipucuna ve Tamam'a ayrı odaklanır, ipucuna uzun basmak silme menüsünü açmaz.
+   */
   alt?: ReactNode;
 };
 
@@ -50,10 +53,9 @@ export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, 
       ) : null}
       {!silindi ? ek : null}
       <Text style={s.saat}>{okundu ? `${saat} · ${t('sohbet.okundu')}` : saat}</Text>
-      {alt}
     </View>
   );
-  return (
+  const balon = (
     <Pressable
       onPress={onPress}
       onLongPress={onUzunBas}
@@ -70,6 +72,14 @@ export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, 
         </View>
       )}
     </Pressable>
+  );
+  if (!alt) return balon;
+  // Görünüm aynı: saatin 4 px altında, balonla aynı hizada (diğerlerinde avatar 28 + 8 boşluk kadar içeride).
+  return (
+    <View style={s.altli}>
+      {balon}
+      <View style={[s.alt, { alignItems: benim ? 'flex-end' : 'flex-start', paddingLeft: benim ? 0 : 36 }]}>{alt}</View>
+    </View>
   );
 }
 
@@ -94,6 +104,8 @@ const s = StyleSheet.create({
   ayracMetin: { fontFamily: yazi.ekstra, fontSize: 11, color: renk.ikincil },
   satir: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
   sutun: { gap: 4, maxWidth: 290 },
+  altli: { gap: 4 },
+  alt: { maxWidth: 290 },
   balon: { maxWidth: 280, paddingVertical: 10, paddingHorizontal: 12 },
   benim: { backgroundColor: renk.ana, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomLeftRadius: 16, borderBottomRightRadius: 4 },
   diger: { backgroundColor: renk.zemin, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomRightRadius: 16, borderBottomLeftRadius: 4 },
