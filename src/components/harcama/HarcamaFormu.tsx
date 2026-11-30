@@ -3,10 +3,13 @@
 // Tutar · Pay; kişi başına onay kutusu ve hesaplanan pay), fiş fotoğrafı, Kaydet. Kuruş farkı ödeyene yazılır. Var olan harcama
 // aynı formda açılır: ekleyen ya da sahip düzenler/siler, diğer üyeler yalnız görür. Seçimler (para birimi, ödeyen, durak)
 // iç içe pencere açmadan formun içinde açılır.
+// #224 (kanvas 25d): fiş ve Kaydet pencerenin altında sabit bir çubukta; klavye açıkken klavyenin hemen üstünde durur, form arkada
+// kayar. Kaydet kullanılamıyorsa nedeni çubukta tek satırla yazar; tutar alanı odaktayken 2 px vurgu kenarı alır.
 import { Foto } from '@/components/ui/Foto';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/ui/Avatar';
 import { Cip } from '@/components/ui/Cip';
@@ -33,6 +36,7 @@ import {
   type Harcama,
   type HarcamaKategorisi,
 } from '@/features/harcama/hesap';
+import { kaydetEngeli, type KaydetEngeli } from '@/features/harcama/kaydetEngeli';
 import { kisiler as kisiKaynagi } from '@/features/harcama/metin';
 import { fisSecVeYukle, fisSil, useFisAdresi, useHarcamaKaydet, useHarcamalar, useHarcamaSil } from '@/features/harcama/sorgular';
 import { useMekanlar } from '@/features/mekanlar/sorgular';
@@ -57,12 +61,45 @@ type Props = {
 };
 
 const KREM = '#fff6e6';
+/** Kanvas 25d: tutar alanının odak kenarı ve Kaydet'in neden satırı (ikonu ve yazısı). */
+const ODAK = '#2c64f5';
+const NEDEN = '#b4531a';
+
+/** Klavye açık mı (alt çubuk klavyenin üstündeyken ev çubuğu payı eklenmez). */
+function useKlavyeAcik() {
+  const [acik, setAcik] = useState(false);
+  useEffect(() => {
+    const goster = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setAcik(true));
+    const gizle = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setAcik(false));
+    return () => {
+      goster.remove();
+      gizle.remove();
+    };
+  }, []);
+  return acik;
+}
+
+function engelMetni(e: NonNullable<KaydetEngeli>, para: string) {
+  switch (e.tur) {
+    case 'tutar':
+      return t('harcama.form.nedenTutar');
+    case 'kur':
+      return t('harcama.form.nedenKur', { para });
+    case 'kalan':
+      return t('harcama.form.kalan', { tutar: paraMetni(e.kurus, para) });
+    case 'fazla':
+      return t('harcama.form.fazla', { tutar: paraMetni(e.kurus, para) });
+    case 'kisi':
+      return t('harcama.form.nedenKisi');
+  }
+}
 
 export function HarcamaFormu(p: Props) {
   return (
     <Modal visible={p.acik} transparent animationType="slide" onRequestClose={p.onKapat}>
       <GestureHandlerRootView style={modalKokuStili}>
-        <KeyboardAvoidingView style={s.perde} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {/* #224 KK1: Android'de de klavye kadar kalk (#117: Modal içinde pencere yeniden boyutlanmaz), alt çubuk klavyenin üstünde kalsın. */}
+        <KeyboardAvoidingView style={s.perde} behavior="padding">
           <Pressable style={StyleSheet.absoluteFill} onPress={p.onKapat} accessibilityLabel={t('harcama.form.kapat')} />
           <CekilenSayfa onKapat={p.onKapat} style={s.sayfa}>
             <View style={s.tutamac} />
@@ -79,6 +116,9 @@ type Acilan = 'para' | 'odeyen' | 'durak' | null;
 
 function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }: Props) {
   const { session } = useOturum();
+  const alan = useSafeAreaInsets();
+  const klavyeAcik = useKlavyeAcik();
+  const [tutarOdakta, setTutarOdakta] = useState(false);
   const benId = session?.user.id ?? '';
   const k = useMemo(() => kisiKaynagi(uyeler), [uyeler]);
   const harcamalar = useHarcamalar(seyahat.id);
@@ -156,6 +196,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   const girilenToplam = bolusumKisileri.filter((x) => x.secili).reduce((a, x) => a + (x.tutar ?? 0), 0);
   const kalan = mod === 'tutar' && tutar ? tutar - girilenToplam : 0;
   const hazir = !salt && !!tutar && !!tl && !!tlPaylar && tlPaylar.size > 0 && !kaydet.isPending && !fisYukleniyor;
+  const engel = salt || kaydet.isPending || fisYukleniyor ? null : kaydetEngeli({ tutar, kur, mod, kalan, seciliKisi: secili.size, payliKisi: tlPaylar?.size ?? 0 });
 
   const kaydetBas = () => {
     if (!hazir || !tutar || !tl || !tlPaylar) return;
@@ -265,249 +306,265 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   const baslik = !harcama ? t('harcama.form.baslik') : salt ? t('harcama.form.gorBaslik') : t('harcama.form.duzenleBaslik');
 
   return (
-    <SayfaKaydirici contentContainerStyle={s.icerik} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-      <View style={s.ustSatir}>
-        <Text accessibilityRole="header" style={s.baslik}>
-          {baslik}
-        </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.kapat')} onPress={onKapat} hitSlop={8} style={s.kapat}>
-          <Ikon ad="kapat" boyut={18} renk={renk.metin} kalinlik={2.4} />
-        </Pressable>
-      </View>
-
-      {/* Tutar + para birimi */}
-      <View style={s.tutarKutu}>
-        <SayfaMetinAlani
-          value={tutarYazi}
-          onChangeText={setTutarYazi}
-          placeholder="0"
-          placeholderTextColor={renk.soluk}
-          keyboardType="decimal-pad"
-          autoFocus={!harcama}
-          editable={!salt}
-          accessibilityLabel={t('harcama.form.tutar')}
-          style={s.tutarGirdi}
-        />
-        <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.paraBirimi')} disabled={salt} onPress={() => ac('para')} style={({ pressed }) => [s.paraDugme, pressed && { opacity: 0.8 }]}>
-          <Text style={s.paraMetin}>
-            {paraSimgesi(para)} {para}
+    <>
+      <SayfaKaydirici testID="harcama-form-govde" style={s.govde} contentContainerStyle={s.icerik} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <View style={s.ustSatir}>
+          <Text accessibilityRole="header" style={s.baslik}>
+            {baslik}
           </Text>
-        </Pressable>
-      </View>
-      {acilan === 'para' ? (
-        <View style={s.ciplar}>
-          {paraSecenekleri(seyahat.country_code).map((pb) => (
-            <Cip key={pb} kucuk baslik={`${paraSimgesi(pb)} ${pb}`} secili={pb === para} onPress={() => paraSec(pb)} />
-          ))}
+          <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.kapat')} onPress={onKapat} hitSlop={8} style={s.kapat}>
+            <Ikon ad="kapat" boyut={18} renk={renk.metin} kalinlik={2.4} />
+          </Pressable>
         </View>
-      ) : null}
-      {para !== 'TRY' ? (
-        <View style={s.kurSatiri}>
-          <Text style={s.kurEtiket}>{t('harcama.form.kur', { para })}</Text>
+
+        {/* Tutar + para birimi */}
+        <View testID="harcama-tutar-kutu" style={[s.tutarKutu, tutarOdakta && s.tutarOdak]}>
           <SayfaMetinAlani
-            value={kurYazi}
-            onChangeText={setKurYazi}
-            placeholder="0,00"
+            value={tutarYazi}
+            onChangeText={setTutarYazi}
+            onFocus={() => setTutarOdakta(true)}
+            onBlur={() => setTutarOdakta(false)}
+            placeholder="0"
             placeholderTextColor={renk.soluk}
             keyboardType="decimal-pad"
+            autoFocus={!harcama}
             editable={!salt}
-            accessibilityLabel={t('harcama.form.kurEtiketi', { para })}
-            style={s.kurGirdi}
+            accessibilityLabel={t('harcama.form.tutar')}
+            style={s.tutarGirdi}
           />
-          <Text style={s.kurEtiket}>₺</Text>
-          <Text style={s.kurSonuc} numberOfLines={1}>
-            {tl ? `≈ ${paraMetni(tl)}` : t('harcama.form.kurGir')}
-          </Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.paraBirimi')} disabled={salt} onPress={() => ac('para')} style={({ pressed }) => [s.paraDugme, pressed && { opacity: 0.8 }]}>
+            <Text style={s.paraMetin}>
+              {paraSimgesi(para)} {para}
+            </Text>
+          </Pressable>
         </View>
-      ) : null}
-
-      <SayfaMetinAlani
-        value={aciklama}
-        onChangeText={setAciklama}
-        placeholder={t('harcama.form.aciklama')}
-        placeholderTextColor={renk.soluk}
-        maxLength={80}
-        editable={!salt}
-        accessibilityLabel={t('harcama.form.aciklama')}
-        style={s.aciklama}
-      />
-
-      <View style={s.ciplar}>
-        {KATEGORILER.map((kat) => (
-          <Cip key={kat} kucuk baslik={t(`harcama.kategori.${kat}`)} secili={kategori === kat} onPress={() => !salt && setKategori(kat)} />
-        ))}
-      </View>
-
-      {/* Durağa bağla */}
-      {siraliDuraklar.length > 0 || durak ? (
-        <View style={s.durak}>
-          <Text style={s.durakMetin} numberOfLines={1}>
-            {durak ? (
-              <>
-                <Text style={s.durakEtiket}>{t('harcama.form.duragaBagli')} </Text>
-                {durakEtiketi(durak)}
-              </>
-            ) : (
-              <Text style={s.durakEtiket}>{t('harcama.form.duragaBagla')}</Text>
-            )}
-          </Text>
-          {!salt ? (
-            <Pressable accessibilityRole="button" onPress={() => ac('durak')} hitSlop={8}>
-              <Text style={s.degistir}>{durak ? t('harcama.form.degistir') : t('harcama.form.sec')}</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-      {acilan === 'durak' ? (
-        <View style={s.secimListesi}>
-          {durak ? (
-            <Pressable accessibilityRole="button" onPress={() => durakSec(null)} style={s.secimSatiri}>
-              <Text style={[s.secimMetin, { color: renk.ikincil }]}>{t('harcama.form.bagiKaldir')}</Text>
-            </Pressable>
-          ) : null}
-          {siraliDuraklar.map(({ d }) => (
-            <Pressable key={d.id} accessibilityRole="button" accessibilityState={{ selected: d.id === durak }} onPress={() => durakSec(d.id)} style={s.secimSatiri}>
-              <Text style={[s.secimMetin, d.id === durak && { color: renk.ana }]} numberOfLines={1}>
-                {durakEtiketi(d.id)}
-              </Text>
-              {d.id === durak ? <Ikon ad="tik" boyut={16} renk={renk.ana} /> : null}
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-
-      {/* Ödeyen */}
-      <View style={s.satir}>
-        <Text style={s.etiket}>{t('harcama.form.odeyen')}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.odeyenSec')} disabled={salt} onPress={() => ac('odeyen')} style={({ pressed }) => [s.odeyen, pressed && { opacity: 0.8 }]}>
-          <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={26} arkaPlan={k.renk(odeyen)} />
-          <Text style={s.odeyenAd} numberOfLines={1}>
-            {odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}
-          </Text>
-          {!salt ? <Ikon ad="asagi" boyut={16} renk={renk.ikincil} kalinlik={2.4} /> : null}
-        </Pressable>
-      </View>
-      {acilan === 'odeyen' ? (
-        <View style={s.secimListesi}>
-          {uyeler.map((u) => (
-            <Pressable key={u.user_id} accessibilityRole="button" accessibilityState={{ selected: u.user_id === odeyen }} onPress={() => odeyenSec(u.user_id)} style={s.secimSatiri}>
-              <Avatar ad={u.display_name} url={u.photo_url} boyut={26} arkaPlan={k.renk(u.user_id)} />
-              <Text style={[s.secimMetin, u.user_id === odeyen && { color: renk.ana }]} numberOfLines={1}>
-                {u.user_id === benId ? t('harcama.form.sen') : u.display_name}
-              </Text>
-              {u.user_id === odeyen ? <Ikon ad="tik" boyut={16} renk={renk.ana} /> : null}
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-
-      {/* Bölüşüm */}
-      <View style={{ gap: 10 }}>
-        <Text style={s.etiket}>{t('harcama.form.bolusum')}</Text>
-        {!salt ? (
-          <SegmentSecici
-            secenekler={[
-              { deger: 'esit', etiket: t('harcama.form.esit') },
-              { deger: 'tutar', etiket: t('harcama.form.tutarModu') },
-              { deger: 'pay', etiket: t('harcama.form.payModu') },
-            ]}
-            deger={mod}
-            onDeger={modDegistir}
-          />
+        {acilan === 'para' ? (
+          <View style={s.ciplar}>
+            {paraSecenekleri(seyahat.country_code).map((pb) => (
+              <Cip key={pb} kucuk baslik={`${paraSimgesi(pb)} ${pb}`} secili={pb === para} onPress={() => paraSec(pb)} />
+            ))}
+          </View>
         ) : null}
-        {kisiIdleri.map((id) => {
-          const dahil = secili.has(id);
-          const pay = paylar?.get(id) ?? 0;
-          return (
-            <View key={id} style={s.kisi}>
-              {/* #232 KK2: kişinin avatarı ve adı da onay kutusu gibi çalışır (satır ≥ 44 pt); ekran okuyucu için tek onay kutusu bu. */}
-              <Pressable
-                accessibilityRole={salt ? undefined : 'checkbox'}
-                accessibilityState={salt ? undefined : { checked: dahil }}
-                accessibilityLabel={salt ? undefined : k.ad(id)}
-                disabled={salt}
-                onPress={() => kisiDegistir(id)}
-                style={({ pressed }) => [s.kisiSec, pressed && { opacity: 0.7 }]}
-              >
-                <Avatar ad={k.ad(id)} url={k.foto(id)} boyut={32} arkaPlan={k.renk(id)} />
-                <Text style={[s.kisiAd, !dahil && { color: renk.soluk }]} numberOfLines={1}>
-                  {id === benId ? t('harcama.form.sen') : k.ad(id)}
-                </Text>
+        {para !== 'TRY' ? (
+          <View style={s.kurSatiri}>
+            <Text style={s.kurEtiket}>{t('harcama.form.kur', { para })}</Text>
+            <SayfaMetinAlani
+              value={kurYazi}
+              onChangeText={setKurYazi}
+              placeholder="0,00"
+              placeholderTextColor={renk.soluk}
+              keyboardType="decimal-pad"
+              editable={!salt}
+              accessibilityLabel={t('harcama.form.kurEtiketi', { para })}
+              style={s.kurGirdi}
+            />
+            <Text style={s.kurEtiket}>₺</Text>
+            <Text style={s.kurSonuc} numberOfLines={1}>
+              {tl ? `≈ ${paraMetni(tl)}` : t('harcama.form.kurGir')}
+            </Text>
+          </View>
+        ) : null}
+
+        <SayfaMetinAlani
+          value={aciklama}
+          onChangeText={setAciklama}
+          placeholder={t('harcama.form.aciklama')}
+          placeholderTextColor={renk.soluk}
+          maxLength={80}
+          editable={!salt}
+          accessibilityLabel={t('harcama.form.aciklama')}
+          style={s.aciklama}
+        />
+
+        <View style={s.ciplar}>
+          {KATEGORILER.map((kat) => (
+            <Cip key={kat} kucuk baslik={t(`harcama.kategori.${kat}`)} secili={kategori === kat} onPress={() => !salt && setKategori(kat)} />
+          ))}
+        </View>
+
+        {/* Durağa bağla */}
+        {siraliDuraklar.length > 0 || durak ? (
+          <View style={s.durak}>
+            <Text style={s.durakMetin} numberOfLines={1}>
+              {durak ? (
+                <>
+                  <Text style={s.durakEtiket}>{t('harcama.form.duragaBagli')} </Text>
+                  {durakEtiketi(durak)}
+                </>
+              ) : (
+                <Text style={s.durakEtiket}>{t('harcama.form.duragaBagla')}</Text>
+              )}
+            </Text>
+            {!salt ? (
+              <Pressable accessibilityRole="button" onPress={() => ac('durak')} hitSlop={8}>
+                <Text style={s.degistir}>{durak ? t('harcama.form.degistir') : t('harcama.form.sec')}</Text>
               </Pressable>
-              {mod === 'tutar' && dahil && !salt ? (
-                <SayfaMetinAlani
-                  value={tutarlar[id] ?? ''}
-                  onChangeText={(v) => setTutarlar((e) => ({ ...e, [id]: v }))}
-                  placeholder="0"
-                  placeholderTextColor={renk.soluk}
-                  keyboardType="decimal-pad"
-                  accessibilityLabel={t('harcama.form.kisiTutari', { ad: k.ad(id) })}
-                  style={s.kisiGirdi}
-                />
-              ) : mod === 'pay' && dahil && !salt ? (
-                <View style={s.agirlik}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.payAzalt', { ad: k.ad(id) })} hitSlop={PAY_PAYI} onPress={() => setAgirliklar((e) => ({ ...e, [id]: Math.max(0, (e[id] ?? 1) - 1) }))} style={s.agirlikDugme}>
-                    <Text style={s.agirlikIsaret}>−</Text>
-                  </Pressable>
-                  <Text style={s.agirlikSayi}>{agirliklar[id] ?? 1}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.payArtir', { ad: k.ad(id) })} hitSlop={PAY_PAYI} onPress={() => setAgirliklar((e) => ({ ...e, [id]: Math.min(20, (e[id] ?? 1) + 1) }))} style={s.agirlikDugme}>
-                    <Text style={s.agirlikIsaret}>+</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-              {mod !== 'tutar' || salt ? (
-                <Text style={[s.kisiPay, !dahil && { color: renk.soluk }]}>{dahil && pay ? paraMetni(pay, para) : '—'}</Text>
-              ) : null}
-              {!salt ? (
-                // Görsel kutu: dokunulur (22 + 11 + 11 = 44 pt), ekran okuyucuda satırın başındaki onay kutusuyla tekrar etmesin diye gizli.
-                <Pressable
-                  accessible={false}
-                  importantForAccessibility="no-hide-descendants"
-                  accessibilityElementsHidden
-                  testID={`kisi-kutu-${id}`}
-                  hitSlop={KUTU_PAYI}
-                  onPress={() => kisiDegistir(id)}
-                  style={[s.kutu, dahil && s.kutuSecili]}
-                >
-                  {dahil ? <Ikon ad="tik" boyut={14} renk={renk.zemin} kalinlik={2.6} /> : null}
-                </Pressable>
-              ) : null}
-            </View>
-          );
-        })}
-        {mod === 'tutar' && tutar && kalan !== 0 && !salt ? (
-          <Text style={[s.ipucu, { color: renk.uyari }]}>{kalan > 0 ? t('harcama.form.kalan', { tutar: paraMetni(kalan, para) }) : t('harcama.form.fazla', { tutar: paraMetni(-kalan, para) })}</Text>
+            ) : null}
+          </View>
         ) : null}
-        {para !== 'TRY' && tl ? <Text style={s.ipucu}>{t('harcama.form.tlNotu', { tutar: paraMetni(tl) })}</Text> : null}
-      </View>
+        {acilan === 'durak' ? (
+          <View style={s.secimListesi}>
+            {durak ? (
+              <Pressable accessibilityRole="button" onPress={() => durakSec(null)} style={s.secimSatiri}>
+                <Text style={[s.secimMetin, { color: renk.ikincil }]}>{t('harcama.form.bagiKaldir')}</Text>
+              </Pressable>
+            ) : null}
+            {siraliDuraklar.map(({ d }) => (
+              <Pressable key={d.id} accessibilityRole="button" accessibilityState={{ selected: d.id === durak }} onPress={() => durakSec(d.id)} style={s.secimSatiri}>
+                <Text style={[s.secimMetin, d.id === durak && { color: renk.ana }]} numberOfLines={1}>
+                  {durakEtiketi(d.id)}
+                </Text>
+                {d.id === durak ? <Ikon ad="tik" boyut={16} renk={renk.ana} /> : null}
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
 
-      {fis && fisAdresi.data ? <Foto source={{ uri: fisAdresi.data }} style={s.fisOnizleme} contentFit="cover" accessibilityLabel={t('harcama.form.fis')} /> : null}
-      {hata ? <Text style={[s.ipucu, { color: renk.uyari }]}>{hata}</Text> : null}
-
-      {!salt ? (
-        <View style={s.altSatir}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={fis ? t('harcama.form.fisDegistir') : t('harcama.form.fisEkle')}
-            onPress={() => void fisEkle()}
-            disabled={fisYukleniyor}
-            style={({ pressed }) => [s.fisDugme, fis && s.fisVar, pressed && { opacity: 0.8 }]}
-          >
-            {fisYukleniyor ? <ActivityIndicator color={renk.ana} /> : <Ikon ad={fis ? 'tik' : 'galeri'} boyut={20} renk={fis ? renk.basariMetin : renk.ana} kalinlik={2.2} />}
-          </Pressable>
-          <Pressable accessibilityRole="button" disabled={!hazir} onPress={kaydetBas} style={({ pressed }) => [s.kaydet, !hazir && { opacity: 0.45 }, pressed && { opacity: 0.85 }]}>
-            {kaydet.isPending ? <ActivityIndicator color={renk.zemin} /> : <Text style={s.kaydetMetin}>{t('harcama.form.kaydet')}</Text>}
+        {/* Ödeyen */}
+        <View style={s.satir}>
+          <Text style={s.etiket}>{t('harcama.form.odeyen')}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.odeyenSec')} disabled={salt} onPress={() => ac('odeyen')} style={({ pressed }) => [s.odeyen, pressed && { opacity: 0.8 }]}>
+            <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={26} arkaPlan={k.renk(odeyen)} />
+            <Text style={s.odeyenAd} numberOfLines={1}>
+              {odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}
+            </Text>
+            {!salt ? <Ikon ad="asagi" boyut={16} renk={renk.ikincil} kalinlik={2.4} /> : null}
           </Pressable>
         </View>
-      ) : (
-        <Text style={s.ipucu}>{t('harcama.form.yalnizEkleyen')}</Text>
-      )}
-      {harcama && !salt ? (
-        <Pressable accessibilityRole="button" onPress={() => void silBas()} hitSlop={8} style={{ alignSelf: 'center' }}>
-          <Text style={s.sil}>{t('harcama.form.sil')}</Text>
-        </Pressable>
+        {acilan === 'odeyen' ? (
+          <View style={s.secimListesi}>
+            {uyeler.map((u) => (
+              <Pressable key={u.user_id} accessibilityRole="button" accessibilityState={{ selected: u.user_id === odeyen }} onPress={() => odeyenSec(u.user_id)} style={s.secimSatiri}>
+                <Avatar ad={u.display_name} url={u.photo_url} boyut={26} arkaPlan={k.renk(u.user_id)} />
+                <Text style={[s.secimMetin, u.user_id === odeyen && { color: renk.ana }]} numberOfLines={1}>
+                  {u.user_id === benId ? t('harcama.form.sen') : u.display_name}
+                </Text>
+                {u.user_id === odeyen ? <Ikon ad="tik" boyut={16} renk={renk.ana} /> : null}
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        {/* Bölüşüm */}
+        <View style={{ gap: 10 }}>
+          <Text style={s.etiket}>{t('harcama.form.bolusum')}</Text>
+          {!salt ? (
+            <SegmentSecici
+              secenekler={[
+                { deger: 'esit', etiket: t('harcama.form.esit') },
+                { deger: 'tutar', etiket: t('harcama.form.tutarModu') },
+                { deger: 'pay', etiket: t('harcama.form.payModu') },
+              ]}
+              deger={mod}
+              onDeger={modDegistir}
+            />
+          ) : null}
+          {kisiIdleri.map((id) => {
+            const dahil = secili.has(id);
+            const pay = paylar?.get(id) ?? 0;
+            return (
+              <View key={id} style={s.kisi}>
+                {/* #232 KK2: kişinin avatarı ve adı da onay kutusu gibi çalışır (satır ≥ 44 pt); ekran okuyucu için tek onay kutusu bu. */}
+                <Pressable
+                  accessibilityRole={salt ? undefined : 'checkbox'}
+                  accessibilityState={salt ? undefined : { checked: dahil }}
+                  accessibilityLabel={salt ? undefined : k.ad(id)}
+                  disabled={salt}
+                  onPress={() => kisiDegistir(id)}
+                  style={({ pressed }) => [s.kisiSec, pressed && { opacity: 0.7 }]}
+                >
+                  <Avatar ad={k.ad(id)} url={k.foto(id)} boyut={32} arkaPlan={k.renk(id)} />
+                  <Text style={[s.kisiAd, !dahil && { color: renk.soluk }]} numberOfLines={1}>
+                    {id === benId ? t('harcama.form.sen') : k.ad(id)}
+                  </Text>
+                </Pressable>
+                {mod === 'tutar' && dahil && !salt ? (
+                  <SayfaMetinAlani
+                    value={tutarlar[id] ?? ''}
+                    onChangeText={(v) => setTutarlar((e) => ({ ...e, [id]: v }))}
+                    placeholder="0"
+                    placeholderTextColor={renk.soluk}
+                    keyboardType="decimal-pad"
+                    accessibilityLabel={t('harcama.form.kisiTutari', { ad: k.ad(id) })}
+                    style={s.kisiGirdi}
+                  />
+                ) : mod === 'pay' && dahil && !salt ? (
+                  <View style={s.agirlik}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.payAzalt', { ad: k.ad(id) })} hitSlop={PAY_PAYI} onPress={() => setAgirliklar((e) => ({ ...e, [id]: Math.max(0, (e[id] ?? 1) - 1) }))} style={s.agirlikDugme}>
+                      <Text style={s.agirlikIsaret}>−</Text>
+                    </Pressable>
+                    <Text style={s.agirlikSayi}>{agirliklar[id] ?? 1}</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.payArtir', { ad: k.ad(id) })} hitSlop={PAY_PAYI} onPress={() => setAgirliklar((e) => ({ ...e, [id]: Math.min(20, (e[id] ?? 1) + 1) }))} style={s.agirlikDugme}>
+                      <Text style={s.agirlikIsaret}>+</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+                {mod !== 'tutar' || salt ? (
+                  <Text style={[s.kisiPay, !dahil && { color: renk.soluk }]}>{dahil && pay ? paraMetni(pay, para) : '—'}</Text>
+                ) : null}
+                {!salt ? (
+                  // Görsel kutu: dokunulur (22 + 11 + 11 = 44 pt), ekran okuyucuda satırın başındaki onay kutusuyla tekrar etmesin diye gizli.
+                  <Pressable
+                    accessible={false}
+                    importantForAccessibility="no-hide-descendants"
+                    accessibilityElementsHidden
+                    testID={`kisi-kutu-${id}`}
+                    hitSlop={KUTU_PAYI}
+                    onPress={() => kisiDegistir(id)}
+                    style={[s.kutu, dahil && s.kutuSecili]}
+                  >
+                    {dahil ? <Ikon ad="tik" boyut={14} renk={renk.zemin} kalinlik={2.6} /> : null}
+                  </Pressable>
+                ) : null}
+              </View>
+            );
+          })}
+          {para !== 'TRY' && tl ? <Text style={s.ipucu}>{t('harcama.form.tlNotu', { tutar: paraMetni(tl) })}</Text> : null}
+        </View>
+
+        {fis && fisAdresi.data ? <Foto source={{ uri: fisAdresi.data }} style={s.fisOnizleme} contentFit="cover" accessibilityLabel={t('harcama.form.fis')} /> : null}
+  
+        {salt ? <Text style={[s.ipucu, { marginBottom: alan.bottom }]}>{t('harcama.form.yalnizEkleyen')}</Text> : null}
+        {harcama && !salt ? (
+          <Pressable accessibilityRole="button" onPress={() => void silBas()} hitSlop={8} style={{ alignSelf: 'center' }}>
+            <Text style={s.sil}>{t('harcama.form.sil')}</Text>
+          </Pressable>
+        ) : null}
+      </SayfaKaydirici>
+      {!salt ? (
+        <View testID="harcama-alt-cubuk" style={[s.altCubuk, { paddingBottom: 12 + (klavyeAcik ? 0 : alan.bottom) }]}>
+          {/* Kaydetme / fiş hatası da Kaydet'in yanında görünsün (klavye açıkken gövdenin sonu ekran dışında kalır). */}
+          {hata ? <Text style={[s.ipucu, { color: renk.uyari }]}>{hata}</Text> : null}
+          {engel ? (
+            <View style={s.neden} accessibilityLiveRegion="polite">
+              <Ikon ad="bilgi" boyut={14} renk={NEDEN} kalinlik={2.3} />
+              <Text style={s.nedenMetin}>{engelMetni(engel, para)}</Text>
+            </View>
+          ) : null}
+          <View style={s.altSatir}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={fis ? t('harcama.form.fisDegistir') : t('harcama.form.fisEkle')}
+              onPress={() => void fisEkle()}
+              disabled={fisYukleniyor}
+              style={({ pressed }) => [s.fisDugme, fis && s.fisVar, pressed && { opacity: 0.8 }]}
+            >
+              {fisYukleniyor ? <ActivityIndicator color={renk.ana} /> : <Ikon ad={fis ? 'tik' : 'galeri'} boyut={20} renk={fis ? renk.basariMetin : renk.ana} kalinlik={2.2} />}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !hazir }}
+              accessibilityHint={engel ? engelMetni(engel, para) : undefined}
+              disabled={!hazir}
+              onPress={kaydetBas}
+              style={({ pressed }) => [s.kaydet, !hazir && { opacity: 0.45 }, pressed && { opacity: 0.85 }]}
+            >
+              {kaydet.isPending ? <ActivityIndicator color={renk.zemin} /> : <Text style={s.kaydetMetin}>{t('harcama.form.kaydet')}</Text>}
+            </Pressable>
+          </View>
+        </View>
       ) : null}
-    </SayfaKaydirici>
+    </>
   );
 }
 
@@ -520,11 +577,15 @@ const s = StyleSheet.create({
   perde: { flex: 1, backgroundColor: 'rgba(14,20,48,0.45)', justifyContent: 'flex-end' },
   sayfa: { backgroundColor: renk.zemin, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 12, maxHeight: '92%' },
   tutamac: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: renk.ayrac },
-  icerik: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 30, gap: 14 },
+  // Gövde kısalır (flexGrow 0; ScrollView'un flexShrink'i 1), alt çubuk pencerenin dibinde kalır.
+  govde: { flexGrow: 0 },
+  icerik: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20, gap: 14 },
   ustSatir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   baslik: { ...baslikStili(22), color: renk.metin },
   kapat: { width: 36, height: 36, borderRadius: 12, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },
-  tutarKutu: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 18, backgroundColor: renk.yuzey },
+  // Kenar hep 2 px (saydam): odakta yalnız rengi değişir, alan zıplamaz.
+  tutarKutu: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 18, backgroundColor: renk.yuzey, borderWidth: 2, borderColor: 'transparent' },
+  tutarOdak: { borderColor: ODAK },
   tutarGirdi: { flex: 1, ...baslikStili(36), color: renk.metin, paddingVertical: 0 },
   paraDugme: { height: 36, paddingHorizontal: 12, borderRadius: 11, backgroundColor: renk.zemin, justifyContent: 'center' },
   paraMetin: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.ana },
@@ -559,10 +620,13 @@ const s = StyleSheet.create({
   kutuSecili: { backgroundColor: renk.ana, borderColor: renk.ana },
   ipucu: { fontFamily: yazi.yari, fontSize: 12, color: renk.ikincil },
   fisOnizleme: { height: 140, borderRadius: 14, backgroundColor: renk.yuzey },
-  altSatir: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  altCubuk: { borderTopWidth: 1, borderTopColor: renk.ayrac, backgroundColor: renk.zemin, paddingTop: 10, paddingHorizontal: 22, gap: 8 },
+  neden: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nedenMetin: { flex: 1, fontFamily: yazi.yari, fontSize: 13, color: NEDEN },
+  altSatir: { flexDirection: 'row', gap: 8 },
   fisDugme: { width: 48, height: 48, borderRadius: 14, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },
   fisVar: { backgroundColor: renk.basariZemin },
-  kaydet: { flex: 1, height: 48, borderRadius: 14, backgroundColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
-  kaydetMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.zemin },
+  kaydet: { flex: 1, height: 48, borderRadius: 12, backgroundColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
+  kaydetMetin: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.zemin },
   sil: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.uyari },
 });
