@@ -80,6 +80,8 @@ export function useGezi(slug: string | undefined) {
     queryKey: ['icerik', 'gezi', slug],
     enabled: !!slug,
     staleTime: GUN_MS,
+    // #809 KK2: kayıt yoksa (PGRST116: bulunmayan ya da yayından kalkmış gezi) yeniden denemek sonucu değiştirmez.
+    retry: (n, e) => (e as { code?: string } | null)?.code !== 'PGRST116' && n < 3,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('geziler')

@@ -339,6 +339,10 @@
       "uzun": "Biraz uzun sürüyor. Sayfayı kapatma, plan açılınca burada görünecek.",
       "yenile": "Açılmadıysa sayfayı yenile."
     },
+    "webAcilisHazir": {
+      "baslik": "Gezi açılıyor",
+      "metin": "Gün gün plan birazdan burada."
+    },
     "linkKopyalandi": "Link kopyalandı",
     "katildin": {
       "rozet": "Katıldın ✓",

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BELIRME_MS, DAVET_SAYFALARI, GECIS_SAYFALARI, KATMAN_ID, YENILE_SN, katmanEkle, katmanHtml } from './web-davet-acilis.mjs';
+import { BELIRME_MS, DAVET_SAYFALARI, GECIS_SAYFALARI, HAZIR_SAYFALARI, KATMAN_ID, YENILE_SN, acilisMetni, katmanEkle, katmanHtml } from './web-davet-acilis.mjs';
 
 const metin = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 const sayfa = '<!DOCTYPE html><html><head><title>x</title></head><body class="b"><div id="root"></div><script src="/a.js"></script></body></html>';
@@ -90,4 +90,30 @@ test('#550: tam uygulamaya geçiş sayfaları (giriş, ana sayfa, seyahat gezi) 
   }
   // Köşeli parantezsiz kopyalar (`seyahat/_id/gezi.html`) web-yonlendirmeler.js'te bunlardan üretilir.
   assert.ok(GECIS_SAYFALARI.every((s) => !s.includes('_id')));
+});
+
+test('#809 KK1: hazır gezi sayfası kendi başlık ve alt satırını gösterir; notlar ve görünüm aynı', () => {
+  assert.deepEqual(HAZIR_SAYFALARI, ['r/h/[slug].html']);
+  assert.equal(metin.davet.webAcilisHazir.baslik, 'Gezi açılıyor');
+  assert.equal(metin.davet.webAcilisHazir.metin, 'Gün gün plan birazdan burada.');
+  const hazir = katmanHtml(metin, 'r/h/[slug].html');
+  assert.ok(hazir.includes('<h1>Gezi açılıyor</h1>'));
+  assert.ok(hazir.includes('<p class="da-satir">Gün gün plan birazdan burada.</p>'));
+  assert.ok(!hazir.includes(metin.davet.webAcilis.baslik));
+  assert.ok(!hazir.includes(metin.davet.webAcilis.metin));
+  assert.ok(hazir.includes(metin.davet.webAcilis.uzun));
+  assert.ok(hazir.includes(metin.davet.webAcilis.yenile));
+  // Davet sayfaları ve geçiş sayfaları davet metninde kalır.
+  for (const s of ['r/[token].html', 'r/g/[token].html', 'giris.html', 'index.html']) {
+    const html = katmanHtml(metin, s);
+    assert.ok(html.includes(`<h1>${metin.davet.webAcilis.baslik}</h1>`), s);
+    assert.ok(html.includes(metin.davet.webAcilis.metin), s);
+  }
+  // Görünüm aynı: yalnız iki metin farklı.
+  const davet = katmanHtml(metin, 'r/g/[token].html');
+  const yalin = (h, m) => h.replace(m.baslik, 'B').replace(m.metin, 'M');
+  assert.equal(yalin(hazir, metin.davet.webAcilisHazir), yalin(davet, metin.davet.webAcilis));
+  // katmanEkle sayfayı katmana iletir.
+  assert.ok(katmanEkle(sayfa, metin, 'r/h/[slug].html').includes('<h1>Gezi açılıyor</h1>'));
+  assert.equal(acilisMetni(metin, 'r/[token].html'), metin.davet.webAcilis);
 });

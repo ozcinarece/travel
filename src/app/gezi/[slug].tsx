@@ -8,6 +8,7 @@ import { GeziPlani } from '@/components/icerik/GeziPlani';
 import { HazirGeziHaritasi, KalpDugmesi } from '@/components/icerik/HazirGeziHaritasi';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { MdYazi } from '@/components/icerik/MdYazi';
+import { KapaliEkran } from '@/components/paylasim/AliciEkrani';
 import { GeziAl } from '@/components/icerik/GeziAl';
 import { AmacKapagi } from '@/components/ortak/AmacKapagi';
 import { KapakAtfi } from '@/components/icerik/KapakAtfi';
@@ -167,6 +168,11 @@ export default function GeziEkrani() {
         <ActivityIndicator color={renk.ana} />
       </View>
     );
+  }
+  // #809 KK2: bulunmayan ya da yayından kalkmış gezi (PGRST116; `useGezi` yeniden denemez): "Bu link açılmıyor" (kanvas
+  // `Sos_v6_Kapali`). Ağ hatası aşağıdaki hata ekranında kalır.
+  if (gezi.isError && geziYok(gezi.error)) {
+    return <KapaliEkran baslik={t('paylasim.gecersizBaslik')} metin={t('paylasim.gecersizMetin')} />;
   }
   if (gezi.isError || !gezi.data) {
     // #199: sebep görünür (ekran görüntüsüyle iletilir) ve yeniden denenebilir; sunucu düzelince sayfa kapatılmadan açılır.
@@ -557,6 +563,11 @@ export default function GeziEkrani() {
       ) : null}
     </View>
   );
+}
+
+/** #809 KK2: slug'a ait yayında gezi yok (bulunmayan ya da yayından kalkmış): `.single()` PostgREST PGRST116 döner. */
+function geziYok(hata: unknown): boolean {
+  return (hata as { code?: string } | null)?.code === 'PGRST116';
 }
 
 /** PostgREST / ağ hatasının kısa özeti: "PGRST201 · Could not embed …". */

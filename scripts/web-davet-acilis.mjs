@@ -1,6 +1,6 @@
 // #549: web davet sayfası (/r/{token}, /r/g/{token}) JS gelmeden de bir şey gösterir (kanvas 3e A–B).
 // `expo export -p web` çıktısındaki davet HTML'lerine, #root'un dışına, sabit bir açılış katmanı yazar. Metinler
-// src/i18n/tr.json `davet.webAcilis.*` ve `marka.ad`'dan gelir. Katman yalnız CSS: üç nokta sırayla yanar, 8 sn
+// src/i18n/tr.json `davet.webAcilis.*` (hazır gezi sayfasında başlık ve alt satır `davet.webAcilisHazir`, #809) ve `marka.ad`'dan gelir. Katman yalnız CSS: üç nokta sırayla yanar, 8 sn
 // sonra "Biraz uzun sürüyor" notu açılır (`animation-delay`), 30 sn'de "sayfayı yenile"ye döner (#557),
 // `prefers-reduced-motion`'da noktalar durur.
 // Uygulama açılış kararını verince (`src/lib/webAcilis.ts`, kök `_layout`) katman kaldırılır.
@@ -17,6 +17,8 @@ export const BELIRME_MS = 600;
 export const YENILE_SN = 30;
 /** #803: hazır gezi paylaş linki (`/r/h/{slug}`) de davet girişiyle açılır. */
 export const DAVET_SAYFALARI = ['r/[token].html', 'r/g/[token].html', 'r/h/[slug].html'];
+/** #809 KK1: hazır gezi sayfası davet metni yerine kendi başlık ve alt satırını gösterir (`davet.webAcilisHazir`). */
+export const HAZIR_SAYFALARI = ['r/h/[slug].html'];
 /** #550: davet ekranlarının tam yeniden yüklemeyle geçtiği tam uygulama sayfaları (Google dönüşü, katılım → seyahat, ana sayfa). */
 export const GECIS_SAYFALARI = ['giris.html', 'index.html', 'seyahat/[id]/gezi.html', 'seyahat/[id]/(sekmeler)/gezi.html'];
 
@@ -54,8 +56,14 @@ const STIL = `
   .trim()
   .replace(/\n/g, '');
 
-export function katmanHtml(metin) {
-  const { baslik, metin: satir, uzun, yenile } = metin.davet.webAcilis;
+/** Sayfanın açılış metinleri: hazır gezi sayfasında başlık ve alt satır `davet.webAcilisHazir`'dan, notlar ortak. */
+export function acilisMetni(metin, sayfa) {
+  const ortak = metin.davet.webAcilis;
+  return HAZIR_SAYFALARI.includes(sayfa) ? { ...ortak, ...metin.davet.webAcilisHazir } : ortak;
+}
+
+export function katmanHtml(metin, sayfa) {
+  const { baslik, metin: satir, uzun, yenile } = acilisMetni(metin, sayfa);
   const marka = metin.marka.ad;
   return (
     `<style id="${KATMAN_ID}-stil">${STIL}</style>` +
@@ -70,12 +78,12 @@ export function katmanHtml(metin) {
 }
 
 /** Katmanı `<body>`'nin hemen başına (React kökünün dışına) yazar; zaten varsa dokunmaz. */
-export function katmanEkle(html, metin) {
+export function katmanEkle(html, metin, sayfa) {
   if (html.includes(`id="${KATMAN_ID}"`)) return html;
   const govde = html.match(/<body[^>]*>/i);
   if (!govde) throw new Error('<body> bulunamadı');
   const yer = govde.index + govde[0].length;
-  return html.slice(0, yer) + katmanHtml(metin) + html.slice(yer);
+  return html.slice(0, yer) + katmanHtml(metin, sayfa) + html.slice(yer);
 }
 
 function calistir(kok) {
@@ -86,7 +94,7 @@ function calistir(kok) {
       console.error(`sayfa yok: ${sayfa}`);
       process.exit(1);
     }
-    writeFileSync(dosya, katmanEkle(readFileSync(dosya, 'utf8'), metin));
+    writeFileSync(dosya, katmanEkle(readFileSync(dosya, 'utf8'), metin, sayfa));
     console.log(`açılış katmanı: ${sayfa}`);
   }
 }
