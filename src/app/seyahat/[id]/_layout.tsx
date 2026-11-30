@@ -39,6 +39,8 @@ export default function SeyahatLayout() {
         <Stack.Screen name="bakiyeler" />
         {/* #737: Gezi sayfasından "Nasıl gidelim?" (sohbet kartından da). */}
         <Stack.Screen name="yol" />
+        {/* #800: seyahat menüsü (⋯) › Çanta. */}
+        <Stack.Screen name="canta" />
       </Stack>
     </SeyahatIdSaglayici>
   );

@@ -204,7 +204,8 @@
     "yardimKonu": "Tripmate geri bildirim",
     "iban": "IBAN",
     "ibanNot": "Yalnız sana borcu olan seyahat arkadaşların görür; Bakiyeler'de yanında yazılır.",
-    "ibanGecersiz": "Bu IBAN geçerli görünmüyor."
+    "ibanGecersiz": "Bu IBAN geçerli görünmüyor.",
+    "esyaListem": "Eşya listem"
   },
   "profilV12": {
     "geri": "Geri",
@@ -1980,6 +1981,103 @@
       "eklenemedi": "Taslak eklenemedi. Tekrar dene.",
       "aciklama": "Yol · {kalkis} → {varis}",
       "kapat": "Kapat"
+    }
+  },
+  "canta": {
+    "menu": "Çanta",
+    "geri": "Geri",
+    "kategoriler": {
+      "kisisel_bakim": "Kişisel bakım",
+      "kiyafet": "Kıyafet",
+      "belgeler": "Belgeler",
+      "elektronik": "Elektronik",
+      "saglik": "Sağlık",
+      "bebek": "Bebek",
+      "cocuk": "Çocuk",
+      "plaj": "Plaj",
+      "kamp_ekipmani": "Kamp ekipmanı",
+      "yiyecek": "Yiyecek ve içecek"
+    },
+    "etiketler": {
+      "sehir": "Şehir",
+      "deniz": "Deniz tatili",
+      "kamp": "Kamp",
+      "kaplica": "Kaplıca",
+      "kis": "Kış ve kayak",
+      "doga": "Doğa yürüyüşü",
+      "yurtdisi": "Yurt dışı",
+      "araba": "Araba yolculuğu"
+    },
+    "baslangic": {
+      "sarj": "Telefon şarj aleti",
+      "powerbank": "Powerbank",
+      "kulaklik": "Kulaklık",
+      "telefonTutucu": "Araç içi telefon tutucu",
+      "kimlik": "Kimlik ve ehliyet",
+      "pasaport": "Pasaport",
+      "disFircasi": "Diş fırçası ve macun",
+      "sampuan": "Şampuan",
+      "deodorant": "Deodorant",
+      "gunesKremi": "Güneş kremi",
+      "agriKesici": "Ağrı kesici",
+      "yaraBandi": "Yara bandı",
+      "ruzgarlik": "Rüzgarlık",
+      "mayo": "Mayo",
+      "terlik": "Terlik",
+      "bere": "Bere ve eldiven",
+      "uykuTulumu": "Uyku tulumu",
+      "kafaLambasi": "Kafa lambası",
+      "mat": "Mat",
+      "termos": "Termos",
+      "plajHavlusu": "Plaj havlusu",
+      "snorkel": "Şnorkel",
+      "suMatarasi": "Su matarası",
+      "atistirmalik": "Atıştırmalık"
+    },
+    "herGezi": "Her gezi",
+    "esyaEkle": "Eşya ekle",
+    "listem": {
+      "baslik": "Eşya listem",
+      "sayi": "{n} eşya",
+      "tumu": "Tümü",
+      "sil": "Sil",
+      "yuklenemedi": "Eşya listen açılamadı.",
+      "tekrarDene": "Tekrar dene",
+      "silinemedi": "Silinemedi. Tekrar dener misin?"
+    },
+    "esya": {
+      "baslikEkle": "Eşya ekle",
+      "baslikDuzenle": "Eşyayı düzenle",
+      "ad": "Eşyanın adı",
+      "kategori": "Kategori",
+      "yeniKategori": "+ Yeni",
+      "yeniKategoriAd": "Yeni kategorinin adı",
+      "hangiGeziler": "Hangi gezilerde?",
+      "hangiGezilerNot": "Hiçbirini seçmezsen her geziye gelir",
+      "listemeKaydet": "Eşya listeme de kaydet",
+      "kaydet": "Kaydet",
+      "sil": "Sil",
+      "kapat": "Kapat",
+      "kaydedilemedi": "Kaydedilemedi. Tekrar dener misin?",
+      "kategoriEklenemedi": "Kategori eklenemedi. Tekrar dener misin?"
+    },
+    "doldur": {
+      "baslik": "Çantanı listenden doldur",
+      "geziTuru": "Bu gezi ne tür?",
+      "ekle": "{n} eşyayı çantama ekle",
+      "bosBasla": "Boş başla",
+      "grupSayi": "{n}/{m}",
+      "eklenemedi": "Eklenemedi. Tekrar dener misin?"
+    },
+    "benim": {
+      "baslik": "Çanta",
+      "alt": "{gezi} · {turler}",
+      "ilerleme": "{n}/{m} çantada",
+      "grupSayi": "{n}/{m}",
+      "cikar": "Bu geziden çıkar",
+      "menu": "Çanta menüsü",
+      "listedenDoldur": "Listelerimden doldur",
+      "degistirilemedi": "Kaydedilemedi. Tekrar dener misin?"
     }
   }
 }

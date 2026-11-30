@@ -308,3 +308,15 @@ export const yolV15 = {
     { zemin: '#E3F4EC', harf: '#0E7A52' },
   ],
 } as const;
+
+/** #800 (UX önerileri kanvası `Canta_v20_Listem` · `Canta_v20_EsyaEkle` · `Canta_v20_Aktar` · `Canta_v20_Benim`): Çanta. */
+export const cantaV20 = {
+  /** İkincil metin: sayılar, grup başlığı, "Her gezi", etiket hapının yazısı, işaretli maddenin üstü çizili adı. */
+  ikincil: '#5B6178',
+  /** Satır ve grup başlığı alt çizgisi, alt düğme alanının üst çizgisi. */
+  cizgi: '#E4E7EE',
+  /** Seçili olmayan hap ve etiket hapı zemini, ilerleme çubuğunun boş kısmı. */
+  hapZemin: '#F6F7FA',
+  /** Boş onay dairesinin kenarı ve "+ Yeni" hapının kesik kenarı. */
+  bosKenar: '#C3C8D4',
+} as const;

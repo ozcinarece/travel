@@ -6914,4 +6914,202 @@ delete from public.geziler where id in ('80300000-0000-4000-8000-000000000b01', 
 delete from public.sehirler where id = '80300000-0000-4000-8000-000000000a01';
 delete from auth.users where id in (:S803, :D803);
 
+-- ── #800 Çanta v20 Parça 1: eşya listesi, kategoriler, gezinin türü, çanta maddeleri (KK1, KK2)
+reset role;
+\set C1 '''80000000-0000-4000-8000-000000000001'''
+\set C2 '''80000000-0000-4000-8000-000000000002'''
+\set C3 '''80000000-0000-4000-8000-000000000003'''
+insert into auth.users (id, is_anonymous) values (:C1, false), (:C2, false), (:C3, false);
+insert into public.profiles (id, name, username) values (:C1, 'Ece', 'ece800'), (:C2, 'Mert', 'mert800'), (:C3, 'Dis', 'dis800');
+set role authenticated;
+select pg_temp.as_user(:C1);
+insert into public.trips (owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date)
+  values (:C1, 'ChIJ-kazdaglari', 'Kazdağları', 'TR', 39.7, 26.8, 'Europe/Istanbul', '2026-12-12', '2026-12-13');
+select pg_temp.as_user(:C3);
+insert into public.trips (owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date)
+  values (:C3, 'ChIJ-baska', 'Başka', 'TR', 39.7, 26.8, 'Europe/Istanbul', '2026-12-12', '2026-12-13');
+reset role;
+select id as canta_trip, invite_token as canta_token from public.trips where owner_id = :C1 \gset
+select id as baska_trip from public.trips where owner_id = :C3 \gset
+select set_config('test.canta_trip', :'canta_trip', false);
+set role authenticated;
+select pg_temp.as_user(:C2);
+select public.join_trip(:'canta_token', 'Mert');
+
+-- KK2: başlangıç listesi bir kez yüklenir; ikinci çağrı (ikinci cihaz) bir şey eklemez; sıra korunur.
+select pg_temp.as_user(:C1);
+do $$
+declare
+  liste jsonb := '[{"ad": "Telefon şarj aleti", "kategori": "elektronik", "etiketler": []},
+                   {"ad": "Powerbank", "kategori": "elektronik", "etiketler": []},
+                   {"ad": "Uyku tulumu", "kategori": "kamp_ekipmani", "etiketler": ["kamp"]},
+                   {"ad": "Termos", "kategori": "kamp_ekipmani", "etiketler": ["kamp", "araba"]}]';
+begin
+  assert public.esya_listesi_baslat(liste) = 4, '#800 KK2: ilk çağrı 4 eşya ekler';
+  assert public.esya_listesi_baslat(liste) = 0, '#800 KK2: ikinci çağrı eklemez (çiftlenmez)';
+  assert (select count(*) from public.esyalar) = 4, '#800 KK2: 4 eşya';
+  assert (select array_agg(ad order by created_at) from public.esyalar) = array['Telefon şarj aleti', 'Powerbank', 'Uyku tulumu', 'Termos'],
+    '#800 KK2: sıra korunur';
+  assert (select etiketler from public.esyalar where ad = 'Termos') = array['kamp', 'araba'], '#800 KK2: etiketler';
+  -- Kullanıcı hepsini silse de liste yeniden yüklenmez.
+  delete from public.esyalar where user_id = auth.uid();
+  assert public.esya_listesi_baslat(liste) = 0, '#800 KK2: silinen başlangıç listesi geri gelmez';
+end $$;
+select pg_temp.hata_bekle($$select public.esya_listesi_baslat('{"ad": "x"}')$$, '22023');
+-- Bilinmeyen kategori ya da etiket reddedilir (işlem geri alınır, başlangıç işareti de yazılmaz).
+select pg_temp.as_user(:C3);
+select pg_temp.hata_bekle($$select public.esya_listesi_baslat('[{"ad": "x", "kategori": "deniz", "etiketler": []}]')$$, '23514');
+select pg_temp.hata_bekle($$select public.esya_listesi_baslat('[{"ad": "x", "kategori": "plaj", "etiketler": ["uzay"]}]')$$, '23514');
+do $$ begin
+  assert public.esya_listesi_baslat('[{"ad": "Şnorkel", "kategori": "plaj", "etiketler": ["deniz"]}]') = 1, '#800 KK2: hatalı denemeden sonra yüklenir';
+end $$;
+reset role;
+do $$ begin
+  assert not has_function_privilege('anon', 'public.esya_listesi_baslat(jsonb)', 'execute'), '#800: anon başlatamaz';
+  assert not has_table_privilege('anon', 'public.esyalar', 'select'), '#800: anon eşya okuyamaz';
+  assert not has_table_privilege('anon', 'public.canta_maddeleri', 'select'), '#800: anon madde okuyamaz';
+  assert not has_table_privilege('authenticated', 'public.esya_listesi_baslangic', 'insert'), '#800: başlangıç işareti doğrudan yazılmaz';
+end $$;
+set role authenticated;
+
+-- KK1: eşya ve kategori yalnız sahibine görünür ve yazılır.
+select pg_temp.as_user(:C1);
+insert into public.esya_kategorileri (ad) values ('Fotoğraf');
+select pg_temp.hata_bekle($$insert into public.esya_kategorileri (ad) values ('fotoğraf')$$, '23505');
+insert into public.esyalar (ad, kategori, etiketler) values ('Mayo', 'kiyafet', '{deniz,kaplica}');
+insert into public.esyalar (ad, kategori_id) select 'Tripod', id from public.esya_kategorileri where ad = 'Fotoğraf';
+select pg_temp.hata_bekle($$insert into public.esyalar (ad, kategori) values ('x', null)$$, '23514');
+select pg_temp.hata_bekle($$insert into public.esyalar (ad, kategori, etiketler) values ('x', 'kiyafet', '{gece}')$$, '23514');
+select pg_temp.hata_bekle(format($$insert into public.esyalar (ad, kategori, etiketler) values (%L, 'kiyafet', '{}')$$, repeat('a', 61)), '23514');
+reset role;
+select id as c1_kategori from public.esya_kategorileri where user_id = :C1 \gset
+select id as c1_mayo from public.esyalar where user_id = :C1 and ad = 'Mayo' \gset
+set role authenticated;
+select pg_temp.as_user(:C2);
+do $$ begin
+  assert (select count(*) from public.esyalar) = 0, '#800 KK1: başkasının eşyası görünmez';
+  assert (select count(*) from public.esya_kategorileri) = 0, '#800 KK1: başkasının kategorisi görünmez';
+end $$;
+select pg_temp.hata_bekle(format($$insert into public.esyalar (user_id, ad, kategori) values (%L, 'x', 'kiyafet')$$, :C1), '42501');
+-- Başkasının kategorisi kullanılamaz.
+select pg_temp.hata_bekle(format($$insert into public.esyalar (ad, kategori_id) values ('x', %L)$$, :'c1_kategori'), '23503');
+do $$ declare n integer; begin
+  update public.esyalar set ad = 'x' where ad = 'Mayo';
+  get diagnostics n = row_count;
+  assert n = 0, '#800 KK1: başkasının eşyası değiştirilemez';
+  delete from public.esyalar where ad = 'Mayo';
+  get diagnostics n = row_count;
+  assert n = 0, '#800 KK1: başkasının eşyası silinemez';
+end $$;
+
+-- KK1/KK5: gezinin türü üyelerce okunur ve yazılır; bilinmeyen etiket reddedilir; dışarıdan biri yazamaz.
+update public.trips set canta_turleri = '{kamp,araba}' where id = :'canta_trip';
+select pg_temp.as_user(:C1);
+do $$ begin
+  assert (select canta_turleri from public.trips where id = current_setting('test.canta_trip')::uuid) = array['kamp', 'araba'], '#800 KK5: üye türü yazar, sahip okur';
+  -- Tür seçimi grup geçmişine ve sohbete "seyahati değiştirdi" diye düşmez.
+  assert not exists (select 1 from public.changes where entity = 'trips' and field = 'canta_turleri'),
+    '#800: canta_turleri changes''e yazılmaz';
+end $$;
+-- Aynı güncellemede başka alan değişirse yalnız o alan yazılır.
+update public.trips set canta_turleri = '{kamp}', name = 'Kazdağları hafta sonu' where id = :'canta_trip';
+do $$ begin
+  assert exists (select 1 from public.changes where entity = 'trips' and field = 'name' and trip_id = current_setting('test.canta_trip')::uuid), '#800: ad değişikliği yine yazılır';
+  assert not exists (select 1 from public.changes where entity = 'trips' and field = 'canta_turleri'), '#800: canta_turleri yine yazılmaz';
+end $$;
+update public.trips set canta_turleri = '{kamp,araba}' where id = :'canta_trip';
+select pg_temp.hata_bekle(format($$update public.trips set canta_turleri = '{gece}' where id = %L$$, :'canta_trip'), '23514');
+select pg_temp.as_user(:C3);
+do $$ declare n integer; begin
+  update public.trips set canta_turleri = '{}' where id = current_setting('test.canta_trip')::uuid;
+  get diagnostics n = row_count;
+  assert n = 0, '#800: üye olmayan türü değiştiremez';
+end $$;
+
+-- KK1: kişisel çanta maddesi yalnız sahibine görünür; üye bile okuyamaz, yazamaz.
+select pg_temp.as_user(:C1);
+insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori, esya_id) values (:'canta_trip', :C1, 'Mayo', 'kiyafet', :'c1_mayo');
+insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori_id) values (:'canta_trip', :C1, 'Tripod', :'c1_kategori');
+update public.canta_maddeleri set cantada = true where ad = 'Mayo';
+-- Ortak madde (Parça 2 şeması): sahipsiz; özel kategori olmaz.
+insert into public.canta_maddeleri (trip_id, kapsam, ad) values (:'canta_trip', 'ortak', 'Çadır');
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, kapsam, ad, kategori_id) values (%L, 'ortak', 'x', %L)$$, :'canta_trip', :'c1_kategori'), '23514');
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, kapsam, sahip_id, ad) values (%L, 'ortak', %L, 'x')$$, :'canta_trip', :C1), '23514');
+-- Kişisel madde kategorisiz olmaz; üye olunmayan gezide yazılmaz.
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, sahip_id, ad) values (%L, %L, 'x')$$, :'canta_trip', :C1), '23514');
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (%L, %L, 'x', 'plaj')$$, :'baska_trip', :C1), '42501');
+select pg_temp.as_user(:C2);
+do $$ begin
+  assert (select count(*) from public.canta_maddeleri) = 1, '#800 KK1: üye yalnız ortak maddeyi görür';
+  assert (select ad from public.canta_maddeleri) = 'Çadır', '#800 KK1: görünen ortak madde';
+end $$;
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (%L, %L, 'x', 'plaj')$$, :'canta_trip', :C1), '42501');
+-- Başkasının eşyasını kaynak gösteremez.
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori, esya_id) values (%L, %L, 'x', 'plaj', %L)$$, :'canta_trip', :C2, :'c1_mayo'), '23503');
+do $$ declare n integer; begin
+  update public.canta_maddeleri set cantada = false where ad = 'Mayo';
+  get diagnostics n = row_count;
+  assert n = 0, '#800 KK1: üye başkasının kişisel maddesini değiştiremez';
+  delete from public.canta_maddeleri where ad in ('Mayo', 'Tripod');
+  get diagnostics n = row_count;
+  assert n = 0, '#800 KK1: üye başkasının kişisel maddesini silemez';
+end $$;
+insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (:'canta_trip', :C2, 'Kafa lambası', 'kamp_ekipmani');
+-- Ortak maddede "çantada" işaretini yalnız getiren koyar (Parça 2 şeması); getiren gezinin üyesi olmalı.
+select pg_temp.hata_bekle($$update public.canta_maddeleri set cantada = true where ad = 'Çadır'$$, '42501');
+select pg_temp.hata_bekle(format($$update public.canta_maddeleri set getiren_id = %L where ad = 'Çadır'$$, :C3), '23514');
+-- Getiren değişince işaret kalkar: üstlenip aynı anda "çantada" demek işaret koymaz.
+update public.canta_maddeleri set getiren_id = auth.uid(), cantada = true where ad = 'Çadır';
+do $$ begin assert not (select cantada from public.canta_maddeleri where ad = 'Çadır'), '#800: getiren değişince çantada false'; end $$;
+update public.canta_maddeleri set cantada = true where ad = 'Çadır';
+do $$ begin assert (select cantada from public.canta_maddeleri where ad = 'Çadır'), '#800: getiren çantada işaretler'; end $$;
+select pg_temp.hata_bekle(format($$update public.canta_maddeleri set trip_id = %L where ad = 'Çadır'$$, :'baska_trip'), '42501');
+-- Kapsam ve sahip güncellemeyle değişmez (kişisel ↔ ortak geçişi yeni satırla).
+select pg_temp.hata_bekle($$update public.canta_maddeleri set kapsam = 'ortak', sahip_id = null where ad = 'Kafa lambası'$$, '42501');
+select pg_temp.hata_bekle(format($$update public.canta_maddeleri set kapsam = 'kisisel', sahip_id = %L, kategori = 'kamp_ekipmani', getiren_id = null where ad = 'Çadır'$$, :C2), '42501');
+select pg_temp.as_user(:C1);
+do $$ begin
+  assert (select count(*) from public.canta_maddeleri) = 3, '#800 KK1: sahip kendi 2 maddesini ve ortak maddeyi görür, üyenin kişiselini görmez';
+  assert (select cantada from public.canta_maddeleri where ad = 'Mayo'), '#800 KK6: çantada işareti';
+end $$;
+select pg_temp.hata_bekle($$update public.canta_maddeleri set cantada = false where ad = 'Çadır'$$, '42501');
+select pg_temp.as_user(:C3);
+do $$ begin assert (select count(*) from public.canta_maddeleri) = 0, '#800 KK1: üye olmayan madde görmez'; end $$;
+select pg_temp.hata_bekle(format($$insert into public.canta_maddeleri (trip_id, kapsam, ad) values (%L, 'ortak', 'x')$$, :'canta_trip'), '42501');
+-- Sınır: kullanıcı başına en çok 50 kategori.
+select pg_temp.as_user(:C2);
+insert into public.esya_kategorileri (ad) select 'K' || g from generate_series(1, 50) g;
+select pg_temp.hata_bekle($$insert into public.esya_kategorileri (ad) values ('K51')$$, '23514');
+-- Profildeki eşya silinince çantadaki madde kalır, yalnız kaynağı boşalır.
+select pg_temp.as_user(:C1);
+delete from public.esyalar where ad = 'Mayo';
+do $$ begin
+  assert (select esya_id from public.canta_maddeleri where ad = 'Mayo') is null, '#800: kaynak boşalır, madde kalır';
+end $$;
+-- Hesap silinince (sahiplik devri + auth silme) eşya listesi, kategoriler ve kişisel maddeler gider; ortak madde kalır,
+-- ekleyeni boşalır (koruma engellemez). Çanta grup geçmişine yazılmaz.
+select prepare_account_deletion();
+reset role;
+delete from auth.users where id = :C1;
+do $$ begin
+  assert not exists (select 1 from public.esyalar where user_id = '80000000-0000-4000-8000-000000000001'), '#800: hesap silinince eşya listesi gider';
+  assert not exists (select 1 from public.esya_kategorileri where user_id = '80000000-0000-4000-8000-000000000001'), '#800: hesap silinince kategoriler gider';
+  assert not exists (select 1 from public.canta_maddeleri where sahip_id = '80000000-0000-4000-8000-000000000001'), '#800: hesap silinince kişisel maddeler gider';
+  assert (select ekleyen from public.canta_maddeleri where ad = 'Çadır') is null, '#800: ortak madde kalır, ekleyen boşalır';
+  assert (select getiren_id from public.canta_maddeleri where ad = 'Çadır') = '80000000-0000-4000-8000-000000000002', '#800: getiren kalır';
+  assert (select count(*) from public.canta_maddeleri where sahip_id = '80000000-0000-4000-8000-000000000002') = 1, '#800: diğer üyenin kişiseli kalır';
+  assert not exists (select 1 from public.changes where entity = 'canta_maddeleri'), '#800: çanta maddesi grup geçmişine yazılmaz';
+end $$;
+set role authenticated;
+select pg_temp.as_user(:C2);
+select prepare_account_deletion();
+select pg_temp.as_user(:C3);
+select prepare_account_deletion();
+reset role;
+delete from auth.users where id in (:C2, :C3);
+do $$ begin
+  assert not exists (select 1 from public.esya_kategorileri where user_id = '80000000-0000-4000-8000-000000000002'), '#800: hesap silinince kategoriler gider (2)';
+  assert not exists (select 1 from public.esya_listesi_baslangic where user_id in ('80000000-0000-4000-8000-000000000002', '80000000-0000-4000-8000-000000000003')), '#800: başlangıç işareti gider';
+end $$;
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'
