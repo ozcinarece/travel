@@ -22,7 +22,8 @@ type Props = {
   cevrimdisi: boolean;
   /** Önizleme açıkken çıkan hata (yükleme ya da mesaj yazılamadı) burada gösterilir; ekranın bildirimi Modal'ın arkasında kalır. */
   bildirim: string | null;
-  onVazgec: () => void;
+  /** #785 KK2: o anki not da verilir; yazma hatasından sonra çağıran onu ana kutuya aktarabilir. */
+  onVazgec: (not: string) => void;
   onGonder: (not: string) => void;
 };
 
@@ -37,14 +38,15 @@ export function FotoOnizleme({ foto, seyahatAdi, ilkNot, gonderiliyor, cevrimdis
   const gonderBas = () => {
     if (!pasif) onGonder(not.trim());
   };
+  const vazgec = () => onVazgec(not);
   const baslik = hedef ? t('sohbet.foto.onizlemeBaslik', { hedef }) : t('sohbet.foto.onizlemeBaslikEksiz');
 
   return (
-    <Modal visible animationType="fade" onRequestClose={onVazgec} statusBarTranslucent>
+    <Modal visible animationType="fade" onRequestClose={vazgec} statusBarTranslucent>
       {/* #775 KK4: Android'de de klavye kadar kalk (#117: Modal içinde pencere yeniden boyutlanmaz); "Not ekle…" ve Gönder klavyenin üstünde. */}
       <KeyboardAvoidingView style={s.ekran} behavior="padding">
         <View style={[s.ust, { paddingTop: kenar.top + 8 }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('sohbet.foto.vazgec')} accessibilityState={{ disabled: gonderiliyor }} disabled={gonderiliyor} onPress={onVazgec} style={({ pressed }) => [s.vazgec, pressed && { opacity: 0.8 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('sohbet.foto.vazgec')} accessibilityState={{ disabled: gonderiliyor }} disabled={gonderiliyor} onPress={vazgec} style={({ pressed }) => [s.vazgec, pressed && { opacity: 0.8 }]}>
             <Ikon ad="kapat" boyut={18} renk={renk.zemin} kalinlik={2.3} />
           </Pressable>
           <Text style={s.baslik} numberOfLines={1} accessibilityRole="header">
