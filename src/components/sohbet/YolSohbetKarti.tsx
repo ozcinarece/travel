@@ -12,12 +12,14 @@ import { t } from '@/i18n';
 import { renk, yazi } from '@/theme';
 
 /** KK4: "Nasıl gidelim? Araba 2 oy, Hızlı tren 1 oy" ya da "Nasıl gidelim? Henüz oy yok". */
-export function yolKartiErisim(oz: SohbetYolOzeti): string {
+export function yolKartiErisim(oz: SohbetYolOzeti | null): string {
+  if (!oz) return t('yol.baslik');
   const ozet = oz.satirlar.length ? oz.satirlar.map((r) => t('yol.sohbetKarti.satirErisim', { ad: t(`yol.ad.${r.tur}`), n: r.verenler.length })).join(', ') : t('yol.oyYok');
   return t('yol.sohbetKarti.erisim', { ozet });
 }
 
-export function YolSohbetKarti({ ozet, k }: { ozet: SohbetYolOzeti; k: Pick<Kisiler, 'renk'> }) {
+/** `ozet` null: oylar henüz okunmadı ya da okunamadı — satır ve "Henüz oy yok" çizilmez. */
+export function YolSohbetKarti({ ozet, k }: { ozet: SohbetYolOzeti | null; k: Pick<Kisiler, 'renk'> }) {
   return (
     <View style={s.kart} testID="yol-sohbet-karti">
       <View style={s.ust}>
@@ -25,7 +27,7 @@ export function YolSohbetKarti({ ozet, k }: { ozet: SohbetYolOzeti; k: Pick<Kisi
         <Text style={s.etiket}>{t('yol.sohbetKarti.etiket')}</Text>
       </View>
       <Text style={s.baslik}>{t('yol.baslik')}</Text>
-      {ozet.satirlar.map((r) => (
+      {ozet?.satirlar.map((r) => (
         <View key={r.tur} style={s.satir} testID={`yol-sohbet-satir-${r.tur}`}>
           <View testID={`yol-sohbet-dolgu-${r.tur}`} style={[s.dolgu, { width: `${Math.round(r.oran * 100)}%`, backgroundColor: r.lider ? renk.anaAcik : renk.ayrac }]} />
           <Ikon ad={YOL_IKONU[r.tur]} boyut={16} renk={renk.ana} kalinlik={2.2} />
@@ -33,6 +35,7 @@ export function YolSohbetKarti({ ozet, k }: { ozet: SohbetYolOzeti; k: Pick<Kisi
             {t(`yol.ad.${r.tur}`)}
           </Text>
           <View style={s.yuzler}>
+            {/* En çok 4 yüz: OylamaKarti ile aynı sınır. */}
             {r.verenler.slice(0, 4).map((id, i) => (
               <View key={id} style={[s.yuz, { backgroundColor: k.renk(id) }, i > 0 && { marginLeft: -5 }]} />
             ))}
@@ -41,7 +44,7 @@ export function YolSohbetKarti({ ozet, k }: { ozet: SohbetYolOzeti; k: Pick<Kisi
         </View>
       ))}
       <View style={s.alt}>
-        <Text style={s.altMetin}>{ozet.oyVeren > 0 ? t('yol.sohbetKarti.oyVerdi', { n: ozet.oyVeren, m: ozet.uye }) : t('yol.oyYok')}</Text>
+        <Text style={s.altMetin}>{!ozet ? '' : ozet.oyVeren > 0 ? t('yol.sohbetKarti.oyVerdi', { n: ozet.oyVeren, m: ozet.uye }) : t('yol.oyYok')}</Text>
         <Text style={s.bak}>{t('yol.sohbetKarti.bak')}</Text>
       </View>
     </View>

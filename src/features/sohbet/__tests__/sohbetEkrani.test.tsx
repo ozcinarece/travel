@@ -358,6 +358,8 @@ describe('#780 Sohbette yol kartı', () => {
     expect(queryByTestId('yol-sohbet-karti')).toBeNull();
     expect(queryByText('YOL OYLAMASI')).toBeNull();
     expect(getByText('Bu mesaj silindi')).toBeTruthy();
+    expect(qc.getQueryCache().find({ queryKey: ['yol-oylari', 't1'] })?.state.fetchStatus ?? 'idle').toBe('idle');
+    expect(qc.getQueryCache().find({ queryKey: ['yol-oylari', 't1'] })?.state.dataUpdatedAt ?? 0).toBe(0);
   });
 });
 

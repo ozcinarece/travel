@@ -119,13 +119,14 @@ export function useYolOylari(seyahatId: string | undefined, etkin = true) {
  * KK8: oy gerçek zamanlı. Ayrı kanal (seyahat kanalına eklenmez): tablo yayında yoksa ana kanalın aboneliği bozulmasın. Yalnız
  * yol ekranı açıkken ve yol hazırken.
  */
-export function useYolCanli(seyahatId: string | undefined, etkin: boolean) {
+export function useYolCanli(seyahatId: string | undefined, etkin: boolean, kanalOneki = 'yol') {
   const qc = useQueryClient();
   const { session } = useOturum();
   useEffect(() => {
     if (!seyahatId || !session || !etkin) return;
     const kanal = supabase
-      .channel(`yol:${seyahatId}`)
+      // #780: sohbet ayrı önek kullanır; aynı adlı kanal paylaşılır ve yol ekranı kapanınca sohbetinki de kapanırdı.
+      .channel(`${kanalOneki}:${seyahatId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'yol_oylari', filter: `trip_id=eq.${seyahatId}` }, () => {
         void qc.invalidateQueries({ queryKey: yolOyAnahtari(seyahatId) });
       })
@@ -133,7 +134,7 @@ export function useYolCanli(seyahatId: string | undefined, etkin: boolean) {
     return () => {
       supabase.removeChannel(kanal);
     };
-  }, [seyahatId, session, etkin, qc]);
+  }, [seyahatId, session, etkin, qc, kanalOneki]);
 }
 
 /**

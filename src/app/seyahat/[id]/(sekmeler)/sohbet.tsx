@@ -326,8 +326,9 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   // #780 KK5: yol kartı yalnız `yol_oylari`'ndan okur; sorgu ve canlı kanal yalnız sohbette (silinmemiş) yol kartı varken.
   const yolKartiVar = useMemo(() => mesajlar.some((m) => m.tur === 'yol' && !m.silindi_at), [mesajlar]);
   const yolOylari = useYolOylari(seyahat.id, yolKartiVar);
-  useYolCanli(seyahat.id, yolKartiVar);
-  const yolOzeti = useMemo(() => sohbetYolOzeti(yolOylari.data ?? [], uyeIdleri), [yolOylari.data, uyeIdleri]);
+  useYolCanli(seyahat.id, yolKartiVar, 'yol-sohbet');
+  // Oylar yüklenmeden (ya da okunamazsa) "Henüz oy yok" denmez: özet null, kartın alt satırı boş kalır.
+  const yolOzeti = useMemo(() => (yolOylari.data ? sohbetYolOzeti(yolOylari.data, uyeIdleri) : null), [yolOylari.data, uyeIdleri]);
   const bugun = yerelTarih(an, seyahat.tz);
 
   const ogeCiz = ({ item }: { item: CizelgeOgesi }) => {
