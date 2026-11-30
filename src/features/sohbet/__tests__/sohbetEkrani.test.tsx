@@ -275,6 +275,7 @@ beforeEach(async () => {
   mockFotoYolu = null;
   mockHafifIstekleri = [];
   mockHafifBekle = null;
+  mockParametreler = {};
 });
 afterEach(() => {
   while (acik.length) {
@@ -827,7 +828,7 @@ describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {
   it('#785 KK2: ana kutuda başka metin varsa ezilmez; yükleme hatasında ve geri tuşunda da aynı', async () => {
     mockFotoYolu = 't1/yukleme.jpg';
     mockYuklemeHatasi = true;
-    const { getByRole, getByText, getByLabelText, getByTestId, queryByLabelText } = await hazir();
+    const { getByRole, getByText, getByLabelText, getByTestId, queryByLabelText, rerender } = await hazir();
     // Yükleme düştü, geri tuşuyla (onRequestClose) çıkıldı: not ana kutuya geldi.
     fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
     await waitFor(() => getByLabelText('Not'));
@@ -835,8 +836,10 @@ describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {
     fireEvent.press(getByTestId('foto-gonder'));
     await waitFor(() => getByText('Fotoğraf yüklenemedi. Tekrar dener misin?'));
     await waitFor(() => expect(getByLabelText('Vazgeç').props.accessibilityState?.disabled).toBe(false));
-    // Ön dolumdan sonra ana kutuya başka metin yazılmış gibi: önizleme açıkken kutu değişti.
-    fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'Yarın sabah');
+    // #827 KK2: önizleme açıkken ana kutu yalnız dışarıdan değişebilir; "Sohbette iste" hazır metni (taslak) gelir.
+    mockParametreler = { id: 't1', taslak: 'Yarın sabah' };
+    rerender(<SohbetSekmesi />);
+    await waitFor(() => expect(getByLabelText('Mesaj yaz…').props.value).toBe('Yarın sabah'));
     const geriTusu = modalAtasi(getByLabelText('Vazgeç'));
     act(() => geriTusu());
     await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
@@ -844,15 +847,44 @@ describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {
     mockYuklemeHatasi = false;
   });
 
-  it('#785 KK2: hata olmadan Vazgeç notu ana kutuya taşımaz', async () => {
+  it('#827 KK1: hata olmadan Vazgeç de değiştirilen notu ana kutuya aktarır; not ön dolumla aynıysa ya da boşsa kutu olduğu gibi kalır', async () => {
     mockFotoYolu = 't1/hatasiz.jpg';
     const { getByRole, getByLabelText, queryByLabelText } = await hazir();
+    const vazgec = async (not: string) => {
+      fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+      await waitFor(() => getByLabelText('Not'));
+      fireEvent.changeText(getByLabelText('Not'), not);
+      fireEvent.press(getByLabelText('Vazgeç'));
+      await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
+    };
+    // Kutu "Akşam" (ön dolum), not "Akşam buluşalım" yapıldı: ek kaybolmaz.
+    fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'Akşam');
+    await vazgec('Akşam buluşalım');
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('Akşam buluşalım');
+    // Not ön dolumla aynı: kutu değişmez.
+    await vazgec('Akşam buluşalım');
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('Akşam buluşalım');
+    // Not tamamen silindi: kutudaki ön dolum kalır.
+    await vazgec('');
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('Akşam buluşalım');
+    expect(mockYuklemeler).toHaveLength(0);
+    expect(mockKayit.yaz.some((y) => y.tablo === 'mesajlar')).toBe(false);
+  });
+
+  it('#827 KK3: yazma hatasından sonra not tamamen silinip Vazgeç\'e basılınca ana kutudaki ön dolum kalır', async () => {
+    mockFotoYolu = 't1/bos-not.jpg';
+    mockYazmaHatasi = 'mesajlar';
+    const { getByRole, getByText, getByLabelText, getByTestId, queryByLabelText } = await hazir();
+    fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'Akşam');
     fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
     await waitFor(() => getByLabelText('Not'));
-    fireEvent.changeText(getByLabelText('Not'), 'Vazgeçtim');
+    fireEvent.press(getByTestId('foto-gonder'));
+    await waitFor(() => getByText('Gönderilemedi. Bağlantını kontrol edip tekrar dene.'));
+    await waitFor(() => expect(getByLabelText('Vazgeç').props.accessibilityState?.disabled).toBe(false));
+    fireEvent.changeText(getByLabelText('Not'), '');
     fireEvent.press(getByLabelText('Vazgeç'));
     await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
-    expect(getByLabelText('Mesaj yaz…').props.value).toBe('');
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('Akşam');
   });
 
   it('KK2: not fotoğrafla aynı balonda, altında; ayrı metin balonu yok', async () => {
