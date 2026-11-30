@@ -29,14 +29,17 @@ export function SehirCipi({ metin, onPress, pasif }: { metin: string; onPress: (
   );
 }
 
+/** −/+ işaretleri 15 pt; çevresiyle birlikte en az 44 pt dokunma alanı (PRD §11). */
+const ADIM_PAYI = { top: 14, bottom: 14, left: 16, right: 16 } as const;
+
 export function KisiStepper({ n, onDegis, enAz, enCok }: { n: number; onDegis: (n: number) => void; enAz: number; enCok: number }) {
   return (
     <View style={s.stepper}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('yol.kisiAzalt')} disabled={n <= enAz} onPress={() => onDegis(n - 1)} hitSlop={10}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('yol.kisiAzalt')} disabled={n <= enAz} onPress={() => onDegis(n - 1)} hitSlop={ADIM_PAYI}>
         <Text style={[s.stepIsaret, n <= enAz && s.soluk]}>−</Text>
       </Pressable>
       <Text style={s.stepMetin}>{t('yol.kisi', { n })}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('yol.kisiArtir')} disabled={n >= enCok} onPress={() => onDegis(n + 1)} hitSlop={10}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('yol.kisiArtir')} disabled={n >= enCok} onPress={() => onDegis(n + 1)} hitSlop={ADIM_PAYI}>
         <Text style={[s.stepIsaret, n >= enCok && s.soluk]}>+</Text>
       </Pressable>
     </View>
@@ -101,7 +104,7 @@ export function SecenekKarti(p: {
               {p.oylar.map((o, i) => (
                 <OyYuzu key={`${o.ad}-${i}`} ad={o.ad} r={o.r} ilk={i === 0} />
               ))}
-              <Text style={[s.ikincil, { paddingLeft: 8 }]}>{t('yol.oy', { n: p.oylar.length })}</Text>
+              <Text style={[s.ikincil, s.oySayisi]}>{t('yol.oy', { n: p.oylar.length })}</Text>
             </>
           ) : (
             <Text style={s.ikincil}>{t('yol.oyYok')}</Text>
@@ -109,7 +112,7 @@ export function SecenekKarti(p: {
         </View>
         {p.benimOyum ? (
           <View accessibilityRole="text" style={s.oyVerdin}>
-            <Ikon ad="tik" boyut={12} renk={renk.zemin} kalinlik={2.4} />
+            <Ikon ad="tik" boyut={12} renk={renk.zemin} kalinlik={3} />
             <Text style={s.oyVerdinMetin}>{t('yol.oyVerdin')}</Text>
           </View>
         ) : (
@@ -148,6 +151,8 @@ const s = StyleSheet.create({
   girintili: { paddingLeft: 52 },
   oySatiri: { paddingTop: 4, paddingLeft: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   oyYuzler: { flexDirection: 'row', alignItems: 'center' },
+  // Kanvas: 24 pt yüzün kenarından 8; yüzün 2 pt halkası burada kutunun içinde olduğundan 6.
+  oySayisi: { paddingLeft: 6 },
   oyVerdin: { height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: renk.ana, flexDirection: 'row', alignItems: 'center', gap: 4 },
   oyVerdinMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.zemin },
   oyVer: { height: 32, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1.5, borderColor: renk.ana, alignItems: 'center', justifyContent: 'center' },

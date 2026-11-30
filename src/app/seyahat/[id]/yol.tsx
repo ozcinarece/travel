@@ -5,7 +5,7 @@
 // (KK11): araba → harcama taslağı (KK12–KK14), diğerleri sohbete "{Tren}le gidiyoruz". Çevrimdışında son değerler + şerit (KK17).
 // Google: yalnız route-legs `yol` (şehir çifti başına sunucuda bir Routes isteği, 30 gün) ve kalkış şehri seçerken Autocomplete.
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -104,9 +104,15 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
   // Taslak sayfası her açılışta varsayılanlarla başlar (KK13).
   const [taslakSayaci, setTaslakSayaci] = useState(0);
   const [bildirim, setBildirim] = useState<string | null>(null);
+  // Yeni bildirim öncekinin sayacını iptal eder (ikinci bildirim erken kapanmasın); ekrandan çıkınca sayaç temizlenir.
+  const bildirimSayaci = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (bildirimSayaci.current) clearTimeout(bildirimSayaci.current);
+  }, []);
   const bildir = (m: string) => {
+    if (bildirimSayaci.current) clearTimeout(bildirimSayaci.current);
     setBildirim(m);
-    setTimeout(() => setBildirim(null), 2500);
+    bildirimSayaci.current = setTimeout(() => setBildirim(null), 2500);
   };
 
   const cift = useMemo(() => (kalkis ? ciftBul(ciftler.data ?? [], kalkis.ad, varis) : null), [ciftler.data, kalkis, varis]);
@@ -173,7 +179,8 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
             </View>
             <YonSegmenti yon={yon} onYon={setYon} />
             <Text style={s.ustSatir}>{ustSatir}</Text>
-            {farkli && mesafe.isPending ? <ActivityIndicator color={renk.ikincil} style={s.yukleme} /> : null}
+            {/* Çevrimdışıyken önbellekte yol yoksa sorgu bekler: sonsuz dönen gösterge yerine yalnız şerit. */}
+            {farkli && mesafe.isPending && !cevrimdisi ? <ActivityIndicator color={renk.ikincil} style={s.yukleme} /> : null}
             {liste?.kartlar.map((k) => (
               <SecenekKarti
                 key={k.tur}

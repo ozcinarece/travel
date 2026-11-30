@@ -79,7 +79,7 @@ export function TaslakSayfasi({ acik, onKapat, araba, yon, kisiler, benId, araba
                   <Text style={[s.yuzHarf, { color: k.r.harf }]}>{k.ad.trim().charAt(0).toLocaleUpperCase('tr') || '?'}</Text>
                   {var_ ? (
                     <View style={s.rozet}>
-                      <Ikon ad="tik" boyut={9} renk={renk.metin} kalinlik={2.9} />
+                      <Ikon ad="tik" boyut={9} renk={renk.metin} kalinlik={3.5} />
                     </View>
                   ) : null}
                 </View>
