@@ -6912,7 +6912,7 @@ end $$;
 -- #808 KK4: hazır gezi linkinin önizleme özeti (`hazir_onizleme`). Anon çağırır, yazmaz; yalnız yayındaki gezi. Taslak,
 -- yayın anı gelmemiş, şehri yayında olmayan, bilinmeyen ya da biçim dışı slug null (başlık sızmaz).
 update public.sehirler set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/P808.jpg/1280px-P808.jpg',
-       kapak_atif = '{"yazar": "Ali Veli", "lisans": "CC0"}'
+       kapak_atif = '{"yazar": "Ali Veli", "lisans": "CC0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:P808.jpg"}'
  where id = '80300000-0000-4000-8000-000000000a01';
 update public.geziler set amaclar = array['lezzet', 'doga'] where id = '80300000-0000-4000-8000-000000000b01';
 update public.geziler set amaclar = array['gece'] where id = '80300000-0000-4000-8000-000000000b02';
@@ -6929,12 +6929,21 @@ begin
   assert o ->> 'baslik' = 'Hazır gezi 803' and o ->> 'sehir' = 'Paylaşımlı', '#808 KK2: gezinin başlığı ve şehri: ' || m;
   assert (o ->> 'gun_sayisi')::int = 2 and (o ->> 'durak_sayisi')::int = 3, '#808 KK2: gün ve durak sayısı: ' || m;
   assert o ->> 'kapak_url' like 'https://upload.wikimedia.org/%P808%' and o #>> '{kapak_atif,lisans}' = 'CC0', '#808 KK3: şehrin editör kapağı ve atfı: ' || m;
+  -- #816 KK2: atıftan yalnız yazar, lisans ve kaynak_url döner.
+  assert (select array_agg(k order by k) from jsonb_object_keys(o -> 'kapak_atif') k) = array['kaynak_url', 'lisans', 'yazar']
+     and o #>> '{kapak_atif,yazar}' = 'Ali Veli' and o #>> '{kapak_atif,kaynak_url}' = 'https://commons.wikimedia.org/wiki/File:P808.jpg',
+    '#816 KK2: atıf alanları yazar/lisans/kaynak_url: ' || m;
   assert o ->> 'amac' = 'lezzet', '#808 KK3: gezinin ilk amacı: ' || m;
   assert (select array_agg(k order by k) from jsonb_object_keys(o) k)
     = array['amac', 'baslik', 'durak_sayisi', 'gun_sayisi', 'kapak_atif', 'kapak_url', 'sehir'], '#808 KK4: yalnız önizleme alanları: ' || m;
   assert position('Durak bir' in m) = 0 and position('39.77' in m) = 0 and position('80300000' in m) = 0 and position('Taslak' in m) = 0,
     '#808 KK4: durak adı, konum, kimlik ve taslak dönmez: ' || m;
   assert public.hazir_onizleme('taslak-gezi-803') is null, '#808 KK4: taslak gezinin başlığı sızmaz';
+  -- #816 KK1: invoker; anon'un okuduğu tablolarda RLS taslağı kendisi süzer (gezi, günü, durağı görünmez).
+  assert (select count(*) from public.geziler where slug = 'taslak-gezi-803') = 0, '#816 KK1: RLS taslak geziyi süzer';
+  assert (select count(*) from public.gezi_gunleri where gezi_id = '80300000-0000-4000-8000-000000000b02') = 0
+     and (select count(*) from public.gezi_duraklari k join public.gezi_gunleri d on d.id = k.gezi_gun_id where d.gezi_id = '80300000-0000-4000-8000-000000000b02') = 0,
+    '#816 KK1: RLS taslağın gün ve duraklarını süzer';
   assert public.hazir_onizleme('yok-808') is null and public.hazir_onizleme('_slug') is null and public.hazir_onizleme('Hazir-Gezi-803') is null
      and public.hazir_onizleme('x') is null and public.hazir_onizleme(null) is null, '#808 KK4: bilinmeyen ya da biçim dışı slug null';
 end $$;
@@ -6942,13 +6951,29 @@ reset role;
 -- Yayın anı gelmemiş gezi ve yayında olmayan şehir: null.
 update public.geziler set yayin_at = now() + interval '1 day' where id = '80300000-0000-4000-8000-000000000b01';
 set role anon;
-do $$ begin assert public.hazir_onizleme('hazir-gezi-803') is null, '#808 KK4: yayın anı gelmemiş gezi null'; end $$;
+do $$ begin
+  assert public.hazir_onizleme('hazir-gezi-803') is null, '#808 KK4: yayın anı gelmemiş gezi null';
+  assert (select count(*) from public.geziler where slug = 'hazir-gezi-803') = 0
+     and (select count(*) from public.gezi_gunleri where gezi_id = '80300000-0000-4000-8000-000000000b01') = 0,
+    '#816 KK1: RLS planlı geziyi ve günlerini süzer';
+end $$;
 reset role;
+-- #816 KK1: ikinci katman. RLS'i atlayan çağıranda (süper kullanıcı) da `gezi_yayinda` planlı ve taslak geziyi null döndürür.
+do $$ begin
+  assert public.hazir_onizleme('hazir-gezi-803') is null and public.hazir_onizleme('taslak-gezi-803') is null,
+    '#816 KK1: gezi_yayinda ikinci katman (planlı, taslak)';
+end $$;
 update public.geziler set yayin_at = null where id = '80300000-0000-4000-8000-000000000b01';
 update public.sehirler set yayin = false where id = '80300000-0000-4000-8000-000000000a01';
 set role anon;
-do $$ begin assert public.hazir_onizleme('hazir-gezi-803') is null, '#808 KK4: şehri yayında olmayan gezi null'; end $$;
+do $$ begin
+  assert public.hazir_onizleme('hazir-gezi-803') is null, '#808 KK4: şehri yayında olmayan gezi null';
+  assert (select count(*) from public.geziler where slug = 'hazir-gezi-803') = 0
+     and (select count(*) from public.sehirler where id = '80300000-0000-4000-8000-000000000a01') = 0,
+    '#816 KK1: RLS şehri kapalı geziyi ve şehri süzer';
+end $$;
 reset role;
+do $$ begin assert public.hazir_onizleme('hazir-gezi-803') is null, '#816 KK1: gezi_yayinda ikinci katman (şehri kapalı)'; end $$;
 update public.sehirler set yayin = true, kapak_url = null, kapak_atif = null where id = '80300000-0000-4000-8000-000000000a01';
 update public.geziler set amaclar = '{}' where id = '80300000-0000-4000-8000-000000000b01';
 -- Girişli kullanıcı da aynı özeti alır; kapak ve amaç yoksa null (worker `amac-yok.png`).
@@ -6963,7 +6988,8 @@ end $$;
 reset role;
 do $$ begin
   assert has_function_privilege('anon', 'public.hazir_onizleme(text)', 'execute'), '#808 KK4: anon çağırır';
-  assert (select provolatile = 's' and prosecdef from pg_proc where oid = 'public.hazir_onizleme(text)'::regprocedure), '#808 KK4: stable (yazmaz, sayaç yok)';
+  assert (select provolatile = 's' from pg_proc where oid = 'public.hazir_onizleme(text)'::regprocedure), '#808 KK4: stable (yazmaz, sayaç yok)';
+  assert (select not prosecdef from pg_proc where oid = 'public.hazir_onizleme(text)'::regprocedure), '#816 KK1: security invoker (RLS çağıranın yetkisiyle)';
   assert not has_function_privilege('public', 'public.hazir_onizleme(text)', 'execute'), '#808 KK4: public çağıramaz';
   assert (select proconfig from pg_proc where oid = 'public.hazir_onizleme(text)'::regprocedure) = array['search_path=""'], '#808 KK4: search_path boş';
 end $$;
