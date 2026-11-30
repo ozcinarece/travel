@@ -1,4 +1,5 @@
 // #795 KK2–KK3: yol olaylarının meta'sı yalnız { tur, kisi }; oy ve taslak sorgu katmanında olay yazar.
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 import { createElement, type ReactNode } from 'react';
@@ -40,7 +41,9 @@ describe('yol sorguları olay yazar (#795 KK2)', () => {
       return createElement(QueryClientProvider, { client: qc }, children);
     };
 
-  beforeEach(() => mockOlayYaz.mockClear());
+  beforeEach(() => {
+    mockOlayYaz.mockClear();
+  });
 
   it('oy: yol_oy { tur: seçenek, kisi }; kişi verilmezse üye sayısı', async () => {
     const qc = istemci();

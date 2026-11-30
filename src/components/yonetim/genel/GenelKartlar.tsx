@@ -77,7 +77,7 @@ export function PaylasimSatiri({ huni }: { huni: PaylasimHunisi }) {
 }
 
 /**
- * #795 ölçüm satırları (paylaşım satırının biçimi, yalnız toplam): "İlk açılıştan plana · ortanca 2 dk 40 sn · 3 dk altı %62"
+ * #795 ölçüm satırları (paylaşım satırının biçimi, yalnız toplam): "İlk açılıştan plana · ortanca 2 dk 40 sn · 3 dk altı %63"
  * ve "Yol: 12 açıldı → 5 oy → 2 taslak". Olay yoksa "veri bekleniyor".
  */
 export function OlcumSatirlari({ huni }: { huni: OlcumHunisi }) {

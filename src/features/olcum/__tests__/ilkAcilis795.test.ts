@@ -1,4 +1,5 @@
 // #795 KK1: ilk açılışın anı cihazda bir kez; yalnız kullanıcının ilk `plan_kuruldu` olayına `ilk_acilistan_sn`.
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { olayYaz } from '@/features/icerik/sorgular';
