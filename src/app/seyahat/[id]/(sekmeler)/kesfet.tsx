@@ -33,7 +33,7 @@ import { EkCip, HizliCipler } from '@/components/kesfet/HizliCipler';
 import { IlCekmeceGovdesi, IlCekmeceSeridi } from '@/components/kesfet/IlCekmecesi';
 import type { SayfaHali } from '@/components/harita/AltSayfa';
 import { doluKategoriler, ilHaritaYerleri, ilSlugu, ilYeriMekani, kategoriAdi, mekanHafifi, sekmeyeGore, useIlFotolari, useIlYerleri, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
-import { bolgeHaplari, ekleyenBilgisi, gunDurakPinleri, oneriPinPlani, uzaklikMetni, YAKININDA_CIPLERI, yakinindaAnahtari, yakinindaBolgesi, type BolgeHapi, type Ekleyen } from '@/features/yerler/yerEkleV18';
+import { bolgeHaplari, ekleyenBilgisi, gorunurGunPinleri, gunDurakPinleri, oneriPinPlani, uzaklikMetni, YAKININDA_CIPLERI, yakinindaAnahtari, yakinindaBolgesi, type BolgeHapi, type Ekleyen } from '@/features/yerler/yerEkleV18';
 import { YUZEN_KART_ALT, YUZEN_KART_YUKSEKLIK, YuzenKart, type YakinindaCipi } from '@/components/kesfet/YuzenKart';
 import { useOturum } from '@/lib/oturum';
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
@@ -472,7 +472,14 @@ function Kesfet({
   // #758 KK8: il listesinde günlere atanmış duraklar gün renginde numaralı daire (önerilerin altında). Günü olan yer tikli hap
   // yerine gün dairesiyle çizilir (aynı yerde iki pin olmasın; daireye dokunulabilsin).
   const gunPinleri = useMemo(() => (ilListesi ? gunDurakPinleri(duraklar.data ?? BOS_DURAKLAR, gunler.data ?? BOS_GUNLER, havuz) : []), [ilListesi, duraklar.data, gunler.data, havuz]);
-  const gundekiler = useMemo(() => new Set(gunPinleri.map((p) => p.placeId)), [gunPinleri]);
+  // Android başarımı: gün daireleri görünümlü işaretçi — yalnız görünür alandakiler (+ pay) çizilir.
+  const gorunurGunleri = useMemo(() => gorunurGunPinleri(gunPinleri, bolge), [gunPinleri, bolge]);
+  // #758 KK7: seçili yer gün dairesi olsa da lacivert seçili hapla çizilir (kümede değil → aşağıda hap; daire arkada kalır).
+  const gundekiler = useMemo(() => {
+    const k = new Set(gunPinleri.map((p) => p.placeId));
+    if (seciliPlaceId) k.delete(seciliPlaceId);
+    return k;
+  }, [gunPinleri, seciliPlaceId]);
   const pinler: HaritaPini[] = [
     // #318: koordinatı boşalmış otel ve mekan haritada pin olmaz.
     // #758 KK4: il listesinde otel ev ikonlu lacivert hap ("Otel").
@@ -503,7 +510,7 @@ function Kesfet({
       oneCikan: oneCikan.has(m.place_id),
       };
     }),
-    ...gunPinleri,
+    ...gorunurGunleri,
     ...(yalnizListe ? [] : oneriPinleri),
   ];
 
@@ -1010,17 +1017,25 @@ function Kesfet({
   // #317 inceleme 1: ekleme ve öneri hatası (429 dahil) 5 sn sonra ya da panel kapanınca kalkar; "Bağlantı yok" bağlantı dönünce.
   const [eklemeHatasiGorunur, eklemeHatasiniKapat] = useGeciciGorunur(!!hata, hata);
   const [oneriHatasiGorunur, oneriHatasiniKapat] = useGeciciGorunur(yakin.hata, yakin.sinir ? 'sinir' : 'hata');
+  // #758 KK11: "Yakınında" hatası ayrı tutulur (başarılı istek ortak öneri hatasını silmez); metni öneri hatasıyla aynı.
+  const yakinindaHata = yakin.yakinindaHata ?? null;
+  const [yakinindaHatasiGorunur, yakinindaHatasiniKapat] = useGeciciGorunur(!!yakinindaHata, yakinindaHata?.sinir ? 'sinir' : 'hata');
   const oncekiSecim = useRef(secim);
   useEffect(() => {
     if (oncekiSecim.current && !secim) {
       eklemeHatasiniKapat();
       oneriHatasiniKapat();
+      yakinindaHatasiniKapat();
     }
     oncekiSecim.current = secim;
-  }, [secim, eklemeHatasiniKapat, oneriHatasiniKapat]);
+  }, [secim, eklemeHatasiniKapat, oneriHatasiniKapat, yakinindaHatasiniKapat]);
   const hataMetinleri = cevrimdisi
     ? [t('geziSayfasi.cevrimdisi.baglantiYok')]
-    : [eklemeHatasiGorunur ? hata : null, oneriHatasiGorunur ? (yakin.sinir ? t('yerler.gunlukSinir') : t('kesfet.oneriHata')) : null].filter(
+    : [
+        eklemeHatasiGorunur ? hata : null,
+        oneriHatasiGorunur ? (yakin.sinir ? t('yerler.gunlukSinir') : t('kesfet.oneriHata')) : null,
+        yakinindaHatasiGorunur ? (yakinindaHata?.sinir ? t('yerler.gunlukSinir') : t('kesfet.oneriHata')) : null,
+      ].filter(
         (m, i, a): m is string => !!m && a.indexOf(m) === i,
       );
   // #317 inceleme 2–3: arama sonuçları açıkken hata katmanı sonuçları örtmez; bütün hata kutuları (seçim hatası, 429,
@@ -1300,7 +1315,8 @@ function Kesfet({
                       onPress: () => {
                         const y = kartHafifi();
                         if (seciliMekan) void cekmecedenCikar(secim.place_id);
-                        else if (y) void listeyeEkle(y, 'pin');
+                        // #758 KK10: il listesindeki yer satırdaki gibi 'rehber'; diğerleri (Yakınında sonucu) 'pin'.
+                        else if (y) void listeyeEkle(y, kartIlYeri ? 'rehber' : 'pin');
                       },
                     }
                   : undefined

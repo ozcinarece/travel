@@ -6,7 +6,7 @@ import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
 import { anaV5, gunUstuMetin, renk, yazi } from '@/theme';
 
-import { GUN_PIN_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALKA, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALKA, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -295,8 +295,8 @@ export function PinIcerigi({
  * dolgu, beyaz ad; otel: lacivert hap, 16 pt beyaz ev, "Otel" (sol 6, aralık 5). Nokta: 14 pt lacivert, 2 pt beyaz kenar.
  * Küme: 34 pt lacivert balon, 3 pt %90 beyaz kenar, 13/800 beyaz sayı. Gölge pay içinde (bitmap sınırında kesilmesin).
  * #758 KK8: gün dairesi 22 pt gün renginde, 2 pt beyaz kenar, 11/800 numara (gün renginin üstündeki yazı rengi), küçük gölge;
- * %90 opaklık işaretçide (`opaklik`). KK9: başka üyenin eklediği listedeki hapta sağ üst köşede 20 pt Gece avatar (2 pt beyaz
- * kenar, 10/800 beyaz baş harf; adı gizli üyede baş harfsiz gri).
+ * %90 opaklık işaretçide (`opaklik`). KK9: başka üyenin eklediği listedeki hapta sağ üst köşede dıştan 24 pt Gece avatar (üstten −2;
+ * 2 pt beyaz kenar, 10/800 beyaz baş harf; adı gizli üyede baş harfsiz gri).
  */
 function V18Pin({ pin }: { pin: HaritaPini }) {
   if (pin.tur === 'gun') {
@@ -371,7 +371,7 @@ const s = StyleSheet.create({
   v18HapMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.metin },
   v18Nokta: { width: 14, height: 14, borderRadius: 7, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin },
   v18AvatarPay: { paddingHorizontal: V18_HAP_PAY + V18_AVATAR_TASMA },
-  v18Avatar: { position: 'absolute', top: -4, right: -V18_AVATAR_TASMA, width: 20, height: 20, borderRadius: 10, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  v18Avatar: { position: 'absolute', top: -2, right: -V18_AVATAR_TASMA, width: V18_AVATAR_CAP, height: V18_AVATAR_CAP, borderRadius: V18_AVATAR_CAP / 2, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   v18AvatarGizli: { backgroundColor: anaV5.fotoYok },
   v18AvatarMetin: { fontFamily: yazi.ekstra, fontSize: 10, color: renk.zemin },
   v18Gun: { width: GUN_PIN_CAP, height: GUN_PIN_CAP, borderRadius: GUN_PIN_CAP / 2, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },

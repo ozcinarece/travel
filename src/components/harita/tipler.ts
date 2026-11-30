@@ -38,7 +38,7 @@ export type HaritaPini = {
   /** #758 KK4: hap pininin metni (en çok 18 karakter, fazlası "…"). Ad etiketi (`ad`) değil: çakışma hesabına girmez. */
   hapMetin?: string;
   /**
-   * #758 KK9: yeri başka bir üye ekledi — hapın sağ üst köşesinde 20 pt avatar (baş harf; adı gizli üyede `harf` null: baş
+   * #758 KK9: yeri başka bir üye ekledi — hapın sağ üst köşesinde 24 pt avatar (baş harf; adı gizli üyede `harf` null: baş
    * harfsiz gri). `metin` ("Ayşe ekledi") ekran okuyucu metnine girer.
    */
   arkadas?: { harf: string | null; metin: string };

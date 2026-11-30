@@ -2,7 +2,7 @@
 // kuralları — bölge hapları (KK3), isimli pin / nokta / küme planı (KK4–KK5) ve satırdaki kuş uçuşu uzaklık (KK6). Hepsi
 // eldeki il listesinden ve kendi konum verimizden; Google / Routes isteği yok.
 // #758 Parça 2: gün pinleri (KK8), arkadaş rozeti (KK9), "Yakınında" çipleri (KK11) ve pinlerin ekran okuyucu metni (KK13).
-import { kisaAd, mesafeM, zoomDelta } from '@/components/harita/geo';
+import { bolgeHesapla, kisaAd, mesafeM, zoomDelta } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import type { OneriCipi } from '@/features/yerler/api';
 import { ilkAd } from '@/features/paylasim/baslik';
@@ -201,6 +201,17 @@ export function gunDurakPinleri(duraklar: readonly Durak[], gunler: readonly Gun
   return pinler;
 }
 
+/**
+ * Android başarımı: gün daireleri görünümlü (bitmap yakalamalı) işaretçidir — yalnız görünür alandakiler (her yanda görünümün
+ * `pay` katı kadar taşmayla; kısa kaydırmada kenarda belirme olmasın) çizilir. Harita bölgeyi henüz bildirmediyse hepsi.
+ */
+export function gorunurGunPinleri<T extends HaritaPini>(pinler: readonly T[], bolge: HaritaBolgesi | null, pay = 0.25): T[] {
+  if (!bolge || !(bolge.latDelta > 0) || !(bolge.lngDelta > 0)) return [...pinler];
+  const yLat = bolge.latDelta * (0.5 + pay);
+  const yLng = bolge.lngDelta * (0.5 + pay);
+  return pinler.filter((p) => Math.abs(p.konum.lat - bolge.merkez.lat) <= yLat && Math.abs(p.konum.lng - bolge.merkez.lng) <= yLng);
+}
+
 // ---------------------------------------------------------------- KK9 arkadaş rozeti
 
 /** KK9: yeri ekleyen başka üye — avatardaki baş harf (adı gizliyse null: baş harfsiz gri avatar) ve "{ad} ekledi". */
@@ -232,10 +243,32 @@ export function yakinindaAnahtari(placeId: string, cip: OneriCipi): string {
   return `${placeId}|${cip}`;
 }
 
-/** KK11: arama görünümü kartta açık yeri ortalar (o anki görünümün ölçeğiyle; harita henüz bildirmediyse zoom 15). */
+/**
+ * KK11: "Yakınında" aramasının yarıçap üst sınırı — "Tüm il" görünümünde yarı köşegen (15 km'ye kadar) "yakınında" değil.
+ */
+export const YAKININDA_EN_BUYUK_M = 3000;
+/** KK11: yarıçap kademesi — önbellek anahtarı küçük zoom oynamalarında değişmesin (yukarı yuvarlanır, üst sınırda kesilir). */
+export const YAKININDA_KADEME_M = 500;
+
+/** KK11: "Yakınında" isteğinin yarıçapı (görünümün yarı köşegeninden): kademeye yukarı yuvarlanır, en çok 3000 m. */
+export function yakinindaYaricapi(gorunumYaricapiM: number): number {
+  const r = Math.max(YAKININDA_KADEME_M, Math.ceil(gorunumYaricapiM / YAKININDA_KADEME_M) * YAKININDA_KADEME_M);
+  return Math.min(YAKININDA_EN_BUYUK_M, r);
+}
+
+/**
+ * KK11: arama görünümü kartta açık yeri ortalar (o anki görünümün ölçeğiyle; harita henüz bildirmediyse zoom 15). Görünümün
+ * yarı köşegeni `YAKININDA_EN_BUYUK_M`'yi aşarsa görünüm o yarıçapa küçültülür (deltalar ve `yaricapM` tutarlı).
+ */
 export function yakinindaBolgesi(yer: Konum, bolge: HaritaBolgesi | null): HaritaBolgesi {
   const merkez = { lat: yer.lat, lng: yer.lng };
-  if (bolge) return { ...bolge, merkez };
+  if (bolge) {
+    // Yarı köşegen (`gorunumAlani` ile aynı ölçü: isteğin yarıçapı bundan çıkar).
+    const r = mesafeM(merkez, { lat: merkez.lat + bolge.latDelta / 2, lng: merkez.lng + bolge.lngDelta / 2 });
+    if (r <= YAKININDA_EN_BUYUK_M) return { ...bolge, merkez };
+    const k = YAKININDA_EN_BUYUK_M / r;
+    return bolgeHesapla(merkez, bolge.latDelta * k, bolge.lngDelta * k, bolge.zoom - Math.log2(k));
+  }
   const d = zoomDelta(15);
   return { merkez, yaricapM: Math.round(mesafeM(merkez, { lat: merkez.lat + d / 2, lng: merkez.lng })), latDelta: d, lngDelta: d, zoom: 15 };
 }

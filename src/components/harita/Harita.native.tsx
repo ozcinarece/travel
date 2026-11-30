@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PixelRatio, StyleSheet, View, useWindowDimensions } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
-import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, pinCapasi, pinZ, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, pinCapasi, pinZ, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { ACIK_HARITA_STILI } from './haritaStili';
 
 import { izBirak } from '@/lib/hataRaporu';
@@ -55,6 +55,8 @@ export function Harita({
   const [nesil, setNesil] = useState(0);
   const [baslangic, setBaslangic] = useState<HaritaBolgesi>(bolge);
   const sonHazirMs = useRef(0);
+  // #758 KK10: parmak hareketinin başladığı bölge — hareket bitince kaydırma mı (yakınlaştırma değil) diye bakılır.
+  const kaydirmaBasi = useRef<HaritaBolgesi | null>(null);
   // #59 §B: etiket / ok hesabının bölgesi yalnız zoom adımı değişince yenilenir; saf kaydırma işaretçilere dokunmaz.
   const [etiketBolge, setEtiketBolge] = useState<HaritaBolgesi>(bolge);
   // #49: Android'de GoogleMap hazır olmadan değişen mapPadding native çöküşe yol açar (react-native-maps 1.27
@@ -209,10 +211,20 @@ export function Harita({
       onMarkerPress={(e) => dokun(e.nativeEvent.coordinate, true)}
       onLongPress={(e) => uzunBas(e.nativeEvent.coordinate)}
       onRegionChange={secici ? () => seciciNoktasiniBul() : undefined}
-      // #758 KK10: yalnız parmakla kaydırma (Google `REASON_GESTURE`); `animateToRegion` / `fitToCoordinates` çağırmaz.
-      onRegionChangeStart={onKaydir ? (_b, d) => d?.isGesture && onKaydir() : undefined}
+      // #758 KK10: yalnız parmak hareketi (Google `REASON_GESTURE`; `animateToRegion` / `fitToCoordinates` değil) ve yalnız
+      // kaydırma: hareket bitince merkez anlamlı kaydıysa ve zoom değişmediyse (`kaydirmaMi`) `onKaydir`.
+      onRegionChangeStart={
+        onKaydir
+          ? (b, d) => {
+              if (d?.isGesture && !kaydirmaBasi.current) kaydirmaBasi.current = bolgeHesapla({ lat: b.latitude, lng: b.longitude }, b.latitudeDelta, b.longitudeDelta);
+            }
+          : undefined
+      }
       onRegionChangeComplete={(b) => {
         const yeni = bolgeHesapla({ lat: b.latitude, lng: b.longitude }, b.latitudeDelta, b.longitudeDelta);
+        const bas = kaydirmaBasi.current;
+        kaydirmaBasi.current = null;
+        if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
         taniSayaclari.bolgeOlayi += 1;
         setBolge(yeni);
         setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));

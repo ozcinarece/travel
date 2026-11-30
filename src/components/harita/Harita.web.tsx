@@ -1,11 +1,11 @@
 import { AdvancedMarker, APIProvider, Circle, Map, Marker, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 
 import { t } from '@/i18n';
 import { renk } from '@/theme';
 
-import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { PinIcerigi } from './PinIcerigi';
@@ -95,6 +95,8 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
   const ekran = useWindowDimensions();
   const [bolge, setBolge] = useState<HaritaBolgesi>(() => bolgeHesapla(merkez, zoomDelta(zoom), zoomDelta(zoom)));
   const olcu = useMemo(() => ({ genislik: ekran.width, yukseklik: ekran.height }), [ekran.width, ekran.height]);
+  // #758 KK10: sürüklemenin başladığı bölge (son idle bölgesi).
+  const kaydirmaBasi = useRef<HaritaBolgesi | null>(null);
   // #91 B: gün hapı — genişlik ölçülür, kenardan taşmaz (hap.ts); tıklama = "Güne git" (onPinBas(nokta)).
   const [hapGenisligi, setHapGenisligi] = useState(0);
   const hapYer = hap ? hapYerlesimi(noktaEkranX(hap.konum, bolge, ekran.width), ekran.width, hapGenisligi || 200) : null;
@@ -127,8 +129,15 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
         disableDefaultUI
         gestureHandling="greedy"
         onClick={() => onHaritaBas?.()}
-        // #758 KK10: kullanıcı haritayı sürüklemeye başladı.
-        onDragstart={onKaydir ? () => onKaydir() : undefined}
+        // #758 KK10: kullanıcı haritayı sürüklemeye başladı — bittiğinde (idle) merkez anlamlı kaydıysa ve zoom değişmediyse
+        // (`kaydirmaMi`) `onKaydir`.
+        onDragstart={
+          onKaydir
+            ? () => {
+                if (!kaydirmaBasi.current) kaydirmaBasi.current = bolge;
+              }
+            : undefined
+        }
         onIdle={(e) => {
           const b = e.map.getBounds();
           const c = e.map.getCenter();
@@ -136,6 +145,9 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
           const ne = b.getNorthEast();
           const sw = b.getSouthWest();
           const yeni = bolgeHesapla({ lat: c.lat(), lng: c.lng() }, ne.lat() - sw.lat(), ne.lng() - sw.lng(), e.map.getZoom() ?? undefined);
+          const bas = kaydirmaBasi.current;
+          kaydirmaBasi.current = null;
+          if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
           setBolge(yeni);
           setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));
           onBolgeDegisti?.(yeni);

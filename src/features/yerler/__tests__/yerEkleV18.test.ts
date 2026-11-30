@@ -2,15 +2,17 @@
 // (KK4–KK5), pin hapı adı kısaltması ve satırdaki kuş uçuşu uzaklık (KK6).
 import { describe, expect, it } from '@jest/globals';
 
-import { GUN_PIN_CAP, isaretciImzasi, kisaAd, mesafeM, pinZ, v18Capasi } from '@/components/harita/geo';
+import { bolgeHesapla, GUN_PIN_CAP, isaretciImzasi, kaydirmaMi, kisaAd, mesafeM, pinZ, v18Capasi, zoomDelta } from '@/components/harita/geo';
 import type { HaritaBolgesi } from '@/components/harita/tipler';
 import {
   BOLGE_ESIGI_M,
   GUN_PIN_OPAKLIK,
   KUME_KAPALI_ZOOM,
   YAKININDA_CIPLERI,
+  YAKININDA_EN_BUYUK_M,
   bolgeHaplari,
   ekleyenBilgisi,
+  gorunurGunPinleri,
   gunDurakPinleri,
   kisaYerAdi,
   oneriPinPlani,
@@ -18,6 +20,7 @@ import {
   uzaklikMetni,
   yakinindaAnahtari,
   yakinindaBolgesi,
+  yakinindaYaricapi,
   type BolgeYeri,
   type PlanYeri,
 } from '@/features/yerler/yerEkleV18';
@@ -204,6 +207,28 @@ describe('#758 KK8 gün pinleri', () => {
   });
 });
 
+describe('#758 KK8 gün pinleri: Android başarımı', () => {
+  const pin = (id: string, lat: number, lng: number) => ({ id, konum: { lat, lng }, renk: '#000', tur: 'gun' as const });
+  it('yalnız görünür alandakiler (+ %25 pay) çizilir; bölge yoksa hepsi', () => {
+    const b = bolgeHesapla({ lat: 40, lng: 30 }, 0.1, 0.1);
+    const pinler = [pin('ic', 40.01, 30.01), pin('payda', 40.07, 30), pin('disarida', 40.2, 30), pin('dogu', 40, 30.08)];
+    expect(gorunurGunPinleri(pinler, b).map((p) => p.id)).toEqual(['ic', 'payda']);
+    expect(gorunurGunPinleri(pinler, b, 0).map((p) => p.id)).toEqual(['ic']);
+    expect(gorunurGunPinleri(pinler, null)).toHaveLength(4);
+  });
+});
+
+describe('#758 KK10 kaydırma mı (yakınlaştırma değil)', () => {
+  const olcu = { genislik: 400, yukseklik: 800 };
+  const bas = bolgeHesapla({ lat: 40, lng: 30 }, 0.02, 0.01, 15);
+  it('merkez ≥ 24 px kayıp zoom aynı kalınca kaydırma; iki parmakla yakınlaştırma (merkez biraz kaysa da) ve titreme değil', () => {
+    expect(kaydirmaMi(bas, bolgeHesapla({ lat: 40, lng: 30.001 }, 0.02, 0.01, 15), olcu)).toBe(true); // 40 px
+    expect(kaydirmaMi(bas, bolgeHesapla({ lat: 40.0002, lng: 30 }, 0.02, 0.01, 15), olcu)).toBe(false); // 8 px
+    expect(kaydirmaMi(bas, bolgeHesapla({ lat: 40, lng: 30.002 }, 0.01, 0.005, 16), olcu)).toBe(false); // zoom +1
+    expect(kaydirmaMi(bas, bolgeHesapla({ lat: 40, lng: 30.002 }, 0.02, 0.01, 15.1), olcu)).toBe(true);
+  });
+});
+
 describe('#758 KK9 arkadaş rozeti', () => {
   const uyeler = [
     { user_id: 'ben', display_name: 'Ece' },
@@ -239,9 +264,22 @@ describe('#758 KK11 Yakınında', () => {
     ]);
     expect(yakinindaAnahtari('p1', 'kafe')).toBe('p1|kafe');
   });
+  it('yarıçap: 500 m kademesine yukarı yuvarlanır, en az 500, en çok 3000', () => {
+    expect(yakinindaYaricapi(120)).toBe(500);
+    expect(yakinindaYaricapi(1201)).toBe(1500);
+    expect(yakinindaYaricapi(3000)).toBe(3000);
+    expect(yakinindaYaricapi(15_000)).toBe(3000);
+  });
   it('arama görünümü yeri ortalar, ölçek o anki görünümün; görünüm yoksa zoom 15', () => {
     const bolge: HaritaBolgesi = { merkez: { lat: 1, lng: 2 }, yaricapM: 900, latDelta: 0.02, lngDelta: 0.01, zoom: 15.5 };
     expect(yakinindaBolgesi({ lat: 40.6, lng: 31.6 }, bolge)).toEqual({ ...bolge, merkez: { lat: 40.6, lng: 31.6 } });
+    // "Tüm il" görünümü (yarı köşegen ~15 km+): görünüm 3000 m yarı köşegene küçültülür, oran korunur, zoom büyür.
+    const il = bolgeHesapla({ lat: 40.7, lng: 31.6 }, zoomDelta(9), zoomDelta(9) / 2, 9);
+    const k = yakinindaBolgesi({ lat: 40.6, lng: 31.6 }, il);
+    expect(k.merkez).toEqual({ lat: 40.6, lng: 31.6 });
+    expect(mesafeM(k.merkez, { lat: 40.6 + k.latDelta / 2, lng: 31.6 + k.lngDelta / 2 })).toBeCloseTo(YAKININDA_EN_BUYUK_M, -1);
+    expect(k.lngDelta / k.latDelta).toBeCloseTo(0.5, 6);
+    expect(k.zoom).toBeGreaterThan(9);
     const yok = yakinindaBolgesi({ lat: 40.6, lng: 31.6 }, null);
     expect(yok.merkez).toEqual({ lat: 40.6, lng: 31.6 });
     expect(yok.zoom).toBe(15);

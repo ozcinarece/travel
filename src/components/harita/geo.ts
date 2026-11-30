@@ -179,6 +179,21 @@ export function etiketBolgesi(onceki: HaritaBolgesi | null, yeni: HaritaBolgesi)
   return onceki && etiketZoomu(onceki.zoom) === etiketZoomu(yeni.zoom) ? onceki : yeni;
 }
 
+/** #758 KK10: kaydırma sayılan en küçük merkez kayması (ekran px) ve kaydırma sayılmayan zoom değişimi (iki parmakla yakınlaştırma). */
+export const KAYDIRMA_ESIGI_PX = 24;
+export const KAYDIRMA_ZOOM_ESIGI = 0.25;
+/**
+ * #758 KK10: parmak hareketi kaydırma mı — merkez, başlangıç görünümünde `KAYDIRMA_ESIGI_PX`'ten çok kaydı ve zoom
+ * (neredeyse) aynı kaldı. İki parmakla yakınlaştırma (odak noktası merkezi biraz kaydırsa da) kaydırma sayılmaz.
+ */
+export function kaydirmaMi(bas: HaritaBolgesi, son: HaritaBolgesi, olcu: { genislik: number; yukseklik: number }): boolean {
+  if (Math.abs(son.zoom - bas.zoom) >= KAYDIRMA_ZOOM_ESIGI) return false;
+  if (!(bas.latDelta > 0) || !(bas.lngDelta > 0)) return false;
+  const dx = ((son.merkez.lng - bas.merkez.lng) / bas.lngDelta) * olcu.genislik;
+  const dy = ((son.merkez.lat - bas.merkez.lat) / bas.latDelta) * olcu.yukseklik;
+  return Math.hypot(dx, dy) >= KAYDIRMA_ESIGI_PX;
+}
+
 const ETIKET_YUKSEKLIK = 16;
 /** İkinci satır (★ puan · yorum) ile etiket yüksekliği. */
 const DETAY_YUKSEKLIK = 30;
@@ -325,10 +340,15 @@ export function pinCapasi(p: HaritaPini, detay = false): { x: number; y: number 
 export const V18_HAP_PAY = 4;
 export const V18_HAP_YUKSEKLIK = 30;
 /**
- * #758 KK9 (kanvas `YerEkle_v18_Acilis` · `_Secili`): hapın sağ üst köşesindeki 20 pt avatar hapın sağ kenarından bu kadar
- * taşar (avatarın solu kenarın 4 pt içinde). Avatarlı hapta yatay pay iki yanda da bu kadar büyür, çapa ortada kalır.
+ * #758 KK9 (kanvas `YerEkle_v18_Acilis` · `_Secili`): hapın sağ üst köşesindeki avatar dıştan 24 pt (2 pt beyaz kenar
+ * dahil), hapın üstünden 2 pt taşar.
  */
-export const V18_AVATAR_TASMA = 16;
+export const V18_AVATAR_CAP = 24;
+/**
+ * KK9: avatar hapın sağ kenarından bu kadar taşar (avatarın solu kenarın 4 pt içinde). Avatarlı hapta yatay pay iki yanda da
+ * bu kadar büyür, çapa ortada kalır.
+ */
+export const V18_AVATAR_TASMA = V18_AVATAR_CAP - 4;
 /** #758 KK8 (kanvas `YerEkle_v18_Acilis`): gün durağı dairesi 22 pt. */
 export const GUN_PIN_CAP = 22;
 /**

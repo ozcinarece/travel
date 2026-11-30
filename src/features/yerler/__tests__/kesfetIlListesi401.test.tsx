@@ -473,6 +473,24 @@ describe('#758 Parça 2 Yer ekle v18: gün pinleri, arkadaş, yüzen kart, Yakı
     expect(screen.getByText('cikar')).toBeTruthy();
   });
 
+  it('KK7: günü olan yer seçilince lacivert seçili hap çizilir (gün dairesi arkada kalır)', async () => {
+    mockTablolar.il_oneriler = IL_LISTESI;
+    ciz();
+    await olc('pin-o:ChIJ-il-1');
+    await screen.findByText('gun::1:');
+    const id = `m:${ONERI.place_id}`;
+    expect(screen.queryByTestId(`pin-${id}`)).toBeNull();
+    fireEvent.press(screen.getByTestId('pin-g:d1'));
+    await waitFor(() => expect(screen.getByTestId('secili').props.children).toBe(id));
+    // Seçili kimliğin pini artık listede: Harita onu seçili hap olarak çizer.
+    expect(screen.getByTestId(`pin-${id}`)).toBeTruthy();
+    expect(within(screen.getByTestId(`pin-${id}`)).getByText(/^(hap:tik|listede):/)).toBeTruthy();
+    expect(screen.getByTestId('pin-g:d1')).toBeTruthy();
+    // Seçim kalkınca yine yalnız gün dairesi.
+    fireEvent.press(screen.getByTestId('panel-kapat'));
+    await waitFor(() => expect(screen.queryByTestId(`pin-${id}`)).toBeNull());
+  });
+
   it('KK9: başka üyenin eklediği yerde pinde avatar, satırda ve kartta "{ad} ekledi"; kendi eklediğinde yok', async () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     (mockTablolar.members as unknown[]).push({ trip_id: 't1', user_id: 'u2', guest: false, display_name: 'Ayşe Yılmaz', role: 'member', joined_at: '2026-10-02T00:00:00Z' });
@@ -523,14 +541,14 @@ describe('#758 Parça 2 Yer ekle v18: gün pinleri, arkadaş, yüzen kart, Yakı
     await waitFor(() => expect(screen.queryByTestId('yuzen-kart')).toBeNull());
   });
 
-  it('KK10: karttaki Ekle yeri listeye ekler (kaynak pin)', async () => {
+  it('KK10: karttaki Ekle il yerini listeye ekler (kaynak rehber, satırdaki gibi)', async () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
     fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
     const kart = await screen.findByTestId('yuzen-kart');
     fireEvent.press(within(kart).getByLabelText(t('ilOneri.ekle', { ad: 'Çibörekçi' })));
-    await waitFor(() => expect(mockOlaylar).toEqual([expect.objectContaining({ meta: expect.objectContaining({ place_id: 'ChIJ-il-3', kaynak: 'pin' }) })]));
+    await waitFor(() => expect(mockOlaylar).toEqual([expect.objectContaining({ meta: expect.objectContaining({ place_id: 'ChIJ-il-3', kaynak: 'rehber' }) })]));
   });
 
   it('KK11: Yakınında çipi o yerin çevresinde tek arama ister (merkez = yer, çip kategorisi); sonuçlar haritada pin', async () => {
