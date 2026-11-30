@@ -2,7 +2,7 @@
 // ortada "{seyahat}'ne gönder"; altta "Not ekle…" ve Mandalina "Gönder". Vazgeç (ya da geri tuşu) hiçbir şey yüklemez; yükleme
 // yalnız Gönder'e basılınca, çağıran tarafta başlar.
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Foto } from '@/components/ui/Foto';
@@ -17,24 +17,33 @@ type Props = {
   seyahatAdi: string;
   /** Önizleme açılırken nota yazılacak metin (ana giriş kutusunda yazılmış olan). */
   ilkNot: string;
+  /** Yükleme sürerken Gönder ve Vazgeç pasif. */
+  gonderiliyor: boolean;
+  cevrimdisi: boolean;
+  /** Önizleme açıkken çıkan hata (yükleme düştü) burada gösterilir; ekranın bildirimi Modal'ın arkasında kalır. */
+  bildirim: string | null;
   onVazgec: () => void;
   onGonder: (not: string) => void;
 };
 
 const YARI_SEFFAF = 'rgba(255,255,255,0.14)';
 
-export function FotoOnizleme({ foto, seyahatAdi, ilkNot, onVazgec, onGonder }: Props) {
+export function FotoOnizleme({ foto, seyahatAdi, ilkNot, gonderiliyor, cevrimdisi, bildirim, onVazgec, onGonder }: Props) {
   const kenar = useSafeAreaInsets();
   // Çağıran her seçimde yeniden kurar: not, ana kutuda yazılmış olanla başlar.
   const [not, setNot] = useState(ilkNot);
   const hedef = yonelmeEkli(seyahatAdi);
+  const pasif = gonderiliyor || cevrimdisi;
+  const gonderBas = () => {
+    if (!pasif) onGonder(not.trim());
+  };
   const baslik = hedef ? t('sohbet.foto.onizlemeBaslik', { hedef }) : t('sohbet.foto.onizlemeBaslikEksiz');
 
   return (
     <Modal visible animationType="fade" onRequestClose={onVazgec} statusBarTranslucent>
       <KeyboardAvoidingView style={s.ekran} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={[s.ust, { paddingTop: kenar.top + 8 }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('sohbet.foto.vazgec')} onPress={onVazgec} style={({ pressed }) => [s.vazgec, pressed && { opacity: 0.8 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('sohbet.foto.vazgec')} accessibilityState={{ disabled: gonderiliyor }} disabled={gonderiliyor} onPress={onVazgec} style={({ pressed }) => [s.vazgec, pressed && { opacity: 0.8 }]}>
             <Ikon ad="kapat" boyut={18} renk={renk.zemin} kalinlik={2.3} />
           </Pressable>
           <Text style={s.baslik} numberOfLines={1} accessibilityRole="header">
@@ -47,6 +56,12 @@ export function FotoOnizleme({ foto, seyahatAdi, ilkNot, onVazgec, onGonder }: P
           <Foto source={{ uri: foto.uri }} style={StyleSheet.absoluteFill} contentFit="contain" accessibilityLabel={t('sohbet.foto.secilen')} />
         </View>
 
+        {bildirim ? (
+          <View style={s.bildirim} pointerEvents="none" accessibilityLiveRegion="polite">
+            <Text style={s.bildirimMetin}>{bildirim}</Text>
+          </View>
+        ) : null}
+
         <View style={[s.alt, { paddingBottom: Math.max(kenar.bottom, 12) }]}>
           <TextInput
             value={not}
@@ -57,10 +72,19 @@ export function FotoOnizleme({ foto, seyahatAdi, ilkNot, onVazgec, onGonder }: P
             accessibilityLabel={t('sohbet.foto.not')}
             style={s.not}
             returnKeyType="send"
-            onSubmitEditing={() => onGonder(not.trim())}
+            onSubmitEditing={gonderBas}
           />
-          <Pressable testID="foto-gonder" accessibilityRole="button" accessibilityLabel={t('sohbet.foto.gonder')} onPress={() => onGonder(not.trim())} style={({ pressed }) => [s.gonder, pressed && { opacity: 0.85 }]}>
-            <Ikon ad="gonder" boyut={16} renk={renk.metin} kalinlik={2.3} />
+          <Pressable
+            testID="foto-gonder"
+            accessibilityRole="button"
+            accessibilityLabel={t('sohbet.foto.gonder')}
+            accessibilityState={{ disabled: pasif, busy: gonderiliyor }}
+            accessibilityHint={cevrimdisi ? t('geziSayfasi.cevrimdisi.baglantiYok') : undefined}
+            disabled={pasif}
+            onPress={gonderBas}
+            style={({ pressed }) => [s.gonder, cevrimdisi && { opacity: 0.4 }, pressed && { opacity: 0.85 }]}
+          >
+            {gonderiliyor ? <ActivityIndicator size="small" color={renk.metin} /> : <Ikon ad="gonder" boyut={16} renk={renk.metin} kalinlik={2.3} />}
             <Text style={s.gonderMetin}>{t('sohbet.foto.gonder')}</Text>
           </Pressable>
         </View>
@@ -79,5 +103,8 @@ const s = StyleSheet.create({
   alt: { paddingTop: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
   not: { flex: 1, height: 46, paddingHorizontal: 14, borderRadius: 14, backgroundColor: YARI_SEFFAF, color: renk.zemin, fontFamily: yazi.normal, fontSize: 15 },
   gonder: { height: 46, paddingHorizontal: 16, borderRadius: 12, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // Sohbet ekranındaki kısa bildirimle aynı görünüm (Modal'ın içinde).
+  bildirim: { marginHorizontal: 20, marginBottom: 4, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 14, backgroundColor: renk.zemin },
+  bildirimMetin: { fontFamily: yazi.yari, fontSize: 14, color: renk.metin, textAlign: 'center' },
   gonderMetin: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },
 });

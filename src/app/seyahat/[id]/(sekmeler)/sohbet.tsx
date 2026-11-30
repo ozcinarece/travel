@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Foto } from '@/components/ui/Foto';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GrupPenceresi } from '@/components/davet/GrupPenceresi';
@@ -83,6 +83,8 @@ import { konumu } from '@/lib/konum';
 
 /** #227 KK3: "Fotoğraf gönderildi · Geri al" bu kadar görünür. */
 export const FOTO_GERI_AL_MS = 5000;
+/** Ekran okuyucu açıkken Geri al'a ulaşmak için daha uzun (WCAG 2.2.1). */
+export const FOTO_GERI_AL_OKUYUCU_MS = 15000;
 /** #227 KK4: "basılı tut" ipucu Tamam'a basılınca bir daha gösterilmez (cihazda). */
 export const UZUN_BAS_IPUCU_ANAHTARI = 'sohbet.uzunBasIpucu';
 
@@ -146,16 +148,22 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   const [secilenFoto, setSecilenFoto] = useState<SecilenFoto | null>(null);
   const [geriAlinacak, setGeriAlinacak] = useState<{ id: string; fotoYolu: string } | null>(null);
   const geriAlZamani = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
+  const canli = useRef(true);
+  useEffect(() => {
+    canli.current = true;
+    return () => {
+      canli.current = false;
       if (geriAlZamani.current) clearTimeout(geriAlZamani.current);
-    },
-    [],
-  );
-  const geriAlGoster = (id: string, fotoYolu: string) => {
+    };
+  }, []);
+  const geriAlGoster = async (id: string, fotoYolu: string) => {
+    const okuyucu = await AccessibilityInfo.isScreenReaderEnabled().catch(() => false);
+    if (!canli.current) return;
     if (geriAlZamani.current) clearTimeout(geriAlZamani.current);
     setGeriAlinacak({ id, fotoYolu });
-    geriAlZamani.current = setTimeout(() => setGeriAlinacak(null), FOTO_GERI_AL_MS);
+    // iOS'ta canlı bölge yok: bildirim ayrıca okunur.
+    AccessibilityInfo.announceForAccessibility(`${t('sohbet.foto.gonderildi')} · ${t('sohbet.foto.geriAl')}`);
+    geriAlZamani.current = setTimeout(() => setGeriAlinacak(null), okuyucu ? FOTO_GERI_AL_OKUYUCU_MS : FOTO_GERI_AL_MS);
   };
   const [altYukseklik, setAltYukseklik] = useState(0);
   // null: cihazdan henüz okunmadı (ipucu gösterilmez).
@@ -407,36 +415,41 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
       bildir(t('sohbet.fotoYuklenemedi'));
     }
   };
-  // KK1: yükleme ancak Gönder'e basılınca başlar. Not ana kutudan geldiyse kutu boşalır; gönderim düşerse geri gelir.
+  // KK1: yükleme ancak Gönder'e basılınca başlar; önizleme yükleme bitene kadar açık kalır (düşerse fotoğraf ve not kaybolmaz).
+  // Not ana kutudan geldiyse kutu boşalır; mesaj yazılamazsa geri gelir. Çift dokunuş ikinci yüklemeyi başlatmaz.
+  const fotoGonderiliyor = useRef(false);
   const fotoGonder = async (foto: SecilenFoto, not: string) => {
-    setSecilenFoto(null);
-    setMetin('');
+    if (fotoGonderiliyor.current || cevrimdisi) return;
+    fotoGonderiliyor.current = true;
     setFotoYukleniyor(true);
-    let yol: string | null = null;
     try {
-      yol = await sohbetFotoYukle(seyahat.id, foto);
-    } catch {
-      setMetin((m) => m || not);
-      bildir(t('sohbet.fotoYuklenemedi'));
-      setFotoYukleniyor(false);
-      return;
-    }
-    const yuklenen = yol;
-    gonder.mutate(
-      { tur: 'foto', foto_yolu: yuklenen, metin: not.slice(0, 2000) },
-      {
-        // KK3: gerçek mesaj kimliğiyle 5 sn "Geri al".
-        onSuccess: (mesajId) => {
-          if (mesajId) geriAlGoster(mesajId, yuklenen);
-        },
-        onError: () => {
-          void sohbetFotoSil(yuklenen);
+      let yol: string;
+      try {
+        yol = await sohbetFotoYukle(seyahat.id, foto);
+      } catch {
+        if (canli.current) bildir(t('sohbet.fotoYuklenemedi'));
+        return;
+      }
+      if (canli.current) {
+        setSecilenFoto(null);
+        setMetin('');
+      }
+      try {
+        // mutateAsync: ekrandan çıkılsa da sonuç gelir; yazılamayan mesajın dosyası kovada kalmaz.
+        const mesajId = await gonder.mutateAsync({ tur: 'foto', foto_yolu: yol, metin: not.slice(0, 2000) });
+        // KK3: gerçek mesaj kimliğiyle "Geri al".
+        if (mesajId) void geriAlGoster(mesajId, yol);
+      } catch {
+        void sohbetFotoSil(yol);
+        if (canli.current) {
           setMetin((m) => m || not);
           bildir(t('sohbet.gonderilemedi'));
-        },
-        onSettled: () => setFotoYukleniyor(false),
-      },
-    );
+        }
+      }
+    } finally {
+      fotoGonderiliyor.current = false;
+      if (canli.current) setFotoYukleniyor(false);
+    }
   };
   // KK3: Geri al, uzun basma menüsündeki silmeyle aynı yol (mesaj silinir, dosya kovadan gider).
   const fotoyuGeriAl = () => {
@@ -551,11 +564,22 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
       ) : null}
 
       {secilenFoto ? (
-        <FotoOnizleme foto={secilenFoto} seyahatAdi={seyahatAdi(seyahat)} ilkNot={metin.trim()} onVazgec={() => setSecilenFoto(null)} onGonder={(not) => void fotoGonder(secilenFoto, not)} />
+        <FotoOnizleme
+          foto={secilenFoto}
+          seyahatAdi={seyahatAdi(seyahat)}
+          ilkNot={metin.trim()}
+          gonderiliyor={fotoYukleniyor}
+          cevrimdisi={cevrimdisi}
+          bildirim={bildirim}
+          onVazgec={() => {
+            if (!fotoGonderiliyor.current) setSecilenFoto(null);
+          }}
+          onGonder={(not) => void fotoGonder(secilenFoto, not)}
+        />
       ) : null}
 
-      {bildirim ? (
-        <View style={s.bildirim} pointerEvents="none">
+      {bildirim && !secilenFoto ? (
+        <View style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + 72 }]} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
         </View>
       ) : null}
@@ -639,9 +663,9 @@ function UzunBasIpucu({ onTamam }: { onTamam: () => void }) {
 const EK_PAYI = { top: 7, bottom: 7, left: 3, right: 3 };
 const YUZ_PAYI = { top: 6, bottom: 6 };
 const KONUM_PAYI = 4;
-/** #227: Geri al 36 + 4'er, Tamam 32 + 6'şar → 44 pt. */
 /** #227 KK4 ipucu zemini (kanvas 26b-B, açık Mandalina-krem). */
 const IPUCU_ZEMIN = '#fff6e6';
+/** #227: Geri al 36 + 4'er, Tamam 32 + 6'şar → 44 pt. */
 const GERI_AL_PAYI = { top: 4, bottom: 4 };
 const TAMAM_PAYI = { top: 6, bottom: 6, left: 4, right: 4 };
 
