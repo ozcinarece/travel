@@ -563,6 +563,7 @@
     "ipucu": "Sürükle = sıra. ··· = adlandır, çoğalt, gizle, sil. Bölüm adı serbest; türlü bölümde uygulamadaki sekme adı sabit.",
     "sekmeAdi": "Uygulamada sekme adı: {ad}",
     "sekmeNotu": "Sekmede: {ad}",
+    "sekmedeKisalir": "Uygulamada sekmede kısalabilir",
     "rehberMekanlari": "Rehberdeki mekanlar · {n}",
     "rehberMekanlariAciklama": "Kartlardan kendiliğinden toplanır; uygulamada “Rehberdeki {n} mekan” sayfası.",
     "menu": {
