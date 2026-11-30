@@ -6964,6 +6964,8 @@ reset role;
 do $$ begin
   assert has_function_privilege('anon', 'public.hazir_onizleme(text)', 'execute'), '#808 KK4: anon çağırır';
   assert (select provolatile = 's' and prosecdef from pg_proc where oid = 'public.hazir_onizleme(text)'::regprocedure), '#808 KK4: stable (yazmaz, sayaç yok)';
+  assert not has_function_privilege('public', 'public.hazir_onizleme(text)', 'execute'), '#808 KK4: public çağıramaz';
+  assert (select proconfig from pg_proc where oid = 'public.hazir_onizleme(text)'::regprocedure) = array['search_path=""'], '#808 KK4: search_path boş';
 end $$;
 delete from public.olaylar where user_id in (:S803, :D803);
 delete from public.geziler where id in ('80300000-0000-4000-8000-000000000b01', '80300000-0000-4000-8000-000000000b02');

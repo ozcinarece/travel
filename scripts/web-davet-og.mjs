@@ -2,8 +2,8 @@
 // etiketler HTML'de olmalı. İki parça:
 //   1. Sabit etiketler (başlık, açıklama; tr.json `davet.og`) derlemede `r/[token].html`'e yazılır (#231 1. adım).
 //   2. Token'a özel görsel (`og:image` = Edge Function `davetiye-gorsel`, davetiye kartının PNG'si) ve `og:url` sayfa
-//      sunulurken eklenir: Cloudflare Pages `_worker.js` yalnız `/r/{token}` isteklerinde çalışır (`_routes.json`; paylaşım
-//      /r/g/* ve diğer her şey doğrudan statik). Worker Supabase'e ya da Google'a istek atmaz; yalnız HTML'e etiket ekler.
+//      sunulurken eklenir: Cloudflare Pages `_worker.js` yalnız `/r/{token}` isteklerinde çalışır (`_routes.json`; /r/g/* ve
+//      /r/h/* de worker'da; diğer her şey doğrudan statik). Worker Supabase'e ya da Google'a istek atmaz; yalnız HTML'e etiket ekler.
 // #432 KK4: aynı worker paylaşım linkini (/r/g/{token}) de karşılar (scripts/web-paylasim-og.mjs): sayfaya sabit etiketler
 // derlemede yazılır; yalnız önizleme botlarının isteğinde `paylasim_onizleme` RPC'si (anon, sayaçsız) okunur. Google yok.
 // #808: hazır gezi linki (/r/h/{slug}) de aynı kalıpla: sabit etiketler `r/h/[slug].html`'e, botta `hazir_onizleme`.
