@@ -93,14 +93,22 @@ export function OnayDairesi({ isaretli }: { isaretli: boolean }) {
   );
 }
 
+/** Alt alanın iç alt boşluğu: en az `alt`, alt güvenli alan varsa onun 12 pt fazlası. */
+const altIcBosluk = (alt: number, kenarAlt: number) => Math.max(alt, kenarAlt + 12);
+/** Ölçülene kadar tek düğmeli alanın yüksekliği: çizgi 1 + üst 12 + düğme 52 (+ iç alt boşluk). */
+const ALAN_VARSAYILAN = 65;
+
+/** #822 KK3: `useBantBoslugu`'nun ölçüm geri çağrıları; `AltAlan`'a verilir. */
+export type BantOlcumu = { onBant: (h: number) => void; onAlan: (h: number) => void };
+
 /**
  * Altta sabit beyaz alan: üstte 1 pt çizgi, kenar 16, üst 12, alt 34 (Listeden doldur'da 26 ve arada 10). `bant` (#806 KK1,
  * KK+T4): alanın 12 pt üstünde, kenarlarda 16; liste ne kadar uzun olursa olsun görünür (kaydırılan alanın içinde değil).
+ * `olcum` (#822 KK3): alanın ve bandın ölçülen yüksekliği kaydırma alanının alt boşluğuna gider.
  */
-export function AltAlan({ children, alt = 34, bant, onBantYuksekligi }: { children: ReactNode; alt?: number; bant?: ReactNode; onBantYuksekligi?: (h: number) => void }) {
+export function AltAlan({ children, alt = 34, bant, olcum }: { children: ReactNode; alt?: number; bant?: ReactNode; olcum?: BantOlcumu }) {
   const kenar = useSafeAreaInsets();
-  const altBosluk = Math.max(alt, kenar.bottom + 12);
-  // Ölçülene kadar tek düğmeli alanın yüksekliği (çizgi 1 + üst 12 + düğme 52 + alt).
+  const altBosluk = altIcBosluk(alt, kenar.bottom);
   const [yukseklik, setYukseklik] = useState(0);
   return (
     <>
@@ -108,12 +116,18 @@ export function AltAlan({ children, alt = 34, bant, onBantYuksekligi }: { childr
         <View
           pointerEvents="box-none"
           testID="canta-bant-yeri"
-          onLayout={onBantYuksekligi ? (e) => onBantYuksekligi(e.nativeEvent.layout.height) : undefined}
-          style={[s.bantYeri, { bottom: (yukseklik || 65 + altBosluk) + 12 }]}>
+          onLayout={olcum ? (e) => olcum.onBant(e.nativeEvent.layout.height) : undefined}
+          style={[s.bantYeri, { bottom: (yukseklik || ALAN_VARSAYILAN + altBosluk) + 12 }]}>
           {bant}
         </View>
       ) : null}
-      <View onLayout={(e) => setYukseklik(e.nativeEvent.layout.height)} style={[s.altAlan, { paddingBottom: altBosluk }]}>
+      <View
+        testID="canta-alt-alan"
+        onLayout={(e) => {
+          setYukseklik(e.nativeEvent.layout.height);
+          olcum?.onAlan(e.nativeEvent.layout.height);
+        }}
+        style={[s.altAlan, { paddingBottom: altBosluk }]}>
         {children}
       </View>
     </>
@@ -126,12 +140,19 @@ export const LISTE_ALT_BOSLUK = 130;
 const BANT_VARSAYILAN = 52;
 
 /**
- * #822 KK3: bant görünürken kaydırma alanının alt boşluğu bandın yüksekliği kadar artar; son satır bandın altında kalmaz
- * (bant üst kenarı alttan ~163, boşluk 130 + 52 = 182). `onBantYuksekligi` `AltAlan`'a verilir, `altBosluk` kaydırma alanına.
+ * #822 KK3: kaydırma alanının alt boşluğu; son satır ne alt alanın ne bandın altında kalır.
+ * - Bantsız: `taban` (bugünkü görünüm), alt alan daha yüksekse (büyük alt güvenli alan) alanın yüksekliği.
+ * - Bantlı: bandın üst kenarı alttan alan + 12 + bant; boşluk max(taban, alan + 12) + bant (varsayılanda 130 + 52 = 182).
+ * Ölçülene kadar alan `65 + iç alt boşluk`, bant 52 sayılır. `olcum` `AltAlan`'a, `altBosluk` kaydırma alanına verilir.
  */
-export function useBantBoslugu(bant: ReactNode, taban = LISTE_ALT_BOSLUK): { altBosluk: number; onBantYuksekligi: (h: number) => void } {
-  const [olculen, setOlculen] = useState(0);
-  return { altBosluk: taban + (bant ? olculen || BANT_VARSAYILAN : 0), onBantYuksekligi: setOlculen };
+export function useBantBoslugu(bant: ReactNode, { taban = LISTE_ALT_BOSLUK, alt = 34 }: { taban?: number; alt?: number } = {}): { altBosluk: number; olcum: BantOlcumu } {
+  const kenar = useSafeAreaInsets();
+  const [bantH, setBantH] = useState(0);
+  const [alanH, setAlanH] = useState(0);
+  const [olcum] = useState<BantOlcumu>(() => ({ onBant: setBantH, onAlan: setAlanH }));
+  const alan = alanH || ALAN_VARSAYILAN + altIcBosluk(alt, kenar.bottom);
+  const altBosluk = bant ? Math.max(taban, alan + 12) + (bantH || BANT_VARSAYILAN) : Math.max(taban, alan);
+  return { altBosluk, olcum };
 }
 
 /**

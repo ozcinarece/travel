@@ -267,48 +267,73 @@ describe('#800 KK6 Benim çantam', () => {
 });
 
 describe('#822 KK3 bant son satırı örtmez', () => {
-  const ciz = (bant: boolean) =>
-    render(
-      <BenimCantam
-        geziAdi="Kazdağları hafta sonu"
-        turler={[]}
-        maddeler={[madde('Powerbank', 'elektronik', false)]}
-        ozelKategoriler={[]}
-        secici={null}
-        bant={bant ? <CantaBandi metin="Kaydedilemedi" eylem={{ metin: 'Tekrar dene', onPress: () => {} }} /> : null}
-        onGeri={() => {}}
-        onMenu={() => {}}
-        onDoldur={() => {}}
-        onIsaretle={() => {}}
-        onCikar={() => {}}
-        onEsyaEkle={() => {}}
-      />,
-    );
+  const ekran = (bant: boolean) => (
+    <BenimCantam
+      geziAdi="Kazdağları hafta sonu"
+      turler={[]}
+      maddeler={[madde('Powerbank', 'elektronik', false)]}
+      ozelKategoriler={[]}
+      secici={null}
+      bant={bant ? <CantaBandi metin="Kaydedilemedi" eylem={{ metin: 'Tekrar dene', onPress: () => {} }} /> : null}
+      onGeri={() => {}}
+      onMenu={() => {}}
+      onDoldur={() => {}}
+      onIsaretle={() => {}}
+      onCikar={() => {}}
+      onEsyaEkle={() => {}}
+    />
+  );
   const altBosluk = () => screen.UNSAFE_getByType(ScrollView).props.contentContainerStyle.paddingBottom;
+  const olc = (testID: string, height: number) => fireEvent(screen.getByTestId(testID), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 343, height } } });
 
   it('bant yokken 130; bant görünürken bandın yüksekliği kadar artar (ölçülene kadar 52, ölçülünce ölçülen)', () => {
-    const { rerender } = ciz(false);
+    const { rerender } = render(ekran(false));
     expect(altBosluk()).toBe(130);
-    rerender(
-      <BenimCantam
-        geziAdi="Kazdağları hafta sonu"
-        turler={[]}
-        maddeler={[madde('Powerbank', 'elektronik', false)]}
-        ozelKategoriler={[]}
-        secici={null}
-        bant={<CantaBandi metin="Kaydedilemedi" eylem={{ metin: 'Tekrar dene', onPress: () => {} }} />}
-        onGeri={() => {}}
-        onMenu={() => {}}
-        onDoldur={() => {}}
-        onIsaretle={() => {}}
-        onCikar={() => {}}
-        onEsyaEkle={() => {}}
-      />,
-    );
-    // Bant üst kenarı alttan ~163 (alt alan 99 + 12 + bant 52): boşluk 182, son satır bandın üstünde kalır.
+    // Alt alan 99 (çizgi 1 + 12 + düğme 52 + alt 34): bantsız görünüm değişmez.
+    olc('canta-alt-alan', 99);
+    expect(altBosluk()).toBe(130);
+    rerender(ekran(true));
+    // Bant üst kenarı alttan 99 + 12 + 52 = 163: boşluk 130 + 52 = 182, son satır bandın üstünde kalır.
     expect(altBosluk()).toBe(182);
-    fireEvent(screen.getByTestId('canta-bant-yeri'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 343, height: 70 } } });
+    olc('canta-bant-yeri', 70);
     expect(altBosluk()).toBe(200);
+  });
+
+  it('alt güvenli alan büyükse (alan 140) boşluk alanın ve bandın üst kenarına göre: bantsız 140, bantlı 140 + 12 + bant', () => {
+    const { rerender } = render(ekran(false));
+    olc('canta-alt-alan', 140);
+    expect(altBosluk()).toBe(140);
+    rerender(ekran(true));
+    olc('canta-bant-yeri', 52);
+    expect(altBosluk()).toBe(140 + 12 + 52);
+  });
+});
+
+describe('#822 KK3 Listemden doldur: hata bandı son satırları örtmez', () => {
+  it('bant yokken 170; bant görünürken 170 + bant', () => {
+    const ciz = (bant: boolean) => (
+      <ListedenDoldur
+        geziAdi="Kazdağları hafta sonu"
+        esyalar={LISTE}
+        ozelKategoriler={[]}
+        maddeler={[]}
+        turler={['kamp']}
+        mesgul={false}
+        bant={bant ? <CantaBandi metin="Kaydedilemedi" eylem={{ metin: 'Tekrar dene', onPress: () => {} }} /> : null}
+        onGeri={() => {}}
+        onTurDegistir={() => {}}
+        onListemeGit={() => {}}
+        onEkle={() => {}}
+        onBosBasla={() => {}}
+      />
+    );
+    const dikey = () => screen.UNSAFE_getAllByType(ScrollView).find((x) => !x.props.horizontal)!.props.contentContainerStyle.paddingBottom;
+    const { rerender } = render(ciz(false));
+    expect(dikey()).toBe(170);
+    rerender(ciz(true));
+    expect(dikey()).toBe(170 + 52);
+    fireEvent(screen.getByTestId('canta-bant-yeri'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 343, height: 60 } } });
+    expect(dikey()).toBe(230);
   });
 });
 

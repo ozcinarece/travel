@@ -36,7 +36,7 @@ export function OrtakListe({ ortak, kisiler, benId, ust, bant, onUstlen, onIsare
   const { ustlenilmedi, ustlenilen } = ortakBolumleri(ortak);
   const kisi = (id: string | null) => kisiler.find((k) => k.id === id);
   // #822 KK3: bant görünürken son satır bandın altında kalmasın.
-  const { altBosluk, onBantYuksekligi } = useBantBoslugu(bant);
+  const { altBosluk, olcum } = useBantBoslugu(bant);
   return (
     <View style={s.ekran}>
       {ust}
@@ -129,7 +129,7 @@ export function OrtakListe({ ortak, kisiler, benId, ust, bant, onUstlen, onIsare
         ) : null}
       </ScrollView>
 
-      <AltAlan bant={bant} onBantYuksekligi={onBantYuksekligi}>
+      <AltAlan bant={bant} olcum={olcum}>
         <TuruncuDugme metin={t('canta.ortak.ekle')} arti onPress={onEkle} />
       </AltAlan>
     </View>

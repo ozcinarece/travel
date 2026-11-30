@@ -14,7 +14,7 @@ import { ETIKETLER, etiketAdi, hapSirasi, kategoriGruplari, uyanEsyalar, type Ca
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
-import { AltAlan, cantaStil, GeriDugmesi, GrupBasligi, Hap, OnayDairesi, TuruncuDugme } from './CantaParcalari';
+import { AltAlan, cantaStil, GeriDugmesi, GrupBasligi, Hap, OnayDairesi, TuruncuDugme, useBantBoslugu } from './CantaParcalari';
 
 const BOS: CantaMaddesi[] = [];
 
@@ -70,6 +70,8 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
   const bos = esyalar !== null && uyanlar.length === 0;
   // #822 KK2: "Listendeki her şey çantanda." yalnız listedeki her eşya (türüne bakmadan) çantadayken; listede eşya var ama seçilen
   // türlere uyan yoksa "Bu türlere uyan eşya yok." — tür hapları üstte görünür kalır, oradan değiştirilir.
+  // #822 KK3: hata bandı görünürken son satırlar bandın altında kalmasın (bugünkü taban 170; dolu halde alt alanın alt boşluğu 26).
+  const { altBosluk, olcum } = useBantBoslugu(bant, { taban: 170, alt: bos ? 34 : 26 });
   const hepsiCantada = useMemo(() => bos && uyanEsyalar(esyalar ?? [], ETIKETLER, maddeler, ortak, benId).length === 0, [bos, esyalar, maddeler, ortak, benId]);
   const isaretDegistir = (id: string) =>
     setDegisen((x) => {
@@ -81,7 +83,7 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
 
   return (
     <View style={cantaStil.ekran}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 170 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: altBosluk }} showsVerticalScrollIndicator={false}>
         <View style={[s.ust, { paddingTop: kenar.top + 8 }]}>
           <GeriDugmesi onPress={onGeri} />
           <Text style={s.gezi} numberOfLines={1}>
@@ -149,11 +151,11 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
       </ScrollView>
 
       {bos ? (
-        <AltAlan bant={bant}>
+        <AltAlan bant={bant} olcum={olcum}>
           <TuruncuDugme metin={t('canta.doldur.cantayaGec')} onPress={() => onBosBasla(turSirali)} />
         </AltAlan>
       ) : (
-        <AltAlan alt={26} bant={bant}>
+        <AltAlan alt={26} bant={bant} olcum={olcum}>
           <View style={s.altIc}>
             <View style={s.dugme}>
               <TuruncuDugme metin={t('canta.doldur.ekle', { n: secili.length })} onPress={() => onEkle(secili, turSirali)} pasif={secili.length === 0} mesgul={mesgul} />

@@ -82,7 +82,7 @@ export function EsyaListem() {
   ) : null;
   // #822 KK3: bant görünürken son satır bandın altında kalmasın.
   const gorunenBant = sayfa ? null : bant;
-  const { altBosluk, onBantYuksekligi } = useBantBoslugu(gorunenBant);
+  const { altBosluk, olcum } = useBantBoslugu(gorunenBant);
 
   return (
     <View style={cantaStil.ekran}>
@@ -148,7 +148,7 @@ export function EsyaListem() {
         </>
       )}
 
-      <AltAlan bant={gorunenBant} onBantYuksekligi={onBantYuksekligi}>
+      <AltAlan bant={gorunenBant} olcum={olcum}>
         <TuruncuDugme metin={t('canta.esyaEkle')} arti onPress={() => ac(null)} pasif={!esyalar.data || !ozel.data} />
       </AltAlan>
 

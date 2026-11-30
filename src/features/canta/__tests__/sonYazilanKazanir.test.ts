@@ -52,4 +52,21 @@ describe('#822 KK4 sonYazilanKazanir', () => {
     await bekle();
     expect(sonHata).toHaveBeenCalledTimes(1);
   });
+
+  it('onError fırlatsa da sıra kilitli kalmaz: bitti çağrılır, sonraki yazım hemen gider', async () => {
+    const { cagrilar, gonder, bekle } = sahteSunucu();
+    const bitti = jest.fn();
+    const konsol = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const sira = sonYazilanKazanir(gonder, bitti);
+    sira.yaz(['kamp'], () => {
+      throw new Error('onError patladı');
+    });
+    cagrilar[0].red(new Error('ağ'));
+    await bekle();
+    expect(bitti).toHaveBeenCalledTimes(1);
+    expect(konsol).toHaveBeenCalledWith('sonYazilanKazanir', expect.any(Error));
+    sira.yaz(['deniz']);
+    expect(cagrilar.map((c) => c.deger)).toEqual([['kamp'], ['deniz']]);
+    konsol.mockRestore();
+  });
 });

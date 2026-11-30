@@ -41,7 +41,7 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
   const bos = ilk.toplam === 0;
   const gruplar = kategoriGruplari(maddeler, ozelKategoriler);
   // #822 KK3: bant görünürken son satır bandın altında kalmasın.
-  const { altBosluk, onBantYuksekligi } = useBantBoslugu(bant);
+  const { altBosluk, olcum } = useBantBoslugu(bant);
   const satir = (m: CantaMaddesi) => (
     <Pressable
       accessibilityRole="checkbox"
@@ -103,7 +103,7 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
         ))}
       </ScrollView>
 
-      <AltAlan bant={bant} onBantYuksekligi={onBantYuksekligi}>
+      <AltAlan bant={bant} olcum={olcum}>
         <TuruncuDugme metin={t('canta.esyaEkle')} arti onPress={onEsyaEkle} />
       </AltAlan>
     </View>
