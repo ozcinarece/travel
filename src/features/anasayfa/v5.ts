@@ -1,11 +1,11 @@
 // #361 (UX önerileri kanvası, "#358 Ana sayfa v5 · harman": Ana_v5_Yok, Ana_v5_Var, Ana_v5_Bitti): ana sayfanın saf kuralları.
-// Hepsi bizim içerik tablolarımızdan; Google isteği yok (ana aramada Autocomplete çağrılmaz, KK5).
+// Hepsi bizim içerik tablolarımızdan; Google isteği yok. Ana arama (KK5) #753 ile kalktı.
 import { AKIS_AMACLARI, type Amac } from '@/features/icerik/amaclar';
 import type { KesfetDurumu } from '@/features/anasayfa/serit';
 import type { Siniflar } from '@/features/seyahatler/siniflandir';
 import { t } from '@/i18n';
 import type { AmacTonu } from '@/theme';
-import type { Gezi, Sehir } from '@/lib/tipler';
+import type { Gezi } from '@/lib/tipler';
 
 /** KK6: en çok bu kadar amaç sekmesi ("Hepsi" hariç). */
 export const EN_COK_SEKME = 4;
@@ -40,35 +40,6 @@ export function ustSatir(s: Siniflar, yeniBitenKartiVar: boolean): KesfetDurumu 
   if (s.yeniBiten[0] && yeniBitenKartiVar) return { tur: 'geziBitti', seyahat: s.yeniBiten[0] };
   if (s.planlanan[0]) return { tur: 'serit', seyahat: s.planlanan[0], sinif: 'planlanan' };
   return null;
-}
-
-const kucuk = (m: string) => m.toLocaleLowerCase('tr');
-
-export type AramaSonucu<G> = {
-  /** Önce eşleşen hazır geziler. */
-  geziler: G[];
-  /** Rehberli şehre denk geldiyse o şehir ("{Şehir} için seyahat kur ›"); yoksa null. */
-  sehir: Pick<Sehir, 'id' | 'ad'> | null;
-  /** Şehre denk gelmediyse yazılan metin ("“{metin}” için seyahat kur ›"). */
-  metin: string | null;
-};
-
-/**
- * KK5: ana arama yerel süzgeçle (`/ara` ile aynı: Türkçe küçük harf, içerir). 2 harften azsa null. Şehir eşleşmesi: adı
- * yazılanla başlayan rehberli şehir (yoksa adı içeren); yalnız gezisi olan şehir rehberli sayılır.
- */
-export function anaArama<G extends Pick<Gezi, 'baslik' | 'ozet' | 'sehirler'>>(sorgu: string, geziler: readonly G[], sehirler: readonly Pick<Sehir, 'id' | 'ad' | 'gezi_sayisi'>[]): AramaSonucu<G> | null {
-  const ham = sorgu.trim();
-  const q = kucuk(ham);
-  if (q.length < 2) return null;
-  const es = (m: string | null | undefined) => !!m && kucuk(m).includes(q);
-  const rehberli = sehirler.filter((s) => (s.gezi_sayisi ?? 0) > 0);
-  const sehir = rehberli.find((s) => kucuk(s.ad).startsWith(q)) ?? rehberli.find((s) => es(s.ad)) ?? null;
-  return {
-    geziler: geziler.filter((g) => es(g.baslik) || es(g.ozet) || es(g.sehirler?.ad)),
-    sehir: sehir ? { id: sehir.id, ad: sehir.ad } : null,
-    metin: sehir ? null : ham,
-  };
 }
 
 /**

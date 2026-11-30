@@ -1098,6 +1098,8 @@ insert into public.olaylar (tur, meta) values ('sihirbaz_bitti', null), ('plan_k
 -- #361 KK8 ana sayfa v5 olayları; bilinmeyen tür yine reddedilir.
 insert into public.olaylar (tur, hedef_id, meta) values ('ana_kart_acildi', null, '{"amac": "hepsi"}'), ('ana_ara', null, '{"sonuc": "gezi"}'), ('planlamaya_devam', null, null);
 select pg_temp.hata_bekle($$insert into public.olaylar (tur) values ('ana_bilinmeyen')$$, '23514');
+-- #753 KK3: ana sayfa kutusu Kur'u açtı.
+insert into public.olaylar (tur) values ('ana_kur_ac');
 -- #396 KK7 Plan hazır davet olayı (kendi adına, seyahat kimliğiyle).
 insert into public.olaylar (tur, hedef_id) values ('plan_hazir_davet', '88888888-8888-4888-8888-000000000001');
 -- #405 KK6 alt menü sekme olayı (meta: sekme).

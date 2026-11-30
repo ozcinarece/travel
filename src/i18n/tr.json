@@ -964,10 +964,7 @@
       "kartAlt": "{gun} gün · {durak} durak · Tripmate rehberi",
       "kalan": "{n} gün kaldı",
       "kalanBugun": "Bugün",
-      "metinleKur": "“{metin}” için seyahat kur",
       "kaydet": "Kaydet",
-      "sehirleKurOnce": "",
-      "sehirleKurSon": " için seyahat kur",
       "sekme": {
         "kultur_tarih": "Kültür",
         "lezzet": "Lezzet",
@@ -976,13 +973,10 @@
         "gece": "Gece",
         "cocuklu": "Çocuklu"
       },
-      "hazirGeziler": "Hazır geziler · {n}",
-      "temizle": "Aramayı temizle",
       "bosBaslik": "Henüz hazır gezi yok",
       "bosMetin": "Kendi seyahatini kurabilirsin.",
       "yukleniyor": "Geziler yükleniyor",
-      "artiSeyahat": "+ Seyahat",
-      "hazirGezilerEtiket": "Hazır geziler, {n}"
+      "artiSeyahat": "+ Seyahat"
     },
     "v6": {
       "tumuEtiket": "{baslik}, tümünü gör",
@@ -1020,9 +1014,7 @@
       "yokAlt": "Arkadaşlarını çağır, planı birlikte çıkar",
       "yeniGezi": "Yeni gezi oluştur",
       "ara": "Nereye gitmek istersin?",
-      "sehirleKurOnce": "",
-      "sehirleKurSon": " için gezi kur",
-      "metinleKur": "“{metin}” için gezi kur",
+      "araIpucu": "Yeni gezi oluşturmayı açar",
       "arkadasRotalari": "Arkadaşlarının rotaları",
       "arkadasAlt": "{ad} · {n} gün",
       "arkadasEtiket": "{sehir}, {ad} · {n} gün",

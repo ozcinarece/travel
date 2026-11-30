@@ -1,4 +1,4 @@
-// #361 ana sayfa v5: sekme amaçları (KK6), kart alt satırı (KK7), üst satır (KK3 · KK4), ana arama (KK5).
+// #361 ana sayfa v5: sekme amaçları (KK6), kart alt satırı (KK7), üst satır (KK3 · KK4). Ana arama (KK5) #753 ile kalktı.
 import { describe, expect, it } from '@jest/globals';
 
 import type { Siniflar } from '@/features/seyahatler/siniflandir';
@@ -7,7 +7,7 @@ import type { SeyahatOzet } from '@/lib/tipler';
 import { AKIS_AMACLARI } from '@/features/icerik/amaclar';
 import { amacTonlari } from '@/theme';
 
-import { anaArama, kapakTonu, kartAltSatiri, sekmeAmaclari, ustSatir } from '../v5';
+import { kapakTonu, kartAltSatiri, sekmeAmaclari, ustSatir } from '../v5';
 
 const g = (amaclar: string[]) => ({ amaclar });
 
@@ -49,36 +49,6 @@ describe('#361 KK3 · KK4 ustSatir', () => {
     expect(ustSatir({ ...bos, yeniBiten: [sy('b')], planlanan: [sy('p')] }, true)).toMatchObject({ tur: 'geziBitti', seyahat: { id: 'b' } });
     expect(ustSatir({ ...bos, yeniBiten: [sy('b')], planlanan: [sy('p')] }, false)).toMatchObject({ tur: 'serit', seyahat: { id: 'p' } });
     expect(ustSatir(bos, true)).toBeNull();
-  });
-});
-
-describe('#361 KK5 anaArama', () => {
-  const geziler = [
-    { baslik: "Eskişehir'de üç gün", ozet: 'Odunpazarı, Porsuk ve müzeler', sehirler: { ad: 'Eskişehir' } },
-    { baslik: "İzmir'de lezzet günü", ozet: 'Kemeraltı, boyoz ve Kordon', sehirler: { ad: 'İzmir' } },
-  ] as never[];
-  const sehirler = [
-    { id: 's1', ad: 'Eskişehir', gezi_sayisi: 3 },
-    { id: 's2', ad: 'İzmir', gezi_sayisi: 1 },
-    { id: 's3', ad: 'Ankara', gezi_sayisi: 0 },
-  ];
-  it("2 harften az: sonuç yok", () => {
-    expect(anaArama('e', geziler, sehirler)).toBeNull();
-  });
-  it('önce eşleşen geziler; rehberli şehre denk gelirse o şehir (Türkçe küçük harf)', () => {
-    const r = anaArama('izm', geziler, sehirler)!;
-    expect(r.geziler).toHaveLength(1);
-    expect(r.sehir).toEqual({ id: 's2', ad: 'İzmir' });
-    expect(r.metin).toBeNull();
-  });
-  it('rehberli olmayan şehir ya da başka metin: metinle kur', () => {
-    const r = anaArama(' Ankara ', geziler, sehirler)!;
-    expect(r.sehir).toBeNull();
-    expect(r.metin).toBe('Ankara');
-    expect(r.geziler).toHaveLength(0);
-  });
-  it('özetten de eşleşir', () => {
-    expect(anaArama('boyoz', geziler, sehirler)!.geziler).toHaveLength(1);
   });
 });
 

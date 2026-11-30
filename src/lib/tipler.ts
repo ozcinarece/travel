@@ -206,8 +206,9 @@ export type Kaydedilen = { tur: KaydedilenTuru; hedef_id: string; created_at: st
 export type OlayTuru = 'gezi_goruntulendi' | 'gezi_alindi' | 'yer_eklendi' | 'davet_paylasildi' | 'davet_acildi' | 'davet_katildi' | 'sihirbaz_bitti' | 'plan_kuruldu'
   // #361 KK8: ana sayfa v5.
   | 'ana_kart_acildi'
-  | 'ana_ara'
   | 'planlamaya_devam'
+  // #753 KK3: ana sayfadaki "Nereye gitmek istersin?" kutusu Kur'u açtı (`ana_ara`'nın yerine; eski satırlar DB'de kalır).
+  | 'ana_kur_ac'
   // #396 KK7: Plan hazır'da "Arkadaşlarını çağır".
   | 'plan_hazir_davet'
   // #405 KK6: alt menüde sekme açıldı (meta: sekme).

@@ -4,7 +4,7 @@
 // yenileme, silindi bildirimi) burada da sınanır.
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, TextInput } from 'react-native';
 
 import { acilisKarariniKapat } from '@/lib/acilis';
 import type { SeyahatOzet } from '@/lib/tipler';
@@ -209,25 +209,18 @@ describe('#569 KK2 · KK3 gezi öncesi kart', () => {
   });
 });
 
-describe('#569 KK6 "+ Yeni gezi oluştur" bağlantısı', () => {
-  it('gezi öncesinde kartın altında, sihirbazı açar', async () => {
+describe('#753 KK1 "+ Yeni gezi oluştur" satırı kalktı', () => {
+  it('gezi öncesinde de gezi sırasında da yok', async () => {
     mockSeyahatler = [sy('Bir', gun(3), gun(4))];
     const e = render(<AnaSayfa />);
-    fireEvent.press(await waitFor(() => e.getByTestId('ana-yeni-gezi')));
-    // #574 KK1: her girişte yeni `n` → "Nasıl bir gezi?" temiz açılır.
-    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String) } });
-    const ilk = (router.push as jest.Mock).mock.calls.at(-1)![0] as { params: { n: string } };
-    fireEvent.press(e.getByTestId('ana-yeni-gezi'));
-    const ikinci = (router.push as jest.Mock).mock.calls.at(-1)![0] as { params: { n: string } };
-    expect(ikinci.params.n).not.toBe(ilk.params.n);
-    expect(within(e.getByTestId('ana-yeni-gezi')).getByText('Yeni gezi oluştur')).toBeTruthy();
-  });
-
-  it('gezi sırasında yok', async () => {
-    mockSeyahatler = [sy('Bursa', gun(-1), gun(1)), sy('Bir', gun(3), gun(4))];
-    const e = render(<AnaSayfa />);
-    await waitFor(() => expect(e.getByTestId('seyahat-karti-Bursa')).toBeTruthy());
+    await waitFor(() => expect(e.getByTestId('seyahat-karti-Bir')).toBeTruthy());
     expect(e.queryByTestId('ana-yeni-gezi')).toBeNull();
+    expect(e.queryByText('Yeni gezi oluştur')).toBeNull();
+    e.unmount();
+    mockSeyahatler = [sy('Bursa', gun(-1), gun(1)), sy('Bir', gun(3), gun(4))];
+    const e2 = render(<AnaSayfa />);
+    await waitFor(() => expect(e2.getByTestId('seyahat-karti-Bursa')).toBeTruthy());
+    expect(e2.queryByTestId('ana-yeni-gezi')).toBeNull();
   });
 });
 
@@ -339,46 +332,36 @@ describe('#569 KK5 gezisi olmayan', () => {
   });
 });
 
-describe('#569 KK7 arama', () => {
+describe('#753 KK2 · KK3 "Nereye gitmek istersin?" Kur\'u açar', () => {
   beforeEach(() => {
     mockAkis.data = [gezi('g1', ['lezzet']), gezi('g2', ['doga'], 'İzmir')];
   });
 
-  it('"Nereye gitmek istersin?" (52 pt, #F6F7FA); şehirden "… için gezi kur" sihirbazı o şehirle açar', async () => {
+  it('görünüş aynı (52 pt, köşe 26, #F6F7FA, ikincil yazı) ama yazı alanı değil düğme; dokununca Kur v11 her seferinde yeni n ile, ana_kur_ac', async () => {
+    mockSeyahatler = [sy('Bir', gun(3), gun(4))];
     const e = render(<AnaSayfa />);
-    const kutu = await waitFor(() => e.getByLabelText('Nereye gitmek istersin?'));
-    expect(kutu.props.placeholder).toBe('Nereye gitmek istersin?');
-    expect(duz(e.getByTestId('ana-arama-kutu').props.style)).toMatchObject({ height: 52, borderRadius: 26, backgroundColor: '#F6F7FA' });
-    fireEvent.changeText(kutu, 'eskiş');
-    const sonuc = e.getByTestId('ana-arama-sonuc');
-    expect(within(sonuc).getByText('Eskişehir gezisi g1')).toBeTruthy();
-    expect(within(sonuc).queryByText('İzmir gezisi g2')).toBeNull();
-    fireEvent.press(within(sonuc).getByText(/için gezi kur/));
-    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: expect.objectContaining({ sehir: 's-esk' }) });
-    expect(mockOlayYaz).toHaveBeenCalledWith('ana_ara', null, { sonuc: 'sehir', sehir_slug: 'eskisehir' });
+    const kutu = await waitFor(() => e.getByRole('button', { name: 'Nereye gitmek istersin?' }));
+    expect(e.UNSAFE_queryAllByType(TextInput)).toHaveLength(0);
+    expect(duz(e.getByTestId('ana-arama-kutu').props.style)).toMatchObject({ height: 52, borderRadius: 26, backgroundColor: '#F6F7FA', paddingHorizontal: 18, gap: 10 });
+    expect(kutu.props.accessibilityHint).toBe('Yeni gezi oluşturmayı açar');
+    expect(duz(within(kutu).getByText('Nereye gitmek istersin?').props.style)).toMatchObject({ fontSize: 16, color: '#5B6178' });
+    fireEvent.press(kutu);
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String) } });
+    expect(mockOlayYaz).toHaveBeenCalledWith('ana_kur_ac', null);
+    expect(mockOlayYaz.mock.calls.some(([tur]) => tur === 'ana_ara')).toBe(false);
+    const ilk = (router.push as jest.Mock).mock.calls.at(-1)![0] as { params: { n: string } };
+    fireEvent.press(kutu);
+    const ikinci = (router.push as jest.Mock).mock.calls.at(-1)![0] as { params: { n: string } };
+    // #574 KK1: her girişte yeni `n` → Kur temiz açılır.
+    expect(ikinci.params.n).not.toBe(ilk.params.n);
   });
 
-  it('rehberli olmayan metin: "“{metin}” için gezi kur"; yazılan metin ölçüme yazılmaz', async () => {
+  it('arama sonuçları yok: kutunun altında raf kartları durur, "Hazır geziler · N" listesi ve "… için gezi kur" satırı yok', async () => {
     const e = render(<AnaSayfa />);
-    fireEvent.changeText(await waitFor(() => e.getByLabelText('Nereye gitmek istersin?')), 'Mardin');
-    fireEvent.press(e.getByText('“Mardin” için gezi kur'));
-    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: expect.objectContaining({ metin: 'Mardin' }) });
-    expect(mockOlayYaz).toHaveBeenCalledWith('ana_ara', null, { sonuc: 'metin' });
-    expect(JSON.stringify(mockOlayYaz.mock.calls)).not.toContain('Mardin');
-  });
-
-  it('× temizler; odakta 2 px Gece kenar; sonuçtan bir şey seçmeden temizlenirse ana_ara sonuc=yok', async () => {
-    const e = render(<AnaSayfa />);
-    const kutu = await waitFor(() => e.getByLabelText('Nereye gitmek istersin?'));
-    const stil = () => duz(e.getByTestId('ana-arama-kutu').props.style);
-    expect(stil().borderWidth).toBeUndefined();
-    fireEvent(kutu, 'focus');
-    expect(stil()).toMatchObject({ borderWidth: 2, borderColor: '#152a6b' });
-    fireEvent(kutu, 'blur');
-    fireEvent.changeText(kutu, 'Mardin');
-    fireEvent.press(e.getByRole('button', { name: 'Aramayı temizle' }));
-    expect(e.queryByTestId('ana-arama-sonuc')).toBeNull();
-    await waitFor(() => expect(mockOlayYaz).toHaveBeenCalledWith('ana_ara', null, { sonuc: 'yok' }));
+    await waitFor(() => expect(e.getByText('Eskişehir gezisi g1')).toBeTruthy());
+    expect(e.getByText('İzmir gezisi g2')).toBeTruthy();
+    expect(e.queryByText(/^Hazır geziler · /)).toBeNull();
+    expect(e.queryByText(/için gezi kur/)).toBeNull();
   });
 });
 
