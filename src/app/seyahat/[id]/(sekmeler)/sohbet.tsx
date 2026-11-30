@@ -635,10 +635,13 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
           onVazgec={(not) => {
             if (fotoGonderiliyor.current) return;
             setSecilenFoto(null);
-            // #785 KK2: yazma hatasından sonra Vazgeç notu kaybetmez. Ana kutuda başka metin varsa üzerine yazılmaz; kutu hâlâ
-            // notun ön dolumuysa (not onunla başladı) yerine not gelir, kimsenin yazdığı kaybolmaz.
+            // #785 KK2, #827 KK1: Vazgeç notu kaybetmez (yazma hatasından sonra da, hatasız da). Not boşsa ya da hatasız yolda
+            // ön dolumla aynıysa kutuya dokunulmaz. Ana kutuda başka metin varsa üzerine yazılmaz; kutu hâlâ notun ön dolumuysa
+            // (not onunla başladı) yerine not gelir, kimsenin yazdığı kaybolmaz.
             const aktarilacak = not.trim();
-            if (fotoHatasi && aktarilacak) setMetin((m) => (m.trim() && m.trim() !== onizlemeOnDolum ? m : aktarilacak));
+            if (aktarilacak && (fotoHatasi || aktarilacak !== onizlemeOnDolum)) {
+              setMetin((m) => (m.trim() && m.trim() !== onizlemeOnDolum ? m : aktarilacak));
+            }
           }}
           onGonder={(not) => void fotoGonder(secilenFoto, not, onizlemeOnDolum)}
         />
