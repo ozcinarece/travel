@@ -319,4 +319,18 @@ export const cantaV20 = {
   hapZemin: '#F6F7FA',
   /** Boş onay dairesinin kenarı ve "+ Yeni" hapının kesik kenarı. */
   bosKenar: '#C3C8D4',
+  /** Parça 2 (`Canta_v20_Ortak` · `Canta_v20_KimGetirecek`): üstlenilmeyen maddenin ve "Sonra"nın kesik dairesi. */
+  kesik: '#9AA1B2',
+  /** "Çantasında" / "Çantamda" yeşili ve "Çantamda" hapının zemini. */
+  yesil: '#0E7A52',
+  yesilZemin: '#E3F4EC',
+  /** Seçicinin seçili yarısının gölgesi (0 1 3, Lacivert %12). */
+  golge: '#0E1430',
+  /** Kişi yüzleri, kanvas sırası (E · M · A · D: önce ben, sonra katılma sırasıyla): zemin ve baş harf. */
+  yuzler: [
+    { zemin: '#FFE3CC', harf: '#0E1430' },
+    { zemin: '#C9D2F2', harf: '#152A6B' },
+    { zemin: '#152A6B', harf: '#FFFFFF' },
+    { zemin: '#E3F4EC', harf: '#0E7A52' },
+  ],
 } as const;

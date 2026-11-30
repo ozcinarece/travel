@@ -1,4 +1,4 @@
-// #181 KK4: kapaktaki ⋯ menü — (#432: Geziyi paylaş ·) (#800: Çanta ·) Yeniden adlandır · Tarihleri değiştir · Seyahati sil (sahip) / Seyahatten ayrıl (üye). Silme ve
+// #181 KK4: kapaktaki ⋯ menü — (#432: Geziyi paylaş ·) (#800: Çanta, KK10: üstlenilmeyen ortak eşya sayısıyla ·) Yeniden adlandır · Tarihleri değiştir · Seyahati sil (sahip) / Seyahatten ayrıl (üye). Silme ve
 // ayrılma #174 ile aynı onay ve dönüş (Seyahatler + bildirim). Tarih kısalırsa sondaki günlerin durakları için onay istenir.
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -9,6 +9,8 @@ import { AltPencere } from '@/components/ui/AltPencere';
 import { Buton } from '@/components/ui/Buton';
 import { MetinAlani } from '@/components/ui/MetinAlani';
 import { TarihSecici } from '@/components/ui/TarihSecici';
+import { ortakOzeti } from '@/features/canta/canta';
+import { useOrtak } from '@/features/canta/sorgular';
 import { useSeyahattenAyril } from '@/features/davet/sorgular';
 import { silmeMetni } from '@/features/seyahatler/silme';
 import { useSeyahatAdiKaydet, useSeyahatSil, useTarihleriDegistir } from '@/features/seyahatler/sorgular';
@@ -40,6 +42,9 @@ export function GeziMenusu({ acik, onKapat, seyahat, gunler, duraklar, sahip, uy
   const tarihDegistir = useTarihleriDegistir(seyahat.id);
   const sil = useSeyahatSil();
   const ayril = useSeyahattenAyril();
+  // #800 KK10: ortak listede üstlenilmeyen eşya sayısı "Çanta" satırında (sohbete satır düşmez).
+  const ortak = useOrtak(seyahat.id);
+  const ustlenilmedi = ortak.data ? ortakOzeti(ortak.data).ustlenilmedi : 0;
 
   const adlandir = () => {
     setAd(seyahatAdi(seyahat));
@@ -101,8 +106,8 @@ export function GeziMenusu({ acik, onKapat, seyahat, gunler, duraklar, sahip, uy
         onKapat={onKapat}
         secenekler={[
           ...(onPaylas ? [{ etiket: t('paylasim.menu'), onPress: onPaylas }] : []),
-          // #800: Çanta (Parça 2'de üstlenilmeyen ortak eşya sayısı yanında yazacak).
-          { etiket: t('canta.menu'), onPress: () => router.push({ pathname: '/seyahat/[id]/canta', params: { id: seyahat.id } }) },
+          // #800: Çanta; KK10: üstlenilmeyen ortak eşya varsa "Çanta (2 üstlenilmedi)".
+          { etiket: ustlenilmedi > 0 ? t('canta.menuSayili', { n: ustlenilmedi }) : t('canta.menu'), onPress: () => router.push({ pathname: '/seyahat/[id]/canta', params: { id: seyahat.id } }) },
           { etiket: t('geziSayfasi.adlandir'), onPress: adlandir },
           { etiket: t('geziSayfasi.tarihleriDegistir'), onPress: () => setTarihAcik(true) },
           sahip ? { etiket: t('seyahatler.sil'), onPress: seyahatiSil, tehlike: true } : { etiket: t('davet.grup.ayril'), onPress: seyahattenAyril, tehlike: true },

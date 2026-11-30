@@ -2067,7 +2067,8 @@
       "ekle": "{n} eşyayı çantama ekle",
       "bosBasla": "Boş başla",
       "grupSayi": "{n}/{m}",
-      "eklenemedi": "Eklenemedi. Tekrar dener misin?"
+      "eklenemedi": "Eklenemedi. Tekrar dener misin?",
+      "ortaktaGetiriyor": "Ortak listede · {ad} getiriyor"
     },
     "benim": {
       "baslik": "Çanta",
@@ -2077,7 +2078,46 @@
       "cikar": "Bu geziden çıkar",
       "menu": "Çanta menüsü",
       "listedenDoldur": "Listelerimden doldur",
+      "degistirilemedi": "Kaydedilemedi. Tekrar dener misin?",
+      "ustlendiklerin": "Üstlendiğin ortak eşyalar",
+      "satirIpucu": "Başkasına vermek için uzun bas"
+    },
+    "menuSayili": "Çanta ({n} üstlenilmedi)",
+    "secici": {
+      "benim": "Benim çantam ({n})",
+      "ortak": "Ortak ({n})",
+      "ortakUstlenilmedi": "Ortak ({n} · {u} üstlenilmedi)"
+    },
+    "ortak": {
+      "ilerleme": "{n}/{m} ortak eşya çantada",
+      "ustlenilmedi": "Üstlenilmedi",
+      "ustlenilenler": "Üstlenilenler",
+      "ustlenilenSayi": "{n}/{m} çantada",
+      "benGetiririm": "Ben getiririm",
+      "sen": "Sen",
+      "birUye": "Bir üye",
+      "cantamda": "Çantamda",
+      "cantamaKoydum": "Çantama koydum",
+      "cantasinda": "Çantasında",
+      "henuzDegil": "Henüz çantada değil",
+      "ekle": "Ortak listeye ekle",
+      "ekleDugme": "Ekle",
+      "duzenle": "Ortak eşya",
+      "satirIpucu": "Kimin getireceğini seçmek için dokun, başkasına vermek için uzun bas",
+      "eklenemedi": "Eklenemedi. Tekrar dener misin?",
       "degistirilemedi": "Kaydedilemedi. Tekrar dener misin?"
+    },
+    "kim": {
+      "soru": "Kim getirecek?",
+      "ben": "Ben",
+      "sonra": "Sonra",
+      "not": "{ad} kendi adını listede görür; isterse başkasına bırakabilir."
+    },
+    "ver": {
+      "baslik": "Başkasına ver",
+      "dugme": "Ver",
+      "kimseYok": "Gezide senden başka kimse yok.",
+      "verilemedi": "Verilemedi. Tekrar dener misin?"
     }
   }
 }

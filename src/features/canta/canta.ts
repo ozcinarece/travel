@@ -158,13 +158,21 @@ export function cantadaVar(esya: Esya, maddeler: readonly CantaMaddesi[]): boole
   return maddeler.some((m) => m.esya_id === esya.id || adAnahtari(m.ad) === ad);
 }
 
-export type UyanEsya = Esya & { eslesen: string[] };
+/** `ortakGetiren`: aynı adlı ortak maddeyi getiren başka üye (Parça 2; satır işaretsiz gelir). */
+export type UyanEsya = Esya & { eslesen: string[]; ortakGetiren: string | null };
 
 /**
- * KK5: gezinin türüne uyan eşyalar — etiketsiz (her gezi) ya da etiketi türle kesişen; çantada olanlar çıkar. `eslesen`: satır
- * altında gösterilen eşleşen etiketler (sabit sırada). Listede aynı adlı iki eşya varsa yalnız ilki gelir (çantaya iki kez girmez).
+ * KK5: gezinin türüne uyan eşyalar — etiketsiz (her gezi) ya da etiketi türle kesişen; çantada olanlar (ortakta benim
+ * getirdiklerim dahil) çıkar. `eslesen`: satır altında gösterilen eşleşen etiketler (sabit sırada). Listede aynı adlı iki eşya
+ * varsa yalnız ilki gelir (çantaya iki kez girmez).
  */
-export function uyanEsyalar(esyalar: readonly Esya[], turler: readonly string[], maddeler: readonly CantaMaddesi[]): UyanEsya[] {
+export function uyanEsyalar(
+  esyalar: readonly Esya[],
+  turler: readonly string[],
+  maddeler: readonly CantaMaddesi[],
+  ortak: readonly CantaMaddesi[] = [],
+  benId?: string,
+): UyanEsya[] {
   const sonuc: UyanEsya[] = [];
   const gorulen = new Set<string>();
   for (const e of esyalar) {
@@ -173,8 +181,11 @@ export function uyanEsyalar(esyalar: readonly Esya[], turler: readonly string[],
     if (cantadaVar(e, maddeler)) continue;
     const ad = adAnahtari(e.ad);
     if (gorulen.has(ad)) continue;
+    // Ortak listede benim getirdiğim aynı adlı eşya zaten çantamda ("Üstlendiğin ortak eşyalar").
+    const ortakGetiren = ortaktaGetiren(e.ad, ortak);
+    if (ortakGetiren && ortakGetiren === benId) continue;
     gorulen.add(ad);
-    sonuc.push({ ...e, eslesen });
+    sonuc.push({ ...e, eslesen, ortakGetiren });
   }
   return sonuc;
 }
@@ -206,4 +217,50 @@ export function cantaAltSatiri(geziAdi: string, turler: readonly string[]): stri
 /** Kişisel madde için kategori alanları (eşyadan ya da seçimden). */
 export function kategoriAlanlari(k: { kategori: string | null; kategori_id: string | null }): KategoriSecimi {
   return k.kategori ? { kategori: k.kategori, kategori_id: null } : { kategori: null, kategori_id: k.kategori_id ?? '' };
+}
+
+// ---------------------------------------------------------------- Parça 2: ortak liste (KK7–KK10)
+
+/** Çantadaki kişi (gezinin üyesi): yüz rengi kanvas sırasıyla, önce ben. */
+export type CantaKisi = { id: string; ad: string; ben: boolean; zemin: string; harf: string; foto: string | null };
+
+/**
+ * Kişi sırası ve yüz renkleri (kanvas `Canta_v20_KimGetirecek`: E · M · A · D): önce ben, sonra üyeler katılma sırasıyla;
+ * renkler sırayla döner.
+ */
+export function cantaKisileri(
+  uyeler: readonly { user_id: string; display_name: string; photo_url?: string | null }[],
+  benId: string | undefined,
+  renkler: readonly { zemin: string; harf: string }[],
+): CantaKisi[] {
+  const sirali = [...uyeler.filter((u) => u.user_id === benId), ...uyeler.filter((u) => u.user_id !== benId)];
+  return sirali.map((u, i) => {
+    const r = renkler[i % renkler.length];
+    return { id: u.user_id, ad: u.display_name, ben: u.user_id === benId, zemin: r.zemin, harf: r.harf, foto: u.photo_url ?? null };
+  });
+}
+
+/** KK7: "N/M ortak eşya çantada" ve çubuk; üstlenilmeyen sayısı (seçici ve seyahat menüsü, KK10). */
+export function ortakOzeti(ortak: readonly CantaMaddesi[]): { cantada: number; toplam: number; oran: number; ustlenilmedi: number } {
+  return { ...ilerleme(ortak), ustlenilmedi: ortak.filter((m) => !m.getiren_id).length };
+}
+
+/** KK7: "Üstlenilmedi" (üstte) ve "Üstlenilenler"; ikisinde de eklenme sırası korunur. */
+export function ortakBolumleri(ortak: readonly CantaMaddesi[]): { ustlenilmedi: CantaMaddesi[]; ustlenilen: CantaMaddesi[] } {
+  return { ustlenilmedi: ortak.filter((m) => !m.getiren_id), ustlenilen: ortak.filter((m) => !!m.getiren_id) };
+}
+
+/** KK9: "Üstlendiğin ortak eşyalar" — getireni ben olan ortak maddeler (Benim çantam'da ayrı grup; işaret iki listede aynı). */
+export function ustlendiklerim(ortak: readonly CantaMaddesi[], benId: string | undefined): CantaMaddesi[] {
+  return benId ? ortak.filter((m) => m.getiren_id === benId) : [];
+}
+
+/**
+ * KK5 (Parça 2 sonrası): listedeki eşyanın adı ortak listede varsa getireni. Getiren bensem eşya zaten çantamdadır (tekrar
+ * eklenmez); başkasıysa satır işaretsiz gelir ve altında "Ortak listede · {ad} getiriyor" yazar. Üstlenilmeyen ortak madde
+ * eşleşmez (henüz kimse getirmiyor).
+ */
+export function ortaktaGetiren(ad: string, ortak: readonly CantaMaddesi[]): string | null {
+  const a = adAnahtari(ad);
+  return ortak.find((m) => !!m.getiren_id && adAnahtari(m.ad) === a)?.getiren_id ?? null;
 }
