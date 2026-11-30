@@ -48,7 +48,11 @@ type Props = {
    * #758 KK6 (Yer ekle v18): satır "N · ad" + "kategori · otele X km" + Ekle / Eklendi (`YerEkleSatiri`); fotoğraf yalnız
    * ekranda görünen (görülmüş) satırlar için. `uzaklik`: kuş uçuşu parça (ör. "otele 13 km"), yoksa null.
    */
-  v18?: { uzaklik: (y: IlYeri) => string | null };
+  v18?: {
+    uzaklik: (y: IlYeri) => string | null;
+    /** #758 KK9: yeri başka bir üye eklediyse satırın sonunda "{ad} ekledi"; yoksa null. */
+    ekleyen?: (placeId: string) => string | null;
+  };
   /** #758 KK7: pine dokununca liste o satıra kayar (her yeni `sayac` bir kaydırma). */
   kaydir?: { placeId: string; sayac: number } | null;
 };
@@ -163,7 +167,7 @@ export function IlYerListesi({ yerler, sekme, anahtar, merkez, listede, bekleyen
             <YerEkleSatiri
               no={index + 1}
               ad={item.ad}
-              alt={[kategoriAdi(item.kategori), v18.uzaklik(item)].filter(Boolean).join(' · ')}
+              alt={[kategoriAdi(item.kategori), v18.uzaklik(item), item.place_id ? v18.ekleyen?.(item.place_id) : null].filter(Boolean).join(' · ')}
               foto={m?.foto_uri}
               // #758 KK6: kanvasta son satırın altında da çizgi var.
               ayrac

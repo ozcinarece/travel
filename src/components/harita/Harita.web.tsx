@@ -1,15 +1,16 @@
 import { AdvancedMarker, APIProvider, Circle, Map, Marker, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 
 import { t } from '@/i18n';
 import { renk } from '@/theme';
 
-import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
+import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaProps, HaritaSigdirma } from './tipler';
 
 const anahtar = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY;
@@ -19,7 +20,8 @@ function OdakGit({ odak }: { odak?: HaritaOdagi }) {
   useEffect(() => {
     if (!odak || !harita) return;
     harita.panTo(odak.konum);
-    harita.setZoom(odak.zoom);
+    // #758 KK10: yalnız kaydırma — zoom değişmez.
+    if (!odak.yalnizKaydir) harita.setZoom(odak.zoom);
   }, [harita, odak]);
   return null;
 }
@@ -90,10 +92,12 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
 }
 
 // Web'de `altBosluk` yok sayılır (Maps JS logosu konumlanmaz; panel web'de ikincil); uzun basma yok.
-export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, ustBosluk = 0, sigdir, seciliId = null, hap = null }: HaritaProps) {
+export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, ustBosluk = 0, sigdir, seciliId = null, hap = null }: HaritaProps) {
   const ekran = useWindowDimensions();
   const [bolge, setBolge] = useState<HaritaBolgesi>(() => bolgeHesapla(merkez, zoomDelta(zoom), zoomDelta(zoom)));
   const olcu = useMemo(() => ({ genislik: ekran.width, yukseklik: ekran.height }), [ekran.width, ekran.height]);
+  // #758 KK10: sürüklemenin başladığı bölge (son idle bölgesi).
+  const kaydirmaBasi = useRef<HaritaBolgesi | null>(null);
   // #91 B: gün hapı — genişlik ölçülür, kenardan taşmaz (hap.ts); tıklama = "Güne git" (onPinBas(nokta)).
   const [hapGenisligi, setHapGenisligi] = useState(0);
   const hapYer = hap ? hapYerlesimi(noktaEkranX(hap.konum, bolge, ekran.width), ekran.width, hapGenisligi || 200) : null;
@@ -126,6 +130,15 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
         disableDefaultUI
         gestureHandling="greedy"
         onClick={() => onHaritaBas?.()}
+        // #758 KK10: kullanıcı haritayı sürüklemeye başladı — bittiğinde (idle) merkez anlamlı kaydıysa ve zoom değişmediyse
+        // (`kaydirmaMi`) `onKaydir`.
+        onDragstart={
+          onKaydir
+            ? () => {
+                if (!kaydirmaBasi.current) kaydirmaBasi.current = bolge;
+              }
+            : undefined
+        }
         onIdle={(e) => {
           const b = e.map.getBounds();
           const c = e.map.getCenter();
@@ -133,6 +146,9 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
           const ne = b.getNorthEast();
           const sw = b.getSouthWest();
           const yeni = bolgeHesapla({ lat: c.lat(), lng: c.lng() }, ne.lat() - sw.lat(), ne.lng() - sw.lng(), e.map.getZoom() ?? undefined);
+          const bas = kaydirmaBasi.current;
+          kaydirmaBasi.current = null;
+          if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
           setBolge(yeni);
           setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));
           onBolgeDegisti?.(yeni);
@@ -171,6 +187,8 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
               position={p.konum}
               draggable={p.surukle}
               zIndex={pinZ(p)}
+              // #758 KK13: v18 pinleri ekran okuyucuda ad ve sayıyla okunur (işaretçinin erişilebilir adı).
+              title={pinErisimEtiketi(p) ?? undefined}
               anchorPoint={capa as [string, string]}
               clickable={!bacak}
               onClick={() => {

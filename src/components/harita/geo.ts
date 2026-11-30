@@ -148,8 +148,8 @@ export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; 
     const en = 36 + Math.min(kisaAd(p.hapMetin ?? '').length, ETIKET_EN_FAZLA) * HARF_PX;
     return { x1: cx - en / 2, y1: cy - V18_HAP_YUKSEKLIK, x2: cx + en / 2, y2: cy };
   }
-  if (p.tur === 'nokta' || p.tur === 'kume') {
-    const r = p.tur === 'nokta' ? 7 : 17;
+  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun') {
+    const r = p.tur === 'nokta' ? 7 : p.tur === 'gun' ? GUN_PIN_CAP / 2 : 17;
     return { x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r };
   }
   if (p.secili && p.tur !== 'etiket' && p.tur !== 'konum' && p.tur !== 'aday' && !seciliKareMi(p)) {
@@ -177,6 +177,21 @@ export function etiketZoomu(zoom: number): number {
 }
 export function etiketBolgesi(onceki: HaritaBolgesi | null, yeni: HaritaBolgesi): HaritaBolgesi {
   return onceki && etiketZoomu(onceki.zoom) === etiketZoomu(yeni.zoom) ? onceki : yeni;
+}
+
+/** #758 KK10: kaydırma sayılan en küçük merkez kayması (ekran px) ve kaydırma sayılmayan zoom değişimi (iki parmakla yakınlaştırma). */
+export const KAYDIRMA_ESIGI_PX = 24;
+export const KAYDIRMA_ZOOM_ESIGI = 0.25;
+/**
+ * #758 KK10: parmak hareketi kaydırma mı — merkez, başlangıç görünümünde `KAYDIRMA_ESIGI_PX`'ten çok kaydı ve zoom
+ * (neredeyse) aynı kaldı. İki parmakla yakınlaştırma (odak noktası merkezi biraz kaydırsa da) kaydırma sayılmaz.
+ */
+export function kaydirmaMi(bas: HaritaBolgesi, son: HaritaBolgesi, olcu: { genislik: number; yukseklik: number }): boolean {
+  if (Math.abs(son.zoom - bas.zoom) >= KAYDIRMA_ZOOM_ESIGI) return false;
+  if (!(bas.latDelta > 0) || !(bas.lngDelta > 0)) return false;
+  const dx = ((son.merkez.lng - bas.merkez.lng) / bas.lngDelta) * olcu.genislik;
+  const dy = ((son.merkez.lat - bas.merkez.lat) / bas.latDelta) * olcu.yukseklik;
+  return Math.hypot(dx, dy) >= KAYDIRMA_ESIGI_PX;
 }
 
 const ETIKET_YUKSEKLIK = 16;
@@ -303,7 +318,8 @@ export function pinZ(p: HaritaPini): number {
   // #758 KK4–KK5: ev hapı otel gibi; listede (tik) hapı listede gibi; küme numaralı hapların, haplar noktaların üstünde.
   if (p.tur === 'hap') return p.hapRozet === 'ev' ? 30 : p.hapRozet === 'tik' ? 9 : 5;
   if (p.tur === 'kume') return 7;
-  if (p.tur === 'etiket') return 0;
+  // #758 KK8: gün daireleri arka planda — öneri noktalarının (1) altında.
+  if (p.tur === 'etiket' || p.tur === 'gun') return 0;
   return p.oneCikan ? 5 : 1;
 }
 
@@ -324,12 +340,24 @@ export function pinCapasi(p: HaritaPini, detay = false): { x: number; y: number 
 export const V18_HAP_PAY = 4;
 export const V18_HAP_YUKSEKLIK = 30;
 /**
- * #758 KK4–KK5: v18 pinlerinin çapası — hap ucu konumda (kanvas: translate(-50%, -100%), altta pay kadar boşluk), nokta ve
- * küme merkezde. Diğer türlerde null.
+ * #758 KK9 (kanvas `YerEkle_v18_Acilis` · `_Secili`): hapın sağ üst köşesindeki avatar dıştan 24 pt (2 pt beyaz kenar
+ * dahil), hapın üstünden 2 pt taşar.
+ */
+export const V18_AVATAR_CAP = 24;
+/**
+ * KK9: avatar hapın sağ kenarından bu kadar taşar (avatarın solu kenarın 4 pt içinde). Avatarlı hapta yatay pay iki yanda da
+ * bu kadar büyür, çapa ortada kalır.
+ */
+export const V18_AVATAR_TASMA = V18_AVATAR_CAP - 4;
+/** #758 KK8 (kanvas `YerEkle_v18_Acilis`): gün durağı dairesi 22 pt. */
+export const GUN_PIN_CAP = 22;
+/**
+ * #758 KK4–KK5: v18 pinlerinin çapası — hap ucu konumda (kanvas: translate(-50%, -100%), altta pay kadar boşluk), nokta,
+ * küme ve gün dairesi (KK8) merkezde. Diğer türlerde null.
  */
 export function v18Capasi(p: Pick<HaritaPini, 'tur'>): { x: number; y: number } | null {
   if (p.tur === 'hap') return { x: 0.5, y: (V18_HAP_YUKSEKLIK + V18_HAP_PAY) / (V18_HAP_YUKSEKLIK + 2 * V18_HAP_PAY) };
-  if (p.tur === 'nokta' || p.tur === 'kume') return { x: 0.5, y: 0.5 };
+  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun') return { x: 0.5, y: 0.5 };
   return null;
 }
 
@@ -393,7 +421,7 @@ export function izlemeGerekli(imza: string, yakalanan: string | null, beklenenPn
  * KURULMAZ; anahtar yalnız pin kimliğidir). Konum, opaklık ve z-sırası native özelliktir, imzaya girmez.
  */
 export function isaretciImzasi(p: HaritaPini, etiketGizli: boolean, detay: boolean): string {
-  return [p.tur ?? '', p.renk, p.etiket ?? '', p.hapRozet ?? '', p.hapMetin ?? '', p.ikon ?? '', p.kategoriRenk ?? '', p.etiketIkon ?? '', p.secili ? 1 : 0, p.kucuk ? 1 : 0, p.oneCikan ? 1 : 0, p.tamam ? 1 : 0, p.ad && !etiketGizli ? p.ad : '', detay ? 1 : 0, p.puan ?? '', p.yorumSayisi ?? ''].join('|');
+  return [p.tur ?? '', p.renk, p.etiket ?? '', p.hapRozet ?? '', p.hapMetin ?? '', p.arkadas ? `a${p.arkadas.harf ?? ''}` : '', p.ikon ?? '', p.kategoriRenk ?? '', p.etiketIkon ?? '', p.secili ? 1 : 0, p.kucuk ? 1 : 0, p.oneCikan ? 1 : 0, p.tamam ? 1 : 0, p.ad && !etiketGizli ? p.ad : '', detay ? 1 : 0, p.puan ?? '', p.yorumSayisi ?? ''].join('|');
 }
 
 /** #73 B: dokunma hedefi — pin merkezine en çok bu kadar px (≥ 44 px kutu). Uzun basmada 28 (eski kural). */
