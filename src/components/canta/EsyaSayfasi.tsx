@@ -1,0 +1,187 @@
+// #800 KK4 (UX önerileri kanvası `Canta_v20_EsyaEkle`): "Eşya ekle" sayfası — ad, Kategori (tek seçim; "+ Yeni" kategori adı ister),
+// "Hangi gezilerde?" (çoklu; hiçbiri seçilmezse her gezi), Kaydet. KK3: satıra dokununca aynı sayfa düzenlemek için açılır, "Sil" ile.
+// KK6: gezide (`canta`) aynı sayfa gezi maddesi ekler; "Eşya listeme de kaydet" açıksa eşya profildeki listeye de yazılır.
+// Kanvasta olmayanlar (tasarım bekliyor): düzenle başlığı, "Sil" bağlantısı, "+ Yeni"nin yazı hali, "Eşya listeme de kaydet" satırı.
+import { useState } from 'react';
+import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+
+import { AltPencere } from '@/components/ui/AltPencere';
+import { AD_EN_COK, ETIKETLER, KATEGORI_AD_EN_COK, KATEGORILER, etiketAdi, type Esya, type KategoriSecimi, type OzelKategori } from '@/features/canta/canta';
+import { t } from '@/i18n';
+import { cantaV20, renk, yazi } from '@/theme';
+
+import { Hap, TuruncuDugme, YeniHapi } from './CantaParcalari';
+
+export type EsyaKaydi = { ad: string; etiketler: string[]; listemeKaydet: boolean } & KategoriSecimi;
+
+type Props = {
+  acik: boolean;
+  onKapat: () => void;
+  /** Düzenlenen eşya (yoksa yeni). Sayfa her açılışta `key` ile yeniden kurulur. */
+  esya?: Esya | null;
+  ozelKategoriler: OzelKategori[];
+  /** `canta`: gezi maddesi ekler; "Eşya listeme de kaydet" anahtarı görünür, etiketler yalnız o açıkken sorulur. */
+  mod: 'liste' | 'canta';
+  mesgul: boolean;
+  hata?: string | null;
+  onKaydet: (k: EsyaKaydi) => void;
+  onSil?: () => void;
+  onKategoriEkle: (ad: string) => Promise<OzelKategori>;
+};
+
+export function EsyaSayfasi({ acik, onKapat, esya, ozelKategoriler, mod, mesgul, hata, onKaydet, onSil, onKategoriEkle }: Props) {
+  const [ad, setAd] = useState(esya?.ad ?? '');
+  const [secim, setSecim] = useState<KategoriSecimi | null>(esya ? (esya.kategori ? { kategori: esya.kategori, kategori_id: null } : { kategori: null, kategori_id: esya.kategori_id ?? '' }) : null);
+  const [etiketler, setEtiketler] = useState<string[]>(esya?.etiketler ?? []);
+  const [listemeKaydet, setListemeKaydet] = useState(false);
+  const [yeniAcik, setYeniAcik] = useState(false);
+  const [yeniAd, setYeniAd] = useState('');
+  const [kategoriHatasi, setKategoriHatasi] = useState(false);
+  const etiketSor = mod === 'liste' || listemeKaydet;
+  const hazir = ad.trim().length > 0 && !!secim;
+
+  const etiketDegistir = (e: string) => setEtiketler((x) => (x.includes(e) ? x.filter((y) => y !== e) : [...x, e]));
+  const yeniKategori = async () => {
+    const temiz = yeniAd.trim();
+    if (!temiz) {
+      setYeniAcik(false);
+      return;
+    }
+    try {
+      const k = await onKategoriEkle(temiz);
+      setSecim({ kategori: null, kategori_id: k.id });
+      setKategoriHatasi(false);
+      setYeniAd('');
+      setYeniAcik(false);
+    } catch {
+      setKategoriHatasi(true);
+    }
+  };
+  const kaydet = () => {
+    if (!hazir || !secim) return;
+    onKaydet({ ad: ad.trim(), ...secim, etiketler: etiketSor ? ETIKETLER.filter((e) => etiketler.includes(e)) : [], listemeKaydet: mod === 'canta' && listemeKaydet });
+  };
+
+  return (
+    <AltPencere acik={acik} onKapat={onKapat} kapatEtiketi={t('canta.esya.kapat')} kaydirilir klavye gorunus="durak" kilitli={mesgul} stil={s.icerik}>
+      <Text accessibilityRole="header" style={s.baslik}>
+        {esya ? t('canta.esya.baslikDuzenle') : t('canta.esya.baslikEkle')}
+      </Text>
+      <TextInput
+        accessibilityLabel={t('canta.esya.ad')}
+        value={ad}
+        onChangeText={setAd}
+        maxLength={AD_EN_COK}
+        autoFocus={!esya}
+        returnKeyType="done"
+        style={s.girdi}
+        selectionColor={renk.ana}
+      />
+
+      <Text style={s.bolum}>{t('canta.esya.kategori')}</Text>
+      <View style={s.haplar} accessibilityRole="radiogroup">
+        {KATEGORILER.map((k) => (
+          <Hap key={k} rol="radio" metin={t(`canta.kategoriler.${k}`)} secili={secim?.kategori === k} onPress={() => setSecim({ kategori: k, kategori_id: null })} />
+        ))}
+        {ozelKategoriler.map((k) => (
+          <Hap key={k.id} rol="radio" metin={k.ad} secili={secim?.kategori_id === k.id} onPress={() => setSecim({ kategori: null, kategori_id: k.id })} />
+        ))}
+        {yeniAcik ? (
+          <TextInput
+            accessibilityLabel={t('canta.esya.yeniKategoriAd')}
+            placeholder={t('canta.esya.yeniKategoriAd')}
+            placeholderTextColor={cantaV20.ikincil}
+            value={yeniAd}
+            onChangeText={setYeniAd}
+            maxLength={KATEGORI_AD_EN_COK}
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={yeniKategori}
+            onBlur={() => {
+              if (!yeniAd.trim()) setYeniAcik(false);
+            }}
+            style={s.yeniGirdi}
+            selectionColor={renk.ana}
+          />
+        ) : (
+          <YeniHapi metin={t('canta.esya.yeniKategori')} onPress={() => setYeniAcik(true)} />
+        )}
+      </View>
+      {kategoriHatasi ? <Text style={s.hata}>{t('canta.esya.kategoriEklenemedi')}</Text> : null}
+
+      {mod === 'canta' ? (
+        <View style={s.anahtarSatiri}>
+          <Text style={s.anahtarMetin}>{t('canta.esya.listemeKaydet')}</Text>
+          <Switch
+            value={listemeKaydet}
+            onValueChange={setListemeKaydet}
+            trackColor={{ true: renk.ana, false: cantaV20.cizgi }}
+            thumbColor={renk.zemin}
+            accessibilityLabel={t('canta.esya.listemeKaydet')}
+          />
+        </View>
+      ) : null}
+
+      {etiketSor ? (
+        <>
+          <Text style={[s.bolum, s.bolumNotlu]}>{t('canta.esya.hangiGeziler')}</Text>
+          <Text style={s.not}>{t('canta.esya.hangiGezilerNot')}</Text>
+          <View style={s.haplar}>
+            {ETIKETLER.map((e) => (
+              <Hap key={e} rol="checkbox" tikli metin={etiketAdi(e)} secili={etiketler.includes(e)} onPress={() => etiketDegistir(e)} />
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      {hata ? <Text style={[s.hata, { paddingTop: 12 }]}>{hata}</Text> : null}
+      <View style={{ paddingTop: 20 }}>
+        <TuruncuDugme metin={t('canta.esya.kaydet')} onPress={kaydet} pasif={!hazir} mesgul={mesgul} />
+      </View>
+      {onSil ? (
+        <Pressable accessibilityRole="button" onPress={onSil} disabled={mesgul} style={s.sil}>
+          <Text style={s.silMetin}>{t('canta.esya.sil')}</Text>
+        </Pressable>
+      ) : null}
+    </AltPencere>
+  );
+}
+
+const s = StyleSheet.create({
+  icerik: { paddingBottom: 34 },
+  baslik: { fontFamily: yazi.ekstra, fontSize: 20, color: renk.metin },
+  girdi: {
+    marginTop: 14,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: renk.ana,
+    paddingHorizontal: 14,
+    paddingVertical: 0,
+    fontFamily: yazi.yari,
+    fontSize: 17,
+    color: renk.metin,
+  },
+  bolum: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin, paddingTop: 18, paddingBottom: 8 },
+  bolumNotlu: { paddingBottom: 2 },
+  not: { fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil, paddingBottom: 8 },
+  haplar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  yeniGirdi: {
+    height: 34,
+    minWidth: 150,
+    paddingHorizontal: 14,
+    paddingVertical: 0,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: cantaV20.bosKenar,
+    fontFamily: yazi.kalin,
+    fontSize: 14,
+    color: renk.metin,
+  },
+  anahtarSatiri: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 18, minHeight: 44 },
+  anahtarMetin: { flex: 1, fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },
+  hata: { fontFamily: yazi.yari, fontSize: 13, color: renk.uyari, paddingTop: 8 },
+  sil: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: 6 },
+  silMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.uyari },
+});

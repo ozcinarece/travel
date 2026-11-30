@@ -1,0 +1,180 @@
+// #800 Çanta v20 Parça 1 ekran akışları (sahte Supabase): Eşya listem ilk açılışta boşsa başlangıç listesini bir kez yükler (KK2)
+// ve süzgeçlerle gösterir (KK3); seyahat menüsü › Çanta, çantam boşken önce "Çantanı listenden doldur"u açar (KK5), eklenenler
+// Benim çantam'a düşer ve gezinin türü yazılır (KK6). Google'a istek yok.
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
+
+import CantaEkrani from '../../../app/seyahat/[id]/canta';
+import { EsyaListem } from '../EsyaListem';
+
+type Satir = Record<string, unknown>;
+const mockDb: { tablolar: Record<string, Satir[]>; rpc: { ad: string; args: unknown }[]; yazilan: { tablo: string; tur: string; veri: unknown }[] } = { tablolar: {}, rpc: [], yazilan: [] };
+
+jest.mock('@/lib/supabase', () => {
+  let sira = 0;
+  const yeniId = () => `y${++sira}`;
+  function sorgu(tablo: string) {
+    let tek = false;
+    let yazim: { tur: string; veri: unknown } | null = null;
+    const zincir: Record<string | symbol, unknown> = new Proxy(
+      {},
+      {
+        get(_h, ad) {
+          if (ad === 'then') {
+            let satirlar = mockDb.tablolar[tablo] ?? [];
+            if (yazim?.tur === 'insert') {
+              const yeni = (Array.isArray(yazim.veri) ? yazim.veri : [yazim.veri]).map((v) => ({ id: yeniId(), created_at: new Date(Date.now() + sira).toISOString(), cantada: false, ...(v as Satir) }));
+              mockDb.tablolar[tablo] = [...satirlar, ...yeni];
+              satirlar = yeni;
+            }
+            const sonuc = tek ? { data: satirlar[0] ?? null, error: satirlar[0] ? null : { code: 'PGRST116' } } : { data: satirlar, error: null };
+            return (coz: (v: unknown) => unknown, red: (e: unknown) => unknown) => Promise.resolve(sonuc).then(coz, red);
+          }
+          if (ad === 'single' || ad === 'maybeSingle') {
+            return () => {
+              tek = true;
+              return zincir;
+            };
+          }
+          if (ad === 'insert' || ad === 'update' || ad === 'delete') {
+            return (veri: unknown) => {
+              yazim = { tur: ad, veri };
+              mockDb.yazilan.push({ tablo, tur: ad, veri });
+              return zincir;
+            };
+          }
+          return () => zincir;
+        },
+      },
+    );
+    return zincir;
+  }
+  return {
+    supabase: {
+      from: (tablo: string) => sorgu(tablo),
+      rpc: async (ad: string, args: { p_esyalar: Satir[] }) => {
+        mockDb.rpc.push({ ad, args });
+        if (ad !== 'esya_listesi_baslat') return { data: null, error: { message: ad } };
+        if ((mockDb.tablolar.esyalar ?? []).length > 0) return { data: 0, error: null };
+        mockDb.tablolar.esyalar = args.p_esyalar.map((e, i) => ({ id: `b${i}`, kategori_id: null, created_at: `2026-11-30T10:00:${String(i).padStart(2, '0')}Z`, ...e }));
+        return { data: args.p_esyalar.length, error: null };
+      },
+      functions: { invoke: async () => ({ data: null, error: { message: 'Google isteği beklenmiyordu' } }) },
+      channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
+      removeChannel: () => undefined,
+    },
+  };
+});
+jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
+jest.mock('expo-router', () => ({
+  router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({}),
+  useGlobalSearchParams: () => ({}),
+}));
+
+// Bitince sorgular ve mutasyonlar temizlenir; gc zamanlayıcısı jest'i açık tutmasın (listemGun539 ile aynı düzen).
+const acikIstemciler: QueryClient[] = [];
+function sar(children: ReactNode) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
+  acikIstemciler.push(qc);
+  return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+}
+afterEach(async () => {
+  while (acikIstemciler.length) {
+    const qc = acikIstemciler.pop()!;
+    await qc.cancelQueries();
+    qc.clear();
+  }
+});
+
+const SEYAHAT = { id: 't1', name: 'Kazdağları hafta sonu', city_label: 'Kazdağları', city_place_id: 'p', country_code: 'TR', lat: 39.7, lng: 26.8, tz: 'Europe/Istanbul', start_date: '2026-12-12', end_date: '2026-12-13', day_start: '09:00:00', day_end: '20:00:00', invite_token: 'x', kaynak_paylasim: null, canta_turleri: ['kamp'] };
+
+beforeEach(() => {
+  mockDb.tablolar = {};
+  mockDb.rpc = [];
+  mockDb.yazilan = [];
+});
+
+describe('#800 KK2–KK3 Eşya listem', () => {
+  it('ilk açılışta liste boşsa başlangıç listesi bir kez yüklenir; gruplar, "Her gezi" ve süzgeçler', async () => {
+    render(sar(<EsyaListem />));
+    await waitFor(() => expect(screen.getByText('24 eşya')).toBeTruthy());
+    expect(mockDb.rpc).toHaveLength(1);
+    expect((mockDb.rpc[0].args as { p_esyalar: unknown[] }).p_esyalar).toHaveLength(24);
+    expect(screen.getByText('Eşya listem')).toBeTruthy();
+    expect(screen.getByText('ELEKTRONİK')).toBeTruthy();
+    expect(screen.getAllByText('4')).toHaveLength(4); // Elektronik, Kişisel bakım, Kıyafet, Kamp ekipmanı
+    expect(screen.getByText('Araç içi telefon tutucu')).toBeTruthy();
+    expect(screen.getAllByText('Araba yolculuğu').length).toBeGreaterThan(0);
+    // Süzgeçler: Tümü, Her gezi, sonra kullanılan etiketler.
+    const suzgec = (ad: string) => screen.getAllByRole('button').find((b) => b.props.accessibilityLabel === ad)!;
+    expect(suzgec('Tümü').props.accessibilityState).toEqual({ selected: true });
+    fireEvent.press(suzgec('Yurt dışı'));
+    expect(screen.getByText('Pasaport')).toBeTruthy();
+    expect(screen.queryByText('Powerbank')).toBeNull();
+    expect(screen.getByText('BELGELER')).toBeTruthy();
+    fireEvent.press(suzgec('Her gezi'));
+    expect(screen.getByText('Powerbank')).toBeTruthy();
+    expect(screen.queryByText('Pasaport')).toBeNull();
+  });
+
+  it('liste doluysa başlangıç yüklenmez; satıra dokununca düzenle sayfası açılır, kaydedince eşya güncellenir', async () => {
+    mockDb.tablolar.esyalar = [{ id: 'e1', ad: 'Mayo', kategori: 'kiyafet', kategori_id: null, etiketler: ['deniz'], created_at: '2026-11-30T10:00:00Z' }];
+    render(sar(<EsyaListem />));
+    await waitFor(() => expect(screen.getByText('1 eşya')).toBeTruthy());
+    expect(mockDb.rpc).toHaveLength(0);
+    fireEvent.press(screen.getByLabelText('Mayo, Deniz tatili'));
+    expect(screen.getByText('Eşyayı düzenle')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Eşyanın adı'), 'Bikini');
+    fireEvent.press(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(mockDb.yazilan.some((y) => y.tablo === 'esyalar' && y.tur === 'update')).toBe(true));
+    expect(mockDb.yazilan.find((y) => y.tur === 'update')?.veri).toEqual({ ad: 'Bikini', etiketler: ['deniz'], kategori: 'kiyafet', kategori_id: null });
+  });
+});
+
+describe('#800 KK5–KK6 Çanta', () => {
+  it('çantam boşken önce "Çantanı listenden doldur"; ekleyince maddeler yazılır, tür kaydedilir, Benim çantam açılır', async () => {
+    mockDb.tablolar.trips = [SEYAHAT];
+    mockDb.tablolar.esyalar = [
+      { id: 'e1', ad: 'Powerbank', kategori: 'elektronik', kategori_id: null, etiketler: [], created_at: '2026-11-30T10:00:00Z' },
+      { id: 'e2', ad: 'Uyku tulumu', kategori: 'kamp_ekipmani', kategori_id: null, etiketler: ['kamp'], created_at: '2026-11-30T10:00:01Z' },
+      { id: 'e3', ad: 'Mayo', kategori: 'kiyafet', kategori_id: null, etiketler: ['deniz'], created_at: '2026-11-30T10:00:02Z' },
+    ];
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByText('Çantanı listenden doldur')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('2 eşyayı çantama ekle')).toBeTruthy());
+    const kaplica = screen.getAllByRole('checkbox').find((x) => x.props.accessibilityLabel === 'Kaplıca')!;
+    fireEvent.press(kaplica);
+    fireEvent.press(screen.getByText('2 eşyayı çantama ekle'));
+    await waitFor(() => expect(screen.getByText('Çanta')).toBeTruthy());
+    const ekleme = mockDb.yazilan.find((y) => y.tablo === 'canta_maddeleri' && y.tur === 'insert');
+    expect(ekleme?.veri).toEqual([
+      { trip_id: 't1', kapsam: 'kisisel', sahip_id: 'ben', ad: 'Powerbank', kategori: 'elektronik', kategori_id: null, esya_id: 'e1' },
+      { trip_id: 't1', kapsam: 'kisisel', sahip_id: 'ben', ad: 'Uyku tulumu', kategori: 'kamp_ekipmani', kategori_id: null, esya_id: 'e2' },
+    ]);
+    expect(mockDb.yazilan.find((y) => y.tablo === 'trips' && y.tur === 'update')?.veri).toEqual({ canta_turleri: ['kamp', 'kaplica'] });
+    expect(screen.getAllByText('0/2 çantada').length).toBeGreaterThan(0);
+    expect(screen.getByRole('checkbox', { name: 'Powerbank' })).toBeTruthy();
+  });
+
+  it('çantam doluysa doğrudan Benim çantam; başlık menüsünden "Listelerimden doldur"', async () => {
+    mockDb.tablolar.trips = [SEYAHAT];
+    mockDb.tablolar.esyalar = [{ id: 'e1', ad: 'Powerbank', kategori: 'elektronik', kategori_id: null, etiketler: [], created_at: '2026-11-30T10:00:00Z' }];
+    mockDb.tablolar.canta_maddeleri = [
+      { id: 'm1', trip_id: 't1', kapsam: 'kisisel', sahip_id: 'ben', ad: 'Powerbank', kategori: 'elektronik', kategori_id: null, cantada: true, getiren_id: null, esya_id: 'e1', created_at: '2026-11-30T10:00:00Z' },
+    ];
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByText('Kazdağları hafta sonu · Kamp')).toBeTruthy());
+    expect(screen.getAllByText('1/1 çantada').length).toBeGreaterThan(0);
+    fireEvent.press(screen.getByLabelText('Çanta menüsü'));
+    fireEvent.press(screen.getByText('Listelerimden doldur'));
+    await waitFor(() => expect(screen.getByText('Çantanı listenden doldur')).toBeTruthy());
+    // Çantada olan tekrar listelenmez.
+    expect(screen.getByText('0 eşyayı çantama ekle')).toBeTruthy();
+  });
+});

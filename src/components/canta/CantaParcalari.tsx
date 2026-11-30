@@ -1,0 +1,163 @@
+// #800 Çanta v20 (UX önerileri kanvası `Canta_v20_Listem` · `Canta_v20_EsyaEkle` · `Canta_v20_Aktar` · `Canta_v20_Benim`): ortak
+// parçalar — geri düğmesi, hap, etiket hapı, kategori grup başlığı, onay dairesi, alttaki turuncu düğme alanı. Ölçüler kanvastan.
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type AccessibilityRole } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Ikon } from '@/components/ui/Ikon';
+import { trBuyuk } from '@/features/canta/canta';
+import { t } from '@/i18n';
+import { cantaV20, renk, yazi } from '@/theme';
+
+/** 40 pt beyaz daire, gölge 0 1 4 Lacivert %12; ok 20 pt, çizgi 2,4. */
+export function GeriDugmesi({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t('canta.geri')} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.geri, pressed && { opacity: 0.8 }]}>
+      <Ikon ad="geri" boyut={20} renk={renk.metin} kalinlik={2.4} />
+    </Pressable>
+  );
+}
+
+/** 40 pt beyaz daire, ⋯ (Benim çantam başlık menüsü; kanvasta yok: geri düğmesinin biçimi, kapak ⋯ ikonu). */
+export function MenuDugmesi({ onPress, etiket }: { onPress: () => void; etiket: string }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={etiket} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.geri, pressed && { opacity: 0.8 }]}>
+      <Ikon ad="dahaV7" boyut={18} renk={renk.metin} kalinlik={2.2} />
+    </Pressable>
+  );
+}
+
+type HapRolu = Extract<AccessibilityRole, 'button' | 'checkbox' | 'radio'>;
+
+/**
+ * Hap: 34 pt, yatay 14, tam yuvarlak, 14/700. Seçili: Gece zemin, beyaz yazı (çoklu seçimde 13 pt ✓, çizgi 3). Seçili değil:
+ * `#F6F7FA` zemin, Lacivert yazı.
+ */
+export function Hap({ metin, secili, onPress, tikli, rol = 'button' }: { metin: string; secili: boolean; onPress: () => void; tikli?: boolean; rol?: HapRolu }) {
+  const durum = rol === 'checkbox' ? { checked: secili } : { selected: secili };
+  return (
+    <Pressable accessibilityRole={rol} accessibilityState={durum} accessibilityLabel={metin} onPress={onPress} hitSlop={{ top: 5, bottom: 5 }} style={[s.hap, secili ? s.hapSecili : s.hapBos]}>
+      {secili && tikli ? <Ikon ad="tik" boyut={13} renk={renk.zemin} kalinlik={2.4} /> : null}
+      <Text style={[s.hapMetin, secili && { color: renk.zemin }]} numberOfLines={1}>
+        {metin}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** "+ Yeni": kesik kenarlı hap (1,5 `#C3C8D4`), Gece yazı. */
+export function YeniHapi({ metin, onPress }: { metin: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={{ top: 5, bottom: 5 }} style={[s.hap, s.yeniHap]}>
+      <Text style={[s.hapMetin, { color: renk.ana }]}>{metin}</Text>
+    </Pressable>
+  );
+}
+
+/** Satırdaki etiket hapı: 22 pt, yatay 8, `#F6F7FA`, `#5B6178` 12/600. */
+export function EtiketHapi({ metin }: { metin: string }) {
+  return (
+    <View style={s.etiket}>
+      <Text style={s.etiketMetin} numberOfLines={1}>
+        {metin}
+      </Text>
+    </View>
+  );
+}
+
+/** Kategori grup başlığı: Türkçe büyük harf 13/800 `#5B6178` (harf aralığı 0,04 em), sağda sayı 13; altta çizgi. */
+export function GrupBasligi({ baslik, sayi, ustBosluk = 18 }: { baslik: string; sayi: string; ustBosluk?: number }) {
+  return (
+    <View style={[s.grup, { paddingTop: ustBosluk }]}>
+      <Text accessibilityRole="header" style={s.grupBaslik} numberOfLines={1}>
+        {trBuyuk(baslik)}
+      </Text>
+      <Text style={s.grupSayi}>{sayi}</Text>
+    </View>
+  );
+}
+
+/** Onay dairesi (yalnız görünüm; rolü satır taşır): 24 pt; işaretli Gece dolgu + beyaz ✓ 14 (çizgi 3), boş 2 pt `#C3C8D4` kenar. */
+export function OnayDairesi({ isaretli }: { isaretli: boolean }) {
+  return isaretli ? (
+    <View style={[s.daire, s.daireDolu]}>
+      <Ikon ad="tik" boyut={14} renk={renk.zemin} kalinlik={2.4} />
+    </View>
+  ) : (
+    <View style={[s.daire, s.daireBos]} />
+  );
+}
+
+/** Altta sabit beyaz alan: üstte 1 pt çizgi, kenar 16, üst 12, alt 34 (Listeden doldur'da 26 ve arada 10). */
+export function AltAlan({ children, alt = 34 }: { children: ReactNode; alt?: number }) {
+  const kenar = useSafeAreaInsets();
+  return <View style={[s.altAlan, { paddingBottom: Math.max(alt, kenar.bottom + 12) }]}>{children}</View>;
+}
+
+/** Turuncu düğme: 52 pt, tam yuvarlak, Mandalina; Lacivert 16/700; isteğe bağlı + (18 pt, çizgi 2,6, sağda 6). */
+export function TuruncuDugme({ metin, onPress, arti, pasif, mesgul }: { metin: string; onPress: () => void; arti?: boolean; pasif?: boolean; mesgul?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={metin}
+      accessibilityState={{ disabled: !!pasif, busy: !!mesgul }}
+      disabled={pasif || mesgul}
+      onPress={onPress}
+      style={({ pressed }) => [s.turuncu, pasif && { opacity: 0.4 }, pressed && { opacity: 0.85 }]}>
+      {mesgul ? (
+        <ActivityIndicator color={renk.metin} />
+      ) : (
+        <>
+          {arti ? (
+            <View style={{ marginRight: 6 }}>
+              <Ikon ad="arti" boyut={18} renk={renk.metin} kalinlik={2.6} />
+            </View>
+          ) : null}
+          <Text style={s.turuncuMetin} numberOfLines={1}>
+            {metin}
+          </Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+export const cantaStil = StyleSheet.create({
+  ekran: { flex: 1, backgroundColor: renk.zemin },
+  satirCizgi: { borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi },
+  ikincil: { fontFamily: yazi.normal, fontSize: 14, color: cantaV20.ikincil },
+  baglanti: { fontFamily: yazi.kalin, fontSize: 14, color: renk.ana },
+  hapSirasi: { flexDirection: 'row', gap: 8 },
+});
+
+const s = StyleSheet.create({
+  geri: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: renk.zemin,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: renk.metin,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  hap: { height: 34, paddingHorizontal: 14, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 },
+  hapSecili: { backgroundColor: renk.ana },
+  hapBos: { backgroundColor: cantaV20.hapZemin },
+  yeniHap: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: cantaV20.bosKenar },
+  hapMetin: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
+  etiket: { height: 22, paddingHorizontal: 8, borderRadius: 11, backgroundColor: cantaV20.hapZemin, justifyContent: 'center' },
+  etiketMetin: { fontFamily: yazi.yari, fontSize: 12, color: cantaV20.ikincil },
+  grup: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi },
+  grupBaslik: { flex: 1, fontFamily: yazi.ekstra, fontSize: 13, letterSpacing: 0.52, color: cantaV20.ikincil },
+  grupSayi: { fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
+  daire: { width: 24, height: 24, borderRadius: 12, flexShrink: 0 },
+  daireDolu: { backgroundColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
+  daireBos: { borderWidth: 2, borderColor: cantaV20.bosKenar },
+  altAlan: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: renk.zemin, paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: cantaV20.cizgi },
+  turuncu: { height: 52, borderRadius: 26, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  turuncuMetin: { flexShrink: 1, fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
+});
