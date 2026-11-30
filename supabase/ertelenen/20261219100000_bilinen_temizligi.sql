@@ -1,3 +1,5 @@
+-- #837 (#644 Ece kararı C): ERTELENDİ. Otomatik migration akışında çalışmaz; mağaza yayınından önce `supabase-ertelenen`
+-- iş akışıyla, Ece onayıyla çalışır (`supabase/ertelenen/README.md`). Aşağıdaki "supabase-migrate elle" notunun yerine geçer.
 -- #642 KK4: var olan `sehir_rehberi_taslak.bilinen` kayıtlarının temizliği. VERİ DEĞİŞTİRİR, geri alınamaz: her öğeden Google'dan
 -- gelen `ad` atılır; damgası olmayan koordinat boşalır (`lat`/`lng` null; öğe, kategori ve place_id kalır). Bundan sonra yayında bu
 -- öğelerden açılan yer koordinatsız açılır (KK2). Taslağın `updated_at`'i değişmez (editörde "Taslak değişiklik var" oynamaz).

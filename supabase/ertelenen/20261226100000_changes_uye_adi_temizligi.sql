@@ -1,3 +1,5 @@
+-- #837 (#644 Ece kararı C): ERTELENDİ. Otomatik migration akışında çalışmaz; mağaza yayınından önce `supabase-ertelenen`
+-- iş akışıyla, Ece onayıyla çalışır (`supabase/ertelenen/README.md`). Aşağıdaki "supabase-migrate elle" notunun yerine geçer.
 -- #383 eski satırların temizliği (Ece kararı A, 26 Kasım). Kural 20261226000000 ile aynı: `changes`'ta üyenin görünen adı
 -- kalmaz. Satır silinmez; Sohbet'teki ve "Son değişiklikler"deki satır sayısı değişmez.
 -- - `members` ekleme/silme satırı (`field` boş): `old`/`new` jsonb'sinden `display_name` anahtarı çıkar.
