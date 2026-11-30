@@ -182,6 +182,8 @@ describe('ekran', () => {
     };
     const ekran = ciz();
     expect(ekran.getByRole('header', { name: 'Gezilerim' })).toBeTruthy();
+    // #597 KK2: ♥ Kaydettiklerim yalnız Keşfet'in üst çubuğunda.
+    expect(ekran.queryByRole('button', { name: 'Kaydettiklerim' })).toBeNull();
     const yeni = ekran.getByTestId('gezilerim-yeni');
     expect(StyleSheet.flatten(yeni.props.style)).toMatchObject({ height: 38, borderRadius: 19, borderWidth: 1.5, borderColor: '#152a6b' });
     fireEvent.press(yeni);

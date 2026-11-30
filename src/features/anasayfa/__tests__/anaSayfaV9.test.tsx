@@ -150,11 +150,29 @@ describe('#569 KK1 üst kısım', () => {
     expect(e.queryByText('Seyahat')).toBeNull();
   });
 
-  it('♥ Kaydettiklerim (tasarım bekliyor) profilin solunda, eski görünümüyle; Kaydettiklerim açılır', async () => {
+  it('#597 KK1–KK4: ♥ Kaydettiklerim kanvastaki gibi (24 px çizgi kalp, Gece, 2 px, içi boş, daire yok, 44×44, profile 4 pt); Kaydettiklerim açılır', async () => {
     const e = render(<AnaSayfa />);
     await profil(e);
     const kalp = e.getByRole('button', { name: 'Kaydettiklerim' });
-    expect(duz(kalp.props.style)).toMatchObject({ width: 36, height: 36, borderRadius: 18 });
+    const st = duz(kalp.props.style);
+    expect(st).toMatchObject({ width: 44, height: 44 });
+    expect(st.backgroundColor).toBeUndefined();
+    expect(st.borderRadius).toBeUndefined();
+    expect(kalp.props.hitSlop).toBeUndefined();
+    const bosluk = (n: { props: { style?: unknown } } | null) => (n && typeof n.props.style !== 'function' ? (duz(n.props.style) ?? {}).gap : undefined);
+    let ust = kalp.parent;
+    while (ust && bosluk(ust) === undefined) ust = ust.parent;
+    expect(bosluk(ust)).toBe(4);
+    const svg = e.UNSAFE_root.findAll((n) => n.props.viewBox === '0 0 24 24' && n.props.width === 24 && n.props.strokeWidth === 2).filter((n) => {
+      let p = n.parent;
+      while (p && p.props.testID !== 'ana-kaydettiklerim') p = p.parent;
+      return !!p;
+    });
+    expect(svg.length).toBeGreaterThan(0);
+    expect(svg[0].props).toMatchObject({ height: 24, fill: 'none', stroke: '#152a6b', strokeLinecap: 'round', strokeLinejoin: 'round' });
+    expect(svg[0].findAll((n) => n.props.d === 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z').length).toBeGreaterThan(0);
+    // Rozet ya da sayı yok.
+    expect(within(kalp).queryAllByText(/./)).toHaveLength(0);
     const sira = e.UNSAFE_root.findAll((n) => typeof n.type === 'string' && (n.props.accessibilityLabel === 'Kaydettiklerim' || n.props.testID === 'ana-profil')).map((n) => n.props.accessibilityLabel ?? n.props.testID);
     expect(sira).toEqual(['Kaydettiklerim', 'Profil']);
     fireEvent.press(kalp);

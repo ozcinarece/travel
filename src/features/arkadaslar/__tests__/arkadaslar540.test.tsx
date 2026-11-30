@@ -61,6 +61,13 @@ describe('#540', () => {
     expect(screen.queryByText('Arkadaşların gezilerini paylaşınca burada görünür.')).toBeNull();
   });
 
+  it('#597 KK2: ♥ Kaydettiklerim yalnız Keşfet\'te; Arkadaşlar\'ın üst çubuğunda yok', () => {
+    mockOturum.hesapli = false;
+    render(<ArkadaslarEkrani />);
+    expect(screen.getByText(MISAFIR)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Kaydettiklerim' })).toBeNull();
+  });
+
   it('KK1: misafirin kişisi yoksa da hesap cümlesi', () => {
     mockOturum.hesapli = false;
     mockDurum.kisiler = [];
