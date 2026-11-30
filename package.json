@@ -67,6 +67,7 @@
     "test": "jest",
     "db:test": "bash supabase/tests/run.sh",
     "web:derle": "bash scripts/web-derle.sh",
+    "icerik:il-tablosu": "node scripts/il-tablosu.mjs",
     "e2e": "playwright test"
   },
   "private": true,

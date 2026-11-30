@@ -6,7 +6,7 @@ import { GeriHapi } from '@/components/harita/HaritaEkrani';
 import { SehirRehberi } from '@/components/icerik/SehirRehberi';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Buton } from '@/components/ui/Buton';
-import { ilSlugu, useIlYerleri } from '@/features/icerik/ilOnerileri';
+import { ilEslesmesi, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { geriYaDaGezi } from '@/features/gezi/gezinti';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
@@ -27,7 +27,8 @@ export default function RehberEkrani() {
   const kenar = useSafeAreaInsets();
   const eslesen = seyahat.data ? sehirEslestir(sehirler.data, { ad: seyahat.data.city_label, lat: seyahat.data.lat, lng: seyahat.data.lng }) : undefined;
   // #401 KK6: ilin yayında listesi (Gezilecek yerler girişi ve bölüm satırları); yoksa rehber bugünkü gibi.
-  const ilYerleri = useIlYerleri(seyahat.data && eslesen ? ilSlugu(eslesen, seyahat.data.city_label) : null);
+  const ilEs = seyahat.data && eslesen ? ilEslesmesi(eslesen, seyahat.data.city_label) : null;
+  const ilYerleri = useIlYerleri(ilEs);
   if (!id || !seyahat.data) return <SeyahatYukleme sorgular={[seyahat]} kimlikYok={!id} />;
   const sehir = sehirEslestir(sehirler.data, { ad: seyahat.data.city_label, lat: seyahat.data.lat, lng: seyahat.data.lng });
   const anaSayfa = () => geriYaDaGezi(id);
@@ -53,6 +54,7 @@ export default function RehberEkrani() {
       onRehberMekanlari={() => router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/kesfet', params: { id, cekmece: 'rehber' } })}
       // #401 KK6 (`Ekran07cIlOnerileri` D): "{il}'de gezilecek N yer · Listeyi gör" → Gezilecek yerler.
       ilYerleri={ilYerleri.data}
+      ilAdi={ilEs?.ad}
       ilYukleniyor={sehirler.isPending || ilYerleri.isLoading}
       onGezilecekYerler={() => router.push({ pathname: '/seyahat/[id]/gezilecek', params: { id } })}
     />

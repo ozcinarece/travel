@@ -4,11 +4,13 @@
 // Saf kurallar üstte (testli), veri kancaları altta. PRD §7: tablodan yalnız place_id, primary_type ve konum gelir; ad ve
 // `neden` Rehber'in ya da Ece'nin metni.
 import { useQuery } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import { mesafeM } from '@/components/harita/geo';
 import type { OnerilenMekan } from '@/features/sihirbaz/onerilenler';
 import { birKezDene, hafifOnbellek, oneriSirala, type HafifYer, type OneriCipi } from '@/features/yerler/api';
 import { SUZGEC_SIRASI, type IlKategori } from '@/features/yonetim/ilOneri';
+import { ILCE_ILI, ILLER } from '@/features/icerik/ilTablosu';
 import { slugUret } from '@/features/yonetim/gezi';
 import { t } from '@/i18n';
 import { bulunmaEkli } from '@/lib/ek';
@@ -37,11 +39,62 @@ export type IlSekmesi = IlKategori | null;
 /** Kanvas: "merkeze_km 5 ve altıysa km yazmaz, yalnız ilçe". */
 export const KM_ESIGI = 5;
 
-/** İl listesinin anahtarı: rehber şehrinin slug'ı, yoksa seyahatin şehir adından (BO ile aynı slug kuralı). */
+/**
+ * #777 KK1.2: il olmayan rehber şehri → il ve şehrin ilçeleri (KK2'de önce gelir). Rehberdeki her şehrin bir ile çözüldüğü
+ * testte denetlenir (`icerik/yerler`, `icerik/geziler`); scripts/il-tablosu.mjs `BOLGELER` ile aynı (o da 4. yolda).
+ */
+export const REHBER_ILI: Readonly<Record<string, { il: string; ilceler: readonly string[] }>> = {
+  kapadokya: { il: 'nevsehir', ilceler: ['Merkez', 'Ürgüp', 'Avanos', 'Derinkuyu', 'Gülşehir'] },
+  safranbolu: { il: 'karabuk', ilceler: ['Safranbolu'] },
+  amasra: { il: 'bartin', ilceler: ['Amasra'] },
+  sapanca: { il: 'sakarya', ilceler: ['Sapanca'] },
+};
+
+/**
+ * Seyahatin il listesi eşleşmesi: il slug'ı, il adı (KK3: il listesi başlıkları, "Muğla'da öne çıkanlar") ve (yalnız rehber
+ * bölgesi ya da ilçe yolunda) önce gelecek ilçeler.
+ */
+export type IlEslesmesi = { slug: string; ad: string; ilceler: readonly string[] | null };
+
+const eslesme = (slug: string, ilceler: readonly string[] | null): IlEslesmesi => ({ slug, ad: ILLER[slug] ?? slug, ilceler });
+
+/**
+ * #777 KK1: il listesinin anahtarı kendi verimizden (Google yok); ilk eşleşen kazanır:
+ * 1. rehber şehrinin slug'ı bir il slug'ıysa o; 2. rehber şehri → il tablosu (`REHBER_ILI`); 3. `city_label`'ın virgülle
+ * ayrılmış her parçası 81 il adıyla; 4. aynı parçalar ilçe → il tablosuyla (`ILCE_ILI`, icerik/iller'den üretilir; rehber
+ * bölge adları da orada, rehber listesi yüklenmemişken "Kapadokya" da Nevşehir'i bulur; birden çok ilde geçen ilçe adı null).
+ * Karşılaştırma BO slug kuralıyla (`slugUret`: "MUĞLA" = "Muğla" = "mugla", "İ" dahil). Eşleşme yoksa null (Google yedeği).
+ */
+export function ilEslesmesi(rehberSehir: { slug: string } | undefined, sehirAdi: string | null | undefined): IlEslesmesi | null {
+  const rehber = rehberSehir?.slug;
+  if (rehber && ILLER[rehber]) return eslesme(rehber, null);
+  if (rehber && REHBER_ILI[rehber]) return eslesme(REHBER_ILI[rehber].il, REHBER_ILI[rehber].ilceler);
+  const parcalar = (sehirAdi ?? '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 2)
+    .map(slugUret);
+  const il = parcalar.find((p) => ILLER[p]);
+  if (il) return eslesme(il, null);
+  const ilce = parcalar.map((p) => ILCE_ILI[p]).find(Boolean);
+  return ilce ? eslesme(ilce.il, ilce.ilceler) : null;
+}
+
+/** İl listesinin anahtarı (`ilEslesmesi` ile aynı kural; sihirbaz planı); eşleşme yoksa null. */
 export function ilSlugu(rehberSehir: { slug: string } | undefined, sehirAdi: string | null | undefined): string | null {
-  if (rehberSehir?.slug) return rehberSehir.slug;
-  const ad = (sehirAdi ?? '').split(',')[0].trim();
-  return ad.length >= 2 ? slugUret(ad) : null;
+  return ilEslesmesi(rehberSehir, sehirAdi)?.slug ?? null;
+}
+
+/**
+ * #777 KK2: ilçe/bölge eşleşmesinde önce o ilçelerin yerleri, sonra ilin geri kalanı; her grupta `sira`. Dönen satırların
+ * `sira`'sı görünen sıraya (1'den) yeniden verilir; sekmeler ve numaralar (Yer ekle v18 pinleri) bu sırayı izler. İl adıyla
+ * eşleşmede (`ilceler` yok) liste olduğu gibi (yalnız `sira`) döner.
+ */
+export function ilceOnde<T extends Pick<IlYeri, 'ilce' | 'sira'>>(liste: readonly T[], ilceler: readonly string[] | null | undefined): T[] {
+  if (!ilceler?.length) return [...liste];
+  const onde = new Set(ilceler.map(slugUret));
+  const grup = (y: T) => (y.ilce && onde.has(slugUret(y.ilce)) ? 0 : 1);
+  return [...liste].sort((a, b) => grup(a) - grup(b) || a.sira - b.sira).map((y, i) => ({ ...y, sira: i + 1 }));
 }
 
 /** Kanvas sırası (BO `SUZGEC_SIRASI`); yalnız listede yeri olan kategoriler. */
@@ -127,16 +180,21 @@ const GUN_MS = 24 * 60 * 60 * 1000;
 const ALANLAR = 'id, sira, ad, kategori, ilce, merkeze_km, neden, place_id, primary_type, lat, lng';
 
 /**
- * Yayındaki il listesinin görünür satırları, `sira` ile. RLS anonim ve kullanıcıya zaten yalnız bunları okutur; yönetici
- * taslağı da okuyabildiği için yayın ve görünürlük burada da süzülür (Ece uygulamada taslağı görmez).
+ * Yayındaki il listesinin görünür satırları, `sira` ile; ilçe/bölge eşleşmesinde önce o ilçeler (#777 KK2, `ilceOnde`). RLS
+ * anonim ve kullanıcıya zaten yalnız bunları okutur; yönetici taslağı da okuyabildiği için yayın ve görünürlük burada da süzülür
+ * (Ece uygulamada taslağı görmez). Ham liste il slug'ıyla önbellekte; sıralama `select`te (istek yok).
  */
-export function useIlYerleri(slug: string | null) {
+export function useIlYerleri(eslesme: IlEslesmesi | null) {
+  const slug = eslesme?.slug ?? null;
+  const ondeAnahtar = (eslesme?.ilceler ?? []).join('|');
+  const select = useCallback((liste: IlYeri[]) => ilceOnde(liste, ondeAnahtar ? ondeAnahtar.split('|') : null), [ondeAnahtar]);
   return useQuery({
     queryKey: ['il-yerleri', slug],
     enabled: !!slug,
     staleTime: 60 * 60 * 1000,
     // Liste yoksa ya da alınamazsa Keşfet bugünkü akışa (Google şehir listesi) geçer; uzun yeniden denemeler onu geciktirmesin.
     retry: birKezDene,
+    select,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('il_oneriler')

@@ -60,7 +60,7 @@ import { cekmeceAltSatiri, gezdimEylemi, yarinAltSatiri, yarinHedefi, yolAltSati
 import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
 import { useGuneEkle } from '@/features/gezi/bugunEkle';
 import { eklenenleriSabitle, yakindaAdaylari, type YakinAday } from '@/features/gezi/yakinda';
-import { ilSlugu, kategoriAdi, useIlYerleri } from '@/features/icerik/ilOnerileri';
+import { ilEslesmesi, kategoriAdi, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { bacakSecimi, hapCifti, hapPinId, seciciBasligi, seciciSecenekleri } from '@/features/program/bacakSecimi';
 import { kartKamerasi, kartListesi, odakKarti, type DurakKarti } from '@/features/program/durakKarti';
 import { geriKalmaHesapla, kaydirmaYazimi } from '@/features/program/geriKalma';
@@ -1032,7 +1032,7 @@ function ProgramSekmesi({
   const sehir = sehirEslestir(sehirler.data, { ad: seyahat.city_label, lat: seyahat.lat, lng: seyahat.lng });
   const sehirYerleri = useSehirYerleri(sehir?.id);
   // #532 KK3: "Akşam için yakında" — il listesi (#401) de aday kaynağı (kendi veritabanımız).
-  const ilYerleri = useIlYerleri(ilSlugu(sehir, seyahat.city_label));
+  const ilYerleri = useIlYerleri(ilEslesmesi(sehir, seyahat.city_label));
   const guneEkleKanca = useGuneEkle(seyahat.id);
   const [aksamEklenenler, setAksamEklenenler] = useState<Set<string>>(() => new Set());
   // #536 inceleme 5: çevrimdışıyken akşam satırlarının + düğmesi pasif.

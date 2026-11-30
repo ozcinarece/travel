@@ -56,7 +56,7 @@ import { useDuragaAta, useDuraklar, useGunler } from '@/features/gunler/sorgular
 import { harcamaOzeti, hatirlatmaVakti } from '@/features/harcama/hesap';
 import { kisiler as kisiKaynagi } from '@/features/harcama/metin';
 import { useHarcamalar, useIbanlar, useOdesmeler } from '@/features/harcama/sorgular';
-import { ilSlugu, kategoriAdi, useIlYerleri } from '@/features/icerik/ilOnerileri';
+import { ilEslesmesi, kategoriAdi, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { sehirEslestir, useSehirler, useSehirYerleri } from '@/features/icerik/sorgular';
 import { OTEL_SERIT_ONEKI } from '@/features/konaklama/otelSeridi';
 import type { Konaklama } from '@/features/konaklama/plan';
@@ -238,7 +238,7 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   const sehir = sehirEslestir(sehirler.data, { ad: seyahat.city_label, lat: seyahat.lat, lng: seyahat.lng });
   const sehirYerleri = useSehirYerleri(sehir?.id);
   // #532 KK2: il listesi (#401) de aday kaynağı; seyahat açılışında bir sorgu, kendi veritabanımız.
-  const ilYerleri = useIlYerleri(ilSlugu(sehir, seyahat.city_label));
+  const ilYerleri = useIlYerleri(ilEslesmesi(sehir, seyahat.city_label));
 
   const uyeListesi = useMemo(() => uyeler.data ?? [], [uyeler.data]);
 

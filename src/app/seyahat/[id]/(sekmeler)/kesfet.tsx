@@ -32,7 +32,7 @@ import { AlandaAraHapi, CekmeceKartlari, CekmeceSatirlari, CekmeceSeridi, Harita
 import { EkCip, HizliCipler } from '@/components/kesfet/HizliCipler';
 import { IlCekmeceGovdesi, IlCekmeceSeridi } from '@/components/kesfet/IlCekmecesi';
 import type { SayfaHali } from '@/components/harita/AltSayfa';
-import { doluKategoriler, ilHaritaYerleri, ilSlugu, ilYeriMekani, kategoriAdi, mekanHafifi, sekmeyeGore, useIlFotolari, useIlYerleri, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
+import { doluKategoriler, ilEslesmesi, ilHaritaYerleri, ilYeriMekani, kategoriAdi, mekanHafifi, sekmeyeGore, useIlFotolari, useIlYerleri, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
 import { bolgeHaplari, ekleyenBilgisi, gorunurGunPinleri, gunDurakPinleri, kartaGoreKaydirma, listedekiGunleri, listendeAltSatir, listendeNoktaRengi, oneriPinPlani, uzaklikMetni, YAKININDA_CIPLERI, yakinindaAnahtari, yakinindaYokMetni, type BolgeHapi, type PlanYeri, type Ekleyen } from '@/features/yerler/yerEkleV18';
 import { YUZEN_KART_ALT, YUZEN_KART_YUKSEKLIK, YuzenKart, type YakinindaCipi } from '@/components/kesfet/YuzenKart';
 import { ListendekilerGovdesi, ListendekilerSeridi, type ListendekiSatir } from '@/components/kesfet/ListendekilerCekmecesi';
@@ -287,7 +287,7 @@ function Kesfet({
   const sehirler = useSehirler();
   const rehberSehir = sehirEslestir(sehirler.data, { ad: seyahat.city_label, lat: seyahatMerkezi?.lat ?? null, lng: seyahatMerkezi?.lng ?? null });
   // #401 KK6: il listesinin anahtarı (aşağıda).
-  const ilSlug = sehirler.isPending ? null : ilSlugu(rehberSehir, seyahat.city_label);
+  const ilEs = sehirler.isPending ? null : ilEslesmesi(rehberSehir, seyahat.city_label);
   const sehirLat = sehirler.isPending ? null : (rehberSehir?.lat ?? seyahatMerkezi?.lat ?? null);
   const sehirLng = sehirler.isPending ? null : (rehberSehir?.lng ?? seyahatMerkezi?.lng ?? null);
   const sehirMerkezi = useMemo(() => (sehirLat == null || sehirLng == null ? null : { lat: sehirLat, lng: sehirLng }), [sehirLat, sehirLng]);
@@ -297,7 +297,7 @@ function Kesfet({
   // altı çizili kategori sekmeleri); Keşfet'in hızlı çipleri, filtre düğmesi ve açılıştaki şehir listesi (Google yakın arama)
   // kalkar — Google yalnız çekmecenin altındaki "Yakındaki diğer yerler" açılınca istenir. Liste istenirken de Google'a gidilmez;
   // liste yoksa (ya da alınamadıysa) ekran bugünkü gibi.
-  const ilYerleri = useIlYerleri(ilSlug);
+  const ilYerleri = useIlYerleri(ilEs);
   const ilListesi = ilYerleri.data && ilYerleri.data.length > 0 ? ilYerleri.data : null;
   // Şehirler ya da il listesi gelirken eski Keşfet parçaları (hızlı çipler, filtre, şerit) çizilmez; sonra kaybolmasınlar.
   const ilBekliyor = sehirler.isPending || ilYerleri.isLoading;
@@ -318,10 +318,10 @@ function Kesfet({
   const seyahatLat = seyahatMerkezi?.lat;
   const seyahatLng = seyahatMerkezi?.lng;
   const merkezKonumu = useMemo((): Konum | null => (typeof seyahatLat === 'number' && typeof seyahatLng === 'number' ? { lat: seyahatLat, lng: seyahatLng } : null), [seyahatLat, seyahatLng]);
-  // #758 KK3: bölge hapları — yalnız yayında il listesi olan şehirde; listenin konumlu yerleri yakınlıkla gruplanır.
-  const ilAdi = sehirAdi.split(',')[0].trim();
+  // #758 KK3: bölge hapları — yalnız yayında il listesi olan şehirde; listenin konumlu yerleri yakınlıkla gruplanır. #777 KK3: il adı eşleşmeden.
+  const ilAdi = ilEs?.ad ?? sehirAdi.split(',')[0].trim();
   // #758: il adının bulunma eki ("Bolu'da"); ek bulunamazsa ekli metinler yerine eksiz metin kullanılır.
-  const ilEkli = useMemo(() => { const ad = sehirAdi.split(',')[0].trim(); return ad ? bulunmaEkli(ad) : null; }, [sehirAdi]);
+  const ilEkli = useMemo(() => (ilAdi ? bulunmaEkli(ilAdi) : null), [ilAdi]);
   const bolgeHapListesi = useMemo(
     (): BolgeHapi[] =>
       ilListesi

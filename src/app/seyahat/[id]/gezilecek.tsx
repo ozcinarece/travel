@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GezilecekYerler, RehbereDonUst } from '@/components/icerik/GezilecekYerler';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Buton } from '@/components/ui/Buton';
-import { ilSlugu, useIlYerleri } from '@/features/icerik/ilOnerileri';
+import { ilEslesmesi, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
@@ -24,7 +24,8 @@ export default function GezilecekYerlerEkrani() {
   const sehirler = useSehirler();
   const kenar = useSafeAreaInsets();
   const sehir = seyahat.data ? sehirEslestir(sehirler.data, { ad: seyahat.data.city_label, lat: seyahat.data.lat, lng: seyahat.data.lng }) : undefined;
-  const yerler = useIlYerleri(seyahat.data && !sehirler.isPending ? ilSlugu(sehir, seyahat.data.city_label) : null);
+  const ilEs = seyahat.data && !sehirler.isPending ? ilEslesmesi(sehir, seyahat.data.city_label) : null;
+  const yerler = useIlYerleri(ilEs);
   const geri = () => (router.canGoBack() ? router.back() : id ? router.replace({ pathname: '/seyahat/[id]/rehber', params: { id } }) : undefined);
   const listeYok = !!seyahat.data && !sehirler.isPending && !yerler.isLoading && !yerler.isError && !yerler.data?.length;
   useEffect(() => {
@@ -51,7 +52,7 @@ export default function GezilecekYerlerEkrani() {
       </View>
     );
   }
-  return <GezilecekYerler seyahat={seyahat.data} il={sehir?.ad ?? seyahat.data.city_label} yerler={yerler.data} onGeri={geri} />;
+  return <GezilecekYerler seyahat={seyahat.data} il={ilEs?.ad ?? sehir?.ad ?? seyahat.data.city_label} yerler={yerler.data} onGeri={geri} />;
 }
 
 const s = StyleSheet.create({

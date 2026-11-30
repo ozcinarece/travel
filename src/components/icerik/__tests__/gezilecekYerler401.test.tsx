@@ -74,6 +74,12 @@ describe('#401 KK6 şehir rehberi il listesiyle', () => {
     expect(onGezilecek).toHaveBeenCalled();
   });
 
+  it('#777 KK3: rehber bölgesi (Kapadokya) il listesinin başlığında ilin adı', () => {
+    const kapadokya = { id: 's2', ad: 'Kapadokya', slug: 'kapadokya', kapak_url: null, ozet: null, lat: 38.64, lng: 34.83 } as never;
+    render(<SehirRehberi sehir={kapadokya} sehirlerYukleniyor={false} onGeri={() => undefined} seyahat={SEYAHAT_KISA} onRehberMekanlari={jest.fn()} ilYerleri={YERLER} ilAdi="Nevşehir" onGezilecekYerler={jest.fn()} />);
+    expect(screen.getByText("Nevşehir'de gezilecek 4 yer")).toBeTruthy();
+  });
+
   it('il listesi yoksa bugünkü satır kalır', () => {
     render(<SehirRehberi sehir={SEHIR} sehirlerYukleniyor={false} onGeri={() => undefined} seyahat={SEYAHAT_KISA} onRehberMekanlari={jest.fn()} ilYerleri={[]} onGezilecekYerler={jest.fn()} />);
     expect(screen.getByText('18 rehber mekânı')).toBeTruthy();
