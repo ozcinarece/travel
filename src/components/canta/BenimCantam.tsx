@@ -4,6 +4,8 @@
 // ver" (KK9). Altta "+ Eşya ekle". Başlıkta ⋯ (#806 KK+T1: "Listemden doldur"). Boşken (#806 KK+T3, kanvas r38
 // `Canta_v20_Haller` 2) ilerleme çubuğu yok: ortada "Çantan boş", açıklama ve çerçeveli "Listemden doldur". Hata ve Geri al alttaki
 // koyu bantta (`bant`, KK1 · KK+T4).
+// #817 KK2 (kanvas r40 `Canta_v21_Ver` 2 · 3b): sola kaydırınca "Bu geziden çıkar"ın soluna "Ver" (92 pt Gece, 13/800 beyaz);
+// uzun basma da kalır. Gezide benden başka üye yoksa (`onVer` yok) ikisi de yok.
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -31,7 +33,7 @@ type Props = {
   onDoldur: () => void;
   onIsaretle: (m: CantaMaddesi) => void;
   onCikar: (m: CantaMaddesi) => void;
-  /** KK9: uzun bas → "Başkasına ver". */
+  /** KK9 · #817 KK2: kaydırınca "Ver" ve uzun bas → "Başkasına ver"; gezide başka üye yoksa verilmez. */
   onVer?: (m: CantaMaddesi) => void;
   onEsyaEkle: () => void;
 };
@@ -95,7 +97,14 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
           <View key={g.anahtar}>
             <GrupBasligi baslik={g.baslik} sayi={t('canta.benim.grupSayi', { n: g.ogeler.filter((m) => m.cantada).length, m: g.ogeler.length })} />
             {g.ogeler.map((m) => (
-              <KaydirilirSatir key={m.id} etiket={m.ad} metin={t('canta.benim.cikar')} genislik={104} kose={0} onCikar={() => onCikar(m)}>
+              <KaydirilirSatir
+                key={m.id}
+                etiket={m.ad}
+                metin={t('canta.benim.cikar')}
+                genislik={104}
+                kose={0}
+                onCikar={() => onCikar(m)}
+                ek={onVer ? { metin: t('canta.ver.dugme'), zemin: renk.ana, genislik: 92, onPress: () => onVer(m) } : undefined}>
                 {satir(m)}
               </KaydirilirSatir>
             ))}

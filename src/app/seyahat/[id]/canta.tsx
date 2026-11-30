@@ -6,6 +6,8 @@
 // (KK2). Ekran hataları alttaki koyu bantta, "Tekrar dene" ile (KK1, KK+T4, KK+P2-2). Ortak maddeyi silme ve "Başkasına ver" bantta
 // 5 sn "Geri al" ile (KK+P2-1, KK+P2-3): işlem bant kapanınca yazılır (Listem'deki mekan çıkarma gibi, #387); Geri al basılırsa
 // hiçbir şey yazılmaz, madde herkes için olduğu gibi (getiren ve "çantada" dahil) kalır.
+// #817 (kanvas r40 `Canta_v21_*`): "Başkasına ver" yalnız verilecek biri varsa sunulur (KK2: tek kişilik gezide kaydırmada "Ver"
+// ve uzun basma yok); çekmece "Kime verilsin?" (KK3).
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
@@ -171,8 +173,10 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   const kaydedilenEsya = useRef<string | null>(null);
   const geziAdi = seyahatAdi(seyahat);
   const kisiler = cantaKisileri(uyeler, benId, yuzRengi);
-  // KK9: verilecek kişiler — ben ve (ortak maddede) bugünkü getiren hariç.
-  const verilecekKisiler = kisiler.filter((k) => !k.ben && k.id !== verilecek?.getiren_id);
+  // KK9: verilecek kişiler — ben ve (ortak maddede) bugünkü getiren hariç. #817 KK2: kimse yoksa "Ver" sunulmaz.
+  const verAdaylari = (m: CantaMaddesi | null) => kisiler.filter((k) => !k.ben && k.id !== m?.getiren_id);
+  const verilecekKisiler = verAdaylari(verilecek);
+  const digerUyeVar = kisiler.some((k) => !k.ben);
   const benimOrtak = ustlendiklerim(ortak, benId);
   const ozet = ortakOzeti(ortak);
 
@@ -363,6 +367,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
             setOrtakSayfa({ anahtar: Date.now(), madde: m });
           }}
           onVer={setVerilecek}
+          verilebilir={(m) => verAdaylari(m).length > 0}
           onSil={ortakMaddeyiSil}
           onEkle={() => {
             setOrtakHata(null);
@@ -383,7 +388,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
           onDoldur={doldurAc}
           onIsaretle={isaretle}
           onCikar={(m) => cikarMaddeyi(m.id)}
-          onVer={setVerilecek}
+          onVer={digerUyeVar ? setVerilecek : undefined}
           onEsyaEkle={() => {
             setEsyaHata(null);
             kaydedilenEsya.current = null;
@@ -426,7 +431,6 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
           onKapat={() => setVerilecek(null)}
           maddeAdi={verilecek.ad}
           kisiler={verilecekKisiler}
-          mesgul={false}
           onVer={ver}
         />
       ) : null}

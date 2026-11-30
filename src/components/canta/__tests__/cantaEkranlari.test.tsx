@@ -138,12 +138,16 @@ describe('#800 KK5 Listemden doldur', () => {
     expect(onBosBasla).toHaveBeenCalledWith(['kamp', 'araba']);
   });
 
-  it('#822 KK2: listede eşya var ama seçilen türlere uyan yoksa "Bu türlere uyan eşya yok."; tür hapları görünür kalır', () => {
+  it('#822 KK2 · #817 KK8 (3c): listede eşya var ama seçilen türlere uyan yoksa kutuda yalnız "Bu türlere uyan eşya yok." ve "Eşya listeme git"; tür hapları görünür kalır', () => {
     // Kamp ve araba eşyaları çantada; Mayo ve Şnorkel (deniz) çantada değil ama türe uymuyor.
     const kampAraba = LISTE.filter((e) => !e.etiketler.length || e.etiketler.some((x) => ['kamp', 'araba'].includes(x))).map((e) => madde(e.ad, e.kategori!, false));
-    ciz(kampAraba);
-    expect(screen.getByText('Eklenecek eşya yok')).toBeTruthy();
-    expect(screen.getByText('Bu türlere uyan eşya yok.')).toBeTruthy();
+    const { onBosBasla } = ciz(kampAraba);
+    expect(screen.queryByText('Eklenecek eşya yok')).toBeNull();
+    expect(screen.getByText('Bu türlere uyan eşya yok.').props.style).toEqual(expect.objectContaining({ fontSize: 15, color: '#5B6178' }));
+    expect(screen.getByText('Eşya listeme git')).toBeTruthy();
+    expect(screen.queryByText('En az bir tür seç')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Çantaya geç' }));
+    expect(onBosBasla).toHaveBeenCalledWith(['kamp', 'araba']);
     expect(screen.queryByText('Listendeki her şey çantanda.')).toBeNull();
     expect(screen.queryByText('Türü değiştir')).toBeNull();
     // Haplar yerinde: deniz seçilince Mayo ve Şnorkel gelir.
@@ -156,6 +160,21 @@ describe('#800 KK5 Listemden doldur', () => {
     ciz([], [esya('Mayo', 'kiyafet', ['deniz']), esya('Şnorkel', 'plaj', ['deniz'])]);
     expect(screen.getByText('Bu türlere uyan eşya yok.')).toBeTruthy();
     expect(screen.queryByText('Listendeki her şey çantanda.')).toBeNull();
+  });
+
+  it('#817 KK8 (3d): hiç tür seçili değilse kutu yok; "Bu gezi ne tür?" altında "En az bir tür seç" (13 #5B6178), "Çantaya geç" pasif', () => {
+    ciz([], [esya('Mayo', 'kiyafet', ['deniz']), esya('Şnorkel', 'plaj', ['deniz'])]);
+    // Kayıtlı türler (kamp, araba) kaldırılır.
+    fireEvent.press(hap('Kamp'));
+    fireEvent.press(hap('Araba yolculuğu'));
+    expect(screen.queryByText('Bu türlere uyan eşya yok.')).toBeNull();
+    expect(screen.queryByText('Eşya listeme git')).toBeNull();
+    expect(screen.getByText('En az bir tür seç').props.style).toEqual(expect.objectContaining({ fontSize: 13, color: '#5B6178' }));
+    expect(screen.getByRole('button', { name: 'Çantaya geç' }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    // Bir tür seçilince ipucu gider, eşyalar gelir.
+    fireEvent.press(hap('Deniz tatili'));
+    expect(screen.queryByText('En az bir tür seç')).toBeNull();
+    expect(screen.getByText('2 eşyayı çantama ekle')).toBeTruthy();
   });
 
   it('#806 KK+T3: eşya listesi boşsa "Eşya listen boş."', () => {

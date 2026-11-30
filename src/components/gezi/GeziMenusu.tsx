@@ -1,4 +1,4 @@
-// #181 KK4: kapaktaki ⋯ menü — (#432: Geziyi paylaş ·) (#800: Çanta, KK10: üstlenilmeyen ortak eşya sayısıyla ·) Yeniden adlandır · Tarihleri değiştir · Seyahati sil (sahip) / Seyahatten ayrıl (üye). Silme ve
+// #181 KK4: kapaktaki ⋯ menü — (#432: Geziyi paylaş ·) (#800: Çanta, KK10 · #817 KK7: boşta ortak eşya sayısı rozette ·) Yeniden adlandır · Tarihleri değiştir · Seyahati sil (sahip) / Seyahatten ayrıl (üye). Silme ve
 // ayrılma #174 ile aynı onay ve dönüş (Seyahatler + bildirim). Tarih kısalırsa sondaki günlerin durakları için onay istenir.
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -98,14 +98,20 @@ export function GeziMenusu({ acik, onKapat, seyahat, gunler, duraklar, sahip, uy
 
   return (
     <>
+      {/* #817 KK7: kanvas r40 `Canta_v21_Ver` 7 bu menüyü v7p çekmecesiyle çiziyor (perde %38, tutamaç, 18/800 başlık, 48 px satır). */}
       <SecimMenusu
         acik={acik}
+        gorunus="v7p"
         baslik={seyahatAdi(seyahat)}
         onKapat={onKapat}
         secenekler={[
           ...(onPaylas ? [{ etiket: t('paylasim.menu'), onPress: onPaylas }] : []),
-          // #800: Çanta; KK10: üstlenilmeyen ortak eşya varsa "Çanta (2 üstlenilmedi)".
-          { etiket: ustlenilmedi > 0 ? t('canta.menuSayili', { n: ustlenilmedi }) : t('canta.menu'), onPress: () => router.push({ pathname: '/seyahat/[id]/canta', params: { id: seyahat.id } }) },
+          // #800: Çanta; #817 KK7 (kanvas r40 `Canta_v21_Ver` 7): boşta ortak eşya varsa sağında sayı rozeti, okunuşu "Çanta, 2 eşya boşta".
+          {
+            etiket: t('canta.menu'),
+            rozet: ustlenilmedi > 0 ? { sayi: ustlenilmedi, etiket: t('canta.menuRozet', { n: ustlenilmedi }) } : undefined,
+            onPress: () => router.push({ pathname: '/seyahat/[id]/canta', params: { id: seyahat.id } }),
+          },
           { etiket: t('geziSayfasi.adlandir'), onPress: adlandir },
           { etiket: t('geziSayfasi.tarihleriDegistir'), onPress: () => setTarihAcik(true) },
           sahip ? { etiket: t('seyahatler.sil'), onPress: seyahatiSil, tehlike: true } : { etiket: t('davet.grup.ayril'), onPress: seyahattenAyril, tehlike: true },

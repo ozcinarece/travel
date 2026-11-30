@@ -134,6 +134,19 @@ export function AltAlan({ children, alt = 34, bant, olcum }: { children: ReactNo
   );
 }
 
+/**
+ * #817 KK1: alt alan gizliyken (ortak liste boş) bant: alan görünseydi duracağı yerde (varsayılan alan yüksekliği + 12), kenarlarda
+ * 16. Son ortak madde silinince "{ad} silindi · Geri al" bandı yerinden oynamaz.
+ */
+export function AlansizBant({ bant, alt = 34 }: { bant: ReactNode; alt?: number }) {
+  const kenar = useSafeAreaInsets();
+  return (
+    <View pointerEvents="box-none" testID="canta-bant-yeri" style={[s.bantYeri, { bottom: ALAN_VARSAYILAN + altIcBosluk(alt, kenar.bottom) + 12 }]}>
+      {bant}
+    </View>
+  );
+}
+
 /** Kaydırma alanının bugünkü alt boşluğu (alt alanın üstünde son satır görünür). */
 export const LISTE_ALT_BOSLUK = 130;
 /** Bant ölçülene kadar varsayılan yükseklik: iç 12 + 12, eylem 28. */
@@ -185,8 +198,11 @@ export function CerceveliDugme({ metin, onPress }: { metin: string; onPress: () 
   );
 }
 
-/** Turuncu düğme: 52 pt, tam yuvarlak, Mandalina; Lacivert 16/700; isteğe bağlı + (18 pt, çizgi 2,6, sağda 6). */
-export function TuruncuDugme({ metin, onPress, arti, pasif, mesgul }: { metin: string; onPress: () => void; arti?: boolean; pasif?: boolean; mesgul?: boolean }) {
+/**
+ * Turuncu düğme: 52 pt, tam yuvarlak, Mandalina; Lacivert 16/700; isteğe bağlı + (18 pt, çizgi 2,6, sağda 6). `yatay`: yan iç
+ * boşluk (varsayılan 20; #817 KK1 boş haldeki "Ortak eşya ekle" 24).
+ */
+export function TuruncuDugme({ metin, onPress, arti, pasif, mesgul, yatay }: { metin: string; onPress: () => void; arti?: boolean; pasif?: boolean; mesgul?: boolean; yatay?: number }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -194,7 +210,7 @@ export function TuruncuDugme({ metin, onPress, arti, pasif, mesgul }: { metin: s
       accessibilityState={{ disabled: !!pasif, busy: !!mesgul }}
       disabled={pasif || mesgul}
       onPress={onPress}
-      style={({ pressed }) => [s.turuncu, pasif && { opacity: 0.4 }, pressed && { opacity: 0.85 }]}>
+      style={({ pressed }) => [s.turuncu, yatay !== undefined && { paddingHorizontal: yatay }, pasif && { opacity: 0.4 }, pressed && { opacity: 0.85 }]}>
       {mesgul ? (
         <ActivityIndicator color={renk.metin} />
       ) : (
@@ -281,9 +297,12 @@ export function IlerlemeCubugu({ metin, cantada, toplam, oran }: { metin: string
   );
 }
 
-/** Kişi yüzü: tam daire, kanvas renkleri (önce ben); fotoğraf varsa o. Satırda 32 (harf 13/800), seçicide 48 (harf 18/800). */
-export function KisiYuzu({ kisi, boyut }: { kisi: CantaKisi; boyut: 32 | 48 }) {
-  return <Avatar ad={kisi.ad} url={kisi.foto} boyut={boyut} yuvarlak arkaPlan={kisi.zemin} harfRengi={kisi.harf} harfBoyutu={boyut === 32 ? 13 : 18} />;
+/** Kişi yüzü harf boyutu: satırda 32 (13/800), "Kime verilsin?" listesinde 40 (15/800, #817 KK3), seçicide 48 (18/800). */
+const YUZ_HARF = { 32: 13, 40: 15, 48: 18 } as const;
+
+/** Kişi yüzü: tam daire, kanvas renkleri (önce ben); fotoğraf varsa o. */
+export function KisiYuzu({ kisi, boyut }: { kisi: CantaKisi; boyut: 32 | 40 | 48 }) {
+  return <Avatar ad={kisi.ad} url={kisi.foto} boyut={boyut} yuvarlak arkaPlan={kisi.zemin} harfRengi={kisi.harf} harfBoyutu={YUZ_HARF[boyut]} />;
 }
 
 export const cantaStil = StyleSheet.create({
