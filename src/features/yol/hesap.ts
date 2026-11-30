@@ -260,6 +260,19 @@ export function taslakHesabi(araba: Pick<YolKarti, 'toplamKurus'>, arabadaki: nu
   return { toplamKurus: toplam, kisiBasiKurus: onluk(toplam / Math.max(1, arabadaki)) };
 }
 
+/**
+ * #790 KK1–KK2: taslak sayfası stepper'daki sayıyla açılır. Stepper üye sayısından küçük ya da eşitse ilk N üye seçili gelir:
+ * önce arabaya oy verenler (oy sırasıyla), sonra katılma sırası (`herkes` sırası). Stepper üye sayısından büyükse herkes seçili.
+ */
+export function taslakVarsayilanSecili(herkes: string[], arabaVerenler: string[], kisi: number): string[] {
+  const n = kisiSiniri(kisi);
+  if (n >= herkes.length) return herkes;
+  const verenler = arabaVerenler.filter((id, i) => herkes.includes(id) && arabaVerenler.indexOf(id) === i);
+  const sira = [...verenler, ...herkes.filter((id) => !verenler.includes(id))];
+  const secilen = new Set(sira.slice(0, n));
+  return herkes.filter((id) => secilen.has(id));
+}
+
 /** KK13: varsayılan sürücü — arabaya oy verenlerden (oy sırasıyla) arabada olan ilki; yoksa arabadakilerden ilki. */
 export function varsayilanSurucu(arabaVerenler: string[], arabadakiler: string[]): string | null {
   return arabaVerenler.find((id) => arabadakiler.includes(id)) ?? arabadakiler[0] ?? null;

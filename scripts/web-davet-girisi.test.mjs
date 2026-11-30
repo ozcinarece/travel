@@ -37,10 +37,12 @@ test('birleştirme: JS ve davet sayfaları dist\'e, eksik varlık kopyalanır, v
   };
   yaz(path.join(dist, 'r/[token].html'), 'eski');
   yaz(path.join(dist, 'r/g/[token].html'), 'eski');
+  yaz(path.join(dist, 'r/h/[slug].html'), 'eski');
   yaz(path.join(dist, JS_DIZINI, 'entry-a.js'), 'var buyuk=window.a?.b??1;');
   yaz(path.join(dist, 'assets/ortak.ttf'), 'dist');
   yaz(path.join(davet, 'r/[token].html'), '<html lang="tr"><head></head>davet</html>');
   yaz(path.join(davet, 'r/g/[token].html'), '<html lang="tr"><head></head>paylasim</html>');
+  yaz(path.join(davet, 'r/h/[slug].html'), '<html lang="tr"><head></head>hazir</html>');
   yaz(path.join(davet, JS_DIZINI, 'entry-b.js'), 'var k=window.x?.y??1;');
   yaz(path.join(davet, JS_DIZINI, 'entry-b.js.map'), '{}');
   yaz(path.join(davet, 'assets/ortak.ttf'), 'davet');
@@ -54,6 +56,8 @@ test('birleştirme: JS ve davet sayfaları dist\'e, eksik varlık kopyalanır, v
   const onYukleme = '<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/f/Figtree_400Regular.abc.woff2"/>';
   assert.equal(readFileSync(path.join(dist, 'r/[token].html'), 'utf8'), `<html lang="tr"><head>${onYukleme}</head>davet</html>`);
   assert.equal(readFileSync(path.join(dist, 'r/g/[token].html'), 'utf8'), `<html lang="tr"><head>${onYukleme}</head>paylasim</html>`);
+  // #803 KK7: hazır gezi paylaş sayfası da küçük girişle.
+  assert.equal(readFileSync(path.join(dist, 'r/h/[slug].html'), 'utf8'), `<html lang="tr"><head>${onYukleme}</head>hazir</html>`);
   ayristirilabilir(readFileSync(path.join(dist, JS_DIZINI, 'entry-b.js'), 'utf8'));
   // Uygulamanın kendi JS'i de yerinde düşürülür (KK4: Google dönüşü /giris tam uygulamada açılır).
   const uygulama = readFileSync(path.join(dist, JS_DIZINI, 'entry-a.js'), 'utf8');
@@ -86,7 +90,7 @@ test('tam uygulamanın giriş JS\'i davet sayfasına meta olarak yazılır (bir 
     writeFileSync(dosya, icerik);
   };
   yaz(path.join(dist, 'index.html'), '<html><head></head><body><script src="/_expo/static/js/web/entry-abc123.js" defer></script></body></html>');
-  for (const sayfa of ['r/[token].html', 'r/g/[token].html']) yaz(path.join(davet, sayfa), '<html><head></head><body></body></html>');
+  for (const sayfa of ['r/[token].html', 'r/g/[token].html', 'r/h/[slug].html']) yaz(path.join(davet, sayfa), '<html><head></head><body></body></html>');
   yaz(path.join(davet, JS_DIZINI, 'entry-def456.js'), 'var a=1;');
   await birlestir(dist, davet);
   const html = readFileSync(path.join(dist, 'r/[token].html'), 'utf8');

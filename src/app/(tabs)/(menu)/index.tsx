@@ -19,6 +19,7 @@ import { karsilamaKapaklari, useKarsilamaKapagi } from '@/features/anasayfa/kars
 import { bugunSatiri, geziOncesiAlt, kartGenisligi, kartSeyahatleri, kartYuzleri, seyahatKapagi, yedekKapak } from '@/features/anasayfa/v9';
 import { useArkadasPaylasimlari } from '@/features/arkadaslar/sorgular';
 import { bekleyenPaylasimiOku, bekleyenPaylasimiSil } from '@/features/paylasim/alici';
+import { bekleyenHaziriAl, hazirGeziHedefi } from '@/features/paylasim/hazir';
 import { bekleyenDavetiOku, bekleyenDavetiSil, useDavetKarsilama, useDavetKarsilandi } from '@/features/davet/sorgular';
 import { useDavetEylemleri } from '@/features/davet/uygulamaIci';
 import { useKesfetAkisi, type AkisGezisi } from '@/features/icerik/kesfetAkisi';
@@ -104,7 +105,17 @@ export default function AnaSayfa() {
           acilisKarariniKapat();
           void bekleyenPaylasimiSil();
           router.replace({ pathname: '/r/g/[token]', params: { token: paylasim } });
-        } else setBekleyenDavet(null);
+          return;
+        }
+        // #803 KK2 · KK5: hazır gezi linki (girişsiz "Seyahatime al" ya da yığını boş girişli açılış) — hazır gezi ana
+        // sayfanın üstünde açılır (geri buraya döner); "Seyahatime al"dan gelende çekmece açık. Tek seferlik: kaydı yığında
+        // kalan `r/h` ekranı aldıysa o açar (`bekleyenHaziriAl` kaydı yalnız birine verir).
+        return bekleyenHaziriAl().then((hazir) => {
+          setBekleyenDavet(null);
+          if (!hazir) return;
+          acilisKarariniKapat();
+          router.push(hazirGeziHedefi(hazir.slug, hazir.al, hazir.paylasim));
+        });
       });
     });
   }, []);

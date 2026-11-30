@@ -4,6 +4,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 
 
+import { bekleyenHaziriOku, bekleyenHaziriYaz } from '@/features/paylasim/hazir';
 import { acilisKarariAcik, acilisKarariniSifirla, kesfeteDon } from '@/lib/acilis';
 import type { SeyahatOzet } from '@/lib/tipler';
 import { yerelTarih } from '@/lib/zaman';
@@ -226,6 +227,44 @@ describe('Açılış kuralı (#276 KK2)', () => {
   });
 });
 
+// #803 KK2 · KK5: hazır gezi linkinden bekleyen dönüş — ana sayfa hazır geziyi üstüne açar (geri ana sayfaya döner),
+// "Seyahatime al"dan gelende çekmece açık (`al=1`); gezi gününde olsa da açılış kuralı Gezi'ye atmaz; tek seferlik.
+describe('Hazır gezi linkinden dönüş (#803)', () => {
+  beforeEach(() => {
+    acilisKarariniSifirla();
+    router.push.mockClear();
+    router.replace.mockClear();
+    mockDavet = null;
+    mockListe = null;
+    mockSeyahatler = [sy('aktif', gun(-1), gun(1))];
+  });
+
+  it('girişsiz "Seyahatime al" → girişten sonra aynı hazır gezi, çekmece açık; bekleyen silinir', async () => {
+    await bekleyenHaziriYaz({ slug: 'eskisehir-bir-gun', al: true, paylasim: true });
+    render(<AnaSayfa />);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: 'eskisehir-bir-gun', paylasim: '1', al: '1' } }));
+    expect(router.push).not.toHaveBeenCalledWith(geziye('aktif'));
+    expect(router.replace).not.toHaveBeenCalled();
+    await waitFor(async () => expect(await bekleyenHaziriOku()).toBeNull());
+  });
+
+  it('girişli, yığını boş açılış → hazır gezi (çekmece kapalı)', async () => {
+    await bekleyenHaziriYaz({ slug: 'eskisehir-bir-gun', al: false, paylasim: true });
+    render(<AnaSayfa />);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: 'eskisehir-bir-gun', paylasim: '1' } }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('eski /gezi/ linkinden (`eski=1`) gelende hazır gezi olay bayrağı olmadan açılır (KK9)', async () => {
+    await bekleyenHaziriYaz({ slug: 'eskisehir-bir-gun', al: false, paylasim: false });
+    render(<AnaSayfa />);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: 'eskisehir-bir-gun' } }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Ön plana geliş (#276 KK-ek3)', () => {
   const dinleyiciler: ((d: AppStateStatus) => void)[] = [];
   const onPlanaGel = () => act(() => dinleyiciler.forEach((d) => d('active')));
@@ -315,3 +354,4 @@ describe('Ön plana geliş (#276 KK-ek3)', () => {
     expect(router.push).toHaveBeenCalledTimes(1);
   });
 });
+
