@@ -55,7 +55,7 @@ export function IlCekmeceSeridi({
         </Pressable>
         {sag}
       </View>
-      {katli ? null : <KategoriSekmeleri kategoriler={kategoriler} secili={sekme} onSec={onSekme} olcu={V18_SEKME} />}
+      {katli ? null : <KategoriSekmeleri ipucuAnahtari="kesfetIlCekmecesi" kategoriler={kategoriler} secili={sekme} onSec={onSekme} olcu={V18_SEKME} />}
     </View>
   );
 }

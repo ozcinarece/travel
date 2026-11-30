@@ -77,7 +77,7 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, onTut, onHata, onAc }:
 
   return (
     <View style={s.kap}>
-      <KategoriSekmeleri kategoriler={kategoriler} secili={sekme} onSec={setSekme} />
+      <KategoriSekmeleri ipucuAnahtari="sihirbazIlOnerileri" kategoriler={kategoriler} secili={sekme} onSec={setSekme} />
       <IlYerListesi
         yerler={yerler}
         sekme={sekme}

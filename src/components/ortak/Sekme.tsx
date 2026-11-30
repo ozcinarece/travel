@@ -2,7 +2,7 @@
 // ve 2 px alt çizgi; değilse 500 ikincil. Satırın altında 1 px ince çizgi. Ana sayfada 14 px / 20 aralık, Kaydettiklerim'de
 // 15 px / 24 aralık (kanvas). Dokunma alanı 44 px.
 import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { anaV5, minDokunma, renk, yazi } from '@/theme';
@@ -29,22 +29,53 @@ export function Sekme({ baslik, etiket, secili, onPress, boyut = 14, cizgi }: Pr
   );
 }
 
-/** Satır kenarı (px): seçili sekme görünür alana getirilirken kenarla birlikte gelir. */
-const KENAR = 16;
+/** #818 KK1: kenar solmasının genişliği (px; kanvas `Rehber_v21_Sekmeler` A–B). */
+export const SOLMA = 24;
+
+/**
+ * Satır kenarı (px): seçili sekme görünür alana getirilirken kenarla birlikte gelir. #829 KK2: solma kadar (24 px), böylece
+ * seçili sekmenin ucu solmanın altında kalmaz.
+ */
+export const KENAR = SOLMA;
 
 /**
  * #421: seçili sekmeyi görünür alana getiren kaydırma (x). Sekme zaten tümüyle görünüyorsa `null` (kaydırma yok).
  * `x`/`genislik` sekmenin içerikteki yeri, `kaydirma` satırın şimdiki kaydırması, `gorunen` satırın genişliği.
+ * Sola kaydırma 0'ın altına inmez; satır zaten baştaysa ilk sekme için kaydırma yok (#829 KK2: kenar 16 px'lik iç boşluktan geniş).
  */
 export function seciliKaydirma(x: number, genislik: number, kaydirma: number, gorunen: number): number | null {
   if (gorunen <= 0) return null;
-  if (x - KENAR < kaydirma) return Math.max(0, x - KENAR);
+  const sol = Math.max(0, x - KENAR);
+  if (sol < kaydirma) return sol;
   if (x + genislik + KENAR > kaydirma + gorunen) return x + genislik + KENAR - gorunen;
   return null;
 }
 
-/** #818 KK1: kenar solmasının genişliği (px; kanvas `Rehber_v21_Sekmeler` A–B). */
-export const SOLMA = 24;
+/** #829 KK1: tek seferlik kaydırma ipucunun mesafesi (px) ve bir yönün süresi (ms; gidiş + dönüş ~600 ms). */
+export const IPUCU_MESAFE = 48;
+export const IPUCU_YARIM_SURE = 300;
+/** #829 KK1: ekran açıldıktan sonra ipucunun başlamasına kadar bekleme (ms); satır yerleşip göz ona gelsin. */
+const IPUCU_GECIKME = 500;
+
+/**
+ * #829 KK1: tek seferlik kaydırma ipucu gerekiyor mu. Satır taşıyor, baştayken (kaydırma 0) sağ kenarda yarım görünen bir
+ * sekme yok ve "Hareketi azalt" kapalıysa evet. Yarım görünen: sağ kenardan taşan ve en az yarım solma (12 px) kadarı
+ * ekranda olan sekme; solmanın en saydam ucundaki birkaç piksel "görünüyor" sayılmaz (#829 bağlamı: 390 px'te 24 px'i
+ * görünen 5. sekme ipucu sayılır). `yerler` sekmelerin içerikteki yeri.
+ */
+export function ipucuGerekli(p: { yerler: readonly { x: number; w: number }[]; icerik: number; gorunen: number; kaydirma: number; hareketiAzalt: boolean }): boolean {
+  const { yerler, icerik, gorunen, kaydirma, hareketiAzalt } = p;
+  if (hareketiAzalt || kaydirma > 1 || !solmaDurumu(icerik, gorunen, 0).sag) return false;
+  const yarim = yerler.some(({ x, w }) => x <= gorunen - SOLMA / 2 && x + w > gorunen);
+  return !yarim;
+}
+
+/** #829 KK1: oturumda ipucu gösterilmiş ekranlar (anahtar = `ipucuAnahtari`). */
+const ipucuGosterilen = new Set<string>();
+/** Yalnız testler için. */
+export function ipucuSifirla() {
+  ipucuGosterilen.clear();
+}
 
 /**
  * #818 KK1: hangi kenarda solma var. Satır sığıyorsa hiç yok; başta değilse solda, sonda değilse sağda (ortadayken iki yanda).
@@ -78,8 +109,22 @@ function Solma({ yan }: { yan: 'sol' | 'sag' }) {
  * Sekmelerin satırı: 16 px kenar, altında 1 px çizgi. #421 KK3: sekmeler sığmazsa "…" ile kesilmez, satır yatay kayar
  * (kaydırma çubuğu gizli); sığıyorsa görünüm aynı. Seçili sekme (`secili` prop'u) ilk açılışta ve değişince görünür alana
  * kaydırılır. `etiket`: sekme listesinin ekran okuyucu adı. #818 KK1: taşan satırın kenarlarında 24 px solma (`solmaDurumu`).
+ * #829 KK1: taşan satırda yarım görünen sekme yoksa ilk açılışta tek seferlik kısa kayma (`ipucuGerekli`).
  */
-export function SekmeSatiri({ children, aralik = 20, etiket }: { children: ReactNode; aralik?: number; etiket?: string }) {
+export function SekmeSatiri({
+  children,
+  aralik = 20,
+  etiket,
+  ipucuAnahtari,
+  keyboardShouldPersistTaps,
+}: {
+  children: ReactNode;
+  aralik?: number;
+  etiket?: string;
+  /** #829 KK1: kaydırma ipucunun oturumda bir kez gösterildiği ekranın adı; verilmezse `etiket`. */
+  ipucuAnahtari?: string;
+  keyboardShouldPersistTaps?: 'always' | 'never' | 'handled';
+}) {
   const ref = useRef<ScrollView>(null);
   const yerler = useRef<Record<number, { x: number; w: number }>>({});
   const kaydirma = useRef(0);
@@ -93,14 +138,67 @@ export function SekmeSatiri({ children, aralik = 20, etiket }: { children: React
   const ogeler = Children.toArray(children);
   const secili = ogeler.findIndex((o) => isValidElement<{ secili?: boolean }>(o) && o.props.secili === true);
 
+  // #829 KK1: ipucu zamanlayıcıları; dokunuş, sürükleme ya da seçili sekmeyi getirme hemen durdurur.
+  const ipucuSaat = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const ipucuDurdur = () => {
+    ipucuSaat.current.forEach(clearTimeout);
+    ipucuSaat.current = [];
+  };
+
   const getir = () => {
     const yer = yerler.current[secili];
     if (!yer) return;
     const hedef = seciliKaydirma(yer.x, yer.w, kaydirma.current, gorunen.current);
-    if (hedef !== null) ref.current?.scrollTo({ x: hedef, animated: true });
+    if (hedef === null) return;
+    // İpucunun geri dönüşü seçili sekmeyi yeniden ekran dışına çekmesin.
+    ipucuDurdur();
+    // #829 KK2: 24 px kenar son sekmede içeriğin 16 px'lik iç boşluğunu aşar; kaydırma içeriğin sonunu geçmez.
+    const enCok = icerik.current > gorunen.current ? icerik.current - gorunen.current : Infinity;
+    ref.current?.scrollTo({ x: Math.min(hedef, enCok), animated: true });
   };
   // Yalnız seçim değişince; yerleşim gelince onLayout çağırır.
   useEffect(getir, [secili]);
+
+  // #829 KK1: tek seferlik kaydırma ipucu. Yerleşim tamamlanınca bir kez denenir; dokunuş ya da kaydırma hemen durdurur.
+  const anahtar = ipucuAnahtari ?? etiket ?? 'sekmeler';
+  const hareketiAzalt = useRef<boolean | null>(null);
+  const ipucuDene = () => {
+    if (ipucuGosterilen.has(anahtar) || hareketiAzalt.current === null || gorunen.current <= 0 || icerik.current <= 0) return;
+    const sayi = ogeler.length;
+    const yer = Array.from({ length: sayi }, (_, i) => yerler.current[i]);
+    if (yer.some((y) => !y)) return;
+    // Seçili sekme görünür alana getirilecekse satır zaten kayıyor; ipucu yok.
+    const sec = secili >= 0 ? yer[secili] : undefined;
+    const getirilecek = sec ? seciliKaydirma(sec.x, sec.w, kaydirma.current, gorunen.current) !== null : false;
+    // Henüz taşmayan (baştaki) satırda karar verilmez: içerik sonradan büyürse ipucu yine gelebilir.
+    if (kaydirma.current <= 1 && !solmaDurumu(icerik.current, gorunen.current, 0).sag) return;
+    ipucuGosterilen.add(anahtar);
+    if (getirilecek || !ipucuGerekli({ yerler: yer as { x: number; w: number }[], icerik: icerik.current, gorunen: gorunen.current, kaydirma: kaydirma.current, hareketiAzalt: hareketiAzalt.current })) return;
+    ipucuSaat.current = [
+      setTimeout(() => ref.current?.scrollTo({ x: IPUCU_MESAFE, animated: true }), IPUCU_GECIKME),
+      setTimeout(() => ref.current?.scrollTo({ x: 0, animated: true }), IPUCU_GECIKME + IPUCU_YARIM_SURE),
+    ];
+  };
+  // Geç gelen "hareketi azalt" yanıtı en son render'ın `ipucuDene`'sini çağırsın (çocuklar arada değişmiş olabilir).
+  const ipucuDeneRef = useRef(ipucuDene);
+  useEffect(() => {
+    ipucuDeneRef.current = ipucuDene;
+  });
+  useEffect(() => {
+    let canli = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((a) => a, () => false)
+      .then((a) => {
+        if (!canli) return;
+        hareketiAzalt.current = a;
+        ipucuDeneRef.current();
+      });
+    return () => {
+      canli = false;
+      ipucuDurdur();
+    };
+    // Yalnız açılışta; sonraki denemeleri yerleşim olayları yapar.
+  }, []);
 
   // #818 KK1: çizgi dış kutuda; solmalar satırın üstünde, çizginin içinde kalır (kanvas A–B).
   return (
@@ -126,12 +224,18 @@ export function SekmeSatiri({ children, aralik = 20, etiket }: { children: React
         onContentSizeChange={(w) => {
           icerik.current = w;
           solmaGuncelle();
+          ipucuDene();
         }}
         onLayout={(e) => {
           gorunen.current = e.nativeEvent.layout.width;
           solmaGuncelle();
           getir();
+          ipucuDene();
         }}
+        // #829 KK1: dokunuş ya da sürükleme ipucunu hemen durdurur.
+        onTouchStart={ipucuDurdur}
+        onScrollBeginDrag={ipucuDurdur}
+        keyboardShouldPersistTaps={keyboardShouldPersistTaps}
         style={s.kaydirici}
         contentContainerStyle={[s.satirIc, { gap: aralik }]}
         accessibilityRole="tablist"
@@ -142,6 +246,7 @@ export function SekmeSatiri({ children, aralik = 20, etiket }: { children: React
             onLayout={(e) => {
               yerler.current[i] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width };
               if (i === secili) getir();
+              ipucuDene();
             }}>
             {o}
           </View>

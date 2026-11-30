@@ -77,7 +77,7 @@ export function GezilecekYerler({ seyahat, il, yerler, onGeri }: Props) {
         </Text>
         <Text style={s.sayi}>{t('ilOneri.yerSayisi', { n: yerler.length })}</Text>
       </View>
-      <KategoriSekmeleri kategoriler={kategoriler} secili={sekme} onSec={setSekme} />
+      <KategoriSekmeleri ipucuAnahtari="gezilecekYerler" kategoriler={kategoriler} secili={sekme} onSec={setSekme} />
       <IlYerListesi
         yerler={yerler}
         sekme={sekme}
