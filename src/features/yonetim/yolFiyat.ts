@@ -1,6 +1,6 @@
 // #737 KK16: BO › Yol fiyatları — saf yardımcılar (satır ↔ form). Fiyatlar veritabanında kuruş; formda ₺ (tamsayı ya da
 // "1.250,50"). Bilet fiyatları kişi başı TEK YÖN, süre kapıdan kapıya dakika; köprü/otoyol otomobil tek yön.
-import { sayiBicimi, tutarAyristir } from '@/features/harcama/hesap';
+import { paraMetni, sayiBicimi, tutarAyristir } from '@/features/harcama/hesap';
 
 export const YOL_TURLERI = ['tren', 'otobus', 'ucak'] as const;
 export type YolTuru = (typeof YOL_TURLERI)[number];
@@ -119,4 +119,23 @@ export function tarihMetni(gun: string): string {
 /** Liste sırası: ilk şehre, sonra ikinciye göre (Türkçe). */
 export function ciftSirasi(a: Pick<YolCifti, 'ad_a' | 'ad_b'>, b: Pick<YolCifti, 'ad_a' | 'ad_b'>): number {
   return a.ad_a.localeCompare(b.ad_a, 'tr') || a.ad_b.localeCompare(b.ad_b, 'tr');
+}
+
+// ---------------------------------------------------------------- #788 KK4: gerçek tutarla öğrenme (yalnız toplam)
+
+/** `yol_cifti_istatistikleri()` satırı: çift başına kesinleşen yol harcaması; N < 3 ise ortancalar boş gelir. */
+export type YolCiftIstatistigi = {
+  yol_cifti_id: string;
+  kesinlesen: number;
+  ortanca_gercek_kurus: number | null;
+  ortanca_sapma_yuzde: number | null;
+};
+
+/** En az bu kadar kesinleşme yoksa ortanca gösterilmez ("—"). */
+export const ISTATISTIK_ESIGI = 3;
+
+/** Satır metninin değerleri; N < 3 (ya da hiç kesinleşme yoksa) null → "—". */
+export function istatistikDegerleri(i: YolCiftIstatistigi | undefined): { n: number; gercek: string; sapma: number } | null {
+  if (!i || i.kesinlesen < ISTATISTIK_ESIGI || i.ortanca_gercek_kurus == null || i.ortanca_sapma_yuzde == null) return null;
+  return { n: i.kesinlesen, gercek: paraMetni(i.ortanca_gercek_kurus), sapma: i.ortanca_sapma_yuzde };
 }

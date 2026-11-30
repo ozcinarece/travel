@@ -1,14 +1,16 @@
 // #737 KK16: BO › Yol fiyatları — Supabase okuma/yazma. RLS: oturumlu herkes okur, yalnız admin yazar (yol_ayarlari,
-// yol_ciftleri). Google yok; v1'de dış fiyat servisi yok.
+// yol_ciftleri). Google yok; v1'de dış fiyat servisi yok. #788 KK4: çift başına kesinleşen yol harcaması sayıları yalnız
+// yöneticiye açık tanımlayıcı fonksiyondan (`yol_cifti_istatistikleri`).
 import { useQuery } from '@tanstack/react-query';
 
 import { supabase } from '@/lib/supabase';
 
 import { hataVer } from './geziSorgulari';
-import { YOL_CIFTI_ALANLARI, type CiftAlanlari, type YolAyarlari, type YolCifti } from './yolFiyat';
+import { YOL_CIFTI_ALANLARI, type CiftAlanlari, type YolAyarlari, type YolCifti, type YolCiftIstatistigi } from './yolFiyat';
 
 export const YOL_AYARLARI = ['yonetim', 'yol-ayarlari'] as const;
 export const YOL_CIFTLERI = ['yonetim', 'yol-ciftleri'] as const;
+export const YOL_ISTATISTIKLERI = ['yonetim', 'yol-istatistikleri'] as const;
 
 export function useYolAyarlari() {
   return useQuery({
@@ -21,6 +23,17 @@ export function useYolCiftleri() {
   return useQuery({
     queryKey: YOL_CIFTLERI,
     queryFn: async () => (await hataVer(supabase.from('yol_ciftleri').select(YOL_CIFTI_ALANLARI))) as YolCifti[],
+  });
+}
+
+/** #788 KK4: çift başına toplam (kişi ya da seyahat yok); çift kimliğiyle eşlenir. */
+export function useYolCiftIstatistikleri() {
+  return useQuery({
+    queryKey: YOL_ISTATISTIKLERI,
+    queryFn: async () => {
+      const satirlar = (await hataVer(supabase.rpc('yol_cifti_istatistikleri'))) as YolCiftIstatistigi[] | null;
+      return new Map((satirlar ?? []).map((r) => [r.yol_cifti_id, r]));
+    },
   });
 }
 
