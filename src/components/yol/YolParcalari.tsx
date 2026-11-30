@@ -63,12 +63,13 @@ export function YonSegmenti({ yon, onYon }: { yon: Yon; onYon: (y: Yon) => void 
   );
 }
 
-const IKON: Record<YolSecenegi, IkonAdi | null> = {
+/** Seçenek ikonları; sohbetteki yol kartı da kullanır (#780). */
+export const YOL_IKONU: Record<YolSecenegi, IkonAdi> = {
   araba: 'arabaV7p',
   tren: 'trenV15',
   otobus: 'otobusV15',
-  // Uçak ikonu kanvasta yok (tasarım bekliyor): daire boş kalır.
-  ucak: null,
+  // #780 KK6: kanvas `Yol_v15_SohbetKarti` hal 3.
+  ucak: 'ucakV15',
 };
 
 export type KartOyu = { ad: string; r: YuzRengi };
@@ -88,7 +89,7 @@ export function SecenekKarti(p: {
   onSec: () => void;
   onOy: () => void;
 }) {
-  const ikon = IKON[p.tur];
+  const ikon = YOL_IKONU[p.tur];
   return (
     // KK8 erişilebilirlik: dış sarmalayıcı yalnız dokunmayla seçer (ekran okuyucuya tek düğme olarak görünmez); kartın bilgi
     // kısmı ayrı bir seçim düğmesi, "Oy ver" ayrı düğme — ekran okuyucu ikisine de ayrı ayrı odaklanır.
@@ -103,7 +104,7 @@ export function SecenekKarti(p: {
         }}
         style={s.kartBilgi}>
         <View style={s.kartUst}>
-          <View style={s.ikonDaire}>{ikon ? <Ikon ad={ikon} boyut={22} renk={renk.ana} kalinlik={2} /> : null}</View>
+          <View style={s.ikonDaire}><Ikon ad={ikon} boyut={22} renk={renk.ana} kalinlik={2} /></View>
           <View style={s.kartAd}>
             <Text style={s.kartBaslik}>{t(`yol.ad.${p.tur}`)}</Text>
             <Text style={s.ikincil}>{p.sure}</Text>

@@ -22,6 +22,7 @@ import { MekanSecici } from '@/components/sohbet/MekanSecici';
 import { MesajBalonu, SistemSatiri, TarihAyraci } from '@/components/sohbet/MesajParcalari';
 import { OylamaFormu } from '@/components/sohbet/OylamaFormu';
 import { OylamaKarti } from '@/components/sohbet/OylamaKarti';
+import { YolSohbetKarti, yolKartiErisim } from '@/components/sohbet/YolSohbetKarti';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
@@ -71,6 +72,8 @@ import {
   type SecilenFoto,
 } from '@/features/sohbet/sorgular';
 import { useHafifYerler } from '@/features/yerler/api';
+import { sohbetYolOzeti } from '@/features/yol/hesap';
+import { useYolCanli, useYolOylari } from '@/features/yol/sorgular';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
 import { kategoriEtiketi } from '@/lib/kategori';
@@ -320,6 +323,11 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   );
   const oylamaIle = useMemo(() => new Map(oylamalar.map((o) => [o.id, o])), [oylamalar]);
   const uyeIdleri = k.uyeIdleri;
+  // #780 KK5: yol kartı yalnız `yol_oylari`'ndan okur; sorgu ve canlı kanal yalnız sohbette (silinmemiş) yol kartı varken.
+  const yolKartiVar = useMemo(() => mesajlar.some((m) => m.tur === 'yol' && !m.silindi_at), [mesajlar]);
+  const yolOylari = useYolOylari(seyahat.id, yolKartiVar);
+  useYolCanli(seyahat.id, yolKartiVar);
+  const yolOzeti = useMemo(() => sohbetYolOzeti(yolOylari.data ?? [], uyeIdleri), [yolOylari.data, uyeIdleri]);
   const bugun = yerelTarih(an, seyahat.tz);
 
   const ogeCiz = ({ item }: { item: CizelgeOgesi }) => {
@@ -362,8 +370,12 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     } else if (m.tur === 'foto' && m.foto_yolu) {
       // KK2: not, fotoğrafla aynı balonda, fotoğrafın altında (kanvas 26b-B).
       ek = <FotoMesaji yol={m.foto_yolu} not={m.metin} benim={benim} />;
+    } else if (m.tur === 'yol') {
+      // #780 KK1–KK4: balon yerine oylama kartı ailesinden yol kartı (kanvas `Yol_v15_SohbetKarti`). Silinmişse "silindi" balonu.
+      ek = <YolSohbetKarti ozet={yolOzeti} k={k} />;
     }
     const fotoMu = m.tur === 'foto' && !!m.foto_yolu;
+    const yolKarti = m.tur === 'yol' && !silindi;
     const ad = m.user_id ? k.ad(m.user_id) : t('sohbet.biri');
     return (
       <View style={{ alignSelf: benim ? 'flex-end' : 'stretch' }}>
@@ -373,15 +385,16 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
           avatarRenk={m.user_id ? k.renk(m.user_id) : renk.anaAcik}
           foto={m.user_id ? k.foto(m.user_id) : null}
           ust={ustler.has(item.anahtar)}
-          metin={fotoMu ? '' : m.metin}
+          metin={fotoMu || yolKarti ? '' : m.metin}
           silindi={silindi}
           saat={saatMetni(m.created_at, seyahat.tz)}
           okundu={benim && !silindi && okunduMu(m, okumalar.data ?? [], uyeIdleri, benId)}
           ek={ek}
           onUzunBas={benim && !silindi && !m.id.startsWith('gecici-') ? () => setMenuMesaj(m) : undefined}
-          // #737 KK10: "Nasıl gidelim?" kartı (kanvasta ayrı kart görünümü yok — tasarım bekliyor; balon biçiminde) dokununca yol ekranı.
-          onPress={m.tur === 'yol' && !silindi ? () => router.push({ pathname: '/seyahat/[id]/yol', params: { id: seyahat.id } }) : undefined}
-          ipucu={m.tur === 'yol' && !silindi ? t('yol.sohbetKartiIpucu') : undefined}
+          // #737 KK10 · #780 KK4: kartın tamamına dokununca yol ekranı; ekran okuyucu kartın özetini okur.
+          onPress={yolKarti ? () => router.push({ pathname: '/seyahat/[id]/yol', params: { id: seyahat.id } }) : undefined}
+          ipucu={yolKarti ? t('yol.sohbetKartiIpucu') : undefined}
+          etiket={yolKarti ? yolKartiErisim(yolOzeti) : undefined}
           alt={m.id === ipucuMesajId ? <UzunBasIpucu onTamam={ipucuKapat} /> : undefined}
         />
       </View>

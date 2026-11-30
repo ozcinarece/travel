@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, StyleSheet, type AppStateStatus } from 'react-native';
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek } from '@/features/yerler/api';
@@ -300,6 +300,66 @@ const sakinles = async (qc: QueryClient) => {
   await new Promise((c) => setTimeout(c, 10));
   await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 });
 };
+
+describe('#780 Sohbette yol kartı', () => {
+  const yolMesaji = (ek: Record<string, unknown> = {}) => mesaj('y1', 'ayse', an(bugun, 9, 30), { tur: 'yol', metin: 'Nasıl gidelim?', ...ek });
+
+  it('KK1–KK2, KK4–KK5: oylu kart — oy sırasıyla satırlar, liderde açık dolgu, N/M, özet etiketi; dokununca yol ekranı; Google isteği yok', async () => {
+    mockTablolar.mesajlar = [yolMesaji(), ...mockTablolar.mesajlar];
+    mockTablolar.yol_oylari = [
+      { user_id: 'mert', secenek: 'tren', updated_at: '2026-11-30T08:00:00Z' },
+      { user_id: 'ayse', secenek: 'araba', updated_at: '2026-11-30T08:01:00Z' },
+      { user_id: 'ben', secenek: 'araba', updated_at: '2026-11-30T08:02:00Z' },
+      // Ayrılmış üyenin oyu sayılmaz.
+      { user_id: 'eski', secenek: 'otobus', updated_at: '2026-11-30T08:03:00Z' },
+    ];
+    const { getByText, getByTestId, queryByTestId, getByLabelText, qc } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('YOL OYLAMASI'));
+    await sakinles(qc);
+    await waitFor(() => getByText('3/3 kişi oy verdi'));
+    expect(getByText('Seçeneklere bak')).toBeTruthy();
+    const kart = getByTestId('yol-sohbet-karti');
+    // Sıra: Araba (2) önde, Hızlı tren (1) arkada; otobüs satırı yok.
+    const adlar = within(kart).getAllByText(/^(Araba|Hızlı tren|Otobüs|Uçak)$/).map((e) => e.props.children);
+    expect(adlar).toEqual(['Araba', 'Hızlı tren']);
+    expect(queryByTestId('yol-sohbet-satir-otobus')).toBeNull();
+    const stil = (tur: string) => StyleSheet.flatten(getByTestId(`yol-sohbet-dolgu-${tur}`).props.style) as { width: string; backgroundColor: string };
+    expect(stil('araba')).toMatchObject({ width: '67%', backgroundColor: '#c9d2f2' });
+    expect(stil('tren')).toMatchObject({ width: '33%', backgroundColor: '#dde3f6' });
+    // Balon metni çizilmez (kart başlığı tek "Nasıl gidelim?").
+    expect(within(kart).getByText('Nasıl gidelim?')).toBeTruthy();
+    const dugme = getByLabelText('Nasıl gidelim? Araba 2 oy, Hızlı tren 1 oy');
+    fireEvent.press(dugme);
+    const { router } = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router');
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/yol', params: { id: 't1' } });
+    // KK5: route-legs ya da başka Edge Function çağrısı yok.
+    expect(mockKayit.invoke).toEqual([]);
+    expect(fetchSahte).not.toHaveBeenCalled();
+  });
+
+  it('KK3: oy yoksa satır yok, "Henüz oy yok"', async () => {
+    mockTablolar.mesajlar = [yolMesaji(), ...mockTablolar.mesajlar];
+    mockTablolar.yol_oylari = [];
+    const { getByText, getByTestId, getByLabelText, qc } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('YOL OYLAMASI'));
+    await sakinles(qc);
+    const kart = getByTestId('yol-sohbet-karti');
+    expect(within(kart).getByText('Henüz oy yok')).toBeTruthy();
+    expect(within(kart).queryByTestId(/^yol-sohbet-satir-/)).toBeNull();
+    expect(getByLabelText('Nasıl gidelim? Henüz oy yok')).toBeTruthy();
+  });
+
+  it('KK5b: silinmiş yol mesajı "silindi" balonu; kart yok, oylar sorulmaz', async () => {
+    mockTablolar.mesajlar = [yolMesaji({ silindi_at: an(bugun, 9, 40) }), ...mockTablolar.mesajlar];
+    mockTablolar.yol_oylari = [{ user_id: 'ayse', secenek: 'araba', updated_at: '2026-11-30T08:01:00Z' }];
+    const { getByText, queryByText, queryByTestId, qc } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('Çibörek mi, balık mı?'));
+    await sakinles(qc);
+    expect(queryByTestId('yol-sohbet-karti')).toBeNull();
+    expect(queryByText('YOL OYLAMASI')).toBeNull();
+    expect(getByText('Bu mesaj silindi')).toBeTruthy();
+  });
+});
 
 describe('#184 Sohbet ekranı', () => {
   it('KK1–KK4: tarih ayraçları, balonlar, okundu, mekan kartı, oylama, gri sistem satırları; açılınca okundu — Google isteği yok', async () => {
