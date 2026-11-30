@@ -24,6 +24,8 @@ RLS testleri ertelenenler uygulanmış hâli sınar.
 
 ## Çalıştırma (tek iş akışı)
 
+Çalışan ya da bekleyen bir `supabase-migrate` koşusu yokken çalıştırın.
+
 1. Önce `supabase-migrate` yeşil bitmiş olmalı. Betik canlıda eksik migration görürse uygulamaz.
 2. **Kuru:** Actions → `supabase-ertelenen` → Run workflow (`main`, `uygula` işaretsiz). Hiçbir şey yazılmaz. Bekleyen
    dosyalar, bekçi sonucu ve kuru sayımlar (yalnız sayı) logda görünür. Sayılar #644'e yazılır, Ece onaylar.

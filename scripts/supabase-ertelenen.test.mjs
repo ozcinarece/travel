@@ -62,3 +62,24 @@ test('#837: kuru sayım dosyaları var ve yalnız okur', async () => {
     assert.doesNotMatch(sql, /\b(insert|update|delete|truncate|drop|alter|create|merge|grant|revoke)\b/, dosya);
   }
 });
+
+// #837 öz-inceleme: ertelenen dosyalar fonksiyonları tam gövdeyle yeniden yazar ve bütün migration'lardan sonra
+// çalışır. Daha yeni bir migration aynı fonksiyonu yeniden tanımlarsa ertelenen onu sessizce geri alır.
+test('#837: ertelenenin tanımladığı fonksiyonu daha yeni bir migration yeniden tanımlamaz', () => {
+  const tanimlar = (sql) =>
+    new Set(
+      [...sql.toLowerCase().matchAll(/\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure)\s+(?:public\.)?"?(\w+)"?\s*\(/g)].map(
+        (e) => e[1],
+      ),
+    );
+  const ihlaller = [];
+  for (const e of ertelenenler) {
+    const surum = e.ad.split('_')[0];
+    const adlar = tanimlar(e.sql);
+    for (const m of migrationlar) {
+      if (m.ad.split('_')[0] <= surum) continue;
+      for (const ad of tanimlar(m.sql)) if (adlar.has(ad)) ihlaller.push(`${m.ad} → ${ad} (${e.ad})`);
+    }
+  }
+  assert.deepEqual(ihlaller, [], 'ertelenen dosyadaki tanımı da güncelleyin');
+});

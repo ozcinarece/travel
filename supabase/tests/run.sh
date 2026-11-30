@@ -27,6 +27,8 @@ KOK="$(pwd)"
 GOLGE="$(mktemp -d)"
 trap 'rm -rf "$GOLGE"' EXIT
 mkdir "$GOLGE/migrations"
+# Aynı ad iki klasörde varsa (ör. 20261217100000) migrations/ sürümü kazanır; testte ertelenen parçayı `\i` ile
+# çağırmak gerekirse dosyayı ertelenen/ yoluyla verin.
 for f in migrations/*.sql ertelenen/*.sql; do
   [ -e "$GOLGE/migrations/$(basename "$f")" ] || ln -s "$KOK/$f" "$GOLGE/migrations/$(basename "$f")"
 done

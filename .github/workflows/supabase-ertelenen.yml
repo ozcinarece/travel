@@ -17,9 +17,11 @@ on:
         default: ''
         type: string
 
-# supabase-migrate ile aynı grup: ikisi aynı anda veritabanına yazmaz.
+# Ayrı grup: aynı grup bekleyen bir supabase-migrate push koşusunu iptal edebilirdi (#837 öz-inceleme). Çakışmayı
+# `planla`'daki "canlıda eksik migration varsa uygulama" kuralı önler; yine de çalışan ya da bekleyen
+# supabase-migrate yokken çalıştırın.
 concurrency:
-  group: supabase-migrate
+  group: supabase-ertelenen
   cancel-in-progress: false
 
 permissions:
