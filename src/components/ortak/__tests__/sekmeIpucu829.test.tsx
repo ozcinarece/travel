@@ -17,11 +17,11 @@ describe('ipucuGerekli (#829 KK1, KK5)', () => {
   it('390 px: 5. sekme sağ kenarda yarım görünüyor → ipucu yok', () => {
     expect(ipucuGerekli({ ...temel, gorunen: 390 })).toBe(false);
   });
-  it('solmanın saydam ucundaki birkaç piksel yarım görünen sayılmaz; yarım solma kadarı sayılır', () => {
-    // 5. sekme 352'de başlıyor: 8 px görünür, hepsi solmanın en saydam yarısında.
-    expect(ipucuGerekli({ ...temel, yerler: [...yerler.slice(0, 4), { x: 352, w: 81 }] })).toBe(true);
-    // 348'de: 12 px (yarım solma) görünür.
-    expect(ipucuGerekli({ ...temel, yerler: [...yerler.slice(0, 4), { x: 348, w: 81 }] })).toBe(false);
+  it('solmanın içinde kalan sekme yarım görünen sayılmaz; bir solma (24 px) kadarı sayılır (#838 KK1)', () => {
+    // 5. sekme 340'ta başlıyor: 20 px görünür, hepsi solmanın içinde.
+    expect(ipucuGerekli({ ...temel, yerler: [...yerler.slice(0, 4), { x: 340, w: 81 }] })).toBe(true);
+    // 336'da: 24 px (bir solma) görünür.
+    expect(ipucuGerekli({ ...temel, yerler: [...yerler.slice(0, 4), { x: 336, w: 81 }] })).toBe(false);
   });
   it('satır sığıyorsa ipucu yok', () => {
     expect(ipucuGerekli({ ...temel, yerler: yerler.slice(0, 3), icerik: 286 })).toBe(false);
