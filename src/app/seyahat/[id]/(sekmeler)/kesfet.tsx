@@ -1006,14 +1006,15 @@ function Kesfet({
               if (rehberAcik && rehber.hata) rehber.yenidenDene();
               return setRehberSekmesi(true);
             }
-            if (!rehberAcik && yakin.hata && hizliCipSecili(filtre, id as HizliCip)) yakin.yenidenDene();
+            if (!rehberAcik && yakin.hata && !yakin.sinir && hizliCipSecili(filtre, id as HizliCip)) yakin.yenidenDene();
             setRehberSekmesi(false);
             setFiltre(oneriSekmesiSec(filtre, id as HizliCip));
           },
         };
   // #850 KK1: öneri hatası ya da "Bağlantı yok" ile liste boşken bağlantı dönünce açık sekmenin düşen isteği kendiliğinden
   // yeniden gider (yalnız düşenler; başarılı çipler ve sunucu önbelleği yeniden istek doğurmaz).
-  const oneriHatasi = rehberAcik ? rehber.hata : yakin.hata;
+  // Günlük Places sınırı dolduysa yeniden denenmez (istek yine düşer).
+  const oneriHatasi = rehberAcik ? rehber.hata : yakin.hata && !yakin.sinir;
   const oneriBos = !ilListesi && !ilBekliyor && oneriDuzen.length === 0;
   const oncekiCevrimdisi = useRef(cevrimdisi);
   useEffect(() => {

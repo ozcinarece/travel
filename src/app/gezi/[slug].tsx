@@ -70,7 +70,7 @@ export default function GeziEkrani() {
   // #809 KK+3: 8 sn'den uzun yüklenirse spinner'ın altında web katmanındaki "Biraz uzun sürüyor" notu.
   const uzunSurdu = useUzunSurdu(gezi.isPending);
   // #809 KK+4: ağ / sunucu hatası ekranda ham kodla değil, hata raporunda görünür. #850 KK6: her "Tekrar dene" yeni bir hata
-  // nesnesi doğurur; aynı ekran oturumunda olay bir kez gönderilir.
+  // nesnesi doğurur; aynı ekran oturumunda olay bir kez gönderilir (sonradan gelen farklı türde hata da raporlanmaz; ilk sebep yeter).
   const hataBildirildi = useRef(false);
   useEffect(() => {
     if (!gezi.error || geziYok(gezi.error) || hataBildirildi.current) return;

@@ -197,7 +197,8 @@ export type KesfetOnerileri = {
   yakinindaHata: { anahtar: string; sinir: boolean } | null;
   /**
    * #850 KK1: düşen şehir isteklerini yeniden dener (düşen istek önbellekten silinmiştir; başarılı çipler yeniden istenmez).
-   * Hepsi istenmişse bir şey yapmaz. Bağlantı dönünce ya da hata varken seçili sekmeye yeniden dokununca.
+   * Hepsi istenmişse bir şey yapmaz. Bağlantı dönünce ya da hata varken seçili sekmeye yeniden dokununca. "Bu alanda ara"
+   * hatası kapsanmaz (o istek yalnız kullanıcı dokunuşuyla; hap yeniden dokunmayla dener).
    */
   yenidenDene: () => void;
 };

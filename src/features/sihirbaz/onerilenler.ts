@@ -181,12 +181,17 @@ export function useOnerilenler(seyahat: { id: string; lat: number | null; lng: n
   const bekliyor = cip === 'rehber' ? rehberBekliyor : cip === 'gormen' ? rehberBekliyor || hepsi.isPending || turistikSorgu.isPending : kategori.isPending;
   // #848: rehberi olmayan şehirde rehber sorgusu hiç çalışmaz (isError hep false); "Görmen gerekenler"in Google istekleri
   // düşünce (hata ya da günlük sınır) liste boşsa bu da hata sayılır — "Haritaya geç" yolu açılsın. İstek sürerken hata denmez.
-  const hata = cip === 'rehber' ? rehber.isError : cip === 'gormen' ? (hepsi.isError || turistikSorgu.isError || rehber.isError || yerler.isError) && !bekliyor : kategori.isError;
+  // #850 inceleme: rehber şehir yerleri alınamadıysa rehber sorgusu hiç çalışmaz; bu da hata sayılır (yeniden denenebilsin).
+  const hata = cip === 'rehber' ? rehber.isError || yerler.isError : cip === 'gormen' ? (hepsi.isError || turistikSorgu.isError || rehber.isError || yerler.isError) && !bekliyor : kategori.isError;
   // #850 KK1: yalnız düşen kaynaklar yeniden istenir (başarılı sorgular önbellekte kalır). Rehber yerleri alınamadıysa önce onlar.
+  // Yalnız bu çipin kullandığı sorgular (kapalı sorgunun `refetch`'i de istek atar; başka çipin Google sorgusu tetiklenmez).
   const yenidenDene = () => {
-    if (yerler.isError) void yerler.refetch();
-    else if (rehber.isError) void rehber.refetch();
-    for (const q of [hepsi, turistikSorgu, kategori]) if (q.isError) void q.refetch();
+    if (cip === 'rehber' || cip === 'gormen') {
+      if (yerler.isError) void yerler.refetch();
+      else if (rehber.isError) void rehber.refetch();
+    }
+    const google = cip === 'rehber' ? [] : cip === 'gormen' ? [hepsi, turistikSorgu] : googleCip ? [kategori] : [];
+    for (const q of google) if (q.isError) void q.refetch();
   };
   return { liste, yukleniyor: yukleniyor && liste.length === 0, hata: hata && liste.length === 0, tamami: !bekliyor, yenidenDene };
 }
