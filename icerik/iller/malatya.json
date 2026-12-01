@@ -1,7 +1,7 @@
 {
   "il": "Malatya",
   "slug": "malatya",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-01",
   "oneriler": [
     {
       "sira": 1,
@@ -13,7 +13,9 @@
       ],
       "ilce": "Battalgazi",
       "merkeze_km": 7,
-      "neden": "UNESCO listesinde (2021); kerpiç saray, en eski kral mezarı; taht odası 2026'da açıldı"
+      "neden": "UNESCO listesinde (2021); kerpiç saray, en eski kral mezarı; taht odası 2026'da açıldı",
+      "osm": "way/183451728",
+      "place_id": "ChIJpRKnaew2dkARZXYxfVyjam4"
     },
     {
       "sira": 2,
@@ -26,6 +28,7 @@
       "ilce": "Yeşilyurt",
       "merkeze_km": 1,
       "neden": "Alt katta Arslantepe buluntuları ve sikkeler, üst katta Yukarı Fırat kazılarından eserler",
+      "osm": "way/729254849",
       "place_id": "ChIJ8XbC7ek2dkARiMqKs65Sfd0"
     },
     {
@@ -39,6 +42,7 @@
       "ilce": "Darende",
       "merkeze_km": 110,
       "neden": "Şeyh Hamid-i Veli'nin (ö. 1412) türbesi; cami, kütüphane, müze; Tohma Kanyonu kıyısında",
+      "osm": "way/1562589363",
       "place_id": "ChIJ_Yi4MpP5d0AROBNq_oOYwnk"
     },
     {
@@ -51,7 +55,9 @@
       ],
       "ilce": "Akçadağ",
       "merkeze_km": 50,
-      "neden": "28 km'lik kanyon; 104 m'de cam zeminli seyir terası, kayaya oyulmuş sıralı mağaralar"
+      "neden": "28 km'lik kanyon; 104 m'de cam zeminli seyir terası, kayaya oyulmuş sıralı mağaralar",
+      "osm": "node/5734100522",
+      "place_id": "ChIJedn_XrTZd0ARNixEc092UKU"
     },
     {
       "sira": 5,
@@ -64,6 +70,7 @@
       "ilce": "Battalgazi",
       "merkeze_km": 11,
       "neden": "1637'de IV. Murad'ın silahtarı Bosnalı Mustafa Paşa yaptırdı; revaklı avluda çay içilir",
+      "osm": "relation/10075548",
       "place_id": "ChIJVVVVVTZKdkARe869C5MxdUU"
     },
     {
@@ -114,7 +121,9 @@
       ],
       "ilce": "Battalgazi",
       "merkeze_km": 7,
-      "neden": "Höyüğün 7 bin yılını 3B panorama ve canlandırmalarla anlatan merkez; Ekim 2025'te açıldı"
+      "neden": "Höyüğün 7 bin yılını 3B panorama ve canlandırmalarla anlatan merkez; Ekim 2025'te açıldı",
+      "osm": "node/5575727225",
+      "place_id": "ChIJr88RRQA3dkARJXcqg4lx3PM"
     },
     {
       "sira": 10,
@@ -126,6 +135,7 @@
       "ilce": "Battalgazi",
       "merkeze_km": 11,
       "neden": "13. yüzyıl Selçuklu camisi, tuğla ve çini işçiliği; restorasyonda, dışarıdan bakılır",
+      "osm": "way/301886882",
       "place_id": "ChIJVVVVVTZKdkAR2EMozBnTd08"
     },
     {
@@ -150,6 +160,7 @@
       "ilce": "Darende",
       "merkeze_km": 115,
       "neden": "40 m'den dökülen şelale; 2,7 km'lik kanyon parkurunun sonunda, 2018'den beri tabiat parkı",
+      "osm": "node/1821283134",
       "place_id": "ChIJh5RcB_L4d0ARseRkwaURpLM"
     },
     {
@@ -212,6 +223,7 @@
       "ilce": "Hekimhan",
       "merkeze_km": 85,
       "neden": "1218'de bir hekimin yaptırdığı Selçuklu hanı; üç dilde yazılmış kitabesi var",
+      "osm": "relation/2284059",
       "place_id": "ChIJVVVVFSqCd0AR5r_3_RWZiXM"
     },
     {
@@ -261,6 +273,7 @@
       "ilce": "Yeşilyurt",
       "merkeze_km": 1,
       "neden": "1926'da yapımı başlayan evde Atatürk'ün Malatya ziyaretleri ve I. Dünya Savaşı şehitleri",
+      "osm": "way/1141612344",
       "place_id": "ChIJkdd9TMI2dkARA4c_1dwaLqs"
     },
     {
@@ -299,6 +312,7 @@
       "ilce": "Battalgazi",
       "merkeze_km": 6,
       "neden": "Göleti, yürüyüş yolları ve oyun parkıyla Türkiye'nin 37. tabiat parkı; yazın kentten serin",
+      "osm": "way/342536470",
       "place_id": "ChIJIxy9Wp83dkARw4ZtXcpTt8g"
     },
     {
@@ -326,6 +340,7 @@
       "ilce": "Yeşilyurt",
       "merkeze_km": 3,
       "neden": "Yaz gecelerinde ailelerin toplandığı, merkeze 3 km'lik kent parkı",
+      "osm": "way/1560626734",
       "place_id": "ChIJa0xgudo2dkAREgsfD5vU_mk"
     },
     {
