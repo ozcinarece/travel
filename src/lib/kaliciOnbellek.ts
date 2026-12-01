@@ -11,8 +11,8 @@ import type { PersistQueryClientOptions } from '@tanstack/react-query-persist-cl
 export const ONBELLEK_ANAHTARI = 'tripmate-sorgu-onbellegi';
 /** Önbelleğin ömrü en çok 7 gün (KK1). */
 export const ONBELLEK_OMRU_MS = 7 * 24 * 60 * 60 * 1000;
-/** Kayıt biçimi değişirse eski önbellek okunmaz. */
-const SURUM = '2';
+/** Kayıt biçimi değişirse eski önbellek okunmaz. '3' (#881): admin cihazında kalmış taslak içerik silinir. */
+const SURUM = '3';
 
 /**
  * Saklanan sorgu anahtarlarının başları. Her biri bizim tablolarımızdan okunur (Google içeriği yok):

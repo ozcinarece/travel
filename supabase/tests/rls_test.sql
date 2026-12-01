@@ -7818,4 +7818,76 @@ do $$ begin
   assert not exists (select 1 from public.kapak_onerileri), '#882: hedef silinince öneri gider';
 end $$;
 
+-- ── #869 Çanta v28: "Diğer" kategorisi (KK9 tahmin), "↗ Ortak" (KK8: kişisel maddem ortak listeye benim adıma geçer).
+reset role;
+\set V1 '''86900000-0000-4000-8000-000000000001'''
+\set V2 '''86900000-0000-4000-8000-000000000002'''
+\set V3 '''86900000-0000-4000-8000-000000000003'''
+insert into auth.users (id, is_anonymous) values (:V1, false), (:V2, false), (:V3, false);
+insert into public.profiles (id, name, username) values (:V1, 'Ece', 'ece869v'), (:V2, 'Mert', 'mert869v'), (:V3, 'Dis', 'dis869v');
+set role authenticated;
+select pg_temp.as_user(:V1);
+insert into public.trips (owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date)
+  values (:V1, 'ChIJ-kazdaglari', 'Kazdağları', 'TR', 39.7, 26.8, 'Europe/Istanbul', '2026-12-12', '2026-12-13');
+reset role;
+select id as v_trip, invite_token as v_token from public.trips where owner_id = :V1 \gset
+select set_config('test.v_trip', :'v_trip', false);
+set role authenticated;
+select pg_temp.as_user(:V2);
+select public.join_trip(:'v_token', 'Mert');
+-- "Diğer": profil eşyası, kişisel ve ortak maddede geçerli; bilinmeyen anahtar yine reddedilir.
+select pg_temp.as_user(:V1);
+insert into public.esyalar (ad, kategori) values ('Şemsiyelik', 'diger');
+insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (:'v_trip', :V1, 'Şemsiyelik', 'diger');
+insert into public.canta_maddeleri (trip_id, kapsam, ad, kategori) values (:'v_trip', 'ortak', 'Masa örtüsü', 'diger');
+select pg_temp.hata_bekle($$insert into public.esyalar (ad, kategori) values ('x', 'baska')$$, '23514');
+insert into public.esya_kategorileri (ad) values ('Fotoğraf');
+insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (:'v_trip', :V1, 'Termos', 'kamp_ekipmani');
+insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori_id) select :'v_trip', :V1, 'Tripod', id from public.esya_kategorileri where ad = 'Fotoğraf';
+update public.canta_maddeleri set cantada = true where ad = 'Termos';
+reset role;
+select id as v_termos from public.canta_maddeleri where ad = 'Termos' \gset
+select id as v_tripod from public.canta_maddeleri where ad = 'Tripod' \gset
+set role authenticated;
+-- Başkası (üye de olsa, dışarıdan biri de) benim kişisel maddemi ortağa geçiremez; madde yerinde kalır.
+select pg_temp.as_user(:V2);
+select pg_temp.hata_bekle(format($$select public.canta_ortaga_gec(%L)$$, :'v_termos'), 'P0002');
+select pg_temp.as_user(:V3);
+select pg_temp.hata_bekle(format($$select public.canta_ortaga_gec(%L)$$, :'v_termos'), 'P0002');
+-- Ortak madde fonksiyonla geçirilmez (yalnız kişisel).
+select pg_temp.as_user(:V1);
+select pg_temp.hata_bekle($$select public.canta_ortaga_gec((select id from public.canta_maddeleri where ad = 'Masa örtüsü'))$$, 'P0002');
+do $$
+declare
+  yeni uuid;
+begin
+  assert (select count(*) from public.canta_maddeleri where ad = 'Termos' and kapsam = 'kisisel') = 1, '#869 KK8: yetkisiz çağrıdan sonra madde yerinde';
+  yeni := public.canta_ortaga_gec((select id from public.canta_maddeleri where ad = 'Termos'));
+  assert not exists (select 1 from public.canta_maddeleri where kapsam = 'kisisel' and ad = 'Termos'), '#869 KK8: kişisel satır silinir';
+  assert (select kapsam from public.canta_maddeleri where id = yeni) = 'ortak', '#869 KK8: ortak satır';
+  assert (select getiren_id from public.canta_maddeleri where id = yeni) = auth.uid(), '#869 KK8: getiren = ben';
+  assert (select cantada from public.canta_maddeleri where id = yeni), '#869 KK8: çantada işareti korunur (getiren aynı kişi)';
+  assert (select kategori from public.canta_maddeleri where id = yeni) = 'kamp_ekipmani', '#869 KK8: öntanımlı kategori korunur';
+  yeni := public.canta_ortaga_gec((select id from public.canta_maddeleri where ad = 'Tripod'));
+  assert (select kategori = 'diger' and kategori_id is null and not cantada from public.canta_maddeleri where id = yeni), '#869 KK8: özel kategori ortakta Diğer olur (adı görünmez)';
+end $$;
+-- Üye ortak maddeyi görür, getireni benim; "çantada"yı yalnız ben değiştiririm.
+select pg_temp.as_user(:V2);
+do $$ begin
+  assert (select getiren_id from public.canta_maddeleri where ad = 'Termos') = '86900000-0000-4000-8000-000000000001', '#869 KK8: üye ortağa geçeni görür';
+  assert (select count(*) from public.canta_maddeleri where trip_id = current_setting('test.v_trip')::uuid and kapsam = 'kisisel') = 0, '#869: üye kişisel maddeyi görmez';
+end $$;
+select pg_temp.hata_bekle($$update public.canta_maddeleri set cantada = false where ad = 'Termos'$$, '42501');
+-- Silinmiş (geçirilmiş) madde ikinci kez geçirilmez.
+select pg_temp.as_user(:V1);
+select pg_temp.hata_bekle(format($$select public.canta_ortaga_gec(%L)$$, :'v_tripod'), 'P0002');
+reset role;
+do $$ begin
+  assert not has_function_privilege('anon', 'public.canta_ortaga_gec(uuid)', 'execute'), '#869 KK8: anon geçiremez';
+  assert has_function_privilege('authenticated', 'public.canta_ortaga_gec(uuid)', 'execute'), '#869 KK8: üye çağırır';
+  assert not exists (select 1 from public.changes where entity = 'canta_maddeleri'), '#869 KK8: ortağa geçiş sohbete düşmez';
+end $$;
+delete from public.trips where id = :'v_trip';
+delete from auth.users where id in (:V1, :V2, :V3);
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

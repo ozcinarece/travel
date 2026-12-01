@@ -133,3 +133,10 @@ export function rozetListesi(sayilar: RozetSayilari, kendi: boolean): RozetGorun
   }
   return [...kazanilan, ...kalan];
 }
+
+/** #876 Ürün maddesi 1 (`nProf28`): Özet'te kompakt 2×2 ızgara, ilk 4 rozet (kazanılanlar önce); "N kazanıldı" sayısı 5 rozetin tümünden. */
+export const OZET_ROZET_SAYISI = 4;
+export function ozetRozetleri(sayilar: RozetSayilari, kendi: boolean): { gorunen: RozetGorunumu[]; kazanilan: number } {
+  const tum = rozetListesi(sayilar, kendi);
+  return { gorunen: tum.slice(0, OZET_ROZET_SAYISI), kazanilan: tum.filter((r) => r.kazanildi).length };
+}

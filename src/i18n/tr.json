@@ -213,20 +213,28 @@
   "profilV12": {
     "geri": "Geri",
     "duzenle": "Düzenle",
-    "ilSayisi": "{n} il",
     "yolArkadasi": "{n} yol arkadaşı",
     "haritaSayi": "/ 81 il",
     "haritaEtiket": "Türkiye haritası: {gidilen} il gidildi, {istek} il isteniyor",
-    "lejant": {
-      "gittigi": "Gittiği",
-      "istedigi": "Gitmek istediği",
-      "gittigin": "Gittiğin",
-      "istedigin": "Gitmek istediğin"
+    "sekmeler": {
+      "etiket": "Profil bölümleri",
+      "ozet": "Özet",
+      "cantam": "Çantam",
+      "cantamSayi": "Çantam ({n})",
+      "geziler": "Geziler",
+      "gezilerSayi": "Geziler ({n})"
     },
-    "gizlilik": {
-      "friends": "Haritanı yol arkadaşların görüyor",
-      "me": "Haritanı yalnız sen görüyorsun",
-      "degistir": "Değiştir"
+    "gorunurluk": {
+      "friends": "Arkadaşlar",
+      "me": "Yalnız ben",
+      "etiket": "Haritanı kimler görsün: {secim}"
+    },
+    "suzgec": {
+      "etiket": "Haritada göster",
+      "tumu": "Tümü",
+      "gittigin": "Gittiğin ({n})",
+      "gittigi": "Gittiği ({n})",
+      "hedef": "Hedef ({n})"
     },
     "istek": {
       "baslik": "Gitmek istediği yerler",
@@ -250,12 +258,12 @@
       "kulturAlt": "{n} kültür durağı",
       "ekipAlt": "Aynı ekiple {n} gezi",
       "planciAlt": "{n} geziyi kurdu",
-      "henuzYok": "Henüz yok"
+      "henuzYok": "Henüz yok",
+      "kazanildi": "{n} kazanıldı"
     },
     "geziler": {
       "baslik": "Gezileri",
       "baslikKendi": "Gezilerin",
-      "tumu": "Tümü",
       "satir": "{sehir} · {n} gün",
       "kaldi": "{n} gün kaldı",
       "bugun": "Bugün · {n}. gün",
@@ -2019,7 +2027,8 @@
       "cocuk": "Çocuk",
       "plaj": "Plaj",
       "kamp_ekipmani": "Kamp ekipmanı",
-      "yiyecek": "Yiyecek ve içecek"
+      "yiyecek": "Yiyecek ve içecek",
+      "diger": "Diğer"
     },
     "etiketler": {
       "sehir": "Şehir",
@@ -2100,12 +2109,8 @@
       "enAzBirTur": "En az bir tür seç"
     },
     "benim": {
-      "baslik": "Çanta",
-      "alt": "{gezi} · {turler}",
-      "ilerleme": "{n}/{m} çantada",
       "grupSayi": "{n}/{m}",
       "cikar": "Bu geziden çıkar",
-      "menu": "Çanta menüsü",
       "listedenDoldur": "Listemden doldur",
       "ustlendiklerin": "Üstlendiğin ortak eşyalar",
       "satirIpucu": "Başkasına vermek için uzun bas",
@@ -2113,11 +2118,6 @@
       "bosMetin": "Listendeki uygun eşyaları tek seferde ekleyebilirsin."
     },
     "menuRozet": "Çanta, {n} eşya boşta",
-    "secici": {
-      "benim": "Benim çantam ({n})",
-      "ortak": "Ortak ({n})",
-      "ortakBosta": "Ortak ({n} · {m} boşta)"
-    },
     "ortak": {
       "ilerleme": "{n}/{m} ortak eşya çantada",
       "ustlenilmedi": "Üstlenilmedi",
@@ -2159,6 +2159,40 @@
       "tekrarDene": "Tekrar dene",
       "geriAl": "Geri al",
       "silindi": "{ad} silindi"
+    },
+    "v28": {
+      "hazir": "{n} / {m} hazır",
+      "ayrac": " · ",
+      "sekmeBenim": "Benim çantam ({n})",
+      "sekmeOrtak": "Ortak liste ({n})",
+      "ortaga": "↗ Ortak",
+      "ortagaEtiket": "Ortak listeye geçir · {ad}",
+      "ortagaGecti": "{ad} ortağa geçti",
+      "otomatikDoldu": "Profil listenden otomatik doldu",
+      "arti": "+ {metin}",
+      "altIpucu": "Listemden doldurmak ve gezinin türünü seçmek için dokun"
+    },
+    "hizli": {
+      "baslikBenim": "{gezi} · Çantaya ekle",
+      "baslikOrtak": "{gezi} · Ortak listeye ekle",
+      "etiket": "Hızlı ekle",
+      "yerTutucu": "Eşya yaz…",
+      "temizle": "Temizle",
+      "eslesenler": "Profil listenden eşleşenler",
+      "kategoriEk": " · {kategori}",
+      "ekle": "+ Ekle",
+      "ekleEtiket": "Ekle · {ad}",
+      "yeni": "Yeni eşya olarak ekle",
+      "kategoriEtiket": "Kategori: {kategori}",
+      "profilime": "Profilime de kaydet",
+      "ortaga": "Ortak listeye ekle",
+      "yeniEkle": "“{ad}” ekle",
+      "azOnce": "Az önce eklendi"
+    },
+    "giris": {
+      "baslik": "Çanta",
+      "hazir": "{n}/{m} hazır",
+      "ustlenilmedi": "{n} eşya üstlenilmedi"
     }
   }
 }

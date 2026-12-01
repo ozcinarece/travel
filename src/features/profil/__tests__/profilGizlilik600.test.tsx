@@ -83,14 +83,14 @@ const yeniIstemci = () =>
   (istemci = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } }));
 
 describe('#600 madde 1: Ayarlar → Profil gizlilik', () => {
-  it('Ayarlar\'da "Yalnız ben" seçilince Profil satırı "yalnız sen" der', async () => {
+  it('Ayarlar\'da "Yalnız ben" seçilince Profil\'deki seçici "Yalnız ben" der (#869 KK2)', async () => {
     const qc = yeniIstemci();
     const profil = render(
       <QueryClientProvider client={qc}>
         <ProfilV12 kisi="ece" />
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(profil.getByText('Haritanı yol arkadaşların görüyor · Değiştir')).toBeTruthy());
+    await waitFor(() => expect(profil.getByLabelText('Haritanı kimler görsün: Arkadaşlar')).toBeTruthy());
 
     const ayarlar = render(
       <QueryClientProvider client={qc}>
@@ -101,7 +101,7 @@ describe('#600 madde 1: Ayarlar → Profil gizlilik', () => {
     fireEvent.press(ayarlar.getByText('Haritanı kimler görsün'));
     fireEvent.press(ayarlar.getByText('Yalnız ben'));
 
-    await waitFor(() => expect(profil.getByText('Haritanı yalnız sen görüyorsun · Değiştir')).toBeTruthy());
+    await waitFor(() => expect(profil.getByLabelText('Haritanı kimler görsün: Yalnız ben')).toBeTruthy());
     expect(mockGizlilik).toBe('me');
   });
 });

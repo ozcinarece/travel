@@ -39,10 +39,12 @@ const GIZLENEN_YOK: Set<string> = new Set();
 
 export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay, onOneriHata }: Props) {
   const [cip, setCip] = useState<OnerilenCipi>('gormen');
-  const { liste, yukleniyor, hata, tamami = true } = useOnerilenler(seyahat, rehberSehir, cip, GIZLENEN_YOK, GIZLENEN_YOK);
+  const { liste, yukleniyor, hata, tamami = true, merkezsizBos = false } = useOnerilenler(seyahat, rehberSehir, cip, GIZLENEN_YOK, GIZLENEN_YOK);
+  // #854 KK1: merkezsiz seyahatte öneri yoksa da çıkış yolu ("Haritaya geç"li eski çubuk) açılır.
+  const cikmaz = hata || merkezsizBos;
   useEffect(() => {
-    onOneriHata?.(hata);
-  }, [hata, onOneriHata]);
+    onOneriHata?.(cikmaz);
+  }, [cikmaz, onOneriHata]);
   useEffect(() => () => onOneriHata?.(false), [onOneriHata]);
   const cipler = CIPLER.filter((c) => c !== 'rehber' || !!rehberSehir);
   // KK10 → #850 KK2 (kanvas `YerEkle_v24_BolgeKategori`: sekmede numara değişmez): numara adım boyu ilk görülme sırası (ilk
@@ -59,8 +61,8 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
   const otelKonumu = otel ? { lat: otel.lat, lng: otel.lng } : null;
   const ilkMerkez = haritaMerkezi(otel, merkez, duzen.find((y) => typeof y.lat === 'number'));
   // #848 inceleme: Keşfet'teki kural (#835 KK10) — açılışta harita bir kez önerilerin hepsine sığar; liste görünen alana
-  // süzüldüğü için ilk görünümün dışındaki öneriler gizli kalmasın. Sonraki sekme değişimleri haritayı oynatmaz. Etkide: harita
-  // listesi istekten önce kurulmuş olur (ilk çizimde verilen `sigdir` HaritaListe'de "önceki değer" sayılır, uygulanmaz).
+  // süzüldüğü için ilk görünümün dışındaki öneriler gizli kalmasın. Sonraki sekme değişimleri haritayı oynatmaz. Etkide (#854
+  // KK2'den beri HaritaListe ilk çizimdeki `sigdir`'i de uygular; etki yine de hepsi sonuçlanınca bir kez verir).
   const [sigdirme, setSigdirme] = useState<HaritaSigdirma | undefined>();
   const sigdirildi = useRef(false);
   useEffect(() => {

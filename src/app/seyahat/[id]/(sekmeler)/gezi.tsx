@@ -11,6 +11,7 @@ import { kisiKipi } from '@/features/paylasim/baslik';
 import { usePaylasimYapildi, type PaylasimKaynagi } from '@/features/paylasim/sorgular';
 import { KatilimSayfasi } from '@/components/davet/KatilimSayfasi';
 import { ProfilOnayi } from '@/components/davet/ProfilOnayi';
+import { CantaGirisi } from '@/components/gezi/CantaGirisi';
 import { CevrimdisiSeridi } from '@/components/gezi/CevrimdisiSeridi';
 import { DurakCekmecesi } from '@/components/gezi/DurakCekmecesi';
 import { KonumIzniSatiri } from '@/components/gezi/KonumIzniSatiri';
@@ -766,6 +767,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
               <BolumBasligi baslik={t('seyahatV7.gunler')} baglanti={gunSatirlari.length > GUN_SINIRI ? t('seyahatV7.planiAc') : undefined} onBaglanti={() => plan()} />
               <GunlerV7 satirlar={gunSatirlari.slice(0, GUN_SINIRI)} onGun={(gun) => plan({ gun })} />
               <ListemSatiriV7 alt={gunsuz > 0 ? t('seyahatV7.listemGunsuz', { n: gunsuz }) : null} onPress={() => listemiAc()} />
+              {/* #869 KK10: gezi öncesi modunda görünür çanta girişi (bitmiş gezide yok). */}
+              {mod === 'plan' ? <CantaGirisi seyahatId={seyahat.id} /> : null}
               {yol.gorunur ? (
                 <YolGirisSatiri
                   alt={yol.kalkis ? t('yol.girisAlt', { kalkis: yol.kalkis.ad, varis: yol.varis }) : null}

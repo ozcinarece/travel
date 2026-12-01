@@ -1,6 +1,7 @@
 // #800 Çanta v20 Parça 1 (UX önerileri kanvası r37, not `nCanta20`): eşya listesi, gezinin türü ve gezi çantasının saf
 // hesapları. Kategori ve etiket anahtarları veritabanındaki `canta_kategorileri()` / `canta_etiketleri()` ile aynı; adları tr.json'da.
 import { t } from '@/i18n';
+import { tarihAraligi } from '@/lib/takvim';
 
 /**
  * Öntanımlı kategoriler, "Eşya ekle" ve "Eşyayı düzenle" hap sırası (kanvas r38 `Canta_v20_Duzenle`, #806 KK+T5): Kişisel bakım,
@@ -8,6 +9,14 @@ import { t } from '@/i18n';
  */
 export const KATEGORILER = ['kisisel_bakim', 'kiyafet', 'elektronik', 'kamp_ekipmani', 'saglik', 'plaj', 'bebek', 'belgeler', 'cocuk', 'yiyecek'] as const;
 export type KategoriAnahtari = (typeof KATEGORILER)[number];
+
+/**
+ * #869 KK9 · KK5: tahmin bulunamayınca "Diğer" (veritabanında `canta_kategorileri()`ye 20270108200000 ile eklendi). Eşya
+ * ekle/düzenle hap sırasında (KATEGORILER) yok; Hızlı ekle'nin kategori seçicisinde en sonda.
+ */
+export const DIGER = 'diger' as const;
+/** Hızlı ekle kategori seçicisi: öntanımlılar, sonra "Diğer". */
+export const SECICI_KATEGORILERI = [...KATEGORILER, DIGER] as const;
 
 /** Gezi etiketleri ("Hangi gezilerde?", "Bu gezi ne tür?"). */
 export const ETIKETLER = ['sehir', 'deniz', 'kamp', 'kaplica', 'kis', 'doga', 'yurtdisi', 'araba'] as const;
@@ -111,7 +120,8 @@ export function kategoriGruplari<T extends { kategori: string | null; kategori_i
     }
     g.ogeler.push(o);
   }
-  return [...gruplar.values()].sort((a, b) => a.baslik.localeCompare(b.baslik, 'tr'));
+  // #869: "Diğer" en sonda.
+  return [...gruplar.values()].sort((a, b) => Number(a.anahtar === DIGER) - Number(b.anahtar === DIGER) || a.baslik.localeCompare(b.baslik, 'tr'));
 }
 
 export type Suzgec = 'tumu' | 'herGezi' | Etiket;
@@ -208,10 +218,27 @@ export function ilerleme(maddeler: readonly { cantada: boolean }[]): { cantada: 
   return { cantada, toplam, oran: toplam === 0 ? 0 : cantada / toplam };
 }
 
-/** Benim çantam başlığının alt satırı: "Kazdağları hafta sonu · Kamp, Araba yolculuğu" (tür yoksa yalnız gezi adı). */
-export function cantaAltSatiri(geziAdi: string, turler: readonly string[]): string {
-  const metin = etiketMetni(turler);
-  return metin ? t('canta.benim.alt', { gezi: geziAdi, turler: metin }) : geziAdi;
+/**
+ * #869 KK8 (kanvas `Canta_v28_Benim`): başlığın alt satırı "18–20 Eylül · Kamp · Araba yolculuğu" — tarih aralığı (varsa; gezinin
+ * yerel tarihleri) ve türler sabit sırada.
+ */
+export function cantaAltSatiri(seyahat: { start_date: string | null; end_date: string | null }, turler: readonly string[]): string {
+  const tarih = seyahat.start_date && seyahat.end_date ? [tarihAraligi(seyahat.start_date, seyahat.end_date)] : [];
+  return [...tarih, ...ETIKETLER.filter((e) => turler.includes(e)).map(etiketAdi)].join(t('canta.v28.ayrac'));
+}
+
+/**
+ * #869 KK10: gezi sayfasındaki giriş satırı — "N/M hazır" (çantam: kişisel maddelerim ve üstlendiğim ortaklar) ve "K eşya
+ * üstlenilmedi" (ortak listede getireni olmayan). Çantam boşsa hazır kısmı, üstlenilmeyen yoksa ikinci kısım yok.
+ */
+export function cantaGirisMetni(maddeler: readonly CantaMaddesi[], ortak: readonly CantaMaddesi[], benId: string | undefined): string | null {
+  const benim = ilerleme([...maddeler, ...ustlendiklerim(ortak, benId)]);
+  const bos = ortakOzeti(ortak).ustlenilmedi;
+  const parcalar = [
+    ...(benim.toplam > 0 ? [t('canta.giris.hazir', { n: benim.cantada, m: benim.toplam })] : []),
+    ...(bos > 0 ? [t('canta.giris.ustlenilmedi', { n: bos })] : []),
+  ];
+  return parcalar.length ? parcalar.join(t('canta.v28.ayrac')) : null;
 }
 
 /** Kişisel madde için kategori alanları (eşyadan ya da seçimden). */
@@ -244,6 +271,13 @@ export function cantaKisileri(
 export function ortakOzeti(ortak: readonly CantaMaddesi[]): { cantada: number; toplam: number; oran: number; ustlenilmedi: number } {
   return { ...ilerleme(ortak), ustlenilmedi: ortak.filter((m) => !m.getiren_id).length };
 }
+
+/**
+ * #869 KK8: "↗ Ortak" bandı açıkken (ve yazılırken) ortak listede görünen geçici satırın kimlik öneki. Satırın gerçek kimliği
+ * henüz yok: dokunma, kaydırma, işaret ve "Başkasına ver" bu satırda çalışmaz.
+ */
+export const GECICI_ONEK = 'gecici:';
+export const geciciMi = (m: { id: string }) => m.id.startsWith(GECICI_ONEK);
 
 /** KK7: "Üstlenilmedi" (üstte) ve "Üstlenilenler"; ikisinde de eklenme sırası korunur. */
 export function ortakBolumleri(ortak: readonly CantaMaddesi[]): { ustlenilmedi: CantaMaddesi[]; ustlenilen: CantaMaddesi[] } {

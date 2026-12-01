@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import type { Konum } from '@/components/harita/tipler';
 import { ilceOnde, ilEslesmesi, type IlEslesmesi } from '@/features/icerik/ilOnerileri';
 import { sehirEslestir } from '@/features/icerik/sorgular';
+import { sehirYayinda } from '@/features/icerik/yayin';
 import { hafifOnbellek, useSaatOnbellegi } from '@/features/yerler/api';
 import { supabase } from '@/lib/supabase';
 import { haftaGunu } from '@/lib/takvim';
@@ -90,7 +91,8 @@ export function sureli<T>(is: Promise<T>, ms: number): Promise<T | undefined> {
 async function seyahatIlEslesmesi(seyahatId: string): Promise<IlEslesmesi | null> {
   const [seyahat, sehirler] = await Promise.all([
     supabase.from('trips').select('city_label, lat, lng').eq('id', seyahatId).maybeSingle(),
-    supabase.from('sehirler').select('id, ad, slug, lat, lng'),
+    // #881: admin de yalnız yayındaki şehirlerle eşleşir.
+    sehirYayinda(supabase.from('sehirler').select('id, ad, slug, lat, lng')),
   ]);
   const s = seyahat.data as { city_label: string | null; lat: number | null; lng: number | null } | null;
   if (seyahat.error || !s) return null;
