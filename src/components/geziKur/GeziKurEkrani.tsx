@@ -27,7 +27,7 @@ import {
   sehirGezileri,
   type Suzgec,
 } from '@/features/geziKur/geziKur';
-import { ALT_GECIKME_MS, ALT_KAYMA, ALT_MS, kutuBaslangicFarki, KUTU_MS, type AramaGecisi } from '@/features/geziKur/gecis';
+import { ALT_GECIKME_MS, ALT_KAYMA, ALT_MS, kutuBaslangicFarki, KUTU_MS, yatayBaslangicFarki, type AramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
 import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
 import { useKesfetAkisi, type AkisGezisi } from '@/features/icerik/kesfetAkisi';
@@ -222,6 +222,8 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   );
 }
 
+/** `s.kutu` yan boşluğu; #901 yatay açılış bunun üstüne eklenir. */
+const KUTU_KENAR = 16;
 const KUTU_EGRI = { duration: KUTU_MS, easing: Easing.out(Easing.cubic) };
 const ALT_EGRI = { duration: ALT_MS, easing: Easing.out(Easing.cubic) };
 
@@ -235,10 +237,14 @@ function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObje
   const hareketiAzalt = useReducedMotion();
   const hareketli = !!gecis && !hareketiAzalt;
   const anaKutuY = hareketli ? gecis.kutuY : null;
+  const anaYatay = hareketli && gecis.kutuX != null && gecis.kutuG != null ? { x: gecis.kutuX, g: gecis.kutuG } : null;
   // Açılıştaki karar sabit kalır: yeniden çizimde ya da sonradan değişen ayarla geçiş yeniden başlamaz.
-  const [ilk] = useState(() => ({ hareketli, anaKutuY }));
+  const [ilk] = useState(() => ({ hareketli, anaKutuY, anaYatay }));
   const kutuHareketli = ilk.hareketli && ilk.anaKutuY != null;
   const kutuKayma = useSharedValue(0);
+  // #901 KK3: ana sayfa kutusu alanın içinde, daha dar; Kur kutusu onun kenarlarından kendi kenarlarına açılır.
+  const solFark = useSharedValue(0);
+  const sagFark = useSharedValue(0);
   // Ölçü gelene kadar kutu gizli: önce kendi yerinde çizilip sonra ana sayfadaki yere sıçramaz. Ölçü gelmezse yedek zamanlayıcı açar.
   const kutuSaydam = useSharedValue(kutuHareketli ? 0 : 1);
   const yerTutucu = useSharedValue(kutuHareketli ? 0 : 1);
@@ -276,19 +282,31 @@ function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObje
     };
     const kutu = kutuRef.current;
     if (!kutu?.measureInWindow) return yerinde();
-    kutu.measureInWindow((_x, y, _g, h) => {
+    kutu.measureInWindow((x, y, g, h) => {
       if (olculdu.current === 'tamam') return;
       if (!(h > 0) || !Number.isFinite(y)) return yerinde();
       olculdu.current = 'tamam';
       // Başlangıç kayması ve görünürlük aynı karede: kutu ana sayfadaki yerinde belirir, sonra kendi yerine kayar.
       kutuKayma.set(withSequence(withTiming(kutuBaslangicFarki(anaY, y), { duration: 0 }), withTiming(0, KUTU_EGRI)));
+      const ana = ilk.anaYatay;
+      if (ana && g > 0 && Number.isFinite(x)) {
+        const { sol, sag } = yatayBaslangicFarki(ana.x, ana.g, x, g);
+        solFark.set(withSequence(withTiming(sol, { duration: 0 }), withTiming(0, KUTU_EGRI)));
+        sagFark.set(withSequence(withTiming(sag, { duration: 0 }), withTiming(0, KUTU_EGRI)));
+      }
       kutuSaydam.set(1);
       yerTutucu.set(withTiming(1, KUTU_EGRI));
     });
   };
 
   // Kayarken alttan gelenlerin üstünde kalır.
-  const kutuStil = useAnimatedStyle(() => ({ zIndex: 1, opacity: kutuSaydam.value, transform: [{ translateY: kutuKayma.value }] }));
+  const kutuStil = useAnimatedStyle(() => ({
+    zIndex: 1,
+    opacity: kutuSaydam.value,
+    marginLeft: KUTU_KENAR + solFark.value,
+    marginRight: KUTU_KENAR + sagFark.value,
+    transform: [{ translateY: kutuKayma.value }],
+  }));
   const girdiStil = useAnimatedStyle(() => ({ opacity: yerTutucu.value }));
   const eskiYerTutucuStil = useAnimatedStyle(() => ({ opacity: 1 - yerTutucu.value }));
   const altStil = useAnimatedStyle(() => ({ opacity: altSaydam.value, transform: [{ translateY: altKayma.value }] }));
@@ -328,13 +346,14 @@ const s = StyleSheet.create({
   ust: { paddingTop: 8, paddingHorizontal: 16, paddingBottom: 6 },
   geri: { width: minDokunma, height: minDokunma, marginLeft: -11, alignItems: 'center', justifyContent: 'center' },
   baslik: { paddingTop: 4, paddingHorizontal: 16, fontFamily: yazi.ekstra, fontSize: 26, letterSpacing: -0.26, color: kurRenk.metin },
-  kutu: { marginTop: 14, marginHorizontal: 16, height: 56, borderRadius: 16, borderWidth: 2, borderColor: kurRenk.cizgi, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  kutu: { marginTop: 14, marginHorizontal: KUTU_KENAR, height: 56, borderRadius: 16, borderWidth: 2, borderColor: kurRenk.cizgi, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
   kutuDolu: { borderColor: kurRenk.lacivert },
   girdi: { flex: 1, height: '100%', fontFamily: yazi.orta, fontSize: 17, color: kurRenk.metin, padding: 0 },
   girdiDolu: { fontFamily: yazi.kalin },
   girdiAlani: { flex: 1, height: '100%', justifyContent: 'center' },
   girdiSarmal: { flex: 1 },
-  eskiYerTutucu: { position: 'absolute', left: 0, right: 0, height: undefined, color: kurRenk.ikincil },
+  // #901 KK3: ana sayfadaki kutu yazısıyla aynı (16/700, ana metin rengi); Kur'un yer tutucusuna solar.
+  eskiYerTutucu: { position: 'absolute', left: 0, right: 0, height: undefined, fontFamily: yazi.kalin, fontSize: 16, color: kurRenk.metin },
   temizle: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#C8CDD9', alignItems: 'center', justifyContent: 'center' },
   temizleMetin: { fontSize: 13, lineHeight: 16, color: kurRenk.beyaz },
   cipler: { flexDirection: 'row', gap: 8, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4 },

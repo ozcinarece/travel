@@ -357,14 +357,12 @@ describe('#753 KK2 · KK3 "Nereye gitmek istersin?" Kur\'u açar', () => {
     mockAkis.data = [gezi('g1', ['lezzet']), gezi('g2', ['doga'], 'İzmir')];
   });
 
-  it('görünüş aynı (52 pt, köşe 26, #F6F7FA, ikincil yazı) ama yazı alanı değil düğme; dokununca Kur v11 her seferinde yeni n ile, ana_kur_ac', async () => {
+  it('#901: yazı alanı değil düğme; dokununca Kur v11 her seferinde yeni n ile, ana_kur_ac', async () => {
     mockSeyahatler = [sy('Bir', gun(3), gun(4))];
     const e = render(<AnaSayfa />);
     const kutu = await waitFor(() => e.getByRole('button', { name: 'Nereye gitmek istersin?' }));
     expect(e.UNSAFE_queryAllByType(TextInput)).toHaveLength(0);
-    expect(duz(e.getByTestId('ana-arama-kutu').props.style)).toMatchObject({ height: 52, borderRadius: 26, backgroundColor: '#F6F7FA', paddingHorizontal: 18, gap: 10 });
     expect(kutu.props.accessibilityHint).toBe('Yeni gezi oluşturmayı açar');
-    expect(duz(within(kutu).getByText('Nereye gitmek istersin?').props.style)).toMatchObject({ fontSize: 16, color: '#5B6178' });
     // #870 KK1 · KK6: Kur geçişli açılır (`gecis=arama`); jest'te kutu ölçülemez, kısa beklemeden sonra ölçüsüz (`y` yok) gider.
     fireEvent.press(kutu);
     // Ölçü beklenirken ikinci dokunuş ikinci Kur açmaz.
@@ -381,6 +379,34 @@ describe('#753 KK2 · KK3 "Nereye gitmek istersin?" Kur\'u açar', () => {
     const ikinci = (router.push as jest.Mock).mock.calls.at(-1)![0] as { params: { n: string } };
     // #574 KK1: her girişte yeni `n` → Kur temiz açılır.
     expect(ikinci.params.n).not.toBe(ilk.params.n);
+  });
+
+  it('#901 KK1: kutu açık lacivert alanın içinde; üstte "Yeni bir gezi mi?" ve alt satır; kutu beyaz 54 pt, yazı 16/700 ana metin', async () => {
+    mockSeyahatler = [sy('Bir', gun(3), gun(4))];
+    const e = render(<AnaSayfa />);
+    const alan = await waitFor(() => e.getByTestId('ana-arama-alani'));
+    expect(duz(alan.props.style)).toMatchObject({ backgroundColor: '#EEF1FA', borderRadius: 22, padding: 16 });
+    const baslik = within(alan).getByText('Yeni bir gezi mi?');
+    expect(baslik.props.accessibilityRole).toBe('header');
+    expect(duz(baslik.props.style)).toMatchObject({ fontSize: 20, fontFamily: 'Figtree_800ExtraBold' });
+    expect(duz(within(alan).getByText('Şehri seç, gerisini birlikte kuralım').props.style)).toMatchObject({ fontSize: 14, color: '#5B6178' });
+    const kutu = within(alan).getByTestId('ana-arama-kutu');
+    expect(duz(kutu.props.style)).toMatchObject({ height: 54, borderRadius: 27, backgroundColor: '#ffffff', paddingHorizontal: 18, gap: 12 });
+    expect(duz(within(kutu).getByText('Nereye gitmek istersin?').props.style)).toMatchObject({ fontSize: 16, fontFamily: 'Figtree_700Bold', color: '#0e1430' });
+  });
+
+  it('#901 KK2: gezi sırasında da başlıklı; gezisi olmayan halde yalnız alan ve kutu', async () => {
+    mockSeyahatler = [sy('Bir', gun(-1), gun(1))];
+    const e = render(<AnaSayfa />);
+    await waitFor(() => e.getByTestId('ana-arama-alani'));
+    expect(e.getByText('Yeni bir gezi mi?')).toBeTruthy();
+    mockSeyahatler = [sy('Eski', gun(-30), gun(-28))];
+    e.rerender(<AnaSayfa />);
+    await waitFor(() => e.getByTestId('seyahat-karti-yok'));
+    const alan = e.getByTestId('ana-arama-alani');
+    expect(within(alan).getByRole('button', { name: 'Nereye gitmek istersin?' })).toBeTruthy();
+    expect(e.queryByText('Yeni bir gezi mi?')).toBeNull();
+    expect(e.queryByText('Şehri seç, gerisini birlikte kuralım')).toBeNull();
   });
 
   it('#870 KK5: hareketi azalt açıksa ölçü beklenmez, Kur geçişsiz açılır (gecis=dogrudan)', async () => {

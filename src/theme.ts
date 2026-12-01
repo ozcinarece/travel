@@ -51,6 +51,8 @@ export const anaV5 = {
   ikincil: '#5B6178',
   cizgi: '#E4E7EE',
   satirZemin: '#F6F7FA',
+  /** #901 (UX önerileri kanvası `Ana_v30_AramaAlani`): "Nereye gitmek istersin?" kutusunun açık lacivert alanı. */
+  aramaAlani: '#EEF1FA',
   /** "Sıradaki adım: …" turuncusu. */
   adim: '#C25200',
   /** Profil dairesi ve kapaksız küçük kapak zemini. */

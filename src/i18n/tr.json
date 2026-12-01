@@ -1111,6 +1111,8 @@
       "yeniGezi": "Yeni gezi oluştur",
       "ara": "Nereye gitmek istersin?",
       "araIpucu": "Yeni gezi oluşturmayı açar",
+      "araBaslik": "Yeni bir gezi mi?",
+      "araAlt": "Şehri seç, gerisini birlikte kuralım",
       "arkadasRotalari": "Arkadaşlarının rotaları",
       "arkadasAlt": "{ad} · {n} gün",
       "arkadasEtiket": "{sehir}, {ad} · {n} gün",

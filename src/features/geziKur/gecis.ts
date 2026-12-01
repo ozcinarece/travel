@@ -16,20 +16,26 @@ export const OLCU_BEKLEME_MS = 120;
 /** Ana sayfa kutusuna art arda dokunuşta tek Kur açılır; kilit bu süre sonra açılır. */
 export const KUR_KILIT_MS = 600;
 
-/** Ana sayfa kutusu (`anasayfa` `s.arama`) 52 pt, Kur kutusu (`GeziKurEkrani` `s.kutu`) 56 pt. */
-export const ANA_KUTU_YUKSEKLIK = 52;
+/** Ana sayfa kutusu (`anasayfa` `s.arama`) 54 pt (#901), Kur kutusu (`GeziKurEkrani` `s.kutu`) 56 pt. */
+export const ANA_KUTU_YUKSEKLIK = 54;
 export const KUR_KUTU_YUKSEKLIK = 56;
 
 export type AramaGecisi = {
   /** Ana sayfa kutusunun pencere içindeki üst kenarı; ölçülemediyse `null` (KK6: yalnız alttan gelen kısım). */
   kutuY: number | null;
+  /** #901 KK3: ana sayfa kutusunun soldan yeri ve genişliği (alanın içinde, Kur kutusundan dar); ölçülemediyse yok. */
+  kutuX?: number;
+  kutuG?: number;
 };
 
 /** KK1 · KK6: Kur parametrelerinden geçişi çözer. `gecis=arama` değilse geçiş yok (diğer girişler eski davranışında). */
-export function aramaGecisi(gecis: string | undefined, y: string | undefined): AramaGecisi | null {
+export function aramaGecisi(gecis: string | undefined, y: string | undefined, x?: string, g?: string): AramaGecisi | null {
   if (gecis !== 'arama') return null;
-  const sayi = y == null || y === '' ? NaN : Number(y);
-  return { kutuY: Number.isFinite(sayi) ? sayi : null };
+  const sayi = (d: string | undefined) => (d == null || d === '' ? NaN : Number(d));
+  const kutuY = sayi(y);
+  const kutuX = sayi(x);
+  const kutuG = sayi(g);
+  return { kutuY: Number.isFinite(kutuY) ? kutuY : null, ...(Number.isFinite(kutuX) && kutuG > 0 ? { kutuX, kutuG } : {}) };
 }
 
 /** Yığın geçişi (KK1 · KK4 · KK5): kutudan hareketliyse kısa solma (geri de aynı solmayla döner), hareketi azaltta yok. */
@@ -42,4 +48,12 @@ export function yiginGecisi(gecis: unknown): { animation: 'fade'; animationDurat
 /** KK2: Kur kutusunun başlangıç kayması; iki kutunun dikey ortaları üst üste gelir. */
 export function kutuBaslangicFarki(anaY: number, kurY: number): number {
   return Math.round(anaY + ANA_KUTU_YUKSEKLIK / 2 - (kurY + KUR_KUTU_YUKSEKLIK / 2));
+}
+
+/**
+ * #901 KK3: ana sayfa kutusu artık alanın içinde (Kur kutusundan dar ve içeride). Kur kutusu ana sayfadakinin sol ve sağ
+ * kenarından başlar, kendi kenarlarına açılır: başlangıçta soldan ve sağdan ne kadar içeride olduğu (pozitif = içeride).
+ */
+export function yatayBaslangicFarki(anaX: number, anaG: number, kurX: number, kurG: number): { sol: number; sag: number } {
+  return { sol: Math.round(anaX - kurX), sag: Math.round(kurX + kurG - (anaX + anaG)) };
 }
