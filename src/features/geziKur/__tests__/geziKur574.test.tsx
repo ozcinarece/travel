@@ -230,7 +230,7 @@ describe('#574 KK2 açılış', () => {
     expect(screen.getByText('Nasıl bir gezi?')).toBeTruthy();
     const kutu = screen.getByLabelText(t('geziKur.sehirEtiket'));
     expect(kutu.props.placeholder).toBe('Hangi şehir?');
-    expect(kutu.parent?.parent?.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ height: 56 })]));
+    expect(screen.getByTestId('kur-sehir-kutu').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ height: 56 })]));
     for (const c of ['2 gün', '3–5 gün', 'Lezzet', 'Doğa', 'Kültür']) expect(screen.getByText(c)).toBeTruthy();
     expect(kartlar()).toEqual(['rota-urla', 'rota-esk3', 'rota-bolu', 'rota-esk2']);
     expect(screen.getByText('Arkadaşlarından')).toBeTruthy();
