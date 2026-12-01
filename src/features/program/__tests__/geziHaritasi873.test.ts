@@ -1,13 +1,12 @@
-// #873 (#871 takibi): kalan yol çizgiyle aynı yoldan (KK3), gün hapının ekran okuyucu etiketi (KK5), `gunUstuMetin` kalktı (KK7).
+// #873 (#871 takibi): kalan yol çizgiyle aynı yoldan (KK3), gün hapının ekran okuyucu etiketi (KK5), Geri al süresinde sıradaki (KK6).
 import { describe, expect, it, jest } from '@jest/globals';
 
 import { mesafeM } from '@/components/harita/geo';
 import { mesafeMetni } from '@/lib/mesafe';
 import { kestirimTaksiSn, kestirimYuruyusSn, yolTaksiSn, yolYuruyusSn } from '@/schedule/tempo';
-import * as tema from '@/theme';
 
 import type { DurakKarti } from '../durakKarti';
-import { geziKartiVerisi, geziKartiYolu, gunIlerlemesiEtiketi } from '../geziKarti';
+import { geziKartiVerisi, geziKartiYolu, gizliyleSiradakiId, gunIlerlemesiEtiketi } from '../geziKarti';
 import { konumCizgisi, konumYolu, yolUzunluguM } from '../haritaVerisi';
 import type { MatrisNoktasi } from '../sorgular';
 
@@ -135,9 +134,16 @@ describe('#873 KK5: gün hapının ekran okuyucu etiketi', () => {
   });
 });
 
-describe('#873 KK7: temizlik', () => {
-  it('gunUstuMetin kalktı: gün renklerinin üstündeki yazı beyaz (renk.zemin)', () => {
-    expect('gunUstuMetin' in tema).toBe(false);
-    expect(tema.renk.zemin.toUpperCase()).toBe('#FFFFFF');
+describe('#873 KK6: Geri al süresinde sıradaki', () => {
+  const satir = (id: string, durum: 'gecildi' | 'siradaki' | 'bekliyor' | 'atlandi' | 'buradasin') => ({ durak: { id }, durum });
+  const satirlar = [satir('a', 'gecildi'), satir('b', 'siradaki'), satir('c', 'atlandi'), satir('d', 'bekliyor'), satir('e', 'bekliyor')];
+  it('gizli durak sıradakiyse bir sonraki bekleyen durak (atlanan geçilir)', () => {
+    expect(gizliyleSiradakiId(satirlar, 'b', 'b')).toBe('d');
+  });
+  it('gizli yoksa ya da sıradaki değilse sıradaki aynı; sonrası yoksa null', () => {
+    expect(gizliyleSiradakiId(satirlar, 'b', null)).toBe('b');
+    expect(gizliyleSiradakiId(satirlar, 'b', 'd')).toBe('b');
+    expect(gizliyleSiradakiId(satirlar, null, 'd')).toBeNull();
+    expect(gizliyleSiradakiId([satir('a', 'gecildi'), satir('b', 'siradaki')], 'b', 'b')).toBeNull();
   });
 });

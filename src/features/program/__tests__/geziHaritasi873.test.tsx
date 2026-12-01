@@ -1,10 +1,11 @@
-// #873 (#871 takibi) ekranda: Konumum konum gelince sığdırır (KK1), mekan paneli açıkken Konumum görünür (KK2), gün hapının
-// etiketi (KK5), Çıkar'ın Geri al süresinde pin haritadan kalkar (KK6). Düzen geziModuUst871.test.tsx ile aynı.
+// #873 (#871 takibi) ekranda: Konumum dokunuşu konum gelince sığdırır, 10 sn'de ya da elle kaydırınca düşer (KK1), mekan paneli açıkken Konumum görünür (KK2), gün hapının
+// etiketi (KK5), Çıkar'ın Geri al süresinde pin, çizgi ve kart onsuz (KK6). Düzen geziModuUst871.test.tsx ile aynı.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { KONUMUM_BEKLEME_MS } from '@/components/program/GeziKarti';
 import { t } from '@/i18n';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek } from '@/features/yerler/api';
@@ -131,6 +132,7 @@ afterEach(async () => {
     r.qc.clear();
   }
   globalThis.fetch = eskiFetch;
+  jest.useRealTimers();
   mockParametreler = {};
 });
 
@@ -158,6 +160,7 @@ function geziGunu(): Tablolar {
 }
 const harita = () => mockHarita.son as {
   pinler: { id: string }[];
+  cizgiler: { id: string }[];
   sigdir?: { noktalar: { lat: number; lng: number }[] };
   onPinBas: (id: string) => void;
 };
@@ -165,20 +168,64 @@ const pinIdleri = () => harita().pinler.map((p) => p.id);
 const KONUM = { lat: 39.7801, lng: 30.5222 };
 
 describe('#873: gezi günü haritası küçükleri', () => {
-  it('KK1: izin var, konum yokken Konumum dönen gösterge; dokunuş saklanır, konum gelince konum + sıradaki sığdırılır', async () => {
+  it('KK1: konum yokken Konumum\'a dokununca dönen gösterge; dokunuş saklanır, konum gelince konum + sıradaki sığdırılır', async () => {
     sahteSifirla(geziGunu(), {});
     mockParametreler = { gun: '1', harita: '1' };
     const r = ciz();
     await r.findByTestId('gezi-karti');
-    expect(r.getByTestId('konumum-yukleniyor')).toBeTruthy();
+    expect(r.queryByTestId('konumum-yukleniyor')).toBeNull();
     const once = harita().sigdir;
     fireEvent.press(r.getByLabelText(t('geziKarti.konumum')));
+    expect(r.getByTestId('konumum-yukleniyor')).toBeTruthy();
     expect(harita().sigdir).toBe(once);
     mockKonum.konum = KONUM;
     act(() => r.yeniden());
     await waitFor(() => expect(harita().sigdir?.noktalar[0]).toEqual(KONUM));
     expect(harita().sigdir!.noktalar).toHaveLength(2);
     expect(r.queryByTestId('konumum-yukleniyor')).toBeNull();
+  });
+
+  it('KK1: bekleyen istek 10 sn\'de düşer (gösterge ikona döner); konum sonra gelirse kamera kaymaz', async () => {
+    sahteSifirla(geziGunu(), {});
+    mockParametreler = { gun: '1', harita: '1' };
+    const r = ciz();
+    await r.findByTestId('gezi-karti');
+    jest.useFakeTimers();
+    fireEvent.press(r.getByLabelText(t('geziKarti.konumum')));
+    expect(r.getByTestId('konumum-yukleniyor')).toBeTruthy();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(KONUMUM_BEKLEME_MS - 100);
+    });
+    expect(r.getByTestId('konumum-yukleniyor')).toBeTruthy();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(200);
+    });
+    expect(r.queryByTestId('konumum-yukleniyor')).toBeNull();
+    jest.useRealTimers();
+    mockKonum.konum = KONUM;
+    act(() => r.yeniden());
+    await new Promise((c) => setTimeout(c, 20));
+    expect(harita().sigdir?.noktalar[0]).not.toEqual(KONUM);
+  });
+
+  it('KK1: harita elle kaydırılınca ya da mekan paneli açılınca bekleyen istek iptal', async () => {
+    sahteSifirla(geziGunu(), {});
+    mockParametreler = { gun: '1', harita: '1' };
+    const r = ciz();
+    await r.findByTestId('gezi-karti');
+    fireEvent.press(r.getByLabelText(t('geziKarti.konumum')));
+    expect(r.getByTestId('konumum-yukleniyor')).toBeTruthy();
+    act(() => (harita() as unknown as { onKaydir: () => void }).onKaydir());
+    expect(r.queryByTestId('konumum-yukleniyor')).toBeNull();
+    // Yeniden dokun, sonra Mekan rehberi: istek düşer.
+    fireEvent.press(r.getByLabelText(t('geziKarti.konumum')));
+    expect(r.getByTestId('konumum-yukleniyor')).toBeTruthy();
+    fireEvent.press(r.getByLabelText(new RegExp(`^${t('program.kart.mekanRehberi')}`)));
+    await waitFor(() => expect(r.queryByTestId('gezi-karti')).toBeNull());
+    mockKonum.konum = KONUM;
+    act(() => r.yeniden());
+    await new Promise((c) => setTimeout(c, 20));
+    expect(harita().sigdir?.noktalar[0]).not.toEqual(KONUM);
   });
 
   it('KK1: dokunulmadıysa konum gelince kamera kendiliğinden kaymaz', async () => {
@@ -188,11 +235,11 @@ describe('#873: gezi günü haritası küçükleri', () => {
     await r.findByTestId('gezi-karti');
     mockKonum.konum = KONUM;
     act(() => r.yeniden());
-    await waitFor(() => expect(r.queryByTestId('konumum-yukleniyor')).toBeNull());
+    await new Promise((c) => setTimeout(c, 20));
     expect(harita().sigdir?.noktalar[0]).not.toEqual(KONUM);
   });
 
-  it('KK2: kart açıkken Mekan rehberi açılınca kart gizlenir, Konumum panelin üstünde kalır', async () => {
+  it('KK2: kart açıkken Mekan rehberi açılınca kart gizlenir; Konumum panelin altında kalır, tam halde ekran okuyucudan gizli', async () => {
     sahteSifirla(geziGunu(), {});
     mockParametreler = { gun: '1', harita: '1' };
     mockKonum.konum = KONUM;
@@ -200,9 +247,11 @@ describe('#873: gezi günü haritası küçükleri', () => {
     await r.findByTestId('gezi-karti');
     fireEvent.press(r.getByLabelText(new RegExp(`^${t('program.kart.mekanRehberi')}`)));
     await waitFor(() => expect(r.queryByTestId('gezi-karti')).toBeNull());
-    fireEvent(r.getByTestId('panel-ustu-alan'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 760 } } });
-    expect(r.getByTestId('panel-ustu-konumum')).toBeTruthy();
-    expect(r.getAllByLabelText(t('geziKarti.konumum'))).toHaveLength(1);
+    const alan = r.getByTestId('panel-ustu-alan', { includeHiddenElements: true });
+    fireEvent(alan, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 760 } } });
+    expect(r.getByTestId('panel-ustu-konumum', { includeHiddenElements: true })).toBeTruthy();
+    // Panel tam ekran açılır (#142): düğme panelin altında, ekran okuyucuya kapalı (yarım halde açılır; bileşen testi).
+    expect(alan.props.importantForAccessibility).toBe('no-hide-descendants');
   });
 
   it('KK5: gün hapı "1. gün, 2 duraktan hiçbiri gezilmedi" okunur', async () => {
@@ -213,18 +262,26 @@ describe('#873: gezi günü haritası küçükleri', () => {
     expect(r.getByLabelText('1. gün, 2 duraktan hiçbiri gezilmedi')).toBeTruthy();
   });
 
-  it('KK6: Çıkar\'dan sonra Geri al süresinde pin haritadan kalkar, Geri al\'da geri gelir', async () => {
+  it('KK6: Çıkar\'dan sonra Geri al süresinde pin, rota çizgisi ve kartın "Sonra" satırı onsuz; Geri al\'da geri gelir', async () => {
     sahteSifirla(geziGunu(), {});
     mockParametreler = { gun: '1', harita: '1' };
     const r = ciz();
     await r.findByTestId('gezi-karti');
+    const KAFE = 'ChIJ-google-3';
+    const cizgiIdleri = () => harita().cizgiler.map((c) => c.id);
     await waitFor(() => expect(pinIdleri()).toContain('m:m333'));
+    expect(cizgiIdleri().some((id) => id.includes(KAFE))).toBe(true);
+    expect(r.getByText(t('geziKarti.sonra'))).toBeTruthy();
     // Sıradaki olmayan durağın pini durak çekmecesini açar (#580).
     act(() => harita().onPinBas('m:m333'));
     fireEvent.press(await r.findByRole('button', { name: t('durakCekmecesi.cikar') }));
     await waitFor(() => expect(pinIdleri()).not.toContain('m:m333'));
     expect(pinIdleri()).toContain('m:m1');
+    expect(cizgiIdleri().some((id) => id.includes(KAFE))).toBe(false);
+    expect(r.queryByText(t('geziKarti.sonra'))).toBeNull();
     fireEvent.press(await r.findByRole('button', { name: t('listem.geriAl') }));
     await waitFor(() => expect(pinIdleri()).toContain('m:m333'));
+    expect(cizgiIdleri().some((id) => id.includes(KAFE))).toBe(true);
+    expect(r.getByText(t('geziKarti.sonra'))).toBeTruthy();
   });
 });

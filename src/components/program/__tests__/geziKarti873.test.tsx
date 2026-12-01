@@ -82,6 +82,20 @@ describe('#873 KK2: mekan paneli açıkken Konumum panelin üstünde', () => {
     fireEvent.press(r.getByLabelText(t('geziKarti.konumum')));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  it('sığdırma payı için ölçülen alt uzaklığı bildirir; panel tam halde ekran okuyucudan gizli', () => {
+    const onAlt = jest.fn();
+    const r = render(<PanelUstuKonumum konumum={{ onPress: () => undefined, izinYok: false }} onAlt={onAlt} />);
+    const alan = r.getByTestId('panel-ustu-alan');
+    expect(alan.props.accessibilityElementsHidden).toBe(false);
+    expect(alan.props.importantForAccessibility).toBe('auto');
+    fireEvent(alan, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 760 } } });
+    expect(onAlt).toHaveBeenLastCalledWith(konumumPanelUstuAlt(760, 0));
+    r.rerender(<PanelUstuKonumum konumum={{ onPress: () => undefined, izinYok: false }} onAlt={onAlt} gizli />);
+    const gizli = r.getByTestId('panel-ustu-alan', { includeHiddenElements: true });
+    expect(gizli.props.accessibilityElementsHidden).toBe(true);
+    expect(gizli.props.importantForAccessibility).toBe('no-hide-descendants');
+  });
 });
 
 describe('#873 KK3: kart kalan yolu verilen yol uzunluğundan yazar', () => {

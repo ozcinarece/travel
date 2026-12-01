@@ -6,6 +6,8 @@ import { iyelikEkli } from '@/lib/ek';
 import { mesafeMetni } from '@/lib/mesafe';
 import { dakikaSaat, kestirimTaksiSn, kestirimYuruyusSn, yolTaksiSn, yolYuruyusSn } from '@/schedule/tempo';
 
+import type { DurakDurumu } from '@/schedule/program';
+
 import { sonrakiKart, type DurakKarti } from './durakKarti';
 
 export type GeziKartiVerisi = {
@@ -71,4 +73,14 @@ export function gunIlerlemesiEtiketi(gunNo: number, gezilen: number, toplam: num
   if (toplam <= 0) return t('geziKarti.gunEtiketBos', { n: gunNo });
   if (gezilen <= 0) return t('geziKarti.gunEtiketHicbiri', { n: gunNo, y: toplam });
   return t('geziKarti.gunEtiket', { n: gunNo, y: toplam, x: iyelikEkli(gezilen) });
+}
+
+/**
+ * #873 KK6: Çıkar'ın Geri al süresinde gizli durak sıradakiyse gezi kartı ve vurgu bir sonraki bekleyen durağa geçer; gizli durak
+ * sıradaki değilse (ya da gizli yoksa) sıradaki aynı kalır.
+ */
+export function gizliyleSiradakiId(satirlar: { durak: { id: string }; durum: DurakDurumu | null }[], siradakiId: string | null, gizliId: string | null): string | null {
+  if (!gizliId || siradakiId !== gizliId) return siradakiId;
+  const i = satirlar.findIndex((x) => x.durak.id === gizliId);
+  return satirlar.slice(i + 1).find((x) => x.durum === 'bekliyor' || x.durum === 'siradaki' || x.durum === 'buradasin')?.durak.id ?? null;
 }

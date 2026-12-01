@@ -6,7 +6,7 @@
 // Kalkanlar (#310 20:51): küçük fotoğraf, "45 dk planlı", yana kaydırılan durak kartları.
 // #873: Konumum konum gelene kadar dönen gösterge (KK1), mekan paneli açıkken panelin üstünde (KK2); kalan yol çizgiyle aynı yoldan
 // (KK3); kart ekran okuyucuyla kapanır (KK4).
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -35,6 +35,9 @@ export const GEZI_KARTI_YALNIZ_TAHMINI = 250;
 export function geziKartiAltBoslugu(kartYukseklik: number): number {
   return (kartYukseklik > 0 ? kartYukseklik : GEZI_KARTI_YALNIZ_TAHMINI) + GEZI_KARTI_ALT;
 }
+
+/** #873 KK1: konum gelmeden Konumum'a dokunuş en çok bu kadar bekler; sonra düşer (kamera beklenmedik anda kaymaz). */
+export const KONUMUM_BEKLEME_MS = 10_000;
 
 /** #873 KK2: mekan paneli açıkken Konumum ile panelin (yarım hal) üst kenarı arası — kart kapalıyken alt sayfa üstündekiyle aynı. */
 export const KONUMUM_PANEL_ARASI = 12;
@@ -171,15 +174,27 @@ export function KonumumDugmesi({ onPress, izinYok, yukleniyor = false }: Konumum
 
 /**
  * #873 KK2: mekan paneli açıkken (gezi kartı çizilmez) Konumum panelin yarım halinin 12 üstünde, sağdan 16. Panelle aynı alanı
- * (üst katman) ölçer; panelden önce çizilir, panel tam hale çıkınca düğmeyi örter.
+ * (üst katman) ölçer; panelden önce çizilir, panel tam hale çıkınca düğmeyi örter (`gizli`: ekran okuyucudan da gizlenir).
  */
-export function PanelUstuKonumum({ konumum }: { konumum: KonumumDurumu }) {
+export function PanelUstuKonumum({ konumum, gizli = false, onAlt }: { konumum: KonumumDurumu; gizli?: boolean; onAlt?: (alt: number) => void }) {
   const kenar = useSafeAreaInsets();
   const [alanH, setAlanH] = useState(0);
+  const alt = alanH > 0 ? konumumPanelUstuAlt(alanH, kenar.top) : 0;
+  // Sığdırmanın alt payı düğmeyle aynı ölçüden (çağıran saklar).
+  useEffect(() => {
+    if (alt > 0) onAlt?.(alt);
+  }, [alt, onAlt]);
   return (
-    <View testID="panel-ustu-alan" style={StyleSheet.absoluteFill} pointerEvents="box-none" onLayout={(e) => setAlanH(e.nativeEvent.layout.height)}>
+    <View
+      testID="panel-ustu-alan"
+      style={StyleSheet.absoluteFill}
+      pointerEvents="box-none"
+      // Panel tam haldeyken düğme panelin altında kalır: ekran okuyucu da görmez.
+      accessibilityElementsHidden={gizli}
+      importantForAccessibility={gizli ? 'no-hide-descendants' : 'auto'}
+      onLayout={(e) => setAlanH(e.nativeEvent.layout.height)}>
       {alanH > 0 ? (
-        <View testID="panel-ustu-konumum" style={[s.panelUstu, { bottom: konumumPanelUstuAlt(alanH, kenar.top) }]} pointerEvents="box-none">
+        <View testID="panel-ustu-konumum" style={[s.panelUstu, { bottom: alt }]} pointerEvents="box-none">
           <KonumumDugmesi {...konumum} />
         </View>
       ) : null}
