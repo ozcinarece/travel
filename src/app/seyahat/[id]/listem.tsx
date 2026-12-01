@@ -41,7 +41,7 @@ import { useOturum } from '@/lib/oturum';
 import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
 import { dakikaSaat } from '@/schedule/tempo';
 import { yolTarifiHedefi } from '@/lib/konum';
-import { baslikStili, bosluk, gunRengi, gunUstuMetin, kose, renk, yazi } from '@/theme';
+import { baslikStili, bosluk, gunRengi, kose, renk, yazi } from '@/theme';
 
 /** Gün başlığı: "Cuma"; tarihsiz günde "1. gün" (#396 çekmecesinden; #667 KK1 ile çekmece kalktı). */
 function gunAdi(g: { index: number; date: string | null }): string {
@@ -308,7 +308,7 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
                 <View key={g.gun.id} style={{ gap: 8 }}>
                   <View style={s.gunBaslik}>
                     <View style={[s.gunKare, { backgroundColor: rengi }]}>
-                      <Text style={[s.gunKareMetin, { color: gunUstuMetin(rengi) }]}>{g.gun.index}</Text>
+                      <Text style={[s.gunKareMetin, { color: renk.zemin }]}>{g.gun.index}</Text>
                     </View>
                     <Text style={s.gunAd} numberOfLines={1}>
                       {ilk ? t('listem.gunBaslik', { gun: gunAdi(g.gun), ad: ilk }) : gunAdi(g.gun)}

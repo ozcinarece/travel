@@ -4,7 +4,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
 import { AYLAR, AYLAR_KISA, GUNLER, GUNLER_KISA, haftaGunu, parcala } from '@/lib/takvim';
 import type { Durak, Gun } from '@/lib/tipler';
-import { bosluk, gunRengi, gunUstuMetin, kose, renk, yazi } from '@/theme';
+import { bosluk, gunRengi, kose, renk, yazi } from '@/theme';
 
 type Props = {
   gunler: Gun[];
@@ -48,7 +48,7 @@ export function gunHucresi(gun: Gun, durakSayisi: number): { ust: string; alt: s
 
 /**
  * #53 §4 → #140 (kanvas 10): gün seçici — ayrı beyaz çipler (40 px, köşe 12, gölge) yatay şeritte: "Cum 16" / "1. gün".
- * Seçili gün kendi renginde dolu (yazı `gunUstuMetin`); diğerlerinde durak varsa gün rengi nokta, boş günün yazısı soluk.
+ * Seçili gün kendi renginde dolu (yazı beyaz); diğerlerinde durak varsa gün rengi nokta, boş günün yazısı soluk.
  * Sonda "+" (gün ekle); uzun bas → Günü sil. Bugünün çipinde altı çizili tarih.
  */
 export function GunKartlari({ gunler, duraklar, seciliId, bugunIndex, onSec, onUzunBas, onEkle, ekleniyor }: Props) {
@@ -69,7 +69,7 @@ export function GunKartlari({ gunler, duraklar, seciliId, bugunIndex, onSec, onU
             onLongPress={onUzunBas ? () => onUzunBas(g) : undefined}
             style={({ pressed }) => [s.cip, s.golge, aktif && { backgroundColor: rengi }, pressed && { opacity: 0.85 }]}>
             {!aktif && n > 0 ? <View style={[s.nokta, { backgroundColor: rengi }]} /> : null}
-            <Text style={[s.metin, aktif ? { color: gunUstuMetin(rengi) } : n === 0 && s.soluk, g.index === bugunIndex && s.bugun]}>{hucre.ust}</Text>
+            <Text style={[s.metin, aktif ? { color: renk.zemin } : n === 0 && s.soluk, g.index === bugunIndex && s.bugun]}>{hucre.ust}</Text>
           </Pressable>
         );
       })}

@@ -39,7 +39,7 @@ import { kategoriPini } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
 import type { Gun } from '@/lib/tipler';
 import { saatEkli } from '@/lib/zaman';
-import { baslikStili, bosluk, gunRengi, gunUstuMetin, kose, renk, yazi } from '@/theme';
+import { baslikStili, bosluk, gunRengi, kose, renk, yazi } from '@/theme';
 
 export type MekanPaneliProps = {
   placeId: string;
@@ -71,6 +71,8 @@ export type MekanPaneliProps = {
   ctaMetni?: string | null;
   onYolTarifi: () => void;
   onKapat: () => void;
+  /** #873 KK2: panelin görünen hali değişince (yarım / tam): üstündeki Konumum tam halde ekran okuyucudan gizlenir. */
+  onHal?: (hal: 'katli' | 'yari' | 'tam') => void;
   /** KK12 (Program): "Gün" satırı — günler halka, atanmış gün dolu. */
   gunSecici?: { gunler: Gun[]; mevcutGunId: string | null; onGunSec: (g: Gun) => void };
 };
@@ -145,6 +147,12 @@ export function MekanPaneli(p: MekanPaneliProps) {
   const fotoHali = fotoAlaniHali({ rehberKapak: !!rehberKapak.uri, rehberli: !!icerikYeri.data, rehberBekliyor: icerikYeri.isPending, rehberHata: icerikYeri.isError, googleFotolar: yer?.fotolar.length ?? 0, hafifFoto: !!p.hafif?.foto_uri });
   const sekme = panelSekmesi(durum, !!rehberMd);
   const hal = durum.hal === 'kapali' ? 'katli' : durum.hal;
+  const { onHal } = p;
+  useEffect(() => {
+    onHal?.(hal);
+  }, [hal, onHal]);
+  // Panel kalkınca (seçim bitti) çağıran 'katli' görür: sonraki açılışta eski yarım hal bir an bile sayılmaz.
+  useEffect(() => () => onHal?.('katli'), [onHal]);
   const googleUrl = yer?.google_maps_uri ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ad || 'yer')}&query_place_id=${encodeURIComponent(p.placeId)}`;
   const paylas = async () => {
     try {
@@ -434,7 +442,7 @@ function BilgilerSekmesi({ yer, yukleniyor, hata, gunSecici, mesgul }: { yer: Ta
                     hitSlop={4}
                     onPress={() => gunSecici.onGunSec(g)}
                     style={[s.gunDaire, { borderColor: rengi }, secili && { backgroundColor: rengi }]}>
-                    <Text style={[s.gunMetin, { color: secili ? gunUstuMetin(rengi) : rengi }]}>{g.index}</Text>
+                    <Text style={[s.gunMetin, { color: secili ? renk.zemin : rengi }]}>{g.index}</Text>
                   </Pressable>
                 );
               })}
