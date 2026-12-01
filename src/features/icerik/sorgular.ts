@@ -10,6 +10,7 @@ import type { Gezi, GeziDetay, Kaydedilen, KaydedilenTuru, OlayTuru, Sehir, Sehi
 import { ilkPlanEki } from '../olcum/ilkAcilis';
 import { fonksiyonHatasi, otomatikTamamla, yeniOturumJetonu } from '../yerler/api';
 import { GEZI_GUNLERI_GOMME } from './gommeler';
+import { geziYayinda, sehirGommesi, sehirYayinda, useYayinSuzgeci, yayinAnahtari, yerYayinda } from './yayin';
 
 import { izBirak } from '@/lib/hataRaporu';
 
@@ -17,11 +18,15 @@ const GUN_MS = 24 * 60 * 60 * 1000;
 
 /** Yayınlı şehirler + gezi sayısı ("N gezi"; #98 karoları, #97 filtreleri). */
 export function useSehirler() {
+  const suz = useYayinSuzgeci();
   return useQuery({
-    queryKey: ['icerik', 'sehirler'],
+    queryKey: ['icerik', 'sehirler', ...yayinAnahtari(suz)],
     staleTime: GUN_MS,
     queryFn: async () => {
-      const { data, error } = await supabase.from('sehirler').select('id, ad, slug, kapak_url, kapak_atif, lat, lng, google_fetched_at, ozet, place_id, tz, ulke_kodu, geziler(count)').order('ad');
+      let q = supabase.from('sehirler').select('id, ad, slug, kapak_url, kapak_atif, lat, lng, google_fetched_at, ozet, place_id, tz, ulke_kodu, geziler(count)');
+      // #881: yayındaki şehir ve sayıda yalnız yayındaki geziler (admin de).
+      if (suz) q = geziYayinda(sehirYayinda(q), { tablo: 'geziler', sehirle: false });
+      const { data, error } = await q.order('ad');
       if (error) throw error;
       return (data as unknown as (Sehir & { geziler: { count: number }[] })[]).map(({ geziler, ...s }) => ({ ...s, gezi_sayisi: geziler?.[0]?.count ?? 0 }) as Sehir);
     },
@@ -32,42 +37,51 @@ const YER_ALANLARI = 'id, sehir_id, place_id, ad, kategori, rehber_md, kapak_url
 
 /** Şehrin yayınlı yerleri, öne çıkan sırasıyla (#98 Rehberden, #100 rehber). */
 export function useSehirYerleri(sehirId: string | undefined) {
+  const suz = useYayinSuzgeci();
   return useQuery({
-    queryKey: ['icerik', 'yerler', sehirId],
+    queryKey: ['icerik', 'yerler', sehirId, ...yayinAnahtari(suz)],
     enabled: !!sehirId,
     staleTime: GUN_MS,
     queryFn: async () => {
-      const { data, error } = await supabase.from('yerler').select(YER_ALANLARI).eq('sehir_id', sehirId!).order('one_cikan_sira', { ascending: true, nullsFirst: false }).order('ad');
+      let q = supabase.from('yerler').select(suz ? `${YER_ALANLARI}, ${sehirGommesi('id', true)}` : YER_ALANLARI).eq('sehir_id', sehirId!);
+      if (suz) q = yerYayinda(q);
+      const { data, error } = await q.order('one_cikan_sira', { ascending: true, nullsFirst: false }).order('ad');
       if (error) throw error;
-      return data as Yer[];
+      return (data as unknown as (Yer & { sehirler?: unknown })[]).map(({ sehirler: _s, ...y }) => y as Yer);
     },
   });
 }
 
 /** #97 KK5: tüm yayınlı yerler (ana sayfa mozaiği + "Tümü"), öne çıkan sırası, şehir adıyla. */
 export function useTumYerler() {
+  const suz = useYayinSuzgeci();
   return useQuery({
-    queryKey: ['icerik', 'yerler', 'hepsi'],
+    queryKey: ['icerik', 'yerler', 'hepsi', ...yayinAnahtari(suz)],
     staleTime: GUN_MS,
     queryFn: async () => {
-      const { data, error } = await supabase.from('yerler').select(`${YER_ALANLARI}, sehirler(ad, slug, lat, lng)`).order('one_cikan_sira', { ascending: true, nullsFirst: false }).order('ad');
+      let q = supabase.from('yerler').select(`${YER_ALANLARI}, ${sehirGommesi('ad, slug, lat, lng', suz)}`);
+      if (suz) q = yerYayinda(q);
+      const { data, error } = await q.order('one_cikan_sira', { ascending: true, nullsFirst: false }).order('ad');
       if (error) throw error;
       return data as unknown as (Yer & { sehirler: { ad: string; slug: string; lat: number | null; lng: number | null } | null })[];
     },
   });
 }
 
-const GEZI_ALANLARI = 'id, sehir_id, baslik, slug, kapak_url, kapak_atif, ozet, yazar_ad, gun_sayisi, mekan_sayisi, sira, created_at, sehirler(ad, slug, kapak_url, kapak_atif)';
+const geziAlanlari = (suz: boolean) =>
+  `id, sehir_id, baslik, slug, kapak_url, kapak_atif, ozet, yazar_ad, gun_sayisi, mekan_sayisi, sira, created_at, ${sehirGommesi('ad, slug, kapak_url, kapak_atif', suz)}`;
 
 /** #97 KK4: önerilen geziler (sıra, sonra yeni); `sehirId` ile süzülür. */
 export function useGeziler(sehirId?: string) {
+  const suz = useYayinSuzgeci();
   return useQuery({
-    queryKey: ['icerik', 'geziler', sehirId ?? 'hepsi'],
+    queryKey: ['icerik', 'geziler', sehirId ?? 'hepsi', ...yayinAnahtari(suz)],
     staleTime: GUN_MS,
     queryFn: async () => {
-      let q = supabase.from('geziler').select(GEZI_ALANLARI).order('sira', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false });
+      let q = supabase.from('geziler').select(geziAlanlari(suz));
+      if (suz) q = geziYayinda(q);
       if (sehirId) q = q.eq('sehir_id', sehirId);
-      const { data, error } = await q;
+      const { data, error } = await q.order('sira', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false });
       if (error) throw error;
       return data as unknown as Gezi[];
     },
@@ -76,18 +90,17 @@ export function useGeziler(sehirId?: string) {
 
 /** #97 B: gezi + yazı + günler + duraklar (slug ile). */
 export function useGezi(slug: string | undefined) {
+  const suz = useYayinSuzgeci();
   return useQuery({
-    queryKey: ['icerik', 'gezi', slug],
+    queryKey: ['icerik', 'gezi', slug, ...yayinAnahtari(suz)],
     enabled: !!slug,
     staleTime: GUN_MS,
     // #809 KK2: kayıt yoksa (PGRST116: bulunmayan ya da yayından kalkmış gezi) yeniden denemek sonucu değiştirmez.
     retry: (n, e) => (e as { code?: string } | null)?.code !== 'PGRST116' && n < 3,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('geziler')
-        .select(`${GEZI_ALANLARI}, yazi_md, ${GEZI_GUNLERI_GOMME}`)
-        .eq('slug', slug!)
-        .single();
+      let q = supabase.from('geziler').select(`${geziAlanlari(suz)}, yazi_md, ${GEZI_GUNLERI_GOMME}`).eq('slug', slug!);
+      if (suz) q = geziYayinda(q);
+      const { data, error } = await q.single();
       if (error) throw error;
       const g = data as unknown as GeziDetay;
       g.gezi_gunleri = [...(g.gezi_gunleri ?? [])].sort((a, b) => a.sira - b.sira).map((gun) => ({ ...gun, gezi_duraklari: [...(gun.gezi_duraklari ?? [])].sort((a, b) => a.sira - b.sira) }));
@@ -251,15 +264,18 @@ export async function olayYaz(tur: OlayTuru, hedef_id: string | null, meta?: Rec
 
 /** #100 A: kalp bırakılan geziler (kimlik listesiyle; yayınlı olmayan düşer). */
 export function useGezilerIle(ids: string[], { oncekiniTut = false }: { oncekiniTut?: boolean } = {}) {
+  const suz = useYayinSuzgeci();
   return useQuery({
-    queryKey: ['icerik', 'geziler', 'ile', [...ids].sort().join(',')],
+    queryKey: ['icerik', 'geziler', 'ile', [...ids].sort().join(','), ...yayinAnahtari(suz)],
     enabled: ids.length > 0,
     // #411: Kaydettiklerim'de ♥ ile çıkarınca anahtar değişir; önceki liste tutulur, yükleme göstergesi yanıp sönmez.
     placeholderData: oncekiniTut ? keepPreviousData : undefined,
     staleTime: GUN_MS,
     queryFn: async () => {
       // #395 KK2: kapaksız kartın tonu için `amaclar`.
-      const { data, error } = await supabase.from('geziler').select(`${GEZI_ALANLARI}, amaclar`).in('id', ids);
+      let q = supabase.from('geziler').select(`${geziAlanlari(suz)}, amaclar`).in('id', ids);
+      if (suz) q = geziYayinda(q);
+      const { data, error } = await q;
       if (error) throw error;
       return data as unknown as Gezi[];
     },
@@ -268,46 +284,58 @@ export function useGezilerIle(ids: string[], { oncekiniTut = false }: { oncekini
 
 /** #100 A: kalp bırakılan yerler (şehir adıyla). */
 export function useYerlerIle(ids: string[], { oncekiniTut = false }: { oncekiniTut?: boolean } = {}) {
+  const suz = useYayinSuzgeci();
   return useQuery({
-    queryKey: ['icerik', 'yerler', 'ile', [...ids].sort().join(',')],
+    queryKey: ['icerik', 'yerler', 'ile', [...ids].sort().join(','), ...yayinAnahtari(suz)],
     enabled: ids.length > 0,
     // #411: Kaydettiklerim'de ♥ ile çıkarınca anahtar değişir; önceki liste tutulur, yükleme göstergesi yanıp sönmez.
     placeholderData: oncekiniTut ? keepPreviousData : undefined,
     staleTime: GUN_MS,
     queryFn: async () => {
-      const { data, error } = await supabase.from('yerler').select(`${YER_ALANLARI}, sehirler(ad, slug, lat, lng)`).in('id', ids);
+      let q = supabase.from('yerler').select(`${YER_ALANLARI}, ${sehirGommesi('ad, slug, lat, lng', suz)}`).in('id', ids);
+      if (suz) q = yerYayinda(q);
+      const { data, error } = await q;
       if (error) throw error;
       return data as unknown as (Yer & { sehirler: { ad: string; slug: string; lat: number | null; lng: number | null } | null })[];
     },
   });
 }
 
+/** Rehber sorgusunun anahtarı (BO önizlemesi taslağı buraya yazar; `suz` false = BO). */
+export const rehberAnahtari = (sehirId: string | undefined, suz: boolean) => ['icerik', 'rehber', sehirId, ...yayinAnahtari(suz)];
+
 /** #100 B: şehrin rehber bölümleri (sıra ile); boş dizi = rehber yok (Keşfet'te hap çıkmaz). */
 export function useSehirRehberi(sehirId: string | undefined) {
+  const suz = useYayinSuzgeci();
   return useQuery({
-    queryKey: ['icerik', 'rehber', sehirId],
+    queryKey: rehberAnahtari(sehirId, suz),
     enabled: !!sehirId,
     staleTime: GUN_MS,
     queryFn: async () => {
-      const { data, error } = await supabase.from('sehir_rehberi').select('id, sehir_id, bolum, baslik, ozet, yazi_md, sira')
+      let q = supabase.from('sehir_rehberi').select(suz ? `id, sehir_id, bolum, baslik, ozet, yazi_md, sira, ${sehirGommesi('id', true)}` : 'id, sehir_id, bolum, baslik, ozet, yazi_md, sira')
         .eq('sehir_id', sehirId!)
         // #156: gizli bölüm uygulamada yok (admin politikası onu da döndürür; Önizle de bu sorguyu kullanır).
-        .eq('gizli', false)
-        .order('sira');
+        .eq('gizli', false);
+      // #881: şehri yayında değilse rehber de yok (admin de).
+      if (suz) q = q.eq('sehirler.yayin', true);
+      const { data, error } = await q.order('sira');
       if (error) throw error;
-      return data as SehirRehberi[];
+      return (data as unknown as (SehirRehberi & { sehirler?: unknown })[]).map(({ sehirler: _s, ...r }) => r as SehirRehberi);
     },
   });
 }
 
 /** #100 KK4: mekan panelinin Rehber sekmesi — `yerler.rehber_md` (place_id eşleşmesi); yoksa null. */
 export function useYerRehberi(placeId: string | undefined) {
+  const suz = useYayinSuzgeci();
   return useQuery({
-    queryKey: ['icerik', 'yer-rehber', placeId],
+    queryKey: ['icerik', 'yer-rehber', placeId, ...yayinAnahtari(suz)],
     enabled: !!placeId,
     staleTime: GUN_MS,
     queryFn: async () => {
-      const { data, error } = await supabase.from('yerler').select('id, ad, rehber_md, kapak_url, kapak_atif, sehirler(ad)').eq('place_id', placeId!).limit(1).maybeSingle();
+      let q = supabase.from('yerler').select(`id, ad, rehber_md, kapak_url, kapak_atif, ${sehirGommesi('ad', suz)}`).eq('place_id', placeId!);
+      if (suz) q = yerYayinda(q);
+      const { data, error } = await q.limit(1).maybeSingle();
       if (error) throw error;
       return (data as unknown as { id: string; ad: string; rehber_md: string | null; kapak_url: string | null; kapak_atif: unknown; sehirler: { ad: string } | null } | null) ?? null;
     },

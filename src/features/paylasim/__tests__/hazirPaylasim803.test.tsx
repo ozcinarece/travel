@@ -54,7 +54,7 @@ jest.mock('@/lib/supabase', () => {
   const sorgu = (tablo: string) => {
     mockTablolar.push(tablo);
     const z: Record<string, unknown> = {};
-    for (const k of ['select', 'eq', 'in', 'order']) z[k] = () => z;
+    for (const k of ['select', 'eq', 'or', 'in', 'order']) z[k] = () => z;
     z.maybeSingle = async () => ({ data: mockVeri.gezi, error: null });
     return z;
   };

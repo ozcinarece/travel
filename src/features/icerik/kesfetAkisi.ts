@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import type { Gezi } from '@/lib/tipler';
 
 import type { Amac } from './amaclar';
+import { geziYayinda, sehirGommesi, useYayinSuzgeci, yayinAnahtari } from './yayin';
 
 /** Akış kartı: gezi + günlerin durak sayıları (rota şeridi, 1. günden başlayarak). */
 export type AkisGezisi = Gezi & { gunDuraklari: number[] };
@@ -15,7 +16,8 @@ type HamGezi = Gezi & {
   gezi_gunleri?: { sira: number; gezi_duraklari?: { count: number }[] }[] | null;
 };
 
-const AKIS_ALANLARI = 'id, sehir_id, baslik, slug, kapak_url, kapak_atif, ozet, yazar_ad, gun_sayisi, mekan_sayisi, sira, created_at, amaclar, sehirler(ad, slug, kapak_url), gezi_gunleri(sira, gezi_duraklari(count))';
+const akisAlanlari = (suz: boolean) =>
+  `id, sehir_id, baslik, slug, kapak_url, kapak_atif, ozet, yazar_ad, gun_sayisi, mekan_sayisi, sira, created_at, amaclar, ${sehirGommesi('ad, slug, kapak_url', suz)}, gezi_gunleri(sira, gezi_duraklari(count))`;
 
 /** Ham satırdan kart verisi: günler sıraya dizilir, her günün durak sayısı alınır. */
 export function akisGezisi(h: HamGezi): AkisGezisi {
@@ -26,12 +28,16 @@ export function akisGezisi(h: HamGezi): AkisGezisi {
 
 /** Akışın gezileri: sıra, sonra yeni (her açılışta aynı; rastgelelik yok). */
 export function useKesfetAkisi(etkin = true) {
+  const suz = useYayinSuzgeci();
   return useQuery({
-    queryKey: ['icerik', 'kesfet-akisi'],
+    queryKey: ['icerik', 'kesfet-akisi', ...yayinAnahtari(suz)],
     enabled: etkin,
     staleTime: 24 * 60 * 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await supabase.from('geziler').select(AKIS_ALANLARI).order('sira', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false });
+      // #881: admin de yalnız yayındaki gezileri görür (BO'da `useYayindakiAkis` kendisi süzer).
+      let q = supabase.from('geziler').select(akisAlanlari(suz));
+      if (suz) q = geziYayinda(q);
+      const { data, error } = await q.order('sira', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false });
       if (error) throw error;
       return (data as unknown as HamGezi[]).map(akisGezisi);
     },
