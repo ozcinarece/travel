@@ -235,7 +235,9 @@ function Kesfet({
   const ilkOtel = konaklamalar.find(konumVar);
   const ilkKonumluMekan = mekanlar.data?.find(konumVar);
   // #318 inceleme 4: seyahat merkezi boşsa şehir kimliğinden anlık konum (saklanmaz); yedek merkezde ülke ölçeği.
-  const seyahatMerkezi = useSeyahatMerkezi(seyahat);
+  // #332: rehber şehrinde Google'a gidilmez (KK3); beklerken ve alınamazsa öneri alanı bunu söyler (KK1 · KK2, aşağıda).
+  const merkezDurumu = useSeyahatMerkezi(seyahat);
+  const seyahatMerkezi = merkezDurumu.merkez;
   const ilkMerkez = useMemo(
     () => haritaMerkezi(ilkOtel, seyahatMerkezi, ilkKonumluMekan),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -322,6 +324,11 @@ function Kesfet({
   // #835 KK7: süzgeç menüsü ("Yalnız listemdekiler").
   const [suzgecAcik, setSuzgecAcik] = useState(false);
   const yakin = useKesfetOnerileri(seyahat.id, ilListesi || ilBekliyor ? null : sehirMerkezi, cipler);
+  // #332 KK1 · KK2: merkez yokken öneri isteği gitmez (`yakin` boş, yükleniyor değil). Merkez beklenirken çark, alınamadıysa
+  // öneri hatası ("Öneriler alınamadı."; sekmeye dokunmak ya da bağlantının dönüşü yeniden dener) — "Bu alanda yer yok" değil.
+  const merkezSuruyor = !ilListesi && !ilBekliyor && !sehirMerkezi;
+  const merkezBekliyor = merkezSuruyor && merkezDurumu.yukleniyor;
+  const merkezHatasi = merkezSuruyor && merkezDurumu.hata;
   // #401 KK6: il listesinden ya da "Yakındaki diğer yerler"den açılan yer (panel başlığı; sekme değişse de kalır).
   const [acilanYer, setAcilanYer] = useState<HafifYer | null>(null);
   const filtreyiDegistir = (f: Filtre) => setFiltre(f);
@@ -1014,6 +1021,8 @@ function Kesfet({
               return setRehberSekmesi(true);
             }
             if (!rehberAcik && yakin.hata && !yakin.sinir && hizliCipSecili(filtre, id as HizliCip)) yakin.yenidenDene();
+            // #332 KK2: merkez alınamadıysa her sekme aynı merkezi bekler; dokunuş düşen şehir konumu isteğini yeniden dener.
+            if (merkezHatasi) merkezDurumu.yenidenDene();
             setRehberSekmesi(false);
             setFiltre(oneriSekmesiSec(filtre, id as HizliCip));
           },
@@ -1021,7 +1030,7 @@ function Kesfet({
   // #850 KK1: öneri hatası ya da "Bağlantı yok" ile liste boşken bağlantı dönünce açık sekmenin düşen isteği kendiliğinden
   // yeniden gider (yalnız düşenler; başarılı çipler ve sunucu önbelleği yeniden istek doğurmaz).
   // Günlük Places sınırı dolduysa yeniden denenmez (istek yine düşer).
-  const oneriHatasi = rehberAcik ? rehber.hata : yakin.hata && !yakin.sinir;
+  const oneriHatasi = rehberAcik ? rehber.hata : (yakin.hata && !yakin.sinir) || merkezHatasi;
   const oneriBos = !ilListesi && !ilBekliyor && oneriDuzen.length === 0;
   const oncekiCevrimdisi = useRef(cevrimdisi);
   useEffect(() => {
@@ -1029,6 +1038,7 @@ function Kesfet({
     oncekiCevrimdisi.current = cevrimdisi;
     if (!dondu || !oneriBos || !oneriHatasi) return;
     if (rehberAcik) rehber.yenidenDene();
+    else if (merkezHatasi) merkezDurumu.yenidenDene();
     else yakin.yenidenDene();
     // Yalnız bağlantı dönüşünde (cevrimdisi true → false); diğer değerler o anki hal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1044,7 +1054,7 @@ function Kesfet({
           : null
         : yakin.sinir
           ? t('yerler.gunlukSinir')
-          : yakin.hata
+          : yakin.hata || merkezHatasi
             ? t('kesfet.oneriHata')
             : null;
   return (
@@ -1080,7 +1090,7 @@ function Kesfet({
         kategori={ilListesi ? ilSekmesi : null}
         onKategori={setIlSekme}
         ilAdi={ilListesi ? ilAdi : null}
-        yukleniyor={!ilListesi && (ilBekliyor || (rehberAcik ? rehber.yukleniyor : yakin.yukleniyor))}
+        yukleniyor={!ilListesi && (ilBekliyor || (rehberAcik ? rehber.yukleniyor : yakin.yukleniyor || merkezBekliyor))}
         bosMetni={oneriBosMetni}
         otel={otelKonumu}
         merkez={merkezKonumu}

@@ -349,7 +349,7 @@ function ProgramSekmesi({
   const bacakKaydet = useBacakModuKaydet(seyahat.id);
   const [acikBacak, setAcikBacak] = useState<{ from: MatrisNoktasi; to: MatrisNoktasi; kaynak: 'harita' | 'panel' } | null>(null);
   const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: gun, konaklamalar, modlar: modlar.data, aracBacagi: acikBacak, ag: harita });
-  const seyahatMerkezi = useSeyahatMerkezi(seyahat);
+  const seyahatMerkezi = useSeyahatMerkezi(seyahat).merkez;
   // #318 inceleme 4: harita ilk merkezle kurulur; canlı şehir konumu harita kurulduktan sonra gelirse kamera oraya kayar
   // (bir kez). Kurulumda konum zaten hazırsa (kalıcı önbellek) harita onunla açılır, kamera kaymaz.
   const merkezBekleniyor = useRef(seyahatMerkezi == null);
