@@ -65,11 +65,13 @@ jest.mock('@/features/icerik/kesfetAkisi', () => ({
   useKesfetAkisi: () => mockAkis,
 }));
 jest.mock('@/features/icerik/sorgular', () => ({ sehirEslestir: jest.requireActual<{ sehirEslestir: unknown }>('@/features/icerik/sorgular').sehirEslestir, useGeziler: () => ({ data: [], refetch: jest.fn() }), useSehirler: () => ({ data: [] }), useKaydedilenler: () => ({ data: [] }), useKaydet: () => ({ mutate: jest.fn() }), olayYaz: jest.fn() }));
+// #403: Keşfet odakta kurulur; açılış kararı beklenirken alt menüyü `setOptions` ile gizler.
+const mockGezinme = { isFocused: () => true, setOptions: jest.fn<(o: { tabBarStyle?: { display: string } }) => void>() };
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), setParams: jest.fn(), dismissTo: jest.fn(), dismissAll: jest.fn() },
   useLocalSearchParams: () => ({ token: 'x' }),
   // #633: Keşfet odakta kurulur (çapayla arkada kurulduğu hal `profilYigin633`'te).
-  useNavigation: () => ({ isFocused: () => true }),
+  useNavigation: () => mockGezinme,
   // Ana ekran kendiliğinden odak kaybetmez; temizleyici unmount'ta ya da `odakKaybet()` ile (başka ekran açıldı) çalışır.
   useFocusEffect: (cb: () => void | (() => void)) =>
     jest.requireActual<typeof import('react')>('react').useEffect(() => {
@@ -112,6 +114,7 @@ describe('Açılış kuralı (#276 KK2)', () => {
     acilisKarariniSifirla();
     router.push.mockClear();
     router.replace.mockClear();
+    mockGezinme.setOptions.mockClear();
     mockDavet = null;
     mockListe = null;
     mockProfil = { data: { name: 'Ece Ö', photo_url: null }, isPending: false, isError: false };
@@ -189,6 +192,21 @@ describe('Açılış kuralı (#276 KK2)', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it('#403 gezi günü açılışı: karar verilene kadar (gösterge) alt menü gizli; Keşfet açılınca geri gelir', async () => {
+    mockListe = { data: undefined, isPending: true, isError: false };
+    const ekran = render(<AnaSayfa />);
+    expect(mockGezinme.setOptions).toHaveBeenLastCalledWith({ tabBarStyle: { display: 'none' } });
+    await waitFor(() => expect(ekran.getByRole('button', { name: 'Profil' })).toBeTruthy(), { timeout: 3000 });
+    expect(mockGezinme.setOptions).toHaveBeenLastCalledWith({ tabBarStyle: undefined });
+  });
+
+  it('#403 gezi günü açılışı: Gezi\'ye geçerken alt menü hiç açılmaz', async () => {
+    mockSeyahatler = [sy('aktif', gun(-1), gun(1))];
+    render(<AnaSayfa />);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(geziye('aktif')));
+    expect(mockGezinme.setOptions.mock.calls.every(([o]) => o.tabBarStyle?.display === 'none')).toBe(true);
+  });
+
   it('profil yüklenmeden karar verilmez: önce Gezi\'ye push, sonra karşılama replace\'i olmaz (#283 inceleme 2 · 2)', async () => {
     mockSeyahatler = [sy('aktif', gun(-1), gun(1))];
     mockProfil = { data: undefined, isPending: true, isError: false };
@@ -234,6 +252,7 @@ describe('Hazır gezi linkinden dönüş (#803)', () => {
     acilisKarariniSifirla();
     router.push.mockClear();
     router.replace.mockClear();
+    mockGezinme.setOptions.mockClear();
     mockDavet = null;
     mockListe = null;
     mockSeyahatler = [sy('aktif', gun(-1), gun(1))];

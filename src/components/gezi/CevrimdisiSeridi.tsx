@@ -1,7 +1,7 @@
 // #243 KK3 (kanvas 23c): bağlantı yokken Gezi sayfasının en üstündeki şerit — üstü çizili Wi-Fi, "Çevrimdışı · son güncelleme
 // 08:12" ve "Plan okunur; bağlanınca kendiliğinden yenilenir". Saat seyahatin saat dilimine göre (trips.tz).
 // #293 KK1: son güncelleme bugün değilse "dün 22:40" ya da "16 Kas 22:40"; `an` ekranın akan saati (useSimdi), gece yarısı
-// geçince "dün"e döner. KK7: iOS duyurusu burada değil, `baglanti.ts`'te çevrimdışına geçildiği anda bir kez yapılır (Gezi ve
+// geçince "dün"e döner. KK7: duyuru burada değil, `baglanti.ts`'te çevrimdışına geçildiği anda bir kez yapılır (#403: iki platformda) (Gezi ve
 // Sohbet ikisi de açıkken iki kez okunmasın). KK5: sohbet ekranında da aynı şerit.
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -24,7 +24,7 @@ export function CevrimdisiSeridi({ guncellendi, tz, an, style }: { guncellendi: 
   const baslik = seritBasligi(guncellendi, tz, an);
   const alt = t('geziSayfasi.cevrimdisi.alt');
   return (
-    <View accessibilityRole="summary" accessibilityLiveRegion="polite" style={[s.serit, style]}>
+    <View accessibilityRole="summary" style={[s.serit, style]}>
       <View style={s.ikon}>
         <Ikon ad="cevrimdisi" boyut={16} renk={renk.ana} kalinlik={2.3} />
       </View>

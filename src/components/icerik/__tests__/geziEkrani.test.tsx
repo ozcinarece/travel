@@ -400,9 +400,9 @@ describe('#199 önerilen gezi ekranı', () => {
     expect(screen.getByText('Seyahatime al')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Geri' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: '2. gün' })).toBeTruthy();
-    // Harita düzelince "Yeniden dene" bölümü geri getirir.
+    // Harita düzelince "Tekrar dene" (#403) bölümü geri getirir.
     mockDurum.haritaPatlasin = false;
-    fireEvent.press(screen.getByText('Yeniden dene'));
+    fireEvent.press(within(screen.getByTestId('bolum-hata:gezi-harita')).getByText(t('genel.tekrarDene')));
     expect(await screen.findByTestId('harita')).toBeTruthy();
   });
 
@@ -526,6 +526,73 @@ describe('#199 önerilen gezi ekranı', () => {
     expect(sonra.length).toBe(once + 1);
     // #681 KK3: Yazı satırı da ipucunu taşır ama dokununca paneli açar (pasif değil); düğmeler pasif.
     expect(sonra.filter((d) => d.props.testID !== 'gezi-yazi-mekan').every((d) => d.props.accessibilityState?.disabled === true)).toBe(true);
+    // #403 (#399 KK-ek1): nedeni panelin içinde de görünür: düğmelerin altında tek satır.
+    expect(within(screen.UNSAFE_getByType(MekanPaneli)).getByText(ipucu)).toBeTruthy();
+  });
+});
+
+// #403 KK1 · KK2 · KK4: yayında (`__DEV__ = false`) hazır gezinin yükleme hatası ve rota hata sınırı `Error.message`'ı
+// göstermez; sebep hata raporunda (Sentry; testte `console.error`). KK3: hata iki platformda da duyurulur.
+describe('#403 hazır gezi: ham hata metni yalnız Sentry\'de ve __DEV__\'de', () => {
+  const g = globalThis as unknown as { __DEV__: boolean };
+  let konsol: ReturnType<typeof jest.spyOn>;
+  let duyur: ReturnType<typeof jest.spyOn>;
+  beforeEach(() => {
+    mockDurum.geziler = Object.fromEntries(Object.entries(GEZILER).map(([slug, j]) => [slug, geziKur(slug, j)]));
+    mockDurum.belirsizSema = true;
+    mockDurum.hataVer = 0;
+    mockDurum.cevrimdisi = false;
+    mockDurum.parametreler = {};
+    mockDurum.askida = false;
+    konsol = jest.spyOn(console, 'error').mockImplementation(() => {});
+    duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    g.__DEV__ = false;
+  });
+  afterEach(() => {
+    g.__DEV__ = true;
+    konsol.mockRestore();
+    duyur.mockRestore();
+  });
+
+  it('KK1 · KK4: yükleme hatasında "Bağlanamadık" + "Tekrar dene"; kod ve özet ekranda yok, hata raporunda; ekran duyurulur', async () => {
+    mockDurum.hataVer = 4;
+    ac('eskisehirde-uc-gun');
+    expect(await screen.findByText(t('paylasim.agBaslik'))).toBeTruthy();
+    expect(screen.queryByText(/PGRST201/)).toBeNull();
+    expect(konsol).toHaveBeenCalledWith('gezi-yukle', expect.objectContaining({ code: 'PGRST201' }));
+    expect(duyur).toHaveBeenCalledWith(`${t('paylasim.agBaslik')}. ${t('paylasim.agMetin')}`);
+    // KK3: "Tekrar dene" 52 pt (44'ten büyük).
+    const dugme = screen.getByRole('button', { name: t('paylasim.tekrarDene') });
+    expect(StyleSheet.flatten(typeof dugme.props.style === 'function' ? dugme.props.style({ pressed: false }) : dugme.props.style).height).toBeGreaterThanOrEqual(44);
+  });
+
+  it('KK2 · KK4: rota hata sınırı yalnız genel metin ve "Tekrar dene"; message yok, Sentry\'ye gider, duyurulur', () => {
+    const retry = jest.fn(async () => {});
+    render(<ErrorBoundary error={new Error('gizli-ham-metin PGRST999')} retry={retry} />);
+    expect(screen.getByText(t('gezi.hata'))).toBeTruthy();
+    expect(screen.queryByText(/gizli-ham-metin/)).toBeNull();
+    expect(screen.queryByTestId('gezi-hata-kodu')).toBeNull();
+    expect(konsol).toHaveBeenCalledWith('gezi-rota', expect.objectContaining({ message: 'gizli-ham-metin PGRST999' }));
+    expect(duyur).toHaveBeenCalledWith(t('gezi.hata'));
+    fireEvent.press(screen.getByText(t('genel.tekrarDene')));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('KK2 · KK4: harita bölümü patlarsa kartta message yok', async () => {
+    mockDurum.haritaPatlasin = true;
+    const gz = mockDurum.geziler['odunpazarindan-sazovaya-uc-gun'];
+    ac(gz.slug);
+    expect(await screen.findByTestId('bolum-hata:gezi-harita')).toBeTruthy();
+    expect(screen.queryByText('harita bozuk')).toBeNull();
+    expect(within(screen.getByTestId('bolum-hata:gezi-harita')).getByText(t('genel.bolumHata'))).toBeTruthy();
+    mockDurum.haritaPatlasin = false;
+  });
+
+  it('__DEV__\'de rota hata sınırı özeti gösterir (geliştirici için)', () => {
+    g.__DEV__ = true;
+    render(<ErrorBoundary error={new Error('geliştirici görsün')} retry={async () => {}} />);
+    expect(screen.getByTestId('gezi-hata-kodu')).toBeTruthy();
+    expect(screen.getByText(/geliştirici görsün/)).toBeTruthy();
   });
 });
 

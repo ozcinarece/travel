@@ -2,7 +2,7 @@
 // kartı (Seyahatime al yok), Yerler'de sade satır; ♥ → kayıttan çıkar + "Geri al"; boş halde "Keşfet'e göz at".
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, ActivityIndicator, Platform } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, StyleSheet } from 'react-native';
 
 import KaydettiklerimEkrani from '../../../app/(tabs)/kaydettiklerim';
 
@@ -17,6 +17,9 @@ const mockVeri = {
   // #411 inceleme: kayıt listesi sorgusunun hali; undefined = başarılı.
   kayitSorgu: undefined as undefined | { data?: Kayit[]; isError?: boolean; isRefetching?: boolean; error?: unknown },
   refetch: jest.fn(),
+  // #403: bağlantı durumu ve "listesine ekle"nin hedef seyahati (çevrimdışı uyarısı için).
+  cevrimdisi: false,
+  hedef: null as null | { id: string },
 };
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
@@ -30,7 +33,8 @@ jest.mock('@/features/icerik/sorgular', () => ({
   useYerlerIle: () => ({ data: mockVeri.yerler, isSuccess: true }),
   icerikPlaceId: jest.fn(),
 }));
-jest.mock('@/features/icerik/yerEkle', () => ({ hedefSeyahatler: () => [], varsayilanHedef: () => null, useYerleriEkle: () => ({ mutateAsync: jest.fn() }) }));
+jest.mock('@/features/icerik/yerEkle', () => ({ hedefSeyahatler: () => [], varsayilanHedef: () => mockVeri.hedef, useYerleriEkle: () => ({ mutateAsync: jest.fn() }) }));
+jest.mock('@/lib/baglanti', () => ({ ...jest.requireActual<object>('@/lib/baglanti'), useCevrimdisi: () => mockVeri.cevrimdisi }));
 jest.mock('@/features/seyahatler/sorgular', () => ({ useSeyahatler: () => ({ data: [] }) }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true } }));
 
@@ -46,6 +50,8 @@ describe('Kaydettiklerim v5 (#395)', () => {
     mockVeri.yerler = [];
     mockVeri.geziSorgu = undefined;
     mockVeri.kayitSorgu = undefined;
+    mockVeri.cevrimdisi = false;
+    mockVeri.hedef = null;
     mockVeri.mutate.mockClear();
     jest.clearAllMocks();
   });
@@ -140,6 +146,46 @@ describe('Kaydettiklerim v5 (#395)', () => {
       Platform.OS = eski;
       duyuru.mockRestore();
     }
+  });
+
+  it.each(['ios', 'android'] as const)('#403 çift duyuru: %s — çevrimdışı uyarısı, "Kaldırıldı" bandı bitip uyarıya dönünce ikinci kez duyurulmaz', (os) => {
+    jest.useFakeTimers();
+    const eski = Platform.OS;
+    Platform.OS = os;
+    const duyuru = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    try {
+      mockVeri.kayitlar = [{ tur: 'yer', hedef_id: 'y1' }];
+      mockVeri.yerler = [YER];
+      mockVeri.cevrimdisi = true;
+      mockVeri.hedef = { id: 't1', name: null, city_label: 'Eskişehir', start_date: null, end_date: null } as { id: string };
+      const uyari = 'Bağlantı yok. Hiçbir şey eklenmedi; bağlanınca tekrar dene.';
+      const ekran = render(<KaydettiklerimEkrani />);
+      fireEvent.press(screen.getByRole('tab', { name: 'Yerler · 1' }));
+      expect(duyuru.mock.calls.filter(([m]) => m === uyari)).toHaveLength(1);
+      fireEvent.press(screen.getByRole('button', { name: 'Kaydedilenlerden kaldır' }));
+      expect(duyuru).toHaveBeenLastCalledWith('Kaldırıldı. Geri al');
+      act(() => jest.advanceTimersByTime(5100));
+      expect(screen.getByText(uyari)).toBeTruthy();
+      expect(duyuru.mock.calls.filter(([m]) => m === uyari)).toHaveLength(1);
+      // Bağlantı gelip yeniden giderse yeniden (bir kez) duyurulur.
+      mockVeri.cevrimdisi = false;
+      ekran.rerender(<KaydettiklerimEkrani />);
+      mockVeri.cevrimdisi = true;
+      ekran.rerender(<KaydettiklerimEkrani />);
+      expect(duyuru.mock.calls.filter(([m]) => m === uyari)).toHaveLength(2);
+    } finally {
+      Platform.OS = eski;
+      duyuru.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it('#403 Geri al 44 pt: bantta "Geri al" düğmesinin alanı en az 44 pt', () => {
+    mockVeri.kayitlar = [{ tur: 'gezi', hedef_id: 'g1' }];
+    mockVeri.geziler = [GEZI];
+    render(<KaydettiklerimEkrani />);
+    fireEvent.press(screen.getByTestId('kart-kalp'));
+    expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Geri al' }).props.style).minHeight).toBeGreaterThanOrEqual(44);
   });
 
   it('#410 inceleme 3: sekme sayısı yüklenen öğelerden (yayından kalkmış gezi sayılmaz); yer satırı "kategori · şehir"', () => {

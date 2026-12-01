@@ -1,6 +1,6 @@
 // #405 KK1 · KK6 (UX önerileri kanvası, `Ana_v6_Kesfet` · `Ana_v6_Seyahatlerim` alt menüsü): beyaz zemin, üstte 1 px
 // `#E4E7EE` çizgi, üstten 10 px; her sekmede 24 px çizgi ikon (2 px) ve 11 px yazı, aralarında 3 px. Seçili sekmede ikon
-// Mandalina, yazı Gece 700; diğerleri `#8A91A3` 500. Sekmeye dokununca `sekme_acildi` olayı (meta: sekme) yazılır.
+// Mandalina, yazı Gece 700; diğerlerinde ikon `#8A91A3`, yazı `#5B6178` 500 (#403 madde 6). Sekmeye dokununca `sekme_acildi` olayı (meta: sekme) yazılır.
 // #407 KK5 (`Ana_v6_Arkadaslar`): Keşfet · Seyahatlerim · Arkadaşlar · Profil.
 // #569 KK1 (`Ana_v9_*`): üç sekme — Keşfet · Gezilerim · Arkadaşlar. #624: profil `(tabs)` yığınında, sekme gezgininde değil.
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
@@ -79,6 +79,6 @@ export function AltMenu({ state, navigation, descriptors }: BottomTabBarProps) {
 const s = StyleSheet.create({
   menu: { flexDirection: 'row', paddingTop: 10, borderTopWidth: 1, borderTopColor: altMenuRenk.cizgi, backgroundColor: renk.zemin },
   sekme: { flex: 1, minHeight: 44, alignItems: 'center', gap: 3 },
-  yazi: { fontFamily: yazi.orta, fontSize: 11, color: altMenuRenk.pasif },
+  yazi: { fontFamily: yazi.orta, fontSize: 11, color: altMenuRenk.pasifYazi },
   yaziSecili: { fontFamily: yazi.kalin, color: renk.metin },
 });

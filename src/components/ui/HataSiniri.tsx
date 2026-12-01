@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/i18n';
+import { useOlayDuyurusu } from '@/lib/duyuru';
 import { hataBildir } from '@/lib/hataRaporu';
 import { hataOzeti, ilkBilesen, sonHatayiSakla, sonIzler } from '@/lib/izler';
 import { webAcilisiKaldir } from '@/lib/webAcilis';
@@ -12,7 +13,7 @@ type Durum = { hata: Error | null; bilesen: string | null };
 
 /**
  * #85 KK3: uygulama kökünde hata sınırı — yakalanmamış render hatasında gri boş ekran yerine "Bir şeyler ters gitti ·
- * Yeniden dene" kartı; hata Sentry'ye gider (hataBildir). "Yeniden dene" ağacı yeniden kurar (durum sıfırlanır).
+ * Tekrar dene" kartı (#403); hata Sentry'ye gider (hataBildir). "Tekrar dene" ağacı yeniden kurar (durum sıfırlanır).
  */
 export class HataSiniri extends Component<Props, Durum> {
   state: Durum = { hata: null, bilesen: null };
@@ -39,27 +40,34 @@ export class HataSiniri extends Component<Props, Durum> {
   }
 }
 
-/** Hata kartı; kök hata sınırı ve kök düzenin `ErrorBoundary`'si (#552) ortak kullanır. */
+/**
+ * Hata kartı; kök hata sınırı ve kök düzenin `ErrorBoundary`'si (#552) ortak kullanır.
+ * #403 KK2: yayında yalnız tr.json'daki genel metin ve "Tekrar dene"; hata özeti, bileşen ve son izler yalnız `__DEV__`'de
+ * (yayında Sentry'ye `hataBildir` ve Profil → Son hata kaydıyla gider). KK3: metin iki platformda da bir kez duyurulur.
+ */
 export function HataKarti({ hata, bilesen, onYenidenDene }: { hata: Error; bilesen?: string | null; onYenidenDene: () => void }) {
-  // #85: DSN yokken tek kanıt bu kart — hata mesajı + bileşen + son 5 iz (küçük gri yazı; ekran görüntüsüyle iletilir).
-  const izler = sonIzler(8);
+  // #557: web'de "uygulamayı kapatıp aç" yerine "sayfayı yenile".
+  const metin = t(Platform.OS === 'web' ? 'genel.hataMetinWeb' : 'genel.hataMetin');
+  useOlayDuyurusu(`${t('genel.hataBaslik')}. ${metin}`, hata);
+  const izler = __DEV__ ? sonIzler(8) : [];
   return (
     <View style={s.ekran}>
       <View style={s.kart}>
         <Text style={s.baslik}>{t('genel.hataBaslik')}</Text>
-        {/* #557: web'de "uygulamayı kapatıp aç" yerine "sayfayı yenile". */}
-        <Text style={s.metin}>{t(Platform.OS === 'web' ? 'genel.hataMetinWeb' : 'genel.hataMetin')}</Text>
-        <Text style={s.kod} selectable testID="hata-kodu">
-          {hataOzeti(hata)}
-          {bilesen ? ` · ${bilesen}` : ''}
-        </Text>
+        <Text style={s.metin}>{metin}</Text>
+        {__DEV__ ? (
+          <Text style={s.kod} selectable testID="hata-kodu">
+            {hataOzeti(hata)}
+            {bilesen ? ` · ${bilesen}` : ''}
+          </Text>
+        ) : null}
         {izler.length > 0 ? (
           <Text style={s.izler} selectable testID="hata-izler">
             {izler.map((i) => `${new Date(i.zaman).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} ${i.kategori}: ${i.mesaj}`).join('\n')}
           </Text>
         ) : null}
         <Pressable accessibilityRole="button" onPress={onYenidenDene} style={({ pressed }) => [s.dugme, pressed && { opacity: 0.85 }]}>
-          <Text style={s.dugmeMetin}>{t('genel.yenidenDene')}</Text>
+          <Text style={s.dugmeMetin}>{t('genel.tekrarDene')}</Text>
         </Pressable>
       </View>
     </View>

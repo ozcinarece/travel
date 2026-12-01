@@ -38,6 +38,7 @@ import { yolTarifiHedefi } from '@/lib/konum';
 import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
+import { useOlayDuyurusu } from '@/lib/duyuru';
 import { hataBildir } from '@/lib/hataRaporu';
 import { hataOzeti } from '@/lib/izler';
 import { kategoriEtiketi, sureMetni, varsayilanDakika } from '@/lib/kategori';
@@ -102,12 +103,15 @@ export default function GeziEkrani() {
   // #387 inceleme 2: silme hatası alt çubuk yerine bant yerinde (panel açıkken de görünür), 3,5 sn sonra kalkar.
   const [silHata, setSilHata] = useState<string | null>(null);
   const geriAlinabilir = useGeriAlinabilirSil(hedef?.id, () => setSilHata(t('listem.hata')));
+  const cikan = geriAlinabilir.bekleyen;
+  // #403 KK-ek2: A'nın silmesi B'nin "Geri al" bandı açıkken düşerse hata bandın arkasında beklemez; 3,5 sn, B'nin bandı
+  // kapanıp hata görününce başlar.
+  const silHataGorunur = !!silHata && !cikan;
   useEffect(() => {
-    if (!silHata) return;
+    if (!silHataGorunur) return;
     const z = setTimeout(() => setSilHata(null), 3500);
     return () => clearTimeout(z);
-  }, [silHata]);
-  const cikan = geriAlinabilir.bekleyen;
+  }, [silHataGorunur]);
   const listedeki = (placeId: string) => hedefMekanlar.data?.find((m) => m.place_id === placeId && m.id !== cikan?.mekanId);
   const ekle = useYereEkle();
   const guncelle = useMekanGuncelle(hedef?.id ?? '');
@@ -200,7 +204,7 @@ export default function GeziEkrani() {
   if (gezi.isError || !gezi.data) {
     // #809 KK+4: ağ / sunucu hatasında ham kod yerine kanvastaki "Bağlanamadık" (`Ekran03dDavetHata` A); üstteki logo geri
     // götürür (yığın boşsa ana sayfaya). Sebep native'de Sentry'ye gider (`hataBildir`); sunucu düzelince "Tekrar dene" sayfayı kapatmadan açar.
-    return <AgHatasi onTekrar={() => void gezi.refetch()} mesgul={gezi.isFetching} />;
+    return <GeziYuklenemedi onTekrar={() => void gezi.refetch()} mesgul={gezi.isFetching} />;
   }
   const g = gezi.data;
   const yaziVar = !!g.yazi_md?.trim();
@@ -586,6 +590,8 @@ function geziYok(hata: unknown): boolean {
 /** #199 KK3: üstte açılan pencere (Seyahatime al, mekan paneli) hata verirse sayfanın üstünde kapatılabilir küçük kart. */
 function AlHatasi({ onKapat }: { onKapat: () => void }) {
   const kenar = useSafeAreaInsets();
+  // #403 KK3: bölüm kartı gibi iki platformda da bir kez duyurulur.
+  useOlayDuyurusu(t('genel.bolumHata'));
   return (
     <View style={[s.pencereHata, { bottom: kenar.bottom + 16 }]}>
       <Text style={s.hataKod}>{t('genel.bolumHata')}</Text>
@@ -599,16 +605,30 @@ function AlHatasi({ onKapat }: { onKapat: () => void }) {
  * bütün uygulamayı değil yalnız bu sayfayı "Yeniden dene · Geri" kartına çevirir.
  */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  // #403 KK2 · KK3: yayında yalnız genel metin ve "Tekrar dene"; hata özeti yalnız `__DEV__`'de, sebep Sentry'de. Metin iki
+  // platformda da bir kez duyurulur.
+  useEffect(() => {
+    hataBildir(error, 'gezi-rota');
+  }, [error]);
+  useOlayDuyurusu(t('gezi.hata'), error);
   return (
     <View style={[s.ekran, s.ortala]}>
       <Text style={s.hata}>{t('gezi.hata')}</Text>
-      <Text style={s.hataKod} selectable>
-        {hataOzeti(error)}
-      </Text>
-      <Buton baslik={t('genel.yenidenDene')} onPress={() => retry()} />
+      {__DEV__ ? (
+        <Text style={s.hataKod} selectable testID="gezi-hata-kodu">
+          {hataOzeti(error)}
+        </Text>
+      ) : null}
+      <Buton baslik={t('genel.tekrarDene')} onPress={() => retry()} />
       <Buton baslik={t('genel.geri')} tur="ikincil" onPress={geriGit} />
     </View>
   );
+}
+
+/** #403 KK1 · KK3 (#809 KK+4 ekranı): yükleme hatası ("Bağlanamadık") açılınca iki platformda da bir kez duyurulur. */
+function GeziYuklenemedi({ onTekrar, mesgul }: { onTekrar: () => void; mesgul: boolean }) {
+  useOlayDuyurusu(`${t('paylasim.agBaslik')}. ${t('paylasim.agMetin')}`);
+  return <AgHatasi onTekrar={onTekrar} mesgul={mesgul} />;
 }
 
 /** #803 KK2 · #809 KK+4: geri; yığın boşsa (linkle ya da web'de doğrudan açıldı) ana sayfaya gider. */

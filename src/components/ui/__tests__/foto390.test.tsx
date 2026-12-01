@@ -8,6 +8,8 @@ import { join, relative } from 'path';
 import { adresPolitikasi, Foto, fotoOnbellekPolitikasi, GoogleFoto } from '../Foto';
 
 const GOOGLE = 'https://lh3.googleusercontent.com/place-photos/ornek=s400';
+/** `from 'expo-image'`, `require('expo-image')`, `import('expo-image')` (expo-image-picker değil). */
+const EXPO_IMAGE = /(?:from\s*|require\(\s*|import\(\s*)['"]expo-image['"]/;
 const onceki = process.env.EXPO_PUBLIC_SUPABASE_URL;
 afterEach(() => {
   process.env.EXPO_PUBLIC_SUPABASE_URL = onceki;
@@ -43,6 +45,7 @@ describe('Foto önbellek politikası (#390)', () => {
     expect(galeri.UNSAFE_getByType(Image).props.cachePolicy).toBe('memory');
   });
 
+  // #403 madde 5: `import … from`, `require(…)` ve dinamik `import(…)` biçimleri (lint kuralı `require`'ı yakalamıyor).
   it('KK4: src içinde expo-image yalnız Foto sarmalayıcısında içe aktarılır', () => {
     const kok = join(__dirname, '../../..');
     const dosyalar: string[] = [];
@@ -56,10 +59,17 @@ describe('Foto önbellek politikası (#390)', () => {
     };
     gez(kok);
     const ihlal = dosyalar
-      .filter((f) => /from ['"]expo-image['"]/.test(readFileSync(f, 'utf8').replace(/import type [^;]+;/g, '')))
+      .filter((f) => EXPO_IMAGE.test(readFileSync(f, 'utf8').replace(/import type [^;]+;/g, '')))
       .map((f) => relative(kok, f))
       .filter((f) => f !== join('components', 'ui', 'Foto.tsx'));
     expect(dosyalar.length).toBeGreaterThan(100);
     expect(ihlal).toEqual([]);
+  });
+
+  it('#403 madde 5: arama deseni üç içe aktarma biçimini de yakalar, expo-image-picker\'ı yakalamaz', () => {
+    expect(EXPO_IMAGE.test("import { Image } from 'expo-image';")).toBe(true);
+    expect(EXPO_IMAGE.test("const { Image } = require('expo-image');")).toBe(true);
+    expect(EXPO_IMAGE.test('const m = await import("expo-image");')).toBe(true);
+    expect(EXPO_IMAGE.test("import * as ImagePicker from 'expo-image-picker';")).toBe(false);
   });
 });

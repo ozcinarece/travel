@@ -7,7 +7,8 @@ import { OtelSayfasi } from '@/components/program/OtelSayfasi';
 import { t } from '@/i18n';
 import type { Seyahat } from '@/lib/tipler';
 
-// #697 KK4: otel sayfasının hata satırı ekran okuyucuya duyurulur (Android canlı bölge, web `aria-live`, iOS tek duyuru).
+// #697 KK4: otel sayfasının hata satırı ekran okuyucuya duyurulur. #403 tek duyuru kalıbı: iOS ve Android'de bir kez
+// `announceForAccessibility` (Android canlı bölgesi kalktı, çift okunmasın); web `aria-live`.
 // #697 KK5: kayıt sürerken sayfa kapandıysa, sonradan başarıyla biten kayıt `onKapat`'ı ikinci kez çağırmaz.
 type Yer = {
   place_id: string;
@@ -84,7 +85,7 @@ beforeEach(() => {
 });
 
 describe('#697 KK4: hata satırı ekran okuyucuya duyurulur', () => {
-  it('hata satırı canlı bölge (polite) ve web için aria-live taşır', async () => {
+  it('hata satırı web için aria-live taşır; Android canlı bölgesi yok (duyuru iki platformda da announce ile)', async () => {
     const onKaydet = jest.fn<() => Promise<string | null>>().mockRejectedValue(new Error('ağ'));
     const e = render(sayfa(true, onKaydet, jest.fn()));
     await oteliSec(e);
@@ -92,7 +93,7 @@ describe('#697 KK4: hata satırı ekran okuyucuya duyurulur', () => {
       fireEvent.press(e.getByText(t('program.otelSayfa.kaydet')));
     });
     const satir = e.getByText(t('program.otelSayfa.hata'));
-    expect(satir.props.accessibilityLiveRegion).toBe('polite');
+    expect(satir.props.accessibilityLiveRegion).toBeUndefined();
     expect(satir.props['aria-live']).toBe('polite');
   });
 
@@ -114,7 +115,7 @@ describe('#697 KK4: hata satırı ekran okuyucuya duyurulur', () => {
     }
   });
 
-  it("Android'de duyuru yapılmaz; canlı bölge okur (çift okuma yok)", async () => {
+  it("#403: Android'de de hata metni bir kez duyurulur", async () => {
     const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     const onceki = Platform.OS;
     Object.defineProperty(Platform, 'OS', {
@@ -126,7 +127,7 @@ describe('#697 KK4: hata satırı ekran okuyucuya duyurulur', () => {
       const e = render(sayfa(true, jest.fn<() => Promise<string | null>>(), jest.fn()));
       await oteliSec(e);
       expect(e.getByText(t('gunOteli.secimHata'))).toBeTruthy();
-      expect(duyur.mock.calls.filter(([m]) => m === t('gunOteli.secimHata'))).toHaveLength(0);
+      expect(duyur.mock.calls.filter(([m]) => m === t('gunOteli.secimHata'))).toHaveLength(1);
     } finally {
       Object.defineProperty(Platform, 'OS', {
         value: onceki,

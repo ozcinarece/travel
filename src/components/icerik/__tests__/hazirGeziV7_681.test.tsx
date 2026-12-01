@@ -242,6 +242,23 @@ describe('#681 KK1: ilk "+" nereye ekledi', () => {
   });
 });
 
+// #403 (#399 KK-ek2): `hedefeEkle` kilidi — istek sürerken art arda ikinci dokunuş ikinci ekleme isteği göndermez.
+describe('#403 hedefeEkle kilidi', () => {
+  it('art arda iki dokunuşta tek ekleme isteği gider; istek bitince yeni dokunuş yine gider', async () => {
+    let coz: (v: { yeni: boolean }) => void = () => undefined;
+    mockEkle.mockImplementationOnce(() => new Promise((r) => (coz = r)));
+    render(<GeziEkrani />);
+    const arti = screen.getByLabelText('plan-Atlıhan');
+    fireEvent.press(arti);
+    fireEvent.press(arti);
+    expect(mockEkle).toHaveBeenCalledTimes(1);
+    await act(async () => coz({ yeni: false }));
+    fireEvent.press(screen.getByLabelText('plan-Kurşunlu'));
+    await bekle();
+    expect(mockEkle).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('#681 KK2: kapak atfı satırı', () => {
   it('kaynak yoksa ("Foto: Tripmate") dokunulmaz ve alt çizgi yok', () => {
     mockGezi = geziKur({ kapak_url: 'https://foto.test/k.jpg', kapak_atif: { yazar: 'Tripmate' } });

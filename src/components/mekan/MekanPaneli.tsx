@@ -10,6 +10,7 @@ import { Kalp } from '@/components/icerik/Kalp';
 import { GoogleFotoAtfi, KapakAtfi } from '@/components/icerik/KapakAtfi';
 import { MdYazi } from '@/components/icerik/MdYazi';
 import { Avatar } from '@/components/ui/Avatar';
+import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
 import { Ikon } from '@/components/ui/Ikon';
 import { FotoGalerisi } from '@/components/yerler/FotoGalerisi';
 import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
@@ -56,7 +57,10 @@ export type MekanPaneliProps = {
   baglam: 'kesfet' | 'program';
   icinde: boolean;
   mesgul?: boolean;
-  /** #388 KK5 (kanvas 23c): bağlantı yokken ana eylem pasif (%40); `ipucu` nedeni ekran okuyucuya söyler. */
+  /**
+   * #388 KK5 (kanvas 23c): bağlantı yokken ana eylem pasif (%40); `ipucu` nedeni ekran okuyucuya söyler. #403 (#399 KK-ek1):
+   * pasifken `ipucu` düğmelerin altında tek satır olarak da görünür.
+   */
   pasif?: boolean;
   ipucu?: string;
   onCta: () => void;
@@ -264,6 +268,8 @@ export function MekanPaneli(p: MekanPaneliProps) {
                     <Ikon ad="paylas" boyut={18} renk={renk.ana} kalinlik={2.3} />
                   </Pressable>
                 </View>
+                {/* #403 (#399 KK-ek1): ana eylem çevrimdışı pasifse nedeni panelde de görünür: düğmelerin altında tek satır (hata satırı). */}
+                {p.pasif && p.ipucu ? <EklemeDurumSatiri durum={{ metin: p.ipucu, tur: 'hata' }} /> : null}
                 {/* KK2: Rehber · Bilgiler · Google yorumları (açılışta Rehber, yoksa Bilgiler). */}
                 <View style={s.sekmeler} accessibilityRole="tablist">
                   {(['rehber', 'bilgiler', 'yorumlar'] as PanelSekmesi[]).map((sek) => {

@@ -199,3 +199,63 @@ describe('#387 inceleme', () => {
     expect(within(screen.getByTestId('geri-al-bandi')).getByText(t('listem.hata'))).toBeTruthy();
   });
 });
+
+describe('#403 Geri al bandı takipleri', () => {
+  it('KK-ek1: Yerler silme hatası öteki ekranlardaki bilgi bandında (GeriAlBandi) görünür ve duyurulur; 3,5 sn sonra kalkar', () => {
+    jest.useFakeTimers();
+    mockSil.mockImplementation((_id, o) => (o as { onError?: () => void } | undefined)?.onError?.());
+    render(<YerlerEkrani />);
+    fireEvent.press(screen.getByLabelText(LISTEDE));
+    act(() => jest.advanceTimersByTime(5000));
+    expect(within(screen.getByTestId('geri-al-bandi')).getByText(t('listem.hata'))).toBeTruthy();
+    act(() => jest.advanceTimersByTime(3499));
+    expect(screen.getByTestId('geri-al-bandi')).toBeTruthy();
+    act(() => jest.advanceTimersByTime(1));
+    expect(screen.queryByTestId('geri-al-bandi')).toBeNull();
+  });
+
+  it('KK-ek3: Yerler kapanınca bildirim zamanlayıcısı kalmaz', () => {
+    jest.useFakeTimers();
+    mockSil.mockImplementation((_id, o) => (o as { onError?: () => void } | undefined)?.onError?.());
+    const ekran = render(<YerlerEkrani />);
+    fireEvent.press(screen.getByLabelText(LISTEDE));
+    act(() => jest.advanceTimersByTime(5000));
+    expect(screen.getByTestId('geri-al-bandi')).toBeTruthy();
+    expect(jest.getTimerCount()).toBeGreaterThan(0);
+    ekran.unmount();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  // KK-ek2: A çıkarıldı, A'nın bandı açıkken B çıkarıldı (A hemen silinir), A'nın silmesi B'nin bandı açıkken düştü.
+  // Hata B'nin bandının arkasında süresini doldurmaz: B'nin bandı kapanınca 3,5 sn görünür.
+  describe.each([
+    ['Hazır gezi', () => <GeziEkrani />],
+    ['Yerler', () => <YerlerEkrani />],
+  ] as [string, () => React.ReactElement][])('KK-ek2 %s', (_ad, ekran) => {
+    it('B\'nin bandı açıkken düşen A hatası, bant kapanınca 3,5 sn görünür', () => {
+      jest.useFakeTimers();
+      let hataVer: (() => void) | undefined;
+      mockSil.mockImplementationOnce((_id, o) => {
+        hataVer = (o as { onError?: () => void } | undefined)?.onError;
+      });
+      render(ekran());
+      // A: çıkar, 5 sn sonra silinir (istek henüz sonuçlanmadı); ✓ yeniden görünür.
+      fireEvent.press(screen.getByLabelText(LISTEDE));
+      act(() => jest.advanceTimersByTime(5000));
+      expect(mockSil).toHaveBeenCalledTimes(1);
+      // B: yeniden çıkar; B'nin bandı açıkken A'nın silmesi düşer.
+      fireEvent.press(screen.getByLabelText(LISTEDE));
+      act(() => hataVer?.());
+      act(() => jest.advanceTimersByTime(4000));
+      expect(within(screen.getByTestId('geri-al-bandi')).queryByText(t('listem.hata'))).toBeNull();
+      // B'nin bandı 5. saniyede kapanır (B silinir); hata şimdi görünür ve 3,5 sn kalır.
+      act(() => jest.advanceTimersByTime(1000));
+      expect(mockSil).toHaveBeenCalledTimes(2);
+      expect(within(screen.getByTestId('geri-al-bandi')).getByText(t('listem.hata'))).toBeTruthy();
+      act(() => jest.advanceTimersByTime(3499));
+      expect(within(screen.getByTestId('geri-al-bandi')).getByText(t('listem.hata'))).toBeTruthy();
+      act(() => jest.advanceTimersByTime(1));
+      expect(screen.queryByTestId('geri-al-bandi')).toBeNull();
+    });
+  });
+});

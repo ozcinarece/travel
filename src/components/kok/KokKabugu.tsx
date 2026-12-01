@@ -15,6 +15,7 @@ import { Buton } from '@/components/ui/Buton';
 import { useProfil, useProfilHazirla } from '@/features/profil/sorgular';
 import { GunlukSinir } from '@/features/yerler/api';
 import { t } from '@/i18n';
+import { hataBildir } from '@/lib/hataRaporu';
 import { renk, yazi } from '@/theme';
 import { baglantiyiIzle } from '@/lib/baglanti';
 import { kaliciSecenekler, profilKilitli, saklananlariAyarla } from '@/lib/kaliciOnbellek';
@@ -114,6 +115,10 @@ export function KokHataEkrani({ error, retry }: ErrorBoundaryProps) {
   useEffect(() => {
     webAcilisiKaldir();
   }, []);
+  // #403 KK2: kartta yayında hata özeti yok; sebep Sentry'ye gider.
+  useEffect(() => {
+    hataBildir(error, 'kok-duzen');
+  }, [error]);
   return <HataKarti hata={error} onYenidenDene={() => void retry()} />;
 }
 

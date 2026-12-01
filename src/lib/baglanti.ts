@@ -8,7 +8,7 @@
 // yanıtla ya da ilk başarıdan sonra 3 sn hiç ağ hatası gelmezse.
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
-import { AccessibilityInfo, AppState, Platform } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 
 import { t } from '@/i18n';
 
@@ -62,9 +62,9 @@ const dinleyiciler = new Set<() => void>();
 function ayarla(deger: boolean) {
   if (cevrimdisi === deger) return;
   cevrimdisi = deger;
-  // #293 KK7: iOS'ta `accessibilityLiveRegion` çalışmaz; çevrimdışına geçildiği anda tek yerden, bir kez duyurulur
-  // (açık ekran sayısından bağımsız). Android'de şeridin canlı bölgesi okur.
-  if (deger && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${t('geziSayfasi.cevrimdisi.baslikSaatsiz')}. ${t('geziSayfasi.cevrimdisi.alt')}`);
+  // #293 KK7: çevrimdışına geçildiği anda tek yerden, bir kez duyurulur (açık ekran sayısından bağımsız). #403 tek duyuru
+  // kalıbı (#410): iki platformda da `announceForAccessibility`; şeritte canlı bölge yok (Android'de yeni açılan şeridi okumuyordu).
+  if (deger) AccessibilityInfo.announceForAccessibility(`${t('geziSayfasi.cevrimdisi.baslikSaatsiz')}. ${t('geziSayfasi.cevrimdisi.alt')}`);
   dinleyiciler.forEach((d) => d());
 }
 

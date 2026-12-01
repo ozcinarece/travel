@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -30,13 +30,20 @@ export default function YerlerEkrani() {
   const hedef = hedefler[0] ?? null;
   const hedefMekanlar = useMekanlar(hedef?.id);
   const [mesgulId, setMesgulId] = useState<string | null>(null);
-  const [bildirim, setBildirim] = useState<string | null>(null);
+  // `sure` (ms) dolunca bildirim kalkar; `null`: kalıcı (ekleme hatası, bugünkü gibi).
+  const [bildirim, setBildirimDurumu] = useState<{ metin: string; sure: number | null } | null>(null);
+  const setBildirim = (metin: string | null, sure: number | null = null) => setBildirimDurumu(metin ? { metin, sure } : null);
   // #387: ✓ ile çıkarılan mekan 5 sn "Geri al" bandında bekler; o sürede listede sayılmaz.
   // #387 inceleme 2: silme hatası bandı da 3,5 sn sonra kalkar.
-  const geriAlinabilir = useGeriAlinabilirSil(hedef?.id, () => {
-    setBildirim(t('listem.hata'));
-    setTimeout(() => setBildirim((b) => (b === t('listem.hata') ? null : b)), 3500);
-  });
+  const geriAlinabilir = useGeriAlinabilirSil(hedef?.id, () => setBildirim(t('listem.hata'), 3500));
+  // #403 KK-ek3: süre zamanlayıcısı etkide; ekran kapanınca temizlenir. Süre, bildirim "Geri al" bandının arkasından çıkıp
+  // görününce başlar (KK-ek2 ile aynı: bant açıkken düşen silme hatası kaybolmaz).
+  const bildirimSuresi = !geriAlinabilir.bekleyen && bildirim?.sure ? bildirim : null;
+  useEffect(() => {
+    if (!bildirimSuresi?.sure) return;
+    const z = setTimeout(() => setBildirimDurumu((b) => (b === bildirimSuresi ? null : b)), bildirimSuresi.sure);
+    return () => clearTimeout(z);
+  }, [bildirimSuresi]);
   const cikanId = geriAlinabilir.bekleyen?.mekanId;
   const hedefIdleri = useMemo(() => new Set((hedefMekanlar.data ?? []).filter((m) => m.id !== cikanId).map((m) => m.place_id)), [hedefMekanlar.data, cikanId]);
   const liste = useMemo(() => (yerler.data ?? []).filter((y) => !sehirId || y.sehir_id === sehirId), [yerler.data, sehirId]);
@@ -52,8 +59,7 @@ export default function YerlerEkrani() {
       // #172 KK7: tip ve konum DB satırından.
       await ekle.mutateAsync({ seyahatId, yerId: y.id, place_id: c.place_id, primary_type: y.kategori, lat: y.lat, lng: y.lng });
       const sy = hedefler.find((x) => x.id === seyahatId);
-      setBildirim(t('anasayfa.eklendi', { seyahat: sy ? seyahatAdi(sy) : '' }));
-      setTimeout(() => setBildirim(null), 2500);
+      setBildirim(t('anasayfa.eklendi', { seyahat: sy ? seyahatAdi(sy) : '' }), 2500);
     } catch {
       setBildirim(t('anasayfa.ekleHata'));
     } finally {
@@ -122,9 +128,8 @@ export default function YerlerEkrani() {
       {geriAlinabilir.bekleyen ? (
         <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} />
       ) : bildirim ? (
-        <View style={s.bildirim} pointerEvents="none">
-          <Text style={s.bildirimMetin}>{bildirim}</Text>
-        </View>
+        // #403 KK-ek1: öteki ekranlardaki bilgi bandı; ekran okuyucu iki platformda da duyurur.
+        <GeriAlBandi metin={bildirim.metin} olay={bildirim} />
       ) : null}
       <SecimMenusu acik={!!secimYeri} baslik={t('anasayfa.hangiSeyahat')} secenekler={hedefler.map((sy) => ({ etiket: seyahatAdi(sy), onPress: () => secimYeri && yereEkle(secimYeri, sy.id) }))} onKapat={() => setSecimYeri(null)} />
     </SafeAreaView>
@@ -138,6 +143,4 @@ const s = StyleSheet.create({
   mozaik: { flexDirection: 'row', gap: 10 },
   sutun: { flex: 1, gap: 10 },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: renk.ikincil, paddingVertical: 12 },
-  bildirim: { position: 'absolute', left: bosluk.kenar, right: bosluk.kenar, bottom: 16, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, backgroundColor: renk.metin },
-  bildirimMetin: { fontFamily: yazi.kalin, fontSize: 13, color: renk.zemin, textAlign: 'center' },
 });

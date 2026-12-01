@@ -4,6 +4,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { StyleSheet } from 'react-native';
 
 import { AltMenu, altMenuRenk } from '../AltMenu';
 
@@ -33,7 +34,14 @@ describe('#405 alt menü', () => {
     expect(screen.getByText('Gezilerim')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Gezilerim' }).props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByRole('tab', { name: 'Keşfet' }).props.accessibilityState).toMatchObject({ selected: false });
-    expect(altMenuRenk).toEqual({ secili: '#ff7a1a', pasif: '#8A91A3', cizgi: '#E4E7EE' });
+    expect(altMenuRenk).toEqual({ secili: '#ff7a1a', pasif: '#8A91A3', pasifYazi: '#5B6178', cizgi: '#E4E7EE' });
+  });
+
+  it('#403 madde 6: seçili olmayan sekme yazısı #5B6178 (ikon çizgisi #8A91A3 kalır)', () => {
+    ciz(1);
+    expect(StyleSheet.flatten(screen.getByText('Keşfet').props.style).color).toBe('#5B6178');
+    expect(StyleSheet.flatten(screen.getByText('Arkadaşlar').props.style).color).toBe('#5B6178');
+    expect(StyleSheet.flatten(screen.getByText('Gezilerim').props.style).color).not.toBe('#5B6178');
   });
 
   it('KK6: başka sekmeye dokununca sekme_acildi ve geçiş; seçili sekmeye dokununca olay yok', () => {

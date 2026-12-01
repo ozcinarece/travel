@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FotoKutusu } from '@/components/gezi/GeziParcalari';
 import { AnaGeziKarti } from '@/components/ortak/AnaGeziKarti';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import { Ikon } from '@/components/ui/Ikon';
-import { EklemeDurumSatiri, TEKRAR_HIT_SLOP } from '@/components/ui/EklemeDurumSatiri';
+import { EklemeDurumSatiri, TEKRAR_HIT_SLOP, tekrarAlani } from '@/components/ui/EklemeDurumSatiri';
 import { eklemeHatasi, type EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
 import { kapakTonu } from '@/features/anasayfa/v5';
 import { useIcerikCanli } from '@/features/icerik/fotolar';
@@ -19,7 +19,6 @@ import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
 import { agHatasi, useCevrimdisi } from '@/lib/baglanti';
-import { useOlayDuyurusu } from '@/lib/duyuru';
 import { yonelmeEkli } from '@/lib/ek';
 import { hataBildir } from '@/lib/hataRaporu';
 import { kategoriEtiketi } from '@/lib/kategori';
@@ -117,7 +116,23 @@ export default function KaydettiklerimEkrani() {
   const bandMetni = bildirim ?? (kaldirilan ? t('kaydettiklerim.kaldirildi') : cevrimdisiEkle ? t('ekleme.baglantiYok') : '');
   // #410 inceleme 2: bandın her hali iki platformda da `announceForAccessibility` ile duyurulur (#387 kalıbı; canlı bölge yok).
   const bantDuyurusu = kaldirilan ? `${bandMetni}. ${t('kaydettiklerim.geriAl')}` : bandMetni || null;
-  useOlayDuyurusu(bantDuyurusu, `${bantOlayi}:${bantDuyurusu ?? ''}`);
+  // #403 çift duyuru: bant kendi bildirimi bitip yalnız çevrimdışı uyarısına dönünce (ör. "Kaldırıldı" 5 sn sonra) uyarı
+  // yeniden duyurulmaz; bağlantı gelip yeniden gidene kadar bir kez. Öteki haller her olayda (#410 inceleme 2).
+  const yalnizCevrimdisi = !kaldirilan && !bildirim && cevrimdisiEkle;
+  const cevrimdisiDuyuruldu = useRef(false);
+  useEffect(() => {
+    if (!cevrimdisiEkle) cevrimdisiDuyuruldu.current = false;
+  }, [cevrimdisiEkle]);
+  const bantDuyur = useEffectEvent(() => {
+    if (!bantDuyurusu) return;
+    if (yalnizCevrimdisi) {
+      if (cevrimdisiDuyuruldu.current) return;
+      cevrimdisiDuyuruldu.current = true;
+    }
+    AccessibilityInfo.announceForAccessibility(bantDuyurusu);
+  });
+  const bantAnahtari = `${bantOlayi}:${bantDuyurusu ?? ''}`;
+  useEffect(() => bantDuyur(), [bantAnahtari]);
   const kaldir = (tur: KaydedilenTuru, id: string) => {
     kaydet.mutate({ tur, hedef_id: id, kayitli: true });
     goster({ kaldirilan: { tur, id } });
@@ -260,7 +275,7 @@ export default function KaydettiklerimEkrani() {
         <View style={s.bildirim}>
           <Text style={s.bildirimMetin}>{bandMetni}</Text>
           {kaldirilan ? (
-            <Pressable accessibilityRole="button" onPress={geriAl} hitSlop={TEKRAR_HIT_SLOP}>
+            <Pressable accessibilityRole="button" onPress={geriAl} hitSlop={TEKRAR_HIT_SLOP} style={s.bantDugme}>
               <Text style={s.geriAl}>{t('kaydettiklerim.geriAl')}</Text>
             </Pressable>
           ) : tekrar ? (
@@ -271,7 +286,8 @@ export default function KaydettiklerimEkrani() {
                 setTekrar(null);
                 tekrar();
               }}
-              hitSlop={TEKRAR_HIT_SLOP}>
+              hitSlop={TEKRAR_HIT_SLOP}
+              style={s.bantDugme}>
               <Text style={s.geriAl}>{t('ekleme.tekrarDene')}</Text>
             </Pressable>
           ) : null}
@@ -321,4 +337,6 @@ const s = StyleSheet.create({
   bildirim: { position: 'absolute', left: bosluk.kenar, right: bosluk.kenar, bottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, backgroundColor: renk.metin },
   bildirimMetin: { flex: 1, fontFamily: yazi.kalin, fontSize: 13, color: renk.zemin },
   geriAl: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.vurgu },
+  // #403: "Geri al" / "Tekrar dene" alanı 44 pt; bandın 12'lik iç boşluğuna taşar, bandın görünüşü aynı kalır.
+  bantDugme: { ...tekrarAlani, marginVertical: -12 },
 });
