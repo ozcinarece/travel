@@ -7,7 +7,7 @@
 //   sık satırlar (≈36 pt). Satıra dokununca mevcut düzenleme sayfası (#800, "Sil" ile); kaydırınca sil. #806 KK+T5: silme
 //   onaysız, bantta "{ad} silindi" + "Geri al" (5 sn), bant kapanınca yazılır; silinemezse "Kaydedilemedi" + "Tekrar dene".
 // Liste ilk açılışta boşsa başlangıç listesi yüklenir (useEsyalar, #800 KK2). Google ya da AI isteği yok.
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Dimensions, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -49,38 +49,47 @@ export function geziTuruMetni(etiketler: readonly string[], ad: (e: string) => s
 }
 
 /**
- * #893 (KK5): klavyenin bu görünümün altını ne kadar örttüğü (pt; kapalıyken 0); bant klavyenin üstüne bu kadar kalkar. Görünümün
- * penceredeki alt kenarı ölçülür (altındaki çubuklar hesaba girer); ölçülemezse pencerenin altı sayılır. Android'de pencere
- * klavyeyle küçülürse örtüşme 0 çıkar, bant yerinde kalır. Yeni native paket yok (RN `Keyboard`).
+ * #893 (KK5): klavyenin bu görünümün altını ne kadar örttüğü (pt; kapalıyken 0); bant klavyenin üstüne bu kadar kalkar.
+ * Örtüşme = max(0, kökün penceredeki alt kenarı − klavyenin üst kenarı). Kök klavye açıkken yeniden yerleşirse (Android
+ * adjustResize: pencere klavyeden sonra küçülür) `onLayout` ile yeniden ölçülür; böylece bant iki kez kalkmaz. Ölçülemezse
+ * pencerenin altı sayılır. Yeni native paket yok (RN `Keyboard`).
  */
-function useKlavyeOrtusmesi(kok: RefObject<View | null>): number {
-  const [ortusme, setOrtusme] = useState(0);
+function useKlavyeOrtusmesi(kok: RefObject<View | null>): { ortusme: number; yerlesti: () => void } {
+  const [klavyeUst, setKlavyeUst] = useState<number | null>(null);
+  const [kokAlt, setKokAlt] = useState<number | null>(null);
+  const olc = useCallback(() => {
+    let olculdu = false;
+    kok.current?.measureInWindow((_x, y, _w, h) => {
+      if (!h) return;
+      olculdu = true;
+      setKokAlt(y + h);
+    });
+    if (!olculdu) setKokAlt(Dimensions.get('window').height);
+  }, [kok]);
   useEffect(() => {
     const ios = Platform.OS === 'ios';
     const ac = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
-      const ust = e.endCoordinates.screenY;
-      const yaz = (alt: number) => setOrtusme(Math.max(0, Math.round(alt - ust)));
-      let olculdu = false;
-      kok.current?.measureInWindow((_x, y, _w, h) => {
-        if (!h) return;
-        olculdu = true;
-        yaz(y + h);
-      });
-      if (!olculdu) yaz(Dimensions.get('window').height);
+      setKlavyeUst(e.endCoordinates.screenY);
+      olc();
     });
-    const kapa = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setOrtusme(0));
+    const kapa = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setKlavyeUst(null));
     return () => {
       ac.remove();
       kapa.remove();
     };
-  }, [kok]);
-  return ortusme;
+  }, [olc]);
+  const acik = klavyeUst !== null;
+  const yerlesti = useCallback(() => {
+    if (acik) olc();
+  }, [acik, olc]);
+  const ortusme = acik && kokAlt !== null ? Math.max(0, Math.round(kokAlt - klavyeUst)) : 0;
+  return { ortusme, yerlesti };
 }
 
 export function EsyaListem() {
   const kenar = useSafeAreaInsets();
   const kok = useRef<View>(null);
-  const klavye = useKlavyeOrtusmesi(kok);
+  const { ortusme: klavye, yerlesti } = useKlavyeOrtusmesi(kok);
   const esyalar = useEsyalar();
   const ozel = useOzelKategoriler();
   const kaydet = useEsyaKaydet();
@@ -204,7 +213,7 @@ export function EsyaListem() {
   const turMetni = geziTuruMetni(turler, etiketAdi);
 
   return (
-    <View ref={kok} style={cantaStil.ekran}>
+    <View ref={kok} onLayout={yerlesti} style={cantaStil.ekran} testID="esya-listem-kok">
       <View style={s.ekleAlani}>
         <View style={s.ekleSatiri}>
           <TextInput
@@ -284,15 +293,17 @@ export function EsyaListem() {
           <ScrollView
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            contentContainerStyle={{ paddingBottom: gorunenBant ? altBant + 72 : altBant + 8 }} showsVerticalScrollIndicator={false} testID="esya-tablosu">
+            contentContainerStyle={{ paddingBottom: gorunenBant ? bantAlti + 72 : altBant + 8 }} showsVerticalScrollIndicator={false} testID="esya-tablosu">
             {satirlar.map((e) => {
               const kategori = kategoriAdi(e, ozelListe);
               const tur = geziTuruMetni(e.etiketler);
+              // Ekran okuyucu uzun adı okur ("Deniz tatili"); görünen metin kısa (#893).
+              const turUzun = geziTuruMetni(e.etiketler, etiketAdi);
               return (
                 <KaydirilirSatir key={e.id} etiket={e.ad} metin={t('canta.listem.sil')} kose={0} onCikar={() => esyaSil(e)}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={t('canta.listem.satirEtiketi', { ad: e.ad, kategori, tur })}
+                    accessibilityLabel={t('canta.listem.satirEtiketi', { ad: e.ad, kategori, tur: turUzun })}
                     accessibilityHint={t('canta.esya.baslikDuzenle')}
                     onPress={() => ac(e)}
                     style={({ pressed }) => [s.satir, pressed && { backgroundColor: cantaV20.hapZemin }]}>

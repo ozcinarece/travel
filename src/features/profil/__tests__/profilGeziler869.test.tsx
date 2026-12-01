@@ -67,7 +67,14 @@ jest.mock('@/features/icerik/mekanBilgileri', () => ({
 }));
 const mockHafifIstekleri: string[][] = [];
 jest.mock('@/features/yerler/api', () => ({
-  hafifOnbellek: { oku: (id: string) => (mockOnbellek[id] ? { ad: mockOnbellek[id] } : undefined) },
+  hafifOnbellek: {
+    oku: (id: string) => (mockOnbellek[id] ? { ad: mockOnbellek[id] } : undefined),
+    // #893: önbelleğin Google'a giden getirme işlevi çağrılmamalı.
+    getirHepsi: (ids: string[]) => {
+      mockHafifIstekleri.push(['getirHepsi', ...ids]);
+      return Promise.resolve({});
+    },
+  },
   useHafifYerler: (ids: string[]) => {
     mockHafifIstekleri.push(ids);
     return { data: undefined };

@@ -170,10 +170,13 @@ describe('#800 KK2 · #869 KK4–KK5 Profil › Çantam (eşya listesi tablosu)'
     expect((mockDb.rpc[0].args as { p_esyalar: unknown[] }).p_esyalar).toHaveLength(24);
     // Sütun başlıkları görünür; ekran okuyucu satır etiketinden okur (başlık satırı gizli).
     for (const b of ['EŞYA', 'KATEGORİ', 'GEZİ TÜRÜ']) expect(screen.getByText(b, { includeHiddenElements: true })).toBeTruthy();
-    // Satır: ad, kategori, gezi türü kısa adla (#893, kanvas "Kamp · Araba"; etiketsiz "Her gezi").
-    expect(screen.getByLabelText('Araç içi telefon tutucu, Elektronik, Araba')).toBeTruthy();
+    // Satır: ad, kategori, gezi türü; görünen metin kısa (#893, kanvas "Kamp · Araba"), ekran okuyucu uzun adı okur.
+    expect(screen.getByLabelText('Araç içi telefon tutucu, Elektronik, Araba yolculuğu')).toBeTruthy();
+    expect(within(screen.getByLabelText('Araç içi telefon tutucu, Elektronik, Araba yolculuğu')).getByText('Araba')).toBeTruthy();
+    expect(screen.getByText('Deniz · Kamp')).toBeTruthy();
+    expect(screen.queryByText('Deniz tatili · Kamp')).toBeNull();
     expect(screen.getByLabelText('Powerbank, Elektronik, Her gezi')).toBeTruthy();
-    expect(screen.getByLabelText('Güneş kremi, Kişisel bakım, Deniz · Kamp')).toBeTruthy();
+    expect(screen.getByLabelText('Güneş kremi, Kişisel bakım, Deniz tatili · Kamp')).toBeTruthy();
     // Haplar: Tümü, Her gezi, sonra kullanılan etiketler (en çok eşyada geçenden aza), sayılı.
     expect(sayilar().slice(0, 3)).toEqual(['Tümü (24)', 'Her gezi (9)', 'Kamp (7)']);
     // #893: haplar da kısa adla ("Deniz", "Araba"); uzun ad yok.
@@ -195,7 +198,7 @@ describe('#800 KK2 · #869 KK4–KK5 Profil › Çantam (eşya listesi tablosu)'
     render(sar(<EsyaListem />));
     await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
     expect(mockDb.rpc).toHaveLength(0);
-    fireEvent.press(screen.getByLabelText('Mayo, Kıyafet, Deniz'));
+    fireEvent.press(screen.getByLabelText('Mayo, Kıyafet, Deniz tatili'));
     expect(screen.getByText('Eşyayı düzenle')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('Eşyanın adı'), 'Bikini');
     fireEvent.press(screen.getByRole('button', { name: 'Kaydet' }));
@@ -210,7 +213,7 @@ describe('#800 KK2 · #869 KK4–KK5 Profil › Çantam (eşya listesi tablosu)'
     ];
     const { unmount } = render(sar(<EsyaListem />));
     await waitFor(() => expect(screen.getByText('Tümü (2)')).toBeTruthy());
-    fireEvent.press(screen.getByLabelText('Güneş kremi, Kişisel bakım, Deniz · Kamp'));
+    fireEvent.press(screen.getByLabelText('Güneş kremi, Kişisel bakım, Deniz tatili · Kamp'));
     expect(screen.getByText('Eşyayı düzenle')).toBeTruthy();
     fireEvent.press(screen.getAllByText('Sil').at(-1)!);
     expect(screen.queryByText('Eşyayı düzenle')).toBeNull();
@@ -269,7 +272,7 @@ describe('#800 KK2 · #869 KK4–KK5 Profil › Çantam (eşya listesi tablosu)'
     expect(mockDb.yazilan.find((y) => y.tablo === 'esyalar' && y.tur === 'insert')?.veri).toEqual({ ad: 'Zımba', etiketler: ['kamp', 'araba'], kategori: 'elektronik', kategori_id: null });
     expect(screen.getByLabelText('Gezi türü: Her gezi')).toBeTruthy();
     expect(screen.getByLabelText('Kategori: Diğer')).toBeTruthy();
-    expect(screen.getByLabelText('Zımba, Elektronik, Kamp · Araba')).toBeTruthy();
+    expect(screen.getByLabelText('Zımba, Elektronik, Kamp · Araba yolculuğu')).toBeTruthy();
   });
 
   it('KK5: eklenemezse kutu dolu kalır, bantta "Kaydedilemedi" + "Tekrar dene" ile eklenir', async () => {
@@ -307,11 +310,51 @@ describe('#800 KK2 · #869 KK4–KK5 Profil › Çantam (eşya listesi tablosu)'
     await waitFor(() => expect(screen.getByText('Kaydedilemedi')).toBeTruthy());
     const alt = () => StyleSheet.flatten(screen.getByTestId('canta-bant-yeri').props.style).bottom;
     expect(alt()).toBe(308);
+    // Tablo da bant kadar kalkar (son satır bandın arkasında kalmaz).
+    expect(StyleSheet.flatten(screen.getByTestId('esya-tablosu').props.contentContainerStyle).paddingBottom).toBe(308 + 72);
     expect(within(screen.getByTestId('canta-bant-yeri')).getByRole('button', { name: 'Tekrar dene' })).toBeTruthy();
     // Klavye kapanınca bant yerine döner.
     act(() => dinleyiciler.keyboardWillHide({} as KeyboardEvent));
     expect(alt()).toBe(16);
     casus.mockRestore();
+  });
+
+  it('#893 KK5 Android: klavyeden sonra pencere küçülürse (kök alt kenarı = klavye üstü) bant yerinde kalır, iki kez kalkmaz', async () => {
+    const rn = jest.requireActual<typeof import('react-native')>('react-native');
+    const eskiOS = rn.Platform.OS;
+    Object.defineProperty(rn.Platform, 'OS', { configurable: true, get: () => 'android' });
+    const dinleyiciler: Record<string, (e: KeyboardEvent) => void> = {};
+    const casus = jest.spyOn(Keyboard, 'addListener').mockImplementation(((olay: string, f: (e: KeyboardEvent) => void) => {
+      dinleyiciler[olay] = f;
+      return { remove: () => undefined };
+    }) as unknown as typeof Keyboard.addListener);
+    let olcumCasusu: { mockRestore: () => void } | undefined;
+    try {
+      mockDb.tablolar.esyalar = [{ id: 'e1', ad: 'Mayo', kategori: 'kiyafet', kategori_id: null, etiketler: ['deniz'], created_at: '2026-11-30T10:00:00Z' }];
+      mockDb.eklemeHatasi.esyalar = 1;
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      fireEvent.changeText(screen.getByLabelText('Yeni eşya yaz…'), 'Termos');
+      fireEvent(screen.getByLabelText('Yeni eşya yaz…'), 'submitEditing');
+      await waitFor(() => expect(screen.getByText('Kaydedilemedi')).toBeTruthy());
+      const yukseklik = Dimensions.get('window').height;
+      const ust = yukseklik - 300;
+      // keyboardDidShow anında kök henüz eski boyda (ölçüm yok → pencerenin altı): bant geçici olarak kalkar.
+      act(() => dinleyiciler.keyboardDidShow({ endCoordinates: { screenX: 0, screenY: ust, width: 390, height: 300 } } as KeyboardEvent));
+      const alt = () => StyleSheet.flatten(screen.getByTestId('canta-bant-yeri').props.style).bottom;
+      expect(alt()).toBe(308);
+      // Pencere küçülür (adjustResize): kökün yeni alt kenarı klavyenin üstünde; onLayout'ta yeniden ölçülür.
+      const kok = screen.getByTestId('esya-listem-kok');
+      // Test ortamında View'ın yerel yöntemleri paylaşılan sahte (prototipte); ölçüm yeni boyu döner.
+      const proto = (rn.View as unknown as { prototype: { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void } }).prototype;
+      olcumCasusu = jest.spyOn(proto, 'measureInWindow').mockImplementation((cb) => cb(0, 0, 390, ust));
+      act(() => fireEvent(kok, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: ust } } }));
+      expect(alt()).toBe(16);
+    } finally {
+      olcumCasusu?.mockRestore();
+      casus.mockRestore();
+      Object.defineProperty(rn.Platform, 'OS', { configurable: true, get: () => eskiOS });
+    }
   });
 });
 
