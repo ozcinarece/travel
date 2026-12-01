@@ -9,7 +9,7 @@
 import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
 import { konumu, konumVar } from '@/lib/konum';
-import { DOLU_GUN_DK, kestirimTaksiSn, kestirimYuruyusSn, TAKSI_ESIGI_SN } from '@/schedule/tempo';
+import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, kestirimTaksiSn, kestirimYuruyusSn, TAKSI_ESIGI_SN } from '@/schedule/tempo';
 
 /**
  * #318: `lat`/`lng` null = Google koordinatı boşalmış mekan; yol hesabına girmez, sıranın sonuna eklenir.
@@ -258,6 +258,16 @@ function dagit(
   // #903 KK3: "Hangi güne?" önerisiyle aynı kural (`dengeliGun`) — planlı süresi ~7 saati (`DOLU_GUN_DK`) geçen gün yeni kota
   // almaz; yeni yerler boş ve az dolu günlere gider. Her gün doluysa kota eskisi gibi (kota aşımı yolu en az duraklı güne koyar).
   const doluGun = sirali.map((_, k) => dolu[k].dk > DOLU_GUN_DK);
+  // #903 KK3: boş gün (mevcut durağı yok, ~7 saati geçmemiş) varken yeni yer, durağı olan güne yalnız o günün mevcut
+  // duraklarından birine `BOS_GUN_VARKEN_M`'den yakınsa girer (konumsuz yer girmez); yoksa boş günlere dağılır.
+  const mevcutKonumlar = sirali.map((g) => (secenek.mevcut?.get(g.id) ?? []).flatMap((x) => konumu(x) ?? []));
+  const mevcutVar = sirali.map((g) => (secenek.mevcut?.get(g.id)?.length ?? 0) > 0);
+  const bosGunVar = sirali.some((_, k) => !mevcutVar[k] && !doluGun[k]);
+  const uzakMevcut = (m: PlanMekani, k: number): boolean => {
+    if (!bosGunVar || !mevcutVar[k]) return false;
+    const km = konumu(m);
+    return !km || !mevcutKonumlar[k].some((x) => mesafeM(x, km) < BOS_GUN_VARKEN_M);
+  };
   const kota = doluGun.every(Boolean) ? gunKotalari(sayi, yerlesebilir.size) : gunKotalari(sayi.map((n, k) => (doluGun[k] ? Number.MAX_SAFE_INTEGER : n)), yerlesebilir.size).map((n, k) => (doluGun[k] ? sayi[k] : n));
   // #665: bölge (yakınlık kümesi) numarası ve büyüklüğü — gün sınırı mümkünse bölge sınırına kayar.
   const bolgeNo = new Map<string, number>();
@@ -301,7 +311,8 @@ function dagit(
     // #665: kotası dolan gün atlanır (gezme sırası günlere ardışık bölünür; küme günlere yayılır).
     let ilkKapali = -1;
     for (let k = g; k < sonuc.length; k++) {
-      if (gundeKapali(m, sirali[k])) {
+      // #903 KK3: boş gün varken uzak dolu gün kapalı gün gibi atlanır (imleç ilerlemez; yakın yerler o güne girebilir).
+      if (gundeKapali(m, sirali[k]) || uzakMevcut(m, k)) {
         if (ilkKapali < 0) ilkKapali = k;
         continue;
       }
@@ -328,7 +339,8 @@ function dagit(
         .map((_, k) => k)
         .filter((k) => !gundeKapali(m, sirali[k]))
         .sort((a, b) => sayi[a] - sayi[b] || uzaklik(a) - uzaklik(b) || a - b);
-      const k = adaylar.find((x) => yerlestir(m, x));
+      // #903 KK3: önce dengeli kurala uyan günler; hiçbirine sığmazsa eskisi gibi.
+      const k = adaylar.filter((x) => !uzakMevcut(m, x)).find((x) => yerlestir(m, x)) ?? adaylar.find((x) => yerlestir(m, x));
       if (k != null) {
         yerlesti = true;
         tasanGunler.add(k);

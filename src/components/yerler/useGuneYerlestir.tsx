@@ -1,0 +1,92 @@
+// #903 KK1: gün bağlamı olmayan ekleme noktaları (Gezilecek yerler, şehir rehberi) için "Hangi güne koyalım?" bildirimi —
+// Yer ekle'deki (`kesfet.tsx`) davranışın aynısı: yeni eklenen yerden sonra açılır, kutuya dokununca yer o günün sonuna eklenir
+// ("N. güne eklendi" olur ve kapanır), "Geri al" yeri listeden çıkarır, 6 sn sonra kapanır, arka arkaya eklemede tek bildirim.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { GuneYerlestirBildirimi } from '@/components/yerler/GuneYerlestirBildirimi';
+import { listedekiMekan } from '@/features/gezi/bugunEkle';
+import { useDuragaAta, useDuraklar, useGunler } from '@/features/gunler/sorgular';
+import { useMekanlar, useMekanSil } from '@/features/mekanlar/sorgular';
+import { yerlestirmeGunleri } from '@/features/yerler/gunBaglami';
+import { t } from '@/i18n';
+import { konumu } from '@/lib/konum';
+import type { Gun } from '@/lib/tipler';
+
+type Yer = { place_id: string; ad: string; lat: number | null; lng: number | null };
+type Durum = { placeId: string; ad: string; konum: { lat: number; lng: number } | null; sayac: number; eklenenGun: number | null; mesgul: boolean };
+
+export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: string) => void) {
+  const gunler = useGunler(seyahatId);
+  const duraklar = useDuraklar(seyahatId);
+  const mekanlar = useMekanlar(seyahatId);
+  const ata = useDuragaAta(seyahatId ?? '');
+  const mekanSil = useMekanSil(seyahatId ?? '');
+  const [durum, setDurum] = useState<Durum | null>(null);
+  const acik = useRef(true);
+  useEffect(() => {
+    acik.current = true;
+    return () => {
+      acik.current = false;
+    };
+  }, []);
+
+  /** Yeni eklenen yer için bildirimi açar (gezinin günü yoksa açılmaz). */
+  const goster = useCallback(
+    (y: Yer) => {
+      if (!seyahatId || !(gunler.data?.length ?? 0)) return;
+      setDurum((o) => ({ placeId: y.place_id, ad: y.ad, konum: konumu(y), sayac: (o?.sayac ?? 0) + 1, eklenenGun: null, mesgul: false }));
+    },
+    [seyahatId, gunler.data],
+  );
+  const kapat = useCallback(() => setDurum(null), []);
+  const veri = useMemo(
+    () => (durum ? yerlestirmeGunleri(gunler.data ?? [], duraklar.data ?? [], mekanlar.data ?? [], durum.konum) : null),
+    [durum, gunler.data, duraklar.data, mekanlar.data],
+  );
+
+  const sec = async (g: Gun) => {
+    const b = durum;
+    if (!b || !seyahatId || b.mesgul || b.eklenenGun !== null) return;
+    setDurum({ ...b, mesgul: true });
+    const ayni = (o: Durum | null) => !!o && o.sayac === b.sayac;
+    try {
+      const mekan = await listedekiMekan(seyahatId, b.placeId);
+      const guncel = (await duraklar.refetch()).data ?? duraklar.data ?? [];
+      await ata.mutateAsync({ mekan, gunId: g.id, mevcut: undefined, gunDuraklari: guncel.filter((d) => d.day_id === g.id) });
+      if (acik.current) setDurum((o) => (ayni(o) ? { ...o!, mesgul: false, eklenenGun: g.index } : o));
+    } catch {
+      if (!acik.current) return;
+      setDurum((o) => (ayni(o) ? { ...o!, mesgul: false } : o));
+      onHata(t('kesfet.guneEklenemedi'));
+    }
+  };
+  const geriAl = async () => {
+    const b = durum;
+    if (!b || !seyahatId || b.mesgul) return;
+    setDurum(null);
+    try {
+      const m = await listedekiMekan(seyahatId, b.placeId);
+      await mekanSil.mutateAsync(m.id);
+    } catch {
+      if (acik.current) onHata(t('guneYerlestir.geriAlinamadi'));
+    }
+  };
+
+  const bildirim = (alt: number) =>
+    durum && veri ? (
+      <GuneYerlestirBildirimi
+        ad={durum.ad}
+        kutular={veri.kutular}
+        onerilenId={veri.onerilenId}
+        eklenenGun={durum.eklenenGun}
+        olay={durum.sayac}
+        mesgul={durum.mesgul}
+        onSec={(g) => void sec(g)}
+        onGeriAl={() => void geriAl()}
+        onKapat={kapat}
+        alt={alt}
+      />
+    ) : null;
+
+  return { acik: !!durum, goster, kapat, bildirim };
+}

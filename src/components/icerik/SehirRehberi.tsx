@@ -8,6 +8,7 @@ import { KapakAtfi } from '@/components/icerik/KapakAtfi';
 import { MdYazi } from '@/components/icerik/MdYazi';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
+import { useGuneYerlestir } from '@/components/yerler/useGuneYerlestir';
 import { AnaGeziKarti } from '@/components/ortak/AnaGeziKarti';
 import { Kamera, YerSatiri } from '@/components/ortak/YerSatiri';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
@@ -90,6 +91,8 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
     return () => clearTimeout(z);
   }, [bildirim]);
   const geriAlinabilir = useGeriAlinabilirSil(seyahat?.id, () => setBildirim(t('listem.hata')));
+  // #903 KK1: gün bağlamı yok — yeni eklenen yerden sonra "Hangi güne koyalım?" (yalnız seyahat içinde).
+  const yerlestir = useGuneYerlestir(seyahat?.id, setBildirim);
   const cikanId = geriAlinabilir.bekleyen?.mekanId;
   const listedeki = (placeId: string) => mekanlar.data?.find((m) => m.place_id === placeId && m.id !== cikanId);
   const [mesgulId, setMesgulId] = useState<string | null>(null);
@@ -97,11 +100,15 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
     if (!seyahat) return;
     const m = listedeki(y.place_id);
     // #387 KK1: ✓ hemen silmez (bant kapanınca silinir); bant açıkken aynı mekana + basılırsa çıkarma geri alınır.
-    if (m) return geriAlinabilir.cikar(m, y.ad);
+    if (m) {
+      yerlestir.kapat();
+      return geriAlinabilir.cikar(m, y.ad);
+    }
     if (geriAlinabilir.bekleyen?.placeId === y.place_id) return geriAlinabilir.geriAl();
     setMesgulId(y.place_id);
     try {
-      await ekle.mutateAsync({ place_id: y.place_id, primary_type: y.primary_type, lat: y.lat, lng: y.lng });
+      const eklenen = await ekle.mutateAsync({ place_id: y.place_id, primary_type: y.primary_type, lat: y.lat, lng: y.lng });
+      if (eklenen?.yeni) yerlestir.goster(y);
     } finally {
       setMesgulId(null);
     }
@@ -249,6 +256,8 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
       ) : null}
       {geriAlinabilir.bekleyen ? (
         <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={kenar.bottom + 16} />
+      ) : yerlestir.acik ? (
+        yerlestir.bildirim(kenar.bottom + 12)
       ) : bildirim ? (
         <GeriAlBandi metin={bildirim} alt={kenar.bottom + 16} />
       ) : null}

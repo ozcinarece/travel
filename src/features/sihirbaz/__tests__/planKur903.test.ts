@@ -23,7 +23,23 @@ describe('#903 KK3 planKur dengeli kural', () => {
     expect(p.atanmamis).toEqual([]);
     expect(7 * 60).toBeGreaterThanOrEqual(DOLU_GUN_DK);
   });
-  it('1. gün ~7 saatin altındaysa kota eskisi gibi bölünür', () => {
+  it('1. gün ~7 saatin ALTINDA dolu (3 durak, ~3 sa), 2. gün boş → uzak (≥3 km) yeni yerler 2. güne', () => {
+    const uc = new Map([['g1', [m('v0', 40.73), m('v1', 40.731), m('v2', 40.732)]]]);
+    // ~5 km kuzeyde dört yer: eski kota [4, 3] birini 1. güne koyardı.
+    const yeni = [m('a', 40.775), m('b', 40.776), m('c', 40.777), m('d', 40.778)];
+    const p = planKur(yeni, gunler, { mevcut: uc });
+    expect(p.gunler.find((g) => g.gunId === 'g1')!.mekanlar).toEqual([]);
+    expect(p.gunler.find((g) => g.gunId === 'g2')!.mekanlar.map((x) => x.id).sort()).toEqual(['a', 'b', 'c', 'd']);
+  });
+  it('boş gün varken 3 km’den yakın yer durağı olan güne girebilir; konumsuz yer boş güne', () => {
+    const uc = new Map([['g1', [m('v0', 40.73), m('v1', 40.731), m('v2', 40.732)]]]);
+    const yeni = [m('yakin', 40.7305), m('u1', 40.775), m('u2', 40.776), m('u3', 40.777), { id: 'konumsuz', lat: null, lng: null, dakika: 60 }];
+    const p = planKur(yeni, gunler, { mevcut: uc });
+    const g1 = p.gunler.find((g) => g.gunId === 'g1')!.mekanlar.map((x) => x.id);
+    expect(g1.every((id) => id === 'yakin')).toBe(true);
+    expect(p.gunler.find((g) => g.gunId === 'g2')!.mekanlar.map((x) => x.id)).toEqual(expect.arrayContaining(['u1', 'u2', 'u3', 'konumsuz']));
+  });
+  it('1. gün ~7 saatin altındaysa ve yerler yakınsa kota eskisi gibi bölünür', () => {
     const az = new Map([['g1', [m('v0', 40.73)]]]);
     const p = planKur([m('a', 40.731), m('b', 40.732), m('c', 40.733)], gunler, { mevcut: az });
     const sayi = p.gunler.map((g) => g.mekanlar.length + (g.gunId === 'g1' ? 1 : 0));
