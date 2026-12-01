@@ -15,6 +15,7 @@ import { MekanPaneli } from '@/components/mekan/MekanPaneli';
 import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
+import { useKapanisTutucu } from '@/components/ui/HareketliModal';
 import { Ikon } from '@/components/ui/Ikon';
 import { SegmentSecici } from '@/components/ui/SegmentSecici';
 import { geriYaDaGezi } from '@/features/gezi/gezinti';
@@ -83,6 +84,8 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
   const dagit = useGunlereDagit(seyahat.id);
   // #200 KK3: sığmayan mekan varsa yazmadan önce seçenek penceresi.
   const [sigmayan, setSigmayan] = useState<DagitimHesabi | null>(null);
+  // #921: sayfa kapanırken solarak gitsin diye son hesap tutulur.
+  const sigmayanSayfasi = useKapanisTutucu(sigmayan);
   // #144: Seyahatler'deki "N mekan güne atanmadı" çipi Atanmamış segmentiyle açar.
   // #532 KK4: bir günün içinden açılırsa (`gun` = gün sırası) Güne ekle o günü en üstte gösterir.
   const { segment: segmentParam, gun: gunParam } = useLocalSearchParams<{ segment?: string; gun?: string }>();
@@ -203,7 +206,7 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
     const icerik = (
       <View style={[s.satir, atanmamis && s.satirKutuda]}>
         <Pressable accessibilityRole="button" onPress={() => setPanelId(m.id)} style={s.satirIc}>
-          <View style={s.foto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : <KategoriIkonu tip={m.primary_type} boyut={22} />}</View>
+          <View style={s.foto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <KategoriIkonu tip={m.primary_type} boyut={22} />}</View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[s.ad, x.durak?.skipped && s.cizili]} numberOfLines={1}>
               {ad}
@@ -357,9 +360,11 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
         </View>
       ) : null}
 
-      {sigmayan ? (
+      {sigmayanSayfasi.son ? (
         <SigmayanlarSayfasi
-          hesap={sigmayan}
+          key={sigmayanSayfasi.anahtar}
+          acik={sigmayanSayfasi.acik}
+          hesap={sigmayanSayfasi.son}
           gunler={gunler}
           mekanAdi={(mid) => {
             const m = mekanlar.find((x) => x.id === mid);

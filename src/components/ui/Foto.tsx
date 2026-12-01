@@ -5,6 +5,8 @@
 // gider. Böylece yeni bir Google alan adı gelse de diske yazılmaz.
 import { Image, type ImageProps } from 'expo-image';
 
+import { SURE } from '@/ui/hareketTemel';
+
 export type FotoOnbellek = 'memory' | 'disk';
 
 /** Diske yazılmasına izin verilen uzak alan adları (KK2). Supabase projesi ortam değişkeninden. */
@@ -46,14 +48,17 @@ export function fotoOnbellekPolitikasi(kaynak: Kaynak): FotoOnbellek {
 
 type FotoProps = Omit<ImageProps, 'cachePolicy'>;
 
+/** #921 KK4: uzak görsel yüklenince solarak gelir (süre ortak hareket dosyasından); çağıran yer süre yazmaz. */
+const SOLMA = SURE.gorsel;
+
 /** Kaynağa göre önbellek seçen fotoğraf: kapak ya da Google olabilen karışık yerler için. */
 export function Foto(props: FotoProps) {
-  return <Image {...props} cachePolicy={fotoOnbellekPolitikasi(props.source)} />;
+  return <Image transition={SOLMA} {...props} cachePolicy={fotoOnbellekPolitikasi(props.source)} />;
 }
 
 /** KK1: yalnız Google fotoğrafı çizen yerler (galeri, mekan paneli): her zaman `memory`. */
 export function GoogleFoto(props: FotoProps) {
-  return <Image {...props} cachePolicy="memory" />;
+  return <Image transition={SOLMA} {...props} cachePolicy="memory" />;
 }
 
 /**

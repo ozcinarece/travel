@@ -15,6 +15,7 @@ import { Foto } from '@/components/ui/Foto';
 import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
 import { gittiMetni, YUZ_EN_COK, type GidenArkadas } from '@/features/geziKur/geziKur';
 import type { KapakAtfi as Atif } from '@/features/icerik/kapakAtfi';
+import type { Kapak as SehirKapakFoto } from '@/features/icerik/sehirKapaklari';
 import { ilkAd } from '@/features/paylasim/baslik';
 import { kisiRengi } from '@/features/seyahatler/gezilerim';
 import { t } from '@/i18n';
@@ -65,7 +66,7 @@ export function RotaKarti({ id, ad, alt, kapak, gidenler, yukseklik, onSec }: Ro
   return (
     <View style={[s.kart, { height: yukseklik }]} testID={`rota-${id}`}>
       {kapak.uri ? (
-        <Foto source={{ uri: kapak.uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} />
+        <Foto source={{ uri: kapak.uri }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
       ) : (
         <SeyahatKapagi kimlik={id} yukseklik={yukseklik} kose={20} />
       )}
@@ -127,7 +128,7 @@ export function arkadasRotasiMetni(p: Pick<ArkadasPaylasimi, 'paylasan_ad'>): st
   return ekli ? t('geziKur.arkadasAlt', { ad: ekli }) : null;
 }
 
-export function ArkadasRotaKarti({ p, onSec }: { p: ArkadasPaylasimi; onSec: () => void }) {
+export function ArkadasRotaKarti({ p, kapak, onSec }: { p: ArkadasPaylasimi; /** #895: şehrin BO kapağı. */ kapak?: SehirKapakFoto | null; onSec: () => void }) {
   const ad = ilkAd(p.paylasan_ad) ?? t('seyahatV7.adsiz');
   const baslik = t('geziKur.arkadasBaslik', { sehir: p.sehir, n: p.gun_sayisi });
   const alt = arkadasRotasiMetni(p);
@@ -140,7 +141,7 @@ export function ArkadasRotaKarti({ p, onSec }: { p: ArkadasPaylasimi; onSec: () 
       style={({ pressed }) => [s.arkadasKart, pressed && { opacity: 0.9 }]}
       testID={`arkadas-rotasi-${p.id}`}
     >
-      <SeyahatKapagi kimlik={p.id} yukseklik={ARKADAS_KAPAK} kose={14} />
+      <SeyahatKapagi kimlik={p.id} yukseklik={ARKADAS_KAPAK} kose={14} kapak={kapak} />
       <View style={s.arkadasSatir}>
         <Avatar ad={ad} url={p.foto} boyut={26} arkaPlan={zemin} harfRengi={harf} yuvarlak harfBoyutu={11} />
         <View style={{ flex: 1 }}>

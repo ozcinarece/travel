@@ -5,6 +5,7 @@ import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { GrupPenceresi } from '@/components/davet/GrupPenceresi';
 import { PaylasimCekmecesi } from '@/components/paylasim/PaylasimCekmecesi';
+import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { useArkadasPaylasimlari } from '@/features/arkadaslar/sorgular';
 import { kaynakRotaMetni } from '@/features/geziKur/geziKur';
 import { kisiKipi } from '@/features/paylasim/baslik';
@@ -790,9 +791,9 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
         // #539 KK1: Yer ekle'deki bildirimle aynı (kanvas `Dalga1_BuguneEkle`): uzun adda yalnız ad kesilir.
         <GeriAlBandi metin={eklendiBildirimi.metin} kesilen={eklendiBildirimi.ad} olay={eklendiBildirimi.sayac} onGeriAl={eklemeyiGeriAl} alt={12} yazili />
       ) : bildirim ? (
-        <View style={s.bildirim} pointerEvents="none">
+        <BildirimKatmani style={s.bildirim} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
-        </View>
+        </BildirimKatmani>
       ) : null}
 
       <GeziMenusu

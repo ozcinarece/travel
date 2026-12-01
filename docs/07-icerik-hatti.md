@@ -183,7 +183,7 @@ Google'dan taze alınır. Mekan rehberleri ayrı dosyalarda: `icerik/yerler/<şe
   olup olmadığına bakılır; veritabanına durak olarak girmez.
 - `kapak` (isteğe bağlı; gezide, `sehir`'de ve durakta, #345): `{"commons": "File:Koza Han.jpg"}`. `yukle` lisansı
   Commons API'den okur (kuru çalıştırmada da); yalnız CC0, PD, CC BY ve CC BY-SA kabul edilir, diğerleri HATA. Gerçek
-  yüklemede Commons'ın 1600 px küçük boyu `icerik` kovasına (`kapak/commons/…`) konur; `kapak_url` ve `kapak_atif`
+  yüklemede Commons'ın 1280 px standart küçük boyu (#916; yoksa asıl dosya, ≤ 5 MB) `icerik` kovasına (`kapak/commons/…`) konur; `kapak_url` ve `kapak_atif`
   (`{yazar, lisans, kaynak_url}`) yazılır. Boş kapak yazılır; dolu kapak yalnız taslak satırda ve yine Commons'tan geldiyse
   değişir; Ece'nin kapağı ve yayındaki kapak ezilmez. Google fotoğrafı hiç kullanılmaz.
   Yazar `Artist`'ten, boşsa `Credit`'ten, o da boşsa `Attribution`'dan okunur; üçü de boşsa HATA (atıfsız yükleme yok).
@@ -221,7 +221,7 @@ Google'dan taze alınır. Mekan rehberleri ayrı dosyalarda: `icerik/yerler/<şe
   - Aynı dosya aynı hedefe bir kez eklenir; reddedilen öneri yeniden yüklemeyle geri gelmez. Dosyalar repoya girmez:
     planda yalnız adres ve lisans bilgisi.
   - Yükleme (`yukle` ya da `kapak-oneri`, `kuru=false`) üç adımdır:
-    (a) **secret'sız** adım (`kapak-indir.mjs`): biçim ve Commons lisansı denetlenir; Commons'ta 1600 px küçük boy, Pexels'te
+    (a) **secret'sız** adım (`kapak-indir.mjs`): biçim ve Commons lisansı denetlenir; Commons'ta 1920 px standart küçük boy (#916; yoksa asıl dosya), Pexels'te
     CDN'in 1600 px boyu indirilir (yalnız `upload.wikimedia.org` ve `images.pexels.com`, yönlendirme izlenmez, en çok 5 MB;
     boyut başlığı yoksa akış 5 MB'ta kesilir).
     (b) **secret'sız** adım (`gorsel-isle.cjs`): uzun kenar ≤ 1600 px **WebP**. sharp `scripts/icerik/sharp/` kilit

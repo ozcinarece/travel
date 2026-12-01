@@ -29,7 +29,7 @@ export function YerKarosu({ ad, sehir, kategori, fotoUri, puan, yorum, yukseklik
   const y = yorumKisa(yorum);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={ad} onPress={onAc} style={({ pressed }) => [s.karo, { height: yukseklik, backgroundColor: kategoriPini(kategori).kategoriRenk }, pressed && { opacity: 0.9 }]}>
-      {fotoUri ? <Foto source={{ uri: fotoUri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+      {fotoUri ? <Foto source={{ uri: fotoUri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       <View style={s.golgelik} />
       <View style={s.arti}>
         <EkleDugmesi listede={listede} mesgul={mesgul} pasif={listede && !onCikar} onPress={listede ? (onCikar ?? onEkle) : onEkle} />

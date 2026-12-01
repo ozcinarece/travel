@@ -17,6 +17,7 @@ import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
 import { Cip } from '@/components/ui/Cip';
 import { Ikon } from '@/components/ui/Ikon';
+import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { SegmentSecici } from '@/components/ui/SegmentSecici';
 import { yonelmeEki } from '@/features/davet/katilim';
 import { geziyeGit } from '@/features/gezi/gezinti';
@@ -199,9 +200,9 @@ function Harcamalar({ seyahat, uyeler, harcamalar, odesmeler, mekanlar }: { seya
       </Pressable>
 
       {bildirim ? (
-        <View style={s.bildirim} pointerEvents="none">
+        <BildirimKatmani style={s.bildirim} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
-        </View>
+        </BildirimKatmani>
       ) : null}
 
       <HarcamaFormu acik={!!form} onKapat={() => setForm(null)} seyahat={seyahat} uyeler={uyeler} harcama={form?.harcama ?? null} onBildirim={bildir} />

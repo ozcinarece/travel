@@ -16,6 +16,7 @@ import Svg, { Path } from 'react-native-svg';
 import { DavetGonderildi } from '@/components/davet/DavetGonderildi';
 import { ProfilOnayi } from '@/components/davet/ProfilOnayi';
 import { AdimNeZaman } from '@/components/sihirbaz/AdimNeZaman';
+import type { Kapak as SehirKapakFoto } from '@/features/icerik/sehirKapaklari';
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { AltPencere } from '@/components/ui/AltPencere';
 import { Avatar } from '@/components/ui/Avatar';
@@ -38,7 +39,7 @@ import { minDokunma, renk, yazi } from '@/theme';
 
 import { kisiYuzu, kurRenk, type Kapak } from './RotaKarti';
 
-export type SecilenRota = { tur: 'gezi'; gezi: AkisGezisi; kapak: Kapak } | { tur: 'arkadas'; paylasim: ArkadasPaylasimi; baslik: string };
+export type SecilenRota = { tur: 'gezi'; gezi: AkisGezisi; kapak: Kapak } | { tur: 'arkadas'; paylasim: ArkadasPaylasimi; baslik: string; /** #895: şehrin BO kapağı. */ kapak?: SehirKapakFoto | null };
 
 type Props = {
   rota: SecilenRota;
@@ -214,7 +215,7 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
         {rota.tur === 'gezi' && rota.kapak.uri ? (
           <Foto source={{ uri: rota.kapak.uri }} style={s.kucukKapak} contentFit="cover" accessible={false} />
         ) : (
-          <SeyahatKapagi kimlik={rota.tur === 'gezi' ? rota.gezi.id : rota.paylasim.id} yukseklik={48} genislik={48} kose={12} />
+          <SeyahatKapagi kimlik={rota.tur === 'gezi' ? rota.gezi.id : rota.paylasim.id} yukseklik={48} genislik={48} kose={12} kapak={rota.tur === 'arkadas' ? rota.kapak : null} />
         )}
         <View style={s.ozetMetin}>
           <Text style={s.ozetBaslik} numberOfLines={2} accessibilityRole="header">

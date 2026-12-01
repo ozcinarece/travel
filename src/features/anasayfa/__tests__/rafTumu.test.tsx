@@ -5,6 +5,8 @@ import { Text } from 'react-native';
 
 import GezilerEkrani from '@/app/geziler';
 
+// #895: şehir kapakları (RPC) testte boş (kart taklit).
+jest.mock('@/features/icerik/sehirKapaklari', () => ({ useSehirKapaklari: () => ({ data: [] }) }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 let mockRafId = 'r1';
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn() }, useLocalSearchParams: () => ({ raf: mockRafId }) }));

@@ -1,5 +1,5 @@
 // #99 (kanvas PlaceSwipe15) → #140 → #168 (kanvas 10 · 12 · 12b): kaydırmalı durak kartı — saf veri ve kamera hesabı (test edilir).
-import { mesafeM, zoomDelta } from '@/components/harita/geo';
+import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
 import type { HafifYer } from '@/features/yerler/api';
 import { konumu } from '@/lib/konum';
@@ -27,7 +27,7 @@ export const kartAdimi = (ekranGenislik: number) => kartGenisligi(ekranGenislik)
 export const KART_GENISLIK = kartGenisligi(390);
 export const KART_ADIM = KART_GENISLIK + KART_ARALIK;
 /** Kartın yaklaşık yüksekliği (sekme 30 + ilerleme + üst satır + 40 px düğmeler ≈ 220; gezi kartı biraz uzun) — kamera kaydırma payı. */
-export const KART_YUKSEKLIK = 220;
+export { KART_YUKSEKLIK } from '@/components/harita/cekirdek/kamera';
 
 export type DurakKarti = {
   durakId: string;
@@ -204,17 +204,8 @@ export function odakKarti(kartlar: DurakKarti[], gezi: boolean): DurakKarti | nu
   return kartlar.find((k) => k.durum === 'buradasin') ?? kartlar.find((k) => k.durum === 'siradaki') ?? kartlar[kartlar.length - 1];
 }
 
-/**
- * KK2: kart yerleşince harita pine kayar; pin kartın ÜSTÜNDE kalsın diye kamera merkezi pinin güneyine alınır
- * (kart yüksekliğinin yarısı + alt pay kadar). Ölçek: görünür enlem aralığı = zoomDelta(zoom) ekran yüksekliğine yayılır.
- */
-export function kartKamerasi(secenek: { konum: Konum; zoom: number; ekranYukseklik: number; kartYukseklik?: number; altPay?: number }): { konum: Konum; zoom: number } {
-  const { konum, zoom, ekranYukseklik, kartYukseklik = KART_YUKSEKLIK, altPay = 14 } = secenek;
-  const z = Math.min(17, Math.max(14, zoom));
-  const derecePx = zoomDelta(z) / Math.max(1, ekranYukseklik);
-  const kaymaPx = (kartYukseklik + altPay) / 2;
-  return { konum: { lat: konum.lat - kaymaPx * derecePx, lng: konum.lng }, zoom: z };
-}
+/** #907: kart kamerası tek harita çekirdeğinde (`cekirdek/kamera`); Program ve Yer ekle aynı hesabı kullanır. */
+export { kartKamerasi } from '@/components/harita/cekirdek/kamera';
 
 /** Kaydırma bitince hangi kart yerleşti (ofset → indeks, sınırlar içinde). */
 export function kartIndeksi(ofsetX: number, sayi: number, adim = KART_ADIM): number {

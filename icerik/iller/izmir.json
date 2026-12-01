@@ -56,6 +56,7 @@
       "ilce": "Selçuk",
       "merkeze_km": 59,
       "neden": "Selçuk'un üstündeki bağ köyü: yokuş sokaklarda taş evler ve meyve şarabı tezgâhları",
+      "osm": "way/92014144",
       "place_id": "ChIJhQs2r79MuRQRHKH6Hsq4pTc"
     },
     {
@@ -96,6 +97,7 @@
       "ilce": "Çeşme",
       "merkeze_km": 68,
       "neden": "Taş evli dar sokaklar, tepede yel değirmenleri; akşamları sokaklar sofrayla dolar",
+      "osm": "way/1227968409",
       "place_id": "ChIJ2VYNr994uxQR4yuWhtQl2Ck"
     },
     {
@@ -320,6 +322,7 @@
       "ilce": "Bergama",
       "merkeze_km": 78,
       "neden": "Pergamon'un şifa merkezi: sütunlu yol, küçük tiyatro ve tedavi binasına giden tünel",
+      "osm": "way/183251384",
       "place_id": "ChIJWS46KH4CuhQRN5FyfVy4yzI"
     },
     {
@@ -450,6 +453,7 @@
       "ilce": "Foça",
       "merkeze_km": 43,
       "neden": "Antik Phokaia'nın üstünde taş evli liman; açıktaki adalarda Akdeniz foku yaşar",
+      "osm": "relation/15582856",
       "place_id": "ChIJKV0nGFO0uxQRZJR3IFlZ2U0"
     },
     {
@@ -475,6 +479,7 @@
       "ilce": "Çeşme",
       "merkeze_km": 67,
       "neden": "Sığ, ince kumlu koy; denizin dibinden çıkan ılık su yer yer hissedilir",
+      "osm": "way/233277735",
       "place_id": "ChIJbzHexKd5uxQRvvNz-lA85DE"
     },
     {
@@ -501,6 +506,7 @@
       "ilce": "Ödemiş",
       "merkeze_km": 79,
       "neden": "Bozdağlar'ın yüksek düzlüğünde, kıyısında yayla evleri olan dağ gölü",
+      "osm": "way/34138478",
       "place_id": "ChIJNfeU_Pv7uBQR0wX8C7hpE4M"
     },
     {
@@ -524,7 +530,9 @@
       ],
       "ilce": "Çeşme",
       "merkeze_km": 67,
-      "neden": "Düzenli esen kuzey rüzgârı ve sığ su; rüzgâr sörfüne başlamak için okullar burada"
+      "neden": "Düzenli esen kuzey rüzgârı ve sığ su; rüzgâr sörfüne başlamak için okullar burada",
+      "osm": "way/1126548511",
+      "place_id": "ChIJ8yx3Qzt_uxQRLFu4gfzZA4s"
     },
     {
       "sira": 41,

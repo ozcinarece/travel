@@ -14,6 +14,7 @@ import { Kamera, YerSatiri } from '@/components/ortak/YerSatiri';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import { Buton } from '@/components/ui/Buton';
 import { Foto } from '@/components/ui/Foto';
+import { useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { kapakTonu } from '@/features/anasayfa/v5';
 import { icerikHafif, type IcerikHafif } from '@/features/icerik/fotolar';
 import { ilBulunma, ilYeriAltSatiri, type IlYeri } from '@/features/icerik/ilOnerileri';
@@ -65,6 +66,8 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
   const kenar = useSafeAreaInsets();
   const rehber = useSehirRehberi(sehir?.id);
   const geziler = useGeziler(sehir?.id);
+  // #895 KK2: gezinin kapağı yoksa şehrinki.
+  const sehirKapaklari = useSehirKapaklari();
   const sehirYerleri = useSehirYerleri(sehir?.id);
   const bolumler = useMemo(() => rehber.data ?? [], [rehber.data]);
   const mekanIdleri = useMemo(() => rehberMekanIdleri(bolumler.map((b) => b.yazi_md)), [bolumler]);
@@ -169,7 +172,7 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
       <ScrollView contentContainerStyle={{ paddingBottom: Math.max(kenar.bottom, 16) + 24 }}>
         {/* KK1: Commons kapağı ~260 px; yoksa düz zemin. Süsler yok. */}
         <View style={s.kapak}>
-          {sehir.kapak_url ? <Foto source={{ uri: sehir.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} /> : <Kamera />}
+          {sehir.kapak_url ? <Foto source={{ uri: sehir.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} /> : <Kamera />}
           {sehirAtif ? <KapakAtfi atif={sehirAtif} /> : null}
         </View>
         {/* KK2: şehir adı 28 px, altında en çok 2 satır özet. */}
@@ -218,7 +221,7 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
               {t('rehber.geziler')}
             </Text>
             {geziler.data.map((g) => (
-              <AnaGeziKarti key={g.id} gezi={g} ton={kapakTonu(g.amaclar, null)} onAc={() => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } })} />
+              <AnaGeziKarti key={g.id} gezi={g} sehirKapaklari={sehirKapaklari.data} ton={kapakTonu(g.amaclar, null)} onAc={() => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } })} />
             ))}
           </View>
         ) : null}

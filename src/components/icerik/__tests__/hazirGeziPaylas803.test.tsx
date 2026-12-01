@@ -69,7 +69,7 @@ jest.mock('@/features/icerik/mekanBilgileri', () => ({ useIcerikMekanlari: () =>
 jest.mock('@/components/icerik/GeziPlani', () => ({ GeziPlani: () => null }));
 jest.mock('@/components/icerik/GeziAl', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { GeziAl: () => <View testID="gezi-al" /> };
+  return { GeziAl: (p: { acik?: boolean }) => (p.acik === false ? null : <View testID="gezi-al" />) };
 });
 // Harita bölümündeki geri ve paylaş daireleri (görünüm HazirGeziHaritasi'nda; burada yalnız geri çağrılar).
 jest.mock('@/components/icerik/HazirGeziHaritasi', () => {

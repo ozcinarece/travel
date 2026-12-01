@@ -8,7 +8,7 @@
 import { router } from 'expo-router';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -29,11 +29,12 @@ import {
 } from '@/features/geziKur/geziKur';
 import { ALT_GECIKME_MS, ALT_KAYMA, ALT_MS, kutuBaslangicFarki, KUTU_MS, yatayBaslangicFarki, type AramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
-import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
 import { useKesfetAkisi, type AkisGezisi } from '@/features/icerik/kesfetAkisi';
+import { hazirGeziKapagi, kapakSec, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { useSehirler } from '@/features/icerik/sorgular';
 import { t } from '@/i18n';
 import { minDokunma, renk, yazi } from '@/theme';
+import { useHareketiAzalt, zamanlama } from '@/ui/hareket';
 
 import { BunuSecCekmecesi, type SecilenRota } from './BunuSecCekmecesi';
 import { ArkadasRotaKarti, kurRenk, RotaKarti, type Kapak } from './RotaKarti';
@@ -58,6 +59,8 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const akis = useKesfetAkisi();
   const paylasimlar = useArkadasPaylasimlari();
   const sehirler = useSehirler();
+  // #895 KK1: tek kapak kuralı (gezinin kapağı, yoksa şehrin BO kapağı; taslak şehir dahil).
+  const sehirKapaklari = useSehirKapaklari();
   const [yazilan, setYazilan] = useState<string | null>(null);
   const baslangicSehri = sehirId ? sehirler.data?.find((s) => s.id === sehirId) : undefined;
   const sorgu = yazilan ?? baslangicSehri?.ad ?? ilkMetin ?? '';
@@ -78,9 +81,10 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const gorunenArkadaslar = useMemo(() => arkadasRotalari(arkadasListesi, yazili ? sorgu : '', sehir), [arkadasListesi, yazili, sorgu, sehir]);
 
   const kapakBul = (g: AkisGezisi): Kapak => {
-    const s = sehirler.data?.find((x) => x.id === g.sehir_id);
-    return kapakVeAtif([g, ...(s ? [s] : [])]);
+    const k = hazirGeziKapagi(g, sehirKapaklari.data);
+    return { uri: k?.url ?? null, atif: k?.atif ?? null };
   };
+  const arkadasKapagi = (p: ArkadasPaylasimi) => kapakSec(null, { ad: p.sehir }, sehirKapaklari.data);
   const geri = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
   const kendiRota = () => {
     const a = kimlerle.secilenIdleri.join(',') || undefined;
@@ -88,7 +92,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
     // Yalnız tam eşleşmede şehir dolu 2. adım; değilse yazılan metin Nereye'de aranmış.
     onKendiRota(sehir ? { sehirId: sehir.id } : { metin: sorgu.trim() }, a);
   };
-  const arkadasSec = (p: ArkadasPaylasimi) => setSecilen({ tur: 'arkadas', paylasim: p, baslik: p.ad?.trim() || t('geziKur.arkadasBaslik', { sehir: p.sehir, n: p.gun_sayisi }) });
+  const arkadasSec = (p: ArkadasPaylasimi) => setSecilen({ tur: 'arkadas', paylasim: p, kapak: arkadasKapagi(p), baslik: p.ad?.trim() || t('geziKur.arkadasBaslik', { sehir: p.sehir, n: p.gun_sayisi }) });
 
   const rotaKartlari = (yukseklik: number) =>
     gorunenGeziler.map((g) => (
@@ -119,7 +123,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.raf}>
           {gorunenArkadaslar.map((p) => (
-            <ArkadasRotaKarti key={p.id} p={p} onSec={() => arkadasSec(p)} />
+            <ArkadasRotaKarti key={p.id} p={p} kapak={arkadasKapagi(p)} onSec={() => arkadasSec(p)} />
           ))}
         </ScrollView>
       </View>
@@ -224,8 +228,9 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
 
 /** `s.kutu` yan boşluğu; #901 yatay açılış bunun üstüne eklenir. */
 const KUTU_KENAR = 16;
-const KUTU_EGRI = { duration: KUTU_MS, easing: Easing.out(Easing.cubic) };
-const ALT_EGRI = { duration: ALT_MS, easing: Easing.out(Easing.cubic) };
+// #921 KK6: yavaşlayan eğri ortak hareket dosyasından.
+const KUTU_EGRI = zamanlama(KUTU_MS);
+const ALT_EGRI = zamanlama(ALT_MS);
 
 /**
  * #870 KK2–KK7: ana sayfa kutusundan açılış. Kutu ana sayfadaki yerinden kendi yerine kayar (~280 ms) ve yer tutucu yumuşak
@@ -234,7 +239,8 @@ const ALT_EGRI = { duration: ALT_MS, easing: Easing.out(Easing.cubic) };
  * da Kur kutusu ölçülemedi) yalnız alttan gelen kısım oynar (KK6).
  */
 function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObject<View | null>) {
-  const hareketiAzalt = useReducedMotion();
+  // #921 KK5: tek kural, canlı (`AccessibilityInfo`).
+  const hareketiAzalt = useHareketiAzalt();
   const hareketli = !!gecis && !hareketiAzalt;
   const anaKutuY = hareketli ? gecis.kutuY : null;
   const anaYatay = hareketli && gecis.kutuX != null && gecis.kutuG != null ? { x: gecis.kutuX, g: gecis.kutuG } : null;

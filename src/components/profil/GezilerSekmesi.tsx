@@ -179,7 +179,7 @@ function GeziGirisi({
       <View style={s.karolar}>
         {karolar(fotolar, g.kapak).map((k, i) => (
           <View key={i} style={[s.karo, { width: karo, height: Math.round(karo * 0.62) }, k.tur === 'bos' && { backgroundColor: k.renk, opacity: 0.16 }]} testID={`gezi-karo-${g.id}-${k.tur}`}>
-            {k.tur === 'bos' ? null : <Foto source={{ uri: k.uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />}
+            {k.tur === 'bos' ? null : <Foto source={{ uri: k.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />}
           </View>
         ))}
       </View>
