@@ -2,7 +2,7 @@
 // Kanvas `Sos_v6_Alici` (açık link) ve `Sos_v6_Kapali` (kapalı link; bilinmeyen linkte başlık "Bu link açılmıyor").
 // Görünüm `AliciEkrani`'nda (#803: hazır gezi linki `/r/h/{slug}` aynı ekranı kullanır); burada veri ve eylemler.
 // Girişsiz kişi "Seyahatime al"da girişe gider, sonra buraya döner. #519: girişli kişide adsız durakların adı places-light
-// ile ekranda çözülür (açılış başına en çok 1 istek, ≤ 25 kimlik; `useDurakAdlari`).
+// ile ekranda çözülür (oturum başına en çok 1 istek, ≤ 25 kimlik; `useDurakAdlari`).
 // #515 inceleme: girişli açılışta bekleyen link silinir (girişten sonra ana sayfa bir daha buraya atmasın).
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';

@@ -16,13 +16,13 @@ const JSON_YANIT = (veri: unknown): Yanit => ({ durum: 200, tur: 'application/js
 describe('#643 erken özet', () => {
   it('aynı RPC ve gövde: sonuç bir kez alınır, ikinci çağrı ağa gider', async () => {
     const k = kapsam(JSON_YANIT({ name: 'Test' }));
-    await expect(erkenOzetiAl('davet_ozeti', { token: 'Ab3dE5gH' }, undefined, k)).resolves.toEqual({ data: { name: 'Test' } });
+    await expect(erkenOzetiAl('davet_ozeti', { token: 'Ab3dE5gH' }, undefined, k)).resolves.toEqual({ data: { name: 'Test' }, yetkiUyuyor: true });
     expect(k[ERKEN_OZET]).toBeUndefined();
     await expect(erkenOzetiAl('davet_ozeti', { token: 'Ab3dE5gH' }, undefined, k)).resolves.toBeNull();
   });
 
   it('bilinmeyen token: sunucunun `null`u veri olarak gelir', async () => {
-    await expect(erkenOzetiAl('davet_ozeti', { token: 'Ab3dE5gH' }, undefined, kapsam(JSON_YANIT(null)))).resolves.toEqual({ data: null });
+    await expect(erkenOzetiAl('davet_ozeti', { token: 'Ab3dE5gH' }, undefined, kapsam(JSON_YANIT(null)))).resolves.toEqual({ data: null, yetkiUyuyor: true });
   });
 
   it('başka RPC ya da başka token: kullanılmaz, dokunulmaz', async () => {
@@ -32,13 +32,20 @@ describe('#643 erken özet', () => {
     expect(k[ERKEN_OZET]).toBeDefined();
   });
 
-  it('oturuma bağlı RPC: yetki uygulamanınkiyle aynı değilse kullanılmaz', async () => {
+  it('oturuma bağlı RPC: yetki uygulamanınkiyle aynı değilse `yetkiUyuyor: false` (#734 KK3: sonuç atılmaz, çağıran seçer)', async () => {
     const anon = async () => null;
     const girisli = async () => 'jwt-1';
-    await expect(erkenOzetiAl('davet_ozeti', { token: 'Ab3dE5gH' }, girisli, kapsam(JSON_YANIT({ uye: false })))).resolves.toBeNull();
-    await expect(erkenOzetiAl('davet_ozeti', { token: 'Ab3dE5gH' }, anon, kapsam(JSON_YANIT({ uye: true }), { yetki: 'jwt-1' }))).resolves.toBeNull();
+    await expect(erkenOzetiAl('davet_ozeti', { token: 'Ab3dE5gH' }, girisli, kapsam(JSON_YANIT({ uye: false })))).resolves.toEqual({
+      data: { uye: false },
+      yetkiUyuyor: false,
+    });
+    await expect(erkenOzetiAl('davet_ozeti', { token: 'Ab3dE5gH' }, anon, kapsam(JSON_YANIT({ uye: true }), { yetki: 'jwt-1' }))).resolves.toEqual({
+      data: { uye: true },
+      yetkiUyuyor: false,
+    });
     await expect(erkenOzetiAl('davet_ozeti', { token: 'Ab3dE5gH' }, girisli, kapsam(JSON_YANIT({ uye: true }), { yetki: 'jwt-1' }))).resolves.toEqual({
       data: { uye: true },
+      yetkiUyuyor: true,
     });
   });
 
