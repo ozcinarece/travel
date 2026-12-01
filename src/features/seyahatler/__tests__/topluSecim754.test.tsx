@@ -6,7 +6,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, BackHandler, Platform, ScrollView, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AltMenu } from '@/components/menu/AltMenu';
-import { secimAlt } from '@/components/seyahatler/SecimModu';
+import { secimAlt, secimBildirimAlti } from '@/components/seyahatler/SecimModu';
 import { kisilerMetni, onayMaddeleri, secimDegistir, silmeGruplari, sonucMetni, topluCalistir, tumunuDegistir, yalnizAyrilma, type Parca } from '@/features/seyahatler/topluSecim';
 import { ayrilmaEkli } from '@/lib/ek';
 import type { SeyahatOzet } from '@/lib/tipler';
@@ -287,7 +287,7 @@ describe('ekran', () => {
     await waitFor(() => expect(e.queryByTestId('secim-modu')).toBeNull());
   });
 
-  it('#763 KK4: iOS\'ta seçim sayısı değişince "N seçildi" duyurulur; açılışta duyurulmaz', () => {
+  it('#763 KK4 · #794 KK3: iOS\'ta "N seçildi" yalnız toplu değişiklikte duyurulur; açılışta ve tek satırda duyurulmaz', () => {
     const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
     const os = Platform.OS;
     Platform.OS = 'ios';
@@ -297,6 +297,9 @@ describe('ekran', () => {
       fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
       expect(duyur).not.toHaveBeenCalled();
       fireEvent.press(e.getByTestId('secim-satir-g1'));
+      fireEvent.press(e.getByTestId('secim-satir-g1'));
+      expect(duyur).not.toHaveBeenCalled();
+      fireEvent.press(e.getByText('Tümünü seç'));
       expect(duyur).toHaveBeenLastCalledWith('2 seçildi');
     } finally {
       Platform.OS = os;
@@ -329,6 +332,137 @@ describe('ekran', () => {
     fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
     fireEvent(e.UNSAFE_getAllByType(ScrollView)[0], 'contentSizeChange', 390, 900);
     expect(kaydir).toHaveBeenLastCalledWith({ y: 200, animated: false });
+    kaydir.mockRestore();
+  });
+
+  it('#794 KK1: bildirim alt çubuğun 1 px üst çizgisi dahil tam 12 pt üstünde', () => {
+    // Çubuk: 1 çizgi + 12 üst iç + 52 düğme + max(12, güvenli alan).
+    expect(secimBildirimAlti(0)).toBe(1 + 12 + 52 + 12 + 12);
+    expect(secimBildirimAlti(34)).toBe(1 + 12 + 52 + 34 + 12);
+  });
+
+  it('#794 KK2 · KK3: iOS\'ta tek satır dokunuşu duyurulmaz; Tümünü seç ve hata sonrası duyurulur', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const os = Platform.OS;
+    Platform.OS = 'ios';
+    try {
+      mockVeri = [gecmis1, gecmis2, gelecek];
+      mockSil.mockImplementation(async (id) => {
+        if (id === 'g2') throw new Error('x');
+      });
+      const e = ciz();
+      fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+      fireEvent.press(e.getByTestId('secim-satir-g1'));
+      fireEvent.press(e.getByTestId('secim-satir-g1'));
+      expect(duyur).not.toHaveBeenCalled();
+      fireEvent.press(e.getByText('Tümünü seç'));
+      expect(duyur).toHaveBeenLastCalledWith('3 seçildi');
+      expect(duyur).toHaveBeenCalledTimes(1);
+      fireEvent.press(e.getByTestId('secim-sil'));
+      fireEvent.press(e.getByTestId('secim-onay-sil'));
+      await waitFor(() => expect(duyur).toHaveBeenLastCalledWith('2 gezi silindi, 1 silinemedi. 1 seçildi'));
+      expect(duyur).toHaveBeenCalledTimes(2);
+    } finally {
+      Platform.OS = os;
+    }
+  });
+
+  it('#794 KK2: iOS\'ta hepsi düşerse sonuç metni seçimle birlikte tek duyuruda okunur', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const os = Platform.OS;
+    Platform.OS = 'ios';
+    try {
+      mockVeri = [gecmis1, gelecek];
+      mockSil.mockRejectedValue(new Error('x'));
+      const e = ciz();
+      fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+      fireEvent.press(e.getByTestId('secim-satir-g1'));
+      fireEvent.press(e.getByTestId('secim-sil'));
+      fireEvent.press(e.getByTestId('secim-onay-sil'));
+      await waitFor(() => expect(duyur).toHaveBeenLastCalledWith('Silinemedi. Tekrar dene. 2 seçildi'));
+      expect(duyur).toHaveBeenCalledTimes(1);
+    } finally {
+      Platform.OS = os;
+    }
+  });
+
+  it('#794 KK2: Android\'de ek duyuru yok (bildirim canlı bölge)', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const os = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      mockVeri = [gecmis1, gelecek];
+      mockSil.mockRejectedValue(new Error('x'));
+      const e = ciz();
+      fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+      fireEvent.press(e.getByText('Tümünü seç'));
+      fireEvent.press(e.getByTestId('secim-sil'));
+      fireEvent.press(e.getByTestId('secim-onay-sil'));
+      await waitFor(() => expect(e.getByText('Silinemedi. Tekrar dene.')).toBeTruthy());
+      expect(duyur).not.toHaveBeenCalled();
+    } finally {
+      Platform.OS = os;
+    }
+  });
+
+  it('#794 KK4: kırpılan dönüş içerik büyüdükçe en çok 2 kez daha denenir; hedefe varınca ya da elle kaydırınca durur', () => {
+    const kaydir = jest.spyOn(ScrollView.prototype, 'scrollTo');
+    mockVeri = [gecmis1, gecmis2, gelecek];
+    const e = ciz();
+    const ana = () => e.UNSAFE_getAllByType(ScrollView)[0];
+    fireEvent(ana(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
+    fireEvent(ana(), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: 900 } } });
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    fireEvent.press(e.getByTestId('secim-cik'));
+    kaydir.mockClear();
+    fireEvent(ana(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
+    // 1. deneme: içerik 1000 → en çok 300'e kaydırılabilir (kırpıldı).
+    fireEvent(ana(), 'contentSizeChange', 390, 1000);
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 300, animated: false });
+    // Aynı boy hak yemez.
+    fireEvent(ana(), 'contentSizeChange', 390, 1000);
+    expect(kaydir).toHaveBeenCalledTimes(1);
+    // 2. deneme: içerik 1400 → 700 (yine kırpıldı).
+    fireEvent(ana(), 'contentSizeChange', 390, 1400);
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 700, animated: false });
+    // 3. deneme: içerik 1500 → 800 (son hak).
+    fireEvent(ana(), 'contentSizeChange', 390, 1500);
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 800, animated: false });
+    // Hak bitti.
+    fireEvent(ana(), 'contentSizeChange', 390, 2000);
+    expect(kaydir).toHaveBeenCalledTimes(3);
+    // Ekran okuyucuyla kaydırma da (momentum sonu) denemeleri bitirir.
+    fireEvent(ana(), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: 900 } } });
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    fireEvent.press(e.getByTestId('secim-cik'));
+    kaydir.mockClear();
+    fireEvent(ana(), 'contentSizeChange', 390, 1000);
+    fireEvent(ana(), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: 100 } } });
+    fireEvent(ana(), 'contentSizeChange', 390, 1600);
+    expect(kaydir).toHaveBeenCalledTimes(1);
+
+    // Hedefe varınca durur.
+    fireEvent(ana(), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: 400 } } });
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    fireEvent.press(e.getByTestId('secim-cik'));
+    kaydir.mockClear();
+    fireEvent(ana(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
+    fireEvent(ana(), 'contentSizeChange', 390, 1200);
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 400, animated: false });
+    fireEvent(ana(), 'contentSizeChange', 390, 1600);
+    expect(kaydir).toHaveBeenCalledTimes(1);
+
+    // Kullanıcı kendisi kaydırınca kalan denemeler biter.
+    fireEvent(ana(), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0, y: 900 } } });
+    fireEvent(e.getByTestId('gezilerim-yaklasan-y1'), 'longPress');
+    fireEvent.press(e.getByTestId('secim-cik'));
+    kaydir.mockClear();
+    fireEvent(ana(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 700 } } });
+    fireEvent(ana(), 'contentSizeChange', 390, 1000);
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 300, animated: false });
+    fireEvent(ana(), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 120 } } });
+    fireEvent(ana(), 'contentSizeChange', 390, 1600);
+    expect(kaydir).toHaveBeenCalledTimes(1);
     kaydir.mockRestore();
   });
 

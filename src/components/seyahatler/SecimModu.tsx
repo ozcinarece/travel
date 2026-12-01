@@ -32,9 +32,12 @@ export const gezilerimV17 = {
   tutamac: '#D5DAE5',
 } as const;
 
-/** #763 KK2: mod ekranındaki kısa bildirimin alttan payı: alt çubuk (12 + 52 + güvenli alan, en az 12) ve 12 boşluk. */
+/**
+ * #763 KK2: mod ekranındaki kısa bildirimin alttan payı: alt çubuk (1 üst çizgi + 12 + 52 + güvenli alan, en az 12) ve 12 boşluk.
+ * #794 KK1: üst çizginin 1 px'i de sayılır; bildirim çubuğun tam 12 pt üstünde durur.
+ */
 export function secimBildirimAlti(altGuvenli: number): number {
-  return 12 + 52 + Math.max(12, altGuvenli) + 12;
+  return 1 + 12 + 52 + Math.max(12, altGuvenli) + 12;
 }
 
 /** Satırın alt yazısı: "Kasım · 5 gün · 3 kişi" (yalnızsan kişi yok). */
@@ -60,21 +63,27 @@ function Cop() {
   );
 }
 
-/** #763 KK4: iOS'ta sayı değişince "N seçildi" duyurulur (Android'de `accessibilityLiveRegion` var). İlk açılış duyurulmaz. */
-function useSayiDuyurusu(n: number) {
-  const onceki = useRef(n);
+/**
+ * #763 KK4: iOS'ta "N seçildi" duyurulur (Android'de `accessibilityLiveRegion` var). İlk açılış duyurulmaz.
+ * #794 KK3: yalnız toplu değişiklikte (Tümünü seç); tek satıra dokununca VoiceOver checkbox durumunu zaten okuyor. Hata
+ * sonrası duyuru sonuç metniyle birlikte `useTopluSecim`'de yapılır.
+ */
+function useSayiDuyurusu(n: number, topluSurum: number) {
+  const onceki = useRef(topluSurum);
   useEffect(() => {
-    if (onceki.current === n) return;
-    onceki.current = n;
+    if (onceki.current === topluSurum) return;
+    onceki.current = topluSurum;
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('gezilerimV17.secildi', { n }));
-  }, [n]);
+    // n bilerek bağımlılıkta yok: tek satır değişikliği duyurulmaz.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [topluSurum]);
 }
 
 /** KK2: üst satır — ✕ (moddan çık), "N seçildi", "Tümünü seç" / "Seçimi kaldır". #763 KK3: silme sürerken soluk ve kilitli. */
 function SecimUstu({ secim }: { secim: TopluSecim }) {
   const sag = t(secim.hepsiSecili ? 'gezilerimV17.secimiKaldir' : 'gezilerimV17.tumunuSec');
   const kilitli = secim.calisiyor;
-  useSayiDuyurusu(secim.secilen.length);
+  useSayiDuyurusu(secim.secilen.length, secim.topluSurum);
   return (
     <View style={s.ust}>
       <Pressable
