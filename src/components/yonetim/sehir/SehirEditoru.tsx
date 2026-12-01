@@ -105,7 +105,7 @@ export function SehirEditoru({ sehir, sehirler, liste, sekme, onSekme }: Props) 
           </Pressable>
         ) : null}
         {sekme === 'genel' ? <SehirGenel taslak={taslak} degistir={degistir} tekilHatasi={durum.hata === 'tekil'} /> : null}
-        {sekme === 'fotolar' ? <HedefinOnerilenKapagi hedef="sehir" id={sehir.id} onKapak={(k) => degistir(k, true)} /> : null}
+        {sekme === 'fotolar' ? <HedefinOnerilenKapagi hedef="sehir" id={sehir.id} kapakVar={!!taslak.kapak_url} onKapak={(k) => degistir(k, true)} /> : null}
         {sekme === 'fotolar' ? (
           <SehirFotolari
             sehirId={sehir.id}

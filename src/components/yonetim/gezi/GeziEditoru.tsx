@@ -134,7 +134,7 @@ export function GeziEditoru({
           />
         ) : null}
         {sekme === 'plan' ? <GeziPlanEditoru gunler={gezi.gezi_gunleri} merkez={merkez} islemler={islemler} onHata={islemHatasi} /> : null}
-        {sekme === 'fotolar' ? <HedefinOnerilenKapagi hedef="gezi" id={gezi.id} onKapak={(k) => degistir(k, true)} /> : null}
+        {sekme === 'fotolar' ? <HedefinOnerilenKapagi hedef="gezi" id={gezi.id} kapakVar={!!taslak.kapak_url} onKapak={(k) => degistir(k, true)} /> : null}
         {sekme === 'fotolar' ? (
           <IcerikFotolari
             fotolar={fotolar.data ?? []}

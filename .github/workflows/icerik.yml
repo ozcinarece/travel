@@ -82,8 +82,17 @@ jobs:
           mkdir -p "$ISLE/ham" "$ISLE/webp" && cp -r "$KAPAK_DIZIN/ham/." "$ISLE/ham/" 2>/dev/null || true
           chmod -R a+rX "$ISLE" && sudo chown nobody "$ISLE/webp"
           sudo -u nobody env -i PATH="$PATH" "$(command -v node)" "$ISLE/gorsel-isle.cjs" "$ISLE" "$ISLE/ham" "$ISLE/webp"
-          sudo pkill -9 -u nobody || true
-          mkdir -p "$KAPAK_DIZIN/webp" && cp "$ISLE"/webp/*.webp "$KAPAK_DIZIN/webp/" 2>/dev/null || true
+          # #891 KK5: tek pkill, o anda çatallanan bir süreci kaçırabilir; birkaç kez öldürülür, hâlâ süreç varsa adım düşer
+          # (sonraki secret'lı adım çalışmasın).
+          for i in 1 2 3 4 5; do
+            sudo pkill -9 -u nobody || true
+            sleep 0.2
+            pgrep -u nobody > /dev/null || break
+          done
+          if pgrep -u nobody > /dev/null; then echo "::error::nobody kullanıcısının süreçleri durdurulamadı"; exit 1; fi
+          # #891 KK5: yalnız düz dosyalar kopyalanır (nobody'nin bıraktığı sembolik bağ ya da dizin hat dizinine girmez).
+          mkdir -p "$KAPAK_DIZIN/webp"
+          find "$ISLE/webp" -maxdepth 1 -type f -name '*.webp' -exec cp -- {} "$KAPAK_DIZIN/webp/" \;
       - name: Hat
         if: inputs.islem != 'temizle'
         env:
