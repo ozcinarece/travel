@@ -5289,6 +5289,32 @@ begin
   assert not public.paylasim_harita_izni_kimlik(current_setting('test.l2')::uuid), '#533 8c: birlikte gezilmeyenin haritası kimlikle açılmaz';
   assert not public.paylasim_harita_izni_kimlik(current_setting('test.l4')::uuid), '#533 8c: eski linkin haritası kimlikle açılmaz';
 end $$;
+-- #710 KK1/KK3: akış satırı kaynak seyahatin saat dilimini taşır; yalnız görünen satırda dolu, başka kolon açılmaz.
+-- Antalya (B'nin gördüğü) ve İzmir (C'nin, B görmez) farklı dilime alınır; test sonunda geri döner.
+reset role;
+update public.trips set tz = 'Asia/Tokyo' where id = '40700000-0000-4000-8000-000000000003';
+update public.trips set tz = 'America/New_York' where id = '40700000-0000-4000-8000-000000000002';
+set role authenticated;
+select pg_temp.as_user(:FB);
+do $$
+declare r record;
+begin
+  assert (select count(*) from public.arkadas_paylasimlari()) = 1, '#710 KK3: görünen satır kümesi değişmedi';
+  select * into r from public.arkadas_paylasimlari();
+  assert r.id = current_setting('test.l3')::uuid and r.tz = 'Asia/Tokyo', '#710 KK1: satırda kaynak seyahatin dilimi: ' || row_to_json(r)::text;
+  assert position('America/New_York' in (select coalesce(json_agg(x)::text, '') from public.arkadas_paylasimlari() x)) = 0,
+    '#710 KK3: görünmeyen seyahatin dilimi akışa girmez';
+  assert pg_get_function_result('public.arkadas_paylasimlari()'::regprocedure) = 'TABLE(id uuid, paylasan uuid, paylasan_ad text, '
+    'foto text, sehir text, ad text, olusturuldu timestamp with time zone, gun_sayisi integer, durak_sayisi integer, '
+    'kisi_sayisi integer, kisi_kip text, begendim boolean, tz text)', '#710 KK3: yalnız tz eklendi: '
+    || pg_get_function_result('public.arkadas_paylasimlari()'::regprocedure);
+  assert (select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'public.arkadas_paylasimlari()'::regprocedure),
+    '#710 KK1: security definer ve search_path korunur';
+  assert has_function_privilege('authenticated', 'public.arkadas_paylasimlari()', 'execute')
+    and not has_function_privilege('anon', 'public.arkadas_paylasimlari()', 'execute'), '#710 KK1: yetkiler korunur';
+end $$;
+reset role;
+update public.trips set tz = 'Europe/Istanbul' where id in ('40700000-0000-4000-8000-000000000002', '40700000-0000-4000-8000-000000000003');
 -- #519 KK5: kimlikle açılış (`paylasim_ozeti_kimlik`, aynı gövde): girişli B'ye yalnız adsız durakta place_id döner.
 -- Duraklar yalnız bu test için eklenir ve sonra silinir (sonraki testlerin gün/durak sayıları değişmesin).
 reset role;
