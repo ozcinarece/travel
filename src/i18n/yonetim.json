@@ -800,6 +800,7 @@
     "baslik": "Önerilen kapak",
     "sayac": "{n} / {toplam}",
     "onizleme": "Önerilen kapak: {atif}",
+    "onizlemeYuklenemedi": "Önizleme yüklenemedi",
     "onayla": "Onayla",
     "baskasi": "Başkasını göster",
     "baskasiKisa": "Başkası",

@@ -77,5 +77,5 @@ export function kapakBekleyenler(geziler: (Satir & { baslik: string })[], sehirl
 
 /** Düzenleme sayfasının adresi (BO). */
 export function duzenlemeYolu(b: Pick<KapakBekleyen, 'hedef' | 'id'>): string {
-  return b.hedef === 'gezi' ? `/yonetim/geziler?id=${b.id}` : `/yonetim/sehirler?id=${b.id}&sekme=fotolar`;
+  return `/yonetim/${b.hedef === 'gezi' ? 'geziler' : 'sehirler'}?id=${b.id}&sekme=fotolar`;
 }

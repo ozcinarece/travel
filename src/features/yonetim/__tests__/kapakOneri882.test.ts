@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { geziSekmesi } from '../gezi';
 import { duzenlemeYolu, kapakBekleyenler, onayKapakUrl, onayYolu, oneriAtfi, oneriSirasi, sonrakiOneri, type KapakOnerisi } from '../kapakOneri';
 
 const oneri = (ek: Partial<KapakOnerisi> = {}): KapakOnerisi => ({
@@ -43,6 +44,10 @@ describe('#882 KK3–KK4 kapak önerileri (saf)', () => {
     );
     expect(l.map((b) => b.id)).toEqual(['s2', 'g4', 'g1', 's1', 'g2']);
     expect(duzenlemeYolu(l[0])).toBe('/yonetim/sehirler?id=s2&sekme=fotolar');
-    expect(duzenlemeYolu(l[1])).toBe('/yonetim/geziler?id=g4');
+    expect(duzenlemeYolu(l[1])).toBe('/yonetim/geziler?id=g4&sekme=fotolar');
+    // Gezi editörü adresteki sekmeyi açar (şehir editörüyle aynı kalıp); sekme yoksa ya da tanınmıyorsa Yazı.
+    expect(geziSekmesi(new URLSearchParams(duzenlemeYolu(l[1]).split('?')[1]).get('sekme') ?? undefined)).toBe('fotolar');
+    expect(geziSekmesi(undefined)).toBe('yazi');
+    expect(geziSekmesi('x')).toBe('yazi');
   });
 });

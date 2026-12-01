@@ -628,12 +628,12 @@ async function kapaklariYukle(plan, kapaklar) {
   await ozet(['### Kapak', ...satir.map((s) => `- ${s}`), ...sorun.map((s) => `- UYARI: ${s}`)]);
 }
 
-/** #882 KK2: plandaki kapak önerileri; Commons önerisinin lisansı ve dosyası Commons API'den denetlenir (Pexels'te API yok). */
+/** #882 KK2: plandaki kapak önerileri; Commons önerisinin lisansı, yazarı ve dosyası Commons API'den denetlenir (Pexels'te API yok). */
 async function oneriHazirla(plan) {
   const { istekler, hatalar } = await onerileriHazirla(plan, { commonsBilgisiFn: commonsBilgisi });
   if (hatalar.length) {
     duyuru('error', `Kapak önerisi sorunu (${hatalar.length})`, hatalar);
-    throw new HatHatasi('kapak önerisinin lisansı Commons ile uyuşmuyor ya da dosya yok; yüklenmedi');
+    throw new HatHatasi('kapak önerisinin lisansı ya da yazarı Commons ile uyuşmuyor ya da dosya yok; yüklenmedi');
   }
   return istekler;
 }

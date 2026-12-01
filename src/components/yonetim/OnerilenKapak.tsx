@@ -35,8 +35,13 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, not, bask
   const [indeks, setIndeks] = useState(0);
   const [mesgul, setMesgul] = useState<'onay' | 'ikincil' | null>(null);
   const [hata, setHata] = useState(false);
+  // Önizlemenin yüklenme durumu adrese bağlı: adres değişince (başka öneri, toplu sayfada sıradaki hedef, yenilenen imza)
+  // durum kendiliğinden "yükleniyor"a döner. Onayla yalnız görülen fotoğrafta açık.
+  const [yukleme, setYukleme] = useState<{ uri: string; durum: 'tamam' | 'hata' } | null>(null);
   if (!oneriler.length) return null;
   const o = oneriler[Math.min(indeks, oneriler.length - 1)];
+  const uri = adresler[o.yol];
+  const onizleme: 'yukleniyor' | 'tamam' | 'hata' = !uri ? 'hata' : yukleme?.uri === uri ? yukleme.durum : 'yukleniyor';
   const atif = oneriAtfi(o);
   const calistir = async (tur: 'onay' | 'ikincil', is: () => Promise<void> | void) => {
     setMesgul(tur);
@@ -59,20 +64,30 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, not, bask
         ) : null}
       </View>
       <View style={s.onizleme}>
-        <Foto
-          key={o.id}
-          source={adresler[o.yol] ? { uri: adresler[o.yol] } : undefined}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          accessibilityLabel={ty('kapakOneri.onizleme', { atif: o.atif })}
-        />
+        {uri ? (
+          <Foto
+            key={uri}
+            source={{ uri }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            accessibilityLabel={ty('kapakOneri.onizleme', { atif: o.atif })}
+            onLoad={() => setYukleme({ uri, durum: 'tamam' })}
+            onError={() => setYukleme({ uri, durum: 'hata' })}
+          />
+        ) : null}
+        {onizleme === 'hata' ? (
+          <View style={s.onizlemeHata}>
+            <Text style={s.hata}>{ty('kapakOneri.onizlemeYuklenemedi')}</Text>
+          </View>
+        ) : null}
       </View>
       <KapakAtifSatiri atif={atif} />
       {not ? <Text style={s.not}>{not}</Text> : null}
       {hata ? <Text style={s.hata}>{ty('kapakOneri.islemHata')}</Text> : null}
       <View style={s.dugmeler}>
         {/* Bir işlem sürerken diğer düğmeler de basılmaz (çift onay ya da onay sırasında başka öneriye geçme olmasın). */}
-        <Hap tur="vurgu" baslik={ty('kapakOneri.onayla')} yukleniyor={mesgul === 'onay'} devreDisi={!!mesgul} onPress={() => void calistir('onay', () => onOnayla(o))} />
+        {/* Önizleme yüklenmeden (ya da yüklenemediyse) Onayla kapalı: görülmeyen fotoğraf kapak olmasın. */}
+        <Hap tur="vurgu" baslik={ty('kapakOneri.onayla')} yukleniyor={mesgul === 'onay'} devreDisi={!!mesgul || onizleme !== 'tamam'} onPress={() => void calistir('onay', () => onOnayla(o))} />
         {oneriler.length > 1 ? <Hap baslik={baskasiBaslik} devreDisi={!!mesgul} onPress={() => setIndeks((i) => sonrakiOneri(i, oneriler.length))} /> : null}
         <Hap baslik={ikincil.baslik} yukleniyor={mesgul === 'ikincil'} devreDisi={!!mesgul} onPress={() => void calistir('ikincil', ikincil.onPress)} />
       </View>
@@ -118,6 +133,7 @@ const s = StyleSheet.create({
   ust: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   etiket: { fontFamily: yazi.ekstra, fontSize: 11, color: yRenk.ikincil },
   onizleme: { width: '100%', maxWidth: 560, aspectRatio: 3 / 2, borderRadius: 12, overflow: 'hidden', backgroundColor: yRenk.yuzey },
+  onizlemeHata: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 12 },
   not: { fontFamily: yazi.normal, fontSize: 11.5, lineHeight: 16.7, color: yRenk.ikincil },
   hata: { fontFamily: yazi.yari, fontSize: 11.5, color: yRenk.hata },
   dugmeler: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

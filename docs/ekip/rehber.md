@@ -27,7 +27,7 @@ masaya yazmazsın, fotoğraf dosyasını repoya koymazsın.
 - **Ne olsun:** yerin kendisi, tanınır açı, gündüz, yatay ya da kareye yakın; en az 1600 px uzun kenar. İçinde yazı,
   logo, filigran, tanınır yüz yakın planı olan fotoğraf seçme. Pexels'te yerin gerçekten o yer olduğundan emin ol (başka
   şehirden "benzer" fotoğraf olmaz).
-- **Atıf:** `yazar` fotoğrafın sayfasındaki ad (Commons'ta "Author", Pexels'te fotoğrafçının adı); `atif` = "Foto: {yazar} ·
+- **Atıf:** `yazar` fotoğrafın sayfasındaki ad (Commons'ta "Author" birebir: yükleme Commons API'deki yazarla karşılaştırır, uyuşmazsa durur; Pexels'te fotoğrafçının adı); `atif` = "Foto: {yazar} ·
   {lisans}". `sayfa_url` uygulamada "Kaynak sayfasını aç"ın açtığı sayfadır (lisans orada görünür).
 - **Sıra:** en iyisi 1. Üç öneriden fazlası yazılmaz; iyi aday yoksa öneri yazma (kapaksız kalsın, Kapak bekleyenler'de görünür).
 

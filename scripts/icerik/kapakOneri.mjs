@@ -155,9 +155,15 @@ export function commonsBasligi(sayfaUrl) {
   }
 }
 
+/** Yazar karşılaştırması: Unicode NFC, baş/son boşluk ve iç boşluk dizileri tek boşluk. Büyük/küçük harf korunur. */
+export function yazarNormal(ad) {
+  return String(ad ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+}
+
 /**
- * Commons önerisinin beyanı Commons'ın kendi bilgisiyle tutmalı (lisans aynı ve kabul edilir; dosya var). Döner hata
- * listesi; uyan önerilere indirme adresi (`indir`: Commons'ın 1600 px küçük boyu, upload.wikimedia.org) eklenir.
+ * Commons önerisinin beyanı Commons'ın kendi bilgisiyle tutmalı (dosya var; lisans aynı ve kabul edilir; yazar aynı —
+ * planın `yazar`ı onayda `kapak_atif`'e yazılır, yanlış ad CC BY ihlali olur). Döner hata listesi; uyan önerilere
+ * indirme adresi (`indir`: Commons'ın 1600 px küçük boyu, upload.wikimedia.org) eklenir.
  * `bilgi`: `commonsBilgisi` (kapak.mjs) sonucu.
  */
 export function commonsUyumu(istekler, bilgi) {
@@ -169,6 +175,8 @@ export function commonsUyumu(istekler, bilgi) {
     if (!b?.var) hatalar.push(`${kod}: Commons'ta bulunamadı`);
     else if (!b.kabul) hatalar.push(`${kod}: Commons lisansı uygun değil (${b.lisans})`);
     else if (b.lisans !== i.lisans) hatalar.push(`${kod}: planda ${i.lisans}, Commons'ta ${b.lisans}; planı düzelt`);
+    else if (!yazarNormal(b.yazar)) hatalar.push(`${kod}: Commons'ta yazar yok (Artist, Credit ve Attribution boş); atıfsız yüklenmez`);
+    else if (yazarNormal(b.yazar) !== yazarNormal(i.yazar)) hatalar.push(`${kod}: planda yazar "${i.yazar}", Commons'ta "${yazarNormal(b.yazar)}"; planda yazar ve atıfı Commons'taki adla düzelt`);
     else if (!b.kucukUrl || !/^https:\/\/upload\.wikimedia\.org\//.test(b.kucukUrl)) hatalar.push(`${kod}: indirme adresi alınamadı`);
     else i.indir = b.kucukUrl;
   }

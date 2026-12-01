@@ -126,14 +126,41 @@ describe('oneriIstekleri ve veri (KK2)', () => {
     const l = oneriIstekleri({ gezi: { slug: 'g1', kapak_onerileri: [commons(), commons({ kaynak_url: 'https://upload.wikimedia.org/b.jpg', sayfa_url: 'https://commons.wikimedia.org/wiki/File:B.jpg' })] } });
     expect(commonsBasligi(l[0].sayfa_url)).toBe('File:Koza Han.jpg');
     const bilgi = new Map([
-      ['File:Koza Han.jpg', { var: true, kabul: true, lisans: 'CC BY-SA 4.0', kucukUrl: 'https://upload.wikimedia.org/thumb/1600px-K.jpg' }],
-      ['File:B.jpg', { var: true, kabul: true, lisans: 'CC BY 2.0', kucukUrl: 'https://upload.wikimedia.org/thumb/b.jpg' }],
+      ['File:Koza Han.jpg', { var: true, kabul: true, lisans: 'CC BY-SA 4.0', yazar: 'Ayşe Y.', kucukUrl: 'https://upload.wikimedia.org/thumb/1600px-K.jpg' }],
+      ['File:B.jpg', { var: true, kabul: true, lisans: 'CC BY 2.0', yazar: 'Ayşe Y.', kucukUrl: 'https://upload.wikimedia.org/thumb/b.jpg' }],
     ]);
     expect(commonsUyumu(l, bilgi)).toEqual(['gezi g1 öneri 2: planda CC BY-SA 4.0, Commons\'ta CC BY 2.0; planı düzelt']);
     expect(l[0].indir).toBe('https://upload.wikimedia.org/thumb/1600px-K.jpg');
     expect(commonsUyumu(l.slice(0, 1), new Map([['File:Koza Han.jpg', { var: true, kabul: false, lisans: 'CC BY-NC 4.0' }]]))).toEqual([
       'gezi g1 öneri 1: Commons lisansı uygun değil (CC BY-NC 4.0)',
     ]);
+  });
+
+  it('Commons önerisinde yazar Commons\'taki adla aynı olmalı (atıf `kapak_atif`\'e gider)', () => {
+    const bilgi = (yazar) => new Map([['File:Koza Han.jpg', { var: true, kabul: true, lisans: 'CC BY-SA 4.0', yazar, kucukUrl: 'https://upload.wikimedia.org/thumb/K.jpg' }]]);
+    const istek = (ek) => oneriIstekleri({ gezi: { slug: 'g1', kapak_onerileri: [commons(ek)] } });
+    // Boşluk farkı uyuşmazlık sayılmaz.
+    const l = istek();
+    expect(commonsUyumu(l, bilgi('  Ayşe   Y. '))).toEqual([]);
+    expect(l[0].indir).toBe('https://upload.wikimedia.org/thumb/K.jpg');
+    // Başka ad: HATA, indirme adresi yok (yüklenmez).
+    const y = istek({ yazar: 'Mehmet K.', atif: 'Foto: Mehmet K. · CC BY-SA 4.0' });
+    expect(commonsUyumu(y, bilgi('Ayşe Y.'))).toEqual([
+      'gezi g1 öneri 1: planda yazar "Mehmet K.", Commons\'ta "Ayşe Y."; planda yazar ve atıfı Commons\'taki adla düzelt',
+    ]);
+    expect(y[0].indir).toBeUndefined();
+    // Commons'ta yazar yoksa atıfsız yüklenmez.
+    expect(commonsUyumu(istek(), bilgi(''))).toEqual([
+      "gezi g1 öneri 1: Commons'ta yazar yok (Artist, Credit ve Attribution boş); atıfsız yüklenmez",
+    ]);
+  });
+
+  it('onerileriHazirla yazar uyuşmazlığını HATA olarak döndürür; Pexels etkilenmez', async () => {
+    const plan = { gezi: { slug: 'g1', kapak_onerileri: [commons({ yazar: 'Başka', atif: 'Foto: Başka · CC BY-SA 4.0' }), pexels()] } };
+    const commonsBilgisiFn = jest.fn(async () => new Map([['File:Koza Han.jpg', { var: true, kabul: true, lisans: 'CC BY-SA 4.0', yazar: 'Ayşe Y.', kucukUrl: 'https://upload.wikimedia.org/t.jpg' }]]));
+    const { hatalar, istekler } = await onerileriHazirla(plan, { commonsBilgisiFn });
+    expect(hatalar).toEqual(['gezi g1 öneri 1: planda yazar "Başka", Commons\'ta "Ayşe Y."; planda yazar ve atıfı Commons\'taki adla düzelt']);
+    expect(istekler[1].indir).toContain('images.pexels.com');
   });
 
   it('Pexels indirme adresi CDN boyutlandırmasıyla', () => {
