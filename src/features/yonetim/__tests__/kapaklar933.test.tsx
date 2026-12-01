@@ -70,7 +70,7 @@ describe('#933 Kapak bekleyenler küçükleri', () => {
     mockSorgu = { isPending: false, isError: false, data: { liste, adresler: {} } };
   });
 
-  it('KK1: toplu sayfa ve editör aynı "Mevcut kapağın yerini alır." metnini kullanır', () => {
+  it('KK1: toplu sayfada "Mevcut kapağın yerini alır." (editörle aynı anahtar)', () => {
     expect(ty.kapakOneri.mevcutKapak).toBe('Mevcut kapağın yerini alır.');
     ciz();
     expect(screen.getByText('Mevcut kapağın yerini alır.')).toBeTruthy();
@@ -116,5 +116,12 @@ describe('#933 Kapak bekleyenler küçükleri', () => {
     const hicbiri = screen.getByText('Hiçbiri');
     const stil = Object.assign({}, ...[hicbiri.props.style].flat(3).filter(Boolean));
     expect(stil.color).toBe(yRenk.hata);
+    // Metin düğmesi: zeminsiz, çerçevesiz; ana gruptan 12 px aralık.
+    const dugme = screen.getByRole('button', { name: 'Hiçbiri' });
+    const dStil = Object.assign({}, ...[typeof dugme.props.style === 'function' ? dugme.props.style({ pressed: false }) : dugme.props.style].flat(3).filter(Boolean));
+    expect(dStil.backgroundColor).toBe('transparent');
+    expect(dStil.borderColor).toBe('transparent');
+    const kap = screen.getByTestId('onerilen-kapak-dugmeler');
+    expect(Object.assign({}, ...[kap.props.style].flat(3).filter(Boolean)).gap).toBe(12);
   });
 });

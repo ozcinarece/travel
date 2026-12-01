@@ -19,7 +19,7 @@ type Props = {
   onOnayla: (o: KapakOnerisi) => Promise<void>;
   /** "Hiçbiri" (hedefin bekleyen bütün önerileri reddedilir; #891 KK2: toplu sayfada da). */
   ikincil: { baslik: string; onPress: () => Promise<void> | void };
-  /** #891 KK2: toplu sayfada Hiçbiri'nin yanında "Geç" (karar yok, sıradaki hedef). */
+  /** #891 KK2: toplu sayfada "Geç" (karar yok, sıradaki hedef); #933 KK3: Başkası'ndan sonra, Hiçbiri'den ayrı. */
   gec?: { baslik: string; onPress: () => void };
   /** #891 KK1: hedefin şimdiki kapağı; varsa önerinin yanında küçük "Şimdiki" görseli (toplu sayfa). */
   simdikiKapak?: string | null;
@@ -133,16 +133,16 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, gec, simd
       <KapakAtifSatiri atif={atif} />
       {not ? <Text style={s.not}>{not}</Text> : null}
       {hata ? <Text style={s.hata}>{ty('kapakOneri.islemHata')}</Text> : null}
-      <View style={s.dugmeler}>
-        {/* Bir işlem sürerken diğer düğmeler de basılmaz (çift onay ya da onay sırasında başka öneriye geçme olmasın). */}
-        {/* Önizleme yüklenmeden (ya da yüklenemediyse) Onayla kapalı: görülmeyen fotoğraf kapak olmasın. */}
-        <Hap tur="vurgu" baslik={ty('kapakOneri.onayla')} yukleniyor={mesgul === 'onay'} devreDisi={!!mesgul || onizleme !== 'tamam'} onPress={() => void calistir('onay', () => onOnayla(o))} />
-        {oneriler.length > 1 ? <Hap baslik={baskasiBaslik} devreDisi={!!mesgul} onPress={() => setIndeks((i) => sonrakiOneri(i, oneriler.length))} /> : null}
-        {gec ? <Hap baslik={gec.baslik} devreDisi={!!mesgul} onPress={gec.onPress} /> : null}
-        {/* #933 KK3: Hiçbiri (geri dönüşsüz ret) en sonda, 12 px aralıklı kırmızı metin düğmesi; Geç ile karışmasın. */}
-        <View style={s.hicbiri}>
-          <Hap tur="tehlikeMetin" baslik={ikincil.baslik} yukleniyor={mesgul === 'ikincil'} devreDisi={!!mesgul} onPress={() => void calistir('ikincil', ikincil.onPress)} />
+      <View style={s.dugmeler} testID="onerilen-kapak-dugmeler">
+        <View style={s.anaDugmeler}>
+          {/* Bir işlem sürerken diğer düğmeler de basılmaz (çift onay ya da onay sırasında başka öneriye geçme olmasın). */}
+          {/* Önizleme yüklenmeden (ya da yüklenemediyse) Onayla kapalı: görülmeyen fotoğraf kapak olmasın. */}
+          <Hap tur="vurgu" baslik={ty('kapakOneri.onayla')} yukleniyor={mesgul === 'onay'} devreDisi={!!mesgul || onizleme !== 'tamam'} onPress={() => void calistir('onay', () => onOnayla(o))} />
+          {oneriler.length > 1 ? <Hap baslik={baskasiBaslik} devreDisi={!!mesgul} onPress={() => setIndeks((i) => sonrakiOneri(i, oneriler.length))} /> : null}
+          {gec ? <Hap baslik={gec.baslik} devreDisi={!!mesgul} onPress={gec.onPress} /> : null}
         </View>
+        {/* #933 KK3: Hiçbiri (geri dönüşsüz ret) en sonda, 12 px aralıklı kırmızı metin düğmesi; Geç ile karışmasın. */}
+        <Hap tur="tehlikeMetin" baslik={ikincil.baslik} yukleniyor={mesgul === 'ikincil'} devreDisi={!!mesgul} onPress={() => void calistir('ikincil', ikincil.onPress)} />
       </View>
     </View>
   );
@@ -208,9 +208,9 @@ const s = StyleSheet.create({
   onizlemeHata: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 12 },
   not: { fontFamily: yazi.normal, fontSize: 11.5, lineHeight: 16.7, color: yRenk.ikincil },
   hata: { fontFamily: yazi.yari, fontSize: 11.5, color: yRenk.hata },
-  dugmeler: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  // gap 8 + 4 = Geç ile Hiçbiri arası 12 px.
-  hicbiri: { marginLeft: 4 },
+  // #933 KK3: Onayla · Başkası · Geç kendi arasında 8 px; Hiçbiri gruptan 12 px ayrı (alt satıra inerse sola hizalı).
+  dugmeler: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  anaDugmeler: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   // Yalnız ekran okuyucu için: 1 px, taşan kısım kırpılır, saydam.
   gorunmez: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', color: 'transparent' },
 });
