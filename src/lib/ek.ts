@@ -44,10 +44,29 @@ export function dahiBaglaci(onceki: string): 'de' | 'da' {
 }
 const UNLU = 'aeıioöuü';
 
+// #864: ı/i/u/ü'nün önündeki ünlüye göre iyelik ekinin beklenen ünlüsü (a/ı → ı, e/i → i, o/u → u, ö/ü → ü).
+const IYELIK_UNLUSU: Record<string, string> = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' };
+
+/**
+ * #864: çok kelimeli adın son kelimesi Türkçe iyelik ekiyle mi bitiyor ("Ağrı Dağı", "Eskişehir Gezisi", "Roma Tatili")?
+ * Son ünlü ı/i/u/ü olmalı ve kelimedeki bir önceki ünlüyle uyumlu olmalı (ince "l"li alıntılar ve "saati" hariç). Uyumsuz ya da
+ * tek ünlülü son kelime ("Abu Dabi", "Machu Picchu") yabancı ad sayılır. Okunuşu yazılıştan farklı adlar kapsam dışı.
+ */
+function iyelikliTamlamaMi(ad: string): boolean {
+  if (!/\s/.test(ad)) return false;
+  const sonKelime = ad.split(/\s+/).pop()!.toLocaleLowerCase('tr');
+  const unluler = [...sonKelime].filter((h) => UNLU.includes(h));
+  const son = sonKelime.slice(-1);
+  if (!'ıiuü'.includes(son) || unluler.length < 2) return false;
+  // İnce "l" ile biten alıntılar ("Festivali", "Finali", "Terminali") ve "saat" ("Galata Saati") ünlü uyumuna uymaz.
+  if (son === 'i' && (sonKelime.endsWith('li') || sonKelime.endsWith('saati'))) return true;
+  return IYELIK_UNLUSU[unluler[unluler.length - 2]] === son;
+}
+
 /**
  * #144: özel adın yönelme eki — "Bursa'ya", "Eskişehir'e", "Eskişehir Gezisi'ne". Son ünlünün kalınlığına göre -a/-e; ünlüyle
- * biten adda kaynaştırma -y-, çok kelimeli adın son kelimesi ı/i/u/ü ile bitiyorsa (iyelikli tamlama: "Gezisi", "Tatili") -n-.
- * Harfle bitmeyen adda (rakam vb.) karar verilemez → null.
+ * biten adda kaynaştırma -y-, çok kelimeli adın son kelimesi Türkçe iyelik ekiyle bitiyorsa ("Gezisi", "Tatili", "Dağı") -n-;
+ * yabancı adda -y- ("Abu Dabi'ye", #864). Harfle bitmeyen adda (rakam vb.) karar verilemez → null.
  */
 export function yonelmeEkli(ad: string): string | null {
   const temiz = ad.trim();
@@ -57,8 +76,7 @@ export function yonelmeEkli(ad: string): string | null {
   const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h));
   const ek = sonUnlu && KALIN.includes(sonUnlu) ? 'a' : 'e';
   if (!UNLU.includes(son)) return `${temiz}'${ek}`;
-  const tamlama = /\s/.test(temiz) && 'ıiuü'.includes(son);
-  return `${temiz}'${tamlama ? 'n' : 'y'}${ek}`;
+  return `${temiz}'${iyelikliTamlamaMi(temiz) ? 'n' : 'y'}${ek}`;
 }
 
 const SERT = 'fstkçşhp';
