@@ -9,7 +9,7 @@
 import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
 import { konumu, konumVar } from '@/lib/konum';
-import { kestirimTaksiSn, kestirimYuruyusSn, TAKSI_ESIGI_SN } from '@/schedule/tempo';
+import { DOLU_GUN_DK, kestirimTaksiSn, kestirimYuruyusSn, TAKSI_ESIGI_SN } from '@/schedule/tempo';
 
 /**
  * #318: `lat`/`lng` null = Google koordinatı boşalmış mekan; yol hesabına girmez, sıranın sonuna eklenir.
@@ -255,7 +255,10 @@ function dagit(
   // #665: kota yalnız en az bir güne girebilecek mekanları sayar (her gün kapalı ya da hiçbir güne sığmayan atanmamış
   // kalır, başka günden yer kapmaz).
   const yerlesebilir = new Set(sira.filter(girebilir).map((m) => m.id));
-  const kota = gunKotalari(sayi, yerlesebilir.size);
+  // #903 KK3: "Hangi güne?" önerisiyle aynı kural (`dengeliGun`) — planlı süresi ~7 saati (`DOLU_GUN_DK`) geçen gün yeni kota
+  // almaz; yeni yerler boş ve az dolu günlere gider. Her gün doluysa kota eskisi gibi (kota aşımı yolu en az duraklı güne koyar).
+  const doluGun = sirali.map((_, k) => dolu[k].dk > DOLU_GUN_DK);
+  const kota = doluGun.every(Boolean) ? gunKotalari(sayi, yerlesebilir.size) : gunKotalari(sayi.map((n, k) => (doluGun[k] ? Number.MAX_SAFE_INTEGER : n)), yerlesebilir.size).map((n, k) => (doluGun[k] ? sayi[k] : n));
   // #665: bölge (yakınlık kümesi) numarası ve büyüklüğü — gün sınırı mümkünse bölge sınırına kayar.
   const bolgeNo = new Map<string, number>();
   const bolgeBoyu: number[] = [];

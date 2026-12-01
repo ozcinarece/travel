@@ -51,9 +51,9 @@ describe('Plan gün v7p küçükleri 2 (#562)', () => {
     const o = { gun: { id: 'g', index: 2, date: '2026-11-27' }, durakSayisi: 3, enYakinM: 400, sonGun: false } as unknown as GunSecenegi;
     const alt = gunAlti(o, false, { gezilen: 2, aksamBos: true });
     expect(alt).toContain(' · ');
-    const etiket = gunSatiriEtiketi('Cum 27', alt, { gecti: false, enYakin: true });
+    const etiket = gunSatiriEtiketi('Cum 27', alt, { gecti: false, onerilen: true });
     expect(etiket).not.toContain('·');
-    expect(etiket).toBe(`Cum 27, ${t('listem.guneEkle.gezildi', { n: 2 })}, ${t('listem.guneEkle.aksamBos')}, ${t('listem.guneEkle.enYakinRozet')}`);
+    expect(etiket).toBe(`Cum 27, ${t('listem.guneEkle.gezildi', { n: 2 })}, ${t('listem.guneEkle.aksamBos')}, ${t('listem.guneEkle.onerilenRozet')}`);
   });
 
   it('KK3: "Haritaya dön" dokunma alanı en az 44 pt', () => {

@@ -1,0 +1,32 @@
+// #903 KK3: "Planı kur" ve listeden çoklu yerleştirme (Günlere dağıt) aynı dengeli kuralı kullanır — ~7 saati geçen gün
+// yeni yer almaz; boş gün varken yeni yerler oraya gider.
+import { describe, expect, it } from '@jest/globals';
+
+import { DOLU_GUN_DK } from '@/schedule/tempo';
+
+import { planKur, type PlanMekani } from '../planKur';
+
+const m = (id: string, lat: number, dakika = 60): PlanMekani => ({ id, lat, lng: 31.6, dakika });
+
+describe('#903 KK3 planKur dengeli kural', () => {
+  // 1. gün: 7 durak × 60 dk (+ yol) > 7 saat; 2. gün boş.
+  const mevcut = new Map([['g1', Array.from({ length: 7 }, (_, i) => m(`v${i}`, 40.73 + i * 0.001))]]);
+  const gunler = [
+    { id: 'g1', index: 1, kapasiteDk: 12 * 60 },
+    { id: 'g2', index: 2, kapasiteDk: 12 * 60 },
+  ];
+  it('2 günlük gezi, 1. gün dolu, 2. gün boş → yeni yerler 2. güne', () => {
+    const yeni = [m('a', 40.731), m('b', 40.732), m('c', 40.74)];
+    const p = planKur(yeni, gunler, { mevcut });
+    expect(p.gunler.find((g) => g.gunId === 'g1')!.mekanlar).toEqual([]);
+    expect(p.gunler.find((g) => g.gunId === 'g2')!.mekanlar.map((x) => x.id).sort()).toEqual(['a', 'b', 'c']);
+    expect(p.atanmamis).toEqual([]);
+    expect(7 * 60).toBeGreaterThanOrEqual(DOLU_GUN_DK);
+  });
+  it('1. gün ~7 saatin altındaysa kota eskisi gibi bölünür', () => {
+    const az = new Map([['g1', [m('v0', 40.73)]]]);
+    const p = planKur([m('a', 40.731), m('b', 40.732), m('c', 40.733)], gunler, { mevcut: az });
+    const sayi = p.gunler.map((g) => g.mekanlar.length + (g.gunId === 'g1' ? 1 : 0));
+    expect(sayi).toEqual([2, 2]);
+  });
+});

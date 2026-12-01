@@ -519,6 +519,18 @@
     "listeyeEkle": "Seyahat listesine ekle",
     "geriSeyahat": "Geri: {seyahat}"
   },
+  "guneYerlestir": {
+    "listeneEklendi": "{ad} listene eklendi",
+    "geriAl": "Geri al",
+    "soru": "Hangi güne koyalım?",
+    "gun": "{n}. gün",
+    "durak": "{n} durak",
+    "bos": "boş",
+    "onerilen": "önerilen",
+    "kalsin": "Şimdilik listede kalsın",
+    "eklendi": "{n}. güne eklendi",
+    "geriAlinamadi": "Geri alınamadı. Tekrar dene."
+  },
   "kesfet": {
     "guneEkliyorsun": "{n}. güne ekliyorsun",
     "gunSeciminiKaldir": "Gün seçimini kaldır",
@@ -1480,7 +1492,7 @@
       "gezildi": "{n} durak gezildi",
       "aksamBos": "akşam boş",
       "enYakin": "en yakını {mesafe}",
-      "enYakinRozet": "EN YAKIN",
+      "onerilenRozet": "ÖNERİLEN",
       "bos": "Boş gün",
       "bosDonus": "Boş gün · dönüş",
       "gecti": "Geçti",

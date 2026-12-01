@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { dakikaSaat, enYakinGun, kestirimYuruyusSn, tempoEtiketi, tempoHesapla } from '../tempo';
+import { dakikaSaat, kestirimYuruyusSn, tempoEtiketi, tempoHesapla } from '../tempo';
 
 const otel = { lat: 41.9, lng: 12.5 };
 // ~1,1 km kuzeyde ve ~1,1 km doğuda iki durak.
@@ -65,11 +65,6 @@ describe('tempo', () => {
   it('dakikaSaat gün sınırını sarar', () => {
     expect(dakikaSaat(9 * 60 + 5)).toBe('09:05');
     expect(dakikaSaat(25 * 60)).toBe('01:00');
-  });
-
-  it('enYakinGun boş günleri saymaz', () => {
-    expect(enYakinGun(a, [{ id: 'g1', duraklar: [] }, { id: 'g2', duraklar: [b] }])).toBe('g2');
-    expect(enYakinGun(a, [{ id: 'g1', duraklar: [] }])).toBeNull();
   });
 });
 
