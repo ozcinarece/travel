@@ -205,6 +205,16 @@ describe('#803 KK5: bekleyen hazır gezi', () => {
     expect(gercek.hazirGeziHedefi('a-b')).toEqual({ pathname: '/gezi/[slug]', params: { slug: 'a-b', link: '1', paylasim: '1' } });
     expect(gercek.hazirGeziHedefi('a-b', false, false)).toEqual({ pathname: '/gezi/[slug]', params: { slug: 'a-b', link: '1' } });
   });
+
+  it('#809 KK+2: "Hazır gezilere bak" bu ekranın altındaki en yakın `geziler`e döner; yoksa ya da ekran yığında değilse replace', () => {
+    const e = (key: string, name: string) => ({ key, name });
+    expect(gercek.hazirGezilereDonus([e('t', '(tabs)'), e('l', 'geziler'), e('g', 'gezi/[slug]')], 'g')).toEqual({ tur: 'pop', adim: 1 });
+    expect(gercek.hazirGezilereDonus([e('l1', 'geziler'), e('l2', 'geziler'), e('a', 'ara'), e('g', 'gezi/[slug]')], 'g')).toEqual({ tur: 'pop', adim: 2 });
+    // Üstteki `geziler` bu ekranın altında değil: sayılmaz.
+    expect(gercek.hazirGezilereDonus([e('t', '(tabs)'), e('g', 'gezi/[slug]'), e('l', 'geziler')], 'g')).toEqual({ tur: 'replace' });
+    expect(gercek.hazirGezilereDonus([e('l', 'geziler'), e('x', 'ara')], 'g')).toEqual({ tur: 'replace' });
+    expect(gercek.hazirGezilereDonus(undefined, 'g')).toEqual({ tur: 'replace' });
+  });
 });
 
 describe('#803 girişsiz alıcı ekranı (KK3–KK6, KK9)', () => {

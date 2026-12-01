@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import fs from 'fs';
 import path from 'path';
-import { Linking, ScrollView, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Linking, ScrollView, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { router } from 'expo-router';
 
@@ -345,6 +345,14 @@ describe('#199 önerilen gezi ekranı', () => {
     expect(mockDurum.secimler).toHaveLength(1);
   });
 
+  it('#809 KK2: ağ / sunucu hatası yeniden denenir (`useGezi` kuralı); ikinci denemede sayfa açılır', async () => {
+    mockDurum.hataVer = 1;
+    ac('eskisehirde-uc-gun', 3);
+    expect(await screen.findByText(mockDurum.geziler['eskisehirde-uc-gun'].baslik)).toBeTruthy();
+    expect(mockDurum.secimler).toHaveLength(2);
+    expect(screen.queryByText(t('paylasim.agBaslik'))).toBeNull();
+  });
+
   it('#809 KK+3: 8 sn\'den uzun yüklenirse spinner\'ın altında web katmanındaki "Biraz uzun sürüyor" notu (aynı metin)', () => {
     jest.useFakeTimers();
     try {
@@ -353,8 +361,11 @@ describe('#199 önerilen gezi ekranı', () => {
       const uzun = t('davet.webAcilis.uzun');
       act(() => jest.advanceTimersByTime(7900));
       expect(screen.queryByText(uzun)).toBeNull();
+      const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
       act(() => jest.advanceTimersByTime(200));
       const not = screen.getByText(uzun);
+      expect(duyur).toHaveBeenCalledWith(uzun);
+      duyur.mockRestore();
       expect(uzun).toMatch(/^Biraz uzun sürüyor/);
       // Kanvas 3e-B: Buz zemin, 16 px köşe, 14×16 iç boşluk, 14/700 Lacivert.
       const kutu = StyleSheet.flatten(not.parent?.parent?.props.style);

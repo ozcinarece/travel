@@ -2,7 +2,7 @@ import { Foto } from '@/components/ui/Foto';
 import { router, useLocalSearchParams, useNavigation, useRoute, type ErrorBoundaryProps } from 'expo-router';
 import { StackActions } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GeziPlani } from '@/components/icerik/GeziPlani';
@@ -183,7 +183,7 @@ export default function GeziEkrani() {
       <View style={[s.ekran, s.ortala]}>
         <ActivityIndicator color={renk.ana} />
         {uzunSurdu ? (
-          <View style={s.uzun} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          <View style={s.uzun}>
             <Text style={s.uzunMetin}>{t('davet.webAcilis.uzun')}</Text>
           </View>
         ) : null}
@@ -199,7 +199,7 @@ export default function GeziEkrani() {
   }
   if (gezi.isError || !gezi.data) {
     // #809 KK+4: ağ / sunucu hatasında ham kod yerine kanvastaki "Bağlanamadık" (`Ekran03dDavetHata` A); üstteki logo geri
-    // götürür (yığın boşsa ana sayfaya). Sebep hata raporuna gider; sunucu düzelince "Tekrar dene" sayfayı kapatmadan açar.
+    // götürür (yığın boşsa ana sayfaya). Sebep native'de Sentry'ye gider (`hataBildir`); sunucu düzelince "Tekrar dene" sayfayı kapatmadan açar.
     return <AgHatasi onTekrar={() => void gezi.refetch()} mesgul={gezi.isFetching} />;
   }
   const g = gezi.data;
@@ -627,8 +627,8 @@ function useUzunSurdu(aktif: boolean): boolean {
     if (!aktif) return;
     const z = setTimeout(() => {
       setUzun(true);
-      // iOS canlı bölgeyi kendiliğinden okumaz; not açılınca bir kez duyurulur (web'deki `role="status"` gibi).
-      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('davet.webAcilis.uzun'));
+      // Not yeni eklenen bir görünüm; canlı bölgeye güvenilmez, açılınca bir kez duyurulur (web'deki `role="status"` gibi).
+      AccessibilityInfo.announceForAccessibility(t('davet.webAcilis.uzun'));
     }, UZUN_MS);
     return () => {
       clearTimeout(z);
