@@ -20,7 +20,7 @@ type Durum = { hata: Error | null };
 
 /**
  * #199 KK3: sayfa BÖLÜMÜ hata sınırı — bir bölüm (harita, plan, yazı…) render'da hata verirse yalnız o bölüm küçük bir
- * "açılamadı · Yeniden dene" kartına döner, sayfanın geri kalanı çalışır. Hata Sentry'ye gider ve cihazda son hata olarak
+ * "açılamadı · Tekrar dene" (#403) kartına döner, sayfanın geri kalanı çalışır. Hata Sentry'ye gider ve cihazda son hata olarak
  * saklanır (Profil → Son hata). Kökteki HataSiniri'nin bölüm hali.
  * #403 KK2: yayında kartta yalnız tr.json'daki genel metin ve "Tekrar dene"; hata özeti (message) yalnız `__DEV__`'de.
  */

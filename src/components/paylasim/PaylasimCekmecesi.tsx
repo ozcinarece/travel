@@ -19,7 +19,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import { aliciBasligi, ilkAd, paylasimOzeti, type KisiKipi } from '@/features/paylasim/baslik';
 import { linkiGonder, paylasimLinki, paylasimTekrarYaz, useAcikPaylasim, usePaylasimGuncelle, usePaylasimOlustur, type PaylasimKaynagi } from '@/features/paylasim/sorgular';
 import { t } from '@/i18n';
-import { useOlayDuyurusu } from '@/lib/duyuru';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { ilgiEkli } from '@/lib/ek';
 import { onayIste } from '@/lib/onay';
 import { anaV5, renk, yazi } from '@/theme';
@@ -194,12 +194,12 @@ export function PaylasimCekmecesi({ acik, onKapat, seyahat, benimAdim, gunSayisi
           </View>
         ) : null}
         {hataMetni ? (
-          <View testID="paylasim-mesaj" style={s.hataKutu} accessibilityRole="alert">
+          <View testID="paylasim-mesaj" style={s.hataKutu} accessibilityRole="alert" {...webCanliBolge}>
             <Text style={s.hataMetin}>{hataMetni}</Text>
           </View>
         ) : null}
         {bilgiMetni ? (
-          <Text testID="paylasim-bilgi" style={[s.alt, s.orta]}>
+          <Text testID="paylasim-bilgi" style={[s.alt, s.orta]} {...webCanliBolge}>
             {bilgiMetni}
           </Text>
         ) : null}

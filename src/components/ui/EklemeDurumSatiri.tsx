@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native'
 
 import type { EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
 import { t } from '@/i18n';
-import { useOlayDuyurusu } from '@/lib/duyuru';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { anaV5, minDokunma, renk, yazi } from '@/theme';
 
 /**
@@ -23,7 +23,7 @@ export function EklemeDurumSatiri({ durum, metinStili, yeniden, pasif }: { durum
   // #403 tek duyuru kalıbı: iki platformda da `announceForAccessibility` (#410); Android'de çift okunmasın diye canlı bölge yok.
   useOlayDuyurusu(durum.metin);
   const metin = (
-    <Text style={[durum.tur === 'bilgi' ? s.bilgi : s.hata, metinStili, durum.tur === 'bilgi' && { color: anaV5.ikincil }, durum.tekrar && { flex: 1 }]}>
+    <Text style={[durum.tur === 'bilgi' ? s.bilgi : s.hata, metinStili, durum.tur === 'bilgi' && { color: anaV5.ikincil }, durum.tekrar && { flex: 1 }]} {...webCanliBolge}>
       {durum.metin}
     </Text>
   );

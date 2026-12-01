@@ -13,7 +13,7 @@ import { Kamera, yerSatiriEtiketi } from '@/components/ortak/YerSatiri';
 import { Foto } from '@/components/ui/Foto';
 import type { Ekleyen } from '@/features/yerler/yerEkleV18';
 import { t } from '@/i18n';
-import { useOlayDuyurusu } from '@/lib/duyuru';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { anaV5, renk, yazi } from '@/theme';
 
 export type YakinindaCipi = { id: string; metin: string; secili: boolean; mesgul: boolean; onPress: () => void };
@@ -89,7 +89,7 @@ export function YuzenKart({ ad, alt, foto, ekleyen, ekle, onAyrinti, yakininda, 
         </View>
       ) : null}
       {bilgi ? (
-        <Text style={s.bilgiSatiri}>
+        <Text style={s.bilgiSatiri} {...webCanliBolge}>
           {bilgi}
         </Text>
       ) : null}

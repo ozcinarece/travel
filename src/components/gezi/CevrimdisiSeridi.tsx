@@ -7,6 +7,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
+import { webCanliBolge } from '@/lib/duyuru';
 import { AYLAR_KISA } from '@/lib/takvim';
 import { guncellemeGunu } from '@/lib/zaman';
 import { renk, yazi } from '@/theme';
@@ -24,7 +25,7 @@ export function CevrimdisiSeridi({ guncellendi, tz, an, style }: { guncellendi: 
   const baslik = seritBasligi(guncellendi, tz, an);
   const alt = t('geziSayfasi.cevrimdisi.alt');
   return (
-    <View accessibilityRole="summary" style={[s.serit, style]}>
+    <View accessibilityRole="summary" {...webCanliBolge} style={[s.serit, style]}>
       <View style={s.ikon}>
         <Ikon ad="cevrimdisi" boyut={16} renk={renk.ana} kalinlik={2.3} />
       </View>

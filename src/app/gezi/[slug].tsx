@@ -602,7 +602,7 @@ function AlHatasi({ onKapat }: { onKapat: () => void }) {
 
 /**
  * #199 KK3: rota düzeyinde hata sınırı (Expo Router) — sayfanın bölüm sınırlarının dışında kalan bir hata (kapak, alt çubuk)
- * bütün uygulamayı değil yalnız bu sayfayı "Yeniden dene · Geri" kartına çevirir.
+ * bütün uygulamayı değil yalnız bu sayfayı "Tekrar dene · Geri" (#403) kartına çevirir.
  */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   // #403 KK2 · KK3: yayında yalnız genel metin ve "Tekrar dene"; hata özeti yalnız `__DEV__`'de, sebep Sentry'de. Metin iki
