@@ -199,7 +199,7 @@ describe('KK6 · satır metni', () => {
 });
 
 describe('il listesi → düzen yerleri', () => {
-  it('numara `sira` sırası; kimliksiz yer düşer ama numarayı tüketir', () => {
+  it('#846 KK6: numara `sira` sırası; kimliksiz yer düşer ve numara tüketmez (1, 2 — atlama yok)', () => {
     const y = ilListesiYerleri(
       [
         { place_id: 'b', ad: 'B', sira: 2, lat: 1, lng: 1, ilce: null, kategori: 'yemek', primary_type: null },
@@ -209,8 +209,8 @@ describe('il listesi → düzen yerleri', () => {
       (k) => k.toUpperCase(),
     );
     expect(y.map((x) => [x.place_id, x.no, x.kategoriAdi])).toEqual([
-      ['b', 2, 'YEMEK'],
-      ['c', 3, 'DOGA'],
+      ['b', 1, 'YEMEK'],
+      ['c', 2, 'DOGA'],
     ]);
   });
 });

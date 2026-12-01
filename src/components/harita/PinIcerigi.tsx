@@ -303,20 +303,10 @@ export function PinIcerigi({
 }
 
 /**
- * #758 KK4–KK5 (UX önerileri kanvası `YerEkle_v18_Acilis` · `YerEkle_v18_Secili`): Yer ekle v18 pinleri — görünümlü işaretçi
- * (PNG yok; Android bitmap'i imza değişince yeniden alınır, `isaretciImzasi`). Hap: 30 pt beyaz, köşe 15, sol 5 / sağ 10, 13/800
- * Lacivert ad, solda 20 pt rozet (lacivert daire + 11/800 beyaz numara · Mandalina daire + Lacivert tik); seçili lacivert
- * dolgu, beyaz ad; otel: lacivert hap, 16 pt beyaz ev, "Otel" (sol 6, aralık 5). Nokta: 14 pt lacivert, 2 pt beyaz kenar.
- * Küme: 34 pt lacivert balon, 3 pt %90 beyaz kenar, 13/800 beyaz sayı. Gölge pay içinde (bitmap sınırında kesilmesin).
- * #758 KK8: gün dairesi 22 pt gün renginde, 2 pt beyaz kenar, 11/800 numara (gün renginin üstündeki yazı rengi), küçük gölge;
- * %90 opaklık işaretçide (`opaklik`). KK9: başka üyenin eklediği listedeki hapta sağ üst köşede dıştan 24 pt Gece avatar (üstten −2;
- * 2 pt beyaz kenar, 10/800 beyaz baş harf; adı gizli üyede baş harfsiz gri).
- */
-/**
  * #835 KK4 (UX önerileri kanvası `YerEkle_v24_TumIl`): tüm il görünümünün pini — 30 pt beyaz daire, 2,5 pt Lacivert (#152A6B)
  * kenar, 13/800 Lacivert liste numarası, gölge 0 2 5 %25. Listede: Mandalina dolgu ve kenar, 13 pt Gece tik (3,2). Otel: 28 pt
  * Lacivert daire, 2 pt beyaz kenar, 15 pt beyaz ev (gölge 0 1 3 %30). Vurgulu (seçili) daire Lacivert dolgu, beyaz numara;
- * vurgulu tikli daire Lacivert dolgu, Mandalina tik (vurgu biçimi kanvasta yok, Ürün'e soru).
+ * vurgulu tikli daire Lacivert dolgu, Mandalina tik (vurgu biçimi #842'de Ürün kabul etti).
  * Başka üyenin eklediği yerde v18 avatarı (#769) sağ üstte.
  */
 function V24Daire({ pin }: { pin: HaritaPini }) {
@@ -357,6 +347,16 @@ function V24Daire({ pin }: { pin: HaritaPini }) {
   );
 }
 
+/**
+ * #758 KK4–KK5 (UX önerileri kanvası `YerEkle_v18_Acilis` · `YerEkle_v18_Secili`): Yer ekle v18 pinleri — görünümlü işaretçi
+ * (PNG yok; Android bitmap'i imza değişince yeniden alınır, `isaretciImzasi`). Hap: 30 pt beyaz, köşe 15, sol 5 / sağ 10, 13/800
+ * Lacivert ad, solda 20 pt rozet (lacivert daire + 11/800 beyaz numara · Mandalina daire + Lacivert tik); seçili lacivert
+ * dolgu, beyaz ad; otel: lacivert hap, 16 pt beyaz ev, "Otel" (sol 6, aralık 5). Nokta: 14 pt lacivert, 2 pt beyaz kenar.
+ * Küme: 34 pt lacivert balon, 3 pt %90 beyaz kenar, 13/800 beyaz sayı. Gölge pay içinde (bitmap sınırında kesilmesin).
+ * #758 KK8: gün dairesi 22 pt gün renginde, 2 pt beyaz kenar, 11/800 numara (gün renginin üstündeki yazı rengi), küçük gölge;
+ * %90 opaklık işaretçide (`opaklik`). KK9: başka üyenin eklediği listedeki hapta sağ üst köşede dıştan 24 pt Gece avatar (üstten −2;
+ * 2 pt beyaz kenar, 10/800 beyaz baş harf; adı gizli üyede baş harfsiz gri).
+ */
 function V18Pin({ pin }: { pin: HaritaPini }) {
   if (pin.tur === 'gun') {
     const gunArkadas = pin.arkadas;

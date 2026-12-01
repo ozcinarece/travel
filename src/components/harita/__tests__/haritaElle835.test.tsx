@@ -59,3 +59,27 @@ describe('#835 KK3 elle gezinme kapısı (native)', () => {
     expect(olaylar).toEqual(['bolge']);
   });
 });
+
+describe('#846 KK5 elle eşiği harita yüksekliğiyle', () => {
+  // Enlem aralığı (0,05) harita yüksekliğine yayılır. 0,0025 kayma: 300 pt haritada 15 px (eşik 24 altı), pencere
+  // yüksekliğiyle (jest 1334) ölçülseydi ~67 px — yanlışlıkla elle sayılırdı.
+  it('300 pt haritada eşik altı dikey kayma elle sayılmaz', () => {
+    const olaylar: string[] = [];
+    render(<Harita merkez={{ lat: 40.7, lng: 31.6 }} zoom={13} haritaYuksekligi={300} onElle={() => olaylar.push('elle')} />);
+    act(() => {
+      mockProps.son.onRegionChangeStart?.(BAS, { isGesture: true });
+      mockProps.son.onRegionChangeComplete?.({ ...BAS, latitude: 40.7025 });
+    });
+    expect(olaylar).toEqual([]);
+  });
+
+  it('300 pt haritada eşik üstü dikey kayma elle sayılır', () => {
+    const olaylar: string[] = [];
+    render(<Harita merkez={{ lat: 40.7, lng: 31.6 }} zoom={13} haritaYuksekligi={300} onElle={() => olaylar.push('elle')} />);
+    act(() => {
+      mockProps.son.onRegionChangeStart?.(BAS, { isGesture: true });
+      mockProps.son.onRegionChangeComplete?.({ ...BAS, latitude: 40.705 });
+    });
+    expect(olaylar).toEqual(['elle']);
+  });
+});

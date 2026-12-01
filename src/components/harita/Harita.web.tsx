@@ -92,10 +92,12 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
 }
 
 // Web'de `altBosluk` yok sayılır (Maps JS logosu konumlanmaz; panel web'de ikincil); uzun basma yok.
-export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, onElle, ustBosluk = 0, sigdir, seciliId = null, hap = null }: HaritaProps) {
+export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, onElle, haritaYuksekligi, ustBosluk = 0, sigdir, seciliId = null, hap = null }: HaritaProps) {
   const ekran = useWindowDimensions();
   const [bolge, setBolge] = useState<HaritaBolgesi>(() => bolgeHesapla(merkez, zoomDelta(zoom), zoomDelta(zoom)));
   const olcu = useMemo(() => ({ genislik: ekran.width, yukseklik: ekran.height }), [ekran.width, ekran.height]);
+  // #846 KK5: elle gezinme eşiği haritanın kendi yüksekliğiyle.
+  const elleOlcu = useMemo(() => ({ genislik: ekran.width, yukseklik: haritaYuksekligi ?? ekran.height }), [ekran.width, ekran.height, haritaYuksekligi]);
   // #758 KK10: sürüklemenin başladığı bölge (son idle bölgesi).
   const kaydirmaBasi = useRef<HaritaBolgesi | null>(null);
   // #91 B: gün hapı — genişlik ölçülür, kenardan taşmaz (hap.ts); tıklama = "Güne git" (onPinBas(nokta)).
@@ -149,7 +151,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
           const bas = kaydirmaBasi.current;
           kaydirmaBasi.current = null;
           if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
-          if (bas && onElle && elleMi(bas, yeni, olcu)) onElle();
+          if (bas && onElle && elleMi(bas, yeni, elleOlcu)) onElle();
           setBolge(yeni);
           setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));
           onBolgeDegisti?.(yeni);

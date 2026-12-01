@@ -301,22 +301,33 @@ export function satirAltMetni(kategori: string | null, yer: { lat: number | null
   return parcalar.filter(Boolean).join(' · ');
 }
 
+/**
+ * #846 KK2: "Tüm {il}" hapı için seyahat etiketinden il adı — virgülden önceki kısım ("Bolu, Türkiye" → "Bolu"; Keşfet'teki
+ * yedekle aynı). Boş kalırsa null.
+ */
+export function etiketIlAdi(etiket: string | null | undefined): string | null {
+  const ad = (etiket ?? '').split(',')[0].trim();
+  return ad || null;
+}
+
 /** KK4: hap adı kısaltması (en çok 18 karakter) — `kisaAd` ile aynı (test ve erişim için dışa açık). */
 export const pinAdi = kisaAd;
 
 // ---------------------------------------------------------------- il listesi → düzen yerleri
 
 /**
- * İl listesinin eklenebilir (kimlikli) yerleri düzen yerine: `no` il listesindeki sıra (`sira` sırasında 1'den; kategori
+ * İl listesinin eklenebilir (kimlikli) yerleri düzen yerine: `no` kimlikli yerler arasındaki sıra (`sira` sırasında 1'den; kategori
  * değişse de aynı numara — kanvas `YerEkle_v24_BolgeKategori`: Yemek sekmesinde 9, 12, 14).
  */
 export function ilListesiYerleri<T extends { place_id: string | null; ad: string; sira: number; lat: number | null; lng: number | null; ilce: string | null; kategori: string; primary_type: string | null }>(
   liste: readonly T[],
   kategoriAdi: (k: string) => string,
 ): (V24Yer & { kategoriAdi: string; primary_type: string | null })[] {
+  // #846 KK6: kimliksiz yer numara tüketmez (listede 1, 2, 4 atlaması olmasın).
   return [...liste]
     .sort((a, b) => a.sira - b.sira)
-    .flatMap((y, i) => (y.place_id ? [{ place_id: y.place_id, ad: y.ad, no: i + 1, lat: y.lat, lng: y.lng, ilce: y.ilce, kategori: y.kategori, kategoriAdi: kategoriAdi(y.kategori), primary_type: y.primary_type }] : []));
+    .flatMap((y) => (y.place_id ? [{ ...y, place_id: y.place_id }] : []))
+    .map((y, i) => ({ place_id: y.place_id, ad: y.ad, no: i + 1, lat: y.lat, lng: y.lng, ilce: y.ilce, kategori: y.kategori, kategoriAdi: kategoriAdi(y.kategori), primary_type: y.primary_type }));
 }
 
 // ---------------------------------------------------------------- KK10 il listesi olmayan yer: Google önerileri
