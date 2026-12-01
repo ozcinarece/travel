@@ -274,7 +274,7 @@ function KonumsuzSimdi(p: { ad: string; onYolTarifi: () => void; onBuradayim: ()
           accessibilityState={{ disabled: buradayimKapali, busy: !!p.buradayimMesgul }}
           disabled={buradayimKapali}
           onPress={p.onBuradayim}
-          style={({ pressed }) => [s.konumsuzDugme, s.konumsuzBuradayim, p.buradayimPasif && s.pasif, pressed && { opacity: 0.85 }]}>
+          style={({ pressed }) => [s.konumsuzDugme, s.konumsuzBuradayim, buradayimKapali && s.pasif, pressed && { opacity: 0.85 }]}>
           <Text style={[s.konumsuzDugmeMetin, { color: konumsuzDurak.buradayimMetin }]}>{t('seyahatV7.buradayim')}</Text>
         </Pressable>
       </View>
@@ -489,7 +489,7 @@ const s = StyleSheet.create({
   turuncuMetin: { flexShrink: 1, textAlign: 'center', fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
   pasif: { opacity: 0.4 },
   // #329 KK4 (kanvas 24b-B): konumsuz Şimdi — alt satır 12/#4A5274, sarı ipucu 13/#5C3D00, iki düğme 48 pt (köşe 14, 15/700).
-  konumsuzAlt: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  konumsuzAlt: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
   konumsuzAltMetin: { flexShrink: 1, fontFamily: yazi.normal, fontSize: 12, color: konumsuzDurak.metin },
   konumsuzIpucu: { marginTop: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: konumsuzDurak.ipucuZemin },
   konumsuzIpucuMetin: { fontFamily: yazi.normal, fontSize: 13, lineHeight: 18, color: konumsuzDurak.ipucuMetin },

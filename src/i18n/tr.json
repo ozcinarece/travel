@@ -1298,6 +1298,8 @@
     "buradayim": "Buradayım",
     "buradayimEtiket": "Buradayım: {ad}",
     "buradayimIpucu": "Bu durağa vardığını işaretler",
+    "buradayimYazildi": "{ad}: vardın olarak işaretlendi",
+    "simdiSaat": "Şimdi · {saat}",
     "yolTarifiAdYok": "Mekanın adı yüklenince açılır"
   },
   "durakCekmecesi": {

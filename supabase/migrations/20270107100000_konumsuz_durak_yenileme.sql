@@ -10,7 +10,9 @@
 -- 4. Başarılı yenileme boş satıra da yazar (koordinat + damga), 404 işaretlerini kaldırır.
 -- Sayaç aynı (`places_yenileme_sayac`, aylık 8.000); Edge Function'daki tur sınırı aynı (250).
 -- Saklanan yeni alanlar Google içeriği değildir (yalnız "Google bu kimliği bulamadı" anı); PRD §7 ile uyumlu.
--- Veri silen ifade yok: yalnız yeni sütun, görünüm, dizin ve `create or replace` fonksiyon. Bu dosya hiçbir fonksiyonu çağırmaz.
+-- 5. `konum_bulunamadi`yı yalnız iş yazar: üye güncellemede değiştiremez (places_guard), eklemede veremez (places_ekleme_guard).
+-- Veri silen ifade yok: yalnız yeni sütun, görünüm, dizin, tetikleyici ve `create or replace` fonksiyon. Bu dosya hiçbir
+-- fonksiyonu çağırmaz.
 
 alter table public.places add column konum_bulunamadi timestamptz;
 comment on column public.places.konum_bulunamadi is
@@ -186,3 +188,43 @@ begin
   return coalesce(new, old);
 end;
 $$;
+
+-- `konum_bulunamadi` yalnız iş yazar (places_bulunamadi / places_koordinat_yenile, tanımlayıcı yetkiyle): üye güncellemede
+-- değiştiremez (places_guard, init sürümü + bu kural), eklemede veremez (yeni tetikleyici değeri boşaltır).
+create or replace function public.places_guard()
+returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if current_user in ('authenticated', 'anon') then
+    if new.added_by is distinct from old.added_by then
+      raise exception 'added_by değiştirilemez' using errcode = '42501';
+    end if;
+    if new.note is distinct from old.note
+       and auth.uid() is distinct from old.added_by
+       and not public.is_owner(old.trip_id) then
+      raise exception 'notu yalnızca ekleyen ya da sahip düzenler' using errcode = '42501';
+    end if;
+    if new.konum_bulunamadi is distinct from old.konum_bulunamadi then
+      raise exception 'konum_bulunamadi değiştirilemez' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create function public.places_ekleme_guard()
+returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if current_user in ('authenticated', 'anon') then
+    new.konum_bulunamadi := null;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger places_ekleme_guard
+before insert on public.places
+for each row execute function public.places_ekleme_guard();

@@ -3984,6 +3984,18 @@ set role authenticated;
 select pg_temp.as_user('32900000-0000-4000-8000-000000000001');
 select pg_temp.hata_bekle($$select public.places_bulunamadi('ChIJ_329_bos')$$, '42501');
 select pg_temp.hata_bekle($$select count(*) from public.google_bos_koordinatlari$$, '42501');
+-- #329 inceleme 4: üye (sahip dahil) 404 işaretini değiştiremez ve eklemede veremez; işareti yalnız iş yazar.
+select pg_temp.hata_bekle($$update public.places set konum_bulunamadi = now() where place_id = 'ChIJ_329_bos2'$$, '42501');
+insert into public.places (trip_id, place_id, lat, lng, konum_bulunamadi, added_by) values
+  ('32900000-0000-4000-8000-000000000010', 'ChIJ_329_ekle', null, null, now(), '32900000-0000-4000-8000-000000000001');
+reset role;
+do $$
+begin
+  assert (select konum_bulunamadi is null from public.places where place_id = 'ChIJ_329_ekle'), '#329: üye eklemede 404 işareti veremez';
+  assert (select count(*) from public.places where place_id = 'ChIJ_329_bos2' and konum_bulunamadi is null) = 1, '#329: işaret değişmedi';
+end $$;
+set role authenticated;
+select pg_temp.as_user('32900000-0000-4000-8000-000000000001');
 select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
 select pg_temp.hata_bekle($$select public.places_bulunamadi('ChIJ_329_bos')$$, '42501');
 reset role;

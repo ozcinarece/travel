@@ -43,7 +43,9 @@ describe('#329 KK1 · KK3: Plan listesi', () => {
     const rozet = ekran.getByTestId('konumsuzRozet:2');
     const stil = Object.assign({}, ...[rozet.props.style].flat(3).filter(Boolean)) as Record<string, unknown>;
     expect(stil).toMatchObject({ borderStyle: 'dashed', borderColor: '#2c64f5', borderWidth: 2 });
-    expect(ekran.getByText('2')).toBeTruthy();
+    // İnceleme 2: numara metin renginde (kontrast), çerçeve gün renginde.
+    const no = ekran.getByText('2');
+    expect(Object.assign({}, ...[no.props.style].flat(3).filter(Boolean))).toMatchObject({ color: '#0e1430' });
     expect(ekran.getByText('Konum güncellenemedi · haritada yok')).toBeTruthy();
     fireEvent.press(ekran.getByText('Durak 2'));
     expect(onDurak).toHaveBeenCalledWith('m-2');

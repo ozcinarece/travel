@@ -1071,7 +1071,10 @@ function ProgramSekmesi({
       numaraRengi: r.yemek ? YEMEK_RENGI : gunRengi(gun?.index ?? 1),
       saat: r.varisDk !== null ? dakikaSaat(r.varisDk) : null,
       ad: adGoster(r.mekan),
-      alt: konumsuz ? t(konumsuz === 'bulunamadi' ? 'plan.konumBulunamadi' : 'plan.konumGuncellenemedi') : alt,
+      // #329 inceleme 6: konumsuz satırda da ziyaret süresi ve "· gezildi" kalır (tür yerine konum durumu).
+      alt: konumsuz
+        ? [t(konumsuz === 'bulunamadi' ? 'plan.konumBulunamadi' : 'plan.konumGuncellenemedi'), sureMetni(r.durak.minutes), gecildi ? t('plan.gezildi') : null].filter(Boolean).join(' · ')
+        : alt,
       altTur: konumsuz ? null : altTur,
       konumsuz,
       gelis: r.gelis ? { metin: t('plan.bacak', { dk: `${r.gelis.kestirim ? '~' : ''}${dk}`, mesafe: kmMetni(r.gelis.m) }), araba: r.gelis.mod === 'taksi' } : null,

@@ -81,6 +81,7 @@ import { useCevrimdisi } from '@/lib/baglanti';
 import { mesafeMetni } from '@/lib/mesafe';
 import { useOturum } from '@/lib/oturum';
 import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
+import { useOlayDuyurusu } from '@/lib/duyuru';
 import { kacinciGun, saatEkli, yerelSaatDk, yerelTarih } from '@/lib/zaman';
 import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
 import { dakikaSaat, kestirimTaksiSn, kestirimYuruyusSn } from '@/schedule/tempo';
@@ -378,12 +379,19 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   const kaydedilemedi = () => setBildirim(t('geziSayfasi.kaydedilemedi'));
   // #329 KK4: "Buradayım" — konumsuz sıradaki durağa varış (12b Buradasın hali); grup da "vardı" görür (arrived_at, #140 KK9).
   const [buradayimYaziliyor, setBuradayimYaziliyor] = useState<string | null>(null);
+  // Başarıda ekran okuyucu duyurusu (durak kartı bir sonrakine geçtiği için odak kaybolmasın diye).
+  const [buradayimDuyurusu, setBuradayimDuyurusu] = useState<{ metin: string; n: number } | null>(null);
+  useOlayDuyurusu(buradayimDuyurusu?.metin, buradayimDuyurusu?.n);
   const buradayim = (k: DurakKarti) => {
     if (buradayimYaziliyor) return;
     setBuradayimYaziliyor(k.durakId);
     durakGuncelle.mutate(
       { id: k.durakId, arrived_at: new Date().toISOString(), arrived_by: benId },
-      { onError: kaydedilemedi, onSettled: () => setBuradayimYaziliyor(null) },
+      {
+        onSuccess: () => setBuradayimDuyurusu((o) => ({ metin: t('seyahatV7.buradayimYazildi', { ad: k.ad }), n: (o?.n ?? 0) + 1 })),
+        onError: kaydedilemedi,
+        onSettled: () => setBuradayimYaziliyor(null),
+      },
     );
   };
   // #580 KK1 · KK3: "Yarına taşı" — hedef günün sonuna (mevcut atama mutasyonu; sıra anahtarı günün sonu).
@@ -697,7 +705,12 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
                 (bugünün durakları bitti) satır aynı yerde tek başına. */}
             {simdiKart ? (
               <SimdiV7
-                etiket={simdiEtiketi(simdiDk, simdiKart.gelis?.mod === 'taksi')}
+                etiket={
+                  // #329 inceleme 5 (kanvas 24b-B "ŞİMDİ · … 11:03’te"): konumsuz durakta kalan yol yok; planlanan saat kalır.
+                  simdiKonumsuz && simdiKart.varisDk !== null
+                    ? t('seyahatV7.simdiSaat', { saat: saatEkli(dakikaSaat(simdiKart.varisDk), 'bulunma') }).toLocaleUpperCase('tr-TR')
+                    : simdiEtiketi(simdiDk, simdiKart.gelis?.mod === 'taksi')
+                }
                 ad={simdiKart.ad}
                 alt={simdiAltSatiri}
                 onYolTarifi={() => yolTarifi(simdiKart)}

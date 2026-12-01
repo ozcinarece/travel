@@ -278,9 +278,10 @@ export function DurakSatirlari(p: {
                 // #570 KK2 (pano 2, sürüm 54): atlanan durak numarasız; kesik dairenin içi boş.
                 <View style={[s.no, s.noKesik]} />
               ) : daire === 'konumsuz' ? (
-                // #329 KK1 (kanvas 24b-A): numara korunur; gün renginde kesik çerçeve, içi boş.
+                // #329 KK1 (kanvas 24b-A): numara korunur; gün renginde kesik çerçeve, içi boş. İnceleme 2: numara metin renginde
+                // (`cerceve` emsali) — gün renginde 6 günün 4'ünde kontrast 4,5:1'in altında kalıyordu.
                 <View testID={`konumsuzRozet:${r.id}`} style={[s.no, s.noKonumsuz, { borderColor: r.numaraRengi }]}>
-                  <Text style={[s.noMetin, { color: r.numaraRengi }]}>{r.numara ?? '–'}</Text>
+                  <Text style={[s.noMetin, { color: renk.metin }]}>{r.numara ?? '–'}</Text>
                 </View>
               ) : daire === 'cerceve' ? (
                 <View style={[s.no, s.noCerceve, { borderColor: r.numaraRengi }]}>
@@ -503,9 +504,10 @@ const s = StyleSheet.create({
   noKesik: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: ATLANAN_KENAR, backgroundColor: renk.zemin },
   noCerceve: { borderWidth: 2, backgroundColor: renk.zemin },
   noKonumsuz: { borderWidth: 2, borderStyle: 'dashed', backgroundColor: renk.zemin },
-  konumsuzSatir: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0, marginTop: 2 },
+  konumsuzSatir: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0, marginTop: 4 },
   konumsuzMetin: { flexShrink: 1, fontFamily: yazi.normal, fontSize: 12, lineHeight: ALT_SATIR_YUKSEKLIK, color: konumsuzDurak.metin },
-  bilinmiyorSutun: { width: 28, height: 22, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  // Kanvas: 18 px yüksek tek 2 px kesik çizgi (#B4BBD3) — Android'de tek kenar kesik çerçeve güvenilir olmadığı için parçalı.
+  bilinmiyorSutun: { width: 28, height: 18, marginVertical: 2, alignItems: 'center', justifyContent: 'space-between' },
   bilinmiyorKesik: { width: 2, height: 4, backgroundColor: konumsuzDurak.bacakCizgi },
   bilinmiyorMetin: { fontFamily: yazi.kalin, fontSize: 12, color: konumsuzDurak.metin },
   rozet: { fontFamily: yazi.ekstra, fontSize: 12, letterSpacing: 0.24, color: anaV5.adim },

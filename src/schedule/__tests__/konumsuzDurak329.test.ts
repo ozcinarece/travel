@@ -3,7 +3,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 import { elleBuradaId } from '@/features/konum/elleVaris';
-import { GECILEN_RENK, programCizgileri } from '@/features/program/haritaVerisi';
+import { programCizgileri } from '@/features/program/haritaVerisi';
 import { bacakListesi, type MatrisNoktasi } from '@/features/program/sorgular';
 import { planSatirlari } from '@/features/plan/planListesi';
 import { konumsuzHal } from '@/lib/konum';
@@ -66,7 +66,7 @@ describe('#329 KK3 · bacak: konumsuz durağın ardı', () => {
     expect(satirlar.map((s) => s.yolBilinmiyor)).toEqual([false, true]);
   });
 
-  it('harita: konumsuzu atlayan bacak rota istemez, kesik gri çizgi, hap yok', () => {
+  it('harita: konumsuzu atlayan bacak rota istemez; çizgi ve hap yok (24b-A: 1 ve 3 görünür, 2 görünmez)', () => {
     const n: MatrisNoktasi[] = [
       { key: 'stay:1', lat: 41.9, lng: 12.5 },
       { key: 'a', lat: 41.91, lng: 12.5 },
@@ -88,12 +88,8 @@ describe('#329 KK3 · bacak: konumsuz durağın ardı', () => {
       bacak: () => ({ yuruyusSn: 600, taksiSn: null, kestirim: true }),
       gecilenBacak: 0,
     });
-    expect(cizgiler).toHaveLength(3);
-    const kopuk = cizgiler[1];
-    expect(kopuk.id).toBe('rota:g:a>c');
-    expect(kopuk).toMatchObject({ kesik: true, ince: true, renk: GECILEN_RENK });
-    expect(kopuk.etiket).toBeUndefined();
-    expect(cizgiler[2].etiket).toBeDefined();
+    expect(cizgiler.map((c) => c.id)).toEqual(['rota:g:stay:1>a', 'rota:g:c>d']);
+    expect(cizgiler[1].etiket).toBeDefined();
   });
 });
 
