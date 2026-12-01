@@ -19,7 +19,7 @@ export function GeziTuruSecici({ acik, secili, onDegistir, onKapat, onKapandi }:
     <Modal visible={acik} transparent animationType="fade" onRequestClose={onKapat} onDismiss={onKapandi}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={v7pCekmece.perde}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityRole="button" accessibilityLabel={t('genel.vazgec')} />
           <CekilenSayfa onKapat={onKapat} style={v7pCekmece.kutu}>
             <View style={v7pCekmece.tutamac} />
             <Text accessibilityRole="header" style={[v7pCekmece.baslik, { paddingBottom: 12 }]}>

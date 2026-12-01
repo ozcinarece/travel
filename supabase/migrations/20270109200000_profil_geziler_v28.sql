@@ -116,3 +116,8 @@ end;
 $$;
 revoke all on function public.profil_ozeti(uuid) from public, anon, authenticated;
 grant execute on function public.profil_ozeti(uuid) to authenticated;
+
+-- Profil kartındaki hazır gezi kapağı alt sorgusu analitik tabloda sahibin bütün olaylarını taramasın.
+create index if not exists olaylar_gezi_alindi_seyahat_idx
+  on public.olaylar (user_id, (meta->>'seyahat'))
+  where tur = 'gezi_alindi';

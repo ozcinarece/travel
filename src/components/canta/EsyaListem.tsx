@@ -219,7 +219,7 @@ export function EsyaListem() {
         <ActivityIndicator color={cantaV20.ikincil} style={{ paddingTop: 24 }} />
       ) : (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.haplarKap} contentContainerStyle={s.haplar}>
+          <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={s.haplarKap} contentContainerStyle={s.haplar}>
             {haplar.map((h) => {
               const metin = t('canta.listem.hap', { ad: suzgecAdi(h), n: suz(liste, h).length });
               const se = h === suzgec;
