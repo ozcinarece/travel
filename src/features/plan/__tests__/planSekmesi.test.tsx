@@ -1,5 +1,7 @@
 // #182 KK7 · #667: Plan sekmesini açıp genel bakıştan günlere girip çıkmak Google isteği doğurmaz — sekme gerçek kancalarıyla çizilir (Supabase
 // sahte; Edge Function çağrıları ve fetch sayılır). Harita "Haritayı aç" ile açılınca istek beklenir (yalnız orada).
+// #904 KK2: gün detayının haritası gerçek yolu çizer — yalnız `route-legs` (sunucu eksik bacakları sorar) beklenir; route-matrix,
+// Places ve fetch yine yok. Sahte route-legs hata verir → KK3 notu "Yol çizgisi alınamadı, tahmini gösteriliyor".
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
@@ -180,11 +182,14 @@ function ciz() {
   acik.push({ unmount: r.unmount, qc });
   return { ...r, qc };
 }
+// #904: route-legs (sahte hata) bir kez yeniden denenir (`birKezDene`, ~1 sn) — bekleme payı bunu kapsar.
 const sakinles = async (qc: QueryClient) => {
-  await waitFor(() => expect(qc.isFetching()).toBe(0));
+  await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 });
   await new Promise((c) => setTimeout(c, 10));
-  await waitFor(() => expect(qc.isFetching()).toBe(0));
+  await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 });
 };
+/** #904: gün detayında yalnız route-legs (gerçek yol) istenir; başka Edge Function (route-matrix, Places) yok. */
+const yalnizRotaBacaklari = () => sahte.invoke.filter((ad) => ad !== 'route-legs');
 
 describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google isteği doğurmaz', () => {
   it('genel bakış: başlık, ⋯, gün lejantı, gün kartları (K durak · X / 8 sa, dolgu), boş gün + Doldur', async () => {
@@ -238,6 +243,8 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     fireEvent.press(getByLabelText(new RegExp(`^${baslik1}, 2 durak`)));
     await waitFor(() => getByText(t('planV13.duzenle')));
     await sakinles(qc);
+    // #904 KK3: route-legs alınamadı → çizgi kuş uçuşu, notu bir kez.
+    expect(getAllByText(t('program.yolCizgisiHata'))).toHaveLength(1);
 
     // KK4 üst: geri + "1. gün · …" + "Düzenle".
     expect(getByLabelText(t('planV13.geri'))).toBeTruthy();
@@ -294,11 +301,12 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(getByText(t('gunler.gunSilMetinBos'))).toBeTruthy();
     fireEvent.press(getAllByText(t('genel.vazgec')).at(-1)!);
 
-    expect(sahte.invoke).toEqual([]);
+    expect(yalnizRotaBacaklari()).toEqual([]);
+    expect(sahte.invoke).toContain('route-legs');
     expect(fetchSahte).not.toHaveBeenCalled();
   });
 
-  it('gezi modu: bugünün detayında geçilen durak ✓, sıradaki vurgulu; durağa dokununca durak çekmecesi — yine Google isteği yok', async () => {
+  it('gezi modu: bugünün detayında geçilen durak ✓, sıradaki vurgulu; durağa dokununca durak çekmecesi — Google için yalnız route-legs (#904)', async () => {
     const bas = yerelTarih(new Date(), IST);
     const f = fikstur(bas);
     f.stops = [
@@ -327,7 +335,8 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(getByText(t('durakCekmecesi.atla'))).toBeTruthy();
     expect(getByText(t('durakCekmecesi.yarinaTasi'))).toBeTruthy();
     expect(getByText(t('durakCekmecesi.cikar'))).toBeTruthy();
-    expect(sahte.invoke).toEqual([]);
+    expect(yalnizRotaBacaklari()).toEqual([]);
+    expect(sahte.invoke).toContain('route-legs');
     expect(fetchSahte).not.toHaveBeenCalled();
   });
 

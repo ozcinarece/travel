@@ -177,19 +177,22 @@ export function programCizgileri(secenek: {
         const taksi = m.mod === 'taksi';
         // Eski satırlar (migration öncesi): mode DRIVE iken `polyline` araba yoluydu, yürüme yolu yok.
         const eskiAraba = r.mode === 'DRIVE' && !r.drive_polyline;
-        // #136 (kanvas Temel · harita dili): yürüme gerçek yol düz çizgi; ARABA kuş uçuşu kesik çizgi (araba yolu çizilmez,
-        // süre `drive_seconds`'tan). Eski satırlarda (mode DRIVE, polyline araba yolu) yürüme yolu yoktur → kuş uçuşu.
-        const yol = taksi ? null : eskiAraba ? null : r.polyline;
+        // #136 (kanvas Temel · harita dili): yürüme gerçek yol düz çizgi; araba kesik çizgi (rota tonu 4,5 dp, oksuz, süre
+        // `drive_seconds`'tan). Eski satırlarda (mode DRIVE, polyline araba yolu) yürüme yolu yoktur → kuş uçuşu.
+        // #904 KK2: araba bacağının kesik çizgisi araba yolunu (`drive_polyline`) izler; yoksa kuş uçuşu (tahmini).
+        const yol = taksi ? null : eskiAraba ? null : r.polyline || null;
+        const arabaYolu = taksi ? r.drive_polyline || null : null;
         const dk = Math.max(1, Math.round(m.sn / 60));
         return [
           {
             id,
-            noktalar: yol ? rotaNoktalari(yol, a, z) : [a, z],
+            noktalar: yol ? rotaNoktalari(yol, a, z) : arabaYolu ? rotaNoktalari(arabaYolu, a, z) : [a, z],
           renk: gecildi ? GECILEN_RENK : rengi,
           opaklik,
           arac: taksi,
           kesik: !yol,
           ince: !yol && !taksi,
+          ...(yol || arabaYolu ? {} : { tahmini: true }),
           etiket: gecildi ? undefined : `${m.kestirim ? '~' : ''}${dk} dk`,
           etiketIkon: taksi ? 'araba' : 'yuru',
           etiketRenk: rengi,
@@ -206,6 +209,7 @@ export function programCizgileri(secenek: {
         // Gerçek yol gelene kadar kuş uçuşu: ince kesikli (docs/05 §3).
         kesik: true,
         ince: true,
+        tahmini: true,
         arac: m.mod === 'taksi',
         etiket: gecildi ? undefined : `~${Math.max(1, Math.round(m.sn / 60))} dk`,
         etiketIkon: m.mod === 'taksi' ? 'araba' : 'yuru',
@@ -285,4 +289,16 @@ export function yolUzunluguM(noktalar: Konum[]): number {
   let m = 0;
   for (let i = 1; i < noktalar.length; i++) m += mesafeM(noktalar[i - 1], noktalar[i]);
   return m;
+}
+
+/**
+ * #904 KK3: gün çizgilerinden en az biri gerçek yol yerine kuş uçuşu tahmini mi (rota istendi ve yüklenmesi bitti ya da hata
+ * verdi)? Gün başlığında bir kez "Yol çizgisi alınamadı, tahmini gösteriliyor" notu bundan çıkar; sessiz düşüş yok.
+ * Rota hiç istenmediyse (ağ kapalı ekran) not yok.
+ */
+export function yolCizgisiAlinamadi(secenek: { istendi: boolean; yukleniyor: boolean; hata: boolean; cizgiler: HaritaCizgisi[] }): boolean {
+  const { istendi, yukleniyor, hata, cizgiler } = secenek;
+  if (!istendi) return false;
+  if (hata) return cizgiler.length > 0;
+  return !yukleniyor && cizgiler.some((c) => c.tahmini);
 }

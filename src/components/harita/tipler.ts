@@ -90,8 +90,10 @@ export type HaritaCizgisi = {
   opaklik?: number;
   /** Kesik çizgi: rota gelmemiş kuş uçuşu (ince) ya da #136 araba bacağı (4,5 dp rota tonu, kuş uçuşu). */
   kesik?: boolean;
-  /** Araba bacağı: #136'dan beri kuş uçuşu kesik çizgi; yön oku ve hap glifi `araba`. */
+  /** Araba bacağı: #136 kesik çizgi (rota tonu 4,5 dp); #904: araba yolu (`drive_polyline`) geldiyse yolu izler. Hap glifi `araba`. */
   arac?: boolean;
+  /** #904 KK3: gerçek yol verisi yok (rota gelmedi ya da bacağın yolu alınamadı) — kuş uçuşu tahmini çizildi. Görünüme etkisi yok. */
+  tahmini?: boolean;
   /** 3 dp, kenarsız, oksuz — #91'den beri yalnız kuş uçuşu (`kesik`) ince; diğer günlerin rotası hiç çizilmez. */
   ince?: boolean;
   /** #667 (Plan v13 genel bakış): düz 4 dp tek renk katmanı — gölgesiz, kenarsız, oksuz, hapsız. */

@@ -752,6 +752,7 @@
     "surukle": "Sürükle",
     "hata": "Kaydedilemedi. Tekrar dene.",
     "yuruyusHata": "Yürüyüş süreleri alınamadı; kestirim gösteriliyor.",
+    "yolCizgisiHata": "Yol çizgisi alınamadı, tahmini gösteriliyor.",
     "cubuk": {
       "yuruyus": "{ad}'a {n} dk",
       "gec": "{n} dk geç",

@@ -343,9 +343,9 @@ function ciz() {
   return { ...r, qc };
 }
 const sakinles = async (qc: QueryClient) => {
-  await waitFor(() => expect(qc.isFetching()).toBe(0));
+  await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 }); // #904: route-legs (sahte hata) bir kez yeniden denenir
   await new Promise((c) => setTimeout(c, 10));
-  await waitFor(() => expect(qc.isFetching()).toBe(0));
+  await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 }); // #904: route-legs (sahte hata) bir kez yeniden denenir
 };
 
 /** Bütün günler şu andan `oncesiDk` önce başlar (seyahat dilimiyle). */

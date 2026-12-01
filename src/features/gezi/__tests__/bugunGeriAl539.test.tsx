@@ -341,9 +341,9 @@ describe('#539 ek (b): aday yokken "Tümü" yok', () => {
     mockTablolar.yerler = [];
     const { qc } = ciz();
     await screen.findByText('Eskişehir Gezisi', {}, { timeout: 8000 });
-    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 }); // #904: route-legs (sahte hata) bir kez yeniden denenir
     await new Promise((c) => setTimeout(c, 20));
-    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 }); // #904: route-legs (sahte hata) bir kez yeniden denenir
     expect(screen.getByRole('button', { name: t('seyahatV7.bugunYerEkleSatiri') })).toBeTruthy();
     expect(screen.queryByText(t('seyahatV7.yakindaBugune'))).toBeNull();
     expect(screen.queryByText(t('seyahatV7.tumu'))).toBeNull();
