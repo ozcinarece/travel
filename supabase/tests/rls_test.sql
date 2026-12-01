@@ -6875,7 +6875,7 @@ begin
   select * into r from public.yol_cifti_istatistikleri() where yol_cifti_id = ie;
   assert r.kesinlesen = 6 and r.ortanca_sapma_yuzde = -13, format('#811 KK1: tahmin yüksek kalınca eksi (%s)', r.ortanca_sapma_yuzde);
 end $$;
--- #844 KK4: aşırı oran (gerçek 1 kuruş, tahmin 10^13 kuruş → ortanca sapma −10^15 %) integer'ı taşırıp RPC'yi düşürmez;
+-- #844 KK4: aşırı oran (gerçek 150.000–400.000 kuruş, tahmin 10^13 kuruş → ortanca sapma ≈ −3,3×10^9 %) integer'ı taşırıp RPC'yi düşürmez;
 -- yüzde −2147483647'de kıstırılır. Satırlar geçici değiştirilir ve özel hata koduyla geri alınır (sonraki testler etkilenmez).
 reset role;
 do $$
