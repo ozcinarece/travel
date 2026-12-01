@@ -2,14 +2,14 @@
 // verisi. Yıl süzgeci, tarih rozeti (AY / YY), "Yaklaşan · N gün", ilk 3 durak adı, 3 karo (sohbet fotoğrafı → hazır gezi kapağı
 // → gün renkli boş karo), "N durak · tarih aralığı". Tarihler seyahatin saat dilimiyle (`trips.tz`), cihaz saatiyle değil.
 //
-// Google'a etki: durak adı önce bizim içeriğimizden (`icerik_mekan_bilgileri`) ve oturumdaki places-light önbelleğinden; ikisinde
-// de olmayanlar için Geziler sekmesi açılınca en çok 1 places-light isteği (Pro maske, puansız; en çok 25 kimlik, 24 sa bellekte,
-// DB'ye yazılmaz). Çevrimdışıyken istek yok. Google fotoğrafı yok: fotoğraflar kendi `sohbet` kovamızdan (imzalı adres).
+// Google'a etki: istek yok (#893 Ürün kararı, maliyet). Durak adı yalnız bizim içeriğimizden (`icerik_mekan_bilgileri`) ve oturumda
+// başka ekranın zaten aldığı places-light önbelleğinden; ikisinde de olmayan durak satırda atlanır. Google fotoğrafı yok:
+// fotoğraflar kendi `sohbet` kovamızdan (imzalı adres).
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { useIcerikMekanDb } from '@/features/icerik/mekanBilgileri';
-import { hafifOnbellek, useHafifYerler } from '@/features/yerler/api';
+import { hafifOnbellek } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { AYLAR_KISA, parcala } from '@/lib/takvim';
@@ -18,8 +18,6 @@ import { gunRengi } from '@/theme';
 
 import type { ProfilGezisi } from './profilV12';
 
-/** Bir places-light isteği en çok 25 kimlik taşır (`hafifOnbellek`); Geziler sekmesi en çok bir istek atar. */
-export const AD_SINIRI = 25;
 /** Kartta en çok 3 karo ve 3 durak adı. */
 export const KARO_SAYISI = 3;
 
@@ -121,14 +119,11 @@ export function useSohbetFotolari(yollar: readonly string[]) {
 }
 
 /**
- * Durak adları: bizim içeriğimiz, sonra oturumdaki places-light önbelleği; ikisinde de olmayanlar (çizelge sırasıyla, en çok
- * `AD_SINIRI`) tek places-light isteğiyle (Pro maske). Çevrimdışıyken istek yok.
+ * Durak adları İSTEK ATILMADAN (#893): bizim içeriğimiz, sonra oturumdaki places-light önbelleği (başka ekranın aldığı). İkisinde
+ * de yoksa null (durak satırda atlanır). Çevrimdışıyken yalnız bizim içeriğimiz (`useBilinenMekanlar` gibi).
  */
 export function useDurakAdlari(geziler: readonly ProfilGezisi[], cevrimdisi: boolean): (placeId: string) => string | null {
   const ids = useMemo(() => [...new Set(geziler.flatMap((g) => (g.duraklar ?? []).slice(0, KARO_SAYISI)))], [geziler]);
   const db = useIcerikMekanDb(ids);
-  const dbHazir = ids.length === 0 || !db.isPending;
-  const istenecek = dbHazir && !cevrimdisi ? ids.filter((id) => !db.data?.get(id)?.ad && !hafifOnbellek.oku(id)?.ad).slice(0, AD_SINIRI) : [];
-  const hafif = useHafifYerler(istenecek, { puan: false });
-  return (id) => db.data?.get(id)?.ad ?? hafif.data?.[id]?.ad ?? (cevrimdisi ? null : (hafifOnbellek.oku(id)?.ad ?? null));
+  return (id) => db.data?.get(id)?.ad ?? (cevrimdisi ? null : (hafifOnbellek.oku(id)?.ad ?? null));
 }

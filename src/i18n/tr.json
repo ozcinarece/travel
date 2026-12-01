@@ -2036,6 +2036,16 @@
       "yurtdisi": "Yurt dışı",
       "araba": "Araba yolculuğu"
     },
+    "etiketKisa": {
+      "sehir": "Şehir",
+      "deniz": "Deniz",
+      "kamp": "Kamp",
+      "kaplica": "Kaplıca",
+      "kis": "Kayak",
+      "doga": "Doğa",
+      "yurtdisi": "Yurt dışı",
+      "araba": "Araba"
+    },
     "baslangic": {
       "sarj": "Telefon şarj aleti",
       "powerbank": "Powerbank",

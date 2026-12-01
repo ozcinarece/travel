@@ -65,7 +65,7 @@ export function GezilerSekmesi({ geziler, kendi, sahip, cevrimdisi, altBosluk, o
   const suzgec = secilen === 'tumu' || yilListesi.includes(secilen) ? secilen : 'tumu';
   const tumSirali = cizelgeSirasi(geziler);
   const sirali = yilaGore(tumSirali, suzgec);
-  // Ad isteği çizelge sırasıyla (üstteki kartlar önce); yıl değişince yeni istek gitmez.
+  // Durak adları istek atılmadan (bizim içeriğimiz + oturum önbelleği); yıl değişince yeniden sorulmaz.
   const durakAdi = useDurakAdlari(tumSirali, cevrimdisi);
   const fotoAdresi = useSohbetFotolari(geziler.flatMap((g) => g.fotolar ?? []));
   const icerikGenislik = width - SOL - 16;

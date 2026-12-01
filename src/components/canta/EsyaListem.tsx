@@ -7,8 +7,8 @@
 //   sık satırlar (≈36 pt). Satıra dokununca mevcut düzenleme sayfası (#800, "Sil" ile); kaydırınca sil. #806 KK+T5: silme
 //   onaysız, bantta "{ad} silindi" + "Geri al" (5 sn), bant kapanınca yazılır; silinemezse "Kaydedilemedi" + "Tekrar dene".
 // Liste ilk açılışta boşsa başlangıç listesi yüklenir (useEsyalar, #800 KK2). Google ya da AI isteği yok.
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { type RefObject, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Dimensions, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KaydirilirSatir } from '@/components/listem/KaydirilirSatir';
@@ -18,6 +18,7 @@ import {
   AD_EN_COK,
   adAnahtari,
   etiketAdi,
+  etiketKisaAdi,
   ETIKETLER,
   kategoriAdi,
   SECICI_KATEGORILERI,
@@ -39,13 +40,47 @@ import { CantaBandi, cantaStil } from './CantaParcalari';
 import { EsyaSayfasi, type EsyaKaydi } from './EsyaSayfasi';
 import { GeziTuruSecici } from './GeziTuruSecici';
 
-/** Satırın gezi türü metni: etiketler sabit sırada "Deniz tatili · Kamp"; etiketsiz "Her gezi". */
-export function geziTuruMetni(etiketler: readonly string[]): string {
-  return etiketler.length ? ETIKETLER.filter((x) => etiketler.includes(x)).map(etiketAdi).join(t('canta.v28.ayrac')) : t('canta.herGezi');
+/**
+ * Gezi türü metni: etiketler sabit sırada; etiketsiz "Her gezi". Tablo satırı kısa adla ("Deniz · Kamp", #893, kanvas
+ * `Profil_v28_Cantam`); kutunun altındaki seçici uzun adla ("Deniz tatili").
+ */
+export function geziTuruMetni(etiketler: readonly string[], ad: (e: string) => string = etiketKisaAdi): string {
+  return etiketler.length ? ETIKETLER.filter((x) => etiketler.includes(x)).map(ad).join(t('canta.v28.ayrac')) : t('canta.herGezi');
+}
+
+/**
+ * #893 (KK5): klavyenin bu görünümün altını ne kadar örttüğü (pt; kapalıyken 0); bant klavyenin üstüne bu kadar kalkar. Görünümün
+ * penceredeki alt kenarı ölçülür (altındaki çubuklar hesaba girer); ölçülemezse pencerenin altı sayılır. Android'de pencere
+ * klavyeyle küçülürse örtüşme 0 çıkar, bant yerinde kalır. Yeni native paket yok (RN `Keyboard`).
+ */
+function useKlavyeOrtusmesi(kok: RefObject<View | null>): number {
+  const [ortusme, setOrtusme] = useState(0);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const ac = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      const ust = e.endCoordinates.screenY;
+      const yaz = (alt: number) => setOrtusme(Math.max(0, Math.round(alt - ust)));
+      let olculdu = false;
+      kok.current?.measureInWindow((_x, y, _w, h) => {
+        if (!h) return;
+        olculdu = true;
+        yaz(y + h);
+      });
+      if (!olculdu) yaz(Dimensions.get('window').height);
+    });
+    const kapa = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setOrtusme(0));
+    return () => {
+      ac.remove();
+      kapa.remove();
+    };
+  }, [kok]);
+  return ortusme;
 }
 
 export function EsyaListem() {
   const kenar = useSafeAreaInsets();
+  const kok = useRef<View>(null);
+  const klavye = useKlavyeOrtusmesi(kok);
   const esyalar = useEsyalar();
   const ozel = useOzelKategoriler();
   const kaydet = useEsyaKaydet();
@@ -158,16 +193,18 @@ export function EsyaListem() {
   ) : null;
   const gorunenBant = sayfa ? null : bant;
   const altBant = Math.max(16, kenar.bottom + 8);
+  // KK5: klavye açıkken bant klavyenin 8 pt üstünde ("Kaydedilemedi · Tekrar dene" görünür kalır).
+  const bantAlti = klavye > 0 ? klavye + 8 : altBant;
 
   const kategoriSecenekleri = [
     ...SECICI_KATEGORILERI.map((k) => ({ etiket: t(`canta.kategoriler.${k}`), onPress: () => setElle({ kategori: k, kategori_id: null }) })),
     ...ozelListe.map((k) => ({ etiket: k.ad, onPress: () => setElle({ kategori: null, kategori_id: k.id }) })),
   ];
   const kategoriMetni = kategoriAdi(secim, ozelListe);
-  const turMetni = geziTuruMetni(turler);
+  const turMetni = geziTuruMetni(turler, etiketAdi);
 
   return (
-    <View style={cantaStil.ekran}>
+    <View ref={kok} style={cantaStil.ekran}>
       <View style={s.ekleAlani}>
         <View style={s.ekleSatiri}>
           <TextInput
@@ -244,7 +281,10 @@ export function EsyaListem() {
             <Text style={[s.sutunBaslik, s.sutunKategori]}>{trBuyuk(t('canta.listem.sutunKategori'))}</Text>
             <Text style={[s.sutunBaslik, s.sutunTur]}>{trBuyuk(t('canta.listem.sutunTur'))}</Text>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: gorunenBant ? altBant + 72 : altBant + 8 }} showsVerticalScrollIndicator={false} testID="esya-tablosu">
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={{ paddingBottom: gorunenBant ? altBant + 72 : altBant + 8 }} showsVerticalScrollIndicator={false} testID="esya-tablosu">
             {satirlar.map((e) => {
               const kategori = kategoriAdi(e, ozelListe);
               const tur = geziTuruMetni(e.etiketler);
@@ -274,7 +314,7 @@ export function EsyaListem() {
       )}
 
       {gorunenBant ? (
-        <View pointerEvents="box-none" style={[s.bantYeri, { bottom: altBant }]} testID="canta-bant-yeri">
+        <View pointerEvents="box-none" style={[s.bantYeri, { bottom: bantAlti }]} testID="canta-bant-yeri">
           {gorunenBant}
         </View>
       ) : null}

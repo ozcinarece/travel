@@ -1,6 +1,6 @@
 // #869 KK7 (UX önerileri kanvası r39 `Profil_v28_Geziler`, not `nProf28`): Profil › Geziler zaman çizelgesi — yıl süzgeci ve
-// "N gezi", tarih rozetleri (AY / YY), "Yaklaşan · N gün", açıklama = ilk 3 durak adı (bizim içeriğimiz → oturum önbelleği →
-// tek places-light isteği), 3 karo (sohbet fotoğrafı → hazır gezi kapağı → gün renkli boş karo; Google fotoğrafı yok),
+// "N gezi", tarih rozetleri (AY / YY), "Yaklaşan · N gün", açıklama = ilk 3 durak adı (bizim içeriğimiz → oturum önbelleği;
+// #893: places-light isteği yok), 3 karo (sohbet fotoğrafı → hazır gezi kapağı → gün renkli boş karo; Google fotoğrafı yok),
 // "N durak · tarih aralığı", yüzler, karta dokununca gezi, kendi profilinde "+ Yeni gezi".
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,7 +9,6 @@ import { fireEvent, render, waitFor, within } from '@testing-library/react-nativ
 
 import { ProfilV12 } from '@/components/profil/ProfilV12';
 import {
-  AD_SINIRI,
   cizelgeSirasi,
   durakSatiri,
   karolar,
@@ -26,12 +25,19 @@ import { gunRengi } from '@/theme';
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true } }));
 let mockOzet: ProfilOzeti | null = null;
+const mockFonksiyonlar: string[] = [];
 const mockImzalanan: string[][] = [];
 jest.mock('@/lib/supabase', () => ({
   supabase: {
     rpc: jest.fn(async () => ({ data: mockOzet, error: null })),
     from: jest.fn(),
-    functions: { invoke: jest.fn() },
+    // #893: Edge Function çağrıları (places-light dahil) kaydedilir.
+    functions: {
+      invoke: jest.fn(async (ad: string) => {
+        mockFonksiyonlar.push(ad);
+        return { data: null, error: null };
+      }),
+    },
     storage: {
       from: (kova: string) => ({
         createSignedUrls: async (yollar: string[]) => {
@@ -52,18 +58,19 @@ jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ d
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ece' } } }) }));
 jest.mock('@/features/canta/sorgular', () => ({ useEsyalar: () => ({ data: [] }) }));
 jest.mock('@/components/canta/EsyaListem', () => ({ EsyaListem: () => null }));
-// Bizim içeriğimizdeki adlar (DB) ve places-light (Google, Pro maske): hangi kimliklerin istendiği kaydedilir.
+// Bizim içeriğimizdeki adlar (DB) ve oturumdaki places-light önbelleği (başka ekranın aldığı; uydurma adlar). `useHafifYerler`
+// çağrılırsa kaydedilir (#893: çağrılmamalı).
 const ICERIK: Record<string, string> = { 'ChIJ-golcuk': 'Gölcük' };
-const GOOGLE: Record<string, string> = { 'ChIJ-abant': 'Abant Gölü', 'ChIJ-kokez': 'Kökez' };
+const mockOnbellek: Record<string, string> = {};
 jest.mock('@/features/icerik/mekanBilgileri', () => ({
   useIcerikMekanDb: (ids: string[]) => ({ isPending: false, data: new Map(ids.filter((id) => ICERIK[id]).map((id) => [id, { ad: ICERIK[id] }])) }),
 }));
-const mockHafifIstekleri: { ids: string[]; ihtiyac: unknown }[] = [];
+const mockHafifIstekleri: string[][] = [];
 jest.mock('@/features/yerler/api', () => ({
-  hafifOnbellek: { oku: () => undefined },
-  useHafifYerler: (ids: string[], ihtiyac: unknown) => {
-    if (ids.length) mockHafifIstekleri.push({ ids, ihtiyac });
-    return { data: Object.fromEntries(ids.filter((id) => GOOGLE[id]).map((id) => [id, { ad: GOOGLE[id] }])) };
+  hafifOnbellek: { oku: (id: string) => (mockOnbellek[id] ? { ad: mockOnbellek[id] } : undefined) },
+  useHafifYerler: (ids: string[]) => {
+    mockHafifIstekleri.push(ids);
+    return { data: undefined };
   },
 }));
 
@@ -111,6 +118,8 @@ afterEach(async () => {
   mockCevrimdisi = false;
   mockImzalanan.length = 0;
   mockHafifIstekleri.length = 0;
+  mockFonksiyonlar.length = 0;
+  for (const k of Object.keys(mockOnbellek)) delete mockOnbellek[k];
   jest.clearAllMocks();
   sonSekmeSifirla();
   await AsyncStorage.clear();
@@ -209,22 +218,30 @@ describe('#869 KK7 Geziler zaman çizelgesi', () => {
     expect(within(e.getByTestId('gezi-esk')).getByText('4 durak · 3 Nis')).toBeTruthy();
   });
 
-  it('açıklama = ilk 3 durak adı: bizim içeriğimiz, eksikler tek places-light isteğiyle (Pro maske); adı bulunmayan satır yok', async () => {
+  it('#893: önbellek boşken places-light çağrılmıyor; ad yalnız bizim içeriğimizden, bilinmeyen durak atlanır', async () => {
     const e = await ciz(kendi);
-    await waitFor(() => expect(e.getByTestId('gezi-aciklama-gel')).toHaveTextContent('Gölcük · Abant Gölü · Kökez'));
-    // Bizim içeriğimizde olan (Gölcük) Google'a sorulmaz; istekler hep aynı küme ve en çok 25 kimlik.
-    expect(mockHafifIstekleri.length).toBeGreaterThan(0);
-    for (const i of mockHafifIstekleri) {
-      expect(i.ids).toEqual(['ChIJ-abant', 'ChIJ-kokez', 'ChIJ-bilinmeyen']);
-      expect(i.ids.length).toBeLessThanOrEqual(AD_SINIRI);
-      expect(i.ihtiyac).toEqual({ puan: false });
-    }
+    await waitFor(() => expect(e.getByTestId('gezi-aciklama-gel')).toHaveTextContent('Gölcük'));
+    expect(e.getByTestId('gezi-aciklama-gel')).not.toHaveTextContent('·');
+    // Hiç adı bilinmeyen gezide satır yok; "N durak · tarih" kalır.
     expect(e.queryByTestId('gezi-aciklama-dat')).toBeNull();
     expect(e.queryByTestId('gezi-aciklama-esk')).toBeNull();
+    expect(within(e.getByTestId('gezi-dat')).getByText(/^11 durak · /)).toBeTruthy();
+    expect(mockHafifIstekleri.filter((x) => x.length)).toHaveLength(0);
+    expect(mockFonksiyonlar).not.toContain('places-light');
   });
 
-  it('çevrimdışıyken places-light isteği yok; yalnız bizim içeriğimizdeki adlar', async () => {
+  it('#893: oturumdaki places-light önbelleğindeki adlar kullanılır, yine istek yok', async () => {
+    mockOnbellek['ChIJ-abant'] = 'Abant Gölü';
+    mockOnbellek['ChIJ-kokez'] = 'Kökez';
+    const e = await ciz(kendi);
+    await waitFor(() => expect(e.getByTestId('gezi-aciklama-gel')).toHaveTextContent('Gölcük · Abant Gölü · Kökez'));
+    expect(mockHafifIstekleri.filter((x) => x.length)).toHaveLength(0);
+    expect(mockFonksiyonlar).not.toContain('places-light');
+  });
+
+  it('çevrimdışıyken yalnız bizim içeriğimizdeki adlar (oturum önbelleği de kullanılmaz)', async () => {
     mockCevrimdisi = true;
+    mockOnbellek['ChIJ-kokez'] = 'Kökez';
     const e = await ciz(kendi);
     await waitFor(() => expect(e.getByTestId('gezi-aciklama-gel')).toHaveTextContent('Gölcük'));
     expect(e.getByTestId('gezi-aciklama-gel')).not.toHaveTextContent('Kökez');
