@@ -51,6 +51,9 @@ type YeniGirisi = {
   /** #870 KK1: ana sayfa kutusundan geliş (`arama` hareketli, `dogrudan` hareketi azalt); `y` kutunun pencere içindeki üstü. */
   gecis?: string;
   y?: string;
+  /** #901 KK3: ana sayfa kutusunun soldan yeri ve genişliği. */
+  x?: string;
+  g?: string;
 };
 
 /**
@@ -82,7 +85,7 @@ export default function YeniEkrani() {
   return (
     <>
       <View style={{ flex: 1, display: kendi ? 'none' : 'flex' }}>
-        <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} gecis={aramaGecisi(giris.gecis, giris.y)} onKendiRota={kendiRota} />
+        <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} gecis={aramaGecisi(giris.gecis, giris.y, giris.x, giris.g)} onKendiRota={kendiRota} />
       </View>
       {kendi ? <Sihirbaz giris={kendi} onCik={() => setKendi(null)} /> : null}
     </>

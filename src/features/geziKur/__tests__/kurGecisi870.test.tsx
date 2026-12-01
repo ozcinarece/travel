@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
 
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
-import { aramaGecisi, GERI_MS, kutuBaslangicFarki, yiginGecisi } from '@/features/geziKur/gecis';
+import { aramaGecisi, GERI_MS, kutuBaslangicFarki, yatayBaslangicFarki, yiginGecisi } from '@/features/geziKur/gecis';
 import { t } from '@/i18n';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
@@ -48,6 +48,21 @@ describe('#870 parametreler', () => {
     expect(kutuBaslangicFarki(400, 120)).toBe(279);
     // Kutu Kur'dakinden yukarıdaysa aşağı doğru kayar.
     expect(kutuBaslangicFarki(80, 120)).toBe(-41);
+  });
+});
+
+describe('#901 KK3 yatay açılış', () => {
+  it('x ve genişlik ikisi de sayıysa geçer; biri eksikse yalnız y', () => {
+    expect(aramaGecisi('arama', '412', '32', '326')).toEqual({ kutuY: 412, kutuX: 32, kutuG: 326 });
+    expect(aramaGecisi('arama', '412', '32', undefined)).toEqual({ kutuY: 412 });
+    expect(aramaGecisi('arama', '412', 'abc', '326')).toEqual({ kutuY: 412 });
+    expect(aramaGecisi('arama', '412', '32', '0')).toEqual({ kutuY: 412 });
+  });
+
+  it('Kur kutusu ana sayfadakinin kenarlarından başlar: alanın içindeki kutu her yandan 16 pt içeride', () => {
+    // 390 pt ekran: ana sayfa kutusu x=32, 326 pt; Kur kutusu x=16, 358 pt.
+    expect(yatayBaslangicFarki(32, 326, 16, 358)).toEqual({ sol: 16, sag: 16 });
+    expect(yatayBaslangicFarki(16, 358, 16, 358)).toEqual({ sol: 0, sag: 0 });
   });
 });
 

@@ -246,21 +246,26 @@ export default function AnaSayfa() {
     kurAciliyor.current = true;
     setTimeout(() => (kurAciliyor.current = false), KUR_KILIT_MS);
     olayYaz('ana_kur_ac', null);
-    const git = (gecis: GecisTuru, y?: number) =>
-      router.push({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo(), gecis, ...(y == null ? {} : { y: String(Math.round(y)) }) } });
+    type Olcu = { y: number; x: number; g: number };
+    const git = (gecis: GecisTuru, o?: Olcu) =>
+      router.push({
+        pathname: '/(tabs)/yeni',
+        params: { n: yeniGirisNo(), gecis, ...(o == null ? {} : { y: String(Math.round(o.y)), x: String(Math.round(o.x)), g: String(Math.round(o.g)) }) },
+      });
     if (hareketiAzalt) return git('dogrudan');
     const kutu = aramaKutusu.current;
     if (!kutu?.measureInWindow) return git('arama');
     // Ölçü gelmezse dokunuş boşa gitmesin: kısa bir beklemeden sonra ölçüsüz açılır (KK6); hangisi önce gelirse bir kez.
     let gitti = false;
-    const birKez = (y?: number) => {
+    const birKez = (o?: Olcu) => {
       if (gitti) return;
       gitti = true;
       clearTimeout(yedek);
-      git('arama', y);
+      git('arama', o);
     };
     const yedek = setTimeout(() => birKez(), OLCU_BEKLEME_MS);
-    kutu.measureInWindow((_x, y, _g, h) => birKez(h > 0 && Number.isFinite(y) ? y : undefined));
+    // #901 KK3: kutu alanın içinde, Kur'unkinden dar; soldan yeri ve genişliği de gider (Kur kutusu buradan kendi kenarlarına açılır).
+    kutu.measureInWindow((x, y, g, h) => birKez(h > 0 && g > 0 && Number.isFinite(y) && Number.isFinite(x) ? { y, x, g } : undefined));
   };
   // #406 KK6: raf kartı ölçümü.
   const rafKarti = (r: RafVerisi<AkisGezisi>, g: AkisGezisi) => {
@@ -455,11 +460,8 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    shadowColor: renk.ana,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 2,
+    // Kanvas: 0 2px 8px rgba(21,42,107,0.12) (`renk.ana` %12); iOS ve Android'de aynı.
+    boxShadow: '0 2px 8px rgba(21, 42, 107, 0.12)',
   },
   aramaYazi: { flex: 1, fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
   // KK8: ilk raf aramanın altından 18, sonrakiler 14.
