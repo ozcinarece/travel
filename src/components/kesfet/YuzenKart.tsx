@@ -8,12 +8,12 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { useIosDuyuru } from '@/components/ui/EklemeDurumSatiri';
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
 import { Kamera, yerSatiriEtiketi } from '@/components/ortak/YerSatiri';
 import { Foto } from '@/components/ui/Foto';
 import type { Ekleyen } from '@/features/yerler/yerEkleV18';
 import { t } from '@/i18n';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { anaV5, renk, yazi } from '@/theme';
 
 export type YakinindaCipi = { id: string; metin: string; secili: boolean; mesgul: boolean; onPress: () => void };
@@ -37,7 +37,8 @@ type Props = {
 
 export function YuzenKart({ ad, alt, foto, ekleyen, ekle, onAyrinti, yakininda, bilgi, onYukseklik }: Props) {
   // #776 KK3: iOS'ta canlı bölge yok; bilgi / hata satırı değişince bir kez duyurulur.
-  useIosDuyuru(bilgi);
+  // #403 tek duyuru kalıbı: iki platformda da (canlı bölge yok, Android'de çift okunmasın).
+  useOlayDuyurusu(bilgi);
   return (
     <View style={s.kart} testID="yuzen-kart" onLayout={onYukseklik ? (e) => onYukseklik(Math.round(e.nativeEvent.layout.height)) : undefined}>
       <View style={s.ust}>
@@ -88,7 +89,7 @@ export function YuzenKart({ ad, alt, foto, ekleyen, ekle, onAyrinti, yakininda, 
         </View>
       ) : null}
       {bilgi ? (
-        <Text style={s.bilgiSatiri} accessibilityLiveRegion="polite">
+        <Text style={s.bilgiSatiri} {...webCanliBolge}>
           {bilgi}
         </Text>
       ) : null}

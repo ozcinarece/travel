@@ -87,7 +87,8 @@ export const yerEkleV18 = {
 } as const;
 
 /** #405 alt menü sekme renkleri (`AltMenu`); #308 KK7 seyahat içi menü de aynı. */
-export const altMenuRenk = { secili: renk.vurgu, pasif: '#8A91A3', cizgi: '#E4E7EE' } as const;
+// #403 madde 6 (UX önerileri kanvası `Ana_v6_*`): seçili olmayan sekme YAZISI `#5B6178` (kontrast 6,1:1); ikon çizgisi `pasif`.
+export const altMenuRenk = { secili: renk.vurgu, pasif: '#8A91A3', pasifYazi: '#5B6178', cizgi: '#E4E7EE' } as const;
 
 /** #308 (kanvas `Sayfa_v7_Seyahat_*`): seyahat sayfası v7. */
 export const seyahatV7 = {

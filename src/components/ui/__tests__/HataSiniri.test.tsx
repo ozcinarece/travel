@@ -16,7 +16,7 @@ function Patlayan({ patla }: { patla: boolean }) {
   return <Text>iyi</Text>;
 }
 
-// #85 KK3: render hatası gri boş ekran yerine kart; hata raporlanır; "Yeniden dene" ağacı yeniden kurar.
+// #85 KK3: render hatası gri boş ekran yerine kart; hata raporlanır; "Tekrar dene" (#403) ağacı yeniden kurar.
 describe('HataSiniri (#85)', () => {
   let konsol: ReturnType<typeof jest.spyOn>;
   beforeEach(() => {
@@ -40,7 +40,7 @@ describe('HataSiniri (#85)', () => {
     expect(String((mockHataBildir.mock.calls[0] as unknown[])[1])).toContain('hata-siniri');
     patla = false;
     rerender(<Sarmal />);
-    fireEvent.press(getByText('Yeniden dene'));
+    fireEvent.press(getByText(t('genel.tekrarDene')));
     expect(getByText('iyi')).toBeTruthy();
     expect(queryByText('Bir şeyler ters gitti')).toBeNull();
   });

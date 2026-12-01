@@ -73,7 +73,7 @@ describe("baglantiyiIzle", () => {
     qc.clear();
   });
 
-  it("#293 KK7: iOS duyurusu çevrimdışına geçildiği anda tek yerden, bir kez yapılır", async () => {
+  it("#293 KK7: duyuru çevrimdışına geçildiği anda tek yerden, bir kez yapılır (iOS)", async () => {
     const duyur = jest
       .spyOn(AccessibilityInfo, "announceForAccessibility")
       .mockImplementation(() => undefined);
@@ -107,6 +107,35 @@ describe("baglantiyiIzle", () => {
       expect(duyur).toHaveBeenCalledTimes(2);
       qc.clear();
     } finally {
+      duyur.mockRestore();
+    }
+  });
+
+  it("#403 tek duyuru kalıbı: Android'de de çevrimdışına geçişte bir kez duyurulur (şeritte canlı bölge yok)", async () => {
+    const duyur = jest
+      .spyOn(AccessibilityInfo, "announceForAccessibility")
+      .mockImplementation(() => undefined);
+    const onceki = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+    try {
+      const qc = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      birak = baglantiyiIzle(qc, { yoklamaMs: 60_000 });
+      await new Promise((r) => setTimeout(r, 0));
+      baglantiyiSifirla();
+      duyur.mockClear();
+      for (const k of ["seyahat", "mesajlar"])
+        await qc
+          .fetchQuery({ queryKey: [k], queryFn: () => Promise.reject(AG) })
+          .catch(() => undefined);
+      expect(duyur).toHaveBeenCalledTimes(1);
+      expect(duyur).toHaveBeenCalledWith(
+        "Çevrimdışı. Plan okunur; bağlanınca kendiliğinden yenilenir",
+      );
+      qc.clear();
+    } finally {
+      Object.defineProperty(Platform, "OS", { value: onceki, configurable: true });
       duyur.mockRestore();
     }
   });

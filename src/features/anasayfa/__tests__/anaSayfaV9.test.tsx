@@ -90,11 +90,13 @@ jest.mock('@/components/anasayfa/SiradakiSatiri', () => {
   };
 });
 let mockParametre: { bildirim?: string } = {};
+// #403: Keşfet odakta kurulur; açılış kararı beklenirken alt menüyü `setOptions` ile gizler.
+const mockGezinme = { isFocused: () => true, setOptions: jest.fn() };
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), setParams: jest.fn() },
   useLocalSearchParams: () => mockParametre,
   // #633: Keşfet odakta kurulur (çapayla arkada kurulduğu hal `profilYigin633`'te).
-  useNavigation: () => ({ isFocused: () => true }),
+  useNavigation: () => mockGezinme,
   useFocusEffect: () => undefined,
 }));
 const { router } = jest.requireMock<{ router: Record<'push' | 'navigate', jest.Mock> }>('expo-router');

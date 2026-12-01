@@ -10,6 +10,11 @@ export type EklemeDurumu = {
   tur: 'hata' | 'bilgi';
   /** KK1: bağlantı hatasında "Tekrar dene" son denemeyi yineler. */
   tekrar?: () => void;
+  /**
+   * #403 çapraz duyuru: satır bir eylemin sonucu değil, çevrimdışı halinin sürekli nedeni. Çevrimdışına geçiş `baglanti.ts`'te
+   * zaten bir kez duyurulur; bu satır ikinci kez duyurulmaz.
+   */
+  durumSatiri?: boolean;
 };
 
 /** KK1 · KK2: yakalanan hata → kullanıcı metni. Ham hata `baglam` etiketiyle Sentry'ye bildirilir. */
@@ -21,7 +26,7 @@ export function eklemeHatasi(e: unknown, baglam: string, tekrar?: () => void): E
 
 /** #388 inceleme: çevrimdışıyken pasif ekleme düğmesinin nedeni (mevcut `ekleme.baglantiYok` satırı, düğmesiz). */
 export function cevrimdisiDurumu(): EklemeDurumu {
-  return { metin: t('ekleme.baglantiYok'), tur: 'hata' };
+  return { metin: t('ekleme.baglantiYok'), tur: 'hata', durumSatiri: true };
 }
 
 /** KK3: hepsi zaten listede (hata değil). */

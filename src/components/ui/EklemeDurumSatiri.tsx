@@ -1,30 +1,32 @@
 // #388: ekleme sonucunun tek satırı. Hata: bugünkü hata satırı (uyarı rengi); bilgi (KK3): ikincil metin `#5B6178`.
 // Bağlantı hatasında yanında "Tekrar dene" (KK1; Seyahatime al'daki "Tekrar dene" bağlantısıyla aynı görünüş).
-import { useEffect } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import type { EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
 import { t } from '@/i18n';
-import { anaV5, renk, yazi } from '@/theme';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
+import { anaV5, minDokunma, renk, yazi } from '@/theme';
 
-/** #388 inceleme: "Tekrar dene"nin dokunma alanı en az 44 pt (görünüş aynı; 12 pt metin + dikey hitSlop). */
-export const TEKRAR_HIT_SLOP = { top: 14, bottom: 14, left: 10, right: 10 };
-
-/** #388 inceleme: iOS'ta `accessibilityLiveRegion` çalışmaz; metin değişince bir kez duyurulur (`baglanti.ts` kalıbı). */
-export function useIosDuyuru(metin: string | null | undefined) {
-  useEffect(() => {
-    if (metin && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(metin);
-  }, [metin]);
-}
+/**
+ * #388 inceleme: "Tekrar dene"nin dokunma alanı en az 44 pt. #403 (Geri al 44 pt): alan `minHeight` ile (hitSlop ebeveynin
+ * dışına taşınca Android'de dokunuş gelmiyor); yatayda hitSlop kalır.
+ */
+export const TEKRAR_HIT_SLOP = { left: 10, right: 10 };
+/** #403: "Tekrar dene" / "Geri al" yazı düğmesinin 44 pt alanı. */
+export const tekrarAlani = { minHeight: minDokunma, justifyContent: 'center' } as const;
+/** Satırda: 44 pt alan, 12 pt metnin satırı (~16) kadar yer kaplar; satır görünüşte uzamaz (alan dikeyde taşar). */
+const satirTekrarAlani = { ...tekrarAlani, marginVertical: -(minDokunma - 16) / 2 } as const;
 
 /**
  * `yeniden`: "Tekrar dene" satırı gösteren bileşenin kendi deneme yolundan geçsin (#388 inceleme; bekleme kilidi atlanmaz).
  * `pasif`: yeniden deneme sürerken "Tekrar dene" basılamaz (#411 inceleme; art arda basılmasın).
  */
 export function EklemeDurumSatiri({ durum, metinStili, yeniden, pasif }: { durum: EklemeDurumu; metinStili?: TextStyle; yeniden?: () => void; pasif?: boolean }) {
-  useIosDuyuru(durum.metin);
+  // #403 tek duyuru kalıbı: iki platformda da `announceForAccessibility` (#410); Android'de çift okunmasın diye canlı bölge yok.
+  // Çevrimdışı hal satırı (`durumSatiri`) duyurulmaz: geçiş `baglanti.ts`'te zaten bir kez duyurulur (çapraz çift duyuru yok).
+  useOlayDuyurusu(durum.durumSatiri ? null : durum.metin);
   const metin = (
-    <Text style={[durum.tur === 'bilgi' ? s.bilgi : s.hata, metinStili, durum.tur === 'bilgi' && { color: anaV5.ikincil }, durum.tekrar && { flex: 1 }]} accessibilityLiveRegion="polite">
+    <Text style={[durum.tur === 'bilgi' ? s.bilgi : s.hata, metinStili, durum.tur === 'bilgi' && { color: anaV5.ikincil }, durum.tekrar && { flex: 1 }]} {...webCanliBolge}>
       {durum.metin}
     </Text>
   );
@@ -32,7 +34,7 @@ export function EklemeDurumSatiri({ durum, metinStili, yeniden, pasif }: { durum
   return (
     <View style={s.satir}>
       {metin}
-      <Pressable accessibilityRole="button" onPress={yeniden ?? durum.tekrar} disabled={pasif} accessibilityState={pasif ? { disabled: true } : undefined} hitSlop={TEKRAR_HIT_SLOP} style={pasif ? { opacity: 0.4 } : undefined}>
+      <Pressable accessibilityRole="button" onPress={yeniden ?? durum.tekrar} disabled={pasif} accessibilityState={pasif ? { disabled: true } : undefined} hitSlop={TEKRAR_HIT_SLOP} style={[satirTekrarAlani, pasif && { opacity: 0.4 }]}>
         <Text style={s.tekrar}>{t('ekleme.tekrarDene')}</Text>
       </Pressable>
     </View>

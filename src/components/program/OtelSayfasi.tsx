@@ -8,7 +8,6 @@ import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View
 
 import { AltPencere } from '@/components/ui/AltPencere';
 import { Buton } from '@/components/ui/Buton';
-import { useIosDuyuru } from '@/components/ui/EklemeDurumSatiri';
 import { Ikon } from '@/components/ui/Ikon';
 import { SayfaMetinAlani } from '@/components/ui/sayfaCekme';
 import { GoogleAtfi } from '@/components/yerler/GoogleAtfi';
@@ -17,6 +16,7 @@ import { useOtelTakmaAdi } from '@/features/konaklama/sorgular';
 import { tarihOzeti } from '@/features/sihirbaz/sihirbaz';
 import { hafifYerler, useOtelOnerileri, yeniOturumJetonu, placesHatasi, type Oneri } from '@/features/yerler/api';
 import { t } from '@/i18n';
+import { useOlayDuyurusu } from '@/lib/duyuru';
 import { puanMetni } from '@/lib/puan';
 import type { OtelSecimi, Seyahat } from '@/lib/tipler';
 import { aramaMerkezi } from '@/lib/konum';
@@ -70,7 +70,8 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
     acikRef.current = acik;
   }, [acik]);
   // #697 KK4: hata satırı ekran okuyucuya duyurulur. Android'de canlı bölge, web'de `aria-live`; iOS'ta canlı bölge olmadığından bir kez duyuru.
-  useIosDuyuru(hata);
+  // #403 tek duyuru kalıbı: iki platformda da (Android canlı bölgesi kalktı; web `aria-live` ile okur).
+  useOlayDuyurusu(hata);
   const listeAcik = sorgu.trim().length >= 2;
   const oneriler = useOtelOnerileri(listeAcik ? sorgu : '', jeton, aramaMerkezi(seyahat, 30_000), listeAcik);
 
@@ -226,7 +227,7 @@ export function OtelSayfasi({ acik, seyahat, geceSayisi, konaklamalar, onKapat, 
         <Switch value={hepsiAyni} onValueChange={hepsiAyniDegisti} trackColor={{ true: renk.ana, false: renk.ayrac }} thumbColor={renk.zemin} accessibilityLabel={t('program.otelSayfa.hepsiAyni')} />
       </View>
       {hata ? (
-        <Text style={s.hata} accessibilityLiveRegion="polite" aria-live="polite">
+        <Text style={s.hata} aria-live="polite">
           {hata}
         </Text>
       ) : null}

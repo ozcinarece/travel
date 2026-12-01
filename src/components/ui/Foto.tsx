@@ -1,5 +1,5 @@
 // #390 (PRD §7): uygulamada her uzak fotoğraf bu sarmalayıcıdan çizilir; `expo-image` doğrudan kullanılmaz (lint kuralı ve
-// `fotoOnbellek.test.ts` arama testi). expo-image'ın varsayılanı `disk`: Google Places fotoğrafı cihaz diskine yazılırdı.
+// `__tests__/foto390.test.tsx` arama testi). expo-image'ın varsayılanı `disk`: Google Places fotoğrafı cihaz diskine yazılırdı.
 // Kural: yalnız bizim depomuz (Supabase Storage: kendi kapaklarımız, Commons'tan yüklenenler dahil), Wikimedia Commons ve
 // yerel dosyalar `disk`te kalabilir (KK2). Google adresleri ve tanımadığımız her adres `memory`: bellekte, uygulama kapanınca
 // gider. Böylece yeni bir Google alan adı gelse de diske yazılmaz.

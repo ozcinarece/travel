@@ -1,7 +1,7 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { KartKaydirici } from '@/components/anasayfa/KartKaydirici';
@@ -69,7 +69,6 @@ export default function AnaSayfa() {
   const ekran = useWindowDimensions().width;
 
   const { session, hesapli } = useOturum();
-  const altBosluk = useSafeAreaInsets().bottom;
   const gelenBildirim = useGelenBildirim();
   // #291 KK6: aşağı çekip yenileme gezileri de çeker; veri varken yenileme hata verirse kartlar kalır ve bir kez
   // "Güncellenemedi".
@@ -212,6 +211,13 @@ export default function AnaSayfa() {
   // #406 KK3 → #569 KK8: BO rafları. Bölümler okunamazsa (ya da yayında raf yoksa) amaç rafları kurulur.
   const raflar = useMemo(() => kesfetRaflari(bolumler.data, tumGeziler), [bolumler.data, tumGeziler]);
 
+  // #403 gezi günü açılışı: yalnız açılış kararı (gezi günü yönlendirmesi) beklenirken alt menü gizli; Gezi'ye geçerken bir an
+  // görünüp kaybolmasın. Davet / karşılama beklemesinde menü kalır. Boyamadan önce (`AltMenu` `tabBarStyle`, #754 kalıbı).
+  const gezinme = useNavigation();
+  useLayoutEffect(() => {
+    gezinme.setOptions({ tabBarStyle: acilisGostergesi ? { display: 'none' } : undefined });
+  }, [gezinme, acilisGostergesi]);
+
   if (bekleyenDavet === undefined || karsilamaBekleniyor || karsilanan || acilisGostergesi) {
     return (
       <SafeAreaView style={[s.ekran, s.ortala]}>
@@ -250,7 +256,7 @@ export default function AnaSayfa() {
   return (
     <SafeAreaView style={s.ekran} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: Math.max(24, altBosluk + 16) }}
+        contentContainerStyle={{ paddingBottom: 24 }}
         refreshControl={<RefreshControl refreshing={seyahatler.isRefetching} onRefresh={yenile} />}
       >
         {/* #569 KK1: logo solda, profil yuvarlağı sağda (36 pt Mandalina, 14/800 baş harf; dokunma 44). */}
@@ -338,9 +344,9 @@ export default function AnaSayfa() {
         )}
       </ScrollView>
       {davet.bekleyen ? (
-        <GeriAlBandi metin={t('davet.kutu.geriCevirdin')} olay={davet.bekleyen} onGeriAl={davet.geriAl} alt={Math.max(24, altBosluk + 8)} />
+        <GeriAlBandi metin={t('davet.kutu.geriCevirdin')} olay={davet.bekleyen} onGeriAl={davet.geriAl} alt={24} />
       ) : (
-        <KisaBildirim metin={gelenBildirim ?? bildirim.metin} alt={Math.max(24, altBosluk + 8)} />
+        <KisaBildirim metin={gelenBildirim ?? bildirim.metin} alt={24} />
       )}
     </SafeAreaView>
   );

@@ -12,7 +12,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useIosDuyuru } from '@/components/ui/EklemeDurumSatiri';
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { AltPencere } from '@/components/ui/AltPencere';
 import { Buton } from '@/components/ui/Buton';
@@ -20,6 +19,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import { aliciBasligi, ilkAd, paylasimOzeti, type KisiKipi } from '@/features/paylasim/baslik';
 import { linkiGonder, paylasimLinki, paylasimTekrarYaz, useAcikPaylasim, usePaylasimGuncelle, usePaylasimOlustur, type PaylasimKaynagi } from '@/features/paylasim/sorgular';
 import { t } from '@/i18n';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { ilgiEkli } from '@/lib/ek';
 import { onayIste } from '@/lib/onay';
 import { anaV5, renk, yazi } from '@/theme';
@@ -131,7 +131,8 @@ export function PaylasimCekmecesi({ acik, onKapat, seyahat, benimAdim, gunSayisi
   const hataMetni = cevrimdisi ? t('geziSayfasi.cevrimdisi.baglantiYok') : okumaHatasi ? t('paylasim.okumaHata') : mesaj?.tur === 'hata' ? mesaj.metin : null;
   const bilgiMetni = !hataMetni && mesaj?.tur === 'bilgi' ? mesaj.metin : null;
   // Çekmece sayfada hep bağlı; kapalıyken duyurmaz, açılınca (null → metin) mevcut neden okunur.
-  useIosDuyuru(acik ? (hataMetni ?? bilgiMetni) : null);
+  // #403 tek duyuru kalıbı: iki platformda da (canlı bölge yok, Android'de çift okunmasın).
+  useOlayDuyurusu(acik ? (hataMetni ?? bilgiMetni) : null);
 
   return (
     <AltPencere acik={acik} onKapat={kapanis} kapatEtiketi={t('paylasim.kapat')} gorunus="v6" kaydirilir>
@@ -193,12 +194,12 @@ export function PaylasimCekmecesi({ acik, onKapat, seyahat, benimAdim, gunSayisi
           </View>
         ) : null}
         {hataMetni ? (
-          <View testID="paylasim-mesaj" style={s.hataKutu} accessibilityRole="alert" accessibilityLiveRegion="polite">
+          <View testID="paylasim-mesaj" style={s.hataKutu} accessibilityRole="alert" {...webCanliBolge}>
             <Text style={s.hataMetin}>{hataMetni}</Text>
           </View>
         ) : null}
         {bilgiMetni ? (
-          <Text testID="paylasim-bilgi" style={[s.alt, s.orta]} accessibilityLiveRegion="polite">
+          <Text testID="paylasim-bilgi" style={[s.alt, s.orta]} {...webCanliBolge}>
             {bilgiMetni}
           </Text>
         ) : null}

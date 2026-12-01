@@ -7,7 +7,7 @@ import { FotoKutusu } from '@/components/gezi/GeziParcalari';
 import { AnaGeziKarti } from '@/components/ortak/AnaGeziKarti';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import { Ikon } from '@/components/ui/Ikon';
-import { EklemeDurumSatiri, TEKRAR_HIT_SLOP } from '@/components/ui/EklemeDurumSatiri';
+import { EklemeDurumSatiri, TEKRAR_HIT_SLOP, tekrarAlani } from '@/components/ui/EklemeDurumSatiri';
 import { eklemeHatasi, type EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
 import { kapakTonu } from '@/features/anasayfa/v5';
 import { useIcerikCanli } from '@/features/icerik/fotolar';
@@ -117,7 +117,10 @@ export default function KaydettiklerimEkrani() {
   const bandMetni = bildirim ?? (kaldirilan ? t('kaydettiklerim.kaldirildi') : cevrimdisiEkle ? t('ekleme.baglantiYok') : '');
   // #410 inceleme 2: bandın her hali iki platformda da `announceForAccessibility` ile duyurulur (#387 kalıbı; canlı bölge yok).
   const bantDuyurusu = kaldirilan ? `${bandMetni}. ${t('kaydettiklerim.geriAl')}` : bandMetni || null;
-  useOlayDuyurusu(bantDuyurusu, `${bantOlayi}:${bantDuyurusu ?? ''}`);
+  // #403 çift / çapraz duyuru: bant yalnız çevrimdışı uyarısını taşırken duyurulmaz; çevrimdışına geçiş `baglanti.ts`'te
+  // zaten bir kez duyurulur ("Kaldırıldı" bitip uyarıya dönünce de yeniden okunmaz). Eylem sonuçları her olayda (#410 inceleme 2).
+  const yalnizCevrimdisi = !kaldirilan && !bildirim && cevrimdisiEkle;
+  useOlayDuyurusu(yalnizCevrimdisi ? null : bantDuyurusu, `${bantOlayi}:${bantDuyurusu ?? ''}`);
   const kaldir = (tur: KaydedilenTuru, id: string) => {
     kaydet.mutate({ tur, hedef_id: id, kayitli: true });
     goster({ kaldirilan: { tur, id } });
@@ -260,7 +263,7 @@ export default function KaydettiklerimEkrani() {
         <View style={s.bildirim}>
           <Text style={s.bildirimMetin}>{bandMetni}</Text>
           {kaldirilan ? (
-            <Pressable accessibilityRole="button" onPress={geriAl} hitSlop={TEKRAR_HIT_SLOP}>
+            <Pressable accessibilityRole="button" onPress={geriAl} hitSlop={TEKRAR_HIT_SLOP} style={s.bantDugme}>
               <Text style={s.geriAl}>{t('kaydettiklerim.geriAl')}</Text>
             </Pressable>
           ) : tekrar ? (
@@ -271,7 +274,8 @@ export default function KaydettiklerimEkrani() {
                 setTekrar(null);
                 tekrar();
               }}
-              hitSlop={TEKRAR_HIT_SLOP}>
+              hitSlop={TEKRAR_HIT_SLOP}
+              style={s.bantDugme}>
               <Text style={s.geriAl}>{t('ekleme.tekrarDene')}</Text>
             </Pressable>
           ) : null}
@@ -321,4 +325,6 @@ const s = StyleSheet.create({
   bildirim: { position: 'absolute', left: bosluk.kenar, right: bosluk.kenar, bottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, backgroundColor: renk.metin },
   bildirimMetin: { flex: 1, fontFamily: yazi.kalin, fontSize: 13, color: renk.zemin },
   geriAl: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.vurgu },
+  // #403: "Geri al" / "Tekrar dene" alanı 44 pt; bandın 12'lik iç boşluğuna taşar, bandın görünüşü aynı kalır.
+  bantDugme: { ...tekrarAlani, marginVertical: -12 },
 });
