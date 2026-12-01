@@ -117,16 +117,12 @@ export const geziHaritasi = {
   etiket: '#C25200',
   /** Kalan yol, "Sonra" satırı. */
   ikincil: '#4A5274',
-  /** "Açık" yazısı (yalnız "gezildi / açık" yeşili). */
+  /** "Açık" yazısı (kanvastaki yeşil). */
   acik: '#16A06E',
   /** Mekan rehberi ve ⋯ düğmelerinin kenarı. */
   kenar: '#DDE3F6',
-  kartGolge: 'rgba(14,20,48,0.2)',
-  dugmeGolge: 'rgba(14,20,48,0.18)',
-  hapGolge: 'rgba(14,20,48,0.14)',
   bantZemin: '#FFF4EB',
   bantKenar: '#FFB067',
-  bantGolge: 'rgba(14,20,48,0.10)',
 } as const;
 
 /** #242 (kanvas 23d · Konum izni): Bugün kartındaki izin satırı (Buz zemin, mavi iğne) ve Plan'daki uyarı (açık turuncu, kahve ikon). */
