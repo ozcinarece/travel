@@ -110,7 +110,7 @@ describe('#777 il listesi: ilçe ve bölge seyahatleri kendi ilinin listesini bu
 
   it('KK1.3: city_label’ın her virgüllü parçası 81 il adıyla; Türkçe harf ve büyük harf fark etmez', () => {
     expect(Object.keys(ILLER)).toHaveLength(81);
-    expect(ilEslesmesi(undefined, 'Bodrum, Muğla')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: null });
+    expect(ilEslesmesi(undefined, 'Bodrum, Muğla')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: ['Bodrum'] });
     expect(ilSlugu(undefined, 'Bodrum, MUĞLA, Türkiye')).toBe('mugla');
     expect(ilSlugu(undefined, 'İZMİR')).toBe('izmir');
     expect(ilSlugu(undefined, 'Iğdır')).toBe('igdir');
@@ -128,8 +128,8 @@ describe('#777 il listesi: ilçe ve bölge seyahatleri kendi ilinin listesini bu
     expect(ilEslesmesi(undefined, 'Uzungöl, Çaykara')).toEqual({ slug: 'trabzon', ad: 'Trabzon', ilceler: ['Çaykara'] });
     expect(ilSlugu(undefined, 'UZUNGÖL')).toBe('trabzon');
     expect(ilSlugu(undefined, 'fethiye')).toBe('mugla');
-    // İl adı ilçe adından önce gelir (3. yol 4. yoldan önce), sıra parçadan bağımsız.
-    expect(ilEslesmesi(undefined, 'Fethiye, Muğla')?.ilceler).toBeNull();
+    // İl adı ilçe adından önce gelir (3. yol 4. yoldan önce), sıra parçadan bağımsız; #787 KK1: aynı ilin ilçesi önde.
+    expect(ilEslesmesi(undefined, 'Fethiye, Muğla')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: ['Fethiye'] });
   });
 
   it('KK4: Kapadokya, Safranbolu, Amasra, Sapanca rehbersiz (yalnız şehir adıyla) da kendi ilinde', () => {
@@ -193,5 +193,48 @@ describe('#777 il listesi: ilçe ve bölge seyahatleri kendi ilinin listesini bu
     const liste = [yer(1, 'doga', { ilce: 'Fethiye' }), yer(2, 'tarih', { ilce: 'Bodrum' })];
     expect(ilceOnde(liste, ilEslesmesi(undefined, 'Muğla')?.ilceler)).toEqual(liste);
     expect(ilceOnde(liste, ilEslesmesi({ slug: 'mugla' }, 'Bodrum')?.ilceler)).toEqual(liste);
+  });
+});
+
+describe('#787 il listesi ilçe takibi', () => {
+  it('KK1: virgüllü etikette kalan parça aynı ilin ilçesiyse o ilçe önde', () => {
+    const es = ilEslesmesi(undefined, 'Bodrum, Muğla');
+    expect(es).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: ['Bodrum'] });
+    expect(ilEslesmesi(undefined, 'Muğla, Bodrum, Türkiye')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: ['Bodrum'] });
+    const liste = [
+      { id: 'a', sira: 1, ilce: 'Fethiye' },
+      { id: 'b', sira: 2, ilce: 'Bodrum' },
+      { id: 'c', sira: 3, ilce: 'Bodrum' },
+    ];
+    expect(ilceOnde(liste, es?.ilceler).map((y) => [y.id, y.sira])).toEqual([['b', 1], ['c', 2], ['a', 3]]);
+  });
+
+  it('KK1: kalan parça başka ilin ilçesiyse ya da ilçe değilse il listesi olduğu gibi', () => {
+    expect(ilEslesmesi(undefined, 'Fethiye, Antalya')).toEqual({ slug: 'antalya', ad: 'Antalya', ilceler: null });
+    expect(ilEslesmesi(undefined, 'Muğla, Türkiye')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: null });
+    expect(ilEslesmesi(undefined, 'Muğla')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: null });
+  });
+
+  it('KK1: il rehberi olan şehirde de ("Kadıköy, İstanbul") aynı ilin ilçesi önde', () => {
+    expect(ilEslesmesi({ slug: 'istanbul' }, 'Kadıköy, İstanbul')).toEqual({ slug: 'istanbul', ad: 'İstanbul', ilceler: ['Kadıköy'] });
+    expect(ilEslesmesi({ slug: 'antalya' }, 'Konyaaltı, Antalya, Türkiye')).toEqual({ slug: 'antalya', ad: 'Antalya', ilceler: ['Konyaaltı'] });
+    expect(ilEslesmesi({ slug: 'istanbul' }, 'İstanbul')).toEqual({ slug: 'istanbul', ad: 'İstanbul', ilceler: null });
+    expect(ilEslesmesi({ slug: 'istanbul' }, 'Bodrum, Muğla')).toEqual({ slug: 'istanbul', ad: 'İstanbul', ilceler: null });
+  });
+
+  it('KK1: belirsiz ilçe adı il yazılınca o ilde çözülür ("Kemer, Antalya"); tek başına eşleşmez', () => {
+    expect(ilEslesmesi(undefined, 'Kemer, Antalya')).toEqual({ slug: 'antalya', ad: 'Antalya', ilceler: ['Kemer'] });
+    expect(ilEslesmesi(undefined, 'Kemer, Muğla')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: null });
+    expect(ilEslesmesi(undefined, 'Kemer')).toBeNull();
+    // "Merkez" il bağlamında da ilçe sayılmaz.
+    expect(ilEslesmesi(undefined, 'Merkez, Muğla')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: null });
+  });
+
+  it('KK4: "Ortahisar" belirsiz (Trabzon ilçesi, Ürgüp beldesi): tek başına eşleşme yok, Google yedeği', () => {
+    expect(ilEslesmesi(undefined, 'Ortahisar')).toBeNull();
+    expect(ILCE_ILI.ortahisar).toBeUndefined();
+    // İl adı da yazılmışsa o ilde çözülür; Ortahisar yerleri Trabzon listesinde önde kalır.
+    expect(ilEslesmesi(undefined, 'Ortahisar, Trabzon')).toEqual({ slug: 'trabzon', ad: 'Trabzon', ilceler: ['Ortahisar'] });
+    expect(ilEslesmesi(undefined, 'Ortahisar, Nevşehir')).toEqual({ slug: 'nevsehir', ad: 'Nevşehir', ilceler: null });
   });
 });

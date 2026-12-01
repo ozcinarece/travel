@@ -468,7 +468,6 @@ export const ILCE_ILI: Readonly<Record<string, { il: string; ilceler: readonly s
   'onikisubat': { il: 'kahramanmaras', ilceler: ['Onikişubat'] },
   'orta': { il: 'cankiri', ilceler: ['Orta'] },
   'ortaca': { il: 'mugla', ilceler: ['Ortaca'] },
-  'ortahisar': { il: 'trabzon', ilceler: ['Ortahisar'] },
   'osmancik': { il: 'corum', ilceler: ['Osmancık'] },
   'osmaneli': { il: 'bilecik', ilceler: ['Osmaneli'] },
   'osmangazi': { il: 'bursa', ilceler: ['Osmangazi'] },
@@ -612,4 +611,31 @@ export const ILCE_ILI: Readonly<Record<string, { il: string; ilceler: readonly s
   'yusufeli': { il: 'artvin', ilceler: ['Yusufeli'] },
   'zara': { il: 'sivas', ilceler: ['Zara'] },
   'zile': { il: 'tokat', ilceler: ['Zile'] },
+};
+
+/**
+ * #787: belirsiz ilçe adının anahtarı → il slug'ı → o ilin listesindeki `ilce` adı. Yalnız il de bilinirken kullanılır
+ * ("Kemer, Antalya"); tek başına bu adlar eşleşmez (Google yedeği).
+ */
+export const IL_BAGLAMLI_ILCE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'aksu': { 'antalya': 'Aksu', 'isparta': 'Aksu' },
+  'altinyayla': { 'burdur': 'Altınyayla' },
+  'aydincik': { 'mersin': 'Aydıncık', 'yozgat': 'Aydıncık' },
+  'ayvacik': { 'canakkale': 'Ayvacık' },
+  'edremit': { 'balikesir': 'Edremit', 'van': 'Edremit' },
+  'eregli': { 'zonguldak': 'Ereğli' },
+  'golbasi': { 'adiyaman': 'Gölbaşı', 'ankara': 'Gölbaşı' },
+  'gonen': { 'balikesir': 'Gönen', 'isparta': 'Gönen' },
+  'kale': { 'malatya': 'Kale' },
+  'kemer': { 'antalya': 'Kemer' },
+  'ortahisar': { 'trabzon': 'Ortahisar' },
+  'ortakoy': { 'corum': 'Ortaköy' },
+  'pazar': { 'rize': 'Pazar', 'tokat': 'Pazar' },
+  'pinarbasi': { 'kastamonu': 'Pınarbaşı' },
+  'saray': { 'tekirdag': 'Saray' },
+  'ulubey': { 'ordu': 'Ulubey', 'usak': 'Ulubey' },
+  'yenice': { 'karabuk': 'Yenice' },
+  'yenipazar': { 'aydin': 'Yenipazar', 'bilecik': 'Yenipazar' },
+  'yenisehir': { 'mersin': 'Yenişehir' },
+  'yesilyurt': { 'malatya': 'Yeşilyurt' },
 };
