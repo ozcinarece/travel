@@ -52,6 +52,7 @@ describe('#898 KK1 · Eşya listeme git çantaya geri döner', () => {
     expect(e.getPathname()).toBe('/seyahat/t1/canta');
     act(() => fireEvent.press(screen.getByTestId('listeme-git')));
     expect(e.getPathname()).toBe('/kisi/ece');
+    expect(e.getSearchParams()).toEqual(expect.objectContaining({ sekme: 'cantam' }));
     act(() => router.back());
     expect(e.getPathname()).toBe('/seyahat/t1/canta');
     act(() => router.back());
@@ -67,7 +68,7 @@ describe('#898 KK1 · Eşya listeme git çantaya geri döner', () => {
     cantamaGit('ece', { yerine: true });
     expect(replace).toHaveBeenLastCalledWith('/(tabs)/profil');
     cantamaGit('ece', { it: true });
-    expect(push).toHaveBeenLastCalledWith({ pathname: '/kisi/[id]', params: { id: 'ece' } });
+    expect(push).toHaveBeenLastCalledWith({ pathname: '/kisi/[id]', params: { id: 'ece', sekme: 'cantam' } });
   });
 });
 
@@ -94,7 +95,8 @@ describe('#898 KK6 · tablonun alt boşluğu klavyeyle artar', () => {
   it('klavye kapalıyken güvenli alan; açıkken klavyenin örttüğü kadar fazla; bant varken bandın üstünde', () => {
     expect(tabloAltBoslugu({ bant: false, klavye: 0, altKenar: 0 })).toBe(24);
     expect(tabloAltBoslugu({ bant: false, klavye: 0, altKenar: 34 })).toBe(50);
-    expect(tabloAltBoslugu({ bant: false, klavye: 300, altKenar: 34 })).toBe(350);
+    // Klavye açıkken güvenli alan eklenmez (klavye örter).
+    expect(tabloAltBoslugu({ bant: false, klavye: 300, altKenar: 34 })).toBe(308);
     expect(tabloAltBoslugu({ bant: true, klavye: 300, altKenar: 34 })).toBe(308 + 72);
     expect(tabloAltBoslugu({ bant: true, klavye: 0, altKenar: 0 })).toBe(16 + 72);
   });

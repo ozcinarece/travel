@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { act } from 'react';
-import { Dimensions, Keyboard, StyleSheet, type KeyboardEvent } from 'react-native';
+import { Dimensions, Keyboard, StyleSheet, TextInput, type KeyboardEvent } from 'react-native';
 
 import { Ikon } from '@/components/ui/Ikon';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
@@ -906,6 +906,74 @@ describe('#898 Profil › Çantam küçükler', () => {
     }
   });
 
+  it('KK5: "Bitti" listede olan adda klavyeyi kapatmaz, bir şey yazmaz', async () => {
+    const kapat = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    try {
+      mockDb.tablolar.esyalar = [MAYO];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const yazilan = mockDb.yazilan.length;
+      fireEvent.changeText(screen.getByLabelText('Yeni eşya yaz…'), ' mayo ');
+      fireEvent(screen.getByLabelText('Yeni eşya yaz…'), 'submitEditing');
+      expect(kapat).not.toHaveBeenCalled();
+      expect(mockDb.yazilan).toHaveLength(yazilan);
+      // Mevcut geri bildirim: "Ekle" sönük.
+      expect(screen.getByTestId('esya-yeni-ekle').props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+      expect(screen.getByLabelText('Yeni eşya yaz…').props.value).toBe(' mayo ');
+    } finally {
+      kapat.mockRestore();
+    }
+  });
+
+  it('KK5: istek sürerken "Bitti"yle yazılan ikinci ad sıraya alınır, istek bitince eklenir; klavye kapanmaz', async () => {
+    const kapat = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    try {
+      mockDb.tablolar.esyalar = [MAYO];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const kutu = () => screen.getByLabelText('Yeni eşya yaz…');
+      fireEvent.changeText(kutu(), 'Termos');
+      fireEvent(kutu(), 'submitEditing');
+      // İstek sürüyor: ikinci ad yazılıp "Bitti".
+      fireEvent.changeText(kutu(), 'Şemsiye');
+      fireEvent(kutu(), 'submitEditing');
+      expect(kapat).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.getByText('Tümü (3)')).toBeTruthy());
+      const eklenen = mockDb.yazilan.filter((y) => y.tablo === 'esyalar' && y.tur === 'insert').map((y) => (y.veri as { ad: string }).ad);
+      expect(eklenen).toEqual(['Termos', 'Şemsiye']);
+      await waitFor(() => expect(kutu().props.value).toBe(''));
+      expect(kapat).not.toHaveBeenCalled();
+    } finally {
+      kapat.mockRestore();
+    }
+  });
+
+  it('KK5: istek sürerken kullanıcı klavyeyi kapattıysa yanıt gelince kutu yeniden odaklanmaz; kapatmadıysa odak geri verilir', async () => {
+    // Test ortamında TextInput sahte bir sınıf; `focus` prototipte.
+    const odak = jest.spyOn((TextInput as unknown as { prototype: { focus: () => void } }).prototype, 'focus');
+    try {
+      mockDb.tablolar.esyalar = [MAYO];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const kutu = () => screen.getByLabelText('Yeni eşya yaz…');
+      // Kapatmadı: odak geri verilir. (Sahte `focus` testler arasında ortak; sayım farkla.)
+      const ilk = odak.mock.calls.length;
+      fireEvent.changeText(kutu(), 'Termos');
+      fireEvent(kutu(), 'submitEditing');
+      await waitFor(() => expect(screen.getByText('Tümü (2)')).toBeTruthy());
+      await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
+      // İstek sürerken boş alana dokundu (kutu odağı kaybetti): yanıt gelince odak verilmez.
+      fireEvent.changeText(kutu(), 'Şemsiye');
+      fireEvent(kutu(), 'submitEditing');
+      fireEvent(kutu(), 'blur');
+      await waitFor(() => expect(screen.getByText('Tümü (3)')).toBeTruthy());
+      await waitFor(() => expect(kutu().props.value).toBe(''));
+      expect(odak.mock.calls.length).toBe(ilk + 1);
+    } finally {
+      odak.mockRestore();
+    }
+  });
+
   it('KK6: klavye açıkken tablonun alt boşluğu klavyenin örttüğü kadar artar', async () => {
     const dinleyiciler: Record<string, (e: KeyboardEvent) => void> = {};
     const casus = jest.spyOn(Keyboard, 'addListener').mockImplementation(((olay: string, f: (e: KeyboardEvent) => void) => {
@@ -921,7 +989,7 @@ describe('#898 Profil › Çantam küçükler', () => {
       expect(kapali).toBe(24);
       const yukseklik = Dimensions.get('window').height;
       act(() => dinleyiciler.keyboardWillShow({ endCoordinates: { screenX: 0, screenY: yukseklik - 300, width: 390, height: 300 } } as KeyboardEvent));
-      expect(alt()).toBe(kapali + 300);
+      expect(alt()).toBe(308);
       act(() => dinleyiciler.keyboardWillHide({} as KeyboardEvent));
       expect(alt()).toBe(kapali);
     } finally {

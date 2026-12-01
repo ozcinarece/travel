@@ -17,6 +17,8 @@ export type SecimSecenegi = {
   ipucu?: string;
   rozet?: { sayi: number; etiket: string };
   secili?: boolean;
+  /** Ekran okuyucu etiketi, görünen metinden farklıysa (#898 KK7: görünen "✓" seçili durumla çift okunmasın). */
+  erisimEtiketi?: string;
 };
 
 /** Satırın erişilebilirlik durumu: pasif ve seçili; ikisi de yoksa undefined. */
@@ -63,7 +65,7 @@ export function SecimMenusu({ acik, baslik, secenekler, onKapat, gorunus, onKapa
                 // #570 KK4: pasif satır "…, devre dışı" okunur. #898 KK7: seçili satır "seçili" okunur.
                 accessibilityState={secenekDurumu(o)}
                 accessibilityHint={o.ipucu}
-                accessibilityLabel={o.rozet?.etiket}
+                accessibilityLabel={o.erisimEtiketi ?? o.rozet?.etiket}
                 onPress={() => {
                   onKapat();
                   o.onPress();

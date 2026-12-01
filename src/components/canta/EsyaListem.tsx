@@ -89,12 +89,12 @@ function useKlavyeOrtusmesi(kok: RefObject<View | null>): { ortusme: number; yer
 
 /**
  * #898 KK6: tablonun alt boşluğu. Bant varsa bandın üstünde biter (bant klavyeyle kalkar); yoksa klavye açıkken klavyenin örttüğü
- * kadar artar (son satırlar klavyenin altında kalmaz), kapalıyken güvenli alan.
+ * kadar (+8) olur (son satırlar klavyenin altında kalmaz; klavye güvenli alanı zaten örter), kapalıyken güvenli alan.
  */
 export function tabloAltBoslugu({ bant, klavye, altKenar }: { bant: boolean; klavye: number; altKenar: number }): number {
   const altBant = Math.max(16, altKenar + 8);
-  if (bant) return (klavye > 0 ? klavye + 8 : altBant) + 72;
-  return altBant + 8 + klavye;
+  const taban = klavye > 0 ? klavye + 8 : altBant;
+  return bant ? taban + 72 : klavye > 0 ? taban : altBant + 8;
 }
 
 export function EsyaListem() {
@@ -152,12 +152,28 @@ export function EsyaListem() {
   const eklenebilir = yuklendi && !!temizAd && !zatenVar && !ekle.isPending;
 
   const odakla = () => kutu.current?.focus();
-  // #898 KK5: klavyenin "Bitti" tuşu eklenecek ad varken ekler ve kutu odakta kalır (hızlı ekleme); kutu boşken (ya da ad
-  // eklenemezken) klavyeyi kapatır.
-  const bitti = () => (eklenebilir ? yeniEkle() : Keyboard.dismiss());
+  // #898 KK5: istek sürerken kutu odağı kaybettiyse (kullanıcı boş alana dokundu, klavyeyi kapattı) yanıt gelince klavye yeniden
+  // açılmaz; odak yalnız kullanıcı kapatmadıysa geri verilir.
+  const odakKaybedildi = useRef(false);
+  // #898 KK5: istek sürerken "Bitti"yle yazılan ikinci ad sıraya alınır; istek bitince gönderilir (hata olursa sıra düşer).
+  const [sirada, setSirada] = useState(false);
+  /**
+   * #898 KK5: klavyenin "Bitti" tuşu. Kutu boşken klavyeyi kapatır; ad eklenebilirse ekler ve kutu odakta kalır (hızlı ekleme);
+   * istek sürerken ad sıraya alınır; ad listede zaten varsa ya da liste yüklenmediyse hiçbir şey yapmaz (klavye açık kalır,
+   * "Ekle" sönük).
+   */
+  const bitti = () => {
+    if (!temizAd) {
+      setSirada(false);
+      Keyboard.dismiss();
+    } else if (zatenVar || !yuklendi) return;
+    else if (ekle.isPending || mesgul.current) setSirada(true);
+    else yeniEkle();
+  };
   const yeniEkle = () => {
     if (!eklenebilir || mesgul.current) return;
     mesgul.current = true;
+    odakKaybedildi.current = false;
     const gonderilen = adRef.current;
     setEkleHatasi(null);
     ekle.mutate(
@@ -171,14 +187,25 @@ export function EsyaListem() {
             setTurler([]);
           }
         },
-        onError: () => setEkleHatasi({ olay: Date.now() }),
+        onError: () => {
+          setSirada(false);
+          setEkleHatasi({ olay: Date.now() });
+        },
         onSettled: () => {
           mesgul.current = false;
-          odakla();
+          if (!odakKaybedildi.current) odakla();
         },
       },
     );
   };
+
+  // Sıradaki ad: istek bitince (yeni değerlerle) gönderilir.
+  useEffect(() => {
+    if (!sirada || ekle.isPending || mesgul.current) return;
+    setSirada(false);
+    yeniEkle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız sıra ve istek durumu değişince
+  }, [sirada, ekle.isPending]);
 
   const ac = (esya: Esya) => {
     setHata(null);
@@ -242,6 +269,9 @@ export function EsyaListem() {
             returnKeyType="done"
             submitBehavior="submit"
             onSubmitEditing={bitti}
+            onBlur={() => {
+              odakKaybedildi.current = true;
+            }}
             style={s.kutu}
             testID="esya-yeni-kutu"
           />

@@ -388,8 +388,9 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
         acik={siralamaMenu}
         baslik={t('listem.sirala', { ne: '' }).replace(/:\s*$/, '')}
         secenekler={[
-          { etiket: t('listem.siralaPlan'), onPress: () => setSiralama('plan') },
-          { etiket: t('listem.siralaOy'), onPress: () => setSiralama('oy') },
+          // #898 KK7: seçili sıralama ekran okuyucuya "seçili".
+          { etiket: t('listem.siralaPlan'), secili: siralama === 'plan', onPress: () => setSiralama('plan') },
+          { etiket: t('listem.siralaOy'), secili: siralama === 'oy', onPress: () => setSiralama('oy') },
         ]}
         onKapat={() => setSiralamaMenu(false)}
       />

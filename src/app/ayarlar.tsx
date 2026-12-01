@@ -142,6 +142,8 @@ export default function AyarlarEkrani() {
           const secili = !!p && gorunenGizlilik(p.map_visibility) === g;
           return {
             etiket: `${t(`profilV12.gizlilikSecenek.${g}`)}${secili ? ` ${t('profilV12.secili')}` : ''}`,
+            // #898 KK7: görünen "✓" ekran okuyucuda okunmaz; seçili durum `secili`den.
+            erisimEtiketi: t(`profilV12.gizlilikSecenek.${g}`),
             secili,
             onPress: () => {
               if (!secili) guncelle.mutate({ map_visibility: g });

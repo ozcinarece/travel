@@ -47,8 +47,9 @@ export const gecerliSekme = (ham: string | null | undefined): ProfilSekmesi | nu
  * Seçili sekme ve değiştirici. `kullanici` kendi profilinde oturumdaki kullanıcı, arkadaşın profilinde `null` (kayıt okunmaz ve
  * yazılmaz). `hazir` false iken cihazdaki kayıt okunuyor (gövde çizilmez; önce Özet görünüp sekme atlamasın).
  */
-export function useProfilSekmesi(kullanici: string | null): { sekme: ProfilSekmesi; sec: (s: ProfilSekmesi) => void; hazir: boolean } {
-  const onceki = kullanici ? bellekte.get(kullanici) : undefined;
+export function useProfilSekmesi(kullanici: string | null, ilk?: ProfilSekmesi | null): { sekme: ProfilSekmesi; sec: (s: ProfilSekmesi) => void; hazir: boolean } {
+  // #898: dışarıdan belli bir sekmeyle açılan ekran (çantadan "Eşya listeme git") o sekmeyle başlar; kayıt okunmaz, yazılmaz.
+  const onceki = ilk ?? (kullanici ? bellekte.get(kullanici) : undefined);
   const [sekme, setSekme] = useState<ProfilSekmesi>(onceki ?? 'ozet');
   const [hazir, setHazir] = useState(!kullanici || onceki !== undefined);
   useEffect(() => {
