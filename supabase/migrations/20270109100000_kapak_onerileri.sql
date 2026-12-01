@@ -4,7 +4,8 @@
 -- kapağı olur (atıf `kapak_atif`'e yazılır). Adaylar uygulamaya görünmez: tablo ve kova yalnız admin; uygulama rolleri okuyamaz.
 -- Google fotoğrafı hiç girmez (PRD §7): kaynak yalnız Wikimedia Commons ya da Pexels; adresler kısıtla denetlenir.
 -- Veri silen ifade yok (scripts/veri-silen.mjs). Yabancı anahtardaki `on delete cascade`: gezi ya da şehir silinince
--- önerisi de gider (bekçi bunu veri silme saymaz; yeni tablo, mevcut veriye dokunmaz).
+-- önerisi de gider (bekçi bunu veri silme saymaz; yeni tablo, mevcut veriye dokunmaz). supabase-migrate dosyayı ve
+-- schema_migrations kaydını tek istekte (tek işlem) uygular: bir ifade düşerse hiçbiri kalmaz.
 
 create table public.kapak_onerileri (
   id uuid primary key default gen_random_uuid(),
@@ -86,8 +87,9 @@ begin
   if o.id is null then
     raise exception 'bekleyen öneri bulunamadı' using errcode = 'P0002';
   end if;
-  -- Adres tam olarak <proje>/storage/v1/object/public/icerik/kapak/oneri/<önerinin yolu> olmalı (başka dosya kapak yapılamaz).
-  if p_kapak_url is null or p_kapak_url !~ '^https://[^/]+/storage/v1/object/public/icerik/kapak/oneri/'
+  -- Adres tam olarak https://<proje>.supabase.co/storage/v1/object/public/icerik/kapak/oneri/<önerinin yolu> olmalı: başka
+  -- sunucu, başka kova ya da başka dosya kapak yapılamaz (proje adı SQL'de bilinmez; Supabase alan adına sabitlenir).
+  if p_kapak_url is null or p_kapak_url !~ '^https://[a-z0-9-]+\.supabase\.co/storage/v1/object/public/icerik/kapak/oneri/'
      or substr(p_kapak_url, strpos(p_kapak_url, '/icerik/kapak/oneri/') + char_length('/icerik/kapak/oneri/')) <> o.yol then
     raise exception 'kapak adresi önerinin dosyası değil' using errcode = '22023';
   end if;

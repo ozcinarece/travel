@@ -2,15 +2,14 @@
 //   "kapak_onerileri": [{"kaynak": "commons" | "pexels", "kaynak_url": "<dosyanın kendisi>", "sayfa_url": "<sayfası>",
 //                        "lisans": "CC BY-SA 4.0", "yazar": "Ad Soyad", "atif": "Foto: Ad Soyad · CC BY-SA 4.0"}]
 // Yalnız ticari kullanıma açık lisanslar: Commons'ta CC0, PD (kamu malı), CC BY, CC BY-SA; Pexels'te Pexels lisansı.
-// NC, ND ve Google fotoğrafı reddedilir. İçerik hattı (`yukle`, `kapak-oneri`) önerileri runner'da indirir, uzun kenarı
-// ≤ 1600 px WebP yapar (`gorsel-isle.cjs`, sharp ayrı süreçte, ortamsız) ve ÖZEL `kapak-aday` kovasına koyar; BO'da Ece
-// onaylayınca kapak olur. Fotoğraf dosyaları repoya girmez; planda yalnız adres ve lisans bilgisi durur.
+// NC, ND ve Google fotoğrafı reddedilir. İçerik hattı (`yukle`, `kapak-oneri`) üç adımda çalışır (icerik.yml): (a) secret'sız
+// adımda indirir (`kapak-indir.mjs`), (b) secret'sız ve ayrı bir kullanıcıyla (nobody) sharp ile uzun kenarı ≤ 1600 px WebP
+// yapar (`gorsel-isle.cjs`), (c) secret'lı adımda (hat.mjs) WebP'yi denetleyip ÖZEL `kapak-aday` kovasına koyar ve satırı yazar.
+// BO'da Ece onaylayınca kapak olur. Fotoğraf dosyaları repoya girmez; planda yalnız adres ve lisans bilgisi durur.
 // Loglara yalnız slug, kaynak, lisans kısa adı ve sayı yazılır (hepsi herkese açık; Google verisi değil).
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import path from 'node:path';
 
-import { EN_BUYUK_KAPAK, KULLANICI_AJANI } from './kapak.mjs';
+import { EN_BUYUK_KAPAK, kapakIndir } from './kapak.mjs';
 
 export const EN_COK_ONERI = 3;
 export const ONERI_ALANLARI = ['kaynak', 'kaynak_url', 'sayfa_url', 'lisans', 'yazar', 'atif'];
@@ -44,6 +43,26 @@ function adresAl(metin) {
   }
 }
 
+const cozulmus = (m) => {
+  try {
+    return decodeURIComponent(m).replace(/ /g, '_');
+  } catch {
+    return null;
+  }
+};
+
+/** Dosya ile sayfa aynı fotoğraf mı: Pexels'te foto numarası, Commons'ta dosya adı (boşluk = alt çizgi). */
+export function ayniDosya(kaynak, dosya, sayfa) {
+  if (kaynak === 'pexels') {
+    const a = /^\/photos\/(\d+)\//.exec(dosya.pathname)?.[1];
+    const b = /(?:-|\/)(\d+)\/?$/.exec(sayfa.pathname)?.[1];
+    return !!a && a === b;
+  }
+  const a = cozulmus(dosya.pathname.split('/').pop() ?? '');
+  const b = cozulmus(sayfa.pathname.slice('/wiki/File:'.length));
+  return !!a && a === b;
+}
+
 /** Tek önerinin hataları (yol: `gezi.kapak_onerileri[0]`). */
 export function oneriDenetle(o, yol) {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return [`${yol}: nesne olmalı`];
@@ -65,6 +84,9 @@ export function oneriDenetle(o, yol) {
   }
   if (typeof o.sayfa_url === 'string' && (!sayfa || !kural.sayfa(sayfa) || o.sayfa_url.length > EN_UZUN_URL)) {
     h.push(`${yol}.sayfa_url: ${o.kaynak === 'commons' ? 'https://commons.wikimedia.org/wiki/File:…' : 'https://www.pexels.com/photo/…'} olmalı (en çok ${EN_UZUN_URL} karakter)`);
+  }
+  if (dosya && sayfa && kural.dosya(dosya) && kural.sayfa(sayfa) && !ayniDosya(o.kaynak, dosya, sayfa)) {
+    h.push(`${yol}: kaynak_url ile sayfa_url aynı fotoğrafı göstermiyor (${o.kaynak === 'pexels' ? 'fotoğraf numarası' : 'dosya adı'} farklı)`);
   }
   if (typeof o.lisans === 'string' && o.lisans.trim()) {
     if (NC_ND.test(o.lisans)) h.push(`${yol}.lisans: ${o.lisans} ticari kullanıma ya da değiştirmeye kapalı (NC/ND kabul edilmez)`);
@@ -171,48 +193,46 @@ export function oneriIndirmeUygun(adres) {
   return !!u && (u.hostname === 'upload.wikimedia.org' || u.hostname === 'images.pexels.com');
 }
 
-/** Tek dosya indirir: yalnız izinli CDN, yönlendirme izlenmez, en çok 5 MB. */
-export async function oneriIndir(adres, { fetchFn = fetch } = {}) {
-  if (!oneriIndirmeUygun(adres)) throw new Error('adres izinli değil (yalnız upload.wikimedia.org, images.pexels.com)');
-  const cevap = await fetchFn(adres, { headers: { 'user-agent': KULLANICI_AJANI }, redirect: 'error' });
-  if (!cevap.ok) throw new Error(`indirme ${cevap.status}`);
-  const uzunluk = Number(cevap.headers?.get?.('content-length'));
-  if (Number.isFinite(uzunluk) && uzunluk > EN_BUYUK_KAPAK) {
-    await cevap.body?.cancel?.();
-    throw new Error("dosya 5 MB'tan büyük");
-  }
-  const govde = Buffer.from(await cevap.arrayBuffer());
-  if (govde.length > EN_BUYUK_KAPAK) throw new Error("dosya 5 MB'tan büyük");
-  return govde;
+/** Tek dosya indirir: yalnız iki CDN, yönlendirme izlenmez, en çok 5 MB (başlık yoksa akış 5 MB'ta kesilir; kapak.mjs). */
+export function oneriIndir(adres, { fetchFn = fetch } = {}) {
+  return kapakIndir(adres, { fetchFn, uygun: oneriIndirmeUygun, hata: 'adres izinli değil (yalnız upload.wikimedia.org, images.pexels.com)' });
 }
 
-// İş akışı repo kökünden çalışır (node scripts/icerik/hat.mjs).
-const ISLEYICI = path.resolve('scripts/icerik/gorsel-isle.cjs');
+/** (a)–(c) adımları arasında dosya adı: yoldan türetilir (`gezi/slug/x.webp` → `gezi__slug__x`). */
+export function dosyaAdi(yol) {
+  return yol.replace(/\.webp$/, '').replace(/\//g, '__');
+}
+
+/** WebP mi ve en çok 5 MB mı (RIFF....WEBP). (c) adımı, (b)'nin çıktısına güvenmeden denetler. */
+export function webpGecerli(govde) {
+  return (
+    Buffer.isBuffer(govde) &&
+    govde.length > 12 &&
+    govde.length <= EN_BUYUK_KAPAK &&
+    govde.toString('ascii', 0, 4) === 'RIFF' &&
+    govde.toString('ascii', 8, 12) === 'WEBP'
+  );
+}
 
 /**
- * Görseli uzun kenarı ≤ 1600 px WebP'ye çevirir. sharp ayrı bir Node sürecinde çalışır, ORTAM DEĞİŞKENİ VERİLMEZ (secret'lar
- * üçüncü parti koda ulaşmaz); modül dizini `GORSEL_DIZIN` iş akışının ayrı adımında `--ignore-scripts` ile kurulur.
+ * Önerileri hazırlar: biçim (`kapakOnerileriDenetle` çağıran yapar), Commons beyanı Commons API'den, indirme adresleri.
+ * Döner {istekler, hatalar}. `commonsBilgisiFn`: kapak.mjs `commonsBilgisi`.
  */
-export function webpYap(govde, { dizin = process.env.GORSEL_DIZIN, isleyici = ISLEYICI, spawnFn = spawn } = {}) {
-  if (!dizin) return Promise.reject(new Error('GORSEL_DIZIN yok (görüntü aracı kurulmadı)'));
-  return new Promise((coz, reddet) => {
-    const surec = spawnFn(process.execPath, [isleyici, dizin, String(KAPAK_KENAR)], { env: {}, stdio: ['pipe', 'pipe', 'pipe'] });
-    const parcalar = [];
-    let boy = 0;
-    surec.stdout.on('data', (p) => {
-      boy += p.length;
-      if (boy <= EN_BUYUK_KAPAK) parcalar.push(p);
-    });
-    surec.stderr.on('data', () => {});
-    surec.on('error', () => reddet(new Error('görüntü aracı çalışmadı')));
-    surec.on('close', (kod) => {
-      if (kod !== 0) reddet(new Error('görsel çevrilemedi'));
-      else if (boy > EN_BUYUK_KAPAK || boy === 0) reddet(new Error('çevrilen görsel boş ya da çok büyük'));
-      else coz(Buffer.concat(parcalar));
-    });
-    surec.stdin.on('error', () => {});
-    surec.stdin.end(govde);
-  });
+export async function onerileriHazirla(plan, { commonsBilgisiFn }) {
+  const istekler = oneriIstekleri(plan);
+  const commons = istekler.filter((i) => i.kaynak === 'commons');
+  const hatalar = [];
+  if (commons.length) {
+    let bilgi;
+    try {
+      bilgi = await commonsBilgisiFn(commons.map((i) => commonsBasligi(i.sayfa_url)).filter(Boolean));
+    } catch (e) {
+      return { istekler, hatalar: [`öneri lisansı okunamadı (${e.message})`] };
+    }
+    hatalar.push(...commonsUyumu(commons, bilgi));
+  }
+  for (const i of istekler) if (i.kaynak === 'pexels') i.indir = pexelsIndirmeAdresi(i.kaynak_url);
+  return { istekler, hatalar };
 }
 
 /** Veritabanına giden veri (`icerik_kapak_onerisi_yaz`): hedef başına {hedef, slug, oneriler[]}. */

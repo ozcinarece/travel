@@ -7790,6 +7790,10 @@ end $$;
 select pg_temp.hata_bekle($$select public.icerik_kapak_onerisi_yaz('{}')$$, '42501');
 select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://p.supabase.co/storage/v1/object/public/icerik/geziler/baska.webp')$$,
   (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://kotu.ornek.com/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+  (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://p.supabase.co/storage/v1/object/public/icerik/kapak/oneri/x/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+  (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
 select public.kapak_onerisi_onayla((select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null),
   'https://p.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp');
 select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://p.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,

@@ -56,16 +56,34 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "::error::SUPABASE_ACCESS_TOKEN secret'ı tanımlı değil"; exit 1; fi
-      # Bağımlılık kurulmaz (npm ci yok): betikler yalnız Node yerleşikleri kullanır, kurulum betikleri secret'a erişmez.
-      # #882 KK2: tek istisna kapak önerilerinin WebP'ye çevrilmesi. sharp bu adımda (secret YOK) repo dışındaki geçici
-      # dizine, kurulum betikleri çalışmadan (--ignore-scripts) ve sabit sürümle kurulur. Uygulama paketine girmez. Hat onu
-      # ortam değişkeni verilmeyen ayrı bir alt süreçte çalıştırır (scripts/icerik/gorsel-isle.cjs): secret'lar ona ulaşmaz.
-      - name: Görüntü aracı (yalnız kapak önerisi yazılırken)
+      # Hat adımına bağımlılık kurulmaz (npm ci yok): betikler yalnız Node yerleşikleri kullanır. Tek istisna aşağıdaki
+      # secret'sız görsel çevirme adımı (sharp); hat onu yüklemez.
+      # #882 KK2: kapak önerileri üç adımda; ilk ikisinde secret YOK (env'de secret yok, git kimliği bu işlemlerde tutulmaz).
+      # (a) indir: kendi betiğimiz, yalnız upload.wikimedia.org ve images.pexels.com. (b) çevir: sharp, kilit dosyasıyla
+      # (scripts/icerik/sharp/package-lock.json, integrity) `npm ci --ignore-scripts` ile repo dışına kurulur ve AYRI bir
+      # kullanıcıyla (nobody) çalışır; adım sonunda o kullanıcının bütün süreçleri öldürülür, böylece sonraki secret'lı
+      # adımın sürecine (/proc/<pid>/environ) erişemez. (c) Hat (secret'lı): WebP'yi denetler, kovaya koyar, satırı yazar.
+      # sharp uygulama paketine girmez. kuru=true iken bu adımlar çalışmaz (Hat yalnız denetler).
+      - name: Kapak önerisi · indir (secret yok)
         if: (inputs.islem == 'yukle' || inputs.islem == 'kapak-oneri') && !inputs.kuru
-        working-directory: ${{ runner.temp }}
+        env:
+          DOSYA: ${{ inputs.dosya }}
+          KAPAK_DIZIN: ${{ runner.temp }}/kapak
+        run: node scripts/icerik/kapak-indir.mjs
+      - name: Kapak önerisi · WebP'ye çevir (secret yok, ayrı kullanıcı)
+        if: (inputs.islem == 'yukle' || inputs.islem == 'kapak-oneri') && !inputs.kuru
+        env:
+          KAPAK_DIZIN: ${{ runner.temp }}/kapak
         run: |
-          mkdir -p gorsel && cd gorsel
-          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund sharp@0.35.5 > /dev/null
+          # nobody ev dizinine erişemeyebilir: işlenecek her şey /tmp altında, okunur; çıktı yalnız nobody'nin dizininde.
+          ISLE=$(mktemp -d /tmp/kapak-isle.XXXXXX) && chmod 755 "$ISLE"
+          cp scripts/icerik/sharp/package.json scripts/icerik/sharp/package-lock.json scripts/icerik/gorsel-isle.cjs "$ISLE/"
+          (cd "$ISLE" && npm ci --ignore-scripts --omit=dev --no-audit --no-fund > /dev/null)
+          mkdir -p "$ISLE/ham" "$ISLE/webp" && cp -r "$KAPAK_DIZIN/ham/." "$ISLE/ham/" 2>/dev/null || true
+          chmod -R a+rX "$ISLE" && sudo chown nobody "$ISLE/webp"
+          sudo -u nobody env -i PATH="$PATH" "$(command -v node)" "$ISLE/gorsel-isle.cjs" "$ISLE" "$ISLE/ham" "$ISLE/webp"
+          sudo pkill -9 -u nobody || true
+          mkdir -p "$KAPAK_DIZIN/webp" && cp "$ISLE"/webp/*.webp "$KAPAK_DIZIN/webp/" 2>/dev/null || true
       - name: Hat
         if: inputs.islem != 'temizle'
         env:
@@ -75,7 +93,7 @@ jobs:
           ISTEK: ${{ inputs.istek }}
           KURU: ${{ inputs.kuru }}
           CIKTI: ${{ runner.temp }}/sonuc.enc
-          GORSEL_DIZIN: ${{ runner.temp }}/gorsel
+          KAPAK_DIZIN: ${{ runner.temp }}/kapak
         run: node scripts/icerik/hat.mjs
       - name: Şifreli sonucu geçici dala koy
         if: inputs.islem == 'osm' || inputs.islem == 'arastir'

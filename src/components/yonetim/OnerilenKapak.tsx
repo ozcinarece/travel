@@ -21,6 +21,8 @@ type Props = {
   ikincil: { baslik: string; onPress: () => Promise<void> | void };
   /** Başlığın altındaki açıklama (ör. mevcut kapak uyarısı). */
   not?: string;
+  /** "Başkasını göster" (tek sayfa) ya da "Başkası" (toplu sayfa, KK4). */
+  baskasiBaslik?: string;
 };
 
 /**
@@ -29,7 +31,7 @@ type Props = {
  * göster, Hiçbiri / Geç. Görsel dil BO'nun mevcut parçalarından (IcerikFotolari satır kutusu, Hap, üst etiket); kanvasta
  * bu kartın çizimi yok (tasarım bekliyor).
  */
-export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, not }: Props) {
+export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, not, baskasiBaslik = ty('kapakOneri.baskasi') }: Props) {
   const [indeks, setIndeks] = useState(0);
   const [mesgul, setMesgul] = useState<'onay' | 'ikincil' | null>(null);
   const [hata, setHata] = useState(false);
@@ -69,9 +71,10 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, not }: Pr
       {not ? <Text style={s.not}>{not}</Text> : null}
       {hata ? <Text style={s.hata}>{ty('kapakOneri.islemHata')}</Text> : null}
       <View style={s.dugmeler}>
-        <Hap tur="vurgu" baslik={ty('kapakOneri.onayla')} yukleniyor={mesgul === 'onay'} onPress={() => void calistir('onay', () => onOnayla(o))} />
-        {oneriler.length > 1 ? <Hap baslik={ty('kapakOneri.baskasi')} onPress={() => setIndeks((i) => sonrakiOneri(i, oneriler.length))} /> : null}
-        <Hap baslik={ikincil.baslik} yukleniyor={mesgul === 'ikincil'} onPress={() => void calistir('ikincil', ikincil.onPress)} />
+        {/* Bir işlem sürerken diğer düğmeler de basılmaz (çift onay ya da onay sırasında başka öneriye geçme olmasın). */}
+        <Hap tur="vurgu" baslik={ty('kapakOneri.onayla')} yukleniyor={mesgul === 'onay'} devreDisi={!!mesgul} onPress={() => void calistir('onay', () => onOnayla(o))} />
+        {oneriler.length > 1 ? <Hap baslik={baskasiBaslik} devreDisi={!!mesgul} onPress={() => setIndeks((i) => sonrakiOneri(i, oneriler.length))} /> : null}
+        <Hap baslik={ikincil.baslik} yukleniyor={mesgul === 'ikincil'} devreDisi={!!mesgul} onPress={() => void calistir('ikincil', ikincil.onPress)} />
       </View>
     </View>
   );
@@ -86,6 +89,7 @@ export function HedefinOnerilenKapagi({ hedef, id, onKapak }: { hedef: KapakHede
   const sorgu = useKapakOnerileri(hedef, id);
   const yenile = useKapakOneriYenile();
   const oneriler = sorgu.data?.oneriler ?? [];
+  if (sorgu.isError) return <Text style={s.hata}>{ty('kapakOneri.yuklenemedi')}</Text>;
   if (!oneriler.length) return null;
   return (
     <OnerilenKapak

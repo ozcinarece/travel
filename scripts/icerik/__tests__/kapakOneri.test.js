@@ -1,9 +1,10 @@
 // #882 KK1–KK2: kapak önerileri — plan şeması, lisans beyaz listesi (NC/ND ve Google reddedilir), Commons beyanı, indirme sınırı.
-import { EventEmitter } from 'node:events';
-
 import { planDenetle } from '../dogrula.mjs';
 import {
   adayYolu,
+  dosyaAdi,
+  onerileriHazirla,
+  webpGecerli,
   commonsBasligi,
   commonsUyumu,
   kapakOnerileriDenetle,
@@ -12,7 +13,6 @@ import {
   oneriIstekleri,
   oneriVerisi,
   pexelsIndirmeAdresi,
-  webpYap,
 } from '../kapakOneri.mjs';
 
 const commons = (ek = {}) => ({
@@ -75,6 +75,16 @@ describe('kapakOnerileriDenetle (KK1)', () => {
     });
     expect(h).toHaveLength(2);
     expect(kapakOnerileriDenetle({ gezi: { kapak_onerileri: [pexels({ sayfa_url: 'https://www.pexels.com/tr-tr/photo/kale-123456/' })] } })).toEqual([]);
+  });
+
+  it('dosya ve sayfa aynı fotoğraf: Pexels numarası, Commons dosya adı', () => {
+    expect(kapakOnerileriDenetle({ gezi: { kapak_onerileri: [pexels({ sayfa_url: 'https://www.pexels.com/photo/kale-999/' })] } })).toEqual([
+      'gezi.kapak_onerileri[0]: kaynak_url ile sayfa_url aynı fotoğrafı göstermiyor (fotoğraf numarası farklı)',
+    ]);
+    expect(kapakOnerileriDenetle({ gezi: { kapak_onerileri: [commons({ sayfa_url: 'https://commons.wikimedia.org/wiki/File:Baska.jpg' })] } })).toEqual([
+      'gezi.kapak_onerileri[0]: kaynak_url ile sayfa_url aynı fotoğrafı göstermiyor (dosya adı farklı)',
+    ]);
+    expect(kapakOnerileriDenetle({ gezi: { kapak_onerileri: [commons({ sayfa_url: 'https://commons.wikimedia.org/wiki/File:Koza%20Han.jpg' })] } })).toEqual([]);
   });
 
   it('eksik ve bilinmeyen alan; atıf yazarı ve lisansı içerir', () => {
@@ -145,6 +155,20 @@ describe('oneriIndir', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
+  it("başlık yoksa akış 5 MB'ta kesilir", async () => {
+    const parca = new Uint8Array(1024 * 1024);
+    let n = 0;
+    const cancel = jest.fn();
+    const fetchFn = jest.fn(async () => ({
+      ok: true,
+      headers: { get: () => null },
+      body: { getReader: () => ({ read: async () => (n++ < 10 ? { done: false, value: parca } : { done: true }), cancel }) },
+    }));
+    await expect(oneriIndir('https://upload.wikimedia.org/a.jpg', { fetchFn })).rejects.toThrow('5 MB');
+    expect(cancel).toHaveBeenCalled();
+    expect(n).toBeLessThanOrEqual(7);
+  });
+
   it("5 MB'tan büyük dosya okunmaz; yönlendirme izlenmez", async () => {
     const cancel = jest.fn();
     const fetchFn = jest.fn(async () => ({ ok: true, headers: { get: () => String(6 * 1024 * 1024) }, body: { cancel } }));
@@ -154,34 +178,22 @@ describe('oneriIndir', () => {
   });
 });
 
-describe('webpYap', () => {
-  const sahte = (kod, cikti) => {
-    const cagri = {};
-    const spawnFn = (komut, argumanlar, secenek) => {
-      Object.assign(cagri, { argumanlar, secenek });
-      const s = new EventEmitter();
-      s.stdout = new EventEmitter();
-      s.stderr = new EventEmitter();
-      s.stdin = { on() {}, end() {
-        setTimeout(() => {
-          if (cikti) s.stdout.emit('data', cikti);
-          s.emit('close', kod);
-        }, 0);
-      } };
-      return s;
-    };
-    return { spawnFn, cagri };
-  };
-
-  it('alt süreç ortamsız çalışır (secret ulaşmaz), kenar 1600', async () => {
-    const { spawnFn, cagri } = sahte(0, Buffer.from('webp'));
-    await expect(webpYap(Buffer.from('x'), { dizin: '/tmp/g', spawnFn })).resolves.toEqual(Buffer.from('webp'));
-    expect(cagri.secenek.env).toEqual({});
-    expect(cagri.argumanlar.slice(1)).toEqual(['/tmp/g', '1600']);
+describe('adımlar arası dosya (KK2)', () => {
+  it('dosya adı yoldan; WebP denetimi (RIFF…WEBP, ≤ 5 MB)', () => {
+    expect(dosyaAdi('gezi/bursa-bir-gun/0123456789abcdef01234567.webp')).toBe('gezi__bursa-bir-gun__0123456789abcdef01234567');
+    const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 '), Buffer.alloc(20)]);
+    expect(webpGecerli(webp)).toBe(true);
+    expect(webpGecerli(Buffer.from('\xff\xd8\xff\xe0 jpeg dosyası'))).toBe(false);
+    expect(webpGecerli(Buffer.concat([webp, Buffer.alloc(5 * 1024 * 1024)]))).toBe(false);
   });
 
-  it('araç yoksa ya da çeviri düşerse hata', async () => {
-    await expect(webpYap(Buffer.from('x'), { dizin: '' })).rejects.toThrow('GORSEL_DIZIN');
-    await expect(webpYap(Buffer.from('x'), { dizin: '/tmp/g', spawnFn: sahte(1).spawnFn })).rejects.toThrow('çevrilemedi');
+  it('onerileriHazirla: Commons uyuşmazlığı hata; Pexels indirme adresi', async () => {
+    const plan = { gezi: { slug: 'g1', kapak_onerileri: [commons(), pexels()] } };
+    const bilgi = new Map([['File:Koza Han.jpg', { var: true, kabul: true, lisans: 'CC BY 2.0', kucukUrl: 'https://upload.wikimedia.org/t.jpg' }]]);
+    const { istekler, hatalar } = await onerileriHazirla(plan, { commonsBilgisiFn: async () => bilgi });
+    expect(hatalar).toEqual(["gezi g1 öneri 1: planda CC BY-SA 4.0, Commons'ta CC BY 2.0; planı düzelt"]);
+    expect(istekler[1].indir).toMatch(/^https:\/\/images\.pexels\.com\/photos\/123456\//);
+    const dustu = await onerileriHazirla(plan, { commonsBilgisiFn: async () => { throw new Error('ağ'); } });
+    expect(dustu.hatalar).toEqual(['öneri lisansı okunamadı (ağ)']);
   });
 });

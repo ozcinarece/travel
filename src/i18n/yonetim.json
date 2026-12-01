@@ -808,7 +808,6 @@
     "hicbiriOnay": "Bu {n} önerinin hepsi reddedilsin mi?",
     "not": "Onaylayınca kapak olur ve atıf uygulamada kapağın altında görünür. Mevcut kapak varsa yerini alır.",
     "islemHata": "İşlem yapılamadı, tekrar dene.",
-    "onaylandi": "Kapak onaylandı.",
     "toplu": {
       "baslik": "Kapak bekleyenler",
       "sayac": "{n} kapak bekliyor",
@@ -824,7 +823,9 @@
       "mevcutVar": "Şu an bir kapağı var; onaylarsan yerini alır.",
       "oneriYok": "Kapağı yok, öneri de yok. Rehber öneri hazırlayınca burada görünür; istersen kendi fotoğrafını düzenleme sayfasından yükle.",
       "duzenle": "Düzenlemeye git",
-      "yuklenemedi": "Liste yüklenemedi. Sayfayı yenile."
-    }
+      "yuklenemedi": "Liste yüklenemedi. Sayfayı yenile.",
+      "yukleniyor": "Yükleniyor…"
+    },
+    "yuklenemedi": "Kapak önerileri yüklenemedi. Sayfayı yenile."
   }
 }

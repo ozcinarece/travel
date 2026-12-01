@@ -30,7 +30,7 @@ import {
 } from './dogrula.mjs';
 import { eslemeSorgusu, osmAdaylariOku } from './aday.mjs';
 import { commonsBilgisi, kapakDenetimi, kapakIndir, kapakIstekleri, kapakVerisi } from './kapak.mjs';
-import { ADAY_KOVA, commonsBasligi, commonsUyumu, kapakOnerileriDenetle, oneriIndir, oneriIstekleri, oneriVerisi, pexelsIndirmeAdresi, webpYap } from './kapakOneri.mjs';
+import { ADAY_KOVA, dosyaAdi, kapakOnerileriDenetle, onerileriHazirla, oneriVerisi, webpGecerli } from './kapakOneri.mjs';
 import { ilDenetle, ilListesiOku, ilOsmIdleri, ilYuklemeVerisi, kategoriDagilimi } from './il.mjs';
 import { OsmOkumaHatasi, osmKonumlariOku, yuklemeKonumlari } from './konum.mjs';
 import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs';
@@ -630,29 +630,19 @@ async function kapaklariYukle(plan, kapaklar) {
 
 /** #882 KK2: plandaki kapak önerileri; Commons önerisinin lisansı ve dosyası Commons API'den denetlenir (Pexels'te API yok). */
 async function oneriHazirla(plan) {
-  const istekler = oneriIstekleri(plan);
-  const commons = istekler.filter((i) => i.kaynak === 'commons');
-  if (commons.length) {
-    let bilgi;
-    try {
-      bilgi = await commonsBilgisi(commons.map((i) => commonsBasligi(i.sayfa_url)).filter(Boolean));
-    } catch (e) {
-      throw new HatHatasi(`öneri lisansı okunamadı (${e.message}); yüklenmedi`);
-    }
-    const hatalar = commonsUyumu(commons, bilgi);
-    if (hatalar.length) {
-      duyuru('error', `Kapak önerisi sorunu (${hatalar.length})`, hatalar);
-      throw new HatHatasi('kapak önerisinin lisansı Commons ile uyuşmuyor ya da dosya yok; yüklenmedi');
-    }
+  const { istekler, hatalar } = await onerileriHazirla(plan, { commonsBilgisiFn: commonsBilgisi });
+  if (hatalar.length) {
+    duyuru('error', `Kapak önerisi sorunu (${hatalar.length})`, hatalar);
+    throw new HatHatasi('kapak önerisinin lisansı Commons ile uyuşmuyor ya da dosya yok; yüklenmedi');
   }
-  for (const i of istekler) if (i.kaynak === 'pexels') i.indir = pexelsIndirmeAdresi(i.kaynak_url);
   return istekler;
 }
 
 /**
- * #882 KK2: önerileri indirir (yalnız upload.wikimedia.org / images.pexels.com, ≤ 5 MB), uzun kenarı ≤ 1600 px WebP yapar,
- * ÖZEL `kapak-aday` kovasına koyar (onaysız aday; uygulama göremez) ve `kapak_onerileri`'ne satır yazar. KURU: yalnız denetim.
- * Bir öneri inmezse diğerleri devam eder (UYARI).
+ * #882 KK2 · adım (c): önceki iki secret'sız adımın (a: `kapak-indir.mjs` indirir, b: `gorsel-isle.cjs` ayrı kullanıcıyla
+ * WebP yapar) çıktısını `KAPAK_DIZIN/webp/`den alır. Önerinin bilgisi (yol, lisans, atıf) dosyadan değil plandan gelir;
+ * dosya yalnız WebP ve ≤ 5 MB ise ÖZEL `kapak-aday` kovasına konur (onaysız aday; uygulama göremez) ve `kapak_onerileri`'ne
+ * satır yazılır. KURU: yalnız denetim. Bir öneri eksikse diğerleri devam eder (UYARI).
  */
 async function onerileriYukle(oneriler, etiket) {
   if (!oneriler.length) return;
@@ -660,12 +650,20 @@ async function onerileriYukle(oneriler, etiket) {
     duyuru('notice', `Kapak önerisi · ${etiket}`, [`KURU: ${oneriler.length} önerinin biçimi ve lisansı uygun; indirilmedi, yazılmadı`]);
     return;
   }
+  const dizin = ortam.KAPAK_DIZIN;
+  if (!dizin) throw new HatHatasi('KAPAK_DIZIN yok (indirme ve çevirme adımları çalışmadı)');
   const anahtar = await servisAnahtari();
   const yuklenen = [];
   const sorun = [];
   for (const o of oneriler) {
     try {
-      const webp = await webpYap(await oneriIndir(o.indir));
+      let webp;
+      try {
+        webp = await readFile(path.join(dizin, 'webp', `${dosyaAdi(o.yol)}.webp`));
+      } catch {
+        throw new Error('indirilemedi ya da çevrilemedi');
+      }
+      if (!webpGecerli(webp)) throw new Error("WebP değil ya da 5 MB'tan büyük");
       const koy = await fetch(`${PROJE_URL}/storage/v1/object/${ADAY_KOVA}/${o.yol}`, {
         method: 'POST',
         headers: { authorization: `Bearer ${anahtar}`, apikey: anahtar, 'content-type': 'image/webp', 'x-upsert': 'true' },

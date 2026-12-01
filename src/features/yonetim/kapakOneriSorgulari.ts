@@ -63,12 +63,21 @@ export function useKapakBekleyenler() {
  * sonra tek işlemde kapak + atıf yazılır, öneri onaylanır, aynı hedefin diğer bekleyenleri reddedilir.
  */
 export async function kapakOnerisiOnayla(o: KapakOnerisi): Promise<{ kapak_url: string; kapak_atif: KapakAtfi }> {
-  const { error } = await supabase.storage.from(ADAY_KOVA).copy(o.yol, onayYolu(o.yol), { destinationBucket: 'icerik' });
+  const hedefYol = onayYolu(o.yol);
+  const { error } = await supabase.storage.from(ADAY_KOVA).copy(o.yol, hedefYol, { destinationBucket: 'icerik' });
+  const yeniKopya = !error;
   if (error && !/exist/i.test(error.message ?? '')) throw error;
-  return (await hataVer(supabase.rpc('kapak_onerisi_onayla', { p_id: o.id, p_kapak_url: onayKapakUrl(o.yol) }))) as {
-    kapak_url: string;
-    kapak_atif: KapakAtfi;
-  };
+  try {
+    return (await hataVer(supabase.rpc('kapak_onerisi_onayla', { p_id: o.id, p_kapak_url: onayKapakUrl(o.yol) }))) as {
+      kapak_url: string;
+      kapak_atif: KapakAtfi;
+    };
+  } catch (e) {
+    // Onay yazılamadıysa bu çağrının koyduğu kopya geri alınır (herkese açık kovada sahipsiz dosya kalmasın). Önceden var
+    // olan kopyaya dokunulmaz: başka bir hedefin kapağı olabilir.
+    if (yeniKopya) await supabase.storage.from('icerik').remove([hedefYol]).catch(() => {});
+    throw e;
+  }
 }
 
 /** KK3 "Hiçbiri": hedefin bekleyen bütün önerileri reddedilir. */

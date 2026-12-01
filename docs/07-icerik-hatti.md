@@ -220,14 +220,20 @@ Google'dan taze alınır. Mekan rehberleri ayrı dosyalarda: `icerik/yerler/<şe
     erişilebilir adıdır.
   - Aynı dosya aynı hedefe bir kez eklenir; reddedilen öneri yeniden yüklemeyle geri gelmez. Dosyalar repoya girmez:
     planda yalnız adres ve lisans bilgisi.
-  - Yükleme (`yukle` ya da `kapak-oneri`, `kuru=false`): Commons'ta 1600 px küçük boy, Pexels'te CDN'in 1600 px boyu indirilir
-    (yalnız `upload.wikimedia.org` ve `images.pexels.com`, yönlendirme izlenmez, en çok 5 MB), runner'da uzun kenarı
-    ≤ 1600 px **WebP**'ye çevrilir (sharp; iş akışının ayrı adımında, secret'sız ve kurulum betiksiz geçici dizine kurulur,
-    ortamsız alt süreçte çalışır; uygulama paketine girmez) ve özel `kapak-aday` kovasına
-    (`<gezi|sehir>/<slug>/<24 hex>.webp`) konur. Satır `kapak_onerileri`'ne `bekliyor` olarak yazılır
+  - Yükleme (`yukle` ya da `kapak-oneri`, `kuru=false`) üç adımdır:
+    (a) **secret'sız** adım (`kapak-indir.mjs`): biçim ve Commons lisansı denetlenir; Commons'ta 1600 px küçük boy, Pexels'te
+    CDN'in 1600 px boyu indirilir (yalnız `upload.wikimedia.org` ve `images.pexels.com`, yönlendirme izlenmez, en çok 5 MB;
+    boyut başlığı yoksa akış 5 MB'ta kesilir).
+    (b) **secret'sız** adım (`gorsel-isle.cjs`): uzun kenar ≤ 1600 px **WebP**. sharp `scripts/icerik/sharp/` kilit
+    dosyasıyla (sürüm ve integrity sabit) `npm ci --ignore-scripts` ile `/tmp`'ye kurulur. Süreç ayrı bir kullanıcıyla
+    (`nobody`) çalışır, adım sonunda o kullanıcının bütün süreçleri öldürülür. Böylece üçüncü parti kod sonraki adımın
+    ortamını (`/proc/<pid>/environ`) okuyamaz. sharp uygulama paketine girmez.
+    (c) secret'lı adım (hat): önerinin bilgisi plandan yeniden hesaplanır, dosya WebP ve ≤ 5 MB mı denetlenir, özel
+    `kapak-aday` kovasına (`<gezi|sehir>/<slug>/<24 hex>.webp`) konur. Satır `kapak_onerileri`'ne `bekliyor` olarak yazılır
     (`icerik_kapak_onerisi_yaz`, yalnız `postgres`). Aday kovası ve tablo yalnız admin: uygulama adayları göremez.
   - Onay (BO, `kapak_onerisi_onayla`): dosya `icerik/kapak/oneri/<aynı yol>`a kopyalanır, gezinin ya da şehrin
-    `kapak_url`'i olur, atıf `kapak_atif`'e `{yazar, lisans, kaynak_url: sayfa_url}` olarak yazılır; öneri `onaylandi`, aynı
+    `kapak_url`'i olur (adres yalnız `https://<proje>.supabase.co/…/icerik/kapak/oneri/<önerinin yolu>`; onay yazılamazsa
+    kopya geri silinir), atıf `kapak_atif`'e `{yazar, lisans, kaynak_url: sayfa_url}` olarak yazılır; öneri `onaylandi`, aynı
     hedefin bekleyen diğer önerileri `reddedildi`. "Hiçbiri" hepsini `reddedildi` yapar. Mevcut kapak (Ece'ninki dahil) yalnız
     Ece onaylarsa değişir.
   - Kapak dosyası (plan dosyası olmayan ya da yayındaki gezi ve şehirler için; geriye dönük tur): `icerik/kapaklar/<gezi ya da

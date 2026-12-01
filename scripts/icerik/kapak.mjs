@@ -199,8 +199,9 @@ export function indirmeAdresiUygun(adres) {
  * Kapağı indirir: adres `upload.wikimedia.org` değilse ya da `content-length` 5 MB'ı geçiyorsa gövde hiç okunmaz.
  * Başlık yoksa ya da yanlışsa okunan gövde de 5 MB'ta kesilir. Yönlendirme izlenmez (başka sunucuya gidemez).
  */
-export async function kapakIndir(adres, { fetchFn = fetch } = {}) {
-  if (!indirmeAdresiUygun(adres)) throw new Error('adres upload.wikimedia.org değil');
+export async function kapakIndir(adres, { fetchFn = fetch, uygun = indirmeAdresiUygun, hata = 'adres upload.wikimedia.org değil' } = {}) {
+  // #882: kapak önerileri aynı indiriciyi kendi izinli adres kuralıyla kullanır (`uygun`, `hata`).
+  if (!uygun(adres)) throw new Error(hata);
   const cevap = await fetchFn(adres, { headers: { 'user-agent': KULLANICI_AJANI }, redirect: 'error' });
   if (!cevap.ok) throw new Error(`indirme ${cevap.status}`);
   const uzunluk = Number(cevap.headers?.get?.('content-length'));

@@ -15,7 +15,7 @@ import { yazi } from '@/theme';
 
 /**
  * #882 KK4: Kapak bekleyenler (menüde "Kapaklar"). Kapağı olmayan ya da önerisi bekleyen bütün gezi ve şehirler sırayla gelir:
- * Onayla (kapak olur, sıradakine geçilir), Başkası (aynı hedefin sıradaki önerisi), Geç (karar yok; bu oturumda sona kalır).
+ * Onayla (kapak olur, sıradakine geçilir), Başkası (aynı hedefin sıradaki önerisi; KK4 metni), Geç (karar yok; bu oturumda sona kalır).
  * Sayaç başlıkta: "12 kapak bekliyor". Görünüm BO'nun mevcut parçalarıyla (kâğıt, Rozet, Hap, OnerilenKapak); kanvasta
  * bu sayfanın çizimi yok (tasarım bekliyor).
  */
@@ -32,6 +32,7 @@ export default function KapaklarSayfasi() {
     <YonetimSayfasi
       baslik={ty('kapakOneri.toplu.baslik')}
       rozet={sorgu.data ? <Rozet tur={liste.length ? 'bekliyor' : 'basari'} etiket={ty('kapakOneri.toplu.sayac', { n: liste.length })} /> : null}>
+      {sorgu.isPending ? <Aciklama>{ty('kapakOneri.toplu.yukleniyor')}</Aciklama> : null}
       {sorgu.isError ? <Aciklama>{ty('kapakOneri.toplu.yuklenemedi')}</Aciklama> : null}
       {sorgu.data && !liste.length ? <Aciklama>{ty('kapakOneri.toplu.bitti')}</Aciklama> : null}
       {liste.length && !simdiki ? (
@@ -62,6 +63,7 @@ export default function KapaklarSayfasi() {
                 await kapakOnerisiOnayla(o);
                 await qc.invalidateQueries({ queryKey: ['yonetim'] });
               }}
+              baskasiBaslik={ty('kapakOneri.baskasiKisa')}
               ikincil={{ baslik: ty('kapakOneri.gec'), onPress: () => gec(simdiki) }}
             />
           ) : (
