@@ -30,6 +30,11 @@ export type ArkadasPaylasimi = {
   kisi_sayisi: number;
   kisi_kip: KisiKipi;
   begendim: boolean;
+  /**
+   * #710: kaynak seyahatin IANA saat dilimi (`trips.tz`); arkadaş rotası çekmecesinde "bugün" bununla hesaplanır.
+   * Migration'dan önceki sunucuda alan gelmez; o zaman varsayılan dilim (İstanbul) kullanılır.
+   */
+  tz?: string | null;
 };
 
 const KISILER = ['arkadaslarim'] as const;
