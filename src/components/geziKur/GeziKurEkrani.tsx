@@ -6,8 +6,9 @@
 // her harfte süzülür. Hazır gezi yoksa "Bu şehir için hazır rota yok, kendi rotanı kur".
 // "Bunu seç" (ya da arkadaş kartı) → çekmece (`BunuSecCekmecesi`). Google'a istek yok (yalnız kendi tablolarımız).
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -26,6 +27,7 @@ import {
   sehirGezileri,
   type Suzgec,
 } from '@/features/geziKur/geziKur';
+import { ALT_GECIKME_MS, ALT_KAYMA, ALT_MS, kutuBaslangicFarki, KUTU_MS, type AramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
 import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
 import { useKesfetAkisi, type AkisGezisi } from '@/features/icerik/kesfetAkisi';
@@ -48,9 +50,11 @@ type Props = {
   arkadas?: string;
   /** `arkadas`: seçili kalan yol arkadaşı (sihirbazda da seçili gelir). */
   onKendiRota: (g: KendiRotaGirisi, arkadas?: string) => void;
+  /** #870: ana sayfa kutusundan gelince açılış geçişi (kutu yukarı, altı alttan); yoksa geçiş yok. */
+  gecis?: AramaGecisi | null;
 };
 
-export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota }: Props) {
+export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }: Props) {
   const akis = useKesfetAkisi();
   const paylasimlar = useArkadasPaylasimlari();
   const sehirler = useSehirler();
@@ -61,6 +65,9 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota }: Props
   const [secilen, setSecilen] = useState<SecilenRota | null>(null);
   // KK6 · KK-ek1: "Kimlerle?" seçimi ekranda tutulur (çekmece kapanıp açılınca korunur); `arkadas` seçili başlar.
   const kimlerle = useKimlerle(arkadas);
+
+  const kutuRef = useRef<View>(null);
+  const acilis = useAcilisGecisi(gecis, kutuRef);
 
   const geziler = useMemo(() => akis.data ?? [], [akis.data]);
   const arkadasListesi = useMemo(() => paylasimlar.data ?? [], [paylasimlar.data]);
@@ -137,68 +144,156 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota }: Props
             </Svg>
           </Pressable>
         </View>
-        <Text accessibilityRole="header" style={s.baslik}>
-          {t('geziKur.baslik')}
-        </Text>
-        <View style={[s.kutu, yazili && s.kutuDolu]}>
+        <Animated.View style={acilis.altStil}>
+          <Text accessibilityRole="header" style={s.baslik}>
+            {t('geziKur.baslik')}
+          </Text>
+        </Animated.View>
+        <Animated.View ref={kutuRef} onLayout={acilis.kutuYerlesti} testID="kur-sehir-kutu" style={[s.kutu, yazili && s.kutuDolu, acilis.kutuStil]}>
           <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={kurRenk.lacivert} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <Path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z" />
             <Circle cx={12} cy={10} r={2.5} />
           </Svg>
-          <TextInput
-            accessibilityLabel={t('geziKur.sehirEtiket')}
-            placeholder={t('geziKur.sehirYer')}
-            placeholderTextColor={kurRenk.ikincil}
-            value={sorgu}
-            onChangeText={setYazilan}
-            autoCorrect={false}
-            autoCapitalize="words"
-            returnKeyType="search"
-            selectionColor={kurRenk.turuncu}
-            style={[s.girdi, yazili && s.girdiDolu]}
-          />
+          <View style={s.girdiAlani}>
+            <Animated.View style={[s.girdiSarmal, acilis.girdiStil]}>
+              <TextInput
+                accessibilityLabel={t('geziKur.sehirEtiket')}
+                placeholder={t('geziKur.sehirYer')}
+                placeholderTextColor={kurRenk.ikincil}
+                value={sorgu}
+                onChangeText={setYazilan}
+                autoCorrect={false}
+                autoCapitalize="words"
+                returnKeyType="search"
+                selectionColor={kurRenk.turuncu}
+                style={[s.girdi, yazili && s.girdiDolu]}
+              />
+            </Animated.View>
+            {acilis.kutuHareketli ? (
+              // KK2: ana sayfanın yer tutucusu Kur'unkine yumuşak geçer (ekran okuyucuya görünmez).
+              <Animated.Text aria-hidden pointerEvents="none" numberOfLines={1} style={[s.girdi, s.eskiYerTutucu, acilis.eskiYerTutucuStil]}>
+                {t('anasayfa.v9.ara')}
+              </Animated.Text>
+            ) : null}
+          </View>
           {yazili ? (
             <Pressable accessibilityRole="button" accessibilityLabel={t('geziKur.sehirTemizle')} onPress={() => setYazilan('')} hitSlop={11} style={s.temizle}>
               <Text style={s.temizleMetin}>✕</Text>
             </Pressable>
           ) : null}
-        </View>
+        </Animated.View>
 
-        {yazili ? (
-          <>
-            <KendiRotaSatiri baslik={t('geziKur.sehirleKur', { sehir: sehirAdi(sorgu, sehir) })} onPress={kendiRota} ust={12} />
-            {akisDurumu ??
-              (gorunenGeziler.length > 0 ? (
-                <>
-                  <Text accessibilityRole="header" style={[s.bolumBaslik, s.sehirBaslik]}>
-                    {t('geziKur.sehirRotalari', { sehir: sehirAdi(sorgu, sehir) })}
-                  </Text>
-                  {rotaKartlari(210)}
-                </>
-              ) : (
-                <Text style={[s.bilgi, s.sehirBaslik]}>{t('geziKur.hazirYok')}</Text>
-              ))}
-            {arkadasRafi(false)}
-          </>
-        ) : (
-          <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.cipler} keyboardShouldPersistTaps="handled">
-              {GUN_SUZGECLERI.map((g) => (
-                <Cip key={g} metin={t(`geziKur.suzgec.${g}`)} secili={suzgec.gun === g} onPress={() => setSuzgec((x) => ({ ...x, gun: x.gun === g ? null : g }))} />
-              ))}
-              {AMAC_SUZGECLERI.map((a) => (
-                <Cip key={a} metin={t(`geziKur.suzgec.${a}`)} secili={suzgec.amac === a} onPress={() => setSuzgec((x) => ({ ...x, amac: x.amac === a ? null : a }))} />
-              ))}
-            </ScrollView>
-            {akisDurumu ?? (gorunenGeziler.length > 0 ? rotaKartlari(236) : <Text style={[s.bilgi, s.sehirBaslik]}>{t('geziKur.suzgecBos')}</Text>)}
-            {arkadasRafi(true)}
-            <KendiRotaSatiri baslik={t('geziKur.kendiKur')} onPress={kendiRota} ust={22} />
-          </>
-        )}
+        <Animated.View style={acilis.altStil}>
+          {yazili ? (
+            <>
+              <KendiRotaSatiri baslik={t('geziKur.sehirleKur', { sehir: sehirAdi(sorgu, sehir) })} onPress={kendiRota} ust={12} />
+              {akisDurumu ??
+                (gorunenGeziler.length > 0 ? (
+                  <>
+                    <Text accessibilityRole="header" style={[s.bolumBaslik, s.sehirBaslik]}>
+                      {t('geziKur.sehirRotalari', { sehir: sehirAdi(sorgu, sehir) })}
+                    </Text>
+                    {rotaKartlari(210)}
+                  </>
+                ) : (
+                  <Text style={[s.bilgi, s.sehirBaslik]}>{t('geziKur.hazirYok')}</Text>
+                ))}
+              {arkadasRafi(false)}
+            </>
+          ) : (
+            <>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.cipler} keyboardShouldPersistTaps="handled">
+                {GUN_SUZGECLERI.map((g) => (
+                  <Cip key={g} metin={t(`geziKur.suzgec.${g}`)} secili={suzgec.gun === g} onPress={() => setSuzgec((x) => ({ ...x, gun: x.gun === g ? null : g }))} />
+                ))}
+                {AMAC_SUZGECLERI.map((a) => (
+                  <Cip key={a} metin={t(`geziKur.suzgec.${a}`)} secili={suzgec.amac === a} onPress={() => setSuzgec((x) => ({ ...x, amac: x.amac === a ? null : a }))} />
+                ))}
+              </ScrollView>
+              {akisDurumu ?? (gorunenGeziler.length > 0 ? rotaKartlari(236) : <Text style={[s.bilgi, s.sehirBaslik]}>{t('geziKur.suzgecBos')}</Text>)}
+              {arkadasRafi(true)}
+              <KendiRotaSatiri baslik={t('geziKur.kendiKur')} onPress={kendiRota} ust={22} />
+            </>
+          )}
+        </Animated.View>
       </ScrollView>
       {secilen ? <BunuSecCekmecesi rota={secilen} onKapat={() => setSecilen(null)} kimlerle={kimlerle} /> : null}
     </SafeAreaView>
   );
+}
+
+const KUTU_EGRI = { duration: KUTU_MS, easing: Easing.out(Easing.cubic) };
+const ALT_EGRI = { duration: ALT_MS, easing: Easing.out(Easing.cubic) };
+
+/**
+ * #870 KK2–KK7: ana sayfa kutusundan açılış. Kutu ana sayfadaki yerinden kendi yerine kayar (~280 ms) ve yer tutucu yumuşak
+ * geçer; başlık ve altındakiler 40 pt aşağıdan, saydamdan gelir (~240 ms, 60 ms gecikme). Hepsi UI iş parçacığında (Reanimated).
+ * Saydamlık dokunuşu engellemez. Hareketi azalt açıksa ya da `gecis` yoksa hiçbir şey oynamaz; kutu ölçülemezse (`kutuY` yok ya
+ * da Kur kutusu ölçülemedi) yalnız alttan gelen kısım oynar (KK6).
+ */
+function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObject<View | null>) {
+  const hareketiAzalt = useReducedMotion();
+  const hareketli = !!gecis && !hareketiAzalt;
+  const anaKutuY = hareketli ? gecis.kutuY : null;
+  // Açılıştaki karar sabit kalır: yeniden çizimde ya da sonradan değişen ayarla geçiş yeniden başlamaz.
+  const [ilk] = useState(() => ({ hareketli, anaKutuY }));
+  const kutuHareketli = ilk.hareketli && ilk.anaKutuY != null;
+  const kutuKayma = useSharedValue(0);
+  // Ölçü gelene kadar kutu gizli: önce kendi yerinde çizilip sonra ana sayfadaki yere sıçramaz. Ölçü gelmezse yedek zamanlayıcı açar.
+  const kutuSaydam = useSharedValue(kutuHareketli ? 0 : 1);
+  const yerTutucu = useSharedValue(kutuHareketli ? 0 : 1);
+  const altKayma = useSharedValue(ilk.hareketli ? ALT_KAYMA : 0);
+  const altSaydam = useSharedValue(ilk.hareketli ? 0 : 1);
+  // `bekliyor`: ölçü istendi; `tamam`: kutu yerinde (ölçüyle ya da yedekle).
+  const olculdu = useRef<'yok' | 'bekliyor' | 'tamam'>('yok');
+
+  useEffect(() => {
+    if (!kutuHareketli) return;
+    // Kur kutusunun ölçüsü hiç gelmezse kutu ve yazılan metin görünmez kalmasın (KK6).
+    const yedek = setTimeout(() => {
+      if (olculdu.current === 'tamam') return;
+      olculdu.current = 'tamam';
+      kutuSaydam.set(1);
+      yerTutucu.set(1);
+    }, KUTU_MS);
+    return () => clearTimeout(yedek);
+  }, [kutuHareketli, kutuSaydam, yerTutucu]);
+
+  useEffect(() => {
+    if (!ilk.hareketli) return;
+    altKayma.set(withDelay(ALT_GECIKME_MS, withTiming(0, ALT_EGRI)));
+    altSaydam.set(withDelay(ALT_GECIKME_MS, withTiming(1, ALT_EGRI)));
+  }, [ilk, altKayma, altSaydam]);
+
+  const kutuYerlesti = () => {
+    const anaY = ilk.anaKutuY;
+    if (!kutuHareketli || anaY == null || olculdu.current !== 'yok') return;
+    olculdu.current = 'bekliyor';
+    const yerinde = () => {
+      olculdu.current = 'tamam';
+      kutuSaydam.set(1);
+      yerTutucu.set(1);
+    };
+    const kutu = kutuRef.current;
+    if (!kutu?.measureInWindow) return yerinde();
+    kutu.measureInWindow((_x, y, _g, h) => {
+      if (olculdu.current === 'tamam') return;
+      if (!(h > 0) || !Number.isFinite(y)) return yerinde();
+      olculdu.current = 'tamam';
+      // Başlangıç kayması ve görünürlük aynı karede: kutu ana sayfadaki yerinde belirir, sonra kendi yerine kayar.
+      kutuKayma.set(withSequence(withTiming(kutuBaslangicFarki(anaY, y), { duration: 0 }), withTiming(0, KUTU_EGRI)));
+      kutuSaydam.set(1);
+      yerTutucu.set(withTiming(1, KUTU_EGRI));
+    });
+  };
+
+  // Kayarken alttan gelenlerin üstünde kalır.
+  const kutuStil = useAnimatedStyle(() => ({ zIndex: 1, opacity: kutuSaydam.value, transform: [{ translateY: kutuKayma.value }] }));
+  const girdiStil = useAnimatedStyle(() => ({ opacity: yerTutucu.value }));
+  const eskiYerTutucuStil = useAnimatedStyle(() => ({ opacity: 1 - yerTutucu.value }));
+  const altStil = useAnimatedStyle(() => ({ opacity: altSaydam.value, transform: [{ translateY: altKayma.value }] }));
+
+  return { kutuYerlesti, kutuHareketli, kutuStil, girdiStil, eskiYerTutucuStil, altStil };
 }
 
 function Cip({ metin, secili, onPress }: { metin: string; secili: boolean; onPress: () => void }) {
@@ -237,6 +332,9 @@ const s = StyleSheet.create({
   kutuDolu: { borderColor: kurRenk.lacivert },
   girdi: { flex: 1, height: '100%', fontFamily: yazi.orta, fontSize: 17, color: kurRenk.metin, padding: 0 },
   girdiDolu: { fontFamily: yazi.kalin },
+  girdiAlani: { flex: 1, height: '100%', justifyContent: 'center' },
+  girdiSarmal: { flex: 1 },
+  eskiYerTutucu: { position: 'absolute', left: 0, right: 0, height: undefined, color: kurRenk.ikincil },
   temizle: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#C8CDD9', alignItems: 'center', justifyContent: 'center' },
   temizleMetin: { fontSize: 13, lineHeight: 16, color: kurRenk.beyaz },
   cipler: { flexDirection: 'row', gap: 8, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4 },

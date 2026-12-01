@@ -365,15 +365,36 @@ describe('#753 KK2 · KK3 "Nereye gitmek istersin?" Kur\'u açar', () => {
     expect(duz(e.getByTestId('ana-arama-kutu').props.style)).toMatchObject({ height: 52, borderRadius: 26, backgroundColor: '#F6F7FA', paddingHorizontal: 18, gap: 10 });
     expect(kutu.props.accessibilityHint).toBe('Yeni gezi oluşturmayı açar');
     expect(duz(within(kutu).getByText('Nereye gitmek istersin?').props.style)).toMatchObject({ fontSize: 16, color: '#5B6178' });
+    // #870 KK1 · KK6: Kur geçişli açılır (`gecis=arama`); jest'te kutu ölçülemez, kısa beklemeden sonra ölçüsüz (`y` yok) gider.
     fireEvent.press(kutu);
-    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String) } });
+    // Ölçü beklenirken ikinci dokunuş ikinci Kur açmaz.
+    fireEvent.press(kutu);
     expect(mockOlayYaz).toHaveBeenCalledWith('ana_kur_ac', null);
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+    await act(() => new Promise((r) => setTimeout(r, 700)));
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String), gecis: 'arama' } });
     expect(mockOlayYaz.mock.calls.some(([tur]) => tur === 'ana_ara')).toBe(false);
     const ilk = (router.push as jest.Mock).mock.calls.at(-1)![0] as { params: { n: string } };
     fireEvent.press(kutu);
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(2));
     const ikinci = (router.push as jest.Mock).mock.calls.at(-1)![0] as { params: { n: string } };
     // #574 KK1: her girişte yeni `n` → Kur temiz açılır.
     expect(ikinci.params.n).not.toBe(ilk.params.n);
+  });
+
+  it('#870 KK5: hareketi azalt açıksa ölçü beklenmez, Kur geçişsiz açılır (gecis=dogrudan)', async () => {
+    mockSeyahatler = [sy('Bir', gun(3), gun(4))];
+    const azalt = jest.requireMock<{ useReducedMotion: jest.Mock }>('react-native-reanimated').useReducedMotion;
+    azalt.mockReturnValue(true);
+    try {
+      const e = render(<AnaSayfa />);
+      const kutu = await waitFor(() => e.getByRole('button', { name: 'Nereye gitmek istersin?' }));
+      fireEvent.press(kutu);
+      expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String), gecis: 'dogrudan' } });
+    } finally {
+      azalt.mockReturnValue(false);
+    }
   });
 
   it('arama sonuçları yok: kutunun altında raf kartları durur, "Hazır geziler · N" listesi ve "… için gezi kur" satırı yok', async () => {

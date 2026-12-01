@@ -14,6 +14,7 @@ import { PlanCubugu } from '@/components/sihirbaz/PlanCubugu';
 import { SehirDegisimSayfasi } from '@/components/sihirbaz/SehirDegisimSayfasi';
 import { Buton } from '@/components/ui/Buton';
 import { useDavetGonder } from '@/features/davet/uygulamaIci';
+import { aramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import { ilEslesmesi, useIlYerleri } from '@/features/icerik/ilOnerileri';
@@ -47,6 +48,9 @@ type YeniGirisi = {
   arkadas?: string;
   /** #574: "Kendi rotanı kur" sihirbazı şehir dolu, 2. adımdan açar. */
   adim?: string;
+  /** #870 KK1: ana sayfa kutusundan geliş (`arama` hareketli, `dogrudan` hareketi azalt); `y` kutunun pencere içindeki üstü. */
+  gecis?: string;
+  y?: string;
 };
 
 /**
@@ -78,7 +82,7 @@ export default function YeniEkrani() {
   return (
     <>
       <View style={{ flex: 1, display: kendi ? 'none' : 'flex' }}>
-        <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} onKendiRota={kendiRota} />
+        <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} gecis={aramaGecisi(giris.gecis, giris.y)} onKendiRota={kendiRota} />
       </View>
       {kendi ? <Sihirbaz giris={kendi} onCik={() => setKendi(null)} /> : null}
     </>
