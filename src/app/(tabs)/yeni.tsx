@@ -622,8 +622,9 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
   const ilListesi = ilYerleri.data && ilYerleri.data.length > 0 ? ilYerleri.data : null;
   const ilBekliyor = ilYerleri.isLoading;
   const secim = havuz.map((m) => ({ id: m.id, lat: m.lat, lng: m.lng, dakika: m.default_minutes }));
+  // Seçim varken "Planı kur" etkin, çıkmaz yok: v24 kalır.
   // #848 inceleme: öneriler alınamadıysa (yalnız o zaman) v24 öncesi çubuk — "Haritaya geç" çıkış yolu (main'deki gibi, doluluksuz).
-  const eskiCubuk = oneriHatasi && !ilBekliyor && !ilListesi;
+  const eskiCubuk = oneriHatasi && havuz.length === 0 && !ilBekliyor && !ilListesi;
   return (
     <View style={{ flex: 1 }}>
       <AdimKabugu

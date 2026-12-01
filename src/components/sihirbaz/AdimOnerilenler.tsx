@@ -39,7 +39,7 @@ const GIZLENEN_YOK: Set<string> = new Set();
 
 export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay, onOneriHata }: Props) {
   const [cip, setCip] = useState<OnerilenCipi>('gormen');
-  const { liste, yukleniyor, hata } = useOnerilenler(seyahat, rehberSehir, cip, GIZLENEN_YOK, GIZLENEN_YOK);
+  const { liste, yukleniyor, hata, tamami = true } = useOnerilenler(seyahat, rehberSehir, cip, GIZLENEN_YOK, GIZLENEN_YOK);
   useEffect(() => {
     onOneriHata?.(hata);
   }, [hata, onOneriHata]);
@@ -60,13 +60,14 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
   const [sigdirme, setSigdirme] = useState<HaritaSigdirma | undefined>();
   const sigdirildi = useRef(false);
   useEffect(() => {
-    if (sigdirildi.current || duzen.length === 0) return;
+    // Kısmi listeye sığdırılmaz: "Görmen gerekenler" üç kaynaktan gelir, hepsi sonuçlanınca bir kez.
+    if (sigdirildi.current || !tamami || duzen.length === 0) return;
     sigdirildi.current = true;
     const noktalar = duzen.flatMap((y) => (typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : []));
     // Bir kezlik kamera isteği; HaritaListe kurulduktan sonra verilmeli (yukarıdaki not), o yüzden çizimde değil etkide.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (noktalar.length > 0) setSigdirme({ noktalar, ust: 40, alt: 16 });
-  }, [duzen]);
+  }, [duzen, tamami]);
 
   const ekle = useMekanEkle(seyahat.id);
   const sil = useMekanSil(seyahat.id);

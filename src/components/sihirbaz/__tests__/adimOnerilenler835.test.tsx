@@ -41,11 +41,13 @@ const GORMEN = [m('g1', 'Kurşunlu Külliyesi', 'mosque', 39.776, 30.51), m('g2'
 const YEMEK = [m('y1', 'Çibörekçi', 'restaurant', 39.77, 30.52)];
 // Çip listesi (bugünkü `useOnerilenler`): çipe göre liste; hangi çiplerin istendiği ve listedekilerin gizlenip gizlenmediği kaydedilir.
 // #848: yükleniyor / hata durumu (hata: öneri isteği düştü ya da günlük sınır; liste boş).
-let mockDurum: 'tamam' | 'yukleniyor' | 'hata' = 'tamam';
+// 'kismi': "Görmen gerekenler"in bir kaynağı geldi, diğerleri sürüyor (liste dolu ama `tamami` false).
+let mockDurum: 'tamam' | 'yukleniyor' | 'hata' | 'kismi' = 'tamam';
 const mockOnerilenler = jest.fn((_s: unknown, _r: unknown, cip: string, _havuz?: Set<string>) => ({
-  liste: mockDurum !== 'tamam' ? [] : cip === 'yemek' ? YEMEK : cip === 'kafe' ? [] : GORMEN,
+  liste: mockDurum === 'kismi' ? GORMEN.slice(0, 1) : mockDurum !== 'tamam' ? [] : cip === 'yemek' ? YEMEK : cip === 'kafe' ? [] : GORMEN,
   yukleniyor: mockDurum === 'yukleniyor',
   hata: mockDurum === 'hata',
+  tamami: mockDurum !== 'kismi' && mockDurum !== 'yukleniyor',
 }));
 jest.mock('@/features/sihirbaz/onerilenler', () => ({
   ...jest.requireActual<object>('@/features/sihirbaz/onerilenler'),
@@ -145,6 +147,17 @@ describe('#848 inceleme: sihirbaz önerileri', () => {
     ekran.rerender(<AdimOnerilenler seyahat={SEYAHAT} rehberSehir={undefined} havuz={HAVUZ} onHata={jest.fn()} onAc={jest.fn()} />);
     expect(sigdirmalar()).toHaveLength(1);
     expect(sigdirmalar()[0].noktalar).toHaveLength(GORMEN.length);
+  });
+
+  it('kısmi listeye sığdırmaz: kaynakların hepsi sonuçlanınca bütün önerilere bir kez sığar', () => {
+    mockDurum = 'kismi';
+    const ekran = ciz();
+    expect(screen.getByTestId('satir-g1')).toBeTruthy();
+    expect(sigdirmalar()).toHaveLength(0);
+    mockDurum = 'tamam';
+    ekran.rerender(<AdimOnerilenler seyahat={SEYAHAT} rehberSehir={undefined} havuz={HAVUZ} onHata={jest.fn()} onAc={jest.fn()} />);
+    expect(sigdirmalar()).toHaveLength(1);
+    expect(sigdirmalar()[0].noktalar).toEqual(GORMEN.map((x) => ({ lat: x.lat, lng: x.lng })));
   });
 
   it('öneri hatası (hata ya da günlük sınır) üst ekrana bildirilir; yalnız o zaman; adım kapanınca geri alınır', () => {

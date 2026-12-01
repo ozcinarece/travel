@@ -42,8 +42,9 @@ jest.mock('@/features/gunler/sorgular', () => ({
   useGunler: (id?: string) => (id ? { data: [{ id: 'g1' }, { id: 'g2' }] } : mockBos),
   useDuraklar: (id?: string) => (id ? { data: [] } : mockBos),
 }));
+let mockHavuz: object[] = [];
 jest.mock('@/features/mekanlar/sorgular', () => ({
-  useMekanlar: (id?: string) => (id ? { data: [] } : mockBos),
+  useMekanlar: (id?: string) => (id ? { data: mockHavuz } : mockBos),
   useMekanEkle: () => mockMut,
   useMekanSil: () => mockMut,
   useMekanGuncelle: () => mockMut,
@@ -83,10 +84,12 @@ jest.mock('@/features/sihirbaz/onerilenler', () => ({
   useOnerilenler: () => ({ liste: mockDurum === 'tamam' ? [mockOneri] : [], yukleniyor: false, hata: mockDurum === 'hata' }),
 }));
 
+let mockYakinBekleyen: string | null = null;
 // Günlük sınır: Places fonksiyonu 429 → `GunlukSinir` (yalnız aşağıdaki kanca testinde çağrılır).
 jest.mock('@/features/yerler/api', () => {
   const asil = jest.requireActual<typeof import('@/features/yerler/api')>('@/features/yerler/api');
-  return { ...asil, yakinYerler: async () => Promise.reject(new asil.GunlukSinir()) };
+  // `mockYakinBekleyen`deki çip hiç dönmez (istek sürüyor).
+  return { ...asil, yakinYerler: ({ cip }: { cip: string }) => (mockYakinBekleyen === cip ? new Promise(() => {}) : Promise.reject(new asil.GunlukSinir())) };
 });
 
 const ucuncuAdim = async () => {
@@ -100,6 +103,8 @@ const ucuncuAdim = async () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockDurum = 'tamam';
+  mockHavuz = [];
+  mockYakinBekleyen = null;
 });
 
 describe('#848 öneriler alınamadıysa "Haritaya geç" (il listesi yok)', () => {
@@ -113,6 +118,15 @@ describe('#848 öneriler alınamadıysa "Haritaya geç" (il listesi yok)', () =>
     expect(screen.getByText(t('sihirbaz.onerilenler.ozetBos'))).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: t('sihirbaz.onerilenler.haritayaGec') }));
     expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/kesfet', params: { id: 'yeni' } });
+  });
+
+  it('hata ama seçim var: "Planı kur" etkin, çıkmaz yok → v24 çubuğu kalır', async () => {
+    mockDurum = 'hata';
+    mockHavuz = [{ id: 'h1', place_id: 'g9', primary_type: 'museum', lat: 40.71, lng: 31.61, default_minutes: 60, name: null }];
+    await ucuncuAdim();
+    expect(screen.getByText(t('sihirbaz.onerilenler.hata'))).toBeTruthy();
+    expect(screen.getByTestId('plan-cubugu-v24')).toBeTruthy();
+    expect(screen.queryByText(t('sihirbaz.onerilenler.haritayaGec'))).toBeNull();
   });
 
   it.each<[string, 'tamam' | 'bos']>([
@@ -138,6 +152,17 @@ describe('#848 günlük sınır öneri listesinde hata sayılır ("Haritaya geç
     const { result } = renderHook(() => useOnerilenler({ id: 's848', lat: 40.7, lng: 31.6, city_label: 'Bolu' }, undefined, cip), { wrapper: sarmal });
     await waitFor(() => expect(result.current.hata).toBe(true));
     expect(result.current.liste).toEqual([]);
+    istemci.clear();
+  });
+  it('Görmen gerekenler: bir Google isteği düştü, öbürü sürüyor → henüz hata yok (çubuk gidip gelmez)', async () => {
+    mockYakinBekleyen = 'gormen';
+    const { useOnerilenler } = jest.requireActual<{ useOnerilenler: typeof UseOnerilenler }>('@/features/sihirbaz/onerilenler');
+    const istemci = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const sarmal = ({ children }: { children: ReactNode }) => <QueryClientProvider client={istemci}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useOnerilenler({ id: 's848b', lat: 40.7, lng: 31.6, city_label: 'Bolu' }, undefined, 'gormen'), { wrapper: sarmal });
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(result.current.hata).toBe(false);
+    expect(result.current.tamami).toBe(false);
     istemci.clear();
   });
 });
