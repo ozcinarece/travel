@@ -5,6 +5,7 @@
     "geziler": "Geziler",
     "yerler": "Yerler",
     "ilOnerileri": "İl önerileri",
+    "kapaklar": "Kapaklar",
     "sehirler": "Şehirler",
     "anaSayfa": "Ana sayfa",
     "kullanicilar": "Kullanıcılar",
@@ -794,5 +795,38 @@
     "ogrenmeYok": "Kesinleşen: —",
     "ogrenmeHata": "Çiftlerin kesinleşen sayıları alınamadı",
     "ogrenmeYardim": "Kesinleşen: sürücünün gerçek tutarı yazdığı yol taslakları (bütün seyahatlerin toplamı). Sapma, gerçek tutarla ilk tahmin arasındaki farkın gerçek tutara oranıdır: artı tahmin düşük kaldı, eksi tahmin yüksek kaldı demektir. 3'ten az kesinleşmede — görünür."
+  },
+  "kapakOneri": {
+    "baslik": "Önerilen kapak",
+    "sayac": "{n} / {toplam}",
+    "onizleme": "Önerilen kapak: {atif}",
+    "onizlemeYuklenemedi": "Önizleme yüklenemedi",
+    "onayla": "Onayla",
+    "baskasi": "Başkasını göster",
+    "baskasiKisa": "Başkası",
+    "hicbiri": "Hiçbiri",
+    "gec": "Geç",
+    "hicbiriOnay": "Bu {n} önerinin hepsi reddedilsin mi?",
+    "not": "Onaylayınca kapak olur ve atıf uygulamada kapağın altında görünür. Mevcut kapak varsa yerini alır.",
+    "islemHata": "İşlem yapılamadı, tekrar dene.",
+    "toplu": {
+      "baslik": "Kapak bekleyenler",
+      "sayac": "{n} kapak bekliyor",
+      "bitti": "Kapak bekleyen yok. Rehber yeni öneri yükleyince burada görünür.",
+      "sonu": "Listenin sonu. Geçtiklerin yeniden başta.",
+      "basaDon": "Başa dön",
+      "hedef": {
+        "gezi": "GEZİ",
+        "sehir": "ŞEHİR"
+      },
+      "yayinda": "yayında",
+      "taslak": "taslak",
+      "mevcutVar": "Şu an bir kapağı var; onaylarsan yerini alır.",
+      "oneriYok": "Kapağı yok, öneri de yok. Rehber öneri hazırlayınca burada görünür; istersen kendi fotoğrafını düzenleme sayfasından yükle.",
+      "duzenle": "Düzenlemeye git",
+      "yuklenemedi": "Liste yüklenemedi. Sayfayı yenile.",
+      "yukleniyor": "Yükleniyor…"
+    },
+    "yuklenemedi": "Kapak önerileri yüklenemedi. Sayfayı yenile."
   }
 }

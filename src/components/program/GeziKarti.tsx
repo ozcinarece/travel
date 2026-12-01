@@ -4,12 +4,16 @@
 // Mandalina "Yol tarifi" (köşe 16, Lacivert 17/800, 20 pt ikon); 44 pt "Mekan rehberi" + 44 pt ⋯ (1,5 pt #DDE3F6 kenar, köşe 14);
 // "Sonra · 15:20 Hayvanat Bahçesi" (14, #4A5274; "Sonra" 700 Lacivert). Kartın üstünde sağda 52 pt beyaz "Konumum" düğmesi.
 // Kalkanlar (#310 20:51): küçük fotoğraf, "45 dk planlı", yana kaydırılan durak kartları.
-import { useMemo } from 'react';
-import { PanResponder, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+// #873: Konumum konum gelene kadar dönen gösterge (KK1), mekan paneli açıkken panelin üstünde (KK2); kalan yol çizgiyle aynı yoldan
+// (KK3); kart ekran okuyucuyla kapanır (KK4).
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Konum } from '@/components/harita/tipler';
 import { Ikon } from '@/components/ui/Ikon';
 import type { DurakKarti } from '@/features/program/durakKarti';
+import { panelYukseklikleri } from '@/features/mekan/panel';
 import { geziKartiVerisi } from '@/features/program/geziKarti';
 import { t } from '@/i18n';
 import { geziHaritasi as g, renk, yazi } from '@/theme';
@@ -32,24 +36,48 @@ export function geziKartiAltBoslugu(kartYukseklik: number): number {
   return (kartYukseklik > 0 ? kartYukseklik : GEZI_KARTI_YALNIZ_TAHMINI) + GEZI_KARTI_ALT;
 }
 
+/** #873 KK1: konum gelmeden Konumum'a dokunuş en çok bu kadar bekler; sonra düşer (kamera beklenmedik anda kaymaz). */
+export const KONUMUM_BEKLEME_MS = 10_000;
+
+/** #873 KK2: mekan paneli açıkken Konumum ile panelin (yarım hal) üst kenarı arası — kart kapalıyken alt sayfa üstündekiyle aynı. */
+export const KONUMUM_PANEL_ARASI = 12;
+
+/** #873 KK2: mekan paneli açıkken Konumum'un alttan uzaklığı = panelin yarım hal yüksekliği + 12 (tam halde panel düğmeyi örter). */
+export function konumumPanelUstuAlt(alanYukseklik: number, ustGuvenli: number): number {
+  return panelYukseklikleri(alanYukseklik, ustGuvenli).yari + KONUMUM_PANEL_ARASI;
+}
+
+/** Konumum düğmesinin durumu (çağıran verir). `yukleniyor`: izin var, konum henüz gelmedi (#873 KK1). */
+export type KonumumDurumu = { onPress: () => void; izinYok: boolean; yukleniyor?: boolean };
+
 type Props = {
   kart: DurakKarti;
   kartlar: DurakKarti[];
   konum: Konum | null;
+  /** #873 KK3: haritadaki konum çizgisi önbellekteki yolu izliyorsa yolun kalan uzunluğu (m); değilse null (kuş uçuşu). */
+  kalanYolM?: number | null;
   onYolTarifi: () => void;
   onRehber: () => void;
   onMenu: () => void;
   /** Aşağı çekince kart kapanır (harita boş dokunuşuyla da kapanır); vurgu haritada kalır (KK1). */
   onKapat: () => void;
   /** Kartın üstündeki Konumum düğmesi (gezi gününde). */
-  konumum: { onPress: () => void; izinYok: boolean } | null;
+  konumum: KonumumDurumu | null;
   onLayout?: (e: LayoutChangeEvent) => void;
   /** Yalnız kartın (Konumum düğmesi hariç) ölçüsü: harita alt dolgusu için. */
   onKartLayout?: (e: LayoutChangeEvent) => void;
 };
 
-export function GeziKarti({ kart, kartlar, konum, onYolTarifi, onRehber, onMenu, onKapat, konumum, onLayout, onKartLayout }: Props) {
-  const v = geziKartiVerisi(kart, { kartlar, konum });
+/** #873 KK4: ekran okuyucunun "Kartı kapat" eylemi. */
+const KAPAT_EYLEMI = 'kapat';
+
+export function GeziKarti({ kart, kartlar, konum, kalanYolM = null, onYolTarifi, onRehber, onMenu, onKapat, konumum, onLayout, onKartLayout }: Props) {
+  const v = geziKartiVerisi(kart, { kartlar, konum, kalanYolM });
+  // #873 KK4: kart ekran okuyucuyla kapanır — iOS'ta iki parmakla Z (escape), her iki platformda "Kartı kapat" eylemi.
+  const kapatEylemi = [{ name: KAPAT_EYLEMI, label: t('geziKarti.kartiKapat') }];
+  const eylem = (e: AccessibilityActionEvent) => {
+    if (e.nativeEvent.actionName === KAPAT_EYLEMI) onKapat();
+  };
   const cekme = useMemo(
     () =>
       PanResponder.create({
@@ -64,10 +92,17 @@ export function GeziKarti({ kart, kartlar, konum, onYolTarifi, onRehber, onMenu,
     <View style={s.kap} pointerEvents="box-none" onLayout={onLayout}>
       {konumum ? (
         <View style={s.konumumSatir} pointerEvents="box-none">
-          <KonumumDugmesi onPress={konumum.onPress} izinYok={konumum.izinYok} />
+          <KonumumDugmesi {...konumum} />
         </View>
       ) : null}
-      <View testID="gezi-karti" style={[s.kart, s.kartGolge]} onLayout={onKartLayout} {...cekme.panHandlers}>
+      <View
+        testID="gezi-karti"
+        style={[s.kart, s.kartGolge]}
+        onLayout={onKartLayout}
+        onAccessibilityEscape={onKapat}
+        accessibilityActions={kapatEylemi}
+        onAccessibilityAction={eylem}
+        {...cekme.panHandlers}>
         <View style={s.satir}>
           <Text style={s.etiket} numberOfLines={1}>
             {v.etiket}
@@ -79,7 +114,8 @@ export function GeziKarti({ kart, kartlar, konum, onYolTarifi, onRehber, onMenu,
           ) : null}
         </View>
         <View style={s.adSatir}>
-          <Text style={s.ad} numberOfLines={2} accessibilityRole="header">
+          {/* KK4: Android'de eylem odaklanabilir bir öğede olmalı: başlık da "Kartı kapat"ı taşır. */}
+          <Text style={s.ad} numberOfLines={2} accessibilityRole="header" accessibilityActions={kapatEylemi} onAccessibilityAction={eylem}>
             {kart.ad}
           </Text>
           {v.acik !== null ? <Text style={[s.acik, !v.acik && { color: renk.uyari }]}>{t(v.acik ? 'program.kart.acik' : 'program.kart.kapali')}</Text> : null}
@@ -117,22 +153,58 @@ export function GeziKarti({ kart, kartlar, konum, onYolTarifi, onRehber, onMenu,
   );
 }
 
-/** #310 KK4: 52 pt beyaz daire, gölge 0 4 14 %18, 24 pt Gece konum ikonu. İzin yoksa #242 izin akışına gider (çağıran karar verir). */
-export function KonumumDugmesi({ onPress, izinYok }: { onPress: () => void; izinYok: boolean }) {
+/**
+ * #310 KK4: 52 pt beyaz daire, gölge 0 4 14 %18, 24 pt Gece konum ikonu. İzin yoksa #242 izin akışına gider (çağıran karar verir).
+ * #873 KK1: izin var ama konum henüz gelmediyse aynı ölçüde ikon yerine Gece dönen gösterge; dokunuş çağırana gider (konum gelince
+ * sığdırır).
+ */
+export function KonumumDugmesi({ onPress, izinYok, yukleniyor = false }: KonumumDurumu) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t('geziKarti.konumum')}
       accessibilityHint={izinYok ? t('geziKarti.konumumIzinIpucu') : undefined}
+      accessibilityState={{ busy: yukleniyor }}
       onPress={onPress}
       style={({ pressed }) => [s.konumum, pressed && { opacity: 0.85 }]}>
-      <Ikon ad="konumum" boyut={24} renk={renk.metin} kalinlik={2.4} />
+      {yukleniyor ? <ActivityIndicator testID="konumum-yukleniyor" size="small" color={renk.metin} /> : <Ikon ad="konumum" boyut={24} renk={renk.metin} kalinlik={2.4} />}
     </Pressable>
+  );
+}
+
+/**
+ * #873 KK2: mekan paneli açıkken (gezi kartı çizilmez) Konumum panelin yarım halinin 12 üstünde, sağdan 16. Panelle aynı alanı
+ * (üst katman) ölçer; panelden önce çizilir, panel tam hale çıkınca düğmeyi örter (`gizli`: ekran okuyucudan da gizlenir).
+ */
+export function PanelUstuKonumum({ konumum, gizli = false, onAlt }: { konumum: KonumumDurumu; gizli?: boolean; onAlt?: (alt: number) => void }) {
+  const kenar = useSafeAreaInsets();
+  const [alanH, setAlanH] = useState(0);
+  const alt = alanH > 0 ? konumumPanelUstuAlt(alanH, kenar.top) : 0;
+  // Sığdırmanın alt payı düğmeyle aynı ölçüden (çağıran saklar).
+  useEffect(() => {
+    if (alt > 0) onAlt?.(alt);
+  }, [alt, onAlt]);
+  return (
+    <View
+      testID="panel-ustu-alan"
+      style={StyleSheet.absoluteFill}
+      pointerEvents="box-none"
+      // Panel tam haldeyken düğme panelin altında kalır: ekran okuyucu da görmez.
+      accessibilityElementsHidden={gizli}
+      importantForAccessibility={gizli ? 'no-hide-descendants' : 'auto'}
+      onLayout={(e) => setAlanH(e.nativeEvent.layout.height)}>
+      {alanH > 0 ? (
+        <View testID="panel-ustu-konumum" style={[s.panelUstu, { bottom: alt }]} pointerEvents="box-none">
+          <KonumumDugmesi {...konumum} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 const s = StyleSheet.create({
   kap: { position: 'absolute', left: 12, right: 12, bottom: GEZI_KARTI_ALT },
+  panelUstu: { position: 'absolute', right: 16 },
   konumumSatir: { alignItems: 'flex-end', paddingRight: 4, marginBottom: KONUMUM_KART_ARASI },
   konumum: {
     width: KONUMUM_BOYUT,

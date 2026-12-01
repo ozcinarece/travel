@@ -160,7 +160,8 @@ describe('#871: gezi günü haritasının üst bölgesi ve alt dolgusu', () => {
     await waitFor(() => r.getByText(t('seyahatMenusu.gezi')));
     // Gün hapı ("1. gün · 0 / 1 gezildi") gezi modunun geldiğini gösterir.
     await waitFor(() => r.getByText(t('geziKarti.gunIlerleme', { n: 1, x: 0, y: 1 })));
-    expect(r.queryByLabelText(new RegExp(`^${t('program.gunSec', { n: 1 })}`))).toBeNull();
+    // Gün kartının etiketi "1. gün · N durak" (#873 KK5'ten beri gün hapı da "1. gün, …" ile başlar).
+    expect(r.queryByLabelText(new RegExp(`^${t('program.gunSec', { n: 1 })} · `))).toBeNull();
     expect(r.queryByLabelText(t('gunler.gunEkle'))).toBeNull();
     expect(r.queryByLabelText(t('seyahat.grup.baslik'))).toBeNull();
   });

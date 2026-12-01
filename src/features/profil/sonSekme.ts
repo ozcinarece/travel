@@ -14,10 +14,30 @@ export const ARKADAS_SEKMELERI: readonly ProfilSekmesi[] = ['ozet', 'geziler'];
 export const profilSekmeAnahtari = (kullanici: string) => `profil-son-sekme:${kullanici}`;
 
 const bellekte = new Map<string, ProfilSekmesi>();
+/** Açık profil ekranları: dışarıdan sekme seçilince (`profilSekmesiniSec`) güncellenir. */
+const dinleyiciler = new Set<(kullanici: string, s: ProfilSekmesi) => void>();
 
 /** Yalnız testler için. */
 export function sonSekmeSifirla() {
   bellekte.clear();
+}
+
+function kaydet(kullanici: string, s: ProfilSekmesi) {
+  bellekte.set(kullanici, s);
+  try {
+    AsyncStorage.setItem(profilSekmeAnahtari(kullanici), s).catch(() => undefined);
+  } catch {
+    // Depolama yoksa yalnız oturumda hatırlanır.
+  }
+}
+
+/**
+ * #869 KK6: profili belli bir sekmeyle açmak için (Ayarlar'daki "Eşya listem" satırı kalktı; çantadaki "Eşya listeme git" ve eski
+ * `/esya-listem` adresi Profil › Çantam'a gelir). Kayıt son seçilen sekme olarak yazılır; açık profil ekranı da o sekmeye geçer.
+ */
+export function profilSekmesiniSec(kullanici: string, s: ProfilSekmesi) {
+  kaydet(kullanici, s);
+  for (const d of [...dinleyiciler]) d(kullanici, s);
 }
 
 export const gecerliSekme = (ham: string | null | undefined): ProfilSekmesi | null =>
@@ -49,16 +69,22 @@ export function useProfilSekmesi(kullanici: string | null): { sekme: ProfilSekme
       canli = false;
     };
   }, [hazir, kullanici]);
+  useEffect(() => {
+    if (!kullanici) return;
+    const dinle = (k: string, s: ProfilSekmesi) => {
+      if (k !== kullanici) return;
+      setSekme(s);
+      setHazir(true);
+    };
+    dinleyiciler.add(dinle);
+    return () => {
+      dinleyiciler.delete(dinle);
+    };
+  }, [kullanici]);
   const sec = (s: ProfilSekmesi) => {
     setSekme(s);
     setHazir(true);
-    if (!kullanici) return;
-    bellekte.set(kullanici, s);
-    try {
-      AsyncStorage.setItem(profilSekmeAnahtari(kullanici), s).catch(() => undefined);
-    } catch {
-      // Depolama yoksa yalnız oturumda hatırlanır.
-    }
+    if (kullanici) kaydet(kullanici, s);
   };
   return { sekme, sec, hazir };
 }

@@ -4,7 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
-import { anaV5, gunUstuMetin, renk, yazi, yerEkleV18 } from '@/theme';
+import { anaV5, renk, yazi, yerEkleV18 } from '@/theme';
 
 import { GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
@@ -274,7 +274,7 @@ export function PinIcerigi({
       ) : pin.tur === 'durak' && (pin.opaklik ?? 1) >= 1 ? (
         // #136: güne atanmış durak = gün renginde köşeli kare (30, köşe 9), 3 px beyaz kenar, 13 px numara (sarıda Lacivert).
         <View style={[s.kare, kare, { backgroundColor: pin.renk }]} collapsable={false}>
-          {pin.etiket ? <Text style={[s.kareMetin, { color: gunUstuMetin(pin.renk) }]}>{pin.etiket}</Text> : null}
+          {pin.etiket ? <Text style={[s.kareMetin, { color: renk.zemin }]}>{pin.etiket}</Text> : null}
         </View>
       ) : (
         // #61 §5: diğer günlerin durakları numarasız küçük nokta (soluk).
@@ -367,7 +367,7 @@ function V18Pin({ pin }: { pin: HaritaPini }) {
       <View style={[s.v18Pay, gunArkadas && s.v18GunAvatarPay]} collapsable={false}>
         <View testID="gun-sarmal" style={s.v18GunSarmal}>
           <View testID="gun-daire" style={[s.v18Gun, s.v18KucukGolge, { backgroundColor: pin.renk, opacity: pin.opaklik ?? 1 }]}>
-            <Text style={[s.v18GunMetin, { color: gunUstuMetin(pin.renk) }]}>{pin.etiket ?? ''}</Text>
+            <Text style={[s.v18GunMetin, { color: renk.zemin }]}>{pin.etiket ?? ''}</Text>
           </View>
           {gunArkadas ? (
             <View testID="gun-avatar" style={[s.v18GunAvatar, !gunArkadas.harf && s.v18GunAvatarGizli]}>

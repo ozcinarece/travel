@@ -33,17 +33,27 @@ export type TempoSonucu = {
   sira: string[];
 };
 
+/** #873 KK3: bilinen yol uzunluğundan (metre) yürüme süresi: ÷ 4,5 km/sa → saniye (dolambaç payı yok, yol zaten gerçek). */
+export function yolYuruyusSn(m: number): number {
+  return m / (4500 / 3600);
+}
+
 /** 3.5 KK5: kuş uçuşu × 1,3 dolambaç ÷ 4,5 km/sa → saniye. */
 export function kestirimYuruyusSn(a: Konum, b: Konum): number {
-  return (mesafeM(a, b) * 1.3) / (4500 / 3600);
+  return yolYuruyusSn(mesafeM(a, b) * 1.3);
 }
 
 /** #33: bu süreyi aşan yürüyüş bacağı araçla (🚕) alınır. */
 export const TAKSI_ESIGI_SN = 40 * 60;
 
+/** #873 KK3: bilinen yol uzunluğundan (metre) araç süresi: ÷ 25 km/sa + 3 dk (bekleme/iniş-biniş). */
+export function yolTaksiSn(m: number): number {
+  return m / (25_000 / 3600) + 180;
+}
+
 /** Araç kestirimi: kuş uçuşu × 1,4 ÷ 25 km/sa + 3 dk (bekleme/iniş-biniş). */
 export function kestirimTaksiSn(a: Konum, b: Konum): number {
-  return (mesafeM(a, b) * 1.4) / (25_000 / 3600) + 180;
+  return yolTaksiSn(mesafeM(a, b) * 1.4);
 }
 
 /** #101 KK1: kullanıcının bacak için elle seçimi; yoksa otomatik (40 dk kuralı). v2: 'toplu'. */

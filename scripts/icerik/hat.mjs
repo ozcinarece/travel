@@ -30,6 +30,7 @@ import {
 } from './dogrula.mjs';
 import { eslemeSorgusu, osmAdaylariOku } from './aday.mjs';
 import { commonsBilgisi, kapakDenetimi, kapakIndir, kapakIstekleri, kapakVerisi } from './kapak.mjs';
+import { ADAY_KOVA, dosyaAdi, kapakOnerileriDenetle, onerileriHazirla, oneriVerisi, webpGecerli } from './kapakOneri.mjs';
 import { ilDenetle, ilListesiOku, ilOsmIdleri, ilYuklemeVerisi, kategoriDagilimi } from './il.mjs';
 import { OsmOkumaHatasi, osmKonumlariOku, yuklemeKonumlari } from './konum.mjs';
 import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs';
@@ -493,6 +494,8 @@ async function yukle() {
 
   // #345 KK2: kapak lisansları Google'dan ve yazmadan önce, kuru çalıştırmada da denetlenir.
   const kapaklar = await kapakHazirla(plan);
+  // #882 KK2: kapak önerilerinin Commons beyanı da Google'dan önce denetlenir (lisans Commons'takiyle aynı olmalı).
+  const oneriler = await oneriHazirla(plan);
 
   const idler = detayIdleri(plan);
   if (idler.length > EN_COK_DETAY) throw new HatHatasi(`en çok ${EN_COK_DETAY} mekan`);
@@ -551,6 +554,7 @@ async function yukle() {
   await ozet([`### ${KURU ? 'Kuru yükleme' : 'Yükleme'}`, ...satir.map((s) => `- ${s}`), ...tumUyarilar.map((u) => `- UYARI: ${u}`)]);
   if (!KURU && kapaklar.length) await kapaklariYukle(plan, kapaklar);
   else if (kapaklar.length) duyuru('notice', `Kapak · ${plan.gezi.slug}`, [`KURU: ${kapaklar.length} kapağın lisansı uygun; indirilmedi, yazılmadı`]);
+  await onerileriYukle(oneriler, plan.gezi.slug);
   if (!KURU) await kontrol(r.slug);
   // #197: yeni şehir kimliğiyle açılır (place_id plandan; saat dilimi ve ülke kodu tek hafif yer isteğiyle). Olmazsa yükleme
   // bozulmaz: `sehirler` işlemi sonra doldurur.
@@ -622,6 +626,106 @@ async function kapaklariYukle(plan, kapaklar) {
   ];
   duyuru(sorun.length ? 'warning' : 'notice', `Kapak · ${plan.gezi.slug}`, [...satir, ...sorun]);
   await ozet(['### Kapak', ...satir.map((s) => `- ${s}`), ...sorun.map((s) => `- UYARI: ${s}`)]);
+}
+
+/** #882 KK2: plandaki kapak önerileri; Commons önerisinin lisansı, yazarı ve dosyası Commons API'den denetlenir (Pexels'te API yok). */
+async function oneriHazirla(plan) {
+  const { istekler, hatalar } = await onerileriHazirla(plan, { commonsBilgisiFn: commonsBilgisi });
+  if (hatalar.length) {
+    duyuru('error', `Kapak önerisi sorunu (${hatalar.length})`, hatalar);
+    throw new HatHatasi('kapak önerisinin lisansı ya da yazarı Commons ile uyuşmuyor ya da dosya yok; yüklenmedi');
+  }
+  return istekler;
+}
+
+/**
+ * #882 KK2 · adım (c): önceki iki secret'sız adımın (a: `kapak-indir.mjs` indirir, b: `gorsel-isle.cjs` ayrı kullanıcıyla
+ * WebP yapar) çıktısını `KAPAK_DIZIN/webp/`den alır. Önerinin bilgisi (yol, lisans, atıf) dosyadan değil plandan gelir;
+ * dosya yalnız WebP ve ≤ 5 MB ise ÖZEL `kapak-aday` kovasına konur (onaysız aday; uygulama göremez) ve `kapak_onerileri`'ne
+ * satır yazılır. KURU: yalnız denetim. Bir öneri eksikse diğerleri devam eder (UYARI).
+ */
+async function onerileriYukle(oneriler, etiket) {
+  if (!oneriler.length) return;
+  if (KURU) {
+    duyuru('notice', `Kapak önerisi · ${etiket}`, [`KURU: ${oneriler.length} önerinin biçimi ve lisansı uygun; indirilmedi, yazılmadı`]);
+    return;
+  }
+  const dizin = ortam.KAPAK_DIZIN;
+  if (!dizin) throw new HatHatasi('KAPAK_DIZIN yok (indirme ve çevirme adımları çalışmadı)');
+  const anahtar = await servisAnahtari();
+  const yuklenen = [];
+  const sorun = [];
+  for (const o of oneriler) {
+    try {
+      let webp;
+      try {
+        webp = await readFile(path.join(dizin, 'webp', `${dosyaAdi(o.yol)}.webp`));
+      } catch {
+        throw new Error('indirilemedi ya da çevrilemedi');
+      }
+      if (!webpGecerli(webp)) throw new Error("WebP değil ya da 5 MB'tan büyük");
+      const koy = await fetch(`${PROJE_URL}/storage/v1/object/${ADAY_KOVA}/${o.yol}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${anahtar}`, apikey: anahtar, 'content-type': 'image/webp', 'x-upsert': 'true' },
+        body: webp,
+      });
+      if (!koy.ok) throw new Error(`kova ${koy.status}`);
+      yuklenen.push(o);
+    } catch (e) {
+      sorun.push(`${o.hedef} ${o.slug} öneri ${o.sira} (${o.kaynak}): ${e.message}`);
+    }
+  }
+  let eklenen = 0;
+  let varOlan = 0;
+  for (const veri of oneriVerisi(yuklenen)) {
+    const metin = JSON.stringify(veri);
+    const e = dolarEtiketi(metin);
+    try {
+      const r = jsonAl((await sql(`select public.icerik_kapak_onerisi_yaz(${e}${metin}${e}::jsonb) as r`))[0].r);
+      eklenen += r.eklenen;
+      varOlan += r.var_olan;
+    } catch (h) {
+      sorun.push(`${veri.hedef} ${veri.slug}: ${h instanceof HatHatasi ? h.message : 'yazılamadı'}`);
+    }
+  }
+  const satir = [
+    `${yuklenen.length}/${oneriler.length} öneri aday kovasına kondu (WebP, ≤ 1600 px) · ${eklenen} yeni satır · ${varOlan} zaten vardı`,
+    ...yuklenen.map((o) => `${o.hedef} ${o.slug} · ${o.sira}. öneri · ${o.kaynak} · ${o.lisans}`),
+    `BO: ${YONETIM_URL}/yonetim/kapaklar`,
+  ];
+  duyuru(sorun.length ? 'warning' : 'notice', `Kapak önerisi · ${etiket}`, [...satir, ...sorun]);
+  await ozet(['### Kapak önerileri', ...satir.map((s) => `- ${s}`), ...sorun.map((s) => `- UYARI: ${s}`)]);
+}
+
+/**
+ * #882 KK6: yalnız kapak önerileri — gezi plan dosyası (`icerik/geziler/<slug>.json`) ya da kapak dosyası
+ * (`icerik/kapaklar/<gezi ya da şehir slug>.json`: {"surum": 1, "gezi"?: {"slug", "kapak_onerileri"}, "sehir"?: {…}}). Gezi ya da şehir
+ * yayında olsa da öneri eklenir (kapak değişmez; Ece BO'da onaylar). Google'a gidilmez; gezi yeniden yüklenmez.
+ */
+async function kapakOneri() {
+  const dosya = (ortam.DOSYA ?? '').trim();
+  const m = /^icerik\/(geziler|kapaklar)\/([a-z0-9-]{2,80})\.json$/.exec(dosya);
+  if (!m) throw new HatHatasi('dosya: icerik/geziler/<slug>.json ya da icerik/kapaklar/<şehir slug>.json olmalı');
+  const plan = JSON.parse(await readFile(dosya, 'utf8'));
+  const sehirSlug = plan?.sehir?.yeni?.slug ?? plan?.sehir?.slug;
+  const hatalar = kapakOnerileriDenetle(plan);
+  if (m[1] === 'geziler' && plan?.gezi?.slug !== m[2]) hatalar.push('dosya adı gezi.slug ile aynı olmalı');
+  if (m[1] === 'kapaklar') {
+    if (![plan?.gezi?.slug, sehirSlug].includes(m[2])) hatalar.push('kapaklar dosyası: dosya adı gezi.slug ya da sehir.slug ile aynı olmalı');
+    const fazla = [
+      ...Object.keys(plan ?? {}).filter((k) => !['surum', 'gezi', 'sehir'].includes(k)),
+      ...['gezi', 'sehir'].flatMap((h) => Object.keys(plan?.[h] ?? {}).filter((k) => !['slug', 'kapak_onerileri'].includes(k)).map((k) => `${h}.${k}`)),
+    ];
+    if (fazla.length) hatalar.push(`kapaklar dosyasında yalnız surum, gezi/sehir.slug ve kapak_onerileri olur (fazla: ${fazla.join(', ')})`);
+  }
+  if (plan?.gezi?.kapak_onerileri && !SLUG.test(plan.gezi.slug ?? '')) hatalar.push('gezi.slug geçersiz');
+  if (plan?.sehir?.kapak_onerileri && !SEHIR_SLUG.test(sehirSlug ?? '')) hatalar.push('sehir.slug geçersiz');
+  if (!plan?.gezi?.kapak_onerileri && !plan?.sehir?.kapak_onerileri) hatalar.push('kapak_onerileri yok (gezi ya da sehir)');
+  if (hatalar.length) {
+    duyuru('error', `HATA (${hatalar.length}) · ${m[2]}`, hatalar);
+    throw new HatHatasi(`dosyada ${hatalar.length} hata; yüklenmedi`);
+  }
+  await onerileriYukle(await oneriHazirla(plan), m[2]);
 }
 
 async function kontrol(slug = slugAl()) {
@@ -761,7 +865,7 @@ async function ilYukle() {
   await ozet([`### ${KURU ? 'Kuru il yüklemesi' : 'İl yüklemesi'}`, ...satir.map((x) => `- ${x}`), ...uyarilar.map((u) => `- UYARI: ${u}`)]);
 }
 
-const ISLEMLER = { sehirler, osm, 'osm-esle': osmEsle, arastir, yukle, il: ilYukle, kontrol: () => kontrol(), sil, 'kesfet-olc': kesfetOlc };
+const ISLEMLER = { sehirler, osm, 'osm-esle': osmEsle, arastir, yukle, 'kapak-oneri': kapakOneri, il: ilYukle, kontrol: () => kontrol(), sil, 'kesfet-olc': kesfetOlc };
 
 if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href) {
   const is = ISLEMLER[ortam.ISLEM];

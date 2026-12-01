@@ -14,6 +14,7 @@ import { yazi } from '@/theme';
 import { DurumRozeti } from '../Form';
 import { Hap } from '../Hap';
 import { sutun, YonetimSayfasi } from '../Kabuk';
+import { HedefinOnerilenKapagi } from '../OnerilenKapak';
 import { KayitDurumu } from '../Ortak';
 import { yRenk } from '../tema';
 import { NeredeGorunur } from './NeredeGorunur';
@@ -104,6 +105,7 @@ export function SehirEditoru({ sehir, sehirler, liste, sekme, onSekme }: Props) 
           </Pressable>
         ) : null}
         {sekme === 'genel' ? <SehirGenel taslak={taslak} degistir={degistir} tekilHatasi={durum.hata === 'tekil'} /> : null}
+        {sekme === 'fotolar' ? <HedefinOnerilenKapagi hedef="sehir" id={sehir.id} onKapak={(k) => degistir(k, true)} /> : null}
         {sekme === 'fotolar' ? (
           <SehirFotolari
             sehirId={sehir.id}

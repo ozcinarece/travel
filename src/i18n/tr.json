@@ -207,8 +207,7 @@
     "yardimKonu": "Tripmate geri bildirim",
     "iban": "IBAN",
     "ibanNot": "Yalnız sana borcu olan seyahat arkadaşların görür; Bakiyeler'de yanında yazılır.",
-    "ibanGecersiz": "Bu IBAN geçerli görünmüyor.",
-    "esyaListem": "Eşya listem"
+    "ibanGecersiz": "Bu IBAN geçerli görünmüyor."
   },
   "profilV12": {
     "geri": "Geri",
@@ -261,18 +260,15 @@
       "henuzYok": "Henüz yok",
       "kazanildi": "{n} kazanıldı"
     },
-    "geziler": {
-      "baslik": "Gezileri",
-      "baslikKendi": "Gezilerin",
-      "satir": "{sehir} · {n} gün",
-      "kaldi": "{n} gün kaldı",
-      "bugun": "Bugün · {n}. gün",
-      "ac": "Aç",
-      "paylas": "Paylaş",
-      "rotayiAl": "Rotayı al",
-      "acEtiket": "{sehir} gezisini aç",
-      "paylasEtiket": "{sehir} gezisini paylaş",
-      "rotayiAlEtiket": "{sehir} gezisinin rotasını al"
+    "cizelge": {
+      "yilEtiket": "Yıla göre",
+      "tumu": "Tümü",
+      "sayi": "{n} gezi",
+      "gun": "{n} gün",
+      "yaklasan": "Yaklaşan · {n} gün",
+      "altSatir": "{n} durak · {tarih}",
+      "ayrac": " · ",
+      "yeniGezi": "Yeni gezi"
     },
     "planla": "{ad} ile gezi planla",
     "ilSecici": {
@@ -636,7 +632,10 @@
       "pinListedeAdsiz": "Listendeki yer",
       "adAc": "{ad}, ayrıntıları aç",
       "satirVurgu": "Haritada göster",
-      "harita": "Harita"
+      "harita": "Harita",
+      "satirHata": "Eklenemedi.",
+      "satirBaglanti": "Bağlantı yok.",
+      "satirSinir": "Bugünlük sınır doldu."
     }
   },
   "mekan": {
@@ -862,8 +861,12 @@
     "sonraSaatli": " · {saat} {ad}",
     "sonraSaatsiz": " · {ad}",
     "gunIlerleme": "{n}. gün · {x} / {y} gezildi",
+    "gunEtiket": "{n}. gün, {y} duraktan {x} gezildi",
+    "gunEtiketHicbiri": "{n}. gün, {y} duraktan hiçbiri gezilmedi",
+    "gunEtiketBos": "{n}. gün",
     "konumum": "Konumum",
-    "konumumIzinIpucu": "Konum izni gerekir"
+    "konumumIzinIpucu": "Konum izni gerekir",
+    "kartiKapat": "Kartı kapat"
   },
   "gunOteli": {
     "baslik": "{gun} gecesi nerede kalıyorsun?",
@@ -2040,6 +2043,16 @@
       "yurtdisi": "Yurt dışı",
       "araba": "Araba yolculuğu"
     },
+    "etiketKisa": {
+      "sehir": "Şehir",
+      "deniz": "Deniz",
+      "kamp": "Kamp",
+      "kaplica": "Kaplıca",
+      "kis": "Kayak",
+      "doga": "Doğa",
+      "yurtdisi": "Yurt dışı",
+      "araba": "Araba"
+    },
     "baslangic": {
       "sarj": "Telefon şarj aleti",
       "powerbank": "Powerbank",
@@ -2069,12 +2082,21 @@
     "herGezi": "Her gezi",
     "esyaEkle": "Eşya ekle",
     "listem": {
-      "baslik": "Eşya listem",
-      "sayi": "{n} eşya",
       "tumu": "Tümü",
       "sil": "Sil",
       "yuklenemedi": "Eşya listen açılamadı.",
-      "tekrarDene": "Tekrar dene"
+      "tekrarDene": "Tekrar dene",
+      "yeniYerTutucu": "Yeni eşya yaz…",
+      "ekle": "Ekle",
+      "kategoriSecici": "Kategori: {kategori}",
+      "turSecici": "Gezi türü: {tur}",
+      "geziTuru": "Gezi türü",
+      "tamam": "Tamam",
+      "hap": "{ad} ({n})",
+      "sutunEsya": "Eşya",
+      "sutunKategori": "Kategori",
+      "sutunTur": "Gezi türü",
+      "satirEtiketi": "{ad}, {kategori}, {tur}"
     },
     "esya": {
       "baslikEkle": "Eşya ekle",

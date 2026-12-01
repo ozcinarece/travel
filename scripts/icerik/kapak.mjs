@@ -57,7 +57,13 @@ export function yazarTemizle(html) {
       if (/^#\d+$/.test(v)) return String.fromCodePoint(Number(v.slice(1)));
       return m;
     })
+    // Yön ve sıfır genişlikli görünmez karakterler (Commons adlarında sık: U+200E vb.) atıfta yer almaz.
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '')
     .replace(/\s+/g, ' ')
+    // Etiketler boşlukla değiştirildiği için noktalamadan önce ve açılış parantezinden sonra kalan boşluk silinir
+    // (`<a>Ayşe</a>, <a>Y.</a>` → "Ayşe, Y."; `<a>User</a> (<a>talk</a>)` → "User (talk)").
+    .replace(/\s+([,.;:!?)\]])/g, '$1')
+    .replace(/([([])\s+/g, '$1')
     .trim();
   return [...duz].slice(0, 200).join('');
 }
@@ -199,8 +205,9 @@ export function indirmeAdresiUygun(adres) {
  * Kapağı indirir: adres `upload.wikimedia.org` değilse ya da `content-length` 5 MB'ı geçiyorsa gövde hiç okunmaz.
  * Başlık yoksa ya da yanlışsa okunan gövde de 5 MB'ta kesilir. Yönlendirme izlenmez (başka sunucuya gidemez).
  */
-export async function kapakIndir(adres, { fetchFn = fetch } = {}) {
-  if (!indirmeAdresiUygun(adres)) throw new Error('adres upload.wikimedia.org değil');
+export async function kapakIndir(adres, { fetchFn = fetch, uygun = indirmeAdresiUygun, hata = 'adres upload.wikimedia.org değil' } = {}) {
+  // #882: kapak önerileri aynı indiriciyi kendi izinli adres kuralıyla kullanır (`uygun`, `hata`).
+  if (!uygun(adres)) throw new Error(hata);
   const cevap = await fetchFn(adres, { headers: { 'user-agent': KULLANICI_AJANI }, redirect: 'error' });
   if (!cevap.ok) throw new Error(`indirme ${cevap.status}`);
   const uzunluk = Number(cevap.headers?.get?.('content-length'));

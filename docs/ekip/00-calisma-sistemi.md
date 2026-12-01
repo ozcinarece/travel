@@ -17,7 +17,7 @@ Tripmate'i birkaç yapay zekâ ajanı birlikte geliştirir. Ece komut verir, bü
 | **AI denetçisi** | `ai-denetci.md` | Ekran, metin ve içerik "AI kokuyor mu?" diye bakar, 0–3 puan verir; Ürün'ün Ece'ye göstereceği her tasarımın ön kontrolü | Marka kararına dokunmaz, zevk tartışması açmaz |
 | **Sosyallik denetçisi** | `sosyallik.md` | Her karar ve ekran arkadaşlarla gezmeye ve paylaşmaya yaklaştırıyor mu, ana amaçtan uzaklaşıyor muyuz diye bakar | Kapsam kararı vermez |
 | **AR-GE** | `arge.md` | Haftada bir 3 gelecek fikri üretir (yakın, orta, uçuk); sahne, fizibilite ve en küçük deneyle | Fikri Ece onaylamadan işe çevirmez |
-| **Rehber** (içerik editörü) | zamanlanmış görevin istemi | #299 iş listesinden gezi içeriği hazırlar, `İçerik:` PR'ı açar; Ürün onaylayınca birleştirir ve BO'ya **taslak** yükler | Yayınlamaz (yayını Ece yapar); uygulama kodu yazmaz |
+| **Rehber** (içerik editörü) | `rehber.md` + zamanlanmış görevin istemi | #299 iş listesinden gezi içeriği hazırlar, `İçerik:` PR'ı açar; Ürün onaylayınca birleştirir ve BO'ya **taslak** yükler; kapak için lisanslı fotoğraf önerir (#882) | Yayınlamaz (yayını Ece yapar); uygulama kodu yazmaz |
 
 Bütün ajanlar aynı GitHub hesabını kullanır. Bu yüzden **her yorum ve issue rol etiketiyle başlar**: `**[Ürün]**`, `**[Geliştirici]**`, `**[UX]**`, `**[Sadelik]**`, `**[Büyüme]**`, `**[Maliyet-Güvenlik]**`, `**[Rehber]**`, `**[AI Denetçi]**`, `**[Sosyallik]**`, `**[AR-GE]**`. Ece kendi yorumlarını etiketsiz yazar; etiketsiz yorum Ece'nindir ve her şeyden önce gelir.
 

@@ -9,7 +9,7 @@ import { TuruncuDugme } from '@/components/gezi/SeyahatV7';
 import { AltPencere } from '@/components/ui/AltPencere';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
-import { anaV5, durakCekmecesi, gunUstuMetin, renk, yazi } from '@/theme';
+import { anaV5, durakCekmecesi, renk, yazi } from '@/theme';
 
 export type CekmeceDuragi = {
   numara: number | null;
@@ -46,7 +46,7 @@ export function DurakCekmecesi(p: Props) {
         <>
           <View style={s.ust}>
             <View style={[s.no, { backgroundColor: d.renk }]}>
-              <Text style={[s.noMetin, { color: gunUstuMetin(d.renk) }]}>{d.numara ?? ''}</Text>
+              <Text style={[s.noMetin, { color: renk.zemin }]}>{d.numara ?? ''}</Text>
             </View>
             <View style={s.ustMetin}>
               <Text style={s.ad} numberOfLines={2} accessibilityRole="header">

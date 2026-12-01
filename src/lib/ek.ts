@@ -47,6 +47,11 @@ const UNLU = 'aeıioöuü';
 // #864: ı/i/u/ü'nün önündeki ünlüye göre iyelik ekinin beklenen ünlüsü (a/ı → ı, e/i → i, o/u → u, ö/ü → ü).
 const IYELIK_UNLUSU: Record<string, string> = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' };
 
+// #890 KK2: iyelik ekine benzeyen ama ek almamış bilinen son kelimeler ("Doğu Anadolu", -lı/-li/-lu ile biten ilçe adları).
+// #890 KK1: "l" ile biten, iyelik eki (-i) alan Türkçe kökler.
+const INCE_L_KOKLER = new Set(['il', 'el', 'bel', 'hal', 'dil', 'sel', 'yel']);
+const IYELIKSIZ_SON_KELIMELER = new Set(['anadolu', 'şişli', 'polatlı', 'çiğli', 'erdemli', 'inebolu', 'alaçatı']);
+
 /**
  * #864: çok kelimeli adın son kelimesi Türkçe iyelik ekiyle mi bitiyor ("Ağrı Dağı", "Eskişehir Gezisi", "Roma Tatili")?
  * Son ünlü ı/i/u/ü olmalı ve kelimedeki bir önceki ünlüyle uyumlu olmalı (ince "l"li alıntılar ve "saati" hariç). Uyumsuz ya da
@@ -54,12 +59,16 @@ const IYELIK_UNLUSU: Record<string, string> = { a: 'ı', ı: 'ı', e: 'i', i: 'i
  */
 function iyelikliTamlamaMi(ad: string): boolean {
   if (!/\s/.test(ad)) return false;
-  const sonKelime = ad.split(/\s+/).pop()!.toLocaleLowerCase('tr');
+  const sonKelime = ad.trim().split(/\s+/).pop()!.toLocaleLowerCase('tr');
+  if (IYELIKSIZ_SON_KELIMELER.has(sonKelime)) return false;
   const unluler = [...sonKelime].filter((h) => UNLU.includes(h));
   const son = sonKelime.slice(-1);
   if (!'ıiuü'.includes(son) || unluler.length < 2) return false;
-  // İnce "l" ile biten alıntılar ("Festivali", "Finali", "Terminali") ve "saat" ("Galata Saati") ünlü uyumuna uymaz.
-  if (son === 'i' && (sonKelime.endsWith('li') || sonKelime.endsWith('saati'))) return true;
+  // "Saat" ("Galata Saati") ünlü uyumuna uymaz.
+  if (son === 'i' && sonKelime.endsWith('saati')) return true;
+  // #890 KK1: ince "l" ile biten alıntılar ("Festivali", "Finali", "Terminali") ancak 3+ ünlülüyse tamlama; "Bali", "Gili" yabancı ad.
+  // Ancak ince "l"li Türkçe kökler ("Antalya İli", "Sertavul Beli", "Balık Hali") iki ünlüyle de tamlama.
+  if (son === 'i' && sonKelime.endsWith('li')) return unluler.length >= 3 || INCE_L_KOKLER.has(sonKelime.slice(0, -1));
   return IYELIK_UNLUSU[unluler[unluler.length - 2]] === son;
 }
 
@@ -83,8 +92,8 @@ const SERT = 'fstkçşhp';
 
 /**
  * #191: özel adın bulunma eki — "Eskişehir'de", "Bursa'da", "Kars'ta", "Sultanahmet'te", "Eskişehir Merkezi'nde". Son ünlünün
- * kalınlığına göre -da/-de; sert ünsüzle biten adda -ta/-te; çok kelimeli adın son kelimesi ı/i/u/ü ile bitiyorsa (iyelikli
- * tamlama) -nda/-nde. Harfle bitmeyen adda karar verilemez → null.
+ * kalınlığına göre -da/-de; sert ünsüzle biten adda -ta/-te; çok kelimeli adın son kelimesi Türkçe iyelik ekiyle bitiyorsa
+ * -nda/-nde, yabancı adda değil ("Abu Dabi'de", #890 KK3; kural `yonelmeEkli` ile aynı). Harfle bitmeyen adda karar verilemez → null.
  */
 export function bulunmaEkli(ad: string): string | null {
   const temiz = ad.trim();
@@ -93,7 +102,7 @@ export function bulunmaEkli(ad: string): string | null {
   const kucuk = temiz.toLocaleLowerCase('tr');
   const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h));
   const unlu = sonUnlu && KALIN.includes(sonUnlu) ? 'a' : 'e';
-  if (UNLU.includes(son) && /\s/.test(temiz) && 'ıiuü'.includes(son)) return `${temiz}'n${'d' + unlu}`;
+  if (UNLU.includes(son) && iyelikliTamlamaMi(temiz)) return `${temiz}'n${'d' + unlu}`;
   return `${temiz}'${SERT.includes(son) ? 't' : 'd'}${unlu}`;
 }
 

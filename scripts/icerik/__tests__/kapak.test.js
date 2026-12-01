@@ -55,6 +55,10 @@ describe('lisansCoz', () => {
 describe('yazarTemizle', () => {
   it('HTML etiketleri ve varlıklar temizlenir', () => {
     expect(yazarTemizle('<a href="//commons.wikimedia.org/wiki/User:X">Ali &amp; Ayşe</a>\n<span>(foto)</span>')).toBe('Ali & Ayşe (foto)');
+    // #888 öz-inceleme: etiket yerine konan boşluk noktalamanın önünde ve parantezin içinde kalmaz; görünmez karakter silinir.
+    expect(yazarTemizle('<a href="//x">Ayşe</a>, <a href="//y">Y.</a>')).toBe('Ayşe, Y.');
+    expect(yazarTemizle('<a href="//x">User</a> (<a href="//y">talk</a>)')).toBe('User (talk)');
+    expect(yazarTemizle('\u200EAyşe Y.\u200F')).toBe('Ayşe Y.');
   });
   it('en çok 200 karakter', () => {
     expect([...yazarTemizle('ş'.repeat(300))]).toHaveLength(200);

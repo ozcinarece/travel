@@ -82,6 +82,13 @@ describe('#262 places koordinat yenilemesi', () => {
     expect(ozetSatiri(bosSonuc())).not.toContain('KESİLDİ');
   });
 
+  it('#332 KK7: özet satırındaki gün sabit değil, `KESIK_TUR_GUN` (DB eşiği 30–32 ile aynı kaynak)', () => {
+    expect(ozetSatiri({ ...bosSonuc(), kesildi: true })).toContain(`yalnız ${KESIK_TUR_GUN} günü geçen`);
+    // DB `places_koordinat_bosalt` eşiği 30–32 (#332 KK6, 20270110100000); kesilen tur eşiği bu aralıkta kalmalı.
+    expect(KESIK_TUR_GUN).toBeGreaterThanOrEqual(30);
+    expect(KESIK_TUR_GUN).toBeLessThanOrEqual(32);
+  });
+
   it('#318 inceleme 4: normal tur 30, kesilen tur 32 gün eşiğiyle toplu boşaltır', async () => {
     const cevap = { data: [{ yer: 2, seyahat: 1, otel: 0, konaklama: 1 }], error: null };
     const rpc = jest.fn(async (_ad: string, _arg?: Record<string, unknown>) => cevap);

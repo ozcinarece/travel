@@ -241,11 +241,6 @@ export function gunRengi(gunIndex: number): string {
   return gunRenkleri[(gunIndex - 1) % gunRenkleri.length];
 }
 
-/** Gün rengi üstündeki yazı: eski sarı (2. gün, #310 öncesi) Lacivert, diğerleri beyaz (#310 KK7'den beri hepsi beyaz). */
-export function gunUstuMetin(gunRengiHex: string): string {
-  return gunRengiHex.toLowerCase() === '#f5a524' ? renk.metin : renk.zemin;
-}
-
 /**
  * #432 2/3b (`Sos_v6_Alici`): alıcı ekranındaki gün çipi noktası ve durak numarası dairesi (kanvasta 1–3. gün). 4. günden
  * sonra döner. Haritadaki pinler ikon sistemindeki gün renklerinde kalır (`gunRengi`).

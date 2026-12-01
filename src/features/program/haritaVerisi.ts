@@ -233,18 +233,39 @@ export function konumCizgisi(secenek: {
   seciliNoktalar: MatrisNoktasi[];
   rotalar: RotaHaritasi;
 }): HaritaCizgisi | null {
+  return konumCizgisiYolu(konumYolu(secenek));
+}
+
+/** #873 KK3: konumdan sıradaki durağa çizilen yol — `yoldan`: önbellekteki yürüme yolunu izliyor (değilse kuş uçuşu düz çizgi). */
+export type KonumYolu = { noktalar: Konum[]; yoldan: boolean };
+
+/** `konumYolu`'ndan haritadaki Mandalina kesik çizgi. */
+export function konumCizgisiYolu(yol: KonumYolu | null): HaritaCizgisi | null {
+  return yol ? { id: 'konum>siradaki', noktalar: yol.noktalar, renk: renk.vurgu, kesik: true, konum: true, opaklik: 1 } : null;
+}
+
+/**
+ * #310 KK2 · #873 KK3: çizginin noktaları (kural `konumCizgisi`'nin açıklamasında). Kart da aynı yolu kullanır: `yoldan` ise
+ * kalan mesafe bu noktaların uzunluğu (`yolUzunluguM`), değilse kuş uçuşu kestirimi.
+ */
+export function konumYolu(secenek: {
+  konum: Konum | null;
+  hedef: { key: string; konum: Konum | null } | null;
+  seciliNoktalar: MatrisNoktasi[];
+  rotalar: RotaHaritasi;
+}): KonumYolu | null {
   const { konum, hedef, seciliNoktalar, rotalar } = secenek;
   if (!konum || !hedef?.konum) return null;
   const z = hedef.konum;
   if (mesafeM(konum, z) < KONUM_CIZGI_EN_AZ_M) return null;
-  const cizgi = (noktalar: Konum[]): HaritaCizgisi => ({ id: 'konum>siradaki', noktalar, renk: renk.vurgu, kesik: true, konum: true, opaklik: 1 });
+  const duz: KonumYolu = { noktalar: [konum, z], yoldan: false };
   const bacak = bacakListesi(seciliNoktalar, true).find((b) => b.to.key === hedef.key && !b.kopuk);
   const r = bacak ? rotalar[`${bacak.from.key}>${bacak.to.key}`] : undefined;
   // Eski satırlarda (mode DRIVE, araba yolu yok) `polyline` araba yoludur: yürüme yolu yok.
   const yol = r && !(r.mode === 'DRIVE' && !r.drive_polyline) ? r.polyline : null;
-  if (!bacak || !yol) return cizgi([konum, z]);
+  if (!bacak || !yol) return duz;
   const noktalar = rotaNoktalari(yol, { lat: bacak.from.lat, lng: bacak.from.lng }, z);
-  if (noktalar.length < 3) return cizgi([konum, z]);
+  if (noktalar.length < 3) return duz;
   let enYakin = 0;
   let enYakinM = Infinity;
   noktalar.forEach((n, i) => {
@@ -254,7 +275,14 @@ export function konumCizgisi(secenek: {
       enYakin = i;
     }
   });
-  if (enYakinM > UC_PAYI_M) return cizgi([konum, z]);
+  if (enYakinM > UC_PAYI_M) return duz;
   const kalan = noktalar.slice(enYakin);
-  return cizgi(kalan.length >= 2 ? [konum, ...kalan] : [konum, z]);
+  return kalan.length >= 2 ? { noktalar: [konum, ...kalan], yoldan: true } : duz;
+}
+
+/** #873 KK3: çoklu çizginin uzunluğu (metre). */
+export function yolUzunluguM(noktalar: Konum[]): number {
+  let m = 0;
+  for (let i = 1; i < noktalar.length; i++) m += mesafeM(noktalar[i - 1], noktalar[i]);
+  return m;
 }

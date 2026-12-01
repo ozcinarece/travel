@@ -13,7 +13,7 @@ import { t } from '@/i18n';
 import { GUNLER_KISA, haftaGunu, parcala } from '@/lib/takvim';
 import type { Gun } from '@/lib/tipler';
 import { dakikaSaat } from '@/schedule/tempo';
-import { baslikStili, gunRengi, gunUstuMetin, renk, yazi } from '@/theme';
+import { baslikStili, gunRengi, renk, yazi } from '@/theme';
 
 type Props = {
   hesap: DagitimHesabi;
@@ -107,7 +107,7 @@ export function SigmayanlarSayfasi({ hesap, gunler, mekanAdi, mesgul, onDagit, o
                             {x.onizleme.map((o) => (
                               <View key={o.gunId} style={s.onizlemeSatir}>
                                 <View style={[s.gunNo, { backgroundColor: gunRengi(o.index) }]}>
-                                  <Text style={[s.gunNoMetin, { color: gunUstuMetin(gunRengi(o.index)) }]}>{o.index}</Text>
+                                  <Text style={[s.gunNoMetin, { color: renk.zemin }]}>{o.index}</Text>
                                 </View>
                                 <Text style={s.gunAd}>{etiket(o.gunId, o.index)}</Text>
                                 <Text style={s.gunMekan}>{t('listem.sigmayan.mekan', { n: o.mekan })}</Text>
