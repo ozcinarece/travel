@@ -19,7 +19,7 @@ import { kesfetRaflari, type Raf as RafVerisi } from '@/features/anasayfa/raflar
 import { karsilamaKapaklari, useKarsilamaKapagi } from '@/features/anasayfa/karsilama';
 import { bugunSatiri, geziOncesiAlt, kartGenisligi, kartSeyahatleri, kartYuzleri, seyahatKapagi, yedekKapak } from '@/features/anasayfa/v9';
 import { useArkadasPaylasimlari } from '@/features/arkadaslar/sorgular';
-import { KUR_KILIT_MS, OLCU_BEKLEME_MS, type GecisTuru } from '@/features/geziKur/gecis';
+import { ANA_KUTU_YUKSEKLIK, KUR_KILIT_MS, OLCU_BEKLEME_MS, type GecisTuru } from '@/features/geziKur/gecis';
 import { bekleyenPaylasimiOku, bekleyenPaylasimiSil } from '@/features/paylasim/alici';
 import { bekleyenHaziriAl, hazirGeziHedefi } from '@/features/paylasim/hazir';
 import { bekleyenDavetiOku, bekleyenDavetiSil, useDavetKarsilama, useDavetKarsilandi } from '@/features/davet/sorgular';
@@ -213,6 +213,8 @@ export default function AnaSayfa() {
   const kartlar = siniflar ? kartSeyahatleri(siniflar) : [];
   // #573 KK2: davet kartları şeridin başında; seyahat yoksa yanında gezisi olmayan kart.
   const davetler = davet.davetler;
+  // #901 KK2: gezisi olmayan halde (liste geldi, kart yok) arama alanında başlık ve alt satır yok; liste beklenirken ya da hatada var.
+  const geziYok = !!seyahatler.data && kartlar.length === 0;
   const kartGenislik = kartGenisligi(ekran, davetler.length + (kartlar.length > 0 ? kartlar.length : seyahatler.data ? 1 : 0));
 
   const tumGeziler = useMemo(() => akis.data ?? [], [akis.data]);
@@ -246,21 +248,26 @@ export default function AnaSayfa() {
     kurAciliyor.current = true;
     setTimeout(() => (kurAciliyor.current = false), KUR_KILIT_MS);
     olayYaz('ana_kur_ac', null);
-    const git = (gecis: GecisTuru, y?: number) =>
-      router.push({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo(), gecis, ...(y == null ? {} : { y: String(Math.round(y)) }) } });
+    type Olcu = { y: number; x: number; g: number };
+    const git = (gecis: GecisTuru, o?: Olcu) =>
+      router.push({
+        pathname: '/(tabs)/yeni',
+        params: { n: yeniGirisNo(), gecis, ...(o == null ? {} : { y: String(Math.round(o.y)), x: String(Math.round(o.x)), g: String(Math.round(o.g)) }) },
+      });
     if (hareketiAzalt) return git('dogrudan');
     const kutu = aramaKutusu.current;
     if (!kutu?.measureInWindow) return git('arama');
     // Ölçü gelmezse dokunuş boşa gitmesin: kısa bir beklemeden sonra ölçüsüz açılır (KK6); hangisi önce gelirse bir kez.
     let gitti = false;
-    const birKez = (y?: number) => {
+    const birKez = (o?: Olcu) => {
       if (gitti) return;
       gitti = true;
       clearTimeout(yedek);
-      git('arama', y);
+      git('arama', o);
     };
     const yedek = setTimeout(() => birKez(), OLCU_BEKLEME_MS);
-    kutu.measureInWindow((_x, y, _g, h) => birKez(h > 0 && Number.isFinite(y) ? y : undefined));
+    // #901 KK3: kutu alanın içinde, Kur'unkinden dar; soldan yeri ve genişliği de gider (Kur kutusu buradan kendi kenarlarına açılır).
+    kutu.measureInWindow((x, y, g, h) => birKez(h > 0 && g > 0 && Number.isFinite(y) && Number.isFinite(x) ? { y, x, g } : undefined));
   };
   // #406 KK6: raf kartı ölçümü.
   const rafKarti = (r: RafVerisi<AkisGezisi>, g: AkisGezisi) => {
@@ -339,13 +346,25 @@ export default function AnaSayfa() {
           </View>
         ) : null}
 
-        {/* KK7 → #753 KK2: "Nereye gitmek istersin?" — `Ana_v5_Arama` kutusunun boştaki görünüşü; dokununca Kur v11. */}
-        <Pressable ref={aramaKutusu} accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.ara')} accessibilityHint={t('anasayfa.v9.araIpucu')} onPress={kurAc} style={({ pressed }) => [s.arama, pressed && s.basili]} testID="ana-arama-kutu">
-          <Ikon ad="ara" boyut={18} renk={renk.metin} kalinlik={2.4} />
-          <Text style={s.aramaYazi} numberOfLines={1}>
-            {t('anasayfa.v9.ara')}
-          </Text>
-        </Pressable>
+        {/* KK7 → #753 KK2 → #901 (kanvas `Ana_v30_AramaAlani`): "Nereye gitmek istersin?" kutusu açık lacivert bir alanın içinde,
+            üstünde "Yeni bir gezi mi?" başlığı; gezisi olmayan halde (`Ana_v9_GeziYok`) başlık ve alt satır yok (KK2). Dokununca Kur v11;
+            #870 geçişinde ölçü kutunun kendisinden alınır (KK3). */}
+        <View style={s.aramaAlani} testID="ana-arama-alani">
+          {geziYok ? null : (
+            <>
+              <Text accessibilityRole="header" style={s.aramaBaslik}>
+                {t('anasayfa.v9.araBaslik')}
+              </Text>
+              <Text style={s.aramaAlt}>{t('anasayfa.v9.araAlt')}</Text>
+            </>
+          )}
+          <Pressable ref={aramaKutusu} accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.ara')} accessibilityHint={t('anasayfa.v9.araIpucu')} onPress={kurAc} style={({ pressed }) => [s.arama, pressed && s.basili]} testID="ana-arama-kutu">
+            <Ikon ad="ara" boyut={22} renk={renk.ana} kalinlik={2.6} />
+            <Text style={s.aramaYazi} numberOfLines={1}>
+              {t('anasayfa.v9.ara')}
+            </Text>
+          </Pressable>
+        </View>
 
         {/* KK8: ilk raf arkadaşların açık paylaşımları (#533); yoksa raf yok. */}
         {arkadasPaylasimlari.length > 0 ? (
@@ -430,19 +449,23 @@ const s = StyleSheet.create({
   kalpDugme: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   seyahatHata: { gap: 12, alignItems: 'flex-start' },
   seyahatHataMetin: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 21, color: renk.metin },
-  // KK7: 52 pt, köşe 26, #F6F7FA zemin, iç boşluk 18, aralık 10; yazı 16, ikincil.
+  // #901 KK1: açık lacivert alan (#EEF1FA, köşe 22, iç boşluk 16); başlık 20/800, alt satır 14 ikincil (alttan 12).
+  aramaAlani: { marginHorizontal: 16, marginTop: 18, padding: 16, borderRadius: 22, backgroundColor: anaV5.aramaAlani },
+  aramaBaslik: { fontFamily: yazi.ekstra, fontSize: 20, color: renk.metin },
+  aramaAlt: { fontFamily: yazi.normal, fontSize: 14, color: anaV5.ikincil, paddingTop: 2, paddingBottom: 12 },
+  // Kutu beyaz, 54 pt, köşe 27, hafif gölge; büyüteç lacivert; yazı 16/700 ana metin renginde.
   arama: {
-    marginHorizontal: 16,
-    marginTop: 14,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: anaV5.satirZemin,
+    height: ANA_KUTU_YUKSEKLIK,
+    borderRadius: ANA_KUTU_YUKSEKLIK / 2,
+    backgroundColor: renk.zemin,
     paddingHorizontal: 18,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+    // Kanvas: 0 2px 8px rgba(21,42,107,0.12) (`renk.ana` %12); iOS ve Android'de aynı.
+    boxShadow: '0 2px 8px rgba(21, 42, 107, 0.12)',
   },
-  aramaYazi: { flex: 1, fontFamily: yazi.normal, fontSize: 16, color: anaV5.ikincil },
+  aramaYazi: { flex: 1, fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
   // KK8: ilk raf aramanın altından 18, sonrakiler 14.
   ilkRaf: { paddingTop: 18 },
   sonrakiRaf: { paddingTop: 14 },

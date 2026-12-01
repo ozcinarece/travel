@@ -16,7 +16,8 @@ import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { GuneEkleSayfasi } from '@/components/listem/GuneEkleSayfasi';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
 import { type BekleyenSilme, useGeriAlinabilirSil } from '@/features/mekanlar/geriAlinabilirSil';
-import { geciciMi, useMekanEkle, useMekanGuncelle, useMekanlar, useUyeler, type EklemeKaynagi } from '@/features/mekanlar/sorgular';
+import { geciciMi, useMekanEkle, useMekanGuncelle, useMekanlar, useMekanSil, useUyeler, type EklemeKaynagi } from '@/features/mekanlar/sorgular';
+import { GuneYerlestirBildirimi } from '@/components/yerler/GuneYerlestirBildirimi';
 import { listedekiMekan, useGunEklemesiniGeriAl, type GunEklemesi } from '@/features/gezi/bugunEkle';
 import { bugunDurumu } from '@/features/listem/listem';
 import { useGunProgrami } from '@/features/program/useProgram';
@@ -40,7 +41,7 @@ import { aramaSecimi, GunlukSinir, hafifOnbellek, kimlikAra, linkCoz, linkGibiMi
 import { BOS_FILTRE, filtredenGecer, HIZLI_CIPLER, hizliCipSecili, type Filtre, type HizliCip } from '@/features/yerler/filtre';
 import { useOneCikanlar } from '@/features/yerler/oneCikan';
 import { useKesfetOnerileri } from '@/features/yerler/kesfetYukleme';
-import { baglamGunSecenekleri, bugununGunSirasi, etkinGunSirasi, GUN_BILDIRIMI_MS, gunEklendiMetni, gunEkleEtiketi, gunHapiMetni } from '@/features/yerler/gunBaglami';
+import { baglamGunSecenekleri, bugununGunSirasi, etkinGunSirasi, GUN_BILDIRIMI_MS, gunEklendiMetni, gunEkleEtiketi, gunHapiMetni, yerlestirmeGunleri } from '@/features/yerler/gunBaglami';
 import { sehirCipleri } from '@/features/yerler/sehirListesi';
 import { kesfetDurumunuAl, useKesfetDurumu } from '@/features/yerler/kesfetDurumu';
 import { useGeciciGorunur } from '@/features/yerler/geciciHata';
@@ -182,6 +183,10 @@ function Kesfet({
     return () => clearTimeout(z);
   }, [eklendiBildirimi]);
   const eklemeyiGeriAlMut = useGunEklemesiniGeriAl(seyahat.id);
+  // #903 KK1 (kanvas `YerEkle_v31_GuneYerlestir`): gün bağlamı yokken eklenen yer için "Hangi güne koyalım?" bildirimi. Arka arkaya
+  // eklemede tek bildirim son yerle güncellenir (`sayac`); gün kutuları ve dengeli öneri (#903 KK2) canlı verilerden.
+  const [yerlestir, setYerlestir] = useState<{ placeId: string; ad: string; konum: Konum | null; sayac: number; eklenenGun: number | null; mesgul: boolean } | null>(null);
+  const mekanSil = useMekanSil(seyahat.id);
   const queryClient = useQueryClient();
   const uyeler = useUyeler(seyahat.id);
   // #317 KK3: iyimser ekleme — satır ve pin hemen tik alır, hata olursa geri döner.
@@ -588,6 +593,7 @@ function Kesfet({
   const kisaBildirim = (metin: string, dokunmadaki: BekleyenSilme | null) => {
     if (!cikarmaBandiniKapat(dokunmadaki)) return;
     setEklendiBildirimi(null);
+    setYerlestir(null);
     setGunBildirimi(metin);
   };
   // #599 KK6: art arda iki "+" aynı güne aynı `order_key`'i almasın. Atamalar sıraya girer; önceki atama sürerken gelen atama
@@ -602,7 +608,8 @@ function Kesfet({
   const sonVerilen = useRef(new Map<string, string>());
   // #532 KK4 · #579 KK3: listedeki gerçek satır günün sonuna durak olur; gezi günlerinde bildirim "{ad} bugüne eklendi · Geri al"
   // (Geri al yalnız bu durağı siler; mekan satırını yalnız bu eylem eklediyse).
-  const guneAta = (kayit: Mekan, ad: string, h: Awaited<ReturnType<typeof hedefGunuBul>> & { hedef: Gun }, yeniMekan: boolean) => {
+  // #903 KK1: `sessiz` — "Hangi güne koyalım?" bildirimi kendi "N. güne eklendi"sini gösterir; burada bildirim açılmaz.
+  const guneAta = (kayit: Mekan, ad: string, h: Awaited<ReturnType<typeof hedefGunuBul>> & { hedef: Gun }, yeniMekan: boolean, sessiz = false) => {
     const hedef = h.hedef;
     const sirada = bekleyenAtama.current > 0 || biten.current !== h.nesil;
     bekleyenAtama.current += 1;
@@ -627,7 +634,7 @@ function Kesfet({
     atamaKuyrugu.current = is;
     return is.then(({ order_key }) => {
       // #621 KK6: ekran (bu seyahat) kapandıysa bildirim yok.
-      if (!ekranAcik.current) return;
+      if (!ekranAcik.current || sessiz) return;
       if (h.bugunNo === null) return kisaBildirim(t('kesfet.guneEklendi', { ad, n: hedef.index }), h.bant);
       if (!cikarmaBandiniKapat(h.bant)) return;
       setGunBildirimi(null);
@@ -707,6 +714,12 @@ function Kesfet({
       }
       // #599 KK5: bugünün sırası var ama o gün `days`'te yok (hap görünmez): yer yalnız listeye girer, bunu söyleyen bildirim.
       else if (h.hedefNo !== null && ekranAcik.current) kisaBildirim(t('kesfet.listeneEklendi', { ad: y.ad }), h.bant);
+      // #903 KK1: gün bağlamı yoksa "Hangi güne koyalım?" (yalnız bu eklemeyle listeye giren yer; gezinin günü varsa).
+      else if (h.hedefNo === null && eklenen.yeni && ekranAcik.current && (gunler.data?.length ?? 0) > 0 && cikarmaBandiniKapat(h.bant)) {
+        setEklendiBildirimi(null);
+        setGunBildirimi(null);
+        setYerlestir((o) => ({ placeId: y.place_id, ad: y.ad, konum: konumVar(y) ? { lat: y.lat, lng: y.lng } : null, sayac: (o?.sayac ?? 0) + 1, eklenenGun: null, mesgul: false }));
+      }
     } catch (e) {
       // #645 KK2: ekleme sürerken seyahat değiştiyse (ekran kapandı) eski eklemenin hatası yeni seyahatte gösterilmez.
       if (!ekranAcik.current) return;
@@ -791,6 +804,41 @@ function Kesfet({
     // #599 KK1: geri alma hatası kendi metniyle (ekleme hatası değil).
     eklemeyiGeriAlMut.mutate(b.ekleme, { onError: () => setHata(t('kesfet.geriAlinamadi')) });
   };
+  // #903 KK1 · KK2: gün kutuları ve önerilen gün (`dengeliGun`; istek yok).
+  const yerlestirme = useMemo(
+    () => (yerlestir ? yerlestirmeGunleri(gunler.data ?? BOS_GUNLER, duraklar.data ?? BOS_DURAKLAR, tumHavuz, yerlestir.konum) : null),
+    [yerlestir, gunler.data, duraklar.data, tumHavuz],
+  );
+  const yerlestirmeyiKapat = useCallback(() => setYerlestir(null), []);
+  // #903 KK1: kutuya dokununca yer o günün sonuna eklenir; bildirim "N. güne eklendi" olur ve kapanır.
+  const yerlestirSec = async (g: Gun) => {
+    const b = yerlestir;
+    if (!b || b.mesgul || b.eklenenGun !== null) return;
+    setYerlestir({ ...b, mesgul: true });
+    const ayni = (o: typeof b | null) => !!o && o.sayac === b.sayac;
+    try {
+      const h = await hedefGunuBul(biten.current);
+      await guneAta(await listedekiMekan(seyahat.id, b.placeId), b.ad, { ...h, hedef: g }, false, true);
+      if (ekranAcik.current) setYerlestir((o) => (ayni(o) ? { ...o!, mesgul: false, eklenenGun: g.index } : o));
+    } catch {
+      if (!ekranAcik.current) return;
+      // Bildirim kapanır, sonra hata (hata metni bildirimin altında kaybolmasın).
+      setYerlestir((o) => (ayni(o) ? null : o));
+      setHata(t('kesfet.guneEklenemedi'));
+    }
+  };
+  // #903 KK1: "Geri al" — bu eklemeyle listeye giren yer listeden çıkar.
+  const yerlestirmeyiGeriAl = async () => {
+    const b = yerlestir;
+    if (!b || b.mesgul) return;
+    setYerlestir(null);
+    try {
+      const m = await listedekiMekan(seyahat.id, b.placeId);
+      await mekanSil.mutateAsync(m.id);
+    } catch {
+      if (ekranAcik.current) setHata(t('guneYerlestir.geriAlinamadi'));
+    }
+  };
   // #387 KK1: hemen silinmez; 5 sn "Geri al" bandı, silme bant kapanınca (hata olursa katmanda `listem.hata`).
   const listedenCikar = async (m: Mekan) => {
     // #317 KK3: iyimser satır henüz sunucuda değil; ekleme bitmeden çıkarılamaz.
@@ -799,6 +847,7 @@ function Kesfet({
     // #599 KK2: aynı anda iki bant yok — kısa bildirim ve (gizlenecek) ekleme bandı kapanır.
     setGunBildirimi(null);
     setEklendiBildirimi(null);
+    setYerlestir(null);
     geriAlinabilir.cikar(m, havuzAdlari.data?.[m.place_id]?.ad ?? seciliHafif?.ad ?? '');
   };
 
@@ -1013,6 +1062,20 @@ function Kesfet({
           ) : null}
           {geriAlinabilir.bekleyen ? (
             <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={16} />
+          ) : yerlestir && yerlestirme ? (
+            // #903 KK1 (kanvas `YerEkle_v31_GuneYerlestir`): sekme çubuğunun 12 pt üstünde.
+            <GuneYerlestirBildirimi
+              ad={yerlestir.ad}
+              kutular={yerlestirme.kutular}
+              onerilenId={yerlestirme.onerilenId}
+              eklenenGun={yerlestir.eklenenGun}
+              olay={yerlestir.sayac}
+              mesgul={yerlestir.mesgul}
+              onSec={(g) => void yerlestirSec(g)}
+              onGeriAl={() => void yerlestirmeyiGeriAl()}
+              onKapat={yerlestirmeyiKapat}
+              alt={12}
+            />
           ) : eklendiBildirimi ? (
             // #579 inceleme 7 (kanvas `Dalga1_BuguneEkle`): sekme çubuğunun 12 pt üstünde.
             <GeriAlBandi metin={eklendiBildirimi.metin} kesilen={eklendiBildirimi.ad} olay={eklendiBildirimi.sayac} onGeriAl={eklemeyiGeriAl} alt={12} yazili />

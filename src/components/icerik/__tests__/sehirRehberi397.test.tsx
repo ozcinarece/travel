@@ -13,7 +13,7 @@ const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a), navigate: jest.fn() } }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
-jest.mock('@/features/gunler/sorgular', () => ({ useGunler: () => ({ data: [] }), useDuraklar: () => ({ data: [] }) }));
+jest.mock('@/features/gunler/sorgular', () => ({ useGunler: () => ({ data: [] }), useDuraklar: () => ({ data: [] }), useDuragaAta: () => ({ mutateAsync: jest.fn() }) }));
 
 jest.mock('@/features/mekanlar/sorgular', () => ({
   useMekanlar: (id?: string) => ({ data: id ? [{ id: 'm1', place_id: 'ChIJ-balaban-02', primary_type: 'restaurant', lat: 39.7, lng: 30.5, default_minutes: 60 }] : undefined }),

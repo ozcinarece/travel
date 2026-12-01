@@ -1,9 +1,12 @@
 // #181 KK13: Gezi sayfası açılışında Google'a istek gitmez — ekran gerçek kancalarıyla çizilir; Supabase sahte (DB sorguları
 // fikstürden), Edge Function'lar (places-light, places-nearby, route-matrix, route-legs, otomatik tamamlama) ve fetch sayılır.
+// #904 KK2: gezi gününde yalnız route-legs (bugünün gerçek yolu) istenir.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+
+import { t } from '@/i18n';
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek } from '@/features/yerler/api';
@@ -75,6 +78,8 @@ jest.mock('@/lib/supabase', () => ({
     functions: {
       invoke: async (ad: string) => {
         mockSayac.invoke.push(ad);
+        // #904: route-legs günlük sınır (429) — yeniden denenmez, walk_cache okunur.
+        if (ad === 'route-legs') return { data: null, error: { message: 'gunluk_sinir', context: { status: 429 } } };
         return { data: null, error: { message: 'Google isteği beklenmiyordu' } };
       },
     },
@@ -231,7 +236,8 @@ describe('#181 KK13 · #308 v7: Gezi sayfası açılışında Google isteği yok
     expect(mockSayac.rpc).toContain('icerik_mekan_bilgileri');
   });
 
-  it('gezi modu: Şimdi, Yol tarifi ve bugünün planı — yine istek yok', async () => {
+  // #904 KK2: gezi gününde bugünün gerçek yolu için yalnız route-legs istenir (sunucu eksik bacakları sorar); başka istek yok.
+  it('gezi modu: Şimdi, Yol tarifi ve bugünün planı — yalnız route-legs', async () => {
     mockTablolar = fikstur(bugun());
     const dk = Math.max(0, yerelSaatDk(new Date(), IST) - 5);
     (mockTablolar.days[0] as { start_time: string }).start_time = `${String(Math.floor(dk / 60)).padStart(2, '0')}:${String(dk % 60).padStart(2, '0')}:00`;
@@ -248,7 +254,10 @@ describe('#181 KK13 · #308 v7: Gezi sayfası açılışında Google isteği yok
     expect(queryByText('SIRADAKİ ADIM')).toBeNull();
     expect(queryByText('Çanta')).toBeNull();
     expect(queryByText(/Çevrimdışı/)).toBeNull();
-    expect(mockSayac.invoke).toEqual([]);
+    expect(mockSayac.invoke.filter((ad) => ad !== 'route-legs')).toEqual([]);
+    expect(mockSayac.invoke).toContain('route-legs');
+    // #904 KK3: yol alınamadı (sahte hata) → gün başlığının altında bir kez not.
+    expect(getAllByText(t('program.yolCizgisiHata'))).toHaveLength(1);
     expect(fetchSahte).not.toHaveBeenCalled();
   });
 

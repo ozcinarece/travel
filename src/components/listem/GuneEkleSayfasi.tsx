@@ -1,5 +1,6 @@
 // #534 KK8 (UX önerileri kanvası `Plan_v7p_HangiGune`): "{Mekan} · Hangi güne? · ~45 dk". Bağlamdaki gün en üstte (#532 KK4);
-// bağlam yoksa bugün. Her satırda gün renginde 4 pt dikey çizgi ve iki satır metin; en yakın güne küçük turuncu "EN YAKIN".
+// bağlam yoksa bugün. Her satırda gün renginde 4 pt dikey çizgi ve iki satır metin; önerilen güne küçük turuncu rozet
+// (#903 KK2: dengeli öneri, "EN YAKIN" → "ÖNERİLEN").
 // Geçmiş günler en altta, %50 soluk. Alt bağlantı "Şimdilik listede kalsın". Dokun = ekle (saatler yeniden hesaplanır).
 // Mesafe koordinattan; istek yok.
 import { Foto } from '@/components/ui/Foto';
@@ -53,9 +54,9 @@ export function gunAlti(o: GunSecenegi, gecti: boolean, bugun?: { gezilen: numbe
 }
 
 /** #553 KK4: geçmiş gün "…, geçti" diye okunur (satır dokunulabilir kalır). */
-export function gunSatiriEtiketi(baslik: string, alt: string, o: { gecti: boolean; enYakin: boolean }): string {
+export function gunSatiriEtiketi(baslik: string, alt: string, o: { gecti: boolean; onerilen: boolean }): string {
   // #562 KK2: ekran okuyucu " · " yerine ", " okur; alt satırın içindeki ayıraç da (görünen metin değişmez).
-  const metin = okunurAyrac([baslik, o.gecti ? null : alt, o.enYakin ? t('listem.guneEkle.enYakinRozet') : null].filter(Boolean).join(', '));
+  const metin = okunurAyrac([baslik, o.gecti ? null : alt, o.onerilen ? t('listem.guneEkle.onerilenRozet') : null].filter(Boolean).join(', '));
   return o.gecti ? `${metin}, ${t('listem.guneEkle.gectiOkunus')}` : metin;
 }
 
@@ -80,7 +81,7 @@ export function GuneEkleSayfasi({ acik, ad, foto = null, dakika = 0, secenekler,
           </View>
         </View>
       )}
-      {sirali.map(({ secenek: o, gecti, enYakin }) => {
+      {sirali.map(({ secenek: o, gecti, onerilen }) => {
         const bugunMu = o.gun.index === bugunIndex;
         const baslik = gunBasligi(o, bugunMu);
         const alt = gunAlti(o, gecti, bugunMu ? bugun : null);
@@ -88,7 +89,7 @@ export function GuneEkleSayfasi({ acik, ad, foto = null, dakika = 0, secenekler,
           <Pressable
             key={o.gun.id}
             accessibilityRole="button"
-            accessibilityLabel={gunSatiriEtiketi(baslik, alt, { gecti, enYakin })}
+            accessibilityLabel={gunSatiriEtiketi(baslik, alt, { gecti, onerilen })}
             disabled={mesgul}
             onPress={() => onSec(o)}
             style={({ pressed }) => [s.secenek, gecti && { opacity: 0.5 }, pressed && { opacity: gecti ? 0.4 : 0.8 }]}>
@@ -101,7 +102,7 @@ export function GuneEkleSayfasi({ acik, ad, foto = null, dakika = 0, secenekler,
                 {alt}
               </Text>
             </View>
-            {enYakin ? <Text style={s.enYakin}>{t('listem.guneEkle.enYakinRozet')}</Text> : null}
+            {onerilen ? <Text style={s.onerilen}>{t('listem.guneEkle.onerilenRozet')}</Text> : null}
           </Pressable>
         );
       })}
@@ -123,7 +124,7 @@ const s = StyleSheet.create({
   cizgi: { width: 4, height: 36, borderRadius: 2 },
   gunBaslik: { fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
   bilgi: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
-  enYakin: { fontFamily: yazi.ekstra, fontSize: 12, color: anaV5.adim },
+  onerilen: { fontFamily: yazi.ekstra, fontSize: 12, color: anaV5.adim },
   kalsin: { paddingTop: 12, minHeight: 44, alignItems: 'center' },
   kalsinMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.ana },
 });

@@ -31,7 +31,7 @@ import { REHBER_YAKIN_M } from '@/features/plan/planListesi';
 import { adayKonumu, AKSAM_DK, eklenenleriSabitle, yakindaAdaylari, yakindaGorunur, type YakinAday } from '@/features/gezi/yakinda';
 import { baslikAltSatiri, bugununPlaniSatirlari, durakSayaci, gezildiMi, gunSatiri, kisiAdlari, simdiEtiketi, simdiHedefi, varanlarMetni } from '@/features/gezi/seyahatV7';
 import { ustHaritaVerisi, type UstHaritaHali } from '@/features/gezi/ustHarita';
-import { programCizgileri } from '@/features/program/haritaVerisi';
+import { programCizgileri, yolCizgisiAlinamadi } from '@/features/program/haritaVerisi';
 import {
   ArtiSatiri,
   Baslik,
@@ -226,8 +226,9 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   const paylasimKipi = kisiKipi(mod);
   const bugunIndex = kacinciGun(seyahat, an);
   const bugunGun = mod === 'gezi' ? gunler.find((g) => g.index === bugunIndex) : undefined;
-  // KK13: ag=false — yürüyüş matrisi ve rota bacakları istenmez; Plan açıldıysa önbellektekiler, yoksa kuş uçuşu kestirimi.
-  const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: bugunGun, konaklamalar, ag: false });
+  // KK13: ag=false — yürüyüş matrisi istenmez; Plan açıldıysa önbellektekiler, yoksa kuş uçuşu kestirimi. #904 KK2: gezi gününde
+  // aktif durağı olan bugünün (hal 'gezi') gerçek yolu (route-legs) istenir; sunucu yalnız eksik bacakları Google'a sorar (24 sa istemci / 30 gün sunucu önbelleği).
+  const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: bugunGun, konaklamalar, ag: false, rotaAg: !!bugunGun && duraklar.some((d) => d.day_id === bugunGun.id && !d.skipped) });
   // #243 KK5: çevrimdışıyken ad yalnız bizim içeriğimizden (yoksa kategori), fotoğraf yerine kategori ikonu.
   const bilinen = useBilinenMekanlar(useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]), cevrimdisi);
   const mekanIle = useMemo(() => new Map(mekanlar.map((m) => [m.id, m])), [mekanlar]);
@@ -437,6 +438,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
         : [],
     [hal, bugunGun, gunler, verisi.tempolar, verisi.seciliNoktalar, verisi.rotalar, verisi.bacak],
   );
+  // #904 KK3: bugünün çizgisi gerçek yol yerine tahmini kaldıysa gün başlığının altında bir kez not.
+  const yolCizgisiNotu = hal === 'gezi' && yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, cizgiler: bugunCizgileri });
   const ustHarita = useMemo(
     () =>
       ustHaritaVerisi({
@@ -692,6 +695,7 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
           </View>
         ) : null}
         <Baslik ad={seyahatAdi(seyahat)} alt={altSatir} kaynak={kaynakMetni} />
+        {yolCizgisiNotu ? <Text style={s.yolNotu}>{t('program.yolCizgisiHata')}</Text> : null}
         <KisilerSatiri kisiler={kisiYuzleri} sag={kisilerSag} sagYesil={!!varanMetni} onCagir={davet.paylas} onYuzler={() => setGrupAcik(true)} pasif={cevrimdisi} />
         {ipucu ? <SohbetIpucu kim={ipucu.kim} metin={ipucu.metin} onPress={sohbeteGit} /> : null}
         {hatirlatmaVakti(seyahat, an) && mod === 'gezi' ? (
@@ -861,6 +865,8 @@ const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: renk.zemin },
   serit: { paddingTop: 12, paddingHorizontal: 16 },
   bolum: { paddingHorizontal: 16 },
+  // #904 KK3: Plan haritasındaki not satırıyla aynı (`program.tsx` uyariMetin: 11 normal, ikincil).
+  yolNotu: { fontFamily: yazi.normal, fontSize: 11, color: renk.ikincil, paddingTop: 6, paddingHorizontal: 16 },
   bildirim: { position: 'absolute', left: 20, right: 20, bottom: 16, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 14, backgroundColor: renk.metin },
   bildirimMetin: { fontFamily: yazi.yari, fontSize: 14, color: renk.zemin, textAlign: 'center' },
 });

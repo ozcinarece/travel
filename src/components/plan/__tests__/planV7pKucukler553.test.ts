@@ -25,8 +25,8 @@ describe('Plan v7p küçükleri (#553)', () => {
   });
 
   it('KK4: geçmiş gün "…, geçti" diye okunur; diğer günler alt satırla', () => {
-    expect(gunSatiriEtiketi('Çar 25', t('listem.guneEkle.gecti'), { gecti: true, enYakin: false })).toBe(`Çar 25, ${t('listem.guneEkle.gectiOkunus')}`);
-    expect(gunSatiriEtiketi('Cum 27', '2 durak', { gecti: false, enYakin: true })).toBe(`Cum 27, 2 durak, ${t('listem.guneEkle.enYakinRozet')}`);
+    expect(gunSatiriEtiketi('Çar 25', t('listem.guneEkle.gecti'), { gecti: true, onerilen: false })).toBe(`Çar 25, ${t('listem.guneEkle.gectiOkunus')}`);
+    expect(gunSatiriEtiketi('Cum 27', '2 durak', { gecti: false, onerilen: true })).toBe(`Cum 27, 2 durak, ${t('listem.guneEkle.onerilenRozet')}`);
   });
 
   it('KK3: bugünün alt satırı — gezildiyse "N durak gezildi · akşam boş", akşam doluysa yalnız gezilen; hiç gezilmediyse eski metin', () => {

@@ -41,6 +41,7 @@ let mockDuraklar: { place_ref: string; day_id: string }[] = [];
 jest.mock('@/features/gunler/sorgular', () => ({
   useGunler: () => ({ data: [{ id: 'g1', index: 1 }, { id: 'g2', index: 2 }] }),
   useDuraklar: () => ({ data: mockDuraklar }),
+  useDuragaAta: () => ({ mutateAsync: jest.fn() }),
 }));
 
 // Yerler ekranı verisi.

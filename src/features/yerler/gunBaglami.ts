@@ -1,12 +1,42 @@
 // #579 (UX önerileri kanvası `Dalga1_BuguneEkle`): Yer ekle'nin gün bağlamı. Gezi günlerinde (seyahat saat dilimine göre, `trips.tz`)
 // sekme bugün seçili açılır; arama ve çiplerin altındaki beyaz hap "2. gün · Çarşamba'ya ekleniyor" der, "Değiştir" Hangi güne?
 // çekmecesini açar. "+" yeri seçili günün sonuna ekler; bildirim "{ad} bugüne eklendi" (başka günse "{ad} Cuma'ya eklendi").
+import type { Konum } from '@/components/harita/tipler';
 import type { GunSecenegi } from '@/features/listem/listem';
 import { t } from '@/i18n';
 import { yonelmeEkli } from '@/lib/ek';
+import { konumu } from '@/lib/konum';
 import { GUNLER, haftaGunu } from '@/lib/takvim';
-import type { Durak, Gun } from '@/lib/tipler';
+import type { Durak, Gun, Mekan } from '@/lib/tipler';
+import { dengeliGun, planliDk, type OneriGunu } from '@/schedule/tempo';
 import { kacinciGun } from '@/lib/zaman';
+
+/** #903 KK1: "Hangi güne koyalım?" bildirimi dokunulmazsa 6 sn sonra kapanır (yer listede kalır). */
+export const YERLESTIR_BILDIRIMI_MS = 6000;
+/** #903 KK1: güne konunca "2. güne eklendi" bu kadar görünür, sonra kapanır. */
+export const YERLESTIRILDI_MS = 1500;
+
+export type YerlestirmeKutusu = { gun: Gun; durakSayisi: number };
+
+/**
+ * #903 KK1 · KK2 (UX önerileri kanvası `YerEkle_v31_GuneYerlestir`): gün bağlamı olmadan eklenen yer için gün kutuları
+ * (gün sırasıyla; atlanmayan durak sayısı) ve dengeli öneri (`dengeliGun`). Günün planlı süresi ortak `planliDk` (istek yok).
+ */
+export function yerlestirmeGunleri(
+  gunler: Gun[],
+  duraklar: Pick<Durak, 'day_id' | 'place_ref' | 'order_key' | 'minutes' | 'skipped'>[],
+  mekanlar: Pick<Mekan, 'id' | 'lat' | 'lng'>[],
+  konum: Konum | null,
+): { kutular: YerlestirmeKutusu[]; onerilenId: string | null } {
+  const sirali = [...gunler].sort((a, b) => a.index - b.index);
+  const mekanIle = new Map(mekanlar.map((m) => [m.id, m]));
+  const gunDuraklari = sirali.map((g) => duraklar.filter((d) => d.day_id === g.id && !d.skipped).sort((a, b) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0)));
+  const oneriGunleri = sirali.map((g, i): OneriGunu => {
+    const gd = gunDuraklari[i].map((d) => ({ dakika: d.minutes, konum: konumu(mekanIle.get(d.place_ref) ?? null) }));
+    return { id: g.id, index: g.index, duraklar: gd.flatMap((d) => (d.konum ? [d.konum] : [])), durakSayisi: gd.length, planliDk: planliDk(gd) };
+  });
+  return { kutular: sirali.map((g, i) => ({ gun: g, durakSayisi: gunDuraklari[i].length })), onerilenId: dengeliGun(konum, oneriGunleri) };
+}
 
 /** Bildirim süresi (KK3: 4 sn). */
 export const GUN_BILDIRIMI_MS = 4000;

@@ -51,6 +51,8 @@ export const anaV5 = {
   ikincil: '#5B6178',
   cizgi: '#E4E7EE',
   satirZemin: '#F6F7FA',
+  /** #901 (UX önerileri kanvası `Ana_v30_AramaAlani`): "Nereye gitmek istersin?" kutusunun açık lacivert alanı. */
+  aramaAlani: '#EEF1FA',
   /** "Sıradaki adım: …" turuncusu. */
   adim: '#C25200',
   /** Profil dairesi ve kapaksız küçük kapak zemini. */
@@ -363,4 +365,19 @@ export const cantaV20 = {
     { zemin: '#152A6B', harf: '#FFFFFF' },
     { zemin: '#E3F4EC', harf: '#0E7A52' },
   ],
+} as const;
+
+/**
+ * #903 KK1 (UX önerileri kanvası `YerEkle_v31_GuneYerlestir`): "Hangi güne koyalım?" koyu bildirimi. Zemin Gece, tik dairesi ve
+ * "Geri al" Mandalina; ikincil metin, kutu çizgisi, önerilen gün çerçevesi ve alt yazısı.
+ */
+export const guneYerlestirV31 = {
+  zemin: '#0E1430',
+  vurgu: '#FF7A1A',
+  tik: '#0E1430',
+  metin: '#FFFFFF',
+  ikincil: '#B5BCD0',
+  kutuCizgi: '#3A4466',
+  onerilenCizgi: '#F0A020',
+  onerilenAlt: '#FFD9B8',
 } as const;

@@ -81,6 +81,8 @@ jest.mock('@/lib/supabase', () => ({
     functions: {
       invoke: async (ad: string) => {
         mockSayac.invoke.push(ad);
+        // #904: route-legs günlük sınır (429) — yeniden denenmez, walk_cache okunur.
+        if (ad === 'route-legs') return { data: null, error: { message: 'gunluk_sinir', context: { status: 429 } } };
         return { data: null, error: { message: 'Google isteği beklenmiyordu' } };
       },
     },

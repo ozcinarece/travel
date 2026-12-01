@@ -515,6 +515,18 @@
     "listeyeEkle": "Seyahat listesine ekle",
     "geriSeyahat": "Geri: {seyahat}"
   },
+  "guneYerlestir": {
+    "listeneEklendi": "{ad} listene eklendi",
+    "geriAl": "Geri al",
+    "soru": "Hangi güne koyalım?",
+    "gun": "{n}. gün",
+    "durak": "{n} durak",
+    "bos": "boş",
+    "onerilen": "önerilen",
+    "kalsin": "Şimdilik listede kalsın",
+    "eklendi": "{n}. güne eklendi",
+    "geriAlinamadi": "Geri alınamadı. Tekrar dene."
+  },
   "kesfet": {
     "guneEkliyorsun": "{n}. güne ekliyorsun",
     "gunSeciminiKaldir": "Gün seçimini kaldır",
@@ -751,6 +763,7 @@
     "surukle": "Sürükle",
     "hata": "Kaydedilemedi. Tekrar dene.",
     "yuruyusHata": "Yürüyüş süreleri alınamadı; kestirim gösteriliyor.",
+    "yolCizgisiHata": "Yol çizgisi alınamadı, tahmini gösteriliyor.",
     "cubuk": {
       "yuruyus": "{ad}'a {n} dk",
       "gec": "{n} dk geç",
@@ -1098,6 +1111,8 @@
       "yeniGezi": "Yeni gezi oluştur",
       "ara": "Nereye gitmek istersin?",
       "araIpucu": "Yeni gezi oluşturmayı açar",
+      "araBaslik": "Yeni bir gezi mi?",
+      "araAlt": "Şehri seç, gerisini birlikte kuralım",
       "arkadasRotalari": "Arkadaşlarının rotaları",
       "arkadasAlt": "{ad} · {n} gün",
       "arkadasEtiket": "{sehir}, {ad} · {n} gün",
@@ -1479,7 +1494,7 @@
       "gezildi": "{n} durak gezildi",
       "aksamBos": "akşam boş",
       "enYakin": "en yakını {mesafe}",
-      "enYakinRozet": "EN YAKIN",
+      "onerilenRozet": "ÖNERİLEN",
       "bos": "Boş gün",
       "bosDonus": "Boş gün · dönüş",
       "gecti": "Geçti",
