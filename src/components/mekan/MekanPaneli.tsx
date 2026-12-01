@@ -198,7 +198,7 @@ export function MekanPaneli(p: MekanPaneliProps) {
                 {fotoHali === 'kapak' && rehberKapak.uri ? (
                   // #345 KK4 (kanvas 29i · C): rehberli yerin kendi kapağı (Commons ya da Ece'nin), atfıyla.
                   <View style={StyleSheet.absoluteFill}>
-                    <Foto source={{ uri: rehberKapak.uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+                    <Foto source={{ uri: rehberKapak.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
                     {rehberKapak.atif ? <KapakAtfi atif={rehberKapak.atif} /> : null}
                   </View>
                 ) : fotoYokGosterilir(fotoHali) ? (
@@ -209,7 +209,7 @@ export function MekanPaneli(p: MekanPaneliProps) {
                   <FotoKaydirma yer={yer} genislik={alanW || ekran.width} onAc={() => galeriAc(true)} />
                 ) : fotoHali === 'hafif' && p.hafif?.foto_uri ? (
                   <View style={[StyleSheet.absoluteFill, { backgroundColor: kategoriRenk + '22' }]}>
-                    <Foto source={{ uri: p.hafif.foto_uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+                    <Foto source={{ uri: p.hafif.foto_uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
                     <GoogleFotoAtfi yazar={p.hafif.foto_yazar} uri={p.hafif.foto_yazar_uri} />
                   </View>
                 ) : (
@@ -399,7 +399,7 @@ function BuyukFoto({ ad, hazirUri, yukle, testID }: { ad: string; hazirUri: stri
   const uri = hazirUri ?? sorgu.data ?? null;
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: '#d9d9d6' }]} testID={testID} accessibilityState={{ busy: yukle && !uri }}>
-      {uri ? <Foto source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+      {uri ? <Foto source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
     </View>
   );
 }

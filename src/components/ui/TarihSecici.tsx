@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { Buton } from '@/components/ui/Buton';
 import { t } from '@/i18n';
@@ -52,7 +53,7 @@ export function TarihSecici({ acik, deger, onKapat, onSec, tz }: Props) {
   const araliktaMi = (gun: Tarih) => !!gidis && !!donus && gidis < gun && gun < donus;
 
   return (
-    <Modal visible={acik} transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal visible={acik} onRequestClose={onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <Pressable style={s.perde} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
         <CekilenSayfa onKapat={onKapat} style={s.sayfa}>
@@ -132,12 +133,15 @@ export function TarihSecici({ acik, deger, onKapat, onSec, tz }: Props) {
           </View>
         </CekilenSayfa>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
+/** #921: perde rengi; `HareketliModal` 200 ms'de soldurur (sayfayla kaymaz). */
+const PERDE = 'rgba(15,15,15,0.35)';
+
 const s = StyleSheet.create({
-  perde: { flex: 1, backgroundColor: 'rgba(15,15,15,0.35)' },
+  perde: { flex: 1 },
   sayfa: {
     backgroundColor: renk.zemin,
     borderTopLeftRadius: 24,

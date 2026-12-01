@@ -2,17 +2,21 @@
 // ortada "{seyahat}'ne gönder"; altta "Not ekle…" ve Mandalina "Gönder". Vazgeç (ya da geri tuşu) hiçbir şey yüklemez; yükleme
 // yalnız Gönder'e basılınca, çağıran tarafta başlar.
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Foto } from '@/components/ui/Foto';
 import { Ikon } from '@/components/ui/Ikon';
+import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import type { SecilenFoto } from '@/features/sohbet/sorgular';
 import { t } from '@/i18n';
 import { yonelmeEkli } from '@/lib/ek';
 import { renk, yazi } from '@/theme';
 
 type Props = {
+  /** #921: üst bileşen kapanış hareketi için sayfayı çizili tutar; `false` iken solarak kapanır. */
+  acik?: boolean;
   foto: SecilenFoto;
   seyahatAdi: string;
   /** Önizleme açılırken nota yazılacak metin (ana giriş kutusunda yazılmış olan). */
@@ -29,7 +33,7 @@ type Props = {
 
 const YARI_SEFFAF = 'rgba(255,255,255,0.14)';
 
-export function FotoOnizleme({ foto, seyahatAdi, ilkNot, gonderiliyor, cevrimdisi, bildirim, onVazgec, onGonder }: Props) {
+export function FotoOnizleme({ acik = true, foto, seyahatAdi, ilkNot, gonderiliyor, cevrimdisi, bildirim, onVazgec, onGonder }: Props) {
   const kenar = useSafeAreaInsets();
   // Çağıran her seçimde yeniden kurar: not, ana kutuda yazılmış olanla başlar.
   const [not, setNot] = useState(ilkNot);
@@ -42,7 +46,7 @@ export function FotoOnizleme({ foto, seyahatAdi, ilkNot, gonderiliyor, cevrimdis
   const baslik = hedef ? t('sohbet.foto.onizlemeBaslik', { hedef }) : t('sohbet.foto.onizlemeBaslikEksiz');
 
   return (
-    <Modal visible animationType="fade" onRequestClose={vazgec} statusBarTranslucent>
+    <HareketliModal visible={acik} onRequestClose={vazgec} statusBarTranslucent tur="solma">
       {/* #775 KK4: Android'de de klavye kadar kalk (#117: Modal içinde pencere yeniden boyutlanmaz); "Not ekle…" ve Gönder klavyenin üstünde. */}
       <KeyboardAvoidingView style={s.ekran} behavior="padding">
         <View style={[s.ust, { paddingTop: kenar.top + 8 }]}>
@@ -60,9 +64,9 @@ export function FotoOnizleme({ foto, seyahatAdi, ilkNot, gonderiliyor, cevrimdis
         </View>
 
         {bildirim ? (
-          <View style={s.bildirim} pointerEvents="none" accessibilityLiveRegion="polite">
+          <BildirimKatmani style={s.bildirim} pointerEvents="none" accessibilityLiveRegion="polite">
             <Text style={s.bildirimMetin}>{bildirim}</Text>
-          </View>
+          </BildirimKatmani>
         ) : null}
 
         <View style={[s.alt, { paddingBottom: Math.max(kenar.bottom, 12) }]}>
@@ -92,7 +96,7 @@ export function FotoOnizleme({ foto, seyahatAdi, ilkNot, gonderiliyor, cevrimdis
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

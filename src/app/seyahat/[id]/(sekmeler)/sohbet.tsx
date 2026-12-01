@@ -24,7 +24,9 @@ import { OylamaFormu } from '@/components/sohbet/OylamaFormu';
 import { OylamaKarti } from '@/components/sohbet/OylamaKarti';
 import { YolSohbetKarti, yolKartiErisim } from '@/components/sohbet/YolSohbetKarti';
 import { Avatar } from '@/components/ui/Avatar';
+import { useKapanisTutucu } from '@/components/ui/HareketliModal';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
+import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
 import { mekanAdi as mekanAdiYaDaKategori } from '@/features/gezi/geziOzeti';
 import { geziyeGit } from '@/features/gezi/gezinti';
@@ -183,6 +185,8 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
 
   // #227 KK1: seçilen fotoğraf önce önizlemede; KK3: gönderilen fotoğrafın 5 sn "Geri al"ı; KK4: bir kezlik basılı tut ipucu.
   const [secilenFoto, setSecilenFoto] = useState<SecilenFoto | null>(null);
+  // #921: önizleme kapanırken solarak gitsin diye son foto tutulur.
+  const onizleme = useKapanisTutucu(secilenFoto);
   const [geriAlinacak, setGeriAlinacak] = useState<{ id: string; fotoYolu: string } | null>(null);
   const geriAlZamani = useRef<ReturnType<typeof setTimeout> | null>(null);
   const canli = useRef(true);
@@ -633,9 +637,11 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         </View>
       ) : null}
 
-      {secilenFoto ? (
+      {onizleme.son ? (
         <FotoOnizleme
-          foto={secilenFoto}
+          key={onizleme.anahtar}
+          acik={onizleme.acik}
+          foto={onizleme.son}
           seyahatAdi={seyahatAdi(seyahat)}
           ilkNot={onizlemeOnDolum}
           gonderiliyor={fotoYukleniyor}
@@ -651,16 +657,19 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
               setMetin((m) => (m.trim() && m.trim() !== onizlemeOnDolum ? m : aktarilacak));
             }
           }}
-          onGonder={(not) => void fotoGonder(secilenFoto, not, onizlemeOnDolum)}
+          onGonder={(not) => {
+            // Kapanırken (foto seçimi boşaldıysa) gönderilmez.
+            if (secilenFoto) void fotoGonder(secilenFoto, not, onizlemeOnDolum);
+          }}
         />
       ) : null}
 
       {yerlestir.acik && !secilenFoto ? (
         yerlestir.bildirim(altYukseklik + 12)
       ) : bildirim && !secilenFoto ? (
-        <View style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + 72 }]} pointerEvents="none">
+        <BildirimKatmani style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + 72 }]} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
-        </View>
+        </BildirimKatmani>
       ) : null}
 
       <MekanSecici
@@ -713,7 +722,7 @@ function FotoMesaji({ yol, not, benim }: { yol: string; not: string; benim: bool
     <View style={[s.fotoBalon, benim ? s.fotoBalonBenim : s.fotoBalonDiger]}>
       <View style={s.foto}>
         {adres.data ? (
-          <Foto source={{ uri: adres.data }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessibilityLabel={t('sohbet.foto.gonderilen')} />
+          <Foto source={{ uri: adres.data }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={t('sohbet.foto.gonderilen')} />
         ) : (
           <ActivityIndicator color={benim ? renk.zemin : renk.ana} />
         )}

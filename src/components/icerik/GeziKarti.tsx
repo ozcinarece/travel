@@ -23,7 +23,7 @@ export function GeziKarti({ gezi, buyuk, sira = 0, onPress, kalp, genislik, sehi
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={gezi.baslik} onPress={onPress} style={({ pressed }) => [s.kart, buyuk ? null : { width: genislik ?? 232 }, pressed && { opacity: 0.9 }]}>
       <View style={[buyuk ? s.fotoBuyuk : s.fotoKucuk, { backgroundColor: zemin }]}>
-        {kapak ? <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+        {kapak ? <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
         <Rozet metin={t('anasayfa.gunlukGezi', { n: gezi.gun_sayisi })} tur={buyuk ? 'vurgu' : 'gece'} stil={s.rozet} />
         {buyuk && kalp ? (
           <View style={s.kalp}>

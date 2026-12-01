@@ -10,6 +10,7 @@ import { kendiSildiklerim, seyahatYokMu } from '@/features/seyahatler/silme';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { supabase } from '@/lib/supabase';
 import type { SeyahatOzet } from '@/lib/tipler';
+import { useYiginSecenekleri } from '@/ui/hareket';
 
 // Seyahat içi yığın: sekmeler (#181: Gezi · Plan · Keşfet · Harcama · Sohbet) + Listem, Rehber, geceler, eski mekan derin linki.
 // Realtime aboneliği seyahat açıkken burada yaşar (PRD §5.5).
@@ -18,13 +19,14 @@ export default function SeyahatLayout() {
   const kimlik = Array.isArray(id) ? id[0] : id;
   useSeyahatCanli(kimlik);
   useSilinmeBekcisi(kimlik);
+  const secenekler = useYiginSecenekleri();
   // #61 §6: pin PNG'leri sekmeye girmeden belleğe alınır; harita açıldığında bekleme olmaz.
   useEffect(() => {
     pinGorselleriniYukle();
   }, []);
   return (
     <SeyahatIdSaglayici id={kimlik}>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={secenekler}>
         <Stack.Screen name="(sekmeler)" />
         {/* #80: mekan detayı sayfa değil panel (Keşfet / Program içinde); bu rota yalnız eski derin linki yönlendirir. */}
         <Stack.Screen name="mekan/[placeId]" />

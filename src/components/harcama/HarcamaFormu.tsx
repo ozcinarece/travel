@@ -5,9 +5,10 @@
 // iç içe pencere açmadan formun içinde açılır.
 // #224 (kanvas 25d): fiş ve Kaydet pencerenin altında sabit bir çubukta; klavye açıkken klavyenin hemen üstünde durur, form arkada
 // kayar. Kaydet kullanılamıyorsa nedeni çubukta tek satırla yazar; tutar alanı odaktayken 2 px vurgu kenarı alır.
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Foto } from '@/components/ui/Foto';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -96,7 +97,7 @@ function engelMetni(e: NonNullable<KaydetEngeli>, para: string) {
 
 export function HarcamaFormu(p: Props) {
   return (
-    <Modal visible={p.acik} transparent animationType="slide" onRequestClose={p.onKapat}>
+    <HareketliModal visible={p.acik} onRequestClose={p.onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         {/* #224 KK1: Android'de de klavye kadar kalk (#117: Modal içinde pencere yeniden boyutlanmaz), alt çubuk klavyenin üstünde kalsın. */}
         <KeyboardAvoidingView style={s.perde} behavior="padding">
@@ -108,7 +109,7 @@ export function HarcamaFormu(p: Props) {
           </CekilenSayfa>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
@@ -573,8 +574,11 @@ const PAY_PAYI = 7;
 /** Onay kutusu 22 px: dikeyde 11'er; solda 8 (yanındaki tutar kutusuyla aralık 10, çakışma yok). */
 const KUTU_PAYI = { top: 11, bottom: 11, left: 8, right: 11 };
 
+/** #921: perde rengi; `HareketliModal` 200 ms'de soldurur (sayfayla kaymaz). */
+const PERDE = 'rgba(14,20,48,0.45)';
+
 const s = StyleSheet.create({
-  perde: { flex: 1, backgroundColor: 'rgba(14,20,48,0.45)', justifyContent: 'flex-end' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   sayfa: { backgroundColor: renk.zemin, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 12, maxHeight: '92%' },
   tutamac: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: renk.ayrac },
   // Gövde kısalır (flexGrow 0; ScrollView'un flexShrink'i 1), alt çubuk pencerenin dibinde kalır.

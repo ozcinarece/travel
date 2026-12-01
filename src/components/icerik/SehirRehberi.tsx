@@ -172,7 +172,7 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
       <ScrollView contentContainerStyle={{ paddingBottom: Math.max(kenar.bottom, 16) + 24 }}>
         {/* KK1: Commons kapağı ~260 px; yoksa düz zemin. Süsler yok. */}
         <View style={s.kapak}>
-          {sehir.kapak_url ? <Foto source={{ uri: sehir.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} /> : <Kamera />}
+          {sehir.kapak_url ? <Foto source={{ uri: sehir.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} /> : <Kamera />}
           {sehirAtif ? <KapakAtfi atif={sehirAtif} /> : null}
         </View>
         {/* KK2: şehir adı 28 px, altında en çok 2 satır özet. */}

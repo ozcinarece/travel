@@ -66,7 +66,7 @@ export function RotaKarti({ id, ad, alt, kapak, gidenler, yukseklik, onSec }: Ro
   return (
     <View style={[s.kart, { height: yukseklik }]} testID={`rota-${id}`}>
       {kapak.uri ? (
-        <Foto source={{ uri: kapak.uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} />
+        <Foto source={{ uri: kapak.uri }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
       ) : (
         <SeyahatKapagi kimlik={id} yukseklik={yukseklik} kose={20} />
       )}

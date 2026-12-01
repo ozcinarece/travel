@@ -1,8 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { CekilenSayfa, modalKokuStili, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
@@ -152,7 +153,7 @@ export function GunOteliSayfasi({ seyahat, gun, gunler, konaklamalar, referans, 
   ];
 
   return (
-    <Modal visible={!haritada} transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal visible={!haritada} onRequestClose={onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <KeyboardAvoidingView style={s.perde} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
@@ -287,12 +288,15 @@ export function GunOteliSayfasi({ seyahat, gun, gunler, konaklamalar, referans, 
           </CekilenSayfa>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
+/** #921: perde rengi; `HareketliModal` 200 ms'de soldurur (sayfayla kaymaz). */
+const PERDE = 'rgba(15,15,15,0.35)';
+
 const s = StyleSheet.create({
-  perde: { flex: 1, backgroundColor: 'rgba(15,15,15,0.35)', justifyContent: 'flex-end' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   kutu: { maxHeight: '88%', backgroundColor: renk.zemin, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10 },
   tutamak: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: renk.ayrac },
   baslik: { fontFamily: yazi.ekstra, fontSize: 17, color: renk.metin, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 6 },

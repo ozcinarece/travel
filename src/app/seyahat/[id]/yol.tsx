@@ -13,6 +13,7 @@ import { CevrimdisiSeridi } from '@/components/gezi/CevrimdisiSeridi';
 import { TuruncuDugme } from '@/components/gezi/SeyahatV7';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Ikon } from '@/components/ui/Ikon';
+import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { KalkisSecici } from '@/components/yol/KalkisSecici';
 import { TaslakSayfasi, type TaslakKisisi } from '@/components/yol/TaslakSayfasi';
 import { KisiStepper, SecenekKarti, SehirCipi, YonSegmenti, type KartOyu } from '@/components/yol/YolParcalari';
@@ -250,9 +251,9 @@ function Yol({ seyahat, uyeler }: { seyahat: Seyahat; uyeler: Uye[] }) {
       ) : null}
 
       {bildirim ? (
-        <View style={[s.bildirim, { bottom: Math.max(34, kenar.bottom + 12) + 64 }]} pointerEvents="none">
+        <BildirimKatmani style={[s.bildirim, { bottom: Math.max(34, kenar.bottom + 12) + 64 }]} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
-        </View>
+        </BildirimKatmani>
       ) : null}
 
       <KalkisSecici acik={hazir && seciciGorunur} onKapat={seciciKapat} onSec={kalkisSec} uyari={kalkisUyari} />

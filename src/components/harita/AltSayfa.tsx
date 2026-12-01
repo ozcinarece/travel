@@ -8,6 +8,7 @@ import {
   useSayfaKaydirma,
 } from "@/components/ui/sayfaCekme";
 import { renk } from "@/theme";
+import { RN_YAY, useHareketiAzalt } from "@/ui/hareket";
 
 // #164: gövde kaydırması `sayfaCekme`de; eski içe aktarmalar bozulmasın.
 export { useSayfaKaydirma };
@@ -48,7 +49,18 @@ export function durmaNoktasi(
   return SIRA[Math.max(b - 1, Math.min(b + 1, i))];
 }
 
-const YAY = { useNativeDriver: true, tension: 140, friction: 20 } as const;
+/**
+ * #921 KK1 · KK5: hedefe oturma. Yay ortak hareket dosyasından (`RN_YAY` = `YAY`'ın RN karşılığı: sekmez, ~300 ms); "Hareketi
+ * azalt" açıkken yay yok, anında yerine geçer. #920 bu dosyayı yeniden yazarken aynı değerleri devralır.
+ */
+function otur(deger: Animated.Value, hedef: number, azalt: boolean) {
+  if (azalt) {
+    deger.stopAnimation();
+    deger.setValue(hedef);
+    return;
+  }
+  Animated.spring(deger, { toValue: hedef, ...RN_YAY }).start();
+}
 
 type Props = {
   hal: SayfaHali;
@@ -67,7 +79,7 @@ type Props = {
 /**
  * #55 §B7 alt sayfa: katlı · yarı açık · tam ekran. Tutamaktan / başlıktan iki yöne, #164 KK7: içeriğin herhangi bir yerinden
  * aşağı (içerik en üstteyken; değilse önce içerik kayar) çekilir; bırakınca hız da hesaba katılarak komşu hale (#164 KK5: tek
- * adım) yaylı (~250 ms) oturur. ≡ sürüklemesi `useSayfaKilidi` ile önceliği alır, sayfa onu bölmez.
+ * adım) yaylı (~300 ms, ortak `YAY`; hareketi azaltta anında) oturur. ≡ sürüklemesi `useSayfaKilidi` ile önceliği alır, sayfa onu bölmez.
  */
 export function AltSayfa({
   hal,
@@ -82,6 +94,7 @@ export function AltSayfa({
   const [oteleme] = useState(
     () => new Animated.Value(yukseklik.tam - yukseklik[hal]),
   );
+  const azalt = useHareketiAzalt();
   const durum = useRef({
     baslangic: yukseklik.tam - yukseklik[hal],
     simdi: yukseklik.tam - yukseklik[hal],
@@ -91,11 +104,13 @@ export function AltSayfa({
     hal,
     yukseklik,
     onHal,
+    azalt,
   });
   useEffect(() => {
     durum.current.hal = hal;
     durum.current.yukseklik = yukseklik;
     durum.current.onHal = onHal;
+    durum.current.azalt = azalt;
   });
   useEffect(() => {
     const id = oteleme.addListener(({ value }) => {
@@ -104,11 +119,11 @@ export function AltSayfa({
     return () => oteleme.removeListener(id);
   }, [oteleme]);
 
-  // Hal (ya da ölçüler) değişince yaylı otur.
+  // Hal (ya da ölçüler) değişince yaylı otur (hareketi azaltta anında).
   const hedef = yukseklik.tam - yukseklik[hal];
   useEffect(() => {
-    Animated.spring(oteleme, { toValue: hedef, ...YAY }).start();
-  }, [hedef, oteleme]);
+    otur(oteleme, hedef, azalt);
+  }, [hedef, oteleme, azalt]);
 
   // Ortak sürükleme işleyicileri: üst şerit iki yöne, gövde yalnız aşağı (içerik en üstteyken) taşır. Ref'ler yalnız jest
   // işleyicilerinin içinde okunur.
@@ -128,18 +143,12 @@ export function AltSayfa({
         const d = durum.current;
         const yeni = durmaNoktasi(d.simdi, vy, d.yukseklik, d.basHal);
         if (yeni === d.hal)
-          Animated.spring(oteleme, {
-            toValue: d.yukseklik.tam - d.yukseklik[yeni],
-            ...YAY,
-          }).start();
+          otur(oteleme, d.yukseklik.tam - d.yukseklik[yeni], d.azalt);
         else d.onHal(yeni);
       },
       iptal: () => {
         const d = durum.current;
-        Animated.spring(oteleme, {
-          toValue: d.yukseklik.tam - d.yukseklik[d.hal],
-          ...YAY,
-        }).start();
+        otur(oteleme, d.yukseklik.tam - d.yukseklik[d.hal], d.azalt);
       },
     }),
     [oteleme],

@@ -11,8 +11,7 @@ import { AltSayfa, type SayfaHali } from './AltSayfa';
 import { t } from '@/i18n';
 import { baslikStili, bosluk, renk, yazi } from '@/theme';
 
-import { Harita } from './Harita';
-import type { HaritaProps } from './tipler';
+import { HaritaCekirdegi, type HaritaCekirdegiProps } from './HaritaCekirdegi';
 
 type Props = {
   /** Sol üstteki beyaz hapta geri okunun yanındaki metin. */
@@ -66,7 +65,8 @@ type Props = {
    * altında yüzer; dokunuşu geçirir. Alt sayfa tam halde ya da panel açıkken de görünür.
    */
   hata?: ReactNode;
-  harita: HaritaProps;
+  /** #907: harita çekirdeği — ekran yalnız katmanları ve kadrajı seçer. */
+  harita: HaritaCekirdegiProps;
   /**
    * #758 KK2 (UX önerileri kanvası `YerEkle_v18_Acilis`): üst satır (başlık hapı) yok, arama 48 pt tam yuvarlak (köşe 24),
    * hafif gölge (0 2 8 %14). Altında `ustEk` (bölge hapları) 10 pt aralıkla.
@@ -84,7 +84,8 @@ const GECIS_YUKSEKLIK = 250;
 export const HATA_KATMANI = 16;
 
 /**
- * #17 KK2: tam ekran harita kabuğu — 3.3 Otel, 3.4 Keşfet ve 3.5 bunu paylaşır.
+ * #17 KK2: tam ekran harita kabuğu — 3.3 Otel, 3.4 Keşfet ve 3.5 bunu paylaşır. #907: harita tek çekirdekten (`HaritaCekirdegi`);
+ * v33 (#920) tam ekran harita + alt sayfa düzeni bu kabuğun `altSayfa`'sıyla kurulur (harita dolgusu sayfa yüksekliği).
  * Harita ekranın tamamını kaplar; üstte ve altta yüzen katmanlar dokunuşu yalnız kendi alanlarında yakalar.
  */
 export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag, ustEk, altNot, altSerbest, altPanel, onUstYukseklik, altMenuVar, panelTam, altBaslik, altSayfa, altSayfaGizli, ustKatman, hata, harita, v18 }: Props) {
@@ -112,7 +113,7 @@ export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag
     <View style={s.ekran} onLayout={(e) => setEkranH(e.nativeEvent.layout.height)}>
       {/* #71 KK5: ekran kendi üst katman yüksekliğini vermezse ölçülen üst katman (başlık + arama + çipler) kullanılır. */}
       {/* #871: ekran kendi alt dolgusunu verirse (gezi günü kartı açıkken) o kullanılır. */}
-      <Harita {...harita} altBosluk={harita.altBosluk ?? haritaAlt} ustBosluk={harita.ustBosluk ?? ustY} />
+      <HaritaCekirdegi {...harita} altBosluk={harita.altBosluk ?? haritaAlt} ustBosluk={harita.ustBosluk ?? ustY} />
       {/* #47 A2: tam ekranda harita şeridi görünmez (beyaz arka plan). */}
       {panelTam || gorunenHal === 'tam' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: renk.zemin }]} /> : null}
       {altBaslik !== undefined && !panelTam ? (

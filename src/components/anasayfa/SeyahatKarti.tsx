@@ -155,7 +155,7 @@ function KartZemini({ kimlik, kapak }: { kimlik: string; kapak: Kapak | null }) 
   return (
     <>
       {kapak ? (
-        <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} testID="kart-kapak" />
+        <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} testID="kart-kapak" />
       ) : (
         <SeyahatKapagi kimlik={kimlik} yukseklik={KART_YUKSEKLIK} kose={KART_KOSE} stil={StyleSheet.absoluteFill} />
       )}

@@ -1,6 +1,7 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { t } from '@/i18n';
 import { minDokunma, renk, yazi } from '@/theme';
@@ -33,8 +34,12 @@ export function secenekDurumu(o: Pick<SecimSecenegi, 'pasif' | 'secili'>): { dis
 type Props = { acik: boolean; baslik?: string; secenekler: SecimSecenegi[]; onKapat: () => void; gorunus?: 'v7p'; onKapandi?: () => void };
 
 /** Kanvas `Plan_v7p_Haller` 4a–4b ortak çekmece ölçüleri (`GunSilSayfasi` da kullanır). */
+/** #921: perde rengi `HareketliModal`'a verilir (200 ms'de solar, sayfayla kaymaz); `perde` stili yalnız düzen. */
+export const V7P_PERDE = 'rgba(14,20,48,0.38)';
+const ESKI_PERDE = 'rgba(15,15,15,0.35)';
+
 export const v7pCekmece = StyleSheet.create({
-  perde: { flex: 1, backgroundColor: 'rgba(14,20,48,0.38)', justifyContent: 'flex-end' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   kutu: { backgroundColor: renk.zemin, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 10, paddingHorizontal: 16, paddingBottom: 30 },
   tutamac: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#D5DAE5', marginBottom: 14 },
   baslik: { fontFamily: yazi.ekstra, fontSize: 18, color: renk.metin },
@@ -46,7 +51,7 @@ export const v7pCekmece = StyleSheet.create({
 export function SecimMenusu({ acik, baslik, secenekler, onKapat, gorunus, onKapandi }: Props) {
   const v = gorunus === 'v7p';
   return (
-    <Modal visible={acik} transparent animationType="fade" onRequestClose={onKapat} onDismiss={onKapandi}>
+    <HareketliModal visible={acik} onRequestClose={onKapat} onDismiss={onKapandi} perde={v ? V7P_PERDE : ESKI_PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={v ? v7pCekmece.perde : s.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
@@ -85,12 +90,12 @@ export function SecimMenusu({ acik, baslik, secenekler, onKapat, gorunus, onKapa
           </CekilenSayfa>
         </View>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
 const s = StyleSheet.create({
-  perde: { flex: 1, backgroundColor: 'rgba(15,15,15,0.35)', justifyContent: 'flex-end' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   kutu: { backgroundColor: renk.zemin, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 12, paddingBottom: 28, gap: 2 },
   baslik: { fontFamily: yazi.ekstra, fontSize: 16, color: renk.metin, paddingHorizontal: 12, paddingVertical: 10 },
   satir: { minHeight: minDokunma, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center' },

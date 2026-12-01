@@ -2,13 +2,14 @@
 // kuralları — bölge hapları (KK3), isimli pin / nokta / küme planı (KK4–KK5) ve satırdaki kuş uçuşu uzaklık (KK6). Hepsi
 // eldeki il listesinden ve kendi konum verimizden; Google / Routes isteği yok.
 // #758 Parça 2: gün pinleri (KK8), arkadaş rozeti (KK9), "Yakınında" çipleri (KK11) ve pinlerin ekran okuyucu metni (KK13).
+import { GUN_DAIRESI_OPAKLIK, kumePini, v18NoktaPini, v24GunDairesi, v24YerPini } from '@/components/harita/cekirdek/pinler';
 import { mesafeM } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import type { OneriCipi } from '@/features/yerler/api';
 import { ilkAd } from '@/features/paylasim/baslik';
 import { t } from '@/i18n';
 import type { Durak, Gun, Mekan, Uye } from '@/lib/tipler';
-import { gunRengi, renk, yerEkleV18 } from '@/theme';
+import { gunRengi, yerEkleV18 } from '@/theme';
 
 // #835: v18 bölge hapları (`bolgeHaplari`) kalktı; v24 bölgeleri `haritaV24.bolgeleriTuret` (KK2).
 
@@ -57,11 +58,8 @@ export function oneriPinPlani(yerler: readonly PlanYeri[], seciliPlaceId: string
   const sirali = [...yerler].sort((a, b) => (a.no ?? Infinity) - (b.no ?? Infinity));
   const kumeler = new Map<string, Konum[]>();
   const pinler: HaritaPini[] = [];
-  const hap = (y: PlanYeri): HaritaPini =>
-    y.no === undefined
-      ? { id: `o:${y.place_id}`, konum: konumu(y), renk: renk.ana, tur: 'hap', hapMetin: y.ad }
-      : { id: `o:${y.place_id}`, konum: konumu(y), renk: renk.ana, tur: 'hap', hapRozet: 'numara', etiket: String(y.no), hapMetin: y.ad };
-  const nokta = (y: PlanYeri): HaritaPini => ({ id: `o:${y.place_id}`, konum: konumu(y), renk: renk.ana, tur: 'nokta' });
+  const hap = (y: PlanYeri): HaritaPini => v24YerPini({ id: `o:${y.place_id}`, konum: konumu(y), bicim: 'hap', ad: y.ad, no: y.no });
+  const nokta = (y: PlanYeri): HaritaPini => v18NoktaPini(`o:${y.place_id}`, konumu(y));
   const gecerli = !!bolge && bolge.latDelta > 0 && bolge.lngDelta > 0;
   const pxLat = gecerli ? ekran.yukseklik / bolge!.latDelta : 0;
   const pxLng = gecerli ? ekran.genislik / bolge!.lngDelta : 0;
@@ -89,7 +87,7 @@ export function oneriPinPlani(yerler: readonly PlanYeri[], seciliPlaceId: string
       const noktalar = g.uyeler.map(konumu);
       kumeler.set(id, noktalar);
       const orta = { lat: noktalar.reduce((s, n) => s + n.lat, 0) / noktalar.length, lng: noktalar.reduce((s, n) => s + n.lng, 0) / noktalar.length };
-      pinler.push({ id, konum: orta, renk: renk.ana, tur: 'kume', etiket: String(g.uyeler.length) });
+      pinler.push(kumePini(id, orta, g.uyeler.length));
       continue;
     }
     const y = g.uyeler[0];
@@ -118,7 +116,7 @@ export function uzaklikMetni(yer: { lat: number | null; lng: number | null }, ot
 // ---------------------------------------------------------------- KK8 gün pinleri
 
 /** KK8: gün durağı dairesinin opaklığı (öneri pinlerinin altında, arka planda). */
-export const GUN_PIN_OPAKLIK = 0.9;
+export const GUN_PIN_OPAKLIK = GUN_DAIRESI_OPAKLIK;
 
 export type GunPini = HaritaPini & { gunNo: number; placeId: string };
 
@@ -151,7 +149,7 @@ export function gunDurakPinleri(
       if (!m || typeof m.lat !== 'number' || typeof m.lng !== 'number') return;
       const arkadas = ek.ekleyenler?.get(m.place_id);
       const erisim = t('kesfet.v18.gunEtiket', { gun: gun.index, n: i + 1, ad: ek.adlar?.(m.place_id) ?? '' }).replace(/, $/, '');
-      pinler.push({ id: `g:${d.id}`, konum: { lat: m.lat, lng: m.lng }, renk: gunRengi(gun.index), tur: 'gun', etiket: String(i + 1), opaklik: GUN_PIN_OPAKLIK, erisim, gunNo: gun.index, placeId: m.place_id, ...(arkadas ? { arkadas } : {}) });
+      pinler.push({ ...v24GunDairesi({ id: `g:${d.id}`, konum: { lat: m.lat, lng: m.lng }, gunNo: gun.index, sira: i + 1, erisim, arkadas }), gunNo: gun.index, placeId: m.place_id });
     });
   }
   return pinler;

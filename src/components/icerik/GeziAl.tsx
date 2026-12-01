@@ -4,8 +4,9 @@
 // seçili ve kısa bildirim (KK4 · KK7). Keşfet'e gidilmez. #408 KK6: "Yalnız mekanlar" yolu kalktı (tek durak satırın "+"sıyla).
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Buton } from '@/components/ui/Buton';
 import type { AktarmaPlani } from '@/features/icerik/aktar';
 import { useGeziAktar, useGezidenSeyahatAc } from '@/features/icerik/aktarSorgu';
@@ -21,6 +22,8 @@ import { renk, yazi } from '@/theme';
 import { SeyahatimeAl, type AlSecenegi, type YeniSeyahatIstegi } from './SeyahatimeAl';
 
 type Props = {
+  /** #921: üst bileşen kapanış hareketi için sayfayı çizili tutar; `false` iken solarak kapanır. */
+  acik?: boolean;
   gezi: GeziDetay;
   kimlik: (d: GeziDuragi) => string | null;
   /** Açılışta seçili seyahat; verilmezse aynı şehirdeki en yakın tarihli. */
@@ -43,7 +46,7 @@ function eklenmediSebebi(cozumsuzler: { ad: string; sebep: string }[]): EklemeDu
   return { metin: t('anasayfa.ekleHata'), tur: 'hata' };
 }
 
-export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', seciciAcik, onSeyahatSec }: Props) {
+export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', seciciAcik, onSeyahatSec }: Props) {
   const seyahatler = useSeyahatler();
   const hedefler = useMemo(() => hedefSeyahatler(seyahatler.data), [seyahatler.data]);
   const ilk = ilkHedefId !== undefined ? ilkHedefId : (varsayilanHedef(hedefler, gezi.sehirler?.ad)?.id ?? null);
@@ -95,7 +98,7 @@ export function GeziAl({ gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', s
       setHata(eklemeHatasi(e, 'gezi-al-yeni', () => void yeniSeyahat(istek)));
     }
   };
-  return <SeyahatimeAl gezi={gezi} seyahatler={hedefler} ilkHedefId={ilk} kimlik={kimlik} onKapat={onKapat} onAl={al} onYeni={yeniSeyahat} hata={hata} yukleniyor={seyahatler.isLoading} seciciAcik={seciciAcik} onSeyahatSec={onSeyahatSec} />;
+  return <SeyahatimeAl acik={acik} gezi={gezi} seyahatler={hedefler} ilkHedefId={ilk} kimlik={kimlik} onKapat={onKapat} onAl={al} onYeni={yeniSeyahat} hata={hata} yukleniyor={seyahatler.isLoading} seciciAcik={seciciAcik} onSeyahatSec={onSeyahatSec} />;
 }
 
 /** #144 KK2: slug'dan gezi detayı ve durakların Google kimlikleri yüklenir, sonra aynı alt sayfa. */
@@ -107,7 +110,7 @@ export function GeziAlYukleyici({ slug, onKapat, ilkHedefId }: { slug: string; o
   const kimlik = useCallback((d: GeziDuragi) => canli.data?.get(d.id)?.place_id ?? d.place_id ?? null, [canli.data]);
   if (gezi.data) return <GeziAl gezi={gezi.data} kimlik={kimlik} ilkHedefId={ilkHedefId} onKapat={onKapat} gecis="push" />;
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onKapat}>
+    <HareketliModal visible onRequestClose={onKapat} tur="solma">
       <Pressable style={s.perde} onPress={onKapat} accessibilityLabel={t('genel.vazgec')}>
         <View style={s.kutu}>
           {gezi.isError ? (
@@ -120,7 +123,7 @@ export function GeziAlYukleyici({ slug, onKapat, ilkHedefId }: { slug: string; o
           )}
         </View>
       </Pressable>
-    </Modal>
+    </HareketliModal>
   );
 }
 
