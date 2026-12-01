@@ -186,9 +186,12 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
   const cevrimdisi = useCevrimdisi();
   // KK1: Çantam (N) yalnız kendi profilinde; sayı eşya listesinden (Çantam sekmesiyle aynı önbellek).
   const esyalar = useEsyalar(o.kendi);
-  const sekmeDurumu = useProfilSekmesi(o.kendi);
-  const sekmeler = o.kendi ? PROFIL_SEKMELERI : ARKADAS_SEKMELERI;
+  const sekmeDurumu = useProfilSekmesi(o.kendi ? o.id : null);
+  // Gezi yoksa Geziler sekmesi yok (boş hal tasarım bekliyor). Arkadaş haritasını kapattıysa (`me`) sunucu gezileri boş
+  // döner: tek sekme kalır ve v12'deki gibi yalnız başlık (ve "{Ad} ile gezi planla") görünür, sekme satırı ve gövde yok.
+  const sekmeler = (o.kendi ? PROFIL_SEKMELERI : ARKADAS_SEKMELERI).filter((k) => k !== 'geziler' || o.geziler.length > 0);
   const sekme = sekmeler.includes(sekmeDurumu.sekme) ? sekmeDurumu.sekme : 'ozet';
+  const gizliProfil = !o.kendi && !o.harita_acik;
   const [gizlilikAcik, setGizlilikAcik] = useState(false);
   const [secimAcik, setSecimAcik] = useState(false);
   const [paylasilan, setPaylasilan] = useState<ProfilGezisi | null>(null);
@@ -252,11 +255,11 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
             ) : null}
           </View>
         </View>
-        <SekmeCubugu sekmeler={sekmeler} secili={sekme} onSec={sekmeDurumu.sec} baslik={sekmeBasligi} />
+        {sekmeler.length > 1 ? <SekmeCubugu sekmeler={sekmeler} secili={sekme} onSec={sekmeDurumu.sec} baslik={sekmeBasligi} /> : null}
       </View>
 
       {/* Cihazdaki son sekme okunurken gövde boş (önce Özet görünüp atlamasın). */}
-      {!sekmeDurumu.hazir ? (
+      {!sekmeDurumu.hazir || gizliProfil ? (
         <View style={s.govde} />
       ) : sekme === 'cantam' ? (
         <View style={s.govde} testID="profil-cantam">
@@ -367,7 +370,7 @@ function OzetSekmesi({
   const rozetler = rozetListesi(o.rozetler, o.kendi);
   const kazanilan = rozetler.filter((r) => r.kazanildi).length;
   // 2 sütun: 16 kenar, 8 aralık.
-  const rozetGenislik = (width - 32 - 8) / 2;
+  const rozetGenislik = Math.floor((width - 40) / 2);
   const secim = o.gizlilik ? gorunenGizlilik(o.gizlilik) : null;
   const suzgecler: { k: HaritaSuzgeci; metin: string }[] = [
     { k: 'tumu', metin: t('profilV12.suzgec.tumu') },
@@ -413,14 +416,14 @@ function OzetSekmesi({
             istek={harita.istek}
             etiket={t('profilV12.haritaEtiket', { gidilen: harita.gidilen.length, istek: harita.istek.filter((p) => !harita.gidilen.includes(p)).length })}
           />
-          <View style={s.suzgecler} accessibilityLabel={t('profilV12.suzgec.etiket')}>
+          <View style={s.suzgecler} accessibilityRole="radiogroup" accessibilityLabel={t('profilV12.suzgec.etiket')} testID="harita-suzgecleri">
             {suzgecler.map(({ k, metin }) => {
               const se = k === suzgec;
               return (
                 <Pressable
                   key={k}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: se }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: se }}
                   onPress={() => setSuzgec(k)}
                   hitSlop={{ top: 7, bottom: 7 }}
                   style={[s.suzgec, se ? s.suzgecSecili : s.suzgecBos]}

@@ -195,7 +195,8 @@ describe('#578 arkadaşın profili (`Profil_v12_Arkadas`)', () => {
     expect(e.queryByText('Rozetler')).toBeNull();
     expect(e.queryByTestId('profil-harita')).toBeNull();
     expect(e.getByText('Deniz ile gezi planla')).toBeTruthy();
-    fireEvent.press(e.getByText('Geziler (0)'));
+    // #869: v12 gibi yalnız başlık; sekme satırı ve gezi yok.
+    expect(e.queryByText(/^Geziler/)).toBeNull();
     expect(e.queryByTestId(/^gezi-/)).toBeNull();
   });
 

@@ -8,7 +8,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import { haritaIlleri, ProfilV12 } from '@/components/profil/ProfilV12';
 import type { ProfilGezisi, ProfilOzeti } from '@/features/profil/profilV12';
-import { gecerliSekme, PROFIL_SEKME_ANAHTARI, sonSekmeSifirla } from '@/features/profil/sonSekme';
+import { gecerliSekme, profilSekmeAnahtari, sonSekmeSifirla } from '@/features/profil/sonSekme';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true } }));
@@ -20,7 +20,8 @@ jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: [] 
 jest.mock('@/features/profil/sorgular', () => ({ useProfilGuncelle: () => ({ mutate: jest.fn() }) }));
 jest.mock('@/lib/baglanti', () => ({ useCevrimdisi: () => false }));
 jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: [] }) }));
-jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ece' } } }) }));
+let mockUid = 'ece';
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: mockUid } } }) }));
 jest.mock('@/components/paylasim/PaylasimCekmecesi', () => ({ PaylasimCekmecesi: () => null }));
 // Eşya listesi: Çantam (N) sayısı; `etkin` arkadaşın profilinde false olmalı.
 const mockEsyaCagrilari: boolean[] = [];
@@ -75,6 +76,7 @@ afterEach(async () => {
   istemci?.clear();
   mockOzet = null;
   mockEsyaCagrilari.length = 0;
+  mockUid = 'ece';
   jest.clearAllMocks();
   sonSekmeSifirla();
   await AsyncStorage.clear();
@@ -121,7 +123,7 @@ describe('#869 KK1 sekmeler', () => {
   it('son seçilen sekme cihazda hatırlanır; profil yeniden açılınca o sekmeyle gelir', async () => {
     const e = ciz(kendi);
     fireEvent.press(await e.findByTestId('profil-sekme-geziler'));
-    await waitFor(async () => expect(await AsyncStorage.getItem(PROFIL_SEKME_ANAHTARI)).toBe('geziler'));
+    await waitFor(async () => expect(await AsyncStorage.getItem(profilSekmeAnahtari('ece'))).toBe('geziler'));
     e.unmount();
     // Uygulama yeniden başlamış gibi: bellek boş, kayıt cihazda.
     sonSekmeSifirla();
@@ -132,14 +134,45 @@ describe('#869 KK1 sekmeler', () => {
   });
 
   it('arkadaşın profili kayıttan etkilenmez, Özet ile açılır; kayıt bozuksa Özet', async () => {
-    await AsyncStorage.setItem(PROFIL_SEKME_ANAHTARI, 'cantam');
+    await AsyncStorage.setItem(profilSekmeAnahtari('ece'), 'cantam');
     const e = ciz(arkadas);
     await waitFor(() => expect(e.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true }));
     fireEvent.press(e.getByTestId('profil-sekme-geziler'));
-    expect(await AsyncStorage.getItem(PROFIL_SEKME_ANAHTARI)).toBe('cantam');
+    expect(await AsyncStorage.getItem(profilSekmeAnahtari('ece'))).toBe('cantam');
     expect(gecerliSekme('xyz')).toBeNull();
     expect(gecerliSekme(null)).toBeNull();
     expect(gecerliSekme('cantam')).toBe('cantam');
+  });
+
+  it('kayıt kullanıcıya özel: aynı cihazda başka hesap öncekinin sekmesini almaz', async () => {
+    await AsyncStorage.setItem(profilSekmeAnahtari('ece'), 'geziler');
+    mockUid = 'ali';
+    const e = ciz({ ...kendi, id: 'ali', ad: 'Ali Can' });
+    await waitFor(() => expect(e.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true }));
+    fireEvent.press(e.getByTestId('profil-sekme-cantam'));
+    await waitFor(async () => expect(await AsyncStorage.getItem(profilSekmeAnahtari('ali'))).toBe('cantam'));
+    expect(await AsyncStorage.getItem(profilSekmeAnahtari('ece'))).toBe('geziler');
+  });
+
+  it('gezi yoksa Geziler sekmesi yok; kayıtlı sekme Geziler ise Özet açılır', async () => {
+    await AsyncStorage.setItem(profilSekmeAnahtari('ece'), 'geziler');
+    const e = ciz({ ...kendi, geziler: [] });
+    await waitFor(() => expect(e.getByTestId('profil-ozet')).toBeTruthy());
+    expect(e.getAllByRole('tab').map((s) => s.props.testID)).toEqual(['profil-sekme-ozet', 'profil-sekme-cantam']);
+  });
+
+  it('arkadaşın haritası kapalıysa (v12 gibi) sekme satırı ve gövde yok; yalnız başlık ve "{Ad} ile gezi planla"', async () => {
+    const e = ciz({ ...arkadas, harita_acik: false, gidilen: null, istek: [], yol_arkadasi: null, rozetler: {}, geziler: [] });
+    await waitFor(() => expect(e.getByText('Deniz Kaya')).toBeTruthy());
+    expect(e.queryAllByRole('tab')).toHaveLength(0);
+    expect(e.queryByTestId('profil-ozet')).toBeNull();
+    expect(e.getByText('Deniz ile gezi planla')).toBeTruthy();
+  });
+
+  it('arkadaşın gezisi yoksa tek sekme kalır: sekme satırı yok, Özet görünür', async () => {
+    const e = ciz({ ...arkadas, geziler: [] });
+    await waitFor(() => expect(e.getByTestId('profil-ozet')).toBeTruthy());
+    expect(e.queryAllByRole('tab')).toHaveLength(0);
   });
 });
 
@@ -167,12 +200,16 @@ describe('#869 KK2 Özet', () => {
     const e = ciz(kendi);
     await waitFor(() => expect(e.getByText('Gittiğin (3)')).toBeTruthy());
     expect(e.getByText('Hedef (2)')).toBeTruthy();
-    expect(e.getByTestId('harita-suzgec-tumu').props.accessibilityState).toEqual({ selected: true });
+    expect(e.getByTestId('harita-suzgecleri').props.accessibilityRole).toBe('radiogroup');
+    expect(e.getByLabelText('Haritada göster')).toBeTruthy();
+    expect(e.getByTestId('harita-suzgec-tumu').props.accessibilityRole).toBe('radio');
+    expect(e.getByTestId('harita-suzgec-tumu').props.accessibilityState).toEqual({ checked: true });
     expect(e.getByTestId('il-34-gidilen')).toBeTruthy();
     expect(e.getByTestId('il-36-istek')).toBeTruthy();
 
     fireEvent.press(e.getByText('Gittiğin (3)'));
-    expect(e.getByTestId('harita-suzgec-gidilen').props.accessibilityState).toEqual({ selected: true });
+    expect(e.getByTestId('harita-suzgec-gidilen').props.accessibilityState).toEqual({ checked: true });
+    expect(e.getByTestId('harita-suzgec-tumu').props.accessibilityState).toEqual({ checked: false });
     expect(e.getByTestId('il-34-gidilen')).toBeTruthy();
     expect(e.getByTestId('il-36-bos')).toBeTruthy();
 
@@ -191,7 +228,7 @@ describe('#869 KK2 Özet', () => {
   it('rozetler 2 sütunlu ızgara ve "N kazanıldı"', async () => {
     const e = ciz(kendi);
     await waitFor(() => expect(e.getByText('4 kazanıldı')).toBeTruthy());
-    // Test ekranı 750 pt: (750 − 32 − 8) / 2.
+    // Test ekranı 750 pt: ⌊(750 − 40) / 2⌋.
     expect(e.getByTestId('rozet-lezzet')).toHaveStyle({ width: 355 });
     expect(e.getByTestId('rozet-kultur-yok')).toHaveStyle({ opacity: 0.38 });
   });

@@ -1,6 +1,7 @@
 // #869 KK1 (UX önerileri kanvası r39 `Profil_v28_*`, not `nProf28`): kendi profilinde son seçilen sekme hatırlanır. Cihazda
-// (AsyncStorage, karşılama kapağı sırası gibi; okuma/yazma hatası sessizce yutulur). Oturum içinde bellekte de tutulur, profil
-// yeniden açılınca beklemeden doğru sekmeyle gelir. Arkadaşın profili her zaman Özet'le açılır (Çantam sekmesi yok).
+// (AsyncStorage, karşılama kapağı sırası gibi; okuma/yazma hatası sessizce yutulur), kullanıcıya göre ayrı anahtarla: aynı
+// cihazda başka hesap açılırsa öncekinin seçimini almaz. Oturum içinde bellekte de tutulur, profil yeniden açılınca beklemeden
+// doğru sekmeyle gelir. Arkadaşın profili her zaman Özet'le açılır (Çantam sekmesi yok).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 
@@ -9,51 +10,52 @@ export const PROFIL_SEKMELERI: readonly ProfilSekmesi[] = ['ozet', 'cantam', 'ge
 /** Arkadaşın profilinde Çantam yok. */
 export const ARKADAS_SEKMELERI: readonly ProfilSekmesi[] = ['ozet', 'geziler'];
 
-export const PROFIL_SEKME_ANAHTARI = 'profil-son-sekme';
+/** Kullanıcıya özel AsyncStorage anahtarı. */
+export const profilSekmeAnahtari = (kullanici: string) => `profil-son-sekme:${kullanici}`;
 
-let bellekte: ProfilSekmesi | null = null;
+const bellekte = new Map<string, ProfilSekmesi>();
 
 /** Yalnız testler için. */
 export function sonSekmeSifirla() {
-  bellekte = null;
+  bellekte.clear();
 }
 
 export const gecerliSekme = (ham: string | null | undefined): ProfilSekmesi | null =>
   PROFIL_SEKMELERI.includes(ham as ProfilSekmesi) ? (ham as ProfilSekmesi) : null;
 
 /**
- * Seçili sekme ve değiştirici. `hazir` false iken cihazdaki kayıt okunuyor (gövde çizilmez; önce Özet görünüp sekme atlamasın).
- * Kendi profili değilse kayıt okunmaz ve yazılmaz.
+ * Seçili sekme ve değiştirici. `kullanici` kendi profilinde oturumdaki kullanıcı, arkadaşın profilinde `null` (kayıt okunmaz ve
+ * yazılmaz). `hazir` false iken cihazdaki kayıt okunuyor (gövde çizilmez; önce Özet görünüp sekme atlamasın).
  */
-export function useProfilSekmesi(kendi: boolean): { sekme: ProfilSekmesi; sec: (s: ProfilSekmesi) => void; hazir: boolean } {
-  const [sekme, setSekme] = useState<ProfilSekmesi>(kendi ? (bellekte ?? 'ozet') : 'ozet');
-  const [hazir, setHazir] = useState(!kendi || bellekte !== null);
+export function useProfilSekmesi(kullanici: string | null): { sekme: ProfilSekmesi; sec: (s: ProfilSekmesi) => void; hazir: boolean } {
+  const onceki = kullanici ? bellekte.get(kullanici) : undefined;
+  const [sekme, setSekme] = useState<ProfilSekmesi>(onceki ?? 'ozet');
+  const [hazir, setHazir] = useState(!kullanici || onceki !== undefined);
   useEffect(() => {
-    if (hazir) return;
+    if (hazir || !kullanici) return;
     let canli = true;
     const bitir = (ham: string | null | undefined) => {
       if (!canli) return;
-      const s = gecerliSekme(ham) ?? 'ozet';
-      bellekte = bellekte ?? s;
-      setSekme(bellekte);
+      if (!bellekte.has(kullanici)) bellekte.set(kullanici, gecerliSekme(ham) ?? 'ozet');
+      setSekme(bellekte.get(kullanici)!);
       setHazir(true);
     };
     try {
-      AsyncStorage.getItem(PROFIL_SEKME_ANAHTARI).then(bitir, () => bitir(null));
+      AsyncStorage.getItem(profilSekmeAnahtari(kullanici)).then(bitir, () => bitir(null));
     } catch {
       bitir(null);
     }
     return () => {
       canli = false;
     };
-  }, [hazir]);
+  }, [hazir, kullanici]);
   const sec = (s: ProfilSekmesi) => {
     setSekme(s);
     setHazir(true);
-    if (!kendi) return;
-    bellekte = s;
+    if (!kullanici) return;
+    bellekte.set(kullanici, s);
     try {
-      AsyncStorage.setItem(PROFIL_SEKME_ANAHTARI, s).catch(() => undefined);
+      AsyncStorage.setItem(profilSekmeAnahtari(kullanici), s).catch(() => undefined);
     } catch {
       // Depolama yoksa yalnız oturumda hatırlanır.
     }
