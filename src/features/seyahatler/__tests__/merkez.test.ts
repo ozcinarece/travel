@@ -169,4 +169,12 @@ describe('#332 useSeyahatMerkezi: yükleniyor, hata, rehber şehri', () => {
     await waitFor(() => expect(result.current.merkez).toEqual({ lat: 38.42, lng: 27.14 }));
     expect(mockDurum.google).toBe(once + 1);
   });
+
+  it('KK1/KK2: Google şehir için sonuç döndürmezse hata (öneri yok metni çıkmaz)', async () => {
+    mockDurum.googleCevap = async () => ({ data: { yerler: [] }, error: null });
+    const { result } = ciz(bos);
+    await waitFor(() => expect(result.current.hata).toBe(true));
+    expect(result.current).toMatchObject({ merkez: null, yukleniyor: false });
+    expect(mockDurum.google).toBe(1);
+  });
 });

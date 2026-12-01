@@ -66,6 +66,7 @@ export function useSeyahatMerkezi(seyahat: MerkezKaynagi): SeyahatMerkezi {
   });
   const merkez = kayitli ?? rehber ?? (googleGerekli ? konumu(canli.data) : null);
   const yukleniyor = !merkez && sehirGerekli && (sehirler.isPending || (googleGerekli && canli.isFetching));
-  const hata = !merkez && googleGerekli && canli.isError && !canli.isFetching;
+  // Google şehir için sonuç döndürmezse de hata sayılır; yoksa Keşfet yine "öneri yok" der.
+  const hata = !merkez && googleGerekli && !canli.isFetching && (canli.isError || (canli.isSuccess && !canli.data));
   return { merkez, yukleniyor, hata, yenidenDene: () => void canli.refetch() };
 }
