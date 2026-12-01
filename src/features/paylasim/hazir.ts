@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 import { olayYaz } from '@/features/icerik/sorgular';
+import { geziYayinda, sehirGommesi } from '@/features/icerik/yayin';
 import { davetLinki } from '@/lib/davetLinki';
 import { supabase } from '@/lib/supabase';
 
@@ -71,11 +72,13 @@ const DURAK_ALANLARI = 'sira, ad, kategori, sure_dk, lat, lng';
 export async function hazirOzetiGetir(slug: string | undefined): Promise<AcikPaylasimOzeti | null> {
   if (!slug || !SLUG_BICIMI.test(slug)) return null;
   // Yayın kuralı RLS'te (`geziler_select`: yayında, yayın anı gelmiş, şehri yayında); başka satır anon'a görünmez.
-  const { data, error } = await supabase
-    .from('geziler')
-    .select(`id, baslik, sehirler(ad), gezi_gunleri(sira, gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey(${DURAK_ALANLARI}))`)
-    .eq('slug', slug)
-    .maybeSingle();
+  // #881: admin oturumunda da aynı şart (`geziler_admin` bütün satırları açar).
+  const { data, error } = await geziYayinda(
+    supabase
+      .from('geziler')
+      .select(`id, baslik, ${sehirGommesi('ad', true)}, gezi_gunleri(sira, gezi_duraklari!gezi_duraklari_gezi_gun_id_fkey(${DURAK_ALANLARI}))`)
+      .eq('slug', slug),
+  ).maybeSingle();
   if (error) throw error;
   return data ? hazirOzeti(data as unknown as HamHazirGezi) : null;
 }

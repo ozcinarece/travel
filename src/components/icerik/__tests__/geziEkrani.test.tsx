@@ -96,7 +96,7 @@ jest.mock('@/lib/supabase', () => {
     let kati = false;
     let yazma: Satir | null = null;
     const z: Record<string, unknown> = {};
-    for (const k of ['order', 'in', 'gte', 'not', 'limit', 'match', 'delete', 'is', 'neq', 'gt', 'lt']) z[k] = () => z;
+    for (const k of ['order', 'in', 'or', 'gte', 'not', 'limit', 'match', 'delete', 'is', 'neq', 'gt', 'lt']) z[k] = () => z;
     z.select = (s = '') => ((secim = s), z);
     z.insert = (r: Satir) => ((yazma = r), z);
     z.eq = (k: string, v: unknown) => ((filtre[k] = v), z);

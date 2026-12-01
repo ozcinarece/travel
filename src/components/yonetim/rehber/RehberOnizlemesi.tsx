@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { SehirRehberi } from '@/components/icerik/SehirRehberi';
 import type { BilinenMekanlar } from '@/features/icerik/mekanBilgileri';
+import { rehberAnahtari } from '@/features/icerik/sorgular';
 import { ty } from '@/features/yonetim/metin';
 import { onizlemeSatirlari, type TaslakBolum } from '@/features/yonetim/rehberTaslak';
 import type { Sehir } from '@/lib/tipler';
@@ -37,10 +38,12 @@ export function RehberOnizlemesi({ sehir, bolumler, bilinen, seciliId, acik, onA
   const istemci = useMemo(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }), []);
   const yalniz = kapsam === 'bolum' && bolumler.some((b) => b.id === seciliId) ? seciliId : undefined;
   const satirlar = useMemo(() => onizlemeSatirlari(sehir.id, bolumler, yalniz), [sehir.id, bolumler, yalniz]);
+  // BO kabuğunda süzgeç yok (#881 `TaslakGorunur`): anahtar BO'nunki.
+  const anahtar = useMemo(() => rehberAnahtari(sehir.id, false), [sehir.id]);
   useEffect(() => {
-    istemci.setQueryData(['icerik', 'rehber', sehir.id], satirlar);
-  }, [istemci, sehir.id, satirlar]);
-  if (!istemci.getQueryData(['icerik', 'rehber', sehir.id])) istemci.setQueryData(['icerik', 'rehber', sehir.id], satirlar);
+    istemci.setQueryData(anahtar, satirlar);
+  }, [istemci, anahtar, satirlar]);
+  if (!istemci.getQueryData(anahtar)) istemci.setQueryData(anahtar, satirlar);
 
   if (!acik) {
     return (
