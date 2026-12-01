@@ -26,18 +26,26 @@ describe('#891 Önerilen kapak küçükleri', () => {
 
   it('KK1: şimdiki kapak varsa önerinin yanında küçük "Şimdiki" görseli; yoksa çizilmez', () => {
     const { rerender } = render(<OnerilenKapak oneriler={liste} adresler={adresler} onOnayla={async () => {}} ikincil={hicbiri} simdikiKapak="https://ornek/k.webp" />);
-    expect(screen.getByText('ŞİMDİKİ')).toBeTruthy();
-    expect(screen.getByLabelText('Şimdiki kapak')).toBeTruthy();
+    // Görünen "ŞİMDİKİ" ekran okuyucudan gizli (görselin etiketiyle çift okunmasın); görselin etiketi erişilebilir.
+    expect(screen.getByText('ŞİMDİKİ', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('ŞİMDİKİ', { includeHiddenElements: false })).toBeNull();
+    expect(screen.getByLabelText('Şimdiki kapak', { includeHiddenElements: false })).toBeTruthy();
+    expect(screen.queryByText('Önizleme yüklenemedi')).toBeNull();
+    // Şimdiki kapak yüklenemezse öneri tarafındaki karşılık.
+    fireEvent(screen.getByLabelText('Şimdiki kapak'), 'error', { nativeEvent: { error: 'x' } });
+    expect(screen.getByText('Önizleme yüklenemedi')).toBeTruthy();
     rerender(<OnerilenKapak oneriler={liste} adresler={adresler} onOnayla={async () => {}} ikincil={hicbiri} simdikiKapak={null} />);
-    expect(screen.queryByText('ŞİMDİKİ')).toBeNull();
+    expect(screen.queryByText('ŞİMDİKİ', { includeHiddenElements: true })).toBeNull();
   });
 
   it('KK2: Hiçbiri ve Geç yan yana; KK4: "1 / 3" sayacının ekran okuyucu etiketi', async () => {
     const red = jest.fn(async () => {});
     const gec = jest.fn();
     render(<OnerilenKapak oneriler={liste} adresler={adresler} onOnayla={async () => {}} ikincil={{ baslik: 'Hiçbiri', onPress: red }} gec={{ baslik: 'Geç', onPress: gec }} />);
-    expect(screen.getByLabelText('Öneri 1, toplam 3')).toBeTruthy();
-    expect(screen.getByText('1 / 3')).toBeTruthy();
+    // Ekran okuyucu "Öneri 1, toplam 3" okur (görünmez metin, erişilebilir); görünen "1 / 3" okuyucudan gizli.
+    expect(screen.getByText('Öneri 1, toplam 3', { includeHiddenElements: false })).toBeTruthy();
+    expect(screen.getByText('1 / 3', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('1 / 3', { includeHiddenElements: false })).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByText('Hiçbiri'));
     });

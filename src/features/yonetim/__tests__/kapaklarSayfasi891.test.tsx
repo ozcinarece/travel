@@ -67,7 +67,7 @@ describe('#891 Kapak bekleyenler', () => {
     try {
       ciz();
       expect(screen.getByText("2 kapak bekliyor · 1'inin önerisi var")).toBeTruthy();
-      expect(screen.getByText('ŞİMDİKİ')).toBeTruthy();
+      expect(screen.getByLabelText('Şimdiki kapak')).toBeTruthy();
       await act(async () => {
         fireEvent.press(screen.getByText('Hiçbiri'));
       });

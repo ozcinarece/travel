@@ -87,9 +87,10 @@ jobs:
           for i in 1 2 3 4 5; do
             sudo pkill -9 -u nobody || true
             sleep 0.2
-            pgrep -u nobody > /dev/null || break
+            pgrep -u nobody -r R,S,D,T,t > /dev/null || break
           done
-          if pgrep -u nobody > /dev/null; then echo "::error::nobody kullanıcısının süreçleri durdurulamadı"; exit 1; fi
+          # Yalnız canlı süreçler (R/S/D, durdurulmuş T/t dahil): öldürülmüş ama henüz toplanmamış zombi (Z) bir şey çalıştıramaz.
+          if pgrep -u nobody -r R,S,D,T,t > /dev/null; then echo "::error::nobody kullanıcısının süreçleri durdurulamadı"; exit 1; fi
           # #891 KK5: yalnız düz dosyalar kopyalanır (nobody'nin bıraktığı sembolik bağ ya da dizin hat dizinine girmez).
           mkdir -p "$KAPAK_DIZIN/webp"
           find "$ISLE/webp" -maxdepth 1 -type f -name '*.webp' -exec cp -- {} "$KAPAK_DIZIN/webp/" \;

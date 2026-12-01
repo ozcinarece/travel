@@ -42,6 +42,8 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, gec, simd
   // Önizlemenin yüklenme durumu adrese bağlı: adres değişince (başka öneri, toplu sayfada sıradaki hedef, yenilenen imza)
   // durum kendiliğinden "yükleniyor"a döner. Onayla yalnız görülen fotoğrafta açık.
   const [yukleme, setYukleme] = useState<{ uri: string; durum: 'tamam' | 'hata' } | null>(null);
+  // #891: şimdiki kapak yüklenemezse öneri tarafındaki gibi "Önizleme yüklenemedi" (adrese bağlı).
+  const [simdikiHata, setSimdikiHata] = useState<string | null>(null);
   if (!oneriler.length) return null;
   const o = oneriler[Math.min(indeks, oneriler.length - 1)];
   const uri = adresler[o.yol];
@@ -64,9 +66,13 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, gec, simd
       <View style={s.ust}>
         <Text style={s.etiket}>{ty('kapakOneri.baslik').toLocaleUpperCase('tr-TR')}</Text>
         {oneriler.length > 1 ? (
-          <Text style={s.etiket} accessibilityLabel={ty('kapakOneri.sayacEtiket', { n: indeks + 1, toplam: oneriler.length })}>
-            {ty('kapakOneri.sayac', { n: indeks + 1, toplam: oneriler.length })}
-          </Text>
+          <View>
+            {/* #891 KK4: "1 / 3" görünür ama ekran okuyucudan gizli; okuyucu görünmez metni okur (web'de rolsüz Text'in aria-label'ı okunmaz). */}
+            <Text style={s.etiket} {...GIZLI}>
+              {ty('kapakOneri.sayac', { n: indeks + 1, toplam: oneriler.length })}
+            </Text>
+            <Text style={s.gorunmez}>{ty('kapakOneri.sayacEtiket', { n: indeks + 1, toplam: oneriler.length })}</Text>
+          </View>
         ) : null}
       </View>
       <View style={s.gorseller}>
@@ -90,9 +96,25 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, gec, simd
         </View>
         {simdikiKapak ? (
           <View style={s.simdiki}>
-            <Text style={s.etiket}>{ty('kapakOneri.toplu.simdiki').toLocaleUpperCase('tr-TR')}</Text>
+            {/* Görselin etiketi ("Şimdiki kapak") okunur; görünen üst etiket ikinci kez okunmasın. */}
+            <Text style={s.etiket} {...GIZLI}>
+              {ty('kapakOneri.toplu.simdiki').toLocaleUpperCase('tr-TR')}
+            </Text>
             <View style={s.simdikiGorsel}>
-              <Foto source={{ uri: simdikiKapak }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={ty('kapakOneri.toplu.simdikiEtiket')} />
+              <Foto
+                key={simdikiKapak}
+                source={{ uri: simdikiKapak }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                accessibilityLabel={ty('kapakOneri.toplu.simdikiEtiket')}
+                onLoad={() => setSimdikiHata(null)}
+                onError={() => setSimdikiHata(simdikiKapak)}
+              />
+              {simdikiHata === simdikiKapak ? (
+                <View style={s.onizlemeHata}>
+                  <Text style={s.hata}>{ty('kapakOneri.onizlemeYuklenemedi')}</Text>
+                </View>
+              ) : null}
             </View>
           </View>
         ) : null}
@@ -156,6 +178,9 @@ export function HedefinOnerilenKapagi({
   );
 }
 
+/** Görünür ama ekran okuyucudan gizli (web: aria-hidden; iOS / Android karşılıkları). */
+const GIZLI = { 'aria-hidden': true, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
+
 const s = StyleSheet.create({
   kap: { gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: yRenk.ayrac },
   ust: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -169,4 +194,6 @@ const s = StyleSheet.create({
   not: { fontFamily: yazi.normal, fontSize: 11.5, lineHeight: 16.7, color: yRenk.ikincil },
   hata: { fontFamily: yazi.yari, fontSize: 11.5, color: yRenk.hata },
   dugmeler: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Yalnız ekran okuyucu için: 1 px, taşan kısım kırpılır, saydam.
+  gorunmez: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', color: 'transparent' },
 });
