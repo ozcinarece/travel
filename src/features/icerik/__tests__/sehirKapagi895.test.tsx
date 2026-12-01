@@ -6,7 +6,7 @@ import { RafV9 } from '@/components/anasayfa/RafV9';
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { seyahatKapagi } from '@/features/anasayfa/v9';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
-import { hazirGeziKapagi, kapakSec, type SehirKapagi } from '@/features/icerik/sehirKapaklari';
+import { hazirGeziKapagi, kapakSec, planHazirKapagi, type SehirKapagi } from '@/features/icerik/sehirKapaklari';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
@@ -55,5 +55,15 @@ describe('#895 KK2 · KK5 kartlar', () => {
     const kart2 = ekran.getByTestId('raf-kart-g2');
     expect(kart1.findAllByProps({ testID: 'seyahat-kapagi-foto' }).length).toBeGreaterThan(0);
     expect(kart2.findAllByProps({ testID: 'seyahat-kapagi' }).length).toBeGreaterThan(0);
+  });
+});
+
+describe('#895 KK2 Plan hazır kapağı', () => {
+  it('Bolu gezisi: Plan hazır da kart gibi taslak şehrin kapağını alır; kapaksız şehirde yer tutucu', () => {
+    const sy = { city_label: 'Bolu', lat: 40.73, lng: 31.61 };
+    expect(planHazirKapagi(sy, KAPAKLAR)).toEqual({ uri: BOLU.kapak_url, atif: { yazar: 'Tripmate', lisans: null, kaynak_url: null } });
+    expect(planHazirKapagi(sy, KAPAKLAR).uri).toBe(seyahatKapagi(sy, KAPAKLAR)?.url);
+    expect(planHazirKapagi({ city_label: 'Van', lat: 38.5, lng: 43.4 }, KAPAKLAR)).toEqual({ uri: null, atif: null });
+    expect(planHazirKapagi(sy, undefined)).toEqual({ uri: null, atif: null });
   });
 });

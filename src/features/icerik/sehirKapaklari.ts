@@ -87,3 +87,15 @@ export function hazirGeziKapagi(
 ): Kapak | null {
   return kapakSec(g, { sehirId: g.sehir_id, ad: g.sehirler?.ad }, sehirler) ?? kapakSec(g.sehirler, {}, undefined);
 }
+
+/**
+ * #895 KK2 (Ürün incelemesi): Plan hazır ekranının (`PlanHazirV13`) kapağı da tek kuraldan — seyahatin kapağı, yoksa şehrin
+ * BO kapağı (taslak şehir dahil), yoksa ton yer tutucu (`uri: null`). Gezilerim kartıyla aynı sonuç.
+ */
+export function planHazirKapagi(
+  sy: { city_label: string; lat?: number | null; lng?: number | null; kapak_url?: string | null; kapak_atif?: unknown },
+  sehirler: readonly SehirKapagi[] | undefined,
+): { uri: string | null; atif: KapakAtfi | null } {
+  const k = kapakSec(sy, { ad: sy.city_label, lat: sy.lat ?? null, lng: sy.lng ?? null }, sehirler);
+  return k ? { uri: k.url, atif: k.atif } : { uri: null, atif: null };
+}
