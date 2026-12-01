@@ -7892,4 +7892,98 @@ end $$;
 delete from public.trips where id = :'v_trip';
 delete from auth.users where id in (:V1, :V2, :V3);
 
+-- ---------------------------------------------------------------- #869 KK7: profil Geziler zaman çizelgesi
+-- `profil_ozeti` gezide ilk 3 durağın kimliği (`duraklar`), sohbet fotoğraflarının yolu (`fotolar`, en yeni 3) ve hazır gezi
+-- kapağı (`kapak`). Durak ve fotoğraf yalnız izleyenin üyesi olduğu gezide; kapak yayınlı hazır gezinin (herkese açık içerik).
+-- G1 (Ece) G1 gezisini kurdu, G2 (Deniz) katıldı; G2 gezisi Ece'nin tek başına, hazır geziden.
+\set G1 '''86970000-0000-4000-8000-0000000000a1'''
+\set G2 '''86970000-0000-4000-8000-0000000000b2'''
+reset role;
+insert into auth.users (id, is_anonymous) values (:G1, false), (:G2, false);
+insert into public.profiles (id, name, username) values (:G1, 'Ece', 'ece869'), (:G2, 'Deniz', 'deniz869');
+insert into public.trips (id, owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date) values
+  ('86970000-0000-4000-8000-000000000001', :G1, 'ChIJ-bolu-869', 'Bolu', 'TR', 40.735, 31.608, 'Europe/Istanbul', current_date - 40, current_date - 39),
+  ('86970000-0000-4000-8000-000000000002', :G1, 'ChIJ-mardin-869', 'Mardin', 'TR', 37.31, 40.74, 'Europe/Istanbul', current_date - 90, current_date - 89);
+insert into public.members (trip_id, user_id, display_name) values ('86970000-0000-4000-8000-000000000001', :G2, 'Deniz');
+-- G1 durakları: 1. gün b, a (sıra anahtarıyla a önce), atlanan c; 2. gün d; 2. gün e (4. durak, dönmez).
+insert into public.places (id, trip_id, place_id, lat, lng) values
+  ('86970000-0000-4000-8000-0000000000f1', '86970000-0000-4000-8000-000000000001', 'ChIJ-869-golcuk', 40.70, 31.60),
+  ('86970000-0000-4000-8000-0000000000f2', '86970000-0000-4000-8000-000000000001', 'ChIJ-869-abant', 40.60, 31.28),
+  ('86970000-0000-4000-8000-0000000000f3', '86970000-0000-4000-8000-000000000001', 'ChIJ-869-atlanan', 40.61, 31.29),
+  ('86970000-0000-4000-8000-0000000000f4', '86970000-0000-4000-8000-000000000001', 'ChIJ-869-kokez', 40.80, 31.70),
+  ('86970000-0000-4000-8000-0000000000f5', '86970000-0000-4000-8000-000000000001', 'ChIJ-869-dorduncu', 40.81, 31.71),
+  ('86970000-0000-4000-8000-0000000000f6', '86970000-0000-4000-8000-000000000002', 'ChIJ-869-mardin-yer', 37.31, 40.74);
+insert into public.stops (trip_id, day_id, place_ref, order_key, minutes, skipped)
+select p.trip_id, (select d.id from public.days d where d.trip_id = p.trip_id and d.index = v.gun), p.id, v.sira, 60, v.atla
+from public.places p
+join (values ('f1', 1, 'b', false), ('f2', 1, 'a', false), ('f3', 1, 'aa', true), ('f4', 2, 'a', false), ('f5', 2, 'b', false), ('f6', 1, 'a', false))
+  v (son, gun, sira, atla) on p.id = ('86970000-0000-4000-8000-0000000000' || v.son)::uuid;
+-- G1 sohbeti: 4 fotoğraf (en yeni 3 döner), silinmiş fotoğraf ve metin mesajı dönmez. G2'de 1 fotoğraf.
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000001', :G1, 'foto', '86970000-0000-4000-8000-000000000001/1.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000001', :G2, 'foto', '86970000-0000-4000-8000-000000000001/2.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000001', :G1, 'foto', '86970000-0000-4000-8000-000000000001/3.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000001', :G1, 'foto', '86970000-0000-4000-8000-000000000001/silinen.jpg');
+update public.mesajlar set silindi_at = now() where foto_yolu like '%/silinen.jpg';
+insert into public.mesajlar (trip_id, user_id, tur, metin) values ('86970000-0000-4000-8000-000000000001', :G2, 'metin', 'Gölcük çok güzeldi');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000001', :G2, 'foto', '86970000-0000-4000-8000-000000000001/4.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000002', :G1, 'foto', '86970000-0000-4000-8000-000000000002/m.jpg');
+-- G2 hazır geziden: önce taslak (yayınsız) bir gezinin olayı, sonra yayınlı ve kapaklı gezinin; başkasının olayı sayılmaz.
+insert into public.sehirler (id, ad, slug, lat, lng, yayin) values ('86970000-0000-4000-8000-0000000000c1', 'Mardin 869', 'mardin-869', 37.31, 40.74, true);
+insert into public.geziler (id, sehir_id, baslik, slug, kapak_url, yayin) values
+  ('86970000-0000-4000-8000-0000000000d1', '86970000-0000-4000-8000-0000000000c1', 'Taslak', 'taslak-869', 'https://ornek.test/taslak.jpg', false),
+  ('86970000-0000-4000-8000-0000000000d2', '86970000-0000-4000-8000-0000000000c1', 'Mardin''de iki gün', 'mardin-869-gezi', 'https://ornek.test/mardin.jpg', true),
+  ('86970000-0000-4000-8000-0000000000d3', '86970000-0000-4000-8000-0000000000c1', 'Başka', 'baska-869', 'https://ornek.test/baska.jpg', true);
+insert into public.olaylar (user_id, tur, hedef_id, meta, created_at) values
+  (:G1, 'gezi_alindi', '86970000-0000-4000-8000-0000000000d1', '{"seyahat": "86970000-0000-4000-8000-000000000002"}', now() - interval '3 minutes'),
+  (:G2, 'gezi_alindi', '86970000-0000-4000-8000-0000000000d3', '{"seyahat": "86970000-0000-4000-8000-000000000002"}', now() - interval '2 minutes'),
+  (:G1, 'gezi_alindi', '86970000-0000-4000-8000-0000000000d2', '{"seyahat": "86970000-0000-4000-8000-000000000002", "yeni_seyahat": true}', now() - interval '1 minute');
+set role authenticated;
+-- Kendi profilinde: iki gezide de durak ve fotoğraf; kapak yalnız hazır geziden kurulanda.
+select pg_temp.as_user(:G1);
+do $$
+declare
+  o jsonb := public.profil_ozeti('86970000-0000-4000-8000-0000000000a1');
+  bolu jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Bolu');
+  mardin jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Mardin');
+begin
+  assert bolu -> 'duraklar' = '["ChIJ-869-abant", "ChIJ-869-golcuk", "ChIJ-869-kokez"]'::jsonb, '#869 KK7: ilk 3 durak, gün ve sıraya göre, atlanan yok: ' || (bolu -> 'duraklar')::text;
+  assert bolu -> 'fotolar' = '["86970000-0000-4000-8000-000000000001/4.jpg", "86970000-0000-4000-8000-000000000001/3.jpg", "86970000-0000-4000-8000-000000000001/2.jpg"]'::jsonb,
+    '#869 KK7: en yeni 3 sohbet fotoğrafı, silinen yok: ' || (bolu -> 'fotolar')::text;
+  assert bolu -> 'kapak' = 'null'::jsonb, '#869 KK7: hazır geziden olmayan gezide kapak yok';
+  assert mardin -> 'kapak' = '"https://ornek.test/mardin.jpg"'::jsonb, '#869 KK7: yayınlı hazır gezinin kapağı (taslak ve başkasının olayı değil): ' || (mardin -> 'kapak')::text;
+  assert mardin -> 'duraklar' = '["ChIJ-869-mardin-yer"]'::jsonb and jsonb_array_length(mardin -> 'fotolar') = 1, '#869 KK7: kendi tek başına gezisi';
+end $$;
+-- Arkadaşın profilinde: birlikte gidilen gezide durak ve fotoğraf; katılmadığı gezide yok (kapak herkese açık içerik).
+select pg_temp.as_user(:G2);
+do $$
+declare
+  o jsonb := public.profil_ozeti('86970000-0000-4000-8000-0000000000a1');
+  bolu jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Bolu');
+  mardin jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Mardin');
+begin
+  assert (bolu ->> 'uyesiyim')::boolean and jsonb_array_length(bolu -> 'duraklar') = 3 and jsonb_array_length(bolu -> 'fotolar') = 3, '#869 KK7: birlikte gidilen gezi: ' || bolu::text;
+  assert not (mardin ->> 'uyesiyim')::boolean and mardin -> 'duraklar' = '[]'::jsonb and mardin -> 'fotolar' = '[]'::jsonb,
+    '#869 KK7: katılmadığı gezinin durağı ve fotoğrafı dönmez: ' || mardin::text;
+  assert mardin -> 'kapak' = '"https://ornek.test/mardin.jpg"'::jsonb, '#869 KK7: hazır gezi kapağı arkadaşta da';
+  -- Sohbet kovası yalnız üyeye açık: katılmadığı gezinin fotoğraf yolu zaten dönmüyor.
+  assert not public.fis_seyahat_uyesi('86970000-0000-4000-8000-000000000002/m.jpg'), '#869 KK7: katılmadığı gezinin kovası kapalı';
+end $$;
+-- Harita "yalnız ben" → arkadaş gezileri hiç görmez (#600 ile aynı).
+select pg_temp.as_user(:G1);
+update public.profiles set map_visibility = 'me' where id = auth.uid();
+select pg_temp.as_user(:G2);
+do $$ begin
+  assert public.profil_ozeti('86970000-0000-4000-8000-0000000000a1') -> 'geziler' = '[]'::jsonb, '#869 KK7: gizli haritada gezi yok';
+end $$;
+reset role;
+do $$ begin
+  assert not has_function_privilege('anon', 'public.profil_ozeti(uuid)', 'execute'), '#869 KK7: anon çağıramaz';
+  assert has_function_privilege('authenticated', 'public.profil_ozeti(uuid)', 'execute'), '#869 KK7: hesaplı çağırır';
+end $$;
+delete from public.trips where id::text like '86970000-0000-4000-8000-00000000000%';
+delete from public.geziler where sehir_id = '86970000-0000-4000-8000-0000000000c1';
+delete from public.sehirler where id = '86970000-0000-4000-8000-0000000000c1';
+delete from public.olaylar where user_id in (:G1, :G2);
+delete from auth.users where id in (:G1, :G2);
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

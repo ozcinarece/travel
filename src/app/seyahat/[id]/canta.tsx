@@ -60,6 +60,7 @@ import {
 } from '@/features/canta/sorgular';
 import { useGeriAlinabilirIslem } from '@/features/mekanlar/geriAlinabilirSil';
 import { useUyeler } from '@/features/mekanlar/sorgular';
+import { cantamaGit } from '@/features/profil/cantamaGit';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
@@ -419,7 +420,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
           bant={bant}
           onGeri={() => (ilkKip === 'doldur' ? geri() : setKip(sekme))}
           onTurDegistir={turuYaz}
-          onListemeGit={() => router.push('/esya-listem')}
+          onListemeGit={() => cantamaGit(benId)}
           onEkle={doldur}
           onBosBasla={bosBasla}
         />

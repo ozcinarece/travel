@@ -81,6 +81,7 @@ const ACIK_DEGERLER: Record<string, Record<string, readonly string[]>> = {
   'features/canta/canta.ts': {
     '`canta.baslangic.${e.ad}`': BASLANGIC.map((e) => `canta.baslangic.${e.ad}`),
     '`canta.etiketler.${e}`': ETIKETLER.map((e) => `canta.etiketler.${e}`),
+    '`canta.etiketKisa.${e}`': ETIKETLER.map((e) => `canta.etiketKisa.${e}`),
     '`canta.kategoriler.${k.kategori}`': SECICI_KATEGORILERI.map((k) => `canta.kategoriler.${k}`),
   },
 };

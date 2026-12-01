@@ -88,4 +88,10 @@ describe('Profil (#405 KK2)', () => {
     expect(ekran.queryByRole('button', { name: 'Keşfet' })).toBeNull();
     expect(ekran.getByText('Çıkış yap')).toBeTruthy();
   });
+
+  it('#869 KK6: "Eşya listem" satırı yok (eşya listesi Profil › Çantam sekmesinde)', async () => {
+    const ekran = ciz();
+    await waitFor(() => expect(ekran.getByText('Çıkış yap')).toBeTruthy());
+    expect(ekran.queryByText('Eşya listem')).toBeNull();
+  });
 });

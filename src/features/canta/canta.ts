@@ -91,6 +91,11 @@ export function etiketAdi(e: string): string {
   return t(`canta.etiketler.${e}`);
 }
 
+/** #893: Çantam tablosu ve hapları kısa adı kullanır ("Deniz", "Araba"; kanvas `Profil_v28_Cantam`). Seçici ve düzenleme uzun adla. */
+export function etiketKisaAdi(e: string): string {
+  return t(`canta.etiketKisa.${e}`);
+}
+
 /** Etiketleri sabit sırada, adlarıyla "Kamp, Araba yolculuğu". */
 export function etiketMetni(etiketler: readonly string[]): string {
   return ETIKETLER.filter((e) => etiketler.includes(e)).map(etiketAdi).join(', ');
@@ -158,8 +163,9 @@ export function suz(esyalar: readonly Esya[], suzgec: Suzgec): Esya[] {
   return esyalar.filter((e) => e.etiketler.includes(suzgec));
 }
 
+/** Hap adı: etiketlerde kısa ad (#893). */
 export function suzgecAdi(s: Suzgec): string {
-  return s === 'tumu' ? t('canta.listem.tumu') : s === 'herGezi' ? t('canta.herGezi') : etiketAdi(s);
+  return s === 'tumu' ? t('canta.listem.tumu') : s === 'herGezi' ? t('canta.herGezi') : etiketKisaAdi(s);
 }
 
 /** Eşya zaten çantada mı: aynı kaynaktan ya da aynı adla eklenmiş bir madde varsa. */
