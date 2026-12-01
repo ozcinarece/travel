@@ -10,8 +10,12 @@ import { t } from '@/i18n';
 import GeziEkrani from '../../../app/gezi/[slug]';
 import YerlerEkrani from '../../../app/yerler';
 
+const mockGezinme = { getState: jest.fn((): unknown => undefined), dispatch: jest.fn() };
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({
+  // #809 KK+2: hazır gezi ekranı yığını okur ("Hazır gezilere bak").
+  useNavigation: () => mockGezinme,
+  useRoute: () => ({ key: 'gezi', name: 'gezi/[slug]' }),
   router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
   useLocalSearchParams: () => ({ slug: 'eskisehirde-bir-gun' }),
 }));

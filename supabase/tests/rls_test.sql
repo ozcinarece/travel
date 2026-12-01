@@ -6926,8 +6926,28 @@ do $$
 begin
   assert public.hazir_harita_izni('hazir-gezi-803'), '#803: 200. harita yüklemesi izinli';
   assert not public.hazir_harita_izni('hazir-gezi-803'), '#803: 201. harita yüklemesi izinsiz';
+  assert not public.hazir_harita_izni('hazir-gezi-803'), '#803: 202. harita yüklemesi de izinsiz';
 end $$;
 reset role;
+-- #809 KK5: sınır dolunca reddedilen istekler sayacı artırmaz (200'de kalır).
+do $$ begin
+  assert (select sayi from public.hazir_harita_sayaci where gezi_id = '80300000-0000-4000-8000-000000000b01') = 200, '#809 KK5: sınırda sayaç 200''de kalır';
+end $$;
+-- #809 KK5: yayın anı gelmemiş gezide ve şehri yayında olmayan gezide harita izni yok; sayaç satırı da açılmaz.
+insert into public.sehirler (id, ad, slug, lat, lng, yayin) values ('80300000-0000-4000-8000-000000000a02', 'Kapalı şehir', 'kapali-sehir-809', 39.0, 30.0, false);
+insert into public.geziler (id, sehir_id, baslik, slug, yayin, yayin_at) values
+  ('80300000-0000-4000-8000-000000000b03', '80300000-0000-4000-8000-000000000a01', 'İleri tarihli 809', 'ileri-tarihli-809', true, now() + interval '1 day'),
+  ('80300000-0000-4000-8000-000000000b04', '80300000-0000-4000-8000-000000000a02', 'Kapalı şehirde 809', 'kapali-sehirde-809', true, null);
+set role anon;
+do $$
+begin
+  assert not public.hazir_harita_izni('ileri-tarihli-809'), '#809 KK5: yayın anı gelmemiş gezide harita yok';
+  assert not public.hazir_harita_izni('kapali-sehirde-809'), '#809 KK5: şehri yayında olmayan gezide harita yok';
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.hazir_harita_sayaci where gezi_id in ('80300000-0000-4000-8000-000000000b03', '80300000-0000-4000-8000-000000000b04')) = 0, '#809 KK5: izinsiz gezide sayaç yok';
+end $$;
 update public.hazir_harita_sayaci set gun = current_date - 1 where gezi_id = '80300000-0000-4000-8000-000000000b01';
 set role anon;
 do $$ begin assert public.hazir_harita_izni('hazir-gezi-803'), '#803: ertesi gün sayaç sıfırlanır'; end $$;
@@ -7025,8 +7045,8 @@ do $$ begin
   assert (select proconfig from pg_proc where oid = 'public.hazir_onizleme(text)'::regprocedure) = array['search_path=""'], '#808 KK4: search_path boş';
 end $$;
 delete from public.olaylar where user_id in (:S803, :D803);
-delete from public.geziler where id in ('80300000-0000-4000-8000-000000000b01', '80300000-0000-4000-8000-000000000b02');
-delete from public.sehirler where id = '80300000-0000-4000-8000-000000000a01';
+delete from public.geziler where id in ('80300000-0000-4000-8000-000000000b01', '80300000-0000-4000-8000-000000000b02', '80300000-0000-4000-8000-000000000b03', '80300000-0000-4000-8000-000000000b04');
+delete from public.sehirler where id in ('80300000-0000-4000-8000-000000000a01', '80300000-0000-4000-8000-000000000a02');
 delete from auth.users where id in (:S803, :D803);
 
 -- ── #800 Çanta v20 Parça 1: eşya listesi, kategoriler, gezinin türü, çanta maddeleri (KK1, KK2)

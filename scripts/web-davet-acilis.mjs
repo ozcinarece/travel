@@ -1,6 +1,6 @@
 // #549: web davet sayfası (/r/{token}, /r/g/{token}) JS gelmeden de bir şey gösterir (kanvas 3e A–B).
 // `expo export -p web` çıktısındaki davet HTML'lerine, #root'un dışına, sabit bir açılış katmanı yazar. Metinler
-// src/i18n/tr.json `davet.webAcilis.*` (hazır gezi sayfasında başlık ve alt satır `davet.webAcilisHazir`, #809) ve `marka.ad`'dan gelir. Katman yalnız CSS: üç nokta sırayla yanar, 8 sn
+// src/i18n/tr.json `davet.webAcilis.*` (hazır gezi sayfasında başlık ve alt satır `hazirGezi.webAcilis`, #809) ve `marka.ad`'dan gelir. Katman yalnız CSS: üç nokta sırayla yanar, 8 sn
 // sonra "Biraz uzun sürüyor" notu açılır (`animation-delay`), 30 sn'de "sayfayı yenile"ye döner (#557),
 // `prefers-reduced-motion`'da noktalar durur.
 // Uygulama açılış kararını verince (`src/lib/webAcilis.ts`, kök `_layout`) katman kaldırılır.
@@ -17,7 +17,7 @@ export const BELIRME_MS = 600;
 export const YENILE_SN = 30;
 /** #803: hazır gezi paylaş linki (`/r/h/{slug}`) de davet girişiyle açılır. */
 export const DAVET_SAYFALARI = ['r/[token].html', 'r/g/[token].html', 'r/h/[slug].html'];
-/** #809 KK1: hazır gezi sayfası davet metni yerine kendi başlık ve alt satırını gösterir (`davet.webAcilisHazir`). */
+/** #809 KK1: hazır gezi sayfası davet metni yerine kendi başlık ve alt satırını gösterir (`hazirGezi.webAcilis`). */
 export const HAZIR_SAYFALARI = ['r/h/[slug].html'];
 /** #550: davet ekranlarının tam yeniden yüklemeyle geçtiği tam uygulama sayfaları (Google dönüşü, katılım → seyahat, ana sayfa). */
 export const GECIS_SAYFALARI = ['giris.html', 'index.html', 'seyahat/[id]/gezi.html', 'seyahat/[id]/(sekmeler)/gezi.html'];
@@ -56,10 +56,10 @@ const STIL = `
   .trim()
   .replace(/\n/g, '');
 
-/** Sayfanın açılış metinleri: hazır gezi sayfasında başlık ve alt satır `davet.webAcilisHazir`'dan, notlar ortak. */
+/** Sayfanın açılış metinleri: hazır gezi sayfasında başlık ve alt satır `hazirGezi.webAcilis`'dan, notlar ortak. */
 export function acilisMetni(metin, sayfa) {
   const ortak = metin.davet.webAcilis;
-  return HAZIR_SAYFALARI.includes(sayfa) ? { ...ortak, ...metin.davet.webAcilisHazir } : ortak;
+  return HAZIR_SAYFALARI.includes(sayfa) ? { ...ortak, ...metin.hazirGezi.webAcilis } : ortak;
 }
 
 export function katmanHtml(metin, sayfa) {

@@ -339,10 +339,6 @@
       "uzun": "Biraz uzun sürüyor. Sayfayı kapatma, plan açılınca burada görünecek.",
       "yenile": "Açılmadıysa sayfayı yenile."
     },
-    "webAcilisHazir": {
-      "baslik": "Gezi açılıyor",
-      "metin": "Gün gün plan birazdan burada."
-    },
     "linkKopyalandi": "Link kopyalandı",
     "katildin": {
       "rozet": "Katıldın ✓",
@@ -1883,6 +1879,12 @@
     }
   },
   "hazirGezi": {
+    "webAcilis": {
+      "baslik": "Gezi açılıyor",
+      "metin": "Gün gün plan birazdan burada."
+    },
+    "kapaliMetin": "Gezi yayından kaldırılmış ya da link hatalı olabilir.",
+    "kapaliUygulamaBaslik": "Bu gezi açılmıyor",
     "og": {
       "baslik": "Tripmate'te hazır gezi",
       "aciklama": "Gün gün plan, haritada duraklar. Arkadaşlarınla birlikte gez."

@@ -11,9 +11,13 @@ import GeziEkrani from '../../../app/gezi/[slug]';
 
 const mockParam: Record<string, string> = { slug: 'eskisehirde-bir-gun' };
 const mockRouter = { geriVar: false, back: jest.fn(), replace: jest.fn() };
+const mockGezinme = { getState: jest.fn((): unknown => undefined), dispatch: jest.fn() };
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { extra: { appDomain: 'tripmate.app' } } } }));
 jest.mock('expo-router', () => ({
+  // #809 KK+2: hazır gezi ekranı yığını okur ("Hazır gezilere bak").
+  useNavigation: () => mockGezinme,
+  useRoute: () => ({ key: 'gezi', name: 'gezi/[slug]' }),
   router: {
     navigate: jest.fn(),
     push: jest.fn(),

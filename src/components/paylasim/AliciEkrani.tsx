@@ -185,12 +185,16 @@ export function AliciGovdesi({ kapakKimligi, o, canliAd, haritaIzni, onAl, alMes
   );
 }
 
-/** `Sos_v6_Kapali`: kapalı ya da bilinmeyen link; "Hazır gezilere bak" girişliyi hazır gezilere, girişsizi girişe götürür. */
-export function KapaliEkran({ baslik, metin }: { baslik: string; metin: string }) {
+/**
+ * `Sos_v6_Kapali`: kapalı ya da bilinmeyen link; "Hazır gezilere bak" girişliyi hazır gezilere, girişsizi girişe götürür.
+ * `onDugme` verilirse düğme onu çağırır (#809 KK+2: uygulama içinden açılan hazır gezi yığındaki listeye döner).
+ */
+export function KapaliEkran({ baslik, metin, onDugme }: { baslik: string; metin: string; onDugme?: () => void }) {
   const { hesapli } = useOturum();
   const git = () => {
     acilisKarariniKapat();
-    router.replace(hesapli ? '/geziler' : '/giris');
+    if (onDugme) onDugme();
+    else router.replace(hesapli ? '/geziler' : '/giris');
   };
   return <BilgiEkrani ikon="kirikBag" baslik={baslik} metin={metin} dugme={t('paylasim.hazirGeziler')} onDugme={git} />;
 }
