@@ -21,7 +21,7 @@ export type PaylasimDuragi = {
   lat: number | null;
   lng: number | null;
   /** #519 KK1: yalnız girişli çağrıda ve yalnız adı bizim içeriğimizde olmayan durakta döner. */
-  place_id?: string;
+  place_id?: string | null;
 };
 export type PaylasimGunu = { gun: number; duraklar: PaylasimDuragi[] };
 export type AcikPaylasimOzeti = {
@@ -51,16 +51,18 @@ export const kimlikMi = (anahtar: string) => KIMLIK_BICIMI.test(anahtar);
 export function usePaylasimOzeti(token: string | undefined, hesapli: boolean, oturumHazir = true) {
   return useQuery({
     queryKey: ['paylasim_ozeti', token, hesapli],
-    // Kimlikli linkte oturum yüklenene kadar beklenir (yoksa "açılmıyor" bir an görünür).
-    enabled: oturumHazir || !token || !kimlikMi(token),
+    // Oturum yüklenene kadar beklenir. Kimlikli linkte yoksa "açılmıyor" bir an görünür; #734 KK3: token linkinde de
+    // `hesapli` oturum gelince değişip anahtarı değiştirirdi, özet ikinci kez gider ve açılış iki kez sayılırdı.
+    enabled: oturumHazir,
     // Biçimi bozuk token sunucuya gitmez; doğrudan "Bu link açılmıyor". Kimlikli link (`/r/g/{uuid}`) yalnız akıştan, girişli
     // kişiye açılır; oturumsuz ya da misafirken sunucuya gitmez (#533 incelemesi 9).
     queryFn: async (): Promise<PaylasimOzeti> => {
       if (!token || (!TOKEN_BICIMI.test(token) && !kimlikMi(token))) return null;
       if (kimlikMi(token) && !hesapli) return null;
       // #643 KK1 (web): HTML'deki betiğin başlattığı istek varsa onun sonucu; ikinci istek (ikinci açılış sayımı) yok.
-      // #519: sonuç oturuma bağlı (girişliye adsız durakların `place_id`'si döner); erken istek başka yetkiyle atıldıysa
-      // kullanılmaz. Kimlikli link erken başlatılmaz.
+      // #519: sonuç oturuma bağlı (girişliye adsız durakların `place_id`'si döner). #734 KK3: erken istek başka yetkiyle
+      // atıldıysa da sonucu kullanılır; o istek açılışı zaten saydı, ikinci istek ikinci kez sayardı. Bu seyrek durumda
+      // girişliye `place_id` gelmeyebilir; satırlar "Durak N · tür" kalır (KK1). Kimlikli link erken başlatılmaz.
       if (!kimlikMi(token)) {
         const erken = await erkenOzetiAl('paylasim_ozeti', { p_token: token }, async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
         if (erken) return (erken.data as PaylasimOzeti) ?? null;
@@ -120,8 +122,13 @@ export function durakSatiri(d: PaylasimDuragi, sira: number, canliAd?: string | 
 /** #519 KK2: alıcı açılışında en çok bir places-light isteği; o istek en çok 25 kimlik taşır. */
 export const AD_SINIRI = 25;
 
-/** Gezide adı bizim içeriğimizde olmayan durak var mı (girişsizde "Giriş yapınca durakların adlarını görür, bu geziye dönersin"). */
-export const adsizDurakVar = (o: AcikPaylasimOzeti) => o.gunler.some((g) => g.duraklar.some((d) => !d.ad));
+/**
+ * Gezide girişle adı çözülebilecek adsız durak var mı (girişsizde "Giriş yapınca durakların adlarını görür, bu geziye
+ * dönersin"). #734 KK1: girişsiz özet `place_id` taşımaz (alan yok); her durağın yeri `place_id`'li (`places.place_id not
+ * null`), yani adsız durak çözülebilir sayılır. `place_id`'si açıkça boş gelen durak çözülemez; yalnız onlar varsa `girisNot`.
+ */
+export const adsizDurakVar = (o: AcikPaylasimOzeti) =>
+  o.gunler.some((g) => g.duraklar.some((d) => !d.ad && d.place_id !== null && d.place_id !== ''));
 
 /** Adı ekranda çözülecek kimlikler: adsız duraklarınki, gün ve durak sırasıyla, tekil, en çok `AD_SINIRI`. */
 export function adiCozulecekler(o: AcikPaylasimOzeti): string[] {

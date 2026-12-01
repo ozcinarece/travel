@@ -26,9 +26,10 @@ export function useDavetOzeti(token: string | undefined) {
     retry: 1,
     queryFn: async () => {
       // #643 KK1 (web): HTML'deki betiğin başlattığı istek (aynı token ve oturumla) varsa onun sonucu; ikinci istek yok.
-      // `uye` alanı oturuma bağlı: erken istek uygulamanın şu anki erişim anahtarıyla atılmış olmalı.
+      // `uye` alanı oturuma bağlı: erken istek uygulamanın şu anki erişim anahtarıyla atılmış olmalı. #734 KK3: uyuşmazsa
+      // istek yeniden atılır; `davet_ozeti` sayaç tutmaz (salt okur, 20261022000000_davet.sql), ikinci istek bir şey saymaz.
       const erken = await erkenOzetiAl('davet_ozeti', { token: token! }, async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
-      if (erken) return (erken.data as DavetOzeti | null) ?? null;
+      if (erken?.yetkiUyuyor) return (erken.data as DavetOzeti | null) ?? null;
       const { data, error } = await supabase.rpc('davet_ozeti', { token: token! });
       if (error) throw error;
       return (data as DavetOzeti | null) ?? null;
