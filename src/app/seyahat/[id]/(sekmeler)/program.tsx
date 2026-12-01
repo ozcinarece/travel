@@ -12,7 +12,7 @@ import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
 import type { HaritaOdagi, HaritaSigdirma } from '@/components/harita/tipler';
 import { BacakSecici, BacakSegmenti, SECICI_GENISLIK } from '@/components/program/BacakSecici';
 import { DurakKartlari } from '@/components/program/DurakKartlari';
-import { GEZI_KARTI_TAHMINI, GeziKarti, KonumumDugmesi } from '@/components/program/GeziKarti';
+import { GEZI_KARTI_TAHMINI, GeziKarti, geziKartiAltBoslugu, KonumumDugmesi } from '@/components/program/GeziKarti';
 import { GunKartlari, gunEtiketKisa, gunEtiketUzun, gunHucresi } from '@/components/program/GunKartlari';
 import { GunOteliSayfasi } from '@/components/program/GunOteliSayfasi';
 import { OtelSayfasi, OtelSeridi } from '@/components/program/OtelSayfasi';
@@ -688,7 +688,11 @@ function ProgramSekmesi({
   const geziModu = !!prog?.bugun;
   const siradakiKart = geziModu && siradakiId ? kartlar.find((k) => k.durakId === siradakiId) : undefined;
   const geziKartiAcik = !!siradakiKart && !!kartDurakId;
+  // Kart ekranda (mekan paneli açıkken kart çizilmez).
+  const geziKartiGorunur = geziKartiAcik && !seciliMekan;
   const [geziKartiH, setGeziKartiH] = useState(0);
+  // #871: yalnız kartın yüksekliği (Konumum hariç) — harita alt dolgusu (Google logosu kartın üstünde).
+  const [geziKartH, setGeziKartH] = useState(0);
   const kartAc = (durakId: string) => {
     const k = kartlar.find((x) => x.durakId === durakId);
     if (!k) return;
@@ -775,7 +779,8 @@ function ProgramSekmesi({
     return !!ref && !puanim(ref);
   });
   // #140 KK5 (kanvas 10 · 12): sağ üstte plan modunda günün saat aralığı ("09:45 – 13:00", dokununca liste), gezi modunda
-  // "● Bugün · N. gün"; yanında grup yüzleri (#137 Grup penceresi).
+  // "● Bugün · N. gün"; yanında grup yüzleri (#137 Grup penceresi). #871 (kanvas `Harita_GeziGunu`): gezi modunda üstte
+  // yalnız "‹ Gezi" ve gün hapı; grup yüzleri yok.
   const tempo = gun ? verisi.tempolar.get(gun.id) : undefined;
   const gunAraligi = gun && prog && tempo && tempo.durakSayisi > 0 ? `${dakikaSaat(prog.canli.baslangicDk)} – ${dakikaSaat(prog.canli.bitisDk)}` : null;
   const sagUst = (
@@ -792,13 +797,15 @@ function ProgramSekmesi({
           <Text style={s.saatCipMetin}>{gunAraligi}</Text>
         </Pressable>
       ) : null}
-      <Pressable accessibilityRole="button" accessibilityLabel={t('seyahat.grup.baslik')} onPress={() => setGrupAcik(true)} style={[s.avatarlar, s.golge]}>
-        {(uyeler.data ?? []).slice(0, 3).map((u, i) => (
-          <View key={u.user_id} style={[s.avatarCerceve, i > 0 && { marginLeft: -8 }]}>
-            <Avatar ad={u.display_name} url={u.photo_url} boyut={26} arkaPlan={yuzRenkleri[i % yuzRenkleri.length]} />
-          </View>
-        ))}
-      </Pressable>
+      {geziModu ? null : (
+        <Pressable accessibilityRole="button" accessibilityLabel={t('seyahat.grup.baslik')} onPress={() => setGrupAcik(true)} style={[s.avatarlar, s.golge]}>
+          {(uyeler.data ?? []).slice(0, 3).map((u, i) => (
+            <View key={u.user_id} style={[s.avatarCerceve, i > 0 && { marginLeft: -8 }]}>
+              <Avatar ad={u.display_name} url={u.photo_url} boyut={26} arkaPlan={yuzRenkleri[i % yuzRenkleri.length]} />
+            </View>
+          ))}
+        </Pressable>
+      )}
     </View>
   );
 
@@ -1052,7 +1059,7 @@ function ProgramSekmesi({
       </>
     );
 
-  // #140 KK10: gezi modunda gün çiplerinin altında "Plana göre 15 dk gerideyiz · Saatleri kaydır" (≥ 10 dk); buradayken az
+  // #140 KK10: gezi modunda başlığın altında (#871: gün kartları gezi modunda yok) "Plana göre 15 dk gerideyiz · Saatleri kaydır" (≥ 10 dk); buradayken az
   // gecikmede yalnız bilgi ("· sorun yok").
   const geriBandi =
     geriKalma && (geriKalma.dk >= GERIDEYIZ_ESIGI_DK || geriKalma.burada) ? (
@@ -1488,21 +1495,24 @@ function ProgramSekmesi({
         altSayfa={{ hal: panel, onHal: setPanel, ust: ustSerit, govde }}
         ustEk={
           <View>
-            <GunKartlari
-              gunler={gunler}
-              duraklar={duraklar}
-              seciliId={gun?.id}
-              bugunIndex={bugunIndex}
-              onSec={(id) => {
-                setGunHapiMekanId(null);
-                setKartDurakId(null);
-                setAcikBacak(null);
-                setSeciliGunId(id);
-              }}
-              onUzunBas={gunuSil}
-              onEkle={() => guvenli(() => gunEkle.mutateAsync({ gunler, startDate: seyahat.start_date }))}
-              ekleniyor={gunEkle.isPending}
-            />
+            {/* #871 (kanvas `Harita_GeziGunu`): gezi modunda gün kartları yok; gün değiştirmek için "‹ Gezi" ile dönülür. */}
+            {geziModu ? null : (
+              <GunKartlari
+                gunler={gunler}
+                duraklar={duraklar}
+                seciliId={gun?.id}
+                bugunIndex={bugunIndex}
+                onSec={(id) => {
+                  setGunHapiMekanId(null);
+                  setKartDurakId(null);
+                  setAcikBacak(null);
+                  setSeciliGunId(id);
+                }}
+                onUzunBas={gunuSil}
+                onEkle={() => guvenli(() => gunEkle.mutateAsync({ gunler, startDate: seyahat.start_date }))}
+                ekleniyor={gunEkle.isPending}
+              />
+            )}
             {geriBandi}
             {otelSeridi ? <OtelSeridi onPress={() => setNereKaliyorAcik(true)} /> : null}
           </View>
@@ -1510,13 +1520,14 @@ function ProgramSekmesi({
         altSayfaGizli={!!seciliMekan || (geziModu ? geziKartiAcik : !!acikKart)}
         ustKatman={
           <>
-            {geziKartiAcik && siradakiKart && !seciliMekan ? (
+            {geziKartiGorunur && siradakiKart ? (
               <GeziKarti
                 kart={siradakiKart}
                 kartlar={kartlar}
                 konum={konum}
                 konumum={konumumDugmesi}
                 onLayout={(e) => setGeziKartiH(Math.round(e.nativeEvent.layout.height))}
+                onKartLayout={(e) => setGeziKartH(Math.round(e.nativeEvent.layout.height))}
                 onRehber={() => paneliAc(siradakiKart.mekanId)}
                 onYolTarifi={() => {
                   const d = kartDuragi(siradakiKart);
@@ -1564,6 +1575,8 @@ function ProgramSekmesi({
           stil: geziModu ? 'gezi' : 'acik',
           // #55 §A6: başlık alanına düşen rota hapları gizlenir.
           ustBosluk: ustYukseklik,
+          // #871: gezi kartı açıkken harita dolgusu kart kadar (Google logosu kartın altında kalmaz); değilse kabuk hesaplar.
+          altBosluk: geziKartiGorunur ? geziKartiAltBoslugu(geziKartH) : undefined,
           // #55 §C10: pine uzun bas → menü.
           onPinUzunBas: (pinId) => {
             if (pinId.startsWith('m:')) uzunBas(pinId.slice(2));

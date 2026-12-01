@@ -1,6 +1,6 @@
 // #310 KK4 · KK6 (UX önerileri kanvası `Harita_GeziGunu`): gezi günü haritasının alt kartı ve "Konumum" düğmesi.
 // Kart: kenarlardan 12, köşe 24, beyaz, iç boşluk 16, aralık 12, gölge 0 10 30 %20. Üst satır "SIRADAKİ · 14:10–15:00" (12/800,
-// harf aralığı %6, #C25200) ve sağda kalan yol (13/700, #4A5274); ad 24/800 (−%1) ve sağda "Açık" (13/800, #16A06E); 56 pt
+// harf aralığı %6, #C25200) ve sağda kalan yol (13/700, #4A5274); ad 24/800 (−%1) ve sağda "Açık" (13/800, #4A5274 — yeşil yalnız "gezildi", KK8); 56 pt
 // Mandalina "Yol tarifi" (köşe 16, Lacivert 17/800, 20 pt ikon); 44 pt "Mekan rehberi" + 44 pt ⋯ (1,5 pt #DDE3F6 kenar, köşe 14);
 // "Sonra · 15:20 Hayvanat Bahçesi" (14, #4A5274; "Sonra" 700 Lacivert). Kartın üstünde sağda 52 pt beyaz "Konumum" düğmesi.
 // Kalkanlar (#310 20:51): küçük fotoğraf, "45 dk planlı", yana kaydırılan durak kartları.
@@ -19,6 +19,18 @@ export const KONUMUM_KART_ARASI = 40;
 export const KONUMUM_BOYUT = 52;
 /** Ölçülmeden önce kamera payı için kart + Konumum yüksekliği tahmini (kanvas: kart ≈ 250, düğme 52 + 40 aralık). */
 export const GEZI_KARTI_TAHMINI = 250 + KONUMUM_BOYUT + KONUMUM_KART_ARASI;
+/** Kartın ekran altından uzaklığı (`s.kap.bottom`). */
+export const GEZI_KARTI_ALT = 12;
+/** Ölçülmeden önce yalnız kartın (Konumum hariç) yükseklik tahmini. */
+export const GEZI_KARTI_YALNIZ_TAHMINI = 250;
+
+/**
+ * #871 (Ürün): kart açıkken harita alt dolgusu kartın üst kenarına kadar (Google logosu kartın altında kalmasın). Konumum
+ * düğmesi sağda olduğu için dolguya katılmaz; `kartYukseklik` 0 ise (ölçülmedi) tahmin kullanılır.
+ */
+export function geziKartiAltBoslugu(kartYukseklik: number): number {
+  return (kartYukseklik > 0 ? kartYukseklik : GEZI_KARTI_YALNIZ_TAHMINI) + GEZI_KARTI_ALT;
+}
 
 type Props = {
   kart: DurakKarti;
@@ -32,9 +44,11 @@ type Props = {
   /** Kartın üstündeki Konumum düğmesi (gezi gününde). */
   konumum: { onPress: () => void; izinYok: boolean } | null;
   onLayout?: (e: LayoutChangeEvent) => void;
+  /** Yalnız kartın (Konumum düğmesi hariç) ölçüsü: harita alt dolgusu için. */
+  onKartLayout?: (e: LayoutChangeEvent) => void;
 };
 
-export function GeziKarti({ kart, kartlar, konum, onYolTarifi, onRehber, onMenu, onKapat, konumum, onLayout }: Props) {
+export function GeziKarti({ kart, kartlar, konum, onYolTarifi, onRehber, onMenu, onKapat, konumum, onLayout, onKartLayout }: Props) {
   const v = geziKartiVerisi(kart, { kartlar, konum });
   const cekme = useMemo(
     () =>
@@ -53,7 +67,7 @@ export function GeziKarti({ kart, kartlar, konum, onYolTarifi, onRehber, onMenu,
           <KonumumDugmesi onPress={konumum.onPress} izinYok={konumum.izinYok} />
         </View>
       ) : null}
-      <View style={[s.kart, s.kartGolge]} {...cekme.panHandlers}>
+      <View testID="gezi-karti" style={[s.kart, s.kartGolge]} onLayout={onKartLayout} {...cekme.panHandlers}>
         <View style={s.satir}>
           <Text style={s.etiket} numberOfLines={1}>
             {v.etiket}
@@ -118,7 +132,7 @@ export function KonumumDugmesi({ onPress, izinYok }: { onPress: () => void; izin
 }
 
 const s = StyleSheet.create({
-  kap: { position: 'absolute', left: 12, right: 12, bottom: 12 },
+  kap: { position: 'absolute', left: 12, right: 12, bottom: GEZI_KARTI_ALT },
   konumumSatir: { alignItems: 'flex-end', paddingRight: 4, marginBottom: KONUMUM_KART_ARASI },
   konumum: {
     width: KONUMUM_BOYUT,
@@ -140,7 +154,7 @@ const s = StyleSheet.create({
   yol: { flexShrink: 0, fontFamily: yazi.kalin, fontSize: 13, color: g.ikincil },
   adSatir: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   ad: { flex: 1, fontFamily: yazi.ekstra, fontSize: 24, letterSpacing: -0.24, color: renk.metin },
-  acik: { fontFamily: yazi.ekstra, fontSize: 13, color: g.acik },
+  acik: { fontFamily: yazi.ekstra, fontSize: 13, color: g.ikincil },
   yolTarifi: { height: 56, borderRadius: 16, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   yolTarifiMetin: { fontFamily: yazi.ekstra, fontSize: 17, color: renk.metin },
   ikincilSatir: { flexDirection: 'row', gap: 8 },

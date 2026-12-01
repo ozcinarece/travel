@@ -115,10 +115,8 @@ export const seyahatV7 = {
 export const geziHaritasi = {
   /** "SIRADAKİ · 14:10–15:00" etiketi. */
   etiket: '#C25200',
-  /** Kalan yol, "Sonra" satırı. */
+  /** Kalan yol, "Sonra" satırı ve "Açık" yazısı (nötr; yeşil yalnız "gezildi" anlamında, KK8). */
   ikincil: '#4A5274',
-  /** "Açık" yazısı (kanvastaki yeşil). */
-  acik: '#16A06E',
   /** Mekan rehberi ve ⋯ düğmelerinin kenarı. */
   kenar: '#DDE3F6',
   bantZemin: '#FFF4EB',

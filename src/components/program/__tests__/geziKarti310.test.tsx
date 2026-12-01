@@ -6,7 +6,7 @@ import { StyleSheet } from 'react-native';
 import type { DurakKarti } from '@/features/program/durakKarti';
 import { renk } from '@/theme';
 
-import { GeziKarti, KonumumDugmesi } from '../GeziKarti';
+import { GEZI_KARTI_YALNIZ_TAHMINI, GeziKarti, geziKartiAltBoslugu, KonumumDugmesi } from '../GeziKarti';
 
 const kart = (ek: Partial<DurakKarti> = {}): DurakKarti => ({
   durakId: 'd1',
@@ -95,5 +95,30 @@ describe('#310 KK4: Konumum düğmesi', () => {
     expect(stil.width).toBe(52);
     expect(stil.height).toBe(52);
     expect(d.props.accessibilityHint).toBe('Konum izni gerekir');
+  });
+});
+
+describe('#871 (Ürün): Açık nötr renkte, harita alt dolgusu kart kadar', () => {
+  it('"Açık" kartın ikincil renginde (#4A5274; yeşil yalnız "gezildi"), "Varışta kapalı" uyarı renginde', () => {
+    const acik = StyleSheet.flatten(ciz().r.getByText('Açık').props.style);
+    expect(acik.color).toBe('#4A5274');
+    const k = kart({ acik: false });
+    const r = render(
+      <GeziKarti kart={k} kartlar={[k]} konum={null} onYolTarifi={jest.fn()} onRehber={jest.fn()} onMenu={jest.fn()} onKapat={jest.fn()} konumum={null} />,
+    );
+    const kapali = r.getByText(/kapalı/i);
+    expect(StyleSheet.flatten(kapali.props.style).color).toBe(renk.uyari);
+  });
+
+  it('altBosluk = ölçülen kart yüksekliği + 12 (ölçülmeden tahmin); Konumum düğmesi katılmaz', () => {
+    expect(geziKartiAltBoslugu(238)).toBe(250);
+    expect(geziKartiAltBoslugu(0)).toBe(GEZI_KARTI_YALNIZ_TAHMINI + 12);
+    const onKartLayout = jest.fn();
+    const onLayout = jest.fn();
+    const { r } = ciz({ onKartLayout, onLayout });
+    // Kartın sürükleme yakalayıcısı fireEvent'i engeller (onStartShouldSetResponder → false); onLayout doğrudan çağrılır.
+    r.getByTestId('gezi-karti').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 238 } } });
+    expect(onKartLayout).toHaveBeenCalledTimes(1);
+    expect(onLayout).not.toHaveBeenCalled();
   });
 });
