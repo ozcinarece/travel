@@ -69,9 +69,13 @@ export default function GeziEkrani() {
   const rota = useRoute();
   // #809 KK+3: 8 sn'den uzun yüklenirse spinner'ın altında web katmanındaki "Biraz uzun sürüyor" notu.
   const uzunSurdu = useUzunSurdu(gezi.isPending);
-  // #809 KK+4: ağ / sunucu hatası ekranda ham kodla değil, hata raporunda görünür (bir kez, hata değişince).
+  // #809 KK+4: ağ / sunucu hatası ekranda ham kodla değil, hata raporunda görünür. #850 KK6: her "Tekrar dene" yeni bir hata
+  // nesnesi doğurur; aynı ekran oturumunda olay bir kez gönderilir (sonradan gelen farklı türde hata da raporlanmaz; ilk sebep yeter).
+  const hataBildirildi = useRef(false);
   useEffect(() => {
-    if (gezi.error && !geziYok(gezi.error)) hataBildir(gezi.error, 'gezi-yukle');
+    if (!gezi.error || geziYok(gezi.error) || hataBildirildi.current) return;
+    hataBildirildi.current = true;
+    hataBildir(gezi.error, 'gezi-yukle');
   }, [gezi.error]);
   const alinma = useGeziAlinma(gezi.data?.id);
   const kenar = useSafeAreaInsets();

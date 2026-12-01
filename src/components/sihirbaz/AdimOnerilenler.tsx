@@ -11,7 +11,7 @@ import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/Hari
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
 import { useMekanEkle, useMekanSil } from '@/features/mekanlar/sorgular';
 import { CIPLER, useOnerilenler, type OnerilenCipi, type OnerilenMekan } from '@/features/sihirbaz/onerilenler';
-import { oneriYerleri, otelPini } from '@/features/yerler/haritaV24';
+import { konumluYer, numaraAta, oneriYerleri, otelPini } from '@/features/yerler/haritaV24';
 import { t } from '@/i18n';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { haritaMerkezi, konumu, konumVar } from '@/lib/konum';
@@ -45,8 +45,12 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
   }, [hata, onOneriHata]);
   useEffect(() => () => onOneriHata?.(false), [onOneriHata]);
   const cipler = CIPLER.filter((c) => c !== 'rehber' || !!rehberSehir);
-  // KK10: numara çip listesinin sırası (rehber + öne çıkanlar + puan sırası).
-  const duzen = useMemo(() => oneriYerleri(liste, kategoriEtiketi), [liste]);
+  // KK10 → #850 KK2 (kanvas `YerEkle_v24_BolgeKategori`: sekmede numara değişmez): numara adım boyu ilk görülme sırası (ilk
+  // çipte rehber + öne çıkanlar + puan sırası); başka çipe geçince eldeki numaralar korunur, yeni yerler sona eklenir.
+  const [numaralar, setNumaralar] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const guncelNumaralar = numaraAta(numaralar, liste.filter(konumluYer));
+  if (guncelNumaralar !== numaralar) setNumaralar(guncelNumaralar);
+  const duzen = useMemo(() => oneriYerleri(liste, kategoriEtiketi, guncelNumaralar), [liste, guncelNumaralar]);
   const listeIle = useMemo(() => new Map(liste.map((m) => [m.place_id, m] as const)), [liste]);
   const havuzIle = useMemo(() => new Map(havuz.map((m) => [m.place_id, m])), [havuz]);
   const merkez = konumu(seyahat);

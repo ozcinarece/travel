@@ -356,6 +356,9 @@ export function oneriYerleri<T extends { place_id: string; ad: string; lat: numb
   return numara ? sonuc.sort((a, b) => a.no - b.no) : sonuc;
 }
 
+/** #850 KK2: haritada pini olan (numara alan) yer; konumsuz yer numara almaz, numaralarda boşluk kalmaz. */
+export const konumluYer = konumlu;
+
 /**
  * KK10 (kanvas `YerEkle_v24_BolgeKategori`: sekmede numaralar değişmez — Yemek'te 9, 12, 14): Google önerilerinin numarası
  * oturum boyu ilk görülme sırasıyla. Eldeki numaralar korunur; yeni gelen yerler (verilen sırayla, ör. puan × yorum) sona eklenir.

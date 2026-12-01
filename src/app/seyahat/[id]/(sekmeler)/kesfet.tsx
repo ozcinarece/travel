@@ -55,7 +55,7 @@ import { haritaMerkezi, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } f
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { SuzgecMenusu } from '@/components/haritaListe/SuzgecMenusu';
-import { ilListesiYerleri, numaraAta, oneriSekmesiSec, oneriYerleri, otelPini, pinErisimMetni } from '@/features/yerler/haritaV24';
+import { ilListesiYerleri, konumluYer, numaraAta, oneriSekmesiSec, oneriYerleri, otelPini, pinErisimMetni } from '@/features/yerler/haritaV24';
 
 // PRD 3.4 Keşfet (Yer ekle) → #835 Harita v24: arama + süzgeç, bölge hapları, sabit harita, sekmeler, numaralı liste (`HaritaListe`).
 export default function KesfetEkrani() {
@@ -373,14 +373,16 @@ function Kesfet({
   // görülme sırası (yeni gelenler puan × yorum sırasıyla sona); sekme yalnız süzer. "Önceki render" deseni.
   const [numaralar, setNumaralar] = useState<ReadonlyMap<string, number>>(() => new Map());
   const siraliOneriler = useMemo(() => (ilListesi ? [] : oneriSirala(oneriListesi)), [ilListesi, oneriListesi]);
-  const guncelNumaralar = numaraAta(numaralar, siraliOneriler);
-  if (guncelNumaralar !== numaralar) setNumaralar(guncelNumaralar);
   // #142 KK4 → #835 KK10: "Rehberden" sekmesi (yayınlı rehberle eşleşen şehirde): içerik ekibinin yerleri, rehberin sırasıyla.
   // Liste yalnız sekme seçiliyken istenir (sihirbazdaki çiple aynı kaynak).
   const [rehberSekmesi, setRehberSekmesi] = useState(cekmeceIstegi === 'rehber');
   const rehberAcik = !ilListesi && !ilBekliyor && rehberSekmesi && !!rehberSehir;
   const rehber = useOnerilenler(seyahat, rehberAcik ? rehberSehir : undefined, 'rehber', BOS_KUME, BOS_KUME);
   const rehberYerleri = useMemo(() => (rehberAcik ? rehber.liste.map(mekanHafifi) : BOS_YERLER), [rehberAcik, rehber.liste]);
+  // #850 KK2: "Rehberden" sekmesi de aynı oturum numarasını kullanır (Google'da 9 olan yer orada da 9); rehberde ilk kez
+  // görülen yerler rehberin sırasıyla sona eklenir.
+  const guncelNumaralar = numaraAta(numaraAta(numaralar, siraliOneriler), rehberYerleri.filter(konumluYer));
+  if (guncelNumaralar !== numaralar) setNumaralar(guncelNumaralar);
   // #835 KK10: il listesi yayında olmayan yerde eldeki Google önerileri aynı satır ve pin biçimiyle (`oneriYerleri`). Listedeki
   // yere 60 m'den yakın benzer öneri (#200 KK8) gösterilmez; listedekiler "Eklendi" ile kalır.
   const oneriDuzen = useMemo(
@@ -388,7 +390,7 @@ function Kesfet({
       ilListesi
         ? []
         : rehberAcik
-          ? oneriYerleri(rehberYerleri, kategoriEtiketi)
+          ? oneriYerleri(rehberYerleri, kategoriEtiketi, guncelNumaralar)
           : oneriYerleri(gecenler.filter((y) => havuzIdleri.has(y.place_id) || !listedeSayilan.has(y.place_id)), kategoriEtiketi, guncelNumaralar),
     [ilListesi, rehberAcik, rehberYerleri, gecenler, havuzIdleri, listedeSayilan, guncelNumaralar],
   );
@@ -999,11 +1001,31 @@ function Kesfet({
           ],
           secili: rehberAcik ? 'rehber' : (HIZLI_CIPLER.find((c) => hizliCipSecili(filtre, c)) ?? ''),
           onSec: (id: string) => {
-            if (id === 'rehber') return setRehberSekmesi(true);
+            // #850 KK1: hata varken seçili sekmeye yeniden dokunmak düşen isteği yeniden dener (görsel değişmez).
+            if (id === 'rehber') {
+              if (rehberAcik && rehber.hata) rehber.yenidenDene();
+              return setRehberSekmesi(true);
+            }
+            if (!rehberAcik && yakin.hata && !yakin.sinir && hizliCipSecili(filtre, id as HizliCip)) yakin.yenidenDene();
             setRehberSekmesi(false);
             setFiltre(oneriSekmesiSec(filtre, id as HizliCip));
           },
         };
+  // #850 KK1: öneri hatası ya da "Bağlantı yok" ile liste boşken bağlantı dönünce açık sekmenin düşen isteği kendiliğinden
+  // yeniden gider (yalnız düşenler; başarılı çipler ve sunucu önbelleği yeniden istek doğurmaz).
+  // Günlük Places sınırı dolduysa yeniden denenmez (istek yine düşer).
+  const oneriHatasi = rehberAcik ? rehber.hata : yakin.hata && !yakin.sinir;
+  const oneriBos = !ilListesi && !ilBekliyor && oneriDuzen.length === 0;
+  const oncekiCevrimdisi = useRef(cevrimdisi);
+  useEffect(() => {
+    const dondu = oncekiCevrimdisi.current && !cevrimdisi;
+    oncekiCevrimdisi.current = cevrimdisi;
+    if (!dondu || !oneriBos || !oneriHatasi) return;
+    if (rehberAcik) rehber.yenidenDene();
+    else yakin.yenidenDene();
+    // Yalnız bağlantı dönüşünde (cevrimdisi true → false); diğer değerler o anki hal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cevrimdisi]);
   // KK10: liste boşken neden boş olduğu (hata / çevrimdışı / günlük sınır); yoksa HaritaListe'nin "Bu alanda yer yok".
   const oneriBosMetni = ilListesi
     ? null
@@ -1064,8 +1086,17 @@ function Kesfet({
           const m = havuz.find((x) => x.place_id === id);
           const bekliyor = gorunenBekleyen.has(id);
           // #579 KK3 · #736 KK1: gün bağlamında + "Bugüne ekle" / "Cuma'ya ekle"; listede olup seçili günde olmayan yerin ✓'i
-          // "{ad}, listende. {n}. güne eklemek için dokun." (eski çekmece satırıyla aynı metinler).
-          const etiket = !m ? (gunBaglami ? gunEkleEtiketi(gunBaglami, bugunSirasi) : null) : !bekliyor && gunNo !== null && guneEklenir.has(id) ? t('ilOneri.listendeGuneEkle', { ad, n: gunNo }) : null;
+          // "{ad}, listende. {n}. güne eklemek için dokun." (eski çekmece satırıyla aynı metinler). #850 KK3: seçili günde zaten
+          // olan yerin ✓'ine dokunmak bir şey yapmaz (`cekmecedenCikar`); "çıkarmak için dokun" yerine "{ad}, listende ve {n}. günde."
+          const etiket = !m
+            ? gunBaglami
+              ? gunEkleEtiketi(gunBaglami, bugunSirasi)
+              : null
+            : !bekliyor && gunNo !== null && guneEklenir.has(id)
+              ? t('ilOneri.listendeGuneEkle', { ad, n: gunNo })
+              : !bekliyor && gunNo !== null && seciliGunde(m)
+                ? t('ilOneri.listendeGunde', { ad, n: gunNo })
+                : null;
           return { mesgul: cekmeceMesgul === id || (!!m && (geciciMi(m) || atanan === id)), bekliyor, etiket };
         }}
         onDegistir={(y) => {

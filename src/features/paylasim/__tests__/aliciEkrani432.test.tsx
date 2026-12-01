@@ -146,11 +146,12 @@ describe('#432 2/3b alıcı ekranı', () => {
     expect(mockRouter.replace).toHaveBeenLastCalledWith('/(tabs)');
   });
 
-  it('#533 3: önceki ekran varsa (Arkadaşlar akışı) logo geri döner', () => {
+  it('#533 3 · #850 KK5: önceki ekran varsa (Arkadaşlar akışı) logo geri döner ve "Geri" okunur', () => {
     mockRouter.geriVar = true;
     mockOturum.hesapli = true;
     render(<PaylasimEkrani />);
-    fireEvent.press(screen.getByRole('link', { name: t('paylasim.logoEtiket') }));
+    expect(screen.queryByRole('link', { name: t('paylasim.logoEtiket') })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: t('paylasim.logoGeriEtiket') }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });

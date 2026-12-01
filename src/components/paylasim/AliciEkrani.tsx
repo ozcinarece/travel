@@ -203,8 +203,19 @@ export function KapaliEkran({ baslik, metin, onDugme }: { baslik: string; metin:
  * Logo (görünüm aynı): yığında önceki ekran varsa (ör. Arkadaşlar akışından açıldı) ona döner (#533 incelemesi 3); yoksa
  * girişli kişiyi ana sayfaya, girişsizi girişe götürür.
  */
+/** Çizimde yığın sorgusu: gezinme henüz hazır değilse (kök kurulurken) false; logo yine ana sayfa bağlantısı okunur. */
+function yiginVar(): boolean {
+  try {
+    return router.canGoBack();
+  } catch {
+    return false;
+  }
+}
+
 function UstLogo() {
   const { hesapli } = useOturum();
+  // #850 KK5: yığında önceki ekran varsa logo geri gider; ekran okuyucu da "Geri" okur.
+  const geri = yiginVar();
   const git = () => {
     if (router.canGoBack()) {
       router.back();
@@ -215,7 +226,7 @@ function UstLogo() {
   };
   return (
     <View style={s.ust}>
-      <Pressable accessibilityRole="link" accessibilityLabel={t('paylasim.logoEtiket')} onPress={git} hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} style={s.logo}>
+      <Pressable accessibilityRole={geri ? 'button' : 'link'} accessibilityLabel={t(geri ? 'paylasim.logoGeriEtiket' : 'paylasim.logoEtiket')} onPress={git} hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} style={s.logo}>
         <LogoYazi boyut={36} />
       </Pressable>
     </View>

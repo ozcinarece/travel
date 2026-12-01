@@ -244,3 +244,30 @@ describe('#758 KK11 · #776 KK2–KK3 Yakınında', () => {
     expect(mockKesfetYerleri.mock.calls[1][0].merkez.yaricapM).toBe(1500);
   });
 });
+
+describe('#850 KK1 useKesfetOnerileri.yenidenDene', () => {
+  beforeEach(() => {
+    kesfetBelleginiSifirla();
+    mockKesfetYerleri.mockReset();
+    alanSonucu = 10;
+  });
+
+  it('yalnız düşen şehir isteği yeniden gider; başarılı çipler yeniden istenmez; başarıda hata kalkar', async () => {
+    let dus = true;
+    mockKesfetYerleri.mockImplementation(async (s) => {
+      if (s.cip === 'turistik_muze' && dus) throw new Error('TypeError: Network request failed');
+      return { yerler: [yer('museum')], yaricapM: 8000 };
+    });
+    const { result } = kanca(VARSAYILAN_FILTRE);
+    await waitFor(() => expect(result.current.hata).toBe(true));
+    expect(mockKesfetYerleri).toHaveBeenCalledTimes(3);
+    dus = false;
+    act(() => result.current.yenidenDene());
+    await waitFor(() => expect(result.current.hata).toBe(false));
+    expect(mockKesfetYerleri.mock.calls.slice(3).map(([s]) => s.cip)).toEqual(['turistik_muze']);
+    // Hepsi istendiyse yeniden deneme istek doğurmaz.
+    act(() => result.current.yenidenDene());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(mockKesfetYerleri).toHaveBeenCalledTimes(4);
+  });
+});
