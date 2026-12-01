@@ -1,3 +1,5 @@
+-- #837 (#644 Ece kararı C): ERTELENDİ. Otomatik migration akışında çalışmaz; mağaza yayınından önce `supabase-ertelenen`
+-- iş akışıyla, Ece onayıyla çalışır (`supabase/ertelenen/README.md`). Aşağıdaki "supabase-migrate elle" notunun yerine geçer.
 -- #205 Parça 1 KK4: içerik tablolarında (`sehirler`, `yerler`, `gezi_duraklari`) ilk boşaltma ve gece işine bağlama (Ece kararı
 -- B, #220). VERİ DEĞİŞTİRİR, geri alınamaz: 30 günü geçen `google_30g` satırların lat/lng'si null olur; satır silinmez.
 -- Bekçi (`scripts/veri-silen.mjs`) bu dosyayı durdurur; Ece onayından sonra `supabase-migrate` `main`'den elle

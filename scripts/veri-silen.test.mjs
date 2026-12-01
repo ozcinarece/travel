@@ -218,6 +218,16 @@ test('fonksiyonHaritasi verilen haritayı değiştirmez', () => {
   assert.equal(veriSilebilir('select eski_fn();', harita), true);
 });
 
+/** Bütün migration'lar (sıralı), ardından `supabase/ertelenen/` (`ertelenen/` önekiyle): ertelenenler canlıda en son çalışır. */
+async function migrationVeErtelenen() {
+  const oku = async (yol, onek) => {
+    const klasor = new URL(yol, import.meta.url);
+    const adlar = (await readdir(klasor)).filter((a) => a.endsWith('.sql')).sort();
+    return Promise.all(adlar.map(async (ad) => ({ ad: `${onek}${ad}`, sql: await readFile(new URL(ad, klasor), 'utf8') })));
+  };
+  return [...(await oku('../supabase/migrations/', '')), ...(await oku('../supabase/ertelenen/', 'ertelenen/'))];
+}
+
 test('supabase/migrations içindeki hiçbir dosyada okunamayan kalıp yok (çökme yok)', async () => {
   const klasor = new URL('../supabase/migrations/', import.meta.url);
   for (const ad of (await readdir(klasor)).filter((a) => a.endsWith('.sql'))) {
@@ -235,25 +245,41 @@ test('supabase/migrations bütünüyle haritalı değerlendirilir (çökme yok)'
 // #663 KK6: `bilinen` koordinat boşaltması (veri değiştirir) bekçide durur; tanım dosyası durmaz. Boşaltma doğrudan `update` değil,
 // önceki dosyada tanımlanan `bilinen_koordinat_bosalt()` çağrısı: bekçi onu fonksiyon haritasından yakalamalı.
 test('#663 KK6: bilinen boşaltma dosyası durur, tanım dosyası durmaz', async () => {
-  const klasor = new URL('../supabase/migrations/', import.meta.url);
-  const adlar = (await readdir(klasor)).filter((a) => a.endsWith('.sql')).sort();
-  const dosyalar = await Promise.all(adlar.map(async (ad) => ({ ad, sql: await readFile(new URL(ad, klasor), 'utf8') })));
+  const dosyalar = await migrationVeErtelenen();
   const sonuc = bekciSonuclari(dosyalar);
   assert.equal(sonuc.get('20261220000000_bilinen_damga_takip.sql'), false);
-  assert.equal(sonuc.get('20261220100000_bilinen_suresi_gecen_bosaltma.sql'), true);
+  assert.equal(sonuc.get('ertelenen/20261220100000_bilinen_suresi_gecen_bosaltma.sql'), true);
   // Fonksiyon haritası olmadan (dosya tek başına) çağrı görünmez; durdurma haritadan gelir.
-  const veri = dosyalar.find((d) => d.ad === '20261220100000_bilinen_suresi_gecen_bosaltma.sql').sql;
+  const veri = dosyalar.find((d) => d.ad === 'ertelenen/20261220100000_bilinen_suresi_gecen_bosaltma.sql').sql;
   assert.equal(veriSilebilir(veri), false);
 });
 
 // #737 Ö2: yol_mesafeleri'ni gece temizliğine ekleyen dosya (temizliği bir kez de çalıştırır) bekçide durur; tablo ve taslak
 // tanım dosyaları durmaz.
 test('#737 Ö2: yol mesafesi temizliği durur, tanım dosyaları durmaz', async () => {
-  const klasor = new URL('../supabase/migrations/', import.meta.url);
-  const adlar = (await readdir(klasor)).filter((a) => a.endsWith('.sql')).sort();
-  const dosyalar = await Promise.all(adlar.map(async (ad) => ({ ad, sql: await readFile(new URL(ad, klasor), 'utf8') })));
-  const sonuc = bekciSonuclari(dosyalar);
+  const sonuc = bekciSonuclari(await migrationVeErtelenen());
   assert.equal(sonuc.get('20261228200000_yol_fiyatlari.sql'), false);
   assert.equal(sonuc.get('20261228210000_harcama_taslagi.sql'), false);
-  assert.equal(sonuc.get('20261228220000_yol_mesafesi_temizligi.sql'), true);
+  assert.equal(sonuc.get('ertelenen/20261228220000_yol_mesafesi_temizligi.sql'), true);
+});
+
+// #837 (#644 Ece kararı C): veri silen adımlar `supabase/ertelenen/`e taşındı. Migration kuyruğunda #644'ün altı dosyası
+// bekçiden geçer (şema kaldı); ertelenen her dosya, bütün migration'lardan sonra çalıştırıldığında yine durdurulur (Ece onayı).
+test('#837: ertelenen her dosya bekçide durur, kuyrukta kalan şema dosyaları durmaz', async () => {
+  const dosyalar = await migrationVeErtelenen();
+  const sonuc = bekciSonuclari(dosyalar);
+  const ertelenen = dosyalar.filter((d) => d.ad.startsWith('ertelenen/'));
+  assert.equal(ertelenen.length, 6);
+  for (const { ad } of ertelenen) assert.equal(sonuc.get(ad), true, ad);
+  for (const ad of [
+    '20261217000000_changes_koordinat_yazilmaz.sql',
+    '20261217100000_changes_koordinat_bosalt.sql',
+    '20261218000000_icerik_koordinat_bosalt.sql',
+    '20261219000000_bilinen_damga.sql',
+    '20261220000000_bilinen_damga_takip.sql',
+    '20261226000000_changes_uye_adi_yazilmaz.sql',
+    '20261228200000_yol_fiyatlari.sql',
+  ]) {
+    assert.equal(sonuc.get(ad), false, ad);
+  }
 });
