@@ -16,8 +16,8 @@ export const OLCU_BEKLEME_MS = 120;
 /** Ana sayfa kutusuna art arda dokunuşta tek Kur açılır; kilit bu süre sonra açılır. */
 export const KUR_KILIT_MS = 600;
 
-/** Ana sayfa kutusu (`anasayfa` `s.arama`) 52 pt, Kur kutusu (`GeziKurEkrani` `s.kutu`) 56 pt. */
-export const ANA_KUTU_YUKSEKLIK = 52;
+/** Ana sayfa kutusu (`anasayfa` `s.arama`) 54 pt (#901), Kur kutusu (`GeziKurEkrani` `s.kutu`) 56 pt. */
+export const ANA_KUTU_YUKSEKLIK = 54;
 export const KUR_KUTU_YUKSEKLIK = 56;
 
 export type AramaGecisi = {

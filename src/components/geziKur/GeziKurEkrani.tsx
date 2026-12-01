@@ -334,7 +334,8 @@ const s = StyleSheet.create({
   girdiDolu: { fontFamily: yazi.kalin },
   girdiAlani: { flex: 1, height: '100%', justifyContent: 'center' },
   girdiSarmal: { flex: 1 },
-  eskiYerTutucu: { position: 'absolute', left: 0, right: 0, height: undefined, color: kurRenk.ikincil },
+  // #901 KK3: ana sayfadaki kutu yazısıyla aynı (16/700, ana metin rengi); Kur'un yer tutucusuna solar.
+  eskiYerTutucu: { position: 'absolute', left: 0, right: 0, height: undefined, fontFamily: yazi.kalin, fontSize: 16, color: kurRenk.metin },
   temizle: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#C8CDD9', alignItems: 'center', justifyContent: 'center' },
   temizleMetin: { fontSize: 13, lineHeight: 16, color: kurRenk.beyaz },
   cipler: { flexDirection: 'row', gap: 8, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4 },

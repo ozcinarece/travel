@@ -44,10 +44,10 @@ describe('#870 parametreler', () => {
   });
 
   it('KK2: kutu ana sayfadaki yerinden başlar (iki kutunun dikey ortası üst üste)', () => {
-    // Ana sayfa kutusu y=400 (52 pt, ortası 426); Kur kutusu y=120 (56 pt, ortası 148) → 278 pt aşağıdan başlar.
-    expect(kutuBaslangicFarki(400, 120)).toBe(278);
+    // Ana sayfa kutusu y=400 (54 pt, #901; ortası 427); Kur kutusu y=120 (56 pt, ortası 148) → 279 pt aşağıdan başlar.
+    expect(kutuBaslangicFarki(400, 120)).toBe(279);
     // Kutu Kur'dakinden yukarıdaysa aşağı doğru kayar.
-    expect(kutuBaslangicFarki(80, 120)).toBe(-42);
+    expect(kutuBaslangicFarki(80, 120)).toBe(-41);
   });
 });
 
