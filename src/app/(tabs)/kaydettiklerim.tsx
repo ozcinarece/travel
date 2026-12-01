@@ -168,6 +168,7 @@ export default function KaydettiklerimEkrani() {
       <Text accessibilityRole="header" style={s.baslik}>
         {t('kaydettiklerim.baslik')}
       </Text>
+      {/* #838 KK4: iki sekme taşmaz; `ipucuAnahtari` bilerek yok, kaydırma ipucu bu satırda çalışmaz. */}
       <SekmeSatiri aralik={24}>
         <Sekme boyut={15} baslik={t('kaydettiklerim.geziler', { n: geziSayisi })} secili={sekme === 'gezi'} onPress={() => setSekme('gezi')} />
         <Sekme boyut={15} baslik={t('kaydettiklerim.yerler', { n: yerSayisi })} secili={sekme === 'yer'} onPress={() => setSekme('yer')} />
