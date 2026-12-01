@@ -1,11 +1,11 @@
 // #846 (#842 takip): Harita v24 küçükleri — HaritaListe tarafı. KK1 "Tüm {il}"e dönüş metninde ünlü uyumlu ek; KK3 "Yalnız
 // listemdekiler" modunda bölge hapları gizli; KK4 son görünümden (`ilkBolge`) geri açılışta harita seçili "Tüm {il}" hapına
-// sığar; KK5 elle gezinme eşiği harita yüksekliğiyle (300 pt) ölçülür.
+// sığar; KK5 elle gezinme eşiği haritanın görünen yüksekliğiyle ölçülür (#920 v33: kısa alt sayfanın üstündeki alan).
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
-import { HARITA_YUKSEKLIK, HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
+import { HaritaListe, KISA_TAHMINI, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import type { HaritaBolgesi, HaritaSigdirma } from '@/components/harita/tipler';
 import { etiketIlAdi } from '@/features/yerler/haritaV24';
 import { t } from '@/i18n';
@@ -106,10 +106,13 @@ describe('#846 Harita v24 küçükleri (HaritaListe)', () => {
     expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual({ selected: false });
   });
 
-  it('KK5: haritaya harita yüksekliği (300 pt) verilir — elle eşiği pencereyle değil haritayla ölçülür', () => {
-    kur();
-    expect(HARITA_YUKSEKLIK).toBe(300);
-    expect(mockHarita.son.haritaYuksekligi).toBe(300);
+  it('KK5 (#920 v33): haritaya görünen yüksekliği verilir — kap eksi kısa alt sayfa; alt dolgu kısa sayfa kadar', () => {
+    const r = kur({ testID: 'kap' });
+    act(() => {
+      r.getByTestId('kap').props.onLayout({ nativeEvent: { layout: { width: 390, height: 760, x: 0, y: 0 } } });
+    });
+    expect(mockHarita.son.haritaYuksekligi).toBe(760 - KISA_TAHMINI);
+    expect((mockHarita.son as { altBosluk?: number }).altBosluk).toBe(KISA_TAHMINI);
   });
 });
 

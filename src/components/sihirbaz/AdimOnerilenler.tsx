@@ -3,6 +3,7 @@
 // (çip listeleri, `useOnerilenler`) aynı numaralı satır ve pinle; bölge hapı yalnız "Bu alanda · N"; sekmeler mevcut çipler
 // (Görmen gerekenler · Yemek · Kafe · Manzara · Rehberden). Mini harita ve kartlar kalkar; satırda fotoğraf yok (KK9).
 // Ada dokunma mekan panelini açar; + / ✓ listeye ekler / çıkarır. Yeni Google isteği yok: çip listeleri bugünkü gibi.
+// #920 (Harita v33): düzen tam ekran harita + üç yükseklikli alt sayfa (`HaritaListe`); sekmeler sayfanın başlığında.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -136,6 +137,7 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
           if (m) onAc(m);
         }}
         ekPinler={ekPinler}
+        tz={seyahat.tz}
         listeAltPay={altPay}
       />
     </View>

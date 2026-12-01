@@ -649,6 +649,31 @@
       "satirHata": "Eklenemedi.",
       "satirBaglanti": "Bağlantı yok.",
       "satirSinir": "Bugünlük sınır doldu."
+    },
+    "v33": {
+      "baslik": "{yer} {n} yer",
+      "baslikEksiz": "{yer} · {n} yer",
+      "baslikMerkez": "Merkezde {n} yer",
+      "baslikAlan": "Bu alanda {n} yer",
+      "listende": "Listende {n} ›",
+      "listendeEtiket": "Listende {n} yer, listeni göster",
+      "tutamak": "Liste",
+      "hal": {
+        "kisa": "kısa",
+        "yarim": "yarım açık",
+        "tam": "tam açık"
+      },
+      "acIpucu": "Açmak için iki kez dokun.",
+      "kucultIpucu": "Küçültmek için iki kez dokun.",
+      "yuruyus": "yürüyüş",
+      "araba": "araba",
+      "ekle": "Ekle",
+      "eklendi": "Eklendi",
+      "ayrinti": "Ayrıntı",
+      "ayrintiEtiket": "{ad}, ayrıntıları aç",
+      "kartiKapat": "Kartı kapat",
+      "konumum": "Konumum",
+      "konumumIzinIpucu": "Konum izni gerekir"
     }
   },
   "mekan": {

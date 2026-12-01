@@ -2,6 +2,7 @@
 // "Neleri görmek istersin?" adımı Yer ekle ile aynı bölünmüş harita–liste düzenidir (`HaritaListe`): bölge hapları → sabit
 // 300 pt harita → kategori sekmeleri → liste; aynı pin, satır, bölge ve kategori kuralları. Harita önizlemesi (büyüt) ve
 // "Yakındaki diğer yerler" yok; satırda fotoğraf yok (KK9). Ada dokunma mekan panelini açar; + / ✓ listeye ekler / çıkarır.
+// #920 (Harita v33): sabit 300 pt harita yerine tam ekran harita + üç yükseklikli alt sayfa (`HaritaListe`); pine dokunma yer kartı.
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -100,6 +101,7 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
           if (m) onAc(m);
         }}
         ekPinler={ekPinler}
+        tz={seyahat.tz}
         listeAltPay={altPay}
       />
     </View>
