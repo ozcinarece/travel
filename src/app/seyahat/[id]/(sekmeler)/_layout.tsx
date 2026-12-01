@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import { SeyahatMenusu, type SeyahatSekmesi } from '@/components/ui/SeyahatMenusu';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useOkunmamis } from '@/features/sohbet/sorgular';
+import { SEKME_GECISI } from '@/ui/hareket';
 
 // #181 KK1: seyahat içi alt menü Gezi · Plan · Keşfet · Harcama · Sohbet; açılış Gezi (ana sayfa). KK2: Listem ve Rehber artık
 // sekme değil, Gezi sayfasından yığına açılır. #137 KK6: Grup ayrı ekran değil, yüzlere dokununca açılan pencere (GrupPenceresi).
@@ -17,7 +18,8 @@ export default function SeyahatSekmeleri() {
     <Tabs
       initialRouteName="gezi"
       detachInactiveScreens={false}
-      screenOptions={{ headerShown: false }}
+      // #921: sekme değişimi anında, kayma yok.
+      screenOptions={{ headerShown: false, ...SEKME_GECISI }}
       tabBar={({ state, navigation }) => (
         <SeyahatMenusu
           aktif={state.routes[state.index]?.name ?? 'gezi'}

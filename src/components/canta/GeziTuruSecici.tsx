@@ -1,10 +1,11 @@
 // #869 KK5 (nProf28: "gezi türü çoklu"): Profil › Çantam'daki "Gezi türü ▾" seçicisinin açılan çekmecesi. Kanvasta açık hali
 // çizili değil (tasarım bekliyor); mevcut parçalarla kuruldu: Plan çekmecesi (`v7pCekmece`, kanvas `Plan_v7p_Haller` 4a) ve
 // Eşya ekle'nin "Hangi gezilerde?" hapları (`Canta_v20_EsyaEkle`, ✓'li çoklu seçim). "Her gezi" hiçbir türün seçili olmadığı hal.
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { v7pCekmece } from '@/components/program/SecimMenusu';
+import { HareketliModal } from '@/components/ui/HareketliModal';
+import { V7P_PERDE, v7pCekmece } from '@/components/program/SecimMenusu';
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { ETIKETLER, etiketAdi } from '@/features/canta/canta';
 import { t } from '@/i18n';
@@ -16,7 +17,7 @@ type Props = { acik: boolean; secili: string[]; onDegistir: (etiketler: string[]
 export function GeziTuruSecici({ acik, secili, onDegistir, onKapat, onKapandi }: Props) {
   const degistir = (e: string) => onDegistir(secili.includes(e) ? secili.filter((x) => x !== e) : ETIKETLER.filter((x) => x === e || secili.includes(x)));
   return (
-    <Modal visible={acik} transparent animationType="fade" onRequestClose={onKapat} onDismiss={onKapandi}>
+    <HareketliModal visible={acik} onRequestClose={onKapat} onDismiss={onKapandi} perde={V7P_PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={v7pCekmece.perde}>
           {/* #898 KK3: perde seçimi geri almaz (değişiklik anında yazılır); "Vazgeç" değil "Kapat" okunur. */}
@@ -38,7 +39,7 @@ export function GeziTuruSecici({ acik, secili, onDegistir, onKapat, onKapandi }:
           </CekilenSayfa>
         </View>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

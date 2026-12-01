@@ -48,7 +48,7 @@ export function RafKarti({ gezi, rafTuru, onAc }: { gezi: AkisGezisi; rafTuru?: 
       <Pressable accessibilityRole="button" accessibilityLabel={`${gezi.baslik}, ${alt}`} onPress={onAc} style={({ pressed }) => [s.govde, pressed && s.basili]}>
         <View style={s.kapak}>
           {gezi.kapak_url ? (
-            <Foto source={{ uri: gezi.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} />
+            <Foto source={{ uri: gezi.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
           ) : (
             <SeyahatKapagi kimlik={gezi.id} yukseklik={RAF_KAPAK_YUKSEKLIK} kose={14} />
           )}

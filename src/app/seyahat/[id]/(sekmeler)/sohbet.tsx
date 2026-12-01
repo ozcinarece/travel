@@ -25,6 +25,7 @@ import { OylamaKarti } from '@/components/sohbet/OylamaKarti';
 import { YolSohbetKarti, yolKartiErisim } from '@/components/sohbet/YolSohbetKarti';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
+import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
 import { mekanAdi as mekanAdiYaDaKategori } from '@/features/gezi/geziOzeti';
 import { geziyeGit } from '@/features/gezi/gezinti';
@@ -658,9 +659,9 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
       {yerlestir.acik && !secilenFoto ? (
         yerlestir.bildirim(altYukseklik + 12)
       ) : bildirim && !secilenFoto ? (
-        <View style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + 72 }]} pointerEvents="none">
+        <BildirimKatmani style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + 72 }]} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
-        </View>
+        </BildirimKatmani>
       ) : null}
 
       <MekanSecici
@@ -713,7 +714,7 @@ function FotoMesaji({ yol, not, benim }: { yol: string; not: string; benim: bool
     <View style={[s.fotoBalon, benim ? s.fotoBalonBenim : s.fotoBalonDiger]}>
       <View style={s.foto}>
         {adres.data ? (
-          <Foto source={{ uri: adres.data }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessibilityLabel={t('sohbet.foto.gonderilen')} />
+          <Foto source={{ uri: adres.data }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={t('sohbet.foto.gonderilen')} />
         ) : (
           <ActivityIndicator color={benim ? renk.zemin : renk.ana} />
         )}

@@ -5,10 +5,11 @@
 // açıklama paragrafı kalktı; tek durak sayfadaki satırın "+"sıyla eklenir. "Yeni seyahat" sihirbaza gitmez (#193): aynı sayfada
 // şehir (gezinin, kilitli), kaç gün, ne zaman; seyahat ve plan tek işlemde açılır.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { HedefSeridi } from '@/components/icerik/HedefSeridi';
 import { Buton } from '@/components/ui/Buton';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
@@ -95,7 +96,7 @@ export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, on
   const [seciciAcik, setSeciciAcik] = useState(ilkSeciciAcik);
   const [form, setForm] = useState<Form>(() => ({ gunSayisi: gunSiniri(gezi.gezi_gunleri.length || gezi.gun_sayisi || 1), baslangic: null, tarihsiz: false }));
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal visible onRequestClose={onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={s.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
@@ -140,7 +141,7 @@ export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, on
           </CekilenSayfa>
         </View>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
@@ -398,8 +399,11 @@ export function YeniSeyahatFormu({ sehirAdi, form, setForm, tz }: { sehirAdi: st
   );
 }
 
+/** #921: perde rengi; `HareketliModal` 200 ms'de soldurur (sayfayla kaymaz). */
+const PERDE = 'rgba(14,20,48,0.35)';
+
 const s = StyleSheet.create({
-  perde: { flex: 1, backgroundColor: 'rgba(14,20,48,0.35)', justifyContent: 'flex-end' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   // Kanvas: köşe 24, iç boşluk 10 · 20 · 30, aralar 14.
   kutu: { maxHeight: '92%', backgroundColor: renk.zemin, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 20, paddingBottom: 30, gap: 14 },
   tutamak: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: anaV5.cizgi },

@@ -85,7 +85,7 @@ export function RafV9({ raf, onKart }: { raf: RafVerisi<AkisGezisi>; onKart: (g:
         {raf.geziler.slice(0, RAF_EN_COK).map((g) => (
           <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={g.baslik} onPress={() => onKart(g)} style={({ pressed }) => [s.boKart, pressed && s.basili]} testID={`raf-kart-${g.id}`}>
             {g.kapak_url ? (
-              <Foto source={{ uri: g.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} />
+              <Foto source={{ uri: g.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
             ) : (
               <SeyahatKapagi kimlik={g.id} yukseklik={BO_KART_YUKSEKLIK} kose={16} />
             )}

@@ -1,7 +1,8 @@
 import type { ReactNode, Ref } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View, type ScrollView, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, type ScrollView, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { CekilenSayfa, modalKokuStili, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { anaV5, renk } from '@/theme';
 
@@ -56,10 +57,10 @@ export function AltPencere({ acik, onKapat, children, kaydirilir, klavye, kaydir
   const durak = gorunus === 'durak';
   const dv = gorunus === 'davet' || v11 || durak;
   return (
-    <Modal visible={acik} transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal visible={acik} onRequestClose={onKapat} perde={v5 ? undefined : v6 ? PERDE.v6 : dv ? PERDE.davet : PERDE.temel}>
       <GestureHandlerRootView style={modalKokuStili}>
         <KeyboardAvoidingView style={s.klavye} enabled={!!klavye} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[s.perde, v5 && s.perdeYok, v6 && s.perdeV6, dv && s.perdeDavet]}>
+          <View style={s.perde}>
             <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} disabled={kilitli} accessibilityLabel={kapatEtiketi} accessibilityState={{ disabled: kilitli }} />
             <CekilenSayfa onKapat={onKapat} kilitli={kilitli} style={[s.sayfa, v5 && s.sayfaV5, v6 && s.sayfaV6, dv && s.sayfaDavet, kaydirilir && s.sinirli]}>
               <View style={[s.tutamac, (v5 || v6) && s.tutamacV5, v6 && s.tutamacV6, dv && s.tutamacDavet, v11 && s.tutamacV11, durak && s.tutamacDurak]} />
@@ -74,25 +75,25 @@ export function AltPencere({ acik, onKapat, children, kaydirilir, klavye, kaydir
           </View>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
+/** Perde (karartma) renkleri; #921: perde sayfayla kaymaz, `HareketliModal` 200 ms'de soldurur. */
+const PERDE = { temel: 'rgba(14,20,48,0.45)', v6: 'rgba(14,20,48,0.5)', davet: 'rgba(14,20,48,0.38)' } as const;
+
 const s = StyleSheet.create({
   klavye: { flex: 1 },
-  perde: { flex: 1, backgroundColor: 'rgba(14,20,48,0.45)', justifyContent: 'flex-end' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   sayfa: { backgroundColor: renk.zemin, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 12 },
   sinirli: { maxHeight: '88%' },
   tutamac: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: renk.ayrac },
-  perdeYok: { backgroundColor: 'transparent' },
   sayfaV5: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, shadowColor: renk.metin, shadowOffset: { width: 0, height: -6 }, shadowOpacity: 0.08, shadowRadius: 20, elevation: 12 },
   tutamacV5: { width: 40, backgroundColor: anaV5.cizgi, marginBottom: 12 },
   icerik: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 34, gap: 16 },
-  perdeV6: { backgroundColor: 'rgba(14,20,48,0.5)' },
   sayfaV6: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10 },
   tutamacV6: { marginBottom: 0 },
   icerikV6: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 30 },
-  perdeDavet: { backgroundColor: 'rgba(14,20,48,0.38)' },
   sayfaDavet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 10 },
   tutamacDavet: { width: 40, backgroundColor: '#D5DAE5', marginBottom: 16 },
   icerikDavet: { paddingHorizontal: 16, paddingTop: 0, paddingBottom: 30, gap: 0 },

@@ -100,7 +100,7 @@ export function MdYazi({ kaynak, onMekan, mekanKarti, ipucu, kenar = 20, aralik,
               <View key={i} style={{ gap: 6 }}>
                 <View style={s.fotoSatir}>
                   {b.fotolar.map((f) => (
-                    <Foto key={f.url} source={{ uri: f.url }} style={[s.foto, b.fotolar.length === 1 && s.fotoTek]} contentFit="cover" transition={150} accessibilityLabel={f.alt} />
+                    <Foto key={f.url} source={{ uri: f.url }} style={[s.foto, b.fotolar.length === 1 && s.fotoTek]} contentFit="cover" accessibilityLabel={f.alt} />
                   ))}
                 </View>
                 {b.altyazi ? <Text style={s.altyazi}>{b.altyazi}</Text> : null}

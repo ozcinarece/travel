@@ -2,9 +2,10 @@
 // SIĞDIRALIM?" altında uygulanabilen seçenekler (Süreleri kısalt · Günleri uzat · Listede kalsın), seçili seçeneğin gün gün
 // önizlemesi, "N mekanı dağıt" ve "Süreleri sonra Plan'da tek tek değiştirebilirsin." Hesap saf (features/listem/sigmayanlar).
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Buton } from '@/components/ui/Buton';
 import { CekilenSayfa, modalKokuStili, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { kalinParcalar } from '@/features/icerik/aktar';
@@ -75,7 +76,7 @@ export function SigmayanlarSayfasi({ hesap, gunler, mekanAdi, mesgul, onDagit, o
   };
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal visible onRequestClose={onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={s.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
@@ -127,13 +128,16 @@ export function SigmayanlarSayfasi({ hesap, gunler, mekanAdi, mesgul, onDagit, o
           </CekilenSayfa>
         </View>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
 // Kanvas 28: beyaz sayfa (üst köşe 30), tutamak 44×5; başlık Figtree 800 24; seçenek kartı köşe 18, seçili 2 px Gece çerçeve; radyo 22.
+/** #921: perde rengi; `HareketliModal` 200 ms'de soldurur (sayfayla kaymaz). */
+const PERDE = 'rgba(14,20,48,0.5)';
+
 const s = StyleSheet.create({
-  perde: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(14,20,48,0.5)' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   kutu: { maxHeight: '92%', backgroundColor: renk.zemin, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 12, paddingHorizontal: 20, paddingBottom: 30, gap: 14 },
   tutamak: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: renk.ayrac },
   baslik: { ...baslikStili(24), color: renk.metin },

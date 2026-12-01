@@ -9,6 +9,7 @@ import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
 import { renk, yazi } from '@/theme';
+import { rnZamanlama, SURE } from '@/ui/hareket';
 
 const GENISLIK = 92;
 
@@ -24,7 +25,8 @@ export function KaydirilirSatir({ children, onCikar, etiket, metin = t('listem.c
   const genislik = cikarGenislik + (ek?.genislik ?? 0);
   const yerles = (ac: boolean) => {
     acik.current = ac;
-    Animated.spring(x, { toValue: ac ? -genislik : 0, useNativeDriver: true, bounciness: 0, speed: 20 }).start();
+    // #921: satır 200 ms'de yavaşlayarak yerine oturur, sekmez (yerel sürücü).
+    Animated.timing(x, { toValue: ac ? -genislik : 0, ...rnZamanlama(SURE.liste) }).start();
   };
   // Ref yalnız jest işleyicilerinin içinde okunur (render sırasında değil).
   const pan = useMemo(
