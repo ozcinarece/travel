@@ -8,6 +8,8 @@ import { GrupPenceresi } from '@/components/davet/GrupPenceresi';
 import { KatilimSayfasi } from '@/components/davet/KatilimSayfasi';
 import { ProfilOnayi } from '@/components/davet/ProfilOnayi';
 import { KonumIzniUyarisi } from '@/components/gezi/KonumIzniSatiri';
+import { kartKamerasi, odakIstegi } from '@/components/harita/cekirdek/kamera';
+import { gunDuragiPini } from '@/components/harita/cekirdek/pinler';
 import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
 import type { HaritaOdagi, HaritaSigdirma, Konum } from '@/components/harita/tipler';
 import { BacakSecici, BacakSegmenti, SECICI_GENISLIK } from '@/components/program/BacakSecici';
@@ -64,7 +66,7 @@ import { useGuneEkle } from '@/features/gezi/bugunEkle';
 import { eklenenleriSabitle, yakindaAdaylari, type YakinAday } from '@/features/gezi/yakinda';
 import { ilEslesmesi, kategoriAdi, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { bacakSecimi, hapCifti, hapPinId, seciciBasligi, seciciSecenekleri } from '@/features/program/bacakSecimi';
-import { kartKamerasi, kartListesi, odakKarti, type DurakKarti } from '@/features/program/durakKarti';
+import { kartListesi, odakKarti, type DurakKarti } from '@/features/program/durakKarti';
 import { geriKalmaHesapla, kaydirmaYazimi } from '@/features/program/geriKalma';
 import { gunHapiVerisi, pinDokunusu } from '@/features/program/gunHapi';
 import { konumCizgisiYolu, konumYolu, programCizgileri, programPinleri, yolCizgisiAlinamadi, yolUzunluguM } from '@/features/program/haritaVerisi';
@@ -358,7 +360,7 @@ function ProgramSekmesi({
   useEffect(() => {
     if (!merkezBekleniyor.current || konumVar(seyahat) || !seyahatMerkezi || verisi.otel || mekanlar.some(konumVar)) return;
     merkezBekleniyor.current = false;
-    setOdak((o) => ({ konum: seyahatMerkezi, zoom: 13, sayac: (o?.sayac ?? 0) + 1 }));
+    setOdak((o) => odakIstegi(o, seyahatMerkezi, 13));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seyahatMerkezi?.lat, seyahatMerkezi?.lng]);
   // #56: seçili günün başlangıç (otel) ve bitiş noktası.
@@ -715,7 +717,8 @@ function ProgramSekmesi({
     // KK2: kamera pine yumuşak kayar; pin kartın üstünde kalır (merkez güneye kaydırılır). #318: koordinatsız durakta kamera kalır.
     const kartKonumu = k.konum;
     if (!kartKonumu) return;
-    setOdak((o) => ({ ...kartKamerasi({ konum: kartKonumu, zoom: sonZoom.current, ekranYukseklik: ekran.height, kartYukseklik: geziModu ? geziKartiH || GEZI_KARTI_TAHMINI : undefined }), sayac: (o?.sayac ?? 0) + 1 }));
+    const kamera = kartKamerasi({ konum: kartKonumu, zoom: sonZoom.current, ekranYukseklik: ekran.height, kartYukseklik: geziModu ? geziKartiH || GEZI_KARTI_TAHMINI : undefined });
+    setOdak((o) => odakIstegi(o, kamera.konum, kamera.zoom));
   };
   // #873 KK7: sabit kimlik — GeziKarti'nin sürükleme yakalayıcısı (PanResponder) her çizimde yeniden kurulmaz.
   const kartKapat = useCallback(() => setKartDurakId(null), []);
@@ -723,33 +726,47 @@ function ProgramSekmesi({
   const pinDuraklari = useMemo(() => (gizliDurak ? duraklar.filter((d) => d.id !== gizliDurak) : duraklar), [duraklar, gizliDurak]);
   // Kart açıkken pin iğne (#67) — mekan paneli seçimiyle aynı yol.
   // #310 KK1: gezi gününde sıradaki durak kart açık olsun olmasın vurgulu (Mandalina kare + numara + ad); kart artık hep o durak.
-  const pinler = programPinleri({
-    gunUclari: verisi.gunUclari,
-    mekanlar,
-    duraklar: pinDuraklari,
-    gunler,
-    tempolar: verisi.tempolar,
-    adlar: yerler.data,
-    seciliGunId: gun?.id,
-    seciliMekanId: seciliMekanId ?? (geziModu ? null : (acikKart?.mekanId ?? null)),
-    siradakiMekanId: siradakiKart?.mekanId ?? null,
-    tamamlananMekanIds,
-    konum,
-  });
+  // #907: harita katmanları sabit kimlikli (girdileri değişmedikçe harita pin ve çizgileri yeniden kurmaz).
+  const pinSeciliMekanId = seciliMekanId ?? (geziModu ? null : (acikKart?.mekanId ?? null));
+  const siradakiMekanId = siradakiKart?.mekanId ?? null;
+  const pinler = useMemo(
+    () =>
+      programPinleri({
+        gunUclari: verisi.gunUclari,
+        mekanlar,
+        duraklar: pinDuraklari,
+        gunler,
+        tempolar: verisi.tempolar,
+        adlar: yerler.data,
+        seciliGunId: gun?.id,
+        seciliMekanId: pinSeciliMekanId,
+        siradakiMekanId,
+        tamamlananMekanIds,
+        konum,
+      }),
+    [verisi.gunUclari, mekanlar, pinDuraklari, gunler, verisi.tempolar, yerler.data, gun?.id, pinSeciliMekanId, siradakiMekanId, tamamlananMekanIds, konum],
+  );
   // #873 KK6: Geri al süresinde çıkarılan durağın noktası çizgiden de düşer (komşu iki durak arası önbellekte yoksa kuş uçuşu;
   // yeni istek yok — matris ve rota sorguları süzülmemiş listeyle kalır).
   const gizliKey = gizliDurak ? mekanIle.get(duraklar.find((d) => d.id === gizliDurak)?.place_ref ?? '')?.place_id : undefined;
   const cizgiNoktalari = useMemo(() => (gizliKey ? verisi.seciliNoktalar.filter((n) => n.key !== gizliKey) : verisi.seciliNoktalar), [verisi.seciliNoktalar, gizliKey]);
   // #91 A: yalnız seçili günün rotası (diğer günler için hiçbir çizgi üretilmez).
-  const rotaCizgileri = programCizgileri({ gunler, tempolar: verisi.tempolar, seciliGunId: gun?.id, seciliNoktalar: cizgiNoktalari, rotalar: verisi.rotalar, bacak: verisi.bacak, gecilenBacak });
+  const rotaCizgileri = useMemo(
+    () => programCizgileri({ gunler, tempolar: verisi.tempolar, seciliGunId: gun?.id, seciliNoktalar: cizgiNoktalari, rotalar: verisi.rotalar, bacak: verisi.bacak, gecilenBacak }),
+    [gunler, verisi.tempolar, gun?.id, cizgiNoktalari, verisi.rotalar, verisi.bacak, gecilenBacak],
+  );
   // #904 KK3: gerçek yol istendi ama en az bir bacak kuş uçuşu kaldı → gün başlığında bir kez not.
   const yolCizgisiNotu = yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, cizgiler: rotaCizgileri }) ? t('program.yolCizgisiHata') : null;
   // #310 KK2: gezi gününde konumdan sıradaki durağa Mandalina kesik çizgi (önbellekteki yürüme yolu ya da kuş uçuşu).
-  const siradakiYol =
-    geziModu && siradakiKart?.durum === 'siradaki'
-      ? konumYolu({ konum, hedef: { key: siradakiKart.placeId, konum: siradakiKart.konum }, seciliNoktalar: cizgiNoktalari, rotalar: verisi.rotalar })
-      : null;
-  const siradakiCizgi = konumCizgisiYolu(siradakiYol);
+  const siradakiHedef = geziModu && siradakiKart?.durum === 'siradaki' ? siradakiKart : null;
+  const siradakiYol = useMemo(
+    () => (siradakiHedef ? konumYolu({ konum, hedef: { key: siradakiHedef.placeId, konum: siradakiHedef.konum }, seciliNoktalar: cizgiNoktalari, rotalar: verisi.rotalar }) : null),
+    // Kart nesnesi her çizimde yeniden kurulur; çizgi yalnız hedefin kimliği ve konumu değişince yeniden hesaplanır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [siradakiHedef?.placeId, siradakiHedef?.konum?.lat, siradakiHedef?.konum?.lng, konum, cizgiNoktalari, verisi.rotalar],
+  );
+  const siradakiCizgi = useMemo(() => konumCizgisiYolu(siradakiYol), [siradakiYol]);
+  const siradakiKatmani = useMemo(() => (siradakiCizgi ? [siradakiCizgi] : undefined), [siradakiCizgi]);
   // #873 KK3: çizgi önbellekteki yolu izliyorsa kart kalan mesafe ve süreyi o yolun kalan uzunluğundan yazar (çizgi ile aynı yol).
   const kalanYolM = siradakiYol?.yoldan ? yolUzunluguM(siradakiYol.noktalar) : null;
   const cizgiler = siradakiCizgi ? [...rotaCizgileri, siradakiCizgi] : rotaCizgileri;
@@ -797,7 +814,7 @@ function ProgramSekmesi({
     // #873 KK2: mekan paneli açıkken alt pay Konumum'un ölçülen yeriyle aynı kaynaktan (panelin yarım hali + 12) + 4.
     const alt = seciliMekan ? (panelUstuAlt || konumumPanelUstuAlt(ekran.height, 0)) + 4 : geziKartiAcik ? (geziKartiH || GEZI_KARTI_TAHMINI) + 16 : 24;
     if (hedef) setKonumSigdir({ imza: sigdirImza, sigdir: { noktalar: [k, hedef], ust: ustYukseklik + 16, alt } });
-    else setOdak((o) => ({ konum: k, zoom: Math.max(15, sonZoom.current), sayac: (o?.sayac ?? 0) + 1 }));
+    else setOdak((o) => odakIstegi(o, k, Math.max(15, sonZoom.current)));
   };
   const konumumaGit = () => {
     if (izin === 'sorulmadi') return konumIste();
@@ -1142,7 +1159,10 @@ function ProgramSekmesi({
     if (k) {
       setKartDurakId(k.durakId);
       // #310: gezi günü kartı (Konumum düğmesiyle) daha uzun — pin kartın üstünde kalsın.
-      if (prog.bugun && k.konum) setOdak({ ...kartKamerasi({ konum: k.konum, zoom: 15, ekranYukseklik: ekran.height, kartYukseklik: GEZI_KARTI_TAHMINI }), sayac: 1 });
+      if (prog.bugun && k.konum) {
+        const kamera = kartKamerasi({ konum: k.konum, zoom: 15, ekranYukseklik: ekran.height, kartYukseklik: GEZI_KARTI_TAHMINI });
+        setOdak(odakIstegi(undefined, kamera.konum, kamera.zoom));
+      }
     }
   }
 
@@ -1400,7 +1420,7 @@ function ProgramSekmesi({
   // KK4: numaralı gün haritası — günün atlanmamış durakları gün renginde, çizgiler önbellekteki rota ya da kuş uçuşu.
   const detayPinleri = planSatir.flatMap((r) => {
     const k = r.numara !== null && r.durak.id !== gizliDurak ? konumu(r.mekan) : null;
-    return k ? [{ id: `gd:${r.durak.id}`, tur: 'durak' as const, konum: k, renk: gunRengi(gun?.index ?? 1), etiket: String(r.numara), tamam: !!prog?.bugun && r.durum === 'gecildi' }] : [];
+    return k ? [gunDuragiPini({ id: `gd:${r.durak.id}`, konum: k, gunNo: gun?.index ?? 1, sira: r.numara, tamam: !!prog?.bugun && r.durum === 'gecildi' })] : [];
   });
   const detayOzeti =
     planSatir.length === 0
@@ -1630,8 +1650,13 @@ function ProgramSekmesi({
         harita={{
           merkez: haritaAcilis.merkez,
           zoom: haritaAcilis.zoom,
-          pinler,
-          cizgiler,
+          // #907: katmanlar — gün durakları (diğer günler soluk), otel ve konum tek pin katmanında; seçili günün çizgisi;
+          // gezi gününde konumdan sıradaki durağa çizgi.
+          katmanlar: [
+            { ad: 'program', pinler },
+            { ad: 'gunCizgisi', cizgiler: rotaCizgileri },
+            { ad: 'konumCizgisi', cizgiler: siradakiKatmani },
+          ],
           sigdir: konumSigdir ?? sigdirma,
           // #310 KK5: gezi gününde ara sokak adları açık.
           stil: geziModu ? 'gezi' : 'acik',

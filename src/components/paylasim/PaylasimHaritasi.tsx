@@ -1,8 +1,7 @@
-// #550: paylaşılan gezinin haritası. Yerelde doğrudan `Harita` (main'deki gibi); web'de `PaylasimHaritasi.web.tsx`
+// #550: paylaşılan gezinin haritası. Yerelde doğrudan harita çekirdeği (#907); web'de `PaylasimHaritasi.web.tsx`
 // haritayı ayrı parça olarak yalnız "Haritada gör"e basınca indirir.
-import { Harita } from '@/components/harita/Harita';
-import type { HaritaProps } from '@/components/harita/tipler';
+import { HaritaCekirdegi, type HaritaCekirdegiProps } from '@/components/harita/HaritaCekirdegi';
 
-export function PaylasimHaritasi(props: HaritaProps) {
-  return <Harita {...props} />;
+export function PaylasimHaritasi(props: HaritaCekirdegiProps) {
+  return <HaritaCekirdegi {...props} />;
 }
