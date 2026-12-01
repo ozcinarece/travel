@@ -345,11 +345,23 @@ export function GunlerV7({ satirlar, onGun }: { satirlar: GunSatiriV7[]; onGun: 
 }
 
 export function ListemSatiriV7({ alt, onPress }: { alt: string | null; onPress: () => void }) {
+  return <GirisSatiriV7 ikon="kalpV7" baslik={t('seyahatV7.listem')} alt={alt} onPress={onPress} />;
+}
+
+/**
+ * Gezi sayfasının giriş satırı ("Listem" ile aynı biçim: 44 pt, ikon 20 Gece, başlık 15/700, sağda 13 `#5B6178` alt metin ve ›).
+ * #869 KK10: "Çanta · N/M hazır · K eşya üstlenilmedi ›" de bu satırla (alt metin tek satır, sığmazsa kısalır).
+ */
+export function GirisSatiriV7({ ikon, baslik, alt, etiket, onPress }: { ikon: 'kalpV7' | 'canta'; baslik: string; alt: string | null; etiket?: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={s.gunSatiri}>
-      <Ikon ad="kalpV7" boyut={20} renk={renk.ana} kalinlik={2} />
-      <Text style={[s.satirBaslik, s.esnek]}>{t('seyahatV7.listem')}</Text>
-      {alt ? <Text style={s.satirAlt}>{alt}</Text> : null}
+    <Pressable accessibilityRole="button" accessibilityLabel={etiket} onPress={onPress} style={s.gunSatiri}>
+      <Ikon ad={ikon} boyut={20} renk={renk.ana} kalinlik={2} />
+      <Text style={[s.satirBaslik, s.girisBaslik]}>{baslik}</Text>
+      {alt ? (
+        <Text style={[s.satirAlt, s.girisAlt]} numberOfLines={1}>
+          {alt}
+        </Text>
+      ) : null}
       <Ikon ad="ileri" boyut={18} renk={anaV5.ok} kalinlik={2.4} />
     </Pressable>
   );
@@ -505,6 +517,9 @@ const s = StyleSheet.create({
   esnek: { flex: 1 },
   satirBaslik: { fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
   satirAlt: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
+  // Başlık kısalmaz, boşluğu doldurur; uzun alt metin kısalır.
+  girisBaslik: { flexGrow: 1, flexShrink: 0 },
+  girisAlt: { flexShrink: 1 },
   soluk: { color: anaV5.ikincil },
   planSatiri: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, minHeight: 44 },
   planDaire: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

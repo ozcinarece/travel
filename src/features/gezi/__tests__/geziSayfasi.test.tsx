@@ -220,6 +220,8 @@ describe('#181 KK13 · #308 v7: Gezi sayfası açılışında Google isteği yok
     expect(getByText('Günler')).toBeTruthy();
     expect(queryAllByText(/Odunpazarı Evleri/).length).toBeGreaterThan(0);
     expect(getByText('1 yer günsüz')).toBeTruthy();
+    // #869 KK10: gezi öncesi modunda görünür çanta girişi (çanta boşken yalnız "Çanta ›").
+    expect(getAllByRole('button', { name: 'Çanta' })).toHaveLength(1);
     // KK6: kalkan kartlar yok.
     expect(queryByText('Eskişehir rehberi')).toBeNull();
     expect(queryByText("Eskişehir'de bir hafta sonu")).toBeNull();
@@ -242,8 +244,9 @@ describe('#181 KK13 · #308 v7: Gezi sayfası açılışında Google isteği yok
     expect(getAllByText('Odunpazarı Evleri').length).toBeGreaterThan(0);
     expect(getAllByRole('button', { name: 'Yol tarifi' })).toHaveLength(1);
     expect(getByText('Bugünün planı')).toBeTruthy();
-    // Gezi modunda Sıradaki adım yok; bağlantı varken şerit yok.
+    // Gezi modunda Sıradaki adım yok; bağlantı varken şerit yok. #869 KK10: çanta girişi yalnız gezi öncesinde.
     expect(queryByText('SIRADAKİ ADIM')).toBeNull();
+    expect(queryByText('Çanta')).toBeNull();
     expect(queryByText(/Çevrimdışı/)).toBeNull();
     expect(mockSayac.invoke).toEqual([]);
     expect(fetchSahte).not.toHaveBeenCalled();

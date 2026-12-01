@@ -8,18 +8,35 @@
 // hiçbir şey yazılmaz, madde herkes için olduğu gibi (getiren ve "çantada" dahil) kalır.
 // #817 (kanvas r40 `Canta_v21_*`): "Başkasına ver" yalnız verilecek biri varsa sunulur (KK2: tek kişilik gezide kaydırmada "Ver"
 // ve uzun basma yok); çekmece "Kime verilsin?" (KK3).
+// #869 (kanvas r39 `Canta_v28_Benim` · `Canta_v28_HizliEkle`, not `nProf28`): başlık gezi adı, "18–20 Eylül · türler", "N / M
+// hazır" ve ince çubuk; alt çizgili sekmeler "Benim çantam (N) · Ortak liste (N)" (KK8). Satırdaki "↗ Ortak" maddeyi benim
+// adıma ortak listeye geçirir; bantta "{ad} ortağa geçti · Geri al" (5 sn; işlem bant kapanınca yazılır). "+ Eşya ekle" ve ortak
+// listedeki ekleme Hızlı ekle'yi açar (KK9). Başlıktaki ⋯ menüsü kanvasta yok: "Listemden doldur" (ve gezinin türü) ilk
+// açılışta, boş haldeki düğmede ve başlığın "tarih · türler" satırına dokununca açılır.
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { BenimCantam } from '@/components/canta/BenimCantam';
-import { CantaBandi, CantaBasligi, CantaSecici, type CantaKipi } from '@/components/canta/CantaParcalari';
-import { EsyaSayfasi, type EsyaKaydi } from '@/components/canta/EsyaSayfasi';
+import { CantaBandi, CantaBasligiV28, CantaSekmeleri, type CantaKipi } from '@/components/canta/CantaParcalari';
+import { HizliEkle, type YeniEsya } from '@/components/canta/HizliEkle';
 import { BaskasinaVerSayfasi, OrtakSayfasi } from '@/components/canta/KimGetirecek';
 import { ListedenDoldur } from '@/components/canta/ListedenDoldur';
 import { OrtakListe } from '@/components/canta/OrtakListe';
-import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
-import { adaGoreTekil, cantaKisileri, ortakOzeti, ustlendiklerim, type CantaMaddesi, type OzelKategori, type UyanEsya } from '@/features/canta/canta';
+import {
+  adAnahtari,
+  adaGoreTekil,
+  cantaAltSatiri,
+  cantaKisileri,
+  GECICI_ONEK,
+  ilerleme,
+  ortakOzeti,
+  ustlendiklerim,
+  type CantaMaddesi,
+  type Esya,
+  type OzelKategori,
+  type UyanEsya,
+} from '@/features/canta/canta';
 import {
   useBaskasinaVer,
   useCantam,
@@ -29,7 +46,6 @@ import {
   useDoldurmaGosterildiYaz,
   useEsyaKaydet,
   useEsyalar,
-  useKategoriEkle,
   useMaddeCikar,
   useMaddeIsaretle,
   useMaddeleriEkle,
@@ -38,6 +54,7 @@ import {
   useOrtakGuncelle,
   useOrtakSil,
   useOrtakUstlen,
+  useOrtagaGec,
   useOzelKategoriler,
   UstlenildiHatasi,
 } from '@/features/canta/sorgular';
@@ -80,7 +97,7 @@ export default function CantaEkrani() {
   );
 }
 
-type Kip = 'doldur' | CantaKipi;
+type Kip = 'doldur' | 'hizli' | CantaKipi;
 
 type Props = {
   seyahat: Seyahat;
@@ -94,8 +111,11 @@ type Props = {
   doldurmaGosterildi: boolean;
 };
 
-/** Bantta "Geri al" ile bekleyen işlem: ortak maddeyi silme ya da "Başkasına ver". */
-type Bekleyen = { metin: string; tip: 'sil'; madde: CantaMaddesi } | { metin: string; tip: 'ver'; madde: CantaMaddesi; kisiId: string };
+/** Bantta "Geri al" ile bekleyen işlem: ortak maddeyi silme, "Başkasına ver" ya da (#869 KK8) "↗ Ortak". */
+type Bekleyen =
+  | { metin: string; tip: 'sil'; madde: CantaMaddesi }
+  | { metin: string; tip: 'ver'; madde: CantaMaddesi; kisiId: string }
+  | { metin: string; tip: 'ortaga'; madde: CantaMaddesi };
 /** Ekran hatası: bantta metin ve (varsa) "Tekrar dene". */
 type Hata = { metin: string; tekrar?: () => void; olay: number };
 
@@ -108,12 +128,12 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   const isaretleMaddesi = useMaddeIsaretle(seyahat.id);
   const cikar = useMaddeCikar(seyahat.id);
   const esyaKaydet = useEsyaKaydet();
-  const kategoriEkle = useKategoriEkle();
   const ortakEkle = useOrtakEkle(seyahat.id);
   const ortakGuncelle = useOrtakGuncelle(seyahat.id);
   const ortakSil = useOrtakSil(seyahat.id);
   const ortakUstlen = useOrtakUstlen(seyahat.id);
   const baskasinaVer = useBaskasinaVer(seyahat.id);
+  const ortagaGec = useOrtagaGec(seyahat.id);
   const gosterildiYaz = useDoldurmaGosterildiYaz(seyahat.id);
   // KK5 · #806 KK3: doldurma sayfası bu gezide bana yalnız ilk açılışta (çantam boşken) kendiliğinden gelir. İlk açılışta bayrak
   // yazılır (çanta doluyken de: ilk açılış geçti); sonra çanta boşalsa da gelmez, ⋯ menüsünden ya da boş haldeki düğmeden açılır.
@@ -124,12 +144,12 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   useEffect(() => {
     if (bayrakYazilacak) gosterildiMutate();
   }, [bayrakYazilacak, gosterildiMutate]);
-  // Doldurma sayfasından dönülecek sekme.
+  // Doldurma ve Hızlı ekle sayfasından dönülecek sekme.
   const [sekme, setSekme] = useState<CantaKipi>('benim');
-  const [menuAcik, setMenuAcik] = useState(false);
-  const [sayfa, setSayfa] = useState(0);
-  // "Eşya ekle" sayfasındaki hata (sayfanın içinde, Kaydet'in üstünde).
-  const [esyaHata, setEsyaHata] = useState<string | null>(null);
+  // #869 KK8: "Profil listenden otomatik doldu" yalnız ilk açılışta, doldurma bu açılışta eşya eklediyse.
+  const [otomatikDoldu, setOtomatikDoldu] = useState(false);
+  // Hızlı ekle her açılışta yeniden kurulur (kutu boş, "az önce eklendi" boş).
+  const [hizliAnahtar, setHizliAnahtar] = useState(0);
   // Ekran hatası (alttaki koyu bant).
   const [hata, setHataDurumu] = useState<Hata | null>(null);
   // KK8: "Ortak listeye ekle" / satıra dokununca "Kim getirecek?" (`anahtar` her açılışta sayfayı yeniden kurar).
@@ -147,6 +167,8 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     const tekrar = () => yaz(b);
     if (b.tip === 'sil') {
       ortakSil.mutate(b.madde.id, { onError: () => hataGoster(tekrar) });
+    } else if (b.tip === 'ortaga') {
+      ortagaGec.mutate(b.madde, { onError: () => hataGoster(tekrar) });
     } else if (b.madde.kapsam === 'ortak') {
       ortakGuncelle.mutate({ id: b.madde.id, getiren_id: b.kisiId }, { onError: () => hataGoster(tekrar) });
     } else {
@@ -165,12 +187,22 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   if (bekleyen && (bekleyen.tip === 'sil' || bekleyen.madde.kapsam === 'kisisel')) gizli.add(bekleyen.madde.id);
   if (ortakSil.isPending && ortakSil.variables) gizli.add(ortakSil.variables);
   if (baskasinaVer.isPending && baskasinaVer.variables) gizli.add(baskasinaVer.variables.id);
+  if (ortagaGec.isPending && ortagaGec.variables) gizli.add(ortagaGec.variables.id);
   const maddeler = gizli.size ? sunucuMaddeler.filter((m) => !gizli.has(m.id)) : sunucuMaddeler;
-  const ortak = sunucuOrtak
-    .filter((m) => !gizli.has(m.id))
-    .map((m) => (bekleyen?.tip === 'ver' && bekleyen.madde.id === m.id ? { ...m, getiren_id: bekleyen.kisiId, cantada: false } : m));
-  // "Eşya listeme de kaydet": listeye yazılan eşya (madde eklenemezse yeniden denemede listeye ikinci kez yazılmasın).
-  const kaydedilenEsya = useRef<string | null>(null);
+  // #869 KK8: "↗ Ortak" bandı açıkken (ve yazılırken) madde ortak listede benim adıma görünür (özel kategori düşer).
+  const gecen = bekleyen?.tip === 'ortaga' ? bekleyen.madde : ortagaGec.isPending ? ortagaGec.variables : undefined;
+  const ortak = [
+    ...sunucuOrtak
+      .filter((m) => !gizli.has(m.id))
+      .map((m) => (bekleyen?.tip === 'ver' && bekleyen.madde.id === m.id ? { ...m, getiren_id: bekleyen.kisiId, cantada: false } : m)),
+    // Geçici satır (`GECICI_ONEK`): gerçek kimlik yazılınca gelir; o zamana kadar satır etkileşimsiz. Özel kategori "Diğer" olur
+    // (veritabanıyla aynı).
+    ...(gecen && benId
+      ? [{ ...gecen, id: `${GECICI_ONEK}${gecen.id}`, kapsam: 'ortak' as const, sahip_id: null, getiren_id: benId, kategori: gecen.kategori ?? 'diger', kategori_id: null, esya_id: null }]
+      : []),
+  ];
+  // "Profilime de kaydet": listeye yazılan eşya (madde eklenemezse yeniden denemede listeye ikinci kez yazılmasın).
+  const kaydedilenEsya = useRef<{ ad: string; id: string } | null>(null);
   const geziAdi = seyahatAdi(seyahat);
   const kisiler = cantaKisileri(uyeler, benId, yuzRengi);
   // KK9: verilecek kişiler — ben ve (ortak maddede) bugünkü getiren hariç. #817 KK2: kimse yoksa "Ver" sunulmaz.
@@ -194,7 +226,10 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     ekle.mutate(
       adaGoreTekil(secilen).map((e) => ({ ad: e.ad, esya_id: e.id, ...(e.kategori ? { kategori: e.kategori, kategori_id: null } : { kategori: null, kategori_id: e.kategori_id! }) })),
       {
-        onSuccess: () => setKip(sekme),
+        onSuccess: () => {
+          if (ilkKip === 'doldur' && secilen.length > 0) setOtomatikDoldu(true);
+          setKip(sekme);
+        },
         onError: () => hataGoster(() => doldur(secilen, yeniTurler)),
         onSettled: () => {
           gonderiliyor.current = false;
@@ -211,25 +246,49 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     hataKapat();
     setKip('doldur');
   };
-  const esyaEkle = async (k: EsyaKaydi) => {
-    if (gonderiliyor.current) return;
-    gonderiliyor.current = true;
-    setEsyaHata(null);
-    const kategori = k.kategori ? { kategori: k.kategori, kategori_id: null } : { kategori: null, kategori_id: k.kategori_id! };
-    try {
-      // "Eşya listeme de kaydet": önce profildeki listeye, sonra (kaynağıyla) çantaya.
-      if (k.listemeKaydet && !kaydedilenEsya.current) {
-        kaydedilenEsya.current = (await esyaKaydet.mutateAsync({ id: null, ad: k.ad, etiketler: k.etiketler, ...kategori })).id;
-      }
-      await ekle.mutateAsync([{ ad: k.ad, esya_id: k.listemeKaydet ? kaydedilenEsya.current : null, ...kategori }]);
-      kaydedilenEsya.current = null;
-      setSayfa(0);
-    } catch {
-      setEsyaHata(t('canta.esya.kaydedilemedi'));
-    } finally {
-      gonderiliyor.current = false;
+  // #869 KK9: Hızlı ekle. Benim çantam'da eşleşen profil eşyası kaynağıyla çantama; ortak listede getireni boş ("Üstlenilmedi").
+  const hizliKip: CantaKipi = sekme;
+  const esyalarim = esyalar.data ?? [];
+  const hizliEsyaEkle = async (e: Esya) => {
+    if (hizliKip === 'ortak') {
+      await ortakEkle.mutateAsync({ ad: e.ad, getiren_id: null, kategori: e.kategori });
+      return;
     }
+    await ekle.mutateAsync([{ ad: e.ad, esya_id: e.id, ...(e.kategori ? { kategori: e.kategori, kategori_id: null } : { kategori: null, kategori_id: e.kategori_id! }) }]);
   };
+  // Yeni eşya: "Profilime de kaydet" önce profildeki listeye (aynı adlı eşya varsa o kullanılır), sonra hedef listeye. "Ortak
+  // listeye ekle" (yalnız Benim çantam'dan): ortak listeye benim adıma (KK8'deki "↗ Ortak" gibi).
+  const hizliYeniEkle = async ({ ad, secim, profilimeKaydet, ortaga }: YeniEsya) => {
+    let esyaId: string | null = null;
+    if (profilimeKaydet) {
+      const varOlan = esyalarim.find((e) => adAnahtari(e.ad) === adAnahtari(ad));
+      if (varOlan) esyaId = varOlan.id;
+      else if (kaydedilenEsya.current && adAnahtari(kaydedilenEsya.current.ad) === adAnahtari(ad)) esyaId = kaydedilenEsya.current.id;
+      else {
+        esyaId = (await esyaKaydet.mutateAsync({ id: null, ad, etiketler: [], ...secim })).id;
+        kaydedilenEsya.current = { ad, id: esyaId };
+      }
+    }
+    if (hizliKip === 'ortak' || ortaga) {
+      await ortakEkle.mutateAsync({ ad, getiren_id: hizliKip === 'ortak' ? null : (benId ?? null), kategori: secim.kategori });
+    } else {
+      await ekle.mutateAsync([{ ad, esya_id: esyaId, ...secim }]);
+    }
+    kaydedilenEsya.current = null;
+  };
+  // #869: sekme değişince ve Hızlı ekle açılınca bekleyen "↗ Ortak" hemen yazılır (geçici satır ortak listede işlem görmesin).
+  const ortagiKesinlestir = () => {
+    if (islem.bekleyen?.tip === 'ortaga') islem.kapat();
+  };
+  const hizliAc = () => {
+    ortagiKesinlestir();
+    hataKapat();
+    kaydedilenEsya.current = null;
+    setHizliAnahtar((x) => x + 1);
+    setKip('hizli');
+  };
+  // #869 KK8 "↗ Ortak": satır hemen düşer, ortak listede benim adıma görünür; bantta "{ad} ortağa geçti" + Geri al (5 sn).
+  const ortaga = (m: CantaMaddesi) => bekleyenBaslat({ tip: 'ortaga', madde: m, metin: t('canta.v28.ortagaGecti', { ad: m.ad }) });
 
   // Ortak madde değişikliği (iyimser): hata olursa satır geri döner, bantta "Kaydedilemedi" + "Tekrar dene".
   const ortakDegistir = (d: { id: string; ad?: string; getiren_id?: string | null; cantada?: boolean }) => {
@@ -299,6 +358,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   // KK+P2-1: kaydırıp Sil — satır düşer, bantta "{ad} silindi" + "Geri al" (5 sn).
   const ortakMaddeyiSil = (m: CantaMaddesi) => bekleyenBaslat({ tip: 'sil', madde: m, metin: t('canta.bant.silindi', { ad: m.ad }) });
   const sekmeSec = (k: CantaKipi) => {
+    if (k !== kip) ortagiKesinlestir();
     hataKapat();
     setSekme(k);
     setKip(k);
@@ -323,7 +383,22 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
       }
     />
   ) : null;
-  const secici = <CantaSecici kip={kip === 'ortak' ? 'ortak' : 'benim'} benimSayi={maddeler.length + benimOrtak.length} ortakSayi={ozet.toplam} ustlenilmedi={ozet.ustlenilmedi} onSec={sekmeSec} />;
+  const ust = (
+    <>
+      <CantaBasligiV28
+        baslik={geziAdi}
+        alt={cantaAltSatiri(seyahat, turler)}
+        onGeri={geri}
+        ilerleme={ilerleme([...benimOrtak, ...maddeler])}
+        // Tarih · türler satırı "Listemden doldur"u açar (tür orada değişir); ⋯ menüsü kanvasta yok.
+        onAlt={() => {
+          ortagiKesinlestir();
+          doldurAc();
+        }}
+      />
+      <CantaSekmeleri kip={kip === 'ortak' ? 'ortak' : 'benim'} benimSayi={maddeler.length + benimOrtak.length} ortakSayi={ozet.toplam} onSec={sekmeSec} />
+    </>
+  );
   const kisiAdi = (id: string) => kisiler.find((k) => k.id === id)?.ad ?? t('canta.ortak.birUye');
 
   return (
@@ -348,17 +423,25 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
           onEkle={doldur}
           onBosBasla={bosBasla}
         />
+      ) : kip === 'hizli' ? (
+        <HizliEkle
+          key={hizliAnahtar}
+          kip={hizliKip}
+          geziAdi={geziAdi}
+          esyalar={esyalarim}
+          ozelKategoriler={ozelKategoriler}
+          mevcutAdlar={(hizliKip === 'ortak' ? ortak : [...maddeler, ...benimOrtak]).map((m) => m.ad)}
+          mevcutEsyaIdleri={hizliKip === 'ortak' ? [] : maddeler.flatMap((m) => (m.esya_id ? [m.esya_id] : []))}
+          onGeri={() => setKip(sekme)}
+          onEsyaEkle={hizliEsyaEkle}
+          onYeniEkle={hizliYeniEkle}
+        />
       ) : kip === 'ortak' ? (
         <OrtakListe
           ortak={ortak}
           kisiler={kisiler}
           benId={benId}
-          ust={
-            <>
-              <CantaBasligi geziAdi={geziAdi} turler={turler} onGeri={geri} />
-              {secici}
-            </>
-          }
+          ust={ust}
           bant={bant}
           onUstlen={ustlen}
           onIsaretle={isaretle}
@@ -369,49 +452,24 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
           onVer={setVerilecek}
           verilebilir={(m) => verAdaylari(m).length > 0}
           onSil={ortakMaddeyiSil}
-          onEkle={() => {
-            setOrtakHata(null);
-            setOrtakSayfa({ anahtar: Date.now(), madde: null });
-          }}
+          onEkle={hizliAc}
         />
       ) : (
         <BenimCantam
-          geziAdi={geziAdi}
-          turler={turler}
           maddeler={maddeler}
           ustlendiklerim={benimOrtak}
           ozelKategoriler={ozelKategoriler}
-          secici={secici}
+          ust={ust}
           bant={bant}
-          onGeri={geri}
-          onMenu={() => setMenuAcik(true)}
+          otomatikDoldu={otomatikDoldu}
           onDoldur={doldurAc}
           onIsaretle={isaretle}
           onCikar={(m) => cikarMaddeyi(m.id)}
+          onOrtaga={ortaga}
           onVer={digerUyeVar ? setVerilecek : undefined}
-          onEsyaEkle={() => {
-            setEsyaHata(null);
-            kaydedilenEsya.current = null;
-            setSayfa(1);
-          }}
+          onEsyaEkle={hizliAc}
         />
       )}
-      {/* #806 KK+T1 (kanvas r38 `Canta_v20_Haller` 1): başlıksız çekmece, tek satır "Listemden doldur", altında Vazgeç. */}
-      <SecimMenusu acik={menuAcik} gorunus="v7p" onKapat={() => setMenuAcik(false)} secenekler={[{ etiket: t('canta.benim.listedenDoldur'), onPress: doldurAc }]} />
-      {sayfa > 0 ? (
-        <EsyaSayfasi
-          key={sayfa}
-          acik
-          onKapat={() => setSayfa(0)}
-          ozelKategoriler={ozelKategoriler}
-          mod="canta"
-          geziTurleri={turler}
-          mesgul={ekle.isPending || esyaKaydet.isPending}
-          hata={esyaHata}
-          onKaydet={(k) => void esyaEkle(k)}
-          onKategoriEkle={(ad) => kategoriEkle.mutateAsync(ad)}
-        />
-      ) : null}
       {ortakSayfa ? (
         <OrtakSayfasi
           key={ortakSayfa.anahtar}

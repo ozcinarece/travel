@@ -7,7 +7,7 @@ import { ScrollView } from 'react-native';
 import type { CantaMaddesi, Esya, UyanEsya } from '@/features/canta/canta';
 
 import { BenimCantam } from '../BenimCantam';
-import { CantaBandi, CantaSecici } from '../CantaParcalari';
+import { CantaBandi, CantaBasligiV28, CantaSekmeleri } from '../CantaParcalari';
 import { EsyaSayfasi, type EsyaKaydi } from '../EsyaSayfasi';
 import { ListedenDoldur } from '../ListedenDoldur';
 
@@ -246,7 +246,7 @@ describe('#800 KK5 eşya listesi okunamazsa', () => {
   });
 });
 
-describe('#800 KK6 Benim çantam', () => {
+describe('#800 KK6 · #869 KK8 Benim çantam', () => {
   const maddeler = [
     madde('Telefon şarj aleti', 'elektronik', true),
     madde('Powerbank', 'elektronik', true),
@@ -255,67 +255,89 @@ describe('#800 KK6 Benim çantam', () => {
     madde('Kafa lambası', 'kamp_ekipmani', false),
   ];
 
-  it('başlık ve tür, "N/M çantada", gruplar x/y, onay daireleri checkbox; dokununca işaret değişir', () => {
+  it('ince gri kategori bantları "KATEGORİ x/y", kare onay kutuları checkbox, her satırda "↗ Ortak"; altta "+ Eşya ekle"', () => {
     const onIsaretle = jest.fn<(m: CantaMaddesi) => void>();
-    const onMenu = jest.fn();
+    const onOrtaga = jest.fn<(m: CantaMaddesi) => void>();
     const onEsyaEkle = jest.fn();
     render(
       <BenimCantam
-        geziAdi="Kazdağları hafta sonu"
-        turler={['araba', 'kamp']}
         maddeler={maddeler}
         ozelKategoriler={[]}
-        onGeri={() => {}}
-        onMenu={onMenu}
+        ust={null}
         onDoldur={() => {}}
         onIsaretle={onIsaretle}
         onCikar={() => {}}
+        onOrtaga={onOrtaga}
         onEsyaEkle={onEsyaEkle}
       />,
     );
-    expect(screen.getByText('Çanta')).toBeTruthy();
-    expect(screen.getByText('Kazdağları hafta sonu · Kamp, Araba yolculuğu')).toBeTruthy();
-    expect(screen.getAllByText('3/5 çantada').length).toBeGreaterThan(0);
     expect(screen.getByText('ELEKTRONİK')).toBeTruthy();
+    expect(screen.getByText('KAMP EKİPMANI')).toBeTruthy();
     expect(screen.getByText('2/3')).toBeTruthy();
     expect(screen.getByText('1/2')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Powerbank' }).props.accessibilityState).toEqual({ checked: true });
     expect(screen.getByRole('checkbox', { name: 'Kafa lambası' }).props.accessibilityState).toEqual({ checked: false });
     fireEvent.press(screen.getByRole('checkbox', { name: 'Kafa lambası' }));
     expect(onIsaretle).toHaveBeenCalledWith(expect.objectContaining({ ad: 'Kafa lambası', cantada: false }));
+    // "↗ Ortak": her satırda, tek dokunuş.
+    expect(screen.getAllByText('↗ Ortak')).toHaveLength(5);
+    fireEvent.press(screen.getByRole('button', { name: 'Ortak listeye geçir · Uyku tulumu' }));
+    expect(onOrtaga).toHaveBeenCalledWith(expect.objectContaining({ ad: 'Uyku tulumu' }));
     // Kaydırınca çıkan düğme ekran okuyucuya da açık.
     expect(screen.getByLabelText('Bu geziden çıkar · Powerbank')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Çanta menüsü'));
-    expect(onMenu).toHaveBeenCalled();
-    fireEvent.press(screen.getByLabelText('Eşya ekle'));
+    fireEvent.press(screen.getByRole('button', { name: 'Eşya ekle' }));
     expect(onEsyaEkle).toHaveBeenCalled();
+    expect(screen.getByText('+ Eşya ekle')).toBeTruthy();
+    // "Profil listenden otomatik doldu" yalnız ilk açılışta (ekran verir).
+    expect(screen.queryByText('Profil listenden otomatik doldu')).toBeNull();
     expect(screen.queryByText('Çantan boş')).toBeNull();
+    // Eski ⋯ menüsü yok (kanvas r39'da başlıkta yok).
+    expect(screen.queryByLabelText('Çanta menüsü')).toBeNull();
   });
 
-  it('#806 KK+T3: boşken ilerleme yok; "Çantan boş", açıklama ve "Listemden doldur"; KK1: bant alt alanın üstünde', () => {
+  it('"Profil listenden otomatik doldu" verilince altta, "Diğer" grubu en sonda; üstlendiğim ortak eşyada "↗ Ortak" yok', () => {
+    const ortak = { ...madde('Çadır', 'kamp_ekipmani', false), id: 'o1', kapsam: 'ortak' as const, sahip_id: null, getiren_id: 'ben' };
+    render(
+      <BenimCantam
+        maddeler={[madde('Şemsiyelik', 'diger', false), madde('Powerbank', 'elektronik', false)]}
+        ustlendiklerim={[ortak]}
+        ozelKategoriler={[]}
+        ust={null}
+        otomatikDoldu
+        onDoldur={() => {}}
+        onIsaretle={() => {}}
+        onCikar={() => {}}
+        onOrtaga={() => {}}
+        onEsyaEkle={() => {}}
+      />,
+    );
+    expect(screen.getByText('Profil listenden otomatik doldu')).toBeTruthy();
+    const basliklar = screen.getAllByRole('header').map((h) => h.props.children);
+    expect(basliklar).toEqual(['ÜSTLENDİĞİN ORTAK EŞYALAR', 'ELEKTRONİK', 'DİĞER']);
+    expect(screen.queryByRole('button', { name: 'Ortak listeye geçir · Çadır' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Çadır' })).toBeTruthy();
+  });
+
+  it('#806 KK+T3: boşken "Çantan boş", açıklama ve "Listemden doldur"; KK1: bant alt alanın üstünde', () => {
     const onDoldur = jest.fn();
     render(
       <BenimCantam
-        geziAdi="Kazdağları hafta sonu"
-        turler={[]}
         maddeler={[]}
         ozelKategoriler={[]}
+        ust={null}
         bant={<CantaBandi metin="Kaydedilemedi" eylem={{ metin: 'Tekrar dene', onPress: () => {} }} />}
-        onGeri={() => {}}
-        onMenu={() => {}}
         onDoldur={onDoldur}
         onIsaretle={() => {}}
         onCikar={() => {}}
+        onOrtaga={() => {}}
         onEsyaEkle={() => {}}
       />,
     );
     expect(screen.getByText('Çantan boş')).toBeTruthy();
     expect(screen.getByText('Listendeki uygun eşyaları tek seferde ekleyebilirsin.')).toBeTruthy();
-    expect(screen.queryByText('0/0 çantada')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Listemden doldur' }));
     expect(onDoldur).toHaveBeenCalled();
-    // Bant kaydırılan listenin içinde değil: alt alanla aynı düzeyde, mutlak konumda.
-    // Kanvas r38 Haller 4: turuncu düğmenin 12 pt üstü = alttan 111 (alan 1 + 12 + 52 + 34).
+    // Bant kaydırılan listenin içinde değil: alt alanla aynı düzeyde, mutlak konumda (ölçülene kadar 1 + 12 + 52 + 34 = 99, +12).
     expect(screen.getByTestId('canta-bant-yeri').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ position: 'absolute', left: 16, right: 16 }), { bottom: 111 }]));
     expect(screen.getByTestId('canta-bandi')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tekrar dene' })).toBeTruthy();
@@ -325,17 +347,14 @@ describe('#800 KK6 Benim çantam', () => {
 describe('#822 KK3 bant son satırı örtmez', () => {
   const ekran = (bant: boolean) => (
     <BenimCantam
-      geziAdi="Kazdağları hafta sonu"
-      turler={[]}
       maddeler={[madde('Powerbank', 'elektronik', false)]}
       ozelKategoriler={[]}
-      secici={null}
+      ust={null}
       bant={bant ? <CantaBandi metin="Kaydedilemedi" eylem={{ metin: 'Tekrar dene', onPress: () => {} }} /> : null}
-      onGeri={() => {}}
-      onMenu={() => {}}
       onDoldur={() => {}}
       onIsaretle={() => {}}
       onCikar={() => {}}
+      onOrtaga={() => {}}
       onEsyaEkle={() => {}}
     />
   );
@@ -393,22 +412,36 @@ describe('#822 KK3 Listemden doldur: hata bandı son satırları örtmez', () =>
   });
 });
 
-describe('#822 KK1 seçici', () => {
-  it('"Ortak (n · m boşta)" tek Text; bütün yazı birlikte %85e kadar küçülür (iki basamaklı sayı)', () => {
-    render(<CantaSecici kip="benim" benimSayi={13} ortakSayi={12} ustlenilmedi={10} onSec={() => {}} />);
-    const metin = screen.getByText('Ortak (12 · 10 boşta)');
-    expect(metin.props.children).toBe('Ortak (12 · 10 boşta)');
-    expect(metin.props.numberOfLines).toBe(1);
-    expect(metin.props.adjustsFontSizeToFit).toBe(true);
-    expect(metin.props.minimumFontScale).toBe(0.85);
-    // Sekmenin içinde tek yazı: iki parça, iki yazı boyutu yok.
-    expect(screen.getByRole('tab', { name: 'Ortak (12 · 10 boşta)' })).toBeTruthy();
-    expect(screen.queryByText(/üstlenilmedi/)).toBeNull();
+describe('#869 KK8 başlık ve sekmeler', () => {
+  it('gezi adı, alt satır, "N / M hazır" ve ince çubuk', () => {
+    render(<CantaBasligiV28 baslik="Kazdağları hafta sonu" alt="12–13 Aralık · Kamp · Araba yolculuğu" onGeri={() => {}} ilerleme={{ cantada: 6, toplam: 16, oran: 6 / 16 }} />);
+    expect(screen.getByRole('header').props.children).toBe('Kazdağları hafta sonu');
+    expect(screen.getByText('12–13 Aralık · Kamp · Araba yolculuğu')).toBeTruthy();
+    expect(screen.getByText('6 / 16 hazır')).toBeTruthy();
+    const cubuk = screen.getByRole('progressbar');
+    expect(cubuk.props.accessibilityValue).toEqual({ min: 0, max: 16, now: 6 });
+    expect(screen.getByRole('button', { name: 'Geri' })).toBeTruthy();
   });
 
-  it('boşta yoksa "Ortak (n)"', () => {
-    render(<CantaSecici kip="ortak" benimSayi={1} ortakSayi={4} ustlenilmedi={0} onSec={() => {}} />);
-    expect(screen.getByRole('tab', { name: 'Ortak (4)' })).toBeTruthy();
+  it('alt çizgili sekmeler "Benim çantam (N) · Ortak liste (N)": tab rolü, seçili çizgili; sığmazsa birlikte %85e kadar küçülür', () => {
+    const onSec = jest.fn();
+    render(<CantaSekmeleri kip="benim" benimSayi={16} ortakSayi={5} onSec={onSec} />);
+    expect(screen.getByRole('tab', { name: 'Benim çantam (16)' }).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByRole('tab', { name: 'Ortak liste (5)' }).props.accessibilityState).toEqual({ selected: false });
+    const metin = screen.getByText('Ortak liste (5)');
+    expect(metin.props.numberOfLines).toBe(1);
+    expect(metin.props.minimumFontScale).toBe(0.85);
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (5)' }));
+    expect(onSec).toHaveBeenCalledWith('ortak');
+  });
+});
+
+describe('#869 Eşya düzenle: "Diğer"', () => {
+  it('"Diğer" kategorili eşyada Diğer hapı en sonda ve seçili', () => {
+    render(<EsyaSayfasi acik onKapat={() => {}} esya={esya('Şemsiyelik', 'diger')} ozelKategoriler={[]} mod="liste" mesgul={false} onKaydet={() => {}} onKategoriEkle={async (ad) => ({ id: 'k', ad })} />);
+    const radyolar = screen.getAllByRole('radio');
+    expect(radyolar[radyolar.length - 1].props.accessibilityLabel).toBe('Diğer');
+    expect(screen.getByRole('radio', { name: 'Diğer' }).props.accessibilityState).toEqual({ selected: true });
   });
 });
 
@@ -459,7 +492,7 @@ describe('#800 KK4 Eşya ekle sayfası', () => {
     expect(gezi.slice(0, 3)).toEqual(['Deniz tatili', 'Şehir', 'Kamp']);
     // #806 KK+T5: Eşya ekle ile aynı tam sıra.
     expect(screen.getAllByRole('radio').map((x) => x.props.accessibilityLabel)).toEqual([
-      'Kişisel bakım', 'Kıyafet', 'Elektronik', 'Kamp ekipmanı', 'Sağlık', 'Plaj', 'Bebek', 'Belgeler', 'Çocuk', 'Yiyecek ve içecek',
+      'Kişisel bakım', 'Kıyafet', 'Elektronik', 'Kamp ekipmanı', 'Sağlık', 'Plaj', 'Bebek', 'Belgeler', 'Çocuk', 'Yiyecek ve içecek', 'Diğer',
     ]);
     // Dokunuşta yer değiştirmez.
     fireEvent.press(hap('Deniz tatili'));

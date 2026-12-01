@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { join, relative } from 'path';
 import ts from 'typescript';
 
-import { BASLANGIC, ETIKETLER, KATEGORILER } from '@/features/canta/canta';
+import { BASLANGIC, ETIKETLER, SECICI_KATEGORILERI } from '@/features/canta/canta';
 import { AKIS_AMACLARI } from '@/features/icerik/amaclar';
 import { BOLUM_TURLERI } from '@/features/yonetim/anaSayfa';
 
@@ -81,7 +81,7 @@ const ACIK_DEGERLER: Record<string, Record<string, readonly string[]>> = {
   'features/canta/canta.ts': {
     '`canta.baslangic.${e.ad}`': BASLANGIC.map((e) => `canta.baslangic.${e.ad}`),
     '`canta.etiketler.${e}`': ETIKETLER.map((e) => `canta.etiketler.${e}`),
-    '`canta.kategoriler.${k.kategori}`': KATEGORILER.map((k) => `canta.kategoriler.${k}`),
+    '`canta.kategoriler.${k.kategori}`': SECICI_KATEGORILERI.map((k) => `canta.kategoriler.${k}`),
   },
 };
 

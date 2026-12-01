@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
-import { cantaAltSatiri, trBuyuk, type CantaKisi } from '@/features/canta/canta';
+import { trBuyuk, type CantaKisi } from '@/features/canta/canta';
 import { t } from '@/i18n';
 import { useOlayDuyurusu } from '@/lib/duyuru';
 import { cantaV20, renk, yazi } from '@/theme';
@@ -229,21 +229,58 @@ export function TuruncuDugme({ metin, onPress, arti, pasif, mesgul, yatay }: { m
   );
 }
 
-/** Çanta başlığı: geri, "Çanta" 22/800 ve "Gezi · türler" 13 `#5B6178`; sağda isteğe bağlı ⋯ ("Çanta menüsü", #806 KK+T1). */
-export function CantaBasligi({ geziAdi, turler, onGeri, onMenu }: { geziAdi: string; turler: string[]; onGeri: () => void; onMenu?: () => void }) {
+/**
+ * #869 KK8 (kanvas r39 `Canta_v28_Benim`): çanta başlığı — sade geri oku (‹ 22 pt, dokunma alanı 44), gezi adı 18/800 Gece ve alt
+ * satır "18–20 Eylül · Kamp · Araba yolculuğu" 12 `#5B6178`; sağda "N / M hazır" 13/800 Gece. Altında 4 pt ince ilerleme çubuğu
+ * (iz `#E4E7EE`, dolgu Gece). `ilerleme` yoksa sağ metin ve çubuk yok (Hızlı ekle; sağda `sag` 12 `#5B6178`).
+ */
+export function CantaBasligiV28({
+  baslik,
+  alt,
+  onGeri,
+  ilerleme,
+  sag,
+  onAlt,
+}: {
+  baslik: string;
+  alt?: string | null;
+  onGeri: () => void;
+  /** Alt satıra dokununca (görünüm aynı): Benim çantam'da "Listemden doldur" ve gezinin türü (⋯ menüsünün yerine). */
+  onAlt?: () => void;
+  ilerleme?: { cantada: number; toplam: number; oran: number };
+  sag?: string;
+}) {
   const kenar = useSafeAreaInsets();
+  const hazir = ilerleme ? t('canta.v28.hazir', { n: ilerleme.cantada, m: ilerleme.toplam }) : null;
   return (
-    <View style={[s.ust, { paddingTop: kenar.top + 8 }]}>
-      <GeriDugmesi onPress={onGeri} />
-      <View style={s.baslikKutu}>
-        <Text accessibilityRole="header" style={s.baslik}>
-          {t('canta.benim.baslik')}
-        </Text>
-        <Text style={s.altBaslik} numberOfLines={1}>
-          {cantaAltSatiri(geziAdi, turler)}
-        </Text>
+    <View style={[s.v28Ust, { paddingTop: kenar.top + 6 }]}>
+      <View style={s.v28Satir}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('canta.geri')} onPress={onGeri} hitSlop={8} style={s.v28Geri}>
+          <Ikon ad="geri" boyut={22} renk={renk.ana} kalinlik={2.4} />
+        </Pressable>
+        <View style={s.baslikKutu}>
+          <Text accessibilityRole="header" style={s.v28Baslik} numberOfLines={1}>
+            {baslik}
+          </Text>
+          {alt && onAlt ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={alt} accessibilityHint={t('canta.v28.altIpucu')} onPress={onAlt} hitSlop={{ top: 4, bottom: 8 }}>
+              <Text style={s.v28Alt} numberOfLines={1}>
+                {alt}
+              </Text>
+            </Pressable>
+          ) : alt ? (
+            <Text style={s.v28Alt} numberOfLines={1}>
+              {alt}
+            </Text>
+          ) : null}
+        </View>
+        {hazir ? <Text style={s.v28Hazir}>{hazir}</Text> : sag ? <Text style={s.v28Sag}>{sag}</Text> : null}
       </View>
-      {onMenu ? <MenuDugmesi etiket={t('canta.benim.menu')} onPress={onMenu} /> : null}
+      {ilerleme ? (
+        <View style={s.v28Cubuk} accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: Math.max(ilerleme.toplam, 1), now: ilerleme.cantada }} accessibilityLabel={hazir ?? undefined}>
+          <View style={[s.v28Dolu, { width: `${Math.round(ilerleme.oran * 100)}%` }]} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -251,37 +288,60 @@ export function CantaBasligi({ geziAdi, turler, onGeri, onMenu }: { geziAdi: str
 export type CantaKipi = 'benim' | 'ortak';
 
 /**
- * KK7 seçici: 40 pt, `#F6F7FA`, iç boşluk 4, köşe 20; seçili yarı beyaz (köşe 15, gölge 0 1 3 %12) 14/800 Lacivert, diğeri
- * 14/700 `#5B6178`. "Benim çantam (13)" · "Ortak (8 · 2 boşta)".
- * #822 KK1: her yarı tek `Text`; sığmazsa bütün yazı birlikte %85'e kadar küçülür (`minimumFontScale` 0,85), iki parçada iki
- * yazı boyutu görünmez. 375 pt'de "Ortak (12 · 10 boşta)" %85'te sığar.
+ * #869 KK8: alt çizgili sekmeler "Benim çantam (N) · Ortak liste (N)" — iki eşit yarı, 44 pt; seçili 14/800 Gece ve altında 2 pt
+ * Gece çizgi, diğeri 14/600 `#5B6178`; altta 1 pt `#E4E7EE`.
  */
-export function CantaSecici({ kip, benimSayi, ortakSayi, ustlenilmedi, onSec }: { kip: CantaKipi; benimSayi: number; ortakSayi: number; ustlenilmedi: number; onSec: (k: CantaKipi) => void }) {
+export function CantaSekmeleri({ kip, benimSayi, ortakSayi, onSec }: { kip: CantaKipi; benimSayi: number; ortakSayi: number; onSec: (k: CantaKipi) => void }) {
   const secenekler: { k: CantaKipi; metin: string }[] = [
-    { k: 'benim', metin: t('canta.secici.benim', { n: benimSayi }) },
-    {
-      k: 'ortak',
-      metin: ustlenilmedi > 0 ? t('canta.secici.ortakBosta', { n: ortakSayi, m: ustlenilmedi }) : t('canta.secici.ortak', { n: ortakSayi }),
-    },
+    { k: 'benim', metin: t('canta.v28.sekmeBenim', { n: benimSayi }) },
+    { k: 'ortak', metin: t('canta.v28.sekmeOrtak', { n: ortakSayi }) },
   ];
   return (
-    <View style={s.secici} accessibilityRole="tablist">
+    <View style={s.sekmeler} accessibilityRole="tablist">
       {secenekler.map(({ k, metin }) => (
-        <Pressable
-          key={k}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: kip === k }}
-          accessibilityLabel={metin}
-          onPress={() => onSec(k)}
-          // 32 pt yarı + 6/6: dokunma alanı 44.
-          hitSlop={{ top: 6, bottom: 6 }}
-          style={[s.seciciYari, kip === k && s.seciciSecili]}>
-          <Text style={[s.seciciMetin, kip === k && s.seciciMetinSecili]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+        <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: kip === k }} accessibilityLabel={metin} onPress={() => onSec(k)} style={s.sekme}>
+          <Text style={[s.sekmeMetin, kip === k && s.sekmeMetinSecili]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
             {metin}
           </Text>
+          {kip === k ? <View style={s.sekmeCizgi} /> : null}
         </Pressable>
       ))}
     </View>
+  );
+}
+
+/** #869 KK8 · KK9: ince gri kategori bandı — `#F6F7FA` zemin, 28 pt; Türkçe büyük harf 11/800 `#5B6178` (aralık 0,06 em), sağda sayı. */
+export function KategoriBandi({ baslik, sayi }: { baslik: string; sayi: string }) {
+  return (
+    <View style={s.band}>
+      <Text accessibilityRole="header" style={s.bandBaslik} numberOfLines={1}>
+        {trBuyuk(baslik)}
+      </Text>
+      <Text style={s.bandSayi}>{sayi}</Text>
+    </View>
+  );
+}
+
+/** #869 KK8 · KK9: kare onay kutusu (yalnız görünüm; rolü satır taşır) — 20 pt, köşe 4; işaretli Gece dolgu + beyaz ✓ 13, boş 1,5 `#C3C8D4`. */
+export function KareOnay({ isaretli, boyut = 20 }: { isaretli: boolean; boyut?: number }) {
+  const olcu = { width: boyut, height: boyut };
+  return isaretli ? (
+    <View style={[s.kare, olcu, s.kareDolu]}>
+      <Ikon ad="tik" boyut={Math.round(boyut * 0.65)} renk={renk.zemin} kalinlik={3} />
+    </View>
+  ) : (
+    <View style={[s.kare, olcu, s.kareBos]} />
+  );
+}
+
+/** #869 KK8: alttaki "+ Eşya ekle" — 40 pt, köşe 10, yatay 16, Mandalina; Lacivert 15/700 (temada turuncu üstüne Lacivert). */
+export function KucukTuruncuDugme({ metin, onPress }: { metin: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={metin} onPress={onPress} style={({ pressed }) => [s.kucukTuruncu, pressed && { opacity: 0.85 }]}>
+      <Text style={s.kucukTuruncuMetin} numberOfLines={1}>
+        {t('canta.v28.arti', { metin })}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -314,22 +374,29 @@ export const cantaStil = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
-  ust: { paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   baslikKutu: { flex: 1 },
-  baslik: { fontFamily: yazi.ekstra, fontSize: 22, color: renk.metin },
-  altBaslik: { fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
-  secici: { marginTop: 14, marginHorizontal: 16, height: 40, borderRadius: 20, backgroundColor: cantaV20.hapZemin, flexDirection: 'row', padding: 4 },
-  seciciYari: { flex: 1, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  seciciSecili: {
-    backgroundColor: renk.zemin,
-    shadowColor: cantaV20.golge,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.12,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  seciciMetin: { fontFamily: yazi.kalin, fontSize: 14, color: cantaV20.ikincil },
-  seciciMetinSecili: { fontFamily: yazi.ekstra, color: renk.metin },
+  v28Ust: { backgroundColor: renk.zemin },
+  v28Satir: { paddingLeft: 8, paddingRight: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  v28Geri: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
+  v28Baslik: { fontFamily: yazi.ekstra, fontSize: 18, color: renk.ana },
+  v28Alt: { fontFamily: yazi.normal, fontSize: 12, color: cantaV20.ikincil, marginTop: 1 },
+  v28Hazir: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },
+  v28Sag: { fontFamily: yazi.normal, fontSize: 12, color: cantaV20.ikincil },
+  v28Cubuk: { marginHorizontal: 16, marginBottom: 10, height: 4, borderRadius: 2, backgroundColor: cantaV20.cizgi, overflow: 'hidden' },
+  v28Dolu: { height: 4, borderRadius: 2, backgroundColor: renk.ana },
+  sekmeler: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi, backgroundColor: renk.zemin },
+  sekme: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  sekmeMetin: { fontFamily: yazi.yari, fontSize: 14, color: cantaV20.ikincil },
+  sekmeMetinSecili: { fontFamily: yazi.ekstra, color: renk.ana },
+  sekmeCizgi: { position: 'absolute', left: 0, right: 0, bottom: -1, height: 2, backgroundColor: renk.ana },
+  band: { height: 28, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: cantaV20.hapZemin, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi },
+  bandBaslik: { flex: 1, fontFamily: yazi.ekstra, fontSize: 11, letterSpacing: 0.66, color: cantaV20.ikincil },
+  bandSayi: { fontFamily: yazi.ekstra, fontSize: 11, color: cantaV20.ikincil },
+  kare: { borderRadius: 4, flexShrink: 0 },
+  kareDolu: { backgroundColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
+  kareBos: { borderWidth: 1.5, borderColor: cantaV20.bosKenar, backgroundColor: renk.zemin },
+  kucukTuruncu: { height: 40, borderRadius: 10, paddingHorizontal: 16, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' },
+  kucukTuruncuMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
   ilerleme: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4 },
   ilerlemeMetin: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
   cubuk: { marginTop: 8, height: 6, borderRadius: 3, backgroundColor: cantaV20.hapZemin, overflow: 'hidden' },
