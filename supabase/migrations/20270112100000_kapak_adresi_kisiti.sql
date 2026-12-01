@@ -92,6 +92,7 @@ as $$
     ))
   from public.sehirler s
   where s.kapak_url is not null and btrim(s.kapak_url) <> '' and s.kapak_atif is not null
+    and public.banner_gorsel_adresi_gecerli(s.kapak_url)
     and (lower(s.ad) = lower(btrim(p_ad))
          or (p_lat is not null and p_lng is not null and s.lat is not null and s.lng is not null
              and sqrt(power((s.lat - p_lat) * 111, 2) + power((s.lng - p_lng) * 111 * cos(radians(p_lat)), 2)) <= 25)
@@ -108,6 +109,29 @@ as $$
 $$;
 
 revoke execute on function public.seyahat_sehir_kapagi(text, double precision, double precision) from public, anon, authenticated;
+
+-- #940 Ürün değişiklik 1: okuma tarafında da adres süzgeci. Tetikleyici yedeğinde (canlıda uyumsuz eski satır varsa)
+-- eski adres tabloda kalabilir; kurala uymayan kapak `sehir_kapaklari()`'ndan ve `seyahat_sehir_kapagi`'ndan dönmez.
+-- 20270111100000_sehir_kapaklari.sql ile aynı tanım, yalnız `banner_gorsel_adresi_gecerli` koşulu eklendi.
+create or replace function public.sehir_kapaklari()
+returns table (id uuid, ad text, slug text, lat double precision, lng double precision, kapak_url text, kapak_atif jsonb)
+language sql stable security definer set search_path = ''
+as $$
+  select s.id, s.ad, s.slug, s.lat, s.lng, s.kapak_url,
+    jsonb_strip_nulls(jsonb_build_object(
+      'yazar', s.kapak_atif -> 'yazar',
+      'lisans', s.kapak_atif -> 'lisans',
+      'kaynak_url', s.kapak_atif -> 'kaynak_url'
+    ))
+  from public.sehirler s
+  -- Atıfsız kapak dönmez (KK4, lisans); izinli olmayan adres (Google vb.) dönmez (#928, PRD §7).
+  where s.kapak_url is not null and btrim(s.kapak_url) <> '' and s.kapak_atif is not null
+    and public.banner_gorsel_adresi_gecerli(s.kapak_url)
+  order by s.ad;
+$$;
+
+revoke execute on function public.sehir_kapaklari() from public;
+grant execute on function public.sehir_kapaklari() to anon, authenticated;
 
 -- Davet özeti: yalnız şehir kapağı kaynağı değişir (20261221500000_davetiye_karti.sql ile aynı alanlar ve yetkiler).
 create or replace function public.davet_ozeti(token text)
@@ -194,3 +218,6 @@ $$;
 
 revoke all on function public.paylasim_onizleme(text) from public, anon, authenticated;
 grant execute on function public.paylasim_onizleme(text) to anon, authenticated;
+
+comment on function public.sehir_kapaklari() is
+  '#895: kapağı olan bütün şehirlerin (taslak dahil) yalnız kapak alanları; gezi kartlarında yedek kapak için. #940: yalnız atıflı ve izinli adresli (Commons ya da icerik kovası) kapaklar.';

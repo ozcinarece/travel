@@ -8112,6 +8112,22 @@ begin
   assert o -> 'kapak_url' = 'null'::jsonb and o -> 'kapak_atif' = 'null'::jsonb, '#928: atıfsız kapak davet özetinde dönmez: ' || o::text;
 end $$;
 reset role;
+-- #940 Ürün değişiklik 1: okuma süzgeci. Kısıt/tetikleyiciden önce yazılmış (tetikleyici yedeğinde tabloda kalan) Google
+-- adresli atıflı kapak `sehir_kapaklari()`'ndan ve davet özetinden dönmez. Eski satırı taklit etmek için kısıt geçici kalkar.
+alter table public.sehirler drop constraint sehirler_kapak_url_izinli;
+update public.sehirler set kapak_url = 'https://lh3.googleusercontent.com/p/eski928', kapak_atif = '{"yazar": "Tripmate"}' where slug = 'sanliurfa-928';
+set role anon;
+do $$
+declare o jsonb := public.davet_ozeti(current_setting('test.t928'));
+begin
+  assert not exists (select 1 from public.sehir_kapaklari() k where k.slug = 'sanliurfa-928'), '#940: Google adresli eski kapak sehir_kapaklari()''ndan dönmez';
+  assert o -> 'kapak_url' = 'null'::jsonb and o -> 'kapak_atif' = 'null'::jsonb, '#940: Google adresli eski kapak davet özetinde dönmez: ' || o::text;
+end $$;
+reset role;
+update public.sehirler set kapak_url = null, kapak_atif = null where slug = 'sanliurfa-928';
+alter table public.sehirler add constraint sehirler_kapak_url_izinli
+  check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
+alter table public.sehirler validate constraint sehirler_kapak_url_izinli;
 do $$ begin
   assert not has_function_privilege('anon', 'public.seyahat_sehir_kapagi(text, double precision, double precision)', 'execute')
      and not has_function_privilege('authenticated', 'public.seyahat_sehir_kapagi(text, double precision, double precision)', 'execute'),
