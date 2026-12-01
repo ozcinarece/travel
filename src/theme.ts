@@ -114,6 +114,21 @@ export const konumIzni = {
   planIkon: '#b4531a',
 } as const;
 
+/** #329 (kanvas 24b · Konumu güncellenemeyen durak): alt satır ve ikonu, kesik bacak çizgisi, Şimdi kartının sarı ipucu ve
+ * iki düğmesi (Yol tarifi Mandalina, Buradayım Buz zemin). */
+export const konumsuzDurak = {
+  /** Alt satır, bacak metni ve üstü çizili konum ikonu. */
+  metin: '#4A5274',
+  /** Konumsuz durağın ardındaki bacağın kesik çizgisi (2 px). */
+  bacakCizgi: '#B4BBD3',
+  ipucuZemin: '#FFF6E6',
+  ipucuMetin: '#5C3D00',
+  buradayimZemin: '#EEF2FF',
+  buradayimMetin: '#152A6B',
+  yolTarifiZemin: '#FF7A1A',
+  yolTarifiMetin: '#0E1430',
+} as const;
+
 /** #667 (UX önerileri kanvası `Plan_v13_Genel` · `Plan_v13_Gun`): Plan genel bakışı ve gün detayı. */
 export const planV13 = {
   /** Gün kartı zemini. */

@@ -120,6 +120,8 @@ export type IkonAdi =
   | 'gonder'
   // #242 (kanvas 23d · Konum izni): satırdaki iğne (A · B), "Ayarları aç" dişlisi (B), Plan uyarısındaki bilgi dairesi (C).
   | 'konumIzin'
+  // #329 (kanvas 24b): konumu güncellenemeyen durağın alt satırı — üstü çizili konum iğnesi.
+  | 'konumYok'
   | 'ayarDisli'
   | 'bilgi'
   // #230 (kanvas 25e): Bakiyeler IBAN kutusu — Paylaş oku ve "Sohbette iste" balonu.
@@ -149,6 +151,11 @@ export function Ikon({ ad, boyut = 24, renk, kalinlik = 2, dolgu }: Props) {
         <>
           <Path d="M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11z" {...ortak} />
           <Circle cx={12} cy={10} r={2.2} {...ortak} />
+        </>
+      ) : ad === 'konumYok' ? (
+        <>
+          <Path d="M12 21s-6-5.5-6-11a6 6 0 0 1 9.5-4.9M18 10c0 1.2-.3 2.4-.8 3.5" {...ortak} />
+          <Path d="M3 3l18 18" {...ortak} />
         </>
       ) : ad === 'ayarDisli' ? (
         <>

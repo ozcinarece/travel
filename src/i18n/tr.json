@@ -1292,7 +1292,13 @@
     "yeniMesaj": "yeni mesaj gönderdi",
     "bugunYerEkleSatiri": "Bugüne yer ekle",
     "yakindaBugune": "Yakında, bugüne ekle",
-    "tumu": "Tümü ›"
+    "tumu": "Tümü ›",
+    "konumsuzAlt": "Konum güncellenemedi · kalan yol hesaplanmıyor",
+    "konumsuzIpucu": "Vardığını kendiliğinden anlayamayız. Vardığında {dugme}’a bas.",
+    "buradayim": "Buradayım",
+    "buradayimEtiket": "Buradayım: {ad}",
+    "buradayimIpucu": "Bu durağa vardığını işaretler",
+    "yolTarifiAdYok": "Mekanın adı yüklenince açılır"
   },
   "durakCekmecesi": {
     "simdi": "Şimdi",
@@ -1396,6 +1402,9 @@
     "bacak": "{dk} dk · {mesafe}",
     "bacakArac": "Araçla",
     "bacakYuru": "Yürüyerek",
+    "konumGuncellenemedi": "Konum güncellenemedi · haritada yok",
+    "konumBulunamadi": "Konum bulunamadı",
+    "yolBilinmiyor": "Yol süresi bilinmiyor",
     "buGuneEkle": "Bu güne yer ekle",
     "tumu": "Tümü ›",
     "listem": "Listem",

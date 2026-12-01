@@ -150,11 +150,15 @@ export function programCizgileri(secenek: {
     // geçilen bacakta hap yok. (#59 §C'nin "yürüyüş süresi haritada yok" kuralı 12 Eki'de kalktı.)
     // #51: kimlik bacağın uçlarından (from>to) ve kaynağından türer — sıra değişince eski çizgi/etiket yeniden
     // kullanılmaz (Android Polyline/Marker eski koordinatta kalıyordu); aynı çift iki kez geçerse sıra no ayırır.
-    return bacakListesi(seciliNoktalar).map((b, i): HaritaCizgisi => {
+    return bacakListesi(seciliNoktalar, true).map((b, i): HaritaCizgisi => {
       const gecildi = i < gecilenBacak;
       const opaklik = 0.9;
       const cift = `${b.from.key}>${b.to.key}`;
       const id = kimlik(b.from.key, b.to.key);
+      // #329 KK3: arada konumsuz durak var — yol bilinmiyor: ince kesik gri çizgi, süre hapı yok (açılmaz), rota istenmez.
+      if (b.kopuk) {
+        return { id, noktalar: [{ lat: b.from.lat, lng: b.from.lng }, { lat: b.to.lat, lng: b.to.lng }], renk: GECILEN_RENK, opaklik, kesik: true, ince: true, arac: false };
+      }
       const r = rotalar[cift];
       const a = { lat: b.from.lat, lng: b.from.lng };
       const z = { lat: b.to.lat, lng: b.to.lng };

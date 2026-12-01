@@ -105,11 +105,21 @@ export function useProgramVerisi(secenek: {
       .filter((m): m is Mekan => !!m);
   }, [seciliGun, duraklar, mekanIle]);
   const seciliNoktalar = useMemo((): MatrisNoktasi[] => {
-    // #318: koordinatı boşalmış mekan rota bacağına girmez; bacak önceki ve sonraki konumlu nokta arasında.
-    const n = seciliSira.filter(konumVar).map((m) => ({ key: m.place_id, lat: m.lat, lng: m.lng }));
+    // #318: koordinatı boşalmış mekan rota bacağına girmez. #329 KK3: onu atlayan bacak (önceki ve sonraki konumlu nokta
+    // arası) gerçek yol değildir — sonraki nokta `kopuk` işaretlenir (rota istenmez, haritada kesik çizgi, hap yok).
+    const n: MatrisNoktasi[] = [];
+    let kopuk = false;
+    for (const m of seciliSira) {
+      if (!konumVar(m)) {
+        kopuk = true;
+        continue;
+      }
+      n.push({ key: m.place_id, lat: m.lat, lng: m.lng, ...(kopuk ? { kopuk: true } : {}) });
+      kopuk = false;
+    }
     if (n.length === 0) return n;
     const { baslangic: b, bitis: s } = seciliUclar;
-    return [...(b ? [{ key: b.key, lat: b.lat, lng: b.lng }] : []), ...n, ...(s ? [{ key: s.key, lat: s.lat, lng: s.lng }] : [])];
+    return [...(b ? [{ key: b.key, lat: b.lat, lng: b.lng }] : []), ...n, ...(s ? [{ key: s.key, lat: s.lat, lng: s.lng, ...(kopuk ? { kopuk: true } : {}) }] : [])];
   }, [seciliSira, seciliUclar]);
   const rota = useRotaBacaklari(seyahat.id, bacakListesi(seciliNoktalar), false, ag);
   // #101 KK4: seçici açıkken o bacağın araba yolu (ayrı tek-bacak isteği; sunucu önbelleğe yazar).

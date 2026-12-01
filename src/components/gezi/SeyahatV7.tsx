@@ -7,7 +7,7 @@ import { Harita } from '@/components/harita/Harita';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
-import { anaV5, durakCekmecesi, renk, seyahatV7, yazi } from '@/theme';
+import { anaV5, durakCekmecesi, konumsuzDurak, renk, seyahatV7, yazi } from '@/theme';
 
 // ---------------------------------------------------------------- KK1 üst harita (260 pt, köşesiz)
 
@@ -206,6 +206,11 @@ export function SimdiV7(p: {
   onBugunEkle?: () => void;
   /** #580 KK4: gecikme bandı (Şimdi bloğunun hemen üstünde). */
   gecikme?: { metin: string; onKaydir: () => void; pasif?: boolean } | null;
+  /**
+   * #329 KK4 (kanvas 24b-B): sıradaki durağın konumu yok — alt satır "Konum güncellenemedi · kalan yol hesaplanmıyor", sarı
+   * ipucu ve iki düğme (Yol tarifi, Buradayım). `yolTarifiPasif`: ad yüklenmedi (yol tarifi adla açılır).
+   */
+  konumsuz?: { onBuradayim: () => void; buradayimMesgul?: boolean; buradayimPasif?: boolean; yolTarifiPasif: boolean } | null;
 }) {
   return (
     <View style={s.odak}>
@@ -214,10 +219,66 @@ export function SimdiV7(p: {
       <Text style={s.odakBaslik} numberOfLines={2}>
         {p.ad}
       </Text>
-      {p.alt ? <Text style={s.odakAlt}>{p.alt}</Text> : <View style={s.odakBaslikBosluk} />}
-      <TuruncuDugme metin={t('seyahatV7.yolTarifi')} ikon="yolTarifiV7" onPress={p.onYolTarifi} />
+      {p.konumsuz ? (
+        <KonumsuzSimdi ad={p.ad} onYolTarifi={p.onYolTarifi} {...p.konumsuz} />
+      ) : (
+        <>
+          {p.alt ? <Text style={s.odakAlt}>{p.alt}</Text> : <View style={s.odakBaslikBosluk} />}
+          <TuruncuDugme metin={t('seyahatV7.yolTarifi')} ikon="yolTarifiV7" onPress={p.onYolTarifi} />
+        </>
+      )}
       {p.onBugunEkle ? <ArtiSatiri metin={t('seyahatV7.bugunYerEkleSatiri')} onPress={p.onBugunEkle} /> : null}
     </View>
+  );
+}
+
+/** #329 KK4: "Vardığında {dugme}'a bas." — düğme adı kalın (kanvas 24b-B). */
+export function konumsuzIpucuParcalari(): { bas: string; son: string } {
+  const [bas, son = ''] = t('seyahatV7.konumsuzIpucu').split('{dugme}');
+  return { bas, son };
+}
+
+/** #329 KK4 (kanvas 24b-B): konumsuz sıradaki durağın Şimdi gövdesi. */
+function KonumsuzSimdi(p: { ad: string; onYolTarifi: () => void; onBuradayim: () => void; buradayimMesgul?: boolean; buradayimPasif?: boolean; yolTarifiPasif: boolean }) {
+  const ipucu = konumsuzIpucuParcalari();
+  const buradayimKapali = !!p.buradayimMesgul || !!p.buradayimPasif;
+  return (
+    <>
+      <View style={s.konumsuzAlt}>
+        <Ikon ad="konumYok" boyut={13} renk={konumsuzDurak.metin} kalinlik={2.3} />
+        <Text style={s.konumsuzAltMetin}>{t('seyahatV7.konumsuzAlt')}</Text>
+      </View>
+      <View style={s.konumsuzIpucu}>
+        <Text style={s.konumsuzIpucuMetin}>
+          {ipucu.bas}
+          <Text style={s.konumsuzIpucuKalin}>{t('seyahatV7.buradayim')}</Text>
+          {ipucu.son}
+        </Text>
+      </View>
+      <View style={s.konumsuzDugmeler}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('program.kart.yolTarifiEtiket', { ad: p.ad })}
+          accessibilityHint={p.yolTarifiPasif ? t('seyahatV7.yolTarifiAdYok') : undefined}
+          accessibilityState={{ disabled: p.yolTarifiPasif }}
+          disabled={p.yolTarifiPasif}
+          onPress={p.onYolTarifi}
+          style={({ pressed }) => [s.konumsuzDugme, s.konumsuzYolTarifi, p.yolTarifiPasif && s.pasif, pressed && { opacity: 0.85 }]}>
+          <Text style={[s.konumsuzDugmeMetin, { color: konumsuzDurak.yolTarifiMetin }]}>{t('seyahatV7.yolTarifi')}</Text>
+        </Pressable>
+        <Pressable
+          testID="buradayim"
+          accessibilityRole="button"
+          accessibilityLabel={t('seyahatV7.buradayimEtiket', { ad: p.ad })}
+          accessibilityHint={p.buradayimPasif ? t('geziSayfasi.cevrimdisi.baglantiYok') : t('seyahatV7.buradayimIpucu')}
+          accessibilityState={{ disabled: buradayimKapali, busy: !!p.buradayimMesgul }}
+          disabled={buradayimKapali}
+          onPress={p.onBuradayim}
+          style={({ pressed }) => [s.konumsuzDugme, s.konumsuzBuradayim, p.buradayimPasif && s.pasif, pressed && { opacity: 0.85 }]}>
+          <Text style={[s.konumsuzDugmeMetin, { color: konumsuzDurak.buradayimMetin }]}>{t('seyahatV7.buradayim')}</Text>
+        </Pressable>
+      </View>
+    </>
   );
 }
 
@@ -427,6 +488,17 @@ const s = StyleSheet.create({
   turuncu: { minHeight: 52, paddingVertical: 12, paddingHorizontal: 20, borderRadius: 26, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   turuncuMetin: { flexShrink: 1, textAlign: 'center', fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
   pasif: { opacity: 0.4 },
+  // #329 KK4 (kanvas 24b-B): konumsuz Şimdi — alt satır 12/#4A5274, sarı ipucu 13/#5C3D00, iki düğme 48 pt (köşe 14, 15/700).
+  konumsuzAlt: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  konumsuzAltMetin: { flexShrink: 1, fontFamily: yazi.normal, fontSize: 12, color: konumsuzDurak.metin },
+  konumsuzIpucu: { marginTop: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: konumsuzDurak.ipucuZemin },
+  konumsuzIpucuMetin: { fontFamily: yazi.normal, fontSize: 13, lineHeight: 18, color: konumsuzDurak.ipucuMetin },
+  konumsuzIpucuKalin: { fontFamily: yazi.kalin },
+  konumsuzDugmeler: { flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 4 },
+  konumsuzDugme: { flex: 1, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  konumsuzYolTarifi: { backgroundColor: konumsuzDurak.yolTarifiZemin },
+  konumsuzBuradayim: { backgroundColor: konumsuzDurak.buradayimZemin },
+  konumsuzDugmeMetin: { fontFamily: yazi.kalin, fontSize: 15 },
   gunSatiri: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 44, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi },
   gunCizgi: { width: 4, height: 34, borderRadius: 2 },
   satirMetin: { flex: 1, gap: 1 },

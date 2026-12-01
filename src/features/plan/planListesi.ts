@@ -21,6 +21,8 @@ export type PlanSatiri = {
   ayrilisDk: number | null;
   /** Önceki noktadan (otel ya da önceki durak) gelen bacak; ilk durakta otel yoksa ya da atlananda null. */
   gelis: Yuruyus | null;
+  /** #329 KK3: önceki atlanmamış durak konumsuz — bacak "Yol süresi bilinmiyor" (kesik çizgi, hap yok). */
+  yolBilinmiyor: boolean;
   yemek: boolean;
   durum: ProgramSatiri['durum'] | null;
 };
@@ -43,6 +45,7 @@ export function planSatirlari(gunDurak: Durak[], mekanIle: Map<string, Mekan>, s
       varisDk: x && !atlandi ? x.varisDk : null,
       ayrilisDk: x && !atlandi ? x.ayrilisDk : null,
       gelis: !atlandi ? (x?.yuruyus ?? null) : null,
+      yolBilinmiyor: !atlandi && !!x?.yolBilinmiyor,
       yemek: pinKategorisi(m.primary_type) === 'yemek',
       durum: x?.durum ?? null,
     });

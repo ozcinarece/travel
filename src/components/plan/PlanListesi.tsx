@@ -9,9 +9,10 @@ import { BolumBasligi, BugunBosV7, type BosGunYeri } from '@/components/gezi/Sey
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
+import type { KonumsuzHal } from '@/lib/konum';
 import type { Gun } from '@/lib/tipler';
 import { okunurAyrac } from '@/lib/okunur';
-import { altMenuRenk, anaV5, gunUstuMetin, renk, seyahatV7, yazi } from '@/theme';
+import { altMenuRenk, anaV5, gunUstuMetin, konumsuzDurak, renk, seyahatV7, yazi } from '@/theme';
 
 /** #582: satırın ekran okuyucu özel eylemi. */
 export const TASI_EYLEMI = 'baskaGuneTasi';
@@ -34,6 +35,10 @@ export type PlanSatirGorunumu = {
   altTur?: string | null;
   /** Önceki noktadan bacak: "9 dk · 3,2 km"; yoksa null. */
   gelis: { metin: string; araba: boolean } | null;
+  /** #329 KK3 (kanvas 24b-A): önceki durak konumsuz — bacakta süre yerine "Yol süresi bilinmiyor", kesik çizgi. */
+  gelisBilinmiyor?: boolean;
+  /** #329 KK1 (kanvas 24b-A): koordinatı yok — rozet kesik çerçeveli, alt satır (`alt`) üstü çizili konum ikonuyla. */
+  konumsuz?: KonumsuzHal | null;
   /** Gezi modunda şu anki (buradasın / sıradaki) durak. */
   vurgulu: boolean;
   /** #558: vurgulu durak "buradasın" durumunda (sıradaki değil). */
@@ -220,6 +225,18 @@ export function DurakSatirlari(p: {
                 </View>
               </View>
             ) : null}
+            {r.gelisBilinmiyor && !r.gelis ? (
+              // #329 KK3 (kanvas 24b-A): konumsuz durağın ardındaki bacak — süre ve mesafe yok, kesik çizgi; dokunulmaz.
+              <View testID={`yolBilinmiyor:${r.id}`} style={s.bacak} accessible accessibilityLabel={t('plan.yolBilinmiyor')}>
+                <View style={s.saatSutunu} />
+                <View style={s.bilinmiyorSutun}>
+                  {[0, 1, 2].map((i) => (
+                    <View key={i} style={s.bilinmiyorKesik} />
+                  ))}
+                </View>
+                <Text style={s.bilinmiyorMetin}>{t('plan.yolBilinmiyor')}</Text>
+              </View>
+            ) : null}
             {r.gelis ? (
               <View style={s.bacak} accessible accessibilityLabel={`${t(r.gelis.araba ? 'plan.bacakArac' : 'plan.bacakYuru')} ${r.gelis.metin}`}>
                 <View style={s.saatSutunu} />
@@ -260,6 +277,11 @@ export function DurakSatirlari(p: {
               ) : daire === 'kesik' ? (
                 // #570 KK2 (pano 2, sürüm 54): atlanan durak numarasız; kesik dairenin içi boş.
                 <View style={[s.no, s.noKesik]} />
+              ) : daire === 'konumsuz' ? (
+                // #329 KK1 (kanvas 24b-A): numara korunur; gün renginde kesik çerçeve, içi boş.
+                <View testID={`konumsuzRozet:${r.id}`} style={[s.no, s.noKonumsuz, { borderColor: r.numaraRengi }]}>
+                  <Text style={[s.noMetin, { color: r.numaraRengi }]}>{r.numara ?? '–'}</Text>
+                </View>
               ) : daire === 'cerceve' ? (
                 <View style={[s.no, s.noCerceve, { borderColor: r.numaraRengi }]}>
                   <Text style={[s.noMetin, { color: renk.metin }]}>{r.numara ?? '–'}</Text>
@@ -308,6 +330,14 @@ export function DurakSatirlari(p: {
                         </Pressable>
                       </>
                     ) : null}
+                  </View>
+                ) : r.konumsuz ? (
+                  // #329 KK1 (kanvas 24b-A): "Konum güncellenemedi · haritada yok", önünde üstü çizili konum ikonu.
+                  <View style={s.konumsuzSatir}>
+                    <Ikon ad="konumYok" boyut={13} renk={konumsuzDurak.metin} kalinlik={2.3} />
+                    <Text style={s.konumsuzMetin} numberOfLines={1}>
+                      {r.alt}
+                    </Text>
                   </View>
                 ) : r.alt ? (
                   <Text style={s.alt} numberOfLines={1}>
@@ -420,9 +450,14 @@ export function rozetAnahtari(r: { vurgulu: boolean; buradasin: boolean }): 'pla
  * #554 KK1–KK2 (kanvas `Plan_v7p_Haller` 1–2): numara dairesi. Gezilen yeşil ✓; atlanan kesik çizgili gri; bugünde şu anki /
  * sıradaki durak gün renginde dolu, sonrakiler gün rengi çerçeveli beyaz; plan gününde hepsi dolu (`Plan_v7p_Gun`).
  */
-export function daireTuru(r: { gecildi: boolean; atlandi: boolean; vurgulu: boolean }, bugun: boolean): 'tik' | 'kesik' | 'dolu' | 'cerceve' {
+export function daireTuru(
+  r: { gecildi: boolean; atlandi: boolean; vurgulu: boolean; konumsuz?: KonumsuzHal | null },
+  bugun: boolean,
+): 'tik' | 'kesik' | 'konumsuz' | 'dolu' | 'cerceve' {
   if (r.gecildi) return 'tik';
   if (r.atlandi) return 'kesik';
+  // #329 KK1: konumsuz durak (gezilmemiş, atlanmamış) gün renginde kesik çerçeve.
+  if (r.konumsuz) return 'konumsuz';
   if (bugun && !r.vurgulu) return 'cerceve';
   return 'dolu';
 }
@@ -467,6 +502,12 @@ const s = StyleSheet.create({
   noMetin: { fontFamily: yazi.ekstra, fontSize: 13 },
   noKesik: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: ATLANAN_KENAR, backgroundColor: renk.zemin },
   noCerceve: { borderWidth: 2, backgroundColor: renk.zemin },
+  noKonumsuz: { borderWidth: 2, borderStyle: 'dashed', backgroundColor: renk.zemin },
+  konumsuzSatir: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0, marginTop: 2 },
+  konumsuzMetin: { flexShrink: 1, fontFamily: yazi.normal, fontSize: 12, lineHeight: ALT_SATIR_YUKSEKLIK, color: konumsuzDurak.metin },
+  bilinmiyorSutun: { width: 28, height: 22, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  bilinmiyorKesik: { width: 2, height: 4, backgroundColor: konumsuzDurak.bacakCizgi },
+  bilinmiyorMetin: { fontFamily: yazi.kalin, fontSize: 12, color: konumsuzDurak.metin },
   rozet: { fontFamily: yazi.ekstra, fontSize: 12, letterSpacing: 0.24, color: anaV5.adim },
   hap: { height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: DUGME_ZEMIN, justifyContent: 'center' },
   hapMetin: { fontFamily: yazi.kalin, fontSize: 12, color: anaV5.ikincil },

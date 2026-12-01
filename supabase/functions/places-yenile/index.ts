@@ -1,8 +1,8 @@
 // places-yenile — #262 (#205 KK3, Ece'nin kararı A): kullanıcı tablolarının (places, trips şehri ve oteli, stays) Google
 // koordinatı 30 günü geçmeden yenilenir; Google 404 dönen place_id'nin koordinatı hemen, 30 günü geçen her koordinat turun
 // sonunda boşaltılır (satır silinmez; place_id ve kullanıcının yazdıkları kalır). Yalnız service_role çağırır (günlük GitHub Actions işi, places-yenile.yml); kullanıcı oturumu ve anon anahtar
-// 403 alır. İstek gövdesi okunmaz: place_id'ler yalnız veritabanından (`places_yenilenecekler`, 25 günü geçen, en eski önce)
-// gelir; o gün denenen place_id ikinci kez verilmez (son_deneme). Her place_id için tek Place Details Essentials isteği (yalnız `location`); koordinat o place_id'nin bütün satırlarına
+// 403 alır. İstek gövdesi okunmaz: place_id'ler yalnız veritabanından (`places_yenilenecekler`, 25 günü geçen, en eski önce;
+// #329 KK6: sonra koordinatı boşalmış satırlar, 404 alan hariç) gelir; o gün denenen place_id ikinci kez verilmez (son_deneme). Her place_id için tek Place Details Essentials isteği (yalnız `location`); koordinat o place_id'nin bütün satırlarına
 // yazılır. Sayaç kullanıcıların günlük Places sınırından ayrı ve aylık (`places_yenileme_artir`); 8.000'de durur.
 // Log ve cevapta yalnız sayı vardır: place_id ya da koordinat yazılmaz.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -84,6 +84,9 @@ Deno.serve(
           const { data: bos, error: bosHatasi } = await servis.rpc('places_koordinat_bosalt', { p_place_id: placeId });
           if (bosHatasi) sonuc.hatali += 1;
           else sonuc.bosaltilan += bosaltilanToplami(bos);
+          // #329 KK6: koordinatı boş satırlar da denendiği için 404 işaretlenir; bir daha denenmez, listede "Konum bulunamadı".
+          const { error: isaretHatasi } = await servis.rpc('places_bulunamadi', { p_place_id: placeId });
+          if (isaretHatasi) sonuc.hatali += 1;
           continue;
         }
         const konum = konumAyikla(cevap);

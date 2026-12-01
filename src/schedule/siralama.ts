@@ -71,3 +71,15 @@ function ikiOpt(baslangic: number[], mesafe: Mesafe, otelVar: boolean, bitis: Bi
   }
   return sira;
 }
+
+/**
+ * #329 KK5: günde konumsuz (koordinatı boşalmış) durak varsa konumlular kendi aralarında sıralanır, konumsuzlar yerinde
+ * kalır. `konumlu[i]`: i. durağın koordinatı var mı. `sirala(n)`: n konumlu durağın sırası (0..n-1, `varsayilanSira` gibi;
+ * k. konumlu durak = konumlu olanların k.'sı). Dönen: bütün durakların yeni sırası (indeksler 0..length-1).
+ */
+export function konumsuzSabitSira(konumlu: boolean[], sirala: (n: number) => number[]): number[] {
+  const konumluIdx = konumlu.flatMap((k, i) => (k ? [i] : []));
+  const sirali = sirala(konumluIdx.length).map((k) => konumluIdx[k]);
+  let j = 0;
+  return konumlu.map((k, i) => (k ? sirali[j++] : i));
+}
