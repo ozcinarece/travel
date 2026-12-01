@@ -1,36 +1,35 @@
-// #932 KK14 öz-inceleme 7: "Hareketi azalt" modül yüklenirken okunur; ilk kutu açılışında da animasyon kurulmaz.
+// #932 KK14: satır içi ekleme kutusu #921'in liste geçişini kullanır (`@/ui/hareket`): 200 ms yükseklik + solma, zıplama yok;
+// "Hareketi azalt" açıkken animasyon kurulmaz.
 import { describe, expect, it, jest } from '@jest/globals';
 import { AccessibilityInfo, LayoutAnimation } from 'react-native';
 
 describe('#932 KK14 kutu hareketi', () => {
-  it('ayar açıksa ilk açılışta da anında (LayoutAnimation kurulmaz); kapalıysa 200 ms yükseklik + solma', async () => {
-    const ayar = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  it('hareketi azalt kapalıyken 200 ms yükseklik + solma; açıkken anında', () => {
+    let dinleyici: ((v: boolean) => void) | undefined;
+    const oku = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+    const dinle = jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(((olay: string, f: (v: boolean) => void) => {
+      if (olay === 'reduceMotionChanged') dinleyici = f;
+      return { remove: () => undefined };
+    }) as unknown as typeof AccessibilityInfo.addEventListener);
     const kur = jest.spyOn(LayoutAnimation, 'configureNext').mockImplementation(() => undefined);
     try {
-      let modul!: typeof import('../kutuHareketi');
+      let modul!: typeof import('@/ui/hareket');
       jest.isolateModules(() => {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports -- yalıtılmış modül yüklemesi
-        modul = require('../kutuHareketi');
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- modül durumu (abonelik) her testte sıfırdan
+        modul = require('@/ui/hareket');
       });
-      // Okuma modül yüklenirken başladı (çağrı beklenmeden).
-      expect(ayar).toHaveBeenCalledTimes(1);
-      await Promise.resolve();
-      await Promise.resolve();
-      modul.kutuDegisimiHazirla();
-      expect(kur).not.toHaveBeenCalled();
-
-      ayar.mockResolvedValue(false);
-      jest.isolateModules(() => {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports -- yalıtılmış modül yüklemesi
-        modul = require('../kutuHareketi');
-      });
-      await Promise.resolve();
-      await Promise.resolve();
-      modul.kutuDegisimiHazirla();
+      modul.listeDegisimiHazirla();
       expect(kur).toHaveBeenCalledWith(expect.objectContaining({ duration: 200 }));
-      expect(modul.KUTU_DEGISIMI.create).toEqual(expect.objectContaining({ property: LayoutAnimation.Properties.opacity }));
+      expect(modul.LISTE_DEGISIMI.create).toEqual(expect.objectContaining({ property: LayoutAnimation.Properties.opacity }));
+      expect(modul.LISTE_DEGISIMI.update).not.toHaveProperty('springDamping');
+
+      kur.mockClear();
+      dinleyici?.(true);
+      modul.listeDegisimiHazirla();
+      expect(kur).not.toHaveBeenCalled();
     } finally {
-      ayar.mockRestore();
+      oku.mockRestore();
+      dinle.mockRestore();
       kur.mockRestore();
     }
   });

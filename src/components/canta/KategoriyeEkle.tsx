@@ -43,8 +43,7 @@ import {
 import { t } from '@/i18n';
 import { erisimOdagi } from '@/lib/erisimOdagi';
 import { cantaKategori, cantaV20, cantaV36, renk, yazi } from '@/theme';
-
-import { hareketiAzaltMi, kutuDegisimiHazirla } from './kutuHareketi';
+import { hareketiAzaltMi, listeDegisimiHazirla } from '@/ui/hareket';
 
 /** KK8: yeni satırın açık yeşil zemini ve "Eklendi" bu süre görünür; KK10 "zaten var" vurgusu da. */
 export const VURGU_SURE = 1500;
@@ -72,7 +71,6 @@ export function kategoriyeEkleEtiketi(k: KategoriAlani, baslik: string): string 
   return k.kategori ? t(`canta.v36.kategoriyeEkle.${k.kategori}`) : t('canta.v36.kategoriyeEkleOzel', { kategori: baslik });
 }
 
-/** KK1 · KK5: renkli kategori bandı; `onArti` verilirse sağda artı. */
 /**
  * KK1 · KK5: renkli kategori bandı; `onArti` verilirse sağda artı. Ekran okuyucu başlığı ve sayıyı tek etiketle okur (`etiket`:
  * "Kamp ekipmanı, 4 eşya" ya da gezide "Kamp ekipmanı, 4 eşyadan 2 tanesi hazır"); görünen sayı ayrıca okunmaz.
@@ -293,7 +291,7 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
 
   const kapat = () => {
     if (!acikRef.current) return;
-    kutuDegisimiHazirla();
+    listeDegisimiHazirla();
     acikRef.current = null;
     setAcik(null);
     adYaz('');
@@ -303,7 +301,7 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     Keyboard.dismiss();
   };
   const ac = (k: KategoriSecimi) => {
-    kutuDegisimiHazirla();
+    listeDegisimiHazirla();
     sayac.current += 1;
     const yeni = { k, anahtar: grupAnahtari(k), n: sayac.current };
     acikRef.current = yeni;
@@ -356,7 +354,7 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
       .then(
         () => {
           const anahtar = vurguAnahtari({ ad: temiz, ...k });
-          kutuDegisimiHazirla();
+          listeDegisimiHazirla();
           setYeniler((y) => [...y, anahtar]);
           vurgula(anahtar, 'eklendi');
           // KK13: "Kamp ocağı eklendi".

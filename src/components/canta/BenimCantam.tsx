@@ -150,26 +150,26 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
                 const vurgu = ekleme?.vurgular[vurguAnahtari(m)];
                 return (
                   <View key={m.id} onLayout={satirYerlesti(g.anahtar, vurguAnahtari(m))}>
-                  <KaydirilirSatir
-                    etiket={m.ad}
-                    metin={t('canta.benim.cikar')}
-                    genislik={104}
-                    kose={0}
-                    onCikar={() => onCikar(m)}
-                    ek={onVer ? { metin: t('canta.ver.dugme'), zemin: renk.ana, genislik: 92, onPress: () => onVer(m) } : undefined}>
-                    <View style={[s.satir, vurgu && vurguStili.zemin]}>
-                      {onay(m)}
-                      {vurgu === 'eklendi' ? <EklendiYazisi /> : null}
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('canta.v28.ortagaEtiket', { ad: m.ad })}
-                        onPress={() => onOrtaga(m)}
-                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                        style={({ pressed }) => [s.ortak, pressed && { opacity: 0.6 }]}>
-                        <Text style={s.ortakMetin}>{t('canta.v28.ortaga')}</Text>
-                      </Pressable>
-                    </View>
-                  </KaydirilirSatir>
+                    <KaydirilirSatir
+                      etiket={m.ad}
+                      metin={t('canta.benim.cikar')}
+                      genislik={104}
+                      kose={0}
+                      onCikar={() => onCikar(m)}
+                      ek={onVer ? { metin: t('canta.ver.dugme'), zemin: renk.ana, genislik: 92, onPress: () => onVer(m) } : undefined}>
+                      <View style={[s.satir, vurgu && vurguStili.zemin]}>
+                        {onay(m)}
+                        {vurgu === 'eklendi' ? <EklendiYazisi /> : null}
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={t('canta.v28.ortagaEtiket', { ad: m.ad })}
+                          onPress={() => onOrtaga(m)}
+                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                          style={({ pressed }) => [s.ortak, pressed && { opacity: 0.6 }]}>
+                          <Text style={s.ortakMetin}>{t('canta.v28.ortaga')}</Text>
+                        </Pressable>
+                      </View>
+                    </KaydirilirSatir>
                   </View>
                 );
               })}

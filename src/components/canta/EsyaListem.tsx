@@ -252,27 +252,27 @@ export function EsyaListem() {
                     const turUzun = geziTuruMetni(e.etiketler, etiketAdi);
                     return (
                       <View key={e.id} onLayout={satirYerlesti(g.anahtar, vurguAnahtari(e))} testID={`satir-yeri-${e.id}`}>
-                      <KaydirilirSatir etiket={e.ad} metin={t('canta.listem.sil')} kose={0} onCikar={() => esyaSil(e)}>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={t(vurgu === 'eklendi' ? 'canta.v36.satirEklendi' : 'canta.v36.satirEtiketi', { ad: e.ad, tur: turUzun })}
-                          accessibilityHint={t('canta.esya.baslikDuzenle')}
-                          onPress={() => ac(e)}
-                          style={({ pressed }) => [s.satir, vurgu && vurguStili.zemin, pressed && { backgroundColor: cantaV20.hapZemin }]}
-                          testID={`esya-satir-${e.id}`}>
-                          <Text style={s.ad} numberOfLines={2}>
-                            {e.ad}
-                          </Text>
-                          {vurgu === 'eklendi' ? <EklendiYazisi /> : null}
-                          <View style={s.turler}>
-                            {e.etiketler.length ? (
-                              ETIKETLER.filter((x) => e.etiketler.includes(x)).map((x) => <TurEtiketi key={x} metin={etiketKisaAdi(x)} />)
-                            ) : (
-                              <Text style={s.herGezi}>{t('canta.herGezi')}</Text>
-                            )}
-                          </View>
-                        </Pressable>
-                      </KaydirilirSatir>
+                        <KaydirilirSatir etiket={e.ad} metin={t('canta.listem.sil')} kose={0} onCikar={() => esyaSil(e)}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t(vurgu === 'eklendi' ? 'canta.v36.satirEklendi' : 'canta.v36.satirEtiketi', { ad: e.ad, tur: turUzun })}
+                            accessibilityHint={t('canta.esya.baslikDuzenle')}
+                            onPress={() => ac(e)}
+                            style={({ pressed }) => [s.satir, vurgu && vurguStili.zemin, pressed && { backgroundColor: cantaV20.hapZemin }]}
+                            testID={`esya-satir-${e.id}`}>
+                            <Text style={s.ad} numberOfLines={2}>
+                              {e.ad}
+                            </Text>
+                            {vurgu === 'eklendi' ? <EklendiYazisi /> : null}
+                            <View style={s.turler}>
+                              {e.etiketler.length ? (
+                                ETIKETLER.filter((x) => e.etiketler.includes(x)).map((x) => <TurEtiketi key={x} metin={etiketKisaAdi(x)} />)
+                              ) : (
+                                <Text style={s.herGezi}>{t('canta.herGezi')}</Text>
+                              )}
+                            </View>
+                          </Pressable>
+                        </KaydirilirSatir>
                       </View>
                     );
                   })}
