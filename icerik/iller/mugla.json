@@ -1,7 +1,7 @@
 {
   "il": "Muğla",
   "slug": "mugla",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-01",
   "oneriler": [
     {
       "sira": 1,
@@ -14,6 +14,7 @@
       "ilce": "Fethiye",
       "merkeze_km": 100,
       "neden": "Belcekız kumsalının ucunda dalgasız sığ lagün; Babadağ'dan kalkan paraşütler buraya iner",
+      "osm": "node/5005243621",
       "place_id": "ChIJPzXfdKJAwBQRgHss5u-rkr8"
     },
     {
@@ -41,7 +42,8 @@
       "ilce": "Bodrum",
       "merkeze_km": 85,
       "neden": "Saint Jean şövalyelerinin kalesinde MÖ 14. yüzyıldan Uluburun batığı ve bakır külçeleri",
-      "osm": "way/29094795"
+      "osm": "way/29094795",
+      "place_id": "ChIJYw5gNEJsvhQRcRzUhvXx1Cs"
     },
     {
       "sira": 4,
@@ -80,7 +82,9 @@
       ],
       "ilce": "Ortaca",
       "merkeze_km": 53,
-      "neden": "Denizle Dalyan deltası arasında 4,5 km kum şerit; Caretta caretta'nın yuva kumsalı"
+      "neden": "Denizle Dalyan deltası arasında 4,5 km kum şerit; Caretta caretta'nın yuva kumsalı",
+      "osm": "relation/21470858",
+      "place_id": "ChIJPacI2uCIvxQR_IY3XLyRIgk"
     },
     {
       "sira": 7,
@@ -91,7 +95,9 @@
       ],
       "ilce": "Fethiye",
       "merkeze_km": 104,
-      "neden": "1.969 metrelik Babadağ'dan tandem uçuş; Ölüdeniz lagününün üstünden kumsala süzülürsün"
+      "neden": "1.969 metrelik Babadağ'dan tandem uçuş; Ölüdeniz lagününün üstünden kumsala süzülürsün",
+      "osm": "node/1389176812",
+      "place_id": "ChIJLz_LSnlHwBQRh_lktkvDKA0"
     },
     {
       "sira": 8,
@@ -103,6 +109,7 @@
       "ilce": "Datça",
       "merkeze_km": 106,
       "neden": "Yarımadanın ucunda iki limanlı kent; Praksiteles'in Afrodit heykeli burada dururdu",
+      "osm": "way/183321146",
       "place_id": "ChIJNZ2DDy-8vxQRhSjSNAdFUOc"
     },
     {
@@ -138,7 +145,9 @@
       ],
       "ilce": "Ula",
       "merkeze_km": 18,
-      "neden": "Gökova'ya akan Azmak'ın soğuk, berrak suyu; kıyıda Nail Çakırhan tarzı ahşap evler"
+      "neden": "Gökova'ya akan Azmak'ın soğuk, berrak suyu; kıyıda Nail Çakırhan tarzı ahşap evler",
+      "osm": "way/252221647",
+      "place_id": "ChIJ1XHatcGfvxQRWKOVn0PjDcE"
     },
     {
       "sira": 12,
@@ -151,6 +160,7 @@
       "ilce": "Marmaris",
       "merkeze_km": 29,
       "neden": "Kleopatra Plajı'nın yuvarlak taneli kumu ve Kedrai'nin tiyatrosu; tekneyle gidilir",
+      "osm": "way/235251227",
       "place_id": "ChIJfVArq3-kvxQRzAs3C2BXrSQ"
     },
     {
@@ -164,7 +174,8 @@
       "ilce": "Yatağan",
       "merkeze_km": 29,
       "neden": "Roma kentinin kalıntıları Eskihisar köyünün Osmanlı evleriyle iç içe; anıtsal kent kapısı",
-      "osm": "way/117518723"
+      "osm": "way/117518723",
+      "place_id": "ChIJW7GuPQAbvxQRNf-Y75ECShc"
     },
     {
       "sira": 14,
@@ -176,6 +187,7 @@
       "ilce": "Fethiye",
       "merkeze_km": 101,
       "neden": "Ölüdeniz'den tekneyle varılan dik yarlı vadi; yazın kaplan kelebeği, dipte şelale",
+      "osm": "relation/19672859",
       "place_id": "ChIJLY5R-dY-wBQRZ1_zJFltil0"
     },
     {
@@ -214,6 +226,7 @@
       "ilce": "Bodrum",
       "merkeze_km": 102,
       "neden": "Antik Myndos'un batık rıhtımı önünde gün batımı; Tavşan Adası'na sığ sudan yürünür",
+      "osm": "node/33127623",
       "place_id": "ChIJAzsf6u10vhQRkgqBDems5do"
     },
     {
@@ -253,6 +266,7 @@
       "ilce": "Menteşe",
       "merkeze_km": 0,
       "neden": "Kabartmalı bacaları, avlu kapılarıyla beyaz badanalı Muğla evleri; dar taş sokaklar",
+      "osm": "way/699762958",
       "place_id": "ChIJH7fTJPNtvxQRhGLpcp4gILk"
     },
     {
@@ -290,6 +304,7 @@
       "ilce": "Bodrum",
       "merkeze_km": 86,
       "neden": "Yedi harikadan Mausolos'un anıt mezarı; temel çukuru, merdivenler ve friz kopyaları",
+      "osm": "way/739181962",
       "place_id": "ChIJlwmXEkdsvhQR0fktlJphpF4"
     },
     {
@@ -354,6 +369,7 @@
       "ilce": "Marmaris",
       "merkeze_km": 54,
       "neden": "Koyun ortasına uzanan dar kum dili; denizin içinde bele kadar suda yürünür",
+      "osm": "node/6475149785",
       "place_id": "ChIJ8ZEOkjTGvxQR2bWKvUbuX5c"
     },
     {
@@ -411,7 +427,9 @@
       ],
       "ilce": "Milas",
       "merkeze_km": 64,
-      "neden": "Zeytinlikler arasında sütunlarının çoğu ayakta duran Korint düzeni Zeus Tapınağı"
+      "neden": "Zeytinlikler arasında sütunlarının çoğu ayakta duran Korint düzeni Zeus Tapınağı",
+      "osm": "way/819212991",
+      "place_id": "ChIJq_ZTq-HxvhQRJjPpguLMoZo"
     },
     {
       "sira": 34,
@@ -425,6 +443,7 @@
       "ilce": "Milas",
       "merkeze_km": 80,
       "neden": "Bafa Gölü kıyısında köy evleri arasında Athena Tapınağı; arkada Latmos'un kayaları",
+      "osm": "way/702649097",
       "place_id": "ChIJUxpo2V2TvhQR-D64L0ogvYg"
     },
     {
@@ -475,6 +494,7 @@
       "ilce": "Köyceğiz",
       "merkeze_km": 43,
       "neden": "Kıyısında sığla ormanı olan göl; güneyindeki Sultaniye'de sıcak su ve çamur banyosu",
+      "osm": "relation/1186573",
       "place_id": "ChIJ5SRw-GCGvxQRD7T3q2rUbXk"
     },
     {
@@ -528,6 +548,7 @@
       "ilce": "Datça",
       "merkeze_km": 97,
       "neden": "Knidos yolunda uzun çakıllı koy; küçük iskelenin çevresinde balık lokantaları",
+      "osm": "way/118688181",
       "place_id": "ChIJT_xqXagfvhQRivvK0VmLHOM"
     },
     {
@@ -562,7 +583,9 @@
       ],
       "ilce": "Ula",
       "merkeze_km": 20,
-      "neden": "Öğleden sonra düzenli esen Gökova rüzgârı ve sığ kıyı; uçurtma sörfü okulları burada"
+      "neden": "Öğleden sonra düzenli esen Gökova rüzgârı ve sığ kıyı; uçurtma sörfü okulları burada",
+      "osm": "way/1539006366",
+      "place_id": "ChIJQ3L-KUifvxQRj3q_t0B0dOM"
     },
     {
       "sira": 46,
