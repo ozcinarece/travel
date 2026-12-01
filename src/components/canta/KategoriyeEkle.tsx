@@ -73,16 +73,22 @@ export function kategoriyeEkleEtiketi(k: KategoriAlani, baslik: string): string 
 }
 
 /** KK1 · KK5: renkli kategori bandı; `onArti` verilirse sağda artı. */
-export function RenkliKategoriBandi({ k, baslik, sayi, onArti }: { k: KategoriAlani; baslik: string; sayi: string; onArti?: () => void }) {
+/**
+ * KK1 · KK5: renkli kategori bandı; `onArti` verilirse sağda artı. Ekran okuyucu başlığı ve sayıyı tek etiketle okur (`etiket`:
+ * "Kamp ekipmanı, 4 eşya" ya da gezide "Kamp ekipmanı, 4 eşyadan 2 tanesi hazır"); görünen sayı ayrıca okunmaz.
+ */
+export function RenkliKategoriBandi({ k, baslik, sayi, etiket, onArti }: { k: KategoriAlani; baslik: string; sayi: string; etiket: string; onArti?: () => void }) {
   const r = kategoriRengi(k);
   const ikon = k.kategori ? KATEGORI_IKONU[k.kategori] : undefined;
   return (
     <View style={[s.bant, { backgroundColor: r.zemin }]} testID={`bant-${grupAnahtari(k)}`}>
       {ikon ? <Ikon ad={ikon} boyut={15} renk={r.yazi} kalinlik={2.2} /> : null}
-      <Text accessibilityRole="header" style={[s.bantBaslik, { color: r.yazi }]} numberOfLines={1}>
+      <Text accessibilityRole="header" accessibilityLabel={etiket} style={[s.bantBaslik, { color: r.yazi }]} numberOfLines={1}>
         {trBuyuk(baslik)}
       </Text>
-      <Text style={[s.bantSayi, { color: r.yazi }]}>{sayi}</Text>
+      <Text accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[s.bantSayi, { color: r.yazi }]}>
+        {sayi}
+      </Text>
       {onArti ? (
         <Pressable accessibilityRole="button" accessibilityLabel={kategoriyeEkleEtiketi(k, baslik)} onPress={onArti} hitSlop={8} style={({ pressed }) => [s.arti, pressed && { opacity: 0.8 }]}>
           <Ikon ad="arti" boyut={15} renk={r.yazi} kalinlik={2.8} />
@@ -123,10 +129,12 @@ type KutuProps = {
   onTurler?: (x: string[]) => void;
   onTurEkle?: () => void;
   onLayout?: (e: LayoutChangeEvent) => void;
+  /** KK10 · KK17: aynı adlı satır listede çizili değilse (süzgeç dışında) kutunun altında kısa uyarı. */
+  uyari?: string | null;
 };
 
 /** KK6 · KK7: bandın altındaki satır içi kutu. */
-export function SatirIciKutu({ k, baslik, kutu, ad, onAd, onEkle, onBlur, mesgul, turler, onTurler, onTurEkle, onLayout }: KutuProps) {
+export function SatirIciKutu({ k, baslik, kutu, ad, onAd, onEkle, onBlur, mesgul, turler, onTurler, onTurEkle, onLayout, uyari }: KutuProps) {
   const r = kategoriRengi(k);
   return (
     <View style={s.kutuAlani} onLayout={onLayout} testID="satir-ici-kutu">
@@ -153,11 +161,18 @@ export function SatirIciKutu({ k, baslik, kutu, ad, onAd, onEkle, onBlur, mesgul
           accessibilityLabel={t('canta.listem.ekle')}
           accessibilityState={{ busy: mesgul }}
           onPress={onEkle}
+          // 40 pt düğme, dokunma alanı 44.
+          hitSlop={{ top: 2, bottom: 2 }}
           style={({ pressed }) => [s.ekle, pressed && { opacity: 0.85 }]}
           testID="satir-ici-ekle">
           {mesgul ? <ActivityIndicator color={renk.metin} /> : <Text style={s.ekleMetin}>{t('canta.listem.ekle')}</Text>}
         </Pressable>
       </View>
+      {uyari ? (
+        <Text style={s.uyari} testID="satir-ici-uyari">
+          {uyari}
+        </Text>
+      ) : null}
       {turler && onTurler ? (
         <View style={s.turSatiri}>
           <Text style={s.turSoru}>{t('canta.esya.hangiGeziler')}</Text>
@@ -205,8 +220,12 @@ type Secenekler = {
   hazir: boolean;
   /** KK7: kutu açılınca "Hangi gezilerde?" ön seçimi (profil). */
   onSecim?: (k: KategoriSecimi) => string[];
-  /** Eklenemedi: ekran bantta "Kaydedilemedi" + "Tekrar dene" gösterir. */
+  /** Eklenemedi: ekran bantta "Kaydedilemedi" + "Tekrar dene" gösterir; `tekrar` başarısız istekteki değerlerle yeniden dener. */
   onHata: (tekrar: () => void) => void;
+  /** Ön seçimi belirleyen değer (profilde süzgeç): değişince, haplar elle değiştirilmediyse ön seçim yeniden uygulanır. */
+  secimAnahtari?: string;
+  /** KK10: aynı adlı satır bulununca (ekran onu görünür alana kaydırır). */
+  onVar?: (anahtar: string) => void;
 };
 
 /**
@@ -215,7 +234,7 @@ type Secenekler = {
  * bitince gönderilir. Kullanıcı istek sürerken klavyeyi kapattıysa (kutu odağı kaybetti) yanıt gelince klavye yeniden açılmaz
  * (sıradaki ad gönderilirken de). Kutu boşken Ekle, dışarı dokunma (odak gider) ya da Android geri kutuyu kapatır.
  */
-export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata }: Secenekler) {
+export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimAnahtari, onVar }: Secenekler) {
   const kutu = useRef<TextInput>(null);
   const [acik, setAcik] = useState<Acik | null>(null);
   const acikRef = useRef<Acik | null>(null);
@@ -224,6 +243,9 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata }: Sece
   const adRef = useRef('');
   const [turler, setTurlerDurumu] = useState<string[]>([]);
   const turlerRef = useRef<string[]>([]);
+  // Haplar elle değiştirildi mi (süzgeç değişince ön seçim yeniden uygulanmaz).
+  const turlerElle = useRef(false);
+  const [uyari, setUyari] = useState<{ ad: string; anahtar: string } | null>(null);
   const [mesgul, setMesgul] = useState(false);
   const mesgulRef = useRef(false);
   const [sirada, setSirada] = useState(false);
@@ -237,10 +259,16 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata }: Sece
   const adYaz = (x: string) => {
     adRef.current = x;
     setAd(x);
+    setUyari(null);
   };
-  const setTurler = (x: string[]) => {
+  const turleriKur = (x: string[]) => {
     turlerRef.current = x;
     setTurlerDurumu(x);
+  };
+  /** Kullanıcının hap seçimi. */
+  const setTurler = (x: string[]) => {
+    turlerElle.current = true;
+    turleriKur(x);
   };
   const vurgula = (anahtar: string, tur: Vurgu) => {
     setVurgular((v) => ({ ...v, [anahtar]: tur }));
@@ -270,6 +298,8 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata }: Sece
     setAcik(null);
     adYaz('');
     setSirada(false);
+    // Bu açılışta eklenenler kutu kapanınca normal sıralarına (ve süzgece) döner.
+    setYeniler([]);
     Keyboard.dismiss();
   };
   const ac = (k: KategoriSecimi) => {
@@ -279,7 +309,8 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata }: Sece
     acikRef.current = yeni;
     setAcik(yeni);
     adYaz('');
-    setTurler(onSecim?.(k) ?? []);
+    turlerElle.current = false;
+    turleriKur(onSecim?.(k) ?? []);
     odakKaybedildi.current = false;
     setSirada(false);
   };
@@ -292,32 +323,50 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata }: Sece
     if (Platform.OS !== 'web') erisimOdagi(kutu.current as unknown as View | null);
   }, [acikN]);
 
+  // KK7: kutu açıkken süzgeç değişirse, haplar elle değiştirilmediyse ön seçim yeniden uygulanır.
+  const onSecimOlay = useEffectEvent(() => {
+    const a = acikRef.current;
+    if (a && onSecim && !turlerElle.current) turleriKur(onSecim(a.k));
+  });
+  useEffect(() => {
+    onSecimOlay();
+  }, [secimAnahtari]);
+
   const varVurgusu = (temiz: string, k: KategoriSecimi) => {
-    vurgula(vurguAnahtari({ ad: temiz, ...k }), 'var');
+    const anahtar = vurguAnahtari({ ad: temiz, ...k });
+    vurgula(anahtar, 'var');
+    setUyari({ ad: temiz, anahtar });
+    onVar?.(anahtar);
     AccessibilityInfo.announceForAccessibility(t('canta.v36.zatenVar', { ad: temiz }));
   };
   const yolla = () => {
     const a = acikRef.current;
     const temiz = temizle(adRef.current);
     if (!a || !temiz) return;
+    degerlerleYolla(temiz, a.k, turlerRef.current);
+  };
+  /**
+   * İsteği verilen değerlerle gönderir. "Tekrar dene" başarısız istekteki ad, kategori ve türlerle yeniden dener; kutunun o anki
+   * halinden okumaz (kutu kapanmış, başka banda taşınmış ya da başka ad yazılmış olabilir).
+   */
+  const degerlerleYolla = (temiz: string, k: KategoriSecimi, tur: string[]) => {
     mesgulRef.current = true;
     setMesgul(true);
-    const gonderilen = adRef.current;
-    ekle(temiz, a.k, turlerRef.current)
+    ekle(temiz, k, tur)
       .then(
         () => {
-          const anahtar = vurguAnahtari({ ad: temiz, ...a.k });
+          const anahtar = vurguAnahtari({ ad: temiz, ...k });
           kutuDegisimiHazirla();
           setYeniler((y) => [...y, anahtar]);
           vurgula(anahtar, 'eklendi');
           // KK13: "Kamp ocağı eklendi".
           AccessibilityInfo.announceForAccessibility(t('canta.v36.eklendiDuyuru', { ad: temiz }));
-          // Yazım sürerken başka bir ad yazıldıysa kutu boşalmaz.
-          if (adRef.current === gonderilen) adYaz('');
+          // Kutuda hâlâ gönderilen ad duruyorsa (aynı kategoride) boşalır; başka bir ad yazıldıysa dokunulmaz.
+          if (acikRef.current?.anahtar === grupAnahtari(k) && temizle(adRef.current) === temiz) adYaz('');
         },
         () => {
           setSirada(false);
-          onHata(gonder);
+          onHata(() => degerlerleYolla(temiz, k, tur));
         },
       )
       .finally(() => {
@@ -408,12 +457,27 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata }: Sece
     gonder,
     mesgul,
     odakGitti,
+    uyari,
     vurgular,
     yeniler,
     turAcik,
     turSeciciAc,
     turSeciciKapat,
   };
+}
+
+/**
+ * KK3 · KK9: açık kutunun bandı kalkarsa (süzgeç değişti, son eşya çıktı ya da ortağa geçti) kutu kapanır. `gorunenler`: ekranda
+ * çizili bantların anahtarları. (Profilde bantlar `yeniler`e bağlı olduğundan `useKategoriyeEkle`'den sonra çağrılır.)
+ */
+export function useBandKorumasi(ekleme: { acik: { anahtar: string } | null; kapat: () => void }, gorunenler: readonly string[]) {
+  const anahtar = ekleme.acik?.anahtar;
+  const yok = !!anahtar && !gorunenler.includes(anahtar);
+  const kapat = ekleme.kapat;
+  useEffect(() => {
+    if (yok) kapat();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız bant kaybolunca
+  }, [yok]);
 }
 
 /**
@@ -463,6 +527,11 @@ export function useKutuKaydirma(acikAnahtar: string | null, ortu: number) {
   const gorunum = useRef(0);
   const gruplar = useRef(new Map<string, number>());
   const [kutuYeri, setKutuYeri] = useState<{ y: number; h: number } | null>(null);
+  const satirlar = useRef(new Map<string, { grup: string; y: number; h: number }>());
+  const ortuRef = useRef(ortu);
+  useEffect(() => {
+    ortuRef.current = ortu;
+  }, [ortu]);
   useEffect(() => {
     if (!acikAnahtar || !kutuYeri || !gorunum.current) return;
     const g = gruplar.current.get(acikAnahtar);
@@ -485,6 +554,18 @@ export function useKutuKaydirma(acikAnahtar: string | null, ortu: number) {
       gruplar.current.set(anahtar, e.nativeEvent.layout.y);
     },
     kutuYerlesti: (e: LayoutChangeEvent) => setKutuYeri({ y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }),
+    /** Satırın grup içindeki yeri (KK10: "zaten var" satırına kaydırma). */
+    satirYerlesti: (grup: string, satir: string) => (e: LayoutChangeEvent) => {
+      satirlar.current.set(satir, { grup, y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height });
+    },
+    /** KK10: mevcut satır görünür alanda değilse oraya kayar. */
+    satiraKaydir: (satir: string) => {
+      const r = satirlar.current.get(satir);
+      const g = r ? gruplar.current.get(r.grup) : undefined;
+      if (!r || g === undefined || !gorunum.current) return;
+      const hedef = kaydirmaHedefi({ kutuUst: g + r.y, kutuAlt: g + r.y + r.h, ofset: ofset.current, gorunum: gorunum.current, ortu: ortuRef.current });
+      if (hedef !== null) kaydirma.current?.scrollTo({ y: hedef, animated: !hareketiAzaltMi() });
+    },
   };
 }
 
@@ -520,4 +601,5 @@ const s = StyleSheet.create({
   etiket: { height: 22, paddingHorizontal: 7, borderRadius: 6, borderWidth: 1, borderColor: cantaV36.etiketKenar, justifyContent: 'center' },
   etiketMetin: { fontFamily: yazi.kalin, fontSize: 11, color: cantaV20.ikincil },
   eklendi: { fontFamily: yazi.kalin, fontSize: 12, color: cantaV36.eklendi },
+  uyari: { fontFamily: yazi.normal, fontSize: 12, color: cantaV20.ikincil },
 });

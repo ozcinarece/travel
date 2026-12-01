@@ -8,7 +8,7 @@
 // #932 (kanvas r46 `Canta_v36_GeziArti`, #900 v29 renkleri): kategori bantları kategori renginde (ikon + BÜYÜK HARF ad + x/y);
 // `ekleme` verilince bandın sağında artı ve bandın altında satır içi kutu (KK11; "Hangi gezilerde?" yok). Eklenen satır 1,5 sn açık
 // yeşil + "Eklendi" (KK8). Liste, açık kutu klavyenin ya da alttaki alanın üstünde kalacak şekilde kayar (KK6).
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { KaydirilirSatir } from '@/components/listem/KaydirilirSatir';
@@ -55,8 +55,16 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
   // üstünde kalır.
   const kok = useRef<View>(null);
   const { ortusme: klavye, yerlesti } = useKlavyeOrtusmesi(kok);
-  const { kaydirma, kaydirmaOlaylari, grupYerlesti, kutuYerlesti } = useKutuKaydirma(ekleme?.acik?.anahtar ?? null, klavye > 0 ? klavye : altBosluk);
+  const { kaydirma, kaydirmaOlaylari, grupYerlesti, kutuYerlesti, satirYerlesti, satiraKaydir } = useKutuKaydirma(ekleme?.acik?.anahtar ?? null, klavye > 0 ? klavye : altBosluk);
   const listeAlti = klavye > 0 ? Math.max(altBosluk, klavye + 8) : altBosluk;
+  // KK10: "zaten var" satırı görünür alana kayar; satır çizili değilse kutunun altında kısa uyarı.
+  const cizilenler = new Set(gruplar.flatMap((g) => g.ogeler.map(vurguAnahtari)));
+  const varUyari = ekleme?.uyari ?? null;
+  useEffect(() => {
+    if (varUyari && cizilenler.has(varUyari.anahtar)) satiraKaydir(varUyari.anahtar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız yeni "zaten var" olayında
+  }, [varUyari]);
+  const uyari = varUyari && !cizilenler.has(varUyari.anahtar) ? t('canta.v36.zatenVar', { ad: varUyari.ad }) : null;
   const onay = (m: CantaMaddesi) => (
     <Pressable
       accessibilityRole="checkbox"
@@ -116,7 +124,13 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
           const acik = ekleme?.acik?.anahtar === g.anahtar ? ekleme.acik : null;
           return (
             <View key={g.anahtar} onLayout={grupYerlesti(g.anahtar)}>
-              <RenkliKategoriBandi k={k} baslik={g.baslik} sayi={sayi(g.ogeler)} onArti={ekleme ? () => ekleme.ac(k) : undefined} />
+              <RenkliKategoriBandi
+                k={k}
+                baslik={g.baslik}
+                sayi={sayi(g.ogeler)}
+                etiket={t('canta.v36.bantEtiketiGezi', { kategori: g.baslik, n: g.ogeler.filter((m) => m.cantada).length, m: g.ogeler.length })}
+                onArti={ekleme ? () => ekleme.ac(k) : undefined}
+              />
               {ekleme && acik ? (
                 <SatirIciKutu
                   key={acik.n}
@@ -129,13 +143,14 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
                   onBlur={() => ekleme.odakGitti(acik.n)}
                   mesgul={ekleme.mesgul}
                   onLayout={kutuYerlesti}
+                  uyari={uyari}
                 />
               ) : null}
               {yenilerOnde(g.ogeler, ekleme?.yeniler ?? []).map((m) => {
                 const vurgu = ekleme?.vurgular[vurguAnahtari(m)];
                 return (
+                  <View key={m.id} onLayout={satirYerlesti(g.anahtar, vurguAnahtari(m))}>
                   <KaydirilirSatir
-                    key={m.id}
                     etiket={m.ad}
                     metin={t('canta.benim.cikar')}
                     genislik={104}
@@ -155,6 +170,7 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
                       </Pressable>
                     </View>
                   </KaydirilirSatir>
+                  </View>
                 );
               })}
             </View>

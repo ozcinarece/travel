@@ -58,16 +58,21 @@ describe('#932 KK8 yeni eklenenler kategorinin başında', () => {
 describe('#932 KK1 · KK3 Profil › Çantam grupları', () => {
   const liste = [esya('1', 'Powerbank', 'elektronik'), esya('2', 'Termos', 'kamp_ekipmani', ['kamp']), esya('3', 'Şal', null, ['kis'], 'k1')];
   const ozel = [{ id: 'k1', ad: 'Aksesuar' }];
-  it('"Tümü"de her kategori bandı (boş olsa da) ve kullanıcının kategorileri; başlığa göre, "Diğer" en sonda', () => {
+  it('"Tümü"de her kategori bandı (boş olsa da) ve kullanıcının kategorileri; boşlar dolulardan sonra, ikisinde de başlığa göre, "Diğer" en sonda', () => {
     const g = profilGruplari(liste, ozel, 'tumu');
-    expect(g.map((x) => x.baslik)).toEqual(['Aksesuar', 'Bebek', 'Belgeler', 'Çocuk', 'Elektronik', 'Kamp ekipmanı', 'Kıyafet', 'Kişisel bakım', 'Plaj', 'Sağlık', 'Yiyecek ve içecek', 'Diğer']);
+    expect(g.map((x) => x.baslik)).toEqual(['Aksesuar', 'Elektronik', 'Kamp ekipmanı', 'Bebek', 'Belgeler', 'Çocuk', 'Kıyafet', 'Kişisel bakım', 'Plaj', 'Sağlık', 'Yiyecek ve içecek', 'Diğer']);
     expect(g.find((x) => x.anahtar === 'elektronik')!.ogeler.map((e) => e.ad)).toEqual(['Powerbank']);
     expect(g.find((x) => x.anahtar === 'bebek')!.ogeler).toEqual([]);
     expect(g.find((x) => x.anahtar === 'ozel:k1')!.ogeler.map((e) => e.ad)).toEqual(['Şal']);
   });
-  it('süzgeç seçiliyken boş kalan bant gizlenir', () => {
+  it('süzgeç seçiliyken boş kalan bant gizlenir; bu açılışta eklenenler (muaf) süzgeçten bağımsız görünür', () => {
     expect(profilGruplari(liste, ozel, 'kamp').map((x) => x.anahtar)).toEqual(['kamp_ekipmani']);
     expect(profilGruplari(liste, ozel, 'herGezi').map((x) => x.anahtar)).toEqual(['elektronik']);
+    const muaf = [vurguAnahtari(liste[0])];
+    expect(profilGruplari(liste, ozel, 'kamp', muaf).map((x) => [x.anahtar, x.ogeler.map((e) => e.ad)])).toEqual([
+      ['elektronik', ['Powerbank']],
+      ['kamp_ekipmani', ['Termos']],
+    ]);
   });
   it('grup anahtarından kategori seçimi', () => {
     expect(grupSecimi('plaj')).toEqual({ kategori: 'plaj', kategori_id: null });

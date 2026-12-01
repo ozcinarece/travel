@@ -186,13 +186,16 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     // KK1 · KK4: tablo başlığı ve "Yeni eşya yaz…" kutusu yok.
     for (const b of ['EŞYA', 'KATEGORİ', 'GEZİ TÜRÜ']) expect(screen.queryByText(b, { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByLabelText('Yeni eşya yaz…')).toBeNull();
-    // Tümü'de her kategori bandı (boş olsa da: ekleme artıdan), başlığa göre; "Diğer" en sonda.
-    expect(basliklar()).toEqual(['BEBEK', 'BELGELER', 'ÇOCUK', 'ELEKTRONİK', 'KAMP EKİPMANI', 'KIYAFET', 'KİŞİSEL BAKIM', 'PLAJ', 'SAĞLIK', 'YİYECEK VE İÇECEK', 'DİĞER']);
+    // Tümü'de her kategori bandı (boş olsa da: ekleme artıdan); boşlar dolulardan sonra; ikisinde de başlığa göre, "Diğer" en sonda.
+    expect(basliklar()).toEqual(['BELGELER', 'ELEKTRONİK', 'KAMP EKİPMANI', 'KIYAFET', 'KİŞİSEL BAKIM', 'PLAJ', 'SAĞLIK', 'YİYECEK VE İÇECEK', 'BEBEK', 'ÇOCUK', 'DİĞER']);
     // #900 renkleri ve ikonu; sayı; KK5 artı (28 pt beyaz, dokunma 44) kategori renginde.
     const kamp = screen.getByTestId('bant-kamp_ekipmani');
     expect(StyleSheet.flatten(kamp.props.style).backgroundColor).toBe('#E3F4EC');
     expect(StyleSheet.flatten(within(kamp).getByRole('header').props.style).color).toBe('#0E7A52');
-    expect(within(kamp).getByText('4')).toBeTruthy();
+    // Madde 8: ekran okuyucu bandı tek etiketle okur; görünen sayı ayrıca okunmaz.
+    expect(within(kamp).getByRole('header').props.accessibilityLabel).toBe('Kamp ekipmanı, 4 eşya');
+    expect(within(kamp).getByText('4', { includeHiddenElements: true }).props.accessibilityElementsHidden).toBe(true);
+    expect(within(kamp).getByText('4', { includeHiddenElements: true })).toBeTruthy();
     expect(within(kamp).UNSAFE_getAllByType(Ikon).map((i) => [i.props.ad, i.props.renk])).toEqual([
       ['kKamp', '#0E7A52'],
       ['arti', '#0E7A52'],
@@ -202,7 +205,7 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     expect(arti.props.hitSlop).toBe(8);
     // Kanvasta ikonu olmayan kategori: yalnız artı.
     expect(within(screen.getByTestId('bant-bebek')).UNSAFE_getAllByType(Ikon).map((i) => i.props.ad)).toEqual(['arti']);
-    expect(within(screen.getByTestId('bant-bebek')).getByText('0')).toBeTruthy();
+    expect(within(screen.getByTestId('bant-bebek')).getByText('0', { includeHiddenElements: true })).toBeTruthy();
     // KK2: satır — ad, sağda kısa adla tür etiketleri; türü yoksa düz "Her gezi". Ekran okuyucu uzun adı okur.
     expect(within(screen.getByLabelText('Araç içi telefon tutucu, Araba yolculuğu')).getByText('Araba')).toBeTruthy();
     const krem = screen.getByLabelText('Güneş kremi, Deniz tatili · Kamp');
@@ -271,6 +274,9 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       expect(StyleSheet.flatten(kutu().props.style)).toMatchObject({ borderWidth: 2, borderColor: '#0E7A52', height: 40, borderRadius: 10 });
       expect(kutu().props.returnKeyLabel).toBe('Ekle');
       expect(kutu().props.submitBehavior).toBe('submit');
+      // Ekle 40 pt, dokunma alanı 44.
+      expect(StyleSheet.flatten(ekle().props.style)).toMatchObject({ height: 40 });
+      expect(ekle().props.hitSlop).toEqual({ top: 2, bottom: 2 });
       // KK7: "Hangi gezilerde?" — Kamp ekipmanı → Kamp ön seçili; "Her gezi" ve "+ Tür".
       expect(screen.getByText('Hangi gezilerde?')).toBeTruthy();
       expect(screen.getByRole('checkbox', { name: 'Kamp' }).props.accessibilityState).toEqual({ checked: true });
@@ -292,7 +298,7 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       fireEvent(kutu(), 'submitEditing');
       await waitFor(() => expect(screen.getByText('Tümü (4)')).toBeTruthy());
       expect(satirAdlari()).toEqual(['Çakmak', 'Kamp ocağı', 'Kafa feneri', 'Mayo']);
-      expect(within(screen.getByTestId('bant-kamp_ekipmani')).getByText('3')).toBeTruthy();
+      expect(within(screen.getByTestId('bant-kamp_ekipmani')).getByText('3', { includeHiddenElements: true })).toBeTruthy();
       // 1,5 sn sonra normal satır.
       await waitFor(() => expect(screen.getByLabelText('Kamp ocağı, Kamp')).toBeTruthy(), { timeout: 3000 });
       await waitFor(() => expect(screen.queryByText('Eklendi')).toBeNull(), { timeout: 3000 });
@@ -336,6 +342,85 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     fireEvent.press(screen.getByRole('checkbox', { name: 'Deniz tatili' }));
     fireEvent.press(screen.getByRole('checkbox', { name: 'Araba yolculuğu' }));
     expect(screen.getByRole('checkbox', { name: 'Her gezi' }).props.accessibilityState).toEqual({ checked: true });
+  });
+
+  it('öz-inceleme 1: "Tekrar dene" başarısız istekteki ad, kategori ve türlerle dener; kutunun o anki haline dokunmaz', async () => {
+    mockDb.tablolar.esyalar = [MAYO];
+    mockDb.eklemeHatasi.esyalar = 1;
+    render(sar(<EsyaListem />));
+    await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: 'Kamp ekipmanına eşya ekle' }));
+    fireEvent.changeText(kutu(), 'Termos');
+    fireEvent.press(ekle());
+    await waitFor(() => expect(screen.getByText('Kaydedilemedi')).toBeTruthy());
+    // Kullanıcı kutuyu başka banda taşıdı ve başka bir ad yazdı.
+    fireEvent.press(screen.getByRole('button', { name: 'Kıyafete eşya ekle' }));
+    fireEvent.changeText(kutu(), 'Şapka');
+    fireEvent.press(screen.getByRole('button', { name: 'Tekrar dene' }));
+    await waitFor(() => expect(eklenenler()).toHaveLength(1));
+    expect(eklenenler()[0]).toEqual({ ad: 'Termos', etiketler: ['kamp'], kategori: 'kamp_ekipmani', kategori_id: null });
+    expect(kutu().props.value).toBe('Şapka');
+    expect(kutu().props.accessibilityLabel).toBe('Kıyafet · eşyanın adı');
+  });
+
+  it('öz-inceleme 2: "zaten var" görünen listede aranır (silindi bandındaki satır sayılmaz); satır görünür alana kayar; çizili değilse kutunun altında uyarı', async () => {
+    const SAPKA = { id: 'e4', ad: 'Şapka', kategori: 'kiyafet', kategori_id: null, etiketler: ['kamp'], created_at: '2026-11-30T10:00:02Z' };
+    const kaydir = (ScrollView as unknown as { prototype: { scrollTo: jest.Mock } }).prototype.scrollTo;
+    kaydir.mockClear();
+    mockDb.tablolar.esyalar = [MAYO, SAPKA];
+    render(sar(<EsyaListem />));
+    await waitFor(() => expect(screen.getByText('Tümü (2)')).toBeTruthy());
+    // Satır kutunun altında, görünür alanın dışında: "zaten var" oraya kaydırır.
+    fireEvent(screen.getByTestId('esya-tablosu'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } } });
+    fireEvent(screen.getByTestId('grup-kiyafet'), 'layout', { nativeEvent: { layout: { x: 0, y: 100, width: 390, height: 300 } } });
+    fireEvent(screen.getByTestId('satir-yeri-e1'), 'layout', { nativeEvent: { layout: { x: 0, y: 240, width: 390, height: 40 } } });
+    fireEvent.press(screen.getByRole('button', { name: 'Kıyafete eşya ekle' }));
+    kaydir.mockClear();
+    fireEvent.changeText(kutu(), 'mayo');
+    fireEvent.press(ekle());
+    // Satırın altı 380; görünür alt 300 − 8: 380 − 292 = 88.
+    expect(kaydir).toHaveBeenLastCalledWith({ y: 88, animated: true });
+    expect(screen.queryByTestId('satir-ici-uyari')).toBeNull();
+    // Süzgeç "Kamp": Mayo çizili değil → kutunun altında kısa uyarı; yazınca kalkar.
+    fireEvent.press(hap('Kamp (1)'));
+    expect(kutular()).toHaveLength(1);
+    fireEvent.press(ekle());
+    expect(screen.getByTestId('satir-ici-uyari').props.children).toBe('mayo bu kategoride zaten var');
+    fireEvent.changeText(kutu(), 'may');
+    expect(screen.queryByTestId('satir-ici-uyari')).toBeNull();
+    expect(eklenenler()).toEqual([]);
+    // Silinip "Geri al" bandında bekleyen satır sayılmaz: aynı ad eklenebilir.
+    fireEvent.press(hap('Tümü (2)'));
+    fireEvent.press(screen.getByLabelText('Sil · Mayo'));
+    expect(screen.getByText('Mayo silindi')).toBeTruthy();
+    fireEvent.changeText(kutu(), 'Mayo');
+    fireEvent.press(ekle());
+    await waitFor(() => expect(eklenenler()).toEqual([{ ad: 'Mayo', etiketler: [], kategori: 'kiyafet', kategori_id: null }]));
+  });
+
+  it('öz-inceleme 4 · 5: süzgeç değişince ön seçim yeniden (haplar elle değişmediyse); süzgeç dışı eklenen "Eklendi" ile görünür, kutu kapanınca süzgece döner', async () => {
+    const SAPKA = { id: 'e4', ad: 'Şapka', kategori: 'kiyafet', kategori_id: null, etiketler: ['kamp'], created_at: '2026-11-30T10:00:02Z' };
+    mockDb.tablolar.esyalar = [MAYO, SAPKA, FENER];
+    render(sar(<EsyaListem />));
+    await waitFor(() => expect(screen.getByText('Tümü (3)')).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: 'Kıyafete eşya ekle' }));
+    expect(screen.getByRole('checkbox', { name: 'Her gezi' }).props.accessibilityState).toEqual({ checked: true });
+    fireEvent.press(hap('Kamp (2)'));
+    expect(screen.getByRole('checkbox', { name: 'Kamp' }).props.accessibilityState).toEqual({ checked: true });
+    // Elle değiştirilince süzgeç değişse de korunur.
+    fireEvent.press(screen.getByRole('checkbox', { name: 'Her gezi' }));
+    fireEvent.press(hap('Deniz (1)'));
+    expect(screen.getByRole('checkbox', { name: 'Her gezi' }).props.accessibilityState).toEqual({ checked: true });
+    expect(screen.queryByRole('checkbox', { name: 'Deniz tatili' })).toBeNull();
+    // "Her gezi" ile eklenen eşya "Deniz" süzgecinin dışında ama kutu açıkken görünür.
+    fireEvent.changeText(kutu(), 'Kemer');
+    fireEvent.press(ekle());
+    await waitFor(() => expect(screen.getByLabelText('Kemer, Her gezi, eklendi')).toBeTruthy());
+    // Kutu kapanınca (boşken Ekle) süzgece döner.
+    await waitFor(() => expect(kutu().props.value).toBe(''));
+    fireEvent.press(ekle());
+    expect(kutular()).toHaveLength(0);
+    expect(screen.queryByText('Kemer')).toBeNull();
   });
 
   it('KK9: kutu boşken Ekle, dışarı dokunma (odak gider) ya da Android geri kutuyu kapatır; ad yazılıyken dışarı dokunma kapatmaz', async () => {
@@ -653,7 +738,7 @@ describe('#800 KK5–KK6 Çanta', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Eşya ekle' }));
     fireEvent.changeText(screen.getByLabelText('Eşya yaz…'), 'fen');
     await waitFor(() => expect(screen.getByText('PROFİL LİSTENDEN EŞLEŞENLER')).toBeTruthy());
-    expect(screen.getByText('2')).toBeTruthy();
+    expect(screen.getByText('2', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ekle · Kafa feneri' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ekle · Kamp feneri (LED)' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ekle · Fener pili' })).toBeNull();
@@ -1078,7 +1163,7 @@ describe('#932 KK11 Gezi › Benim çantam: bant artısı', () => {
       await waitFor(() => expect(screen.getByRole('tab', { name: 'Benim çantam (1)' })).toBeTruthy());
       const bant = screen.getByTestId('bant-elektronik');
       expect(StyleSheet.flatten(bant.props.style).backgroundColor).toBe('#E6EEFA');
-      expect(within(bant).getByText('1/1')).toBeTruthy();
+      expect(within(bant).getByText('1/1', { includeHiddenElements: true })).toBeTruthy();
       expect(within(bant).UNSAFE_getAllByType(Ikon).map((i) => i.props.ad)).toEqual(['kElektronik', 'arti']);
       fireEvent.press(screen.getByRole('button', { name: 'Elektroniğe eşya ekle' }));
       expect(screen.getAllByTestId('satir-ici-kutu')).toHaveLength(1);
@@ -1109,6 +1194,18 @@ describe('#932 KK11 Gezi › Benim çantam: bant artısı', () => {
     } finally {
       duyuru.mockRestore();
     }
+  });
+
+  it('öz-inceleme 3 · 8: bant gezide tek etiketle okunur; açık kutunun bandı kalkarsa (son eşya çıktı) kutu kapanır', async () => {
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Benim çantam (1)' })).toBeTruthy());
+    expect(within(screen.getByTestId('bant-elektronik')).getByRole('header').props.accessibilityLabel).toBe('Elektronik, 1 eşyadan 1 tanesi hazır');
+    fireEvent.press(screen.getByRole('button', { name: 'Elektroniğe eşya ekle' }));
+    expect(screen.getAllByTestId('satir-ici-kutu')).toHaveLength(1);
+    fireEvent.press(screen.getByLabelText('Bu geziden çıkar · Powerbank'));
+    await waitFor(() => expect(mockDb.yazilan.some((y) => y.tablo === 'canta_maddeleri' && y.tur === 'delete')).toBe(true));
+    await waitFor(() => expect(screen.queryByTestId('bant-elektronik')).toBeNull());
+    expect(screen.queryAllByTestId('satir-ici-kutu')).toHaveLength(0);
   });
 
   it('madde eklenemeyip yeniden denenince eşya listeye ikinci kez yazılmaz; sekme değişince kutu kapanır', async () => {

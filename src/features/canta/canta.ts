@@ -214,10 +214,14 @@ export function yenilerOnde<T extends { ad: string; kategori: string | null; kat
 
 /**
  * #932 KK1 · KK3: Profil › Çantam kategori grupları. "Tümü"de her kategori bandı görünür (boş olsa da: ekleme bandın artısından);
- * süzgeç seçiliyken süzgeçten sonra boş kalan bant gizlenir. Sıra `kategoriGruplari` ile aynı (başlığa göre, "Diğer" en sonda).
+ * boş bantlar dolu bantlardan sonra gelir (ara çözüm, Ürün kararı bekliyor). Süzgeç seçiliyken süzgeçten sonra boş kalan bant
+ * gizlenir. `muaf` (bu açılışta eklenenlerin vurgu anahtarları) süzgeçten bağımsız görünür (eklenen eşya süzgeç dışında kalsa da).
+ * Her iki kümede sıra `kategoriGruplari` ile aynı (başlığa göre, "Diğer" en sonda).
  */
-export function profilGruplari(esyalar: readonly Esya[], ozel: readonly OzelKategori[], suzgec: Suzgec): Grup<Esya>[] {
-  const dolu = kategoriGruplari(suz(esyalar, suzgec), ozel);
+export function profilGruplari(esyalar: readonly Esya[], ozel: readonly OzelKategori[], suzgec: Suzgec, muaf: readonly string[] = []): Grup<Esya>[] {
+  const suzulen = new Set(suz(esyalar, suzgec));
+  const gorunen = esyalar.filter((e) => suzulen.has(e) || muaf.includes(vurguAnahtari(e)));
+  const dolu = kategoriGruplari(gorunen, ozel);
   if (suzgec !== 'tumu') return dolu;
   const var_ = new Set(dolu.map((g) => g.anahtar));
   const bos: Grup<Esya>[] = [
@@ -226,7 +230,7 @@ export function profilGruplari(esyalar: readonly Esya[], ozel: readonly OzelKate
   ]
     .filter((k) => !var_.has(grupAnahtari(k)))
     .map((k) => ({ anahtar: grupAnahtari(k), baslik: kategoriAdi(k, ozel), ogeler: [] }));
-  return [...dolu, ...bos].sort((a, b) => Number(a.anahtar === DIGER) - Number(b.anahtar === DIGER) || a.baslik.localeCompare(b.baslik, 'tr'));
+  return [...dolu, ...bos.sort((a, b) => Number(a.anahtar === DIGER) - Number(b.anahtar === DIGER) || a.baslik.localeCompare(b.baslik, 'tr'))];
 }
 
 /** Grubun kategori seçimi (anahtardan). */

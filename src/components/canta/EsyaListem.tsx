@@ -8,7 +8,7 @@
 // - KK5–KK10: bandın artısı o bandın altında satır içi kutuyu açar (`KategoriyeEkle`); "Hangi gezilerde?" ön seçimi süzgeçten ya
 //   da kategoriden (KK7), "+ Tür" gezi türü seçicisini açar.
 // Liste ilk açılışta boşsa başlangıç listesi yüklenir (useEsyalar, #800 KK2). Google ya da AI isteği yok.
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -38,7 +38,7 @@ import { cantaV20, renk, yazi } from '@/theme';
 import { CantaBandi, cantaStil } from './CantaParcalari';
 import { EsyaSayfasi, type EsyaKaydi } from './EsyaSayfasi';
 import { GeziTuruSecici } from './GeziTuruSecici';
-import { EklendiYazisi, RenkliKategoriBandi, SatirIciKutu, TurEtiketi, useKategoriyeEkle, useKlavyeOrtusmesi, useKutuKaydirma, vurguStili } from './KategoriyeEkle';
+import { EklendiYazisi, RenkliKategoriBandi, SatirIciKutu, TurEtiketi, useBandKorumasi, useKategoriyeEkle, useKlavyeOrtusmesi, useKutuKaydirma, vurguStili } from './KategoriyeEkle';
 
 /**
  * Gezi türü metni (ekran okuyucu ve düzenleme): etiketler sabit sırada; etiketsiz "Her gezi". Varsayılan kısa ad ("Deniz · Kamp",
@@ -90,29 +90,32 @@ export function EsyaListem() {
   const haplar = suzgecler(liste);
   // Süzülen etiket listeden kalktıysa Tümü.
   const suzgec = haplar.includes(secilen) ? secilen : 'tumu';
-  const gruplar = profilGruplari(liste, ozelListe, suzgec);
   const yuklendi = !!esyalar.data && !!ozel.data;
 
   const ekleme = useKategoriyeEkle({
     hazir: yuklendi,
-    mevcut: (ad, k) => !!kategorideAyni(esyalar.data ?? [], ad, k),
-    // KK7: süzgeç seçiliyse o tür; değilse kategorinin varsayılanı.
+    // KK10: görünen listede ("silindi · Geri al" bandındaki satır sayılmaz).
+    mevcut: (ad, k) => !!kategorideAyni(liste, ad, k),
+    // KK7: süzgeç seçiliyse o tür; değilse kategorinin varsayılanı. Süzgeç değişince (haplar elle değişmediyse) yeniden.
     onSecim: (k) => onSecimTurleri(k, suzgec),
+    secimAnahtari: suzgec,
+    // KK10: mevcut satır görünür alana kayar (olay anında; kaydırma aşağıda kurulur).
+    onVar: (anahtar) => {
+      if (cizilenler.has(anahtar)) satiraKaydir(anahtar);
+    },
     ekle: async (ad, k, turler) => {
       setEkleHatasi(null);
       await ekleMut.mutateAsync({ id: null, ad, etiketler: turler, ...k });
     },
-    onHata: (tekrar) => setEkleHatasi({ olay: Date.now(), tekrar }),
+    onHata: (tekrar) => setEkleHatasi((x) => ({ olay: (x?.olay ?? 0) + 1, tekrar })),
   });
-  const { kaydirma, kaydirmaOlaylari, grupYerlesti, kutuYerlesti } = useKutuKaydirma(ekleme.acik?.anahtar ?? null, klavye);
+  const { kaydirma, kaydirmaOlaylari, grupYerlesti, kutuYerlesti, satirYerlesti, satiraKaydir } = useKutuKaydirma(ekleme.acik?.anahtar ?? null, klavye);
+  // KK8: bu açılışta eklenenler süzgeçten bağımsız görünür (kutu kapanınca süzgece döner).
+  const gruplar = profilGruplari(liste, ozelListe, suzgec, ekleme.yeniler);
   // KK3: süzgeç değişip kutunun bandı gizlenirse kutu kapanır.
-  const acikAnahtar = ekleme.acik?.anahtar;
-  const bandiVar = !acikAnahtar || gruplar.some((g) => g.anahtar === acikAnahtar);
-  const kapat = ekleme.kapat;
-  useEffect(() => {
-    if (!bandiVar) kapat();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız bant kaybolunca
-  }, [bandiVar]);
+  useBandKorumasi(ekleme, gruplar.map((g) => g.anahtar));
+  const cizilenler = new Set(gruplar.flatMap((g) => g.ogeler.map(vurguAnahtari)));
+  const uyari = ekleme.uyari && !cizilenler.has(ekleme.uyari.anahtar) ? t('canta.v36.zatenVar', { ad: ekleme.uyari.ad }) : null;
 
   const ac = (esya: Esya) => {
     setHata(null);
@@ -218,7 +221,13 @@ export function EsyaListem() {
               const acik = ekleme.acik?.anahtar === g.anahtar ? ekleme.acik : null;
               return (
                 <View key={g.anahtar} onLayout={grupYerlesti(g.anahtar)} testID={`grup-${g.anahtar}`}>
-                  <RenkliKategoriBandi k={k} baslik={g.baslik} sayi={String(g.ogeler.length)} onArti={() => ekleme.ac(k)} />
+                  <RenkliKategoriBandi
+                    k={k}
+                    baslik={g.baslik}
+                    sayi={String(g.ogeler.length)}
+                    etiket={t('canta.v36.bantEtiketi', { kategori: g.baslik, n: g.ogeler.length })}
+                    onArti={() => ekleme.ac(k)}
+                  />
                   {acik ? (
                     <SatirIciKutu
                       key={acik.n}
@@ -234,6 +243,7 @@ export function EsyaListem() {
                       onTurler={ekleme.setTurler}
                       onTurEkle={ekleme.turSeciciAc}
                       onLayout={kutuYerlesti}
+                      uyari={uyari}
                     />
                   ) : null}
                   {yenilerOnde(g.ogeler, ekleme.yeniler).map((e) => {
@@ -241,7 +251,8 @@ export function EsyaListem() {
                     // Ekran okuyucu uzun adı okur ("Deniz tatili"); görünen etiket kısa (#893).
                     const turUzun = geziTuruMetni(e.etiketler, etiketAdi);
                     return (
-                      <KaydirilirSatir key={e.id} etiket={e.ad} metin={t('canta.listem.sil')} kose={0} onCikar={() => esyaSil(e)}>
+                      <View key={e.id} onLayout={satirYerlesti(g.anahtar, vurguAnahtari(e))} testID={`satir-yeri-${e.id}`}>
+                      <KaydirilirSatir etiket={e.ad} metin={t('canta.listem.sil')} kose={0} onCikar={() => esyaSil(e)}>
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={t(vurgu === 'eklendi' ? 'canta.v36.satirEklendi' : 'canta.v36.satirEtiketi', { ad: e.ad, tur: turUzun })}
@@ -262,6 +273,7 @@ export function EsyaListem() {
                           </View>
                         </Pressable>
                       </KaydirilirSatir>
+                      </View>
                     );
                   })}
                 </View>

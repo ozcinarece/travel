@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BenimCantam } from '@/components/canta/BenimCantam';
 import { CantaBandi, CantaBasligiV28, CantaSekmeleri, type CantaKipi } from '@/components/canta/CantaParcalari';
 import { HizliEkle, type YeniEsya } from '@/components/canta/HizliEkle';
-import { useKategoriyeEkle } from '@/components/canta/KategoriyeEkle';
+import { useBandKorumasi, useKategoriyeEkle } from '@/components/canta/KategoriyeEkle';
 import { BaskasinaVerSayfasi, OrtakSayfasi } from '@/components/canta/KimGetirecek';
 import { ListedenDoldur } from '@/components/canta/ListedenDoldur';
 import { OrtakListe } from '@/components/canta/OrtakListe';
@@ -36,6 +36,7 @@ import {
   GECICI_ONEK,
   ilerleme,
   kategorideAyni,
+  kategoriGruplari,
   ortakOzeti,
   ustlendiklerim,
   type CantaMaddesi,
@@ -287,11 +288,19 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   // gezinin çantasına işaretsiz. Madde eklenemeyip yeniden denenince eşya listeye ikinci kez yazılmaz.
   const kategoriyeYazilan = useRef<{ ad: string; id: string } | null>(null);
   const ekleme = useKategoriyeEkle({
-    hazir: !!esyalar.data,
+    // Eşya listesi yüklenmediyse (ya da okunamadıysa) ekleme sırasında okunur; okunamazsa bantta "Kaydedilemedi · Tekrar dene"
+    // (Ekle sessiz kalmaz).
+    hazir: true,
     mevcut: (ad, k) => !!kategorideAyni(maddeler, ad, k),
     ekle: async (ad, k) => {
       hataKapat();
-      let esyaId = esyalarim.find((e) => adAnahtari(e.ad) === adAnahtari(ad))?.id ?? null;
+      let liste = esyalar.data;
+      if (!liste) {
+        const okunan = await esyalar.refetch();
+        if (!okunan.data) throw okunan.error ?? new Error('esyalar');
+        liste = okunan.data;
+      }
+      let esyaId = liste.find((e) => adAnahtari(e.ad) === adAnahtari(ad))?.id ?? null;
       if (!esyaId && kategoriyeYazilan.current && adAnahtari(kategoriyeYazilan.current.ad) === adAnahtari(ad)) esyaId = kategoriyeYazilan.current.id;
       if (!esyaId) {
         esyaId = (await esyaKaydet.mutateAsync({ id: null, ad, etiketler: ETIKETLER.filter((x) => turler.includes(x)), ...k })).id;
@@ -302,6 +311,11 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     },
     onHata: (tekrar) => hataGoster(tekrar),
   });
+  // Açık kutunun bandı kalkarsa (son eşya çıkarıldı ya da ortağa geçti) kutu kapanır.
+  useBandKorumasi(
+    ekleme,
+    kategoriGruplari(maddeler, ozelKategoriler).map((g) => g.anahtar),
+  );
   // #869: sekme değişince ve Hızlı ekle açılınca bekleyen "↗ Ortak" hemen yazılır (geçici satır ortak listede işlem görmesin).
   const ortagiKesinlestir = () => {
     if (islem.bekleyen?.tip === 'ortaga') islem.kapat();

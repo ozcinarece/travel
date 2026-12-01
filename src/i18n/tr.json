@@ -2247,7 +2247,9 @@
       "eklendiDuyuru": "{ad} eklendi",
       "zatenVar": "{ad} bu kategoride zaten var",
       "satirEtiketi": "{ad}, {tur}",
-      "satirEklendi": "{ad}, {tur}, eklendi"
+      "satirEklendi": "{ad}, {tur}, eklendi",
+      "bantEtiketi": "{kategori}, {n} eşya",
+      "bantEtiketiGezi": "{kategori}, {m} eşyadan {n} tanesi hazır"
     }
   }
 }

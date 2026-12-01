@@ -15,6 +15,7 @@ export const KUTU_DEGISIMI: LayoutAnimationConfig = {
 };
 
 // "Hareketi azalt": `AccessibilityInfo` ile canlı okunur (#896 kuralı; uygulama açıkken değişirse de geçer).
+// `isReduceMotionEnabled` eşzamansız: ilk değer uygulama açılırken (bu modül yüklenince) istenir.
 let azalt = false;
 let basladi = false;
 function basla() {
@@ -33,6 +34,10 @@ function basla() {
     // Web ya da test ortamında erişilebilirlik API'si olmayabilir: hareket açık kalır.
   }
 }
+
+// Projede ortak (canlı) bir "hareketi azalt" yardımcısı yok (#921 gelince o kullanılır); ayar modül yüklenirken okunmaya başlar,
+// böylece ilk kutu açılışında da bilinir.
+basla();
 
 export function hareketiAzaltMi(): boolean {
   basla();
