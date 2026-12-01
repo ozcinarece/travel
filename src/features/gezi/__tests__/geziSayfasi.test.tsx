@@ -78,6 +78,8 @@ jest.mock('@/lib/supabase', () => ({
     functions: {
       invoke: async (ad: string) => {
         mockSayac.invoke.push(ad);
+        // #904: route-legs günlük sınır (429) — yeniden denenmez, walk_cache okunur.
+        if (ad === 'route-legs') return { data: null, error: { message: 'gunluk_sinir', context: { status: 429 } } };
         return { data: null, error: { message: 'Google isteği beklenmiyordu' } };
       },
     },
@@ -199,9 +201,9 @@ function ciz() {
   return { ...r, qc };
 }
 const sakinles = async (qc: QueryClient) => {
-  await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 }); // #904: route-legs (sahte hata) bir kez yeniden denenir
+  await waitFor(() => expect(qc.isFetching()).toBe(0));
   await new Promise((c) => setTimeout(c, 10));
-  await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 }); // #904: route-legs (sahte hata) bir kez yeniden denenir
+  await waitFor(() => expect(qc.isFetching()).toBe(0));
 };
 
 describe('#181 KK13 · #308 v7: Gezi sayfası açılışında Google isteği yok', () => {

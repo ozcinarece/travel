@@ -88,15 +88,15 @@ describe('#904 KK3: polyline yoksa kuş uçuşu tahmini', () => {
     expect(cizgi({ 'A>B': rota({ polyline: '' }) }).tahmini).toBe(true);
   });
 
-  it('not: yalnız istenmiş ve yüklenmesi bitmiş günde tahmini çizgi ya da hata varsa', () => {
+  it('not: yalnız istenmiş ve yüklenmesi bitmiş günde tahmini çizgi varsa; hata tek başına not değil', () => {
     const tahmini = [cizgi({})];
     const gercek = [cizgi({ 'A>B': rota() })];
-    expect(yolCizgisiAlinamadi({ istendi: false, yukleniyor: false, hata: false, cizgiler: tahmini })).toBe(false);
-    expect(yolCizgisiAlinamadi({ istendi: true, yukleniyor: true, hata: false, cizgiler: tahmini })).toBe(false);
-    expect(yolCizgisiAlinamadi({ istendi: true, yukleniyor: false, hata: false, cizgiler: tahmini })).toBe(true);
-    expect(yolCizgisiAlinamadi({ istendi: true, yukleniyor: false, hata: false, cizgiler: gercek })).toBe(false);
-    expect(yolCizgisiAlinamadi({ istendi: true, yukleniyor: false, hata: true, cizgiler: gercek })).toBe(true);
-    expect(yolCizgisiAlinamadi({ istendi: true, yukleniyor: false, hata: true, cizgiler: [] })).toBe(false);
+    expect(yolCizgisiAlinamadi({ istendi: false, yukleniyor: false, cizgiler: tahmini })).toBe(false);
+    expect(yolCizgisiAlinamadi({ istendi: true, yukleniyor: true, cizgiler: tahmini })).toBe(false);
+    expect(yolCizgisiAlinamadi({ istendi: true, yukleniyor: false, cizgiler: tahmini })).toBe(true);
+    // Yenileme hatasında eski gerçek yol çiziliyor: not yok.
+    expect(yolCizgisiAlinamadi({ istendi: true, yukleniyor: false, cizgiler: gercek })).toBe(false);
+    expect(yolCizgisiAlinamadi({ istendi: true, yukleniyor: false, cizgiler: [] })).toBe(false);
   });
 });
 

@@ -92,7 +92,8 @@ export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from
     // #101 KK4: `arac` = tek bacak için araba yolu da (seçici açılınca; 24 sa önbellek). #181 KK13: `ag` kapalı → yalnız önbellek.
     queryKey: ['rota', seyahatId, anahtar, arac ? 'arac' : ''],
     enabled: ag && !!session && !!seyahatId && temiz.length >= 1,
-    staleTime: 24 * 60 * 60 * 1000,
+    // #904: sunucu bazı bacakları alamadıysa (`eksik`) cevap 24 sa değil 5 dk taze sayılır; eksikler yeniden sorulur.
+    staleTime: (q) => (q.state.data?.eksik ? EKSIK_ROTA_TAZE_MS : 24 * 60 * 60 * 1000),
     gcTime: 24 * 60 * 60 * 1000,
     retry: birKezDene,
     queryFn: async () => {
@@ -106,10 +107,11 @@ export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from
     },
   });
   // #192 KK5: `ag` kapalıyken (Plan listesi, Gezi sayfası) Google'a gidilmez ama walk_cache doğrudan okunur (üye okur; ≤ 30 gün):
-  // önerilen geziden kopyalanan ya da daha önce hesaplanan bacakların gerçek süresi listede de görünür.
+  // önerilen geziden kopyalanan ya da daha önce hesaplanan bacakların gerçek süresi listede de görünür. #904: route-legs hata
+  // verirse (429, ağ) de önbellek okunur — gün detayı ve gezi kuş uçuşuna ve "~" sürelere gerilemez.
   const onbellek = useQuery({
     queryKey: ['rota-onbellek', seyahatId, anahtar],
-    enabled: !ag && !sorgu.data && !!session && !!seyahatId && temiz.length >= 1,
+    enabled: (!ag || sorgu.isError) && !sorgu.data && !!session && !!seyahatId && temiz.length >= 1,
     staleTime: 10 * 60 * 1000,
     gcTime: 24 * 60 * 60 * 1000,
     retry: 1,
@@ -133,6 +135,8 @@ export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from
   });
   return { rotalar: sorgu.data?.harita ?? onbellek.data ?? BOS_ROTA, yukleniyor: ag && sorgu.isPending && temiz.length >= 1, hata: sorgu.isError };
 }
+/** #904: `eksik` route-legs cevabının tazelik süresi. */
+const EKSIK_ROTA_TAZE_MS = 5 * 60 * 1000;
 /** walk_cache satırı en çok 30 gün geçerli (Google Routes koşulu; sunucu da aynı sınırla okur). */
 const ROTA_ONBELLEK_MS = 30 * 24 * 60 * 60 * 1000;
 const BOS_ROTA: RotaHaritasi = {};

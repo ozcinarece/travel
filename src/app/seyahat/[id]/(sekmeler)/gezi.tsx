@@ -227,8 +227,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   const bugunIndex = kacinciGun(seyahat, an);
   const bugunGun = mod === 'gezi' ? gunler.find((g) => g.index === bugunIndex) : undefined;
   // KK13: ag=false — yürüyüş matrisi istenmez; Plan açıldıysa önbellektekiler, yoksa kuş uçuşu kestirimi. #904 KK2: gezi gününde
-  // bugünün gerçek yolu (route-legs) istenir; sunucu yalnız eksik bacakları Google'a sorar (24 sa istemci / 30 gün sunucu önbelleği).
-  const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: bugunGun, konaklamalar, ag: false, rotaAg: !!bugunGun });
+  // aktif durağı olan bugünün (hal 'gezi') gerçek yolu (route-legs) istenir; sunucu yalnız eksik bacakları Google'a sorar (24 sa istemci / 30 gün sunucu önbelleği).
+  const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: bugunGun, konaklamalar, ag: false, rotaAg: !!bugunGun && duraklar.some((d) => d.day_id === bugunGun.id && !d.skipped) });
   // #243 KK5: çevrimdışıyken ad yalnız bizim içeriğimizden (yoksa kategori), fotoğraf yerine kategori ikonu.
   const bilinen = useBilinenMekanlar(useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]), cevrimdisi);
   const mekanIle = useMemo(() => new Map(mekanlar.map((m) => [m.id, m])), [mekanlar]);
@@ -439,7 +439,7 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
     [hal, bugunGun, gunler, verisi.tempolar, verisi.seciliNoktalar, verisi.rotalar, verisi.bacak],
   );
   // #904 KK3: bugünün çizgisi gerçek yol yerine tahmini kaldıysa gün başlığının altında bir kez not.
-  const yolCizgisiNotu = hal === 'gezi' && yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, hata: verisi.rotaHata, cizgiler: bugunCizgileri });
+  const yolCizgisiNotu = hal === 'gezi' && yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, cizgiler: bugunCizgileri });
   const ustHarita = useMemo(
     () =>
       ustHaritaVerisi({

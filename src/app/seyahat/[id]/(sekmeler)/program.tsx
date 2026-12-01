@@ -741,7 +741,7 @@ function ProgramSekmesi({
   // #91 A: yalnız seçili günün rotası (diğer günler için hiçbir çizgi üretilmez).
   const rotaCizgileri = programCizgileri({ gunler, tempolar: verisi.tempolar, seciliGunId: gun?.id, seciliNoktalar: cizgiNoktalari, rotalar: verisi.rotalar, bacak: verisi.bacak, gecilenBacak });
   // #904 KK3: gerçek yol istendi ama en az bir bacak kuş uçuşu kaldı → gün başlığında bir kez not.
-  const yolCizgisiNotu = yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, hata: verisi.rotaHata, cizgiler: rotaCizgileri }) ? t('program.yolCizgisiHata') : null;
+  const yolCizgisiNotu = yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, cizgiler: rotaCizgileri }) ? t('program.yolCizgisiHata') : null;
   // #310 KK2: gezi gününde konumdan sıradaki durağa Mandalina kesik çizgi (önbellekteki yürüme yolu ya da kuş uçuşu).
   const siradakiYol =
     geziModu && siradakiKart?.durum === 'siradaki'
@@ -1478,7 +1478,7 @@ function ProgramSekmesi({
       aksam={prog?.bugun && aksamSatirlari.length > 0 ? { yerler: aksamSatirlari, eklenenler: aksamEklenenler, onEkle: aksamEkle, pasif: cevrimdisi, onTumu: yerEkleAc } : null}
       onDurakEkle={yerEkleAc}
       // #904 KK3: gün detayı haritası otel bacaklarını çizmez; not yalnız görünen çizgilerden.
-      uyari={hata ?? (yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, hata: verisi.rotaHata, cizgiler: gunHaritasiCizgileri(rotaCizgileri) }) ? t('program.yolCizgisiHata') : null)}
+      uyari={hata ?? (yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, cizgiler: gunHaritasiCizgileri(rotaCizgileri) }) ? t('program.yolCizgisiHata') : null)}
       // #242 KK4 (kanvas 23d-C): reddedilmiş izin uyarısı ve "Ayarları aç".
       onKonumAyarlari={bugun && izin === 'reddedildi' ? konumAyarlari : null}
     />

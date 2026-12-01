@@ -292,13 +292,12 @@ export function yolUzunluguM(noktalar: Konum[]): number {
 }
 
 /**
- * #904 KK3: gün çizgilerinden en az biri gerçek yol yerine kuş uçuşu tahmini mi (rota istendi ve yüklenmesi bitti ya da hata
- * verdi)? Gün başlığında bir kez "Yol çizgisi alınamadı, tahmini gösteriliyor" notu bundan çıkar; sessiz düşüş yok.
+ * #904 KK3: gün çizgilerinden en az biri gerçek yol yerine kuş uçuşu tahmini mi (rota istendi ve yüklenmesi bitti; hata
+ * verdiyse walk_cache'ten gelenler gerçek yol sayılır)? Gün başlığında bir kez "Yol çizgisi alınamadı, tahmini gösteriliyor" notu bundan çıkar; sessiz düşüş yok.
  * Rota hiç istenmediyse (ağ kapalı ekran) not yok.
  */
-export function yolCizgisiAlinamadi(secenek: { istendi: boolean; yukleniyor: boolean; hata: boolean; cizgiler: HaritaCizgisi[] }): boolean {
-  const { istendi, yukleniyor, hata, cizgiler } = secenek;
-  if (!istendi) return false;
-  if (hata) return cizgiler.length > 0;
-  return !yukleniyor && cizgiler.some((c) => c.tahmini);
+export function yolCizgisiAlinamadi(secenek: { istendi: boolean; yukleniyor: boolean; cizgiler: HaritaCizgisi[] }): boolean {
+  const { istendi, yukleniyor, cizgiler } = secenek;
+  // Hata tek başına not değildir: yenileme hatasında eski gerçek yol (ya da walk_cache) çiziliyorsa not yok.
+  return istendi && !yukleniyor && cizgiler.some((c) => c.tahmini);
 }

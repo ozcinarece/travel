@@ -102,7 +102,8 @@ jest.mock('@/lib/supabase', () => ({
       const db: Record<string, string> = { 'ChIJ-db-1': 'Odunpazarı Evleri' };
       return { data: (args.p_place_ids ?? []).filter((id) => db[id]).map((id) => ({ place_id: id, ad: db[id], kategori: 'tourist_attraction', lat: 39.77, lng: 30.52, kapak_url: null, foto_yol: null })), error: null };
     },
-    functions: { invoke: async () => ({ data: null, error: { message: 'Google isteği beklenmiyordu' } }) },
+    // #904: route-legs günlük sınır (429) — yeniden denenmez.
+    functions: { invoke: async (ad: string) => ({ data: null, error: ad === 'route-legs' ? { message: 'gunluk_sinir', context: { status: 429 } } : { message: 'Google isteği beklenmiyordu' } }) },
     channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
     removeChannel: () => undefined,
   },
@@ -341,9 +342,9 @@ describe('#539 ek (b): aday yokken "Tümü" yok', () => {
     mockTablolar.yerler = [];
     const { qc } = ciz();
     await screen.findByText('Eskişehir Gezisi', {}, { timeout: 8000 });
-    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 }); // #904: route-legs (sahte hata) bir kez yeniden denenir
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
     await new Promise((c) => setTimeout(c, 20));
-    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 }); // #904: route-legs (sahte hata) bir kez yeniden denenir
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
     expect(screen.getByRole('button', { name: t('seyahatV7.bugunYerEkleSatiri') })).toBeTruthy();
     expect(screen.queryByText(t('seyahatV7.yakindaBugune'))).toBeNull();
     expect(screen.queryByText(t('seyahatV7.tumu'))).toBeNull();
