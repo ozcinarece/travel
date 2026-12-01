@@ -196,7 +196,8 @@ export function useOnerilenler(seyahat: { id: string; lat: number | null; lng: n
     const google = cip === 'rehber' ? [] : cip === 'gormen' ? [hepsi, turistikSorgu] : googleCip ? [kategori] : [];
     for (const q of google) if (q.isError) void q.refetch();
   };
-  // #854 KK1: merkez yokken bu çipte gösterilecek öneri kalmadıysa (sonuçlandı, boş) — sihirbaz "Haritaya geç"li eski çubuğa döner.
-  const merkezsizBos = !merkez && !bekliyor && liste.length === 0;
+  // #854 KK1: merkez yokken adımda gösterilecek öneri yoksa (rehber de yok ya da boş; sonuçlandı) sihirbaz "Haritaya geç"li eski
+  // çubuğa döner. Adım geneline bakılır, çipe değil: rehberli şehirde boş Google çipine geçince alt çubuk gidip gelmesin.
+  const merkezsizBos = !merkez && !rehberBekliyor && (rehber.data ?? []).length === 0 && !bekliyor && liste.length === 0;
   return { liste, yukleniyor: yukleniyor && liste.length === 0, hata: hata && liste.length === 0, tamami: !bekliyor, yenidenDene, merkezsizBos };
 }

@@ -57,7 +57,7 @@ describe('#854 KK1 merkezsiz seyahatte öneri adımı', () => {
   it.each<[string, 'gormen' | 'yemek']>([
     ['Görmen gerekenler', 'gormen'],
     ['Yemek', 'yemek'],
-  ])('rehbersiz şehir, %s: yükleniyor değil, sonuçlandı, öneri yok; Google isteği atılmaz', async (_ad, cip) => {
+  ])('rehbersiz şehir, %s: yükleniyor değil, sonuçlandı, öneri yok; Google isteği atılmaz', (_ad, cip) => {
     const q = istemci();
     const { result } = renderHook(() => useOnerilenler(MERKEZSIZ, undefined, cip), { wrapper: sarmalla(q) });
     expect(result.current.yukleniyor).toBe(false);
@@ -85,6 +85,16 @@ describe('#854 KK1 merkezsiz seyahatte öneri adımı', () => {
     expect(mockHarita.son.sigdir?.noktalar).toHaveLength(2);
     expect(onOneriHata).not.toHaveBeenCalledWith(true);
     expect(mockYakin).not.toHaveBeenCalled();
+    q.clear();
+  });
+
+  it('rehberli şehir, boş Google çipi (Yemek): adım geneline bakılır — çıkış çubuğuna dönülmez (alt çubuk gidip gelmez)', async () => {
+    const q = istemci();
+    const { result } = renderHook(() => useOnerilenler(MERKEZSIZ, REHBER, 'yemek'), { wrapper: sarmalla(q) });
+    await waitFor(() => expect(q.getQueryData(['sihirbaz-rehber', 'sehir-esk', 'r1,r2'])).toHaveLength(2));
+    expect(result.current.liste).toEqual([]);
+    expect(result.current.yukleniyor).toBe(false);
+    expect(result.current.merkezsizBos).toBe(false);
     q.clear();
   });
 });

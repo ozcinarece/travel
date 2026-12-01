@@ -102,8 +102,8 @@ export function HaritaListe(p: Props) {
   // #854 KK2: il adı yokken (Keşfet ve sihirbaz önerileri) ilk çizimde gelen `sigdir` de uygulanır — öneriler önbellekten
   // gelince Keşfet sığdırmayı ilk çizimde verir; aşağıdaki "önceki değer" deseni onu değişmemiş sayıp atlıyordu.
   const [sigdirme, setSigdirme] = useState<HaritaSigdirma | undefined>(() => {
-    if (!ilAdi) return p.sigdir;
     if (seciliyleDonus) return undefined;
+    if (!ilAdi) return p.sigdir;
     const noktalar = kategoriyeGore(yerler, kategori).flatMap((y) => (typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : []));
     return noktalar.length > 0 ? { noktalar, ust: 40, alt: 16 } : undefined;
   });
