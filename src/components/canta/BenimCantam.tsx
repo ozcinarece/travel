@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { KaydirilirSatir } from '@/components/listem/KaydirilirSatir';
-import { kategoriGruplari, type CantaMaddesi, type OzelKategori } from '@/features/canta/canta';
+import { geciciMi, kategoriGruplari, type CantaMaddesi, type OzelKategori } from '@/features/canta/canta';
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
@@ -47,15 +47,16 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
   const onay = (m: CantaMaddesi) => (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: m.cantada }}
+      // #869: "↗ Ortak" ile geçmekte olan geçici satır yazılana kadar işaretlenmez.
+      {...(geciciMi(m) ? { disabled: true, accessibilityState: { checked: m.cantada, disabled: true } } : { accessibilityState: { checked: m.cantada } })}
       accessibilityLabel={m.ad}
       accessibilityHint={onVer ? t('canta.benim.satirIpucu') : undefined}
       onPress={() => onIsaretle(m)}
       onLongPress={onVer ? () => onVer(m) : undefined}
       // Ekran okuyucuda uzun basma yerine "Başkasına ver" eylemi.
-      accessibilityActions={onVer ? [{ name: 'longpress', label: t('canta.ver.baslik') }] : undefined}
+      accessibilityActions={onVer && !geciciMi(m) ? [{ name: 'longpress', label: t('canta.ver.baslik') }] : undefined}
       onAccessibilityAction={(e) => {
-        if (onVer && e.nativeEvent.actionName === 'longpress') onVer(m);
+        if (onVer && !geciciMi(m) && e.nativeEvent.actionName === 'longpress') onVer(m);
       }}
       style={s.onay}>
       <KareOnay isaretli={m.cantada} />

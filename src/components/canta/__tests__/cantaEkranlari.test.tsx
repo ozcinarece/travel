@@ -436,6 +436,15 @@ describe('#869 KK8 başlık ve sekmeler', () => {
   });
 });
 
+describe('#869 Eşya düzenle: "Diğer"', () => {
+  it('"Diğer" kategorili eşyada Diğer hapı en sonda ve seçili', () => {
+    render(<EsyaSayfasi acik onKapat={() => {}} esya={esya('Şemsiyelik', 'diger')} ozelKategoriler={[]} mod="liste" mesgul={false} onKaydet={() => {}} onKategoriEkle={async (ad) => ({ id: 'k', ad })} />);
+    const radyolar = screen.getAllByRole('radio');
+    expect(radyolar[radyolar.length - 1].props.accessibilityLabel).toBe('Diğer');
+    expect(screen.getByRole('radio', { name: 'Diğer' }).props.accessibilityState).toEqual({ selected: true });
+  });
+});
+
 describe('#800 KK4 Eşya ekle sayfası', () => {
   it('ad ve kategori seçilmeden Kaydet pasif; kategori tek, gezi etiketleri çoklu; Kaydet seçimi verir', () => {
     const onKaydet = jest.fn<(k: EsyaKaydi) => void>();
@@ -483,7 +492,7 @@ describe('#800 KK4 Eşya ekle sayfası', () => {
     expect(gezi.slice(0, 3)).toEqual(['Deniz tatili', 'Şehir', 'Kamp']);
     // #806 KK+T5: Eşya ekle ile aynı tam sıra.
     expect(screen.getAllByRole('radio').map((x) => x.props.accessibilityLabel)).toEqual([
-      'Kişisel bakım', 'Kıyafet', 'Elektronik', 'Kamp ekipmanı', 'Sağlık', 'Plaj', 'Bebek', 'Belgeler', 'Çocuk', 'Yiyecek ve içecek',
+      'Kişisel bakım', 'Kıyafet', 'Elektronik', 'Kamp ekipmanı', 'Sağlık', 'Plaj', 'Bebek', 'Belgeler', 'Çocuk', 'Yiyecek ve içecek', 'Diğer',
     ]);
     // Dokunuşta yer değiştirmez.
     fireEvent.press(hap('Deniz tatili'));

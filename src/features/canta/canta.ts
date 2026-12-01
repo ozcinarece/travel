@@ -11,7 +11,7 @@ export const KATEGORILER = ['kisisel_bakim', 'kiyafet', 'elektronik', 'kamp_ekip
 export type KategoriAnahtari = (typeof KATEGORILER)[number];
 
 /**
- * #869 KK9 · KK5: tahmin bulunamayınca "Diğer" (veritabanında `canta_kategorileri()`ye 20270108100000 ile eklendi). Eşya
+ * #869 KK9 · KK5: tahmin bulunamayınca "Diğer" (veritabanında `canta_kategorileri()`ye 20270108200000 ile eklendi). Eşya
  * ekle/düzenle hap sırasında (KATEGORILER) yok; Hızlı ekle'nin kategori seçicisinde en sonda.
  */
 export const DIGER = 'diger' as const;
@@ -271,6 +271,13 @@ export function cantaKisileri(
 export function ortakOzeti(ortak: readonly CantaMaddesi[]): { cantada: number; toplam: number; oran: number; ustlenilmedi: number } {
   return { ...ilerleme(ortak), ustlenilmedi: ortak.filter((m) => !m.getiren_id).length };
 }
+
+/**
+ * #869 KK8: "↗ Ortak" bandı açıkken (ve yazılırken) ortak listede görünen geçici satırın kimlik öneki. Satırın gerçek kimliği
+ * henüz yok: dokunma, kaydırma, işaret ve "Başkasına ver" bu satırda çalışmaz.
+ */
+export const GECICI_ONEK = 'gecici:';
+export const geciciMi = (m: { id: string }) => m.id.startsWith(GECICI_ONEK);
 
 /** KK7: "Üstlenilmedi" (üstte) ve "Üstlenilenler"; ikisinde de eklenme sırası korunur. */
 export function ortakBolumleri(ortak: readonly CantaMaddesi[]): { ustlenilmedi: CantaMaddesi[]; ustlenilen: CantaMaddesi[] } {

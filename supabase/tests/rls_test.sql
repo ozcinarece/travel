@@ -7736,7 +7736,7 @@ begin
   assert (select cantada from public.canta_maddeleri where id = yeni), '#869 KK8: çantada işareti korunur (getiren aynı kişi)';
   assert (select kategori from public.canta_maddeleri where id = yeni) = 'kamp_ekipmani', '#869 KK8: öntanımlı kategori korunur';
   yeni := public.canta_ortaga_gec((select id from public.canta_maddeleri where ad = 'Tripod'));
-  assert (select kategori is null and kategori_id is null and not cantada from public.canta_maddeleri where id = yeni), '#869 KK8: özel kategori ortakta görünmez';
+  assert (select kategori = 'diger' and kategori_id is null and not cantada from public.canta_maddeleri where id = yeni), '#869 KK8: özel kategori ortakta Diğer olur (adı görünmez)';
 end $$;
 -- Üye ortak maddeyi görür, getireni benim; "çantada"yı yalnız ben değiştiririm.
 select pg_temp.as_user(:V2);

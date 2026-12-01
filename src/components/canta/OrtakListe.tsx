@@ -12,7 +12,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { KaydirilirSatir } from '@/components/listem/KaydirilirSatir';
 import { Ikon } from '@/components/ui/Ikon';
-import { ortakBolumleri, ortakOzeti, type CantaKisi, type CantaMaddesi } from '@/features/canta/canta';
+import { geciciMi, ortakBolumleri, ortakOzeti, type CantaKisi, type CantaMaddesi } from '@/features/canta/canta';
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
@@ -183,6 +183,19 @@ function Satir({
   onVer?: (m: CantaMaddesi) => void;
   onSil: (m: CantaMaddesi) => void;
 }) {
+  // #869: "↗ Ortak" ile geçmekte olan geçici satır: kaydırma, dokunma ve sağdaki düğme yok (gerçek kimlik henüz yok).
+  if (geciciMi(m)) {
+    return (
+      <View style={s.satir} accessible accessibilityLabel={t('canta.ortak.satirEtiketi', { ad: m.ad, kim })} testID="ortak-gecici-satir">
+        <View style={s.satirSol} pointerEvents="none">
+          {sol}
+        </View>
+        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          {children}
+        </View>
+      </View>
+    );
+  }
   return (
     <KaydirilirSatir etiket={m.ad} metin={t('canta.listem.sil')} genislik={92} kose={0} ikon={false} onCikar={() => onSil(m)}>
       <View style={s.satir}>

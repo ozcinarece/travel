@@ -240,10 +240,13 @@ export function CantaBasligiV28({
   onGeri,
   ilerleme,
   sag,
+  onAlt,
 }: {
   baslik: string;
   alt?: string | null;
   onGeri: () => void;
+  /** Alt satıra dokununca (görünüm aynı): Benim çantam'da "Listemden doldur" ve gezinin türü (⋯ menüsünün yerine). */
+  onAlt?: () => void;
   ilerleme?: { cantada: number; toplam: number; oran: number };
   sag?: string;
 }) {
@@ -259,7 +262,13 @@ export function CantaBasligiV28({
           <Text accessibilityRole="header" style={s.v28Baslik} numberOfLines={1}>
             {baslik}
           </Text>
-          {alt ? (
+          {alt && onAlt ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={alt} accessibilityHint={t('canta.v28.altIpucu')} onPress={onAlt} hitSlop={{ top: 4, bottom: 8 }}>
+              <Text style={s.v28Alt} numberOfLines={1}>
+                {alt}
+              </Text>
+            </Pressable>
+          ) : alt ? (
             <Text style={s.v28Alt} numberOfLines={1}>
               {alt}
             </Text>

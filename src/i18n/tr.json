@@ -2191,7 +2191,8 @@
       "ortagaEtiket": "Ortak listeye geçir · {ad}",
       "ortagaGecti": "{ad} ortağa geçti",
       "otomatikDoldu": "Profil listenden otomatik doldu",
-      "arti": "+ {metin}"
+      "arti": "+ {metin}",
+      "altIpucu": "Listemden doldurmak ve gezinin türünü seçmek için dokun"
     },
     "hizli": {
       "baslikBenim": "{gezi} · Çantaya ekle",

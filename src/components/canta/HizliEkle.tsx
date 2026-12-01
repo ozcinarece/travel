@@ -55,6 +55,12 @@ export function eslesenler(esyalar: readonly Esya[], arama: string, mevcutAdlar:
 export function HizliEkle({ kip, geziAdi, esyalar, ozelKategoriler, mevcutAdlar, mevcutEsyaIdleri, onGeri, onEsyaEkle, onYeniEkle }: Props) {
   const kutu = useRef<TextInput>(null);
   const [arama, setArama] = useState('');
+  // Yazım sürerken kullanıcı yeni bir şey yazdıysa ekleme bitince kutu boşalmaz (son değer burada).
+  const aramaRef = useRef('');
+  const aramaYaz = (x: string) => {
+    aramaRef.current = x;
+    setArama(x);
+  };
   const [odak, setOdak] = useState(true);
   // Elle seçilen kategori (yoksa addan tahmin). Ekleyince ve ad değişince tahmine döner.
   const [elle, setElle] = useState<KategoriSecimi | null>(null);
@@ -76,14 +82,15 @@ export function HizliEkle({ kip, geziAdi, esyalar, ozelKategoriler, mevcutAdlar,
   const odakla = () => kutu.current?.focus();
   const calistir = async (is: () => Promise<void>, eklenen: Omit<Eklenen, 'anahtar'>, temizle: boolean) => {
     if (mesgul.current) return;
+    const gonderilen = aramaRef.current;
     mesgul.current = true;
     setMesgulDurum(true);
     setHata(null);
     try {
       await is();
       setEklenenler((x) => [{ ...eklenen, anahtar: Date.now() + x.length }, ...x]);
-      if (temizle) {
-        setArama('');
+      if (temizle && aramaRef.current === gonderilen) {
+        aramaYaz('');
         setElle(null);
       }
     } catch {
@@ -123,7 +130,7 @@ export function HizliEkle({ kip, geziAdi, esyalar, ozelKategoriler, mevcutAdlar,
             ref={kutu}
             value={arama}
             onChangeText={(x) => {
-              setArama(x);
+              aramaYaz(x);
               setElle(null);
             }}
             autoFocus
@@ -144,7 +151,7 @@ export function HizliEkle({ kip, geziAdi, esyalar, ozelKategoriler, mevcutAdlar,
               accessibilityLabel={t('canta.hizli.temizle')}
               hitSlop={10}
               onPress={() => {
-                setArama('');
+                aramaYaz('');
                 setElle(null);
                 odakla();
               }}>

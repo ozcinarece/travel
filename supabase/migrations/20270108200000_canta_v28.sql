@@ -2,7 +2,7 @@
 -- - KK9 / KK5: addan kategori tahmini bulunamayınca "Diğer" — öntanımlı kategorilere `diger` eklenir (yalnız genişler; var olan
 --   satırların hepsi yeni listede de geçerli). Adı uygulamada (tr.json).
 -- - KK8 "↗ Ortak": kişisel maddem tek işlemde ortak listeye geçer, getiren = ben (canta_ortaga_gec). Ad ve öntanımlı kategori
---   korunur; özel kategori başkasına görünmesin diye boşalır. "Çantada" işareti korunur: getiren aynı kişi, eşya zaten çantasında.
+--   korunur; özel kategori (adı başkasına görünmesin) "Diğer" olur. "Çantada" işareti korunur: getiren aynı kişi, eşya zaten çantasında.
 --   canta_baskasina_ver kendine vermeyi reddeder (22023); bu ayrı fonksiyon yalnız kendine geçirir. "Geri al" istemcide: işlem
 --   bant kapanınca çağrılır (5 sn), Geri al'da hiç çağrılmaz.
 --
@@ -37,7 +37,7 @@ begin
     raise exception 'madde bulunamadı' using errcode = 'P0002';
   end if;
   insert into public.canta_maddeleri (trip_id, kapsam, ad, kategori, getiren_id, cantada)
-  values (m.trip_id, 'ortak', m.ad, m.kategori, ben, m.cantada)
+  values (m.trip_id, 'ortak', m.ad, coalesce(m.kategori, 'diger'), ben, m.cantada)
   returning id into yeni;
   delete from public.canta_maddeleri where id = m.id;
   return yeni;

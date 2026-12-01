@@ -453,23 +453,41 @@ describe('#800 Parça 2 · ortak liste', () => {
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Powerbank' })).toBeTruthy());
     fireEvent.press(screen.getByRole('button', { name: 'Ortak listeye geçir · Powerbank' }));
     expect(screen.getByText('Powerbank ortağa geçti')).toBeTruthy();
-    // Bant açıkken: kategori grubundan düşer, "Üstlendiğin ortak eşyalar"da; sekme sayıları buna göre.
+    // Bant açıkken: kategori grubundan düşer, "Üstlendiğin ortak eşyalar"da geçici (etkileşimsiz) satır; sekme sayıları buna göre.
     expect(screen.queryByText('ELEKTRONİK')).toBeNull();
-    expect(screen.getByRole('checkbox', { name: 'Powerbank' })).toBeTruthy();
+    const gecici = screen.getByRole('checkbox', { name: 'Powerbank' });
+    expect(gecici.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    fireEvent.press(gecici);
+    expect(mockDb.yazilan.some((y) => y.tur === 'update')).toBe(false);
     expect(screen.getByRole('tab', { name: 'Ortak liste (4)' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Geri al' }));
     expect(screen.getByText('ELEKTRONİK')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Ortak liste (3)' })).toBeTruthy();
     expect(mockDb.rpc.some((r) => r.ad === 'canta_ortaga_gec')).toBe(false);
-    // Yeniden; ortak sekmesinde "Sen" getiriyor. Ekrandan çıkınca (bant kapanır) yazılır.
+    // Yeniden; sekme değişince bekleyen geçiş hemen yazılır, ortak sekmesinde gerçek satır ("Sen" getiriyor).
     fireEvent.press(screen.getByRole('button', { name: 'Ortak listeye geçir · Powerbank' }));
     fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (4)' }));
-    expect(screen.getByRole('button', { name: 'Powerbank, Sen' })).toBeTruthy();
-    expect(mockDb.rpc.some((r) => r.ad === 'canta_ortaga_gec')).toBe(false);
+    await waitFor(() => expect(mockDb.rpc.find((r) => r.ad === 'canta_ortaga_gec')?.args).toEqual({ p_madde: 'm1' }));
+    expect(screen.queryByText('Powerbank ortağa geçti')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Powerbank, Sen' })).toBeTruthy());
+    expect(screen.queryByTestId('ortak-gecici-satir')).toBeNull();
+    expect(mockDb.tablolar.canta_maddeleri.find((m) => m.ad === 'Powerbank')).toEqual(expect.objectContaining({ id: 'm1-ortak', kapsam: 'ortak', getiren_id: 'ben' }));
     unmount();
-    await waitFor(() => expect(mockDb.rpc.some((r) => r.ad === 'canta_ortaga_gec')).toBe(true));
-    expect(mockDb.rpc.find((r) => r.ad === 'canta_ortaga_gec')?.args).toEqual({ p_madde: 'm1' });
-    expect(mockDb.tablolar.canta_maddeleri.find((m) => m.ad === 'Powerbank')).toEqual(expect.objectContaining({ kapsam: 'ortak', getiren_id: 'ben' }));
+    expect(mockDb.rpc.filter((r) => r.ad === 'canta_ortaga_gec')).toHaveLength(1);
+  });
+
+  it('#869: bant açıkken Hızlı ekle açılınca geçiş yazılır; başlığın "tarih · türler" satırı "Listemden doldur"u açar', async () => {
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Powerbank' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: 'Ortak listeye geçir · Powerbank' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Eşya ekle' }));
+    await waitFor(() => expect(mockDb.rpc.filter((r) => r.ad === 'canta_ortaga_gec')).toHaveLength(1));
+    fireEvent.press(screen.getByRole('button', { name: 'Geri' }));
+    const alt = await waitFor(() => screen.getByRole('button', { name: '12–13 Aralık · Kamp' }));
+    expect(alt.props.accessibilityHint).toBe('Listemden doldurmak ve gezinin türünü seçmek için dokun');
+    fireEvent.press(alt);
+    await waitFor(() => expect(screen.getByText('Listemden doldur')).toBeTruthy());
+    expect(screen.getByText('Bu gezi ne tür?')).toBeTruthy();
   });
 
   it('KK8 · #817 KK5: satıra dokununca "Ortak eşya" açılır (getiren seçili, not yok); "Henüz kimse" ile bırakılır', async () => {

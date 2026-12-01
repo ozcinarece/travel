@@ -11,8 +11,8 @@
 // #869 (kanvas r39 `Canta_v28_Benim` · `Canta_v28_HizliEkle`, not `nProf28`): başlık gezi adı, "18–20 Eylül · türler", "N / M
 // hazır" ve ince çubuk; alt çizgili sekmeler "Benim çantam (N) · Ortak liste (N)" (KK8). Satırdaki "↗ Ortak" maddeyi benim
 // adıma ortak listeye geçirir; bantta "{ad} ortağa geçti · Geri al" (5 sn; işlem bant kapanınca yazılır). "+ Eşya ekle" ve ortak
-// listedeki ekleme Hızlı ekle'yi açar (KK9). Başlıktaki ⋯ menüsü kanvasta yok: "Listemden doldur" ilk açılışta ve boş haldeki
-// düğmede kalır.
+// listedeki ekleme Hızlı ekle'yi açar (KK9). Başlıktaki ⋯ menüsü kanvasta yok: "Listemden doldur" (ve gezinin türü) ilk
+// açılışta, boş haldeki düğmede ve başlığın "tarih · türler" satırına dokununca açılır.
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
@@ -28,6 +28,7 @@ import {
   adaGoreTekil,
   cantaAltSatiri,
   cantaKisileri,
+  GECICI_ONEK,
   ilerleme,
   ortakOzeti,
   ustlendiklerim,
@@ -194,7 +195,11 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     ...sunucuOrtak
       .filter((m) => !gizli.has(m.id))
       .map((m) => (bekleyen?.tip === 'ver' && bekleyen.madde.id === m.id ? { ...m, getiren_id: bekleyen.kisiId, cantada: false } : m)),
-    ...(gecen && benId ? [{ ...gecen, kapsam: 'ortak' as const, sahip_id: null, getiren_id: benId, kategori_id: null, esya_id: null }] : []),
+    // Geçici satır (`GECICI_ONEK`): gerçek kimlik yazılınca gelir; o zamana kadar satır etkileşimsiz. Özel kategori "Diğer" olur
+    // (veritabanıyla aynı).
+    ...(gecen && benId
+      ? [{ ...gecen, id: `${GECICI_ONEK}${gecen.id}`, kapsam: 'ortak' as const, sahip_id: null, getiren_id: benId, kategori: gecen.kategori ?? 'diger', kategori_id: null, esya_id: null }]
+      : []),
   ];
   // "Profilime de kaydet": listeye yazılan eşya (madde eklenemezse yeniden denemede listeye ikinci kez yazılmasın).
   const kaydedilenEsya = useRef<{ ad: string; id: string } | null>(null);
@@ -271,7 +276,12 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     }
     kaydedilenEsya.current = null;
   };
+  // #869: sekme değişince ve Hızlı ekle açılınca bekleyen "↗ Ortak" hemen yazılır (geçici satır ortak listede işlem görmesin).
+  const ortagiKesinlestir = () => {
+    if (islem.bekleyen?.tip === 'ortaga') islem.kapat();
+  };
   const hizliAc = () => {
+    ortagiKesinlestir();
     hataKapat();
     kaydedilenEsya.current = null;
     setHizliAnahtar((x) => x + 1);
@@ -348,6 +358,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   // KK+P2-1: kaydırıp Sil — satır düşer, bantta "{ad} silindi" + "Geri al" (5 sn).
   const ortakMaddeyiSil = (m: CantaMaddesi) => bekleyenBaslat({ tip: 'sil', madde: m, metin: t('canta.bant.silindi', { ad: m.ad }) });
   const sekmeSec = (k: CantaKipi) => {
+    if (k !== kip) ortagiKesinlestir();
     hataKapat();
     setSekme(k);
     setKip(k);
@@ -374,7 +385,17 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   ) : null;
   const ust = (
     <>
-      <CantaBasligiV28 baslik={geziAdi} alt={cantaAltSatiri(seyahat, turler)} onGeri={geri} ilerleme={ilerleme([...benimOrtak, ...maddeler])} />
+      <CantaBasligiV28
+        baslik={geziAdi}
+        alt={cantaAltSatiri(seyahat, turler)}
+        onGeri={geri}
+        ilerleme={ilerleme([...benimOrtak, ...maddeler])}
+        // Tarih · türler satırı "Listemden doldur"u açar (tür orada değişir); ⋯ menüsü kanvasta yok.
+        onAlt={() => {
+          ortagiKesinlestir();
+          doldurAc();
+        }}
+      />
       <CantaSekmeleri kip={kip === 'ortak' ? 'ortak' : 'benim'} benimSayi={maddeler.length + benimOrtak.length} ortakSayi={ozet.toplam} onSec={sekmeSec} />
     </>
   );

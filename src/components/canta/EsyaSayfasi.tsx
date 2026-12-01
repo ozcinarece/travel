@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { AltPencere } from '@/components/ui/AltPencere';
-import { AD_EN_COK, ETIKETLER, hapSirasi, KATEGORI_AD_EN_COK, KATEGORILER, etiketAdi, type Esya, type KategoriSecimi, type OzelKategori } from '@/features/canta/canta';
+import { AD_EN_COK, ETIKETLER, hapSirasi, KATEGORI_AD_EN_COK, SECICI_KATEGORILERI, etiketAdi, type Esya, type KategoriSecimi, type OzelKategori } from '@/features/canta/canta';
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
@@ -92,7 +92,8 @@ export function EsyaSayfasi({ acik, onKapat, esya, ozelKategoriler, mod, geziTur
 
       <Text style={s.bolum}>{t('canta.esya.kategori')}</Text>
       <View style={s.haplar} accessibilityRole="radiogroup">
-        {KATEGORILER.map((k) => (
+        {/* #869: "Diğer" en sonda (tahminle eklenen eşya düzenlenince seçili görünür). */}
+        {SECICI_KATEGORILERI.map((k) => (
           <Hap key={k} rol="radio" metin={t(`canta.kategoriler.${k}`)} secili={secim?.kategori === k} onPress={() => setSecim({ kategori: k, kategori_id: null })} />
         ))}
         {ozelKategoriler.map((k) => (
