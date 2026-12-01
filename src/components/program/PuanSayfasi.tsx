@@ -1,6 +1,7 @@
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Foto } from '@/components/ui/Foto';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CekilenSayfa, modalKokuStili, SayfaMetinAlani } from '@/components/ui/sayfaCekme';
@@ -43,7 +44,7 @@ export function PuanSayfasi(p: Props) {
     }
   };
   return (
-    <Modal visible={p.acik} transparent animationType="slide" onRequestClose={p.onKapat}>
+    <HareketliModal visible={p.acik} onRequestClose={p.onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <KeyboardAvoidingView style={s.perde} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={StyleSheet.absoluteFill} onPress={p.onKapat} accessibilityLabel={t('program.puan.sonra')} />
@@ -99,12 +100,15 @@ export function PuanSayfasi(p: Props) {
           </CekilenSayfa>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
+/** #921: perde rengi; `HareketliModal` 200 ms'de soldurur (sayfayla kaymaz). */
+const PERDE = 'rgba(15,15,15,0.35)';
+
 const s = StyleSheet.create({
-  perde: { flex: 1, backgroundColor: 'rgba(15,15,15,0.35)', justifyContent: 'flex-end' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   kutu: { backgroundColor: renk.zemin, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 32, gap: 14 },
   ust: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   foto: { width: 56, height: 56, borderRadius: 12, backgroundColor: renk.yuzey },

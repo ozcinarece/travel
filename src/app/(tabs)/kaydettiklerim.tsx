@@ -8,6 +8,7 @@ import { AnaGeziKarti } from '@/components/ortak/AnaGeziKarti';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import { Ikon } from '@/components/ui/Ikon';
 import { EklemeDurumSatiri, TEKRAR_HIT_SLOP, tekrarAlani } from '@/components/ui/EklemeDurumSatiri';
+import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { eklemeHatasi, type EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
 import { kapakTonu } from '@/features/anasayfa/v5';
@@ -264,7 +265,7 @@ export default function KaydettiklerimEkrani() {
         )}
       </ScrollView>
       {kaldirilan || bildirim || cevrimdisiEkle ? (
-        <View style={s.bildirim}>
+        <BildirimKatmani style={s.bildirim}>
           <Text style={s.bildirimMetin}>{bandMetni}</Text>
           {kaldirilan ? (
             <Pressable accessibilityRole="button" onPress={geriAl} hitSlop={TEKRAR_HIT_SLOP} style={s.bantDugme}>
@@ -283,7 +284,7 @@ export default function KaydettiklerimEkrani() {
               <Text style={s.geriAl}>{t('ekleme.tekrarDene')}</Text>
             </Pressable>
           ) : null}
-        </View>
+        </BildirimKatmani>
       ) : null}
     </SafeAreaView>
   );

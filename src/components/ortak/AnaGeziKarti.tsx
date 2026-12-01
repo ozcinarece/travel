@@ -40,7 +40,7 @@ export function AnaGeziKarti({ gezi, ton, onAc, altSatir, onKalp, sehirKapaklari
       <Pressable accessibilityRole="button" accessibilityLabel={[gezi.baslik, gezi.ozet, alt].filter(Boolean).join(', ')} onPress={onAc} style={({ pressed }) => [s.govde, pressed && s.basili]}>
         <View style={s.kapak}>
           {kapak ? (
-            <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} />
+            <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
           ) : (
             <AmacKapagi ton={ton} yukseklik={KAPAK_YUKSEKLIK} />
           )}

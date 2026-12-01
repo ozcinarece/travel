@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, LayoutAnimation, Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { GrupPenceresi } from '@/components/davet/GrupPenceresi';
 import { KatilimSayfasi } from '@/components/davet/KatilimSayfasi';
@@ -44,6 +44,7 @@ import { SiralaListesi, type SiralaSatiri } from '@/components/program/SiralaLis
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
+import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { otelUcSatirlari, type Konaklama } from '@/features/konaklama/plan';
 import { useDavetPaylas } from '@/features/davet/paylas';
 import { useDavetiyeKartiniYaz } from '@/features/davet/sorgular';
@@ -99,6 +100,7 @@ import { elleBuradaId } from '@/features/konum/elleVaris';
 import { haritaMerkezi, konumsuzHal, konumu, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
 import { baslikStili, geziHaritasi, gunRengi, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
+import { listeDegisimiHazirla } from '@/ui/hareket';
 
 // PRD 3.3 KK3: 20 dk yürüyüş ≈ 1,5 km.
 const YURUME_YARICAPI_M = 1500;
@@ -175,9 +177,9 @@ export default function ProgramEkrani() {
         haritaAcik={haritaParam === '1'}
       />
       {gezidenBildirim ? (
-        <View style={s.gezidenBildirim} pointerEvents="none">
+        <BildirimKatmani style={s.gezidenBildirim} pointerEvents="none">
           <Text style={s.gezidenBildirimMetin}>{gezidenBildirim}</Text>
-        </View>
+        </BildirimKatmani>
       ) : null}
     </>
   );
@@ -546,7 +548,7 @@ function ProgramSekmesi({
     const order_key = arasindaAnahtar(liste[to - 1]?.order_key, liste[to + 1]?.order_key);
     // #53 §5 / #140 KK2: bırakınca numaralar, rota, saatler cihazda anında yeniden hesaplanır, satırlar animasyonla yer
     // değiştirir (iyimser önbellek); kayıt arka planda — Kaydet yok, başarıda başlıkta "Kaydedildi ✓".
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    listeDegisimiHazirla();
     setKaydedildi(0);
     qc.setQueryData<Durak[]>(['duraklar', seyahat.id], (eski) => eski?.map((d) => (d.id === eleman.id ? { ...d, order_key } : d)));
     if (!gun.order_manual) qc.setQueryData<Gun[]>(['gunler', seyahat.id], (eski) => eski?.map((g) => (g.id === gun.id ? { ...g, order_manual: true } : g)));

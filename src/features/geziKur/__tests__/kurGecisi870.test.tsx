@@ -7,6 +7,12 @@ import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
 import { aramaGecisi, GERI_MS, kutuBaslangicFarki, yatayBaslangicFarki, yiginGecisi } from '@/features/geziKur/gecis';
 import { t } from '@/i18n';
 
+// #921: hareketi azalt kararı hareket dosyasından (tek kural); testte elle verilir.
+jest.mock('@/ui/hareketTemel', () => ({
+  ...jest.requireActual<object>('@/ui/hareketTemel'),
+  hareketiAzaltMi: jest.fn(() => false),
+  useHareketiAzalt: jest.fn(() => false),
+}));
 // #895: şehir kapakları (RPC) testte `useSehirler` verisinden; kapak kuralı gerçek.
 jest.mock('@/features/icerik/sehirKapaklari', () => ({
   ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
@@ -21,7 +27,7 @@ jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadasPaylasimlari: () 
 jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: [] }) }));
 jest.mock('@/features/geziKur/kimlerle', () => ({ useKimlerle: () => ({ secilenIdleri: [] }) }));
 
-const azalt = jest.requireMock<{ useReducedMotion: jest.Mock }>('react-native-reanimated').useReducedMotion;
+const azalt = jest.requireMock<{ useHareketiAzalt: jest.Mock }>('@/ui/hareketTemel').useHareketiAzalt;
 const eskiYerTutucu = () => screen.queryByText(t('anasayfa.v9.ara'), { includeHiddenElements: true });
 
 afterEach(() => {

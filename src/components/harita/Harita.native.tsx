@@ -7,6 +7,8 @@ import { haritaStili } from './haritaStili';
 
 import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
 import { izBirak } from '@/lib/hataRaporu';
+// #921: kamera süresi ortak hareket dosyasından (~300 ms; hareketi azaltta anında).
+import { hareketiAzaltMi, kameraSuresi } from '@/ui/hareketTemel';
 import { GunHapiIcerigi } from './GunHapi';
 import { HAP_UCGEN, hapCapasi, hapYerlesimi, noktaEkranX, seciciYerlesimi } from './hap';
 import { dokunusuIletir, isaretciPlani, planFarki } from './isaretciler';
@@ -92,18 +94,18 @@ export function Harita({
     if (!odak) return;
     // #758 KK10: yalnız kaydırma — zoom'u olduğu gibi bırakan kamera (merkez dışındaki alanlar korunur).
     if (odak.yalnizKaydir) {
-      ref.current?.animateCamera({ center: { latitude: odak.konum.lat, longitude: odak.konum.lng } }, { duration: 450 });
+      ref.current?.animateCamera({ center: { latitude: odak.konum.lat, longitude: odak.konum.lng } }, { duration: kameraSuresi(hareketiAzaltMi()) });
       return;
     }
     // #776 KK1: önceki görünüme dönüşte bölge kaydedilen açıklıkla (kare bölge hafif uzaklaştırırdı).
     const d = zoomDelta(odak.zoom);
-    ref.current?.animateToRegion({ latitude: odak.konum.lat, longitude: odak.konum.lng, latitudeDelta: odak.delta?.lat ?? d, longitudeDelta: odak.delta?.lng ?? d }, 450);
+    ref.current?.animateToRegion({ latitude: odak.konum.lat, longitude: odak.konum.lng, latitudeDelta: odak.delta?.lat ?? d, longitudeDelta: odak.delta?.lng ?? d }, kameraSuresi(hareketiAzaltMi()));
   }, [odak]);
 
   const sigdirKamera = (noktalar: Konum[], kenar: { top: number; right: number; bottom: number; left: number }) => {
     if (noktalar.length === 1) {
       const d = zoomDelta(15);
-      ref.current?.animateToRegion({ latitude: noktalar[0].lat, longitude: noktalar[0].lng, latitudeDelta: d, longitudeDelta: d }, 450);
+      ref.current?.animateToRegion({ latitude: noktalar[0].lat, longitude: noktalar[0].lng, latitudeDelta: d, longitudeDelta: d }, kameraSuresi(hareketiAzaltMi()));
       return;
     }
     ref.current?.fitToCoordinates(

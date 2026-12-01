@@ -13,6 +13,7 @@ import { GeriHapi } from '@/components/harita/HaritaEkrani';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
+import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { ibanBicimle, netBakiyeler, paraMetni, sadelestir, type Odesme, type Transfer } from '@/features/harcama/hesap';
 import { kisiKisa, kisiler as kisiKaynagi } from '@/features/harcama/metin';
 import { useHarcamalar, useIbanlar, useOdesmeEkle, useOdesmeler, useOdesmeSil } from '@/features/harcama/sorgular';
@@ -178,9 +179,9 @@ export default function BakiyelerEkrani() {
         </View>
       </ScrollView>
       {bildirim ? (
-        <View style={[s.bildirim, { bottom: kenar.bottom + 16 }]} pointerEvents="none">
+        <BildirimKatmani style={[s.bildirim, { bottom: kenar.bottom + 16 }]} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
-        </View>
+        </BildirimKatmani>
       ) : null}
     </View>
   );

@@ -8,7 +8,7 @@
 import { router } from 'expo-router';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -34,6 +34,7 @@ import { hazirGeziKapagi, kapakSec, useSehirKapaklari } from '@/features/icerik/
 import { useSehirler } from '@/features/icerik/sorgular';
 import { t } from '@/i18n';
 import { minDokunma, renk, yazi } from '@/theme';
+import { useHareketiAzalt, zamanlama } from '@/ui/hareket';
 
 import { BunuSecCekmecesi, type SecilenRota } from './BunuSecCekmecesi';
 import { ArkadasRotaKarti, kurRenk, RotaKarti, type Kapak } from './RotaKarti';
@@ -227,8 +228,9 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
 
 /** `s.kutu` yan boşluğu; #901 yatay açılış bunun üstüne eklenir. */
 const KUTU_KENAR = 16;
-const KUTU_EGRI = { duration: KUTU_MS, easing: Easing.out(Easing.cubic) };
-const ALT_EGRI = { duration: ALT_MS, easing: Easing.out(Easing.cubic) };
+// #921 KK6: yavaşlayan eğri ortak hareket dosyasından.
+const KUTU_EGRI = zamanlama(KUTU_MS);
+const ALT_EGRI = zamanlama(ALT_MS);
 
 /**
  * #870 KK2–KK7: ana sayfa kutusundan açılış. Kutu ana sayfadaki yerinden kendi yerine kayar (~280 ms) ve yer tutucu yumuşak
@@ -237,7 +239,8 @@ const ALT_EGRI = { duration: ALT_MS, easing: Easing.out(Easing.cubic) };
  * da Kur kutusu ölçülemedi) yalnız alttan gelen kısım oynar (KK6).
  */
 function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObject<View | null>) {
-  const hareketiAzalt = useReducedMotion();
+  // #921 KK5: tek kural, canlı (`AccessibilityInfo`).
+  const hareketiAzalt = useHareketiAzalt();
   const hareketli = !!gecis && !hareketiAzalt;
   const anaKutuY = hareketli ? gecis.kutuY : null;
   const anaYatay = hareketli && gecis.kutuX != null && gecis.kutuG != null ? { x: gecis.kutuX, g: gecis.kutuG } : null;
