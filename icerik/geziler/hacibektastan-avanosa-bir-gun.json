@@ -1,0 +1,156 @@
+{
+  "surum": 1,
+  "sehir": {
+    "slug": "kapadokya"
+  },
+  "takvim": {
+    "ilk_gun": "cuma"
+  },
+  "gezi": {
+    "slug": "hacibektastan-avanosa-bir-gun",
+    "baslik": "Hacıbektaş'tan Avanos'a bir gün",
+    "ozet": "Sabah Hacı Bektaş dergâhı, öğleden sonra Avanos'ta çömlek ve Sarıhan",
+    "yazar_ad": "Tripmate ekibi",
+    "amaclar": [
+      "kultur_tarih",
+      "yavas"
+    ],
+    "yazi_md": "Hacıbektaş'ta gün, dergâhın aş evinde başlar: ocakların ve kazanların başında yüzlerce kişiye yemek pişirilen bir mutfağın izleri durur. Bu gezi Kapadokya'nın turlarla dolan güneyini bırakıp kuzeye çıkıyor. Sabah Hacı Bektaş Veli'nin dergâhı, öğlene doğru Gülşehir'de kayaya oyulmuş cepheler ve 1212 tarihli bir kilise, öğleden sonra Avanos'ta çömlek ve bir Selçuklu kervansarayı. Duraklar arası araçla; en uzun yol Hacıbektaş ile Gülşehir arasındaki yarım saat.\n\n> Hacıbektaş'taki müzenin resmî sayfası hafta sonunu kapalı gösteriyor. Bu yüzden gezi cuma için kurulu; cumartesi ya da pazar gideceksen önce müzeyi ara.\n\n## 1. gün · Hacıbektaş'tan Sarıhan'a\n\nGöreme'den kuzeye, kırk beş dakikalık yolla Hacıbektaş'a git ve güne [Hacıbektaş Veli Müzesi](mekan:ChIJb6qlQXKBKhURY64P_WmYQ-U) ile başla. 13. yüzyılda yaşamış Hacı Bektaş Veli'nin dergâhı üç avluya yayılıyor; yapılar onun döneminden 16. yüzyıla kadar eklenerek büyümüş. İkinci avludaki aş evine, cemlerin yapıldığı Meydan Evi'ne ve Aslanlı Çeşme'ye bak; üçüncü avluda Balım Sultan'ın ve Hacı Bektaş Veli'nin türbeleri var. Türbe hâlâ ziyaret edilen bir yer, içeride sesini alçak tut.\n\n::mekan[ChIJb6qlQXKBKhURY64P_WmYQ-U]\n\nHacıbektaş'tan güneye, Gülşehir'e in. Kasabaya varmadan yolun kenarında [Açıksaray](mekan:ChIJAwAKAuB6KhURD68Q9gM1qW8) var: 10. ve 11. yüzyıldan kalma, kayaya oyulmuş sekiz yapı grubu. Avlulara bakan cephelerdeki kemerlere ve nişlere, girişe yakın mantar biçimli kayaya bak. Burası bir manastır mıydı, kervanların konakladığı bir yer mi, bilinmiyor; o yüzden ne gördüğüne kendin karar ver.\n\nBirkaç kilometre ileride, Gülşehir'in girişinde [Karşı Kilise](mekan:ChIJf63ZuUl6KhURfG0J1ZaL51M) yolun hemen yanındaki bir kayaya oyulmuş. İki katlı; alt kat sade, asıl freskler dik bir merdivenle çıkılan üst katta. Apsisteki yazıt kiliseyi 1212'ye tarihliyor. Batı ve güney duvarlarındaki Son Yargı sahnesini ara; Kapadokya kiliselerinde çok az rastlanan bir konu.\n\nÖğle yemeği için Avanos'a geç. Kasabanın içindeki [Bizim Ev](mekan:ChIJ9Q_pSrRgKhURQqnDpLBGH54) eski bir taş evde, katlara dağılmış salonlarda yemek veriyor; üst katlardan Kızılırmak'a bakarsın. Testi kebabını burada dene: et ve sebze Avanos'un çömlekçilerinin yaptığı kapalı bir testide pişiyor, testi masada kırılarak açılıyor. Uzun pişen bir yemek; siparişini erken ver.\n\n::mekan[ChIJ9Q_pSrRgKhURQqnDpLBGH54]\n\nYemekten sonra çömlekçilere geç. [Chez Galip](mekan:ChIJoXG5b7NgKhURe0m20GRvCgs) Avanos'un en eski çömlek dükkânlarından biri; kasabadaki işin malzemesi Kızılırmak'ın kırmızı kili, çark ayakla dönüyor. Bodrumdaki saç müzesine de in: dükkâna uğrayan kadınların bıraktığı binlerce saç tutamı duvarlarda asılı. Çarkta denemek istersen dükkânda ya da yakındaki aile atölyelerinden birinde sor.\n\nGünü Avanos'un doğusunda, Damsa Çayı'nın kıyısındaki [Sarıhan](mekan:ChIJV5XXHfVeKhUR-wuwMxPG4kI)'da bitir. 1249'da yapılan bu kervansaray Selçuklu sultanlarının yaptırdığı son kervansaraylardan biri sayılıyor. Batıya bakan taç kapıya öğleden sonra ışık yandan vurur; kemerlerdeki sarı, bej ve pembe taşlar o zaman belirginleşir. Akşam kalabilirsen kubbeli salonda sema gösterisi izleyebilirsin; yerini önceden ayırt.\n\nVaktin artarsa ya da Gülşehir'de oyalanmak yerine bir yer altı şehri görmek istersen Avanos'un kuzeyindeki [Özkonak Yeraltı Şehri](mekan:ChIJw-VP8L-KKhURbMHi4Q4hisY) yarım saatlik bir sapma. Derinkuyu'dan küçük ve daha sakin; geçitleri kapatan sürgü taşları burada da var.\n"
+  },
+  "gunler": [
+    {
+      "baslik": "Hacıbektaş'tan Sarıhan'a",
+      "duraklar": [
+        {
+          "place_id": "ChIJb6qlQXKBKhURY64P_WmYQ-U",
+          "osm": "way/168407999",
+          "ad": "Hacıbektaş Veli Müzesi",
+          "sure_dk": 60,
+          "sure_gerekcesi": "varsayılan 90; üç avlu ve türbe, sergi bölümleri küçük",
+          "kapali_gunler": [
+            "cumartesi",
+            "pazar"
+          ],
+          "rehber": "hacibektas-veli-muzesi",
+          "amaclar": [
+            "kultur_tarih"
+          ]
+        },
+        {
+          "place_id": "ChIJAwAKAuB6KhURD68Q9gM1qW8",
+          "osm": "node/800022437",
+          "ad": "Açıksaray",
+          "sure_dk": 45,
+          "sure_gerekcesi": "varsayılan 90; açık alan, cepheler kısa bir yürüyüşle görülüyor",
+          "kapali_gunler": [],
+          "rehber": "gulsehir-aciksaray",
+          "amaclar": [
+            "kultur_tarih",
+            "yavas"
+          ],
+          "gelis": "arac"
+        },
+        {
+          "place_id": "ChIJf63ZuUl6KhURfG0J1ZaL51M",
+          "osm": "node/800022238",
+          "ad": "Karşı Kilise",
+          "sure_dk": 30,
+          "kapali_gunler": [],
+          "rehber": "gulsehir-karsi-kilise",
+          "amaclar": [
+            "kultur_tarih"
+          ],
+          "gelis": "arac",
+          "sure_gerekcesi": "varsayılan 45; tek kaya kilisesi, iki küçük kat"
+        },
+        {
+          "place_id": "ChIJ9Q_pSrRgKhURQqnDpLBGH54",
+          "osm": "way/196170479",
+          "ad": "Bizim Ev",
+          "sure_dk": 75,
+          "kapali_gunler": [],
+          "rehber": "avanos-bizim-ev",
+          "amaclar": [
+            "lezzet"
+          ],
+          "gelis": "arac",
+          "sure_gerekcesi": "varsayılan 45; testi kebabı uzun pişiyor"
+        },
+        {
+          "place_id": "ChIJoXG5b7NgKhURe0m20GRvCgs",
+          "ad": "Chez Galip",
+          "sure_dk": 45,
+          "sure_gerekcesi": "varsayılan 90; dükkân ve bodrumdaki saç müzesi",
+          "kapali_gunler": [],
+          "rehber": "avanos-chez-galip",
+          "amaclar": [
+            "kultur_tarih",
+            "cocuklu"
+          ],
+          "gelis": "arac"
+        },
+        {
+          "place_id": "ChIJV5XXHfVeKhUR-wuwMxPG4kI",
+          "osm": "relation/7655709",
+          "ad": "Sarıhan",
+          "sure_dk": 45,
+          "sure_gerekcesi": "varsayılan 90; avlu ve taç kapı, sema ayrı ve akşam",
+          "kapali_gunler": [],
+          "rehber": "sarihan-kervansarayi",
+          "amaclar": [
+            "kultur_tarih",
+            "yavas"
+          ],
+          "gelis": "arac"
+        }
+      ]
+    }
+  ],
+  "ek_mekanlar": [
+    {
+      "place_id": "ChIJw-VP8L-KKhURbMHi4Q4hisY",
+      "ad": "Özkonak Yeraltı Şehri"
+    }
+  ],
+  "notlar": {
+    "dogrulanacaklar": [
+      "[Plan · g1.d1] · Hacıbektaş Veli Müzesi'nin turkishmuseums.com sayfası cumartesi ve pazarı kapalı gösteriyor, aynı sayfanın metninde gün sınırı yok; plan cuma kuruldu, ipucu yazıda · Nevşehir İl Kültür Turizm, müzeyi ara",
+      "[Plan · g1.d2–d6] · Açıksaray, Karşı Kilise ve Özkonak için resmî sayfa her gün açık diyor; Bizim Ev, Chez Galip ve Sarıhan için kapalı gün bulunamadı, [] yazıldı · işletmeler, yerinde",
+      "[Plan · g1.d1] · OSM'de müze için ayrı nesne yok; dergâh alanı (way/168407999) seçildi, türbe ayrı alan (way/168408687) · kuru yukle",
+      "[Plan · g1.d5] · Chez Galip'in OSM noktası (node/842223798, çarşıdaki dükkân) Google konumundan 1976 m uzak çıktı (kuru yukle 46600736152); Google kaydı nehrin karşısındaki atölye olabilir. osm kaldırıldı, gelis arac; konum Google'dan 30 gün · BO'da dükkânı elle işaretle",
+      "[Yazı · Hacıbektaş] · aş evinde ocak ve kazanlar; Meydan Evi'nde eşiğe basmadan girme âdeti (rehber ipucu); türbede örtü bulunabileceği · yerinde",
+      "[Yazı · Açıksaray] · 'sekiz yapı grubu', 10.–11. yüzyıl, boğa kabartması ve mantar kaya (newgoreme.com); manastır/kervan konağı tartışması · Nevşehir İl Kültür Turizm, Vikipedi",
+      "[Yazı · Karşı Kilise] · 1212 yazıtı, Son Yargı'nın batı ve güney duvarında olduğu, 1995 restorasyonu (newgoreme.com); üst kata dik merdiven · kvmgm.ktb.gov.tr St. Jean PDF, yerinde",
+      "[Yazı · Bizim Ev] · menüde testi kebabı olup olmadığı ve önceden sipariş isteyip istemediği; kaynak (Fodor's) taş ev, katlar, nehir manzarası, yerel şarap ve alabalık diyor · lokantayı ara",
+      "[Yazı · testi kebabı] · Nevşehir'in tescilli lezzeti olduğu (AA haberi), Yozgat da sahipleniyor; yazıda köken iddiası yok · türkpatent coğrafi işaret",
+      "[Yazı · Chez Galip] · 'en eski çömlek dükkânlarından biri' ve bodrumdaki saç müzesi (Fodor's, Culture Trip); dükkânda çarkta deneme yapılıp yapılmadığı doğrulanamadı · yerinde",
+      "[Yazı · Sarıhan] · 1249, II. İzzeddin Keykâvus, son sultan kervansaraylarından biri, 1991 onarımı, kapı üstü mescit, üç renk taş, taç kapının batıya baktığı (turkisharchaeonews.net); sema için rezervasyon, 10 yaş sınırı, fotoğraf yasağı · işletme",
+      "[Yazı · süre] · Göreme–Hacıbektaş 'kırk beş dakika' ve Hacıbektaş–Gülşehir 'yarım saat' · harita"
+    ],
+    "fotograf_onerileri": [
+      {
+        "ne": "Sarıhan'ın üç renkli taç kapısı",
+        "altyazi": "Sarıhan'ın taç kapısı",
+        "arama": "Commons: Category:Sarıhan"
+      },
+      {
+        "ne": "Açıksaray'da mantar biçimli kaya",
+        "altyazi": "Açıksaray",
+        "arama": "Commons: Category:Açıksaray"
+      },
+      {
+        "ne": "Avanos'ta çarkta çömlek",
+        "altyazi": "Avanos'ta çömlekçi",
+        "arama": "Commons: Category:Pottery in Avanos"
+      }
+    ],
+    "varsayimlar": [
+      "Tek gün: cuma (Hacıbektaş müzesinin resmî sayfası hafta sonunu kapalı gösteriyor)",
+      "Araçla; Göreme, Uçhisar, Ürgüp ya da Avanos'ta konaklama",
+      "Özkonak durak değil, yazıda seçenek (ek_mekanlar)",
+      "Temalı gezi: kültür ve tarih, Kapadokya'nın kalabalıksız kuzeyi",
+      "Kuru yüklemede gün 8 saati aşıyor (araç tahmini yüksek); yemek 14:00'e yakın. Göreme'den 09:00'da çıkılırsa Sarıhan'a gün ışığında varılıyor"
+    ],
+    "il_ilk5": "Temalı kuzey gezisi; Nevşehir listesinin ilk 5'i (Göreme AHM, balon, Uçhisar, Paşabağları, Derinkuyu) 1/3 ve 2/3'te. Bu gezi listenin 10, 20, 22, 28, 35 ve 41. sıralarını kapsıyor"
+  }
+}
