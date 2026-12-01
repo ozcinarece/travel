@@ -1,7 +1,11 @@
 // #578 Profil v12 (UX önerileri kanvası "Profil v12 · ONAYLI": `Profil_v12_Arkadas`, `Profil_v12_Kendi` ve not kartı).
-// Üstte geri oku ve kendi profilinde "Düzenle"; 76 pt yuvarlak yüz, 26/800 ad, "N il · N yol arkadaşı"; #F6F7FA kartta
-// "N / 81 il" ve il il Türkiye haritası (KK2, KK3), lejant; kendi profilinde gizlilik satırı (KK6); gitmek istenen il çipleri
-// (KK4); rozetler (KK5); geziler (KK6: arkadaşta yalnız geçmiş); arkadaşta altta sabit turuncu "{Ad} ile gezi planla" (KK7).
+// #869 Parça 1 → Profil v28 (kanvas r39 `Profil_v28_Ozet` · `Profil_v28_Cantam` · `Profil_v28_Geziler`, not `nProf28`; not
+// görselin önüne geçer): üstte geri oku ve kendi profilinde "Düzenle"; yuvarlak yüz, ad, "N yol arkadaşı"; altında alt çizgili
+// sekmeler Özet · Çantam (N) · Geziler (N) (KK1; arkadaşta Çantam yok; son seçilen sekme hatırlanır). Özet (KK2): "N / 81 il"
+// harita kartı, sağ üstte görünürlük seçici (mevcut harita gizliliği), altında Tümü / Gittiğin (N) / Hedef (N) süzgeci;
+// gitmek istenen il çipleri ve kesik çerçeveli "+ Ekle"; rozetler 2 sütunlu kompakt ızgara, "N kazanıldı". Geziler (KK3):
+// v12'nin "Gezilerin" satırları (zaman çizelgesi Parça 3'te). Çantam: eşya listesi (tablo Parça 2'de). Arkadaşta altta sabit
+// turuncu "{Ad} ile gezi planla" (#578 KK7).
 // Gezi oluşturma (#574): il rehberli bir şehirse `sehir` ("Nasıl bir gezi?" şehir kutusu dolu), değilse `metin` (sihirbazın
 // Nereye adımında aranmış); `il` ve `arkadas` (yol arkadaşı seçili) parametreleri de geçer. Google'a istek yok.
 import { router } from 'expo-router';
@@ -10,6 +14,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
+import { EsyaListem } from '@/components/canta/EsyaListem';
 import { PaylasimCekmecesi } from '@/components/paylasim/PaylasimCekmecesi';
 import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
@@ -17,6 +22,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Buton } from '@/components/ui/Buton';
 import { KisaBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
 import { useArkadaslarim } from '@/features/arkadaslar/sorgular';
+import { useEsyalar } from '@/features/canta/sorgular';
 import { useSehirler } from '@/features/icerik/sorgular';
 import { ilkAd } from '@/features/paylasim/baslik';
 import {
@@ -31,6 +37,7 @@ import {
   type ProfilOzeti,
   type RozetAdi,
 } from '@/features/profil/profilV12';
+import { ARKADAS_SEKMELERI, PROFIL_SEKMELERI, useProfilSekmesi, type ProfilSekmesi } from '@/features/profil/sonSekme';
 import { useProfilGuncelle } from '@/features/profil/sorgular';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { gunFarki } from '@/features/sihirbaz/sihirbaz';
@@ -40,7 +47,7 @@ import { useOturum } from '@/lib/oturum';
 import { ayAdi, parcala } from '@/lib/takvim';
 import type { Sehir } from '@/lib/tipler';
 import { yerelTarih } from '@/lib/zaman';
-import { yazi } from '@/theme';
+import { anaV5, minDokunma, renk, seyahatV7, yazi } from '@/theme';
 
 import { IlSecici } from './IlSecici';
 import { TurkiyeHaritasi } from './TurkiyeHaritasi';
@@ -66,10 +73,17 @@ const YUZLER: readonly (readonly [string, string])[] = [
   [profilRenk.lacivert, profilRenk.beyaz],
 ];
 
-/** Kanvas: 2 satır ve "Tümü" (kendi profilinde Seyahatlerim'e gider, arkadaşta hepsini açar). */
-const ILK_GEZI = 2;
-
 type GeziGirisi = { plaka?: number; arkadas?: string };
+
+/** #869 KK2: haritanın altındaki süzgeç. */
+export type HaritaSuzgeci = 'tumu' | 'gidilen' | 'hedef';
+
+/** #869 KK2: süzgece göre haritada boyanan iller. "Gittiğin" yalnız turuncular, "Hedef" yalnız gitmek istenenler. */
+export function haritaIlleri(suzgec: HaritaSuzgeci, gidilen: number[], istek: number[]): { gidilen: number[]; istek: number[] } {
+  if (suzgec === 'gidilen') return { gidilen, istek: [] };
+  if (suzgec === 'hedef') return { gidilen: [], istek };
+  return { gidilen, istek };
+}
 
 /**
  * KK4 · KK7: gezi oluşturma (#574 "Nasıl bir gezi?"): il rehberli bir şehirse seçili (`sehir`), değilse sihirbazın Nereye
@@ -146,16 +160,37 @@ function UstSatir({ kendi }: { kendi: boolean }) {
   );
 }
 
+/** #869 KK1: alt çizgili, eşit genişlikte sekmeler; seçili Gece yazı ve 2 px Gece alt çizgi, altında 1 px ince çizgi. */
+function SekmeCubugu({ sekmeler, secili, onSec, baslik }: { sekmeler: readonly ProfilSekmesi[]; secili: ProfilSekmesi; onSec: (s: ProfilSekmesi) => void; baslik: (s: ProfilSekmesi) => string }) {
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel={t('profilV12.sekmeler.etiket')} style={s.sekmeler}>
+      {sekmeler.map((k) => {
+        const se = k === secili;
+        return (
+          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: se }} onPress={() => onSec(k)} style={[s.sekme, se && s.sekmeSecili]} testID={`profil-sekme-${k}`}>
+            <Text style={[s.sekmeMetin, se && s.sekmeMetinSecili]} numberOfLines={1}>
+              {baslik(k)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
   const kenar = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const sehirler = useSehirler();
   const istekDegistir = useIstekDegistir(o.id);
   const profilGuncelle = useProfilGuncelle();
   const cevrimdisi = useCevrimdisi();
+  // KK1: Çantam (N) yalnız kendi profilinde; sayı eşya listesinden (Çantam sekmesiyle aynı önbellek).
+  const esyalar = useEsyalar(o.kendi);
+  const sekmeDurumu = useProfilSekmesi(o.kendi);
+  const sekmeler = o.kendi ? PROFIL_SEKMELERI : ARKADAS_SEKMELERI;
+  const sekme = sekmeler.includes(sekmeDurumu.sekme) ? sekmeDurumu.sekme : 'ozet';
   const [gizlilikAcik, setGizlilikAcik] = useState(false);
   const [secimAcik, setSecimAcik] = useState(false);
-  const [tumu, setTumu] = useState(false);
   const [paylasilan, setPaylasilan] = useState<ProfilGezisi | null>(null);
   // #602 KK2: gizlilik ya da il değişikliği kaydedilemezse kullanıcı bunu görsün (il seçimi iyimser, geri alınır).
   // Yalnız kendi profilinde çağrılır; orada alttaki sabit "… ile gezi planla" yok.
@@ -172,12 +207,8 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
   const planlaGorunur = !o.kendi && (arkadaslar.isError || (!!arkadaslar.data && !arkadaslar.data.some((a) => a.user_id === o.id && a.misafir)));
 
   const ad = ilkAd(o.ad) ?? o.ad;
-  const gidilen = o.gidilen ?? [];
-  const altParcalar = [o.harita_acik ? t('profilV12.ilSayisi', { n: gidilen.length }) : null, o.yol_arkadasi === null ? null : t('profilV12.yolArkadasi', { n: o.yol_arkadasi })].filter(Boolean);
-  const istekler = istekSirasi(o.istek, o.benim_istek);
-  const rozetler = rozetListesi(o.rozetler, o.kendi);
-  const geziler = tumu ? o.geziler : o.geziler.slice(0, ILK_GEZI);
-  const tumuVar = o.kendi ? o.geziler.length > 0 : o.geziler.length > ILK_GEZI && !tumu;
+  // KK1: "şehir · N yol arkadaşı"; profilde şehir alanı yok (rapor: ürün sorusu), yalnız yol arkadaşı sayısı.
+  const altMetin = o.yol_arkadasi === null ? null : t('profilV12.yolArkadasi', { n: o.yol_arkadasi });
 
   const geziOlustur = (giris: GeziGirisi) => router.push({ pathname: '/(tabs)/yeni', params: geziOlusturParametreleri(sehirler.data, giris) });
   // Profil özeti önbelleğini `useProfilGuncelle` geçersiz kılar (Ayarlar'dan değişince de).
@@ -187,19 +218,26 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
     profilGuncelle.mutate({ map_visibility: g }, { onError: kaydedilemedi });
   };
   const altBosluk = !planlaGorunur ? kendiAltBosluk(kenar.bottom) : 52 + 12 + Math.max(30, kenar.bottom) + 16;
+  const sekmeBasligi = (k: ProfilSekmesi) =>
+    k === 'ozet'
+      ? t('profilV12.sekmeler.ozet')
+      : k === 'cantam'
+        ? esyalar.data
+          ? t('profilV12.sekmeler.cantamSayi', { n: esyalar.data.length })
+          : t('profilV12.sekmeler.cantam')
+        : t('profilV12.sekmeler.gezilerSayi', { n: o.geziler.length });
 
   return (
     <View style={s.ekran}>
-      <ScrollView contentContainerStyle={{ paddingTop: kenar.top + 8, paddingBottom: altBosluk }}>
+      <View style={{ paddingTop: kenar.top + 8 }}>
         <UstSatir kendi={o.kendi} />
-
         <View style={s.kimlik}>
           <Avatar
             ad={o.ad}
             url={o.foto}
-            boyut={76}
+            boyut={64}
             yuvarlak
-            harfBoyutu={28}
+            harfBoyutu={24}
             arkaPlan={o.kendi ? profilRenk.turuncu : profilRenk.arkadasZemin}
             harfRengi={o.kendi ? profilRenk.metin : profilRenk.arkadasHarf}
           />
@@ -207,134 +245,43 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
             <Text accessibilityRole="header" style={s.ad} numberOfLines={1}>
               {o.ad}
             </Text>
-            {altParcalar.length > 0 ? (
+            {altMetin ? (
               <Text style={s.kimlikAlt} numberOfLines={1}>
-                {altParcalar.join(' · ')}
+                {altMetin}
               </Text>
             ) : null}
           </View>
         </View>
+        <SekmeCubugu sekmeler={sekmeler} secili={sekme} onSec={sekmeDurumu.sec} baslik={sekmeBasligi} />
+      </View>
 
-        {o.harita_acik ? (
-          <View style={s.haritaKart} testID="profil-harita">
-            <View style={s.sayiSatiri}>
-              <Text style={s.sayi}>{gidilen.length}</Text>
-              <Text style={s.sayiAlt}>{t('profilV12.haritaSayi')}</Text>
-            </View>
-            <TurkiyeHaritasi
-              genislik={width - 48}
-              gidilen={gidilen}
-              istek={o.istek}
-              etiket={t('profilV12.haritaEtiket', { gidilen: gidilen.length, istek: o.istek.filter((p) => !gidilen.includes(p)).length })}
-            />
-            <View style={s.lejant}>
-              <View style={s.lejantOge}>
-                <View style={[s.kare, { backgroundColor: profilRenk.turuncu }]} />
-                <Text style={s.lejantMetin}>{t(o.kendi ? 'profilV12.lejant.gittigin' : 'profilV12.lejant.gittigi')}</Text>
-              </View>
-              <View style={s.lejantOge}>
-                <View style={[s.kare, s.kareIstek]} />
-                <Text style={s.lejantMetin}>{t(o.kendi ? 'profilV12.lejant.istedigin' : 'profilV12.lejant.istedigi')}</Text>
-              </View>
-            </View>
-          </View>
-        ) : null}
+      {/* Cihazdaki son sekme okunurken gövde boş (önce Özet görünüp atlamasın). */}
+      {!sekmeDurumu.hazir ? (
+        <View style={s.govde} />
+      ) : sekme === 'cantam' ? (
+        <View style={s.govde} testID="profil-cantam">
+          <EsyaListem gomulu />
+        </View>
+      ) : sekme === 'geziler' ? (
+        <ScrollView style={s.govde} contentContainerStyle={{ paddingTop: 8, paddingBottom: altBosluk }} testID="profil-geziler">
+          {o.harita_acik
+            ? o.geziler.map((g) => (
+                <GeziSatiri
+                  key={g.id}
+                  g={g}
+                  kendi={o.kendi}
+                  onAc={() => router.push({ pathname: '/seyahat/[id]', params: { id: g.id } })}
+                  onPaylas={() => setPaylasilan(g)}
+                  onRotayiAl={() => router.navigate({ pathname: '/(tabs)/yeni', params: { tekrar: g.id, n: yeniGirisNo() } })}
+                />
+              ))
+            : null}
+        </ScrollView>
+      ) : (
+        <OzetSekmesi o={o} altBosluk={altBosluk} onGizlilik={() => setGizlilikAcik(true)} onIstekEkle={() => setSecimAcik(true)} onIstek={(plaka) => geziOlustur({ plaka, arkadas: o.kendi ? undefined : o.id })} />
+      )}
 
-        {o.kendi && o.gizlilik ? (
-          <Pressable accessibilityRole="button" onPress={() => setGizlilikAcik(true)} hitSlop={{ top: 8, bottom: 12 }} style={s.gizlilik} testID="profil-gizlilik">
-            <Text style={s.gizlilikMetin}>
-              {t(`profilV12.gizlilik.${gorunenGizlilik(o.gizlilik)}`)} · <Text style={s.gizlilikDegistir}>{t('profilV12.gizlilik.degistir')}</Text>
-            </Text>
-          </Pressable>
-        ) : null}
-
-        {/* #600: arkadaş haritasını "yalnız ben"e çektiyse istekler, rozetler ve yol arkadaşı sayısı da gizli (sunucu boş döner). */}
-        {o.kendi || (o.harita_acik && istekler.length > 0) ? (
-          <>
-            <Bolum
-              baslik={t(o.kendi ? 'profilV12.istek.baslikKendi' : 'profilV12.istek.baslik')}
-              // #602 KK1: liste boşken "+ Ekle" başlığın altında çip olarak durur (başlıkta ikinci kez yazılmaz).
-              sag={o.kendi && istekler.length > 0 ? t('profilV12.istek.ekle') : undefined}
-              sagEtiket={t('profilV12.istek.ekleEtiket')}
-              onSag={() => setSecimAcik(true)}
-            />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.cipler}>
-              {istekler.map(({ plaka, ortak }) => (
-                <Pressable
-                  key={plaka}
-                  accessibilityRole="button"
-                  accessibilityLabel={t(ortak ? 'profilV12.istek.cipOrtakEtiket' : 'profilV12.istek.cipEtiket', { il: ilAdi(plaka) })}
-                  onPress={() => geziOlustur({ plaka, arkadas: o.kendi ? undefined : o.id })}
-                  hitSlop={{ top: 3, bottom: 3 }}
-                  style={({ pressed }) => [s.cip, ortak ? s.cipOrtak : s.cipBos, pressed && { opacity: 0.8 }]}
-                  testID={`istek-${plaka}`}>
-                  <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={ortak ? profilRenk.beyaz : profilRenk.lacivert} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                    <Path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z" />
-                    <Circle cx={12} cy={10} r={2.5} />
-                  </Svg>
-                  <Text style={[s.cipMetin, { color: ortak ? profilRenk.beyaz : profilRenk.lacivert }]}>{ilAdi(plaka)}</Text>
-                  {ortak ? <Text style={s.ikiniz}>{t('profilV12.istek.ikinizDe')}</Text> : null}
-                </Pressable>
-              ))}
-              {o.kendi && istekler.length === 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('profilV12.istek.ekleEtiket')}
-                  onPress={() => setSecimAcik(true)}
-                  hitSlop={{ top: 3, bottom: 3 }}
-                  style={({ pressed }) => [s.cip, s.cipBos, pressed && { opacity: 0.8 }]}
-                  testID="istek-ekle-cip">
-                  <Text style={[s.cipMetin, { color: profilRenk.lacivert }]}>{t('profilV12.istek.ekle')}</Text>
-                </Pressable>
-              ) : null}
-            </ScrollView>
-          </>
-        ) : null}
-
-        {(o.kendi || o.harita_acik) && rozetler.length > 0 ? (
-          <>
-            <Bolum baslik={t(o.kendi ? 'profilV12.rozet.baslikKendi' : 'profilV12.rozet.baslik')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rozetler}>
-              {rozetler.map((r) => (
-                <View
-                  key={r.ad}
-                  accessible
-                  accessibilityLabel={`${t(`profilV12.rozet.${r.ad}`)}, ${r.alt}`}
-                  style={[s.rozet, !r.kazanildi && s.soluk]}
-                  testID={`rozet-${r.ad}${r.kazanildi ? '' : '-yok'}`}>
-                  <View style={s.rozetDaire}>
-                    <RozetIkonu ad={r.ad} />
-                  </View>
-                  <Text style={s.rozetAd}>{t(`profilV12.rozet.${r.ad}`)}</Text>
-                  <Text style={s.rozetAlt}>{r.alt}</Text>
-                </View>
-              ))}
-            </ScrollView>
-          </>
-        ) : null}
-
-        {o.harita_acik && o.geziler.length > 0 ? (
-          <>
-            <Bolum
-              baslik={t(o.kendi ? 'profilV12.geziler.baslikKendi' : 'profilV12.geziler.baslik')}
-              sag={tumuVar ? t('profilV12.geziler.tumu') : undefined}
-              onSag={() => (o.kendi ? router.navigate('/(tabs)/seyahatler') : setTumu(true))}
-            />
-            {geziler.map((g) => (
-              <GeziSatiri
-                key={g.id}
-                g={g}
-                kendi={o.kendi}
-                onAc={() => router.push({ pathname: '/seyahat/[id]', params: { id: g.id } })}
-                onPaylas={() => setPaylasilan(g)}
-                onRotayiAl={() => router.navigate({ pathname: '/(tabs)/yeni', params: { tekrar: g.id, n: yeniGirisNo() } })}
-              />
-            ))}
-          </>
-        ) : null}
-      </ScrollView>
-
-      {!planlaGorunur ? null : (
+      {!planlaGorunur || sekme === 'cantam' ? null : (
         <View style={[s.altSabit, { paddingBottom: Math.max(30, kenar.bottom) }]} pointerEvents="box-none">
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" pointerEvents="none">
             <Defs>
@@ -398,17 +345,170 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
   );
 }
 
-function Bolum({ baslik, sag, sagEtiket, onSag }: { baslik: string; sag?: string; sagEtiket?: string; onSag?: () => void }) {
+/** #869 KK2 (`Profil_v28_Ozet`): harita kartı, gitmek istenen yerler, rozetler. */
+function OzetSekmesi({
+  o,
+  altBosluk,
+  onGizlilik,
+  onIstekEkle,
+  onIstek,
+}: {
+  o: ProfilOzeti;
+  altBosluk: number;
+  onGizlilik: () => void;
+  onIstekEkle: () => void;
+  onIstek: (plaka: number) => void;
+}) {
+  const { width } = useWindowDimensions();
+  const [suzgec, setSuzgec] = useState<HaritaSuzgeci>('tumu');
+  const gidilen = o.gidilen ?? [];
+  const harita = haritaIlleri(suzgec, gidilen, o.istek);
+  const istekler = istekSirasi(o.istek, o.benim_istek);
+  const rozetler = rozetListesi(o.rozetler, o.kendi);
+  const kazanilan = rozetler.filter((r) => r.kazanildi).length;
+  // 2 sütun: 16 kenar, 8 aralık.
+  const rozetGenislik = (width - 32 - 8) / 2;
+  const secim = o.gizlilik ? gorunenGizlilik(o.gizlilik) : null;
+  const suzgecler: { k: HaritaSuzgeci; metin: string }[] = [
+    { k: 'tumu', metin: t('profilV12.suzgec.tumu') },
+    { k: 'gidilen', metin: t(o.kendi ? 'profilV12.suzgec.gittigin' : 'profilV12.suzgec.gittigi', { n: gidilen.length }) },
+    { k: 'hedef', metin: t('profilV12.suzgec.hedef', { n: o.istek.length }) },
+  ];
+
+  return (
+    <ScrollView style={s.govde} contentContainerStyle={{ paddingTop: 16, paddingBottom: altBosluk }} testID="profil-ozet">
+      {o.harita_acik ? (
+        <View style={s.haritaKart} testID="profil-harita">
+          <View style={s.haritaUst}>
+            <View style={s.sayiSatiri}>
+              <Text style={s.sayi}>{gidilen.length}</Text>
+              <Text style={s.sayiAlt}>{t('profilV12.haritaSayi')}</Text>
+            </View>
+            {o.kendi && secim ? (
+              // KK2: mevcut harita gizliliği ("Haritanı kimler görsün?" menüsü); eski "… görüyor · Değiştir" satırının yerinde.
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('profilV12.gorunurluk.etiket', { secim: t(`profilV12.gorunurluk.${secim}`) })}
+                onPress={onGizlilik}
+                hitSlop={{ top: 7, bottom: 7 }}
+                style={({ pressed }) => [s.gorunurluk, pressed && { opacity: 0.8 }]}
+                testID="profil-gizlilik">
+                {secim === 'friends' ? (
+                  <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={profilRenk.lacivert} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                    <Circle cx={9} cy={8} r={3.5} />
+                    <Circle cx={17} cy={9} r={2.8} />
+                    <Path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M15 14.6c2.6.2 4.6 2 5.5 5.4" />
+                  </Svg>
+                ) : null}
+                <Text style={s.gorunurlukMetin}>{t(`profilV12.gorunurluk.${secim}`)}</Text>
+                <Svg width={9} height={9} viewBox="0 0 10 10">
+                  <Path d="M1.5 3.2h7L5 7.3z" fill={profilRenk.lacivert} />
+                </Svg>
+              </Pressable>
+            ) : null}
+          </View>
+          <TurkiyeHaritasi
+            genislik={width - 48}
+            gidilen={harita.gidilen}
+            istek={harita.istek}
+            etiket={t('profilV12.haritaEtiket', { gidilen: harita.gidilen.length, istek: harita.istek.filter((p) => !harita.gidilen.includes(p)).length })}
+          />
+          <View style={s.suzgecler} accessibilityLabel={t('profilV12.suzgec.etiket')}>
+            {suzgecler.map(({ k, metin }) => {
+              const se = k === suzgec;
+              return (
+                <Pressable
+                  key={k}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: se }}
+                  onPress={() => setSuzgec(k)}
+                  hitSlop={{ top: 7, bottom: 7 }}
+                  style={[s.suzgec, se ? s.suzgecSecili : s.suzgecBos]}
+                  testID={`harita-suzgec-${k}`}>
+                  <Text style={[s.suzgecMetin, se && s.suzgecMetinSecili]}>{metin}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
+      {/* #600: arkadaş haritasını "yalnız ben"e çektiyse istekler, rozetler ve yol arkadaşı sayısı da gizli (sunucu boş döner). */}
+      {o.kendi || (o.harita_acik && istekler.length > 0) ? (
+        <>
+          <Bolum baslik={t(o.kendi ? 'profilV12.istek.baslikKendi' : 'profilV12.istek.baslik')} />
+          <View style={s.cipler}>
+            {istekler.map(({ plaka, ortak }) => (
+              <Pressable
+                key={plaka}
+                accessibilityRole="button"
+                accessibilityLabel={t(ortak ? 'profilV12.istek.cipOrtakEtiket' : 'profilV12.istek.cipEtiket', { il: ilAdi(plaka) })}
+                onPress={() => onIstek(plaka)}
+                hitSlop={{ top: 5, bottom: 5 }}
+                style={({ pressed }) => [s.cip, ortak ? s.cipOrtak : s.cipBos, pressed && { opacity: 0.8 }]}
+                testID={`istek-${plaka}`}>
+                <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={ortak ? profilRenk.beyaz : profilRenk.lacivert} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                  <Path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z" />
+                  <Circle cx={12} cy={10} r={2.5} />
+                </Svg>
+                <Text style={[s.cipMetin, { color: ortak ? profilRenk.beyaz : profilRenk.lacivert }]}>{ilAdi(plaka)}</Text>
+                {ortak ? <Text style={s.ikiniz}>{t('profilV12.istek.ikinizDe')}</Text> : null}
+              </Pressable>
+            ))}
+            {/* KK2: "+ Ekle" kesik çerçeveli çip olarak her zaman en sonda. */}
+            {o.kendi ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('profilV12.istek.ekleEtiket')}
+                onPress={onIstekEkle}
+                hitSlop={{ top: 5, bottom: 5 }}
+                style={({ pressed }) => [s.cip, s.cipEkle, pressed && { opacity: 0.8 }]}
+                testID="istek-ekle-cip">
+                <Text style={[s.cipMetin, { color: profilRenk.lacivert }]}>{t('profilV12.istek.ekle')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </>
+      ) : null}
+
+      {(o.kendi || o.harita_acik) && rozetler.length > 0 ? (
+        <>
+          <Bolum baslik={t(o.kendi ? 'profilV12.rozet.baslikKendi' : 'profilV12.rozet.baslik')} sag={t('profilV12.rozet.kazanildi', { n: kazanilan })} />
+          <View style={s.rozetler}>
+            {rozetler.map((r) => (
+              <View
+                key={r.ad}
+                accessible
+                accessibilityLabel={`${t(`profilV12.rozet.${r.ad}`)}, ${r.alt}`}
+                style={[s.rozet, { width: rozetGenislik }, !r.kazanildi && s.soluk]}
+                testID={`rozet-${r.ad}${r.kazanildi ? '' : '-yok'}`}>
+                <View style={s.rozetKutu}>
+                  <RozetIkonu ad={r.ad} />
+                </View>
+                <View style={s.rozetMetin}>
+                  <Text style={s.rozetAd} numberOfLines={1}>
+                    {t(`profilV12.rozet.${r.ad}`)}
+                  </Text>
+                  <Text style={s.rozetAlt} numberOfLines={1}>
+                    {r.alt}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function Bolum({ baslik, sag }: { baslik: string; sag?: string }) {
   return (
     <View style={s.bolum}>
       <Text accessibilityRole="header" style={s.bolumBaslik}>
         {baslik}
       </Text>
-      {sag ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={sagEtiket} onPress={onSag} hitSlop={{ left: 12, right: 12 }} style={s.dokunma}>
-          <Text style={s.bolumSag}>{sag}</Text>
-        </Pressable>
-      ) : null}
+      {sag ? <Text style={s.bolumSag}>{sag}</Text> : null}
     </View>
   );
 }
@@ -467,7 +567,7 @@ function GeziSatiri({ g, kendi, onAc, onPaylas, onRotayiAl }: { g: ProfilGezisi;
   );
 }
 
-const IKON = { width: 26, height: 26, viewBox: '0 0 24 24', fill: 'none', stroke: profilRenk.lacivert, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+const IKON = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: profilRenk.lacivert, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 function RozetIkonu({ ad }: { ad: RozetAdi }) {
   switch (ad) {
@@ -510,44 +610,52 @@ function RozetIkonu({ ad }: { ad: RozetAdi }) {
 const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: profilRenk.beyaz },
   orta: { alignItems: 'center', justifyContent: 'center' },
+  govde: { flex: 1 },
   hata: { paddingHorizontal: 16, paddingTop: 24, gap: 12, alignItems: 'flex-start' },
   hataMetin: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 21, color: profilRenk.metin },
   ust: { paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 22 },
   duzenle: { fontFamily: yazi.kalin, fontSize: 15, color: profilRenk.lacivert },
-  kimlik: { paddingTop: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 16 },
+  kimlik: { paddingTop: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 14 },
   kimlikMetin: { flex: 1, minWidth: 0, gap: 3 },
-  ad: { fontFamily: yazi.ekstra, fontSize: 26, letterSpacing: -0.26, color: profilRenk.metin },
+  ad: { fontFamily: yazi.ekstra, fontSize: 22, letterSpacing: -0.22, color: profilRenk.metin },
   kimlikAlt: { fontFamily: yazi.normal, fontSize: 14, color: profilRenk.ikincil },
-  haritaKart: { marginTop: 16, marginHorizontal: 16, borderRadius: 18, backgroundColor: profilRenk.kart, paddingTop: 14, paddingHorizontal: 8, paddingBottom: 12 },
-  sayiSatiri: { paddingHorizontal: 8, paddingBottom: 6, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  // KK1: eşit genişlikte sekmeler; seçili 700 Gece + 2 px Gece alt çizgi, değilse 500 ikincil; satırın altında 1 px çizgi.
+  sekmeler: { marginTop: 18, flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: anaV5.cizgi },
+  sekme: { flex: 1, height: minDokunma, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
+  sekmeSecili: { borderBottomColor: renk.ana },
+  sekmeMetin: { fontFamily: yazi.orta, fontSize: 15, color: anaV5.ikincil },
+  sekmeMetinSecili: { fontFamily: yazi.kalin, color: renk.ana },
+  haritaKart: { marginHorizontal: 16, borderRadius: 18, backgroundColor: profilRenk.kart, paddingTop: 14, paddingHorizontal: 8, paddingBottom: 12 },
+  haritaUst: { paddingHorizontal: 8, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  sayiSatiri: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   sayi: { fontFamily: yazi.ekstra, fontSize: 26, color: profilRenk.metin },
   sayiAlt: { fontFamily: yazi.normal, fontSize: 15, color: profilRenk.ikincil },
-  lejant: { flexDirection: 'row', gap: 16, paddingTop: 6, paddingHorizontal: 8 },
-  lejantOge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  kare: { width: 12, height: 12, borderRadius: 3 },
-  kareIstek: { backgroundColor: profilRenk.istekZemin, borderWidth: 2, borderColor: profilRenk.lacivert },
-  lejantMetin: { fontFamily: yazi.normal, fontSize: 13, color: profilRenk.ikincil },
-  gizlilik: { paddingTop: 8, paddingHorizontal: 16 },
-  gizlilikMetin: { fontFamily: yazi.normal, fontSize: 13, color: profilRenk.ikincil },
-  gizlilikDegistir: { fontFamily: yazi.kalin, color: profilRenk.lacivert },
-  bolum: { paddingTop: 24, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  bolumBaslik: { fontFamily: yazi.ekstra, fontSize: 19, color: profilRenk.metin },
-  bolumSag: { fontFamily: yazi.kalin, fontSize: 14, color: profilRenk.lacivert },
-  /** 44 pt dokunma alanı; satır yüksekliği değişmesin diye taşan kısım negatif payla geri alınır. */
-  dokunma: { minHeight: 44, justifyContent: 'center', marginVertical: -10 },
+  gorunurluk: { height: 30, paddingHorizontal: 11, borderRadius: 15, borderWidth: 1, borderColor: anaV5.cizgi, backgroundColor: profilRenk.beyaz, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  gorunurlukMetin: { fontFamily: yazi.kalin, fontSize: 13, color: profilRenk.lacivert },
+  suzgecler: { marginTop: 8, marginHorizontal: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: anaV5.cizgi, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  suzgec: { height: 30, paddingHorizontal: 12, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  suzgecSecili: { backgroundColor: renk.ana },
+  suzgecBos: { backgroundColor: profilRenk.beyaz, borderWidth: 1, borderColor: anaV5.cizgi },
+  suzgecMetin: { fontFamily: yazi.orta, fontSize: 13, color: profilRenk.ikincil },
+  suzgecMetinSecili: { fontFamily: yazi.kalin, color: profilRenk.beyaz },
+  bolum: { paddingTop: 22, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  bolumBaslik: { fontFamily: yazi.ekstra, fontSize: 16, color: profilRenk.metin },
+  bolumSag: { fontFamily: yazi.normal, fontSize: 13, color: profilRenk.ikincil },
   dokunmaSatir: { minHeight: 44, justifyContent: 'center' },
-  cipler: { gap: 8, paddingHorizontal: 16 },
-  cip: { height: 38, paddingHorizontal: 14, borderRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cipler: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
+  cip: { height: 34, paddingHorizontal: 12, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 6 },
   cipOrtak: { backgroundColor: profilRenk.lacivert },
-  cipBos: { borderWidth: 1.5, borderColor: profilRenk.lacivert },
-  cipMetin: { fontFamily: yazi.kalin, fontSize: 14 },
+  cipBos: { borderWidth: 1, borderColor: anaV5.inceKenar, backgroundColor: profilRenk.beyaz },
+  cipEkle: { borderWidth: 1, borderStyle: 'dashed', borderColor: seyahatV7.kesikKenar },
+  cipMetin: { fontFamily: yazi.kalin, fontSize: 13 },
   ikiniz: { fontFamily: yazi.ekstra, fontSize: 11, color: profilRenk.turuncu },
-  rozetler: { gap: 8, paddingHorizontal: 10 },
-  rozet: { width: 104, alignItems: 'center', gap: 6 },
+  rozetler: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
+  rozet: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, backgroundColor: profilRenk.kart },
   soluk: { opacity: 0.38 },
-  rozetDaire: { width: 56, height: 56, borderRadius: 28, backgroundColor: profilRenk.kart, alignItems: 'center', justifyContent: 'center' },
+  rozetKutu: { width: 36, height: 36, borderRadius: 10, backgroundColor: profilRenk.beyaz, alignItems: 'center', justifyContent: 'center' },
+  rozetMetin: { flex: 1, minWidth: 0, gap: 2 },
   rozetAd: { fontFamily: yazi.kalin, fontSize: 14, color: profilRenk.metin },
-  rozetAlt: { fontFamily: yazi.normal, fontSize: 12, lineHeight: 15, color: profilRenk.ikincil, textAlign: 'center' },
+  rozetAlt: { fontFamily: yazi.normal, fontSize: 12, color: profilRenk.ikincil },
   geziSatir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
   geziSol: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   geziMetin: { flex: 1, minWidth: 0, gap: 4 },

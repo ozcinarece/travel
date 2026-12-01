@@ -213,20 +213,28 @@
   "profilV12": {
     "geri": "Geri",
     "duzenle": "Düzenle",
-    "ilSayisi": "{n} il",
     "yolArkadasi": "{n} yol arkadaşı",
     "haritaSayi": "/ 81 il",
     "haritaEtiket": "Türkiye haritası: {gidilen} il gidildi, {istek} il isteniyor",
-    "lejant": {
-      "gittigi": "Gittiği",
-      "istedigi": "Gitmek istediği",
-      "gittigin": "Gittiğin",
-      "istedigin": "Gitmek istediğin"
+    "sekmeler": {
+      "etiket": "Profil bölümleri",
+      "ozet": "Özet",
+      "cantam": "Çantam",
+      "cantamSayi": "Çantam ({n})",
+      "geziler": "Geziler",
+      "gezilerSayi": "Geziler ({n})"
     },
-    "gizlilik": {
-      "friends": "Haritanı yol arkadaşların görüyor",
-      "me": "Haritanı yalnız sen görüyorsun",
-      "degistir": "Değiştir"
+    "gorunurluk": {
+      "friends": "Arkadaşlar",
+      "me": "Yalnız ben",
+      "etiket": "Haritanı kimler görsün: {secim}"
+    },
+    "suzgec": {
+      "etiket": "Haritada göster",
+      "tumu": "Tümü",
+      "gittigin": "Gittiğin ({n})",
+      "gittigi": "Gittiği ({n})",
+      "hedef": "Hedef ({n})"
     },
     "istek": {
       "baslik": "Gitmek istediği yerler",
@@ -250,12 +258,12 @@
       "kulturAlt": "{n} kültür durağı",
       "ekipAlt": "Aynı ekiple {n} gezi",
       "planciAlt": "{n} geziyi kurdu",
-      "henuzYok": "Henüz yok"
+      "henuzYok": "Henüz yok",
+      "kazanildi": "{n} kazanıldı"
     },
     "geziler": {
       "baslik": "Gezileri",
       "baslikKendi": "Gezilerin",
-      "tumu": "Tümü",
       "satir": "{sehir} · {n} gün",
       "kaldi": "{n} gün kaldı",
       "bugun": "Bugün · {n}. gün",

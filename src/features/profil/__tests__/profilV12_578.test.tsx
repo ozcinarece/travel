@@ -6,6 +6,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import { geziAltMetni, geziOlusturParametreleri, ProfilV12 } from '@/components/profil/ProfilV12';
 import { ILLER, istekSirasi, rozetListesi, type ProfilGezisi, type ProfilOzeti } from '@/features/profil/profilV12';
+import { sonSekmeSifirla } from '@/features/profil/sonSekme';
 import type { Sehir } from '@/lib/tipler';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
@@ -85,6 +86,7 @@ afterEach(() => {
   mockOzet = null;
   mockHata = false;
   jest.clearAllMocks();
+  sonSekmeSifirla();
 });
 
 const ciz = (o: ProfilOzeti, sunucu: ProfilOzeti | null = o) => {
@@ -146,17 +148,18 @@ describe('#578 KK4 · KK5 yardımcılar', () => {
 });
 
 describe('#578 arkadaşın profili (`Profil_v12_Arkadas`)', () => {
-  it('ad, il sayısı, harita, ortak çipler önde, yalnız kazanılan rozetler, altta "{Ad} ile gezi planla"; Google\'a istek yok', async () => {
+  it('ad, harita, ortak çipler önde, yalnız kazanılan rozetler, altta "{Ad} ile gezi planla"; Google\'a istek yok', async () => {
     const e = ciz(arkadas);
     await waitFor(() => expect(e.getByText('Deniz Kaya')).toBeTruthy());
-    expect(e.getByText('7 il · 6 yol arkadaşı')).toBeTruthy();
+    // #869 KK1: başlıkta "N yol arkadaşı"; il sayısı harita kartında.
+    expect(e.getByText('6 yol arkadaşı')).toBeTruthy();
     expect(e.getByText('/ 81 il')).toBeTruthy();
     expect(e.getByTestId('il-34-gidilen')).toBeTruthy();
     expect(e.getByTestId('il-36-istek')).toBeTruthy();
     // Muğla ve Trabzon hem gittiği hem istediği: turuncu.
     expect(e.getByTestId('il-48-gidilen')).toBeTruthy();
     expect(e.getByTestId('il-1-bos')).toBeTruthy();
-    expect(e.getByText('Gittiği')).toBeTruthy();
+    expect(e.getByText('Gittiği (7)')).toBeTruthy();
     expect(e.getByText('Gitmek istediği yerler')).toBeTruthy();
     expect(e.getAllByText('İKİNİZ DE')).toHaveLength(2);
     const cipler = e.getAllByTestId(/^istek-/).map((c) => c.props.testID);
@@ -165,15 +168,17 @@ describe('#578 arkadaşın profili (`Profil_v12_Arkadas`)', () => {
     expect(e.queryByText('Düzenle')).toBeNull();
     expect(e.getByText('Rozetler')).toBeTruthy();
     expect(e.queryByText('Henüz yok')).toBeNull();
-    expect(e.getByText('Gezileri')).toBeTruthy();
-    expect(e.getByText('Bolu · 2 gün')).toBeTruthy();
-    // "Rotayı al" yalnız izleyenin de üyesi olduğu gezide.
-    expect(e.getAllByText('Rotayı al')).toHaveLength(1);
 
     fireEvent.press(e.getByTestId('istek-48'));
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: expect.objectContaining({ sehir: 'sehir-mugla', il: '48', arkadas: 'deniz' }) });
     fireEvent.press(e.getByText('Deniz ile gezi planla'));
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String), arkadas: 'deniz' } });
+
+    // #869 KK3: geziler Geziler sekmesinde.
+    fireEvent.press(e.getByText('Geziler (2)'));
+    expect(e.getByText('Bolu · 2 gün')).toBeTruthy();
+    // "Rotayı al" yalnız izleyenin de üyesi olduğu gezide.
+    expect(e.getAllByText('Rotayı al')).toHaveLength(1);
     fireEvent.press(e.getByText('Rotayı al'));
     expect(mockRouter.navigate).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { tekrar: 'g2', n: expect.any(String) } });
 
@@ -189,16 +194,17 @@ describe('#578 arkadaşın profili (`Profil_v12_Arkadas`)', () => {
     expect(e.queryByText('Gitmek istediği yerler')).toBeNull();
     expect(e.queryByText('Rozetler')).toBeNull();
     expect(e.queryByTestId('profil-harita')).toBeNull();
-    expect(e.queryByText('Gezileri')).toBeNull();
     expect(e.getByText('Deniz ile gezi planla')).toBeTruthy();
+    fireEvent.press(e.getByText('Geziler (0)'));
+    expect(e.queryByTestId(/^gezi-/)).toBeNull();
   });
 
   it('#614 madde 11: profil sahibi misafirse "{Ad} ile gezi planla" yok; profilin geri kalanı aynı. Normal kişide düğme var', async () => {
     mockArkadaslar = [{ user_id: 'deniz', ad: 'Deniz Kaya', foto: null, misafir: true }];
     const e = ciz(arkadas);
     await waitFor(() => expect(e.getByText('Deniz Kaya')).toBeTruthy());
-    expect(e.getByText('7 il · 6 yol arkadaşı')).toBeTruthy();
-    expect(e.getByText('Gezileri')).toBeTruthy();
+    expect(e.getByText('6 yol arkadaşı')).toBeTruthy();
+    expect(e.getByText('Geziler (2)')).toBeTruthy();
     expect(e.queryByTestId('profil-planla')).toBeNull();
     e.unmount();
     mockArkadaslar = [{ user_id: 'deniz', ad: 'Deniz Kaya', foto: null, misafir: false }];
@@ -214,13 +220,14 @@ describe('#578 arkadaşın profili (`Profil_v12_Arkadas`)', () => {
 });
 
 describe('#578 kendi profilin (`Profil_v12_Kendi`)', () => {
-  it('Düzenle, gizlilik satırı, + Ekle, kazanılmamış rozet en sonda soluk; sabit düğme yok', async () => {
+  it('Düzenle, görünürlük seçici, + Ekle, kazanılmamış rozet en sonda soluk; sabit düğme yok', async () => {
     const e = ciz(kendi);
     await waitFor(() => expect(e.getByText('Ece Özçınar')).toBeTruthy());
     expect(e.getByText('Düzenle')).toBeTruthy();
-    expect(e.getByText('Gittiğin')).toBeTruthy();
-    expect(e.getByText('Gitmek istediğin')).toBeTruthy();
-    expect(e.getByText('Haritanı yol arkadaşların görüyor · Değiştir')).toBeTruthy();
+    expect(e.getByText('Gittiğin (7)')).toBeTruthy();
+    expect(e.getByText('Hedef (3)')).toBeTruthy();
+    expect(e.getByText('Arkadaşlar')).toBeTruthy();
+    expect(e.queryByText(/Değiştir/)).toBeNull();
     expect(e.getByText('Gitmek istediğin yerler')).toBeTruthy();
     expect(e.getByText('+ Ekle')).toBeTruthy();
     expect(e.queryByText('İKİNİZ DE')).toBeNull();
@@ -228,9 +235,10 @@ describe('#578 kendi profilin (`Profil_v12_Kendi`)', () => {
     const rozetler = e.getAllByTestId(/^rozet-/).map((r) => r.props.testID);
     expect(rozetler).toEqual(['rozet-lezzet', 'rozet-doga', 'rozet-ekip', 'rozet-planci', 'rozet-kultur-yok']);
     expect(e.getByTestId('rozet-kultur-yok')).toHaveStyle({ opacity: 0.38 });
-    expect(e.getByText('Gezilerin')).toBeTruthy();
-    expect(e.getByText('Aç')).toBeTruthy();
-    expect(e.getByText('Paylaş')).toBeTruthy();
+    expect(e.getByText('4 kazanıldı')).toBeTruthy();
+    // #869 KK3: "Gezilerin" Özet'te yok.
+    expect(e.queryByText('Gezilerin')).toBeNull();
+    expect(e.queryByTestId(/^gezi-/)).toBeNull();
     expect(e.queryByTestId('profil-planla')).toBeNull();
 
     fireEvent.press(e.getByText('Düzenle'));
@@ -238,8 +246,10 @@ describe('#578 kendi profilin (`Profil_v12_Kendi`)', () => {
     fireEvent.press(e.getByTestId('istek-36'));
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: expect.objectContaining({ metin: 'Kars', il: '36' }) });
     expect(mockRouter.push.mock.calls.at(-1)?.[0]).not.toHaveProperty('params.arkadas');
-    fireEvent.press(e.getByText('Tümü'));
-    expect(mockRouter.navigate).toHaveBeenLastCalledWith('/(tabs)/seyahatler');
+
+    fireEvent.press(e.getByText('Geziler (2)'));
+    expect(e.getByText('Aç')).toBeTruthy();
+    expect(e.getByText('Paylaş')).toBeTruthy();
   });
 });
 
@@ -259,19 +269,12 @@ describe('#578 inceleme', () => {
     expect(e.queryByText('Düzenle')).toBeNull();
   });
 
-  it('geziler 2 satır ve "Tümü"; arkadaşta Tümü hepsini açar', async () => {
+  it('#869 KK3: Geziler sekmesi bütün gezileri gösterir (2 satır sınırı ve "Tümü" yok)', async () => {
     const uc = [gezi({ id: 'a' }), gezi({ id: 'b', sehir: 'Datça' }), gezi({ id: 'c', sehir: 'Kars' })];
     const e = ciz({ ...arkadas, geziler: uc });
-    await waitFor(() => expect(e.getByText('Bolu · 2 gün')).toBeTruthy());
-    expect(e.queryByText('Kars · 2 gün')).toBeNull();
-    fireEvent.press(e.getByText('Tümü'));
+    fireEvent.press(await e.findByText('Geziler (3)'));
+    expect(e.getByText('Bolu · 2 gün')).toBeTruthy();
     expect(e.getByText('Kars · 2 gün')).toBeTruthy();
-  });
-
-  it('kendi profilinde de 2 satır', async () => {
-    const e = ciz({ ...kendi, geziler: [gezi({ id: 'a' }), gezi({ id: 'b', sehir: 'Datça' }), gezi({ id: 'c', sehir: 'Kars' })] });
-    await waitFor(() => expect(e.getByText('Bolu · 2 gün')).toBeTruthy());
-    expect(e.queryByText('Kars · 2 gün')).toBeNull();
-    expect(e.getByText('Tümü')).toBeTruthy();
+    expect(e.queryByText('Tümü')).toBeNull();
   });
 });

@@ -19,7 +19,11 @@ import { cantaV20, renk, yazi } from '@/theme';
 import { AltAlan, CantaBandi, cantaStil, EtiketHapi, GeriDugmesi, GrupBasligi, Hap, TuruncuDugme, useBantBoslugu } from './CantaParcalari';
 import { EsyaSayfasi, type EsyaKaydi } from './EsyaSayfasi';
 
-export function EsyaListem() {
+/**
+ * #869 KK1: `gomulu` iken Profil › Çantam sekmesinin gövdesi (başlık, geri oku ve "N eşya" yok; sayı sekmede). Tablo
+ * görünümü Parça 2'de (KK4–KK6).
+ */
+export function EsyaListem({ gomulu = false }: { gomulu?: boolean } = {}) {
   const kenar = useSafeAreaInsets();
   const esyalar = useEsyalar();
   const ozel = useOzelKategoriler();
@@ -86,13 +90,15 @@ export function EsyaListem() {
 
   return (
     <View style={cantaStil.ekran}>
-      <View style={[s.ust, { paddingTop: kenar.top + 8 }]}>
-        <GeriDugmesi onPress={() => (router.canGoBack() ? router.back() : router.replace('/ayarlar'))} />
-        <Text accessibilityRole="header" style={s.baslik} numberOfLines={1}>
-          {t('canta.listem.baslik')}
-        </Text>
-        {esyalar.data && ozel.data ? <Text style={s.sayi}>{t('canta.listem.sayi', { n: liste.length })}</Text> : null}
-      </View>
+      {gomulu ? null : (
+        <View style={[s.ust, { paddingTop: kenar.top + 8 }]}>
+          <GeriDugmesi onPress={() => (router.canGoBack() ? router.back() : router.replace('/ayarlar'))} />
+          <Text accessibilityRole="header" style={s.baslik} numberOfLines={1}>
+            {t('canta.listem.baslik')}
+          </Text>
+          {esyalar.data && ozel.data ? <Text style={s.sayi}>{t('canta.listem.sayi', { n: liste.length })}</Text> : null}
+        </View>
+      )}
 
       {/* Özel kategorilerin adları gelmeden gruplar çizilmez (boş başlık olmasın); ikisinden biri okunamazsa aynı hata hali. */}
       {esyalar.isError || ozel.isError ? (
