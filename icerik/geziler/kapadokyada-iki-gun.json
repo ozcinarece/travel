@@ -28,6 +28,7 @@
       "duraklar": [
         {
           "place_id": "ChIJ7eS75-xnKhUR_syP0bAUyrs",
+          "osm": "way/26045752",
           "ad": "Göreme Açık Hava Müzesi",
           "sure_dk": 120,
           "sure_gerekcesi": "varsayılan 90; Karanlık ve Tokalı dahil sekizden çok kilise",
@@ -78,6 +79,7 @@
         },
         {
           "place_id": "ChIJ____v3doKhURDVATlblKsSY",
+          "osm": "way/22271687",
           "ad": "Zelve Açık Hava Müzesi",
           "sure_dk": 75,
           "sure_gerekcesi": "varsayılan 90; üç vadiden bir ya da ikisi",
@@ -122,6 +124,7 @@
         },
         {
           "place_id": "ChIJM5r3OOVoKhURdOZ_Jxgobmk",
+          "osm": "way/1082486619",
           "ad": "Güvercinlik Vadisi",
           "sure_dk": 45,
           "sure_gerekcesi": "varsayılan 60; yalnız seyir noktası, patika yürüyüşü yok",
