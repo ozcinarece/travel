@@ -167,9 +167,10 @@ test.describe('paylaşım /r/g/{token}', () => {
     await supabaseTaklidi(page);
     // Google Haritalar betiği testte yüklenmez (dış ağ yok); yalnız parçanın inişi ve 220 px kutu doğrulanır.
     await page.route('https://maps.googleapis.com/**', (r) => r.abort());
+    // #907: harita parçası artık tek harita çekirdeği (`HaritaCekirdegi`); tembel yüklemesi aynı.
     const parcalar: string[] = [];
     page.on('request', (r) => {
-      if (/\/_expo\/static\/js\/web\/Harita-/.test(r.url())) parcalar.push(r.url());
+      if (/\/_expo\/static\/js\/web\/HaritaCekirdegi-/.test(r.url())) parcalar.push(r.url());
     });
     await page.goto(`/r/g/${PAYLASIM_HARITALI}`);
     await expect(page.getByText(tr.paylasim.haritadaGor)).toBeVisible();
