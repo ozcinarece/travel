@@ -6,4 +6,4 @@ Bir buçuk saat yeter. Yol işaretlidir, oklar seni aşağı indirip başka bir 
 
 Derinkuyu, Göreme'den Niğde yolu üzerinde yarım saatten fazla sürüyor. Aynı yolda kuzeyde Kaymaklı Yeraltı Şehri var; ikisini aynı güne koymak yerine birini seçmek daha rahat.
 
-> Geçide girmeden önce önündeki sürgü taşına bak; kapının taşı yuvarlayıp kapattıktan sonra dışarıdan nasıl açılamadığını kendi gözünle görürsün.
+> Geçide girmeden önce önündeki sürgü taşına bak; taş yuvarlanıp geçidi kapattıktan sonra kapının dışarıdan neden açılamadığını kendi gözünle görürsün.
