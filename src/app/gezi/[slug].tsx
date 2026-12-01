@@ -38,7 +38,7 @@ import { yolTarifiHedefi } from '@/lib/konum';
 import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
-import { useOlayDuyurusu } from '@/lib/duyuru';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { hataBildir } from '@/lib/hataRaporu';
 import { hataOzeti } from '@/lib/izler';
 import { kategoriEtiketi, sureMetni, varsayilanDakika } from '@/lib/kategori';
@@ -204,7 +204,7 @@ export default function GeziEkrani() {
   if (gezi.isError || !gezi.data) {
     // #809 KK+4: ağ / sunucu hatasında ham kod yerine kanvastaki "Bağlanamadık" (`Ekran03dDavetHata` A); üstteki logo geri
     // götürür (yığın boşsa ana sayfaya). Sebep native'de Sentry'ye gider (`hataBildir`); sunucu düzelince "Tekrar dene" sayfayı kapatmadan açar.
-    return <GeziYuklenemedi onTekrar={() => void gezi.refetch()} mesgul={gezi.isFetching} />;
+    return <GeziYuklenemedi onTekrar={() => void gezi.refetch()} mesgul={gezi.isFetching} olay={gezi.errorUpdatedAt} />;
   }
   const g = gezi.data;
   const yaziVar = !!g.yazi_md?.trim();
@@ -594,7 +594,9 @@ function AlHatasi({ onKapat }: { onKapat: () => void }) {
   useOlayDuyurusu(t('genel.bolumHata'));
   return (
     <View style={[s.pencereHata, { bottom: kenar.bottom + 16 }]}>
-      <Text style={s.hataKod}>{t('genel.bolumHata')}</Text>
+      <Text style={s.hataKod} {...webCanliBolge}>
+        {t('genel.bolumHata')}
+      </Text>
       <Buton baslik={t('genel.geri')} tur="ikincil" onPress={onKapat} />
     </View>
   );
@@ -613,7 +615,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   useOlayDuyurusu(t('gezi.hata'), error);
   return (
     <View style={[s.ekran, s.ortala]}>
-      <Text style={s.hata}>{t('gezi.hata')}</Text>
+      <Text style={s.hata} {...webCanliBolge}>
+        {t('gezi.hata')}
+      </Text>
       {__DEV__ ? (
         <Text style={s.hataKod} selectable testID="gezi-hata-kodu">
           {hataOzeti(error)}
@@ -625,10 +629,17 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
-/** #403 KK1 · KK3 (#809 KK+4 ekranı): yükleme hatası ("Bağlanamadık") açılınca iki platformda da bir kez duyurulur. */
-function GeziYuklenemedi({ onTekrar, mesgul }: { onTekrar: () => void; mesgul: boolean }) {
-  useOlayDuyurusu(`${t('paylasim.agBaslik')}. ${t('paylasim.agMetin')}`);
-  return <AgHatasi onTekrar={onTekrar} mesgul={mesgul} />;
+/**
+ * #403 KK1 · KK3 (#809 KK+4 ekranı): yükleme hatası ("Bağlanamadık") iki platformda da duyurulur; "Tekrar dene" yine
+ * düşerse (`olay`: hatanın zamanı) yeniden. Web'de canlı bölge.
+ */
+function GeziYuklenemedi({ onTekrar, mesgul, olay }: { onTekrar: () => void; mesgul: boolean; olay: number }) {
+  useOlayDuyurusu(`${t('paylasim.agBaslik')}. ${t('paylasim.agMetin')}`, olay);
+  return (
+    <View style={s.ekran} {...webCanliBolge}>
+      <AgHatasi onTekrar={onTekrar} mesgul={mesgul} />
+    </View>
+  );
 }
 
 /** #803 KK2 · #809 KK+4: geri; yığın boşsa (linkle ya da web'de doğrudan açıldı) ana sayfaya gider. */

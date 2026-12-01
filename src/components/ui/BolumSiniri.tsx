@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/i18n';
 import { hataBildir } from '@/lib/hataRaporu';
-import { useOlayDuyurusu } from '@/lib/duyuru';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { hataOzeti, ilkBilesen, sonHatayiSakla } from '@/lib/izler';
 import { minDokunma, renk, yazi } from '@/theme';
 
@@ -55,7 +55,9 @@ function BolumHataKarti({ ad, hata, onTekrar }: { ad: string; hata: Error; onTek
   useOlayDuyurusu(t('genel.bolumHata'), hata);
   return (
     <View style={s.kart} testID={`bolum-hata:${ad}`}>
-      <Text style={s.metin}>{t('genel.bolumHata')}</Text>
+      <Text style={s.metin} {...webCanliBolge}>
+        {t('genel.bolumHata')}
+      </Text>
       {__DEV__ ? (
         <Text style={s.kod} selectable testID="bolum-hata-kodu">
           {hataOzeti(hata)}

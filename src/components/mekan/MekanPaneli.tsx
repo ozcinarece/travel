@@ -269,7 +269,7 @@ export function MekanPaneli(p: MekanPaneliProps) {
                   </Pressable>
                 </View>
                 {/* #403 (#399 KK-ek1): ana eylem çevrimdışı pasifse nedeni panelde de görünür: düğmelerin altında tek satır (hata satırı). */}
-                {p.pasif && p.ipucu ? <EklemeDurumSatiri durum={{ metin: p.ipucu, tur: 'hata' }} /> : null}
+                {p.pasif && p.ipucu ? <EklemeDurumSatiri durum={{ metin: p.ipucu, tur: 'hata', durumSatiri: true }} /> : null}
                 {/* KK2: Rehber · Bilgiler · Google yorumları (açılışta Rehber, yoksa Bilgiler). */}
                 <View style={s.sekmeler} accessibilityRole="tablist">
                   {(['rehber', 'bilgiler', 'yorumlar'] as PanelSekmesi[]).map((sek) => {

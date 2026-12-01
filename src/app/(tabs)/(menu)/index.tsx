@@ -211,15 +211,14 @@ export default function AnaSayfa() {
   // #406 KK3 → #569 KK8: BO rafları. Bölümler okunamazsa (ya da yayında raf yoksa) amaç rafları kurulur.
   const raflar = useMemo(() => kesfetRaflari(bolumler.data, tumGeziler), [bolumler.data, tumGeziler]);
 
-  const yukleniyor = bekleyenDavet === undefined || karsilamaBekleniyor || !!karsilanan || acilisGostergesi;
-  // #403 gezi günü açılışı: açılış kararı verilene kadar (yükleme göstergesi) alt menü gizli; Gezi'ye geçerken bir an
-  // görünüp kaybolmasın. Boyamadan önce (`AltMenu` `tabBarStyle`, #754 kalıbı).
+  // #403 gezi günü açılışı: yalnız açılış kararı (gezi günü yönlendirmesi) beklenirken alt menü gizli; Gezi'ye geçerken bir an
+  // görünüp kaybolmasın. Davet / karşılama beklemesinde menü kalır. Boyamadan önce (`AltMenu` `tabBarStyle`, #754 kalıbı).
   const gezinme = useNavigation();
   useLayoutEffect(() => {
-    gezinme.setOptions({ tabBarStyle: yukleniyor ? { display: 'none' } : undefined });
-  }, [gezinme, yukleniyor]);
+    gezinme.setOptions({ tabBarStyle: acilisGostergesi ? { display: 'none' } : undefined });
+  }, [gezinme, acilisGostergesi]);
 
-  if (yukleniyor) {
+  if (bekleyenDavet === undefined || karsilamaBekleniyor || karsilanan || acilisGostergesi) {
     return (
       <SafeAreaView style={[s.ekran, s.ortala]}>
         <ActivityIndicator color={renk.ana} />

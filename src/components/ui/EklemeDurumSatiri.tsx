@@ -14,6 +14,8 @@ import { anaV5, minDokunma, renk, yazi } from '@/theme';
 export const TEKRAR_HIT_SLOP = { left: 10, right: 10 };
 /** #403: "Tekrar dene" / "Geri al" yazı düğmesinin 44 pt alanı. */
 export const tekrarAlani = { minHeight: minDokunma, justifyContent: 'center' } as const;
+/** Satırda: 44 pt alan, 12 pt metnin satırı (~16) kadar yer kaplar; satır görünüşte uzamaz (alan dikeyde taşar). */
+const satirTekrarAlani = { ...tekrarAlani, marginVertical: -(minDokunma - 16) / 2 } as const;
 
 /**
  * `yeniden`: "Tekrar dene" satırı gösteren bileşenin kendi deneme yolundan geçsin (#388 inceleme; bekleme kilidi atlanmaz).
@@ -21,7 +23,8 @@ export const tekrarAlani = { minHeight: minDokunma, justifyContent: 'center' } a
  */
 export function EklemeDurumSatiri({ durum, metinStili, yeniden, pasif }: { durum: EklemeDurumu; metinStili?: TextStyle; yeniden?: () => void; pasif?: boolean }) {
   // #403 tek duyuru kalıbı: iki platformda da `announceForAccessibility` (#410); Android'de çift okunmasın diye canlı bölge yok.
-  useOlayDuyurusu(durum.metin);
+  // Çevrimdışı hal satırı (`durumSatiri`) duyurulmaz: geçiş `baglanti.ts`'te zaten bir kez duyurulur (çapraz çift duyuru yok).
+  useOlayDuyurusu(durum.durumSatiri ? null : durum.metin);
   const metin = (
     <Text style={[durum.tur === 'bilgi' ? s.bilgi : s.hata, metinStili, durum.tur === 'bilgi' && { color: anaV5.ikincil }, durum.tekrar && { flex: 1 }]} {...webCanliBolge}>
       {durum.metin}
@@ -31,7 +34,7 @@ export function EklemeDurumSatiri({ durum, metinStili, yeniden, pasif }: { durum
   return (
     <View style={s.satir}>
       {metin}
-      <Pressable accessibilityRole="button" onPress={yeniden ?? durum.tekrar} disabled={pasif} accessibilityState={pasif ? { disabled: true } : undefined} hitSlop={TEKRAR_HIT_SLOP} style={[tekrarAlani, pasif && { opacity: 0.4 }]}>
+      <Pressable accessibilityRole="button" onPress={yeniden ?? durum.tekrar} disabled={pasif} accessibilityState={pasif ? { disabled: true } : undefined} hitSlop={TEKRAR_HIT_SLOP} style={[satirTekrarAlani, pasif && { opacity: 0.4 }]}>
         <Text style={s.tekrar}>{t('ekleme.tekrarDene')}</Text>
       </Pressable>
     </View>

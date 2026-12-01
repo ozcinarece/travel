@@ -8,7 +8,7 @@ import { join } from 'path';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
 import { anaV5, renk } from '@/theme';
 
-import { eklemeHatasi, hepsiListedeBilgisi } from '../eklemeDurumu';
+import { cevrimdisiDurumu, eklemeHatasi, hepsiListedeBilgisi } from '../eklemeDurumu';
 
 const mockHataBildir = jest.fn();
 jest.mock('@/lib/hataRaporu', () => ({ hataBildir: (...a: unknown[]) => mockHataBildir(...a) }));
@@ -47,6 +47,30 @@ describe('#388 eklemeHatasi', () => {
   it('#403 KK3 · Geri al 44 pt: "Tekrar dene"nin alanı en az 44 pt (minHeight)', () => {
     render(<EklemeDurumSatiri durum={{ metin: 'Bağlantı yok', tur: 'hata', tekrar: jest.fn() }} />);
     expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Tekrar dene' }).props.style).minHeight).toBeGreaterThanOrEqual(44);
+  });
+
+  it.each(['ios', 'android'] as const)('#403 çapraz duyuru: %s — çevrimdışı hal satırı (sayfa ve panel) duyurulmaz; eylem sonucu "Bağlantı yok" duyurulur', (os) => {
+    const eski = Platform.OS;
+    Platform.OS = os;
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    duyur.mockClear();
+    try {
+      render(<EklemeDurumSatiri durum={cevrimdisiDurumu()} />);
+      render(<EklemeDurumSatiri durum={{ metin: 'Bağlantı yok; bağlanınca eklenebilir.', tur: 'hata', durumSatiri: true }} />);
+      expect(duyur).not.toHaveBeenCalled();
+      render(<EklemeDurumSatiri durum={eklemeHatasi(new TypeError('Network request failed'), 'x', jest.fn())} />);
+      expect(duyur).toHaveBeenCalledTimes(1);
+    } finally {
+      Platform.OS = eski;
+      duyur.mockRestore();
+    }
+  });
+
+  it('#403 küçük 5: satırdaki "Tekrar dene" 44 pt alanı satırı uzatmaz (dikeyde taşar)', () => {
+    render(<EklemeDurumSatiri durum={{ metin: 'Bağlantı yok', tur: 'hata', tekrar: jest.fn() }} />);
+    const stil = StyleSheet.flatten(screen.getByRole('button', { name: 'Tekrar dene' }).props.style);
+    expect(stil.minHeight).toBe(44);
+    expect(stil.marginVertical).toBe(-14);
   });
 
   it.each(['ios', 'android'] as const)('#403 tek duyuru kalıbı: %s — satır bir kez duyurulur, canlı bölge yok', (os) => {

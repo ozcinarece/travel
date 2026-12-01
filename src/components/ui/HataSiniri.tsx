@@ -2,7 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '@/i18n';
-import { useOlayDuyurusu } from '@/lib/duyuru';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { hataBildir } from '@/lib/hataRaporu';
 import { hataOzeti, ilkBilesen, sonHatayiSakla, sonIzler } from '@/lib/izler';
 import { webAcilisiKaldir } from '@/lib/webAcilis';
@@ -54,7 +54,9 @@ export function HataKarti({ hata, bilesen, onYenidenDene }: { hata: Error; biles
     <View style={s.ekran}>
       <View style={s.kart}>
         <Text style={s.baslik}>{t('genel.hataBaslik')}</Text>
-        <Text style={s.metin}>{metin}</Text>
+        <Text style={s.metin} {...webCanliBolge}>
+          {metin}
+        </Text>
         {__DEV__ ? (
           <Text style={s.kod} selectable testID="hata-kodu">
             {hataOzeti(hata)}

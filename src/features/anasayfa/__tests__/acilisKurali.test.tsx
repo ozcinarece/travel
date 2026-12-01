@@ -5,7 +5,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 
 import { bekleyenHaziriOku, bekleyenHaziriYaz } from '@/features/paylasim/hazir';
-import { acilisKarariAcik, acilisKarariniSifirla, kesfeteDon } from '@/lib/acilis';
+import { acilisKarariAcik, acilisKarariniKapat, acilisKarariniSifirla, kesfeteDon } from '@/lib/acilis';
 import type { SeyahatOzet } from '@/lib/tipler';
 import { yerelTarih } from '@/lib/zaman';
 
@@ -24,12 +24,14 @@ jest.mock('@/features/seyahatler/sorgular', () => ({
   useSeyahatler: () => ({ ...(mockListe ?? { data: mockSeyahatler, isPending: false, isError: false }), isRefetching: false, refetch: jest.fn() }),
 }));
 let mockDavet: string | null = null;
+// #403: davet okumasını askıda tutmak için (null: hemen `mockDavet`).
+let mockDavetOkuma: Promise<string | null> | null = null;
 // #573: uygulama içi davet kutusu bu testte boş.
 jest.mock('@/features/davet/uygulamaIci', () => ({
   useDavetEylemleri: () => ({ davetler: [], yenile: async () => undefined, katil: async () => undefined, katilan: null, reddet: () => undefined, geriAl: () => undefined, bekleyen: null }),
 }));
 jest.mock('@/features/davet/sorgular', () => ({
-  bekleyenDavetiOku: async () => mockDavet,
+  bekleyenDavetiOku: () => mockDavetOkuma ?? Promise.resolve(mockDavet),
   bekleyenDavetiSil: async () => undefined,
   useDavetKarsilama: () => ({ data: null, isError: false }),
   useDavetKarsilandi: () => async () => undefined,
@@ -198,6 +200,18 @@ describe('Açılış kuralı (#276 KK2)', () => {
     expect(mockGezinme.setOptions).toHaveBeenLastCalledWith({ tabBarStyle: { display: 'none' } });
     await waitFor(() => expect(ekran.getByRole('button', { name: 'Profil' })).toBeTruthy(), { timeout: 3000 });
     expect(mockGezinme.setOptions).toHaveBeenLastCalledWith({ tabBarStyle: undefined });
+  });
+
+  it('#403 önemli 3: bekleyen davet okunurken (açılış kararı kapalı) gösterge dursa da alt menü gizlenmez', async () => {
+    let coz: (v: string | null) => void = () => undefined;
+    mockDavetOkuma = new Promise((r) => (coz = r));
+    acilisKarariniKapat();
+    const ekran = render(<AnaSayfa />);
+    expect(ekran.queryByRole('button', { name: 'Profil' })).toBeNull();
+    expect(mockGezinme.setOptions).toHaveBeenCalled();
+    expect(mockGezinme.setOptions.mock.calls.every(([o]) => o.tabBarStyle === undefined)).toBe(true);
+    await act(async () => coz(null));
+    mockDavetOkuma = null;
   });
 
   it('#403 gezi günü açılışı: Gezi\'ye geçerken alt menü hiç açılmaz', async () => {

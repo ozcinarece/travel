@@ -148,7 +148,7 @@ describe('Kaydettiklerim v5 (#395)', () => {
     }
   });
 
-  it.each(['ios', 'android'] as const)('#403 çift duyuru: %s — çevrimdışı uyarısı, "Kaldırıldı" bandı bitip uyarıya dönünce ikinci kez duyurulmaz', (os) => {
+  it.each(['ios', 'android'] as const)('#403 çift / çapraz duyuru: %s — bant yalnız çevrimdışı uyarısıyken duyurulmaz (geçiş baglanti.ts\'te duyurulur); "Kaldırıldı" duyurulur', (os) => {
     jest.useFakeTimers();
     const eski = Platform.OS;
     Platform.OS = os;
@@ -161,18 +161,18 @@ describe('Kaydettiklerim v5 (#395)', () => {
       const uyari = 'Bağlantı yok. Hiçbir şey eklenmedi; bağlanınca tekrar dene.';
       const ekran = render(<KaydettiklerimEkrani />);
       fireEvent.press(screen.getByRole('tab', { name: 'Yerler · 1' }));
-      expect(duyuru.mock.calls.filter(([m]) => m === uyari)).toHaveLength(1);
+      expect(screen.getByText(uyari)).toBeTruthy();
+      expect(duyuru.mock.calls.filter(([m]) => m === uyari)).toHaveLength(0);
       fireEvent.press(screen.getByRole('button', { name: 'Kaydedilenlerden kaldır' }));
       expect(duyuru).toHaveBeenLastCalledWith('Kaldırıldı. Geri al');
       act(() => jest.advanceTimersByTime(5100));
       expect(screen.getByText(uyari)).toBeTruthy();
-      expect(duyuru.mock.calls.filter(([m]) => m === uyari)).toHaveLength(1);
-      // Bağlantı gelip yeniden giderse yeniden (bir kez) duyurulur.
+      expect(duyuru.mock.calls.filter(([m]) => m === uyari)).toHaveLength(0);
       mockVeri.cevrimdisi = false;
       ekran.rerender(<KaydettiklerimEkrani />);
       mockVeri.cevrimdisi = true;
       ekran.rerender(<KaydettiklerimEkrani />);
-      expect(duyuru.mock.calls.filter(([m]) => m === uyari)).toHaveLength(2);
+      expect(duyuru.mock.calls.filter(([m]) => m === uyari)).toHaveLength(0);
     } finally {
       Platform.OS = eski;
       duyuru.mockRestore();

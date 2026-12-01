@@ -536,7 +536,7 @@ describe('#199 önerilen gezi ekranı', () => {
 describe('#403 hazır gezi: ham hata metni yalnız Sentry\'de ve __DEV__\'de', () => {
   const g = globalThis as unknown as { __DEV__: boolean };
   let konsol: ReturnType<typeof jest.spyOn>;
-  let duyur: ReturnType<typeof jest.spyOn>;
+  let duyur: jest.SpiedFunction<typeof AccessibilityInfo.announceForAccessibility>;
   beforeEach(() => {
     mockDurum.geziler = Object.fromEntries(Object.entries(GEZILER).map(([slug, j]) => [slug, geziKur(slug, j)]));
     mockDurum.belirsizSema = true;
@@ -546,6 +546,7 @@ describe('#403 hazır gezi: ham hata metni yalnız Sentry\'de ve __DEV__\'de', (
     mockDurum.askida = false;
     konsol = jest.spyOn(console, 'error').mockImplementation(() => {});
     duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    duyur.mockClear();
     g.__DEV__ = false;
   });
   afterEach(() => {
@@ -565,6 +566,16 @@ describe('#403 hazır gezi: ham hata metni yalnız Sentry\'de ve __DEV__\'de', (
     const dugme = screen.getByRole('button', { name: t('paylasim.tekrarDene') });
     expect(StyleSheet.flatten(typeof dugme.props.style === 'function' ? dugme.props.style({ pressed: false }) : dugme.props.style).height).toBeGreaterThanOrEqual(44);
   });
+
+  it('küçük 8: "Tekrar dene" yine düşerse hata yeniden duyurulur', async () => {
+    mockDurum.hataVer = 100;
+    ac('eskisehirde-uc-gun');
+    expect(await screen.findByText(t('paylasim.agBaslik'))).toBeTruthy();
+    const metin = `${t('paylasim.agBaslik')}. ${t('paylasim.agMetin')}`;
+    await waitFor(() => expect(duyur.mock.calls.filter(([m]) => m === metin)).toHaveLength(1));
+    fireEvent.press(screen.getByText(t('paylasim.tekrarDene')));
+    await waitFor(() => expect(duyur.mock.calls.filter(([m]) => m === metin)).toHaveLength(2), { timeout: 8000 });
+  }, 15000);
 
   it('KK2 · KK4: rota hata sınırı yalnız genel metin ve "Tekrar dene"; message yok, Sentry\'ye gider, duyurulur', () => {
     const retry = jest.fn(async () => {});

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FotoKutusu } from '@/components/gezi/GeziParcalari';
@@ -19,6 +19,7 @@ import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
 import { agHatasi, useCevrimdisi } from '@/lib/baglanti';
+import { useOlayDuyurusu } from '@/lib/duyuru';
 import { yonelmeEkli } from '@/lib/ek';
 import { hataBildir } from '@/lib/hataRaporu';
 import { kategoriEtiketi } from '@/lib/kategori';
@@ -116,23 +117,10 @@ export default function KaydettiklerimEkrani() {
   const bandMetni = bildirim ?? (kaldirilan ? t('kaydettiklerim.kaldirildi') : cevrimdisiEkle ? t('ekleme.baglantiYok') : '');
   // #410 inceleme 2: bandın her hali iki platformda da `announceForAccessibility` ile duyurulur (#387 kalıbı; canlı bölge yok).
   const bantDuyurusu = kaldirilan ? `${bandMetni}. ${t('kaydettiklerim.geriAl')}` : bandMetni || null;
-  // #403 çift duyuru: bant kendi bildirimi bitip yalnız çevrimdışı uyarısına dönünce (ör. "Kaldırıldı" 5 sn sonra) uyarı
-  // yeniden duyurulmaz; bağlantı gelip yeniden gidene kadar bir kez. Öteki haller her olayda (#410 inceleme 2).
+  // #403 çift / çapraz duyuru: bant yalnız çevrimdışı uyarısını taşırken duyurulmaz; çevrimdışına geçiş `baglanti.ts`'te
+  // zaten bir kez duyurulur ("Kaldırıldı" bitip uyarıya dönünce de yeniden okunmaz). Eylem sonuçları her olayda (#410 inceleme 2).
   const yalnizCevrimdisi = !kaldirilan && !bildirim && cevrimdisiEkle;
-  const cevrimdisiDuyuruldu = useRef(false);
-  useEffect(() => {
-    if (!cevrimdisiEkle) cevrimdisiDuyuruldu.current = false;
-  }, [cevrimdisiEkle]);
-  const bantDuyur = useEffectEvent(() => {
-    if (!bantDuyurusu) return;
-    if (yalnizCevrimdisi) {
-      if (cevrimdisiDuyuruldu.current) return;
-      cevrimdisiDuyuruldu.current = true;
-    }
-    AccessibilityInfo.announceForAccessibility(bantDuyurusu);
-  });
-  const bantAnahtari = `${bantOlayi}:${bantDuyurusu ?? ''}`;
-  useEffect(() => bantDuyur(), [bantAnahtari]);
+  useOlayDuyurusu(yalnizCevrimdisi ? null : bantDuyurusu, `${bantOlayi}:${bantDuyurusu ?? ''}`);
   const kaldir = (tur: KaydedilenTuru, id: string) => {
     kaydet.mutate({ tur, hedef_id: id, kayitli: true });
     goster({ kaldirilan: { tur, id } });
