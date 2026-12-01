@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { ILLER } from '@/features/icerik/ilTablosu';
+
 import { bulunmaEkli, ilgiEkli, iyelikEkli, yonelmeEkli } from '../ek';
 
 describe('iyelikEkli (#143)', () => {
@@ -24,6 +26,45 @@ describe('yonelmeEkli (#144)', () => {
       "İzmir'e",
     ]);
     expect(yonelmeEkli('Yaz 2026')).toBeNull();
+  });
+
+  it('#864: yabancı adda -y-, Türkçe iyelikli tamlamada -n-', () => {
+    expect(['Abu Dabi', 'Machu Picchu', 'Ağrı Dağı', 'Kapadokya Turu', 'Ege Gölü', 'Anadolu Kalesi', 'Ece ile Bodrum Tatili'].map(yonelmeEkli)).toEqual([
+      "Abu Dabi'ye",
+      "Machu Picchu'ya",
+      "Ağrı Dağı'na",
+      "Kapadokya Turu'na",
+      "Ege Gölü'ne",
+      "Anadolu Kalesi'ne",
+      "Ece ile Bodrum Tatili'ne",
+    ]);
+  });
+
+  it('#864: ünlü uyumuna uymayan Türkçe tamlamalar -n- kalır', () => {
+    expect(['Film Festivali', 'Şampiyonlar Ligi Finali', 'Sabiha Gökçen Terminali', 'Galata Saati', 'Mount Fuji'].map(yonelmeEkli)).toEqual([
+      "Film Festivali'ne",
+      "Şampiyonlar Ligi Finali'ne",
+      "Sabiha Gökçen Terminali'ne",
+      "Galata Saati'ne",
+      "Mount Fuji'ye",
+    ]);
+  });
+
+  it('#864: 81 il adının hepsi bugünkü sonucu korur', () => {
+    // #864 öncesi kural: ünlüyle biten çok kelimeli adda ı/i/u/ü → -n-, kalan ünlülerde -y-.
+    const eski = (ad: string): string | null => {
+      const son = ad.slice(-1).toLocaleLowerCase('tr');
+      if (!/\p{L}/u.test(son)) return null;
+      const sonUnlu = [...ad.toLocaleLowerCase('tr')].reverse().find((h) => 'aeıioöuü'.includes(h));
+      const ek = sonUnlu && 'aıou'.includes(sonUnlu) ? 'a' : 'e';
+      if (!'aeıioöuü'.includes(son)) return `${ad}'${ek}`;
+      return `${ad}'${/\s/.test(ad) && 'ıiuü'.includes(son) ? 'n' : 'y'}${ek}`;
+    };
+    const iller = Object.values(ILLER);
+    expect(iller).toHaveLength(81);
+    expect(iller.map(yonelmeEkli)).toEqual(iller.map(eski));
+    expect(yonelmeEkli('Kırşehir')).toBe("Kırşehir'e");
+    expect(yonelmeEkli('Iğdır')).toBe("Iğdır'a");
   });
 });
 
