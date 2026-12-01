@@ -101,6 +101,16 @@ describe('SekmeSatiri #838', () => {
       act(() => jest.advanceTimersByTime(1000));
       expect(kaydir).toHaveBeenCalledTimes(1);
     });
+    it('yatay sürüklemede scrollBeginDrag cancel\'dan önce gelirse de satır yerinde kalır', async () => {
+      const e = render(satir('kk2g'));
+      const s = await yerles(e);
+      act(() => jest.advanceTimersByTime(500));
+      fireEvent(s, 'touchStart');
+      fireEvent(s, 'scrollBeginDrag');
+      fireEvent(s, 'touchCancel');
+      act(() => jest.advanceTimersByTime(1000));
+      expect(kaydir).toHaveBeenCalledTimes(1);
+    });
     it('kayma başlamadan (bekleme sırasında) dokunuş yalnız durdurur, ek kaydırma yok', async () => {
       const e = render(satir('kk2c'));
       const s = await yerles(e);
@@ -172,6 +182,31 @@ describe('SekmeSatiri #838', () => {
       e.rerender(agac(false));
       act(() => jest.advanceTimersByTime(1200));
       expect(kaydir).toHaveBeenCalledTimes(4);
+    });
+    it('touchCancel ile başa döndükten sonra gizleyip açınca ipucu ikinci kez oynamaz', async () => {
+      const e = render(agac(false));
+      const s = await yerles(e);
+      act(() => jest.advanceTimersByTime(500));
+      fireEvent(s, 'touchStart');
+      fireEvent(s, 'touchCancel');
+      act(() => jest.advanceTimersByTime(0));
+      expect(kaydir).toHaveBeenCalledTimes(2);
+      e.rerender(agac(true));
+      e.rerender(agac(false));
+      act(() => jest.advanceTimersByTime(1500));
+      expect(kaydir).toHaveBeenCalledTimes(2);
+    });
+    it('touchCancel dönüşü çalışmadan gizlenirse satır görünmezken başa döner, ipucu tekrar oynamaz', async () => {
+      const e = render(agac(false));
+      const s = await yerles(e);
+      act(() => jest.advanceTimersByTime(500));
+      fireEvent(s, 'touchStart');
+      fireEvent(s, 'touchCancel');
+      e.rerender(agac(true));
+      expect(kaydir).toHaveBeenLastCalledWith({ x: 0, animated: false });
+      e.rerender(agac(false));
+      act(() => jest.advanceTimersByTime(1500));
+      expect(kaydir).toHaveBeenCalledTimes(2);
     });
     it('gecikme sırasında gizlenirse "gösterildi" sayılmaz', async () => {
       const e = render(agac(false));

@@ -153,10 +153,16 @@ export function SekmeSatiri({
   const ipucuSuruyor = useRef(false);
   /** #838 KK2: kayma sürerken dokunuldu; sürükleme olmadan bırakılırsa satır başa döner. */
   const ipucuDokunuldu = useRef(false);
+  /**
+   * #838 KK5: ipucu kuruldu, henüz bitmedi ya da durdurulmadı. Gizlenince "gösterildi" kaydını geri almanın tek ölçütü;
+   * `ipucuSaat` dizisi yetmez, çünkü `ipucuIptal`'in ertelenen dönüşü orada çalışıp bitmiş kimlik bırakabilir.
+   */
+  const ipucuBitmedi = useRef(false);
   const ipucuDurdur = () => {
     ipucuSaat.current.forEach(clearTimeout);
     ipucuSaat.current = [];
     ipucuSuruyor.current = false;
+    ipucuBitmedi.current = false;
   };
 
   const getir = () => {
@@ -193,6 +199,7 @@ export function SekmeSatiri({
     if (kaydirma.current <= 1 && !solmaDurumu(icerik.current, gorunen.current, 0).sag) return;
     ipucuGosterilen.add(anahtar);
     if (getirilecek || !ipucuGerekli({ yerler: yer as { x: number; w: number }[], icerik: icerik.current, gorunen: gorunen.current, kaydirma: kaydirma.current, hareketiAzalt: hareketiAzalt.current })) return;
+    ipucuBitmedi.current = true;
     ipucuSaat.current = [
       setTimeout(() => {
         ipucuSuruyor.current = true;
@@ -201,6 +208,7 @@ export function SekmeSatiri({
       setTimeout(() => ref.current?.scrollTo({ x: 0, animated: true }), IPUCU_GECIKME + IPUCU_YARIM_SURE),
       setTimeout(() => {
         ipucuSuruyor.current = false;
+        ipucuBitmedi.current = false;
         ipucuSaat.current = [];
       }, IPUCU_GECIKME + 2 * IPUCU_YARIM_SURE),
     ];
@@ -227,16 +235,26 @@ export function SekmeSatiri({
   // ertelenir, o arada sürükleme başlarsa (`ipucuSurukleme` zamanlayıcıları siler) iptal olur.
   const ipucuIptal = () => {
     if (!ipucuDokunuldu.current) return;
-    ipucuSaat.current.push(setTimeout(ipucuBirakma, 0));
+    const saat = setTimeout(() => {
+      ipucuSaat.current = ipucuSaat.current.filter((s) => s !== saat);
+      ipucuBirakma();
+    }, 0);
+    ipucuSaat.current.push(saat);
   };
   // #838 KK5: katman gizlenince ipucu durur; görününce denenir.
   useEffect(() => {
     gizliRef.current = gizli;
     if (gizli) {
       // Kayma yarıda kaldıysa satır görünmezken başa döner.
-      if (ipucuSuruyor.current) ref.current?.scrollTo({ x: 0, animated: false });
+      // `touchCancel`'in ertelenen dönüşü henüz çalışmadıysa (aşağıda `ipucuDurdur` siler) o da burada yapılır.
+      if (ipucuSuruyor.current || ipucuDokunuldu.current) {
+        ref.current?.scrollTo({ x: 0, animated: false });
+        kaydirma.current = 0;
+        solmaGuncelle();
+      }
+      ipucuDokunuldu.current = false;
       // İpucu bitmeden gizlendiyse "gösterildi" sayılmaz; çekmece yeniden görününce baştan denenir.
-      if (ipucuSaat.current.length > 0 && ipucuAnahtari) ipucuGosterilen.delete(ipucuAnahtari);
+      if (ipucuBitmedi.current && ipucuAnahtari) ipucuGosterilen.delete(ipucuAnahtari);
       ipucuDurdur();
     } else ipucuDene();
     // Yalnız görünürlük değişince.
