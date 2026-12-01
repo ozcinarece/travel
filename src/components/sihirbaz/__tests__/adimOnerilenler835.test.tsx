@@ -9,12 +9,15 @@ import type { OnerilenMekan } from '@/features/sihirbaz/onerilenler';
 import { t } from '@/i18n';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+// #848: haritaya verilen sığdırma istekleri (her çizimde; null döner).
+const mockSigdirKaydi = jest.fn((_: unknown) => null);
 // Harita: pinler kimlik + tür + rozet + numara + metin; dokunulabilir.
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    Harita: ({ pinler, onPinBas, seciliId }: { pinler: { id: string; tur: string; hapRozet?: string; etiket?: string; hapMetin?: string }[]; onPinBas: (id: string) => void; seciliId?: string | null }) => (
+    Harita: ({ pinler, onPinBas, seciliId, sigdir }: { pinler: { id: string; tur: string; hapRozet?: string; etiket?: string; hapMetin?: string }[]; onPinBas: (id: string) => void; seciliId?: string | null; sigdir?: unknown }) => (
       <View>
+        {mockSigdirKaydi(sigdir)}
         {pinler.map((p) => (
           <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
             <Text>{`${p.tur}:${p.hapRozet ?? ''}:${p.etiket ?? ''}:${p.hapMetin ?? ''}`}</Text>
@@ -37,10 +40,12 @@ const m = (id: string, ad: string, tip: string, lat: number, lng: number): Oneri
 const GORMEN = [m('g1', 'Kurşunlu Külliyesi', 'mosque', 39.776, 30.51), m('g2', 'Eti Arkeoloji Müzesi', 'museum', 39.78, 30.48)];
 const YEMEK = [m('y1', 'Çibörekçi', 'restaurant', 39.77, 30.52)];
 // Çip listesi (bugünkü `useOnerilenler`): çipe göre liste; hangi çiplerin istendiği ve listedekilerin gizlenip gizlenmediği kaydedilir.
+// #848: yükleniyor / hata durumu (hata: öneri isteği düştü ya da günlük sınır; liste boş).
+let mockDurum: 'tamam' | 'yukleniyor' | 'hata' = 'tamam';
 const mockOnerilenler = jest.fn((_s: unknown, _r: unknown, cip: string, _havuz?: Set<string>) => ({
-  liste: cip === 'yemek' ? YEMEK : cip === 'kafe' ? [] : GORMEN,
-  yukleniyor: false,
-  hata: false,
+  liste: mockDurum !== 'tamam' ? [] : cip === 'yemek' ? YEMEK : cip === 'kafe' ? [] : GORMEN,
+  yukleniyor: mockDurum === 'yukleniyor',
+  hata: mockDurum === 'hata',
 }));
 jest.mock('@/features/sihirbaz/onerilenler', () => ({
   ...jest.requireActual<object>('@/features/sihirbaz/onerilenler'),
@@ -57,6 +62,8 @@ beforeEach(() => {
   mockEkle.mockClear();
   mockSil.mockClear();
   mockOnerilenler.mockClear();
+  mockSigdirKaydi.mockClear();
+  mockDurum = 'tamam';
 });
 
 describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde', () => {
@@ -111,5 +118,50 @@ describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde'
     fireEvent.press(screen.getByLabelText(t('ilOneri.listende', { ad: 'Eti Arkeoloji Müzesi' })));
     await screen.findByText('Eti Arkeoloji Müzesi');
     expect(mockSil).toHaveBeenCalledWith('h1');
+  });
+});
+
+describe('#848 inceleme: sihirbaz önerileri', () => {
+  const ciz = (p: Partial<Parameters<typeof AdimOnerilenler>[0]> = {}) =>
+    render(<AdimOnerilenler seyahat={SEYAHAT} rehberSehir={undefined} havuz={HAVUZ} onHata={jest.fn()} onAc={jest.fn()} {...p} />);
+  /** Haritaya verilen farklı sığdırma istekleri (sırayla). */
+  const sigdirmalar = () => [...new Set(mockSigdirKaydi.mock.calls.map((c) => c[0]).filter(Boolean))] as { noktalar: { lat: number; lng: number }[] }[];
+
+  it('Keşfet kuralı: açılışta harita bir kez önerilerin hepsine sığar (ilk görünümün dışındakiler gizli kalmaz)', () => {
+    ciz();
+    expect(sigdirmalar()).toHaveLength(1);
+    expect(sigdirmalar()[0].noktalar).toEqual(GORMEN.map((x) => ({ lat: x.lat, lng: x.lng })));
+    // Sekme değişince yeniden sığdırma yok (harita oynamaz).
+    fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.yemek') }));
+    expect(screen.getByTestId('satir-y1')).toBeTruthy();
+    expect(sigdirmalar()).toHaveLength(1);
+  });
+
+  it('öneriler sonradan gelirse ilk gelişte bir kez sığar', () => {
+    mockDurum = 'yukleniyor';
+    const ekran = ciz();
+    expect(sigdirmalar()).toHaveLength(0);
+    mockDurum = 'tamam';
+    ekran.rerender(<AdimOnerilenler seyahat={SEYAHAT} rehberSehir={undefined} havuz={HAVUZ} onHata={jest.fn()} onAc={jest.fn()} />);
+    expect(sigdirmalar()).toHaveLength(1);
+    expect(sigdirmalar()[0].noktalar).toHaveLength(GORMEN.length);
+  });
+
+  it('öneri hatası (hata ya da günlük sınır) üst ekrana bildirilir; yalnız o zaman; adım kapanınca geri alınır', () => {
+    const onOneriHata = jest.fn();
+    mockDurum = 'hata';
+    const ekran = ciz({ onOneriHata });
+    expect(screen.getByText(t('sihirbaz.onerilenler.hata'))).toBeTruthy();
+    expect(onOneriHata).toHaveBeenLastCalledWith(true);
+    // Boş çip (hata değil) → false.
+    mockDurum = 'tamam';
+    fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.kafe') }));
+    expect(screen.getByText(t('sihirbaz.onerilenler.bos'))).toBeTruthy();
+    expect(onOneriHata).toHaveBeenLastCalledWith(false);
+    mockDurum = 'hata';
+    ekran.rerender(<AdimOnerilenler seyahat={SEYAHAT} rehberSehir={undefined} havuz={HAVUZ} onHata={jest.fn()} onAc={jest.fn()} onOneriHata={onOneriHata} />);
+    expect(onOneriHata).toHaveBeenLastCalledWith(true);
+    ekran.unmount();
+    expect(onOneriHata).toHaveBeenLastCalledWith(false);
   });
 });

@@ -3,10 +3,10 @@
 // (çip listeleri, `useOnerilenler`) aynı numaralı satır ve pinle; bölge hapı yalnız "Bu alanda · N"; sekmeler mevcut çipler
 // (Görmen gerekenler · Yemek · Kafe · Manzara · Rehberden). Mini harita ve kartlar kalkar; satırda fotoğraf yok (KK9).
 // Ada dokunma mekan panelini açar; + / ✓ listeye ekler / çıkarır. Yeni Google isteği yok: çip listeleri bugünkü gibi.
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { HaritaPini } from '@/components/harita/tipler';
+import type { HaritaPini, HaritaSigdirma } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
 import { useMekanEkle, useMekanSil } from '@/features/mekanlar/sorgular';
@@ -27,14 +27,23 @@ type Props = {
   onAc: (m: OnerilenMekan) => void;
   /** Alt çubuğun payı (liste en altta çubuğun altında kalmasın). */
   altPay?: number;
+  /**
+   * #848 inceleme: öneriler alınamadı (hata ya da günlük sınır; liste "Öneriler alınamadı. Haritadan devam edebilirsin.") —
+   * sihirbaz alt çubuğu o sırada "Haritaya geç"li eski çubuğa döner. Adım kapanınca false.
+   */
+  onOneriHata?: (hata: boolean) => void;
 };
 
 /** KK10: listedeki yerler gizlenmez ("Eklendi" ile kalır, il listesindeki gibi) — `useOnerilenler`'e sabit boş küme. */
 const GIZLENEN_YOK: Set<string> = new Set();
 
-export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay }: Props) {
+export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay, onOneriHata }: Props) {
   const [cip, setCip] = useState<OnerilenCipi>('gormen');
   const { liste, yukleniyor, hata } = useOnerilenler(seyahat, rehberSehir, cip, GIZLENEN_YOK, GIZLENEN_YOK);
+  useEffect(() => {
+    onOneriHata?.(hata);
+  }, [hata, onOneriHata]);
+  useEffect(() => () => onOneriHata?.(false), [onOneriHata]);
   const cipler = CIPLER.filter((c) => c !== 'rehber' || !!rehberSehir);
   // KK10: numara çip listesinin sırası (rehber + öne çıkanlar + puan sırası).
   const duzen = useMemo(() => oneriYerleri(liste, kategoriEtiketi), [liste]);
@@ -45,6 +54,19 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
   const otel = konaklamalar.data?.find(konumVar) ?? null;
   const otelKonumu = otel ? { lat: otel.lat, lng: otel.lng } : null;
   const ilkMerkez = haritaMerkezi(otel, merkez, duzen.find((y) => typeof y.lat === 'number'));
+  // #848 inceleme: Keşfet'teki kural (#835 KK10) — açılışta harita bir kez önerilerin hepsine sığar; liste görünen alana
+  // süzüldüğü için ilk görünümün dışındaki öneriler gizli kalmasın. Sonraki sekme değişimleri haritayı oynatmaz. Etkide: harita
+  // listesi istekten önce kurulmuş olur (ilk çizimde verilen `sigdir` HaritaListe'de "önceki değer" sayılır, uygulanmaz).
+  const [sigdirme, setSigdirme] = useState<HaritaSigdirma | undefined>();
+  const sigdirildi = useRef(false);
+  useEffect(() => {
+    if (sigdirildi.current || duzen.length === 0) return;
+    sigdirildi.current = true;
+    const noktalar = duzen.flatMap((y) => (typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : []));
+    // Bir kezlik kamera isteği; HaritaListe kurulduktan sonra verilmeli (yukarıdaki not), o yüzden çizimde değil etkide.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (noktalar.length > 0) setSigdirme({ noktalar, ust: 40, alt: 16 });
+  }, [duzen]);
 
   const ekle = useMekanEkle(seyahat.id);
   const sil = useMekanSil(seyahat.id);
@@ -90,6 +112,7 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
         merkez={merkez ?? null}
         ilkMerkez={ilkMerkez}
         ilkZoom={11}
+        sigdir={sigdirme}
         listede={listede}
         ekleDurumu={(id) => ({ mesgul: mesgul === id })}
         onDegistir={(y: HaritaListeYeri) => {
