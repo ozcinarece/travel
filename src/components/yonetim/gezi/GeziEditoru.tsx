@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { blokEkle, geziDurumu, gorselSatiri, kapakDegisikligi, saatMetni, yayinlaAlanlari } from '@/features/yonetim/gezi';
+import { blokEkle, GEZI_SEKMELERI as SEKMELER, geziDurumu, gorselSatiri, kapakDegisikligi, saatMetni, yayinlaAlanlari, type GeziSekmesi } from '@/features/yonetim/gezi';
 import { fotoHataAnahtari, useFotoIslemleri, useIcerikFotolari } from '@/features/yonetim/fotolar';
 import {
   alanlariAl,
@@ -23,6 +23,7 @@ import { DurumRozeti } from '../Form';
 import { Hap } from '../Hap';
 import { IcerikFotolari } from '../IcerikFotolari';
 import { sutun, YonetimSayfasi } from '../Kabuk';
+import { HedefinOnerilenKapagi } from '../OnerilenKapak';
 import { KayitDurumu } from '../Ortak';
 import { yRenk } from '../tema';
 import { GeziGenel } from './GeziGenel';
@@ -30,8 +31,7 @@ import { GeziOnizleme, OlcekliTelefon } from './GeziOnizleme';
 import { GeziPlanEditoru } from './GeziPlanEditoru';
 import { GeziYazi } from './GeziYazi';
 
-type Sekme = 'genel' | 'yazi' | 'plan' | 'fotolar';
-const SEKMELER: Sekme[] = ['genel', 'yazi', 'plan', 'fotolar'];
+type Sekme = GeziSekmesi;
 
 /** Önizlemeye giden gezi: kaydı beklenen taslak alanları + sunucudaki günler/duraklar. */
 export function onizlemeGezisi(gezi: YonetimGezi, taslak: Partial<GeziDetay>): GeziDetay {
@@ -42,12 +42,23 @@ export function onizlemeGezisi(gezi: YonetimGezi, taslak: Partial<GeziDetay>): G
  * #107 kanvas ekran 2, #155 kabuğu: başlıkta GEZİLER · başlık + durum rozeti, kayıt durumu, Önizle, Yayınla ve
  * sekmeler; solda liste (sayfa verir), ortada Buz üstünde beyaz kâğıt, sağda 300 px telefon önizlemesi. Gezi kimliğiyle anahtarlanır (otomatik kayıt her gezide yeni).
  */
-export function GeziEditoru({ gezi, sehirler, liste }: { gezi: YonetimGezi; sehirler: YonetimSehri[]; liste: React.ReactNode }) {
+export function GeziEditoru({
+  gezi,
+  sehirler,
+  liste,
+  sekme,
+  onSekme,
+}: {
+  gezi: YonetimGezi;
+  sehirler: YonetimSehri[];
+  liste: React.ReactNode;
+  sekme: Sekme;
+  onSekme: (s: Sekme) => void;
+}) {
   const { taslak, degistir, durum, simdiKaydet } = useOtomatikKayit({ tablo: 'geziler', id: gezi.id, ilk: alanlariAl(gezi), yenilenecek: [GEZI_LISTESI, geziAnahtari(gezi.id)] });
   const islemler = useGeziIslemleri(gezi.id);
   const fotolar = useIcerikFotolari('gezi', gezi.id);
   const fotoIs = useFotoIslemleri('gezi', gezi.id);
-  const [sekme, setSekme] = useState<Sekme>('yazi');
   const [sayfa, setSayfa] = useState<0 | 1>(0);
   const [hata, setHata] = useState<string | null>(null);
   const sehir = sehirler.find((sh) => sh.id === taslak.sehir_id);
@@ -78,7 +89,7 @@ export function GeziEditoru({ gezi, sehirler, liste }: { gezi: YonetimGezi; sehi
       const md = t.yazi_md ?? '';
       return { yazi_md: blokEkle(md, { start: md.length, end: md.length }, gorselSatiri(alt, yol)).metin };
     });
-    setSekme('yazi');
+    onSekme('yazi');
   };
 
   const gDurum = geziDurumu({ yayin: !!taslak.yayin, yayin_at: taslak.yayin_at ?? null });
@@ -97,7 +108,7 @@ export function GeziEditoru({ gezi, sehirler, liste }: { gezi: YonetimGezi; sehi
       kapak={taslak.kapak_url}
       rozet={<DurumRozeti durum={gDurum} etiket={ty(`gezi.durum.${gDurum}`)} />}
       durum={kayitMetni ? <KayitDurumu metin={kayitMetni} hata={!!durum.hata} /> : null}
-      sekmeler={{ secili: sekme, onSec: (a) => setSekme(a as Sekme), sekmeler: SEKMELER.map((a) => ({ anahtar: a, etiket: ty(`gezi.sekme.${a}`) })) }}
+      sekmeler={{ secili: sekme, onSec: (a) => onSekme(a as Sekme), sekmeler: SEKMELER.map((a) => ({ anahtar: a, etiket: ty(`gezi.sekme.${a}`) })) }}
       eylemler={
         <>
           <Hap baslik={ty('gezi.onizle')} onPress={onizle} ikon={<GozIkonu />} />
@@ -123,6 +134,7 @@ export function GeziEditoru({ gezi, sehirler, liste }: { gezi: YonetimGezi; sehi
           />
         ) : null}
         {sekme === 'plan' ? <GeziPlanEditoru gunler={gezi.gezi_gunleri} merkez={merkez} islemler={islemler} onHata={islemHatasi} /> : null}
+        {sekme === 'fotolar' ? <HedefinOnerilenKapagi hedef="gezi" id={gezi.id} onKapak={(k) => degistir(k, true)} /> : null}
         {sekme === 'fotolar' ? (
           <IcerikFotolari
             fotolar={fotolar.data ?? []}

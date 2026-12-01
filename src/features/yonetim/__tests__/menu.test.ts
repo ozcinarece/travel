@@ -43,6 +43,8 @@ describe('menü (#106 KK4)', () => {
       'Şehirler',
       'Yerler',
       'İl önerileri',
+      // #882 KK4 (kanvas BO_IlOnerileri menüsü): İl önerileri'nin altında.
+      'Kapaklar',
       'Kullanıcılar',
       'Ayarlar',
     ]);

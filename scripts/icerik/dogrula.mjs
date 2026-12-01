@@ -2,6 +2,7 @@
 // HATA yüklemeyi durdurur, UYARI rapora girer. İletiler herkese açık loga düşer: durak adı, koordinat, saat gibi Google
 // verisi YAZILMAZ; duraklar "g2.d3" (2. gün 3. durak) ve place_id ile anılır.
 import { kapakDenetle } from './kapak.mjs';
+import { kapakOnerileriDenetle } from './kapakOneri.mjs';
 
 export const SINIR = {
   baslik: 50,
@@ -299,6 +300,8 @@ export function planDenetle(plan, { bilinenIdler = [], rehberler = new Map(), il
 
   // #345 KK2: isteğe bağlı Commons kapakları (gezi, şehir, durak); lisans yüklemede Commons'tan okunur.
   hatalar.push(...kapakDenetle(plan));
+  // #882 KK1: isteğe bağlı kapak önerileri (gezi ve şehir, en çok 3); lisans beyaz listesi, Google fotoğrafı yok.
+  hatalar.push(...kapakOnerileriDenetle(plan));
 
   // Gezi
   const gezi = plan.gezi ?? {};

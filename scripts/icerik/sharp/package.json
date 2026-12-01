@@ -1,0 +1,8 @@
+{
+  "name": "icerik-gorsel",
+  "private": true,
+  "description": "#882: kapak önerilerini WebP'ye çeviren sharp; yalnız icerik.yml'de npm ci ile kurulur, uygulama paketine girmez.",
+  "dependencies": {
+    "sharp": "0.35.5"
+  }
+}

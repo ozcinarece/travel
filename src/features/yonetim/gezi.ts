@@ -4,6 +4,15 @@ import { AYLAR_KISA } from '@/lib/takvim';
 
 export type GeziDurumu = 'yayinda' | 'taslak' | 'planli';
 
+/** Editörün sekmeleri (#155 kabuğu). */
+export type GeziSekmesi = 'genel' | 'yazi' | 'plan' | 'fotolar';
+export const GEZI_SEKMELERI: GeziSekmesi[] = ['genel', 'yazi', 'plan', 'fotolar'];
+
+/** Adresteki `sekme` parametresi (`/yonetim/geziler?id=…&sekme=fotolar`, #882 KK3); tanınmayan ya da boşsa Yazı. */
+export function geziSekmesi(deger: string | string[] | undefined): GeziSekmesi {
+  return GEZI_SEKMELERI.find((a) => a === deger) ?? 'yazi';
+}
+
 /** Editörün tuttuğu gezi alanları (Genel + Yazı sekmeleri). */
 export type GeziAlanlari = {
   baslik: string;

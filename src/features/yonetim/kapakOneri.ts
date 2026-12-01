@@ -1,0 +1,81 @@
+// #882 KK3–KK4: BO kapak önerileri — saf kurallar (sorgular `kapakOneriSorgulari`, görünüm `components/yonetim/OnerilenKapak`).
+// Öneri dosyası özel `kapak-aday` kovasında; onaylanınca `icerik/kapak/oneri/<aynı yol>`a kopyalanır ve kapak olur.
+import type { KapakAtfi } from '@/features/icerik/kapakAtfi';
+import { icerikFotoUrl } from '@/lib/markdown';
+
+export type KapakHedefi = 'gezi' | 'sehir';
+
+export type KapakOnerisi = {
+  id: string;
+  sira: number;
+  yol: string;
+  kaynak: 'commons' | 'pexels';
+  sayfa_url: string;
+  lisans: string;
+  yazar: string;
+  atif: string;
+  created_at: string;
+};
+
+/** "Kapak bekleyenler"in bir satırı: kapağı olmayan ya da önerisi bekleyen gezi / şehir. */
+export type KapakBekleyen = {
+  hedef: KapakHedefi;
+  id: string;
+  ad: string;
+  yayin: boolean;
+  kapak_url: string | null;
+  oneriler: KapakOnerisi[];
+};
+
+export const ADAY_KOVA = 'kapak-aday';
+
+/** Onaylanan önerinin `icerik` kovasındaki yolu. DB (`kapak_onerisi_onayla`) kapak adresinin bu yoldan türediğini denetler. */
+export function onayYolu(yol: string): string {
+  return `kapak/oneri/${yol}`;
+}
+
+export function onayKapakUrl(yol: string): string {
+  return icerikFotoUrl(onayYolu(yol));
+}
+
+/** BO atıf satırı (`KapakAtifSatiri`) için: kaynak sayfası lisansı da gösterir. */
+export function oneriAtfi(o: KapakOnerisi): KapakAtfi {
+  return { yazar: o.yazar, lisans: o.lisans, kaynak_url: o.sayfa_url };
+}
+
+/** Önce plandaki sıra, sonra ekleniş. */
+export function oneriSirasi(oneriler: KapakOnerisi[]): KapakOnerisi[] {
+  return [...oneriler].sort((a, b) => a.sira - b.sira || a.created_at.localeCompare(b.created_at));
+}
+
+/** "Başkasını göster": sıradaki öneri; sonda başa döner. */
+export function sonrakiOneri(indeks: number, adet: number): number {
+  return adet ? (indeks + 1) % adet : 0;
+}
+
+type Satir = { id: string; yayin: boolean; kapak_url: string | null; kapak_onerileri?: KapakOnerisi[] | null };
+
+/**
+ * KK4: kapağı olmayan ya da önerisi bekleyen bütün gezi ve şehirler. Önerisi olan önce (tek dokunuşla biter), sonra
+ * önerisi olmayan kapaksızlar; her grupta şehirler, sonra geziler; kendi içinde ada göre.
+ */
+export function kapakBekleyenler(geziler: (Satir & { baslik: string })[], sehirler: (Satir & { ad: string })[]): KapakBekleyen[] {
+  const satir = (hedef: KapakHedefi, s: Satir, ad: string): KapakBekleyen => ({
+    hedef,
+    id: s.id,
+    ad,
+    yayin: s.yayin,
+    kapak_url: s.kapak_url,
+    oneriler: oneriSirasi(s.kapak_onerileri ?? []),
+  });
+  const hepsi = [...sehirler.map((s) => satir('sehir', s, s.ad)), ...geziler.map((g) => satir('gezi', g, g.baslik))].filter(
+    (b) => !b.kapak_url || b.oneriler.length > 0,
+  );
+  const grup = (b: KapakBekleyen) => (b.oneriler.length ? 0 : 2) + (b.hedef === 'sehir' ? 0 : 1);
+  return hepsi.sort((a, b) => grup(a) - grup(b) || a.ad.localeCompare(b.ad, 'tr'));
+}
+
+/** Düzenleme sayfasının adresi (BO). */
+export function duzenlemeYolu(b: Pick<KapakBekleyen, 'hedef' | 'id'>): string {
+  return `/yonetim/${b.hedef === 'gezi' ? 'geziler' : 'sehirler'}?id=${b.id}&sekme=fotolar`;
+}

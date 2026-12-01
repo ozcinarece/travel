@@ -14,6 +14,8 @@ type Props = {
   /** Satır içi (34 px, kanvas bildirimdeki "Geri al" ölçüsü). */
   kucuk?: boolean;
   yukleniyor?: boolean;
+  /** #882: başka bir işlem sürerken basılamaz (soluk). */
+  devreDisi?: boolean;
   /** Metnin solunda 14 px ikon (kanvas: Önizle). */
   ikon?: ReactNode;
 };
@@ -28,19 +30,19 @@ const RENK: Record<Tur, { zemin: string; metin: string; cerceve: string }> = {
  * #155 Düğme (kanvas BO-1 üst çubuk): 40 px, 12 köşe, 800. Vurgu = Mandalina + Lacivert yazı (Yayınla, 14 px, 18 yan);
  * ikincil = beyaz + 1,5 px Çizgi çerçeve + Gece yazı (Geçmiş, 13 px, 14 yan); birincil = Gece + beyaz yazı.
  */
-export function Hap({ baslik, onPress, tur = 'ikincil', kucuk, yukleniyor, ikon }: Props) {
+export function Hap({ baslik, onPress, tur = 'ikincil', kucuk, yukleniyor, devreDisi, ikon }: Props) {
   const r = RENK[tur];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!yukleniyor, busy: !!yukleniyor }}
-      disabled={yukleniyor}
+      accessibilityState={{ disabled: !!yukleniyor || !!devreDisi, busy: !!yukleniyor }}
+      disabled={yukleniyor || devreDisi}
       onPress={onPress}
       style={({ pressed }) => [
         s.kap,
         kucuk ? s.kucuk : tur === 'ikincil' ? s.ikincil : s.dolu,
         { backgroundColor: r.zemin, borderColor: r.cerceve },
-        (pressed || yukleniyor) && s.basili,
+        (pressed || yukleniyor || devreDisi) && s.basili,
       ]}>
       {yukleniyor ? <ActivityIndicator size="small" color={r.metin} /> : ikon}
       <Text style={[s.metin, !kucuk && tur !== 'ikincil' && s.metinBuyuk, { color: r.metin }]}>{baslik}</Text>
