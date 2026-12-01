@@ -129,19 +129,19 @@ describe('#602 Profil v12 küçükleri', () => {
     expect(e.queryByTestId('istek-35')).toBeNull();
   });
 
-  it('KK3: gezi düğmelerinin etiketinde şehir geçer', async () => {
+  it('KK3 (#869 KK7 kartı): gezi kartının etiketinde şehir geçer', async () => {
     mockOzet = ozet({ geziler: [gezi({}), gezi({ id: 'g2', sehir: 'Datça', bitti: false, start_date: '2099-01-01', end_date: '2099-01-03' })] });
     const e = ciz();
     fireEvent.press(await e.findByTestId('profil-sekme-geziler'));
-    await waitFor(() => expect(e.getByLabelText('Mardin gezisini paylaş')).toBeTruthy());
-    expect(e.getByLabelText('Datça gezisini aç')).toBeTruthy();
+    await waitFor(() => expect(e.getByRole('button', { name: /^Mardin,/ })).toBeTruthy());
+    expect(e.getByRole('button', { name: /^Datça, Yaklaşan · \d+ gün,/ })).toBeTruthy();
   });
 
-  it('KK3: arkadaşın gezisinde "Rotayı al" etiketi şehirle', async () => {
+  it('KK3 (#869 KK7 kartı): arkadaşın, izleyenin de üyesi olduğu gezisi şehir adıyla dokunulabilir', async () => {
     mockOzet = ozet({ id: 'deniz', ad: 'Deniz', kendi: false, gizlilik: null, geziler: [gezi({ uyesiyim: true })] });
     const e = ciz('deniz');
     fireEvent.press(await e.findByTestId('profil-sekme-geziler'));
-    await waitFor(() => expect(e.getByLabelText('Mardin gezisinin rotasını al')).toBeTruthy());
+    await waitFor(() => expect(e.getByRole('button', { name: /^Mardin,/ })).toBeTruthy());
   });
 
   it('KK5: eski `everyone` kaydı "Arkadaşlar" seçicisiyle ve "Birlikte gezdiğim kişiler ✓" ile görünür; iki seçenek var', async () => {

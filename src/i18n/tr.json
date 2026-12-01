@@ -207,8 +207,7 @@
     "yardimKonu": "Tripmate geri bildirim",
     "iban": "IBAN",
     "ibanNot": "Yalnız sana borcu olan seyahat arkadaşların görür; Bakiyeler'de yanında yazılır.",
-    "ibanGecersiz": "Bu IBAN geçerli görünmüyor.",
-    "esyaListem": "Eşya listem"
+    "ibanGecersiz": "Bu IBAN geçerli görünmüyor."
   },
   "profilV12": {
     "geri": "Geri",
@@ -261,18 +260,15 @@
       "henuzYok": "Henüz yok",
       "kazanildi": "{n} kazanıldı"
     },
-    "geziler": {
-      "baslik": "Gezileri",
-      "baslikKendi": "Gezilerin",
-      "satir": "{sehir} · {n} gün",
-      "kaldi": "{n} gün kaldı",
-      "bugun": "Bugün · {n}. gün",
-      "ac": "Aç",
-      "paylas": "Paylaş",
-      "rotayiAl": "Rotayı al",
-      "acEtiket": "{sehir} gezisini aç",
-      "paylasEtiket": "{sehir} gezisini paylaş",
-      "rotayiAlEtiket": "{sehir} gezisinin rotasını al"
+    "cizelge": {
+      "yilEtiket": "Gezileri yıla göre süz",
+      "tumu": "Tümü",
+      "sayi": "{n} gezi",
+      "yaklasan": "Yaklaşan · {n} gün",
+      "gun": "{n} gün",
+      "alt": "{n} durak · {aralik}",
+      "ayrac": " · ",
+      "yeniGezi": "Yeni gezi"
     },
     "planla": "{ad} ile gezi planla",
     "ilSecici": {
@@ -2040,6 +2036,16 @@
       "yurtdisi": "Yurt dışı",
       "araba": "Araba yolculuğu"
     },
+    "etiketKisa": {
+      "sehir": "Şehir",
+      "deniz": "Deniz",
+      "kamp": "Kamp",
+      "kaplica": "Kaplıca",
+      "kis": "Kış",
+      "doga": "Doğa",
+      "yurtdisi": "Yurt dışı",
+      "araba": "Araba"
+    },
     "baslangic": {
       "sarj": "Telefon şarj aleti",
       "powerbank": "Powerbank",
@@ -2074,7 +2080,20 @@
       "tumu": "Tümü",
       "sil": "Sil",
       "yuklenemedi": "Eşya listen açılamadı.",
-      "tekrarDene": "Tekrar dene"
+      "tekrarDene": "Tekrar dene",
+      "hapSayi": "{ad} ({n})",
+      "yeniYer": "Yeni eşya yaz…",
+      "ekle": "Ekle",
+      "ekleEtiket": "Ekle · {ad}",
+      "eklendi": "{ad} eklendi",
+      "eklenemedi": "Eklenemedi",
+      "kategoriSec": "Kategori: {kategori}. Değiştir",
+      "tahminYok": "addan tahmin edilir",
+      "turSec": "Gezi türü: {tur}. Değiştir",
+      "tamam": "Tamam",
+      "sutunEsya": "Eşya",
+      "sutunKategori": "Kategori",
+      "sutunTur": "Gezi türü"
     },
     "esya": {
       "baslikEkle": "Eşya ekle",

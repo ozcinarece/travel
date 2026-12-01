@@ -162,6 +162,40 @@ export function suzgecAdi(s: Suzgec): string {
   return s === 'tumu' ? t('canta.listem.tumu') : s === 'herGezi' ? t('canta.herGezi') : etiketAdi(s);
 }
 
+// ---------------------------------------------------------------- #869 KK4–KK5: Profil › Çantam tablosu
+
+/** Tablonun kısa etiket adı (kanvas `Profil_v28_Cantam`: "Deniz · Kamp", "Kamp · Araba"). */
+export function etiketKisaAdi(e: Etiket): string {
+  return t(`canta.etiketKisa.${e}`);
+}
+
+/** "Gezi türü" sütunu ve seçicisi: etiketsizse "Her gezi", değilse kısa adlar sabit sırada "Deniz · Kamp". */
+export function turMetni(etiketler: readonly string[]): string {
+  const adlar = ETIKETLER.filter((e) => etiketler.includes(e)).map(etiketKisaAdi);
+  return adlar.length ? adlar.join(t('canta.v28.ayrac')) : t('canta.herGezi');
+}
+
+/** Sayılı hap: "Tümü (42)", "Her gezi (14)", "Kamp (12)" (kısa ad). */
+export function hapMetni(s: Suzgec, esyalar: readonly Esya[]): string {
+  const ad = s === 'tumu' ? t('canta.listem.tumu') : s === 'herGezi' ? t('canta.herGezi') : etiketKisaAdi(s);
+  return t('canta.listem.hapSayi', { ad, n: suz(esyalar, s).length });
+}
+
+/** Gezi türü çoklu seçicisi: etiketi ekler ya da çıkarır, sonuç sabit sırada (boş = her gezi). */
+export function turDegistir(secili: readonly Etiket[], e: Etiket): Etiket[] {
+  const yeni = secili.includes(e) ? secili.filter((x) => x !== e) : [...secili, e];
+  return ETIKETLER.filter((x) => yeni.includes(x));
+}
+
+/**
+ * Tablo sırası: bu oturumda eklenenler en üstte (en yenisi önce; yazınca satır görünür), sonra liste sırası (eklenme sırası).
+ */
+export function tabloSirasi(esyalar: readonly Esya[], yeniler: readonly string[]): Esya[] {
+  const sira = new Map(yeniler.map((id, i) => [id, i]));
+  const ust = esyalar.filter((e) => sira.has(e.id)).sort((a, b) => sira.get(b.id)! - sira.get(a.id)!);
+  return [...ust, ...esyalar.filter((e) => !sira.has(e.id))];
+}
+
 /** Eşya zaten çantada mı: aynı kaynaktan ya da aynı adla eklenmiş bir madde varsa. */
 export function cantadaVar(esya: Esya, maddeler: readonly CantaMaddesi[]): boolean {
   const ad = adAnahtari(esya.ad);

@@ -6069,6 +6069,63 @@ select pg_temp.hata_bekle($$select public.profil_ozeti('57800000-0000-4000-8000-
 select pg_temp.hata_bekle($$select * from public.istek_iller$$, '42501');
 select pg_temp.hata_bekle($$select public.il_bul(41, 29)$$, '42501');
 reset role;
+
+-- #869 KK7 (Profil v28 › Geziler): gezide ilk 3 durak (atlanan yok), sohbet fotoğrafları yalnız üyeye, hazır gezi kapağı
+-- yalnız gezinin bir üyesi yayındaki bir geziyi aldıysa.
+update public.profiles set map_visibility = 'friends' where id = :PB;
+insert into public.sehirler (id, ad, slug, lat, lng, yayin) values ('86900000-0000-4000-8000-0000000000c1', 'Roma 869', 'roma-869', 41.9, 12.49, true);
+insert into public.geziler (id, sehir_id, baslik, slug, gun_sayisi, yayin, kapak_url) values
+  ('86900000-0000-4000-8000-0000000000c2', '86900000-0000-4000-8000-0000000000c1', 'Roma hafta sonu', 'roma-869-gezi', 2, true, 'https://ornek.test/kapak-869.jpg'),
+  ('86900000-0000-4000-8000-0000000000c3', '86900000-0000-4000-8000-0000000000c1', 'Taslak 869', 'taslak-869-gezi', 2, false, 'https://ornek.test/taslak-869.jpg');
+insert into public.olaylar (user_id, tur, hedef_id, meta) values
+  (:PB, 'gezi_alindi', '86900000-0000-4000-8000-0000000000c2', '{"seyahat": "57800000-0000-4000-8000-000000000004"}'),
+  (:PB, 'gezi_alindi', '86900000-0000-4000-8000-0000000000c3', '{"seyahat": "57800000-0000-4000-8000-000000000003"}'),
+  (:PC, 'gezi_alindi', '86900000-0000-4000-8000-0000000000c2', '{"seyahat": "57800000-0000-4000-8000-000000000006"}');
+-- Bolu'da (PA ve PB) dört fotoğraf, biri silinmiş; Roma'da (yalnız PB) bir fotoğraf. Saat sunucunun: ayrı ifadeler.
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('57800000-0000-4000-8000-000000000001', :PB, 'foto', '57800000-0000-4000-8000-000000000001/1.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('57800000-0000-4000-8000-000000000001', :PB, 'foto', '57800000-0000-4000-8000-000000000001/2.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('57800000-0000-4000-8000-000000000001', :PB, 'foto', '57800000-0000-4000-8000-000000000001/3.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('57800000-0000-4000-8000-000000000001', :PB, 'foto', '57800000-0000-4000-8000-000000000001/4.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, metin) values ('57800000-0000-4000-8000-000000000001', :PB, 'metin', 'Merhaba');
+update public.mesajlar set silindi_at = now() where foto_yolu = '57800000-0000-4000-8000-000000000001/3.jpg';
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('57800000-0000-4000-8000-000000000004', :PB, 'foto', '57800000-0000-4000-8000-000000000004/1.jpg');
+set role authenticated;
+select pg_temp.as_user(:PA);
+do $$
+declare
+  o jsonb := public.profil_ozeti('57800000-0000-4000-8000-0000000000b2');
+  g jsonb;
+begin
+  -- Sıra: Bolu, Hakkâri, Roma, İzmir, Datça (yukarıdaki #578 testi).
+  g := o -> 'geziler' -> 0;
+  assert g ->> 'sehir' = 'Bolu', '#869 KK7: ilk gezi Bolu: ' || g::text;
+  -- Ankara ve koordinatı boşalmış yer; Van atlandı.
+  assert g -> 'duraklar' = '[{"place_id": "ChIJ-578-ankara", "primary_type": null}, {"place_id": "ChIJ-578-bos", "primary_type": null}]'::jsonb,
+    '#869 KK7: ilk 3 durak, atlanan yok: ' || (g -> 'duraklar')::text;
+  assert g -> 'fotolar' = '["57800000-0000-4000-8000-000000000001/4.jpg", "57800000-0000-4000-8000-000000000001/2.jpg", "57800000-0000-4000-8000-000000000001/1.jpg"]'::jsonb,
+    '#869 KK7: üyeye son 3 fotoğraf, silinen yok: ' || (g -> 'fotolar')::text;
+  assert g -> 'kapak' = 'null'::jsonb, '#869 KK7: hazır geziden alınmayan gezide kapak yok';
+  -- Roma: PA üye değil → fotoğraf yolu dönmez; kapak yayındaki hazır geziden.
+  g := o -> 'geziler' -> 2;
+  assert g ->> 'sehir' = 'Roma' and g -> 'fotolar' = '[]'::jsonb, '#869 KK7: üye olmayana sohbet fotoğrafı dönmez: ' || g::text;
+  assert g ->> 'kapak' = 'https://ornek.test/kapak-869.jpg', '#869 KK7: hazır gezi kapağı: ' || g::text;
+  -- Hakkâri: alınan gezi yayında değil; Datça: alan kişi gezinin üyesi değil.
+  assert (o -> 'geziler' -> 1 -> 'kapak') = 'null'::jsonb and (o -> 'geziler' -> 4 -> 'kapak') = 'null'::jsonb,
+    '#869 KK7: yayında olmayan ya da üye olmayanın aldığı gezinin kapağı yok';
+  assert (o -> 'geziler' -> 1 -> 'duraklar') = '[]'::jsonb, '#869 KK7: durağı olmayan gezi';
+end $$;
+select pg_temp.as_user(:PB);
+do $$
+declare
+  g jsonb;
+begin
+  select x into g from jsonb_array_elements(public.profil_ozeti('57800000-0000-4000-8000-0000000000b2') -> 'geziler') x where x ->> 'sehir' = 'Roma';
+  assert g -> 'fotolar' = '["57800000-0000-4000-8000-000000000004/1.jpg"]'::jsonb, '#869 KK7: kendi gezinin fotoğrafı: ' || g::text;
+end $$;
+reset role;
+delete from public.mesajlar where trip_id::text like '57800000-0000-4000-8000-00000000000%';
+delete from public.geziler where id in ('86900000-0000-4000-8000-0000000000c2', '86900000-0000-4000-8000-0000000000c3');
+delete from public.sehirler where id = '86900000-0000-4000-8000-0000000000c1';
 delete from public.il_oneriler where il_slug = 'il-578';
 delete from public.il_listeleri where il_slug = 'il-578';
 delete from public.trips where id::text like '57800000-0000-4000-8000-00000000000%';

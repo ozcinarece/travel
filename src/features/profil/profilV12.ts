@@ -40,6 +40,12 @@ export type ProfilGezisi = {
   uyesiyim: boolean;
   /** Profil sahibi dışındaki kişiler: baş harf, fotoğraf yalnız izleyenin de birlikte gezdiği kişininki. */
   kisiler: { harf: string; foto: string | null; /** Kişiye bağlı sabit yüz rengi sırası (0–2). */ renk: number }[];
+  /** #869 KK7: ilk 3 durak (atlanan yok); ad yok, istemci bizim içeriğimizden ya da kategoriden yazar. */
+  duraklar?: { place_id: string; primary_type: string | null }[];
+  /** #869 KK7: sohbetin son 3 fotoğrafının kova yolu (yalnız izleyen üyeyse). */
+  fotolar?: string[];
+  /** #869 KK7: gezi hazır geziden alındıysa o gezinin kapağı (bizim içeriğimiz). */
+  kapak?: string | null;
 };
 
 export type RozetSayilari = Partial<Record<RozetAdi, number>>;

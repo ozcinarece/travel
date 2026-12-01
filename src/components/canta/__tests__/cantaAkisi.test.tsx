@@ -160,24 +160,31 @@ beforeEach(() => {
 });
 
 describe('#800 KK2–KK3 Eşya listem', () => {
-  it('ilk açılışta liste boşsa başlangıç listesi bir kez yüklenir; gruplar, "Her gezi" ve süzgeçler', async () => {
+  it('ilk açılışta liste boşsa başlangıç listesi bir kez yüklenir; #869 KK4 tablo (Eşya · Kategori · Gezi türü) ve sayılı haplar', async () => {
     render(sar(<EsyaListem />));
     await waitFor(() => expect(screen.getByText('24 eşya')).toBeTruthy());
     expect(mockDb.rpc).toHaveLength(1);
     expect((mockDb.rpc[0].args as { p_esyalar: unknown[] }).p_esyalar).toHaveLength(24);
     expect(screen.getByText('Eşya listem')).toBeTruthy();
-    expect(screen.getByText('ELEKTRONİK')).toBeTruthy();
-    expect(screen.getAllByText('4')).toHaveLength(4); // Elektronik, Kişisel bakım, Kıyafet, Kamp ekipmanı
-    expect(screen.getByText('Araç içi telefon tutucu')).toBeTruthy();
-    expect(screen.getAllByText('Araba yolculuğu').length).toBeGreaterThan(0);
-    // Süzgeçler: Tümü, Her gezi, sonra kullanılan etiketler.
-    const suzgec = (ad: string) => screen.getAllByRole('button').find((b) => b.props.accessibilityLabel === ad)!;
-    expect(suzgec('Tümü').props.accessibilityState).toEqual({ selected: true });
-    fireEvent.press(suzgec('Yurt dışı'));
+    // KK4: sütun başlıkları Türkçe büyük harf; kategori grupları yok, satırda kategori ve kısa gezi türü.
+    // Başlık satırı yalnız görsel (ekran okuyucu her satırda "ad, kategori, tür" okur).
+    for (const b of ['EŞYA', 'KATEGORİ', 'GEZİ TÜRÜ']) expect(screen.getByText(b, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('EŞYA')).toBeNull();
+    expect(screen.queryByText('ELEKTRONİK')).toBeNull();
+    const tutucu = screen.getByLabelText('Araç içi telefon tutucu, Elektronik, Araba yolculuğu');
+    expect(within(tutucu).getByText('Elektronik')).toBeTruthy();
+    expect(within(tutucu).getByText('Araba')).toBeTruthy();
+    expect(within(screen.getByLabelText('Güneş kremi, Kişisel bakım, Deniz tatili, Kamp')).getByText('Deniz · Kamp')).toBeTruthy();
+    expect(within(screen.getByLabelText('Powerbank, Elektronik, Her gezi')).getByText('Her gezi')).toBeTruthy();
+    // Sayılı haplar: Tümü, Her gezi, sonra kullanılan etiketler (kısa adla).
+    const hap = (ad: string) => screen.getAllByRole('button').find((b) => b.props.accessibilityLabel === ad)!;
+    expect(hap('Tümü (24)').props.accessibilityState).toEqual({ selected: true });
+    expect(hap('Her gezi (9)')).toBeTruthy();
+    expect(hap('Kamp (7)')).toBeTruthy();
+    fireEvent.press(hap('Yurt dışı (1)'));
     expect(screen.getByText('Pasaport')).toBeTruthy();
     expect(screen.queryByText('Powerbank')).toBeNull();
-    expect(screen.getByText('BELGELER')).toBeTruthy();
-    fireEvent.press(suzgec('Her gezi'));
+    fireEvent.press(hap('Her gezi (9)'));
     expect(screen.getByText('Powerbank')).toBeTruthy();
     expect(screen.queryByText('Pasaport')).toBeNull();
   });
@@ -187,7 +194,7 @@ describe('#800 KK2–KK3 Eşya listem', () => {
     render(sar(<EsyaListem />));
     await waitFor(() => expect(screen.getByText('1 eşya')).toBeTruthy());
     expect(mockDb.rpc).toHaveLength(0);
-    fireEvent.press(screen.getByLabelText('Mayo, Deniz tatili'));
+    fireEvent.press(screen.getByLabelText('Mayo, Kıyafet, Deniz tatili'));
     expect(screen.getByText('Eşyayı düzenle')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('Eşyanın adı'), 'Bikini');
     fireEvent.press(screen.getByRole('button', { name: 'Kaydet' }));
@@ -202,7 +209,7 @@ describe('#800 KK2–KK3 Eşya listem', () => {
     ];
     const { unmount } = render(sar(<EsyaListem />));
     await waitFor(() => expect(screen.getByText('2 eşya')).toBeTruthy());
-    fireEvent.press(screen.getByLabelText('Güneş kremi, Deniz tatili, Kamp'));
+    fireEvent.press(screen.getByLabelText('Güneş kremi, Kişisel bakım, Deniz tatili, Kamp'));
     expect(screen.getByText('Eşyayı düzenle')).toBeTruthy();
     fireEvent.press(screen.getAllByText('Sil').at(-1)!);
     expect(screen.queryByText('Eşyayı düzenle')).toBeNull();
@@ -215,6 +222,77 @@ describe('#800 KK2–KK3 Eşya listem', () => {
     fireEvent.press(screen.getByLabelText('Sil · Güneş kremi'));
     unmount();
     await waitFor(() => expect(mockDb.tablolar.esyalar.map((e) => e.id)).toEqual(['e1']));
+  });
+});
+
+describe('#869 KK5 Profil › Çantam: "Yeni eşya yaz…" ve Ekle', () => {
+  const MAYO = { id: 'e1', ad: 'Mayo', kategori: 'kiyafet', kategori_id: null, etiketler: ['deniz'], created_at: '2026-11-30T10:00:00Z' };
+  const eklenenler = () => mockDb.yazilan.filter((y) => y.tablo === 'esyalar' && y.tur === 'insert').map((y) => y.veri);
+
+  it('kategori addan tahmin, gezi türü "Her gezi"; ekleyince kutu boşalır, satır tablonun en üstünde', async () => {
+    mockDb.tablolar.esyalar = [MAYO];
+    render(sar(<EsyaListem gomulu />));
+    const kutu = await screen.findByLabelText('Yeni eşya yaz…');
+    // Boş kutuda kategori seçicisi "Kategori" yazar, Ekle pasif.
+    expect(screen.getByTestId('esya-kategori-secici').props.accessibilityLabel).toBe('Kategori: addan tahmin edilir. Değiştir');
+    expect(screen.getByTestId('esya-ekle').props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.changeText(kutu, 'Kafa feneri');
+    expect(within(screen.getByTestId('esya-kategori-secici')).getByText('Kamp ekipmanı')).toBeTruthy();
+    expect(within(screen.getByTestId('esya-tur-secici')).getByText('Her gezi')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Ekle · Kafa feneri' }));
+    await waitFor(() => expect(eklenenler()).toEqual([{ ad: 'Kafa feneri', etiketler: [], kategori: 'kamp_ekipmani', kategori_id: null }]));
+    await waitFor(() => expect(screen.getByLabelText('Yeni eşya yaz…').props.value).toBe(''));
+    const satirlar = screen.getAllByTestId(/^esya-satir-/);
+    expect(within(satirlar[0]).getByText('Kafa feneri')).toBeTruthy();
+    expect(within(satirlar[1]).getByText('Mayo')).toBeTruthy();
+    // Bilinmeyen ad "Diğer"; klavyedeki "bitti" de ekler.
+    fireEvent.changeText(screen.getByLabelText('Yeni eşya yaz…'), 'Zımbırtı');
+    expect(within(screen.getByTestId('esya-kategori-secici')).getByText('Diğer')).toBeTruthy();
+    fireEvent(screen.getByLabelText('Yeni eşya yaz…'), 'submitEditing');
+    await waitFor(() => expect(eklenenler()).toHaveLength(2));
+    expect(eklenenler()[1]).toMatchObject({ ad: 'Zımbırtı', kategori: 'diger', etiketler: [] });
+  });
+
+  it('seçiciler yalnız değiştirmek için: kategori tek, gezi türü çoklu ("Her gezi" seçimi boşaltır); tür eklemeden sonra kalır', async () => {
+    mockDb.tablolar.esyalar = [MAYO];
+    render(sar(<EsyaListem gomulu />));
+    fireEvent.changeText(await screen.findByLabelText('Yeni eşya yaz…'), 'Kafa feneri');
+    fireEvent.press(screen.getByTestId('esya-kategori-secici'));
+    fireEvent.press(screen.getByText('Elektronik'));
+    expect(within(screen.getByTestId('esya-kategori-secici')).getByText('Elektronik')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('esya-tur-secici'));
+    const kutu = (ad: string) => screen.getByRole('checkbox', { name: ad });
+    expect(kutu('Her gezi').props.accessibilityState).toEqual({ checked: true });
+    fireEvent.press(kutu('Kamp'));
+    fireEvent.press(kutu('Deniz tatili'));
+    expect(kutu('Her gezi').props.accessibilityState).toEqual({ checked: false });
+    expect(kutu('Kamp').props.accessibilityState).toEqual({ checked: true });
+    fireEvent.press(screen.getByTestId('tur-tamam'));
+    expect(within(screen.getByTestId('esya-tur-secici')).getByText('Deniz · Kamp')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Ekle · Kafa feneri' }));
+    await waitFor(() => expect(eklenenler()).toEqual([{ ad: 'Kafa feneri', etiketler: ['deniz', 'kamp'], kategori: 'elektronik', kategori_id: null }]));
+    // Kategori yeni adda yeniden tahmin edilir; gezi türü kalır.
+    await waitFor(() => expect(screen.getByLabelText('Yeni eşya yaz…').props.value).toBe(''));
+    fireEvent.changeText(screen.getByLabelText('Yeni eşya yaz…'), 'Termos');
+    expect(within(screen.getByTestId('esya-kategori-secici')).getByText('Kamp ekipmanı')).toBeTruthy();
+    expect(within(screen.getByTestId('esya-tur-secici')).getByText('Deniz · Kamp')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('esya-tur-secici'));
+    fireEvent.press(kutu('Her gezi'));
+    fireEvent.press(screen.getByTestId('tur-tamam'));
+    expect(within(screen.getByTestId('esya-tur-secici')).getByText('Her gezi')).toBeTruthy();
+  });
+
+  it('eklenemezse bantta "Eklenemedi"; yazılan kalır, yeniden Ekle yazar', async () => {
+    mockDb.tablolar.esyalar = [MAYO];
+    mockDb.eklemeHatasi.esyalar = 1;
+    render(sar(<EsyaListem gomulu />));
+    fireEvent.changeText(await screen.findByLabelText('Yeni eşya yaz…'), 'Termos');
+    fireEvent.press(screen.getByRole('button', { name: 'Ekle · Termos' }));
+    await waitFor(() => expect(screen.getByText('Eklenemedi')).toBeTruthy());
+    expect(screen.getByLabelText('Yeni eşya yaz…').props.value).toBe('Termos');
+    fireEvent.press(screen.getByRole('button', { name: 'Ekle · Termos' }));
+    await waitFor(() => expect(mockDb.tablolar.esyalar.map((e) => e.ad)).toEqual(['Mayo', 'Termos']));
+    await waitFor(() => expect(screen.queryByText('Eklenemedi')).toBeNull());
   });
 });
 
