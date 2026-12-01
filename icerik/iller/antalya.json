@@ -15,6 +15,7 @@
       "ilce": "Muratpaşa",
       "merkeze_km": 0,
       "neden": "Hadrian Kapısı'ndan girilen surlu kent: kiremit çatılı evler, eski limana inen sokaklar",
+      "osm": "way/91728341",
       "place_id": "ChIJX5StnAaQwxQRc7qzVRv65do"
     },
     {
@@ -39,6 +40,7 @@
       "ilce": "Aksu",
       "merkeze_km": 16,
       "neden": "Ana caddenin ortasından basamaklı su kanalı akar; Plancia Magna'nın genişlettiği kapı",
+      "osm": "relation/11916419",
       "place_id": "ChIJQwc3aqmBwxQRB7Tr2OhnhMY"
     },
     {
@@ -52,6 +54,7 @@
       "ilce": "Muratpaşa",
       "merkeze_km": 8,
       "neden": "Düden Çayı Lara'da 40 metrelik yardan denize dökülür; yar üstündeki parktan izlenir",
+      "osm": "node/27597250",
       "place_id": "ChIJCx42HgCbwxQRr-WJXGvgAAQ"
     },
     {
@@ -79,6 +82,7 @@
       "ilce": "Konyaaltı",
       "merkeze_km": 7,
       "neden": "Kentin batısında 13 km'lik ince çakıllı mavi bayraklı kıyı; arkasında Beach Park",
+      "osm": "relation/7447994",
       "place_id": "ChIJVVomOEuQwxQRmQMLiTqogSQ"
     },
     {
@@ -214,6 +218,7 @@
       "ilce": "Manavgat",
       "merkeze_km": 54,
       "neden": "Beşkonak'ta Köprüçay'da rafting; kanyonun içinde Roma dönemi Oluk Köprüsü",
+      "osm": "node/311043250",
       "place_id": "ChIJKwq8WDRZwxQRxJCvFDTqZM0"
     },
     {
@@ -283,6 +288,7 @@
       "ilce": "Kepez",
       "merkeze_km": 9,
       "neden": "Düden Çayı'nın Kepez'deki yukarı şelalesi; ağaçlı parkta, denize döküldüğü yerin kuzeyinde",
+      "osm": "node/295173415",
       "place_id": "ChIJu3F7zgmGwxQRiKcatsput3I"
     },
     {
@@ -558,6 +564,7 @@
       "ilce": "Manavgat",
       "merkeze_km": 62,
       "neden": "Köprülü Kanyon Milli Parkı'nda, duvarları 200-400 metreye çıkan 4 km'lik dar kanyon",
+      "osm": "node/1695962229",
       "place_id": "ChIJyd5pnhmUxBQRNH-POtGGfIA"
     },
     {
@@ -583,6 +590,7 @@
       "ilce": "Manavgat",
       "merkeze_km": 53,
       "neden": "Köprülü Kanyon Milli Parkı içinde kalan antik kent; Oluk Köprüsü'nden sonra dağa çıkılır",
+      "osm": "node/859840746",
       "place_id": "ChIJPZ2XjCiTxBQRIkhGn8P4Z6Q"
     },
     {
