@@ -367,8 +367,12 @@ describe('#753 KK2 · KK3 "Nereye gitmek istersin?" Kur\'u açar', () => {
     expect(duz(within(kutu).getByText('Nereye gitmek istersin?').props.style)).toMatchObject({ fontSize: 16, color: '#5B6178' });
     // #870 KK1 · KK6: Kur geçişli açılır (`gecis=arama`); jest'te kutu ölçülemez, kısa beklemeden sonra ölçüsüz (`y` yok) gider.
     fireEvent.press(kutu);
+    // Ölçü beklenirken ikinci dokunuş ikinci Kur açmaz.
+    fireEvent.press(kutu);
     expect(mockOlayYaz).toHaveBeenCalledWith('ana_kur_ac', null);
     await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+    await act(() => new Promise((r) => setTimeout(r, 700)));
+    expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String), gecis: 'arama' } });
     expect(mockOlayYaz.mock.calls.some(([tur]) => tur === 'ana_ara')).toBe(false);
     const ilk = (router.push as jest.Mock).mock.calls.at(-1)![0] as { params: { n: string } };

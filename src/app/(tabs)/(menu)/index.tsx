@@ -19,7 +19,7 @@ import { kesfetRaflari, type Raf as RafVerisi } from '@/features/anasayfa/raflar
 import { karsilamaKapaklari, useKarsilamaKapagi } from '@/features/anasayfa/karsilama';
 import { bugunSatiri, geziOncesiAlt, kartGenisligi, kartSeyahatleri, kartYuzleri, seyahatKapagi, yedekKapak } from '@/features/anasayfa/v9';
 import { useArkadasPaylasimlari } from '@/features/arkadaslar/sorgular';
-import { OLCU_BEKLEME_MS, type GecisTuru } from '@/features/geziKur/gecis';
+import { KUR_KILIT_MS, OLCU_BEKLEME_MS, type GecisTuru } from '@/features/geziKur/gecis';
 import { bekleyenPaylasimiOku, bekleyenPaylasimiSil } from '@/features/paylasim/alici';
 import { bekleyenHaziriAl, hazirGeziHedefi } from '@/features/paylasim/hazir';
 import { bekleyenDavetiOku, bekleyenDavetiSil, useDavetKarsilama, useDavetKarsilandi } from '@/features/davet/sorgular';
@@ -157,6 +157,7 @@ export default function AnaSayfa() {
   // #870 KK1 · KK5: Kur geçişi için arama kutusunun ölçüsü ve hareketi azalt ayarı.
   const aramaKutusu = useRef<View>(null);
   const hareketiAzalt = useReducedMotion();
+  const kurAciliyor = useRef(false);
   useEffect(() => {
     const onPlanaGeldi = onPlan !== islenenOnPlan.current;
     islenenOnPlan.current = onPlan;
@@ -238,6 +239,10 @@ export default function AnaSayfa() {
   // #870 KK1 · KK5 · KK6: kutunun pencere içindeki yeri ölçülüp Kur'a verilir (`gecis=arama`, `y`); Kur kutuyu oradan kendi yerine
   // kaydırır. Ölçülemezse `y` gitmez, yalnız alttan gelen kısım oynar. Hareketi azalt açıksa `gecis=dogrudan`: geçişsiz açılır.
   const kurAc = () => {
+    // Ölçü beklenirken ikinci dokunuş ikinci bir Kur açmasın; kilit kısa süre sonra kendiliğinden açılır.
+    if (kurAciliyor.current) return;
+    kurAciliyor.current = true;
+    setTimeout(() => (kurAciliyor.current = false), KUR_KILIT_MS);
     olayYaz('ana_kur_ac', null);
     const git = (gecis: GecisTuru, y?: number) =>
       router.push({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo(), gecis, ...(y == null ? {} : { y: String(Math.round(y)) }) } });

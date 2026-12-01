@@ -13,6 +13,8 @@ export const ALT_KAYMA = 40;
 export const GERI_MS = 200;
 /** Ana sayfa kutusunun ölçüsü bu kadar sürede gelmezse Kur ölçüsüz açılır (KK6). */
 export const OLCU_BEKLEME_MS = 120;
+/** Ana sayfa kutusuna art arda dokunuşta tek Kur açılır; kilit bu süre sonra açılır. */
+export const KUR_KILIT_MS = 600;
 
 /** Ana sayfa kutusu (`anasayfa` `s.arama`) 52 pt, Kur kutusu (`GeziKurEkrani` `s.kutu`) 56 pt. */
 export const ANA_KUTU_YUKSEKLIK = 52;

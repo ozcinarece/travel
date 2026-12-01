@@ -239,38 +239,56 @@ function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObje
   const [ilk] = useState(() => ({ hareketli, anaKutuY }));
   const kutuHareketli = ilk.hareketli && ilk.anaKutuY != null;
   const kutuKayma = useSharedValue(0);
+  // Ölçü gelene kadar kutu gizli: önce kendi yerinde çizilip sonra ana sayfadaki yere sıçramaz. Ölçü gelmezse yedek zamanlayıcı açar.
+  const kutuSaydam = useSharedValue(kutuHareketli ? 0 : 1);
   const yerTutucu = useSharedValue(kutuHareketli ? 0 : 1);
   const altKayma = useSharedValue(ilk.hareketli ? ALT_KAYMA : 0);
   const altSaydam = useSharedValue(ilk.hareketli ? 0 : 1);
-  const olculdu = useRef(false);
+  // `bekliyor`: ölçü istendi; `tamam`: kutu yerinde (ölçüyle ya da yedekle).
+  const olculdu = useRef<'yok' | 'bekliyor' | 'tamam'>('yok');
+
+  useEffect(() => {
+    if (!kutuHareketli) return;
+    // Kur kutusunun ölçüsü hiç gelmezse kutu ve yazılan metin görünmez kalmasın (KK6).
+    const yedek = setTimeout(() => {
+      if (olculdu.current === 'tamam') return;
+      olculdu.current = 'tamam';
+      kutuSaydam.set(1);
+      yerTutucu.set(1);
+    }, KUTU_MS);
+    return () => clearTimeout(yedek);
+  }, [kutuHareketli, kutuSaydam, yerTutucu]);
 
   useEffect(() => {
     if (!ilk.hareketli) return;
-    altKayma.value = withDelay(ALT_GECIKME_MS, withTiming(0, ALT_EGRI));
-    altSaydam.value = withDelay(ALT_GECIKME_MS, withTiming(1, ALT_EGRI));
+    altKayma.set(withDelay(ALT_GECIKME_MS, withTiming(0, ALT_EGRI)));
+    altSaydam.set(withDelay(ALT_GECIKME_MS, withTiming(1, ALT_EGRI)));
   }, [ilk, altKayma, altSaydam]);
 
   const kutuYerlesti = () => {
     const anaY = ilk.anaKutuY;
-    if (!kutuHareketli || anaY == null || olculdu.current) return;
-    olculdu.current = true;
+    if (!kutuHareketli || anaY == null || olculdu.current !== 'yok') return;
+    olculdu.current = 'bekliyor';
+    const yerinde = () => {
+      olculdu.current = 'tamam';
+      kutuSaydam.set(1);
+      yerTutucu.set(1);
+    };
     const kutu = kutuRef.current;
-    if (!kutu?.measureInWindow) {
-      yerTutucu.value = 1;
-      return;
-    }
+    if (!kutu?.measureInWindow) return yerinde();
     kutu.measureInWindow((_x, y, _g, h) => {
-      if (!(h > 0) || !Number.isFinite(y)) {
-        yerTutucu.value = 1;
-        return;
-      }
-      kutuKayma.value = withSequence(withTiming(kutuBaslangicFarki(anaY, y), { duration: 0 }), withTiming(0, KUTU_EGRI));
-      yerTutucu.value = withTiming(1, KUTU_EGRI);
+      if (olculdu.current === 'tamam') return;
+      if (!(h > 0) || !Number.isFinite(y)) return yerinde();
+      olculdu.current = 'tamam';
+      // Başlangıç kayması ve görünürlük aynı karede: kutu ana sayfadaki yerinde belirir, sonra kendi yerine kayar.
+      kutuKayma.set(withSequence(withTiming(kutuBaslangicFarki(anaY, y), { duration: 0 }), withTiming(0, KUTU_EGRI)));
+      kutuSaydam.set(1);
+      yerTutucu.set(withTiming(1, KUTU_EGRI));
     });
   };
 
   // Kayarken alttan gelenlerin üstünde kalır.
-  const kutuStil = useAnimatedStyle(() => ({ zIndex: 1, transform: [{ translateY: kutuKayma.value }] }));
+  const kutuStil = useAnimatedStyle(() => ({ zIndex: 1, opacity: kutuSaydam.value, transform: [{ translateY: kutuKayma.value }] }));
   const girdiStil = useAnimatedStyle(() => ({ opacity: yerTutucu.value }));
   const eskiYerTutucuStil = useAnimatedStyle(() => ({ opacity: 1 - yerTutucu.value }));
   const altStil = useAnimatedStyle(() => ({ opacity: altSaydam.value, transform: [{ translateY: altKayma.value }] }));
