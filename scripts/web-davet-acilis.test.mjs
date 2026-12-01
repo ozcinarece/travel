@@ -94,8 +94,8 @@ test('#550: tam uygulamaya geçiş sayfaları (giriş, ana sayfa, seyahat gezi) 
 
 test('#809 KK1: hazır gezi sayfası kendi başlık ve alt satırını gösterir; notlar ve görünüm aynı', () => {
   assert.deepEqual(HAZIR_SAYFALARI, ['r/h/[slug].html']);
-  assert.equal(metin.davet.webAcilisHazir.baslik, 'Gezi açılıyor');
-  assert.equal(metin.davet.webAcilisHazir.metin, 'Gün gün plan birazdan burada.');
+  assert.equal(metin.hazirGezi.webAcilis.baslik, 'Gezi açılıyor');
+  assert.equal(metin.hazirGezi.webAcilis.metin, 'Gün gün plan birazdan burada.');
   const hazir = katmanHtml(metin, 'r/h/[slug].html');
   assert.ok(hazir.includes('<h1>Gezi açılıyor</h1>'));
   assert.ok(hazir.includes('<p class="da-satir">Gün gün plan birazdan burada.</p>'));
@@ -112,7 +112,7 @@ test('#809 KK1: hazır gezi sayfası kendi başlık ve alt satırını gösterir
   // Görünüm aynı: yalnız iki metin farklı.
   const davet = katmanHtml(metin, 'r/g/[token].html');
   const yalin = (h, m) => h.replace(m.baslik, 'B').replace(m.metin, 'M');
-  assert.equal(yalin(hazir, metin.davet.webAcilisHazir), yalin(davet, metin.davet.webAcilis));
+  assert.equal(yalin(hazir, metin.hazirGezi.webAcilis), yalin(davet, metin.davet.webAcilis));
   // katmanEkle sayfayı katmana iletir.
   assert.ok(katmanEkle(sayfa, metin, 'r/h/[slug].html').includes('<h1>Gezi açılıyor</h1>'));
   assert.equal(acilisMetni(metin, 'r/[token].html'), metin.davet.webAcilis);

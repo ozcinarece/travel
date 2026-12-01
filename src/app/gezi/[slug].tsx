@@ -1,14 +1,15 @@
 import { Foto } from '@/components/ui/Foto';
-import { router, useLocalSearchParams, type ErrorBoundaryProps } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation, useRoute, type ErrorBoundaryProps } from 'expo-router';
+import { StackActions } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GeziPlani } from '@/components/icerik/GeziPlani';
 import { HazirGeziHaritasi, KalpDugmesi } from '@/components/icerik/HazirGeziHaritasi';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { MdYazi } from '@/components/icerik/MdYazi';
-import { KapaliEkran } from '@/components/paylasim/AliciEkrani';
+import { AgHatasi, KapaliEkran } from '@/components/paylasim/AliciEkrani';
 import { GeziAl } from '@/components/icerik/GeziAl';
 import { AmacKapagi } from '@/components/ortak/AmacKapagi';
 import { KapakAtfi } from '@/components/icerik/KapakAtfi';
@@ -29,7 +30,7 @@ import { cozumSebebi, olayYaz, useGezi, useGeziAlinma } from '@/features/icerik/
 import { hedefSeyahatler, useYereEkle, varsayilanHedef } from '@/features/icerik/yerEkle';
 import { useGeriAlinabilirSil } from '@/features/mekanlar/geriAlinabilirSil';
 import { mekanIdBul, useMekanGuncelle, useMekanlar, useMekanlariYenile, useMekanSil } from '@/features/mekanlar/sorgular';
-import { hazirPaylasimLinki, useHazirPaylasimOlayi } from '@/features/paylasim/hazir';
+import { hazirGezilereDonus, hazirPaylasimLinki, useHazirPaylasimOlayi } from '@/features/paylasim/hazir';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
@@ -60,8 +61,17 @@ type Yer = { anahtar: string; place_id: string; ad: string; primary_type: string
  */
 export default function GeziEkrani() {
   // #803: paylaş linkinden (`/r/h/{slug}`) gelişte `paylasim=1` (açılış olayı), girişten sonra dönüşte `al=1` (çekmece açık).
-  const { slug, al, paylasim } = useLocalSearchParams<{ slug: string; al?: string; paylasim?: string }>();
+  // #809 KK+2: `link=1` linkten açıldı (`hazirGeziHedefi`); yoksa uygulama içinden (Gezilerim, Ara, Kaydettiklerim, Rehber).
+  const { slug, al, paylasim, link } = useLocalSearchParams<{ slug: string; al?: string; paylasim?: string; link?: string }>();
   const gezi = useGezi(slug);
+  const gezinme = useNavigation();
+  const rota = useRoute();
+  // #809 KK+3: 8 sn'den uzun yüklenirse spinner'ın altında web katmanındaki "Biraz uzun sürüyor" notu.
+  const uzunSurdu = useUzunSurdu(gezi.isPending);
+  // #809 KK+4: ağ / sunucu hatası ekranda ham kodla değil, hata raporunda görünür (bir kez, hata değişince).
+  useEffect(() => {
+    if (gezi.error && !geziYok(gezi.error)) hataBildir(gezi.error, 'gezi-yukle');
+  }, [gezi.error]);
   const alinma = useGeziAlinma(gezi.data?.id);
   const kenar = useSafeAreaInsets();
   const kaydirici = useRef<ScrollView>(null);
@@ -137,9 +147,15 @@ export default function GeziEkrani() {
     alAcildi.current = true;
     setAlAcik(true);
   }, [al, gezi.data]);
-  // #408: haritaya giden geri çağrılar sabit (harita `memo`; yeniden çizilip kadrajlanmasın).
-  // #803 KK2: yığın boşsa (linkle açıldı) geri ana sayfaya gider.
-  const geri = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/(tabs)')), []);
+  // #408: haritaya giden geri çağrılar sabit (harita `memo`; yeniden çizilip kadrajlanmasın). Yardımcı dosyanın sonunda.
+  const geri = useCallback(() => geriGit(), []);
+  // #809 KK+2: uygulama içinden açılan kapalı gezide "Hazır gezilere bak" yığındaki listeye döner; yoksa listeyi açar.
+  const hazirGezilere = useCallback(() => {
+    const yigin = gezinme.getState();
+    const donus = hazirGezilereDonus(yigin?.routes, rota.key);
+    if (yigin && donus.tur === 'pop') gezinme.dispatch({ ...StackActions.pop(donus.adim), source: rota.key, target: yigin.key });
+    else router.replace('/geziler');
+  }, [gezinme, rota.key]);
   const gunSec = useCallback((i: number) => {
     setGunSira(i);
     const y = gunY.current[i];
@@ -166,28 +182,25 @@ export default function GeziEkrani() {
     return (
       <View style={[s.ekran, s.ortala]}>
         <ActivityIndicator color={renk.ana} />
+        {uzunSurdu ? (
+          <View style={s.uzun} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <Text style={s.uzunMetin}>{t('davet.webAcilis.uzun')}</Text>
+          </View>
+        ) : null}
       </View>
     );
   }
-  // #809 KK2: bulunmayan ya da yayından kalkmış gezi (PGRST116; `useGezi` yeniden denemez): "Bu link açılmıyor" (kanvas
-  // `Sos_v6_Kapali`). Ağ hatası aşağıdaki hata ekranında kalır.
+  // #809 KK2: bulunmayan ya da yayından kalkmış gezi (PGRST116; `useGezi` yeniden denemez): kanvas `Sos_v6_Kapali`.
+  // KK+1: alt metin doğru sebebi söyler (gezi kalkmış olabilir). KK+2: linkten açıldıysa "Bu link açılmıyor"; uygulama
+  // içinden açıldıysa "Bu gezi açılmıyor" ve "Hazır gezilere bak" yığındaki listeye döner.
   if (gezi.isError && geziYok(gezi.error)) {
-    return <KapaliEkran baslik={t('paylasim.gecersizBaslik')} metin={t('paylasim.gecersizMetin')} />;
+    if (link === '1') return <KapaliEkran baslik={t('paylasim.gecersizBaslik')} metin={t('hazirGezi.kapaliMetin')} />;
+    return <KapaliEkran baslik={t('hazirGezi.kapaliUygulamaBaslik')} metin={t('hazirGezi.kapaliMetin')} onDugme={hazirGezilere} />;
   }
   if (gezi.isError || !gezi.data) {
-    // #199: sebep görünür (ekran görüntüsüyle iletilir) ve yeniden denenebilir; sunucu düzelince sayfa kapatılmadan açılır.
-    return (
-      <View style={[s.ekran, s.ortala, { paddingTop: kenar.top }]}>
-        <Text style={s.hata}>{t('gezi.hata')}</Text>
-        {gezi.error ? (
-          <Text style={s.hataKod} selectable>
-            {geziHataKodu(gezi.error)}
-          </Text>
-        ) : null}
-        <Buton baslik={t('genel.yenidenDene')} yukleniyor={gezi.isFetching} onPress={() => gezi.refetch()} />
-        <Buton baslik={t('genel.geri')} tur="ikincil" onPress={() => router.back()} />
-      </View>
-    );
+    // #809 KK+4: ağ / sunucu hatasında ham kod yerine kanvastaki "Bağlanamadık" (`Ekran03dDavetHata` A); üstteki logo geri
+    // götürür (yığın boşsa ana sayfaya). Sebep hata raporuna gider; sunucu düzelince "Tekrar dene" sayfayı kapatmadan açar.
+    return <AgHatasi onTekrar={() => void gezi.refetch()} mesgul={gezi.isFetching} />;
   }
   const g = gezi.data;
   const yaziVar = !!g.yazi_md?.trim();
@@ -570,13 +583,6 @@ function geziYok(hata: unknown): boolean {
   return (hata as { code?: string } | null)?.code === 'PGRST116';
 }
 
-/** PostgREST / ağ hatasının kısa özeti: "PGRST201 · Could not embed …". */
-function geziHataKodu(e: unknown): string {
-  const kod = typeof e === 'object' && e && 'code' in e && typeof (e as { code: unknown }).code === 'string' ? (e as { code: string }).code : null;
-  const ozet = e instanceof Error ? hataOzeti(e) : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message).slice(0, 160) : hataOzeti(e);
-  return kod ? `${kod} · ${ozet}` : ozet;
-}
-
 /** #199 KK3: üstte açılan pencere (Seyahatime al, mekan paneli) hata verirse sayfanın üstünde kapatılabilir küçük kart. */
 function AlHatasi({ onKapat }: { onKapat: () => void }) {
   const kenar = useSafeAreaInsets();
@@ -600,9 +606,36 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
         {hataOzeti(error)}
       </Text>
       <Buton baslik={t('genel.yenidenDene')} onPress={() => retry()} />
-      <Buton baslik={t('genel.geri')} tur="ikincil" onPress={() => router.back()} />
+      <Buton baslik={t('genel.geri')} tur="ikincil" onPress={geriGit} />
     </View>
   );
+}
+
+/** #803 KK2 · #809 KK+4: geri; yığın boşsa (linkle ya da web'de doğrudan açıldı) ana sayfaya gider. */
+function geriGit() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/(tabs)');
+}
+
+/** #809 KK+3: web açılış katmanıyla aynı eşik (`scripts/web-davet-acilis.mjs`, 8 sn'de "Biraz uzun sürüyor"). */
+const UZUN_MS = 8000;
+
+/** #809 KK+3: `aktif` (yükleniyor) 8 sn sürerse true; yükleme biterse sıfırlanır. */
+function useUzunSurdu(aktif: boolean): boolean {
+  const [uzun, setUzun] = useState(false);
+  useEffect(() => {
+    if (!aktif) return;
+    const z = setTimeout(() => {
+      setUzun(true);
+      // iOS canlı bölgeyi kendiliğinden okumaz; not açılınca bir kez duyurulur (web'deki `role="status"` gibi).
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('davet.webAcilis.uzun'));
+    }, UZUN_MS);
+    return () => {
+      clearTimeout(z);
+      setUzun(false);
+    };
+  }, [aktif]);
+  return aktif && uzun;
 }
 
 /** #681 KK1: "… gezine eklendi" bandı bu kadar kalır. */
@@ -685,5 +718,9 @@ const s = StyleSheet.create({
   alDugmesi: { height: 52, borderRadius: 26, paddingHorizontal: 22 },
   hata: { fontFamily: yazi.yari, fontSize: 12, color: renk.uyari, textAlign: 'center' },
   hataKod: { fontFamily: yazi.normal, fontSize: 11, lineHeight: 15, color: renk.ikincil, textAlign: 'center' },
+  // #809 KK+3: web katmanının notu (kanvas `Ekran03eDavetWeb` B): Buz zemin, 16 px köşe, 14×16 iç boşluk, 14/700,
+  // en çok 326 px, spinner'dan 20 px aşağıda (`ortala` aralığı 12 + 8).
+  uzun: { width: '100%', maxWidth: 326, marginTop: 8, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: renk.yuzey },
+  uzunMetin: { fontFamily: yazi.kalin, fontSize: 14, lineHeight: 19.6, color: renk.metin, textAlign: 'center' },
   pencereHata: { position: 'absolute', left: bosluk.kenar, right: bosluk.kenar, padding: 16, gap: 10, borderRadius: 18, backgroundColor: renk.zemin, borderWidth: 1.5, borderColor: renk.ayrac },
 });

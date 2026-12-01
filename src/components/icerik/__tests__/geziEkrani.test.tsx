@@ -14,7 +14,7 @@ import { router } from 'expo-router';
 import { t } from '@/i18n';
 import type { GeziDetay } from '@/lib/tipler';
 
-import GeziEkrani from '@/app/gezi/[slug]';
+import GeziEkrani, { ErrorBoundary } from '@/app/gezi/[slug]';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
 import { InceEkle } from '@/components/ortak/YerSatiri';
 import { Foto } from '@/components/ui/Foto';
@@ -22,11 +22,15 @@ import { Foto } from '@/components/ui/Foto';
 type Satir = Record<string, unknown>;
 const mockDurum = {
   slug: '',
+  /** #809 KK+2: `link=1` linkten açılış (`hazirGeziHedefi`). */
+  parametreler: {} as Record<string, string>,
   geziler: {} as Record<string, GeziDetay>,
   /** #192 sonrası prod şeması: ipuçsuz gezi_gunleri → gezi_duraklari gömmesi belirsiz. */
   belirsizSema: true,
   /** Sonraki N gezi sorgusu ağ hatası döner. */
   hataVer: 0,
+  /** #809 KK+3: gezi sorgusu hiç dönmez (yavaş ağ). */
+  askida: false,
   secimler: [] as string[],
   olaylar: [] as Satir[],
   haritaPatlasin: false,
@@ -42,10 +46,14 @@ const mockDurum = {
   cevrimdisi: false,
 };
 
+const mockGezinme = { getState: jest.fn((): unknown => undefined), dispatch: jest.fn() };
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), push: jest.fn(), navigate: jest.fn(), replace: jest.fn() },
-  useLocalSearchParams: () => ({ slug: mockDurum.slug }),
+  // #809 KK+2: hazır gezi ekranı yığını okur ("Hazır gezilere bak").
+  useNavigation: () => mockGezinme,
+  useRoute: () => ({ key: 'gezi', name: 'gezi/[slug]' }),
+  router: { back: jest.fn(), push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => false) },
+  useLocalSearchParams: () => ({ slug: mockDurum.slug, ...mockDurum.parametreler }),
 }));
 jest.mock('@/lib/baglanti', () => ({
   ...jest.requireActual<object>('@/lib/baglanti'),
@@ -102,6 +110,7 @@ jest.mock('@/lib/supabase', () => {
       }
       if (tablo === 'geziler' && tek) {
         mockDurum.secimler.push(secim);
+        if (mockDurum.askida) return new Promise(() => {});
         if (mockDurum.hataVer > 0) {
           mockDurum.hataVer--;
           return cevap({ data: null, error: { code: 'PGRST201', message: "Could not embed because more than one relationship was found for 'gezi_gunleri' and 'gezi_duraklari'" } });
@@ -231,6 +240,12 @@ describe('#199 önerilen gezi ekranı', () => {
     mockDurum.yaziPatlasin = false;
     mockDurum.cevrimdisi = false;
     mockDurum.fotolu = false;
+    mockDurum.parametreler = {};
+    mockDurum.askida = false;
+    mockGezinme.getState.mockReset().mockReturnValue(undefined);
+    mockGezinme.dispatch.mockReset();
+    jest.mocked(router.replace).mockClear();
+    jest.mocked(router.back).mockClear();
     // Hata sınırı testlerinde React'in beklenen hata günlüğü.
     konsol = jest.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -270,30 +285,94 @@ describe('#199 önerilen gezi ekranı', () => {
     expect(mockDurum.secimler[0]).not.toMatch(/gezi_duraklari\(/);
   });
 
-  it('gezi yüklenemezse sebep görünür ve "Yeniden dene" sayfayı açar', async () => {
+  it('#809 KK+4: gezi yüklenemezse ham kod yerine "Bağlanamadık" (AgHatasi); sebep hata raporunda; "Tekrar dene" sayfayı açar', async () => {
     // İlk deneme ve 3 yeniden deneme düşer (`useGezi` ağ / sunucu hatasında yeniden dener).
     mockDurum.hataVer = 4;
     ac('eskisehirde-uc-gun');
-    expect(await screen.findByText(/PGRST201 · Could not embed/)).toBeTruthy();
-    fireEvent.press(screen.getByText(t('genel.yenidenDene')));
+    expect(await screen.findByText(t('paylasim.agBaslik'))).toBeTruthy();
+    expect(screen.getByText(t('paylasim.agMetin'))).toBeTruthy();
+    expect(screen.queryByText(/PGRST201/)).toBeNull();
+    expect(screen.queryByText(t('gezi.hata'))).toBeNull();
+    expect(konsol).toHaveBeenCalledWith('gezi-yukle', expect.objectContaining({ code: 'PGRST201' }));
+    fireEvent.press(screen.getByText(t('paylasim.tekrarDene')));
     expect(await screen.findByText(mockDurum.geziler['eskisehirde-uc-gun'].baslik)).toBeTruthy();
   });
 
-  it('#809 KK2: bulunmayan ya da yayından kalkmış gezi "Bu link açılmıyor" (Sos_v6_Kapali); hata kodu ve "Yeniden dene" yok', async () => {
+  it('#809 KK2 · KK+1: linkten açılan kapalı gezi "Bu link açılmıyor", doğru sebeple; hata kodu ve "Yeniden dene" yok', async () => {
+    mockDurum.parametreler = { link: '1', paylasim: '1' };
     ac('yayindan-kalkmis-gezi');
     expect(await screen.findByText(t('paylasim.gecersizBaslik'))).toBeTruthy();
-    expect(screen.getByText(t('paylasim.gecersizMetin'))).toBeTruthy();
+    expect(screen.getByText('Gezi yayından kaldırılmış ya da link hatalı olabilir.')).toBeTruthy();
+    expect(screen.queryByText(t('paylasim.gecersizMetin'))).toBeNull();
     expect(screen.queryByText(t('genel.yenidenDene'))).toBeNull();
     expect(screen.queryByText(/PGRST116/)).toBeNull();
     fireEvent.press(screen.getByText(t('paylasim.hazirGeziler')));
     expect(router.replace).toHaveBeenCalledWith('/geziler');
+    expect(mockGezinme.dispatch).not.toHaveBeenCalled();
   });
 
-  it('#809 KK2: kayıt yoksa yeniden denenmez (tek istek); ağ hatası yeniden denenir', async () => {
+  it('#809 KK+2: uygulama içinden açılan kapalı gezi "Bu gezi açılmıyor"; yığında `geziler` varsa ona geri döner, ikincisi açılmaz', async () => {
+    mockGezinme.getState.mockReturnValue({
+      key: 'kok',
+      routes: [
+        { key: 'sekmeler', name: '(tabs)' },
+        { key: 'liste', name: 'geziler' },
+        { key: 'ara', name: 'ara' },
+        { key: 'gezi', name: 'gezi/[slug]' },
+      ],
+    });
+    ac('yayindan-kalkmis-gezi');
+    expect(await screen.findByText('Bu gezi açılmıyor')).toBeTruthy();
+    expect(screen.getByText(t('hazirGezi.kapaliMetin'))).toBeTruthy();
+    expect(screen.queryByText(t('paylasim.gecersizBaslik'))).toBeNull();
+    fireEvent.press(screen.getByText(t('paylasim.hazirGeziler')));
+    expect(mockGezinme.dispatch).toHaveBeenCalledWith({ type: 'POP', payload: { count: 2 }, source: 'gezi', target: 'kok' });
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('#809 KK+2: uygulama içinden açılan kapalı gezi, yığında `geziler` yoksa listeyi bu ekranın yerine açar', async () => {
+    mockGezinme.getState.mockReturnValue({ key: 'kok', routes: [{ key: 'sekmeler', name: '(tabs)' }, { key: 'gezi', name: 'gezi/[slug]' }] });
+    ac('yayindan-kalkmis-gezi');
+    fireEvent.press(await screen.findByText(t('paylasim.hazirGeziler')));
+    expect(router.replace).toHaveBeenCalledWith('/geziler');
+    expect(mockGezinme.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('#809 KK2: kayıt yoksa yeniden denenmez (tek istek)', async () => {
     ac('yayindan-kalkmis-gezi', 3);
-    expect(await screen.findByText(t('paylasim.gecersizBaslik'))).toBeTruthy();
+    expect(await screen.findByText('Bu gezi açılmıyor')).toBeTruthy();
     await bekle();
     expect(mockDurum.secimler).toHaveLength(1);
+  });
+
+  it('#809 KK+3: 8 sn\'den uzun yüklenirse spinner\'ın altında web katmanındaki "Biraz uzun sürüyor" notu (aynı metin)', () => {
+    jest.useFakeTimers();
+    try {
+      mockDurum.askida = true;
+      ac('eskisehirde-uc-gun');
+      const uzun = t('davet.webAcilis.uzun');
+      act(() => jest.advanceTimersByTime(7900));
+      expect(screen.queryByText(uzun)).toBeNull();
+      act(() => jest.advanceTimersByTime(200));
+      const not = screen.getByText(uzun);
+      expect(uzun).toMatch(/^Biraz uzun sürüyor/);
+      // Kanvas 3e-B: Buz zemin, 16 px köşe, 14×16 iç boşluk, 14/700 Lacivert.
+      const kutu = StyleSheet.flatten(not.parent?.parent?.props.style);
+      expect(kutu).toMatchObject({ backgroundColor: '#eef2ff', borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16, maxWidth: 326 });
+      expect(StyleSheet.flatten(not.props.style)).toMatchObject({ fontSize: 14, color: '#0e1430' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('#809 KK+4: hata sınırındaki "Geri" yığın boşken (web\'de doğrudan açılış) ana sayfaya gider; yığın varsa geri döner', () => {
+    render(<ErrorBoundary error={new Error('çöktü')} retry={async () => {}} />);
+    fireEvent.press(screen.getByText(t('genel.geri')));
+    expect(router.replace).toHaveBeenCalledWith('/(tabs)');
+    expect(router.back).not.toHaveBeenCalled();
+    jest.mocked(router.canGoBack).mockReturnValueOnce(true);
+    fireEvent.press(screen.getByText(t('genel.geri')));
+    expect(router.back).toHaveBeenCalledTimes(1);
   });
 
   it('KK3: harita hata verirse yalnız harita bölümü kart olur; başlık, geri, gün düğmeleri ve duraklar çalışır', async () => {

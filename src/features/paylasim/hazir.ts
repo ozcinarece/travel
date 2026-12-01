@@ -153,9 +153,12 @@ export function bekleyenHaziriAl(slug?: string): Promise<BekleyenHazir | null> {
   return is;
 }
 
-/** Hazır gezi ekranının (`gezi/[slug]`) açılış parametreleri: `paylasim=1` olay (KK9), `al=1` çekmece (KK5). */
+/**
+ * Hazır gezi ekranının (`gezi/[slug]`) açılış parametreleri: `paylasim=1` olay (KK9), `al=1` çekmece (KK5). `link=1`
+ * (#809 KK+2): ekran bir linkten (`/r/h/`, eski `/gezi/` dahil) açıldı; kapalı gezide "Bu link açılmıyor" der.
+ */
 export function hazirGeziHedefi(slug: string, al = false, paylasim = true) {
-  const params: { slug: string; paylasim?: string; al?: string } = { slug };
+  const params: { slug: string; link: string; paylasim?: string; al?: string } = { slug, link: '1' };
   if (paylasim) params.paylasim = '1';
   if (al) params.al = '1';
   return { pathname: '/gezi/[slug]' as const, params };
@@ -169,4 +172,17 @@ export function useHazirPaylasimOlayi(geziId: string | undefined, paylasimdan: b
     yazildi.current = true;
     void olayYaz('hazir_paylasim_acildi', geziId);
   }, [geziId, paylasimdan]);
+}
+
+/** Yığındaki ekranın adı ve anahtarı (react-navigation `state.routes`). */
+type YiginEkrani = { key: string; name: string };
+
+/**
+ * #809 KK+2: uygulama içinden açılmış kapalı hazır gezide "Hazır gezilere bak". Bu ekranın altında `geziler` varsa ona
+ * kadar geri dönülür (`pop`, kaç ekran); yoksa bu ekran `/geziler` ile değiştirilir. Yığında ikinci `/geziler` oluşmaz.
+ */
+export function hazirGezilereDonus(ekranlar: readonly YiginEkrani[] | undefined, buKey: string): { tur: 'pop'; adim: number } | { tur: 'replace' } {
+  const bu = ekranlar?.findIndex((e) => e.key === buKey) ?? -1;
+  for (let i = bu - 1; i >= 0; i--) if (ekranlar?.[i].name === 'geziler') return { tur: 'pop', adim: bu - i };
+  return { tur: 'replace' };
 }

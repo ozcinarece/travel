@@ -201,9 +201,9 @@ describe('#803 KK5: bekleyen hazır gezi', () => {
   });
 
   it('ana sayfanın açacağı hedef: hazır gezi; `paylasim=1` yalnız yeni linkten, çekmece isteğe bağlı', () => {
-    expect(gercek.hazirGeziHedefi('a-b', true)).toEqual({ pathname: '/gezi/[slug]', params: { slug: 'a-b', paylasim: '1', al: '1' } });
-    expect(gercek.hazirGeziHedefi('a-b')).toEqual({ pathname: '/gezi/[slug]', params: { slug: 'a-b', paylasim: '1' } });
-    expect(gercek.hazirGeziHedefi('a-b', false, false)).toEqual({ pathname: '/gezi/[slug]', params: { slug: 'a-b' } });
+    expect(gercek.hazirGeziHedefi('a-b', true)).toEqual({ pathname: '/gezi/[slug]', params: { slug: 'a-b', link: '1', paylasim: '1', al: '1' } });
+    expect(gercek.hazirGeziHedefi('a-b')).toEqual({ pathname: '/gezi/[slug]', params: { slug: 'a-b', link: '1', paylasim: '1' } });
+    expect(gercek.hazirGeziHedefi('a-b', false, false)).toEqual({ pathname: '/gezi/[slug]', params: { slug: 'a-b', link: '1' } });
   });
 });
 
@@ -271,7 +271,7 @@ describe('#803 KK2: girişli açılış', () => {
   it('yığında önceki ekran varsa hazır gezi ekranı onun yerine açılır; kayıt yazılmaz, veri sorgusu ve olay yok', async () => {
     mockRouter.geriVar = true;
     render(<HazirPaylasimEkrani />);
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: SLUG, paylasim: '1' } }));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: SLUG, link: '1', paylasim: '1' } }));
     expect(mockRouter.replace).toHaveBeenCalledTimes(1);
     expect(await kayit()).toBeNull();
     expect(mockSorguEtkin).not.toHaveBeenCalled();
@@ -289,7 +289,7 @@ describe('#803 KK2: girişli açılış', () => {
     mockParam.eski = '1';
     mockRouter.geriVar = true;
     render(<HazirPaylasimEkrani />);
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: SLUG } }));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: SLUG, link: '1' } }));
   });
 
   it('oturum okunmadan karar verilmez', () => {
@@ -328,7 +328,7 @@ describe('#803 KK5 gidiş-dönüş: girişsiz "Seyahatime al" → giriş → ayn
     mockOturum.hesapli = true;
     mockRouter.geriVar = true;
     ekran.rerender(<HazirPaylasimEkrani />);
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: SLUG, paylasim: '1', al: '1' } }));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: SLUG, link: '1', paylasim: '1', al: '1' } }));
     expect(await gercek.bekleyenHaziriAl()).toBeNull();
     expect(geziAcilislari()).toHaveLength(1);
   });
