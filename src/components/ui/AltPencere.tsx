@@ -1,7 +1,8 @@
 import type { ReactNode, Ref } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View, type ScrollView, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, type ScrollView, type StyleProp, type ViewStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal, ModalPerde } from '@/components/ui/HareketliModal';
 import { CekilenSayfa, modalKokuStili, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { anaV5, renk } from '@/theme';
 
@@ -56,10 +57,10 @@ export function AltPencere({ acik, onKapat, children, kaydirilir, klavye, kaydir
   const durak = gorunus === 'durak';
   const dv = gorunus === 'davet' || v11 || durak;
   return (
-    <Modal visible={acik} transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal visible={acik} onRequestClose={onKapat}>
       <GestureHandlerRootView style={modalKokuStili}>
         <KeyboardAvoidingView style={s.klavye} enabled={!!klavye} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[s.perde, v5 && s.perdeYok, v6 && s.perdeV6, dv && s.perdeDavet]}>
+          <ModalPerde style={[s.perde, v5 && s.perdeYok, v6 && s.perdeV6, dv && s.perdeDavet]}>
             <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} disabled={kilitli} accessibilityLabel={kapatEtiketi} accessibilityState={{ disabled: kilitli }} />
             <CekilenSayfa onKapat={onKapat} kilitli={kilitli} style={[s.sayfa, v5 && s.sayfaV5, v6 && s.sayfaV6, dv && s.sayfaDavet, kaydirilir && s.sinirli]}>
               <View style={[s.tutamac, (v5 || v6) && s.tutamacV5, v6 && s.tutamacV6, dv && s.tutamacDavet, v11 && s.tutamacV11, durak && s.tutamacDurak]} />
@@ -71,10 +72,10 @@ export function AltPencere({ acik, onKapat, children, kaydirilir, klavye, kaydir
                 <View style={[s.icerik, v6 && s.icerikV6, dv && s.icerikDavet, stil]}>{children}</View>
               )}
             </CekilenSayfa>
-          </View>
+          </ModalPerde>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

@@ -2,9 +2,10 @@
 // SIĞDIRALIM?" altında uygulanabilen seçenekler (Süreleri kısalt · Günleri uzat · Listede kalsın), seçili seçeneğin gün gün
 // önizlemesi, "N mekanı dağıt" ve "Süreleri sonra Plan'da tek tek değiştirebilirsin." Hesap saf (features/listem/sigmayanlar).
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal, ModalPerde } from '@/components/ui/HareketliModal';
 import { Buton } from '@/components/ui/Buton';
 import { CekilenSayfa, modalKokuStili, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { kalinParcalar } from '@/features/icerik/aktar';
@@ -75,9 +76,9 @@ export function SigmayanlarSayfasi({ hesap, gunler, mekanAdi, mesgul, onDagit, o
   };
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal onRequestClose={onKapat}>
       <GestureHandlerRootView style={modalKokuStili}>
-        <View style={s.perde}>
+        <ModalPerde style={s.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
           <CekilenSayfa onKapat={onKapat} style={s.kutu} accessibilityViewIsModal>
             <View style={s.tutamak} />
@@ -125,9 +126,9 @@ export function SigmayanlarSayfasi({ hesap, gunler, mekanAdi, mesgul, onDagit, o
               <Text style={s.not}>{t('listem.sigmayan.not')}</Text>
             </SayfaKaydirici>
           </CekilenSayfa>
-        </View>
+        </ModalPerde>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

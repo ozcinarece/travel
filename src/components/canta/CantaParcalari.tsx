@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type AccessibilityRole } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BildirimKabi } from '@/components/ui/BildirimKabi';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
 import { trBuyuk, type CantaKisi } from '@/features/canta/canta';
@@ -176,14 +177,14 @@ export function useBantBoslugu(bant: ReactNode, { taban = LISTE_ALT_BOSLUK, alt 
 export function CantaBandi({ metin, eylem, olay }: { metin: string; eylem?: { metin: string; onPress: () => void }; olay?: unknown }) {
   useOlayDuyurusu(eylem ? `${metin}. ${eylem.metin}` : metin, olay);
   return (
-    <View style={s.bant} testID="canta-bandi">
+    <BildirimKabi style={s.bant} testID="canta-bandi">
       <Text style={s.bantMetin}>{metin}</Text>
       {eylem ? (
         <Pressable accessibilityRole="button" accessibilityLabel={eylem.metin} onPress={eylem.onPress} hitSlop={8} style={s.bantDugme}>
           <Text style={s.bantDugmeMetin}>{eylem.metin}</Text>
         </Pressable>
       ) : null}
-    </View>
+    </BildirimKabi>
   );
 }
 

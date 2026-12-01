@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import { BildirimKabi } from '@/components/ui/BildirimKabi';
 import { Ikon } from '@/components/ui/Ikon';
 import { YERLESTIR_BILDIRIMI_MS, YERLESTIRILDI_MS, type YerlestirmeKutusu } from '@/features/yerler/gunBaglami';
 import type { Gun } from '@/lib/tipler';
@@ -109,7 +110,7 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
     );
   });
   return (
-    <View style={[s.kap, { bottom: alt }]} testID="gune-yerlestir-bildirimi">
+    <BildirimKabi style={[s.kap, { bottom: alt }]} testID="gune-yerlestir-bildirimi">
       <View style={s.ust}>
         <View style={s.tik}>
           <Ikon ad="tik" boyut={13} renk={r.tik} kalinlik={2.6} />
@@ -145,7 +146,7 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
           </Pressable>
         </>
       ) : null}
-    </View>
+    </BildirimKabi>
   );
 }
 

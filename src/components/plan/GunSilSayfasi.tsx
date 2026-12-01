@@ -1,9 +1,10 @@
 // #554 KK5 (UX önerileri kanvası `Plan_v7p_Haller` 4b): gün silme onayı — sistem uyarısı yerine Plan çekmecesi. Başlık
 // "{Gün} {gün no} silinsin mi?", metin "{n} durak Listem'e döner; yerler silinmez." (durak yoksa "Bu günde durak yok."),
 // kırmızı "Günü sil", altta büyük "Vazgeç". Silmede günün durakları gider (stops cascade), mekanlar kalır → Listem'de bekler.
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal, ModalPerde } from '@/components/ui/HareketliModal';
 import { v7pCekmece } from '@/components/program/SecimMenusu';
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { t } from '@/i18n';
@@ -28,9 +29,9 @@ export function gunSilMetni(durakSayisi: number, sonGun: boolean): string {
 
 export function GunSilSayfasi({ gun, baslik, durakSayisi, sonGun, onSil, onKapat }: Props) {
   return (
-    <Modal visible={!!gun} transparent animationType="fade" onRequestClose={onKapat}>
+    <HareketliModal visible={!!gun} onRequestClose={onKapat}>
       <GestureHandlerRootView style={modalKokuStili}>
-        <View style={v7pCekmece.perde}>
+        <ModalPerde style={v7pCekmece.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
           <CekilenSayfa onKapat={onKapat} style={v7pCekmece.kutu}>
             <View style={v7pCekmece.tutamac} />
@@ -45,9 +46,9 @@ export function GunSilSayfasi({ gun, baslik, durakSayisi, sonGun, onSil, onKapat
               <Text style={v7pCekmece.vazgecMetin}>{t('genel.vazgec')}</Text>
             </Pressable>
           </CekilenSayfa>
-        </View>
+        </ModalPerde>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

@@ -2,9 +2,10 @@
 // seçimi, secim=1) + seyahatte kullanılan oteller + "Otel yok". GunOteliSayfasi'nın (#56) gün/kapsam mantığı olmayan hali.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal, ModalPerde } from '@/components/ui/HareketliModal';
 import { CekilenSayfa, modalKokuStili, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { Ikon } from '@/components/ui/Ikon';
 import { GoogleAtfi } from '@/components/yerler/GoogleAtfi';
@@ -82,10 +83,10 @@ export function OtelSecSayfasi({ acik, baslik, seyahat, konaklamalar, onKapat, o
   };
 
   return (
-    <Modal visible={acik && !haritada} transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal visible={acik && !haritada} onRequestClose={onKapat}>
       <GestureHandlerRootView style={modalKokuStili}>
         {/* #117 KK5a: Android'de de klavye kadar yukarı kalk (Modal içinde pencere yeniden boyutlanmaz). */}
-        <KeyboardAvoidingView style={s.perde} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}>
+        <ModalPerde klavye style={s.perde} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
           <CekilenSayfa onKapat={onKapat} style={s.kutu}>
             <View style={s.tutamak} />
@@ -153,9 +154,9 @@ export function OtelSecSayfasi({ acik, baslik, seyahat, konaklamalar, onKapat, o
               {hata ? <Text style={s.hata}>{hata}</Text> : null}
             </SayfaKaydirici>
           </CekilenSayfa>
-        </KeyboardAvoidingView>
+        </ModalPerde>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

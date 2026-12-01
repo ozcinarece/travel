@@ -96,7 +96,7 @@ function ListendekiSatiri({ satir, foto, fotosuz }: { satir: ListendekiSatir; fo
   return (
     <View style={s.satir} testID={`listende-${satir.placeId}`}>
       <View style={s.bilgi} accessible accessibilityLabel={[satir.ad, satir.alt].filter(Boolean).join(', ')}>
-        {fotosuz ? null : <View style={s.foto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : <Kamera />}</View>}
+        {fotosuz ? null : <View style={s.foto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Kamera />}</View>}
         <View style={s.metin}>
           <Text style={s.ad} numberOfLines={1}>
             {satir.ad}

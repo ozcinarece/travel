@@ -47,7 +47,7 @@ export function FotoSayfasi({ foto, hazirUri, yukle }: { foto: Foto; hazirUri: s
   const uri = hazirUri ?? sorgu.data ?? null;
   return (
     <View style={s.sayfa}>
-      {uri ? <GoogleFoto source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
+      {uri ? <GoogleFoto source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       {/* #359 KK2: yazarın Google sayfası varsa kutu bağlantı (#351 ile aynı davranış). */}
       <GoogleFotoAtfi yazar={foto.yazar} uri={foto.yazar_uri} />
     </View>

@@ -3,10 +3,12 @@
 // #800 KK3/KK6: Çanta satırları da kullanır — düğme metni ("Sil", "Bu geziden çıkar"), genişliği ve köşesi verilebilir.
 // #817 (kanvas r40 `Canta_v21_Ver` 2 · `Canta_v21_Ortak` 6a): `ek` — çıkar düğmesinin soluna ikinci düğme ("Ver", 92 px Gece,
 // yalnız yazı); `ikon` false: çöp ikonsuz yalnız yazı (ortak satırda "Sil").
-import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { Ikon } from '@/components/ui/Ikon';
+import { useHareketiAzalt, YAY } from '@/lib/hareket';
 import { t } from '@/i18n';
 import { renk, yazi } from '@/theme';
 
@@ -18,13 +20,22 @@ export type KaydirmaEki = { metin: string; zemin: string; genislik: number; onPr
 type Props = { children: ReactNode; onCikar: () => void; etiket: string; metin?: string; genislik?: number; kose?: number; ek?: KaydirmaEki; ikon?: boolean };
 
 export function KaydirilirSatir({ children, onCikar, etiket, metin = t('listem.cikar'), genislik: cikarGenislik = GENISLIK, kose = 14, ek, ikon = true }: Props) {
-  const [x] = useState(() => new Animated.Value(0));
+  // #921: yerleşme hareket dosyasının sekmeyen yayıyla, UI iş parçacığında; hareketi azaltta anında.
+  const x = useSharedValue(0);
+  const azalt = useHareketiAzalt();
+  // Kaydırma işleyicisi bir kez kurulur; ayarın son hali buradan okunur.
+  const azaltRef = useRef(azalt);
+  useEffect(() => {
+    azaltRef.current = azalt;
+  }, [azalt]);
+  const kayma = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   const acik = useRef(false);
   // Açıkken satırın kaydığı toplam genişlik (ek varsa iki düğme).
   const genislik = cikarGenislik + (ek?.genislik ?? 0);
   const yerles = (ac: boolean) => {
     acik.current = ac;
-    Animated.spring(x, { toValue: ac ? -genislik : 0, useNativeDriver: true, bounciness: 0, speed: 20 }).start();
+    const hedef = ac ? -genislik : 0;
+    x.set(azaltRef.current ? hedef : withSpring(hedef, YAY.sayfa));
   };
   // Ref yalnız jest işleyicilerinin içinde okunur (render sırasında değil).
   const pan = useMemo(
@@ -32,7 +43,7 @@ export function KaydirilirSatir({ children, onCikar, etiket, metin = t('listem.c
       // eslint-disable-next-line react-hooks/refs
       PanResponder.create({
         onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
-        onPanResponderMove: (_e, g) => x.setValue(Math.min(0, Math.max(-genislik * 1.4, (acik.current ? -genislik : 0) + g.dx))),
+        onPanResponderMove: (_e, g) => x.set(Math.min(0, Math.max(-genislik * 1.4, (acik.current ? -genislik : 0) + g.dx))),
         onPanResponderRelease: (_e, g) => yerles((acik.current ? -genislik : 0) + g.dx < -genislik / 2),
         onPanResponderTerminate: () => yerles(acik.current),
       }),
@@ -68,7 +79,7 @@ export function KaydirilirSatir({ children, onCikar, etiket, metin = t('listem.c
           {metin}
         </Text>
       </Pressable>
-      <Animated.View style={[s.on, { transform: [{ translateX: x }] }]} {...pan.panHandlers}>
+      <Animated.View style={[s.on, kayma]} {...pan.panHandlers}>
         {children}
       </Animated.View>
     </View>

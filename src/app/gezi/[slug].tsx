@@ -325,7 +325,7 @@ export default function GeziEkrani() {
   const sekmeler = yaziVar ? <Sekmeler deger={aktifSekme} onDeger={sekmeSec} /> : null;
   const kucukKapak = (boyut: number, kose: number) => (
     <View style={[s.kapak, { width: boyut, height: boyut, borderRadius: kose }]}>
-      {kapakUri ? <Foto source={{ uri: kapakUri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} /> : <AmacKapagi ton={ton} yukseklik={boyut} kose={kose} daire={false} />}
+      {kapakUri ? <Foto source={{ uri: kapakUri }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} /> : <AmacKapagi ton={ton} yukseklik={boyut} kose={kose} daire={false} />}
     </View>
   );
 
@@ -366,7 +366,7 @@ export default function GeziEkrani() {
         onPress={() => paneliAc(placeId, hafif, listedeki(placeId)?.default_minutes ?? durak?.sure_dk)}
         style={({ pressed }) => [s.yaziSatir, pressed && { opacity: 0.85 }]}
         testID="gezi-yazi-mekan">
-        <View style={s.yaziFoto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : <Kamera />}</View>
+        <View style={s.yaziFoto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Kamera />}</View>
         <View style={s.yaziMetin}>
           <Text style={s.yaziAd} numberOfLines={1}>
             {hafif.ad}

@@ -1,6 +1,7 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal, ModalPerde } from '@/components/ui/HareketliModal';
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { t } from '@/i18n';
 import { minDokunma, renk, yazi } from '@/theme';
@@ -46,9 +47,9 @@ export const v7pCekmece = StyleSheet.create({
 export function SecimMenusu({ acik, baslik, secenekler, onKapat, gorunus, onKapandi }: Props) {
   const v = gorunus === 'v7p';
   return (
-    <Modal visible={acik} transparent animationType="fade" onRequestClose={onKapat} onDismiss={onKapandi}>
+    <HareketliModal visible={acik} onRequestClose={onKapat} onDismiss={onKapandi}>
       <GestureHandlerRootView style={modalKokuStili}>
-        <View style={v ? v7pCekmece.perde : s.perde}>
+        <ModalPerde style={v ? v7pCekmece.perde : s.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
           <CekilenSayfa onKapat={onKapat} style={v ? v7pCekmece.kutu : s.kutu}>
             {v ? <View style={v7pCekmece.tutamac} /> : null}
@@ -83,9 +84,9 @@ export function SecimMenusu({ acik, baslik, secenekler, onKapat, gorunus, onKapa
               <Text style={v ? v7pCekmece.vazgecMetin : s.vazgecMetin}>{t('genel.vazgec')}</Text>
             </Pressable>
           </CekilenSayfa>
-        </View>
+        </ModalPerde>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

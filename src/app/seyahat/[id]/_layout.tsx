@@ -8,6 +8,7 @@ import { useSeyahatCanli } from '@/features/mekanlar/sorgular';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { kendiSildiklerim, seyahatYokMu } from '@/features/seyahatler/silme';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
+import { useYiginAyari } from '@/lib/hareket';
 import { supabase } from '@/lib/supabase';
 import type { SeyahatOzet } from '@/lib/tipler';
 
@@ -18,13 +19,14 @@ export default function SeyahatLayout() {
   const kimlik = Array.isArray(id) ? id[0] : id;
   useSeyahatCanli(kimlik);
   useSilinmeBekcisi(kimlik);
+  const ayar = useYiginAyari();
   // #61 §6: pin PNG'leri sekmeye girmeden belleğe alınır; harita açıldığında bekleme olmaz.
   useEffect(() => {
     pinGorselleriniYukle();
   }, []);
   return (
     <SeyahatIdSaglayici id={kimlik}>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={ayar}>
         <Stack.Screen name="(sekmeler)" />
         {/* #80: mekan detayı sayfa değil panel (Keşfet / Program içinde); bu rota yalnız eski derin linki yönlendirir. */}
         <Stack.Screen name="mekan/[placeId]" />

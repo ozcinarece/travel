@@ -5,10 +5,11 @@
 // açıklama paragrafı kalktı; tek durak sayfadaki satırın "+"sıyla eklenir. "Yeni seyahat" sihirbaza gitmez (#193): aynı sayfada
 // şehir (gezinin, kilitli), kaç gün, ne zaman; seyahat ve plan tek işlemde açılır.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 
+import { HareketliModal, ModalPerde } from '@/components/ui/HareketliModal';
 import { HedefSeridi } from '@/components/icerik/HedefSeridi';
 import { Buton } from '@/components/ui/Buton';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
@@ -95,9 +96,9 @@ export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, on
   const [seciciAcik, setSeciciAcik] = useState(ilkSeciciAcik);
   const [form, setForm] = useState<Form>(() => ({ gunSayisi: gunSiniri(gezi.gezi_gunleri.length || gezi.gun_sayisi || 1), baslangic: null, tarihsiz: false }));
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal onRequestClose={onKapat}>
       <GestureHandlerRootView style={modalKokuStili}>
-        <View style={s.perde}>
+        <ModalPerde style={s.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
           <CekilenSayfa onKapat={onKapat} style={s.kutu} accessibilityViewIsModal>
             <View style={s.tutamak} />
@@ -138,9 +139,9 @@ export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, on
               </>
             )}
           </CekilenSayfa>
-        </View>
+        </ModalPerde>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

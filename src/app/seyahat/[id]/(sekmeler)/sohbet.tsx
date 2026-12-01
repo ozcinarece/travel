@@ -713,7 +713,7 @@ function FotoMesaji({ yol, not, benim }: { yol: string; not: string; benim: bool
     <View style={[s.fotoBalon, benim ? s.fotoBalonBenim : s.fotoBalonDiger]}>
       <View style={s.foto}>
         {adres.data ? (
-          <Foto source={{ uri: adres.data }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessibilityLabel={t('sohbet.foto.gonderilen')} />
+          <Foto source={{ uri: adres.data }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={t('sohbet.foto.gonderilen')} />
         ) : (
           <ActivityIndicator color={benim ? renk.zemin : renk.ana} />
         )}

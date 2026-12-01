@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal, ModalPerde } from '@/components/ui/HareketliModal';
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { Buton } from '@/components/ui/Buton';
 import { t } from '@/i18n';
@@ -52,9 +53,11 @@ export function TarihSecici({ acik, deger, onKapat, onSec, tz }: Props) {
   const araliktaMi = (gun: Tarih) => !!gidis && !!donus && gidis < gun && gun < donus;
 
   return (
-    <Modal visible={acik} transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal visible={acik} onRequestClose={onKapat}>
       <GestureHandlerRootView style={modalKokuStili}>
-        <Pressable style={s.perde} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
+        <ModalPerde style={s.perde}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
+        </ModalPerde>
         <CekilenSayfa onKapat={onKapat} style={s.sayfa}>
           <Text style={s.baslik}>{!gidis || donus ? t('takvim.baslikGidis') : t('takvim.baslikDonus')}</Text>
 
@@ -132,7 +135,7 @@ export function TarihSecici({ acik, deger, onKapat, onSec, tz }: Props) {
           </View>
         </CekilenSayfa>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

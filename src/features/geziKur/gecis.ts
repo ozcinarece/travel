@@ -1,16 +1,20 @@
 // #870 (Ece isteği, 1 Aralık): ana sayfadaki "Nereye gitmek istersin?" kutusu → Kur v11 geçişi. Kutu ana sayfadaki yerinden
 // Kur'daki "Hangi şehir?" kutusunun yerine kayar, başlık ve altındakiler alttan gelir. Kur ekranının kendisi değişmez.
 // Bu dosyada yalnız saf kısım var (parametre çözümü, ölçü farkı, süreler); hareket `GeziKurEkrani`nde Reanimated ile.
+import { KUR_GECISI } from '@/lib/hareket';
 
 /** Kur'a giden parametre: `arama` = ana sayfa kutusundan, hareketli; `dogrudan` = hareketi azalt açık, geçişsiz (KK5). */
 export type GecisTuru = 'arama' | 'dogrudan';
 
-/** KK2: kutu ~280 ms. KK3: alttakiler ~240 ms, 60 ms gecikmeyle, 40 pt aşağıdan. KK4: geri solma ≤ 200 ms. */
-export const KUTU_MS = 280;
-export const ALT_MS = 240;
-export const ALT_GECIKME_MS = 60;
-export const ALT_KAYMA = 40;
-export const GERI_MS = 200;
+/**
+ * KK2: kutu ~280 ms. KK3: alttakiler ~240 ms, 60 ms gecikmeyle, 40 pt aşağıdan. KK4: geri solma ≤ 200 ms.
+ * #921 KK6: değerler hareket dosyasından (`KUR_GECISI`); görünüş aynı.
+ */
+export const KUTU_MS = KUR_GECISI.kutu;
+export const ALT_MS = KUR_GECISI.alt;
+export const ALT_GECIKME_MS = KUR_GECISI.altGecikme;
+export const ALT_KAYMA = KUR_GECISI.altKayma;
+export const GERI_MS = KUR_GECISI.geri;
 /** Ana sayfa kutusunun ölçüsü bu kadar sürede gelmezse Kur ölçüsüz açılır (KK6). */
 export const OLCU_BEKLEME_MS = 120;
 /** Ana sayfa kutusuna art arda dokunuşta tek Kur açılır; kilit bu süre sonra açılır. */

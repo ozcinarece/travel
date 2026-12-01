@@ -1,8 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal, ModalPerde } from '@/components/ui/HareketliModal';
 import { CekilenSayfa, modalKokuStili, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
@@ -152,9 +153,9 @@ export function GunOteliSayfasi({ seyahat, gun, gunler, konaklamalar, referans, 
   ];
 
   return (
-    <Modal visible={!haritada} transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal visible={!haritada} onRequestClose={onKapat}>
       <GestureHandlerRootView style={modalKokuStili}>
-        <KeyboardAvoidingView style={s.perde} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ModalPerde klavye style={s.perde} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
           <CekilenSayfa onKapat={onKapat} style={s.kutu}>
             <View style={s.tutamak} />
@@ -285,9 +286,9 @@ export function GunOteliSayfasi({ seyahat, gun, gunler, konaklamalar, referans, 
               <Buton baslik={t('gunOteli.kaydet')} onPress={kaydet} yukleniyor={kaydediliyor} stil={s.kaydet} />
             </SayfaKaydirici>
           </CekilenSayfa>
-        </KeyboardAvoidingView>
+        </ModalPerde>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

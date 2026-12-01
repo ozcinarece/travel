@@ -83,7 +83,7 @@ export function YerSatiri({ ad, alt, neden, foto, ekle, onPress, ayrac }: Props)
   const metinler = ekle ? ekleMetinleri(ad, ekle) : null;
   const icerik = (
     <>
-      <View style={s.foto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : <Kamera />}</View>
+      <View style={s.foto}>{foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Kamera />}</View>
       <View style={s.metin}>
         <Text style={s.ad} numberOfLines={1}>
           {ad}

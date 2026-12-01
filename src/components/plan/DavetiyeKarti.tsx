@@ -44,7 +44,7 @@ export function DavetiyeKarti(p: DavetiyeKartiProps) {
       <View style={s.kart} accessible={false}>
         <View style={s.kapak}>
           {p.kapak.uri ? (
-            <Foto source={{ uri: p.kapak.uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} />
+            <Foto source={{ uri: p.kapak.uri }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
           ) : (
             <SeyahatKapagi kimlik={p.kapakKimlik} yukseklik={170} kose={0} />
           )}

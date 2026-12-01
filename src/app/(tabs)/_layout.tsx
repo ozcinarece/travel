@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 
 import { yiginGecisi } from '@/features/geziKur/gecis';
+import { useYiginAyari } from '@/lib/hareket';
 
 // #275 → #405 (UX önerileri kanvası, `Ana_v6_Kesfet` · `Ana_v6_Seyahatlerim`): uygulama alt menüsü geri geldi. Yığının
 // ilk ekranı `(menu)` sekmeleri (Keşfet · Seyahatlerim · Profil); sihirbaz ve Kaydettiklerim sekmelerin üstüne açılır, alt menü
@@ -14,11 +15,12 @@ import { yiginGecisi } from '@/features/geziKur/gecis';
 export const unstable_settings = { anchor: '(menu)' };
 
 export default function AnaYiginLayout() {
+  const ayar = useYiginAyari();
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={ayar}>
       <Stack.Screen name="(menu)" />
       {/* #870 KK1 · KK4 · KK5: ana sayfa kutusundan gelince yatay kayma yok; geçişi Kur kendisi yapar, yığın yalnız kısa solma
-          (geri de solmayla). Hareketi azalt açıksa geçiş yok. Diğer girişler varsayılan geçişte. */}
+          (geri de solmayla). Hareketi azalt açıksa geçiş yok. Diğer girişler yığının geçişinde (#921). */}
       <Stack.Screen name="yeni" options={({ route }) => yiginGecisi((route.params as { gecis?: string } | undefined)?.gecis) ?? {}} />
       <Stack.Screen name="kaydettiklerim" />
       <Stack.Screen name="profil" />

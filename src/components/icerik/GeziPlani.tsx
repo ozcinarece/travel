@@ -88,7 +88,7 @@ function GunBolumu({ gun, canli, listede, mesgulId, onDurakEkle, eklePasif, onDu
               <View style={[s.numara, { backgroundColor: rengi }]}>
                 <Text style={s.numaraMetin}>{i + 1}</Text>
               </View>
-              <View style={s.foto}>{c?.foto_uri ? <Foto source={{ uri: c.foto_uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={120} /> : <Kamera />}</View>
+              <View style={s.foto}>{c?.foto_uri ? <Foto source={{ uri: c.foto_uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Kamera />}</View>
               <View style={s.metin}>
                 <Text style={s.ad} numberOfLines={1}>
                   {d.ad}

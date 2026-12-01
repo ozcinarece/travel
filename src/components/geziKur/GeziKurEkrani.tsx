@@ -8,7 +8,7 @@
 import { router } from 'expo-router';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -28,6 +28,7 @@ import {
   type Suzgec,
 } from '@/features/geziKur/geziKur';
 import { ALT_GECIKME_MS, ALT_KAYMA, ALT_MS, kutuBaslangicFarki, KUTU_MS, yatayBaslangicFarki, type AramaGecisi } from '@/features/geziKur/gecis';
+import { KUR_GECISI } from '@/lib/hareket';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
 import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
 import { useKesfetAkisi, type AkisGezisi } from '@/features/icerik/kesfetAkisi';
@@ -224,8 +225,8 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
 
 /** `s.kutu` yan boşluğu; #901 yatay açılış bunun üstüne eklenir. */
 const KUTU_KENAR = 16;
-const KUTU_EGRI = { duration: KUTU_MS, easing: Easing.out(Easing.cubic) };
-const ALT_EGRI = { duration: ALT_MS, easing: Easing.out(Easing.cubic) };
+const KUTU_EGRI = { duration: KUTU_MS, easing: KUR_GECISI.egri };
+const ALT_EGRI = { duration: ALT_MS, easing: KUR_GECISI.egri };
 
 /**
  * #870 KK2–KK7: ana sayfa kutusundan açılış. Kutu ana sayfadaki yerinden kendi yerine kayar (~280 ms) ve yer tutucu yumuşak

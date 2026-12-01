@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AcilisKapisi, KokHataEkrani, KokSaglayicilari, kokuBaslat } from '@/components/kok/KokKabugu';
 import { ilkAcilisiKaydet } from '@/features/olcum/ilkAcilis';
 import { acilisGecisi } from '@/lib/acilis';
+import { useYiginAyari } from '@/lib/hareket';
 import { hataRaporunuBaslat, hataRaporuyla } from '@/lib/hataRaporu';
 
 hataRaporunuBaslat();
@@ -21,8 +22,10 @@ function Kok() {
 }
 
 function Yigin({ girisTamam }: { girisTamam: boolean }) {
+  // #921: her ekran geçişi hareket dosyasından (iOS 280 ms sağdan, Android iOS gibi; hareketi azaltta kısa solma).
+  const ayar = useYiginAyari();
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={ayar}>
       <Stack.Protected guard={!girisTamam}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
@@ -32,7 +35,7 @@ function Yigin({ girisTamam }: { girisTamam: boolean }) {
         {/* #98: yalnız sihirbaz / günün oteli "Haritadan" seçimi (secim=1); 3.3 tek başına akış kalktı. */}
         <Stack.Screen name="yeni/otel" />
         {/* #283 inceleme 2 · 2: açılış kuralının Gezi'ye geçişi (`acilis=1`) animasyonsuz. */}
-        <Stack.Screen name="seyahat/[id]" options={({ route }) => ({ animation: acilisGecisi(route.params) ? 'none' : 'default' })} />
+        <Stack.Screen name="seyahat/[id]" options={({ route }) => (acilisGecisi(route.params) ? { animation: 'none' } : {})} />
         {/* #97: ana sayfa içerik rotaları. */}
         <Stack.Screen name="ara" />
         <Stack.Screen name="geziler" />

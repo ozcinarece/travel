@@ -287,7 +287,7 @@ function Kart({ kart, kartlar, genislik, gezi, tz, konum, gunRenk, aktif, fotoIs
           </View>
           {/* 12c-C: atlananda foto zemini Buz. */}
           <View style={[s.foto, { backgroundColor: hal === 'atlandi' ? renk.yuzey : kategoriRenk + '33' }]}>
-            {foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
+            {foto ? <Foto source={{ uri: foto }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
           </View>
         </View>
         <View style={s.dugmeler}>

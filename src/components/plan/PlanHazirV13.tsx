@@ -3,10 +3,11 @@
 // kartın kendisi `DavetiyeKarti`, KK2'de web davet sayfasıyla ortak). Kartın altında "Arkadaşların bu kartı görecek" 13;
 // turuncu "Davetiyeyi gönder" (52 pt) ve altında "Plana geç" 15/700 Gece.
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { HareketliModal, ModalSayfa } from '@/components/ui/HareketliModal';
 import { TuruncuDugme } from '@/components/gezi/SeyahatV7';
 import { DavetiyeKarti, type DavetEden } from '@/components/plan/DavetiyeKarti';
 import { Ikon } from '@/components/ui/Ikon';
@@ -44,8 +45,8 @@ type Props = {
 export function PlanHazirV13(p: Props) {
   const kenar = useSafeAreaInsets();
   return (
-    <Modal visible={p.acik} animationType="slide" onRequestClose={p.onKapat} onShow={p.onGorundu}>
-      <View style={s.ekran} testID="plan-hazir">
+    <HareketliModal visible={p.acik} onRequestClose={p.onKapat} onShow={p.onGorundu}>
+      <ModalSayfa style={s.ekran} testID="plan-hazir">
         {/* Kanvas: X ikonunun üstü durum çubuğunun 5 altında, başlık bloğu 6 altında; 44'lük kutu dikeyde negatif boşlukla. */}
         <View style={[s.ust, { paddingTop: kenar.top + 5 }]}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('planV13.hazir.kapat')} onPress={p.onKapat} style={({ pressed }) => [s.kapat, pressed && { opacity: 0.6 }]}>
@@ -84,8 +85,8 @@ export function PlanHazirV13(p: Props) {
           </View>
         ) : null}
         {p.children}
-      </View>
-    </Modal>
+      </ModalSayfa>
+    </HareketliModal>
   );
 }
 

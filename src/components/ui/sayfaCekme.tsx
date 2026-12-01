@@ -3,8 +3,13 @@
 // kaydırma görünümünün yerel jestiyle EŞZAMANLI çalışır; içerik en üstteyken aşağı çekiş sayfayı taşır, değilse önce içerik kayar.
 // Sayfada aşağı çekmeyi kullanan başka bir işlev (ör. Program'da ≡ ile sıralama) `useSayfaKilidi` ile önceliği alır.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
-import { Animated, ScrollView, StyleSheet, TextInput, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, type NativeGesture, type PanGesture } from 'react-native-gesture-handler';
+import Animated, { cancelAnimation, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import { useModalGecisi, useSayfaGecisStili } from '@/components/ui/HareketliModal';
+import { YAY, ZAMAN } from '@/lib/hareket';
 
 /** Jestin sayfayı taşımaya başlaması için gereken dikey yol (px). */
 export const CEKME_ESIGI = 8;
@@ -231,12 +236,12 @@ export function kapatilsinMi(b: Birakis, yukseklik: number): boolean {
   return b.dy > Math.max(80, yukseklik * 0.25) || (b.vy > 1 && b.dy > 20);
 }
 
-const YAY = { useNativeDriver: true, tension: 140, friction: 20 } as const;
-
 /**
  * #164 KK7–8: Modal alt sayfanın kendisi (beyaz kutu). Tutamaktan ya da içeriğin herhangi bir yerinden aşağı çekilince sayfa
  * parmağı izler; yeterince çekilince (ya da fırlatılınca) aşağı kayıp `onKapat` çağrılır, değilse yerine yaylanır. Modal'ın
  * kökü `GestureHandlerRootView` olmalı (Android'de Modal ayrı pencere).
+ * #921: hareket Reanimated ile (UI iş parçacığı), değerler `@/lib/hareket`: geri dönüş sekmeyen yay, bırakılan parmağın hızını
+ * devralır; kapanış 200 ms'de aşağı. `HareketliModal` içindeyse açılış/kapanış yayı da bu kutuya uygulanır.
  */
 export function CekilenSayfa({
   onKapat,
@@ -252,8 +257,10 @@ export function CekilenSayfa({
   /** #614 madde 7: kilitliyken (ör. gönderim sürerken) çekme jesti hiç başlamaz; sayfa kaymaz, geri yaylanmaz. */
   kilitli?: boolean;
 }) {
-  const [y] = useState(() => new Animated.Value(0));
+  const y = useSharedValue(0);
   const yukseklik = useRef(0);
+  const modal = useModalGecisi();
+  const gecisStili = useSayfaGecisStili(y);
   // Üst bileşen kapatmazsa (ör. işlem sürerken) sayfa ekran dışında kalmasın: kısa süre sonra hâlâ kuruluysa yerine döner.
   const geriDonus = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -262,30 +269,41 @@ export function CekilenSayfa({
     },
     [],
   );
+  const kapandi = () => {
+    onKapat();
+    geriDonus.current = setTimeout(() => y.set(withSpring(0, YAY.sayfa)), GERI_DONUS_MS);
+  };
   const { govde, deger } = useIcerikCekme({
     etkin: !kilitli,
-    onBasla: () => y.stopAnimation(),
-    onCek: (dy) => y.setValue(dy),
+    onBasla: () => cancelAnimation(y),
+    onCek: (dy) => y.set(dy),
     onBirak: (b) => {
       if (kapatilsinMi(b, yukseklik.current))
-        Animated.timing(y, { toValue: yukseklik.current + 40, duration: 180, useNativeDriver: true }).start(() => {
-          onKapat();
-          geriDonus.current = setTimeout(() => Animated.spring(y, { toValue: 0, ...YAY }).start(), 500);
-        });
-      else Animated.spring(y, { toValue: 0, ...YAY }).start();
+        y.set(
+          withTiming(yukseklik.current + 40, ZAMAN.sayfaCikis, (bitti) => {
+            if (bitti) scheduleOnRN(kapandi);
+          }),
+        );
+      // Bırakılan parmağın yukarı hızı (px/ms → px/s) yaya devredilir; aşağı hız devredilmez (overshootClamping onu hedefe
+      // sıçratırdı). `overshootClamping` yerinden taşırmaz.
+      else y.set(withSpring(0, { ...YAY.sayfa, velocity: Math.min(0, b.vy * 1000) }));
     },
-    onIptal: () => Animated.spring(y, { toValue: 0, ...YAY }).start(),
+    onIptal: () => y.set(withSpring(0, YAY.sayfa)),
   });
   const olc = (e: LayoutChangeEvent) => {
     yukseklik.current = e.nativeEvent.layout.height;
+    modal?.olc(e.nativeEvent.layout.height);
   };
   return (
     <GestureDetector gesture={govde}>
-      <Animated.View style={[style, { transform: [{ translateY: y }] }]} onLayout={olc} collapsable={false} accessibilityViewIsModal={accessibilityViewIsModal}>
+      <Animated.View style={[style, gecisStili]} onLayout={olc} collapsable={false} accessibilityViewIsModal={accessibilityViewIsModal}>
         <SayfaCekmeSaglayici deger={deger}>{children}</SayfaCekmeSaglayici>
       </Animated.View>
     </GestureDetector>
   );
 }
+
+/** Kapatılan sayfa üst bileşen kapatmadıysa bu kadar sonra yerine döner. */
+const GERI_DONUS_MS = 500;
 
 export const modalKokuStili = StyleSheet.create({ kok: { flex: 1 } }).kok;

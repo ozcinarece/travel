@@ -5,9 +5,10 @@
 // iç içe pencere açmadan formun içinde açılır.
 // #224 (kanvas 25d): fiş ve Kaydet pencerenin altında sabit bir çubukta; klavye açıkken klavyenin hemen üstünde durur, form arkada
 // kayar. Kaydet kullanılamıyorsa nedeni çubukta tek satırla yazar; tutar alanı odaktayken 2 px vurgu kenarı alır.
+import { HareketliModal, ModalPerde } from '@/components/ui/HareketliModal';
 import { Foto } from '@/components/ui/Foto';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -96,19 +97,19 @@ function engelMetni(e: NonNullable<KaydetEngeli>, para: string) {
 
 export function HarcamaFormu(p: Props) {
   return (
-    <Modal visible={p.acik} transparent animationType="slide" onRequestClose={p.onKapat}>
+    <HareketliModal visible={p.acik} onRequestClose={p.onKapat}>
       <GestureHandlerRootView style={modalKokuStili}>
         {/* #224 KK1: Android'de de klavye kadar kalk (#117: Modal içinde pencere yeniden boyutlanmaz), alt çubuk klavyenin üstünde kalsın. */}
-        <KeyboardAvoidingView style={s.perde} behavior="padding">
+        <ModalPerde klavye style={s.perde} behavior="padding">
           <Pressable style={StyleSheet.absoluteFill} onPress={p.onKapat} accessibilityLabel={t('harcama.form.kapat')} />
           <CekilenSayfa onKapat={p.onKapat} style={s.sayfa}>
             <View style={s.tutamac} />
             {/* Üyeler gelmeden form açılmaz (bölüşüm kişileri ilk çizimde belirlenir). */}
             {p.acik ? p.uyeler.length ? <FormIcerigi key={`${p.harcama?.id ?? 'yeni'}:${p.durakId ?? ''}`} {...p} /> : <ActivityIndicator style={{ margin: 40 }} color={renk.ana} /> : null}
           </CekilenSayfa>
-        </KeyboardAvoidingView>
+        </ModalPerde>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

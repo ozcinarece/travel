@@ -79,6 +79,7 @@ import { usePuanKaydet, usePuanlar } from '@/features/puanlar/sorgular';
 import { hafifOnbellek, useHafifYerler, useOnizleme, useSaatOnbellegi } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
+import { hareketiAzaltAcik, SURE } from '@/lib/hareket';
 import { mesafeMetni } from '@/lib/mesafe';
 import { izBirak } from '@/lib/hataRaporu';
 import { onayIste } from '@/lib/onay';
@@ -544,7 +545,8 @@ function ProgramSekmesi({
     const order_key = arasindaAnahtar(liste[to - 1]?.order_key, liste[to + 1]?.order_key);
     // #53 §5 / #140 KK2: bırakınca numaralar, rota, saatler cihazda anında yeniden hesaplanır, satırlar animasyonla yer
     // değiştirir (iyimser önbellek); kayıt arka planda — Kaydet yok, başarıda başlıkta "Kaydedildi ✓".
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    // #921: liste öğesi yer değiştirme süresi hareket dosyasından (200 ms, yumuşak; hareketi azaltta yok).
+    if (!hareketiAzaltAcik()) LayoutAnimation.configureNext(LayoutAnimation.create(SURE.liste, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
     setKaydedildi(0);
     qc.setQueryData<Durak[]>(['duraklar', seyahat.id], (eski) => eski?.map((d) => (d.id === eleman.id ? { ...d, order_key } : d)));
     if (!gun.order_manual) qc.setQueryData<Gun[]>(['gunler', seyahat.id], (eski) => eski?.map((g) => (g.id === gun.id ? { ...g, order_manual: true } : g)));

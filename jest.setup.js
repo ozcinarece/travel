@@ -7,5 +7,7 @@ require('react-native-gesture-handler/jestSetup');
 
 // #870: Reanimated 4 ve worklets jest'te yerel modülsüz; resmi taklitler. Taklitte `useReducedMotion` yok, testler değiştirebilsin
 // diye `jest.fn` (varsayılan: hareketi azalt kapalı).
-jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+// #921: `scheduleOnRN` taklitte mikro görevle çalışır; React güncellemesi act dışında kalıp geç işleniyordu (ör. HareketliModal
+// kapanış hareketi bitince modalı kaldırması). Taklitte hareketler zaten anında bittiği için eşzamanlı çağrılır.
+jest.mock('react-native-worklets', () => ({ ...require('react-native-worklets/src/mock'), scheduleOnRN: (f, ...a) => f(...a) }));
 jest.mock('react-native-reanimated', () => ({ ...require('react-native-reanimated/mock'), useReducedMotion: jest.fn(() => false) }));

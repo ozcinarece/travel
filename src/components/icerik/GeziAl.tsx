@@ -4,8 +4,9 @@
 // seçili ve kısa bildirim (KK4 · KK7). Keşfet'e gidilmez. #408 KK6: "Yalnız mekanlar" yolu kalktı (tek durak satırın "+"sıyla).
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Buton } from '@/components/ui/Buton';
 import type { AktarmaPlani } from '@/features/icerik/aktar';
 import { useGeziAktar, useGezidenSeyahatAc } from '@/features/icerik/aktarSorgu';
@@ -107,7 +108,7 @@ export function GeziAlYukleyici({ slug, onKapat, ilkHedefId }: { slug: string; o
   const kimlik = useCallback((d: GeziDuragi) => canli.data?.get(d.id)?.place_id ?? d.place_id ?? null, [canli.data]);
   if (gezi.data) return <GeziAl gezi={gezi.data} kimlik={kimlik} ilkHedefId={ilkHedefId} onKapat={onKapat} gecis="push" />;
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onKapat}>
+    <HareketliModal gecis="solma" onRequestClose={onKapat}>
       <Pressable style={s.perde} onPress={onKapat} accessibilityLabel={t('genel.vazgec')}>
         <View style={s.kutu}>
           {gezi.isError ? (
@@ -120,7 +121,7 @@ export function GeziAlYukleyici({ slug, onKapat, ilkHedefId }: { slug: string; o
           )}
         </View>
       </Pressable>
-    </Modal>
+    </HareketliModal>
   );
 }
 

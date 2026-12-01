@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
+import { BildirimKabi } from '@/components/ui/BildirimKabi';
 import { t } from '@/i18n';
 import { bosluk, renk, yazi } from '@/theme';
 
@@ -9,9 +10,9 @@ import { bosluk, renk, yazi } from '@/theme';
 export function KisaBildirim({ metin, alt = 24 }: { metin: string | null; alt?: number }) {
   if (!metin) return null;
   return (
-    <View style={[s.kap, { bottom: alt }]} pointerEvents="none" accessibilityLiveRegion="polite">
+    <BildirimKabi style={[s.kap, { bottom: alt }]} pointerEvents="none" accessibilityLiveRegion="polite">
       <Text style={s.metin}>{metin}</Text>
-    </View>
+    </BildirimKabi>
   );
 }
 

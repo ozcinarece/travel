@@ -1,6 +1,7 @@
+import { HareketliModal, ModalPerde } from '@/components/ui/HareketliModal';
 import { Foto } from '@/components/ui/Foto';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CekilenSayfa, modalKokuStili, SayfaMetinAlani } from '@/components/ui/sayfaCekme';
@@ -43,9 +44,9 @@ export function PuanSayfasi(p: Props) {
     }
   };
   return (
-    <Modal visible={p.acik} transparent animationType="slide" onRequestClose={p.onKapat}>
+    <HareketliModal visible={p.acik} onRequestClose={p.onKapat}>
       <GestureHandlerRootView style={modalKokuStili}>
-        <KeyboardAvoidingView style={s.perde} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ModalPerde klavye style={s.perde} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Pressable style={StyleSheet.absoluteFill} onPress={p.onKapat} accessibilityLabel={t('program.puan.sonra')} />
           <CekilenSayfa onKapat={p.onKapat} style={s.kutu}>
             <View style={s.ust}>
@@ -97,9 +98,9 @@ export function PuanSayfasi(p: Props) {
               </Pressable>
             </View>
           </CekilenSayfa>
-        </KeyboardAvoidingView>
+        </ModalPerde>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
