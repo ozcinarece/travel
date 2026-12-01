@@ -39,7 +39,7 @@ export const BELDELER = [
 /**
  * Türkiye'nin resmî ilçe listesinde (İçişleri, 973 ilçe) birden çok ilde geçen ilçe adları. İl listelerimizde yalnız birinde
  * geçse bile adın hangi il olduğu belli değildir (ör. Ereğli: Konya ve Zonguldak): tabloya girmez, eşleşme null (Google yedeği).
- * "Akyaka" Kars'ın ilçesi ve Muğla'da belde: o da belirsiz.
+ * "Akyaka" Kars'ın ilçesi ve Muğla'da belde; "Ortahisar" Trabzon'un ilçesi ve Kapadokya'da (Ürgüp) belde: onlar da belirsiz.
  */
 export const RESMI_BELIRSIZ = [
   'Aksu', // Antalya, Isparta
@@ -57,6 +57,7 @@ export const RESMI_BELIRSIZ = [
   'Kemer', // Antalya, Burdur
   'Köprübaşı', // Manisa, Trabzon
   'Ortaköy', // Aksaray, Çorum
+  'Ortahisar', // Trabzon (ilçe), Nevşehir/Ürgüp (belde) — #787 KK4
   'Pazar', // Rize, Tokat
   'Pınarbaşı', // Kastamonu, Kayseri
   'Saray', // Tekirdağ, Van

@@ -75,7 +75,11 @@ export function ilEslesmesi(rehberSehir: { slug: string } | undefined, sehirAdi:
     .filter((p) => p.length >= 2)
     .map(slugUret);
   const il = parcalar.find((p) => ILLER[p]);
-  if (il) return eslesme(il, null);
+  if (il) {
+    // #787 KK1: "Bodrum, Muğla" — kalan parça aynı ilin ilçesiyse o ilçenin yerleri önde.
+    const ilceler = parcalar.flatMap((p) => (p !== il && ILCE_ILI[p]?.il === il ? ILCE_ILI[p].ilceler : []));
+    return eslesme(il, ilceler.length ? [...new Set(ilceler)] : null);
+  }
   const ilce = parcalar.map((p) => ILCE_ILI[p]).find(Boolean);
   return ilce ? eslesme(ilce.il, ilce.ilceler) : null;
 }

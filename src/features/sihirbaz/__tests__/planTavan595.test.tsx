@@ -31,6 +31,7 @@ const mekan = (i: number): Mekan =>
 /** Pazartesi kapalı: Sal–Paz 09:00–17:00. */
 const pztKapali: Periyot[] = [0, 2, 3, 4, 5, 6].map((gun) => ({ gun, ac: '09:00', kapaGun: gun, kapa: '17:00' }));
 const yer = (id: string, periyotlar: Periyot[] | null = pztKapali) => ({ place_id: id, ad: id, lat: 0, lng: 0, primary_type: null, tz: null, periyotlar }) as unknown as HafifYer;
+const ESKISEHIR = { slug: 'eskisehir', ad: 'Eskişehir', ilceler: null };
 
 beforeEach(() => {
   hafifOnbellek.temizle();
@@ -51,7 +52,7 @@ describe('#595 KK1 saat isteğine tavan', () => {
       { place_id: 'P30', sira: 1 },
     ];
     const casus = jest.spyOn(hafifOnbellek, 'getirHepsi').mockImplementation(async (ids) => Object.fromEntries(ids.map((id) => [id, yer(id)])));
-    const o = await planOnceliginiOku('t', mekanlar, [], true, { ilSlug: 'eskisehir' });
+    const o = await planOnceliginiOku('t', mekanlar, [], true, { ilEslesmesi: ESKISEHIR });
     expect(casus).toHaveBeenCalledTimes(1);
     const istenen = casus.mock.calls[0][0];
     expect(istenen).toHaveLength(15);
@@ -68,7 +69,7 @@ describe('#595 KK1 saat isteğine tavan', () => {
     const mekanlar = Array.from({ length: 30 }, (_, i) => mekan(i));
     hafifOnbellek.yaz([0, 1, 2, 3, 4].map((i) => yer(`P${i}`)), 'saatli');
     const casus = jest.spyOn(hafifOnbellek, 'getirHepsi').mockImplementation(async (ids) => Object.fromEntries(ids.map((id) => [id, yer(id)])));
-    const o = await planOnceliginiOku('t', mekanlar, [], true, { ilSlug: null });
+    const o = await planOnceliginiOku('t', mekanlar, [], true, { ilEslesmesi: null });
     const istenen = casus.mock.calls[0][0];
     expect(istenen).toHaveLength(15);
     expect(istenen).not.toContain('P0');
@@ -81,13 +82,13 @@ describe('#595 KK1 saat isteğine tavan', () => {
     const mekanlar = [mekan(1), mekan(2)];
     hafifOnbellek.yaz([yer('P1')], 'saatli');
     const casus = jest.spyOn(hafifOnbellek, 'getirHepsi').mockReturnValue(new Promise(() => undefined));
-    const o = await planOnceliginiOku('t', mekanlar, [], true, { ilSlug: null, saatSuresiMs: 20 });
+    const o = await planOnceliginiOku('t', mekanlar, [], true, { ilEslesmesi: null, saatSuresiMs: 20 });
     expect(casus.mock.calls[0][0]).toEqual(['P2']);
     expect(o.saatler?.get('P1')).toEqual(pztKapali);
     expect(o.saatler?.has('P2')).toBe(false);
     casus.mockClear();
     hafifOnbellek.yaz([yer('P2')], 'saatli');
-    await planOnceliginiOku('t', mekanlar, [], true, { ilSlug: null });
+    await planOnceliginiOku('t', mekanlar, [], true, { ilEslesmesi: null });
     expect(casus).not.toHaveBeenCalled();
   });
 });
@@ -95,7 +96,7 @@ describe('#595 KK1 saat isteğine tavan', () => {
 describe('#595 KK1 tarihsiz seyahat', () => {
   it('hafta günü yok → saat istenmez', async () => {
     const casus = jest.spyOn(hafifOnbellek, 'getirHepsi');
-    const o = await planOnceliginiOku('t', [mekan(1), mekan(2)], [], false, { ilSlug: null });
+    const o = await planOnceliginiOku('t', [mekan(1), mekan(2)], [], false, { ilEslesmesi: null });
     expect(casus).not.toHaveBeenCalled();
     expect(o.saatler).toBeUndefined();
   });
@@ -127,13 +128,13 @@ describe('#595 KK3 önizleme = Planı kur (aynı girdi)', () => {
     mockVeri.il_oneriler = [{ place_id: 'P3', sira: 1 }];
     hafifOnbellek.yaz([yer('P5'), yer('P0', null)], 'saatli');
     const casus = jest.spyOn(hafifOnbellek, 'getirHepsi');
-    const { result } = renderHook(() => usePlanOnizlemeOnceligi('t', mekanlar, [], true, 'eskisehir'), { wrapper: sarici() });
+    const { result } = renderHook(() => usePlanOnizlemeOnceligi('t', mekanlar, [], true, ESKISEHIR), { wrapper: sarici() });
     await waitFor(() => expect(result.current?.oylar).toBeDefined());
     expect(casus).not.toHaveBeenCalled();
 
     // Gerçek: diğerlerinin saati Google'dan "bilinmiyor" (null) gelsin → yalnız önbellektekiler kural uygular.
     casus.mockImplementation(async (ids) => Object.fromEntries(ids.map((id) => [id, yer(id, null)])));
-    const gercek = await planOnceliginiOku('t', mekanlar, [], true, { ilSlug: 'eskisehir' });
+    const gercek = await planOnceliginiOku('t', mekanlar, [], true, { ilEslesmesi: ESKISEHIR });
     const onizleme = planiHesapla({ mekanlar, gunler, duraklar: [], oncelik: result.current });
     const plan = planiHesapla({ mekanlar, gunler, duraklar: [], oncelik: gercek });
     expect(onizleme.atanmamis.map((m) => m.id)).toEqual(plan.atanmamis.map((m) => m.id));

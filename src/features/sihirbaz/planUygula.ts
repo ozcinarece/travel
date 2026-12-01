@@ -111,12 +111,13 @@ async function oylariOku(seyahatId: string): Promise<Map<string, number> | undef
 }
 
 /**
- * İl listesi sırası: place_id → sıra (yalnız seyahatin ilinin yayındaki listesi). `ilSlug` verilmezse seyahatten çözülür.
+ * İl listesi sırası: place_id → sıra (yalnız seyahatin ilinin yayındaki listesi). Eşleşme verilmezse seyahatten çözülür.
  * #777 KK2: ilçe/bölge seyahatinde sıra ekrandaki gibi (`ilceOnde`: önce o ilçeler, sonra ilin geri kalanı; her grupta `sira`).
+ * #787 KK2: dışarıdan il slug'ı değil `IlEslesmesi` gelir; ilçe bilgisi düşmez.
  */
-async function ilSirasiniOku(seyahatId: string, placeIdler: string[], ilSlug: string | null | undefined): Promise<Map<string, number> | undefined> {
+async function ilSirasiniOku(seyahatId: string, placeIdler: string[], eslesme: IlEslesmesi | null | undefined): Promise<Map<string, number> | undefined> {
   if (placeIdler.length === 0) return undefined;
-  const es = ilSlug !== undefined ? (ilSlug ? { slug: ilSlug, ilceler: null } : null) : await seyahatIlEslesmesi(seyahatId);
+  const es = eslesme !== undefined ? eslesme : await seyahatIlEslesmesi(seyahatId);
   const slug = es?.slug ?? null;
   // Başka ilin listesindeki sıra karışmaz: yalnız bu ilin listesi.
   if (!slug) return undefined;
@@ -177,21 +178,21 @@ export function saatIstenecekler(bos: Mekan[], oncelik: Pick<PlanOnceligi, 'oyla
  * ortak places-light önbelleğinden. #595 KK1: önbellekte saati olmayan yerlerden dağıtım sırasıyla en çok `SAAT_TAVANI`
  * tanesi istenir (tarihli seyahatte; ⌈N/25⌉ = 1 istek, en çok 15 Details). Saat okuması `SAAT_SURESI_MS` ile sınırlı;
  * aşılırsa yalnız önbellektekiler kullanılır. Saatler yalnız bellekte kalır. Her parça bağımsız: biri okunamazsa o kural
- * uygulanmaz, plan yine kurulur. `ilSlug` verilmezse seyahatten çözülür.
+ * uygulanmaz, plan yine kurulur. `ilEslesmesi` verilmezse seyahatten çözülür.
  */
 export async function planOnceliginiOku(
   seyahatId: string,
   mekanlar: Mekan[],
   duraklar: Durak[],
   tarihli: boolean,
-  secenek: { ilSlug?: string | null; saatSuresiMs?: number } = {},
+  secenek: { ilEslesmesi?: IlEslesmesi | null; saatSuresiMs?: number } = {},
 ): Promise<PlanOnceligi> {
   const { bos, placeIdler } = bosYerler(mekanlar, duraklar);
   if (bos.length === 0) return {};
   // Saat isteğinin sırası oy ve il sırasına bağlı (KK1): önce bu ikisi.
   const [oylar, ilSira] = await Promise.all([
     oylariOku(seyahatId).catch(() => undefined),
-    ilSirasiniOku(seyahatId, placeIdler, secenek.ilSlug).catch(() => undefined),
+    ilSirasiniOku(seyahatId, placeIdler, secenek.ilEslesmesi).catch(() => undefined),
   ]);
   // Tarihsiz seyahatte hafta günü yok → saat istenmez.
   const saatler = await (async () => {
@@ -211,19 +212,19 @@ export async function planOnceliginiOku(
  * kapalı günler. Google'a istek atmaz: oy ve il sırası DB'den, saat yalnız ortak önbellekten (geldikçe yeniden hesaplanır).
  * Oy ve il sırası ilk kez yüklenirken `undefined` döner (#617 KK3): önizleme o sırada sayı göstermez.
  */
-export function usePlanOnizlemeOnceligi(seyahatId: string | null, mekanlar: Mekan[] | undefined, duraklar: Durak[] | undefined, tarihli: boolean, ilSlug?: string | null): PlanOnceligi | undefined {
+export function usePlanOnizlemeOnceligi(seyahatId: string | null, mekanlar: Mekan[] | undefined, duraklar: Durak[] | undefined, tarihli: boolean, ilEslesmesi?: IlEslesmesi | null): PlanOnceligi | undefined {
   const { placeIdler } = useMemo(() => bosYerler(mekanlar ?? [], duraklar ?? []), [mekanlar, duraklar]);
   const sorguAcik = !!seyahatId && placeIdler.length > 0;
   const db = useQuery({
     // 'oylar' önekiyle: oy verilince (Listem, gerçek zamanlı) ['oylar', seyahatId] geçersiz sayılır, bu da onunla yenilenir.
-    queryKey: ['oylar', seyahatId, 'plan-onceligi', ilSlug === undefined ? 'seyahatten' : ilSlug, placeIdler],
+    queryKey: ['oylar', seyahatId, 'plan-onceligi', ilEslesmesi === undefined ? 'seyahatten' : ilEslesmesi ? [ilEslesmesi.slug, ...(ilEslesmesi.ilceler ?? [])] : null, placeIdler],
     enabled: sorguAcik,
     staleTime: 30 * 1000,
     placeholderData: (onceki) => onceki,
     queryFn: async () => {
       const [oylar, ilSira] = await Promise.all([
         oylariOku(seyahatId!).catch(() => undefined),
-        ilSirasiniOku(seyahatId!, placeIdler, ilSlug).catch(() => undefined),
+        ilSirasiniOku(seyahatId!, placeIdler, ilEslesmesi).catch(() => undefined),
       ]);
       return { oylar, ilSira };
     },

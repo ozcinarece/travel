@@ -362,7 +362,7 @@ describe('#582 planOnceliginiOku', () => {
     const casus = jest.spyOn(hafifOnbellek, 'getirHepsi').mockReturnValue(new Promise(() => undefined));
     mockVeri.oylar = [{ mekan: 'm2' }, { mekan: 'm2' }];
     mockVeri.il_oneriler = [{ place_id: 'P1', sira: 4 }];
-    const o = await planOnceliginiOku('t', mekanlar, [], true, { ilSlug: 'eskisehir', saatSuresiMs: 20 });
+    const o = await planOnceliginiOku('t', mekanlar, [], true, { ilEslesmesi: { slug: 'eskisehir', ad: 'Eskişehir', ilceler: null }, saatSuresiMs: 20 });
     expect(o.saatler).toBeUndefined();
     expect(o.oylar?.get('m2')).toBe(2);
     expect(o.ilSira?.get('P1')).toBe(4);
@@ -372,7 +372,7 @@ describe('#582 planOnceliginiOku', () => {
   it('süre içinde gelen saatler kullanılır', async () => {
     const yer = { place_id: 'P1', periyotlar: pztKapali } as unknown as HafifYer;
     const casus = jest.spyOn(hafifOnbellek, 'getirHepsi').mockResolvedValue({ P1: yer });
-    const o = await planOnceliginiOku('t', mekanlar, [], true, { ilSlug: null });
+    const o = await planOnceliginiOku('t', mekanlar, [], true, { ilEslesmesi: null });
     expect(o.saatler?.get('P1')).toBe(pztKapali);
     expect(o.saatler?.get('P2')).toBeUndefined();
     casus.mockRestore();
@@ -381,10 +381,10 @@ describe('#582 planOnceliginiOku', () => {
   it('il sırası yalnız seyahatin ilinin listesinden; il bilinmiyorsa il sırası yok', async () => {
     mockCagrilar.length = 0;
     mockVeri.il_oneriler = [{ place_id: 'P1', sira: 1 }];
-    await planOnceliginiOku('t', mekanlar, [], false, { ilSlug: 'eskisehir' });
+    await planOnceliginiOku('t', mekanlar, [], false, { ilEslesmesi: { slug: 'eskisehir', ad: 'Eskişehir', ilceler: null } });
     expect(mockCagrilar).toContainEqual({ tablo: 'il_oneriler', yontem: 'eq', arg: ['il_slug', 'eskisehir'] });
     mockCagrilar.length = 0;
-    const o = await planOnceliginiOku('t', mekanlar, [], false, { ilSlug: null });
+    const o = await planOnceliginiOku('t', mekanlar, [], false, { ilEslesmesi: null });
     expect(o.ilSira).toBeUndefined();
     expect(mockCagrilar.some((c) => c.tablo === 'il_oneriler')).toBe(false);
   });
@@ -408,6 +408,33 @@ describe('#582 planOnceliginiOku', () => {
     const o = await planOnceliginiOku('t', mekanlar, [], false);
     expect(mockCagrilar).toContainEqual({ tablo: 'il_oneriler', yontem: 'eq', arg: ['il_slug', 'mugla'] });
     expect(mockCagrilar).toContainEqual({ tablo: 'il_oneriler', yontem: 'select', arg: ['place_id, sira, ilce, il_listeleri!inner(yayinda)'] });
+    expect(o.ilSira?.get('P1')).toBe(1);
+    expect(o.ilSira?.get('P2')).toBe(2);
+  });
+
+  it('#787 KK2: dışarıdan verilen eşleşmenin ilçe bilgisi düşmez (seyahat yeniden okunmaz)', async () => {
+    mockCagrilar.length = 0;
+    mockVeri.il_oneriler = [
+      { place_id: 'P2', sira: 1, ilce: 'Fethiye' },
+      { place_id: 'P1', sira: 3, ilce: 'Bodrum' },
+    ];
+    const o = await planOnceliginiOku('t', mekanlar, [], false, { ilEslesmesi: { slug: 'mugla', ad: 'Muğla', ilceler: ['Bodrum'] } });
+    expect(mockCagrilar.some((c) => c.tablo === 'trips')).toBe(false);
+    expect(mockCagrilar).toContainEqual({ tablo: 'il_oneriler', yontem: 'eq', arg: ['il_slug', 'mugla'] });
+    expect(o.ilSira?.get('P1')).toBe(1);
+    expect(o.ilSira?.get('P2')).toBe(2);
+  });
+
+  it('#787 KK1: "Bodrum, Muğla" seyahatinde Muğla listesi, Bodrum yerleri önde', async () => {
+    mockCagrilar.length = 0;
+    mockVeri.trips = [{ city_label: 'Bodrum, Muğla', lat: 37.03, lng: 27.43 }];
+    mockVeri.sehirler = [];
+    mockVeri.il_oneriler = [
+      { place_id: 'P2', sira: 1, ilce: 'Fethiye' },
+      { place_id: 'P1', sira: 3, ilce: 'Bodrum' },
+    ];
+    const o = await planOnceliginiOku('t', mekanlar, [], false);
+    expect(mockCagrilar).toContainEqual({ tablo: 'il_oneriler', yontem: 'eq', arg: ['il_slug', 'mugla'] });
     expect(o.ilSira?.get('P1')).toBe(1);
     expect(o.ilSira?.get('P2')).toBe(2);
   });
