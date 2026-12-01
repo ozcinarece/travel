@@ -8,8 +8,8 @@ import { aramaGecisi, GERI_MS, kutuBaslangicFarki, yatayBaslangicFarki, yiginGec
 import { t } from '@/i18n';
 
 // #921: hareketi azalt kararı hareket dosyasından (tek kural); testte elle verilir.
-jest.mock('@/ui/hareket', () => ({
-  ...jest.requireActual<object>('@/ui/hareket'),
+jest.mock('@/ui/hareketTemel', () => ({
+  ...jest.requireActual<object>('@/ui/hareketTemel'),
   hareketiAzaltMi: jest.fn(() => false),
   useHareketiAzalt: jest.fn(() => false),
 }));
@@ -22,7 +22,7 @@ jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadasPaylasimlari: () 
 jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: [] }) }));
 jest.mock('@/features/geziKur/kimlerle', () => ({ useKimlerle: () => ({ secilenIdleri: [] }) }));
 
-const azalt = jest.requireMock<{ useHareketiAzalt: jest.Mock }>('@/ui/hareket').useHareketiAzalt;
+const azalt = jest.requireMock<{ useHareketiAzalt: jest.Mock }>('@/ui/hareketTemel').useHareketiAzalt;
 const eskiYerTutucu = () => screen.queryByText(t('anasayfa.v9.ara'), { includeHiddenElements: true });
 
 afterEach(() => {

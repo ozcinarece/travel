@@ -2,40 +2,14 @@
 // Kural: yumuşak ama beklettirmeyen. Hiçbir geçiş 350 ms'yi aşmaz, hiçbir öğe hedefini geçip geri sekmez (overshoot yok).
 // Hareketler UI iş parçacığında çalışır (Reanimated; yığın geçişleri yerel). "Hareketi azalt" açıkken kayma ve yay yerine kısa
 // solma ya da anında geçiş (#896 ile aynı kural: ayar `AccessibilityInfo` ile canlı okunur, uygulama açıkken değişirse de geçer).
-import { useMemo, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Easing as RNEasing, LayoutAnimation, Platform, type LayoutAnimationConfig } from 'react-native';
+import { useMemo } from 'react';
+import { Easing as RNEasing, LayoutAnimation, Platform, type LayoutAnimationConfig } from 'react-native';
 import { Easing, FadeIn, FadeInDown, FadeOut, ReduceMotion, type WithSpringConfig, type WithTimingConfig } from 'react-native-reanimated';
 
-/** Hiçbir geçiş bundan uzun sürmez (KK2). */
-export const EN_UZUN_MS = 350;
+import { SURE, hareketiAzaltMi, useHareketiAzalt } from './hareketTemel';
 
-/** Süreler (ms). Tablo: #921 "Yapılacak". */
-export const SURE = {
-  /** Ekran ileri/geri (yığın): sağdan kayma. */
-  ekran: 280,
-  /** Alttan açılan sayfa / modal: yayın oturma süresi. */
-  sayfa: 300,
-  /** Arka plan karartması (perde) solarak gelir. */
-  karartma: 200,
-  /** Modal / alt sayfa kapanırken solarak gider; aşağı çekilip bırakılan sayfa da bu sürede iner. */
-  kapanis: 200,
-  /** Sekme değişimi: anında (kayma yok). Solma seçilirse bu süre. */
-  sekme: 150,
-  /** Bildirim (toast) alttan girer. */
-  bildirimGiris: 220,
-  /** Bildirim solarak çıkar. */
-  bildirimCikis: 180,
-  /** Harita kamerası (#907 haritada kullanır). */
-  kamera: 300,
-  /** Liste öğesi eklenip çıkarken yükseklik + solma; kaydırılan satırın yerine oturması. */
-  liste: 200,
-  /** Dokunma geri bildirimi en geç bu sürede görünür. */
-  dokunma: 100,
-  /** Uzak görsel yüklenince solarak gelir (KK4). */
-  gorsel: 150,
-  /** "Hareketi azalt" açıkken kayma ve yayın yerine geçen kısa solma. */
-  azalt: 150,
-} as const;
+export * from './hareketTemel';
+
 
 /**
  * Kübik bezier kontrol noktaları [x1, y1, x2, y2]. y1 ve y2 [0, 1] içinde olduğu sürece eğri hedefi geçmez (overshoot yok);
@@ -104,10 +78,6 @@ export function yayHizla(hiz: number): WithSpringConfig {
 /** Dokunma geri bildirimi: 100 ms içinde hafif solma ya da %97 küçülme. */
 export const DOKUNMA = { sure: SURE.dokunma, olcek: 0.97 } as const;
 
-/** Harita kamerası (`animateCamera` / `animateToRegion` süresi). Hareketi azaltta anında. */
-export function kameraSuresi(azalt: boolean): number {
-  return azalt ? 0 : SURE.kamera;
-}
 
 /** Sekme değişimi: anında, kayma yok. */
 export const SEKME_GECISI = { animation: 'none' } as const;
@@ -136,16 +106,6 @@ export function useYiginSecenekleri() {
   return useMemo(() => ({ headerShown: false, ...yiginSecenekleri(azalt) }) as const, [azalt]);
 }
 
-/**
- * #892 (#870) ana sayfa → Kur geçişi bu değerlere bağlı; görünüşü değişmez. Kutu ekran geçişi süresinde (280 ms), alttakiler
- * 240 ms ve 60 ms gecikmeyle (toplam 300 ms, sayfa süresi), geri dönüş karartma süresinde (200 ms) solar.
- */
-export const KUR_GECISI = {
-  kutu: SURE.ekran,
-  alt: SURE.sayfa - 60,
-  altGecikme: 60,
-  geri: SURE.karartma,
-} as const;
 
 /** Bildirim (toast) girişi: alttan 220 ms, yavaşlayarak; hareketi azaltta yalnız kısa solma. */
 export function bildirimGirisi(azalt: boolean) {
@@ -173,48 +133,3 @@ export function listeDegisimiHazirla(): void {
   LayoutAnimation.configureNext(LISTE_DEGISIMI);
 }
 
-// ——— "Hareketi azalt" (#896 ile aynı kural) ———
-// Reanimated'in `useReducedMotion` değeri uygulama açılırken bir kez okunur; ayar sonradan değişirse görmez. Burada ayar
-// `AccessibilityInfo.isReduceMotionEnabled()` ile okunur ve `reduceMotionChanged` dinlenir; tüm ekranlar aynı değeri paylaşır.
-
-let azaltDegeri = false;
-let basladi = false;
-const dinleyiciler = new Set<() => void>();
-
-function ayarla(deger: boolean) {
-  if (deger === azaltDegeri) return;
-  azaltDegeri = deger;
-  dinleyiciler.forEach((d) => d());
-}
-
-function basla() {
-  if (basladi) return;
-  basladi = true;
-  try {
-    void Promise.resolve(AccessibilityInfo.isReduceMotionEnabled())
-      .then((v) => ayarla(!!v))
-      .catch(() => undefined);
-    AccessibilityInfo.addEventListener('reduceMotionChanged', (v: boolean) => ayarla(!!v));
-  } catch {
-    // Web ya da test ortamında erişilebilirlik API'si olmayabilir: hareket açık kalır.
-  }
-}
-
-function abone(dinleyici: () => void) {
-  basla();
-  dinleyiciler.add(dinleyici);
-  return () => {
-    dinleyiciler.delete(dinleyici);
-  };
-}
-
-/** Hook dışından (ör. olay işleyicisi) anlık değer. */
-export function hareketiAzaltMi(): boolean {
-  basla();
-  return azaltDegeri;
-}
-
-/** "Hareketi azalt" ayarı, canlı. */
-export function useHareketiAzalt(): boolean {
-  return useSyncExternalStore(abone, () => azaltDegeri, () => azaltDegeri);
-}

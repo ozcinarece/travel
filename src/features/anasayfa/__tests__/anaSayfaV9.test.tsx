@@ -13,8 +13,8 @@ import { yerelTarih } from '@/lib/zaman';
 import AnaSayfa from '../../../app/(tabs)/(menu)/index';
 
 // #921: hareketi azalt kararı hareket dosyasından (tek kural); testte elle verilir.
-jest.mock('@/ui/hareket', () => ({
-  ...jest.requireActual<object>('@/ui/hareket'),
+jest.mock('@/ui/hareketTemel', () => ({
+  ...jest.requireActual<object>('@/ui/hareketTemel'),
   hareketiAzaltMi: jest.fn(() => false),
   useHareketiAzalt: jest.fn(() => false),
 }));
@@ -417,7 +417,7 @@ describe('#753 KK2 · KK3 "Nereye gitmek istersin?" Kur\'u açar', () => {
 
   it('#870 KK5: hareketi azalt açıksa ölçü beklenmez, Kur geçişsiz açılır (gecis=dogrudan)', async () => {
     mockSeyahatler = [sy('Bir', gun(3), gun(4))];
-    const azalt = jest.requireMock<{ hareketiAzaltMi: jest.Mock }>('@/ui/hareket').hareketiAzaltMi;
+    const azalt = jest.requireMock<{ hareketiAzaltMi: jest.Mock }>('@/ui/hareketTemel').hareketiAzaltMi;
     azalt.mockReturnValue(true);
     try {
       const e = render(<AnaSayfa />);

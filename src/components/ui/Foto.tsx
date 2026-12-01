@@ -5,7 +5,7 @@
 // gider. Böylece yeni bir Google alan adı gelse de diske yazılmaz.
 import { Image, type ImageProps } from 'expo-image';
 
-import { SURE } from '@/ui/hareket';
+import { SURE } from '@/ui/hareketTemel';
 
 export type FotoOnbellek = 'memory' | 'disk';
 

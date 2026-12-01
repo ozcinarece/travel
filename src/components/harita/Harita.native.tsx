@@ -8,7 +8,7 @@ import { haritaStili } from './haritaStili';
 import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
 import { izBirak } from '@/lib/hataRaporu';
 // #921: kamera süresi ortak hareket dosyasından (~300 ms; hareketi azaltta anında).
-import { hareketiAzaltMi, kameraSuresi } from '@/ui/hareket';
+import { hareketiAzaltMi, kameraSuresi } from '@/ui/hareketTemel';
 import { GunHapiIcerigi } from './GunHapi';
 import { HAP_UCGEN, hapCapasi, hapYerlesimi, noktaEkranX, seciciYerlesimi } from './hap';
 import { dokunusuIletir, isaretciPlani, planFarki } from './isaretciler';

@@ -1,4 +1,4 @@
-import { KUR_GECISI } from '@/ui/hareket';
+import { KUR_GECISI } from '@/ui/hareketTemel';
 
 // #870 (Ece isteği, 1 Aralık): ana sayfadaki "Nereye gitmek istersin?" kutusu → Kur v11 geçişi. Kutu ana sayfadaki yerinden
 // Kur'daki "Hangi şehir?" kutusunun yerine kayar, başlık ve altındakiler alttan gelir. Kur ekranının kendisi değişmez.

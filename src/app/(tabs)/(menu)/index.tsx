@@ -37,7 +37,7 @@ import { useOturum } from '@/lib/oturum';
 import type { Sehir, SeyahatOzet } from '@/lib/tipler';
 import { aktifMi } from '@/lib/zaman';
 import { anaV5, renk, yazi } from '@/theme';
-import { hareketiAzaltMi } from '@/ui/hareket';
+import { hareketiAzaltMi } from '@/ui/hareketTemel';
 
 /**
  * #361 ana sayfa v5 (UX önerileri kanvası, "#358 Ana sayfa v5 · harman": `Ana_v5_Yok` · `Ana_v5_Var` · `Ana_v5_Bitti`): tek
