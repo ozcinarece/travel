@@ -60,13 +60,17 @@ describe('gunSecenekleri (#141 KK5)', () => {
     expect(s[2]).toMatchObject({ durakSayisi: 0, bitisDk: null, enYakinM: null, sonGun: true });
     expect(s[0].ekleIndeksi).toBe(2);
   });
-  it('hiç durak yoksa ilk boş gün önerilir; gün sonunu aşan gün yerine sığan', () => {
+  it('hiç durak yoksa ilk boş gün önerilir', () => {
     const bos = gunSecenekleri({ ...ortak, duraklar: [], mekan: mekanIle.get('yeni')! });
     expect(bos[0]).toMatchObject({ onerilen: true });
     expect(bos[0].gun.id).toBe('g1');
-    const dar = gunSecenekleri({ ...ortak, mekan: mekanIle.get('yeni')!, gunSonuDk: 9 * 60 + 200 });
-    // 2. gün eklenince 12:30'u aşar; 1. gün de aşar → hiçbiri sığmıyor, en yakın yine 2. gün.
-    expect(dar[0].gun.id).toBe('g2');
+  });
+  it('#903 KK2: boş gün varken 3 km’den uzak dolu gün yerine boş gün önerilir (en yakın olsa da)', () => {
+    // Yeni mekan 2. günün duraklarına ~5,5 km (1. gün daha uzak); 3. gün boş → 3. gün.
+    const uzakca = mekan('uzakca', 39.653);
+    const s = gunSecenekleri({ ...ortak, mekanIle: new Map([...mekanIle, ['uzakca', uzakca]]), mekan: uzakca });
+    expect(s[0]).toMatchObject({ onerilen: true });
+    expect(s[0].gun.id).toBe('g3');
   });
   it('gunProgramlari Program ile aynı hesap (varış saatleri)', () => {
     const p = gunProgramlari({ ...ortak });

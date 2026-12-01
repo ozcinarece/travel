@@ -126,7 +126,7 @@ describe('üst harita kadrajı (KK1)', () => {
 
 describe('Hangi güne sırası (#532 KK4, #534 KK8)', () => {
   const sec = (id: string, index: number, onerilen = false, enYakinM: number | null = 100) => ({ gun: { id, index } as Gun, durakSayisi: enYakinM === null ? 0 : 1, enYakinM, yakindaki: 0, bitisDk: 900, yeniBitisDk: 960, ekleIndeksi: 1, onerilen, sonGun: false });
-  const ozet = (x: ReturnType<typeof hangiGuneSirasi>) => x.map((v) => [v.secenek.gun.id, v.gecti, v.enYakin]);
+  const ozet = (x: ReturnType<typeof hangiGuneSirasi>) => x.map((v) => [v.secenek.gun.id, v.gecti, v.onerilen]);
   it('bağlam ve bugün yoksa gün sırası; en yakın gün rozetli', () => {
     const liste = [sec('g2', 2, true), sec('g1', 1), sec('g3', 3)];
     expect(ozet(hangiGuneSirasi(liste, { bugunIndex: null }))).toEqual([
@@ -152,12 +152,16 @@ describe('Hangi güne sırası (#532 KK4, #534 KK8)', () => {
       ['g2', true, false],
     ]);
   });
-  it('bağlam geçmiş bir günse en üstte ve soluk değil; durağı olmayan önerilen gün rozetsiz', () => {
+  it('bağlam geçmiş bir günse en üstte ve soluk değil; #903: durağı olmayan önerilen gün de rozetli (ÖNERİLEN), geçmiş gün değil', () => {
     const liste = [sec('g1', 1), sec('g2', 2, true, null), sec('g3', 3)];
     expect(ozet(hangiGuneSirasi(liste, { baglamGunId: 'g1', bugunIndex: 2 }))).toEqual([
       ['g1', false, false],
-      ['g2', false, false],
+      ['g2', false, true],
       ['g3', false, false],
+    ]);
+    expect(ozet(hangiGuneSirasi([sec('g1', 1, true), sec('g2', 2)], { bugunIndex: 2 }))).toEqual([
+      ['g2', false, false],
+      ['g1', true, false],
     ]);
   });
 });

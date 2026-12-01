@@ -10,6 +10,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
+import { useGuneYerlestir } from '@/components/yerler/useGuneYerlestir';
 import { IlYerListesi } from '@/components/ortak/IlYerListesi';
 import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
 import { doluKategoriler, ilBulunma, mekanHafifi, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
@@ -46,6 +47,8 @@ export function GezilecekYerler({ seyahat, il, yerler, onGeri }: Props) {
     return () => clearTimeout(z);
   }, [bildirim]);
   const geriAlinabilir = useGeriAlinabilirSil(seyahat.id, () => setBildirim(t('listem.hata')));
+  // #903 KK1: gün bağlamı yok — yeni eklenen yerden sonra "Hangi güne koyalım?".
+  const yerlestir = useGuneYerlestir(seyahat.id, setBildirim);
   const cikanId = geriAlinabilir.bekleyen?.mekanId;
   const listedeki = (placeId: string) => mekanlar.data?.find((m) => m.place_id === placeId && m.id !== cikanId);
   const [mesgulId, setMesgulId] = useState<string | null>(null);
@@ -53,12 +56,18 @@ export function GezilecekYerler({ seyahat, il, yerler, onGeri }: Props) {
   const [panelSure, setPanelSure] = useState<Record<string, number>>({});
   const degistir = async (y: OnerilenMekan) => {
     const m = listedeki(y.place_id);
-    if (m) return geriAlinabilir.cikar(m, y.ad);
+    if (m) {
+      yerlestir.kapat();
+      return geriAlinabilir.cikar(m, y.ad);
+    }
     if (geriAlinabilir.bekleyen?.placeId === y.place_id) return geriAlinabilir.geriAl();
     setMesgulId(y.place_id);
     try {
-      await ekle.mutateAsync({ place_id: y.place_id, primary_type: y.primary_type, lat: y.lat, lng: y.lng, default_minutes: panelSure[y.place_id] ?? y.dakika, kaynak: y.neden === 'rehber' ? 'rehber' : 'oneri' });
+      const eklenen = await ekle.mutateAsync({ place_id: y.place_id, primary_type: y.primary_type, lat: y.lat, lng: y.lng, default_minutes: panelSure[y.place_id] ?? y.dakika, kaynak: y.neden === 'rehber' ? 'rehber' : 'oneri' });
+      if (eklenen?.yeni) yerlestir.goster(y);
     } catch {
+      // #903: açık yerleştirme bildirimi kapanır; hata metni altında kaybolmasın.
+      yerlestir.kapat();
       setBildirim(t('sihirbaz.onerilenler.ekleHata'));
     } finally {
       setMesgulId(null);
@@ -115,6 +124,8 @@ export function GezilecekYerler({ seyahat, il, yerler, onGeri }: Props) {
       ) : null}
       {geriAlinabilir.bekleyen ? (
         <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={kenar.bottom + 16} />
+      ) : yerlestir.acik ? (
+        yerlestir.bildirim(kenar.bottom + 12)
       ) : bildirim ? (
         <GeriAlBandi metin={bildirim} alt={kenar.bottom + 16} />
       ) : null}

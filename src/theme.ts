@@ -364,3 +364,18 @@ export const cantaV20 = {
     { zemin: '#E3F4EC', harf: '#0E7A52' },
   ],
 } as const;
+
+/**
+ * #903 KK1 (UX önerileri kanvası `YerEkle_v31_GuneYerlestir`): "Hangi güne koyalım?" koyu bildirimi. Zemin Gece, tik dairesi ve
+ * "Geri al" Mandalina; ikincil metin, kutu çizgisi, önerilen gün çerçevesi ve alt yazısı.
+ */
+export const guneYerlestirV31 = {
+  zemin: '#0E1430',
+  vurgu: '#FF7A1A',
+  tik: '#0E1430',
+  metin: '#FFFFFF',
+  ikincil: '#B5BCD0',
+  kutuCizgi: '#3A4466',
+  onerilenCizgi: '#F0A020',
+  onerilenAlt: '#FFD9B8',
+} as const;

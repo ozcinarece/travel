@@ -169,18 +169,63 @@ export function tempoHesapla(secenek: {
   };
 }
 
-/** 3.5 KK6: boştaki bir mekana en yakın gün (o günün duraklarının/otelin en yakını). Gün boşsa aday değil. */
-export function enYakinGun(konum: Konum, gunler: { id: string; duraklar: Konum[] }[]): string | null {
-  let enIyi: string | null = null;
-  let enKisa = Infinity;
-  for (const g of gunler) {
-    for (const d of g.duraklar) {
-      const m = mesafeM(konum, d);
-      if (m < enKisa) {
-        enKisa = m;
-        enIyi = g.id;
-      }
+/** #903 KK2: planlı süresi bunu geçen gün önerilmez (~7 saat). */
+export const DOLU_GUN_DK = 7 * 60;
+/** #903 KK2: yer mevcut günlerin hepsine bundan uzaksa boş gün önerilir. */
+export const UZAK_GUN_M = 15_000;
+/** #903 KK2: boş gün varken dolu gün yalnız bu mesafenin altındaysa önerilir. */
+export const BOS_GUN_VARKEN_M = 3_000;
+
+/**
+ * #903 KK2: öneri için gün — konumlu durakların konumları, (konumsuzlar dahil) gerçek durak sayısı ve planlı süresi
+ * (dk; `planliDk`).
+ */
+export type OneriGunu = { id: string; index: number; duraklar: Konum[]; durakSayisi: number; planliDk: number };
+
+/**
+ * #903 KK2 · KK3: günün planlı süresi (dk) — tek ortak hesap ("Hangi güne?" rozeti, güne yerleştir bildirimi, Planı kur).
+ * Durak süreleri + ardışık konumlu duraklar arası kuş uçuşu kestirim (yürüyüş; 40 dk'yı aşan bacak taksi). Konumsuz durağın
+ * yalnız süresi sayılır. Otel bacakları ve açılış boşlukları sayılmaz.
+ */
+export function planliDk(duraklar: { dakika: number; konum: Konum | null }[]): number {
+  let dk = 0;
+  let onceki: Konum | null = null;
+  for (const d of duraklar) {
+    dk += d.dakika;
+    if (!d.konum) continue;
+    if (onceki) {
+      const yuru = kestirimYuruyusSn(onceki, d.konum);
+      dk += (yuru <= TAKSI_ESIGI_SN ? yuru : kestirimTaksiSn(onceki, d.konum)) / 60;
     }
+    onceki = d.konum;
   }
-  return enIyi;
+  return dk;
+}
+
+/**
+ * #903 KK2: puan (küçük = iyi) — yakınlık (en yakın durağa km) + doluluk (planlı saat). 1 saatlik yük ≈ 1 km uzaklık.
+ * Konumsuz yerde yakınlık yok (yalnız doluluk).
+ */
+export function gunPuani(konum: Konum | null, g: OneriGunu): number {
+  const m = konum && g.duraklar.length ? Math.min(...g.duraklar.map((d) => mesafeM(konum, d))) : 0;
+  return m / 1000 + g.planliDk / 60;
+}
+
+/**
+ * #903 KK2 (`tempo.enYakinGun`un yerine): dengeli gün önerisi. Kurallar: planlı süresi `DOLU_GUN_DK`'yı geçen gün önerilmez;
+ * yer durağı olan günlerin hepsine `UZAK_GUN_M`'den uzaksa ilk boş gün; boş gün varken durağı olan gün yalnız en yakın durağı
+ * `BOS_GUN_VARKEN_M`'den yakınsa (yoksa ilk boş gün); kalan adaylardan `gunPuani` en küçük olan (eşitlikte erken gün).
+ * Uygun gün yoksa null.
+ */
+export function dengeliGun(konum: Konum | null, gunler: OneriGunu[]): string | null {
+  const adaylar = [...gunler].sort((a, b) => a.index - b.index).filter((g) => g.planliDk <= DOLU_GUN_DK);
+  // Boş gün gerçek durak sayısıyla: yalnız konumsuz durakları olan gün boş sayılmaz (yakınlığı bilinmez, uzak sayılır).
+  const bos = adaylar.filter((g) => g.durakSayisi === 0);
+  const dolu = adaylar.filter((g) => g.durakSayisi > 0);
+  const enYakin = (g: OneriGunu) => (konum && g.duraklar.length ? Math.min(...g.duraklar.map((d) => mesafeM(konum, d))) : Infinity);
+  const enIyi = (liste: OneriGunu[]) => liste.reduce<OneriGunu | null>((e, g) => (!e || gunPuani(konum, g) < gunPuani(konum, e) ? g : e), null)?.id ?? null;
+  if (bos.length === 0) return enIyi(dolu);
+  if (dolu.length === 0 || dolu.every((g) => enYakin(g) > UZAK_GUN_M)) return bos[0].id;
+  const yakin = dolu.filter((g) => enYakin(g) < BOS_GUN_VARKEN_M);
+  return yakin.length ? enIyi(yakin) : bos[0].id;
 }

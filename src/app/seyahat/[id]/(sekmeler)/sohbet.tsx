@@ -34,6 +34,7 @@ import { kisiler as kisiKaynagi } from '@/features/harcama/metin';
 import { useHarcamalar } from '@/features/harcama/sorgular';
 import { useDegisikligiGeriAl } from '@/features/listem/sorgular';
 import { useMekanEkle, useMekanlar, useUyeler } from '@/features/mekanlar/sorgular';
+import { useGuneYerlestir } from '@/components/yerler/useGuneYerlestir';
 import { degisiklikGruplari, geriAlinabilir, geriAlmaYetkisi, grupMetni, type DegisiklikGrubu } from '@/features/program/degisiklikMetni';
 import { useSimdi } from '@/features/program/useProgram';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
@@ -177,6 +178,8 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     setBildirim(m);
     setTimeout(() => setBildirim(null), 2500);
   };
+  // #903 KK1: listeye eklenen yer için "Hangi güne koyalım?" (sohbetin kendi gün önerisi `enYakinGun` değişmez).
+  const yerlestir = useGuneYerlestir(seyahat.id, bildir);
 
   // #227 KK1: seçilen fotoğraf önce önizlemede; KK3: gönderilen fotoğrafın 5 sn "Geri al"ı; KK4: bir kezlik basılı tut ipucu.
   const [secilenFoto, setSecilenFoto] = useState<SecilenFoto | null>(null);
@@ -278,7 +281,21 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   const listeyeEkle = (placeId: string) => {
     const b = yerBilgisi(placeId);
     if (!b.konum || b.liste) return;
-    mekanEkle.mutate({ place_id: placeId, primary_type: b.tip, lat: b.konum.lat, lng: b.konum.lng }, { onSuccess: () => bildir(t('sohbet.listeyeEklendi')), onError: () => bildir(t('sohbet.gonderilemedi')) });
+    const konum = b.konum;
+    // #903 KK1: gün bağlamı yok — yeni eklenen yerden sonra "Hangi güne koyalım?" (gezinin günü yoksa eski kısa bildirim).
+    mekanEkle.mutate(
+      { place_id: placeId, primary_type: b.tip, lat: konum.lat, lng: konum.lng },
+      {
+        onSuccess: (e) => {
+          if (e?.yeni && gunler.length > 0) yerlestir.goster({ place_id: placeId, ad: b.ad, lat: konum.lat, lng: konum.lng });
+          else bildir(t('sohbet.listeyeEklendi'));
+        },
+        onError: () => {
+          yerlestir.kapat();
+          bildir(t('sohbet.gonderilemedi'));
+        },
+      },
+    );
   };
   const planaEkle = (sc: OylamaSecenegi) => {
     if (!sc.place_id) return;
@@ -638,7 +655,9 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         />
       ) : null}
 
-      {bildirim && !secilenFoto ? (
+      {yerlestir.acik && !secilenFoto ? (
+        yerlestir.bildirim(altYukseklik + 12)
+      ) : bildirim && !secilenFoto ? (
         <View style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + 72 }]} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
         </View>
