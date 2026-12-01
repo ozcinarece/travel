@@ -163,9 +163,15 @@ export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; 
 export function etiketUstu(p: HaritaPini): number {
   return p.secili && !seciliKareMi(p) ? IGNE.etiketPayi : pinCapi(p) / 2 + 2;
 }
-/** #59 §A2: otel karesi ve konum halkası (px) — PinIcerigi ile aynı. */
+/** #59 §A2: otel karesi ve konum noktası (px) — PinIcerigi ile aynı. */
 export const OTEL_KARE = 28;
 export const KONUM_HALKA = 22;
+/**
+ * #310 KK4 (kanvas `Harita_GeziGunu`): kullanıcının konum noktası Gece (#0E1430) — 22 px nokta (3,5 px beyaz kenar), çevresinde
+ * 44 px Gece %14 hale. Etiket engeli (`pinKutusu`) noktanın kendisi (`KONUM_HALKA`); hale yazıyı gizlemez.
+ */
+export const KONUM_RENGI = '#0e1430';
+export const KONUM_HALE = 44;
 
 /**
  * #59 §B: etiket çakışması yalnız yakınlığa bağlıdır (kaydırmada pinlerin piksel uzaklığı değişmez). Hesap, zoom'u

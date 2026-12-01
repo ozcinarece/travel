@@ -23,7 +23,7 @@ Sürüm 1.0 · 13 Ekim 2026 (#136) · Kaynak: kanvas **Marka kimliği** → pano
 
 Kontrast: Lacivert / Gri mavi beyaz üstünde ≥ 4,5:1; Mandalina üstünde beyaz yazı **yok** (Lacivert). Koyu zeminde ikincil metin `anaAcik`.
 
-**Gün renkleri** (`gunRenkleri`): 1 `#2C64F5` · 2 `#F5A524` (üstünde Lacivert, `gunUstuMetin`) · 3 `#16A06E` · 4 `#7B4FE0` · 5 `#E0457B` · 6 `#0EA5E9`; rota tonu ≈ %20 koyu (`rotaRenkleri`). **Kategori:** 8 kategori aynı glif (`docs/05 §1`); Yemek `#D9480F` (markayla karışmasın).
+**Gün renkleri** (`gunRenkleri`, #310 KK7): 1 `#2350C4` · 2 `#7A3FC0` · 3 `#B3305E` · 4 `#0E6A85` · 5 `#6B5A1E` · 6 `#3E4A63`; üstünde beyaz; rota tonu aynı renk (`rotaRenkleri`). Mandalina "sıradaki", yeşil "gezildi" anlamına ayrılır. **Kategori:** 8 kategori aynı glif (`docs/05 §1`); Yemek `#D9480F` (markayla karışmasın).
 
 ## 2. Yazı (`yazi`, `olcek`)
 

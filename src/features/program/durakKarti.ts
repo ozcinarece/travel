@@ -52,7 +52,7 @@ export type DurakKarti = {
   durum: DurakDurumu | null;
   tamamlandi: boolean;
   /** #140 KK3: geliş — "1. duraktan 12 dk yürüyüş" / "Otelden 6 dk yürüyüş" (seçilen mod glifi); ilk durak otelsizse null. */
-  gelis: { metin: string; mod: 'yuruyus' | 'taksi'; dk: number } | null;
+  gelis: { metin: string; mod: 'yuruyus' | 'taksi'; dk: number; /** #310 KK6: bacak uzunluğu (m; önbellek ya da kestirim). */ m: number } | null;
   /** #140 KK9: konumla yazılan varış anı (ISO). */
   varildi: string | null;
   /** #168 KK3: planlanan varışta açık mı (o günün açılış saatleriyle); tarihsiz gün, atlanan durak ya da saat bilinmiyorsa null. */
@@ -88,6 +88,7 @@ export function kartListesi(secenek: {
           metin: t(oncekiNumara === null ? 'program.kart.gelisOtel' : 'program.kart.gelisDurak', { n: oncekiNumara ?? 0, dk: yuruyusDk(y), mod: t(y.mod === 'taksi' ? 'program.kart.araba' : 'program.kart.yuruyus') }),
           mod: y.mod,
           dk: yuruyusDk(y),
+          m: y.m,
         }
       : null;
     if (!atlandi) numara++;

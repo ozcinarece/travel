@@ -94,10 +94,10 @@ describe('#181 KK6 gün kartları', () => {
     const ad = (m: { place_id: string }) => (m.place_id === 'p-m1' ? 'Odunpazarı Evleri' : null);
     const k = gunKartlari({ gunler, duraklar, mekanlar, tempolar, ad });
     expect(k.map((x) => [x.gun.index, x.etiket, x.renk, x.tema, x.durakSayisi, x.saat])).toEqual([
-      [1, 'Cum 16', '#2c64f5', 'Odunpazarı Evleri', 2, '09:30–18:10'],
+      [1, 'Cum 16', '#2350c4', 'Odunpazarı Evleri', 2, '09:30–18:10'],
       // Adı bilinmeyen günde tema kategorilerden (Google'a gidilmez); yürüyüşler kestirimse saat "~" ile.
-      [2, 'Cmt 17', '#f5a524', 'Park', 1, '~10:00–17:20'],
-      [3, 'Paz 18', '#16a06e', null, 0, null],
+      [2, 'Cmt 17', '#7a3fc0', 'Park', 1, '~10:00–17:20'],
+      [3, 'Paz 18', '#b3305e', null, 0, null],
     ]);
   });
 

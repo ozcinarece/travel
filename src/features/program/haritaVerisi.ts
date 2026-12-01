@@ -1,5 +1,5 @@
 // #42: Program tek ekran haritasının pin ve çizgi verisi (saf fonksiyonlar).
-import { mesafeM } from '@/components/harita/geo';
+import { KONUM_RENGI, mesafeM } from '@/components/harita/geo';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
 import type { GunUcNoktalari } from '@/features/konaklama/plan';
 import type { HafifYer } from '@/features/yerler/api';
@@ -49,12 +49,17 @@ export function programPinleri(secenek: {
   seciliGunId: string | undefined;
   /** Pin paneli açık olan mekan (places.id). */
   seciliMekanId: string | null;
+  /**
+   * #310 KK1: gezi günü sıradaki (ya da buradasın) durağın mekanı — kart açık olsun olmasın seçili durak görünümünde (Mandalina
+   * kare, numara, adı hiç gizlenmez). Gezi günü dışında null.
+   */
+  siradakiMekanId?: string | null;
   /** Tamamlanan durakların mekan kimlikleri (yalnız bugün). */
   tamamlananMekanIds: Set<string>;
   /** Kullanıcı konumu (yalnız seyahat gününde). */
   konum: Konum | null;
 }): HaritaPini[] {
-  const { gunUclari, mekanlar, duraklar, gunler, tempolar, adlar, seciliGunId, seciliMekanId, tamamlananMekanIds, konum } = secenek;
+  const { gunUclari, mekanlar, duraklar, gunler, tempolar, adlar, seciliGunId, seciliMekanId, siradakiMekanId = null, tamamlananMekanIds, konum } = secenek;
   const durakIle = new Map(duraklar.map((d) => [d.place_ref, d]));
   const gunIndex = new Map(gunler.map((g) => [g.id, g.index]));
   // #30: pin numarası = gün içi sıra (§5.1 ya da elle); rota çizgisiyle okunur.
@@ -67,8 +72,8 @@ export function programPinleri(secenek: {
     const d = durakIle.get(m.id);
     const idx = d ? gunIndex.get(d.day_id) : undefined;
     const hafif = adlar?.[m.place_id];
-    const secili = m.id === seciliMekanId;
     const seciliGunde = !!d && d.day_id === seciliGunId;
+    const secili = m.id === seciliMekanId || (seciliGunde && m.id === siradakiMekanId);
     // #318: Google koordinatı boşalmış mekan haritada pin olmaz (listede kalır); numarası diğerlerinde aynı kalır.
     const mekanKonumu = konumu(m);
     if (!mekanKonumu) continue;
@@ -88,7 +93,8 @@ export function programPinleri(secenek: {
     const sira = seciliGunde ? gunSiralari.get(m.id) : undefined;
     pinler.push({ ...ortak, tur: 'durak', renk: gunRengi(idx), etiket: sira ? String(sira) : '', tamam: seciliGunde && tamamlananMekanIds.has(m.id) });
   }
-  if (konum) pinler.push({ id: 'konum', tur: 'konum', konum, renk: '#4285f4' });
+  // #310 KK4: konum noktası Gece.
+  if (konum) pinler.push({ id: 'konum', tur: 'konum', konum, renk: KONUM_RENGI });
   return pinler;
 }
 
@@ -209,4 +215,46 @@ export function programCizgileri(secenek: {
       ];
     });
   });
+}
+
+/** #310 KK2: konum durağa bu kadar yakınsa (buradasın yarıçapının altı) çizgi çizilmez. */
+export const KONUM_CIZGI_EN_AZ_M = 30;
+
+/**
+ * #310 KK2 (kanvas `Harita_GeziGunu`): gezi gününde kullanıcının konumundan sıradaki durağa Mandalina kesik çizgi. Yol
+ * önbellekteki yürüme rotasından (`walk_cache`, sıradaki durağa gelen bacak): kullanıcı o yolun 120 m (`UC_PAYI_M`)
+ * yakınındaysa çizgi yolun en yakın noktasından durağa yolu izler; değilse, rota yoksa ya da yol kullanılamazsa
+ * (`rotaNoktalari` düz çizgiye düştüyse) kuş uçuşu düz çizgi. Yeni Routes isteği yapılmaz.
+ */
+export function konumCizgisi(secenek: {
+  konum: Konum | null;
+  /** Sıradaki durağın matris anahtarı (place_id) ve konumu. */
+  hedef: { key: string; konum: Konum | null } | null;
+  seciliNoktalar: MatrisNoktasi[];
+  rotalar: RotaHaritasi;
+}): HaritaCizgisi | null {
+  const { konum, hedef, seciliNoktalar, rotalar } = secenek;
+  if (!konum || !hedef?.konum) return null;
+  const z = hedef.konum;
+  if (mesafeM(konum, z) < KONUM_CIZGI_EN_AZ_M) return null;
+  const cizgi = (noktalar: Konum[]): HaritaCizgisi => ({ id: 'konum>siradaki', noktalar, renk: renk.vurgu, kesik: true, konum: true, opaklik: 1 });
+  const bacak = bacakListesi(seciliNoktalar, true).find((b) => b.to.key === hedef.key && !b.kopuk);
+  const r = bacak ? rotalar[`${bacak.from.key}>${bacak.to.key}`] : undefined;
+  // Eski satırlarda (mode DRIVE, araba yolu yok) `polyline` araba yoludur: yürüme yolu yok.
+  const yol = r && !(r.mode === 'DRIVE' && !r.drive_polyline) ? r.polyline : null;
+  if (!bacak || !yol) return cizgi([konum, z]);
+  const noktalar = rotaNoktalari(yol, { lat: bacak.from.lat, lng: bacak.from.lng }, z);
+  if (noktalar.length < 3) return cizgi([konum, z]);
+  let enYakin = 0;
+  let enYakinM = Infinity;
+  noktalar.forEach((n, i) => {
+    const m = mesafeM(konum, n);
+    if (m < enYakinM) {
+      enYakinM = m;
+      enYakin = i;
+    }
+  });
+  if (enYakinM > UC_PAYI_M) return cizgi([konum, z]);
+  const kalan = noktalar.slice(enYakin);
+  return cizgi(kalan.length >= 2 ? [konum, ...kalan] : [konum, z]);
 }

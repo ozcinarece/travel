@@ -96,6 +96,8 @@ export type HaritaCizgisi = {
   ince?: boolean;
   /** #667 (Plan v13 genel bakış): düz 4 dp tek renk katmanı — gölgesiz, kenarsız, oksuz, hapsız. */
   genel?: boolean;
+  /** #310 KK2 (kanvas `Harita_GeziGunu`): kullanıcının konumundan sıradaki durağa Mandalina kesik çizgi, 6 dp, rotanın üstünde. */
+  konum?: boolean;
   etiket?: string;
   /** #47 B5 / #95: bacak hapında glif — her bacakta: yürüme `yuru`, araba `araba`. */
   etiketIkon?: 'yuru' | 'araba';
@@ -171,4 +173,6 @@ export type HaritaProps = {
   hap?: GunHapi | null;
   /** #101 KK2: bacak hapının üstünde ulaşım seçicisi; yoksa yok. */
   secici?: HaritaSecici | null;
+  /** #310 KK5: `gezi` = gezi günü stili (ara sokak adları açık); varsayılan açık stil. Yalnız mobil (web `mapId`). */
+  stil?: 'acik' | 'gezi';
 };

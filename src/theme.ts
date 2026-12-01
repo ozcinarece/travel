@@ -40,7 +40,7 @@ export const renk = {
   dikkat: '#b5500a',
 } as const;
 
-// Gün renkleri (kanvas Temel · harita dili): 1 mavi · 2 sarı (üstünde Lacivert yazı) · 3 yeşil · 4 mor; 5–6 ek, 7. günden sonra döner.
+// Gün renkleri: `gunRenkleri` (#310 KK7, 6 renk, 7. günden sonra döner).
 /** Kişi yüzleri (avatar zemini) sırası: Mandalina, Gece, Gece açık. */
 export const yuzRenkleri = [renk.vurgu, renk.ana, renk.anaAcik] as const;
 /** #407 (kanvas `Ana_v6_Arkadaslar`): Arkadaşlar sekmesindeki kişi yüzleri sırası: Lacivert, açık mavi, mor, petrol. */
@@ -106,6 +106,27 @@ export const seyahatV7 = {
   artiKenar: '#C3C9D6',
   /** #579 (kanvas `Dalga1_BuguneEkle`): Gece bildirimdeki "Geri al" yazı düğmesi (açık Mandalina; Gece üstünde ≥ 4,5:1). */
   geriAl: '#FFB27A',
+} as const;
+
+/**
+ * #310 (UX önerileri kanvası `Harita_GeziGunu`): gezi günü haritası — alt kart, "Konumum" düğmesi, gün ilerleme hapı ve
+ * "gerideyiz" bandı.
+ */
+export const geziHaritasi = {
+  /** "SIRADAKİ · 14:10–15:00" etiketi. */
+  etiket: '#C25200',
+  /** Kalan yol, "Sonra" satırı. */
+  ikincil: '#4A5274',
+  /** "Açık" yazısı (yalnız "gezildi / açık" yeşili). */
+  acik: '#16A06E',
+  /** Mekan rehberi ve ⋯ düğmelerinin kenarı. */
+  kenar: '#DDE3F6',
+  kartGolge: 'rgba(14,20,48,0.2)',
+  dugmeGolge: 'rgba(14,20,48,0.18)',
+  hapGolge: 'rgba(14,20,48,0.14)',
+  bantZemin: '#FFF4EB',
+  bantKenar: '#FFB067',
+  bantGolge: 'rgba(14,20,48,0.10)',
 } as const;
 
 /** #242 (kanvas 23d · Konum izni): Bugün kartındaki izin satırı (Buz zemin, mavi iğne) ve Plan'daki uyarı (açık turuncu, kahve ikon). */
@@ -216,13 +237,17 @@ export const amacTonlari = {
 } as const;
 export type AmacTonu = keyof typeof amacTonlari;
 
-export const gunRenkleri = ['#2c64f5', '#f5a524', '#16a06e', '#7b4fe0', '#e0457b', '#0ea5e9'] as const;
+/**
+ * #310 KK7 (UX önerileri kanvası `Harita_GunRenkleri` → YENİ; Ece #309'da onayladı): gün renkleri. Pin, rota çizgisi ve gün
+ * numarası aynı renkte; üstünde beyaz numara (her renkte ≥ 6:1). Turuncu (sıradaki) ve yeşil (gezildi) listede yok.
+ */
+export const gunRenkleri = ['#2350c4', '#7a3fc0', '#b3305e', '#0e6a85', '#6b5a1e', '#3e4a63'] as const;
 
 export function gunRengi(gunIndex: number): string {
   return gunRenkleri[(gunIndex - 1) % gunRenkleri.length];
 }
 
-/** Gün rengi üstündeki yazı: sarı (2. gün) Lacivert, diğerleri beyaz. */
+/** Gün rengi üstündeki yazı: eski sarı (2. gün, #310 öncesi) Lacivert, diğerleri beyaz (#310 KK7'den beri hepsi beyaz). */
 export function gunUstuMetin(gunRengiHex: string): string {
   return gunRengiHex.toLowerCase() === '#f5a524' ? renk.metin : renk.zemin;
 }
@@ -240,8 +265,8 @@ export function paylasimGunRengi(gunIndex: number): string {
 /**
  * #408 · #310 KK7 (UX önerileri kanvası `Harita_GunRenkleri` → YENİ; Ece #309'da onayladı): yeni gün renkleri. Hazır gezi
  * sayfasında (`Sayfa_v6_HazirGezi_Harita`) pin, rota ve durak numarası aynı renkte; üstünde beyaz numara (≥ 6:1). Turuncu ve
- * yeşil yalnız "sıradaki" ve "gezildi" anlamına ayrıldığı için listede yok. İlk üçü `paylasimGunRenkleri` ile aynı. Uygulamanın
- * geri kalanı #310 birleşene kadar `gunRenkleri` / `rotaRenkleri`'nde kalır.
+ * yeşil yalnız "sıradaki" ve "gezildi" anlamına ayrıldığı için listede yok. İlk üçü `paylasimGunRenkleri` ile aynı. #310 KK7'den
+ * beri `gunRenkleri` ve `rotaRenkleri` de bu değerler.
  */
 export const yeniGunRenkleri = ['#2350c4', '#7a3fc0', '#b3305e', '#0e6a85', '#6b5a1e', '#3e4a63'] as const;
 
@@ -259,8 +284,8 @@ export const hazirGeziV6 = {
   yuzIkinci: '#8A91A3',
 } as const;
 
-/** Rota tonu = gün renginin ~%20 koyusu (pinler gün renginde kalır). */
-export const rotaRenkleri = ['#2350c4', '#c4841d', '#128058', '#623fb3', '#b33762', '#0b84ba'] as const;
+/** #310 KK7: rota tonu = gün rengi (kanvas `Harita_GeziGunu`: pin ve çizgi aynı renk). Hex küçük harf: pin PNG anahtarı (`araba-<hex>`). */
+export const rotaRenkleri = ['#2350c4', '#7a3fc0', '#b3305e', '#0e6a85', '#6b5a1e', '#3e4a63'] as const;
 
 export function rotaRengi(gunIndex: number): string {
   return rotaRenkleri[(gunIndex - 1) % rotaRenkleri.length];

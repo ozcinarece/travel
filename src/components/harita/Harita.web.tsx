@@ -75,7 +75,10 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
       });
     // #136: araba bacağı kuş uçuşu kesik 4,5 px rota tonunda (gölgesiz); kuş uçuşu ince 3 px.
     // #667: genel bakış düz 4 px tek katman (gölgesiz, kenarsız, oksuz).
-    const katmanlar = cizgi.genel && !cizgi.kesik
+    // #310 KK2: konumdan sıradaki durağa Mandalina kesik 6 px, rotanın üstünde.
+    const katmanlar = cizgi.konum
+      ? [katman(cizgi.renk, 6, 4, { noktali: true })]
+      : cizgi.genel && !cizgi.kesik
       ? [katman(cizgi.renk, 4, 3, {})]
       : cizgi.ince
       ? [katman(cizgi.renk, 3, 0, { noktali: cizgi.kesik })]

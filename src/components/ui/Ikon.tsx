@@ -120,6 +120,8 @@ export type IkonAdi =
   | 'gonder'
   // #242 (kanvas 23d · Konum izni): satırdaki iğne (A · B), "Ayarları aç" dişlisi (B), Plan uyarısındaki bilgi dairesi (C).
   | 'konumIzin'
+  // #310 KK4 (UX önerileri kanvası `Harita_GeziGunu`): haritadaki "Konumum" düğmesi — dolu nokta, halka, dört çentik.
+  | 'konumum'
   // #329 (kanvas 24b): konumu güncellenemeyen durağın alt satırı — üstü çizili konum iğnesi.
   | 'konumYok'
   | 'ayarDisli'
@@ -147,7 +149,13 @@ export function Ikon({ ad, boyut = 24, renk, kalinlik = 2, dolgu }: Props) {
   const ortak = { stroke: renk, strokeWidth: kalinlik, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: dolguSaydam ? renk : 'none', fillOpacity: dolguSaydam || 1 };
   return (
     <Svg width={boyut} height={boyut} viewBox="0 0 24 24">
-      {ad === 'konumIzin' ? (
+      {ad === 'konumum' ? (
+        <>
+          <Circle cx={12} cy={12} r={4} {...ortak} fill={renk} fillOpacity={1} />
+          <Path d="M12 2v3M12 19v3M2 12h3M19 12h3" {...ortak} />
+          <Circle cx={12} cy={12} r={8} {...ortak} />
+        </>
+      ) : ad === 'konumIzin' ? (
         <>
           <Path d="M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11z" {...ortak} />
           <Circle cx={12} cy={10} r={2.2} {...ortak} />

@@ -62,9 +62,9 @@ describe('kartListesi (#99 KK1)', () => {
       adlar,
       satirlar: [satir('d1', 551, 600, 'bekliyor', yuru(6)), satir('d3', 600, 600, 'atlandi'), satir('d2', 608, 700, 'bekliyor', yuru(8, 'taksi'))],
     });
-    expect(k[0].gelis).toEqual({ metin: 'Otelden 6 dk yürüyüş', mod: 'yuruyus', dk: 6 });
+    expect(k[0].gelis).toEqual({ metin: 'Otelden 6 dk yürüyüş', mod: 'yuruyus', dk: 6, m: expect.any(Number) });
     expect(k[1].gelis).toBeNull();
-    expect(k[2].gelis).toEqual({ metin: '1. duraktan 8 dk araba', mod: 'taksi', dk: 8 });
+    expect(k[2].gelis).toEqual({ metin: '1. duraktan 8 dk araba', mod: 'taksi', dk: 8, m: expect.any(Number) });
     // Otelsiz günde ilk durağa bacak yok → geliş yok.
     expect(kartListesi({ gunDurak: [durak('d1', 'm1')], mekanIle, adlar, satirlar: [satir('d1', 540, 600, 'bekliyor')] })[0].gelis).toBeNull();
   });
