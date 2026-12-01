@@ -10,10 +10,10 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { Avatar } from '@/components/ui/Avatar';
-import { Foto } from '@/components/ui/Foto';
 import { RAF_EN_COK, type Raf as RafVerisi } from '@/features/anasayfa/raflar';
 import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
+import { hazirGeziKapagi, kapakSec, type SehirKapagi } from '@/features/icerik/sehirKapaklari';
 import { ilkAd } from '@/features/paylasim/baslik';
 import { t } from '@/i18n';
 import { anaV5, arkadasRenkleri, minDokunma, renk, yazi } from '@/theme';
@@ -24,7 +24,16 @@ const BO_KART_GENISLIK = 150;
 const BO_KART_YUKSEKLIK = 186;
 
 /** KK8: ilk raf. Paylaşım yoksa çağıran çizmez. */
-export function ArkadasRotalari({ paylasimlar, onTumu }: { paylasimlar: ArkadasPaylasimi[]; onTumu: () => void }) {
+export function ArkadasRotalari({
+  paylasimlar,
+  onTumu,
+  sehirKapaklari,
+}: {
+  paylasimlar: ArkadasPaylasimi[];
+  onTumu: () => void;
+  /** #895 KK2: paylaşılan rotanın şehrinin BO kapağı (adla). */
+  sehirKapaklari?: readonly SehirKapagi[];
+}) {
   // Yüz rengi paylaşan kişiye göre sabit (aynı kişinin kartları aynı renkte).
   const sira = new Map<string, number>();
   for (const p of paylasimlar) if (!sira.has(p.paylasan)) sira.set(p.paylasan, sira.size);
@@ -52,7 +61,7 @@ export function ArkadasRotalari({ paylasimlar, onTumu }: { paylasimlar: ArkadasP
               style={({ pressed }) => [s.arkadasKart, pressed && s.basili]}
               testID={`arkadas-rota-${p.id}`}
             >
-              <SeyahatKapagi kimlik={p.id} yukseklik={ARKADAS_KAPAK} kose={14} />
+              <SeyahatKapagi kimlik={p.id} yukseklik={ARKADAS_KAPAK} kose={14} kapak={kapakSec(null, { ad: p.sehir }, sehirKapaklari)} />
               <View style={s.arkadasSatir}>
                 <Avatar ad={ad} url={p.foto} boyut={26} arkaPlan={arkadasRenkleri[(sira.get(p.paylasan) ?? 0) % arkadasRenkleri.length]} yuvarlak harfBoyutu={11} />
                 <View style={s.arkadasMetin}>
@@ -73,7 +82,16 @@ export function ArkadasRotalari({ paylasimlar, onTumu }: { paylasimlar: ArkadasP
 }
 
 /** KK8: BO rafı — kategori başlığı ve kapak üstü başlıklı kartlar. */
-export function RafV9({ raf, onKart }: { raf: RafVerisi<AkisGezisi>; onKart: (g: AkisGezisi) => void }) {
+export function RafV9({
+  raf,
+  onKart,
+  sehirKapaklari,
+}: {
+  raf: RafVerisi<AkisGezisi>;
+  onKart: (g: AkisGezisi) => void;
+  /** #895 KK2: gezinin kapağı yoksa şehrinki. */
+  sehirKapaklari?: readonly SehirKapagi[];
+}) {
   return (
     <View style={s.raf} testID={`raf-${raf.id}`}>
       <View style={s.ust}>
@@ -84,11 +102,7 @@ export function RafV9({ raf, onKart }: { raf: RafVerisi<AkisGezisi>; onKart: (g:
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.boKartlar} decelerationRate="fast" snapToInterval={BO_KART_GENISLIK + 10}>
         {raf.geziler.slice(0, RAF_EN_COK).map((g) => (
           <Pressable key={g.id} accessibilityRole="button" accessibilityLabel={g.baslik} onPress={() => onKart(g)} style={({ pressed }) => [s.boKart, pressed && s.basili]} testID={`raf-kart-${g.id}`}>
-            {g.kapak_url ? (
-              <Foto source={{ uri: g.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
-            ) : (
-              <SeyahatKapagi kimlik={g.id} yukseklik={BO_KART_YUKSEKLIK} kose={16} />
-            )}
+            <SeyahatKapagi kimlik={g.id} yukseklik={BO_KART_YUKSEKLIK} kose={16} kapak={hazirGeziKapagi(g, sehirKapaklari)} />
             <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden pointerEvents="none">
               <Defs>
                 <LinearGradient id="v9RafGecis" x1="0" y1="0" x2="0" y2="1">

@@ -55,7 +55,7 @@ import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/feature
 import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
 import { bosGunMetni, cagiriyorMetni, davetiyeKartGunleri, hazirCubuklari, hazirTarihSatiri } from '@/features/plan/planHazir';
-import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
+import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, yuzRengiV13 } from '@/features/plan/genelBakis';
 import { cekmeceAltSatiri, gezdimEylemi, yarinAltSatiri, yarinHedefi, yolAltSatiri } from '@/features/gezi/durakCekmecesi';
@@ -1150,6 +1150,8 @@ function ProgramSekmesi({
   const sehirler = useSehirler();
   const sehir = sehirEslestir(sehirler.data, { ad: seyahat.city_label, lat: seyahat.lat, lng: seyahat.lng });
   const sehirYerleri = useSehirYerleri(sehir?.id);
+  // #895 KK2: Plan hazır kapağı kartlarla aynı kuraldan (taslak şehrin BO kapağı dahil).
+  const sehirKapaklari = useSehirKapaklari();
   // #532 KK3: "Akşam için yakında" — il listesi (#401) de aday kaynağı (kendi veritabanımız).
   const ilYerleri = useIlYerleri(ilEslesmesi(sehir, seyahat.city_label));
   const guneEkleKanca = useGuneEkle(seyahat.id);
@@ -1804,7 +1806,7 @@ function ProgramSekmesi({
       <HarcamaFormu acik={!!harcamaDuragi} onKapat={() => setHarcamaDuragi(null)} seyahat={seyahat} uyeler={uyeler.data ?? []} durakId={harcamaDuragi} />
       <PlanHazirV13
         acik={hazirAcik}
-        kapak={kapakVeAtif(sehir ? [sehir] : [])}
+        kapak={planHazirKapagi(seyahat, sehirKapaklari.data)}
         kapakKimlik={seyahat.id}
         ad={seyahatAdi(seyahat)}
         tarih={hazirTarihSatiri(seyahat, gunler.length)}

@@ -24,7 +24,8 @@ import { bekleyenHaziriAl, hazirGeziHedefi } from '@/features/paylasim/hazir';
 import { bekleyenDavetiOku, bekleyenDavetiSil, useDavetKarsilama, useDavetKarsilandi } from '@/features/davet/sorgular';
 import { useDavetEylemleri } from '@/features/davet/uygulamaIci';
 import { useKesfetAkisi, type AkisGezisi } from '@/features/icerik/kesfetAkisi';
-import { olayYaz, useSehirler } from '@/features/icerik/sorgular';
+import { useSehirKapaklari, type SehirKapagi } from '@/features/icerik/sehirKapaklari';
+import { olayYaz } from '@/features/icerik/sorgular';
 import { useProfil } from '@/features/profil/sorgular';
 import { acilisDurumu, siniflandir } from '@/features/seyahatler/siniflandir';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
@@ -34,7 +35,7 @@ import { t } from '@/i18n';
 import { useAnaSayfaBolumleri } from '@/lib/anaSayfa';
 import { ACILIS_BEKLEME_MS, acilisKarariAcik, acilisKarariAl, acilisKarariniKapat, acilisKarariniYenile, useArkaPlandaKurulumBekcisi } from '@/lib/acilis';
 import { useOturum } from '@/lib/oturum';
-import type { Sehir, SeyahatOzet } from '@/lib/tipler';
+import type { SeyahatOzet } from '@/lib/tipler';
 import { aktifMi } from '@/lib/zaman';
 import { anaV5, renk, yazi } from '@/theme';
 import { hareketiAzaltMi } from '@/ui/hareketTemel';
@@ -65,7 +66,8 @@ export default function AnaSayfa() {
   const profil = useProfil();
   const seyahatler = useSeyahatler();
   const akis = useKesfetAkisi();
-  const sehirler = useSehirler();
+  // #895 KK3: kapaklar taslak şehirlerden de (yalnız kapak alanları).
+  const sehirler = useSehirKapaklari();
   const bolumler = useAnaSayfaBolumleri();
   const paylasimlar = useArkadasPaylasimlari();
   const ekran = useWindowDimensions().width;
@@ -367,7 +369,7 @@ export default function AnaSayfa() {
         {/* KK8: ilk raf arkadaşların açık paylaşımları (#533); yoksa raf yok. */}
         {arkadasPaylasimlari.length > 0 ? (
           <View style={s.ilkRaf}>
-            <ArkadasRotalari paylasimlar={arkadasPaylasimlari} onTumu={() => router.navigate('/(tabs)/arkadaslar')} />
+            <ArkadasRotalari paylasimlar={arkadasPaylasimlari} onTumu={() => router.navigate('/(tabs)/arkadaslar')} sehirKapaklari={sehirler.data} />
           </View>
         ) : null}
         {akis.isPending || bolumler.isPending ? (
@@ -383,7 +385,7 @@ export default function AnaSayfa() {
         ) : (
           raflar.map((r, i) => (
             <View key={r.id} style={i === 0 && arkadasPaylasimlari.length === 0 ? s.ilkRaf : s.sonrakiRaf}>
-              <RafV9 raf={r} onKart={(g) => rafKarti(r, g)} />
+              <RafV9 raf={r} onKart={(g) => rafKarti(r, g)} sehirKapaklari={sehirler.data} />
             </View>
           ))
         )}
@@ -425,7 +427,7 @@ function Karsilama({
 }: {
   bolumler: readonly { tur: string; icerik: unknown }[] | undefined;
   bekleniyor: boolean;
-  sehirler: Sehir[] | undefined;
+  sehirler: SehirKapagi[] | undefined;
   genislik: number;
   onYeni: () => void;
 }) {

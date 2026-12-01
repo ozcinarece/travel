@@ -9,6 +9,7 @@ import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import { Ikon } from '@/components/ui/Ikon';
 import { EklemeDurumSatiri, TEKRAR_HIT_SLOP, tekrarAlani } from '@/components/ui/EklemeDurumSatiri';
 import { BildirimKatmani } from '@/components/ui/KisaBildirim';
+import { useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { eklemeHatasi, type EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
 import { kapakTonu } from '@/features/anasayfa/v5';
 import { useIcerikCanli } from '@/features/icerik/fotolar';
@@ -40,6 +41,8 @@ export default function KaydettiklerimEkrani() {
   const geziIdleri = useMemo(() => (kaydedilenler.data ?? []).filter((k) => k.tur === 'gezi').map((k) => k.hedef_id), [kaydedilenler.data]);
   const yerIdleri = useMemo(() => (kaydedilenler.data ?? []).filter((k) => k.tur === 'yer').map((k) => k.hedef_id), [kaydedilenler.data]);
   const geziler = useGezilerIle(geziIdleri, { oncekiniTut: true });
+  // #895 KK2: gezinin kapağı yoksa şehrinki.
+  const sehirKapaklari = useSehirKapaklari();
   const yerler = useYerlerIle(yerIdleri, { oncekiniTut: true });
   const [sekme, setSekme] = useState<KaydedilenTuru>('gezi');
   const seyahatler = useSeyahatler();
@@ -201,6 +204,7 @@ export default function KaydettiklerimEkrani() {
               <AnaGeziKarti
                 key={g.id}
                 gezi={g}
+                sehirKapaklari={sehirKapaklari.data}
                 ton={kapakTonu(g.amaclar, null)}
                 onAc={() => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } })}
                 onKalp={() => kaldir('gezi', g.id)}

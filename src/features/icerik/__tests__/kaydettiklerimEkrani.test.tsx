@@ -22,6 +22,8 @@ const mockVeri = {
   hedef: null as null | { id: string },
 };
 
+// #895: şehir kapakları (RPC) testte boş; kapak kuralı gerçek.
+jest.mock('@/features/icerik/sehirKapaklari', () => ({ ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'), useSehirKapaklari: () => ({ data: [] }) }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/hataRaporu', () => ({ hataBildir: jest.fn() }));

@@ -10,6 +10,8 @@ import { SehirRehberi } from '@/components/icerik/SehirRehberi';
 import type { IlYeri } from '@/features/icerik/ilOnerileri';
 import { t } from '@/i18n';
 
+// #895: şehir kapakları (RPC) testte boş; kapak kuralı gerçek.
+jest.mock('@/features/icerik/sehirKapaklari', () => ({ ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'), useSehirKapaklari: () => ({ data: [] }) }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
