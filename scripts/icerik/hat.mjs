@@ -585,7 +585,7 @@ async function kapakHazirla(plan) {
   try {
     bilgi = await commonsBilgisi(istekler.map((i) => i.dosya));
   } catch (e) {
-    throw new HatHatasi(`kapak lisansı okunamadı (${e.message}); yüklenmedi`);
+    throw new HatHatasi(`kapak bilgisi Commons'tan okunamadı (${e.message}); yüklenmedi`);
   }
   const { hatalar, hazir } = kapakDenetimi(istekler, bilgi);
   if (hatalar.length) {
@@ -595,7 +595,7 @@ async function kapakHazirla(plan) {
   return hazir;
 }
 
-/** Commons'ın 1600 px küçük boyunu indirir, `icerik` kovasına koyar (aynı dosya aynı yol), sonra kapak alanlarını yazar. */
+/** Commons'ın 1280 px standart küçük boyunu (#916) indirir, `icerik` kovasına koyar (aynı dosya aynı yol), sonra kapak alanlarını yazar. */
 async function kapaklariYukle(plan, kapaklar) {
   const anahtar = await servisAnahtari();
   const yuklenen = [];

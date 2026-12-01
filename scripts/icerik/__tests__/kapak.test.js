@@ -1,5 +1,5 @@
 // #345 KK2: Commons kapağı — plan biçimi, lisans kabulü, yazar temizliği, Commons cevabının eşlenmesi.
-import { commonsBilgisi, COMMONS_DOSYA, EN_BUYUK_KAPAK, EN_UZUN_KAYNAK_URL, indirmeAdresiUygun, kapakDenetimi, kapakDenetle, kapakIndir, kapakIstekleri, kapakVerisi, kapakYolu, lisansCoz, yazarBul, yazarTemizle } from '../kapak.mjs';
+import { commonsBilgisi, COMMONS_BASAMAKLARI, COMMONS_DOSYA, EN_BUYUK_KAPAK, EN_UZUN_KAYNAK_URL, indirmeAdresiUygun, kapakDenetimi, kapakDenetle, kapakIndir, kapakIstekleri, kapakVerisi, kapakYolu, lisansCoz, yazarBul, yazarTemizle } from '../kapak.mjs';
 
 const meta = (kisa, kod, yazar = 'Ad Soyad') => ({ LicenseShortName: { value: kisa }, License: { value: kod }, Artist: { value: yazar } });
 
@@ -89,7 +89,7 @@ describe('commonsBilgisi + kapakDenetimi', () => {
   };
   const fetchFn = jest.fn(async () => ({ ok: true, json: async () => cevap }));
 
-  it('lisansı uygun dosya hazır, diğerleri HATA; istek 1600 px ister', async () => {
+  it('lisansı uygun dosya hazır, diğerleri HATA; istek standart basamak (1280 px) ister', async () => {
     const istekler = [
       { hedef: 'gezi', anahtar: 'g', dosya: 'File:Koza_Han.jpg' },
       { hedef: 'yer', anahtar: 'p1', dosya: 'File:Yok.jpg' },
@@ -97,7 +97,8 @@ describe('commonsBilgisi + kapakDenetimi', () => {
     ];
     const bilgi = await commonsBilgisi(istekler.map((i) => i.dosya), { fetchFn });
     const adres = new URL(fetchFn.mock.calls[0][0]);
-    expect(adres.searchParams.get('iiurlwidth')).toBe('1600');
+    expect(adres.searchParams.get('iiurlwidth')).toBe('1280');
+    expect(COMMONS_BASAMAKLARI).toContain(Number(adres.searchParams.get('iiurlwidth')));
     expect(fetchFn.mock.calls[0][1].headers['user-agent']).toMatch(/Tripmate/);
     const { hatalar, hazir } = kapakDenetimi(istekler, bilgi);
     expect(hatalar).toEqual([
@@ -206,5 +207,44 @@ describe('#348 inceleme 6: indirme sınırı', () => {
   it('küçük dosya iner', async () => {
     const fetchFn = async () => ({ ok: true, headers: new Map([['content-length', '3']]), arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer });
     expect([...(await kapakIndir('https://upload.wikimedia.org/x.jpg', { fetchFn }))]).toEqual([1, 2, 3]);
+  });
+});
+
+describe('#916 Commons küçük boyu', () => {
+  const sayfa = (bilgi) => ({
+    query: { pages: [{ title: 'File:A.jpg', imageinfo: [{ mime: 'image/jpeg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:A.jpg', extmetadata: meta('CC BY 4.0', 'cc-by-4.0'), ...bilgi }] }] },
+  });
+  const getir = (bilgi) => jest.fn(async () => ({ ok: true, json: async () => sayfa(bilgi) }));
+  const istek = [{ hedef: 'gezi', anahtar: 'g', dosya: 'File:A.jpg' }];
+
+  it('KK1: standart dışı genişlik istenmez (istek atılmadan hata)', async () => {
+    const fetchFn = getir({});
+    await expect(commonsBilgisi(['File:A.jpg'], { fetchFn, genislik: 1600 })).rejects.toThrow('standart değil (1600)');
+    expect(fetchFn).not.toHaveBeenCalled();
+    await commonsBilgisi(['File:A.jpg'], { fetchFn, genislik: 1920 });
+    expect(new URL(fetchFn.mock.calls[0][0]).searchParams.get('iiurlwidth')).toBe('1920');
+  });
+
+  it('KK2: thumburl boşsa asıl dosyaya düşülür; yüklemede yalnız basamağı geçmeyen asıl dosya', async () => {
+    for (const thumburl of [undefined, '']) {
+      const b = await commonsBilgisi(['File:A.jpg'], { fetchFn: getir({ thumburl, url: 'https://upload.wikimedia.org/a.jpg', width: 1200 }) });
+      expect(b.get('File:A.jpg').kucukUrl).toBe('https://upload.wikimedia.org/a.jpg');
+      expect(kapakDenetimi(istek, b).hazir).toHaveLength(1);
+    }
+    // Büyük asıl dosya WebP adımı olmayan yüklemede alınmaz; önerilerde alınır (WebP adımı küçültür, 5 MB sınırı indirmede).
+    const buyuk = { url: 'https://upload.wikimedia.org/a.jpg', width: 6000 };
+    const yukleme = await commonsBilgisi(['File:A.jpg'], { fetchFn: getir(buyuk) });
+    expect(yukleme.get('File:A.jpg')).toMatchObject({ kucukUrl: null, kucukHata: 'küçük boy yok, asıl dosya 6000 px' });
+    expect(kapakDenetimi(istek, yukleme).hazir).toHaveLength(0);
+    const oneri = await commonsBilgisi(['File:A.jpg'], { fetchFn: getir(buyuk), genislik: 1920, asilDosyaYedegi: true });
+    expect(oneri.get('File:A.jpg').kucukUrl).toBe('https://upload.wikimedia.org/a.jpg');
+  });
+
+  it("KK2: ikisi de yoksa hata iletisinde Commons'ın thumberror'ı", async () => {
+    const b = await commonsBilgisi(['File:A.jpg'], { fetchFn: getir({ thumberror: 'Error creating thumbnail: non-standard width' }) });
+    expect(b.get('File:A.jpg')).toMatchObject({ kucukUrl: null, kucukHata: 'Error creating thumbnail: non-standard width' });
+    expect(kapakDenetimi(istek, b).hatalar).toEqual([
+      "gezi g: File:A.jpg adresi alınamadı ya da upload.wikimedia.org değil (Commons: Error creating thumbnail: non-standard width); başka dosya seç ya da sonra yeniden dene",
+    ]);
   });
 });
