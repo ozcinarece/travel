@@ -29,11 +29,17 @@ describe('#801 KK2 az veri', () => {
   });
 });
 
-// #801 KK3: ortanca gerçek tam lira (işaretli sapma veritabanı değişikliği ister, ayrı adım).
-describe('#801 KK3 tam lira', () => {
+// #801 KK3: ortanca gerçek tam lira. #811 KK1: sapma işaretli (artı: tahmin düşük kaldı, eksi: yüksek kaldı), 0'da işaretsiz.
+describe('#801 KK3 · #811 KK1 tam lira ve işaretli sapma', () => {
   it('ortanca gerçek kuruşsuz', () => {
-    expect(ogrenmeMetni(ist(4, 124049, 3))).toBe('Kesinleşen 4 · ortanca gerçek 1.240 ₺ · ortanca sapma %3');
-    expect(ogrenmeMetni(ist(4, 124050, 3))).toBe('Kesinleşen 4 · ortanca gerçek 1.241 ₺ · ortanca sapma %3');
+    expect(ogrenmeMetni(ist(4, 124049, 3))).toBe('Kesinleşen 4 · ortanca gerçek 1.240 ₺ · ortanca sapma +%3');
+    expect(ogrenmeMetni(ist(4, 124050, 3))).toBe('Kesinleşen 4 · ortanca gerçek 1.241 ₺ · ortanca sapma +%3');
+  });
+
+  it('sapma artı, eksi ve sıfır', () => {
+    expect(ogrenmeMetni(ist(7, 312100, 9))).toBe('Kesinleşen 7 · ortanca gerçek 3.121 ₺ · ortanca sapma +%9');
+    expect(ogrenmeMetni(ist(7, 312100, -4))).toBe('Kesinleşen 7 · ortanca gerçek 3.121 ₺ · ortanca sapma −%4');
+    expect(ogrenmeMetni(ist(7, 312100, 0))).toBe('Kesinleşen 7 · ortanca gerçek 3.121 ₺ · ortanca sapma %0');
   });
 });
 
@@ -56,6 +62,12 @@ describe('#801 KK5–KK6 yol satırı', () => {
 
   it('açılış varsa olağan huni', () => {
     expect(yolSatiri(yol(1200, 40, 3))).toBe('Yol: 1.200 açıldı → 40 oy → 3 taslak');
+    expect(yolSatiri(yol(40, 40, 3))).toBe('Yol: 40 açıldı → 40 oy → 3 taslak');
+  });
+
+  // #811 KK2: dönemde 0 < açıldı < oy (sayım #790'la başladı): açıldı'nın yanında kısa not, huni ters okunmaz.
+  it('kısmi açılış: açıldı oydan azsa not', () => {
+    expect(yolSatiri(yol(3, 12, 2))).toBe('Yol: 3 açıldı (sayım sonradan başladı, öncekiler sayılmadı) → 12 oy → 2 taslak');
   });
 });
 
@@ -68,7 +80,12 @@ describe('#801 KK+2 huni tur alanını okumaz', () => {
       .sort()
       .pop()!;
     const sql = readFileSync(join(goc, son), 'utf8');
-    const govde = sql.slice(sql.indexOf('function public.yonetim_olcum_hunisi'));
+    // #811 KK4: gövde dosya sonuna kadar değil, fonksiyonun kendi `$$ … $$` sınırına kadar.
+    const bas = sql.indexOf('$$', sql.indexOf('function public.yonetim_olcum_hunisi'));
+    const son2 = sql.indexOf('$$', bas + 2);
+    expect(bas).toBeGreaterThan(-1);
+    expect(son2).toBeGreaterThan(bas);
+    const govde = sql.slice(bas, son2 + 2);
     expect(govde).toContain("'yol_acildi'");
     expect(govde).not.toMatch(/meta\s*->>?\s*'tur'/);
     expect(govde).not.toMatch(/meta\s*@>/);

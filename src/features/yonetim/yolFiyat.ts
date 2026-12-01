@@ -126,8 +126,8 @@ export function ciftSirasi(a: Pick<YolCifti, 'ad_a' | 'ad_b'>, b: Pick<YolCifti,
 // ---------------------------------------------------------------- #788 KK4: gerçek tutarla öğrenme (yalnız toplam)
 
 /**
- * `yol_cifti_istatistikleri()` satırı: çift başına kesinleşen yol harcaması; N < 3 ise ortancalar boş gelir. Sapma bugün mutlak
- * (|gerçek − tahmin| / gerçek); #801 KK3'ün işaretli hali veritabanı değişikliği ister, ayrı adımda.
+ * `yol_cifti_istatistikleri()` satırı: çift başına kesinleşen yol harcaması; N < 3 ise ortancalar boş gelir. #811 KK1: sapma
+ * işaretli, (gerçek − tahmin) / gerçek, %: artı → tahmin düşük kaldı, eksi → tahmin yüksek kaldı.
  */
 export type YolCiftIstatistigi = {
   yol_cifti_id: string;
@@ -141,12 +141,17 @@ export const ISTATISTIK_ESIGI = 3;
 
 /**
  * Çift kartındaki tek satır. Hiç kesinleşme yok → "Kesinleşen: —"; 1–2 → "Kesinleşen 2 · —" (#801 KK2, N görünür); 3 ve üstü →
- * "Kesinleşen 7 · ortanca gerçek 3.121 ₺ · ortanca sapma %9" (#801 KK3, tam lira).
+ * "Kesinleşen 7 · ortanca gerçek 3.121 ₺ · ortanca sapma +%9" (#801 KK3, tam lira; #811 KK1 işaretli, 0'da "%0").
  */
 export function ogrenmeMetni(i: YolCiftIstatistigi | null | undefined): string {
   if (!i || i.kesinlesen <= 0) return ty('yol.ogrenmeYok');
   if (i.kesinlesen < ISTATISTIK_ESIGI || i.ortanca_gercek_kurus == null || i.ortanca_sapma_yuzde == null) {
     return ty('yol.ogrenmeAz', { n: i.kesinlesen });
   }
-  return ty('yol.ogrenme', { n: i.kesinlesen, gercek: yaklasikPara(i.ortanca_gercek_kurus), sapma: i.ortanca_sapma_yuzde });
+  return ty('yol.ogrenme', { n: i.kesinlesen, gercek: yaklasikPara(i.ortanca_gercek_kurus), sapma: sapmaMetni(i.ortanca_sapma_yuzde) });
+}
+
+/** #811 KK1: "+%9" (tahmin düşük kaldı), "−%4" (tahmin yüksek kaldı), "%0" (Genel bakış `degisimMetni` yazımı). */
+export function sapmaMetni(yuzde: number): string {
+  return yuzde > 0 ? `+%${yuzde}` : yuzde < 0 ? `−%${-yuzde}` : '%0';
 }

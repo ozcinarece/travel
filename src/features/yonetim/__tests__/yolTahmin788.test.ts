@@ -7,7 +7,7 @@ import { ogrenmeMetni } from '../yolFiyat';
 describe('#788 KK4 yol tahmini satırı', () => {
   it('üç ve üstü kesinleşmede sayı, ortanca gerçek (tam ₺) ve ortanca sapma', () => {
     expect(ogrenmeMetni({ yol_cifti_id: 'c1', kesinlesen: 7, ortanca_gercek_kurus: 312050, ortanca_sapma_yuzde: 9 })).toBe(
-      'Kesinleşen 7 · ortanca gerçek 3.121 ₺ · ortanca sapma %9',
+      'Kesinleşen 7 · ortanca gerçek 3.121 ₺ · ortanca sapma +%9',
     );
   });
 
