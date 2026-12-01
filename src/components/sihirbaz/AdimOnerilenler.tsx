@@ -11,7 +11,8 @@ import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/Hari
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
 import { useMekanEkle, useMekanSil } from '@/features/mekanlar/sorgular';
 import { CIPLER, useOnerilenler, type OnerilenCipi, type OnerilenMekan } from '@/features/sihirbaz/onerilenler';
-import { konumluYer, numaraAta, oneriYerleri, otelPini } from '@/features/yerler/haritaV24';
+import { konumluYer, numaraAta, oneriYerleri } from '@/features/yerler/haritaV24';
+import { yerOtelPini as otelPini } from '@/components/harita/cekirdek/pinler';
 import { t } from '@/i18n';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { haritaMerkezi, konumu, konumVar } from '@/lib/konum';

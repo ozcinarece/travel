@@ -7,7 +7,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Harita } from '@/components/harita/Harita';
+import { HaritaCekirdegi } from '@/components/harita/cekirdek/HaritaCekirdegi';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
 import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
@@ -15,7 +15,8 @@ import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
-import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, oneriPinleri, pinBicimi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, pinBicimi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { yerPinleri } from '@/components/harita/cekirdek/pinler';
 import { t } from '@/i18n';
 import { yonelmeEkli } from '@/lib/ek';
 import { anaV5, renk, yazi } from '@/theme';
@@ -149,7 +150,7 @@ export function HaritaListe(p: Props) {
   const tumPinler = useMemo((): HaritaPini[] => {
     if (p.listendekiler) return p.listendekiler.pinler;
     const pinli = p.pinsiz && p.pinsiz.size > 0 ? gecenler.filter((y) => !p.pinsiz!.has(y.place_id)) : gecenler;
-    return [...(p.ekPinler?.(bicim) ?? []), ...oneriPinleri(pinli, bicim, p.listede, p.ekleyen)];
+    return [...(p.ekPinler?.(bicim) ?? []), ...yerPinleri(pinli, bicim, p.listede, p.ekleyen)];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.listendekiler, p.ekPinler, p.pinsiz, bicim, gecenler, p.listede, p.ekleyen]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin hep çizilir.
@@ -273,7 +274,8 @@ export function HaritaListe(p: Props) {
         </ScrollView>
       )}
       <View style={s.harita} accessibilityLabel={t('kesfet.v24.harita')}>
-        <Harita
+        {/* #907: tek harita çekirdeği (v33 #920 düzeni bunun üstüne kurulacak; bu işte düzen değişmedi). */}
+        <HaritaCekirdegi
           merkez={p.ilkMerkez}
           zoom={p.ilkZoom}
           ilkBolge={p.ilkBolge}

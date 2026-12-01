@@ -11,7 +11,8 @@ import { doluKategoriler, ilYeriMekani, kategoriAdi, type IlSekmesi, type IlYeri
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
 import { useMekanEkle, useMekanSil } from '@/features/mekanlar/sorgular';
 import type { OnerilenMekan } from '@/features/sihirbaz/onerilenler';
-import { ilListesiYerleri, otelPini } from '@/features/yerler/haritaV24';
+import { ilListesiYerleri } from '@/features/yerler/haritaV24';
+import { yerOtelPini as otelPini } from '@/components/harita/cekirdek/pinler';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
 import { haritaMerkezi, konumu, konumVar } from '@/lib/konum';

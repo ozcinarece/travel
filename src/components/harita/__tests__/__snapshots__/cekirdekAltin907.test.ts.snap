@@ -1,0 +1,743 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`#907 KK5 altın örnek: ekranların harita verisi Gezi sayfası üst haritası (ustHaritaVerisi: plan, gezi, boş) 1`] = `
+{
+  "bos": {
+    "cizgiler": [],
+    "pinler": [
+      {
+        "id": "ust:otel",
+        "konum": {
+          "lat": 39.76,
+          "lng": 30.51,
+        },
+        "renk": "#152a6b",
+        "tur": "otel",
+      },
+      {
+        "id": "ust:oneri:x",
+        "kategoriRenk": "#152a6b",
+        "konum": {
+          "lat": 39.7,
+          "lng": 30.4,
+        },
+        "renk": "#ffffff",
+        "tur": "oneri",
+      },
+      {
+        "id": "ust:konum",
+        "konum": {
+          "lat": 39.75,
+          "lng": 30.5,
+        },
+        "renk": "#0e1430",
+        "tur": "konum",
+      },
+    ],
+    "sigdir": [
+      {
+        "lat": 39.76,
+        "lng": 30.51,
+      },
+      {
+        "lat": 39.7,
+        "lng": 30.4,
+      },
+    ],
+  },
+  "gezi": {
+    "cizgiler": [
+      {
+        "arac": false,
+        "etiket": "10 dk",
+        "etiketIkon": "yuru",
+        "etiketRenk": "#2350c4",
+        "id": "rota:g1:stay:o1>pa",
+        "ince": false,
+        "kesik": false,
+        "noktalar": [
+          {
+            "lat": 39.705,
+            "lng": 30.505,
+          },
+          {
+            "lat": 39.7,
+            "lng": 30.5,
+          },
+        ],
+        "opaklik": 0.9,
+        "renk": "#2350c4",
+      },
+      {
+        "arac": true,
+        "etiket": "8 dk",
+        "etiketIkon": "araba",
+        "etiketRenk": "#2350c4",
+        "id": "rota:g1:pa>pb",
+        "ince": false,
+        "kesik": true,
+        "noktalar": [
+          {
+            "lat": 39.7,
+            "lng": 30.5,
+          },
+          {
+            "lat": 39.71,
+            "lng": 30.52,
+          },
+        ],
+        "opaklik": 0.9,
+        "renk": "#2350c4",
+      },
+      {
+        "arac": true,
+        "etiket": "8 dk",
+        "etiketIkon": "araba",
+        "etiketRenk": "#2350c4",
+        "id": "rota:g1:pb>pe",
+        "ince": false,
+        "kesik": true,
+        "noktalar": [
+          {
+            "lat": 39.71,
+            "lng": 30.52,
+          },
+          {
+            "lat": 39.72,
+            "lng": 30.53,
+          },
+        ],
+        "opaklik": 0.9,
+        "renk": "#2350c4",
+        "tahmini": true,
+      },
+      {
+        "arac": false,
+        "etiket": "~10 dk",
+        "etiketIkon": "yuru",
+        "etiketRenk": "#2350c4",
+        "id": "rota:g1:pe>stay:o1",
+        "ince": true,
+        "kesik": true,
+        "noktalar": [
+          {
+            "lat": 39.72,
+            "lng": 30.53,
+          },
+          {
+            "lat": 39.705,
+            "lng": 30.505,
+          },
+        ],
+        "opaklik": 0.9,
+        "renk": "#2350c4",
+        "tahmini": true,
+      },
+    ],
+    "pinler": [
+      {
+        "etiket": "1",
+        "id": "durak:1",
+        "konum": {
+          "lat": 39.7,
+          "lng": 30.5,
+        },
+        "renk": "#2350c4",
+        "tamam": false,
+        "tur": "durak",
+      },
+      {
+        "etiket": "2",
+        "id": "durak:2",
+        "konum": {
+          "lat": 39.71,
+          "lng": 30.52,
+        },
+        "renk": "#2350c4",
+        "tamam": true,
+        "tur": "durak",
+      },
+      {
+        "etiket": "4",
+        "id": "durak:5",
+        "konum": {
+          "lat": 39.72,
+          "lng": 30.53,
+        },
+        "renk": "#2350c4",
+        "tamam": false,
+        "tur": "durak",
+      },
+      {
+        "id": "ust:oneri:x",
+        "kategoriRenk": "#152a6b",
+        "konum": {
+          "lat": 39.7,
+          "lng": 30.4,
+        },
+        "renk": "#ffffff",
+        "tur": "oneri",
+      },
+      {
+        "id": "ust:konum",
+        "konum": {
+          "lat": 39.75,
+          "lng": 30.5,
+        },
+        "renk": "#0e1430",
+        "tur": "konum",
+      },
+    ],
+    "sigdir": [
+      {
+        "lat": 39.7,
+        "lng": 30.5,
+      },
+      {
+        "lat": 39.71,
+        "lng": 30.52,
+      },
+      {
+        "lat": 39.72,
+        "lng": 30.53,
+      },
+      {
+        "lat": 39.7,
+        "lng": 30.4,
+      },
+      {
+        "lat": 39.75,
+        "lng": 30.5,
+      },
+    ],
+  },
+  "plan": {
+    "cizgiler": [
+      {
+        "genel": true,
+        "id": "ust:g1",
+        "noktalar": [
+          {
+            "lat": 39.7,
+            "lng": 30.5,
+          },
+          {
+            "lat": 39.71,
+            "lng": 30.52,
+          },
+          {
+            "lat": 39.72,
+            "lng": 30.53,
+          },
+        ],
+        "renk": "#2350c4",
+      },
+    ],
+    "pinler": [
+      {
+        "etiket": "1",
+        "id": "durak:1",
+        "konum": {
+          "lat": 39.7,
+          "lng": 30.5,
+        },
+        "renk": "#2350c4",
+        "tamam": false,
+        "tur": "durak",
+      },
+      {
+        "etiket": "2",
+        "id": "durak:2",
+        "konum": {
+          "lat": 39.71,
+          "lng": 30.52,
+        },
+        "renk": "#2350c4",
+        "tamam": true,
+        "tur": "durak",
+      },
+      {
+        "etiket": "4",
+        "id": "durak:5",
+        "konum": {
+          "lat": 39.72,
+          "lng": 30.53,
+        },
+        "renk": "#2350c4",
+        "tamam": false,
+        "tur": "durak",
+      },
+      {
+        "etiket": "1",
+        "id": "durak:4",
+        "konum": {
+          "lat": 39.9,
+          "lng": 30.5,
+        },
+        "renk": "#7a3fc0",
+        "tamam": false,
+        "tur": "durak",
+      },
+    ],
+    "sigdir": [
+      {
+        "lat": 39.7,
+        "lng": 30.5,
+      },
+      {
+        "lat": 39.71,
+        "lng": 30.52,
+      },
+      {
+        "lat": 39.72,
+        "lng": 30.53,
+      },
+      {
+        "lat": 39.9,
+        "lng": 30.5,
+      },
+    ],
+  },
+}
+`;
+
+exports[`#907 KK5 altın örnek: ekranların harita verisi Hazır gezi (hazirGeziPinleri, geziGunCizgileri) 1`] = `
+{
+  "cizgiler": [
+    {
+      "arac": false,
+      "id": "gc:x1>x2",
+      "ince": false,
+      "kesik": false,
+      "noktalar": [
+        {
+          "lat": 39.7,
+          "lng": 30.5,
+        },
+        {
+          "lat": 39.71,
+          "lng": 30.52,
+        },
+      ],
+      "opaklik": 0.9,
+      "renk": "#2350c4",
+    },
+    {
+      "arac": true,
+      "id": "gc:x2>x3",
+      "ince": false,
+      "kesik": true,
+      "noktalar": [
+        {
+          "lat": 39.71,
+          "lng": 30.52,
+        },
+        {
+          "lat": 39.72,
+          "lng": 30.53,
+        },
+      ],
+      "opaklik": 0.9,
+      "renk": "#2350c4",
+    },
+    {
+      "arac": false,
+      "id": "gc:x3>x4",
+      "ince": true,
+      "kesik": true,
+      "noktalar": [
+        {
+          "lat": 39.72,
+          "lng": 30.53,
+        },
+        {
+          "lat": 39.73,
+          "lng": 30.54,
+        },
+      ],
+      "opaklik": 0.9,
+      "renk": "#2350c4",
+      "tahmini": true,
+    },
+  ],
+  "pinler": [
+    {
+      "ad": "Durak x1",
+      "etiket": "1",
+      "id": "gd:x1",
+      "konum": {
+        "lat": 39.7,
+        "lng": 30.5,
+      },
+      "renk": "#2350c4",
+      "tur": "durak",
+    },
+    {
+      "ad": "Durak x2",
+      "etiket": "2",
+      "id": "gd:x2",
+      "konum": {
+        "lat": 39.71,
+        "lng": 30.52,
+      },
+      "renk": "#2350c4",
+      "tur": "durak",
+    },
+    {
+      "ad": "Durak x3",
+      "etiket": "3",
+      "id": "gd:x3",
+      "konum": {
+        "lat": 39.72,
+        "lng": 30.53,
+      },
+      "renk": "#2350c4",
+      "tur": "durak",
+    },
+    {
+      "ad": "Durak x4",
+      "etiket": "4",
+      "id": "gd:x4",
+      "konum": {
+        "lat": 39.73,
+        "lng": 30.54,
+      },
+      "renk": "#2350c4",
+      "tur": "durak",
+    },
+    {
+      "id": "gd:y1",
+      "konum": {
+        "lat": 39.8,
+        "lng": 30.6,
+      },
+      "opaklik": 0.45,
+      "renk": "#7a3fc0",
+      "tur": "durak",
+    },
+  ],
+}
+`;
+
+exports[`#907 KK5 altın örnek: ekranların harita verisi Plan genel bakış (genelHaritaVerisi) 1`] = `
+{
+  "cizgiler": [
+    {
+      "genel": true,
+      "id": "genel:g1",
+      "noktalar": [
+        {
+          "lat": 39.7,
+          "lng": 30.5,
+        },
+        {
+          "lat": 39.71,
+          "lng": 30.52,
+        },
+        {
+          "lat": 39.72,
+          "lng": 30.53,
+        },
+      ],
+      "renk": "#2350c4",
+    },
+  ],
+  "lejant": [
+    {
+      "etiket": "1. gün",
+      "gunId": "g1",
+      "index": 1,
+      "renk": "#2350c4",
+    },
+    {
+      "etiket": "2. gün",
+      "gunId": "g2",
+      "index": 2,
+      "renk": "#7a3fc0",
+    },
+  ],
+  "noktalar": [
+    {
+      "lat": 39.7,
+      "lng": 30.5,
+    },
+    {
+      "lat": 39.71,
+      "lng": 30.52,
+    },
+    {
+      "lat": 39.72,
+      "lng": 30.53,
+    },
+    {
+      "lat": 39.9,
+      "lng": 30.5,
+    },
+  ],
+  "pinler": [
+    {
+      "etiket": "",
+      "id": "genel:1",
+      "konum": {
+        "lat": 39.7,
+        "lng": 30.5,
+      },
+      "renk": "#2350c4",
+      "tur": "durak",
+    },
+    {
+      "etiket": "",
+      "id": "genel:2",
+      "konum": {
+        "lat": 39.71,
+        "lng": 30.52,
+      },
+      "renk": "#2350c4",
+      "tur": "durak",
+    },
+    {
+      "etiket": "",
+      "id": "genel:5",
+      "konum": {
+        "lat": 39.72,
+        "lng": 30.53,
+      },
+      "renk": "#2350c4",
+      "tur": "durak",
+    },
+    {
+      "etiket": "",
+      "id": "genel:4",
+      "konum": {
+        "lat": 39.9,
+        "lng": 30.5,
+      },
+      "renk": "#7a3fc0",
+      "tur": "durak",
+    },
+  ],
+}
+`;
+
+exports[`#907 KK5 altın örnek: ekranların harita verisi Plan günü / tam ekran (programPinleri, programCizgileri, gün detayı çizgileri) 1`] = `
+{
+  "cizgiler": [
+    {
+      "arac": false,
+      "etiket": undefined,
+      "etiketIkon": "yuru",
+      "etiketRenk": "#2350c4",
+      "id": "rota:g1:stay:o1>pa",
+      "ince": false,
+      "kesik": false,
+      "noktalar": [
+        {
+          "lat": 39.705,
+          "lng": 30.505,
+        },
+        {
+          "lat": 39.7,
+          "lng": 30.5,
+        },
+      ],
+      "opaklik": 0.9,
+      "renk": "#b4bbd3",
+    },
+    {
+      "arac": true,
+      "etiket": "8 dk",
+      "etiketIkon": "araba",
+      "etiketRenk": "#2350c4",
+      "id": "rota:g1:pa>pb",
+      "ince": false,
+      "kesik": true,
+      "noktalar": [
+        {
+          "lat": 39.7,
+          "lng": 30.5,
+        },
+        {
+          "lat": 39.71,
+          "lng": 30.52,
+        },
+      ],
+      "opaklik": 0.9,
+      "renk": "#2350c4",
+    },
+    {
+      "arac": true,
+      "etiket": "8 dk",
+      "etiketIkon": "araba",
+      "etiketRenk": "#2350c4",
+      "id": "rota:g1:pb>pe",
+      "ince": false,
+      "kesik": true,
+      "noktalar": [
+        {
+          "lat": 39.71,
+          "lng": 30.52,
+        },
+        {
+          "lat": 39.72,
+          "lng": 30.53,
+        },
+      ],
+      "opaklik": 0.9,
+      "renk": "#2350c4",
+      "tahmini": true,
+    },
+    {
+      "arac": false,
+      "etiket": "~10 dk",
+      "etiketIkon": "yuru",
+      "etiketRenk": "#2350c4",
+      "id": "rota:g1:pe>stay:o1",
+      "ince": true,
+      "kesik": true,
+      "noktalar": [
+        {
+          "lat": 39.72,
+          "lng": 30.53,
+        },
+        {
+          "lat": 39.705,
+          "lng": 30.505,
+        },
+      ],
+      "opaklik": 0.9,
+      "renk": "#2350c4",
+      "tahmini": true,
+    },
+  ],
+  "gunDetayi": [
+    {
+      "arac": true,
+      "etiket": undefined,
+      "etiketIkon": undefined,
+      "etiketRenk": undefined,
+      "id": "rota:g1:pa>pb",
+      "ince": false,
+      "kesik": true,
+      "noktalar": [
+        {
+          "lat": 39.7,
+          "lng": 30.5,
+        },
+        {
+          "lat": 39.71,
+          "lng": 30.52,
+        },
+      ],
+      "opaklik": 0.9,
+      "renk": "#2350c4",
+    },
+    {
+      "arac": true,
+      "etiket": undefined,
+      "etiketIkon": undefined,
+      "etiketRenk": undefined,
+      "id": "rota:g1:pb>pe",
+      "ince": false,
+      "kesik": true,
+      "noktalar": [
+        {
+          "lat": 39.71,
+          "lng": 30.52,
+        },
+        {
+          "lat": 39.72,
+          "lng": 30.53,
+        },
+      ],
+      "opaklik": 0.9,
+      "renk": "#2350c4",
+      "tahmini": true,
+    },
+  ],
+  "pinler": [
+    {
+      "id": "otel:stay:o1",
+      "konum": {
+        "lat": 39.705,
+        "lng": 30.505,
+      },
+      "opaklik": 1,
+      "renk": "#152a6b",
+      "tur": "otel",
+    },
+    {
+      "ad": "Abant",
+      "etiket": "1",
+      "id": "m:a",
+      "konum": {
+        "lat": 39.7,
+        "lng": 30.5,
+      },
+      "opaklik": 1,
+      "puan": 4.6,
+      "renk": "#2350c4",
+      "secili": false,
+      "tamam": true,
+      "tur": "durak",
+      "yorumSayisi": 120,
+    },
+    {
+      "ad": "…",
+      "etiket": "2",
+      "id": "m:b",
+      "konum": {
+        "lat": 39.71,
+        "lng": 30.52,
+      },
+      "opaklik": 1,
+      "puan": null,
+      "renk": "#2350c4",
+      "secili": true,
+      "tamam": false,
+      "tur": "durak",
+      "yorumSayisi": null,
+    },
+    {
+      "ad": "…",
+      "etiket": "",
+      "id": "m:d",
+      "konum": {
+        "lat": 39.9,
+        "lng": 30.5,
+      },
+      "opaklik": 0.45,
+      "puan": null,
+      "renk": "#7a3fc0",
+      "secili": false,
+      "tamam": false,
+      "tur": "durak",
+      "yorumSayisi": null,
+    },
+    {
+      "ad": "…",
+      "etiket": "4",
+      "id": "m:e",
+      "konum": {
+        "lat": 39.72,
+        "lng": 30.53,
+      },
+      "opaklik": 1,
+      "puan": null,
+      "renk": "#2350c4",
+      "secili": false,
+      "tamam": false,
+      "tur": "durak",
+      "yorumSayisi": null,
+    },
+    {
+      "id": "konum",
+      "konum": {
+        "lat": 39.701,
+        "lng": 30.501,
+      },
+      "renk": "#0e1430",
+      "tur": "konum",
+    },
+  ],
+}
+`;

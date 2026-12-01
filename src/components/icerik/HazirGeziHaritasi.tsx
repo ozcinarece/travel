@@ -8,8 +8,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Harita } from '@/components/harita/Harita';
-import type { HaritaCizgisi, HaritaSigdirma } from '@/components/harita/tipler';
+import { HaritaCekirdegi } from '@/components/harita/cekirdek/HaritaCekirdegi';
+import { kadraj } from '@/components/harita/cekirdek/kamera';
+import type { HaritaCizgisi } from '@/components/harita/tipler';
 import { useKayitli } from '@/components/icerik/Kalp';
 import { BolumSiniri } from '@/components/ui/BolumSiniri';
 import { Ikon } from '@/components/ui/Ikon';
@@ -34,7 +35,7 @@ export const HazirGeziHaritasi = memo(function HazirGeziHaritasi({ gezi, gunSira
   const gun = gezi.gezi_gunleri[gunSira] ?? gezi.gezi_gunleri[0];
   const { rotalar } = useGeziRotasi(gun);
   const pinler = useMemo(() => hazirGeziPinleri(gezi, gunSira), [gezi, gunSira]);
-  const cizgiler = useMemo<HaritaCizgisi[]>(() => (gun ? geziGunCizgileri(gun.gezi_duraklari, gun.sira, rotalar, yeniGunRengi(gun.sira)) : []), [gun, rotalar]);
+  const cizgiler = useMemo<HaritaCizgisi[]>(() => (gun ? geziGunCizgileri(gun.gezi_duraklari, gun.sira, rotalar) : []), [gun, rotalar]);
   // Kadraj seçili günün durakları; konumlu durağı yoksa bütün gezi.
   const noktalar = useMemo(() => {
     const secili = pinler.filter((p) => p.etiket).map((p) => p.konum);
@@ -42,16 +43,15 @@ export const HazirGeziHaritasi = memo(function HazirGeziHaritasi({ gezi, gunSira
   }, [pinler]);
   const dugmeUst = Math.max(ust, 12) + 8;
   const cipUst = dugmeUst + 40 + 16;
-  const sigdir = useMemo<HaritaSigdirma>(() => ({ noktalar, ust: cipUst + 34 + 16, alt: 24 }), [noktalar, cipUst]);
+  const sigdir = useMemo(() => kadraj(noktalar, { ust: cipUst + 34 + 16 }), [noktalar, cipUst]);
   return (
     <View style={s.harita} testID="hazir-gezi-harita">
       {noktalar.length > 0 ? (
         // #199 KK3: harita hata verirse yalnız harita "açılamadı" kartına döner; geri / paylaş / ♥ ve gün düğmeleri çalışır.
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <BolumSiniri ad="gezi-harita" sifirla={gun?.id}>
-            <View style={StyleSheet.absoluteFill} pointerEvents="none">
-              <Harita merkez={noktalar[0]} zoom={13} pinler={pinler} cizgiler={cizgiler} sigdir={sigdir} />
-            </View>
+            {/* #907: tek harita çekirdeği; dokunuşa kapalı önizleme (sayfa kaydırması haritada takılmaz). */}
+            <HaritaCekirdegi statik merkez={noktalar[0]} zoom={13} pinler={pinler} cizgiler={cizgiler} kadraj={sigdir} />
           </BolumSiniri>
         </View>
       ) : null}

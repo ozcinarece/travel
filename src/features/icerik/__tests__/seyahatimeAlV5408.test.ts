@@ -107,7 +107,7 @@ describe('#408 KK1 harita: #310 yeni gün renkleri, seçili gün öne çıkar', 
   it('renkler sırayla, 7. günde döner', () => {
     expect([1, 2, 3, 4, 5, 6, 7].map(yeniGunRengi)).toEqual(['#2350c4', '#7a3fc0', '#b3305e', '#0e6a85', '#6b5a1e', '#3e4a63', '#2350c4']);
   });
-  it('seçili gün numaralı, diğerleri %45 nokta; konumsuz durak girmez; çizgiler verilen renkte', () => {
+  it('seçili gün numaralı, diğerleri %45 nokta; konumsuz durak girmez; çizgiler gün renginde (#907 çekirdek)', () => {
     const durak = (id: string, lat: number | null): GeziDuragi => ({ id, gezi_gun_id: 'g', sira: 1, place_id: null, ad: id, kategori: null, sure_dk: 30, lat, lng: lat === null ? null : 30.5 });
     const gezi = {
       gezi_gunleri: [
@@ -122,7 +122,7 @@ describe('#408 KK1 harita: #310 yeni gün renkleri, seçili gün öne çıkar', 
       ['gd:d', '1', '#7a3fc0', 1],
       ['gd:e', '2', '#7a3fc0', 1],
     ]);
-    const cizgiler = geziGunCizgileri(gezi.gezi_gunleri[1].gezi_duraklari, 2, undefined, yeniGunRengi(2));
+    const cizgiler = geziGunCizgileri(gezi.gezi_gunleri[1].gezi_duraklari, 2);
     expect(cizgiler.map((c) => c.renk)).toEqual(['#7a3fc0']);
   });
 });

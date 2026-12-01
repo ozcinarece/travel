@@ -11,7 +11,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { KonumIzniUyarisi } from '@/components/gezi/KonumIzniSatiri';
 import { BolumBasligi, BugunBosV7, TuruncuDugme, type BosGunYeri } from '@/components/gezi/SeyahatV7';
-import { Harita } from '@/components/harita/Harita';
+import { HaritaCekirdegi } from '@/components/harita/cekirdek/HaritaCekirdegi';
+import { kadraj } from '@/components/harita/cekirdek/kamera';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { DurakSatirlari, type PlanSatirGorunumu } from '@/components/plan/PlanListesi';
 import { Avatar } from '@/components/ui/Avatar';
@@ -41,9 +42,8 @@ export function PlanHaritasi(p: {
   return (
     <View style={[s.harita, { height: p.boy }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('planV13.haritayiAc')} onPress={p.onPress} style={StyleSheet.absoluteFill}>
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Harita merkez={p.merkez} zoom={13} pinler={p.pinler} cizgiler={p.cizgiler} sigdir={p.noktalar.length > 0 ? { noktalar: p.noktalar, ust: p.lejant?.length ? 48 : 24, alt: 24 } : undefined} />
-        </View>
+        {/* #907: tek harita çekirdeği; dokunuşu kap (Haritayı aç) yakalar. */}
+        <HaritaCekirdegi statik merkez={p.merkez} zoom={13} pinler={p.pinler} cizgiler={p.cizgiler} kadraj={kadraj(p.noktalar, { ust: p.lejant?.length ? 48 : undefined })} />
       </Pressable>
       {p.lejant && p.lejant.length > 0 ? (
         <View style={s.lejant} pointerEvents="none">

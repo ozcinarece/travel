@@ -32,7 +32,7 @@ import { ekleyenBilgisi, gunDurakPinleri, listedekiGunleri, listendeAltSatir, li
 import { ListendekilerGovdesi, ListendekilerSeridi, type ListendekiSatir } from '@/components/kesfet/ListendekilerCekmecesi';
 import { useOturum } from '@/lib/oturum';
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
-import { kartKamerasi } from '@/features/program/durakKarti';
+import { kartKamerasi } from '@/components/harita/cekirdek/kamera';
 import { useOnerilenler } from '@/features/sihirbaz/onerilenler';
 import { ayniYerEslesmeleri, listedekiBenzerler } from '@/features/yerler/benzerYer';
 import { ilYeriniCoz, type EklenecekYer } from '@/features/yerler/ilYeriCoz';
@@ -57,7 +57,8 @@ import { haritaMerkezi, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } f
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { SuzgecMenusu } from '@/components/haritaListe/SuzgecMenusu';
-import { ilListesiYerleri, konumluYer, numaraAta, oneriSekmesiSec, oneriYerleri, otelPini, pinErisimMetni } from '@/features/yerler/haritaV24';
+import { ilListesiYerleri, konumluYer, numaraAta, oneriSekmesiSec, oneriYerleri } from '@/features/yerler/haritaV24';
+import { aramaSonucuPini, listedekiYerPini, pinErisimMetni, yerOtelPini } from '@/components/harita/cekirdek/pinler';
 
 // PRD 3.4 Keşfet (Yer ekle) → #835 Harita v24: arama + süzgeç, bölge hapları, sabit harita, sekmeler, numaralı liste (`HaritaListe`).
 export default function KesfetEkrani() {
@@ -1105,30 +1106,30 @@ function Kesfet({
   // #835 başarım: v24 pin üreticileri sabit (HaritaListe pinleri yalnız girdileri değişince yeniden kurar).
   const v24EkPinler = useCallback(
     (bicim: 'daire' | 'hap'): HaritaPini[] => [
-      ...konaklamalar.filter(konumVar).map((k) => otelPini(`otel:${k.id}`, { lat: k.lat, lng: k.lng }, bicim)),
+      ...konaklamalar.filter(konumVar).map((k) => yerOtelPini(`otel:${k.id}`, { lat: k.lat, lng: k.lng }, bicim)),
       // Düzende (il listesi / öneriler) olmayan listedeki yerler: numarasız tikli pin (ad eldeki hafif veriden).
       ...havuz
         .filter(konumVar)
         .filter((m) => !pinliDuzen.has(m.place_id) && !ikizHedefleri.has(m.place_id) && !gundekiler.has(m.place_id))
         .map((m): HaritaPini => {
           const ad = havuzAdlari.data?.[m.place_id]?.ad ?? '';
-          return { id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: ad, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) };
+          return listedekiYerPini(`m:${m.place_id}`, { lat: m.lat, lng: m.lng }, ad, bicim, pinErisimMetni(null, ad, true), ekleyenler.get(m.place_id));
         }),
       // Gün daireleri hepsi: görünen alana süzme `HaritaListe`'de (pay ile).
       ...gunPinleri,
       // Arama sonucu (düzende ve listede değilse): rozetsiz hap.
       ...(aramaSonucu && !havuzIdleri.has(aramaSonucu.place_id) && !v24Tum.has(aramaSonucu.place_id)
-        ? [{ id: `o:${aramaSonucu.place_id}`, konum: { lat: aramaSonucu.lat, lng: aramaSonucu.lng }, renk: renk.ana, tur: 'hap' as const, hapMetin: aramaSonucu.ad, erisim: aramaSonucu.ad }]
+        ? [aramaSonucuPini(`o:${aramaSonucu.place_id}`, { lat: aramaSonucu.lat, lng: aramaSonucu.lng }, aramaSonucu.ad)]
         : []),
     ],
     [konaklamalar, havuz, v24Tum, pinliDuzen, ikizHedefleri, gundekiler, havuzAdlari.data, ekleyenler, gunPinleri, aramaSonucu, havuzIdleri],
   );
   const v24ListendekiPinleri = useMemo(
     (): HaritaPini[] => [
-      ...konaklamalar.filter(konumVar).map((k) => otelPini(`otel:${k.id}`, { lat: k.lat, lng: k.lng }, 'hap')),
+      ...konaklamalar.filter(konumVar).map((k) => yerOtelPini(`otel:${k.id}`, { lat: k.lat, lng: k.lng }, 'hap')),
       ...havuz.filter(konumVar).map((m): HaritaPini => {
         const ad = ilAdlari.get(m.place_id) ?? havuzAdlari.data?.[m.place_id]?.ad ?? '';
-        return { id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: 'hap', hapRozet: 'tik', hapMetin: ad, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) };
+        return listedekiYerPini(`m:${m.place_id}`, { lat: m.lat, lng: m.lng }, ad, 'hap', pinErisimMetni(null, ad, true), ekleyenler.get(m.place_id));
       }),
     ],
     [konaklamalar, havuz, ilAdlari, havuzAdlari.data, ekleyenler],

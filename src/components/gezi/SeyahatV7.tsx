@@ -3,7 +3,8 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Harita } from '@/components/harita/Harita';
+import { HaritaCekirdegi } from '@/components/harita/cekirdek/HaritaCekirdegi';
+import { kadraj } from '@/components/harita/cekirdek/kamera';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
@@ -30,9 +31,8 @@ export function UstHarita(p: {
   return (
     <View style={s.harita}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.haritayiAc')} onPress={p.onHarita} style={StyleSheet.absoluteFill}>
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Harita merkez={p.merkez} zoom={13} pinler={p.pinler} cizgiler={p.cizgiler} sigdir={noktalar.length > 0 ? { noktalar, ust: ust + 56, alt: 24 } : undefined} />
-        </View>
+        {/* #907: tek harita çekirdeği; dokunuşu kap (Haritayı aç) yakalar. */}
+        <HaritaCekirdegi statik merkez={p.merkez} zoom={13} pinler={p.pinler} cizgiler={p.cizgiler} kadraj={kadraj(noktalar, { ust: ust + 56 })} />
       </Pressable>
       <View style={[s.haritaUst, { paddingTop: Math.max(ust, 12) + 8 }]} pointerEvents="box-none">
         <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.geri')} onPress={p.onGeri} style={s.yuvarlak} hitSlop={2}>

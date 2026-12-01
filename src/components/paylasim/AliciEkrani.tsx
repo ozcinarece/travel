@@ -13,21 +13,19 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 // #550: yerelde doğrudan Harita; web'de ayrı parça (PaylasimHaritasi.web.tsx).
 import { PaylasimHaritasi as Harita } from '@/components/paylasim/PaylasimHaritasi';
-import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
+import { kadraj } from '@/components/harita/cekirdek/kamera';
 import { paylasimOzeti } from '@/features/paylasim/baslik';
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { LogoYazi } from '@/components/ui/Logo';
 import { adsizDurakVar, aliciBasligi, durakSatiri, type AcikPaylasimOzeti, type PaylasimDuragi } from '@/features/paylasim/alici';
+import { paylasimHaritaVerisi, paylasimKonumlu as konumlu } from '@/features/paylasim/harita';
 import { t } from '@/i18n';
 import { acilisKarariniKapat } from '@/lib/acilis';
 import { useOturum } from '@/lib/oturum';
-import { anaV5, gunRengi, paylasimGunRengi, renk, rotaRengi, yazi } from '@/theme';
+import { anaV5, paylasimGunRengi, renk, yazi } from '@/theme';
 
 type HaritaDurumu = 'kapali' | 'soruluyor' | 'acik' | 'yok';
-
-const konumlu = (d: PaylasimDuragi): d is PaylasimDuragi & Konum =>
-  typeof d.lat === 'number' && typeof d.lng === 'number' && Math.abs(d.lat) <= 90 && Math.abs(d.lng) <= 180;
 
 export function AliciYukleniyor() {
   return (
@@ -60,14 +58,8 @@ export function AliciGovdesi({ kapakKimligi, o, canliAd, haritaIzni, onAl, alMes
   const gun = o.gunler[gunSira] ?? o.gunler[0];
   const gunNo = gun?.gun ?? 1;
   const duraklar = useMemo(() => gun?.duraklar ?? [], [gun]);
-  const pinler = useMemo<HaritaPini[]>(
-    () => duraklar.flatMap((d, i): HaritaPini[] => (konumlu(d) ? [{ id: `pd:${gunNo}:${i}`, tur: 'durak', konum: { lat: d.lat, lng: d.lng }, renk: gunRengi(gunNo), etiket: String(i + 1) }] : [])),
-    [duraklar, gunNo],
-  );
-  const cizgiler = useMemo<HaritaCizgisi[]>(
-    () => (pinler.length > 1 ? [{ id: `pc:${gunNo}`, noktalar: pinler.map((p) => p.konum), renk: rotaRengi(gunNo), kesik: true, ince: true }] : []),
-    [pinler, gunNo],
-  );
+  // #907: pin ve çizgi harita çekirdeğinden (paylaşımda rota verisi yok: bacaklar kuş uçuşu kesik).
+  const { pinler, cizgiler } = useMemo(() => paylasimHaritaVerisi(duraklar, gunNo), [duraklar, gunNo]);
   const haritaVar = o.gunler.some((g) => g.duraklar.some(konumlu));
 
   const haritadaGor = async () => {
@@ -93,7 +85,7 @@ export function AliciGovdesi({ kapakKimligi, o, canliAd, haritaIzni, onAl, alMes
         {haritaVar ? (
           harita === 'acik' ? (
             <View style={s.harita} testID="paylasim-harita">
-              {pinler.length > 0 ? <Harita merkez={pinler[0].konum} zoom={13} pinler={pinler} cizgiler={cizgiler} sigdir={{ noktalar: pinler.map((p) => p.konum), ust: 24, alt: 24 }} /> : null}
+              {pinler.length > 0 ? <Harita merkez={pinler[0].konum} zoom={13} pinler={pinler} cizgiler={cizgiler} kadraj={kadraj(pinler.map((p) => p.konum))} /> : null}
             </View>
           ) : harita === 'yok' ? (
             <Text style={s.haritaYok}>{t('paylasim.haritaYok')}</Text>

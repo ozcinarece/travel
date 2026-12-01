@@ -11,7 +11,7 @@ import { AltSayfa, type SayfaHali } from './AltSayfa';
 import { t } from '@/i18n';
 import { baslikStili, bosluk, renk, yazi } from '@/theme';
 
-import { Harita } from './Harita';
+import { HaritaCekirdegi } from './cekirdek/HaritaCekirdegi';
 import type { HaritaProps } from './tipler';
 
 type Props = {
@@ -112,7 +112,8 @@ export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag
     <View style={s.ekran} onLayout={(e) => setEkranH(e.nativeEvent.layout.height)}>
       {/* #71 KK5: ekran kendi üst katman yüksekliğini vermezse ölçülen üst katman (başlık + arama + çipler) kullanılır. */}
       {/* #871: ekran kendi alt dolgusunu verirse (gezi günü kartı açıkken) o kullanılır. */}
-      <Harita {...harita} altBosluk={harita.altBosluk ?? haritaAlt} ustBosluk={harita.ustBosluk ?? ustY} />
+      {/* #907: tek harita çekirdeği (pin türü sınırı, kadraj, kamera kuralları). */}
+      <HaritaCekirdegi {...harita} altBosluk={harita.altBosluk ?? haritaAlt} ustBosluk={harita.ustBosluk ?? ustY} />
       {/* #47 A2: tam ekranda harita şeridi görünmez (beyaz arka plan). */}
       {panelTam || gorunenHal === 'tam' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: renk.zemin }]} /> : null}
       {altBaslik !== undefined && !panelTam ? (

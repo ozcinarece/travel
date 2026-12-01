@@ -4,10 +4,10 @@
 // (kuş uçuşu × 1,4 ÷ 25 km/sa + 3 dk), çizgi araç bacağının kesik düz çizgisi — yürüyüş tahminine düşmez (KK3).
 import { mesafeM } from '@/components/harita/geo';
 import type { HaritaCizgisi, HaritaPini } from '@/components/harita/tipler';
-import { rotaNoktalari } from '@/features/program/haritaVerisi';
+import { bacakCizgisi } from '@/components/harita/cekirdek/cizgiler';
+import { durakPini, SOLUK_PIN } from '@/components/harita/cekirdek/pinler';
 import type { GeziDetay, GeziDuragi } from '@/lib/tipler';
 import { kestirimTaksiSn, kestirimYuruyusSn } from '@/schedule/tempo';
-import { gunRengi, rotaRengi, yeniGunRengi } from '@/theme';
 
 import { bacakAnahtari, type GeziRotaBacagi, type GeziRotalari } from './geziRota';
 
@@ -98,43 +98,44 @@ export function geziGunOzeti(duraklar: OzetDuragi[], rotalar?: GeziRotalari): Ge
 }
 
 /**
- * #192 KK3: mini haritanın çizgileri. Gerçek yürüyüş yolu rota tonunda düz çizgi (Program'la aynı dil); araç bacağı kuş uçuşu
- * kesik (#136); yolu henüz gelmemiş ya da hesaplanamamış bacak bugünkü gibi gün renginde ince kesik kuş uçuşu. #311 KK2–KK3:
- * `gelis: "arac"` bacağı yolu gelse de gelmese de araç çizgisi (rota tonunda kesik düz, `arac`); `gelis: "yuru"` bacağı yürüyüş
- * yolu (yolu yoksa ince kesik kuş uçuşu). Kimlik bacak
- * bazlı ve rota gelsin gelmesin aynı (#77: çizgi yeniden kurulmaz, güncellenir).
- *
- * #408: `renk` verilirse (hazır gezi sayfası, #310 yeni gün renkleri) üç çizgi türü de o renkte; pin ve rota aynı ton.
+ * #192 KK3 / #408: hazır gezi haritasının çizgileri. #907 KK3: kural harita çekirdeğinde (`bacakCizgisi`, #923): yürüme bacağı
+ * yürüme yolu, araba bacağı araba yolu (`arac_polyline`; rota tonu 4,5 dp kesik), yol yoksa kuş uçuşu kesik (`tahmini`).
+ * Bacak modu #311 `gelis` ile (`bacakGorunumu`). Kimlik bacak bazlı ve rota gelsin gelmesin aynı (#77). Hap yok.
  */
-export function geziGunCizgileri(duraklar: (Pick<GeziDuragi, 'id' | 'lat' | 'lng'> & { gelis?: GeziDuragi['gelis'] })[], gunIndex: number, rotalar?: GeziRotalari, renk?: string): HaritaCizgisi[] {
-  const rota = renk ?? rotaRengi(gunIndex);
-  const kusUcusu = renk ?? gunRengi(gunIndex);
+export function geziGunCizgileri(duraklar: (Pick<GeziDuragi, 'id' | 'lat' | 'lng'> & { gelis?: GeziDuragi['gelis'] })[], gunIndex: number, rotalar?: GeziRotalari): HaritaCizgisi[] {
   // #199 KK2: konumu bozuk durağın bacakları çizilmez (harita NaN koordinatla düşmesin); yolu bozuk bacak kuş uçuşuna düşer.
   return duraklar.slice(1).flatMap((d, i): HaritaCizgisi[] => {
     const onceki = duraklar[i];
     if (!konumGecerli(onceki) || !konumGecerli(d)) return [];
     const a = { lat: onceki.lat, lng: onceki.lng };
     const z = { lat: d.lat, lng: d.lng };
-    const id = `gc:${onceki.id}>${d.id}`;
     const g = bacakGorunumu(d.gelis, rotalar?.get(bacakAnahtari(onceki.id, d.id)));
-    if (g.tur === 'aracYol' || g.tur === 'aracKestirim') return [{ id, noktalar: [a, z], renk: rota, opaklik: 0.9, kesik: true, arac: true }];
-    if (g.tur === 'yuruYol') return [{ id, noktalar: rotaNoktalari(typeof g.r.polyline === 'string' ? g.r.polyline : '', a, z), renk: rota, opaklik: 0.9 }];
-    return [{ id, noktalar: [a, z], renk: kusUcusu, opaklik: 0.9, kesik: true, ince: true }];
+    const araba = g.tur === 'aracYol' || g.tur === 'aracKestirim';
+    const r = g.tur === 'aracYol' || g.tur === 'yuruYol' ? g.r : null;
+    return [
+      bacakCizgisi({
+        id: `gc:${onceki.id}>${d.id}`,
+        a,
+        z,
+        gunIndex,
+        mod: araba ? 'araba' : 'yuru',
+        rotaVar: !!r,
+        yurumeYolu: r && typeof r.polyline === 'string' ? r.polyline : null,
+        arabaYolu: r?.arac_polyline ?? null,
+      }),
+    ];
   });
 }
 
 // ---------------------------------------------------------------- #408 KK1: hazır gezi sayfasının üst haritası
 
-/** Diğer günlerin noktası (docs/05 §2: %45 opak). */
-const SOLUK = 0.45;
-
 /** #408 KK1 (`Sayfa_v6_HazirGezi_Harita`) haritanın pinleri: seçili gün numaralı, diğer günler numarasız soluk nokta. Konumu bozuk durak girmez (#199 KK2). */
 export function hazirGeziPinleri(gezi: Pick<GeziDetay, 'gezi_gunleri'>, gunSira: number): HaritaPini[] {
   return gezi.gezi_gunleri.flatMap((g, gi) => {
     const secili = gi === gunSira;
-    const rengi = yeniGunRengi(g.sira);
+    // #907 KK2: gün durağı çekirdekten (gün renkleri #310; diğer günler numarasız soluk nokta).
     return g.gezi_duraklari.flatMap((d, i): HaritaPini[] =>
-      konumGecerli(d) ? [{ id: `gd:${d.id}`, tur: 'durak', konum: { lat: d.lat, lng: d.lng }, renk: rengi, ...(secili ? { etiket: String(i + 1), ad: d.ad } : { opaklik: SOLUK }) }] : [],
+      konumGecerli(d) ? [durakPini(`gd:${d.id}`, { lat: d.lat, lng: d.lng }, g.sira, secili ? { etiket: String(i + 1), ad: d.ad } : { opaklik: SOLUK_PIN })] : [],
     );
   });
 }

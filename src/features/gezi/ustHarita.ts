@@ -1,10 +1,11 @@
 // #308 KK1 (kanvas `Sayfa_v7_Seyahat_*`): seyahat sayfasının üstündeki 260 pt haritanın pinleri ve çizgileri. Saf hesap; Google'a
 // istek yok. Gezi modunda bugünün yürüme çizgisi çağırandan gelir (`programCizgileri`, önbellekteki `walk_cache`); plan
-// modunda her günün durakları gün renginde, aralarında kuş uçuşu çizgi (rota tonu).
+// modunda her günün durakları gün renginde, aralarında genel bakış çizgisi (#907: çekirdekteki `genelBakisCizgisi`).
+import { genelBakisCizgisi } from '@/components/harita/cekirdek/cizgiler';
+import { durakPini, konumPini, oneriPini, otelPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { konumu } from '@/lib/konum';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
-import { gunRengi, renk, rotaRengi } from '@/theme';
 
 import { geziKadraji } from './yakinda';
 
@@ -22,7 +23,7 @@ function gununPinleri(g: Gun, duraklar: Durak[], mekanIle: Map<string, Mekan>): 
       const k = konumu(mekanIle.get(d.place_ref));
       if (!k) return;
       noktalar.push(k);
-      pinler.push({ id: `durak:${d.id}`, tur: 'durak', konum: k, renk: gunRengi(g.index), etiket: String(i + 1), tamam: !!d.completed_at });
+      pinler.push(durakPini(`durak:${d.id}`, k, g.index, { etiket: String(i + 1), tamam: !!d.completed_at }));
     });
   return { pinler, noktalar };
 }
@@ -47,19 +48,21 @@ export function ustHaritaVerisi(p: {
     for (const g of [...p.gunler].sort((a, b) => a.index - b.index)) {
       const gun = gununPinleri(g, p.duraklar, mekanIle);
       pinler.push(...gun.pinler);
-      if (gun.noktalar.length > 1) cizgiler.push({ id: `ust:${g.id}`, noktalar: gun.noktalar, renk: rotaRengi(g.index), ince: true });
+      // #907 KK3: bütün günlerin özeti — çekirdeğin genel bakış çizgisi (Plan v13 genel bakışla aynı: düz 4 dp, rota tonu).
+      const cizgi = genelBakisCizgisi(`ust:${g.id}`, gun.noktalar, g.index);
+      if (cizgi) cizgiler.push(cizgi);
     }
   } else if (p.hal === 'gezi') {
     const bugun = p.gunler.find((g) => g.id === p.bugunGunId);
     if (bugun) pinler.push(...gununPinleri(bugun, p.duraklar, mekanIle).pinler);
-    for (const o of p.oneriler) pinler.push({ id: `ust:oneri:${o.id}`, tur: 'oneri', konum: o.konum, renk: renk.zemin, kategoriRenk: renk.ana });
+    for (const o of p.oneriler) pinler.push(oneriPini(`ust:oneri:${o.id}`, o.konum));
     cizgiler.push(...p.bugunCizgileri);
   } else {
-    if (p.otel) pinler.push({ id: 'ust:otel', tur: 'otel', konum: p.otel, renk: renk.ana });
-    for (const o of p.oneriler) pinler.push({ id: `ust:oneri:${o.id}`, tur: 'oneri', konum: o.konum, renk: renk.zemin, kategoriRenk: renk.ana });
+    if (p.otel) pinler.push(otelPini('ust:otel', p.otel));
+    for (const o of p.oneriler) pinler.push(oneriPini(`ust:oneri:${o.id}`, o.konum));
   }
   // KK1: konum izni yoksa konum noktası çizilmez (çağıran null verir).
-  if (p.konum && p.hal !== 'plan') pinler.push({ id: 'ust:konum', tur: 'konum', konum: p.konum, renk: renk.ana });
+  if (p.konum && p.hal !== 'plan') pinler.push(konumPini('ust:konum', p.konum));
   // #532 KK1: plan modu değişmez (bütün pinler); gezi ve boş günde kadraj bugüne odaklanır, uzaktaki konum kadrajı bozmaz.
   const sigdir =
     p.hal === 'plan'

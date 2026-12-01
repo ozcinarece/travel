@@ -1,5 +1,6 @@
 // #99 (kanvas PlaceSwipe15) → #140 → #168 (kanvas 10 · 12 · 12b): kaydırmalı durak kartı — saf veri ve kamera hesabı (test edilir).
-import { mesafeM, zoomDelta } from '@/components/harita/geo';
+import { kartKamerasi as cekirdekKartKamerasi } from '@/components/harita/cekirdek/kamera';
+import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
 import type { HafifYer } from '@/features/yerler/api';
 import { konumu } from '@/lib/konum';
@@ -205,15 +206,11 @@ export function odakKarti(kartlar: DurakKarti[], gezi: boolean): DurakKarti | nu
 }
 
 /**
- * KK2: kart yerleşince harita pine kayar; pin kartın ÜSTÜNDE kalsın diye kamera merkezi pinin güneyine alınır
- * (kart yüksekliğinin yarısı + alt pay kadar). Ölçek: görünür enlem aralığı = zoomDelta(zoom) ekran yüksekliğine yayılır.
+ * KK2: kart yerleşince harita pine kayar; pin kartın ÜSTÜNDE kalsın diye kamera merkezi pinin güneyine alınır. #907: kural
+ * harita çekirdeğinde (`cekirdek/kamera`); burada yalnız Program kartının varsayılan yüksekliği.
  */
 export function kartKamerasi(secenek: { konum: Konum; zoom: number; ekranYukseklik: number; kartYukseklik?: number; altPay?: number }): { konum: Konum; zoom: number } {
-  const { konum, zoom, ekranYukseklik, kartYukseklik = KART_YUKSEKLIK, altPay = 14 } = secenek;
-  const z = Math.min(17, Math.max(14, zoom));
-  const derecePx = zoomDelta(z) / Math.max(1, ekranYukseklik);
-  const kaymaPx = (kartYukseklik + altPay) / 2;
-  return { konum: { lat: konum.lat - kaymaPx * derecePx, lng: konum.lng }, zoom: z };
+  return cekirdekKartKamerasi({ ...secenek, kartYukseklik: secenek.kartYukseklik ?? KART_YUKSEKLIK });
 }
 
 /** Kaydırma bitince hangi kart yerleşti (ofset → indeks, sınırlar içinde). */

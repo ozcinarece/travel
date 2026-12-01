@@ -10,6 +10,7 @@ import { ProfilOnayi } from '@/components/davet/ProfilOnayi';
 import { KonumIzniUyarisi } from '@/components/gezi/KonumIzniSatiri';
 import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
 import type { HaritaOdagi, HaritaSigdirma, Konum } from '@/components/harita/tipler';
+import { durakPini } from '@/components/harita/cekirdek/pinler';
 import { BacakSecici, BacakSegmenti, SECICI_GENISLIK } from '@/components/program/BacakSecici';
 import { DurakKartlari } from '@/components/program/DurakKartlari';
 import { GEZI_KARTI_TAHMINI, GeziKarti, geziKartiAltBoslugu, KONUMUM_BEKLEME_MS, KonumumDugmesi, konumumPanelUstuAlt, PanelUstuKonumum } from '@/components/program/GeziKarti';
@@ -1396,7 +1397,7 @@ function ProgramSekmesi({
   // KK4: numaralı gün haritası — günün atlanmamış durakları gün renginde, çizgiler önbellekteki rota ya da kuş uçuşu.
   const detayPinleri = planSatir.flatMap((r) => {
     const k = r.numara !== null && r.durak.id !== gizliDurak ? konumu(r.mekan) : null;
-    return k ? [{ id: `gd:${r.durak.id}`, tur: 'durak' as const, konum: k, renk: gunRengi(gun?.index ?? 1), etiket: String(r.numara), tamam: !!prog?.bugun && r.durum === 'gecildi' }] : [];
+    return k ? [durakPini(`gd:${r.durak.id}`, k, gun?.index ?? 1, { etiket: String(r.numara), tamam: !!prog?.bugun && r.durum === 'gecildi' })] : [];
   });
   const detayOzeti =
     planSatir.length === 0
