@@ -4,7 +4,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { pinZ } from '@/components/harita/geo';
 import type { HaritaBolgesi } from '@/components/harita/tipler';
-import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, oneriPinleri, oneriSekmesiSec, oneriYerleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, numaraAta, oneriPinleri, oneriSekmesiSec, oneriYerleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
 import { hizliCipSecili, TURISTIK, VARSAYILAN_FILTRE } from '@/features/yerler/filtre';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
@@ -259,6 +259,18 @@ describe('KK10 · Google önerileri (il listesi yok)', () => {
     // Sekme seçimi (ör. yalnız yemek) sayıyı düşürür.
     const yemek = oneriYerleri(ONERILER.filter((y) => y.primary_type === 'restaurant'), kategoriEtiketi);
     expect(bolgeHapSatiri({ bolgeler: [], gecenler: yemek, ilAdi: null, elle: false, alanSayisi: alandakiler(yemek, bolge(40.737, 31.607, 0.02)).length }).map((h) => h.metin)).toEqual(['Bu alanda · 1']);
+  });
+
+  it('numara oturum boyu ilk görülme sırası: sonradan gelenler sona; sekme yalnız süzer (numara değişmez, liste numara sırasında)', () => {
+    const ilk = numaraAta(new Map(), [{ place_id: 'ChIJ-d' }, { place_id: 'ChIJ-a' }, { place_id: 'ChIJ-a' }]);
+    expect([...ilk]).toEqual([['ChIJ-d', 1], ['ChIJ-a', 2]]);
+    expect(numaraAta(ilk, [{ place_id: 'ChIJ-a' }])).toBe(ilk);
+    const sonra = numaraAta(ilk, [{ place_id: 'ChIJ-c' }, { place_id: 'ChIJ-d' }]);
+    expect([...sonra]).toEqual([['ChIJ-d', 1], ['ChIJ-a', 2], ['ChIJ-c', 3]]);
+    // Yemek sekmesi: yalnız lokanta, numarası 3 kalır; tüm liste numara sırasında, numarasız yer düşer.
+    expect(oneriYerleri(ONERILER.filter((y) => y.primary_type === 'restaurant'), kategoriEtiketi, sonra).map((y) => [y.place_id, y.no])).toEqual([['ChIJ-c', 3]]);
+    expect(oneriYerleri(ONERILER, kategoriEtiketi, sonra).map((y) => [y.place_id, y.no])).toEqual([['ChIJ-d', 1], ['ChIJ-a', 2], ['ChIJ-c', 3]]);
+    expect(oneriYerleri(ONERILER, kategoriEtiketi, new Map())).toEqual([]);
   });
 
   it('sekme seçimi: başka sekme o kümeyi seçer; seçili sekmeye yeniden dokunmak değiştirmez (Turistik\'e dönmez)', () => {

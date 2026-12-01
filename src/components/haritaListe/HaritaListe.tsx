@@ -54,7 +54,11 @@ type Props = {
   ilkBolge?: HaritaBolgesi | null;
   onBolgeDegisti?: (b: HaritaBolgesi) => void;
   listede: (placeId: string) => boolean;
-  ekleDurumu?: (placeId: string) => { mesgul: boolean; bekliyor?: boolean };
+  /**
+   * Satırın + / ✓ durumu. `etiket`: düğmenin ekran okuyucu metni (verilirse; ör. gün bağlamında "Bugüne ekle", listede olup
+   * seçili günde olmayan yerde "{ad}, listende. {n}. güne eklemek için dokun.").
+   */
+  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null };
   onDegistir: (y: HaritaListeYeri) => void;
   /** KK6: satırdaki ada dokununca mekan paneli (mevcut). */
   onAc: (y: HaritaListeYeri) => void;
@@ -198,7 +202,7 @@ export function HaritaListe(p: Props) {
   const { listede, ekleDurumu } = p;
   const renderItem = useCallback(
     ({ item }: { item: HaritaListeYeri }) => {
-      const d = ekleDurumu?.(item.place_id);
+      const d = ekleDurumu?.(item.place_id, item.ad);
       return (
         <YerSatiri24
           yer={item}
@@ -206,6 +210,7 @@ export function HaritaListe(p: Props) {
           listede={listede(item.place_id)}
           mesgul={d?.mesgul ?? false}
           bekliyor={d?.bekliyor ?? false}
+          ekleEtiketi={d?.etiket ?? null}
           vurgulu={vurgu === item.place_id}
           onPress={satirBas}
           onAc={satirAc}
@@ -225,6 +230,15 @@ export function HaritaListe(p: Props) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={t('kesfet.v18.bolgeler')} style={s.hapKaydir} contentContainerStyle={s.hapSatir} keyboardShouldPersistTaps="handled">
         {haplar.map((h) => {
           const secili = h.id === 'alan' ? elle : !elle && h.id === seciliBolge;
+          // "Bu alanda · N" yalnız bilgi (dokununca bir şey olmaz): düğme rolü ve seçim durumu okunmaz.
+          if (h.id === 'alan')
+            return (
+              <View key={h.id} testID="bolge-alan" accessible accessibilityLabel={h.metin} style={[s.hap, secili && s.hapSecili]}>
+                <Text style={[s.hapMetin, secili && s.hapMetinSecili]} numberOfLines={1}>
+                  {h.metin}
+                </Text>
+              </View>
+            );
           return (
             <Pressable
               key={h.id}
@@ -309,6 +323,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
   listede,
   mesgul,
   bekliyor,
+  ekleEtiketi,
   vurgulu,
   onPress: onPressYer,
   onAc: onAcYer,
@@ -319,6 +334,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
   listede: boolean;
   mesgul: boolean;
   bekliyor: boolean;
+  ekleEtiketi?: string | null;
   vurgulu: boolean;
   onPress: (y: HaritaListeYeri) => void;
   onAc: (y: HaritaListeYeri) => void;
@@ -368,7 +384,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
           </Text>
         ) : null}
       </View>
-      <V18EkleDugmesi ekle={ekle} etiket={v18EkleEtiketi(yer.ad, ekle)} />
+      <V18EkleDugmesi ekle={ekle} etiket={ekleEtiketi ?? v18EkleEtiketi(yer.ad, ekle)} />
     </Pressable>
   );
 });

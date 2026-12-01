@@ -461,8 +461,8 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     mockDurakEkleme.hata = { message: 'durak eklenemedi' };
     ciz();
     await screen.findByTestId('gun-hapi');
-    // #835 KK10: il listesi olmayan şehirde de v24 satırı ("+ Ekle").
-    fireEvent.press(await screen.findByLabelText(t('ilOneri.ekle', { ad: ONERI.ad })));
+    // #835 KK10: il listesi olmayan şehirde de v24 satırı; gün bağlamında + "Bugüne ekle" okunur (eski çekmece gibi).
+    fireEvent.press(await screen.findByLabelText(t('kesfet.bugunEkle')));
     // #539 KK2: liste eklemesi bitip güne atama düşünce ayrı metin.
     expect(await screen.findByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeTruthy();
     expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1);
