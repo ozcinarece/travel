@@ -1,0 +1,24 @@
+{
+  "surum": 1,
+  "gezi": {
+    "slug": "eskisehirde-uc-gun",
+    "kapak_onerileri": [
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/d/dd/Eski%C5%9Fehir_Old_house(s)_in_2007_1985.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:Eski%C5%9Fehir_Old_house(s)_in_2007_1985.jpg",
+        "lisans": "CC BY-SA 4.0",
+        "yazar": "Bilinmiyor",
+        "atif": "Foto: Bilinmiyor · CC BY-SA 4.0"
+      },
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/f/f1/Modern_Glass_Art_Museum,_Odunpazar%C4%B1,_Eski%C5%9Fehir,_Turkey_19.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:Modern_Glass_Art_Museum,_Odunpazar%C4%B1,_Eski%C5%9Fehir,_Turkey_19.jpg",
+        "lisans": "CC BY-SA 4.0",
+        "yazar": "Bilinmiyor",
+        "atif": "Foto: Bilinmiyor · CC BY-SA 4.0"
+      }
+    ]
+  }
+}

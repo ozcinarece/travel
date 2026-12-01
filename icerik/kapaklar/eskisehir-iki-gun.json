@@ -1,0 +1,24 @@
+{
+  "surum": 1,
+  "gezi": {
+    "slug": "eskisehir-iki-gun",
+    "kapak_onerileri": [
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/b/bc/Porsuk_%C3%87ay%C4%B1,_Eski%C5%9Fehir_02.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:Porsuk_%C3%87ay%C4%B1,_Eski%C5%9Fehir_02.jpg",
+        "lisans": "CC BY-SA 4.0",
+        "yazar": "Bilinmiyor",
+        "atif": "Foto: Bilinmiyor · CC BY-SA 4.0"
+      },
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/2/23/View_of_Porsuk_River_in_Adalar,_Odunpazar%C4%B1,_Eski%C5%9Fehir.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:View_of_Porsuk_River_in_Adalar,_Odunpazar%C4%B1,_Eski%C5%9Fehir.jpg",
+        "lisans": "CC BY-SA 4.0",
+        "yazar": "Bilinmiyor",
+        "atif": "Foto: Bilinmiyor · CC BY-SA 4.0"
+      }
+    ]
+  }
+}

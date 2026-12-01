@@ -1,0 +1,24 @@
+{
+  "surum": 1,
+  "gezi": {
+    "slug": "bursada-lezzet-gunu",
+    "kapak_onerileri": [
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/8/89/%C4%B0skender_kebap_in_Bursa,_Turkey_-_20070422.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:%C4%B0skender_kebap_in_Bursa,_Turkey_-_20070422.jpg",
+        "lisans": "CC BY-SA 4.0",
+        "yazar": "Bilinmiyor",
+        "atif": "Foto: Bilinmiyor · CC BY-SA 4.0"
+      },
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/9/91/Bursa_Koza_Han_(Silk_Bazaar).jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:Bursa_Koza_Han_(Silk_Bazaar).jpg",
+        "lisans": "CC BY-SA 4.0",
+        "yazar": "Bilinmiyor",
+        "atif": "Foto: Bilinmiyor · CC BY-SA 4.0"
+      }
+    ]
+  }
+}

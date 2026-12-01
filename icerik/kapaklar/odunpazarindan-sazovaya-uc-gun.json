@@ -1,0 +1,24 @@
+{
+  "surum": 1,
+  "gezi": {
+    "slug": "odunpazarindan-sazovaya-uc-gun",
+    "kapak_onerileri": [
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Sazova_Park,_Eski%C5%9Fehir,_Turkey_01.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:Sazova_Park,_Eski%C5%9Fehir,_Turkey_01.jpg",
+        "lisans": "CC BY-SA 4.0",
+        "yazar": "Bilinmiyor",
+        "atif": "Foto: Bilinmiyor · CC BY-SA 4.0"
+      },
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/2/25/Sazova_Park,_Eski%C5%9Fehir,_Turkey_13.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:Sazova_Park,_Eski%C5%9Fehir,_Turkey_13.jpg",
+        "lisans": "CC BY-SA 4.0",
+        "yazar": "Bilinmiyor",
+        "atif": "Foto: Bilinmiyor · CC BY-SA 4.0"
+      }
+    ]
+  }
+}
