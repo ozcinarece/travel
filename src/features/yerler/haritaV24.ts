@@ -9,6 +9,8 @@ import { mesafeMetni } from '@/lib/mesafe';
 import { renk } from '@/theme';
 import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
 
+import { hizliCipBas, hizliCipSecili, type Filtre, type HizliCip } from './filtre';
+
 // ---------------------------------------------------------------- KK2 bölge türetme
 
 /** KK2: aynı ilçede birbirinden bu kadar (m) uzak yer grupları ayrı bölge (zincirleme: A–B ve B–C yakınsa üçü bir grup). */
@@ -315,4 +317,53 @@ export function ilListesiYerleri<T extends { place_id: string | null; ad: string
   return [...liste]
     .sort((a, b) => a.sira - b.sira)
     .flatMap((y, i) => (y.place_id ? [{ place_id: y.place_id, ad: y.ad, no: i + 1, lat: y.lat, lng: y.lng, ilce: y.ilce, kategori: y.kategori, kategoriAdi: kategoriAdi(y.kategori), primary_type: y.primary_type }] : []));
+}
+
+// ---------------------------------------------------------------- KK10 il listesi olmayan yer: Google önerileri
+
+/**
+ * KK10: il listesi yayında olmayan yerde eldeki Google önerileri (Keşfet şehir listesi, sihirbaz çip listesi) aynı satır ve
+ * pin biçimiyle. `numara` verilirse yerin numarası ondan (Keşfet: oturum boyu sabit, `numaraAta`) ve liste numara sırasında;
+ * verilmezse verilen sıradaki yer (1'den; sihirbaz çip listesinin sırası). Konumsuz yer, numarasız yer ve tekrar eden kimlik
+ * düşer (sıra numarası tüketmez). Kategori adı Google birincil tipinden; ilçe yok (bölge türetilmez, hap yalnız
+ * "Bu alanda · N"). Saklanan bir şey yok, Google isteği yok: yalnız eldeki liste.
+ */
+export function oneriYerleri<T extends { place_id: string; ad: string; lat: number | null; lng: number | null; primary_type: string | null }>(
+  liste: readonly T[],
+  kategoriAdi: (tip: string | null) => string,
+  numara?: ReadonlyMap<string, number>,
+): (V24Yer & { kategoriAdi: string; primary_type: string | null })[] {
+  const goruldu = new Set<string>();
+  const sonuc: (V24Yer & { kategoriAdi: string; primary_type: string | null })[] = [];
+  for (const y of liste) {
+    if (!konumlu(y) || goruldu.has(y.place_id)) continue;
+    const no = numara ? numara.get(y.place_id) : sonuc.length + 1;
+    if (no === undefined) continue;
+    goruldu.add(y.place_id);
+    sonuc.push({ place_id: y.place_id, ad: y.ad, no, lat: y.lat, lng: y.lng, ilce: null, kategori: null, kategoriAdi: kategoriAdi(y.primary_type), primary_type: y.primary_type });
+  }
+  return numara ? sonuc.sort((a, b) => a.no - b.no) : sonuc;
+}
+
+/**
+ * KK10 (kanvas `YerEkle_v24_BolgeKategori`: sekmede numaralar değişmez — Yemek'te 9, 12, 14): Google önerilerinin numarası
+ * oturum boyu ilk görülme sırasıyla. Eldeki numaralar korunur; yeni gelen yerler (verilen sırayla, ör. puan × yorum) sona eklenir.
+ * Değişiklik yoksa aynı nesne döner (gereksiz yeniden çizim olmasın).
+ */
+export function numaraAta(onceki: ReadonlyMap<string, number>, yerler: readonly { place_id: string }[]): ReadonlyMap<string, number> {
+  let sonraki: Map<string, number> | null = null;
+  for (const y of yerler) {
+    if ((sonraki ?? onceki).has(y.place_id)) continue;
+    sonraki ??= new Map(onceki);
+    sonraki.set(y.place_id, sonraki.size + 1);
+  }
+  return sonraki ?? onceki;
+}
+
+/**
+ * KK10: sekmeye dokunma — sekme seçiliyse bir şey değişmez (hızlı çipteki gibi Turistik'e dönmez); değilse o sekmenin
+ * kategorileri (`hizliCipBas`). Seçim Keşfet'in mevcut çip isteğini kullanır (çip başına bir istek, oturumda önbellekte).
+ */
+export function oneriSekmesiSec(f: Filtre, c: HizliCip): Filtre {
+  return hizliCipSecili(f, c) ? f : hizliCipBas(f, c);
 }

@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
-import { kesfetDurumunuAl, kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
+import { kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
 import { hafifOnbellek, type HafifYer } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import { yonelmeEkli } from '@/lib/ek';
@@ -282,7 +282,7 @@ describe('#579 Yer ekle: gezi sırasında bugüne ekle', () => {
     mockTablolar.stops = [{ id: 'd0', trip_id: 't1', day_id: 'g2', place_ref: 'eski', order_key: 'a0', skipped: false }];
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     expect(bant.getByLabelText(`${ONERI.ad} bugüne eklendi`)).toBeTruthy();
@@ -306,7 +306,7 @@ describe('#579 Yer ekle: gezi sırasında bugüne ekle', () => {
     mockParametre = { gun: '3', n: '1' };
     ciz();
     expect(within(await screen.findByTestId('gun-hapi')).getByText(`3. gün · ${gunYonelmesi(3)} ekleniyor`)).toBeTruthy();
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     jest.useFakeTimers();
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
@@ -324,7 +324,7 @@ describe('#579 Yer ekle: gezi sırasında bugüne ekle', () => {
     for (const k of Object.keys(mockTablolar)) delete mockTablolar[k];
     fikstur(false);
     ciz();
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await waitFor(() => expect(mockEklenen.some((e) => e.tablo === 'places')).toBe(true));
     expect(screen.queryByTestId('gun-hapi')).toBeNull();
@@ -337,7 +337,7 @@ describe('#579 inceleme düzeltmeleri', () => {
     mockEkleme.hata = { code: '23505', message: 'duplicate' };
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     const durak = mockEklenen.find((e) => e.tablo === 'stops')?.satir as { place_ref: string; order_key: string };
@@ -351,7 +351,7 @@ describe('#579 inceleme düzeltmeleri', () => {
   it('2: gün bağlamında panel düğmesi "Bugüne ekle"', async () => {
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     expect((await screen.findByTestId('panel-cta-metni')).props.children).toBe(t('kesfet.bugunEkle'));
   });
 
@@ -359,14 +359,14 @@ describe('#579 inceleme düzeltmeleri', () => {
     mockParametre = { gun: '3', n: '1' };
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     expect((await screen.findByTestId('panel-cta-metni')).props.children).toBe(t('kesfet.gunEkle', { gun: gunYonelmesi(3) }));
   });
 
   it('3: uzun adda yalnız ad kesilir; "bugüne eklendi" ayrı ve sabit', async () => {
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     const ad = bant.getByText(ONERI.ad);
@@ -382,7 +382,7 @@ describe('#579 inceleme düzeltmeleri', () => {
     let ac: () => void = () => undefined;
     mockGunKapisi.bekle = new Promise<void>((c) => (ac = c));
     ciz();
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await new Promise((c) => setTimeout(c, 20));
     expect(mockEklenen).toEqual([]);
@@ -416,7 +416,7 @@ describe('#579 inceleme 4: gece yarısı', () => {
     ciz();
     expect(within(await screen.findByTestId('gun-hapi')).getByText(`2. gün · ${gunYonelmesi(2)} ekleniyor`)).toBeTruthy();
     jest.setSystemTime(sabah);
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     expect(bant.getByText(' bugüne eklendi')).toBeTruthy();
@@ -431,7 +431,7 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     mockTablolar.places = [LISTEDEKI];
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`pin-m:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     expect((await screen.findByTestId('panel-cta-metni')).props.children).toBe(t('kesfet.bugunEkle'));
     fireEvent.press(screen.getByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
@@ -451,22 +451,17 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     mockTablolar.stops = [{ id: 'd1', trip_id: 't1', day_id: 'g2', place_ref: 'm1', order_key: 'a0', skipped: false }];
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`pin-m:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     await screen.findByTestId('panel-cta');
     await waitFor(() => expect(screen.queryByTestId('panel-cta-metni')).toBeNull());
     expect(screen.getByText('cikar')).toBeTruthy();
   });
 
-  it('1–2: çekmecede ✓ gün bağlamında listeden çıkarmaz; ata hata verince "{ad} listeye eklendi, güne eklenemedi", ikinci dokunuş güne ekler', async () => {
+  it('1–2: satırda ✓ gün bağlamında listeden çıkarmaz; ata hata verince "{ad} listeye eklendi, güne eklenemedi", ikinci dokunuş güne ekler', async () => {
     mockDurakEkleme.hata = { message: 'durak eklenemedi' };
-    // Görünür bölge öneriyi içerir (çekmece satırları bölgeye göre süzülür).
-    kesfetDurumunuAl('t1').bolge = { merkez: { lat: ONERI.lat, lng: ONERI.lng }, yaricapM: 3000, latDelta: 0.05, lngDelta: 0.05, zoom: 13 };
     ciz();
     await screen.findByTestId('gun-hapi');
-    // Çekmece ekran ölçülünce çizilir.
-    const kok = screen.UNSAFE_root.findAll((n) => typeof n.props.onLayout === 'function')[0];
-    fireEvent(kok, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
-    fireEvent.press(await screen.findByRole('button', { name: t('kesfet.cekmece.ac') }));
+    // #835 KK10: il listesi olmayan şehirde de v24 satırı; gün bağlamında + "Bugüne ekle" okunur (eski çekmece gibi).
     fireEvent.press(await screen.findByLabelText(t('kesfet.bugunEkle')));
     // #539 KK2: liste eklemesi bitip güne atama düşünce ayrı metin.
     expect(await screen.findByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeTruthy();
@@ -488,7 +483,7 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     mockDurakEkleme.hata = { message: 'durak eklenemedi' };
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
     // #539 KK2: liste eklemesi bitip güne atama düşünce ayrı metin.
     expect(await screen.findByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeTruthy();
@@ -507,7 +502,7 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     mockDurakEkleme.hata = { message: 'durak eklenemedi' };
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`pin-m:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
     expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
     expect(screen.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeNull();
@@ -520,7 +515,7 @@ describe('#539 öz-inceleme 3: yer önceden listedeyse "listeye eklendi" denmez'
     mockDurakEkleme.hata = { message: 'durak eklenemedi' };
     ciz();
     await screen.findByTestId('gun-hapi', {}, { timeout: 8000 });
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
     expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
     expect(screen.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeNull();
@@ -539,7 +534,7 @@ describe('#539 ek (a): gün bağlamı blur\'da temizlenir (#536 inceleme 4)', ()
     // Aynı istek (`gun`, `n` değişmedi) yeniden uygulanmaz; sekmeye dönünce bugün (2. gün) seçili.
     r.rerender(<KesfetEkrani />);
     await waitFor(() => expect(within(screen.getByTestId('gun-hapi')).getByText(`2. gün · ${gunYonelmesi(2)} ekleniyor`)).toBeTruthy());
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await screen.findByTestId('geri-al-bandi');
     expect((mockEklenen.find((e) => e.tablo === 'stops')?.satir as { day_id: string }).day_id).toBe('g2');
@@ -554,7 +549,7 @@ describe('#539 ek (a): gün bağlamı blur\'da temizlenir (#536 inceleme 4)', ()
     act(() => mockOdak.kayip!());
     r.rerender(<KesfetEkrani />);
     await waitFor(() => expect(screen.queryByText(t('kesfet.guneEkliyorsun', { n: 3 }))).toBeNull());
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await waitFor(() => expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1));
     await new Promise((c) => setTimeout(c, 30));

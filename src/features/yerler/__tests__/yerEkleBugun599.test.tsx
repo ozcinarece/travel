@@ -257,8 +257,11 @@ function ciz() {
 /** Soğuk yüklemede ilk çizim CI'da 1 sn'yi aşabiliyor (#615); ilk bekleme uzun. */
 const ILK = { timeout: 8000 };
 
+// #835 KK10: il listesi olmayan şehirde de günü olan durak gün dairesiyle (`g:<durak>`) çizilir; günü yoksa tikli `m:` pini.
+const m1Pini = (bekleme?: { timeout: number }) =>
+  waitFor(() => screen.queryByTestId('pin-g:d1') ?? screen.getByTestId('pin-m:ChIJ-liste-1'), bekleme);
 const pindenEkle = async (yer: HafifYer) => {
-  fireEvent.press(await screen.findByTestId(`pin-o:${yer.place_id}`));
+  fireEvent.press(await screen.findByTestId(`ad-${yer.place_id}`));
   fireEvent.press(await screen.findByTestId('panel-cta'));
 };
 
@@ -280,7 +283,7 @@ describe('#599 Yer ekle bugün bağlamı takibi', () => {
     ciz();
     await screen.findByTestId('gun-hapi', {}, ILK);
     // m1 bugünde: panel "Listeden çıkar" → 5 sn Geri al bandı.
-    fireEvent.press(await screen.findByTestId('pin-m:ChIJ-liste-1'));
+    fireEvent.press(await m1Pini());
     await waitFor(() => expect(screen.getByText('cikar')).toBeTruthy());
     await waitFor(() => expect(screen.queryByTestId('panel-cta-metni')).toBeNull());
     fireEvent.press(screen.getByTestId('panel-cta'));
@@ -320,7 +323,8 @@ describe('#599 Yer ekle bugün bağlamı takibi', () => {
     expect(bir.day_id).toBe('g2');
     expect(iki.day_id).toBe('g2');
     expect(iki.order_key > bir.order_key).toBe(true);
-    expect(await screen.findByText(IKINCI.ad)).toBeTruthy();
+    // Ad satırda da var (#835 KK10, v24 liste); bildirim bantta.
+    await waitFor(() => expect(within(screen.getByTestId('geri-al-bandi')).getByText(IKINCI.ad)).toBeTruthy());
   });
 
   it('KK6: ikinci ekleme günü okuduktan sonra birincinin durağı biterse de anahtar onun ardından gelir', async () => {
@@ -359,7 +363,7 @@ describe('#599 Yer ekle bugün bağlamı takibi', () => {
     await waitFor(() => expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1));
     fireEvent.press(screen.getByTestId('panel-kapat'));
     // Ekleme sürerken m1 ✓ ile çıkarılır: Geri al bandı açılır.
-    fireEvent.press(await screen.findByTestId('pin-m:ChIJ-liste-1'));
+    fireEvent.press(await m1Pini());
     await waitFor(() => expect(screen.getByText('cikar')).toBeTruthy());
     await waitFor(() => expect(screen.queryByTestId('panel-cta-metni')).toBeNull());
     fireEvent.press(screen.getByTestId('panel-cta'));
@@ -386,7 +390,7 @@ describe('#599 Yer ekle bugün bağlamı takibi', () => {
     await pindenEkle(ONERI);
     await screen.findByText(t('kesfet.listeneEklendi', { ad: ONERI.ad }), {}, ILK);
     fireEvent.press(screen.getByTestId('panel-kapat'));
-    fireEvent.press(await screen.findByTestId('pin-m:ChIJ-liste-1'));
+    fireEvent.press(await m1Pini());
     await waitFor(() => expect(screen.getByText('cikar')).toBeTruthy());
     fireEvent.press(screen.getByTestId('panel-cta'));
     await screen.findByTestId('geri-al-bandi');
@@ -430,7 +434,7 @@ const bekle = (ms: number) =>
   });
 /** m1'i ✓ ile çıkarır: 5 sn'lik Geri al bandı açılır. */
 const m1Cikar = async () => {
-  fireEvent.press(await screen.findByTestId('pin-m:ChIJ-liste-1'));
+  fireEvent.press(await m1Pini());
   await waitFor(() => expect(screen.getByText('cikar')).toBeTruthy());
   await waitFor(() => expect(screen.queryByTestId('panel-cta-metni')).toBeNull());
   fireEvent.press(screen.getByTestId('panel-cta'));
@@ -556,7 +560,7 @@ describe('#621 Yer ekle bugün takibi 2', () => {
     mockTablolar.days = (mockTablolar.days as { index: number }[]).filter((g) => g.index !== 2);
     mockTablolar.places = [M1];
     ciz();
-    await screen.findByTestId('pin-m:ChIJ-liste-1', {}, ILK);
+    await m1Pini(ILK);
     let ac: () => void = () => undefined;
     mockEkleme.bekle = new Promise<void>((c) => (ac = c));
     await pindenEkle(ONERI);

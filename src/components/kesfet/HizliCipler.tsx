@@ -48,13 +48,18 @@ export function HizliCipler({ filtre, onFiltre, cerceveli, secimYok, onSecildi, 
  */
 function HizliCipDugmesi({ cip, secili, cerceveli, onPress }: { cip: HizliCip; secili: boolean; cerceveli?: boolean; onPress: () => void }) {
   const k = cip === 'tumu' ? null : KATEGORI_PIN[cip === 'turistik' ? 'gezilecek' : cip];
-  const metin = cip === 'tumu' ? t('kesfet.tumu') : cip === 'turistik' ? t('kesfet.filtre.turistik') : t(`kesfet.filtre.kategoriler.${cip}`);
+  const metin = hizliCipAdi(cip);
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: secili }} onPress={onPress} style={[s.cip, cerceveli ? s.cerceve : s.golge, secili && s.cipAktif]}>
       {k ? <Ikon ad={k.ikon} boyut={14} renk={secili ? renk.zemin : k.renk} kalinlik={2.4} /> : null}
       <Text style={[s.cipMetin, secili && s.cipMetinAktif]}>{metin}</Text>
     </Pressable>
   );
+}
+
+/** Hızlı çipin adı (#835 KK10: il listesi olmayan Yer ekle'de v24 sekmesinin adı da). */
+export function hizliCipAdi(cip: HizliCip): string {
+  return cip === 'tumu' ? t('kesfet.tumu') : cip === 'turistik' ? t('kesfet.filtre.turistik') : t(`kesfet.filtre.kategoriler.${cip}`);
 }
 
 /** Çekmecenin "Rehberden" çipi (hızlı çiplerle aynı görünüm, çerçeveli). */

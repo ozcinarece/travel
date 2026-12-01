@@ -4,7 +4,9 @@ import { describe, expect, it } from '@jest/globals';
 
 import { pinZ } from '@/components/harita/geo';
 import type { HaritaBolgesi } from '@/components/harita/tipler';
-import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, oneriPinleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, numaraAta, oneriPinleri, oneriSekmesiSec, oneriYerleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { hizliCipSecili, TURISTIK, VARSAYILAN_FILTRE } from '@/features/yerler/filtre';
+import { kategoriEtiketi } from '@/lib/kategori';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 
 // Bolu: merkez 40.735, 31.607. Gölcük ~13 km güney; Abant ~30 km batı (Mudurnu ilçesi); Mudurnu ~50 km batı; Yedigöller ~40 km kuzey.
@@ -210,5 +212,73 @@ describe('il listesi → düzen yerleri', () => {
       ['b', 2, 'YEMEK'],
       ['c', 3, 'DOGA'],
     ]);
+  });
+});
+
+// #835 KK10: il listesi yayında olmayan yerde eldeki Google önerileri aynı satır ve pin biçimiyle; bölge hapı yalnız "Bu alanda".
+describe('KK10 · Google önerileri (il listesi yok)', () => {
+  const g = (id: string, ad: string, lat: number | null, lng: number | null, primary_type: string | null) => ({ place_id: id, ad, lat, lng, primary_type });
+  const ONERILER = [
+    g('ChIJ-a', 'Kale', 40.736, 31.61, 'castle'),
+    g('ChIJ-b', 'Konumsuz Müze', null, null, 'museum'),
+    g('ChIJ-c', 'Göl Lokantası', 40.738, 31.605, 'restaurant'),
+    g('ChIJ-a', 'Kale (tekrar)', 40.736, 31.61, 'castle'),
+    g('ChIJ-d', 'Uzak Şelale', 40.94, 31.75, 'tourist_attraction'),
+  ];
+
+  it('numara verilen sıra (1\'den, konumsuz ve tekrar numara tüketmez); kategori Google tipinden; ilçe yok', () => {
+    const yerler = oneriYerleri(ONERILER, kategoriEtiketi);
+    expect(yerler.map((y) => [y.place_id, y.no, y.kategoriAdi])).toEqual([
+      ['ChIJ-a', 1, 'Kale'],
+      ['ChIJ-c', 2, 'Restoran'],
+      ['ChIJ-d', 3, 'Gezilecek yer'],
+    ]);
+    expect(yerler.every((y) => y.ilce === null && y.kategori === null)).toBe(true);
+    // İl adı yoksa bölge hapı yok: bölgeler verilse de hap satırı yalnız "Bu alanda".
+    expect(bolgeHapSatiri({ bolgeler: bolgeleriTuret(yerler, MERKEZ), gecenler: yerler, ilAdi: null, elle: true, alanSayisi: 3 }).map((h) => h.metin)).toEqual(['Bu alanda · 3']);
+  });
+
+  it('satır ↔ pin eşleşmesi: pin numarası satır numarası, kimlik o:<place_id>, listede tik; ekran okuyucu ad ve sırayla', () => {
+    const yerler = oneriYerleri(ONERILER, kategoriEtiketi);
+    const pinler = oneriPinleri(yerler, 'hap', (id) => id === 'ChIJ-c');
+    expect(pinler.map((p) => [pinYeri(p.id), p.etiket, p.hapRozet, p.hapMetin])).toEqual([
+      ['ChIJ-a', '1', 'numara', 'Kale'],
+      ['ChIJ-c', '2', 'tik', 'Göl Lokantası'],
+      ['ChIJ-d', '3', 'numara', 'Uzak Şelale'],
+    ]);
+    expect(pinErisimEtiketi(pinler[1])).toBe('2, Göl Lokantası, listende');
+    expect(satirAltMetni(yerler[1].kategoriAdi, yerler[1], null, MERKEZ)).toBe('Restoran · merkeze 374 m');
+  });
+
+  it('bölge hapı yalnız "Bu alanda · N": N görünen alandaki öneri sayısı (seçili sekmeye göre); "Tüm" ve bölge yok', () => {
+    const yerler = oneriYerleri(ONERILER, kategoriEtiketi);
+    const alan = alandakiler(yerler, bolge(40.737, 31.607, 0.02));
+    expect(alan.map((y) => y.place_id)).toEqual(['ChIJ-a', 'ChIJ-c']);
+    const haplar = bolgeHapSatiri({ bolgeler: [], gecenler: yerler, ilAdi: null, elle: true, alanSayisi: alan.length });
+    expect(haplar.map((h) => [h.id, h.metin])).toEqual([['alan', 'Bu alanda · 2']]);
+    // Sekme seçimi (ör. yalnız yemek) sayıyı düşürür.
+    const yemek = oneriYerleri(ONERILER.filter((y) => y.primary_type === 'restaurant'), kategoriEtiketi);
+    expect(bolgeHapSatiri({ bolgeler: [], gecenler: yemek, ilAdi: null, elle: false, alanSayisi: alandakiler(yemek, bolge(40.737, 31.607, 0.02)).length }).map((h) => h.metin)).toEqual(['Bu alanda · 1']);
+  });
+
+  it('numara oturum boyu ilk görülme sırası: sonradan gelenler sona; sekme yalnız süzer (numara değişmez, liste numara sırasında)', () => {
+    const ilk = numaraAta(new Map(), [{ place_id: 'ChIJ-d' }, { place_id: 'ChIJ-a' }, { place_id: 'ChIJ-a' }]);
+    expect([...ilk]).toEqual([['ChIJ-d', 1], ['ChIJ-a', 2]]);
+    expect(numaraAta(ilk, [{ place_id: 'ChIJ-a' }])).toBe(ilk);
+    const sonra = numaraAta(ilk, [{ place_id: 'ChIJ-c' }, { place_id: 'ChIJ-d' }]);
+    expect([...sonra]).toEqual([['ChIJ-d', 1], ['ChIJ-a', 2], ['ChIJ-c', 3]]);
+    // Yemek sekmesi: yalnız lokanta, numarası 3 kalır; tüm liste numara sırasında, numarasız yer düşer.
+    expect(oneriYerleri(ONERILER.filter((y) => y.primary_type === 'restaurant'), kategoriEtiketi, sonra).map((y) => [y.place_id, y.no])).toEqual([['ChIJ-c', 3]]);
+    expect(oneriYerleri(ONERILER, kategoriEtiketi, sonra).map((y) => [y.place_id, y.no])).toEqual([['ChIJ-d', 1], ['ChIJ-a', 2], ['ChIJ-c', 3]]);
+    expect(oneriYerleri(ONERILER, kategoriEtiketi, new Map())).toEqual([]);
+  });
+
+  it('sekme seçimi: başka sekme o kümeyi seçer; seçili sekmeye yeniden dokunmak değiştirmez (Turistik\'e dönmez)', () => {
+    const yemek = oneriSekmesiSec(VARSAYILAN_FILTRE, 'yemek');
+    expect(yemek.kategoriler).toEqual(['yemek']);
+    expect(oneriSekmesiSec(yemek, 'yemek')).toBe(yemek);
+    expect(oneriSekmesiSec(yemek, 'tumu').kategoriler).toEqual([]);
+    expect(hizliCipSecili(oneriSekmesiSec(yemek, 'turistik'), 'turistik')).toBe(true);
+    expect(oneriSekmesiSec(VARSAYILAN_FILTRE, 'turistik').kategoriler).toEqual(TURISTIK);
   });
 });

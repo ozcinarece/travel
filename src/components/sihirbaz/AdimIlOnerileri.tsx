@@ -24,14 +24,13 @@ type Props = {
   havuz: Mekan[];
   /** KK2: "Tüm {il} · N" hapındaki il adı. */
   ilAdi: string;
-  onTut: (placeId: string) => void;
   onHata: (m: string | null) => void;
   onAc: (m: OnerilenMekan) => void;
   /** Alt çubuğun payı (liste en altta çubuğun altında kalmasın). */
   altPay?: number;
 };
 
-export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onTut, onHata, onAc, altPay }: Props) {
+export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, altPay }: Props) {
   const [sekme, setSekme] = useState<IlSekmesi>(null);
   const kategoriler = useMemo(() => doluKategoriler(yerler), [yerler]);
   const duzen = useMemo(() => ilListesiYerleri(yerler, (k) => kategoriAdi(k as IlKategori)), [yerler]);
@@ -52,10 +51,7 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onTut, onHata, 
     try {
       const kayit = havuzIle.get(m.place_id);
       if (kayit) await sil.mutateAsync(kayit.id);
-      else {
-        await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika });
-        onTut(m.place_id);
-      }
+      else await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika });
     } catch {
       onHata(t('sihirbaz.onerilenler.ekleHata'));
     } finally {

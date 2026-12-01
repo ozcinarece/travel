@@ -150,7 +150,8 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
   const planUygula = usePlaniUygula(tripId ?? '');
   // #121 KK3: 5. adımda karta dokunma → mekan paneli (#80); "Listeye ekle / Listeden çıkar" panelden de olur.
   const [panel, setPanel] = useState<OnerilenMekan | null>(null);
-  const [tutulan, setTutulan] = useState<Set<string>>(() => new Set());
+  // #848 inceleme: il listesi olmayan yerde öneriler alınamadı (hata ya da günlük sınır) — alt çubukta "Haritaya geç" (main'deki çubuk).
+  const [oneriHatasi, setOneriHatasi] = useState(false);
   const [sureAyari, setSureAyari] = useState<Record<string, number>>({});
   const ekle = useMekanEkle(tripId ?? '');
   const sil = useMekanSil(tripId ?? '');
@@ -174,7 +175,6 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
       setAralik(null);
       setTarihsizGun(null);
       setHata(null);
-      setTutulan(new Set());
       kimlerle.sifirla(giris.arkadas);
       if (tekrarKaynagi.data && giris.tekrar) {
         setSehir(tekrarKaynagi.data.sehir);
@@ -277,7 +277,6 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
     setHata(null);
     try {
       await taslakSehri.mutateAsync({ seyahatId: tripId, sehir, ad: ad ?? onerilenAd, yerleriCikar: true });
-      setTutulan(new Set());
       setPanel(null);
       ileri();
     } catch {
@@ -353,7 +352,6 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
         return 'eklenemedi';
       }
     }
-    setTutulan(new Set(satirlar.map((x) => x.place_id).filter((x): x is string => !!x)));
     return 'tamam';
   };
   /** #670 KK2: kaydedilen yerler gelmedi → ilk kurulumda da yeniden denemedeki uyarı; sorgu düştüyse yeniden istenir. */
@@ -594,7 +592,6 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
     );
   }
   const havuz = mekanlar.data ?? [];
-  const tut = (placeId: string) => setTutulan((t0) => new Set(t0).add(placeId));
   const panelMekan = panel ? havuz.find((m) => m.place_id === panel.place_id) : undefined;
   const panelHafif: HafifYer | null = panel
     ? { place_id: panel.place_id, ad: panel.ad, lat: panel.lat, lng: panel.lng, primary_type: panel.primary_type, tz: null, puan: panel.puan, puan_sayisi: panel.puan_sayisi, acik: null, ulke_kodu: null, foto_uri: panel.foto_uri }
@@ -612,10 +609,7 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
     setHata(null);
     try {
       if (panelMekan) await sil.mutateAsync(panelMekan.id);
-      else {
-        await ekle.mutateAsync({ place_id: panel.place_id, primary_type: panel.primary_type, lat: panel.lat, lng: panel.lng, default_minutes: panelDakika });
-        tut(panel.place_id);
-      }
+      else await ekle.mutateAsync({ place_id: panel.place_id, primary_type: panel.primary_type, lat: panel.lat, lng: panel.lng, default_minutes: panelDakika });
     } catch {
       setHata(t('sihirbaz.onerilenler.ekleHata'));
     }
@@ -628,6 +622,9 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
   const ilListesi = ilYerleri.data && ilYerleri.data.length > 0 ? ilYerleri.data : null;
   const ilBekliyor = ilYerleri.isLoading;
   const secim = havuz.map((m) => ({ id: m.id, lat: m.lat, lng: m.lng, dakika: m.default_minutes }));
+  // Seçim varken "Planı kur" etkin, çıkmaz yok: v24 kalır.
+  // #848 inceleme: öneriler alınamadıysa (yalnız o zaman) v24 öncesi çubuk — "Haritaya geç" çıkış yolu (main'deki gibi, doluluksuz).
+  const eskiCubuk = oneriHatasi && havuz.length === 0 && !ilBekliyor && !ilListesi;
   return (
     <View style={{ flex: 1 }}>
       <AdimKabugu
@@ -641,7 +638,7 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
           <PlanCubugu
             ozet={secimOzeti(secim)}
             doluluk={
-              ilListesi && gunler.data.length > 0
+              !eskiCubuk && gunler.data.length > 0
                 ? {
                     gun: gunler.data.length,
                     ...gunDolulugu(secim, gunler.data.length),
@@ -652,16 +649,16 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
             onPlaniKur={planiKur}
             onHaritayaGec={haritayaGec}
             yukleniyor={planUygula.isPending}
-            // #835 KK8–KK9: il listesinde v24 alt çubuğu — ilk 3 seçilenin küçük fotoğrafı (yoksa kategori karosu).
-            v24={ilListesi ? { secilenler: havuz.slice(0, 3).map((m) => ({ id: m.place_id, tip: m.primary_type })) } : undefined}
+            // #835 KK8–KK9 · KK10: v24 alt çubuğu (il listesi olsun olmasın) — ilk 3 seçilenin küçük fotoğrafı (yoksa kategori karosu).
+            v24={eskiCubuk ? undefined : { secilenler: havuz.slice(0, 3).map((m) => ({ id: m.place_id, tip: m.primary_type })) }}
           />
         }>
         {ilBekliyor ? (
           <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} accessibilityLabel={t('ilOneri.listeYukleniyor')} />
         ) : ilListesi ? (
-          <AdimIlOnerileri seyahat={seyahat.data} yerler={ilListesi} havuz={havuz} ilAdi={ilEs?.ad ?? sehir?.ad ?? seyahat.data.city_label} onTut={tut} onHata={setHata} onAc={setPanel} />
+          <AdimIlOnerileri seyahat={seyahat.data} yerler={ilListesi} havuz={havuz} ilAdi={ilEs?.ad ?? sehir?.ad ?? seyahat.data.city_label} onHata={setHata} onAc={setPanel} />
         ) : (
-          <AdimOnerilenler seyahat={seyahat.data} rehberSehir={rehberSehir} havuz={havuz} tutulan={tutulan} onTut={tut} onHata={setHata} onAc={setPanel} />
+          <AdimOnerilenler seyahat={seyahat.data} rehberSehir={rehberSehir} havuz={havuz} onHata={setHata} onAc={setPanel} onOneriHata={setOneriHatasi} />
         )}
       </AdimKabugu>
       {panel ? (

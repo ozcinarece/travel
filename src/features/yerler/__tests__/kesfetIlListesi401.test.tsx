@@ -1,10 +1,11 @@
 // #401 KK6 → #835 (UX önerileri kanvası r38 "Harita v24 · ONAYLI"): ilin yayında listesi olan şehirde Yer ekle bölünmüş
 // harita–liste — arama + süzgeç, bölge hapları, sabit harita, kategori sekmeleri, numaralı satırlar (`sira`); hızlı çipler,
-// çekmece, yüzen kart ve "Yakındaki diğer yerler" yok; açılışta Google şehir listesi istenmez. Liste yoksa ekran bugünkü gibi.
+// çekmece, yüzen kart ve "Yakındaki diğer yerler" yok; açılışta Google şehir listesi istenmez. #835 KK10: liste yoksa aynı düzen
+// Google şehir listesiyle (aynı satır ve pin, bölge hapı yalnız "Bu alanda · N", sekmeler = hızlı çipler).
 // Düzen #387 testiyle aynı (kesfetGeriAl387.test.tsx).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
@@ -119,6 +120,8 @@ const mockGoogleYer = { place_id: 'ChIJ-google-1', ad: 'Kent Park', lat: 39.79, 
 jest.mock('@/features/sihirbaz/onerilenler', () => ({
   ...jest.requireActual<object>('@/features/sihirbaz/onerilenler'),
   useGoogleListesi: (_a: string, _c: string, _m: unknown, etkin: boolean) => ({ data: etkin ? [mockGoogleYer] : undefined, isPending: !etkin, isError: false, isFetching: false, refetch: () => undefined }),
+  // #835 KK10: Yer ekle'nin "Rehberden" sekmesi (rehber eşleşmesi varken, yalnız sekme seçiliyken istenir).
+  useOnerilenler: (_s: unknown, rehberSehir: unknown, cip: string) => (mockRehberCagri(rehberSehir, cip), { liste: rehberSehir && cip === 'rehber' ? [mockRehberMekan] : [], yukleniyor: false, hata: false }),
 }));
 jest.mock('@/features/icerik/ilOnerileri', () => ({
   ...jest.requireActual<object>('@/features/icerik/ilOnerileri'),
@@ -142,7 +145,13 @@ jest.mock('@/features/yerler/api', () => {
 const ONERI: HafifYer = { place_id: 'ChIJ-oneri-1', ad: 'Eti Arkeoloji Müzesi', lat: 39.78, lng: 30.48, primary_type: 'museum', tz: null, puan: 4.6, puan_sayisi: 900, acik: null, ulke_kodu: 'TR' };
 let mockYakin = { hata: false, sinir: false };
 // Liste kimliği sabit (ekran liste değişince çekmece durumunu sıfırlar).
-const mockYerler = [ONERI];
+// #835 KK10: il listesi olmayan şehirde Google şehir listesi (puan × yorum sırası: Kurşunlu 1, Eti 2).
+const KURSUNLU: HafifYer = { place_id: 'ChIJ-oneri-2', ad: 'Kurşunlu Külliyesi', lat: 39.776, lng: 30.51, primary_type: 'mosque', tz: null, puan: 4.7, puan_sayisi: 2000, acik: null, ulke_kodu: 'TR' };
+// Yemek (düşük puan): Turistik sekmesinde süzülür; numarası sekmeden bağımsız (ilk görülme, puan × yorum sırası: 3).
+const LOKANTA: HafifYer = { place_id: 'ChIJ-oneri-3', ad: 'Hacı Lokantası', lat: 39.777, lng: 30.515, primary_type: 'restaurant', tz: null, puan: 4.1, puan_sayisi: 50, acik: null, ulke_kodu: 'TR' };
+const mockYerler = [ONERI, KURSUNLU, LOKANTA];
+const mockRehberCagri = jest.fn((..._a: unknown[]) => undefined);
+const mockRehberMekan = { place_id: 'ChIJ-rehber-1', ad: 'Odunpazarı Modern Müze', primary_type: 'museum', lat: 39.774, lng: 30.517, puan: null, puan_sayisi: null, foto_uri: null, neden: 'rehber', dakika: 90 };
 const mockArananlar: never[] = [];
 const mockYakinCagri = jest.fn((..._a: unknown[]) => undefined);
 // #758 KK11 · #776 KK2–KK3: "Yakınında" çip dokunuşu kaydedilir; seçim, yolda, sonuç sayısı ve hata testte verilir.
@@ -238,6 +247,7 @@ const eskiFetch = globalThis.fetch;
 const acik: { unmount: () => void; qc: QueryClient }[] = [];
 beforeEach(() => {
   mockYakinCagri.mockClear();
+  mockRehberCagri.mockClear();
   mockYakinindaDegistir.mockClear();
   mockYakinindaYerleri = [];
   mockYakinindaSecili = new Set();
@@ -358,7 +368,8 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     await screen.findByText(TUM);
     fireEvent.press(screen.getByTestId('harita-elle'));
     expect(screen.getByText('Bu alanda · 1')).toBeTruthy();
-    expect(screen.getByTestId('bolge-alan').props.accessibilityState).toEqual({ selected: true });
+    // "Bu alanda" yalnız bilgi: düğme rolü yok.
+    expect(screen.getByTestId('bolge-alan').props.accessibilityRole).toBeUndefined();
     expect(screen.getByTestId('satir-ChIJ-il-1')).toBeTruthy();
     expect(screen.queryByTestId('satir-ChIJ-il-2')).toBeNull();
     fireEvent.press(screen.getByText(TUM));
@@ -438,23 +449,148 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     expect(screen.queryByText(t('kesfet.v18.listendekiler', { n: 1 }))).toBeNull();
   });
 
-  it('il listesi gelirken hızlı çipler, filtre ve Google şehir listesi yok; liste boş gelince bugünkü ekran', async () => {
+  it('il listesi gelirken öneri sekmeleri, filtre ve Google şehir listesi yok; liste boş gelince v24 öneri düzeni (KK10)', async () => {
     let bitir: () => void = () => undefined;
     mockIlBekle = new Promise<void>((r) => (bitir = r));
     ciz();
     await screen.findByLabelText(t('kesfet.ara'));
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByText(t('kesfet.filtre.turistik'))).toBeNull();
+    expect(screen.queryByRole('tab', { name: t('kesfet.filtre.turistik') })).toBeNull();
     expect(screen.queryByLabelText(t('kesfet.filtre.ac'))).toBeNull();
     expect(mockYakinCagri.mock.calls.every((c) => c[1] === null)).toBe(true);
     await act(async () => bitir());
-    expect(await screen.findByText(t('kesfet.filtre.turistik'))).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: t('kesfet.filtre.turistik') })).toBeTruthy();
+    expect(screen.getByTestId('harita-liste')).toBeTruthy();
+  });
+});
+
+describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeninde', () => {
+  it('aynı düzen: bölge hapı yalnız "Bu alanda · N"; sekmeler hızlı çipler; numaralı satır ve pin; Google şehir listesi bugünkü gibi', async () => {
+    ciz();
+    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    expect(screen.getByTestId('harita-liste')).toBeTruthy();
+    await waitFor(() => expect(mockYakinCagri.mock.calls.at(-1)?.[1]).not.toBeNull());
+    // Bölge hapı tek: "Bu alanda · 2" (seçili); "Tüm …" ve bölge yok.
+    expect(screen.getByTestId('bolge-alan')).toHaveTextContent('Bu alanda · 2');
+    expect(screen.getByTestId('bolge-alan').props.accessibilityRole).toBeUndefined();
+    expect(screen.queryByText(/^Tüm /)).toBeNull();
+    expect(screen.queryByText(/^Merkez · /)).toBeNull();
+    // Sekmeler: hızlı çipler (Turistik seçili), eski hızlı çip hapları ve filtre düğmesi yok.
+    // Rehber eşleşmesi yok: "Rehberden" sekmesi yok, rehber listesi istenmez.
+    expect(screen.getAllByRole('tab').map((x) => x.props.accessibilityLabel)).toEqual([t('ilOneri.hepsi'), t('kesfet.filtre.turistik'), 'Yemek', 'Kafe', 'Park', 'Alışveriş']);
+    expect(mockRehberCagri.mock.calls.every((c) => c[0] === undefined)).toBe(true);
+    // Açılışta harita bir kez önerilere sığar (il listesindeki gibi).
+    expect(screen.getByTestId('sigdir')).toHaveTextContent('2');
+    expect(screen.getByRole('tab', { name: t('kesfet.filtre.turistik') }).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.queryByLabelText(t('kesfet.filtre.ac'))).toBeNull();
+    // Satır: numara (puan × yorum sırası) + ad + "kategori · merkeze X km"; fotoğraf yok.
+    expect(screen.getByTestId('satir-ChIJ-oneri-2').props.accessibilityLabel).toMatch(/^1, Kurşunlu Külliyesi, Cami · merkeze /);
+    expect(screen.getByText(/^Cami · merkeze \d/)).toBeTruthy();
+    // Pin: satır numarasıyla aynı; listedeki yer (günü var) gün dairesiyle, öneri pini çizilmez (#769).
+    // Görünen alan bilinmeden numaralı daire; harita ~5 km'lik alanı bildirince (yakın görünüm) isimli hap "1 Kurşunlu…".
+    expect(screen.getByTestId('pin-o:ChIJ-oneri-2')).toHaveTextContent(/^daire:numara:1:Kurşunlu Külliyesi$/);
+    fireEvent.press(screen.getByTestId('harita-bolge'));
+    expect(screen.getByTestId('pin-o:ChIJ-oneri-2')).toHaveTextContent(/^hap:numara:1:Kurşunlu Külliyesi$/);
+    expect(screen.getByTestId('bolge-alan')).toHaveTextContent('Bu alanda · 2');
+    expect(screen.getByTestId('pin-g:d1')).toHaveTextContent(/^gun:/);
+    expect(screen.queryByTestId(`pin-o:${ONERI.place_id}`)).toBeNull();
+    expect(screen.getByTestId(`satir-${ONERI.place_id}`).props.accessibilityLabel).toMatch(/^2, Eti Arkeoloji Müzesi, listende/);
+    expect(mockFotoCagri.mock.calls.every((c) => c[0].length === 0)).toBe(true);
   });
 
-  it('il listesi yoksa bugünkü ekran: hızlı çipler ve Google şehir listesi', async () => {
+  it('satır ↔ pin: satıra dokununca pin vurgulu; pine dokununca satır vurgulu; ada dokununca panel; + listeye ekler (kaynak öneri)', async () => {
     ciz();
-    expect(await screen.findByText(t('kesfet.filtre.turistik'))).toBeTruthy();
-    expect(screen.queryByText(TUM)).toBeNull();
-    await waitFor(() => expect(mockYakinCagri.mock.calls.at(-1)?.[1]).not.toBeNull());
+    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    fireEvent.press(screen.getByTestId('satir-ChIJ-oneri-2'));
+    expect(screen.getByTestId('secili')).toHaveTextContent('o:ChIJ-oneri-2');
+    fireEvent.press(screen.getByTestId('satir-ChIJ-oneri-1'));
+    fireEvent.press(screen.getByTestId('pin-o:ChIJ-oneri-2'));
+    expect(screen.getByTestId('satir-ChIJ-oneri-2').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+    expect(screen.queryByTestId('panel-cta')).toBeNull();
+    fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: KURSUNLU.ad })));
+    await waitFor(() => expect(mockOlaylar).toEqual([expect.objectContaining({ meta: expect.objectContaining({ place_id: KURSUNLU.place_id, kaynak: 'oneri' }) })]));
+    fireEvent.press(screen.getByTestId('ad-ChIJ-oneri-2'));
+    expect(await screen.findByTestId('panel-cta')).toBeTruthy();
+  });
+
+  it('sekme seçimi listeyi, pinleri ve "Bu alanda" sayısını süzer; numara sekmeden bağımsız; çipin bugünkü isteği; elle gezinme istek atmaz', async () => {
+    ciz();
+    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    // Turistik: lokanta süzülür.
+    expect(screen.queryByTestId('satir-ChIJ-oneri-3')).toBeNull();
+    fireEvent.press(screen.getByRole('tab', { name: 'Yemek' }));
+    expect(screen.getByRole('tab', { name: 'Yemek' }).props.accessibilityState).toEqual({ selected: true });
+    await waitFor(() => expect(mockYakinCagri.mock.calls.at(-1)?.[2]).toEqual(['yemek']));
+    expect(screen.getByTestId('bolge-alan')).toHaveTextContent('Bu alanda · 1');
+    expect(screen.queryByTestId('satir-ChIJ-oneri-2')).toBeNull();
+    expect(screen.queryByTestId('pin-o:ChIJ-oneri-2')).toBeNull();
+    // Numara sekmeden bağımsız (kanvas `YerEkle_v24_BolgeKategori`: Yemek'te 9, 12, 14): lokanta 3 kalır.
+    expect(screen.getByTestId('satir-ChIJ-oneri-3').props.accessibilityLabel).toMatch(/^3, Hacı Lokantası, /);
+    expect(screen.getByTestId('pin-o:ChIJ-oneri-3')).toHaveTextContent(/:numara:3:/);
+    // Seçili sekmeye yeniden dokunmak bir şey değiştirmez (hızlı çipteki gibi Turistik'e dönmez).
+    fireEvent.press(screen.getByRole('tab', { name: 'Yemek' }));
+    expect(screen.getByRole('tab', { name: 'Yemek' }).props.accessibilityState).toEqual({ selected: true });
+    fireEvent.press(screen.getByRole('tab', { name: 'Kafe' }));
+    expect(screen.getByText(t('kesfet.v24.bosAlanEksiz'))).toBeTruthy();
+    fireEvent.press(screen.getByRole('tab', { name: t('ilOneri.hepsi') }));
+    expect(screen.getAllByTestId(/^satir-/).map((x) => x.props.accessibilityLabel.split(',')[0])).toEqual(['1', '2', '3']);
+    // KK3: elle gezinme — liste görünen alana iner, "Bu alanda" sayısı değişir; Google şehir listesi yeniden istenmez.
+    const cagri = mockYakinCagri.mock.calls.length;
+    const sonCipler = mockYakinCagri.mock.calls.at(-1)?.[2];
+    fireEvent.press(screen.getByTestId('harita-elle'));
+    expect(screen.getByTestId('bolge-alan')).toHaveTextContent('Bu alanda · 0');
+    expect(mockYakinCagri.mock.calls.slice(cagri).every((c) => c[2] === sonCipler)).toBe(true);
+  });
+
+  it.each([
+    ['öneri hatası', { hata: true, sinir: false }, false, 'kesfet.oneriHata'],
+    ['günlük sınır', { hata: true, sinir: true }, false, 'yerler.gunlukSinir'],
+    ['çevrimdışı', { hata: false, sinir: false }, true, 'geziSayfasi.cevrimdisi.baglantiYok'],
+  ])('liste boşken nedeni (%s) yazılır, "Bu alanda yer yok" değil', async (_ad, yakin, cevrimdisi, anahtar) => {
+    mockYakin = yakin;
+    mockCevrimdisi = cevrimdisi;
+    ciz();
+    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    fireEvent.press(screen.getByRole('tab', { name: 'Kafe' }));
+    expect(within(screen.getByTestId('harita-liste')).getByText(t(anahtar))).toBeTruthy();
+    expect(screen.queryByText(t('kesfet.v24.bosAlanEksiz'))).toBeNull();
+  });
+
+  it('#142 KK4: rehberle eşleşen şehirde "Rehberden" sekmesi; `cekmece=rehber` ile seçili açılır, rehber yerleri aynı satırda; + kaynak rehber', async () => {
+    mockTablolar.sehirler = [{ id: 's1', ad: 'Eskişehir', slug: 'eskisehir', kapak_url: null, lat: 39.7767, lng: 30.5206, ozet: null, geziler: [{ count: 1 }] }];
+    mockParametre = { cekmece: 'rehber' };
+    ciz();
+    const sekme = await screen.findByRole('tab', { name: t('sihirbaz.onerilenler.cip.rehber') }, { timeout: 8000 });
+    expect(sekme.props.accessibilityState).toEqual({ selected: true });
+    expect(await screen.findByTestId('satir-ChIJ-rehber-1')).toBeTruthy();
+    expect(screen.getByTestId('satir-ChIJ-rehber-1').props.accessibilityLabel).toMatch(/^1, Odunpazarı Modern Müze, Müze/);
+    expect(screen.getByTestId('pin-o:ChIJ-rehber-1')).toBeTruthy();
+    expect(screen.queryByTestId('satir-ChIJ-oneri-2')).toBeNull();
+    fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: 'Odunpazarı Modern Müze' })));
+    await waitFor(() => expect(mockOlaylar).toEqual([expect.objectContaining({ meta: expect.objectContaining({ place_id: 'ChIJ-rehber-1', kaynak: 'rehber' }) })]));
+    // Başka sekme önerilere döner; rehber listesi yalnız sekme seçiliyken istenir.
+    fireEvent.press(screen.getByRole('tab', { name: t('kesfet.filtre.turistik') }));
+    expect(await screen.findByTestId('satir-ChIJ-oneri-2')).toBeTruthy();
+    expect(screen.queryByTestId('satir-ChIJ-rehber-1')).toBeNull();
+    expect(mockRehberCagri.mock.calls.at(-1)?.[0]).toBeUndefined();
+  });
+
+  it('gün bağlamında + "N. güne ekle", listede olup o günde olmayan yerin ✓\'i "{ad}, listende. N. güne eklemek için dokun."', async () => {
+    mockTablolar.days = [{ id: 'g1', trip_id: 't1', index: 1 }, { id: 'g2', trip_id: 't1', index: 2 }];
+    mockParametre = { gun: '2', n: '1' };
+    ciz();
+    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    expect(await screen.findByLabelText(t('kesfet.guneEkle', { n: 2 }))).toBeTruthy();
+    expect(screen.getByLabelText(t('ilOneri.listendeGuneEkle', { ad: ONERI.ad, n: 2 }))).toBeTruthy();
+  });
+
+  it('KK7: "Yalnız listemdekiler" il listesi olmadan da açılır; harita yalnız listedekiler', async () => {
+    ciz();
+    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    fireEvent.press(screen.getByTestId('suzgec-dugmesi'));
+    fireEvent.press(await screen.findByText(t('kesfet.v24.yalnizListem')));
+    expect(await screen.findByText(t('kesfet.v18.listendekiler', { n: 1 }))).toBeTruthy();
+    expect(screen.queryByTestId('pin-o:ChIJ-oneri-2')).toBeNull();
+    expect(screen.getByTestId(`pin-m:${ONERI.place_id}`)).toBeTruthy();
   });
 });
