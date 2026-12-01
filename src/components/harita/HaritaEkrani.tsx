@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { SekmeIpucuGizli } from '@/components/ortak/Sekme';
 import { Ikon } from '@/components/ui/Ikon';
 
 import { AltSayfa, type SayfaHali } from './AltSayfa';
@@ -158,6 +159,8 @@ export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag
 
       {sayfaAcik && ekranH > 0 ? (
         <View style={[StyleSheet.absoluteFill, altSayfaGizli && s.gizli]} pointerEvents={altSayfaGizli ? 'none' : 'box-none'}>
+        {/* #838 KK5: gizli sayfadaki sekme satırları kaydırma ipucunu göstermez ve "gösterildi" saymaz. */}
+        <SekmeIpucuGizli.Provider value={!!altSayfaGizli}>
         <AltSayfa
           hal={altSayfa!.hal}
           onHal={altSayfa!.onHal}
@@ -175,6 +178,7 @@ export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag
           altDolgu={sayfaAlt}>
           {altSayfa!.govde(yukseklik[altSayfa!.hal] - SAYFA_UST_DOLGU - seritH - sayfaAlt)}
         </AltSayfa>
+        </SekmeIpucuGizli.Provider>
         </View>
       ) : panelTam && altPanel ? (
         <View style={[s.panel, s.panelTam, { top: ustY, paddingBottom: altMenuVar ? 10 : Math.max(kenar.bottom, 14) }]}>{altPanel}</View>
