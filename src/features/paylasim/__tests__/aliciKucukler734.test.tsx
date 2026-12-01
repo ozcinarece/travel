@@ -67,11 +67,13 @@ beforeEach(() => {
 });
 
 describe('#734 KK1 adı çözülemeyen durak', () => {
-  it('girişlide place_id\'si olmayan durak "Durak N · tür" kalır, places-light isteği gitmez', async () => {
+  // Kod değişmeden karşılanıyor: sunucu adsız durağa yalnız girişliye ve yalnız place_id'si varken alanı ekler
+  // (`places.place_id not null`), yoksa alan hiç gelmez. 26.+ durak, hata ve 429 #519 testlerinde (aliciAdlari519).
+  it('girişlide place_id\'si gelmeyen durak "Durak N · tür" kalır, places-light isteği gitmez', async () => {
     const { qc, Sarmal } = sarmal();
     const r = render(
       <Sarmal>
-        <AliciGovdesi kapakKimligi={TOKEN} o={ozet([durak({ place_id: null })])} canliAd={() => null} haritaIzni={async () => false} onAl={() => undefined} alMesgul={false} alHata={false} />
+        <AliciGovdesi kapakKimligi={TOKEN} o={ozet([durak({}), durak({ ad: 'Deneme Müzesi' })])} canliAd={() => null} haritaIzni={async () => false} onAl={() => undefined} alMesgul={false} alHata={false} />
       </Sarmal>,
     );
     acik.push({ unmount: r.unmount, qc });
@@ -80,22 +82,9 @@ describe('#734 KK1 adı çözülemeyen durak', () => {
     expect(mockInvoke).not.toHaveBeenCalled();
   });
 
-  it('"Giriş yapınca…" satırı: çözülebilir adsız durak varsa girisNotAdlar, yoksa girisNot', () => {
-    // Girişsiz özet place_id taşımaz (alan yok): adsız durak girişle çözülebilir.
+  it('"Giriş yapınca…" satırı: adsız durak varsa girisNotAdlar, hepsi adlıysa girisNot', () => {
     expect(adsizDurakVar(ozet([durak({}), durak({ ad: 'Deneme Müzesi' })]))).toBe(true);
-    // place_id'si açıkça boş durak çözülemez; yalnız onlar ve adlılar varsa bugünkü metin.
-    expect(adsizDurakVar(ozet([durak({ place_id: null }), durak({ place_id: '' }), durak({ ad: 'Deneme Müzesi' })]))).toBe(false);
     expect(adsizDurakVar(ozet([durak({ ad: 'Deneme Müzesi' })]))).toBe(false);
-
-    const { qc, Sarmal } = sarmal();
-    const r = render(
-      <Sarmal>
-        <AliciGovdesi kapakKimligi={TOKEN} o={ozet([durak({ place_id: null }), durak({ ad: 'Deneme Müzesi' })])} canliAd={() => null} haritaIzni={async () => false} onAl={() => undefined} alMesgul={false} alHata={false} />
-      </Sarmal>,
-    );
-    acik.push({ unmount: r.unmount, qc });
-    expect(screen.getByText(t('paylasim.girisNot'))).toBeTruthy();
-    expect(screen.queryByText(t('paylasim.girisNotAdlar'))).toBeNull();
   });
 });
 

@@ -21,7 +21,7 @@ export type PaylasimDuragi = {
   lat: number | null;
   lng: number | null;
   /** #519 KK1: yalnız girişli çağrıda ve yalnız adı bizim içeriğimizde olmayan durakta döner. */
-  place_id?: string | null;
+  place_id?: string;
 };
 export type PaylasimGunu = { gun: number; duraklar: PaylasimDuragi[] };
 export type AcikPaylasimOzeti = {
@@ -122,13 +122,8 @@ export function durakSatiri(d: PaylasimDuragi, sira: number, canliAd?: string | 
 /** #519 KK2: alıcı açılışında en çok bir places-light isteği; o istek en çok 25 kimlik taşır. */
 export const AD_SINIRI = 25;
 
-/**
- * Gezide girişle adı çözülebilecek adsız durak var mı (girişsizde "Giriş yapınca durakların adlarını görür, bu geziye
- * dönersin"). #734 KK1: girişsiz özet `place_id` taşımaz (alan yok); her durağın yeri `place_id`'li (`places.place_id not
- * null`), yani adsız durak çözülebilir sayılır. `place_id`'si açıkça boş gelen durak çözülemez; yalnız onlar varsa `girisNot`.
- */
-export const adsizDurakVar = (o: AcikPaylasimOzeti) =>
-  o.gunler.some((g) => g.duraklar.some((d) => !d.ad && d.place_id !== null && d.place_id !== ''));
+/** Gezide adı bizim içeriğimizde olmayan durak var mı (girişsizde "Giriş yapınca durakların adlarını görür, bu geziye dönersin"). */
+export const adsizDurakVar = (o: AcikPaylasimOzeti) => o.gunler.some((g) => g.duraklar.some((d) => !d.ad));
 
 /** Adı ekranda çözülecek kimlikler: adsız duraklarınki, gün ve durak sırasıyla, tekil, en çok `AD_SINIRI`. */
 export function adiCozulecekler(o: AcikPaylasimOzeti): string[] {
