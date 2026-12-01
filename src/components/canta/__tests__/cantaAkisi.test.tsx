@@ -345,6 +345,27 @@ describe('#800 KK5–KK6 Çanta', () => {
     expect(screen.getByText('AZ ÖNCE EKLENDİ')).toBeTruthy();
   });
 
+  it('#869 KK9 (#877 Ürün 1): "Ortak listeye ekle" işaretliyken profil eşyasıyla aynı ad ortak listeye gider, kişisel çantaya değil', async () => {
+    mockDb.tablolar.trips = [SEYAHAT];
+    mockDb.tablolar.esyalar = [{ id: 'e1', ad: 'Kafa feneri', kategori: 'kamp_ekipmani', kategori_id: null, etiketler: ['kamp'], created_at: '2026-11-30T10:00:00Z' }];
+    mockDb.tablolar.canta_maddeleri = [
+      { id: 'm1', trip_id: 't1', kapsam: 'kisisel', sahip_id: 'ben', ad: 'Powerbank', kategori: 'elektronik', kategori_id: null, cantada: false, getiren_id: null, esya_id: null, created_at: '2026-11-30T10:00:00Z' },
+    ];
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByText('0 / 1 hazır')).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: 'Eşya ekle' }));
+    fireEvent.changeText(screen.getByLabelText('Eşya yaz…'), 'Kafa feneri');
+    expect(screen.getByRole('button', { name: 'Ekle · Kafa feneri' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('checkbox', { name: 'Ortak listeye ekle' }));
+    fireEvent.press(screen.getByRole('button', { name: '“Kafa feneri” ekle' }));
+    await waitFor(() => expect(screen.getByText('AZ ÖNCE EKLENDİ')).toBeTruthy());
+    const eklemeler = mockDb.yazilan.filter((y) => y.tablo === 'canta_maddeleri' && y.tur === 'insert');
+    expect(eklemeler).toHaveLength(1);
+    expect(eklemeler[0].veri).toEqual({ trip_id: 't1', kapsam: 'ortak', ad: 'Kafa feneri', getiren_id: 'ben', kategori: 'kamp_ekipmani' });
+    // Profilde aynı adlı eşya var: yenisi yazılmaz.
+    expect(mockDb.yazilan.some((y) => y.tablo === 'esyalar')).toBe(false);
+  });
+
   it('#869 KK8 · KK10: çantam doluysa doğrudan Benim çantam — başlıkta gezi adı, "tarih · türler", "N / M hazır"; ⋯ menüsü yok', async () => {
     mockDb.tablolar.trips = [SEYAHAT];
     mockDb.tablolar.esyalar = [{ id: 'e1', ad: 'Powerbank', kategori: 'elektronik', kategori_id: null, etiketler: [], created_at: '2026-11-30T10:00:00Z' }];

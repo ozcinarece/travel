@@ -52,6 +52,16 @@ export function eslesenler(esyalar: readonly Esya[], arama: string, mevcutAdlar:
   });
 }
 
+/**
+ * "“x” ekle"nin yolu: yazılan ad eşleşen bir profil eşyasıyla birebir aynıysa yenisi açılmaz, o eşya eklenir (kaynağıyla,
+ * kişisel çantaya). "Ortak listeye ekle" işaretliyse (yalnız Benim çantam) ad eşleşse de ortak listeye yeni madde olarak gider.
+ */
+export function hizliEkleYolu(eslesen: readonly Esya[], ad: string, kip: HizliKip, ortaga: boolean): { tur: 'esya'; esya: Esya } | { tur: 'yeni' } {
+  if (kip === 'benim' && ortaga) return { tur: 'yeni' };
+  const ayni = eslesen.find((e) => adAnahtari(e.ad) === adAnahtari(ad));
+  return ayni ? { tur: 'esya', esya: ayni } : { tur: 'yeni' };
+}
+
 export function HizliEkle({ kip, geziAdi, esyalar, ozelKategoriler, mevcutAdlar, mevcutEsyaIdleri, onGeri, onEsyaEkle, onYeniEkle }: Props) {
   const kutu = useRef<TextInput>(null);
   const [arama, setArama] = useState('');
@@ -104,10 +114,10 @@ export function HizliEkle({ kip, geziAdi, esyalar, ozelKategoriler, mevcutAdlar,
   const esyaEkle = (e: Esya) => void calistir(() => onEsyaEkle(e), { ad: e.ad, kategori: kategoriAdi(e, ozelKategoriler) }, true);
   const yeniEkle = () => {
     if (!ad || zatenVar) return;
-    // Aynı adlı profil eşyası eşleşiyorsa yenisi açılmaz, o eklenir.
-    const ayni = eslesen.find((e) => adAnahtari(e.ad) === adAnahtari(ad));
-    if (ayni) {
-      esyaEkle(ayni);
+    // Aynı adlı profil eşyası eşleşiyorsa yenisi açılmaz, o eklenir; "Ortak listeye ekle" işaretliyse ortağa gider.
+    const yol = hizliEkleYolu(eslesen, ad, kip, ortaga);
+    if (yol.tur === 'esya') {
+      esyaEkle(yol.esya);
       return;
     }
     void calistir(() => onYeniEkle({ ad, secim, profilimeKaydet: profilime, ortaga: kip === 'benim' && ortaga }), { ad, kategori: secimAdi }, true);
