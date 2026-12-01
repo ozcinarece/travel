@@ -340,12 +340,17 @@ export function useOrtak(seyahatId: string | undefined) {
   });
 }
 
-/** KK8: "Ortak listeye ekle" — ad ve getiren (üye ya da "Sonra" = boş). Sohbete satır düşmez (KK10: log_change yok). */
+/**
+ * KK8: "Ortak listeye ekle" — ad ve getiren (üye ya da "Sonra" = boş). Sohbete satır düşmez (KK10: log_change yok). #869 KK9:
+ * Hızlı ekle öntanımlı kategoriyi de yazar (ortak maddede özel kategori yok).
+ */
 export function useOrtakEkle(seyahatId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ ad, getiren_id }: { ad: string; getiren_id: string | null }) => {
-      const { error } = await supabase.from('canta_maddeleri').insert({ trip_id: seyahatId, kapsam: 'ortak', ad: ad.trim(), getiren_id });
+    mutationFn: async ({ ad, getiren_id, kategori }: { ad: string; getiren_id: string | null; kategori?: string | null }) => {
+      const { error } = await supabase
+        .from('canta_maddeleri')
+        .insert({ trip_id: seyahatId, kapsam: 'ortak', ad: ad.trim(), getiren_id, ...(kategori ? { kategori } : {}) });
       if (error) throw error;
     },
     onSettled: () => ortakYenile(qc, seyahatId),
@@ -437,6 +442,32 @@ export function useBaskasinaVer(seyahatId: string) {
   return useMutation({
     mutationFn: async ({ id, getiren_id }: { id: string; getiren_id: string }) => {
       const { error } = await supabase.rpc('canta_baskasina_ver', { p_madde: id, p_getiren: getiren_id });
+      if (error) throw error;
+    },
+    onMutate: async ({ id }) => {
+      await qc.cancelQueries({ queryKey: cantaAnahtari(seyahatId, uid) });
+      const once = qc.getQueryData<CantaMaddesi[]>(cantaAnahtari(seyahatId, uid));
+      if (once) qc.setQueryData<CantaMaddesi[]>(cantaAnahtari(seyahatId, uid), once.filter((m) => m.id !== id));
+      return { once };
+    },
+    onError: (_h, _d, baglam) => {
+      if (baglam?.once) qc.setQueryData(cantaAnahtari(seyahatId, uid), baglam.once);
+    },
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: cantaAnahtari(seyahatId, uid) }), ortakYenile(qc, seyahatId)]),
+  });
+}
+
+/**
+ * #869 KK8 "↗ Ortak": kişisel maddem ortak listeye benim adıma geçer, kişisel satır silinir — tek işlemde (`canta_ortaga_gec`;
+ * "çantada" işareti korunur). Ekran işlemi bant kapanınca çağırır ("Geri al"da hiç çağrılmaz). Çantam ve ortak liste yenilenir.
+ */
+export function useOrtagaGec(seyahatId: string) {
+  const { session } = useOturum();
+  const uid = session?.user.id;
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (m: CantaMaddesi) => {
+      const { error } = await supabase.rpc('canta_ortaga_gec', { p_madde: m.id });
       if (error) throw error;
     },
     onMutate: async ({ id }) => {

@@ -1,50 +1,50 @@
-// #800 KK6 (UX önerileri kanvası `Canta_v20_Benim`): Benim çantam — "Çanta" ve "Gezi · türler", "Benim çantam / Ortak" seçici
-// (Parça 2), ilerleme "N/M çantada" ve çubuk, en üstte "Üstlendiğin ortak eşyalar" (KK9; işaret ortak listedekiyle aynı), sonra
-// kategori grupları (x/y) ve onay daireleri (işaretli madde üstü çizili). Kaydırınca "Bu geziden çıkar"; uzun basınca "Başkasına
-// ver" (KK9). Altta "+ Eşya ekle". Başlıkta ⋯ (#806 KK+T1: "Listemden doldur"). Boşken (#806 KK+T3, kanvas r38
-// `Canta_v20_Haller` 2) ilerleme çubuğu yok: ortada "Çantan boş", açıklama ve çerçeveli "Listemden doldur". Hata ve Geri al alttaki
-// koyu bantta (`bant`, KK1 · KK+T4).
-// #817 KK2 (kanvas r40 `Canta_v21_Ver` 2 · 3b): sola kaydırınca "Bu geziden çıkar"ın soluna "Ver" (92 pt Gece, 13/800 beyaz);
-// uzun basma da kalır. Gezide benden başka üye yoksa (`onVer` yok) ikisi de yok.
+// #800 KK6 · #869 KK8 (UX önerileri kanvası r39 `Canta_v28_Benim`, not `nProf28`): Benim çantam — başlık ve sekmeler ekrandan
+// (`ust`: gezi adı, "N / M hazır" ve ince çubuk; "Benim çantam (N) · Ortak liste (N)"). En üstte "Üstlendiğin ortak eşyalar"
+// (#800 KK9; işaret ortak listedekiyle aynı), sonra ince gri kategori bantları "KATEGORİ x/y" ve sık satırlar: kare onay kutusu
+// (işaretli madde üstü çizili), sağda "↗ Ortak" (tek dokunuş → ortak listeye, getiren = ben; Geri al ekranın bandında). Kaydırınca
+// "Ver" ve "Bu geziden çıkar"; uzun basınca "Başkasına ver" (#817 KK2; gezide başka üye yoksa yok). Altta solda "Profil listenden
+// otomatik doldu" (yalnız ilk açılışta), sağda "+ Eşya ekle" (→ Hızlı ekle). Boşken (#806 KK+T3) ortada "Çantan boş", açıklama ve
+// çerçeveli "Listemden doldur". Hata ve Geri al alttaki koyu bantta (`bant`).
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { KaydirilirSatir } from '@/components/listem/KaydirilirSatir';
-import { ilerleme, kategoriGruplari, type CantaMaddesi, type OzelKategori } from '@/features/canta/canta';
+import { kategoriGruplari, type CantaMaddesi, type OzelKategori } from '@/features/canta/canta';
 import { t } from '@/i18n';
 import { cantaV20, renk, yazi } from '@/theme';
 
-import { AltAlan, CantaBasligi, cantaStil, CerceveliDugme, GrupBasligi, IlerlemeCubugu, OnayDairesi, TuruncuDugme, useBantBoslugu } from './CantaParcalari';
+import { AltAlan, cantaStil, CerceveliDugme, KareOnay, KategoriBandi, KucukTuruncuDugme, useBantBoslugu } from './CantaParcalari';
 
 type Props = {
-  geziAdi: string;
-  turler: string[];
   maddeler: CantaMaddesi[];
-  /** KK9: getireni ben olan ortak maddeler ("Üstlendiğin ortak eşyalar"). */
+  /** #800 KK9: getireni ben olan ortak maddeler ("Üstlendiğin ortak eşyalar"). */
   ustlendiklerim?: CantaMaddesi[];
   ozelKategoriler: OzelKategori[];
-  /** Başlığın altındaki "Benim çantam / Ortak" seçici. */
-  secici?: ReactNode;
+  /** Başlık ve sekmeler (ekran verir). */
+  ust: ReactNode;
   /** Alttaki koyu bant (hata ya da Geri al; `CantaBandi`). */
   bant?: ReactNode;
-  onGeri: () => void;
-  onMenu: () => void;
+  /** #869 KK8: "Profil listenden otomatik doldu" (yalnız ilk açılışta). */
+  otomatikDoldu?: boolean;
   /** Boş haldeki "Listemden doldur". */
   onDoldur: () => void;
   onIsaretle: (m: CantaMaddesi) => void;
   onCikar: (m: CantaMaddesi) => void;
+  /** #869 KK8 "↗ Ortak": madde ortak listeye geçer, getiren = ben. */
+  onOrtaga: (m: CantaMaddesi) => void;
   /** KK9 · #817 KK2: kaydırınca "Ver" ve uzun bas → "Başkasına ver"; gezide başka üye yoksa verilmez. */
   onVer?: (m: CantaMaddesi) => void;
   onEsyaEkle: () => void;
 };
 
-export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], ozelKategoriler, secici, bant, onGeri, onMenu, onDoldur, onIsaretle, onCikar, onVer, onEsyaEkle }: Props) {
-  const ilk = ilerleme([...ustlendiklerim, ...maddeler]);
-  const bos = ilk.toplam === 0;
+const sayi = (ogeler: CantaMaddesi[]) => t('canta.benim.grupSayi', { n: ogeler.filter((m) => m.cantada).length, m: ogeler.length });
+
+export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, ust, bant, otomatikDoldu, onDoldur, onIsaretle, onCikar, onOrtaga, onVer, onEsyaEkle }: Props) {
+  const bos = maddeler.length + ustlendiklerim.length === 0;
   const gruplar = kategoriGruplari(maddeler, ozelKategoriler);
   // #822 KK3: bant görünürken son satır bandın altında kalmasın.
   const { altBosluk, olcum } = useBantBoslugu(bant);
-  const satir = (m: CantaMaddesi) => (
+  const onay = (m: CantaMaddesi) => (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked: m.cantada }}
@@ -57,15 +57,16 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
       onAccessibilityAction={(e) => {
         if (onVer && e.nativeEvent.actionName === 'longpress') onVer(m);
       }}
-      style={s.satir}>
-      <OnayDairesi isaretli={m.cantada} />
-      <Text style={[s.ad, m.cantada && s.adCantada]}>{m.ad}</Text>
+      style={s.onay}>
+      <KareOnay isaretli={m.cantada} />
+      <Text style={[s.ad, m.cantada && s.adCantada]} numberOfLines={1}>
+        {m.ad}
+      </Text>
     </Pressable>
   );
   return (
     <View style={cantaStil.ekran}>
-      <CantaBasligi geziAdi={geziAdi} turler={turler} onGeri={onGeri} onMenu={onMenu} />
-      {secici}
+      {ust}
 
       <ScrollView contentContainerStyle={{ paddingBottom: altBosluk }} showsVerticalScrollIndicator={false}>
         {bos ? (
@@ -76,26 +77,23 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
             <Text style={s.bosMetin}>{t('canta.benim.bosMetin')}</Text>
             <CerceveliDugme metin={t('canta.benim.listedenDoldur')} onPress={onDoldur} />
           </View>
-        ) : (
-          <IlerlemeCubugu metin={t('canta.benim.ilerleme', { n: ilk.cantada, m: ilk.toplam })} cantada={ilk.cantada} toplam={ilk.toplam} oran={ilk.oran} />
-        )}
+        ) : null}
 
         {ustlendiklerim.length > 0 ? (
           <View>
-            <GrupBasligi
-              baslik={t('canta.benim.ustlendiklerin')}
-              sayi={t('canta.benim.grupSayi', { n: ustlendiklerim.filter((m) => m.cantada).length, m: ustlendiklerim.length })}
-            />
-            {/* Ortak madde buradan silinmez (ortak listeden silinir); kaydırma yok. */}
+            <KategoriBandi baslik={t('canta.benim.ustlendiklerin')} sayi={sayi(ustlendiklerim)} />
+            {/* Ortak madde buradan silinmez ve yeniden ortağa geçmez (ortak listeden yönetilir); kaydırma yok. */}
             {ustlendiklerim.map((m) => (
-              <View key={m.id}>{satir(m)}</View>
+              <View key={m.id} style={s.satir}>
+                {onay(m)}
+              </View>
             ))}
           </View>
         ) : null}
 
         {gruplar.map((g) => (
           <View key={g.anahtar}>
-            <GrupBasligi baslik={g.baslik} sayi={t('canta.benim.grupSayi', { n: g.ogeler.filter((m) => m.cantada).length, m: g.ogeler.length })} />
+            <KategoriBandi baslik={g.baslik} sayi={sayi(g.ogeler)} />
             {g.ogeler.map((m) => (
               <KaydirilirSatir
                 key={m.id}
@@ -105,7 +103,17 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
                 kose={0}
                 onCikar={() => onCikar(m)}
                 ek={onVer ? { metin: t('canta.ver.dugme'), zemin: renk.ana, genislik: 92, onPress: () => onVer(m) } : undefined}>
-                {satir(m)}
+                <View style={s.satir}>
+                  {onay(m)}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('canta.v28.ortagaEtiket', { ad: m.ad })}
+                    onPress={() => onOrtaga(m)}
+                    hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                    style={({ pressed }) => [s.ortak, pressed && { opacity: 0.6 }]}>
+                    <Text style={s.ortakMetin}>{t('canta.v28.ortaga')}</Text>
+                  </Pressable>
+                </View>
               </KaydirilirSatir>
             ))}
           </View>
@@ -113,16 +121,27 @@ export function BenimCantam({ geziAdi, turler, maddeler, ustlendiklerim = [], oz
       </ScrollView>
 
       <AltAlan bant={bant} olcum={olcum}>
-        <TuruncuDugme metin={t('canta.esyaEkle')} arti onPress={onEsyaEkle} />
+        <View style={s.alt}>
+          <Text style={s.altNot} numberOfLines={1}>
+            {otomatikDoldu ? t('canta.v28.otomatikDoldu') : ''}
+          </Text>
+          <KucukTuruncuDugme metin={t('canta.esyaEkle')} onPress={onEsyaEkle} />
+        </View>
       </AltAlan>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi, backgroundColor: renk.zemin },
-  ad: { flex: 1, fontFamily: yazi.normal, fontSize: 16, color: renk.metin },
+  // Kanvas: sık satır ≈ 38 pt; kare kutu 20, aralık 12, ad 15; altta 1 pt `#E4E7EE`.
+  satir: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi, backgroundColor: renk.zemin },
+  onay: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40 },
+  ad: { flex: 1, fontFamily: yazi.normal, fontSize: 15, color: renk.metin },
   adCantada: { textDecorationLine: 'line-through', color: cantaV20.ikincil },
+  ortak: { height: 28, justifyContent: 'center', flexShrink: 0 },
+  ortakMetin: { fontFamily: yazi.yari, fontSize: 12, color: cantaV20.ikincil },
+  alt: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  altNot: { flex: 1, fontFamily: yazi.normal, fontSize: 12, color: cantaV20.ikincil },
   // Kanvas: üst 120, yan 32, ortalı, aralık 8; başlık 20/800, açıklama 15 `#5B6178` (satır 1,4).
   bos: { paddingTop: 120, paddingHorizontal: 32, alignItems: 'center', gap: 8 },
   bosBaslik: { fontFamily: yazi.ekstra, fontSize: 20, color: renk.metin, textAlign: 'center' },

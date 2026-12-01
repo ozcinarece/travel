@@ -17,6 +17,7 @@ import {
   baslangicListesi,
   hapSirasi,
   cantaAltSatiri,
+  cantaGirisMetni,
   ETIKETLER,
   ilerleme,
   KATEGORILER,
@@ -180,9 +181,29 @@ describe('#800 KK6 ilerleme ve başlık', () => {
     expect(ilerleme([])).toEqual({ cantada: 0, toplam: 0, oran: 0 });
   });
 
-  it('alt satır: gezi · türler (sabit sırada); tür yoksa yalnız gezi', () => {
-    expect(cantaAltSatiri('Kazdağları hafta sonu', ['araba', 'kamp'])).toBe('Kazdağları hafta sonu · Kamp, Araba yolculuğu');
-    expect(cantaAltSatiri('Kazdağları hafta sonu', [])).toBe('Kazdağları hafta sonu');
+  it('#869 KK8 alt satır: tarih aralığı · türler (sabit sırada); tarih ya da tür yoksa o kısım yok', () => {
+    const tarihli = { start_date: '2026-09-18', end_date: '2026-09-20' };
+    expect(cantaAltSatiri(tarihli, ['araba', 'kamp'])).toBe('18–20 Eylül · Kamp · Araba yolculuğu');
+    expect(cantaAltSatiri(tarihli, [])).toBe('18–20 Eylül');
+    expect(cantaAltSatiri({ start_date: null, end_date: null }, ['kamp'])).toBe('Kamp');
+    expect(cantaAltSatiri({ start_date: null, end_date: null }, [])).toBe('');
+  });
+});
+
+describe('#869 KK10 gezi sayfası girişi', () => {
+  it('"N/M hazır" (kişisel ve üstlendiğim ortaklar) · "K eşya üstlenilmedi"; boş kısımlar yazılmaz', () => {
+    const ortak = [ortakMadde('Çadır', null), ortakMadde('Ocak', null), ortakMadde('Çöp poşeti', 'ben', true), ortakMadde('Masa', 'mert', true)];
+    expect(cantaGirisMetni([madde('a', null, true), madde('b')], ortak, 'ben')).toBe('2/3 hazır · 2 eşya üstlenilmedi');
+    expect(cantaGirisMetni([madde('a')], [], 'ben')).toBe('0/1 hazır');
+    expect(cantaGirisMetni([], [ortakMadde('Çadır', null)], 'ben')).toBe('1 eşya üstlenilmedi');
+    expect(cantaGirisMetni([], [], 'ben')).toBeNull();
+  });
+});
+
+describe('#869 "Diğer" kategorisi', () => {
+  it('Diğer grubu adından bağımsız en sonda', () => {
+    const m = (ad: string, kategori: string) => ({ ...madde(ad), kategori });
+    expect(kategoriGruplari([m('x', 'diger'), m('y', 'yiyecek'), m('z', 'belgeler')], []).map((g) => g.baslik)).toEqual(['Belgeler', 'Yiyecek ve içecek', 'Diğer']);
   });
 });
 
