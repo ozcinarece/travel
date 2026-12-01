@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { ILLER } from '@/features/icerik/ilTablosu';
 
-import { bulunmaEkli, ilgiEkli, iyelikEkli, yonelmeEkli } from '../ek';
+import { ayrilmaEkli, bulunmaEkli, ilgiEkli, iyelikEkli, yonelmeEkli } from '../ek';
 
 describe('iyelikEkli (#143)', () => {
   it('son okunan sayının sesine göre ek', () => {
@@ -66,6 +66,47 @@ describe('yonelmeEkli (#144)', () => {
     expect(yonelmeEkli('Kırşehir')).toBe("Kırşehir'e");
     expect(yonelmeEkli('Iğdır')).toBe("Iğdır'a");
   });
+
+  it('#890 KK4: 81 il "Gezisi" ve "Tatili" bileşiklerinde -n- alır', () => {
+    const iller = Object.values(ILLER);
+    expect(iller.map((il) => yonelmeEkli(`${il} Gezisi`))).toEqual(iller.map((il) => `${il} Gezisi'ne`));
+    expect(iller.map((il) => yonelmeEkli(`${il} Tatili`))).toEqual(iller.map((il) => `${il} Tatili'ne`));
+    expect(iller.map((il) => bulunmaEkli(`${il} Gezisi`))).toEqual(iller.map((il) => `${il} Gezisi'nde`));
+    expect(iller.map((il) => ayrilmaEkli(`${il} Tatili`))).toEqual(iller.map((il) => `${il} Tatili'nden`));
+  });
+
+  it('#890 KK1: -li istisnası yalnız 3+ ünlülü son kelimede', () => {
+    expect(['Film Festivali', 'Şampiyonlar Ligi Finali', 'Sabiha Gökçen Terminali', 'Bali', 'Kuta Bali', 'Lombok Gili'].map(yonelmeEkli)).toEqual([
+      "Film Festivali'ne",
+      "Şampiyonlar Ligi Finali'ne",
+      "Sabiha Gökçen Terminali'ne",
+      "Bali'ye",
+      "Kuta Bali'ye",
+      "Lombok Gili'ye",
+    ]);
+    expect(['Antalya İli', 'Sertavul Beli', 'Balık Hali'].map(yonelmeEkli)).toEqual(["Antalya İli'ne", "Sertavul Beli'ne", "Balık Hali'ne"]);
+    expect(bulunmaEkli('Antalya İli')).toBe("Antalya İli'nde");
+  });
+
+  it('#890 KK2: Anadolu ve -lı/-li/-lu ilçe adları -ya/-ye alır', () => {
+    expect(
+      ['Doğu Anadolu', 'İç Anadolu', 'Güneydoğu Anadolu', 'İstanbul Şişli', 'Ankara Polatlı', 'İzmir Çiğli', 'Mersin Erdemli', 'Kastamonu İnebolu', 'Çeşme Alaçatı'].map(
+        yonelmeEkli,
+      ),
+    ).toEqual([
+      "Doğu Anadolu'ya",
+      "İç Anadolu'ya",
+      "Güneydoğu Anadolu'ya",
+      "İstanbul Şişli'ye",
+      "Ankara Polatlı'ya",
+      "İzmir Çiğli'ye",
+      "Mersin Erdemli'ye",
+      "Kastamonu İnebolu'ya",
+      "Çeşme Alaçatı'ya",
+    ]);
+    expect(bulunmaEkli('Doğu Anadolu')).toBe("Doğu Anadolu'da");
+    expect(yonelmeEkli('Anadolu Kalesi')).toBe("Anadolu Kalesi'ne");
+  });
 });
 
 describe('bulunmaEkli (#191)', () => {
@@ -83,6 +124,19 @@ describe('bulunmaEkli (#191)', () => {
       "New York'ta",
     ]);
     expect(bulunmaEkli('Yaz 2026')).toBeNull();
+  });
+
+  it('#890 KK3: bulunma ve ayrılma yönelmeyle aynı kuralı kullanır', () => {
+    expect(['Abu Dabi', 'Machu Picchu', 'Kuta Bali', 'Ağrı Dağı', 'Roma Tatili', 'Film Festivali', 'Galata Saati'].map(bulunmaEkli)).toEqual([
+      "Abu Dabi'de",
+      "Machu Picchu'da",
+      "Kuta Bali'de",
+      "Ağrı Dağı'nda",
+      "Roma Tatili'nde",
+      "Film Festivali'nde",
+      "Galata Saati'nde",
+    ]);
+    expect(['Abu Dabi', 'Ankara Polatlı', 'Eskişehir Gezisi'].map(ayrilmaEkli)).toEqual(["Abu Dabi'den", "Ankara Polatlı'dan", "Eskişehir Gezisi'nden"]);
   });
 });
 
