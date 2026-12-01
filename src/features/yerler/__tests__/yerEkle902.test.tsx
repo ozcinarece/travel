@@ -66,6 +66,8 @@ jest.mock('@/features/yerler/kesfetYukleme', () => ({
 const mockGoogle: Record<string, { lat: number; lng: number; ad: string }> = {};
 const mockCagrilar: { ad: string; govde: Record<string, unknown> }[] = [];
 let mockLightHatasi: unknown = null;
+// Verilirse yalnız bu kimlikler hata alır (yoksa hepsi).
+let mockLightHatali: Set<string> | null = null;
 let mockKimlikler: string[] = [];
 const mockTablolar: Record<string, unknown[]> = {};
 const mockEkleme: { hata: unknown } = { hata: null };
@@ -108,8 +110,8 @@ jest.mock('@/lib/supabase', () => {
         invoke: async (ad: string, { body }: { body: Record<string, unknown> }) => {
           mockCagrilar.push({ ad, govde: body });
           if (ad === 'places-light') {
-            if (mockLightHatasi) return { data: null, error: mockLightHatasi };
             const ids = body.ids as string[];
+            if (mockLightHatasi && ids.some((id) => !mockLightHatali || mockLightHatali.has(id))) return { data: null, error: mockLightHatasi };
             const yerler = ids.map((id) => ({ place_id: id, ad: mockGoogle[id]?.ad ?? '', lat: mockGoogle[id]?.lat ?? 0, lng: mockGoogle[id]?.lng ?? 0, primary_type: 'park', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' }));
             return { data: { yerler }, error: null };
           }
@@ -159,6 +161,7 @@ beforeEach(() => {
   mockSilinen.length = 0;
   mockEkleme.hata = null;
   mockLightHatasi = null;
+  mockLightHatali = null;
   mockKimlikler = [];
   hafifOnbellek.temizle();
   kesfetDurumunuSifirla();
@@ -211,14 +214,42 @@ describe('#902 Yer ekle: il listesinin her satırı eklenebilir', () => {
     expect(mockCagrilar.filter((c) => c.ad !== 'places-light' || !(c.govde.ids as string[]).includes('ChIJ-il-1'))).toHaveLength(0);
   });
 
-  it('KK2: çözülemeyen satır (Google kimliği bulamadı, IDs Only boş) konumsuz eklenir; sessiz başarısızlık yok', async () => {
+  it('KK2 · KK3: çözülemeyen satır (Google kimliği çözemedi, IDs Only boş) eklenmez; satırda hata + Tekrar dene', async () => {
     mockLightHatasi = { message: 'Edge Function returned a non-2xx status code', context: { status: 502 } };
     ciz();
     await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
     fireEvent.press(ekleDugmesi('Yayla Yolu'));
-    await waitFor(() => expect(mockEklenen).toEqual([expect.objectContaining({ place_id: 'ChIJ-il-2', lat: null, lng: null })]));
+    expect(await within(satir(2)).findByText(t('kesfet.v24.satirHata'))).toBeTruthy();
+    expect(within(satir(2)).getByText(t('ekleme.tekrarDene'))).toBeTruthy();
+    expect(mockEklenen).toHaveLength(0);
     const kimlik = mockCagrilar.find((c) => c.ad === 'places-autocomplete');
     expect(kimlik?.govde).toEqual({ kimlik: true, input: 'Yayla Yolu, Bolu', merkez: { lat: 40.73, lng: 31.6 } });
+  });
+
+  it('KK2 · KK4: eski kimlik IDs Only ile (ad doğrulanarak) çözülür; satır "Eklendi", ✓ çözülen kaydı çıkarır', async () => {
+    mockLightHatasi = { message: 'Edge Function returned a non-2xx status code', context: { status: 502 } };
+    mockLightHatali = new Set(['ChIJ-il-2']);
+    mockKimlikler = ['ChIJ-yeni-2'];
+    mockGoogle['ChIJ-yeni-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    fireEvent.press(ekleDugmesi('Yayla Yolu'));
+    await waitFor(() => expect(mockEklenen).toEqual([expect.objectContaining({ place_id: 'ChIJ-yeni-2', lat: 40.7, lng: 31.5 })]));
+    expect(await within(satir(2)).findByText(t('kesfet.v18.eklendi'))).toBeTruthy();
+    fireEvent.press(screen.getByLabelText(t('ilOneri.listende', { ad: 'Yayla Yolu' })));
+    expect(await within(satir(2)).findByText(t('kesfet.v18.ekle'))).toBeTruthy();
+    expect(mockEklenen).toHaveLength(1);
+  });
+
+  it('KK2: çift dokunuşta tek çözüm, tek kayıt', async () => {
+    mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    const d = ekleDugmesi('Yayla Yolu');
+    fireEvent.press(d);
+    fireEvent.press(d);
+    await waitFor(() => expect(mockEklenen).toHaveLength(1));
+    expect(mockCagrilar.filter((c) => c.ad === 'places-light' && (c.govde.ids as string[]).includes('ChIJ-il-2'))).toHaveLength(1);
   });
 
   it('KK3: ekleme düşerse satırda kısa hata + "Tekrar dene"; iyimser satır geri alınır, ham metin yok; Tekrar dene ekler', async () => {
@@ -249,9 +280,9 @@ describe('#902 Yer ekle: il listesinin her satırı eklenebilir', () => {
     expect(mockCagrilar.some((c) => c.ad === 'places-autocomplete')).toBe(false);
   });
 
-  it('KK4: aynı yer listede Google kimliğiyle varsa il satırı "Eklendi", ayrı pin yok; ✓ listedekini çıkarır, ikinci kayıt eklenmez', async () => {
-    mockTablolar.places = [{ id: 'm1', trip_id: 't1', place_id: 'ChIJ-google-1', primary_type: 'park', lat: 40.6002, lng: 31.3002, default_minutes: 60, added_by: 'ben', created_at: '2026-10-01T00:00:00Z' }];
-    mockGoogle['ChIJ-google-1'] = { lat: 40.6002, lng: 31.3002, ad: 'Göl Kıyısı Tabiat Parkı' };
+  it('KK4: aynı yer (birebir ad, 30 m) Google kimliğiyle listedeyse il satırı "Eklendi", ayrı pin yok; ✓ başka kaydı silmez, ikinci kayıt eklenmez', async () => {
+    mockTablolar.places = [{ id: 'm1', trip_id: 't1', place_id: 'ChIJ-google-1', primary_type: 'park', lat: 40.6001, lng: 31.3001, default_minutes: 60, added_by: 'ben', created_at: '2026-10-01T00:00:00Z' }];
+    mockGoogle['ChIJ-google-1'] = { lat: 40.6001, lng: 31.3001, ad: 'Göl Kıyısı' };
     ciz();
     await screen.findByTestId('satir-ChIJ-il-1', {}, { timeout: 8000 });
     expect(await within(satir(1)).findByText(t('kesfet.v18.eklendi'))).toBeTruthy();
@@ -259,8 +290,19 @@ describe('#902 Yer ekle: il listesinin her satırı eklenebilir', () => {
     expect(screen.queryByTestId('pin-m:ChIJ-google-1')).toBeNull();
     expect(screen.getByTestId('pin-o:ChIJ-il-1')).toHaveTextContent(/:tik:/);
     fireEvent.press(screen.getByLabelText(t('ilOneri.listende', { ad: 'Göl Kıyısı' })));
-    // Geri al bandı (#387): listedeki kayıt çıkarılmak üzere; il satırı yeniden "+ Ekle".
-    expect(await within(satir(1)).findByText(t('kesfet.v18.ekle'))).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(satir(1)).getByText(t('kesfet.v18.eklendi'))).toBeTruthy();
     expect(mockEklenen).toHaveLength(0);
+    expect(mockSilinen).toHaveLength(0);
+  });
+
+  it('KK4: benzer ama farklı ad ("Yeşil Camii" / "Yeşil Türbe") ikiz sayılmaz', async () => {
+    mockTablolar.places = [{ id: 'm1', trip_id: 't1', place_id: 'ChIJ-google-1', primary_type: 'park', lat: 40.6001, lng: 31.3001, default_minutes: 60, added_by: 'ben', created_at: '2026-10-01T00:00:00Z' }];
+    mockTablolar.il_oneriler = [il(1, 'Yeşil Camii', { lat: 40.6, lng: 31.3 }), ...IL_LISTESI.slice(1)];
+    mockGoogle['ChIJ-google-1'] = { lat: 40.6001, lng: 31.3001, ad: 'Yeşil Türbe' };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-1', {}, { timeout: 8000 });
+    await screen.findByTestId('pin-m:ChIJ-google-1');
+    expect(within(satir(1)).getByText(t('kesfet.v18.ekle'))).toBeTruthy();
   });
 });

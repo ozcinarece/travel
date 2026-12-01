@@ -1,21 +1,22 @@
 // #902 KK2 · KK4 · KK5: il listesi satırının "+ Ekle" çözümü (`ilYeriniCoz`) ve iki kimlikle gelen aynı yer
-// (`benzerEslesmeleri`). Google uçları sahte; kimlikler ve konumlar uydurma (Google verisi yok).
+// (`ayniYerEslesmeleri`). Google uçları sahte; kimlikler, adlar ve konumlar uydurma (Google verisi yok).
 import { describe, expect, it, jest } from '@jest/globals';
 
 import { GunlukSinir } from '../api';
-import { benzerEslesmeleri, listedekiBenzerler } from '../benzerYer';
-import { ilYeriniCoz, type Cozucu, type IlSatiri } from '../ilYeriCoz';
+import { ayniYerEslesmeleri } from '../benzerYer';
+import { adDogrula, ilYeriniCoz, type Cozucu, type IlSatiri } from '../ilYeriCoz';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
 const AG = new TypeError('Network request failed');
 const MERKEZ = { lat: 40.73, lng: 31.6 };
+type Sahte = { lat: number; lng: number; ad?: string; primary_type?: string | null };
 
-function cozucu(p: { hafif?: Record<string, { lat: number; lng: number; primary_type?: string | null } | Error>; kimlik?: string[] | Error } = {}) {
+function cozucu(p: { hafif?: Record<string, Sahte | Error>; kimlik?: string[] | Error } = {}) {
   const hafif = jest.fn(async (id: string) => {
     const h = p.hafif?.[id];
     if (h instanceof Error) throw h;
-    return h ? { lat: h.lat, lng: h.lng, primary_type: h.primary_type ?? null } : undefined;
+    return h ? { ad: h.ad ?? '', lat: h.lat, lng: h.lng, primary_type: h.primary_type ?? null } : undefined;
   });
   const kimlik = jest.fn(async (_metin: string, _merkez: { lat: number; lng: number }) => {
     if (p.kimlik instanceof Error) throw p.kimlik;
@@ -26,8 +27,9 @@ function cozucu(p: { hafif?: Record<string, { lat: number; lng: number; primary_
 }
 
 const satir = (o: Partial<IlSatiri> = {}): IlSatiri => ({ place_id: 'ChIJ-il-1', ad: 'Göl Kıyısı', primary_type: null, lat: null, lng: null, ...o });
+const HATA_502 = Object.assign(new Error('Edge Function returned a non-2xx status code'), { context: { status: 502 } });
 
-describe('#902 KK2: il satırı her zaman eklenebilir', () => {
+describe('#902 KK2: il satırı çözümü', () => {
   it('kimlik ve (OSM) konum varsa olduğu gibi; Google isteği yok', async () => {
     const { c, hafif, kimlik } = cozucu();
     await expect(ilYeriniCoz(satir({ lat: 40.6, lng: 31.3 }), c)).resolves.toEqual({ place_id: 'ChIJ-il-1', primary_type: null, lat: 40.6, lng: 31.3, yol: 'liste' });
@@ -41,64 +43,67 @@ describe('#902 KK2: il satırı her zaman eklenebilir', () => {
     expect(kimlik).not.toHaveBeenCalled();
   });
 
-  it("place_id'siz satır: ad + il ile IDs Only; konum satırın OSM konumu (Details yok)", async () => {
-    const { c, hafif, kimlik } = cozucu({ kimlik: ['ChIJ-yeni'] });
-    await expect(ilYeriniCoz(satir({ place_id: null, lat: 40.6, lng: 31.3 }), c)).resolves.toEqual({ place_id: 'ChIJ-yeni', primary_type: null, lat: 40.6, lng: 31.3, yol: 'kimlik' });
+  it("place_id'siz satır: ad + il ile IDs Only; farklı kimlik OSM konumuna ≤ 60 m ise alınır", async () => {
+    const { c, kimlik } = cozucu({ kimlik: ['ChIJ-uzak', 'ChIJ-yakin'], hafif: { 'ChIJ-uzak': { lat: 40.61, lng: 31.3 }, 'ChIJ-yakin': { lat: 40.6002, lng: 31.3002 } } });
+    await expect(ilYeriniCoz(satir({ place_id: null, lat: 40.6, lng: 31.3 }), c)).resolves.toEqual({ place_id: 'ChIJ-yakin', primary_type: null, lat: 40.6002, lng: 31.3002, yol: 'kimlik' });
     expect(kimlik).toHaveBeenCalledWith('Göl Kıyısı, Bolu', { lat: 40.6, lng: 31.3 });
-    expect(hafif).not.toHaveBeenCalled();
   });
 
-  it('Google eski kimliği çözemezse IDs Only (il merkeziyle) yeni kimliği bulur; konum yeni kimliğin hafif verisinden', async () => {
-    const { c, kimlik } = cozucu({ hafif: { 'ChIJ-il-1': new Error('502'), 'ChIJ-yeni': { lat: 40.62, lng: 31.32 } }, kimlik: ['ChIJ-il-1', 'ChIJ-yeni'] });
-    await expect(ilYeriniCoz(satir(), c)).resolves.toEqual({ place_id: 'ChIJ-yeni', primary_type: null, lat: 40.62, lng: 31.32, yol: 'kimlik' });
+  it('Google eski kimliği çözemezse (502) IDs Only; konumsuz satırda farklı kimlik yalnız ad doğrulanırsa alınır', async () => {
+    const { c, kimlik } = cozucu({
+      hafif: { 'ChIJ-il-1': HATA_502, 'ChIJ-baska': { lat: 40.62, lng: 31.32, ad: 'Yeşil Türbe' }, 'ChIJ-yeni': { lat: 40.63, lng: 31.33, ad: 'Göl Kıyısı Tabiat Parkı' } },
+      kimlik: ['ChIJ-baska', 'ChIJ-yeni'],
+    });
+    await expect(ilYeriniCoz(satir(), c)).resolves.toEqual({ place_id: 'ChIJ-yeni', primary_type: null, lat: 40.63, lng: 31.33, yol: 'kimlik' });
     expect(kimlik).toHaveBeenCalledWith('Göl Kıyısı, Bolu', MERKEZ);
   });
 
-  it('çözülemeyen satır (Google bulamadı, IDs Only boş): kendi kimliğiyle konumsuz eklenir, sessizce düşmez', async () => {
-    const { c } = cozucu({ hafif: { 'ChIJ-il-1': new Error('502') }, kimlik: [] });
-    await expect(ilYeriniCoz(satir(), c)).resolves.toEqual({ place_id: 'ChIJ-il-1', primary_type: null, lat: null, lng: null, yol: 'konumsuz' });
+  it('IDs Only satırın kendi kimliğini döndürürse başka kimlik alınmaz; konum yoksa çözülemedi', async () => {
+    const { c, hafif } = cozucu({ hafif: { 'ChIJ-il-1': HATA_502, 'ChIJ-yeni': { lat: 40.63, lng: 31.33, ad: 'Göl Kıyısı' } }, kimlik: ['ChIJ-yeni', 'ChIJ-il-1'] });
+    await expect(ilYeriniCoz(satir(), c)).resolves.toBeNull();
+    expect(hafif).toHaveBeenCalledTimes(1);
   });
 
-  it('Google konum döndürmezse (0, 0) konum sayılmaz', async () => {
-    const { c } = cozucu({ hafif: { 'ChIJ-il-1': { lat: 0, lng: 0 } }, kimlik: [] });
-    await expect(ilYeriniCoz(satir(), c)).resolves.toMatchObject({ yol: 'konumsuz', lat: null });
+  it('çözülemeyen satır (Google bulamadı, IDs Only boş ya da doğrulanamadı): null, konumsuz kayıt eklenmez', async () => {
+    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, kimlik: [] }).c)).resolves.toBeNull();
+    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': { lat: 0, lng: 0 } }, kimlik: [] }).c)).resolves.toBeNull();
+    await expect(ilYeriniCoz(satir({ ad: 'Yeşil Camii' }), cozucu({ hafif: { 'ChIJ-il-1': HATA_502, 'ChIJ-x': { lat: 40.6, lng: 31.3, ad: 'Yeşil Türbe' } }, kimlik: ['ChIJ-x'] }).c)).resolves.toBeNull();
+  });
+
+  it('IDs Only ya da yeni kimliğin hafif isteği 502 dönerse son çareye iner (null), hata fırlatmaz', async () => {
+    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, kimlik: HATA_502 }).c)).resolves.toBeNull();
+    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502, 'ChIJ-yeni': HATA_502 }, kimlik: ['ChIJ-yeni'] }).c)).resolves.toBeNull();
   });
 
   it('bağlantı yoksa ya da günlük sınır dolduysa zincir durur ve hata çağırana gider (KK3: Tekrar dene)', async () => {
     const ag = cozucu({ hafif: { 'ChIJ-il-1': AG } });
     await expect(ilYeriniCoz(satir(), ag.c)).rejects.toBe(AG);
     expect(ag.kimlik).not.toHaveBeenCalled();
-    const sinir = cozucu({ hafif: { 'ChIJ-il-1': new GunlukSinir() } });
+    const sinir = cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, kimlik: new GunlukSinir() });
     await expect(ilYeriniCoz(satir(), sinir.c)).rejects.toBeInstanceOf(GunlukSinir);
-    expect(sinir.kimlik).not.toHaveBeenCalled();
-    // IDs Only da düşerse (Google kapalı) hata yine çağırana gider; konumsuz eklemeye düşülmez.
-    const kapali = cozucu({ hafif: { 'ChIJ-il-1': new Error('502') }, kimlik: new Error('502') });
-    await expect(ilYeriniCoz(satir(), kapali.c)).rejects.toThrow('502');
   });
 
-  it("kimliksiz ve çözülemeyen satır null (eklenemez; çağıran hata gösterir)", async () => {
-    const { c } = cozucu({ kimlik: [] });
-    await expect(ilYeriniCoz(satir({ place_id: null, lat: 40.6, lng: 31.3 }), c)).resolves.toBeNull();
+  it('ad doğrulaması genel ekleri atmaz', () => {
+    expect(adDogrula('Yeşil Camii', 'Yeşil Türbe')).toBe(false);
+    expect(adDogrula('Göl Kıyısı', 'Göl Kıyısı Tabiat Parkı')).toBe(true);
+    expect(adDogrula('GÖL KIYISI', 'göl kiyisi')).toBe(true);
   });
 });
 
 describe('#902 KK4: aynı yer iki kimlikle', () => {
-  const liste = [{ place_id: 'ChIJ-google', lat: 40.6001, lng: 31.3001, ad: 'Göl Kıyısı Tabiat Parkı' }];
+  const kayit = (place_id: string, ad: string, lat = 40.6001, lng = 31.3001) => ({ place_id, lat, lng, ad });
 
-  it('il satırı listedeki ikizine bağlanır (60 m + benzer ad); uzak ya da adı farklı yer bağlanmaz', () => {
-    const eslesme = benzerEslesmeleri(
-      [
-        { place_id: 'ChIJ-il-1', lat: 40.6, lng: 31.3, ad: 'Göl Kıyısı' },
-        { place_id: 'ChIJ-il-2', lat: 40.7, lng: 31.3, ad: 'Göl Kıyısı' },
-        { place_id: 'ChIJ-il-3', lat: 40.6, lng: 31.3, ad: 'Çarşı Hamamı' },
-      ],
-      liste,
+  it('birebir aynı ad ve 30 m içinde bağlanır; benzer ad ("Yeşil Camii"/"Yeşil Türbe") ya da uzak yer bağlanmaz', () => {
+    const eslesme = ayniYerEslesmeleri(
+      [kayit('ChIJ-il-1', 'Göl Kıyısı', 40.6, 31.3), kayit('ChIJ-il-2', 'Yeşil Camii', 40.6, 31.3), kayit('ChIJ-il-3', 'Saat Kulesi', 40.6005, 31.3)],
+      [kayit('ChIJ-g-1', 'göl kıyısı'), kayit('ChIJ-g-2', 'Yeşil Türbe'), kayit('ChIJ-g-3', 'Saat Kulesi', 40.601, 31.3)],
     );
-    expect([...eslesme]).toEqual([['ChIJ-il-1', 'ChIJ-google']]);
+    expect([...eslesme]).toEqual([['ChIJ-il-1', 'ChIJ-g-1']]);
   });
 
-  it('aynı kimlik eşleşme sayılmaz; listedekiBenzerler aynı kuralı kullanır', () => {
-    expect(benzerEslesmeleri([{ place_id: 'ChIJ-google', lat: 40.6, lng: 31.3, ad: 'Göl Kıyısı' }], liste).size).toBe(0);
-    expect(listedekiBenzerler([{ place_id: 'ChIJ-il-1', lat: 40.6, lng: 31.3, ad: 'Göl Kıyısı' }], liste)).toEqual(new Set(['ChIJ-il-1']));
+  it('bir kayda birden çok il satırı bağlanmaz; kimliği listede olan satır atlanır; adı bilinmeyen kayıt eşleşmez', () => {
+    expect(ayniYerEslesmeleri([kayit('ChIJ-il-1', 'Göl Kıyısı', 40.6, 31.3), kayit('ChIJ-il-2', 'Göl Kıyısı', 40.6, 31.3)], [kayit('ChIJ-g-1', 'Göl Kıyısı')]).size).toBe(0);
+    expect(ayniYerEslesmeleri([kayit('ChIJ-g-1', 'Göl Kıyısı')], [kayit('ChIJ-g-1', 'Göl Kıyısı')]).size).toBe(0);
+    expect(ayniYerEslesmeleri([kayit('ChIJ-il-1', 'Göl Kıyısı', 40.6, 31.3)], [{ place_id: 'ChIJ-g-1', lat: 40.6, lng: 31.3, ad: undefined }]).size).toBe(0);
   });
 });

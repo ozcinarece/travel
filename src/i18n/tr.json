@@ -637,9 +637,9 @@
       "adAc": "{ad}, ayrıntıları aç",
       "satirVurgu": "Haritada göster",
       "harita": "Harita",
-    "satirHata": "Eklenemedi.",
-    "satirBaglanti": "Bağlantı yok.",
-    "satirSinir": "Bugünlük sınır doldu."
+      "satirHata": "Eklenemedi.",
+      "satirBaglanti": "Bağlantı yok.",
+      "satirSinir": "Bugünlük sınır doldu."
     }
   },
   "mekan": {
