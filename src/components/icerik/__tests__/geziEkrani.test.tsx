@@ -575,6 +575,8 @@ describe('#403 hazır gezi: ham hata metni yalnız Sentry\'de ve __DEV__\'de', (
     await waitFor(() => expect(duyur.mock.calls.filter(([m]) => m === metin)).toHaveLength(1));
     fireEvent.press(screen.getByText(t('paylasim.tekrarDene')));
     await waitFor(() => expect(duyur.mock.calls.filter(([m]) => m === metin)).toHaveLength(2), { timeout: 8000 });
+    // #850 KK6: aynı ekran oturumunda hata raporu bir kez gider (her "Tekrar dene" yeni olay doğurmaz).
+    expect(konsol.mock.calls.filter((c: unknown[]) => c[0] === 'gezi-yukle')).toHaveLength(1);
   }, 15000);
 
   it('KK2 · KK4: rota hata sınırı yalnız genel metin ve "Tekrar dene"; message yok, Sentry\'ye gider, duyurulur', () => {

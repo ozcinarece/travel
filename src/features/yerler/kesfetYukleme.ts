@@ -195,6 +195,11 @@ export type KesfetOnerileri = {
    * kalkar; yeniden dokunmak yeniden dener. Hata yoksa null.
    */
   yakinindaHata: { anahtar: string; sinir: boolean } | null;
+  /**
+   * #850 KK1: düşen şehir isteklerini yeniden dener (düşen istek önbellekten silinmiştir; başarılı çipler yeniden istenmez).
+   * Hepsi istenmişse bir şey yapmaz. Bağlantı dönünce ya da hata varken seçili sekmeye yeniden dokununca.
+   */
+  yenidenDene: () => void;
 };
 
 /**
@@ -243,6 +248,11 @@ export function useKesfetOnerileri(seyahatId: string, merkez: Konum | null, cipl
   const lat = merkez?.lat;
   const lng = merkez?.lng;
   useEffect(() => {
+    if (lat == null || lng == null) return;
+    yukle({ lat, lng }, ciplerAnahtari.split('+') as OneriCipi[]);
+  }, [yukle, lat, lng, ciplerAnahtari]);
+
+  const yenidenDene = useCallback(() => {
     if (lat == null || lng == null) return;
     yukle({ lat, lng }, ciplerAnahtari.split('+') as OneriCipi[]);
   }, [yukle, lat, lng, ciplerAnahtari]);
@@ -321,5 +331,5 @@ export function useKesfetOnerileri(seyahatId: string, merkez: Konum | null, cipl
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const arananlar = useMemo(() => [...birikimiAl(seyahatId).arananlar], [seyahatId, surum, alanYolda]);
   const sehirAlani = useMemo(() => (lat == null || lng == null ? null : { merkez: { lat, lng }, yaricapM: yaricap ?? VARSAYILAN_SEHIR_YARICAPI_M }), [lat, lng, yaricap]);
-  return { yerler, yukleniyor: yolda > 0 || alanYolda > 0, hata, sinir, sehirAlani, arananlar, genisAlan: genis, alanAraniyor: alanYolda > 0, alandaAra: ara, yakinindaYerleri: yakinindaSecimi.yerler, yakinindaSecili: yakinindaSecimi.secili, yakinindaYolda, yakinindaSayilari: yakinindaSecimi.sayilar, yakinindaDegistir, yakinindaHata };
+  return { yerler, yukleniyor: yolda > 0 || alanYolda > 0, hata, sinir, sehirAlani, arananlar, genisAlan: genis, alanAraniyor: alanYolda > 0, alandaAra: ara, yakinindaYerleri: yakinindaSecimi.yerler, yakinindaSecili: yakinindaSecimi.secili, yakinindaYolda, yakinindaSayilari: yakinindaSecimi.sayilar, yakinindaDegistir, yakinindaHata, yenidenDene };
 }

@@ -98,15 +98,23 @@ describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde'
     expect(screen.getByTestId('satir-g2').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
   });
 
-  it('sekme çipin listesini getirir (bugünkü istek yolu); boş çipte boş metin', () => {
+  it('sekme çipin listesini getirir (bugünkü istek yolu); boş çipte boş metin; #850 KK2 numara sekmede değişmez', () => {
     ciz();
     fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.yemek') }));
     expect(mockOnerilenler.mock.calls.at(-1)?.[2]).toBe('yemek');
-    expect(screen.getByTestId('satir-y1').props.accessibilityLabel).toMatch(/^1, Çibörekçi, Restoran/);
+    // #850 KK2: numara adım boyu sabit (kanvas `YerEkle_v24_BolgeKategori`): Görmen gerekenler 1–2, Yemek'te ilk kez görülen 3.
+    expect(screen.getByTestId('satir-y1').props.accessibilityLabel).toMatch(/^3, Çibörekçi, Restoran/);
+    expect(screen.getByTestId('pin-o:y1')).toHaveTextContent(/:3:/);
     expect(screen.queryByTestId('satir-g1')).toBeNull();
     expect(screen.getByTestId('bolge-alan')).toHaveTextContent('Bu alanda · 1');
     fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.kafe') }));
     expect(screen.getByText(t('sihirbaz.onerilenler.bos'))).toBeTruthy();
+    // #850 KK2: geri dönünce numaralar aynı.
+    fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.gormen') }));
+    expect(screen.getByTestId('satir-g1').props.accessibilityLabel).toMatch(/^1, Kurşunlu/);
+    expect(screen.getByTestId('satir-g2').props.accessibilityLabel).toMatch(/^2, Eti/);
+    fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.yemek') }));
+    expect(screen.getByTestId('satir-y1').props.accessibilityLabel).toMatch(/^3, Çibörekçi/);
   });
 
   it('ada dokunma paneli açar; + listeye ekler, ✓ çıkarır', async () => {
