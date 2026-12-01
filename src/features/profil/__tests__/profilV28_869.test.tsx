@@ -230,7 +230,13 @@ describe('#869 KK2 Özet', () => {
     await waitFor(() => expect(e.getByText('4 kazanıldı')).toBeTruthy());
     // Test ekranı 750 pt: ⌊(750 − 40) / 2⌋.
     expect(e.getByTestId('rozet-lezzet')).toHaveStyle({ width: 355 });
-    expect(e.getByTestId('rozet-kultur-yok')).toHaveStyle({ opacity: 0.38 });
+  });
+
+  it('#876: 2×2 ızgara, ilk 4 rozet kazanılanlar önce; kazanılmamışlar soluk; "N kazanıldı" 5 rozetten', async () => {
+    const e = ciz({ ...kendi, rozetler: { lezzet: 1, doga: 0, kultur: 4, ekip: 2, planci: 7 } });
+    await waitFor(() => expect(e.getByText('2 kazanıldı')).toBeTruthy());
+    expect(e.getAllByTestId(/^rozet-/).map((r) => r.props.testID)).toEqual(['rozet-kultur', 'rozet-planci', 'rozet-lezzet-yok', 'rozet-doga-yok']);
+    expect(e.getByTestId('rozet-lezzet-yok')).toHaveStyle({ opacity: 0.38 });
   });
 });
 

@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import { geziAltMetni, geziOlusturParametreleri, ProfilV12 } from '@/components/profil/ProfilV12';
-import { ILLER, istekSirasi, rozetListesi, type ProfilGezisi, type ProfilOzeti } from '@/features/profil/profilV12';
+import { ILLER, istekSirasi, ozetRozetleri, rozetListesi, type ProfilGezisi, type ProfilOzeti } from '@/features/profil/profilV12';
 import { sonSekmeSifirla } from '@/features/profil/sonSekme';
 import type { Sehir } from '@/lib/tipler';
 
@@ -130,6 +130,25 @@ describe('#578 KK4 · KK5 yardımcılar', () => {
     expect(rozetListesi({ lezzet: 12, ekip: 2 }, false).map((r) => r.ad)).toEqual(['lezzet']);
   });
 
+  it('#876 Özet: 2×2 ızgarada ilk 4 rozet, kazanılanlar önce; "N kazanıldı" 5 rozetin tümünden', () => {
+    const tumKazanildi = ozetRozetleri({ lezzet: 3, doga: 3, kultur: 3, ekip: 3, planci: 3 }, true);
+    expect(tumKazanildi.gorunen.map((r) => r.ad)).toEqual(['lezzet', 'doga', 'kultur', 'ekip']);
+    expect(tumKazanildi.kazanilan).toBe(5);
+
+    const karisik = ozetRozetleri({ lezzet: 1, doga: 0, kultur: 4, ekip: 2, planci: 7 }, true);
+    expect(karisik.gorunen.map((r) => [r.ad, r.kazanildi])).toEqual([
+      ['kultur', true],
+      ['planci', true],
+      ['lezzet', false],
+      ['doga', false],
+    ]);
+    expect(karisik.kazanilan).toBe(2);
+
+    const arkadas = ozetRozetleri({ lezzet: 5, ekip: 1 }, false);
+    expect(arkadas.gorunen.map((r) => r.ad)).toEqual(['lezzet']);
+    expect(arkadas.kazanilan).toBe(1);
+  });
+
   it('gezi oluşturma: rehberli şehir seçili, değilse aranmış; il ve arkadaş parametresi geçer', () => {
     const sehirler = [{ id: 'sehir-mugla', ad: 'Muğla' }] as Sehir[];
     expect(geziOlusturParametreleri(sehirler, { plaka: 48, arkadas: 'deniz' })).toMatchObject({ sehir: 'sehir-mugla', il: '48', arkadas: 'deniz' });
@@ -234,8 +253,8 @@ describe('#578 kendi profilin (`Profil_v12_Kendi`)', () => {
     expect(e.queryByText('İKİNİZ DE')).toBeNull();
     expect(e.getByText('Rozetlerin')).toBeTruthy();
     const rozetler = e.getAllByTestId(/^rozet-/).map((r) => r.props.testID);
-    expect(rozetler).toEqual(['rozet-lezzet', 'rozet-doga', 'rozet-ekip', 'rozet-planci', 'rozet-kultur-yok']);
-    expect(e.getByTestId('rozet-kultur-yok')).toHaveStyle({ opacity: 0.38 });
+    // #876: 2×2 ızgarada ilk 4 rozet (kazanılanlar önce); 5. rozet (kazanılmamış Kültür) Özet'te yok.
+    expect(rozetler).toEqual(['rozet-lezzet', 'rozet-doga', 'rozet-ekip', 'rozet-planci']);
     expect(e.getByText('4 kazanıldı')).toBeTruthy();
     // #869 KK3: "Gezilerin" Özet'te yok.
     expect(e.queryByText('Gezilerin')).toBeNull();

@@ -3,7 +3,7 @@
 // görselin önüne geçer): üstte geri oku ve kendi profilinde "Düzenle"; yuvarlak yüz, ad, "N yol arkadaşı"; altında alt çizgili
 // sekmeler Özet · Çantam (N) · Geziler (N) (KK1; arkadaşta Çantam yok; son seçilen sekme hatırlanır). Özet (KK2): "N / 81 il"
 // harita kartı, sağ üstte görünürlük seçici (mevcut harita gizliliği), altında Tümü / Gittiğin (N) / Hedef (N) süzgeci;
-// gitmek istenen il çipleri ve kesik çerçeveli "+ Ekle"; rozetler 2 sütunlu kompakt ızgara, "N kazanıldı". Geziler (KK3):
+// gitmek istenen il çipleri ve kesik çerçeveli "+ Ekle"; rozetler 2×2 kompakt ızgara (ilk 4, kazanılanlar önce), "N kazanıldı" 5 rozetten. Geziler (KK3):
 // v12'nin "Gezilerin" satırları (zaman çizelgesi Parça 3'te). Çantam: eşya listesi (tablo Parça 2'de). Arkadaşta altta sabit
 // turuncu "{Ad} ile gezi planla" (#578 KK7).
 // Gezi oluşturma (#574): il rehberli bir şehirse `sehir` ("Nasıl bir gezi?" şehir kutusu dolu), değilse `metin` (sihirbazın
@@ -30,7 +30,7 @@ import {
   gorunenGizlilik,
   ilAdi,
   istekSirasi,
-  rozetListesi,
+  ozetRozetleri,
   useIstekDegistir,
   useProfilOzeti,
   type ProfilGezisi,
@@ -367,8 +367,8 @@ function OzetSekmesi({
   const gidilen = o.gidilen ?? [];
   const harita = haritaIlleri(suzgec, gidilen, o.istek);
   const istekler = istekSirasi(o.istek, o.benim_istek);
-  const rozetler = rozetListesi(o.rozetler, o.kendi);
-  const kazanilan = rozetler.filter((r) => r.kazanildi).length;
+  // #876 (`nProf28`): 2×2 ızgara, ilk 4 rozet (kazanılanlar önce); "N kazanıldı" 5 rozetin tümünden.
+  const { gorunen: rozetler, kazanilan } = ozetRozetleri(o.rozetler, o.kendi);
   // 2 sütun: 16 kenar, 8 aralık.
   const rozetGenislik = Math.floor((width - 40) / 2);
   const secim = o.gizlilik ? gorunenGizlilik(o.gizlilik) : null;
