@@ -312,6 +312,13 @@ function Kesfet({
   // #758 KK3 · KK5: bölge hapına ya da kümeye dokununca harita o noktalara sığar (Google isteği yok).
   const [sigdirme, setSigdirme] = useState<HaritaSigdirma | undefined>();
   const sigdirAt = (noktalar: Konum[]) => setSigdirme({ noktalar, ust: 40, alt: 16 });
+  // #854 KK2: HaritaListe il ↔ öneri düzeni arasında yeniden kurulunca (key) eski sığdırma isteği (hap, Listendekiler) yeni
+  // düzene taşınmaz — HaritaListe artık ilk çizimdeki `sigdir`'i uyguluyor.
+  const [sigdirDuzeni, setSigdirDuzeni] = useState(!!ilListesi);
+  if (sigdirDuzeni !== !!ilListesi) {
+    setSigdirDuzeni(!!ilListesi);
+    setSigdirme(undefined);
+  }
   // #835 KK7: süzgeç menüsü ("Yalnız listemdekiler").
   const [suzgecAcik, setSuzgecAcik] = useState(false);
   const yakin = useKesfetOnerileri(seyahat.id, ilListesi || ilBekliyor ? null : sehirMerkezi, cipler);

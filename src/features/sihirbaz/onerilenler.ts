@@ -174,11 +174,14 @@ export function useOnerilenler(seyahat: { id: string; lat: number | null; lng: n
   const kategori = useGoogleListesi(seyahat.id, googleCip ?? 'hepsi', merkez, !!googleCip);
   const turistik = useMemo(() => turistikSorgu.data ?? [], [turistikSorgu.data]);
   const liste = useMemo(() => cipListesi(cip, rehber.data ?? [], hepsi.data ?? [], googleCip ? kategori.data : undefined, turistik, havuz, tut), [cip, rehber.data, hepsi.data, kategori.data, googleCip, turistik, havuz, tut]);
-  const yukleniyor = cip === 'rehber' ? yerler.isPending || rehber.isPending : cip === 'gormen' ? (rehberSehir ? rehber.isPending : false) || hepsi.isPending || turistikSorgu.isPending : kategori.isPending;
+  // #854 KK1: seyahat merkezi yokken (#318, 30 günde boşalır) Google sorguları kapalı kalır ve `isPending` hep true olur; bu
+  // durumda Google kaynağı "sonuçlandı, öneri yok" sayılır (sonsuz yükleme yok, rehberli şehirde sığdırma rehbere yapılır).
+  const googleBekliyor = (q: { isPending: boolean }) => !!merkez && q.isPending;
+  const yukleniyor = cip === 'rehber' ? yerler.isPending || rehber.isPending : cip === 'gormen' ? (rehberSehir ? rehber.isPending : false) || googleBekliyor(hepsi) || googleBekliyor(turistikSorgu) : googleBekliyor(kategori);
   // #848: çipin bütün kaynakları sonuçlandı mı (ham bekleme; liste dolu olsa da). Kapalı rehber sorgusu (rehbersiz şehir ya da
   // şehir yerleri alınamadı) beklenmez. Hata ve haritanın açılış sığdırması buna bakar: kısmi listeye karar verilmez.
   const rehberBekliyor = !!rehberSehir && (yerler.isPending || (yerler.isSuccess && rehber.isPending));
-  const bekliyor = cip === 'rehber' ? rehberBekliyor : cip === 'gormen' ? rehberBekliyor || hepsi.isPending || turistikSorgu.isPending : kategori.isPending;
+  const bekliyor = cip === 'rehber' ? rehberBekliyor : cip === 'gormen' ? rehberBekliyor || googleBekliyor(hepsi) || googleBekliyor(turistikSorgu) : googleBekliyor(kategori);
   // #848: rehberi olmayan şehirde rehber sorgusu hiç çalışmaz (isError hep false); "Görmen gerekenler"in Google istekleri
   // düşünce (hata ya da günlük sınır) liste boşsa bu da hata sayılır — "Haritaya geç" yolu açılsın. İstek sürerken hata denmez.
   // #850 inceleme: rehber şehir yerleri alınamadıysa rehber sorgusu hiç çalışmaz; bu da hata sayılır (yeniden denenebilsin).
@@ -193,5 +196,8 @@ export function useOnerilenler(seyahat: { id: string; lat: number | null; lng: n
     const google = cip === 'rehber' ? [] : cip === 'gormen' ? [hepsi, turistikSorgu] : googleCip ? [kategori] : [];
     for (const q of google) if (q.isError) void q.refetch();
   };
-  return { liste, yukleniyor: yukleniyor && liste.length === 0, hata: hata && liste.length === 0, tamami: !bekliyor, yenidenDene };
+  // #854 KK1: merkez yokken adımda gösterilecek öneri yoksa (rehber de yok ya da boş; sonuçlandı) sihirbaz "Haritaya geç"li eski
+  // çubuğa döner. Adım geneline bakılır, çipe değil: rehberli şehirde boş Google çipine geçince alt çubuk gidip gelmesin.
+  const merkezsizBos = !merkez && !rehberBekliyor && (rehber.data ?? []).length === 0 && !bekliyor && liste.length === 0;
+  return { liste, yukleniyor: yukleniyor && liste.length === 0, hata: hata && liste.length === 0, tamami: !bekliyor, yenidenDene, merkezsizBos };
 }
