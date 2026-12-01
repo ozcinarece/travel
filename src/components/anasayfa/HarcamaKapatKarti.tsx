@@ -51,7 +51,7 @@ export function HarcamaKapatKarti({ sehir, borc, onBakiyeler }: Props) {
           <View style={s.yuzler}>
             {yuzler.map((k, i) => (
               <View key={k.id} style={[s.yuz, i > 0 && s.yuzUst]}>
-                <Avatar ad={borc.kisiler.ad(k.id)} url={borc.kisiler.foto(k.id)} boyut={28} arkaPlan={i === 0 ? renk.ana : renk.anaAcik} kucukHarf />
+                <Avatar ad={borc.kisiler.ad(k.id)} url={borc.kisiler.foto(k.id)} boyut={28} arkaPlan={i === 0 ? renk.ana : renk.anaAcik} />
               </View>
             ))}
           </View>

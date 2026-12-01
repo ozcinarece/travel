@@ -148,6 +148,13 @@ export function useMesajGonder(seyahatId: string) {
         silindi_at: null,
       };
       qc.setQueryData<Mesaj[]>(['mesajlar', seyahatId], (eski) => [gecici, ...(eski ?? [])]);
+      return { geciciId: gecici.id };
+    },
+    // #298 KK7: gönderim düşerse geçici balon önbellekte "gönderildi" gibi kalmaz (bağlantı yokken yenileme de gelmez).
+    // Önceki hal yerine yalnız geçici mesaj çıkarılır: bu arada canlı kanaldan gelen mesajlar kaybolmaz.
+    onError: (_hata, _m, baglam) => {
+      if (!baglam) return;
+      qc.setQueryData<Mesaj[]>(['mesajlar', seyahatId], (eski) => eski?.filter((x) => x.id !== baglam.geciciId));
     },
     onSettled: () => yenile(qc, seyahatId),
   });

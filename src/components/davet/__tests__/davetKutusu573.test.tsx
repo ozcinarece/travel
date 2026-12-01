@@ -176,4 +176,15 @@ describe('#573 inceleme 2 · KatilimSayfasi: davet edenin adı', () => {
     const link = render(<KatilimSayfasi acik seyahat={{ name: null, city_label: 'Urla' }} uyeler={uyeler} gunSayisi={2} mekanSayisi={0} onProgram={() => {}} onMekanEkle={() => {}} />);
     expect(link.getByText("Okan seni Urla'ya ekledi")).toBeTruthy();
   });
+
+  it('#298 KK2 (kanvas 03c): üçüncü kutu "+N" sayacını tam yazar (yalnız "+" değil)', () => {
+    const dortKisi = [
+      ...(uyeler as unknown as object[]),
+      { trip_id: 't1', user_id: 'm', display_name: 'Mert', role: 'member', guest: false, joined_at: '', photo_url: null },
+      { trip_id: 't1', user_id: 'd', display_name: 'Deniz', role: 'member', guest: false, joined_at: '', photo_url: null },
+    ] as never;
+    const ekran = render(<KatilimSayfasi acik seyahat={{ name: null, city_label: 'Urla' }} uyeler={dortKisi} gunSayisi={2} mekanSayisi={0} onProgram={() => {}} onMekanEkle={() => {}} />);
+    expect(ekran.getByText('+2')).toBeTruthy();
+    expect(ekran.queryByText('+')).toBeNull();
+  });
 });
