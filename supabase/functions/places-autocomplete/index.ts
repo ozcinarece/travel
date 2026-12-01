@@ -3,12 +3,25 @@
 // isteği oturumu kapatır: Yer ekle'de `places-full` (#316), otel seçiminde `places-light` (#347). places-light'ta seçilen
 // yer önbellekteyse Google'a gidilmez ve oturum kapanmaz: 12 tuşun altında kapatmak hiçbir alan maskesinde ucuzlatmıyor
 // (hesap ve kaynak: _shared/oturum.ts). Sonuçlar önbelleklenmez.
-import { GoogleHatasi, metinAra, otomatikTamamla } from '../_shared/google.ts';
+// #902 KK2: `kimlik` istenirse Autocomplete yerine yalnız place_id döner: Text Search IDs Only (`places.id` maskesi, ücretsiz
+// SKU). İl listesindeki bir yerin kimliği çözülemediğinde (Yer ekle "+ Ekle") ad + il konumuyla aranır. Ad, konum ya da başka
+// alan dönmez; oturum token'ı gerekmez. Kötüye kullanıma karşı autocomplete kovasında sayılır.
+import { GoogleHatasi, icerikKimlik, metinAra, otomatikTamamla } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { sayacli } from '../_shared/sayac.ts';
 import { sinirKontrol } from '../_shared/sinir.ts';
 
+/** #902: kimlik aramasının yarıçapı (il merkezinden); Google üst sınırı 50 km. */
+const KIMLIK_YARICAP_M = 50_000;
+
+const gecerliMerkez = (m: unknown): m is { lat: number; lng: number } => {
+  const x = m as { lat?: unknown; lng?: unknown } | null;
+  return typeof x?.lat === 'number' && typeof x?.lng === 'number' && Math.abs(x.lat) <= 90 && Math.abs(x.lng) <= 180;
+};
+
 type Istek = {
+  /** #902 KK2: yalnız place_id (IDs Only); `input` + `merkez` gerekir. */
+  kimlik?: boolean;
   input: string;
   sessionToken: string;
   tur?: 'cities' | 'lodging';
@@ -26,6 +39,19 @@ Deno.serve(sayacli('places-autocomplete', async (istek) => {
   const g = await govde<Istek>(istek);
   const girdi = typeof g.input === 'string' ? g.input.trim() : '';
   const oturum = typeof g.sessionToken === 'string' ? g.sessionToken : '';
+  if (g.kimlik === true) {
+    if (girdi.length < 2 || girdi.length > 200) return hata('input 2–200 karakter');
+    if (!gecerliMerkez(g.merkez)) return hata('merkez gerekli');
+    const sinir = await sinirKontrol(k, 'autocomplete');
+    if (sinir) return sinir;
+    try {
+      const idler = await icerikKimlik({ metin: girdi, merkez: { lat: g.merkez.lat, lng: g.merkez.lng }, yaricapM: KIMLIK_YARICAP_M });
+      return json({ idler });
+    } catch (e) {
+      console.error('places-autocomplete kimlik', e instanceof GoogleHatasi ? e.durum : 500);
+      return hata('kimlik şu an aranamıyor', 502);
+    }
+  }
   if (girdi.length < 2 || girdi.length > 100) return json({ oneriler: [] });
   // Google Places (New): oturum anahtarı en çok 36 ASCII karakter; daha uzunu 400 INVALID_ARGUMENT (#118 kök nedeni).
   if (!/^[A-Za-z0-9_-]{8,36}$/.test(oturum)) return hata('sessionToken geçersiz (8–36 karakter)');

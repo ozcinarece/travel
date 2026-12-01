@@ -96,6 +96,15 @@ export async function otomatikTamamla(secenek: {
   return cevap.oneriler;
 }
 
+/**
+ * #902 KK2: ad + konumla yalnız place_id (places-autocomplete `kimlik`: Text Search IDs Only, ücretsiz SKU). Google sırasıyla
+ * en çok 3 kimlik; bulunamazsa boş dizi. Ad, konum ya da başka alan dönmez.
+ */
+export async function kimlikAra(metin: string, merkez: { lat: number; lng: number }): Promise<string[]> {
+  const cevap = await cagir<{ idler?: string[] }>('places-autocomplete', { kimlik: true, input: metin, merkez: { lat: merkez.lat, lng: merkez.lng } });
+  return Array.isArray(cevap.idler) ? cevap.idler.filter((x): x is string => typeof x === 'string' && x.length > 0) : [];
+}
+
 /** 4xx/5xx cevabının gövdesindeki `hata` metni (supabase-js FunctionsHttpError.context); yoksa mesaj. */
 export async function fonksiyonHatasi(e: unknown): Promise<string> {
   const ctx = (e as { context?: Response })?.context;

@@ -71,13 +71,22 @@ export function adBenzer(a: string, b: string): boolean {
  * mekanın adı bilinmiyorsa (hafif veri gelmediyse) yalnız kimlikle süzülür.
  */
 export function listedekiBenzerler(oneriler: { place_id: string; lat: number; lng: number; ad: string }[], liste: { place_id: string; lat: number; lng: number; ad: string | null | undefined }[]): Set<string> {
+  return new Set(benzerEslesmeleri(oneriler, liste).keys());
+}
+
+/**
+ * #902 KK4: `listedekiBenzerler` gibi, ama hangi listedeki mekanın ikizi olduğu da: öneri kimliği → listedeki kimlik (ilk
+ * benzer). İl listesi satırı ile Google'dan eklenen aynı yer iki kimlikle gelince satır listedekinin "Eklendi"sini gösterir.
+ */
+export function benzerEslesmeleri(oneriler: { place_id: string; lat: number; lng: number; ad: string }[], liste: { place_id: string; lat: number; lng: number; ad: string | null | undefined }[]): Map<string, string> {
   const kimlik = new Set(liste.map((m) => m.place_id));
   const adli = liste.filter((m): m is typeof m & { ad: string } => !!m.ad?.trim());
-  const sonuc = new Set<string>();
+  const sonuc = new Map<string, string>();
   if (adli.length === 0) return sonuc;
   for (const o of oneriler) {
     if (kimlik.has(o.place_id) || !o.ad?.trim()) continue;
-    if (adli.some((m) => mesafeM(m, o) < BENZER_YER_M && adBenzer(m.ad, o.ad))) sonuc.add(o.place_id);
+    const ikiz = adli.find((m) => mesafeM(m, o) < BENZER_YER_M && adBenzer(m.ad, o.ad));
+    if (ikiz) sonuc.set(o.place_id, ikiz.place_id);
   }
   return sonuc;
 }
