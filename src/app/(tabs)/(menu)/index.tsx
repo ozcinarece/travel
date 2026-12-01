@@ -1,6 +1,7 @@
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -18,6 +19,7 @@ import { kesfetRaflari, type Raf as RafVerisi } from '@/features/anasayfa/raflar
 import { karsilamaKapaklari, useKarsilamaKapagi } from '@/features/anasayfa/karsilama';
 import { bugunSatiri, geziOncesiAlt, kartGenisligi, kartSeyahatleri, kartYuzleri, seyahatKapagi, yedekKapak } from '@/features/anasayfa/v9';
 import { useArkadasPaylasimlari } from '@/features/arkadaslar/sorgular';
+import { OLCU_BEKLEME_MS, type GecisTuru } from '@/features/geziKur/gecis';
 import { bekleyenPaylasimiOku, bekleyenPaylasimiSil } from '@/features/paylasim/alici';
 import { bekleyenHaziriAl, hazirGeziHedefi } from '@/features/paylasim/hazir';
 import { bekleyenDavetiOku, bekleyenDavetiSil, useDavetKarsilama, useDavetKarsilandi } from '@/features/davet/sorgular';
@@ -152,6 +154,9 @@ export default function AnaSayfa() {
   // KK-ek7: yenileme kararı yalnız AppState → `active` olayında verilir. Etki aktif seyahat (ya da dilimi) değişince de çalışır;
   // o zaman (ör. gece yarısından sonra aşağı çekip yenileme) bayrak yeniden açılmaz, Keşfet'i okuyan kullanıcı Gezi'ye atılmaz.
   const islenenOnPlan = useRef(0);
+  // #870 KK1 · KK5: Kur geçişi için arama kutusunun ölçüsü ve hareketi azalt ayarı.
+  const aramaKutusu = useRef<View>(null);
+  const hareketiAzalt = useReducedMotion();
   useEffect(() => {
     const onPlanaGeldi = onPlan !== islenenOnPlan.current;
     islenenOnPlan.current = onPlan;
@@ -230,9 +235,25 @@ export default function AnaSayfa() {
   const yeni = () => router.push({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo() } });
   const geziyiAc = (g: AkisGezisi) => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } });
   // #753 KK2 · KK3: kutu Kur v11'i "Yeni gezi oluştur"la aynı parametrelerle açar.
+  // #870 KK1 · KK5 · KK6: kutunun pencere içindeki yeri ölçülüp Kur'a verilir (`gecis=arama`, `y`); Kur kutuyu oradan kendi yerine
+  // kaydırır. Ölçülemezse `y` gitmez, yalnız alttan gelen kısım oynar. Hareketi azalt açıksa `gecis=dogrudan`: geçişsiz açılır.
   const kurAc = () => {
     olayYaz('ana_kur_ac', null);
-    yeni();
+    const git = (gecis: GecisTuru, y?: number) =>
+      router.push({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo(), gecis, ...(y == null ? {} : { y: String(Math.round(y)) }) } });
+    if (hareketiAzalt) return git('dogrudan');
+    const kutu = aramaKutusu.current;
+    if (!kutu?.measureInWindow) return git('arama');
+    // Ölçü gelmezse dokunuş boşa gitmesin: kısa bir beklemeden sonra ölçüsüz açılır (KK6); hangisi önce gelirse bir kez.
+    let gitti = false;
+    const birKez = (y?: number) => {
+      if (gitti) return;
+      gitti = true;
+      clearTimeout(yedek);
+      git('arama', y);
+    };
+    const yedek = setTimeout(() => birKez(), OLCU_BEKLEME_MS);
+    kutu.measureInWindow((_x, y, _g, h) => birKez(h > 0 && Number.isFinite(y) ? y : undefined));
   };
   // #406 KK6: raf kartı ölçümü.
   const rafKarti = (r: RafVerisi<AkisGezisi>, g: AkisGezisi) => {
@@ -312,7 +333,7 @@ export default function AnaSayfa() {
         ) : null}
 
         {/* KK7 → #753 KK2: "Nereye gitmek istersin?" — `Ana_v5_Arama` kutusunun boştaki görünüşü; dokununca Kur v11. */}
-        <Pressable accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.ara')} accessibilityHint={t('anasayfa.v9.araIpucu')} onPress={kurAc} style={({ pressed }) => [s.arama, pressed && s.basili]} testID="ana-arama-kutu">
+        <Pressable ref={aramaKutusu} accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.ara')} accessibilityHint={t('anasayfa.v9.araIpucu')} onPress={kurAc} style={({ pressed }) => [s.arama, pressed && s.basili]} testID="ana-arama-kutu">
           <Ikon ad="ara" boyut={18} renk={renk.metin} kalinlik={2.4} />
           <Text style={s.aramaYazi} numberOfLines={1}>
             {t('anasayfa.v9.ara')}

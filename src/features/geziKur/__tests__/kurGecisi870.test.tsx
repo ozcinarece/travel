@@ -1,0 +1,80 @@
+// #870 Ana sayfa → Kur geçişi: parametre çözümü (KK1 · KK6), yığın geçişi (KK1 · KK4 · KK5), kutu kayması (KK2) ve hareketi
+// azalt dalı (KK5). Hareketin kendisi Reanimated'da (UI iş parçacığı); jest'te resmi taklitle yalnız dallar sınanır.
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { render, screen } from '@testing-library/react-native';
+
+import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
+import { aramaGecisi, GERI_MS, kutuBaslangicFarki, yiginGecisi } from '@/features/geziKur/gecis';
+import { t } from '@/i18n';
+
+jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), navigate: jest.fn(), canGoBack: () => true } }));
+jest.mock('@/features/icerik/kesfetAkisi', () => ({ useKesfetAkisi: () => ({ data: [], isLoading: false, isError: false, isFetching: false, refetch: jest.fn() }) }));
+jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadasPaylasimlari: () => ({ data: [] }) }));
+jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: [] }) }));
+jest.mock('@/features/geziKur/kimlerle', () => ({ useKimlerle: () => ({ secilenIdleri: [] }) }));
+
+const azalt = jest.requireMock<{ useReducedMotion: jest.Mock }>('react-native-reanimated').useReducedMotion;
+const eskiYerTutucu = () => screen.queryByText(t('anasayfa.v9.ara'), { includeHiddenElements: true });
+
+afterEach(() => {
+  azalt.mockReturnValue(false);
+});
+
+describe('#870 parametreler', () => {
+  it('KK1 · KK6: yalnız gecis=arama geçiş açar; y sayı değilse ölçüsüz', () => {
+    expect(aramaGecisi('arama', '412')).toEqual({ kutuY: 412 });
+    expect(aramaGecisi('arama', '412.5')).toEqual({ kutuY: 412.5 });
+    expect(aramaGecisi('arama', undefined)).toEqual({ kutuY: null });
+    expect(aramaGecisi('arama', '')).toEqual({ kutuY: null });
+    expect(aramaGecisi('arama', 'abc')).toEqual({ kutuY: null });
+    // Kur'un diğer girişleri ve hareketi azalt: geçiş yok.
+    expect(aramaGecisi(undefined, '412')).toBeNull();
+    expect(aramaGecisi('dogrudan', '412')).toBeNull();
+  });
+
+  it('KK1 · KK4 · KK5: kutudan gelince kısa solma (≤ 200 ms), hareketi azaltta geçiş yok, diğer girişler varsayılan', () => {
+    expect(yiginGecisi('arama')).toEqual({ animation: 'fade', animationDuration: GERI_MS });
+    expect(GERI_MS).toBeLessThanOrEqual(200);
+    expect(yiginGecisi('dogrudan')).toEqual({ animation: 'none' });
+    expect(yiginGecisi(undefined)).toBeNull();
+    expect(yiginGecisi('baska')).toBeNull();
+  });
+
+  it('KK2: kutu ana sayfadaki yerinden başlar (iki kutunun dikey ortası üst üste)', () => {
+    // Ana sayfa kutusu y=400 (52 pt, ortası 426); Kur kutusu y=120 (56 pt, ortası 148) → 278 pt aşağıdan başlar.
+    expect(kutuBaslangicFarki(400, 120)).toBe(278);
+    // Kutu Kur'dakinden yukarıdaysa aşağı doğru kayar.
+    expect(kutuBaslangicFarki(80, 120)).toBe(-42);
+  });
+});
+
+describe('#870 Kur açılışı', () => {
+  it('KK2: kutudan gelince ana sayfanın yer tutucusu kutuda, ekran okuyucuya gizli; Kur yer tutucusu yerinde', () => {
+    render(<GeziKurEkrani onKendiRota={jest.fn()} gecis={{ kutuY: 400 }} />);
+    expect(screen.getByLabelText(t('geziKur.sehirEtiket')).props.placeholder).toBe(t('geziKur.sehirYer'));
+    expect(eskiYerTutucu()).toBeTruthy();
+    expect(screen.queryByText(t('anasayfa.v9.ara'))).toBeNull();
+    expect(screen.getByText(t('geziKur.baslik'))).toBeTruthy();
+    expect(screen.getByTestId('kendi-rota')).toBeTruthy();
+  });
+
+  it('KK5: hareketi azalt açıksa geçiş yok (eski yer tutucu çizilmez)', () => {
+    azalt.mockReturnValue(true);
+    render(<GeziKurEkrani onKendiRota={jest.fn()} gecis={{ kutuY: 400 }} />);
+    expect(eskiYerTutucu()).toBeNull();
+    expect(screen.getByLabelText(t('geziKur.sehirEtiket'))).toBeTruthy();
+  });
+
+  it('KK6: ölçü yoksa ya da başka girişten gelindiyse kutu oynamaz, ekran aynı', () => {
+    const { unmount } = render(<GeziKurEkrani onKendiRota={jest.fn()} gecis={{ kutuY: null }} />);
+    expect(eskiYerTutucu()).toBeNull();
+    expect(screen.getByTestId('kendi-rota')).toBeTruthy();
+    unmount();
+    render(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    expect(eskiYerTutucu()).toBeNull();
+    expect(screen.getByTestId('kur-sehir-kutu')).toBeTruthy();
+  });
+});
