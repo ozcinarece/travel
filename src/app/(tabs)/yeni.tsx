@@ -29,6 +29,7 @@ import { planiHesapla, usePlaniUygula, usePlanOnizlemeOnceligi } from '@/feature
 import { oncekiAdim, seyahatAdiOner, sonrakiAdim, TARIH_EN_COK_GUN, type Adim, type Aralik } from '@/features/sihirbaz/sihirbaz';
 import { gunSayisiSinirla, secimGunSayisi, sehirDegisti, tarihDegisti, tarihSecimi, tarihsizGunleriKur, TARIHSIZ_VARSAYILAN, useTaslakSehri, useTaslakTarihi } from '@/features/sihirbaz/taslak';
 import type { HafifYer } from '@/features/yerler/api';
+import { etiketIlAdi } from '@/features/yerler/haritaV24';
 import { t } from '@/i18n';
 import type { SehirSecimi } from '@/lib/tipler';
 import { renk, yazi } from '@/theme';
@@ -656,7 +657,7 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. adÄ
         {ilBekliyor ? (
           <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} accessibilityLabel={t('ilOneri.listeYukleniyor')} />
         ) : ilListesi ? (
-          <AdimIlOnerileri seyahat={seyahat.data} yerler={ilListesi} havuz={havuz} ilAdi={ilEs?.ad ?? sehir?.ad ?? seyahat.data.city_label} onHata={setHata} onAc={setPanel} />
+          <AdimIlOnerileri seyahat={seyahat.data} yerler={ilListesi} havuz={havuz} ilAdi={ilEs?.ad ?? sehir?.ad ?? etiketIlAdi(seyahat.data.city_label) ?? seyahat.data.city_label} onHata={setHata} onAc={setPanel} />
         ) : (
           <AdimOnerilenler seyahat={seyahat.data} rehberSehir={rehberSehir} havuz={havuz} onHata={setHata} onAc={setPanel} onOneriHata={setOneriHatasi} />
         )}

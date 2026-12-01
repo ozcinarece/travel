@@ -152,6 +152,8 @@ export type HaritaProps = {
   onKaydir?: () => void;
   /** #835 KK3: kullanıcı haritayı parmakla kaydırdı ya da yakınlaştırdı (hareket bitince; programla kamera hareketinde değil). */
   onElle?: () => void;
+  /** #846 KK5: haritanın görünen yüksekliği (pt; ör. bölünmüş düzende 300). `onElle` eşiği bununla ölçülür; yoksa pencere yüksekliği. */
+  haritaYuksekligi?: number;
   /** #47 A1: alt paneli kadar harita dolgusu (Google logosu panelin üstünde kalır). */
   altBosluk?: number;
   /** #55 §A6: ekranın üstünden bu kadar px (başlık alanı) içine düşen rota hapları gizlenir. */

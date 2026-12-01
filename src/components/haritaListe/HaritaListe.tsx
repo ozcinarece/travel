@@ -16,6 +16,7 @@ import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, oneriPinleri, pinBicimi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
 import { t } from '@/i18n';
+import { yonelmeEkli } from '@/lib/ek';
 import { anaV5, renk, yazi } from '@/theme';
 
 /** Kanvas: sabit harita yüksekliği (sürüklenebilir çekmece değil). */
@@ -90,12 +91,16 @@ export function HaritaListe(p: Props) {
   const [bolge, setBolge] = useState<HaritaBolgesi | null>(p.ilkBolge ?? null);
   const [seciliBolgeHam, setSeciliBolge] = useState<string>('tum');
   // KK3: elle kaydırma / yakınlaştırma — seçili bölge kalkar, liste görünen alana iner.
-  const [elle, setElle] = useState(!ilAdi);
+  // #846 KK4: son görünümden (`ilkBolge`) seçili bir yerle geri açılışta kamera korunur (#79 KK1; seçili pin kalabalıkta
+  // kaybolmasın) — hap durumu görünümle tutarlı olsun diye "Bu alanda · N" seçili açılır.
+  const seciliyleDonus = !!p.ilkBolge && !!p.seciliPinId;
+  const [elle, setElle] = useState(!ilAdi || seciliyleDonus);
   const [vurgu, setVurgu] = useState<string | null>(null);
   const [odak, setOdak] = useState<HaritaOdagi | undefined>();
-  // KK2: açılışta "Tüm {il}" — harita bir kez bütün yerlere sığar (son görünümden açılıyorsa sığdırma yok, #79 KK1).
+  // KK2: açılışta "Tüm {il}" — harita bir kez bütün yerlere sığar. #846 KK4: son görünümden (`ilkBolge`, #79 KK1) seçimsiz geri
+  // açılışta da: hap "Tüm {il}" seçili açıldığı için harita seçili hapa sığar (kamera son görünümden başlar, oradan sığar).
   const [sigdirme, setSigdirme] = useState<HaritaSigdirma | undefined>(() => {
-    if (p.ilkBolge || !ilAdi) return undefined;
+    if (!ilAdi || seciliyleDonus) return undefined;
     const noktalar = kategoriyeGore(yerler, kategori).flatMap((y) => (typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : []));
     return noktalar.length > 0 ? { noktalar, ust: 40, alt: 16 } : undefined;
   });
@@ -221,40 +226,45 @@ export function HaritaListe(p: Props) {
     [altMetinler, listede, ekleDurumu, vurgu, satirBas, satirAc, satirDegistir],
   );
 
-  const bos = p.bosMetni ?? (elle ? (ilAdi ? t('kesfet.v24.bosAlan', { il: ilAdi }) : t('kesfet.v24.bosAlanEksiz')) : t('kesfet.v24.bosListe'));
+  // #846 KK1: "Tüm Bolu'ya dön" — ünlü uyumlu yönelme eki; ek kurulamazsa (harfle bitmeyen ad) eksiz metin.
+  const ilEkli = ilAdi ? yonelmeEkli(ilAdi) : null;
+  const bos = p.bosMetni ?? (elle ? (ilEkli ? t('kesfet.v24.bosAlan', { ilEkli }) : t('kesfet.v24.bosAlanEksiz')) : t('kesfet.v24.bosListe'));
 
   return (
     <View style={s.kap} testID={p.testID}>
       {p.ust}
+      {/* #846 KK3: "Yalnız listemdekiler" modunda bölge hapları gizli (öneri sayılarını gösterirdi). */}
       {/* KK2 · KK3 (kanvas): 34 pt hap, köşe 17, 14 px; seçili Lacivert dolgu, beyaz 800; diğerleri #F6F7FA, 700; aralık 8. */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={t('kesfet.v18.bolgeler')} style={s.hapKaydir} contentContainerStyle={s.hapSatir} keyboardShouldPersistTaps="handled">
-        {haplar.map((h) => {
-          const secili = h.id === 'alan' ? elle : !elle && h.id === seciliBolge;
-          // "Bu alanda · N" yalnız bilgi (dokununca bir şey olmaz): düğme rolü ve seçim durumu okunmaz.
-          if (h.id === 'alan')
+      {p.listendekiler ? null : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={t('kesfet.v18.bolgeler')} style={s.hapKaydir} contentContainerStyle={s.hapSatir} keyboardShouldPersistTaps="handled">
+          {haplar.map((h) => {
+            const secili = h.id === 'alan' ? elle : !elle && h.id === seciliBolge;
+            // "Bu alanda · N" yalnız bilgi (dokununca bir şey olmaz): düğme rolü ve seçim durumu okunmaz.
+            if (h.id === 'alan')
+              return (
+                <View key={h.id} testID="bolge-alan" accessible accessibilityLabel={h.metin} style={[s.hap, secili && s.hapSecili]}>
+                  <Text style={[s.hapMetin, secili && s.hapMetinSecili]} numberOfLines={1}>
+                    {h.metin}
+                  </Text>
+                </View>
+              );
             return (
-              <View key={h.id} testID="bolge-alan" accessible accessibilityLabel={h.metin} style={[s.hap, secili && s.hapSecili]}>
+              <Pressable
+                key={h.id}
+                testID={`bolge-${h.id}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: secili }}
+                hitSlop={{ top: 5, bottom: 5 }}
+                onPress={() => hapBas(h.id, h.noktalar)}
+                style={({ pressed }) => [s.hap, secili && s.hapSecili, pressed && { opacity: 0.85 }]}>
                 <Text style={[s.hapMetin, secili && s.hapMetinSecili]} numberOfLines={1}>
                   {h.metin}
                 </Text>
-              </View>
+              </Pressable>
             );
-          return (
-            <Pressable
-              key={h.id}
-              testID={`bolge-${h.id}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected: secili }}
-              hitSlop={{ top: 5, bottom: 5 }}
-              onPress={() => hapBas(h.id, h.noktalar)}
-              style={({ pressed }) => [s.hap, secili && s.hapSecili, pressed && { opacity: 0.85 }]}>
-              <Text style={[s.hapMetin, secili && s.hapMetinSecili]} numberOfLines={1}>
-                {h.metin}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+          })}
+        </ScrollView>
+      )}
       <View style={s.harita} accessibilityLabel={t('kesfet.v24.harita')}>
         <Harita
           merkez={p.ilkMerkez}
@@ -270,6 +280,7 @@ export function HaritaListe(p: Props) {
             p.onHaritaBas?.();
           }}
           onElle={() => setElle(true)}
+          haritaYuksekligi={HARITA_YUKSEKLIK}
           onBolgeDegisti={(b) => {
             setBolge(b);
             setAlanBicimi((o) => pinBicimi(false, b, o));

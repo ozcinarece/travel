@@ -655,7 +655,7 @@
       "sureDk": "~{dk} dk",
       "sureSa": "~{sa} sa",
       "sureSaDk": "~{sa} sa {dk} dk",
-      "bosAlan": "Bu alanda yer yok. Haritayı kaydır ya da Tüm {il}'e dön.",
+      "bosAlan": "Bu alanda yer yok. Haritayı kaydır ya da Tüm {ilEkli} dön.",
       "bosAlanEksiz": "Bu alanda yer yok. Haritayı kaydır.",
       "bosListe": "Bu kategoride yer yok.",
       "suzgec": "Süzgeç",

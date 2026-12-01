@@ -39,6 +39,7 @@ export function Harita({
   onBolgeDegisti,
   onKaydir,
   onElle,
+  haritaYuksekligi,
   altBosluk = 0,
   ustBosluk = 0,
   sigdir,
@@ -119,6 +120,8 @@ export function Harita({
   // #66 KK2: zoom < 13'te öneri pinleri küçük ve adsız (zoom adımına bağlı).
   const tumPinler = useMemo(() => [...zoomaGorePinler(pinler, etiketBolge.zoom), ...bacakEtiketPinleri(cizgiler, etiketBolge.zoom)], [pinler, cizgiler, etiketBolge.zoom]);
   const olcu = useMemo(() => ({ genislik: ekran.width, yukseklik: ekran.height }), [ekran.width, ekran.height]);
+  // #846 KK5: elle gezinme eşiği haritanın kendi yüksekliğiyle (enlem aralığı harita yüksekliğine yayılır, pencereye değil).
+  const elleOlcu = useMemo(() => ({ genislik: ekran.width, yukseklik: haritaYuksekligi ?? ekran.height }), [ekran.width, ekran.height, haritaYuksekligi]);
   // #59 §A: kümeleme yok; yakın pinler üst üste biner (beyaz kenar ayırır, z-sırası pinZ). #66 KK1: pin hiç düşmez,
   // yalnız adı / puanı gizlenir. Gizlenen hap hiç çizilmez (opaklıkla saklamak bitmap yakalaması isterdi).
   const gizli = useMemo(() => gizliEtiketler(tumPinler, etiketBolge, olcu, ustBosluk), [tumPinler, etiketBolge, olcu, ustBosluk]);
@@ -233,7 +236,7 @@ export function Harita({
         const bas = kaydirmaBasi.current;
         kaydirmaBasi.current = null;
         if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
-        if (bas && onElle && elleMi(bas, yeni, olcu)) onElle();
+        if (bas && onElle && elleMi(bas, yeni, elleOlcu)) onElle();
         taniSayaclari.bolgeOlayi += 1;
         setBolge(yeni);
         setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));
