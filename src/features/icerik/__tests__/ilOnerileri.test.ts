@@ -215,10 +215,26 @@ describe('#787 il listesi ilçe takibi', () => {
     expect(ilEslesmesi(undefined, 'Muğla')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: null });
   });
 
-  it('KK4: "Ortahisar" belirsiz (Trabzon ilçesi, Ürgüp beldesi): eşleşme yok, Google yedeği', () => {
+  it('KK1: il rehberi olan şehirde de ("Kadıköy, İstanbul") aynı ilin ilçesi önde', () => {
+    expect(ilEslesmesi({ slug: 'istanbul' }, 'Kadıköy, İstanbul')).toEqual({ slug: 'istanbul', ad: 'İstanbul', ilceler: ['Kadıköy'] });
+    expect(ilEslesmesi({ slug: 'antalya' }, 'Konyaaltı, Antalya, Türkiye')).toEqual({ slug: 'antalya', ad: 'Antalya', ilceler: ['Konyaaltı'] });
+    expect(ilEslesmesi({ slug: 'istanbul' }, 'İstanbul')).toEqual({ slug: 'istanbul', ad: 'İstanbul', ilceler: null });
+    expect(ilEslesmesi({ slug: 'istanbul' }, 'Bodrum, Muğla')).toEqual({ slug: 'istanbul', ad: 'İstanbul', ilceler: null });
+  });
+
+  it('KK1: belirsiz ilçe adı il yazılınca o ilde çözülür ("Kemer, Antalya"); tek başına eşleşmez', () => {
+    expect(ilEslesmesi(undefined, 'Kemer, Antalya')).toEqual({ slug: 'antalya', ad: 'Antalya', ilceler: ['Kemer'] });
+    expect(ilEslesmesi(undefined, 'Kemer, Muğla')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: null });
+    expect(ilEslesmesi(undefined, 'Kemer')).toBeNull();
+    // "Merkez" il bağlamında da ilçe sayılmaz.
+    expect(ilEslesmesi(undefined, 'Merkez, Muğla')).toEqual({ slug: 'mugla', ad: 'Muğla', ilceler: null });
+  });
+
+  it('KK4: "Ortahisar" belirsiz (Trabzon ilçesi, Ürgüp beldesi): tek başına eşleşme yok, Google yedeği', () => {
     expect(ilEslesmesi(undefined, 'Ortahisar')).toBeNull();
     expect(ILCE_ILI.ortahisar).toBeUndefined();
-    // İl adı da yazılmışsa il bulunur.
-    expect(ilSlugu(undefined, 'Ortahisar, Trabzon')).toBe('trabzon');
+    // İl adı da yazılmışsa o ilde çözülür; Ortahisar yerleri Trabzon listesinde önde kalır.
+    expect(ilEslesmesi(undefined, 'Ortahisar, Trabzon')).toEqual({ slug: 'trabzon', ad: 'Trabzon', ilceler: ['Ortahisar'] });
+    expect(ilEslesmesi(undefined, 'Ortahisar, Nevşehir')).toEqual({ slug: 'nevsehir', ad: 'Nevşehir', ilceler: null });
   });
 });

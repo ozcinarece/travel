@@ -10,7 +10,7 @@ import { mesafeM } from '@/components/harita/geo';
 import type { OnerilenMekan } from '@/features/sihirbaz/onerilenler';
 import { birKezDene, hafifOnbellek, oneriSirala, type HafifYer, type OneriCipi } from '@/features/yerler/api';
 import { SUZGEC_SIRASI, type IlKategori } from '@/features/yonetim/ilOneri';
-import { ILCE_ILI, ILLER } from '@/features/icerik/ilTablosu';
+import { IL_BAGLAMLI_ILCE, ILCE_ILI, ILLER } from '@/features/icerik/ilTablosu';
 import { slugUret } from '@/features/yonetim/gezi';
 import { t } from '@/i18n';
 import { bulunmaEkli } from '@/lib/ek';
@@ -59,6 +59,20 @@ export type IlEslesmesi = { slug: string; ad: string; ilceler: readonly string[]
 const eslesme = (slug: string, ilceler: readonly string[] | null): IlEslesmesi => ({ slug, ad: ILLER[slug] ?? slug, ilceler });
 
 /**
+ * #787 KK1: il belliyken ("Bodrum, Muğla", "Kemer, Antalya") etiketin kalan parçalarından o ilin ilçeleri; yoksa null.
+ * Belirsiz ad (Kemer, Ortahisar) yalnız il bağlamında çözülür (`IL_BAGLAMLI_ILCE`).
+ */
+function ayniIlinIlceleri(parcalar: readonly string[], il: string): string[] | null {
+  const ilceler = parcalar.flatMap((p) => {
+    if (p === il) return [];
+    if (ILCE_ILI[p]) return ILCE_ILI[p].il === il ? ILCE_ILI[p].ilceler : [];
+    const baglamli = IL_BAGLAMLI_ILCE[p]?.[il];
+    return baglamli ? [baglamli] : [];
+  });
+  return ilceler.length ? [...new Set(ilceler)] : null;
+}
+
+/**
  * #777 KK1: il listesinin anahtarı kendi verimizden (Google yok); ilk eşleşen kazanır:
  * 1. rehber şehrinin slug'ı bir il slug'ıysa o; 2. rehber şehri → il tablosu (`REHBER_ILI`); 3. `city_label`'ın virgülle
  * ayrılmış her parçası 81 il adıyla; 4. aynı parçalar ilçe → il tablosuyla (`ILCE_ILI`, icerik/iller'den üretilir; rehber
@@ -67,19 +81,17 @@ const eslesme = (slug: string, ilceler: readonly string[] | null): IlEslesmesi =
  */
 export function ilEslesmesi(rehberSehir: { slug: string } | undefined, sehirAdi: string | null | undefined): IlEslesmesi | null {
   const rehber = rehberSehir?.slug;
-  if (rehber && ILLER[rehber]) return eslesme(rehber, null);
-  if (rehber && REHBER_ILI[rehber]) return eslesme(REHBER_ILI[rehber].il, REHBER_ILI[rehber].ilceler);
   const parcalar = (sehirAdi ?? '')
     .split(',')
     .map((p) => p.trim())
     .filter((p) => p.length >= 2)
     .map(slugUret);
+  // #787 KK1: il rehberinde de, etikette il adı yazılıysa ("Kadıköy, İstanbul") aynı ilin ilçesi önde. Yalnız ilçe yazılı
+  // etiket ("Bodrum", Muğla rehberine yakınlıkla bağlı) #777 KK2 kararıyla il listesini olduğu gibi açar.
+  if (rehber && ILLER[rehber]) return eslesme(rehber, parcalar.includes(rehber) ? ayniIlinIlceleri(parcalar, rehber) : null);
+  if (rehber && REHBER_ILI[rehber]) return eslesme(REHBER_ILI[rehber].il, REHBER_ILI[rehber].ilceler);
   const il = parcalar.find((p) => ILLER[p]);
-  if (il) {
-    // #787 KK1: "Bodrum, Muğla" — kalan parça aynı ilin ilçesiyse o ilçenin yerleri önde.
-    const ilceler = parcalar.flatMap((p) => (p !== il && ILCE_ILI[p]?.il === il ? ILCE_ILI[p].ilceler : []));
-    return eslesme(il, ilceler.length ? [...new Set(ilceler)] : null);
-  }
+  if (il) return eslesme(il, ayniIlinIlceleri(parcalar, il));
   const ilce = parcalar.map((p) => ILCE_ILI[p]).find(Boolean);
   return ilce ? eslesme(ilce.il, ilce.ilceler) : null;
 }

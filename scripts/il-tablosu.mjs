@@ -102,6 +102,7 @@ export function tabloUret(dosyalar, { beldeler = BELDELER, bolgeler = BOLGELER }
     }
   }
   const ilceler = {};
+  const ilBaglamli = {};
   const resmi = new Set(RESMI_BELIRSIZ.map(anahtar));
   const belirsiz = new Set(resmi);
   belirsiz.add('merkez');
@@ -109,6 +110,8 @@ export function tabloUret(dosyalar, { beldeler = BELDELER, bolgeler = BOLGELER }
     // "Merkez" her ilde var; birden çok ilde geçen ad (Gölbaşı, Ereğli…) hangi il olduğunu söylemez: tabloya girmez.
     if (belirsiz.has(k) || iller_.size > 1) {
       belirsiz.add(k);
+      // #787: il de yazılmışsa ("Kemer, Antalya") ad o ilde çözülür; "Merkez" her ilde ilçe değil, tutulmaz.
+      if (k !== 'merkez') ilBaglamli[k] = Object.fromEntries(iller_);
       continue;
     }
     const [[il, ilce]] = [...iller_];
@@ -127,12 +130,12 @@ export function tabloUret(dosyalar, { beldeler = BELDELER, bolgeler = BOLGELER }
   }
   // Bölge adı aynı adlı ilçeyle (Safranbolu, Amasra, Sapanca) çakışabilir: aynı ilde olmalı; bölgenin ilçe kümesi geçerli.
   for (const b of bolgeler) ekle(b.ad, b.il, b.ilceler, 'bölge');
-  return { iller, ilceler, belirsiz: [...belirsiz].sort() };
+  return { iller, ilceler, ilBaglamli, belirsiz: [...belirsiz].sort() };
 }
 
 const sirali = (o) => Object.keys(o).sort();
 
-export function dosyaMetni({ iller, ilceler }) {
+export function dosyaMetni({ iller, ilceler, ilBaglamli = {} }) {
   const s = (v) => JSON.stringify(v).replace(/"/g, "'");
   return [
     '// ÜRETİLMİŞ DOSYA — elle düzenleme. Kaynak: icerik/iller/*.json (`il`, `slug`, `ilce`) ve scripts/il-tablosu.mjs `BELDELER`.',
@@ -149,6 +152,14 @@ export function dosyaMetni({ iller, ilceler }) {
     ' */',
     'export const ILCE_ILI: Readonly<Record<string, { il: string; ilceler: readonly string[] }>> = {',
     ...sirali(ilceler).map((k) => `  ${s(k)}: { il: ${s(ilceler[k].il)}, ilceler: ${s(ilceler[k].ilceler).replace(/,/g, ', ')} },`),
+    '};',
+    '',
+    '/**',
+    ' * #787: belirsiz ilçe adının anahtarı → il slug\'ı → o ilin listesindeki `ilce` adı. Yalnız il de bilinirken kullanılır',
+    ' * ("Kemer, Antalya"); tek başına bu adlar eşleşmez (Google yedeği).',
+    ' */',
+    'export const IL_BAGLAMLI_ILCE: Readonly<Record<string, Readonly<Record<string, string>>>> = {',
+    ...sirali(ilBaglamli).map((k) => `  ${s(k)}: { ${sirali(ilBaglamli[k]).map((il) => `${s(il)}: ${s(ilBaglamli[k][il])}`).join(', ')} },`),
     '};',
     '',
   ].join('\n');
