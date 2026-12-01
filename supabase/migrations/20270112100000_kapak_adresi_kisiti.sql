@@ -4,15 +4,31 @@
 -- Google fotoğrafı saklanmaz). Bugüne kadar adres yalnız kapak önerisi onayında denetleniyordu; BO'dan ya da Yönetim
 -- API'sinden yazılan kapak denetlenmiyordu ve #919'dan sonra taslak şehrin kapağı da herkese açılıyor.
 --
--- Mevcut satırlar: kurala uymayan satır sayısı NOTICE olarak raporlanır (yalnız sayı; adres yazılmaz). Kısıt `not valid`
--- eklenir (yeni yazımları hemen denetler); ihlal yoksa `validate` edilir. İhlal varsa kısıt `not valid` kalır, migration
--- durmaz ve veri silinmez; satırlar panelden düzeltilince `validate` sonraki bir migration'da yapılır.
+-- Mevcut satırlar: kurala uymayan satır sayısı NOTICE olarak raporlanır (yalnız sayı; adres yazılmaz). İhlal yoksa CHECK
+-- kısıtı eklenir ve doğrulanır. İhlal varsa o tabloya CHECK yerine `before insert or update of kapak_url` tetikleyicisi
+-- konur: yalnız yeni yazılan ya da değişen kapak denetlenir. (`not valid` CHECK her UPDATE'te satırı denetler; eski bir
+-- uyumsuz satırda gece koordinat temizliği ve BO'nun öteki alan kayıtları da düşerdi.) Migration durmaz, veri silinmez;
+-- satırlar panelden düzeltilince sonraki bir migration tetikleyiciyi CHECK'e çevirir.
+-- Not: kural (`banner_gorsel_adresi_gecerli`) canlı projenin kovasına sabit; `kapak_onerisi_onayla` da aynı projede çalışır.
 -- Veri silen ifade yok (scripts/veri-silen.mjs).
 --
 -- #928 ek (#919 öz-incelemesi): davet sayfası (`davet_ozeti`) ve paylaşım önizlemesi (`paylasim_onizleme`) şehir
 -- kapağını `sehir_kapaklari()` kuralıyla alır: rehberi taslaktaki şehrin atıflı kapağı da gelir (uygulamadaki Plan hazır
 -- ve Gezilerim kartıyla aynı fotoğraf). Eşleştirme uygulamanın `kapakSehri`'si: adla (küçük harf), yoksa merkeze 25 km,
 -- en son aksansız ad. Atıfsız kapak dönmez. Fonksiyonların geri kalanı aynı.
+
+create or replace function public.kapak_adresi_denetle() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if new.kapak_url is not null
+     and (tg_op = 'INSERT' or new.kapak_url is distinct from old.kapak_url)
+     and not public.banner_gorsel_adresi_gecerli(new.kapak_url) then
+    raise exception 'kapak adresi izinli değil (Commons ya da icerik kovası)' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
 
 do $$
 declare
@@ -25,27 +41,32 @@ begin
   select count(*) into n_yer from public.yerler where kapak_url is not null and not public.banner_gorsel_adresi_gecerli(kapak_url);
   raise notice '#928 kapak adresi kuralına uymayan satır: sehirler %, geziler %, yerler %', n_sehir, n_gezi, n_yer;
 
-  alter table public.sehirler add constraint sehirler_kapak_url_izinli
-    check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
-  alter table public.geziler add constraint geziler_kapak_url_izinli
-    check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
-  alter table public.yerler add constraint yerler_kapak_url_izinli
-    check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
-
   if n_sehir = 0 then
+    alter table public.sehirler add constraint sehirler_kapak_url_izinli
+      check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
     alter table public.sehirler validate constraint sehirler_kapak_url_izinli;
   else
-    raise warning '#928 sehirler_kapak_url_izinli not valid kaldı (% satır); panelden düzeltip sonra validate edin', n_sehir;
+    create trigger sehirler_kapak_url_izinli before insert or update of kapak_url on public.sehirler
+      for each row execute function public.kapak_adresi_denetle();
+    raise warning '#928 sehirler: % uyumsuz satır; CHECK yerine tetikleyici kondu (panelden düzeltin)', n_sehir;
   end if;
   if n_gezi = 0 then
+    alter table public.geziler add constraint geziler_kapak_url_izinli
+      check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
     alter table public.geziler validate constraint geziler_kapak_url_izinli;
   else
-    raise warning '#928 geziler_kapak_url_izinli not valid kaldı (% satır); panelden düzeltip sonra validate edin', n_gezi;
+    create trigger geziler_kapak_url_izinli before insert or update of kapak_url on public.geziler
+      for each row execute function public.kapak_adresi_denetle();
+    raise warning '#928 geziler: % uyumsuz satır; CHECK yerine tetikleyici kondu (panelden düzeltin)', n_gezi;
   end if;
   if n_yer = 0 then
+    alter table public.yerler add constraint yerler_kapak_url_izinli
+      check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
     alter table public.yerler validate constraint yerler_kapak_url_izinli;
   else
-    raise warning '#928 yerler_kapak_url_izinli not valid kaldı (% satır); panelden düzeltip sonra validate edin', n_yer;
+    create trigger yerler_kapak_url_izinli before insert or update of kapak_url on public.yerler
+      for each row execute function public.kapak_adresi_denetle();
+    raise warning '#928 yerler: % uyumsuz satır; CHECK yerine tetikleyici kondu (panelden düzeltin)', n_yer;
   end if;
 end $$;
 

@@ -8078,6 +8078,16 @@ do $$ begin
   assert (select count(*) from pg_constraint where conname in ('sehirler_kapak_url_izinli', 'geziler_kapak_url_izinli', 'yerler_kapak_url_izinli') and convalidated) = 3,
     '#928 KK1: ihlal yokken üç kısıt da doğrulanmış';
 end $$;
+-- #928 KK1 yedek yolu: uyumsuz eski satır varken konan tetikleyici yalnız değişen kapağı denetler (öteki alanlar yazılır).
+create temp table kapak928 (id int primary key, ad text, kapak_url text);
+insert into kapak928 values (1, 'eski', 'https://lh3.googleusercontent.com/p/eski');
+create trigger kapak928_izinli before insert or update of kapak_url on kapak928 for each row execute function public.kapak_adresi_denetle();
+update kapak928 set ad = 'yeni' where id = 1;
+update kapak928 set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/a.jpg' where id = 1;
+select pg_temp.hata_bekle($$update kapak928 set kapak_url = 'https://lh3.googleusercontent.com/p/x' where id = 1$$, '23514');
+select pg_temp.hata_bekle($$insert into kapak928 values (2, 'x', 'https://maps.googleapis.com/x')$$, '23514');
+do $$ begin assert (select ad = 'yeni' from kapak928 where id = 1), '#928: tetikleyici öteki alan yazımını durdurmaz'; end $$;
+drop table kapak928;
 -- #928 ek: davet özeti şehir kapağını `sehir_kapaklari()` kuralıyla alır: rehberi taslaktaki şehrin atıflı kapağı, aksansız
 -- ad eşleşmesiyle de ("Sanliurfa" = "Şanlıurfa"; konum 25 km dışında). Atıfsız kapak dönmez.
 insert into auth.users (id, is_anonymous) values (:U928, false);

@@ -111,7 +111,7 @@
     "bos": "Soldan bir gezi seç ya da yeni gezi oluştur.",
     "yuklenemedi": "Gezi yüklenemedi.",
     "islemHata": "İşlem yapılamadı. Yeniden dene.",
-    "kapakAdresHata": "Bu görsel kapak olamaz. Kapak Wikimedia Commons ya da Tripmate'e yüklenen bir fotoğraf olmalı; Google fotoğrafı kapak yapılamaz.",
+    "kapakAdresHata": "Bu görsel kapak olamaz. Kapak, Wikimedia Commons'tan ya da Tripmate'e yüklenmiş bir fotoğraf olmalı (Google fotoğrafı olmaz).",
     "yazarSatiri": "{yazar} · {ay} {yil} · {okuma}",
     "slugOnek": "gezi/",
     "slugOtomatik": "otomatik · düzenle",
