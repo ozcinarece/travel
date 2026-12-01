@@ -75,6 +75,40 @@ export function yayHizla(hiz: number): WithSpringConfig {
   return { ...YAY, velocity: hiz };
 }
 
+/** Reanimated'in yay oturma eşiği (enerji oranı; `springConfigs` varsayılanı). */
+const YAY_ENERJI_ESIGI = 6e-9;
+
+/**
+ * `YAY`'ın RN `Animated` karşılığı: hâlâ RN `Animated` kullanan alt sayfa (`AltSayfa`, #920 yeniden yazana kadar) aynı yayla
+ * oturur. Kütle 1, sönüm oranı `YAY.dampingRatio` (1: kritik sönümlü, sekmez), `overshootClamping`. Sertlik sabit girilmez:
+ * Reanimated'in `duration` → sertlik çözümüyle (`calculateNewStiffnessToMatchDuration`, başlangıç hızı 0) aynı ölçütle `YAY`'tan
+ * türetilir — enerji `YAY.duration × 1,5` ms'de (= `SURE.sayfa`) eşiğe iner.
+ */
+export function rnYayDegerleri(): { stiffness: number; damping: number; mass: number; overshootClamping: true } {
+  const zeta = YAY.dampingRatio;
+  const t = (YAY.duration * YAY_ALGI_KATSAYISI) / 1000;
+  // Kritik sönümde (başlangıç hızı 0): x(t) = (1 + ωt)·e^(−ωt), v(t) = −ω²t·e^(−ωt); kalan enerji oranı ω büyüdükçe azalır.
+  const enerjiOrani = (k: number) => {
+    const w = Math.sqrt(k) * zeta;
+    const e = Math.exp(-w * t);
+    const x = (1 + w * t) * e;
+    const v = -w * w * t * e;
+    return (k * x * x + v * v) / k;
+  };
+  let alt = Number.EPSILON;
+  let ust = 8e3;
+  for (let i = 0; i < 60; i++) {
+    const orta = (alt + ust) / 2;
+    if (enerjiOrani(orta) > YAY_ENERJI_ESIGI) alt = orta;
+    else ust = orta;
+  }
+  const stiffness = Math.ceil(ust);
+  return { stiffness, damping: 2 * zeta * Math.sqrt(stiffness), mass: 1, overshootClamping: true };
+}
+
+/** RN `Animated.spring` ayarı (yerel sürücü): `YAY`'ın karşılığı. */
+export const RN_YAY = { ...rnYayDegerleri(), useNativeDriver: true } as const;
+
 /** Dokunma geri bildirimi: 100 ms içinde hafif solma ya da %97 küçülme. */
 export const DOKUNMA = { sure: SURE.dokunma, olcek: 0.97 } as const;
 
