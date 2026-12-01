@@ -141,6 +141,10 @@ jest.mock('@/lib/supabase', () => ({
 }));
 
 const IST = 'Europe/Istanbul';
+/** #691: saat sabit (yalnız Date); zamanlayıcılar gerçek kalır. Varsayılan öğlen İstanbul, gece yarısına yakın da `baslat` kırpması yüzünden düşmesin. */
+const GERCEK_ZAMANLAYICILAR = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame'] as const;
+const GUN = yerelTarih(new Date(), IST);
+const saatiSabitle = (saat: string) => jest.useFakeTimers({ now: new Date(`${GUN}T${saat}:00+03:00`), doNotFake: [...GERCEK_ZAMANLAYICILAR] });
 const bugun = () => yerelTarih(new Date(), IST);
 const mekan = (id: string, place_id: string, primary_type: string, created_at: string) => ({
   id,
@@ -299,6 +303,7 @@ const eskiFetch = globalThis.fetch;
 /** Çizilen ağaçlar ve istemcileri: söküldükten sonra önbellek temizlenir (24 sa gc zamanlayıcıları jest'i açık tutmasın). */
 const acik: { unmount: () => void; qc: QueryClient }[] = [];
 beforeEach(() => {
+  saatiSabitle('12:00');
   mockSayac.invoke = [];
   mockSayac.rpc = [];
   mockSayac.tablolar = [];
@@ -318,6 +323,7 @@ afterEach(() => {
     r.qc.clear();
   }
   globalThis.fetch = eskiFetch;
+  jest.useRealTimers();
 });
 
 function ciz() {
@@ -527,7 +533,9 @@ describe('#580 öz-inceleme', () => {
     expect(mockSayac.yazim[durakYazimi()].args[0]).toEqual({ completed_at: null, completed_by: null, auto_completed: true });
     expect(mockSayac.yazim[durakYazimi() + 1].args).toEqual(['id', 'd1']);
     // Kayıt yazılınca (sunucudaki hal) satır artık gezildi değil.
-    Object.assign(mockTablolar.stops[0] as object, { auto_completed: true });
+    // #691: sunucu yenilemesi (gerçek ağdaki gibi) yeni dizi ve satır getirir. Önbellekteki diziyi yerinde değiştirmek yalnız
+    // `dataUpdatedAt` değiştiği için yeniden çizdiriyordu; saat donukken o da değişmez.
+    mockTablolar.stops = mockTablolar.stops.map((d, i) => (i === 0 ? { ...(d as object), auto_completed: true } : d));
     await r.qc.invalidateQueries({ queryKey: ['duraklar', 't1'] });
     await sakinles(r.qc);
     await waitFor(() => expect(r.getByRole('button', { name: new RegExp(`^${ODUN}, `) }).props.accessibilityLabel).not.toMatch(/gezildi/i));
@@ -604,5 +612,21 @@ describe('#580 KK4 · KK5 gecikme bandı', () => {
     await hazir(r);
     expect(r.queryByText(/dk gerideyiz$/)).toBeNull();
     expect(r.queryByText(/^Planda/)).toBeNull();
+  });
+});
+
+describe('#691 gece yarısı', () => {
+  it('KK2: 00:20\'de 3 sa önce başlatılan gün 00:00\'a kırpılır; 1. durak (00:00–01:00) geçilmiş sayılmaz, ŞİMDİ odur', async () => {
+    saatiSabitle('00:20');
+    mockTablolar = fikstur(bugun());
+    baslat(180);
+    expect((mockTablolar.days[0] as { start_time: string }).start_time).toBe('00:00:00');
+    const r = ciz();
+    await hazir(r);
+    expect(r.getByRole('button', { name: new RegExp(`^${ODUN}, `) }).props.accessibilityLabel).not.toMatch(/gezildi/i);
+    satiriAc(r, ODUN);
+    await waitFor(() => r.getByText('Şimdi · 00:00 · 1 sa'));
+    expect(r.getByRole('button', { name: t('durakCekmecesi.gezdim') })).toBeTruthy();
+    expect(r.queryByRole('button', { name: t('durakCekmecesi.gezilmediSay') })).toBeNull();
   });
 });
