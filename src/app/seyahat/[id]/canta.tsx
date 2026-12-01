@@ -13,12 +13,16 @@
 // adıma ortak listeye geçirir; bantta "{ad} ortağa geçti · Geri al" (5 sn; işlem bant kapanınca yazılır). "+ Eşya ekle" ve ortak
 // listedeki ekleme Hızlı ekle'yi açar (KK9). Başlıktaki ⋯ menüsü kanvasta yok: "Listemden doldur" (ve gezinin türü) ilk
 // açılışta, boş haldeki düğmede ve başlığın "tarih · türler" satırına dokununca açılır.
+// #932 KK11 (kanvas r46 `Canta_v36_GeziArti`): Benim çantam'da kategori bandının artısı bandın altında satır içi kutuyu açar.
+// Eklenen eşya bu gezinin çantasına (işaretsiz) ve Eşya listeme bu gezinin türüyle girer (aynı adlı eşya listede varsa o
+// kullanılır, ikinci kez yazılmaz). Aynı ad bu kategoride çantada varsa eklenmez, mevcut satır vurgulanır (KK10).
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { BenimCantam } from '@/components/canta/BenimCantam';
 import { CantaBandi, CantaBasligiV28, CantaSekmeleri, type CantaKipi } from '@/components/canta/CantaParcalari';
 import { HizliEkle, type YeniEsya } from '@/components/canta/HizliEkle';
+import { useKategoriyeEkle } from '@/components/canta/KategoriyeEkle';
 import { BaskasinaVerSayfasi, OrtakSayfasi } from '@/components/canta/KimGetirecek';
 import { ListedenDoldur } from '@/components/canta/ListedenDoldur';
 import { OrtakListe } from '@/components/canta/OrtakListe';
@@ -28,8 +32,10 @@ import {
   adaGoreTekil,
   cantaAltSatiri,
   cantaKisileri,
+  ETIKETLER,
   GECICI_ONEK,
   ilerleme,
+  kategorideAyni,
   ortakOzeti,
   ustlendiklerim,
   type CantaMaddesi,
@@ -277,11 +283,31 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     }
     kaydedilenEsya.current = null;
   };
+  // #932 KK11: bant artısıyla kategoriye ekleme. Önce Eşya listeme (aynı adlı eşya varsa o; yoksa bu gezinin türüyle), sonra bu
+  // gezinin çantasına işaretsiz. Madde eklenemeyip yeniden denenince eşya listeye ikinci kez yazılmaz.
+  const kategoriyeYazilan = useRef<{ ad: string; id: string } | null>(null);
+  const ekleme = useKategoriyeEkle({
+    hazir: !!esyalar.data,
+    mevcut: (ad, k) => !!kategorideAyni(maddeler, ad, k),
+    ekle: async (ad, k) => {
+      hataKapat();
+      let esyaId = esyalarim.find((e) => adAnahtari(e.ad) === adAnahtari(ad))?.id ?? null;
+      if (!esyaId && kategoriyeYazilan.current && adAnahtari(kategoriyeYazilan.current.ad) === adAnahtari(ad)) esyaId = kategoriyeYazilan.current.id;
+      if (!esyaId) {
+        esyaId = (await esyaKaydet.mutateAsync({ id: null, ad, etiketler: ETIKETLER.filter((x) => turler.includes(x)), ...k })).id;
+        kategoriyeYazilan.current = { ad, id: esyaId };
+      }
+      await ekle.mutateAsync([{ ad, esya_id: esyaId, ...k }]);
+      kategoriyeYazilan.current = null;
+    },
+    onHata: (tekrar) => hataGoster(tekrar),
+  });
   // #869: sekme değişince ve Hızlı ekle açılınca bekleyen "↗ Ortak" hemen yazılır (geçici satır ortak listede işlem görmesin).
   const ortagiKesinlestir = () => {
     if (islem.bekleyen?.tip === 'ortaga') islem.kapat();
   };
   const hizliAc = () => {
+    ekleme.kapat();
     ortagiKesinlestir();
     hataKapat();
     kaydedilenEsya.current = null;
@@ -359,7 +385,10 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   // KK+P2-1: kaydırıp Sil — satır düşer, bantta "{ad} silindi" + "Geri al" (5 sn).
   const ortakMaddeyiSil = (m: CantaMaddesi) => bekleyenBaslat({ tip: 'sil', madde: m, metin: t('canta.bant.silindi', { ad: m.ad }) });
   const sekmeSec = (k: CantaKipi) => {
-    if (k !== kip) ortagiKesinlestir();
+    if (k !== kip) {
+      ortagiKesinlestir();
+      ekleme.kapat();
+    }
     hataKapat();
     setSekme(k);
     setKip(k);
@@ -469,6 +498,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
           onOrtaga={ortaga}
           onVer={digerUyeVar ? setVerilecek : undefined}
           onEsyaEkle={hizliAc}
+          ekleme={ekleme}
         />
       )}
       {ortakSayfa ? (
