@@ -1,72 +1,61 @@
-// #98 KK6 → #139 (kanvas 7): 3. adım "Neleri görmek istersin?" — üstte mini harita (seçilenler Gece kare, seçilmeyenler beyaz
-// nokta, yakın bölgeler halkalı), çipler, altta kompakt kartlar (EkleDugmesi). "Listeye ekle" seyahatin mekan havuzuna yazar.
-// #121: listede olanlar gizli (üstte "Listende N mekan var"), az önce eklenenler ✓ ile kalır; karta dokunma → odak + mekan paneli.
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+// #98 KK6 → #139 → #835 KK10 (UX önerileri kanvası r38 "Harita v24 · ONAYLI"): il listesi yayında olmayan şehirde sihirbazın
+// "Neleri görmek istersin?" adımı da il listesindeki gibi bölünmüş harita–liste (`HaritaListe`, KK8): eldeki Google önerileri
+// (çip listeleri, `useOnerilenler`) aynı numaralı satır ve pinle; bölge hapı yalnız "Bu alanda · N"; sekmeler mevcut çipler
+// (Görmen gerekenler · Yemek · Kafe · Manzara · Rehberden). Mini harita ve kartlar kalkar; satırda fotoğraf yok (KK9).
+// Ada dokunma mekan panelini açar; + / ✓ listeye ekler / çıkarır. Yeni Google isteği yok: çip listeleri bugünkü gibi.
+import { useCallback, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
+import type { HaritaPini } from '@/components/harita/tipler';
+import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
+import { useKonaklamalar } from '@/features/konaklama/sorgular';
 import { useMekanEkle, useMekanSil } from '@/features/mekanlar/sorgular';
 import { CIPLER, useOnerilenler, type OnerilenCipi, type OnerilenMekan } from '@/features/sihirbaz/onerilenler';
-import { useHafifYerler } from '@/features/yerler/api';
+import { oneriYerleri, otelPini } from '@/features/yerler/haritaV24';
 import { t } from '@/i18n';
+import { kategoriEtiketi } from '@/lib/kategori';
+import { haritaMerkezi, konumu, konumVar } from '@/lib/konum';
 import type { Mekan, Sehir, Seyahat } from '@/lib/tipler';
-import { bosluk, kose, renk, yazi } from '@/theme';
-import { haritaMerkezi, konumVar } from '@/lib/konum';
-
-import { SecimHaritasi, type HaritaNoktasi } from './SecimHaritasi';
-import { SecimKarti } from './SecimKarti';
+import { renk } from '@/theme';
 
 type Props = {
   seyahat: Seyahat;
   rehberSehir: Sehir | undefined;
   havuz: Mekan[];
-  /** #121 KK4: bu ekranda eklenenler — listede olsa da kart "Listede ✓" ile kalır (gizlenmez). */
-  tutulan: Set<string>;
-  onTut: (placeId: string) => void;
   onHata: (m: string | null) => void;
-  /** #121 KK3: karta dokunma → mekan paneli. */
+  /** #121 KK3: ada dokunma → mekan paneli. */
   onAc: (m: OnerilenMekan) => void;
+  /** Alt çubuğun payı (liste en altta çubuğun altında kalmasın). */
+  altPay?: number;
 };
 
-export function AdimOnerilenler({ seyahat, rehberSehir, havuz, tutulan, onTut, onHata, onAc }: Props) {
+/** KK10: listedeki yerler gizlenmez ("Eklendi" ile kalır, il listesindeki gibi) — `useOnerilenler`'e sabit boş küme. */
+const GIZLENEN_YOK: Set<string> = new Set();
+
+export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay }: Props) {
   const [cip, setCip] = useState<OnerilenCipi>('gormen');
-  const [odakId, setOdakId] = useState<string | null>(null);
-  const havuzIdleri = useMemo(() => new Set(havuz.map((m) => m.place_id)), [havuz]);
-  const { liste, yukleniyor, hata } = useOnerilenler(seyahat, rehberSehir, cip, havuzIdleri, tutulan);
+  const { liste, yukleniyor, hata } = useOnerilenler(seyahat, rehberSehir, cip, GIZLENEN_YOK, GIZLENEN_YOK);
+  const cipler = CIPLER.filter((c) => c !== 'rehber' || !!rehberSehir);
+  // KK10: numara çip listesinin sırası (rehber + öne çıkanlar + puan sırası).
+  const duzen = useMemo(() => oneriYerleri(liste, kategoriEtiketi), [liste]);
+  const listeIle = useMemo(() => new Map(liste.map((m) => [m.place_id, m] as const)), [liste]);
+  const havuzIle = useMemo(() => new Map(havuz.map((m) => [m.place_id, m])), [havuz]);
+  const merkez = konumu(seyahat);
+  const konaklamalar = useKonaklamalar(seyahat.id);
+  const otel = konaklamalar.data?.find(konumVar) ?? null;
+  const otelKonumu = otel ? { lat: otel.lat, lng: otel.lng } : null;
+  const ilkMerkez = haritaMerkezi(otel, merkez, duzen.find((y) => typeof y.lat === 'number'));
+
   const ekle = useMekanEkle(seyahat.id);
   const sil = useMekanSil(seyahat.id);
   const [mesgul, setMesgul] = useState<string | null>(null);
-  const havuzIle = new Map(havuz.map((m) => [m.place_id, m]));
-  const cipler = CIPLER.filter((c) => c !== 'rehber' || !!rehberSehir);
-  // Harita: seçilenlerin adı listede yoksa (önceden eklenmiş) hafif veriden.
-  // #172 KK3: listedeki mekanların yalnız adı (harita etiketi) — Pro maske.
-  const adlar = useHafifYerler(havuz.map((m) => m.place_id), { puan: false });
-  const secilenler = useMemo<HaritaNoktasi[]>(
-    // #318: koordinatı boşalmış mekan mini haritada yok.
-    () => havuz.filter(konumVar).map((m) => ({ id: m.place_id, lat: m.lat, lng: m.lng, ad: liste.find((x) => x.place_id === m.place_id)?.ad ?? adlar.data?.[m.place_id]?.ad ?? '', primary_type: m.primary_type })),
-    [havuz, liste, adlar.data],
-  );
-  const digerleri = useMemo<HaritaNoktasi[]>(() => liste.filter((m) => !havuzIdleri.has(m.place_id)).map((m) => ({ id: m.place_id, lat: m.lat, lng: m.lng, ad: m.ad, primary_type: m.primary_type })), [liste, havuzIdleri]);
-
-  const listeyeEkle = async (m: OnerilenMekan) => {
-    onHata(null);
-    setMesgul(m.place_id);
-    setOdakId(m.place_id);
-    try {
-      await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika });
-      onTut(m.place_id);
-    } catch {
-      onHata(t('sihirbaz.onerilenler.ekleHata'));
-    } finally {
-      setMesgul(null);
-    }
-  };
-  const listedenCikar = async (m: OnerilenMekan) => {
-    const kayit = havuzIle.get(m.place_id);
-    if (!kayit) return;
+  const degistir = async (m: OnerilenMekan) => {
     onHata(null);
     setMesgul(m.place_id);
     try {
-      await sil.mutateAsync(kayit.id);
+      const kayit = havuzIle.get(m.place_id);
+      if (kayit) await sil.mutateAsync(kayit.id);
+      else await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika });
     } catch {
       onHata(t('sihirbaz.onerilenler.ekleHata'));
     } finally {
@@ -74,56 +63,50 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, tutulan, onTut, o
     }
   };
 
-  const ust = (
-    <View style={s.ust}>
-      <SecimHaritasi secilenler={secilenler} digerleri={digerleri} odakId={odakId && havuzIdleri.has(odakId) ? odakId : null} merkez={haritaMerkezi(seyahat, secilenler[0], digerleri[0])} baslik={seyahat.name ?? seyahat.city_label} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.cipler} style={s.ciplerKap} keyboardShouldPersistTaps="handled">
-        {cipler.map((c) => (
-          <Pressable key={c} accessibilityRole="button" accessibilityState={{ selected: cip === c }} onPress={() => setCip(c)} style={[s.cip, cip === c && s.cipSecili]}>
-            <Text style={[s.cipMetin, cip === c && s.cipMetinSecili]}>{c === 'gormen' && liste.length && cip === c ? `${t('sihirbaz.onerilenler.cip.gormen')} · ${liste.length}` : t(`sihirbaz.onerilenler.cip.${c}`)}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-      {havuz.length > 0 ? <Text style={s.gizliNot}>{t('sihirbaz.onerilenler.gizliNot', { n: havuz.length })}</Text> : null}
-    </View>
+  // Otel ve bu çipin listesinde olmayan seçilenler (tikli, adsız) ek pin — il listesi adımıyla aynı.
+  const ekPinler = useCallback(
+    (bicim: 'daire' | 'hap'): HaritaPini[] => [
+      ...(otel && konumVar(otel) ? [otelPini(`otel:${otel.id}`, { lat: otel.lat, lng: otel.lng }, bicim)] : []),
+      ...havuz.filter(konumVar).filter((m) => !listeIle.has(m.place_id)).map((m): HaritaPini => ({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: '', erisim: t('kesfet.v24.pinListedeAdsiz') })),
+    ],
+    [otel, havuz, listeIle],
   );
+  const listede = useCallback((id: string) => havuzIle.has(id), [havuzIle]);
+  const bos = hata ? t('sihirbaz.onerilenler.hata') : liste.length === 0 ? t('sihirbaz.onerilenler.bos') : null;
 
   return (
-    <FlatList
-      data={yukleniyor ? [] : liste}
-      keyExtractor={(m) => m.place_id}
-      contentContainerStyle={s.liste}
-      ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-      ListHeaderComponent={ust}
-      ListEmptyComponent={yukleniyor ? <ActivityIndicator color={renk.ana} style={{ marginTop: 30 }} /> : <Text style={s.bos}>{hata ? t('sihirbaz.onerilenler.hata') : t('sihirbaz.onerilenler.bos')}</Text>}
-      keyboardShouldPersistTaps="handled"
-      renderItem={({ item }) => (
-        <SecimKarti
-          mekan={item}
-          listede={havuzIle.has(item.place_id)}
-          mesgul={mesgul === item.place_id}
-          odak={odakId === item.place_id}
-          onEkle={() => listeyeEkle(item)}
-          onCikar={() => listedenCikar(item)}
-          onAc={() => {
-            setOdakId(item.place_id);
-            onAc(item);
-          }}
-        />
-      )}
-    />
+    <View style={s.kap}>
+      <HaritaListe
+        ipucuAnahtari="sihirbazOneriler"
+        yerler={duzen}
+        kategoriler={null}
+        sekmeler={{ ogeler: cipler.map((c) => ({ id: c, baslik: t(`sihirbaz.onerilenler.cip.${c}`) })), secili: cip, onSec: (id) => setCip(id as OnerilenCipi) }}
+        kategori={null}
+        onKategori={() => undefined}
+        ilAdi={null}
+        yukleniyor={yukleniyor}
+        bosMetni={bos}
+        otel={otelKonumu}
+        merkez={merkez ?? null}
+        ilkMerkez={ilkMerkez}
+        ilkZoom={11}
+        listede={listede}
+        ekleDurumu={(id) => ({ mesgul: mesgul === id })}
+        onDegistir={(y: HaritaListeYeri) => {
+          const m = listeIle.get(y.place_id);
+          if (m) void degistir(m);
+        }}
+        onAc={(y: HaritaListeYeri) => {
+          const m = listeIle.get(y.place_id);
+          if (m) onAc(m);
+        }}
+        ekPinler={ekPinler}
+        listeAltPay={altPay}
+      />
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  ust: { gap: 10, paddingBottom: 10 },
-  ciplerKap: { marginHorizontal: -bosluk.kenar },
-  cipler: { gap: 8, paddingHorizontal: bosluk.kenar, paddingTop: 4 },
-  cip: { height: 34, paddingHorizontal: 14, borderRadius: kose.cip, backgroundColor: renk.zemin, borderWidth: 1.5, borderColor: renk.ayrac, justifyContent: 'center' },
-  cipSecili: { backgroundColor: renk.ana, borderColor: renk.ana },
-  cipMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.metin },
-  cipMetinSecili: { color: renk.zemin },
-  liste: { paddingHorizontal: bosluk.kenar, paddingTop: 14, paddingBottom: 16 },
-  bos: { fontFamily: yazi.normal, fontSize: 13, color: renk.ikincil, textAlign: 'center', paddingVertical: 30 },
-  gizliNot: { fontFamily: yazi.normal, fontSize: 12, color: renk.ikincil },
+  kap: { flex: 1 },
 });

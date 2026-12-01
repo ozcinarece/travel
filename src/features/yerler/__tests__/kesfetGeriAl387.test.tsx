@@ -1,5 +1,6 @@
 // #387 KK5: Yer ekle (Keşfet) ekranında ✓ (panelden "Listeden çıkar") → 5 sn "Geri al" bandı → Geri al: mekan, durak ve oy
 // duruyor (silme isteği hiç gitmiyor); ✓ → 5 sn → silme bir kez gidiyor. Düzen #317 testiyle aynı (kesfetHata317.test.tsx).
+// #835 KK10: il listesi olmayan şehirde de v24 düzeni — satırın adı paneli açar; listedeki öneri tikli `o:` pini.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -33,11 +34,11 @@ jest.mock('expo-router', () => ({
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    Harita: ({ pinler, onPinBas }: { pinler: { id: string; tur: string }[]; onPinBas: (id: string) => void }) => (
+    Harita: ({ pinler, onPinBas }: { pinler: { id: string; tur: string; hapRozet?: string }[]; onPinBas: (id: string) => void }) => (
       <View>
         {pinler.map((p) => (
           <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
-            <Text>{p.tur}</Text>
+            <Text>{`${p.tur}:${p.hapRozet ?? ''}`}</Text>
           </Pressable>
         ))}
       </View>
@@ -198,27 +199,30 @@ function ciz() {
 
 
 
+const paneliAc = async (id: string) => fireEvent.press(await screen.findByTestId(`ad-${id}`));
+const pinRozeti = (id: string) => within(screen.getByTestId(`pin-o:${id}`)).getByText(/:/).props.children as string;
+
 describe('#387 Keşfet: ✓ geri alınabilir', () => {
   it('✓ → bant "{ad} 1. günden de çıktı" → Geri al: silme isteği gitmez, pin listede kalır', async () => {
     ciz();
-    fireEvent.press(await screen.findByTestId(`pin-m:${ONERI.place_id}`));
+    await paneliAc(ONERI.place_id);
     jest.useFakeTimers();
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     expect(bant.getByText(`${ONERI.ad} 1. günden de çıktı`)).toBeTruthy();
-    // Bant açıkken pin öneriye döner (listede sayılmaz).
-    expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toBeTruthy();
+    // Bant açıkken pin öneriye (numaralı) döner (listede sayılmaz).
+    expect(pinRozeti(ONERI.place_id)).toMatch(/:numara$/);
     fireEvent.press(bant.getByRole('button', { name: t('listem.geriAl') }));
     act(() => jest.advanceTimersByTime(6000));
     jest.useRealTimers();
     expect(screen.queryByTestId('geri-al-bandi')).toBeNull();
-    expect(await screen.findByTestId(`pin-m:${ONERI.place_id}`)).toBeTruthy();
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toMatch(/:tik$/));
     expect(mockSilinen).toEqual([]);
   });
 
   it('✓ → 5 sn → mekan bir kez silinir', async () => {
     ciz();
-    fireEvent.press(await screen.findByTestId(`pin-m:${ONERI.place_id}`));
+    await paneliAc(ONERI.place_id);
     jest.useFakeTimers();
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await screen.findByTestId('geri-al-bandi');
@@ -232,7 +236,7 @@ describe('#387 Keşfet: ✓ geri alınabilir', () => {
 
   it('bant açıkken aynı mekan yeniden eklenirse çıkarma geri alınır (ekleme isteği de gitmez)', async () => {
     ciz();
-    fireEvent.press(await screen.findByTestId(`pin-m:${ONERI.place_id}`));
+    await paneliAc(ONERI.place_id);
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await screen.findByTestId('geri-al-bandi');
     expect(within(screen.getByTestId('panel-cta')).getByText('ekle')).toBeTruthy();
@@ -244,7 +248,7 @@ describe('#387 Keşfet: ✓ geri alınabilir', () => {
 
   it('bant açıkken ekrandan çıkılırsa silinir', async () => {
     const { unmount } = ciz();
-    fireEvent.press(await screen.findByTestId(`pin-m:${ONERI.place_id}`));
+    await paneliAc(ONERI.place_id);
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await screen.findByTestId('geri-al-bandi');
     unmount();

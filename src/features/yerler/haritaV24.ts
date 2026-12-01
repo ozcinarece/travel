@@ -9,6 +9,8 @@ import { mesafeMetni } from '@/lib/mesafe';
 import { renk } from '@/theme';
 import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
 
+import { hizliCipBas, hizliCipSecili, type Filtre, type HizliCip } from './filtre';
+
 // ---------------------------------------------------------------- KK2 bölge türetme
 
 /** KK2: aynı ilçede birbirinden bu kadar (m) uzak yer grupları ayrı bölge (zincirleme: A–B ve B–C yakınsa üçü bir grup). */
@@ -315,4 +317,34 @@ export function ilListesiYerleri<T extends { place_id: string | null; ad: string
   return [...liste]
     .sort((a, b) => a.sira - b.sira)
     .flatMap((y, i) => (y.place_id ? [{ place_id: y.place_id, ad: y.ad, no: i + 1, lat: y.lat, lng: y.lng, ilce: y.ilce, kategori: y.kategori, kategoriAdi: kategoriAdi(y.kategori), primary_type: y.primary_type }] : []));
+}
+
+// ---------------------------------------------------------------- KK10 il listesi olmayan yer: Google önerileri
+
+/**
+ * KK10: il listesi yayında olmayan yerde eldeki Google önerileri (Keşfet şehir listesi, sihirbaz çip listesi) aynı satır ve
+ * pin biçimiyle. `no` verilen sıradaki yer (1'den; sırayı çağıran verir: Keşfet puan × yorum, sihirbaz çip listesinin sırası).
+ * Konumsuz yer ve tekrar eden kimlik düşer (numara tüketmez). Kategori adı Google birincil tipinden; ilçe yok (bölge türetilmez,
+ * hap yalnız "Bu alanda · N"). Saklanan bir şey yok, Google isteği yok: yalnız eldeki liste.
+ */
+export function oneriYerleri<T extends { place_id: string; ad: string; lat: number | null; lng: number | null; primary_type: string | null }>(
+  liste: readonly T[],
+  kategoriAdi: (tip: string | null) => string,
+): (V24Yer & { kategoriAdi: string; primary_type: string | null })[] {
+  const goruldu = new Set<string>();
+  const sonuc: (V24Yer & { kategoriAdi: string; primary_type: string | null })[] = [];
+  for (const y of liste) {
+    if (!konumlu(y) || goruldu.has(y.place_id)) continue;
+    goruldu.add(y.place_id);
+    sonuc.push({ place_id: y.place_id, ad: y.ad, no: sonuc.length + 1, lat: y.lat, lng: y.lng, ilce: null, kategori: null, kategoriAdi: kategoriAdi(y.primary_type), primary_type: y.primary_type });
+  }
+  return sonuc;
+}
+
+/**
+ * KK10: sekmeye dokunma — sekme seçiliyse bir şey değişmez (hızlı çipteki gibi Turistik'e dönmez); değilse o sekmenin
+ * kategorileri (`hizliCipBas`). Seçim Keşfet'in mevcut çip isteğini kullanır (çip başına bir istek, oturumda önbellekte).
+ */
+export function oneriSekmesiSec(f: Filtre, c: HizliCip): Filtre {
+  return hizliCipSecili(f, c) ? f : hizliCipBas(f, c);
 }

@@ -4,13 +4,14 @@
 // yerinde kalır (harita listenin dışında). Kümeleme, yüzen kart ve çekmece yok. Google / Routes isteği yok: bölgeler, pinler,
 // uzaklık ve süre eldeki listeden ve kendi konum verimizden.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Harita } from '@/components/harita/Harita';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
 import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
+import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, oneriPinleri, pinBicimi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
@@ -27,8 +28,17 @@ export type HaritaListeYeri = V24Yer & { kategoriAdi: string };
 type Props = {
   /** Bütün yerler (il listesi `sira` sırasıyla ya da KK10'da Google önerileri); `no` liste numarası. */
   yerler: readonly HaritaListeYeri[];
-  /** KK5: dolu kategoriler (Hepsi + bunlar). null: sekme satırı yok. */
+  /** KK5: dolu kategoriler (Hepsi + bunlar). null: kategori sekmesi yok (KK10'da `sekmeler` verilebilir). */
   kategoriler: readonly IlKategori[] | null;
+  /**
+   * KK10: il listesi olmayan yerde Google önerilerinin mevcut kümeleri (Keşfet hızlı çipleri, sihirbaz çipleri) aynı altı çizili
+   * sekme görünümünde. Seçim dışarıda (mevcut istek yolu); `yerler` zaten seçili sekmenin yerleri.
+   */
+  sekmeler?: { ogeler: readonly { id: string; baslik: string }[]; secili: string; onSec: (id: string) => void } | null;
+  /** KK10: liste yükleniyor (Google önerileri yolda) — boş metin yerine çark. */
+  yukleniyor?: boolean;
+  /** Boş liste metni (verilirse; ör. öneri hatası). */
+  bosMetni?: string | null;
   /** #829 KK1: sekme satırı kaydırma ipucunun ekran anahtarı (oturumda bir kez). */
   ipucuAnahtari: string;
   kategori: IlSekmesi;
@@ -206,7 +216,7 @@ export function HaritaListe(p: Props) {
     [altMetinler, listede, ekleDurumu, vurgu, satirBas, satirAc, satirDegistir],
   );
 
-  const bos = elle ? (ilAdi ? t('kesfet.v24.bosAlan', { il: ilAdi }) : t('kesfet.v24.bosAlanEksiz')) : t('kesfet.v24.bosListe');
+  const bos = p.bosMetni ?? (elle ? (ilAdi ? t('kesfet.v24.bosAlan', { il: ilAdi }) : t('kesfet.v24.bosAlanEksiz')) : t('kesfet.v24.bosListe'));
 
   return (
     <View style={s.kap} testID={p.testID}>
@@ -257,7 +267,16 @@ export function HaritaListe(p: Props) {
         p.listendekiler.icerik
       ) : (
         <>
-          {p.kategoriler ? <KategoriSekmeleri ipucuAnahtari={p.ipucuAnahtari} kategoriler={p.kategoriler} secili={kategori} onSec={p.onKategori} olcu={V24_SEKME} /> : null}
+          {p.kategoriler ? (
+            <KategoriSekmeleri ipucuAnahtari={p.ipucuAnahtari} kategoriler={p.kategoriler} secili={kategori} onSec={p.onKategori} olcu={V24_SEKME} />
+          ) : p.sekmeler ? (
+            // KK10: `KategoriSekmeleri` ile aynı satır ve ölçü (15 px, aralık 20, alt çizgi 2,5).
+            <SekmeSatiri aralik={V24_SEKME.aralik} etiket={t('ilOneri.kategoriEtiketi')} ipucuAnahtari={p.ipucuAnahtari} keyboardShouldPersistTaps="handled">
+              {p.sekmeler.ogeler.map((o) => (
+                <Sekme key={o.id} baslik={o.baslik} boyut={V24_SEKME.boyut} cizgi={V24_SEKME.cizgi} secili={p.sekmeler!.secili === o.id} onPress={() => p.sekmeler!.onSec(o.id)} />
+              ))}
+            </SekmeSatiri>
+          ) : null}
           <FlatList
             ref={liste}
             data={satirlar}
@@ -267,7 +286,7 @@ export function HaritaListe(p: Props) {
             contentContainerStyle={{ paddingBottom: p.listeAltPay ?? 0 }}
             onScrollToIndexFailed={kaydirilamadi}
             keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={<Text style={s.bos}>{bos}</Text>}
+            ListEmptyComponent={p.yukleniyor ? <ActivityIndicator color={renk.ana} style={s.cark} /> : <Text style={s.bos}>{bos}</Text>}
             renderItem={renderItem}
           />
         </>
@@ -364,6 +383,7 @@ const s = StyleSheet.create({
   hapMetinSecili: { fontFamily: yazi.ekstra, color: renk.zemin },
   harita: { marginTop: 12, height: HARITA_YUKSEKLIK, overflow: 'hidden', backgroundColor: renk.haritaZemin },
   liste: { flex: 1 },
+  cark: { paddingVertical: 24 },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi },
   satirVurgu: { backgroundColor: anaV5.satirZemin },

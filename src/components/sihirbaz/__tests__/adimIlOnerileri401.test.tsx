@@ -74,7 +74,7 @@ const HAVUZ = [{ id: 'm1', place_id: 'p1', primary_type: null, lat: 40.7, lng: 3
 
 describe('#835 sihirbaz il listesi (v24)', () => {
   const ciz = (p: Partial<Parameters<typeof AdimIlOnerileri>[0]> = {}) =>
-    render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} ilAdi="Bolu" onTut={jest.fn()} onHata={jest.fn()} onAc={jest.fn()} {...p} />);
+    render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} {...p} />);
 
   it('KK8: bölge hapları + harita + Hepsi ve dolu kategoriler; numaralı satırlar (sira), "kategori · merkeze X km"; fotoğraf yok', () => {
     ciz();

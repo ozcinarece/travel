@@ -1,5 +1,6 @@
-// #317 KK5: Yer ekle (Keşfet) ekran testi — ekleme hatası, 429 ve çevrimdışı hali; hata her halde (çekmece tam, panel açık)
-// hata katmanında görünür (KK1). İyimser ekleme (KK3) ve `yer_eklendi` kaynağı (KK4) da sınanır.
+// #317 KK5: Yer ekle (Keşfet) ekran testi — ekleme hatası, 429 ve çevrimdışı hali; hata her halde (panel açık) hata katmanında
+// görünür (KK1). İyimser ekleme (KK3) ve `yer_eklendi` kaynağı (KK4) da sınanır. #835 KK10: il listesi olmayan şehir de v24
+// düzeninde (satırın adı paneli açar; listedeki öneri pini tikli `o:` pini).
 // Ekran gerçek kancalarıyla çizilir; harita (yerel modül), mekan paneli (places-full) ve öneri yükleyicisi taklit edilir.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -10,7 +11,6 @@ import type { ReactNode } from 'react';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { kesfetDurumunuAl, kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
 import { hafifOnbellek, type HafifYer } from '@/features/yerler/api';
-import { HATA_KATMANI } from '@/components/harita/HaritaEkrani';
 import { t } from '@/i18n';
 
 import KesfetEkrani from '../../../app/seyahat/[id]/(sekmeler)/kesfet';
@@ -36,11 +36,11 @@ jest.mock('expo-router', () => ({
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    Harita: ({ pinler, onPinBas }: { pinler: { id: string; tur: string }[]; onPinBas: (id: string) => void }) => (
+    Harita: ({ pinler, onPinBas }: { pinler: { id: string; tur: string; hapRozet?: string }[]; onPinBas: (id: string) => void }) => (
       <View>
         {pinler.map((p) => (
           <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
-            <Text>{p.tur}</Text>
+            <Text>{`${p.tur}:${p.hapRozet ?? ''}`}</Text>
           </Pressable>
         ))}
       </View>
@@ -189,6 +189,9 @@ function ciz() {
 }
 
 const hataKatmani = async () => within(await screen.findByTestId('harita-hata'));
+// #835 KK10: satırın adı mekan panelini açar; öneri pininin rozeti listede "tik", değilse "numara".
+const paneliAc = async (id: string) => fireEvent.press(await screen.findByTestId(`ad-${id}`));
+const pinRozeti = (id: string) => within(screen.getByTestId(`pin-o:${id}`)).getByText(/:/).props.children as string;
 
 describe('#317 Yer ekle: hatalar ve iyimser ekleme', () => {
   it('KK3 + KK1: ekleme iyimser — pin hemen tik alır; hata olunca geri döner, hata panel açıkken görünür', async () => {
@@ -196,27 +199,26 @@ describe('#317 Yer ekle: hatalar ve iyimser ekleme', () => {
     mockEkleme.bekle = new Promise((c) => (birak = c));
     mockEkleme.hata = { code: '42501', message: 'izin yok' };
     ciz();
-    const pin = await screen.findByTestId(`pin-o:${ONERI.place_id}`);
-    fireEvent.press(pin);
+    await paneliAc(ONERI.place_id);
     fireEvent.press(await screen.findByTestId('panel-cta'));
-    // Sunucu cevabı gelmeden pin listede (dolu) ve panel "çıkar" halinde, meşgul.
-    await screen.findByTestId(`pin-m:${ONERI.place_id}`);
+    // Sunucu cevabı gelmeden pin listede (tikli) ve panel "çıkar" halinde, meşgul.
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toMatch(/:tik$/));
     expect(screen.getByTestId('panel-cta').props.accessibilityState.busy).toBe(true);
     await act(async () => birak());
-    // Hata: pin öneriye döner, hata katmanı panel açıkken de görünür.
-    await screen.findByTestId(`pin-o:${ONERI.place_id}`);
+    // Hata: pin öneriye (numaralı) döner, hata katmanı panel açıkken de görünür.
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toMatch(/:numara$/));
     expect(screen.queryByTestId(`pin-m:${ONERI.place_id}`)).toBeNull();
     expect((await hataKatmani()).getByText(t('kesfet.ekleHata'))).toBeTruthy();
     expect(screen.getByTestId('panel-cta')).toBeTruthy();
     expect(mockOlaylar).toHaveLength(0);
   });
 
-  it('KK4: başarılı eklemede yer_eklendi, kaynak = pin', async () => {
+  it('KK4: başarılı eklemede yer_eklendi, kaynak = öneri (satırdan açılan panel)', async () => {
     ciz();
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    await paneliAc(ONERI.place_id);
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await waitFor(() => expect(mockOlaylar).toHaveLength(1));
-    expect(mockOlaylar[0]).toMatchObject({ tur: 'yer_eklendi', hedef_id: null, meta: { seyahat: 't1', place_id: ONERI.place_id, kaynak: 'pin' } });
+    expect(mockOlaylar[0]).toMatchObject({ tur: 'yer_eklendi', hedef_id: null, meta: { seyahat: 't1', place_id: ONERI.place_id, kaynak: 'oneri' } });
     expect(screen.queryByTestId('harita-hata')).toBeNull();
   });
 
@@ -247,7 +249,7 @@ describe('#317 Yer ekle: hatalar ve iyimser ekleme', () => {
   it('KK1: eklemede ağ hatası "Bağlantı yok" der', async () => {
     mockEkleme.hata = { message: 'TypeError: Network request failed', code: '' };
     ciz();
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    await paneliAc(ONERI.place_id);
     fireEvent.press(await screen.findByTestId('panel-cta'));
     expect(await (await hataKatmani()).findByText(t('geziSayfasi.cevrimdisi.baglantiYok'))).toBeTruthy();
   });
@@ -257,7 +259,7 @@ describe('#317 inceleme: hata kutusu takılmaları', () => {
   it('1: ekleme hatası panel kapanınca kalkar', async () => {
     mockEkleme.hata = { code: '42501', message: 'izin yok' };
     ciz();
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    await paneliAc(ONERI.place_id);
     fireEvent.press(await screen.findByTestId('panel-cta'));
     expect(await (await hataKatmani()).findByText(t('kesfet.ekleHata'))).toBeTruthy();
     fireEvent.press(screen.getByTestId('panel-kapat'));
@@ -268,7 +270,7 @@ describe('#317 inceleme: hata kutusu takılmaları', () => {
     mockYakin = { hata: true, sinir: true };
     ciz();
     expect(await (await hataKatmani()).findByText(t('yerler.gunlukSinir'))).toBeTruthy();
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    await paneliAc(ONERI.place_id);
     fireEvent.press(await screen.findByTestId('panel-kapat'));
     await waitFor(() => expect(screen.queryByTestId('harita-hata')).toBeNull());
   });
@@ -276,7 +278,7 @@ describe('#317 inceleme: hata kutusu takılmaları', () => {
   it('1: "Bağlantı yok" panel kapanınca kalmaz, yalnız bağlantı dönünce kalkar', async () => {
     mockCevrimdisi = true;
     const r = ciz();
-    fireEvent.press(await screen.findByTestId(`pin-o:${ONERI.place_id}`));
+    await paneliAc(ONERI.place_id);
     fireEvent.press(await screen.findByTestId('panel-kapat'));
     expect((await hataKatmani()).getByText(t('geziSayfasi.cevrimdisi.baglantiYok'))).toBeTruthy();
     mockCevrimdisi = false;
@@ -344,14 +346,13 @@ describe('#317 inceleme: hata kutusu takılmaları', () => {
     }
   });
 
-  it('4: hata katmanı alt sayfanın (elevation 12) üstünde', async () => {
+  it('4: hata katmanı harita ve listenin üstünde (v24: zIndex ve elevation aynı, 0\'dan büyük)', async () => {
     mockYakin = { hata: true, sinir: true };
     ciz();
     await hataKatmani();
     const stil = StyleSheet.flatten(screen.getByTestId('harita-hata').props.style);
-    expect(HATA_KATMANI).toBeGreaterThan(12);
-    expect(stil.zIndex).toBe(HATA_KATMANI);
-    expect(stil.elevation).toBe(HATA_KATMANI);
+    expect(stil.zIndex).toBeGreaterThan(0);
+    expect(stil.elevation).toBe(stil.zIndex);
   });
 });
 
