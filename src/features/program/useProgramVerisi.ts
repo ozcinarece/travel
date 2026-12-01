@@ -32,6 +32,8 @@ export type ProgramVerisi = {
   rotalar: RotaHaritasi;
   rotaYukleniyor: boolean;
   rotaHata: boolean;
+  /** #904 KK3: seçili günün gerçek yolu bu ekranda istendi (route-legs); değilse yalnız önbellek. */
+  rotaIstendi: boolean;
   /** #101 KK4: seçici açık bacağın araba yolu yükleniyor. */
   aracYukleniyor: boolean;
   /** Konum tabanlı bacak kaynağı (tempo için). */
@@ -63,8 +65,14 @@ export function useProgramVerisi(secenek: {
    * kuş uçuşu kestirimi. Gezi sayfası açılışında Google'a istek gitmez.
    */
   ag?: boolean;
+  /**
+   * #904 KK2: seçili günün gerçek yolu (route-legs) istensin mi — verilmezse `ag`. Gün haritası olan ekranlar (Plan gün detayı,
+   * gezi modu) yalnız bunu açar: yürüyüş matrisi (route-matrix) kapalı kalır; sunucu yalnız eksik bacakları Google'a sorar.
+   */
+  rotaAg?: boolean;
 }): ProgramVerisi {
   const { seyahat, gunler, duraklar, mekanlar, seciliGun, konaklamalar, modlar, aracBacagi, ag = true } = secenek;
+  const rotaAg = secenek.rotaAg ?? ag;
   // #56: her günün başlangıç / bitiş oteli (days.start_stay_id / end_stay_id).
   const gunUclari = useMemo(() => {
     const k = new Map(konaklamalar.map((x) => [x.id, x]));
@@ -121,7 +129,7 @@ export function useProgramVerisi(secenek: {
     const { baslangic: b, bitis: s } = seciliUclar;
     return [...(b ? [{ key: b.key, lat: b.lat, lng: b.lng }] : []), ...n, ...(s ? [{ key: s.key, lat: s.lat, lng: s.lng, ...(kopuk ? { kopuk: true } : {}) }] : [])];
   }, [seciliSira, seciliUclar]);
-  const rota = useRotaBacaklari(seyahat.id, bacakListesi(seciliNoktalar), false, ag);
+  const rota = useRotaBacaklari(seyahat.id, bacakListesi(seciliNoktalar), false, rotaAg);
   // #101 KK4: seçici açıkken o bacağın araba yolu (ayrı tek-bacak isteği; sunucu önbelleğe yazar).
   const arac = useRotaBacaklari(seyahat.id, aracBacagi ? [aracBacagi] : [], true, ag);
   const rotalar = useMemo((): RotaHaritasi => {
@@ -187,6 +195,7 @@ export function useProgramVerisi(secenek: {
     rotalar,
     rotaYukleniyor: rota.yukleniyor,
     rotaHata: rota.hata,
+    rotaIstendi: rotaAg,
     aracYukleniyor: !!aracBacagi && arac.yukleniyor,
     bacak,
     tempolar,

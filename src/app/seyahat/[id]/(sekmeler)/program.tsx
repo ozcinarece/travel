@@ -66,7 +66,7 @@ import { bacakSecimi, hapCifti, hapPinId, seciciBasligi, seciciSecenekleri } fro
 import { kartKamerasi, kartListesi, odakKarti, type DurakKarti } from '@/features/program/durakKarti';
 import { geriKalmaHesapla, kaydirmaYazimi } from '@/features/program/geriKalma';
 import { gunHapiVerisi, pinDokunusu } from '@/features/program/gunHapi';
-import { konumCizgisiYolu, konumYolu, programCizgileri, programPinleri, yolUzunluguM } from '@/features/program/haritaVerisi';
+import { konumCizgisiYolu, konumYolu, programCizgileri, programPinleri, yolCizgisiAlinamadi, yolUzunluguM } from '@/features/program/haritaVerisi';
 import { gizliyleSiradakiId, gunIlerlemesi, gunIlerlemesiEtiketi } from '@/features/program/geziKarti';
 import { bacakAnahtari, useBacakModlari, useBacakModuKaydet, useDurakGuncelle, useGunGuncelle, useSiraYaz, varislariTemizle, type MatrisNoktasi } from '@/features/program/sorgular';
 import { gunDuraklari, saatKisa, useGunProgrami, useSimdi } from '@/features/program/useProgram';
@@ -348,7 +348,7 @@ function ProgramSekmesi({
   const modlar = useBacakModlari(seyahat.id);
   const bacakKaydet = useBacakModuKaydet(seyahat.id);
   const [acikBacak, setAcikBacak] = useState<{ from: MatrisNoktasi; to: MatrisNoktasi; kaynak: 'harita' | 'panel' } | null>(null);
-  const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: gun, konaklamalar, modlar: modlar.data, aracBacagi: acikBacak, ag: harita });
+  const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: gun, konaklamalar, modlar: modlar.data, aracBacagi: acikBacak, ag: harita, rotaAg: harita || (gunDetayi && !!gun) });
   const seyahatMerkezi = useSeyahatMerkezi(seyahat).merkez;
   // #318 inceleme 4: harita ilk merkezle kurulur; canlı şehir konumu harita kurulduktan sonra gelirse kamera oraya kayar
   // (bir kez). Kurulumda konum zaten hazırsa (kalıcı önbellek) harita onunla açılır, kamera kaymaz.
@@ -740,6 +740,8 @@ function ProgramSekmesi({
   const cizgiNoktalari = useMemo(() => (gizliKey ? verisi.seciliNoktalar.filter((n) => n.key !== gizliKey) : verisi.seciliNoktalar), [verisi.seciliNoktalar, gizliKey]);
   // #91 A: yalnız seçili günün rotası (diğer günler için hiçbir çizgi üretilmez).
   const rotaCizgileri = programCizgileri({ gunler, tempolar: verisi.tempolar, seciliGunId: gun?.id, seciliNoktalar: cizgiNoktalari, rotalar: verisi.rotalar, bacak: verisi.bacak, gecilenBacak });
+  // #904 KK3: gerçek yol istendi ama en az bir bacak kuş uçuşu kaldı → gün başlığında bir kez not.
+  const yolCizgisiNotu = yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, cizgiler: rotaCizgileri }) ? t('program.yolCizgisiHata') : null;
   // #310 KK2: gezi gününde konumdan sıradaki durağa Mandalina kesik çizgi (önbellekteki yürüme yolu ya da kuş uçuşu).
   const siradakiYol =
     geziModu && siradakiKart?.durum === 'siradaki'
@@ -1065,11 +1067,12 @@ function ProgramSekmesi({
       )}
     </View>
   );
-  const ustUyari = (verisi.matrisHata ? 20 : 0) + (hata ? 20 : 0) + (bugun && izin === 'reddedildi' ? 66 : 0); // #242: izin uyarısı 44 pt düğmeli satır + 6 üst boşluk
+  const ustUyari = (verisi.matrisHata ? 20 : 0) + (yolCizgisiNotu ? 20 : 0) + (hata ? 20 : 0) + (bugun && izin === 'reddedildi' ? 66 : 0); // #242: izin uyarısı 44 pt düğmeli satır + 6 üst boşluk
   const govde = (yukseklik: number) =>
     panel === 'katli' || !gun || !prog ? null : (
       <>
         {verisi.matrisHata ? <Text style={s.uyariMetin}>{t(verisi.matrisSiniri ? 'yerler.gunlukSinir' : 'program.yuruyusHata')}</Text> : null}
+        {yolCizgisiNotu ? <Text style={s.uyariMetin}>{yolCizgisiNotu}</Text> : null}
         {/* #242 KK4 (kanvas 23d-C): metin + "Ayarları aç". */}
         {bugun && izin === 'reddedildi' ? (
           <View style={{ paddingTop: 6 }}>
@@ -1474,7 +1477,8 @@ function ProgramSekmesi({
       // KK4: "Akşam için yakında" yalnız bugünün gün detayında.
       aksam={prog?.bugun && aksamSatirlari.length > 0 ? { yerler: aksamSatirlari, eklenenler: aksamEklenenler, onEkle: aksamEkle, pasif: cevrimdisi, onTumu: yerEkleAc } : null}
       onDurakEkle={yerEkleAc}
-      uyari={hata}
+      // #904 KK3: gün detayı haritası otel bacaklarını çizmez; not yalnız görünen çizgilerden.
+      uyari={hata ?? (yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, cizgiler: gunHaritasiCizgileri(rotaCizgileri) }) ? t('program.yolCizgisiHata') : null)}
       // #242 KK4 (kanvas 23d-C): reddedilmiş izin uyarısı ve "Ayarları aç".
       onKonumAyarlari={bugun && izin === 'reddedildi' ? konumAyarlari : null}
     />
