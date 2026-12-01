@@ -41,7 +41,7 @@ export type ProfilGezisi = {
   /** Profil sahibi dışındaki kişiler: baş harf, fotoğraf yalnız izleyenin de birlikte gezdiği kişininki. */
   kisiler: { harf: string; foto: string | null; /** Kişiye bağlı sabit yüz rengi sırası (0–2). */ renk: number }[];
   /**
-   * #869 KK7 (20270109100000): ilk 3 durağın Google kimliği (ad canlı çözülür, saklanmaz). Yalnız izleyenin üyesi olduğu
+   * #869 KK7 (20270109200000): ilk 3 durağın Google kimliği (ad canlı çözülür, saklanmaz). Yalnız izleyenin üyesi olduğu
    * gezide dolu; eski sunucuda alan yok.
    */
   duraklar?: string[];
