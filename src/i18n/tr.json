@@ -266,6 +266,7 @@
       "sayi": "{n} gezi",
       "gun": "{n} gün",
       "yaklasan": "Yaklaşan · {n} gün",
+      "bugun": "Bugün · {n}. gün",
       "altSatir": "{n} durak · {tarih}",
       "ayrac": " · ",
       "yeniGezi": "Yeni gezi"
@@ -2107,6 +2108,7 @@
       "turSecici": "Gezi türü: {tur}",
       "geziTuru": "Gezi türü",
       "tamam": "Tamam",
+      "kapat": "Kapat",
       "hap": "{ad} ({n})",
       "sutunEsya": "Eşya",
       "sutunKategori": "Kategori",

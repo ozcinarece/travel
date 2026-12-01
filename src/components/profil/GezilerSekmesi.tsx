@@ -16,6 +16,7 @@ import {
   cizelgeSirasi,
   durakSatiri,
   geziAltSatiri,
+  geziEtiketi,
   geziBasligi,
   karolar,
   tarihRozeti,
@@ -149,7 +150,8 @@ function GeziGirisi({
   const baslik = geziBasligi(g);
   const gun = t('profilV12.cizelge.gun', { n: g.gun_sayisi });
   const alt = geziAltSatiri(g);
-  const yaklasan = kalan !== null ? t('profilV12.cizelge.yaklasan', { n: kalan }) : null;
+  // #898 KK2: süren gezide aynı hapta "Bugün · N. gün" (gezi geçmiş gibi görünmesin).
+  const yaklasan = geziEtiketi(g);
   const etiket = [yaklasan, baslik, gun, aciklama, alt].filter(Boolean).join(', ');
   const yuzler: { ad: string; foto: string | null; zemin: string; harf: string }[] = [
     { ad: sahip.ad, foto: sahip.foto, zemin: kendi ? renk.vurgu : cantaV20.yesilZemin, harf: kendi ? renk.metin : cantaV20.yesil },

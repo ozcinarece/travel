@@ -31,6 +31,10 @@ Tasarım (21 ekran, tıklanabilir): https://claude.ai/artifact/46jh8ggGczM7VDTVH
 - [x] Sprint 1–3 (çekirdek) · M1 ✅ 4 Eki
 - [ ] M1b planlama derinleştirme (5–9 Eki) — kurulum birleşti; 0.1 / 0.2 / 0.5 PR'ı açık
 
+## Gizli eylemler
+
+- **Tekrar kur** (#898 KK4): Gezilerim'de bir geziyi **basılı tut**, çoklu seçim açılır; yalnız 1 geçmiş gezi seçiliyse alt çubukta "Tekrar kur" çıkar (aynı plan, yeni tarih). Görünür bir giriş yok (kanvasta yok). Ekran okuyucuda geçmiş gezi kartının eylemlerinde "Tekrar kur" olarak okunur.
+
 ## Geliştirme
 
 ```bash

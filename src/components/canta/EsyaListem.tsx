@@ -34,6 +34,7 @@ import { kategoriTahmini } from '@/features/canta/kategoriTahmini';
 import { useEsyaKaydet, useEsyalar, useEsyaSil, useKategoriEkle, useOzelKategoriler } from '@/features/canta/sorgular';
 import { useGeriAlinabilirIslem } from '@/features/mekanlar/geriAlinabilirSil';
 import { t } from '@/i18n';
+import { klavyeyiKapatanAlan } from '@/lib/klavye';
 import { cantaV20, renk, yazi } from '@/theme';
 
 import { CantaBandi, cantaStil } from './CantaParcalari';
@@ -84,6 +85,16 @@ function useKlavyeOrtusmesi(kok: RefObject<View | null>): { ortusme: number; yer
   }, [acik, olc]);
   const ortusme = acik && kokAlt !== null ? Math.max(0, Math.round(kokAlt - klavyeUst)) : 0;
   return { ortusme, yerlesti };
+}
+
+/**
+ * #898 KK6: tablonun alt boşluğu. Bant varsa bandın üstünde biter (bant klavyeyle kalkar); yoksa klavye açıkken klavyenin örttüğü
+ * kadar (+8) olur (son satırlar klavyenin altında kalmaz; klavye güvenli alanı zaten örter), kapalıyken güvenli alan.
+ */
+export function tabloAltBoslugu({ bant, klavye, altKenar }: { bant: boolean; klavye: number; altKenar: number }): number {
+  const altBant = Math.max(16, altKenar + 8);
+  const taban = klavye > 0 ? klavye + 8 : altBant;
+  return bant ? taban + 72 : klavye > 0 ? taban : altBant + 8;
 }
 
 export function EsyaListem() {
@@ -141,9 +152,28 @@ export function EsyaListem() {
   const eklenebilir = yuklendi && !!temizAd && !zatenVar && !ekle.isPending;
 
   const odakla = () => kutu.current?.focus();
+  // #898 KK5: istek sürerken kutu odağı kaybettiyse (kullanıcı boş alana dokundu, klavyeyi kapattı) yanıt gelince klavye yeniden
+  // açılmaz; odak yalnız kullanıcı kapatmadıysa geri verilir.
+  const odakKaybedildi = useRef(false);
+  // #898 KK5: istek sürerken "Bitti"yle yazılan ikinci ad sıraya alınır; istek bitince gönderilir (hata olursa sıra düşer).
+  const [sirada, setSirada] = useState(false);
+  /**
+   * #898 KK5: klavyenin "Bitti" tuşu. Kutu boşken klavyeyi kapatır; ad eklenebilirse ekler ve kutu odakta kalır (hızlı ekleme);
+   * istek sürerken ad sıraya alınır; ad listede zaten varsa ya da liste yüklenmediyse hiçbir şey yapmaz (klavye açık kalır,
+   * "Ekle" sönük).
+   */
+  const bitti = () => {
+    if (!temizAd) {
+      setSirada(false);
+      Keyboard.dismiss();
+    } else if (zatenVar || !yuklendi) return;
+    else if (ekle.isPending || mesgul.current) setSirada(true);
+    else yeniEkle();
+  };
   const yeniEkle = () => {
     if (!eklenebilir || mesgul.current) return;
     mesgul.current = true;
+    odakKaybedildi.current = false;
     const gonderilen = adRef.current;
     setEkleHatasi(null);
     ekle.mutate(
@@ -157,14 +187,25 @@ export function EsyaListem() {
             setTurler([]);
           }
         },
-        onError: () => setEkleHatasi({ olay: Date.now() }),
+        onError: () => {
+          setSirada(false);
+          setEkleHatasi({ olay: Date.now() });
+        },
         onSettled: () => {
           mesgul.current = false;
-          odakla();
+          if (!odakKaybedildi.current) odakla();
         },
       },
     );
   };
+
+  // Sıradaki ad: istek bitince (yeni değerlerle) gönderilir.
+  useEffect(() => {
+    if (!sirada || ekle.isPending || mesgul.current) return;
+    setSirada(false);
+    yeniEkle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız sıra ve istek durumu değişince
+  }, [sirada, ekle.isPending]);
 
   const ac = (esya: Esya) => {
     setHata(null);
@@ -204,16 +245,17 @@ export function EsyaListem() {
   const altBant = Math.max(16, kenar.bottom + 8);
   // KK5: klavye açıkken bant klavyenin 8 pt üstünde ("Kaydedilemedi · Tekrar dene" görünür kalır).
   const bantAlti = klavye > 0 ? klavye + 8 : altBant;
+  const tabloAlti = tabloAltBoslugu({ bant: !!gorunenBant, klavye, altKenar: kenar.bottom });
 
   const kategoriSecenekleri = [
-    ...SECICI_KATEGORILERI.map((k) => ({ etiket: t(`canta.kategoriler.${k}`), onPress: () => setElle({ kategori: k, kategori_id: null }) })),
-    ...ozelListe.map((k) => ({ etiket: k.ad, onPress: () => setElle({ kategori: null, kategori_id: k.id }) })),
+    ...SECICI_KATEGORILERI.map((k) => ({ etiket: t(`canta.kategoriler.${k}`), secili: !secim.kategori_id && secim.kategori === k, onPress: () => setElle({ kategori: k, kategori_id: null }) })),
+    ...ozelListe.map((k) => ({ etiket: k.ad, secili: secim.kategori_id === k.id, onPress: () => setElle({ kategori: null, kategori_id: k.id }) })),
   ];
   const kategoriMetni = kategoriAdi(secim, ozelListe);
   const turMetni = geziTuruMetni(turler, etiketAdi);
 
   return (
-    <View ref={kok} onLayout={yerlesti} style={cantaStil.ekran} testID="esya-listem-kok">
+    <View ref={kok} onLayout={yerlesti} style={cantaStil.ekran} testID="esya-listem-kok" {...klavyeyiKapatanAlan}>
       <View style={s.ekleAlani}>
         <View style={s.ekleSatiri}>
           <TextInput
@@ -226,7 +268,10 @@ export function EsyaListem() {
             accessibilityLabel={t('canta.listem.yeniYerTutucu')}
             returnKeyType="done"
             submitBehavior="submit"
-            onSubmitEditing={yeniEkle}
+            onSubmitEditing={bitti}
+            onBlur={() => {
+              odakKaybedildi.current = true;
+            }}
             style={s.kutu}
             testID="esya-yeni-kutu"
           />
@@ -293,7 +338,9 @@ export function EsyaListem() {
           <ScrollView
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            contentContainerStyle={{ paddingBottom: gorunenBant ? bantAlti + 72 : altBant + 8 }} showsVerticalScrollIndicator={false} testID="esya-tablosu">
+            contentContainerStyle={{ paddingBottom: tabloAlti }}
+            showsVerticalScrollIndicator={false}
+            testID="esya-tablosu">
             {satirlar.map((e) => {
               const kategori = kategoriAdi(e, ozelListe);
               const tur = geziTuruMetni(e.etiketler);

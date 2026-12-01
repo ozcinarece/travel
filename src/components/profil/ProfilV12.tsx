@@ -39,6 +39,7 @@ import { useProfilGuncelle } from '@/features/profil/sorgular';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
+import { klavyeyiKapatanAlan } from '@/lib/klavye';
 import { useOturum } from '@/lib/oturum';
 import type { Sehir } from '@/lib/tipler';
 import { anaV5, minDokunma, renk, seyahatV7, yazi } from '@/theme';
@@ -90,7 +91,8 @@ export function geziOlusturParametreleri(sehirler: Sehir[] | undefined, { plaka,
   return p;
 }
 
-export function ProfilV12({ kisi }: { kisi: string }) {
+/** `ilkSekme` (#898 KK1): ekran bu sekmeyle açılır (alttaki açık profil değişmez). */
+export function ProfilV12({ kisi, ilkSekme }: { kisi: string; ilkSekme?: ProfilSekmesi | null }) {
   const ozet = useProfilOzeti(kisi);
   const kenar = useSafeAreaInsets();
   // Hata ya da çevrimdışıyken de kendi profilinde "Düzenle" (Ayarlar, Çıkış, Hesabı sil) kalır.
@@ -114,7 +116,7 @@ export function ProfilV12({ kisi }: { kisi: string }) {
       </View>
     );
   }
-  return <ProfilIcerigi o={ozet.data} />;
+  return <ProfilIcerigi o={ozet.data} ilkSekme={ilkSekme} />;
 }
 
 // #624 KK4: yığında önceki ekran varsa ona; yoksa (bağlantıyla ya da yeniden başlatmayla doğrudan profilde açılış) Keşfet'e.
@@ -158,7 +160,7 @@ function SekmeCubugu({ sekmeler, secili, onSec, baslik }: { sekmeler: readonly P
   );
 }
 
-function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
+function ProfilIcerigi({ o, ilkSekme }: { o: ProfilOzeti; ilkSekme?: ProfilSekmesi | null }) {
   const kenar = useSafeAreaInsets();
   const sehirler = useSehirler();
   const istekDegistir = useIstekDegistir(o.id);
@@ -166,7 +168,7 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
   const cevrimdisi = useCevrimdisi();
   // KK1: Çantam (N) yalnız kendi profilinde; sayı eşya listesinden (Çantam sekmesiyle aynı önbellek).
   const esyalar = useEsyalar(o.kendi);
-  const sekmeDurumu = useProfilSekmesi(o.kendi ? o.id : null);
+  const sekmeDurumu = useProfilSekmesi(o.kendi ? o.id : null, o.kendi ? ilkSekme : null);
   // Gezi yoksa Geziler sekmesi yok (boş hal tasarım bekliyor). Arkadaş haritasını kapattıysa (`me`) sunucu gezileri boş
   // döner: tek sekme kalır ve v12'deki gibi yalnız başlık (ve "{Ad} ile gezi planla") görünür, sekme satırı ve gövde yok.
   const sekmeler = (o.kendi ? PROFIL_SEKMELERI : ARKADAS_SEKMELERI).filter((k) => k !== 'geziler' || o.geziler.length > 0);
@@ -211,7 +213,8 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
 
   return (
     <View style={s.ekran}>
-      <View style={{ paddingTop: kenar.top + 8 }}>
+      {/* #898 KK5: Çantam'da yazarken başlık alanına (yüz, ad, sekmelerin boşluğu) dokunmak klavyeyi kapatır. */}
+      <View style={{ paddingTop: kenar.top + 8 }} testID="profil-baslik" {...klavyeyiKapatanAlan}>
         <UstSatir kendi={o.kendi} />
         <View style={s.kimlik}>
           <Avatar
@@ -284,10 +287,12 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
           <SecimMenusu
             acik={gizlilikAcik}
             baslik={t('profil.gizlilikSec')}
-            secenekler={GIZLILIK_SECENEKLERI.map((g) => ({
-              etiket: `${t(`profilV12.gizlilikSecenek.${g}`)}${o.gizlilik && gorunenGizlilik(o.gizlilik) === g ? ` ${t('profilV12.secili')}` : ''}`,
-              onPress: () => gizlilikSec(g),
-            }))}
+            secenekler={GIZLILIK_SECENEKLERI.map((g) => {
+              const secili = !!o.gizlilik && gorunenGizlilik(o.gizlilik) === g;
+              const ad = t(`profilV12.gizlilikSecenek.${g}`);
+              // Görünen "✓" ekran okuyucuda okunmaz; seçili durum `secili`den (#898 KK7).
+              return { etiket: `${ad}${secili ? ` ${t('profilV12.secili')}` : ''}`, erisimEtiketi: ad, secili, onPress: () => gizlilikSec(g) };
+            })}
             onKapat={() => setGizlilikAcik(false)}
           />
           <IlSecici

@@ -125,9 +125,11 @@ export function HizliEkle({ kip, geziAdi, esyalar, ozelKategoriler, mevcutAdlar,
 
   const birincil = eslesen.length === 0;
   const kategoriSecenekleri = [
-    ...SECICI_KATEGORILERI.map((k) => ({ etiket: t(`canta.kategoriler.${k}`), onPress: () => setElle({ kategori: k, kategori_id: null }) })),
+    ...SECICI_KATEGORILERI.map((k) => ({ etiket: t(`canta.kategoriler.${k}`), secili: !secim.kategori_id && secim.kategori === k, onPress: () => setElle({ kategori: k, kategori_id: null }) })),
     // Kullanıcının kategorileri yalnız kişisel maddede (ortak maddede özel kategori yok).
-    ...(kip === 'benim' && !ortaga ? ozelKategoriler.map((k) => ({ etiket: k.ad, onPress: () => setElle({ kategori: null, kategori_id: k.id }) })) : []),
+    ...(kip === 'benim' && !ortaga
+      ? ozelKategoriler.map((k) => ({ etiket: k.ad, secili: secim.kategori_id === k.id, onPress: () => setElle({ kategori: null, kategori_id: k.id }) }))
+      : []),
   ];
 
   return (

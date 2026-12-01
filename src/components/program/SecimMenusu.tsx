@@ -7,7 +7,25 @@ import { minDokunma, renk, yazi } from '@/theme';
 
 /** `ayrac`: satırın üstünde ince çizgi (#554 KK4: ⋯ menüsünde "Günü sil"). `ipucu`: ekran okuyucu ipucu (#570: pasif satırın sebebi). */
 /** `rozet` (#817 KK7, kanvas r40 `Canta_v21_Ver` 7): etiketin 8 px sağında Mandalina sayı rozeti; `rozet.etiket` ekran okuyucu etiketi. */
-export type SecimSecenegi = { etiket: string; onPress: () => void; tehlike?: boolean; pasif?: boolean; ayrac?: boolean; ipucu?: string; rozet?: { sayi: number; etiket: string } };
+/** `secili` (#898 KK7): şu anki seçim; ekran okuyucu "seçili" okur (görsel işaret kanvasta yok, eklenmez). */
+export type SecimSecenegi = {
+  etiket: string;
+  onPress: () => void;
+  tehlike?: boolean;
+  pasif?: boolean;
+  ayrac?: boolean;
+  ipucu?: string;
+  rozet?: { sayi: number; etiket: string };
+  secili?: boolean;
+  /** Ekran okuyucu etiketi, görünen metinden farklıysa (#898 KK7: görünen "✓" seçili durumla çift okunmasın). */
+  erisimEtiketi?: string;
+};
+
+/** Satırın erişilebilirlik durumu: pasif ve seçili; ikisi de yoksa undefined. */
+export function secenekDurumu(o: Pick<SecimSecenegi, 'pasif' | 'secili'>): { disabled?: boolean; selected?: boolean } | undefined {
+  if (!o.pasif && !o.secili) return undefined;
+  return { ...(o.pasif ? { disabled: true } : null), ...(o.secili ? { selected: true } : null) };
+}
 
 /** `v7p` (#554, kanvas `Plan_v7p_Haller` 4a): Plan çekmecesi — perde %38, 22 köşe, tutamak, 18/800 başlık, 48 px satırlar. */
 /** `onKapandi`: Modal tamamen kapandıktan sonra (iOS `onDismiss`; diğerlerinde kapanır kapanmaz) — #570 KK8: kapanan Modal'ın
@@ -44,10 +62,10 @@ export function SecimMenusu({ acik, baslik, secenekler, onKapat, gorunus, onKapa
                 key={o.etiket}
                 accessibilityRole="button"
                 disabled={o.pasif}
-                // #570 KK4: pasif satır "…, devre dışı" okunur.
-                accessibilityState={o.pasif ? { disabled: true } : undefined}
+                // #570 KK4: pasif satır "…, devre dışı" okunur. #898 KK7: seçili satır "seçili" okunur.
+                accessibilityState={secenekDurumu(o)}
                 accessibilityHint={o.ipucu}
-                accessibilityLabel={o.rozet?.etiket}
+                accessibilityLabel={o.erisimEtiketi ?? o.rozet?.etiket}
                 onPress={() => {
                   onKapat();
                   o.onPress();

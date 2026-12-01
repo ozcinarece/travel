@@ -420,7 +420,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
           bant={bant}
           onGeri={() => (ilkKip === 'doldur' ? geri() : setKip(sekme))}
           onTurDegistir={turuYaz}
-          onListemeGit={() => cantamaGit(benId)}
+          onListemeGit={() => cantamaGit(benId, { it: true })}
           onEkle={doldur}
           onBosBasla={bosBasla}
         />

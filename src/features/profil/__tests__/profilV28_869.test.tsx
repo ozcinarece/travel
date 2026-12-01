@@ -188,6 +188,10 @@ describe('#869 KK2 Özet', () => {
     fireEvent.press(secici);
     await waitFor(() => expect(e.getByText('Birlikte gezdiğim kişiler ✓')).toBeTruthy());
     expect(e.getByText('Yalnız ben')).toBeTruthy();
+    // #898 KK7: seçili satır "seçili" durumuyla; görünen "✓" ekran okuyucu etiketinde yok (çift okunmasın).
+    const secili = e.getByLabelText('Birlikte gezdiğim kişiler');
+    expect(secili.props.accessibilityState).toEqual({ selected: true });
+    expect(e.getByText('Yalnız ben').parent?.parent?.props.accessibilityState?.selected).toBeFalsy();
   });
 
   it('arkadaşın profilinde görünürlük seçici yok', async () => {
@@ -280,5 +284,28 @@ describe('#869 KK6 Eşya listem profil sekmesinde', () => {
       cantamaGit('baskasi');
     });
     expect(e.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true });
+  });
+});
+
+describe('#898 KK1 çantadan itilen profil', () => {
+  it('itilen ekran Çantam ile açılır; alttaki açık profilin sekmesi ve son sekme kaydı değişmez', async () => {
+    const { router } = jest.requireMock<{ router: Record<'push', jest.Mock> }>('expo-router');
+    const alttaki = ciz(kendi);
+    await waitFor(() => expect(alttaki.getByTestId('profil-ozet')).toBeTruthy());
+    await act(async () => {
+      cantamaGit('ece', { it: true });
+    });
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/kisi/[id]', params: { id: 'ece', sekme: 'cantam' } });
+    expect(alttaki.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true });
+    expect(await AsyncStorage.getItem(profilSekmeAnahtari('ece'))).toBeNull();
+    // İtilen ekran (`/kisi/[id]?sekme=cantam`).
+    const itilen = render(
+      <QueryClientProvider client={istemci!}>
+        <ProfilV12 kisi="ece" ilkSekme="cantam" />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(itilen.getByTestId('profil-sekme-cantam').props.accessibilityState).toEqual({ selected: true }));
+    expect(itilen.getByText('esya-listem')).toBeTruthy();
+    expect(alttaki.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true });
   });
 });
