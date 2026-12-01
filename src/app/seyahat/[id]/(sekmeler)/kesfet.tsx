@@ -32,9 +32,10 @@ import { ListendekilerGovdesi, ListendekilerSeridi, type ListendekiSatir } from 
 import { useOturum } from '@/lib/oturum';
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { kartKamerasi } from '@/features/program/durakKarti';
-import { useOnerilenler, type OnerilenMekan } from '@/features/sihirbaz/onerilenler';
-import { listedekiBenzerler } from '@/features/yerler/benzerYer';
-import { aramaSecimi, linkCoz, linkGibiMi, oneriSirala, useHafifYerler, useOneriler, yeniOturumJetonu, placesHatasi, type HafifYer } from '@/features/yerler/api';
+import { useOnerilenler } from '@/features/sihirbaz/onerilenler';
+import { ayniYerEslesmeleri, listedekiBenzerler } from '@/features/yerler/benzerYer';
+import { ilYeriniCoz, type EklenecekYer } from '@/features/yerler/ilYeriCoz';
+import { aramaSecimi, GunlukSinir, hafifOnbellek, kimlikAra, linkCoz, linkGibiMi, oneriSirala, useHafifYerler, useOneriler, yeniOturumJetonu, placesHatasi, type HafifYer } from '@/features/yerler/api';
 
 import { BOS_FILTRE, filtredenGecer, HIZLI_CIPLER, hizliCipSecili, type Filtre, type HizliCip } from '@/features/yerler/filtre';
 import { useOneCikanlar } from '@/features/yerler/oneCikan';
@@ -352,6 +353,27 @@ function Kesfet({
   // #172 KK3: listedeki pinlerin etiketinde ve çekmecede ★ puan — Enterprise maske (Keşfet'te puan kalır, KK9). Bekleyen
   // çıkarma istek kümesini değiştirmesin diye tüm liste (#387).
   const havuzAdlari = useHafifYerler(tumHavuz.map((m) => m.place_id), { puan: true });
+  // #902 KK4: aynı yer il listesinden ve Google'dan iki kimlikle gelebilir (il satırı A, arama ya da başka üye B'yi ekledi).
+  // İl satırı listedeki ikizine bağlanır: bu oturumda IDs Only ile çözülen kimliğe (kesin) ya da birebir aynı ad + 30 m
+  // (`ayniYerEslesmeleri`; adlar eldeki hafif veriden, istek yok). Satır tek kalır ve "Eklendi" gösterir; ✓ ile çıkarma yalnız
+  // kesin eşleşmede (ad eşleşmesi yanılabilir, başka yeri silmesin). Bekleyen çıkarma (Geri al bandı) eşleşmeyi bozmasın diye
+  // tüm liste.
+  const [cozulenler, setCozulenler] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const havuzAdlariVerisi = havuzAdlari.data;
+  const ilIkizleri = useMemo(() => {
+    const sonuc = new Map<string, { gercek: string; kesin: boolean }>();
+    if (!ilListesi) return sonuc;
+    const idler = new Set(tumHavuz.map((m) => m.place_id));
+    for (const [il, gercek] of cozulenler) if (!idler.has(il) && idler.has(gercek)) sonuc.set(il, { gercek, kesin: true });
+    const bagli = new Set([...sonuc.values()].map((v) => v.gercek));
+    const ayni = ayniYerEslesmeleri(
+      ilListesi.flatMap((y) => (y.place_id && !sonuc.has(y.place_id) && typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ place_id: y.place_id, lat: y.lat, lng: y.lng, ad: y.ad }] : [])),
+      tumHavuz.filter(konumVar).filter((m) => !bagli.has(m.place_id)).map((m) => ({ place_id: m.place_id, lat: m.lat, lng: m.lng, ad: havuzAdlariVerisi?.[m.place_id]?.ad })),
+    );
+    for (const [il, gercek] of ayni) sonuc.set(il, { gercek, kesin: false });
+    return sonuc;
+  }, [ilListesi, tumHavuz, havuzAdlariVerisi, cozulenler]);
+  const ilGercek = useCallback((id: string) => ilIkizleri.get(id)?.gercek ?? id, [ilIkizleri]);
   const uyeAdi = (uid: string | null) => uyeler.data?.find((u) => u.user_id === uid)?.display_name ?? '';
   // İl listesi ya da (KK10) Google şehir listesi.
   const oneriListesi: HafifYer[] = ilHaritasi ?? yakin.yerler;
@@ -365,8 +387,8 @@ function Kesfet({
     [tumHavuz, benId, uyeler.data],
   );
   const havuzIdleri = useMemo(() => new Set(havuz.map((m) => m.place_id)), [havuz]);
-  const v24Listede = useCallback((id: string) => havuzIdleri.has(id), [havuzIdleri]);
-  const v24Ekleyen = useCallback((id: string) => ekleyenler.get(id), [ekleyenler]);
+  const v24Listede = useCallback((id: string) => havuzIdleri.has(ilGercek(id)), [havuzIdleri, ilGercek]);
+  const v24Ekleyen = useCallback((id: string) => ekleyenler.get(ilGercek(id)), [ekleyenler, ilGercek]);
   // #200 KK8: kimliği farklı ama listedeki mekana 60 m'den yakın ve adı benzer öneri de listede sayılır (gösterilmez). Ad eldeki
   // hafif veriden; ek Google isteği yok.
   const listedeSayilan = useMemo(() => {
@@ -411,6 +433,11 @@ function Kesfet({
   const oneriTum = useMemo(() => new Set([...oneriListesi, ...rehberYerleri].map((y) => y.place_id)), [oneriListesi, rehberYerleri]);
   // Düzenin bütün yerleri (sekmeden bağımsız): listedeki bu yerler öneri piniyle (tikli) çizilir, ayrıca pin yok.
   const v24Tum = ilListesi ? ilSiraTum : oneriTum;
+  // #902 KK2 · KK4: haritada il satırının kendi pini yalnız satırın (OSM) konumu varsa. Konumsuz satır Google konumuyla
+  // eklenince listedeki kaydın tikli pini çizilir; konumlu satırın ikizi ayrıca çizilmez (satırın pini tikli).
+  const ilPinliler = useMemo(() => new Set(ilDuzen.filter(konumluYer).map((y) => y.place_id)), [ilDuzen]);
+  const pinliDuzen = ilListesi ? ilPinliler : oneriTum;
+  const ikizHedefleri = useMemo(() => new Set([...ilIkizleri].filter(([il]) => ilPinliler.has(il)).map(([, v]) => v.gercek)), [ilIkizleri, ilPinliler]);
   // #835 KK10: il listesindeki gibi açılışta harita bir kez önerilerin hepsine sığar (son görünümden ya da derin linkle bir yer
   // açılıyorsa sığdırma yok).
   const [oneriSigdirildi, setOneriSigdirildi] = useState(false);
@@ -428,7 +455,10 @@ function Kesfet({
       havuzAdlari.data?.[secim.place_id] ??
       null)
     : null;
-  const seciliMekan = secim ? havuz.find((m) => m.place_id === secim.place_id) : undefined;
+  // #902 KK4: panel yalnız kesin ikize (oturumda çözülen kimlik) bakar; ad eşleşmesiyle başka kayıt çıkarılmaz.
+  const secimIkizi = secim ? ilIkizleri.get(secim.place_id) : undefined;
+  const secimGercek = secim ? (secimIkizi?.kesin ? secimIkizi.gercek : secim.place_id) : null;
+  const seciliMekan = secimGercek ? havuz.find((m) => m.place_id === secimGercek) : undefined;
   const seciliDakika = secim ? (seciliMekan?.default_minutes ?? sureAyari[secim.place_id] ?? varsayilanDakika(seciliHafif?.primary_type)) : 0;
   const sureDegistir = (fark: number) => {
     if (!secim) return;
@@ -628,8 +658,27 @@ function Kesfet({
     setBekleyenHavuzu(tumHavuz);
     if ([...guneBekleyen.keys()].some((id) => !tumHavuz.some((m) => m.place_id === id))) setGuneBekleyen(new Map([...guneBekleyen].filter(([id]) => tumHavuz.some((m) => m.place_id === id))));
   }
-  const listeyeEkle = async (y: HafifYer, kaynak: EklemeKaynagi) => {
+  // #902 KK3: satır hataları (satırın kimliği → kısa metin) ve kimliği/konumu çözülen il satırları (çark).
+  const [satirHatalari, setSatirHatalari] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const satirHatasi = (id: string, metin: string | null) =>
+    setSatirHatalari((o) => {
+      if ((o.get(id) ?? null) === metin) return o;
+      const y = new Map(o);
+      if (metin) y.set(id, metin);
+      else y.delete(id);
+      return y;
+    });
+  // Ham hata metni yok (#403): bağlantı, günlük sınır ya da genel "Eklenemedi."
+  const satirHataMetni = (e: unknown) =>
+    e instanceof GunlukSinir ? t('kesfet.v24.satirSinir') : cevrimdisi || agHatasi(e) ? t('kesfet.v24.satirBaglanti') : t('kesfet.v24.satirHata');
+  const [cozuluyor, setCozuluyor] = useState<ReadonlySet<string>>(() => new Set());
+  // Çift dokunuş kilidi: state bir sonraki çizime kadar eski kalır; kilit ref'te.
+  const cozulenKilit = useRef(new Set<string>());
+  // #902 KK3: `satir` verilirse (liste satırının + Ekle'si) listeye ekleme hatası satırda kısa metin ve "Tekrar dene" olur
+  // (iyimser satır `useMekanEkle`'de geri alınır); panelden eklemede bugünkü hata kutusu.
+  const listeyeEkle = async (y: HafifYer | (Pick<HafifYer, 'place_id' | 'ad' | 'primary_type' | 'lat' | 'lng'>), kaynak: EklemeKaynagi, satir?: string) => {
     setHata(null);
+    if (satir) satirHatasi(satir, null);
     // #387: bant açıkken aynı mekan yeniden eklenirse çıkarma geri alınır (silinmemişti).
     if (geriAlinabilir.bekleyen?.placeId === y.place_id) return geriAlinabilir.geriAl();
     // #598 değişiklik 2 → #539 KK2: liste eklemesi bittiyse sonraki hata "{ad} listeye eklendi, güne eklenemedi." (yer önceden
@@ -662,9 +711,50 @@ function Kesfet({
       // #645 KK2: ekleme sürerken seyahat değiştiyse (ekran kapandı) eski eklemenin hatası yeni seyahatte gösterilmez.
       if (!ekranAcik.current) return;
       if (listede && atamaGunu) bekleyeniDegistir(y.place_id, atamaGunu);
+      if (!listede && satir) return satirHatasi(satir, satirHataMetni(e));
       // #539 KK2: yer bu eklemeyle listeye girip güne atama düştüyse ayrı metin ("{ad} listeye eklendi, güne eklenemedi."); yer
       // önceden listedeyse (23505) eski metin.
       setHata(listede ? (yeni ? t('kesfet.listeyeEklendiGuneEklenemedi', { ad: y.ad }) : t('kesfet.guneEklenemedi')) : agHatasi(e) ? t('geziSayfasi.cevrimdisi.baglantiYok') : t('kesfet.ekleHata'));
+    }
+  };
+  // #902 KK2: il listesi satırının + Ekle'si. Konumu ya da kimliği eksik satır önce çözülür (`ilYeriniCoz`: Google konumu
+  // ortak hafif önbellekten, eskimiş kimlikte IDs Only), sonra bugünkü ekleme. Çözülemeyen hiçbir satır sessizce düşmez:
+  // bağlantı / sınır / Google hatası satırda gösterilir (KK3).
+  const ilSatiriniEkle = async (il: IlYeri) => {
+    const anahtar = il.place_id;
+    if (!anahtar || cozulenKilit.current.has(anahtar)) return;
+    const gercek = ilGercek(anahtar);
+    // #387: bant açıkken aynı yer yeniden eklenirse çıkarma geri alınır (Google'a gidilmez).
+    if (geriAlinabilir.bekleyen?.placeId === gercek) return geriAlinabilir.geriAl();
+    setHata(null);
+    satirHatasi(anahtar, null);
+    cozulenKilit.current.add(anahtar);
+    setCozuluyor((o) => new Set(o).add(anahtar));
+    try {
+      let kayit: EklenecekYer | null;
+      try {
+        kayit = await ilYeriniCoz(il, {
+          hafif: (id) => hafifOnbellek.getirHepsi([id], ['puan']).then((r) => r[id]),
+          kimlik: kimlikAra,
+          ilAdi: ilEs?.ad ?? null,
+          merkez: sehirMerkezi ?? merkezKonumu,
+        });
+      } catch (e) {
+        if (ekranAcik.current) satirHatasi(anahtar, satirHataMetni(e));
+        return;
+      }
+      if (!ekranAcik.current) return;
+      if (!kayit) return satirHatasi(anahtar, t('kesfet.v24.satirHata'));
+      const cozulen = kayit.place_id;
+      if (cozulen !== anahtar) setCozulenler((o) => new Map(o).set(anahtar, cozulen));
+      await listeyeEkle({ place_id: cozulen, ad: il.ad, primary_type: kayit.primary_type, lat: kayit.lat, lng: kayit.lng }, 'rehber', anahtar);
+    } finally {
+      cozulenKilit.current.delete(anahtar);
+      setCozuluyor((o) => {
+        const y = new Set(o);
+        y.delete(anahtar);
+        return y;
+      });
     }
   };
   // #598 değişiklik 1–2: gün bağlamında listede olan ama seçili günde olmayan yer — ✓ ve panel düğmesi listeden çıkarmaz, yeri
@@ -798,8 +888,6 @@ function Kesfet({
         };
       })
     : [];
-  // #401 KK6: + listeye ekler (gün bağlamı dahil, `listeyeEkle`), ✓ Keşfet'in çıkarmasıyla aynı.
-  const ilDegistir = (m: OnerilenMekan) => (havuzIdleri.has(m.place_id) ? cekmecedenCikar(m.place_id) : listeyeEkle(mekanHafifi(m), m.neden === 'rehber' ? 'rehber' : 'oneri'));
   const seciliGuneAtanir = !!seciliMekan && !!gunBaglami && !seciliGunde(seciliMekan);
   // #317 KK1: bağlantı yokken tek uyarı; değilse son işlem hatası ve öneri hatası (429 dahil).
   // #317 inceleme 1: ekleme ve öneri hatası (429 dahil) 5 sn sonra ya da panel kapanınca kalkar; "Bağlantı yok" bağlantı dönünce.
@@ -958,7 +1046,7 @@ function Kesfet({
       // Düzende (il listesi / öneriler) olmayan listedeki yerler: numarasız tikli pin (ad eldeki hafif veriden).
       ...havuz
         .filter(konumVar)
-        .filter((m) => !v24Tum.has(m.place_id) && !gundekiler.has(m.place_id))
+        .filter((m) => !pinliDuzen.has(m.place_id) && !ikizHedefleri.has(m.place_id) && !gundekiler.has(m.place_id))
         .map((m): HaritaPini => {
           const ad = havuzAdlari.data?.[m.place_id]?.ad ?? '';
           return { id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: ad, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) };
@@ -970,7 +1058,7 @@ function Kesfet({
         ? [{ id: `o:${aramaSonucu.place_id}`, konum: { lat: aramaSonucu.lat, lng: aramaSonucu.lng }, renk: renk.ana, tur: 'hap' as const, hapMetin: aramaSonucu.ad, erisim: aramaSonucu.ad }]
         : []),
     ],
-    [konaklamalar, havuz, v24Tum, gundekiler, havuzAdlari.data, ekleyenler, gunPinleri, aramaSonucu, havuzIdleri],
+    [konaklamalar, havuz, v24Tum, pinliDuzen, ikizHedefleri, gundekiler, havuzAdlari.data, ekleyenler, gunPinleri, aramaSonucu, havuzIdleri],
   );
   const v24ListendekiPinleri = useMemo(
     (): HaritaPini[] => [
@@ -1100,8 +1188,10 @@ function Kesfet({
         onBolgeDegisti={v24BolgeYaz}
         listede={v24Listede}
         ekleDurumu={(id, ad) => {
-          const m = havuz.find((x) => x.place_id === id);
-          const bekliyor = gorunenBekleyen.has(id);
+          // #902 KK4: il satırı listedeki ikizinin durumunu gösterir.
+          const gercek = ilGercek(id);
+          const m = havuz.find((x) => x.place_id === gercek);
+          const bekliyor = gorunenBekleyen.has(gercek);
           // #579 KK3 · #736 KK1: gün bağlamında + "Bugüne ekle" / "Cuma'ya ekle"; listede olup seçili günde olmayan yerin ✓'i
           // "{ad}, listende. {n}. güne eklemek için dokun." (eski çekmece satırıyla aynı metinler). #850 KK3: seçili günde zaten
           // olan yerin ✓'ine dokunmak bir şey yapmaz (`cekmecedenCikar`); "çıkarmak için dokun" yerine "{ad}, listende ve {n}. günde."
@@ -1109,23 +1199,30 @@ function Kesfet({
             ? gunBaglami
               ? gunEkleEtiketi(gunBaglami, bugunSirasi)
               : null
-            : !bekliyor && gunNo !== null && guneEklenir.has(id)
+            : !bekliyor && gunNo !== null && guneEklenir.has(gercek)
               ? t('ilOneri.listendeGuneEkle', { ad, n: gunNo })
               : !bekliyor && gunNo !== null && seciliGunde(m)
                 ? t('ilOneri.listendeGunde', { ad, n: gunNo })
                 : null;
-          return { mesgul: cekmeceMesgul === id || (!!m && (geciciMi(m) || atanan === id)), bekliyor, etiket };
+          // #902 KK2–KK3: çözülürken çark; ekleme düştüyse satırda kısa hata ve "Tekrar dene".
+          return { mesgul: cekmeceMesgul === gercek || cozuluyor.has(id) || (!!m && (geciciMi(m) || atanan === gercek)), bekliyor, etiket, hata: m ? null : (satirHatalari.get(id) ?? null) };
         }}
         onDegistir={(y) => {
+          // #401 KK6 · #902 KK2: il satırında + listeye ekler (gerekirse önce kimlik/konum çözülür), ✓ listedeki kaydı
+          // Keşfet'in çıkarmasıyla çıkarır. KK4: yalnız birebir ya da oturumda çözülen kimlikte; ad eşleşmesiyle bağlı ikiz
+          // "Eklendi" görünür ama buradan çıkarılmaz (Listendekiler'den çıkarılır), ikinci kez de eklenmez.
           if (ilListesi) {
-            const m = mekanOf(y);
-            if (m) void ilDegistir(m);
+            if (havuzIdleri.has(y.place_id)) return void cekmecedenCikar(y.place_id);
+            const ikiz = ilIkizleri.get(y.place_id);
+            if (ikiz && havuzIdleri.has(ikiz.gercek)) return ikiz.kesin ? void cekmecedenCikar(ikiz.gercek) : undefined;
+            const il = ilYeriBul(y.place_id);
+            if (il) void ilSatiriniEkle(il);
             return;
           }
-          // KK10: + listeye ekler (kaynak öneri ya da rehber, gün bağlamı dahil), ✓ çıkarır (Geri al bandı).
+          // KK10: + listeye ekler (kaynak öneri ya da rehber, gün bağlamı dahil), ✓ çıkarır (Geri al bandı). #902 KK3: hata satırda.
           if (havuzIdleri.has(y.place_id)) return void cekmecedenCikar(y.place_id);
           const h = oneriBul(y.place_id);
-          if (h) void listeyeEkle(h, rehberAcik ? 'rehber' : 'oneri');
+          if (h) void listeyeEkle(h, rehberAcik ? 'rehber' : 'oneri', y.place_id);
         }}
         onAc={(y) => {
           if (ilListesi) {

@@ -632,7 +632,10 @@
       "pinListedeAdsiz": "Listendeki yer",
       "adAc": "{ad}, ayrıntıları aç",
       "satirVurgu": "Haritada göster",
-      "harita": "Harita"
+      "harita": "Harita",
+      "satirHata": "Eklenemedi.",
+      "satirBaglanti": "Bağlantı yok.",
+      "satirSinir": "Bugünlük sınır doldu."
     }
   },
   "mekan": {

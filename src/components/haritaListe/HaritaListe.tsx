@@ -11,6 +11,7 @@ import { Harita } from '@/components/harita/Harita';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
 import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
+import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
@@ -58,8 +59,10 @@ type Props = {
   /**
    * Satırın + / ✓ durumu. `etiket`: düğmenin ekran okuyucu metni (verilirse; ör. gün bağlamında "Bugüne ekle", listede olup
    * seçili günde olmayan yerde "{ad}, listende. {n}. güne eklemek için dokun.").
+   * #902 KK3: `hata` — ekleme düştüyse satırda kısa hata ve "Tekrar dene" (mevcut `EklemeDurumSatiri` deseni; dokunuş
+   * `onDegistir` ile aynı denemeyi yineler).
    */
-  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null };
+  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null; hata?: string | null };
   onDegistir: (y: HaritaListeYeri) => void;
   /** KK6: satırdaki ada dokununca mekan paneli (mevcut). */
   onAc: (y: HaritaListeYeri) => void;
@@ -219,6 +222,7 @@ export function HaritaListe(p: Props) {
           mesgul={d?.mesgul ?? false}
           bekliyor={d?.bekliyor ?? false}
           ekleEtiketi={d?.etiket ?? null}
+          hata={d?.hata ?? null}
           vurgulu={vurgu === item.place_id}
           onPress={satirBas}
           onAc={satirAc}
@@ -338,6 +342,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
   mesgul,
   bekliyor,
   ekleEtiketi,
+  hata,
   vurgulu,
   onPress: onPressYer,
   onAc: onAcYer,
@@ -349,6 +354,8 @@ export const YerSatiri24 = memo(function YerSatiri24({
   mesgul: boolean;
   bekliyor: boolean;
   ekleEtiketi?: string | null;
+  /** #902 KK3: ekleme hatası (kısa metin); varken satırda "Tekrar dene". */
+  hata?: string | null;
   vurgulu: boolean;
   onPress: (y: HaritaListeYeri) => void;
   onAc: (y: HaritaListeYeri) => void;
@@ -360,7 +367,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
   const ekle = { listede, mesgul, bekliyor, onPress: onDegistir };
   const eylemler = [
     { name: 'ac', label: t('kesfet.v24.adAc', { ad: yer.ad }) },
-    ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : t('ilOneri.eylemEkle') }]),
+    ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : hata ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
   ];
   const eylem = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'ac') onAc();
@@ -370,7 +377,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
     <Pressable
       testID={`satir-${yer.place_id}`}
       accessibilityRole="button"
-      accessibilityLabel={[t(listede ? 'kesfet.v24.pinListede' : 'kesfet.v24.pinNumara', { n: yer.no, ad: yer.ad }), alt].filter(Boolean).join(', ')}
+      accessibilityLabel={[t(listede ? 'kesfet.v24.pinListede' : 'kesfet.v24.pinNumara', { n: yer.no, ad: yer.ad }), alt, hata].filter(Boolean).join(', ')}
       accessibilityHint={t('kesfet.v24.satirVurgu')}
       accessibilityState={{ selected: vurgulu }}
       accessibilityActions={eylemler}
@@ -397,6 +404,9 @@ export const YerSatiri24 = memo(function YerSatiri24({
             {alt}
           </Text>
         ) : null}
+        {/* #902 KK3: kanvasta satır hatası çizimi yok; uygulamanın mevcut hata satırı (#388 `EklemeDurumSatiri`: 12 uyarı
+            rengi + "Tekrar dene" 12/800 Lacivert) kullanılır. */}
+        {hata && !listede ? <EklemeDurumSatiri durum={{ metin: hata, tur: 'hata', tekrar: onDegistir }} pasif={mesgul} /> : null}
       </View>
       <V18EkleDugmesi ekle={ekle} etiket={ekleEtiketi ?? v18EkleEtiketi(yer.ad, ekle)} />
     </Pressable>
