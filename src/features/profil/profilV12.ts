@@ -40,6 +40,15 @@ export type ProfilGezisi = {
   uyesiyim: boolean;
   /** Profil sahibi dışındaki kişiler: baş harf, fotoğraf yalnız izleyenin de birlikte gezdiği kişininki. */
   kisiler: { harf: string; foto: string | null; /** Kişiye bağlı sabit yüz rengi sırası (0–2). */ renk: number }[];
+  /**
+   * #869 KK7 (20270109100000): ilk 3 durağın Google kimliği (ad canlı çözülür, saklanmaz). Yalnız izleyenin üyesi olduğu
+   * gezide dolu; eski sunucuda alan yok.
+   */
+  duraklar?: string[];
+  /** #869 KK7: sohbet fotoğraflarının `sohbet` kovasındaki yolu (en yeni 3); yalnız izleyenin üyesi olduğu gezide. */
+  fotolar?: string[];
+  /** #869 KK7: gezi hazır geziden kurulduysa o gezinin kapağı (kendi içeriğimiz). */
+  kapak?: string | null;
 };
 
 export type RozetSayilari = Partial<Record<RozetAdi, number>>;

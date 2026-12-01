@@ -207,8 +207,7 @@
     "yardimKonu": "Tripmate geri bildirim",
     "iban": "IBAN",
     "ibanNot": "Yalnız sana borcu olan seyahat arkadaşların görür; Bakiyeler'de yanında yazılır.",
-    "ibanGecersiz": "Bu IBAN geçerli görünmüyor.",
-    "esyaListem": "Eşya listem"
+    "ibanGecersiz": "Bu IBAN geçerli görünmüyor."
   },
   "profilV12": {
     "geri": "Geri",
@@ -261,18 +260,15 @@
       "henuzYok": "Henüz yok",
       "kazanildi": "{n} kazanıldı"
     },
-    "geziler": {
-      "baslik": "Gezileri",
-      "baslikKendi": "Gezilerin",
-      "satir": "{sehir} · {n} gün",
-      "kaldi": "{n} gün kaldı",
-      "bugun": "Bugün · {n}. gün",
-      "ac": "Aç",
-      "paylas": "Paylaş",
-      "rotayiAl": "Rotayı al",
-      "acEtiket": "{sehir} gezisini aç",
-      "paylasEtiket": "{sehir} gezisini paylaş",
-      "rotayiAlEtiket": "{sehir} gezisinin rotasını al"
+    "cizelge": {
+      "yilEtiket": "Yıla göre",
+      "tumu": "Tümü",
+      "sayi": "{n} gezi",
+      "gun": "{n} gün",
+      "yaklasan": "Yaklaşan · {n} gün",
+      "altSatir": "{n} durak · {tarih}",
+      "ayrac": " · ",
+      "yeniGezi": "Yeni gezi"
     },
     "planla": "{ad} ile gezi planla",
     "ilSecici": {
@@ -2069,12 +2065,21 @@
     "herGezi": "Her gezi",
     "esyaEkle": "Eşya ekle",
     "listem": {
-      "baslik": "Eşya listem",
-      "sayi": "{n} eşya",
       "tumu": "Tümü",
       "sil": "Sil",
       "yuklenemedi": "Eşya listen açılamadı.",
-      "tekrarDene": "Tekrar dene"
+      "tekrarDene": "Tekrar dene",
+      "yeniYerTutucu": "Yeni eşya yaz…",
+      "ekle": "Ekle",
+      "kategoriSecici": "Kategori: {kategori}",
+      "turSecici": "Gezi türü: {tur}",
+      "geziTuru": "Gezi türü",
+      "tamam": "Tamam",
+      "hap": "{ad} ({n})",
+      "sutunEsya": "Eşya",
+      "sutunKategori": "Kategori",
+      "sutunTur": "Gezi türü",
+      "satirEtiketi": "{ad}, {kategori}, {tur}"
     },
     "esya": {
       "baslikEkle": "Eşya ekle",

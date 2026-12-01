@@ -75,8 +75,7 @@ export default function AyarlarEkrani() {
 
         <View style={{ gap: 18 }}>
           <View>
-            {/* #800: profil eşya listesi (Çanta v20). */}
-            <Satir baslik={t('profil.esyaListem')} onPress={() => router.push('/esya-listem')} />
+            {/* #869 KK6: "Eşya listem" satırı kalktı; eşya listesi Profil › Çantam sekmesinde. */}
             <Satir baslik={t('profil.gizlilik')} deger={p ? t(`profilV12.gizlilikSecenek.${gorunenGizlilik(p.map_visibility)}`) : ''} onPress={() => setGizlilikAcik(true)} />
             <Satir baslik={t('profil.bildirimler')} onPress={ayarlar} />
             <Satir
