@@ -22,11 +22,16 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      oncekiKullanici.current = data.session?.user.id ?? null;
-      setSession(data.session);
-      setHazir(true);
-    });
+    // #858 KK1: okuma hata verirse (ör. bozuk kayıtlı oturum) kişi oturumsuz sayılır ama `hazir` yine true olur; buna bağlı
+    // ekranlar (paylaşım ve davet linki, açılış) sonsuz yüklemede kalmaz. `error` dönen yanıtta oturum zaten null gelir.
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        oncekiKullanici.current = data.session?.user.id ?? null;
+        setSession(data.session);
+      })
+      .catch(() => undefined)
+      .finally(() => setHazir(true));
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((olay, yeni) => {
