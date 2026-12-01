@@ -9,6 +9,11 @@ import { t } from '@/i18n';
 
 import YeniEkrani from '../../../app/(tabs)/yeni';
 
+// #895: şehir kapakları (RPC) testte `useSehirler` verisinden; kapak kuralı gerçek.
+jest.mock('@/features/icerik/sehirKapaklari', () => ({
+  ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
+  useSehirKapaklari: () => ({ data: jest.requireMock<{ useSehirler: () => { data?: unknown } }>('@/features/icerik/sorgular').useSehirler().data }),
+}));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));

@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { kapakAtfiOku, type KapakAtfi } from '@/features/icerik/kapakAtfi';
-import { sehirEslestir } from '@/features/icerik/sorgular';
+import { konumVar } from '@/lib/konum';
 import { supabase } from '@/lib/supabase';
 import type { Sehir } from '@/lib/tipler';
 
@@ -36,7 +36,7 @@ export function sade(ad: string): string {
     .toLocaleLowerCase('tr')
     .replace(/ı/g, 'i')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
+    .replace(/[\u0300-\u036f]/g, '');
 }
 
 /** Kartın şehri: önce kimlikle (hazır gezi `sehir_id`), sonra `sehirEslestir` (ad, yoksa merkeze 25 km), en son aksansız ad. */
@@ -51,8 +51,15 @@ export function kapakSehri(
   }
   const ad = yer.ad?.trim();
   if (!ad) return undefined;
-  const eslesen = sehirEslestir(sehirler as Sehir[], { ad, lat: yer.lat ?? null, lng: yer.lng ?? null });
-  if (eslesen) return eslesen;
+  // `sehirEslestir` (sorgular.ts) ile aynı kural; ağır sorgu modülüne bağlanmamak için burada: ad eşitliği, yoksa merkeze 25 km; en son aksansız ad.
+  const kucuk = ad.toLocaleLowerCase('tr');
+  const adla = sehirler.find((x) => x.ad.toLocaleLowerCase('tr') === kucuk);
+  if (adla) return adla;
+  const { lat, lng } = yer;
+  if (lat != null && lng != null) {
+    const yakin = sehirler.find((x) => konumVar(x) && Math.hypot((x.lat - lat) * 111, (x.lng - lng) * 111 * Math.cos((lat * Math.PI) / 180)) <= 25);
+    if (yakin) return yakin;
+  }
   const aranan = sade(ad);
   return sehirler.find((x) => sade(x.ad) === aranan);
 }
