@@ -75,14 +75,35 @@ export function v24OtelPini(id: string, konum: Konum, bicim: 'daire' | 'hap'): H
  * (`daire`), yakında isimli hap (`hap`). Listedeki yer turuncu tikli; numarası yoksa (listede olup düzende olmayan yer, arama
  * sonucu) rozetsiz / tikli. `arkadas`: başka üyenin eklediği yerde avatar (#769). `z`: çakışmada küçük numara üstte.
  */
-export function v24YerPini(p: { id: string; konum: Konum; bicim: 'daire' | 'hap'; ad: string; erisim: string; no?: number | null; listede?: boolean; z?: number; arkadas?: HaritaPini['arkadas'] }): HaritaPini {
-  const pin: HaritaPini = { id: p.id, konum: p.konum, renk: renk.ana, tur: p.bicim, hapMetin: p.ad, erisim: p.erisim };
+export function v24YerPini(p: { id: string; konum: Konum; bicim: 'daire' | 'hap'; ad: string; erisim?: string; no?: number | null; listede?: boolean; z?: number; arkadas?: HaritaPini['arkadas'] }): HaritaPini {
+  const pin: HaritaPini = { id: p.id, konum: p.konum, renk: renk.ana, tur: p.bicim, hapMetin: p.ad };
+  if (p.erisim !== undefined) pin.erisim = p.erisim;
   if (p.listede) pin.hapRozet = 'tik';
   else if (p.no != null) pin.hapRozet = 'numara';
   if (p.no != null) pin.etiket = String(p.no);
   if (p.z !== undefined) pin.z = p.z;
   if (p.arkadas) pin.arkadas = p.arkadas;
   return pin;
+}
+
+/** #758 KK4 (v18 pin planı): 14 pt Lacivert nokta (isimli hapa sığmayan yer). */
+export function v18NoktaPini(id: string, konum: Konum): HaritaPini {
+  return { id, konum, renk: renk.ana, tur: 'nokta' };
+}
+
+/** #758 KK4 (v18 pin planı): sayılı Lacivert küme balonu. */
+export function kumePini(id: string, konum: Konum, sayi: number): HaritaPini {
+  return { id, konum, renk: renk.ana, tur: 'kume', etiket: String(sayi) };
+}
+
+/** 3.3 Otel seçimi: seçilen otel (Gece kare + ev, sürüklenebilir). */
+export function secilenOtelPini(id: string, konum: Konum): HaritaPini {
+  return { id, tur: 'otel', konum, renk: renk.metin, surukle: true };
+}
+
+/** 3.3 Otel seçimi: otel adayı — beyaz hap "★ puan · ad"; seçili siyah. */
+export function otelAdayPini(p: { id: string; konum: Konum; ad: string; puan: number | null | undefined; secili: boolean }): HaritaPini {
+  return { id: p.id, tur: 'aday', konum: p.konum, renk: renk.metin, etiket: p.ad, puan: p.puan, secili: p.secili };
 }
 
 /** #310 KK4 (docs/05 §2 "Ben"): kullanıcının konumu — Gece nokta. Konum izni yoksa çağıran katmanı hiç açmaz. */

@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EkranBasligi } from '@/components/EkranBasligi';
 import { bolgedenUzaklasti, bolgeHesapla } from '@/components/harita/geo';
+import { odakIstegi } from '@/components/harita/cekirdek/kamera';
+import { otelAdayPini, secilenOtelPini } from '@/components/harita/cekirdek/pinler';
 import { BilgiHapi, EylemHapi, HaritaEkrani } from '@/components/harita/HaritaEkrani';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini } from '@/components/harita/tipler';
 import { Buton } from '@/components/ui/Buton';
@@ -127,7 +129,7 @@ function OtelFormu({
   const linkMi = linkGibiMi(sorgu);
   const oneriler = useOtelOnerileri(otel ? '' : sorgu, jeton, merkez, !linkMi);
 
-  const odakla = (lat: number, lng: number, zoom: number) => setOdak((o) => ({ konum: { lat, lng }, zoom, sayac: (o?.sayac ?? 0) + 1 }));
+  const odakla = (lat: number, lng: number, zoom: number) => setOdak((o) => odakIstegi(o, { lat, lng }, zoom));
 
   const otelSec = (secim: OtelGorunumu) => {
     setOtel(secim);
@@ -212,16 +214,8 @@ function OtelFormu({
   const uzaklasti = !!aramaBolgesi && !!bolge && bolgedenUzaklasti(bolge, aramaBolgesi);
 
   const pinler: HaritaPini[] = otel
-    ? [{ id: 'otel', tur: 'otel', konum: { lat: otel.lat, lng: otel.lng }, renk: renk.metin, surukle: true }]
-    : adaylar.map((a) => ({
-        id: a.place_id,
-        tur: 'aday',
-        konum: { lat: a.lat, lng: a.lng },
-        renk: renk.metin,
-        etiket: a.ad,
-        puan: a.puan,
-        secili: a.place_id === adayId,
-      }));
+    ? [secilenOtelPini('otel', { lat: otel.lat, lng: otel.lng })]
+    : adaylar.map((a) => otelAdayPini({ id: a.place_id, konum: { lat: a.lat, lng: a.lng }, ad: a.ad, puan: a.puan, secili: a.place_id === adayId }));
 
   return (
     <HaritaEkrani

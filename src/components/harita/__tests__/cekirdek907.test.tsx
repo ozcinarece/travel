@@ -84,11 +84,11 @@ describe('#907 KK3: tek gün çizgisi kuralı (#904 / #923)', () => {
     expect(a).toMatchObject({ noktalar: [A, B], kesik: true, ince: false, arac: true, tahmini: true });
   });
 
-  it('rota hiç gelmediyse yürüme bacağı gün renginde ince kesik kuş uçuşu; araba bacağı araba çizgisi (#311 KK3)', () => {
+  it('rota hiç gelmediyse yürüme ve araba bacağı gün renginde ince (3 dp) kesik kuş uçuşu; araba glifi kalır', () => {
     const y = gunCizgisi({ id: 'b', a: A, z: B, gunNo: 3, mod: 'yuru', rota: null });
-    expect(y).toMatchObject({ noktalar: [A, B], kesik: true, ince: true, tahmini: true, renk: gunRengi(3) });
-    const a = gunCizgisi({ id: 'b', a: A, z: B, gunNo: 3, mod: 'araba', rota: null });
-    expect(a).toMatchObject({ noktalar: [A, B], kesik: true, ince: false, arac: true, tahmini: true, renk: rotaRengi(3) });
+    expect(y).toMatchObject({ noktalar: [A, B], kesik: true, ince: true, tahmini: true, arac: false, renk: gunRengi(3) });
+    const a = gunCizgisi({ id: 'b', a: A, z: B, gunNo: 3, mod: 'araba', rota: null, sure: '~9 dk' });
+    expect(a).toMatchObject({ noktalar: [A, B], kesik: true, ince: true, tahmini: true, arac: true, renk: gunRengi(3), etiketIkon: 'araba' });
   });
 
   it('geçilen bacak gri ve hapsız; geçilmeyen bacakta süre hapı', () => {
@@ -295,9 +295,22 @@ describe('#907 KK1: sekiz harita ekranı aynı çekirdeği kullanır', () => {
   it('platform haritasını (`Harita`) yalnız çekirdek içe aktarır', () => {
     const disarida = dosyalar(kok)
       .filter((f) => !f.includes(join('components', 'harita', 'HaritaCekirdegi')))
-      .filter((f) => /from '(@\/components\/harita\/Harita|\.\/Harita)'/.test(readFileSync(f, 'utf8')))
+      // Statik ve dinamik içe aktarma (`import('…/Harita')`, web paylaşım parçası gibi).
+      .filter((f) => /(from |import\()'(@\/components\/harita\/Harita|\.\/Harita)'/.test(readFileSync(f, 'utf8')))
       .map((f) => relative(kok, f));
     expect(disarida).toEqual([]);
+  });
+
+  it('harita pinini çekirdek dışında elle kuran ekran yok (konum + renk + tür / rozet aynı nesnede)', () => {
+    const elle = dosyalar(kok)
+      .filter((f) => !f.includes(join('components', 'harita')))
+      .flatMap((f) =>
+        readFileSync(f, 'utf8')
+          .split('\n')
+          .filter((satir) => /\bkonum: /.test(satir) && /\brenk: /.test(satir) && /\b(tur|hapRozet): /.test(satir))
+          .map((satir) => `${relative(kok, f)}: ${satir.trim().slice(0, 80)}`),
+      );
+    expect(elle).toEqual([]);
   });
 
   it.each([

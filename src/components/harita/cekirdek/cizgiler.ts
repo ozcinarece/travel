@@ -2,8 +2,8 @@
 // - yürüme bacağı gerçek yürüme yolu (`polyline`) — düz çizgi, rota tonu;
 // - araba bacağı araba yolu (`drive_polyline`) — kesik, rota tonu, 4,5 dp (docs/05 §3, #136);
 // - bacağın yolu yoksa kuş uçuşu ve `tahmini` (ekran "yaklaşık" / gün notunu bundan çıkarır, #904 KK3);
-// - rota hiç gelmediyse yürüme bacağı kuş uçuşu ince kesik, gün renginde (docs/05 §3 "Rota gelene kadar"); araba bacağı yine
-//   araba çizgisi (#311 KK3: araç bacağı yürüyüş tahminine düşmez).
+// - rota hiç gelmediyse (yürüme ya da araba) kuş uçuşu ince 3 dp kesik, gün renginde (docs/05 §3 "Rota gelene kadar");
+//   araba bacağı `arac` bayrağını ve araba glifli hapını korur (#311 KK3: süre araç kestirimiyle).
 // Görünüm `Harita.native` / `Harita.web`'de (`HaritaCizgisi` bayrakları). Saf hesap; yeni Routes isteği yok.
 import { polylineCoz } from '@/lib/polyline';
 import { gunRengi, renk, rotaRengi } from '@/theme';
@@ -64,12 +64,10 @@ export function gunCizgisi(b: GunBacagi): HaritaCizgisi {
   const rota = b.renk ?? rotaRengi(b.gunNo);
   const araba = b.mod === 'araba';
   const hap = b.sure !== undefined ? { etiket: b.gecildi ? undefined : b.sure, etiketIkon: (araba ? 'araba' : 'yuru') as 'araba' | 'yuru', etiketRenk: rota } : {};
-  if (!b.rota && !araba) {
-    // docs/05 §3: yürüme bacağının rotası gelene kadar GÜN renginde 3 dp kesik kuş uçuşu.
-    return { id: b.id, noktalar: [b.a, b.z], renk: b.gecildi ? GECILEN_RENK : (b.renk ?? gunRengi(b.gunNo)), opaklik: CIZGI_OPAKLIK, kesik: true, ince: true, tahmini: true, arac: false, ...hap };
+  if (!b.rota) {
+    // docs/05 §3: rota gelene kadar GÜN renginde 3 dp kesik kuş uçuşu — yürüme ve araba bacağında aynı (tek kural).
+    return { id: b.id, noktalar: [b.a, b.z], renk: b.gecildi ? GECILEN_RENK : (b.renk ?? gunRengi(b.gunNo)), opaklik: CIZGI_OPAKLIK, kesik: true, ince: true, tahmini: true, arac: araba, ...hap };
   }
-  // #311 KK3 · #136: araba bacağı rota gelmese de araba çizgisi (rota tonu 4,5 dp kesik kuş uçuşu, `tahmini`); yürüyüş tahminine düşmez.
-  if (!b.rota) return { id: b.id, noktalar: [b.a, b.z], renk: b.gecildi ? GECILEN_RENK : rota, opaklik: CIZGI_OPAKLIK, kesik: true, ince: false, tahmini: true, arac: true, ...hap };
   const yuruYolu = araba ? null : b.rota.yuruYolu || null;
   const arabaYolu = araba ? b.rota.arabaYolu || null : null;
   return {

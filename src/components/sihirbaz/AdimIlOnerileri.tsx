@@ -5,6 +5,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { v24YerPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaPini } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { doluKategoriler, ilYeriMekani, kategoriAdi, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
@@ -16,7 +17,6 @@ import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
 import { haritaMerkezi, konumu, konumVar } from '@/lib/konum';
 import type { Mekan, Seyahat } from '@/lib/tipler';
-import { renk } from '@/theme';
 
 type Props = {
   seyahat: Seyahat;
@@ -67,7 +67,10 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
   const ekPinler = useCallback(
     (bicim: 'daire' | 'hap'): HaritaPini[] => [
       ...(otel && konumVar(otel) ? [otelPini(`otel:${otel.id}`, { lat: otel.lat, lng: otel.lng }, bicim)] : []),
-      ...havuz.filter(konumVar).filter((m) => !ilIle.has(m.place_id)).map((m): HaritaPini => ({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: '', erisim: t('kesfet.v24.pinListedeAdsiz') })),
+      ...havuz
+        .filter(konumVar)
+        .filter((m) => !ilIle.has(m.place_id))
+        .map((m): HaritaPini => v24YerPini({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, bicim, ad: '', listede: true, erisim: t('kesfet.v24.pinListedeAdsiz') })),
     ],
     [otel, havuz, ilIle],
   );

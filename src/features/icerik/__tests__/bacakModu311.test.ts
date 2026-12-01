@@ -76,6 +76,7 @@ describe('#311 KK5 yürüyüş ve araç karışık gün', () => {
     const [ab, bc, cd] = geziGunCizgileri([A, B, C, D], 0, rotalar);
     expect(ab.kesik).toBeFalsy();
     expect(ab.arac).toBeFalsy();
+    // Satır var, araç yolu yok: araba çizgisi (4,5 dp kesik kuş uçuşu).
     expect(bc).toEqual(expect.objectContaining({ id: 'gc:B>C', kesik: true, arac: true, noktalar: kus(B, C) }));
     expect(bc.ince).toBeFalsy();
     expect(cd.kesik).toBeFalsy();
@@ -117,8 +118,8 @@ describe('#311 KK3 rota yok', () => {
     const [ab, bc, cd] = geziGunCizgileri([A, B, C, D], 0);
     expect(ab).toEqual(expect.objectContaining({ kesik: true, ince: true }));
     expect(ab.arac).toBeFalsy();
-    expect(bc).toEqual(expect.objectContaining({ id: 'gc:B>C', kesik: true, arac: true, noktalar: kus(B, C) }));
-    expect(bc.ince).toBeFalsy();
+    // #907 KK3: rotası gelmemiş araç bacağı her ekranda tek kuralla 3 dp kesik kuş uçuşu (docs/05 §3); araç bayrağı kalır.
+    expect(bc).toEqual(expect.objectContaining({ id: 'gc:B>C', kesik: true, arac: true, ince: true, noktalar: kus(B, C) }));
     expect(cd).toEqual(expect.objectContaining({ kesik: true, ince: true }));
   });
 
