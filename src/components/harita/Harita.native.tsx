@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PixelRatio, StyleSheet, View, useWindowDimensions } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
-import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, pinCapasi, pinZ, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { ACIK_HARITA_STILI } from './haritaStili';
 
 import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
@@ -38,6 +38,7 @@ export function Harita({
   onPinSuruklendi,
   onBolgeDegisti,
   onKaydir,
+  onElle,
   altBosluk = 0,
   ustBosluk = 0,
   sigdir,
@@ -221,7 +222,7 @@ export function Harita({
       // #758 KK10: yalnız parmak hareketi (Google `REASON_GESTURE`; `animateToRegion` / `fitToCoordinates` değil) ve yalnız
       // kaydırma: hareket bitince merkez anlamlı kaydıysa ve zoom değişmediyse (`kaydirmaMi`) `onKaydir`.
       onRegionChangeStart={
-        onKaydir
+        onKaydir || onElle
           ? (b, d) => {
               if (d?.isGesture && !kaydirmaBasi.current) kaydirmaBasi.current = bolgeHesapla({ lat: b.latitude, lng: b.longitude }, b.latitudeDelta, b.longitudeDelta);
             }
@@ -232,6 +233,7 @@ export function Harita({
         const bas = kaydirmaBasi.current;
         kaydirmaBasi.current = null;
         if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
+        if (bas && onElle && elleMi(bas, yeni, olcu)) onElle();
         taniSayaclari.bolgeOlayi += 1;
         setBolge(yeni);
         setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));

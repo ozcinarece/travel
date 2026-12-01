@@ -32,7 +32,12 @@ export type HaritaPini = {
    * ev, `hapMetin`), nokta = 14 pt lacivert nokta, kume = sayılı lacivert balon (`etiket` = sayı), gun = gün renginde 22 pt
    * numaralı daire (KK8, `opaklik` 0,9, önerilerin altında) · varsayılan: standart iğne.
    */
-  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun';
+  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire';
+  /**
+   * #835 KK4 (kanvas `YerEkle_v24_TumIl`): `daire` = 30 pt numaralı beyaz daire (2,5 pt lacivert kenar); `hapRozet` 'tik' turuncu
+   * dolu daire + tik, 'ev' 28 pt lacivert daire + beyaz ev. Çizim sırası `z` (sıra numarası küçük olan üstte).
+   */
+  z?: number;
   /**
    * #758 KK4: hap pininin solundaki rozet — lacivert daire içinde numara (`etiket`), turuncu tik (listede) ya da ev (otel).
    * Yok: rozetsiz hap (KK11, seçili numarasız "Yakınında" sonucu).
@@ -145,6 +150,8 @@ export type HaritaProps = {
   onBolgeDegisti?: (bolge: HaritaBolgesi) => void;
   /** #758 KK10: kullanıcı haritayı parmakla kaydırmaya başladı (programla kamera hareketinde çağrılmaz). */
   onKaydir?: () => void;
+  /** #835 KK3: kullanıcı haritayı parmakla kaydırdı ya da yakınlaştırdı (hareket bitince; programla kamera hareketinde değil). */
+  onElle?: () => void;
   /** #47 A1: alt paneli kadar harita dolgusu (Google logosu panelin üstünde kalır). */
   altBosluk?: number;
   /** #55 §A6: ekranın üstünden bu kadar px (başlık alanı) içine düşen rota hapları gizlenir. */

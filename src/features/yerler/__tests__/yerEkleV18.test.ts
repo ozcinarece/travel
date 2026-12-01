@@ -1,17 +1,15 @@
-// #758 Parça 1: Yer ekle v18 saf kuralları — bölge hapları (KK3, Bolu benzeri sabit veri), isimli pin / nokta / küme planı
+// #758 Parça 1: Yer ekle v18 saf kuralları — (bölge hapları #835 ile `haritaV24.bolgeleriTuret`e taşındı) isimli pin / nokta / küme planı
 // (KK4–KK5), pin hapı adı kısaltması ve satırdaki kuş uçuşu uzaklık (KK6).
 import { describe, expect, it } from '@jest/globals';
 
 import { bolgeHesapla, GUN_PIN_CAP, isaretciImzasi, kaydirmaMi, kisaAd, mesafeM, pinZ, v18Capasi } from '@/components/harita/geo';
 import type { HaritaBolgesi } from '@/components/harita/tipler';
 import {
-  BOLGE_ESIGI_M,
   GUN_PIN_OPAKLIK,
   KART_PIN_PAYI_PT,
   KUME_KAPALI_ZOOM,
   YAKININDA_CIPLERI,
   YAKININDA_YARICAP_M,
-  bolgeHaplari,
   ekleyenBilgisi,
   gorunurGunPinleri,
   gunDurakPinleri,
@@ -20,82 +18,18 @@ import {
   listedekiGunleri,
   listendeAltSatir,
   listendeNoktaRengi,
-  kisaYerAdi,
   oneriPinPlani,
   pinErisimEtiketi,
   uzaklikMetni,
   yakinindaAnahtari,
   yakinindaYokMetni,
-  type BolgeYeri,
   type PlanYeri,
 } from '@/features/yerler/yerEkleV18';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
 import { gunRengi, renk } from '@/theme';
 
-// Bolu benzeri: otel şehir merkezinde; Gölcük (~10 km güney), Abant (~28 km batı), Yedigöller (~24 km kuzey) çevresi.
+
 const OTEL = { lat: 40.7356, lng: 31.6061 };
-const y = (sira: number, ad: string, lat: number, lng: number): BolgeYeri => ({ place_id: `p${sira}`, ad, sira, lat, lng });
-const BOLU: BolgeYeri[] = [
-  y(1, 'Gölcük Tabiat Parkı', 40.645, 31.6264),
-  y(2, 'Abant Gölü', 40.6094, 31.2781),
-  y(3, 'Yedigöller', 40.9431, 31.7417),
-  y(4, 'Bolu Müzesi', 40.7362, 31.6075),
-  y(5, 'Kültür Parkı', 40.733, 31.612),
-  y(6, 'Göl Evi Kahvaltı', 40.648, 31.632),
-  y(7, 'Abant Kahvaltı', 40.605, 31.285),
-  y(9, 'Gölcük Doğa Kafe', 40.642, 31.62),
-];
-
-describe('#758 KK3 bölge hapları', () => {
-  it('Bolu: Tüm il · Merkez (otele en yakın grup) · "<kısa ad> çevresi" · tek yerlik grupta yalnız ad', () => {
-    const haplar = bolgeHaplari(BOLU, OTEL, 'Bolu');
-    expect(haplar.map((h) => h.metin)).toEqual(['Tüm Bolu', 'Merkez', 'Gölcük çevresi', 'Abant çevresi', 'Yedigöller']);
-    // Tüm il bütün yerleri, gruplar kendi yerlerini kapsar.
-    expect(haplar[0].noktalar).toHaveLength(BOLU.length);
-    expect(haplar[1].noktalar).toEqual([
-      { lat: 40.7362, lng: 31.6075 },
-      { lat: 40.733, lng: 31.612 },
-    ]);
-    expect(haplar[2].noktalar).toHaveLength(3);
-    expect(haplar[4].noktalar).toEqual([{ lat: 40.9431, lng: 31.7417 }]);
-  });
-
-  it('en çok 5 hap; gruplar en üst sıradaki yerlerine göre (girdi sırası önemsiz)', () => {
-    const fazla = [...BOLU, y(10, 'Mudurnu Çarşısı', 40.465, 31.205), y(8, 'Seben Kaya Evleri', 40.41, 31.575)];
-    const haplar = bolgeHaplari([...fazla].reverse(), OTEL, 'Bolu');
-    expect(haplar).toHaveLength(5);
-    expect(haplar.map((h) => h.metin)).toEqual(['Tüm Bolu', 'Merkez', 'Gölcük çevresi', 'Abant çevresi', 'Yedigöller']);
-  });
-
-  it('≤ 8 km zincirleme: A–B ve B–C yakınsa A–C uzak olsa da tek grup', () => {
-    const a = y(1, 'A Yeri', 40.0, 31.0);
-    const b = y(2, 'B Yeri', 40.054, 31.0);
-    const c = y(3, 'C Yeri', 40.108, 31.0);
-    expect(mesafeM(a, b)).toBeLessThanOrEqual(BOLGE_ESIGI_M);
-    expect(mesafeM(a, c)).toBeGreaterThan(BOLGE_ESIGI_M);
-    const d = y(4, 'D Yeri', 41.0, 31.0);
-    const haplar = bolgeHaplari([a, b, c, d], null, 'İl');
-    expect(haplar.map((h) => h.metin)).toEqual(['Tüm İl', 'A çevresi', 'D Yeri']);
-    expect(haplar[1].noktalar).toHaveLength(3);
-  });
-
-  it('tek grup varsa hap satırı yok', () => {
-    const a = y(1, 'A Yeri', 40.0, 31.0);
-    const b = y(2, 'B Yeri', 40.054, 31.0);
-    expect(bolgeHaplari([a, b], OTEL, 'İl')).toEqual([]);
-    expect(bolgeHaplari([a], OTEL, 'İl')).toEqual([]);
-  });
-
-  it('merkez yoksa "Merkez" hapı yok; yer yoksa hap yok', () => {
-    expect(bolgeHaplari(BOLU, null, 'Bolu').map((h) => h.metin)).toEqual(['Tüm Bolu', 'Gölcük çevresi', 'Abant çevresi', 'Yedigöller', 'Bolu çevresi']);
-    expect(bolgeHaplari([], OTEL, 'Bolu')).toEqual([]);
-  });
-
-  it('kısa ad: adın ilk sözcüğü', () => {
-    expect(kisaYerAdi('Gölcük Tabiat Parkı')).toBe('Gölcük');
-    expect(kisaYerAdi('  Abant Gölü ')).toBe('Abant');
-  });
-});
 
 // Görünüm: 390 × 844 pt ekranda ~0,04° (≈ 10 px / 0,001°) — 40 pt ≈ 0,0019° enlem.
 const BOLGE: HaritaBolgesi = { merkez: { lat: 40.7, lng: 31.6 }, latDelta: 0.08, lngDelta: 0.04, yaricapM: 2000, zoom: 12 };
@@ -239,11 +173,11 @@ describe('#758 KK8 gün pinleri', () => {
     expect(isaretciImzasi(pinler[0], false, false)).not.toBe(isaretciImzasi({ ...pinler[0], arkadas: undefined }, false, false));
   });
 
-  it('gün daireleri öneri noktalarının altında; çapa merkezde, 22 pt kutu', () => {
+  it('gün daireleri öneri noktalarının altında; çapa merkezde, 24 pt kutu (#835)', () => {
     const p = gunDurakPinleri([durak('d1', 'g1', 'm1', 'a')], gunler, havuz)[0];
     expect(pinZ(p)).toBeLessThan(pinZ({ id: 'o:x', konum: p.konum, renk: '#000', tur: 'nokta' }));
     expect(v18Capasi(p)).toEqual({ x: 0.5, y: 0.5 });
-    expect(GUN_PIN_CAP).toBe(22);
+    expect(GUN_PIN_CAP).toBe(24);
   });
 });
 

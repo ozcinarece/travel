@@ -1,6 +1,8 @@
 // #139 KK4 (kanvas 7): alt çubuk — "N mekan / K bölge · ~S saat" + Mandalina "Planı kur →". Hiç mekan yoksa "Haritaya geç".
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { FotoKutusu } from '@/components/gezi/GeziParcalari';
+import { useIlFotolari } from '@/features/icerik/ilOnerileri';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
 import { gunEki } from '@/features/sihirbaz/planKur';
@@ -20,14 +22,21 @@ type Props = {
    * çubukları tam dolu ve arkalarında sabit 24 px kırmızı parça. Taşma yokken doluluk gün sayısına ulaştıysa "G gün dolu".
    */
   doluluk?: { gun: number; dolu: number; cubuklar: number[]; sigmayan?: number };
+  /**
+   * #835 KK8–KK9 (UX önerileri kanvası `Sihirbaz_v24_AltCubuk`): il listesi düzeni. Boşken "Beğendiğin yerleri + ile ekle" ve
+   * gri "Planı kur" ("Haritaya geç" yok); seçilince en çok 3 küçük fotoğraf (30 pt, köşe 9, 2 pt beyaz kenar, −8 bindirme; foto
+   * yoksa kategori karosu `FotoKutusu`) + "N yer" (16/800) + doluluk satırı (13, #5B6178) + 52 pt Mandalina "Planı kur ›".
+   */
+  v24?: { secilenler: { id: string; tip: string | null }[] };
 };
 
 /** #443 inceleme 3: kanvas genişliği; altında ya da büyük yazıda doluluk metni ikinci satıra iner. */
 export const DOLULUK_TEK_SATIR_GENISLIK = 390;
 
-export function PlanCubugu({ ozet, onPlaniKur, onHaritayaGec, yukleniyor, doluluk }: Props) {
+export function PlanCubugu({ ozet, onPlaniKur, onHaritayaGec, yukleniyor, doluluk, v24 }: Props) {
   const bos = ozet.mekan === 0;
   const { width, fontScale } = useWindowDimensions();
+  if (v24) return <PlanCubugu24 ozet={ozet} doluluk={doluluk} secilenler={v24.secilenler} onPlaniKur={onPlaniKur} yukleniyor={yukleniyor} />;
   const tasma = !!doluluk && (doluluk.sigmayan ?? 0) > 0;
   const tamDolu = !!doluluk && !tasma && doluluk.dolu >= doluluk.gun;
   // #445 KK4: taşmada metin her genişlikte "N yer"in altına iner.
@@ -102,7 +111,71 @@ export function PlanCubugu({ ozet, onPlaniKur, onHaritayaGec, yukleniyor, dolulu
   );
 }
 
+function PlanCubugu24({ ozet, doluluk, secilenler, onPlaniKur, yukleniyor }: { ozet: Props['ozet']; doluluk: Props['doluluk']; secilenler: { id: string; tip: string | null }[]; onPlaniKur: () => void; yukleniyor?: boolean }) {
+  const bos = ozet.mekan === 0;
+  // KK9: ilk 3 seçilenin fotoğrafı (il listesinin ortak foto önbelleği); yoksa kategori karosu.
+  const ilk = secilenler.slice(0, 3);
+  const fotoVerisi = useIlFotolari(ilk.map((x) => x.id)).data;
+  const fotolar = ilk.map((x) => ({ ...x, uri: fotoVerisi?.[x.id] ?? null }));
+  const tasma = !!doluluk && (doluluk.sigmayan ?? 0) > 0;
+  const tamDolu = !!doluluk && !tasma && doluluk.dolu >= doluluk.gun;
+  return (
+    <View style={s.cubuk24} testID="plan-cubugu-v24">
+      {bos ? null : (
+        <View style={s.fotolar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {fotolar.slice(0, 3).map((f, i) => (
+            <FotoKutusu key={f.id} uri={f.uri} tip={f.tip} boyut={30} kose={9} stil={[s.foto24, i > 0 && { marginLeft: -8 }]} />
+          ))}
+        </View>
+      )}
+      <View style={s.metin24}>
+        {bos ? (
+          <Text style={s.baslik24}>{t('sihirbaz.onerilenler.ozetBosV24')}</Text>
+        ) : (
+          <>
+            <Text style={s.baslik24}>{t('sihirbaz.onerilenler.ozetYer', { n: ozet.mekan })}</Text>
+            {doluluk ? (
+              <Text style={s.doluluk24}>
+                {tasma ? (
+                  <>
+                    {t('sihirbaz.onerilenler.ozetDoldu', { gun: doluluk.gun })}
+                    <Text style={s.sigmiyor}>{t('sihirbaz.onerilenler.ozetSigmiyor', { k: doluluk.sigmayan ?? 0 })}</Text>
+                  </>
+                ) : tamDolu ? (
+                  t('sihirbaz.onerilenler.ozetDolulukTam', { gun: doluluk.gun })
+                ) : (
+                  t('sihirbaz.onerilenler.ozetDoluluk', { gun: doluluk.gun, dolu: gunEki(doluluk.dolu) })
+                )}
+              </Text>
+            ) : null}
+          </>
+        )}
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('sihirbaz.onerilenler.planiKur')} accessibilityState={{ disabled: bos || !!yukleniyor, busy: !!yukleniyor }} disabled={bos || !!yukleniyor} onPress={onPlaniKur} style={({ pressed }) => [s.dugme24, bos && s.dugme24Bos, pressed && { opacity: 0.85 }]}>
+        {yukleniyor ? (
+          <ActivityIndicator color={renk.metin} />
+        ) : (
+          <>
+            <Text style={[s.dugmeMetin24, bos && { color: anaV5.ikincil }]}>{t('sihirbaz.onerilenler.planiKur')}</Text>
+            {bos ? null : <Ikon ad="ileri" boyut={16} renk={renk.metin} kalinlik={2.6} />}
+          </>
+        )}
+      </Pressable>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  // Kanvas: 12 üst / 30 alt (kabuğun 10'una 20 eklenir).
+  cubuk24: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, paddingBottom: 20, borderTopWidth: 1, borderTopColor: anaV5.cizgi, marginHorizontal: -16, paddingHorizontal: 16 },
+  fotolar: { flexDirection: 'row' },
+  foto24: { borderWidth: 2, borderColor: renk.zemin },
+  metin24: { flex: 1, minWidth: 0 },
+  baslik24: { fontFamily: yazi.ekstra, fontSize: 16, color: renk.metin },
+  doluluk24: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
+  dugme24: { height: 52, paddingHorizontal: 22, borderRadius: 26, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dugme24Bos: { backgroundColor: anaV5.cizgi },
+  dugmeMetin24: { fontFamily: yazi.ekstra, fontSize: 16, color: renk.metin },
   cubuk: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: renk.ayrac },
   baslik: { ...baslikStili(18), color: renk.metin },
   satir: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },

@@ -2,7 +2,7 @@
 // kuralları — bölge hapları (KK3), isimli pin / nokta / küme planı (KK4–KK5) ve satırdaki kuş uçuşu uzaklık (KK6). Hepsi
 // eldeki il listesinden ve kendi konum verimizden; Google / Routes isteği yok.
 // #758 Parça 2: gün pinleri (KK8), arkadaş rozeti (KK9), "Yakınında" çipleri (KK11) ve pinlerin ekran okuyucu metni (KK13).
-import { kisaAd, mesafeM } from '@/components/harita/geo';
+import { mesafeM } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import type { OneriCipi } from '@/features/yerler/api';
 import { ilkAd } from '@/features/paylasim/baslik';
@@ -10,77 +10,12 @@ import { t } from '@/i18n';
 import type { Durak, Gun, Mekan, Uye } from '@/lib/tipler';
 import { gunRengi, renk, yerEkleV18 } from '@/theme';
 
-// ---------------------------------------------------------------- KK3 bölge hapları
-
-/** KK3: aralarında bu kadar (m) ya da daha az olan yerler aynı bölgede. */
-export const BOLGE_ESIGI_M = 8000;
-/** KK3: "Tüm {il}" dahil en çok bu kadar hap. */
-export const EN_COK_BOLGE_HAPI = 5;
-
-export type BolgeYeri = { place_id: string; ad: string; sira: number; lat: number; lng: number };
-export type BolgeHapi = { id: string; metin: string; noktalar: Konum[] };
-
-/** Hap metnindeki kısa ad: adın ilk sözcüğü ("Gölcük Tabiat Parkı" → "Gölcük", "Abant Gölü" → "Abant"). */
-export function kisaYerAdi(ad: string): string {
-  return ad.trim().split(/\s+/)[0] ?? '';
-}
-
-/**
- * KK3: il listesindeki konumlu yerler yakınlıkla gruplanır — aralarında ≤ 8 km olan yerler aynı grupta (zincirleme: A–B ve
- * B–C yakınsa üçü bir grup). Seyahat merkezine (ya da otele) en yakın grup "Merkez"; diğerleri "<grubun en üst sıradaki
- * yerinin kısa adı> çevresi", tek yerlik grupta yalnız ad. İlk hap "Tüm {il}" (bütün yerler); Merkez ondan hemen sonra
- * (kanvas), kalanlar en üst sıradaki yerlerine göre; en çok 5 hap. Tek grup varsa hap satırı yok (boş liste): haplar
- * aynı yerleri gösterirdi.
- */
-export function bolgeHaplari(yerler: readonly BolgeYeri[], merkez: Konum | null, ilAdi: string): BolgeHapi[] {
-  if (yerler.length === 0) return [];
-  const sirali = [...yerler].sort((a, b) => a.sira - b.sira);
-  // Birleşim–bul (union-find): her yakın çift aynı köke bağlanır.
-  const ana = sirali.map((_, i) => i);
-  const kok = (i: number): number => (ana[i] === i ? i : (ana[i] = kok(ana[i])));
-  for (let i = 0; i < sirali.length; i++)
-    for (let j = i + 1; j < sirali.length; j++) {
-      if (mesafeM(sirali[i], sirali[j]) > BOLGE_ESIGI_M) continue;
-      const a = kok(i);
-      const b = kok(j);
-      // Kök her zaman daha üst sıradaki (küçük indeks) yer: grubun en üst sıradaki yeri köktür.
-      if (a !== b) ana[Math.max(a, b)] = Math.min(a, b);
-    }
-  const gruplar = new Map<number, BolgeYeri[]>();
-  sirali.forEach((y, i) => {
-    const k = kok(i);
-    gruplar.set(k, [...(gruplar.get(k) ?? []), y]);
-  });
-  // Map sırası kök indeksine göre: en üst sıradaki yeri daha üstte olan grup önce.
-  const liste = [...gruplar.entries()].sort((a, b) => a[0] - b[0]).map(([, g]) => g);
-  if (liste.length < 2) return [];
-  const merkezGrubu = merkez ? enYakinGrup(liste, merkez) : -1;
-  const haplar: BolgeHapi[] = [{ id: 'tum', metin: t('kesfet.v18.tumIl', { il: ilAdi }), noktalar: sirali.map(konumu) }];
-  if (merkezGrubu >= 0) haplar.push({ id: `bolge:${liste[merkezGrubu][0].place_id}`, metin: t('kesfet.v18.merkez'), noktalar: liste[merkezGrubu].map(konumu) });
-  liste.forEach((g, i) => {
-    if (i === merkezGrubu) return;
-    const ust = g[0];
-    haplar.push({ id: `bolge:${ust.place_id}`, metin: g.length > 1 ? t('kesfet.v18.cevresi', { ad: kisaYerAdi(ust.ad) }) : kisaAd(ust.ad), noktalar: g.map(konumu) });
-  });
-  return haplar.slice(0, EN_COK_BOLGE_HAPI);
-}
+// #835: v18 bölge hapları (`bolgeHaplari`) kalktı; v24 bölgeleri `haritaV24.bolgeleriTuret` (KK2).
 
 function konumu(y: Konum): Konum {
   return { lat: y.lat, lng: y.lng };
 }
 
-function enYakinGrup(gruplar: BolgeYeri[][], merkez: Konum): number {
-  let en = -1;
-  let enD = Infinity;
-  gruplar.forEach((g, i) => {
-    const d = Math.min(...g.map((y) => mesafeM(merkez, y)));
-    if (d < enD) {
-      enD = d;
-      en = i;
-    }
-  });
-  return en;
-}
 
 // ---------------------------------------------------------------- KK4–KK5 pin planı
 
@@ -340,6 +275,8 @@ export function yakinindaYokMetni(id: (typeof YAKININDA_CIPLERI)[number]['id']):
  * Web'de işaretçinin `title`'ı, native'de Marker'ın `accessibilityLabel`'ı (`isaretciErisimi`).
  */
 export function pinErisimEtiketi(p: HaritaPini): string | null {
+  // #835 KK11: v24 daire ve hap pinleri ad ve sırayla (`erisim` hazır gelir).
+  if ((p.tur === 'daire' || p.tur === 'hap') && p.erisim) return p.erisim;
   if (p.tur === 'kume') return t('kesfet.v18.kumeEtiket', { n: p.etiket ?? '' });
   if (p.tur === 'gun') return p.erisim ?? null;
   if (p.tur !== 'hap') return null;

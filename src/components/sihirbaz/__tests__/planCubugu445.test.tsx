@@ -34,7 +34,7 @@ describe('#445 alt çubuk taşma hali', () => {
 
   it('kısmi dolulukta bugünkü metin kalır, taşma parçası yok', () => {
     render(cubuk({ gun: 2, dolu: 1.2, cubuklar: [1, 0.2], sigmayan: 0 }));
-    expect(screen.getByText("· 2 günün 1,2'si dolu")).toBeTruthy();
+    expect(screen.getByText("2 günün 1,2'si dolu")).toBeTruthy();
     expect(screen.queryByTestId('tasma-parcasi')).toBeNull();
   });
 
@@ -83,7 +83,7 @@ describe('#445 alt çubuk taşma hali', () => {
   it('taşma yokken büyük yazıda iki satır sınırı korunur', () => {
     mockFontScale = 2;
     render(cubuk({ gun: 2, dolu: 1.2, cubuklar: [1, 0.2], sigmayan: 0 }));
-    expect(screen.getByText("· 2 günün 1,2'si dolu").props.numberOfLines).toBe(2);
+    expect(screen.getByText("2 günün 1,2'si dolu").props.numberOfLines).toBe(2);
     mockFontScale = 1;
   });
 
