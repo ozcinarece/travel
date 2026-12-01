@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Rozet } from '@/components/ui/Rozet';
 import { t } from '@/i18n';
+import { hazirGeziKapagi, type SehirKapagi } from '@/features/icerik/sehirKapaklari';
 import type { Gezi } from '@/lib/tipler';
 import { baslikStili, kose, renk, yazi } from '@/theme';
 
@@ -13,15 +14,16 @@ import { Kalp } from './Kalp';
 /** Fotoğrafı olmayan gezide yer tutucu zeminler (kanvas: Buz mavisi, açık Mandalina, açık mavi, açık yeşil). */
 const ZEMINLER = ['#c9d2f2', '#ffe2cc', '#dce6ff', '#e3f5ee'];
 
-type Props = { gezi: Gezi; buyuk?: boolean; sira?: number; onPress: () => void; /** Büyük kartta kalp (kaydet); yönetim önizlemesinde kapalı. */ kalp?: boolean; genislik?: number };
+type Props = { gezi: Gezi; buyuk?: boolean; sira?: number; onPress: () => void; /** Büyük kartta kalp (kaydet); yönetim önizlemesinde kapalı. */ kalp?: boolean; genislik?: number; /** #895 KK2: gezinin kapağı yoksa şehrinki. */ sehirKapaklari?: readonly SehirKapagi[] };
 
-export function GeziKarti({ gezi, buyuk, sira = 0, onPress, kalp, genislik }: Props) {
+export function GeziKarti({ gezi, buyuk, sira = 0, onPress, kalp, genislik, sehirKapaklari }: Props) {
+  const kapak = hazirGeziKapagi(gezi, sehirKapaklari);
   const zemin = ZEMINLER[sira % ZEMINLER.length];
   const alt = [t('anasayfa.mekanSayisi', { n: gezi.mekan_sayisi }), gezi.sehirler?.ad].filter(Boolean).join(' · ');
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={gezi.baslik} onPress={onPress} style={({ pressed }) => [s.kart, buyuk ? null : { width: genislik ?? 232 }, pressed && { opacity: 0.9 }]}>
       <View style={[buyuk ? s.fotoBuyuk : s.fotoKucuk, { backgroundColor: zemin }]}>
-        {gezi.kapak_url ? <Foto source={{ uri: gezi.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+        {kapak ? <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
         <Rozet metin={t('anasayfa.gunlukGezi', { n: gezi.gun_sayisi })} tur={buyuk ? 'vurgu' : 'gece'} stil={s.rozet} />
         {buyuk && kalp ? (
           <View style={s.kalp}>

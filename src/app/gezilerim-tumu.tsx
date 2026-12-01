@@ -7,6 +7,8 @@ import { DavetlerBolumu } from '@/components/davet/DavetlerBolumu';
 import { EkranBasligi } from '@/components/EkranBasligi';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { SecimEkrani, secimBildirimAlti } from '@/components/seyahatler/SecimModu';
+import { seyahatKapagi } from '@/features/anasayfa/v9';
+import { useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { SeyahatlerimListesi } from '@/components/seyahatler/SeyahatlerimListesi';
 import { KisaBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
 import { useDavetEylemleri, useDavetlerim } from '@/features/davet/uygulamaIci';
@@ -29,6 +31,8 @@ export default function GezilerimTumuEkrani() {
   const bildirim = useKisaBildirim();
   const davet = useDavetEylemleri(bildirim.goster);
   const seyahatler = useSeyahatler();
+  // #895 KK2: seçim modunda da şehrin BO kapağı.
+  const sehirKapaklari = useSehirKapaklari();
   const gecmis = useMemo(() => biten(siniflandir(seyahatler.data ?? [])), [seyahatler.data]);
   const davetler = bolum === 'davetler';
   const geri = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/(menu)/seyahatler'));
@@ -46,7 +50,7 @@ export default function GezilerimTumuEkrani() {
   if (secim.acik)
     return (
       <SafeAreaView style={s.ekran} edges={['top']}>
-        <SecimEkrani secim={secim} liste={secilebilir} tekrarKurulur={gecmisIdler} onTekrarKur={tekrarKur} />
+        <SecimEkrani secim={secim} liste={secilebilir} kapak={(sy) => seyahatKapagi(sy, sehirKapaklari.data)} tekrarKurulur={gecmisIdler} onTekrarKur={tekrarKur} />
         {/* #763 KK2: hata sonrası mod açık kaldığında sonuç bildirimi alt çubuğun üstünde görünür. */}
         <KisaBildirim metin={bildirim.metin} alt={secimBildirimAlti(alan.bottom)} />
       </SafeAreaView>

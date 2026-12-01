@@ -9,6 +9,8 @@ import type { Arkadas, ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
 import { gecenZaman } from '@/features/arkadaslar/zaman';
 import { yerelTarih } from '@/lib/zaman';
 
+// #895: şehir kapakları (RPC) testte boş; kapak kuralı gerçek.
+jest.mock('@/features/icerik/sehirKapaklari', () => ({ ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'), useSehirKapaklari: () => ({ data: [] }) }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/components/seyahatler/SeyahatKapagi', () => ({ SeyahatKapagi: () => null }));
 const mockPush = jest.fn();

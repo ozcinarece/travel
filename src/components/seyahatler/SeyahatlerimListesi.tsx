@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
+import { seyahatKapagi } from '@/features/anasayfa/v9';
+import { useSehirKapaklari, type Kapak } from '@/features/icerik/sehirKapaklari';
 import { seritAdimMetni, useSeritAdimi } from '@/features/anasayfa/serit';
 import { useSeyahatDurumlari, type SeyahatDurumu } from '@/features/seyahatler/durum';
 import { erisimEylemi, erisimEylemleri, useSeyahatEylemleri, type Eylem } from '@/features/seyahatler/eylemler';
@@ -42,6 +44,9 @@ export function SeyahatlerimListesi({
   onUzunBas?: (sy: SeyahatOzet) => void;
 }) {
   const durumlar = useSeyahatDurumlari();
+  // #895 KK2: seyahatin kapağı yoksa şehrin BO kapağı (taslak şehir dahil).
+  const sehirKapaklari = useSehirKapaklari();
+  const kapak = (sy: SeyahatOzet) => seyahatKapagi(sy, sehirKapaklari.data);
   const { session } = useOturum();
   const { eylemler } = useSeyahatEylemleri(onBildirim);
   const uzunBas = (sy: SeyahatOzet) => onUzunBas?.(sy);
@@ -66,11 +71,11 @@ export function SeyahatlerimListesi({
       {enYakin ? (
         <>
           <Text style={s.baslikYaklasan}>{t('seyahatler.yaklasan')}</Text>
-          <BuyukKart seyahat={enYakin} eylemler={eylemler(enYakin, false)} onPress={() => ac(enYakin.id)} onUzunBas={() => uzunBas(enYakin)} />
+          <BuyukKart seyahat={enYakin} kapak={kapak(enYakin)} eylemler={eylemler(enYakin, false)} onPress={() => ac(enYakin.id)} onUzunBas={() => uzunBas(enYakin)} />
           {digerYaklasan.length > 0 ? (
             <View style={{ paddingTop: 14 }}>
               {digerYaklasan.map((sy) => (
-                <Satir key={sy.id} seyahat={sy} alt={yaklasanAlt(sy, durumlar.data?.get(sy.id))} eylemler={eylemler(sy, false)} onPress={() => ac(sy.id)} onUzunBas={() => uzunBas(sy)} />
+                <Satir key={sy.id} seyahat={sy} kapak={kapak(sy)} alt={yaklasanAlt(sy, durumlar.data?.get(sy.id))} eylemler={eylemler(sy, false)} onPress={() => ac(sy.id)} onUzunBas={() => uzunBas(sy)} />
               ))}
             </View>
           ) : null}
@@ -80,7 +85,7 @@ export function SeyahatlerimListesi({
         <>
           {gecmisBasligi ? <Text style={s.baslikGecmis}>{t('seyahatler.gecmis')}</Text> : null}
           {gecmis.map((sy) => (
-            <Satir key={sy.id} seyahat={sy} alt={gecmisAlt(sy, benimId)} eylemler={eylemler(sy, true)} onPress={() => ac(sy.id)} onUzunBas={() => uzunBas(sy)} />
+            <Satir key={sy.id} seyahat={sy} kapak={kapak(sy)} alt={gecmisAlt(sy, benimId)} eylemler={eylemler(sy, true)} onPress={() => ac(sy.id)} onUzunBas={() => uzunBas(sy)} />
           ))}
         </>
       ) : null}
@@ -128,7 +133,7 @@ export function kalanEtiketi(sy: Pick<SeyahatOzet, 'start_date' | 'tz'>, simdi =
   return kalan <= 0 ? t('seyahatlerim.gezide', { n: 1 - kalan }) : t('anasayfa.v5.kalan', { n: kalan });
 }
 
-function BuyukKart({ seyahat, eylemler, onPress, onUzunBas }: { seyahat: SeyahatOzet; eylemler: Eylem[]; onPress: () => void; onUzunBas: () => void }) {
+function BuyukKart({ seyahat, kapak, eylemler, onPress, onUzunBas }: { seyahat: SeyahatOzet; kapak: Kapak | null; eylemler: Eylem[]; onPress: () => void; onUzunBas: () => void }) {
   const adim = useSeritAdimi(seyahat);
   const adimMetni = adim ? seritAdimMetni(adim) : null;
   const kalan = kalanEtiketi(seyahat);
@@ -145,7 +150,7 @@ function BuyukKart({ seyahat, eylemler, onPress, onUzunBas }: { seyahat: Seyahat
       onLongPress={onUzunBas}
       style={({ pressed }) => [s.buyuk, pressed && s.basili]}>
       <View>
-        <SeyahatKapagi kimlik={seyahat.id} yukseklik={190} kose={16} />
+        <SeyahatKapagi kimlik={seyahat.id} yukseklik={190} kose={16} kapak={kapak} />
         {kalan ? (
           <View style={s.kalan}>
             <Text style={s.kalanMetin}>{kalan}</Text>
@@ -178,7 +183,7 @@ function BuyukKart({ seyahat, eylemler, onPress, onUzunBas }: { seyahat: Seyahat
   );
 }
 
-function Satir({ seyahat, alt, eylemler, onPress, onUzunBas }: { seyahat: SeyahatOzet; alt: string; eylemler: Eylem[]; onPress: () => void; onUzunBas: () => void }) {
+function Satir({ seyahat, kapak, alt, eylemler, onPress, onUzunBas }: { seyahat: SeyahatOzet; kapak: Kapak | null; alt: string; eylemler: Eylem[]; onPress: () => void; onUzunBas: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -188,7 +193,7 @@ function Satir({ seyahat, alt, eylemler, onPress, onUzunBas }: { seyahat: Seyaha
       onPress={onPress}
       onLongPress={onUzunBas}
       style={({ pressed }) => [s.satir, pressed && s.basili]}>
-      <SeyahatKapagi kimlik={seyahat.id} yukseklik={56} genislik={56} kose={12} />
+      <SeyahatKapagi kimlik={seyahat.id} yukseklik={56} genislik={56} kose={12} kapak={kapak} />
       <View style={s.metinler}>
         <Text style={s.satirAd} numberOfLines={1}>
           {seyahatAdi(seyahat)}
