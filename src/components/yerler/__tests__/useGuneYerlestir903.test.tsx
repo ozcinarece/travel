@@ -41,6 +41,30 @@ describe('#903 KK1 useGuneYerlestir', () => {
       expect(ekran.getByText(t('guneYerlestir.eklendi', { n: 2 }))).toBeTruthy();
     });
   });
+  it('art arda iki atama aynı günde aynı order_key almaz (ikincisi öncekinin ardından: `sonrasi`)', async () => {
+    mockAta.mockClear();
+    mockAta.mockResolvedValueOnce({ order_key: 'k1' }).mockResolvedValueOnce({ order_key: 'k2' });
+    const { result } = renderHook(() => useGuneYerlestir('t1', jest.fn()));
+    for (const ad of ['Bir', 'İki']) {
+      act(() => result.current.goster({ place_id: `p-${ad}`, ad, lat: 40.78, lng: 31.6 }));
+      const ekran = render(<>{result.current.bildirim(12)}</>);
+      fireEvent.press(ekran.getByText(t('guneYerlestir.gun', { n: 2 })));
+      ekran.unmount();
+    }
+    await waitFor(() => expect(mockAta).toHaveBeenCalledTimes(2));
+    expect(mockAta.mock.calls[0][0]).toMatchObject({ gunId: 'g2', sonrasi: undefined });
+    expect(mockAta.mock.calls[1][0]).toMatchObject({ gunId: 'g2', sonrasi: 'k1' });
+  });
+  it('atama hata verirse bildirim kapanır, sonra hata metni', async () => {
+    mockAta.mockRejectedValueOnce(new Error('ag'));
+    const onHata = jest.fn();
+    const { result } = renderHook(() => useGuneYerlestir('t1', onHata));
+    act(() => result.current.goster({ place_id: 'p1', ad: 'Abant Gölü', lat: 40.78, lng: 31.6 }));
+    const ekran = render(<>{result.current.bildirim(12)}</>);
+    fireEvent.press(ekran.getByText(t('guneYerlestir.gun', { n: 2 })));
+    await waitFor(() => expect(onHata).toHaveBeenCalledWith(t('kesfet.guneEklenemedi')));
+    expect(result.current.acik).toBe(false);
+  });
   it('Geri al yeri listeden çıkarır ve bildirimi kapatır', async () => {
     const { result } = renderHook(() => useGuneYerlestir('t1', jest.fn()));
     act(() => result.current.goster({ place_id: 'p1', ad: 'Abant Gölü', lat: 40.78, lng: 31.6 }));

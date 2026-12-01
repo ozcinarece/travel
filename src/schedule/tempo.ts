@@ -176,8 +176,31 @@ export const UZAK_GUN_M = 15_000;
 /** #903 KK2: boş gün varken dolu gün yalnız bu mesafenin altındaysa önerilir. */
 export const BOS_GUN_VARKEN_M = 3_000;
 
-/** #903 KK2: öneri için gün — durakların konumları ve planlı süresi (dk; ziyaret + yol). */
-export type OneriGunu = { id: string; index: number; duraklar: Konum[]; planliDk: number };
+/**
+ * #903 KK2: öneri için gün — konumlu durakların konumları, (konumsuzlar dahil) gerçek durak sayısı ve planlı süresi
+ * (dk; `planliDk`).
+ */
+export type OneriGunu = { id: string; index: number; duraklar: Konum[]; durakSayisi: number; planliDk: number };
+
+/**
+ * #903 KK2 · KK3: günün planlı süresi (dk) — tek ortak hesap ("Hangi güne?" rozeti, güne yerleştir bildirimi, Planı kur).
+ * Durak süreleri + ardışık konumlu duraklar arası kuş uçuşu kestirim (yürüyüş; 40 dk'yı aşan bacak taksi). Konumsuz durağın
+ * yalnız süresi sayılır. Otel bacakları ve açılış boşlukları sayılmaz.
+ */
+export function planliDk(duraklar: { dakika: number; konum: Konum | null }[]): number {
+  let dk = 0;
+  let onceki: Konum | null = null;
+  for (const d of duraklar) {
+    dk += d.dakika;
+    if (!d.konum) continue;
+    if (onceki) {
+      const yuru = kestirimYuruyusSn(onceki, d.konum);
+      dk += (yuru <= TAKSI_ESIGI_SN ? yuru : kestirimTaksiSn(onceki, d.konum)) / 60;
+    }
+    onceki = d.konum;
+  }
+  return dk;
+}
 
 /**
  * #903 KK2: puan (küçük = iyi) — yakınlık (en yakın durağa km) + doluluk (planlı saat). 1 saatlik yük ≈ 1 km uzaklık.
@@ -196,9 +219,10 @@ export function gunPuani(konum: Konum | null, g: OneriGunu): number {
  */
 export function dengeliGun(konum: Konum | null, gunler: OneriGunu[]): string | null {
   const adaylar = [...gunler].sort((a, b) => a.index - b.index).filter((g) => g.planliDk <= DOLU_GUN_DK);
-  const bos = adaylar.filter((g) => g.duraklar.length === 0);
-  const dolu = adaylar.filter((g) => g.duraklar.length > 0);
-  const enYakin = (g: OneriGunu) => (konum ? Math.min(...g.duraklar.map((d) => mesafeM(konum, d))) : Infinity);
+  // Boş gün gerçek durak sayısıyla: yalnız konumsuz durakları olan gün boş sayılmaz (yakınlığı bilinmez, uzak sayılır).
+  const bos = adaylar.filter((g) => g.durakSayisi === 0);
+  const dolu = adaylar.filter((g) => g.durakSayisi > 0);
+  const enYakin = (g: OneriGunu) => (konum && g.duraklar.length ? Math.min(...g.duraklar.map((d) => mesafeM(konum, d))) : Infinity);
   const enIyi = (liste: OneriGunu[]) => liste.reduce<OneriGunu | null>((e, g) => (!e || gunPuani(konum, g) < gunPuani(konum, e) ? g : e), null)?.id ?? null;
   if (bos.length === 0) return enIyi(dolu);
   if (dolu.length === 0 || dolu.every((g) => enYakin(g) > UZAK_GUN_M)) return bos[0].id;

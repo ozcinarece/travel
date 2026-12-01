@@ -10,7 +10,7 @@ import { konumu } from '@/lib/konum';
 import type { Durak, Gun, Mekan, Oy, Seyahat } from '@/lib/tipler';
 import { googleGunu, type Periyot } from '@/schedule/acilis';
 import { enUcuzEklemeIndeksi, programHesapla, type Program, type ProgramDuragi, type YuruyusKaynagi } from '@/schedule/program';
-import { dengeliGun, type OneriGunu } from '@/schedule/tempo';
+import { dengeliGun, planliDk, type OneriGunu } from '@/schedule/tempo';
 
 export type ListemSiralama = 'plan' | 'oy';
 
@@ -179,8 +179,7 @@ export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; dur
     konum,
     sirali.map((g): OneriGunu => {
       const duraklar = gunDuraklari(g, p.duraklar.filter((d) => d.place_ref !== p.mekan.id), p.mekanIle).filter((d) => !d.skipped);
-      const program = duraklar.length ? gunProgrami(g, duraklar, p) : null;
-      return { id: g.id, index: g.index, duraklar: duraklar.flatMap((d) => (d.konum ? [d.konum] : [])), planliDk: program ? Math.max(0, program.bitisDk - program.baslangicDk) : 0 };
+      return { id: g.id, index: g.index, duraklar: duraklar.flatMap((d) => (d.konum ? [d.konum] : [])), durakSayisi: duraklar.length, planliDk: planliDk(duraklar) };
     }),
   );
   const aday = secenekler.find((x) => x.gun.id === oneri);

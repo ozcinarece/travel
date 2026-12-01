@@ -2,9 +2,9 @@
 // "N. güne eklendi" ve kapanış, 6 sn zaman aşımı, arka arkaya eklemede süre baştan, 4'ten fazla günde yatay kaydırma.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 
-import { GuneYerlestirBildirimi, kutuAltMetni } from '@/components/yerler/GuneYerlestirBildirimi';
+import { GuneYerlestirBildirimi, kutuAltMetni, YERLESTIRILDI_OKUYUCU_MS } from '@/components/yerler/GuneYerlestirBildirimi';
 import { YERLESTIR_BILDIRIMI_MS, YERLESTIRILDI_MS, yerlestirmeGunleri, type YerlestirmeKutusu } from '@/features/yerler/gunBaglami';
 import { t } from '@/i18n';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
@@ -62,6 +62,39 @@ describe('#903 KK1 GuneYerlestirBildirimi', () => {
     expect(onKapat).toHaveBeenCalledTimes(1);
   });
 
+  it('atama sürerken (mesgul) 6 sn süre işlemez; bitince baştan başlar', () => {
+    const onKapat = jest.fn();
+    const ekran = render(<GuneYerlestirBildirimi {...ortak} onKapat={onKapat} ad="Abant Gölü" kutular={[kutu(1, 0)]} onerilenId="g1" eklenenGun={null} olay={1} mesgul />);
+    act(() => jest.advanceTimersByTime(10000));
+    expect(onKapat).not.toHaveBeenCalled();
+    ekran.rerender(<GuneYerlestirBildirimi {...ortak} onKapat={onKapat} ad="Abant Gölü" kutular={[kutu(1, 0)]} onerilenId="g1" eklenenGun={null} olay={1} mesgul={false} />);
+    act(() => jest.advanceTimersByTime(YERLESTIR_BILDIRIMI_MS));
+    expect(onKapat).toHaveBeenCalledTimes(1);
+  });
+
+  it('ekran okuyucu açıkken 6 sn kapanma yok; "eklendi" daha uzun kalır. "Kalsın" ≥ 44 pt, "Geri al" dokunma alanı ≥ 44 pt', async () => {
+    const okuyucu = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    const onKapat = jest.fn();
+    const ekran = render(<GuneYerlestirBildirimi {...ortak} onKapat={onKapat} ad="Abant Gölü" kutular={[kutu(1, 0)]} onerilenId="g1" eklenenGun={null} olay={1} />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    act(() => jest.advanceTimersByTime(60000));
+    expect(onKapat).not.toHaveBeenCalled();
+    const kalsin = ekran.getByText(t('guneYerlestir.kalsin')).parent?.parent;
+    expect(StyleSheet.flatten(kalsin?.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    const geriAl = ekran.getByRole('button', { name: t('guneYerlestir.geriAl') });
+    const pay = geriAl.props.hitSlop as { top: number; bottom: number };
+    expect(19 + pay.top + pay.bottom).toBeGreaterThanOrEqual(44);
+    ekran.rerender(<GuneYerlestirBildirimi {...ortak} onKapat={onKapat} ad="Abant Gölü" kutular={[kutu(1, 1)]} onerilenId="g1" eklenenGun={1} olay={1} />);
+    act(() => jest.advanceTimersByTime(YERLESTIRILDI_MS));
+    expect(onKapat).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(YERLESTIRILDI_OKUYUCU_MS));
+    expect(onKapat).toHaveBeenCalledTimes(1);
+    okuyucu.mockRestore();
+  });
+
   it('4\'ten fazla gün yatay kayar', () => {
     const ekran = render(<GuneYerlestirBildirimi {...ortak} ad="Abant Gölü" kutular={[1, 2, 3, 4, 5].map((n) => kutu(n, 0))} onerilenId="g1" eklenenGun={null} olay={1} />);
     expect(ekran.getByTestId('gune-yerlestir-kayan').props.horizontal).toBe(true);
@@ -84,6 +117,11 @@ describe('#903 KK1 · KK2 yerlestirmeGunleri', () => {
       ['g1', 2],
       ['g2', 0],
     ]);
+    expect(s.onerilenId).toBe('g2');
+  });
+  it('yalnız konumsuz durağı olan gün boş sayılmaz: 1 durak gösterir, öneri gerçekten boş 2. gün', () => {
+    const s = yerlestirmeGunleri([gun(1), gun(2)], [durak('g1', 'konumsuz', 'a0')], [{ id: 'konumsuz', lat: null, lng: null } as unknown as Pick<Mekan, 'id' | 'lat' | 'lng'>], { lat: 40.73, lng: 31.6 });
+    expect(s.kutular.map((k) => k.durakSayisi)).toEqual([1, 0]);
     expect(s.onerilenId).toBe('g2');
   });
   it('yakın yer (<3 km) dolu güne önerilir', () => {

@@ -1,12 +1,12 @@
 // #903 KK2 · KK4: dengeli gün önerisi senaryoları (boş gün, dolu gün, uzak yer, yakın yer).
 import { describe, expect, it } from '@jest/globals';
 
-import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, dengeliGun, gunPuani, UZAK_GUN_M, type OneriGunu } from '../tempo';
+import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, dengeliGun, gunPuani, kestirimTaksiSn, kestirimYuruyusSn, planliDk, UZAK_GUN_M, type OneriGunu } from '../tempo';
 
 // 1 km ≈ 1/111,2 derece enlem.
 const merkez = { lat: 40.73, lng: 31.6 };
 const kuzeye = (km: number) => ({ lat: merkez.lat + km / 111.2, lng: merkez.lng });
-const gun = (id: string, index: number, duraklar: { lat: number; lng: number }[], planliDk: number): OneriGunu => ({ id, index, duraklar, planliDk });
+const gun = (id: string, index: number, duraklar: { lat: number; lng: number }[], planliDk: number, durakSayisi = duraklar.length): OneriGunu => ({ id, index, duraklar, durakSayisi, planliDk });
 
 describe('#903 dengeliGun', () => {
   it('eşikler: ~7 saat, 15 km, 3 km', () => {
@@ -41,6 +41,23 @@ describe('#903 dengeliGun', () => {
     const g2 = gun('g2', 2, [kuzeye(-2)], 60);
     expect(gunPuani(merkez, g1)).toBeGreaterThan(gunPuani(merkez, g2));
     expect(dengeliGun(merkez, [g1, g2])).toBe('g2');
+  });
+
+  it('yalnız konumsuz durakları olan gün boş sayılmaz (gerçek durak sayısı)', () => {
+    // g1: 2 konumsuz durak → boş değil; g2 gerçekten boş → g2 (g1 "ilk boş gün" seçilmez).
+    expect(dengeliGun(merkez, [gun('g1', 1, [], 120, 2), gun('g2', 2, [], 0)])).toBe('g2');
+    // Boş gün yoksa konumsuz duraklı gün de aday (yakınlığı bilinmez, yalnız doluluk).
+    expect(dengeliGun(merkez, [gun('g1', 1, [], 60, 1), gun('g2', 2, [kuzeye(1)], 300)])).toBe('g1');
+  });
+
+  it('planliDk: süreler + ardışık konumlu duraklar arası kestirim; konumsuz durağın yalnız süresi; uzak bacak taksi', () => {
+    expect(planliDk([])).toBe(0);
+    expect(planliDk([{ dakika: 60, konum: merkez }, { dakika: 30, konum: null }])).toBe(90);
+    const yakin = planliDk([{ dakika: 60, konum: merkez }, { dakika: 60, konum: kuzeye(1) }]);
+    expect(yakin).toBeGreaterThan(120);
+    expect(yakin).toBeCloseTo(120 + kestirimYuruyusSn(merkez, kuzeye(1)) / 60);
+    const uzak = planliDk([{ dakika: 60, konum: merkez }, { dakika: 60, konum: kuzeye(30) }]);
+    expect(uzak).toBeCloseTo(120 + kestirimTaksiSn(merkez, kuzeye(30)) / 60);
   });
 
   it('durağı olmayan gezide ilk boş gün; konumsuz yerde boş gün', () => {

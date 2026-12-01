@@ -732,7 +732,8 @@ function Kesfet({
       if (ekranAcik.current) setYerlestir((o) => (ayni(o) ? { ...o!, mesgul: false, eklenenGun: g.index } : o));
     } catch {
       if (!ekranAcik.current) return;
-      setYerlestir((o) => (ayni(o) ? { ...o!, mesgul: false } : o));
+      // Bildirim kapanır, sonra hata (hata metni bildirimin altında kaybolmasın).
+      setYerlestir((o) => (ayni(o) ? null : o));
       setHata(t('kesfet.guneEklenemedi'));
     }
   };

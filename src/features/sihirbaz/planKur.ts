@@ -9,7 +9,7 @@
 import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
 import { konumu, konumVar } from '@/lib/konum';
-import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, kestirimTaksiSn, kestirimYuruyusSn, TAKSI_ESIGI_SN } from '@/schedule/tempo';
+import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, kestirimTaksiSn, kestirimYuruyusSn, planliDk, TAKSI_ESIGI_SN } from '@/schedule/tempo';
 
 /**
  * #318: `lat`/`lng` null = Google koordinatı boşalmış mekan; yol hesabına girmez, sıranın sonuna eklenir.
@@ -257,7 +257,8 @@ function dagit(
   const yerlesebilir = new Set(sira.filter(girebilir).map((m) => m.id));
   // #903 KK3: "Hangi güne?" önerisiyle aynı kural (`dengeliGun`) — planlı süresi ~7 saati (`DOLU_GUN_DK`) geçen gün yeni kota
   // almaz; yeni yerler boş ve az dolu günlere gider. Her gün doluysa kota eskisi gibi (kota aşımı yolu en az duraklı güne koyar).
-  const doluGun = sirali.map((_, k) => dolu[k].dk > DOLU_GUN_DK);
+  // Planlı süre "Hangi güne?" ve güne yerleştir bildirimiyle aynı ortak hesap (`planliDk`; otel bacağı sayılmaz).
+  const doluGun = sirali.map((g) => planliDk((secenek.mevcut?.get(g.id) ?? []).map((x) => ({ dakika: x.dakika, konum: konumu(x) }))) > DOLU_GUN_DK);
   // #903 KK3: boş gün (mevcut durağı yok, ~7 saati geçmemiş) varken yeni yer, durağı olan güne yalnız o günün mevcut
   // duraklarından birine `BOS_GUN_VARKEN_M`'den yakınsa girer (konumsuz yer girmez); yoksa boş günlere dağılır.
   const mevcutKonumlar = sirali.map((g) => (secenek.mevcut?.get(g.id) ?? []).flatMap((x) => konumu(x) ?? []));

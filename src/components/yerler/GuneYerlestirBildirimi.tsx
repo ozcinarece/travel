@@ -4,8 +4,8 @@
 // "N durak" ya da "boş" 11/700). Önerilen gün 2 pt turuncu çerçeve ve "önerilen · …". En altta "Şimdilik listede kalsın".
 // Kutuya dokununca o güne eklenir: bildirim "2. güne eklendi" olur ve kapanır. 6 sn dokunulmazsa kapanır (yer listede kalır).
 // 4'ten fazla günde kutular yatay kayar (dördü sığacak genişlikte).
-import { useEffect, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Ikon } from '@/components/ui/Ikon';
 import { YERLESTIR_BILDIRIMI_MS, YERLESTIRILDI_MS, type YerlestirmeKutusu } from '@/features/yerler/gunBaglami';
@@ -31,6 +31,10 @@ type Props = {
   alt?: number;
 };
 
+/** Ekran okuyucu açıkken "N. güne eklendi" duyurusunun okunabilmesi için. */
+export const YERLESTIRILDI_OKUYUCU_MS = 5000;
+/** "Geri al" (14 pt yazı, ~19 pt) dokunma alanı ≥ 44 pt; görünen düzen kanvastaki gibi kalır. */
+const GERI_AL_PAYI = { top: 13, bottom: 13, left: 12, right: 12 };
 const KENAR = 12;
 const IC = 14;
 const ARA = 8;
@@ -47,11 +51,33 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
   useEffect(() => {
     kapat.current = onKapat;
   }, [onKapat]);
-  // 6 sn dokunulmazsa kapanır; güne konunca kısa süre "N. güne eklendi" görünür, sonra kapanır. Yeni eklemede süre baştan.
+  // Ekran okuyucu açıkken 6 sn kapanma yok (kullanıcı kutulara ulaşmadan kapanmasın); "eklendi" de daha uzun kalır.
+  const [okuyucu, setOkuyucu] = useState(false);
   useEffect(() => {
-    const z = setTimeout(() => kapat.current(), eklenenGun === null ? YERLESTIR_BILDIRIMI_MS : YERLESTIRILDI_MS);
+    let canli = true;
+    // `Sekme.tsx` (#838) gibi: okunamazsa kapalı say.
+    Promise.resolve()
+      .then(() => AccessibilityInfo.isScreenReaderEnabled())
+      .then(
+        (v) => {
+          if (canli) setOkuyucu(!!v);
+        },
+        () => undefined,
+      );
+    const abone = AccessibilityInfo.addEventListener?.('screenReaderChanged', (v: boolean) => setOkuyucu(v));
+    return () => {
+      canli = false;
+      abone?.remove();
+    };
+  }, []);
+  // 6 sn dokunulmazsa kapanır; güne konunca kısa süre "N. güne eklendi" görünür, sonra kapanır. Yeni eklemede süre baştan.
+  // Atama sürerken (mesgul) süre işlemez.
+  useEffect(() => {
+    if (mesgul) return;
+    if (eklenenGun === null && okuyucu) return;
+    const z = setTimeout(() => kapat.current(), eklenenGun === null ? YERLESTIR_BILDIRIMI_MS : okuyucu ? YERLESTIRILDI_OKUYUCU_MS : YERLESTIRILDI_MS);
     return () => clearTimeout(z);
-  }, [olay, eklenenGun]);
+  }, [olay, eklenenGun, mesgul, okuyucu]);
   const listeMetni = t('guneYerlestir.listeneEklendi', { ad });
   const ust = eklenenGun === null ? listeMetni : t('guneYerlestir.eklendi', { n: eklenenGun });
   useOlayDuyurusu(eklenenGun === null ? `${listeMetni}. ${t('guneYerlestir.soru')}` : ust, `${String(olay)}:${eklenenGun ?? ''}`);
@@ -99,7 +125,7 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
           )}
         </Text>
         {eklenenGun === null ? (
-          <Pressable accessibilityRole="button" onPress={onGeriAl} hitSlop={10} disabled={mesgul}>
+          <Pressable accessibilityRole="button" onPress={onGeriAl} hitSlop={GERI_AL_PAYI} disabled={mesgul}>
             <Text style={s.geriAl}>{t('guneYerlestir.geriAl')}</Text>
           </Pressable>
         ) : null}
@@ -140,6 +166,6 @@ const s = StyleSheet.create({
   nokta: { width: 8, height: 8, borderRadius: 4 },
   kutuGun: { fontFamily: yazi.ekstra, fontSize: 14, color: r.metin },
   kutuAlt: { fontFamily: yazi.kalin, fontSize: 11, color: r.ikincil },
-  kalsin: { minHeight: 32, alignItems: 'center', justifyContent: 'center' },
+  kalsin: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   kalsinMetin: { fontFamily: yazi.kalin, fontSize: 13, color: r.ikincil },
 });

@@ -66,6 +66,8 @@ export function GezilecekYerler({ seyahat, il, yerler, onGeri }: Props) {
       const eklenen = await ekle.mutateAsync({ place_id: y.place_id, primary_type: y.primary_type, lat: y.lat, lng: y.lng, default_minutes: panelSure[y.place_id] ?? y.dakika, kaynak: y.neden === 'rehber' ? 'rehber' : 'oneri' });
       if (eklenen?.yeni) yerlestir.goster(y);
     } catch {
+      // #903: açık yerleştirme bildirimi kapanır; hata metni altında kaybolmasın.
+      yerlestir.kapat();
       setBildirim(t('sihirbaz.onerilenler.ekleHata'));
     } finally {
       setMesgulId(null);

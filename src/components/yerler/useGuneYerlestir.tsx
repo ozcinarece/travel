@@ -1,6 +1,7 @@
-// #903 KK1: gün bağlamı olmayan ekleme noktaları (Gezilecek yerler, şehir rehberi) için "Hangi güne koyalım?" bildirimi —
+// #903 KK1: gün bağlamı olmayan ekleme noktaları (Gezilecek yerler, şehir rehberi, sohbet) için "Hangi güne koyalım?" bildirimi —
 // Yer ekle'deki (`kesfet.tsx`) davranışın aynısı: yeni eklenen yerden sonra açılır, kutuya dokununca yer o günün sonuna eklenir
 // ("N. güne eklendi" olur ve kapanır), "Geri al" yeri listeden çıkarır, 6 sn sonra kapanır, arka arkaya eklemede tek bildirim.
+// Hata olursa bildirim kapanır, sonra `onHata` (hata metni bildirimin altında kaybolmasın).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { GuneYerlestirBildirimi } from '@/components/yerler/GuneYerlestirBildirimi';
@@ -29,6 +30,10 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
       acik.current = false;
     };
   }, []);
+  // kesfet `guneAta` gibi (#599 KK6 · #621 KK2): atamalar sıraya girer; her güne son verilen `order_key` tutulur, art arda iki
+  // atama aynı anahtarı almaz (durak listesi henüz yenilenmemiş olsa da).
+  const kuyruk = useRef<Promise<unknown>>(Promise.resolve());
+  const sonVerilen = useRef(new Map<string, string>());
 
   /** Yeni eklenen yer için bildirimi açar (gezinin günü yoksa açılmaz). */
   const goster = useCallback(
@@ -49,14 +54,21 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
     if (!b || !seyahatId || b.mesgul || b.eklenenGun !== null) return;
     setDurum({ ...b, mesgul: true });
     const ayni = (o: Durum | null) => !!o && o.sayac === b.sayac;
+    const is = kuyruk.current
+      .catch(() => undefined)
+      .then(async () => {
+        const mekan = await listedekiMekan(seyahatId, b.placeId);
+        const guncel = (await duraklar.refetch()).data ?? duraklar.data ?? [];
+        const sonuc = await ata.mutateAsync({ mekan, gunId: g.id, mevcut: undefined, gunDuraklari: guncel.filter((d) => d.day_id === g.id), sonrasi: sonVerilen.current.get(g.id) });
+        if (sonuc?.order_key) sonVerilen.current.set(g.id, sonuc.order_key);
+      });
+    kuyruk.current = is;
     try {
-      const mekan = await listedekiMekan(seyahatId, b.placeId);
-      const guncel = (await duraklar.refetch()).data ?? duraklar.data ?? [];
-      await ata.mutateAsync({ mekan, gunId: g.id, mevcut: undefined, gunDuraklari: guncel.filter((d) => d.day_id === g.id) });
+      await is;
       if (acik.current) setDurum((o) => (ayni(o) ? { ...o!, mesgul: false, eklenenGun: g.index } : o));
     } catch {
       if (!acik.current) return;
-      setDurum((o) => (ayni(o) ? { ...o!, mesgul: false } : o));
+      setDurum((o) => (ayni(o) ? null : o));
       onHata(t('kesfet.guneEklenemedi'));
     }
   };

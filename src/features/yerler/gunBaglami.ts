@@ -8,7 +8,7 @@ import { yonelmeEkli } from '@/lib/ek';
 import { konumu } from '@/lib/konum';
 import { GUNLER, haftaGunu } from '@/lib/takvim';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
-import { dengeliGun, kestirimYuruyusSn, type OneriGunu } from '@/schedule/tempo';
+import { dengeliGun, planliDk, type OneriGunu } from '@/schedule/tempo';
 import { kacinciGun } from '@/lib/zaman';
 
 /** #903 KK1: "Hangi güne koyalım?" bildirimi dokunulmazsa 6 sn sonra kapanır (yer listede kalır). */
@@ -20,8 +20,7 @@ export type YerlestirmeKutusu = { gun: Gun; durakSayisi: number };
 
 /**
  * #903 KK1 · KK2 (UX önerileri kanvası `YerEkle_v31_GuneYerlestir`): gün bağlamı olmadan eklenen yer için gün kutuları
- * (gün sırasıyla; atlanmayan durak sayısı) ve dengeli öneri (`dengeliGun`). Günün planlı süresi: durak süreleri + ardışık
- * duraklar arası kuş uçuşu yürüyüş tahmini (istek yok).
+ * (gün sırasıyla; atlanmayan durak sayısı) ve dengeli öneri (`dengeliGun`). Günün planlı süresi ortak `planliDk` (istek yok).
  */
 export function yerlestirmeGunleri(
   gunler: Gun[],
@@ -33,13 +32,8 @@ export function yerlestirmeGunleri(
   const mekanIle = new Map(mekanlar.map((m) => [m.id, m]));
   const gunDuraklari = sirali.map((g) => duraklar.filter((d) => d.day_id === g.id && !d.skipped).sort((a, b) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0)));
   const oneriGunleri = sirali.map((g, i): OneriGunu => {
-    const gd = gunDuraklari[i];
-    const konumlar = gd.flatMap((d) => {
-      const k = konumu(mekanIle.get(d.place_ref) ?? null);
-      return k ? [k] : [];
-    });
-    const yolDk = konumlar.slice(1).reduce((t, k, j) => t + kestirimYuruyusSn(konumlar[j], k) / 60, 0);
-    return { id: g.id, index: g.index, duraklar: konumlar, planliDk: gd.reduce((t, d) => t + d.minutes, 0) + yolDk };
+    const gd = gunDuraklari[i].map((d) => ({ dakika: d.minutes, konum: konumu(mekanIle.get(d.place_ref) ?? null) }));
+    return { id: g.id, index: g.index, duraklar: gd.flatMap((d) => (d.konum ? [d.konum] : [])), durakSayisi: gd.length, planliDk: planliDk(gd) };
   });
   return { kutular: sirali.map((g, i) => ({ gun: g, durakSayisi: gunDuraklari[i].length })), onerilenId: dengeliGun(konum, oneriGunleri) };
 }
