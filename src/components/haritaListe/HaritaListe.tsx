@@ -29,6 +29,8 @@ type Props = {
   yerler: readonly HaritaListeYeri[];
   /** KK5: dolu kategoriler (Hepsi + bunlar). null: sekme satırı yok. */
   kategoriler: readonly IlKategori[] | null;
+  /** #829 KK1: sekme satırı kaydırma ipucunun ekran anahtarı (oturumda bir kez). */
+  ipucuAnahtari: string;
   kategori: IlSekmesi;
   onKategori: (k: IlSekmesi) => void;
   /** KK2: "Tüm {il}" hapındaki il adı; null (KK10: il listesi yok) → yalnız "Bu alanda · N", bölge yok. */
@@ -255,7 +257,7 @@ export function HaritaListe(p: Props) {
         p.listendekiler.icerik
       ) : (
         <>
-          {p.kategoriler ? <KategoriSekmeleri kategoriler={p.kategoriler} secili={kategori} onSec={p.onKategori} olcu={V24_SEKME} /> : null}
+          {p.kategoriler ? <KategoriSekmeleri ipucuAnahtari={p.ipucuAnahtari} kategoriler={p.kategoriler} secili={kategori} onSec={p.onKategori} olcu={V24_SEKME} /> : null}
           <FlatList
             ref={liste}
             data={satirlar}

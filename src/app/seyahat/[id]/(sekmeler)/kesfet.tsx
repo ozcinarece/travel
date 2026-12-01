@@ -1348,6 +1348,7 @@ function Kesfet({
       <View style={s.v24Ekran}>
         <HaritaListe
           testID="harita-liste"
+          ipucuAnahtari="kesfetIlListesi"
           ust={
             <View style={[s.v24Ust, { paddingTop: kenar.top + 6 }]}>
               {/* Kanvas: 46 pt #F6F7FA arama (köşe 23, 19 pt büyüteç, 15 px ipucu) + 46 pt süzgeç dairesi, aralık 10. */}

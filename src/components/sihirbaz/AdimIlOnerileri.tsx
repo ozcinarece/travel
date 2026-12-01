@@ -80,6 +80,7 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onTut, onHata, 
   return (
     <View style={s.kap}>
       <HaritaListe
+        ipucuAnahtari="sihirbazIlOnerileri"
         yerler={duzen}
         kategoriler={kategoriler}
         kategori={sekme}
