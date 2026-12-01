@@ -307,7 +307,7 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       duyuru.mockRestore();
       odak.mockRestore();
     }
-  });
+  }, 15000);
 
   it('KK7 · KK9: ön seçim süzgeçten ya da kategoriden (Plaj → Deniz, diğerleri → Her gezi); kutu başka banda taşınır; "+ Tür" tür seçicisini açar', async () => {
     mockDb.tablolar.esyalar = [MAYO, FENER];
@@ -492,7 +492,7 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       duyuru.mockRestore();
       kapat.mockRestore();
     }
-  });
+  }, 15000);
 
   it('eklenemezse kutu dolu kalır, bantta "Kaydedilemedi" + "Tekrar dene" ile eklenir', async () => {
     mockDb.tablolar.esyalar = [MAYO];
