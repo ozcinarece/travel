@@ -29,11 +29,11 @@ describe('#882 KK3 Önerilen kapak', () => {
     const onOnayla = jest.fn(async (_o: KapakOnerisi) => {});
     render(<OnerilenKapak oneriler={liste} adresler={adresler} onOnayla={onOnayla} ikincil={{ baslik: 'Hiçbiri', onPress: () => {} }} />);
     expect(screen.getByText('ÖNERİLEN KAPAK')).toBeTruthy();
-    expect(screen.getByText('1 / 2')).toBeTruthy();
+    expect(screen.getByText('1 / 2', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText(/Foto: Ayşe Y\./)).toBeTruthy();
     expect(screen.getByText(/· CC BY-SA 4\.0/)).toBeTruthy();
     fireEvent.press(screen.getByText('Başkasını göster'));
-    expect(screen.getByText('2 / 2')).toBeTruthy();
+    expect(screen.getByText('2 / 2', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText(/Foto: Can D\./)).toBeTruthy();
     fireEvent(onizleme(liste[1]), 'load', { nativeEvent: { source: { width: 1600, height: 1067 } } });
     await act(async () => {
@@ -49,7 +49,7 @@ describe('#882 KK3 Önerilen kapak', () => {
     });
     render(<OnerilenKapak oneriler={[liste[0]]} adresler={adresler} onOnayla={onOnayla} ikincil={{ baslik: 'Geç', onPress: ikincil }} />);
     expect(screen.queryByText('Başkasını göster')).toBeNull();
-    expect(screen.queryByText('1 / 1')).toBeNull();
+    expect(screen.queryByText('1 / 1', { includeHiddenElements: true })).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByText('Geç'));
     });

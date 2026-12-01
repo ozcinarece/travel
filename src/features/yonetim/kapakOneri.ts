@@ -3,6 +3,8 @@
 import type { KapakAtfi } from '@/features/icerik/kapakAtfi';
 import { icerikFotoUrl } from '@/lib/markdown';
 
+import { ty } from './metin';
+
 export type KapakHedefi = 'gezi' | 'sehir';
 
 export type KapakOnerisi = {
@@ -78,4 +80,34 @@ export function kapakBekleyenler(geziler: (Satir & { baslik: string })[], sehirl
 /** Düzenleme sayfasının adresi (BO). */
 export function duzenlemeYolu(b: Pick<KapakBekleyen, 'hedef' | 'id'>): string {
   return `/yonetim/${b.hedef === 'gezi' ? 'geziler' : 'sehirler'}?id=${b.id}&sekme=fotolar`;
+}
+
+/** #891 KK3: "Hiçbiri" onayı; tek öneride "Bu öneri reddedilsin mi?". */
+export function hicbiriOnayMetni(n: number): string {
+  return n === 1 ? ty('kapakOneri.hicbiriOnayTek') : ty('kapakOneri.hicbiriOnay', { n });
+}
+
+const BIRLER = ['', 'inin', 'sinin', 'ünün', 'ünün', 'inin', 'sının', 'sinin', 'inin', 'unun'];
+const ONLAR = ['', 'unun', 'sinin', 'unun', 'ının', 'sinin', 'ının', 'inin', 'inin', 'ının'];
+
+/**
+ * #891 KK2: sayının tamlayan + iyelik eki, okunuşunun son kelimesine göre (5'inin, 2'sinin, 3'ünün, 10'unun, 40'ının,
+ * 100'ünün). Negatif ya da kesirli değerde mutlak değerin tam kısmı.
+ */
+export function sayiIyelikEki(n: number): string {
+  const s = Math.floor(Math.abs(n));
+  if (s === 0) return "'ının";
+  if (s % 10) return `'${BIRLER[s % 10]}`;
+  if (s % 100) return `'${ONLAR[(s % 100) / 10]}`;
+  if (s % 1000) return "'ünün"; // yüz
+  if (s % 1e6) return "'inin"; // bin
+  if (s % 1e9) return "'unun"; // milyon
+  return "'ının"; // milyar
+}
+
+/** #891 KK2: toplu sayfa sayacı — "12 kapak bekliyor · 5'inin önerisi var" (önerisi olan yoksa yalnız ilk kısım). */
+export function topluSayac(liste: Pick<KapakBekleyen, 'oneriler'>[]): string {
+  const bekleyen = ty('kapakOneri.toplu.sayac', { n: liste.length });
+  const onerili = liste.filter((b) => b.oneriler.length > 0).length;
+  return onerili ? `${bekleyen} · ${ty('kapakOneri.toplu.sayacOnerili', { n: onerili, ek: sayiIyelikEki(onerili) })}` : bekleyen;
 }

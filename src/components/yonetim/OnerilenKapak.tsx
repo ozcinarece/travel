@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Foto } from '@/components/ui/Foto';
 import type { KapakAtfi } from '@/features/icerik/kapakAtfi';
-import { oneriAtfi, sonrakiOneri, type KapakHedefi, type KapakOnerisi } from '@/features/yonetim/kapakOneri';
+import { hicbiriOnayMetni, oneriAtfi, sonrakiOneri, type KapakHedefi, type KapakOnerisi } from '@/features/yonetim/kapakOneri';
 import { kapakOnerileriniReddet, kapakOnerisiOnayla, useKapakOneriYenile, useKapakOnerileri } from '@/features/yonetim/kapakOneriSorgulari';
 import { ty } from '@/features/yonetim/metin';
 import { yazi } from '@/theme';
@@ -17,8 +17,12 @@ type Props = {
   /** Yol → imzalı önizleme adresi (özel `kapak-aday` kovası). */
   adresler: Record<string, string>;
   onOnayla: (o: KapakOnerisi) => Promise<void>;
-  /** Tek sayfada "Hiçbiri" (hepsi reddedilir), toplu sayfada "Geç" (karar yok, sıradaki hedef). */
+  /** "Hiçbiri" (hedefin bekleyen bütün önerileri reddedilir; #891 KK2: toplu sayfada da). */
   ikincil: { baslik: string; onPress: () => Promise<void> | void };
+  /** #891 KK2: toplu sayfada Hiçbiri'nin yanında "Geç" (karar yok, sıradaki hedef). */
+  gec?: { baslik: string; onPress: () => void };
+  /** #891 KK1: hedefin şimdiki kapağı; varsa önerinin yanında küçük "Şimdiki" görseli (toplu sayfa). */
+  simdikiKapak?: string | null;
   /** Başlığın altındaki açıklama (ör. mevcut kapak uyarısı). */
   not?: string;
   /** "Başkasını göster" (tek sayfa) ya da "Başkası" (toplu sayfa, KK4). */
@@ -31,13 +35,15 @@ type Props = {
  * göster, Hiçbiri / Geç. Görsel dil BO'nun mevcut parçalarından (IcerikFotolari satır kutusu, Hap, üst etiket); kanvasta
  * bu kartın çizimi yok (tasarım bekliyor).
  */
-export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, not, baskasiBaslik = ty('kapakOneri.baskasi') }: Props) {
+export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, gec, simdikiKapak, not, baskasiBaslik = ty('kapakOneri.baskasi') }: Props) {
   const [indeks, setIndeks] = useState(0);
   const [mesgul, setMesgul] = useState<'onay' | 'ikincil' | null>(null);
   const [hata, setHata] = useState(false);
   // Önizlemenin yüklenme durumu adrese bağlı: adres değişince (başka öneri, toplu sayfada sıradaki hedef, yenilenen imza)
   // durum kendiliğinden "yükleniyor"a döner. Onayla yalnız görülen fotoğrafta açık.
   const [yukleme, setYukleme] = useState<{ uri: string; durum: 'tamam' | 'hata' } | null>(null);
+  // #891: şimdiki kapak yüklenemezse öneri tarafındaki gibi "Önizleme yüklenemedi" (adrese bağlı).
+  const [simdikiHata, setSimdikiHata] = useState<string | null>(null);
   if (!oneriler.length) return null;
   const o = oneriler[Math.min(indeks, oneriler.length - 1)];
   const uri = adresler[o.yol];
@@ -60,24 +66,56 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, not, bask
       <View style={s.ust}>
         <Text style={s.etiket}>{ty('kapakOneri.baslik').toLocaleUpperCase('tr-TR')}</Text>
         {oneriler.length > 1 ? (
-          <Text style={s.etiket}>{ty('kapakOneri.sayac', { n: indeks + 1, toplam: oneriler.length })}</Text>
+          <View>
+            {/* #891 KK4: "1 / 3" görünür ama ekran okuyucudan gizli; okuyucu görünmez metni okur (web'de rolsüz Text'in aria-label'ı okunmaz). */}
+            <Text style={s.etiket} {...GIZLI}>
+              {ty('kapakOneri.sayac', { n: indeks + 1, toplam: oneriler.length })}
+            </Text>
+            <Text style={s.gorunmez}>{ty('kapakOneri.sayacEtiket', { n: indeks + 1, toplam: oneriler.length })}</Text>
+          </View>
         ) : null}
       </View>
-      <View style={s.onizleme}>
-        {uri ? (
-          <Foto
-            key={uri}
-            source={{ uri }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            accessibilityLabel={ty('kapakOneri.onizleme', { atif: o.atif })}
-            onLoad={() => setYukleme({ uri, durum: 'tamam' })}
-            onError={() => setYukleme({ uri, durum: 'hata' })}
-          />
-        ) : null}
-        {onizleme === 'hata' ? (
-          <View style={s.onizlemeHata}>
-            <Text style={s.hata}>{ty('kapakOneri.onizlemeYuklenemedi')}</Text>
+      <View style={s.gorseller}>
+        <View style={s.onizleme}>
+          {uri ? (
+            <Foto
+              key={uri}
+              source={{ uri }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              accessibilityLabel={ty('kapakOneri.onizleme', { atif: o.atif })}
+              onLoad={() => setYukleme({ uri, durum: 'tamam' })}
+              onError={() => setYukleme({ uri, durum: 'hata' })}
+            />
+          ) : null}
+          {onizleme === 'hata' ? (
+            <View style={s.onizlemeHata}>
+              <Text style={s.hata}>{ty('kapakOneri.onizlemeYuklenemedi')}</Text>
+            </View>
+          ) : null}
+        </View>
+        {simdikiKapak ? (
+          <View style={s.simdiki}>
+            {/* Görselin etiketi ("Şimdiki kapak") okunur; görünen üst etiket ikinci kez okunmasın. */}
+            <Text style={s.etiket} {...GIZLI}>
+              {ty('kapakOneri.toplu.simdiki').toLocaleUpperCase('tr-TR')}
+            </Text>
+            <View style={s.simdikiGorsel}>
+              <Foto
+                key={simdikiKapak}
+                source={{ uri: simdikiKapak }}
+                style={StyleSheet.absoluteFill}
+                contentFit="cover"
+                accessibilityLabel={ty('kapakOneri.toplu.simdikiEtiket')}
+                onLoad={() => setSimdikiHata(null)}
+                onError={() => setSimdikiHata(simdikiKapak)}
+              />
+              {simdikiHata === simdikiKapak ? (
+                <View style={s.onizlemeHata}>
+                  <Text style={s.hata}>{ty('kapakOneri.onizlemeYuklenemedi')}</Text>
+                </View>
+              ) : null}
+            </View>
           </View>
         ) : null}
       </View>
@@ -90,6 +128,7 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, not, bask
         <Hap tur="vurgu" baslik={ty('kapakOneri.onayla')} yukleniyor={mesgul === 'onay'} devreDisi={!!mesgul || onizleme !== 'tamam'} onPress={() => void calistir('onay', () => onOnayla(o))} />
         {oneriler.length > 1 ? <Hap baslik={baskasiBaslik} devreDisi={!!mesgul} onPress={() => setIndeks((i) => sonrakiOneri(i, oneriler.length))} /> : null}
         <Hap baslik={ikincil.baslik} yukleniyor={mesgul === 'ikincil'} devreDisi={!!mesgul} onPress={() => void calistir('ikincil', ikincil.onPress)} />
+        {gec ? <Hap baslik={gec.baslik} devreDisi={!!mesgul} onPress={gec.onPress} /> : null}
       </View>
     </View>
   );
@@ -100,7 +139,18 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, not, bask
  * Öneri yoksa hiçbir şey çizilmez. Onaylanınca `onKapak` editörün taslağına yeni kapağı ve atfı yazar (otomatik kayıt eski
  * kapağı geri yazmasın diye).
  */
-export function HedefinOnerilenKapagi({ hedef, id, onKapak }: { hedef: KapakHedefi; id: string; onKapak: (k: { kapak_url: string; kapak_atif: KapakAtfi }) => void }) {
+export function HedefinOnerilenKapagi({
+  hedef,
+  id,
+  kapakVar,
+  onKapak,
+}: {
+  hedef: KapakHedefi;
+  id: string;
+  /** #891 KK3: "Mevcut kapağın yerini alır." yalnız kapak varken. */
+  kapakVar: boolean;
+  onKapak: (k: { kapak_url: string; kapak_atif: KapakAtfi }) => void;
+}) {
   const sorgu = useKapakOnerileri(hedef, id);
   const yenile = useKapakOneriYenile();
   const oneriler = sorgu.data?.oneriler ?? [];
@@ -111,7 +161,7 @@ export function HedefinOnerilenKapagi({ hedef, id, onKapak }: { hedef: KapakHede
       key={oneriler.map((o) => o.id).join()}
       oneriler={oneriler}
       adresler={sorgu.data?.adresler ?? {}}
-      not={ty('kapakOneri.not')}
+      not={ty(kapakVar ? 'kapakOneri.notKapakVar' : 'kapakOneri.not')}
       onOnayla={async (o) => {
         onKapak(await kapakOnerisiOnayla(o));
         await yenile();
@@ -119,7 +169,7 @@ export function HedefinOnerilenKapagi({ hedef, id, onKapak }: { hedef: KapakHede
       ikincil={{
         baslik: ty('kapakOneri.hicbiri'),
         onPress: async () => {
-          if (!window.confirm(ty('kapakOneri.hicbiriOnay', { n: oneriler.length }))) return;
+          if (!window.confirm(hicbiriOnayMetni(oneriler.length))) return;
           await kapakOnerileriniReddet(hedef, id);
           await yenile();
         },
@@ -128,13 +178,22 @@ export function HedefinOnerilenKapagi({ hedef, id, onKapak }: { hedef: KapakHede
   );
 }
 
+/** Görünür ama ekran okuyucudan gizli (web: aria-hidden; iOS / Android karşılıkları). */
+const GIZLI = { 'aria-hidden': true, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
+
 const s = StyleSheet.create({
   kap: { gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: yRenk.ayrac },
   ust: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   etiket: { fontFamily: yazi.ekstra, fontSize: 11, color: yRenk.ikincil },
-  onizleme: { width: '100%', maxWidth: 560, aspectRatio: 3 / 2, borderRadius: 12, overflow: 'hidden', backgroundColor: yRenk.yuzey },
+  // #891 KK1: önerinin yanında şimdiki kapak (dar ekranda alta iner).
+  gorseller: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10 },
+  simdiki: { width: 140, gap: 4 },
+  simdikiGorsel: { width: '100%', aspectRatio: 3 / 2, borderRadius: 10, overflow: 'hidden', backgroundColor: yRenk.yuzey },
+  onizleme: { flexGrow: 1, flexBasis: 280, maxWidth: 560, aspectRatio: 3 / 2, borderRadius: 12, overflow: 'hidden', backgroundColor: yRenk.yuzey },
   onizlemeHata: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 12 },
   not: { fontFamily: yazi.normal, fontSize: 11.5, lineHeight: 16.7, color: yRenk.ikincil },
   hata: { fontFamily: yazi.yari, fontSize: 11.5, color: yRenk.hata },
   dugmeler: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Yalnız ekran okuyucu için: 1 px, taşan kısım kırpılır, saydam.
+  gorunmez: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', color: 'transparent' },
 });

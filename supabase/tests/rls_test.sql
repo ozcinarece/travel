@@ -7790,6 +7790,26 @@ do $$ begin
   assert exists (select 1 from storage.objects where bucket_id = 'kapak-aday'), '#882 KK2: admin aday kovasını okur';
 end $$;
 select pg_temp.hata_bekle($$select public.icerik_kapak_onerisi_yaz('{}')$$, '42501');
+-- #891 KK6: admin de aday kovasına yazamaz, değiştiremez, silemez (yalnız hat, service_role).
+select pg_temp.hata_bekle($$insert into storage.objects (bucket_id, name) values ('kapak-aday', 'gezi/x/bbbbbbbbbbbbbbbbbbbbbbbb.webp')$$, '42501');
+do $$ declare n integer; begin
+  update storage.objects set name = 'gezi/x/cccccccccccccccccccccccc.webp' where bucket_id = 'kapak-aday';
+  get diagnostics n = row_count;
+  assert n = 0, '#891 KK6: admin aday kovasındaki dosyayı değiştiremez';
+  delete from storage.objects where bucket_id = 'kapak-aday';
+  get diagnostics n = row_count;
+  assert n = 0, '#891 KK6: admin aday kovasından silemez';
+end $$;
+-- #891 KK5/KK6: adres projenin kendi alt alan adına sabit (JWT `iss`). `iss` yokken doğru biçimli adres de reddedilir.
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://p.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+  (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
+select set_config('request.jwt.claims', (current_setting('request.jwt.claims')::jsonb || '{"iss": "https://p.supabase.co/auth/v1"}')::text, false);
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://baska.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+  (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'http://p.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+  (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://p.supabase.co.kotu.com/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+  (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
 select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://p.supabase.co/storage/v1/object/public/icerik/geziler/baska.webp')$$,
   (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
 select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://kotu.ornek.com/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,

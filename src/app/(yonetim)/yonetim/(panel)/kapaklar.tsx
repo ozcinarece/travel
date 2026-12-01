@@ -8,36 +8,40 @@ import { Aciklama, sutun, YonetimSayfasi } from '@/components/yonetim/Kabuk';
 import { OnerilenKapak } from '@/components/yonetim/OnerilenKapak';
 import { Rozet } from '@/components/yonetim/Ortak';
 import { yRenk } from '@/components/yonetim/tema';
-import { duzenlemeYolu, type KapakBekleyen } from '@/features/yonetim/kapakOneri';
-import { kapakOnerisiOnayla, useKapakBekleyenler } from '@/features/yonetim/kapakOneriSorgulari';
+import { duzenlemeYolu, hicbiriOnayMetni, topluSayac, type KapakBekleyen } from '@/features/yonetim/kapakOneri';
+import { kapakOnerileriniReddet, kapakOnerisiOnayla, useKapakBekleyenler } from '@/features/yonetim/kapakOneriSorgulari';
 import { ty } from '@/features/yonetim/metin';
 import { yazi } from '@/theme';
 
 /**
  * #882 KK4: Kapak bekleyenler (menüde "Kapaklar"). Kapağı olmayan ya da önerisi bekleyen bütün gezi ve şehirler sırayla gelir:
  * Onayla (kapak olur, sıradakine geçilir), Başkası (aynı hedefin sıradaki önerisi; KK4 metni), Geç (karar yok; bu oturumda sona kalır).
- * Sayaç başlıkta: "12 kapak bekliyor". Görünüm BO'nun mevcut parçalarıyla (kâğıt, Rozet, Hap, OnerilenKapak); kanvasta
- * bu sayfanın çizimi yok (tasarım bekliyor).
+ * Sayaç başlıkta: "12 kapak bekliyor · 5'inin önerisi var" (#891 KK2). #891: kapağı olan hedefte önerinin yanında
+ * "Şimdiki" kapak (KK1), tek sayfadaki gibi onaylı "Hiçbiri" (KK2); sorgu hatasında eski kart gizlenir (KK4). Görünüm
+ * BO'nun mevcut parçalarıyla (kâğıt, Rozet, Hap, OnerilenKapak); kanvasta bu sayfanın çizimi yok (tasarım bekliyor).
  */
 export default function KapaklarSayfasi() {
   const qc = useQueryClient();
   const sorgu = useKapakBekleyenler();
   const [gecilen, setGecilen] = useState<string[]>([]);
-  const liste = sorgu.data?.liste ?? [];
+  // #891 KK4: yenileme düşünce (hata + eski veri) eski kart ve sayaç gösterilmez; yalnız hata satırı kalır.
+  const veri = sorgu.isError ? undefined : sorgu.data;
+  const liste = veri?.liste ?? [];
   const sira = liste.filter((b) => !gecilen.includes(b.id));
   const simdiki = sira[0];
   const gec = (b: KapakBekleyen) => setGecilen((g) => [...g, b.id]);
+  const yenile = () => qc.invalidateQueries({ queryKey: ['yonetim'] });
 
   return (
     <YonetimSayfasi
       baslik={ty('kapakOneri.toplu.baslik')}
-      rozet={sorgu.data ? <Rozet tur={liste.length ? 'bekliyor' : 'basari'} etiket={ty('kapakOneri.toplu.sayac', { n: liste.length })} /> : null}>
+      rozet={veri ? <Rozet tur={liste.length ? 'bekliyor' : 'basari'} etiket={topluSayac(liste)} /> : null}>
       {sorgu.isPending ? <Aciklama>{ty('kapakOneri.toplu.yukleniyor')}</Aciklama> : null}
       {sorgu.isError ? <Aciklama>{ty('kapakOneri.toplu.yuklenemedi')}</Aciklama> : null}
-      {sorgu.data && !liste.length ? <Aciklama>{ty('kapakOneri.toplu.bitti')}</Aciklama> : null}
+      {veri && !liste.length ? <Aciklama>{ty('kapakOneri.toplu.bitti')}</Aciklama> : null}
       {liste.length && !simdiki ? (
         <View style={s.satir}>
-          <Aciklama>{ty('kapakOneri.toplu.sonu')}</Aciklama>
+          <Aciklama>{ty('kapakOneri.toplu.sonu', { n: liste.length })}</Aciklama>
           <Hap kucuk baslik={ty('kapakOneri.toplu.basaDon')} onPress={() => setGecilen([])} />
         </View>
       ) : null}
@@ -57,14 +61,23 @@ export default function KapaklarSayfasi() {
           {simdiki.oneriler.length ? (
             <OnerilenKapak
               oneriler={simdiki.oneriler}
-              adresler={sorgu.data?.adresler ?? {}}
+              adresler={veri?.adresler ?? {}}
+              simdikiKapak={simdiki.kapak_url}
               not={simdiki.kapak_url ? ty('kapakOneri.toplu.mevcutVar') : undefined}
               onOnayla={async (o) => {
                 await kapakOnerisiOnayla(o);
-                await qc.invalidateQueries({ queryKey: ['yonetim'] });
+                await yenile();
               }}
               baskasiBaslik={ty('kapakOneri.baskasiKisa')}
-              ikincil={{ baslik: ty('kapakOneri.gec'), onPress: () => gec(simdiki) }}
+              ikincil={{
+                baslik: ty('kapakOneri.hicbiri'),
+                onPress: async () => {
+                  if (!window.confirm(hicbiriOnayMetni(simdiki.oneriler.length))) return;
+                  await kapakOnerileriniReddet(simdiki.hedef, simdiki.id);
+                  await yenile();
+                },
+              }}
+              gec={{ baslik: ty('kapakOneri.gec'), onPress: () => gec(simdiki) }}
             />
           ) : (
             <>

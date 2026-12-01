@@ -226,13 +226,15 @@ Google'dan taze alınır. Mekan rehberleri ayrı dosyalarda: `icerik/yerler/<şe
     boyut başlığı yoksa akış 5 MB'ta kesilir).
     (b) **secret'sız** adım (`gorsel-isle.cjs`): uzun kenar ≤ 1600 px **WebP**. sharp `scripts/icerik/sharp/` kilit
     dosyasıyla (sürüm ve integrity sabit) `npm ci --ignore-scripts` ile `/tmp`'ye kurulur. Süreç ayrı bir kullanıcıyla
-    (`nobody`) çalışır, adım sonunda o kullanıcının bütün süreçleri öldürülür. Böylece üçüncü parti kod sonraki adımın
-    ortamını (`/proc/<pid>/environ`) okuyamaz. sharp uygulama paketine girmez.
+    (`nobody`) çalışır, adım sonunda o kullanıcının bütün süreçleri öldürülür (#891: birkaç kez; süreç kalırsa adım düşer).
+    Böylece üçüncü parti kod sonraki adımın ortamını (`/proc/<pid>/environ`) okuyamaz. Çıktıdan yalnız düz `.webp`
+    dosyaları kopyalanır (sembolik bağ ya da dizin değil). sharp uygulama paketine girmez.
     (c) secret'lı adım (hat): önerinin bilgisi plandan yeniden hesaplanır, dosya WebP ve ≤ 5 MB mı denetlenir, özel
     `kapak-aday` kovasına (`<gezi|sehir>/<slug>/<24 hex>.webp`) konur. Satır `kapak_onerileri`'ne `bekliyor` olarak yazılır
     (`icerik_kapak_onerisi_yaz`, yalnız `postgres`). Aday kovası ve tablo yalnız admin: uygulama adayları göremez.
   - Onay (BO, `kapak_onerisi_onayla`): dosya `icerik/kapak/oneri/<aynı yol>`a kopyalanır, gezinin ya da şehrin
-    `kapak_url`'i olur (adres yalnız `https://<proje>.supabase.co/…/icerik/kapak/oneri/<önerinin yolu>`; onay yazılamazsa
+    `kapak_url`'i olur (adres yalnız `https://<proje>.supabase.co/…/icerik/kapak/oneri/<önerinin yolu>`, `<proje>`
+    çağıranın JWT'sindeki `iss`ten, #891; onay yazılamazsa
     kopya geri silinir), atıf `kapak_atif`'e `{yazar, lisans, kaynak_url: sayfa_url}` olarak yazılır; öneri `onaylandi`, aynı
     hedefin bekleyen diğer önerileri `reddedildi`. "Hiçbiri" hepsini `reddedildi` yapar. Mevcut kapak (Ece'ninki dahil) yalnız
     Ece onaylarsa değişir.
