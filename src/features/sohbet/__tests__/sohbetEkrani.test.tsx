@@ -38,6 +38,8 @@ jest.mock('expo-router', () => ({
 let mockFotoYolu: string | null = null;
 const mockYuklemeler: string[] = [];
 let mockYuklemeHatasi = false;
+// #298 KK8: verilirse yükleme bu söz çözülene kadar sürer.
+let mockYuklemeBekle: Promise<void> | null = null;
 jest.mock('@/features/sohbet/sorgular', () => {
   type MockGercek = Record<string, unknown> & { sohbetFotoSec: () => Promise<unknown>; sohbetFotoYukle: (id: string, f: unknown) => Promise<string> };
   const gercek = jest.requireActual<MockGercek>('@/features/sohbet/sorgular');
@@ -47,7 +49,9 @@ jest.mock('@/features/sohbet/sorgular', () => {
     sohbetFotoYukle: (id: string, f: unknown) => {
       if (!mockFotoYolu) return gercek.sohbetFotoYukle(id, f);
       mockYuklemeler.push(mockFotoYolu);
-      return mockYuklemeHatasi ? Promise.reject(new Error('yükleme')) : Promise.resolve(mockFotoYolu);
+      const yol = mockFotoYolu;
+      const sonuc = () => (mockYuklemeHatasi ? Promise.reject(new Error('yükleme')) : Promise.resolve(yol));
+      return mockYuklemeBekle ? mockYuklemeBekle.then(sonuc) : sonuc();
     },
   };
 });
@@ -261,6 +265,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockYuklemeler.length = 0;
   mockYuklemeHatasi = false;
+  mockYuklemeBekle = null;
   fetchSahte.mockClear();
   globalThis.fetch = fetchSahte as unknown as typeof fetch;
   hafifOnbellek.temizle();
@@ -800,6 +805,41 @@ describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {
     // #785 KK1: hiçbir ata ipucuyu tek odakta gruplamıyor; Tamam ayrı odak.
     for (let o = ipucu.parent; o; o = o.parent) if (typeof o.type === 'string') expect(o.props.accessible).not.toBe(true);
     expect(getByRole('button', { name: 'Tamam' })).toBeTruthy();
+  });
+
+  it('#298 KK8: yükleme sürerken kutuya gelen metin, yükleme bitince silinmez; gelmezse kutu boşalır', async () => {
+    mockFotoYolu = 't1/uzun.jpg';
+    let bitir: () => void = () => undefined;
+    mockYuklemeBekle = new Promise<void>((c) => (bitir = c));
+    const { getByRole, getByLabelText, getByTestId, queryByLabelText, rerender } = await hazir();
+    fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'Göl kenarı');
+    fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+    await waitFor(() => expect(getByLabelText('Not').props.value).toBe('Göl kenarı'));
+    fireEvent.press(getByTestId('foto-gonder'));
+    await waitFor(() => expect(mockYuklemeler).toEqual(['t1/uzun.jpg']));
+    // Yükleme sürüyor; bu sırada "Sohbette iste" hazır metni ana kutuya eklendi.
+    mockParametreler = { id: 't1', taslak: 'Yarın sabah' };
+    rerender(<SohbetSekmesi />);
+    await waitFor(() => expect(getByLabelText('Mesaj yaz…').props.value).toContain('Yarın sabah'));
+    const yazilan = getByLabelText('Mesaj yaz…').props.value as string;
+    await act(async () => bitir());
+    await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
+    await bekle();
+    expect(mockKayit.yaz.some((y) => y.tablo === 'mesajlar')).toBe(true);
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe(yazilan);
+
+    // Kutuya bir şey gelmediyse eskisi gibi boşalır.
+    mockParametreler = { id: 't1' };
+    rerender(<SohbetSekmesi />);
+    fireEvent.changeText(getByLabelText('Mesaj yaz…'), 'Köprü');
+    mockYuklemeBekle = new Promise<void>((c) => (bitir = c));
+    fireEvent.press(getByRole('button', { name: 'Fotoğraf' }));
+    await waitFor(() => expect(getByLabelText('Not').props.value).toBe('Köprü'));
+    fireEvent.press(getByTestId('foto-gonder'));
+    await waitFor(() => expect(mockYuklemeler).toHaveLength(2));
+    await act(async () => bitir());
+    await waitFor(() => expect(queryByLabelText('Vazgeç')).toBeNull());
+    expect(getByLabelText('Mesaj yaz…').props.value).toBe('');
   });
 
   it('#785 KK2–KK3: yazma hatasından sonra Vazgeç, önizlemede değiştirilen notu ana kutuya aktarır (kutu boşsa ya da hâlâ ön dolumsa)', async () => {

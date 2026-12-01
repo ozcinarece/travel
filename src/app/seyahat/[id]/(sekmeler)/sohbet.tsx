@@ -493,7 +493,8 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
       }
       if (canli.current) {
         setSecilenFoto(null);
-        if (not === onDolum) setMetin('');
+        // #298 KK8: yükleme sürerken kutuya yeni metin gelebilir ("Sohbette iste" taslağı); kutu yalnız hâlâ ön dolumsa boşalır.
+        if (not === onDolum) setMetin((m) => (m.trim() === onDolum ? '' : m));
       }
       // KK3 (#227): gerçek mesaj kimliğiyle "Geri al".
       if (mesajId) void geriAlGoster(mesajId, yol);
