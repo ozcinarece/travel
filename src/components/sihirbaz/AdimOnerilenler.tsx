@@ -6,6 +6,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { kadraj } from '@/components/harita/cekirdek/kamera';
+import { v24YerPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaPini, HaritaSigdirma } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
@@ -16,7 +18,6 @@ import { t } from '@/i18n';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { haritaMerkezi, konumu, konumVar } from '@/lib/konum';
 import type { Mekan, Sehir, Seyahat } from '@/lib/tipler';
-import { renk } from '@/theme';
 
 type Props = {
   seyahat: Seyahat;
@@ -71,8 +72,9 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
     sigdirildi.current = true;
     const noktalar = duzen.flatMap((y) => (typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : []));
     // Bir kezlik kamera isteği; HaritaListe kurulduktan sonra verilmeli (yukarıdaki not), o yüzden çizimde değil etkide.
+    const k = kadraj(noktalar, 40, 16);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (noktalar.length > 0) setSigdirme({ noktalar, ust: 40, alt: 16 });
+    if (k) setSigdirme(k);
   }, [duzen, tamami]);
 
   const ekle = useMekanEkle(seyahat.id);
@@ -96,7 +98,10 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
   const ekPinler = useCallback(
     (bicim: 'daire' | 'hap'): HaritaPini[] => [
       ...(otel && konumVar(otel) ? [otelPini(`otel:${otel.id}`, { lat: otel.lat, lng: otel.lng }, bicim)] : []),
-      ...havuz.filter(konumVar).filter((m) => !listeIle.has(m.place_id)).map((m): HaritaPini => ({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: '', erisim: t('kesfet.v24.pinListedeAdsiz') })),
+      ...havuz
+        .filter(konumVar)
+        .filter((m) => !listeIle.has(m.place_id))
+        .map((m): HaritaPini => v24YerPini({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, bicim, ad: '', listede: true, erisim: t('kesfet.v24.pinListedeAdsiz') })),
     ],
     [otel, havuz, listeIle],
   );

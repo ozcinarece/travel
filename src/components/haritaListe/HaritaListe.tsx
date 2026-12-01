@@ -7,7 +7,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Harita } from '@/components/harita/Harita';
+import { kadraj, odakIstegi } from '@/components/harita/cekirdek/kamera';
+import { HaritaCekirdegi } from '@/components/harita/HaritaCekirdegi';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
 import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
@@ -24,6 +25,9 @@ import { anaV5, renk, yazi } from '@/theme';
 export const HARITA_YUKSEKLIK = 300;
 /** Satır ölçüm tahmini (12 + 32/40 + 12 + 1): kaydırma hedefi ölçülmediyse. */
 const TAHMINI_SATIR = 66;
+/** KK2: bölge / il kadrajının kenar payları (px). */
+const KADRAJ_UST = 40;
+const KADRAJ_ALT = 16;
 
 export type HaritaListeYeri = V24Yer & { kategoriAdi: string };
 
@@ -108,7 +112,7 @@ export function HaritaListe(p: Props) {
     if (seciliyleDonus) return undefined;
     if (!ilAdi) return p.sigdir;
     const noktalar = kategoriyeGore(yerler, kategori).flatMap((y) => (typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : []));
-    return noktalar.length > 0 ? { noktalar, ust: 40, alt: 16 } : undefined;
+    return kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT);
   });
   const liste = useRef<FlatList<HaritaListeYeri>>(null);
   // Dışarıdan gelen kamera istekleri ("önceki render" deseni) iç isteklerle aynı sayaçta.
@@ -135,7 +139,8 @@ export function HaritaListe(p: Props) {
   const bicim = !elle && seciliBolge === 'tum' ? 'daire' : alanBicimi;
 
   const sigdirAt = useCallback((noktalar: Konum[]) => {
-    if (noktalar.length > 0) setSigdirme({ noktalar, ust: 40, alt: 16 });
+    const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT);
+    if (k) setSigdirme(k);
   }, []);
 
   const hapBas = (id: string, noktalar: Konum[]) => {
@@ -167,7 +172,7 @@ export function HaritaListe(p: Props) {
       if (typeof y.lat !== 'number' || typeof y.lng !== 'number') return;
       const b = bolgeRef.current;
       const ic = !!b && alandakiler([y], b).length > 0;
-      if (!ic) setOdak((o) => ({ konum: { lat: y.lat!, lng: y.lng! }, zoom: b?.zoom ?? ilkZoom, sayac: (o?.sayac ?? 0) + 1, yalnizKaydir: !!b }));
+      if (!ic) setOdak((o) => odakIstegi(o, { lat: y.lat!, lng: y.lng! }, b?.zoom ?? ilkZoom, { yalnizKaydir: !!b }));
     },
     [ilkZoom],
   );
@@ -273,11 +278,13 @@ export function HaritaListe(p: Props) {
         </ScrollView>
       )}
       <View style={s.harita} accessibilityLabel={t('kesfet.v24.harita')}>
-        <Harita
+        <HaritaCekirdegi
           merkez={p.ilkMerkez}
           zoom={p.ilkZoom}
           ilkBolge={p.ilkBolge}
-          pinler={pinler}
+          // #907: öneri, otel ve gün daireleri katmanı (ekran `ekPinler` ile otel / gün katmanını seçer). Gün çizgisi yok:
+          // Yer ekle'de seçili günün çizgisinin kanvas karşılığı henüz yok (#920, tasarım bekliyor).
+          katmanlar={[{ ad: 'yerEkle', pinler }]}
           seciliId={seciliId}
           odak={odak}
           sigdir={sigdirme}
