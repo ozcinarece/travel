@@ -284,8 +284,12 @@ function EkleKutusu({
   };
 
   const kategoriSecenekleri = [
-    ...SECICI_KATEGORILERI.map((k) => ({ etiket: t(`canta.kategoriler.${k}`), onPress: () => setElle({ kategori: k, kategori_id: null }) })),
-    ...ozel.map((k) => ({ etiket: k.ad, onPress: () => setElle({ kategori: null, kategori_id: k.id }) })),
+    ...SECICI_KATEGORILERI.map((k) => ({
+      etiket: t(`canta.kategoriler.${k}`),
+      secili: !!kategoriMetni && secim.kategori === k,
+      onPress: () => setElle({ kategori: k, kategori_id: null }),
+    })),
+    ...ozel.map((k) => ({ etiket: k.ad, secili: !!kategoriMetni && secim.kategori_id === k.id, onPress: () => setElle({ kategori: null, kategori_id: k.id }) })),
   ];
 
   return (
@@ -294,10 +298,8 @@ function EkleKutusu({
         <TextInput
           ref={kutu}
           value={yazilan}
-          onChangeText={(x) => {
-            yaz(x);
-            setElle(null);
-          }}
+          // Elle seçilen kategori yazarken korunur; yalnız başarılı eklemeden sonra tahmine döner.
+          onChangeText={yaz}
           maxLength={AD_EN_COK}
           placeholder={t('canta.listem.yeniYer')}
           placeholderTextColor={cantaV20.ikincil}
@@ -367,7 +369,7 @@ function TurSecici({ acik, secili, onDegistir, onKapat }: { acik: boolean; secil
     <Modal visible={acik} transparent animationType="fade" onRequestClose={onKapat}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={v7pCekmece.perde}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('canta.listem.tamam')} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityRole="button" accessibilityLabel={t('canta.listem.tamam')} />
           <CekilenSayfa onKapat={onKapat} style={v7pCekmece.kutu}>
             <View style={v7pCekmece.tutamac} />
             <Text accessibilityRole="header" style={[v7pCekmece.baslik, { paddingBottom: 6 }]}>

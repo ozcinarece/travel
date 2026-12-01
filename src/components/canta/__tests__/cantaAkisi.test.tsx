@@ -260,6 +260,15 @@ describe('#869 KK5 Profil › Çantam: "Yeni eşya yaz…" ve Ekle', () => {
     fireEvent.press(screen.getByTestId('esya-kategori-secici'));
     fireEvent.press(screen.getByText('Elektronik'));
     expect(within(screen.getByTestId('esya-kategori-secici')).getByText('Elektronik')).toBeTruthy();
+    // Elle seçim yazarken korunur; seçicide seçili satır `selected`.
+    fireEvent.changeText(screen.getByLabelText('Yeni eşya yaz…'), 'Kafa feneri LED');
+    expect(within(screen.getByTestId('esya-kategori-secici')).getByText('Elektronik')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('esya-kategori-secici'));
+    const secili = (ad: string) => screen.getAllByRole('button', { name: ad }).some((x) => x.props.accessibilityState?.selected === true);
+    expect(secili('Elektronik')).toBe(true);
+    expect(secili('Kamp ekipmanı')).toBe(false);
+    fireEvent.press(screen.getAllByText('Vazgeç').at(-1)!);
+    fireEvent.changeText(screen.getByLabelText('Yeni eşya yaz…'), 'Kafa feneri');
     fireEvent.press(screen.getByTestId('esya-tur-secici'));
     const kutu = (ad: string) => screen.getByRole('checkbox', { name: ad });
     expect(kutu('Her gezi').props.accessibilityState).toEqual({ checked: true });

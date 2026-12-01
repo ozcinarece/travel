@@ -1,13 +1,15 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { Ikon } from '@/components/ui/Ikon';
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { t } from '@/i18n';
 import { minDokunma, renk, yazi } from '@/theme';
 
 /** `ayrac`: satırın üstünde ince çizgi (#554 KK4: ⋯ menüsünde "Günü sil"). `ipucu`: ekran okuyucu ipucu (#570: pasif satırın sebebi). */
 /** `rozet` (#817 KK7, kanvas r40 `Canta_v21_Ver` 7): etiketin 8 px sağında Mandalina sayı rozeti; `rozet.etiket` ekran okuyucu etiketi. */
-export type SecimSecenegi = { etiket: string; onPress: () => void; tehlike?: boolean; pasif?: boolean; ayrac?: boolean; ipucu?: string; rozet?: { sayi: number; etiket: string } };
+/** `secili` (#869 KK5): seçili satır `selected` okunur, sağında Gece ✓ (hap ve onay kutusundaki `tik`). */
+export type SecimSecenegi = { etiket: string; onPress: () => void; tehlike?: boolean; pasif?: boolean; ayrac?: boolean; ipucu?: string; rozet?: { sayi: number; etiket: string }; secili?: boolean };
 
 /** `v7p` (#554, kanvas `Plan_v7p_Haller` 4a): Plan çekmecesi — perde %38, 22 köşe, tutamak, 18/800 başlık, 48 px satırlar. */
 /** `onKapandi`: Modal tamamen kapandıktan sonra (iOS `onDismiss`; diğerlerinde kapanır kapanmaz) — #570 KK8: kapanan Modal'ın
@@ -45,20 +47,21 @@ export function SecimMenusu({ acik, baslik, secenekler, onKapat, gorunus, onKapa
                 accessibilityRole="button"
                 disabled={o.pasif}
                 // #570 KK4: pasif satır "…, devre dışı" okunur.
-                accessibilityState={o.pasif ? { disabled: true } : undefined}
+                accessibilityState={o.pasif || o.secili ? { ...(o.pasif ? { disabled: true } : null), ...(o.secili ? { selected: true } : null) } : undefined}
                 accessibilityHint={o.ipucu}
                 accessibilityLabel={o.rozet?.etiket}
                 onPress={() => {
                   onKapat();
                   o.onPress();
                 }}
-                style={({ pressed }) => [s.satir, v && s.satirV7p, o.ayrac && s.ayrac, o.rozet && s.satirRozetli, pressed && { backgroundColor: renk.yuzey }, o.pasif && { opacity: 0.4 }]}>
+                style={({ pressed }) => [s.satir, v && s.satirV7p, o.ayrac && s.ayrac, (o.rozet || o.secili) && s.satirRozetli, o.secili && s.satirSecili, pressed && { backgroundColor: renk.yuzey }, o.pasif && { opacity: 0.4 }]}>
                 <Text style={[s.satirMetin, o.tehlike && { color: renk.uyari }]}>{o.etiket}</Text>
                 {o.rozet ? (
                   <View style={s.rozet} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                     <Text style={s.rozetMetin}>{o.rozet.sayi}</Text>
                   </View>
                 ) : null}
+                {o.secili ? <Ikon ad="tik" boyut={16} renk={renk.ana} kalinlik={2.6} /> : null}
               </Pressable>
             ))}
             <Pressable accessibilityRole="button" onPress={onKapat} style={v ? [v7pCekmece.vazgec, { marginTop: 8 }] : s.vazgec}>
@@ -80,6 +83,7 @@ const s = StyleSheet.create({
   ayrac: { borderTopWidth: 1, borderTopColor: '#E4E7EE', marginTop: 4 },
   satirMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
   satirRozetli: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 8 },
+  satirSecili: { justifyContent: 'space-between' },
   // Kanvas: en az 22 × 22, köşe 11, yatay 6, Mandalina; rakam 12/800 Gece.
   rozet: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' },
   rozetMetin: { fontFamily: yazi.ekstra, fontSize: 12, color: renk.ana },

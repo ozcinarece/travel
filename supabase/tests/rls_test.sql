@@ -6089,6 +6089,12 @@ insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('57800000
 insert into public.mesajlar (trip_id, user_id, tur, metin) values ('57800000-0000-4000-8000-000000000001', :PB, 'metin', 'Merhaba');
 update public.mesajlar set silindi_at = now() where foto_yolu = '57800000-0000-4000-8000-000000000001/3.jpg';
 insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('57800000-0000-4000-8000-000000000004', :PB, 'foto', '57800000-0000-4000-8000-000000000004/1.jpg');
+-- Roma'da (yalnız PB) bir durak: PA üye değil, görmemeli.
+insert into public.places (id, trip_id, place_id, primary_type, lat, lng) values
+  ('86900000-0000-4000-8000-0000000000d1', '57800000-0000-4000-8000-000000000004', 'ChIJ-869-kolezyum', 'museum', 41.89, 12.49);
+insert into public.stops (trip_id, day_id, place_ref, order_key, minutes)
+select '57800000-0000-4000-8000-000000000004', (select d.id from public.days d where d.trip_id = '57800000-0000-4000-8000-000000000004' order by d.index limit 1),
+  '86900000-0000-4000-8000-0000000000d1', 'a', 60;
 set role authenticated;
 select pg_temp.as_user(:PA);
 do $$
@@ -6109,6 +6115,7 @@ begin
   g := o -> 'geziler' -> 2;
   assert g ->> 'sehir' = 'Roma' and g -> 'fotolar' = '[]'::jsonb, '#869 KK7: üye olmayana sohbet fotoğrafı dönmez: ' || g::text;
   assert g ->> 'kapak' = 'https://ornek.test/kapak-869.jpg', '#869 KK7: hazır gezi kapağı: ' || g::text;
+  assert g -> 'duraklar' = '[]'::jsonb, '#869 KK7: üye olmayana durak dönmez: ' || g::text;
   -- Hakkâri: alınan gezi yayında değil; Datça: alan kişi gezinin üyesi değil.
   assert (o -> 'geziler' -> 1 -> 'kapak') = 'null'::jsonb and (o -> 'geziler' -> 4 -> 'kapak') = 'null'::jsonb,
     '#869 KK7: yayında olmayan ya da üye olmayanın aldığı gezinin kapağı yok';
@@ -6121,6 +6128,7 @@ declare
 begin
   select x into g from jsonb_array_elements(public.profil_ozeti('57800000-0000-4000-8000-0000000000b2') -> 'geziler') x where x ->> 'sehir' = 'Roma';
   assert g -> 'fotolar' = '["57800000-0000-4000-8000-000000000004/1.jpg"]'::jsonb, '#869 KK7: kendi gezinin fotoğrafı: ' || g::text;
+  assert g -> 'duraklar' = '[{"place_id": "ChIJ-869-kolezyum", "primary_type": "museum"}]'::jsonb, '#869 KK7: üyeye durak döner: ' || g::text;
 end $$;
 reset role;
 delete from public.mesajlar where trip_id::text like '57800000-0000-4000-8000-00000000000%';

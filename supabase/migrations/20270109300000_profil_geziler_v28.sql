@@ -1,6 +1,7 @@
 -- #869 KK7 Profil v28 › Geziler zaman çizelgesi (UX önerileri kanvası r39 `Profil_v28_Geziler`, not `nProf28`). `profil_ozeti`
 -- aynı kurallarla yeniden tanımlanır; her geziye üç alan eklenir (var olanlar değişmez):
--- - `duraklar`: ilk 3 durak (gün sırası, gün içinde sıra; atlanan durak yok): `place_id` ve `primary_type`. Ad saklanmaz:
+-- - `duraklar`: ilk 3 durak (gün sırası, gün içinde sıra; atlanan durak yok): `place_id` ve `primary_type`; yalnız izleyen o
+--   gezinin üyesiyse (security definer `stops`/`places` RLS'ini aşmasın; üye olmayana boş dizi). Ad saklanmaz:
 --   istemci adı bizim içeriğimizden (`icerik_mekan_bilgileri`) ya da oturumdaki önbellekten okur, yoksa kategori adı yazar.
 --   Google'a istek yok.
 -- - `fotolar`: gezinin sohbetindeki son 3 fotoğrafın kova yolu (`sohbet` kovası, kendi depomuz); yalnız izleyen o gezinin
@@ -74,17 +75,17 @@ begin
                   select f.photo_url from public.profiles f where f.id = o.user_id) end)
               order by o.joined_at, o.user_id)
             from public.members o where o.trip_id = t.id and o.user_id <> p_kisi), '[]'::jsonb),
-          -- #869 KK7: ilk 3 durak (ad yok; istemci bizim içeriğimizden ya da kategoriden yazar).
-          'duraklar', coalesce((
+          -- #869 KK7: ilk 3 durak, yalnız izleyen üyeyse (ad yok; istemci bizim içeriğimizden ya da kategoriden yazar).
+          'duraklar', case when public.is_member(t.id) then coalesce((
             select jsonb_agg(jsonb_build_object('place_id', x.place_id, 'primary_type', x.primary_type) order by x.gun, x.order_key)
             from (
               select p.place_id, p.primary_type, d.index as gun, s.order_key
               from public.stops s
-              join public.days d on d.id = s.day_id
+              join public.days d on d.id = s.day_id and d.trip_id = t.id
               join public.places p on p.id = s.place_ref
               where s.trip_id = t.id and not s.skipped
               order by d.index, s.order_key
-              limit 3) x), '[]'::jsonb),
+              limit 3) x), '[]'::jsonb) else '[]'::jsonb end,
           -- #869 KK7: sohbetin son 3 fotoğrafı, yalnız izleyen üyeyse (silinen mesajın yolu zaten boş).
           'fotolar', case when public.is_member(t.id) then coalesce((
             select jsonb_agg(f.foto_yolu order by f.created_at desc)
