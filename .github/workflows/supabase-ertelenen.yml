@@ -4,6 +4,8 @@ name: supabase-ertelenen
 # buradan çalıştırılır. Yalnız elle (workflow_dispatch) ve yalnız main'den. Varsayılan kuru: hiçbir şey yazmaz, bekleyen
 # dosyaları, bekçi sonucunu ve kuru sayımları (yalnız sayı) yazar. Uygulamak için `uygula` işaretlenir ve `onay` alanına
 # Ece onayının metni yazılır (`scripts/supabase-ertelenen.mjs` ONAY_METNI). Ayrıntı: supabase/ertelenen/README.md.
+# İş `ertelenen-silme` ortamında çalışır (#844 KK+1): onaylayıcısı Ece, ayar GitHub'da. Onaylayıcısız ortamda iş
+# bugünkü metin onayıyla çalışmaya devam eder.
 # Gerekli secret: SUPABASE_ACCESS_TOKEN.
 on:
   workflow_dispatch:
@@ -13,7 +15,7 @@ on:
         default: false
         type: boolean
       onay:
-        description: Uygularken Ece onayı (README'deki metin)
+        description: Uygularken Ece onayı (metin yalnız betikte, ONAY_METNI)
         default: ''
         type: string
 
@@ -33,6 +35,7 @@ env:
 jobs:
   ertelenen:
     runs-on: ubuntu-latest
+    environment: ertelenen-silme
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0

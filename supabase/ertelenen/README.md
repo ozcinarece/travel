@@ -29,14 +29,10 @@ RLS testleri ertelenenler uygulanmış hâli sınar.
 1. Önce `supabase-migrate` yeşil bitmiş olmalı. Betik canlıda eksik migration görürse uygulamaz.
 2. **Kuru:** Actions → `supabase-ertelenen` → Run workflow (`main`, `uygula` işaretsiz). Hiçbir şey yazılmaz. Bekleyen
    dosyalar, bekçi sonucu ve kuru sayımlar (yalnız sayı) logda görünür. Sayılar #644'e yazılır, Ece onaylar.
-3. **Uygula:** Aynı iş akışı `uygula` işaretli ve `onay` alanında `ECE-ONAYLADI-644` ile çalıştırılır. Komut satırından:
-
-   ```sh
-   gh workflow run supabase-ertelenen.yml --ref main -f uygula=true -f onay=ECE-ONAYLADI-644
-   ```
-
-   Uygulanan her dosya `supabase_migrations.ertelenen`'e yazılır. Yeniden çalıştırmak güvenlidir. Sonda kuru sayımlar
-   yeniden çalışır; `bosalacak` / `suresi_gecen` / `silinecek` 0 olmalı.
+3. **Uygula:** yalnız Ece'nin #644'teki yazılı onayından sonra. Onay metni README'de değil, yalnız betikte
+   (`scripts/supabase-ertelenen.mjs`, `ONAY_METNI`). Uygulanan her dosya `supabase_migrations.ertelenen`'e yazılır.
+   Yeniden çalıştırmak güvenlidir. Sonda kuru sayımlar yeniden çalışır; `bosalacak` / `suresi_gecen` / `silinecek` 0
+   olmalı. Ortamın onaylayıcısı Ece; ayar GitHub'da (`ertelenen-silme` ortamı).
 4. Ardından `yonetim-yayin` ve `web-yayin` gerekmez: bu adımlar uygulama kodunu değiştirmez.
 
 ## Kural

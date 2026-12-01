@@ -67,7 +67,7 @@ describe('#801 KK5–KK6 yol satırı', () => {
 
   // #811 KK2: dönemde 0 < açıldı < oy (sayım #790'la başladı): açıldı'nın yanında kısa not, huni ters okunmaz.
   it('kısmi açılış: açıldı oydan azsa not', () => {
-    expect(yolSatiri(yol(3, 12, 2))).toBe('Yol: 3 açıldı (sayım sonradan başladı, öncekiler sayılmadı) → 12 oy → 2 taslak');
+    expect(yolSatiri(yol(3, 12, 2))).toBe('Yol: 3 açıldı (açılış sayımı sonradan başladı; oy değişikliği de sayılır) → 12 oy → 2 taslak');
   });
 });
 
