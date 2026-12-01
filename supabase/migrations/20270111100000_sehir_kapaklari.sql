@@ -2,20 +2,21 @@
 -- Bolu gezilerinde o resim gelsin"). `sehirler` RLS'i (`sehirler_select`: `using (yayin)`) kalır; rehber içeriği taslakta
 -- kalır. Bu fonksiyon yalnız kapak alanlarını açar: id, ad, slug, konum (eşleştirme için), kapak_url ve atfın izinli
 -- alanları (`yazar`, `lisans`, `kaynak_url`; `kapak_atfi_gecerli`). Özet, rehber metni, place_id, tz, yayın durumu dönmez.
--- Yalnız kapağı olan şehirler. Google verisi yok (kapaklar BO/Commons). Veri silmez; yeni tablo yok.
+-- Yalnız kapağı ve atfı olan şehirler. Google verisi yok (kapaklar BO/Commons). Veri silmez; yeni tablo yok.
 
 create or replace function public.sehir_kapaklari()
 returns table (id uuid, ad text, slug text, lat double precision, lng double precision, kapak_url text, kapak_atif jsonb)
 language sql stable security definer set search_path = ''
 as $$
   select s.id, s.ad, s.slug, s.lat, s.lng, s.kapak_url,
-    case when s.kapak_atif is null then null else jsonb_strip_nulls(jsonb_build_object(
+    jsonb_strip_nulls(jsonb_build_object(
       'yazar', s.kapak_atif -> 'yazar',
       'lisans', s.kapak_atif -> 'lisans',
       'kaynak_url', s.kapak_atif -> 'kaynak_url'
-    )) end
+    ))
   from public.sehirler s
-  where s.kapak_url is not null and btrim(s.kapak_url) <> ''
+  -- Atıfsız kapak dönmez (KK4, lisans): taslak şehirde lisansı girilmemiş bir fotoğraf atıfsız yayılmasın.
+  where s.kapak_url is not null and btrim(s.kapak_url) <> '' and s.kapak_atif is not null
   order by s.ad;
 $$;
 
