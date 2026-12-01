@@ -39,7 +39,7 @@ import { kategoriPini } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
 import type { Gun } from '@/lib/tipler';
 import { saatEkli } from '@/lib/zaman';
-import { baslikStili, bosluk, gunRengi, gunUstuMetin, kose, renk, yazi } from '@/theme';
+import { baslikStili, bosluk, gunRengi, kose, renk, yazi } from '@/theme';
 
 export type MekanPaneliProps = {
   placeId: string;
@@ -434,7 +434,7 @@ function BilgilerSekmesi({ yer, yukleniyor, hata, gunSecici, mesgul }: { yer: Ta
                     hitSlop={4}
                     onPress={() => gunSecici.onGunSec(g)}
                     style={[s.gunDaire, { borderColor: rengi }, secili && { backgroundColor: rengi }]}>
-                    <Text style={[s.gunMetin, { color: secili ? gunUstuMetin(rengi) : rengi }]}>{g.index}</Text>
+                    <Text style={[s.gunMetin, { color: secili ? renk.zemin : rengi }]}>{g.index}</Text>
                   </Pressable>
                 );
               })}

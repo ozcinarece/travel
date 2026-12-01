@@ -50,7 +50,7 @@ import { agHatasi, useCevrimdisi } from '@/lib/baglanti';
 import { izBirak } from '@/lib/hataRaporu';
 import { kategoriEtiketi, varsayilanDakika } from '@/lib/kategori';
 import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
-import { anaV5, bosluk, gunRengi, gunUstuMetin, renk, yazi } from '@/theme';
+import { anaV5, bosluk, gunRengi, renk, yazi } from '@/theme';
 import { haritaMerkezi, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
@@ -827,9 +827,9 @@ function Kesfet({
   const gunHapiRenkli =
     gunBaglami && bugunSirasi === null ? (
       <View style={[s.gunHapi, s.golge, { backgroundColor: gunRengi(gunBaglami.index) }]}>
-        <Text style={[s.gunHapiMetin, { color: gunUstuMetin(gunRengi(gunBaglami.index)) }]}>{t('kesfet.guneEkliyorsun', { n: gunBaglami.index })}</Text>
+        <Text style={[s.gunHapiMetin, { color: renk.zemin }]}>{t('kesfet.guneEkliyorsun', { n: gunBaglami.index })}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t('kesfet.gunSeciminiKaldir')} hitSlop={10} onPress={() => setGunBaglamiIndex(null)} style={s.gunHapiKapat}>
-          <Ikon ad="kapat" boyut={12} renk={gunUstuMetin(gunRengi(gunBaglami.index))} kalinlik={2.6} />
+          <Ikon ad="kapat" boyut={12} renk={renk.zemin} kalinlik={2.6} />
         </Pressable>
       </View>
     ) : null;

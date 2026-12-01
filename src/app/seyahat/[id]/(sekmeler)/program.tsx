@@ -9,10 +9,10 @@ import { KatilimSayfasi } from '@/components/davet/KatilimSayfasi';
 import { ProfilOnayi } from '@/components/davet/ProfilOnayi';
 import { KonumIzniUyarisi } from '@/components/gezi/KonumIzniSatiri';
 import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
-import type { HaritaOdagi, HaritaSigdirma } from '@/components/harita/tipler';
+import type { HaritaOdagi, HaritaSigdirma, Konum } from '@/components/harita/tipler';
 import { BacakSecici, BacakSegmenti, SECICI_GENISLIK } from '@/components/program/BacakSecici';
 import { DurakKartlari } from '@/components/program/DurakKartlari';
-import { GEZI_KARTI_TAHMINI, GeziKarti, geziKartiAltBoslugu, KonumumDugmesi } from '@/components/program/GeziKarti';
+import { GEZI_KARTI_TAHMINI, GeziKarti, geziKartiAltBoslugu, KonumumDugmesi, konumumPanelUstuAlt, PanelUstuKonumum } from '@/components/program/GeziKarti';
 import { GunKartlari, gunEtiketKisa, gunEtiketUzun, gunHucresi } from '@/components/program/GunKartlari';
 import { GunOteliSayfasi } from '@/components/program/GunOteliSayfasi';
 import { OtelSayfasi, OtelSeridi } from '@/components/program/OtelSayfasi';
@@ -66,8 +66,8 @@ import { bacakSecimi, hapCifti, hapPinId, seciciBasligi, seciciSecenekleri } fro
 import { kartKamerasi, kartListesi, odakKarti, type DurakKarti } from '@/features/program/durakKarti';
 import { geriKalmaHesapla, kaydirmaYazimi } from '@/features/program/geriKalma';
 import { gunHapiVerisi, pinDokunusu } from '@/features/program/gunHapi';
-import { konumCizgisi, programCizgileri, programPinleri } from '@/features/program/haritaVerisi';
-import { gunIlerlemesi } from '@/features/program/geziKarti';
+import { konumCizgisiYolu, konumYolu, programCizgileri, programPinleri, yolUzunluguM } from '@/features/program/haritaVerisi';
+import { gunIlerlemesi, gunIlerlemesiEtiketi } from '@/features/program/geziKarti';
 import { bacakAnahtari, useBacakModlari, useBacakModuKaydet, useDurakGuncelle, useGunGuncelle, useSiraYaz, varislariTemizle, type MatrisNoktasi } from '@/features/program/sorgular';
 import { gunDuraklari, saatKisa, useGunProgrami, useSimdi } from '@/features/program/useProgram';
 import { useProgramVerisi } from '@/features/program/useProgramVerisi';
@@ -96,7 +96,7 @@ import { bacakModu, dakikaSaat, kestirimTaksiSn, kestirimYuruyusSn, saatDakika, 
 import { elleBuradaId } from '@/features/konum/elleVaris';
 import { haritaMerkezi, konumsuzHal, konumu, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
-import { baslikStili, geziHaritasi, gunRengi, gunUstuMetin, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
+import { baslikStili, geziHaritasi, gunRengi, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
 
 // PRD 3.3 KK3: 20 dk yürüyüş ≈ 1,5 km.
 const YURUME_YARICAPI_M = 1500;
@@ -703,14 +703,19 @@ function ProgramSekmesi({
     if (!kartKonumu) return;
     setOdak((o) => ({ ...kartKamerasi({ konum: kartKonumu, zoom: sonZoom.current, ekranYukseklik: ekran.height, kartYukseklik: geziModu ? geziKartiH || GEZI_KARTI_TAHMINI : undefined }), sayac: (o?.sayac ?? 0) + 1 }));
   };
-  const kartKapat = () => setKartDurakId(null);
+  // #873 KK7: sabit kimlik — GeziKarti'nin sürükleme yakalayıcısı (PanResponder) her çizimde yeniden kurulmaz.
+  const kartKapat = useCallback(() => setKartDurakId(null), []);
   const kartDuragi = (k: DurakKarti) => gunDurak.find((d) => d.id === k.durakId);
+  // KK5 (#667) · #873 KK6: Çıkar'ın 5 sn'lik Geri al süresinde durak listede ve haritada gizli (pini hemen kalkar, Geri al'da gelir).
+  const geriAlinabilir = useGeriAlinabilirDurakKaldir(seyahat.id, () => setHata(t('listem.hata')));
+  const gizliDurak = geriAlinabilir.bekleyen?.durakId ?? null;
+  const pinDuraklari = useMemo(() => (gizliDurak ? duraklar.filter((d) => d.id !== gizliDurak) : duraklar), [duraklar, gizliDurak]);
   // Kart açıkken pin iğne (#67) — mekan paneli seçimiyle aynı yol.
   // #310 KK1: gezi gününde sıradaki durak kart açık olsun olmasın vurgulu (Mandalina kare + numara + ad); kart artık hep o durak.
   const pinler = programPinleri({
     gunUclari: verisi.gunUclari,
     mekanlar,
-    duraklar,
+    duraklar: pinDuraklari,
     gunler,
     tempolar: verisi.tempolar,
     adlar: yerler.data,
@@ -723,10 +728,13 @@ function ProgramSekmesi({
   // #91 A: yalnız seçili günün rotası (diğer günler için hiçbir çizgi üretilmez).
   const rotaCizgileri = programCizgileri({ gunler, tempolar: verisi.tempolar, seciliGunId: gun?.id, seciliNoktalar: verisi.seciliNoktalar, rotalar: verisi.rotalar, bacak: verisi.bacak, gecilenBacak });
   // #310 KK2: gezi gününde konumdan sıradaki durağa Mandalina kesik çizgi (önbellekteki yürüme yolu ya da kuş uçuşu).
-  const siradakiCizgi =
+  const siradakiYol =
     geziModu && siradakiKart?.durum === 'siradaki'
-      ? konumCizgisi({ konum, hedef: { key: siradakiKart.placeId, konum: siradakiKart.konum }, seciliNoktalar: verisi.seciliNoktalar, rotalar: verisi.rotalar })
+      ? konumYolu({ konum, hedef: { key: siradakiKart.placeId, konum: siradakiKart.konum }, seciliNoktalar: verisi.seciliNoktalar, rotalar: verisi.rotalar })
       : null;
+  const siradakiCizgi = konumCizgisiYolu(siradakiYol);
+  // #873 KK3: çizgi önbellekteki yolu izliyorsa kart kalan mesafe ve süreyi o yolun kalan uzunluğundan yazar (çizgi ile aynı yol).
+  const kalanYolM = siradakiYol?.yoldan ? yolUzunluguM(siradakiYol.noktalar) : null;
   const cizgiler = siradakiCizgi ? [...rotaCizgileri, siradakiCizgi] : rotaCizgileri;
   // #91 B: açık gün hapı — durak başka günde değilse (taşındı, silindi, gün değişti) kendiliğinden kapanır.
   const hapMekan = gunHapiMekanId ? mekanIle.get(gunHapiMekanId) : undefined;
@@ -761,15 +769,28 @@ function ProgramSekmesi({
   const [konumSigdirIstek, setKonumSigdir] = useState<{ imza: string; sigdir: HaritaSigdirma } | null>(null);
   const konumSigdir = konumSigdirIstek?.imza === sigdirImza ? konumSigdirIstek.sigdir : null;
   const konumIzniYok = izin === 'sorulmadi' || izin === 'reddedildi';
+  // #873 KK1: izin var ama konum henüz gelmediyse düğmede dönen gösterge; dokunuş saklanır, konum gelince sığdırma yapılır.
+  const konumYukleniyor = izin === 'verildi' && !konum;
+  const [konumumBekliyor, setKonumumBekliyor] = useState(false);
+  const konumaSigdir = (k: Konum) => {
+    const hedef = siradakiKart?.konum;
+    // #873 KK2: mekan paneli açıkken alt pay panelin yarım hali kadar (Konumum da onun üstünde).
+    const alt = seciliMekan ? konumumPanelUstuAlt(ekran.height, 0) + 4 : geziKartiAcik ? (geziKartiH || GEZI_KARTI_TAHMINI) + 16 : 24;
+    if (hedef) setKonumSigdir({ imza: sigdirImza, sigdir: { noktalar: [k, hedef], ust: ustYukseklik + 16, alt } });
+    else setOdak((o) => ({ konum: k, zoom: Math.max(15, sonZoom.current), sayac: (o?.sayac ?? 0) + 1 }));
+  };
   const konumumaGit = () => {
     if (izin === 'sorulmadi') return konumIste();
     if (izin === 'reddedildi') return konumAyarlari();
-    if (!konum) return;
-    const hedef = siradakiKart?.konum;
-    if (hedef) setKonumSigdir({ imza: sigdirImza, sigdir: { noktalar: [konum, hedef], ust: ustYukseklik + 16, alt: geziKartiAcik ? (geziKartiH || GEZI_KARTI_TAHMINI) + 16 : 24 } });
-    else setOdak((o) => ({ konum, zoom: Math.max(15, sonZoom.current), sayac: (o?.sayac ?? 0) + 1 }));
+    if (!konum) return setKonumumBekliyor(true);
+    konumaSigdir(konum);
   };
-  const konumumDugmesi = geziModu && izin !== 'bekliyor' ? { onPress: konumumaGit, izinYok: konumIzniYok } : null;
+  // KK1: bekleyen dokunuş konum gelince bir kez sığdırır (çizim sırasında durum düzeltme; konum gelmeden izin giderse vazgeçilir).
+  if (konumumBekliyor && (konum || izin !== 'verildi' || !geziModu)) {
+    setKonumumBekliyor(false);
+    if (konum && izin === 'verildi' && geziModu) konumaSigdir(konum);
+  }
+  const konumumDugmesi = geziModu && izin !== 'bekliyor' ? { onPress: konumumaGit, izinYok: konumIzniYok, yukleniyor: konumYukleniyor } : null;
 
   // ---------------------------------------------------------------- üst
   const siradaki = satirlar.find((x) => x.durum === 'siradaki' || x.durum === 'buradasin');
@@ -787,7 +808,12 @@ function ProgramSekmesi({
     <View style={s.sagUst}>
       {prog?.bugun ? (
         // #310 (20:51): "Bugün · N. gün" yerine gün renginde "N. gün · x / y gezildi" (44 pt, köşe 22, beyaz 15/800).
-        <View style={[s.gunIlerleme, { backgroundColor: gunRengi(gun?.index ?? 1) }]}>
+        // #873 KK5: ekran okuyucu "2. gün, 6 duraktan 2'si gezildi" okur.
+        <View
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={gunIlerlemesiEtiketi(gun?.index ?? 1, prog.canli.tamamlanan, prog.canli.toplam)}
+          style={[s.gunIlerleme, { backgroundColor: gunRengi(gun?.index ?? 1) }]}>
           <Text style={s.gunIlerlemeMetin} numberOfLines={1}>
             {gunIlerlemesi(gun?.index ?? 1, prog.canli.tamamlanan, prog.canli.toplam)}
           </Text>
@@ -979,7 +1005,7 @@ function ProgramSekmesi({
         <View style={s.listeBaslik}>
           {gun ? (
             <View style={[s.gunKare, { backgroundColor: gunRengi(gun.index) }]}>
-              <Text style={[s.gunKareMetin, { color: gunUstuMetin(gunRengi(gun.index)) }]}>{gun.index}</Text>
+              <Text style={[s.gunKareMetin, { color: renk.zemin }]}>{gun.index}</Text>
             </View>
           ) : null}
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -1282,8 +1308,6 @@ function ProgramSekmesi({
 
   // KK5: bugünün gün detayında durağa dokununca Gezi sayfasındaki durak çekmecesi (#580): Gezdim · Yol tarifi · Atla · Yarına
   // taşı · Çıkar (5 sn Geri al). Diğer günlerde dokunuş eskisi gibi mekan panelini açar.
-  const geriAlinabilir = useGeriAlinabilirDurakKaldir(seyahat.id, () => setHata(t('listem.hata')));
-  const gizliDurak = geriAlinabilir.bekleyen?.durakId ?? null;
   const [cekmeceDurakId, setCekmeceDurakId] = useState<string | null>(null);
   const [cekmeceAcik, setCekmeceAcik] = useState(false);
   const cekmeceKart = cekmeceDurakId ? (kartlar.find((k) => k.durakId === cekmeceDurakId) ?? null) : null;
@@ -1486,7 +1510,7 @@ function ProgramSekmesi({
               {/* #310 KK4: kart kapalıyken "Konumum" alt sayfanın üstünde, sağda. */}
               {konumumDugmesi && !geziKartiAcik ? (
                 <View style={s.konumumSatir} pointerEvents="box-none">
-                  <KonumumDugmesi onPress={konumumDugmesi.onPress} izinYok={konumumDugmesi.izinYok} />
+                  <KonumumDugmesi {...konumumDugmesi} />
                 </View>
               ) : null}
             </>
@@ -1525,6 +1549,7 @@ function ProgramSekmesi({
                 kart={siradakiKart}
                 kartlar={kartlar}
                 konum={konum}
+                kalanYolM={kalanYolM}
                 konumum={konumumDugmesi}
                 onLayout={(e) => setGeziKartiH(Math.round(e.nativeEvent.layout.height))}
                 onKartLayout={(e) => setGeziKartH(Math.round(e.nativeEvent.layout.height))}
@@ -1562,6 +1587,8 @@ function ProgramSekmesi({
                 onKapat={kartKapat}
               />
             ) : null}
+            {/* #873 KK2: mekan paneli açıkken (kart açık olsun olmasın) Konumum panelin üstünde kalır. */}
+            {konumumDugmesi && seciliMekan ? <PanelUstuKonumum konumum={konumumDugmesi} /> : null}
             {mekanPaneli}
           </>
         }

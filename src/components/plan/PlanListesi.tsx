@@ -12,7 +12,7 @@ import { t } from '@/i18n';
 import type { KonumsuzHal } from '@/lib/konum';
 import type { Gun } from '@/lib/tipler';
 import { okunurAyrac } from '@/lib/okunur';
-import { altMenuRenk, anaV5, gunUstuMetin, konumsuzDurak, renk, seyahatV7, yazi } from '@/theme';
+import { altMenuRenk, anaV5, konumsuzDurak, renk, seyahatV7, yazi } from '@/theme';
 
 /** #582: satırın ekran okuyucu özel eylemi. */
 export const TASI_EYLEMI = 'baskaGuneTasi';
@@ -289,7 +289,7 @@ export function DurakSatirlari(p: {
                 </View>
               ) : (
                 <View style={[s.no, { backgroundColor: r.numaraRengi }]}>
-                  <Text style={[s.noMetin, { color: gunUstuMetin(r.numaraRengi) }]}>{r.numara ?? '–'}</Text>
+                  <Text style={[s.noMetin, { color: renk.zemin }]}>{r.numara ?? '–'}</Text>
                 </View>
               )}
               {/* #582: bağlantının hitSlop'u Android'de üst kabı aşamaz — uyarılı satırda sütun durağın tam yüksekliğine uzar (görünüş aynı). */}

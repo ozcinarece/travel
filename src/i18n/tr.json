@@ -854,8 +854,12 @@
     "sonraSaatli": " · {saat} {ad}",
     "sonraSaatsiz": " · {ad}",
     "gunIlerleme": "{n}. gün · {x} / {y} gezildi",
+    "gunEtiket": "{n}. gün, {y} duraktan {x} gezildi",
+    "gunEtiketHicbiri": "{n}. gün, {y} duraktan hiçbiri gezilmedi",
+    "gunEtiketBos": "{n}. gün",
     "konumum": "Konumum",
-    "konumumIzinIpucu": "Konum izni gerekir"
+    "konumumIzinIpucu": "Konum izni gerekir",
+    "kartiKapat": "Kartı kapat"
   },
   "gunOteli": {
     "baslik": "{gun} gecesi nerede kalıyorsun?",

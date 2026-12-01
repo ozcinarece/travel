@@ -4,7 +4,7 @@ import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, 
 import { SayfaKaydirmasi, useSayfaKaydirma, useSayfaKilidi } from '@/components/ui/sayfaCekme';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
-import { gunUstuMetin, kose, renk, yazi } from '@/theme';
+import { kose, renk, yazi } from '@/theme';
 
 /** #53 §5 → #140 (kanvas 11): listedeki durak satırı. */
 export type SiralaSatiri = {
@@ -300,7 +300,7 @@ function SiraSatiri({
           {satir.tamam ? (
             <Ikon ad="tik" boyut={14} renk={renk.zemin} kalinlik={2.8} />
           ) : (
-            <Text style={[s.numaraMetin, { color: satir.vurgu ? renk.metin : gunUstuMetin(numaraRengi) }]}>{satir.numara ?? '–'}</Text>
+            <Text style={[s.numaraMetin, { color: satir.vurgu ? renk.metin : renk.zemin }]}>{satir.numara ?? '–'}</Text>
           )}
         </View>
         {/* #55 §C8–9: ad en fazla 2 satır (kesilmez), altında "Kategori · süre · 10:51'e kadar". */}
