@@ -14,7 +14,7 @@ import { karsilamaKapaklari, useKarsilamaKapagi } from '@/features/anasayfa/kars
 import { seyahatKapagi, yedekKapak } from '@/features/anasayfa/v9';
 import { useArkadasPaylasimlari } from '@/features/arkadaslar/sorgular';
 import { anaSayfaBasligi, davetEtiketi, dugmeIpuclari, useDavetEylemleri } from '@/features/davet/uygulamaIci';
-import { useSehirler } from '@/features/icerik/sorgular';
+import { useSehirKapaklari, type SehirKapagi } from '@/features/icerik/sehirKapaklari';
 import { useProfil } from '@/features/profil/sorgular';
 import { useSeyahatEylemleri } from '@/features/seyahatler/eylemler';
 import { useKaydirmaYeri } from '@/features/seyahatler/kaydirmaYeri';
@@ -39,7 +39,7 @@ import { t } from '@/i18n';
 import { useAnaSayfaBolumleri } from '@/lib/anaSayfa';
 import { useCevrimdisi } from '@/lib/baglanti';
 import { useOturum } from '@/lib/oturum';
-import type { Sehir, SeyahatOzet } from '@/lib/tipler';
+import type { SeyahatOzet } from '@/lib/tipler';
 import { gunSayisi } from '@/lib/zaman';
 import { renk, yazi } from '@/theme';
 
@@ -66,7 +66,8 @@ export default function GezilerimEkrani() {
   const davet = useDavetEylemleri(bildirim.goster);
   const { session, hesapli } = useOturum();
   const benId = session?.user.id;
-  const sehirler = useSehirler();
+  // #895 KK3: kapaklar taslak şehirlerden de (yalnız kapak alanları).
+  const sehirler = useSehirKapaklari();
   const profil = useProfil();
   const cevrimdisi = useCevrimdisi();
   const { eylemler, tekrarKur } = useSeyahatEylemleri(bildirim.goster);
@@ -241,7 +242,7 @@ export default function GezilerimEkrani() {
  * bölüm yoksa Eskişehir'in BO kapağı. "Geziye katıl" link ya da kod yapıştırma alanını açar (`DavetLinkAlani`, davet sayfasına
  * gider). Arkadaş satırı Arkadaşlar akışından 2 kişi; akış boşsa (ya da misafirsen) satır yok.
  */
-function BosBolum({ sehirler, hesapli, onYeni }: { sehirler: Sehir[] | undefined; hesapli: boolean; onYeni: () => void }) {
+function BosBolum({ sehirler, hesapli, onYeni }: { sehirler: SehirKapagi[] | undefined; hesapli: boolean; onYeni: () => void }) {
   const bolumler = useAnaSayfaBolumleri();
   const kapaklar = useMemo(() => karsilamaKapaklari(bolumler.data), [bolumler.data]);
   const secilen = useKarsilamaKapagi(kapaklar);

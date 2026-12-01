@@ -1,11 +1,13 @@
 // #405 KK2 · inceleme 2 (kanvas `Ana_v6_Seyahatlerim`): seyahatin kapağı. Seyahatin fotoğraf alanı yok; kanvastaki yer tutucu
 // çizilir: üstte %45 düz gökyüzü, altında toprak geçişi, ortada 22 px gri kamera çizgisi. Ton satır başına değişir (kanvastaki
 // 4 ton); seyahat kimliğinden seçilir, böylece bir seyahat her açılışta aynı tonda kalır. Google fotoğrafı kullanılmaz.
+// #895 KK1: `kapak` verilirse (kartın kendi kapağı ya da şehrin BO kapağı, `kapakSec`) fotoğraf çizilir; yoksa ton yer tutucu.
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { FotoKutusu } from '@/components/gezi/GeziParcalari';
 import { Ikon } from '@/components/ui/Ikon';
+import type { Kapak } from '@/features/icerik/sehirKapaklari';
 
 /** Kanvastaki tonlar: [gökyüzü, toprak başı, toprak sonu]. */
 export const KAPAK_TONLARI: readonly (readonly [string, string, string])[] = [
@@ -22,14 +24,29 @@ export function kapakTonu(kimlik: string): number {
   return h % KAPAK_TONLARI.length;
 }
 
-export function SeyahatKapagi({ kimlik, yukseklik, kose, genislik, stil }: { kimlik: string; yukseklik: number; kose: number; genislik?: number; stil?: StyleProp<ViewStyle> }) {
+export function SeyahatKapagi({
+  kimlik,
+  yukseklik,
+  kose,
+  genislik,
+  stil,
+  kapak,
+}: {
+  kimlik: string;
+  yukseklik: number;
+  kose: number;
+  genislik?: number;
+  stil?: StyleProp<ViewStyle>;
+  /** #895: BO kapağı (kartın kendi ya da şehrin); yoksa ton yer tutucu. */
+  kapak?: Kapak | null;
+}) {
   const ton = kapakTonu(kimlik);
   const [gok, toprak1, toprak2] = KAPAK_TONLARI[ton];
   const id = `kapak${ton}`;
   return (
-    <View accessible={false} testID="seyahat-kapagi" style={[{ height: yukseklik }, genislik ? { width: genislik } : null, stil]}>
+    <View accessible={false} testID={kapak ? 'seyahat-kapagi-foto' : 'seyahat-kapagi'} style={[{ height: yukseklik }, genislik ? { width: genislik } : null, stil]}>
       <FotoKutusu
-        uri={null}
+        uri={kapak?.url ?? null}
         tip={null}
         kose={kose}
         stil={[s.kutu, { backgroundColor: gok }]}

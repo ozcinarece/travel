@@ -13,6 +13,7 @@ import { Kamera, YerSatiri } from '@/components/ortak/YerSatiri';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import { Buton } from '@/components/ui/Buton';
 import { Foto } from '@/components/ui/Foto';
+import { useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { kapakTonu } from '@/features/anasayfa/v5';
 import { icerikHafif, type IcerikHafif } from '@/features/icerik/fotolar';
 import { ilBulunma, ilYeriAltSatiri, type IlYeri } from '@/features/icerik/ilOnerileri';
@@ -64,6 +65,8 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
   const kenar = useSafeAreaInsets();
   const rehber = useSehirRehberi(sehir?.id);
   const geziler = useGeziler(sehir?.id);
+  // #895 KK2: gezinin kapağı yoksa şehrinki.
+  const sehirKapaklari = useSehirKapaklari();
   const sehirYerleri = useSehirYerleri(sehir?.id);
   const bolumler = useMemo(() => rehber.data ?? [], [rehber.data]);
   const mekanIdleri = useMemo(() => rehberMekanIdleri(bolumler.map((b) => b.yazi_md)), [bolumler]);
@@ -211,7 +214,7 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
               {t('rehber.geziler')}
             </Text>
             {geziler.data.map((g) => (
-              <AnaGeziKarti key={g.id} gezi={g} ton={kapakTonu(g.amaclar, null)} onAc={() => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } })} />
+              <AnaGeziKarti key={g.id} gezi={g} sehirKapaklari={sehirKapaklari.data} ton={kapakTonu(g.amaclar, null)} onAc={() => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } })} />
             ))}
           </View>
         ) : null}

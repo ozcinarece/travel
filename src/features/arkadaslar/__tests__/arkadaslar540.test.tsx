@@ -5,6 +5,8 @@ import { render, screen } from '@testing-library/react-native';
 import ArkadaslarEkrani from '@/app/(tabs)/(menu)/arkadaslar';
 import type { Arkadas, ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
 
+// #895: şehir kapakları (RPC) testte boş; kapak kuralı gerçek.
+jest.mock('@/features/icerik/sehirKapaklari', () => ({ ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'), useSehirKapaklari: () => ({ data: [] }) }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/components/seyahatler/SeyahatKapagi', () => ({ SeyahatKapagi: () => null }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));

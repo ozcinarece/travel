@@ -7778,4 +7778,33 @@ end $$;
 delete from public.trips where id = :'v_trip';
 delete from auth.users where id in (:V1, :V2, :V3);
 
+-- ---------------------------------------------------------------- #895 KK3: taslak şehrin kapağı (yalnız kapak alanları)
+reset role;
+insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif, ozet) values
+  ('89500000-0000-4000-8000-000000000001', 'Bolu895', 'bolu-895', 40.73, 31.61, false, 'https://ornek.test/bolu.jpg',
+   '{"yazar": "Tripmate"}', 'Taslak rehber özeti'),
+  ('89500000-0000-4000-8000-000000000002', 'Kapaksız895', 'kapaksiz-895', 41.0, 32.0, false, null, null, null);
+set role authenticated;
+select pg_temp.as_user(:B);
+do $$ begin
+  assert not exists (select 1 from public.sehirler where slug = 'bolu-895'), '#895: taslak şehir tablodan yine okunmaz (rehber taslakta)';
+  assert (select kapak_url from public.sehir_kapaklari() where slug = 'bolu-895') = 'https://ornek.test/bolu.jpg', '#895 KK3: taslak şehrin kapağı okunur';
+  assert (select kapak_atif ->> 'yazar' from public.sehir_kapaklari() where slug = 'bolu-895') = 'Tripmate', '#895 KK4: atıf gelir';
+  assert not exists (select 1 from public.sehir_kapaklari() where slug = 'kapaksiz-895'), '#895 KK3: kapaksız şehir dönmez';
+  assert (select count(*) from public.sehir_kapaklari() where not public.kapak_atfi_gecerli(kapak_atif)) = 0, '#895: atıf yalnız izinli alanlar';
+end $$;
+set role anon;
+select pg_temp.as_user(:G, true);
+do $$ begin
+  assert (select count(*) from public.sehir_kapaklari() where slug = 'bolu-895') = 1, '#895 KK3: anonim de taslak şehrin kapağını okur';
+end $$;
+reset role;
+do $$ begin
+  -- Yalnız kapak alanları: özet, rehber, place_id, tz, yayın durumu dönmez.
+  assert (select pg_get_function_result('public.sehir_kapaklari()'::regprocedure))
+    = 'TABLE(id uuid, ad text, slug text, lat double precision, lng double precision, kapak_url text, kapak_atif jsonb)', '#895 KK3: yalnız kapak alanları';
+  assert has_function_privilege('anon', 'public.sehir_kapaklari()', 'execute'), '#895: anon çağırır';
+end $$;
+delete from public.sehirler where id in ('89500000-0000-4000-8000-000000000001', '89500000-0000-4000-8000-000000000002');
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

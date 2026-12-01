@@ -7,6 +7,7 @@ import { EkranBasligi } from '@/components/EkranBasligi';
 import { GeziKarti } from '@/components/icerik/GeziKarti';
 import { Cip } from '@/components/ui/Cip';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
+import { useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { bilinenRafBasligi, rafBul, yerelRafMi } from '@/features/anasayfa/raflar';
 import { useKesfetAkisi } from '@/features/icerik/kesfetAkisi';
 import { useGeziler, useSehirler } from '@/features/icerik/sorgular';
@@ -27,6 +28,8 @@ export default function GezilerEkrani() {
 function RafListesi({ rafId }: { rafId: string }) {
   const bolumler = useAnaSayfaBolumleri();
   const akis = useKesfetAkisi();
+  // #895 KK2: gezinin kapağı yoksa şehrinki.
+  const sehirKapaklari = useSehirKapaklari();
   // #428 2. inceleme 1: amaç rafları (`amac:*`) ve "Hazır geziler" (`hepsi`) Keşfet'in kendi kurduğu raflar; bölümler
   // okunamadığında Keşfet zaten bunlara düşer. Bu kimliklerde bölüm hatası yok sayılır, raf akıştan kurulur.
   const yerelRaf = yerelRafMi(rafId);
@@ -59,7 +62,7 @@ function RafListesi({ rafId }: { rafId: string }) {
           ) : (
             <>
               {(r?.geziler ?? []).map((g, i) => (
-                <GeziKarti key={g.id} gezi={g} buyuk sira={i} onPress={() => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } })} />
+                <GeziKarti key={g.id} gezi={g} sehirKapaklari={sehirKapaklari.data} buyuk sira={i} onPress={() => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } })} />
               ))}
               {!r || r.geziler.length === 0 ? <Text style={s.bos}>{t('anasayfa.v6.rafBos')}</Text> : null}
             </>
@@ -75,6 +78,7 @@ function GeziListesi({ sehir }: { sehir?: string }) {
   const [gun, setGun] = useState<number | null>(null);
   const sehirler = useSehirler();
   const geziler = useGeziler();
+  const sehirKapaklari = useSehirKapaklari();
   const liste = useMemo(() => (geziler.data ?? []).filter((g) => (!sehirId || g.sehir_id === sehirId) && (!gun || g.gun_sayisi === gun)), [geziler.data, sehirId, gun]);
   const gunSecenekleri = useMemo(() => [...new Set((geziler.data ?? []).map((g) => g.gun_sayisi))].sort((a, b) => a - b), [geziler.data]);
   return (
@@ -97,7 +101,7 @@ function GeziListesi({ sehir }: { sehir?: string }) {
         </View>
         <View style={{ gap: 12, paddingTop: 6 }}>
           {liste.map((g, i) => (
-            <GeziKarti key={g.id} gezi={g} buyuk sira={i} onPress={() => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } })} />
+            <GeziKarti key={g.id} gezi={g} sehirKapaklari={sehirKapaklari.data} buyuk sira={i} onPress={() => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } })} />
           ))}
           {!geziler.isPending && liste.length === 0 ? <Text style={s.bos}>{t('gezi.bos')}</Text> : null}
         </View>

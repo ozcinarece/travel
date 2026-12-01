@@ -25,6 +25,7 @@ import {
   type ArkadasPaylasimi,
 } from '@/features/arkadaslar/sorgular';
 import { gecenZaman } from '@/features/arkadaslar/zaman';
+import { kapakSec, useSehirKapaklari, type Kapak } from '@/features/icerik/sehirKapaklari';
 import { davetiPaylas, useTekSeferde } from '@/features/davet/paylas';
 import { profilOnayiniYaz, profilOnayiVerildiMi } from '@/features/davet/sorgular';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
@@ -88,6 +89,8 @@ function useDavetEt() {
 export default function ArkadaslarEkrani() {
   const kisiler = useArkadaslarim();
   const akis = useArkadasPaylasimlari();
+  // #895 KK2: paylaşılan rotanın kartında şehrin BO kapağı (taslak şehir dahil).
+  const sehirKapaklari = useSehirKapaklari();
   const begeni = useBegeni();
   const davet = useDavetEt();
   const { hesapli } = useOturum();
@@ -152,6 +155,7 @@ export default function ArkadaslarEkrani() {
                   foto={p.foto ?? liste.find((k) => k.user_id === p.paylasan)?.foto ?? null}
                   renk={kisiRengi(sira.get(p.paylasan) ?? 0)}
                   onBegen={() => begen(p)}
+                  kapak={kapakSec(null, { ad: p.sehir }, sehirKapaklari.data)}
                 />
               ))
             )}
@@ -188,7 +192,7 @@ function begeniEtiketi(begendim: boolean, ad: string | null): string {
   return t(begendim ? 'arkadaslar.begeniGeriAlKisi' : 'arkadaslar.begenKisi', { ad: ekli });
 }
 
-function PaylasimKarti({ p, ad, foto, renk: zemin, onBegen }: { p: ArkadasPaylasimi; ad: string; foto: string | null; renk: string; onBegen: () => void }) {
+function PaylasimKarti({ p, ad, foto, renk: zemin, onBegen, kapak }: { p: ArkadasPaylasimi; ad: string; foto: string | null; renk: string; onBegen: () => void; kapak: Kapak | null }) {
   const ac = () => router.push({ pathname: '/r/g/[token]', params: { token: p.id } });
   const zaman = gecenZaman(p.olusturuldu);
   // Ad bulunamadıysa ("Bir arkadaşın") ♥ etiketine ad eklenmez.
@@ -212,7 +216,7 @@ function PaylasimKarti({ p, ad, foto, renk: zemin, onBegen }: { p: ArkadasPaylas
       </Pressable>
       <View>
         <Pressable onPress={ac} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`arkadas-kapak-${p.id}`}>
-          <SeyahatKapagi kimlik={p.id} yukseklik={200} kose={16} />
+          <SeyahatKapagi kimlik={p.id} yukseklik={200} kose={16} kapak={kapak} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
