@@ -13,7 +13,7 @@ import { hafifOnbellek } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 import { AYLAR_KISA, parcala } from '@/lib/takvim';
-import { yerelTarih } from '@/lib/zaman';
+import { kacinciGun, yerelTarih } from '@/lib/zaman';
 import { gunRengi } from '@/theme';
 
 import type { ProfilGezisi } from './profilV12';
@@ -53,6 +53,22 @@ export function yaklasanGun(g: Pick<ProfilGezisi, 'start_date' | 'tz'>, an: Date
   if (bugun >= g.start_date) return null;
   const gun = (Date.parse(`${g.start_date}T00:00:00Z`) - Date.parse(`${bugun}T00:00:00Z`)) / 86_400_000;
   return Math.round(gun);
+}
+
+/** #898 KK2: başlamış ve bitmemiş gezide kaçıncı gün (1'den; seyahatin saat diliminde, `trips.tz`); değilse null. */
+export function surenGun(g: Pick<ProfilGezisi, 'start_date' | 'end_date' | 'tz'>, an: Date = new Date()): number | null {
+  return kacinciGun(g, an);
+}
+
+/**
+ * Kartın üstündeki etiket (aynı hap): gelecek gezide "Yaklaşan · N gün", süren gezide "Bugün · N. gün" (#898 KK2), geçmişte
+ * yok.
+ */
+export function geziEtiketi(g: Pick<ProfilGezisi, 'start_date' | 'end_date' | 'tz'>, an: Date = new Date()): string | null {
+  const kalan = yaklasanGun(g, an);
+  if (kalan !== null) return t('profilV12.cizelge.yaklasan', { n: kalan });
+  const gun = surenGun(g, an);
+  return gun !== null ? t('profilV12.cizelge.bugun', { n: gun }) : null;
 }
 
 /** Kısa tarih aralığı (kanvas "18–20 Ara"): aynı ay "18–20 Ara", farklı ay "28 Eki – 2 Kas", farklı yıl yıllı; tek gün "18 Ara". */

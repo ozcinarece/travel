@@ -19,7 +19,8 @@ export function GeziTuruSecici({ acik, secili, onDegistir, onKapat, onKapandi }:
     <Modal visible={acik} transparent animationType="fade" onRequestClose={onKapat} onDismiss={onKapandi}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={v7pCekmece.perde}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityRole="button" accessibilityLabel={t('genel.vazgec')} />
+          {/* #898 KK3: perde seçimi geri almaz (değişiklik anında yazılır); "Vazgeç" değil "Kapat" okunur. */}
+          <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityRole="button" accessibilityLabel={t('canta.listem.kapat')} testID="gezi-turu-perde" />
           <CekilenSayfa onKapat={onKapat} style={v7pCekmece.kutu}>
             <View style={v7pCekmece.tutamac} />
             <Text accessibilityRole="header" style={[v7pCekmece.baslik, { paddingBottom: 12 }]}>

@@ -11,8 +11,10 @@ import { ProfilV12 } from '@/components/profil/ProfilV12';
 import {
   cizelgeSirasi,
   durakSatiri,
+  geziEtiketi,
   karolar,
   kisaTarihAraligi,
+  surenGun,
   tarihRozeti,
   yaklasanGun,
   yilaGore,
@@ -20,6 +22,7 @@ import {
 } from '@/features/profil/geziCizelgesi';
 import type { ProfilGezisi, ProfilOzeti } from '@/features/profil/profilV12';
 import { sonSekmeSifirla } from '@/features/profil/sonSekme';
+import { yerelTarih } from '@/lib/zaman';
 import { gunRengi } from '@/theme';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
@@ -284,5 +287,42 @@ describe('#869 KK7 Geziler zaman çizelgesi', () => {
     expect(e.queryByTestId('profil-yeni-gezi')).toBeNull();
     expect(e.getByRole('button', { name: /^Datça & Marmaris/ })).toBeTruthy();
     expect(e.queryByRole('button', { name: /^Gaziantep/ })).toBeNull();
+  });
+});
+
+describe('#898 KK2 süren gezide "Bugün · N. gün"', () => {
+  const SUREN = { start_date: '2026-12-01', end_date: '2026-12-03', tz: 'Europe/Istanbul' };
+  // İstanbul saatiyle o günün 10:00'u (UTC+3).
+  const gun = (tarih: string) => new Date(`${tarih}T07:00:00Z`);
+
+  it('başlangıç günü 1., ortası 2., son günü 3. gün; öncesinde "Yaklaşan", sonrasında etiket yok', () => {
+    expect(geziEtiketi(SUREN, gun('2026-11-30'))).toBe('Yaklaşan · 1 gün');
+    expect(surenGun(SUREN, gun('2026-12-01'))).toBe(1);
+    expect(geziEtiketi(SUREN, gun('2026-12-01'))).toBe('Bugün · 1. gün');
+    expect(geziEtiketi(SUREN, gun('2026-12-02'))).toBe('Bugün · 2. gün');
+    expect(geziEtiketi(SUREN, gun('2026-12-03'))).toBe('Bugün · 3. gün');
+    expect(geziEtiketi(SUREN, gun('2026-12-04'))).toBeNull();
+    expect(surenGun(SUREN, gun('2026-12-04'))).toBeNull();
+  });
+
+  it('gün cihaz saatiyle değil seyahatin saat dilimiyle (trips.tz)', () => {
+    const an = new Date('2026-11-30T22:30:00Z'); // İstanbul'da 1 Aralık 01:30, Londra'da 30 Kasım 22:30
+    expect(geziEtiketi(SUREN, an)).toBe('Bugün · 1. gün');
+    expect(geziEtiketi({ ...SUREN, tz: 'Europe/London' }, an)).toBe('Yaklaşan · 1 gün');
+    const sonGece = new Date('2026-12-03T22:30:00Z'); // İstanbul'da 4 Aralık: bitti; Londra'da hâlâ son gün
+    expect(geziEtiketi(SUREN, sonGece)).toBeNull();
+    expect(geziEtiketi({ ...SUREN, tz: 'Europe/London' }, sonGece)).toBe('Bugün · 3. gün');
+  });
+
+  it('kartta "Yaklaşan" etiketinin yerinde ve aynı hapta; ekran okuyucu etiketinde de', async () => {
+    const tarih = (fark: number) => new Date(Date.parse(`${yerelTarih(new Date(), 'Europe/Istanbul')}T00:00:00Z`) + fark * 86_400_000).toISOString().slice(0, 10);
+    const suren = gezi({ id: 'sur', ad: 'Kapadokya', start_date: tarih(-1), end_date: tarih(1), bitti: false });
+    const e = await ciz({ ...kendi, geziler: [suren, GELECEK, DATCA] });
+    const hap = within(e.getByTestId('gezi-sur')).getByText('Bugün · 2. gün');
+    const yaklasanHap = within(e.getByTestId('gezi-gel')).getByText(/^Yaklaşan · \d+ gün$/);
+    expect(hap.props.style).toEqual(yaklasanHap.props.style);
+    expect(hap.parent?.parent?.props.style).toEqual(yaklasanHap.parent?.parent?.props.style);
+    expect(within(e.getByTestId('gezi-dat')).queryByText(/Bugün|Yaklaşan/)).toBeNull();
+    expect(e.getByRole('button', { name: /^Bugün · 2\. gün, Kapadokya,/ })).toBeTruthy();
   });
 });

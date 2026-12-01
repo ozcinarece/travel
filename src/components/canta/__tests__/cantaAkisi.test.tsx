@@ -860,3 +860,87 @@ describe('#817 Çanta v21 (kanvas r40 `Canta_v21_*`)', () => {
     expect(screen.queryByText('Kime verilsin?')).toBeNull();
   });
 });
+
+describe('#898 Profil › Çantam küçükler', () => {
+  const MAYO = { id: 'e1', ad: 'Mayo', kategori: 'kiyafet', kategori_id: null, etiketler: ['deniz'], created_at: '2026-11-30T10:00:00Z' };
+
+  it('KK3: gezi türü perdesi ekran okuyucuda "Kapat" (Vazgeç değil); seçim geri alınmaz', async () => {
+    mockDb.tablolar.esyalar = [MAYO];
+    render(sar(<EsyaListem />));
+    await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+    fireEvent.press(screen.getByLabelText('Gezi türü: Her gezi'));
+    const perde = screen.getByTestId('gezi-turu-perde');
+    expect(perde.props.accessibilityLabel).toBe('Kapat');
+    expect(screen.queryByRole('button', { name: 'Vazgeç' })).toBeNull();
+    fireEvent.press(screen.getByRole('checkbox', { name: 'Kamp' }));
+    fireEvent.press(perde);
+    expect(screen.getByLabelText('Gezi türü: Kamp')).toBeTruthy();
+  });
+
+  it('KK5: "Bitti" ad varken ekler ve klavye açık kalır; kutu boşken klavyeyi kapatır; boş alana dokununca kapanır', async () => {
+    const kapat = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    try {
+      mockDb.tablolar.esyalar = [MAYO];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const kutu = () => screen.getByLabelText('Yeni eşya yaz…');
+      expect(kutu().props.returnKeyType).toBe('done');
+      fireEvent.changeText(kutu(), 'Termos');
+      fireEvent(kutu(), 'submitEditing');
+      await waitFor(() => expect(screen.getByText('Tümü (2)')).toBeTruthy());
+      expect(kapat).not.toHaveBeenCalled();
+      // Boş kutuda "Bitti" klavyeyi kapatır, bir şey yazmaz.
+      const yazilan = mockDb.yazilan.length;
+      fireEvent(kutu(), 'submitEditing');
+      expect(kapat).toHaveBeenCalledTimes(1);
+      expect(mockDb.yazilan).toHaveLength(yazilan);
+      // Boş alan (tablonun başlık satırı, kutunun çevresi): kök dokunuşu alır, klavye kapanır.
+      const kok = screen.getByTestId('esya-listem-kok');
+      expect(kok.props.onStartShouldSetResponder()).toBe(true);
+      fireEvent(kok, 'responderRelease');
+      expect(kapat).toHaveBeenCalledTimes(2);
+      // Liste de boşluğa dokunuşta klavyeyi kapatır (sürükleyince olduğu gibi); satırlar ve düğmeler dokunuşu önce alır.
+      expect(screen.getByTestId('esya-tablosu').props.keyboardShouldPersistTaps).toBe('handled');
+    } finally {
+      kapat.mockRestore();
+    }
+  });
+
+  it('KK6: klavye açıkken tablonun alt boşluğu klavyenin örttüğü kadar artar', async () => {
+    const dinleyiciler: Record<string, (e: KeyboardEvent) => void> = {};
+    const casus = jest.spyOn(Keyboard, 'addListener').mockImplementation(((olay: string, f: (e: KeyboardEvent) => void) => {
+      dinleyiciler[olay] = f;
+      return { remove: () => undefined };
+    }) as unknown as typeof Keyboard.addListener);
+    try {
+      mockDb.tablolar.esyalar = [MAYO];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const alt = () => StyleSheet.flatten(screen.getByTestId('esya-tablosu').props.contentContainerStyle).paddingBottom;
+      const kapali = alt();
+      expect(kapali).toBe(24);
+      const yukseklik = Dimensions.get('window').height;
+      act(() => dinleyiciler.keyboardWillShow({ endCoordinates: { screenX: 0, screenY: yukseklik - 300, width: 390, height: 300 } } as KeyboardEvent));
+      expect(alt()).toBe(kapali + 300);
+      act(() => dinleyiciler.keyboardWillHide({} as KeyboardEvent));
+      expect(alt()).toBe(kapali);
+    } finally {
+      casus.mockRestore();
+    }
+  });
+
+  it('KK7: kategori menüsünde seçili kategori ekran okuyucuya "seçili"; diğerleri değil', async () => {
+    mockDb.tablolar.esyalar = [MAYO];
+    render(sar(<EsyaListem />));
+    await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+    // Menü satırı (seçici düğmesinin etiketi "Kategori: …"; satırın etiketi yok, metninden okunur).
+    const satir = (ad: string) => screen.getAllByRole('button', { name: ad }).find((b) => b.props.accessibilityLabel === undefined)!;
+    fireEvent.press(screen.getByLabelText('Kategori: Diğer'));
+    expect(satir('Diğer').props.accessibilityState).toEqual({ selected: true });
+    expect(satir('Elektronik').props.accessibilityState?.selected).toBeFalsy();
+    fireEvent.press(screen.getByText('Elektronik'));
+    fireEvent.press(screen.getByLabelText('Kategori: Elektronik'));
+    expect(satir('Elektronik').props.accessibilityState).toEqual({ selected: true });
+    expect(satir('Diğer').props.accessibilityState?.selected).toBeFalsy();
+  });
+});

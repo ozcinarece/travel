@@ -39,6 +39,7 @@ import { useProfilGuncelle } from '@/features/profil/sorgular';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
+import { klavyeyiKapatanAlan } from '@/lib/klavye';
 import { useOturum } from '@/lib/oturum';
 import type { Sehir } from '@/lib/tipler';
 import { anaV5, minDokunma, renk, seyahatV7, yazi } from '@/theme';
@@ -211,7 +212,8 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
 
   return (
     <View style={s.ekran}>
-      <View style={{ paddingTop: kenar.top + 8 }}>
+      {/* #898 KK5: Çantam'da yazarken başlık alanına (yüz, ad, sekmelerin boşluğu) dokunmak klavyeyi kapatır. */}
+      <View style={{ paddingTop: kenar.top + 8 }} testID="profil-baslik" {...klavyeyiKapatanAlan}>
         <UstSatir kendi={o.kendi} />
         <View style={s.kimlik}>
           <Avatar
@@ -284,10 +286,10 @@ function ProfilIcerigi({ o }: { o: ProfilOzeti }) {
           <SecimMenusu
             acik={gizlilikAcik}
             baslik={t('profil.gizlilikSec')}
-            secenekler={GIZLILIK_SECENEKLERI.map((g) => ({
-              etiket: `${t(`profilV12.gizlilikSecenek.${g}`)}${o.gizlilik && gorunenGizlilik(o.gizlilik) === g ? ` ${t('profilV12.secili')}` : ''}`,
-              onPress: () => gizlilikSec(g),
-            }))}
+            secenekler={GIZLILIK_SECENEKLERI.map((g) => {
+              const secili = !!o.gizlilik && gorunenGizlilik(o.gizlilik) === g;
+              return { etiket: `${t(`profilV12.gizlilikSecenek.${g}`)}${secili ? ` ${t('profilV12.secili')}` : ''}`, secili, onPress: () => gizlilikSec(g) };
+            })}
             onKapat={() => setGizlilikAcik(false)}
           />
           <IlSecici

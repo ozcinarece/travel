@@ -142,6 +142,7 @@ export default function AyarlarEkrani() {
           const secili = !!p && gorunenGizlilik(p.map_visibility) === g;
           return {
             etiket: `${t(`profilV12.gizlilikSecenek.${g}`)}${secili ? ` ${t('profilV12.secili')}` : ''}`,
+            secili,
             onPress: () => {
               if (!secili) guncelle.mutate({ map_visibility: g });
             },
