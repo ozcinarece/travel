@@ -118,8 +118,8 @@ describe('#311 KK3 rota yok', () => {
     const [ab, bc, cd] = geziGunCizgileri([A, B, C, D], 0);
     expect(ab).toEqual(expect.objectContaining({ kesik: true, ince: true }));
     expect(ab.arac).toBeFalsy();
-    // #907 KK3: rotası gelmemiş araç bacağı her ekranda tek kuralla 3 dp kesik kuş uçuşu (docs/05 §3); araç bayrağı kalır.
-    expect(bc).toEqual(expect.objectContaining({ id: 'gc:B>C', kesik: true, arac: true, ince: true, noktalar: kus(B, C) }));
+    expect(bc).toEqual(expect.objectContaining({ id: 'gc:B>C', kesik: true, arac: true, noktalar: kus(B, C) }));
+    expect(bc.ince).toBeFalsy();
     expect(cd).toEqual(expect.objectContaining({ kesik: true, ince: true }));
   });
 

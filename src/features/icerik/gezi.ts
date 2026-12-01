@@ -100,8 +100,8 @@ export function geziGunOzeti(duraklar: OzetDuragi[], rotalar?: GeziRotalari): Ge
 /**
  * #192 KK3 → #907 KK3: mini haritanın çizgileri, bütün haritalarla aynı kuraldan (`gunCizgisi`, #904 / #923): yürüme bacağı
  * gerçek yürüyüş yolu (düz, rota tonu); araç bacağı (#311 `gelis: "arac"` ya da sunucunun DRIVE satırı) araç yolunu
- * (`arac_polyline`) kesik çizgiyle izler, yolu yoksa kuş uçuşu kesik (`tahmini`); bacağın satırı hiç yoksa (rota gelmedi) gün
- * renginde ince kesik kuş uçuşu. Kimlik bacak bazlı ve rota gelsin gelmesin aynı (#77: çizgi yeniden kurulmaz, güncellenir).
+ * (`arac_polyline`) kesik çizgiyle izler, yolu yoksa — satırı hiç olmasa da — 4,5 dp kuş uçuşu kesik (`tahmini`, #311 KK3);
+ * yürüme bacağının satırı hiç yoksa (rota gelmedi) gün renginde ince kesik kuş uçuşu. Kimlik bacak bazlı ve rota gelsin gelmesin aynı (#77: çizgi yeniden kurulmaz, güncellenir).
  *
  * #408: `renk` verilirse (hazır gezi sayfası) çizgi türlerinin hepsi o renkte; pin ve rota aynı ton.
  */
@@ -122,8 +122,10 @@ export function geziGunCizgileri(duraklar: (Pick<GeziDuragi, 'id' | 'lat' | 'lng
         z: { lat: d.lat, lng: d.lng },
         gunNo: gunIndex,
         mod: araba ? 'araba' : 'yuru',
-        // Satırı olmayan (rotası gelmemiş) bacak ince kesik kuş uçuşu; satırı olup yolu kullanılamayan bacak kuş uçuşu tahmini.
-        rota: r ? { yuruYolu, arabaYolu } : null,
+        // Satırı olmayan yürüme bacağı ince kesik kuş uçuşu; satırı olup yolu kullanılamayan bacak kuş uçuşu tahmini. #907 inceleme
+        // (#311 KK3): hazır gezide satırı olmayan araç bacağı (`aracKestirim`) ince çizgiye düşmez — burada hap ve glif yok, satır
+        // hiç gelmeyebilir (önbellek boş / Edge Function düştü); yolsuz rota verisiyle 4,5 dp kesik kuş uçuşu (`tahmini`) çizilir.
+        rota: r ? { yuruYolu, arabaYolu } : g.tur === 'aracKestirim' ? { yuruYolu: null, arabaYolu: null } : null,
         renk,
       }),
     ];
