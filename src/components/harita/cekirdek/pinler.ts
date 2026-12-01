@@ -1,0 +1,137 @@
+// #907 (KK1, KK2, KK4): tek harita çekirdeğinin pin katmanları. Sekiz harita ekranı (Plan günü, Gezi günü, Yer ekle ve sihirbaz,
+// hazır gezi, paylaşılan gezi, tam ekran) pinlerini buradaki üreticilerle kurar; ekran yalnız hangi katmanı açacağını seçer.
+// Görünüm `PinIcerigi`'nde (docs/05 §2): bu dosya yalnız hangi türün, hangi gün renginin, hangi opaklığın kullanılacağını söyler.
+// Gün rengi tek kaynaktan (`gunRengi`, #310 KK7). Saf hesap; Google isteği yok.
+import { t } from '@/i18n';
+import { gunRengi, renk } from '@/theme';
+
+import { KONUM_RENGI } from '../geo';
+import type { HaritaPini, Konum } from '../tipler';
+
+/** docs/05 §2 "Diğer gün durağı": seçili güne ait olmayan durak ve otel bu opaklıkta (%45). */
+export const SOLUK = 0.45;
+/** #758 KK8 (v24 gün dairesi): Yer ekle'deki gün durağı dairesinin opaklığı (öneri pinlerinin altında). */
+export const GUN_DAIRESI_OPAKLIK = 0.9;
+
+/** Gün durağı pininin girdisi: ekranın kendi verisinden (durak, gezi durağı, paylaşım durağı) çıkarılmış hali. */
+export type GunDuragiGirdisi = {
+  id: string;
+  konum: Konum;
+  /** Gün numarası (1'den) — renk `gunRengi(gunNo)`. */
+  gunNo: number;
+  /** Gün içi sıra (pin numarası); yoksa numarasız. */
+  sira?: number | null;
+  /** Pinin altındaki kısa ad (#30). */
+  ad?: string;
+  puan?: number | null;
+  yorumSayisi?: number | null;
+  /** #42 KK7: tamamlanan durak (yeşil + tik). Verilmezse alan hiç yazılmaz. */
+  tamam?: boolean;
+  /** #310 KK1: seçili / sıradaki durak (Mandalina kare, #908 ayrıntılandıracak). */
+  secili?: boolean;
+  /** Seçili güne ait değil: %45 soluk numarasız nokta (docs/05 §2). `opaklik` verilirse o kullanılır. */
+  soluk?: boolean;
+  opaklik?: number;
+};
+
+/**
+ * Gün durağı (docs/05 §2 "Durak (seçili gün)" · "Diğer gün durağı"): gün renginde numaralı durak; soluk olanı numarasız nokta.
+ * Plan günü, Gezi günü, tam ekran, hazır gezi ve paylaşılan gezi aynı pini kullanır.
+ */
+export function gunDuragiPini(d: GunDuragiGirdisi): HaritaPini {
+  const pin: HaritaPini = { id: d.id, tur: 'durak', konum: d.konum, renk: gunRengi(d.gunNo), etiket: d.sira ? String(d.sira) : '' };
+  if (d.ad !== undefined) pin.ad = d.ad;
+  if (d.puan !== undefined) pin.puan = d.puan;
+  if (d.yorumSayisi !== undefined) pin.yorumSayisi = d.yorumSayisi;
+  if (d.secili !== undefined) pin.secili = d.secili;
+  if (d.opaklik !== undefined) pin.opaklik = d.opaklik;
+  else if (d.soluk) pin.opaklik = SOLUK;
+  if (d.tamam !== undefined) pin.tamam = d.tamam;
+  return pin;
+}
+
+/**
+ * #758 KK8 · #835 (v24, kanvas `YerEkle_v24_TumIl`): Yer ekle haritasında güne atanmış yerin gün dairesi — gün renginde 24 pt
+ * numaralı daire, %90 opak, öneri pinlerinin altında. `erisim`: "1. gün, 2. durak, ad".
+ */
+export function v24GunDairesi(d: { id: string; konum: Konum; gunNo: number; sira: number; erisim: string; arkadas?: HaritaPini['arkadas'] }): HaritaPini {
+  return { id: d.id, konum: d.konum, renk: gunRengi(d.gunNo), tur: 'gun', etiket: String(d.sira), opaklik: GUN_DAIRESI_OPAKLIK, erisim: d.erisim, ...(d.arkadas ? { arkadas: d.arkadas } : {}) };
+}
+
+/** docs/05 §2 "Otel": Gece kare + beyaz ev. Seçili güne ait değilse soluk. */
+export function otelPini(id: string, konum: Konum, secenek: { soluk?: boolean } = {}): HaritaPini {
+  return { id, tur: 'otel', konum, renk: renk.ana, ...(secenek.soluk !== undefined ? { opaklik: secenek.soluk ? SOLUK : 1 } : {}) };
+}
+
+/**
+ * #835 KK4 (v24): Yer ekle ve sihirbaz haritasında otel — uzakta ev ikonlu Lacivert daire (`daire`), yakında "Otel" hapı (`hap`).
+ */
+export function v24OtelPini(id: string, konum: Konum, bicim: 'daire' | 'hap'): HaritaPini {
+  return { id, konum, renk: renk.ana, tur: bicim, hapRozet: 'ev', hapMetin: t('kesfet.v18.otel'), erisim: t('kesfet.v18.otel') };
+}
+
+/**
+ * #835 KK4 (v24, kanvas `YerEkle_v24_TumIl`): Yer ekle ve sihirbazda bir yer — tüm il görünümünde numaralı beyaz daire
+ * (`daire`), yakında isimli hap (`hap`). Listedeki yer turuncu tikli; numarası yoksa (listede olup düzende olmayan yer, arama
+ * sonucu) rozetsiz / tikli. `arkadas`: başka üyenin eklediği yerde avatar (#769). `z`: çakışmada küçük numara üstte.
+ */
+export function v24YerPini(p: { id: string; konum: Konum; bicim: 'daire' | 'hap'; ad: string; erisim: string; no?: number | null; listede?: boolean; z?: number; arkadas?: HaritaPini['arkadas'] }): HaritaPini {
+  const pin: HaritaPini = { id: p.id, konum: p.konum, renk: renk.ana, tur: p.bicim, hapMetin: p.ad, erisim: p.erisim };
+  if (p.listede) pin.hapRozet = 'tik';
+  else if (p.no != null) pin.hapRozet = 'numara';
+  if (p.no != null) pin.etiket = String(p.no);
+  if (p.z !== undefined) pin.z = p.z;
+  if (p.arkadas) pin.arkadas = p.arkadas;
+  return pin;
+}
+
+/** #310 KK4 (docs/05 §2 "Ben"): kullanıcının konumu — Gece nokta. Konum izni yoksa çağıran katmanı hiç açmaz. */
+export function konumPini(id: string, konum: Konum): HaritaPini {
+  return { id, tur: 'konum', konum, renk: KONUM_RENGI };
+}
+
+/** #308 · #532: öneri pini (beyaz daire, Lacivert kenar ve ikon) — Gezi sayfasında boş gün ve "Yakında, bugüne ekle". */
+export function oneriPini(id: string, konum: Konum): HaritaPini {
+  return { id, tur: 'oneri', konum, renk: renk.zemin, kategoriRenk: renk.ana };
+}
+
+// ---------------------------------------------------------------- KK4: bir ekranda en fazla üç pin türü
+
+/**
+ * KK4: pinin anlam türü — kullanıcının haritada ayırt ettiği şey. Biçim (kare, daire, hap) değil anlam sayılır: gün durağı
+ * (seçili, tamamlanan, soluk ve v24 gün dairesi dahil), öneri (Yer ekle'nin numaralı daire / hap / tikli hap, Keşfet önerisi,
+ * otel adayı), otel, konum. Bacak süre hapı (`etiket`) pin değil, çizginin parçasıdır.
+ */
+export type PinTuru = 'durak' | 'oneri' | 'otel' | 'konum';
+
+export function pinTuru(p: HaritaPini): PinTuru | null {
+  switch (p.tur) {
+    case 'etiket':
+      return null;
+    case 'durak':
+    case 'gun':
+      return 'durak';
+    case 'otel':
+      return 'otel';
+    case 'konum':
+      return 'konum';
+    case 'daire':
+    case 'hap':
+      return p.hapRozet === 'ev' ? 'otel' : 'oneri';
+    default:
+      return 'oneri';
+  }
+}
+
+/** KK4: bir ekranda aynı anda en fazla bu kadar pin türü. */
+export const EN_COK_PIN_TURU = 3;
+
+/** KK4: haritadaki pinlerin anlam türleri (sıralı, tekil). */
+export function pinTurleri(pinler: readonly HaritaPini[]): PinTuru[] {
+  const turler = new Set<PinTuru>();
+  for (const p of pinler) {
+    const tur = pinTuru(p);
+    if (tur) turler.add(tur);
+  }
+  return [...turler].sort();
+}

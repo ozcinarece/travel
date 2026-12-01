@@ -2,6 +2,7 @@
 // kuralları — bölge hapları (KK3), isimli pin / nokta / küme planı (KK4–KK5) ve satırdaki kuş uçuşu uzaklık (KK6). Hepsi
 // eldeki il listesinden ve kendi konum verimizden; Google / Routes isteği yok.
 // #758 Parça 2: gün pinleri (KK8), arkadaş rozeti (KK9), "Yakınında" çipleri (KK11) ve pinlerin ekran okuyucu metni (KK13).
+import { GUN_DAIRESI_OPAKLIK, v24GunDairesi } from '@/components/harita/cekirdek/pinler';
 import { mesafeM } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import type { OneriCipi } from '@/features/yerler/api';
@@ -118,7 +119,7 @@ export function uzaklikMetni(yer: { lat: number | null; lng: number | null }, ot
 // ---------------------------------------------------------------- KK8 gün pinleri
 
 /** KK8: gün durağı dairesinin opaklığı (öneri pinlerinin altında, arka planda). */
-export const GUN_PIN_OPAKLIK = 0.9;
+export const GUN_PIN_OPAKLIK = GUN_DAIRESI_OPAKLIK;
 
 export type GunPini = HaritaPini & { gunNo: number; placeId: string };
 
@@ -151,7 +152,7 @@ export function gunDurakPinleri(
       if (!m || typeof m.lat !== 'number' || typeof m.lng !== 'number') return;
       const arkadas = ek.ekleyenler?.get(m.place_id);
       const erisim = t('kesfet.v18.gunEtiket', { gun: gun.index, n: i + 1, ad: ek.adlar?.(m.place_id) ?? '' }).replace(/, $/, '');
-      pinler.push({ id: `g:${d.id}`, konum: { lat: m.lat, lng: m.lng }, renk: gunRengi(gun.index), tur: 'gun', etiket: String(i + 1), opaklik: GUN_PIN_OPAKLIK, erisim, gunNo: gun.index, placeId: m.place_id, ...(arkadas ? { arkadas } : {}) });
+      pinler.push({ ...v24GunDairesi({ id: `g:${d.id}`, konum: { lat: m.lat, lng: m.lng }, gunNo: gun.index, sira: i + 1, erisim, arkadas }), gunNo: gun.index, placeId: m.place_id });
     });
   }
   return pinler;

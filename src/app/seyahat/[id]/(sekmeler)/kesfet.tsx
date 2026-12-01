@@ -5,6 +5,8 @@ import { AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, Sty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { kadraj, kartKamerasi, odakIstegi } from '@/components/harita/cekirdek/kamera';
+import { v24YerPini } from '@/components/harita/cekirdek/pinler';
 import { bolgeHesapla, zoomDelta } from '@/components/harita/geo';
 import { secimSuresiKaydet, taniSayaclari } from '@/components/harita/tani';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
@@ -32,7 +34,6 @@ import { ekleyenBilgisi, gunDurakPinleri, listedekiGunleri, listendeAltSatir, li
 import { ListendekilerGovdesi, ListendekilerSeridi, type ListendekiSatir } from '@/components/kesfet/ListendekilerCekmecesi';
 import { useOturum } from '@/lib/oturum';
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
-import { kartKamerasi } from '@/features/program/durakKarti';
 import { useOnerilenler } from '@/features/sihirbaz/onerilenler';
 import { ayniYerEslesmeleri, listedekiBenzerler } from '@/features/yerler/benzerYer';
 import { ilYeriniCoz, type EklenecekYer } from '@/features/yerler/ilYeriCoz';
@@ -231,7 +232,7 @@ function Kesfet({
   // #317 KK1: bağlantı yoksa (#243) hata katmanında "Bağlantı yok".
   const cevrimdisi = useCevrimdisi();
   const [odak, setOdak] = useState<HaritaOdagi | undefined>();
-  const odakla = (lat: number, lng: number, zoom: number) => setOdak((o) => ({ konum: { lat, lng }, zoom, sayac: (o?.sayac ?? 0) + 1 }));
+  const odakla = (lat: number, lng: number, zoom: number) => setOdak((o) => odakIstegi(o, { lat, lng }, zoom));
   const ekran = useWindowDimensions();
   const kenar = useSafeAreaInsets();
 
@@ -319,7 +320,7 @@ function Kesfet({
   const ilEkli = useMemo(() => (ilAdi ? bulunmaEkli(ilAdi) : null), [ilAdi]);
   // #758 KK3 · KK5: bölge hapına ya da kümeye dokununca harita o noktalara sığar (Google isteği yok).
   const [sigdirme, setSigdirme] = useState<HaritaSigdirma | undefined>();
-  const sigdirAt = (noktalar: Konum[]) => setSigdirme({ noktalar, ust: 40, alt: 16 });
+  const sigdirAt = (noktalar: Konum[]) => setSigdirme(kadraj(noktalar, 40, 16));
   // #854 KK2: HaritaListe il ↔ öneri düzeni arasında yeniden kurulunca (key) eski sığdırma isteği (hap, Listendekiler) yeni
   // düzene taşınmaz — HaritaListe artık ilk çizimdeki `sigdir`'i uyguluyor.
   const [sigdirDuzeni, setSigdirDuzeni] = useState(!!ilListesi);
@@ -873,7 +874,7 @@ function Kesfet({
     setListendeOdakIstegi((n) => n + 1);
     if (!listendeOncesi) return;
     const b = listendeOncesi.bolge;
-    if (b) setOdak((o) => ({ konum: b.merkez, zoom: b.zoom, delta: { lat: b.latDelta, lng: b.lngDelta }, sayac: (o?.sayac ?? 0) + 1 }));
+    if (b) setOdak((o) => odakIstegi(o, b.merkez, b.zoom, { delta: { lat: b.latDelta, lng: b.lngDelta } }));
   };
   // #758 KK3: il listesi gelince açılışta "Tüm {il}" seçili — harita bir kez ilin bütün yerlerine sığar (kanvas). Ekran yeniden
   // kurulup son görünümden açılıyorsa (#79 KK1) ya da derin linkle bir yer açılıyorsa kamera bozulmaz.
@@ -1112,13 +1113,13 @@ function Kesfet({
         .filter((m) => !pinliDuzen.has(m.place_id) && !ikizHedefleri.has(m.place_id) && !gundekiler.has(m.place_id))
         .map((m): HaritaPini => {
           const ad = havuzAdlari.data?.[m.place_id]?.ad ?? '';
-          return { id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: ad, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) };
+          return v24YerPini({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, bicim, ad, listede: true, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) });
         }),
       // Gün daireleri hepsi: görünen alana süzme `HaritaListe`'de (pay ile).
       ...gunPinleri,
       // Arama sonucu (düzende ve listede değilse): rozetsiz hap.
       ...(aramaSonucu && !havuzIdleri.has(aramaSonucu.place_id) && !v24Tum.has(aramaSonucu.place_id)
-        ? [{ id: `o:${aramaSonucu.place_id}`, konum: { lat: aramaSonucu.lat, lng: aramaSonucu.lng }, renk: renk.ana, tur: 'hap' as const, hapMetin: aramaSonucu.ad, erisim: aramaSonucu.ad }]
+        ? [v24YerPini({ id: `o:${aramaSonucu.place_id}`, konum: { lat: aramaSonucu.lat, lng: aramaSonucu.lng }, bicim: 'hap', ad: aramaSonucu.ad, erisim: aramaSonucu.ad })]
         : []),
     ],
     [konaklamalar, havuz, v24Tum, pinliDuzen, ikizHedefleri, gundekiler, havuzAdlari.data, ekleyenler, gunPinleri, aramaSonucu, havuzIdleri],
@@ -1128,7 +1129,7 @@ function Kesfet({
       ...konaklamalar.filter(konumVar).map((k) => otelPini(`otel:${k.id}`, { lat: k.lat, lng: k.lng }, 'hap')),
       ...havuz.filter(konumVar).map((m): HaritaPini => {
         const ad = ilAdlari.get(m.place_id) ?? havuzAdlari.data?.[m.place_id]?.ad ?? '';
-        return { id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: 'hap', hapRozet: 'tik', hapMetin: ad, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) };
+        return v24YerPini({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, bicim: 'hap', ad, listede: true, erisim: pinErisimMetni(null, ad, true), arkadas: ekleyenler.get(m.place_id) });
       }),
     ],
     [konaklamalar, havuz, ilAdlari, havuzAdlari.data, ekleyenler],

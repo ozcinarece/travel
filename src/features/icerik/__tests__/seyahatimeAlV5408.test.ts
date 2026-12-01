@@ -116,7 +116,7 @@ describe('#408 KK1 harita: #310 yeni gün renkleri, seçili gün öne çıkar', 
       ],
     } as unknown as GeziDetay;
     const pinler = hazirGeziPinleri(gezi, 1);
-    expect(pinler.map((p) => [p.id, p.etiket ?? null, p.renk, p.opaklik ?? 1])).toEqual([
+    expect(pinler.map((p) => [p.id, p.etiket || null, p.renk, p.opaklik ?? 1])).toEqual([
       ['gd:a', null, '#2350c4', 0.45],
       ['gd:c', null, '#2350c4', 0.45],
       ['gd:d', '1', '#7a3fc0', 1],

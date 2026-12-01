@@ -343,7 +343,7 @@ function OtelFormu({
       harita={{
         merkez: otel ? { lat: otel.lat, lng: otel.lng } : haritaMerkezi(sehir),
         zoom: otel ? 14 : 12,
-        pinler,
+        katmanlar: [{ ad: otel ? 'otel' : 'adaylar', pinler }],
         daireler: otel ? [{ id: 'yurume', merkez: { lat: otel.lat, lng: otel.lng }, yaricapM: YURUME_YARICAPI_M, renk: renk.metin }] : [],
         odak,
         onPinBas: (id) => {

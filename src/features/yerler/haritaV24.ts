@@ -2,11 +2,11 @@
 // `Sihirbaz_v24_AltCubuk`, not `nHarita24`): bölünmüş harita–liste düzeninin saf kuralları — bölge türetme (KK2), görünen alana
 // süzme (KK3), kategori süzme (KK5), pin biçimi ve çakışma sırası (KK4), satır metni (KK6). Hepsi eldeki il listesinden ya da
 // eldeki Google önerilerinden (KK10) ve kendi konum verimizden; Google / Routes isteği yok.
+import { v24YerPini } from '@/components/harita/cekirdek/pinler';
 import { kisaAd, mesafeM } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
 import { mesafeMetni } from '@/lib/mesafe';
-import { renk } from '@/theme';
 import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
 
 import { hizliCipBas, hizliCipSecili, type Filtre, type HizliCip } from './filtre';
@@ -236,18 +236,7 @@ export function oneriPinleri(
   return yerler.filter(konumlu).map((y): HaritaPini => {
     const ekli = listede(y.place_id);
     const arkadas = ekli ? (ekleyen?.(y.place_id) ?? undefined) : undefined;
-    return {
-      id: `o:${y.place_id}`,
-      konum: { lat: y.lat, lng: y.lng },
-      renk: renk.ana,
-      tur: bicim,
-      hapRozet: ekli ? 'tik' : 'numara',
-      etiket: String(y.no),
-      hapMetin: y.ad,
-      z: siraZ(y.no),
-      erisim: pinErisimMetni(y.no, y.ad, ekli),
-      ...(arkadas ? { arkadas } : {}),
-    };
+    return v24YerPini({ id: `o:${y.place_id}`, konum: { lat: y.lat, lng: y.lng }, bicim, ad: y.ad, no: y.no, listede: ekli, z: siraZ(y.no), erisim: pinErisimMetni(y.no, y.ad, ekli), arkadas });
   });
 }
 
@@ -257,10 +246,8 @@ export function pinErisimMetni(no: number | null, ad: string, ekli: boolean): st
   return t(ekli ? 'kesfet.v24.pinListede' : 'kesfet.v24.pinNumara', { n: no, ad });
 }
 
-/** KK4: otel — uzakta ev ikonlu lacivert daire, yakında "Otel" hapı. */
-export function otelPini(id: string, konum: Konum, bicim: 'daire' | 'hap'): HaritaPini {
-  return { id, konum, renk: renk.ana, tur: bicim, hapRozet: 'ev', hapMetin: t('kesfet.v18.otel'), erisim: t('kesfet.v18.otel') };
-}
+/** KK4: otel — uzakta ev ikonlu lacivert daire, yakında "Otel" hapı. #907: tek harita çekirdeğinde. */
+export { v24OtelPini as otelPini } from '@/components/harita/cekirdek/pinler';
 
 /** Pin kimliğinden yer kimliği (`o:` / `m:`); başka pin (otel, gün) için null. */
 export function pinYeri(pinId: string): string | null {

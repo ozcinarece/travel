@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { kadraj } from '@/components/harita/cekirdek/kamera';
 import type { HaritaPini, HaritaSigdirma } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
@@ -71,8 +72,9 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
     sigdirildi.current = true;
     const noktalar = duzen.flatMap((y) => (typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : []));
     // Bir kezlik kamera isteği; HaritaListe kurulduktan sonra verilmeli (yukarıdaki not), o yüzden çizimde değil etkide.
+    const k = kadraj(noktalar, 40, 16);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (noktalar.length > 0) setSigdirme({ noktalar, ust: 40, alt: 16 });
+    if (k) setSigdirme(k);
   }, [duzen, tamami]);
 
   const ekle = useMekanEkle(seyahat.id);
