@@ -31,6 +31,13 @@ const CIZIM: Record<MenuAnahtari, React.ReactNode> = {
       <Circle cx="12" cy="10" r="2.5" />
     </>
   ),
+  // #882: kanvasta Kapaklar ikonu yok (tasarım bekliyor); şimdilik Geziler'in haritası.
+  kapaklar: (
+    <>
+      <Path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z" />
+      <Path d="M9 4v14M15 6v14" />
+    </>
+  ),
   kullanicilar: (
     <>
       <Circle cx="9" cy="8" r="3.5" />

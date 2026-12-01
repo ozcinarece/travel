@@ -8,12 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       islem:
-        description: sehirler · il (il önerileri listesi, #401) · osm · osm-esle (#205 KK3, mevcut satırlar OSM'e) · arastir · yukle · kontrol · sil · temizle · kesfet-olc (Keşfet ölçümü, yalnız sayı)
+        description: sehirler · il (il önerileri listesi, #401) · osm · osm-esle (#205 KK3, mevcut satırlar OSM'e) · arastir · yukle · kapak-oneri (#882, yalnız kapak önerileri) · kontrol · sil · temizle · kesfet-olc (Keşfet ölçümü, yalnız sayı)
         required: true
         type: choice
-        options: [sehirler, il, osm, osm-esle, arastir, yukle, kontrol, sil, temizle, kesfet-olc]
+        options: [sehirler, il, osm, osm-esle, arastir, yukle, kapak-oneri, kontrol, sil, temizle, kesfet-olc]
       dosya:
-        description: 'yukle: plan dosyası (icerik/geziler/<slug>.json) · il: icerik/iller/<il>.json; ref olarak içerik dalını seç'
+        description: 'yukle: plan dosyası (icerik/geziler/<slug>.json) · il: icerik/iller/<il>.json · kapak-oneri: icerik/geziler/<slug>.json ya da icerik/kapaklar/<slug>.json; ref olarak içerik dalını seç'
         required: false
         type: string
       istek:
@@ -21,7 +21,7 @@ on:
         required: false
         type: string
       kuru:
-        description: 'yukle/il/sil/osm-esle: her şeyi dener, yazmaz · sehirler: kimliği eksik şehirleri yalnız listeler (doldurmak için false)'
+        description: 'yukle/il/sil/osm-esle/kapak-oneri: her şeyi dener, yazmaz · sehirler: kimliği eksik şehirleri yalnız listeler (doldurmak için false)'
         default: true
         type: boolean
 
@@ -57,6 +57,15 @@ jobs:
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "::error::SUPABASE_ACCESS_TOKEN secret'ı tanımlı değil"; exit 1; fi
       # Bağımlılık kurulmaz (npm ci yok): betikler yalnız Node yerleşikleri kullanır, kurulum betikleri secret'a erişmez.
+      # #882 KK2: tek istisna kapak önerilerinin WebP'ye çevrilmesi. sharp bu adımda (secret YOK) repo dışındaki geçici
+      # dizine, kurulum betikleri çalışmadan (--ignore-scripts) ve sabit sürümle kurulur. Uygulama paketine girmez. Hat onu
+      # ortam değişkeni verilmeyen ayrı bir alt süreçte çalıştırır (scripts/icerik/gorsel-isle.cjs): secret'lar ona ulaşmaz.
+      - name: Görüntü aracı (yalnız kapak önerisi yazılırken)
+        if: (inputs.islem == 'yukle' || inputs.islem == 'kapak-oneri') && !inputs.kuru
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p gorsel && cd gorsel
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund sharp@0.35.5 > /dev/null
       - name: Hat
         if: inputs.islem != 'temizle'
         env:
@@ -66,6 +75,7 @@ jobs:
           ISTEK: ${{ inputs.istek }}
           KURU: ${{ inputs.kuru }}
           CIKTI: ${{ runner.temp }}/sonuc.enc
+          GORSEL_DIZIN: ${{ runner.temp }}/gorsel
         run: node scripts/icerik/hat.mjs
       - name: Şifreli sonucu geçici dala koy
         if: inputs.islem == 'osm' || inputs.islem == 'arastir'

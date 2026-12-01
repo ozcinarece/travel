@@ -23,6 +23,7 @@ import { DurumRozeti } from '../Form';
 import { Hap } from '../Hap';
 import { IcerikFotolari } from '../IcerikFotolari';
 import { sutun, YonetimSayfasi } from '../Kabuk';
+import { HedefinOnerilenKapagi } from '../OnerilenKapak';
 import { KayitDurumu } from '../Ortak';
 import { yRenk } from '../tema';
 import { GeziGenel } from './GeziGenel';
@@ -123,6 +124,7 @@ export function GeziEditoru({ gezi, sehirler, liste }: { gezi: YonetimGezi; sehi
           />
         ) : null}
         {sekme === 'plan' ? <GeziPlanEditoru gunler={gezi.gezi_gunleri} merkez={merkez} islemler={islemler} onHata={islemHatasi} /> : null}
+        {sekme === 'fotolar' ? <HedefinOnerilenKapagi hedef="gezi" id={gezi.id} onKapak={(k) => degistir(k, true)} /> : null}
         {sekme === 'fotolar' ? (
           <IcerikFotolari
             fotolar={fotolar.data ?? []}

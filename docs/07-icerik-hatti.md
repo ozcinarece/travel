@@ -32,6 +32,7 @@ oturum ◀── adım durumları ve duyurular (yalnız sayı, slug, id) · şif
 | `osm-esle` | #205 KK3: konumu Google'dan (`google_30g`) olan mevcut şehir, yer ve durak satırlarını OSM'le eşleştirir (şehir başına tek Overpass sorgusu, şehir merkezi çevresinde, eşleştirme yerelde). #424: adaylar OSM eşleşme kuralıyla (aşağıda) seçilir. Eşleşen satır `osm` olur (`icerik_konum_osm_esle` kuralı yeniden denetler: node'da OSM merkezi satıra en çok 150 m; #733: way/relation'da hat sınır kutusunu da gönderir, satır kutunun içindeyse 0 m, değilse kutuya en çok 500 m; kutusuz ya da köşegeni 5 km'den büyük istek reddedilir; kutu saklanmaz). Yalnız bu kuralı geçemeyen alan eşleşmesi (kutu yok ya da 5 km'den büyük) gönderilmez, "BO'da elle işaretle" diye satır kimliği ve OSM kimliğiyle (koordinatsız) raporlanır. Rapor yalnız sayı; eşleşmeyenler özette satır kimliğiyle | `kuru=false` ise |
 | `arastir` | `kimlik` (OSM adayının place_id'si, ücretsiz) ve/veya `puan` (kısa liste ≤ 30); sonuç şifreli geçici dalda | Hayır (DB'ye) |
 | `yukle` | Plan dosyasını ve mekan rehberlerini denetler, duraklar için detay alır (kapalı mı, konum, kategori), `icerik_gezi_taslak_yukle`. Yeni şehir açtıysa şehrin kimliğini de yazar (place_id plandan, saat dilimi ve ülke kodu tek hafif yer isteğiyle; olmazsa uyarı, `sehirler` sonra doldurur) | `kuru=false` ise |
+| `kapak-oneri` | #882: yalnız kapak önerileri. Plan dosyası (`icerik/geziler/<slug>.json`) ya da kapak dosyası (`icerik/kapaklar/<slug>.json`) okunur, önerilerin biçimi ve lisansı denetlenir (Commons'ta lisans Commons API'den), dosyalar indirilip uzun kenarı ≤ 1600 px WebP yapılır, **özel** `kapak-aday` kovasına onaysız aday olarak konur ve `kapak_onerileri`'ne satır yazılır. Gezi yeniden yüklenmez, Google'a gidilmez; yayındaki gezi ve şehir için de çalışır (kapak değişmez, Ece BO'da onaylar) | `kuru=false` ise |
 | `kontrol` | Slug için: durum, gün ve durak sayısı, place_id'si eksik durak, yazıdaki mekanlar, updated_at, BO linki | Hayır |
 | `sil` | `icerik_gezi_taslak_sil` (yalnız taslak) | `kuru=false` ise |
 | `temizle` | Geçici `icerik-sonuc/*` dallarını siler | Dal siler |
@@ -188,6 +189,50 @@ Google'dan taze alınır. Mekan rehberleri ayrı dosyalarda: `icerik/yerler/<şe
   Yazar `Artist`'ten, boşsa `Credit`'ten, o da boşsa `Attribution`'dan okunur; üçü de boşsa HATA (atıfsız yükleme yok).
   İndirme yalnız `https://upload.wikimedia.org` adresinden ve en çok 5 MB (#348). BO'da Commons kapağı "Kaldır"la
   kaldırılırsa geri getirmek için içerik hattı (`yukle`) yeniden çalıştırılır.
+- `kapak_onerileri` (isteğe bağlı; `gezi` ve `sehir` içinde, #882 KK1): **en çok 3** lisanslı kapak önerisi. Rehber
+  önerir, Ece BO'da (gezi ya da şehir düzenleme sayfası › Fotoğraflar › "Önerilen kapak", ya da Kapaklar › "Kapak
+  bekleyenler") tek dokunuşla onaylar. Her öneri tam olarak şu altı alan, hepsi zorunlu:
+
+  ```json
+  "kapak_onerileri": [
+    { "kaynak": "commons",
+      "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Koza_Han.jpg",
+      "sayfa_url": "https://commons.wikimedia.org/wiki/File:Koza_Han.jpg",
+      "lisans": "CC BY-SA 4.0", "yazar": "Ad Soyad", "atif": "Foto: Ad Soyad · CC BY-SA 4.0" },
+    { "kaynak": "pexels",
+      "kaynak_url": "https://images.pexels.com/photos/123456/pexels-photo-123456.jpeg",
+      "sayfa_url": "https://www.pexels.com/photo/kale-123456/",
+      "lisans": "Pexels", "yazar": "Ad Soyad", "atif": "Foto: Ad Soyad · Pexels" }
+  ]
+  ```
+
+  - `kaynak`: `commons` ya da `pexels`. `kaynak_url` dosyanın kendisi (Commons: `https://upload.wikimedia.org/…`; Pexels:
+    `https://images.pexels.com/photos/<id>/<dosya>`), `sayfa_url` dosyanın sayfası (Commons: `…/wiki/File:…`; Pexels:
+    `https://www.pexels.com/photo/…`); ikisi de https, en çok 500 karakter.
+  - **Lisans beyaz listesi** (doğrulayıcı ve veritabanı kısıtı aynı): Commons'ta `CC0`, `PD` (kamu malı), `CC BY [sürüm]`,
+    `CC BY-SA [sürüm]` (ör. `CC BY-SA 4.0`; Commons'ın kısa adıyla birebir); Pexels'te `Pexels` (Pexels lisansı).
+    **NC ve ND lisanslar, GFDL-yalnız, adil kullanım ve Google fotoğrafı (googleusercontent, gstatic, google.*) HATA.**
+  - Commons önerisinin lisansı yüklemede Commons API'den okunur; plandaki lisans Commons'takiyle aynı değilse HATA (yükleme
+    başlamaz). Pexels'in API'si kullanılmaz (anahtar gerekmez): Pexels'teki her fotoğraf aynı lisanstadır; yazar adı
+    fotoğrafın sayfasından elle yazılır.
+  - `yazar` 1–200 karakter; `atif` uygulamadaki hazır satır, en çok 300 karakter, yazarın adını ve lisansı içerir.
+    Uygulama atfı `kapak_atif`'ten kendisi kurar ("Foto: {yazar} · {lisans kısa adı}", kanvas 29i); `atif` BO'da önizlemenin
+    erişilebilir adıdır.
+  - Aynı dosya aynı hedefe bir kez eklenir; reddedilen öneri yeniden yüklemeyle geri gelmez. Dosyalar repoya girmez:
+    planda yalnız adres ve lisans bilgisi.
+  - Yükleme (`yukle` ya da `kapak-oneri`, `kuru=false`): Commons'ta 1600 px küçük boy, Pexels'te CDN'in 1600 px boyu indirilir
+    (yalnız `upload.wikimedia.org` ve `images.pexels.com`, yönlendirme izlenmez, en çok 5 MB), runner'da uzun kenarı
+    ≤ 1600 px **WebP**'ye çevrilir (sharp; iş akışının ayrı adımında, secret'sız ve kurulum betiksiz geçici dizine kurulur,
+    ortamsız alt süreçte çalışır; uygulama paketine girmez) ve özel `kapak-aday` kovasına
+    (`<gezi|sehir>/<slug>/<24 hex>.webp`) konur. Satır `kapak_onerileri`'ne `bekliyor` olarak yazılır
+    (`icerik_kapak_onerisi_yaz`, yalnız `postgres`). Aday kovası ve tablo yalnız admin: uygulama adayları göremez.
+  - Onay (BO, `kapak_onerisi_onayla`): dosya `icerik/kapak/oneri/<aynı yol>`a kopyalanır, gezinin ya da şehrin
+    `kapak_url`'i olur, atıf `kapak_atif`'e `{yazar, lisans, kaynak_url: sayfa_url}` olarak yazılır; öneri `onaylandi`, aynı
+    hedefin bekleyen diğer önerileri `reddedildi`. "Hiçbiri" hepsini `reddedildi` yapar. Mevcut kapak (Ece'ninki dahil) yalnız
+    Ece onaylarsa değişir.
+  - Kapak dosyası (plan dosyası olmayan ya da yayındaki gezi ve şehirler için; geriye dönük tur): `icerik/kapaklar/<gezi ya da
+    şehir slug>.json` = `{"surum": 1, "gezi": {"slug": "…", "kapak_onerileri": […]}, "sehir": {"slug": "…", "kapak_onerileri": […]}}`
+    (ikisinden biri ya da ikisi; başka alan yok); yalnız `kapak-oneri` ile yüklenir.
 - Yeni şehir (yalnız Ece'nin onayıyla): `"sehir": {"yeni": {"ad": "…", "slug": "…", "place_id": "ChIJ…"}}`; şehrin
   koordinatı yüklemede bu place_id'den alınır, şehir taslak açılır.
 
@@ -211,6 +256,7 @@ HATA yüklemeyi durdurur, UYARI rapora girer. İletilerde durak adı yazılmaz; 
 | `gelis` `"yuru"` ya da `"arac"` değil (#311) | günün ilk durağında `gelis` |
 | `osm` biçimi geçersiz; yüklemede OSM nesnesi yok ya da eşleşme kuralına uymuyor (node > 150 m; alanın sınır kutusuna > 500 m) (#205, #424) | durağın OSM adayı (`osm`) yok |
 | `amaclar` dizi değil, listede olmayan değer ya da tekrar (#300) | |
+| `kapak_onerileri` (#882): 1–3 öneri değil, eksik ya da bilinmeyen alan, kaynak commons/pexels değil, adres kaynağın sunucusu değil, lisans beyaz listede değil (NC/ND), Google fotoğrafı, aynı dosya iki kez; yüklemede Commons lisansı plandakinden farklı | |
 | rehber dosyası yok; rehberde tek `>` İPUCU değil, `::mekan` kartı, yukarıdaki sözdizimi hataları | rehber 150–300 kelime dışı; fiyat ya da saat geçiyor; klişe |
 | | duraklar şehrin il listesinin (`icerik/iller/<şehir slug>.json`) ilk 5'inden (`sira` 1–5) hiçbirini içermiyor; gerekçe `notlar.il_ilk5`'e yazılır, yazılınca uyarı kalkar (#401 KK7; eşleşme `place_id` ya da `osm`) · il dosyası bulunamadı (`il listesi bulunamadı (<slug>)`; ilçe slug'lı gezilerde ilk 5 denetimi yapılmaz) |
 
@@ -257,6 +303,10 @@ gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=arastir' \
 # kısa liste puanı (en çok 30)
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=arastir' \
   -f 'inputs[istek]={"sehir":"eskisehir","puan":["ChIJ…"],"acik_anahtar":"<base64>"}'
+
+# #882 kapak önerileri (Google'a gidilmez; yayındaki gezi/şehir için de): önce kuru, sonra gerçek
+gh api -X POST …/dispatches -f ref=claude/icerik-<dal> -f 'inputs[islem]=kapak-oneri' \
+  -f 'inputs[dosya]=icerik/geziler/<slug>.json' -F 'inputs[kuru]=true'   # ya da icerik/kapaklar/<slug>.json
 
 # yükle: ref = içerik dalı (dosya o dalda); önce kuru, sonra gerçek
 gh api -X POST repos/ozcinarece/travel/actions/workflows/icerik.yml/dispatches -f ref=claude/icerik-<slug> \
