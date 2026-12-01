@@ -18,6 +18,7 @@ import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { BolumSiniri } from '@/components/ui/BolumSiniri';
 import { Buton } from '@/components/ui/Buton';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
+import { useKapanisTutucu } from '@/components/ui/HareketliModal';
 import { Ikon } from '@/components/ui/Ikon';
 import { InceEkle, Kamera } from '@/components/ortak/YerSatiri';
 import { Logo } from '@/components/ui/Logo';
@@ -87,6 +88,8 @@ export default function GeziEkrani() {
   const [sekmeY, setSekmeY] = useState(0);
   const [yapisik, setYapisik] = useState(false);
   const [alAcik, setAlAcik] = useState(false);
+  // #921: "Seyahatime al" kapanırken solarak gitsin diye çizili kalır; her açılış yeni `key` ile temiz kurulur.
+  const alSayfasi = useKapanisTutucu(alAcik ? true : null);
   const [alHata, setAlHata] = useState<EklemeDurumu | null>(null);
   const [altCubukH, setAltCubukH] = useState(88);
   // #680 KK1: gün hapı listeyi o günün başlığına kaydırır. Haritaya giden geri çağrı sabit kalsın diye ölçüler ref'te.
@@ -504,9 +507,10 @@ export default function GeziEkrani() {
         </View>
       </View>
 
-      {alAcik ? (
-        <BolumSiniri ad="gezi-al" yedek={() => <AlHatasi onKapat={() => setAlAcik(false)} />}>
+      {alSayfasi.son ? (
+        <BolumSiniri key={alSayfasi.anahtar} ad="gezi-al" yedek={() => <AlHatasi onKapat={() => setAlAcik(false)} />}>
           <GeziAl
+            acik={alSayfasi.acik}
             gezi={g}
             kimlik={kimlik}
             ilkHedefId={tasinan?.seyahatId ?? hedef?.id ?? null}

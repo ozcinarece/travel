@@ -1,7 +1,6 @@
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -38,6 +37,7 @@ import { useOturum } from '@/lib/oturum';
 import type { Sehir, SeyahatOzet } from '@/lib/tipler';
 import { aktifMi } from '@/lib/zaman';
 import { anaV5, renk, yazi } from '@/theme';
+import { hareketiAzaltMi } from '@/ui/hareket';
 
 /**
  * #361 ana sayfa v5 (UX önerileri kanvası, "#358 Ana sayfa v5 · harman": `Ana_v5_Yok` · `Ana_v5_Var` · `Ana_v5_Bitti`): tek
@@ -156,7 +156,6 @@ export default function AnaSayfa() {
   const islenenOnPlan = useRef(0);
   // #870 KK1 · KK5: Kur geçişi için arama kutusunun ölçüsü ve hareketi azalt ayarı.
   const aramaKutusu = useRef<View>(null);
-  const hareketiAzalt = useReducedMotion();
   const kurAciliyor = useRef(false);
   useEffect(() => {
     const onPlanaGeldi = onPlan !== islenenOnPlan.current;
@@ -252,7 +251,8 @@ export default function AnaSayfa() {
         pathname: '/(tabs)/yeni',
         params: { n: yeniGirisNo(), gecis, ...(o == null ? {} : { y: String(Math.round(o.y)), x: String(Math.round(o.x)), g: String(Math.round(o.g)) }) },
       });
-    if (hareketiAzalt) return git('dogrudan');
+    // #921 KK5: hareketi azalt dokunuş anında, tek kuraldan (canlı) okunur.
+    if (hareketiAzaltMi()) return git('dogrudan');
     const kutu = aramaKutusu.current;
     if (!kutu?.measureInWindow) return git('arama');
     // Ölçü gelmezse dokunuş boşa gitmesin: kısa bir beklemeden sonra ölçüsüz açılır (KK6); hangisi önce gelirse bir kez.

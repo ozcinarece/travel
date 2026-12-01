@@ -5,7 +5,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
 import { ScrollView, StyleSheet, TextInput, useWindowDimensions, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, type NativeGesture, type PanGesture } from 'react-native-gesture-handler';
-import Animated, { cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { SURE, YAY, useHareketiAzalt, yayHizla, zamanlama } from '@/ui/hareket';
 
@@ -274,21 +274,18 @@ export function CekilenSayfa({
   useEffect(() => {
     giris.set(ilkAzalt ? withTiming(1, zamanlama(SURE.azalt, 'solma')) : withSpring(1, YAY));
   }, [ilkAzalt, giris]);
-  const kapandi = () => {
-    onKapat();
-    geriDonus.current = setTimeout(() => y.set(withSpring(0, YAY)), 500);
-  };
+
   const { govde, deger } = useIcerikCekme({
     etkin: !kilitli,
     onBasla: () => cancelAnimation(y),
     onCek: (dy) => y.set(dy),
     onBirak: (b) => {
-      if (kapatilsinMi(b, yukseklik.current))
-        y.set(
-          withTiming(yukseklik.current + 40, zamanlama(SURE.kapanis, 'cikis'), (bitti) => {
-            if (bitti) runOnJS(kapandi)();
-          }),
-        );
+      if (kapatilsinMi(b, yukseklik.current)) {
+        // Sayfa aşağı iner ve Modal aynı anda solar (`HareketliModal`, 200 ms): toplam 200 ms, boş perde beklemez.
+        y.set(withTiming(yukseklik.current + 40, zamanlama(SURE.kapanis, 'cikis')));
+        onKapat();
+        geriDonus.current = setTimeout(() => y.set(withSpring(0, YAY)), 500);
+      }
       // Parmağın hızı (px/ms → px/sn) devralınır; yay hedefi geçmez.
       else y.set(withSpring(0, yayHizla(b.vy * 1000)));
     },

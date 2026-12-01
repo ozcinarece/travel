@@ -7,6 +7,12 @@ import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
 import { aramaGecisi, GERI_MS, kutuBaslangicFarki, yatayBaslangicFarki, yiginGecisi } from '@/features/geziKur/gecis';
 import { t } from '@/i18n';
 
+// #921: hareketi azalt kararı hareket dosyasından (tek kural); testte elle verilir.
+jest.mock('@/ui/hareket', () => ({
+  ...jest.requireActual<object>('@/ui/hareket'),
+  hareketiAzaltMi: jest.fn(() => false),
+  useHareketiAzalt: jest.fn(() => false),
+}));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
@@ -16,7 +22,7 @@ jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadasPaylasimlari: () 
 jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: [] }) }));
 jest.mock('@/features/geziKur/kimlerle', () => ({ useKimlerle: () => ({ secilenIdleri: [] }) }));
 
-const azalt = jest.requireMock<{ useReducedMotion: jest.Mock }>('react-native-reanimated').useReducedMotion;
+const azalt = jest.requireMock<{ useHareketiAzalt: jest.Mock }>('@/ui/hareket').useHareketiAzalt;
 const eskiYerTutucu = () => screen.queryByText(t('anasayfa.v9.ara'), { includeHiddenElements: true });
 
 afterEach(() => {

@@ -8,7 +8,7 @@
 import { router } from 'expo-router';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -34,7 +34,7 @@ import { useKesfetAkisi, type AkisGezisi } from '@/features/icerik/kesfetAkisi';
 import { useSehirler } from '@/features/icerik/sorgular';
 import { t } from '@/i18n';
 import { minDokunma, renk, yazi } from '@/theme';
-import { zamanlama } from '@/ui/hareket';
+import { useHareketiAzalt, zamanlama } from '@/ui/hareket';
 
 import { BunuSecCekmecesi, type SecilenRota } from './BunuSecCekmecesi';
 import { ArkadasRotaKarti, kurRenk, RotaKarti, type Kapak } from './RotaKarti';
@@ -236,7 +236,8 @@ const ALT_EGRI = zamanlama(ALT_MS);
  * da Kur kutusu ölçülemedi) yalnız alttan gelen kısım oynar (KK6).
  */
 function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObject<View | null>) {
-  const hareketiAzalt = useReducedMotion();
+  // #921 KK5: tek kural, canlı (`AccessibilityInfo`).
+  const hareketiAzalt = useHareketiAzalt();
   const hareketli = !!gecis && !hareketiAzalt;
   const anaKutuY = hareketli ? gecis.kutuY : null;
   const anaYatay = hareketli && gecis.kutuX != null && gecis.kutuG != null ? { x: gecis.kutuX, g: gecis.kutuG } : null;

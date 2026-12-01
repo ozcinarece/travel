@@ -15,6 +15,8 @@ import { yonelmeEkli } from '@/lib/ek';
 import { renk, yazi } from '@/theme';
 
 type Props = {
+  /** #921: üst bileşen kapanış hareketi için sayfayı çizili tutar; `false` iken solarak kapanır. */
+  acik?: boolean;
   foto: SecilenFoto;
   seyahatAdi: string;
   /** Önizleme açılırken nota yazılacak metin (ana giriş kutusunda yazılmış olan). */
@@ -31,7 +33,7 @@ type Props = {
 
 const YARI_SEFFAF = 'rgba(255,255,255,0.14)';
 
-export function FotoOnizleme({ foto, seyahatAdi, ilkNot, gonderiliyor, cevrimdisi, bildirim, onVazgec, onGonder }: Props) {
+export function FotoOnizleme({ acik = true, foto, seyahatAdi, ilkNot, gonderiliyor, cevrimdisi, bildirim, onVazgec, onGonder }: Props) {
   const kenar = useSafeAreaInsets();
   // Çağıran her seçimde yeniden kurar: not, ana kutuda yazılmış olanla başlar.
   const [not, setNot] = useState(ilkNot);
@@ -44,7 +46,7 @@ export function FotoOnizleme({ foto, seyahatAdi, ilkNot, gonderiliyor, cevrimdis
   const baslik = hedef ? t('sohbet.foto.onizlemeBaslik', { hedef }) : t('sohbet.foto.onizlemeBaslikEksiz');
 
   return (
-    <HareketliModal visible onRequestClose={vazgec} statusBarTranslucent tur="solma">
+    <HareketliModal visible={acik} onRequestClose={vazgec} statusBarTranslucent tur="solma">
       {/* #775 KK4: Android'de de klavye kadar kalk (#117: Modal içinde pencere yeniden boyutlanmaz); "Not ekle…" ve Gönder klavyenin üstünde. */}
       <KeyboardAvoidingView style={s.ekran} behavior="padding">
         <View style={[s.ust, { paddingTop: kenar.top + 8 }]}>

@@ -4,7 +4,7 @@
 // solma ya da anında geçiş (#896 ile aynı kural: ayar `AccessibilityInfo` ile canlı okunur, uygulama açıkken değişirse de geçer).
 import { useMemo, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Easing as RNEasing, LayoutAnimation, Platform, type LayoutAnimationConfig } from 'react-native';
-import { Easing, FadeIn, FadeInDown, FadeOut, type WithSpringConfig, type WithTimingConfig } from 'react-native-reanimated';
+import { Easing, FadeIn, FadeInDown, FadeOut, ReduceMotion, type WithSpringConfig, type WithTimingConfig } from 'react-native-reanimated';
 
 /** Hiçbir geçiş bundan uzun sürmez (KK2). */
 export const EN_UZUN_MS = 350;
@@ -65,7 +65,8 @@ export const EGRI = {
 
 /** Reanimated `withTiming` ayarı: süre + eğri. */
 export function zamanlama(sure: number, ad: Egri = 'yavaslayan'): WithTimingConfig {
-  return { duration: sure, easing: EGRI[ad] };
+  // Reanimated'in kendi "hareketi azalt" atlaması kapalı: karar bu dosyada (`useHareketiAzalt`), tek kural.
+  return { duration: sure, easing: EGRI[ad], reduceMotion: ReduceMotion.Never };
 }
 
 /**
@@ -92,6 +93,7 @@ export const YAY = {
   duration: Math.round(SURE.sayfa / YAY_ALGI_KATSAYISI),
   dampingRatio: 1,
   overshootClamping: true,
+  reduceMotion: ReduceMotion.Never,
 } as const satisfies WithSpringConfig;
 
 /** Yay, parmağın bıraktığı hızla (px/sn) — alt sayfa yükseklik değişimi (#920, v33) ve çekilen sayfanın geri oturması. */
@@ -110,17 +112,20 @@ export function kameraSuresi(azalt: boolean): number {
 /** Sekme değişimi: anında, kayma yok. */
 export const SEKME_GECISI = { animation: 'none' } as const;
 
-export type YiginSecenekleri = { animation: 'simple_push' | 'ios_from_right' | 'fade' | 'default'; animationDuration?: number };
+export type YiginSecenekleri = { animation: 'simple_push' | 'ios_from_right' | 'fade' | 'default'; animationDuration?: number; animationMatchesGesture?: boolean };
 
 /**
  * KK1 · KK2 · KK5: yığın (stack) ileri/geri. iOS: `simple_push` sağdan kayar, süresi bizden (280 ms), eğrisi
- * react-native-screens'in aşırı sönümlü yayı (sekmez, yavaşlayarak biter). Android: `ios_from_right` aynı sağdan kayma ve
- * yavaşlayan eğri; süresi yerel kaynakta sabit (`config_shortAnimTime`, 200 ms) — JS'ten değişmez. Hareketi azaltta kısa
- * solma (iOS 150 ms; Android yerel solma 150 ms). Web'de yığın geçişi yok.
+ * react-native-screens'in aşırı sönümlü yayı (sekmez, yavaşlayarak biter). `simple_push` özel animatördür: kenardan geri
+ * kaydırmanın parmağı izlemesi için `animationMatchesGesture` açık (react-native-screens 4.26 `RNSScreenStack.mm`: özel
+ * animasyonda yerel kenar jesti etkileşimsiz oynar; `customAnimationOnSwipe` ile RNS kenar jesti yüzdeyle sürer).
+ * Android: `ios_from_right` sağdan kayma, 200 ms (`config_shortAnimTime`), `accelerate_decelerate` eğrisi (yavaş başlar,
+ * hızlanır, yavaşlayarak biter); süre ve eğri yerel kaynakta sabit, JS'ten değişmez. Hareketi azaltta kısa solma (iOS 150 ms;
+ * Android yerel solma 150 ms). Web'de yığın geçişi yok.
  */
 export function yiginSecenekleri(azalt: boolean, os: string = Platform.OS): YiginSecenekleri {
   if (azalt) return { animation: 'fade', animationDuration: SURE.azalt };
-  if (os === 'ios') return { animation: 'simple_push', animationDuration: SURE.ekran };
+  if (os === 'ios') return { animation: 'simple_push', animationDuration: SURE.ekran, animationMatchesGesture: true };
   if (os === 'android') return { animation: 'ios_from_right' };
   return { animation: 'default' };
 }
@@ -144,12 +149,12 @@ export const KUR_GECISI = {
 
 /** Bildirim (toast) girişi: alttan 220 ms, yavaşlayarak; hareketi azaltta yalnız kısa solma. */
 export function bildirimGirisi(azalt: boolean) {
-  return azalt ? FadeIn.duration(SURE.azalt) : FadeInDown.duration(SURE.bildirimGiris).easing(EGRI.yavaslayan);
+  return (azalt ? FadeIn.duration(SURE.azalt) : FadeInDown.duration(SURE.bildirimGiris).easing(EGRI.yavaslayan)).reduceMotion(ReduceMotion.Never);
 }
 
 /** Bildirim çıkışı: 180 ms solma (hareketi azaltta da solma; kayma yok). */
 export function bildirimCikisi() {
-  return FadeOut.duration(SURE.bildirimCikis).easing(EGRI.solma);
+  return FadeOut.duration(SURE.bildirimCikis).easing(EGRI.solma).reduceMotion(ReduceMotion.Never);
 }
 
 /**

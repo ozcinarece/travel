@@ -62,6 +62,8 @@ export type YeniSeyahatIstegi = {
 export type Form = { gunSayisi: number; baslangic: string | null; tarihsiz: boolean };
 
 type Props = {
+  /** #921: üst bileşen kapanış hareketi için sayfayı çizili tutar; `false` iken solarak kapanır. */
+  acik?: boolean;
   gezi: GeziDetay;
   seyahatler: SeyahatOzet[];
   /** Açılışta seçili seyahat (sayfadaki "+ ve ✓" bağlamı). */
@@ -86,7 +88,7 @@ type Props = {
 
 const YENI = 'yeni';
 
-export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, onAl, onYeni, hata, yukleniyor = false, seciciAcik: ilkSeciciAcik = false, onSeyahatSec }: Props) {
+export function SeyahatimeAl({ acik = true, gezi, seyahatler, ilkHedefId, kimlik, onKapat, onAl, onYeni, hata, yukleniyor = false, seciciAcik: ilkSeciciAcik = false, onSeyahatSec }: Props) {
   // #583 KK1: hedef verilmediyse (aynı şehirde seyahat yok) "Yeni seyahat" seçili gelir; ilk seyahate düşülmez.
   // #587 inceleme: kullanıcı bir çipe dokunana kadar hedef her çizimde listeden hesaplanır; liste geç gelirse verilen hedef
   // seçili olur (açılışta boş listeden kalıcı "Yeni seyahat" yok). Dokunulduysa seçim korunur.
@@ -96,7 +98,7 @@ export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, on
   const [seciciAcik, setSeciciAcik] = useState(ilkSeciciAcik);
   const [form, setForm] = useState<Form>(() => ({ gunSayisi: gunSiniri(gezi.gezi_gunleri.length || gezi.gun_sayisi || 1), baslangic: null, tarihsiz: false }));
   return (
-    <HareketliModal visible onRequestClose={onKapat} perde={PERDE}>
+    <HareketliModal visible={acik} onRequestClose={onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={s.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />

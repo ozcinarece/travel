@@ -17,6 +17,8 @@ import { dakikaSaat } from '@/schedule/tempo';
 import { baslikStili, gunRengi, renk, yazi } from '@/theme';
 
 type Props = {
+  /** #921: üst bileşen kapanış hareketi için sayfayı çizili tutar; `false` iken solarak kapanır. */
+  acik?: boolean;
   hesap: DagitimHesabi;
   gunler: Gun[];
   /** Mekanın görünen adı (bilinmiyorsa null — "ve N mekan daha"ya katılır). */
@@ -43,7 +45,7 @@ function Kalin({ metin, stil }: { metin: string; stil: object }) {
   );
 }
 
-export function SigmayanlarSayfasi({ hesap, gunler, mekanAdi, mesgul, onDagit, onKapat }: Props) {
+export function SigmayanlarSayfasi({ acik = true, hesap, gunler, mekanAdi, mesgul, onDagit, onKapat }: Props) {
   const [secili, setSecili] = useState<SecenekTuru>(hesap.varsayilan);
   const secenek = hesap.secenekler.find((x) => x.tur === secili) ?? hesap.taban;
   const gunIle = new Map(gunler.map((g) => [g.id, g]));
@@ -76,7 +78,7 @@ export function SigmayanlarSayfasi({ hesap, gunler, mekanAdi, mesgul, onDagit, o
   };
 
   return (
-    <HareketliModal visible onRequestClose={onKapat} perde={PERDE}>
+    <HareketliModal visible={acik} onRequestClose={onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={s.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />

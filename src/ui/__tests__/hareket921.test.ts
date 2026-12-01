@@ -52,7 +52,7 @@ describe('#921 hareket dosyası', () => {
   });
 
   it('KK1: yığın iOS ve Android\'de sağdan kayar; iOS süresi 280 ms', () => {
-    expect(yiginSecenekleri(false, 'ios')).toEqual({ animation: 'simple_push', animationDuration: 280 });
+    expect(yiginSecenekleri(false, 'ios')).toEqual({ animation: 'simple_push', animationDuration: 280, animationMatchesGesture: true });
     expect(yiginSecenekleri(false, 'android')).toEqual({ animation: 'ios_from_right' });
   });
 
