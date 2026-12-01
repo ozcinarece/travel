@@ -29,12 +29,13 @@ async function esyalariOku(): Promise<Esya[]> {
  * KK2: eşya listesi. Liste boşsa başlangıç listesi bir kez yüklenir (`esya_listesi_baslat`: kullanıcı başına bir kez; iki cihaz
  * aynı anda açsa da çiftlenmez, kullanıcı sonradan hepsini silerse geri gelmez).
  */
-export function useEsyalar() {
+/** `etkin` false iken okunmaz (#869: arkadaşın profilinde Çantam sekmesi ve sayısı yok). */
+export function useEsyalar(etkin = true) {
   const { session } = useOturum();
   const uid = session?.user.id;
   return useQuery({
     queryKey: esyaAnahtari(uid),
-    enabled: !!uid,
+    enabled: !!uid && etkin,
     queryFn: async () => {
       const esyalar = await esyalariOku();
       if (esyalar.length > 0) return esyalar;
