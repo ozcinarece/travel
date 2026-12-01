@@ -13,6 +13,11 @@ export const KAPAK_ONERILERI = ['yonetim', 'kapak-onerileri'] as const;
 export const kapakOnerileriAnahtari = (hedef: KapakHedefi, id: string) => [...KAPAK_ONERILERI, hedef, id] as const;
 export const KAPAK_BEKLEYENLER = [...KAPAK_ONERILERI, 'bekleyenler'] as const;
 const IMZA_SURESI = 60 * 60;
+/**
+ * Önizleme adresleri imzalı: her sorgu yeni imza (yeni adres) üretir, adres değişince kart önizlemeyi yeniden yükler ve
+ * Onayla o sırada kapanır. Bu yüzden pencereye dönünce yenilenmez ve imza süresinden kısa bir süre taze sayılır.
+ */
+const IMZALI_SORGU = { staleTime: 50 * 60 * 1000, refetchOnWindowFocus: false } as const;
 
 /** Bekleyen önerilerin önizleme adresleri (özel kova, 1 saatlik imzalı adres). Yol → adres. */
 async function imzaliAdresler(yollar: string[]): Promise<Record<string, string>> {
@@ -27,6 +32,7 @@ export type OneriVerisi = { oneriler: KapakOnerisi[]; adresler: Record<string, s
 export function useKapakOnerileri(hedef: KapakHedefi, id: string) {
   return useQuery({
     queryKey: kapakOnerileriAnahtari(hedef, id),
+    ...IMZALI_SORGU,
     queryFn: async (): Promise<OneriVerisi> => {
       const oneriler = oneriSirasi(
         (await hataVer(
@@ -46,6 +52,7 @@ export function useKapakOnerileri(hedef: KapakHedefi, id: string) {
 export function useKapakBekleyenler() {
   return useQuery({
     queryKey: KAPAK_BEKLEYENLER,
+    ...IMZALI_SORGU,
     queryFn: async (): Promise<{ liste: KapakBekleyen[]; adresler: Record<string, string> }> => {
       const gomulu = `kapak_onerileri(${ALANLAR})`;
       const [geziler, sehirler] = await Promise.all([

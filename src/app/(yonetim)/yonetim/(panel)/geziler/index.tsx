@@ -32,7 +32,7 @@ export default function GezilerSayfasi() {
       const yazar = kullaniciEtiketi(session?.user.user_metadata?.full_name as string | undefined, session?.user.email).ad.split(' ')[0] || null;
       const yeniId = await geziOlustur(sehir.id, yazar);
       await qc.invalidateQueries({ queryKey: ['yonetim', 'geziler'] });
-      router.setParams({ id: yeniId });
+      router.setParams({ id: yeniId, sekme: 'yazi' });
     } catch {
       setHata(true);
     } finally {
