@@ -7803,6 +7803,8 @@ end $$;
 -- #891 KK5/KK6: adres projenin kendi alt alan adına sabit (JWT `iss`). `iss` yokken doğru biçimli adres de reddedilir.
 select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://p.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
   (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
+-- #933 KK4: `iss` `set_config(..., false)` ile eklenir, yani oturum boyunca (bu dosyanın sonuna dek) kalır. Sonraki testler
+-- claim'leri `pg_temp.as_user` ile baştan kurduğu için (yalnız `sub` ve `is_anonymous`) `iss` onlara taşınmaz.
 select set_config('request.jwt.claims', (current_setting('request.jwt.claims')::jsonb || '{"iss": "https://p.supabase.co/auth/v1"}')::text, false);
 select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://baska.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
   (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
