@@ -3,9 +3,11 @@
 // Şehir kapakları `sehir_kapaklari()` RPC'sinden gelir: rehberi taslaktaki şehrin (ör. Bolu) kapağı da gelir, ama yalnız
 // kapak alanları (id, ad, slug, konum, kapak, atıf). Rehber içeriği #884'teki gibi yalnız yayındayken okunur.
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import { kapakAtfiOku, type KapakAtfi } from '@/features/icerik/kapakAtfi';
-import { konumVar } from '@/lib/konum';
+import { sehirEslestir } from '@/features/icerik/sehirEslestir';
 import { supabase } from '@/lib/supabase';
 import type { Sehir } from '@/lib/tipler';
 
@@ -16,9 +18,12 @@ export type SehirKapagi = Pick<Sehir, 'id' | 'ad' | 'slug' | 'lat' | 'lng' | 'ka
 
 const GUN_MS = 24 * 60 * 60 * 1000;
 
-/** KK3: kapağı olan bütün şehirler (taslak dahil), yalnız kapak alanları. */
+/**
+ * KK3: kapağı olan bütün şehirler (taslak dahil), yalnız kapak alanları. #928 KK4: uygulama ön plana gelince liste yeniden
+ * doğrulanır (BO'da girilen kapak 24 saat beklemez); aynı anahtarlı istekler birleşir, birden çok ekran tek istek atar.
+ */
 export function useSehirKapaklari() {
-  return useQuery({
+  const sorgu = useQuery({
     queryKey: ['icerik', 'sehir-kapaklari'],
     staleTime: GUN_MS,
     queryFn: async (): Promise<SehirKapagi[]> => {
@@ -27,6 +32,16 @@ export function useSehirKapaklari() {
       return (data as SehirKapagi[] | null) ?? [];
     },
   });
+  const { refetch } = sorgu;
+  useEffect(() => {
+    let onceki: AppStateStatus = AppState.currentState;
+    const abone = AppState.addEventListener('change', (durum) => {
+      if (durum === 'active' && onceki !== 'active') void refetch({ cancelRefetch: false });
+      onceki = durum;
+    });
+    return () => abone.remove();
+  }, [refetch]);
+  return sorgu;
 }
 
 /** Ad karşılaştırması için: Türkçe küçük harf, ı → i, aksanlar atılır ("Istanbul" = "İstanbul", "Eskisehir" = "Eskişehir"). */
@@ -51,15 +66,9 @@ export function kapakSehri(
   }
   const ad = yer.ad?.trim();
   if (!ad) return undefined;
-  // `sehirEslestir` (sorgular.ts) ile aynı kural; ağır sorgu modülüne bağlanmamak için burada: ad eşitliği, yoksa merkeze 25 km; en son aksansız ad.
-  const kucuk = ad.toLocaleLowerCase('tr');
-  const adla = sehirler.find((x) => x.ad.toLocaleLowerCase('tr') === kucuk);
-  if (adla) return adla;
-  const { lat, lng } = yer;
-  if (lat != null && lng != null) {
-    const yakin = sehirler.find((x) => konumVar(x) && Math.hypot((x.lat - lat) * 111, (x.lng - lng) * 111 * Math.cos((lat * Math.PI) / 180)) <= 25);
-    if (yakin) return yakin;
-  }
+  // #928 KK5: `sehirEslestir` tek yerden (ad eşitliği, yoksa merkeze 25 km); en son aksansız ad.
+  const eslesen = sehirEslestir(sehirler, { ad, lat: yer.lat ?? null, lng: yer.lng ?? null });
+  if (eslesen) return eslesen;
   const aranan = sade(ad);
   return sehirler.find((x) => sade(x.ad) === aranan);
 }

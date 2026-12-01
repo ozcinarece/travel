@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { fotoHataAnahtari, useFotoIslemleri, useIcerikFotolari } from '@/features/yonetim/fotolar';
-import { blokEkle, gorselSatiri, kapakDegisikligi, saatMetni } from '@/features/yonetim/gezi';
+import { blokEkle, gorselSatiri, kapakAdresiGecerli, kapakDegisikligi, saatMetni } from '@/features/yonetim/gezi';
 import type { YonetimSehri } from '@/features/yonetim/geziSorgulari';
 import { ty } from '@/features/yonetim/metin';
 import { aramaMerkezi } from '@/lib/konum';
@@ -133,7 +133,10 @@ export function YerEditoru({ yer, sehirler, liste }: { yer: YonetimYeri; sehirle
                 }
               }
             }}
-            onKapak={(kapak_url) => degistir(kapakDegisikligi(kapak_url), true)}
+            onKapak={(kapak_url) =>
+              // #928 KK3: veritabanı kısıtıyla aynı kural; uymayan adres gönderilmez, panel söyler.
+              kapakAdresiGecerli(kapak_url) ? degistir(kapakDegisikligi(kapak_url), true) : setHata(ty('gezi.kapakAdresHata'))
+            }
             onYaziyaEkle={(f) => {
               degistir((t) => {
                 const md = t.rehber_md ?? '';
