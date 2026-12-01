@@ -175,6 +175,8 @@ export function useOnerilenler(seyahat: { id: string; lat: number | null; lng: n
   const turistik = useMemo(() => turistikSorgu.data ?? [], [turistikSorgu.data]);
   const liste = useMemo(() => cipListesi(cip, rehber.data ?? [], hepsi.data ?? [], googleCip ? kategori.data : undefined, turistik, havuz, tut), [cip, rehber.data, hepsi.data, kategori.data, googleCip, turistik, havuz, tut]);
   const yukleniyor = cip === 'rehber' ? yerler.isPending || rehber.isPending : cip === 'gormen' ? (rehberSehir ? rehber.isPending : false) || hepsi.isPending || turistikSorgu.isPending : kategori.isPending;
-  const hata = cip === 'rehber' ? rehber.isError : cip === 'gormen' ? hepsi.isError && rehber.isError : kategori.isError;
+  // #848: rehberi olmayan şehirde rehber sorgusu hiç çalışmaz (isError hep false); "Görmen gerekenler"in Google istekleri
+  // düşünce (hata ya da günlük sınır) liste boşsa bu da hata sayılır — "Haritaya geç" yolu açılsın.
+  const hata = cip === 'rehber' ? rehber.isError : cip === 'gormen' ? hepsi.isError || turistikSorgu.isError || rehber.isError : kategori.isError;
   return { liste, yukleniyor: yukleniyor && liste.length === 0, hata: hata && liste.length === 0 };
 }

@@ -128,11 +128,14 @@ describe('#848 öneriler alınamadıysa "Haritaya geç" (il listesi yok)', () =>
 });
 
 describe('#848 günlük sınır öneri listesinde hata sayılır ("Haritaya geç" durumu)', () => {
-  it('çipin Google isteği 429 (GunlukSinir) → hata, liste boş', async () => {
+  it.each<[string, 'yemek' | 'gormen']>([
+    ['Yemek', 'yemek'],
+    ['Görmen gerekenler (rehbersiz şehir, varsayılan sekme)', 'gormen'],
+  ])('%s: çipin Google isteği 429 (GunlukSinir) → hata, liste boş', async (_ad, cip) => {
     const { useOnerilenler } = jest.requireActual<{ useOnerilenler: typeof UseOnerilenler }>('@/features/sihirbaz/onerilenler');
     const istemci = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
     const sarmal = ({ children }: { children: ReactNode }) => <QueryClientProvider client={istemci}>{children}</QueryClientProvider>;
-    const { result } = renderHook(() => useOnerilenler({ id: 's848', lat: 40.7, lng: 31.6, city_label: 'Bolu' }, undefined, 'yemek'), { wrapper: sarmal });
+    const { result } = renderHook(() => useOnerilenler({ id: 's848', lat: 40.7, lng: 31.6, city_label: 'Bolu' }, undefined, cip), { wrapper: sarmal });
     await waitFor(() => expect(result.current.hata).toBe(true));
     expect(result.current.liste).toEqual([]);
     istemci.clear();
