@@ -42,11 +42,13 @@ describe('Avatar baş harf rengi ve yazısı', () => {
     expect(StyleSheet.flatten(e.getByText('D').props.style).fontSize).toBe(20);
   });
 
-  it('#298 KK2: ad "+" ile başlıyorsa metnin tamamı yazılır', () => {
+  it('#298 KK2: ad "+N" sayacıysa metnin tamamı yazılır', () => {
     const e = render(<Avatar ad="+2" boyut={44} arkaPlan={renk.anaAcik} />);
     expect(e.getByText('+2')).toBeTruthy();
     expect(e.queryByText('+')).toBeNull();
     expect(avatarHarfi(' +12 ')).toBe('+12');
+    // Sayaç değil, "+" ile başlayan bir ad: kutudan taşmasın diye ilk karakter.
+    expect(avatarHarfi('+90 532 000 00 00')).toBe('+');
     // Adlarda yalnız ilk harf, Türkçe büyük harf kuralıyla.
     expect(avatarHarfi('ilker')).toBe('İ');
     expect(avatarHarfi('   ')).toBe('?');

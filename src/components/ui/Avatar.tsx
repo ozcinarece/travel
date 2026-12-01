@@ -25,10 +25,13 @@ export function harfBoyu(boyut: number): number {
   return KANVAS_HARF_BOYU[boyut] ?? Math.round(boyut * 0.37);
 }
 
-/** #298 KK2 (kanvas 03c): "+N" sayaç avatarında metnin tamamı; adlarda yalnız ilk harf (büyük, Türkçe kurallı). */
+/**
+ * #298 KK2 (kanvas 03c): "+N" sayaç avatarında metnin tamamı; adlarda yalnız ilk harf (büyük, Türkçe kurallı).
+ * Sayaç yalnız "+" ve rakamlar: "+90 532…" gibi bir görünen ad kutudan taşmasın diye ilk karakteriyle kalır.
+ */
 export function avatarHarfi(ad: string): string {
   const temiz = ad.trim();
-  if (temiz.startsWith('+')) return temiz;
+  if (/^\+\d+$/.test(temiz)) return temiz;
   return temiz.charAt(0).toLocaleUpperCase('tr') || '?';
 }
 
