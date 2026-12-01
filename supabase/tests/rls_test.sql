@@ -6875,6 +6875,27 @@ begin
   select * into r from public.yol_cifti_istatistikleri() where yol_cifti_id = ie;
   assert r.kesinlesen = 6 and r.ortanca_sapma_yuzde = -13, format('#811 KK1: tahmin yüksek kalınca eksi (%s)', r.ortanca_sapma_yuzde);
 end $$;
+-- #844 KK4: aşırı oran (gerçek 150.000–400.000 kuruş, tahmin 10^13 kuruş → ortanca sapma ≈ −3,3×10^9 %) integer'ı taşırıp RPC'yi düşürmez;
+-- yüzde −2147483647'de kıstırılır. Satırlar geçici değiştirilir ve özel hata koduyla geri alınır (sonraki testler etkilenmez).
+reset role;
+do $$
+declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul'); r record;
+begin
+  begin
+    -- Tahmin kesinleşmede değişmez (guard); yalnız bu blokta kapatılır, istisnayla birlikte geri alınır.
+    alter table public.harcamalar disable trigger harcamalar_taslak_guard;
+    update public.harcamalar set tahmin_kurus = 10000000000000
+      where yol_cifti_id = ie and not taslak and kategori = 'ulasim';
+    select * into r from public.yol_cifti_istatistikleri() where yol_cifti_id = ie;
+    assert r.kesinlesen = 6 and r.ortanca_sapma_yuzde = -2147483647,
+      format('#844 KK4: aşırı oranda sapma kıstırılır, RPC düşmez (%s)', r.ortanca_sapma_yuzde);
+    raise exception 'geri al' using errcode = 'T8440';
+  exception when sqlstate 'T8440' then null;
+  end;
+  assert (select count(*) from public.harcamalar where yol_cifti_id = ie and tahmin_kurus = 10000000000000) = 0,
+    '#844 KK4: geçici değişiklik geri alındı';
+end $$;
+set role authenticated;
 -- Çift silinince bağ boşalır (taslakta da; silme engellenmez). Silinen taslak geri alınırsa çift yoksa bağsız döner.
 insert into public.yol_ciftleri (ad_a, ad_b) values ('Bolu', 'Eskişehir');
 select pg_temp.as_user(:YU);

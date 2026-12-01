@@ -415,7 +415,7 @@
       "ilkAcilisBekleniyor": "İlk açılıştan plana · veri bekleniyor",
       "yol": "Yol: {acildi} açıldı → {oy} oy → {taslak} taslak",
       "yolAcilisBekleniyor": "Yol: açılış bekleniyor → {oy} oy → {taslak} taslak",
-      "yolKismi": "Yol: {acildi} açıldı (sayım sonradan başladı, öncekiler sayılmadı) → {oy} oy → {taslak} taslak",
+      "yolKismi": "Yol: {acildi} açıldı (açılış sayımı sonradan başladı; oy değişikliği de sayılır) → {oy} oy → {taslak} taslak",
       "yolYok": "Yol · bu dönemde yok",
       "yolIpucu": "Olay sayısı; tekrar açılış ve oy değişikliği de sayılır.",
       "yolBekleniyor": "Yol: veri bekleniyor",
@@ -792,7 +792,7 @@
     "ogrenme": "Kesinleşen {n} · ortanca gerçek {gercek} · ortanca sapma {sapma}",
     "ogrenmeAz": "Kesinleşen {n} · —",
     "ogrenmeYok": "Kesinleşen: —",
-    "ogrenmeHata": "Kesinleşen: alınamadı",
+    "ogrenmeHata": "Çiftlerin kesinleşen sayıları alınamadı",
     "ogrenmeYardim": "Kesinleşen: sürücünün gerçek tutarı yazdığı yol taslakları (bütün seyahatlerin toplamı). Sapma, gerçek tutarla ilk tahmin arasındaki farkın gerçek tutara oranıdır: artı tahmin düşük kaldı, eksi tahmin yüksek kaldı demektir. 3'ten az kesinleşmede — görünür."
   }
 }

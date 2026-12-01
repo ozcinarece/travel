@@ -50,8 +50,9 @@ export type OlcumHunisi = {
 /**
  * #801 yol satırı. Hiç olay yoksa "veri bekleniyor"; seçili dönemde `yol_*` olayı yoksa "bu dönemde yok" (KK5); dönemde oy ya
  * da taslak var ama `yol_acildi` yoksa (açılış olayı #790'la yazılmaya başladı) "açılış bekleniyor": ters huni çıkmaz (KK6).
- * Huni `yol_acildi`'nin `tur` alanını okumaz, yalnız sayar (KK+2). #811 KK2: dönemde `0 < açıldı < oy` ise (#790'dan önceki
- * açılışlar sayılmadı) aynı yerde kısa not: "3 açıldı (sayım sonradan başladı, öncekiler sayılmadı)"; huni ters okunmaz.
+ * Huni `yol_acildi`'nin `tur` alanını okumaz, yalnız sayar (KK+2). #811 KK2: dönemde `0 < açıldı < oy` ise aynı yerde kısa not:
+ * "3 açıldı (açılış sayımı sonradan başladı; oy değişikliği de sayılır)". #844 KK2: not sebep iddia etmez (oy sayısına oy
+ * değişikliği de girer); huni ters okunmaz.
  */
 export function yolSatiri(yol: OlcumHunisi['yol']): string {
   if (!yol.olay_var) return ty('genel.olcum.yolBekleniyor');

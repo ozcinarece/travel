@@ -49,8 +49,9 @@ type Durum = 'kaydedildi' | 'hata' | null;
 // kayıtları (köprü/otoyol otomobil tek yön; tren/otobüs/uçak kişi başı tek yön fiyat aralığı, kapıdan kapıya süre, isteğe bağlı
 // alt satır; güncelleme tarihi). Çift yönsüz. Yalnız mevcut BO bileşenleri (Kart, Alan, MetinKutusu, Hap, KayitDurumu).
 // #788 KK4: her çiftin başlığının altında tek metin satırı "Kesinleşen N · ortanca gerçek · ortanca sapma ±%" (yalnız toplam;
-// N < 3 ise "—"). #801 KK1: sayılar alınamazsa satır kaybolmaz, "Kesinleşen: alınamadı · Yeniden dene" (Genel bakış kalıbı);
+// N < 3 ise "—"). #801 KK1: sayılar alınamazsa satır kaybolmaz, "Kesinleşen: alınamadı · Yeniden dene" (eski metin; Genel bakış kalıbı);
 // fiyat düzenleme etkilenmez. #811 KK3: hata satırı ve "Yeniden dene" sayfanın üstünde tek; kartlarda yalnız "Kesinleşen: —".
+// #844 KK3: üst satır bağlamlı: "Çiftlerin kesinleşen sayıları alınamadı".
 export default function YolFiyatlariSayfasi() {
   const ayarlar = useYolAyarlari();
   const ciftler = useYolCiftleri();

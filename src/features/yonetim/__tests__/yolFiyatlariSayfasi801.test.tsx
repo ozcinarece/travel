@@ -44,10 +44,10 @@ const sar = (ui: React.ReactElement) => <QueryClientProvider client={new QueryCl
 // #801 KK1: sayılar alınamazsa çift kartındaki satır kaybolmaz. #811 KK3: not + "Yeniden dene" sayfanın üstünde tek; kartlarda
 // yalnız "Kesinleşen: —".
 describe('#801 KK1 · #811 KK3 Yol fiyatları hata hali', () => {
-  it('istatistik hatasında üstte tek "Kesinleşen: alınamadı" ve Yeniden dene, kartlarda "Kesinleşen: —"', () => {
+  it('istatistik hatasında üstte tek "Çiftlerin kesinleşen sayıları alınamadı" ve Yeniden dene, kartlarda "Kesinleşen: —"', () => {
     mockIstatistik = { isError: true, isFetching: false, refetch: mockYeniden };
     const { getAllByText } = render(sar(<YolFiyatlariSayfasi />));
-    expect(getAllByText('Kesinleşen: alınamadı')).toHaveLength(1);
+    expect(getAllByText('Çiftlerin kesinleşen sayıları alınamadı')).toHaveLength(1);
     expect(getAllByText('Kesinleşen: —')).toHaveLength(2);
     const dugmeler = getAllByText('Yeniden dene');
     expect(dugmeler).toHaveLength(1);
@@ -62,7 +62,7 @@ describe('#801 KK1 · #811 KK3 Yol fiyatları hata hali', () => {
       data: new Map([['c1', { yol_cifti_id: 'c1', kesinlesen: 2, ortanca_gercek_kurus: null, ortanca_sapma_yuzde: null }]]),
     };
     const { queryByText, getAllByText } = render(sar(<YolFiyatlariSayfasi />));
-    expect(queryByText('Kesinleşen: alınamadı')).toBeNull();
+    expect(queryByText('Çiftlerin kesinleşen sayıları alınamadı')).toBeNull();
     expect(queryByText('Kesinleşen 2 · —')).toBeTruthy();
     expect(getAllByText('Kesinleşen: —')).toHaveLength(1);
   });
