@@ -28,6 +28,7 @@
       "ilce": "Serik",
       "merkeze_km": 42,
       "neden": "MS 161-180'de Aspendoslu Zenon'un yaptığı Roma tiyatrosu; sahne binası hâlâ ayakta",
+      "osm": "way/477089808",
       "place_id": "ChIJ3W73OHaexBQRtjbW352tqoI"
     },
     {
@@ -124,6 +125,7 @@
       "ilce": "Demre",
       "merkeze_km": 108,
       "neden": "Tekneyle 2. yüzyıl depreminde kısmen batan Dolikisthe kalıntılarının üstünden geçilir",
+      "osm": "way/28319558",
       "place_id": "ChIJK779rt7twRQRQghH2mQUx7A"
     },
     {
@@ -397,6 +399,7 @@
       "ilce": "Alanya",
       "merkeze_km": 121,
       "neden": "1948'de liman için taş çıkarılırken bulunan sarkıtlı mağara; içi yıl boyu 22-23 °C",
+      "osm": "node/719113468",
       "place_id": "ChIJF3muFJyi3BQRjLvNQprzYas"
     },
     {
