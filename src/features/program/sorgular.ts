@@ -9,7 +9,16 @@ import type { Degisiklik } from '@/lib/tipler';
 import type { YuruyusKaynagi } from '@/schedule/program';
 import type { BacakSecimi } from '@/schedule/tempo';
 
-export type MatrisNoktasi = { key: string; lat: number; lng: number };
+export type MatrisNoktasi = {
+  key: string;
+  lat: number;
+  lng: number;
+  /** #329 KK3: önceki durak konumsuz — bu noktaya gelen bacak bilinmiyor (rota istenmez, haritada kesik çizgi, hap yok). */
+  kopuk?: boolean;
+};
+
+/** İsteğe giden nokta: yalnız anahtar ve koordinat. */
+const sadeNokta = (n: MatrisNoktasi): MatrisNoktasi => ({ key: n.key, lat: n.lat, lng: n.lng });
 type Bacak = { from_key: string; to_key: string; seconds: number; meters: number };
 
 /** #33: route-legs cevabı — gerçek yol; `mode` DRIVE ise polyline araç yolu, drive_* araç süresi. */
@@ -74,7 +83,10 @@ export function useYuruyusMatrisi(seyahatId: string | undefined, noktalar: Matri
  */
 export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from: MatrisNoktasi; to: MatrisNoktasi }[], arac = false, ag = true) {
   const { session } = useOturum();
-  const temiz = bacaklar.filter((b) => b.from.key !== b.to.key).slice(0, 12);
+  const temiz = bacaklar
+    .filter((b) => b.from.key !== b.to.key)
+    .slice(0, 12)
+    .map((b) => ({ from: sadeNokta(b.from), to: sadeNokta(b.to) }));
   const anahtar = temiz.map((b) => `${b.from.key}>${b.to.key}`).join('|');
   const sorgu = useQuery({
     // #101 KK4: `arac` = tek bacak için araba yolu da (seçici açılınca; 24 sa önbellek). #181 KK13: `ag` kapalı → yalnız önbellek.
@@ -187,10 +199,17 @@ export function useBacakModuKaydet(seyahatId: string) {
   });
 }
 
-/** Sıralı noktalardan bacak listesi: [p0→p1, p1→p2, …]. */
-export function bacakListesi(noktalar: MatrisNoktasi[]): { from: MatrisNoktasi; to: MatrisNoktasi }[] {
-  const b: { from: MatrisNoktasi; to: MatrisNoktasi }[] = [];
-  for (let i = 1; i < noktalar.length; i++) b.push({ from: noktalar[i - 1], to: noktalar[i] });
+/**
+ * Sıralı noktalardan bacak listesi: [p0→p1, p1→p2, …]. #329 KK3: konumsuz durağı atlayan bacak (`to.kopuk`) gerçek bir yol
+ * değildir — varsayılan olarak listeye girmez (rota istenmez); `kopukDahil` ile `kopuk: true` işaretli gelir (harita çizgisi).
+ */
+export function bacakListesi(noktalar: MatrisNoktasi[], kopukDahil = false): { from: MatrisNoktasi; to: MatrisNoktasi; kopuk?: boolean }[] {
+  const b: { from: MatrisNoktasi; to: MatrisNoktasi; kopuk?: boolean }[] = [];
+  for (let i = 1; i < noktalar.length; i++) {
+    const kopuk = !!noktalar[i].kopuk;
+    if (kopuk && !kopukDahil) continue;
+    b.push({ from: sadeNokta(noktalar[i - 1]), to: sadeNokta(noktalar[i]), ...(kopuk ? { kopuk: true } : {}) });
+  }
   return b;
 }
 

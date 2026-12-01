@@ -61,6 +61,7 @@ import { sehirEslestir, useSehirler, useSehirYerleri } from '@/features/icerik/s
 import { OTEL_SERIT_ONEKI } from '@/features/konaklama/otelSeridi';
 import type { Konaklama } from '@/features/konaklama/plan';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
+import { elleBuradaId } from '@/features/konum/elleVaris';
 import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
 import { useMekanlar, useUyeler } from '@/features/mekanlar/sorgular';
 import { kartListesi, odakKarti, sonrakiKart, type DurakKarti } from '@/features/program/durakKarti';
@@ -80,6 +81,7 @@ import { useCevrimdisi } from '@/lib/baglanti';
 import { mesafeMetni } from '@/lib/mesafe';
 import { useOturum } from '@/lib/oturum';
 import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
+import { useOlayDuyurusu } from '@/lib/duyuru';
 import { kacinciGun, saatEkli, yerelSaatDk, yerelTarih } from '@/lib/zaman';
 import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
 import { dakikaSaat, kestirimTaksiSn, kestirimYuruyusSn } from '@/schedule/tempo';
@@ -293,11 +295,14 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   // #242 KK1: izin sayfa açılınca istenmez; Bugün kartının altındaki satırdan istenir (KK2: reddedildiyse Ayarlar).
   const { konum, izin: konumIzni, iste: konumIzniIste, ayarlariAc: konumAyarlari } = useKonum(mod === 'gezi' && odakta);
   const bugunDuraklari = useMemo(() => (bugunGun ? gunDuraklari(bugunGun, gorunenDuraklar) : []), [bugunGun, gorunenDuraklar]);
-  const buradaId = useMemo(
+  const konumBuradaId = useMemo(
     () => (konum ? yakinDurakId(konum, bugunDuraklari.filter((d) => !d.skipped && !d.completed_at).map((d) => ({ id: d.id, konum: konumu(mekanIle.get(d.place_ref)) }))) : null),
     [konum, bugunDuraklari, mekanIle],
   );
-  const prog = useGunProgrami({ seyahat, gun: bugunGun, duraklar: gorunenDuraklar, mekanlar, yuruyus: verisi.yuruyus, an, buradaId: konum ? buradaId : undefined, uclar: verisi.seciliUclar });
+  // #329 KK4: konumsuz durağa "Buradayım" ile elle varış (konum algılayamaz); konumun bulduğu durak önce gelir.
+  const elleBurada = useMemo(() => elleBuradaId({ gunDurak: bugunDuraklari, mekanIle, benId, an, tz: seyahat.tz }), [bugunDuraklari, mekanIle, benId, an, seyahat.tz]);
+  const buradaId = konumBuradaId ?? elleBurada;
+  const prog = useGunProgrami({ seyahat, gun: bugunGun, duraklar: gorunenDuraklar, mekanlar, yuruyus: verisi.yuruyus, an, buradaId: konum || elleBurada ? buradaId : undefined, uclar: verisi.seciliUclar });
   const bugunKartlari = useMemo(() => {
     // Ad kaynağı: DB ya da oturum önbelleği; bilinmiyorsa kartta kategori.
     const adlar: Record<string, HafifYer> = {};
@@ -372,6 +377,23 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
     );
   };
   const kaydedilemedi = () => setBildirim(t('geziSayfasi.kaydedilemedi'));
+  // #329 KK4: "Buradayım" — konumsuz sıradaki durağa varış (12b Buradasın hali); grup da "vardı" görür (arrived_at, #140 KK9).
+  const [buradayimYaziliyor, setBuradayimYaziliyor] = useState<string | null>(null);
+  // Başarıda ekran okuyucu duyurusu (durak kartı bir sonrakine geçtiği için odak kaybolmasın diye).
+  const [buradayimDuyurusu, setBuradayimDuyurusu] = useState<{ metin: string; n: number } | null>(null);
+  useOlayDuyurusu(buradayimDuyurusu?.metin, buradayimDuyurusu?.n);
+  const buradayim = (k: DurakKarti) => {
+    if (buradayimYaziliyor) return;
+    setBuradayimYaziliyor(k.durakId);
+    durakGuncelle.mutate(
+      { id: k.durakId, arrived_at: new Date().toISOString(), arrived_by: benId },
+      {
+        onSuccess: () => setBuradayimDuyurusu((o) => ({ metin: t('seyahatV7.buradayimYazildi', { ad: k.ad }), n: (o?.n ?? 0) + 1 })),
+        onError: kaydedilemedi,
+        onSettled: () => setBuradayimYaziliyor(null),
+      },
+    );
+  };
   // #580 KK1 · KK3: "Yarına taşı" — hedef günün sonuna (mevcut atama mutasyonu; sıra anahtarı günün sonu).
   const durakTasi = (k: DurakKarti, hedef: Gun) => {
     const mekan = mekanIle.get(k.mekanId);
@@ -510,6 +532,10 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
     else gunGuncelle.mutate({ id: y.id, start_time: y.start_time }, bitti);
   };
   const simdiAltSatiri = simdiKart && gecikmeDk !== null && simdiKart.varisDk !== null ? gecikmeliSimdiAlti(simdiKart.varisDk, gecikmeDk) : simdiAlt;
+  // #329 KK4 (kanvas 24b-B): sıradaki durağın konumu yok — kalan yol yok, Yol tarifi adla (ad yoksa pasif), Buradayım.
+  const simdiKonumsuz = !!simdiKart && !simdiKart.konum;
+  const simdiMekan = simdiKart ? mekanIle.get(simdiKart.mekanId) : undefined;
+  const simdiAdVar = !!simdiMekan && !!bilinen.ad(simdiMekan);
 
   // #522 inceleme 1 + 2. inceleme 1: Şimdi'nin durağında kesilir; en çok 3 satır (son gezilenler + sıradaki).
   const planSatirlari: PlanSatiriV7[] = bugununPlaniSatirlari(bugunKartlari, simdiKart?.durakId ?? null)
@@ -679,12 +705,22 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
                 (bugünün durakları bitti) satır aynı yerde tek başına. */}
             {simdiKart ? (
               <SimdiV7
-                etiket={simdiEtiketi(simdiDk, simdiKart.gelis?.mod === 'taksi')}
+                etiket={
+                  // #329 inceleme 5 (kanvas 24b-B "ŞİMDİ · … 11:03’te"): konumsuz durakta kalan yol yok; planlanan saat kalır.
+                  simdiKonumsuz && simdiKart.varisDk !== null
+                    ? t('seyahatV7.simdiSaat', { saat: saatEkli(dakikaSaat(simdiKart.varisDk), 'bulunma') }).toLocaleUpperCase('tr-TR')
+                    : simdiEtiketi(simdiDk, simdiKart.gelis?.mod === 'taksi')
+                }
                 ad={simdiKart.ad}
                 alt={simdiAltSatiri}
                 onYolTarifi={() => yolTarifi(simdiKart)}
                 onBugunEkle={bugunYerEkle}
                 gecikme={gecikmeDk !== null ? { metin: gecikmeMetni(gecikmeDk), onKaydir: saatleriKaydir, pasif: cevrimdisi } : null}
+                konumsuz={
+                  simdiKonumsuz
+                    ? { onBuradayim: () => buradayim(simdiKart), buradayimMesgul: buradayimYaziliyor === simdiKart.durakId, buradayimPasif: cevrimdisi, yolTarifiPasif: !simdiAdVar }
+                    : null
+                }
               />
             ) : (
               <View style={s.bolum}>

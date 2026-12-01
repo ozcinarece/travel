@@ -292,6 +292,8 @@ export type Mekan = {
   lat: number | null;
   lng: number | null;
   google_fetched_at: string;
+  /** #329 KK6: koordinat yenilemesinde Google 404 döndüğü an (yalnız iş yazar); koordinat boşken "Konum bulunamadı". */
+  konum_bulunamadi?: string | null;
   default_minutes: number;
   added_by: string | null;
   note: string | null;

@@ -3831,6 +3831,8 @@ begin
   assert b.yer = 1 and b.seyahat = 0 and b.otel = 0 and b.konaklama = 0, '#262 404: yalnız o place_id boşalır';
   assert (select lat is null and lng is null and note = 'silinmez' from public.places where place_id = 'ChIJ_262_yok'),
     '#262 404: satır silinmez, koordinat boş, not kalır';
+  -- #329 KK6: places-yenile 404'te boşaltmadan sonra place_id'yi "bulunamadı" işaretler; boş satır olarak da geri gelmez.
+  perform public.places_bulunamadi('ChIJ_262_yok');
   assert not exists (select 1 from public.places_yenilenecekler(500) where place_id = 'ChIJ_262_yok'), '#262 404: listeden çıkar';
   delete from public.places_yenileme_deneme where place_id like 'ChIJ_262_%';
 
@@ -3856,9 +3858,12 @@ begin
   assert (select count(*) from public.places where place_id in ('ChIJ_262_eski', 'ChIJ_262_esik', 'ChIJ_262_taze') and lat is not null) = 4,
     '#262 30 gün: taze koordinat kalır';
   assert (select count(*) from public.places where trip_id::text like '26200000-%') = 6, '#262: hiçbir satır silinmez';
-  assert not exists (select 1 from public.places_yenilenecekler(500) where place_id in ('ChIJ_262_suresi', 'ChIJ_262_sehir')),
-    '#262: boş koordinat yeniden istenmez';
-  assert public.places_koordinat_yenile('ChIJ_262_suresi', 40, 30) = 0, '#262: boşaltılan koordinata yazılmaz';
+  -- #329 KK6: boşalan koordinat artık sıranın sonunda yeniden istenir ve yenileme boş satıra yazar (ayrıntı #329 bölümünde).
+  delete from public.places_yenileme_deneme where place_id like 'ChIJ_262_%';
+  assert (select count(*) from public.places_yenilenecekler(500) where place_id in ('ChIJ_262_suresi', 'ChIJ_262_sehir')) = 2,
+    '#329: boş koordinat yeniden istenir';
+  delete from public.places_yenileme_deneme where place_id like 'ChIJ_262_%';
+  assert public.places_koordinat_yenile('ChIJ_262_suresi', 40, 30) = 1, '#329: boşaltılan koordinata yenilemede yazılır';
   assert not exists (select 1 from public.changes where trip_id::text like '26200000-%'), '#262: yenileme ve boşaltma akışa düşmez';
 
   -- Aylık sayaç: sınıra kadar artar, aşacak istek bütünüyle reddedilir; günlük Places sayacına yazılmaz.
@@ -3918,6 +3923,92 @@ select pg_temp.hata_bekle($$select public.places_yenileme_artir(1, 8000)$$, '425
 select pg_temp.hata_bekle($$select public.places_koordinat_yenile('ChIJ_262_esik', 40, 30)$$, '42501');
 select pg_temp.hata_bekle($$select * from public.places_koordinat_bosalt()$$, '42501');
 reset role;
+-- ---------------------------------------------------------------- #329 KK6: koordinatı boş satırlar da yenilenir
+-- place_id'si dolu, koordinatı boş satır (places, trips şehri) sıranın sonunda; 20 saatte bir; 404 alan bir daha denenmez
+-- (404'ten sonra yeniden eklenen yine denenir); yenileme boş satıra yazar ve 404 işaretini kaldırır; işaret akışa düşmez;
+-- sayaç aynı (`places_yenileme_artir`, yukarıda sınandı); yalnız service_role.
+insert into auth.users (id, is_anonymous) values ('32900000-0000-4000-8000-000000000001', false);
+insert into public.trips (id, owner_id, city_place_id, city_label, lat, lng, tz, google_fetched_at) values
+  ('32900000-0000-4000-8000-000000000010', '32900000-0000-4000-8000-000000000001', 'ChIJ_329_sehir', 'Konumsuz şehir', null, null, 'Europe/Istanbul', now() - interval '45 days');
+insert into public.places (trip_id, place_id, lat, lng, google_fetched_at, note) values
+  ('32900000-0000-4000-8000-000000000010', 'ChIJ_329_dolu', 40.1, 30.1, now() - interval '27 days', null),
+  ('32900000-0000-4000-8000-000000000010', 'ChIJ_329_bos', null, null, now() - interval '40 days', 'not kalır'),
+  ('32900000-0000-4000-8000-000000000010', 'ChIJ_329_yok', null, null, now() - interval '40 days', null),
+  ('32900000-0000-4000-8000-000000000010', 'ChIJ_329_bos2', null, null, now() - interval '35 days', null);
+delete from public.changes where trip_id::text like '32900000-%';
+set role service_role;
+do $$
+declare
+  v text[];
+begin
+  delete from public.places_yenileme_deneme where place_id like 'ChIJ_329_%';
+  -- Dolu (yenileme yaşında) önce; boşlar sonda, en eski damga önce (eşitte place_id).
+  select array_agg(place_id) into v from public.places_yenilenecekler(500) where place_id like 'ChIJ_329_%';
+  assert v = array['ChIJ_329_dolu', 'ChIJ_329_sehir', 'ChIJ_329_bos', 'ChIJ_329_yok', 'ChIJ_329_bos2'],
+    '#329 KK6: boş satırlar sıranın sonunda: ' || v::text;
+  -- 20 saat kuralı: aynı gün ikinci kez verilmez; 21 saat önce denenen yeniden, 19 saat önce denenen değil.
+  assert not exists (select 1 from public.places_yenilenecekler(500) where place_id like 'ChIJ_329_%'), '#329 KK6: o gün denenen atlanır';
+  update public.places_yenileme_deneme set son_deneme = now() - interval '21 hours' where place_id = 'ChIJ_329_bos';
+  update public.places_yenileme_deneme set son_deneme = now() - interval '19 hours' where place_id = 'ChIJ_329_bos2';
+  select array_agg(place_id) into v from public.places_yenilenecekler(500) where place_id like 'ChIJ_329_%';
+  assert v = array['ChIJ_329_bos'], '#329 KK6: boş satır 20 saatte bir denenir: ' || coalesce(v::text, 'boş');
+
+  -- 404: işaret; bir daha denenmez. Mekân satırı "bulunamadı" olur (koordinat boş), satır ve not kalır.
+  perform public.places_koordinat_bosalt('ChIJ_329_yok');
+  assert public.places_bulunamadi('ChIJ_329_yok') = 1, '#329 KK6: 404 boş mekân satırını işaretler';
+  assert (select konum_bulunamadi is not null and lat is null from public.places where place_id = 'ChIJ_329_yok'), '#329: places.konum_bulunamadi';
+  assert (select bulunamadi is not null from public.places_yenileme_deneme where place_id = 'ChIJ_329_yok'), '#329: deneme.bulunamadi';
+  update public.places_yenileme_deneme set son_deneme = now() - interval '3 days' where place_id like 'ChIJ_329_%';
+  assert not exists (select 1 from public.places_yenilenecekler(500) where place_id = 'ChIJ_329_yok'), '#329 KK6: 404 alan bir daha denenmez';
+  -- 404'ten sonra yeniden eklenen (damgası 404'ten yeni) satır yine denenir.
+  update public.places_yenileme_deneme set bulunamadi = now() - interval '1 hour', son_deneme = now() - interval '3 days' where place_id = 'ChIJ_329_yok';
+  update public.places set google_fetched_at = now() - interval '30 minutes' where place_id = 'ChIJ_329_yok';
+  assert exists (select 1 from public.places_yenilenecekler(500) where place_id = 'ChIJ_329_yok'), '#329 KK6: 404''ten sonra eklenen yine denenir';
+
+  -- Yenileme boş satıra yazar (koordinat + damga), kullanıcı alanı kalır; 404 işaretleri kalkar; şehir de yazılır.
+  assert public.places_koordinat_yenile('ChIJ_329_bos', 40.2, 30.2) = 1, '#329 KK6: boş satıra yazılır';
+  assert (select lat = 40.2 and lng = 30.2 and google_fetched_at > now() - interval '1 minute' and note = 'not kalır'
+    from public.places where place_id = 'ChIJ_329_bos'), '#329 KK6: koordinat ve damga, not kalır';
+  assert public.places_koordinat_yenile('ChIJ_329_yok', 40.3, 30.3) = 1, '#329: bulunamadı işaretli satır başarıda yazılır';
+  assert (select konum_bulunamadi is null from public.places where place_id = 'ChIJ_329_yok'), '#329: başarı places işaretini kaldırır';
+  assert (select bulunamadi is null from public.places_yenileme_deneme where place_id = 'ChIJ_329_yok'), '#329: başarı deneme işaretini kaldırır';
+  assert public.places_koordinat_yenile('ChIJ_329_sehir', 40.0, 30.0) = 1, '#329 KK6: koordinatı boş trips şehri yazılır';
+  assert public.places_koordinat_yenile('ChIJ_329_bos', 41, 31) = 0, '#329: taze satıra ikinci kez yazılmaz';
+  assert (select count(*) from public.places where trip_id = '32900000-0000-4000-8000-000000000010') = 4, '#329: hiçbir satır silinmez';
+  assert not exists (select 1 from public.changes where trip_id::text like '32900000-%'), '#329: yenileme ve 404 işareti akışa düşmez';
+  delete from public.places_yenileme_deneme where place_id like 'ChIJ_329_%';
+end $$;
+select pg_temp.hata_bekle($$select public.places_bulunamadi('')$$, '22023');
+reset role;
+set role authenticated;
+select pg_temp.as_user('32900000-0000-4000-8000-000000000001');
+select pg_temp.hata_bekle($$select public.places_bulunamadi('ChIJ_329_bos')$$, '42501');
+select pg_temp.hata_bekle($$select count(*) from public.google_bos_koordinatlari$$, '42501');
+-- #329 inceleme 4: üye (sahip dahil) 404 işaretini değiştiremez ve eklemede veremez; işareti yalnız iş yazar.
+select pg_temp.hata_bekle($$update public.places set konum_bulunamadi = now() where place_id = 'ChIJ_329_bos2'$$, '42501');
+insert into public.places (trip_id, place_id, lat, lng, konum_bulunamadi, added_by) values
+  ('32900000-0000-4000-8000-000000000010', 'ChIJ_329_ekle', null, null, now(), '32900000-0000-4000-8000-000000000001');
+reset role;
+do $$
+begin
+  assert (select konum_bulunamadi is null from public.places where place_id = 'ChIJ_329_ekle'), '#329: üye eklemede 404 işareti veremez';
+  assert (select count(*) from public.places where place_id = 'ChIJ_329_bos2' and konum_bulunamadi is null) = 1, '#329: işaret değişmedi';
+end $$;
+set role authenticated;
+select pg_temp.as_user('32900000-0000-4000-8000-000000000001');
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.hata_bekle($$select public.places_bulunamadi('ChIJ_329_bos')$$, '42501');
+reset role;
+set role anon;
+select pg_temp.hata_bekle($$select public.places_bulunamadi('ChIJ_329_bos')$$, '42501');
+select pg_temp.hata_bekle($$select count(*) from public.google_bos_koordinatlari$$, '42501');
+reset role;
+-- Mekânın üyesi işareti görür (uygulama "Konum bulunamadı" der); işaret yalnız bu sütunda, Google içeriği yok.
+do $$
+begin
+  assert exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'places' and column_name = 'konum_bulunamadi'),
+    '#329: places.konum_bulunamadi sütunu';
+end $$;
 -- ---------------------------------------------------------------- #516: gece koordinat temizliği (kapıdan bağımsız)
 -- Her kaynakta bir 31 günlük (boşalır) ve bir 29 günlük (kalır) koordinat; #262'nin satırları yeniden kullanılır.
 update public.places set lat = 40.3, lng = 30.3, google_fetched_at = now() - interval '31 days' where place_id = 'ChIJ_262_suresi';

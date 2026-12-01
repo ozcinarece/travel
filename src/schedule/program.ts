@@ -26,7 +26,10 @@ export type ProgramDuragi = {
   id: string;
   /** walk_cache anahtarı (place_id). */
   key: string;
-  /** #318: Google koordinatı boşalmış mekanda null — bacak hesaplanmaz, sonraki bacak önceki konumlu noktadan. */
+  /**
+   * #318: Google koordinatı boşalmış mekanda null — bacak hesaplanmaz. #329 KK3: ardındaki bacak da bilinmez (önceki konumlu
+   * noktadan hesaplanmaz); sonraki durağın geliş saati konumsuz durağın ayrılışıdır.
+   */
   konum: Konum | null;
   dakika: number;
   /** #43: tamamlanma anı (seyahat dilimine göre gün başından dakika); yoksa null. */
@@ -62,6 +65,8 @@ export type ProgramSatiri = {
   otomatik: boolean;
   /** #140 KK1: varıştan önceki boşluk ve sebebi (mekan sonra açılıyor); yoksa null. */
   bosluk: Bosluk | null;
+  /** #329 KK3: önceki (atlanmamış) durak konumsuz — bu bacağın süresi ve mesafesi bilinmiyor ("Yol süresi bilinmiyor"). */
+  yolBilinmiyor?: boolean;
 };
 
 export type Bosluk = { dk: number; sebep: 'acilis'; saat: string };
@@ -145,6 +150,8 @@ export function programHesapla(secenek: {
   let tamamlanan = 0;
   let toplam = 0;
   let siradakiVerildi = false;
+  // #329 KK3: önceki atlanmamış durak konumsuz mu (bu durağa gelen bacak bilinmiyor).
+  let oncekiKonumsuz = false;
   for (const d of duraklar) {
     if (d.skipped) {
       satirlar.push({ durak: d, varisDk: saat, ayrilisDk: saat, yuruyus: null, durum: 'atlandi', otomatik: false, bosluk: null });
@@ -182,12 +189,12 @@ export function programHesapla(secenek: {
       siradakiVerildi = true;
     }
     if (durum === 'gecildi') tamamlanan++;
-    satirlar.push({ durak: d, varisDk, ayrilisDk, yuruyus: y, durum, otomatik, bosluk });
+    satirlar.push({ durak: d, varisDk, ayrilisDk, yuruyus: y, durum, otomatik, bosluk, ...(oncekiKonumsuz ? { yolBilinmiyor: true } : {}) });
     saat = ayrilisDk;
-    if (d.konum) {
-      oncekiKey = d.key;
-      oncekiKonum = d.konum;
-    }
+    // #329 KK3: konumsuz durakta zincir kopar — sonraki bacak önceki konumlu noktadan hesaplanmaz (ne süre ne saat).
+    oncekiKey = d.konum ? d.key : null;
+    oncekiKonum = d.konum;
+    oncekiKonumsuz = !d.konum;
   }
 
   // Son duraktan günün bitiş noktasına (aynı otele dönüş ya da taşınma günü yeni otel, #56).

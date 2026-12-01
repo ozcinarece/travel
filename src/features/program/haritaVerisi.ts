@@ -150,11 +150,14 @@ export function programCizgileri(secenek: {
     // geçilen bacakta hap yok. (#59 §C'nin "yürüyüş süresi haritada yok" kuralı 12 Eki'de kalktı.)
     // #51: kimlik bacağın uçlarından (from>to) ve kaynağından türer — sıra değişince eski çizgi/etiket yeniden
     // kullanılmaz (Android Polyline/Marker eski koordinatta kalıyordu); aynı çift iki kez geçerse sıra no ayırır.
-    return bacakListesi(seciliNoktalar).map((b, i): HaritaCizgisi => {
+    return bacakListesi(seciliNoktalar, true).flatMap((b, i): HaritaCizgisi[] => {
       const gecildi = i < gecilenBacak;
       const opaklik = 0.9;
       const cift = `${b.from.key}>${b.to.key}`;
       const id = kimlik(b.from.key, b.to.key);
+      // #329 KK3 (kanvas 24b-A notu: "Haritada 1 ve 3 görünür, 2 görünmez"): arada konumsuz durak var — yol bilinmiyor; çizgi
+      // ve hap yok, rota istenmez. Geçilen bacak sayımı (`i`) korunur.
+      if (b.kopuk) return [];
       const r = rotalar[cift];
       const a = { lat: b.from.lat, lng: b.from.lng };
       const z = { lat: b.to.lat, lng: b.to.lng };
@@ -172,9 +175,10 @@ export function programCizgileri(secenek: {
         // süre `drive_seconds`'tan). Eski satırlarda (mode DRIVE, polyline araba yolu) yürüme yolu yoktur → kuş uçuşu.
         const yol = taksi ? null : eskiAraba ? null : r.polyline;
         const dk = Math.max(1, Math.round(m.sn / 60));
-        return {
-          id,
-          noktalar: yol ? rotaNoktalari(yol, a, z) : [a, z],
+        return [
+          {
+            id,
+            noktalar: yol ? rotaNoktalari(yol, a, z) : [a, z],
           renk: gecildi ? GECILEN_RENK : rengi,
           opaklik,
           arac: taksi,
@@ -183,9 +187,11 @@ export function programCizgileri(secenek: {
           etiket: gecildi ? undefined : `${m.kestirim ? '~' : ''}${dk} dk`,
           etiketIkon: taksi ? 'araba' : 'yuru',
           etiketRenk: rengi,
-        };
+          },
+        ];
       }
-      return {
+      return [
+        {
         id,
         noktalar: [a, z],
         // docs/05 §3: rota gelene kadar GÜN renginde (rota tonu değil), 3 dp, kesikli.
@@ -199,7 +205,8 @@ export function programCizgileri(secenek: {
         etiketIkon: m.mod === 'taksi' ? 'araba' : 'yuru',
         // Çizgi gün renginde (kuş uçuşu); hap glifi rota tonunda kalır (PNG yalnız rota tonlarında var).
         etiketRenk: rengi,
-      };
+        },
+      ];
     });
   });
 }

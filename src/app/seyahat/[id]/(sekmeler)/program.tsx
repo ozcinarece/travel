@@ -89,9 +89,10 @@ import { cizgiOrtasi } from '@/lib/polyline';
 import { googleGunu, type Periyot } from '@/schedule/acilis';
 import { enUcuzEklemeIndeksi, yuruyusDk } from '@/schedule/program';
 import { arasindaAnahtar } from '@/schedule/sira';
-import { varsayilanSira } from '@/schedule/siralama';
+import { konumsuzSabitSira, varsayilanSira } from '@/schedule/siralama';
 import { bacakModu, dakikaSaat, kestirimTaksiSn, kestirimYuruyusSn, saatDakika, type BacakSecimi } from '@/schedule/tempo';
-import { haritaMerkezi, konumu, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
+import { elleBuradaId } from '@/features/konum/elleVaris';
+import { haritaMerkezi, konumsuzHal, konumu, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
 import { baslikStili, gunRengi, gunUstuMetin, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
 
@@ -388,11 +389,15 @@ function ProgramSekmesi({
   const bugun = !!gun && gun.index === bugunIndex;
   const an = useSimdi(true);
   const { konum, izin, ayarlariAc: konumAyarlari } = useKonum(bugun);
-  const buradaId = useMemo(
+  const konumBuradaId = useMemo(
     () => (konum ? yakinDurakId(konum, gunDurak.filter((d) => !d.skipped && !d.completed_at).map((d) => ({ id: d.id, konum: konumu(mekanIle.get(d.place_ref)) }))) : null),
     [konum, gunDurak, mekanIle],
   );
-  const prog = useGunProgrami({ seyahat, gun, duraklar, mekanlar, yuruyus: verisi.yuruyus, an, buradaId: konum ? buradaId : undefined, uclar: seciliUclar, saatler: yerler.data });
+  // #329 KK4: konumsuz durağa Gezi sayfasındaki "Buradayım" ile elle varış — kart 12b Buradasın halinde açılır.
+  const benimId = session?.user.id ?? null;
+  const elleBurada = useMemo(() => (bugun ? elleBuradaId({ gunDurak, mekanIle, benId: benimId, an, tz: seyahat.tz }) : null), [bugun, gunDurak, mekanIle, benimId, an, seyahat.tz]);
+  const buradaId = konumBuradaId ?? elleBurada;
+  const prog = useGunProgrami({ seyahat, gun, duraklar, mekanlar, yuruyus: verisi.yuruyus, an, buradaId: konum || elleBurada ? buradaId : undefined, uclar: seciliUclar, saatler: yerler.data });
 
   // T7: elle sıralanmamış günde §5.1 sırası gerçek yürüyüşle hesaplanır ve farklıysa yazılır (herkes aynı sırayı görür).
   const sonYazilan = useRef('');
@@ -402,14 +407,18 @@ function ProgramSekmesi({
     const aktifler = gunDurak.filter((d) => !d.skipped);
     const noktalar = aktifler.map((d) => mekanIle.get(d.place_ref)).filter((m): m is Mekan => !!m);
     if (noktalar.length !== aktifler.length) return;
-    // #318: koordinatı boşalmış durak varken sıra otomatik yazılmaz (mesafe bilinmiyor; mevcut sıra kalır).
-    if (!noktalar.every(konumVar)) return;
+    // #329 KK5 (#318'in yerine): koordinatı boşalmış durak yerinde kalır; konumlular kendi aralarında sıralanır.
+    const konumlular = noktalar.filter(konumVar);
+    if (konumlular.length < 2) return;
     // #56: -1 günün başlangıç oteli, -2 (taşınma günü) bitiş oteli.
     const { baslangic: bas, bitis: bit } = seciliUclar;
-    const key = (i: number) => (i === -2 ? bit!.key : i < 0 ? bas!.key : noktalar[i].place_id);
-    const noktaKonumu = (i: number) => (i === -2 ? bit! : i < 0 ? bas! : { lat: noktalar[i].lat!, lng: noktalar[i].lng! });
+    const key = (i: number) => (i === -2 ? bit!.key : i < 0 ? bas!.key : konumlular[i].place_id);
+    const noktaKonumu = (i: number) => (i === -2 ? bit! : i < 0 ? bas! : { lat: konumlular[i].lat, lng: konumlular[i].lng });
     const mesafe = (a: number, b: number) => verisi.yuruyus(key(a), key(b))?.sn ?? kestirimYuruyusSn(noktaKonumu(a), noktaKonumu(b));
-    const sira = varsayilanSira(noktalar.length, mesafe, !!bas, !bit ? 'yok' : bas && bas.key === bit.key ? 'ayni' : 'ayri');
+    const sira = konumsuzSabitSira(
+      noktalar.map((m) => konumVar(m)),
+      (n) => varsayilanSira(n, mesafe, !!bas, !bit ? 'yok' : bas && bas.key === bit.key ? 'ayni' : 'ayri'),
+    );
     const hedef = sira.map((i) => aktifler[i].id);
     const mevcut = aktifler.map((d) => d.id);
     const imza = `${gun.id}:${hedef.join(',')}`;
@@ -1050,8 +1059,10 @@ function ProgramSekmesi({
     const alt = [altTur, sureMetni(r.durak.minutes), gecildi ? t('plan.gezildi') : null]
       .filter(Boolean)
       .join(' · ');
-    // #582 KK3: gezilen ya da atlanan durakta uyarı yok.
-    const kapali = !gecildi && !atlandi && !r.durak.completed_at ? kapaliUyarisi(gun?.date ?? null, periyotlari(r.mekan)) : null;
+    // #329 KK1: koordinatı boş durak — alt satır "Konum güncellenemedi · haritada yok" (404'te "Konum bulunamadı").
+    const konumsuz = konumsuzHal(r.mekan);
+    // #582 KK3: gezilen ya da atlanan durakta uyarı yok. #329: konumsuz durağın alt satırı konum durumunu söyler.
+    const kapali = !konumsuz && !gecildi && !atlandi && !r.durak.completed_at ? kapaliUyarisi(gun?.date ?? null, periyotlari(r.mekan)) : null;
     const dk = r.gelis ? yuruyusDk(r.gelis) : 0;
     return {
       id: r.durak.id,
@@ -1060,9 +1071,14 @@ function ProgramSekmesi({
       numaraRengi: r.yemek ? YEMEK_RENGI : gunRengi(gun?.index ?? 1),
       saat: r.varisDk !== null ? dakikaSaat(r.varisDk) : null,
       ad: adGoster(r.mekan),
-      alt,
-      altTur,
+      // #329 inceleme 6: konumsuz satırda da ziyaret süresi ve "· gezildi" kalır (tür yerine konum durumu).
+      alt: konumsuz
+        ? [t(konumsuz === 'bulunamadi' ? 'plan.konumBulunamadi' : 'plan.konumGuncellenemedi'), sureMetni(r.durak.minutes), gecildi ? t('plan.gezildi') : null].filter(Boolean).join(' · ')
+        : alt,
+      altTur: konumsuz ? null : altTur,
+      konumsuz,
       gelis: r.gelis ? { metin: t('plan.bacak', { dk: `${r.gelis.kestirim ? '~' : ''}${dk}`, mesafe: kmMetni(r.gelis.m) }), araba: r.gelis.mod === 'taksi' } : null,
+      gelisBilinmiyor: r.yolBilinmiyor,
       vurgulu: !!prog?.bugun && (r.durum === 'buradasin' || r.durum === 'siradaki'),
       buradasin: !!prog?.bugun && r.durum === 'buradasin',
       gecildi,
