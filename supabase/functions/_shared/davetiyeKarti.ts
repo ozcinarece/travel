@@ -9,7 +9,7 @@
 // başına). Google verisi yok: kapak şehrin editör kapağı (Commons ya da kendi fotoğrafımız), metinler bizim verimiz.
 
 /** Görünüm değişince artır: önbellek anahtarına girer, eski görseller yeniden üretilir. */
-export const GORSEL_SURUMU = 'v1';
+export const GORSEL_SURUMU = 'v2';
 export const GORSEL = { genislik: 1200, yukseklik: 630 } as const;
 
 /** tr.json karşılıkları (planV13.gunNo, planV13.hazir.*, plan.hepsiAtlandi, kapak.*). */
@@ -38,7 +38,8 @@ export const RENK = {
   golge: 'rgba(14,20,48,0.12)',
   atif: 'rgba(255,255,255,0.85)',
   kamera: '#9AA1B2',
-  gunler: ['#2c64f5', '#f5a524', '#16a06e', '#7b4fe0', '#e0457b', '#0ea5e9'],
+  /** theme.gunRenkleri (#310 KK7). */
+  gunler: ['#2350c4', '#7a3fc0', '#b3305e', '#0e6a85', '#6b5a1e', '#3e4a63'],
 } as const;
 
 /** SeyahatKapagi.KAPAK_TONLARI: [gökyüzü, toprak başı, toprak sonu]. */

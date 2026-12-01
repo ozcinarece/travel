@@ -6,7 +6,7 @@ import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
 import { anaV5, gunUstuMetin, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALKA, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -497,6 +497,8 @@ const s = StyleSheet.create({
   bacakMetin: { flex: 1, textAlign: 'center', fontFamily: yazi.ekstra, fontSize: 10.5, lineHeight: 14, color: renk.metin },
   gorunmez: { opacity: 0 },
   durtme: { paddingBottom: 1 },
-  konumHalka: { width: KONUM_HALKA, height: KONUM_HALKA, borderRadius: KONUM_HALKA / 2, backgroundColor: 'rgba(66,133,244,0.25)', alignItems: 'center', justifyContent: 'center' },
-  konumNokta: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#4285f4', borderWidth: 2.5, borderColor: renk.zemin },
+  // #310 KK4 (kanvas `Harita_GeziGunu`): konum noktası Gece (#0E1430; Google mavisi gün 1 mavisine karışıyordu) — 22 px nokta,
+  // 3,5 px beyaz kenar, 44 px Gece %14 hale.
+  konumHalka: { width: KONUM_HALE, height: KONUM_HALE, borderRadius: KONUM_HALE / 2, backgroundColor: 'rgba(14,20,48,0.14)', alignItems: 'center', justifyContent: 'center' },
+  konumNokta: { width: KONUM_HALKA, height: KONUM_HALKA, borderRadius: KONUM_HALKA / 2, backgroundColor: KONUM_RENGI, borderWidth: 3.5, borderColor: renk.zemin },
 });

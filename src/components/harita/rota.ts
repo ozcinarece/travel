@@ -102,7 +102,7 @@ export type RotaKatmani = { ad: 'kesik' | 'golge' | 'kenar' | 'renk'; noktalar: 
 export const SAYDAM = '#00000000';
 /** #59 §C (RouteSpec5): gölge 11 dp %12 · beyaz kenar 9 dp · renk 5,5 dp; kuş uçuşu 3 dp. #667: genel bakış düz 4 dp. */
 /** #136: araba bacağı kuş uçuşu KESİK çizgi (logodaki gibi), 4,5 dp rota tonunda; rota gelene kadarki kuş uçuşu 3 dp. */
-export const ROTA_OLCU = { golge: 11, kenar: 9, cizgi: 5.5, ince: 3, arac: 4.5, genel: 4, golgeRenk: '#0e1430', golgeOpaklik: 0.12 } as const;
+export const ROTA_OLCU = { golge: 11, kenar: 9, cizgi: 5.5, ince: 3, arac: 4.5, genel: 4, konum: 6, golgeRenk: '#0e1430', golgeOpaklik: 0.12 } as const;
 
 /** "#rrggbb" + opaklık → "#rrggbbaa". */
 export function saydam(hex: string, opaklik: number): string {
@@ -128,7 +128,7 @@ export function rotaYuvaKatmanlari(c: HaritaCizgisi | null): RotaKatmani[] {
   const genel = duz && !!c.genel;
   const katmanli = duz && !genel;
   return [
-    { ad: 'kesik', noktalar: kesik ? c.noktalar : bos, renk: kesik ? saydam(c.renk, opaklik) : SAYDAM, genislik: kesik && c.arac && !c.ince ? ROTA_OLCU.arac : ROTA_OLCU.ince, zIndex: 0 },
+    { ad: 'kesik', noktalar: kesik ? c.noktalar : bos, renk: kesik ? saydam(c.renk, opaklik) : SAYDAM, genislik: kesik && c.konum ? ROTA_OLCU.konum : kesik && c.arac && !c.ince ? ROTA_OLCU.arac : ROTA_OLCU.ince, zIndex: kesik && c.konum ? 4 : 0 },
     { ad: 'golge', noktalar: katmanli ? c.noktalar : bos, renk: katmanli ? saydam(ROTA_OLCU.golgeRenk, ROTA_OLCU.golgeOpaklik * opaklik) : SAYDAM, genislik: ROTA_OLCU.golge, zIndex: 1 },
     { ad: 'kenar', noktalar: katmanli ? c.noktalar : bos, renk: katmanli ? saydam('#ffffff', opaklik) : SAYDAM, genislik: ROTA_OLCU.kenar, zIndex: 2 },
     { ad: 'renk', noktalar: duz ? c.noktalar : bos, renk: duz ? saydam(c.renk, opaklik) : SAYDAM, genislik: genel ? ROTA_OLCU.genel : ROTA_OLCU.cizgi, zIndex: 3 },

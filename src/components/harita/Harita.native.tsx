@@ -3,7 +3,7 @@ import { PixelRatio, StyleSheet, View, useWindowDimensions } from 'react-native'
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
 import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
-import { ACIK_HARITA_STILI } from './haritaStili';
+import { haritaStili } from './haritaStili';
 
 import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
 import { izBirak } from '@/lib/hataRaporu';
@@ -48,6 +48,7 @@ export function Harita({
   ilkBolge = null,
   hap = null,
   secici = null,
+  stil,
 }: HaritaProps) {
   const ref = useRef<MapView>(null);
   const ekran = useWindowDimensions();
@@ -201,7 +202,8 @@ export function Harita({
       }}
       // #17 KK1: cihaz temasından bağımsız açık harita (Android'de MapColorScheme.LIGHT, iOS'ta light).
       userInterfaceStyle="light"
-      customMapStyle={ACIK_HARITA_STILI}
+      // #310 KK5: gezi günü haritasında ara sokak adları açık (`stil: 'gezi'`).
+      customMapStyle={haritaStili(stil)}
       toolbarEnabled={false}
       // #51: pusula üst haplarla çakışıyordu.
       showsCompass={false}

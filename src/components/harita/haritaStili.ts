@@ -52,3 +52,27 @@ export const ACIK_HARITA_STILI = [
   { featureType: 'water', elementType: 'geometry', stylers: [{ color: r.su }] },
   { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: r.suAdi }] },
 ];
+
+/**
+ * #310 KK5 (UX önerileri kanvası `Harita_GeziGunu`): gezi günü stili — açık stilin üstüne ara sokak adları (`road.local`)
+ * açık. Semt / yerleşim adları açık stilde de açık (#758; Kapadokya'da Göreme, Ürgüp). POI'ler kapalı kalır. Etiket renkleri
+ * kanvastan: sokak adı #5B6178, semt adı #4A5274. Sonraki kural öncekini ezer. Web'de stil `mapId` ile (Cloud Console); bu
+ * dizi yalnız mobilde uygulanır.
+ */
+export const GEZI_RENKLERI = {
+  sokakAdi: '#5b6178',
+  semtAdi: '#4a5274',
+};
+
+export const GEZI_HARITA_STILI = [
+  ...ACIK_HARITA_STILI,
+  { featureType: 'administrative.neighborhood', elementType: 'labels.text.fill', stylers: [{ color: GEZI_RENKLERI.semtAdi }] },
+  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: GEZI_RENKLERI.sokakAdi }] },
+  { featureType: 'road.local', elementType: 'labels', stylers: [{ visibility: 'on' }] },
+  { featureType: 'road.local', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+];
+
+/** `HaritaProps.stil` → stil dizisi: gezi günü haritası `gezi`, diğer bütün haritalar açık stil. */
+export function haritaStili(stil: 'acik' | 'gezi' | undefined) {
+  return stil === 'gezi' ? GEZI_HARITA_STILI : ACIK_HARITA_STILI;
+}

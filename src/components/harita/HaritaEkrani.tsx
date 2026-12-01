@@ -111,7 +111,8 @@ export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag
   return (
     <View style={s.ekran} onLayout={(e) => setEkranH(e.nativeEvent.layout.height)}>
       {/* #71 KK5: ekran kendi üst katman yüksekliğini vermezse ölçülen üst katman (başlık + arama + çipler) kullanılır. */}
-      <Harita {...harita} altBosluk={haritaAlt} ustBosluk={harita.ustBosluk ?? ustY} />
+      {/* #871: ekran kendi alt dolgusunu verirse (gezi günü kartı açıkken) o kullanılır. */}
+      <Harita {...harita} altBosluk={harita.altBosluk ?? haritaAlt} ustBosluk={harita.ustBosluk ?? ustY} />
       {/* #47 A2: tam ekranda harita şeridi görünmez (beyaz arka plan). */}
       {panelTam || gorunenHal === 'tam' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: renk.zemin }]} /> : null}
       {altBaslik !== undefined && !panelTam ? (

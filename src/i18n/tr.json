@@ -825,7 +825,6 @@
       "adIpucu": "Boş bırakırsan otelin adı görünür",
       "adSayac": "{n}/80"
     },
-    "bugunChip": "Bugün · {n}. gün",
     "gerideyiz": "Plana göre {dk} dk gerideyiz",
     "gerideyizSorunYok": "Plana göre {dk} dk gerideyiz · sorun yok",
     "saatleriKaydir": "Saatleri kaydır",
@@ -844,6 +843,19 @@
       "baslangicSec": "{saat} ({fark})"
     },
     "gezidenYeni": "{gun} gün, {durak} durak eklendi"
+  },
+  "geziKarti": {
+    "siradaki": "SIRADAKİ",
+    "buradasin": "BURADASIN",
+    "etiketSaat": "{etiket} · {saat}",
+    "yolYuruyus": "{dk} dk yürüme · {mesafe}",
+    "yolAraba": "{dk} dk araba · {mesafe}",
+    "sonra": "Sonra",
+    "sonraSaatli": " · {saat} {ad}",
+    "sonraSaatsiz": " · {ad}",
+    "gunIlerleme": "{n}. gün · {x} / {y} gezildi",
+    "konumum": "Konumum",
+    "konumumIzinIpucu": "Konum izni gerekir"
   },
   "gunOteli": {
     "baslik": "{gun} gecesi nerede kalıyorsun?",
