@@ -1,0 +1,159 @@
+{
+  "surum": 1,
+  "sehir": {
+    "slug": "kapadokya"
+  },
+  "takvim": {
+    "ilk_gun": "cumartesi"
+  },
+  "gezi": {
+    "slug": "kapadokyada-bir-gun",
+    "baslik": "Kapadokya'da bir gün",
+    "ozet": "Sabah Derinkuyu'nun alt katları, akşam Kızılçukur'da gün batımı",
+    "yazar_ad": "Tripmate ekibi",
+    "amaclar": [
+      "kultur_tarih",
+      "doga"
+    ],
+    "yazi_md": "Kapadokya'da tek günün varsa sabahı yerin altında, akşamı bir vadinin kenarında geçir. Bu gün güneyde Derinkuyu'nun derin geçitleriyle başlıyor, Göreme'nin çevresindeki küçük kiliselere ve vadilere uğruyor, Kızılçukur'da gün batımıyla bitiyor. Duraklar birbirine on beş yirmi dakikalık yollarla bağlı; araçla dolaşılıyor. Göreme'de, Uçhisar'da ya da Ürgüp'te kalıyorsan güne nereden başladığın fark etmez.\n\n> Kışın güneş beşten önce batıyor. Aralık ya da ocakta geliyorsan Devrent'i atla, Kızılçukur'a dörtte var.\n\n## 1. gün · Derinkuyu'dan Kızılçukur'a\n\nGüne Göreme'nin yarım saat güneyindeki [Derinkuyu Yeraltı Şehri](mekan:ChIJd8QGwXwaKhURb4-IR633Sa8) ile başla. Kapadokya'da gezilebilen yer altı şehirlerinin en derini: ahırlar ve şarap işlikleri üst katlarda, dar geçitlerle inilen alt katlarda bir şapel ve uzun, tonozlu bir salon var. Geçitleri kapatan yuvarlak sürgü taşlarına ve aşağıya inen havalandırma bacalarına bak. Tur otobüsleri öğleye doğru gelir, erken git.\n\n::mekan[ChIJd8QGwXwaKhURb4-IR633Sa8]\n\nGöreme'ye dönünce kasabanın güneyindeki küçük vadiye sap ve [El Nazar Kilisesi](mekan:ChIJBVs513loKhUREki4uBfBSKw)'ni gör. Tek başına duran koni biçimli bir kayanın içine oyulmuş bu 10. yüzyıl kilisesinin duvarlarında Hz. İsa'nın hayatından restore edilmiş freskler var. Küçük ve sakin; Göreme Açık Hava Müzesi'ndeki kiliselerin resim dilini kalabalıksız görmek için iyi bir yer.\n\nÖğle yemeği için kasabanın içindeki [Nazar Börek](mekan:ChIJuYu0wHdoKhURSmAFEge3eEw)'e geç. Gözleme ve börek siparişten sonra elde açılan hamurla yapılıyor; yanına ayran söyle. İki kişiysen bir gözleme ve bir börek alıp ortaya koy.\n\nYemekten sonra Göreme'nin kuzeybatısındaki [Aşk Vadisi](mekan:ChIJUVaeEwBnKhUR9AuMRO6BIJ4)'ne çık. Bölgenin en uzun boylu, tepesinde koyu bir kaya şapkası taşıyan peri bacaları bu vadinin tabanında sıralanıyor. Üst kenardaki seyir noktasından bütün vadiyi görürsün; vaktin varsa dere yatağındaki patikaya inip bacaların dibinde kısa bir yürüyüş yap.\n\nOradan Avanos yolu üzerindeki Çavuşin'e git. Kaya düşmeleri yüzünden yarım yüzyıl önce boşaltılan eski köyün tepesinde [Vaftizci Yahya Kilisesi](mekan:ChIJ6QZMoJdnKhURswmZWTvmTYo) duruyor: Kapadokya'nın en eski ve en büyük kaya kiliselerinden biri. Ön yüzü çöktüğü için içi uzaktan görünüyor. Kapısız evlerin arasından kıvrılan patika dik ve yer yer kaygan; düz tabanlı ayakkabıyla çık.\n\n::mekan[ChIJ6QZMoJdnKhURswmZWTvmTYo]\n\nÇavuşin'den Ürgüp yoluna dön ve [Devrent Vadisi](mekan:ChIJ-_ysQ41dKhUR3AYfRiGbVQo)'nde kısa bir mola ver. Burada oyma ev ya da kilise yok; pembe tüf yalnız rüzgârla ve yağmurla biçimlenmiş. Yolun kenarındaki deve biçimli kayayı bul, sonra kayaların arasındaki patikada birkaç dakika yürü.\n\nGünü [Kızılçukur Vadisi](mekan:ChIJqcctr4pnKhURBlBum4JXgpE)'nin üst kenarındaki seyir alanında bitir. Akşamüstü güneş batıdan vurduğunda yamaçlar pembeden koyu kızıla döner, uzakta Uçhisar'ın kayası seçilir. Güneş batmadan yarım saat önce yukarıda ol; otopark erken dolar, hava da güneş batınca hızla soğur.\n"
+  },
+  "gunler": [
+    {
+      "baslik": "Derinkuyu'dan Kızılçukur'a",
+      "duraklar": [
+        {
+          "place_id": "ChIJd8QGwXwaKhURb4-IR633Sa8",
+          "osm": "node/281777097",
+          "ad": "Derinkuyu Yeraltı Şehri",
+          "sure_dk": 90,
+          "sure_gerekcesi": "varsayılan 45; gezilen katlar derin ve geçitler yavaş ilerletiyor",
+          "kapali_gunler": [],
+          "rehber": "derinkuyu-yeralti-sehri",
+          "amaclar": [
+            "kultur_tarih"
+          ]
+        },
+        {
+          "place_id": "ChIJBVs513loKhUREki4uBfBSKw",
+          "osm": "node/249554168",
+          "ad": "El Nazar Kilisesi",
+          "sure_dk": 30,
+          "kapali_gunler": [],
+          "rehber": "el-nazar-kilisesi",
+          "amaclar": [
+            "kultur_tarih",
+            "yavas"
+          ],
+          "gelis": "arac"
+        },
+        {
+          "place_id": "ChIJuYu0wHdoKhURSmAFEge3eEw",
+          "osm": "node/6710019627",
+          "ad": "Nazar Börek",
+          "sure_dk": 60,
+          "sure_gerekcesi": "varsayılan 45; hamur siparişten sonra açılıyor",
+          "kapali_gunler": [],
+          "rehber": "goreme-nazar-borek",
+          "amaclar": [
+            "lezzet"
+          ],
+          "gelis": "arac"
+        },
+        {
+          "place_id": "ChIJUVaeEwBnKhUR9AuMRO6BIJ4",
+          "osm": "way/657829568",
+          "ad": "Aşk Vadisi",
+          "sure_dk": 45,
+          "sure_gerekcesi": "varsayılan 60; seyir noktası ve kısa yürüyüş",
+          "kapali_gunler": [],
+          "rehber": "ask-vadisi",
+          "amaclar": [
+            "doga"
+          ],
+          "gelis": "arac"
+        },
+        {
+          "place_id": "ChIJ6QZMoJdnKhURswmZWTvmTYo",
+          "osm": "node/7043126867",
+          "ad": "Vaftizci Yahya Kilisesi",
+          "sure_dk": 60,
+          "sure_gerekcesi": "varsayılan 30; eski köyün içinden dik patikayla çıkılıyor",
+          "kapali_gunler": [],
+          "rehber": "cavusin-vaftizci-yahya-kilisesi",
+          "amaclar": [
+            "kultur_tarih",
+            "doga"
+          ],
+          "gelis": "arac"
+        },
+        {
+          "place_id": "ChIJ-_ysQ41dKhUR3AYfRiGbVQo",
+          "osm": "way/1377824397",
+          "ad": "Devrent Vadisi",
+          "sure_dk": 30,
+          "sure_gerekcesi": "yol kenarında kısa mola",
+          "kapali_gunler": [],
+          "rehber": "devrent-vadisi",
+          "amaclar": [
+            "doga",
+            "cocuklu"
+          ],
+          "gelis": "arac"
+        },
+        {
+          "place_id": "ChIJqcctr4pnKhURBlBum4JXgpE",
+          "ad": "Kızılçukur Vadisi",
+          "sure_dk": 60,
+          "sure_gerekcesi": "varsayılan 45; gün batımını beklemek",
+          "kapali_gunler": [],
+          "rehber": "kizilcukur-vadisi",
+          "amaclar": [
+            "doga",
+            "yavas"
+          ],
+          "gelis": "arac"
+        }
+      ]
+    }
+  ],
+  "notlar": {
+    "dogrulanacaklar": [
+      "[Plan · g1.d1] · Derinkuyu için kapalı gün bilinmiyor, [] yazıldı (ören yerlerinin çoğu her gün açık); kış kapanışı yazdan erken · muze.gov.tr, turkishmuseums.com",
+      "[Plan · g1.d2–d7] · El Nazar, Nazar Börek, Vaftizci Yahya, Aşk Vadisi, Devrent ve Kızılçukur için kapalı gün bulunamadı, [] yazıldı · işletmeler, yerinde",
+      "[Plan · g1.d7] · Kızılçukur'un OSM'de adlı nesnesi yok (Gül Vadisi alanı ve 'Rose valley viewpoint' başka nokta); konum Google'dan 30 gün · BO'da seyir alanına elle işaretle",
+      "[Plan · g1.d4] · Aşk Vadisi için Google üç kimlik döndü. İlki Bağıldere Vadisi alanının (way/657829568) sınır kutusuna 513 m çıktı (kuru yukle 46593092992); ikincisi seçildi · BO'da konum, kuru yukle",
+      "[Plan · g1.d6] · Devrent'in OSM'de nokta (node/297447938) ve alan (way/1377824397) nesnesi var; alan seçildi · kuru yukle",
+      "[Plan · Ortahisar] · Ortahisar Kalesi (il listesi 11.) planlanmıştı; yükleme denetiminde kapalı çıkacağı için durak yapılmadı. Açılınca bu güne Devrent'in yerine eklenebilir · yerinde, Ortahisar Belediyesi",
+      "[Yazı · Derinkuyu] · 'gezilebilen yer altı şehirlerinin en derini'; 1963'te ev onarımında bulunduğu; alt katta haç planlı şapel ve okul olarak anılan tonozlu salon; Kaymaklı'ya tünelle bağlı olduğu söylentisi yazıya alınmadı · muze.gov.tr, Vikipedi",
+      "[Yazı · El Nazar] · 10. yüzyıl tarihi ve haç planı; fresk sahneleri (doğum, vaftiz, Kudüs'e giriş, çarmıh); ayrı bilet istenip istenmediği · yerinde, muze.gov.tr",
+      "[Yazı · Çavuşin] · eski köyün kaya düşmeleri yüzünden 20. yüzyıl ortasında boşaltıldığı ('yarım yüzyıl önce'); Vaftizci Yahya'nın bölgenin en eski ve en büyük kiliselerinden biri sayıldığı · Nevşehir İl Kültür Turizm, Vikipedi",
+      "[Yazı · Nazar Börek] · gözleme ve böreğin siparişten sonra elde açılan hamurla yapıldığı; ev yemekleri olduğu · yerinde",
+      "[Yazı · Devrent] · 'Hayal Vadisi' adı ve deve kayasının yolun yanında olduğu · yerinde",
+      "[Yazı · Kızılçukur] · Üzümlü Kilise'nin Kızılçukur'da olduğu ve asma süslemeli freskleri · Nevşehir İl Kültür Turizm",
+      "[Yazı · ipucu] · Aralık–ocakta gün batımı 16:45 civarı ('beşten önce') · gün batımı tablosu"
+    ],
+    "fotograf_onerileri": [
+      {
+        "ne": "Kızılçukur'da gün batımında kızıl yamaçlar",
+        "altyazi": "Kızılçukur'da akşamüstü",
+        "arama": "Commons: Category:Red Valley (Cappadocia)"
+      },
+      {
+        "ne": "Aşk Vadisi'nin uzun peri bacaları",
+        "altyazi": "Aşk Vadisi",
+        "arama": "Commons: Category:Love Valley (Cappadocia)"
+      },
+      {
+        "ne": "Derinkuyu'da sürgü taşlı geçit",
+        "altyazi": "Derinkuyu'da sürgü taşı",
+        "arama": "Commons: Category:Derinkuyu underground city"
+      }
+    ],
+    "varsayimlar": [
+      "Tek gün: cumartesi",
+      "Araçla; Göreme, Uçhisar ya da Ürgüp'te konaklama",
+      "Balon bu güne konmadı; 1/3'te anlatılıyor"
+    ],
+    "il_ilk5": "İl listesinin (nevsehir) 5. sırası Derinkuyu bu gezide; şehir slug'ı kapadokya olduğu için doğrulayıcı il dosyasını bulamıyor"
+  }
+}

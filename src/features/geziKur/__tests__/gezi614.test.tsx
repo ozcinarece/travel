@@ -132,6 +132,7 @@ jest.mock('@/components/sihirbaz/AdimNeZaman', () => {
       ozetSatiri?: string | null;
       enCokGun?: number;
       sinirAraligi?: { gidis: string; donus: string | null } | null;
+      tz?: string | null;
     }) => (
       <>
         <P onPress={() => p.onAralik(p.dokun!(p.aralik, '2026-12-07'))}>
@@ -145,6 +146,7 @@ jest.mock('@/components/sihirbaz/AdimNeZaman', () => {
           <T>aralik-sec</T>
         </P>
         <T testID="takvim-sinir">{`${p.enCokGun ?? '-'}/${p.sinirAraligi ? `${p.sinirAraligi.gidis}/${p.sinirAraligi.donus ?? '-'}` : '-'}`}</T>
+        <T testID="takvim-tz">{p.tz ?? '-'}</T>
         <T testID="takvim-durum">{p.tarihsizGun === null ? `tarihli:${p.ozetSatiri ?? '-'}` : `tarihsiz:${p.tarihsizGun}`}</T>
       </>
     ),
@@ -277,5 +279,28 @@ describe('#614 madde 7–8: kilitli çekmece', () => {
     bitir({ seyahatId: null, gun: 2, eklenenDurak: 0, eklenenMekan: 0, cozumsuz: 0, cozumsuzler: [] });
     await waitFor(() => expect(screen.UNSAFE_getByType(CekilenSayfa).props.kilitli).toBe(false));
     expect(kapat().props.accessibilityState).toMatchObject({ disabled: false });
+  });
+});
+
+describe('#710 KK2: arkadaş rotası çekmecesinde "bugün" kaynak seyahatin diliminde', () => {
+  it('arkadaş rotası satırın `tz`sini takvime verir', () => {
+    mockPaylasimlar = [{ ...paylasim('p1', 'u-ayse', 'Ayşe', 'Tokyo', null, 3), tz: 'Asia/Tokyo' }];
+    render(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    fireEvent.press(screen.getByTestId('arkadas-rotasi-p1'));
+    expect(screen.getByTestId('takvim-tz').props.children).toBe('Asia/Tokyo');
+  });
+
+  it('sunucu dilimi döndürmezse (migration öncesi) takvime dilim gitmez; takvim varsayılanı (İstanbul) kullanır', () => {
+    mockPaylasimlar = [paylasim('p1', 'u-ayse', 'Ayşe', 'Mardin', null, 3)];
+    render(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    fireEvent.press(screen.getByTestId('arkadas-rotasi-p1'));
+    expect(screen.getByTestId('takvim-tz').props.children).toBe('-');
+  });
+
+  it('hazır gezide dilim şehrin seçiminden gelir (değişmedi)', () => {
+    mockPaylasimlar = [{ ...paylasim('p1', 'u-ayse', 'Ayşe', 'Tokyo', null, 3), tz: 'Asia/Tokyo' }];
+    render(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    fireEvent.press(within(screen.getByTestId('rota-urla')).getByText('Bunu seç'));
+    expect(screen.getByTestId('takvim-tz').props.children).toBe('Europe/Istanbul');
   });
 });
