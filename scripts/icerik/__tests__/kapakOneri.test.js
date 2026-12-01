@@ -161,6 +161,15 @@ describe('oneriIstekleri ve veri (KK2)', () => {
     const { hatalar, istekler } = await onerileriHazirla(plan, { commonsBilgisiFn });
     expect(hatalar).toEqual(['gezi g1 öneri 1: planda yazar "Başka", Commons\'ta "Ayşe Y."; planda yazar ve atıfı Commons\'taki adla düzelt']);
     expect(istekler[1].indir).toContain('images.pexels.com');
+    // #916 KK1: öneriler Commons'tan 1920 px standart basamağı ister (WebP adımı ≤ 1600'e indirir).
+    expect(commonsBilgisiFn.mock.calls[0][1]).toEqual({ genislik: 1920, asilDosyaYedegi: true });
+  });
+
+  it("#916 KK2: indirme adresi yoksa hata iletisinde Commons'ın thumberror'ı", () => {
+    const plan = { gezi: { slug: 'g1', kapak_onerileri: [commons()] } };
+    const [i] = oneriIstekleri(plan);
+    const bilgi = new Map([['File:Koza Han.jpg', { var: true, kabul: true, lisans: i.lisans, yazar: i.yazar, kucukUrl: null, kucukHata: 'Error creating thumbnail' }]]);
+    expect(commonsUyumu([i], bilgi)).toEqual(['gezi g1 öneri 1: indirme adresi alınamadı (Commons: Error creating thumbnail); başka dosya seç ya da sonra yeniden dene']);
   });
 
   it('Pexels indirme adresi CDN boyutlandırmasıyla', () => {

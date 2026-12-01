@@ -1,11 +1,16 @@
 // #345 KK2: kapak fotoğrafı Wikimedia Commons'tan, lisansı ve atfıyla. Plan dosyasında gezi, şehir ve durak için isteğe bağlı
 // `kapak: {commons: "File:…"}`. Lisans Commons API'den okunur; yalnız CC0, kamu malı (PD), CC BY ve CC BY-SA kabul edilir.
-// Fotoğraf Commons'ın kendi küçük boyuyla (en çok 1600 px) indirilir, `icerik` kovasına konur. Google fotoğrafı hiç kullanılmaz.
-// Loglara yalnız dosya adı, lisans kısa adı ve sayı yazılır (hepsi Commons'ta herkese açık; Google verisi değil).
+// Fotoğraf Commons'ın kendi küçük boyuyla (standart basamak, #916) indirilir, `icerik` kovasına konur. Google fotoğrafı hiç kullanılmaz.
+// Loglara yalnız dosya adı, lisans kısa adı, sayı ve Commons'ın `thumberror` metni yazılır (hepsi Commons'ta herkese açık; Google verisi değil).
 import { createHash } from 'node:crypto';
 
 export const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
-export const KAPAK_GENISLIK = 1600;
+// #916: Commons küçük boyları yalnız sabit basamaklarda üretiyor (https://www.mediawiki.org/wiki/Common_thumbnail_sizes);
+// standart dışı genişlik (eski 1600) `thumburl` boş dönebiliyor. Kapak yüklemesinde WebP adımı yok, bu yüzden 1600'ün
+// altındaki basamak; kapak önerilerinde (`kapakOneri.mjs`) 1920 istenir, `gorsel-isle.cjs` uzun kenarı ≤ 1600'e indirir.
+// Liste o sayfadaki basamakların kapak için kullanılan kısmıdır (küçükleri 20–60 px de standart, burada gerekmez).
+export const COMMONS_BASAMAKLARI = Object.freeze([120, 250, 330, 500, 960, 1280, 1920, 3840]);
+export const KAPAK_GENISLIK = 1280;
 export const COMMONS_DOSYA = /^File:[^\n#<>[\]|{}]{1,240}\.(jpe?g|png|webp)$/i;
 const TUR_UZANTI = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 // Commons, kimliği belli bir User-Agent ister (https://meta.wikimedia.org/wiki/User-Agent_policy).
@@ -106,10 +111,14 @@ export function kapakYolu(dosya, mime) {
 }
 
 /**
- * Commons'tan dosya bilgisi (en çok 50 dosya tek istekte): lisans, yazar, kaynak sayfası, 1600 px küçük boy adresi.
- * Dönüş Map<dosya, {var, mime, kucukUrl, kaynakUrl, yazar, kabul, lisans}>.
+ * Commons'tan dosya bilgisi (en çok 50 dosya tek istekte): lisans, yazar, kaynak sayfası, standart basamakta küçük boy adresi.
+ * #916 KK2: `thumburl` boşsa asıl dosya (`url`; 5 MB sınırı `kapakIndir`'de). Kapak yüklemesinde WebP adımı olmadığı için asıl
+ * dosya yalnız genişliği istenen basamağı geçmiyorsa alınır; öneriler (`asilDosyaYedegi: true`) her boyda alır, WebP adımı küçültür.
+ * Adres yoksa `kucukHata` = Commons `thumberror`.
+ * Dönüş Map<dosya, {var, mime, kucukUrl, kucukHata, kaynakUrl, yazar, kabul, lisans}>.
  */
-export async function commonsBilgisi(dosyalar, { fetchFn = fetch } = {}) {
+export async function commonsBilgisi(dosyalar, { fetchFn = fetch, genislik = KAPAK_GENISLIK, asilDosyaYedegi = false } = {}) {
+  if (!COMMONS_BASAMAKLARI.includes(genislik)) throw new Error(`Commons küçük boyu standart değil (${genislik})`);
   const sonuc = new Map();
   const tekil = [...new Set(dosyalar)];
   for (let i = 0; i < tekil.length; i += 50) {
@@ -120,9 +129,9 @@ export async function commonsBilgisi(dosyalar, { fetchFn = fetch } = {}) {
       format: 'json',
       formatversion: '2',
       prop: 'imageinfo',
-      iiprop: 'url|mime|extmetadata',
+      iiprop: 'url|size|mime|extmetadata',
       iiextmetadatafilter: 'LicenseShortName|License|Artist|Credit|Attribution',
-      iiurlwidth: String(KAPAK_GENISLIK),
+      iiurlwidth: String(genislik),
       titles: parca.join('|'),
     })) adres.searchParams.set(k, v);
     const cevap = await fetchFn(adres.toString(), { headers: { 'user-agent': KULLANICI_AJANI } });
@@ -141,7 +150,8 @@ export async function commonsBilgisi(dosyalar, { fetchFn = fetch } = {}) {
       sonuc.set(istenen, {
         var: true,
         mime: bilgi.mime,
-        kucukUrl: bilgi.thumburl ?? bilgi.url,
+        kucukUrl: bilgi.thumburl || (bilgi.url && (asilDosyaYedegi || (bilgi.width > 0 && bilgi.width <= genislik)) ? bilgi.url : null),
+        kucukHata: bilgi.thumberror ? String(bilgi.thumberror).slice(0, 200) : !bilgi.thumburl && bilgi.url ? `küçük boy yok, asıl dosya ${bilgi.width ?? '?'} px` : null,
         kaynakUrl: bilgi.descriptionurl,
         yazar: yazarBul(bilgi.extmetadata),
         kabul,
@@ -166,7 +176,7 @@ export function kapakDenetimi(istekler, bilgi) {
     else if (!b.kabul) hatalar.push(`${kod} lisansı uygun değil (${b.lisans}); yalnız CC0, PD, CC BY, CC BY-SA`);
     else if (!TUR_UZANTI[b.mime]) hatalar.push(`${kod} türü desteklenmiyor (${b.mime})`);
     else if (!b.yazar) hatalar.push(`${kod} yazarı yok (Artist, Credit ve Attribution boş); atıfsız yüklenmez`);
-    else if (!/^https:\/\//.test(b.kaynakUrl ?? '') || !indirmeAdresiUygun(b.kucukUrl)) hatalar.push(`${kod} adresi alınamadı ya da upload.wikimedia.org değil`);
+    else if (!/^https:\/\//.test(b.kaynakUrl ?? '') || !indirmeAdresiUygun(b.kucukUrl)) hatalar.push(`${kod} adresi alınamadı ya da upload.wikimedia.org değil${b.kucukHata ? ` (Commons: ${b.kucukHata})` : ''}; başka dosya seç ya da sonra yeniden dene`);
     else if (b.kaynakUrl.length > EN_UZUN_KAYNAK_URL) hatalar.push(`${kod} kaynak adresi ${b.kaynakUrl.length} karakter (en çok ${EN_UZUN_KAYNAK_URL}); daha kısa adlı bir dosya seç`);
     else hazir.push({ ...i, ...b, yol: kapakYolu(i.dosya, b.mime) });
   }
