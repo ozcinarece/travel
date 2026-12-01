@@ -177,6 +177,7 @@ export function PinIcerigi({
   glifAyri?: boolean;
 }) {
   if (pin.tur === 'hap' || pin.tur === 'nokta' || pin.tur === 'kume' || pin.tur === 'gun') return <V18Pin pin={pin} />;
+  if (pin.tur === 'daire') return <V24Daire pin={pin} />;
   if (pin.tur === 'aday') {
     const puan = puanMetni(pin.puan);
     return (
@@ -311,6 +312,51 @@ export function PinIcerigi({
  * %90 opaklık işaretçide (`opaklik`). KK9: başka üyenin eklediği listedeki hapta sağ üst köşede dıştan 24 pt Gece avatar (üstten −2;
  * 2 pt beyaz kenar, 10/800 beyaz baş harf; adı gizli üyede baş harfsiz gri).
  */
+/**
+ * #835 KK4 (UX önerileri kanvası `YerEkle_v24_TumIl`): tüm il görünümünün pini — 30 pt beyaz daire, 2,5 pt Lacivert (#152A6B)
+ * kenar, 13/800 Lacivert liste numarası, gölge 0 2 5 %25. Listede: Mandalina dolgu ve kenar, 13 pt Gece tik (3,2). Otel: 28 pt
+ * Lacivert daire, 2 pt beyaz kenar, 15 pt beyaz ev (gölge 0 1 3 %30). Vurgulu (seçili) daire Lacivert dolgu, beyaz numara;
+ * vurgulu tikli daire Lacivert dolgu, Mandalina tik (vurgu biçimi kanvasta yok, Ürün'e soru).
+ * Başka üyenin eklediği yerde v18 avatarı (#769) sağ üstte.
+ */
+function V24Daire({ pin }: { pin: HaritaPini }) {
+  if (pin.hapRozet === 'ev') {
+    return (
+      <View style={s.v18Pay} collapsable={false}>
+        <View style={[s.v24Ev, s.v18KucukGolge]}>
+          <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+            <Path d="M4 11l8-6 8 6v9H4z" />
+            <Path d="M10 20v-5h4v5" />
+          </Svg>
+        </View>
+      </View>
+    );
+  }
+  const tik = pin.hapRozet === 'tik';
+  const arkadas = pin.arkadas;
+  return (
+    <View style={[s.v18Pay, arkadas && s.v24AvatarPay]} collapsable={false}>
+      <View>
+        <View testID="v24-daire" style={[s.v24Daire, s.v24Golge, tik && s.v24DaireTik, pin.secili && s.v24DaireSecili]}>
+          {tik ? (
+            // Vurgulu tikli daire: Lacivert dolgu, Mandalina tik (numaralının vurgusuyla aynı dil; listede bilgisi kalır).
+            <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={pin.secili ? renk.vurgu : renk.metin} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M5 12.5l4.5 4.5L19 7.5" />
+            </Svg>
+          ) : (
+            <Text style={[s.v24DaireMetin, pin.secili && { color: renk.zemin }]}>{pin.etiket ?? ''}</Text>
+          )}
+        </View>
+        {arkadas ? (
+          <View testID="daire-avatar" style={[s.v24Avatar, !arkadas.harf && s.v18AvatarGizli]}>
+            {arkadas.harf ? <Text style={s.v18GunAvatarMetin}>{arkadas.harf}</Text> : null}
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 function V18Pin({ pin }: { pin: HaritaPini }) {
   if (pin.tur === 'gun') {
     const gunArkadas = pin.arkadas;
@@ -385,6 +431,15 @@ function V18Pin({ pin }: { pin: HaritaPini }) {
 
 const s = StyleSheet.create({
   v18Pay: { padding: 3 },
+  v24Daire: { width: 30, height: 30, borderRadius: 15, backgroundColor: renk.zemin, borderWidth: 2.5, borderColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
+  v24DaireTik: { backgroundColor: renk.vurgu, borderColor: renk.vurgu },
+  v24DaireSecili: { backgroundColor: renk.ana, borderColor: renk.ana },
+  v24DaireMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },
+  v24Golge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 2.5, elevation: 3 },
+  v24Ev: { width: 28, height: 28, borderRadius: 14, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  // #769 avatarı dairede: 16 pt, sağdan 8 / üstten 10 taşar (gün dairesiyle aynı ölçü).
+  v24AvatarPay: { padding: 10 },
+  v24Avatar: { position: 'absolute', top: -10, right: -8, width: 16, height: 16, borderRadius: 8, backgroundColor: renk.ana, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   v18HapPay: { padding: V18_HAP_PAY },
   v18Hap: { height: V18_HAP_YUKSEKLIK, paddingLeft: 5, paddingRight: 10, borderRadius: V18_HAP_YUKSEKLIK / 2, backgroundColor: renk.zemin, flexDirection: 'row', alignItems: 'center', gap: 6 },
   v18OtelHap: { paddingLeft: 6, gap: 5 },

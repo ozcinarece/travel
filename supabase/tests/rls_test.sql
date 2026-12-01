@@ -6728,9 +6728,35 @@ do $$
 declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul'); r record;
 begin
   select * into r from public.yol_cifti_istatistikleri() where yol_cifti_id = ie;
-  -- Gerçek: 240.000 / 300.000 / 330.000 → ortanca 300.000; sapma: %25 / %0 / %9,09 → ortanca %9.
-  assert r.kesinlesen = 3 and r.ortanca_gercek_kurus = 300000 and r.ortanca_sapma_yuzde = 9,
-    format('#788 KK4: üç kesinleşmeyle ortancalar (%s, %s, %s)', r.kesinlesen, r.ortanca_gercek_kurus, r.ortanca_sapma_yuzde);
+  -- Gerçek: 240.000 / 300.000 / 330.000 → ortanca 300.000. #811 KK1: sapma işaretli, (gerçek − tahmin) / gerçek:
+  -- −%25 / %0 / +%9,09 → ortanca %0 (mutlak olsaydı %9).
+  assert r.kesinlesen = 3 and r.ortanca_gercek_kurus = 300000 and r.ortanca_sapma_yuzde = 0,
+    format('#788 KK4 · #811 KK1: üç kesinleşmeyle ortancalar (%s, %s, %s)', r.kesinlesen, r.ortanca_gercek_kurus, r.ortanca_sapma_yuzde);
+end $$;
+-- #811 KK1: tahmin hep 300.000. Gerçek 400.000 eklenince (+%25) dört değer −%25 / %0 / +%9,09 / +%25 → ortanca +%5 (tahmin
+-- düşük kaldı, artı). Sonra 200.000 ve 150.000 (−%50, −%100): altı değerin ortası (−%25 ile %0) → −%12,5 → −%13 (sıfırdan uzağa).
+select pg_temp.as_user(:YU);
+select public.harcama_taslak_ekle(:'y_trip', 'Yol · İstanbul → Eskişehir', 300000, :YD, array[:YU, :YD]::uuid[]) as y811a \gset
+select public.harcama_taslak_ekle(:'y_trip', 'Yol · İstanbul → Eskişehir', 300000, :YD, array[:YU, :YD]::uuid[]) as y811b \gset
+select public.harcama_taslak_ekle(:'y_trip', 'Yol · İstanbul → Eskişehir', 300000, :YD, array[:YU, :YD]::uuid[]) as y811c \gset
+select pg_temp.as_user(:YD);
+select public.harcama_kesinlestir(:'y811a', 400000);
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$
+declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul'); r record;
+begin
+  select * into r from public.yol_cifti_istatistikleri() where yol_cifti_id = ie;
+  assert r.kesinlesen = 4 and r.ortanca_sapma_yuzde = 5, format('#811 KK1: tahmin düşük kalınca artı (%s)', r.ortanca_sapma_yuzde);
+end $$;
+select pg_temp.as_user(:YD);
+select public.harcama_kesinlestir(:'y811b', 200000);
+select public.harcama_kesinlestir(:'y811c', 150000);
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$
+declare ie uuid := (select id from public.yol_ciftleri where sehir_a = 'eskisehir' and sehir_b = 'istanbul'); r record;
+begin
+  select * into r from public.yol_cifti_istatistikleri() where yol_cifti_id = ie;
+  assert r.kesinlesen = 6 and r.ortanca_sapma_yuzde = -13, format('#811 KK1: tahmin yüksek kalınca eksi (%s)', r.ortanca_sapma_yuzde);
 end $$;
 -- Çift silinince bağ boşalır (taslakta da; silme engellenmez). Silinen taslak geri alınırsa çift yoksa bağsız döner.
 insert into public.yol_ciftleri (ad_a, ad_b) values ('Bolu', 'Eskişehir');

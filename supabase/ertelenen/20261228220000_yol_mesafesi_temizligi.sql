@@ -1,3 +1,5 @@
+-- #837 (#644 Ece kararı C): ERTELENDİ. Otomatik migration akışında çalışmaz; mağaza yayınından önce `supabase-ertelenen`
+-- iş akışıyla, Ece onayıyla çalışır (`supabase/ertelenen/README.md`). Aşağıdaki "supabase-migrate elle" notunun yerine geçer.
 -- #737 Ö2: `yol_mesafeleri` de gece rota temizliğine girer — 31 günü aşan satır silinir (walk_cache ve gezi_rota_onbellek ile
 -- aynı kural; okumada 30 günü geçen satır zaten kullanılmaz, Google'a yeniden sorulur). Tanımlar 20261228200000'de.
 -- Bu dosya ayrı ve VERİ SİLER: tanımdan sonra temizliği bir kez çalıştırır; bekçi (`scripts/veri-silen.mjs`) bu çağrı yüzünden

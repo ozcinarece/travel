@@ -1,3 +1,5 @@
+-- #837 (#644 Ece kararı C): ERTELENDİ. Otomatik migration akışında çalışmaz; mağaza yayınından önce `supabase-ertelenen`
+-- iş akışıyla, Ece onayıyla çalışır (`supabase/ertelenen/README.md`). Aşağıdaki "supabase-migrate elle" notunun yerine geçer.
 -- #663 KK2 · KK6: `sehir_rehberi_taslak.bilinen` içinde 30 günü geçen koordinatların ilk boşaltması ve gece işine bağlama.
 -- VERİ DEĞİŞTİRİR, geri alınamaz: damgası 30 günü geçmiş (ya da damgasız) öğenin `lat`/`lng`'si null olur; öğe, kategori ve
 -- place_id kalır, taslağın `updated_at`'i değişmez. Kural `bilinen_temizle` (KK1), adım `bilinen_koordinat_bosalt()`; tanımlar

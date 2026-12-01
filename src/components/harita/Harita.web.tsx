@@ -5,7 +5,7 @@ import { Text, View, useWindowDimensions } from 'react-native';
 import { t } from '@/i18n';
 import { renk } from '@/theme';
 
-import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, elleMi, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
@@ -92,7 +92,7 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
 }
 
 // Web'de `altBosluk` yok sayılır (Maps JS logosu konumlanmaz; panel web'de ikincil); uzun basma yok.
-export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, ustBosluk = 0, sigdir, seciliId = null, hap = null }: HaritaProps) {
+export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, onElle, ustBosluk = 0, sigdir, seciliId = null, hap = null }: HaritaProps) {
   const ekran = useWindowDimensions();
   const [bolge, setBolge] = useState<HaritaBolgesi>(() => bolgeHesapla(merkez, zoomDelta(zoom), zoomDelta(zoom)));
   const olcu = useMemo(() => ({ genislik: ekran.width, yukseklik: ekran.height }), [ekran.width, ekran.height]);
@@ -133,7 +133,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
         // #758 KK10: kullanıcı haritayı sürüklemeye başladı — bittiğinde (idle) merkez anlamlı kaydıysa ve zoom değişmediyse
         // (`kaydirmaMi`) `onKaydir`.
         onDragstart={
-          onKaydir
+          onKaydir || onElle
             ? () => {
                 if (!kaydirmaBasi.current) kaydirmaBasi.current = bolge;
               }
@@ -149,6 +149,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
           const bas = kaydirmaBasi.current;
           kaydirmaBasi.current = null;
           if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
+          if (bas && onElle && elleMi(bas, yeni, olcu)) onElle();
           setBolge(yeni);
           setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));
           onBolgeDegisti?.(yeni);
