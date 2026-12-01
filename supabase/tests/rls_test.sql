@@ -3888,6 +3888,8 @@ select pg_temp.hata_bekle($$select public.places_koordinat_yenile('', 40, 30)$$,
 select pg_temp.hata_bekle($$select * from public.places_koordinat_bosalt('')$$, '22023');
 select pg_temp.hata_bekle($$select * from public.places_koordinat_bosalt(null, 29)$$, '22023');
 select pg_temp.hata_bekle($$select * from public.places_koordinat_bosalt(null, 61)$$, '22023');
+-- #332 KK6: eşik 30–32 (32'den gevşek eşik DB'nin 30 gün kuralını gevşetirdi); 32 yukarıda kabul edildi.
+select pg_temp.hata_bekle($$select * from public.places_koordinat_bosalt(null, 33)$$, '22023');
 reset role;
 -- Koordinatın yarısı boşalamaz.
 select pg_temp.hata_bekle($$update public.places set lat = null where place_id = 'ChIJ_262_taze'$$, '23514');

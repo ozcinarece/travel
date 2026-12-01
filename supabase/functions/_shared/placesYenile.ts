@@ -99,5 +99,5 @@ export function bosaltilanToplami(satirlar: unknown): number {
 /** Log ve Actions özeti için tek satır; yalnız sayı (place_id, koordinat yazılmaz). */
 export function ozetSatiri(s: Partial<YenilemeSonucu>): string {
   const sayi = (v: unknown) => (Number.isInteger(v) ? String(v) : '?');
-  return `aday ${sayi(s.aday)} · yenilenen ${sayi(s.yenilenen)} · satır ${sayi(s.satir)} · bulunamadı ${sayi(s.bulunamadi)} · boşaltılan ${sayi(s.bosaltilan)} · hata ${sayi(s.hatali)}${s.durdu ? ' · AYLIK SINIR DOLDU' : ''}${s.kesildi ? ' · KESİLDİ, yalnız 32 günü geçen boşaltıldı' : ''}`;
+  return `aday ${sayi(s.aday)} · yenilenen ${sayi(s.yenilenen)} · satır ${sayi(s.satir)} · bulunamadı ${sayi(s.bulunamadi)} · boşaltılan ${sayi(s.bosaltilan)} · hata ${sayi(s.hatali)}${s.durdu ? ' · AYLIK SINIR DOLDU' : ''}${s.kesildi ? ` · KESİLDİ, yalnız ${KESIK_TUR_GUN} günü geçen boşaltıldı` : ''}`;
 }
