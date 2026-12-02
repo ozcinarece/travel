@@ -861,7 +861,10 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       mockDb.tablolar.esyalar = [MAYO, FENER];
       render(sar(<EsyaListem />));
       await waitFor(() => expect(screen.getByText('Tümü (2)')).toBeTruthy());
+      const acilis = odak.mock.calls.length;
       fireEvent.press(screen.getByRole('button', { name: 'Kamp ekipmanına eşya ekle' }));
+      // #967 KK1: açılış odağı kutu yerleşince gelir; sayım ondan sonra başlar (yavaş makinede istek ondan önce bitebilir).
+      await waitFor(() => expect(odak.mock.calls.length).toBe(acilis + 1));
       const ilk = odak.mock.calls.length;
       // Kapatmadı: odak geri verilir.
       fireEvent.changeText(kutu(), 'Termos');
