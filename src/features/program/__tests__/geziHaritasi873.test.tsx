@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
-import { KONUMUM_BEKLEME_MS } from '@/components/program/GeziKarti';
+import { GEZI_KARTI_TAHMINI, KONUMUM_BEKLEME_MS } from '@/components/program/GeziKarti';
+import { bugundenCiktiMetni } from '@/features/gezi/durakCikar';
 import { t } from '@/i18n';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek } from '@/features/yerler/api';
@@ -283,5 +285,49 @@ describe('#873: gezi günü haritası küçükleri', () => {
     await waitFor(() => expect(pinIdleri()).toContain('m:m333'));
     expect(cizgiIdleri().some((id) => id.includes(KAFE))).toBe(true);
     expect(r.getByText(t('geziKarti.sonra'))).toBeTruthy();
+  });
+});
+
+// #905 (PR #1003 Ürün incelemesi, madde 1): gün bandı ("N. gün eklendi · Geri al") haritada gezi kartı açıkken Çıkar'ın bandıyla
+// aynı yerde, kartın üstünde. Plan'da tek bant yeri var: son işlemin bandı görünür (gün bandı Çıkar'ın bandı açıkken de çıkar).
+describe('#905: haritada gün bandı', () => {
+  it('harita açık + gezi kartı açık: gün bandı kartın üstünde (Çıkar bandıyla aynı alt); son işlemin bandı görünür', async () => {
+    sahteSifirla(geziGunu(), {});
+    mockParametreler = { gun: '1', harita: '1' };
+    const r = ciz();
+    await r.findByTestId('gezi-karti');
+    const kartUstu = 12 + GEZI_KARTI_TAHMINI + 8;
+    const bantAlti = () => StyleSheet.flatten(r.getByTestId('geri-al-bandi').props.style).bottom;
+    const gunEkle = async () => {
+      act(() => (mockHarita.son as { onHaritaBas: () => void }).onHaritaBas());
+      await waitFor(() => expect(r.queryByTestId('gezi-karti')).toBeNull());
+      // Alt sayfa ekran ölçülünce çizilir; "Çizelgeyi aç" ile yarı açılır, başlığında ⋯.
+      for (const n of r.UNSAFE_root.findAll((x) => typeof x.props.onLayout === 'function')) {
+        fireEvent(n, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } });
+      }
+      const ac = r.queryAllByRole('button', { name: t('program.paneliAc') });
+      if (ac.length) fireEvent.press(ac[0]);
+      fireEvent.press(await r.findByLabelText(t('program.diger')));
+      fireEvent.press(await r.findByText(t('plan.gunEkle')));
+      await waitFor(() => r.getByText(/\. gün eklendi$/));
+    };
+    // Kart kapalıyken ⋯ → "Gün ekle": bant her zamanki yerinde.
+    await gunEkle();
+    expect(bantAlti()).toBe(80);
+    // Sıradaki pin kartı açar: bant kartın üstüne çıkar (Çıkar'ın bandıyla aynı hesap).
+    act(() => harita().onPinBas('m:m1'));
+    await r.findByTestId('gezi-karti');
+    expect(bantAlti()).toBe(kartUstu);
+    // Çıkar → Çıkar'ın bandı (son işlem) aynı yerde, tek bant.
+    act(() => harita().onPinBas('m:m333'));
+    fireEvent.press(await r.findByRole('button', { name: t('durakCekmecesi.cikar') }));
+    await waitFor(() => r.getByText(bugundenCiktiMetni('Kafe')));
+    expect(r.getAllByTestId('geri-al-bandi')).toHaveLength(1);
+    expect(r.queryByText(/\. gün eklendi$/)).toBeNull();
+    expect(bantAlti()).toBe(kartUstu);
+    // Çıkar'ın bandı açıkken gün eklenir: gün bandı görünür (eskiden hiç görünmüyordu), tek bant.
+    await gunEkle();
+    expect(r.getAllByTestId('geri-al-bandi')).toHaveLength(1);
+    expect(r.queryByText(bugundenCiktiMetni('Kafe'))).toBeNull();
   });
 });

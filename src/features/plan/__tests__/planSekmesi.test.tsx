@@ -495,6 +495,39 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(queryByText(new RegExp(`^${t('program.guneAl', { n: 2 })} · `))).toBeNull();
     await sakinles(qc);
   });
+
+  it('#570 KK4 (#905): tek günlük gezide ⋯ "Günü sil" pasif ("Tek gün silinemez."), gün menüsü açılmaz; gün detayında "Düzenle" yok', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    const f = fikstur(bas);
+    f.trips = (f.trips as { end_date: string }[]).map((x) => ({ ...x, end_date: bas }));
+    f.days = (f.days as { id: string }[]).filter((g) => g.id === 'g1');
+    f.stops = (f.stops as { day_id: string }[]).filter((d) => d.day_id === 'g1');
+    sahteSifirla(f, { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, getAllByRole, getAllByLabelText, queryByText, queryByLabelText, qc, UNSAFE_root } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    // ⋯ → "Günü sil" satırı devre dışı okunur, ipucu "Tek gün silinemez."; dokunmak gün menüsünü açmaz.
+    fireEvent.press(getByLabelText(t('plan.diger')));
+    const satir = getAllByRole('button').find((b) => b.props.accessibilityHint === t('gunler.sonGun'))!;
+    expect(t('gunler.sonGun')).toBe('Tek gün silinemez.');
+    expect(satir).toBeTruthy();
+    expect(satir.props.accessibilityState).toEqual({ disabled: true });
+    fireEvent.press(satir);
+    fireEvent.press(getAllByLabelText(t('genel.vazgec')).at(-1)!);
+    act(() => {
+      for (const m of UNSAFE_root.findAllByType(Modal)) (m.props as { onDismiss?: () => void }).onDismiss?.();
+    });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(queryByText(t('gunMenusu.kaldir'))).toBeNull();
+    // Gün detayı: "Düzenle" (gün menüsü) yok.
+    fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 1, date: bas })}, 2 durak`)));
+    await waitFor(() => getByText('Eti Arkeoloji Müzesi'));
+    expect(getByLabelText(t('planV13.geri'))).toBeTruthy();
+    expect(queryByText(t('planV13.duzenle'))).toBeNull();
+    expect(queryByLabelText(t('planV13.duzenleEtiket'))).toBeNull();
+    expect(queryByText(t('gunMenusu.kaldir'))).toBeNull();
+    await sakinles(qc);
+  });
 });
 
 // #667 KK1 (`Plan_v13_Hazir`): sihirbazın / Gezi sayfasının "Planı kur"u ve gezi oluşturma (#574) Plan sekmesini `planKuruldu`

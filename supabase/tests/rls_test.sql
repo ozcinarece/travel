@@ -8647,6 +8647,41 @@ do $$ begin
   assert (select count(*) from public.days where trip_id = '90500000-0000-4000-8000-0000000000f1') = 1, '#905 KK4: eklenen gün geri alındı';
   assert (select end_date from public.trips where id = '90500000-0000-4000-8000-0000000000f1') = date '2027-01-07', '#905 KK4: bitiş aynı';
 end $$;
+-- Sırasız geri al: 3 gün; önce 3. gün, sonra 2. gün kaldırılır; önce 3. günün kaldırılması geri alınır (numara sona çekilir: 2,
+-- tarih numaradan 8 Ocak; bitiş en az son gün), sonra 2. gününki (eski yerine, 3. gün 9 Ocak'a kayar; bitiş son günden önce kalmaz).
+reset role;
+insert into public.days (trip_id, index, date) values
+  ('90500000-0000-4000-8000-0000000000f1', 2, '2027-01-08'), ('90500000-0000-4000-8000-0000000000f1', 3, '2027-01-09');
+update public.trips set end_date = '2027-01-09' where id = '90500000-0000-4000-8000-0000000000f1';
+insert into gun905 (ad, gun) select 's' || index, id from public.days where trip_id = '90500000-0000-4000-8000-0000000000f1';
+set role authenticated;
+select pg_temp.as_user(:GU);
+update gun905 set k = public.gunu_kaldir(gun) where ad = 's3';
+select pg_temp.as_user(:GM);
+update gun905 set k = public.gunu_kaldir(gun) where ad = 's2';
+select pg_temp.as_user(:GU);
+select public.gun_kaldirmayi_geri_al((select k from gun905 where ad = 's3'));
+do $$
+declare
+  t uuid := '90500000-0000-4000-8000-0000000000f1';
+  s3 uuid := (select gun from gun905 where ad = 's3');
+begin
+  assert (select index from public.days where id = s3) = 2 and (select date from public.days where id = s3) = date '2027-01-08',
+    '#905 sırasız geri al: numara sona çekilen günün tarihi numaradan';
+  assert (select end_date from public.trips where id = t) >= date '2027-01-08', '#905 sırasız geri al: bitiş son günden önce değil';
+end $$;
+select public.gun_kaldirmayi_geri_al((select k from gun905 where ad = 's2'));
+do $$
+declare
+  t uuid := '90500000-0000-4000-8000-0000000000f1';
+begin
+  assert (select index from public.days where id = (select gun from gun905 where ad = 's2')) = 2
+     and (select date from public.days where id = (select gun from gun905 where ad = 's2')) = date '2027-01-08', '#905 sırasız geri al: 2. gün eski yerinde';
+  assert (select index from public.days where id = (select gun from gun905 where ad = 's3')) = 3
+     and (select date from public.days where id = (select gun from gun905 where ad = 's3')) = date '2027-01-09', '#905 sırasız geri al: 3. gün 9 Ocak';
+  assert not exists (select 1 from public.days where trip_id = t and date <> date '2027-01-07' + (index - 1)), '#905 sırasız geri al: tarihler numarayla tutarlı';
+  assert (select end_date from public.trips where id = t) = date '2027-01-09', '#905 sırasız geri al: bitiş son gün: ' || (select end_date from public.trips where id = t)::text;
+end $$;
 reset role;
 delete from public.trips where id = '90500000-0000-4000-8000-0000000000f1';
 

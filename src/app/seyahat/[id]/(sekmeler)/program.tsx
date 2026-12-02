@@ -578,7 +578,8 @@ function ProgramSekmesi({
   };
   // #905 KK1 (kanvas `Plan_v31_GunKaldir`): gün menüsü sayfası — gün detayının "Düzenle"si, genel bakışın ⋯ "Günü sil"i ve
   // haritada gün çipine uzun basma açar (#554'ün onay çekmecesinin yerine; onay yerine 5 sn "Geri al"). 1 günlük gezide
-  // "Bu günü kaldır" pasif (KK2).
+  // "Bu günü kaldır" pasif (KK2). #570 KK4: tek gün kaldıysa sayfa hiç açılmaz — ⋯ satırı pasif ("Tek gün silinemez."),
+  // gün detayında "Düzenle" yok, gün çipine uzun basma bir şey yapmaz.
   const [menuGun, setMenuGun] = useState<Gun | null>(null);
   const tekGun = gunler.length <= 1;
   // #570 KK8: iOS'ta kapanmakta olan Modal'ın üstüne ikinci Modal açılmayabilir; ⋯'den gelen gün menüsü ve gün menüsünden
@@ -591,13 +592,21 @@ function ProgramSekmesi({
   const [tasinacakGun, setTasinacakGun] = useState<Gun | null>(null);
   const tasiAcici = useModalKapaninca(setTasinacakGun);
   // KK3 · KK4: "3. gün kaldırıldı · Geri al" / "3. gün eklendi · Geri al" (5 sn).
-  const [gunBandi, setGunBandi] = useState<{ metin: string; geriAl: () => Promise<unknown>; sayac: number } | null>(null);
+  // `cikar`: bant açılırken bekleyen Çıkar (varsa) — hangisinin son işlem olduğunu söyler.
+  const [gunBandi, setGunBandi] = useState<{ metin: string; geriAl: () => Promise<unknown>; sayac: number; cikar: unknown } | null>(null);
   useEffect(() => {
     if (!gunBandi) return;
     const z = setTimeout(() => setGunBandi(null), GUN_GERI_AL_MS);
     return () => clearTimeout(z);
   }, [gunBandi]);
-  const gunBandiGoster = (metin: string, geriAl: () => Promise<unknown>) => setGunBandi((o) => ({ metin, geriAl, sayac: (o?.sayac ?? 0) + 1 }));
+  // Plan'da tek Geri al bandı yeri var: son işlemin bandı görünür. Gün bandı Çıkar'ın bandı açıkken de çıkar (onu örter; süresi
+  // dolunca Çıkar her zamanki gibi uygulanır); sonra yeni bir Çıkar gelirse onun bandı görünür.
+  const cikarRef = useRef<unknown>(null);
+  useEffect(() => {
+    cikarRef.current = geriAlinabilir.bekleyen;
+  }, [geriAlinabilir.bekleyen]);
+  const gunBandiGorunur = !!gunBandi && (!geriAlinabilir.bekleyen || geriAlinabilir.bekleyen === gunBandi.cikar);
+  const gunBandiGoster = (metin: string, geriAl: () => Promise<unknown>) => setGunBandi((o) => ({ metin, geriAl, sayac: (o?.sayac ?? 0) + 1, cikar: cikarRef.current }));
   const gunBandiniGeriAl = () => {
     const b = gunBandi;
     setGunBandi(null);
@@ -748,6 +757,8 @@ function ProgramSekmesi({
   // Kart ekranda (mekan paneli açıkken kart çizilmez).
   const geziKartiGorunur = geziKartiAcik && !seciliMekan;
   const [geziKartiH, setGeziKartiH] = useState(0);
+  // Geri al bantları (Çıkar, #905 gün): haritada gezi kartı açıkken kartın üstünde, yoksa 80.
+  const geriAlBandiAlt = harita && geziKartiAcik ? 12 + (geziKartiH || GEZI_KARTI_TAHMINI) + 8 : 80;
   // #871: yalnız kartın yüksekliği (Konumum hariç) — harita alt dolgusu (Google logosu kartın üstünde).
   const [geziKartH, setGeziKartH] = useState(0);
   const kartAc = (durakId: string) => {
@@ -1508,8 +1519,8 @@ function ProgramSekmesi({
     <PlanGunDetayi
       baslik={gunBasligiV13(gun)}
       onGeri={() => setGunDetayi(false)}
-      // #905 KK1: "Düzenle" gün menüsünü açar (boş günde de: yanlışlıkla eklenen gün kaldırılabilsin).
-      onDuzenle={() => setMenuGun(gun)}
+      // #905 KK1: "Düzenle" gün menüsünü açar (boş günde de: yanlışlıkla eklenen gün kaldırılabilsin). #570 KK4: tek günde yok.
+      onDuzenle={tekGun ? null : () => setMenuGun(gun)}
       harita={
         <PlanHaritasi
           boy={GUN_HARITA_BOY}
@@ -1628,7 +1639,7 @@ function ProgramSekmesi({
                   setAcikBacak(null);
                   setSeciliGunId(id);
                 }}
-                onUzunBas={setMenuGun}
+                onUzunBas={tekGun ? undefined : setMenuGun}
                 onEkle={gunEkleGeriAlinir}
                 ekleniyor={gunEkle.isPending}
               />
@@ -1797,7 +1808,8 @@ function ProgramSekmesi({
                 { etiket: t('program.liste.baslangic'), onPress: () => setBaslangicMenu(true) },
                 { etiket: t('gunOteli.menu'), onPress: otelAc },
                 // #554 KK4: en altta çizgiyle ayrık, kırmızı "Günü sil" → #905 KK1: gün menüsü.
-                { etiket: t('gunler.gunuSil'), onPress: () => menudenGunMenusu(gun), tehlike: true, ayrac: true },
+                // #570 KK4: tek gün kaldıysa pasif, sebebi ipucunda.
+                { etiket: t('gunler.gunuSil'), onPress: () => menudenGunMenusu(gun), tehlike: true, ayrac: true, pasif: tekGun, ipucu: tekGun ? t('gunler.sonGun') : undefined },
               ]
             : []
         }
@@ -1858,9 +1870,10 @@ function ProgramSekmesi({
       ) : null}
       {/* #667 KK5: bugünün gün detayında durak çekmecesi ve Çıkar'ın Geri al bandı (Gezi sayfasındakiyle aynı). #310: gezi günü
           haritasında da (diğer durağın pini çekmeceyi açar). */}
-      {(!harita || geziModu) && geriAlinabilir.bekleyen ? <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={harita && geziKartiAcik ? 12 + (geziKartiH || GEZI_KARTI_TAHMINI) + 8 : 80} /> : null}
-      {/* #905 KK3 · KK4: gün kaldırıldı / eklendi — Plan'daki Çıkar'ın Geri al bandıyla aynı (kanvas 21). */}
-      {gunBandi && !geriAlinabilir.bekleyen ? <GeriAlBandi metin={gunBandi.metin} olay={gunBandi.sayac} onGeriAl={gunBandiniGeriAl} alt={80} /> : null}
+      {(!harita || geziModu) && geriAlinabilir.bekleyen && !gunBandiGorunur ? <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={geriAlBandiAlt} /> : null}
+      {/* #905 KK3 · KK4: gün kaldırıldı / eklendi — Plan'daki Çıkar'ın Geri al bandıyla aynı (kanvas 21), aynı yerde: haritada gezi
+          kartı açıkken kartın üstünde. */}
+      {gunBandi && gunBandiGorunur ? <GeriAlBandi metin={gunBandi.metin} olay={gunBandi.sayac} onGeriAl={gunBandiniGeriAl} alt={geriAlBandiAlt} /> : null}
       <DurakCekmecesi
         acik={cekmeceAcik && !!cekmeceKart}
         onKapat={cekmeceyiKapat}
