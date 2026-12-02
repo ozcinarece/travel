@@ -45,7 +45,9 @@ type Props = {
 export const YERLESTIRILDI_OKUYUCU_MS = 5000;
 /** "Geri al" (14 pt yazı, ~19 pt) dokunma alanı ≥ 44 pt; görünen düzen kanvastaki gibi kalır. */
 const GERI_AL_PAYI = { top: 13, bottom: 13, left: 12, right: 12 };
-const KENAR = 12;
+/** Bildirimin yazı alanından (ve ekran kenarlarından) boşluğu; sohbet de aynı kaynaktan okur (#991 KK2). */
+export const BILDIRIM_BOSLUGU = 12;
+const KENAR = BILDIRIM_BOSLUGU;
 const IC = 14;
 const ARA = 8;
 

@@ -3,8 +3,8 @@
 // "boş" değil; hareketi azaltta değer doğrudan atanır.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { render } from '@testing-library/react-native';
-import { useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import { useReducer, useRef } from 'react';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 
 import { GuneYerlestirBildirimi } from '@/components/yerler/GuneYerlestirBildirimi';
@@ -56,15 +56,20 @@ describe('#961 KK1 · KK4 mekan kartı gün ipucu', () => {
   });
 });
 
-describe('#961 KK2 · #976 KK1 · KK3 bildirimin alt boşluğu', () => {
+describe('#961 KK2 · #976 KK1 · KK3 · #991 KK1 bildirimin alt boşluğu', () => {
   const ortak = { onSec: jest.fn(), onGeriAl: jest.fn(), onKapat: jest.fn(), mesgul: false, ad: 'Abant Gölü', onerilenId: 'g1', eklenenGun: null, olay: 1, kutular: [] };
   const alt = (ekran: ReturnType<typeof render>) => StyleSheet.flatten(ekran.getByTestId('gune-yerlestir-bildirimi').props.style).bottom;
   // Reanimated mock'u her çizimde yeni shared value kurar (bottom hep prop'tan okunur). Gerçekteki gibi kararlı değer: yalnız
   // efekt `.set` çağırınca değişir; atananlar kaydedilir (sayı = doğrudan atama, `withTiming` mock'u da hedefi döndürür).
+  // #991 KK1: `.set` bileşeni yeniden çizdirir; mock `useAnimatedStyle` her çizimde çalıştığından render edilmiş stil
+  // (`alt(ekran)`) atanan son değeri gösterir (gerçekte UI iş parçacığının yaptığı güncelleme).
   let atananlar: unknown[] = [];
   beforeEach(() => {
     atananlar = [];
+    // Ekran okuyucu sorgusu bu testlerde yanıtlanmaz (kapalı sayılır); zorla çizimle act dışı güncelleme uyarısı çıkmasın.
+    jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockReturnValue(new Promise<boolean>(() => undefined));
     jest.spyOn(Reanimated, 'useSharedValue').mockImplementation(((ilk: unknown) => {
+      const [, ciz] = useReducer((n: number) => n + 1, 0);
       const r = useRef<{ get: () => unknown; set: (v: unknown) => void } | null>(null);
       if (!r.current) {
         let deger = ilk;
@@ -73,6 +78,7 @@ describe('#961 KK2 · #976 KK1 · KK3 bildirimin alt boşluğu', () => {
           set: (v: unknown) => {
             atananlar.push(v);
             deger = v;
+            ciz();
           },
         };
       }
@@ -83,7 +89,6 @@ describe('#961 KK2 · #976 KK1 · KK3 bildirimin alt boşluğu', () => {
     jest.restoreAllMocks();
     azalt.mockReturnValue(false);
   });
-  // Not: Animated görünümün `bottom`'u mock'ta ilk çizimdeki stilde kalır; değişimi `atananlar` gösterir.
 
   it('Geri al bandı kapanınca (kayma 60 → 0) bildirim yeni yerine iner', () => {
     const ekran = render(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={60} />);
@@ -92,6 +97,7 @@ describe('#961 KK2 · #976 KK1 · KK3 bildirimin alt boşluğu', () => {
     ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={0} />);
     // alt aynı (atanmaz), kayma 0'a (mock'ta withTiming hedefi döner).
     expect(atananlar).toEqual([0]);
+    expect(alt(ekran)).toBe(12);
   });
 
   it('kayma değişince #921 liste süresiyle (200 ms) kayar; hedef yeni kayma', () => {
@@ -112,6 +118,7 @@ describe('#961 KK2 · #976 KK1 · KK3 bildirimin alt boşluğu', () => {
     // Klavye açıldı: yazı alanı 300 pt yukarı.
     ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={312} />);
     expect(atananlar).toEqual([312]);
+    expect(alt(ekran)).toBe(312);
     // Bant açıkken klavye kapanır: kayma payı korunur, yine hareket yok.
     ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={312} kayma={60} />);
     izle.mockClear();
@@ -119,6 +126,17 @@ describe('#961 KK2 · #976 KK1 · KK3 bildirimin alt boşluğu', () => {
     ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={60} />);
     expect(atananlar).toEqual([12]);
     expect(izle).not.toHaveBeenCalled();
+    // #991 KK1: klavye kapandıktan sonra render edilmiş stil: 12 (alt) + 60 (bant payı).
+    expect(alt(ekran)).toBe(72);
+  });
+
+  it('#991 KK1: klavye açılıp kapanınca render edilmiş bottom yazı alanının üstünde kalır', () => {
+    const ekran = render(<GuneYerlestirBildirimi {...ortak} alt={12} />);
+    expect(alt(ekran)).toBe(12);
+    ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={312} />);
+    expect(alt(ekran)).toBe(312);
+    ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={12} />);
+    expect(alt(ekran)).toBe(12);
   });
 
   it('#976 KK3: hareketi azalt açıkken withTiming çağrılmaz, değer doğrudan atanır', () => {
@@ -129,5 +147,6 @@ describe('#961 KK2 · #976 KK1 · KK3 bildirimin alt boşluğu', () => {
     ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={0} />);
     expect(izle).not.toHaveBeenCalled();
     expect(atananlar).toEqual([0]);
+    expect(alt(ekran)).toBe(12);
   });
 });
