@@ -460,6 +460,16 @@ describe('#184 Sohbet ekranı', () => {
     expect(getByText('Ayrılan üye')).toBeTruthy();
     expect(queryByText('Biri')).toBeNull();
   });
+
+  it('#383: yazanı silinmiş mesajın (mesajlar.user_id boş) balonunda ad "Ayrılan üye", "Biri" değil', async () => {
+    mockTablolar.changes = [];
+    mockTablolar.mesajlar = [mesaj('k383', null as unknown as string, an(bugun, 9, 20), { metin: 'Eski bir mesaj' }), ...mockTablolar.mesajlar];
+    const { getByText, queryByText, qc } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('Eski bir mesaj'));
+    await sakinles(qc);
+    expect(getByText('Ayrılan üye')).toBeTruthy();
+    expect(queryByText('Biri')).toBeNull();
+  });
 });
 
 
