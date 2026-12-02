@@ -234,7 +234,8 @@ Google'dan taze alınır. Mekan rehberleri ayrı dosyalarda: `icerik/yerler/<şe
     (`icerik_kapak_onerisi_yaz`, yalnız `postgres`). Aday kovası ve tablo yalnız admin: uygulama adayları göremez.
   - Onay (BO, `kapak_onerisi_onayla`): dosya `icerik/kapak/oneri/<aynı yol>`a kopyalanır, gezinin ya da şehrin
     `kapak_url`'i olur (adres yalnız `https://<proje>.supabase.co/…/icerik/kapak/oneri/<önerinin yolu>`, `<proje>`
-    çağıranın JWT'sindeki `iss`ten, #891; onay yazılamazsa
+    çağıranın JWT'sindeki `iss`ten, #891; yerelde (`supabase start`, `iss` `http://127.0.0.1…`) ve özel alan adında `iss`
+    `https://<proje>.supabase.co/auth/v1` biçiminde olmadığından onay bilerek kapalı kalır, #933; onay yazılamazsa
     kopya geri silinir), atıf `kapak_atif`'e `{yazar, lisans, kaynak_url: sayfa_url}` olarak yazılır; öneri `onaylandi`, aynı
     hedefin bekleyen diğer önerileri `reddedildi`. "Hiçbiri" hepsini `reddedildi` yapar. Mevcut kapak (Ece'ninki dahil) yalnız
     Ece onaylarsa değişir.
