@@ -3,13 +3,12 @@
 // seferde kalkma), birlikte atan nabız (`IskeletKapsayici` + `IskeletNabzi`) ve içeriğin yerinde solarak gelişi (`IskeletIcerik`).
 // Ekranlar blokları kanvastaki ölçülerle dizer (`KesfetIskeleti`, `GezilerimIskeleti`); renk, süre ve köşe kuralı buradan.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Platform, Text, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
-import { FotoSolmaSuresi } from '@/components/ui/Foto';
 import { iskelet } from '@/theme';
 
-import { ISKELET, iskeletIcerikGirisi, nabizAnimasyonu, useHareketiAzalt } from './hareket';
+import { FotoSolmaSuresi, ISKELET, iskeletIcerikGirisi, nabizAnimasyonu, useHareketiAzalt } from './hareket';
 
 // ——— Ne zaman görünür (KK2) ———
 
@@ -22,6 +21,15 @@ type Sorgu = { isLoading: boolean };
 /** Ekranın bütün sorgularından biri bile ilk yüklemedeyse ekran bekliyor. */
 export function sorgularBekleniyor(...sorgular: (Sorgu | boolean | undefined)[]): boolean {
   return sorgular.some((s) => (typeof s === 'object' ? s.isLoading === true : s === true));
+}
+
+/**
+ * Ekranın onsuz çizilemeyeceği sorgu (Gezilerim'in gezi listesi): veri yok ve hata da yoksa beklenir. `isLoading` yetmez:
+ * kapalı sorgu (hesapsız oturum) ya da çevrimdışı bekletilen sorgu (`fetchStatus: 'paused'`) `isLoading` değildir ama ekranda
+ * gösterilecek bir şey yoktur; bu sürede de iskelet (nabız atabilir), boş ekran değil.
+ */
+export function veriBekleniyor(sorgu: { data?: unknown; isError?: boolean }): boolean {
+  return sorgu.data === undefined && !sorgu.isError;
 }
 
 /**
@@ -114,10 +122,13 @@ export function nabizAtar(evre: IskeletEvresi, azalt: boolean): boolean {
   return evre === 'iskelet' && !azalt;
 }
 
+/** Web'de görünmez ama ekran okuyucunun okuduğu alan (yalnız duyuru için). */
+const GORUNMEZ: ViewStyle = { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, borderWidth: 0, overflow: 'hidden' };
+
 /**
  * Ekranın kapsayıcısı. KK6: beklerken `aria-busy`; iskelet görününce "{Ekran} yükleniyor" bir kez okunur (iOS/Android
- * duyuru; web'de kapsayıcının `aria-label`'ı, kanvastaki gibi). KK5: içindeki bütün `IskeletNabzi`'ler tek bir opaklık
- * değerini paylaşır, birlikte atar.
+ * duyuru; web'de rolsüz kapsayıcının `aria-label`'ı okunmadığından görünmez `role="status"` · `aria-live="polite"` alanına bir
+ * kez yazılır, içerik gelince boşalır). KK5: içindeki bütün `IskeletNabzi`'ler tek bir opaklık değerini paylaşır, birlikte atar.
  */
 export function IskeletKapsayici({ evre, etiket, children, style, testID }: { evre: IskeletEvresi; etiket: string; children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
   const azalt = useHareketiAzalt();
@@ -134,17 +145,29 @@ export function IskeletKapsayici({ evre, etiket, children, style, testID }: { ev
     return () => cancelAnimation(opaklik);
   }, [atar, opaklik]);
 
+  const web = Platform.OS === 'web';
   const okundu = useRef(false);
   useEffect(() => {
-    if (evre !== 'iskelet' || okundu.current) return;
+    if (web || evre !== 'iskelet' || okundu.current) return;
     okundu.current = true;
-    if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(etiket);
-  }, [evre, etiket]);
+    AccessibilityInfo.announceForAccessibility(etiket);
+  }, [evre, etiket, web]);
+  // Web: iskelet görününce metin canlı alana bir kez yazılır (aynı metin kaldıkça yeniden okunmaz); içerik gelince boşalır.
+  const [gorundu, setGorundu] = useState(false);
+  if (evre === 'iskelet' && !gorundu) setGorundu(true);
+  const webDuyuru = gorundu && evre !== 'icerik' ? etiket : '';
 
   const mesgul = evre !== 'icerik';
   return (
     <NabizBaglami.Provider value={opaklik}>
-      <View style={style} aria-busy={mesgul} aria-label={Platform.OS === 'web' && mesgul ? etiket : undefined} testID={testID}>
+      {/* Canlı alan ilk çizimden beri yerinde olmalı (metni sonradan yazılınca okunur) ve `aria-busy` kapsayıcının dışında
+          (meşgul bölgedeki değişikliği ekran okuyucu bekletebilir). */}
+      {web ? (
+        <View role="status" aria-live="polite" style={GORUNMEZ} testID="iskelet-duyuru">
+          <Text>{webDuyuru}</Text>
+        </View>
+      ) : null}
+      <View style={style} aria-busy={mesgul} testID={testID}>
         {children}
       </View>
     </NabizBaglami.Provider>
@@ -168,6 +191,7 @@ export function IskeletNabzi({ children, style, testID }: { children: ReactNode;
  * KK5: veri gelince içerik iskeletin yerinde 200 ms'de solarak gelir (`solarak`; iskelet hiç görünmediyse doğrudan). İçindeki
  * fotoğraflar kendi bloğunun üstünde 200 ms solar (`FotoSolmaSuresi`).
  */
+// Bilerek: sağlayıcı ekranın içerik bölümlerinin tamamını sarar; içerik geldikten sonra yüklenen fotoğraflar da 200 ms solar.
 export function IskeletIcerik({ solarak, children, style, testID }: { solarak: boolean; children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
   return (
     <FotoSolmaSuresi.Provider value={ISKELET.foto}>

@@ -6,7 +6,9 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { ScrollView, StyleSheet, TextInput } from 'react-native';
 
+import { KESFET_KART_YERI } from '@/components/anasayfa/KesfetIskeleti';
 import { acilisKarariniKapat } from '@/lib/acilis';
+import { dikeyKaydirmaIcerigi, stilY, stilYuksekligi } from '@/testYardim/yerlesim';
 import type { SeyahatOzet } from '@/lib/tipler';
 import { yerelTarih } from '@/lib/zaman';
 
@@ -29,11 +31,13 @@ jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'b
 jest.mock('@/features/profil/sorgular', () => ({ useProfil: () => ({ data: { name: 'Ece Ö', photo_url: null } }) }));
 let mockSeyahatler: SeyahatOzet[] | undefined = [];
 let mockSeyahatHata = false;
+let mockSeyahatYukleniyor = false;
 const mockSeyahatRefetch = jest.fn();
 jest.mock('@/features/seyahatler/sorgular', () => ({
   useSeyahatler: () => ({
     data: mockSeyahatler,
     isPending: mockSeyahatler === undefined && !mockSeyahatHata,
+    isLoading: mockSeyahatYukleniyor,
     isError: mockSeyahatHata,
     isFetching: false,
     isRefetching: false,
@@ -53,7 +57,7 @@ const gezi = (id: string, amaclar: string[], sehir = 'Eskişehir', kapak: string
   sehirler: { ad: sehir, slug: sehir.toLocaleLowerCase('tr') },
   gunDuraklari: [4, 3],
 });
-const mockAkis = { data: [] as G[] | undefined, isPending: false, isError: false, isFetching: false, refetch: jest.fn(async () => ({ isError: false, data: [] as unknown[] })) };
+const mockAkis = { data: [] as G[] | undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: jest.fn(async () => ({ isError: false, data: [] as unknown[] })) };
 jest.mock('@/features/icerik/kesfetAkisi', () => ({
   ...jest.requireActual<object>('@/features/icerik/kesfetAkisi'),
   useKesfetAkisi: () => mockAkis,
@@ -140,6 +144,8 @@ beforeEach(async () => {
   mockOlayYaz.mockClear();
   mockSeyahatler = [];
   mockSeyahatHata = false;
+  mockSeyahatYukleniyor = false;
+  mockAkis.isLoading = false;
   mockSeyahatRefetch.mockClear();
   mockParametre = {};
   mockAkis.data = [];
@@ -582,5 +588,74 @@ describe('Kalan davranışlar', () => {
     mockParametre = { bildirim: 'silindi' };
     const e = render(<AnaSayfa />);
     await waitFor(() => expect(e.getByText('Seyahat silindi')).toBeTruthy());
+  });
+});
+
+describe('#1000 Keşfet yükleme iskeleti (ekran düzeyi)', () => {
+  const gizli = { includeHiddenElements: true };
+  const iskeletParcalari = ['kesfet-iskelet-profil', 'kesfet-iskelet-kartlar', 'kesfet-iskelet-raflar'];
+  const iskeletVar = (e: ReturnType<typeof render>) => iskeletParcalari.map((id) => e.queryByTestId(id, gizli) !== null);
+
+  it('KK2: seyahatler gelse de raflar beklenirken iskelet kalır; bütün sorgular bitince tek seferde kalkar, içerik birlikte gelir', async () => {
+    mockSeyahatler = undefined;
+    mockSeyahatYukleniyor = true;
+    mockAkis.data = undefined;
+    mockAkis.isLoading = true;
+    mockAkis.isPending = true;
+    const e = render(<AnaSayfa />);
+    await waitFor(() => expect(iskeletVar(e)).toEqual([true, true, true]));
+    expect(e.getByTestId('kesfet-kapsayici').props['aria-busy']).toBe(true);
+    // Logo, ♥ ve arama alanı beklerken de gerçek.
+    expect(e.getByRole('image', { name: 'Tripmate' })).toBeTruthy();
+    expect(e.getByTestId('ana-arama-alani')).toBeTruthy();
+    // Seyahatler geldi, raflar hâlâ bekleniyor: iskelet bütün parçalarıyla kalır, kart görünmez.
+    mockSeyahatler = [sy('Esk', gun(2), gun(4), 'Eskişehir')];
+    mockSeyahatYukleniyor = false;
+    e.rerender(<AnaSayfa />);
+    await act(async () => new Promise((r) => setTimeout(r, 400)));
+    expect(iskeletVar(e)).toEqual([true, true, true]);
+    expect(e.queryByTestId('seyahat-karti-Esk')).toBeNull();
+    expect(e.queryByTestId('ana-profil')).toBeNull();
+    // Son sorgu da bitti: aynı çizimde bütün iskelet kalkar, profil, kart ve raflar birlikte gelir.
+    mockAkis.data = [gezi('g1', ['lezzet']), gezi('g2', ['lezzet']), gezi('g3', ['lezzet'])];
+    mockAkis.isLoading = false;
+    mockAkis.isPending = false;
+    e.rerender(<AnaSayfa />);
+    expect(iskeletVar(e)).toEqual([false, false, false]);
+    expect(e.getByTestId('ana-profil')).toBeTruthy();
+    expect(e.getByTestId('seyahat-karti-Esk')).toBeTruthy();
+    expect(e.getByText('Lezzet için')).toBeTruthy();
+    expect(e.getByTestId('kesfet-kapsayici').props['aria-busy']).toBe(false);
+  });
+
+  // KK5: jest'te yerleşim yok; yükseklikler render edilmiş stilden (`testYardim/yerlesim`).
+  const kaydirmaIcerigi = (e: ReturnType<typeof render>) => {
+    return dikeyKaydirmaIcerigi(e.UNSAFE_root);
+  };
+  const olc = (e: ReturnType<typeof render>, yer: string) => {
+    const kok = kaydirmaIcerigi(e);
+    const kartYeri = e.getByTestId(yer, gizli);
+    const arama = e.getByTestId('ana-arama-alani');
+    return { kartY: stilY(kok, kartYeri), kartYukseklik: stilYuksekligi(kartYeri), aramaY: stilY(kok, arama) };
+  };
+
+  it.each([
+    ['tek kart (sayfa noktası yok)', () => [sy('Esk', gun(2), gun(4), 'Eskişehir')]],
+    ['birden çok kart (sayfa noktaları)', () => [sy('Bir', gun(3), gun(4)), sy('Iki', gun(20), gun(22))]],
+    ['gezisi olmayan', () => []],
+  ])('KK5: %s — kart yeri iskeletle aynı yükseklikte, üstteki ve alttaki arama alanının y\'si değişmez', async (_ad, liste) => {
+    mockSeyahatler = undefined;
+    mockSeyahatYukleniyor = true;
+    const e = render(<AnaSayfa />);
+    await waitFor(() => e.getByTestId('kesfet-iskelet-kartlar', gizli));
+    const iskelet = olc(e, 'kesfet-iskelet-kartlar');
+    expect(iskelet.kartYukseklik).toBe(KESFET_KART_YERI);
+    mockSeyahatler = liste();
+    mockSeyahatYukleniyor = false;
+    e.rerender(<AnaSayfa />);
+    await profil(e);
+    expect(e.queryByTestId('kesfet-iskelet-kartlar', gizli)).toBeNull();
+    const icerik = olc(e, 'kesfet-kart-icerik');
+    expect(icerik).toEqual(iskelet);
   });
 });

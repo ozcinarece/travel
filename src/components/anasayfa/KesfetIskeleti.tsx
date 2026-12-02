@@ -9,6 +9,12 @@ import { IskeletBlok, IskeletNabzi } from '@/ui/Iskelet';
 /** Kartların altındaki 16 pt boşluk (kanvas; birden çok kartta sayfa noktalarının yeri: 10 + 6). */
 export const KART_ALTI = 16;
 
+/**
+ * KK5: kart yerinin toplam yüksekliği (214 + 16). İskelet bunu kaplar; ekran beklemeyle açıldıysa içerik kart yeri de en az bu
+ * kadardır (tek kartta sayfa noktası yok, içerik 16 pt kısa kalır; `minHeight` ile arama alanı yerinde durur).
+ */
+export const KESFET_KART_YERI = KART_YUKSEKLIK + KART_ALTI;
+
 /** Üst çubuktaki profil yuvarlağının yeri: 36 daire. */
 export function KesfetProfilIskeleti() {
   return (

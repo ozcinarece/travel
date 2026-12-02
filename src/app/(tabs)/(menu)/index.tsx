@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { KartKaydirici } from '@/components/anasayfa/KartKaydirici';
-import { KART_ALTI, KesfetKartIskeleti, KesfetProfilIskeleti, KesfetRafIskeleti } from '@/components/anasayfa/KesfetIskeleti';
+import { KESFET_KART_YERI, KesfetKartIskeleti, KesfetProfilIskeleti, KesfetRafIskeleti } from '@/components/anasayfa/KesfetIskeleti';
 import { ArkadasRotalari, RafV9 } from '@/components/anasayfa/RafV9';
 import { GeziOncesiKarti, GeziSirasiKarti, GeziYokKarti, KartYerTutucu } from '@/components/anasayfa/SeyahatKarti';
 import { DavetKarti } from '@/components/davet/DavetKarti';
@@ -18,7 +18,7 @@ import { KisaBildirim, useGelenBildirim, useKisaBildirim } from '@/components/ui
 import { LogoYazi } from '@/components/ui/Logo';
 import { kesfetRaflari, type Raf as RafVerisi } from '@/features/anasayfa/raflar';
 import { karsilamaKapaklari, useKarsilamaKapagi } from '@/features/anasayfa/karsilama';
-import { bugunSatiri, geziOncesiAlt, KART_YUKSEKLIK, kartGenisligi, kartSeyahatleri, kartYuzleri, seyahatKapagi, yedekKapak } from '@/features/anasayfa/v9';
+import { bugunSatiri, geziOncesiAlt, kartGenisligi, kartSeyahatleri, kartYuzleri, seyahatKapagi, yedekKapak } from '@/features/anasayfa/v9';
 import { useArkadasPaylasimlari } from '@/features/arkadaslar/sorgular';
 import { ANA_KUTU_YUKSEKLIK, KUR_KILIT_MS, OLCU_BEKLEME_MS, type GecisTuru } from '@/features/geziKur/gecis';
 import { bekleyenPaylasimiOku, bekleyenPaylasimiSil } from '@/features/paylasim/alici';
@@ -225,6 +225,10 @@ export default function AnaSayfa() {
   // #1000 KK2: açılış kararı ve ekranın bütün sorguları birlikte beklenir; 300 ms'de bitmezse iskelet, bitince tek seferde içerik.
   const iskelet = useIskelet(gostergede || sorgularBekleniyor(profil, seyahatler, davet.yukleniyor, akis, bolumler, paylasimlar, sehirler));
   const icerikte = iskelet.evre === 'icerik';
+  // #1000 KK5: ekran beklemeyle açıldıysa (boş yer ya da iskelet çizildi) kart yeri içerikte de en az iskeletinki kadar
+  // (`KESFET_KART_YERI`): tek kartta sayfa noktası yok, içerik 16 pt kısa kalıp arama alanını yukarı çekmesin. Veriyle açılan
+  // ekranda (önbellek) kart yeri kanvastaki gibi yalnız içerik kadar.
+  const [kartYeriAyrildi] = useState(!icerikte);
   // #1000 KK5: başlık iskeletle birlikte kalkar (iskelet sürerken liste gelse de arama kutusu oynamaz); iskeletten sonra solarak.
   const aramaBasligi = icerikte && !!seyahatler.data && kartlar.length > 0;
   const [ilkCizimdeBaslik, setIlkCizimdeBaslik] = useState<boolean | null>(null);
@@ -338,7 +342,7 @@ export default function AnaSayfa() {
           ) : !icerikte ? (
             <View style={s.kartYeri} />
           ) : (
-            <IskeletIcerik solarak={iskelet.solarak}>
+            <IskeletIcerik solarak={iskelet.solarak} style={kartYeriAyrildi ? s.kartYeriEnAz : undefined} testID="kesfet-kart-icerik">
               {davetler.length > 0 || (seyahatler.data && kartlar.length > 0) ? (
                 <KartKaydirici genislik={kartGenislik}>
                   {[
@@ -491,7 +495,8 @@ const s = StyleSheet.create({
   kapsayici: { flex: 1 },
   // #1000 KK2: eşik dolmadan (iskelet yokken) profil ve kart yerleri boş ama aynı boyda; iskelet ya da içerik gelince kayma yok.
   profilYeri: { width: 36, height: 36 },
-  kartYeri: { height: KART_YUKSEKLIK + KART_ALTI },
+  kartYeri: { height: KESFET_KART_YERI },
+  kartYeriEnAz: { minHeight: KESFET_KART_YERI },
   ortala: { alignItems: 'center', justifyContent: 'center' },
   kenar: { paddingHorizontal: 16 },
   // Kanvas: üst çubuk durum çubuğunun altında, alttan 12; 36 pt logo ve profil, 44 pt ♥ düğmesi (#597).

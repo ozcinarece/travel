@@ -22,6 +22,7 @@ import { kimlerleKisileri, kimlerleSecilenler } from '@/features/geziKur/kimlerl
 import { SimdiKarti, YaklasanKarti } from '@/components/seyahatler/GezilerimV14';
 import { gezilerimV14 } from '@/theme';
 import type { SeyahatOzet } from '@/lib/tipler';
+import { dikeyKaydirmaIcerigi, duzStil, hostCocuklar, stilY, stilYuksekligi } from '@/testYardim/yerlesim';
 
 import GezilerimEkrani from '../../../app/(tabs)/(menu)/seyahatler';
 import GezilerimTumuEkrani from '../../../app/gezilerim-tumu';
@@ -52,7 +53,7 @@ jest.mock('@/features/davet/uygulamaIci', () => ({
   useDavetlerim: () => ({ data: mockDavetler }),
   useDavetEylemleri: () => ({ davetler: mockDavetler, yukleniyor: mockDavetYukleniyor, yenile: jest.fn(), katil: mockKatil, katilan: null, reddet: mockReddet, geriAl: jest.fn(), bekleyen: null }),
 }));
-let mockSorgu: { data?: SeyahatOzet[]; isError?: boolean; isFetching?: boolean; isLoading?: boolean } = { data: [] };
+let mockSorgu: { data?: SeyahatOzet[]; isError?: boolean; isFetching?: boolean; isLoading?: boolean; fetchStatus?: string } = { data: [] };
 const mockYenile = jest.fn();
 jest.mock('@/features/seyahatler/sorgular', () => ({
   useSeyahatler: () => ({ ...mockSorgu, refetch: mockYenile, isRefetching: false }),
@@ -315,6 +316,64 @@ describe('ekran', () => {
     expect(hata.getByText('Seyahatler yüklenemedi.')).toBeTruthy();
     fireEvent.press(hata.getByRole('button', { name: 'Tekrar dene' }));
     expect(mockYenile).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['sorgu kapalı (hesapsız oturum)', { data: undefined, isError: false, isFetching: false, isLoading: false }],
+    ['çevrimdışı bekletilen sorgu (fetchStatus paused)', { data: undefined, isError: false, isFetching: false, isLoading: false, fetchStatus: 'paused' }],
+  ])('#1000: %s — veri yok, hata yok: boş ekran değil iskelet (nabızlı, aria-busy); veri gelince içerik', async (_ad, sorgu) => {
+    mockSorgu = sorgu;
+    const e = ciz();
+    expect(e.getByTestId('gezilerim-kapsayici').props['aria-busy']).toBe(true);
+    await waitFor(() => expect(e.getByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeTruthy());
+    expect(e.queryByTestId('gezilerim-icerik')).toBeNull();
+    mockSorgu = { data: [seyahat('y1', 'Kapadokya', '2099-12-06', '2099-12-08')] };
+    e.rerender(
+      <QueryClientProvider client={istemci!}>
+        <GezilerimEkrani />
+      </QueryClientProvider>,
+    );
+    expect(e.queryByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeNull();
+    expect(e.getByText('Yaklaşan')).toBeTruthy();
+  });
+
+  // KK5: jest'te yerleşim yok; yükseklik ve y render edilmiş stilden (`testYardim/yerlesim`).
+  it('#1000 KK5: içerik iskeletin yerinde başlar ve en az onun kadar uzun; başlık satırı ve "+ Yeni gezi" kıpırdamaz', async () => {
+    const kaydirmaIcerigi = (e: ReturnType<typeof ciz>) => {
+      return dikeyKaydirmaIcerigi(e.UNSAFE_root);
+    };
+    const olc = (e: ReturnType<typeof ciz>, id: string) => {
+      const kok = kaydirmaIcerigi(e);
+      const [ust] = hostCocuklar(kok);
+      const yer = e.getByTestId(id, { includeHiddenElements: true });
+      const ilk = hostCocuklar(yer)[0];
+      return { ustY: stilY(kok, ust), ustYukseklik: stilYuksekligi(ust), yerY: stilY(kok, yer), ilkKartUstu: duzStil(ilk).marginTop, yukseklik: stilYuksekligi(yer) };
+    };
+    mockSorgu = { data: undefined, isError: false, isFetching: true, isLoading: true };
+    const e = ciz();
+    await waitFor(() => e.getByTestId('gezilerim-iskelet', { includeHiddenElements: true }));
+    const iskelet = olc(e, 'gezilerim-iskelet');
+    // Kanvastaki dolu hal: süren gezi, iki yaklaşan, iki geçmiş.
+    mockSorgu = {
+      data: [
+        seyahat('s1', 'Bursa', '2000-01-01', '2099-12-31'),
+        seyahat('y1', 'Kapadokya', '2099-12-06', '2099-12-08'),
+        seyahat('y2', 'Mardin', '2099-12-20', '2099-12-22'),
+        seyahat('g1', 'Datça', '2001-09-01', '2001-09-04'),
+        seyahat('g2', 'Konya', '2001-10-01', '2001-10-02'),
+      ],
+    };
+    e.rerender(
+      <QueryClientProvider client={istemci!}>
+        <GezilerimEkrani />
+      </QueryClientProvider>,
+    );
+    const icerik = olc(e, 'gezilerim-icerik');
+    expect(icerik.ustY).toBe(iskelet.ustY);
+    expect(icerik.ustYukseklik).toBe(iskelet.ustYukseklik);
+    expect(icerik.yerY).toBe(iskelet.yerY);
+    expect(icerik.ilkKartUstu).toBe(iskelet.ilkKartUstu);
+    expect(icerik.yukseklik).toBeGreaterThanOrEqual(iskelet.yukseklik);
   });
 });
 

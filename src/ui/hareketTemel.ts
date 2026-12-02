@@ -1,6 +1,6 @@
 // #921: hareket dilinin Reanimated'e bağlı olmayan çekirdeği (süreler, "Hareketi azalt"). Web davet girişi (#550 KK2, 500 KB
 // bütçe) ve yalnız süre isteyen bileşenler (Foto) bunu içe aktarır; Reanimated'i pakete sokmaz. Geri kalanı `./hareket`'te.
-import { useSyncExternalStore } from 'react';
+import { createContext, useSyncExternalStore } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 /** Hiçbir geçiş bundan uzun sürmez (KK2). */
@@ -47,6 +47,12 @@ export const ISKELET = {
   solma: SURE.liste,
   foto: SURE.liste,
 } as const;
+
+/**
+ * #1000 KK5: fotoğrafın yüklenince solma süresi. Varsayılan #921'in `SURE.gorsel`'i; iskeletli ekranlarda (Keşfet, Gezilerim)
+ * içerik sarmalayıcısı (`IskeletIcerik`) `ISKELET.foto` verir. `Foto` okur (Reanimated'siz, bu dosyadan).
+ */
+export const FotoSolmaSuresi = createContext<number>(SURE.gorsel);
 
 /** Harita kamerası (`animateCamera` / `animateToRegion` süresi). Hareketi azaltta anında. */
 export function kameraSuresi(azalt: boolean): number {

@@ -43,7 +43,7 @@ import { useOturum } from '@/lib/oturum';
 import type { SeyahatOzet } from '@/lib/tipler';
 import { gunSayisi } from '@/lib/zaman';
 import { renk, yazi } from '@/theme';
-import { IskeletIcerik, IskeletKapsayici, sorgularBekleniyor, useIskelet } from '@/ui/Iskelet';
+import { IskeletIcerik, IskeletKapsayici, sorgularBekleniyor, useIskelet, veriBekleniyor } from '@/ui/Iskelet';
 
 /**
  * #687 Gezilerim v14 (UX önerileri kanvası › "Gezilerim v14 · ONAYLI": `Gezilerim_v14_Dolu` · `Gezilerim_v14_Bos`, not
@@ -91,7 +91,9 @@ export default function GezilerimEkrani() {
   }, [gezinme, secim.acik]);
   const bos = !!seyahatler.data && bosMu(bolumler);
   // #1000 KK2: davetler ve geziler (ve kapaklar) birlikte beklenir; davet kartı sonradan gelip içeriği itmez.
-  const iskelet = useIskelet(sorgularBekleniyor(seyahatler, davet.yukleniyor, sehirler));
+  // Gezi listesi gelmeden (hata da yokken) ekran çizilemez: kapalı (hesapsız) ya da çevrimdışı bekletilen sorgu `isLoading`
+  // değildir ama bu sürede de iskelet (eskiden gösterge vardı; boş ekran değil).
+  const iskelet = useIskelet(veriBekleniyor(seyahatler) || sorgularBekleniyor(seyahatler, davet.yukleniyor, sehirler));
   const davetler = davetleriBol(davet.davetler);
 
   const yeni = () => router.push({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo() } });
@@ -147,7 +149,10 @@ export default function GezilerimEkrani() {
                     <Text style={s.hataMetin}>{t('seyahatlerim.hata')}</Text>
                     <Buton baslik={t('seyahatlerim.tekrarDene')} tur="ikincil" onPress={() => seyahatler.refetch()} yukleniyor={seyahatler.isFetching} />
                   </View>
-                ) : null
+                ) : (
+                  // İçerikten sonra liste yeniden boşalırsa (ör. sorgu anahtarı sıfırlandı) boş ekran yerine sabit iskelet.
+                  <GezilerimIskeleti />
+                )
               ) : bos ? (
                 <BosBolum sehirler={sehirler.data} hesapli={hesapli} onYeni={yeni} />
               ) : (

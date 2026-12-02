@@ -1,8 +1,8 @@
 // #1000 yükleme iskeleti (UX önerileri kanvası r49 `Iskelet_v49_Kesfet` · `Iskelet_v49_Gezilerim`, not "İskelet v49 kuralları").
 // KK7: 300 ms eşiği, tek seferde kalkma ve "Hareketi azalt" için birim testleri; KK1 blok kuralı, KK5 nabız, KK6 erişilebilirlik.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, render, renderHook } from '@testing-library/react-native';
-import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
+import { act, render, renderHook, within } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform, StyleSheet, Text } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 
 import { GezilerimIskeleti } from '@/components/seyahatler/GezilerimIskeleti';
@@ -10,14 +10,28 @@ import { KesfetKartIskeleti, KesfetProfilIskeleti, KesfetRafIskeleti } from '@/c
 import { t } from '@/i18n';
 import { iskelet, renk } from '@/theme';
 import { ISKELET, nabizAnimasyonu } from '@/ui/hareket';
-import { IskeletBlok, IskeletIcerik, IskeletKapsayici, IskeletNabzi, nabizAtar, sorgularBekleniyor, useIskelet, yaziKosesi, type IskeletEvresi } from '@/ui/Iskelet';
+import { FotoSolmaSuresi } from '@/ui/hareketTemel';
+import { IskeletBlok, IskeletIcerik, IskeletKapsayici, IskeletNabzi, nabizAtar, sorgularBekleniyor, useIskelet, veriBekleniyor, yaziKosesi, type IskeletEvresi } from '@/ui/Iskelet';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+// "Hareketi azalt" canlı: ayar değişince abone bileşenler yeniden çizilir (gerçek `useHareketiAzalt` gibi bir dış depo).
 let mockAzalt = false;
-jest.mock('@/ui/hareketTemel', () => ({
-  ...jest.requireActual<object>('@/ui/hareketTemel'),
-  useHareketiAzalt: () => mockAzalt,
-}));
+const mockAzaltDinleyiciler = new Set<() => void>();
+const azaltAyarla = (v: boolean) => {
+  mockAzalt = v;
+  mockAzaltDinleyiciler.forEach((d) => d());
+};
+jest.mock('@/ui/hareketTemel', () => {
+  const { useSyncExternalStore } = jest.requireActual<typeof import('react')>('react');
+  const abone = (d: () => void) => {
+    mockAzaltDinleyiciler.add(d);
+    return () => void mockAzaltDinleyiciler.delete(d);
+  };
+  return {
+    ...jest.requireActual<object>('@/ui/hareketTemel'),
+    useHareketiAzalt: () => useSyncExternalStore(abone, () => mockAzalt),
+  };
+});
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -62,6 +76,12 @@ describe('KK2 · KK7: ekranın bütün sorguları bitince tek seferde kalkar', (
     expect(sorgularBekleniyor(true)).toBe(true);
   });
 
+  it('ekranın onsuz çizilemeyeceği sorgu: veri yoksa ve hata yoksa beklenir (kapalı ya da çevrimdışı bekletilen sorgu dahil)', () => {
+    expect(veriBekleniyor({ data: undefined, isError: false })).toBe(true);
+    expect(veriBekleniyor({ data: [], isError: false })).toBe(false);
+    expect(veriBekleniyor({ data: undefined, isError: true })).toBe(false);
+  });
+
   it('Gezilerim: geziler gelir, davetler beklenirken iskelet kalır; ikisi bitince tek seferde içerik, geri dönmez', () => {
     const { result, rerender } = renderHook(({ geziler, davetler }: { geziler: boolean; davetler: boolean }) => useIskelet(sorgularBekleniyor({ isLoading: geziler }, davetler)), {
       initialProps: { geziler: true, davetler: true },
@@ -98,6 +118,41 @@ describe('KK2 · KK7: ekranın bütün sorguları bitince tek seferde kalkar', (
     expect(ekran.queryByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeNull();
     expect(ekran.queryByTestId('davet')).not.toBeNull();
     expect(ekran.queryByTestId('gezi')).not.toBeNull();
+  });
+});
+
+describe('KK7: zamanlayıcılar temizlenir', () => {
+  it('veri eşikten önce gelince (evre değişince) 300 ms zamanlayıcısı temizlenir', () => {
+    const { result, rerender } = renderHook(({ y }: { y: boolean }) => useIskelet(y), { initialProps: { y: true } });
+    expect(jest.getTimerCount()).toBe(1);
+    rerender({ y: false });
+    expect(result.current.evre).toBe('icerik');
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('ekran eşikten önce kapanınca (unmount) zamanlayıcı temizlenir, evre sonradan değişmez', () => {
+    const { result, unmount } = renderHook(() => useIskelet(true));
+    expect(jest.getTimerCount()).toBe(1);
+    unmount();
+    expect(jest.getTimerCount()).toBe(0);
+    expect(result.current.evre).toBe('bekle');
+  });
+
+  it('iskelet evresinden içeriğe geçince ve iskelet ekrandan kalkınca nabız durdurulur', () => {
+    const durdur = jest.spyOn(Reanimated, 'cancelAnimation');
+    const ciz = (evre: IskeletEvresi) => (
+      <IskeletKapsayici evre={evre} etiket={t('iskelet.kesfet')}>
+        <KesfetProfilIskeleti />
+      </IskeletKapsayici>
+    );
+    const ekran = render(ciz('iskelet'));
+    durdur.mockClear();
+    ekran.rerender(ciz('icerik'));
+    expect(durdur).toHaveBeenCalled();
+    ekran.rerender(ciz('iskelet'));
+    durdur.mockClear();
+    ekran.unmount();
+    expect(durdur).toHaveBeenCalled();
   });
 });
 
@@ -198,6 +253,49 @@ describe('KK5 · KK7: nabız ve "Hareketi azalt"', () => {
     expect(nabizAtar('icerik', false)).toBe(false);
   });
 
+  // Reanimated taklidinde `useSharedValue` her çizimde yeni değer verir; opaklık çizimler arası okunabilsin diye kalıcı yapılır.
+  const kaliciPaylasilan = () => {
+    const { useRef } = jest.requireActual<typeof import('react')>('react');
+    jest.spyOn(Reanimated, 'useSharedValue').mockImplementation(((ilk: unknown) => useRef({ value: ilk }).current) as never);
+  };
+  const nabizOpakligi = (e: ReturnType<typeof render>) => StyleSheet.flatten(e.getByTestId('nabiz', { includeHiddenElements: true }).props.style).opacity;
+  const nabizli = () => (
+    <IskeletKapsayici evre="iskelet" etiket={t('iskelet.kesfet')}>
+      <IskeletNabzi testID="nabiz">
+        <IskeletBlok genislik={10} yukseklik={10} />
+      </IskeletNabzi>
+    </IskeletKapsayici>
+  );
+
+  it('hareketi azalt açıkken blok opaklığı 1\'de kalır', () => {
+    kaliciPaylasilan();
+    mockAzalt = true;
+    const e = render(nabizli());
+    e.rerender(nabizli());
+    act(() => jest.advanceTimersByTime(ISKELET.nabiz * 3));
+    e.rerender(nabizli());
+    expect(nabizOpakligi(e)).toBe(1);
+  });
+
+  it('ayar canlı değişince (iskelet ekrandayken açılınca) nabız durur, opaklık 1\'e döner; kapanınca yeniden başlar', () => {
+    kaliciPaylasilan();
+    const tekrar = jest.spyOn(Reanimated, 'withRepeat');
+    const durdur = jest.spyOn(Reanimated, 'cancelAnimation');
+    const e = render(nabizli());
+    expect(tekrar).toHaveBeenCalledTimes(1);
+    // Taklitte nabız animasyonu 1 değildir (withSequence → 0): atıyor.
+    e.rerender(nabizli());
+    expect(nabizOpakligi(e)).not.toBe(1);
+    durdur.mockClear();
+    act(() => azaltAyarla(true));
+    expect(durdur).toHaveBeenCalled();
+    e.rerender(nabizli());
+    expect(nabizOpakligi(e)).toBe(1);
+    expect(tekrar).toHaveBeenCalledTimes(1);
+    act(() => azaltAyarla(false));
+    expect(tekrar).toHaveBeenCalledTimes(2);
+  });
+
   it('hareketi azalt açıkken bloklar sabit: nabız kurulmaz', () => {
     mockAzalt = true;
     const tekrar = jest.spyOn(Reanimated, 'withRepeat');
@@ -251,11 +349,63 @@ describe('KK6: erişilebilirlik', () => {
     expect(duyur).toHaveBeenCalledWith('Keşfet yükleniyor');
   });
 
+  it('web: kapsayıcıda aria-label yok; görünmez role="status" · aria-live="polite" alana metin iskelet görününce bir kez yazılır', () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    duyur.mockClear();
+    const ciz = (evre: IskeletEvresi) => (
+      <IskeletKapsayici evre={evre} etiket={t('iskelet.gezilerim')} testID="kap">
+        {evre === 'iskelet' ? <GezilerimIskeleti /> : null}
+      </IskeletKapsayici>
+    );
+    const ekran = render(ciz('bekle'));
+    const alan = () => ekran.getByTestId('iskelet-duyuru');
+    // Canlı alan baştan yerinde (sonradan eklenen canlı alan okunmaz), boş; meşgul kapsayıcının dışında.
+    expect(alan().props).toMatchObject({ role: 'status', 'aria-live': 'polite' });
+    expect(StyleSheet.flatten(alan().props.style)).toMatchObject({ position: 'absolute', width: 1, height: 1, overflow: 'hidden' });
+    expect(within(alan()).queryByText(/./)).toBeNull();
+    expect(within(ekran.getByTestId('kap')).queryByTestId('iskelet-duyuru')).toBeNull();
+    expect(ekran.getByTestId('kap').props['aria-busy']).toBe(true);
+    expect(ekran.getByTestId('kap').props['aria-label']).toBeUndefined();
+    ekran.rerender(ciz('iskelet'));
+    expect(within(alan()).getByText('Gezilerim yükleniyor')).toBeTruthy();
+    ekran.rerender(ciz('iskelet'));
+    expect(within(alan()).getAllByText('Gezilerim yükleniyor')).toHaveLength(1);
+    expect(ekran.getByTestId('kap').props['aria-label']).toBeUndefined();
+    ekran.rerender(ciz('icerik'));
+    expect(within(alan()).queryByText(/./)).toBeNull();
+    expect(ekran.getByTestId('kap').props['aria-busy']).toBe(false);
+    // Web'de yerel duyuru çağrılmaz (canlı alan okur).
+    expect(duyur).not.toHaveBeenCalled();
+  });
+
+  it('iOS/Android\'de canlı alan çizilmez (duyuru `announceForAccessibility` ile)', () => {
+    const { queryByTestId } = render(<IskeletKapsayici evre="iskelet" etiket={t('iskelet.kesfet')}><KesfetProfilIskeleti /></IskeletKapsayici>);
+    expect(queryByTestId('iskelet-duyuru')).toBeNull();
+  });
+
   it('bloklar ekran okuyucuya görünmez', () => {
     const { getByTestId } = render(<GezilerimIskeleti />);
     const grup = getByTestId('gezilerim-iskelet', { includeHiddenElements: true });
     expect(grup.props['aria-hidden']).toBe(true);
     expect(grup.props.importantForAccessibility).toBe('no-hide-descendants');
     expect(grup.props.accessibilityElementsHidden).toBe(true);
+  });
+});
+
+describe('Katman: fotoğraf solma süresi', () => {
+  it('bağlam `src/ui`\'da: varsayılan #921 süresi, `IskeletIcerik` içinde 200 ms', () => {
+    const Oku = () => {
+      const { useContext } = jest.requireActual<typeof import('react')>('react');
+      return <Text testID="sure">{String(useContext(FotoSolmaSuresi))}</Text>;
+    };
+    const disarida = render(<Oku />);
+    expect(disarida.getByTestId('sure').props.children).toBe('150');
+    const icerde = render(
+      <IskeletIcerik solarak={false}>
+        <Oku />
+      </IskeletIcerik>,
+    );
+    expect(icerde.getByTestId('sure').props.children).toBe(String(ISKELET.foto));
   });
 });
