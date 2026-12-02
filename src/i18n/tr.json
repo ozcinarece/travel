@@ -675,6 +675,10 @@
       "kartiKapat": "Kartı kapat",
       "konumum": "Konumum",
       "konumumIzinIpucu": "Konum izni gerekir"
+    },
+    "haritadan": {
+      "acilamadi": "Bu yerin bilgisi alınamadı. Tekrar dokun.",
+      "yukleniyor": "Yer bilgisi yükleniyor."
     }
   },
   "mekan": {

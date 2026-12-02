@@ -95,7 +95,7 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
 }
 
 // Web'de `altBosluk` yok sayılır (Maps JS logosu konumlanmaz; panel web'de ikincil); uzun basma yok.
-export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, onElle, haritaYuksekligi, ustBosluk = 0, sigdir, seciliId = null, hap = null }: HaritaProps) {
+export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, onElle, haritaYuksekligi, ustBosluk = 0, sigdir, seciliId = null, hap = null, onYerBas }: HaritaProps) {
   const ekran = useWindowDimensions();
   const [bolge, setBolge] = useState<HaritaBolgesi>(() => bolgeHesapla(merkez, zoomDelta(zoom), zoomDelta(zoom)));
   const olcu = useMemo(() => ({ genislik: ekran.width, yukseklik: ekran.height }), [ekran.width, ekran.height]);
@@ -137,7 +137,16 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
           mapId="GEZI_ACIK"
           disableDefaultUI
           gestureHandling="greedy"
-          onClick={() => onHaritaBas?.()}
+          onClick={(e) => {
+            // #909 KK1 · KK6: Google yerine (POI) tıklama — yalnız `placeId` iletilir; Google'ın kendi bilgi penceresi açılmaz.
+            const placeId = onYerBas ? e.detail.placeId : null;
+            if (placeId) {
+              e.stop();
+              onYerBas?.(placeId);
+              return;
+            }
+            onHaritaBas?.();
+          }}
           // #758 KK10: kullanıcı haritayı sürüklemeye başladı — bittiğinde (idle) merkez anlamlı kaydıysa ve zoom değişmediyse
           // (`kaydirmaMi`) `onKaydir`.
           onDragstart={

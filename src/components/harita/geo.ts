@@ -143,6 +143,8 @@ export const IGNE_GORUNEN_BOY = igneGorunenBoy(IGNE);
 export const KUCUK_PIN = 20;
 /** Pinin ekran kutusu (engel): daire konumun ortasında; seçili iğne konumun üstünde. */
 export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; y1: number; x2: number; y2: number } {
+  // #909 KK2: Google yeri işareti konumun üstünde (sapın ucu konumda).
+  if (p.tur === 'google') return { x1: cx - GOOGLE_PIN.cap / 2, y1: cy - GOOGLE_PIN.cap - GOOGLE_PIN.sap, x2: cx + GOOGLE_PIN.cap / 2, y2: cy };
   // #758: hap konumun üstünde (ucu konumda), nokta 14 pt, küme 34 pt.
   if (p.tur === 'hap') {
     const en = 36 + Math.min(kisaAd(p.hapMetin ?? '').length, ETIKET_EN_FAZLA) * HARF_PX;
@@ -328,6 +330,8 @@ export function gizliEtiketler(
  */
 export function pinZ(p: HaritaPini): number {
   if (p.tur === 'konum') return 5000;
+  // #909 KK2: dokunulan Google yeri seçili gibi en önde.
+  if (p.tur === 'google') return 4000;
   if (p.secili) return 4000;
   if (p.tur === 'otel') return 3000;
   // #835 KK4: ev dairesi otel gibi; numaralı daire / hap sıra numarasına göre (`z`, küçük numara üstte).
@@ -381,7 +385,17 @@ export const GUN_PIN_CAP = 24;
  * #758 KK4–KK5: v18 pinlerinin çapası — hap ucu konumda (kanvas: translate(-50%, -100%), altta pay kadar boşluk), nokta,
  * küme ve gün dairesi (KK8) merkezde. Diğer türlerde null.
  */
+/**
+ * #909 KK2 (kanvas `Harita_v32_Haritadan`): Google yeri işareti — 34 pt lacivert daire (3 pt beyaz kenar), altında 3 × 8 sap; görünüm
+ * her yanda `pay` kadar gölge payı taşır (Android bitmap'i görünüm sınırında keser).
+ */
+export const GOOGLE_PIN = { cap: 34, sap: 8, pay: 4 } as const;
+/** Google yeri işaretinin dairesinin merkezi konumun (sapın ucunun) bu kadar px üstünde. */
+export const GOOGLE_PIN_MERKEZ = GOOGLE_PIN.sap + GOOGLE_PIN.cap / 2;
+
 export function v18Capasi(p: Pick<HaritaPini, 'tur'>): { x: number; y: number } | null {
+  // #909 KK2: çapa sapın ucu (görünümün altındaki gölge payının üstü).
+  if (p.tur === 'google') return { x: 0.5, y: (GOOGLE_PIN.pay + GOOGLE_PIN.cap + GOOGLE_PIN.sap) / (2 * GOOGLE_PIN.pay + GOOGLE_PIN.cap + GOOGLE_PIN.sap) };
   if (p.tur === 'hap') return { x: 0.5, y: (V18_HAP_YUKSEKLIK + V18_HAP_PAY) / (V18_HAP_YUKSEKLIK + 2 * V18_HAP_PAY) };
   if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire') return { x: 0.5, y: 0.5 };
   return null;
@@ -472,7 +486,8 @@ export function enYakinPin(
   let enYakin: { id: string; d: number; z: number } | null = null;
   for (const p of pinler) {
     if (haric(p)) continue;
-    const basY = p.secili && !v18Capasi(p) ? (() => { const o = igneOlcusu(p); return o.boy - o.en / 2; })() : 0;
+    // #909 KK2: Google yeri işaretinin dairesi de ucun üstünde.
+    const basY = p.tur === 'google' ? GOOGLE_PIN_MERKEZ : p.secili && !v18Capasi(p) ? (() => { const o = igneOlcusu(p); return o.boy - o.en / 2; })() : 0;
     const d = Math.hypot((p.konum.lng - konum.lng) * pxLng, (p.konum.lat - konum.lat) * pxLat + basY);
     if (d > esikPx) continue;
     const z = pinZ(p);

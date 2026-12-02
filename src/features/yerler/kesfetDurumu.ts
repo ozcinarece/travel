@@ -12,7 +12,8 @@ import { VARSAYILAN_FILTRE, type Filtre } from './filtre';
  * #29: önizleme kartındaki mekan — çip önerisinden, arama sonucundan ya da listedeki pinden. #317 KK4: `pin` haritadaki öneri
  * pinine dokunarak, `rehber` çekmecenin "Rehberden" listesinden açılan seçim (`yer_eklendi` olayının kaynağı).
  */
-export type KesfetSecimi = { place_id: string; kaynak: 'oneri' | 'arama' | 'liste' | 'pin' | 'rehber' };
+// #909: `harita` = haritada dokunulan Google yerinin kartındaki "Ayrıntı"dan açıldı (panelden eklemede olay kaynağı `harita`).
+export type KesfetSecimi = { place_id: string; kaynak: 'oneri' | 'arama' | 'liste' | 'pin' | 'rehber' | 'harita' };
 
 export type KesfetDurumu = {
   filtre: Filtre;
