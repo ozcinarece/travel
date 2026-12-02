@@ -376,14 +376,18 @@ Dal silinemezse: `inputs[islem]=temizle`, `inputs[istek]=<run_id>` (ya da `hepsi
   ya da (kapı açıksa) `places-yenile`'nin en sonunda yeniden dolar. İstemci değişmez: konumlu satır bugünkü okuma yolundan
   bölgeye ve haritaya girer.
 - **Yayındaki il listesinde boş konumu doldurma (#984).** Yeniden yükleme BO düzenlemelerini sildiği için yayındaki listede
-  yapılmaz. Onun yerine `il_google_konum_isaretle(p_sehir_slug default null)` (yalnız service_role ve postgres) OSM'siz,
+  yapılmaz. Onun yerine `il_google_konum_isaretle(p_sehir_slug default null)` (yalnız service_role ve postgres) **yalnız
+  yayındaki** listelerde (slug'ı verilen liste taslaksa `55000`; taslak liste yeniden yüklemeyle dolar) OSM'siz,
   `place_id`'li, konumu boş ve görünür satırlara `konum_kaynagi = google_30g` koyar ve **yalnız sayı** döner; Google'a
   gitmez, satır silmez, ad/`neden`/sıra/`gorunur`'a ve BO "son değişiklik"e dokunmaz. BO'dan "+ Yer ekle" ile sonradan
   eklenen satırlar için de aynı çağrı. Konumu `places-yenile`'nin `il_bos` grubu getirir (kullanıcı satırlarından sonra,
   aylık 8.000 tavanı içinde, Essentials yalnız `location`); `PLACES_YENILE_ACIK` kapalıyken satır işaretli bekler, kapı
-  açılınca (ya da elle çalıştırılan turda) dolar. Çalıştırma: migration `supabase-migrate`'le gittikten sonra
-  `supabase-sql` iş akışı (workflow_dispatch), `sql` = `select public.il_google_konum_isaretle('bolu')` (bütün iller için
-  argümansız). Maliyet: satır başına 1 Essentials isteği (Bolu ≈ 26 ≈ 0,13 $, ücretsiz kota içinde), kullanıcı başına 0.
+  açılınca (ya da elle çalıştırılan turda) dolar. İşaret kalıcıdır: işaretlenip sonra BO'da gizlenen satırın işareti kalır,
+  yenilenmeye devam eder. Çalıştırma: migration `supabase-migrate`'le gittikten sonra tanı amaçlı `supabase-sql` iş akışı
+  (workflow_dispatch, postgres) bilinçli bir yazma için kullanılır: `sql` = `select public.il_google_konum_isaretle('bolu')`
+  (bütün yayındaki iller için argümansız); logda yalnız sayı. Maliyet tek seferlik değil, süresiz: işaretli satır başına
+  ayda ≈ 1 Essentials isteği (25 günde bir yenileme ya da 30 günde boşalıp yeniden dolma). Bolu ≈ 26 istek/ay ≈ 0,13 $/ay
+  (ücretsiz kota içinde); kullanıcı başına 0.
 - **Konumun kaynağı (#205).** `sehirler`, `yerler` ve `gezi_duraklari`'nda `konum_kaynagi` sütunu var. Değerleri:
   - `osm`: OSM adayının konumu, `osm_id` ile (ODbL, atıfla süresiz).
   - `elle`: BO'da haritadan işaretlenmiş konum.
