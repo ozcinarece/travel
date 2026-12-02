@@ -92,7 +92,7 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
         if (onVer && !geciciMi(m) && e.nativeEvent.actionName === 'longpress') onVer(m);
       }}
       style={s.onay}>
-      <KareOnay isaretli={m.cantada} />
+      <KareOnay isaretli={m.cantada} v37 />
       <Text style={[s.ad, m.cantada && s.adCantada]} numberOfLines={1}>
         {m.ad}
       </Text>

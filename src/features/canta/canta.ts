@@ -1,6 +1,7 @@
 // #800 Çanta v20 Parça 1 (UX önerileri kanvası r37, not `nCanta20`): eşya listesi, gezinin türü ve gezi çantasının saf
 // hesapları. Kategori ve etiket anahtarları veritabanındaki `canta_kategorileri()` / `canta_etiketleri()` ile aynı; adları tr.json'da.
 import { t } from '@/i18n';
+import { kisiRengi } from '@/lib/kisiRengi';
 import { tarihAraligi } from '@/lib/takvim';
 
 /**
@@ -367,19 +368,38 @@ export function kategoriAlanlari(k: { kategori: string | null; kategori_id: stri
 /** Çantadaki kişi (gezinin üyesi): yüz rengi kanvas sırasıyla, önce ben. */
 export type CantaKisi = { id: string; ad: string; ben: boolean; zemin: string; harf: string; foto: string | null };
 
+/** Yüz rengi: zemin ve baş harf. */
+export type YuzRengi = { zemin: string; harf: string };
+
 /**
- * Kişi sırası (kanvas `Canta_v20_KimGetirecek`): önce ben, sonra üyeler katılma sırasıyla. Yüz rengi kişiye sabit: `renk` kimlikten
- * seçer (ekran `kisiRengi` verir, #692; #806 KK+P2-5), sıra ya da üye sayısı değişse de aynı kişi aynı renkte.
+ * Kişi sırası (kanvas `Canta_v20_KimGetirecek`): önce ben, sonra üyeler katılma sırasıyla.
+ *
+ * Yüz rengi (#993 KK1, kanvas r47 `Canta_v37_KimGetirecek`): "Sen" her zaman `ben` rengini (Gece) alır. Diğer kişinin rengi
+ * kimliğinden seçilir (`kisiRengi`, #692; #806 KK+P2-5): o renk boşsa kişi onu alır, bu yüzden sıra ya da üye sayısı değişse de
+ * çoğunlukla aynı kalır. Daha önce katılan biri o renge düştüyse paletteki sıradaki boş renge geçer; palet kadar kişiye (Sen
+ * dışında 3, dört kişilik gezi) kadar iki kişi aynı renge düşmez. Bütün Çanta ekranları bu tek listeyi kullanır.
  */
 export function cantaKisileri(
   uyeler: readonly { user_id: string; display_name: string; photo_url?: string | null }[],
   benId: string | undefined,
-  renk: (kimlik: string) => { zemin: string; harf: string },
+  renk: { ben: YuzRengi; palet: readonly YuzRengi[] },
 ): CantaKisi[] {
   const sirali = [...uyeler.filter((u) => u.user_id === benId), ...uyeler.filter((u) => u.user_id !== benId)];
+  const { palet } = renk;
+  const dolu = new Set<number>();
   return sirali.map((u) => {
-    const r = renk(u.user_id);
-    return { id: u.user_id, ad: u.display_name, ben: u.user_id === benId, zemin: r.zemin, harf: r.harf, foto: u.photo_url ?? null };
+    const ben = u.user_id === benId;
+    let r = renk.ben;
+    if (!ben && palet.length > 0) {
+      let i = palet.indexOf(kisiRengi(u.user_id, palet));
+      // Palet dolduysa (beşinci kişiden sonra) kişi karma rengini korur.
+      if (dolu.size < palet.length) {
+        while (dolu.has(i)) i = (i + 1) % palet.length;
+        dolu.add(i);
+      }
+      r = palet[i];
+    }
+    return { id: u.user_id, ad: u.display_name, ben, zemin: r.zemin, harf: r.harf, foto: u.photo_url ?? null };
   });
 }
 

@@ -191,6 +191,7 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                       onIsaretle={onIsaretle}
                       onAc={onAc}
                       onSil={onSil}
+                      onKutu={m.getiren_id && !benim ? () => onKimGetiriyor(m) : undefined}
                       sag={
                         !m.getiren_id ? (
                           <>
@@ -286,6 +287,7 @@ function Satir({
   onIsaretle,
   onAc,
   onSil,
+  onKutu,
 }: {
   m: CantaMaddesi;
   /** Getirenin adı ("Sen") ya da "Üstlenilmedi": ekran okuyucu etiketine girer. */
@@ -296,10 +298,22 @@ function Satir({
   onIsaretle: (m: CantaMaddesi) => void;
   onAc: (m: CantaMaddesi) => void;
   onSil: (m: CantaMaddesi) => void;
+  /**
+   * #993 KK5: başkasının satırında kutu yalnız gösterge ("çantada"yı yalnız getiren koyar). Basma tepkisi yok, ekran okuyucu
+   * ayrı öğe olarak duymaz (satır etiketi yeter); dokunuş #992'deki "{kişi} getiriyor" bandını açar, "Ortak eşya"yı değil.
+   */
+  onKutu?: () => void;
 }) {
+  const kutu = <KareOnay isaretli={m.cantada} v37 />;
   const sol = (
     <>
-      <KareOnay isaretli={m.cantada} />
+      {onKutu ? (
+        <Pressable onPress={onKutu} hitSlop={{ top: 12, bottom: 12, left: 16, right: 6 }} accessible={false} importantForAccessibility="no" testID={`kutu-gosterge-${m.id}`}>
+          {kutu}
+        </Pressable>
+      ) : (
+        kutu
+      )}
       <Text style={[s.ad, m.cantada && s.adCantada]} numberOfLines={1}>
         {m.ad}
       </Text>

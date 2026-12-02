@@ -7764,7 +7764,67 @@ do $$ begin
   assert (select getiren_id is null from public.canta_maddeleri where ad = 'Kamp ocağı'), '#968: silinenin üstlendiği eşya Üstlenilmedi''ye döner';
 end $$;
 -- Getiren gezide değilse (ör. veri tutarsızlığı) boşaltma her üyeye açık; yine de üyeye başkasınınkini vermek kapalı (yukarıda).
+-- #993 KK3: istisnanın testi (20270114300000_canta_ustlenen_yetkisi.sql:28-29). Tutarsızlık yalnız üyelik denetimi kapalıyken kurulur.
+alter table public.canta_maddeleri disable trigger canta_maddeleri_guard;
+update public.canta_maddeleri set getiren_id = :O4 where ad = 'Kamp ocağı';
+alter table public.canta_maddeleri enable trigger canta_maddeleri_guard;
 set role authenticated;
+select pg_temp.as_user(:O2);
+do $$ begin
+  assert not public.is_owner(current_setting('test.ortak_trip')::uuid), '#993 KK3: Mert yönetici değil';
+  assert (select getiren_id from public.canta_maddeleri where ad = 'Kamp ocağı') = '80000000-0000-4000-8000-000000000014', '#993 KK3: getiren gezide değil';
+end $$;
+-- Üye eşyayı kendine alamaz (yalnız boşaltma serbest), ama boşaltabilir.
+select pg_temp.hata_bekle(format($$update public.canta_maddeleri set getiren_id = %L where ad = 'Kamp ocağı'$$, :O2), '42501');
+update public.canta_maddeleri set getiren_id = null where ad = 'Kamp ocağı';
+do $$ begin assert (select getiren_id from public.canta_maddeleri where ad = 'Kamp ocağı') is null, '#993 KK3: gezide olmayanın eşyasını her üye boşaltır'; end $$;
+
+-- #993 KK4: başkasının üstlendiği ortak eşyayı yalnız getiren ya da gezi yöneticisi (sahip) siler; üstlenilmemişi her üye siler.
+-- Silinemeyen satır hata vermez, RLS onu görmez (0 satır); uygulama Sil'i önceden "{kişi} getiriyor" bandına çevirir.
+insert into public.canta_maddeleri (trip_id, kapsam, ad, getiren_id) values (:'ortak_trip', 'ortak', 'Termos 993', :O2), (:'ortak_trip', 'ortak', 'Hamak 993', :O2);
+select pg_temp.as_user(:O3);
+insert into public.canta_maddeleri (trip_id, kapsam, ad) values (:'ortak_trip', 'ortak', 'Kibrit 993');
+do $$ declare n integer; begin
+  delete from public.canta_maddeleri where ad in ('Termos 993', 'Hamak 993');
+  get diagnostics n = row_count;
+  assert n = 0, '#993 KK4: üye başkasının üstlendiğini silemez';
+  assert (select count(*) from public.canta_maddeleri where ad in ('Termos 993', 'Hamak 993')) = 2, '#993 KK4: eşyalar yerinde';
+end $$;
+select pg_temp.as_user(:O2);
+do $$ declare n integer; begin
+  delete from public.canta_maddeleri where ad = 'Kibrit 993';
+  get diagnostics n = row_count;
+  assert n = 1, '#993 KK4: üstlenilmemişi her üye siler';
+  delete from public.canta_maddeleri where ad = 'Termos 993';
+  get diagnostics n = row_count;
+  assert n = 1, '#993 KK4: getiren kendi üstlendiğini siler';
+end $$;
+select pg_temp.as_user(:O1);
+do $$ declare n integer; begin
+  delete from public.canta_maddeleri where ad = 'Hamak 993';
+  get diagnostics n = row_count;
+  assert n = 1, '#993 KK4: gezi yöneticisi başkasının üstlendiğini siler';
+end $$;
+-- Getiren artık gezide değilse (KK3'teki tutarsızlık) her üye siler: boşaltıp silmekle aynı sonuç.
+insert into public.canta_maddeleri (trip_id, kapsam, ad) values (:'ortak_trip', 'ortak', 'Mangal 993');
+reset role;
+alter table public.canta_maddeleri disable trigger canta_maddeleri_guard;
+update public.canta_maddeleri set getiren_id = :O4 where ad = 'Mangal 993';
+alter table public.canta_maddeleri enable trigger canta_maddeleri_guard;
+set role authenticated;
+select pg_temp.as_user(:O3);
+do $$ declare n integer; begin
+  delete from public.canta_maddeleri where ad = 'Mangal 993';
+  get diagnostics n = row_count;
+  assert n = 1, '#993 KK4: gezide olmayanın üstlendiğini her üye siler';
+end $$;
+-- Kişisel madde bugünkü gibi: sahibi siler.
+insert into public.canta_maddeleri (trip_id, sahip_id, ad, kategori) values (:'ortak_trip', :O3, 'Tarak 993', 'kisisel_bakim');
+do $$ declare n integer; begin
+  delete from public.canta_maddeleri where ad = 'Tarak 993';
+  get diagnostics n = row_count;
+  assert n = 1, '#993 KK4: kişisel maddeyi sahibi siler';
+end $$;
 select pg_temp.as_user(:O1);
 
 -- KK9: kişisel madde başkasına verilir → o kişi adına ortak satır, kişisel satır silinir; çantada işareti ve özel kategori düşer.
