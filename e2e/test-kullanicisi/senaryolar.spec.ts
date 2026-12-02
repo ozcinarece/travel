@@ -98,8 +98,10 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
   await k.adim('2-kur', `Şehir yaz: ${SEHIR}`, async () => {
     const kutu = page.getByLabel(tr.geziKur.sehirEtiket);
     await kutu.tap();
+    // Ölçüm son tuşla başlar: yazma süresi dokunuş → değişiklik süresine girmez.
+    await kutu.pressSequentially(SEHIR.slice(0, -1), { delay: 60 });
     await k.olc(
-      () => kutu.pressSequentially(SEHIR, { delay: 60 }),
+      () => kutu.press(SEHIR.slice(-1)),
       () => expect(page.getByTestId('kendi-rota')).toBeVisible({ timeout: 15_000 }),
     );
   });
@@ -139,7 +141,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
   });
   await k.adim('2-kur', 'Kişi (varsa)', async () => {
     const kisi = page.locator('[data-testid^="kimlerle-"]');
-    if ((await kisi.count()) === 0) throw new Atla('seçilecek arkadaş yok (test hesabının arkadaşı yok); davet linki gönderilmedi');
+    if ((await kisi.count()) === 0) throw new Atla('"Kimlerle?" satırı yalnız arkadaşı olan hesapta çıkar; test hesabının arkadaşı yok (davet linki gönderilmedi)');
     await k.olc(() => kisi.first().tap());
   });
   await k.adim('2-kur', 'Kur (Devam: gezi oluşur)', async () => {
@@ -234,9 +236,10 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       if (!(await ekle.isVisible().catch(() => false))) throw new Error('kartta ekle düğmesi yok');
       await k.olc(() => ekle.tap(), () => bekle(1_500));
     });
-    await k.adim('3-harita', 'Güne yerleştir bildirimi (varsa)', async () => {
+    await k.adim('3-harita', 'Güne yerleştir bildirimi', async () => {
+      // KK2.3: "+ Ekle" sonrası bildirim beklenir; çıkmazsa hata (atlanmaz).
       const bildirim = page.getByTestId('gune-yerlestir-bildirimi');
-      if (!(await bildirim.waitFor({ timeout: 4_000 }).then(() => true, () => false))) throw new Atla('Yer ekle haritasında güne yerleştir bildirimi çıkmadı');
+      if (!(await bildirim.waitFor({ timeout: 4_000 }).then(() => true, () => false))) throw new Error('"+ Ekle" sonrası güne yerleştir bildirimi çıkmadı');
       const kutu = page.getByTestId('gune-yerlestir-kutular').getByRole('button').first();
       if (await kutu.isVisible().catch(() => false)) await k.olc(() => kutu.tap(), () => bekle(1_000));
     });
@@ -257,14 +260,14 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       });
       await bekle(700);
       const sonra = (await sayfa.boundingBox())?.y ?? 0;
-      const hal = await tutamak.getAttribute('aria-valuetext');
+      // Tutamağın erişilebilir metni bölge adı içerebilir; kayda yalnız sayfanın üst kenarı (px) yazılır.
       if (Math.abs(sonra - once) < 4) {
         // Sürükleme işlemediyse tutamağa dokunma (aynı yükseklik değişimini sağlar) denenir; kayıtta belirtilir.
         await tutamak.tap();
         await bekle(700);
-        return `sürükleme yüksekliği değiştirmedi, dokunuşla: ${await tutamak.getAttribute('aria-valuetext')}`;
+        return `sürükleme yüksekliği değiştirmedi, dokunuşla: üst kenar ${Math.round((await sayfa.boundingBox())?.y ?? 0)} px`;
       }
-      return `hal: ${hal ?? '?'}`;
+      return `üst kenar ${Math.round(once)} → ${Math.round(sonra)} px`;
     };
     await k.adim('3-harita', 'Alt sayfa: tam', () => cek(90));
     await k.adim('3-harita', 'Alt sayfa: yarım', () => cek(470));
@@ -383,7 +386,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     let davetYolu: string | null = null;
     await k.adim('7-paylas', 'Paylaş çekmecesi', async () => {
       await geziSekmesi();
-      await k.olc(() => dugme(tr.seyahatV7.paylas).tap(), () => expect(page.getByTestId('paylasim-cekmecesi')).toBeVisible({ timeout: 10_000 }));
+      await k.olc(() => dugme(tr.seyahatV7.paylas).tap(), () => expect(dugme(tr.paylasim.linkiGonder).last()).toBeVisible({ timeout: 10_000 }));
     });
     await k.adim('7-paylas', 'Linki gönder', async () => {
       const once = (await paylasilan()).length;

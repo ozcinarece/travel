@@ -32,8 +32,8 @@ export type Adim = {
 export class Atla extends Error {}
 
 /** Loga ve ozet.json'a giden metinden gizli değerleri siler. Saf; test edilebilir. */
-export function gizle(metin: string): string {
-  return metin
+export function gizle(metin: string, tirnaklar = false): string {
+  const temiz = metin
     .replace(/eyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]+/g, '<jwt>')
     .replace(/\bsb_(?:secret|publishable)_[\w-]+/g, '<anahtar>')
     .replace(/\bAIza[\w-]{30,}/g, '<anahtar>')
@@ -41,12 +41,14 @@ export function gizle(metin: string): string {
     .replace(/\/r\/(?:g\/|h\/)?[A-Za-z0-9_-]{6,}/g, '/r/***')
     .replace(/https?:\/\/[^\s"')]+/g, (u) => u.split('?')[0].split('#')[0])
     .slice(0, 400);
+  // Konsol iletilerinde tırnak içindeki değerler (ör. yer adı, sunucu yanıtı) yazılmaz; ozet.json'da Google içeriği olmasın.
+  return tirnaklar ? temiz.replace(/"[^"]{3,}"|'[^']{3,}'|“[^”]{3,}”/g, '"…"') : temiz;
 }
 
 const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function goruntuIzi(page: Page): Promise<string> {
-  const b = await page.screenshot({ type: 'jpeg', quality: 35, scale: 'css', animations: 'allow', caret: 'initial' });
+  const b = await page.screenshot({ type: 'jpeg', quality: 35, scale: 'css', animations: 'allow', caret: 'hide' });
   return createHash('sha1').update(b).digest('hex');
 }
 
@@ -71,9 +73,9 @@ export class Kayit {
   /** Konsol hataları ve Google'a giden istek sayıları (aynı bağlamdaki ikinci sayfa da eklenebilir). */
   dinle(page: Page) {
     page.on('console', (m) => {
-      if (m.type() === 'error') this.konsol.push(gizle(m.text()));
+      if (m.type() === 'error') this.konsol.push(gizle(m.text(), true));
     });
-    page.on('pageerror', (e) => this.konsol.push(gizle(`pageerror: ${e.message}`)));
+    page.on('pageerror', (e) => this.konsol.push(gizle(`pageerror: ${e.message}`, true)));
     page.on('request', (r) => {
       const u = r.url();
       if (/^https:\/\/maps\.googleapis\.com\/maps\/api\/js\b/.test(u)) this.google.maps_js += 1;
@@ -142,8 +144,9 @@ export class Kayit {
     const t0 = Date.now();
     await eylem();
     let sure: number | null = null;
+    let dur = false;
     const gorsel = (async () => {
-      while (Date.now() - t0 < sinirMs) {
+      while (!dur && Date.now() - t0 < sinirMs) {
         if ((await goruntuIzi(this.page)) !== once) {
           sure = Date.now() - t0;
           return;
@@ -151,11 +154,16 @@ export class Kayit {
       }
     })();
     let tamam: number | null = null;
-    if (sonuc) {
-      await sonuc();
-      tamam = Date.now() - t0;
+    try {
+      if (sonuc) {
+        await sonuc();
+        tamam = Date.now() - t0;
+      }
+    } finally {
+      // Sonuç gelmezse (hata) görüntü yoklaması durur; sonraki adımın ölçümüne karışmaz.
+      if (tamam === null && sonuc) dur = true;
+      await gorsel;
     }
-    await gorsel;
     const o = { sure_ms: sure, tamam_ms: tamam };
     if (this.gecerli) {
       this.gecerli.sure_ms = o.sure_ms;

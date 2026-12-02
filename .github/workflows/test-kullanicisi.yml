@@ -3,12 +3,13 @@ name: test-kullanicisi
 # #995 Test kullanıcısı: gerçek web uygulamasını (yayındaki web çıktısı = main'in web-yayin çıktısı, gerçek Supabase, gerçek Google
 # Haritalar web anahtarı) telefon boyutunda (390×844, dokunmatik) bir test hesabıyla kullanır. Her adımda adlandırılmış ekran
 # görüntüsü, bütün koşunun videosu ve ozet.json (adım, süre, hata, konsol hataları) artifact olarak 7 gün tutulur.
-# Artifact'larda Google haritası var: repoya ya da issue'ya EKLENMEZ (KK6). Kullanım: docs/ekip/test-kullanicisi.md.
+# Görüntüler ve video yalnız TEST_KULLANICISI_SIFRE ile şifreli yüklenir (secret yoksa yalnız ozet.json); Google haritası
+# içerdikleri için repoya ya da issue'ya EKLENMEZ (KK6). Kullanım ve şifre çözme: docs/ekip/test-kullanicisi.md.
 #
 # Giriş (uygulamaya giriş ekranı ya da şifre yolu eklenmez): service_role anahtarı çalışma anında Yönetim API'sinden alınır ve
 # maskelenir; Admin API test kullanıcısını oluşturur ya da bulur ve tek kullanımlık giriş bağlantısı üretir; oturum o bağlantının
 # dönüşünden alınıp tarayıcıya verilir (scripts/test-kullanicisi.mjs). Gerekli secret: SUPABASE_ACCESS_TOKEN (var olan).
-# İsteğe bağlı depo değişkenleri: APP_DOMAIN (web-yayin ile aynı), TEST_KULLANICISI_EPOSTA (varsayılan test-kullanicisi@APP_DOMAIN).
+# Görüntüler için secret: TEST_KULLANICISI_SIFRE (Ece tanımlar). İsteğe bağlı depo değişkenleri: APP_DOMAIN (web-yayin ile aynı), TEST_KULLANICISI_EPOSTA (varsayılan test-kullanicisi@APP_DOMAIN).
 on:
   workflow_dispatch:
     inputs:
@@ -91,6 +92,34 @@ jobs:
             '
           fi
           rm -f "$TK_OTURUM"
+      # KK6: repo herkese açık; açık bir deponun artifact'ını her GitHub kullanıcısı indirebilir. Ekran görüntüleri ve video
+      # (Google haritası içerir) yalnız TEST_KULLANICISI_SIFRE ile şifreli yüklenir (AES-256-CBC, PBKDF2; parola ortamdan,
+      # komut satırında değil). Secret yoksa yalnız ozet.json yüklenir (Google içeriği yok) ve iş özetine not düşülür.
+      - name: Görüntüleri şifrele
+        if: always()
+        shell: bash
+        env:
+          TK_SIFRE: ${{ secrets.TEST_KULLANICISI_SIFRE }}
+        run: |
+          mkdir -p "$TK_CIKTI"
+          cd "$TK_CIKTI"
+          if [ -z "$(find . -mindepth 1 -maxdepth 1 ! -name ozet.json -print -quit)" ]; then echo "yüklenecek görüntü yok"; exit 0; fi
+          if [ -n "$TK_SIFRE" ]; then
+            find . -mindepth 1 -maxdepth 1 ! -name ozet.json -printf '%P\0' \
+              | tar --null -czf - -T - \
+              | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:TK_SIFRE -out "$RUNNER_TEMP/goruntuler.tar.gz.enc"
+            find . -mindepth 1 -maxdepth 1 ! -name ozet.json -exec rm -rf {} +
+            mv "$RUNNER_TEMP/goruntuler.tar.gz.enc" .
+            echo "ekran görüntüleri ve video şifrelendi: goruntuler.tar.gz.enc"
+          else
+            find . -mindepth 1 -maxdepth 1 ! -name ozet.json -exec rm -rf {} +
+            echo "::warning::TEST_KULLANICISI_SIFRE secret'ı yok; ekran görüntüleri ve video yüklenmedi (yalnız ozet.json)."
+            {
+              echo "> **Ekran görüntüleri ve video yüklenmedi:** \`TEST_KULLANICISI_SIFRE\` secret'ı tanımlı değil. Görüntülerde Google"
+              echo "> haritası var ve depo herkese açık; şifresiz yüklenmez. Secret'ı Ece tanımlar (docs/ekip/test-kullanicisi.md)."
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Özet
         if: always()
         run: |
@@ -104,7 +133,7 @@ jobs:
               ...o.adimlar.map((a) => `| ${a.no} | ${a.senaryo} | ${a.adim.replace(/\|/g, "/")} | ${a.durum} | ${a.sure_ms ?? "-"} ms | ${a.tamam_ms ?? "-"} ms |`)];
             console.log(s.join("\n"));
           ' "$f" >> "$GITHUB_STEP_SUMMARY"
-      # KK6: 7 gün; ekran görüntülerinde Google haritası var — indirilir, repoya ya da issue'ya eklenmez.
+      # KK6: 7 gün. İçerik: ozet.json + (secret varsa) şifreli goruntuler.tar.gz.enc. Repoya ya da issue'ya eklenmez.
       - name: Artifact
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

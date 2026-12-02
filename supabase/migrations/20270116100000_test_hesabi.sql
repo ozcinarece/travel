@@ -4,8 +4,10 @@
 -- 1. `profiles.test_hesabi` (varsayılan false). Yalnız sunucu (service_role / postgres) değiştirir; istemci rolleri
 --    (anon, authenticated) kendi satırında bile true yapamaz, true olanı da geri alamaz (tetikleyici, 42501).
 -- 2. Metrik ve büyüme sayımları test hesaplarını saymaz: sayımlar olay / seyahat / paylaşım tablolarını doğrudan değil,
---    test hesaplarını süzen `sayim_*` görünümlerinden okur. Ürün davranışı (ör. profil kapağı, davet amacı) ham tabloyu okumaya
---    devam eder; test hesabı uygulamayı gerçek kullanıcı gibi görür. Yeniden tanımlanan sayımlar (gövdeler önceki son
+--    test hesaplarını süzen `sayim_*` görünümlerinden okur. Bu, kullanıcıya görünen iki sayımı da kapsar: gezinin "N kişi aldı"
+--    sayısı (gezi_alinma_sayisi) ve BO ana sayfa "en çok alınan" seçimi (ana_sayfa_en_cok_alinan) test hesaplarının
+--    alımlarını saymaz. Diğer ürün davranışı (ör. profil kapağı, davet amacı) ham tabloyu okumaya devam eder; test hesabı
+--    uygulamayı gerçek kullanıcı gibi görür. Yeniden tanımlanan sayımlar (gövdeler önceki son
 --    tanımlarla aynı, yalnız kaynak tablo adı değişti): yonetim_genel_temel (20261031, 20261101'de yeniden adlandırıldı),
 --    yonetim_paylasim_hunisi (20261223), yonetim_olcum_hunisi (20261231200000), gezi_alinma_sayisi (20261028),
 --    ana_sayfa_en_cok_alinan (20261019). Bu fonksiyonları yeniden tanımlayan migration `sayim_*` görünümlerini korumalı.

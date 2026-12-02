@@ -1,7 +1,7 @@
 // #995 Test kullanıcısı: giriş ve temizlik (iş akışı `test-kullanicisi`). Uygulamaya giriş ekranı ya da şifre yolu EKLENMEZ.
 //
 //   node scripts/test-kullanicisi.mjs hazirla   → anahtar, kullanıcı, tek kullanımlık giriş bağlantısı, oturum, eski gezilerin silinmesi
-//   node scripts/test-kullanicisi.mjs temizle   → koşu sonunda test hesabının gezilerini yine siler (oturum dosyasıyla)
+//   node scripts/test-kullanicisi.mjs temizle   → koşu sonunda test hesabının gezilerini yine siler ve oturumu kapatır (logout, global)
 //
 // Akış (hazirla):
 // 1. service_role anahtarı çalışma anında Yönetim API'sinden alınır ve hemen maskelenir (servis-anahtari.mjs).
@@ -214,6 +214,13 @@ async function temizle() {
     return;
   }
   console.log(`koşu sonu · silinen gezi: ${await temizlikCagir(taban, anon, token)}`);
+  // Oturum kapatılır (scope=global): yenileme token'ı geçersiz olur; koşudan sonra hiçbir yerde kullanılamaz.
+  const cikis = await fetch(`${taban}/auth/v1/logout?scope=global`, {
+    method: 'POST',
+    headers: { apikey: anon, authorization: `Bearer ${token}` },
+  });
+  console.log(`oturum kapatıldı (HTTP ${cikis.status})`);
+  if (!cikis.ok) process.exitCode = 1;
 }
 
 // Yalnız doğrudan çalıştırılınca (testler saf yardımcıları içe aktarır).
