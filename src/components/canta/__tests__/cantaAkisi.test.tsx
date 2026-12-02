@@ -1764,7 +1764,29 @@ describe('#932 KK11 Gezi › Benim çantam: bant artısı', () => {
     } finally {
       casus.mockRestore();
     }
-  });
+  }, 15000);
+
+  it('#978 KK4 (Android adjustResize, web): örtüşme 0 olsa da kutu odaktaysa üstlenilen satıra kayılmaz', async () => {
+    mockDb.tablolar.canta_maddeleri.push(MADDE({ id: 'o1', kapsam: 'ortak', sahip_id: null, getiren_id: 'ben', ad: 'Şarj kablosu', kategori: 'elektronik', created_at: '2026-11-30T10:00:02Z' }));
+    const proto = (TextInput as unknown as { prototype: { isFocused: () => boolean } }).prototype;
+    const odakta = jest.spyOn(proto, 'isFocused').mockReturnValue(true);
+    const kaydir = (ScrollView as unknown as { prototype: { scrollTo: jest.Mock } }).prototype.scrollTo;
+    try {
+      render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+      await waitFor(() => expect(screen.getByTestId('ustlenilen-o1')).toBeTruthy());
+      fireEvent(screen.getByTestId('benim-cantam-liste'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } } });
+      fireEvent(screen.getByTestId('grup-ustlenilen'), 'layout', { nativeEvent: { layout: { x: 0, y: 400, width: 390, height: 120 } } });
+      fireEvent(screen.getByTestId('ustlenilen-o1'), 'layout', { nativeEvent: { layout: { x: 0, y: 40, width: 390, height: 40 } } });
+      fireEvent.press(screen.getByRole('button', { name: 'Elektroniğe eşya ekle' }));
+      kaydir.mockClear();
+      fireEvent.changeText(kutu(), 'şarj kablosu');
+      fireEvent.press(screen.getByTestId('satir-ici-ekle'));
+      expect(screen.getByTestId('satir-ici-uyari').props.children).toBe('Şarj kablosu üstlendiğin ortak eşyalarda zaten var');
+      expect(kaydir).not.toHaveBeenCalled();
+    } finally {
+      odakta.mockRestore();
+    }
+  }, 15000);
 
   it('öz-inceleme 3 · 8: bant gezide tek etiketle okunur; açık kutunun bandı kalkarsa (son eşya çıktı) kutu kapanır', async () => {
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));

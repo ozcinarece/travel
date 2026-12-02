@@ -70,8 +70,9 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
   useEffect(() => {
     if (!varUyari) return;
     if (cizilenler.has(varUyari.anahtar)) satiraKaydir(varUyari.anahtar);
-    // #978 KK4: klavye açıkken kayılmaz (odaktaki kutu ve altındaki metin ekrandan çıkardı); vurgu ve metin yeter.
-    else if (ustlenilenler.has(varUyari.anahtar) && klavye === 0) satiraKaydir(ustlenilenSatiri(varUyari.anahtar));
+    // #978 KK4: klavye açıkken kayılmaz (odaktaki kutu ve altındaki metin ekrandan çıkardı); vurgu ve metin yeter. Android'de
+    // (adjustResize) ve web'de örtüşme klavye açıkken de 0 olabilir: kutu odaktaysa da klavye açık sayılır.
+    else if (ustlenilenler.has(varUyari.anahtar) && klavye === 0 && !ekleme?.kutu.current?.isFocused()) satiraKaydir(ustlenilenSatiri(varUyari.anahtar));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız yeni "zaten var" olayında
   }, [varUyari]);
   const uyari = varUyari?.metin ?? null;
