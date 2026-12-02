@@ -47,7 +47,6 @@ import {
   ortakOzeti,
   ustlendiklerim,
   ustlenmeSayilari,
-  vurguAnahtari,
   type CantaMaddesi,
   type Esya,
   type OzelKategori,
@@ -258,7 +257,6 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   const ozet = ortakOzeti(ortak);
   // #968 KK1: ortak listedeki "kategori|ad" anahtarları ("zaten var"; kategorisiz eski madde "Diğer") ve bant anahtarları (kutu
   // koruması).
-  const ortakAnahtarlari = new Set(ortakKategorili(ortak).map(vurguAnahtari));
   const ortakBantlari = ortakGruplari(ortak).map((g) => g.anahtar);
   // #968 KK5: gezi yöneticisi (sahip) başkasının üstlendiğini de değiştirir.
   const yonetici = uyeler.some((u) => u.user_id === benId && u.role === 'owner');
@@ -369,7 +367,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   // Eşya listeme yazılmaz). Aynı ad o kategoride ortak listede varsa eklenmez, mevcut satır vurgulanır.
   const ortakEkleme = useKategoriyeEkle({
     hazir: true,
-    mevcut: (ad, k) => ortakAnahtarlari.has(vurguAnahtari({ ad, ...k })),
+    mevcut: (ad, k) => kategorideAyni(ortakKategorili(ortak), ad, k)?.ad,
     varMetni: (ad) => t('canta.v36.zatenVar', { ad }),
     ekle: async (ad, k) => {
       hataKapat();
