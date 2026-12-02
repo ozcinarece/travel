@@ -18,6 +18,8 @@ type Props = {
   devreDisi?: boolean;
   /** Metnin solunda 14 px ikon (kanvas: Önizle). */
   ikon?: ReactNode;
+  /** #944 KK2: ekran okuyucunun okuduğu ad görünen yazıdan farklıysa (ör. "Hiçbiri" → bağlamlı ad). Yoksa görünen yazı. */
+  erisimEtiketi?: string;
 };
 
 const RENK: Record<Tur, { zemin: string; metin: string; cerceve: string }> = {
@@ -33,11 +35,12 @@ const RENK: Record<Tur, { zemin: string; metin: string; cerceve: string }> = {
  * ikincil = beyaz + 1,5 px Çizgi çerçeve + Gece yazı (Geçmiş, 13 px, 14 yan); birincil = Gece + beyaz yazı;
  * tehlikeMetin = zeminsiz, çerçevesiz kırmızı metin (#933, 40 px dokunma alanı korunur, 8 yan).
  */
-export function Hap({ baslik, onPress, tur = 'ikincil', kucuk, yukleniyor, devreDisi, ikon }: Props) {
+export function Hap({ baslik, onPress, tur = 'ikincil', kucuk, yukleniyor, devreDisi, ikon, erisimEtiketi }: Props) {
   const r = RENK[tur];
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={erisimEtiketi}
       accessibilityState={{ disabled: !!yukleniyor || !!devreDisi, busy: !!yukleniyor }}
       disabled={yukleniyor || devreDisi}
       onPress={onPress}
@@ -46,6 +49,9 @@ export function Hap({ baslik, onPress, tur = 'ikincil', kucuk, yukleniyor, devre
         kucuk ? s.kucuk : tur === 'tehlikeMetin' ? s.metinDugme : tur === 'ikincil' ? s.ikincil : s.dolu,
         { backgroundColor: r.zemin, borderColor: r.cerceve },
         (pressed || yukleniyor || devreDisi) && s.basili,
+        // #944 KK1: zeminsiz, çerçevesiz kırmızı metin kapalıyken 0,7'de açık halinden ayırt edilmiyor; kapalıyken 0,45
+        // (basılı an ve yükleniyor 0,7 kalır).
+        devreDisi && !yukleniyor && tur === 'tehlikeMetin' && s.kapaliMetin,
       ]}>
       {yukleniyor ? <ActivityIndicator size="small" color={r.metin} /> : ikon}
       <Text style={[s.metin, !kucuk && (tur === 'birincil' || tur === 'vurgu') && s.metinBuyuk, { color: r.metin }]}>{baslik}</Text>
@@ -60,6 +66,7 @@ const s = StyleSheet.create({
   metinDugme: { paddingHorizontal: 8 },
   kucuk: { height: 34, paddingHorizontal: 12, borderRadius: 10 },
   basili: { opacity: 0.7 },
+  kapaliMetin: { opacity: 0.45 },
   metin: { fontFamily: yazi.ekstra, fontSize: 13 },
   metinBuyuk: { fontSize: 14 },
 });

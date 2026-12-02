@@ -18,7 +18,7 @@ type Props = {
   adresler: Record<string, string>;
   onOnayla: (o: KapakOnerisi) => Promise<void>;
   /** "Hiçbiri" (hedefin bekleyen bütün önerileri reddedilir; #891 KK2: toplu sayfada da). */
-  ikincil: { baslik: string; onPress: () => Promise<void> | void };
+  ikincil: { baslik: string; onPress: () => Promise<void> | void; /** #944 KK2: ekran okuyucudaki bağlamlı ad. */ erisimEtiketi?: string };
   /** #891 KK2: toplu sayfada "Geç" (karar yok, sıradaki hedef); #933 KK3: Başkası'ndan sonra, Hiçbiri'den ayrı. */
   gec?: { baslik: string; onPress: () => void };
   /** #891 KK1: hedefin şimdiki kapağı; varsa önerinin yanında küçük "Şimdiki" görseli (toplu sayfa). */
@@ -142,7 +142,7 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, gec, simd
           {gec ? <Hap baslik={gec.baslik} devreDisi={!!mesgul} onPress={gec.onPress} /> : null}
         </View>
         {/* #933 KK3: Hiçbiri (geri dönüşsüz ret) en sonda, 12 px aralıklı kırmızı metin düğmesi; Geç ile karışmasın. */}
-        <Hap tur="tehlikeMetin" baslik={ikincil.baslik} yukleniyor={mesgul === 'ikincil'} devreDisi={!!mesgul} onPress={() => void calistir('ikincil', ikincil.onPress)} />
+        <Hap tur="tehlikeMetin" baslik={ikincil.baslik} erisimEtiketi={ikincil.erisimEtiketi} yukleniyor={mesgul === 'ikincil'} devreDisi={!!mesgul} onPress={() => void calistir('ikincil', ikincil.onPress)} />
       </View>
     </View>
   );
@@ -183,6 +183,7 @@ export function HedefinOnerilenKapagi({
       }}
       ikincil={{
         baslik: ty('kapakOneri.hicbiri'),
+        erisimEtiketi: ty('kapakOneri.hicbiriErisim'),
         onPress: async () => {
           if (!window.confirm(hicbiriOnayMetni(oneriler.length))) return;
           await kapakOnerileriniReddet(hedef, id);
@@ -209,6 +210,8 @@ const s = StyleSheet.create({
   not: { fontFamily: yazi.normal, fontSize: 11.5, lineHeight: 16.7, color: yRenk.ikincil },
   hata: { fontFamily: yazi.yari, fontSize: 11.5, color: yRenk.hata },
   // #933 KK3: Onayla · Başkası · Geç kendi arasında 8 px; Hiçbiri gruptan 12 px ayrı (alt satıra inerse sola hizalı).
+  // #944 KK3: "12 px" düğmelerin dokunma alanları arasıdır. Önceki düğmeden (Geç, Başkası ya da Onayla) "Hiçbiri" yazısına
+  // görünen aralık ~21,5 px: `gap: 12` + Hiçbiri'nin saydam 1,5 px çerçevesi + 8 px yan dolgusu (`Hap` metinDugme). Kod bilerek böyle.
   dugmeler: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   anaDugmeler: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   // Yalnız ekran okuyucu için: 1 px, taşan kısım kırpılır, saydam.
