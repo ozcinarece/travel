@@ -2128,18 +2128,11 @@
       "sil": "Sil",
       "yuklenemedi": "Eşya listen açılamadı.",
       "tekrarDene": "Tekrar dene",
-      "yeniYerTutucu": "Yeni eşya yaz…",
       "ekle": "Ekle",
-      "kategoriSecici": "Kategori: {kategori}",
-      "turSecici": "Gezi türü: {tur}",
       "geziTuru": "Gezi türü",
       "tamam": "Tamam",
       "kapat": "Kapat",
-      "hap": "{ad} ({n})",
-      "sutunEsya": "Eşya",
-      "sutunKategori": "Kategori",
-      "sutunTur": "Gezi türü",
-      "satirEtiketi": "{ad}, {kategori}, {tur}"
+      "hap": "{ad} ({n})"
     },
     "esya": {
       "baslikEkle": "Eşya ekle",
@@ -2258,6 +2251,31 @@
       "baslik": "Çanta",
       "hazir": "{n}/{m} hazır",
       "ustlenilmedi": "{n} eşya üstlenilmedi"
+    },
+    "v36": {
+      "kategoriyeEkle": {
+        "elektronik": "Elektroniğe eşya ekle",
+        "kamp_ekipmani": "Kamp ekipmanına eşya ekle",
+        "kisisel_bakim": "Kişisel bakıma eşya ekle",
+        "kiyafet": "Kıyafet kategorisine eşya ekle",
+        "belgeler": "Belgelere eşya ekle",
+        "saglik": "Sağlık kategorisine eşya ekle",
+        "plaj": "Plaj kategorisine eşya ekle",
+        "bebek": "Bebek kategorisine eşya ekle",
+        "cocuk": "Çocuk kategorisine eşya ekle",
+        "yiyecek": "Yiyecek ve içeceğe eşya ekle",
+        "diger": "Diğer kategorisine eşya ekle"
+      },
+      "kategoriyeEkleOzel": "{kategori} kategorisine eşya ekle",
+      "kutuEtiketi": "{kategori} · eşyanın adı",
+      "turEkle": "+ Tür",
+      "eklendi": "Eklendi",
+      "eklendiDuyuru": "{ad} eklendi",
+      "zatenVar": "{ad} bu kategoride zaten var",
+      "satirEtiketi": "{ad}, {tur}",
+      "satirEklendi": "{ad}, {tur}, eklendi",
+      "bantEtiketi": "{kategori}, {n} eşya",
+      "bantEtiketiGezi": "{kategori}, {m} eşyadan {n} tanesi hazır"
     }
   }
 }

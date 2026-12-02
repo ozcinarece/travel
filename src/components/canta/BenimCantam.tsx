@@ -5,15 +5,20 @@
 // "Ver" ve "Bu geziden çıkar"; uzun basınca "Başkasına ver" (#817 KK2; gezide başka üye yoksa yok). Altta solda "Profil listenden
 // otomatik doldu" (yalnız ilk açılışta), sağda "+ Eşya ekle" (→ Hızlı ekle). Boşken (#806 KK+T3) ortada "Çantan boş", açıklama ve
 // çerçeveli "Listemden doldur". Hata ve Geri al alttaki koyu bantta (`bant`).
-import type { ReactNode } from 'react';
+// #932 (kanvas r46 `Canta_v36_GeziArti`, #900 v29 renkleri): kategori bantları kategori renginde (ikon + BÜYÜK HARF ad + x/y);
+// `ekleme` verilince bandın sağında artı ve bandın altında satır içi kutu (KK11; "Hangi gezilerde?" yok). Eklenen satır 1,5 sn açık
+// yeşil + "Eklendi" (KK8). Liste, açık kutu klavyenin ya da alttaki alanın üstünde kalacak şekilde kayar (KK6).
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { KaydirilirSatir } from '@/components/listem/KaydirilirSatir';
-import { geciciMi, kategoriGruplari, type CantaMaddesi, type OzelKategori } from '@/features/canta/canta';
+import { geciciMi, grupSecimi, kategoriGruplari, vurguAnahtari, yenilerOnde, type CantaMaddesi, type OzelKategori } from '@/features/canta/canta';
 import { t } from '@/i18n';
+import { klavyeyiKapatanAlan } from '@/lib/klavye';
 import { cantaV20, renk, yazi } from '@/theme';
 
 import { AltAlan, cantaStil, CerceveliDugme, KareOnay, KategoriBandi, KucukTuruncuDugme, useBantBoslugu } from './CantaParcalari';
+import { EklendiYazisi, RenkliKategoriBandi, SatirIciKutu, useKlavyeOrtusmesi, useKutuKaydirma, vurguZemini, type useKategoriyeEkle } from './KategoriyeEkle';
 
 type Props = {
   maddeler: CantaMaddesi[];
@@ -35,15 +40,31 @@ type Props = {
   /** KK9 · #817 KK2: kaydırınca "Ver" ve uzun bas → "Başkasına ver"; gezide başka üye yoksa verilmez. */
   onVer?: (m: CantaMaddesi) => void;
   onEsyaEkle: () => void;
+  /** #932 KK11: bant artısı ve satır içi kutu (durum ekranda, `useKategoriyeEkle`). */
+  ekleme?: ReturnType<typeof useKategoriyeEkle>;
 };
 
 const sayi = (ogeler: CantaMaddesi[]) => t('canta.benim.grupSayi', { n: ogeler.filter((m) => m.cantada).length, m: ogeler.length });
 
-export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, ust, bant, otomatikDoldu, onDoldur, onIsaretle, onCikar, onOrtaga, onVer, onEsyaEkle }: Props) {
+export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, ust, bant, otomatikDoldu, onDoldur, onIsaretle, onCikar, onOrtaga, onVer, onEsyaEkle, ekleme }: Props) {
   const bos = maddeler.length + ustlendiklerim.length === 0;
   const gruplar = kategoriGruplari(maddeler, ozelKategoriler);
   // #822 KK3: bant görünürken son satır bandın altında kalmasın.
   const { altBosluk, olcum } = useBantBoslugu(bant);
+  // #932 KK6: klavye açıkken liste klavyenin örttüğü kadar uzar; açık kutu klavyenin (Android'de küçülen pencerede alttaki alanın)
+  // üstünde kalır.
+  const kok = useRef<View>(null);
+  const { ortusme: klavye, yerlesti } = useKlavyeOrtusmesi(kok);
+  const { kaydirma, kaydirmaOlaylari, grupYerlesti, kutuYerlesti, satirYerlesti, satiraKaydir } = useKutuKaydirma(ekleme?.acik?.anahtar ?? null, klavye > 0 ? klavye : altBosluk);
+  const listeAlti = klavye > 0 ? Math.max(altBosluk, klavye + 8) : altBosluk;
+  // KK10: "zaten var" satırı görünür alana kayar; kutunun altında kısa uyarı (satır görünse de).
+  const cizilenler = new Set(gruplar.flatMap((g) => g.ogeler.map(vurguAnahtari)));
+  const varUyari = ekleme?.uyari ?? null;
+  useEffect(() => {
+    if (varUyari && cizilenler.has(varUyari.anahtar)) satiraKaydir(varUyari.anahtar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız yeni "zaten var" olayında
+  }, [varUyari]);
+  const uyari = varUyari ? t('canta.v36.zatenVar', { ad: varUyari.ad }) : null;
   const onay = (m: CantaMaddesi) => (
     <Pressable
       accessibilityRole="checkbox"
@@ -66,10 +87,16 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
     </Pressable>
   );
   return (
-    <View style={cantaStil.ekran}>
+    <View ref={kok} onLayout={yerlesti} style={cantaStil.ekran} {...(ekleme ? klavyeyiKapatanAlan : {})}>
       {ust}
 
-      <ScrollView contentContainerStyle={{ paddingBottom: altBosluk }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={kaydirma}
+        {...kaydirmaOlaylari}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: listeAlti }}
+        showsVerticalScrollIndicator={false}
+        testID="benim-cantam-liste">
         {bos ? (
           <View style={s.bos}>
             <Text accessibilityRole="header" style={s.bosBaslik}>
@@ -92,33 +119,63 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
           </View>
         ) : null}
 
-        {gruplar.map((g) => (
-          <View key={g.anahtar}>
-            <KategoriBandi baslik={g.baslik} sayi={sayi(g.ogeler)} />
-            {g.ogeler.map((m) => (
-              <KaydirilirSatir
-                key={m.id}
-                etiket={m.ad}
-                metin={t('canta.benim.cikar')}
-                genislik={104}
-                kose={0}
-                onCikar={() => onCikar(m)}
-                ek={onVer ? { metin: t('canta.ver.dugme'), zemin: renk.ana, genislik: 92, onPress: () => onVer(m) } : undefined}>
-                <View style={s.satir}>
-                  {onay(m)}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('canta.v28.ortagaEtiket', { ad: m.ad })}
-                    onPress={() => onOrtaga(m)}
-                    hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                    style={({ pressed }) => [s.ortak, pressed && { opacity: 0.6 }]}>
-                    <Text style={s.ortakMetin}>{t('canta.v28.ortaga')}</Text>
-                  </Pressable>
-                </View>
-              </KaydirilirSatir>
-            ))}
-          </View>
-        ))}
+        {gruplar.map((g) => {
+          const k = grupSecimi(g.anahtar);
+          const acik = ekleme?.acik?.anahtar === g.anahtar ? ekleme.acik : null;
+          return (
+            <View key={g.anahtar} onLayout={grupYerlesti(g.anahtar)}>
+              <RenkliKategoriBandi
+                k={k}
+                baslik={g.baslik}
+                sayi={sayi(g.ogeler)}
+                etiket={t('canta.v36.bantEtiketiGezi', { kategori: g.baslik, n: g.ogeler.filter((m) => m.cantada).length, m: g.ogeler.length })}
+                onArti={ekleme ? () => ekleme.ac(k) : undefined}
+              />
+              {ekleme && acik ? (
+                <SatirIciKutu
+                  key={acik.n}
+                  k={k}
+                  baslik={g.baslik}
+                  kutu={ekleme.kutu}
+                  ad={ekleme.ad}
+                  onAd={ekleme.adYaz}
+                  onEkle={ekleme.gonder}
+                  onBlur={() => ekleme.odakGitti(acik.n)}
+                  mesgul={ekleme.mesgul}
+                  onLayout={kutuYerlesti}
+                  uyari={uyari}
+                />
+              ) : null}
+              {yenilerOnde(g.ogeler, ekleme?.yeniler ?? []).map((m) => {
+                const vurgu = ekleme?.vurgular[vurguAnahtari(m)];
+                return (
+                  <View key={m.id} onLayout={satirYerlesti(g.anahtar, vurguAnahtari(m))}>
+                    <KaydirilirSatir
+                      etiket={m.ad}
+                      metin={t('canta.benim.cikar')}
+                      genislik={104}
+                      kose={0}
+                      onCikar={() => onCikar(m)}
+                      ek={onVer ? { metin: t('canta.ver.dugme'), zemin: renk.ana, genislik: 92, onPress: () => onVer(m) } : undefined}>
+                      <View style={[s.satir, vurguZemini(vurgu)]}>
+                        {onay(m)}
+                        {vurgu === 'eklendi' ? <EklendiYazisi /> : null}
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={t('canta.v28.ortagaEtiket', { ad: m.ad })}
+                          onPress={() => onOrtaga(m)}
+                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                          style={({ pressed }) => [s.ortak, pressed && { opacity: 0.6 }]}>
+                          <Text style={s.ortakMetin}>{t('canta.v28.ortaga')}</Text>
+                        </Pressable>
+                      </View>
+                    </KaydirilirSatir>
+                  </View>
+                );
+              })}
+            </View>
+          );
+        })}
       </ScrollView>
 
       <AltAlan bant={bant} olcum={olcum}>
@@ -140,7 +197,8 @@ const s = StyleSheet.create({
   ad: { flex: 1, fontFamily: yazi.normal, fontSize: 15, color: renk.metin },
   adCantada: { textDecorationLine: 'line-through', color: cantaV20.ikincil },
   ortak: { height: 28, justifyContent: 'center', flexShrink: 0 },
-  ortakMetin: { fontFamily: yazi.yari, fontSize: 12, color: cantaV20.ikincil },
+  // Kanvas `Canta_v36_GeziArti`: "↗ Ortak" 13/700 Lacivert.
+  ortakMetin: { fontFamily: yazi.kalin, fontSize: 13, color: renk.ana },
   alt: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   altNot: { flex: 1, fontFamily: yazi.normal, fontSize: 12, color: cantaV20.ikincil },
   // Kanvas: üst 120, yan 32, ortalı, aralık 8; başlık 20/800, açıklama 15 `#5B6178` (satır 1,4).

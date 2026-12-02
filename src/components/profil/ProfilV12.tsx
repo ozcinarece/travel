@@ -4,7 +4,7 @@
 // sekmeler Özet · Çantam (N) · Geziler (N) (KK1; arkadaşta Çantam yok; son seçilen sekme hatırlanır). Özet (KK2): "N / 81 il"
 // harita kartı, sağ üstte görünürlük seçici (mevcut harita gizliliği), altında Tümü / Gittiğin (N) / Hedef (N) süzgeci;
 // gitmek istenen il çipleri ve kesik çerçeveli "+ Ekle"; rozetler 2×2 kompakt ızgara (ilk 4, kazanılanlar önce), "N kazanıldı" 5 rozetten.
-// Geziler (KK3 → KK7): zaman çizelgesi (`GezilerSekmesi`). Çantam (KK4–KK5): eşya listesi tablosu (`EsyaListem`). Arkadaşta altta
+// Geziler (KK3 → KK7): zaman çizelgesi (`GezilerSekmesi`). Çantam (KK4–KK5; #932): kategori başlıklı eşya listesi (`EsyaListem`). Arkadaşta altta
 // sabit turuncu "{Ad} ile gezi planla" (#578 KK7).
 // Gezi oluşturma (#574): il rehberli bir şehirse `sehir` ("Nasıl bir gezi?" şehir kutusu dolu), değilse `metin` (sihirbazın
 // Nereye adımında aranmış); `il` ve `arkadas` (yol arkadaşı seçili) parametreleri de geçer. Google'a istek yok.
