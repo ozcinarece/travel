@@ -10,6 +10,8 @@ dist-davet/
 # Playwright (e2e/)
 test-results/
 playwright-report/
+# #995 test kullanıcısı çıktısı (Google haritası içerir; repoya girmez, KK6)
+test-kullanicisi-cikti/
 web-build/
 expo-env.d.ts
 

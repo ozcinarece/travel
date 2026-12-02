@@ -50,6 +50,12 @@ jobs:
           if grep -l -e '(yonetim)' -e 'components/yonetim' -e 'features/yonetim' -e 'Menüyü aç' paket/_expo/static/js/android/*.js; then
             echo "::error::Yönetim paneli android paketine girdi (#106 KK1)"; exit 1
           fi
+      # #995 KK5: test kullanıcısının giriş ve senaryo kodu (e2e/test-kullanicisi, scripts/test-kullanicisi.mjs) uygulama paketine girmez.
+      - name: Android paketi test girişi içermez
+        run: |
+          if grep -l -E 'EXPO_PUBLIC_TEST_GIRIS|test-kullanicisi|test_hesabi|test_gezilerini_temizle|__tkPaylasilan|tk-oturum' paket/_expo/static/js/android/*.js; then
+            echo "::error::Test kullanıcısı / test girişi kodu android paketine girdi (#995 KK5)"; exit 1
+          fi
 
   # #550 KK3: web davet (/r/{token}) ve paylaşım (/r/g/{token}) yolları uçtan uca; Supabase taklit (e2e/), gerçek veri yok.
   web-e2e:
@@ -69,6 +75,12 @@ jobs:
       - run: npm ci
       - name: Web çıktısı (uygulama + davet girişi)
         run: npm run web:derle
+      # #995 KK5: yayındaki web çıktısıyla aynı derleme (scripts/web-derle.sh); test girişi kodu web paketine girmez.
+      - name: Web paketi test girişi içermez
+        run: |
+          if grep -rl -E 'EXPO_PUBLIC_TEST_GIRIS|test-kullanicisi|test_hesabi|test_gezilerini_temizle|__tkPaylasilan|tk-oturum' dist --include='*.js' --include='*.html'; then
+            echo "::error::Test kullanıcısı / test girişi kodu web paketine girdi (#995 KK5)"; exit 1
+          fi
       - name: Davet girişi boyut bütçesi (≤ 500 KB gzip, #550 KK2)
         run: |
           davet_js=$(grep -o 'src="/_expo/static/js/web/entry-[0-9a-f]*\.js"' dist/r/_token.html | cut -d'"' -f2)
