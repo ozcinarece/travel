@@ -11,7 +11,7 @@ import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
 
-import { halSirasi, kartKapanirMi, oturmaHali33, sinirla33, type SayfaHali33, type Yukseklikler33 } from '@/features/yerler/haritaV33';
+import { halSirasi, kartAcilirMi, kartKapanirMi, KART_ACMA_ESNEME, KART_ACMA_YOLU, oturmaHali33, sinirla33, type SayfaHali33, type Yukseklikler33 } from '@/features/yerler/haritaV33';
 import { renk } from '@/theme';
 import { YAY, useHareketiAzalt } from '@/ui/hareket';
 
@@ -36,8 +36,11 @@ type Props = {
   onKartYukseklik?: (h: number) => void;
   /** Liste: tam yükseklikte kayar. `kaydirma` listenin dikey konumu (UI iş parçacığında), `jest` listenin yerel jesti. */
   govde: (o: { kaydirilabilir: boolean; kaydirma: SharedValue<number>; jest: NativeGesture }) => ReactNode;
-  /** KK5: yer kartı — verilince sayfa karta döner; kapanınca önceki yüksekliğe. Aşağı çekip bırakmak kartı kapatır. */
-  kart: { icerik: ReactNode; onKapat: () => void } | null;
+  /**
+   * KK5: yer kartı — verilince sayfa karta döner; kapanınca önceki yüksekliğe. Aşağı çekip bırakmak kartı kapatır; #964 KK5:
+   * yukarı çekip bırakmak (`onYukari`) büyük yer sayfasını açar, kart yerine oturur.
+   */
+  kart: { icerik: ReactNode; onKapat: () => void; onYukari?: () => void } | null;
   /** KK7: sayfanın hemen üstünde, sağda (Konumum). Tam yükseklikte gizli. */
   ustunde?: ReactNode;
 };
@@ -76,12 +79,13 @@ export function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYuks
   }, [hedef, azalt, gorunur, sonHedef]);
 
   // Jestler her çizimde yeniden kurulmasın: kartın kapatma işlevi ve hal bildirimi ref'ten okunur.
-  const cagrilar = useRef({ onHal, kapat: kart?.onKapat });
+  const cagrilar = useRef({ onHal, kapat: kart?.onKapat, yukari: kart?.onYukari });
   useEffect(() => {
-    cagrilar.current = { onHal, kapat: kart?.onKapat };
+    cagrilar.current = { onHal, kapat: kart?.onKapat, yukari: kart?.onYukari };
   });
   const halBildir = useCallback((h: SayfaHali33) => cagrilar.current.onHal(h), []);
   const kartiKapat = useCallback(() => cagrilar.current.kapat?.(), []);
+  const kartiAc = useCallback(() => cagrilar.current.yukari?.(), []);
 
   // Paylaşılan değerler yalnız worklet'lerin içinde okunur (çizimde değil); lint zincirdeki kapanışları ayırt edemiyor.
   /* eslint-disable react-hooks/refs */
@@ -135,17 +139,22 @@ export function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYuks
         kartBas.set(sonHedef.get());
       })
       .onChange((e) => {
-        gorunur.set(Math.max(0, Math.min(kartBas.get(), gorunur.get() - e.changeY)));
+        // #964 KK5: yukarı da çekilebilir (en çok açma yolunun 1,5 katı; bırakınca kart yerine oturur).
+        gorunur.set(Math.max(0, Math.min(kartBas.get() + KART_ACMA_YOLU * KART_ACMA_ESNEME, gorunur.get() - e.changeY)));
       })
       .onEnd((e) => {
         if (kartKapanirMi(kartBas.get() - gorunur.get(), e.velocityY)) {
           // Kapanış: önceki yüksekliğe JS'teki hal değişimi oturtur (sonHedef karttan farklı olsun).
           sonHedef.set(-1);
           runOnJS(kartiKapat)();
-        } else gorunur.set(azaltSV.get() ? kartBas.get() : withSpring(kartBas.get(), YAY));
+          return;
+        }
+        // #964 KK5: yukarı çekip bırakmak büyük yer sayfasını açar (kart altta yerine döner).
+        if (kartAcilirMi(gorunur.get() - kartBas.get(), -e.velocityY)) runOnJS(kartiAc)();
+        gorunur.set(azaltSV.get() ? kartBas.get() : withSpring(kartBas.get(), YAY));
       });
     return { liste, ustPan, govdePan, kartPan };
-  }, [halBildir, kartiKapat, gorunur, sonHedef, y, halSV, azaltSV, kartBas, tasiyor, kaydirma]);
+  }, [halBildir, kartiKapat, kartiAc, gorunur, sonHedef, y, halSV, azaltSV, kartBas, tasiyor, kaydirma]);
   /* eslint-enable react-hooks/refs */
 
   const sayfaStili = useAnimatedStyle(() => ({ transform: [{ translateY: alan - gorunur.get() }] }));

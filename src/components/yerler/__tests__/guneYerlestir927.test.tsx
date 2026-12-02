@@ -117,7 +117,7 @@ describe('#927 KK4 onerilenGun (sohbet mekan kartı)', () => {
 
   it('önerilen gün boşsa gün sırası var, dakika yok (kart dakikasız gün yazmaz)', () => {
     const s = onerilenGun([gun(1), gun(2)], [durak('g1', 'a', 'a0')], [mekan('a', 40.73)], { lat: 40.9, lng: 31.6 }, kestirimYuruyusSn);
-    expect(s).toEqual({ gunIndex: 2, dk: null });
+    expect(s).toEqual({ gunIndex: 2, dk: null, durakSayisi: 0 });
   });
 
   it('gün yoksa null; atlanan ve konumsuz durak dakikaya girmez', () => {

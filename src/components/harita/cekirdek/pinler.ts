@@ -2,6 +2,7 @@
 // hazır gezi, paylaşılan gezi, tam ekran) pinlerini buradaki üreticilerle kurar; ekran yalnız hangi katmanı açacağını seçer.
 // Görünüm `PinIcerigi`'nde (docs/05 §2): bu dosya yalnız hangi türün, hangi gün renginin, hangi opaklığın kullanılacağını söyler.
 // Gün rengi tek kaynaktan (`gunRengi`, #310 KK7). Saf hesap; Google isteği yok.
+import type { V37Glif } from '@/features/yerler/haritaV37';
 import { t } from '@/i18n';
 import { pinIkonu } from '@/lib/pinIkonu';
 import { gunRengi, renk } from '@/theme';
@@ -51,14 +52,6 @@ export function gunDuragiPini(d: GunDuragiGirdisi): HaritaPini {
   return pin;
 }
 
-/**
- * #758 KK8 · #835 (v24, kanvas `YerEkle_v24_TumIl`): Yer ekle haritasında güne atanmış yerin gün dairesi — gün renginde 24 pt
- * numaralı daire, %90 opak, öneri pinlerinin altında. `erisim`: "1. gün, 2. durak, ad".
- */
-export function v24GunDairesi(d: { id: string; konum: Konum; gunNo: number; sira: number; erisim: string; arkadas?: HaritaPini['arkadas'] }): HaritaPini {
-  return { id: d.id, konum: d.konum, renk: gunRengi(d.gunNo), tur: 'gun', etiket: String(d.sira), opaklik: GUN_DAIRESI_OPAKLIK, erisim: d.erisim, ...(d.arkadas ? { arkadas: d.arkadas } : {}) };
-}
-
 /** docs/05 §2 "Otel": Gece kare + beyaz ev. Seçili güne ait değilse soluk. */
 export function otelPini(id: string, konum: Konum, secenek: { soluk?: boolean } = {}): HaritaPini {
   return { id, tur: 'otel', konum, renk: renk.ana, ...(secenek.soluk !== undefined ? { opaklik: secenek.soluk ? SOLUK : 1 } : {}) };
@@ -104,6 +97,23 @@ export function v24YerPini(p: {
 }
 
 /**
+ * #964 KK1 (UX önerileri kanvası r47 `Harita_v37_Isimli`): Yer ekle ve sihirbazda bir öneri — numarasız; kategori renginde
+ * 26 pt daire + beyaz kategori glifi + yanında yer adı (çakışırsa ad gizlenir, pin kalır). `eklendi`: bu ekranda listeye
+ * eklendi (KK4) — turuncu daire + Gece tik, en üstte. `alt` ("kategori · otele süre") seçilince ikinci satır. `z`: çakışmada
+ * liste sırası önde olan üstte (numara görünmez). `erisim`: ad (KK8: sıra numarası yok).
+ */
+export function v37KategoriPini(p: { id: string; konum: Konum; ad: string; renk: string; glif: V37Glif; eklendi?: boolean; z?: number; erisim: string; alt?: string }): HaritaPini {
+  const pin: HaritaPini = { id: p.id, konum: p.konum, renk: p.renk, tur: 'kategori', glif: p.glif, hapMetin: p.ad, erisim: p.erisim };
+  if (p.ad) pin.ad = p.ad;
+  if (p.alt !== undefined) pin.hapAlt = p.alt;
+  if (p.eklendi) {
+    pin.hapRozet = 'tik';
+    pin.z = 999;
+  } else if (p.z !== undefined) pin.z = p.z;
+  return pin;
+}
+
+/**
  * #908 KK5 (kanvas `Harita_v32_Zoom` uzak): bölge kümesi — lacivert hap, beyaz dairede sayı + bölge adı. Kimlik `b:<bölge>`;
  * dokununca ekran o bölgeye yakınlaşır ve bölge hapını seçer. `erisim`: "Merkez, 8 yer, yakınlaştırmak için dokun" (KK10).
  */
@@ -143,9 +153,22 @@ export function kumePini(id: string, konum: Konum, sayi: number): HaritaPini {
   return { id, konum, renk: renk.ana, tur: 'kume', etiket: String(sayi) };
 }
 
-/** #909 KK2 (kanvas `Harita_v32_Haritadan`): haritada dokunulan Google yeri — Lacivert daire içinde beyaz kategori glifi. */
+/**
+ * #909 KK2 (kanvas `Harita_v32_Haritadan`): haritada dokunulan Google yeri — Lacivert daire içinde beyaz kategori glifi.
+ * #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): yanında ad 12/800 beyaz haleli (`hapMetin`; ad etiketi değil, çakışma
+ * hesabına girmez).
+ */
 export function googleYeriPini(id: string, konum: Konum, primaryType: string | null | undefined, ad: string): HaritaPini {
-  return { id, konum, renk: renk.ana, tur: 'google', ikon: pinIkonu(primaryType), erisim: ad };
+  return { id, konum, renk: renk.ana, tur: 'google', ikon: pinIkonu(primaryType), erisim: ad, hapMetin: ad };
+}
+
+/**
+ * #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): Google yerine dokunulduğu an, `tam-yer` cevabını beklemeden — dokunuşun
+ * koordinatında aynı 34 pt Lacivert işaret + sap; tür henüz bilinmediği için içinde konum ikonu (`ikon` yok), yanında dokunuş
+ * olayındaki ad. Ad yalnız ekranda (PRD §7). Cevap gelince yerini `googleYeriPini` alır (ikon kategoriye döner).
+ */
+export function googleDokunusPini(id: string, konum: Konum, ad: string): HaritaPini {
+  return { id, konum, renk: renk.ana, tur: 'google', erisim: ad, hapMetin: ad };
 }
 
 /** 3.3 Otel seçimi: seçilen otel (Gece kare + ev, sürüklenebilir). */

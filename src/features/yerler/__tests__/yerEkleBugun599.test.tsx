@@ -251,17 +251,22 @@ function ciz() {
   );
   const r = render(<KesfetEkrani />, { wrapper: sarmal });
   acik.push({ unmount: r.unmount, qc });
+  sonCizim = r;
   return { ...r, qc };
 }
+let sonCizim: ReturnType<typeof render> | null = null;
 
 /** Soğuk yüklemede ilk çizim CI'da 1 sn'yi aşabiliyor (#615); ilk bekleme uzun. */
 const ILK = { timeout: 8000 };
 
-// #835 KK10: il listesi olmayan şehirde de günü olan durak gün dairesiyle (`g:<durak>`) çizilir; günü yoksa tikli `m:` pini.
-const m1Pini = (bekleme?: { timeout: number }) =>
-  waitFor(() => screen.queryByTestId('pin-g:d1') ?? screen.getByTestId('pin-m:ChIJ-liste-1'), bekleme);
+// #964 KK4: listedeki yer (m1) haritada ve önerilerde yok (gün dairesi ve tikli pin kalktı) — paneli Yer ekle'nin `mekan` derin
+// bağlantısıyla açılır (ekran aynı, parametre değişir).
+const m1PaneliAc = async () => {
+  mockParametre = { ...mockParametre, mekan: 'ChIJ-liste-1' };
+  act(() => sonCizim!.rerender(<KesfetEkrani />));
+};
 const pindenEkle = async (yer: HafifYer) => {
-  fireEvent.press(await screen.findByTestId(`ad-${yer.place_id}`));
+  fireEvent(await screen.findByTestId(`satir-${yer.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
   fireEvent.press(await screen.findByTestId('panel-cta'));
 };
 
@@ -283,7 +288,7 @@ describe('#599 Yer ekle bugün bağlamı takibi', () => {
     ciz();
     await screen.findByTestId('gun-hapi', {}, ILK);
     // m1 bugünde: panel "Listeden çıkar" → 5 sn Geri al bandı.
-    fireEvent.press(await m1Pini());
+    await m1PaneliAc();
     await waitFor(() => expect(screen.getByText('cikar')).toBeTruthy());
     await waitFor(() => expect(screen.queryByTestId('panel-cta-metni')).toBeNull());
     fireEvent.press(screen.getByTestId('panel-cta'));
@@ -363,7 +368,7 @@ describe('#599 Yer ekle bugün bağlamı takibi', () => {
     await waitFor(() => expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1));
     fireEvent.press(screen.getByTestId('panel-kapat'));
     // Ekleme sürerken m1 ✓ ile çıkarılır: Geri al bandı açılır.
-    fireEvent.press(await m1Pini());
+    await m1PaneliAc();
     await waitFor(() => expect(screen.getByText('cikar')).toBeTruthy());
     await waitFor(() => expect(screen.queryByTestId('panel-cta-metni')).toBeNull());
     fireEvent.press(screen.getByTestId('panel-cta'));
@@ -390,7 +395,7 @@ describe('#599 Yer ekle bugün bağlamı takibi', () => {
     await pindenEkle(ONERI);
     await screen.findByText(t('kesfet.listeneEklendi', { ad: ONERI.ad }), {}, ILK);
     fireEvent.press(screen.getByTestId('panel-kapat'));
-    fireEvent.press(await m1Pini());
+    await m1PaneliAc();
     await waitFor(() => expect(screen.getByText('cikar')).toBeTruthy());
     fireEvent.press(screen.getByTestId('panel-cta'));
     await screen.findByTestId('geri-al-bandi');
@@ -434,7 +439,7 @@ const bekle = (ms: number) =>
   });
 /** m1'i ✓ ile çıkarır: 5 sn'lik Geri al bandı açılır. */
 const m1Cikar = async () => {
-  fireEvent.press(await m1Pini());
+  await m1PaneliAc();
   await waitFor(() => expect(screen.getByText('cikar')).toBeTruthy());
   await waitFor(() => expect(screen.queryByTestId('panel-cta-metni')).toBeNull());
   fireEvent.press(screen.getByTestId('panel-cta'));
@@ -560,7 +565,7 @@ describe('#621 Yer ekle bugün takibi 2', () => {
     mockTablolar.days = (mockTablolar.days as { index: number }[]).filter((g) => g.index !== 2);
     mockTablolar.places = [M1];
     ciz();
-    await m1Pini(ILK);
+    await screen.findByTestId(`satir-${ONERI.place_id}`, {}, ILK);
     let ac: () => void = () => undefined;
     mockEkleme.bekle = new Promise<void>((c) => (ac = c));
     await pindenEkle(ONERI);

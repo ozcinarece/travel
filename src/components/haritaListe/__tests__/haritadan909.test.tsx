@@ -7,14 +7,16 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, BackHandler } from 'react-native';
 
 import type { HaritaPini } from '@/components/harita/tipler';
+import { PinIcerigi } from '@/components/harita/PinIcerigi';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
+import { V37_GLIFLER } from '@/features/yerler/haritaV37';
 import { t } from '@/i18n';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 type Sorgu = { data?: unknown; isError?: boolean; error?: unknown; refetch?: () => Promise<unknown> };
 const mockTamYer = jest.fn((..._a: unknown[]): Sorgu => ({ data: undefined }));
 jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: (...a: unknown[]) => mockTamYer(...a) }));
-type HaritaP = { stil?: string; onYerBas?: (id: string) => void; onPinBas?: (id: string) => void; onHaritaBas?: () => void; pinler?: HaritaPini[]; seciliId?: string | null; odak?: { konum: { lat: number; lng: number }; yalnizKaydir?: boolean } };
+type HaritaP = { stil?: string; onYerBas?: (id: string, dokunus?: { ad: string | null; konum: { lat: number; lng: number } | null }) => void; onPinBas?: (id: string) => void; onHaritaBas?: () => void; pinler?: HaritaPini[]; seciliId?: string | null; odak?: { konum: { lat: number; lng: number }; yalnizKaydir?: boolean } };
 const mockHarita: { son: HaritaP } = { son: {} };
 jest.mock('@/components/harita/Harita', () => ({
   Harita: (p: HaritaP) => {
@@ -166,12 +168,6 @@ describe('#909 haritadan ekle', () => {
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
   });
 
-  it('Listendekiler modunda POI stili kapalı ve dokunuş dinlenmez', () => {
-    kur({ listendekiler: { pinler: [], icerik: null } });
-    expect(mockHarita.son.stil).toBeUndefined();
-    expect(mockHarita.son.onYerBas).toBeUndefined();
-  });
-
   it('"Ayrıntı" mekan panelini yerle açar', () => {
     const { haritadan } = kur();
     yerBas(GOOGLE.place_id);
@@ -213,5 +209,132 @@ describe('#909 haritadan ekle', () => {
     // Sorgu yeniden kurulur (hatalı sorgu kurulumda yeniden denenir) ve kart açılır.
     expect(mockTamYer.mock.calls.length).toBeGreaterThan(once);
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
+  });
+});
+
+// #964 KK6–KK7 (UX önerileri kanvası r48 `Harita_v37_GoogleDokunus`, not `nHarita37b`): dokunduğun an, `tam-yer` cevabını
+// beklemeden işaret (konum ikonu + ad) ve kart (dokunuştaki ad + iki gri çizgi); Ekle / Ayrıntı hemen basılır.
+describe('#964 KK6–KK7: Google yerine dokunuş — cevap beklenmeden işaret ve kart', () => {
+  const DOKUNUS = { ad: 'Örnek Park', konum: { lat: 40.7381, lng: 31.6052 } };
+  let hazir = false;
+  const yeniden = () => act(() => (mockHarita.son as { onBolgeDegisti?: (b: unknown) => void }).onBolgeDegisti?.({ merkez: OTEL, yaricapM: 1000, latDelta: 0.01, lngDelta: 0.01, zoom: 14 }));
+  beforeEach(() => {
+    hazir = false;
+    mockTamYer.mockImplementation((id) => ({ data: id === GOOGLE.place_id && hazir ? GOOGLE : undefined }));
+  });
+
+  it('yerBas sonrası ilk render: dokunuş koordinatında konum ikonlu işaret + ad, kart başlığı ve iki gri çizgi — tam-yer çözülmeden', () => {
+    kur();
+    act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id, DOKUNUS));
+    expect(googlePini()).toEqual(expect.objectContaining({ id: 'gy:test-google-1', konum: DOKUNUS.konum, hapMetin: 'Örnek Park' }));
+    expect(googlePini()?.ikon).toBeUndefined();
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Park');
+    expect(screen.getByTestId('v33-kart-iskelet')).toBeTruthy();
+    expect(screen.getByTestId('v33-kart-ekle')).toBeEnabled();
+    expect(screen.getByTestId('v33-kart-ayrinti')).toBeEnabled();
+    // Cevap gelince çizgiler metne, ikon kategoriye, konum yerin kendi konumuna döner.
+    hazir = true;
+    yeniden();
+    expect(screen.queryByTestId('v33-kart-iskelet')).toBeNull();
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
+    expect(screen.getByText(/^Müze · otele .+ · ~\d+ dk yürüyüş$/)).toBeTruthy();
+    expect(googlePini()).toEqual(expect.objectContaining({ konum: { lat: GOOGLE.lat, lng: GOOGLE.lng }, ikon: 'muze' }));
+  });
+
+  it('açık satır kartı dokunuşta hemen Google kartına döner', () => {
+    kur();
+    act(() => mockHarita.son.onPinBas?.('o:test-satir-1'));
+    act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id, DOKUNUS));
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Park');
+    expect(mockHarita.son.seciliId).toBeNull();
+  });
+
+  it('cevap gelmeden basılan Ekle ve Ayrıntı cevap gelince yapılır', () => {
+    const { haritadan } = kur();
+    act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id, DOKUNUS));
+    fireEvent.press(screen.getByTestId('v33-kart-ekle'));
+    expect(haritadan.onEkle).not.toHaveBeenCalled();
+    hazir = true;
+    yeniden();
+    expect(haritadan.onEkle).toHaveBeenCalledWith(GOOGLE);
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+
+    hazir = false;
+    act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id, DOKUNUS));
+    fireEvent.press(screen.getByTestId('v33-kart-ayrinti'));
+    expect(haritadan.onAc).not.toHaveBeenCalled();
+    hazir = true;
+    yeniden();
+    expect(haritadan.onAc).toHaveBeenCalledWith(GOOGLE);
+  });
+
+  it('cevap gelmezse mevcut hata metni çizgilerin yerine geçer; kart ve işaret kalır', () => {
+    const hata = new Error('x');
+    mockTamYer.mockImplementation((id) => (id ? { data: undefined, isError: true, error: hata } : { data: undefined }));
+    const { haritadan } = kur();
+    act(() => mockHarita.son.onYerBas?.('test-google-2', DOKUNUS));
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Park');
+    expect(screen.queryByTestId('v33-kart-iskelet')).toBeNull();
+    expect(screen.getByTestId('v33-kart-hata')).toHaveTextContent(t('kesfet.haritadan.acilamadi'));
+    expect(haritadan.onHata).not.toHaveBeenCalled();
+    expect(googlePini()).toEqual(expect.objectContaining({ konum: DOKUNUS.konum }));
+  });
+
+  it('hata sonrası Ekle eylemi korur ve yeniden dener; cevap gelince eklenir', () => {
+    const hata = new Error('x');
+    let hatali = true;
+    mockTamYer.mockImplementation((id) => (id === GOOGLE.place_id ? (hatali ? { data: undefined, isError: true, error: hata } : { data: GOOGLE }) : { data: undefined }));
+    const { haritadan } = kur();
+    act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id, DOKUNUS));
+    expect(screen.getByTestId('v33-kart-hata')).toBeTruthy();
+    const once = mockTamYer.mock.calls.length;
+    hatali = false;
+    fireEvent.press(screen.getByTestId('v33-kart-ekle'));
+    // Yeni istek (sorgu yeniden kurulur) ve cevapla eylem yapılır.
+    expect(mockTamYer.mock.calls.length).toBeGreaterThan(once);
+    expect(haritadan.onEkle).toHaveBeenCalledWith(GOOGLE);
+  });
+
+  it('bekleyen eylem istenen yere bağlı: Google başka place_id döndürse de yapılır', () => {
+    const DONEN = { ...GOOGLE, place_id: 'test-google-yeni' };
+    mockTamYer.mockImplementation((id) => ({ data: id === GOOGLE.place_id && hazir ? DONEN : undefined }));
+    const { haritadan } = kur();
+    act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id, DOKUNUS));
+    fireEvent.press(screen.getByTestId('v33-kart-ayrinti'));
+    hazir = true;
+    yeniden();
+    expect(haritadan.onAc).toHaveBeenCalledWith(DONEN);
+  });
+
+  it('aynı yere ikinci dokunuş bekleyen eylemi silmez; bekleyen Ayrıntı ekran okuyucuda meşgul', () => {
+    const { haritadan } = kur();
+    act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id, DOKUNUS));
+    fireEvent.press(screen.getByTestId('v33-kart-ayrinti'));
+    expect(screen.getByTestId('v33-kart-ayrinti').props.accessibilityState).toEqual(expect.objectContaining({ busy: true }));
+    act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id, DOKUNUS));
+    hazir = true;
+    yeniden();
+    expect(haritadan.onAc).toHaveBeenCalledWith(GOOGLE);
+  });
+
+  it('kart kapanınca eski sonuç da silinir: aynı yere yeniden dokunuşta eski hata metni görünmez', () => {
+    const hata = new Error('x');
+    let hatali = true;
+    mockTamYer.mockImplementation((id) => (id === GOOGLE.place_id && hatali ? { data: undefined, isError: true, error: hata } : { data: undefined }));
+    kur();
+    act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id, DOKUNUS));
+    expect(screen.getByTestId('v33-kart-hata')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
+    hatali = false;
+    act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id, DOKUNUS));
+    expect(screen.queryByTestId('v33-kart-hata')).toBeNull();
+    expect(screen.getByTestId('v33-kart-iskelet')).toBeTruthy();
+  });
+
+  it('işaret görünümü: 34 pt Lacivert daire içinde konum ikonu, yanında ad 12/800', () => {
+    const r = render(<PinIcerigi pin={{ id: 'gy:x', konum: DOKUNUS.konum, renk: '#152a6b', tur: 'google', hapMetin: 'Örnek Park', erisim: 'Örnek Park' }} />);
+    expect(r.getByTestId('google-yeri-konum')).toBeTruthy();
+    expect(r.UNSAFE_root.findAll((n) => n.props.d === V37_GLIFLER.diger[1]).length).toBeGreaterThan(0);
+    expect(r.getByTestId('google-yeri-ad')).toHaveTextContent('Örnek Park');
   });
 });

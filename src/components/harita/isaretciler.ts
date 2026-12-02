@@ -26,7 +26,9 @@ export function isaretciPlani(gorunen: HaritaPini[], gizli: GizliEtiketler, zoom
     if (gorulen.has(ham.id)) continue;
     gorulen.add(ham.id);
     // #908 KK1: seçili Yer ekle pini iki satırlı lacivert hap (`seciliGorunum`, tek çekirdek kuralı).
-    const p = seciliGorunum(seciliId !== null && ham.id === seciliId && !ham.secili ? { ...ham, secili: true } : ham);
+    const secimli = seciliGorunum(seciliId !== null && ham.id === seciliId && !ham.secili ? { ...ham, secili: true } : ham);
+    // #964 KK2: sağa sığmayan kategori pini adı dairenin solunda (seçili pinde lacivert hap hep sağa uzanır).
+    const p = gizli.sol?.has(secimli.id) && !secimli.secili ? { ...secimli, adSolda: true } : secimli;
     const detay = detayGoster(p, zoom) && !gizli.detay.has(p.id);
     const etiketGizli = gizli.etiket.has(p.id) && !p.secili;
     const gorsel = pinGorseli(p);

@@ -189,8 +189,8 @@ function ciz() {
 }
 
 const hataKatmani = async () => within(await screen.findByTestId('harita-hata'));
-// #835 KK10: satırın adı mekan panelini açar; öneri pininin rozeti listede "tik", değilse "numara".
-const paneliAc = async (id: string) => fireEvent.press(await screen.findByTestId(`ad-${id}`));
+// #835 KK10 → #964: satırın "ayrıntıları aç" eylemi mekan panelini açar; öneri pininin rozeti bu ekranda eklenince "tik", değilse boş.
+const paneliAc = async (id: string) => fireEvent(await screen.findByTestId(`satir-${id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
 const pinRozeti = (id: string) => within(screen.getByTestId(`pin-o:${id}`)).getByText(/:/).props.children as string;
 
 describe('#317 Yer ekle: hatalar ve iyimser ekleme', () => {
@@ -205,8 +205,8 @@ describe('#317 Yer ekle: hatalar ve iyimser ekleme', () => {
     await waitFor(() => expect(pinRozeti(ONERI.place_id)).toMatch(/:tik$/));
     expect(screen.getByTestId('panel-cta').props.accessibilityState.busy).toBe(true);
     await act(async () => birak());
-    // Hata: pin öneriye (numaralı) döner, hata katmanı panel açıkken de görünür.
-    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toMatch(/:numara$/));
+    // Hata: pin öneriye (#964: tiksiz kategori pini) döner, hata katmanı panel açıkken de görünür.
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toBe('kategori:'));
     expect(screen.queryByTestId(`pin-m:${ONERI.place_id}`)).toBeNull();
     expect((await hataKatmani()).getByText(t('kesfet.ekleHata'))).toBeTruthy();
     expect(screen.getByTestId('panel-cta')).toBeTruthy();
@@ -229,6 +229,16 @@ describe('#317 Yer ekle: hatalar ve iyimser ekleme', () => {
     d.secim = { place_id: aranan.place_id, kaynak: 'arama' };
     ciz();
     expect(await screen.findByTestId(`pin-o:${aranan.place_id}`)).toBeTruthy();
+  });
+
+  it('#964 KK6: listedeki (önerilerde gizli) bir yer aranırsa tikli kategori pini çizilir ve seçili; arama sonucu da v37 pini', async () => {
+    mockTablolar.places = [{ id: 'm1', trip_id: 't1', place_id: ONERI.place_id, primary_type: ONERI.primary_type, lat: ONERI.lat, lng: ONERI.lng, default_minutes: 60, added_by: 'ben', created_at: '2026-10-01T00:00:00Z' }];
+    const d = kesfetDurumunuAl('t1');
+    d.aramaSonucu = ONERI;
+    d.secim = { place_id: ONERI.place_id, kaynak: 'arama' };
+    ciz();
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toBe('kategori:tik'));
+    expect(screen.queryByTestId(`satir-${ONERI.place_id}`)).toBeNull();
   });
 
   it('KK1: 429 (günlük sınır) çekmece tam halde de hata katmanında görünür', async () => {

@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react';
 
+import type { V37Glif } from '@/features/yerler/haritaV37';
 import type { PinIkonu } from '@/lib/pinIkonu';
 
 export type Konum = { lat: number; lng: number };
+
+/** #964 KK6–KK7: Google yerine dokunuş olayındaki ad ve koordinat — yalnız bellekte, yalnız ekranda (PRD §7). */
+export type YerDokunusu = { ad: string | null; konum: Konum | null };
 
 export type HaritaPini = {
   id: string;
@@ -34,7 +38,14 @@ export type HaritaPini = {
    * `Harita_v32_Haritadan`: 34 pt lacivert daire, 3 pt beyaz kenar, 17 pt beyaz kategori glifi, altında 3 × 8 lacivert sap; çapa
    * sapın ucu) · varsayılan: standart iğne.
    */
-  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge' | 'google';
+  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge' | 'google' | 'kategori';
+  /**
+   * #964 KK1 (kanvas `Harita_v37_Isimli`): `kategori` türünde dairenin beyaz glifi (`renk` dairenin kategori rengi, `ad` yanındaki
+   * yer adı, `hapRozet` 'tik' = bu ekranda eklendi: turuncu daire + Gece tik, `hapAlt` seçilince ikinci satır).
+   */
+  glif?: V37Glif;
+  /** #964 KK2: kategori pininin adı dairenin solunda (sağda sığmadı); çakışma hesabından (`gizliEtiketler`) gelir. */
+  adSolda?: boolean;
   /**
    * #835 KK4 (kanvas `YerEkle_v24_TumIl`): `daire` = 30 pt numaralı beyaz daire (2,5 pt lacivert kenar); `hapRozet` 'tik' turuncu
    * dolu daire + tik, 'ev' 28 pt lacivert daire + beyaz ev. Çizim sırası `z` (sıra numarası küçük olan üstte).
@@ -194,8 +205,10 @@ export type HaritaProps = {
    */
   stil?: 'acik' | 'gezi' | 'haritadan';
   /**
-   * #909 KK1 · KK6: haritadaki bir Google yerine (POI) dokunuldu — YALNIZ `place_id` iletilir (ad, konum ve tür Google'ın
-   * dokunuş olayından alınmaz; mevcut yer kartı akışı Edge Function'dan getirir). Verilmezse POI dokunuşu dinlenmez.
+   * #909 KK1 · KK6: haritadaki bir Google yerine (POI) dokunuldu — `place_id`; ad, tür ve kesin konum mevcut yer kartı akışıyla
+   * Edge Function'dan gelir. #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): dokunuş olayındaki ad ve koordinat da
+   * (`dokunus`) iletilir — cevap gelene kadar işaret ve kart başlığı için YALNIZ ekranda gösterilir, hiçbir yere yazılmaz
+   * (PRD §7). Web olayında ad yok (`ad` null). Verilmezse POI dokunuşu dinlenmez.
    */
-  onYerBas?: (placeId: string) => void;
+  onYerBas?: (placeId: string, dokunus?: YerDokunusu) => void;
 };

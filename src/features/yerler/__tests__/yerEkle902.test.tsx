@@ -198,9 +198,9 @@ describe('#902 Yer ekle: il listesinin her satırı eklenebilir', () => {
     fireEvent.press(ekleDugmesi('Yayla Yolu'));
     await waitFor(() => expect(mockEklenen).toEqual([expect.objectContaining({ place_id: 'ChIJ-il-2', lat: 40.7, lng: 31.5 })]));
     expect(await within(satir(2)).findByText(t('kesfet.v18.eklendi'))).toBeTruthy();
-    // Satırın kendi pini yok (konumsuz); listedeki kaydın tikli pini Google konumuyla çizilir.
+    // Satırın kendi pini yok (konumsuz); #964 KK4: listedeki kayıtların ayrı (m:) pini de yok.
     expect(screen.queryByTestId('pin-o:ChIJ-il-2')).toBeNull();
-    expect(await screen.findByTestId('pin-m:ChIJ-il-2')).toHaveTextContent(/:tik:/);
+    expect(screen.queryByTestId('pin-m:ChIJ-il-2')).toBeNull();
     // Hafif veri eklemeden önce alınır; listenin ad/puan isteği aynı önbellekten (ikinci istek yok).
     await waitFor(() => expect(mockCagrilar.filter((c) => c.ad === 'places-light')).toHaveLength(1));
     expect(mockCagrilar.some((c) => c.ad === 'places-autocomplete')).toBe(false);
@@ -280,18 +280,15 @@ describe('#902 Yer ekle: il listesinin her satırı eklenebilir', () => {
     expect(mockCagrilar.some((c) => c.ad === 'places-autocomplete')).toBe(false);
   });
 
-  it('KK4: aynı yer (birebir ad, 30 m) Google kimliğiyle listedeyse il satırı "Eklendi", ayrı pin yok; ✓ başka kaydı silmez, ikinci kayıt eklenmez', async () => {
+  it('KK4 → #964 KK4: aynı yer (birebir ad, 30 m) Google kimliğiyle listedeyse il satırı listede sayılır ve önerilerden düşer; ayrı pin yok, kayıt değişmez', async () => {
     mockTablolar.places = [{ id: 'm1', trip_id: 't1', place_id: 'ChIJ-google-1', primary_type: 'park', lat: 40.6001, lng: 31.3001, default_minutes: 60, added_by: 'ben', created_at: '2026-10-01T00:00:00Z' }];
     mockGoogle['ChIJ-google-1'] = { lat: 40.6001, lng: 31.3001, ad: 'Göl Kıyısı' };
     ciz();
-    await screen.findByTestId('satir-ChIJ-il-1', {}, { timeout: 8000 });
-    expect(await within(satir(1)).findByText(t('kesfet.v18.eklendi'))).toBeTruthy();
+    await screen.findByTestId('satir-ChIJ-il-3', {}, { timeout: 8000 });
+    await waitFor(() => expect(screen.queryByTestId('satir-ChIJ-il-1')).toBeNull());
+    expect(screen.queryByTestId('pin-o:ChIJ-il-1')).toBeNull();
     expect(within(satir(3)).getByText(t('kesfet.v18.ekle'))).toBeTruthy();
     expect(screen.queryByTestId('pin-m:ChIJ-google-1')).toBeNull();
-    expect(screen.getByTestId('pin-o:ChIJ-il-1')).toHaveTextContent(/:tik:/);
-    fireEvent.press(screen.getByLabelText(t('ilOneri.listende', { ad: 'Göl Kıyısı' })));
-    await new Promise((r) => setTimeout(r, 50));
-    expect(within(satir(1)).getByText(t('kesfet.v18.eklendi'))).toBeTruthy();
     expect(mockEklenen).toHaveLength(0);
     expect(mockSilinen).toHaveLength(0);
   });
@@ -302,7 +299,9 @@ describe('#902 Yer ekle: il listesinin her satırı eklenebilir', () => {
     mockGoogle['ChIJ-google-1'] = { lat: 40.6001, lng: 31.3001, ad: 'Yeşil Türbe' };
     ciz();
     await screen.findByTestId('satir-ChIJ-il-1', {}, { timeout: 8000 });
-    await screen.findByTestId('pin-m:ChIJ-google-1');
+    // Adlar gelip ikiz eşlemesi yapıldıktan sonra da satır öneride, "Ekle" ile (#964: listedeki kayıt ayrı pinle çizilmez).
+    await waitFor(() => expect(mockCagrilar.some((c) => c.ad === 'places-light')).toBe(true));
+    await new Promise((r) => setTimeout(r, 50));
     expect(within(satir(1)).getByText(t('kesfet.v18.ekle'))).toBeTruthy();
   });
 });

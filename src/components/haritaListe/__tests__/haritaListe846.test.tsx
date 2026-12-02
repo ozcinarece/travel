@@ -1,9 +1,8 @@
-// #846 (#842 takip): Harita v24 küçükleri — HaritaListe tarafı. KK1 "Tüm {il}"e dönüş metninde ünlü uyumlu ek; KK3 "Yalnız
-// listemdekiler" modunda bölge hapları gizli; KK4 son görünümden (`ilkBolge`) geri açılışta harita seçili "Tüm {il}" hapına
+// #846 (#842 takip): Harita v24 küçükleri — HaritaListe tarafı. KK1 "Tüm {il}"e dönüş metninde ünlü uyumlu ek; (KK3 "Yalnız
+// listemdekiler" modu #964 ile kalktı); KK4 son görünümden (`ilkBolge`) geri açılışta harita seçili "Tüm {il}" hapına
 // sığar; KK5 elle gezinme eşiği haritanın görünen yüksekliğiyle ölçülür (#920 v33: kısa alt sayfanın üstündeki alan).
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
 
 import { HaritaListe, KISA_TAHMINI, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import type { HaritaBolgesi, HaritaSigdirma } from '@/components/harita/tipler';
@@ -63,31 +62,6 @@ describe('#846 Harita v24 küçükleri (HaritaListe)', () => {
       mockHarita.son.onBolgeDegisti?.({ merkez: { lat: 41.5, lng: 33 }, latDelta: 0.05, lngDelta: 0.05, zoom: 13, yaricapM: 3000 });
     });
     expect(screen.getByText(t('kesfet.v24.bosAlanEksiz'))).toBeTruthy();
-  });
-
-  it('KK3: "Yalnız listemdekiler" modunda bölge hapları (öneri sayılarıyla) gösterilmez', () => {
-    const { rerender } = kur();
-    expect(screen.getByTestId('bolge-tum')).toBeTruthy();
-    rerender(
-      <HaritaListe
-        yerler={YERLER}
-        kategoriler={null}
-        ipucuAnahtari="test846"
-        kategori={null as never}
-        onKategori={() => undefined}
-        ilAdi="Bolu"
-        otel={null}
-        merkez={{ lat: 40.735, lng: 31.607 }}
-        ilkMerkez={{ lat: 40.735, lng: 31.607 }}
-        ilkZoom={11}
-        listede={() => false}
-        onDegistir={() => undefined}
-        onAc={() => undefined}
-        listendekiler={{ pinler: [], icerik: <Text>listem</Text> }}
-      />,
-    );
-    expect(screen.queryByTestId('bolge-tum')).toBeNull();
-    expect(screen.queryByText(/Tüm Bolu ·/)).toBeNull();
   });
 
   it('KK4: son görünümden (ilkBolge) geri açılışta "Tüm {il}" seçili ve harita bütün yerlere sığar', () => {

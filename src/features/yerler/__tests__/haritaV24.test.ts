@@ -4,9 +4,10 @@ import { describe, expect, it } from '@jest/globals';
 
 import { pinZ } from '@/components/harita/geo';
 import type { HaritaBolgesi } from '@/components/harita/tipler';
-import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, numaraAta, oneriPinleri, oneriSekmesiSec, oneriYerleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, numaraAta, oneriSekmesiSec, oneriYerleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
 import { hizliCipSecili, TURISTIK, VARSAYILAN_FILTRE } from '@/features/yerler/filtre';
 import { kategoriEtiketi } from '@/lib/kategori';
+import { seviyePinleri } from '@/features/yerler/haritaV32';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 
 // Bolu: merkez 40.735, 31.607. Gölcük ~13 km güney; Abant ~30 km batı (Mudurnu ilçesi); Mudurnu ~50 km batı; Yedigöller ~40 km kuzey.
@@ -133,52 +134,48 @@ describe('KK4 · pinler', () => {
     expect(pinBicimi(false, bolge(40.7, 31.6, 20 / 111.32), 'daire')).toBe('hap');
   });
 
+  // #964: öneri pinleri artık numarasız kategori pini (`seviyePinleri`); görünür alan, çizim sırası ve kimlik kuralları aynı.
+  const v37Pinleri = (yerler: readonly V24Yer[], eklendi: (id: string) => boolean = () => false) => seviyePinleri({ yerler, seviye: 'orta', bolgeler: [], eklendi, altMetin: () => '' });
+
   it('görünen alanın dışındaki pinler (yarım ekran payla) elenir; korunan (seçili) pin kalır', () => {
-    const pinler = oneriPinleri(BOLU, 'hap', () => false);
+    const pinler = v37Pinleri(BOLU);
     const dar = bolge(40.736, 31.607, 0.02);
     expect(gorunurPinler(pinler, dar, new Set()).map((p) => p.id)).toEqual(['o:p5', 'o:p6']);
     expect(gorunurPinler(pinler, dar, new Set(['o:p1'])).map((p) => p.id)).toEqual(['o:p1', 'o:p5', 'o:p6']);
     expect(gorunurPinler(pinler, null, new Set())).toHaveLength(7);
   });
 
-  it('numaralı daire (listede turuncu tik), kimlik o:<place_id>; küme yok, küçük numara üstte', () => {
-    const pinler = oneriPinleri(BOLU.slice(0, 3), 'daire', (id) => id === 'p2');
-    expect(pinler.map((p) => [p.id, p.tur, p.hapRozet, p.etiket])).toEqual([
-      ['o:p1', 'daire', 'numara', '1'],
-      ['o:p2', 'daire', 'tik', '2'],
-      ['o:p3', 'daire', 'numara', '3'],
+  it('kimlik o:<place_id>; küme yok; liste sırası önde olan üstte (numara görünmez); tamsayı z; seçili ve otel üstte', () => {
+    const pinler = v37Pinleri(BOLU.slice(0, 3));
+    expect(pinler.map((p) => [p.id, p.tur, p.etiket])).toEqual([
+      ['o:p1', 'kategori', undefined],
+      ['o:p2', 'kategori', undefined],
+      ['o:p3', 'kategori', undefined],
     ]);
-    expect(pinler.every((p) => p.tur !== 'kume')).toBe(true);
     expect(pinZ(pinler[0])).toBeGreaterThan(pinZ(pinler[1]));
     expect(pinZ(pinler[1])).toBeGreaterThan(pinZ(pinler[2]));
     expect(siraZ(1)).toBeGreaterThan(siraZ(12));
-    // Tamsayı: react-native-maps zIndex'i yuvarlar (Android Math.round, iOS int).
     for (const pz of pinler.map(pinZ)) expect(Number.isInteger(pz)).toBe(true);
     expect([1, 2, 9, 10, 11, 999, 1500].map(siraZ)).toEqual([999, 998, 991, 990, 989, 1, 1]);
-    // Gün dairesi en altta; il listesinde olmayan tikli daire / hap aynı sırada.
-    expect(pinZ({ id: 'g:1', konum: { lat: 0, lng: 0 }, renk: '#000', tur: 'gun' })).toBeLessThan(pinZ(pinler[2]));
-    expect(pinZ({ id: 'm:a', konum: { lat: 0, lng: 0 }, renk: '#000', tur: 'daire', hapRozet: 'tik' })).toBe(pinZ({ id: 'm:a', konum: { lat: 0, lng: 0 }, renk: '#000', tur: 'hap', hapRozet: 'tik' }));
-    // Seçili pin ve otel yine üstte.
     expect(pinZ({ ...pinler[2], secili: true })).toBeGreaterThan(pinZ(pinler[0]));
     expect(pinZ(otelPini('otel:1', { lat: 0, lng: 0 }, 'daire'))).toBeGreaterThan(pinZ(pinler[0]));
   });
 
-  it('isimli hap: ad kısalır (en çok 18), ekran okuyucu ad ve sırayla; konumsuz yer pinsiz; avatar rozeti listedeki yerde', () => {
-    const pinler = oneriPinleri(BOLU, 'hap', (id) => id === 'p5', (id) => (id === 'p5' ? { harf: 'A', metin: 'Ayşe ekledi' } : null));
+  it('ad pinde tam (kısaltma çizimde), ekran okuyucu yalnız adla; konumsuz yer pinsiz', () => {
+    const pinler = v37Pinleri(BOLU, (id) => id === 'p5');
     expect(pinler).toHaveLength(7);
-    expect(pinler[0]).toMatchObject({ tur: 'hap', hapRozet: 'numara', hapMetin: 'Abant Gölü' });
-    expect(pinErisimEtiketi(pinler[0])).toBe('1, Abant Gölü');
-    expect(pinErisimEtiketi(pinler.find((p) => p.id === 'o:p5')!)).toBe('5, Kökez Çarşısı, listende');
-    expect(pinler.find((p) => p.id === 'o:p5')?.arkadas).toEqual({ harf: 'A', metin: 'Ayşe ekledi' });
-    expect(pinler.find((p) => p.id === 'o:p1')?.arkadas).toBeUndefined();
+    expect(pinler[0]).toMatchObject({ tur: 'kategori', hapMetin: 'Abant Gölü' });
+    expect(pinErisimEtiketi(pinler[0])).toBe('Abant Gölü');
+    expect(pinler.find((p) => p.id === 'o:p5')?.hapRozet).toBe('tik');
   });
 
   it('satır ↔ pin eşleşmesi: pin kimliği satırın yerine döner', () => {
-    const pinler = oneriPinleri(BOLU, 'daire', () => false);
+    const pinler = v37Pinleri(BOLU);
     expect(pinler.map((p) => pinYeri(p.id))).toEqual(BOLU.filter((y) => typeof y.lat === 'number').map((y) => y.place_id));
     expect(pinYeri('otel:1')).toBeNull();
     expect(pinYeri('g:5')).toBeNull();
   });
+
 });
 
 describe('KK6 · satır metni', () => {
@@ -238,15 +235,15 @@ describe('KK10 · Google önerileri (il listesi yok)', () => {
     expect(bolgeHapSatiri({ bolgeler: bolgeleriTuret(yerler, MERKEZ), gecenler: yerler, ilAdi: null, elle: true, alanSayisi: 3 }).map((h) => h.metin)).toEqual(['Bu alanda · 3']);
   });
 
-  it('satır ↔ pin eşleşmesi: pin numarası satır numarası, kimlik o:<place_id>, listede tik; ekran okuyucu ad ve sırayla', () => {
+  it('satır ↔ pin eşleşmesi: kimlik o:<place_id>, numara yok; satır metni', () => {
     const yerler = oneriYerleri(ONERILER, kategoriEtiketi);
-    const pinler = oneriPinleri(yerler, 'hap', (id) => id === 'ChIJ-c');
+    const pinler = seviyePinleri({ yerler, seviye: 'orta', bolgeler: [], eklendi: (id) => id === 'ChIJ-c', altMetin: () => '' });
     expect(pinler.map((p) => [pinYeri(p.id), p.etiket, p.hapRozet, p.hapMetin])).toEqual([
-      ['ChIJ-a', '1', 'numara', 'Kale'],
-      ['ChIJ-c', '2', 'tik', 'Göl Lokantası'],
-      ['ChIJ-d', '3', 'numara', 'Uzak Şelale'],
+      ['ChIJ-a', undefined, undefined, 'Kale'],
+      ['ChIJ-c', undefined, 'tik', 'Göl Lokantası'],
+      ['ChIJ-d', undefined, undefined, 'Uzak Şelale'],
     ]);
-    expect(pinErisimEtiketi(pinler[1])).toBe('2, Göl Lokantası, listende');
+    expect(pinErisimEtiketi(pinler[1])).toBe('Göl Lokantası, listende');
     expect(satirAltMetni(yerler[1].kategoriAdi, yerler[1], null, MERKEZ)).toBe('Restoran · merkeze 374 m');
   });
 

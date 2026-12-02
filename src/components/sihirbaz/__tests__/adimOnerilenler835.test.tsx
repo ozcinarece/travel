@@ -74,65 +74,75 @@ describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde'
   const ciz = (p: Partial<Parameters<typeof AdimOnerilenler>[0]> = {}) =>
     render(<AdimOnerilenler seyahat={SEYAHAT} rehberSehir={undefined} havuz={HAVUZ} onHata={jest.fn()} onAc={jest.fn()} {...p} />);
 
-  it('bölge hapı yalnız "Bu alanda · N"; sekmeler çipler (rehber yoksa Rehberden yok); numaralı satır, fotoğraf yok', () => {
+  it('bölge hapı yalnız "Bu alanda · N"; sekmeler çipler (rehber yoksa Rehberden yok); numarasız satır, fotoğraf yok', () => {
     ciz();
-    expect(screen.getByTestId('bolge-alan')).toHaveTextContent('Bu alanda · 2');
+    // #964 KK4: listedeki Eti Müzesi (g2) sayılmaz.
+    expect(screen.getByTestId('bolge-alan')).toHaveTextContent('Bu alanda · 1');
     expect(screen.queryByText(/^Tüm /)).toBeNull();
     expect(screen.getAllByRole('tab').map((x) => x.props.accessibilityLabel)).toEqual(['gormen', 'yemek', 'kafe', 'manzara'].map((c) => t(`sihirbaz.onerilenler.cip.${c}`)));
     expect(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.gormen') }).props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByTestId('satir-g1').props.accessibilityLabel).toMatch(/^1, Kurşunlu Külliyesi, Cami · merkeze /);
-    // Listedeki yer gizlenmez: "Eklendi" ile, tikli (il listesi adımı gibi).
-    expect(screen.getByTestId('satir-g2').props.accessibilityLabel).toMatch(/^2, Eti Arkeoloji Müzesi, listende/);
-    expect(screen.getByLabelText(t('ilOneri.listende', { ad: 'Eti Arkeoloji Müzesi' }))).toBeTruthy();
+    expect(screen.getByTestId('satir-g1').props.accessibilityLabel).toMatch(/^Kurşunlu Külliyesi, Cami · merkeze /);
+    // #964 KK4: listedeki yer önerilerde yok (adıma girerken listede); başlık "Bu alanda 1 öneri" + "Listendekiler gizli".
+    expect(screen.queryByTestId('satir-g2')).toBeNull();
+    expect(screen.getByText(t('kesfet.v37.baslikAlan', { n: 1 }))).toBeTruthy();
+    expect(screen.getByText(t('kesfet.v37.listendekilerGizli'))).toBeTruthy();
     expect(mockOnerilenler.mock.calls.every((c) => c[3]?.size === 0)).toBe(true);
     // Satırda fotoğraf yok (KK9).
     expect(screen.UNSAFE_queryAllByProps({ source: { uri: 'https://ornek/f.jpg' } })).toHaveLength(0);
   });
 
-  it('satır ↔ pin: pin numarası satır numarası; listedeki tik; listede olup bu çipte olmayan yer adsız tikli pin', () => {
+  it('#964 KK4: mekanlar sorgusu yüklenene kadar (listeHazir false) listedeki yer "Eklendi" sayılmaz; yüklenince düşer', () => {
+    const r = ciz({ havuz: [] as never, listeHazir: false });
+    expect(screen.getByTestId('satir-g2')).toBeTruthy();
+    r.rerender(<AdimOnerilenler seyahat={SEYAHAT} rehberSehir={undefined} havuz={HAVUZ} onHata={jest.fn()} onAc={jest.fn()} listeHazir />);
+    expect(screen.queryByTestId('satir-g2')).toBeNull();
+  });
+
+  it('satır ↔ pin: numarasız kategori pini; listedeki yerlerin (bu çipte olsun olmasın) pini yok; satır ve pin yer kartını açar', () => {
     ciz();
-    expect(screen.getByTestId('pin-o:g1')).toHaveTextContent(/^daire:numara:1:Kurşunlu Külliyesi$/);
-    expect(screen.getByTestId('pin-o:g2')).toHaveTextContent(/^daire:tik:2:/);
-    expect(screen.getByTestId('pin-m:baska')).toHaveTextContent(/^daire:tik::$/);
+    expect(screen.getByTestId('pin-o:g1')).toHaveTextContent(/^kategori:::Kurşunlu Külliyesi$/);
+    expect(screen.queryByTestId('pin-o:g2')).toBeNull();
+    expect(screen.queryByTestId('pin-m:baska')).toBeNull();
     fireEvent.press(screen.getByTestId('satir-g1'));
     expect(screen.getByTestId('secili')).toHaveTextContent('o:g1');
-    fireEvent.press(screen.getByTestId('pin-o:g2'));
-    // #920 KK5: kısa sayfada pin → yer kartı, pin seçili; #908: kart kapanınca seçim de kalkar.
-    expect(screen.getByTestId('secili')).toHaveTextContent('o:g2');
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kurşunlu Külliyesi');
     fireEvent.press(screen.getByTestId('v33-kart-kapat'));
-    expect(screen.getByTestId('satir-g2').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+    fireEvent.press(screen.getByTestId('pin-o:g1'));
+    // #920 KK5: pin → yer kartı, pin seçili; #908: kart kapanınca seçim de kalkar.
+    expect(screen.getByTestId('secili')).toHaveTextContent('o:g1');
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
+    expect(screen.getByTestId('satir-g1').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
   });
 
   it('sekme çipin listesini getirir (bugünkü istek yolu); boş çipte boş metin; #850 KK2 numara sekmede değişmez', () => {
     ciz();
     fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.yemek') }));
     expect(mockOnerilenler.mock.calls.at(-1)?.[2]).toBe('yemek');
-    // #850 KK2: numara adım boyu sabit (kanvas `YerEkle_v24_BolgeKategori`): Görmen gerekenler 1–2, Yemek'te ilk kez görülen 3.
-    expect(screen.getByTestId('satir-y1').props.accessibilityLabel).toMatch(/^3, Çibörekçi, Restoran/);
-    expect(screen.getByTestId('pin-o:y1')).toHaveTextContent(/:3:/);
+    // #964 KK8: numara görünmez ve okunmaz.
+    expect(screen.getByTestId('satir-y1').props.accessibilityLabel).toMatch(/^Çibörekçi, Restoran/);
+    expect(screen.getByTestId('pin-o:y1')).toHaveTextContent(/^kategori:::Çibörekçi$/);
     expect(screen.queryByTestId('satir-g1')).toBeNull();
     expect(screen.getByTestId('bolge-alan')).toHaveTextContent('Bu alanda · 1');
     fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.kafe') }));
     expect(screen.getByText(t('sihirbaz.onerilenler.bos'))).toBeTruthy();
-    // #850 KK2: geri dönünce numaralar aynı.
     fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.gormen') }));
-    expect(screen.getByTestId('satir-g1').props.accessibilityLabel).toMatch(/^1, Kurşunlu/);
-    expect(screen.getByTestId('satir-g2').props.accessibilityLabel).toMatch(/^2, Eti/);
-    fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.yemek') }));
-    expect(screen.getByTestId('satir-y1').props.accessibilityLabel).toMatch(/^3, Çibörekçi/);
+    expect(screen.getByTestId('satir-g1').props.accessibilityLabel).toMatch(/^Kurşunlu/);
+    expect(screen.queryByTestId('satir-g2')).toBeNull();
   });
 
-  it('ada dokunma paneli açar; + listeye ekler, ✓ çıkarır', async () => {
+  it('"ayrıntıları aç" paneli açar; + listeye ekler; bu adımda eklenen satır "Eklendi" kalır ve ✓ çıkarır', async () => {
     const onAc = jest.fn();
-    ciz({ onAc });
-    fireEvent.press(screen.getByTestId('ad-g1'));
+    const r = ciz({ onAc });
+    fireEvent(screen.getByTestId('satir-g1'), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     expect(onAc).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'g1' }));
     fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: 'Kurşunlu Külliyesi' })));
     await screen.findByText('Kurşunlu Külliyesi');
     expect(mockEkle).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'g1', lat: 39.776, lng: 30.51, default_minutes: 60 }));
-    fireEvent.press(screen.getByLabelText(t('ilOneri.listende', { ad: 'Eti Arkeoloji Müzesi' })));
-    await screen.findByText('Eti Arkeoloji Müzesi');
-    expect(mockSil).toHaveBeenCalledWith('h1');
+    const yeni = [...(HAVUZ as unknown as object[]), { id: 'h3', place_id: 'g1', primary_type: 'mosque', lat: 39.776, lng: 30.51, default_minutes: 60 }] as never;
+    r.rerender(<AdimOnerilenler seyahat={SEYAHAT} rehberSehir={undefined} havuz={yeni} onHata={jest.fn()} onAc={onAc} />);
+    fireEvent.press(screen.getByLabelText(t('ilOneri.listende', { ad: 'Kurşunlu Külliyesi' })));
+    await screen.findByText('Kurşunlu Külliyesi');
+    expect(mockSil).toHaveBeenCalledWith('h3');
   });
 });
 

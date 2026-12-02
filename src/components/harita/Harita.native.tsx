@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { PixelRatio, StyleSheet, View, useWindowDimensions } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
-import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { haritaStili } from './haritaStili';
 
 import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
@@ -226,8 +226,9 @@ export function Harita({
         if (e.nativeEvent.action !== 'marker-press') dokun(e.nativeEvent.coordinate, false);
       }}
       onMarkerPress={(e) => dokun(e.nativeEvent.coordinate, true)}
-      // #909 KK1 · KK6: Google yerine (POI) dokunuş — yalnız `placeId` iletilir; olaydaki ad ve koordinat kullanılmaz.
-      onPoiClick={onYerBas ? (e) => onYerBas(e.nativeEvent.placeId) : undefined}
+      // #909 KK1 · KK6: Google yerine (POI) dokunuş — `placeId`; #964 KK6–KK7: olaydaki ad ve koordinat yalnız ekranda (cevap
+      // gelene kadar işaret ve kart başlığı), hiçbir yere yazılmaz.
+      onPoiClick={onYerBas ? (e) => onYerBas(e.nativeEvent.placeId, { ad: poiAdi(e.nativeEvent.name), konum: e.nativeEvent.coordinate ? { lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude } : null }) : undefined}
       onLongPress={(e) => uzunBas(e.nativeEvent.coordinate)}
       onRegionChange={secici ? () => seciciNoktasiniBul() : undefined}
       // #758 KK10: yalnız parmak hareketi (Google `REASON_GESTURE`; `animateToRegion` / `fitToCoordinates` değil) ve yalnız
