@@ -308,7 +308,7 @@ function Satir({
   const sol = (
     <>
       {onKutu ? (
-        <Pressable onPress={onKutu} hitSlop={{ top: 12, bottom: 12, left: 16, right: 6 }} accessible={false} importantForAccessibility="no" testID={`kutu-gosterge-${m.id}`}>
+        <Pressable onPress={onKutu} style={s.kutuAlani} accessible={false} importantForAccessibility="no" testID={`kutu-gosterge-${m.id}`}>
           {kutu}
         </Pressable>
       ) : (
@@ -375,7 +375,10 @@ const s = StyleSheet.create({
   suzgec: { fontFamily: yazi.kalin, fontSize: 13, color: renk.ana },
   // Kanvas: 8/16, aralık 12; kutu 20, ad 15; altta 1 pt `#E4E7EE` (sağdaki 28 pt hapla ≈ 45 pt).
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 45, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi, backgroundColor: renk.zemin },
-  sol: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28 },
+  // #993 öz-inceleme: dokunma alanı satırın dolgusuna taşar (üst/alt 8, sol 16; görünüm aynı). Android dokunuşu üst görünümün
+  // sınırı dışına iletmediği için `hitSlop` yerine yerleşimle; içteki kutu alanı (KK5) da bu sınırın içinde ~42×44 olur.
+  sol: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28, marginVertical: -8, paddingVertical: 8, marginLeft: -16, paddingLeft: 16 },
+  kutuAlani: { marginVertical: -12, paddingVertical: 12, marginLeft: -16, paddingLeft: 16, marginRight: -6, paddingRight: 6 },
   ad: { flex: 1, fontFamily: yazi.normal, fontSize: 15, color: renk.metin },
   adCantada: { textDecorationLine: 'line-through', color: cantaV20.ikincil },
   sag: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },

@@ -198,7 +198,13 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   const yaz = (b: Bekleyen) => {
     const tekrar = () => yaz(b);
     if (b.tip === 'sil') {
-      ortakSil.mutate(b.madde.id, { onError: () => hataGoster(tekrar) });
+      ortakSil.mutate(b.madde.id, {
+        onError: (e) => {
+          // #993 KK4: liste eskiyken başkası üstlendiyse satır geri gelir, bantta kimin getirdiği (tekrar denenmez).
+          if (e instanceof UstlenildiHatasi && e.getiren_id) hataGoster(undefined, t('canta.v37.kimGetiriyor', { kisi: kisiAdi(e.getiren_id) }), true);
+          else hataGoster(tekrar);
+        },
+      });
     } else if (b.tip === 'ortaga') {
       ortagaGec.mutate(b.madde, { onError: () => hataGoster(tekrar) });
     } else if (b.tip === 'ata') {

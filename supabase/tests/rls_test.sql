@@ -7768,11 +7768,15 @@ end $$;
 alter table public.canta_maddeleri disable trigger canta_maddeleri_guard;
 update public.canta_maddeleri set getiren_id = :O4 where ad = 'Kamp ocağı';
 alter table public.canta_maddeleri enable trigger canta_maddeleri_guard;
+do $$ begin
+  assert not exists (select 1 from public.members where trip_id = current_setting('test.ortak_trip')::uuid and user_id = '80000000-0000-4000-8000-000000000014'),
+    '#993 KK3: getiren gezide değil';
+end $$;
 set role authenticated;
 select pg_temp.as_user(:O2);
 do $$ begin
   assert not public.is_owner(current_setting('test.ortak_trip')::uuid), '#993 KK3: Mert yönetici değil';
-  assert (select getiren_id from public.canta_maddeleri where ad = 'Kamp ocağı') = '80000000-0000-4000-8000-000000000014', '#993 KK3: getiren gezide değil';
+  assert (select getiren_id from public.canta_maddeleri where ad = 'Kamp ocağı') = '80000000-0000-4000-8000-000000000014', '#993 KK3: getiren O4';
 end $$;
 -- Üye eşyayı kendine alamaz (yalnız boşaltma serbest), ama boşaltabilir.
 select pg_temp.hata_bekle(format($$update public.canta_maddeleri set getiren_id = %L where ad = 'Kamp ocağı'$$, :O2), '42501');

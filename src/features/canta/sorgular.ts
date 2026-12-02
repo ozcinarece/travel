@@ -420,13 +420,20 @@ export function useOrtakUstlen(seyahatId: string) {
   );
 }
 
-/** Ortak listede kaydırınca "Sil" (her üye; satır hemen düşer). */
+/**
+ * Ortak listede kaydırınca "Sil" (satır hemen düşer). #993 KK4: başkasının üstlendiğini yalnız getiren ya da gezi yöneticisi siler;
+ * RLS izin vermezse silme hata vermez, 0 satır döner. Bu arada başkası üstlendiyse (liste eskiyse) satır dönmez:
+ * `UstlenildiHatasi` (o anki getirenle) atılır, liste yenilenir. Satır zaten yoksa (başkası sildi) hata yok.
+ */
 export function useOrtakSil(seyahatId: string) {
   return useOrtakDegisikligi<string>(
     seyahatId,
     async (id) => {
-      const { error } = await supabase.from('canta_maddeleri').delete().eq('id', id);
+      const { data, error } = await supabase.from('canta_maddeleri').delete().eq('id', id).select('id');
       if (error) throw error;
+      if ((data ?? []).length > 0) return;
+      const { data: simdi } = await supabase.from('canta_maddeleri').select('getiren_id').eq('id', id).maybeSingle();
+      if (simdi) throw new UstlenildiHatasi(((simdi as { getiren_id: string | null }).getiren_id ?? null) as string | null);
     },
     (ortak, id) => ortak.filter((m) => m.id !== id),
   );
