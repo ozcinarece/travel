@@ -111,8 +111,13 @@ export const haritaV37 = {
   tatliKahve: '#9A5B00',
   tarih: '#7B4FE0',
   carsi: '#2F5BD3',
-  /** Kanvasta karşılığı olmayan kategori (tasarım bekliyor): Lacivert. */
-  yedek: '#152A6B',
+  /** Kanvas r48 `Harita_v37_Renkler`. */
+  manzara: '#0B7285',
+  aktivite: '#C2255C',
+  /** Tanınmayan tür "Diğer": Lacivert (konum ikonu). */
+  diger: '#152A6B',
+  /** Google yerine dokunuşta cevap beklenirken kartın gri çizgileri (kanvas r48 `Harita_v37_GoogleDokunus`). */
+  iskelet: '#E4E7EE',
   /** Pin yanındaki ad (12/800, beyaz hale). */
   pinAdi: '#0E1430',
   /** Google'ın kendi yer adları ve ikonları (11/700 gri; kanvas `Harita_v37_Isimli`). */

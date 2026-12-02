@@ -4,7 +4,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { googleYeriPini } from '@/components/harita/cekirdek/pinler';
-import { enYakinPin, GOOGLE_PIN, GOOGLE_PIN_MERKEZ, pinKutusu, pinZ, v18Capasi } from '@/components/harita/geo';
+import { daireAdGenisligi, enYakinPin, GOOGLE_PIN, GOOGLE_PIN_MERKEZ, pinKutusu, pinZ, v18Capasi } from '@/components/harita/geo';
 import { ACIK_HARITA_STILI, HARITADAN_HARITA_STILI, haritaStili } from '@/components/harita/haritaStili';
 import type { HaritaPini } from '@/components/harita/tipler';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
@@ -72,9 +72,15 @@ describe('#909 KK2: Google yeri işareti', () => {
 
   it('çapa sapın ucu (konum), en önde; engel kutusu konumun üstünde', () => {
     const tam = 2 * GOOGLE_PIN.pay + GOOGLE_PIN.cap + GOOGLE_PIN.sap;
-    expect(v18Capasi(pin)).toEqual({ x: 0.5, y: (tam - GOOGLE_PIN.pay) / tam });
+    const adsiz = { ...pin, hapMetin: undefined };
+    expect(v18Capasi(adsiz)).toEqual({ x: 0.5, y: (tam - GOOGLE_PIN.pay) / tam });
     expect(pinZ(pin)).toBe(4000);
-    expect(pinKutusu(pin, 100, 200)).toEqual({ x1: 83, y1: 158, x2: 117, y2: 200 });
+    expect(pinKutusu(adsiz, 100, 200)).toEqual({ x1: 83, y1: 158, x2: 117, y2: 200 });
+    // #964 KK6–KK7: yanında ad (5 pt ötede, sabit genişlikte kutu) — görünüm sağa uzar, çapa yine dairenin altındaki sapın ucu;
+    // engel kutusu adı da kapsar.
+    const adEn = GOOGLE_PIN.adBosluk + daireAdGenisligi('Örnek Müze');
+    expect(v18Capasi(pin)).toEqual({ x: (GOOGLE_PIN.pay + GOOGLE_PIN.cap / 2) / (2 * GOOGLE_PIN.pay + GOOGLE_PIN.cap + adEn), y: (tam - GOOGLE_PIN.pay) / tam });
+    expect(pinKutusu(pin, 100, 200)).toEqual({ x1: 83, y1: 158, x2: 117 + adEn, y2: 200 });
   });
 
   it('dokunma: dairenin merkezine (ucun 25 px üstü) dokunmak işarete düşer', () => {

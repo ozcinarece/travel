@@ -153,9 +153,22 @@ export function kumePini(id: string, konum: Konum, sayi: number): HaritaPini {
   return { id, konum, renk: renk.ana, tur: 'kume', etiket: String(sayi) };
 }
 
-/** #909 KK2 (kanvas `Harita_v32_Haritadan`): haritada dokunulan Google yeri — Lacivert daire içinde beyaz kategori glifi. */
+/**
+ * #909 KK2 (kanvas `Harita_v32_Haritadan`): haritada dokunulan Google yeri — Lacivert daire içinde beyaz kategori glifi.
+ * #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): yanında ad 12/800 beyaz haleli (`hapMetin`; ad etiketi değil, çakışma
+ * hesabına girmez).
+ */
 export function googleYeriPini(id: string, konum: Konum, primaryType: string | null | undefined, ad: string): HaritaPini {
-  return { id, konum, renk: renk.ana, tur: 'google', ikon: pinIkonu(primaryType), erisim: ad };
+  return { id, konum, renk: renk.ana, tur: 'google', ikon: pinIkonu(primaryType), erisim: ad, hapMetin: ad };
+}
+
+/**
+ * #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): Google yerine dokunulduğu an, `tam-yer` cevabını beklemeden — dokunuşun
+ * koordinatında aynı 34 pt Lacivert işaret + sap; tür henüz bilinmediği için içinde konum ikonu (`ikon` yok), yanında dokunuş
+ * olayındaki ad. Ad yalnız ekranda (PRD §7). Cevap gelince yerini `googleYeriPini` alır (ikon kategoriye döner).
+ */
+export function googleDokunusPini(id: string, konum: Konum, ad: string): HaritaPini {
+  return { id, konum, renk: renk.ana, tur: 'google', erisim: ad, hapMetin: ad };
 }
 
 /** 3.3 Otel seçimi: seçilen otel (Gece kare + ev, sürüklenebilir). */

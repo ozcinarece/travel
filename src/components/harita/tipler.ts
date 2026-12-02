@@ -5,6 +5,9 @@ import type { PinIkonu } from '@/lib/pinIkonu';
 
 export type Konum = { lat: number; lng: number };
 
+/** #964 KK6–KK7: Google yerine dokunuş olayındaki ad ve koordinat — yalnız bellekte, yalnız ekranda (PRD §7). */
+export type YerDokunusu = { ad: string | null; konum: Konum | null };
+
 export type HaritaPini = {
   id: string;
   konum: Konum;
@@ -202,8 +205,10 @@ export type HaritaProps = {
    */
   stil?: 'acik' | 'gezi' | 'haritadan';
   /**
-   * #909 KK1 · KK6: haritadaki bir Google yerine (POI) dokunuldu — YALNIZ `place_id` iletilir (ad, konum ve tür Google'ın
-   * dokunuş olayından alınmaz; mevcut yer kartı akışı Edge Function'dan getirir). Verilmezse POI dokunuşu dinlenmez.
+   * #909 KK1 · KK6: haritadaki bir Google yerine (POI) dokunuldu — `place_id`; ad, tür ve kesin konum mevcut yer kartı akışıyla
+   * Edge Function'dan gelir. #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): dokunuş olayındaki ad ve koordinat da
+   * (`dokunus`) iletilir — cevap gelene kadar işaret ve kart başlığı için YALNIZ ekranda gösterilir, hiçbir yere yazılmaz
+   * (PRD §7). Web olayında ad yok (`ad` null). Verilmezse POI dokunuşu dinlenmez.
    */
-  onYerBas?: (placeId: string) => void;
+  onYerBas?: (placeId: string, dokunus?: YerDokunusu) => void;
 };

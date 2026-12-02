@@ -154,7 +154,9 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
             const placeId = onYerBas ? e.detail.placeId : null;
             if (placeId) {
               e.stop();
-              onYerBas?.(placeId);
+              // #964 KK6–KK7: web olayında ad yok; koordinat yalnız ekranda.
+              const k = e.detail.latLng;
+              onYerBas?.(placeId, { ad: null, konum: k ? { lat: k.lat, lng: k.lng } : null });
               return;
             }
             onHaritaBas?.();

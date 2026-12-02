@@ -11,7 +11,8 @@ import { haritaV37 } from '@/theme';
 
 /**
  * Kanvastaki glifler (24 × 24, 2,2 çizgi, yuvarlak uç ve köşe): pindeki 13 pt ve satırdaki 16 pt beyaz glif aynı yollar.
- * Kanvasta çizimi olmayan kategoriler (Aktivite, Manzara) Ikon'un `kamera` / `dag` yollarıyla (tasarım bekliyor).
+ * Müze, Manzara, Aktivite ve Diğer kanvas r48 `Harita_v37_Renkler`'den (daire ve çember yolları kanvastaki `rect` / `circle`
+ * ile aynı geometri: Müze `rect 4,5,16,14 r2`, Manzara güneşi `circle 17,6 r2`, Diğer konum ikonu `circle 12,10 r3`).
  */
 export const V37_GLIFLER = {
   doga: ['M12 3l5 7h-3l4 6H6l4-6H7z', 'M12 16v5'],
@@ -19,8 +20,10 @@ export const V37_GLIFLER = {
   tatli_kahve: ['M4 9h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z', 'M16 11h2a2 2 0 0 1 0 4h-2'],
   tarih: ['M3 9l9-5 9 5M5 9v9M10 9v9M14 9v9M19 9v9M3 20h18'],
   carsi: ['M5 8h14l-1 12H6z', 'M9 8a3 3 0 0 1 6 0'],
-  kamera: ['M4 8h3l1.5-2.5h7L17 8h3v11H4V8z', 'M15.5 13.5a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0'],
-  dag: ['M3 19l6.5-11 4 6.5 2-3L21 19H3z', 'M19 6a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0'],
+  muze: ['M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M8 15l3-4 2 3 2-2 2 3'],
+  manzara: ['M3 19l6-9 4 5 3-4 5 8z', 'M19 6a2 2 0 1 1-4 0a2 2 0 1 1 4 0'],
+  aktivite: ['M6 21V4', 'M6 4h11l-2 4 2 4H6'],
+  diger: ['M15 10a3 3 0 1 1-6 0a3 3 0 1 1 6 0', 'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z'],
 } as const;
 
 export type V37Glif = keyof typeof V37_GLIFLER;
@@ -33,18 +36,17 @@ const IL_GORUNUMU: Record<IlKategori, V37Gorunum> = {
   yemek: { renk: haritaV37.yemek, glif: 'yemek' },
   tatli_kahve: { renk: haritaV37.tatliKahve, glif: 'tatli_kahve' },
   tarih: { renk: haritaV37.tarih, glif: 'tarih' },
-  // Kanvasta Müze yok; Tarih'in glifi zaten müze binası (Kadı Camii, Kubbealtı) — aynı görünüm.
-  muze: { renk: haritaV37.tarih, glif: 'tarih' },
+  // Kanvas r48 `Harita_v37_Renkler`: Müze Tarih rengi + çerçeve ikonu; Manzara ve Aktivite kendi renkleri.
+  muze: { renk: haritaV37.tarih, glif: 'muze' },
   carsi: { renk: haritaV37.carsi, glif: 'carsi' },
-  // Tasarım bekliyor: kanvasta Aktivite ve Manzara rengi yok.
-  aktivite: { renk: haritaV37.yedek, glif: 'kamera' },
-  manzara: { renk: haritaV37.yedek, glif: 'dag' },
+  aktivite: { renk: haritaV37.aktivite, glif: 'aktivite' },
+  manzara: { renk: haritaV37.manzara, glif: 'manzara' },
 };
 
 const IL_KATEGORI = new Set<string>(Object.keys(IL_GORUNUMU));
 
-/** Kanvasta karşılığı olmayan (bilinmeyen / boş tip) yer: Lacivert + kamera glifi (tasarım bekliyor). */
-export const YEDEK_GORUNUM: V37Gorunum = { renk: haritaV37.yedek, glif: 'kamera' };
+/** Tanınmayan (bilinmeyen / boş tip) yer: "Diğer" — Lacivert + konum ikonu (kanvas r48 `Harita_v37_Renkler`). */
+export const YEDEK_GORUNUM: V37Gorunum = { renk: haritaV37.diger, glif: 'diger' };
 
 /** `kategoriTahmini` bilinmeyen tipi de Tarih sayar; Tarih yalnız gerçekten tarihî / ibadet / gezilecek yer tiplerinde. */
 const TARIH_TIPI = /tourist_attraction|histor|landmark|monument|memorial|castle|palace|fort|ruins|archaeolog|cultural|church|mosque|synagogue|temple|cathedral|basilica|shrine|place_of_worship|tomb|mausoleum/;
@@ -52,7 +54,7 @@ const TARIH_TIPI = /tourist_attraction|histor|landmark|monument|memorial|castle|
 /**
  * KK1: yerin kategori görünümü. İl listesinde yerin kendi kategorisi; il listesi olmayan yerde (Google önerileri, `kategori`
  * null) birincil tipten il kategorisi tahmini (`kategoriTahmini`, BO'daki tahminle aynı). Boş ya da tanınmayan tip Tarih değil
- * yedek görünüm (Lacivert).
+ * "Diğer" (Lacivert + konum ikonu).
  */
 export function kategoriGorunumu(kategori: string | null | undefined, primaryType?: string | null): V37Gorunum {
   if (kategori && IL_KATEGORI.has(kategori)) return IL_GORUNUMU[kategori as IlKategori];
