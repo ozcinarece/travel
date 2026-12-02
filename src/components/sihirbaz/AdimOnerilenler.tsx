@@ -3,6 +3,7 @@
 // (çip listeleri, `useOnerilenler`) aynı numaralı satır ve pinle; bölge hapı yalnız "Bu alanda · N"; sekmeler mevcut çipler
 // (Görmen gerekenler · Yemek · Kafe · Manzara · Rehberden). Mini harita ve kartlar kalkar; satırda fotoğraf yok (KK9).
 // Ada dokunma mekan panelini açar; + / ✓ listeye ekler / çıkarır. Yeni Google isteği yok: çip listeleri bugünkü gibi.
+// #920 (Harita v33): düzen tam ekran harita + üç yükseklikli alt sayfa (`HaritaListe`); sekmeler sayfanın başlığında.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -28,6 +29,8 @@ type Props = {
   onAc: (m: OnerilenMekan) => void;
   /** Alt çubuğun payı (liste en altta çubuğun altında kalmasın). */
   altPay?: number;
+  /** #920 KK5: sihirbazın geri dinleyicisi önce alt sayfaya sorar (kart kapanır / sayfa kısalır). */
+  geriRef?: { current: (() => boolean) | null };
   /**
    * #848 inceleme: öneriler alınamadı (hata ya da günlük sınır; liste "Öneriler alınamadı. Haritadan devam edebilirsin.") —
    * sihirbaz alt çubuğu o sırada "Haritaya geç"li eski çubuğa döner. Adım kapanınca false.
@@ -38,7 +41,7 @@ type Props = {
 /** KK10: listedeki yerler gizlenmez ("Eklendi" ile kalır, il listesindeki gibi) — `useOnerilenler`'e sabit boş küme. */
 const GIZLENEN_YOK: Set<string> = new Set();
 
-export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay, onOneriHata }: Props) {
+export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay, onOneriHata, geriRef }: Props) {
   const [cip, setCip] = useState<OnerilenCipi>('gormen');
   const { liste, yukleniyor, hata, tamami = true, merkezsizBos = false } = useOnerilenler(seyahat, rehberSehir, cip, GIZLENEN_YOK, GIZLENEN_YOK);
   // #854 KK1: merkezsiz seyahatte öneri yoksa da çıkış yolu ("Haritaya geç"li eski çubuk) açılır.
@@ -136,7 +139,9 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
           if (m) onAc(m);
         }}
         ekPinler={ekPinler}
+        tz={seyahat.tz}
         listeAltPay={altPay}
+        geriRef={geriRef}
       />
     </View>
   );

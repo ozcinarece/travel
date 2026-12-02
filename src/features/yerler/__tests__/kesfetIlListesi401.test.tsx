@@ -417,6 +417,9 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     fireEvent.press(screen.getByTestId('satir-ChIJ-il-2'));
     expect(screen.getByTestId('secili')).toHaveTextContent('o:ChIJ-il-2');
     fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
+    // #920 KK5: pin → yer kartı (ad, Ekle, Ayrıntı); kapatınca satır vurgulu.
+    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
     expect(screen.getByTestId('satir-ChIJ-il-3').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     expect(screen.queryByTestId('panel-cta')).toBeNull();
     fireEvent.press(screen.getByTestId('ad-ChIJ-il-1'));
@@ -508,6 +511,8 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     expect(screen.getByTestId('secili')).toHaveTextContent('o:ChIJ-oneri-2');
     fireEvent.press(screen.getByTestId('satir-ChIJ-oneri-1'));
     fireEvent.press(screen.getByTestId('pin-o:ChIJ-oneri-2'));
+    // #920 KK5: pin → yer kartı; kapatınca satır vurgulu.
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
     expect(screen.getByTestId('satir-ChIJ-oneri-2').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     expect(screen.queryByTestId('panel-cta')).toBeNull();
     fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: KURSUNLU.ad })));

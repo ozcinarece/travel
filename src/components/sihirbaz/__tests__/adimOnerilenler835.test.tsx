@@ -9,6 +9,8 @@ import type { OnerilenMekan } from '@/features/sihirbaz/onerilenler';
 import { t } from '@/i18n';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+// #920: pine dokununca açılan yer kartının açık / kapalı sorgusu (Google) testte istek atmaz.
+jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: () => ({ data: undefined }) }));
 // #848: haritaya verilen sığdırma istekleri (her çizimde; null döner).
 const mockSigdirKaydi = jest.fn((_: unknown) => null);
 // Harita: pinler kimlik + tür + rozet + numara + metin; dokunulabilir.
@@ -95,6 +97,8 @@ describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde'
     fireEvent.press(screen.getByTestId('satir-g1'));
     expect(screen.getByTestId('secili')).toHaveTextContent('o:g1');
     fireEvent.press(screen.getByTestId('pin-o:g2'));
+    // #920 KK5: pin → yer kartı; kapatınca satır vurgulu.
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
     expect(screen.getByTestId('satir-g2').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
   });
 

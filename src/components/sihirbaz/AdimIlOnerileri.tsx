@@ -2,6 +2,7 @@
 // "Neleri görmek istersin?" adımı Yer ekle ile aynı bölünmüş harita–liste düzenidir (`HaritaListe`): bölge hapları → sabit
 // 300 pt harita → kategori sekmeleri → liste; aynı pin, satır, bölge ve kategori kuralları. Harita önizlemesi (büyüt) ve
 // "Yakındaki diğer yerler" yok; satırda fotoğraf yok (KK9). Ada dokunma mekan panelini açar; + / ✓ listeye ekler / çıkarır.
+// #920 (Harita v33): sabit 300 pt harita yerine tam ekran harita + üç yükseklikli alt sayfa (`HaritaListe`); pine dokunma yer kartı.
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -28,9 +29,11 @@ type Props = {
   onAc: (m: OnerilenMekan) => void;
   /** Alt çubuğun payı (liste en altta çubuğun altında kalmasın). */
   altPay?: number;
+  /** #920 KK5: sihirbazın geri dinleyicisi önce alt sayfaya sorar (kart kapanır / sayfa kısalır). */
+  geriRef?: { current: (() => boolean) | null };
 };
 
-export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, altPay }: Props) {
+export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, altPay, geriRef }: Props) {
   const [sekme, setSekme] = useState<IlSekmesi>(null);
   const kategoriler = useMemo(() => doluKategoriler(yerler), [yerler]);
   const duzen = useMemo(() => ilListesiYerleri(yerler, (k) => kategoriAdi(k as IlKategori)), [yerler]);
@@ -100,7 +103,9 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
           if (m) onAc(m);
         }}
         ekPinler={ekPinler}
+        tz={seyahat.tz}
         listeAltPay={altPay}
+        geriRef={geriRef}
       />
     </View>
   );

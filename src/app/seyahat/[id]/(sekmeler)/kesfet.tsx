@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -117,6 +117,15 @@ function Kesfet({
   // temizlenir; sekmeye dönünce yine bugün. "Şimdi" sekme her açıldığında alınır (sekme arka planda kurulu kalır, #79: dakikalık
   // saat haritalı ekranı boşuna yeniden çizmesin).
   const [an, setAn] = useState(() => new Date());
+  // #920 KK5: Android geri yalnız bu sekme odaktayken alt sayfaya (kart kapanır / sayfa kısalır) gider; sekmeler pencereden
+  // ayrılmadığı için (#79) düz dinleyici başka sekmede de geri tuşunu yutardı.
+  const haritaGeri = useRef<(() => boolean) | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const abone = BackHandler.addEventListener('hardwareBackPress', () => haritaGeri.current?.() ?? false);
+      return () => abone.remove();
+    }, []),
+  );
   useFocusEffect(
     useCallback(() => {
       setAn(new Date());
@@ -1218,7 +1227,8 @@ function Kesfet({
         ipucuAnahtari={ilListesi ? 'kesfetIlListesi' : 'kesfetOneriler'}
         ust={
           <View style={[s.v24Ust, { paddingTop: kenar.top + 6 }]}>
-            {/* Kanvas: 46 pt #F6F7FA arama (köşe 23, 19 pt büyüteç, 15 px ipucu) + 46 pt süzgeç dairesi, aralık 10. */}
+            {/* #920 KK1 (kanvas `Harita_v33_Buyuk`): haritanın üstünde yüzen 48 pt beyaz arama (köşe 24, gölge 0 2 8 %16, 19 pt
+                büyüteç, 15 px ipucu) + 48 pt beyaz süzgeç dairesi, aralık 10. */}
             <View style={s.v24AramaSatir}>
               <View style={s.v24Arama}>{aramaIcerigi}</View>
               <Pressable
@@ -1304,6 +1314,10 @@ function Kesfet({
         ekPinler={v24EkPinler}
         pinsiz={gundekiler}
         onEkPinBas={ekPinBas}
+        // #920 KK2: başlığın sağında "Listende N ›" — Listendekiler'i açar (süzgeç menüsündeki "Yalnız listemdekiler" ile aynı).
+        listende={{ sayi: havuz.length, onPress: listendekileriAc }}
+        tz={seyahat.tz}
+        geriRef={haritaGeri}
         listendekiler={
           listendekiler
             ? {
@@ -1322,7 +1336,7 @@ function Kesfet({
         seciliPinId={seciliPin}
       />
       {aramaAcik ? (
-        <View style={[s.v24Sonuclar, { top: kenar.top + 6 + 46 + 8 }]} pointerEvents="box-none">
+        <View style={[s.v24Sonuclar, { top: kenar.top + 6 + 48 + 8 }]} pointerEvents="box-none">
           <View style={[s.sonuclar, s.golge]}>
             {oneriler.isError ? <Text style={s.aramaHataMetin}>{placesHatasi(oneriler.error, t('kesfet.araHata'))}</Text> : null}
             {oneriler.data?.length === 0 ? <Text style={s.bos}>{t('kesfet.sonucYok')}</Text> : null}
@@ -1341,7 +1355,7 @@ function Kesfet({
           {hataKutulari.length > 0 ? <View testID="sonuc-alti-hata" style={s.sonucAltiHata}>{hataKutulari}</View> : null}
         </View>
       ) : hataKutulari.length > 0 ? (
-        <View testID="harita-hata" style={[s.v24Sonuclar, { top: kenar.top + 6 + 46 + 8 }]} pointerEvents="none">
+        <View testID="harita-hata" style={[s.v24Sonuclar, { top: kenar.top + 6 + 48 + 8 }]} pointerEvents="none">
           {hataKutulari}
         </View>
       ) : null}
@@ -1376,12 +1390,13 @@ function secimKaynagi(k: 'oneri' | 'arama' | 'liste' | 'pin' | 'rehber'): Ekleme
 }
 
 const s = StyleSheet.create({
-  // #835 (kanvas `YerEkle_v24_TumIl`): beyaz zemin; üstte 16 kenar, 46 pt arama + 46 pt süzgeç (#F6F7FA), aralık 10.
+  // #920 KK1 (kanvas `Harita_v33_Buyuk`): tam ekran harita; üstte 16 kenar, haritanın üstünde yüzen 48 pt beyaz arama + 48 pt
+  // beyaz süzgeç (gölge 0 2 8 rgba(14,20,48,.16)), aralık 10.
   v24Ekran: { flex: 1, backgroundColor: renk.zemin },
   v24Ust: { paddingHorizontal: 16 },
   v24AramaSatir: { flexDirection: 'row', gap: 10 },
-  v24Arama: { flex: 1, height: 46, borderRadius: 23, backgroundColor: anaV5.satirZemin, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
-  v24Suzgec: { width: 46, height: 46, borderRadius: 23, backgroundColor: anaV5.satirZemin, alignItems: 'center', justifyContent: 'center' },
+  v24Arama: { flex: 1, height: 48, borderRadius: 24, backgroundColor: renk.zemin, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 8, elevation: 4 },
+  v24Suzgec: { width: 48, height: 48, borderRadius: 24, backgroundColor: renk.zemin, alignItems: 'center', justifyContent: 'center', shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 8, elevation: 4 },
   v24Gun: { alignItems: 'flex-start' },
   v24Sonuclar: { position: 'absolute', left: 16, right: 16, zIndex: 20, elevation: 20 },
   // #532 KK4, kanvas `YerEkle_Gunle`: gün renginde 34 pt hap, 13 pt kalın metin, 24 pt ✕ dairesi.

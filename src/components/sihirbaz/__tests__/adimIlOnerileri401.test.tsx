@@ -2,8 +2,8 @@
 // aynı bölünmüş harita–liste — bölge hapları, sabit harita, Hepsi + dolu kategori sekmeleri, numaralı satır ("kategori · merkeze
 // X km"), + / ✓; fotoğraf ve "Yakındaki diğer yerler" yok (Google isteği yok). Alt çubuk v24: boş / seçili.
 import { describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { FlatList } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { BackHandler, FlatList } from 'react-native';
 
 import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
 import { PlanCubugu } from '@/components/sihirbaz/PlanCubugu';
@@ -11,6 +11,8 @@ import type { IlYeri } from '@/features/icerik/ilOnerileri';
 import { t } from '@/i18n';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+// #920: pine dokununca açılan yer kartının açık / kapalı sorgusu (Google) testte istek atmaz.
+jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: () => ({ data: undefined }) }));
 // Harita: pinler kimlik + tür + rozet + numara; dokunulabilir.
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -135,6 +137,9 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     expect(screen.queryByTestId('satir-p4')).toBeNull();
     fireEvent.press(screen.getByTestId('pin-o:p4'));
     expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual({ selected: true });
+    // #920 KK5: pine dokununca sayfa yer kartına döner; kart kapanınca liste o satırda, vurgulu.
+    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
     expect(screen.getByTestId('satir-p4').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     expect(kaydir).toHaveBeenLastCalledWith({ index: 3, animated: true, viewPosition: 0 });
     kaydir.mockRestore();
@@ -146,8 +151,30 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     expect(screen.getByTestId('secili')).toHaveTextContent('o:p3');
     expect(screen.getByTestId('satir-p3').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     fireEvent.press(screen.getByTestId('pin-o:p2'));
+    // #920 KK5: pin → yer kartı; kapatınca satır vurgulu.
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Yedigöller Milli Parkı');
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
     expect(screen.getByTestId('satir-p2').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     expect(screen.getByTestId('satir-p3').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+  });
+
+  it('#920 KK5: sihirbazın geri dinleyicisi önce alt sayfaya sorar — kart açıkken geri kartı kapatır, adım değişmez', () => {
+    const kaydol = jest.spyOn(BackHandler, 'addEventListener');
+    const geriRef: { current: (() => boolean) | null } = { current: null };
+    ciz({ geriRef });
+    fireEvent.press(screen.getByTestId('pin-o:p2'));
+    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
+    // Bileşen ayrı dinleyici kurmaz: sihirbazın tek dinleyicisi (yeni.tsx) yeniden kaydolsa da sıra bozulmaz.
+    expect(kaydol).not.toHaveBeenCalled();
+    let tuketti = false;
+    act(() => {
+      tuketti = geriRef.current!();
+    });
+    expect(tuketti).toBe(true);
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    // Kart yok, sayfa kısa: tüketilmez → sihirbaz bir önceki adıma döner.
+    expect(geriRef.current!()).toBe(false);
+    kaydol.mockRestore();
   });
 
   it('ada dokunma paneli açar; + listeye ekler', async () => {
