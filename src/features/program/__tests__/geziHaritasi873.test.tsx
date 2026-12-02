@@ -3,9 +3,11 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 
-import { KONUMUM_BEKLEME_MS } from '@/components/program/GeziKarti';
+import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
+import { GEZI_KARTI_TAHMINI, KONUMUM_BEKLEME_MS } from '@/components/program/GeziKarti';
 import { t } from '@/i18n';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek } from '@/features/yerler/api';
@@ -283,5 +285,30 @@ describe('#873: gezi günü haritası küçükleri', () => {
     await waitFor(() => expect(pinIdleri()).toContain('m:m333'));
     expect(cizgiIdleri().some((id) => id.includes(KAFE))).toBe(true);
     expect(r.getByText(t('geziKarti.sonra'))).toBeTruthy();
+  });
+});
+
+describe('#905: gün bandı haritada', () => {
+  it('gezi kartı açıkken "N. gün eklendi · Geri al" bandı kartın üstünde (Çıkar bandıyla aynı yükseklik), 80 değil', async () => {
+    sahteSifirla(geziGunu(), {});
+    mockParametreler = { gun: '1', harita: '1' };
+    const r = ciz();
+    await r.findByTestId('gezi-karti');
+    // Kart kapalı: alt sayfa açılır, ⋯ → "Gün ekle"; bant sekme çubuğunun üstünde (80).
+    act(() => (harita() as unknown as { onHaritaBas: () => void }).onHaritaBas());
+    await waitFor(() => expect(r.queryByTestId('gezi-karti')).toBeNull());
+    // Alt sayfa ekran yüksekliği ölçülünce çizilir.
+    const ekran = r.UNSAFE_getByType(HaritaEkrani).findAll((x) => typeof x.type === 'string' && !!x.props.onLayout)[0];
+    fireEvent(ekran, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 800 } } });
+    fireEvent.press(r.getAllByLabelText(t('program.paneliAc'))[0]);
+    fireEvent.press(await r.findByLabelText(t('program.diger')));
+    fireEvent.press(await r.findByText(t('plan.gunEkle')));
+    const bant = await r.findByTestId('geri-al-bandi');
+    expect(r.getByText(t('gunMenusu.eklendi', { n: 1 }))).toBeTruthy();
+    expect(StyleSheet.flatten(bant.props.style).bottom).toBe(80);
+    // Bant açıkken sıradakinin pinine dokunulup gezi kartı açılınca bant kartın üstüne çıkar (Çıkar bandıyla aynı hesap).
+    act(() => harita().onPinBas('m:m1'));
+    await r.findByTestId('gezi-karti');
+    expect(StyleSheet.flatten(r.getByTestId('geri-al-bandi').props.style).bottom).toBe(12 + GEZI_KARTI_TAHMINI + 8);
   });
 });

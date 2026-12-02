@@ -748,6 +748,8 @@ function ProgramSekmesi({
   // Kart ekranda (mekan paneli açıkken kart çizilmez).
   const geziKartiGorunur = geziKartiAcik && !seciliMekan;
   const [geziKartiH, setGeziKartiH] = useState(0);
+  // Çıkar'ın ve günün (#905) Geri al bantları: haritada gezi kartı açıkken kartın üstünde, yoksa sekme çubuğunun üstünde.
+  const geriAlBandiAlt = harita && geziKartiAcik ? 12 + (geziKartiH || GEZI_KARTI_TAHMINI) + 8 : 80;
   // #871: yalnız kartın yüksekliği (Konumum hariç) — harita alt dolgusu (Google logosu kartın üstünde).
   const [geziKartH, setGeziKartH] = useState(0);
   const kartAc = (durakId: string) => {
@@ -1508,8 +1510,9 @@ function ProgramSekmesi({
     <PlanGunDetayi
       baslik={gunBasligiV13(gun)}
       onGeri={() => setGunDetayi(false)}
-      // #905 KK1: "Düzenle" gün menüsünü açar (boş günde de: yanlışlıkla eklenen gün kaldırılabilsin).
-      onDuzenle={() => setMenuGun(gun)}
+      // #905 KK1: "Düzenle" gün menüsünü açar (boş günde de: yanlışlıkla eklenen gün kaldırılabilsin). Tek günlük gezide
+      // menüde yapılabilecek bir şey yok (iki satır da pasif): "Düzenle" gizli.
+      onDuzenle={tekGun ? null : () => setMenuGun(gun)}
       harita={
         <PlanHaritasi
           boy={GUN_HARITA_BOY}
@@ -1797,7 +1800,8 @@ function ProgramSekmesi({
                 { etiket: t('program.liste.baslangic'), onPress: () => setBaslangicMenu(true) },
                 { etiket: t('gunOteli.menu'), onPress: otelAc },
                 // #554 KK4: en altta çizgiyle ayrık, kırmızı "Günü sil" → #905 KK1: gün menüsü.
-                { etiket: t('gunler.gunuSil'), onPress: () => menudenGunMenusu(gun), tehlike: true, ayrac: true },
+                // #570 KK4: tek günlük gezide pasif, ipucu "Tek gün silinemez.".
+                { etiket: t('gunler.gunuSil'), onPress: () => menudenGunMenusu(gun), tehlike: true, ayrac: true, pasif: tekGun, ipucu: tekGun ? t('gunler.sonGun') : undefined },
               ]
             : []
         }
@@ -1858,9 +1862,9 @@ function ProgramSekmesi({
       ) : null}
       {/* #667 KK5: bugünün gün detayında durak çekmecesi ve Çıkar'ın Geri al bandı (Gezi sayfasındakiyle aynı). #310: gezi günü
           haritasında da (diğer durağın pini çekmeceyi açar). */}
-      {(!harita || geziModu) && geriAlinabilir.bekleyen ? <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={harita && geziKartiAcik ? 12 + (geziKartiH || GEZI_KARTI_TAHMINI) + 8 : 80} /> : null}
+      {(!harita || geziModu) && geriAlinabilir.bekleyen ? <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={geriAlBandiAlt} /> : null}
       {/* #905 KK3 · KK4: gün kaldırıldı / eklendi — Plan'daki Çıkar'ın Geri al bandıyla aynı (kanvas 21). */}
-      {gunBandi && !geriAlinabilir.bekleyen ? <GeriAlBandi metin={gunBandi.metin} olay={gunBandi.sayac} onGeriAl={gunBandiniGeriAl} alt={80} /> : null}
+      {gunBandi && !geriAlinabilir.bekleyen ? <GeriAlBandi metin={gunBandi.metin} olay={gunBandi.sayac} onGeriAl={gunBandiniGeriAl} alt={geriAlBandiAlt} /> : null}
       <DurakCekmecesi
         acik={cekmeceAcik && !!cekmeceKart}
         onKapat={cekmeceyiKapat}

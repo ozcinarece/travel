@@ -249,6 +249,8 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     // KK4 üst: geri + "1. gün · …" + "Düzenle".
     expect(getByLabelText(t('planV13.geri'))).toBeTruthy();
     expect(getByText(baslik1)).toBeTruthy();
+    // #905: "Düzenle" ekran okuyucuda "Gün seçenekleri" (çok günlü gezide görünür).
+    expect(getByLabelText(t('planV13.duzenleEtiket'))).toBeTruthy();
     // Özet: "2 durak · 09:30–HH:MM · km".
     expect(getByText(/^2 durak · 09:30–\d\d:\d\d · [\d,]+ (m|km)$/)).toBeTruthy();
     // Otel yok → "Otel ekle" satırı.
@@ -494,6 +496,57 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(getByText(new RegExp(`^${t('program.guneAl', { n: 3 })} · `))).toBeTruthy();
     expect(queryByText(new RegExp(`^${t('program.guneAl', { n: 2 })} · `))).toBeNull();
     await sakinles(qc);
+  });
+
+  /** Tek günlük gezi: yalnız 1. gün ve durakları. */
+  const tekGunlu = (bas: string): Tablolar => {
+    const f = fikstur(bas);
+    f.trips = [{ ...(f.trips[0] as object), end_date: bas }];
+    f.days = f.days.slice(0, 1);
+    f.stops = f.stops.filter((d) => (d as { day_id: string }).day_id === 'g1');
+    return f;
+  };
+
+  it('#905 · #570 KK4: tek günlük gezide ⋯ "Günü sil" pasif, ipucu "Tek gün silinemez."; dokununca gün menüsü açılmaz', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(tekGunlu(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, queryByText, qc } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    fireEvent.press(getByLabelText(t('plan.diger')));
+    const satirEl = getByText(t('gunler.gunuSil')).parent!.parent!;
+    expect(satirEl.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(satirEl.props.accessibilityHint).toBe(t('gunler.sonGun'));
+    expect(t('gunler.sonGun')).toBe('Tek gün silinemez.');
+    fireEvent.press(getByText(t('gunler.gunuSil')));
+    await new Promise((c) => setTimeout(c, 700));
+    expect(queryByText(t('gunMenusu.kaldir'))).toBeNull();
+    await sakinles(qc);
+  });
+
+  it('#905: çok günlü gezide ⋯ "Günü sil" etkin (ipucu yok)', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, qc } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    fireEvent.press(getByLabelText(t('plan.diger')));
+    const satirEl = getByText(t('gunler.gunuSil')).parent!.parent!;
+    expect(satirEl.props.accessibilityState?.disabled).toBeFalsy();
+    expect(satirEl.props.accessibilityHint).toBeUndefined();
+  });
+
+  it('#905: gün detayının "Düzenle"si ekran okuyucuda "Gün seçenekleri"; tek günlük gezide gizli', async () => {
+    expect(t('planV13.duzenleEtiket')).toBe('Gün seçenekleri');
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(tekGunlu(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByLabelText, queryByText, queryByLabelText, qc } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 1, date: bas })}, 2 durak`)));
+    await waitFor(() => getByLabelText(t('planV13.geri')));
+    await sakinles(qc);
+    expect(queryByText(t('planV13.duzenle'))).toBeNull();
+    expect(queryByLabelText(t('planV13.duzenleEtiket'))).toBeNull();
   });
 });
 
