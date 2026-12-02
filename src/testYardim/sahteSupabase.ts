@@ -10,6 +10,9 @@ export const sahte = {
   icerik: {} as Record<string, { ad: string; kategori: string }>,
   invoke: [] as string[],
   rpc: [] as string[],
+  /** #905: adı burada olan RPC bu cevabı verir (ör. `gunu_kaldir` → kayıt kimliği); argümanlar `rpcArgumanlari`na yazılır. */
+  rpcCevaplari: {} as Record<string, unknown>,
+  rpcArgumanlari: [] as { ad: string; args: unknown }[],
   tablo: [] as string[],
 };
 
@@ -18,6 +21,8 @@ export function sahteSifirla(tablolar: Tablolar, icerik: Record<string, { ad: st
   sahte.icerik = icerik;
   sahte.invoke = [];
   sahte.rpc = [];
+  sahte.rpcCevaplari = {};
+  sahte.rpcArgumanlari = [];
   sahte.tablo = [];
 }
 
@@ -52,6 +57,10 @@ export const supabase = {
   },
   rpc: async (ad: string, args: { p_place_ids?: string[] }) => {
     sahte.rpc.push(ad);
+    if (ad in sahte.rpcCevaplari) {
+      sahte.rpcArgumanlari.push({ ad, args });
+      return { data: sahte.rpcCevaplari[ad], error: null };
+    }
     if (ad !== 'icerik_mekan_bilgileri') return { data: null, error: { message: `beklenmeyen rpc ${ad}` } };
     const ids = (args.p_place_ids ?? []).filter((id) => sahte.icerik[id]);
     return { data: ids.map((id) => ({ place_id: id, ad: sahte.icerik[id].ad, kategori: sahte.icerik[id].kategori, lat: 39.77, lng: 30.52, kapak_url: null, foto_yol: null })), error: null };

@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 
 import { gunEtiketi } from '@/features/gezi/geziOzeti';
 import { gunBasligiV13 } from '@/features/plan/genelBakis';
+import { GUN_GERI_AL_MS, gunMenusuBasligi } from '@/features/plan/gunMenusu';
 import { t } from '@/i18n';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek } from '@/features/yerler/api';
@@ -235,7 +236,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
   it('gün detayı: geri, başlık, Düzenle, özet satırı, otel satırı, saatli satırlar, ekleyenin yüzü, + Durak ekle', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
-    const { getByText, getByLabelText, getAllByText, queryByText, getAllByRole, qc, UNSAFE_root } = ciz();
+    const { getByText, getByLabelText, getAllByText, getAllByLabelText, queryByText, getAllByRole, qc, UNSAFE_root } = ciz();
     await waitFor(() => getByLabelText(t('plan.diger')));
     await sakinles(qc);
     const baslik1 = gunBasligiV13({ index: 1, date: bas });
@@ -248,6 +249,8 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     // KK4 üst: geri + "1. gün · …" + "Düzenle".
     expect(getByLabelText(t('planV13.geri'))).toBeTruthy();
     expect(getByText(baslik1)).toBeTruthy();
+    // #905: "Düzenle" ekran okuyucuda "Gün seçenekleri" (çok günlü gezide görünür).
+    expect(getByLabelText(t('planV13.duzenleEtiket'))).toBeTruthy();
     // Özet: "2 durak · 09:30–HH:MM · km".
     expect(getByText(/^2 durak · 09:30–\d\d:\d\d · [\d,]+ (m|km)$/)).toBeTruthy();
     // Otel yok → "Otel ekle" satırı.
@@ -276,17 +279,17 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(queryByText('Restoran')).toBeNull();
     expect(queryByText(t('plan.aksamYakinda'))).toBeNull();
 
-    // Boş gün detayı: "{gün} henüz boş" ve açıklama; Düzenle yok, "+ Durak ekle" var.
+    // Boş gün detayı: "{gün} henüz boş" ve açıklama; "+ Durak ekle" var. #905 KK1: Düzenle boş günde de (gün menüsü).
     fireEvent.press(getByLabelText(t('planV13.geri')));
     fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 3, date: tarihEkle(bas, 2) })}, Boş gün`)));
     await waitFor(() => getByText(/ henüz boş$/));
     expect(queryByText(/0 durak/)).toBeNull();
     expect(getByText(t('plan.bosGunMetinListemBos'))).toBeTruthy();
-    expect(queryByText(t('planV13.duzenle'))).toBeNull();
+    expect(getByText(t('planV13.duzenle'))).toBeTruthy();
     expect(getByText(t('planV13.durakEkle'))).toBeTruthy();
     await sakinles(qc);
 
-    // ⋯ (genel bakış) → en altta "Günü sil" → onay çekmecesi; seçili gün (boş 3. gün) → "Bu günde durak yok.".
+    // ⋯ (genel bakış) → en altta "Günü sil" → #905 gün menüsü; seçili gün (boş 3. gün): "0 durak", açıklamada durak cümlesi yok.
     fireEvent.press(getByLabelText(t('planV13.geri')));
     fireEvent.press(getByLabelText(t('plan.diger')));
     fireEvent.press(getByText(t('gunler.gunuSil')));
@@ -296,9 +299,10 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
         for (const m of UNSAFE_root.findAllByType(Modal)) (m.props as { onDismiss?: () => void }).onDismiss?.();
       });
     }
-    await waitFor(() => getByText(/ silinsin mi\?$/));
-    expect(getByText(t('gunler.gunSilMetinBos'))).toBeTruthy();
-    fireEvent.press(getAllByText(t('genel.vazgec')).at(-1)!);
+    await waitFor(() => getByText(t('gunMenusu.kaldir')));
+    expect(getByText(t('gunMenusu.durakSayisi', { n: 0 }))).toBeTruthy();
+    expect(getByText(t('gunMenusu.aciklamaBos', { m: 2 }))).toBeTruthy();
+    fireEvent.press(getAllByLabelText(t('genel.vazgec')).at(-1)!);
 
     expect(yalnizRotaBacaklari()).toEqual([]);
     expect(sahte.invoke).toContain('route-legs');
@@ -424,28 +428,125 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await sakinles(qc);
   });
 
-  it('gün detayı açıkken gün silinince genel bakışa döner (başka günün detayına düşmez)', async () => {
+  it('#905 KK1–KK3: gün detayının "Düzenle"si gün menüsünü açar; "Bu günü kaldır" → genel bakış ve 5 sn "2. gün kaldırıldı · Geri al"', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
-    const { getByText, getByLabelText, getAllByText, queryByText, qc } = ciz();
+    sahte.rpcCevaplari = { gunu_kaldir: 77, gun_kaldirmayi_geri_al: 'g2' };
+    const { getByText, getByLabelText, queryByText, qc } = ciz();
     await waitFor(() => getByLabelText(t('plan.diger')));
-    // 2. günün detayı açılır.
-    // 2. günün detayı açılır, genel bakışa dönmeden aynı gün seçili kalır; ⋯ genel bakışta, detay durumu korunarak sil.
     fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 2, date: tarihEkle(bas, 1) })}, 1 durak`)));
     await waitFor(() => getByText('Park'));
     await sakinles(qc);
-    // Detaydan "Düzenle" → sıralama haritası; gün seçicide 2. güne uzun bas → "Günü sil" onayı (gün detayı durumu açıkken).
+    // KK1: başlık "2. gün · tarih", "1 durak", iki satır ve açıklama (3 günlük gezi → 2 güne iner).
     fireEvent.press(getByText(t('planV13.duzenle')));
-    await waitFor(() => getByLabelText('2. gün · 1 durak'));
-    fireEvent(getByLabelText('2. gün · 1 durak'), 'longPress');
-    await waitFor(() => getByText(/ silinsin mi\?$/));
-    fireEvent.press(getAllByText(t('gunler.gunuSil')).at(-1)!);
-    await waitFor(() => expect(queryByText(/ silinsin mi\?$/)).toBeNull());
-    // Haritadan listeye dönünce genel bakış (silinen günün yerine başka günün detayı değil).
-    fireEvent.press(getByLabelText(t('genel.geri')));
-    await waitFor(() => getByLabelText(t('plan.diger')));
+    await waitFor(() => getByText(t('gunMenusu.kaldir')));
+    expect(getByText(gunMenusuBasligi({ index: 2, date: tarihEkle(bas, 1) }))).toBeTruthy();
+    expect(getByText(t('gunMenusu.durakSayisi', { n: 1 }))).toBeTruthy();
+    expect(getByText(t('gunMenusu.duraklariTasi'))).toBeTruthy();
+    expect(getByText(t('gunMenusu.aciklama', { n: 1, m: 2 }))).toBeTruthy();
+    // KK2: kaldır → sunucu tek işlem; gün detayından genel bakışa.
+    fireEvent.press(getByText(t('gunMenusu.kaldir')));
+    await waitFor(() => getByText(t('gunMenusu.kaldirildi', { n: 2 })));
+    expect(sahte.rpcArgumanlari).toEqual([{ ad: 'gunu_kaldir', args: { p_gun: 'g2' } }]);
     expect(queryByText(t('planV13.duzenle'))).toBeNull();
-    // Harita açıldığı için Google istekleri (sahte, başarısız) burada beklenir; sakinleşme beklenmez.
+    // KK3: Geri al → kayıt geri alınır, bant kapanır.
+    fireEvent.press(getByText(t('listem.geriAl')));
+    await waitFor(() => expect(sahte.rpcArgumanlari.at(-1)).toEqual({ ad: 'gun_kaldirmayi_geri_al', args: { p_kayit: 77 } }));
+    expect(queryByText(t('gunMenusu.kaldirildi', { n: 2 }))).toBeNull();
+    // İkinci kaldırma: bant 5 sn sonra kendiliğinden kapanır.
+    fireEvent.press(getByLabelText(t('plan.diger')));
+    fireEvent.press(getByText(t('gunler.gunuSil')));
+    await waitFor(() => getByText(t('gunMenusu.kaldir')), { timeout: 2000 });
+    fireEvent.press(getByText(t('gunMenusu.kaldir')));
+    await waitFor(() => getByText(/\. gün kaldırıldı$/));
+    await waitFor(() => expect(queryByText(/\. gün kaldırıldı$/)).toBeNull(), { timeout: GUN_GERI_AL_MS + 2000 });
+    await sakinles(qc);
+  }, 30000);
+
+  it('#905 KK4: ⋯ "Gün ekle" → "N. gün eklendi · Geri al"; Geri al eklenen günü kaldırır', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    sahte.rpcCevaplari = { gunu_kaldir: 78 };
+    const { getByText, getByLabelText, queryByText, qc } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    fireEvent.press(getByLabelText(t('plan.diger')));
+    fireEvent.press(getByText(t('plan.gunEkle')));
+    // Sahte `.insert().select().single()` tablonun ilk satırını döner (g1): bant ve Geri al o kimlikle.
+    await waitFor(() => getByText(t('gunMenusu.eklendi', { n: 1 })));
+    fireEvent.press(getByText(t('listem.geriAl')));
+    await waitFor(() => expect(sahte.rpcArgumanlari).toEqual([{ ad: 'gunu_kaldir', args: { p_gun: 'g1' } }]));
+    expect(queryByText(t('gunMenusu.eklendi', { n: 1 }))).toBeNull();
+    await sakinles(qc);
+  });
+
+  it('#905 KK1: "Durakları başka güne taşı" → gün seçimi (öbür günler)', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, queryByText, qc } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 2, date: tarihEkle(bas, 1) })}, 1 durak`)));
+    await waitFor(() => getByText('Park'));
+    await sakinles(qc);
+    fireEvent.press(getByText(t('planV13.duzenle')));
+    await waitFor(() => getByText(t('gunMenusu.duraklariTasi')));
+    fireEvent.press(getByText(t('gunMenusu.duraklariTasi')));
+    await waitFor(() => getByText(t('gunMenusu.hedefGun')), { timeout: 2000 });
+    expect(getByText(new RegExp(`^${t('program.guneAl', { n: 1 })} · `))).toBeTruthy();
+    expect(getByText(new RegExp(`^${t('program.guneAl', { n: 3 })} · `))).toBeTruthy();
+    expect(queryByText(new RegExp(`^${t('program.guneAl', { n: 2 })} · `))).toBeNull();
+    await sakinles(qc);
+  });
+
+  /** Tek günlük gezi: yalnız 1. gün ve durakları. */
+  const tekGunlu = (bas: string): Tablolar => {
+    const f = fikstur(bas);
+    f.trips = [{ ...(f.trips[0] as object), end_date: bas }];
+    f.days = f.days.slice(0, 1);
+    f.stops = f.stops.filter((d) => (d as { day_id: string }).day_id === 'g1');
+    return f;
+  };
+
+  it('#905 · #570 KK4: tek günlük gezide ⋯ "Günü sil" pasif, ipucu "Tek gün silinemez."; dokununca gün menüsü açılmaz', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(tekGunlu(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, queryByText, qc } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    fireEvent.press(getByLabelText(t('plan.diger')));
+    const satirEl = getByText(t('gunler.gunuSil')).parent!.parent!;
+    expect(satirEl.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(satirEl.props.accessibilityHint).toBe(t('gunler.sonGun'));
+    expect(t('gunler.sonGun')).toBe('Tek gün silinemez.');
+    fireEvent.press(getByText(t('gunler.gunuSil')));
+    await new Promise((c) => setTimeout(c, 700));
+    expect(queryByText(t('gunMenusu.kaldir'))).toBeNull();
+    await sakinles(qc);
+  });
+
+  it('#905: çok günlü gezide ⋯ "Günü sil" etkin (ipucu yok)', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, qc } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    fireEvent.press(getByLabelText(t('plan.diger')));
+    const satirEl = getByText(t('gunler.gunuSil')).parent!.parent!;
+    expect(satirEl.props.accessibilityState?.disabled).toBeFalsy();
+    expect(satirEl.props.accessibilityHint).toBeUndefined();
+  });
+
+  it('#905: gün detayının "Düzenle"si ekran okuyucuda "Gün seçenekleri"; tek günlük gezide gizli', async () => {
+    expect(t('planV13.duzenleEtiket')).toBe('Gün seçenekleri');
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(tekGunlu(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByLabelText, queryByText, queryByLabelText, qc } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 1, date: bas })}, 2 durak`)));
+    await waitFor(() => getByLabelText(t('planV13.geri')));
+    await sakinles(qc);
+    expect(queryByText(t('planV13.duzenle'))).toBeNull();
+    expect(queryByLabelText(t('planV13.duzenleEtiket'))).toBeNull();
   });
 });
 
