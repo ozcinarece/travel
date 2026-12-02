@@ -11,6 +11,7 @@ import { seviyePinleri } from '@/features/yerler/haritaV32';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 
 import boluIl from '../../../../icerik/iller/bolu.json';
+import nevsehirIl from '../../../../icerik/iller/nevsehir.json';
 
 /** Ad, sınır ve sıra kurallarının testleri küçük listelerle: #975 eşiği (6 yer) burada 1; eşik kendi `describe`'ında. */
 const turet1 = (y: readonly V24Yer[], m: Parameters<typeof bolgeleriTuret>[1]) => bolgeleriTuret(y, m, 1);
@@ -151,6 +152,72 @@ describe('#975 · ince bölge hap olmaz', () => {
     expect(ilceler.some((a) => sayi(a) < EN_AZ_BOLGE_YERI)).toBe(true);
     const uzak = seviyePinleri({ yerler, seviye: 'uzak', bolgeler: b, eklendi: () => false, altMetin: () => '' });
     expect(uzak.reduce((n, p) => n + (p.tur === 'bolge' ? Number(p.etiket) : 1), 0)).toBe(yerler.length);
+  });
+});
+
+describe('#1011 · şehir merkezi tek bölge hapı', () => {
+  // Van gibi: merkez 38.50, 43.38; 0,009° enlem ≈ 1 km. İlçe içi yerler ≤ 1 km.
+  const VAN = { lat: 38.5, lng: 43.38 };
+  const km = (k: number) => VAN.lat + k * 0.009;
+  const ilce = (ad: string, lat: number, n: number, ilkNo: number) =>
+    Array.from({ length: n }, (_, i) => yer(ilkNo + i, `${ad} yeri ${i + 1}`, lat + i * 0.001, VAN.lng, ad));
+  // Bugünkü Van sayıları: Tuşba 8, İpekyolu 2, Edremit 2; Gevaş 25 km'de.
+  const ipekyolu = ilce('İpekyolu', km(3), 2, 1);
+  const tusba = ilce('Tuşba', km(6), 8, 3);
+  const edremit = ilce('Edremit', km(11), 2, 11);
+  const gevas = ilce('Gevaş', km(25), 6, 13);
+  const van = [...ipekyolu, ...tusba, ...edremit, ...gevas];
+  const idler = (y: readonly V24Yer[]) => y.map((x) => x.place_id);
+
+  it('KK1 · KK4: merkezden 3, 6 ve 11 km\'deki üç ilçe tek "Merkez" hapı; 25 km\'deki ilçe ayrı hap; tohum en önemli yer', () => {
+    const b = bolgeleriTuret(van, VAN);
+    expect(b.map((x) => [x.ad, x.yerler.length])).toEqual([['Merkez', 12], ['Gevaş', 6]]);
+    expect(b[0].id).toBe('bolge:p1');
+    expect(b[0].yerler).toEqual(idler([...ipekyolu, ...tusba, ...edremit]));
+  });
+
+  it('KK3: 6 yer eşiği birleşimden SONRA: İpekyolu\'nun ve Edremit\'in 2\'şer yeri "Merkez"de, "Tüm Van"a düşmez', () => {
+    const b = bolgeleriTuret(van, VAN);
+    for (const y of [...ipekyolu, ...edremit]) expect(b[0].yerler).toContain(y.place_id);
+    // Birleşim de eşikten geçmezse hap değil: merkezde toplam 5 yer.
+    const ince = [...ilce('İpekyolu', km(3), 2, 1), ...ilce('Tuşba', km(6), 3, 3), ...ilce('Gevaş', km(25), 6, 6), ...ilce('Erciş', km(80), 6, 12)];
+    expect(bolgeleriTuret(ince, VAN).map((x) => x.ad)).toEqual(['Gevaş', 'Erciş']);
+  });
+
+  it('KK2: merkez yoksa birleşim yok: üç ilçe üç ayrı grup', () => {
+    expect(turet1(van, null).map((x) => x.ad)).toEqual(['İpekyolu', 'Tuşba', 'Edremit', 'Gevaş']);
+  });
+
+  it('KK1: 15 km sınırı tohumda: tohumu 16 km\'deki ilçe birleşmez', () => {
+    const b = bolgeleriTuret([...ilce('A', km(2), 6, 1), ...ilce('B', km(16), 6, 7)], VAN);
+    expect(b.map((x) => x.ad)).toEqual(['Merkez', 'B']);
+  });
+
+  it('KK5 · KK6: Merkez ilçesi iki uzak parça (merkezde 5, 40 km\'de 7 yer): uzak parça "Merkez" adını almaz, 5 yer "Tüm Bolu"da', () => {
+    const merkezde = Array.from({ length: 5 }, (_, i) => yer(i + 1, `Çarşı ${i + 1}`, MERKEZ.lat + i * 0.001, MERKEZ.lng, 'Merkez'));
+    const uzak = Array.from({ length: 7 }, (_, i) => yer(i + 6, i === 0 ? 'Yedigöller Milli Parkı' : `Yedigöller ${i}`, 41.095 + i * 0.001, 31.607, 'Merkez'));
+    const mudurnu = Array.from({ length: 6 }, (_, i) => yer(i + 13, `Mudurnu yeri ${i + 1}`, 40.47 + i * 0.001, 31.21, 'Mudurnu'));
+    const yerler = [...merkezde, ...uzak, ...mudurnu];
+    for (const m of [MERKEZ, null]) {
+      const b = bolgeleriTuret(yerler, m);
+      expect(b.map((x) => x.ad)).toEqual(['Yedigöller Milli…', 'Mudurnu']);
+      for (const y of merkezde) expect(b.flatMap((x) => x.yerler)).not.toContain(y.place_id);
+      expect(bolgeHapSatiri({ bolgeler: b, gecenler: yerler, ilAdi: 'Bolu', elle: false, alanSayisi: 0 }).map((h) => h.metin)).toEqual(['Tüm Bolu · 18', 'Yedigöller Milli… · 7', 'Mudurnu · 6']);
+      expect(bolgedekiler(yerler, b, 'tum')).toHaveLength(18);
+    }
+  });
+
+  it('KK4: Bolu ve Nevşehir dosyalarında hap listesi değişmez (ilçeler arası > 15 km, merkez Merkez ilçesinde)', () => {
+    for (const dosya of [boluIl, nevsehirIl]) {
+      const ilceler = [...new Set(dosya.oneriler.map((o) => o.ilce))];
+      const nokta = (ad: string) => ({ lat: 39 + ilceler.indexOf(ad) * 0.5, lng: 31 });
+      const yerler: V24Yer[] = dosya.oneriler.map((o, i) => ({ place_id: `d${o.sira}`, ad: o.ad, no: o.sira, lat: nokta(o.ilce).lat + (i % 10) * 0.001, lng: 31, ilce: o.ilce, kategori: o.kategori }));
+      const merkezsiz = bolgeleriTuret(yerler, null);
+      const merkezli = bolgeleriTuret(yerler, nokta('Merkez'));
+      expect(merkezli.map((x) => x.ad).sort()).toEqual(merkezsiz.map((x) => x.ad).sort());
+      expect(merkezli.map((x) => x.yerler.length).sort()).toEqual(merkezsiz.map((x) => x.yerler.length).sort());
+      expect(merkezli[0].ad).toBe('Merkez');
+    }
   });
 });
 
