@@ -62,7 +62,7 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
   const { kaydirma, kaydirmaOlaylari, grupYerlesti, kutuYerlesti, satirYerlesti, satiraKaydir } = useKutuKaydirma(ekleme?.acik?.anahtar ?? null, klavye > 0 ? klavye : altBosluk);
   const listeAlti = klavye > 0 ? Math.max(altBosluk, klavye + 8) : altBosluk;
   // KK10: "zaten var" satırı görünür alana kayar; kutunun altında kısa uyarı (satır görünse de). #959 KK1: satır
-  // "Üstlendiğin ortak eşyalar"daysa o satır vurgulanır ve oraya kayılır; metni ekran verir (`varMetni`).
+  // "Üstlendiğin ortak eşyalar"daysa o satır vurgulanır ve (klavye kapalıysa) oraya kayılır; metni ekran verir (`varMetni`).
   // Ad kategori bandında da varsa yalnız oradaki satır vurgulanır ve oraya kayılır.
   const cizilenler = new Set(gruplar.flatMap((g) => g.ogeler.map(vurguAnahtari)));
   const ustlenilenler = new Set(ustlendiklerim.map(vurguAnahtari));
@@ -70,7 +70,8 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
   useEffect(() => {
     if (!varUyari) return;
     if (cizilenler.has(varUyari.anahtar)) satiraKaydir(varUyari.anahtar);
-    else if (ustlenilenler.has(varUyari.anahtar)) satiraKaydir(ustlenilenSatiri(varUyari.anahtar));
+    // #978 KK4: klavye açıkken kayılmaz (odaktaki kutu ve altındaki metin ekrandan çıkardı); vurgu ve metin yeter.
+    else if (ustlenilenler.has(varUyari.anahtar) && klavye === 0) satiraKaydir(ustlenilenSatiri(varUyari.anahtar));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız yeni "zaten var" olayında
   }, [varUyari]);
   const uyari = varUyari?.metin ?? null;

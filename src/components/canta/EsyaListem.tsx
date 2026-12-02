@@ -96,7 +96,7 @@ export function EsyaListem() {
   const ekleme = useKategoriyeEkle({
     hazir: yuklendi,
     // KK10: görünen listede ("silindi · Geri al" bandındaki satır sayılmaz).
-    mevcut: (ad, k) => !!kategorideAyni(liste, ad, k),
+    mevcut: (ad, k) => kategorideAyni(liste, ad, k)?.ad,
     // KK7: süzgeç seçiliyse o tür; değilse kategorinin varsayılanı. Süzgeç değişince (haplar elle değişmediyse) yeniden.
     onSecim: (k) => onSecimTurleri(k, suzgec),
     secimAnahtari: suzgec,

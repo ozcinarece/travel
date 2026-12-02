@@ -233,8 +233,8 @@ export type Vurgu = 'eklendi' | 'var';
 type Secenekler = {
   /** Eşyayı o kategoriye ekler; düşerse ret. */
   ekle: (ad: string, k: KategoriSecimi, turler: string[]) => Promise<void>;
-  /** KK10: aynı adlı öğe bu kategoride var mı. */
-  mevcut: (ad: string, k: KategoriSecimi) => boolean;
+  /** KK10: aynı adlı öğe bu kategoride varsa listedeki adı (#978 KK5: uyarı listedeki yazımla geçer); yoksa `undefined`. */
+  mevcut: (ad: string, k: KategoriSecimi) => string | undefined;
   /** Liste yüklenmediyse eklenmez. */
   hazir: boolean;
   /** KK7: kutu açılınca "Hangi gezilerde?" ön seçimi (profil). */
@@ -431,11 +431,12 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     onSecimOlay();
   }, [secimAnahtari]);
 
-  const varVurgusu = (temiz: string, k: KategoriSecimi) => {
-    const anahtar = vurguAnahtari({ ad: temiz, ...k });
-    const metin = varMetni?.(temiz, k) ?? t('canta.v36.zatenVar', { ad: temiz });
+  // #978 KK5: `ad` listedeki satırın adı (yazılan değil); eşleşme büyük-küçük harf duyarsız, anahtar ikisinde aynı.
+  const varVurgusu = (ad: string, k: KategoriSecimi) => {
+    const anahtar = vurguAnahtari({ ad, ...k });
+    const metin = varMetni?.(ad, k) ?? t('canta.v36.zatenVar', { ad });
     vurgula(anahtar, 'var');
-    setUyari({ ad: temiz, anahtar, metin });
+    setUyari({ ad, anahtar, metin });
     onVar?.(anahtar);
     AccessibilityInfo.announceForAccessibility(metin);
   };
@@ -487,8 +488,9 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     }
     if (!hazir) return;
     odakKaybedildi.current = false;
-    if (mevcut(temiz, a.k)) {
-      varVurgusu(temiz, a.k);
+    const listedeki = mevcut(temiz, a.k);
+    if (listedeki !== undefined) {
+      varVurgusu(listedeki, a.k);
       return;
     }
     if (mesgulRef.current) {
@@ -503,8 +505,9 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     const a = acikRef.current;
     const temiz = temizle(adRef.current);
     if (!a || !temiz) return;
-    if (mevcut(temiz, a.k)) {
-      varVurgusu(temiz, a.k);
+    const listedeki = mevcut(temiz, a.k);
+    if (listedeki !== undefined) {
+      varVurgusu(listedeki, a.k);
       return;
     }
     yolla();

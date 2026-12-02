@@ -608,12 +608,12 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     // Satırın altı 380; görünür alt 300 − 8: 380 − 292 = 88.
     expect(kaydir).toHaveBeenLastCalledWith({ y: 88, animated: true });
     // Satır görünürken de kutunun altında kısa uyarı.
-    expect(screen.getByTestId('satir-ici-uyari').props.children).toBe('mayo bu kategoride zaten var');
+    expect(screen.getByTestId('satir-ici-uyari').props.children).toBe('Mayo bu kategoride zaten var');
     // Süzgeç "Kamp": Mayo çizili değil → yine kutunun altında kısa uyarı; yazınca kalkar.
     fireEvent.press(hap('Kamp (1)'));
     expect(kutular()).toHaveLength(1);
     fireEvent.press(ekle());
-    expect(screen.getByTestId('satir-ici-uyari').props.children).toBe('mayo bu kategoride zaten var');
+    expect(screen.getByTestId('satir-ici-uyari').props.children).toBe('Mayo bu kategoride zaten var');
     fireEvent.changeText(kutu(), 'may');
     expect(screen.queryByTestId('satir-ici-uyari')).toBeNull();
     expect(eklenenler()).toEqual([]);
@@ -952,11 +952,11 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       fireEvent.changeText(kutu(), ' MAYO ');
       fireEvent.press(ekle());
       expect(zemin(screen.getByLabelText('Mayo, Deniz tatili'))).toBe('#F6F7FA');
-      expect(duyuru).toHaveBeenCalledWith('MAYO bu kategoride zaten var');
+      expect(duyuru).toHaveBeenCalledWith('Mayo bu kategoride zaten var');
       expect(kutu().props.value).toBe(' MAYO ');
       duyuru.mockClear();
       fireEvent(kutu(), 'submitEditing');
-      expect(duyuru).toHaveBeenCalledWith('MAYO bu kategoride zaten var');
+      expect(duyuru).toHaveBeenCalledWith('Mayo bu kategoride zaten var');
       expect(kapat).not.toHaveBeenCalled();
       expect(eklenenler()).toEqual([]);
       await waitFor(() => expect(zemin(screen.getByLabelText('Mayo, Deniz tatili'))).toBe('#ffffff'), { timeout: 3000 });
@@ -1676,7 +1676,7 @@ describe('#932 KK11 Gezi › Benim çantam: bant artısı', () => {
       // KK10: bu kategoride çantada olan ad eklenmez, satır vurgulanır.
       fireEvent.changeText(kutu(), 'POWERBANK');
       fireEvent.press(screen.getByTestId('satir-ici-ekle'));
-      expect(duyuru).toHaveBeenCalledWith('POWERBANK bu kategoride zaten var');
+      expect(duyuru).toHaveBeenCalledWith('Powerbank bu kategoride zaten var');
       expect(yazilan('canta_maddeleri')).toHaveLength(2);
     } finally {
       duyuru.mockRestore();
@@ -1692,9 +1692,9 @@ describe('#932 KK11 Gezi › Benim çantam: bant artısı', () => {
       fireEvent.press(screen.getByRole('button', { name: 'Elektroniğe eşya ekle' }));
       fireEvent.changeText(kutu(), 'şarj  KABLOSU');
       fireEvent.press(screen.getByTestId('satir-ici-ekle'));
-      // #959 KK1: metin satırın "Üstlendiğin ortak eşyalar"da olduğunu söyler.
-      expect(duyuru).toHaveBeenCalledWith('şarj KABLOSU üstlendiğin ortak eşyalarda zaten var');
-      expect(screen.getByTestId('satir-ici-uyari').props.children).toBe('şarj KABLOSU üstlendiğin ortak eşyalarda zaten var');
+      // #959 KK1: metin satırın "Üstlendiğin ortak eşyalar"da olduğunu söyler. #978 KK5: ad listedeki yazımla ("Şarj kablosu").
+      expect(duyuru).toHaveBeenCalledWith('Şarj kablosu üstlendiğin ortak eşyalarda zaten var');
+      expect(screen.getByTestId('satir-ici-uyari').props.children).toBe('Şarj kablosu üstlendiğin ortak eşyalarda zaten var');
       expect(yazilan('canta_maddeleri')).toHaveLength(0);
       expect(yazilan('esyalar')).toHaveLength(0);
     } finally {
@@ -1730,11 +1730,41 @@ describe('#932 KK11 Gezi › Benim çantam: bant artısı', () => {
     fireEvent.changeText(kutu(), 'powerbank');
     fireEvent(screen.getByTestId('ustlenilen-o2'), 'layout', { nativeEvent: { layout: { x: 0, y: 80, width: 390, height: 40 } } });
     fireEvent.press(screen.getByTestId('satir-ici-ekle'));
-    expect(screen.getByTestId('satir-ici-uyari').props.children).toBe('powerbank bu kategoride zaten var');
+    expect(screen.getByTestId('satir-ici-uyari').props.children).toBe('Powerbank bu kategoride zaten var');
     // Yalnız kategori bandındaki satır vurgulanır; üstlenilen Powerbank vurgulanmaz.
     expect(zemin('ustlenilen-o2')).toBe(beyaz);
     expect(yazilan('canta_maddeleri')).toHaveLength(0);
   }, 15000);
+
+  it('#978 KK4: klavye açıkken üstlenilen satıra kayılmaz (kutu ekranda kalır); vurgu ve kutunun altındaki metin yeter', async () => {
+    mockDb.tablolar.canta_maddeleri.push(MADDE({ id: 'o1', kapsam: 'ortak', sahip_id: null, getiren_id: 'ben', ad: 'Şarj kablosu', kategori: 'elektronik', created_at: '2026-11-30T10:00:02Z' }));
+    const dinleyiciler: Record<string, (e: KeyboardEvent) => void> = {};
+    const casus = jest.spyOn(Keyboard, 'addListener').mockImplementation(((olay: string, f: (e: KeyboardEvent) => void) => {
+      dinleyiciler[olay] = f;
+      return { remove: () => undefined };
+    }) as unknown as typeof Keyboard.addListener);
+    const kaydir = (ScrollView as unknown as { prototype: { scrollTo: jest.Mock } }).prototype.scrollTo;
+    const zemin = (id: string) => (StyleSheet.flatten(screen.getByTestId(id).props.style) as ViewStyle).backgroundColor;
+    try {
+      render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+      await waitFor(() => expect(screen.getByTestId('ustlenilen-o1')).toBeTruthy());
+      // #959 KK1 testindeki yerleşim: satır görünür alanın dışında (klavye kapalıyken oraya kayılırdı).
+      fireEvent(screen.getByTestId('benim-cantam-liste'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 300 } } });
+      fireEvent(screen.getByTestId('grup-ustlenilen'), 'layout', { nativeEvent: { layout: { x: 0, y: 400, width: 390, height: 120 } } });
+      fireEvent(screen.getByTestId('ustlenilen-o1'), 'layout', { nativeEvent: { layout: { x: 0, y: 40, width: 390, height: 40 } } });
+      fireEvent.press(screen.getByRole('button', { name: 'Elektroniğe eşya ekle' }));
+      act(() => dinleyiciler.keyboardWillShow({ endCoordinates: { screenX: 0, screenY: Dimensions.get('window').height - 300, width: 390, height: 300 } } as KeyboardEvent));
+      kaydir.mockClear();
+      fireEvent.changeText(kutu(), 'şarj kablosu');
+      fireEvent.press(screen.getByTestId('satir-ici-ekle'));
+      expect(zemin('ustlenilen-o1')).toBe('#F6F7FA');
+      expect(screen.getByTestId('satir-ici-uyari').props.children).toBe('Şarj kablosu üstlendiğin ortak eşyalarda zaten var');
+      expect(kaydir).not.toHaveBeenCalled();
+      expect(yazilan('canta_maddeleri')).toHaveLength(0);
+    } finally {
+      casus.mockRestore();
+    }
+  });
 
   it('öz-inceleme 3 · 8: bant gezide tek etiketle okunur; açık kutunun bandı kalkarsa (son eşya çıktı) kutu kapanır', async () => {
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
