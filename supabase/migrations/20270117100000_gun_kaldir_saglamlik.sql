@@ -7,6 +7,8 @@
 -- - `gun_kaldirmayi_geri_al`: geri gelen gün kayıttaki `trip_id` yerine kilitlenen gezinin kimliğiyle eklenir. Bitiş yalnız
 --   kaldırmanın bıraktığı değer hâlâ yerindeyse eski haline döner; arada biri bitişi değiştirdiyse dokunulmaz. Bu alanı
 --   taşımayan (migration öncesi, en çok 10 dk'lık) kayıtta eski davranış sürer.
+-- - KK-ek1 · sırasız geri al (iki kaldırma, önce sonraki geri alınır): numara sona çekildiyse geri gelen günün tarihi numaradan
+--   (`start_date + numara - 1`, `seyahat_tarihleri` kuralı) yazılır; bitiş en az son günün tarihi olur (yalnız ileri).
 --
 -- KK5 · Gün ekleme bitişi:
 -- - `gun_ekle(p_seyahat)`: istemcinin `days` eklemesinin yerine. Tek işlemde son gün + 1 eklenir (tarihli gezide tarih
@@ -83,6 +85,7 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   d public.changes;
+  t public.trips;
   g public.days;
   n integer;
   k bigint;
@@ -91,7 +94,7 @@ begin
   if d.id is null or auth.uid() is null or not public.is_member(d.trip_id) then
     raise exception 'yetki yok' using errcode = '42501';
   end if;
-  perform 1 from public.trips where id = d.trip_id for update;
+  select * into t from public.trips where id = d.trip_id for update;
   if d.at < now() - interval '10 minutes'
      or exists (select 1 from public.changes x where x.trip_id = d.trip_id and x.entity = 'gun_kaldir_geri' and x.entity_id = d.id::text)
      or exists (select 1 from public.days x where x.id = d.entity_id::uuid) then
@@ -103,6 +106,10 @@ begin
   select count(*) into n from public.days x where x.trip_id = d.trip_id;
   if g.index > n + 1 then
     g.index := n + 1;
+  end if;
+  -- #1005 KK-ek1: tarih numaradan (arada kayan numarayla birlikte); tarihsiz gezide boş kalır.
+  if g.date is not null and t.start_date is not null then
+    g.date := t.start_date + (g.index - 1);
   end if;
   -- Arada silinen otel boş döner (days_stay_guard).
   if g.start_stay_id is not null and not exists (select 1 from public.stays s where s.id = g.start_stay_id and s.trip_id = d.trip_id) then
@@ -141,6 +148,10 @@ begin
     where id = d.trip_id and (d.old ->> 'bitis') is not null and end_date is distinct from (d.old ->> 'bitis')::date
       and start_date <= (d.old ->> 'bitis')::date
       and (not (d.old ? 'bitis_sonra') or end_date is not distinct from (d.old ->> 'bitis_sonra')::date);
+  -- #1005 KK-ek1: sırasız geri alda eski bitiş son günden önce kalabilir (ya da KK4 koşulu tutmaz): bitiş en az son günün tarihi.
+  update public.trips x set end_date = m.son
+    from (select max(y.date) as son from public.days y where y.trip_id = d.trip_id) m
+    where x.id = d.trip_id and x.end_date is not null and m.son is not null and x.end_date < m.son;
 
   insert into public.changes (trip_id, user_id, entity, entity_id, old, new)
     values (d.trip_id, (select u.id from auth.users u where u.id = auth.uid()), 'gun_kaldir_geri', d.id::text, null,

@@ -8669,6 +8669,46 @@ select public.gun_eklemeyi_geri_al(((select e from kucuk1005 where ad = 'e7') ->
 do $$ begin
   assert (select end_date from public.trips where id = '10050000-0000-4000-8000-0000000000f1') = date '2027-01-10', '#1005: geçersiz eski bitiş yok sayıldı';
 end $$;
+
+-- KK-ek1 · sırasız geri al: 3 gün (7–9 Ocak); önce 3. gün, sonra (başka üye) 2. gün kaldırılır; önce 3. günün kaldırılması geri
+-- alınır (numara sona çekilir: 2; tarih numaradan 8 Ocak; bitiş son günden önce kalmaz), sonra 2. gününki (eski yerine, 3. gün
+-- 9 Ocak'a kayar; bitiş 9 Ocak). Tarihler her adımda numarayla tutarlı.
+reset role;
+update public.trips set end_date = '2027-01-09' where id = '10050000-0000-4000-8000-0000000000f1';
+insert into kucuk1005 (ad, e) select 's' || index, jsonb_build_object('id', id) from public.days where trip_id = '10050000-0000-4000-8000-0000000000f1';
+set role authenticated;
+select pg_temp.as_user(:KU);
+update kucuk1005 set k = public.gunu_kaldir((e ->> 'id')::uuid) where ad = 's3';
+select pg_temp.as_user(:KM);
+update kucuk1005 set k = public.gunu_kaldir((e ->> 'id')::uuid) where ad = 's2';
+do $$ begin
+  assert (select count(*) from public.days where trip_id = '10050000-0000-4000-8000-0000000000f1') = 1
+     and (select end_date from public.trips where id = '10050000-0000-4000-8000-0000000000f1') = date '2027-01-07', '#1005 KK-ek1: iki kaldırma sonrası tek gün, bitiş 7 Ocak';
+end $$;
+select pg_temp.as_user(:KU);
+select public.gun_kaldirmayi_geri_al((select k from kucuk1005 where ad = 's3'));
+do $$
+declare
+  t uuid := '10050000-0000-4000-8000-0000000000f1';
+  s3 uuid := ((select e from kucuk1005 where ad = 's3') ->> 'id')::uuid;
+begin
+  assert (select index from public.days where id = s3) = 2 and (select date from public.days where id = s3) = date '2027-01-08',
+    '#1005 KK-ek1: sona çekilen günün tarihi numaradan: ' || (select date from public.days where id = s3)::text;
+  assert not exists (select 1 from public.days where trip_id = t and date <> date '2027-01-07' + (index - 1)), '#1005 KK-ek1: tarihler numarayla tutarlı (1)';
+  assert (select end_date from public.trips where id = t) = date '2027-01-08', '#1005 KK-ek1: bitiş son gün: ' || (select end_date from public.trips where id = t)::text;
+end $$;
+select public.gun_kaldirmayi_geri_al((select k from kucuk1005 where ad = 's2'));
+do $$
+declare
+  t uuid := '10050000-0000-4000-8000-0000000000f1';
+  s2 uuid := ((select e from kucuk1005 where ad = 's2') ->> 'id')::uuid;
+  s3 uuid := ((select e from kucuk1005 where ad = 's3') ->> 'id')::uuid;
+begin
+  assert (select index from public.days where id = s2) = 2 and (select date from public.days where id = s2) = date '2027-01-08', '#1005 KK-ek1: 2. gün eski yerinde';
+  assert (select index from public.days where id = s3) = 3 and (select date from public.days where id = s3) = date '2027-01-09', '#1005 KK-ek1: 3. gün 9 Ocak';
+  assert not exists (select 1 from public.days where trip_id = t and date <> date '2027-01-07' + (index - 1)), '#1005 KK-ek1: tarihler numarayla tutarlı (2)';
+  assert (select end_date from public.trips where id = t) = date '2027-01-09', '#1005 KK-ek1: bitiş son gün: ' || (select end_date from public.trips where id = t)::text;
+end $$;
 reset role;
 delete from public.trips where id in ('10050000-0000-4000-8000-0000000000f1', '10050000-0000-4000-8000-0000000000f2', '10050000-0000-4000-8000-0000000000f3');
 

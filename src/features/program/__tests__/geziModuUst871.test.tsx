@@ -3,7 +3,7 @@
 // Düzen listemGun539.test.tsx ile aynı.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { t } from '@/i18n';
@@ -186,5 +186,35 @@ describe('#871: gezi günü haritasının üst bölgesi ve alt dolgusu', () => {
     expect(r.getByLabelText(t('seyahat.grup.baslik'))).toBeTruthy();
     expect(r.queryByTestId('gezi-karti')).toBeNull();
     expect(sonAltBosluk()).not.toBe(262);
+  });
+});
+
+// #1005 KK-ek2 (#570 KK4 ile tutarlı): tek günlük gezide haritadaki gün çipine uzun basmak gün menüsünü açmaz; çok günlüde açar.
+describe('#1005 KK-ek2: gün çipine uzun basma', () => {
+  const cip = (r: ReturnType<typeof ciz>, n: number) => r.getByLabelText(new RegExp(`^${t('program.gunSec', { n })} · `));
+
+  it('tek günlük gezide gün çipine uzun basma bir şey yapmaz', async () => {
+    const bas = tarihEkle(bugun(), 12);
+    const f = fikstur(bas);
+    f.trips = [{ ...(f.trips[0] as object), end_date: bas }];
+    f.days = f.days.slice(0, 1);
+    f.stops = f.stops.filter((d) => (d as { day_id: string }).day_id === 'g1');
+    sahteSifirla(f, {});
+    mockParametreler = { gun: '1', harita: '1' };
+    const r = ciz();
+    await waitFor(() => cip(r, 1));
+    expect(cip(r, 1).props.onLongPress).toBeUndefined();
+    fireEvent(cip(r, 1), 'longPress');
+    await new Promise((c) => setTimeout(c, 100));
+    expect(r.queryByText(t('gunMenusu.kaldir'))).toBeNull();
+  });
+
+  it('çok günlü gezide gün çipine uzun basma gün menüsünü açar', async () => {
+    sahteSifirla(fikstur(tarihEkle(bugun(), 12)), {});
+    mockParametreler = { gun: '1', harita: '1' };
+    const r = ciz();
+    await waitFor(() => cip(r, 2));
+    fireEvent(cip(r, 2), 'longPress');
+    await waitFor(() => r.getByText(t('gunMenusu.kaldir')));
   });
 });

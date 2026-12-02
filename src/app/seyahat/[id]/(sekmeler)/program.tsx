@@ -1633,7 +1633,8 @@ function ProgramSekmesi({
                   setAcikBacak(null);
                   setSeciliGunId(id);
                 }}
-                onUzunBas={setMenuGun}
+                // #1005 KK-ek2 (#570 KK4): tek günlük gezide gün çipine uzun basma menü açmaz.
+                onUzunBas={tekGun ? undefined : setMenuGun}
                 onEkle={gunEkleGeriAlinir}
                 ekleniyor={gunEkle.isPending}
               />
