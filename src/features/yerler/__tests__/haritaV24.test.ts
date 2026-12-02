@@ -116,6 +116,10 @@ describe('#975 · ince bölge hap olmaz', () => {
     const b = bolgeleriTuret(yerler, null);
     expect(b.map((x) => x.ad)).toEqual(['Göynük', 'Mudurnu']);
     expect(bolgedekiler(yerler, b, 'tum')).toHaveLength(14);
+    // Uzak (il) seviyede: kalın gruplar küme, elenen grubun yerleri kendi pininde; toplam yer kaybolmaz.
+    const uzak = seviyePinleri({ yerler, seviye: 'uzak', bolgeler: b, eklendi: () => false, altMetin: () => '' });
+    expect(uzak.map((p) => `${p.tur}:${p.id}`)).toEqual([`bolge:b:${b[0].id}`, `bolge:b:${b[1].id}`, 'kategori:o:p1', 'kategori:o:p2']);
+    expect(uzak.reduce((n, p) => n + (p.tur === 'bolge' ? Number(p.etiket) : 1), 0)).toBe(14);
     expect(bolgeHapSatiri({ bolgeler: b, gecenler: yerler, ilAdi: 'Bolu', elle: false, alanSayisi: 0 }).map((h) => h.metin)).toEqual(['Tüm Bolu · 14', 'Göynük · 6', 'Mudurnu · 6']);
   });
 
@@ -143,6 +147,10 @@ describe('#975 · ince bölge hap olmaz', () => {
     expect(b.map((x) => x.ad).sort()).toEqual(ilceler.filter((a) => sayi(a) >= EN_AZ_BOLGE_YERI).sort());
     for (const ince of ['Seben', 'Kıbrıscık', 'Gerede']) if (ilceler.includes(ince) && sayi(ince) < EN_AZ_BOLGE_YERI) expect(b.map((x) => x.ad)).not.toContain(ince);
     expect(bolgedekiler(yerler, b, 'tum')).toHaveLength(yerler.length);
+    // Dosyada gerçekten ince ilçe var (test boşa geçmesin) ve uzak seviyede hepsi haritada: küme sayıları + tekil pinler.
+    expect(ilceler.some((a) => sayi(a) < EN_AZ_BOLGE_YERI)).toBe(true);
+    const uzak = seviyePinleri({ yerler, seviye: 'uzak', bolgeler: b, eklendi: () => false, altMetin: () => '' });
+    expect(uzak.reduce((n, p) => n + (p.tur === 'bolge' ? Number(p.etiket) : 1), 0)).toBe(yerler.length);
   });
 });
 
