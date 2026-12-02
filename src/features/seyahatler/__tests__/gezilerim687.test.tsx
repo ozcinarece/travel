@@ -1,7 +1,7 @@
 // #687 Gezilerim v14 (UX önerileri kanvası › "Gezilerim v14 · ONAYLI": `Gezilerim_v14_Dolu` · `Gezilerim_v14_Bos`).
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
@@ -29,12 +29,18 @@ import GezilerimTumuEkrani from '../../../app/gezilerim-tumu';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
-jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
+// #1000 inceleme 2 · 2: hesapsız oturum (liste sorgusu kapalı) için değiştirilebilir.
+let mockHesapli = true;
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: mockHesapli }) }));
 jest.mock('@/lib/baglanti', () => ({ useCevrimdisi: () => false }));
 jest.mock('@/lib/anaSayfa', () => ({ useAnaSayfaBolumleri: () => ({ data: [], isPending: false }) }));
 jest.mock('@/features/profil/sorgular', () => ({ useProfil: () => ({ data: { name: 'Ece Ö' } }) }));
-// #1000: şehir kapakları (RPC) testte beklenmez; ekran iskeletsiz, doğrudan içerikle açılır.
-jest.mock('@/features/icerik/sehirKapaklari', () => ({ ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'), useSehirKapaklari: () => ({ data: [], isLoading: false }) }));
+// #1000: şehir kapakları (RPC); inceleme 2 · 1: iskelet bunları beklemez (yükleniyor da olsa içerik çizilir).
+let mockKapakYukleniyor = false;
+jest.mock('@/features/icerik/sehirKapaklari', () => ({
+  ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
+  useSehirKapaklari: () => (mockKapakYukleniyor ? { data: undefined, isLoading: true } : { data: [], isLoading: false }),
+}));
 jest.mock('@/features/icerik/sorgular', () => ({ ...jest.requireActual<object>('@/features/icerik/sorgular'), useSehirler: () => ({ data: [] }) }));
 jest.mock('@/features/davet/sorgular', () => ({ useSeyahattenAyril: () => ({ mutateAsync: jest.fn() }) }));
 jest.mock('@/components/paylasim/PaylasimCekmecesi', () => {
@@ -99,6 +105,8 @@ afterEach(() => {
   mockDavetYukleniyor = false;
   mockSorgu = { data: [] };
   mockParam = {};
+  mockHesapli = true;
+  mockKapakYukleniyor = false;
   jest.clearAllMocks();
 });
 const ciz = () => {
@@ -318,11 +326,8 @@ describe('ekran', () => {
     expect(mockYenile).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ['sorgu kapalı (hesapsız oturum)', { data: undefined, isError: false, isFetching: false, isLoading: false }],
-    ['çevrimdışı bekletilen sorgu (fetchStatus paused)', { data: undefined, isError: false, isFetching: false, isLoading: false, fetchStatus: 'paused' }],
-  ])('#1000: %s — veri yok, hata yok: boş ekran değil iskelet (nabızlı, aria-busy); veri gelince içerik', async (_ad, sorgu) => {
-    mockSorgu = sorgu;
+  it('#1000: çevrimdışı bekletilen sorgu (fetchStatus paused) — veri yok, hata yok: boş ekran değil iskelet (aria-busy); veri gelince içerik', async () => {
+    mockSorgu = { data: undefined, isError: false, isFetching: false, isLoading: false, fetchStatus: 'paused' };
     const e = ciz();
     expect(e.getByTestId('gezilerim-kapsayici').props['aria-busy']).toBe(true);
     await waitFor(() => expect(e.getByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeTruthy());
@@ -335,6 +340,39 @@ describe('ekran', () => {
     );
     expect(e.queryByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeNull();
     expect(e.getByText('Yaklaşan')).toBeTruthy();
+  });
+
+  it('#1000 inceleme 2 · 2: hesapsız oturum (sorgu kapalı, liste hiç gelmez) — iskelette kalmaz; boş hal, aria-busy yok', async () => {
+    mockHesapli = false;
+    mockSorgu = { data: undefined, isError: false, isFetching: false, isLoading: false };
+    const e = ciz();
+    expect(e.getByTestId('gezilerim-bos')).toBeTruthy();
+    expect(e.getByTestId('gezilerim-kapsayici').props['aria-busy']).toBe(false);
+    await act(async () => new Promise((r) => setTimeout(r, 400)));
+    expect(e.queryByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeNull();
+    expect(e.getByTestId('gezilerim-bos')).toBeTruthy();
+  });
+
+  it('#1000 inceleme 2 · 1: kapaklar (şehir RPC) beklenmez; liste ve davetler gelince içerik çizilir', () => {
+    mockKapakYukleniyor = true;
+    mockSorgu = { data: [seyahat('y1', 'Kapadokya', '2099-12-06', '2099-12-08')] };
+    const e = ciz();
+    expect(e.getByText('Yaklaşan')).toBeTruthy();
+    expect(e.getByTestId('gezilerim-kapsayici').props['aria-busy']).toBe(false);
+  });
+
+  it('#1000 inceleme 2 · 5: içerikten sonra liste yeniden boşalırsa çizilen iskelet beklemedir (aria-busy)', () => {
+    mockSorgu = { data: [seyahat('y1', 'Kapadokya', '2099-12-06', '2099-12-08')] };
+    const e = ciz();
+    expect(e.getByTestId('gezilerim-kapsayici').props['aria-busy']).toBe(false);
+    mockSorgu = { data: undefined, isError: false, isFetching: true, isLoading: false };
+    e.rerender(
+      <QueryClientProvider client={istemci!}>
+        <GezilerimEkrani />
+      </QueryClientProvider>,
+    );
+    expect(e.getByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeTruthy();
+    expect(e.getByTestId('gezilerim-kapsayici').props['aria-busy']).toBe(true);
   });
 
   // KK5: jest'te yerleşim yok; yükseklik ve y render edilmiş stilden (`testYardim/yerlesim`).
@@ -374,6 +412,35 @@ describe('ekran', () => {
     expect(icerik.yerY).toBe(iskelet.yerY);
     expect(icerik.ilkKartUstu).toBe(iskelet.ilkKartUstu);
     expect(icerik.yukseklik).toBeGreaterThanOrEqual(iskelet.yukseklik);
+  });
+
+  // İnceleme 2 · 6 (Ürün'e soru): iskelet panodaki dolu hali çizer; süren gezi yoksa Şimdi kartının yeri (168 + 14) kalkar.
+  // Bugünkü davranış belgelenir: yukarıdakiler sabit, aşağıdakiler (Yaklaşan ve altı) iskeletten içeriğe tek bir kez yukarı kayar.
+  it('#1000 KK5: süren gezi yok — başlık satırı ve içerik başı sabit; Yaklaşan ve altı bir kez (Şimdi kartı kadar) yukarı kayar', async () => {
+    mockSorgu = { data: undefined, isError: false, isFetching: true, isLoading: true };
+    const e = ciz();
+    await waitFor(() => e.getByTestId('gezilerim-iskelet', { includeHiddenElements: true }));
+    const kok = dikeyKaydirmaIcerigi(e.UNSAFE_root);
+    const [ust] = hostCocuklar(kok);
+    const isk = e.getByTestId('gezilerim-iskelet', { includeHiddenElements: true });
+    const once = { ustY: stilY(kok, ust), yerY: stilY(kok, isk), yaklasanY: stilY(kok, isk) + stilY(isk, hostCocuklar(isk)[1]) };
+    mockSorgu = {
+      data: [seyahat('y1', 'Kapadokya', '2099-12-06', '2099-12-08'), seyahat('y2', 'Mardin', '2099-12-20', '2099-12-22'), seyahat('g1', 'Datça', '2001-09-01', '2001-09-04')],
+    };
+    e.rerender(
+      <QueryClientProvider client={istemci!}>
+        <GezilerimEkrani />
+      </QueryClientProvider>,
+    );
+    const kok2 = dikeyKaydirmaIcerigi(e.UNSAFE_root);
+    const icerik = e.getByTestId('gezilerim-icerik');
+    const yaklasanBasligi = hostCocuklar(icerik)[0];
+    expect(within(yaklasanBasligi).getByText('Yaklaşan')).toBeTruthy();
+    const sonra = { ustY: stilY(kok2, hostCocuklar(kok2)[0]), yerY: stilY(kok2, icerik), yaklasanY: stilY(kok2, icerik) + stilY(icerik, yaklasanBasligi) };
+    expect(sonra.ustY).toBe(once.ustY);
+    expect(sonra.yerY).toBe(once.yerY);
+    // Tek kayma: Şimdi kartının yeri (168 + üst boşluk 14) kadar yukarı.
+    expect(once.yaklasanY - sonra.yaklasanY).toBe(168 + 14);
   });
 });
 

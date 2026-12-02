@@ -440,7 +440,7 @@ export default function AnaSayfa() {
               sonra raflar hâlâ deneniyorsa yalnız onların yerinde). */}
           {rafIskelette ? <KesfetRafIskeleti /> : null}
           {icerikte && !rafIskelette ? (
-            <IskeletIcerik solarak={iskelet.solarak}>
+            <IskeletIcerik solarak={iskelet.solarak} testID="kesfet-raf-icerik">
               {arkadasPaylasimlari.length > 0 ? (
                 <View style={s.ilkRaf}>
                   <ArkadasRotalari paylasimlar={arkadasPaylasimlari} onTumu={() => router.navigate('/(tabs)/arkadaslar')} sehirKapaklari={sehirler.data} />

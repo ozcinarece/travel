@@ -60,15 +60,15 @@ import { IskeletIcerik, IskeletKapsayici, sorgularBekleniyor, useIskelet, veriBe
  * - #754 (Gezilerim v17): karta basılı tutunca çoklu seçim (`SecimEkrani`); ekrandaki bütün geziler satır olarak listelenir,
  *   toplu silme / ayrılma onay sayfasıyla. Modda alt menü gizlenir (`Gezilerim_v17_Secim`'de yok; `AltMenu` `tabBarStyle`
  *   `display: 'none'`'a uyar). Ekran okuyucu eylemleri tek kart için aynen kalır.
- * - #1000 KK2 · KK4 (kanvas r49 `Iskelet_v49_Gezilerim`): geziler, davetler ve kapaklar 300 ms'de gelmezse iskelet; üçü birlikte
- *   bitince tek seferde kalkar, içerik (davet kartı dahil) yerinde solarak gelir. Başlık ve "+ Yeni gezi" beklerken de gerçek.
+ * - #1000 KK2 · KK4 (kanvas r49 `Iskelet_v49_Gezilerim`): geziler ve davetler 300 ms'de gelmezse iskelet; ikisi birlikte
+ *   bitince tek seferde kalkar (kapaklar beklenmez, kendi bloğunda solar; hesapsız oturumda liste boş kabul edilir), içerik (davet kartı dahil) yerinde solarak gelir. Başlık ve "+ Yeni gezi" beklerken de gerçek.
  * Google'a istek yok: kapaklar BO'dan, yüzler baş harf.
  */
 export default function GezilerimEkrani() {
   const seyahatler = useSeyahatler();
   const bildirim = useKisaBildirim();
   const davet = useDavetEylemleri(bildirim.goster);
-  const { session, hesapli } = useOturum();
+  const { session, hazir, hesapli } = useOturum();
   const benId = session?.user.id;
   // #895 KK3: kapaklar taslak şehirlerden de (yalnız kapak alanları).
   const sehirler = useSehirKapaklari();
@@ -77,7 +77,10 @@ export default function GezilerimEkrani() {
   const { eylemler, tekrarKur } = useSeyahatEylemleri(bildirim.goster);
   const [paylasilan, setPaylasilan] = useState<SeyahatOzet | null>(null);
 
-  const bolumler = useMemo(() => gezilerimBolumleri(seyahatler.data ?? []), [seyahatler.data]);
+  // #1000 inceleme 2: hesapsız oturumda (oturum hazır, hesap yok) liste sorgusu kapalıdır (`enabled: hesapli`) ve hiç gelmez;
+  // liste boş kabul edilir: iskelet yerine boş hal (`BosBolum`, hesapsız haliyle).
+  const liste = seyahatler.data ?? (hazir && !hesapli ? BOS_LISTE : undefined);
+  const bolumler = useMemo(() => gezilerimBolumleri(liste ?? []), [liste]);
   // #754 KK1: seçim modunda ekrandaki geziler (süren, yaklaşan, Geçmiş'in görünen ilk 3'ü) bu sırayla satır olur.
   const secilebilir = useMemo(() => [...bolumler.simdi, ...bolumler.yaklasan, ...bolumler.gecmis], [bolumler]);
   const gecmisIdler = useMemo(() => new Set(bolumler.gecmis.map((sy) => sy.id)), [bolumler]);
@@ -89,11 +92,13 @@ export default function GezilerimEkrani() {
   useLayoutEffect(() => {
     gezinme.setOptions({ tabBarStyle: secim.acik ? { display: 'none' } : undefined });
   }, [gezinme, secim.acik]);
-  const bos = !!seyahatler.data && bosMu(bolumler);
-  // #1000 KK2: davetler ve geziler (ve kapaklar) birlikte beklenir; davet kartı sonradan gelip içeriği itmez.
-  // Gezi listesi gelmeden (hata da yokken) ekran çizilemez: kapalı (hesapsız) ya da çevrimdışı bekletilen sorgu `isLoading`
-  // değildir ama bu sürede de iskelet (eskiden gösterge vardı; boş ekran değil).
-  const iskelet = useIskelet(veriBekleniyor(seyahatler) || sorgularBekleniyor(seyahatler, davet.yukleniyor, sehirler));
+  const bos = !!liste && bosMu(bolumler);
+  // #1000 KK2: davetler ve geziler birlikte beklenir; davet kartı sonradan gelip içeriği itmez. Kapaklar (`sehirler`) beklenmez:
+  // fotoğraf kendi bloğunun üstünde solarak gelir (inceleme 2 · 1). Gezi listesi gelmeden (hata da yokken) ekran çizilemez:
+  // çevrimdışı bekletilen sorgu `isLoading` değildir ama bu sürede de iskelet (boş ekran değil). Hesapsız oturumda liste boş.
+  const iskelet = useIskelet(veriBekleniyor({ data: liste, isError: seyahatler.isError }) || sorgularBekleniyor(seyahatler, davet.yukleniyor));
+  // İçerikten sonra liste yeniden boşalırsa (ör. sorgu anahtarı sıfırlandı) çizilen iskelet de beklemedir: nabız ve `aria-busy`.
+  const yenidenBekliyor = iskelet.evre === 'icerik' && !liste && !seyahatler.isError;
   const davetler = davetleriBol(davet.davetler);
 
   const yeni = () => router.push({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo() } });
@@ -112,7 +117,7 @@ export default function GezilerimEkrani() {
 
   return (
     <SafeAreaView style={s.ekran} edges={['top']}>
-      <IskeletKapsayici evre={iskelet.evre} etiket={t('iskelet.gezilerim')} style={s.kapsayici} testID="gezilerim-kapsayici">
+      <IskeletKapsayici evre={iskelet.evre} etiket={t('iskelet.gezilerim')} style={s.kapsayici} testID="gezilerim-kapsayici" bolumBekliyor={yenidenBekliyor}>
         <ScrollView {...kaydirma} contentContainerStyle={s.icerik} refreshControl={<RefreshControl refreshing={seyahatler.isRefetching} onRefresh={() => Promise.all([seyahatler.refetch(), davet.yenile()])} />}>
           <View style={s.ust}>
             <Text accessibilityRole="header" style={s.baslik}>
@@ -142,7 +147,7 @@ export default function GezilerimEkrani() {
               ))}
               {davetler.fazla ? <TumDavetlerBag onPress={() => router.push({ pathname: '/gezilerim-tumu', params: { bolum: 'davetler' } })} /> : null}
 
-              {!seyahatler.data ? (
+              {!liste ? (
                 seyahatler.isError ? (
                   // #405 inceleme 2: veri yokken boş başlık "seyahatlerim silindi" sanılmasın; #388 kalıbı, ham hata gösterilmez.
                   <View style={s.hata}>
@@ -150,7 +155,8 @@ export default function GezilerimEkrani() {
                     <Buton baslik={t('seyahatlerim.tekrarDene')} tur="ikincil" onPress={() => seyahatler.refetch()} yukleniyor={seyahatler.isFetching} />
                   </View>
                 ) : (
-                  // İçerikten sonra liste yeniden boşalırsa (ör. sorgu anahtarı sıfırlandı) boş ekran yerine sabit iskelet.
+                  // İçerikten sonra liste yeniden boşalırsa (ör. sorgu anahtarı sıfırlandı) boş ekran yerine iskelet; kapsayıcı
+                  // `yenidenBekliyor` ile meşgul ve nabız atar (inceleme 2 · 5).
                   <GezilerimIskeleti />
                 )
               ) : bos ? (
@@ -279,6 +285,9 @@ function BosBolum({ sehirler, hesapli, onYeni }: { sehirler: SehirKapagi[] | und
     />
   );
 }
+
+/** Hesapsız oturumda liste (sabit: `useMemo` her çizimde yeniden hesaplamasın). */
+const BOS_LISTE: SeyahatOzet[] = [];
 
 const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: renk.zemin },
