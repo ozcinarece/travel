@@ -11,6 +11,7 @@ import { PinIcerigi } from '@/components/harita/PinIcerigi';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { V37_GLIFLER } from '@/features/yerler/haritaV37';
 import { t } from '@/i18n';
+import { SURE } from '@/ui/hareket';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 type Sorgu = { data?: unknown; isError?: boolean; error?: unknown; refetch?: () => Promise<unknown> };
@@ -238,6 +239,8 @@ describe('#964 KK6–KK7: Google yerine dokunuş — cevap beklenmeden işaret v
     expect(screen.queryByTestId('v33-kart-iskelet')).toBeNull();
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
     expect(screen.getByText(/^Müze · otele .+ · ~\d+ dk yürüyüş$/)).toBeTruthy();
+    // #985 KK-ek1: konum sıçramaz, kamera süresinde (300 ms) kayar.
+    act(() => jest.advanceTimersByTime(SURE.kamera + 50));
     expect(googlePini()).toEqual(expect.objectContaining({ konum: { lat: GOOGLE.lat, lng: GOOGLE.lng }, ikon: 'muze' }));
   });
 
