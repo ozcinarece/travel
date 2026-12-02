@@ -463,20 +463,21 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await sakinles(qc);
   }, 30000);
 
-  it('#905 KK4: ⋯ "Gün ekle" → "N. gün eklendi · Geri al"; Geri al eklenen günü kaldırır', async () => {
+  it('#905 KK4 · #1005 KK5: ⋯ "Gün ekle" sunucuda (bitiş uzar) → "N. gün eklendi · Geri al"; Geri al günü kaldırır, eski bitişi verir', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
-    sahte.rpcCevaplari = { gunu_kaldir: 78 };
+    const bitis = tarihEkle(bas, 2);
+    sahte.rpcCevaplari = { gun_ekle: { id: 'g4', index: 4, bitis }, gun_eklemeyi_geri_al: 78 };
     const { getByText, getByLabelText, queryByText, qc } = ciz();
     await waitFor(() => getByLabelText(t('plan.diger')));
     await sakinles(qc);
     fireEvent.press(getByLabelText(t('plan.diger')));
     fireEvent.press(getByText(t('plan.gunEkle')));
-    // Sahte `.insert().select().single()` tablonun ilk satırını döner (g1): bant ve Geri al o kimlikle.
-    await waitFor(() => getByText(t('gunMenusu.eklendi', { n: 1 })));
+    await waitFor(() => getByText(t('gunMenusu.eklendi', { n: 4 })));
+    expect(sahte.rpcArgumanlari).toEqual([{ ad: 'gun_ekle', args: { p_seyahat: 't1' } }]);
     fireEvent.press(getByText(t('listem.geriAl')));
-    await waitFor(() => expect(sahte.rpcArgumanlari).toEqual([{ ad: 'gunu_kaldir', args: { p_gun: 'g1' } }]));
-    expect(queryByText(t('gunMenusu.eklendi', { n: 1 }))).toBeNull();
+    await waitFor(() => expect(sahte.rpcArgumanlari.at(-1)).toEqual({ ad: 'gun_eklemeyi_geri_al', args: { p_gun: 'g4', p_bitis: bitis } }));
+    expect(queryByText(t('gunMenusu.eklendi', { n: 4 }))).toBeNull();
     await sakinles(qc);
   });
 

@@ -13,7 +13,7 @@ import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek } from '@/features/yerler/api';
 import { tarihEkle } from '@/lib/takvim';
 import { yerelTarih } from '@/lib/zaman';
-import { sahteSifirla, type Tablolar } from '@/testYardim/sahteSupabase';
+import { sahte, sahteSifirla, type Tablolar } from '@/testYardim/sahteSupabase';
 
 import ProgramEkrani from '../../../app/seyahat/[id]/(sekmeler)/program';
 
@@ -291,6 +291,8 @@ describe('#873: gezi günü haritası küçükleri', () => {
 describe('#905: gün bandı haritada', () => {
   it('gezi kartı açıkken "N. gün eklendi · Geri al" bandı kartın üstünde (Çıkar bandıyla aynı yükseklik), 80 değil', async () => {
     sahteSifirla(geziGunu(), {});
+    // #1005 KK5: gün sunucuda eklenir (`gun_ekle`).
+    sahte.rpcCevaplari = { gun_ekle: { id: 'g2', index: 2, bitis: null } };
     mockParametreler = { gun: '1', harita: '1' };
     const r = ciz();
     await r.findByTestId('gezi-karti');
@@ -304,7 +306,7 @@ describe('#905: gün bandı haritada', () => {
     fireEvent.press(await r.findByLabelText(t('program.diger')));
     fireEvent.press(await r.findByText(t('plan.gunEkle')));
     const bant = await r.findByTestId('geri-al-bandi');
-    expect(r.getByText(t('gunMenusu.eklendi', { n: 1 }))).toBeTruthy();
+    expect(r.getByText(t('gunMenusu.eklendi', { n: 2 }))).toBeTruthy();
     expect(StyleSheet.flatten(bant.props.style).bottom).toBe(80);
     // Bant açıkken sıradakinin pinine dokunulup gezi kartı açılınca bant kartın üstüne çıkar (Çıkar bandıyla aynı hesap).
     act(() => harita().onPinBas('m:m1'));
