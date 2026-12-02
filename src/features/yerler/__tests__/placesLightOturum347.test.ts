@@ -1,12 +1,8 @@
 // #347: places-light'ın toplu okuma kuralı sahte Details ucuyla sınanır (Google içeriği yok; yalnız sayılar ve token'ın
-// hangi isteğe bağlandığı). Önbellek isabetinde token gelse de Google'a gidilmez (#349 Ürün kararı).
+// hangi isteğe bağlandığı). #321: sunucu önbelleği yok; her tekil kimlik Google'a gider.
 import { describe, expect, it } from '@jest/globals';
 
-import { eksikSayisi, oturumAnahtari, topluOku } from '../../../../supabase/functions/_shared/oturum';
-
-const TTL = 24 * 60 * 60 * 1000;
-const SIMDI = 1_000_000_000;
-const anahtar = (id: string) => `hafif:${id}`;
+import { oturumAnahtari, topluOku } from '../../../../supabase/functions/_shared/oturum';
 
 function sahteDetay() {
   const cagrilar: { id: string; oturum: string | undefined }[] = [];
@@ -18,27 +14,15 @@ function sahteDetay() {
 }
 
 describe('#347 places-light oturumu', () => {
-  it('önbellek isabetinde token gelse de Google\'a istek gitmez (Ürün kararı #349)', async () => {
-    const onbellek = new Map([[anahtar('otel1'), { zaman: SIMDI - 1000, deger: { place_id: 'otel1' } }]]);
-    const { cagrilar, detay } = sahteDetay();
-    const token = 'A'.repeat(32);
-    expect(eksikSayisi(['otel1'], anahtar, onbellek, SIMDI, TTL)).toBe(0);
-    const yerler = await topluOku(['otel1'], anahtar, onbellek, SIMDI, TTL, token, detay);
-    expect(cagrilar).toEqual([]);
-    expect(yerler).toEqual([{ place_id: 'otel1' }]);
-  });
-
-  it('önbellek ıskalanınca token yalnız Google\'a giden ilk kayda bağlanır ve cevap önbelleğe yazılır', async () => {
-    const onbellek = new Map<string, { zaman: number; deger: { place_id: string } }>();
+  it("token yalnız Google'a giden ilk kayda bağlanır; sonuç sırası kimliklerle aynı", async () => {
     const { cagrilar, detay } = sahteDetay();
     const token = 'jeton12345678';
-    expect(eksikSayisi(['a', 'b'], anahtar, onbellek, SIMDI, TTL)).toBe(2);
-    await topluOku(['a', 'b'], anahtar, onbellek, SIMDI, TTL, token, detay);
+    const yerler = await topluOku(['a', 'b'], token, detay);
     expect(cagrilar).toEqual([
       { id: 'a', oturum: token },
       { id: 'b', oturum: undefined },
     ]);
-    expect(onbellek.get(anahtar('a'))?.zaman).toBe(SIMDI);
+    expect(yerler).toEqual([{ place_id: 'a' }, { place_id: 'b' }]);
   });
 
   it('KK2: token 8–36 karakter, yalnız harf, rakam, _ ve -', () => {

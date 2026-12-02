@@ -2,6 +2,7 @@
 // Yer ekle'deki (`kesfet.tsx`) davranışın aynısı: yeni eklenen yerden sonra açılır, kutuya dokununca yer o günün sonuna eklenir
 // ("N. güne eklendi" olur ve kapanır), "Geri al" yeri listeden çıkarır, 6 sn sonra kapanır, arka arkaya eklemede tek bildirim.
 // Hata olursa bildirim kapanır, sonra `onHata` (hata metni bildirimin altında kaybolmasın).
+// #927 KK6: Yer ekle (`kesfet.tsx`) de bu hook'u kullanır; kendi atama kuyruğunu ("+" ile güne eklemeyle ortak) `ata` ile verir.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { GuneYerlestirBildirimi } from '@/components/yerler/GuneYerlestirBildirimi';
@@ -14,9 +15,11 @@ import { konumu } from '@/lib/konum';
 import type { Gun } from '@/lib/tipler';
 
 type Yer = { place_id: string; ad: string; lat: number | null; lng: number | null };
+/** #927 KK6: ekranın kendi atama yolu (ör. Yer ekle'nin "+" ile ortak kuyruğu); verilmezse hook'un kendi kuyruğu kullanılır. */
+type Secenekler = { ata?: (placeId: string, ad: string, g: Gun) => Promise<unknown> };
 type Durum = { placeId: string; ad: string; konum: { lat: number; lng: number } | null; sayac: number; eklenenGun: number | null; mesgul: boolean };
 
-export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: string) => void) {
+export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: string) => void, secenekler: Secenekler = {}) {
   const gunler = useGunler(seyahatId);
   const duraklar = useDuraklar(seyahatId);
   const mekanlar = useMekanlar(seyahatId);
@@ -54,15 +57,18 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
     if (!b || !seyahatId || b.mesgul || b.eklenenGun !== null) return;
     setDurum({ ...b, mesgul: true });
     const ayni = (o: Durum | null) => !!o && o.sayac === b.sayac;
-    const is = kuyruk.current
-      .catch(() => undefined)
-      .then(async () => {
-        const mekan = await listedekiMekan(seyahatId, b.placeId);
-        const guncel = (await duraklar.refetch()).data ?? duraklar.data ?? [];
-        const sonuc = await ata.mutateAsync({ mekan, gunId: g.id, mevcut: undefined, gunDuraklari: guncel.filter((d) => d.day_id === g.id), sonrasi: sonVerilen.current.get(g.id) });
-        if (sonuc?.order_key) sonVerilen.current.set(g.id, sonuc.order_key);
-      });
-    kuyruk.current = is;
+    const disAta = secenekler.ata;
+    const is = disAta
+      ? disAta(b.placeId, b.ad, g)
+      : kuyruk.current
+          .catch(() => undefined)
+          .then(async () => {
+            const mekan = await listedekiMekan(seyahatId, b.placeId);
+            const guncel = (await duraklar.refetch()).data ?? duraklar.data ?? [];
+            const sonuc = await ata.mutateAsync({ mekan, gunId: g.id, mevcut: undefined, gunDuraklari: guncel.filter((d) => d.day_id === g.id), sonrasi: sonVerilen.current.get(g.id) });
+            if (sonuc?.order_key) sonVerilen.current.set(g.id, sonuc.order_key);
+          });
+    if (!disAta) kuyruk.current = is;
     try {
       await is;
       if (acik.current) setDurum((o) => (ayni(o) ? { ...o!, mesgul: false, eklenenGun: g.index } : o));

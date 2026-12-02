@@ -13,8 +13,8 @@ import { kacinciGun } from '@/lib/zaman';
 
 /** #903 KK1: "Hangi güne koyalım?" bildirimi dokunulmazsa 6 sn sonra kapanır (yer listede kalır). */
 export const YERLESTIR_BILDIRIMI_MS = 6000;
-/** #903 KK1: güne konunca "2. güne eklendi" bu kadar görünür, sonra kapanır. */
-export const YERLESTIRILDI_MS = 1500;
+/** #903 KK1 · #927 KK2: güne konunca "2. güne eklendi" bu kadar görünür, sonra kapanır. */
+export const YERLESTIRILDI_MS = 2500;
 
 export type YerlestirmeKutusu = { gun: Gun; durakSayisi: number };
 
@@ -28,6 +28,16 @@ export function yerlestirmeGunleri(
   mekanlar: Pick<Mekan, 'id' | 'lat' | 'lng'>[],
   konum: Konum | null,
 ): { kutular: YerlestirmeKutusu[]; onerilenId: string | null } {
+  const g = gunVerisi(gunler, duraklar, mekanlar);
+  return { kutular: g.kutular, onerilenId: dengeliGun(konum, g.oneriGunleri) };
+}
+
+/** Gün kutuları ve `dengeliGun` girdisi (yerden bağımsız; bir kez kurulup her yer için kullanılabilir). */
+function gunVerisi(
+  gunler: Gun[],
+  duraklar: Pick<Durak, 'day_id' | 'place_ref' | 'order_key' | 'minutes' | 'skipped'>[],
+  mekanlar: Pick<Mekan, 'id' | 'lat' | 'lng'>[],
+) {
   const sirali = [...gunler].sort((a, b) => a.index - b.index);
   const mekanIle = new Map(mekanlar.map((m) => [m.id, m]));
   const gunDuraklari = sirali.map((g) => duraklar.filter((d) => d.day_id === g.id && !d.skipped).sort((a, b) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0)));
@@ -35,7 +45,42 @@ export function yerlestirmeGunleri(
     const gd = gunDuraklari[i].map((d) => ({ dakika: d.minutes, konum: konumu(mekanIle.get(d.place_ref) ?? null) }));
     return { id: g.id, index: g.index, duraklar: gd.flatMap((d) => (d.konum ? [d.konum] : [])), durakSayisi: gd.length, planliDk: planliDk(gd) };
   });
-  return { kutular: sirali.map((g, i) => ({ gun: g, durakSayisi: gunDuraklari[i].length })), onerilenId: dengeliGun(konum, oneriGunleri) };
+  return { kutular: sirali.map((g, i) => ({ gun: g, durakSayisi: gunDuraklari[i].length })), oneriGunleri };
+}
+
+/**
+ * #927 KK4: sohbetteki mekan kartının gün önerisi "Hangi güne koyalım?" bildirimiyle aynı günü söyler (`dengeliGun`, ortak
+ * `yerlestirmeGunleri`). `dk`: önerilen günün en yakın konumlu durağına kuş uçuşu yürüyüş kestirimi; günde konumlu durak yoksa
+ * null. Önerilecek gün yoksa (gün yok ya da hepsi dolu) null.
+ */
+export function onerilenGun(
+  gunler: Gun[],
+  duraklar: Pick<Durak, 'day_id' | 'place_ref' | 'order_key' | 'minutes' | 'skipped'>[],
+  mekanlar: Pick<Mekan, 'id' | 'lat' | 'lng'>[],
+  konum: Konum,
+  yuruyusSn: (a: Konum, b: Konum) => number,
+): { gunIndex: number; dk: number | null } | null {
+  return gunOnerici(gunler, duraklar, mekanlar, yuruyusSn)(konum);
+}
+
+/** `onerilenGun`'un gün verisi bir kez kurulmuş hali (ekranda `useMemo` ile; her kart ve her çizimde yeniden kurulmaz). */
+export function gunOnerici(
+  gunler: Gun[],
+  duraklar: Pick<Durak, 'day_id' | 'place_ref' | 'order_key' | 'minutes' | 'skipped'>[],
+  mekanlar: Pick<Mekan, 'id' | 'lat' | 'lng'>[],
+  yuruyusSn: (a: Konum, b: Konum) => number,
+): (konum: Konum) => { gunIndex: number; dk: number | null } | null {
+  const { oneriGunleri } = gunVerisi(gunler, duraklar, mekanlar);
+  return (konum) => {
+    const gun = oneriGunleri.find((g) => g.id === dengeliGun(konum, oneriGunleri));
+    if (!gun) return null;
+    let dk: number | null = null;
+    for (const k of gun.duraklar) {
+      const bu = Math.max(1, Math.round(yuruyusSn(konum, k) / 60));
+      if (dk === null || bu < dk) dk = bu;
+    }
+    return { gunIndex: gun.index, dk };
+  };
 }
 
 /** Bildirim süresi (KK3: 4 sn). */
