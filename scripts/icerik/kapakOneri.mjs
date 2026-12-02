@@ -181,8 +181,8 @@ export function commonsUyumu(istekler, bilgi) {
     else if (yazarNormal(b.yazar) !== yazarNormal(i.yazar)) hatalar.push(`${kod}: planda yazar "${i.yazar}", Commons'ta "${yazarNormal(b.yazar)}"; planda yazar ve atıfı Commons'taki adla düzelt`);
     else if (!/^https:\/\/upload\.wikimedia\.org\//.test(commonsAdresNormal(b.kucukUrl) ?? '')) {
       // #916 KK5: nedeni yaz — adres yok ya da yalnız şeması/host'u ve hangi alandan geldiği (yol ve sorgu yazılmaz).
-      const neden = b.kucukUrl ? `${b.kucukKaynak ?? 'adres'}: ${adresOzeti(b.kucukUrl)}` : 'adres yok';
-      hatalar.push(`${kod}: indirme adresi alınamadı (${neden}${b.kucukHata ? `; Commons: ${b.kucukHata}` : ''}); başka dosya seç ya da sonra yeniden dene`);
+      if (b.kucukUrl) hatalar.push(`${kod}: indirme adresi izinli değil (${b.kucukKaynak ?? 'adres'}: ${adresOzeti(b.kucukUrl)}); yalnız https://upload.wikimedia.org kabul edilir, yeniden denemek düzeltmez: başka dosya seç ya da #916'ya yaz`);
+      else hatalar.push(`${kod}: indirme adresi alınamadı (adres yok${b.kucukHata ? `; Commons: ${b.kucukHata}` : ''}); başka dosya seç ya da sonra yeniden dene`);
     } else i.indir = commonsAdresNormal(b.kucukUrl);
   }
   return hatalar;

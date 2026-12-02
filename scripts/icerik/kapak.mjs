@@ -116,7 +116,7 @@ export function kapakYolu(dosya, mime) {
  * #916 KK2: `thumburl` boşsa asıl dosya (`url`; 5 MB sınırı `kapakIndir`'de). Kapak yüklemesinde WebP adımı olmadığı için asıl
  * dosya yalnız genişliği istenen basamağı geçmiyorsa alınır; öneriler (`asilDosyaYedegi: true`) her boyda alır, WebP adımı küçültür.
  * Adres yoksa `kucukHata` = Commons `thumberror`.
- * Dönüş Map<dosya, {var, mime, kucukUrl, kucukHata, kaynakUrl, yazar, kabul, lisans}>.
+ * Dönüş Map<dosya, {var, mime, kucukUrl, kucukKaynak ('thumburl' | 'url' | null), kucukHata, kaynakUrl, yazar, kabul, lisans}>.
  */
 export async function commonsBilgisi(dosyalar, { fetchFn = fetch, genislik = KAPAK_GENISLIK, asilDosyaYedegi = false } = {}) {
   if (!COMMONS_BASAMAKLARI.includes(genislik)) throw new Error(`Commons küçük boyu standart değil (${genislik})`);
@@ -184,7 +184,8 @@ export function commonsAdresNormal(adres) {
  */
 export function adresOzeti(adres) {
   if (adres === undefined || adres === null || adres === '') return 'adres yok';
-  const m = /^([a-z][a-z0-9+.-]*:)?\/\/([^/?#\s]*)/i.exec(String(adres).trim());
+  // Ters bölü de yol ayırıcı sayılır (WHATWG); baştaki boşluk kırpılmaz ki normalleştirmeyle aynı kural geçerli olsun.
+  const m = /^([a-z][a-z0-9+.-]*:)?[/\\]{2}([^/\\?#\s]*)/i.exec(String(adres));
   if (!m) return 'şema ve host yok (göreli ya da biçimsiz adres)';
   const host = m[2].replace(/^.*@/, '').toLowerCase().slice(0, 100);
   return `${m[1] ? m[1].toLowerCase() : ''}//${host || '(host yok)'}`;
