@@ -105,7 +105,8 @@ export function bolgeKumeleri(bolgeler: readonly Bolge[], gecenler: readonly V24
  * eşleşmesi tek kimlikle). Numara YOK: her pin kategori renginde daire + beyaz glif + yanında ad (`v37KategoriPini`; ad
  * çakışırsa gizlenir, pin kalır). Pin hiçbir zoomda sayıya dönüşmez:
  * - uzak: bölge kümeleri (v32 "Merkez · 8" hapı, dokununca o bölgeye yakınlaşır); bu ekranda eklenen yer (turuncu tik) ve
- *   seçili yer kümeden ayrı çizilir (harita ve liste hiçbir an farklı yer göstermez);
+ *   seçili yer kümeden ayrı çizilir; hiçbir bölgeye girmeyen yer (#975 ince grup) de kendi pininde (harita ve liste hiçbir
+ *   an farklı yer göstermez);
  * - orta ve yakın: kategori pinleri.
  * Her pin ikinci satırını (`alt`) taşır: seçilince daire yerinde kalır, arkasında Lacivert hap ad + "kategori · otele süre".
  */
@@ -126,7 +127,9 @@ export function seviyePinleri(o: {
   };
   const konumlular = o.yerler.filter((y): y is V24Yer & Konum => typeof y.lat === 'number' && typeof y.lng === 'number');
   if (o.seviye === 'uzak') {
-    const tekler = konumlular.filter((y) => o.eklendi(y.place_id) || y.place_id === o.secili).map(yerPini);
+    // #975 KK2: hiçbir bölge hapına girmeyen yer (ince grup, 6 sınırının dışı) kümesiz kalmasın: kendi pininde çizilir.
+    const kumede = new Set(o.bolgeler.flatMap((b) => b.yerler));
+    const tekler = konumlular.filter((y) => !kumede.has(y.place_id) || o.eklendi(y.place_id) || y.place_id === o.secili).map(yerPini);
     return [...bolgeKumeleri(o.bolgeler, o.yerler), ...tekler];
   }
   return konumlular.map(yerPini);

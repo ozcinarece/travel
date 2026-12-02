@@ -344,7 +344,8 @@ const s = StyleSheet.create({
   simdiBaslik: { fontFamily: yazi.ekstra, fontSize: 22, color: renk.zemin },
   acDugme: { height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: renk.zemin, justifyContent: 'center' },
   acMetin: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
-  bolum: { paddingTop: 22, paddingBottom: 10, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  // #1000 KK5: en az iskeletteki başlık yeri kadar (22 + 24 satır + 10 = 56; Figtree 19'un satırı 22,8): içerik iskeletten kısa kalmaz.
+  bolum: { minHeight: 56, paddingTop: 22, paddingBottom: 10, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   bolumBaslik: { fontFamily: yazi.ekstra, fontSize: 19, color: renk.metin },
   bag: { fontFamily: yazi.kalin, fontSize: 14, color: renk.ana },
   tumDavetler: { alignSelf: 'flex-end', minHeight: minDokunma, justifyContent: 'center' },

@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { KartKaydirici } from '@/components/anasayfa/KartKaydirici';
+import { KESFET_KART_YERI, KesfetBaslikIskeleti, KesfetKartIskeleti, KesfetProfilIskeleti, KesfetRafIskeleti } from '@/components/anasayfa/KesfetIskeleti';
 import { ArkadasRotalari, RafV9 } from '@/components/anasayfa/RafV9';
 import { GeziOncesiKarti, GeziSirasiKarti, GeziYokKarti, KartYerTutucu } from '@/components/anasayfa/SeyahatKarti';
 import { DavetKarti } from '@/components/davet/DavetKarti';
@@ -40,6 +41,7 @@ import type { SeyahatOzet } from '@/lib/tipler';
 import { aktifMi } from '@/lib/zaman';
 import { anaV5, renk, yazi } from '@/theme';
 import { EGRI, hareketiAzaltMi, SURE } from '@/ui/hareket';
+import { IskeletIcerik, IskeletKapsayici, sorgularBekleniyor, useBolumIskelette, useIskelet } from '@/ui/Iskelet';
 
 /**
  * #361 ana sayfa v5 (UX önerileri kanvası, "#358 Ana sayfa v5 · harman": `Ana_v5_Yok` · `Ana_v5_Var` · `Ana_v5_Bitti`): tek
@@ -62,6 +64,10 @@ import { EGRI, hareketiAzaltMi, SURE } from '@/ui/hareket';
  * kartları (ya da gezisi olmayan kart) yanında kalır. Hayır → kart kalkar, altta 5 sn "Daveti geri çevirdin · Geri al".
  * #753 (Ece 30 Kasım; kanvas r34, not `nAra16`): "+ Yeni gezi oluştur" satırı ve ana sayfadaki arama sonuçları kalktı.
  * "Nereye gitmek istersin?" kutusu aynı görünür ama düğmedir: Kur v11'i açar (eski "Yeni gezi oluştur"un yolu), `ana_kur_ac`.
+ * #1000 KK2 · KK3 (kanvas r49 `Iskelet_v49_Kesfet`): açılış kararı ve ekranın bütün sorguları 300 ms'de bitmezse iskelet;
+ * hepsi bitince tek seferde kalkar, içerik yerinde solarak gelir. Logo, ♥, arama alanı ve alt menü beklerken de gerçek.
+ * Ürün cevapları (2 Aralık): başlık yeri blok (1), menü yalnız gerçek Gezi yönlendirmesinde gizli (2), en çok 3 sn tek parça (3),
+ * sayfa noktalarının yeri tutulmaz (4).
  */
 export default function AnaSayfa() {
   const profil = useProfil();
@@ -217,25 +223,48 @@ export default function AnaSayfa() {
   // önce görünüp sonra kalkmasın) ve liste okunamazken (hata satırının altında "Yeni bir gezi mi?" denmesin) yok. İlk çizimde
   // yoktuysa liste gelince solarak gelir; ekran veriyle açıldıysa doğrudan yerinde. "İlk çizim" yükleniyor göstergesinden sonraki
   // ilk çizimdir (gösterge sürerken gelen liste görünür olduğu anda zaten yerinde).
-  const aramaBasligi = !!seyahatler.data && kartlar.length > 0;
-  const [ilkCizimdeBaslik, setIlkCizimdeBaslik] = useState<boolean | null>(null);
   const gostergede = bekleyenDavet === undefined || karsilamaBekleniyor || !!karsilanan || acilisGostergesi;
-  if (!gostergede && ilkCizimdeBaslik === null) setIlkCizimdeBaslik(aramaBasligi);
-  const aramaBasligiSonradan = ilkCizimdeBaslik === false;
+  // #1000 KK2: açılış kararı ve ekranın bütün sorguları birlikte beklenir; 300 ms'de bitmezse iskelet, bitince tek seferde içerik.
+  // Ürün cevabı 3: en çok 3 sn. Açılış kararı (`gostergede`) zorunlu; sonra gelen bölümler çizilir, hâlâ deneyen bölüm (profil,
+  // kartlar, raflar) kendi yerinde iskelet kalır ve bitince kendi veri, hata ya da boş haline geçer.
+  const profilBekliyor = sorgularBekleniyor(profil);
+  const kartBekliyor = sorgularBekleniyor(seyahatler, davet.yukleniyor, sehirler);
+  const rafBekliyor = sorgularBekleniyor(akis, bolumler, paylasimlar, sehirler);
+  const iskelet = useIskelet(gostergede || profilBekliyor || kartBekliyor || rafBekliyor, { zorunlu: gostergede });
+  const icerikte = iskelet.evre === 'icerik';
+  const profilIskelette = useBolumIskelette(iskelet, profilBekliyor);
+  const kartIskelette = useBolumIskelette(iskelet, kartBekliyor);
+  const rafIskelette = useBolumIskelette(iskelet, rafBekliyor);
+  // #1000 KK5: ekran beklemeyle açıldıysa (boş yer ya da iskelet çizildi) kart yeri içerikte de en az iskeletinki kadar
+  // (`KESFET_KART_YERI`, 214): hata satırı kısa kalıp arama alanını yukarı çekmesin. Ürün cevabı 4: sayfa noktalarının yeri
+  // tutulmaz (birden çok kartta içerik 16 pt uzun). Veriyle açılan ekranda (önbellek) kart yeri yalnız içerik kadar.
+  const [kartYeriAyrildi] = useState(!icerikte);
+  // #1000 KK5: başlık kart bölümüyle birlikte gelir (iskelet sürerken liste gelse de arama kutusu oynamaz); iskeletten sonra solarak.
+  const aramaBasligi = icerikte && !kartIskelette && !!seyahatler.data && kartlar.length > 0;
+  // #1000 Ürün cevabı 1: kart bölümü beklenirken başlığın yeri gerçek başlık boyunda tutulur (iskelette tek satırlık blok):
+  // kullanıcının gezisi olduğu biliniyorsa ya da liste (açılış kararının verisi) henüz gelmediyse. Gezisi olmadığı (ya da liste
+  // okunamadığı, başlık çıkmayacağı) biliniyorsa yer yok. Yer tutulup içerik gezisiz gelirse kalan tek yukarı kayma kabul.
+  const baslikYeri = (!icerikte || kartIskelette) && (seyahatler.data ? kartlar.length > 0 : !seyahatler.isError);
+  const [ilkCizimdeBaslik, setIlkCizimdeBaslik] = useState<boolean | null>(null);
+  if (icerikte && !gostergede && ilkCizimdeBaslik === null) setIlkCizimdeBaslik(aramaBasligi);
+  const aramaBasligiSonradan = ilkCizimdeBaslik === false || iskelet.solarak;
   const kartGenislik = kartGenisligi(ekran, davetler.length + (kartlar.length > 0 ? kartlar.length : seyahatler.data ? 1 : 0));
 
   const tumGeziler = useMemo(() => akis.data ?? [], [akis.data]);
   // #406 KK3 → #569 KK8: BO rafları. Bölümler okunamazsa (ya da yayında raf yoksa) amaç rafları kurulur.
   const raflar = useMemo(() => kesfetRaflari(bolumler.data, tumGeziler), [bolumler.data, tumGeziler]);
 
-  // #403 gezi günü açılışı: yalnız açılış kararı (gezi günü yönlendirmesi) beklenirken alt menü gizli; Gezi'ye geçerken bir an
-  // görünüp kaybolmasın. Davet / karşılama beklemesinde menü kalır. Boyamadan önce (`AltMenu` `tabBarStyle`, #754 kalıbı).
+  // #403 gezi günü açılışı: alt menü yalnız gerçekten Gezi'ye yönlendirme kararı verildiğinde (gezi gününde açılış, bekleme
+  // süresi içinde) gizli; Gezi'ye geçerken bir an görünüp kaybolmasın. #1000 Ürün cevabı 2 (KK3): karar beklenirken (iskelet)
+  // ve davet / karşılama beklemesinde menü görünür kalır. Boyamadan önce (`AltMenu` `tabBarStyle`, #754 kalıbı).
+  const menuGizli = acilisBekleniyor && !!aktifSeyahatId;
   const gezinme = useNavigation();
   useLayoutEffect(() => {
-    gezinme.setOptions({ tabBarStyle: acilisGostergesi ? { display: 'none' } : undefined });
-  }, [gezinme, acilisGostergesi]);
+    gezinme.setOptions({ tabBarStyle: menuGizli ? { display: 'none' } : undefined });
+  }, [gezinme, menuGizli]);
 
-  if (gostergede) {
+  // İçerik göründükten sonra karşılama ya da açılış kararı yeniden beklenirse (davetle gelen) eski gösterge: Keşfet arkada boyanmaz.
+  if (gostergede && icerikte) {
     return (
       <SafeAreaView style={[s.ekran, s.ortala]}>
         <ActivityIndicator color={renk.ana} />
@@ -298,112 +327,146 @@ export default function AnaSayfa() {
 
   return (
     <SafeAreaView style={s.ekran} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={seyahatler.isRefetching} onRefresh={yenile} />}
-      >
-        {/* #569 KK1: logo solda, profil yuvarlağı sağda (36 pt Mandalina, 14/800 baş harf; dokunma 44). */}
-        <View style={s.ust}>
-          <LogoYazi boyut={36} />
-          <View style={s.ustDugmeler}>
-            {/* #597 KK1–KK2 (kanvas `Ana_v9_Kaydettiklerim`): ♥ profil yuvarlağının solunda, arada 4 pt. */}
-            <KaydettiklerimDugmesi />
-            <Pressable accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.profilEtiket')} onPress={() => router.navigate('/(tabs)/profil')} hitSlop={4} style={({ pressed }) => pressed && s.basili} testID="ana-profil">
-              <Avatar ad={profilAd} url={profil.data?.photo_url} boyut={36} arkaPlan={renk.vurgu} yuvarlak harfBoyutu={14} />
-            </Pressable>
-          </View>
-        </View>
-
-        {/* KK2–KK5: seyahat kartları ya da gezisi olmayan kart. Liste gelmeden yer tutucu (#594 KK3). */}
-        {davetler.length > 0 || (seyahatler.data && kartlar.length > 0) ? (
-          <KartKaydirici genislik={kartGenislik}>
-            {[
-              ...davetler.map((d) => (
-                <DavetKarti
-                  key={`davet-${d.id}`}
-                  davet={d}
-                  kapak={seyahatKapagi({ city_label: d.sehir }, sehirler.data)}
-                  genislik={kartGenislik}
-                  katiliyor={davet.katilan === d.id}
-                  onHayir={() => davet.reddet(d)}
-                  onKatil={() => davet.katil(d)}
-                />
-              )),
-              ...kartlar.map(kart),
-              ...(kartlar.length === 0 && seyahatler.data
-                ? [<Karsilama key="karsilama" bolumler={bolumler.data} bekleniyor={bolumler.isPending} sehirler={sehirler.data} genislik={kartGenislik} onYeni={yeni} />]
-                : []),
-            ]}
-          </KartKaydirici>
-        ) : seyahatler.data ? (
-          <View style={s.kenar}>
-            <Karsilama bolumler={bolumler.data} bekleniyor={bolumler.isPending} sehirler={sehirler.data} genislik={kartGenislik} onYeni={yeni} />
-          </View>
-        ) : !seyahatler.isError ? (
-          // #594 KK3: liste gelene kadar kartın yerinde aynı boyda düz yer tutucu (214 pt kayma yok). Birden çok kartta sayfa
-          // noktaları liste gelince eklenir.
-          <View style={s.kenar}>
-            <KartYerTutucu genislik={kartGenislik} />
-          </View>
-        ) : null}
-        {!seyahatler.data && seyahatler.isError ? (
-          // Liste okunamadıysa "gezin yok" denmez; Gezilerim'deki hata kalıbı (#388, ham hata gösterilmez).
-          <View style={[s.kenar, s.seyahatHata]} testID="ana-seyahat-hata">
-            <Text style={s.seyahatHataMetin}>{t('seyahatlerim.hata')}</Text>
-            <Buton baslik={t('seyahatlerim.tekrarDene')} tur="ikincil" onPress={() => seyahatler.refetch()} yukleniyor={seyahatler.isFetching} />
-          </View>
-        ) : null}
-
-        {/* KK7 → #753 KK2 → #901 (kanvas `Ana_v30_AramaAlani`): "Nereye gitmek istersin?" kutusu açık lacivert bir alanın içinde,
-            üstünde "Yeni bir gezi mi?" başlığı; gezisi olmayan halde (`Ana_v9_GeziYok`) başlık ve alt satır yok (KK2). Dokununca Kur v11;
-            #870 geçişinde ölçü kutunun kendisinden alınır (KK3).
-            #925 KK3: alanın tamamı tek düğme (dokunuş kutuyla aynı); ekran okuyucuda etiketi kutunun yazısı. */}
-        <Pressable accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.ara')} accessibilityHint={t('anasayfa.v9.araIpucu')} onPress={kurAc} style={s.aramaAlani} testID="ana-arama-alani">
-          {({ pressed }) => (
-            <>
-              {aramaBasligi ? (
-                <Animated.View entering={aramaBasligiSonradan ? BASLIK_GIRISI : undefined} testID="ana-arama-baslik">
-                  {/* Düğmenin içinde ekran okuyucu yalnız düğmeyi okur; başlık rolü görsel hiyerarşi için duruyor. */}
-                  <Text accessibilityRole="header" style={s.aramaBaslik}>
-                    {t('anasayfa.v9.araBaslik')}
-                  </Text>
-                  <Text style={s.aramaAlt}>{t('anasayfa.v9.araAlt')}</Text>
-                </Animated.View>
-              ) : null}
-              <View ref={aramaKutusu} style={[s.arama, pressed && s.basili]} testID="ana-arama-kutu">
-                <Ikon ad="ara" boyut={22} renk={renk.ana} kalinlik={2.6} />
-                <Text style={s.aramaYazi} numberOfLines={1}>
-                  {t('anasayfa.v9.ara')}
-                </Text>
-              </View>
-            </>
-          )}
-        </Pressable>
-
-        {/* KK8: ilk raf arkadaşların açık paylaşımları (#533); yoksa raf yok. */}
-        {arkadasPaylasimlari.length > 0 ? (
-          <View style={s.ilkRaf}>
-            <ArkadasRotalari paylasimlar={arkadasPaylasimlari} onTumu={() => router.navigate('/(tabs)/arkadaslar')} sehirKapaklari={sehirler.data} />
-          </View>
-        ) : null}
-        {akis.isPending || bolumler.isPending ? (
-          <ActivityIndicator color={renk.ana} style={s.yukleniyor} accessibilityLabel={t('anasayfa.v5.yukleniyor')} />
-        ) : akis.isError && !akis.data ? (
-          <View style={[s.kenar, s.hata]}>
-            <Text accessibilityRole="header" style={s.hataBaslik}>
-              {t('kesfetAkisi.agBaslik')}
-            </Text>
-            <Text style={s.hataMetin}>{t('kesfetAkisi.agMetin')}</Text>
-            <Buton baslik={t('kesfetAkisi.tekrarDene')} onPress={() => akis.refetch()} yukleniyor={akis.isFetching} />
-          </View>
-        ) : (
-          raflar.map((r, i) => (
-            <View key={r.id} style={i === 0 && arkadasPaylasimlari.length === 0 ? s.ilkRaf : s.sonrakiRaf}>
-              <RafV9 raf={r} onKart={(g) => rafKarti(r, g)} sehirKapaklari={sehirler.data} />
+      <IskeletKapsayici evre={iskelet.evre} etiket={t('iskelet.kesfet')} style={s.kapsayici} testID="kesfet-kapsayici" bolumBekliyor={icerikte && (profilIskelette || kartIskelette || rafIskelette)}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: 24 }}
+          refreshControl={<RefreshControl refreshing={seyahatler.isRefetching} onRefresh={yenile} />}
+        >
+          {/* #569 KK1: logo solda, profil yuvarlağı sağda (36 pt Mandalina, 14/800 baş harf; dokunma 44). */}
+          <View style={s.ust}>
+            <LogoYazi boyut={36} />
+            <View style={s.ustDugmeler}>
+              {/* #597 KK1–KK2 (kanvas `Ana_v9_Kaydettiklerim`): ♥ profil yuvarlağının solunda, arada 4 pt. */}
+              <KaydettiklerimDugmesi />
+              {profilIskelette ? (
+                <KesfetProfilIskeleti />
+              ) : icerikte ? (
+                <IskeletIcerik solarak={iskelet.solarak}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.profilEtiket')} onPress={() => router.navigate('/(tabs)/profil')} hitSlop={4} style={({ pressed }) => pressed && s.basili} testID="ana-profil">
+                    <Avatar ad={profilAd} url={profil.data?.photo_url} boyut={36} arkaPlan={renk.vurgu} yuvarlak harfBoyutu={14} />
+                  </Pressable>
+                </IskeletIcerik>
+              ) : (
+                <View style={s.profilYeri} />
+              )}
             </View>
-          ))
-        )}
-      </ScrollView>
+          </View>
+
+          {/* KK2–KK5: seyahat kartları ya da gezisi olmayan kart. #1000: beklerken iskelet (eşikten önce boş). */}
+          {kartIskelette ? (
+            <KesfetKartIskeleti ekran={ekran} />
+          ) : !icerikte ? (
+            <View style={s.kartYeri} />
+          ) : (
+            <IskeletIcerik solarak={iskelet.solarak} style={kartYeriAyrildi ? s.kartYeriEnAz : undefined} testID="kesfet-kart-icerik">
+              {davetler.length > 0 || (seyahatler.data && kartlar.length > 0) ? (
+                <KartKaydirici genislik={kartGenislik}>
+                  {[
+                    ...davetler.map((d) => (
+                      <DavetKarti
+                        key={`davet-${d.id}`}
+                        davet={d}
+                        kapak={seyahatKapagi({ city_label: d.sehir }, sehirler.data)}
+                        genislik={kartGenislik}
+                        katiliyor={davet.katilan === d.id}
+                        onHayir={() => davet.reddet(d)}
+                        onKatil={() => davet.katil(d)}
+                      />
+                    )),
+                    ...kartlar.map(kart),
+                    ...(kartlar.length === 0 && seyahatler.data
+                      ? [<Karsilama key="karsilama" bolumler={bolumler.data} bekleniyor={bolumler.isPending} sehirler={sehirler.data} genislik={kartGenislik} onYeni={yeni} />]
+                      : []),
+                  ]}
+                </KartKaydirici>
+              ) : seyahatler.data ? (
+                <View style={s.kenar}>
+                  <Karsilama bolumler={bolumler.data} bekleniyor={bolumler.isPending} sehirler={sehirler.data} genislik={kartGenislik} onYeni={yeni} />
+                </View>
+              ) : !seyahatler.isError ? (
+                // #594 KK3: liste gelene kadar kartın yerinde aynı boyda düz yer tutucu (214 pt kayma yok). Birden çok kartta sayfa
+                // noktaları liste gelince eklenir.
+                <View style={s.kenar}>
+                  <KartYerTutucu genislik={kartGenislik} />
+                </View>
+              ) : null}
+              {!seyahatler.data && seyahatler.isError ? (
+                // Liste okunamadıysa "gezin yok" denmez; Gezilerim'deki hata kalıbı (#388, ham hata gösterilmez).
+                <View style={[s.kenar, s.seyahatHata]} testID="ana-seyahat-hata">
+                  <Text style={s.seyahatHataMetin}>{t('seyahatlerim.hata')}</Text>
+                  <Buton baslik={t('seyahatlerim.tekrarDene')} tur="ikincil" onPress={() => seyahatler.refetch()} yukleniyor={seyahatler.isFetching} />
+                </View>
+              ) : null}
+            </IskeletIcerik>
+          )}
+
+          {/* KK7 → #753 KK2 → #901 (kanvas `Ana_v30_AramaAlani`): "Nereye gitmek istersin?" kutusu açık lacivert bir alanın içinde,
+              üstünde "Yeni bir gezi mi?" başlığı; gezisi olmayan halde (`Ana_v9_GeziYok`) başlık ve alt satır yok (KK2). Dokununca Kur v11;
+              #870 geçişinde ölçü kutunun kendisinden alınır (KK3).
+              #925 KK3: alanın tamamı tek düğme (dokunuş kutuyla aynı); ekran okuyucuda etiketi kutunun yazısı. */}
+          <Pressable accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.ara')} accessibilityHint={t('anasayfa.v9.araIpucu')} onPress={kurAc} style={s.aramaAlani} testID="ana-arama-alani">
+            {({ pressed }) => (
+              <>
+                {aramaBasligi ? (
+                  <Animated.View entering={aramaBasligiSonradan ? BASLIK_GIRISI : undefined} testID="ana-arama-baslik">
+                    {/* Düğmenin içinde ekran okuyucu yalnız düğmeyi okur; başlık rolü görsel hiyerarşi için duruyor. */}
+                    <Text accessibilityRole="header" style={s.aramaBaslik}>
+                      {t('anasayfa.v9.araBaslik')}
+                    </Text>
+                    <Text style={s.aramaAlt}>{t('anasayfa.v9.araAlt')}</Text>
+                  </Animated.View>
+                ) : baslikYeri ? (
+                  // #1000 Ürün cevabı 1: başlığın yeri gerçek başlık görünmez çizilerek birebir tutulur; iskelette başlık satırında
+                  // tek satırlık blok (eşikten önce yalnız boş yer). Ekran okuyucuya kapalı.
+                  <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="ana-arama-baslik-yeri">
+                    <View style={s.baslikSatiri}>
+                      <Text style={[s.aramaBaslik, s.gorunmez]}>{t('anasayfa.v9.araBaslik')}</Text>
+                      {kartIskelette ? <KesfetBaslikIskeleti /> : null}
+                    </View>
+                    <Text style={[s.aramaAlt, s.gorunmez]}>{t('anasayfa.v9.araAlt')}</Text>
+                  </View>
+                ) : null}
+                <View ref={aramaKutusu} style={[s.arama, pressed && s.basili]} testID="ana-arama-kutu">
+                  <Ikon ad="ara" boyut={22} renk={renk.ana} kalinlik={2.6} />
+                  <Text style={s.aramaYazi} numberOfLines={1}>
+                    {t('anasayfa.v9.ara')}
+                  </Text>
+                </View>
+              </>
+            )}
+          </Pressable>
+
+          {/* KK8: ilk raf arkadaşların açık paylaşımları (#533); yoksa raf yok. #1000: beklerken iki rafın iskeleti (üst sınırdan
+              sonra raflar hâlâ deneniyorsa yalnız onların yerinde). */}
+          {rafIskelette ? <KesfetRafIskeleti /> : null}
+          {icerikte && !rafIskelette ? (
+            <IskeletIcerik solarak={iskelet.solarak} testID="kesfet-raf-icerik">
+              {arkadasPaylasimlari.length > 0 ? (
+                <View style={s.ilkRaf}>
+                  <ArkadasRotalari paylasimlar={arkadasPaylasimlari} onTumu={() => router.navigate('/(tabs)/arkadaslar')} sehirKapaklari={sehirler.data} />
+                </View>
+              ) : null}
+              {akis.isPending || bolumler.isPending ? (
+                <ActivityIndicator color={renk.ana} style={s.yukleniyor} accessibilityLabel={t('anasayfa.v5.yukleniyor')} />
+              ) : akis.isError && !akis.data ? (
+                <View style={[s.kenar, s.hata]}>
+                  <Text accessibilityRole="header" style={s.hataBaslik}>
+                    {t('kesfetAkisi.agBaslik')}
+                  </Text>
+                  <Text style={s.hataMetin}>{t('kesfetAkisi.agMetin')}</Text>
+                  <Buton baslik={t('kesfetAkisi.tekrarDene')} onPress={() => akis.refetch()} yukleniyor={akis.isFetching} />
+                </View>
+              ) : (
+                raflar.map((r, i) => (
+                  <View key={r.id} style={i === 0 && arkadasPaylasimlari.length === 0 ? s.ilkRaf : s.sonrakiRaf}>
+                    <RafV9 raf={r} onKart={(g) => rafKarti(r, g)} sehirKapaklari={sehirler.data} />
+                  </View>
+                ))
+              )}
+            </IskeletIcerik>
+          ) : null}
+        </ScrollView>
+      </IskeletKapsayici>
       {davet.bekleyen ? (
         <GeriAlBandi metin={t('davet.kutu.geriCevirdin')} olay={davet.bekleyen} onGeriAl={davet.geriAl} alt={24} />
       ) : (
@@ -456,6 +519,11 @@ const BASLIK_GIRISI = FadeIn.duration(SURE.liste).easing(EGRI.solma).reduceMotio
 
 const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: renk.zemin },
+  kapsayici: { flex: 1 },
+  // #1000 KK2: eşik dolmadan (iskelet yokken) profil ve kart yerleri boş ama aynı boyda; iskelet ya da içerik gelince kayma yok.
+  profilYeri: { width: 36, height: 36 },
+  kartYeri: { height: KESFET_KART_YERI },
+  kartYeriEnAz: { minHeight: KESFET_KART_YERI },
   ortala: { alignItems: 'center', justifyContent: 'center' },
   kenar: { paddingHorizontal: 16 },
   // Kanvas: üst çubuk durum çubuğunun altında, alttan 12; 36 pt logo ve profil, 44 pt ♥ düğmesi (#597).
@@ -469,6 +537,9 @@ const s = StyleSheet.create({
   // #901 KK1: açık lacivert alan (#EEF1FA, köşe 22, iç boşluk 16); başlık 20/800, alt satır 14 ikincil (alttan 12).
   aramaAlani: { marginHorizontal: 16, marginTop: 18, padding: 16, borderRadius: 22, backgroundColor: anaV5.aramaAlani },
   aramaBaslik: { fontFamily: yazi.ekstra, fontSize: 20, color: renk.metin },
+  // #1000 Ürün cevabı 1: başlık yeri (gerçek metin görünmez; blok başlık satırının genişliğinde).
+  baslikSatiri: { alignSelf: 'flex-start' },
+  gorunmez: { opacity: 0 },
   aramaAlt: { fontFamily: yazi.normal, fontSize: 14, color: anaV5.ikincil, paddingTop: 2, paddingBottom: 12 },
   // Kutu beyaz, 54 pt, köşe 27, hafif gölge; büyüteç lacivert; yazı 16/700 ana metin renginde.
   arama: {

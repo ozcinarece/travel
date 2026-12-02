@@ -13,6 +13,10 @@
     "tekrarDene": "Tekrar dene",
     "bolumHata": "Bu bölüm şu an açılamadı; sayfanın geri kalanı çalışıyor."
   },
+  "iskelet": {
+    "kesfet": "Keşfet yükleniyor",
+    "gezilerim": "Gezilerim yükleniyor"
+  },
   "giris": {
     "baslik": "Arkadaşlarınla haritada plan kur, saat saat gez.",
     "alt": "Mekanları seç, günlere dağıt, program kendini kursun. Herkes linkle katılır, kimse uygulama indirmek zorunda değil.",
@@ -729,6 +733,7 @@
     "durakSayisi": "{n} durak",
     "duraklariTasi": "Durakları başka güne taşı",
     "duraklariTasiIpucu": "Bu günde durak yok.",
+    "duraklariTasiTekGun": "Taşıyacak başka gün yok.",
     "kaldir": "Bu günü kaldır",
     "aciklama": "Kaldırınca {n} durak listene döner; gezi {m} güne iner. 5 saniye içinde geri alabilirsin.",
     "aciklamaBos": "Kaldırınca gezi {m} güne iner. 5 saniye içinde geri alabilirsin.",
@@ -766,8 +771,8 @@
     "taksi": "{sure} araba",
     "durakYokKart": "durak yok",
     "bosKisa": "boş",
-    "gunuSil": "Günü sil",
-    "sonGun": "Tek gün silinemez."
+    "gunuSil": "Günü kaldır",
+    "sonGun": "Tek gün kaldırılamaz."
   },
   "program": {
     "altTarihsiz": "tarih yok",

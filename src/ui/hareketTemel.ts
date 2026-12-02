@@ -1,6 +1,6 @@
 // #921: hareket dilinin Reanimated'e bağlı olmayan çekirdeği (süreler, "Hareketi azalt"). Web davet girişi (#550 KK2, 500 KB
 // bütçe) ve yalnız süre isteyen bileşenler (Foto) bunu içe aktarır; Reanimated'i pakete sokmaz. Geri kalanı `./hareket`'te.
-import { useSyncExternalStore } from 'react';
+import { createContext, useSyncExternalStore } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 /** Hiçbir geçiş bundan uzun sürmez (KK2). */
@@ -33,6 +33,28 @@ export const SURE = {
   /** "Hareketi azalt" açıkken kayma ve yayın yerine geçen kısa solma. */
   azalt: 150,
 } as const;
+
+/**
+ * #1000 (kanvas r49 "İskelet v49 kuralları"): yükleme iskeleti. Veri `esik` içinde gelirse iskelet hiç görünmez. Görünürse
+ * bloklar birlikte nabız atar: opaklık 1 → `nabizEnAz` → 1, bir tur `nabiz` ms (yarısı iniş, yarısı çıkış; kayan parıltı yok,
+ * hareketi azaltta sabit). Nabız bir geçiş değil, döngüdür: `EN_UZUN_MS` sınırı ona değil, `solma`ya uyar. Veri gelince içerik
+ * aynı yerde `solma` ms'de, fotoğraflar kendi bloğunun üstünde `foto` ms'de solarak gelir.
+ */
+export const ISKELET = {
+  esik: 300,
+  /** #1000 Ürün cevabı 3: ekran en çok bu kadar tek parça bekler; sonra gelen bölümler çizilir, gelmeyen kendi yerinde iskelet. */
+  ustSinir: 3000,
+  nabiz: 1200,
+  nabizEnAz: 0.55,
+  solma: SURE.liste,
+  foto: SURE.liste,
+} as const;
+
+/**
+ * #1000 KK5: fotoğrafın yüklenince solma süresi. Varsayılan #921'in `SURE.gorsel`'i; iskeletli ekranlarda (Keşfet, Gezilerim)
+ * içerik sarmalayıcısı (`IskeletIcerik`) `ISKELET.foto` verir. `Foto` okur (Reanimated'siz, bu dosyadan).
+ */
+export const FotoSolmaSuresi = createContext<number>(SURE.gorsel);
 
 /** Harita kamerası (`animateCamera` / `animateToRegion` süresi). Hareketi azaltta anında. */
 export function kameraSuresi(azalt: boolean): number {

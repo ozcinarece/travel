@@ -199,12 +199,12 @@ describe('Açılış kuralı (#276 KK2)', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('#403 gezi günü açılışı: karar verilene kadar (gösterge) alt menü gizli; Keşfet açılınca geri gelir', async () => {
+  it('#403 → #1000 Ürün cevabı 2: karar beklenirken (iskelet) alt menü görünür kalır; hiç gizlenmez', async () => {
     mockListe = { data: undefined, isPending: true, isError: false };
     const ekran = render(<AnaSayfa />);
-    expect(mockGezinme.setOptions).toHaveBeenLastCalledWith({ tabBarStyle: { display: 'none' } });
-    await waitFor(() => expect(ekran.getByRole('button', { name: 'Profil' })).toBeTruthy(), { timeout: 3000 });
     expect(mockGezinme.setOptions).toHaveBeenLastCalledWith({ tabBarStyle: undefined });
+    await waitFor(() => expect(ekran.getByRole('button', { name: 'Profil' })).toBeTruthy(), { timeout: 3000 });
+    expect(mockGezinme.setOptions.mock.calls.every(([o]) => o.tabBarStyle === undefined)).toBe(true);
   });
 
   it('#403 önemli 3: bekleyen davet okunurken (açılış kararı kapalı) gösterge dursa da alt menü gizlenmez', async () => {
@@ -219,11 +219,24 @@ describe('Açılış kuralı (#276 KK2)', () => {
     mockDavetOkuma = null;
   });
 
-  it('#403 gezi günü açılışı: Gezi\'ye geçerken alt menü hiç açılmaz', async () => {
+  it('#403 gezi günü açılışı: Gezi\'ye yönlendirme kararı verilince menü Gezi\'ye geçişten önce gizlenir (bekleme süresinde görünür)', async () => {
     mockSeyahatler = [sy('aktif', gun(-1), gun(1))];
     render(<AnaSayfa />);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(geziye('aktif')));
-    expect(mockGezinme.setOptions.mock.calls.every(([o]) => o.tabBarStyle?.display === 'none')).toBe(true);
+    const cagrilar = mockGezinme.setOptions.mock.calls.map(([o]) => o.tabBarStyle?.display ?? 'gorunur');
+    // Davet okunurken (karar yok) görünür; karar verilince gizli ve geçiş anında hâlâ gizli.
+    expect(cagrilar[0]).toBe('gorunur');
+    const gizlenme = mockGezinme.setOptions.mock.calls.findIndex(([o]) => o.tabBarStyle?.display === 'none');
+    expect(gizlenme).toBeGreaterThan(0);
+    expect(mockGezinme.setOptions.mock.invocationCallOrder[gizlenme]).toBeLessThan(router.push.mock.invocationCallOrder[0]);
+    expect(cagrilar.slice(gizlenme)).toEqual(cagrilar.slice(gizlenme).map(() => 'none'));
+  });
+
+  it('#1000 Ürün cevabı 2: gezi günü olmayan kullanıcıda açılışta menü hiç gizlenmez', async () => {
+    mockSeyahatler = [sy('yakin', gun(3), gun(5))];
+    const ekran = render(<AnaSayfa />);
+    await waitFor(() => expect(ekran.getByRole('button', { name: 'Profil' })).toBeTruthy());
+    expect(mockGezinme.setOptions.mock.calls.every(([o]) => o.tabBarStyle === undefined)).toBe(true);
   });
 
   it('profil yüklenmeden karar verilmez: önce Gezi\'ye push, sonra karşılama replace\'i olmaz (#283 inceleme 2 · 2)', async () => {

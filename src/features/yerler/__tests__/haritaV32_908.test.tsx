@@ -60,7 +60,8 @@ describe('#908 KK1: pinin ikinci satırı', () => {
 });
 
 describe('#908 KK5: bölge kümeleri', () => {
-  const bolgeler = bolgeleriTuret(YERLER, OTEL);
+  // #975: küçük liste; 6 yer eşiği `haritaV24.test.ts`'de.
+  const bolgeler = bolgeleriTuret(YERLER, OTEL, 1);
   it('her bölge için bir küme: sayı bölgedeki yer sayısı, konum yerlerin ortası, ekran okuyucu "Merkez, 2 yer, yakınlaştırmak için dokun"', () => {
     expect(bolgeler.map((b) => b.ad)).toEqual(['Merkez', 'Mudurnu']);
     const kumeler = bolgeKumeleri(bolgeler, YERLER);

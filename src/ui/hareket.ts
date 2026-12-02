@@ -4,9 +4,9 @@
 // solma ya da anında geçiş (#896 ile aynı kural: ayar `AccessibilityInfo` ile canlı okunur, uygulama açıkken değişirse de geçer).
 import { useMemo } from 'react';
 import { Easing as RNEasing, LayoutAnimation, Platform, type LayoutAnimationConfig } from 'react-native';
-import { Easing, FadeIn, FadeInDown, FadeOut, ReduceMotion, type WithSpringConfig, type WithTimingConfig } from 'react-native-reanimated';
+import { Easing, FadeIn, FadeInDown, FadeOut, ReduceMotion, withRepeat, withSequence, withTiming, type WithSpringConfig, type WithTimingConfig } from 'react-native-reanimated';
 
-import { SURE, hareketiAzaltMi, useHareketiAzalt } from './hareketTemel';
+import { ISKELET, SURE, hareketiAzaltMi, useHareketiAzalt } from './hareketTemel';
 
 export * from './hareketTemel';
 
@@ -167,3 +167,17 @@ export function listeDegisimiHazirla(): void {
   LayoutAnimation.configureNext(LISTE_DEGISIMI);
 }
 
+
+/**
+ * #1000 KK5: iskelet nabzı — opaklık 1 → 0,55 → 1, bir tur 1200 ms (yarısı iniş, yarısı çıkış, solma eğrisi), sonsuz.
+ * Yalnız opaklık: kayan parıltı yok. Hareketi azaltta çağrılmaz (bloklar sabit); karar `IskeletKapsayici`'da.
+ */
+export function nabizAnimasyonu() {
+  const yari = ISKELET.nabiz / 2;
+  return withRepeat(withSequence(withTiming(ISKELET.nabizEnAz, zamanlama(yari, 'solma')), withTiming(1, zamanlama(yari, 'solma'))), -1, false);
+}
+
+/** #1000 KK5: veri gelince içerik iskeletin yerinde 200 ms'de solarak gelir (kayma yok; hareketi azaltta da yalnız solma). */
+export function iskeletIcerikGirisi() {
+  return FadeIn.duration(ISKELET.solma).easing(EGRI.solma).reduceMotion(ReduceMotion.Never);
+}

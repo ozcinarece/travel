@@ -6,7 +6,11 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { ScrollView, StyleSheet, TextInput } from 'react-native';
 
+import { KESFET_KART_YERI } from '@/components/anasayfa/KesfetIskeleti';
 import { acilisKarariniKapat } from '@/lib/acilis';
+import { dikeyKaydirmaIcerigi, duzStil, hostCocuklar, stilY, stilYuksekligi } from '@/testYardim/yerlesim';
+import { iskelet } from '@/theme';
+import { ISKELET } from '@/ui/hareketTemel';
 import type { SeyahatOzet } from '@/lib/tipler';
 import { yerelTarih } from '@/lib/zaman';
 
@@ -29,11 +33,13 @@ jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'b
 jest.mock('@/features/profil/sorgular', () => ({ useProfil: () => ({ data: { name: 'Ece Ö', photo_url: null } }) }));
 let mockSeyahatler: SeyahatOzet[] | undefined = [];
 let mockSeyahatHata = false;
+let mockSeyahatYukleniyor = false;
 const mockSeyahatRefetch = jest.fn();
 jest.mock('@/features/seyahatler/sorgular', () => ({
   useSeyahatler: () => ({
     data: mockSeyahatler,
     isPending: mockSeyahatler === undefined && !mockSeyahatHata,
+    isLoading: mockSeyahatYukleniyor,
     isError: mockSeyahatHata,
     isFetching: false,
     isRefetching: false,
@@ -53,7 +59,7 @@ const gezi = (id: string, amaclar: string[], sehir = 'Eskişehir', kapak: string
   sehirler: { ad: sehir, slug: sehir.toLocaleLowerCase('tr') },
   gunDuraklari: [4, 3],
 });
-const mockAkis = { data: [] as G[] | undefined, isPending: false, isError: false, isFetching: false, refetch: jest.fn(async () => ({ isError: false, data: [] as unknown[] })) };
+const mockAkis = { data: [] as G[] | undefined, isPending: false, isLoading: false, isError: false, isFetching: false, refetch: jest.fn(async () => ({ isError: false, data: [] as unknown[] })) };
 jest.mock('@/features/icerik/kesfetAkisi', () => ({
   ...jest.requireActual<object>('@/features/icerik/kesfetAkisi'),
   useKesfetAkisi: () => mockAkis,
@@ -140,6 +146,8 @@ beforeEach(async () => {
   mockOlayYaz.mockClear();
   mockSeyahatler = [];
   mockSeyahatHata = false;
+  mockSeyahatYukleniyor = false;
+  mockAkis.isLoading = false;
   mockSeyahatRefetch.mockClear();
   mockParametre = {};
   mockAkis.data = [];
@@ -582,5 +590,211 @@ describe('Kalan davranışlar', () => {
     mockParametre = { bildirim: 'silindi' };
     const e = render(<AnaSayfa />);
     await waitFor(() => expect(e.getByText('Seyahat silindi')).toBeTruthy());
+  });
+});
+
+describe('#1000 Keşfet yükleme iskeleti (ekran düzeyi)', () => {
+  const gizli = { includeHiddenElements: true };
+  const iskeletParcalari = ['kesfet-iskelet-profil', 'kesfet-iskelet-kartlar', 'kesfet-iskelet-raflar'];
+  const iskeletVar = (e: ReturnType<typeof render>) => iskeletParcalari.map((id) => e.queryByTestId(id, gizli) !== null);
+
+  it('KK2: seyahatler gelse de raflar beklenirken iskelet kalır; bütün sorgular bitince tek seferde kalkar, içerik birlikte gelir', async () => {
+    mockSeyahatler = undefined;
+    mockSeyahatYukleniyor = true;
+    mockAkis.data = undefined;
+    mockAkis.isLoading = true;
+    mockAkis.isPending = true;
+    const e = render(<AnaSayfa />);
+    await waitFor(() => expect(iskeletVar(e)).toEqual([true, true, true]));
+    expect(e.getByTestId('kesfet-kapsayici').props['aria-busy']).toBe(true);
+    // Logo, ♥ ve arama alanı beklerken de gerçek.
+    expect(e.getByRole('image', { name: 'Tripmate' })).toBeTruthy();
+    expect(e.getByTestId('ana-arama-alani')).toBeTruthy();
+    // Seyahatler geldi, raflar hâlâ bekleniyor: iskelet bütün parçalarıyla kalır, kart görünmez.
+    mockSeyahatler = [sy('Esk', gun(2), gun(4), 'Eskişehir')];
+    mockSeyahatYukleniyor = false;
+    e.rerender(<AnaSayfa />);
+    await act(async () => new Promise((r) => setTimeout(r, 400)));
+    expect(iskeletVar(e)).toEqual([true, true, true]);
+    expect(e.queryByTestId('seyahat-karti-Esk')).toBeNull();
+    expect(e.queryByTestId('ana-profil')).toBeNull();
+    // Son sorgu da bitti: aynı çizimde bütün iskelet kalkar, profil, kart ve raflar birlikte gelir.
+    mockAkis.data = [gezi('g1', ['lezzet']), gezi('g2', ['lezzet']), gezi('g3', ['lezzet'])];
+    mockAkis.isLoading = false;
+    mockAkis.isPending = false;
+    e.rerender(<AnaSayfa />);
+    expect(iskeletVar(e)).toEqual([false, false, false]);
+    expect(e.getByTestId('ana-profil')).toBeTruthy();
+    expect(e.getByTestId('seyahat-karti-Esk')).toBeTruthy();
+    expect(e.getByText('Lezzet için')).toBeTruthy();
+    expect(e.getByTestId('kesfet-kapsayici').props['aria-busy']).toBe(false);
+  });
+
+  // KK5: jest'te yerleşim yok; yükseklikler render edilmiş stilden (`testYardim/yerlesim`).
+  const kaydirmaIcerigi = (e: ReturnType<typeof render>) => {
+    return dikeyKaydirmaIcerigi(e.UNSAFE_root);
+  };
+  const olc = (e: ReturnType<typeof render>, yer: string) => {
+    const kok = kaydirmaIcerigi(e);
+    const kartYeri = e.getByTestId(yer, gizli);
+    const arama = e.getByTestId('ana-arama-alani');
+    const aramaY = stilY(kok, arama);
+    // Arama alanının altı: altındaki raflar buradan başlar.
+    return { kartY: stilY(kok, kartYeri), kartYukseklik: stilYuksekligi(kartYeri), aramaY, aramaAlti: aramaY + stilYuksekligi(arama) };
+  };
+
+  it.each([
+    ['tek kart (sayfa noktası yok)', () => [sy('Esk', gun(2), gun(4), 'Eskişehir')], 0],
+    // Ürün cevabı 4: iskelette noktaların yeri tutulmaz; birden çok kartta içerik 16 pt uzun (yukarıdakiler oynamaz).
+    ['birden çok kart (sayfa noktaları)', () => [sy('Bir', gun(3), gun(4)), sy('Iki', gun(20), gun(22))], 16],
+  ])('KK5: %s — yukarıdaki öğeler sabit; başlık yeri tutulduğundan arama alanı ve altı yalnız noktalar kadar kayar', async (_ad, liste, noktalar) => {
+    mockSeyahatler = undefined;
+    mockSeyahatYukleniyor = true;
+    const e = render(<AnaSayfa />);
+    await waitFor(() => e.getByTestId('kesfet-iskelet-kartlar', gizli));
+    const iskelet = olc(e, 'kesfet-iskelet-kartlar');
+    // Ürün cevabı 4: kart yeri 214; kart ile arama arası 18 pt (arama alanının üst boşluğu).
+    expect(iskelet.kartYukseklik).toBe(KESFET_KART_YERI);
+    expect(KESFET_KART_YERI).toBe(214);
+    expect(duz(e.getByTestId('ana-arama-alani').props.style).marginTop).toBe(18);
+    // Ürün cevabı 1: liste gelmeden (açılış kararı yok) başlığın yerinde tek satırlık blok.
+    expect(e.getByTestId('kesfet-iskelet-baslik', gizli)).toBeTruthy();
+    mockSeyahatler = liste();
+    mockSeyahatYukleniyor = false;
+    e.rerender(<AnaSayfa />);
+    await profil(e);
+    expect(e.queryByTestId('kesfet-iskelet-kartlar', gizli)).toBeNull();
+    expect(e.queryByTestId('kesfet-iskelet-baslik', gizli)).toBeNull();
+    expect(e.getByTestId('ana-arama-baslik')).toBeTruthy();
+    const icerik = olc(e, 'kesfet-kart-icerik');
+    expect(icerik).toEqual({ kartY: iskelet.kartY, kartYukseklik: iskelet.kartYukseklik + noktalar, aramaY: iskelet.aramaY + noktalar, aramaAlti: iskelet.aramaAlti + noktalar });
+    // İnceleme 2 · 4: sarmalayıcının `minHeight`'ı (214) eşitliği kendiliğinden sağlamasın; kart kaydırıcının kendi yüksekliği
+    // de 214 (+ noktalar).
+    const sarmalayici = e.getByTestId('kesfet-kart-icerik');
+    expect(duz(sarmalayici.props.style).minHeight).toBe(KESFET_KART_YERI);
+    const [kaydirici] = hostCocuklar(sarmalayici);
+    expect(duzStil(kaydirici).minHeight).toBeUndefined();
+    expect(stilYuksekligi(kaydirici)).toBe(KESFET_KART_YERI + noktalar);
+  });
+
+  // İnceleme 2 · 6 (Ürün'e soru): raf iskeleti panodaki gibi arkadaş rafını da çizer; arkadaş paylaşımı yoksa o rafın yeri kalkar.
+  // Bugünkü davranış belgelenir: yukarıdakiler sabit, aşağıdakiler (kaçamak rafı) iskeletten içeriğe tek bir kez yukarı kayar.
+  it('KK5: arkadaş rafı yok — kartlar, arama alanı ve raf başı sabit; kaçamak rafı bir kez (arkadaş rafı kadar) yukarı kayar', async () => {
+    mockSeyahatler = [sy('Esk', gun(2), gun(4), 'Eskişehir')];
+    mockAkis.data = undefined;
+    mockAkis.isLoading = true;
+    mockAkis.isPending = true;
+    const e = render(<AnaSayfa />);
+    await waitFor(() => e.getByTestId('kesfet-iskelet-raflar', gizli));
+    const kok = dikeyKaydirmaIcerigi(e.UNSAFE_root);
+    const rafIsk = e.getByTestId('kesfet-iskelet-raflar', gizli);
+    const [arkadasIsk, kacamakIsk] = hostCocuklar(rafIsk);
+    const once = { arama: olc(e, 'kesfet-iskelet-kartlar'), rafY: stilY(kok, rafIsk), kacamakY: stilY(kok, rafIsk) + stilY(rafIsk, kacamakIsk), arkadasBoyu: stilYuksekligi(arkadasIsk) };
+    mockAkis.data = [gezi('g1', ['lezzet']), gezi('g2', ['lezzet']), gezi('g3', ['lezzet'])];
+    mockAkis.isLoading = false;
+    mockAkis.isPending = false;
+    e.rerender(<AnaSayfa />);
+    await profil(e);
+    const kok2 = dikeyKaydirmaIcerigi(e.UNSAFE_root);
+    const rafIcerik = e.getByTestId('kesfet-raf-icerik');
+    const [kacamak] = hostCocuklar(rafIcerik);
+    expect(within(kacamak).getByText('Lezzet için')).toBeTruthy();
+    const sonra = { arama: olc(e, 'kesfet-kart-icerik'), rafY: stilY(kok2, rafIcerik), kacamakY: stilY(kok2, rafIcerik) + stilY(rafIcerik, kacamak) };
+    expect(sonra.arama).toEqual(once.arama);
+    expect(sonra.rafY).toBe(once.rafY);
+    // Tek kayma: yaklaşık arkadaş rafı iskeletinin yeri kadar (~220 pt) yukarı.
+    const kayma = once.kacamakY - sonra.kacamakY;
+    expect(kayma).toBeGreaterThan(200);
+    expect(kayma).toBeLessThanOrEqual(once.arkadasBoyu + 1);
+  });
+
+  it('KK5 · Ürün cevabı 1: gezisi olmayan — yukarıdaki öğeler sabit, aşağıdakiler en çok bir kez kayar (başlık bloğu kalkınca)', async () => {
+    mockSeyahatler = undefined;
+    mockSeyahatYukleniyor = true;
+    mockAkis.data = undefined;
+    mockAkis.isLoading = true;
+    mockAkis.isPending = true;
+    const e = render(<AnaSayfa />);
+    await waitFor(() => e.getByTestId('kesfet-iskelet-kartlar', gizli));
+    const olcumler = [olc(e, 'kesfet-iskelet-kartlar')];
+    expect(e.getByTestId('kesfet-iskelet-baslik', gizli)).toBeTruthy();
+    // Liste iskelet sürerken gezisiz geldi: gezisi olmadığı artık biliniyor, başlık yeri (blok) kalkar.
+    mockSeyahatler = [];
+    mockSeyahatYukleniyor = false;
+    e.rerender(<AnaSayfa />);
+    expect(e.queryByTestId('ana-arama-baslik-yeri', gizli)).toBeNull();
+    olcumler.push(olc(e, 'kesfet-iskelet-kartlar'));
+    // Son sorgu da bitti: içerik.
+    mockAkis.data = [];
+    mockAkis.isLoading = false;
+    mockAkis.isPending = false;
+    e.rerender(<AnaSayfa />);
+    await profil(e);
+    expect(e.queryByTestId('ana-arama-baslik')).toBeNull();
+    olcumler.push(olc(e, 'kesfet-kart-icerik'));
+    // Yukarıdakiler (kart yeri) hiç oynamaz.
+    expect(new Set(olcumler.map((o) => `${o.kartY}/${o.kartYukseklik}/${o.aramaY}`)).size).toBe(1);
+    // Aşağıdakiler en çok bir kez kayar (yukarı).
+    const altlar = olcumler.map((o) => o.aramaAlti);
+    const kaymalar = altlar.slice(1).filter((a, i) => a !== altlar[i]);
+    expect(kaymalar.length).toBeLessThanOrEqual(1);
+    expect(altlar[altlar.length - 1]).toBeLessThan(altlar[0]);
+  });
+
+  it('Ürün cevabı 1: başlık yeri gerçek başlıkla aynı boyda; tek satırlık blok başlık satırında, ekran okuyucuya kapalı', async () => {
+    mockSeyahatler = undefined;
+    mockSeyahatYukleniyor = true;
+    const e = render(<AnaSayfa />);
+    await waitFor(() => e.getByTestId('kesfet-iskelet-baslik', gizli));
+    const yer = e.getByTestId('ana-arama-baslik-yeri', gizli);
+    expect(yer.props['aria-hidden']).toBe(true);
+    const bloklar = within(e.getByTestId('kesfet-iskelet-baslik', gizli)).getAllByTestId('iskelet-blok', gizli);
+    expect(bloklar).toHaveLength(1);
+    // Arama alanının içinde (kart içi yazı yeri rengi; zemin rengi alanın renginde görünmez).
+    expect(duz(bloklar[0].props.style)).toMatchObject({ height: 20, borderRadius: 6, backgroundColor: iskelet.ic });
+    const yerBoyu = stilYuksekligi(yer);
+    mockSeyahatler = [sy('Esk', gun(2), gun(4), 'Eskişehir')];
+    mockSeyahatYukleniyor = false;
+    e.rerender(<AnaSayfa />);
+    await profil(e);
+    expect(stilYuksekligi(e.getByTestId('ana-arama-baslik'))).toBe(yerBoyu);
+  });
+
+  it('Ürün cevabı 3: bir sorgu 7 sn sürünce kartlar 3 sn\'de çizilir; raflar kendi yerinde iskelet kalır, sonra kendi hata haline geçer', async () => {
+    jest.useFakeTimers();
+    try {
+      mockSeyahatler = [sy('Esk', gun(2), gun(4), 'Eskişehir')];
+      mockAkis.data = undefined;
+      mockAkis.isLoading = true;
+      mockAkis.isPending = true;
+      const e = render(<AnaSayfa />);
+      // Bekleyen davet okuması (söz) çözülsün; üst sınır süresi ekran açılınca başladı.
+      await act(async () => undefined);
+      await act(async () => jest.advanceTimersByTime(ISKELET.ustSinir - 1));
+      // 2999 ms: hâlâ tek parça iskelet.
+      expect(iskeletVar(e)).toEqual([true, true, true]);
+      expect(e.queryByTestId('seyahat-karti-Esk')).toBeNull();
+      await act(async () => jest.advanceTimersByTime(1));
+      // 3000 ms: profil ve kartlar çizildi, raflar (akış hâlâ deniyor) yerinde iskelet; nabız sürer, kapsayıcı meşgul.
+      expect(e.getByTestId('seyahat-karti-Esk')).toBeTruthy();
+      expect(e.getByTestId('ana-profil')).toBeTruthy();
+      expect(e.getByTestId('ana-arama-baslik')).toBeTruthy();
+      expect(iskeletVar(e)).toEqual([false, false, true]);
+      expect(e.getByTestId('kesfet-kapsayici').props['aria-busy']).toBe(true);
+      // Akış 7. sn'ye kadar deniyor: raflar yerinde iskelet.
+      await act(async () => jest.advanceTimersByTime(4000));
+      expect(iskeletVar(e)).toEqual([false, false, true]);
+      // 7. sn: yeniden denemelerden sonra hata: raf iskeleti kalkar, kendi hata hali gelir.
+      mockAkis.isLoading = false;
+      mockAkis.isPending = false;
+      mockAkis.isError = true;
+      e.rerender(<AnaSayfa />);
+      expect(iskeletVar(e)).toEqual([false, false, false]);
+      expect(e.getByText('Bağlanamadık')).toBeTruthy();
+      expect(e.getByTestId('kesfet-kapsayici').props['aria-busy']).toBe(false);
+    } finally {
+      mockAkis.isError = false;
+      jest.useRealTimers();
+    }
   });
 });

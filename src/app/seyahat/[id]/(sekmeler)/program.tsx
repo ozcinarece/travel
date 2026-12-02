@@ -50,7 +50,7 @@ import { useDavetPaylas } from '@/features/davet/paylas';
 import { useDavetiyeKartiniYaz } from '@/features/davet/sorgular';
 import { OTEL_SERIT_ONEKI } from '@/features/konaklama/otelSeridi';
 import { useGunOteliKaydet, useKonaklamalar, useTumGunlereOtel } from '@/features/konaklama/sorgular';
-import { useDuragaAta, useDuraklar, useDuraklariTasi, useDurakKaldir, useGunEkle, useGunKaldirmayiGeriAl, useGunler, useGunuKaldir } from '@/features/gunler/sorgular';
+import { useDuragaAta, useDuraklar, useDuraklariTasi, useDurakKaldir, useGunEkle, useGunEklemeyiGeriAl, useGunKaldirmayiGeriAl, useGunler, useGunuKaldir } from '@/features/gunler/sorgular';
 import { olayYaz, sehirEslestir, useSehirler, useSehirYerleri } from '@/features/icerik/sorgular';
 import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
 import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/features/mekanlar/sorgular';
@@ -265,6 +265,7 @@ function ProgramSekmesi({
   const siraYaz = useSiraYaz(seyahat.id);
   const gunGuncelle = useGunGuncelle(seyahat.id);
   const gunEkle = useGunEkle(seyahat.id);
+  const gunEklemeyiGeriAlMut = useGunEklemeyiGeriAl(seyahat.id);
   const gunuKaldirMut = useGunuKaldir(seyahat.id);
   const gunGeriAlMut = useGunKaldirmayiGeriAl(seyahat.id);
   const duraklariTasiMut = useDuraklariTasi(seyahat.id);
@@ -576,7 +577,7 @@ function ProgramSekmesi({
     const yeni = Math.min(480, Math.max(15, m.default_minutes + fark));
     if (yeni !== m.default_minutes) guvenli(() => mekanGuncelle.mutateAsync({ id: m.id, default_minutes: yeni }));
   };
-  // #905 KK1 (kanvas `Plan_v31_GunKaldir`): gün menüsü sayfası — gün detayının "Düzenle"si, genel bakışın ⋯ "Günü sil"i ve
+  // #905 KK1 (kanvas `Plan_v31_GunKaldir`): gün menüsü sayfası — gün detayının "Düzenle"si, genel bakışın ⋯ "Günü kaldır"ı ve
   // haritada gün çipine uzun basma açar (#554'ün onay çekmecesinin yerine; onay yerine 5 sn "Geri al"). 1 günlük gezide
   // "Bu günü kaldır" pasif (KK2).
   const [menuGun, setMenuGun] = useState<Gun | null>(null);
@@ -615,11 +616,12 @@ function ProgramSekmesi({
       gunBandiGoster(gunGeriAlMetni('kaldirildi', g.index), () => gunGeriAlMut.mutateAsync(kayit));
     });
   };
-  // KK4: gün eklenince "N. gün eklendi · Geri al"; Geri al eklenen günü kaldırır.
+  // KK4: gün eklenince "N. gün eklendi · Geri al"; Geri al eklenen günü kaldırır. #1005 KK5: ekleme bitişi uzatır, Geri al
+  // eklemeden önceki bitişi geri koyar.
   const gunEkleGeriAlinir = () =>
     guvenli(async () => {
-      const yeni = await gunEkle.mutateAsync({ gunler, startDate: seyahat.start_date });
-      gunBandiGoster(gunGeriAlMetni('eklendi', yeni.index), () => gunuKaldirMut.mutateAsync(yeni.id));
+      const yeni = await gunEkle.mutateAsync();
+      gunBandiGoster(gunGeriAlMetni('eklendi', yeni.index), () => gunEklemeyiGeriAlMut.mutateAsync(yeni));
     });
   // KK1: "Durakları başka güne taşı" — gün seçimi (diğer günler), duraklar aynı sırayla hedef günün sonuna.
   const duraklariTasi = (g: Gun) => {
@@ -1631,7 +1633,8 @@ function ProgramSekmesi({
                   setAcikBacak(null);
                   setSeciliGunId(id);
                 }}
-                onUzunBas={setMenuGun}
+                // #1005 KK-ek2 (#570 KK4): tek günlük gezide gün çipine uzun basma menü açmaz.
+                onUzunBas={tekGun ? undefined : setMenuGun}
                 onEkle={gunEkleGeriAlinir}
                 ekleniyor={gunEkle.isPending}
               />
@@ -1799,8 +1802,8 @@ function ProgramSekmesi({
                 { etiket: t('program.kisaRota'), onPress: enKisaRotayaDiz, pasif: !gun.order_manual },
                 { etiket: t('program.liste.baslangic'), onPress: () => setBaslangicMenu(true) },
                 { etiket: t('gunOteli.menu'), onPress: otelAc },
-                // #554 KK4: en altta çizgiyle ayrık, kırmızı "Günü sil" → #905 KK1: gün menüsü.
-                // #570 KK4: tek günlük gezide pasif, ipucu "Tek gün silinemez.".
+                // #554 KK4: en altta çizgiyle ayrık, kırmızı satır → #905 KK1: gün menüsü. #1005 KK1: adı "Günü kaldır" (açtığı
+                // sayfadaki eylemle aynı fiil). #570 KK4: tek günlük gezide pasif, ipucu "Tek gün kaldırılamaz.".
                 { etiket: t('gunler.gunuSil'), onPress: () => menudenGunMenusu(gun), tehlike: true, ayrac: true, pasif: tekGun, ipucu: tekGun ? t('gunler.sonGun') : undefined },
               ]
             : []
