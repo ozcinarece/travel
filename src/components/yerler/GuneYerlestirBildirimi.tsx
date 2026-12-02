@@ -4,6 +4,8 @@
 // "N durak" ya da "boş" 11/700). Önerilen gün 2 pt turuncu çerçeve ve "önerilen · …". En altta "Şimdilik listede kalsın".
 // Kutuya dokununca o güne eklenir: bildirim "2. güne eklendi" olur ve kapanır. 6 sn dokunulmazsa kapanır (yer listede kalır).
 // 4'ten fazla günde kutular yatay kayar (dördü sığacak genişlikte).
+// #927 KK1: gün kutularına dokunurken ya da yatay kaydırırken 6 sn sayacı durur; parmak kalkınca baştan başlar.
+// #927 KK3: web'de metinler `aria-live="polite"` bölgesinde (native'de duyuru `useOlayDuyurusu` ile).
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -12,7 +14,7 @@ import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { YERLESTIR_BILDIRIMI_MS, YERLESTIRILDI_MS, type YerlestirmeKutusu } from '@/features/yerler/gunBaglami';
 import type { Gun } from '@/lib/tipler';
 import { t } from '@/i18n';
-import { useOlayDuyurusu } from '@/lib/duyuru';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { gunRengi, guneYerlestirV31 as r, yazi } from '@/theme';
 
 type Props = {
@@ -71,14 +73,24 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
       abone?.remove();
     };
   }, []);
+  // #927 KK1: kutulara dokunma ya da yatay kaydırma sürerken 6 sn sayacı durur; parmak kalkınca (kaydırmanın savrulması da
+  // bitince) süre baştan başlar.
+  const [dokunuyor, setDokunuyor] = useState(false);
+  const [kayiyor, setKayiyor] = useState(false);
+  const durdu = eklenenGun === null && (dokunuyor || kayiyor);
   // 6 sn dokunulmazsa kapanır; güne konunca kısa süre "N. güne eklendi" görünür, sonra kapanır. Yeni eklemede süre baştan.
   // Atama sürerken (mesgul) süre işlemez.
   useEffect(() => {
-    if (mesgul) return;
+    if (mesgul || durdu) return;
     if (eklenenGun === null && okuyucu) return;
     const z = setTimeout(() => kapat.current(), eklenenGun === null ? YERLESTIR_BILDIRIMI_MS : okuyucu ? YERLESTIRILDI_OKUYUCU_MS : YERLESTIRILDI_MS);
     return () => clearTimeout(z);
-  }, [olay, eklenenGun, mesgul, okuyucu]);
+  }, [olay, eklenenGun, mesgul, okuyucu, durdu]);
+  const dokunmaOlaylari = {
+    onTouchStart: () => setDokunuyor(true),
+    onTouchEnd: () => setDokunuyor(false),
+    onTouchCancel: () => setDokunuyor(false),
+  };
   const listeMetni = t('guneYerlestir.listeneEklendi', { ad });
   const ust = eklenenGun === null ? listeMetni : t('guneYerlestir.eklendi', { n: eklenenGun });
   useOlayDuyurusu(eklenenGun === null ? `${listeMetni}. ${t('guneYerlestir.soru')}` : ust, `${String(olay)}:${eklenenGun ?? ''}`);
@@ -115,7 +127,7 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
         <View style={s.tik}>
           <Ikon ad="tik" boyut={13} renk={r.tik} kalinlik={2.6} />
         </View>
-        <Text style={s.ustMetin} numberOfLines={2}>
+        <Text style={s.ustMetin} numberOfLines={2} {...webCanliBolge}>
           {eklenenGun === null && listeMetni.startsWith(ad) ? (
             <>
               <Text style={s.ad}>{ad}</Text>
@@ -133,14 +145,30 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
       </View>
       {eklenenGun === null ? (
         <>
-          <Text style={s.soru}>{t('guneYerlestir.soru')}</Text>
-          {kayar ? (
-            <ScrollView testID="gune-yerlestir-kayan" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.kutular, { paddingHorizontal: IC }]} style={s.kayan}>
-              {kutuListesi}
-            </ScrollView>
-          ) : (
-            <View style={s.kutular}>{kutuListesi}</View>
-          )}
+          <Text style={s.soru} {...webCanliBolge}>
+            {t('guneYerlestir.soru')}
+          </Text>
+          <View testID="gune-yerlestir-kutular" {...dokunmaOlaylari}>
+            {kayar ? (
+              <ScrollView
+                testID="gune-yerlestir-kayan"
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={[s.kutular, { paddingHorizontal: IC }]}
+                style={s.kayan}
+                onScrollBeginDrag={() => setKayiyor(true)}
+                onScrollEndDrag={(e) => {
+                  // Savrulma yoksa kaydırma burada biter; varsa `onMomentumScrollEnd` bitirir.
+                  const v = e.nativeEvent.velocity?.x ?? 0;
+                  if (Math.abs(v) < 0.01) setKayiyor(false);
+                }}
+                onMomentumScrollEnd={() => setKayiyor(false)}>
+                {kutuListesi}
+              </ScrollView>
+            ) : (
+              <View style={s.kutular}>{kutuListesi}</View>
+            )}
+          </View>
           <Pressable accessibilityRole="button" onPress={onKapat} style={s.kalsin}>
             <Text style={s.kalsinMetin}>{t('guneYerlestir.kalsin')}</Text>
           </Pressable>
