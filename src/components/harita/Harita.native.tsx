@@ -111,7 +111,8 @@ export function Harita({
     }
     ref.current?.fitToCoordinates(
       noktalar.map((n) => ({ latitude: n.lat, longitude: n.lng })),
-      { edgePadding: kenar, animated: true },
+      // #908 KK9: kadraja sığdırma da "Hareketi azalt" açıkken anında (süre Google'ın; animateToRegion gibi ~300 ms değil).
+      { edgePadding: kenar, animated: !hareketiAzaltMi() },
     );
   };
   // #55 §A5: noktaları sığdır — harita hazır olunca (fitToCoordinates; dolgu panel yüksekliğini zaten içerir).
@@ -435,7 +436,7 @@ function OzelIsaretci({
   // #95: hapın çapası glif yuvasının merkezi — bacağın orta noktası oraya düşer, glif PNG işaretçisi aynı noktada.
   // #758: v18 hap ucu konumda; nokta ve küme merkezde.
   const capa =
-    v18Capasi(p) ??
+    v18Capasi(p, !etiketGizli) ??
     (p.tur === 'aday' ? { x: 0.1, y: 0.5 } : bacakHapi ? bacakHapCapasi(p.etiket ?? '') : p.tur === 'otel' || p.tur === 'konum' || !p.tur ? { x: 0.5, y: 0.5 } : yalnizEtiket && p.secili ? { x: 0.5, y: 0 } : pinCapasi(p, detay));
   // #73: dokunuş işaretçide değil haritanın onPress'inde çözülür (en yakın pin); `tappable` yalnız iOS'ta anlamlı.
   const bacak = !dokunusuIletir(p);

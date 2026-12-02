@@ -76,15 +76,61 @@ export function v24OtelPini(id: string, konum: Konum, bicim: 'daire' | 'hap'): H
  * (`daire`), yakında isimli hap (`hap`). Listedeki yer turuncu tikli; numarası yoksa (listede olup düzende olmayan yer, arama
  * sonucu) rozetsiz / tikli. `arkadas`: başka üyenin eklediği yerde avatar (#769). `z`: çakışmada küçük numara üstte.
  */
-export function v24YerPini(p: { id: string; konum: Konum; bicim: 'daire' | 'hap'; ad: string; erisim?: string; no?: number | null; listede?: boolean; z?: number; arkadas?: HaritaPini['arkadas'] }): HaritaPini {
+export function v24YerPini(p: {
+  id: string;
+  konum: Konum;
+  bicim: 'daire' | 'hap';
+  ad: string;
+  erisim?: string;
+  no?: number | null;
+  listede?: boolean;
+  z?: number;
+  arkadas?: HaritaPini['arkadas'];
+  /** #908 KK1 · KK7: ikinci satır ("kategori · otele süre"); hapta iki satır, dairede seçilince iki satırlı hap. */
+  alt?: string;
+  /** #908 KK6: orta seviyede dairenin sağındaki kısa ad (çakışırsa gizlenir, numara kalır). */
+  daireAdi?: boolean;
+}): HaritaPini {
   const pin: HaritaPini = { id: p.id, konum: p.konum, renk: renk.ana, tur: p.bicim, hapMetin: p.ad };
   if (p.erisim !== undefined) pin.erisim = p.erisim;
+  if (p.alt !== undefined) pin.hapAlt = p.alt;
+  if (p.daireAdi && p.bicim === 'daire' && p.ad) pin.ad = p.ad;
   if (p.listede) pin.hapRozet = 'tik';
   else if (p.no != null) pin.hapRozet = 'numara';
   if (p.no != null) pin.etiket = String(p.no);
   if (p.z !== undefined) pin.z = p.z;
   if (p.arkadas) pin.arkadas = p.arkadas;
   return pin;
+}
+
+/**
+ * #908 KK5 (kanvas `Harita_v32_Zoom` uzak): bölge kümesi — lacivert hap, beyaz dairede sayı + bölge adı. Kimlik `b:<bölge>`;
+ * dokununca ekran o bölgeye yakınlaşır ve bölge hapını seçer. `erisim`: "Merkez, 8 yer, yakınlaştırmak için dokun" (KK10).
+ */
+export function bolgeKumePini(p: { bolgeId: string; konum: Konum; ad: string; sayi: number; erisim: string }): HaritaPini {
+  return { id: `${BOLGE_PIN_ON}${p.bolgeId}`, konum: p.konum, renk: renk.ana, tur: 'bolge', etiket: String(p.sayi), hapMetin: p.ad, erisim: p.erisim };
+}
+
+/** #908 KK5: bölge kümesi pininin kimlik öneki. */
+export const BOLGE_PIN_ON = 'b:';
+
+/** #908 KK5: bölge kümesi pininden bölge kimliği; başka pinde null. */
+export function pinBolgesi(pinId: string): string | null {
+  return pinId.startsWith(BOLGE_PIN_ON) ? pinId.slice(BOLGE_PIN_ON.length) : null;
+}
+
+/**
+ * #908 KK1 (kanvas `Harita_v32_Secili`, tek harita çekirdeği): seçili pinin görünümü. İkinci satırı (`hapAlt`) olan Yer ekle
+ * pini hangi seviyede olursa olsun (numaralı daire, kısa adlı daire, hap) seçilince iki satırlı LACİVERT hapa döner: ad +
+ * "kategori · otele süre", %12 büyük, en önde (`pinZ` seçili). Diğer pinler (durak, öneri, otel) aynı kalır: seçili durak
+ * Mandalina kare, Keşfet önerisi iğne (docs/05 §2). Harita (native ve web) seçimi bununla çizer; #909 gibi yeni seçim
+ * kaynakları da aynı görünümü alır.
+ */
+export function seciliGorunum(p: HaritaPini): HaritaPini {
+  if (!p.secili || p.hapAlt === undefined || (p.tur !== 'daire' && p.tur !== 'hap') || p.hapRozet === 'ev') return p;
+  if (p.tur === 'hap' && p.ad === undefined) return p;
+  const { ad: _ad, ...kalan } = p;
+  return { ...kalan, tur: 'hap' };
 }
 
 /** #758 KK4 (v18 pin planı): 14 pt Lacivert nokta (isimli hapa sığmayan yer). */

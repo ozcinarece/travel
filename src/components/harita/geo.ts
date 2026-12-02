@@ -97,6 +97,8 @@ export function etiketOnceligi(p: HaritaPini): number {
   if (p.tur === 'hap' && p.hapRozet === 'tik') return 70;
   if (p.tur === 'hap' && p.hapRozet === 'ev') return 60;
   if (p.tur === 'bos') return 40;
+  // #908 KK6: orta seviyede dairenin kısa adı — tikli (listede) önce, sonra küçük numara (`z` = 1000 − no).
+  if (p.tur === 'daire') return p.hapRozet === 'tik' ? 70 : 20 + (p.z ?? 0) / 1000;
   // #69: öne çıkan önerinin adı sıradan öneriyi yener.
   if (p.tur === 'oneri') return p.oneCikan ? 35 : 30;
   return 20;
@@ -146,9 +148,17 @@ export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; 
   // #909 KK2: Google yeri işareti konumun üstünde (sapın ucu konumda).
   if (p.tur === 'google') return { x1: cx - GOOGLE_PIN.cap / 2, y1: cy - GOOGLE_PIN.cap - GOOGLE_PIN.sap, x2: cx + GOOGLE_PIN.cap / 2, y2: cy };
   // #758: hap konumun üstünde (ucu konumda), nokta 14 pt, küme 34 pt.
+  if (p.tur === 'hap' && p.hapAlt !== undefined) {
+    const o = ikiSatirHapOlcusu(p);
+    return { x1: cx - o.en / 2, y1: cy - o.boy, x2: cx + o.en / 2, y2: cy };
+  }
   if (p.tur === 'hap') {
     const en = 36 + Math.min(kisaAd(p.hapMetin ?? '').length, ETIKET_EN_FAZLA) * HARF_PX;
     return { x1: cx - en / 2, y1: cy - V18_HAP_YUKSEKLIK, x2: cx + en / 2, y2: cy };
+  }
+  if (p.tur === 'bolge') {
+    const en = bolgeKumeGenisligi(p);
+    return { x1: cx - en / 2, y1: cy - BOLGE_KUME_YUKSEKLIK / 2, x2: cx + en / 2, y2: cy + BOLGE_KUME_YUKSEKLIK / 2 };
   }
   if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire') {
     const r = p.tur === 'nokta' ? 7 : p.tur === 'gun' ? GUN_PIN_CAP / 2 : p.tur === 'daire' ? V24_DAIRE / 2 : 17;
@@ -292,6 +302,14 @@ export function gizliEtiketler(
       continue;
     }
     const adEn = Math.min(kisaAd(p.ad!).length, ETIKET_EN_FAZLA);
+    if (p.tur === 'daire') {
+      // #908 KK6 (kanvas `Harita_v32_Zoom` orta): kısa ad dairenin SAĞINDA; sığmazsa ad gizlenir, numara (daire) kalır.
+      const x1 = cx + V24_DAIRE / 2 + DAIRE_AD_BOSLUK;
+      const kutu: Kutu = { x1, y1: cy - DAIRE_AD_YUKSEKLIK / 2, x2: x1 + daireAdGenisligi(p.ad!), y2: cy + DAIRE_AD_YUKSEKLIK / 2 };
+      if (kutu.y1 + ekran.yukseklik / 2 < ustBosluk || cakisiyor(kutu, p.id)) gizli.etiket.add(p.id);
+      else yerlesen.push(kutu);
+      continue;
+    }
     const ust = cy + etiketUstu(p);
     const kutuYap = (detay: boolean): Kutu => {
       const en = Math.max(adEn, detay ? 11 : 0) * HARF_PX + 12;
@@ -346,6 +364,8 @@ export function pinZ(p: HaritaPini): number {
   // #835: tikli daire (il listesinde olmayan listedeki yer, `z`'siz) tikli hapla aynı.
   if (p.tur === 'hap' || p.tur === 'daire') return p.hapRozet === 'ev' ? 3000 : p.hapRozet === 'tik' ? 900 : 500;
   if (p.tur === 'kume') return 700;
+  // #908 KK5: bölge kümesi numaralı dairelerin (1–999) ve tikli yerlerin üstünde, otelin altında.
+  if (p.tur === 'bolge') return 1500;
   // #758 KK8: gün daireleri arka planda — öneri noktalarının (100) altında.
   if (p.tur === 'etiket' || p.tur === 'gun') return 0;
   return p.oneCikan ? 500 : 100;
@@ -382,10 +402,6 @@ export const V24_DAIRE = 30;
 /** #758 KK8 → #835 (kanvas `YerEkle_v24_TumIl`): gün durağı dairesi 24 pt (yalnız Yer ekle v24 haritası kullanır). */
 export const GUN_PIN_CAP = 24;
 /**
- * #758 KK4–KK5: v18 pinlerinin çapası — hap ucu konumda (kanvas: translate(-50%, -100%), altta pay kadar boşluk), nokta,
- * küme ve gün dairesi (KK8) merkezde. Diğer türlerde null.
- */
-/**
  * #909 KK2 (kanvas `Harita_v32_Haritadan`): Google yeri işareti — 34 pt lacivert daire (3 pt beyaz kenar), altında 3 × 8 sap; görünüm
  * her yanda `pay` kadar gölge payı taşır (Android bitmap'i görünüm sınırında keser).
  */
@@ -393,13 +409,72 @@ export const GOOGLE_PIN = { cap: 34, sap: 8, pay: 4 } as const;
 /** Google yeri işaretinin dairesinin merkezi konumun (sapın ucunun) bu kadar px üstünde. */
 export const GOOGLE_PIN_MERKEZ = GOOGLE_PIN.sap + GOOGLE_PIN.cap / 2;
 
-export function v18Capasi(p: Pick<HaritaPini, 'tur'>): { x: number; y: number } | null {
+/**
+ * #758 KK4–KK5: v18 pinlerinin çapası — hap ucu konumda (kanvas: translate(-50%, -100%), altta pay kadar boşluk), nokta,
+ * küme ve gün dairesi (KK8) merkezde. Diğer türlerde null.
+ */
+export function v18Capasi(p: Pick<HaritaPini, 'tur'> & Partial<Pick<HaritaPini, 'hapAlt' | 'secili' | 'ad' | 'arkadas'>>, adGorunur = false): { x: number; y: number } | null {
   // #909 KK2: çapa sapın ucu (görünümün altındaki gölge payının üstü).
   if (p.tur === 'google') return { x: 0.5, y: (GOOGLE_PIN.pay + GOOGLE_PIN.cap + GOOGLE_PIN.sap) / (2 * GOOGLE_PIN.pay + GOOGLE_PIN.cap + GOOGLE_PIN.sap) };
+  if (p.tur === 'daire' && p.ad && adGorunur) {
+    // #908 KK6: kısa ad dairenin sağında, sabit genişlikte kutuda — çapa dairenin merkezi (soldan pay + yarıçap).
+    const pay = p.arkadas ? V24_AVATAR_PAY : V24_DAIRE_PAY;
+    const en = 2 * pay + V24_DAIRE + DAIRE_AD_BOSLUK + daireAdGenisligi(p.ad);
+    return { x: (pay + V24_DAIRE / 2) / en, y: 0.5 };
+  }
+  if (p.tur === 'hap' && p.hapAlt !== undefined) {
+    // #908: iki satırlı hapın ucu (alt orta) konumda; gölge payı her yanda IKI_SATIR_PAY.
+    const { boy } = ikiSatirHapOlcusu(p);
+    return { x: 0.5, y: (boy + IKI_SATIR_PAY) / (boy + 2 * IKI_SATIR_PAY) };
+  }
   if (p.tur === 'hap') return { x: 0.5, y: (V18_HAP_YUKSEKLIK + V18_HAP_PAY) / (V18_HAP_YUKSEKLIK + 2 * V18_HAP_PAY) };
-  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire') return { x: 0.5, y: 0.5 };
+  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire' || p.tur === 'bolge') return { x: 0.5, y: 0.5 };
   return null;
 }
+
+// ---------------------------------------------------------------- #908 seçili durum ve yakınlığa göre pinler
+
+/**
+ * #908 KK1 · KK7 (kanvas `Harita_v32_Secili` · `Harita_v32_Zoom` yakın): iki satırlı hap — dolgu 5 / 11 / 5 / 5, köşe 16, 22 pt
+ * rozet, aralık 7; ad 13/800 (satır 15), alt satır 11/600 (satır 13). Seçili %12 büyük (`SECILI_OLCEK`).
+ */
+export const IKI_SATIR = { dolguDikey: 5, dolguSol: 5, dolguSag: 11, rozet: 22, aralik: 7, adSatir: 15, altSatir: 13, kose: 16 } as const;
+/** #908 KK1: seçili pin %12 büyür. */
+export const SECILI_OLCEK = 1.12;
+/** İki satırlı hapın gölge payı (px): gölge 0 2 8 bitmap sınırında kesilmesin. */
+export const IKI_SATIR_PAY = 8;
+/** Ad ve alt satırın ortalama harf genişliği (px; 13/800 ve 11/600). */
+const IKI_SATIR_AD_HARF = 7.4;
+const IKI_SATIR_ALT_HARF = 6;
+
+/** İki satırlı hapın görünen ölçüsü (pay hariç; seçiliyse %12 büyük). Alt satırı boşsa tek satır yüksekliği. */
+export function ikiSatirHapOlcusu(p: Pick<HaritaPini, 'hapMetin' | 'hapAlt'> & Partial<Pick<HaritaPini, 'secili'>>): { en: number; boy: number; olcek: number } {
+  const k = p.secili ? SECILI_OLCEK : 1;
+  const alt = p.hapAlt ?? '';
+  const icerik = Math.max(IKI_SATIR.rozet, IKI_SATIR.adSatir + (alt ? IKI_SATIR.altSatir : 0));
+  const metin = Math.max(Math.min(kisaAd(p.hapMetin ?? '').length, ETIKET_EN_FAZLA) * IKI_SATIR_AD_HARF, alt.length * IKI_SATIR_ALT_HARF);
+  return { en: (IKI_SATIR.dolguSol + IKI_SATIR.rozet + IKI_SATIR.aralik + metin + IKI_SATIR.dolguSag) * k, boy: (2 * IKI_SATIR.dolguDikey + icerik) * k, olcek: k };
+}
+
+/** #908 KK5 (kanvas `Harita_v32_Zoom` uzak): bölge kümesi hapı 32 pt (2 pt beyaz kenar dahil), dolgu 4 / 12, 24 pt sayı dairesi. */
+export const BOLGE_KUME_YUKSEKLIK = 32;
+/** Bölge kümesinin gölge payı (px). */
+export const BOLGE_KUME_PAY = 6;
+export function bolgeKumeGenisligi(p: Pick<HaritaPini, 'hapMetin'>): number {
+  return 4 + 24 + 7 + Math.min(kisaAd(p.hapMetin ?? '').length, ETIKET_EN_FAZLA) * IKI_SATIR_AD_HARF + 12 + 4;
+}
+
+/** #908 KK6 (kanvas `Harita_v32_Zoom` orta): dairenin sağındaki kısa ad — daireden 3 pt, 12/800, satır 16. */
+export const DAIRE_AD_BOSLUK = 3;
+export const DAIRE_AD_YUKSEKLIK = 16;
+const DAIRE_AD_HARF_PX = 7;
+/** Kısa ad kutusunun genişliği (px): işaretçi görünümü bu genişlikte çizilir, çapa ve çakışma aynı sayıyla hesaplanır. */
+export function daireAdGenisligi(ad: string): number {
+  return Math.round(Math.min(kisaAd(ad).length, ETIKET_EN_FAZLA) * DAIRE_AD_HARF_PX + 4);
+}
+/** v24 dairesinin işaretçi payı (px; `PinIcerigi` `v18Pay` 3, avatarlıda 10). */
+export const V24_DAIRE_PAY = 3;
+export const V24_AVATAR_PAY = 10;
 
 /** Google zoom → enlem aralığı (yaklaşık): 360 / 2^zoom. */
 export function zoomDelta(zoom: number) {
@@ -461,7 +536,7 @@ export function izlemeGerekli(imza: string, yakalanan: string | null, beklenenPn
  * KURULMAZ; anahtar yalnız pin kimliğidir). Konum, opaklık ve z-sırası native özelliktir, imzaya girmez.
  */
 export function isaretciImzasi(p: HaritaPini, etiketGizli: boolean, detay: boolean): string {
-  return [p.tur ?? '', p.renk, p.etiket ?? '', p.hapRozet ?? '', p.hapMetin ?? '', p.arkadas ? `a${p.arkadas.harf ?? ''}` : '', p.ikon ?? '', p.kategoriRenk ?? '', p.etiketIkon ?? '', p.secili ? 1 : 0, p.kucuk ? 1 : 0, p.oneCikan ? 1 : 0, p.tamam ? 1 : 0, p.ad && !etiketGizli ? p.ad : '', detay ? 1 : 0, p.puan ?? '', p.yorumSayisi ?? ''].join('|');
+  return [p.tur ?? '', p.renk, p.etiket ?? '', p.hapRozet ?? '', p.hapMetin ?? '', p.hapAlt ?? '', p.arkadas ? `a${p.arkadas.harf ?? ''}` : '', p.ikon ?? '', p.kategoriRenk ?? '', p.etiketIkon ?? '', p.secili ? 1 : 0, p.kucuk ? 1 : 0, p.oneCikan ? 1 : 0, p.tamam ? 1 : 0, p.ad && !etiketGizli ? p.ad : '', detay ? 1 : 0, p.puan ?? '', p.yorumSayisi ?? ''].join('|');
 }
 
 /** #73 B: dokunma hedefi — pin merkezine en çok bu kadar px (≥ 44 px kutu). Uzun basmada 28 (eski kural). */

@@ -411,7 +411,11 @@
     }
   },
   "harita": {
-    "anahtarYok": "Harita anahtarı tanımlı değil"
+    "anahtarYok": "Harita anahtarı tanımlı değil",
+    "secili": "seçili",
+    "yaklasik": "yaklaşık",
+    "saat": "{n} saat",
+    "dakika": "{n} dakika"
   },
   "takvim": {
     "baslikGidis": "Gidiş günü seç",
@@ -675,6 +679,9 @@
       "kartiKapat": "Kartı kapat",
       "konumum": "Konumum",
       "konumumIzinIpucu": "Konum izni gerekir"
+    },
+    "v32": {
+      "kumeEtiket": "{ad}, {n} yer, yakınlaştırmak için dokun"
     },
     "haritadan": {
       "acilamadi": "Bu yerin bilgisi alınamadı. Tekrar dokun.",

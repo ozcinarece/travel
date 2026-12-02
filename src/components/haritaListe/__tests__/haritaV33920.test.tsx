@@ -138,11 +138,11 @@ describe('#920 Harita v33', () => {
 
   it('KK5: kapatınca, boş haritaya dokununca ve Android geri ile kart kapanır; sayfa önceki yüksekliğine döner', () => {
     kur();
-    fireEvent.press(tutamak());
+    // #908 (v33 kararı): yer kartı yalnız kısa sayfada açılır; kapanınca sayfa kısada kalır.
     pinBas('o:p1');
     fireEvent.press(screen.getByTestId('v33-kart-kapat'));
     expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
-    expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
     pinBas('o:p1');
     act(() => mockHarita.son.onHaritaBas?.());
     expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
@@ -153,8 +153,13 @@ describe('#920 Harita v33', () => {
     });
     expect(tuketti).toBe(true);
     expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
-    expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
-    // Kart yok, sayfa yarım: geri kısaya indirir; kısada geri ekrana kalır (dinleyici yok).
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
+    // Kart yok, sayfa kısa: geri ekrana kalır (dinleyici yok).
+    expect(geriDinleyiciler).toHaveLength(0);
+    // Yarım sayfada pine dokunmak kart açmaz (liste eşleşmesi); geri sayfayı kısaya indirir.
+    fireEvent.press(tutamak());
+    pinBas('o:p1');
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
     act(() => {
       tuketti = geriDinleyiciler.at(-1)!();
     });
@@ -188,6 +193,8 @@ describe('#920 Harita v33', () => {
     const r = kur();
     fireEvent.press(tutamak());
     expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
+    act(() => (dinleyiciler.keyboardWillShow ?? dinleyiciler.keyboardDidShow)());
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
     pinBas('o:p1');
     expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
     act(() => (dinleyiciler.keyboardWillShow ?? dinleyiciler.keyboardDidShow)());
