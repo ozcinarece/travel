@@ -44,7 +44,10 @@ alınır, yazma kalıcı olamaz. Gerçek yazma için `kuru=false`.
 ### Veritabanı işlevleri (yalnız `postgres`; public, anon, authenticated, service_role çalıştıramaz)
 
 - `icerik_il_taslak_yukle(p_veri jsonb)` (#401): il önerileri listesini (`il_listeleri` + `il_oneriler`) taslak olarak
-  yeniden yazar; liste yayındaysa reddeder (yayındaki liste BO › İl önerileri'nden düzenlenir). Konum yalnız OSM'den gelir.
+  yeniden yazar; liste yayındaysa reddeder (yayındaki liste BO › İl önerileri'nden düzenlenir). Konum önce OSM'den gelir
+  (`konum_kaynagi = osm`, süresiz). #974: OSM kimliği olmayan ve `place_id`'li satırın konumu Google'dan gelir
+  (`konum_kaynagi = google_30g`, damga `google_fetched_at` = yükleme anı; en çok 30 gün). OSM'li satır Google konumu almaz
+  (OSM konumu bulunamasa da). Dönüşte yalnız sayılar: `yer`, `konum`, `osm_konum`, `google_konum`.
 - `icerik_gezi_taslak_yukle(p_veri jsonb, p_yeniden boolean default false)` — tek işlem; hata olursa hiçbir şey yazılmaz.
   `yayin=false`, `yayin_at=null` işlevin kendisinden gelir; girdide `yayin`/`yayin_at` varsa reddeder. Slug varsa reddeder;
   `p_yeniden=true` yalnız taslağın günlerini, duraklarını ve yazısını yeniden yazar (kimlik, kapak, sıra, fotoğraflar
@@ -79,7 +82,10 @@ Hata kodları: `22023` geçersiz veri · `23505` slug ya da şehir zaten var · 
   puan, yorum sayısı (Place Details Enterprise). Geniş aramada puan istenmez.
 - `{"islem": "detay", "idler": ["ChIJ…"]}` — yükleme, en çok 60 id: ad, birincil tip, konum, işletme durumu (Place
   Details Pro). Açılış saatleri istenmez; kapalı gün plandaki `kapali_gunler`'den gelir.
-- `puan` ve `detay`: günlük bütçe doluysa Google'a gitmeden 429; bütçe okunamazsa 503 (kapalı kalır). Her istek
+- `{"islem": "konum", "idler": ["ChIJ…"]}` — #974, `il` işi: en çok 60 id, **Place Details Essentials, alan maskesi yalnız
+  `location`** (#262'nin `places-yenile` isteğiyle aynı; ad, puan, saat istenmez). Cevap `{place_id, lat, lng}` ya da
+  `{place_id, hata}` (404: Google bu kimliği bulamadı).
+- `puan`, `detay` ve `konum`: günlük bütçe doluysa Google'a gitmeden 429; bütçe okunamazsa 503 (kapalı kalır). Her istek
   `googleSay` ile sayılır (`api_sayac`, fonksiyon `icerik-google`). Cevap gövdesi ve Google verisi loglanmaz.
 - Genel bakış: içerik istekleri **Mekan** kalemine eklenir, Mekan birim fiyatı o günün karışık fiyatı olur
   (`google_birim_fiyat.icerik` = 20 $/1000: puan 20, detay 17 — üst sınır). İstek sayısı gerçek, tahmini dolar doğru
@@ -117,6 +123,7 @@ Hata kodları: `22023` geçersiz veri · `23505` slug ya da şehir zaten var · 
 | `kimlik` | Text Search IDs Only (ör. 60 sorgu) | 0 $ |
 | `puan` | kısa liste: tipik 25, en çok 30 × Place Details Enterprise (20 $/1000) | 0,50 $ (en çok 0,60 $) |
 | `yukle` kuru + gerçek | 2 × 12 durak × Place Details Pro (17 $/1000) | 0,41 $ |
+| `il` (#974, yalnız `kuru=false`) | OSM'siz ve place_id'li satır başına 1 × Place Details Essentials (5 $/1000), yalnız `location`; il başına 0–50 (Bolu 26) | il başına ≤ 0,25 $; 81 il ≈ 1.000 istek ≈ 5 $ |
 | **Gezi başına** | | **≈ 0,91 $** (30 kısa liste + 14 durakla en çok 1,08 $) |
 
 Ücretsiz aylık kota (Google Maps Platform, SKU başına; uygulamayla ortak): Pro 5.000, Enterprise 1.000 istek. Bu kotalar
@@ -321,7 +328,8 @@ gh api -X POST …/dispatches -f ref=claude/icerik-<dal> -f 'inputs[islem]=kapak
 gh api -X POST repos/ozcinarece/travel/actions/workflows/icerik.yml/dispatches -f ref=claude/icerik-<slug> \
   -f 'inputs[islem]=yukle' -f 'inputs[dosya]=icerik/geziler/<slug>.json' -F 'inputs[kuru]=true'
 
-# il önerileri (#401): icerik/iller/<il>.json doğrulanır, konum OSM'den, BO'ya taslak; Google'a gidilmez
+# il önerileri (#401): icerik/iller/<il>.json doğrulanır, konum OSM'den, BO'ya taslak. #974: kuru=false iken OSM'siz ve
+# place_id'li satırın konumu Google'dan (Essentials, yalnız konum; satır başına 1 istek); kuru çalıştırma Google'a gitmez
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=il' -f 'inputs[dosya]=icerik/iller/<il>.json' -F 'inputs[kuru]=true'
 
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=kontrol' -f 'inputs[istek]=<slug>'
@@ -359,6 +367,14 @@ Dal silinemezse: `inputs[islem]=temizle`, `inputs[istek]=<run_id>` (ya da `hepsi
 - **Google verisi (PRD §7).** Araştırma sonucu yalnız şifreli olarak geçici dalda ve oturumun belleğinde / repo
   dışındaki geçici klasöründe durur; repoya ve veritabanına ham girmez. Veritabanına yalnız gezi editörünün yazdığı
   alanlar girer: place_id, durak adı, kategori (birincil tip), lat, lng.
+- **İl önerilerinin konumu (#974).** `il_oneriler.konum_kaynagi`: `osm` (süresiz) ya da `google_30g` (Place Details
+  Essentials, yalnız `location`, `google_fetched_at` ile); boş: konum yok ya da #974'ten önce yüklenmiş (o zaman yalnız OSM).
+  `google_30g` il satırları `places-yenile` kapsamındadır: 25 günü geçen yenilenir, sıra kullanıcı tablolarından **sonra**
+  gelir (önce kullanıcıların mekânları), aylık 8.000 tavanı ortaktır, `PLACES_YENILE_ACIK` kapısına bağlıdır. Kapı kapalıyken
+  de 30 günü geçen konum gece temizliğinde boşalır (`il_konum_bosalt(30)`, `gece_temizligi_kayit` tetikleyicisi
+  `gece_temizligi_il`, kayıtta `il_oneri` sayısı); satır, `place_id` ve metin kalır. Boşalan satır bir sonraki il yüklemesinde
+  ya da (kapı açıksa) `places-yenile`'nin en sonunda yeniden dolar. İstemci değişmez: konumlu satır bugünkü okuma yolundan
+  bölgeye ve haritaya girer.
 - **Konumun kaynağı (#205).** `sehirler`, `yerler` ve `gezi_duraklari`'nda `konum_kaynagi` sütunu var. Değerleri:
   - `osm`: OSM adayının konumu, `osm_id` ile (ODbL, atıfla süresiz).
   - `elle`: BO'da haritadan işaretlenmiş konum.

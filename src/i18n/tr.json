@@ -1708,7 +1708,6 @@
   "sohbet": {
     "bugun": "Bugün",
     "dun": "Dün",
-    "biri": "Biri",
     "okundu": "okundu",
     "silindi": "Bu mesaj silindi",
     "uzunBas": "Uzun basınca mesajı silebilirsin",
@@ -2284,6 +2283,7 @@
       "eklendi": "Eklendi",
       "eklendiDuyuru": "{ad} eklendi",
       "zatenVar": "{ad} bu kategoride zaten var",
+      "zatenUstlendin": "{ad} üstlendiğin ortak eşyalarda zaten var",
       "satirEtiketi": "{ad}, {tur}",
       "satirEklendi": "{ad}, {tur}, eklendi",
       "bantEtiketi": "{kategori}, {n} eşya",

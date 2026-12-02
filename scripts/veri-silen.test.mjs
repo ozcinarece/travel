@@ -283,3 +283,18 @@ test('#837: ertelenen her dosya bekçide durur, kuyrukta kalan şema dosyaları 
     assert.equal(sonuc.get(ad), false, ad);
   }
 });
+
+// #383 (M-G 26 Kasım): `changes` üye adı temizliği onaysız ve otomatik gitmemeli. Ertelenen dosya bekçide durur; tek başına da
+// (haritasız) durur. Yalnız `update` olsaydı ya da `do` bloğuna sarılsaydı da durmalı; kural tanımı (log_change) durmaz.
+test('#383: changes üye adı temizliği bekçide durur, tanım dosyası durmaz', async () => {
+  const dosyalar = await migrationVeErtelenen();
+  const sonuc = bekciSonuclari(dosyalar);
+  const ad = 'ertelenen/20261226100000_changes_uye_adi_temizligi.sql';
+  assert.equal(sonuc.get(ad), true);
+  assert.equal(sonuc.get('20261226000000_changes_uye_adi_yazilmaz.sql'), false);
+  const sql = dosyalar.find((d) => d.ad === ad).sql;
+  assert.equal(veriSilebilir(sql), true);
+  const yalnizUpdate = "update public.changes c set old = c.old - 'display_name' where c.entity = 'members';";
+  assert.equal(veriSilebilir(yalnizUpdate), true);
+  assert.equal(veriSilebilir(`do $$ begin ${yalnizUpdate} end $$;`), true);
+});
