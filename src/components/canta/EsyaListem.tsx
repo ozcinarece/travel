@@ -126,7 +126,7 @@ export function EsyaListem() {
   useBandKorumasi(ekleme, anahtarlar);
   const cizilenler = new Set(gruplar.flatMap((g) => g.ogeler.map(vurguAnahtari)));
   // KK10 · KK17: "zaten var" metni satır görünse de görünmese de kutunun altında.
-  const uyari = ekleme.uyari ? t('canta.v36.zatenVar', { ad: ekleme.uyari.ad }) : null;
+  const uyari = ekleme.uyari?.metin ?? null;
 
   const ac = (esya: Esya) => {
     setHata(null);
