@@ -83,27 +83,30 @@ export function useYuruyusMatrisi(seyahatId: string | undefined, noktalar: Matri
  */
 export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from: MatrisNoktasi; to: MatrisNoktasi }[], arac = false, ag = true) {
   const { session } = useOturum();
+  const qc = useQueryClient();
   const temiz = bacaklar
     .filter((b) => b.from.key !== b.to.key)
     .slice(0, 12)
     .map((b) => ({ from: sadeNokta(b.from), to: sadeNokta(b.to) }));
   const anahtar = temiz.map((b) => `${b.from.key}>${b.to.key}`).join('|');
-  const sorgu = useQuery({
+  const sorgu = useQuery<RotaVerisi>({
     // #101 KK4: `arac` = tek bacak için araba yolu da (seçici açılınca; 24 sa önbellek). #181 KK13: `ag` kapalı → yalnız önbellek.
     queryKey: ['rota', seyahatId, anahtar, arac ? 'arac' : ''],
     enabled: ag && !!session && !!seyahatId && temiz.length >= 1,
-    // #904: sunucu bazı bacakları alamadıysa (`eksik`) cevap 24 sa değil 5 dk taze sayılır; eksikler yeniden sorulur.
-    staleTime: (q) => (q.state.data?.eksik ? EKSIK_ROTA_TAZE_MS : 24 * 60 * 60 * 1000),
+    // #904: sunucu bazı bacakları alamadıysa (`eksik`) cevap 24 sa değil 5 dk taze sayılır; eksikler yeniden sorulur. #926 KK2: aynı
+    // bacak üst üste ikinci kez eksikse 1 sa.
+    staleTime: (q) => rotaTazelikMs(q.state.data),
     gcTime: 24 * 60 * 60 * 1000,
     retry: birKezDene,
-    queryFn: async () => {
+    queryFn: async ({ queryKey }) => {
       const { data, error } = await supabase.functions.invoke<{ bacaklar: RotaBacagi[]; eksik?: boolean }>('route-legs', {
         body: { trip_id: seyahatId, bacaklar: temiz, ...(arac ? { arac: true } : {}) },
       });
       if (error) throw hataDurumu(error) === 429 ? new GunlukSinir() : error;
       const harita: RotaHaritasi = {};
       for (const b of data?.bacaklar ?? []) harita[`${b.from_key}>${b.to_key}`] = b;
-      return { harita, eksik: !!data?.eksik };
+      const istenen = temiz.map((b) => bacakAnahtari(b.from.key, b.to.key));
+      return rotaVerisi(qc.getQueryData<RotaVerisi>(queryKey), istenen, harita, !!data?.eksik);
     },
   });
   // #192 KK5: `ag` kapalıyken (Plan listesi, Gezi sayfası) Google'a gidilmez ama walk_cache doğrudan okunur (üye okur; ≤ 30 gün):
@@ -125,18 +128,41 @@ export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from
         .in('from_key', anahtarlar)
         .in('to_key', anahtarlar)
         .gte('fetched_at', sinir)
-        .not('polyline', 'is', null);
+        .not('polyline', 'is', null)
+        .neq('polyline', '');
       if (error) throw error;
       const istenen = new Set(temiz.map((b) => `${b.from.key}>${b.to.key}`));
       const harita: RotaHaritasi = {};
-      for (const b of (data ?? []) as RotaBacagi[]) if (istenen.has(`${b.from_key}>${b.to_key}`)) harita[`${b.from_key}>${b.to_key}`] = b;
+      // #926 KK1: "rota yok" satırı (polyline boş metin) gerçek yol değildir.
+      for (const b of (data ?? []) as RotaBacagi[]) if (b.polyline && istenen.has(`${b.from_key}>${b.to_key}`)) harita[`${b.from_key}>${b.to_key}`] = b;
       return harita;
     },
   });
   return { rotalar: sorgu.data?.harita ?? onbellek.data ?? BOS_ROTA, yukleniyor: ag && sorgu.isPending && temiz.length >= 1, hata: sorgu.isError };
 }
 /** #904: `eksik` route-legs cevabının tazelik süresi. */
-const EKSIK_ROTA_TAZE_MS = 5 * 60 * 1000;
+export const EKSIK_ROTA_TAZE_MS = 5 * 60 * 1000;
+/** #926 KK2: aynı bacak üst üste ikinci kez `eksik` → tazelik 1 sa. */
+export const EKSIK_TEKRAR_TAZE_MS = 60 * 60 * 1000;
+const ROTA_TAZE_MS = 24 * 60 * 60 * 1000;
+
+/** route-legs sorgusunun verisi. `eksikler`: cevapta gelmeyen bacaklar (`eksik` iken); `eksikTekrar`: biri bir önceki cevapta da eksikti. */
+export type RotaVerisi = { harita: RotaHaritasi; eksik: boolean; eksikler: string[]; eksikTekrar: boolean };
+
+/** #926 KK2: yeni cevap + bir önceki veri → sorgu verisi (eksik bacakların üst üste gelip gelmediği). */
+export function rotaVerisi(onceki: RotaVerisi | undefined, istenen: string[], harita: RotaHaritasi, eksik: boolean): RotaVerisi {
+  const eksikler = eksik ? istenen.filter((k) => !harita[k]) : [];
+  // Kalıcı önbellekten gelen eski biçimli veride (#904) `eksikler` yok.
+  const oncekiEksikler = onceki?.eksik ? (onceki.eksikler ?? []) : [];
+  const eksikTekrar = eksik && eksikler.some((k) => oncekiEksikler.includes(k));
+  return { harita, eksik, eksikler, eksikTekrar };
+}
+
+/** #904 / #926 KK2: tam cevap 24 sa, `eksik` 5 dk, aynı bacak ikinci kez `eksik` 1 sa taze. */
+export function rotaTazelikMs(veri: RotaVerisi | undefined): number {
+  if (!veri?.eksik) return ROTA_TAZE_MS;
+  return veri.eksikTekrar ? EKSIK_TEKRAR_TAZE_MS : EKSIK_ROTA_TAZE_MS;
+}
 /** walk_cache satırı en çok 30 gün geçerli (Google Routes koşulu; sunucu da aynı sınırla okur). */
 const ROTA_ONBELLEK_MS = 30 * 24 * 60 * 60 * 1000;
 const BOS_ROTA: RotaHaritasi = {};
