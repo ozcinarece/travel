@@ -98,14 +98,17 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
   }
 
   // ---------------------------------------------------------------- 2. "Nereye gitmek istersin?" → şehir, tarih, kişi, Kur
+  // #1021: etiket tam eşleşir. Varsayılan (parça) eşleşme ana sayfadaki "Şehir, gezi ya da yer ara" gibi etiketleri de alıyordu
+  // (web'de önceki ekran DOM'da kalır): katı mod hatası, şehir yazılamadı, gezi kurulamadı (koşu 2, adım 3).
+  const sehirKutusu = () => page.getByLabel(tr.geziKur.sehirEtiket, { exact: true }).filter({ visible: true });
   await k.adim('2-kur', '"Nereye gitmek istersin?" kutusu', async () => {
     await k.olc(
       () => page.getByTestId('ana-arama-alani').tap(),
-      () => expect(page.getByLabel(tr.geziKur.sehirEtiket)).toBeVisible({ timeout: 15_000 }),
+      () => expect(sehirKutusu()).toBeVisible({ timeout: 15_000 }),
     );
   });
   await k.adim('2-kur', `Şehir yaz: ${SEHIR}`, async () => {
-    const kutu = page.getByLabel(tr.geziKur.sehirEtiket);
+    const kutu = sehirKutusu();
     await kutu.tap();
     // Ölçüm son tuşla başlar: yazma süresi dokunuş → değişiklik süresine girmez.
     await kutu.pressSequentially(SEHIR.slice(0, -1), { delay: 60 });

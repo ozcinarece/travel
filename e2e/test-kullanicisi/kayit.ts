@@ -52,7 +52,9 @@ export function gizle(metin: string, tirnaklar = false): string {
  */
 export function hataMetni(e: unknown): string {
   if (!(e instanceof Error)) return gizle(String(e).split('\n')[0]);
-  const satirlar = e.message.split('\n').map((s) => s.trim());
+  // Playwright çağrı günlüğünü renk kodlarıyla yazar (`\x1b[2m  - waiting for …\x1b[22m`); önce kodlar silinir.
+  // eslint-disable-next-line no-control-regex
+  const satirlar = e.message.replace(/\x1b\[[0-9;]*m/g, '').split('\n').map((s) => s.trim());
   const secici = satirlar.find((s) => /^Locator:\s/.test(s) || /^- waiting for /.test(s));
   return gizle(secici ? `${satirlar[0]} · ${secici.replace(/^- /, '').replace(/\s+/g, ' ')}` : satirlar[0]);
 }
