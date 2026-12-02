@@ -4732,6 +4732,147 @@ select pg_temp.hata_bekle($$select public.icerik_il_taslak_yukle('{"il": "Deneme
 do $$ begin assert (select count(*) from public.il_oneriler where il_slug = 'il-deneme') = 4, '#401 KK3: yayındaki listeye dokunulmaz'; end $$;
 delete from public.il_listeleri where il_slug = 'il-deneme';
 
+-- ---------------------------------------------------------------- #974: il satırının Google konumu (KK1, KK2, KK5)
+-- OSM'siz ve place_id'li satırın konumu Google'dan (google_30g, damga yükleme anı); OSM'li satır Google konumu alamaz.
+-- Konum anon ve sıradan hesaba yalnız bugünkü okuma yolundan (yayındaki listenin görünür satırı) döner; yazamazlar.
+-- places-yenile sırası kullanıcı tablolarından sonra; 30 günü geçen konum gece temizliğinde boşalır (satır, place_id, metin kalır).
+select set_config('test.r974', public.icerik_il_taslak_yukle('{"il": "Konum", "slug": "il-974", "oneriler": [
+  {"sira": 1, "ad": "Göl", "kategori": "doga", "neden": "OSM", "osm": "node/974", "place_id": "ChIJ_974_osm", "lat": 40.6, "lng": 31.6},
+  {"sira": 2, "ad": "Arasta", "kategori": "carsi", "neden": "Google", "place_id": "ChIJ_974_il_eski", "lat": 40.4, "lng": 31.0, "konum_kaynagi": "google_30g"},
+  {"sira": 3, "ad": "Yayla", "kategori": "doga", "neden": "Google taze", "place_id": "ChIJ_974_il_taze", "lat": 40.5, "lng": 31.1, "konum_kaynagi": "google_30g"},
+  {"sira": 4, "ad": "Şelale", "kategori": "doga", "neden": "Google boşalmış", "place_id": "ChIJ_974_il_bos", "lat": 40.3, "lng": 31.3, "konum_kaynagi": "google_30g"},
+  {"sira": 5, "ad": "Kale", "kategori": "tarih", "neden": "Kullanıcıda da var", "place_id": "ChIJ_974_kullanici", "lat": 40.2, "lng": 31.2, "konum_kaynagi": "google_30g"},
+  {"sira": 6, "ad": "Han", "kategori": "tarih", "neden": "Konumsuz", "place_id": "ChIJ_974_konumsuz"}]}'::jsonb)::text, false);
+do $$
+declare r jsonb := current_setting('test.r974')::jsonb;
+begin
+  assert r ->> 'yer' = '6' and r ->> 'konum' = '5' and r ->> 'osm_konum' = '1' and r ->> 'google_konum' = '4', '#974 KK1: dönüş yalnız sayı: ' || r::text;
+  assert (select konum_kaynagi = 'osm' and google_fetched_at is null from public.il_oneriler where place_id = 'ChIJ_974_osm'), '#974 KK1: OSM satırı osm, damgasız';
+  assert (select konum_kaynagi = 'google_30g' and lat = 40.4 and google_fetched_at > now() - interval '1 minute'
+    from public.il_oneriler where place_id = 'ChIJ_974_il_eski'), '#974 KK1: Google satırı google_30g, damga yükleme anı';
+  assert (select konum_kaynagi is null and lat is null and google_fetched_at is null from public.il_oneriler where place_id = 'ChIJ_974_konumsuz'),
+    '#974 KK1: konumsuz satır kaynaksız';
+end $$;
+-- OSM'li satır Google konumu alamaz; OSM'siz satır OSM konumu sayılamaz; Google konumu damgasız ve place_id'siz olamaz.
+select pg_temp.hata_bekle($$select public.icerik_il_taslak_yukle('{"il": "Konum", "slug": "il-974x", "oneriler": [{"sira": 1, "ad": "X", "kategori": "doga", "osm": "node/1", "place_id": "ChIJ_974_x", "lat": 40, "lng": 30, "konum_kaynagi": "google_30g"}]}'::jsonb)$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_taslak_yukle('{"il": "Konum", "slug": "il-974x", "oneriler": [{"sira": 1, "ad": "X", "kategori": "doga", "place_id": "ChIJ_974_x", "lat": 40, "lng": 30}]}'::jsonb)$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_taslak_yukle('{"il": "Konum", "slug": "il-974x", "oneriler": [{"sira": 1, "ad": "X", "kategori": "doga", "lat": 40, "lng": 30, "konum_kaynagi": "google_30g"}]}'::jsonb)$$, '22023');
+select pg_temp.hata_bekle($$insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, lat, lng, konum_kaynagi) values ('il-974', 9, 'X', 'doga', 'ChIJ_974_x', 40, 30, 'google_30g')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.il_oneriler (il_slug, sira, ad, kategori, osm, place_id, lat, lng, konum_kaynagi, google_fetched_at) values ('il-974', 9, 'X', 'doga', 'node/2', 'ChIJ_974_x', 40, 30, 'google_30g', now())$$, '23514');
+do $$ begin assert not exists (select 1 from public.il_listeleri where il_slug = 'il-974x'), '#974: reddedilen yükleme hiçbir şey yazmaz'; end $$;
+
+-- KK5: taslakken anon ve sıradan hesap Google konumunu görmez.
+set role anon;
+do $$ begin assert not exists (select 1 from public.il_oneriler where il_slug = 'il-974'), '#974 KK5: taslaktaki Google konumu anon''a görünmez'; end $$;
+reset role;
+update public.il_listeleri set yayinda = true, yayinlandi_at = now() where il_slug = 'il-974';
+-- KK5 (KK3): yayında, bugünkü okuma yolu (istemcinin `il_oneriler` + `il_listeleri!inner(yayinda)` sorgusu) konumu verir.
+set role anon;
+do $$
+begin
+  assert (select lat = 40.4 and lng = 31.0 from public.il_oneriler o join public.il_listeleri l on l.il_slug = o.il_slug
+           where o.il_slug = 'il-974' and o.gorunur and l.yayinda and o.place_id = 'ChIJ_974_il_eski'), '#974 KK5: anon Google konumunu bugünkü yoldan okur';
+end $$;
+update public.il_oneriler set lat = 1, lng = 1, konum_kaynagi = 'osm' where il_slug = 'il-974';
+select pg_temp.hata_bekle($$insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, lat, lng, konum_kaynagi, google_fetched_at) values ('il-974', 9, 'X', 'doga', 'ChIJ_974_x', 40, 30, 'google_30g', now())$$, '42501');
+select pg_temp.hata_bekle($$select public.places_koordinat_yenile('ChIJ_974_il_eski', 1, 1)$$, '42501');
+select pg_temp.hata_bekle($$select public.il_konum_bosalt(30)$$, '42501');
+reset role;
+set role authenticated;
+select pg_temp.as_user(:A);
+do $$ begin assert (select count(*) from public.il_oneriler where il_slug = 'il-974' and lat is not null) = 5, '#974 KK5: sıradan hesap konumlu satırları okur'; end $$;
+update public.il_oneriler set lat = 1, lng = 1, google_fetched_at = now() + interval '20 days' where il_slug = 'il-974';
+update public.il_oneriler set konum_kaynagi = 'osm' where il_slug = 'il-974';
+select pg_temp.hata_bekle($$insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, lat, lng, konum_kaynagi, google_fetched_at) values ('il-974', 9, 'X', 'doga', 'ChIJ_974_x', 40, 30, 'google_30g', now())$$, '42501');
+select pg_temp.hata_bekle($$select public.places_koordinat_yenile('ChIJ_974_il_eski', 1, 1)$$, '42501');
+select pg_temp.hata_bekle($$select public.places_yenilenecekler(10)$$, '42501');
+select pg_temp.hata_bekle($$select public.il_konum_bosalt(30)$$, '42501');
+reset role;
+do $$
+begin
+  assert not exists (select 1 from public.il_oneriler where il_slug = 'il-974' and (lat = 1 or google_fetched_at > now() + interval '1 day')),
+    '#974 KK5: anon ve sıradan hesap konumu ve damgayı yazamaz';
+  assert (select count(*) from public.il_oneriler where il_slug = 'il-974' and konum_kaynagi = 'google_30g') = 4, '#974 KK5: kaynağı değiştiremez';
+  assert (select count(*) from public.il_oneriler where il_slug = 'il-974') = 6, '#974 KK5: satır ekleyemez';
+end $$;
+
+-- KK2: places-yenile sırası. Kullanıcı satırı (25 günü geçen) önce; sonra 25 günü geçen il satırı; en sonda konumu boşalmış
+-- google_30g il satırı. Taze il satırı, OSM satırı ve konumsuz (kaynaksız) satır listeye girmez; kullanıcıda da olan place_id
+-- il grubunda yinelenmez.
+insert into auth.users (id, is_anonymous) values ('97400000-0000-4000-8000-000000000001', false);
+insert into public.trips (id, owner_id, city_place_id, city_label, lat, lng, tz, google_fetched_at) values
+  ('97400000-0000-4000-8000-000000000010', '97400000-0000-4000-8000-000000000001', 'ChIJ_974_sehir', 'Şehir', 40, 31, 'Europe/Istanbul', now());
+insert into public.places (trip_id, place_id, lat, lng, google_fetched_at) values
+  ('97400000-0000-4000-8000-000000000010', 'ChIJ_974_kullanici', 40.2, 31.2, now() - interval '26 days');
+update public.il_oneriler set google_fetched_at = now() - interval '27 days' where place_id in ('ChIJ_974_il_eski', 'ChIJ_974_kullanici');
+update public.il_oneriler set lat = null, lng = null, google_fetched_at = now() - interval '31 days' where place_id = 'ChIJ_974_il_bos';
+update public.il_listeleri set degistiren = 'rehber' where il_slug = 'il-974';
+set role service_role;
+do $$
+declare
+  v text[];
+  w boolean[];
+begin
+  delete from public.places_yenileme_deneme where place_id like 'ChIJ_974_%';
+  select array_agg(place_id), array_agg(il) into v, w from public.places_yenilenecekler(500) where place_id like 'ChIJ_974_%';
+  assert v = array['ChIJ_974_kullanici', 'ChIJ_974_il_eski', 'ChIJ_974_il_bos'], '#974 KK2: il satırları kullanıcı tablolarından sonra: ' || coalesce(v::text, 'boş');
+  -- İnceleme 1: `il` işareti; places-yenile sayaç tüm listeye yetmezse yalnız `il = false` satırlarla yeniden dener.
+  assert w = array[false, true, true], '#974 KK2: il işareti: ' || coalesce(w::text, 'boş');
+  -- Yenileme il satırına yazar (damga now()); OSM ve konumsuz satıra dokunmaz; BO "son değişiklik" değişmez.
+  assert public.places_koordinat_yenile('ChIJ_974_il_eski', 40.45, 31.05) = 1, '#974 KK2: il satırı yenilenir';
+  assert (select lat = 40.45 and google_fetched_at > now() - interval '1 minute' and ad = 'Arasta' and neden = 'Google'
+    from public.il_oneriler where place_id = 'ChIJ_974_il_eski'), '#974 KK2: koordinat ve damga yazılır, metin kalır';
+  assert public.places_koordinat_yenile('ChIJ_974_il_bos', 40.35, 31.35) = 1, '#974 KK2: boşalmış il satırı yeniden dolar';
+  assert public.places_koordinat_yenile('ChIJ_974_kullanici', 40.25, 31.25) = 2, '#974 KK2: aynı place_id kullanıcı ve il satırına birlikte yazılır';
+  assert public.places_koordinat_yenile('ChIJ_974_osm', 1, 1) = 0 and public.places_koordinat_yenile('ChIJ_974_konumsuz', 1, 1) = 0,
+    '#974 KK2: OSM ve konumsuz il satırı Google ile yazılmaz';
+  assert public.places_koordinat_yenile('ChIJ_974_il_taze', 1, 1) = 0, '#974 KK2: taze il satırı yeniden yazılmaz';
+  assert (select degistiren = 'rehber' from public.il_listeleri where il_slug = 'il-974'), '#974: sistem yenilemesi BO son değişikliğini değiştirmez';
+  -- 404 alan boş il satırı bir daha denenmez (#329 kuralı).
+  delete from public.places_yenileme_deneme where place_id like 'ChIJ_974_%';
+  update public.il_oneriler set lat = null, lng = null, google_fetched_at = now() - interval '31 days' where place_id = 'ChIJ_974_il_bos';
+  perform public.places_bulunamadi('ChIJ_974_il_bos');
+  update public.places_yenileme_deneme set son_deneme = now() - interval '3 days' where place_id = 'ChIJ_974_il_bos';
+  assert not exists (select 1 from public.places_yenilenecekler(500) where place_id = 'ChIJ_974_il_bos'), '#974: 404 alan il satırı bir daha denenmez';
+  -- İnceleme 3: dolu il satırı da (25–30. gün) damgasından sonra 404 aldıysa her gün yeniden istenmez.
+  update public.il_oneriler set google_fetched_at = now() - interval '27 days' where place_id = 'ChIJ_974_il_eski';
+  delete from public.places_yenileme_deneme where place_id = 'ChIJ_974_il_eski';
+  assert exists (select 1 from public.places_yenilenecekler(500) where place_id = 'ChIJ_974_il_eski'), '#974: 25 günü geçen dolu il satırı istenir';
+  perform public.places_bulunamadi('ChIJ_974_il_eski');
+  update public.places_yenileme_deneme set son_deneme = now() - interval '3 days' where place_id = 'ChIJ_974_il_eski';
+  assert not exists (select 1 from public.places_yenilenecekler(500) where place_id = 'ChIJ_974_il_eski'), '#974 inceleme 3: 404 alan dolu il satırı her gün istenmez';
+  delete from public.places_yenileme_deneme where place_id like 'ChIJ_974_%';
+end $$;
+reset role;
+
+-- KK2 · KK5: 30 günü geçen Google konumu gece temizliğinde boşalır (yenileme kapalıyken de: gece işi Google'a gitmez); satır,
+-- place_id, metin ve damga kalır; 29 günlük ve OSM satırı kalır; kayıtta yalnız sayı.
+update public.il_oneriler set google_fetched_at = now() - interval '31 days' where place_id = 'ChIJ_974_il_eski';
+update public.il_oneriler set google_fetched_at = now() - interval '29 days' where place_id = 'ChIJ_974_il_taze';
+update public.il_listeleri set degistiren = 'rehber' where il_slug = 'il-974';
+set role service_role;
+do $$
+declare k public.gece_temizligi_kayit;
+begin
+  k := public.gece_temizligi();
+  assert k.il_oneri = 1, '#974 KK2: gece temizliği 30 günü geçen il konumunu boşaltır: ' || row_to_json(k)::text;
+  assert (select lat is null and lng is null and place_id = 'ChIJ_974_il_eski' and ad = 'Arasta' and neden = 'Google'
+    and konum_kaynagi = 'google_30g' and google_fetched_at < now() - interval '30 days'
+    from public.il_oneriler where sira = 2 and il_slug = 'il-974'), '#974 KK2: satır, place_id, metin ve damga kalır';
+  assert (select lat = 40.5 from public.il_oneriler where place_id = 'ChIJ_974_il_taze'), '#974 KK2: 29 günlük il konumu kalır';
+  assert (select lat = 40.6 from public.il_oneriler where place_id = 'ChIJ_974_osm'), '#974 KK2: OSM konumu boşalmaz';
+  assert (select count(*) from public.il_oneriler where il_slug = 'il-974') = 6, '#974 KK2: hiçbir satır silinmez';
+  assert (select degistiren = 'rehber' from public.il_listeleri where il_slug = 'il-974'), '#974: gece temizliği BO son değişikliğini değiştirmez';
+  k := public.gece_temizligi();
+  assert k.il_oneri = 0, '#974: ikinci çalışma boş';
+end $$;
+reset role;
+set role anon;
+do $$ begin assert (select lat is null from public.il_oneriler where place_id = 'ChIJ_974_il_eski'), '#974 KK5: boşalan konum anon''a da boş döner'; end $$;
+reset role;
+delete from public.il_listeleri where il_slug = 'il-974';
+delete from public.trips where id = '97400000-0000-4000-8000-000000000010';
+
 -- ---------------------------------------------------------------- #757 KK2–KK3: taslak il listelerini toplu yayınla
 -- BO tek güncellemeyle (`update … where il_slug in (…) and not yayinda`) yayınlar; yetki `il_listeleri_admin` RLS'inde.
 insert into public.il_listeleri (il_slug, il) values ('il-757a', 'Bir'), ('il-757b', 'İki'), ('il-757c', 'Üç');
