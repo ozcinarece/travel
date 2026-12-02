@@ -156,6 +156,7 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
                   ad={ekleme.ad}
                   onAd={ekleme.adYaz}
                   onEkle={ekleme.gonder}
+                  onFocus={() => ekleme.odakGeldi(acik.n)}
                   onBlur={() => ekleme.odakGitti(acik.n)}
                   mesgul={ekleme.mesgul}
                   onLayout={kutuYerlesti}

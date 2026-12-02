@@ -169,6 +169,7 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                   ad={ekleme.ad}
                   onAd={ekleme.adYaz}
                   onEkle={ekleme.gonder}
+                  onFocus={() => ekleme.odakGeldi(acik.n)}
                   onBlur={() => ekleme.odakGitti(acik.n)}
                   mesgul={ekleme.mesgul}
                   onLayout={kutuYerlesti}

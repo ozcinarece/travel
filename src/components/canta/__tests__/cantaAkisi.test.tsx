@@ -813,9 +813,12 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       odakta.mockReturnValue(true);
       birak.mockClear();
       // Klavye geri tuşuyla kapandı (kutu odakta kaldı); artıya yeniden basılır.
+      mockErisimOdagi.mockClear();
       fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
       expect(birak).toHaveBeenCalledTimes(1);
       expect(odak.mock.calls.length).toBe(ilk + 2);
+      // #986: TalkBack odağı da kutuya taşınır.
+      expect(mockErisimOdagi).toHaveBeenCalledTimes(1);
       expect(birak.mock.invocationCallOrder[0]).toBeLessThan(odak.mock.invocationCallOrder[odak.mock.calls.length - 1]);
       // Bırakılan odağın blur olayı boş kutuyu kapatmaz.
       fireEvent(kutu(), 'blur');
@@ -838,7 +841,7 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     }
   });
 
-  it('#986 KK2: iOS\'ta kutu odaktayken (donanım klavyesi: `Keyboard.isVisible()` false) aynı artı odağı bırakıp yeniden vermez; yalnız ekran okuyucu odağı taşınır', async () => {
+  it('#986 KK2: iOS\'ta kutu yerelden odaktayken (donanım klavyesi: `Keyboard.isVisible()` false) aynı artı odağı bırakıp yeniden vermez, yalnız ekran okuyucu odağı taşınır; odak yalnız JS\'teyse yine kurtarılır', async () => {
     const proto = (TextInput as unknown as { prototype: { focus: () => void; blur: () => void; isFocused: () => boolean } }).prototype;
     const odak = jest.spyOn(proto, 'focus');
     const birak = jest.spyOn(proto, 'blur');
@@ -856,19 +859,31 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       // Testte yerel odak yok: açılış odağından sonra kutunun odakta kaldığı `isFocused` taklidiyle varsayılır.
       odakta.mockReturnValue(true);
       birak.mockClear();
+      // Yerelden `onFocus` henüz gelmedi (odak yalnız JS'te, ör. kutu yerleşmeden verildi): artı #967'deki gibi bırakıp yeniden verir.
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      expect(birak).toHaveBeenCalledTimes(1);
+      expect(odak.mock.calls.length).toBe(ilk + 2);
+      fireEvent(kutu(), 'blur');
+      expect(kutular()).toHaveLength(1);
+      // Kutu yerelden odak aldı (donanım klavyesi takılı, `Keyboard.isVisible()` false).
+      fireEvent(kutu(), 'focus');
+      birak.mockClear();
+      odak.mockClear();
       mockErisimOdagi.mockClear();
       fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
       expect(birak).not.toHaveBeenCalled();
-      expect(odak.mock.calls.length).toBe(ilk + 1);
+      expect(odak).not.toHaveBeenCalled();
       expect(mockErisimOdagi).toHaveBeenCalledTimes(1);
       expect(mockErisimOdagi).toHaveBeenLastCalledWith(expect.objectContaining({ props: expect.objectContaining({ testID: 'satir-ici-yazi' }) }));
       // Yazılan silinmez, kutu açık kalır.
       expect(kutu().props.value).toBe('Şap');
       expect(kutular()).toHaveLength(1);
-      // Kutu odakta değilse (ör. kullanıcı başka yere dokundu ama kutu dolu olduğu için açık kaldı) artı odağı yine verir.
+      // Kutu odağı kaybettiyse (dolu olduğu için açık kaldı) artı odağı yine verir.
       odakta.mockReturnValue(false);
+      fireEvent(kutu(), 'blur');
+      expect(kutular()).toHaveLength(1);
       fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
-      expect(odak.mock.calls.length).toBe(ilk + 2);
+      expect(odak).toHaveBeenCalledTimes(1);
       expect(birak).not.toHaveBeenCalled();
     } finally {
       odak.mockRestore();

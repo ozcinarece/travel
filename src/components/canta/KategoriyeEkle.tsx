@@ -126,6 +126,8 @@ type KutuProps = {
   ad: string;
   onAd: (x: string) => void;
   onEkle: () => void;
+  /** #986: yerelden gerçek odak geldi. */
+  onFocus?: () => void;
   onBlur: () => void;
   mesgul: boolean;
   /** Profil: "Hangi gezilerde?" hapları. Gezide yok (KK11). */
@@ -144,7 +146,7 @@ type KutuProps = {
  */
 const webOdakCizgisiYok = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
 
-export function SatirIciKutu({ k, baslik, kutu, ad, onAd, onEkle, onBlur, mesgul, turler, onTurler, onTurEkle, onLayout, uyari }: KutuProps) {
+export function SatirIciKutu({ k, baslik, kutu, ad, onAd, onEkle, onFocus, onBlur, mesgul, turler, onTurler, onTurEkle, onLayout, uyari }: KutuProps) {
   const r = kategoriRengi(k);
   return (
     <View style={s.kutuAlani} onLayout={onLayout} testID="satir-ici-kutu">
@@ -160,6 +162,7 @@ export function SatirIciKutu({ k, baslik, kutu, ad, onAd, onEkle, onBlur, mesgul
           returnKeyLabel={t('canta.listem.ekle')}
           submitBehavior="submit"
           onSubmitEditing={onEkle}
+          onFocus={onFocus}
           onBlur={onBlur}
           selectionColor={r.yazi}
           cursorColor={r.yazi}
@@ -287,6 +290,9 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
   const hemenOdak = useRef(false);
   // #967: kutu açıldı, yerelde odak kutu yerleşince verilecek (aynı artıya bu arada basılırsa ikinci kez verilmez).
   const odakBekliyor = useRef(false);
+  // #986 KK2: yerelden gelen `onFocus` ile kutunun gerçekten odak aldığı açılış numarası (`isFocused()` yalnız JS'e bakar; kutu
+  // yerleşmeden verilen odak JS'te "odakta" görünür ama klavye açılmaz). `onBlur` ile sıfırlanır.
+  const yerelOdak = useRef<number | null>(null);
 
   /**
    * #967 KK1: kutuya odak verir ve klavyeyi açar. RN `focus()` JS tarafı kutuyu zaten odakta sanıyorsa hiçbir şey yapmaz
@@ -375,7 +381,9 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
       // #986 KK2: iOS'ta odaktaki kutunun klavyesi yalnız donanım klavyesi takılıyken kapalıdır (`Keyboard.isVisible()` hep
       // `false`); orada `odakla` boşuna bırakıp yeniden verirdi. Odak kutuda kalır, yalnız ekran okuyucu odağı taşınır.
       // Android'de geri tuşu klavyeyi kapatıp odağı kutuda bırakır; orada `odakla` klavyeyi yeniden açar (#967).
-      if (!(Platform.OS === 'ios' && kutu.current?.isFocused())) odakla();
+      // Yalnız yerelden odak geldiyse: JS'te kalmış (kutu yerleşmeden verilmiş) odak `odakla` ile yine kurtarılır.
+      const odakGercek = yerelOdak.current === acikRef.current.n && !!kutu.current?.isFocused();
+      if (!(Platform.OS === 'ios' && odakGercek)) odakla();
       if (Platform.OS !== 'web') erisimOdagi(kutu.current as unknown as View | null);
       return;
     }
@@ -585,7 +593,12 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
   }, []);
 
   /** KK9: dışarı dokunma (odak gider) kutu boşken kutuyu kapatır; "+ Tür" seçicisi açıkken kapanmaz. */
+  /** #986 KK2: kutu yerelden gerçekten odak aldı. */
+  const odakGeldi = (n: number) => {
+    yerelOdak.current = n;
+  };
   const odakGitti = (n: number) => {
+    if (yerelOdak.current === n) yerelOdak.current = null;
     if (acikRef.current?.n !== n) return;
     // #967: `odakla` odağı bilerek bırakıp hemen geri verdi; kutu kapanmaz.
     if (yenidenOdak.current === n) {
@@ -643,6 +656,7 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     setTurler,
     gonder,
     mesgul,
+    odakGeldi,
     odakGitti,
     uyari,
     vurgular,

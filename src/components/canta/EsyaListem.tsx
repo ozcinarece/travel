@@ -248,6 +248,7 @@ export function EsyaListem() {
                       ad={ekleme.ad}
                       onAd={ekleme.adYaz}
                       onEkle={ekleme.gonder}
+                      onFocus={() => ekleme.odakGeldi(acik.n)}
                       onBlur={() => ekleme.odakGitti(acik.n)}
                       mesgul={ekleme.mesgul}
                       turler={ekleme.turler}
