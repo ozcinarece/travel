@@ -4,6 +4,8 @@
 //   node scripts/test-kullanicisi.mjs temizle   → koşu sonunda test hesabının gezilerini yine siler ve oturumu kapatır (logout, global)
 //
 // Akış (hazirla):
+// 0. Adres denetimi: TK_EPOSTA `test-kullanicisi@…` ya da `test-kullanicisi+…@…` değilse hiçbir şey yapılmadan durulur
+//    (gerçek bir hesap için giriş bağlantısı üretilmez, hesap işaretlenmez, gezileri silinmez).
 // 1. service_role anahtarı çalışma anında Yönetim API'sinden alınır ve hemen maskelenir (servis-anahtari.mjs).
 // 2. Admin API: test kullanıcısı oluşturulur (e-postası onaylı) ya da zaten varsa olduğu gibi kalır.
 // 3. Admin API: o kullanıcı için tek kullanımlık giriş bağlantısı (magic link) üretilir; e-posta GÖNDERİLMEZ.
@@ -12,7 +14,9 @@
 //    flow url"); bu yüzden oturum Playwright'a dosyayla verilir, Playwright onu uygulama açılmadan tarayıcı deposuna yazar
 //    (`sb-<ref>-auth-token`, supabase-js'in kendi biçimi). Supabase Auth'ta yönlendirme izni gerekmez: dönüş adresi izinli
 //    değilse Site URL'e döner, oturum yine parçadadır.
-// 5. Profilde `test_hesabi = true` (yalnız service_role yazabilir; #995 migration).
+// 5. Profil: yalnız bu koşuda yeni oluşturulan hesapta `profil_hazirla()` (kullanıcının token'ıyla; auth.users üzerinde
+//    profil açan tetikleyici yok) ve ardından `test_hesabi = true` (yalnız service_role yazabilir; #995 migration). Zaten var
+//    olan hesap ancak `test_hesabi` zaten true ise kullanılır; değilse oturum kapatılıp durulur (gerçek hesap işaretlenmez).
 // 6. Test hesabının kendi oturumuyla `test_gezilerini_temizle()`: yalnız test hesabının sahibi olduğu geziler silinir.
 //
 // Güvenlik (KK5): anahtar, bağlantı ve token'lar alındıkları anda `::add-mask::` ile maskelenir ve hiçbir yere yazılmaz;
@@ -52,6 +56,46 @@ export function depoAnahtari(supabaseUrl) {
   return `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`;
 }
 
+/** Yalnız test adresi: `test-kullanicisi@alan` ya da `test-kullanicisi+etiket@alan` (büyük/küçük harf fark etmez). */
+export function testEpostasiMi(eposta) {
+  return typeof eposta === 'string' && /^test-kullanicisi(\+[^@\s]+)?@[^@\s]+\.[^@\s]+$/i.test(eposta.trim());
+}
+
+/**
+ * Profilin test hesabı olduğunu güvenceye alır; olmazsa Error fırlatır (ileti adres ya da token içermez).
+ * - yeni = true (hesap bu koşuda oluşturuldu): kullanıcının token'ıyla `rpc/profil_hazirla` (profil yoksa açar, varsa
+ *   zararsız), sonra service_role ile `test_hesabi = true`; tam 1 satır ve true beklenir.
+ * - yeni = false (hesap zaten vardı): yalnız okunur; profil yoksa ya da `test_hesabi` true değilse durulur.
+ */
+export async function profilHazirla({ taban, anon, servis, token, userId, yeni }, f = fetch) {
+  const filtre = `${taban}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`;
+  if (!yeni) {
+    const oku = await f(`${filtre}&select=test_hesabi`, { headers: servis });
+    const s = await json(oku);
+    if (!oku.ok || !Array.isArray(s)) throw new Error(`profil okunamadı (HTTP ${oku.status})`);
+    if (s.length !== 1 || s[0]?.test_hesabi !== true) {
+      throw new Error('var olan hesap test hesabı olarak işaretli değil; gerçek bir hesap olabilir, işaretlenmeden ve silinmeden durdu');
+    }
+    return 'var';
+  }
+  const hazir = await f(`${taban}/rest/v1/rpc/profil_hazirla`, {
+    method: 'POST',
+    headers: { apikey: anon, authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  if (!hazir.ok) throw new Error(`profil açılamadı (HTTP ${hazir.status})`);
+  const profil = await f(filtre, {
+    method: 'PATCH',
+    headers: { ...servis, prefer: 'return=representation' },
+    body: JSON.stringify({ test_hesabi: true }),
+  });
+  const satirlar = await json(profil);
+  if (!profil.ok || !Array.isArray(satirlar) || satirlar.length !== 1 || satirlar[0]?.test_hesabi !== true) {
+    throw new Error(`profil test hesabı olarak işaretlenemedi (HTTP ${profil.status}); #995 migration'ı uygulandı mı?`);
+  }
+  return 'isaretlendi';
+}
+
 function gerekli(ad) {
   const d = process.env[ad] ?? '';
   if (!d) {
@@ -66,9 +110,14 @@ async function json(cevap) {
 }
 
 async function hazirla() {
+  // 0. Adres denetimi her şeyden önce (anahtar bile alınmadan). Adres loga yazılmaz.
+  const eposta = gerekli('TK_EPOSTA').trim().toLowerCase();
+  if (!testEpostasiMi(eposta)) {
+    console.error('TK_EPOSTA test adresi değil: `test-kullanicisi@…` ya da `test-kullanicisi+…@…` olmalı (TEST_KULLANICISI_EPOSTA depo değişkeni). Hiçbir hesaba dokunulmadı.');
+    process.exit(1);
+  }
   const { anahtar, ref } = await servisAnahtari();
   const anon = gerekli('SUPABASE_ANON_KEY');
-  const eposta = gerekli('TK_EPOSTA').toLowerCase();
   const adres = gerekli('TK_ADRES');
   const dosya = gerekli('TK_OTURUM');
   const taban = `https://${ref}.supabase.co`;
@@ -80,6 +129,7 @@ async function hazirla() {
     headers: servis,
     body: JSON.stringify({ email: eposta, email_confirm: true, user_metadata: { full_name: 'Test Kullanıcısı' } }),
   });
+  const yeni = olustur.ok;
   if (olustur.ok) console.log('test kullanıcısı oluşturuldu');
   else if (olustur.status === 422) console.log('test kullanıcısı zaten var');
   else {
@@ -148,18 +198,19 @@ async function hazirla() {
     process.exit(1);
   }
 
-  // 5. Profil işareti (yalnız service_role). Profil hesap açılınca sunucuda kendiliğinden oluşur.
-  const profil = await fetch(`${taban}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}`, {
-    method: 'PATCH',
-    headers: { ...servis, prefer: 'return=representation' },
-    body: JSON.stringify({ test_hesabi: true }),
-  });
-  const satirlar = await json(profil);
-  if (!profil.ok || !Array.isArray(satirlar) || satirlar.length !== 1 || satirlar[0]?.test_hesabi !== true) {
-    console.error(`profil test hesabı olarak işaretlenemedi (HTTP ${profil.status}); #995 migration'ı uygulandı mı?`);
+  // 5. Profil: yeni hesapta aç ve işaretle; var olan hesap yalnız zaten işaretliyse kullanılır.
+  try {
+    const durum = await profilHazirla({ taban, anon, servis, token: oturum.access_token, userId: user.id, yeni });
+    console.log(durum === 'var' ? 'profil: test_hesabi zaten true' : 'profil açıldı: test_hesabi = true');
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : 'profil hazırlanamadı');
+    // Yalnız bu koşuda açılan oturum kapatılır (scope=local: hesabın başka cihazlardaki oturumlarına dokunulmaz).
+    await fetch(`${taban}/auth/v1/logout?scope=local`, {
+      method: 'POST',
+      headers: { apikey: anon, authorization: `Bearer ${oturum.access_token}` },
+    }).catch(() => {});
     process.exit(1);
   }
-  console.log('profil: test_hesabi = true');
 
   // 6. Eski geziler (test hesabının kendi oturumuyla; fonksiyon test olmayan hesapta hiçbir şey yapmaz).
   const silinen = await temizlikCagir(taban, anon, oturum.access_token);

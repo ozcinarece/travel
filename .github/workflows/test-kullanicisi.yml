@@ -9,7 +9,9 @@ name: test-kullanicisi
 # Giriş (uygulamaya giriş ekranı ya da şifre yolu eklenmez): service_role anahtarı çalışma anında Yönetim API'sinden alınır ve
 # maskelenir; Admin API test kullanıcısını oluşturur ya da bulur ve tek kullanımlık giriş bağlantısı üretir; oturum o bağlantının
 # dönüşünden alınıp tarayıcıya verilir (scripts/test-kullanicisi.mjs). Gerekli secret: SUPABASE_ACCESS_TOKEN (var olan).
-# Görüntüler için secret: TEST_KULLANICISI_SIFRE (Ece tanımlar). İsteğe bağlı depo değişkenleri: APP_DOMAIN (web-yayin ile aynı), TEST_KULLANICISI_EPOSTA (varsayılan test-kullanicisi@APP_DOMAIN).
+# Görüntüler için secret: TEST_KULLANICISI_SIFRE (Ece tanımlar). İsteğe bağlı depo değişkenleri: APP_DOMAIN (web-yayin ile aynı), TEST_KULLANICISI_EPOSTA (varsayılan test-kullanicisi@APP_DOMAIN;
+# `test-kullanicisi@…` ya da `test-kullanicisi+…@…` olmalı, değilse betik hiçbir hesaba dokunmadan durur. Var olan hesap yalnız
+# test_hesabi zaten true ise kullanılır).
 on:
   workflow_dispatch:
     inputs:

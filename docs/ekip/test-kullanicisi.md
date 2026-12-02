@@ -9,7 +9,7 @@ Gerçek web uygulamasını bir test hesabıyla telefon boyutunda (390×844, doku
   - `senaryo`: `hepsi` (varsayılan) ya da virgüllü numara/ad: `3` harita, `4` plan, `5` canta, `6` harcama, `7` paylas. Örnek: `3,canta`. 1 (giriş) ve 2 (gezi kurma) her koşuda çalışır; diğerleri o geziyi kullanır.
   - `sehir`: gezi kurulacak şehir (varsayılan `bolu`).
 - Koşu en çok 30 dakika sürer. Adım hataları koşuyu durdurmaz; yalnız giriş ya da gezi kurma olmazsa iş kırmızı biter.
-- Hesap: `test-kullanicisi@<APP_DOMAIN>` (depo değişkeni `TEST_KULLANICISI_EPOSTA` ile değişir). E-posta gönderilmez; giriş bağlantısı iş akışında üretilir ve hemen kullanılır. Profilde `test_hesabi = true`: metrik ve büyüme sayımlarına girmez. Koşunun başında ve sonunda test hesabının kendi gezileri silinir.
+- Hesap: `test-kullanicisi@<APP_DOMAIN>` (depo değişkeni `TEST_KULLANICISI_EPOSTA` ile değişir; `test-kullanicisi@…` ya da `test-kullanicisi+…@…` olmalı, değilse betik hiçbir hesaba dokunmadan durur). Var olan hesap yalnız `test_hesabi` zaten true ise kullanılır; işaretsiz bulunan hesapta betik durur (hesap elle silinir ya da işaretlenir). E-posta gönderilmez; giriş bağlantısı iş akışında üretilir ve hemen kullanılır. Profilde `test_hesabi = true`: metrik ve büyüme sayımlarına girmez. Koşunun başında ve sonunda test hesabının kendi gezileri silinir.
 
 ## Artifact nasıl indirilir
 - Çalışmanın sayfasında *Artifacts* › `test-kullanicisi-<numara>`. Ya da: `gh run download <run-id> -n test-kullanicisi-<numara>`
