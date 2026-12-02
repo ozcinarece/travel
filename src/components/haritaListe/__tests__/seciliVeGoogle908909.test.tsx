@@ -8,6 +8,11 @@ import { GOOGLE_PIN, IKI_SATIR_PAY, ikiSatirHapOlcusu, pinZ, v18Capasi } from '@
 import type { HaritaPini } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 
+// #975: bu dosyanın küçük il listesi bölge haplarını sınar; 6 yer eşiği (`EN_AZ_BOLGE_YERI`) `haritaV24.test.ts`'de.
+jest.mock('@/features/yerler/haritaV24', () => {
+  const g = jest.requireActual<typeof import('@/features/yerler/haritaV24')>('@/features/yerler/haritaV24');
+  return { ...g, bolgeleriTuret: (y: Parameters<typeof g.bolgeleriTuret>[0], m: Parameters<typeof g.bolgeleriTuret>[1]) => g.bolgeleriTuret(y, m, 1) };
+});
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 type Sorgu = { data?: unknown };
 const mockTamYer = jest.fn((..._a: unknown[]): Sorgu => ({ data: undefined }));

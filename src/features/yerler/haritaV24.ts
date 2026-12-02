@@ -16,6 +16,8 @@ import { hizliCipBas, hizliCipSecili, type Filtre, type HizliCip } from './filtr
 export const BOLGE_AYRIM_M = 15_000;
 /** KK2: "Tüm {il}" dışında en çok bu kadar bölge hapı. */
 export const EN_COK_BOLGE = 6;
+/** #975 KK1: bölge hapı olmak için en az bu kadar konumlu yer; daha ince grubun yerleri yalnız "Tüm {il}"de kalır. */
+export const EN_AZ_BOLGE_YERI = 6;
 
 /** Düzenin bir yeri: liste numarası `no` (1'den, seçili kategorideki sıra değil: il listesinin `sira` sırası). */
 export type V24Yer = {
@@ -43,9 +45,11 @@ const konumlu = <T extends { lat: number | null; lng: number | null }>(y: T): y 
  * karakter, `kisaYerAdi`). "Merkez": otel ya da seyahat merkezine (`merkez`) en yakın yeri 15 km içinde olan grup; o grup başka
  * bir ilçedeyse ve listede "Merkez" adlı bir bölge zaten varsa ad çakışmasın diye ilçe adı korunur. Aynı ad iki grupta
  * çıkarsa sonrakiler en önemli yerlerinin adıyla. Sıra: Merkez önde (kanvas), kalanlar en önemli yerlerine göre; en çok 6.
- * Tek grup varsa bölge yok (boş).
+ * #975: `enAz` (varsayılan `EN_AZ_BOLGE_YERI`) konumlu yerden ince grup, "Merkez" dahil, adlandırmadan ve 6 sınırından ÖNCE
+ * düşer; yerleri "Tüm {il}"de ve haritada kalır (bölgeler yalnız hap; yer listesi buradan süzülmez). Tek grup kalırsa bölge
+ * yok (boş).
  */
-export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null): Bolge[] {
+export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, enAz: number = EN_AZ_BOLGE_YERI): Bolge[] {
   const sirali = yerler.filter(konumlu).sort((a, b) => a.no - b.no);
   const ilceler = new Map<string, (V24Yer & Konum)[]>();
   for (const y of sirali) {
@@ -58,7 +62,7 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null):
   type Grup = { ad: string; uyeler: (V24Yer & Konum)[] };
   const gruplar: Grup[] = [];
   for (const [ilce, liste] of ilceler) {
-    const parcalar = tohumGruplari(liste);
+    const parcalar = tohumGruplari(liste).filter((g) => g.length >= enAz);
     let ilceGrubu = -1;
     if (ilce) {
       const adli = parcalar.findIndex((g) => g.some((y) => kucukHarf(y.ad).includes(kucukHarf(ilce))));
