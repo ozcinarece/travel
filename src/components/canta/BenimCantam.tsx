@@ -18,7 +18,7 @@ import { klavyeyiKapatanAlan } from '@/lib/klavye';
 import { cantaV20, renk, yazi } from '@/theme';
 
 import { AltAlan, cantaStil, CerceveliDugme, KareOnay, KategoriBandi, KucukTuruncuDugme, useBantBoslugu } from './CantaParcalari';
-import { EklendiYazisi, RenkliKategoriBandi, SatirIciKutu, useKlavyeOrtusmesi, useKutuKaydirma, vurguStili, type useKategoriyeEkle } from './KategoriyeEkle';
+import { EklendiYazisi, RenkliKategoriBandi, SatirIciKutu, useKlavyeOrtusmesi, useKutuKaydirma, vurguZemini, type useKategoriyeEkle } from './KategoriyeEkle';
 
 type Props = {
   maddeler: CantaMaddesi[];
@@ -57,14 +57,14 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
   const { ortusme: klavye, yerlesti } = useKlavyeOrtusmesi(kok);
   const { kaydirma, kaydirmaOlaylari, grupYerlesti, kutuYerlesti, satirYerlesti, satiraKaydir } = useKutuKaydirma(ekleme?.acik?.anahtar ?? null, klavye > 0 ? klavye : altBosluk);
   const listeAlti = klavye > 0 ? Math.max(altBosluk, klavye + 8) : altBosluk;
-  // KK10: "zaten var" satırı görünür alana kayar; satır çizili değilse kutunun altında kısa uyarı.
+  // KK10: "zaten var" satırı görünür alana kayar; kutunun altında kısa uyarı (satır görünse de).
   const cizilenler = new Set(gruplar.flatMap((g) => g.ogeler.map(vurguAnahtari)));
   const varUyari = ekleme?.uyari ?? null;
   useEffect(() => {
     if (varUyari && cizilenler.has(varUyari.anahtar)) satiraKaydir(varUyari.anahtar);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız yeni "zaten var" olayında
   }, [varUyari]);
-  const uyari = varUyari && !cizilenler.has(varUyari.anahtar) ? t('canta.v36.zatenVar', { ad: varUyari.ad }) : null;
+  const uyari = varUyari ? t('canta.v36.zatenVar', { ad: varUyari.ad }) : null;
   const onay = (m: CantaMaddesi) => (
     <Pressable
       accessibilityRole="checkbox"
@@ -157,7 +157,7 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
                       kose={0}
                       onCikar={() => onCikar(m)}
                       ek={onVer ? { metin: t('canta.ver.dugme'), zemin: renk.ana, genislik: 92, onPress: () => onVer(m) } : undefined}>
-                      <View style={[s.satir, vurgu && vurguStili.zemin]}>
+                      <View style={[s.satir, vurguZemini(vurgu)]}>
                         {onay(m)}
                         {vurgu === 'eklendi' ? <EklendiYazisi /> : null}
                         <Pressable
@@ -197,7 +197,8 @@ const s = StyleSheet.create({
   ad: { flex: 1, fontFamily: yazi.normal, fontSize: 15, color: renk.metin },
   adCantada: { textDecorationLine: 'line-through', color: cantaV20.ikincil },
   ortak: { height: 28, justifyContent: 'center', flexShrink: 0 },
-  ortakMetin: { fontFamily: yazi.yari, fontSize: 12, color: cantaV20.ikincil },
+  // Kanvas `Canta_v36_GeziArti`: "↗ Ortak" 13/700 Lacivert.
+  ortakMetin: { fontFamily: yazi.kalin, fontSize: 13, color: renk.ana },
   alt: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   altNot: { flex: 1, fontFamily: yazi.normal, fontSize: 12, color: cantaV20.ikincil },
   // Kanvas: üst 120, yan 32, ortalı, aralık 8; başlık 20/800, açıklama 15 `#5B6178` (satır 1,4).

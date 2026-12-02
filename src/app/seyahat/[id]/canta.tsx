@@ -251,6 +251,8 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     setKip(sekme);
   };
   const doldurAc = () => {
+    // #932 KK9: açık satır içi kutu kapanır (Listemden doldur'da görünmeyen kutu geri tuşunu yutmasın).
+    ekleme.kapat();
     hataKapat();
     setKip('doldur');
   };

@@ -9,6 +9,7 @@
 //   değilse 1 pt `#D5DAE5` çerçeve), "+ Tür".
 // - Yeni satır 1,5 sn açık yeşil zemin + "Eklendi" (12/700 yeşil); aynı ad o kategoride varsa eklenmez, mevcut satır vurgulanır.
 // Google ya da AI isteği yok; eşya adları loglara yazılmaz.
+import { useFocusEffect } from 'expo-router';
 import { type RefObject, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -127,7 +128,7 @@ type KutuProps = {
   onTurler?: (x: string[]) => void;
   onTurEkle?: () => void;
   onLayout?: (e: LayoutChangeEvent) => void;
-  /** KK10 · KK17: aynı adlı satır listede çizili değilse (süzgeç dışında) kutunun altında kısa uyarı. */
+  /** KK10 · KK17: aynı adlı eşya varken kutunun altında kısa uyarı. */
   uyari?: string | null;
 };
 
@@ -201,8 +202,16 @@ export function EklendiYazisi() {
   return <Text style={s.eklendi}>{t('canta.v36.eklendi')}</Text>;
 }
 
-/** KK8 · KK10: vurgulanan satırın zemini. */
-export const vurguStili = StyleSheet.create({ zemin: { backgroundColor: cantaV36.eklendiZemin } });
+/**
+ * KK8: yeni eklenen satırın zemini (açık yeşil, kanvas). KK10: "zaten var" vurgusu başarı yeşilini kullanmaz; nötr, seçili satır
+ * zemini (`#F6F7FA`). Bu halin görünümü kanvasta çizili değil (tasarım bekliyor).
+ */
+export const vurguStili = StyleSheet.create({ zemin: { backgroundColor: cantaV36.eklendiZemin }, var: { backgroundColor: cantaV20.hapZemin } });
+
+/** Satırın vurgu zemini. */
+export function vurguZemini(vurgu: Vurgu | undefined) {
+  return vurgu === 'eklendi' ? vurguStili.zemin : vurgu === 'var' ? vurguStili.var : undefined;
+}
 
 const temizle = (x: string) => x.trim().replace(/\s+/g, ' ');
 
@@ -301,6 +310,12 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     Keyboard.dismiss();
   };
   const ac = (k: KategoriSecimi) => {
+    // Kutu zaten bu kategoride açıksa yazılan silinmez; yalnız odak kutuya döner.
+    if (acikRef.current?.anahtar === grupAnahtari(k)) {
+      odakKaybedildi.current = false;
+      kutu.current?.focus();
+      return;
+    }
     listeDegisimiHazirla();
     sayac.current += 1;
     const yeni = { k, anahtar: grupAnahtari(k), n: sayac.current };
@@ -421,17 +436,25 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     if (!temizle(adRef.current) && !mesgulRef.current && !turAcikRef.current) kapat();
   };
 
-  // KK9: Android geri kutuyu kapatır.
+  // KK9: Android geri kutuyu kapatır. Dinleyici yalnız ekran odaktayken ve kutu açıkken kayıtlı (başka ekran ya da gizli kutu
+  // geri tuşunu yutmasın).
   const geriTusu = useEffectEvent(() => {
     kapat();
     return true;
   });
   const acikVar = !!acik;
+  const [odakta, setOdakta] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setOdakta(true);
+      return () => setOdakta(false);
+    }, []),
+  );
   useEffect(() => {
-    if (!acikVar) return;
+    if (!acikVar || !odakta) return;
     const abone = BackHandler.addEventListener('hardwareBackPress', () => geriTusu());
     return () => abone.remove();
-  }, [acikVar]);
+  }, [acikVar, odakta]);
 
   const turSeciciAc = () => {
     turAcikRef.current = true;

@@ -1,7 +1,7 @@
 // #932 Çanta v36 (UX önerileri kanvası r46 `Canta_v36_ProfilGruplu` · `Canta_v36_KategoriyeEkle`, not `nCanta36`): Profil ›
 // Çantam — kategori başlıklı liste (#869/#893 tablosunun yerine; sekmenin gövdesi, başlık ve sayı sekmede: "Çantam (N)").
-// - KK1: her kategori renkli bantla (#900 v29: ikon + BÜYÜK HARF ad + eşya sayısı), altında o kategorinin eşyaları. "Tümü"de
-//   her kategori bandı görünür (boş olsa da: ekleme bandın artısından); süzgeç seçiliyken boş kalan bant gizlenir (KK3).
+// - KK1: her kategori renkli bantla (#900 v29: ikon + BÜYÜK HARF ad + eşya sayısı), altında o kategorinin eşyaları. Kanvas gibi
+//   yalnız dolu bantlar (boş kategoriye ekleme yolu tasarım bekliyor); süzgeç seçiliyken boş kalan bant gizlenir (KK3).
 // - KK2: satır eşya adı, sağda gezi türü etiketleri (kısa ad, ince çerçeve); türü yoksa düz "Her gezi". Satıra dokununca düzenleme
 //   sayfası (#800, "Sil" ile); kaydırınca sil (#806 KK+T5: onaysız, bantta "{ad} silindi" + "Geri al", bant kapanınca yazılır).
 // - KK3: sayılı süzgeç hapları aynen (Tümü, Her gezi, sonra kullanılan etiketler). KK4: üstteki "Yeni eşya yaz…" kutusu yok.
@@ -38,7 +38,7 @@ import { cantaV20, renk, yazi } from '@/theme';
 import { CantaBandi, cantaStil } from './CantaParcalari';
 import { EsyaSayfasi, type EsyaKaydi } from './EsyaSayfasi';
 import { GeziTuruSecici } from './GeziTuruSecici';
-import { EklendiYazisi, RenkliKategoriBandi, SatirIciKutu, TurEtiketi, useBandKorumasi, useKategoriyeEkle, useKlavyeOrtusmesi, useKutuKaydirma, vurguStili } from './KategoriyeEkle';
+import { EklendiYazisi, RenkliKategoriBandi, SatirIciKutu, TurEtiketi, useBandKorumasi, useKategoriyeEkle, useKlavyeOrtusmesi, useKutuKaydirma, vurguZemini } from './KategoriyeEkle';
 
 /**
  * Gezi türü metni (ekran okuyucu ve düzenleme): etiketler sabit sırada; etiketsiz "Her gezi". Varsayılan kısa ad ("Deniz · Kamp",
@@ -115,7 +115,8 @@ export function EsyaListem() {
   // KK3: süzgeç değişip kutunun bandı gizlenirse kutu kapanır.
   useBandKorumasi(ekleme, gruplar.map((g) => g.anahtar));
   const cizilenler = new Set(gruplar.flatMap((g) => g.ogeler.map(vurguAnahtari)));
-  const uyari = ekleme.uyari && !cizilenler.has(ekleme.uyari.anahtar) ? t('canta.v36.zatenVar', { ad: ekleme.uyari.ad }) : null;
+  // KK10 · KK17: "zaten var" metni satır görünse de görünmese de kutunun altında.
+  const uyari = ekleme.uyari ? t('canta.v36.zatenVar', { ad: ekleme.uyari.ad }) : null;
 
   const ac = (esya: Esya) => {
     setHata(null);
@@ -258,7 +259,7 @@ export function EsyaListem() {
                             accessibilityLabel={t(vurgu === 'eklendi' ? 'canta.v36.satirEklendi' : 'canta.v36.satirEtiketi', { ad: e.ad, tur: turUzun })}
                             accessibilityHint={t('canta.esya.baslikDuzenle')}
                             onPress={() => ac(e)}
-                            style={({ pressed }) => [s.satir, vurgu && vurguStili.zemin, pressed && { backgroundColor: cantaV20.hapZemin }]}
+                            style={({ pressed }) => [s.satir, vurguZemini(vurgu), pressed && { backgroundColor: cantaV20.hapZemin }]}
                             testID={`esya-satir-${e.id}`}>
                             <Text style={s.ad} numberOfLines={2}>
                               {e.ad}
