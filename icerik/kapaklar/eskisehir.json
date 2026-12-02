@@ -1,0 +1,24 @@
+{
+  "surum": 1,
+  "sehir": {
+    "slug": "eskisehir",
+    "kapak_onerileri": [
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/1/10/Eski%C5%9Fehir_odunpazar%C4%B1_evleri.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:Eski%C5%9Fehir_odunpazar%C4%B1_evleri.jpg",
+        "lisans": "CC BY-SA 3.0",
+        "yazar": "Honacan at Turkish Wikipedia",
+        "atif": "Foto: Honacan at Turkish Wikipedia · CC BY-SA 3.0"
+      },
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/3/38/Eski%C5%9Fehir_Porsuk_River.JPG",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:Eski%C5%9Fehir_Porsuk_River.JPG",
+        "lisans": "CC BY-SA 3.0",
+        "yazar": "BigMert at English Wikipedia",
+        "atif": "Foto: BigMert at English Wikipedia · CC BY-SA 3.0"
+      }
+    ]
+  }
+}

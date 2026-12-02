@@ -1,0 +1,24 @@
+{
+  "surum": 1,
+  "gezi": {
+    "slug": "safranboluda-iki-gun",
+    "kapak_onerileri": [
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/0/08/Safranbolu_traditional_houses.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:Safranbolu_traditional_houses.jpg",
+        "lisans": "CC BY-SA 3.0",
+        "yazar": "Uğur Başak",
+        "atif": "Foto: Uğur Başak · CC BY-SA 3.0"
+      },
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/9/9d/Safranbolu_Evleri_Eski_%C3%87ar%C5%9F%C4%B1.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:Safranbolu_Evleri_Eski_%C3%87ar%C5%9F%C4%B1.jpg",
+        "lisans": "CC BY-SA 4.0",
+        "yazar": "Zhryldiz",
+        "atif": "Foto: Zhryldiz · CC BY-SA 4.0"
+      }
+    ]
+  }
+}

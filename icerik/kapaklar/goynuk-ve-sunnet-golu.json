@@ -1,0 +1,24 @@
+{
+  "surum": 1,
+  "gezi": {
+    "slug": "goynuk-ve-sunnet-golu",
+    "kapak_onerileri": [
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/8/8d/G%C3%B6yn%C3%BCk_-_panoramio_-_fatihset.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:G%C3%B6yn%C3%BCk_-_panoramio_-_fatihset.jpg",
+        "lisans": "CC BY 3.0",
+        "yazar": "fatihset",
+        "atif": "Foto: fatihset · CC BY 3.0"
+      },
+      {
+        "kaynak": "commons",
+        "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Akshamsaddin's_Tomb_at_Goynuk.jpg",
+        "sayfa_url": "https://commons.wikimedia.org/wiki/File:Akshamsaddin's_Tomb_at_Goynuk.jpg",
+        "lisans": "CC BY-SA 3.0",
+        "yazar": "Yozer1",
+        "atif": "Foto: Yozer1 · CC BY-SA 3.0"
+      }
+    ]
+  }
+}
