@@ -75,7 +75,7 @@ import {
   type SecilenFoto,
 } from '@/features/sohbet/sorgular';
 import { useHafifYerler } from '@/features/yerler/api';
-import { gunOnerici } from '@/features/yerler/gunBaglami';
+import { gunIpucuMetni, gunOnerici } from '@/features/yerler/gunBaglami';
 import { sohbetYolOzeti } from '@/features/yol/hesap';
 import { useYolCanli, useYolOylari } from '@/features/yol/sorgular';
 import { t } from '@/i18n';
@@ -271,10 +271,11 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     const tip = liste?.primary_type ?? hy?.primary_type ?? null;
     const ad = bilinen.ad({ place_id: placeId }) ?? hy?.ad ?? kategoriEtiketi(tip);
     const konum = konumu(liste) ?? (hy ? { lat: hy.lat, lng: hy.lng } : null);
-    // #927 KK4: gün önerisi "Hangi güne koyalım?" bildirimiyle aynı (`dengeliGun`); önerilen günde konumlu durak yoksa dakika yazılmaz.
+    // #927 KK4: gün önerisi "Hangi güne koyalım?" bildirimiyle aynı (`dengeliGun`). #961 KK1: önerilen günde konumlu durak yoksa
+    // "N. gün boş"; önerilecek gün yoksa ipucu yok.
     const oneri = konum ? gunOnerisi(konum) : null;
     const puan = hy?.puan ? `★ ${hy.puan.toFixed(1).replace('.', ',')}` : null;
-    const alt = [kategoriEtiketi(tip), puan, oneri && oneri.dk !== null ? t('sohbet.mekan.gune', { n: oneri.gunIndex, dk: oneri.dk }) : null].filter(Boolean).join(' · ');
+    const alt = [kategoriEtiketi(tip), puan, gunIpucuMetni(oneri)].filter(Boolean).join(' · ');
     return { ad, tip, konum, alt, foto: bilinen.foto(placeId) ?? hy?.foto_uri ?? null, liste, planda: !!liste && duraklar.some((d) => d.place_ref === liste.id) };
   };
   const listeyeEkle = (placeId: string) => {

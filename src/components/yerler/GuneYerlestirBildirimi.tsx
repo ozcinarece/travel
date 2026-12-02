@@ -6,8 +6,11 @@
 // 4'ten fazla günde kutular yatay kayar (dördü sığacak genişlikte).
 // #927 KK1: gün kutularına dokunurken ya da yatay kaydırırken 6 sn sayacı durur; parmak kalkınca baştan başlar.
 // #927 KK3: web'de metinler `aria-live="polite"` bölgesinde (native'de duyuru `useOlayDuyurusu` ile).
+// #961 KK2: `alt` değişince (sohbette fotoğraf Geri al bandı kapanınca 72 → 12) bildirim anlık zıplamaz; #921 liste süresiyle
+// (`SURE.liste`, 200 ms, yavaşlayarak) kayar. Hareketi azaltta anında.
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Ikon } from '@/components/ui/Ikon';
 import { BildirimKatmani } from '@/components/ui/KisaBildirim';
@@ -16,6 +19,7 @@ import type { Gun } from '@/lib/tipler';
 import { t } from '@/i18n';
 import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { gunRengi, guneYerlestirV31 as r, yazi } from '@/theme';
+import { SURE, useHareketiAzalt, zamanlama } from '@/ui/hareket';
 
 type Props = {
   ad: string;
@@ -50,6 +54,13 @@ export function kutuAltMetni(k: YerlestirmeKutusu, onerilen: boolean): string {
 
 export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, olay, mesgul, onSec, onGeriAl, onKapat, alt = KENAR }: Props) {
   const { width } = useWindowDimensions();
+  const azalt = useHareketiAzalt();
+  // #961 KK2: ilk çizimde yerinde (giriş hareketi `BildirimKatmani`'nda); sonraki `alt` değişimleri kayar.
+  const altDeger = useSharedValue(alt);
+  useEffect(() => {
+    altDeger.set(azalt ? alt : withTiming(alt, zamanlama(SURE.liste)));
+  }, [alt, azalt, altDeger]);
+  const altStil = useAnimatedStyle(() => ({ bottom: altDeger.get() }));
   const kapat = useRef(onKapat);
   useEffect(() => {
     kapat.current = onKapat;
@@ -124,7 +135,7 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
     );
   });
   return (
-    <BildirimKatmani style={[s.kap, { bottom: alt }]} testID="gune-yerlestir-bildirimi">
+    <BildirimKatmani style={[s.kap, altStil]} testID="gune-yerlestir-bildirimi">
       <View style={s.ust}>
         <View style={s.tik}>
           <Ikon ad="tik" boyut={13} renk={r.tik} kalinlik={2.6} />

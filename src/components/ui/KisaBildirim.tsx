@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, type ViewProps } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { StyleSheet, Text } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { t } from '@/i18n';
@@ -10,8 +10,9 @@ import { bildirimCikisi, bildirimGirisi, useHareketiAzalt } from '@/ui/hareket';
 /**
  * #921 KK1: her bildirimin (toast, geri al bandı) kabı. Alttan 220 ms'de yavaşlayarak girer, 180 ms'de solarak çıkar
  * (Reanimated, UI iş parçacığında); hareketi azaltta yalnız kısa solma. Bildirim ekrandan kalkınca (koşullu çizim) çıkış oynar.
+ * Stil Reanimated animasyonlu stili de alabilir (#961 KK2: alt boşluk kayarak değişir).
  */
-export function BildirimKatmani(p: ViewProps) {
+export function BildirimKatmani(p: ComponentProps<typeof Animated.View>) {
   const azalt = useHareketiAzalt();
   return <Animated.View {...p} entering={bildirimGirisi(azalt)} exiting={bildirimCikisi()} />;
 }
