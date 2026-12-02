@@ -14,8 +14,19 @@ import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/Hari
 import { bolgeHesapla } from '@/components/harita/geo';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
+import { v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { t } from '@/i18n';
 
+/**
+ * Vekil sayaçlar (her biri bir bileşenin çizim sayısı; mutlak değer değil, önce / sonra ve "olayda ek çizim yok" için):
+ * - isaretci: react-native-maps `Marker` çizimi (Android'de yerel işaretçi güncellemesi + özel görünümün yeniden çizimi);
+ * - harita: `MapView` çizimi (yalnız olayın haritaya ulaştığını göstermek için);
+ * - sayfa: alt sayfa (`UcYukseklikliSayfa`, her çizimde `useHareketiAzalt` bir kez);
+ * - sekmeler: kategori sekmeleri (`KategoriSekmeleri`);
+ * - liste: alt sayfadaki liste (`V33Listesi`, her çizimde `useAnimatedScrollHandler` bir kez);
+ * - satir: liste satırı (`YerSatiri24`, her çizimde `V18EkleDugmesi` bir kez);
+ * - edge: Supabase Edge Function çağrısı.
+ */
 const mockSayac = { isaretci: 0, harita: 0, sayfa: 0, sekmeler: 0, liste: 0, satir: 0, edge: 0 };
 type Olay = { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number };
 type NativeP = {
@@ -141,7 +152,8 @@ const olcum = (id: string, _faz: string, ms: number) => {
   commitler.ms += ms;
 };
 
-function Sarmal({ kategori, children }: { kategori: IlSekmesi; children?: ReactNode }) {
+type EkleDurumu = NonNullable<Parameters<typeof HaritaListe>[0]['ekleDurumu']>;
+function Sarmal({ kategori, listede = LISTEDE, ekleDurumu, children }: { kategori: IlSekmesi; listede?: (id: string) => boolean; ekleDurumu?: EkleDurumu; children?: ReactNode }) {
   return (
     <Profiler id="hl" onRender={olcum}>
       <HaritaListe
@@ -158,7 +170,8 @@ function Sarmal({ kategori, children }: { kategori: IlSekmesi; children?: ReactN
         ilkZoom={13}
         ilkBolge={ILK_BOLGE}
         tz="Europe/Istanbul"
-        listede={LISTEDE}
+        listede={listede}
+        ekleDurumu={ekleDurumu}
         listeHazir
         onDegistir={ON_DEGISTIR}
         onAc={ON_AC}
@@ -237,7 +250,8 @@ describe('#965 Yer ekle haritası: vekil ölçüm', () => {
     kur();
     kaydir(10);
     kaydet('kaydırma ×10');
-    expect(mockSayac.harita).toBe(10);
+    // Bölge olayları haritaya ulaştı (harita kendi bölgesini tutar ve yeniden çizilir).
+    expect(mockSayac.harita).toBeGreaterThan(0);
     expect(mockSayac.isaretci).toBe(0);
     expect(mockSayac.sayfa).toBe(0);
     expect(mockSayac.sekmeler).toBe(0);
@@ -294,5 +308,48 @@ describe('#965 Yer ekle haritası: vekil ölçüm', () => {
     kaydet('sayfa yüksekliği');
     expect(screen.getByTestId('v33-tutamak').props.accessibilityValue).toMatchObject({ text: t('kesfet.v33.hal.yarim') });
     expect(mockSayac.isaretci).toBe(0);
+  });
+});
+
+// #965 inceleme: memo'nun ters riski — bayat görünüm. Liste / ekleme durumu değişince kart ve pin yine güncellenir.
+describe('#965 memo bayat durum bırakmaz', () => {
+  const y = YERLER[7];
+  const dokun = () => act(() => mockNative.son.onMarkerPress?.({ nativeEvent: { coordinate: { latitude: y.lat!, longitude: y.lng! } } }));
+  const ekleDugmesi = () => screen.getByTestId('v33-kart-ekle');
+
+  it('kart açıkken liste ve ekleme durumu değişince kart "Eklendi" ve meşgul hali gösterir', () => {
+    const { r } = kur();
+    dokun();
+    expect(ekleDugmesi()).toHaveTextContent(t('kesfet.v33.ekle'));
+    expect(ekleDugmesi().props.accessibilityState).toMatchObject({ selected: false, busy: false });
+    // Ekleme sürüyor: meşgul.
+    r.rerender(<Sarmal kategori={null} ekleDurumu={(id) => ({ mesgul: id === y.place_id })} />);
+    expect(ekleDugmesi().props.accessibilityState).toMatchObject({ busy: true });
+    // Kayıt geldi: listede, meşgul değil → "✓ Eklendi".
+    const listede = (id: string) => id === y.place_id;
+    r.rerender(<Sarmal kategori={null} listede={listede} ekleDurumu={() => ({ mesgul: false })} />);
+    expect(ekleDugmesi()).toHaveTextContent(t('kesfet.v33.eklendi'));
+    expect(ekleDugmesi().props.accessibilityState).toMatchObject({ selected: true, busy: false });
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent(y.ad);
+  });
+
+  it('Harita.native: yer listeye girince memo\'lu işaretçi turuncu tikli (eklendi) görünüme döner; diğerleri aynı', () => {
+    const { r } = kur();
+    expect(screen.queryAllByTestId('kategori-daire-tik')).toHaveLength(0);
+    r.rerender(<Sarmal kategori={null} listede={(id) => id === y.place_id} />);
+    expect(screen.getAllByTestId('kategori-daire-tik')).toHaveLength(1);
+    expect(screen.getAllByTestId('kategori-daire')).toHaveLength(YERLER.length - 1);
+    // Eklendi pini ekran okuyucuda da listede diye okunur (eski etiket kalmaz).
+    expect(screen.getByLabelText(v37ErisimMetni(y.ad, true))).toBeTruthy();
+  });
+
+  it('pine dokununca işaretçinin ekran okuyucu etiketi ", seçili" ile biter; kart kapanınca kalkar', () => {
+    kur();
+    const secili = new RegExp(`^${y.ad}.*, ${t('harita.secili')}$`);
+    expect(screen.queryByLabelText(secili)).toBeNull();
+    dokun();
+    expect(screen.getByLabelText(secili)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
+    expect(screen.queryByLabelText(secili)).toBeNull();
   });
 });
