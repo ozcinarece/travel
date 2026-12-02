@@ -32,7 +32,7 @@ export type HaritaPini = {
    * ev, `hapMetin`), nokta = 14 pt lacivert nokta, kume = sayılı lacivert balon (`etiket` = sayı), gun = gün renginde 22 pt
    * numaralı daire (KK8, `opaklik` 0,9, önerilerin altında) · varsayılan: standart iğne.
    */
-  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire';
+  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge';
   /**
    * #835 KK4 (kanvas `YerEkle_v24_TumIl`): `daire` = 30 pt numaralı beyaz daire (2,5 pt lacivert kenar); `hapRozet` 'tik' turuncu
    * dolu daire + tik, 'ev' 28 pt lacivert daire + beyaz ev. Çizim sırası `z` (sıra numarası küçük olan üstte).
@@ -46,12 +46,21 @@ export type HaritaPini = {
   /** #758 KK4: hap pininin metni (en çok 18 karakter, fazlası "…"). Ad etiketi (`ad`) değil: çakışma hesabına girmez. */
   hapMetin?: string;
   /**
+   * #908 KK1 · KK7 (kanvas `Harita_v32_Secili` · `Harita_v32_Zoom` yakın): hapın ikinci satırı ("Çarşı · ~4 dk"). Verilen hap
+   * iki satırlı çizilir. `daire` pininde de verilebilir: seçilince pin iki satırlı lacivert hapa döner (`seciliGorunum`).
+   */
+  hapAlt?: string;
+  /**
    * #758 KK9: yeri başka bir üye ekledi — hapın sağ üst köşesinde 24 pt avatar (baş harf; adı gizli üyede `harf` null: baş
    * harfsiz gri). `metin` ("Ayşe ekledi") ekran okuyucu metnine girer.
    */
   arkadas?: { harf: string | null; metin: string };
   /** #758 KK13: ekran okuyucu metni hazır verilirse (gün dairesi: "1. gün, 2. durak"). */
   erisim?: string;
+  /**
+   * #908 KK5 (kanvas `Harita_v32_Zoom` uzak): `bolge` = bölge kümesi — lacivert hap, beyaz dairede sayı (`etiket`) + bölge adı
+   * (`hapMetin`); ekran okuyucu metni `erisim`. #908 KK6: `daire` pininde `ad` dairenin sağında kısa ad (çakışırsa gizlenir).
+   */
   /** Vurgulu (seçili) pin: büyük daire; aday için siyah hap. #42 KK5: Program'da ayrıca turuncu halka. */
   secili?: boolean;
   /** #69: öne çıkan (şehrin en iyi %10'u) — sol üstte turuncu ★ rozeti; her zoom'da tam boy, adının altında ★ puan. */

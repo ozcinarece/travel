@@ -88,6 +88,18 @@ export const yerEkleV18 = {
   cikarKenar: '#D5DAE5',
 } as const;
 
+/** #908 (UX önerileri kanvası `Harita_v32_Secili` · `Harita_v32_Zoom`): harita seçili durumu ve yakınlığa göre pinler. */
+export const haritaV32 = {
+  /** Seçili yerin liste satırı zemini (açık mavi). */
+  seciliSatir: '#EEF3FF',
+  /** Seçili satırın 3 pt sol çizgisi. */
+  seciliCizgi: '#2F5BD3',
+  /** Seçili (lacivert) pinin ikinci satırı ("Çarşı · ~4 dk"). */
+  seciliAlt: '#C9D2F2',
+  /** Orta seviyede numaralı dairenin yanındaki kısa ad. */
+  pinAdi: '#2B3245',
+} as const;
+
 /** #405 alt menü sekme renkleri (`AltMenu`); #308 KK7 seyahat içi menü de aynı. */
 // #403 madde 6 (UX önerileri kanvası `Ana_v6_*`): seçili olmayan sekme YAZISI `#5B6178` (kontrast 6,1:1); ikon çizgisi `pasif`.
 export const altMenuRenk = { secili: renk.vurgu, pasif: '#8A91A3', pasifYazi: '#5B6178', cizgi: '#E4E7EE' } as const;

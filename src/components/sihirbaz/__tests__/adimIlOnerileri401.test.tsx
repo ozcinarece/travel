@@ -134,12 +134,13 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     const kaydir = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
     ciz();
     fireEvent.press(screen.getByText('Mengen · 1'));
+    // #908 KK2 (v33 kararı): liste eşleşmesi sayfa yarım ya da tamken — yarıma açılır.
+    fireEvent.press(screen.getByTestId('v33-tutamak'));
     expect(screen.queryByTestId('satir-p4')).toBeNull();
     fireEvent.press(screen.getByTestId('pin-o:p4'));
     expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual({ selected: true });
-    // #920 KK5: pine dokununca sayfa yer kartına döner; kart kapanınca liste o satırda, vurgulu.
-    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
+    // Yarım sayfada pine dokunmak yer kartı açmaz: satır seçili olur, liste o satıra kayar.
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
     expect(screen.getByTestId('satir-p4').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     expect(kaydir).toHaveBeenLastCalledWith({ index: 3, animated: true, viewPosition: 0 });
     kaydir.mockRestore();
@@ -151,9 +152,15 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     expect(screen.getByTestId('secili')).toHaveTextContent('o:p3');
     expect(screen.getByTestId('satir-p3').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     fireEvent.press(screen.getByTestId('pin-o:p2'));
-    // #920 KK5: pin → yer kartı; kapatınca satır vurgulu.
+    // #920 KK5: kısa sayfada pin → yer kartı (pin seçili); #908: kart kapanınca seçim de kalkar.
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Yedigöller Milli Parkı');
+    expect(screen.getByTestId('secili')).toHaveTextContent('o:p2');
     fireEvent.press(screen.getByTestId('v33-kart-kapat'));
+    expect(screen.getByTestId('satir-p2').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+    // #908 KK2: yarım sayfada pin → satır seçili (kart yok).
+    fireEvent.press(screen.getByTestId('v33-tutamak'));
+    fireEvent.press(screen.getByTestId('pin-o:p2'));
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
     expect(screen.getByTestId('satir-p2').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     expect(screen.getByTestId('satir-p3').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
   });

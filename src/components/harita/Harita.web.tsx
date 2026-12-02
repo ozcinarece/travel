@@ -4,7 +4,9 @@ import { Text, View, useWindowDimensions } from 'react-native';
 
 import { t } from '@/i18n';
 import { renk } from '@/theme';
+import { hareketiAzaltMi } from '@/ui/hareketTemel';
 
+import { seciliGorunum } from './cekirdek/pinler';
 import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, elleMi, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
@@ -19,7 +21,9 @@ function OdakGit({ odak }: { odak?: HaritaOdagi }) {
   const harita = useMap();
   useEffect(() => {
     if (!odak || !harita) return;
-    harita.panTo(odak.konum);
+    // #908 KK9: "Hareketi azalt" açıkken kamera anında.
+    if (hareketiAzaltMi()) harita.setCenter(odak.konum);
+    else harita.panTo(odak.konum);
     // #758 KK10: yalnız kaydırma — zoom değişmez.
     if (!odak.yalnizKaydir) harita.setZoom(odak.zoom);
   }, [harita, odak]);
@@ -114,7 +118,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
   const tumPinler = useMemo(() => [...zoomaGorePinler(pinler, etiketBolge.zoom), ...bacakEtiketPinleri(cizgiler, etiketBolge.zoom)], [pinler, cizgiler, etiketBolge.zoom]);
   const gizli = useMemo(() => gizliEtiketler(tumPinler, etiketBolge, olcu, ustBosluk), [tumPinler, etiketBolge, olcu, ustBosluk]);
   // #75: seçim listeden ayrı (`seciliId`); çakışma hesabı seçimle değişmez.
-  const gorunen = useMemo(() => tumPinler.filter((p) => !(p.tur === 'etiket' && gizli.etiket.has(p.id))).map((p) => (seciliId !== null && p.id === seciliId && !p.secili ? { ...p, secili: true } : p)), [tumPinler, gizli, seciliId]);
+  const gorunen = useMemo(() => tumPinler.filter((p) => !(p.tur === 'etiket' && gizli.etiket.has(p.id))).map((p) => seciliGorunum(seciliId !== null && p.id === seciliId && !p.secili ? { ...p, secili: true } : p)), [tumPinler, gizli, seciliId]);
 
   if (!anahtar) {
     return (

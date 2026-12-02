@@ -97,9 +97,10 @@ describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde'
     fireEvent.press(screen.getByTestId('satir-g1'));
     expect(screen.getByTestId('secili')).toHaveTextContent('o:g1');
     fireEvent.press(screen.getByTestId('pin-o:g2'));
-    // #920 KK5: pin → yer kartı; kapatınca satır vurgulu.
+    // #920 KK5: kısa sayfada pin → yer kartı, pin seçili; #908: kart kapanınca seçim de kalkar.
+    expect(screen.getByTestId('secili')).toHaveTextContent('o:g2');
     fireEvent.press(screen.getByTestId('v33-kart-kapat'));
-    expect(screen.getByTestId('satir-g2').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+    expect(screen.getByTestId('satir-g2').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
   });
 
   it('sekme çipin listesini getirir (bugünkü istek yolu); boş çipte boş metin; #850 KK2 numara sekmede değişmez', () => {

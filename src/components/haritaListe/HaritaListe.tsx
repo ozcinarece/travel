@@ -13,7 +13,7 @@ import Animated, { useAnimatedScrollHandler, type SharedValue } from 'react-nati
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { kadraj, odakIstegi } from '@/components/harita/cekirdek/kamera';
-import { konumPini } from '@/components/harita/cekirdek/pinler';
+import { konumPini, pinBolgesi } from '@/components/harita/cekirdek/pinler';
 import { HaritaCekirdegi } from '@/components/harita/HaritaCekirdegi';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
@@ -25,13 +25,14 @@ import { useKonum } from '@/features/konum/useKonum';
 import { acikDurumu } from '@/features/mekan/panel';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { useTamYer } from '@/features/yerler/api';
-import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, oneriPinleri, pinBicimi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { etkinSeviye, haritaSeviyesi, pinAltMetni, seviyeBicimi, seviyePinleri, yakinCakisanlar, yakinPinleri, type HaritaSeviyesi } from '@/features/yerler/haritaV32';
 import { basliktaDokun, geriTusu33, kartAltMetni, klavyeAcilincaHal, komsuHal, sayfaBasligi, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
 import { t } from '@/i18n';
 import { yonelmeEkli } from '@/lib/ek';
 import { erisimOdagi } from '@/lib/erisimOdagi';
 import { saatEkli } from '@/lib/zaman';
-import { anaV5, renk, yazi, yerEkleV18 } from '@/theme';
+import { anaV5, haritaV32, renk, yazi, yerEkleV18 } from '@/theme';
 
 import { KART_TAHMINI, UcYukseklikliSayfa } from './UcYukseklikliSayfa';
 
@@ -202,9 +203,11 @@ export function HaritaListe(p: Props) {
   // KK2 · KK5 (v24): seçili bölgenin sayısı kategori yüzünden 0 olduysa (hap yok) seçim "Tüm {il}".
   const seciliBolge = gecerliBolge(seciliBolgeHam, haplar);
   const satirlar = useMemo(() => (elle ? alanda : bolgedekiler(gecenler, bolgeler, seciliBolge)), [elle, alanda, gecenler, bolgeler, seciliBolge]);
-  // KK4 (v24): biçim eşiği çevresinde (±3 km) korunur — işaretçiler sınırda gidip gelmesin.
-  const [alanBicimi, setAlanBicimi] = useState<'daire' | 'hap'>(() => pinBicimi(false, p.ilkBolge ?? null));
-  const bicim = !elle && seciliBolge === 'tum' ? 'daire' : alanBicimi;
+  // #908 KK5–KK7: yakınlığa göre seviye (uzak: bölge kümeleri · orta: numaralı daire + kısa ad · yakın: iki satırlı hap); eşik
+  // çevresinde korunur (işaretçiler sınırda gidip gelmesin). Bölge yoksa uzak ortaya, "Tüm {il}" seçiliyken yakın ortaya iner.
+  const [seviyeHam, setSeviyeHam] = useState<HaritaSeviyesi>(() => haritaSeviyesi(p.ilkBolge ?? null));
+  const seviye = p.listendekiler ? 'orta' : etkinSeviye({ ham: seviyeHam, bolgeVar: bolgeler.length >= 2, tumIl: !elle && seciliBolge === 'tum' });
+  const bicim = seviyeBicimi(seviye);
 
   const sigdirAt = useCallback((noktalar: Konum[]) => {
     const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT);
@@ -216,6 +219,14 @@ export function HaritaListe(p: Props) {
     setElle(false);
     setSeciliBolge(id);
     sigdirAt(noktalar);
+  };
+  // #908 KK5: bölge kümesine dokununca o bölgeye yakınlaşılır ve üstteki bölge hapı seçilir (hapa dokunmakla aynı).
+  const kumeBas = (bolgeId: string) => {
+    const hap = haplar.find((h) => h.id === bolgeId);
+    if (!hap) return;
+    setVurgu(null);
+    setKart(null);
+    hapBas(hap.id, hap.noktalar);
   };
 
   // KK7: Konumum — konum yalnız ilk dokunuşta okunmaya başlar (izin sorulmadıysa sistem penceresi, reddedildiyse Ayarlar);
@@ -249,16 +260,27 @@ export function HaritaListe(p: Props) {
 
   const kartYer = kart ? (yerler.find((y) => y.place_id === kart) ?? null) : null;
   const kartAcik = !!kartYer && !p.listendekiler;
+  // #908 KK3: harita ve liste hiçbir an farklı yer göstermez — seçili yer listeden çıkınca (kategori, bölge hapı, elle
+  // gezinmede görünen alan) seçim kalkar; yer kartı açıkken kart o yeri gösterir.
+  if (vurgu && !kartAcik && !p.listendekiler && !satirlar.some((y) => y.place_id === vurgu)) setVurgu(null);
   const seciliId = p.seciliPinId ?? (kartAcik ? `o:${kart}` : vurgu ? `o:${vurgu}` : null);
+  // KK1: pinin ikinci satırı ("Çarşı · ~4 dk") yalnız yerler / otel değişince.
+  const pinAltlari = useMemo(() => new Map(yerler.map((y) => [y.place_id, pinAltMetni(y.kategoriAdi || null, y, p.otel)] as const)), [yerler, p.otel]);
+  // Uzak seviyede seçili yer kümeden ayrı çizilir (seçim yalnız o seviyede pin listesine girer).
+  const uzakSecili = seviye === 'uzak' ? (vurgu ?? kart) : null;
   const tumPinler = useMemo((): HaritaPini[] => {
     const konumP = konum ? [konumPini('konum', konum)] : [];
     if (p.listendekiler) return [...p.listendekiler.pinler, ...konumP];
     const pinli = p.pinsiz && p.pinsiz.size > 0 ? gecenler.filter((y) => !p.pinsiz!.has(y.place_id)) : gecenler;
-    return [...(p.ekPinler?.(bicim) ?? []), ...oneriPinleri(pinli, bicim, p.listede, p.ekleyen), ...konumP];
+    const yerPinleri = seviyePinleri({ yerler: pinli, seviye, bolgeler, listede: p.listede, altMetin: (id) => pinAltlari.get(id) ?? '', ekleyen: p.ekleyen, secili: uzakSecili });
+    return [...(p.ekPinler?.(bicim) ?? []), ...yerPinleri, ...konumP];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.listendekiler, p.ekPinler, p.pinsiz, bicim, gecenler, p.listede, p.ekleyen, konum]);
+  }, [p.listendekiler, p.ekPinler, p.pinsiz, bicim, seviye, bolgeler, gecenler, p.listede, p.ekleyen, pinAltlari, uzakSecili, konum]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin hep çizilir.
-  const pinler = useMemo(() => gorunurPinler(tumPinler, bolge, new Set(seciliId ? [seciliId] : [])), [tumPinler, bolge, seciliId]);
+  const gorunurler = useMemo(() => gorunurPinler(tumPinler, bolge, new Set(seciliId ? [seciliId] : [])), [tumPinler, bolge, seciliId]);
+  // #908 KK6–KK7: yakında birbirine binen iki satırlı haplardan önceliği düşük olan numaralı daireye döner (numara kalır).
+  const haritaOlcu = useMemo(() => ({ genislik: pencere.width, yukseklik: alan }), [pencere.width, alan]);
+  const pinler = useMemo(() => (seviye === 'yakin' ? yakinPinleri(gorunurler, yakinCakisanlar(gorunurler, bolge, haritaOlcu)) : gorunurler), [seviye, gorunurler, bolge, haritaOlcu]);
 
   // KK6 (v24): satıra dokununca pin vurgulanır ve görünen alanda değilse harita ona kayar (zoom aynı).
   const bolgeRef = useRef(bolge);
@@ -266,13 +288,14 @@ export function HaritaListe(p: Props) {
     bolgeRef.current = bolge;
   }, [bolge]);
   const ilkZoom = p.ilkZoom;
+  // #908 KK3: satıra dokununca pin seçilir ve harita pini ~300 ms'de görünen haritanın (sayfanın üstü) ortasına alır (zoom aynı;
+  // süre `hareket.ts`, hareketi azaltta anında).
   const satirBas = useCallback(
     (y: HaritaListeYeri) => {
       setVurgu(y.place_id);
       if (typeof y.lat !== 'number' || typeof y.lng !== 'number') return;
       const b = bolgeRef.current;
-      const ic = !!b && alandakiler([y], b).length > 0;
-      if (!ic) setOdak((o) => odakIstegi(o, { lat: y.lat!, lng: y.lng! }, b?.zoom ?? ilkZoom, { yalnizKaydir: !!b }));
+      setOdak((o) => odakIstegi(o, { lat: y.lat!, lng: y.lng! }, b?.zoom ?? ilkZoom, { yalnizKaydir: !!b }));
     },
     [ilkZoom],
   );
@@ -281,7 +304,14 @@ export function HaritaListe(p: Props) {
   // bölgenin pini) önce "Tüm {il}"e geçilir; liste o satıra kayar (sayfa büyütülünce satır görünür).
   const bekleyenKaydirma = useRef<string | null>(null);
   const [kaydirSayac, setKaydirSayac] = useState(0);
+  // #908 (Ece kararı, v33): sayfa KISA iken pine dokunmak yer kartını açar (#920 KK5), listeye kaydırma yok; YARIM ya da TAM iken
+  // kart açılmaz — liste satırı seçili olur ve liste o satıra kayar (KK2), harita pini ortalar.
   const pinBas = (pinId: string) => {
+    const bolgeId = pinBolgesi(pinId);
+    if (bolgeId) {
+      kumeBas(bolgeId);
+      return;
+    }
     const id = pinYeri(pinId);
     const y = id ? yerler.find((x) => x.place_id === id) : undefined;
     if (!id || !y) {
@@ -289,9 +319,11 @@ export function HaritaListe(p: Props) {
       return;
     }
     setVurgu(id);
-    if (!p.listendekiler) setKart(id);
+    const kartla = !p.listendekiler && hal === 'kisa';
+    setKart(kartla ? id : null);
     if (typeof y.lat === 'number' && typeof y.lng === 'number') setOdak((o) => odakIstegi(o, { lat: y.lat!, lng: y.lng! }, bolgeRef.current?.zoom ?? ilkZoom, { yalnizKaydir: true }));
     if (!satirlar.some((x) => x.place_id === id) && !elle) setSeciliBolge('tum');
+    if (kartla) return;
     bekleyenKaydirma.current = id;
     setKaydirSayac((n) => n + 1);
   };
@@ -309,15 +341,19 @@ export function HaritaListe(p: Props) {
     setTimeout(() => liste.current?.scrollToIndex({ index: e.index, animated: true, viewPosition: 0 }), 150);
   }, []);
 
-  const kartiKapat = useCallback(() => setKart(null), []);
+  // Kart kapanınca seçim de kalkar (pin seçili kalıp listede karşılığı görünmesin, KK3).
+  const kartiKapat = useCallback(() => {
+    setKart(null);
+    setVurgu(null);
+  }, []);
   // KK5: Android geri — kart açıksa kart kapanır, sayfa büyükse kısaya iner; yoksa olağan geri.
   const geriIsi = geriTusu33({ kartAcik, hal });
   const geriIsle = useCallback((): boolean => {
     if (!geriIsi) return false;
-    if (geriIsi === 'kartiKapat') setKart(null);
+    if (geriIsi === 'kartiKapat') kartiKapat();
     else setHal('kisa');
     return true;
-  }, [geriIsi]);
+  }, [geriIsi, kartiKapat]);
   // Ekran kendi (odaktayken kaydolan, tek) geri dinleyicisinden sorar: sekme arkadayken ya da sihirbazın dinleyicisi yeniden
   // kaydolunca geri tuşu yanlış yere gitmesin. `geriRef` verilmezse (yalnız testler) kendi dinleyicisi.
   const { geriRef } = p;
@@ -468,7 +504,7 @@ export function HaritaListe(p: Props) {
           ustBosluk={ustH}
           onBolgeDegisti={(b) => {
             setBolge(b);
-            setAlanBicimi((o) => pinBicimi(false, b, o));
+            setSeviyeHam((o) => haritaSeviyesi(b, o));
             p.onBolgeDegisti?.(b);
           }}
         />
@@ -760,6 +796,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
       onAccessibilityAction={eylem}
       onPress={onPress}
       style={({ pressed }) => [s.satir, vurgulu && s.satirVurgu, pressed && { opacity: 0.85 }]}>
+      {/* #908 KK2 (kanvas `Harita_v32_Secili`): seçili satırın numara dairesi dolu Lacivert, beyaz numara; ekli yerde tik kalır. */}
       {listede ? (
         <View style={[s.no, s.noEkli]}>
           <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
@@ -767,8 +804,8 @@ export const YerSatiri24 = memo(function YerSatiri24({
           </Svg>
         </View>
       ) : (
-        <View style={[s.no, s.noKenar]}>
-          <Text style={s.noMetin}>{yer.no}</Text>
+        <View testID={vurgulu ? 'satir-no-secili' : undefined} style={[s.no, vurgulu ? s.noSecili : s.noKenar]}>
+          <Text style={[s.noMetin, vurgulu && { color: renk.zemin }]}>{yer.no}</Text>
         </View>
       )}
       <View style={s.metin}>
@@ -812,9 +849,11 @@ const s = StyleSheet.create({
   cark: { paddingVertical: 24 },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, backgroundColor: renk.zemin },
-  satirVurgu: { backgroundColor: anaV5.satirZemin },
+  // #908 KK2 (kanvas `Harita_v32_Secili`): açık mavi zemin + 3 pt sol çizgi (sol dolgu 16 → 13, içerik yerinde kalır).
+  satirVurgu: { backgroundColor: haritaV32.seciliSatir, borderLeftWidth: 3, borderLeftColor: haritaV32.seciliCizgi, paddingLeft: 13 },
   no: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   noKenar: { borderWidth: 2, borderColor: renk.ana },
+  noSecili: { backgroundColor: renk.ana },
   noEkli: { backgroundColor: renk.vurgu },
   noMetin: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.ana },
   metin: { flex: 1, minWidth: 0, gap: 2 },

@@ -273,6 +273,15 @@ export function yakinindaYokMetni(id: (typeof YAKININDA_CIPLERI)[number]['id']):
  * Web'de işaretçinin `title`'ı, native'de Marker'ın `accessibilityLabel`'ı (`isaretciErisimi`).
  */
 export function pinErisimEtiketi(p: HaritaPini): string | null {
+  const metin = pinErisimTemel(p);
+  // #908 KK10: seçili pin "seçili" diye okunur ("5, Kökez Çarşısı, Çarşı · ~4 dk, seçili").
+  if (!metin || !p.secili) return metin;
+  return [metin, p.hapAlt, t('harita.secili')].filter(Boolean).join(', ');
+}
+
+function pinErisimTemel(p: HaritaPini): string | null {
+  // #908 KK10: bölge kümesi "Merkez, 8 yer, yakınlaştırmak için dokun" (`erisim` hazır gelir).
+  if (p.tur === 'bolge') return p.erisim ?? null;
   // #835 KK11: v24 daire ve hap pinleri ad ve sırayla (`erisim` hazır gelir).
   if ((p.tur === 'daire' || p.tur === 'hap') && p.erisim) return p.erisim;
   if (p.tur === 'kume') return t('kesfet.v18.kumeEtiket', { n: p.etiket ?? '' });

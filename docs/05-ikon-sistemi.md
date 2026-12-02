@@ -56,6 +56,8 @@ Listede, durak, otel ve seçili pinler her zoom'da tam boyutta çizilir.
 
 **Hazır gezi sayfası (#680):** Hazır gezi sayfasındaki harita statik; dokunuş sayfa kaydırmasına bırakılır (`HazirGeziHaritasi.tsx`).
 
+**Yer ekle ve sihirbaz (#908, UX önerileri kanvası `Harita_v32_Secili` · `Harita_v32_Zoom`):** yakınlığa göre üç seviye (`features/yerler/haritaV32.ts`). Uzak (alan > ~40 km): bölge kümesi — 32 pt Lacivert hap, 2 pt beyaz kenar, 24 pt beyaz dairede sayı + bölge adı; dokununca bölgeye yakınlaşır ve bölge hapı seçilir. Orta: 30 pt numaralı daire + sağında kısa ad (12/800 `#2B3245`; çakışırsa ad gizlenir, numara kalır). Yakın (alan < ~12 km, bir bölge ya da elle gezinme): iki satırlı beyaz hap (22 pt rozet, ad 13/800, "kategori · ~N dk" 11/600); birbirine binen hapın önceliği düşük olanı numaralı daireye döner. Ekli yerde turuncu tik ve otelde ev her seviyede. **Seçili:** hangi seviyede olursa olsun iki satırlı Lacivert hap, %12 büyük, en önde (`cekirdek/pinler.ts` `seciliGorunum`); ekran okuyucu "…, seçili".
+
 ## 3. Rota çizgileri
 
 | Tür | Katmanlar |

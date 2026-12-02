@@ -110,7 +110,8 @@ export function Harita({
     }
     ref.current?.fitToCoordinates(
       noktalar.map((n) => ({ latitude: n.lat, longitude: n.lng })),
-      { edgePadding: kenar, animated: true },
+      // #908 KK9: kadraja sığdırma da "Hareketi azalt" açıkken anında (süre Google'ın; animateToRegion gibi ~300 ms değil).
+      { edgePadding: kenar, animated: !hareketiAzaltMi() },
     );
   };
   // #55 §A5: noktaları sığdır — harita hazır olunca (fitToCoordinates; dolgu panel yüksekliğini zaten içerir).
