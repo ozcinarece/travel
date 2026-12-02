@@ -12,7 +12,7 @@ const HTML = '<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>
 test('sabit etiketler: #231 metinleri tr.json\'dan, </head>\'den önce, bir kez', () => {
   const etiket = sabitEtiketler(tr.davet.og, tr.marka.ad);
   assert.match(etiket, /property="og:title" content="Tripmate · Seyahat planına davet"/);
-  assert.match(etiket, /property="og:description" content="Planı gör, tek dokunuşla katıl."/);
+  assert.match(etiket, /property="og:description" content="Günleri ve durakları gör, sen de katıl."/);
   const bir = sabitEkle(HTML, etiket);
   assert.ok(bir.indexOf(SABIT_ID) < bir.indexOf('</head>'));
   assert.equal(sabitEkle(bir, etiket), bir);
