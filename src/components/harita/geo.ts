@@ -590,6 +590,21 @@ export function kategoriSeciliKutusu(p: Partial<Pick<HaritaPini, 'hapMetin' | 'a
   return { sol: daireX * o, sag: (en - daireX) * o, yari: (boy / 2) * o };
 }
 
+/**
+ * #1006 KK1: seçili hap ekrana sığsın — kamera pini değil, büyümüş hapın ortasını ortalar. Hapın ortası dairenin merkezinden
+ * bu kadar sağdadır (px; `kategoriSeciliKutusu`). Ortalanınca hapın sağ kenarı ekranın ortasından en çok 328 / 2 pt ötede
+ * kalır (`SECILI_AD_EN_FAZLA`): 360 pt'de de iki yanda 16 pt boşluk.
+ */
+export function seciliHapOrtaKaymasi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): number {
+  const { sol, sag } = kategoriSeciliKutusu(p);
+  return (sag - sol) / 2;
+}
+
+/** Seçili hapın kamera merkezi: pin kadar kuzey-güney, hapın ortası kadar doğu. `derecePx`: haritada 1 px'in boylam açıklığı. */
+export function seciliHapMerkezi(konum: Konum, p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>, derecePx: number): Konum {
+  return { lat: konum.lat, lng: konum.lng + seciliHapOrtaKaymasi(p) * derecePx };
+}
+
 /** #964: kategori pininin çapası — her halde dairenin merkezi (ad sağda, solda ya da gizli; seçili hapta da). */
 export function kategoriCapasi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt' | 'secili' | 'adSolda'>>, adGorunur: boolean): { x: number; y: number } {
   if (p.secili) {
