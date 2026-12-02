@@ -1,5 +1,5 @@
-// #353: places-full'ın tek kayıtlık okuması sahte Details ucuyla sınanır (Google içeriği yok; yalnız sayılar).
-// Önbellek isabetinde token gelse de Google'a gidilmez; ıskalamada token'lı tek istek gider ve oturumu kapatır.
+// #353 → #321: places-full'ın tek kayıtlık okuması sahte Details ucuyla sınanır (Google içeriği yok; yalnız sayılar).
+// #321 KK1: sunucu önbelleği yok — token'lı seçim her zaman Google'a gider ve oturumu kapatır; sınır her çağrıda sayılır.
 import { describe, expect, it } from '@jest/globals';
 
 import { tekOku } from '../../../../supabase/functions/_shared/oturum';
@@ -7,14 +7,11 @@ import { tekOku } from '../../../../supabase/functions/_shared/oturum';
 type Yer = { place_id: string };
 const TOKEN = 'jeton12345678';
 
-function kur(eski: { zaman: number; deger: Yer } | undefined, red: string | null = null) {
+function kur(red: string | null = null) {
   const cagrilar: (string | undefined)[] = [];
-  const yazilan: Yer[] = [];
   let sinirSayisi = 0;
   const calistir = () =>
     tekOku<Yer, string>({
-      eski,
-      gecerli: (k) => k.zaman > 0,
       oturum: TOKEN,
       sinir: async () => {
         sinirSayisi++;
@@ -24,34 +21,28 @@ function kur(eski: { zaman: number; deger: Yer } | undefined, red: string | null
         cagrilar.push(o);
         return { place_id: 'yeni' };
       },
-      yaz: (d) => yazilan.push(d),
     });
-  return { calistir, cagrilar, yazilan, sinir: () => sinirSayisi };
+  return { calistir, cagrilar, sinir: () => sinirSayisi };
 }
 
-describe('#353 places-full önbellek', () => {
-  it('KK1/KK3: isabette token gelse de dışarı istek 0, sınır sayılmaz, önbellekteki kayıt döner', async () => {
-    const t = kur({ zaman: 1, deger: { place_id: 'eski' } });
-    expect(await t.calistir()).toEqual({ deger: { place_id: 'eski' } });
-    expect(t.cagrilar).toEqual([]);
-    expect(t.sinir()).toBe(0);
-  });
-
-  it('KK1/KK3: ıskalamada token\'lı tek istek gider ve cevap önbelleğe yazılır', async () => {
-    const t = kur(undefined);
+describe('#353 / #321 places-full okuması', () => {
+  it("token'lı tek istek gider (oturumu kapatır), sınır bir kez sayılır", async () => {
+    const t = kur();
     expect(await t.calistir()).toEqual({ deger: { place_id: 'yeni' } });
     expect(t.cagrilar).toEqual([TOKEN]);
-    expect(t.yazilan).toEqual([{ place_id: 'yeni' }]);
+    expect(t.sinir()).toBe(1);
   });
 
-  it('süresi geçmiş kayıt ıskalama sayılır', async () => {
-    const t = kur({ zaman: 0, deger: { place_id: 'eski' } });
+  it('#321 KK1: aynı yer ikinci kez istenince yine Google\'a gidilir ve yine sayılır (önbellek yok)', async () => {
+    const t = kur();
     await t.calistir();
-    expect(t.cagrilar).toHaveLength(1);
+    await t.calistir();
+    expect(t.cagrilar).toHaveLength(2);
+    expect(t.sinir()).toBe(2);
   });
 
-  it('sınır doluysa Google\'a gidilmez', async () => {
-    const t = kur(undefined, 'sinir');
+  it("KK4: sınır doluysa Google'a gidilmez, ret cevabı aynen döner", async () => {
+    const t = kur('sinir');
     expect(await t.calistir()).toEqual({ red: 'sinir' });
     expect(t.cagrilar).toEqual([]);
   });

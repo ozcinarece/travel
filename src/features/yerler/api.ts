@@ -282,7 +282,7 @@ export function useMekanOzeti(placeId: string | undefined) {
   });
 }
 
-/** #31: Place Photo adı → URI (places-photo, 24 sa önbellek); yalnız görünür sayfa için çağrılır. */
+/** #31: Place Photo adı → URI (places-photo; istemci belleğinde 24 sa, sunucu tutmaz #321); yalnız görünür sayfa için çağrılır. */
 export function usePlaceFoto(ad: string | undefined, genislik = 800) {
   return useQuery({
     queryKey: ['place-foto', ad, genislik],
@@ -345,7 +345,7 @@ export type TamYer = {
 export type Yorum = { yazar: string; puan: number | null; metin: string; zaman: string; yayin: string | null };
 export type YorumOzeti = { place_id: string; puan: number | null; puan_sayisi: number | null; yorumlar: Yorum[] };
 
-/** #80 panel Genel sekmesi: fotoğraflar, saatler, adres, özet — yorumsuz; 24 sa bellek (Edge Function da 24 sa önbellekler). */
+/** #80 panel Genel sekmesi: fotoğraflar, saatler, adres, özet — yorumsuz; istemci belleğinde 24 sa (sunucu tutmaz, #321). */
 export function useTamYer(placeId: string | undefined, tz?: string) {
   return useQuery({
     queryKey: ['tam-yer', placeId, tz ?? null],
@@ -407,7 +407,7 @@ export function useYorumlar(placeId: string | undefined, acik: boolean) {
   });
 }
 
-/** Nearby Search (New) — tek çağrı, önbellek Edge Function'da 24 sa. Cevap yalnız bellekte tutulur (PRD §7). */
+/** Nearby Search (New) — tek çağrı; sunucu önbelleği yok (#321). Cevap yalnız istemci belleğinde tutulur (PRD §7). */
 export async function yakinYerler(secenek: { cip: OneriCipi; merkez: Merkez; enFazla?: number }): Promise<HafifYer[]> {
   const cevap = await cagir<{ yerler: HafifYer[] }>('places-nearby', {
     merkez: { lat: secenek.merkez.lat, lng: secenek.merkez.lng },
