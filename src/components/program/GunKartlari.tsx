@@ -13,7 +13,7 @@ type Props = {
   /** Bugünün indeksi (aktif seyahatte tarih turuncu). */
   bugunIndex?: number | null;
   onSec: (id: string) => void;
-  /** Uzun basma: "Günü sil" onayı (3.5 KK7). */
+  /** Uzun basma: gün menüsü (#905 KK1; "Bu günü kaldır"). */
   onUzunBas?: (gun: Gun) => void;
   onEkle?: () => void;
   ekleniyor?: boolean;
@@ -49,7 +49,7 @@ export function gunHucresi(gun: Gun, durakSayisi: number): { ust: string; alt: s
 /**
  * #53 §4 → #140 (kanvas 10): gün seçici — ayrı beyaz çipler (40 px, köşe 12, gölge) yatay şeritte: "Cum 16" / "1. gün".
  * Seçili gün kendi renginde dolu (yazı beyaz); diğerlerinde durak varsa gün rengi nokta, boş günün yazısı soluk.
- * Sonda "+" (gün ekle); uzun bas → Günü sil. Bugünün çipinde altı çizili tarih.
+ * Sonda "+" (gün ekle); uzun bas → gün menüsü ("Bu günü kaldır"). Bugünün çipinde altı çizili tarih.
  */
 export function GunKartlari({ gunler, duraklar, seciliId, bugunIndex, onSec, onUzunBas, onEkle, ekleniyor }: Props) {
   return (

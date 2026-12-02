@@ -1,4 +1,4 @@
-// #905 KK1 (UX önerileri kanvası `Plan_v31_GunKaldir`, not `nHata31`): gün detayının "Düzenle"si (ve genel bakışın ⋯ "Günü sil"i,
+// #905 KK1 (UX önerileri kanvası `Plan_v31_GunKaldir`, not `nHata31`): gün detayının "Düzenle"si (ve genel bakışın ⋯ "Günü kaldır"ı,
 // haritada gün çipine uzun basma) gün menüsünü sayfa olarak açar. Kanvas ölçüleri: perde %38 Gece; beyaz sayfa, üst köşeler 22, iç
 // boşluk 10 16 34; tutamak 40 × 5 (#D5DAE5, alt 12); başlık satırı 10 pt gün rengi nokta + "N. gün · tarih" 20/800 (aralık 8);
 // "K durak" 14 #5B6178 (2 0 8); satırlar 20 pt çizgi ikon (2,2) + 16/700 metin (aralık 14, dikey 15, alt çizgi 1 #E4E7EE):
@@ -23,7 +23,7 @@ type Props = {
   aciklama: string;
   /** Günde durak yoksa ya da başka gün yoksa pasif. */
   tasiPasif: boolean;
-  /** KK2: 1 günlük gezide pasif. */
+  /** KK2: 1 günlük gezide pasif (#1005 KK2: "Durakları başka güne taşı"nın ipucu da buna göre). */
   kaldirPasif: boolean;
   onTasi: () => void;
   onKaldir: () => void;
@@ -48,6 +48,13 @@ function Satir(p: { ikon: IkonAdi; metin: string; tehlike?: boolean; pasif: bool
   );
 }
 
+/** Pasif "Durakları başka güne taşı"nın sebebi: #1005 KK2 tek günlük gezide "Taşıyacak başka gün yok.", boş günde "Bu günde durak yok.". */
+function tasiIpucu(p: Props): string | undefined {
+  if (!p.tasiPasif) return undefined;
+  if (p.kaldirPasif) return t('gunMenusu.duraklariTasiTekGun');
+  return p.durakSayisi === 0 ? t('gunMenusu.duraklariTasiIpucu') : undefined;
+}
+
 export function GunMenusuSayfasi(p: Props) {
   return (
     <HareketliModal visible={p.acik} onRequestClose={p.onKapat} onDismiss={p.onKapandi} perde={V7P_PERDE}>
@@ -67,7 +74,7 @@ export function GunMenusuSayfasi(p: Props) {
               ikon="duraklariTasi"
               metin={t('gunMenusu.duraklariTasi')}
               pasif={p.tasiPasif}
-              ipucu={p.tasiPasif && p.durakSayisi === 0 ? t('gunMenusu.duraklariTasiIpucu') : undefined}
+              ipucu={tasiIpucu(p)}
               onPress={p.onTasi}
             />
             <Satir ikon="cop" metin={t('gunMenusu.kaldir')} tehlike pasif={p.kaldirPasif} ipucu={p.kaldirPasif ? t('gunMenusu.tekGun') : undefined} onPress={p.onKaldir} />

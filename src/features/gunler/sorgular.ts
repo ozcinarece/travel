@@ -1,10 +1,8 @@
 // PRD 3.5 Günlere dağıt: days + stops sorgu ve mutasyonları. Yazmalar satır bazlı, son yazan kazanır (§5.5).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { yeniGunUclari } from '@/features/konaklama/plan';
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
-import { tarihEkle } from '@/lib/takvim';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
 import { arasindaAnahtar, sonAnahtar } from '@/schedule/sira';
 
@@ -99,37 +97,47 @@ export function useDurakKaldir(seyahatId: string) {
 }
 
 /**
- * 3.5 KK7: gün ekle — index = son + 1; tarihli seyahatte tarih sırayı izler. #905 KK4: eklenen günün kimliği ve numarası döner
- * ("3. gün eklendi · Geri al").
+ * 3.5 KK7: gün ekle — index = son + 1; tarihli seyahatte tarih sırayı izler; yeni gün son günün bitiş otelinden başlar ve oraya
+ * döner (#56). #1005 KK5: sunucuda tek işlem (`gun_ekle`): bitiş yeni günün tarihine uzar (yalnız ileri). #905 KK4: eklenen
+ * günün kimliği, numarası ve eklemeden önceki bitiş döner ("3. gün eklendi · Geri al").
  */
 export function useGunEkle(seyahatId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ gunler, startDate }: { gunler: Gun[]; startDate: string | null }): Promise<EklenenGun> => {
-      const index = (gunler[gunler.length - 1]?.index ?? 0) + 1;
-      const { data, error } = await supabase
-        .from('days')
-        .insert({
-          trip_id: seyahatId,
-          index,
-          date: startDate ? tarihEkle(startDate, index - 1) : null,
-          // #56: yeni gün son günün bitiş otelinden başlar ve oraya döner.
-          ...yeniGunUclari(gunler),
-        })
-        .select('id, index')
-        .single();
+    mutationFn: async (): Promise<EklenenGun> => {
+      const { data, error } = await supabase.rpc('gun_ekle', { p_seyahat: seyahatId });
       if (error) throw error;
       return data as EklenenGun;
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['gunler', seyahatId] }),
+    onSettled: () => gunDegistiYenile(qc, seyahatId),
   });
 }
 
-export type EklenenGun = { id: string; index: number };
+/** `bitis`: eklemeden önceki bitiş tarihi (Geri al onu geri koyar). */
+export type EklenenGun = { id: string; index: number; bitis: string | null };
 
-/** #905: gün kaldırma / geri alma sonrası günler, duraklar (Listem), seyahatin bitişi, harcama bağları ve geçmiş yenilenir. */
-function gunDegistiYenile(qc: ReturnType<typeof useQueryClient>, seyahatId: string) {
+/**
+ * #905 · #1005 KK3: gün kaldırma, ekleme ve geri alma sonrası günler, duraklar (Listem), seyahatin bitişi, harcama bağları,
+ * geçmiş ve Gezilerim (kartın bitiş tarihi) yenilenir.
+ */
+export function gunDegistiYenile(qc: ReturnType<typeof useQueryClient>, seyahatId: string) {
   for (const k of ['gunler', 'duraklar', 'seyahat', 'harcamalar', 'degisiklikler']) qc.invalidateQueries({ queryKey: [k, seyahatId] });
+  qc.invalidateQueries({ queryKey: ['seyahatler'] });
+}
+
+/**
+ * #905 KK4 · #1005 KK5: eklenen günün Geri al'ı (`gun_eklemeyi_geri_al`): gün kaldırılır, bitiş eklemeden önceki değere döner
+ * (arada biri bitişi değiştirmediyse; gün sayısı tarih aralığından az olan eski gezide bitiş öne çekilmez).
+ */
+export function useGunEklemeyiGeriAl(seyahatId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (gun: EklenenGun) => {
+      const { error } = await supabase.rpc('gun_eklemeyi_geri_al', { p_gun: gun.id, p_bitis: gun.bitis });
+      if (error) throw error;
+    },
+    onSettled: () => gunDegistiYenile(qc, seyahatId),
+  });
 }
 
 /**
