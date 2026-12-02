@@ -811,7 +811,7 @@
     "hicbiriOnay": "Bu {n} önerinin hepsi reddedilsin mi?",
     "hicbiriOnayTek": "Bu öneri reddedilsin mi?",
     "not": "Onaylayınca kapak olur ve atıf uygulamada kapağın altında görünür.",
-    "notKapakVar": "Onaylayınca kapak olur ve atıf uygulamada kapağın altında görünür. Mevcut kapağın yerini alır.",
+    "mevcutKapak": "Mevcut kapağın yerini alır.",
     "islemHata": "İşlem yapılamadı, tekrar dene.",
     "toplu": {
       "baslik": "Kapak bekleyenler",
@@ -826,7 +826,6 @@
       },
       "yayinda": "yayında",
       "taslak": "taslak",
-      "mevcutVar": "Şu an bir kapağı var; onaylarsan yerini alır.",
       "simdiki": "Şimdiki",
       "simdikiEtiket": "Şimdiki kapak",
       "oneriYok": "Kapağı yok, öneri de yok. Rehber öneri hazırlayınca burada görünür; istersen kendi fotoğrafını düzenleme sayfasından yükle.",
