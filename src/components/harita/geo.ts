@@ -303,7 +303,7 @@ export function gizliEtiketler(
     if (p.tur === 'daire') {
       // #908 KK6 (kanvas `Harita_v32_Zoom` orta): kısa ad dairenin SAĞINDA; sığmazsa ad gizlenir, numara (daire) kalır.
       const x1 = cx + V24_DAIRE / 2 + DAIRE_AD_BOSLUK;
-      const kutu: Kutu = { x1, y1: cy - DAIRE_AD_YUKSEKLIK / 2, x2: x1 + adEn * DAIRE_AD_HARF_PX + 4, y2: cy + DAIRE_AD_YUKSEKLIK / 2 };
+      const kutu: Kutu = { x1, y1: cy - DAIRE_AD_YUKSEKLIK / 2, x2: x1 + daireAdGenisligi(p.ad!), y2: cy + DAIRE_AD_YUKSEKLIK / 2 };
       if (kutu.y1 + ekran.yukseklik / 2 < ustBosluk || cakisiyor(kutu, p.id)) gizli.etiket.add(p.id);
       else yerlesen.push(kutu);
       continue;
@@ -401,7 +401,13 @@ export const GUN_PIN_CAP = 24;
  * #758 KK4–KK5: v18 pinlerinin çapası — hap ucu konumda (kanvas: translate(-50%, -100%), altta pay kadar boşluk), nokta,
  * küme ve gün dairesi (KK8) merkezde. Diğer türlerde null.
  */
-export function v18Capasi(p: Pick<HaritaPini, 'tur'> & Partial<Pick<HaritaPini, 'hapAlt' | 'secili'>>): { x: number; y: number } | null {
+export function v18Capasi(p: Pick<HaritaPini, 'tur'> & Partial<Pick<HaritaPini, 'hapAlt' | 'secili' | 'ad' | 'arkadas'>>, adGorunur = false): { x: number; y: number } | null {
+  if (p.tur === 'daire' && p.ad && adGorunur) {
+    // #908 KK6: kısa ad dairenin sağında, sabit genişlikte kutuda — çapa dairenin merkezi (soldan pay + yarıçap).
+    const pay = p.arkadas ? V24_AVATAR_PAY : V24_DAIRE_PAY;
+    const en = 2 * pay + V24_DAIRE + DAIRE_AD_BOSLUK + daireAdGenisligi(p.ad);
+    return { x: (pay + V24_DAIRE / 2) / en, y: 0.5 };
+  }
   if (p.tur === 'hap' && p.hapAlt !== undefined) {
     // #908: iki satırlı hapın ucu (alt orta) konumda; gölge payı her yanda IKI_SATIR_PAY.
     const { boy } = ikiSatirHapOlcusu(p);
@@ -448,6 +454,13 @@ export function bolgeKumeGenisligi(p: Pick<HaritaPini, 'hapMetin'>): number {
 export const DAIRE_AD_BOSLUK = 3;
 export const DAIRE_AD_YUKSEKLIK = 16;
 const DAIRE_AD_HARF_PX = 7;
+/** Kısa ad kutusunun genişliği (px): işaretçi görünümü bu genişlikte çizilir, çapa ve çakışma aynı sayıyla hesaplanır. */
+export function daireAdGenisligi(ad: string): number {
+  return Math.round(Math.min(kisaAd(ad).length, ETIKET_EN_FAZLA) * DAIRE_AD_HARF_PX + 4);
+}
+/** v24 dairesinin işaretçi payı (px; `PinIcerigi` `v18Pay` 3, avatarlıda 10). */
+export const V24_DAIRE_PAY = 3;
+export const V24_AVATAR_PAY = 10;
 
 /** Google zoom → enlem aralığı (yaklaşık): 360 / 2^zoom. */
 export function zoomDelta(zoom: number) {

@@ -6,13 +6,13 @@ import { render } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { bolgeKumePini, pinBolgesi, pinTuru, seciliGorunum, v24YerPini } from '@/components/harita/cekirdek/pinler';
-import { bolgeHesapla, gizliEtiketler, ikiSatirHapOlcusu, IKI_SATIR_PAY, pinZ, SECILI_OLCEK, v18Capasi } from '@/components/harita/geo';
+import { bolgeHesapla, daireAdGenisligi, gizliEtiketler, ikiSatirHapOlcusu, IKI_SATIR_PAY, pinZ, SECILI_OLCEK, v18Capasi } from '@/components/harita/geo';
 import { isaretciPlani } from '@/components/harita/isaretciler';
 import { PinIcerigi } from '@/components/harita/PinIcerigi';
 import type { HaritaPini } from '@/components/harita/tipler';
 import { bolgeleriTuret } from '@/features/yerler/haritaV24';
-import { bolgeKumeleri, etkinSeviye, haritaSeviyesi, kumeErisimMetni, pinAltMetni, seviyeBicimi, seviyePinleri, UZAK_KM, YAKIN_KM, yakinCakisanlar, yakinPinleri } from '@/features/yerler/haritaV32';
-import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
+import { bolgeKumeleri, otelHapa, etkinSeviye, haritaSeviyesi, kumeErisimMetni, pinAltMetni, seviyeBicimi, seviyePinleri, UZAK_KM, YAKIN_KM, yakinCakisanlar, yakinPinleri } from '@/features/yerler/haritaV32';
+import { okunurSure, pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 import { t } from '@/i18n';
 import { haritaV32, renk } from '@/theme';
 
@@ -43,6 +43,8 @@ describe('#908 KK5–KK7: seviye', () => {
     expect(etkinSeviye({ ham: 'uzak', bolgeVar: true, tumIl: true })).toBe('uzak');
     expect(etkinSeviye({ ham: 'yakin', bolgeVar: true, tumIl: true })).toBe('orta');
     expect(etkinSeviye({ ham: 'yakin', bolgeVar: true, tumIl: false })).toBe('yakin');
+    // Kümeye / bölge hapına dokununca (bölge seçili) geniş bölge de uzak kalmaz: aynı bölge yine küme olarak görünmesin.
+    expect(etkinSeviye({ ham: 'uzak', bolgeVar: true, tumIl: false, bolgeSecili: true })).toBe('orta');
     expect(seviyeBicimi('uzak')).toBe('daire');
     expect(seviyeBicimi('orta')).toBe('daire');
     expect(seviyeBicimi('yakin')).toBe('hap');
@@ -156,11 +158,23 @@ describe('#908 KK1: seçili görünüm (tek çekirdek)', () => {
   });
 });
 
+describe('#908 KK8: otel her seviyede "Otel" hapı', () => {
+  it('ek pinlerdeki ev dairesi hapa döner; diğer pinler ve değişiklik yoksa dizi aynı', () => {
+    const ev: HaritaPini = { id: 'otel:1', tur: 'daire', hapRozet: 'ev', hapMetin: 'Otel', konum: { lat: 0, lng: 0 }, renk: renk.ana };
+    const tik: HaritaPini = { id: 'm:1', tur: 'daire', hapRozet: 'tik', konum: { lat: 0, lng: 0 }, renk: renk.ana };
+    expect(otelHapa([ev, tik]).map((p) => p.tur)).toEqual(['hap', 'daire']);
+    const yalniz = [tik];
+    expect(otelHapa(yalniz)).toBe(yalniz);
+  });
+});
+
 describe('#908 KK10: ekran okuyucu', () => {
   it('seçili pin "seçili" diye okunur (ikinci satırıyla); küme "Merkez, 8 yer, yakınlaştırmak için dokun"', () => {
     const p = v24YerPini({ id: 'o:p5', konum: { lat: 0, lng: 0 }, bicim: 'daire', ad: 'Kökez Çarşısı', no: 5, erisim: '5, Kökez Çarşısı', alt: 'Çarşı · ~4 dk' });
     expect(pinErisimEtiketi(p)).toBe('5, Kökez Çarşısı');
-    expect(pinErisimEtiketi(seciliGorunum({ ...p, secili: true }))).toBe(`5, Kökez Çarşısı, Çarşı · ~4 dk, ${t('harita.secili')}`);
+    expect(pinErisimEtiketi(seciliGorunum({ ...p, secili: true }))).toBe(`5, Kökez Çarşısı, Çarşı · yaklaşık 4 dakika, ${t('harita.secili')}`);
+    // "~" sesli okunmaz.
+    expect(okunurSure('Doğa · ~1 sa 10 dk')).toBe('Doğa · yaklaşık 1 saat 10 dakika');
     const kume = bolgeKumePini({ bolgeId: 'bolge:p1', konum: { lat: 0, lng: 0 }, ad: 'Merkez', sayi: 8, erisim: kumeErisimMetni('Merkez', 8) });
     expect(pinErisimEtiketi(kume)).toBe('Merkez, 8 yer, yakınlaştırmak için dokun');
   });
@@ -186,10 +200,16 @@ describe('#908 pin görünümleri (kanvas ölçüleri)', () => {
     expect(r.getByText('8')).toBeTruthy();
     expect(r.getByText('Merkez')).toBeTruthy();
   });
-  it('orta seviye daire: kısa ad sağda (#2B3245); çakışınca ad gizli, numara kalır', () => {
+  it('orta seviye daire: kısa ad sağda (#2B3245), sabit genişlikte; solda görünmez eş yok; çapa dairenin merkezi', () => {
     const p = v24YerPini({ id: 'o:p7', konum: { lat: 0, lng: 0 }, bicim: 'daire', ad: 'Bolu Çikolatacısı', no: 7, daireAdi: true });
     const r = render(<PinIcerigi pin={p} />);
-    expect(StyleSheet.flatten(r.getByTestId('daire-ad').props.style).color).toBe(haritaV32.pinAdi);
+    const ad = StyleSheet.flatten(r.getByTestId('daire-ad').props.style);
+    expect(ad.color).toBe(haritaV32.pinAdi);
+    expect(ad.width).toBe(daireAdGenisligi('Bolu Çikolatacısı'));
+    expect(r.getAllByText('Bolu Çikolatacısı')).toHaveLength(1);
+    // Görünüm: pay 3 + daire 30 + 3 + ad + pay 3 → merkez soldan 18.
+    expect(v18Capasi(p, true)).toEqual({ x: 18 / (3 + 30 + 3 + daireAdGenisligi('Bolu Çikolatacısı') + 3), y: 0.5 });
+    expect(v18Capasi(p, false)).toEqual({ x: 0.5, y: 0.5 });
     const g = render(<PinIcerigi pin={p} etiketGizli />);
     expect(g.queryByTestId('daire-ad')).toBeNull();
     expect(g.getByText('7')).toBeTruthy();

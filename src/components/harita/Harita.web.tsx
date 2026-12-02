@@ -190,7 +190,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
             const detay = detayGoster(p, etiketBolge.zoom) && !gizli.detay.has(p.id);
             const bacak = p.tur === 'etiket' || p.tur === 'konum';
             const yuzde = ({ x, y }: { x: number; y: number }) => [`${x * 100}%`, `${y * 100}%`];
-            const v18 = v18Capasi(p);
+            const v18 = v18Capasi(p, !(gizli.etiket.has(p.id) && !p.secili));
             const capa = v18
               ? yuzde(v18)
               : p.tur === 'aday' ? ['10%', '50%'] : p.tur === 'etiket' ? yuzde(bacakHapCapasi(p.etiket ?? '')) : p.tur === 'otel' || bacak ? ['50%', '50%'] : yuzde(pinCapasi(p, detay));

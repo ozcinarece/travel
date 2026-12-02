@@ -6,7 +6,7 @@ import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
 import { anaV5, haritaV32, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { BOLGE_KUME_PAY, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { BOLGE_KUME_PAY, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -326,8 +326,8 @@ function V24Daire({ pin, etiketGizli = false }: { pin: HaritaPini; etiketGizli?:
   }
   const tik = pin.hapRozet === 'tik';
   const arkadas = pin.arkadas;
-  // #908 KK6 (kanvas `Harita_v32_Zoom` orta): kısa ad dairenin sağında (12/800, beyaz hale). Çapa dairenin merkezinde kalsın
-  // diye solda aynı genişlikte görünmez bir eşi durur (Android işaretçi bitmap'i; ölçüm gerekmez). Çakışırsa ad gizlenir.
+  // #908 KK6 (kanvas `Harita_v32_Zoom` orta): kısa ad dairenin sağında (12/800, beyaz hale), sabit genişlikte kutuda
+  // (`daireAdGenisligi`); çapa dairenin merkezi (`v18Capasi(p, adGorunur)`). Çakışırsa ad gizlenir, numara kalır.
   const ad = pin.ad && !etiketGizli ? kisaAd(pin.ad) : null;
   const daire = (
     <View>
@@ -350,14 +350,9 @@ function V24Daire({ pin, etiketGizli = false }: { pin: HaritaPini; etiketGizli?:
   );
   return (
     <View style={[s.v18Pay, arkadas && s.v24AvatarPay, ad ? s.daireAdSatir : null]} collapsable={false}>
-      {ad ? (
-        <Text style={[s.daireAd, s.gorunmez]} numberOfLines={1} importantForAccessibility="no" accessibilityElementsHidden>
-          {ad}
-        </Text>
-      ) : null}
       {daire}
       {ad ? (
-        <Text testID="daire-ad" style={s.daireAd} numberOfLines={1}>
+        <Text testID="daire-ad" style={[s.daireAd, { width: daireAdGenisligi(ad) }]} numberOfLines={1}>
           {ad}
         </Text>
       ) : null}
@@ -522,7 +517,7 @@ const s = StyleSheet.create({
   v18Pay: { padding: 3 },
   // #908 KK6: kısa adlı daire (ad sağda; solda görünmez eşi).
   daireAdSatir: { flexDirection: 'row', alignItems: 'center', gap: DAIRE_AD_BOSLUK },
-  daireAd: { fontFamily: yazi.ekstra, fontSize: 12, lineHeight: DAIRE_AD_YUKSEKLIK, color: haritaV32.pinAdi, maxWidth: 140, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
+  daireAd: { fontFamily: yazi.ekstra, fontSize: 12, lineHeight: DAIRE_AD_YUKSEKLIK, color: haritaV32.pinAdi, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
   // #908 KK1 · KK7: iki satırlı hap.
   ikiSatir: { flexDirection: 'row', alignItems: 'center', backgroundColor: renk.zemin, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
   ikiSatirSecili: { backgroundColor: renk.ana, shadowOpacity: 0.35, elevation: 6 },

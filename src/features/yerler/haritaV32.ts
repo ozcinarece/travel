@@ -39,10 +39,22 @@ export function haritaSeviyesi(bolge: HaritaBolgesi | null, onceki?: HaritaSeviy
  * (kümelenecek bölge yok; pinler asla anlamsız sayı kümelerine birleşmez). "Tüm {il}" seçiliyken yakın seviye ortaya iner
  * (v24 KK4 kuralı: tüm il görünümü daireyle).
  */
-export function etkinSeviye(o: { ham: HaritaSeviyesi; bolgeVar: boolean; tumIl: boolean }): HaritaSeviyesi {
+export function etkinSeviye(o: { ham: HaritaSeviyesi; bolgeVar: boolean; tumIl: boolean; bolgeSecili?: boolean }): HaritaSeviyesi {
   if (o.ham === 'uzak' && !o.bolgeVar) return 'orta';
+  // KK5: kümeye (ya da bölge hapına) dokununca o bölgeye sığdırılır; zincirleme bölge 30 km'yi aşsa da görünüm uzak kalıp
+  // aynı bölgeyi yine küme olarak göstermesin — bölge seçiliyken (elle gezinme yokken) uzak seviye ortaya iner.
+  if (o.ham === 'uzak' && o.bolgeSecili) return 'orta';
   if (o.ham === 'yakin' && o.tumIl) return 'orta';
   return o.ham;
+}
+
+/**
+ * KK8 (kanvas `Harita_v32_Zoom` · `Harita_v32_Secili`): otel her seviyede ev ikonlu "Otel" hapı. Ek pinlerdeki ev dairesi
+ * (`v24OtelPini(…, 'daire')`) hapa çevrilir; değişiklik yoksa aynı dizi.
+ */
+export function otelHapa(pinler: HaritaPini[]): HaritaPini[] {
+  if (!pinler.some((p) => p.tur === 'daire' && p.hapRozet === 'ev')) return pinler;
+  return pinler.map((p) => (p.tur === 'daire' && p.hapRozet === 'ev' ? { ...p, tur: 'hap' as const } : p));
 }
 
 /** Seviyenin pin biçimi (otel ve ek pinler için): uzak ve orta daire, yakın hap. */

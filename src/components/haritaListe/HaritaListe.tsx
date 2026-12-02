@@ -26,7 +26,8 @@ import { acikDurumu } from '@/features/mekan/panel';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { useTamYer } from '@/features/yerler/api';
 import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
-import { etkinSeviye, haritaSeviyesi, pinAltMetni, seviyeBicimi, seviyePinleri, yakinCakisanlar, yakinPinleri, type HaritaSeviyesi } from '@/features/yerler/haritaV32';
+import { etkinSeviye, haritaSeviyesi, otelHapa, pinAltMetni, seviyeBicimi, seviyePinleri, yakinCakisanlar, yakinPinleri, type HaritaSeviyesi } from '@/features/yerler/haritaV32';
+import { hareketiAzaltMi } from '@/ui/hareketTemel';
 import { basliktaDokun, geriTusu33, kartAltMetni, klavyeAcilincaHal, komsuHal, sayfaBasligi, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
 import { t } from '@/i18n';
 import { yonelmeEkli } from '@/lib/ek';
@@ -173,7 +174,9 @@ export function HaritaListe(p: Props) {
       klavyeRef.current = true;
       setKlavye(true);
       setHal(klavyeAcilincaHal);
+      // #908 KK3: kart kapanınca seçim de kalkar (kartiKapat ile aynı).
       setKart(null);
+      setVurgu(null);
     });
     const kapa = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => {
       klavyeRef.current = false;
@@ -206,7 +209,7 @@ export function HaritaListe(p: Props) {
   // #908 KK5–KK7: yakınlığa göre seviye (uzak: bölge kümeleri · orta: numaralı daire + kısa ad · yakın: iki satırlı hap); eşik
   // çevresinde korunur (işaretçiler sınırda gidip gelmesin). Bölge yoksa uzak ortaya, "Tüm {il}" seçiliyken yakın ortaya iner.
   const [seviyeHam, setSeviyeHam] = useState<HaritaSeviyesi>(() => haritaSeviyesi(p.ilkBolge ?? null));
-  const seviye = p.listendekiler ? 'orta' : etkinSeviye({ ham: seviyeHam, bolgeVar: bolgeler.length >= 2, tumIl: !elle && seciliBolge === 'tum' });
+  const seviye = p.listendekiler ? 'orta' : etkinSeviye({ ham: seviyeHam, bolgeVar: bolgeler.length >= 2, tumIl: !elle && seciliBolge === 'tum', bolgeSecili: !elle && seciliBolge !== 'tum' });
   const bicim = seviyeBicimi(seviye);
 
   const sigdirAt = useCallback((noktalar: Konum[]) => {
@@ -273,7 +276,7 @@ export function HaritaListe(p: Props) {
     if (p.listendekiler) return [...p.listendekiler.pinler, ...konumP];
     const pinli = p.pinsiz && p.pinsiz.size > 0 ? gecenler.filter((y) => !p.pinsiz!.has(y.place_id)) : gecenler;
     const yerPinleri = seviyePinleri({ yerler: pinli, seviye, bolgeler, listede: p.listede, altMetin: (id) => pinAltlari.get(id) ?? '', ekleyen: p.ekleyen, secili: uzakSecili });
-    return [...(p.ekPinler?.(bicim) ?? []), ...yerPinleri, ...konumP];
+    return [...otelHapa(p.ekPinler?.(bicim) ?? []), ...yerPinleri, ...konumP];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.listendekiler, p.ekPinler, p.pinsiz, bicim, seviye, bolgeler, gecenler, p.listede, p.ekleyen, pinAltlari, uzakSecili, konum]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin hep çizilir.
@@ -333,12 +336,13 @@ export function HaritaListe(p: Props) {
     const i = satirlar.findIndex((x) => x.place_id === id);
     if (i < 0) return;
     bekleyenKaydirma.current = null;
-    liste.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0 });
+    liste.current?.scrollToIndex({ index: i, animated: !hareketiAzaltMi(), viewPosition: 0 });
   }, [kaydirSayac, satirlar]);
   // Satır henüz ölçülmediyse tahmini konuma kaydırılır, ardından bir kez yeniden denenir.
   const kaydirilamadi = useCallback((e: { index: number }) => {
-    liste.current?.scrollToOffset({ offset: e.index * TAHMINI_SATIR, animated: true });
-    setTimeout(() => liste.current?.scrollToIndex({ index: e.index, animated: true, viewPosition: 0 }), 150);
+    const animated = !hareketiAzaltMi();
+    liste.current?.scrollToOffset({ offset: e.index * TAHMINI_SATIR, animated });
+    setTimeout(() => liste.current?.scrollToIndex({ index: e.index, animated, viewPosition: 0 }), 150);
   }, []);
 
   // Kart kapanınca seçim de kalkar (pin seçili kalıp listede karşılığı görünmesin, KK3).
@@ -561,7 +565,7 @@ export function HaritaListe(p: Props) {
           const ekleniyor = !listede(kartYer.place_id);
           satirDegistir(kartYer);
           // #909 KK5 ile aynı: "+ Ekle" sonrası kart kapanır, yer tikli pin olur ("Hangi güne koyalım?" bildirimi görünür kalır).
-          if (ekleniyor) setKart(null);
+          if (ekleniyor) kartiKapat();
         }} onAyrinti={() => satirAc(kartYer)} onKapat={kartiKapat} />, onKapat: kartiKapat } : null}
         ustunde={klavye ? null : <KonumumDugmesi33 onPress={konumumaGit} izinYok={izin === 'reddedildi'} yukleniyor={konumIstek && izin === 'verildi' && !konum} />}
         govde={({ kaydirilabilir, kaydirma, jest }) =>

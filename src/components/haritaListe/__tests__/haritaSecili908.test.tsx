@@ -4,7 +4,7 @@
 // dokununca bölgeye yakınlaşır ve bölge hapı seçilir. KK6–KK7 orta / yakın seviye pinleri. KK8 tik her seviyede.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { FlatList, StyleSheet } from 'react-native';
+import { FlatList, Keyboard, StyleSheet } from 'react-native';
 
 import { bolgeHesapla } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini } from '@/components/harita/tipler';
@@ -123,6 +123,25 @@ describe('#908 seçili durum', () => {
     fireEvent.press(screen.getByTestId('v33-kart-kapat'));
     expect(mockHarita.son.seciliId).toBeNull();
   });
+
+  it('KK3: "+ Ekle" kartı kapatınca ve klavye açılınca seçim de kalkar', () => {
+    const dinleyiciler: Record<string, () => void> = {};
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((olay: string, f: () => void) => {
+      dinleyiciler[olay] = f;
+      return { remove: () => undefined };
+    }) as unknown as typeof Keyboard.addListener);
+    kur();
+    pinBas('o:p1');
+    expect(mockHarita.son.seciliId).toBe('o:p1');
+    fireEvent.press(screen.getByTestId('v33-kart-ekle'));
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    expect(mockHarita.son.seciliId).toBeNull();
+    pinBas('o:p2');
+    expect(mockHarita.son.seciliId).toBe('o:p2');
+    act(() => (dinleyiciler.keyboardWillShow ?? dinleyiciler.keyboardDidShow)());
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    expect(mockHarita.son.seciliId).toBeNull();
+  });
 });
 
 describe('#908 yakınlaştıkça ayrıntı', () => {
@@ -139,6 +158,9 @@ describe('#908 yakınlaştıkça ayrıntı', () => {
     bolgeye(90);
     pinBas('b:bolge:p1');
     expect(screen.getByTestId('bolge-bolge:p1').props.accessibilityState).toEqual({ selected: true });
+    // Sığdırma sonrası alan hâlâ geniş olsa da (zincirleme bölge) kümeler yerine bölgenin yerleri çizilir.
+    bolgeye(50);
+    expect(turler()).toEqual(['daire:o:p1', 'daire:o:p2']);
     expect(mockHarita.son.sigdir?.noktalar).toEqual([
       { lat: 40.742, lng: 31.611 },
       { lat: 40.736, lng: 31.6 },

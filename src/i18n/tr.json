@@ -412,7 +412,10 @@
   },
   "harita": {
     "anahtarYok": "Harita anahtarı tanımlı değil",
-    "secili": "seçili"
+    "secili": "seçili",
+    "yaklasik": "yaklaşık",
+    "saat": "{n} saat",
+    "dakika": "{n} dakika"
   },
   "takvim": {
     "baslikGidis": "Gidiş günü seç",
