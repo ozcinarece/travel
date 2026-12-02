@@ -409,6 +409,8 @@ export function HaritaListe(p: Props) {
   const yerBas = (placeId: string) => {
     const ekran = p.haritadan?.pinBul?.(placeId) ?? null;
     if (ekran) return pinBas(ekran);
+    // #908 × #909 KK4: uzak seviyede satırlar bölge kümesinde, `o:` pini yok — listedeki satır yine o satırın yolundan açılır.
+    if (yerler.some((y) => y.place_id === placeId)) return pinBas(`o:${placeId}`);
     const pin = haritadakiPin(placeId, tumPinler);
     // Listemizdeki ek pinin (m:) yolu yoksa (sihirbaz) kart "✓ Eklendi" ile açılır.
     if (pin && (pin.startsWith('o:') || p.onEkPinBas)) return pinBas(pin);

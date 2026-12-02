@@ -101,3 +101,41 @@ describe('#908 seçili pin × #909 Google yeri', () => {
     expect((boy + 2 * IKI_SATIR_PAY) * (1 - h.y)).toBeCloseTo(IKI_SATIR_PAY);
   });
 });
+
+describe('#908 uzak seviye × #909 KK4', () => {
+  it('uzakta (satır bölge kümesinde) listedeki satırın Google yerine dokununca Google kartı değil o satırın kartı açılır', () => {
+    mockTamYer.mockImplementation((id) => ({ data: id === YER.place_id ? { ...GOOGLE, place_id: YER.place_id, ad: 'Google Adı' } : id === GOOGLE.place_id ? GOOGLE : undefined }));
+    render(
+      <HaritaListe
+        testID="kap"
+        yerler={[YER, { ...YER, place_id: 'test-satir-2', ad: 'Uzak Göl', no: 2, lat: 40.61, lng: 31.28, ilce: 'Mudurnu' }]}
+        kategoriler={null}
+        ipucuAnahtari="test908909u"
+        kategori={null as never}
+        onKategori={() => undefined}
+        ilAdi="Bolu"
+        otel={OTEL}
+        merkez={OTEL}
+        ilkMerkez={OTEL}
+        ilkZoom={8}
+        ilkBolge={{ merkez: OTEL, yaricapM: 60000, latDelta: 1, lngDelta: 1, zoom: 8 }}
+        tz="Europe/Istanbul"
+        listede={() => false}
+        onDegistir={() => undefined}
+        onAc={() => undefined}
+        haritadan={{ onEkle: jest.fn(), onCikar: jest.fn(), onAc: jest.fn(), onHata: jest.fn() }}
+      />,
+    );
+    // Uzak seviye: satırlar bölge kümelerinde, kendi `o:` pinleri yok.
+    expect(mockHarita.son.pinler?.some((p) => p.tur === 'bolge')).toBe(true);
+    expect(mockHarita.son.pinler?.some((p) => p.id === `o:${YER.place_id}`)).toBe(false);
+    act(() => mockHarita.son.onYerBas?.(YER.place_id));
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Çarşı');
+    expect(mockHarita.son.pinler?.some((p) => p.tur === 'google')).toBe(false);
+    expect(mockHarita.son.seciliId).toBe(`o:${YER.place_id}`);
+    // Satır olmayan Google yeri uzakta da Google kartıyla açılır.
+    act(() => mockHarita.son.onYerBas?.(GOOGLE.place_id));
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
+    expect(mockHarita.son.pinler?.some((p) => p.tur === 'google')).toBe(true);
+  });
+});
