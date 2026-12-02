@@ -17,7 +17,7 @@
 // Eklenen eşya bu gezinin çantasına (işaretsiz) ve Eşya listeme bu gezinin türüyle girer (aynı adlı eşya listede varsa o
 // kullanılır, ikinci kez yazılmaz). Aynı ad bu kategoride çantada varsa eklenmez, mevcut satır vurgulanır (KK10).
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { BenimCantam } from '@/components/canta/BenimCantam';
 import { CantaBandi, CantaBasligiV28, CantaSekmeleri, type CantaKipi } from '@/components/canta/CantaParcalari';
@@ -289,11 +289,13 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   // #932 KK11: bant artısıyla kategoriye ekleme. Önce Eşya listeme (aynı adlı eşya varsa o; yoksa bu gezinin türüyle), sonra bu
   // gezinin çantasına işaretsiz. Madde eklenemeyip yeniden denenince eşya listeye ikinci kez yazılmaz.
   const kategoriyeYazilan = useRef<{ ad: string; id: string } | null>(null);
+  // #951 KK5: ortaktan üstlendiğim aynı kategorideki eşya da "zaten var" sayılır (çantamda, "Üstlendiklerin" bandında).
+  const cantamdakiler = useMemo(() => [...maddeler, ...benimOrtak], [maddeler, benimOrtak]);
   const ekleme = useKategoriyeEkle({
     // Eşya listesi yüklenmediyse (ya da okunamadıysa) ekleme sırasında okunur; okunamazsa bantta "Kaydedilemedi · Tekrar dene"
     // (Ekle sessiz kalmaz).
     hazir: true,
-    mevcut: (ad, k) => !!kategorideAyni(maddeler, ad, k),
+    mevcut: (ad, k) => !!kategorideAyni(cantamdakiler, ad, k),
     ekle: async (ad, k) => {
       hataKapat();
       let liste = esyalar.data;
