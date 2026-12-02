@@ -17,7 +17,7 @@ describe('#389 metin kalıpları', () => {
   });
 
   it('KK2 · KK5: yeni metinler', () => {
-    expect(tr.harcama.bosMetin).toBe('Yol, yemek, bilet… Kim ne ödediyse ekle; kim kime ne borçlu, burada görürsünüz.');
+    expect(tr.harcama.bosMetin).toBe('Yol, yemek, bilet… Kim ne ödediyse ekle; kim kime ne borçlu, burada görürsün.');
     expect(tr.davet.og.aciklama).toBe('Günleri ve durakları gör, sen de katıl.');
   });
 });
