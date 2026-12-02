@@ -768,7 +768,7 @@
     "durakYokKart": "durak yok",
     "bosKisa": "boş",
     "gunuSil": "Günü kaldır",
-    "sonGun": "Tek gün silinemez."
+    "sonGun": "Tek gün kaldırılamaz."
   },
   "program": {
     "altTarihsiz": "tarih yok",

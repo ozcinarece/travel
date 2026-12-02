@@ -34,6 +34,12 @@ describe('#1005', () => {
   it('KK1: ⋯ menüsündeki satır açtığı sayfadaki eylemle aynı fiil: "Günü kaldır"', () => {
     expect(t('gunler.gunuSil')).toBe('Günü kaldır');
     expect(t('gunMenusu.kaldir')).toBe('Bu günü kaldır');
+    // ⋯ satırı ve tek günlük gezideki ipucu aynı fiili kullanır: "kaldır"; "sil" geçmez.
+    expect(t('gunler.sonGun')).toBe('Tek gün kaldırılamaz.');
+    for (const metin of [t('gunler.gunuSil'), t('gunler.sonGun'), t('gunMenusu.kaldir'), t('gunMenusu.tekGun')]) {
+      expect(metin).toMatch(/kaldır/i);
+      expect(metin).not.toMatch(/sil/i);
+    }
   });
 
   it('KK2: tek günlük gezide pasif "Durakları başka güne taşı"nın ipucu "Taşıyacak başka gün yok." (durak olsa da)', () => {

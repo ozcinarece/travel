@@ -1803,7 +1803,7 @@ function ProgramSekmesi({
                 { etiket: t('program.liste.baslangic'), onPress: () => setBaslangicMenu(true) },
                 { etiket: t('gunOteli.menu'), onPress: otelAc },
                 // #554 KK4: en altta çizgiyle ayrık, kırmızı satır → #905 KK1: gün menüsü. #1005 KK1: adı "Günü kaldır" (açtığı
-                // sayfadaki eylemle aynı fiil). #570 KK4: tek günlük gezide pasif, ipucu "Tek gün silinemez.".
+                // sayfadaki eylemle aynı fiil). #570 KK4: tek günlük gezide pasif, ipucu "Tek gün kaldırılamaz.".
                 { etiket: t('gunler.gunuSil'), onPress: () => menudenGunMenusu(gun), tehlike: true, ayrac: true, pasif: tekGun, ipucu: tekGun ? t('gunler.sonGun') : undefined },
               ]
             : []

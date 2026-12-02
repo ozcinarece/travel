@@ -149,6 +149,8 @@ begin
       and start_date <= (d.old ->> 'bitis')::date
       and (not (d.old ? 'bitis_sonra') or end_date is not distinct from (d.old ->> 'bitis_sonra')::date);
   -- #1005 KK-ek1: sırasız geri alda eski bitiş son günden önce kalabilir (ya da KK4 koşulu tutmaz): bitiş en az son günün tarihi.
+  -- Bu adım KK4'ün "arada değişen bitişe dokunma" kuralından önce gelir: her gün gezinin tarih aralığına sığmak zorunda olduğu
+  -- için bitiş son günden önceyse (arada biri değiştirmiş olsa da) son güne çekilir; yalnız ileri, bitişi hiç kısaltmaz.
   update public.trips x set end_date = m.son
     from (select max(y.date) as son from public.days y where y.trip_id = d.trip_id) m
     where x.id = d.trip_id and x.end_date is not null and m.son is not null and x.end_date < m.son;

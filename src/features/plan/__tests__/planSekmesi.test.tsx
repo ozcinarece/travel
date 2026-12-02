@@ -508,7 +508,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     return f;
   };
 
-  it('#905 · #570 KK4: tek günlük gezide ⋯ "Günü sil" pasif, ipucu "Tek gün silinemez."; dokununca gün menüsü açılmaz', async () => {
+  it('#905 · #570 KK4: tek günlük gezide ⋯ "Günü sil" pasif, ipucu "Tek gün kaldırılamaz."; dokununca gün menüsü açılmaz', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(tekGunlu(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     const { getByText, getByLabelText, queryByText, qc } = ciz();
@@ -518,7 +518,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     const satirEl = getByText(t('gunler.gunuSil')).parent!.parent!;
     expect(satirEl.props.accessibilityState).toMatchObject({ disabled: true });
     expect(satirEl.props.accessibilityHint).toBe(t('gunler.sonGun'));
-    expect(t('gunler.sonGun')).toBe('Tek gün silinemez.');
+    expect(t('gunler.sonGun')).toBe('Tek gün kaldırılamaz.');
     fireEvent.press(getByText(t('gunler.gunuSil')));
     await new Promise((c) => setTimeout(c, 700));
     expect(queryByText(t('gunMenusu.kaldir'))).toBeNull();
