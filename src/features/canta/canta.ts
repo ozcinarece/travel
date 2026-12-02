@@ -405,6 +405,41 @@ export function ustlendiklerim(ortak: readonly CantaMaddesi[], benId: string | u
   return benId ? ortak.filter((m) => m.getiren_id === benId) : [];
 }
 
+// ---------------------------------------------------------------- #968 Çanta v37: ortak liste Benim çantam düzeninde
+
+/**
+ * #968 KK1: ortak madde kategori bandına göre; kategorisi olmayan eski ortak madde (Hızlı ekle öncesi) "Diğer" bandında. Ortak
+ * maddede özel kategori yok (veritabanı kısıtı).
+ */
+export function ortakKategorili<T extends { kategori: string | null; kategori_id: string | null }>(ortak: readonly T[]): T[] {
+  return ortak.map((m) => (m.kategori || m.kategori_id ? m : { ...m, kategori: DIGER }));
+}
+
+/** #968 KK1: ortak listenin kategori grupları (Benim çantam ile aynı sıra: başlığa göre, "Diğer" en sonda). */
+export function ortakGruplari(ortak: readonly CantaMaddesi[]): Grup<CantaMaddesi>[] {
+  return kategoriGruplari(ortakKategorili(ortak), []);
+}
+
+/** #968 KK2: "Sadece benimkiler" süzgeci — getireni ben olanlar. */
+export function sadeceBenimkiler(ortak: readonly CantaMaddesi[], benId: string | undefined, acik: boolean): CantaMaddesi[] {
+  return acik ? ustlendiklerim(ortak, benId) : [...ortak];
+}
+
+/** #968 KK4: "Kim getirecek?" sayfasında kişi başına üstlendiği ortak eşya sayısı. */
+export function ustlenmeSayilari(ortak: readonly CantaMaddesi[]): Map<string, number> {
+  const sayi = new Map<string, number>();
+  for (const m of ortak) if (m.getiren_id) sayi.set(m.getiren_id, (sayi.get(m.getiren_id) ?? 0) + 1);
+  return sayi;
+}
+
+/**
+ * #968 KK5: getireni kim değiştirebilir (veritabanı kuralıyla aynı, `canta_maddeleri_ustlenen_yetkisi`): üstlenilmemişse her üye;
+ * üstlenilmişse yalnız getiren ya da gezi yöneticisi.
+ */
+export function getireniDegistirebilir(m: { getiren_id: string | null }, benId: string | undefined, yonetici: boolean): boolean {
+  return !m.getiren_id || (!!benId && m.getiren_id === benId) || yonetici;
+}
+
 /**
  * KK5 (Parça 2 sonrası): listedeki eşyanın adı ortak listede varsa getireni. Getiren bensem eşya zaten çantamdadır (tekrar
  * eklenmez); başkasıysa satır işaretsiz gelir ve altında "Ortak listede · {ad} getiriyor" yazar. Üstlenilmeyen ortak madde

@@ -411,6 +411,18 @@ export const cantaV36 = {
 } as const;
 
 /**
+ * #968 (UX önerileri kanvası r47 `Canta_v37_Ortak` · `Canta_v37_KimGetirecek`): ortak listede küçük kırmızı "Üstlenilmedi"
+ * etiketi (zemin, yazı; "Kimse getirmesin" de bu kırmızı), "Sen ⌄" hapının açık mavi zemini ve chevron rengi; diğer kişilerin
+ * hapı `cantaV20.hapZemin`.
+ */
+export const cantaV37 = {
+  ustlenilmediZemin: '#FDE8E8',
+  ustlenilmedi: '#C53B3B',
+  benHapZemin: '#EEF3FF',
+  chevron: '#5B6178',
+} as const;
+
+/**
  * #903 KK1 (UX önerileri kanvası `YerEkle_v31_GuneYerlestir`): "Hangi güne koyalım?" koyu bildirimi. Zemin Gece, tik dairesi ve
  * "Geri al" Mandalina; ikincil metin, kutu çizgisi, önerilen gün çerçevesi ve alt yazısı.
  */
