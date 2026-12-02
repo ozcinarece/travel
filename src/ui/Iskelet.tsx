@@ -36,13 +36,21 @@ export function veriBekleniyor(sorgu: { data?: unknown; isError?: boolean }): bo
  * KK2: veri `ISKELET.esik` (300 ms) içinde gelirse iskelet hiç görünmez (`bekle` → `icerik`, solma yok). Gelmezse `iskelet`;
  * `yukleniyor` (ekranın bütün sorguları) bitince tek seferde `icerik` ve içerik solarak gelir (`solarak`). İçerik bir kez
  * göründükten sonra iskelet geri gelmez (yenileme kendi göstergesiyle).
+ *
+ * #1000 Ürün cevabı 3 (KK2'nin tek istisnası): `ustSinir` verilirse ekran en çok `ISKELET.ustSinir` (3 sn) tek parça bekler.
+ * Süre dolduğunda `zorunlu` (onsuz çizilemeyen; ör. açılış kararı) bitmişse ekran `icerik`e geçer ve `sinirla` true olur:
+ * gelen bölümler çizilir, hâlâ bekleyen bölüm kendi yerinde iskelet kalır (`useBolumIskelette`).
  */
-export function useIskelet(yukleniyor: boolean): { evre: IskeletEvresi; solarak: boolean } {
+export function useIskelet(yukleniyor: boolean, ustSinir?: { zorunlu: boolean }): { evre: IskeletEvresi; solarak: boolean; sinirla: boolean } {
   const [evre, setEvre] = useState<IskeletEvresi>(() => (yukleniyor ? 'bekle' : 'icerik'));
   const [solarak, setSolarak] = useState(false);
+  const [sinirDoldu, setSinirDoldu] = useState(false);
+  const [sinirla, setSinirla] = useState(false);
+  const sinirli = ustSinir !== undefined;
   // "Önceki render" deseni: veri gelince aynı çizimde içerik (iskelet bir kare fazladan kalmaz).
-  if (!yukleniyor && evre !== 'icerik') {
+  if (evre !== 'icerik' && (!yukleniyor || (sinirDoldu && !ustSinir?.zorunlu))) {
     setSolarak(evre === 'iskelet');
+    setSinirla(yukleniyor);
     setEvre('icerik');
   }
   useEffect(() => {
@@ -50,7 +58,26 @@ export function useIskelet(yukleniyor: boolean): { evre: IskeletEvresi; solarak:
     const z = setTimeout(() => setEvre('iskelet'), ISKELET.esik);
     return () => clearTimeout(z);
   }, [evre]);
-  return { evre, solarak };
+  // Üst sınır ekran açılınca başlar; içerik gelince (kalıcı) temizlenir.
+  const icerikte = evre === 'icerik';
+  useEffect(() => {
+    if (!sinirli || icerikte) return;
+    const z = setTimeout(() => setSinirDoldu(true), ISKELET.ustSinir);
+    return () => clearTimeout(z);
+  }, [sinirli, icerikte]);
+  return { evre, solarak, sinirla };
+}
+
+/**
+ * #1000 Ürün cevabı 3: bölüm kendi yerinde iskelet mi. Ekran iskeletteyken bütün bölümler iskelette; üst sınırla içeriğe
+ * geçilince (`sinirla`) hâlâ bekleyen (deneyen) bölüm iskelette kalır, bitince (veri, hata ya da boş) kendi haline geçer ve
+ * iskelet o bölüme bir daha gelmez.
+ */
+export function useBolumIskelette(iskelet: { evre: IskeletEvresi; sinirla: boolean }, bekliyor: boolean): boolean {
+  const [geldi, setGeldi] = useState(false);
+  const icerikte = iskelet.evre === 'icerik';
+  if (icerikte && !bekliyor && !geldi) setGeldi(true);
+  return iskelet.evre === 'iskelet' || (icerikte && iskelet.sinirla && bekliyor && !geldi);
 }
 
 // ——— Blok (KK1) ———
@@ -117,9 +144,12 @@ export function IskeletBlok({
 
 const NabizBaglami = createContext<SharedValue<number> | null>(null);
 
-/** KK5: nabız yalnız iskelet görünürken ve "Hareketi azalt" kapalıyken atar; azaltta bloklar sabit (opaklık 1). */
-export function nabizAtar(evre: IskeletEvresi, azalt: boolean): boolean {
-  return evre === 'iskelet' && !azalt;
+/**
+ * KK5: nabız yalnız iskelet görünürken ve "Hareketi azalt" kapalıyken atar; azaltta bloklar sabit (opaklık 1). `bolumBekliyor`:
+ * üst sınırdan sonra kendi yerinde iskelet kalan bölüm varken de atar (Ürün cevabı 3).
+ */
+export function nabizAtar(evre: IskeletEvresi, azalt: boolean, bolumBekliyor = false): boolean {
+  return (evre === 'iskelet' || bolumBekliyor) && !azalt;
 }
 
 /** Web'de görünmez ama ekran okuyucunun okuduğu alan (yalnız duyuru için). */
@@ -130,10 +160,25 @@ const GORUNMEZ: ViewStyle = { position: 'absolute', width: 1, height: 1, margin:
  * duyuru; web'de rolsüz kapsayıcının `aria-label`'ı okunmadığından görünmez `role="status"` · `aria-live="polite"` alanına bir
  * kez yazılır, içerik gelince boşalır). KK5: içindeki bütün `IskeletNabzi`'ler tek bir opaklık değerini paylaşır, birlikte atar.
  */
-export function IskeletKapsayici({ evre, etiket, children, style, testID }: { evre: IskeletEvresi; etiket: string; children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+export function IskeletKapsayici({
+  evre,
+  etiket,
+  children,
+  style,
+  testID,
+  bolumBekliyor = false,
+}: {
+  evre: IskeletEvresi;
+  etiket: string;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+  /** Üst sınırdan sonra kendi yerinde iskelet kalan bölüm var: nabız sürer, kapsayıcı meşgul (Ürün cevabı 3). */
+  bolumBekliyor?: boolean;
+}) {
   const azalt = useHareketiAzalt();
   const opaklik = useSharedValue(1);
-  const atar = nabizAtar(evre, azalt);
+  const atar = nabizAtar(evre, azalt, bolumBekliyor);
   useEffect(() => {
     if (!atar) {
       cancelAnimation(opaklik);
@@ -157,7 +202,7 @@ export function IskeletKapsayici({ evre, etiket, children, style, testID }: { ev
   if (evre === 'iskelet' && !gorundu) setGorundu(true);
   const webDuyuru = gorundu && evre !== 'icerik' ? etiket : '';
 
-  const mesgul = evre !== 'icerik';
+  const mesgul = evre !== 'icerik' || bolumBekliyor;
   return (
     <NabizBaglami.Provider value={opaklik}>
       {/* Canlı alan ilk çizimden beri yerinde olmalı (metni sonradan yazılınca okunur) ve `aria-busy` kapsayıcının dışında

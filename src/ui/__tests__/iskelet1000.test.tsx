@@ -11,7 +11,7 @@ import { t } from '@/i18n';
 import { iskelet, renk } from '@/theme';
 import { ISKELET, nabizAnimasyonu } from '@/ui/hareket';
 import { FotoSolmaSuresi } from '@/ui/hareketTemel';
-import { IskeletBlok, IskeletIcerik, IskeletKapsayici, IskeletNabzi, nabizAtar, sorgularBekleniyor, useIskelet, veriBekleniyor, yaziKosesi, type IskeletEvresi } from '@/ui/Iskelet';
+import { IskeletBlok, IskeletIcerik, IskeletKapsayici, IskeletNabzi, nabizAtar, sorgularBekleniyor, useBolumIskelette, useIskelet, veriBekleniyor, yaziKosesi, type IskeletEvresi } from '@/ui/Iskelet';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 // "Hareketi azalt" canlı: ayar değişince abone bileşenler yeniden çizilir (gerçek `useHareketiAzalt` gibi bir dış depo).
@@ -49,7 +49,7 @@ describe('KK2 · KK7: 300 ms eşiği', () => {
     act(() => jest.advanceTimersByTime(ISKELET.esik - 1));
     expect(result.current.evre).toBe('bekle');
     rerender({ y: false });
-    expect(result.current).toEqual({ evre: 'icerik', solarak: false });
+    expect(result.current).toEqual({ evre: 'icerik', solarak: false, sinirla: false });
     // Eşik sonradan dolsa da iskelet gelmez.
     act(() => jest.advanceTimersByTime(ISKELET.esik * 2));
     expect(result.current.evre).toBe('icerik');
@@ -60,12 +60,12 @@ describe('KK2 · KK7: 300 ms eşiği', () => {
     act(() => jest.advanceTimersByTime(ISKELET.esik));
     expect(result.current.evre).toBe('iskelet');
     rerender({ y: false });
-    expect(result.current).toEqual({ evre: 'icerik', solarak: true });
+    expect(result.current).toEqual({ evre: 'icerik', solarak: true, sinirla: false });
   });
 
   it('veri baştan hazırsa (önbellek) doğrudan içerik', () => {
     const { result } = renderHook(() => useIskelet(false));
-    expect(result.current).toEqual({ evre: 'icerik', solarak: false });
+    expect(result.current).toEqual({ evre: 'icerik', solarak: false, sinirla: false });
   });
 });
 
@@ -118,6 +118,76 @@ describe('KK2 · KK7: ekranın bütün sorguları bitince tek seferde kalkar', (
     expect(ekran.queryByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeNull();
     expect(ekran.queryByTestId('davet')).not.toBeNull();
     expect(ekran.queryByTestId('gezi')).not.toBeNull();
+  });
+});
+
+describe('#1000 Ürün cevabı 3: üst sınır 3 sn (KK2\'nin tek istisnası)', () => {
+  type P = { y: boolean; zorunlu: boolean };
+  const kur = (ilk: P) => renderHook(({ y, zorunlu }: P) => useIskelet(y, { zorunlu }), { initialProps: ilk });
+
+  it('3 sn dolunca bir bölüm hâlâ bekliyorsa da içerik çizilir (`sinirla`); hemen öncesinde iskelet', () => {
+    expect(ISKELET.ustSinir).toBe(3000);
+    const { result } = kur({ y: true, zorunlu: false });
+    act(() => jest.advanceTimersByTime(ISKELET.ustSinir - 1));
+    expect(result.current.evre).toBe('iskelet');
+    act(() => jest.advanceTimersByTime(1));
+    expect(result.current).toEqual({ evre: 'icerik', solarak: true, sinirla: true });
+  });
+
+  it('zorunlu bekleme (açılış kararı) sürerken üst sınır içeriği açmaz; zorunlu bitince açar', () => {
+    const { result, rerender } = kur({ y: true, zorunlu: true });
+    act(() => jest.advanceTimersByTime(ISKELET.ustSinir * 2));
+    expect(result.current.evre).toBe('iskelet');
+    rerender({ y: true, zorunlu: false });
+    expect(result.current).toEqual({ evre: 'icerik', solarak: true, sinirla: true });
+  });
+
+  it('her şey 3 sn\'den önce biterse tek seferde kalkar (`sinirla` yok), üst sınır zamanlayıcısı temizlenir', () => {
+    const { result, rerender } = kur({ y: true, zorunlu: false });
+    expect(jest.getTimerCount()).toBe(2);
+    act(() => jest.advanceTimersByTime(1000));
+    rerender({ y: false, zorunlu: false });
+    expect(result.current).toEqual({ evre: 'icerik', solarak: true, sinirla: false });
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('üst sınır verilmezse (Gezilerim) 3 sn\'den sonra da iskelet kalır', () => {
+    const { result } = renderHook(() => useIskelet(true));
+    act(() => jest.advanceTimersByTime(ISKELET.ustSinir * 3));
+    expect(result.current.evre).toBe('iskelet');
+  });
+
+  it('bölüm: ekran iskeletteyken iskelette; üst sınırdan sonra bekleyen bölüm iskelette kalır, gelince bir daha dönmez', () => {
+    type B = { evre: IskeletEvresi; sinirla: boolean; bekliyor: boolean };
+    const { result, rerender } = renderHook(({ evre, sinirla, bekliyor }: B) => useBolumIskelette({ evre, sinirla }, bekliyor), {
+      initialProps: { evre: 'bekle', sinirla: false, bekliyor: true },
+    });
+    expect(result.current).toBe(false);
+    rerender({ evre: 'iskelet', sinirla: false, bekliyor: true });
+    expect(result.current).toBe(true);
+    rerender({ evre: 'icerik', sinirla: true, bekliyor: true });
+    expect(result.current).toBe(true);
+    // Hata ya da boş da "bitti" sayılır: bölüm kendi haline geçer.
+    rerender({ evre: 'icerik', sinirla: true, bekliyor: false });
+    expect(result.current).toBe(false);
+    rerender({ evre: 'icerik', sinirla: true, bekliyor: true });
+    expect(result.current).toBe(false);
+  });
+
+  it('bölüm: tek seferde kalkan ekranda (üst sınırsız) sonradan başlayan yükleme iskelet getirmez', () => {
+    const { result } = renderHook(() => useBolumIskelette({ evre: 'icerik', sinirla: false }, true));
+    expect(result.current).toBe(false);
+  });
+
+  it('kendi yerinde iskelet kalan bölüm varken nabız sürer, kapsayıcı meşgul', () => {
+    expect(nabizAtar('icerik', false, true)).toBe(true);
+    expect(nabizAtar('icerik', true, true)).toBe(false);
+    const { getByTestId } = render(
+      <IskeletKapsayici evre="icerik" bolumBekliyor etiket={t('iskelet.kesfet')} testID="kap">
+        <KesfetRafIskeleti />
+      </IskeletKapsayici>,
+    );
+    expect(getByTestId('kap').props['aria-busy']).toBe(true);
   });
 });
 

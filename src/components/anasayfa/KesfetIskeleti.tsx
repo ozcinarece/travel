@@ -1,19 +1,35 @@
 // #1000 KK3 (UX önerileri kanvası r49 `Iskelet_v49_Kesfet`): Keşfet (Ana v9) yüklenirken veriye bağlı bölümlerin blok
-// karşılığı. Logo, ♥, arama alanı ve alt menü gerçek haliyle ekranda kalır; buradakiler yalnız bloklar. Ölçüler kanvastan;
+// karşılığı. Logo, ♥, arama alanı ve alt menü gerçek haliyle ekranda kalır; buradakiler yalnız bloklar. "Yeni gezi oluştur"
+// satırı #753'te kalktığından iskelette de yok (Ürün cevabı 5). Ölçüler kanvastan;
 // kart ölçüleri gerçek kartla aynı sabitlerden (`v9.ts`), raf ölçüleri `RafV9` ile aynı.
 import { StyleSheet, View } from 'react-native';
 
 import { kartGenisligi, KART_ARALIK, KART_KOSE, KART_YUKSEKLIK } from '@/features/anasayfa/v9';
 import { IskeletBlok, IskeletNabzi } from '@/ui/Iskelet';
 
-/** Kartların altındaki 16 pt boşluk (kanvas; birden çok kartta sayfa noktalarının yeri: 10 + 6). */
-export const KART_ALTI = 16;
+/**
+ * KK5 · #1000 Ürün cevabı 4: kart yerinin yüksekliği (214). Kanvasta kart ile arama alanı arası 18 pt (arama alanının kendi
+ * üst boşluğu); iskelette sayfa noktalarının (16 pt) yeri tutulmaz. Birden çok kart gelince noktalar 16 pt ekler: içerik
+ * iskeletten uzun olur, yukarıdaki öğeler oynamaz. Ekran beklemeyle açıldıysa içerik kart yeri de en az bu kadardır (hata
+ * satırı kısa kalıp arama alanını yukarı çekmesin).
+ */
+export const KESFET_KART_YERI = KART_YUKSEKLIK;
 
 /**
- * KK5: kart yerinin toplam yüksekliği (214 + 16). İskelet bunu kaplar; ekran beklemeyle açıldıysa içerik kart yeri de en az bu
- * kadardır (tek kartta sayfa noktası yok, içerik 16 pt kısa kalır; `minHeight` ile arama alanı yerinde durur).
+ * #1000 Ürün cevabı 1 (kural notu: "başlık blok"): arama alanındaki "Yeni bir gezi mi?" başlığının (#901) yerinde tek satırlık
+ * blok. Gerçek başlık satırı boyunda: genişliği başlık yazısının genişliği (sarmalayan satır), yüksekliği yazı boyu (20), satırın
+ * ortasında. Çağıran bunu görünmez gerçek başlığın satırına koyar; yer gerçek başlıkla birebir aynı kalır.
  */
-export const KESFET_KART_YERI = KART_YUKSEKLIK + KART_ALTI;
+export function KesfetBaslikIskeleti() {
+  return (
+    <IskeletNabzi style={s.baslikBlok} testID="kesfet-iskelet-baslik">
+      <IskeletBlok tur="yazi" yukseklik={BASLIK_YAZI} />
+    </IskeletNabzi>
+  );
+}
+
+/** "Yeni bir gezi mi?" yazı boyu (#901 KK1: 20/800). */
+const BASLIK_YAZI = 20;
 
 /** Üst çubuktaki profil yuvarlağının yeri: 36 daire. */
 export function KesfetProfilIskeleti() {
@@ -26,7 +42,8 @@ export function KesfetProfilIskeleti() {
 
 /**
  * Kayan seyahat kartları: kart (390 pt ekranda 318×214, köşe 20) + sıradaki kartın ucu (60×214). Kartın içinde, alttan
- * 58'de ad 170×20, 36'da alt satır 104×12, 14'te iki 32 avatar yeri (2 pt beyaz kenar, 9 pt biner). Altında 16 pt boşluk.
+ * 58'de ad 170×20, 36'da alt satır 104×12, 14'te iki 32 avatar yeri (2 pt beyaz kenar, birbirine 9 pt biner; alt
+ * satıra ~10 pt binmeleri panodaki gibi, Ürün cevabı 5). Altında boşluk yok: arama alanı 18 pt aşağıda (sayfa noktalarının yeri tutulmaz).
  */
 export function KesfetKartIskeleti({ ekran }: { ekran: number }) {
   return (
@@ -88,8 +105,9 @@ export function KesfetRafIskeleti() {
 }
 
 const s = StyleSheet.create({
-  kartlar: { flexDirection: 'row', gap: KART_ARALIK, paddingHorizontal: 16, marginBottom: KART_ALTI, overflow: 'hidden' },
+  kartlar: { flexDirection: 'row', gap: KART_ARALIK, paddingHorizontal: 16, overflow: 'hidden' },
   kartSol: { position: 'absolute', left: 16 },
+  baslikBlok: { position: 'absolute', left: 0, right: 0, top: '50%', marginTop: -BASLIK_YAZI / 2 },
   yuzler: { flexDirection: 'row' },
   raf: { gap: 12 },
   rafBaslik: { paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },

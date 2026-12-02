@@ -42,6 +42,8 @@ export const SURE = {
  */
 export const ISKELET = {
   esik: 300,
+  /** #1000 Ürün cevabı 3: ekran en çok bu kadar tek parça bekler; sonra gelen bölümler çizilir, gelmeyen kendi yerinde iskelet. */
+  ustSinir: 3000,
   nabiz: 1200,
   nabizEnAz: 0.55,
   solma: SURE.liste,
