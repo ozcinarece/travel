@@ -194,7 +194,16 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     } else if (b.tip === 'ortaga') {
       ortagaGec.mutate(b.madde, { onError: () => hataGoster(tekrar) });
     } else if (b.tip === 'ata') {
-      ortakGuncelle.mutate({ id: b.madde.id, getiren_id: b.kisiId }, { onError: () => hataGoster(tekrar) });
+      // #968 KK5: bu arada başkası değiştirdiyse (yetki 42501) tekrar denenmez; liste yenilenir (mutasyonun `onSettled`'ı), satır
+      // bugünkü getireniyle görünür.
+      ortakGuncelle.mutate(
+        { id: b.madde.id, getiren_id: b.kisiId },
+        {
+          onError: (e) => {
+            if ((e as { code?: string } | null)?.code !== '42501') hataGoster(tekrar);
+          },
+        },
+      );
     } else if (b.madde.kapsam === 'ortak') {
       ortakGuncelle.mutate({ id: b.madde.id, getiren_id: b.kisiId }, { onError: () => hataGoster(tekrar) });
     } else {
@@ -453,11 +462,15 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     if (!m) return;
     setKimGetirecek(null);
     const ad = kisiId ? kisiAdi(kisiId) : '';
+    // Ad harfle bitmiyorsa (yönelme eki kurulamaz) ekten bağımsız "{eşya} → {kişi} getirecek".
+    const kisiye = kisiId ? yonelmeEkli(ad) : null;
     const metin = !kisiId
       ? t('canta.v37.birakildi', { ad: m.ad })
       : kisiId === benId
         ? t('canta.v37.sanaVerildi')
-        : t('canta.v37.verildi', { kisiye: yonelmeEkli(ad) ?? ad });
+        : kisiye
+          ? t('canta.v37.verildi', { kisiye })
+          : t('canta.ver.verildi', { ad: m.ad, kisi: ad });
     bekleyenBaslat({ tip: 'ata', madde: m, kisiId, metin });
   };
   // KK+P2-1: kaydırıp Sil — satır düşer, bantta "{ad} silindi" + "Geri al" (5 sn).

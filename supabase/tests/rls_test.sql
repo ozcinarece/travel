@@ -7615,6 +7615,27 @@ select pg_temp.hata_bekle($$update public.canta_maddeleri set getiren_id = null 
 select pg_temp.as_user(:O1);
 update public.canta_maddeleri set getiren_id = null where ad = 'Kamp ocağı';
 do $$ begin assert (select getiren_id from public.canta_maddeleri where ad = 'Kamp ocağı') is null, '#968 KK5: yönetici değiştirir'; end $$;
+-- #968 öz-inceleme 1: ortak eşya üstlenmiş üyeyi yönetim panelinden silen admin (gezinin sahibi değil) engellenmez; eşya
+-- "Üstlenilmedi"ye döner, silme tamamlanır.
+reset role;
+\set O5 '''80000000-0000-4000-8000-000000000015'''
+insert into auth.users (id, is_anonymous) values (:O5, false);
+insert into public.profiles (id, name, username) values (:O5, 'Selin', 'selin968o');
+set role authenticated;
+select pg_temp.as_user(:O5);
+select public.join_trip(:'ortak_token', 'Selin');
+update public.canta_maddeleri set getiren_id = auth.uid() where ad = 'Kamp ocağı';
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$ begin assert public.is_admin() and not public.is_owner(current_setting('test.ortak_trip')::uuid), '#968: admin gezinin sahibi değil'; end $$;
+select public.yonetim_hesap_sil(:O5);
+reset role;
+do $$ begin
+  assert not exists (select 1 from auth.users where id = '80000000-0000-4000-8000-000000000015'), '#968: admin hesabı sildi';
+  assert (select getiren_id is null from public.canta_maddeleri where ad = 'Kamp ocağı'), '#968: silinenin üstlendiği eşya Üstlenilmedi''ye döner';
+end $$;
+-- Getiren gezide değilse (ör. veri tutarsızlığı) boşaltma her üyeye açık; yine de üyeye başkasınınkini vermek kapalı (yukarıda).
+set role authenticated;
+select pg_temp.as_user(:O1);
 
 -- KK9: kişisel madde başkasına verilir → o kişi adına ortak satır, kişisel satır silinir; çantada işareti ve özel kategori düşer.
 select pg_temp.as_user(:O2);

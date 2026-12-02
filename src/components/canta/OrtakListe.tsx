@@ -111,8 +111,13 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
             accessibilityRole="checkbox"
             accessibilityState={{ checked: benimkiler }}
             accessibilityLabel={t('canta.v37.sadeceBenimkiler')}
-            onPress={() => setBenimkiler((x) => !x)}
-            hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+            onPress={() => {
+              // Süzgeç açılırken açık satır içi kutu kapanır (eklenen satır süzgeçte görünmez).
+              if (!benimkiler) ekleme?.kapat();
+              setBenimkiler((x) => !x);
+            }}
+            // Dokunma alanı ≥ 44 (satır ≈ 17 + 14 + 14).
+            hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
             testID="sadece-benimkiler">
             <Text style={s.suzgec}>{t('canta.v37.sadeceBenimkiler')}</Text>
           </Pressable>
@@ -128,7 +133,15 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                 baslik={g.baslik}
                 sayi={String(g.ogeler.length)}
                 etiket={t('canta.v36.bantEtiketi', { kategori: g.baslik, n: g.ogeler.length })}
-                onArti={ekleme ? () => ekleme.ac(k) : undefined}
+                onArti={
+                  ekleme
+                    ? () => {
+                        // Öz-inceleme 3: süzgeç açıkken eklenen (üstlenilmemiş) eşya gizlenmesin; kutu açılınca süzgeç kapanır.
+                        setBenimkiler(false);
+                        ekleme.ac(k);
+                      }
+                    : undefined
+                }
               />
               {ekleme && acik ? (
                 <SatirIciKutu
@@ -185,7 +198,8 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                             kisi={k2}
                             benim={benim}
                             ad={kimAdi}
-                            onPress={getireniDegistirebilir(m, benId, yonetici) ? () => onKimGetirecek(m) : undefined}
+                            degisir={getireniDegistirebilir(m, benId, yonetici)}
+                            onPress={() => (getireniDegistirebilir(m, benId, yonetici) ? onKimGetirecek(m) : onAc(m))}
                           />
                         )
                       }
@@ -207,9 +221,10 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
 
 /**
  * KK3 · KK4 · KK7: kişi hapı — 28 pt, köşe 14, sol 3 sağ 10, aralık 6; 22 pt yüz, ad 13/700. Benimse "Sen" Gece, `#EEF3FF`
- * zemin ve 12 pt chevron. Değiştirilebiliyorsa düğme: "Kamp ocağı ve tüp, sen getiriyorsun" + "Değiştirmek için iki kez dokun".
+ * zemin ve 12 pt chevron. Düğme: değiştirilebiliyorsa "Kim getirecek?" ("Kamp ocağı ve tüp, sen getiriyorsun" + "Değiştirmek
+ * için iki kez dokun"); değilse (KK5) kişi seçimi kilitli "Ortak eşya" ("Çadır, Mert getiriyor" + "Ortak eşyayı açmak için dokun").
  */
-function KisiHapi({ m, kisi, benim, ad, onPress }: { m: CantaMaddesi; kisi: CantaKisi | undefined; benim: boolean; ad: string; onPress?: () => void }) {
+function KisiHapi({ m, kisi, benim, ad, degisir, onPress }: { m: CantaMaddesi; kisi: CantaKisi | undefined; benim: boolean; ad: string; degisir: boolean; onPress: () => void }) {
   const etiket = benim ? t('canta.v37.hapSen', { ad: m.ad }) : t('canta.v37.hapKisi', { ad: m.ad, kisi: ad });
   const icerik = (
     <>
@@ -221,18 +236,11 @@ function KisiHapi({ m, kisi, benim, ad, onPress }: { m: CantaMaddesi; kisi: Cant
     </>
   );
   const stil = [s.hap, benim && s.hapBen];
-  if (!onPress) {
-    return (
-      <View accessible accessibilityLabel={etiket} style={stil} testID={`kisi-hapi-${m.id}`}>
-        {icerik}
-      </View>
-    );
-  }
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={etiket}
-      accessibilityHint={t('canta.v37.hapIpucu')}
+      accessibilityHint={degisir ? t('canta.v37.hapIpucu') : t('canta.v37.satirIpucu')}
       onPress={onPress}
       hitSlop={{ top: 8, bottom: 8 }}
       style={({ pressed }) => [...stil, pressed && { opacity: 0.7 }]}

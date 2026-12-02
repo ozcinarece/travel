@@ -24,6 +24,8 @@ const mockDb: {
   rpc: { ad: string; args: unknown }[];
   yazilan: { tablo: string; tur: string; veri: unknown }[];
   eklemeHatasi: Record<string, number>;
+  /** #968: tablodaki güncelleme bu hata koduyla döner (ör. yetki 42501); satır değişmez. */
+  guncellemeHatasi?: Record<string, string>;
   /** Başlangıç listesi daha önce yüklendi (kullanıcı sonra hepsini sildi): `esya_listesi_baslat` 0 döner. */
   baslatildi?: boolean;
 } = {
@@ -54,6 +56,10 @@ jest.mock('@/lib/supabase', () => {
             if (yazim?.tur === 'insert' && (mockDb.eklemeHatasi[tablo] ?? 0) > 0) {
               mockDb.eklemeHatasi[tablo] -= 1;
               const hata = { data: null, error: { message: 'ağ' } };
+              return (coz: (v: unknown) => unknown, red: (e: unknown) => unknown) => Promise.resolve(hata).then(coz, red);
+            }
+            if (yazim?.tur === 'update' && mockDb.guncellemeHatasi?.[tablo]) {
+              const hata = { data: null, error: { code: mockDb.guncellemeHatasi[tablo], message: 'yetki' } };
               return (coz: (v: unknown) => unknown, red: (e: unknown) => unknown) => Promise.resolve(hata).then(coz, red);
             }
             if (yazim?.tur === 'insert') {
@@ -173,6 +179,7 @@ beforeEach(() => {
   mockDb.rpc = [];
   mockDb.yazilan = [];
   mockDb.eklemeHatasi = {};
+  mockDb.guncellemeHatasi = {};
   mockDb.baslatildi = false;
 });
 
@@ -1436,16 +1443,42 @@ describe('#800 Parça 2 · ortak liste', () => {
     expect(screen.getByRole('button', { name: 'Çadır, Mert' })).toBeTruthy();
   });
 
-  it('#968 KK5: yönetici değilsem başkasının hapı yalnız kimin getirdiğini söyler (dokunulmaz); "Ortak eşya"da kişi seçimi kilitli', async () => {
+  it('öz-inceleme 3 · 4: bant artısı "Sadece benimkiler"i kapatır; süzgeç açılınca kutu kapanır; süzgecin dokunma alanı ≥ 44', async () => {
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (3)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (3)' }));
+    const suzgec = () => screen.getByRole('checkbox', { name: 'Sadece benimkiler' });
+    expect(suzgec().props.hitSlop).toEqual(expect.objectContaining({ top: 14, bottom: 14 }));
+    fireEvent.press(suzgec());
+    expect(suzgec().props.accessibilityState).toEqual({ checked: true });
+    fireEvent.press(screen.getByRole('button', { name: 'Diğer kategorisine eşya ekle' }));
+    expect(suzgec().props.accessibilityState).toEqual({ checked: false });
+    expect(screen.getByTestId('satir-ici-kutu')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'JBL hoparlör, Üstlenilmedi' })).toBeTruthy();
+    fireEvent.press(suzgec());
+    expect(screen.queryByTestId('satir-ici-kutu')).toBeNull();
+  });
+
+  it('öz-inceleme 5: kişinin adına yönelme eki kurulamazsa bant ekten bağımsız "{eşya} → {kişi} getirecek"', async () => {
+    mockDb.tablolar.members = UYELER.map((u) => (u.user_id === 'ayse' ? { ...u, display_name: 'Ayşe 2' } : u));
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (3)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (3)' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Çöp poşeti, sen getiriyorsun' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Ayşe 2, Henüz yok' }));
+    expect(screen.getByText('Çöp poşeti → Ayşe 2 getirecek')).toBeTruthy();
+  });
+
+  it('#968 KK5: yönetici değilsem başkasının hapı kimin getirdiğini söyler ve kişi seçimi kilitli "Ortak eşya"yı açar', async () => {
     mockDb.tablolar.members = UYELER.map((u) => (u.user_id === 'ben' ? { ...u, role: 'member' } : u.user_id === 'mert' ? { ...u, role: 'owner' } : u));
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (3)' })).toBeTruthy());
     fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (3)' }));
-    const hap = screen.getByTestId('kisi-hapi-o2');
-    expect(hap.props.accessibilityLabel).toBe('Çadır, Mert getiriyor');
-    expect(hap.props.accessibilityRole).toBeUndefined();
-    expect(screen.queryByRole('button', { name: 'Çadır, Mert getiriyor' })).toBeNull();
-    fireEvent.press(screen.getByRole('button', { name: 'Çadır, Mert' }));
+    // Öz-inceleme 2: hap dokunulur; "Kim getirecek?" değil, kişi seçimi kilitli "Ortak eşya" açılır.
+    const hap = screen.getByRole('button', { name: 'Çadır, Mert getiriyor' });
+    expect(hap.props.accessibilityHint).toBe('Ortak eşyayı açmak için dokun');
+    fireEvent.press(hap);
+    expect(screen.queryByText('Kimse getirmesin (üstlenilmedi)')).toBeNull();
     expect(screen.getByText('Ortak eşya')).toBeTruthy();
     const henuz = screen.getByRole('radio', { name: 'Henüz kimse' });
     expect(henuz.props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
@@ -1454,6 +1487,26 @@ describe('#800 Parça 2 · ortak liste', () => {
     // Kendi satırımda "Sen ⌄" yine açılır.
     fireEvent.press(screen.getByLabelText('Kapat'));
     expect(screen.getByRole('button', { name: 'Çöp poşeti, sen getiriyorsun' })).toBeTruthy();
+  });
+
+  it('öz-inceleme 6: atama yetkiden (42501) düşerse "Tekrar dene" yok, liste yeniden okunur ve satır bugünkü getirenle kalır', async () => {
+    const { unmount } = render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (3)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (3)' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Çöp poşeti, sen getiriyorsun' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Ayşe, Henüz yok' }));
+    // Bu arada (başka cihazda) eşya Mert'e geçti; benim atamam yetkiden düşer.
+    mockDb.tablolar.canta_maddeleri = mockDb.tablolar.canta_maddeleri.map((m) => (m.id === 'o3' ? { ...m, getiren_id: 'mert' } : m));
+    mockDb.guncellemeHatasi = { canta_maddeleri: '42501' };
+    // İkinci işlem (Sil) bekleyen atamayı yazar; Sil'i geri alınca bantta hata kalmamalı.
+    fireEvent.press(screen.getByLabelText('Sil · JBL hoparlör'));
+    await waitFor(() => expect(mockDb.yazilan.some((y) => y.tur === 'update')).toBe(true));
+    fireEvent.press(screen.getByRole('button', { name: 'Geri al' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Çöp poşeti, Mert getiriyor' })).toBeTruthy());
+    expect(screen.queryByText('Kaydedilemedi')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tekrar dene' })).toBeNull();
+    expect(mockDb.yazilan.filter((y) => y.tur === 'update')).toHaveLength(1);
+    unmount();
   });
 
   it('#968 KK5: gezi yöneticisi başkasının hapına dokunup "Kim getirecek?"ten değiştirir', async () => {
