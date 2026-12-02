@@ -29,9 +29,11 @@ type Props = {
   onAc: (m: OnerilenMekan) => void;
   /** Alt çubuğun payı (liste en altta çubuğun altında kalmasın). */
   altPay?: number;
+  /** #920 KK5: sihirbazın geri dinleyicisi önce alt sayfaya sorar (kart kapanır / sayfa kısalır). */
+  geriRef?: { current: (() => boolean) | null };
 };
 
-export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, altPay }: Props) {
+export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, altPay, geriRef }: Props) {
   const [sekme, setSekme] = useState<IlSekmesi>(null);
   const kategoriler = useMemo(() => doluKategoriler(yerler), [yerler]);
   const duzen = useMemo(() => ilListesiYerleri(yerler, (k) => kategoriAdi(k as IlKategori)), [yerler]);
@@ -103,6 +105,7 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
         ekPinler={ekPinler}
         tz={seyahat.tz}
         listeAltPay={altPay}
+        geriRef={geriRef}
       />
     </View>
   );

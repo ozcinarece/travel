@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -117,6 +117,15 @@ function Kesfet({
   // temizlenir; sekmeye dönünce yine bugün. "Şimdi" sekme her açıldığında alınır (sekme arka planda kurulu kalır, #79: dakikalık
   // saat haritalı ekranı boşuna yeniden çizmesin).
   const [an, setAn] = useState(() => new Date());
+  // #920 KK5: Android geri yalnız bu sekme odaktayken alt sayfaya (kart kapanır / sayfa kısalır) gider; sekmeler pencereden
+  // ayrılmadığı için (#79) düz dinleyici başka sekmede de geri tuşunu yutardı.
+  const haritaGeri = useRef<(() => boolean) | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const abone = BackHandler.addEventListener('hardwareBackPress', () => haritaGeri.current?.() ?? false);
+      return () => abone.remove();
+    }, []),
+  );
   useFocusEffect(
     useCallback(() => {
       setAn(new Date());
@@ -1308,6 +1317,7 @@ function Kesfet({
         // #920 KK2: başlığın sağında "Listende N ›" — Listendekiler'i açar (süzgeç menüsündeki "Yalnız listemdekiler" ile aynı).
         listende={{ sayi: havuz.length, onPress: listendekileriAc }}
         tz={seyahat.tz}
+        geriRef={haritaGeri}
         listendekiler={
           listendekiler
             ? {

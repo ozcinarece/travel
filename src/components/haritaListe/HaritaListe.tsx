@@ -33,7 +33,7 @@ import { erisimOdagi } from '@/lib/erisimOdagi';
 import { saatEkli } from '@/lib/zaman';
 import { anaV5, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { UcYukseklikliSayfa } from './UcYukseklikliSayfa';
+import { KART_TAHMINI, UcYukseklikliSayfa } from './UcYukseklikliSayfa';
 
 /** Satır ölçüm tahmini (12 + 32/40 + 12 + 1): kaydırma hedefi ölçülmediyse. */
 const TAHMINI_SATIR = 66;
@@ -110,6 +110,11 @@ type Props = {
   onHaritaBas?: () => void;
   /** Listenin altı (ek pay). */
   listeAltPay?: number;
+  /**
+   * KK5: Android geri. Ekran odaktayken kaydolan kendi dinleyicisinden önce bunu çağırır; true = tüketildi (kart kapandı ya da
+   * sayfa kısaya indi). Verilmezse bileşen kendi dinleyicisini kurar.
+   */
+  geriRef?: { current: (() => boolean) | null };
   testID?: string;
 };
 
@@ -158,6 +163,7 @@ export function HaritaListe(p: Props) {
   const yukseklik = useMemo(() => yukseklikler33({ alan, kisa: kisaH, ustPay: aramaH + TAM_UST_ARA }), [alan, kisaH, aramaH]);
   const [hal, setHal] = useState<SayfaHali33>('kisa');
   const [kart, setKart] = useState<string | null>(null);
+  const [kartH, setKartH] = useState(KART_TAHMINI);
 
   // KK8: klavye açılınca (arama) sayfa kısaya iner.
   useEffect(() => {
@@ -166,6 +172,7 @@ export function HaritaListe(p: Props) {
       klavyeRef.current = true;
       setKlavye(true);
       setHal(klavyeAcilincaHal);
+      setKart(null);
     });
     const kapa = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => {
       klavyeRef.current = false;
@@ -305,15 +312,27 @@ export function HaritaListe(p: Props) {
   const kartiKapat = useCallback(() => setKart(null), []);
   // KK5: Android geri — kart açıksa kart kapanır, sayfa büyükse kısaya iner; yoksa olağan geri.
   const geriIsi = geriTusu33({ kartAcik, hal });
-  useEffect(() => {
-    if (!geriIsi) return;
-    const abone = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (geriIsi === 'kartiKapat') setKart(null);
-      else setHal('kisa');
-      return true;
-    });
-    return () => abone.remove();
+  const geriIsle = useCallback((): boolean => {
+    if (!geriIsi) return false;
+    if (geriIsi === 'kartiKapat') setKart(null);
+    else setHal('kisa');
+    return true;
   }, [geriIsi]);
+  // Ekran kendi (odaktayken kaydolan, tek) geri dinleyicisinden sorar: sekme arkadayken ya da sihirbazın dinleyicisi yeniden
+  // kaydolunca geri tuşu yanlış yere gitmesin. `geriRef` verilmezse (yalnız testler) kendi dinleyicisi.
+  const { geriRef } = p;
+  useEffect(() => {
+    if (!geriRef) return;
+    geriRef.current = geriIsle;
+    return () => {
+      if (geriRef.current === geriIsle) geriRef.current = null;
+    };
+  }, [geriRef, geriIsle]);
+  useEffect(() => {
+    if (geriRef || !geriIsi) return;
+    const abone = BackHandler.addEventListener('hardwareBackPress', geriIsle);
+    return () => abone.remove();
+  }, [geriRef, geriIsi, geriIsle]);
 
   // Satır başına alt metin (uzaklık + tempo kestirimi) yalnız yerler / otel / merkez değişince.
   const altMetinler = useMemo(() => new Map(yerler.map((y) => [y.place_id, satirAltMetni(y.kategoriAdi || null, y, p.otel, p.merkez)] as const)), [yerler, p.otel, p.merkez]);
@@ -354,7 +373,7 @@ export function HaritaListe(p: Props) {
   // KK2: "Merkezde 8 yer" — seçili bölge (elle gezinmede "Bu alanda"), sayı listedeki satırlar.
   const seciliBolgeAdi = elle || !ilAdi ? null : seciliBolge === 'tum' ? ilAdi : (bolgeler.find((b) => b.id === seciliBolge)?.ad ?? ilAdi);
   const baslik = sayfaBasligi({ bolgeAdi: seciliBolgeAdi, merkez: !elle && seciliBolge !== 'tum' && seciliBolgeAdi === t('kesfet.v24.merkez'), sayi: satirlar.length });
-  const tutamak = tutamakErisimi(hal);
+  const tutamak = tutamakErisimi(hal, p.listendekiler ? null : baslik);
   const tutamakEylemi = (e: AccessibilityActionEvent) => {
     const ad = e.nativeEvent.actionName;
     if (ad === 'activate') setHal(basliktaDokun);
@@ -408,6 +427,9 @@ export function HaritaListe(p: Props) {
     </View>
   );
 
+  // Harita alt dolgusu görünen sayfa / kart kadar (en çok yarım): Google logosu her halde sayfanın üstünde görünür kalır,
+  // kamera kartın üstüne kayar. Tamda harita örtülü; dolgu yarımda kalır.
+  const haritaAlt = Math.min(yukseklik.yarim, kartAcik ? kartH : yukseklik[hal]);
   const kartDurumu = kartYer ? ekleDurumu?.(kartYer.place_id, kartYer.ad) : undefined;
   // Kadraj yüzen üst alanın (arama + bölge hapları) altına: ölçülen yükseklik üst paya eklenir (ölçü yoksa istek olduğu gibi).
   const haritaSigdirme = useMemo(() => (sigdirme && ustH > 0 ? { ...sigdirme, ust: sigdirme.ust + ustH } : sigdirme), [sigdirme, ustH]);
@@ -441,8 +463,8 @@ export function HaritaListe(p: Props) {
             p.onHaritaBas?.();
           }}
           onElle={() => setElle(true)}
-          haritaYuksekligi={alan - yukseklik.kisa}
-          altBosluk={yukseklik.kisa}
+          haritaYuksekligi={alan - haritaAlt}
+          altBosluk={haritaAlt}
           ustBosluk={ustH}
           onBolgeDegisti={(b) => {
             setBolge(b);
@@ -498,6 +520,7 @@ export function HaritaListe(p: Props) {
         onHal={setHal}
         ust={ustIcerik}
         onUstYukseklik={setKisaH}
+        onKartYukseklik={setKartH}
         kart={kartYer && kartAcik ? { icerik: <YerKarti33 yer={kartYer} alt={kartAltMetni(kartYer.kategoriAdi || null, kartYer, p.otel, p.merkez)} tz={p.tz} listede={listede(kartYer.place_id)} mesgul={kartDurumu?.mesgul ?? false} ekleEtiketi={kartDurumu?.etiket ?? null} onEkle={() => {
           const ekleniyor = !listede(kartYer.place_id);
           satirDegistir(kartYer);
@@ -634,8 +657,11 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, onEkle, onAyri
             {acik ? (
               <Text testID="v33-kart-acik" style={s.kartAlt}>
                 <Text style={acik.acik ? s.acik : s.kapali}>{acik.acik ? t('mekan.acik') : t('mekan.kapali')}</Text>
-                {acik.acik && acik.kapanis ? ` · ${saatEkli(acik.kapanis, 'yonelme')} ${t('mekan.panel.kadar')}` : ''}
-                {!acik.acik && acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: acik.acilis.saat })}` : ''}
+                {/* Kanvas: " · 20.00'ye kadar" 500 #5B6178. */}
+                <Text style={s.acikEk}>
+                  {acik.acik && acik.kapanis ? ` · ${saatEkli(acik.kapanis, 'yonelme')} ${t('mekan.panel.kadar')}` : ''}
+                  {!acik.acik && acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: acik.acilis.saat })}` : ''}
+                </Text>
               </Text>
             ) : null}
           </View>
@@ -805,6 +831,7 @@ const s = StyleSheet.create({
   kartAlt: { fontFamily: yazi.normal, fontSize: 14, color: anaV5.ikincil },
   acik: { fontFamily: yazi.kalin, color: renk.basariMetin },
   kapali: { fontFamily: yazi.kalin, color: renk.uyari },
+  acikEk: { fontFamily: yazi.orta, color: anaV5.ikincil },
   kartKapat: { width: 32, height: 32, borderRadius: 16, backgroundColor: anaV5.satirZemin, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   kartDugmeler: { flexDirection: 'row', gap: 10 },
   kartEkle: { flex: 1, height: 46, borderRadius: 23, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },

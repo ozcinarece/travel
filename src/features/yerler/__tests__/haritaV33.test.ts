@@ -128,6 +128,8 @@ describe('KK8 · KK9', () => {
   it('tutamak "Liste, yarım açık, açmak için iki kez dokun" gibi okunur; tamken küçültmeyi söyler', () => {
     expect(tutamakErisimi('yarim')).toEqual({ etiket: 'Liste', deger: 'yarım açık', ipucu: 'Açmak için iki kez dokun.' });
     expect(tutamakErisimi('kisa').deger).toBe('kısa');
+    // Sayfa başlığı da okunur.
+    expect(tutamakErisimi('yarim', 'Merkezde 8 yer').etiket).toBe('Merkezde 8 yer, liste');
     expect(tutamakErisimi('tam')).toEqual({ etiket: 'Liste', deger: 'tam açık', ipucu: 'Küçültmek için iki kez dokun.' });
   });
 });

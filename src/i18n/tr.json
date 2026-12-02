@@ -658,6 +658,7 @@
       "listende": "Listende {n} ›",
       "listendeEtiket": "Listende {n} yer, listeni göster",
       "tutamak": "Liste",
+      "tutamakBaslikli": "{baslik}, liste",
       "hal": {
         "kisa": "kısa",
         "yarim": "yarım açık",

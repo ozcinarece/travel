@@ -114,12 +114,12 @@ export function klavyeAcilincaHal(_h: SayfaHali33): SayfaHali33 {
 }
 
 /**
- * KK9: tutamağın ekran okuyucu metni — "Liste" + değer ("yarım açık") + ipucu ("Açmak için iki kez dokun"). Tamken dokunuş
+ * KK9: tutamağın ekran okuyucu metni — sayfa başlığı + "liste" ("Merkezde 8 yer, liste"; başlıksızken "Liste") + değer ("yarım açık") + ipucu ("Açmak için iki kez dokun"). Tamken dokunuş
  * sayfayı küçültür, ipucu da öyle söyler.
  */
-export function tutamakErisimi(h: SayfaHali33): { etiket: string; deger: string; ipucu: string } {
+export function tutamakErisimi(h: SayfaHali33, baslik: string | null = null): { etiket: string; deger: string; ipucu: string } {
   return {
-    etiket: t('kesfet.v33.tutamak'),
+    etiket: baslik ? t('kesfet.v33.tutamakBaslikli', { baslik }) : t('kesfet.v33.tutamak'),
     deger: t(`kesfet.v33.hal.${h}`),
     ipucu: t(h === 'tam' ? 'kesfet.v33.kucultIpucu' : 'kesfet.v33.acIpucu'),
   };

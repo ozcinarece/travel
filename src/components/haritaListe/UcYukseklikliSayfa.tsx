@@ -32,6 +32,8 @@ type Props = {
   /** Başlık (tutamak + "Merkezde 8 yer · Listende 1 ›" + sekmeler): buradan iki yöne sürüklenir; ölçüsü kısa yüksekliktir. */
   ust: ReactNode;
   onUstYukseklik: (h: number) => void;
+  /** Yer kartının ölçülen yüksekliği (harita alt dolgusu için). */
+  onKartYukseklik?: (h: number) => void;
   /** Liste: tam yükseklikte kayar. `kaydirma` listenin dikey konumu (UI iş parçacığında), `jest` listenin yerel jesti. */
   govde: (o: { kaydirilabilir: boolean; kaydirma: SharedValue<number>; jest: NativeGesture }) => ReactNode;
   /** KK5: yer kartı — verilince sayfa karta döner; kapanınca önceki yüksekliğe. Aşağı çekip bırakmak kartı kapatır. */
@@ -40,7 +42,7 @@ type Props = {
   ustunde?: ReactNode;
 };
 
-export function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYukseklik, govde, kart, ustunde }: Props) {
+export function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYukseklik, onKartYukseklik, govde, kart, ustunde }: Props) {
   const azalt = useHareketiAzalt();
   const kartAcik = !!kart;
   const [kartH, setKartH] = useKartYuksekligi();
@@ -194,7 +196,10 @@ export function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYuks
               style={s.kart}
               onLayout={(e) => {
                 const h = e.nativeEvent.layout.height;
-                if (h > 0) setKartH(h);
+                if (h > 0) {
+                  setKartH(h);
+                  onKartYukseklik?.(h);
+                }
               }}>
               {kart.icerik}
             </View>

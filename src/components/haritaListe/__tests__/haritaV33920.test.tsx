@@ -12,7 +12,7 @@ import { t } from '@/i18n';
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 const mockTamYer = jest.fn((..._a: unknown[]) => ({ data: undefined as unknown }));
 jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: (...a: unknown[]) => mockTamYer(...a) }));
-type HaritaP = { onPinBas?: (id: string) => void; onHaritaBas?: () => void; seciliId?: string | null; odak?: { konum: { lat: number; lng: number }; yalnizKaydir?: boolean } };
+type HaritaP = { altBosluk?: number; onPinBas?: (id: string) => void; onHaritaBas?: () => void; seciliId?: string | null; odak?: { konum: { lat: number; lng: number }; yalnizKaydir?: boolean } };
 const mockHarita: { son: HaritaP } = { son: {} };
 jest.mock('@/components/harita/Harita', () => ({
   Harita: (p: HaritaP) => {
@@ -93,7 +93,8 @@ describe('#920 Harita v33', () => {
   it('KK3 · KK9: başlığa dokunma kısa → yarım → tam; ekran okuyucu "Liste, yarım açık, açmak için iki kez dokun"', () => {
     kur();
     fireEvent.press(tutamak());
-    expect(tutamak().props.accessibilityLabel).toBe('Liste');
+    // Başlık da okunur: "Bolu'da 2 yer, liste, yarım açık, açmak için iki kez dokun".
+    expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 2 yer, liste");
     expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
     expect(tutamak().props.accessibilityHint).toBe(t('kesfet.v33.acIpucu'));
     expect(tutamak().props.accessibilityRole).toBe('adjustable');
@@ -187,12 +188,58 @@ describe('#920 Harita v33', () => {
     const r = kur();
     fireEvent.press(tutamak());
     expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
+    pinBas('o:p1');
+    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
     act(() => (dinleyiciler.keyboardWillShow ?? dinleyiciler.keyboardDidShow)());
+    // Kart da kapanır (arama sonuçları ve harita görünür kalsın).
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
     expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
     act(() => {
       r.getByTestId('kap').props.onLayout({ nativeEvent: { layout: { width: 390, height: 420, x: 0, y: 0 } } });
     });
     const sayfa = StyleSheet.flatten(screen.getByTestId('v33-sayfa').props.style) as { transform: { translateY: number }[] };
     expect(sayfa.transform[0].translateY).toBe(760 - 96);
+  });
+
+  it('Google logosu görünür kalır: harita alt dolgusu görünen sayfa / kart kadar (en çok yarım)', () => {
+    kur();
+    expect(mockHarita.son.altBosluk).toBe(96);
+    fireEvent.press(tutamak());
+    expect(mockHarita.son.altBosluk).toBe(350);
+    fireEvent.press(tutamak());
+    // Tamda harita örtülü; dolgu yarımda kalır.
+    expect(mockHarita.son.altBosluk).toBe(350);
+    fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    pinBas('o:p1');
+    // Kart: ölçülen yüksekliği (ölçü gelene kadar kanvastaki 156).
+    expect(mockHarita.son.altBosluk).toBe(156);
+    act(() => {
+      screen.getByTestId('v33-kart').props.onLayout({ nativeEvent: { layout: { width: 390, height: 170, x: 0, y: 0 } } });
+    });
+    expect(mockHarita.son.altBosluk).toBe(170);
+  });
+
+  it('KK5: ekran geri dinleyicisini verince (geriRef) bileşen kendi dinleyicisini kurmaz; ekran önce ona sorar', () => {
+    const geriRef: { current: (() => boolean) | null } = { current: null };
+    kur({ geriRef });
+    pinBas('o:p1');
+    expect(geriDinleyiciler).toHaveLength(0);
+    let tuketti = false;
+    act(() => {
+      tuketti = geriRef.current!();
+    });
+    expect(tuketti).toBe(true);
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    // Kısa ve kartsız: tüketmez, ekran (sihirbaz) bir önceki adıma döner.
+    expect(geriRef.current!()).toBe(false);
+  });
+
+  it("kanvas: kartta ' · 20:00'ye kadar' 500 ağırlık, #5B6178", () => {
+    mockTamYer.mockReturnValue({ data: { acik: true, kapanis: '20:00' } });
+    kur();
+    pinBas('o:p1');
+    const ek = screen.getByText(/· 20:00'ye kadar/);
+    expect(StyleSheet.flatten(ek.props.style)).toEqual(expect.objectContaining({ fontFamily: 'Figtree_500Medium', color: '#5B6178' }));
   });
 });
