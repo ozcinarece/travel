@@ -44,11 +44,13 @@ import {
 import { t } from '@/i18n';
 import { erisimOdagi } from '@/lib/erisimOdagi';
 import { cantaKategori, cantaV20, cantaV36, renk, yazi } from '@/theme';
-import { hareketiAzaltMi, listeDegisimiHazirla } from '@/ui/hareket';
+import { SURE, hareketiAzaltMi, listeDegisimiHazirla } from '@/ui/hareket';
 
 /** KK8: yeni satırın açık yeşil zemini ve "Eklendi" bu süre görünür; KK10 "zaten var" vurgusu da. */
 export const VURGU_SURE = 1500;
 const DEGISTIRICI_TUSLAR = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
+/** #967: bilerek bırakılan odağın `onBlur` olayını beklemek için üst sınır (ms). */
+const YENIDEN_ODAK_SURE = 300;
 
 /** #900 KK4: kanvasta çizili kategori ikonları; diğer kategorilerde bantta ikon yok. */
 const KATEGORI_IKONU: Partial<Record<string, IkonAdi>> = {
@@ -276,6 +278,33 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
   const isaretciBasili = useRef(false);
   const bekleyenKapanis = useRef<(() => void) | null>(null);
 
+  // #967 KK1: odağı yeniden verirken bilerek bırakılan odağın `onBlur`'u kutuyu kapatmasın.
+  // Değer, odağı bırakılan kutunun açılış numarası (başka kutunun gerçek odak kaybını yutmasın).
+  const yenidenOdak = useRef<number | null>(null);
+  // #967: kutu açılırken klavye açıktı (kutu başka banda taşındı): odak beklemeden verilir, klavye kapanıp açılmaz.
+  const hemenOdak = useRef(false);
+  // #967: kutu açıldı, yerelde odak kutu yerleşince verilecek (aynı artıya bu arada basılırsa ikinci kez verilmez).
+  const odakBekliyor = useRef(false);
+
+  /**
+   * #967 KK1: kutuya odak verir ve klavyeyi açar. RN `focus()` JS tarafı kutuyu zaten odakta sanıyorsa hiçbir şey yapmaz
+   * (`TextInputState.focusTextInput`); Android'de klavye geri tuşuyla kapanınca kutu odakta kalır. Yerelde klavye kapalıysa
+   * önce odak bırakılır, sonra yeniden verilir.
+   */
+  const odakla = () => {
+    const k = kutu.current;
+    if (!k) return;
+    if (Platform.OS !== 'web' && k.isFocused() && !Keyboard.isVisible()) {
+      const n = acikRef.current?.n ?? null;
+      yenidenOdak.current = n;
+      k.blur();
+      setTimeout(() => {
+        if (yenidenOdak.current === n) yenidenOdak.current = null;
+      }, YENIDEN_ODAK_SURE);
+    }
+    k.focus();
+  };
+
   const adYaz = (x: string) => {
     adRef.current = x;
     setAd(x);
@@ -331,9 +360,10 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     // Kutu zaten bu kategoride açıksa yazılan silinmez; yalnız odak kutuya döner.
     if (acikRef.current?.anahtar === grupAnahtari(k)) {
       odakKaybedildi.current = false;
-      kutu.current?.focus();
+      if (!odakBekliyor.current) odakla();
       return;
     }
+    hemenOdak.current = Keyboard.isVisible() || TextInput.State.currentlyFocusedInput() != null;
     listeDegisimiHazirla();
     sayac.current += 1;
     const yeni = { k, anahtar: grupAnahtari(k), n: sayac.current };
@@ -346,12 +376,37 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     setSirada(false);
   };
   // KK6 · KK13: kutu açılınca (ya da taşınınca) odak kutuya gelir, klavye açılır; ekran okuyucu odağı da kutuya gider.
+  // #967 KK1: yerelde odak, kutu yerleştikten sonra verilir: liste değişimi animasyonu (`SURE.liste`) bitince, bir kare sonra.
+  // Kutu daha pencereye yerleşmeden verilen odak klavyeyi açmaz ama JS onu odakta sayar, sonraki `focus()` da boşa gider.
+  // Web'de hemen (mobil tarayıcı klavyeyi yalnız dokunuşun içinde verilen odakta açar). Klavye açıkken kutu başka banda
+  // taşındıysa da hemen (eski kutu kalkarken klavye kapanıp yeniden açılmasın, liste zıplamasın).
   const acikN = acik?.n;
   useEffect(() => {
     if (acikN === undefined) return;
-    kutu.current?.focus();
-    // Web'de `findNodeHandle` yok; orada odak (focus) ekran okuyucuyu da taşır.
-    if (Platform.OS !== 'web') erisimOdagi(kutu.current as unknown as View | null);
+    const ver = () => {
+      odakBekliyor.current = false;
+      if (acikRef.current?.n !== acikN) return;
+      odakla();
+      // Web'de `findNodeHandle` yok; orada odak (focus) ekran okuyucuyu da taşır.
+      if (Platform.OS !== 'web') erisimOdagi(kutu.current as unknown as View | null);
+    };
+    if (Platform.OS === 'web' || hemenOdak.current) {
+      ver();
+      return;
+    }
+    odakBekliyor.current = true;
+    let kare: number | null = null;
+    const z = setTimeout(
+      () => {
+        kare = requestAnimationFrame(ver);
+      },
+      hareketiAzaltMi() ? 0 : SURE.liste,
+    );
+    return () => {
+      odakBekliyor.current = false;
+      clearTimeout(z);
+      if (kare !== null) cancelAnimationFrame(kare);
+    };
   }, [acikN]);
 
   // KK7: kutu açıkken süzgeç değişirse, haplar elle değiştirilmediyse ön seçim yeniden uygulanır.
@@ -510,6 +565,11 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
   /** KK9: dışarı dokunma (odak gider) kutu boşken kutuyu kapatır; "+ Tür" seçicisi açıkken kapanmaz. */
   const odakGitti = (n: number) => {
     if (acikRef.current?.n !== n) return;
+    // #967: `odakla` odağı bilerek bırakıp hemen geri verdi; kutu kapanmaz.
+    if (yenidenOdak.current === n) {
+      yenidenOdak.current = null;
+      return;
+    }
     odakKaybedildi.current = true;
     const dene = () => {
       // Bu arada kutu taşındı, kapandı ya da odak kutuya döndüyse dokunulmaz.
@@ -547,7 +607,7 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
   const turSeciciKapat = () => {
     turAcikRef.current = false;
     setTurAcikDurumu(false);
-    if (acikRef.current) kutu.current?.focus();
+    if (acikRef.current) odakla();
   };
 
   return {
