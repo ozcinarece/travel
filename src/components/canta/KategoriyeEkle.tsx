@@ -49,7 +49,9 @@ import { SURE, hareketiAzaltMi, listeDegisimiHazirla } from '@/ui/hareket';
 /** KK8: yeni satırın açık yeşil zemini ve "Eklendi" bu süre görünür; KK10 "zaten var" vurgusu da. */
 export const VURGU_SURE = 1500;
 /** #967: bilerek bırakılan odağın `onBlur` olayını beklemek için üst sınır (ms). */
-const YENIDEN_ODAK_SURE = 300;
+export const YENIDEN_ODAK_SURE = 300;
+/** #978 KK3: `zamanlayicilar`'da yeniden odak zamanlayıcısının anahtarı (vurgu anahtarlarıyla çakışmaz: onlar `kategori|ad`). */
+const YENIDEN_ODAK_ANAHTARI = '#yeniden-odak';
 
 /** #900 KK4: kanvasta çizili kategori ikonları; diğer kategorilerde bantta ikon yok. */
 const KATEGORI_IKONU: Partial<Record<string, IkonAdi>> = {
@@ -295,9 +297,17 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
       const n = acikRef.current?.n ?? null;
       yenidenOdak.current = n;
       k.blur();
-      setTimeout(() => {
-        if (yenidenOdak.current === n) yenidenOdak.current = null;
-      }, YENIDEN_ODAK_SURE);
+      // #978 KK3: diğer zamanlayıcılar gibi unmount'ta temizlenir.
+      const z = zamanlayicilar.current;
+      const eski = z.get(YENIDEN_ODAK_ANAHTARI);
+      if (eski) clearTimeout(eski);
+      z.set(
+        YENIDEN_ODAK_ANAHTARI,
+        setTimeout(() => {
+          z.delete(YENIDEN_ODAK_ANAHTARI);
+          if (yenidenOdak.current === n) yenidenOdak.current = null;
+        }, YENIDEN_ODAK_SURE),
+      );
     }
     k.focus();
   };
@@ -380,22 +390,25 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
   const acikN = acik?.n;
   useEffect(() => {
     if (acikN === undefined) return;
-    const ver = () => {
+    const ver = (bekledi: boolean) => {
       odakBekliyor.current = false;
       if (acikRef.current?.n !== acikN) return;
-      odakla();
+      // #978 KK1: beklerken kullanıcı kutuya kendisi dokunduysa odak ve klavye zaten onda; `odakla` bırakıp yeniden vermesin
+      // (Android'de `keyboardDidShow` geç gelir, klavye kapanıp açılırdı). Bekleme yolunda açılışta odakta kutu yoktu (yoksa
+      // `hemenOdak`), yani şimdi odaktaysa onu kullanıcı verdi.
+      if (!bekledi || !kutu.current?.isFocused()) odakla();
       // Web'de `findNodeHandle` yok; orada odak (focus) ekran okuyucuyu da taşır.
       if (Platform.OS !== 'web') erisimOdagi(kutu.current as unknown as View | null);
     };
     if (Platform.OS === 'web' || hemenOdak.current) {
-      ver();
+      ver(false);
       return;
     }
     odakBekliyor.current = true;
     let kare: number | null = null;
     const z = setTimeout(
       () => {
-        kare = requestAnimationFrame(ver);
+        kare = requestAnimationFrame(() => ver(true));
       },
       hareketiAzaltMi() ? 0 : SURE.liste,
     );

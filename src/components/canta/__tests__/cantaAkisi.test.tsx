@@ -14,9 +14,12 @@ import { AccessibilityInfo, ActivityIndicator, BackHandler, Dimensions, Keyboard
 
 import { Ikon } from '@/components/ui/Ikon';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
+import * as hareketTemel from '@/ui/hareketTemel';
+import { SURE } from '@/ui/hareketTemel';
 
 import CantaEkrani from '../../../app/seyahat/[id]/canta';
 import { EsyaListem } from '../EsyaListem';
+import { YENIDEN_ODAK_SURE } from '../KategoriyeEkle';
 
 type Satir = Record<string, unknown>;
 const mockDb: {
@@ -734,7 +737,8 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     const proto = (TextInput as unknown as { prototype: { focus: () => void; blur: () => void; isFocused: () => boolean } }).prototype;
     const odak = jest.spyOn(proto, 'focus');
     const birak = jest.spyOn(proto, 'blur');
-    const odakta = jest.spyOn(proto, 'isFocused').mockReturnValue(true);
+    // #978 KK1: açılış odağı kutu odakta değilken verilir; sonra kutu odakta kalır.
+    const odakta = jest.spyOn(proto, 'isFocused').mockReturnValue(false);
     const gorunur = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
     try {
       mockDb.tablolar.esyalar = [MAYO];
@@ -743,6 +747,7 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       const ilk = odak.mock.calls.length;
       fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
       await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
+      odakta.mockReturnValue(true);
       birak.mockClear();
       // Klavye geri tuşuyla kapandı (kutu odakta kaldı); artıya yeniden basılır.
       fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
@@ -766,6 +771,102 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       birak.mockRestore();
       odakta.mockRestore();
       gorunur.mockRestore();
+    }
+  });
+
+  it('#978 KK1: odak beklenirken kullanıcı kutuya kendisi dokunursa odak bırakılıp yeniden verilmez (klavye kapanıp açılmaz)', async () => {
+    const proto = (TextInput as unknown as { prototype: { focus: () => void; blur: () => void; isFocused: () => boolean } }).prototype;
+    const odak = jest.spyOn(proto, 'focus');
+    const birak = jest.spyOn(proto, 'blur');
+    const odakta = jest.spyOn(proto, 'isFocused').mockReturnValue(false);
+    // Android: kullanıcının dokunuşundan sonra `keyboardDidShow` henüz gelmedi.
+    const gorunur = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
+    try {
+      mockDb.tablolar.esyalar = [MAYO];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const ilk = odak.mock.calls.length;
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      expect(odak.mock.calls.length).toBe(ilk);
+      // Animasyon sürerken kullanıcı kutuya dokundu: odak artık onda.
+      odakta.mockReturnValue(true);
+      await act(() => new Promise<void>((coz) => setTimeout(coz, SURE.liste + 150)));
+      expect(birak).not.toHaveBeenCalled();
+      expect(odak.mock.calls.length).toBe(ilk);
+      expect(kutular()).toHaveLength(1);
+      // Ekran okuyucu odağı yine kutuya taşınır.
+      expect(mockErisimOdagi).toHaveBeenLastCalledWith(expect.objectContaining({ props: expect.objectContaining({ testID: 'satir-ici-yazi' }) }));
+    } finally {
+      odak.mockRestore();
+      birak.mockRestore();
+      odakta.mockRestore();
+      gorunur.mockRestore();
+    }
+  });
+
+  it('#978 KK2: "Hareketi azalt" açıkken odak animasyonu beklemez (0 ms + bir kare)', async () => {
+    const azalt = jest.spyOn(hareketTemel, 'hareketiAzaltMi').mockReturnValue(true);
+    const odak = jest.spyOn((TextInput as unknown as { prototype: { focus: () => void } }).prototype, 'focus');
+    const kare = jest.spyOn(globalThis, 'requestAnimationFrame');
+    // setTimeout casusu RNTL'nin `waitFor`'unu sahte zamanlayıcı sandırır: yalnız basış anında kurulur.
+    let zamanla: jest.SpiedFunction<typeof setTimeout> | null = null;
+    try {
+      mockDb.tablolar.esyalar = [MAYO];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const ilk = odak.mock.calls.length;
+      zamanla = jest.spyOn(globalThis, 'setTimeout');
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      // Hâlâ zamanlayıcı + kare üzerinden (eşzamanlı değil), ama liste süresi beklenmez.
+      expect(odak.mock.calls.length).toBe(ilk);
+      const sureler = zamanla.mock.calls.map((c) => c[1]);
+      expect(sureler).toContain(0);
+      expect(sureler).not.toContain(SURE.liste);
+      zamanla.mockRestore();
+      zamanla = null;
+      await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
+      // Odak bir kare sonra: kare istendi ve odak ondan sonra verildi.
+      expect(kare).toHaveBeenCalled();
+      expect(kare.mock.invocationCallOrder[kare.mock.calls.length - 1]).toBeLessThan(odak.mock.invocationCallOrder[odak.mock.calls.length - 1]!);
+    } finally {
+      azalt.mockRestore();
+      kare.mockRestore();
+      odak.mockRestore();
+      zamanla?.mockRestore();
+    }
+  });
+
+  it('#978 KK3: yeniden odak zamanlayıcısı unmount\'ta temizlenir', async () => {
+    const proto = (TextInput as unknown as { prototype: { focus: () => void; blur: () => void; isFocused: () => boolean } }).prototype;
+    const odak = jest.spyOn(proto, 'focus');
+    const odakta = jest.spyOn(proto, 'isFocused').mockReturnValue(false);
+    const gorunur = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
+    let zamanla: jest.SpiedFunction<typeof setTimeout> | null = null;
+    let temizle: jest.SpiedFunction<typeof clearTimeout> | null = null;
+    try {
+      mockDb.tablolar.esyalar = [MAYO];
+      const { unmount } = render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const ilk = odak.mock.calls.length;
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
+      odakta.mockReturnValue(true);
+      zamanla = jest.spyOn(globalThis, 'setTimeout');
+      temizle = jest.spyOn(globalThis, 'clearTimeout');
+      // Klavye kapalı, kutu odakta: artı odağı bırakıp yeniden verir, `YENIDEN_ODAK_SURE` zamanlayıcısı kurulur.
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      const i = zamanla.mock.calls.findIndex((c) => c[1] === YENIDEN_ODAK_SURE);
+      expect(i).toBeGreaterThanOrEqual(0);
+      const kimlik = zamanla.mock.results[i]!.value;
+      temizle.mockClear();
+      unmount();
+      expect(temizle).toHaveBeenCalledWith(kimlik);
+    } finally {
+      odak.mockRestore();
+      odakta.mockRestore();
+      gorunur.mockRestore();
+      zamanla?.mockRestore();
+      temizle?.mockRestore();
     }
   });
 
