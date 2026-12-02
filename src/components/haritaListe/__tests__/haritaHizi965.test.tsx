@@ -6,16 +6,25 @@
 // - kategori sekmesi değişimi: kalan pinlerin işaretçileri yeniden çizilmez;
 // - alt sayfa yüksekliği değişimi: işaretçiler yeniden çizilmez.
 // `OLCUM=1 npx jest haritaHizi965` sayıları tablo olarak yazar. Yer adları ve kimlikleri uydurmadır (Google verisi yok).
+// #997 KK1: aynı sayaçlarla Keşfet (`kesfet.tsx` → gerçek `HaritaListe`): Keşfet yeniden çizilince, sekme değişince ve yer
+// eklenince alt sayfa, liste satırları ve işaretçiler yalnız kendi verileri değişince çizilir (en alttaki blok).
 import { afterAll, afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Profiler, type ReactNode } from 'react';
 
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { bolgeHesapla } from '@/components/harita/geo';
+import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
+import { kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
+import { hafifOnbellek, type HafifYer } from '@/features/yerler/api';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { v37ErisimMetni } from '@/features/yerler/haritaV37';
+import { kategoriAdi } from '@/features/icerik/ilOnerileri';
 import { t } from '@/i18n';
+
+import KesfetEkrani from '../../../app/seyahat/[id]/(sekmeler)/kesfet';
 
 /**
  * Vekil sayaçlar (her biri bir bileşenin çizim sayısı; mutlak değer değil, önce / sonra ve "olayda ek çizim yok" için):
@@ -44,25 +53,77 @@ function mockHaritaYaz(p: NativeP) {
   mockNative.son = p;
 }
 
-jest.mock('@/lib/supabase', () => ({
-  supabase: {
-    functions: {
-      invoke: async () => {
-        mockSay('edge');
-        return { data: null, error: null };
+// #997: Keşfet tabloları sahte (`mockTablolar`); HaritaListe testleri yalnız Edge sayacını kullanır.
+const mockTablolar: Record<string, unknown[]> = {};
+jest.mock('@/lib/supabase', () => {
+  const zincir = (tablo: string): unknown =>
+    new Proxy(
+      {},
+      {
+        get(_h, ad) {
+          if (ad === 'then') return (coz: (v: unknown) => unknown) => Promise.resolve().then(() => coz({ data: mockTablolar[tablo] ?? [], error: null }));
+          if (ad === 'single' || ad === 'maybeSingle')
+            return () => ({ then: (coz: (v: unknown) => unknown) => Promise.resolve({ data: (mockTablolar[tablo] ?? [])[0] ?? null, error: null }).then(coz) });
+          if (ad === 'insert')
+            return async (satir: Record<string, unknown>) => {
+              if (tablo === 'places') mockTablolar.places = [...(mockTablolar.places ?? []), { id: `y${(mockTablolar.places ?? []).length + 1}`, default_minutes: 60, created_at: '2026-12-01T00:00:00Z', ...satir }];
+              return { error: null };
+            };
+          return () => zincir(tablo);
+        },
       },
+    );
+  return {
+    supabase: {
+      from: (tablo: string) => zincir(tablo),
+      rpc: async () => ({ data: [], error: null }),
+      functions: {
+        invoke: async () => {
+          mockSay('edge');
+          return { data: null, error: null };
+        },
+      },
+      channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
+      removeChannel: () => undefined,
     },
-  },
+  };
+});
+jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
+jest.mock('@/lib/baglanti', () => ({ useCevrimdisi: () => false, agHatasi: () => false }));
+jest.mock('expo-router', () => ({
+  router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  useLocalSearchParams: () => ({}),
+  useGlobalSearchParams: () => ({}),
+  useFocusEffect: () => undefined,
+}));
+jest.mock('@/components/mekan/MekanPaneli', () => ({ MekanPaneli: () => null }));
+jest.mock('@/features/sihirbaz/onerilenler', () => ({
+  ...jest.requireActual<object>('@/features/sihirbaz/onerilenler'),
+  useOnerilenler: () => ({ liste: [], yukleniyor: false, hata: false }),
+}));
+jest.mock('@/features/icerik/ilOnerileri', () => ({
+  ...jest.requireActual<object>('@/features/icerik/ilOnerileri'),
+  useIlFotolari: () => ({ data: {} }),
+}));
+// #997: Keşfet'in il listesi olmayan şehirdeki Google önerileri (sabit nesne: kanca her çizimde aynı değeri verir).
+const mockYakin: { yerler: HafifYer[]; yukleniyor: boolean; hata: boolean; sinir: boolean; yenidenDene: () => void } = { yerler: [], yukleniyor: false, hata: false, sinir: false, yenidenDene: () => undefined };
+jest.mock('@/features/yerler/kesfetYukleme', () => ({
+  ...jest.requireActual<object>('@/features/yerler/kesfetYukleme'),
+  useKesfetOnerileri: () => mockYakin,
 }));
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
 jest.mock('@/lib/erisimOdagi', () => ({ erisimOdagi: () => undefined }));
 jest.mock('@/components/harita/pinOnYukleme', () => ({ usePinGorselleri: () => true }));
 // Yer kartının açık / kapalı sorgusu (Edge Function `places-full`): ölçümde sayılır, veri yok.
+const mockAramaYok = { data: [], isFetching: false, isError: false, error: null };
 jest.mock('@/features/yerler/api', () => ({
   ...jest.requireActual<object>('@/features/yerler/api'),
   useTamYer: () => {
     return { data: undefined, isError: false, isFetching: false };
   },
+  useOneriler: () => mockAramaYok,
+  useYerFotolari: () => ({ data: undefined }),
 }));
 jest.mock('react-native-maps', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -351,5 +412,152 @@ describe('#965 memo bayat durum bırakmaz', () => {
     expect(screen.getByLabelText(secili)).toBeTruthy();
     fireEvent.press(screen.getByTestId('v33-kart-kapat'));
     expect(screen.queryByLabelText(secili)).toBeNull();
+  });
+});
+
+// #997 KK1: Keşfet `HaritaListe`'ye `ekleDurumu`, `haritadan` ve `sekmeler`'i sabit verir. Gerçek Keşfet ekranı + gerçek
+// HaritaListe + Harita.native çizilir (veri katmanı sahte; yukarıdaki sayaçlar). Keşfet kendi durumu yüzünden yeniden
+// çizilince (arama yazısı), sekme değişince ve yer eklenince alt sayfa, liste satırları ve işaretçiler yalnız kendi verileri
+// değişince çizilir; Google / Edge çağrısı yok.
+describe('#997 Keşfet: HaritaListe prop\'ları sabit', () => {
+  const ilYeri = (sira: number, kategori: IlKategori) => ({
+    id: `il${sira}`,
+    sira,
+    ad: `İl Yeri ${sira}`,
+    kategori,
+    ilce: 'Merkez',
+    merkeze_km: 3,
+    neden: 'Kısa yürüyüş',
+    place_id: `ChIJ-il-${sira}`,
+    primary_type: null,
+    lat: MERKEZ.lat + (sira % 3) * 0.004,
+    lng: MERKEZ.lng + Math.floor(sira / 3) * 0.005,
+    il_listeleri: { yayinda: true },
+  });
+  /** 6 il yeri: 4 çarşı, 2 doğa. */
+  const IL_LISTESI = [1, 2, 3, 4, 5, 6].map((n) => ilYeri(n, n <= 4 ? 'carsi' : 'doga'));
+  const oneri = (n: number): HafifYer => ({ place_id: `g${n}`, ad: `Öneri ${n}`, lat: MERKEZ.lat + n * 0.003, lng: MERKEZ.lng, primary_type: 'museum', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' });
+  const acik: { unmount: () => void; qc: QueryClient }[] = [];
+
+  beforeEach(() => {
+    // Sorgular gerçek zamanlayıcıyla çözülür (vekil sayaçlar zamanlayıcıdan bağımsız).
+    jest.useRealTimers();
+    for (const k of Object.keys(mockTablolar)) delete mockTablolar[k];
+    Object.assign(mockTablolar, {
+      trips: [{ id: 't1', name: 'Bolu Gezisi', city_label: 'Bolu', country_code: 'TR', lat: MERKEZ.lat, lng: MERKEZ.lng, tz: 'Europe/Istanbul', start_date: null, end_date: null, invite_token: 'd' }],
+      stays: [],
+      places: [],
+      days: [],
+      stops: [],
+      members: [{ trip_id: 't1', user_id: 'ben', guest: false, display_name: 'Ece', role: 'owner', joined_at: '2026-10-01T00:00:00Z' }],
+      profiles: [],
+      sehirler: [],
+      il_oneriler: IL_LISTESI,
+    });
+    mockYakin.yerler = [];
+    hafifOnbellek.temizle();
+    kesfetDurumunuSifirla();
+  });
+  afterEach(async () => {
+    while (acik.length) {
+      const r = acik.pop()!;
+      r.unmount();
+      await r.qc.cancelQueries();
+      r.qc.clear();
+    }
+  });
+
+  /** Keşfet'i açar; ilk satır görününce yerleşim ve işaretçi izlemesi (350 ms) biter, sayaçlar sıfırlanır. */
+  async function kesfetiAc(ilkSatir: string) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: 0 } } });
+    const sarmal = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>
+        <SeyahatIdSaglayici id="t1">{children}</SeyahatIdSaglayici>
+      </QueryClientProvider>
+    );
+    const r = render(<KesfetEkrani />, { wrapper: sarmal });
+    acik.push({ unmount: r.unmount, qc });
+    await screen.findByTestId(`satir-${ilkSatir}`);
+    act(() => {
+      screen.getByTestId('harita-liste').props.onLayout({ nativeEvent: { layout: { width: 390, height: 760, x: 0, y: 0 } } });
+      mockNative.son.onMapReady?.();
+    });
+    await act(async () => {
+      await new Promise((c) => setTimeout(c, 600));
+    });
+    sifirla();
+  }
+
+  it('Keşfet yeniden çizilince (arama kutusuna yazı) alt sayfa, liste, satırlar ve işaretçiler yeniden çizilmez; Edge yok', async () => {
+    await kesfetiAc('ChIJ-il-1');
+    fireEvent.changeText(screen.getByLabelText(t('kesfet.ara')), 'ç');
+    fireEvent.changeText(screen.getByLabelText(t('kesfet.ara')), 'ça');
+    kaydet('Keşfet: arama yazısı ×2');
+    expect(mockSayac.sayfa).toBe(0);
+    expect(mockSayac.sekmeler).toBe(0);
+    expect(mockSayac.liste).toBe(0);
+    expect(mockSayac.satir).toBe(0);
+    expect(mockSayac.isaretci).toBe(0);
+    expect(mockSayac.edge).toBe(0);
+  });
+
+  it('il sekmesi değişimi: kalan satırlar yeniden çizilmez, sayfa ve liste bir kez; sonra Keşfet yeniden çizilince hiçbiri', async () => {
+    await kesfetiAc('ChIJ-il-1');
+    fireEvent.press(screen.getByText(kategoriAdi('carsi')));
+    await waitFor(() => expect(screen.queryByTestId('satir-ChIJ-il-5')).toBeNull());
+    kaydet('Keşfet: il sekmesi Hepsi → Çarşı');
+    expect(screen.getByTestId('satir-ChIJ-il-1')).toBeTruthy();
+    // Kalan çarşı pinleri yeniden çizilmez; sayılan 2 işaretçi çizimi #997 öncesiyle aynı (sekmeye bağlı harita işaretçileri).
+    expect(mockSayac).toMatchObject({ sayfa: 1, sekmeler: 1, liste: 1, satir: 0, isaretci: 2, edge: 0 });
+    // Sonra Keşfet kendi durumuyla yeniden çizilince (arama yazısı) sayfa, liste, satırlar ve işaretçiler çizilmez
+    // (#997 öncesi `ekleDurumu` / `haritadan` her çizimde yeniydi: sayfa ve liste yeniden çiziliyordu).
+    sifirla();
+    fireEvent.changeText(screen.getByLabelText(t('kesfet.ara')), 'ça');
+    kaydet('Keşfet: il sekmesinden sonra arama yazısı');
+    expect(mockSayac).toMatchObject({ sayfa: 0, sekmeler: 0, liste: 0, satir: 0, isaretci: 0, edge: 0 });
+  });
+
+  it('öneri sekmeleri (il listesi yok): sekme değişiminde sayfa bir kez, sonra Keşfet yeniden çizilince sayfa ve satırlar çizilmez', async () => {
+    mockTablolar.il_oneriler = [];
+    mockYakin.yerler = [oneri(1), oneri(2), oneri(3)];
+    await kesfetiAc('g1');
+    const yemek = () => screen.getByRole('tab', { name: t('kesfet.filtre.kategoriler.yemek') });
+    fireEvent.press(yemek());
+    await waitFor(() => expect(yemek().props.accessibilityState).toMatchObject({ selected: true }));
+    kaydet('Keşfet: öneri sekmesi Hepsi → Yemek');
+    expect(mockSayac.sayfa).toBe(1);
+    expect(mockSayac.satir).toBe(0);
+    expect(mockSayac.isaretci).toBe(0);
+    expect(mockSayac.edge).toBe(0);
+    // Sekmeler aynı kaldıkça (arama yazısı) alt sayfa yeniden çizilmez (önceden `sekmeler` her çizimde yeni nesneydi).
+    sifirla();
+    fireEvent.changeText(screen.getByLabelText(t('kesfet.ara')), 'mü');
+    kaydet('Keşfet (öneriler): arama yazısı');
+    expect(mockSayac.sayfa).toBe(0);
+    expect(mockSayac.liste).toBe(0);
+    expect(mockSayac.satir).toBe(0);
+    expect(mockSayac.isaretci).toBe(0);
+    expect(mockSayac.edge).toBe(0);
+  });
+
+  it('satırdan ekleme: yalnız eklenen satır, sayfa ve liste ekleme durumu değişince çizilir; sonra Keşfet yeniden çizilince hiçbiri', async () => {
+    await kesfetiAc('ChIJ-il-1');
+    const y = IL_LISTESI[2];
+    fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: y.ad })));
+    await waitFor(() => expect(screen.getByTestId(`satir-${y.place_id}`).props.accessibilityLabel).toContain(v37ErisimMetni(y.ad, true)));
+    await act(async () => {
+      await new Promise((c) => setTimeout(c, 600));
+    });
+    kaydet('Keşfet: satırdan ekleme');
+    // Satır: meşgul → eklendi (diğer 5 satır çizilmez). Sayfa ve liste: ekleme durumu iki kez değişir (meşgul, eklendi).
+    // Eklenen yerin pini öneri haritasından düşer (#964); diğer pinler çizilmez. Tek Edge çağrısı listenin yeni kaydın adını
+    // alması (`places-light`); #997 öncesiyle aynı.
+    expect(mockSayac).toMatchObject({ satir: 2, sayfa: 2, liste: 2, isaretci: 2, edge: 1 });
+    // Sonra Keşfet kendi durumuyla yeniden çizilince (arama yazısı) sayfa, liste, satırlar ve işaretçiler çizilmez
+    // (#997 öncesi `ekleDurumu` / `haritadan` her çizimde yeniydi: sayfa ve liste yeniden çiziliyordu).
+    sifirla();
+    fireEvent.changeText(screen.getByLabelText(t('kesfet.ara')), 'gö');
+    kaydet('Keşfet: eklemeden sonra arama yazısı');
+    expect(mockSayac).toMatchObject({ sayfa: 0, sekmeler: 0, liste: 0, satir: 0, isaretci: 0, edge: 0 });
   });
 });
