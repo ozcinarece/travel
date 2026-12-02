@@ -34,6 +34,20 @@ export const SURE = {
   azalt: 150,
 } as const;
 
+/**
+ * #1000 (kanvas r49 "İskelet v49 kuralları"): yükleme iskeleti. Veri `esik` içinde gelirse iskelet hiç görünmez. Görünürse
+ * bloklar birlikte nabız atar: opaklık 1 → `nabizEnAz` → 1, bir tur `nabiz` ms (yarısı iniş, yarısı çıkış; kayan parıltı yok,
+ * hareketi azaltta sabit). Nabız bir geçiş değil, döngüdür: `EN_UZUN_MS` sınırı ona değil, `solma`ya uyar. Veri gelince içerik
+ * aynı yerde `solma` ms'de, fotoğraflar kendi bloğunun üstünde `foto` ms'de solarak gelir.
+ */
+export const ISKELET = {
+  esik: 300,
+  nabiz: 1200,
+  nabizEnAz: 0.55,
+  solma: SURE.liste,
+  foto: SURE.liste,
+} as const;
+
 /** Harita kamerası (`animateCamera` / `animateToRegion` süresi). Hareketi azaltta anında. */
 export function kameraSuresi(azalt: boolean): number {
   return azalt ? 0 : SURE.kamera;

@@ -32,6 +32,8 @@ jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'b
 jest.mock('@/lib/baglanti', () => ({ useCevrimdisi: () => false }));
 jest.mock('@/lib/anaSayfa', () => ({ useAnaSayfaBolumleri: () => ({ data: [], isPending: false }) }));
 jest.mock('@/features/profil/sorgular', () => ({ useProfil: () => ({ data: { name: 'Ece Ö' } }) }));
+// #1000: şehir kapakları (RPC) testte beklenmez; ekran iskeletsiz, doğrudan içerikle açılır.
+jest.mock('@/features/icerik/sehirKapaklari', () => ({ ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'), useSehirKapaklari: () => ({ data: [], isLoading: false }) }));
 jest.mock('@/features/icerik/sorgular', () => ({ ...jest.requireActual<object>('@/features/icerik/sorgular'), useSehirler: () => ({ data: [] }) }));
 jest.mock('@/features/davet/sorgular', () => ({ useSeyahattenAyril: () => ({ mutateAsync: jest.fn() }) }));
 jest.mock('@/components/paylasim/PaylasimCekmecesi', () => {
@@ -41,15 +43,16 @@ jest.mock('@/components/paylasim/PaylasimCekmecesi', () => {
 let mockAkis: ArkadasPaylasimi[] = [];
 jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadasPaylasimlari: () => ({ data: mockAkis }) }));
 let mockDavetler: GelenDavet[] = [];
+let mockDavetYukleniyor = false;
 let mockParam: { bolum?: string } = {};
 const mockReddet = jest.fn();
 const mockKatil = jest.fn();
 jest.mock('@/features/davet/uygulamaIci', () => ({
   ...jest.requireActual<object>('@/features/davet/uygulamaIci'),
   useDavetlerim: () => ({ data: mockDavetler }),
-  useDavetEylemleri: () => ({ davetler: mockDavetler, yenile: jest.fn(), katil: mockKatil, katilan: null, reddet: mockReddet, geriAl: jest.fn(), bekleyen: null }),
+  useDavetEylemleri: () => ({ davetler: mockDavetler, yukleniyor: mockDavetYukleniyor, yenile: jest.fn(), katil: mockKatil, katilan: null, reddet: mockReddet, geriAl: jest.fn(), bekleyen: null }),
 }));
-let mockSorgu: { data?: SeyahatOzet[]; isError?: boolean; isFetching?: boolean } = { data: [] };
+let mockSorgu: { data?: SeyahatOzet[]; isError?: boolean; isFetching?: boolean; isLoading?: boolean } = { data: [] };
 const mockYenile = jest.fn();
 jest.mock('@/features/seyahatler/sorgular', () => ({
   useSeyahatler: () => ({ ...mockSorgu, refetch: mockYenile, isRefetching: false }),
@@ -92,6 +95,7 @@ afterEach(() => {
   istemci?.clear();
   mockAkis = [];
   mockDavetler = [];
+  mockDavetYukleniyor = false;
   mockSorgu = { data: [] };
   mockParam = {};
   jest.clearAllMocks();
@@ -280,10 +284,30 @@ describe('ekran', () => {
     expect(ekran.queryByTestId('gezilerim-arkadaslar')).toBeNull();
   });
 
-  it('yüklenirken gösterge, hatada metin + Tekrar dene (ham hata yok)', () => {
-    mockSorgu = { data: undefined, isError: false, isFetching: true };
+  it('#1000 KK2: geziler gelse de davetler beklenirken iskelet kalır; ikisi bitince tek seferde içerik, davet kartı yerinde', async () => {
+    mockSorgu = { data: [seyahat('y1', 'Kapadokya', '2099-12-06', '2099-12-08')] };
+    mockDavetYukleniyor = true;
+    const e = ciz();
+    await waitFor(() => expect(e.getByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeTruthy());
+    expect(e.queryByText('Yaklaşan')).toBeNull();
+    mockDavetYukleniyor = false;
+    mockDavetler = [davet('a')];
+    e.rerender(
+      <QueryClientProvider client={istemci!}>
+        <GezilerimEkrani />
+      </QueryClientProvider>,
+    );
+    expect(e.queryByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeNull();
+    expect(e.getByTestId('davet-satiri-a')).toBeTruthy();
+    expect(e.getByText('Yaklaşan')).toBeTruthy();
+    expect(e.getByTestId('gezilerim-kapsayici').props['aria-busy']).toBe(false);
+  });
+
+  it('yüklenirken iskelet (#1000, 300 ms sonra; kapsayıcı aria-busy), hatada metin + Tekrar dene (ham hata yok)', async () => {
+    mockSorgu = { data: undefined, isError: false, isFetching: true, isLoading: true };
     const yukleme = ciz();
-    expect(yukleme.getByLabelText('Seyahatler yükleniyor')).toBeTruthy();
+    expect(yukleme.getByTestId('gezilerim-kapsayici').props['aria-busy']).toBe(true);
+    await waitFor(() => expect(yukleme.getByTestId('gezilerim-iskelet', { includeHiddenElements: true })).toBeTruthy());
     expect(yukleme.queryByTestId('gezilerim-bos')).toBeNull();
     yukleme.unmount();
     mockSorgu = { data: undefined, isError: true, isFetching: false };

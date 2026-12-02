@@ -1,0 +1,179 @@
+// #1000 (#921 KK4'ün ayrı işi; UX önerileri kanvası r49 `Iskelet_v49_Kesfet` · `Iskelet_v49_Gezilerim` ve "İskelet v49
+// kuralları" notu): yükleme iskeleti. Tek ortak blok (`IskeletBlok`), ne zaman görüneceği (`useIskelet`: 300 ms eşiği, tek
+// seferde kalkma), birlikte atan nabız (`IskeletKapsayici` + `IskeletNabzi`) ve içeriğin yerinde solarak gelişi (`IskeletIcerik`).
+// Ekranlar blokları kanvastaki ölçülerle dizer (`KesfetIskeleti`, `GezilerimIskeleti`); renk, süre ve köşe kuralı buradan.
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Platform, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+
+import { FotoSolmaSuresi } from '@/components/ui/Foto';
+import { iskelet } from '@/theme';
+
+import { ISKELET, iskeletIcerikGirisi, nabizAnimasyonu, useHareketiAzalt } from './hareket';
+
+// ——— Ne zaman görünür (KK2) ———
+
+/** `bekle`: veri bekleniyor ama eşik dolmadı (iskelet yok); `iskelet`: bloklar görünür; `icerik`: veri geldi. */
+export type IskeletEvresi = 'bekle' | 'iskelet' | 'icerik';
+
+/** React Query sonucu gibi: `isLoading` (ilk yükleme sürüyor). Kapalı (`enabled: false`) sorgu beklenmez. */
+type Sorgu = { isLoading: boolean };
+
+/** Ekranın bütün sorgularından biri bile ilk yüklemedeyse ekran bekliyor. */
+export function sorgularBekleniyor(...sorgular: (Sorgu | boolean | undefined)[]): boolean {
+  return sorgular.some((s) => (typeof s === 'object' ? s.isLoading === true : s === true));
+}
+
+/**
+ * KK2: veri `ISKELET.esik` (300 ms) içinde gelirse iskelet hiç görünmez (`bekle` → `icerik`, solma yok). Gelmezse `iskelet`;
+ * `yukleniyor` (ekranın bütün sorguları) bitince tek seferde `icerik` ve içerik solarak gelir (`solarak`). İçerik bir kez
+ * göründükten sonra iskelet geri gelmez (yenileme kendi göstergesiyle).
+ */
+export function useIskelet(yukleniyor: boolean): { evre: IskeletEvresi; solarak: boolean } {
+  const [evre, setEvre] = useState<IskeletEvresi>(() => (yukleniyor ? 'bekle' : 'icerik'));
+  const [solarak, setSolarak] = useState(false);
+  // "Önceki render" deseni: veri gelince aynı çizimde içerik (iskelet bir kare fazladan kalmaz).
+  if (!yukleniyor && evre !== 'icerik') {
+    setSolarak(evre === 'iskelet');
+    setEvre('icerik');
+  }
+  useEffect(() => {
+    if (evre !== 'bekle') return;
+    const z = setTimeout(() => setEvre('iskelet'), ISKELET.esik);
+    return () => clearTimeout(z);
+  }, [evre]);
+  return { evre, solarak };
+}
+
+// ——— Blok (KK1) ———
+
+/** KK1: yazı satırında köşe yüksekliğin yarısı, en çok 6 (kanvas: 10 → 5, 12–20 → 6). */
+export function yaziKosesi(yukseklik: number): number {
+  return Math.min(yukseklik / 2, 6);
+}
+
+/** Kart üstündeki avatar yerinin kenarı (kanvas: 2 pt beyaz, kutunun içinde). */
+const AVATAR_KENAR = 2;
+
+type BlokTuru = 'blok' | 'yazi' | 'daire';
+
+/**
+ * KK1: tek iskelet bloğu. Zemin Buz (`iskelet.zemin`); `ic` ise kart içindeki yazı ve avatar yeri (Çizgi, `iskelet.ic`).
+ * `tur`: `blok` (köşe `kose` prop'u), `yazi` (köşe `yaziKosesi`), `daire` (avatar; çap `yukseklik`). `kenar`: kartın üstündeki
+ * avatar yerinin 2 pt beyaz kenarı. Konum ve boşluk çağıranın `style`'ında; kart bloğunun içindeki yerler `children`.
+ */
+export function IskeletBlok({
+  genislik,
+  yukseklik,
+  kose = 0,
+  tur = 'blok',
+  ic = false,
+  kenar = false,
+  style,
+  testID,
+  children,
+}: {
+  genislik?: DimensionValue;
+  yukseklik: number;
+  kose?: number;
+  tur?: BlokTuru;
+  ic?: boolean;
+  kenar?: boolean;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+  /** Kartın içindeki yazı ve avatar yerleri (kanvastaki gibi kartın altına göre konumlanır). */
+  children?: ReactNode;
+}) {
+  const yaricap = tur === 'yazi' ? yaziKosesi(yukseklik) : tur === 'daire' ? yukseklik / 2 : kose;
+  return (
+    <View
+      testID={testID ?? 'iskelet-blok'}
+      style={[
+        {
+          width: tur === 'daire' ? yukseklik : genislik,
+          height: yukseklik,
+          borderRadius: yaricap,
+          backgroundColor: ic ? iskelet.ic : iskelet.zemin,
+          flexShrink: 0,
+        },
+        kenar ? { borderWidth: AVATAR_KENAR, borderColor: iskelet.kenar } : null,
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+// ——— Nabız (KK5) ve erişilebilirlik (KK6) ———
+
+const NabizBaglami = createContext<SharedValue<number> | null>(null);
+
+/** KK5: nabız yalnız iskelet görünürken ve "Hareketi azalt" kapalıyken atar; azaltta bloklar sabit (opaklık 1). */
+export function nabizAtar(evre: IskeletEvresi, azalt: boolean): boolean {
+  return evre === 'iskelet' && !azalt;
+}
+
+/**
+ * Ekranın kapsayıcısı. KK6: beklerken `aria-busy`; iskelet görününce "{Ekran} yükleniyor" bir kez okunur (iOS/Android
+ * duyuru; web'de kapsayıcının `aria-label`'ı, kanvastaki gibi). KK5: içindeki bütün `IskeletNabzi`'ler tek bir opaklık
+ * değerini paylaşır, birlikte atar.
+ */
+export function IskeletKapsayici({ evre, etiket, children, style, testID }: { evre: IskeletEvresi; etiket: string; children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const azalt = useHareketiAzalt();
+  const opaklik = useSharedValue(1);
+  const atar = nabizAtar(evre, azalt);
+  useEffect(() => {
+    if (!atar) {
+      cancelAnimation(opaklik);
+      opaklik.value = 1;
+      return;
+    }
+    opaklik.value = 1;
+    opaklik.value = nabizAnimasyonu();
+    return () => cancelAnimation(opaklik);
+  }, [atar, opaklik]);
+
+  const okundu = useRef(false);
+  useEffect(() => {
+    if (evre !== 'iskelet' || okundu.current) return;
+    okundu.current = true;
+    if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(etiket);
+  }, [evre, etiket]);
+
+  const mesgul = evre !== 'icerik';
+  return (
+    <NabizBaglami.Provider value={opaklik}>
+      <View style={style} aria-busy={mesgul} aria-label={Platform.OS === 'web' && mesgul ? etiket : undefined} testID={testID}>
+        {children}
+      </View>
+    </NabizBaglami.Provider>
+  );
+}
+
+/** İskelet blok grubu: kapsayıcının nabzıyla atar; ekran okuyucuya ve dokunuşa kapalı (KK6). */
+export function IskeletNabzi({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const baglam = useContext(NabizBaglami);
+  const yedek = useSharedValue(1);
+  const opaklik = baglam ?? yedek;
+  const stil = useAnimatedStyle(() => ({ opacity: opaklik.value }));
+  return (
+    <Animated.View style={[style, stil]} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" testID={testID}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * KK5: veri gelince içerik iskeletin yerinde 200 ms'de solarak gelir (`solarak`; iskelet hiç görünmediyse doğrudan). İçindeki
+ * fotoğraflar kendi bloğunun üstünde 200 ms solar (`FotoSolmaSuresi`).
+ */
+export function IskeletIcerik({ solarak, children, style, testID }: { solarak: boolean; children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  return (
+    <FotoSolmaSuresi.Provider value={ISKELET.foto}>
+      <Animated.View entering={solarak ? iskeletIcerikGirisi() : undefined} style={style} testID={testID}>
+        {children}
+      </Animated.View>
+    </FotoSolmaSuresi.Provider>
+  );
+}

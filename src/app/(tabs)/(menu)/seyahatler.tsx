@@ -1,11 +1,12 @@
 import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DavetLinkAlani } from '@/components/DavetLinkAlani';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { PaylasimCekmecesi } from '@/components/paylasim/PaylasimCekmecesi';
+import { GezilerimIskeleti } from '@/components/seyahatler/GezilerimIskeleti';
 import { SecimEkrani, secimBildirimAlti } from '@/components/seyahatler/SecimModu';
 import { BolumBasligi, BosHal, DavetKartiV14, GecmisSatiriV14, Izgara, SimdiKarti, TumDavetlerBag, YaklasanKarti, YeniGeziDugmesi } from '@/components/seyahatler/GezilerimV14';
 import { Buton } from '@/components/ui/Buton';
@@ -42,6 +43,7 @@ import { useOturum } from '@/lib/oturum';
 import type { SeyahatOzet } from '@/lib/tipler';
 import { gunSayisi } from '@/lib/zaman';
 import { renk, yazi } from '@/theme';
+import { IskeletIcerik, IskeletKapsayici, sorgularBekleniyor, useIskelet } from '@/ui/Iskelet';
 
 /**
  * #687 Gezilerim v14 (UX önerileri kanvası › "Gezilerim v14 · ONAYLI": `Gezilerim_v14_Dolu` · `Gezilerim_v14_Bos`, not
@@ -58,6 +60,8 @@ import { renk, yazi } from '@/theme';
  * - #754 (Gezilerim v17): karta basılı tutunca çoklu seçim (`SecimEkrani`); ekrandaki bütün geziler satır olarak listelenir,
  *   toplu silme / ayrılma onay sayfasıyla. Modda alt menü gizlenir (`Gezilerim_v17_Secim`'de yok; `AltMenu` `tabBarStyle`
  *   `display: 'none'`'a uyar). Ekran okuyucu eylemleri tek kart için aynen kalır.
+ * - #1000 KK2 · KK4 (kanvas r49 `Iskelet_v49_Gezilerim`): geziler, davetler ve kapaklar 300 ms'de gelmezse iskelet; üçü birlikte
+ *   bitince tek seferde kalkar, içerik (davet kartı dahil) yerinde solarak gelir. Başlık ve "+ Yeni gezi" beklerken de gerçek.
  * Google'a istek yok: kapaklar BO'dan, yüzler baş harf.
  */
 export default function GezilerimEkrani() {
@@ -86,6 +90,8 @@ export default function GezilerimEkrani() {
     gezinme.setOptions({ tabBarStyle: secim.acik ? { display: 'none' } : undefined });
   }, [gezinme, secim.acik]);
   const bos = !!seyahatler.data && bosMu(bolumler);
+  // #1000 KK2: davetler ve geziler (ve kapaklar) birlikte beklenir; davet kartı sonradan gelip içeriği itmez.
+  const iskelet = useIskelet(sorgularBekleniyor(seyahatler, davet.yukleniyor, sehirler));
   const davetler = davetleriBol(davet.davetler);
 
   const yeni = () => router.push({ pathname: '/(tabs)/yeni', params: { n: yeniGirisNo() } });
@@ -104,116 +110,121 @@ export default function GezilerimEkrani() {
 
   return (
     <SafeAreaView style={s.ekran} edges={['top']}>
-      <ScrollView {...kaydirma} contentContainerStyle={s.icerik} refreshControl={<RefreshControl refreshing={seyahatler.isRefetching} onRefresh={() => Promise.all([seyahatler.refetch(), davet.yenile()])} />}>
-        <View style={s.ust}>
-          <Text accessibilityRole="header" style={s.baslik}>
-            {t('seyahatlerim.baslik')}
-          </Text>
-          {/* KK6: boş halde üstte düğme yok (kanvas `Gezilerim_v14_Bos`); turuncu "+ Yeni gezi başlat" aşağıda. */}
-          {bos ? null : <YeniGeziDugmesi onPress={yeni} />}
-        </View>
+      <IskeletKapsayici evre={iskelet.evre} etiket={t('iskelet.gezilerim')} style={s.kapsayici} testID="gezilerim-kapsayici">
+        <ScrollView {...kaydirma} contentContainerStyle={s.icerik} refreshControl={<RefreshControl refreshing={seyahatler.isRefetching} onRefresh={() => Promise.all([seyahatler.refetch(), davet.yenile()])} />}>
+          <View style={s.ust}>
+            <Text accessibilityRole="header" style={s.baslik}>
+              {t('seyahatlerim.baslik')}
+            </Text>
+            {/* KK6: boş halde üstte düğme yok (kanvas `Gezilerim_v14_Bos`); turuncu "+ Yeni gezi başlat" aşağıda. */}
+            {bos ? null : <YeniGeziDugmesi onPress={yeni} />}
+          </View>
 
-        {davetler.gorunen.map((d) => (
-          <DavetKartiV14
-            key={d.id}
-            testID={`davet-satiri-${d.id}`}
-            baslik={anaSayfaBasligi(d)}
-            etiket={davetEtiketi(d)}
-            alt={davetAltV14(d)}
-            // Adı boş kişi atlanır (`uyeYuzleri` gibi).
-            yuzler={d.kisiler.filter((k) => k.ad?.trim()).slice(0, 3).map((k) => ({ id: String(k.sira), ad: k.ad!.trim(), foto: k.foto }))}
-            ipucu={dugmeIpuclari(d)}
-            mesgul={davet.katilan === d.id}
-            onSimdiDegil={() => davet.reddet(d)}
-            onKatil={() => davet.katil(d)}
-          />
-        ))}
-        {davetler.fazla ? <TumDavetlerBag onPress={() => router.push({ pathname: '/gezilerim-tumu', params: { bolum: 'davetler' } })} /> : null}
+          {iskelet.evre === 'iskelet' ? <GezilerimIskeleti /> : null}
+          {iskelet.evre === 'icerik' ? (
+            <IskeletIcerik solarak={iskelet.solarak} testID="gezilerim-icerik">
+              {davetler.gorunen.map((d) => (
+                <DavetKartiV14
+                  key={d.id}
+                  testID={`davet-satiri-${d.id}`}
+                  baslik={anaSayfaBasligi(d)}
+                  etiket={davetEtiketi(d)}
+                  alt={davetAltV14(d)}
+                  // Adı boş kişi atlanır (`uyeYuzleri` gibi).
+                  yuzler={d.kisiler.filter((k) => k.ad?.trim()).slice(0, 3).map((k) => ({ id: String(k.sira), ad: k.ad!.trim(), foto: k.foto }))}
+                  ipucu={dugmeIpuclari(d)}
+                  mesgul={davet.katilan === d.id}
+                  onSimdiDegil={() => davet.reddet(d)}
+                  onKatil={() => davet.katil(d)}
+                />
+              ))}
+              {davetler.fazla ? <TumDavetlerBag onPress={() => router.push({ pathname: '/gezilerim-tumu', params: { bolum: 'davetler' } })} /> : null}
 
-        {!seyahatler.data ? (
-          seyahatler.isError ? (
-            // #405 inceleme 2: veri yokken boş başlık "seyahatlerim silindi" sanılmasın; #388 kalıbı, ham hata gösterilmez.
-            <View style={s.hata}>
-              <Text style={s.hataMetin}>{t('seyahatlerim.hata')}</Text>
-              <Buton baslik={t('seyahatlerim.tekrarDene')} tur="ikincil" onPress={() => seyahatler.refetch()} yukleniyor={seyahatler.isFetching} />
-            </View>
-          ) : (
-            <ActivityIndicator color={renk.ana} style={s.yukleniyor} accessibilityLabel={t('seyahatlerim.yukleniyor')} />
-          )
-        ) : bos ? (
-          <BosBolum sehirler={sehirler.data} hesapli={hesapli} onYeni={yeni} />
-        ) : (
-          <>
-            {bolumler.simdi.map((sy) => (
-              <SimdiKarti
-                key={sy.id}
-                kimlik={sy.id}
-                kapak={kapak(sy)}
-                baslik={simdiBasligi(sy)}
-                yuzler={uyeYuzleri(sy.members, benId, 4)}
-                eylemler={eylemler(sy, false)}
-                onAc={() => ac(sy.id)}
-                onUzunBas={() => secim.baslat(sy.id)}
-              />
-            ))}
-
-            {bolumler.yaklasan.length > 0 ? (
-              <>
-                <BolumBasligi baslik={t('gezilerimV14.yaklasan')} />
-                <Izgara>
-                  {bolumler.yaklasan.map((sy) => (
-                    <YaklasanKarti
+              {!seyahatler.data ? (
+                seyahatler.isError ? (
+                  // #405 inceleme 2: veri yokken boş başlık "seyahatlerim silindi" sanılmasın; #388 kalıbı, ham hata gösterilmez.
+                  <View style={s.hata}>
+                    <Text style={s.hataMetin}>{t('seyahatlerim.hata')}</Text>
+                    <Buton baslik={t('seyahatlerim.tekrarDene')} tur="ikincil" onPress={() => seyahatler.refetch()} yukleniyor={seyahatler.isFetching} />
+                  </View>
+                ) : null
+              ) : bos ? (
+                <BosBolum sehirler={sehirler.data} hesapli={hesapli} onYeni={yeni} />
+              ) : (
+                <>
+                  {bolumler.simdi.map((sy) => (
+                    <SimdiKarti
                       key={sy.id}
                       kimlik={sy.id}
                       kapak={kapak(sy)}
-                      ad={seyahatAdi(sy)}
-                      alt={yaklasanAltV14(sy)}
-                      yuzler={uyeYuzleri(sy.members, benId, 3)}
+                      baslik={simdiBasligi(sy)}
+                      yuzler={uyeYuzleri(sy.members, benId, 4)}
                       eylemler={eylemler(sy, false)}
                       onAc={() => ac(sy.id)}
                       onUzunBas={() => secim.baslat(sy.id)}
                     />
                   ))}
-                </Izgara>
-              </>
-            ) : null}
 
-            {bolumler.gecmisToplam > 0 ? (
-              <>
-                <BolumBasligi
-                  baslik={t('gezilerimV14.gecmis')}
-                  sag={t('gezilerimV14.tumu', { n: bolumler.gecmisToplam })}
-                  sagEtiket={t('gezilerimV14.tumuEtiket', { n: bolumler.gecmisToplam })}
-                  onSag={() => router.push({ pathname: '/gezilerim-tumu', params: { bolum: 'gecmis' } })}
-                />
-                {bolumler.gecmis.map((sy, i) => {
-                  const ekip = i === 0 ? ekipKisileri(sy, benId) : [];
-                  const ad = seyahatAdi(sy);
-                  // KK5 · KK7: en son gezide "Bu ekiple yine git"; ekip yoksa (yalnız gittiysen) o satırda da "Paylaş".
-                  const eylem =
-                    ekip.length > 0
-                      ? { metin: t('gezilerimV14.yineGit'), ipucu: t('gezilerimV14.yineGitIpucu'), onPress: () => yineGit(ekip) }
-                      : { metin: t('gezilerimV14.paylas'), ipucu: t('gezilerimV14.paylasIpucu', { ad }), onPress: () => setPaylasilan(sy) };
-                  return (
-                    <GecmisSatiriV14
-                      key={sy.id}
-                      kimlik={sy.id}
-                      kapak={kapak(sy)}
-                      ad={ad}
-                      alt={gecmisAltV14(sy)}
-                      yuzler={uyeYuzleri(sy.members, benId, 3)}
-                      eylemler={eylemler(sy, true)}
-                      onAc={() => ac(sy.id)}
-                      onUzunBas={() => secim.baslat(sy.id)}
-                      eylem={eylem}
-                    />
-                  );
-                })}
-              </>
-            ) : null}
-          </>
-        )}
-      </ScrollView>
+                  {bolumler.yaklasan.length > 0 ? (
+                    <>
+                      <BolumBasligi baslik={t('gezilerimV14.yaklasan')} />
+                      <Izgara>
+                        {bolumler.yaklasan.map((sy) => (
+                          <YaklasanKarti
+                            key={sy.id}
+                            kimlik={sy.id}
+                            kapak={kapak(sy)}
+                            ad={seyahatAdi(sy)}
+                            alt={yaklasanAltV14(sy)}
+                            yuzler={uyeYuzleri(sy.members, benId, 3)}
+                            eylemler={eylemler(sy, false)}
+                            onAc={() => ac(sy.id)}
+                            onUzunBas={() => secim.baslat(sy.id)}
+                          />
+                        ))}
+                      </Izgara>
+                    </>
+                  ) : null}
+
+                  {bolumler.gecmisToplam > 0 ? (
+                    <>
+                      <BolumBasligi
+                        baslik={t('gezilerimV14.gecmis')}
+                        sag={t('gezilerimV14.tumu', { n: bolumler.gecmisToplam })}
+                        sagEtiket={t('gezilerimV14.tumuEtiket', { n: bolumler.gecmisToplam })}
+                        onSag={() => router.push({ pathname: '/gezilerim-tumu', params: { bolum: 'gecmis' } })}
+                      />
+                      {bolumler.gecmis.map((sy, i) => {
+                        const ekip = i === 0 ? ekipKisileri(sy, benId) : [];
+                        const ad = seyahatAdi(sy);
+                        // KK5 · KK7: en son gezide "Bu ekiple yine git"; ekip yoksa (yalnız gittiysen) o satırda da "Paylaş".
+                        const eylem =
+                          ekip.length > 0
+                            ? { metin: t('gezilerimV14.yineGit'), ipucu: t('gezilerimV14.yineGitIpucu'), onPress: () => yineGit(ekip) }
+                            : { metin: t('gezilerimV14.paylas'), ipucu: t('gezilerimV14.paylasIpucu', { ad }), onPress: () => setPaylasilan(sy) };
+                        return (
+                          <GecmisSatiriV14
+                            key={sy.id}
+                            kimlik={sy.id}
+                            kapak={kapak(sy)}
+                            ad={ad}
+                            alt={gecmisAltV14(sy)}
+                            yuzler={uyeYuzleri(sy.members, benId, 3)}
+                            eylemler={eylemler(sy, true)}
+                            onAc={() => ac(sy.id)}
+                            onUzunBas={() => secim.baslat(sy.id)}
+                            eylem={eylem}
+                          />
+                        );
+                      })}
+                    </>
+                  ) : null}
+                </>
+              )}
+            </IskeletIcerik>
+          ) : null}
+        </ScrollView>
+      </IskeletKapsayici>
       {paylasilan ? (
         <PaylasimCekmecesi
           acik
@@ -266,11 +277,11 @@ function BosBolum({ sehirler, hesapli, onYeni }: { sehirler: SehirKapagi[] | und
 
 const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: renk.zemin },
+  kapsayici: { flex: 1 },
   icerik: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24 },
   // Kanvas: başlık satırı alttan 6; "+ Yeni gezi" 38 pt.
   ust: { minHeight: 44, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   baslik: { fontFamily: yazi.ekstra, fontSize: 28, letterSpacing: -0.28, color: renk.metin },
-  yukleniyor: { marginTop: 24 },
   hata: { paddingTop: 24, gap: 12, alignItems: 'flex-start' },
   hataMetin: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 21, color: renk.metin },
 });

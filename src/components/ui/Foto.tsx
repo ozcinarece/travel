@@ -4,6 +4,7 @@
 // yerel dosyalar `disk`te kalabilir (KK2). Google adresleri ve tanımadığımız her adres `memory`: bellekte, uygulama kapanınca
 // gider. Böylece yeni bir Google alan adı gelse de diske yazılmaz.
 import { Image, type ImageProps } from 'expo-image';
+import { createContext, useContext } from 'react';
 
 import { SURE } from '@/ui/hareketTemel';
 
@@ -51,14 +52,22 @@ type FotoProps = Omit<ImageProps, 'cachePolicy'>;
 /** #921 KK4: uzak görsel yüklenince solarak gelir (süre ortak hareket dosyasından); çağıran yer süre yazmaz. */
 const SOLMA = SURE.gorsel;
 
+/**
+ * #1000 KK5: iskeletli ekranlarda (Keşfet, Gezilerim) fotoğraf kendi bloğunun üstünde `ISKELET.foto` ms'de solar; süreyi
+ * ekranın içerik sarmalayıcısı (`IskeletIcerik`) verir. Başka yerde #921'in `SURE.gorsel`'i.
+ */
+export const FotoSolmaSuresi = createContext<number>(SOLMA);
+
 /** Kaynağa göre önbellek seçen fotoğraf: kapak ya da Google olabilen karışık yerler için. */
 export function Foto(props: FotoProps) {
-  return <Image transition={SOLMA} {...props} cachePolicy={fotoOnbellekPolitikasi(props.source)} />;
+  const solma = useContext(FotoSolmaSuresi);
+  return <Image transition={solma} {...props} cachePolicy={fotoOnbellekPolitikasi(props.source)} />;
 }
 
 /** KK1: yalnız Google fotoğrafı çizen yerler (galeri, mekan paneli): her zaman `memory`. */
 export function GoogleFoto(props: FotoProps) {
-  return <Image transition={SOLMA} {...props} cachePolicy="memory" />;
+  const solma = useContext(FotoSolmaSuresi);
+  return <Image transition={solma} {...props} cachePolicy="memory" />;
 }
 
 /**

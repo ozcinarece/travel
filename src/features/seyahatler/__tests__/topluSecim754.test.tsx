@@ -20,6 +20,8 @@ jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'b
 jest.mock('@/lib/baglanti', () => ({ useCevrimdisi: () => false }));
 jest.mock('@/lib/anaSayfa', () => ({ useAnaSayfaBolumleri: () => ({ data: [], isPending: false }) }));
 jest.mock('@/features/profil/sorgular', () => ({ useProfil: () => ({ data: { name: 'Ece Ö' } }) }));
+// #1000: şehir kapakları (RPC) testte beklenmez; ekran iskeletsiz, doğrudan içerikle açılır.
+jest.mock('@/features/icerik/sehirKapaklari', () => ({ ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'), useSehirKapaklari: () => ({ data: [], isLoading: false }) }));
 jest.mock('@/features/icerik/sorgular', () => ({ ...jest.requireActual<object>('@/features/icerik/sorgular'), useSehirler: () => ({ data: [] }) }));
 const mockAyril = jest.fn<(id: string) => Promise<void>>();
 jest.mock('@/features/davet/sorgular', () => ({ useSeyahattenAyril: () => ({ mutateAsync: mockAyril }) }));

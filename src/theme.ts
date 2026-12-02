@@ -126,6 +126,12 @@ export const haritaV37 = {
   ikincil: '#5B6178',
 } as const;
 
+/**
+ * #1000 (UX önerileri kanvası r49 `Iskelet_v49_Kesfet` · `Iskelet_v49_Gezilerim`, not "İskelet v49 kuralları"): yükleme
+ * iskeleti. Blok zemini Buz, kartın içindeki yazı ve avatar yeri Çizgi; kart üstündeki avatar yerinin 2 pt kenarı beyaz.
+ */
+export const iskelet = { zemin: renk.yuzey, ic: renk.ayrac, kenar: renk.zemin } as const;
+
 /** #405 alt menü sekme renkleri (`AltMenu`); #308 KK7 seyahat içi menü de aynı. */
 // #403 madde 6 (UX önerileri kanvası `Ana_v6_*`): seçili olmayan sekme YAZISI `#5B6178` (kontrast 6,1:1); ikon çizgisi `pasif`.
 export const altMenuRenk = { secili: renk.vurgu, pasif: '#8A91A3', pasifYazi: '#5B6178', cizgi: '#E4E7EE' } as const;

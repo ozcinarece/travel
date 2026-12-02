@@ -357,5 +357,6 @@ export function useDavetEylemleri(onBildirim: (metin: string) => void) {
     },
     [katil, katilan, onBildirim],
   );
-  return { davetler, yenile: liste.refetch, katil: katilVer, katilan, reddet: geriCevir.reddet, geriAl: geriCevir.geriAl, bekleyen: geriCevir.bekleyen };
+  // #1000 KK2: iskeletli ekranlar davetleri de bekler (ilk yükleme; kapalı sorgu beklenmez).
+  return { davetler, yukleniyor: liste.isLoading, yenile: liste.refetch, katil: katilVer, katilan, reddet: geriCevir.reddet, geriAl: geriCevir.geriAl, bekleyen: geriCevir.bekleyen };
 }
