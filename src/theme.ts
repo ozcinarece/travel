@@ -100,6 +100,32 @@ export const haritaV32 = {
   pinAdi: '#2B3245',
 } as const;
 
+/**
+ * #964 (UX önerileri kanvası r47 `Harita_v37_Isimli` · `Harita_v37_Liste`): Yer ekle ve sihirbaz haritasında numarasız
+ * kategori pini ve liste satırının kategori dairesi. Kategori renkleri kanvastan (Doğa, Yemek, Tatlı ve kahve, Tarih, Çarşı);
+ * kanvasta rengi olmayan kategoriler (Aktivite, Manzara, bilinmeyen) `yedek` (tasarım bekliyor).
+ */
+export const haritaV37 = {
+  doga: '#0E7A52',
+  yemek: '#B4520A',
+  tatliKahve: '#9A5B00',
+  tarih: '#7B4FE0',
+  carsi: '#2F5BD3',
+  /** Kanvas r48 `Harita_v37_Renkler`. */
+  manzara: '#0B7285',
+  aktivite: '#C2255C',
+  /** Tanınmayan tür "Diğer": Lacivert (konum ikonu). */
+  diger: '#152A6B',
+  /** Google yerine dokunuşta cevap beklenirken kartın gri çizgileri (kanvas r48 `Harita_v37_GoogleDokunus`). */
+  iskelet: '#E4E7EE',
+  /** Pin yanındaki ad (12/800, beyaz hale). */
+  pinAdi: '#0E1430',
+  /** Google'ın kendi yer adları ve ikonları (11/700 gri; kanvas `Harita_v37_Isimli`). */
+  googleAdi: '#7C8494',
+  /** "Listendekiler gizli" (13 #5B6178). */
+  ikincil: '#5B6178',
+} as const;
+
 /** #405 alt menü sekme renkleri (`AltMenu`); #308 KK7 seyahat içi menü de aynı. */
 // #403 madde 6 (UX önerileri kanvası `Ana_v6_*`): seçili olmayan sekme YAZISI `#5B6178` (kontrast 6,1:1); ikon çizgisi `pasif`.
 export const altMenuRenk = { secili: renk.vurgu, pasif: '#8A91A3', pasifYazi: '#5B6178', cizgi: '#E4E7EE' } as const;
@@ -408,6 +434,18 @@ export const cantaV36 = {
   etiketKenar: '#D5DAE5',
   eklendiZemin: '#F2FAF6',
   eklendi: '#0E7A52',
+} as const;
+
+/**
+ * #968 (UX önerileri kanvası r47 `Canta_v37_Ortak` · `Canta_v37_KimGetirecek`): ortak listede küçük kırmızı "Üstlenilmedi"
+ * etiketi (zemin, yazı; "Kimse getirmesin" de bu kırmızı), "Sen ⌄" hapının açık mavi zemini ve chevron rengi; diğer kişilerin
+ * hapı `cantaV20.hapZemin`.
+ */
+export const cantaV37 = {
+  ustlenilmediZemin: '#FDE8E8',
+  ustlenilmedi: '#C53B3B',
+  benHapZemin: '#EEF3FF',
+  chevron: '#5B6178',
 } as const;
 
 /**

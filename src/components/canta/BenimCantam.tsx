@@ -44,6 +44,10 @@ type Props = {
   ekleme?: ReturnType<typeof useKategoriyeEkle>;
 };
 
+// #959 KK1: "Üstlendiğin ortak eşyalar" grubunun kaydırma anahtarı (kategori anahtarlarıyla çakışmaz).
+const USTLENILEN = '#ustlenilen';
+const ustlenilenSatiri = (anahtar: string) => `${USTLENILEN}|${anahtar}`;
+
 const sayi = (ogeler: CantaMaddesi[]) => t('canta.benim.grupSayi', { n: ogeler.filter((m) => m.cantada).length, m: ogeler.length });
 
 export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, ust, bant, otomatikDoldu, onDoldur, onIsaretle, onCikar, onOrtaga, onVer, onEsyaEkle, ekleme }: Props) {
@@ -57,14 +61,21 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
   const { ortusme: klavye, yerlesti } = useKlavyeOrtusmesi(kok);
   const { kaydirma, kaydirmaOlaylari, grupYerlesti, kutuYerlesti, satirYerlesti, satiraKaydir } = useKutuKaydirma(ekleme?.acik?.anahtar ?? null, klavye > 0 ? klavye : altBosluk);
   const listeAlti = klavye > 0 ? Math.max(altBosluk, klavye + 8) : altBosluk;
-  // KK10: "zaten var" satırı görünür alana kayar; kutunun altında kısa uyarı (satır görünse de).
+  // KK10: "zaten var" satırı görünür alana kayar; kutunun altında kısa uyarı (satır görünse de). #959 KK1: satır
+  // "Üstlendiğin ortak eşyalar"daysa o satır vurgulanır ve (klavye kapalıysa) oraya kayılır; metni ekran verir (`varMetni`).
+  // Ad kategori bandında da varsa yalnız oradaki satır vurgulanır ve oraya kayılır.
   const cizilenler = new Set(gruplar.flatMap((g) => g.ogeler.map(vurguAnahtari)));
+  const ustlenilenler = new Set(ustlendiklerim.map(vurguAnahtari));
   const varUyari = ekleme?.uyari ?? null;
   useEffect(() => {
-    if (varUyari && cizilenler.has(varUyari.anahtar)) satiraKaydir(varUyari.anahtar);
+    if (!varUyari) return;
+    if (cizilenler.has(varUyari.anahtar)) satiraKaydir(varUyari.anahtar);
+    // #978 KK4: klavye açıkken kayılmaz (odaktaki kutu ve altındaki metin ekrandan çıkardı); vurgu ve metin yeter. Android'de
+    // (adjustResize) ve web'de örtüşme klavye açıkken de 0 olabilir: kutu odaktaysa da klavye açık sayılır.
+    else if (ustlenilenler.has(varUyari.anahtar) && klavye === 0 && !ekleme?.kutu.current?.isFocused()) satiraKaydir(ustlenilenSatiri(varUyari.anahtar));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız yeni "zaten var" olayında
   }, [varUyari]);
-  const uyari = varUyari ? t('canta.v36.zatenVar', { ad: varUyari.ad }) : null;
+  const uyari = varUyari?.metin ?? null;
   const onay = (m: CantaMaddesi) => (
     <Pressable
       accessibilityRole="checkbox"
@@ -108,11 +119,15 @@ export function BenimCantam({ maddeler, ustlendiklerim = [], ozelKategoriler, us
         ) : null}
 
         {ustlendiklerim.length > 0 ? (
-          <View>
+          <View testID="grup-ustlenilen" onLayout={grupYerlesti(USTLENILEN)}>
             <KategoriBandi baslik={t('canta.benim.ustlendiklerin')} sayi={sayi(ustlendiklerim)} />
             {/* Ortak madde buradan silinmez ve yeniden ortağa geçmez (ortak listeden yönetilir); kaydırma yok. */}
             {ustlendiklerim.map((m) => (
-              <View key={m.id} style={s.satir}>
+              <View
+                key={m.id}
+                testID={`ustlenilen-${m.id}`}
+                onLayout={satirYerlesti(USTLENILEN, ustlenilenSatiri(vurguAnahtari(m)))}
+                style={[s.satir, vurguZemini(cizilenler.has(vurguAnahtari(m)) ? undefined : ekleme?.vurgular[vurguAnahtari(m)])]}>
                 {onay(m)}
               </View>
             ))}

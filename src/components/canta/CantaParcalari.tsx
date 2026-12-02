@@ -357,11 +357,14 @@ export function IlerlemeCubugu({ metin, cantada, toplam, oran }: { metin: string
   );
 }
 
-/** Kişi yüzü harf boyutu: satırda 32 (13/800), "Kime verilsin?" listesinde 40 (15/800, #817 KK3), seçicide 48 (18/800). */
-const YUZ_HARF = { 32: 13, 40: 15, 48: 18 } as const;
+/**
+ * Kişi yüzü harf boyutu: satırda 32 (13/800), "Kime verilsin?" listesinde 40 (15/800, #817 KK3), seçicide 48 (18/800); #968 ortak
+ * listedeki kişi hapında 22 (11/800), "Kim getirecek?" sayfasında 36 (18/800).
+ */
+const YUZ_HARF = { 22: 11, 32: 13, 36: 18, 40: 15, 48: 18 } as const;
 
 /** Kişi yüzü: tam daire, kanvas renkleri (önce ben); fotoğraf varsa o. */
-export function KisiYuzu({ kisi, boyut }: { kisi: CantaKisi; boyut: 32 | 40 | 48 }) {
+export function KisiYuzu({ kisi, boyut }: { kisi: CantaKisi; boyut: keyof typeof YUZ_HARF }) {
   return <Avatar ad={kisi.ad} url={kisi.foto} boyut={boyut} yuvarlak arkaPlan={kisi.zemin} harfRengi={kisi.harf} harfBoyutu={YUZ_HARF[boyut]} />;
 }
 

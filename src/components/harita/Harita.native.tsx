@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { PixelRatio, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PixelRatio, StyleSheet, View, useWindowDimensions, type ImageRequireSource } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
-import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { haritaStili } from './haritaStili';
 
 import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
@@ -11,7 +11,7 @@ import { izBirak } from '@/lib/hataRaporu';
 import { hareketiAzaltMi, kameraSuresi } from '@/ui/hareketTemel';
 import { GunHapiIcerigi } from './GunHapi';
 import { HAP_UCGEN, hapCapasi, hapYerlesimi, noktaEkranX, seciciYerlesimi } from './hap';
-import { dokunusuIletir, isaretciPlani, planFarki } from './isaretciler';
+import { dokunusuIletir, isaretciPlani, pinAyni, planFarki } from './isaretciler';
 import { isaretciOpakligi, PinIcerigi, pinPngAnahtari } from './PinIcerigi';
 import { IGNE_CAPA, IGNE_CAPA_34, PIN_IKONLARI } from './pinIkonlari';
 import { usePinGorselleri } from './pinOnYukleme';
@@ -148,6 +148,13 @@ export function Harita({
     dokunmaKaydet(id);
     onPinBas?.(id);
   };
+  // #965: işaretçilere sabit sürükleme geri çağrısı (memo'lu işaretçiler ekranın her çiziminde yeniden çizilmesin); en son prop
+  // ref'ten okunur.
+  const suruklendiRef = useRef(onPinSuruklendi);
+  useEffect(() => {
+    suruklendiRef.current = onPinSuruklendi;
+  });
+  const pinSuruklendi = useCallback((id: string, k: Konum) => suruklendiRef.current?.(id, k), []);
   // #91: yuva havuzu yalnız büyür (şimdiye kadar görülen en çok çizgi); küçülmek Polyline kaldırmak demek olurdu.
   // Önceki render'ların en çoğu durumda tutulur (React'in "önceki render bilgisi" deseni: render sırasında koşullu setState).
   const [enCokCizgi, setEnCokCizgi] = useState(0);
@@ -226,8 +233,9 @@ export function Harita({
         if (e.nativeEvent.action !== 'marker-press') dokun(e.nativeEvent.coordinate, false);
       }}
       onMarkerPress={(e) => dokun(e.nativeEvent.coordinate, true)}
-      // #909 KK1 · KK6: Google yerine (POI) dokunuş — yalnız `placeId` iletilir; olaydaki ad ve koordinat kullanılmaz.
-      onPoiClick={onYerBas ? (e) => onYerBas(e.nativeEvent.placeId) : undefined}
+      // #909 KK1 · KK6: Google yerine (POI) dokunuş — `placeId`; #964 KK6–KK7: olaydaki ad ve koordinat yalnız ekranda (cevap
+      // gelene kadar işaret ve kart başlığı), hiçbir yere yazılmaz.
+      onPoiClick={onYerBas ? (e) => onYerBas(e.nativeEvent.placeId, { ad: poiAdi(e.nativeEvent.name), konum: e.nativeEvent.coordinate ? { lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude } : null }) : undefined}
       onLongPress={(e) => uzunBas(e.nativeEvent.coordinate)}
       onRegionChange={secici ? () => seciciNoktasiniBul() : undefined}
       // #758 KK10: yalnız parmak hareketi (Google `REASON_GESTURE`; `animateToRegion` / `fitToCoordinates` değil) ve yalnız
@@ -297,27 +305,13 @@ export function Harita({
           })}
       {plan.map((i) => {
         // #40: çakışmada önce puan satırı düşer (gizli.detay), sonra ad (gizli.etiket).
+        // #965: işaretçiler memo'lu (değeri aynı pin yeniden çizilmez); sürükleme geri çağrısı sabit.
         const p = i.pin;
-        if (i.tur === 'gorunum') return <OzelIsaretci key={i.anahtar} pin={p} etiketGizli={i.etiketGizli} detay={i.detay} onPinSuruklendi={onPinSuruklendi} />;
+        if (i.tur === 'gorunum') return <OzelIsaretci key={i.anahtar} pin={p} etiketGizli={i.etiketGizli} detay={i.detay} onPinSuruklendi={pinSuruklendi} />;
         // #71 / #73: ad işaretçisinin dokunuşu da haritanın onPress'ine (marker-press, işaretçi konumu) düşer → en yakın pin.
         if (i.tur === 'ad') return <OzelIsaretci key={i.anahtar} pin={p} etiketGizli={false} detay={i.detay} yalnizEtiket />;
         // #61 §6: daire hazır PNG (görünüm yakalaması yok); ad ayrı işaretçi. Anahtar görünüm durumunu taşır (#71).
-        return (
-          <Marker
-            key={i.anahtar}
-            coordinate={{ latitude: p.konum.lat, longitude: p.konum.lng }}
-            image={i.gorsel}
-            // #65: seçili iğnenin çapası ucu; dairelerde merkez.
-            anchor={p.secili && !seciliKareMi(p) ? (p.boy === 34 ? IGNE_CAPA_34 : IGNE_CAPA) : { x: 0.5, y: 0.5 }}
-            tracksViewChanges={false}
-            opacity={isaretciOpakligi(p)}
-            zIndex={pinZ(p)}
-            // #776 KK5: PNG küme balonu da ekran okuyucuda "{N} yer, yakınlaştırmak için dokun".
-            {...isaretciErisimi(p)}
-            draggable={p.surukle}
-            onDragEnd={(e) => onPinSuruklendi?.(p.id, { lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude })}
-          />
-        );
+        return <PngIsaretci key={i.anahtar} pin={p} gorsel={i.gorsel} onPinSuruklendi={pinSuruklendi} />;
       })}
     </MapView>
     {secici && seciciYer ? (
@@ -395,19 +389,50 @@ function GunHapiIsaretcisi({ hap, bolge, ekranGenisligi }: { hap: GunHapi; bolge
 /** Görünüm değişince bitmap bu kadar ms sonra alınır (yerleşim + çizim payı). */
 const YAKALAMA_GECIKMESI_MS = 350;
 
+type IsaretciSuruklendi = (id: string, k: Konum) => void;
+
+/**
+ * #61 §6: hazır PNG işaretçisi (daire / iğne; görünüm yakalaması yok). #965: memo'lu — pin değeri ve görsel aynıysa harita
+ * kaydırılınca ya da ekran yeniden çizilince yeniden çizilmez.
+ */
+const PngIsaretci = memo(
+  function PngIsaretci({ pin: p, gorsel, onPinSuruklendi }: { pin: HaritaPini; gorsel: ImageRequireSource; onPinSuruklendi: IsaretciSuruklendi }) {
+    return (
+      <Marker
+        coordinate={{ latitude: p.konum.lat, longitude: p.konum.lng }}
+        image={gorsel}
+        // #65: seçili iğnenin çapası ucu; dairelerde merkez.
+        anchor={p.secili && !seciliKareMi(p) ? (p.boy === 34 ? IGNE_CAPA_34 : IGNE_CAPA) : { x: 0.5, y: 0.5 }}
+        tracksViewChanges={false}
+        opacity={isaretciOpakligi(p)}
+        zIndex={pinZ(p)}
+        // #776 KK5: PNG küme balonu da ekran okuyucuda "{N} yer, yakınlaştırmak için dokun".
+        {...isaretciErisimi(p)}
+        draggable={p.surukle}
+        onDragEnd={(e) => onPinSuruklendi(p.id, { lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude })}
+      />
+    );
+  },
+  (a, b) => a.gorsel === b.gorsel && a.onPinSuruklendi === b.onPinSuruklendi && pinAyni(a.pin, b.pin),
+);
+
 /**
  * #24: Android, özel işaretçi görünümünü bitmap'e çevirir; `tracksViewChanges` kapanırken o anki görünüm yakalanır.
  * #59 §B: anahtar yalnız pin kimliği (kaydırma / yakınlaştırma işaretçiyi yeniden kurmaz). İzleme, görünüm imzası
  * (geo.isaretciImzasi) değişince açılır ve 350 ms sonra kapanır → bitmap alınır; pinin PNG ikonu (pinPngAnahtari) ilk
  * yüklenene kadar da açık kalır. Yüklenme PNG anahtarına bağlıdır: imza değişip PNG aynı kalınca yeniden beklenmez.
+ * #965: memo'lu (`pinAyni`) — harita kaydırılınca, sekme ya da sayfa yüksekliği değişince değeri aynı pinin işaretçisi
+ * yeniden çizilmez; izleme yalnız kurulumda ve görünüm imzası değişince açılır (yukarıdaki kural aynen).
  */
-function OzelIsaretci({
+const OzelIsaretci = memo(OzelIsaretciGovdesi, (a, b) => a.etiketGizli === b.etiketGizli && a.detay === b.detay && a.yalnizEtiket === b.yalnizEtiket && a.onPinSuruklendi === b.onPinSuruklendi && pinAyni(a.pin, b.pin));
+
+function OzelIsaretciGovdesi({
   pin: p,
   etiketGizli,
   detay,
   onPinSuruklendi,
   yalnizEtiket = false,
-}: { pin: HaritaPini; etiketGizli: boolean; detay: boolean; yalnizEtiket?: boolean } & Pick<HaritaProps, 'onPinSuruklendi'>) {
+}: { pin: HaritaPini; etiketGizli: boolean; detay: boolean; yalnizEtiket?: boolean; onPinSuruklendi?: IsaretciSuruklendi }) {
   const imza = isaretciImzasi(p, etiketGizli, detay);
   // Yalnız etiket işaretçisi metinden ibaret: PNG beklenmez. #95: bacak hapının glifi ayrı işaretçide → görünümde PNG yok.
   const bacakHapi = p.tur === 'etiket';

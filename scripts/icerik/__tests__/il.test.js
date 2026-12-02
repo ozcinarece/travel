@@ -2,7 +2,17 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { IL_KATEGORILERI, ilDenetle, ilOsmIdleri, ilYuklemeVerisi, kategoriDagilimi } from '../il.mjs';
+import {
+  googleKonumlariAyikla,
+  IL_KATEGORILERI,
+  ilDenetle,
+  ilGoogleIdleri,
+  ilOnDenetimHatasi,
+  ilOnDenetimSql,
+  ilOsmIdleri,
+  ilYuklemeVerisi,
+  kategoriDagilimi,
+} from '../il.mjs';
 
 const KAT = ['doga', 'yemek', 'tarih', 'muze', 'carsi', 'manzara', 'aktivite'];
 function liste(n = 21) {
@@ -19,16 +29,16 @@ function liste(n = 21) {
       merkeze_km: i,
       neden: 'Kısa bir neden',
       ...(i === 0 ? { osm: 'node/1' } : {}),
-      place_id: i === 1 ? 'ChIJ_test' : null,
+      place_id: i === 1 ? 'ChIJ_test_1' : null,
     })),
   };
 }
 
 describe('ilDenetle', () => {
-  it('geçerli listeyi kabul eder, OSM\'siz yerleri tek uyarıda sayar', () => {
+  it('geçerli listeyi kabul eder, OSM\'siz yerleri tek uyarıda sayar (#974: place_id\'liler Google\'dan)', () => {
     const { hatalar, uyarilar } = ilDenetle(liste(), { dosyaSlug: 'deneme' });
     expect(hatalar).toEqual([]);
-    expect(uyarilar).toEqual(['20 yerde OSM kimliği yok; konumları boş kalır']);
+    expect(uyarilar).toEqual(["20 yerde OSM kimliği yok; 1 yerin konumu Google'dan alınır (30 gün), 19 yer konumsuz kalır"]);
   });
 
   it('20–50 yer sınırı', () => {
@@ -108,9 +118,72 @@ describe('ilYuklemeVerisi', () => {
     const r = ilYuklemeVerisi(v, new Map([['node/1', { lat: 40.1, lng: 31.2 }]]));
     expect(r.slug).toBe('deneme');
     expect(r.oneriler[0]).toMatchObject({ sira: 1, osm: 'node/1', lat: 40.1, lng: 31.2 });
-    expect(r.oneriler[1]).toMatchObject({ place_id: 'ChIJ_test', osm: null });
+    expect(r.oneriler[1]).toMatchObject({ place_id: 'ChIJ_test_1', osm: null });
     expect(r.oneriler[1]).not.toHaveProperty('lat');
     expect(ilOsmIdleri(v)).toEqual(['node/1']);
+  });
+
+  it('#974 KK1: OSM\'siz ve place_id\'li satır Google konumunu google_30g olarak alır; OSM\'li satır Google\'a gitmez', () => {
+    const v = liste();
+    v.oneriler[2].place_id = 'ChIJ_google_3';
+    v.oneriler[0].place_id = 'ChIJ_osmlu_1'; // OSM'li: OSM konumu bulunamasa da Google'a gitmez
+    v.oneriler[3].place_id = 'kisa'; // biçim dışı id Google'a gönderilmez (Edge Function isteği bütünüyle reddederdi)
+    expect(ilGoogleIdleri(v)).toEqual(['ChIJ_test_1', 'ChIJ_google_3']);
+    const r = ilYuklemeVerisi(
+      v,
+      new Map(),
+      new Map([
+        ['ChIJ_test_1', { lat: 40.7, lng: 31.6 }],
+        ['ChIJ_osmlu_1', { lat: 1, lng: 1 }],
+      ]),
+    );
+    expect(r.oneriler[1]).toMatchObject({ place_id: 'ChIJ_test_1', osm: null, lat: 40.7, lng: 31.6, konum_kaynagi: 'google_30g' });
+    expect(r.oneriler[0]).toMatchObject({ osm: 'node/1' });
+    expect(r.oneriler[0]).not.toHaveProperty('lat');
+    expect(r.oneriler[2]).not.toHaveProperty('lat'); // Google cevabında yok → konumsuz
+    for (const o of r.oneriler) {
+      for (const k of ['puan', 'rating', 'saatler', 'openingHours', 'displayName', 'google_ad']) expect(o).not.toHaveProperty(k);
+    }
+  });
+
+  it('#974: OSM konumu varsa kaynak osm', () => {
+    const r = ilYuklemeVerisi(liste(), new Map([['node/1', { lat: 40.1, lng: 31.2 }]]), new Map([['ChIJ_test_1', { lat: 1, lng: 2 }]]));
+    expect(r.oneriler[0]).toMatchObject({ lat: 40.1, lng: 31.2, konum_kaynagi: 'osm' });
+  });
+
+  it('#974: Google cevabı ayıklanır; istenmeyen id, hata ve bozuk koordinat alınmaz, eksikler hata sayılır', () => {
+    const istenen = ['ChIJ_aaaaaaaa', 'ChIJ_bbbbbbbb', 'ChIJ_cccccccc', 'ChIJ_dddddddd'];
+    const { konumlar, hata } = googleKonumlariAyikla(
+      {
+        islem: 'konum',
+        yerler: [
+          { place_id: 'ChIJ_aaaaaaaa', lat: 40.5, lng: 31.5 },
+          { place_id: 'ChIJ_bbbbbbbb', hata: 404 },
+          { place_id: 'ChIJ_cccccccc', lat: 95, lng: 31 },
+          { place_id: 'ChIJ_istenmedi', lat: 1, lng: 1 },
+        ],
+      },
+      istenen,
+    );
+    expect([...konumlar.entries()]).toEqual([['ChIJ_aaaaaaaa', { lat: 40.5, lng: 31.5 }]]);
+    expect(hata).toBe(3);
+    expect(googleKonumlariAyikla(null, istenen).hata).toBe(4);
+  });
+
+  it('#974 inceleme 5: uyarıdaki Google sayısı ilGoogleIdleri ile aynı biçim kuralını kullanır', () => {
+    const v = liste();
+    v.oneriler[3].place_id = 'kisa';
+    expect(ilDenetle(v).uyarilar).toEqual(["20 yerde OSM kimliği yok; 1 yerin konumu Google'dan alınır (30 gün), 19 yer konumsuz kalır"]);
+  });
+
+  it('#974 inceleme 2, 4: yayındaki liste ve eski şema Google\'dan önce durur; ileti yalnız slug ve sayı', () => {
+    expect(ilOnDenetimSql('bolu')).toContain("il_slug = 'bolu'");
+    expect(() => ilOnDenetimSql("x'; drop")).toThrow();
+    expect(ilOnDenetimHatasi({ yayinda: true, kaynak: true }, 'bolu', 26)).toBe("il listesi yayında (bolu); yüklenmez, Google'a gidilmedi (26 istek atılmadı)");
+    expect(ilOnDenetimHatasi({ yayinda: false, kaynak: false }, 'bolu', 26)).toMatch(/migration'ı yok.*26 istek atılmadı/);
+    expect(ilOnDenetimHatasi({ yayinda: null, kaynak: true }, 'bolu', 26)).toBeNull(); // yeni liste
+    expect(ilOnDenetimHatasi({ yayinda: false, kaynak: true }, 'bolu', 26)).toBeNull();
+    expect(ilOnDenetimHatasi(undefined, 'bolu', 1)).not.toBeNull();
   });
 
   it('kategori dağılımı kategori sırasıyla', () => {

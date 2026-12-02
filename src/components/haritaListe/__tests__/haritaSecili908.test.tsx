@@ -2,14 +2,17 @@
 // ayrıntı. KK2 yarım / tam sayfada pin → satır (açık mavi zemin, 3 pt sol çizgi, dolu numara), liste o satıra kayar; kısa sayfada
 // pin → yer kartı. KK3 satır → pin seçili, harita pini ortalar; harita ve liste farklı yer göstermez. KK5 uzakta bölge kümesi,
 // dokununca bölgeye yakınlaşır ve bölge hapı seçilir. KK6–KK7 orta / yakın seviye pinleri. KK8 tik her seviyede.
+// #964 (kanvas r47 `Harita_v37_Isimli`): orta ve yakında numarasız kategori pini (sayıya / hapa dönmez); pine ya da satıra ilk
+// dokunuş her yükseklikte yer kartı; listedeki yer önerilerde yok, bu ekranda eklenen turuncu tikle kalır.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { FlatList, Keyboard, StyleSheet } from 'react-native';
+import { Keyboard, StyleSheet } from 'react-native';
 
 import { bolgeHesapla } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
-import { haritaV32, renk } from '@/theme';
+import { t } from '@/i18n';
+import { haritaV32, haritaV37, renk } from '@/theme';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: () => ({ data: undefined }) }));
@@ -48,7 +51,7 @@ function kur(ek: Partial<Parameters<typeof HaritaListe>[0]> = {}) {
       merkez={OTEL}
       ilkMerkez={OTEL}
       ilkZoom={11}
-      listede={(id) => id === 'p3'}
+      listede={() => false}
       onDegistir={() => undefined}
       onAc={() => undefined}
       {...ek}
@@ -71,30 +74,32 @@ afterEach(() => {
 });
 
 describe('#908 seçili durum', () => {
-  it('KK2: yarım sayfada pine dokununca kart açılmaz; satır açık mavi + 3 pt sol çizgi, numara dolu Lacivert; liste o satıra kayar', () => {
-    const kaydir = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+  it('KK2 → #964 KK5: yarım sayfada da pine dokunmak yer kartını açar (ara hal yok); kartın altındaki satır açık mavi + 3 pt sol çizgi', () => {
     kur();
     fireEvent.press(tutamak());
     pinBas('o:p2');
-    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kubbealtı');
     expect(mockHarita.son.seciliId).toBe('o:p2');
-    const satir = screen.getByTestId('satir-p2');
+    // Kart açıkken liste kurulu ama gizli.
+    const satir = screen.getByTestId('satir-p2', { includeHiddenElements: true });
     expect(satir.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     const stil = StyleSheet.flatten(satir.props.style);
     expect(stil).toEqual(expect.objectContaining({ backgroundColor: haritaV32.seciliSatir, borderLeftWidth: 3, borderLeftColor: haritaV32.seciliCizgi, paddingLeft: 13 }));
-    expect(StyleSheet.flatten(screen.getByTestId('satir-no-secili').props.style).backgroundColor).toBe(renk.ana);
-    expect(kaydir).toHaveBeenLastCalledWith({ index: 1, animated: true, viewPosition: 0 });
+    // #964: satırın dairesi kategori renginde kalır (numara yok).
+    expect(StyleSheet.flatten(screen.getByTestId('kategori-dairesi-p2', { includeHiddenElements: true }).props.style).backgroundColor).toBe(haritaV37.carsi);
     // Seçili olmayan satır beyaz.
-    expect(StyleSheet.flatten(screen.getByTestId('satir-p1').props.style).backgroundColor).toBe(renk.zemin);
+    expect(StyleSheet.flatten(screen.getByTestId('satir-p1', { includeHiddenElements: true }).props.style).backgroundColor).toBe(renk.zemin);
+    // KK6: seçili pine yeniden dokunmak kartı açık tutar.
+    pinBas('o:p2');
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kubbealtı');
+    expect(mockHarita.son.seciliId).toBe('o:p2');
   });
 
-  it('KK2 (v33 kararı): kısa sayfada pine dokunmak yer kartını açar, listeye kaydırma yok', () => {
-    const kaydir = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
+  it('KK2 (v33 kararı): kısa sayfada pine dokunmak yer kartını açar', () => {
     kur();
     pinBas('o:p2');
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kubbealtı');
     expect(mockHarita.son.seciliId).toBe('o:p2');
-    expect(kaydir).not.toHaveBeenCalled();
   });
 
   it('KK3: satıra dokununca pin seçilir ve harita pini ortalar (görünen alandaysa da; zoom aynı)', () => {
@@ -109,13 +114,15 @@ describe('#908 seçili durum', () => {
     expect(mockHarita.son.odak!.sayac).toBeGreaterThan(once);
   });
 
-  it('KK3: harita ve liste farklı yer göstermez — seçili yer listeden çıkınca (bölge hapı) seçim kalkar; kart kapanınca da', () => {
+  it('KK3: harita ve liste farklı yer göstermez — bölge hapına dokununca kart ve seçim kalkar; kart kapanınca da', () => {
     kur();
     fireEvent.press(tutamak());
     fireEvent.press(screen.getByTestId('satir-p3'));
     expect(mockHarita.son.seciliId).toBe('o:p3');
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Abant Gölü');
     fireEvent.press(screen.getByText('Merkez · 2'));
     expect(mockHarita.son.seciliId).toBeNull();
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
     // Kısa sayfada kart → kapat: seçim kalkar.
     fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
     pinBas('o:p1');
@@ -145,12 +152,37 @@ describe('#908 seçili durum', () => {
 });
 
 describe('#908 yakınlaştıkça ayrıntı', () => {
-  it('KK5: uzakta bölge kümeleri (sayı + ad); listedeki yer tikli daire olarak kalır (KK8); otel ve konum dışında yer pini yok', () => {
+  it('KK5: uzakta bölge kümeleri (sayı + ad); otel ve konum dışında yer pini yok; #964 KK4: listedeki yer kümede de sayılmaz', () => {
     kur();
     bolgeye(90);
-    expect(turler()).toEqual(['bolge:b:bolge:p1', 'bolge:b:bolge:p3', 'daire:o:p3']);
+    expect(turler()).toEqual(['bolge:b:bolge:p1', 'bolge:b:bolge:p3']);
     expect(pin('b:bolge:p1')).toEqual(expect.objectContaining({ etiket: '2', hapMetin: 'Merkez', erisim: 'Merkez, 2 yer, yakınlaştırmak için dokun' }));
-    expect(pin('o:p3')?.hapRozet).toBe('tik');
+    // p3 ekrana girerken listede: önerilerde, kümede ve haritada yok (Mudurnu kümesi boşalır).
+    kur({ listede: (id) => id === 'p3' });
+    bolgeye(90);
+    expect(turler()).toEqual(['bolge:b:bolge:p1']);
+  });
+
+  it('#964 KK4: bu ekranda eklenen yer kümeden ayrı turuncu tikli kategori pini ve "Eklendi" satırı olarak kalır; oturum yenilenince düşer', () => {
+    const liste = new Set<string>();
+    const onDegistir = jest.fn((y: HaritaListeYeri) => liste.add(y.place_id));
+    const r = kur({ listede: (id) => liste.has(id), onDegistir });
+    fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: 'Abant Gölü' })));
+    expect(onDegistir).toHaveBeenCalled();
+    const yeniden = (oturum?: number) =>
+      r.rerender(
+        <HaritaListe testID="kap" yerler={YERLER} kategoriler={null} ipucuAnahtari="test908" kategori={null as never} onKategori={() => undefined} ilAdi="Bolu" otel={OTEL} merkez={OTEL} ilkMerkez={OTEL} ilkZoom={11} listede={(id) => liste.has(id)} onDegistir={onDegistir} onAc={() => undefined} oturum={oturum} />,
+      );
+    yeniden();
+    expect(screen.getByTestId('eklendi-dairesi-p3')).toBeTruthy();
+    bolgeye(20, { lat: 40.61, lng: 31.28 });
+    expect(pin('o:p3')).toEqual(expect.objectContaining({ tur: 'kategori', hapRozet: 'tik' }));
+    bolgeye(90);
+    expect(turler()).toEqual(['bolge:b:bolge:p1', 'bolge:b:bolge:p3', 'kategori:o:p3']);
+    // Ekrandan çıkıp dönünce (oturum) bu ekranda eklenen de düşer.
+    yeniden(1);
+    expect(screen.queryByTestId('satir-p3')).toBeNull();
+    expect(pin('o:p3')).toBeUndefined();
   });
 
   it('KK5: kümeye dokununca o bölgeye yakınlaşır (sığdırma) ve üstteki bölge hapı seçilir', () => {
@@ -160,7 +192,7 @@ describe('#908 yakınlaştıkça ayrıntı', () => {
     expect(screen.getByTestId('bolge-bolge:p1').props.accessibilityState).toEqual({ selected: true });
     // Sığdırma sonrası alan hâlâ geniş olsa da (zincirleme bölge) kümeler yerine bölgenin yerleri çizilir.
     bolgeye(50);
-    expect(turler()).toEqual(['daire:o:p1', 'daire:o:p2']);
+    expect(turler()).toEqual(['kategori:o:p1', 'kategori:o:p2']);
     expect(mockHarita.son.sigdir?.noktalar).toEqual([
       { lat: 40.742, lng: 31.611 },
       { lat: 40.736, lng: 31.6 },
@@ -173,21 +205,21 @@ describe('#908 yakınlaştıkça ayrıntı', () => {
     bolgeye(90);
     fireEvent.press(tutamak());
     fireEvent.press(screen.getByTestId('satir-p1'));
-    expect(pin('o:p1')).toEqual(expect.objectContaining({ tur: 'daire', hapAlt: expect.stringMatching(/^Çarşı · ~\d+ dk$/) }));
+    expect(pin('o:p1')).toEqual(expect.objectContaining({ tur: 'kategori', hapAlt: expect.stringMatching(/^Çarşı · ~\d+ dk$/) }));
     expect(mockHarita.son.seciliId).toBe('o:p1');
   });
 
-  it('KK6: ortada numaralı daire + kısa ad; KK7: yakında (bölge seçili) iki satırlı hap — ad + "kategori · ~N dk"', () => {
+  it('#964 KK1–KK2: ortada ve yakında (bölge seçili de) aynı numarasız kategori pini — renk + glif + ad; hapa ya da sayıya dönmez', () => {
     kur();
     bolgeye(20);
-    expect(pin('o:p1')).toEqual(expect.objectContaining({ tur: 'daire', ad: 'Kökez Çarşısı', etiket: '1' }));
-    // "Tüm Bolu" seçiliyken yakın seviye daireyle kalır (v24 kuralı); bölge seçilince iki satırlı hap.
+    const orta = pin('o:p1');
+    expect(orta).toEqual(expect.objectContaining({ tur: 'kategori', ad: 'Kökez Çarşısı', renk: haritaV37.carsi, glif: 'carsi', erisim: 'Kökez Çarşısı' }));
+    expect(orta?.etiket).toBeUndefined();
     bolgeye(4);
-    expect(pin('o:p1')?.tur).toBe('daire');
+    expect(pin('o:p1')?.tur).toBe('kategori');
     fireEvent.press(screen.getByText('Merkez · 2'));
     bolgeye(4);
-    const yakin = pin('o:p1');
-    expect(yakin).toEqual(expect.objectContaining({ tur: 'hap', hapMetin: 'Kökez Çarşısı', hapAlt: expect.stringMatching(/^Çarşı · ~\d+ dk$/) }));
-    expect(yakin?.ad).toBeUndefined();
+    expect(pin('o:p1')).toEqual(expect.objectContaining({ tur: 'kategori', ad: 'Kökez Çarşısı', hapAlt: expect.stringMatching(/^Çarşı · ~\d+ dk$/) }));
+    expect((mockHarita.son.pinler ?? []).some((p) => p.tur === 'hap' || p.tur === 'daire' || p.etiket)).toBe(false);
   });
 });

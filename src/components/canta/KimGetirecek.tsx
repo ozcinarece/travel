@@ -6,13 +6,15 @@
 // adı "Henüz kimse", altta "Kaydet"; silme yalnız kaydırmayla.
 // #806 KK+P2-6: ad alanı r38 `Canta_v20_Duzenle` kart 1 ve 4 gibi (yer tutucu "Eşyanın adı"; odaksız 1,5 `#C3C8D4`, odakta 2 Gece);
 // kişi seçenekleri `radio` rolünde `checked`. KK+P2-3: "Başkasına ver" sayfası seçince kapanır; geri bildirim ekrandaki bantta.
+// #968 KK4 (kanvas r47 `Canta_v37_KimGetirecek`): "Kim getirecek?" alt sayfası (`KimGetirecekSayfasi`).
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AltPencere } from '@/components/ui/AltPencere';
+import { Ikon } from '@/components/ui/Ikon';
 import { AD_EN_COK, type CantaKisi } from '@/features/canta/canta';
 import { t } from '@/i18n';
-import { cantaV20, renk, yazi } from '@/theme';
+import { cantaV20, cantaV37, renk, yazi } from '@/theme';
 
 import { KisiYuzu, TuruncuDugme } from './CantaParcalari';
 
@@ -20,7 +22,20 @@ import { KisiYuzu, TuruncuDugme } from './CantaParcalari';
  * Yüz satırı: her kişi 60 genişlikte, 48 pt yüz, altında 12/600 `#5B6178` ad ("Ben"); seçili: 3 pt beyaz + 2 pt Gece halka, ad
  * 12/800 Lacivert. `sonra`: sonda 2 pt kesik `#9AA1B2` daire, "Sonra" (seçim = boş).
  */
-export function KisiSecici({ kisiler, secili, onSec, sonra }: { kisiler: CantaKisi[]; secili: string | null; onSec: (id: string | null) => void; sonra?: string }) {
+export function KisiSecici({
+  kisiler,
+  secili,
+  onSec,
+  sonra,
+  kilitli,
+}: {
+  kisiler: CantaKisi[];
+  secili: string | null;
+  onSec: (id: string | null) => void;
+  sonra?: string;
+  /** #968 KK5: başkasının üstlendiği eşyada (getiren ya da yönetici değilsem) seçim değişmez; görünüm aynı. */
+  kilitli?: boolean;
+}) {
   const secenekler: { id: string | null; ad: string; kisi?: CantaKisi }[] = [
     ...kisiler.map((k) => ({ id: k.id, ad: k.ben ? t('canta.kim.ben') : k.ad, kisi: k })),
     ...(sonra ? [{ id: null, ad: sonra }] : []),
@@ -30,7 +45,14 @@ export function KisiSecici({ kisiler, secili, onSec, sonra }: { kisiler: CantaKi
       {secenekler.map((o) => {
         const sec = o.id === secili;
         return (
-          <Pressable key={o.id ?? 'sonra'} accessibilityRole="radio" accessibilityState={{ checked: sec }} accessibilityLabel={o.ad} onPress={() => onSec(o.id)} style={s.kisi}>
+          <Pressable
+            key={o.id ?? 'sonra'}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: sec, disabled: !!kilitli }}
+            accessibilityLabel={o.ad}
+            disabled={kilitli}
+            onPress={() => onSec(o.id)}
+            style={s.kisi}>
             <View style={s.yuzKutu}>
               {sec ? <View style={s.halka} /> : null}
               {o.kisi ? <KisiYuzu kisi={o.kisi} boyut={48} /> : <View style={s.sonra} />}
@@ -61,13 +83,15 @@ type OrtakProps = {
   /** Düzenlenen madde (adı ve getireni dolu gelir); yoksa yeni. Sayfa her açılışta `key` ile yeniden kurulur. */
   madde?: { ad: string; getiren_id: string | null } | null;
   kisiler: CantaKisi[];
+  /** #968 KK5: getiren değiştirilemez (başkası üstlenmiş; ben getiren ya da yönetici değilim). */
+  kisiKilitli?: boolean;
   mesgul: boolean;
   hata?: string | null;
   onKaydet: (k: { ad: string; getiren_id: string | null }) => void;
 };
 
 /** KK8: "Ortak listeye ekle" (`Canta_v20_KimGetirecek`): başlık 20/800, ad alanı 52 pt, "Kim getirecek?" 15/800, "Ekle". */
-export function OrtakSayfasi({ acik, onKapat, madde, kisiler, mesgul, hata, onKaydet }: OrtakProps) {
+export function OrtakSayfasi({ acik, onKapat, madde, kisiler, kisiKilitli, mesgul, hata, onKaydet }: OrtakProps) {
   const [ad, setAd] = useState(madde?.ad ?? '');
   // Yeni maddede seçim "Sonra" (kimse atanmadan eklenir); düzenlemede bugünkü getiren.
   const [secili, setSecili] = useState<string | null>(madde?.getiren_id ?? null);
@@ -97,7 +121,7 @@ export function OrtakSayfasi({ acik, onKapat, madde, kisiler, mesgul, hata, onKa
       />
       <Text style={s.bolum}>{t('canta.kim.soru')}</Text>
       {/* KK8: yeni maddede "Sonra"; #817 KK5: düzenlemede "Henüz kimse". */}
-      <KisiSecici kisiler={kisiler} secili={secili} onSec={setSecili} sonra={madde ? t('canta.kim.henuzKimse') : t('canta.kim.sonra')} />
+      <KisiSecici kisiler={kisiler} secili={secili} onSec={setSecili} sonra={madde ? t('canta.kim.henuzKimse') : t('canta.kim.sonra')} kilitli={kisiKilitli} />
       <KisiNotu kisiler={kisiler} secili={secili} ilk={madde?.getiren_id ?? null} />
       {hata ? <Text style={s.hata}>{hata}</Text> : null}
       <View style={{ paddingTop: 18 }}>
@@ -160,6 +184,76 @@ export function BaskasinaVerSayfasi({ acik, onKapat, maddeAdi, kisiler, onVer }:
   );
 }
 
+type KimProps = {
+  acik: boolean;
+  onKapat: () => void;
+  madde: { ad: string; getiren_id: string | null };
+  /** Gezinin üyeleri (önce ben). */
+  kisiler: CantaKisi[];
+  /** Kişi başına üstlendiği ortak eşya sayısı. */
+  sayilar: ReadonlyMap<string, number>;
+  /** Seçilen kişi; `null` = "Kimse getirmesin (üstlenilmedi)". Bugünkü getiren seçilirse çağrılmaz, sayfa kapanır. */
+  onSec: (kisiId: string | null) => void;
+};
+
+/**
+ * #968 KK4 (kanvas r47 `Canta_v37_KimGetirecek`): başlık madde adı 20/800, altında "Kim getirecek?" 14 `#5B6178` (2/8); üyeler
+ * (11 pt dikey, aralık 12, alt çizgi): 36 pt yüz, ad 16 (seçili 800, diğerleri 600), altında 13 `#5B6178` "3 eşya üstlendin" /
+ * "1 eşya" / "Henüz yok"; seçilide sağda 18 pt Gece tik (çizgi 3). En altta (üst 12) 36 pt 2 pt kesik `#C3C8D4` daire ve
+ * "Kimse getirmesin (üstlenilmedi)" 16/600 `#C53B3B`. Seçince hemen kapanır; geri bildirim ekrandaki bantta (Geri al).
+ */
+export function KimGetirecekSayfasi({ acik, onKapat, madde, kisiler, sayilar, onSec }: KimProps) {
+  const sec = (id: string | null) => {
+    if (id === madde.getiren_id) onKapat();
+    else onSec(id);
+  };
+  return (
+    <AltPencere acik={acik} onKapat={onKapat} kapatEtiketi={t('canta.esya.kapat')} kaydirilir gorunus="v11">
+      <Text accessibilityRole="header" style={s.baslik} numberOfLines={2}>
+        {madde.ad}
+      </Text>
+      <Text style={s.kimAlt}>{t('canta.kim.soru')}</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel={t('canta.kim.soru')}>
+        {kisiler.map((k) => {
+          const secili = k.id === madde.getiren_id;
+          const n = sayilar.get(k.id) ?? 0;
+          const ad = k.ben ? t('canta.ortak.sen') : k.ad;
+          const alt = n === 0 ? t('canta.v37.henuzYok') : k.ben ? t('canta.v37.uyeSen', { n }) : t('canta.v37.uyeSayi', { n });
+          return (
+            <Pressable
+              key={k.id}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: secili }}
+              accessibilityLabel={t('canta.v37.uyeEtiketi', { ad, alt })}
+              onPress={() => sec(k.id)}
+              style={({ pressed }) => [s.kimUye, pressed && { opacity: 0.7 }]}>
+              <KisiYuzu kisi={k} boyut={36} />
+              <View style={s.kimMetin}>
+                <Text style={[s.kimAd, secili && s.kimAdSecili]} numberOfLines={1}>
+                  {ad}
+                </Text>
+                <Text style={s.kimSayi} numberOfLines={1}>
+                  {alt}
+                </Text>
+              </View>
+              {secili ? <Ikon ad="tik" boyut={18} renk={renk.ana} kalinlik={3} /> : null}
+            </Pressable>
+          );
+        })}
+        <Pressable
+          accessibilityRole="radio"
+          accessibilityState={{ checked: madde.getiren_id === null }}
+          accessibilityLabel={t('canta.v37.kimse')}
+          onPress={() => sec(null)}
+          style={({ pressed }) => [s.kimse, pressed && { opacity: 0.7 }]}>
+          <View style={s.kimseDaire} />
+          <Text style={s.kimseMetin}>{t('canta.v37.kimse')}</Text>
+        </Pressable>
+      </View>
+    </AltPencere>
+  );
+}
+
 const s = StyleSheet.create({
   icerik: { paddingBottom: 34 },
   baslik: { fontFamily: yazi.ekstra, fontSize: 20, color: renk.metin },
@@ -195,4 +289,13 @@ const s = StyleSheet.create({
   kisiAdSecili: { fontFamily: yazi.ekstra, color: renk.metin },
   not: { paddingTop: 12, fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
   hata: { fontFamily: yazi.yari, fontSize: 13, color: renk.uyari, paddingTop: 12 },
+  kimAlt: { paddingTop: 2, paddingBottom: 8, fontFamily: yazi.normal, fontSize: 14, color: cantaV20.ikincil },
+  kimUye: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi },
+  kimMetin: { flex: 1 },
+  kimAd: { fontFamily: yazi.yari, fontSize: 16, color: renk.metin },
+  kimAdSecili: { fontFamily: yazi.ekstra },
+  kimSayi: { fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
+  kimse: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, minHeight: 48 },
+  kimseDaire: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed', borderColor: cantaV20.bosKenar },
+  kimseMetin: { fontFamily: yazi.yari, fontSize: 16, color: cantaV37.ustlenilmedi },
 });

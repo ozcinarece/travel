@@ -2,7 +2,7 @@
 // koordinatı 30 günü geçmeden yenilenir; Google 404 dönen place_id'nin koordinatı hemen, 30 günü geçen her koordinat turun
 // sonunda boşaltılır (satır silinmez; place_id ve kullanıcının yazdıkları kalır). Yalnız service_role çağırır (günlük GitHub Actions işi, places-yenile.yml); kullanıcı oturumu ve anon anahtar
 // 403 alır. İstek gövdesi okunmaz: place_id'ler yalnız veritabanından (`places_yenilenecekler`, 25 günü geçen, en eski önce;
-// #329 KK6: sonra koordinatı boşalmış satırlar, 404 alan hariç) gelir; o gün denenen place_id ikinci kez verilmez (son_deneme). Her place_id için tek Place Details Essentials isteği (yalnız `location`); koordinat o place_id'nin bütün satırlarına
+// #329 KK6: sonra koordinatı boşalmış satırlar, 404 alan hariç; #974: en sonda il önerilerinin Google konumlu satırları) gelir; o gün denenen place_id ikinci kez verilmez (son_deneme). Her place_id için tek Place Details Essentials isteği (yalnız `location`); koordinat o place_id'nin bütün satırlarına
 // yazılır. Sayaç kullanıcıların günlük Places sınırından ayrı ve aylık (`places_yenileme_artir`); 8.000'de durur.
 // Log ve cevapta yalnız sayı vardır: place_id ya da koordinat yazılmaz.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -15,8 +15,10 @@ import {
   bosSonuc,
   KONUM_MASKESI,
   konumAyikla,
+  type Aday,
   ozetSatiri,
   placeIdGecerli,
+  sayacaSigdir,
   topluBosalt,
   TUR_BASINA,
   turKesildi,
@@ -51,20 +53,21 @@ Deno.serve(
       await bitir(sonuc);
       return hata('liste okunamadı', 500);
     }
-    const adaylar = ((data ?? []) as { place_id: unknown }[]).map((r) => r.place_id);
-    const gecerli = adaylar.filter(placeIdGecerli);
+    const adaylar = (data ?? []) as Aday[];
+    const gecerliSayi = adaylar.filter((a) => placeIdGecerli(a.place_id)).length;
     sonuc.aday = adaylar.length;
-    sonuc.hatali += adaylar.length - gecerli.length;
-    if (gecerli.length === 0) return bitir(sonuc);
+    sonuc.hatali += adaylar.length - gecerliSayi;
+    if (gecerliSayi === 0) return bitir(sonuc);
 
-    // Aylık sayaç Google isteğinden önce, bütün tur için bir kez artar; sığmazsa hiç istek gitmez.
-    const { data: sigdi, error: sayacHatasi } = await servis.rpc('places_yenileme_artir', { p_adet: gecerli.length, p_sinir: AYLIK_SINIR });
-    if (sayacHatasi) {
-      console.error('places-yenile: sayaç okunamadı', sayacHatasi.code ?? '');
+    // Aylık sayaç Google isteğinden önce, bütün tur için bir kez artar; sığmazsa hiç istek gitmez. #974: bütün liste
+    // sığmazsa yalnız kullanıcı satırları denenir (il önerileri sonra).
+    const sigma = await sayacaSigdir((ad, arg) => servis.rpc(ad, arg), adaylar, AYLIK_SINIR);
+    if ('hata' in sigma) {
+      console.error('places-yenile: sayaç okunamadı', sigma.hata);
       await bitir(sonuc);
       return hata('sayaç okunamadı', 500);
     }
-    if (sigdi !== true) {
+    if ('sigmadi' in sigma) {
       sonuc.durdu = true;
       const { data: ilk } = await servis.rpc('places_yenileme_durdu');
       sonuc.ilk_durma = ilk === true;
@@ -73,7 +76,8 @@ Deno.serve(
 
     let artArda = 0;
     let googleHatasi = 0;
-    for (const placeId of gecerli) {
+    if (sigma.il_atlanan) console.log(`places-yenile: aylık sınıra yakın, ${sigma.il_atlanan} il önerisi bu tur atlandı`);
+    for (const placeId of sigma.idler) {
       if (artArda >= ART_ARDA_HATA) break;
       try {
         const cevap = await konumYenile(placeId, KONUM_MASKESI);

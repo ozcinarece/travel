@@ -96,7 +96,7 @@ export function EsyaListem() {
   const ekleme = useKategoriyeEkle({
     hazir: yuklendi,
     // KK10: görünen listede ("silindi · Geri al" bandındaki satır sayılmaz).
-    mevcut: (ad, k) => !!kategorideAyni(liste, ad, k),
+    mevcut: (ad, k) => kategorideAyni(liste, ad, k)?.ad,
     // KK7: süzgeç seçiliyse o tür; değilse kategorinin varsayılanı. Süzgeç değişince (haplar elle değişmediyse) yeniden.
     onSecim: (k) => onSecimTurleri(k, suzgec),
     secimAnahtari: suzgec,
@@ -126,7 +126,7 @@ export function EsyaListem() {
   useBandKorumasi(ekleme, anahtarlar);
   const cizilenler = new Set(gruplar.flatMap((g) => g.ogeler.map(vurguAnahtari)));
   // KK10 · KK17: "zaten var" metni satır görünse de görünmese de kutunun altında.
-  const uyari = ekleme.uyari ? t('canta.v36.zatenVar', { ad: ekleme.uyari.ad }) : null;
+  const uyari = ekleme.uyari?.metin ?? null;
 
   const ac = (esya: Esya) => {
     setHata(null);

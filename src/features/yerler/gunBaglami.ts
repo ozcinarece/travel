@@ -48,6 +48,9 @@ function gunVerisi(
   return { kutular: sirali.map((g, i) => ({ gun: g, durakSayisi: gunDuraklari[i].length })), oneriGunleri };
 }
 
+/** Önerilen gün: sırası, en yakın konumlu durağa dakika (yoksa null) ve atlanmayan durak sayısı (konumsuzlar dahil). */
+export type GunOnerisi = { gunIndex: number; dk: number | null; durakSayisi: number };
+
 /**
  * #927 KK4: sohbetteki mekan kartının gün önerisi "Hangi güne koyalım?" bildirimiyle aynı günü söyler (`dengeliGun`, ortak
  * `yerlestirmeGunleri`). `dk`: önerilen günün en yakın konumlu durağına kuş uçuşu yürüyüş kestirimi; günde konumlu durak yoksa
@@ -59,7 +62,7 @@ export function onerilenGun(
   mekanlar: Pick<Mekan, 'id' | 'lat' | 'lng'>[],
   konum: Konum,
   yuruyusSn: (a: Konum, b: Konum) => number,
-): { gunIndex: number; dk: number | null } | null {
+): GunOnerisi | null {
   return gunOnerici(gunler, duraklar, mekanlar, yuruyusSn)(konum);
 }
 
@@ -69,7 +72,7 @@ export function gunOnerici(
   duraklar: Pick<Durak, 'day_id' | 'place_ref' | 'order_key' | 'minutes' | 'skipped'>[],
   mekanlar: Pick<Mekan, 'id' | 'lat' | 'lng'>[],
   yuruyusSn: (a: Konum, b: Konum) => number,
-): (konum: Konum) => { gunIndex: number; dk: number | null } | null {
+): (konum: Konum) => GunOnerisi | null {
   const { oneriGunleri } = gunVerisi(gunler, duraklar, mekanlar);
   return (konum) => {
     const gunId = dengeliGun(konum, oneriGunleri);
@@ -80,17 +83,19 @@ export function gunOnerici(
       const bu = Math.max(1, Math.round(yuruyusSn(konum, k) / 60));
       if (dk === null || bu < dk) dk = bu;
     }
-    return { gunIndex: gun.index, dk };
+    return { gunIndex: gun.index, dk, durakSayisi: gun.durakSayisi };
   };
 }
 
 /**
- * #961 KK1: sohbetteki mekan kartının gün ipucu. Önerilen günde konumlu durak varsa "2. güne 12 dk", yoksa "2. gün boş";
- * önerilecek gün yoksa null (ipucu yazılmaz).
+ * #961 KK1: sohbetteki mekan kartının gün ipucu. Önerilen günde konumlu durak varsa "2. güne 12 dk", günde hiç durak yoksa
+ * "2. gün boş"; önerilecek gün yoksa null (ipucu yazılmaz). #976 KK2: günde yalnız konumsuz durak varsa gün boş değildir,
+ * dakika da yoktur: ipucu yazılmaz.
  */
-export function gunIpucuMetni(oneri: { gunIndex: number; dk: number | null } | null): string | null {
+export function gunIpucuMetni(oneri: GunOnerisi | null): string | null {
   if (!oneri) return null;
-  return oneri.dk !== null ? t('sohbet.mekan.gune', { n: oneri.gunIndex, dk: oneri.dk }) : t('sohbet.mekan.guneBos', { n: oneri.gunIndex });
+  if (oneri.dk !== null) return t('sohbet.mekan.gune', { n: oneri.gunIndex, dk: oneri.dk });
+  return oneri.durakSayisi === 0 ? t('sohbet.mekan.guneBos', { n: oneri.gunIndex }) : null;
 }
 
 /** Bildirim süresi (KK3: 4 sn). */

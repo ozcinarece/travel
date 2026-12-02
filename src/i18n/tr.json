@@ -605,19 +605,10 @@
       "merkezeKm": "merkeze {km} km",
       "ekle": "Ekle",
       "eklendi": "Eklendi",
-      "ekledi": "{ad} ekledi",
-      "arkadasinEkledi": "Bir arkadaşın ekledi",
       "yakininda": "Yakınında:",
       "kumeEtiket": "{n} yer, yakınlaştırmak için dokun",
-      "gunEtiket": "{gun}. gün, {n}. durak, {ad}",
       "listedeEtiket": "{ad}, listende",
       "numaraEtiket": "{n}, {ad}",
-      "listendekiler": "Listendekiler · {n}",
-      "listendekilerKapat": "Listendekileri kapat, önerilere dön",
-      "gunNo": "{n}. gün",
-      "guneAtanmadi": "Güne atanmadı",
-      "cikar": "Çıkar",
-      "cikarEtiket": "{ad}, listeden çıkar",
       "yakinindaYok": "{km} km içinde {kategori} yok. Başka bir çip dene.",
       "yakinindaYokKategori": {
         "yemek": "yemek yeri",
@@ -638,29 +629,14 @@
       "bosAlan": "Bu alanda yer yok. Haritayı kaydır ya da Tüm {ilEkli} dön.",
       "bosAlanEksiz": "Bu alanda yer yok. Haritayı kaydır.",
       "bosListe": "Bu kategoride yer yok.",
-      "suzgec": "Süzgeç",
-      "suzgecBaslik": "Göster",
-      "hepsiniGoster": "Bütün öneriler",
-      "yalnizListem": "Yalnız listemdekiler",
-      "listendekilerBos": "Listende henüz yer yok.",
-      "pinNumara": "{n}, {ad}",
-      "pinListede": "{n}, {ad}, listende",
       "pinListedeNumarasiz": "{ad}, listende",
-      "pinListedeAdsiz": "Listendeki yer",
       "adAc": "{ad}, ayrıntıları aç",
-      "satirVurgu": "Haritada göster",
       "harita": "Harita",
       "satirHata": "Eklenemedi.",
       "satirBaglanti": "Bağlantı yok.",
       "satirSinir": "Bugünlük sınır doldu."
     },
     "v33": {
-      "baslik": "{yer} {n} yer",
-      "baslikEksiz": "{yer} · {n} yer",
-      "baslikMerkez": "Merkezde {n} yer",
-      "baslikAlan": "Bu alanda {n} yer",
-      "listende": "Listende {n} ›",
-      "listendeEtiket": "Listende {n} yer, listeni göster",
       "tutamak": "Liste",
       "tutamakBaslikli": "{baslik}, liste",
       "hal": {
@@ -679,6 +655,14 @@
       "kartiKapat": "Kartı kapat",
       "konumum": "Konumum",
       "konumumIzinIpucu": "Konum izni gerekir"
+    },
+    "v37": {
+      "baslik": "{yer} {n} öneri",
+      "baslikEksiz": "{yer} · {n} öneri",
+      "baslikMerkez": "Merkezde {n} öneri",
+      "baslikAlan": "Bu alanda {n} öneri",
+      "listendekilerGizli": "Listendekiler gizli",
+      "satirIpucu": "Yer kartını açar."
     },
     "v32": {
       "kumeEtiket": "{ad}, {n} yer, yakınlaştırmak için dokun"
@@ -1708,7 +1692,6 @@
   "sohbet": {
     "bugun": "Bugün",
     "dun": "Dün",
-    "biri": "Biri",
     "okundu": "okundu",
     "silindi": "Bu mesaj silindi",
     "uzunBas": "Uzun basınca mesajı silebilirsin",
@@ -2284,10 +2267,35 @@
       "eklendi": "Eklendi",
       "eklendiDuyuru": "{ad} eklendi",
       "zatenVar": "{ad} bu kategoride zaten var",
+      "zatenUstlendin": "{ad} üstlendiğin ortak eşyalarda zaten var",
       "satirEtiketi": "{ad}, {tur}",
       "satirEklendi": "{ad}, {tur}, eklendi",
       "bantEtiketi": "{kategori}, {n} eşya",
       "bantEtiketiGezi": "{kategori}, {m} eşyadan {n} tanesi hazır"
+    },
+    "v37": {
+      "ozet": "{m} eşyadan {n} üstlenilmedi",
+      "sadeceBenimkiler": "Sadece benimkiler",
+      "tumunuGoster": "Tümünü göster",
+      "hepsiUstlenildi": "Hepsi üstlenildi",
+      "benimOzet": "Senin getirdiğin {n} eşya",
+      "benimBos": "Üstlendiğin ortak eşya yok",
+      "kimGetiriyor": "{kisi} getiriyor · yalnız {kisi} ya da gezi yöneticisi değiştirebilir",
+      "hapKilitliIpucu": "Kimin getirdiğini duymak için iki kez dokun",
+      "hapSen": "{ad}, sen getiriyorsun",
+      "hapKisi": "{ad}, {kisi} getiriyor",
+      "hapIpucu": "Değiştirmek için iki kez dokun",
+      "satirIpucu": "Ortak eşyayı açmak için dokun",
+      "benimSatirIpucu": "Çantama koydum demek için dokun, ortak eşyayı açmak için uzun bas",
+      "ortakEsya": "Ortak eşya",
+      "uyeSen": "{n} eşya üstlendin",
+      "uyeSayi": "{n} eşya",
+      "henuzYok": "Henüz yok",
+      "uyeEtiketi": "{ad}, {alt}",
+      "kimse": "Kimse getirmesin (üstlenilmedi)",
+      "verildi": "{kisiye} verildi",
+      "sanaVerildi": "Sana verildi",
+      "birakildi": "{ad} artık üstlenilmedi"
     }
   }
 }

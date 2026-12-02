@@ -1,35 +1,24 @@
 // #758 Parça 1: Yer ekle v18 saf kuralları — (bölge hapları #835 ile `haritaV24.bolgeleriTuret`e taşındı) isimli pin / nokta / küme planı
-// (KK4–KK5), pin hapı adı kısaltması ve satırdaki kuş uçuşu uzaklık (KK6).
+// (KK4–KK5) ve pin hapı adı kısaltması. (#964: satır uzaklığı, gün pinleri, Listendekiler ve arkadaş rozeti kaldırıldı.)
 import { describe, expect, it } from '@jest/globals';
 
-import { bolgeHesapla, GUN_PIN_CAP, isaretciImzasi, kaydirmaMi, kisaAd, mesafeM, pinZ, v18Capasi } from '@/components/harita/geo';
+import { bolgeHesapla, isaretciImzasi, kaydirmaMi, kisaAd } from '@/components/harita/geo';
 import type { HaritaBolgesi } from '@/components/harita/tipler';
 import {
-  GUN_PIN_OPAKLIK,
   KART_PIN_PAYI_PT,
   KUME_KAPALI_ZOOM,
   YAKININDA_CIPLERI,
   YAKININDA_YARICAP_M,
-  ekleyenBilgisi,
   gorunurGunPinleri,
-  gunDurakPinleri,
   isaretciErisimi,
   kartaGoreKaydirma,
-  listedekiGunleri,
-  listendeAltSatir,
-  listendeNoktaRengi,
   oneriPinPlani,
   pinErisimEtiketi,
-  uzaklikMetni,
   yakinindaAnahtari,
   yakinindaYokMetni,
   type PlanYeri,
 } from '@/features/yerler/yerEkleV18';
-import type { Durak, Gun, Mekan } from '@/lib/tipler';
-import { gunRengi, renk } from '@/theme';
-
-
-const OTEL = { lat: 40.7356, lng: 31.6061 };
+import { renk } from '@/theme';
 
 // Görünüm: 390 × 844 pt ekranda ~0,04° (≈ 10 px / 0,001°) — 40 pt ≈ 0,0019° enlem.
 const BOLGE: HaritaBolgesi = { merkez: { lat: 40.7, lng: 31.6 }, latDelta: 0.08, lngDelta: 0.04, yaricapM: 2000, zoom: 12 };
@@ -111,75 +100,7 @@ describe('#758 KK4–KK5 öneri pin planı', () => {
   });
 });
 
-describe('#758 KK6 kuş uçuşu uzaklık', () => {
-  it('otele; otel yoksa seyahat merkezine; en az 1 km; konum yoksa yok', () => {
-    const golcuk = { lat: 40.645, lng: 31.6264 };
-    expect(uzaklikMetni(golcuk, OTEL, { lat: 0, lng: 0 })).toBe(`otele ${Math.round(mesafeM(OTEL, golcuk) / 1000)} km`);
-    expect(uzaklikMetni(golcuk, null, OTEL)).toBe(`merkeze ${Math.round(mesafeM(OTEL, golcuk) / 1000)} km`);
-    expect(uzaklikMetni({ lat: 40.7357, lng: 31.6062 }, OTEL, null)).toBe('otele 1 km');
-    expect(uzaklikMetni({ lat: null, lng: null }, OTEL, null)).toBeNull();
-    expect(uzaklikMetni(golcuk, null, null)).toBeNull();
-  });
-});
-
 // ---------------------------------------------------------------- Parça 2
-
-const mekan = (id: string, placeId: string, konum: { lat: number; lng: number } | null, addedBy: string | null = 'ben'): Mekan => ({
-  id,
-  trip_id: 't',
-  place_id: placeId,
-  primary_type: null,
-  lat: konum?.lat ?? null,
-  lng: konum?.lng ?? null,
-  google_fetched_at: '',
-  default_minutes: 60,
-  added_by: addedBy,
-  note: null,
-  created_at: '',
-});
-const gun = (id: string, index: number): Gun => ({ id, trip_id: 't', index, date: null, start_time: null, end_time: null, order_manual: false, start_stay_id: null, end_stay_id: null });
-const durak = (id: string, dayId: string, placeRef: string, orderKey: string) => ({ id, trip_id: 't', day_id: dayId, place_ref: placeRef, order_key: orderKey, minutes: 60, arrived_at: null, arrived_by: null, completed_at: null, completed_by: null, auto_completed: false, skipped: false }) as Durak;
-
-describe('#758 KK8 gün pinleri', () => {
-  const havuz = [mekan('m1', 'p1', { lat: 40.64, lng: 31.62 }), mekan('m2', 'p2', { lat: 40.73, lng: 31.6 }), mekan('m3', 'p3', null), mekan('m4', 'p4', { lat: 40.6, lng: 31.3 })];
-  const gunler = [gun('g1', 1), gun('g2', 2)];
-
-  it('gün renginde, gün içindeki sırayla numaralı, %90 opak daire; konumsuz, listede olmayan ve günü olmayan durak yok', () => {
-    const pinler = gunDurakPinleri(
-      [durak('d2', 'g1', 'm2', 'b'), durak('d1', 'g1', 'm1', 'a'), durak('d3', 'g1', 'm3', 'c'), durak('d4', 'g2', 'm4', 'a'), durak('d5', 'g9', 'm4', 'b'), durak('d6', 'g2', 'yok', 'b')],
-      gunler,
-      havuz,
-    );
-    expect(pinler.map((p) => [p.id, p.etiket, p.renk, p.placeId, p.gunNo])).toEqual([
-      ['g:d1', '1', gunRengi(1), 'p1', 1],
-      ['g:d2', '2', gunRengi(1), 'p2', 1],
-      ['g:d4', '1', gunRengi(2), 'p4', 2],
-    ]);
-    expect(pinler.every((p) => p.tur === 'gun' && p.opaklik === GUN_PIN_OPAKLIK && GUN_PIN_OPAKLIK === 0.9)).toBe(true);
-    // #776 KK5: "{N}. gün, {sıra}. durak, {ad}"; ad bilinmiyorsa son parça yok.
-    expect(pinErisimEtiketi(pinler[1])).toBe('1. gün, 2. durak');
-    const adli = gunDurakPinleri([durak('d1', 'g1', 'm1', 'a'), durak('d2', 'g1', 'm2', 'b')], gunler, havuz, { adlar: (id) => (id === 'p2' ? 'Gölcük' : undefined) });
-    expect(pinErisimEtiketi(adli[1])).toBe('1. gün, 2. durak, Gölcük');
-  });
-
-  it('#776 KK4: başka üyenin eklediği durakta avatar (arkadas); kendi eklediğin ya da bilinmeyen yerde yok; görünüm imzasına girer', () => {
-    const ekleyenler = new Map([
-      ['p1', { harf: 'A', metin: 'Ayşe ekledi' }],
-      ['p2', { harf: null, metin: 'Bir arkadaşın ekledi' }],
-    ]);
-    const pinler = gunDurakPinleri([durak('d1', 'g1', 'm1', 'a'), durak('d2', 'g1', 'm2', 'b'), durak('d4', 'g2', 'm4', 'a')], gunler, havuz, { ekleyenler });
-    expect(pinler.map((p) => p.arkadas?.harf)).toEqual(['A', null, undefined]);
-    expect(pinler[2].arkadas).toBeUndefined();
-    expect(isaretciImzasi(pinler[0], false, false)).not.toBe(isaretciImzasi({ ...pinler[0], arkadas: undefined }, false, false));
-  });
-
-  it('gün daireleri öneri noktalarının altında; çapa merkezde, 24 pt kutu (#835)', () => {
-    const p = gunDurakPinleri([durak('d1', 'g1', 'm1', 'a')], gunler, havuz)[0];
-    expect(pinZ(p)).toBeLessThan(pinZ({ id: 'o:x', konum: p.konum, renk: '#000', tur: 'nokta' }));
-    expect(v18Capasi(p)).toEqual({ x: 0.5, y: 0.5 });
-    expect(GUN_PIN_CAP).toBe(24);
-  });
-});
 
 describe('#758 KK8 gün pinleri: Android başarımı', () => {
   const pin = (id: string, lat: number, lng: number) => ({ id, konum: { lat, lng }, renk: '#000', tur: 'gun' as const });
@@ -204,24 +125,6 @@ describe('#758 KK10 kaydırma mı (yakınlaştırma değil)', () => {
 });
 
 describe('#758 KK9 arkadaş rozeti', () => {
-  const uyeler = [
-    { user_id: 'ben', display_name: 'Ece' },
-    { user_id: 'u2', display_name: 'ayşe Yılmaz' },
-    { user_id: 'u3', display_name: '  ' },
-  ];
-  it('başka üye: ilk adın baş harfi ve "{ad} ekledi"; kendi eklediğin, ekleyensiz ya da üyeler gelmeden yok', () => {
-    expect(ekleyenBilgisi('u2', 'ben', uyeler)).toEqual({ harf: 'A', metin: 'ayşe ekledi' });
-    expect(ekleyenBilgisi('ben', 'ben', uyeler)).toBeNull();
-    expect(ekleyenBilgisi(null, 'ben', uyeler)).toBeNull();
-    expect(ekleyenBilgisi('u2', 'ben', undefined)).toBeNull();
-  });
-  it('#510: adı gizli üyede (ya da ayrılmış üyede) baş harfsiz, "Bir arkadaşın ekledi"', () => {
-    expect(ekleyenBilgisi('u3', 'ben', uyeler)).toEqual({ harf: null, metin: 'Bir arkadaşın ekledi' });
-    expect(ekleyenBilgisi('ayrildi', 'ben', uyeler)).toEqual({ harf: null, metin: 'Bir arkadaşın ekledi' });
-  });
-  it('türkçe baş harf: "ilknur" → "İ"', () => {
-    expect(ekleyenBilgisi('u4', 'ben', [{ user_id: 'u4', display_name: 'ilknur' }])?.harf).toBe('İ');
-  });
   it('avatar hapın görünüm imzasına girer (Android bitmap yeniden alınır)', () => {
     const hap = { id: 'm:p', konum: { lat: 0, lng: 0 }, renk: '#000', tur: 'hap' as const, hapRozet: 'tik' as const, hapMetin: 'Gölcük' };
     expect(isaretciImzasi({ ...hap, arkadas: { harf: 'A', metin: 'Ayşe ekledi' } }, false, false)).not.toBe(isaretciImzasi(hap, false, false));
@@ -254,25 +157,6 @@ describe('#758 KK10 seçili pin kartın altında kalmaz (yalnız kaydırma)', ()
   it('bölge bilinmiyorsa kamera kalır', () => {
     expect(kartaGoreKaydirma({ lat: 40.7, lng: 31.6 }, null, H, KART)).toBeNull();
     expect(kartaGoreKaydirma({ lat: 40.7, lng: 31.6 }, { ...b, latDelta: 0 }, H, KART)).toBeNull();
-  });
-});
-
-describe('#776 KK1 Listendekiler', () => {
-  const havuz = [mekan('m1', 'p1', { lat: 40.64, lng: 31.62 }), mekan('m2', 'p2', { lat: 40.73, lng: 31.6 }), mekan('m3', 'p3', null)];
-  it('satırın günü: yerin en küçük gün sırası; güne atanmamışsa yok', () => {
-    const gunler = [gun('g1', 1), gun('g2', 2)];
-    const g = listedekiGunleri([durak('d1', 'g2', 'm1', 'a'), durak('d2', 'g1', 'm1', 'b'), durak('d3', 'g2', 'm2', 'a'), durak('d4', 'g9', 'm3', 'a')], gunler, havuz);
-    expect([...g]).toEqual([
-      ['p1', 1],
-      ['p2', 2],
-    ]);
-  });
-  it('alt satır "N. gün · kategori · {ad} ekledi"; ekleyen yoksa uzaklık; günsüzde "Güne atanmadı" ve gri nokta', () => {
-    expect(listendeAltSatir(2, 'Doğa', 'Ayşe ekledi', 'otele 13 km')).toBe('2. gün · Doğa · Ayşe ekledi');
-    expect(listendeAltSatir(1, 'Doğa', null, 'otele 42 km')).toBe('1. gün · Doğa · otele 42 km');
-    expect(listendeAltSatir(null, 'Doğa', null, null)).toBe('Güne atanmadı · Doğa');
-    expect(listendeNoktaRengi(null)).toBe('#C4C9D4');
-    expect(listendeNoktaRengi(2)).toBe(gunRengi(2));
   });
 });
 

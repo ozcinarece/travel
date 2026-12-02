@@ -48,8 +48,11 @@ import { SURE, hareketiAzaltMi, listeDegisimiHazirla } from '@/ui/hareket';
 
 /** KK8: yeni satırın açık yeşil zemini ve "Eklendi" bu süre görünür; KK10 "zaten var" vurgusu da. */
 export const VURGU_SURE = 1500;
+const DEGISTIRICI_TUSLAR = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
 /** #967: bilerek bırakılan odağın `onBlur` olayını beklemek için üst sınır (ms). */
-const YENIDEN_ODAK_SURE = 300;
+export const YENIDEN_ODAK_SURE = 300;
+/** #978 KK3: `zamanlayicilar`'da yeniden odak zamanlayıcısının anahtarı (vurgu anahtarlarıyla çakışmaz: onlar `kategori|ad`). */
+const YENIDEN_ODAK_ANAHTARI = '#yeniden-odak';
 
 /** #900 KK4: kanvasta çizili kategori ikonları; diğer kategorilerde bantta ikon yok. */
 const KATEGORI_IKONU: Partial<Record<string, IkonAdi>> = {
@@ -230,8 +233,8 @@ export type Vurgu = 'eklendi' | 'var';
 type Secenekler = {
   /** Eşyayı o kategoriye ekler; düşerse ret. */
   ekle: (ad: string, k: KategoriSecimi, turler: string[]) => Promise<void>;
-  /** KK10: aynı adlı öğe bu kategoride var mı. */
-  mevcut: (ad: string, k: KategoriSecimi) => boolean;
+  /** KK10: aynı adlı öğe bu kategoride varsa listedeki adı (#978 KK5: uyarı listedeki yazımla geçer); yoksa `undefined`. */
+  mevcut: (ad: string, k: KategoriSecimi) => string | undefined;
   /** Liste yüklenmediyse eklenmez. */
   hazir: boolean;
   /** KK7: kutu açılınca "Hangi gezilerde?" ön seçimi (profil). */
@@ -242,6 +245,8 @@ type Secenekler = {
   secimAnahtari?: string;
   /** KK10: aynı adlı satır bulununca (ekran onu görünür alana kaydırır). */
   onVar?: (anahtar: string) => void;
+  /** #959 KK1: "zaten var" metni (satır kategori bandında değil "Üstlendiğin ortak eşyalar"daysa ekran başka metin verir). */
+  varMetni?: (ad: string, k: KategoriSecimi) => string;
 };
 
 /**
@@ -250,7 +255,7 @@ type Secenekler = {
  * bitince gönderilir. Kullanıcı istek sürerken klavyeyi kapattıysa (kutu odağı kaybetti) yanıt gelince klavye yeniden açılmaz
  * (sıradaki ad gönderilirken de). Kutu boşken Ekle, dışarı dokunma (odak gider) ya da Android geri kutuyu kapatır.
  */
-export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimAnahtari, onVar }: Secenekler) {
+export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimAnahtari, onVar, varMetni }: Secenekler) {
   const kutu = useRef<TextInput>(null);
   const [acik, setAcik] = useState<Acik | null>(null);
   const acikRef = useRef<Acik | null>(null);
@@ -261,7 +266,7 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
   const turlerRef = useRef<string[]>([]);
   // Haplar elle değiştirildi mi (süzgeç değişince ön seçim yeniden uygulanmaz).
   const turlerElle = useRef(false);
-  const [uyari, setUyari] = useState<{ ad: string; anahtar: string } | null>(null);
+  const [uyari, setUyari] = useState<{ ad: string; anahtar: string; metin: string } | null>(null);
   const [mesgul, setMesgul] = useState(false);
   const mesgulRef = useRef(false);
   const [sirada, setSirada] = useState(false);
@@ -295,9 +300,17 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
       const n = acikRef.current?.n ?? null;
       yenidenOdak.current = n;
       k.blur();
-      setTimeout(() => {
-        if (yenidenOdak.current === n) yenidenOdak.current = null;
-      }, YENIDEN_ODAK_SURE);
+      // #978 KK3: diğer zamanlayıcılar gibi unmount'ta temizlenir.
+      const z = zamanlayicilar.current;
+      const eski = z.get(YENIDEN_ODAK_ANAHTARI);
+      if (eski) clearTimeout(eski);
+      z.set(
+        YENIDEN_ODAK_ANAHTARI,
+        setTimeout(() => {
+          z.delete(YENIDEN_ODAK_ANAHTARI);
+          if (yenidenOdak.current === n) yenidenOdak.current = null;
+        }, YENIDEN_ODAK_SURE),
+      );
     }
     k.focus();
   };
@@ -380,22 +393,25 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
   const acikN = acik?.n;
   useEffect(() => {
     if (acikN === undefined) return;
-    const ver = () => {
+    const ver = (bekledi: boolean) => {
       odakBekliyor.current = false;
       if (acikRef.current?.n !== acikN) return;
-      odakla();
+      // #978 KK1: beklerken kullanıcı kutuya kendisi dokunduysa odak ve klavye zaten onda; `odakla` bırakıp yeniden vermesin
+      // (Android'de `keyboardDidShow` geç gelir, klavye kapanıp açılırdı). Bekleme yolunda açılışta odakta kutu yoktu (yoksa
+      // `hemenOdak`), yani şimdi odaktaysa onu kullanıcı verdi.
+      if (!bekledi || !kutu.current?.isFocused()) odakla();
       // Web'de `findNodeHandle` yok; orada odak (focus) ekran okuyucuyu da taşır.
       if (Platform.OS !== 'web') erisimOdagi(kutu.current as unknown as View | null);
     };
     if (Platform.OS === 'web' || hemenOdak.current) {
-      ver();
+      ver(false);
       return;
     }
     odakBekliyor.current = true;
     let kare: number | null = null;
     const z = setTimeout(
       () => {
-        kare = requestAnimationFrame(ver);
+        kare = requestAnimationFrame(() => ver(true));
       },
       hareketiAzaltMi() ? 0 : SURE.liste,
     );
@@ -415,12 +431,14 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     onSecimOlay();
   }, [secimAnahtari]);
 
-  const varVurgusu = (temiz: string, k: KategoriSecimi) => {
-    const anahtar = vurguAnahtari({ ad: temiz, ...k });
+  // #978 KK5: `ad` listedeki satırın adı (yazılan değil); eşleşme büyük-küçük harf duyarsız, anahtar ikisinde aynı.
+  const varVurgusu = (ad: string, k: KategoriSecimi) => {
+    const anahtar = vurguAnahtari({ ad, ...k });
+    const metin = varMetni?.(ad, k) ?? t('canta.v36.zatenVar', { ad });
     vurgula(anahtar, 'var');
-    setUyari({ ad: temiz, anahtar });
+    setUyari({ ad, anahtar, metin });
     onVar?.(anahtar);
-    AccessibilityInfo.announceForAccessibility(t('canta.v36.zatenVar', { ad: temiz }));
+    AccessibilityInfo.announceForAccessibility(metin);
   };
   const yolla = () => {
     const a = acikRef.current;
@@ -470,8 +488,9 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     }
     if (!hazir) return;
     odakKaybedildi.current = false;
-    if (mevcut(temiz, a.k)) {
-      varVurgusu(temiz, a.k);
+    const listedeki = mevcut(temiz, a.k);
+    if (listedeki !== undefined) {
+      varVurgusu(listedeki, a.k);
       return;
     }
     if (mesgulRef.current) {
@@ -486,8 +505,9 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     const a = acikRef.current;
     const temiz = temizle(adRef.current);
     if (!a || !temiz) return;
-    if (mevcut(temiz, a.k)) {
-      varVurgusu(temiz, a.k);
+    const listedeki = mevcut(temiz, a.k);
+    if (listedeki !== undefined) {
+      varVurgusu(listedeki, a.k);
       return;
     }
     yolla();
@@ -504,7 +524,8 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
    * kapanış dokunulan öğenin tıklaması (click) işlendikten sonra denenir. Yoksa kutu tıklamadan önce kapanır, bantlar yer
    * değiştirir ve tıklama başka öğeye düşer. Dokunuş `pointerdown`'dan tıklamaya kadar sürer: farede odak `pointerdown`'dan sonra,
    * dokunmatikte `pointerup`'tan sonra gider; tıklama gelmezse `pointerup`'tan 500 ms sonra biter. Klavyeyle (Tab) odak giderse
-   * kapanış hemen.
+   * kapanış hemen. #959 KK2: bırakma hiç gelmeyen bir dokunuştan (ör. kaydırma çubuğu) sonra basılı hal tuşa basılınca düşer;
+   * bekleyen kapanış o anda çalışır, Tab'la giden odak da kutuyu hemen kapatır.
    */
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
@@ -529,6 +550,13 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
       sustur();
       zaman = setTimeout(bitir, 500);
     };
+    // Değiştirici tuşlar ve otomatik tekrar sayılmaz (Shift basılıyken tıklama #951 KK2'deki gibi çalışsın).
+    const tus = (e: { key?: string; repeat?: boolean }) => {
+      if (e.repeat || DEGISTIRICI_TUSLAR.has(e.key ?? '')) return;
+      if (!isaretciBasili.current && !bekleyenKapanis.current) return;
+      sustur();
+      bitir();
+    };
     // Belgedeki (kabarcık) tıklama dinleyicisi hedefin tıklamasından sonra çalışır; kapanış ondan sonraki turda.
     const tikla = () => {
       sustur();
@@ -538,6 +566,7 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     belge.addEventListener('pointerup', birak, true);
     belge.addEventListener('pointercancel', birak, true);
     belge.addEventListener('click', tikla);
+    belge.addEventListener('keydown', tus, true);
     return () => {
       sustur();
       bekleyenKapanis.current = null;
@@ -545,6 +574,7 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
       belge.removeEventListener('pointerup', birak, true);
       belge.removeEventListener('pointercancel', birak, true);
       belge.removeEventListener('click', tikla);
+      belge.removeEventListener('keydown', tus, true);
     };
   }, []);
 
