@@ -8,7 +8,7 @@
 import { router } from 'expo-router';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -226,10 +226,12 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   );
 }
 
-/** `s.kutu` yan boşluğu; #901 yatay açılış bunun üstüne eklenir. */
+/** `s.kutu` yan boşluğu. #901 yatay açılış bunu değiştirmez (#925 KK4: `left`/`width` ile, kenar boşluğu sabit). */
 const KUTU_KENAR = 16;
 // #921 KK6: yavaşlayan eğri ortak hareket dosyasından.
 const KUTU_EGRI = zamanlama(KUTU_MS);
+/** Ana sayfa kutusunun yazı rengi (`anasayfa` `s.aramaYazi`, `renk.metin`; Kur'da `kurRenk.metin` ile aynı). */
+const ESKI_YAZI_RENGI = kurRenk.metin;
 const ALT_EGRI = zamanlama(ALT_MS);
 
 /**
@@ -251,6 +253,8 @@ function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObje
   // #901 KK3: ana sayfa kutusu alanın içinde, daha dar; Kur kutusu onun kenarlarından kendi kenarlarına açılır.
   const solFark = useSharedValue(0);
   const sagFark = useSharedValue(0);
+  // #925 KK4: yatay açılışta Kur kutusunun ölçülen genişliği; 0 = açılış yok ya da bitti (kutu akıştaki genişliğinde).
+  const kurGenislik = useSharedValue(0);
   // Ölçü gelene kadar kutu gizli: önce kendi yerinde çizilip sonra ana sayfadaki yere sıçramaz. Ölçü gelmezse yedek zamanlayıcı açar.
   const kutuSaydam = useSharedValue(kutuHareketli ? 0 : 1);
   const yerTutucu = useSharedValue(kutuHareketli ? 0 : 1);
@@ -297,24 +301,42 @@ function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObje
       const ana = ilk.anaYatay;
       if (ana && g > 0 && Number.isFinite(x)) {
         const { sol, sag } = yatayBaslangicFarki(ana.x, ana.g, x, g);
+        kurGenislik.set(g);
         solFark.set(withSequence(withTiming(sol, { duration: 0 }), withTiming(0, KUTU_EGRI)));
-        sagFark.set(withSequence(withTiming(sag, { duration: 0 }), withTiming(0, KUTU_EGRI)));
+        // Bitince genişlik akışa bırakılır (sabit genişlik kalmaz).
+        sagFark.set(
+          withSequence(
+            withTiming(sag, { duration: 0 }),
+            withTiming(0, KUTU_EGRI, (bitti) => {
+              if (bitti) kurGenislik.set(0);
+            }),
+          ),
+        );
       }
       kutuSaydam.set(1);
       yerTutucu.set(withTiming(1, KUTU_EGRI));
     });
   };
 
-  // Kayarken alttan gelenlerin üstünde kalır.
-  const kutuStil = useAnimatedStyle(() => ({
-    zIndex: 1,
-    opacity: kutuSaydam.value,
-    marginLeft: KUTU_KENAR + solFark.value,
-    marginRight: KUTU_KENAR + sagFark.value,
-    transform: [{ translateY: kutuKayma.value }],
-  }));
+  // Kayarken alttan gelenlerin üstünde kalır. #925 KK4: yatay açılış kenar boşluğu (`margin`) yerine `left`/`width`: kutu yalnız
+  // kendi yerinde daralıp genişler, kenar boşluğu ve alttakilerin yerleşimi değişmez; görünüş ve süre (~280 ms) aynı.
+  const kutuStil = useAnimatedStyle(() => {
+    const g = kurGenislik.value;
+    return {
+      zIndex: 1,
+      opacity: kutuSaydam.value,
+      left: g > 0 ? solFark.value : 0,
+      ...(g > 0 ? { width: g - solFark.value - sagFark.value } : {}),
+      transform: [{ translateY: kutuKayma.value }],
+    };
+  });
   const girdiStil = useAnimatedStyle(() => ({ opacity: yerTutucu.value }));
-  const eskiYerTutucuStil = useAnimatedStyle(() => ({ opacity: 1 - yerTutucu.value }));
+  // #925 KK5: solan eski yazı rengini Kur yer tutucusunun rengine doğru değiştirir; iki yazı aynı renkte buluşur (renk sıçraması
+  // yok). Kalınlık ve boy çapraz solmayla Kur yer tutucusununkine geçer.
+  const eskiYerTutucuStil = useAnimatedStyle(() => ({
+    opacity: 1 - yerTutucu.value,
+    color: interpolateColor(yerTutucu.value, [0, 1], [ESKI_YAZI_RENGI, kurRenk.ikincil]),
+  }));
   const altStil = useAnimatedStyle(() => ({ opacity: altSaydam.value, transform: [{ translateY: altKayma.value }] }));
 
   return { kutuYerlesti, kutuHareketli, kutuStil, girdiStil, eskiYerTutucuStil, altStil };
