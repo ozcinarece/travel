@@ -169,13 +169,27 @@ export async function commonsBilgisi(dosyalar, { fetchFn = fetch, genislik = KAP
 }
 
 /**
- * #916 KK6: Commons upload.wikimedia.org adresini protokolsüz (`//upload…`) ya da `http://` verirse `https://`'e çevrilir.
- * Yalnız bu host; başka host ya da biçim olduğu gibi kalır (denetim reddeder, iletide `adresOzeti` görünür).
+ * #916 KK7: Commons dosyasının indirilebileceği host'ların tek listesi (Wikimedia'nın kendi sunucuları). Commons küçük
+ * boyu (`thumburl`) artık `thumb.wikimedia.org`'dan da gelir. Yalnız tam eşleşme: alt alan ya da ek alan adı reddedilir.
+ * `kapakIndir` (kapak.mjs) ve `oneriIndirmeUygun` (kapakOneri.mjs) bu listeyi kullanır.
+ */
+export const COMMONS_INDIRME_HOSTLARI = Object.freeze(['upload.wikimedia.org', 'thumb.wikimedia.org']);
+const COMMONS_HOST_DESENI = COMMONS_INDIRME_HOSTLARI.map((h) => h.replace(/\./g, '\\.')).join('|');
+
+/**
+ * #916 KK6–KK7: Commons indirme host'larından birinin adresi protokolsüz (`//upload…`, `//thumb…`) ya da `http://`
+ * gelirse `https://`'e çevrilir. Yalnız bu host'lar; başka host ya da biçim olduğu gibi kalır (denetim reddeder,
+ * iletide `adresOzeti` görünür).
  */
 export function commonsAdresNormal(adres) {
   if (typeof adres !== 'string' || !adres) return adres || null;
-  const m = /^(?:https?:)?\/\/upload\.wikimedia\.org\//i.exec(adres);
-  return m ? `https://upload.wikimedia.org/${adres.slice(m[0].length)}` : adres;
+  const m = new RegExp(`^(?:https?:)?//(${COMMONS_HOST_DESENI})/`, 'i').exec(adres);
+  return m ? `https://${m[1].toLowerCase()}/${adres.slice(m[0].length)}` : adres;
+}
+
+/** #916 KK7: normalleştirilmiş adres düz biçimde (`https://<izinli host>/…`, ters bölü, boşluk, %-host yok) ve izinli mi. */
+export function commonsIndirmeAdresiDuz(adres) {
+  return typeof adres === 'string' && new RegExp(`^https://(${COMMONS_HOST_DESENI})/[^\\s\\\\]*$`).test(adres) && indirmeAdresiUygun(adres);
 }
 
 /**
@@ -205,7 +219,7 @@ export function kapakDenetimi(istekler, bilgi) {
     else if (!b.kabul) hatalar.push(`${kod} lisansı uygun değil (${b.lisans}); yalnız CC0, PD, CC BY, CC BY-SA`);
     else if (!TUR_UZANTI[b.mime]) hatalar.push(`${kod} türü desteklenmiyor (${b.mime})`);
     else if (!b.yazar) hatalar.push(`${kod} yazarı yok (Artist, Credit ve Attribution boş); atıfsız yüklenmez`);
-    else if (!/^https:\/\//.test(b.kaynakUrl ?? '') || !indirmeAdresiUygun(b.kucukUrl)) hatalar.push(`${kod} adresi alınamadı ya da upload.wikimedia.org değil${b.kucukHata ? ` (Commons: ${b.kucukHata})` : ''}; başka dosya seç ya da sonra yeniden dene`);
+    else if (!/^https:\/\//.test(b.kaynakUrl ?? '') || !indirmeAdresiUygun(b.kucukUrl)) hatalar.push(`${kod} adresi alınamadı ya da Commons indirme sunucusu değil${b.kucukHata ? ` (Commons: ${b.kucukHata})` : ''}; başka dosya seç ya da sonra yeniden dene`);
     else if (b.kaynakUrl.length > EN_UZUN_KAYNAK_URL) hatalar.push(`${kod} kaynak adresi ${b.kaynakUrl.length} karakter (en çok ${EN_UZUN_KAYNAK_URL}); daha kısa adlı bir dosya seç`);
     else hazir.push({ ...i, ...b, yol: kapakYolu(i.dosya, b.mime) });
   }
@@ -227,24 +241,23 @@ export function kapakVerisi(plan, hazir, kokUrl) {
   return veri;
 }
 
-/** #348 inceleme 6: indirme yalnız `https://upload.wikimedia.org/…` adresinden. */
-export const INDIRME_KOKU = 'upload.wikimedia.org';
 export const EN_BUYUK_KAPAK = 5 * 1024 * 1024;
 
+/** #348 inceleme 6, #916 KK7: indirme yalnız `https://` ve `COMMONS_INDIRME_HOSTLARI`'ndan biri (tam eşleşme). */
 export function indirmeAdresiUygun(adres) {
   try {
     const u = new URL(String(adres ?? ''));
-    return u.protocol === 'https:' && u.hostname === INDIRME_KOKU && !u.username && !u.password && !u.port;
+    return u.protocol === 'https:' && COMMONS_INDIRME_HOSTLARI.includes(u.hostname) && !u.username && !u.password && !u.port;
   } catch {
     return false;
   }
 }
 
 /**
- * Kapağı indirir: adres `upload.wikimedia.org` değilse ya da `content-length` 5 MB'ı geçiyorsa gövde hiç okunmaz.
+ * Kapağı indirir: adres Commons indirme sunucusu değilse ya da `content-length` 5 MB'ı geçiyorsa gövde hiç okunmaz.
  * Başlık yoksa ya da yanlışsa okunan gövde de 5 MB'ta kesilir. Yönlendirme izlenmez (başka sunucuya gidemez).
  */
-export async function kapakIndir(adres, { fetchFn = fetch, uygun = indirmeAdresiUygun, hata = 'adres upload.wikimedia.org değil' } = {}) {
+export async function kapakIndir(adres, { fetchFn = fetch, uygun = indirmeAdresiUygun, hata = `adres izinli değil (yalnız ${COMMONS_INDIRME_HOSTLARI.join(', ')})` } = {}) {
   // #882: kapak önerileri aynı indiriciyi kendi izinli adres kuralıyla kullanır (`uygun`, `hata`).
   if (!uygun(adres)) throw new Error(hata);
   const cevap = await fetchFn(adres, { headers: { 'user-agent': KULLANICI_AJANI }, redirect: 'error' });

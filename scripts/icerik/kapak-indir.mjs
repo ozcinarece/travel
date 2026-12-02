@@ -1,5 +1,5 @@
 // #882 KK2 · adım (a): kapak önerilerini indirir. icerik.yml'de SECRET'SIZ adımda çalışır (Supabase'e ve Google'a gitmez):
-// plan dosyasındaki önerilerin biçimi ve Commons lisansı denetlenir, dosyalar yalnız upload.wikimedia.org ve
+// plan dosyasındaki önerilerin biçimi ve Commons lisansı denetlenir, dosyalar yalnız Commons (upload/thumb.wikimedia.org) ve
 // images.pexels.com'dan (≤ 5 MB, yönlendirme yok) `KAPAK_DIZIN/ham/`a yazılır. Adım (b) `gorsel-isle.cjs` WebP'ye çevirir,
 // adım (c) hat.mjs secret'la kovaya koyar. Loga yalnız slug, sıra, kaynak ve sayı yazılır.
 // Ortam: ISLEM (yukle | kapak-oneri), DOSYA, KAPAK_DIZIN.
