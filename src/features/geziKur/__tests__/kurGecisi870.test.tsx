@@ -2,6 +2,7 @@
 // azalt dalı (KK5). Hareketin kendisi Reanimated'da (UI iş parçacığı); jest'te resmi taklitle yalnız dallar sınanır.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
 import { aramaGecisi, GERI_MS, kutuBaslangicFarki, yatayBaslangicFarki, yiginGecisi } from '@/features/geziKur/gecis';
@@ -104,3 +105,32 @@ describe('#870 Kur açılışı', () => {
     expect(screen.getByTestId('kur-sehir-kutu')).toBeTruthy();
   });
 });
+
+describe('#925 Kur açılışı küçükleri', () => {
+  const duz = (st: unknown) => StyleSheet.flatten(st as never) as Record<string, unknown>;
+
+  it('KK4: yatay açılış kenar boşluğuyla (margin) değil; kutunun kenar boşluğu sabit 16', () => {
+    render(<GeziKurEkrani onKendiRota={jest.fn()} gecis={{ kutuY: 400, kutuX: 32, kutuG: 326 }} />);
+    const stil = duz(screen.getByTestId('kur-sehir-kutu').props.style);
+    expect(stil.marginHorizontal).toBe(16);
+    expect(stil.marginLeft).toBeUndefined();
+    expect(stil.marginRight).toBeUndefined();
+  });
+
+  it('KK5: solan eski yazı rengini Kur yer tutucusunun rengine doğru değiştirir (aynı renkte buluşur)', () => {
+    // Resmi taklitte `interpolateColor` boş döner; çağrıyı yakalayıp başlangıç rengini veririz.
+    const reanimated = jest.requireMock<{ interpolateColor: (...a: unknown[]) => unknown }>('react-native-reanimated');
+    const renkGecisi = jest.spyOn(reanimated, 'interpolateColor').mockImplementation((...a: unknown[]) => (a[2] as string[])[0]);
+    try {
+      render(<GeziKurEkrani onKendiRota={jest.fn()} gecis={{ kutuY: 400 }} />);
+      expect(renkGecisi).toHaveBeenCalledWith(0, [0, 1], ['#0E1430', '#5B6178']);
+      const yer = screen.getByLabelText(t('geziKur.sehirEtiket'));
+      // Son renk Kur yer tutucusunun rengi.
+      expect(yer.props.placeholderTextColor).toBe('#5B6178');
+      expect(duz(eskiYerTutucu()!.props.style)).toMatchObject({ opacity: 1, color: '#0E1430' });
+    } finally {
+      renkGecisi.mockRestore();
+    }
+  });
+});
+
