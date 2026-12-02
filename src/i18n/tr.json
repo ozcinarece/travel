@@ -2283,6 +2283,7 @@
       "eklendi": "Eklendi",
       "eklendiDuyuru": "{ad} eklendi",
       "zatenVar": "{ad} bu kategoride zaten var",
+      "zatenUstlendin": "{ad} üstlendiğin ortak eşyalarda zaten var",
       "satirEtiketi": "{ad}, {tur}",
       "satirEklendi": "{ad}, {tur}, eklendi",
       "bantEtiketi": "{kategori}, {n} eşya",

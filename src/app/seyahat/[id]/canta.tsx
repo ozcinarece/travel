@@ -296,6 +296,8 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     // (Ekle sessiz kalmaz).
     hazir: true,
     mevcut: (ad, k) => !!kategorideAyni(cantamdakiler, ad, k),
+    // #959 KK1: aynı ad yalnız "Üstlendiğin ortak eşyalar"daysa uyarı orayı söyler.
+    varMetni: (ad, k) => t(kategorideAyni(maddeler, ad, k) ? 'canta.v36.zatenVar' : 'canta.v36.zatenUstlendin', { ad }),
     ekle: async (ad, k) => {
       hataKapat();
       let liste = esyalar.data;
