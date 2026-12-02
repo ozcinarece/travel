@@ -2750,6 +2750,37 @@ begin
   assert not exists (select 1 from public.walk_cache where from_key = 'ChIJ-durak-T1xx'), '32 günlük walk_cache satırı silindi';
   assert exists (select 1 from public.walk_cache where from_key = 'ChIJ-durak-Axxx'), 'kopyalanan (2 günlük) walk_cache satırı kalır';
 end $$;
+
+-- #926 KK1: route-legs "rota yok" bayrağı (walk_cache_rota_yok, yalnız service_role). Matris satırı varken seconds / meters /
+-- fetched_at korunur, yalnız bayrak; satır yoksa yalnız anahtar + bayrak (seconds -1, polyline null). Üye çağıramaz.
+reset role;
+insert into public.walk_cache (trip_id, from_key, to_key, seconds, meters, fetched_at) values
+  ('19201920-0000-4000-8000-0000000000f1', 'ChIJ-durak-Cxxx', 'ChIJ-durak-T2xx', 420, 500, now() - interval '20 days');
+set role service_role;
+do $$
+begin
+  assert public.walk_cache_rota_yok('19201920-0000-4000-8000-0000000000f1',
+    '[{"from_key":"ChIJ-durak-Cxxx","to_key":"ChIJ-durak-T2xx"},{"from_key":"ChIJ-durak-T2xx","to_key":"ChIJ-durak-Cxxx"},{"from_key":"x","to_key":"x"},{"from_key":"y"}]') = 2,
+    '#926: iki bacak işaretlenir (aynı uç ve eksik anahtar yok sayılır)';
+end $$;
+reset role;
+do $$
+declare
+  m public.walk_cache;
+  y public.walk_cache;
+begin
+  select * into m from public.walk_cache where trip_id = '19201920-0000-4000-8000-0000000000f1' and from_key = 'ChIJ-durak-Cxxx' and to_key = 'ChIJ-durak-T2xx';
+  assert m.seconds = 420 and m.meters = 500, '#926: matris satırının süresi korunur';
+  assert m.fetched_at < now() - interval '19 days', '#926: matris satırının yaşı (fetched_at) korunur';
+  assert m.polyline is null and m.rota_yok_at is not null, '#926: yalnız bayrak';
+  select * into y from public.walk_cache where trip_id = '19201920-0000-4000-8000-0000000000f1' and from_key = 'ChIJ-durak-T2xx' and to_key = 'ChIJ-durak-Cxxx';
+  assert y.seconds = -1 and y.meters = -1 and y.polyline is null and y.drive_polyline is null and y.rota_yok_at is not null, '#926: yeni satır yalnız anahtar + bayrak';
+end $$;
+set role authenticated;
+select pg_temp.as_user(:RU);
+select pg_temp.hata_bekle($$select public.walk_cache_rota_yok('19201920-0000-4000-8000-0000000000f1', '[]'::jsonb)$$, '42501');
+reset role;
+
 -- Gezi silinince rota satırları da gider (cascade).
 delete from public.geziler where id = '19201920-0000-4000-8000-000000000010';
 do $$ begin assert not exists (select 1 from public.gezi_rota_onbellek where gezi_gun_id = '19201920-0000-4000-8000-000000000011'), 'cascade'; end $$;
