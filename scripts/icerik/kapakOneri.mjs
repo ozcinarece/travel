@@ -9,7 +9,7 @@
 // Loglara yalnız slug, kaynak, lisans kısa adı ve sayı yazılır (hepsi herkese açık; Google verisi değil).
 import { createHash } from 'node:crypto';
 
-import { EN_BUYUK_KAPAK, kapakIndir } from './kapak.mjs';
+import { adresOzeti, commonsAdresNormal, EN_BUYUK_KAPAK, kapakIndir } from './kapak.mjs';
 
 export const EN_COK_ONERI = 3;
 export const ONERI_ALANLARI = ['kaynak', 'kaynak_url', 'sayfa_url', 'lisans', 'yazar', 'atif'];
@@ -179,8 +179,11 @@ export function commonsUyumu(istekler, bilgi) {
     else if (b.lisans !== i.lisans) hatalar.push(`${kod}: planda ${i.lisans}, Commons'ta ${b.lisans}; planı düzelt`);
     else if (!yazarNormal(b.yazar)) hatalar.push(`${kod}: Commons'ta yazar yok (Artist, Credit ve Attribution boş); atıfsız yüklenmez`);
     else if (yazarNormal(b.yazar) !== yazarNormal(i.yazar)) hatalar.push(`${kod}: planda yazar "${i.yazar}", Commons'ta "${yazarNormal(b.yazar)}"; planda yazar ve atıfı Commons'taki adla düzelt`);
-    else if (!b.kucukUrl || !/^https:\/\/upload\.wikimedia\.org\//.test(b.kucukUrl)) hatalar.push(`${kod}: indirme adresi alınamadı${b.kucukHata ? ` (Commons: ${b.kucukHata})` : ''}; başka dosya seç ya da sonra yeniden dene`);
-    else i.indir = b.kucukUrl;
+    else if (!/^https:\/\/upload\.wikimedia\.org\//.test(commonsAdresNormal(b.kucukUrl) ?? '')) {
+      // #916 KK5: nedeni yaz — adres yok ya da yalnız şeması/host'u ve hangi alandan geldiği (yol ve sorgu yazılmaz).
+      const neden = b.kucukUrl ? `${b.kucukKaynak ?? 'adres'}: ${adresOzeti(b.kucukUrl)}` : 'adres yok';
+      hatalar.push(`${kod}: indirme adresi alınamadı (${neden}${b.kucukHata ? `; Commons: ${b.kucukHata}` : ''}); başka dosya seç ya da sonra yeniden dene`);
+    } else i.indir = commonsAdresNormal(b.kucukUrl);
   }
   return hatalar;
 }

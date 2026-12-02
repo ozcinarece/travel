@@ -169,7 +169,45 @@ describe('oneriIstekleri ve veri (KK2)', () => {
     const plan = { gezi: { slug: 'g1', kapak_onerileri: [commons()] } };
     const [i] = oneriIstekleri(plan);
     const bilgi = new Map([['File:Koza Han.jpg', { var: true, kabul: true, lisans: i.lisans, yazar: i.yazar, kucukUrl: null, kucukHata: 'Error creating thumbnail' }]]);
-    expect(commonsUyumu([i], bilgi)).toEqual(['gezi g1 öneri 1: indirme adresi alınamadı (Commons: Error creating thumbnail); başka dosya seç ya da sonra yeniden dene']);
+    expect(commonsUyumu([i], bilgi)).toEqual(['gezi g1 öneri 1: indirme adresi alınamadı (adres yok; Commons: Error creating thumbnail); başka dosya seç ya da sonra yeniden dene']);
+  });
+
+  describe('#916 KK5–KK6: indirme adresi teşhisi ve normalleştirme', () => {
+    const plan = { gezi: { slug: 'g1', kapak_onerileri: [commons()] } };
+    const uyum = (ek) => {
+      const [i] = oneriIstekleri(plan);
+      const bilgi = new Map([['File:Koza Han.jpg', { var: true, kabul: true, lisans: i.lisans, yazar: i.yazar, ...ek }]]);
+      return { i, hatalar: commonsUyumu([i], bilgi) };
+    };
+    const ileti = (neden) => `gezi g1 öneri 1: indirme adresi alınamadı (${neden}); başka dosya seç ya da sonra yeniden dene`;
+
+    it('adres yok', () => {
+      expect(uyum({ kucukUrl: null }).hatalar).toEqual([ileti('adres yok')]);
+    });
+
+    it('farklı host: reddedilir, iletide yalnız şema ve host (yol ve sorgu yok)', () => {
+      const { i, hatalar } = uyum({ kucukUrl: 'https://commons.wikimedia.org/w/thumb.php?f=Gizli_Yol.jpg&w=1920', kucukKaynak: 'thumburl' });
+      expect(hatalar).toEqual([ileti('thumburl: https://commons.wikimedia.org')]);
+      expect(hatalar[0]).not.toMatch(/thumb\.php|Gizli|w=1920/);
+      expect(i.indir).toBeUndefined();
+      expect(uyum({ kucukUrl: 'https://kisi:sifre@ornek.com:8443/a/b.jpg', kucukKaynak: 'url' }).hatalar).toEqual([ileti('url: https://ornek.com:8443')]);
+      expect(uyum({ kucukUrl: '/wikipedia/commons/a/ab/X.jpg', kucukKaynak: 'thumburl' }).hatalar).toEqual([ileti('thumburl: şema ve host yok (göreli ya da biçimsiz adres)')]);
+    });
+
+    it("protokolsüz ya da http upload.wikimedia.org: https'e çevrilip kabul edilir", () => {
+      for (const kucukUrl of ['//upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/1920px-X.jpg', 'http://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/1920px-X.jpg']) {
+        const { i, hatalar } = uyum({ kucukUrl, kucukKaynak: 'thumburl' });
+        expect(hatalar).toEqual([]);
+        expect(i.indir).toBe('https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/1920px-X.jpg');
+        expect(oneriIndirmeUygun(i.indir)).toBe(true);
+      }
+    });
+
+    it('izinli host listesi genişlemez: benzer adlı host reddedilir', () => {
+      for (const kucukUrl of ['//upload.wikimedia.org.kotu.com/a.jpg', 'http://upload.wikimedia.orgx/a.jpg', 'ftp://upload.wikimedia.org/a.jpg']) {
+        expect(uyum({ kucukUrl, kucukKaynak: 'thumburl' }).hatalar).toHaveLength(1);
+      }
+    });
   });
 
   it('Pexels indirme adresi CDN boyutlandırmasıyla', () => {

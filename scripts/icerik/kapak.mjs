@@ -1,7 +1,8 @@
 // #345 KK2: kapak fotoğrafı Wikimedia Commons'tan, lisansı ve atfıyla. Plan dosyasında gezi, şehir ve durak için isteğe bağlı
 // `kapak: {commons: "File:…"}`. Lisans Commons API'den okunur; yalnız CC0, kamu malı (PD), CC BY ve CC BY-SA kabul edilir.
 // Fotoğraf Commons'ın kendi küçük boyuyla (standart basamak, #916) indirilir, `icerik` kovasına konur. Google fotoğrafı hiç kullanılmaz.
-// Loglara yalnız dosya adı, lisans kısa adı, sayı ve Commons'ın `thumberror` metni yazılır (hepsi Commons'ta herkese açık; Google verisi değil).
+// Loglara yalnız dosya adı, lisans kısa adı, sayı, Commons'ın `thumberror` metni ve indirme adresinin şeması/host'u (#916 KK5)
+// yazılır (hepsi Commons'ta herkese açık; Google verisi değil).
 import { createHash } from 'node:crypto';
 
 export const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
@@ -147,11 +148,16 @@ export async function commonsBilgisi(dosyalar, { fetchFn = fetch, genislik = KAP
         continue;
       }
       const { kabul, lisans } = lisansCoz(bilgi.extmetadata);
+      const kucuk = commonsAdresNormal(bilgi.thumburl);
+      const asil = commonsAdresNormal(bilgi.url);
+      const asilAlinir = !!asil && (asilDosyaYedegi || (bilgi.width > 0 && bilgi.width <= genislik));
       sonuc.set(istenen, {
         var: true,
         mime: bilgi.mime,
-        kucukUrl: bilgi.thumburl || (bilgi.url && (asilDosyaYedegi || (bilgi.width > 0 && bilgi.width <= genislik)) ? bilgi.url : null),
-        kucukHata: bilgi.thumberror ? String(bilgi.thumberror).slice(0, 200) : !bilgi.thumburl && bilgi.url ? `küçük boy yok, asıl dosya ${bilgi.width ?? '?'} px` : null,
+        kucukUrl: kucuk || (asilAlinir ? asil : null),
+        // #916 KK5: adres hangi alandan geldi (teşhis iletisi için).
+        kucukKaynak: kucuk ? 'thumburl' : asilAlinir ? 'url' : null,
+        kucukHata: bilgi.thumberror ? String(bilgi.thumberror).slice(0, 200) : !kucuk && asil ? `küçük boy yok, asıl dosya ${bilgi.width ?? '?'} px` : null,
         kaynakUrl: bilgi.descriptionurl,
         yazar: yazarBul(bilgi.extmetadata),
         kabul,
@@ -160,6 +166,28 @@ export async function commonsBilgisi(dosyalar, { fetchFn = fetch, genislik = KAP
     }
   }
   return sonuc;
+}
+
+/**
+ * #916 KK6: Commons upload.wikimedia.org adresini protokolsüz (`//upload…`) ya da `http://` verirse `https://`'e çevrilir.
+ * Yalnız bu host; başka host ya da biçim olduğu gibi kalır (denetim reddeder, iletide `adresOzeti` görünür).
+ */
+export function commonsAdresNormal(adres) {
+  if (typeof adres !== 'string' || !adres) return adres || null;
+  const m = /^(?:https?:)?\/\/upload\.wikimedia\.org\//i.exec(adres);
+  return m ? `https://upload.wikimedia.org/${adres.slice(m[0].length)}` : adres;
+}
+
+/**
+ * #916 KK5: hata iletisi için adresin yalnız şeması ve host'u (`http://upload.wikimedia.org`, `//upload.wikimedia.org`).
+ * Yol, sorgu ve kullanıcı bilgisi yazılmaz.
+ */
+export function adresOzeti(adres) {
+  if (adres === undefined || adres === null || adres === '') return 'adres yok';
+  const m = /^([a-z][a-z0-9+.-]*:)?\/\/([^/?#\s]*)/i.exec(String(adres).trim());
+  if (!m) return 'şema ve host yok (göreli ya da biçimsiz adres)';
+  const host = m[2].replace(/^.*@/, '').toLowerCase().slice(0, 100);
+  return `${m[1] ? m[1].toLowerCase() : ''}//${host || '(host yok)'}`;
 }
 
 /** #351 KK3: `kapak_atif.kaynak_url` DB'de en çok 500 karakter (20261130000000_kapak_atfi.sql); uzun adres yüklemeden önce HATA. */
