@@ -1,5 +1,5 @@
 // #91 B: diğer gün noktasının üstündeki gün hapı — yerleşim hesabı (saf; test edilir).
-import type { HaritaBolgesi, Konum } from './tipler';
+import type { GunHapi, HaritaBolgesi, Konum } from './tipler';
 
 /** Hap ekran kenarına bu kadar yaklaşır (px). */
 export const HAP_KENAR_PX = 8;
@@ -51,4 +51,12 @@ export function seciciYerlesimi(nokta: { x: number; y: number }, ekran: { genisl
  */
 export function hapCapasi(uc: number, hapGenisligi: number): { x: number; y: number } {
   return { x: hapGenisligi > 0 ? uc / hapGenisligi : 0.5, y: 1 };
+}
+
+/**
+ * #997 KK2: native gün hapı bitmap'inin imzası — yalnız görünüm (metin, düğme, renk, ölçülen genişlik). Ekrandaki x (ve ona
+ * bağlı üçgen yeri) girmez: x yalnız çapayı değiştirir, kaydırma bitmap izlemesini yeniden açmaz.
+ */
+export function gunHapiImzasi(hap: GunHapi, genislik: number): string {
+  return `${hap.metin}|${hap.dugme}|${hap.renk}|${genislik}`;
 }
