@@ -7,6 +7,7 @@ import { Dimensions } from 'react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 
 import { bolgeHesapla } from '../geo';
+import { GunHapiUcgeni } from '../GunHapi';
 import { HAP_KENAR_PX, gunHapiImzasi, hapYerlesimi, noktaEkranX } from '../hap';
 import { Harita } from '../Harita.native';
 import type { GunHapi } from '../tipler';
@@ -132,6 +133,10 @@ describe('#997 KK2 gün hapı imzası ekrandaki x\'i içermez', () => {
     const hapK = (sonHap() as { coordinate?: unknown }).coordinate;
     expect((sonUcgen() as { coordinate?: unknown }).coordinate).toEqual(hapK);
     expect(hapK).toEqual({ latitude: NOKTA.lat, longitude: NOKTA.lng });
+    // Üçgen ekran okuyucuda gizli (süs); işaretçi dokunulabilir kalır (tappable kapatılmaz).
+    const { toJSON } = render(<GunHapiUcgeni />);
+    expect(toJSON()).toMatchObject({ props: { accessible: false, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } });
+    expect((sonUcgen() as { tappable?: boolean }).tappable).toBeUndefined();
     // Hap içeriğine üçgen yeri verilmez (GunHapiIcerigi `uc`suz → üçgensiz).
     expect((sonHap().children as { props: { uc?: number } }).props.uc).toBeUndefined();
   });

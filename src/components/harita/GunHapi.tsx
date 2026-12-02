@@ -50,7 +50,8 @@ const UCGEN_PAYI = 2;
  */
 export function GunHapiUcgeni() {
   return (
-    <View style={s.ucgenKap} collapsable={false}>
+    // Süs: ekran okuyucuda gizli (hap zaten okunur); dokunuş işaretçinin konumuna düşer, görünümden etkilenmez.
+    <View style={s.ucgenKap} collapsable={false} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={[s.ucgen, s.ucgenAyri]} />
     </View>
   );

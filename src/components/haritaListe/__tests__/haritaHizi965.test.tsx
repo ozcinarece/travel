@@ -501,18 +501,20 @@ describe('#997 Keşfet: HaritaListe prop\'ları sabit', () => {
     expect(mockSayac.edge).toBe(0);
   });
 
-  it('il sekmesi değişimi: kalan satırlar yeniden çizilmez; sayfa ve liste bir kez (yeni sekme)', async () => {
+  it('il sekmesi değişimi: kalan satırlar yeniden çizilmez, sayfa ve liste bir kez; sonra Keşfet yeniden çizilince hiçbiri', async () => {
     await kesfetiAc('ChIJ-il-1');
     fireEvent.press(screen.getByText(kategoriAdi('carsi')));
     await waitFor(() => expect(screen.queryByTestId('satir-ChIJ-il-5')).toBeNull());
     kaydet('Keşfet: il sekmesi Hepsi → Çarşı');
     expect(screen.getByTestId('satir-ChIJ-il-1')).toBeTruthy();
-    expect(mockSayac.satir).toBe(0);
-    expect(mockSayac.sayfa).toBeLessThanOrEqual(1);
-    expect(mockSayac.liste).toBeLessThanOrEqual(1);
-    // Kalan çarşı pinleri yeniden çizilmez; sayılan 2 çizim #997 öncesiyle aynı (sekmeye bağlı harita işaretçileri).
-    expect(mockSayac.isaretci).toBeLessThanOrEqual(2);
-    expect(mockSayac.edge).toBe(0);
+    // Kalan çarşı pinleri yeniden çizilmez; sayılan 2 işaretçi çizimi #997 öncesiyle aynı (sekmeye bağlı harita işaretçileri).
+    expect(mockSayac).toMatchObject({ sayfa: 1, sekmeler: 1, liste: 1, satir: 0, isaretci: 2, edge: 0 });
+    // Sonra Keşfet kendi durumuyla yeniden çizilince (arama yazısı) sayfa, liste, satırlar ve işaretçiler çizilmez
+    // (#997 öncesi `ekleDurumu` / `haritadan` her çizimde yeniydi: sayfa ve liste yeniden çiziliyordu).
+    sifirla();
+    fireEvent.changeText(screen.getByLabelText(t('kesfet.ara')), 'ça');
+    kaydet('Keşfet: il sekmesinden sonra arama yazısı');
+    expect(mockSayac).toMatchObject({ sayfa: 0, sekmeler: 0, liste: 0, satir: 0, isaretci: 0, edge: 0 });
   });
 
   it('öneri sekmeleri (il listesi yok): sekme değişiminde sayfa bir kez, sonra Keşfet yeniden çizilince sayfa ve satırlar çizilmez', async () => {
@@ -538,7 +540,7 @@ describe('#997 Keşfet: HaritaListe prop\'ları sabit', () => {
     expect(mockSayac.edge).toBe(0);
   });
 
-  it('satırdan ekleme: satır "Eklendi" olur; yalnız eklenen satır, sayfa ve liste ekleme durumu değişince çizilir', async () => {
+  it('satırdan ekleme: yalnız eklenen satır, sayfa ve liste ekleme durumu değişince çizilir; sonra Keşfet yeniden çizilince hiçbiri', async () => {
     await kesfetiAc('ChIJ-il-1');
     const y = IL_LISTESI[2];
     fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: y.ad })));
@@ -548,12 +550,14 @@ describe('#997 Keşfet: HaritaListe prop\'ları sabit', () => {
     });
     kaydet('Keşfet: satırdan ekleme');
     // Satır: meşgul → eklendi (diğer 5 satır çizilmez). Sayfa ve liste: ekleme durumu iki kez değişir (meşgul, eklendi).
-    expect(mockSayac.satir).toBeLessThanOrEqual(2);
-    expect(mockSayac.sayfa).toBeLessThanOrEqual(2);
-    expect(mockSayac.liste).toBeLessThanOrEqual(2);
-    // Eklenen yerin pini öneri haritasından düşer (#964); diğer pinler çizilmez.
-    expect(mockSayac.isaretci).toBeLessThanOrEqual(2);
-    // Tek Edge çağrısı listenin yeni kaydın adını alması (`places-light`); #997 öncesiyle aynı.
-    expect(mockSayac.edge).toBeLessThanOrEqual(1);
+    // Eklenen yerin pini öneri haritasından düşer (#964); diğer pinler çizilmez. Tek Edge çağrısı listenin yeni kaydın adını
+    // alması (`places-light`); #997 öncesiyle aynı.
+    expect(mockSayac).toMatchObject({ satir: 2, sayfa: 2, liste: 2, isaretci: 2, edge: 1 });
+    // Sonra Keşfet kendi durumuyla yeniden çizilince (arama yazısı) sayfa, liste, satırlar ve işaretçiler çizilmez
+    // (#997 öncesi `ekleDurumu` / `haritadan` her çizimde yeniydi: sayfa ve liste yeniden çiziliyordu).
+    sifirla();
+    fireEvent.changeText(screen.getByLabelText(t('kesfet.ara')), 'gö');
+    kaydet('Keşfet: eklemeden sonra arama yazısı');
+    expect(mockSayac).toMatchObject({ sayfa: 0, sekmeler: 0, liste: 0, satir: 0, isaretci: 0, edge: 0 });
   });
 });
