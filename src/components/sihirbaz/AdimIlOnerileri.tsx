@@ -31,9 +31,14 @@ type Props = {
   altPay?: number;
   /** #920 KK5: sihirbazın geri dinleyicisi önce alt sayfaya sorar (kart kapanır / sayfa kısalır). */
   geriRef?: { current: (() => boolean) | null };
+  /**
+   * #964 KK4: `havuz` (mekanlar sorgusu) yüklendi mi — yüklenmeden görülen öneri "ilk görüldüğünde listede değildi" sayılmaz
+   * (listedeki yer "Eklendi" diye kalmasın). Verilmezse yüklü.
+   */
+  listeHazir?: boolean;
 };
 
-export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, altPay, geriRef }: Props) {
+export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, altPay, geriRef, listeHazir }: Props) {
   const [sekme, setSekme] = useState<IlSekmesi>(null);
   const kategoriler = useMemo(() => doluKategoriler(yerler), [yerler]);
   const duzen = useMemo(() => ilListesiYerleri(yerler, (k) => kategoriAdi(k as IlKategori)), [yerler]);
@@ -87,6 +92,7 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
         ilkMerkez={ilkMerkez}
         ilkZoom={11}
         listede={listede}
+        listeHazir={listeHazir}
         ekleDurumu={(id) => ({ mesgul: mesgul === id })}
         onDegistir={(y) => {
           const m = mekani(y);

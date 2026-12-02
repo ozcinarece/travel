@@ -12,7 +12,7 @@ import { t } from '@/i18n';
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 const mockTamYer = jest.fn((..._a: unknown[]) => ({ data: undefined as unknown }));
 jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: (...a: unknown[]) => mockTamYer(...a) }));
-type HaritaP = { altBosluk?: number; onPinBas?: (id: string) => void; onHaritaBas?: () => void; seciliId?: string | null; odak?: { konum: { lat: number; lng: number }; yalnizKaydir?: boolean } };
+type HaritaP = { pinler?: { id: string; tur?: string; hapRozet?: string }[]; altBosluk?: number; onPinBas?: (id: string) => void; onHaritaBas?: () => void; seciliId?: string | null; odak?: { konum: { lat: number; lng: number }; yalnizKaydir?: boolean } };
 const mockHarita: { son: HaritaP } = { son: {} };
 jest.mock('@/components/harita/Harita', () => ({
   Harita: (p: HaritaP) => {
@@ -84,6 +84,25 @@ describe('#920 Harita v33', () => {
     expect(sayfa.transform[0].translateY).toBe(760 - 96);
   });
 
+  it('#964 KK3: listesi boşsa "Listendekiler gizli" yazmaz (ekran okuyucu da okumaz); listeBos verilince ona uyar', () => {
+    kur({ listede: () => false });
+    expect(screen.queryByTestId('v37-gizli')).toBeNull();
+    expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 2 öneri, liste");
+  });
+
+  it('#964 KK3: listeBos prop\'u listede yer olmadığını söylerse yazmaz; listede yer varsa (yerlerde olmasa da) yazar', () => {
+    kur({ listede: () => false, listeBos: false });
+    expect(screen.getByTestId('v37-gizli')).toBeTruthy();
+  });
+
+  it('#964 KK8 · gün bağlamı (#598): listedekiler görünür kalırsa "Eklendi" satırı olur, başlık sayısına girmez, "gizli" yazmaz', () => {
+    kur({ listedeGorunur: () => true });
+    expect(screen.getByTestId('satir-p2')).toBeTruthy();
+    expect(screen.getByText("Bolu'da 1 öneri")).toBeTruthy();
+    expect(screen.queryByTestId('v37-gizli')).toBeNull();
+    expect(mockHarita.son.pinler?.find((x) => x.id === 'o:p2')).toEqual(expect.objectContaining({ tur: 'kategori', hapRozet: 'tik' }));
+  });
+
   it('KK2: bölge seçilince başlık bölgede ("Merkezde 1 öneri")', () => {
     kur();
     fireEvent.press(screen.getByText('Merkez · 1'));
@@ -93,8 +112,8 @@ describe('#920 Harita v33', () => {
   it('KK3 · KK9: başlığa dokunma kısa → yarım → tam; ekran okuyucu "Liste, yarım açık, açmak için iki kez dokun"', () => {
     kur();
     fireEvent.press(tutamak());
-    // Başlık da okunur: "Bolu'da 1 öneri, liste, yarım açık, açmak için iki kez dokun".
-    expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 1 öneri, liste");
+    // Başlık ve "Listendekiler gizli" de okunur (#964): "Bolu'da 1 öneri, Listendekiler gizli, liste, yarım açık, …".
+    expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 1 öneri, Listendekiler gizli, liste");
     expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
     expect(tutamak().props.accessibilityHint).toBe(t('kesfet.v33.acIpucu'));
     expect(tutamak().props.accessibilityRole).toBe('adjustable');

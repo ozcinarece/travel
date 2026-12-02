@@ -427,12 +427,24 @@ describe('#579 inceleme 4: gece yarısı', () => {
 describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme tekrar denenir', () => {
   const LISTEDEKI = { id: 'm1', trip_id: 't1', place_id: ONERI.place_id, primary_type: 'museum', lat: ONERI.lat, lng: ONERI.lng, default_minutes: 60, added_by: 'ayse', created_at: '2026-10-01T00:00:00Z' };
 
-  it('1: listedeki yer gün bağlamında panelde "Bugüne ekle"; dokununca güne eklenir, listeden çıkmaz; Geri al yalnız durağı siler', async () => {
+  it('#964: gün bağlamında listedeki yer pin ve satırla kalır (o güne eklenebilir); pine dokununca yer kartı, Ayrıntı panel ("Bugüne ekle")', async () => {
     mockTablolar.places = [LISTEDEKI];
-    mockParametre = { mekan: ONERI.place_id };
     ciz();
     await screen.findByTestId('gun-hapi');
-    // #964 KK4: listedeki yer önerilerde yok — panel derin bağlantıyla (Yer ekle'nin `mekan` parametresi) açılır.
+    const pin = await screen.findByTestId(`pin-o:${ONERI.place_id}`);
+    expect(screen.getByTestId(`satir-${ONERI.place_id}`, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText(t('kesfet.v37.listendekilerGizli'))).toBeNull();
+    fireEvent.press(pin);
+    fireEvent.press(await screen.findByTestId('v33-kart-ayrinti'));
+    expect((await screen.findByTestId('panel-cta-metni')).props.children).toBe(t('kesfet.bugunEkle'));
+  });
+
+  it('1: listedeki yer gün bağlamında panelde "Bugüne ekle"; dokununca güne eklenir, listeden çıkmaz; Geri al yalnız durağı siler', async () => {
+    mockTablolar.places = [LISTEDEKI];
+    ciz();
+    await screen.findByTestId('gun-hapi');
+    // #964: gün bağlamında listedeki yer önerilerde kalır (o güne eklenebilsin); panel satırdan açılır.
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     expect((await screen.findByTestId('panel-cta-metni')).props.children).toBe(t('kesfet.bugunEkle'));
     fireEvent.press(screen.getByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
@@ -449,11 +461,11 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
 
   it('1: yer zaten seçili gündeyse panel "Listeden çıkar" (gün metni yok), atama yapılmaz', async () => {
     mockTablolar.places = [LISTEDEKI];
-    mockParametre = { mekan: ONERI.place_id };
     mockTablolar.stops = [{ id: 'd1', trip_id: 't1', day_id: 'g2', place_ref: 'm1', order_key: 'a0', skipped: false }];
     ciz();
     await screen.findByTestId('gun-hapi');
-    // #964 KK4: listedeki yer önerilerde yok — panel derin bağlantıyla (Yer ekle'nin `mekan` parametresi) açılır.
+    // #964: gün bağlamında listedeki yer önerilerde kalır (o güne eklenebilsin); panel satırdan açılır.
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     await screen.findByTestId('panel-cta');
     await waitFor(() => expect(screen.queryByTestId('panel-cta-metni')).toBeNull());
     expect(screen.getByText('cikar')).toBeTruthy();
@@ -501,11 +513,11 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
 
   it('#539 KK2: listede olan yerin güne ataması düşerse eski metin ("Güne eklenemedi"); liste metni yok', async () => {
     mockTablolar.places = [LISTEDEKI];
-    mockParametre = { mekan: ONERI.place_id };
     mockDurakEkleme.hata = { message: 'durak eklenemedi' };
     ciz();
     await screen.findByTestId('gun-hapi');
-    // #964 KK4: listedeki yer önerilerde yok — panel derin bağlantıyla (Yer ekle'nin `mekan` parametresi) açılır.
+    // #964: gün bağlamında listedeki yer önerilerde kalır (o güne eklenebilsin); panel satırdan açılır.
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     fireEvent.press(await screen.findByTestId('panel-cta'));
     expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
     expect(screen.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeNull();

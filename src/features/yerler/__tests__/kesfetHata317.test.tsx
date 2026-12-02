@@ -231,6 +231,16 @@ describe('#317 Yer ekle: hatalar ve iyimser ekleme', () => {
     expect(await screen.findByTestId(`pin-o:${aranan.place_id}`)).toBeTruthy();
   });
 
+  it('#964 KK6: listedeki (önerilerde gizli) bir yer aranırsa tikli kategori pini çizilir ve seçili; arama sonucu da v37 pini', async () => {
+    mockTablolar.places = [{ id: 'm1', trip_id: 't1', place_id: ONERI.place_id, primary_type: ONERI.primary_type, lat: ONERI.lat, lng: ONERI.lng, default_minutes: 60, added_by: 'ben', created_at: '2026-10-01T00:00:00Z' }];
+    const d = kesfetDurumunuAl('t1');
+    d.aramaSonucu = ONERI;
+    d.secim = { place_id: ONERI.place_id, kaynak: 'arama' };
+    ciz();
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toBe('kategori:tik'));
+    expect(screen.queryByTestId(`satir-${ONERI.place_id}`)).toBeNull();
+  });
+
   it('KK1: 429 (günlük sınır) çekmece tam halde de hata katmanında görünür', async () => {
     mockYakin = { hata: true, sinir: true };
     mockParametre = { cekmece: 'rehber' };

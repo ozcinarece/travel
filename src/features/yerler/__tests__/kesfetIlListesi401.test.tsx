@@ -339,7 +339,7 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     expect(screen.getByTestId('harita-liste')).toBeTruthy();
     expect(screen.getByPlaceholderText("Eskişehir'de yer ara ya da link yapıştır")).toBeTruthy();
     // #964 KK3: süzgeç düğmesinin tek işlevi ("Yalnız listemdekiler") kalktı; düğme yok.
-    expect(screen.queryByLabelText(t('kesfet.v24.suzgec'))).toBeNull();
+    expect(screen.queryByTestId('suzgec-dugmesi')).toBeNull();
     expect(screen.queryByText(t('kesfet.filtre.turistik'))).toBeNull();
     expect(mockYakinCagri.mock.calls.every((c) => c[1] === null)).toBe(true);
     expect(screen.getByTestId('pin-o:ChIJ-il-1')).toBeTruthy();
@@ -454,7 +454,7 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     expect(screen.queryByText(/^Listende \d+ ›$/)).toBeNull();
     expect(screen.queryByTestId('suzgec-dugmesi')).toBeNull();
     expect(screen.queryByTestId(`pin-m:${ONERI.place_id}`)).toBeNull();
-    expect(screen.queryByText(t('kesfet.v18.listendekiler', { n: 1 }))).toBeNull();
+    expect(screen.queryByText(/^Listendekiler · /)).toBeNull();
   });
 
   it('il listesi gelirken öneri sekmeleri, filtre ve Google şehir listesi yok; liste boş gelince v24 öneri düzeni (KK10)', async () => {
@@ -616,22 +616,25 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     expect(mockRehberCagri.mock.calls.at(-1)?.[0]).toBeUndefined();
   });
 
-  it('gün bağlamında + "N. güne ekle"; #964 KK4: listede olup o günde olmayan yer de önerilerde yok', async () => {
+  it('gün bağlamında + "N. güne ekle", listede olup o günde olmayan yerin ✓\'i "{ad}, listende. N. güne eklemek için dokun." (#964: gün bağlamında listedekiler kalır)', async () => {
     mockTablolar.days = [{ id: 'g1', trip_id: 't1', index: 1 }, { id: 'g2', trip_id: 't1', index: 2 }];
     mockParametre = { gun: '2', n: '1' };
     ciz();
     await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
     expect(await screen.findByLabelText(t('kesfet.guneEkle', { n: 2 }))).toBeTruthy();
-    expect(screen.queryByLabelText(t('ilOneri.listendeGuneEkle', { ad: ONERI.ad, n: 2 }))).toBeNull();
-    expect(screen.queryByTestId(`satir-${ONERI.place_id}`)).toBeNull();
+    expect(screen.getByLabelText(t('ilOneri.listendeGuneEkle', { ad: ONERI.ad, n: 2 }))).toBeTruthy();
+    // #964: tikli kategori pini; "Listendekiler gizli" yazmaz; başlık yalnız önerileri sayar.
+    expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^kategori:tik:/);
+    expect(screen.queryByText(t('kesfet.v37.listendekilerGizli'))).toBeNull();
+    expect(screen.getByText(t('kesfet.v37.baslikAlan', { n: 1 }))).toBeTruthy();
   });
 
-  it('#850 KK3 → #964 KK4: gün bağlamında o günde zaten olan yer önerilerde yok ("çıkarmak için dokun" okunacak satır yok)', async () => {
+  it('#850 KK3: gün bağlamında o günde zaten olan yerin ✓\'i "çıkarmak için dokun" okunmaz; "{ad}, listende ve N. günde."', async () => {
     mockTablolar.days = [{ id: 'g1', trip_id: 't1', index: 1 }, { id: 'g2', trip_id: 't1', index: 2 }];
     mockParametre = { gun: '1', n: '1' };
     ciz();
     await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
-    expect(screen.queryByLabelText(t('ilOneri.listendeGunde', { ad: ONERI.ad, n: 1 }))).toBeNull();
+    expect(await screen.findByLabelText(t('ilOneri.listendeGunde', { ad: ONERI.ad, n: 1 }))).toBeTruthy();
     expect(screen.queryByLabelText(t('ilOneri.listende', { ad: ONERI.ad }))).toBeNull();
     expect(t('ilOneri.listendeGunde', { ad: 'Kale', n: 1 })).toBe('Kale, listende ve 1. günde.');
   });

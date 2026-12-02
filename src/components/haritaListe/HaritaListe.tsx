@@ -97,6 +97,13 @@ type Props = {
    */
   listeHazir?: boolean;
   /**
+   * #964 · #598: verilirse listedeki yerlerden bunun true döndürdükleri önerilerde kalır (satır "Eklendi" / tikli pin) — Yer
+   * ekle'de gün bağlamında listedeki yer o güne eklenebilsin. Verilince "Listendekiler gizli" yazmaz.
+   */
+  listedeGorunur?: (placeId: string) => boolean;
+  /** #964 KK3: listede hiç yer yok — "Listendekiler gizli" yazmaz. Verilmezse yerlerden biri listedeyse yazar. */
+  listeBos?: boolean;
+  /**
    * Satırın + / ✓ durumu. `etiket`: düğmenin ekran okuyucu metni (verilirse; ör. gün bağlamında "Bugüne ekle", listede olup
    * seçili günde olmayan yerde "{ad}, listende. {n}. güne eklemek için dokun.").
    * #902 KK3: `hata` — ekleme düştüyse satırda kısa hata ve "Tekrar dene" (mevcut `EklemeDurumSatiri` deseni; dokunuş
@@ -256,7 +263,11 @@ export function HaritaListe(p: Props) {
   // #964 KK3 · KK4: önerilerde kalanlar (listede olan yer düşer; bu ekranda eklenen kalır) kategoriye göre — liste ve harita aynı
   // dizi, aynı sıra (bölge hapı sayıları da). Bölgeler bütün yerlerden: ekleme bölgeleri yeniden gruplamaz.
   const { listede } = p;
-  const gecenler = useMemo(() => kategoriyeGore(listeHazir ? onerilerdeKalanlar(yerler, listede, buEkrandaEklenen) : yerler, kategori), [yerler, listede, buEkrandaEklenen, listeHazir, kategori]);
+  const { listedeGorunur } = p;
+  const gecenler = useMemo(
+    () => kategoriyeGore(listeHazir ? onerilerdeKalanlar(yerler, listedeGorunur ? (id) => listede(id) && !listedeGorunur(id) : listede, buEkrandaEklenen) : yerler, kategori),
+    [yerler, listede, listedeGorunur, buEkrandaEklenen, listeHazir, kategori],
+  );
   const alanda = useMemo(() => alandakiler(gecenler, bolge), [gecenler, bolge]);
   const haplar = useMemo(() => bolgeHapSatiri({ bolgeler, gecenler, ilAdi, elle, alanSayisi: alanda.length }), [bolgeler, gecenler, ilAdi, elle, alanda.length]);
   // KK2 · KK5 (v24): seçili bölgenin sayısı kategori yüzünden 0 olduysa (hap yok) seçim "Tüm {il}".
@@ -514,8 +525,13 @@ export function HaritaListe(p: Props) {
 
   // #964 KK3: "Merkezde 14 öneri" — seçili bölge (elle gezinmede "Bu alanda"), sayı listedeki satırlar (= haritadaki öneriler).
   const seciliBolgeAdi = elle || !ilAdi ? null : seciliBolge === 'tum' ? ilAdi : (bolgeler.find((b) => b.id === seciliBolge)?.ad ?? ilAdi);
-  const baslik = v37Baslik({ bolgeAdi: seciliBolgeAdi, merkez: !elle && seciliBolge !== 'tum' && seciliBolgeAdi === t('kesfet.v24.merkez'), sayi: satirlar.length });
-  const tutamak = tutamakErisimi(hal, baslik);
+  // #964 KK3: sayı yalnız öneriler — "Eklendi" (listedeki) satırlar sayılmaz.
+  const oneriSayisi = useMemo(() => satirlar.filter((y) => !listede(y.place_id)).length, [satirlar, listede]);
+  const baslik = v37Baslik({ bolgeAdi: seciliBolgeAdi, merkez: !elle && seciliBolge !== 'tum' && seciliBolgeAdi === t('kesfet.v24.merkez'), sayi: oneriSayisi });
+  // "Listendekiler gizli": listede yer varsa ve listedekiler gerçekten gizliyse (gün bağlamında değil); ekran okuyucu da okur.
+  const listedeYerVar = p.listeBos !== undefined ? !p.listeBos : yerler.some((y) => listede(y.place_id));
+  const gizliYazisi = listedeYerVar && !listedeGorunur ? t('kesfet.v37.listendekilerGizli') : null;
+  const tutamak = tutamakErisimi(hal, gizliYazisi ? `${baslik}, ${gizliYazisi}` : baslik);
   const tutamakEylemi = (e: AccessibilityActionEvent) => {
     const ad = e.nativeEvent.actionName;
     if (ad === 'activate') setHal(basliktaDokun);
@@ -543,9 +559,11 @@ export function HaritaListe(p: Props) {
             {baslik}
           </Text>
           {/* Kanvas `Harita_v37_Liste`: sağda 13 #5B6178 bilgi (düğme değil). */}
-          <Text testID="v37-gizli" style={s.gizliBilgi} numberOfLines={1}>
-            {t('kesfet.v37.listendekilerGizli')}
-          </Text>
+          {gizliYazisi ? (
+            <Text testID="v37-gizli" style={s.gizliBilgi} numberOfLines={1}>
+              {gizliYazisi}
+            </Text>
+          ) : null}
         </View>
       </Pressable>
       {p.kategoriler ? (
@@ -912,7 +930,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
       accessibilityRole="button"
       // #964 KK8: sıra numarası yok ("Kökez Çarşısı, Çarşı · otele 1 km · ~4 dk").
       accessibilityLabel={[v37ErisimMetni(yer.ad, listede), alt, hata].filter(Boolean).join(', ')}
-      accessibilityHint={t('kesfet.v24.satirVurgu')}
+      accessibilityHint={t('kesfet.v37.satirIpucu')}
       accessibilityState={{ selected: vurgulu }}
       accessibilityActions={eylemler}
       onAccessibilityAction={eylem}

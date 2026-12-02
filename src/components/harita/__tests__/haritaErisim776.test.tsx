@@ -5,7 +5,6 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
-import { t } from '@/i18n';
 
 import { Harita } from '../Harita.native';
 import type { HaritaPini } from '../tipler';
@@ -34,7 +33,7 @@ describe('#776 KK5 native pin erişilebilirliği', () => {
     const pinler: HaritaPini[] = [
       pin(40.701, { id: 'o:a', tur: 'hap', hapRozet: 'numara', etiket: '3', hapMetin: 'Yedigöller' }),
       pin(40.702, { id: 'm:b', tur: 'hap', hapRozet: 'tik', hapMetin: 'Gölcük' }),
-      pin(40.703, { id: 'g:c', tur: 'gun', etiket: '2', erisim: t('kesfet.v18.gunEtiket', { gun: 1, n: 2, ad: 'Abant Gölü' }) }),
+      pin(40.703, { id: 'g:c', tur: 'gun', etiket: '2', erisim: '1. gün, 2. durak, Abant Gölü' }),
       pin(40.704, { id: 'kume:d', tur: 'kume', etiket: '4' }),
       pin(40.705, { id: 'o:e', tur: 'nokta' }),
     ];

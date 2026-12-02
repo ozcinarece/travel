@@ -15,7 +15,6 @@ import {
   klavyeAcilincaHal,
   komsuHal,
   oturmaHali33,
-  sayfaBasligi,
   sinirla33,
   tutamakErisimi,
   YARIM_ORAN,
@@ -134,12 +133,3 @@ describe('KK8 · KK9', () => {
   });
 });
 
-describe('KK2 · sayfa başlığı', () => {
-  it('"Merkezde 8 yer", bölge ve il adında bulunma eki, elle gezinmede "Bu alanda"', () => {
-    expect(sayfaBasligi({ bolgeAdi: 'Merkez', merkez: true, sayi: 8 })).toBe('Merkezde 8 yer');
-    expect(sayfaBasligi({ bolgeAdi: 'Gölcük', merkez: false, sayi: 4 })).toBe("Gölcük'te 4 yer");
-    expect(sayfaBasligi({ bolgeAdi: 'Bolu', merkez: false, sayi: 23 })).toBe("Bolu'da 23 yer");
-    expect(sayfaBasligi({ bolgeAdi: null, merkez: false, sayi: 3 })).toBe('Bu alanda 3 yer');
-    expect(sayfaBasligi({ bolgeAdi: 'Bölge 7', merkez: false, sayi: 2 })).toBe('Bölge 7 · 2 yer');
-  });
-});

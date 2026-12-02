@@ -43,12 +43,23 @@ const IL_GORUNUMU: Record<IlKategori, V37Gorunum> = {
 
 const IL_KATEGORI = new Set<string>(Object.keys(IL_GORUNUMU));
 
+/** Kanvasta karşılığı olmayan (bilinmeyen / boş tip) yer: Lacivert + kamera glifi (tasarım bekliyor). */
+export const YEDEK_GORUNUM: V37Gorunum = { renk: haritaV37.yedek, glif: 'kamera' };
+
+/** `kategoriTahmini` bilinmeyen tipi de Tarih sayar; Tarih yalnız gerçekten tarihî / ibadet / gezilecek yer tiplerinde. */
+const TARIH_TIPI = /tourist_attraction|histor|landmark|monument|memorial|castle|palace|fort|ruins|archaeolog|cultural|church|mosque|synagogue|temple|cathedral|basilica|shrine|place_of_worship|tomb|mausoleum/;
+
 /**
  * KK1: yerin kategori görünümü. İl listesinde yerin kendi kategorisi; il listesi olmayan yerde (Google önerileri, `kategori`
- * null) birincil tipten il kategorisi tahmini (`kategoriTahmini`, BO'daki tahminle aynı).
+ * null) birincil tipten il kategorisi tahmini (`kategoriTahmini`, BO'daki tahminle aynı). Boş ya da tanınmayan tip Tarih değil
+ * yedek görünüm (Lacivert).
  */
 export function kategoriGorunumu(kategori: string | null | undefined, primaryType?: string | null): V37Gorunum {
-  const k = kategori && IL_KATEGORI.has(kategori) ? (kategori as IlKategori) : kategoriTahmini(primaryType ?? null, null);
+  if (kategori && IL_KATEGORI.has(kategori)) return IL_GORUNUMU[kategori as IlKategori];
+  const tip = (primaryType ?? '').toLowerCase();
+  if (!tip) return YEDEK_GORUNUM;
+  const k = kategoriTahmini(tip, null);
+  if (k === 'tarih' && !TARIH_TIPI.test(tip)) return YEDEK_GORUNUM;
   return IL_GORUNUMU[k];
 }
 

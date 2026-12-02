@@ -120,6 +120,21 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     expect(screen.queryByTestId('pin-o:p2')).toBeNull();
   });
 
+  it('#964 KK4: mekanlar sorgusu yüklenene kadar (listeHazir false) gelen liste kaydı "bu adımda eklendi" sayılmaz — yüklenince listedeki yer düşer', () => {
+    const r = ciz({ listeHazir: false });
+    // Yüklenmeden hepsi görünür (gizlenecek kayıt henüz bilinmiyor).
+    expect(screen.getByTestId('satir-p1')).toBeTruthy();
+    r.rerender(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} listeHazir />);
+    expect(screen.queryByTestId('satir-p1')).toBeNull();
+    expect(screen.queryByTestId('pin-o:p1')).toBeNull();
+  });
+
+  it('#964 KK4 karşı sınama: listeHazir verilmeseydi (yarış) ilk çizimdeki boş havuz yer "Eklendi" diye kalırdı', () => {
+    const r = ciz();
+    r.rerender(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} />);
+    expect(screen.getByTestId('eklendi-dairesi-p1')).toBeTruthy();
+  });
+
   it('KK5: sekme listeyi, pinleri ve bölge sayılarını süzer', () => {
     ciz();
     fireEvent.press(screen.getByRole('tab', { name: 'Çarşı' }));

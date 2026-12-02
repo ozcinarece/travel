@@ -2,9 +2,8 @@
 // `Sihirbaz_v24_AltCubuk`, not `nHarita24`): bölünmüş harita–liste düzeninin saf kuralları — bölge türetme (KK2), görünen alana
 // süzme (KK3), kategori süzme (KK5), pin biçimi ve çakışma sırası (KK4), satır metni (KK6). Hepsi eldeki il listesinden ya da
 // eldeki Google önerilerinden (KK10) ve kendi konum verimizden; Google / Routes isteği yok.
-import { v24YerPini } from '@/components/harita/cekirdek/pinler';
 import { kisaAd, mesafeM } from '@/components/harita/geo';
-import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
+import type { HaritaBolgesi, Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
 import { mesafeMetni } from '@/lib/mesafe';
 import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
@@ -230,30 +229,6 @@ export function gorunurPinler<T extends { id: string; konum: Konum }>(pinler: re
  */
 export function siraZ(no: number): number {
   return 1000 - Math.min(Math.max(1, Math.round(no)), 999);
-}
-
-/**
- * KK4: öneri pinleri. Daire: numaralı beyaz daire (listede: turuncu tik). Hap: "5 Kökez Çarşısı" (ad en çok 18 karakter,
- * `kisaAd`; listede: turuncu tik rozeti). Kimlik `o:<place_id>` (listede olsa da: satır ↔ pin eşleşmesi tek kimlikle).
- * `ekleyen`: başka üyenin eklediği yerde avatar rozeti (#769). Ekran okuyucu metni ad ve sırayla.
- */
-export function oneriPinleri(
-  yerler: readonly V24Yer[],
-  bicim: 'daire' | 'hap',
-  listede: (placeId: string) => boolean,
-  ekleyen?: (placeId: string) => { harf: string | null; metin: string } | null | undefined,
-): HaritaPini[] {
-  return yerler.filter(konumlu).map((y): HaritaPini => {
-    const ekli = listede(y.place_id);
-    const arkadas = ekli ? (ekleyen?.(y.place_id) ?? undefined) : undefined;
-    return v24YerPini({ id: `o:${y.place_id}`, konum: { lat: y.lat, lng: y.lng }, bicim, ad: y.ad, no: y.no, listede: ekli, z: siraZ(y.no), erisim: pinErisimMetni(y.no, y.ad, ekli), arkadas });
-  });
-}
-
-/** KK11: pinin ekran okuyucu metni — "3, Yedigöller" / "3, Yedigöller, listende". */
-export function pinErisimMetni(no: number | null, ad: string, ekli: boolean): string {
-  if (no === null) return t('kesfet.v24.pinListedeNumarasiz', { ad });
-  return t(ekli ? 'kesfet.v24.pinListede' : 'kesfet.v24.pinNumara', { n: no, ad });
 }
 
 /** KK4: otel — uzakta ev ikonlu lacivert daire, yakında "Otel" hapı. #907: tek harita çekirdeğinde. */

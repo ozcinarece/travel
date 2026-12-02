@@ -91,6 +91,13 @@ describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde'
     expect(screen.UNSAFE_queryAllByProps({ source: { uri: 'https://ornek/f.jpg' } })).toHaveLength(0);
   });
 
+  it('#964 KK4: mekanlar sorgusu yüklenene kadar (listeHazir false) listedeki yer "Eklendi" sayılmaz; yüklenince düşer', () => {
+    const r = ciz({ havuz: [] as never, listeHazir: false });
+    expect(screen.getByTestId('satir-g2')).toBeTruthy();
+    r.rerender(<AdimOnerilenler seyahat={SEYAHAT} rehberSehir={undefined} havuz={HAVUZ} onHata={jest.fn()} onAc={jest.fn()} listeHazir />);
+    expect(screen.queryByTestId('satir-g2')).toBeNull();
+  });
+
   it('satır ↔ pin: numarasız kategori pini; listedeki yerlerin (bu çipte olsun olmasın) pini yok; satır ve pin yer kartını açar', () => {
     ciz();
     expect(screen.getByTestId('pin-o:g1')).toHaveTextContent(/^kategori:::Kurşunlu Külliyesi$/);

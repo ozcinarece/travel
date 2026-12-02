@@ -1,12 +1,11 @@
 // #920 (UX önerileri kanvası r44 "Harita v33 · ONAYLI": `Harita_v33_Buyuk`, `Harita_v33_Yarim`, `Harita_v33_Secili`, not
 // `nHarita33`): tam ekran harita + üç yükseklikli alt sayfanın saf kuralları — yükseklikler, bırakınca hangi yüksekliğe
-// oturulacağı (en yakın / fırlatma), başlığa dokunma, Android geri tuşu, klavye, ekran okuyucu metni, sayfa başlığı ve yer
-// kartının alt metni. Sayfanın sürükleme işleyicileri UI iş parçacığında çalıştığı için yükseklik kuralları `worklet`tir (KK10).
+// oturulacağı (en yakın / fırlatma), başlığa dokunma, Android geri tuşu, klavye, ekran okuyucu metni ve yer kartının
+// alt metni (#964: sayfa başlığı `haritaV37.v37Baslik`). Sayfanın sürükleme işleyicileri UI iş parçacığında çalıştığı için yükseklik kuralları `worklet`tir (KK10).
 // Google / Routes isteği yok: hepsi eldeki yer listesinden ve kendi konum verimizden.
 import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
-import { bulunmaEkli } from '@/lib/ek';
 import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
 
 import { satirAltMetni } from './haritaV24';
@@ -136,18 +135,6 @@ export function tutamakErisimi(h: SayfaHali33, baslik: string | null = null): { 
     deger: t(`kesfet.v33.hal.${h}`),
     ipucu: t(h === 'tam' ? 'kesfet.v33.kucultIpucu' : 'kesfet.v33.acIpucu'),
   };
-}
-
-/**
- * KK2 (kanvas `Harita_v33_Buyuk`): sayfa başlığı — "Merkezde 8 yer", "Gölcük'te 4 yer", "Bolu'da 23 yer"; elle gezinmede ya da
- * il listesi yokken "Bu alanda 8 yer". Ek kurulamayan adda (harfle bitmeyen) "{ad} · 8 yer".
- */
-export function sayfaBasligi(o: { bolgeAdi: string | null; merkez: boolean; sayi: number }): string {
-  const n = o.sayi;
-  if (!o.bolgeAdi) return t('kesfet.v33.baslikAlan', { n });
-  if (o.merkez) return t('kesfet.v33.baslikMerkez', { n });
-  const ekli = bulunmaEkli(o.bolgeAdi);
-  return ekli ? t('kesfet.v33.baslik', { yer: ekli, n }) : t('kesfet.v33.baslikEksiz', { yer: o.bolgeAdi, n });
 }
 
 /**

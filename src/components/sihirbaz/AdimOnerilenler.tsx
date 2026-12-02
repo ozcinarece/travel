@@ -36,12 +36,17 @@ type Props = {
    * sihirbaz alt çubuğu o sırada "Haritaya geç"li eski çubuğa döner. Adım kapanınca false.
    */
   onOneriHata?: (hata: boolean) => void;
+  /**
+   * #964 KK4: `havuz` (mekanlar sorgusu) yüklendi mi — yüklenmeden görülen öneri "ilk görüldüğünde listede değildi" sayılmaz
+   * (listedeki yer "Eklendi" diye kalmasın). Verilmezse yüklü.
+   */
+  listeHazir?: boolean;
 };
 
-/** KK10: listedeki yerler gizlenmez ("Eklendi" ile kalır, il listesindeki gibi) — `useOnerilenler`'e sabit boş küme. */
+/** KK10: `useOnerilenler` listedekileri süzmez (sabit boş küme); #964 KK4: listedekileri `HaritaListe` gizler. */
 const GIZLENEN_YOK: Set<string> = new Set();
 
-export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay, onOneriHata, geriRef }: Props) {
+export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, altPay, onOneriHata, geriRef, listeHazir }: Props) {
   const [cip, setCip] = useState<OnerilenCipi>('gormen');
   const { liste, yukleniyor, hata, tamami = true, merkezsizBos = false } = useOnerilenler(seyahat, rehberSehir, cip, GIZLENEN_YOK, GIZLENEN_YOK);
   // #854 KK1: merkezsiz seyahatte öneri yoksa da çıkış yolu ("Haritaya geç"li eski çubuk) açılır.
@@ -123,6 +128,7 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
         ilkZoom={11}
         sigdir={sigdirme}
         listede={listede}
+        listeHazir={listeHazir}
         ekleDurumu={(id) => ({ mesgul: mesgul === id })}
         onDegistir={(y: HaritaListeYeri) => {
           const m = listeIle.get(y.place_id);

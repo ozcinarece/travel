@@ -52,14 +52,6 @@ export function gunDuragiPini(d: GunDuragiGirdisi): HaritaPini {
   return pin;
 }
 
-/**
- * #758 KK8 · #835 (v24, kanvas `YerEkle_v24_TumIl`): Yer ekle haritasında güne atanmış yerin gün dairesi — gün renginde 24 pt
- * numaralı daire, %90 opak, öneri pinlerinin altında. `erisim`: "1. gün, 2. durak, ad".
- */
-export function v24GunDairesi(d: { id: string; konum: Konum; gunNo: number; sira: number; erisim: string; arkadas?: HaritaPini['arkadas'] }): HaritaPini {
-  return { id: d.id, konum: d.konum, renk: gunRengi(d.gunNo), tur: 'gun', etiket: String(d.sira), opaklik: GUN_DAIRESI_OPAKLIK, erisim: d.erisim, ...(d.arkadas ? { arkadas: d.arkadas } : {}) };
-}
-
 /** docs/05 §2 "Otel": Gece kare + beyaz ev. Seçili güne ait değilse soluk. */
 export function otelPini(id: string, konum: Konum, secenek: { soluk?: boolean } = {}): HaritaPini {
   return { id, tur: 'otel', konum, renk: renk.ana, ...(secenek.soluk !== undefined ? { opaklik: secenek.soluk ? SOLUK : 1 } : {}) };

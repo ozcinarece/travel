@@ -2,14 +2,10 @@
 // kuralları — bölge hapları (KK3), isimli pin / nokta / küme planı (KK4–KK5) ve satırdaki kuş uçuşu uzaklık (KK6). Hepsi
 // eldeki il listesinden ve kendi konum verimizden; Google / Routes isteği yok.
 // #758 Parça 2: gün pinleri (KK8), arkadaş rozeti (KK9), "Yakınında" çipleri (KK11) ve pinlerin ekran okuyucu metni (KK13).
-import { GUN_DAIRESI_OPAKLIK, kumePini, v18NoktaPini, v24GunDairesi, v24YerPini } from '@/components/harita/cekirdek/pinler';
-import { mesafeM } from '@/components/harita/geo';
+import { GUN_DAIRESI_OPAKLIK, kumePini, v18NoktaPini, v24YerPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import type { OneriCipi } from '@/features/yerler/api';
-import { ilkAd } from '@/features/paylasim/baslik';
 import { t } from '@/i18n';
-import type { Durak, Gun, Mekan, Uye } from '@/lib/tipler';
-import { gunRengi, yerEkleV18 } from '@/theme';
 
 // #835: v18 bölge hapları (`bolgeHaplari`) kalktı; v24 bölgeleri `haritaV24.bolgeleriTuret` (KK2).
 
@@ -99,61 +95,10 @@ export function oneriPinPlani(yerler: readonly PlanYeri[], seciliPlaceId: string
   return { pinler, kumeler };
 }
 
-// ---------------------------------------------------------------- KK6 satır uzaklığı
-
-/**
- * KK6: satırın "otele X km" parçası — otele (yoksa seyahat merkezine, "merkeze X km") kuş uçuşu, kendi konum verimizden.
- * En az 1 km yazılır. Yerin ya da hedefin konumu yoksa null.
- */
-export function uzaklikMetni(yer: { lat: number | null; lng: number | null }, otel: Konum | null, merkez: Konum | null): string | null {
-  if (typeof yer.lat !== 'number' || typeof yer.lng !== 'number') return null;
-  const hedef = otel ?? merkez;
-  if (!hedef) return null;
-  const km = Math.max(1, Math.round(mesafeM(hedef, { lat: yer.lat, lng: yer.lng }) / 1000));
-  return t(otel ? 'kesfet.v18.oteleKm' : 'kesfet.v18.merkezeKm', { km });
-}
-
 // ---------------------------------------------------------------- KK8 gün pinleri
 
 /** KK8: gün durağı dairesinin opaklığı (öneri pinlerinin altında, arka planda). */
 export const GUN_PIN_OPAKLIK = GUN_DAIRESI_OPAKLIK;
-
-export type GunPini = HaritaPini & { gunNo: number; placeId: string };
-
-/**
- * KK8: günlere atanmış durakların pinleri — gün renginde (`gunRengi`) numaralı daire; numara günün içindeki sıra
- * (`order_key`). Yalnız listede (`havuz`) olan ve konumu olan yerler; kimlik `g:<durak id>`. Bir yer birden çok günde ise
- * her günün dairesi ayrı çizilir. Günü bulunamayan durak atlanır.
- * #776 KK4: `ekleyenler` (place_id → başka üye) verilirse dairenin sağ üstünde avatar (`arkadas`). KK5: ekran okuyucu metni
- * "{N}. gün, {sıra}. durak, {ad}" (`adlar`: place_id → ad; yoksa ad boş).
- */
-export function gunDurakPinleri(
-  duraklar: readonly Durak[],
-  gunler: readonly Gun[],
-  havuz: readonly Mekan[],
-  ek: { adlar?: (placeId: string) => string | undefined; ekleyenler?: ReadonlyMap<string, Ekleyen> } = {},
-): GunPini[] {
-  const gunIle = new Map(gunler.map((g) => [g.id, g] as const));
-  const mekanIle = new Map(havuz.map((m) => [m.id, m] as const));
-  const gunDuraklari = new Map<string, Durak[]>();
-  for (const d of duraklar) {
-    if (!gunIle.has(d.day_id)) continue;
-    gunDuraklari.set(d.day_id, [...(gunDuraklari.get(d.day_id) ?? []), d]);
-  }
-  const pinler: GunPini[] = [];
-  for (const [gunId, liste] of gunDuraklari) {
-    const gun = gunIle.get(gunId)!;
-    const sirali = [...liste].sort((a, b) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0));
-    sirali.forEach((d, i) => {
-      const m = mekanIle.get(d.place_ref);
-      if (!m || typeof m.lat !== 'number' || typeof m.lng !== 'number') return;
-      const arkadas = ek.ekleyenler?.get(m.place_id);
-      const erisim = t('kesfet.v18.gunEtiket', { gun: gun.index, n: i + 1, ad: ek.adlar?.(m.place_id) ?? '' }).replace(/, $/, '');
-      pinler.push({ ...v24GunDairesi({ id: `g:${d.id}`, konum: { lat: m.lat, lng: m.lng }, gunNo: gun.index, sira: i + 1, erisim, arkadas }), gunNo: gun.index, placeId: m.place_id });
-    });
-  }
-  return pinler;
-}
 
 /**
  * Android başarımı: gün daireleri görünümlü (bitmap yakalamalı) işaretçidir — yalnız görünür alandakiler (her yanda görünümün
@@ -164,56 +109,6 @@ export function gorunurGunPinleri<T extends HaritaPini>(pinler: readonly T[], bo
   const yLat = bolge.latDelta * (0.5 + pay);
   const yLng = bolge.lngDelta * (0.5 + pay);
   return pinler.filter((p) => Math.abs(p.konum.lat - bolge.merkez.lat) <= yLat && Math.abs(p.konum.lng - bolge.merkez.lng) <= yLng);
-}
-
-// ---------------------------------------------------------------- #776 KK1 Listendekiler
-
-/**
- * #776 KK1 (kanvas `YerEkle_v18_Listende`): listedeki her yerin satırdaki günü — yerin durak olduğu en küçük gün sırası
- * (birden çok gündeyse ilki); güne atanmamışsa yok. Anahtar place_id.
- */
-export function listedekiGunleri(duraklar: readonly Durak[], gunler: readonly Gun[], havuz: readonly Mekan[]): Map<string, number> {
-  const gunIle = new Map(gunler.map((g) => [g.id, g.index] as const));
-  const mekanIle = new Map(havuz.map((m) => [m.id, m.place_id] as const));
-  const sonuc = new Map<string, number>();
-  for (const d of duraklar) {
-    const no = gunIle.get(d.day_id);
-    const placeId = mekanIle.get(d.place_ref);
-    if (no === undefined || !placeId) continue;
-    const onceki = sonuc.get(placeId);
-    if (onceki === undefined || no < onceki) sonuc.set(placeId, no);
-  }
-  return sonuc;
-}
-
-/**
- * #776 KK1: Listendekiler satırının alt satırı — "N. gün" (ya da "Güne atanmadı") · kategori · "{ad} ekledi"; başka üye
- * eklemediyse kanvastaki gibi "otele X km" (varsa). Boş parçalar atlanır.
- */
-export function listendeAltSatir(gunNo: number | null, kategori: string | null, ekleyen: string | null, uzaklik: string | null): string {
-  return [gunNo === null ? t('kesfet.v18.guneAtanmadi') : t('kesfet.v18.gunNo', { n: gunNo }), kategori, ekleyen ?? uzaklik].filter(Boolean).join(' · ');
-}
-
-/** #776 KK1: satırdaki noktanın rengi — gün rengi; güne atanmamışsa gri #C4C9D4. */
-export function listendeNoktaRengi(gunNo: number | null): string {
-  return gunNo === null ? yerEkleV18.gunsuz : gunRengi(gunNo);
-}
-
-// ---------------------------------------------------------------- KK9 arkadaş rozeti
-
-/** KK9: yeri ekleyen başka üye — avatardaki baş harf (adı gizliyse null: baş harfsiz gri avatar) ve "{ad} ekledi". */
-export type Ekleyen = { harf: string | null; metin: string };
-
-/**
- * KK9: yeri başka bir üye eklediyse rozet bilgisi; kendi eklediğin yerde, ekleyen bilinmiyorsa (`added_by` yok) ya da üye listesi
- * henüz gelmediyse null. #510 kararı: adı gizli (boş) üyede — ya da seyahatten ayrılmış üyede — baş harf yok, metin
- * "Bir arkadaşın ekledi". Ad ilk sözcüğüyle ("Ayşe Yılmaz" → "Ayşe").
- */
-export function ekleyenBilgisi(addedBy: string | null | undefined, benId: string | null | undefined, uyeler: readonly Pick<Uye, 'user_id' | 'display_name'>[] | undefined): Ekleyen | null {
-  if (!addedBy || !uyeler || addedBy === benId) return null;
-  const ad = ilkAd(uyeler.find((u) => u.user_id === addedBy)?.display_name);
-  if (!ad) return { harf: null, metin: t('kesfet.v18.arkadasinEkledi') };
-  return { harf: ad.charAt(0).toLocaleUpperCase('tr'), metin: t('kesfet.v18.ekledi', { ad }) };
 }
 
 // ---------------------------------------------------------------- KK10 seçili pin kartın altında kalmasın

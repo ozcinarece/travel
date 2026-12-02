@@ -38,13 +38,17 @@ describe('#964 KK1: kategori görünümü', () => {
     expect(kategoriGorunumu('manzara')).toEqual({ renk: haritaV37.yedek, glif: 'dag' });
   });
 
-  it('il listesi yokken (Google önerisi) birincil tipten tahmin; bilinmeyen tip Tarih', () => {
+  it('il listesi yokken (Google önerisi) birincil tipten tahmin; boş ya da bilinmeyen tip yedek (Lacivert), Tarih değil', () => {
     expect(kategoriGorunumu(null, 'restaurant')).toEqual(kategoriGorunumu('yemek'));
     expect(kategoriGorunumu(null, 'cafe')).toEqual(kategoriGorunumu('tatli_kahve'));
     expect(kategoriGorunumu(null, 'park')).toEqual(kategoriGorunumu('doga'));
     expect(kategoriGorunumu(null, 'shopping_mall')).toEqual(kategoriGorunumu('carsi'));
     expect(kategoriGorunumu(null, 'mosque')).toEqual(kategoriGorunumu('tarih'));
-    expect(kategoriGorunumu(null, null)).toEqual(kategoriGorunumu('tarih'));
+    expect(kategoriGorunumu(null, 'tourist_attraction')).toEqual(kategoriGorunumu('tarih'));
+    expect(kategoriGorunumu(null, null)).toEqual({ renk: haritaV37.yedek, glif: 'kamera' });
+    expect(kategoriGorunumu(null, '')).toEqual({ renk: haritaV37.yedek, glif: 'kamera' });
+    expect(kategoriGorunumu(null, 'point_of_interest')).toEqual({ renk: haritaV37.yedek, glif: 'kamera' });
+    expect(kategoriGorunumu('bilinmeyen', null).renk).toBe(haritaV37.yedek);
   });
 
   it('pin: numara ve rozet yok; ad, ikinci satır, ekran okuyucu adı; eklendi turuncu tik ve en üstte; anlam türü öneri', () => {
