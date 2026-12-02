@@ -1,4 +1,5 @@
 // node --test scripts/test-kullanicisi-sonuc.test.mjs (CI `uygulama` işinde çalışır) — #1021 sonuç dalı push öncesi denetimi.
+import { Buffer } from 'node:buffer';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
