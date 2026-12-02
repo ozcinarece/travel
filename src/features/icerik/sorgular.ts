@@ -2,7 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { aramaMerkezi, konumVar } from '@/lib/konum';
+import { aramaMerkezi } from '@/lib/konum';
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
 import type { Gezi, GeziDetay, Kaydedilen, KaydedilenTuru, OlayTuru, Sehir, SehirRehberi, Yer } from '@/lib/tipler';
@@ -123,18 +123,8 @@ export function useGeziAlinma(geziId: string | undefined) {
   });
 }
 
-/** Seçili Google şehrini yayınlı bir şehirle eşleştir: ad eşitliği ya da merkeze 25 km. */
-export function sehirEslestir(sehirler: Sehir[] | undefined, secim: { ad: string; lat: number | null; lng: number | null } | null): Sehir | undefined {
-  if (!sehirler || !secim) return undefined;
-  const ad = secim.ad.trim().toLocaleLowerCase('tr');
-  const adla = sehirler.find((s) => s.ad.toLocaleLowerCase('tr') === ad);
-  if (adla) return adla;
-  // #318: seyahat koordinatı boşaldıysa yalnız adla eşleşir.
-  const { lat, lng } = secim;
-  if (lat === null || lng === null) return undefined;
-  // #205 Parça 1: şehrin konumu boşaldıysa (gece temizliği) yalnız adla eşleşir.
-  return sehirler.find((s) => konumVar(s) && Math.hypot((s.lat - lat) * 111, (s.lng - lng) * 111 * Math.cos((lat * Math.PI) / 180)) <= 25);
-}
+/** Seçili Google şehrini yayınlı bir şehirle eşleştir (#928 KK5: tek tanım `sehirEslestir.ts`'te). */
+export { sehirEslestir } from './sehirEslestir';
 
 const cozulen = new Map<string, Promise<string | null>>();
 /** #118: çözülemeyen satırların sebebi (kullanıcıya söylenir: "Google'da bulunamadı" / sunucu hatası). */

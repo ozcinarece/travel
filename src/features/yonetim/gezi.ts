@@ -2,6 +2,8 @@
 import { TRIPMATE, type KapakAtfi } from '@/features/icerik/kapakAtfi';
 import { AYLAR_KISA } from '@/lib/takvim';
 
+import { bannerAdresiGecerli } from './anaSayfa';
+
 export type GeziDurumu = 'yayinda' | 'taslak' | 'planli';
 
 /** Editörün sekmeleri (#155 kabuğu). */
@@ -34,6 +36,14 @@ export type GeziAlanlari = {
  * #345 KK3: kapak değişikliği atfıyla birlikte (gezi ve yer editörü). Ece'nin yüklediği fotoğraf kapak olunca atıf
  * "Tripmate"; kapak kaldırılınca ikisi de boşalır (Commons kapağı da).
  */
+/**
+ * #928 KK3: kapak adresi veritabanındaki kısıtla aynı kural (`banner_gorsel_adresi_gecerli`): yalnız Commons ya da
+ * Tripmate'in `icerik` kovası. Google fotoğrafı (googleusercontent, maps/places.googleapis.com) ve başka sunucu reddedilir.
+ */
+export function kapakAdresiGecerli(url: string): boolean {
+  return bannerAdresiGecerli(url);
+}
+
 export function kapakDegisikligi(url: string | null): { kapak_url: string | null; kapak_atif: KapakAtfi | null } {
   return url ? { kapak_url: url, kapak_atif: { yazar: TRIPMATE } } : { kapak_url: null, kapak_atif: null };
 }

@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { fotoHataAnahtari, useFotoIslemleri, useIcerikFotolari } from '@/features/yonetim/fotolar';
-import { saatMetni } from '@/features/yonetim/gezi';
+import { kapakAdresiGecerli, saatMetni } from '@/features/yonetim/gezi';
 import { ty } from '@/features/yonetim/metin';
 import { aramaMerkezi } from '@/lib/konum';
 import { useOtomatikKayit } from '@/features/yonetim/otomatikKayit';
@@ -121,7 +121,12 @@ export function SehirEditoru({ sehir, sehirler, liste, sekme, onSekme }: Props) 
                 }
               }
             }}
-            onRol={(yol, rol) => degistir((t) => rolAta(rol, yol, t), true)}
+            onRol={(yol, rol) => {
+              // #928 KK3: karo kapağı veritabanı kısıtıyla aynı kuraldan geçer; uymayan adres gönderilmez.
+              const yeni = rolAta(rol, yol, taslak);
+              if (yeni.kapak_url && !kapakAdresiGecerli(yeni.kapak_url)) return setHata(ty('gezi.kapakAdresHata'));
+              degistir((t) => rolAta(rol, yol, t), true);
+            }}
             onKaroKaldir={() => degistir({ kapak_url: null, kapak_atif: null }, true)}
             onAltMetin={(yol, a) => fotoIs.altyazi(yol, a).catch(islemHatasi)}
             onKaynak={(yol, k) => fotoIs.kaynak(yol, k).catch(islemHatasi)}
