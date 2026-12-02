@@ -336,7 +336,7 @@
     "webNot": "Uygulaman yoksa da sorun yok: burada katıl; sonra indirirsen aynı hesapla doğrudan seyahate düşersin.",
     "og": {
       "baslik": "Tripmate · Seyahat planına davet",
-      "aciklama": "Planı gör, tek dokunuşla katıl.",
+      "aciklama": "Günleri ve durakları gör, sen de katıl.",
       "gorsel": "Davetiye kartı: gezi adı, tarih ve gün çubukları"
     },
     "webAcilis": {
@@ -1578,7 +1578,7 @@
     "seninDurumun": "Senin durumun",
     "odesmissin": "ödeşmişsin",
     "bosBaslik": "Henüz harcama yok",
-    "bosMetin": "Yol, yemek, bilet… Kim ne ödediyse ekle; sonunda kim kime ne borçlu, tek dokunuşla görürsünüz.",
+    "bosMetin": "Yol, yemek, bilet… Kim ne ödediyse ekle; kim kime ne borçlu, burada görürsünüz.",
     "dipnot": "Tutarlar ₺. Yurt dışında döviz girersin, kurdan ₺'ye çevrilir.",
     "payin": "payın {tutar}",
     "payinYok": "payın yok",
