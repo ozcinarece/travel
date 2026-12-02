@@ -140,6 +140,48 @@ describe('bulunmaEkli (#191)', () => {
   });
 });
 
+describe('#912 ek küçükleri', () => {
+  // KK5: her ad için yönelme, bulunma ve ayrılma.
+  const beklenen: [string, string, string, string][] = [
+    // KK1: ince "l"li Türkçe kökler (fil, tel) iki ünlüyle de tamlama.
+    ['Afrika Fili', "Afrika Fili'ne", "Afrika Fili'nde", "Afrika Fili'nden"],
+    ['Bakır Teli', "Bakır Teli'ne", "Bakır Teli'nde", "Bakır Teli'nden"],
+    // KK2: Doğu bileşikleri.
+    ['Orta Doğu', "Orta Doğu'ya", "Orta Doğu'da", "Orta Doğu'dan"],
+    ['Uzak Doğu', "Uzak Doğu'ya", "Uzak Doğu'da", "Uzak Doğu'dan"],
+    // KK3: -lı/-li/-lu ilçeler.
+    ['İzmir Bayraklı', "İzmir Bayraklı'ya", "İzmir Bayraklı'da", "İzmir Bayraklı'dan"],
+    ['İzmir Torbalı', "İzmir Torbalı'ya", "İzmir Torbalı'da", "İzmir Torbalı'dan"],
+    ['İzmir Dikili', "İzmir Dikili'ye", "İzmir Dikili'de", "İzmir Dikili'den"],
+    ['Tekirdağ Çorlu', "Tekirdağ Çorlu'ya", "Tekirdağ Çorlu'da", "Tekirdağ Çorlu'dan"],
+    ['Giresun Dereli', "Giresun Dereli'ye", "Giresun Dereli'de", "Giresun Dereli'den"],
+    ['Kütahya Tavşanlı', "Kütahya Tavşanlı'ya", "Kütahya Tavşanlı'da", "Kütahya Tavşanlı'dan"],
+    // KK4: yabancı adlarda ünlü uyumu.
+    ['Nepal', "Nepal'e", "Nepal'de", "Nepal'den"],
+    ['Seul', "Seul'e", "Seul'de", "Seul'den"],
+    ['New Delhi', "New Delhi'ye", "New Delhi'de", "New Delhi'den"],
+  ];
+  it.each(beklenen)('%s', (ad, yonelme, bulunma, ayrilma) => {
+    expect(yonelmeEkli(ad)).toBe(yonelme);
+    expect(bulunmaEkli(ad)).toBe(bulunma);
+    expect(ayrilmaEkli(ad)).toBe(ayrilma);
+  });
+
+  it('ince "l"li ad ve Doğu tamlamanın ilk kelimesinde, sondaki boşlukla', () => {
+    expect(['Nepal Gezisi', 'Seul ', 'Orta Doğu Gezisi'].map(yonelmeEkli)).toEqual(["Nepal Gezisi'ne", "Seul'e", "Orta Doğu Gezisi'ne"]);
+    expect(['Nepal Gezisi', ' Nepal', 'Orta Doğu Gezisi'].map(bulunmaEkli)).toEqual(["Nepal Gezisi'nde", "Nepal'de", "Orta Doğu Gezisi'nde"]);
+  });
+
+  it('tek kelimelik Doğu ve kalın "l"li adlar değişmez', () => {
+    expect(['Doğu', 'İstanbul', 'Kemal Paşa Gezisi', 'Bayraklı'].map(yonelmeEkli)).toEqual([
+      "Doğu'ya",
+      "İstanbul'a",
+      "Kemal Paşa Gezisi'ne",
+      "Bayraklı'ya",
+    ]);
+  });
+});
+
 describe('ilgiEkli (#432 KK9)', () => {
   it('son ünlüye göre -ın/-in/-un/-ün, ünlüyle bitende -n-', () => {
     expect(['Ayşe', 'Mert', 'Okan', 'Burcu', 'Göktürk', 'Deniz', 'Ali', 'Selma', 'Umut', 'Ece Özçınar'].map(ilgiEkli)).toEqual([
