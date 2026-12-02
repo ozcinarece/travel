@@ -1,5 +1,5 @@
 // #345 KK2: Commons kapağı — plan biçimi, lisans kabulü, yazar temizliği, Commons cevabının eşlenmesi.
-import { adresOzeti, commonsBilgisi, COMMONS_BASAMAKLARI, COMMONS_DOSYA, EN_BUYUK_KAPAK, EN_UZUN_KAYNAK_URL, indirmeAdresiUygun, kapakDenetimi, kapakDenetle, kapakIndir, kapakIstekleri, kapakVerisi, kapakYolu, lisansCoz, yazarBul, yazarTemizle } from '../kapak.mjs';
+import { adresOzeti, commonsAdresNormal, COMMONS_INDIRME_HOSTLARI, commonsBilgisi, COMMONS_BASAMAKLARI, COMMONS_DOSYA, EN_BUYUK_KAPAK, EN_UZUN_KAYNAK_URL, indirmeAdresiUygun, kapakDenetimi, kapakDenetle, kapakIndir, kapakIstekleri, kapakVerisi, kapakYolu, lisansCoz, yazarBul, yazarTemizle } from '../kapak.mjs';
 
 const meta = (kisa, kod, yazar = 'Ad Soyad') => ({ LicenseShortName: { value: kisa }, License: { value: kod }, Artist: { value: yazar } });
 
@@ -253,6 +253,23 @@ describe('#916 Commons küçük boyu', () => {
     expect(yok.get('File:A.jpg')).toMatchObject({ kucukUrl: null, kucukKaynak: null, kucukHata: null });
   });
 
+  it('#916 KK7–KK8: thumb.wikimedia.org kabul; benzer host ret; http ve protokolsüz https olur', async () => {
+    expect(COMMONS_INDIRME_HOSTLARI).toEqual(['upload.wikimedia.org', 'thumb.wikimedia.org']);
+    expect(indirmeAdresiUygun('https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/x.jpg/1920px-x.jpg')).toBe(true);
+    for (const kotu of ['http://thumb.wikimedia.org/x.jpg', 'https://thumb.wikimedia.org.evil.com/x.jpg', 'https://x.thumb.wikimedia.org/x.jpg', 'https://thumb.wikimedia.orgx/x.jpg', 'https://thumb.wikimedia.org:8443/x.jpg', 'https://a@thumb.wikimedia.org/x.jpg', 'https://commons.wikimedia.org/x.jpg']) {
+      expect(indirmeAdresiUygun(kotu)).toBe(false);
+    }
+    expect(commonsAdresNormal('http://thumb.wikimedia.org/t/A.jpg')).toBe('https://thumb.wikimedia.org/t/A.jpg');
+    expect(commonsAdresNormal('//THUMB.wikimedia.org/t/A.jpg')).toBe('https://thumb.wikimedia.org/t/A.jpg');
+    expect(commonsAdresNormal('http://thumb.wikimedia.org.evil.com/t/A.jpg')).toBe('http://thumb.wikimedia.org.evil.com/t/A.jpg');
+    const t = await commonsBilgisi(['File:A.jpg'], { fetchFn: getir({ thumburl: 'http://thumb.wikimedia.org/t/A.jpg', url: 'https://upload.wikimedia.org/a.jpg', width: 3000 }) });
+    expect(t.get('File:A.jpg')).toMatchObject({ kucukUrl: 'https://thumb.wikimedia.org/t/A.jpg', kucukKaynak: 'thumburl' });
+    expect(kapakDenetimi(istek, t).hazir).toHaveLength(1);
+    const fetchFn = jest.fn();
+    await expect(kapakIndir('https://thumb.wikimedia.org.evil.com/a.jpg', { fetchFn })).rejects.toThrow('izinli değil');
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it('#916 KK5: adresOzeti yalnız şema ve host', () => {
     expect(adresOzeti(undefined)).toBe('adres yok');
     expect(adresOzeti('')).toBe('adres yok');
@@ -265,7 +282,7 @@ describe('#916 Commons küçük boyu', () => {
     const b = await commonsBilgisi(['File:A.jpg'], { fetchFn: getir({ thumberror: 'Error creating thumbnail: non-standard width' }) });
     expect(b.get('File:A.jpg')).toMatchObject({ kucukUrl: null, kucukHata: 'Error creating thumbnail: non-standard width' });
     expect(kapakDenetimi(istek, b).hatalar).toEqual([
-      "gezi g: File:A.jpg adresi alınamadı ya da upload.wikimedia.org değil (Commons: Error creating thumbnail: non-standard width); başka dosya seç ya da sonra yeniden dene",
+      "gezi g: File:A.jpg adresi alınamadı ya da Commons indirme sunucusu değil (Commons: Error creating thumbnail: non-standard width); başka dosya seç ya da sonra yeniden dene",
     ]);
   });
 });

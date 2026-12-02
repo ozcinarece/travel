@@ -59,7 +59,7 @@ jobs:
       # Hat adımına bağımlılık kurulmaz (npm ci yok): betikler yalnız Node yerleşikleri kullanır. Tek istisna aşağıdaki
       # secret'sız görsel çevirme adımı (sharp); hat onu yüklemez.
       # #882 KK2: kapak önerileri üç adımda; ilk ikisinde secret YOK (env'de secret yok, git kimliği bu işlemlerde tutulmaz).
-      # (a) indir: kendi betiğimiz, yalnız upload.wikimedia.org ve images.pexels.com. (b) çevir: sharp, kilit dosyasıyla
+      # (a) indir: kendi betiğimiz, yalnız upload/thumb.wikimedia.org ve images.pexels.com. (b) çevir: sharp, kilit dosyasıyla
       # (scripts/icerik/sharp/package-lock.json, integrity) `npm ci --ignore-scripts` ile repo dışına kurulur ve AYRI bir
       # kullanıcıyla (nobody) çalışır; adım sonunda o kullanıcının bütün süreçleri öldürülür, böylece sonraki secret'lı
       # adımın sürecine (/proc/<pid>/environ) erişemez. (c) Hat (secret'lı): WebP'yi denetler, kovaya koyar, satırı yazar.
