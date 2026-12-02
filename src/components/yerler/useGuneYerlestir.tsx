@@ -90,7 +90,8 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
     }
   };
 
-  const bildirim = (alt: number) =>
+  /** `alt` anında uygulanır; `kayma` (sohbette fotoğraf Geri al bandı) değişince bildirim kayar (#976 KK1). */
+  const bildirim = (alt: number, kayma = 0) =>
     durum && veri ? (
       <GuneYerlestirBildirimi
         ad={durum.ad}
@@ -103,6 +104,7 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
         onGeriAl={() => void geriAl()}
         onKapat={kapat}
         alt={alt}
+        kayma={kayma}
       />
     ) : null;
 

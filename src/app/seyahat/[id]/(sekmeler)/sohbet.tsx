@@ -662,8 +662,9 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
       ) : null}
 
       {yerlestir.acik && !secilenFoto ? (
-        // #927 KK5: fotoğraf Geri al bandı açıksa bildirim bandın üstüne çıkar (üst üste binmez).
-        yerlestir.bildirim(altYukseklik + (geriAlinacak ? GERI_AL_USTU : 12))
+        // #927 KK5: fotoğraf Geri al bandı açıksa bildirim bandın üstüne çıkar (üst üste binmez). #976 KK1: yalnız bant payı kayar;
+        // klavye ya da yazı alanı yüksekliği (`altYukseklik`) değişince bildirim anında yerine gelir.
+        yerlestir.bildirim(altYukseklik + 12, geriAlinacak ? GERI_AL_USTU - 12 : 0)
       ) : bildirim && !secilenFoto ? (
         <BildirimKatmani style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + GERI_AL_USTU }]} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
