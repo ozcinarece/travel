@@ -15,6 +15,11 @@ import { t } from '@/i18n';
 
 import KesfetEkrani from '../../../app/seyahat/[id]/(sekmeler)/kesfet';
 
+// #975: bu dosyanın küçük il listesi bölge haplarını sınar; 6 yer eşiği (`EN_AZ_BOLGE_YERI`) `haritaV24.test.ts`'de.
+jest.mock('@/features/yerler/haritaV24', () => {
+  const g = jest.requireActual<typeof import('@/features/yerler/haritaV24')>('@/features/yerler/haritaV24');
+  return { ...g, bolgeleriTuret: (y: Parameters<typeof g.bolgeleriTuret>[0], m: Parameters<typeof g.bolgeleriTuret>[1]) => g.bolgeleriTuret(y, m, 1) };
+});
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
 // #776 inceleme 6: ekran okuyucu odağı istekleri (test ağacında yerel tutamak yok); hangi görünüm için çağrıldığı kaydedilir.
