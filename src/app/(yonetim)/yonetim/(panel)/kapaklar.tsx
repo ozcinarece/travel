@@ -24,6 +24,8 @@ export default function KapaklarSayfasi() {
   const qc = useQueryClient();
   const sorgu = useKapakBekleyenler();
   const [gecilen, setGecilen] = useState<string[]>([]);
+  // #933 KK2: Onayla / Hiçbiri sürerken "Düzenlemeye git" de kapalı (Geç gibi).
+  const [mesgul, setMesgul] = useState(false);
   // #891 KK4: yenileme düşünce (hata + eski veri) eski kart ve sayaç gösterilmez; yalnız hata satırı kalır.
   const veri = sorgu.isError ? undefined : sorgu.data;
   const liste = veri?.liste ?? [];
@@ -56,14 +58,15 @@ export default function KapaklarSayfasi() {
                 {simdiki.ad}
               </Text>
             </View>
-            <Hap kucuk baslik={ty('kapakOneri.toplu.duzenle')} onPress={() => router.push(duzenlemeYolu(simdiki) as Href)} />
+            <Hap kucuk baslik={ty('kapakOneri.toplu.duzenle')} devreDisi={mesgul} onPress={() => router.push(duzenlemeYolu(simdiki) as Href)} />
           </View>
           {simdiki.oneriler.length ? (
             <OnerilenKapak
               oneriler={simdiki.oneriler}
               adresler={veri?.adresler ?? {}}
               simdikiKapak={simdiki.kapak_url}
-              not={simdiki.kapak_url ? ty('kapakOneri.toplu.mevcutVar') : undefined}
+              not={simdiki.kapak_url ? ty('kapakOneri.mevcutKapak') : undefined}
+              onMesgul={setMesgul}
               onOnayla={async (o) => {
                 await kapakOnerisiOnayla(o);
                 await yenile();
