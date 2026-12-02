@@ -54,8 +54,11 @@ const GIZLI = [
   ['davet-kodu', /\/r\/(?:g\/|h\/)?(?!\*\*\*)[A-Za-z0-9_-]{6,}/],
   ['sorgulu-adres', /https?:\/\/[^\s"')]+[?#]/],
 ];
-/** Konsol iletisinde tırnaklı değer (`gizle(…, true)` bunları `"…"` yapar; kalmışsa Google içeriği olabilir). */
-const TIRNAKLI = /"(?!…")[^"]{3,}"|'[^']{3,}'|“[^”]{3,}”/;
+/**
+ * Konsol iletisinde tırnaklı değer (`gizle(…, true)` bunları `"…"` yapar; kalmışsa Google içeriği olabilir). Yer tutucular
+ * önce silinir: iki yer tutucunun arası (`"…" is not "…"`) tırnaklı değer sayılmasın.
+ */
+const TIRNAKLI = /"[^"]{3,}"|'[^']{3,}'|“[^”]{3,}”/;
 
 function tur(deger, beklenen) {
   const bos = beklenen.endsWith('?');
@@ -70,7 +73,7 @@ function tur(deger, beklenen) {
 
 function metinDenetle(metin, yer, sorunlar, { tirnak = false } = {}) {
   for (const [ad, desen] of GIZLI) if (desen.test(metin)) sorunlar.push(`${yer}: ${ad}`);
-  if (tirnak && TIRNAKLI.test(metin)) sorunlar.push(`${yer}: tırnaklı değer`);
+  if (tirnak && TIRNAKLI.test(metin.replaceAll('"…"', ''))) sorunlar.push(`${yer}: tırnaklı değer`);
 }
 
 /** ozet.json nesnesi: sorun listesi (boşsa temiz). Saf; test edilir. */

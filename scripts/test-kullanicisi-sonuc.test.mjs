@@ -70,6 +70,8 @@ test('gizli değer biçimleri reddedilir, maskelenmiş hali geçer', () => {
 test('konsol iletisinde tırnaklı değer kalmışsa reddedilir', () => {
   const s = ozetDenetle(ozet({ adimlar: [adim({ konsol_hatalari: ['yer bulunamadı: "Örnek Yer"'] })] }));
   assert.deepEqual(s, ['ozet.json adimlar[0].konsol_hatalari[0]: tırnaklı değer']);
+  // gizle'nin yer tutucuları (ve ikisinin arası) değer değildir.
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [adim({ konsol_hatalari: ['TypeError: "…" is not "…"'] })] })), []);
 });
 
 test('şifreli arşiv openssl başlığıyla başlar', () => {
