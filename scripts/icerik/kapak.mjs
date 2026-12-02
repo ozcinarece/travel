@@ -1,7 +1,8 @@
 // #345 KK2: kapak fotoğrafı Wikimedia Commons'tan, lisansı ve atfıyla. Plan dosyasında gezi, şehir ve durak için isteğe bağlı
 // `kapak: {commons: "File:…"}`. Lisans Commons API'den okunur; yalnız CC0, kamu malı (PD), CC BY ve CC BY-SA kabul edilir.
 // Fotoğraf Commons'ın kendi küçük boyuyla (standart basamak, #916) indirilir, `icerik` kovasına konur. Google fotoğrafı hiç kullanılmaz.
-// Loglara yalnız dosya adı, lisans kısa adı, sayı ve Commons'ın `thumberror` metni yazılır (hepsi Commons'ta herkese açık; Google verisi değil).
+// Loglara yalnız dosya adı, lisans kısa adı, sayı, Commons'ın `thumberror` metni ve indirme adresinin şeması/host'u (#916 KK5)
+// yazılır (hepsi Commons'ta herkese açık; Google verisi değil).
 import { createHash } from 'node:crypto';
 
 export const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
@@ -115,7 +116,7 @@ export function kapakYolu(dosya, mime) {
  * #916 KK2: `thumburl` boşsa asıl dosya (`url`; 5 MB sınırı `kapakIndir`'de). Kapak yüklemesinde WebP adımı olmadığı için asıl
  * dosya yalnız genişliği istenen basamağı geçmiyorsa alınır; öneriler (`asilDosyaYedegi: true`) her boyda alır, WebP adımı küçültür.
  * Adres yoksa `kucukHata` = Commons `thumberror`.
- * Dönüş Map<dosya, {var, mime, kucukUrl, kucukHata, kaynakUrl, yazar, kabul, lisans}>.
+ * Dönüş Map<dosya, {var, mime, kucukUrl, kucukKaynak ('thumburl' | 'url' | null), kucukHata, kaynakUrl, yazar, kabul, lisans}>.
  */
 export async function commonsBilgisi(dosyalar, { fetchFn = fetch, genislik = KAPAK_GENISLIK, asilDosyaYedegi = false } = {}) {
   if (!COMMONS_BASAMAKLARI.includes(genislik)) throw new Error(`Commons küçük boyu standart değil (${genislik})`);
@@ -147,11 +148,16 @@ export async function commonsBilgisi(dosyalar, { fetchFn = fetch, genislik = KAP
         continue;
       }
       const { kabul, lisans } = lisansCoz(bilgi.extmetadata);
+      const kucuk = commonsAdresNormal(bilgi.thumburl);
+      const asil = commonsAdresNormal(bilgi.url);
+      const asilAlinir = !!asil && (asilDosyaYedegi || (bilgi.width > 0 && bilgi.width <= genislik));
       sonuc.set(istenen, {
         var: true,
         mime: bilgi.mime,
-        kucukUrl: bilgi.thumburl || (bilgi.url && (asilDosyaYedegi || (bilgi.width > 0 && bilgi.width <= genislik)) ? bilgi.url : null),
-        kucukHata: bilgi.thumberror ? String(bilgi.thumberror).slice(0, 200) : !bilgi.thumburl && bilgi.url ? `küçük boy yok, asıl dosya ${bilgi.width ?? '?'} px` : null,
+        kucukUrl: kucuk || (asilAlinir ? asil : null),
+        // #916 KK5: adres hangi alandan geldi (teşhis iletisi için).
+        kucukKaynak: kucuk ? 'thumburl' : asilAlinir ? 'url' : null,
+        kucukHata: bilgi.thumberror ? String(bilgi.thumberror).slice(0, 200) : !kucuk && asil ? `küçük boy yok, asıl dosya ${bilgi.width ?? '?'} px` : null,
         kaynakUrl: bilgi.descriptionurl,
         yazar: yazarBul(bilgi.extmetadata),
         kabul,
@@ -160,6 +166,29 @@ export async function commonsBilgisi(dosyalar, { fetchFn = fetch, genislik = KAP
     }
   }
   return sonuc;
+}
+
+/**
+ * #916 KK6: Commons upload.wikimedia.org adresini protokolsüz (`//upload…`) ya da `http://` verirse `https://`'e çevrilir.
+ * Yalnız bu host; başka host ya da biçim olduğu gibi kalır (denetim reddeder, iletide `adresOzeti` görünür).
+ */
+export function commonsAdresNormal(adres) {
+  if (typeof adres !== 'string' || !adres) return adres || null;
+  const m = /^(?:https?:)?\/\/upload\.wikimedia\.org\//i.exec(adres);
+  return m ? `https://upload.wikimedia.org/${adres.slice(m[0].length)}` : adres;
+}
+
+/**
+ * #916 KK5: hata iletisi için adresin yalnız şeması ve host'u (`http://upload.wikimedia.org`, `//upload.wikimedia.org`).
+ * Yol, sorgu ve kullanıcı bilgisi yazılmaz.
+ */
+export function adresOzeti(adres) {
+  if (adres === undefined || adres === null || adres === '') return 'adres yok';
+  // Ters bölü de yol ayırıcı sayılır (WHATWG); baştaki boşluk kırpılmaz ki normalleştirmeyle aynı kural geçerli olsun.
+  const m = /^([a-z][a-z0-9+.-]*:)?[/\\]{2}([^/\\?#\s]*)/i.exec(String(adres));
+  if (!m) return 'şema ve host yok (göreli ya da biçimsiz adres)';
+  const host = m[2].replace(/^.*@/, '').toLowerCase().slice(0, 100);
+  return `${m[1] ? m[1].toLowerCase() : ''}//${host || '(host yok)'}`;
 }
 
 /** #351 KK3: `kapak_atif.kaynak_url` DB'de en çok 500 karakter (20261130000000_kapak_atfi.sql); uzun adres yüklemeden önce HATA. */

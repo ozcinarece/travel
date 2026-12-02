@@ -1,5 +1,5 @@
 // #345 KK2: Commons kapağı — plan biçimi, lisans kabulü, yazar temizliği, Commons cevabının eşlenmesi.
-import { commonsBilgisi, COMMONS_BASAMAKLARI, COMMONS_DOSYA, EN_BUYUK_KAPAK, EN_UZUN_KAYNAK_URL, indirmeAdresiUygun, kapakDenetimi, kapakDenetle, kapakIndir, kapakIstekleri, kapakVerisi, kapakYolu, lisansCoz, yazarBul, yazarTemizle } from '../kapak.mjs';
+import { adresOzeti, commonsBilgisi, COMMONS_BASAMAKLARI, COMMONS_DOSYA, EN_BUYUK_KAPAK, EN_UZUN_KAYNAK_URL, indirmeAdresiUygun, kapakDenetimi, kapakDenetle, kapakIndir, kapakIstekleri, kapakVerisi, kapakYolu, lisansCoz, yazarBul, yazarTemizle } from '../kapak.mjs';
 
 const meta = (kisa, kod, yazar = 'Ad Soyad') => ({ LicenseShortName: { value: kisa }, License: { value: kod }, Artist: { value: yazar } });
 
@@ -238,6 +238,27 @@ describe('#916 Commons küçük boyu', () => {
     expect(kapakDenetimi(istek, yukleme).hazir).toHaveLength(0);
     const oneri = await commonsBilgisi(['File:A.jpg'], { fetchFn: getir(buyuk), genislik: 1920, asilDosyaYedegi: true });
     expect(oneri.get('File:A.jpg').kucukUrl).toBe('https://upload.wikimedia.org/a.jpg');
+  });
+
+  it("#916 KK5–KK6: protokolsüz ya da http adres https'e çevrilir; adresin hangi alandan geldiği yazılır", async () => {
+    const t = await commonsBilgisi(['File:A.jpg'], { fetchFn: getir({ thumburl: '//upload.wikimedia.org/t/A.jpg', url: 'https://upload.wikimedia.org/a.jpg', width: 3000 }) });
+    expect(t.get('File:A.jpg')).toMatchObject({ kucukUrl: 'https://upload.wikimedia.org/t/A.jpg', kucukKaynak: 'thumburl', kucukHata: null });
+    expect(kapakDenetimi(istek, t).hazir).toHaveLength(1);
+    const u = await commonsBilgisi(['File:A.jpg'], { fetchFn: getir({ url: 'http://upload.wikimedia.org/a.jpg', width: 1000 }) });
+    expect(u.get('File:A.jpg')).toMatchObject({ kucukUrl: 'https://upload.wikimedia.org/a.jpg', kucukKaynak: 'url' });
+    const baska = await commonsBilgisi(['File:A.jpg'], { fetchFn: getir({ thumburl: 'https://ornek.com/a.jpg' }) });
+    expect(baska.get('File:A.jpg')).toMatchObject({ kucukUrl: 'https://ornek.com/a.jpg', kucukKaynak: 'thumburl' });
+    expect(kapakDenetimi(istek, baska).hazir).toHaveLength(0);
+    const yok = await commonsBilgisi(['File:A.jpg'], { fetchFn: getir({}) });
+    expect(yok.get('File:A.jpg')).toMatchObject({ kucukUrl: null, kucukKaynak: null, kucukHata: null });
+  });
+
+  it('#916 KK5: adresOzeti yalnız şema ve host', () => {
+    expect(adresOzeti(undefined)).toBe('adres yok');
+    expect(adresOzeti('')).toBe('adres yok');
+    expect(adresOzeti('//UPLOAD.wikimedia.org/a/b.jpg?x=1')).toBe('//upload.wikimedia.org');
+    expect(adresOzeti('HTTP://upload.wikimedia.org/a.jpg')).toBe('http://upload.wikimedia.org');
+    expect(adresOzeti('a/b.jpg')).toBe('şema ve host yok (göreli ya da biçimsiz adres)');
   });
 
   it("KK2: ikisi de yoksa hata iletisinde Commons'ın thumberror'ı", async () => {
