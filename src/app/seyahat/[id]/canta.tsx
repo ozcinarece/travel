@@ -295,7 +295,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     // Eşya listesi yüklenmediyse (ya da okunamadıysa) ekleme sırasında okunur; okunamazsa bantta "Kaydedilemedi · Tekrar dene"
     // (Ekle sessiz kalmaz).
     hazir: true,
-    mevcut: (ad, k) => !!kategorideAyni(cantamdakiler, ad, k),
+    mevcut: (ad, k) => kategorideAyni(cantamdakiler, ad, k)?.ad,
     // #959 KK1: aynı ad yalnız "Üstlendiğin ortak eşyalar"daysa uyarı orayı söyler.
     varMetni: (ad, k) => t(kategorideAyni(maddeler, ad, k) ? 'canta.v36.zatenVar' : 'canta.v36.zatenUstlendin', { ad }),
     ekle: async (ad, k) => {
