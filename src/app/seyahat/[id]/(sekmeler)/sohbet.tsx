@@ -414,7 +414,8 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     }
     const fotoMu = m.tur === 'foto' && !!m.foto_yolu;
     const yolKarti = m.tur === 'yol' && !silindi;
-    const ad = m.user_id ? k.ad(m.user_id) : t('sohbet.biri');
+    // #383: yazanı silinmiş (user_id boş) mesaj da "Ayrılan üye"; sistem satırı ve Harcama ile aynı söz.
+    const ad = m.user_id ? k.ad(m.user_id) : t('harcama.ayrilan');
     return (
       <View style={{ alignSelf: benim ? 'flex-end' : 'stretch' }}>
         <MesajBalonu
