@@ -293,7 +293,7 @@ function pinErisimTemel(p: HaritaPini): string | null {
   // #835 KK11: v24 daire ve hap pinleri ad ve sırayla (`erisim` hazır gelir).
   if ((p.tur === 'daire' || p.tur === 'hap') && p.erisim) return p.erisim;
   if (p.tur === 'kume') return t('kesfet.v18.kumeEtiket', { n: p.etiket ?? '' });
-  if (p.tur === 'gun') return p.erisim ?? null;
+  if (p.tur === 'gun' || p.tur === 'google') return p.erisim ?? null;
   if (p.tur !== 'hap') return null;
   if (p.hapRozet === 'ev') return t('kesfet.v18.otel');
   const ad = p.hapMetin ?? '';

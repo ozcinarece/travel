@@ -380,6 +380,37 @@ export const cantaV20 = {
 } as const;
 
 /**
+ * #900 · #932 (UX önerileri kanvası r40 not `nCanta29`, r46 `Canta_v36_*`): çanta kategori renkleri tek yerde — bant zemini
+ * ve bandın yazı/ikon/artı rengi. Kullanıcının kategorileri ve "Diğer" gri (`diger`). Kanvastaki tablodan birebir; anahtarlar
+ * `canta_kategorileri()` ile aynı.
+ */
+export const cantaKategori: Record<string, { zemin: string; yazi: string }> = {
+  elektronik: { zemin: '#E6EEFA', yazi: '#2F5BD3' },
+  kamp_ekipmani: { zemin: '#E3F4EC', yazi: '#0E7A52' },
+  kisisel_bakim: { zemin: '#F3E8FA', yazi: '#7B4FE0' },
+  kiyafet: { zemin: '#FFF1DC', yazi: '#9A5B00' },
+  belgeler: { zemin: '#EEF0F4', yazi: '#4A5060' },
+  saglik: { zemin: '#FDE8E8', yazi: '#C53B3B' },
+  plaj: { zemin: '#E2F4FA', yazi: '#1A7FA3' },
+  bebek: { zemin: '#FFF1E6', yazi: '#C9590A' },
+  cocuk: { zemin: '#FFF6D6', yazi: '#8A6A00' },
+  yiyecek: { zemin: '#FFEEDB', yazi: '#A65A00' },
+  diger: { zemin: '#EEF0F4', yazi: '#4A5060' },
+};
+
+/**
+ * #932 (UX önerileri kanvası r46 `Canta_v36_ProfilGruplu` · `Canta_v36_KategoriyeEkle`): bant artısının gölgesi (0 1 2, Lacivert
+ * %12), satırdaki gezi türü etiketinin çerçevesi ve "Hangi gezilerde?" seçili olmayan hapın çerçevesi, yeni eklenen satırın açık
+ * yeşil zemini ve "Eklendi" yeşili.
+ */
+export const cantaV36 = {
+  golge: '#0E1430',
+  etiketKenar: '#D5DAE5',
+  eklendiZemin: '#F2FAF6',
+  eklendi: '#0E7A52',
+} as const;
+
+/**
  * #903 KK1 (UX önerileri kanvası `YerEkle_v31_GuneYerlestir`): "Hangi güne koyalım?" koyu bildirimi. Zemin Gece, tik dairesi ve
  * "Geri al" Mandalina; ikincil metin, kutu çizgisi, önerilen gün çerçevesi ve alt yazısı.
  */

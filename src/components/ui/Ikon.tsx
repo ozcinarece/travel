@@ -128,7 +128,17 @@ export type IkonAdi =
   | 'bilgi'
   // #230 (kanvas 25e): Bakiyeler IBAN kutusu — Paylaş oku ve "Sohbette iste" balonu.
   | 'paylasIban'
-  | 'sohbetIste';
+  | 'sohbetIste'
+  // #900 · #932 (UX önerileri kanvası r40 `Canta_v29_TabloRenk`, r46 `Canta_v36_*`): çanta kategori ikonları — Elektronik
+  // (telefon), Belgeler (sayfa), Kişisel bakım (damla), Kıyafet (tişört), Kamp ekipmanı (çadır), Sağlık (ilk yardım), Plaj (güneş
+  // ve dalga). Bebek, Çocuk, Yiyecek ve içecek, Diğer ve kullanıcının kategorileri için kanvasta ikon yok.
+  | 'kElektronik'
+  | 'kBelgeler'
+  | 'kKisiselBakim'
+  | 'kKiyafet'
+  | 'kKamp'
+  | 'kSaglik'
+  | 'kPlaj';
 
 type Props = {
   ad: IkonAdi;
@@ -506,6 +516,35 @@ export function Ikon({ ad, boyut = 24, renk, kalinlik = 2, dolgu }: Props) {
         <Path d="M9 5l7 7-7 7" {...ortak} />
       ) : ad === 'arti' ? (
         <Path d="M12 5v14M5 12h14" {...ortak} />
+      ) : ad === 'kElektronik' ? (
+        <>
+          <Rect x={7} y={3} width={10} height={18} rx={2} {...ortak} />
+          <Path d="M11 18h2" {...ortak} />
+        </>
+      ) : ad === 'kBelgeler' ? (
+        <>
+          <Path d="M7 3h7l4 4v14H7z" {...ortak} />
+          <Path d="M14 3v4h4M10 12h5M10 16h5" {...ortak} />
+        </>
+      ) : ad === 'kKisiselBakim' ? (
+        <Path d="M12 3c3 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-6.5 6-11z" {...ortak} />
+      ) : ad === 'kKiyafet' ? (
+        <Path d="M8 4l4 2 4-2 4 4-3 3v9H7v-9L4 8z" {...ortak} />
+      ) : ad === 'kKamp' ? (
+        <>
+          <Path d="M3 20L12 4l9 16z" {...ortak} />
+          <Path d="M12 20l-3-6h6z" {...ortak} />
+        </>
+      ) : ad === 'kSaglik' ? (
+        <>
+          <Rect x={4} y={6} width={16} height={13} rx={2} {...ortak} />
+          <Path d="M12 9v7M8.5 12.5h7" {...ortak} />
+        </>
+      ) : ad === 'kPlaj' ? (
+        <>
+          <Circle cx={12} cy={8} r={4} {...ortak} />
+          <Path d="M12 2v1M12 13v1M5 8H4M20 8h-1M3 20c3-2 6-2 9 0s6 2 9 0" {...ortak} />
+        </>
       ) : ad === 'yatak' ? (
         <>
           <Path d="M3 18V8M3 13h18v5M21 13a3 3 0 0 0-3-3h-7v3" {...ortak} />

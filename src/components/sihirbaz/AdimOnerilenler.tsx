@@ -12,9 +12,10 @@ import { v24YerPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaPini, HaritaSigdirma } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
-import { useMekanEkle, useMekanSil } from '@/features/mekanlar/sorgular';
+import { useMekanEkle, useMekanSil, type EklemeKaynagi } from '@/features/mekanlar/sorgular';
 import { CIPLER, useOnerilenler, type OnerilenCipi, type OnerilenMekan } from '@/features/sihirbaz/onerilenler';
 import { konumluYer, numaraAta, oneriYerleri, otelPini } from '@/features/yerler/haritaV24';
+import { tamdanOnerilen } from '@/features/yerler/haritadanEkle';
 import { t } from '@/i18n';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { haritaMerkezi, konumu, konumVar } from '@/lib/konum';
@@ -83,13 +84,14 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
   const ekle = useMekanEkle(seyahat.id);
   const sil = useMekanSil(seyahat.id);
   const [mesgul, setMesgul] = useState<string | null>(null);
-  const degistir = async (m: OnerilenMekan) => {
+  // #909 KK7: eklemede `yer_eklendi` olayı kaynağıyla yazılır (çıkarmada olay yok).
+  const degistir = async (m: OnerilenMekan, kaynak?: EklemeKaynagi) => {
     onHata(null);
     setMesgul(m.place_id);
     try {
       const kayit = havuzIle.get(m.place_id);
       if (kayit) await sil.mutateAsync(kayit.id);
-      else await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika });
+      else await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika, kaynak });
     } catch {
       onHata(t('sihirbaz.onerilenler.ekleHata'));
     } finally {
@@ -132,7 +134,8 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
         ekleDurumu={(id) => ({ mesgul: mesgul === id })}
         onDegistir={(y: HaritaListeYeri) => {
           const m = listeIle.get(y.place_id);
-          if (m) void degistir(m);
+          // #909 KK7: sihirbaz eklemeleri de `yer_eklendi` yazar (öneriler `oneri`, Yer ekle'deki gibi) — haritadan olanlar `harita`.
+          if (m) void degistir(m, m.neden === 'rehber' ? 'rehber' : 'oneri');
         }}
         onAc={(y: HaritaListeYeri) => {
           const m = listeIle.get(y.place_id);
@@ -142,6 +145,14 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
         tz={seyahat.tz}
         listeAltPay={altPay}
         geriRef={geriRef}
+        // #909: haritadaki Google yerine dokunup ekleme / çıkarma (sihirbazda gün yok: "Hangi güne koyalım?" çıkmaz, #903 kapsamı).
+        haritadan={{
+          onEkle: (y) => void degistir(tamdanOnerilen(y), 'harita'),
+          onCikar: (y) => void degistir(tamdanOnerilen(y)),
+          onAc: (y) => onAc(tamdanOnerilen(y)),
+          mesgul: (id) => mesgul === id,
+          onHata: (m) => onHata(m),
+        }}
       />
     </View>
   );

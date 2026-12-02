@@ -47,10 +47,36 @@ const UNLU = 'aeıioöuü';
 // #864: ı/i/u/ü'nün önündeki ünlüye göre iyelik ekinin beklenen ünlüsü (a/ı → ı, e/i → i, o/u → u, ö/ü → ü).
 const IYELIK_UNLUSU: Record<string, string> = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' };
 
+// #890 KK1: "l" ile biten, iyelik eki (-i) alan Türkçe kökler. #912 KK1: "Afrika Fili", "Bakır Teli".
+const INCE_L_KOKLER = new Set(['il', 'el', 'bel', 'hal', 'dil', 'sel', 'yel', 'fil', 'tel']);
 // #890 KK2: iyelik ekine benzeyen ama ek almamış bilinen son kelimeler ("Doğu Anadolu", -lı/-li/-lu ile biten ilçe adları).
-// #890 KK1: "l" ile biten, iyelik eki (-i) alan Türkçe kökler.
-const INCE_L_KOKLER = new Set(['il', 'el', 'bel', 'hal', 'dil', 'sel', 'yel']);
-const IYELIKSIZ_SON_KELIMELER = new Set(['anadolu', 'şişli', 'polatlı', 'çiğli', 'erdemli', 'inebolu', 'alaçatı']);
+// #912 KK2–KK4: "Orta Doğu", "Uzak Doğu"; -lı/-li/-lu ilçeler; yabancı "New Delhi".
+const IYELIKSIZ_SON_KELIMELER = new Set([
+  'anadolu',
+  'şişli',
+  'polatlı',
+  'çiğli',
+  'erdemli',
+  'inebolu',
+  'alaçatı',
+  'doğu',
+  'bayraklı',
+  'torbalı',
+  'dikili',
+  'çorlu',
+  'dereli',
+  'tavşanlı',
+  'delhi',
+]);
+// #912 KK4: kalın ünlüden sonra ince "l" ile okunan yabancı adlar; ek ince ünlü alır ("Nepal'e", "Seul'de").
+const INCE_L_ADLAR = new Set(['nepal', 'seul']);
+
+/** Ekin ünlüsü kalın mı (a/ı) — son ünlüye göre; ince "l"li yabancı adlarda (#912 KK4) ince. */
+function kalinEkMi(kucuk: string): boolean {
+  if (INCE_L_ADLAR.has(kucuk.split(/\s+/).pop()!)) return false;
+  const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h));
+  return !!sonUnlu && KALIN.includes(sonUnlu);
+}
 
 /**
  * #864: çok kelimeli adın son kelimesi Türkçe iyelik ekiyle mi bitiyor ("Ağrı Dağı", "Eskişehir Gezisi", "Roma Tatili")?
@@ -73,7 +99,8 @@ function iyelikliTamlamaMi(ad: string): boolean {
 }
 
 /**
- * #144: özel adın yönelme eki — "Bursa'ya", "Eskişehir'e", "Eskişehir Gezisi'ne". Son ünlünün kalınlığına göre -a/-e; ünlüyle
+ * #144: özel adın yönelme eki — "Bursa'ya", "Eskişehir'e", "Eskişehir Gezisi'ne". Son ünlünün kalınlığına göre -a/-e (ince "l"li yabancı
+ * adda -e: "Nepal'e", #912); ünlüyle
  * biten adda kaynaştırma -y-, çok kelimeli adın son kelimesi Türkçe iyelik ekiyle bitiyorsa ("Gezisi", "Tatili", "Dağı") -n-;
  * yabancı adda -y- ("Abu Dabi'ye", #864). Harfle bitmeyen adda (rakam vb.) karar verilemez → null.
  */
@@ -81,9 +108,7 @@ export function yonelmeEkli(ad: string): string | null {
   const temiz = ad.trim();
   const son = temiz.slice(-1).toLocaleLowerCase('tr');
   if (!/\p{L}/u.test(son)) return null;
-  const kucuk = temiz.toLocaleLowerCase('tr');
-  const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h));
-  const ek = sonUnlu && KALIN.includes(sonUnlu) ? 'a' : 'e';
+  const ek = kalinEkMi(temiz.toLocaleLowerCase('tr')) ? 'a' : 'e';
   if (!UNLU.includes(son)) return `${temiz}'${ek}`;
   return `${temiz}'${iyelikliTamlamaMi(temiz) ? 'n' : 'y'}${ek}`;
 }
@@ -99,9 +124,7 @@ export function bulunmaEkli(ad: string): string | null {
   const temiz = ad.trim();
   const son = temiz.slice(-1).toLocaleLowerCase('tr');
   if (!/\p{L}/u.test(son)) return null;
-  const kucuk = temiz.toLocaleLowerCase('tr');
-  const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h));
-  const unlu = sonUnlu && KALIN.includes(sonUnlu) ? 'a' : 'e';
+  const unlu = kalinEkMi(temiz.toLocaleLowerCase('tr')) ? 'a' : 'e';
   if (UNLU.includes(son) && iyelikliTamlamaMi(temiz)) return `${temiz}'n${'d' + unlu}`;
   return `${temiz}'${SERT.includes(son) ? 't' : 'd'}${unlu}`;
 }

@@ -459,6 +459,57 @@ const paylasim = (id: string, paylasan: string, ad: string, sehir: string, gun_s
   begendim: false,
 });
 
+describe('#925 arama alanı küçükleri', () => {
+  it('KK1: seyahat listesi okunamazsa "Yeni bir gezi mi?" ve alt satır yok; yalnız kutu', async () => {
+    mockSeyahatHata = true;
+    mockSeyahatler = undefined;
+    const e = render(<AnaSayfa />);
+    await waitFor(() => e.getByTestId('ana-seyahat-hata'));
+    const alan = e.getByTestId('ana-arama-alani');
+    expect(within(alan).getByTestId('ana-arama-kutu')).toBeTruthy();
+    expect(e.queryByText('Yeni bir gezi mi?')).toBeNull();
+    expect(e.queryByText('Şehri seç, gerisini birlikte kuralım')).toBeNull();
+  });
+
+  it('KK2: liste gelene kadar başlık yok; gezisi olmayanda liste gelince de yok, kartı olanda solarak gelir', async () => {
+    mockSeyahatler = undefined;
+    const e = render(<AnaSayfa />);
+    await profil(e);
+    expect(e.getByTestId('seyahat-karti-yer-tutucu')).toBeTruthy();
+    expect(e.queryByTestId('ana-arama-baslik')).toBeNull();
+    // Gezisi olmayan: liste boş gelince başlık hiç çizilmez (önce görünüp sonra kalkmaz).
+    mockSeyahatler = [];
+    e.rerender(<AnaSayfa />);
+    await waitFor(() => e.getByTestId('seyahat-karti-yok'));
+    expect(e.queryByTestId('ana-arama-baslik')).toBeNull();
+    // Kartı olan: başlık liste gelince solarak girer.
+    mockSeyahatler = [sy('Bir', gun(3), gun(4))];
+    e.rerender(<AnaSayfa />);
+    const baslik = await waitFor(() => e.getByTestId('ana-arama-baslik'));
+    expect(baslik.props.entering).toBeDefined();
+    expect(within(baslik).getByText('Yeni bir gezi mi?')).toBeTruthy();
+  });
+
+  it('KK2: ekran liste hazırken açılırsa başlık doğrudan yerinde (giriş hareketi yok)', async () => {
+    mockSeyahatler = [sy('Bir', gun(3), gun(4))];
+    const e = render(<AnaSayfa />);
+    const baslik = await waitFor(() => e.getByTestId('ana-arama-baslik'));
+    expect(baslik.props.entering).toBeUndefined();
+  });
+
+  it('KK3: alanın tamamı tek düğme; başlığa dokunmak da Kur\'u açar, etiket ve ipucu aynı, kutu ayrıca düğme değil', async () => {
+    mockSeyahatler = [sy('Bir', gun(3), gun(4))];
+    const e = render(<AnaSayfa />);
+    const alan = await waitFor(() => e.getByTestId('ana-arama-alani'));
+    expect(e.getAllByRole('button', { name: 'Nereye gitmek istersin?' })).toEqual([alan]);
+    expect(alan.props.accessibilityHint).toBe('Yeni gezi oluşturmayı açar');
+    expect(within(alan).getByTestId('ana-arama-kutu').props.accessibilityRole).toBeUndefined();
+    fireEvent.press(e.getByText('Yeni bir gezi mi?'));
+    expect(mockOlayYaz).toHaveBeenCalledWith('ana_kur_ac', null);
+    await waitFor(() => expect(router.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String), gecis: 'arama' } }));
+  });
+});
+
 describe('#569 KK8 raflar', () => {
   it('ilk raf "Arkadaşlarının rotaları": şehir ve "Ad · N gün"; kart paylaşımı, Tümü Arkadaşlar sekmesini açar', async () => {
     mockPaylasimlar = [paylasim('p1', 'u-a', 'Ayşe Kaya', 'Mardin', 3), paylasim('p2', 'u-m', 'Mert', 'Safranbolu', 2)];

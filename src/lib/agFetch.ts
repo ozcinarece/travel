@@ -18,7 +18,8 @@ function agHatasiOlustur(neden: string): TypeError {
   return new TypeError(`Network request failed (${neden})`);
 }
 
-function adres(girdi: Parameters<Fetch>[0]): string {
+// `fetch` iki bildirimle (lib.dom ve React Native) aşırı yüklü; `Parameters` dosya sırasına göre birini seçtiği için girdi geniş alınır.
+function adres(girdi: unknown): string {
   if (typeof girdi === 'string') return girdi;
   if (girdi instanceof URL) return girdi.href;
   return (girdi as { url?: string }).url ?? '';

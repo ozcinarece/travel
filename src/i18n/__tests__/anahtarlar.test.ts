@@ -84,6 +84,10 @@ const ACIK_DEGERLER: Record<string, Record<string, readonly string[]>> = {
     '`canta.etiketKisa.${e}`': ETIKETLER.map((e) => `canta.etiketKisa.${e}`),
     '`canta.kategoriler.${k.kategori}`': SECICI_KATEGORILERI.map((k) => `canta.kategoriler.${k}`),
   },
+  // #932 KK13: artının ekran okuyucu etiketi; öntanımlı kategori anahtarları (kullanıcının kategorisinde ayrı anahtar).
+  'components/canta/KategoriyeEkle.tsx': {
+    '`canta.v36.kategoriyeEkle.${k.kategori}`': SECICI_KATEGORILERI.map((k) => `canta.v36.kategoriyeEkle.${k}`),
+  },
 };
 
 function dugum(sozluk: Dugum, anahtar: string): string | Dugum | undefined {

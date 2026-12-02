@@ -6,7 +6,7 @@ import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
 import { anaV5, haritaV32, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { BOLGE_KUME_PAY, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { BOLGE_KUME_PAY, GOOGLE_PIN, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -180,6 +180,7 @@ export function PinIcerigi({
   if (pin.tur === 'bolge') return <BolgeKumesi pin={pin} />;
   if (pin.tur === 'hap' || pin.tur === 'nokta' || pin.tur === 'kume' || pin.tur === 'gun') return <V18Pin pin={pin} />;
   if (pin.tur === 'daire') return <V24Daire pin={pin} etiketGizli={!!etiketGizli} />;
+  if (pin.tur === 'google') return <GoogleYeriPini pin={pin} />;
   if (pin.tur === 'aday') {
     const puan = puanMetni(pin.puan);
     return (
@@ -513,7 +514,26 @@ function V18Pin({ pin }: { pin: HaritaPini }) {
   );
 }
 
+/**
+ * #909 KK2 (UX önerileri kanvası `Harita_v32_Haritadan`): haritada dokunulan Google yeri — 34 pt Lacivert daire, 3 pt beyaz kenar,
+ * 17 pt beyaz kategori glifi (2,2 çizgi), gölge 0 2 8 %35; altında 3 × 8 Lacivert sap (çapa sapın ucu, `v18Capasi`).
+ */
+function GoogleYeriPini({ pin }: { pin: HaritaPini }) {
+  return (
+    <View testID="google-yeri-pini" style={s.googlePay} collapsable={false}>
+      <View style={[s.googleDaire, s.googleGolge]}>
+        <Ikon ad={(pin.ikon ?? 'kamera') as IkonAdi} boyut={17} renk={renk.zemin} kalinlik={2.2} />
+      </View>
+      <View style={s.googleSap} />
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  googlePay: { padding: GOOGLE_PIN.pay, alignItems: 'center' },
+  googleDaire: { width: GOOGLE_PIN.cap, height: GOOGLE_PIN.cap, borderRadius: GOOGLE_PIN.cap / 2, backgroundColor: renk.ana, borderWidth: 3, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  googleGolge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 4, elevation: 4 },
+  googleSap: { width: 3, height: GOOGLE_PIN.sap, backgroundColor: renk.ana },
   v18Pay: { padding: 3 },
   // #908 KK6: kısa adlı daire (ad sağda; solda görünmez eşi).
   daireAdSatir: { flexDirection: 'row', alignItems: 'center', gap: DAIRE_AD_BOSLUK },

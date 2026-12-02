@@ -51,6 +51,7 @@ export function Harita({
   hap = null,
   secici = null,
   stil,
+  onYerBas,
 }: HaritaProps) {
   const ref = useRef<MapView>(null);
   const ekran = useWindowDimensions();
@@ -225,6 +226,8 @@ export function Harita({
         if (e.nativeEvent.action !== 'marker-press') dokun(e.nativeEvent.coordinate, false);
       }}
       onMarkerPress={(e) => dokun(e.nativeEvent.coordinate, true)}
+      // #909 KK1 · KK6: Google yerine (POI) dokunuş — yalnız `placeId` iletilir; olaydaki ad ve koordinat kullanılmaz.
+      onPoiClick={onYerBas ? (e) => onYerBas(e.nativeEvent.placeId) : undefined}
       onLongPress={(e) => uzunBas(e.nativeEvent.coordinate)}
       onRegionChange={secici ? () => seciciNoktasiniBul() : undefined}
       // #758 KK10: yalnız parmak hareketi (Google `REASON_GESTURE`; `animateToRegion` / `fitToCoordinates` değil) ve yalnız

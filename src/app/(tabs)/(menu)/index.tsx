@@ -1,6 +1,7 @@
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -38,7 +39,7 @@ import { useOturum } from '@/lib/oturum';
 import type { SeyahatOzet } from '@/lib/tipler';
 import { aktifMi } from '@/lib/zaman';
 import { anaV5, renk, yazi } from '@/theme';
-import { hareketiAzaltMi } from '@/ui/hareketTemel';
+import { EGRI, hareketiAzaltMi, SURE } from '@/ui/hareket';
 
 /**
  * #361 ana sayfa v5 (UX önerileri kanvası, "#358 Ana sayfa v5 · harman": `Ana_v5_Yok` · `Ana_v5_Var` · `Ana_v5_Bitti`): tek
@@ -212,8 +213,15 @@ export default function AnaSayfa() {
   const kartlar = siniflar ? kartSeyahatleri(siniflar) : [];
   // #573 KK2: davet kartları şeridin başında; seyahat yoksa yanında gezisi olmayan kart.
   const davetler = davet.davetler;
-  // #901 KK2: gezisi olmayan halde (liste geldi, kart yok) arama alanında başlık ve alt satır yok; liste beklenirken ya da hatada var.
-  const geziYok = !!seyahatler.data && kartlar.length === 0;
+  // #901 KK2 → #925 KK1 · KK2: başlık ve alt satır yalnız liste gelip seyahat kartı varken. Liste beklenirken (gezisi olmayan kullanıcıda
+  // önce görünüp sonra kalkmasın) ve liste okunamazken (hata satırının altında "Yeni bir gezi mi?" denmesin) yok. İlk çizimde
+  // yoktuysa liste gelince solarak gelir; ekran veriyle açıldıysa doğrudan yerinde. "İlk çizim" yükleniyor göstergesinden sonraki
+  // ilk çizimdir (gösterge sürerken gelen liste görünür olduğu anda zaten yerinde).
+  const aramaBasligi = !!seyahatler.data && kartlar.length > 0;
+  const [ilkCizimdeBaslik, setIlkCizimdeBaslik] = useState<boolean | null>(null);
+  const gostergede = bekleyenDavet === undefined || karsilamaBekleniyor || !!karsilanan || acilisGostergesi;
+  if (!gostergede && ilkCizimdeBaslik === null) setIlkCizimdeBaslik(aramaBasligi);
+  const aramaBasligiSonradan = ilkCizimdeBaslik === false;
   const kartGenislik = kartGenisligi(ekran, davetler.length + (kartlar.length > 0 ? kartlar.length : seyahatler.data ? 1 : 0));
 
   const tumGeziler = useMemo(() => akis.data ?? [], [akis.data]);
@@ -227,7 +235,7 @@ export default function AnaSayfa() {
     gezinme.setOptions({ tabBarStyle: acilisGostergesi ? { display: 'none' } : undefined });
   }, [gezinme, acilisGostergesi]);
 
-  if (bekleyenDavet === undefined || karsilamaBekleniyor || karsilanan || acilisGostergesi) {
+  if (gostergede) {
     return (
       <SafeAreaView style={[s.ekran, s.ortala]}>
         <ActivityIndicator color={renk.ana} />
@@ -348,23 +356,29 @@ export default function AnaSayfa() {
 
         {/* KK7 → #753 KK2 → #901 (kanvas `Ana_v30_AramaAlani`): "Nereye gitmek istersin?" kutusu açık lacivert bir alanın içinde,
             üstünde "Yeni bir gezi mi?" başlığı; gezisi olmayan halde (`Ana_v9_GeziYok`) başlık ve alt satır yok (KK2). Dokununca Kur v11;
-            #870 geçişinde ölçü kutunun kendisinden alınır (KK3). */}
-        <View style={s.aramaAlani} testID="ana-arama-alani">
-          {geziYok ? null : (
+            #870 geçişinde ölçü kutunun kendisinden alınır (KK3).
+            #925 KK3: alanın tamamı tek düğme (dokunuş kutuyla aynı); ekran okuyucuda etiketi kutunun yazısı. */}
+        <Pressable accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.ara')} accessibilityHint={t('anasayfa.v9.araIpucu')} onPress={kurAc} style={s.aramaAlani} testID="ana-arama-alani">
+          {({ pressed }) => (
             <>
-              <Text accessibilityRole="header" style={s.aramaBaslik}>
-                {t('anasayfa.v9.araBaslik')}
-              </Text>
-              <Text style={s.aramaAlt}>{t('anasayfa.v9.araAlt')}</Text>
+              {aramaBasligi ? (
+                <Animated.View entering={aramaBasligiSonradan ? BASLIK_GIRISI : undefined} testID="ana-arama-baslik">
+                  {/* Düğmenin içinde ekran okuyucu yalnız düğmeyi okur; başlık rolü görsel hiyerarşi için duruyor. */}
+                  <Text accessibilityRole="header" style={s.aramaBaslik}>
+                    {t('anasayfa.v9.araBaslik')}
+                  </Text>
+                  <Text style={s.aramaAlt}>{t('anasayfa.v9.araAlt')}</Text>
+                </Animated.View>
+              ) : null}
+              <View ref={aramaKutusu} style={[s.arama, pressed && s.basili]} testID="ana-arama-kutu">
+                <Ikon ad="ara" boyut={22} renk={renk.ana} kalinlik={2.6} />
+                <Text style={s.aramaYazi} numberOfLines={1}>
+                  {t('anasayfa.v9.ara')}
+                </Text>
+              </View>
             </>
           )}
-          <Pressable ref={aramaKutusu} accessibilityRole="button" accessibilityLabel={t('anasayfa.v9.ara')} accessibilityHint={t('anasayfa.v9.araIpucu')} onPress={kurAc} style={({ pressed }) => [s.arama, pressed && s.basili]} testID="ana-arama-kutu">
-            <Ikon ad="ara" boyut={22} renk={renk.ana} kalinlik={2.6} />
-            <Text style={s.aramaYazi} numberOfLines={1}>
-              {t('anasayfa.v9.ara')}
-            </Text>
-          </Pressable>
-        </View>
+        </Pressable>
 
         {/* KK8: ilk raf arkadaşların açık paylaşımları (#533); yoksa raf yok. */}
         {arkadasPaylasimlari.length > 0 ? (
@@ -436,6 +450,9 @@ function Karsilama({
   const kapak = bekleniyor ? null : kapaklar.length > 0 ? secilen : yedekKapak(sehirler);
   return <GeziYokKarti kapak={kapak} genislik={genislik} onYeni={onYeni} />;
 }
+
+/** #925 KK2: başlık liste gelince yerinde solarak gelir (kayma yok; hareketi azaltta da yalnız solma). */
+const BASLIK_GIRISI = FadeIn.duration(SURE.liste).easing(EGRI.solma).reduceMotion(ReduceMotion.Never);
 
 const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: renk.zemin },

@@ -46,7 +46,8 @@ export function useUyeler(seyahatId: string | undefined, secenek: { retry?: numb
 export type YeniMekan = { place_id: string; primary_type: string | null; lat: number | null; lng: number | null; default_minutes?: number };
 
 /** #317 KK4: `yer_eklendi` olayının `meta.kaynak` değeri — eklemenin yapıldığı yer. */
-export type EklemeKaynagi = 'oneri' | 'arama' | 'rehber' | 'pin' | 'kaydettiklerim';
+// #909 KK7: `harita` = Yer ekle ya da sihirbaz haritasında Google yerine dokunup eklendi (yer adı ya da Google verisi yazılmaz).
+export type EklemeKaynagi = 'oneri' | 'arama' | 'rehber' | 'pin' | 'kaydettiklerim' | 'harita';
 
 /** #317 KK3: iyimser eklemede listeye hemen giren geçici satırın kimlik öneki (sunucu cevabıyla gerçek satır gelir). */
 export const GECICI_ONEK = 'gecici:';
