@@ -74,6 +74,7 @@ export default function KapaklarSayfasi() {
               baskasiBaslik={ty('kapakOneri.baskasiKisa')}
               ikincil={{
                 baslik: ty('kapakOneri.hicbiri'),
+                erisimEtiketi: ty('kapakOneri.hicbiriErisim'),
                 onPress: async () => {
                   if (!window.confirm(hicbiriOnayMetni(simdiki.oneriler.length))) return;
                   await kapakOnerileriniReddet(simdiki.hedef, simdiki.id);
