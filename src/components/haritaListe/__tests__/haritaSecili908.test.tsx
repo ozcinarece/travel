@@ -110,7 +110,9 @@ describe('#908 seçili durum', () => {
     const once = mockHarita.son.odak?.sayac ?? 0;
     fireEvent.press(screen.getByTestId('satir-p1'));
     expect(mockHarita.son.seciliId).toBe('o:p1');
-    expect(mockHarita.son.odak).toEqual(expect.objectContaining({ konum: { lat: 40.742, lng: 31.611 }, yalnizKaydir: true }));
+    // #1006 KK1: kamera pinin enleminde, hapın ortası kadar doğuda (hap ekrana sığsın).
+    expect(mockHarita.son.odak).toEqual(expect.objectContaining({ konum: { lat: 40.742, lng: expect.any(Number) }, yalnizKaydir: true }));
+    expect(mockHarita.son.odak!.konum.lng).toBeGreaterThan(31.611);
     expect(mockHarita.son.odak!.sayac).toBeGreaterThan(once);
   });
 
