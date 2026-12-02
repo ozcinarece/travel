@@ -6411,8 +6411,8 @@ delete from public.olaylar where user_id in (:H518, :K518);
 delete from public.trips where id = '51800000-0000-4000-8000-000000000001';
 delete from auth.users where id in (:H518, :K518);
 
--- #383 ── changes'ta üye adı: yeni kayıtta yazılmaz; eski satırlar ertelenen temizlikle (20261226100000) adsız olur, yalnız adı
--- taşıyan ad değişikliği satırı silinir (#160 süzgeci kalktı); ikinci geçiş hiçbir satırı değiştirmez ve silmez.
+-- #383 ── changes'ta üye adı: yeni kayıtta yazılmaz; eski satırlar temizlik migration'ıyla (20261226100000) adsız olur, ikinci
+-- geçiş hiçbir satırı değiştirmez.
 \set U383 '''38300000-0000-4000-8000-000000000001'''
 \set V383 '''38300000-0000-4000-8000-000000000002'''
 insert into auth.users (id, is_anonymous) values (:U383, false), (:V383, false);
@@ -6443,17 +6443,12 @@ insert into public.changes (trip_id, user_id, entity, entity_id, field, old, new
   ('38300000-0000-4000-8000-000000000010', :V383, 'members', '38300000-0000-4000-8000-000000000002', 'display_name', '"Okan Gizliad"', '"Okan Eskiad"'),
   ('38300000-0000-4000-8000-000000000010', null, 'trips', '38300000-0000-4000-8000-000000000010', 'ownership_transferred', '"Selin Gizliad"', '"Okan Gizliad"'),
   ('38300000-0000-4000-8000-000000000010', :U383, 'stays', 's383', null, null, '{"id": "s383", "label": "Otel"}');
-create temp table once_383 as
-  select count(*) as n, count(*) filter (where entity = 'members' and field = 'display_name') as ad from public.changes;
+create temp table once_383 as select count(*) as n from public.changes;
 \i migrations/20261226100000_changes_uye_adi_temizligi.sql
 create temp table sonra_383 as select id, xmin::text as x from public.changes where trip_id = '38300000-0000-4000-8000-000000000010';
-create temp table sayi_383 as select count(*) as n from public.changes;
 do $$
 begin
-  assert (select ad from once_383) >= 1, '#383: sınanan ad değişikliği satırı vardı';
-  assert (select count(*) from public.changes) = (select n - ad from once_383), '#383: temizlik yalnız ad değişikliği satırlarını siler';
-  assert not exists (select 1 from public.changes where entity = 'members' and field = 'display_name'),
-    '#383: ad değişikliği satırı kalmaz (akışta süzgeç yok)';
+  assert (select count(*) from public.changes) = (select n from once_383), '#383: temizlik satır silmez';
   assert not exists (select 1 from public.changes
                      where position('Gizliad' in coalesce(old::text, '') || coalesce(new::text, '')) > 0
                         or position('Eskiad' in coalesce(old::text, '') || coalesce(new::text, '')) > 0),
@@ -6473,7 +6468,6 @@ do $$
 begin
   assert not exists (select 1 from public.changes c join sonra_383 s on s.id = c.id where c.xmin::text <> s.x),
     '#383: temizlik ikinci geçişte satır değiştirmez';
-  assert (select count(*) from public.changes) = (select n from sayi_383), '#383: temizlik ikinci geçişte satır silmez';
 end $$;
 -- Sahip hesabını silerse: devir adsız, ad hiçbir satırda yok.
 select pg_temp.as_user(:U383);
@@ -6485,7 +6479,7 @@ begin
   assert not exists (select 1 from public.changes
                      where position('Selin' in coalesce(old::text, '') || coalesce(new::text, '')) > 0), '#383: silinenin adı changes''ta yok';
 end $$;
-drop table once_383, sonra_383, sayi_383;
+drop table once_383, sonra_383;
 delete from public.trips where id = '38300000-0000-4000-8000-000000000010';
 delete from auth.users where id in (:U383, :V383);
 
