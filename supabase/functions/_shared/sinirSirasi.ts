@@ -1,6 +1,6 @@
 // #970 KK2: birden çok kovadan düşen istekte sınır sırası. Sayaç her kontrolde artar; ilk reddeden kovadan sonra
-// gelenler hiç sayılmaz. Bu yüzden reddedilmesi daha olası / ucuz olan kova önce sorulur (places-light'taki gibi Photo
-// önce: Photo'ya sığmayan istek Details hakkını boşuna yakmaz, #226). Saf yardımcı, içe aktarım yok (Jest ve tsc de okur);
+// gelenler hiç sayılmaz. Sıra places-light ile aynı (#226): önce Photo, sonra Details; Photo'ya sığmayan istek Details
+// hakkını boşuna yakmaz. Karşılığında Details doluyken her istek bir Photo hakkı harcar (Details tavanı daha düşük). Saf yardımcı, içe aktarım yok (Jest ve tsc de okur);
 // kategori adları `sinir.ts` SinirKategorisi ile aynı (sinirKontrol'e geçerken Deno tipi denetler).
 
 /** places-full: önce Photo (tamDetay'ın ilk fotoğrafı, #226), sonra Details. */
