@@ -99,14 +99,14 @@ export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from
     gcTime: 24 * 60 * 60 * 1000,
     retry: birKezDene,
     queryFn: async ({ queryKey }) => {
-      const { data, error } = await supabase.functions.invoke<{ bacaklar: RotaBacagi[]; eksik?: boolean }>('route-legs', {
+      const { data, error } = await supabase.functions.invoke<{ bacaklar: RotaBacagi[]; eksik?: boolean; eksikler?: string[] }>('route-legs', {
         body: { trip_id: seyahatId, bacaklar: temiz, ...(arac ? { arac: true } : {}) },
       });
       if (error) throw hataDurumu(error) === 429 ? new GunlukSinir() : error;
       const harita: RotaHaritasi = {};
       for (const b of data?.bacaklar ?? []) harita[`${b.from_key}>${b.to_key}`] = b;
       const istenen = temiz.map((b) => bacakAnahtari(b.from.key, b.to.key));
-      return rotaVerisi(qc.getQueryData<RotaVerisi>(queryKey), istenen, harita, !!data?.eksik);
+      return rotaVerisi(qc.getQueryData<RotaVerisi>(queryKey), istenen, harita, !!data?.eksik, data?.eksikler);
     },
   });
   // #192 KK5: `ag` kapalıyken (Plan listesi, Gezi sayfası) Google'a gidilmez ama walk_cache doğrudan okunur (üye okur; ≤ 30 gün):
@@ -128,13 +128,11 @@ export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from
         .in('from_key', anahtarlar)
         .in('to_key', anahtarlar)
         .gte('fetched_at', sinir)
-        .not('polyline', 'is', null)
-        .neq('polyline', '');
+        .not('polyline', 'is', null);
       if (error) throw error;
       const istenen = new Set(temiz.map((b) => `${b.from.key}>${b.to.key}`));
       const harita: RotaHaritasi = {};
-      // #926 KK1: "rota yok" satırı (polyline boş metin) gerçek yol değildir.
-      for (const b of (data ?? []) as RotaBacagi[]) if (b.polyline && istenen.has(`${b.from_key}>${b.to_key}`)) harita[`${b.from_key}>${b.to_key}`] = b;
+      for (const b of (data ?? []) as RotaBacagi[]) if (istenen.has(`${b.from_key}>${b.to_key}`)) harita[`${b.from_key}>${b.to_key}`] = b;
       return harita;
     },
   });
@@ -146,12 +144,15 @@ export const EKSIK_ROTA_TAZE_MS = 5 * 60 * 1000;
 export const EKSIK_TEKRAR_TAZE_MS = 60 * 60 * 1000;
 const ROTA_TAZE_MS = 24 * 60 * 60 * 1000;
 
-/** route-legs sorgusunun verisi. `eksikler`: cevapta gelmeyen bacaklar (`eksik` iken); `eksikTekrar`: biri bir önceki cevapta da eksikti. */
+/** route-legs sorgusunun verisi. `eksikler`: Google'dan alınamayan bacaklar (`eksik` iken); `eksikTekrar`: biri bir önceki cevapta da eksikti. */
 export type RotaVerisi = { harita: RotaHaritasi; eksik: boolean; eksikler: string[]; eksikTekrar: boolean };
 
-/** #926 KK2: yeni cevap + bir önceki veri → sorgu verisi (eksik bacakların üst üste gelip gelmediği). */
-export function rotaVerisi(onceki: RotaVerisi | undefined, istenen: string[], harita: RotaHaritasi, eksik: boolean): RotaVerisi {
-  const eksikler = eksik ? istenen.filter((k) => !harita[k]) : [];
+/**
+ * #926 KK2: yeni cevap + bir önceki veri → sorgu verisi (eksik bacakların üst üste gelip gelmediği). Eksik bacakları sunucu
+ * bildirir (`eksikler`; "rota yok" bacakları eksik değildir); bildirmeyen eski sunucuda cevapta gelmeyen bacaklar sayılır.
+ */
+export function rotaVerisi(onceki: RotaVerisi | undefined, istenen: string[], harita: RotaHaritasi, eksik: boolean, sunucuEksikleri?: string[]): RotaVerisi {
+  const eksikler = !eksik ? [] : Array.isArray(sunucuEksikleri) ? sunucuEksikleri : istenen.filter((k) => !harita[k]);
   // Kalıcı önbellekten gelen eski biçimli veride (#904) `eksikler` yok.
   const oncekiEksikler = onceki?.eksik ? (onceki.eksikler ?? []) : [];
   const eksikTekrar = eksik && eksikler.some((k) => oncekiEksikler.includes(k));

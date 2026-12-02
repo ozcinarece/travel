@@ -1142,7 +1142,12 @@ function ProgramSekmesi({
   const govde = (yukseklik: number) =>
     panel === 'katli' || !gun || !prog ? null : (
       <>
-        {haritaUyarisi ? <Text style={s.uyariMetin}>{haritaUyarisi}</Text> : null}
+        {haritaUyarisi ? (
+          // #926 KK4: yer tek satıra göre ayrılır (ustUyari 20 pt).
+          <Text style={s.uyariMetin} numberOfLines={1}>
+            {haritaUyarisi}
+          </Text>
+        ) : null}
         {/* #242 KK4 (kanvas 23d-C): metin + "Ayarları aç". */}
         {bugun && izin === 'reddedildi' ? (
           <View style={{ paddingTop: 6 }}>

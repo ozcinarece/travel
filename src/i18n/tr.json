@@ -799,8 +799,8 @@
     "hata": "Kaydedilemedi. Tekrar dene.",
     "yuruyusHata": "Yürüyüş süreleri alınamadı; kestirim gösteriliyor.",
     "yolCizgisiHata": "Yol çizgisi alınamadı, tahmini gösteriliyor.",
-    "yuruyusYolHata": "Yürüyüş süreleri ve yol çizgisi alınamadı, tahmini gösteriliyor.",
-    "yuruyusYolSinir": "Bugünlük sınıra ulaştın; yürüyüş süreleri ve yol çizgisi tahmini, yarın yeniden dene.",
+    "yuruyusYolHata": "Süreler ve yol çizgisi alınamadı; tahmini gösteriliyor.",
+    "yuruyusYolSinir": "Bugünlük sınıra ulaştın; süreler ve yol tahmini.",
     "cubuk": {
       "yuruyus": "{ad}'a {n} dk",
       "gec": "{n} dk geç",
