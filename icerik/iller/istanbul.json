@@ -121,6 +121,7 @@
       "ilce": "Fatih",
       "merkeze_km": 1,
       "neden": "1660'ta tamamlanan L biçimli çarşı; baharat, kuruyemiş, lokum ve peynir tezgâhları",
+      "osm": "relation/7574356",
       "place_id": "ChIJn9t8b-u5yhQRXVCwl43vu0Q"
     },
     {
@@ -299,6 +300,7 @@
       "ilce": "Kadıköy",
       "merkeze_km": 5,
       "neden": "Güneşlibahçe ve çevresinde balıkçı, turşucu, şarküteri ve kuruyemişçi sokakları",
+      "osm": "way/694715128",
       "place_id": "ChIJGboMYwC5yhQRQMgExP-G0tc"
     },
     {
@@ -312,6 +314,7 @@
       "ilce": "Kadıköy",
       "merkeze_km": 5,
       "neden": "Moda Burnu çevresinde sahil yolu ve çay bahçeleri; karşıda Tarihi Yarımada silueti",
+      "osm": "way/66320564",
       "place_id": "ChIJxX8aa4q4yhQRKiIKntQmhCo"
     },
     {
@@ -379,6 +382,7 @@
       "ilce": "Üsküdar",
       "merkeze_km": 8,
       "neden": "268 metrelik tepe; korudan iki Boğaz köprüsü, Kız Kulesi ve Tarihi Yarımada görülür",
+      "osm": "relation/9948513",
       "place_id": "ChIJM_wBSqXJyhQRx17gdpw5I88"
     },
     {
@@ -434,6 +438,7 @@
       "ilce": "Sarıyer",
       "merkeze_km": 19,
       "neden": "Kent suyunu toplayan Osmanlı bentleri arasında yürüyüş ve koşu yolları; Neşet Suyu girişi",
+      "osm": "way/179484113",
       "place_id": "ChIJE6H1dRDin0ARcQg-b4fLOzw"
     },
     {
@@ -448,6 +453,7 @@
       "ilce": "Adalar",
       "merkeze_km": 20,
       "neden": "Vapurla gidilen ada; ahşap köşkler, çam yamaçları ve Yücetepe'deki Aya Yorgi Manastırı",
+      "osm": "node/4580125160",
       "place_id": "ChIJo3rvAuzByhQRBJD4EB8adb8"
     },
     {
@@ -461,6 +467,7 @@
       "ilce": "Beykoz",
       "merkeze_km": 23,
       "neden": "1842'de Polonyalı göçmenlerin kurduğu köy; meşe ormanında yürüyüş ve köy kahvaltısı",
+      "osm": "node/13959573501",
       "place_id": "ChIJU0zs1nTYn0ARfNNAoMdLcdY"
     },
     {
@@ -474,6 +481,7 @@
       "ilce": "Şile",
       "merkeze_km": 75,
       "neden": "Göksu ve Yeşilçay derelerinin denize döküldüğü Şile köyü; dere kıyısında kayık",
+      "osm": "way/875086270",
       "place_id": "ChIJ0X1lKpE7nkARsnQpM9wQhuo"
     },
     {
@@ -635,6 +643,7 @@
       "ilce": "Fatih",
       "merkeze_km": 1,
       "neden": "Beyazıt Camii ile Kapalıçarşı arasındaki çınarlı avlu; eski baskılar, hat ve kitapçılar",
+      "osm": "relation/12342892",
       "place_id": "ChIJi-brEJG5yhQRM-Yt0LMlpRw"
     },
     {
