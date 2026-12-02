@@ -75,6 +75,9 @@ export function useOkunmamis(seyahatId: string | undefined) {
   });
 }
 
+/** Sohbete düşmeyen kayıtlar: harcama payları (harcamanın satırıyla anlatılır), #905 gün kaldırma ve geri alması. */
+export const SOHBETE_DUSMEYEN = ['harcama_paylari', 'gun_kaldir', 'gun_kaldir_geri'] as const;
+
 /** KK4: sohbete düşen değişiklikler (harcama payları harcamanın satırıyla anlatılır). */
 export function useSohbetDegisiklikleri(seyahatId: string | undefined) {
   const { session } = useOturum();
@@ -87,7 +90,8 @@ export function useSohbetDegisiklikleri(seyahatId: string | undefined) {
         .from('changes')
         .select('id, user_id, entity, entity_id, field, old, new, at')
         .eq('trip_id', seyahatId!)
-        .neq('entity', 'harcama_paylari')
+        // #905 KK5: gün kaldırma ve geri alması sohbete satır düşürmez (Son değişiklikler'de görünür).
+        .not('entity', 'in', `(${SOHBETE_DUSMEYEN.join(',')})`)
         // #160 KK1: profilde ad değişikliği (members.display_name) akışta yer kaplamasın; süzme limit'ten önce.
         .or('entity.neq.members,field.is.null,field.neq.display_name')
         // #200: Günlere dağıt tek sistem satırı (işlemin satırları kayda bağlı).

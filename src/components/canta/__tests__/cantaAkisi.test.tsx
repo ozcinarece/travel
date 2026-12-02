@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { act } from 'react';
-import { AccessibilityInfo, ActivityIndicator, BackHandler, Dimensions, Keyboard, ScrollView, StyleSheet, TextInput, type KeyboardEvent, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, BackHandler, Dimensions, Keyboard, Platform, ScrollView, StyleSheet, TextInput, type KeyboardEvent, type ViewStyle } from 'react-native';
 
 import { Ikon } from '@/components/ui/Ikon';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
@@ -791,7 +791,10 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     }
   });
 
-  it('#967 KK1: kutu odakta ama klavye kapalıysa (Android geri tuşu) artı odağı bırakıp yeniden verir, kutu kapanmaz; klavye açıksa bırakmaz', async () => {
+  it('#967 KK1: kutu odakta ama klavye kapalıysa (Android geri tuşu; "odakta kaldı" `isFocused` taklidiyle) artı odağı bırakıp yeniden verir, kutu kapanmaz; klavye açıksa bırakmaz', async () => {
+    const rn = jest.requireActual<typeof import('react-native')>('react-native');
+    const eskiOS = rn.Platform.OS;
+    Object.defineProperty(rn.Platform, 'OS', { configurable: true, get: () => 'android' });
     const proto = (TextInput as unknown as { prototype: { focus: () => void; blur: () => void; isFocused: () => boolean } }).prototype;
     const odak = jest.spyOn(proto, 'focus');
     const birak = jest.spyOn(proto, 'blur');
@@ -805,12 +808,17 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       const ilk = odak.mock.calls.length;
       fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
       await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
+      // #986 KK3: testte yerel odak yok; "kutu odakta kaldı" (Android'de geri tuşu klavyeyi kapatır, odağı kutuda bırakır)
+      // `isFocused` taklidinin `true` dönmesiyle varsayılır.
       odakta.mockReturnValue(true);
       birak.mockClear();
       // Klavye geri tuşuyla kapandı (kutu odakta kaldı); artıya yeniden basılır.
+      mockErisimOdagi.mockClear();
       fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
       expect(birak).toHaveBeenCalledTimes(1);
       expect(odak.mock.calls.length).toBe(ilk + 2);
+      // #986: TalkBack odağı da kutuya taşınır.
+      expect(mockErisimOdagi).toHaveBeenCalledTimes(1);
       expect(birak.mock.invocationCallOrder[0]).toBeLessThan(odak.mock.invocationCallOrder[odak.mock.calls.length - 1]);
       // Bırakılan odağın blur olayı boş kutuyu kapatmaz.
       fireEvent(kutu(), 'blur');
@@ -824,6 +832,59 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       odakta.mockReturnValue(false);
       fireEvent(kutu(), 'blur');
       expect(kutular()).toHaveLength(0);
+    } finally {
+      odak.mockRestore();
+      birak.mockRestore();
+      odakta.mockRestore();
+      gorunur.mockRestore();
+      Object.defineProperty(rn.Platform, 'OS', { configurable: true, get: () => eskiOS });
+    }
+  });
+
+  it('#986 KK2: iOS\'ta kutu yerelden odaktayken (donanım klavyesi: `Keyboard.isVisible()` false) aynı artı odağı bırakıp yeniden vermez, yalnız ekran okuyucu odağı taşınır; odak yalnız JS\'teyse yine kurtarılır', async () => {
+    const proto = (TextInput as unknown as { prototype: { focus: () => void; blur: () => void; isFocused: () => boolean } }).prototype;
+    const odak = jest.spyOn(proto, 'focus');
+    const birak = jest.spyOn(proto, 'blur');
+    const odakta = jest.spyOn(proto, 'isFocused').mockReturnValue(false);
+    const gorunur = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
+    try {
+      expect(Platform.OS).toBe('ios');
+      mockDb.tablolar.esyalar = [MAYO];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const ilk = odak.mock.calls.length;
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
+      fireEvent.changeText(kutu(), 'Şap');
+      // Testte yerel odak yok: açılış odağından sonra kutunun odakta kaldığı `isFocused` taklidiyle varsayılır.
+      odakta.mockReturnValue(true);
+      birak.mockClear();
+      // Yerelden `onFocus` henüz gelmedi (odak yalnız JS'te, ör. kutu yerleşmeden verildi): artı #967'deki gibi bırakıp yeniden verir.
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      expect(birak).toHaveBeenCalledTimes(1);
+      expect(odak.mock.calls.length).toBe(ilk + 2);
+      fireEvent(kutu(), 'blur');
+      expect(kutular()).toHaveLength(1);
+      // Kutu yerelden odak aldı (donanım klavyesi takılı, `Keyboard.isVisible()` false).
+      fireEvent(kutu(), 'focus');
+      birak.mockClear();
+      odak.mockClear();
+      mockErisimOdagi.mockClear();
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      expect(birak).not.toHaveBeenCalled();
+      expect(odak).not.toHaveBeenCalled();
+      expect(mockErisimOdagi).toHaveBeenCalledTimes(1);
+      expect(mockErisimOdagi).toHaveBeenLastCalledWith(expect.objectContaining({ props: expect.objectContaining({ testID: 'satir-ici-yazi' }) }));
+      // Yazılan silinmez, kutu açık kalır.
+      expect(kutu().props.value).toBe('Şap');
+      expect(kutular()).toHaveLength(1);
+      // Kutu odağı kaybettiyse (dolu olduğu için açık kaldı) artı odağı yine verir.
+      odakta.mockReturnValue(false);
+      fireEvent(kutu(), 'blur');
+      expect(kutular()).toHaveLength(1);
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      expect(odak).toHaveBeenCalledTimes(1);
+      expect(birak).not.toHaveBeenCalled();
     } finally {
       odak.mockRestore();
       birak.mockRestore();
@@ -866,35 +927,41 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     const azalt = jest.spyOn(hareketTemel, 'hareketiAzaltMi').mockReturnValue(true);
     const odak = jest.spyOn((TextInput as unknown as { prototype: { focus: () => void } }).prototype, 'focus');
     const kare = jest.spyOn(globalThis, 'requestAnimationFrame');
-    // setTimeout casusu RNTL'nin `waitFor`'unu sahte zamanlayıcı sandırır: yalnız basış anında kurulur.
-    let zamanla: jest.SpiedFunction<typeof setTimeout> | null = null;
     try {
       mockDb.tablolar.esyalar = [MAYO];
       render(sar(<EsyaListem />));
       await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
       const ilk = odak.mock.calls.length;
-      zamanla = jest.spyOn(globalThis, 'setTimeout');
+      // #986 KK1: kareler tutulur, elle ilerletilir (başka bir 0 ms zamanlayıcısı testi geçiremesin).
+      const kareler: FrameRequestCallback[] = [];
+      kare.mockImplementation((f) => {
+        kareler.push(f);
+        return kareler.length;
+      });
       fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
-      // Hâlâ zamanlayıcı + kare üzerinden (eşzamanlı değil), ama liste süresi beklenmez.
+      // Hâlâ zamanlayıcı + kare üzerinden (eşzamanlı değil).
       expect(odak.mock.calls.length).toBe(ilk);
-      const sureler = zamanla.mock.calls.map((c) => c[1]);
-      expect(sureler).toContain(0);
-      expect(sureler).not.toContain(SURE.liste);
-      zamanla.mockRestore();
-      zamanla = null;
-      await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
-      // Odak bir kare sonra: kare istendi ve odak ondan sonra verildi.
-      expect(kare).toHaveBeenCalled();
-      expect(kare.mock.invocationCallOrder[kare.mock.calls.length - 1]).toBeLessThan(odak.mock.invocationCallOrder[odak.mock.calls.length - 1]!);
+      // Yalnız 0 ms beklenir (odak zamanlayıcısı basışta, bu bekleyişten önce kuruldu; liste süresi beklenmez).
+      await act(() => new Promise<void>((coz) => setTimeout(coz, 0)));
+      // Zamanlayıcı kareyi istedi, odak henüz verilmedi: odak karenin içinde.
+      expect(odak.mock.calls.length).toBe(ilk);
+      expect(kareler.length).toBeGreaterThan(0);
+      // Tek kare ilerletilir: odak verilir.
+      const bekleyen = kareler.splice(0);
+      act(() => bekleyen.forEach((f) => f(0)));
+      expect(odak.mock.calls.length).toBe(ilk + 1);
     } finally {
       azalt.mockRestore();
       kare.mockRestore();
       odak.mockRestore();
-      zamanla?.mockRestore();
     }
   });
 
   it('#978 KK3: yeniden odak zamanlayıcısı unmount\'ta temizlenir', async () => {
+    // #986 KK2: bırakıp yeniden verme yalnız Android'de (geri tuşu).
+    const rn = jest.requireActual<typeof import('react-native')>('react-native');
+    const eskiOS = rn.Platform.OS;
+    Object.defineProperty(rn.Platform, 'OS', { configurable: true, get: () => 'android' });
     const proto = (TextInput as unknown as { prototype: { focus: () => void; blur: () => void; isFocused: () => boolean } }).prototype;
     const odak = jest.spyOn(proto, 'focus');
     const odakta = jest.spyOn(proto, 'isFocused').mockReturnValue(false);
@@ -925,6 +992,7 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       gorunur.mockRestore();
       zamanla?.mockRestore();
       temizle?.mockRestore();
+      Object.defineProperty(rn.Platform, 'OS', { configurable: true, get: () => eskiOS });
     }
   });
 

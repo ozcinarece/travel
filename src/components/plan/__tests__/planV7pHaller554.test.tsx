@@ -1,8 +1,7 @@
-// #554 (kanvas `Plan_v7p_Haller`): sıradaki ve atlanan durak, boş gün, ⋯ "Günü sil" ve onay çekmecesi.
+// #554 (kanvas `Plan_v7p_Haller`): sıradaki ve atlanan durak, boş gün, ⋯ "Günü sil" (#905: onay çekmecesi yerine gün menüsü).
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, within } from '@testing-library/react-native';
 
-import { GunSilSayfasi, gunSilMetni } from '@/components/plan/GunSilSayfasi';
 import { daireTuru, durakEtiketi, PlanListesi, type PlanSatirGorunumu } from '@/components/plan/PlanListesi';
 import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { listemGruplari } from '@/features/listem/listem';
@@ -110,19 +109,7 @@ describe('Plan v7p halleri (#554)', () => {
     expect(sil).toHaveBeenCalled();
   });
 
-  it('KK5: onay çekmecesi — "{Gün} {no} silinsin mi?", durak sayısına göre metin; Günü sil ve Vazgeç', () => {
-    expect(gunSilMetni(2, true)).toBe("2 durak Listem'e döner; yerler silinmez.");
-    expect(gunSilMetni(0, true)).toBe('Bu günde durak yok.');
-    const onSil = jest.fn();
-    const onKapat = jest.fn();
-    const { getByText } = render(<GunSilSayfasi gun={gun} baslik="Cuma 27" durakSayisi={2} sonGun onSil={onSil} onKapat={onKapat} />);
-    expect(getByText('Cuma 27 silinsin mi?')).toBeTruthy();
-    expect(getByText("2 durak Listem'e döner; yerler silinmez.")).toBeTruthy();
-    fireEvent.press(getByText(t('gunler.gunuSil')));
-    expect(onSil).toHaveBeenCalledWith(gun);
-    fireEvent.press(getByText(t('genel.vazgec')));
-    expect(onKapat).toHaveBeenCalled();
-  });
+  // KK5 (onay çekmecesi) #905'te kalktı: gün menüsü ve 5 sn Geri al (gunMenusu905.test.tsx).
 
   it('KK7: gün silinince (duraklar cascade) mekanlar kalır ve Listem\'de gün bekler', () => {
     const m = (id: string) => ({ id, created_at: `2026-11-0${id.length}T00:00:00Z` }) as unknown as Mekan;

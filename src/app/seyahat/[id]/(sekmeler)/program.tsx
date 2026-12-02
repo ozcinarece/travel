@@ -35,7 +35,7 @@ import {
 } from '@/components/plan/PlanListesi';
 import { PuanSayfasi } from '@/components/program/PuanSayfasi';
 import { SecimMenusu, type SecimSecenegi } from '@/components/program/SecimMenusu';
-import { GunSilSayfasi } from '@/components/plan/GunSilSayfasi';
+import { GunMenusuSayfasi } from '@/components/plan/GunMenusuSayfasi';
 import { PlanGenel, PlanGunDetayi, PlanHaritasi, GENEL_HARITA_BOY, GUN_HARITA_BOY, type YuzV13 } from '@/components/plan/PlanV13';
 import { PlanHazirV13 } from '@/components/plan/PlanHazirV13';
 import { DurakCekmecesi } from '@/components/gezi/DurakCekmecesi';
@@ -50,12 +50,13 @@ import { useDavetPaylas } from '@/features/davet/paylas';
 import { useDavetiyeKartiniYaz } from '@/features/davet/sorgular';
 import { OTEL_SERIT_ONEKI } from '@/features/konaklama/otelSeridi';
 import { useGunOteliKaydet, useKonaklamalar, useTumGunlereOtel } from '@/features/konaklama/sorgular';
-import { useDuragaAta, useDuraklar, useDurakKaldir, useGunEkle, useGunler, useGunSil } from '@/features/gunler/sorgular';
+import { useDuragaAta, useDuraklar, useDuraklariTasi, useDurakKaldir, useGunEkle, useGunKaldirmayiGeriAl, useGunler, useGunuKaldir } from '@/features/gunler/sorgular';
 import { olayYaz, sehirEslestir, useSehirler, useSehirYerleri } from '@/features/icerik/sorgular';
 import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
 import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/features/mekanlar/sorgular';
 import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
+import { GUN_GERI_AL_MS, gunGeriAlMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
 import { bosGunMetni, cagiriyorMetni, davetiyeKartGunleri, hazirCubuklari, hazirTarihSatiri } from '@/features/plan/planHazir';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
@@ -185,12 +186,6 @@ export default function ProgramEkrani() {
   );
 }
 
-/** "Pazartesi 12 Ekim" / "1. gün". */
-/** #554 KK5: "Cuma 27" (tarihsizse "Gün 3"). */
-function gunSilBasligi(gun: Gun): string {
-  return gun.date ? `${GUNLER[haftaGunu(gun.date)]} ${parcala(gun.date).gun}` : t('geziSayfasi.gunNo', { n: gun.index });
-}
-
 /** #582 KK3: "Pzt kapalı" (gün kısaltması günün tarihinden) ve ekran okuyucu için "Pazartesi kapalı"; kapalı değilse ya da saat
  * bilinmiyorsa null (Ürün kararı: KK3 yalnız saat biliniyorsa; liste saat için Google'a istek atmaz). */
 function kapaliUyarisi(tarih: string | null, periyotlar: Periyot[] | null | undefined): { kisa: string; uzun: string } | null {
@@ -270,7 +265,9 @@ function ProgramSekmesi({
   const siraYaz = useSiraYaz(seyahat.id);
   const gunGuncelle = useGunGuncelle(seyahat.id);
   const gunEkle = useGunEkle(seyahat.id);
-  const gunSil = useGunSil(seyahat.id);
+  const gunuKaldirMut = useGunuKaldir(seyahat.id);
+  const gunGeriAlMut = useGunKaldirmayiGeriAl(seyahat.id);
+  const duraklariTasiMut = useDuraklariTasi(seyahat.id);
   const ata = useDuragaAta(seyahat.id);
   const mekanGuncelle = useMekanGuncelle(seyahat.id);
   const mekanSil = useMekanSil(seyahat.id);
@@ -579,29 +576,73 @@ function ProgramSekmesi({
     const yeni = Math.min(480, Math.max(15, m.default_minutes + fark));
     if (yeni !== m.default_minutes) guvenli(() => mekanGuncelle.mutateAsync({ id: m.id, default_minutes: yeni }));
   };
-  // #554 KK4–KK5: ⋯ → "Günü sil" ve sekmeye uzun basma aynı onay çekmecesini açar (sistem uyarısı yerine).
-  // #570 KK4: tek gün kaldıysa silme yok — ⋯ satırı pasif, uzun basma bir şey yapmaz (sistem uyarısı kalktı).
-  const [silinecekGun, setSilinecekGun] = useState<Gun | null>(null);
+  // #905 KK1 (kanvas `Plan_v31_GunKaldir`): gün menüsü sayfası — gün detayının "Düzenle"si, genel bakışın ⋯ "Günü sil"i ve
+  // haritada gün çipine uzun basma açar (#554'ün onay çekmecesinin yerine; onay yerine 5 sn "Geri al"). 1 günlük gezide
+  // "Bu günü kaldır" pasif (KK2).
+  const [menuGun, setMenuGun] = useState<Gun | null>(null);
   const tekGun = gunler.length <= 1;
-  const gunuSil = (g: Gun) => {
-    if (tekGun) return;
-    setSilinecekGun(g);
+  // #570 KK8: iOS'ta kapanmakta olan Modal'ın üstüne ikinci Modal açılmayabilir; ⋯'den gelen gün menüsü ve gün menüsünden
+  // gelen gün seçimi, ilk Modal'ın `onDismiss`'inde (500 ms yedekli) açılır.
+  const gunMenusuAcici = useModalKapaninca(setMenuGun);
+  const menudenGunMenusu = (g: Gun) => {
+    if (Platform.OS === 'ios') gunMenusuAcici.iste(g);
+    else setMenuGun(g);
   };
-  // #570 KK8: iOS'ta kapanmakta olan ⋯ Modal'ının üstüne ikinci Modal açılmayabilir; onay, ilk Modal'ın `onDismiss`'inde
-  // açılır. `onDismiss` 500 ms içinde gelmezse yedek zamanlayıcı açar (tek bayrak, ikisi birden açmaz).
-  const silOnayi = useModalKapaninca(setSilinecekGun);
-  const menudenGunuSil = (g: Gun) => {
-    if (tekGun) return;
-    if (Platform.OS === 'ios') silOnayi.iste(g);
-    else setSilinecekGun(g);
+  const [tasinacakGun, setTasinacakGun] = useState<Gun | null>(null);
+  const tasiAcici = useModalKapaninca(setTasinacakGun);
+  // KK3 · KK4: "3. gün kaldırıldı · Geri al" / "3. gün eklendi · Geri al" (5 sn).
+  const [gunBandi, setGunBandi] = useState<{ metin: string; geriAl: () => Promise<unknown>; sayac: number } | null>(null);
+  useEffect(() => {
+    if (!gunBandi) return;
+    const z = setTimeout(() => setGunBandi(null), GUN_GERI_AL_MS);
+    return () => clearTimeout(z);
+  }, [gunBandi]);
+  const gunBandiGoster = (metin: string, geriAl: () => Promise<unknown>) => setGunBandi((o) => ({ metin, geriAl, sayac: (o?.sayac ?? 0) + 1 }));
+  const gunBandiniGeriAl = () => {
+    const b = gunBandi;
+    setGunBandi(null);
+    if (b) guvenli(b.geriAl);
   };
-  const gunuSilOnayla = (g: Gun) => {
-    setSilinecekGun(null);
-    // #667: gün detayından silinen gün başka bir günün detayına düşürmesin; genel bakışa dönülür.
+  // KK2: gün sunucuda kaldırılır (durakları Listem'e, sonrakiler bir öne, bitiş bir gün geri); KK3: Geri al eski yerine koyar.
+  const gunuKaldir = (g: Gun) => {
+    setMenuGun(null);
+    if (tekGun) return;
+    // #667: gün detayından kaldırılan gün başka bir günün detayına düşürmesin; genel bakışa dönülür.
     setGunDetayi(false);
     if (seciliGunId === g.id) setSeciliGunId(null);
-    guvenli(() => gunSil.mutateAsync({ gun: g, gunler, startDate: seyahat.start_date }));
+    guvenli(async () => {
+      const kayit = await gunuKaldirMut.mutateAsync(g.id);
+      gunBandiGoster(gunGeriAlMetni('kaldirildi', g.index), () => gunGeriAlMut.mutateAsync(kayit));
+    });
   };
+  // KK4: gün eklenince "N. gün eklendi · Geri al"; Geri al eklenen günü kaldırır.
+  const gunEkleGeriAlinir = () =>
+    guvenli(async () => {
+      const yeni = await gunEkle.mutateAsync({ gunler, startDate: seyahat.start_date });
+      gunBandiGoster(gunGeriAlMetni('eklendi', yeni.index), () => gunuKaldirMut.mutateAsync(yeni.id));
+    });
+  // KK1: "Durakları başka güne taşı" — gün seçimi (diğer günler), duraklar aynı sırayla hedef günün sonuna.
+  const duraklariTasi = (g: Gun) => {
+    setMenuGun(null);
+    if (Platform.OS === 'ios') tasiAcici.iste(g);
+    else setTasinacakGun(g);
+  };
+  const tasiSecenekleri: SecimSecenegi[] = tasinacakGun
+    ? gunler
+        .filter((g) => g.id !== tasinacakGun.id)
+        .map((g) => ({
+          etiket: `${t('program.guneAl', { n: g.index })} · ${gunBasligi(g)}`,
+          onPress: () =>
+            guvenli(() =>
+              duraklariTasiMut.mutateAsync({
+                duraklar: duraklar.filter((d) => d.day_id === tasinacakGun.id),
+                hedefGunId: g.id,
+                hedefDuraklar: duraklar.filter((d) => d.day_id === g.id),
+              }),
+            ),
+        }))
+    : [];
+  const menuDurakSayisi = menuGun ? duraklar.filter((d) => d.day_id === menuGun.id).length : 0;
 
   // #140 KK10 "Gerideyiz": yalnız konum açıkken. Buradaysan gerçek varış (arrived_at), yoldaysan şu an + kalan yol (kuş uçuşu
   // kestirimi, seçilen mod). "Saatleri kaydır": önceki durağın ayrılışı (ilk durakta günün başlangıcı) geri çekilir.
@@ -707,6 +748,8 @@ function ProgramSekmesi({
   // Kart ekranda (mekan paneli açıkken kart çizilmez).
   const geziKartiGorunur = geziKartiAcik && !seciliMekan;
   const [geziKartiH, setGeziKartiH] = useState(0);
+  // Çıkar'ın ve günün (#905) Geri al bantları: haritada gezi kartı açıkken kartın üstünde, yoksa sekme çubuğunun üstünde.
+  const geriAlBandiAlt = harita && geziKartiAcik ? 12 + (geziKartiH || GEZI_KARTI_TAHMINI) + 8 : 80;
   // #871: yalnız kartın yüksekliği (Konumum hariç) — harita alt dolgusu (Google logosu kartın üstünde).
   const [geziKartH, setGeziKartH] = useState(0);
   const kartAc = (durakId: string) => {
@@ -1467,8 +1510,9 @@ function ProgramSekmesi({
     <PlanGunDetayi
       baslik={gunBasligiV13(gun)}
       onGeri={() => setGunDetayi(false)}
-      // KK4: "Düzenle" — sırala (sürükle) ve çıkar (uzun bas → Günden çıkar): mevcut "Sırayı düzenle" listesi.
-      onDuzenle={planSatir.length > 0 ? sirayiDuzenle : null}
+      // #905 KK1: "Düzenle" gün menüsünü açar (boş günde de: yanlışlıkla eklenen gün kaldırılabilsin). Tek günlük gezide
+      // menüde yapılabilecek bir şey yok (iki satır da pasif): "Düzenle" gizli.
+      onDuzenle={tekGun ? null : () => setMenuGun(gun)}
       harita={
         <PlanHaritasi
           boy={GUN_HARITA_BOY}
@@ -1587,8 +1631,8 @@ function ProgramSekmesi({
                   setAcikBacak(null);
                   setSeciliGunId(id);
                 }}
-                onUzunBas={gunuSil}
-                onEkle={() => guvenli(() => gunEkle.mutateAsync({ gunler, startDate: seyahat.start_date }))}
+                onUzunBas={setMenuGun}
+                onEkle={gunEkleGeriAlinir}
                 ekleniyor={gunEkle.isPending}
               />
             )}
@@ -1751,26 +1795,33 @@ function ProgramSekmesi({
             ? [
                 // #534 KK1: ⋯ → Sırayı düzenle ve gün ayarları.
                 { etiket: t('plan.sirayiDuzenle'), onPress: sirayiDuzenle },
-                { etiket: t('plan.gunEkle'), onPress: () => guvenli(() => gunEkle.mutateAsync({ gunler, startDate: seyahat.start_date })) },
+                { etiket: t('plan.gunEkle'), onPress: gunEkleGeriAlinir },
                 { etiket: t('program.kisaRota'), onPress: enKisaRotayaDiz, pasif: !gun.order_manual },
                 { etiket: t('program.liste.baslangic'), onPress: () => setBaslangicMenu(true) },
                 { etiket: t('gunOteli.menu'), onPress: otelAc },
-                // #554 KK4: en altta çizgiyle ayrık, kırmızı "Günü sil".
-                { etiket: t('gunler.gunuSil'), onPress: () => menudenGunuSil(gun), tehlike: true, ayrac: true, pasif: tekGun, ipucu: tekGun ? t('gunler.sonGun') : undefined },
+                // #554 KK4: en altta çizgiyle ayrık, kırmızı "Günü sil" → #905 KK1: gün menüsü.
+                // #570 KK4: tek günlük gezide pasif, ipucu "Tek gün silinemez.".
+                { etiket: t('gunler.gunuSil'), onPress: () => menudenGunMenusu(gun), tehlike: true, ayrac: true, pasif: tekGun, ipucu: tekGun ? t('gunler.sonGun') : undefined },
               ]
             : []
         }
         onKapat={() => setListeMenuAcik(false)}
-        onKapandi={silOnayi.kapandi}
+        onKapandi={gunMenusuAcici.kapandi}
       />
-      <GunSilSayfasi
-        gun={silinecekGun}
-        baslik={silinecekGun ? gunSilBasligi(silinecekGun) : ''}
-        durakSayisi={silinecekGun ? duraklar.filter((d) => d.day_id === silinecekGun.id).length : 0}
-        sonGun={silinecekGun ? !gunler.some((g) => g.index > silinecekGun.index) : true}
-        onSil={gunuSilOnayla}
-        onKapat={() => setSilinecekGun(null)}
+      <GunMenusuSayfasi
+        acik={!!menuGun}
+        baslik={menuGun ? gunMenusuBasligi(menuGun) : ''}
+        renkNokta={gunRengi(menuGun?.index ?? 1)}
+        durakSayisi={menuDurakSayisi}
+        aciklama={gunMenusuAciklamasi(menuDurakSayisi, gunler.length)}
+        tasiPasif={menuDurakSayisi === 0 || tekGun}
+        kaldirPasif={tekGun}
+        onTasi={() => menuGun && duraklariTasi(menuGun)}
+        onKaldir={() => menuGun && gunuKaldir(menuGun)}
+        onKapat={() => setMenuGun(null)}
+        onKapandi={tasiAcici.kapandi}
       />
+      <SecimMenusu acik={!!tasinacakGun} gorunus="v7p" baslik={t('gunMenusu.hedefGun')} secenekler={tasiSecenekleri} onKapat={() => setTasinacakGun(null)} />
       {/* #140: başlangıç saati — 15 dk adımla (kalış süresi gibi); saatler yuvarlanmadan yeniden akar. */}
       <SecimMenusu
         acik={baslangicMenu}
@@ -1811,7 +1862,9 @@ function ProgramSekmesi({
       ) : null}
       {/* #667 KK5: bugünün gün detayında durak çekmecesi ve Çıkar'ın Geri al bandı (Gezi sayfasındakiyle aynı). #310: gezi günü
           haritasında da (diğer durağın pini çekmeceyi açar). */}
-      {(!harita || geziModu) && geriAlinabilir.bekleyen ? <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={harita && geziKartiAcik ? 12 + (geziKartiH || GEZI_KARTI_TAHMINI) + 8 : 80} /> : null}
+      {(!harita || geziModu) && geriAlinabilir.bekleyen ? <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={geriAlBandiAlt} /> : null}
+      {/* #905 KK3 · KK4: gün kaldırıldı / eklendi — Plan'daki Çıkar'ın Geri al bandıyla aynı (kanvas 21). */}
+      {gunBandi && !geriAlinabilir.bekleyen ? <GeriAlBandi metin={gunBandi.metin} olay={gunBandi.sayac} onGeriAl={gunBandiniGeriAl} alt={geriAlBandiAlt} /> : null}
       <DurakCekmecesi
         acik={cekmeceAcik && !!cekmeceKart}
         onKapat={cekmeceyiKapat}

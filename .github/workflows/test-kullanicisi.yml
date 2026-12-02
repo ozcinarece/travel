@@ -1,0 +1,146 @@
+name: test-kullanicisi
+
+# #995 Test kullanıcısı: gerçek web uygulamasını (yayındaki web çıktısı = main'in web-yayin çıktısı, gerçek Supabase, gerçek Google
+# Haritalar web anahtarı) telefon boyutunda (390×844, dokunmatik) bir test hesabıyla kullanır. Her adımda adlandırılmış ekran
+# görüntüsü, bütün koşunun videosu ve ozet.json (adım, süre, hata, konsol hataları) artifact olarak 7 gün tutulur.
+# Görüntüler ve video yalnız TEST_KULLANICISI_SIFRE ile şifreli yüklenir (secret yoksa yalnız ozet.json); Google haritası
+# içerdikleri için repoya ya da issue'ya EKLENMEZ (KK6). Kullanım ve şifre çözme: docs/ekip/test-kullanicisi.md.
+#
+# Giriş (uygulamaya giriş ekranı ya da şifre yolu eklenmez): service_role anahtarı çalışma anında Yönetim API'sinden alınır ve
+# maskelenir; Admin API test kullanıcısını oluşturur ya da bulur ve tek kullanımlık giriş bağlantısı üretir; oturum o bağlantının
+# dönüşünden alınıp tarayıcıya verilir (scripts/test-kullanicisi.mjs). Gerekli secret: SUPABASE_ACCESS_TOKEN (var olan).
+# Görüntüler için secret: TEST_KULLANICISI_SIFRE (Ece tanımlar). İsteğe bağlı depo değişkenleri: APP_DOMAIN (web-yayin ile aynı), TEST_KULLANICISI_EPOSTA (varsayılan test-kullanicisi@APP_DOMAIN;
+# `test-kullanicisi@…` ya da `test-kullanicisi+…@…` olmalı, değilse betik hiçbir hesaba dokunmadan durur. Var olan hesap yalnız
+# test_hesabi zaten true ise kullanılır).
+on:
+  workflow_dispatch:
+    inputs:
+      senaryo:
+        description: 'hepsi ya da virgüllü numara/ad: 3 harita, 4 plan, 5 canta, 6 harcama, 7 paylas (1 giriş ve 2 gezi kurma her zaman)'
+        default: hepsi
+        type: string
+      sehir:
+        description: Gezi kurulacak şehir
+        default: bolu
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-kullanicisi
+  cancel-in-progress: false
+
+jobs:
+  kos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_PROJECT_REF: xwqeobelyeuzoxyuvauw
+      # Yayımlanabilir anahtar (web-yayin'deki gibi herkese açık).
+      SUPABASE_ANON_KEY: sb_publishable_XB3vg3rrcdIK9Bafkv-Uug_G-5IEyyN
+      TK_ADRES: https://${{ vars.APP_DOMAIN || 'gezi-web.pages.dev' }}
+      TK_EPOSTA: ${{ vars.TEST_KULLANICISI_EPOSTA || format('test-kullanicisi@{0}', vars.APP_DOMAIN || 'gezi-web.pages.dev') }}
+      # Çalışma klasörüne göre (artifact yolu); oturum dosyasının yolu ilk adımda RUNNER_TEMP'ten (iş düzeyinde `runner` yok).
+      TK_CIKTI: test-kullanicisi-cikti
+      TK_SENARYO: ${{ inputs.senaryo }}
+      TK_SEHIR: ${{ inputs.sehir }}
+    steps:
+      - name: Oturum dosyasının yeri
+        run: echo "TK_OTURUM=$RUNNER_TEMP/tk-oturum.json" >> "$GITHUB_ENV"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      # Secret'lar yalnız onlara ihtiyaç duyan adımda (npm ci sırasındaki install betikleri okuyamasın).
+      - run: npm ci
+      - name: Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test hesabı, giriş ve eski gezilerin silinmesi
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "::error::SUPABASE_ACCESS_TOKEN secret'ı tanımlı değil"; exit 1; fi
+          node scripts/test-kullanicisi.mjs hazirla
+      # Bu adımda secret yok; oturum yalnız RUNNER_TEMP'teki dosyada (artifact klasörü dışında).
+      - name: Senaryolar
+        run: npx playwright test -c e2e/test-kullanicisi/playwright.config.ts
+      - name: Koşu sonu temizliği
+        if: always()
+        run: node scripts/test-kullanicisi.mjs temizle
+      # KK5: artifact'ta oturum token'ı ya da bilinen gizli biçimler olmamalı. Playwright'ın sayfa özeti (error-context.md) ve
+      # iç dosyaları yüklenmez; token'lar bütün dosyalarda (video ve görüntüler dahil) aranır, bulunan dosya silinir.
+      - name: Artifact denetimi
+        if: always()
+        run: |
+          mkdir -p "$TK_CIKTI"
+          find "$TK_CIKTI" \( -name 'error-context.md' -o -name '.last-run.json' -o -name 'trace.zip' \) -delete
+          if [ -f "$TK_OTURUM" ]; then
+            node -e '
+              const fs = require("fs"); const path = require("path");
+              const o = JSON.parse(fs.readFileSync(process.env.TK_OTURUM, "utf8")).oturum ?? {};
+              const aranan = [o.access_token, o.refresh_token].filter((x) => typeof x === "string" && x.length >= 8);
+              const gez = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? gez(path.join(d, e.name)) : [path.join(d, e.name)]);
+              let n = 0;
+              for (const f of gez(process.env.TK_CIKTI)) {
+                const b = fs.readFileSync(f);
+                const metin = /\.(json|md|txt|html)$/.test(f) ? b.toString("utf8") : "";
+                if (aranan.some((t) => b.includes(t)) || /eyJ[\w-]{10,}\.[\w-]{10,}\.|sb_secret_|refresh_token=/.test(metin)) { fs.rmSync(f); n += 1; console.log("::warning::gizli değer içeren dosya silindi: " + path.basename(f)); }
+              }
+              console.log(`denetlenen klasör temiz (${n} dosya silindi)`);
+            '
+          fi
+          rm -f "$TK_OTURUM"
+      # KK6: repo herkese açık; açık bir deponun artifact'ını her GitHub kullanıcısı indirebilir. Ekran görüntüleri ve video
+      # (Google haritası içerir) yalnız TEST_KULLANICISI_SIFRE ile şifreli yüklenir (AES-256-CBC, PBKDF2; parola ortamdan,
+      # komut satırında değil). Secret yoksa yalnız ozet.json yüklenir (Google içeriği yok) ve iş özetine not düşülür.
+      - name: Görüntüleri şifrele
+        if: always()
+        shell: bash
+        env:
+          TK_SIFRE: ${{ secrets.TEST_KULLANICISI_SIFRE }}
+        run: |
+          mkdir -p "$TK_CIKTI"
+          cd "$TK_CIKTI"
+          if [ -z "$(find . -mindepth 1 -maxdepth 1 ! -name ozet.json -print -quit)" ]; then echo "yüklenecek görüntü yok"; exit 0; fi
+          if [ -n "$TK_SIFRE" ]; then
+            find . -mindepth 1 -maxdepth 1 ! -name ozet.json -printf '%P\0' \
+              | tar --null -czf - -T - \
+              | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:TK_SIFRE -out "$RUNNER_TEMP/goruntuler.tar.gz.enc"
+            find . -mindepth 1 -maxdepth 1 ! -name ozet.json -exec rm -rf {} +
+            mv "$RUNNER_TEMP/goruntuler.tar.gz.enc" .
+            echo "ekran görüntüleri ve video şifrelendi: goruntuler.tar.gz.enc"
+          else
+            find . -mindepth 1 -maxdepth 1 ! -name ozet.json -exec rm -rf {} +
+            echo "::warning::TEST_KULLANICISI_SIFRE secret'ı yok; ekran görüntüleri ve video yüklenmedi (yalnız ozet.json)."
+            {
+              echo "> **Ekran görüntüleri ve video yüklenmedi:** \`TEST_KULLANICISI_SIFRE\` secret'ı tanımlı değil. Görüntülerde Google"
+              echo "> haritası var ve depo herkese açık; şifresiz yüklenmez. Secret'ı Ece tanımlar (docs/ekip/test-kullanicisi.md)."
+              echo
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Özet
+        if: always()
+        run: |
+          f="$TK_CIKTI/ozet.json"
+          [ -f "$f" ] || { echo "ozet.json yok" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          node -e '
+            const o = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const s = [`### Test kullanıcısı (#995)`, `- tamam ${o.sonuc.tamam} · hata ${o.sonuc.hata} · atlandı ${o.sonuc.atlandi} · ${Math.round(o.toplam_ms / 1000)} sn`,
+              `- Google: Maps JS ${o.google.maps_js} · yer ${o.google.places} · otomatik tamamlama ${o.google.otomatik_tamamlama} · rota ${o.google.rota}`, "",
+              "| # | senaryo | adım | durum | dokunuş → değişiklik | sonuç |", "|---|---|---|---|---|---|",
+              ...o.adimlar.map((a) => `| ${a.no} | ${a.senaryo} | ${a.adim.replace(/\|/g, "/")} | ${a.durum} | ${a.sure_ms ?? "-"} ms | ${a.tamam_ms ?? "-"} ms |`)];
+            console.log(s.join("\n"));
+          ' "$f" >> "$GITHUB_STEP_SUMMARY"
+      # KK6: 7 gün. İçerik: ozet.json + (secret varsa) şifreli goruntuler.tar.gz.enc. Repoya ya da issue'ya eklenmez.
+      - name: Artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-kullanicisi-${{ github.run_number }}
+          path: test-kullanicisi-cikti/
+          retention-days: 7
+          if-no-files-found: warn

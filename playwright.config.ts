@@ -9,6 +9,8 @@ const PORT = Number(process.env.E2E_PORT ?? 4310);
 
 export default defineConfig({
   testDir: 'e2e',
+  // #995: gerçek ortamda çalışan test kullanıcısı senaryoları yalnız kendi iş akışında (e2e/test-kullanicisi/playwright.config.ts).
+  testIgnore: ['**/test-kullanicisi/**'],
   timeout: 60_000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',

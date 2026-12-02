@@ -1,7 +1,7 @@
 {
   "il": "Nevşehir",
   "slug": "nevsehir",
-  "guncelleme": "2026-12-01",
+  "guncelleme": "2026-12-02",
   "oneriler": [
     {
       "sira": 1,
@@ -608,6 +608,61 @@
       "neden": "Göremeli kadınların işlettiği kafe; gözleme, çay ve sade kahvaltı",
       "osm": "node/10235794409",
       "place_id": "ChIJw27MfidpKhURKIBbd5zUVX8"
+    },
+    {
+      "sira": 47,
+      "ad": "Aktepe gün batımı tepesi",
+      "kategori": "manzara",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 13,
+      "neden": "Göreme'nin hemen üstünde; akşam vadilerin kızardığını, sabah balonları buradan izlersin",
+      "osm": "node/249610411",
+      "place_id": "ChIJq6t3RwBpKhURcOgcFf8uNSI"
+    },
+    {
+      "sira": 48,
+      "ad": "Kayaşehir",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Nevşehir Kalesi'nin eteğinde kayaya oyulmuş yamaç yerleşimi; tünelleri ve at ahırı gezilir",
+      "osm": "way/1558824637",
+      "place_id": "ChIJAbKUvtNvKhURs1FdTPibUzA"
+    },
+    {
+      "sira": 49,
+      "ad": "Aynalı Kilise",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 12,
+      "neden": "Göreme'nin dışındaki kaya kilisesi; arkasındaki dar tünellerde fenerle dolaşırsın",
+      "osm": "node/4534460789",
+      "place_id": "ChIJiWyeKQBpKhUR4i3PcXFo99Y"
+    },
+    {
+      "sira": 50,
+      "ad": "Meskendir Vadisi",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 13,
+      "neden": "Açık Hava Müzesi'nin yanından başlayan kolay yürüyüş; peribacaları ve güvercinlikler",
+      "osm": "node/9395241384",
+      "place_id": "ChIJA4hojp1nKhURdZbu04IUMks"
     }
   ]
 }

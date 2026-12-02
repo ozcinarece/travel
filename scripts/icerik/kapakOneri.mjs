@@ -9,7 +9,7 @@
 // Loglara yalnız slug, kaynak, lisans kısa adı ve sayı yazılır (hepsi herkese açık; Google verisi değil).
 import { createHash } from 'node:crypto';
 
-import { adresOzeti, commonsAdresNormal, EN_BUYUK_KAPAK, kapakIndir } from './kapak.mjs';
+import { adresOzeti, COMMONS_INDIRME_HOSTLARI, commonsAdresNormal, commonsIndirmeAdresiDuz, EN_BUYUK_KAPAK, kapakIndir } from './kapak.mjs';
 
 export const EN_COK_ONERI = 3;
 export const ONERI_ALANLARI = ['kaynak', 'kaynak_url', 'sayfa_url', 'lisans', 'yazar', 'atif'];
@@ -17,6 +17,8 @@ export const KAPAK_KENAR = 1600;
 /** #916: Commons'tan istenen küçük boy standart bir basamak (1920); WebP adımı uzun kenarı `KAPAK_KENAR`'a indirir. */
 export const ONERI_COMMONS_GENISLIK = 1920;
 export const ADAY_KOVA = 'kapak-aday';
+/** #916 KK7: teşhis iletisinde izinli Commons indirme adresleri. */
+const COMMONS_KABUL = COMMONS_INDIRME_HOSTLARI.map((h) => `https://${h}`).join(' ya da ');
 /** `kapak_atif.kaynak_url` (= sayfa_url) DB'de en çok 500 karakter. */
 const EN_UZUN_URL = 500;
 
@@ -29,6 +31,8 @@ const NC_ND = /\bNC\b|\bND\b|non-?commercial|no-?deriv/i;
 const GOOGLE = /(^|\.)(google|googleusercontent|gstatic|ggpht|googleapis)\.[a-z.]+$/i;
 
 const ADRES = {
+  // #916: `kaynak_url` planın beyan ettiği asıl dosya adresidir (indirme adresi değil); DB kısıtı
+  // (20270109100000_kapak_onerileri.sql) yalnız `upload.wikimedia.org` kabul ettiği için burada genişlemez.
   commons: { dosya: (u) => u.hostname === 'upload.wikimedia.org', sayfa: (u) => u.hostname === 'commons.wikimedia.org' && u.pathname.startsWith('/wiki/File:') },
   pexels: {
     dosya: (u) => u.hostname === 'images.pexels.com' && /^\/photos\/\d+\/[^/]+$/.test(u.pathname),
@@ -165,7 +169,7 @@ export function yazarNormal(ad) {
 /**
  * Commons önerisinin beyanı Commons'ın kendi bilgisiyle tutmalı (dosya var; lisans aynı ve kabul edilir; yazar aynı —
  * planın `yazar`ı onayda `kapak_atif`'e yazılır, yanlış ad CC BY ihlali olur). Döner hata listesi; uyan önerilere
- * indirme adresi (`indir`: Commons'ın 1920 px standart küçük boyu, upload.wikimedia.org; #916) eklenir.
+ * indirme adresi (`indir`: Commons'ın 1920 px standart küçük boyu, `COMMONS_INDIRME_HOSTLARI`; #916) eklenir.
  * `bilgi`: `commonsBilgisi` (kapak.mjs) sonucu.
  */
 export function commonsUyumu(istekler, bilgi) {
@@ -179,9 +183,9 @@ export function commonsUyumu(istekler, bilgi) {
     else if (b.lisans !== i.lisans) hatalar.push(`${kod}: planda ${i.lisans}, Commons'ta ${b.lisans}; planı düzelt`);
     else if (!yazarNormal(b.yazar)) hatalar.push(`${kod}: Commons'ta yazar yok (Artist, Credit ve Attribution boş); atıfsız yüklenmez`);
     else if (yazarNormal(b.yazar) !== yazarNormal(i.yazar)) hatalar.push(`${kod}: planda yazar "${i.yazar}", Commons'ta "${yazarNormal(b.yazar)}"; planda yazar ve atıfı Commons'taki adla düzelt`);
-    else if (!/^https:\/\/upload\.wikimedia\.org\//.test(commonsAdresNormal(b.kucukUrl) ?? '')) {
+    else if (!commonsIndirmeAdresiDuz(commonsAdresNormal(b.kucukUrl))) {
       // #916 KK5: nedeni yaz — adres yok ya da yalnız şeması/host'u ve hangi alandan geldiği (yol ve sorgu yazılmaz).
-      if (b.kucukUrl) hatalar.push(`${kod}: indirme adresi izinli değil (${b.kucukKaynak ?? 'adres'}: ${adresOzeti(b.kucukUrl)}); yalnız https://upload.wikimedia.org kabul edilir, yeniden denemek düzeltmez: başka dosya seç ya da #916'ya yaz`);
+      if (b.kucukUrl) hatalar.push(`${kod}: indirme adresi izinli değil (${b.kucukKaynak ?? 'adres'}: ${adresOzeti(b.kucukUrl)}); yalnız ${COMMONS_KABUL} kabul edilir, yeniden denemek düzeltmez: başka dosya seç ya da #916'ya yaz`);
       else hatalar.push(`${kod}: indirme adresi alınamadı (adres yok${b.kucukHata ? `; Commons: ${b.kucukHata}` : ''}); başka dosya seç ya da sonra yeniden dene`);
     } else i.indir = commonsAdresNormal(b.kucukUrl);
   }
@@ -200,15 +204,16 @@ export function pexelsIndirmeAdresi(kaynakUrl) {
   return u.toString();
 }
 
-/** İndirme yalnız iki CDN'den: upload.wikimedia.org (Commons) ve images.pexels.com (Pexels). */
+/** İndirme yalnız Commons sunucularından (`COMMONS_INDIRME_HOSTLARI`, kapak.mjs) ve images.pexels.com'dan (#916 KK7). */
+export const ONERI_INDIRME_HOSTLARI = Object.freeze([...COMMONS_INDIRME_HOSTLARI, 'images.pexels.com']);
 export function oneriIndirmeUygun(adres) {
   const u = adresAl(adres);
-  return !!u && (u.hostname === 'upload.wikimedia.org' || u.hostname === 'images.pexels.com');
+  return !!u && ONERI_INDIRME_HOSTLARI.includes(u.hostname);
 }
 
-/** Tek dosya indirir: yalnız iki CDN, yönlendirme izlenmez, en çok 5 MB (başlık yoksa akış 5 MB'ta kesilir; kapak.mjs). */
+/** Tek dosya indirir: yalnız `ONERI_INDIRME_HOSTLARI`, yönlendirme izlenmez, en çok 5 MB (başlık yoksa akış 5 MB'ta kesilir; kapak.mjs). */
 export function oneriIndir(adres, { fetchFn = fetch } = {}) {
-  return kapakIndir(adres, { fetchFn, uygun: oneriIndirmeUygun, hata: 'adres izinli değil (yalnız upload.wikimedia.org, images.pexels.com)' });
+  return kapakIndir(adres, { fetchFn, uygun: oneriIndirmeUygun, hata: `adres izinli değil (yalnız ${ONERI_INDIRME_HOSTLARI.join(', ')})` });
 }
 
 /** (a)–(c) adımları arasında dosya adı: yoldan türetilir (`gezi/slug/x.webp` → `gezi__slug__x`). */

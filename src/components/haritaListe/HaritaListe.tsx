@@ -26,6 +26,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { kadraj, odakIstegi } from '@/components/harita/cekirdek/kamera';
 import { googleDokunusPini, googleYeriPini, konumPini, pinBolgesi } from '@/components/harita/cekirdek/pinler';
+import { seciliHapMerkezi, zoomDelta } from '@/components/harita/geo';
 import { HaritaCekirdegi } from '@/components/harita/HaritaCekirdegi';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum, YerDokunusu } from '@/components/harita/tipler';
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
@@ -48,6 +49,7 @@ import { erisimOdagi } from '@/lib/erisimOdagi';
 import { saatEkli } from '@/lib/zaman';
 import { anaV5, haritaV32, haritaV37, renk, yazi, yerEkleV18 } from '@/theme';
 
+import { useKayanKonum } from './kayanKonum';
 import { KART_TAHMINI, UcYukseklikliSayfa } from './UcYukseklikliSayfa';
 
 /** KK2: bölge / il kadrajının kenar payları (px) — yüzen üst alanın ve kısa sayfanın üstünde. */
@@ -370,14 +372,22 @@ export function HaritaListe(p: Props) {
   }, [ekPinler, bicim, seviye, bolgeler, gecenler, listede, pinAltlari, uzakSecili, konum]);
   // #909 KK2: dokunulan Google yeri lacivert daire içinde beyaz kategori glifiyle (kart açıkken).
   // #964 KK6–KK7: cevap gelmeden dokunuşun koordinatında konum ikonlu işaret + ad; cevap gelince ikon kategoriye döner.
+  // #985 KK-ek1: cevap gelince işaret dokunuşun koordinatından Google'ın konumuna sıçramaz, kamera süresinde kayar (aynı kimlik).
+  // #1006 KK3: kaymanın anahtarı dokunuşun kimliği — Google cevabındaki `place_id` dokunuştakinden farklı olsa da işaret kayar.
+  // Dokunuş bilgisi yoksa (web) anahtar yerin kimliği: önceki kart yerinden yeni yere kayılmaz, yeni işaret yerinde çıkar.
+  const googlePinHedefi = useMemo(
+    () => (googleYer && googleVeri ? { id: googleDokunus?.id ?? googleYer.place_id, konum: { lat: googleVeri.lat, lng: googleVeri.lng } } : googleBekleyen && googleDokunus ? { id: googleDokunus.id, konum: googleDokunus.konum } : null),
+    [googleYer, googleVeri, googleBekleyen, googleDokunus],
+  );
+  const googlePinKonumu = useKayanKonum(googlePinHedefi?.id ?? null, googlePinHedefi?.konum ?? null);
   const googlePin = useMemo(
     () =>
-      googleYer && googleVeri
-        ? googleYeriPini(googlePinKimligi(googleYer.place_id), { lat: googleVeri.lat, lng: googleVeri.lng }, googleVeri.primary_type, googleVeri.ad)
-        : googleBekleyen && googleDokunus
-          ? googleDokunusPini(googlePinKimligi(googleDokunus.id), googleDokunus.konum, googleDokunus.ad)
+      googleYer && googleVeri && googlePinKonumu
+        ? googleYeriPini(googlePinKimligi(googleYer.place_id), googlePinKonumu, googleVeri.primary_type, googleVeri.ad)
+        : googleBekleyen && googleDokunus && googlePinKonumu
+          ? googleDokunusPini(googlePinKimligi(googleDokunus.id), googlePinKonumu, googleDokunus.ad)
           : null,
-    [googleYer, googleVeri, googleBekleyen, googleDokunus],
+    [googleYer, googleVeri, googleBekleyen, googleDokunus, googlePinKonumu],
   );
   const tumPinlerG = useMemo(() => (googlePin ? [...tumPinler, googlePin] : tumPinler), [tumPinler, googlePin]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin (ve #909 Google yeri) hep çizilir.
@@ -399,6 +409,20 @@ export function HaritaListe(p: Props) {
   const ilkZoom = p.ilkZoom;
   // #908 KK3 → #964 KK5: satıra dokununca pin seçilir, alt sayfa küçük yer kartına döner ve harita pini ~300 ms'de kartın
   // üstündeki haritanın ortasına alır (zoom aynı; süre `hareket.ts`, hareketi azaltta anında). Büyük sayfa yalnız "Ayrıntı".
+  // #1006 KK1: seçilen pinin hapı ekrana sığsın — kamera pini değil hapın ortasını ortalar (1 px'in boylamı görünen bölgeden;
+  // bölge gelmeden açılış zoom'undan: web'de Google zoom'u (256 px'lik dünya karosu), native'de zoom ekranın boylam açıklığına
+  // çevrilir (`Harita.native` `zoomDelta`). Harita kabın eninde (web'de pencereden dar olabilir); en yalnız ref'te (#965).
+  const genislik = pencere.width;
+  const kapEnRef = useRef(0);
+  const hapMerkezi = useCallback(
+    (y: HaritaListeYeri & Konum): Konum => {
+      const b = bolgeRef.current;
+      const en = Math.max(1, kapEnRef.current || genislik);
+      const derecePx = b ? b.lngDelta / en : zoomDelta(ilkZoom) / (Platform.OS === 'web' ? 256 : en);
+      return seciliHapMerkezi({ lat: y.lat, lng: y.lng }, { hapMetin: y.ad, hapAlt: pinAltlari.get(y.place_id) ?? '' }, derecePx);
+    },
+    [genislik, ilkZoom, pinAltlari],
+  );
   const satirBas = useCallback(
     (y: HaritaListeYeri) => {
       setVurgu(y.place_id);
@@ -406,9 +430,10 @@ export function HaritaListe(p: Props) {
       setGoogleId(null);
       if (typeof y.lat !== 'number' || typeof y.lng !== 'number') return;
       const b = bolgeRef.current;
-      setOdak((o) => odakIstegi(o, { lat: y.lat!, lng: y.lng! }, b?.zoom ?? ilkZoom, { yalnizKaydir: !!b }));
+      const merkez = hapMerkezi({ ...y, lat: y.lat, lng: y.lng });
+      setOdak((o) => odakIstegi(o, merkez, b?.zoom ?? ilkZoom, { yalnizKaydir: !!b }));
     },
-    [ilkZoom],
+    [ilkZoom, hapMerkezi],
   );
   // v33 KK5 → #964 KK5–KK6: pine ilk dokunuş — sayfa hangi yükseklikte olursa olsun alt sayfa küçük yer kartına döner (ara hal
   // yok; seçili pine yeniden dokunmak kartı açık tutar); kamera pini kartın üstüne kaydırır (zoom aynı). Satır seçili bölgede
@@ -430,7 +455,10 @@ export function HaritaListe(p: Props) {
     }
     setVurgu(id);
     setKart(id);
-    if (typeof y.lat === 'number' && typeof y.lng === 'number') setOdak((o) => odakIstegi(o, { lat: y.lat!, lng: y.lng! }, bolgeRef.current?.zoom ?? ilkZoom, { yalnizKaydir: true }));
+    if (typeof y.lat === 'number' && typeof y.lng === 'number') {
+      const merkez = hapMerkezi({ ...y, lat: y.lat, lng: y.lng });
+      setOdak((o) => odakIstegi(o, merkez, bolgeRef.current?.zoom ?? ilkZoom, { yalnizKaydir: true }));
+    }
     if (!satirlar.some((x) => x.place_id === id) && !elle) setSeciliBolge('tum');
   };
 
@@ -515,6 +543,8 @@ export function HaritaListe(p: Props) {
   );
   // Eylem istenen yere bağlı (sorgunun kimliği), Google'ın döndürdüğü `place_id`'ye değil.
   const googleHazirVeri = googleGuncel?.veri && googleEylem && googleGuncel.id === googleEylem.id ? googleGuncel.veri : null;
+  // #985 KK-ek2: cevap geldi, eylem bu çizimden sonra (efektte) yapılacak.
+  const googleBekleyenEylem = googleHazirVeri && googleEylem ? googleEylem.tur : null;
   useEffect(() => {
     if (!googleEylem || !googleHazirVeri) return;
     // Bekleyen eylem cevapla bir kez yapılır.
@@ -675,13 +705,14 @@ export function HaritaListe(p: Props) {
         }} onAyrinti={() => satirAc(kartYer)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => satirAc(kartYer) }
         : googleYer && googleVeri && haritadan
           ? // #909 KK3–KK5: Google yerinin kartı — v33 kartıyla aynı bileşen; listedeyse "✓ Eklendi" (KK4); "+ Ekle" sonrası kapanır.
-            { icerik: <YerKarti33 yer={googleYer} alt={kartAltMetni(googleYer.kategoriAdi || null, googleYer, otel, merkez)} tz={tz} listede={listede(googleYer.place_id)} mesgul={googleMesgul} ekleEtiketi={null} onEkle={() => googleEkle(googleVeri)} onAyrinti={() => haritadan.onAc(googleVeri)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => haritadan.onAc(googleVeri) }
+            // #985 KK-ek2: cevabın geldiği karede bekleyen eylem henüz yapılmadı (efektte yapılır) — o karede de Ekle / Ayrıntı meşgul.
+            { icerik: <YerKarti33 yer={googleYer} alt={kartAltMetni(googleYer.kategoriAdi || null, googleYer, otel, merkez)} tz={tz} listede={listede(googleYer.place_id)} mesgul={googleMesgul || googleBekleyenEylem === 'ekle'} ayrintiMesgul={googleBekleyenEylem === 'ayrinti'} ekleEtiketi={null} onEkle={() => googleEkle(googleVeri)} onAyrinti={() => haritadan.onAc(googleVeri)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => haritadan.onAc(googleVeri) }
           : googleBekleyen && haritadan
             ? // #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): cevap gelmeden aynı kart — alt satırlar gri çizgi (gelmezse
               // mevcut hata metni); Ekle ve Ayrıntı hemen basılır, cevap gelince yapılır.
               { icerik: <YerKarti33 yer={googleBekleyen} alt="" tz={tz} listede={listede(googleBekleyen.place_id)} mesgul={(googleEylem?.tur === 'ekle' && !googleHataMetni) || googleMesgul} ayrintiMesgul={googleEylem?.tur === 'ayrinti' && !googleHataMetni} ekleEtiketi={null} bekliyor hataMetni={googleHataMetni} onEkle={() => googleEylemIste(googleBekleyen.place_id, 'ekle')} onAyrinti={() => googleEylemIste(googleBekleyen.place_id, 'ayrinti')} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => googleEylemIste(googleBekleyen.place_id, 'ayrinti') }
             : null,
-    [kartYer, kartAcik, otel, merkez, tz, listede, kartMesgul, kartEkleEtiketi, satirDegistir, kartiKapat, satirAc, googleYer, googleVeri, haritadan, googleMesgul, googleEkle, googleBekleyen, googleEylem, googleHataMetni, googleEylemIste],
+    [kartYer, kartAcik, otel, merkez, tz, listede, kartMesgul, kartEkleEtiketi, satirDegistir, kartiKapat, satirAc, googleYer, googleVeri, haritadan, googleMesgul, googleBekleyenEylem, googleEkle, googleBekleyen, googleEylem, googleHataMetni, googleEylemIste],
   );
   const izinYok = izin === 'reddedildi';
   const konumYukleniyor = konumIstek && izin === 'verildi' && !konum;
@@ -712,6 +743,7 @@ export function HaritaListe(p: Props) {
       style={s.kap}
       testID={p.testID}
       onLayout={(e) => {
+        kapEnRef.current = e.nativeEvent.layout.width;
         const h = e.nativeEvent.layout.height;
         // KK8: klavye açıkken gelen küçülme yok sayılır.
         if (h > 0 && (!klavyeRef.current || h > alanH)) setAlanH(h);
