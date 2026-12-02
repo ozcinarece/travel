@@ -266,6 +266,29 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     await waitFor(() => expect(within(screen.getByTestId('grup-bebek')).getByText('Biberon')).toBeTruthy());
   });
 
+  it('KK6 · KK8: "Tümü"de boş banda ilk ekleme bandı yerinden oynatmaz (kutu ve "Eklendi" yerinde); kutu kapanınca dolulara geçer', async () => {
+    mockDb.tablolar.esyalar = [MAYO, FENER, HAVLU, SARJ];
+    render(sar(<EsyaListem />));
+    await waitFor(() => expect(screen.getByText('Tümü (4)')).toBeTruthy());
+    const once = ['ELEKTRONİK', 'KAMP EKİPMANI', 'KIYAFET', 'PLAJ', 'BEBEK', 'BELGELER', 'ÇOCUK', 'KİŞİSEL BAKIM', 'SAĞLIK', 'YİYECEK VE İÇECEK', 'DİĞER'];
+    expect(basliklar()).toEqual(once);
+    fireEvent.press(screen.getByRole('button', { name: 'Bebek kategorisine eşya ekle' }));
+    fireEvent.changeText(kutu(), 'Biberon');
+    fireEvent.press(ekle());
+    await waitFor(() => expect(within(screen.getByTestId('grup-bebek')).getByText('Biberon')).toBeTruthy());
+    expect(basliklar()).toEqual(once);
+    expect(within(screen.getByTestId('grup-bebek')).getByTestId('satir-ici-kutu')).toBeTruthy();
+    expect(within(screen.getByTestId('grup-bebek')).getByText('Eklendi')).toBeTruthy();
+    fireEvent.changeText(kutu(), 'Mama önlüğü');
+    fireEvent.press(ekle());
+    await waitFor(() => expect(within(screen.getByTestId('grup-bebek')).getByText('Mama önlüğü')).toBeTruthy());
+    expect(basliklar()).toEqual(once);
+    // Kutu boşken Ekle kutuyu kapatır (KK9): Bebek artık dolu bantların arasında, başlığa göre.
+    fireEvent.press(ekle());
+    await waitFor(() => expect(kutular()).toHaveLength(0));
+    expect(basliklar().slice(0, 5)).toEqual(['BEBEK', 'ELEKTRONİK', 'KAMP EKİPMANI', 'KIYAFET', 'PLAJ']);
+  });
+
   it('KK2: satıra dokununca düzenle sayfası açılır, kaydedince eşya güncellenir', async () => {
     mockDb.tablolar.esyalar = [MAYO];
     render(sar(<EsyaListem />));

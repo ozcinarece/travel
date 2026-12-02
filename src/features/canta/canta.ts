@@ -217,21 +217,25 @@ export function yenilerOnde<T extends { ad: string; kategori: string | null; kat
  * boş listeye ekleme bandın artısından; Ürün kararı, PR #942 inceleme 2). Boş bantlar dolu bantlardan sonra gelir. Süzgeç
  * seçiliyken süzgeçten sonra boş kalan bant gizlenir. `muaf` (bu açılışta eklenenlerin vurgu anahtarları) süzgeçten bağımsız
  * görünür. Her iki kümede sıra `kategoriGruplari` ile aynı (başlığa göre, "Diğer" en sonda).
+ * KK6 · KK8: yalnız bu açılışta eklenenlerle dolan bant yerinde (boşların arasında) kalır; açık kutu ve "Eklendi" satırı ekrandan
+ * kaçmaz. Kutu kapanınca (`muaf` sıfırlanır) dolu bantların arasına geçer.
  */
 export function profilGruplari(esyalar: readonly Esya[], ozel: readonly OzelKategori[], suzgec: Suzgec, muaf: readonly string[] = []): Grup<Esya>[] {
   const suzulen = new Set(suz(esyalar, suzgec));
-  const dolu = kategoriGruplari(
+  const gruplar = kategoriGruplari(
     esyalar.filter((e) => suzulen.has(e) || muaf.includes(vurguAnahtari(e))),
     ozel,
   );
-  if (suzgec !== 'tumu') return dolu;
-  const var_ = new Set(dolu.map((g) => g.anahtar));
+  if (suzgec !== 'tumu') return gruplar;
+  const yalnizYeni = (g: Grup<Esya>) => g.ogeler.every((e) => muaf.includes(vurguAnahtari(e)));
+  const dolu = gruplar.filter((g) => !yalnizYeni(g));
+  const var_ = new Set(gruplar.map((g) => g.anahtar));
   const bos: Grup<Esya>[] = [
-    ...SECICI_KATEGORILERI.map((k) => ({ kategori: k as string, kategori_id: null })),
-    ...ozel.map((o) => ({ kategori: null, kategori_id: o.id })),
-  ]
-    .filter((k) => !var_.has(grupAnahtari(k)))
-    .map((k) => ({ anahtar: grupAnahtari(k), baslik: kategoriAdi(k, ozel), ogeler: [] }));
+    ...gruplar.filter(yalnizYeni),
+    ...[...SECICI_KATEGORILERI.map((k) => ({ kategori: k as string, kategori_id: null })), ...ozel.map((o) => ({ kategori: null, kategori_id: o.id }))]
+      .filter((k) => !var_.has(grupAnahtari(k)))
+      .map((k) => ({ anahtar: grupAnahtari(k), baslik: kategoriAdi(k, ozel), ogeler: [] })),
+  ];
   return [...dolu, ...bos.sort((a, b) => Number(a.anahtar === DIGER) - Number(b.anahtar === DIGER) || a.baslik.localeCompare(b.baslik, 'tr'))];
 }
 

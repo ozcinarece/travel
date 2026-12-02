@@ -65,6 +65,20 @@ describe('#932 KK1 · KK3 Profil › Çantam grupları', () => {
     expect(g.find((x) => x.anahtar === 'bebek')!.ogeler).toEqual([]);
     expect(g.find((x) => x.anahtar === 'ozel:k1')!.ogeler.map((e) => e.ad)).toEqual(['Şal']);
   });
+  it('KK6: yalnız bu açılışta eklenenlerle dolan bant yerinde (boşların arasında) kalır; kutu kapanınca dolulara geçer', () => {
+    const yeni = esya('9', 'Biberon', 'bebek');
+    const ikinci = esya('10', 'Mama önlüğü', 'bebek');
+    const once = profilGruplari(liste, ozel, 'tumu').map((x) => x.anahtar);
+    const muaf = [vurguAnahtari(yeni), vurguAnahtari(ikinci)];
+    const sonra = profilGruplari([...liste, yeni, ikinci], ozel, 'tumu', muaf);
+    expect(sonra.map((x) => x.anahtar)).toEqual(once);
+    expect(sonra.find((x) => x.anahtar === 'bebek')!.ogeler.map((e) => e.ad)).toEqual(['Biberon', 'Mama önlüğü']);
+    // Dolu banda eklemek bandın yerini değiştirmez.
+    const termos2 = esya('11', 'Çakmak', 'kamp_ekipmani', ['kamp']);
+    expect(profilGruplari([...liste, termos2], ozel, 'tumu', [vurguAnahtari(termos2)]).map((x) => x.anahtar)).toEqual(once);
+    // Kutu kapanınca (muaf boş) Bebek dolu bantların arasına, başlığa göre.
+    expect(profilGruplari([...liste, yeni], ozel, 'tumu').map((x) => x.baslik).slice(0, 4)).toEqual(['Aksesuar', 'Bebek', 'Elektronik', 'Kamp ekipmanı']);
+  });
   it('"Tümü"de eşya yokken bütün bantlar boş görünür', () => {
     const g = profilGruplari([], ozel, 'tumu');
     expect(g.map((x) => x.anahtar)).toEqual(['ozel:k1', 'bebek', 'belgeler', 'cocuk', 'elektronik', 'kamp_ekipmani', 'kiyafet', 'kisisel_bakim', 'plaj', 'saglik', 'yiyecek', 'diger']);

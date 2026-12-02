@@ -27,6 +27,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollView,
+  type TextStyle,
 } from 'react-native';
 
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
@@ -133,6 +134,12 @@ type KutuProps = {
 };
 
 /** KK6 · KK7: bandın altındaki satır içi kutu. */
+/**
+ * Web: tarayıcının odak halkası (`outline-style: auto`, genişlikten bağımsız çizilir) kanvastaki 2 pt kategori rengi çerçevenin
+ * üstüne biner; kapatılır, çerçeve görünür. RN tipleri `none`'ı tanımaz (yalnız web'de anlamlı).
+ */
+const webOdakCizgisiYok = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
+
 export function SatirIciKutu({ k, baslik, kutu, ad, onAd, onEkle, onBlur, mesgul, turler, onTurler, onTurEkle, onLayout, uyari }: KutuProps) {
   const r = kategoriRengi(k);
   return (
@@ -152,7 +159,7 @@ export function SatirIciKutu({ k, baslik, kutu, ad, onAd, onEkle, onBlur, mesgul
           onBlur={onBlur}
           selectionColor={r.yazi}
           cursorColor={r.yazi}
-          style={[s.kutu, { borderColor: r.yazi }]}
+          style={[s.kutu, { borderColor: r.yazi }, webOdakCizgisiYok]}
           testID="satir-ici-yazi"
         />
         <Pressable
