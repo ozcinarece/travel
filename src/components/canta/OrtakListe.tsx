@@ -191,6 +191,7 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                       onIsaretle={onIsaretle}
                       onAc={onAc}
                       onSil={onSil}
+                      onKutu={m.getiren_id && !benim ? () => onKimGetiriyor(m) : undefined}
                       sag={
                         !m.getiren_id ? (
                           <>
@@ -286,6 +287,7 @@ function Satir({
   onIsaretle,
   onAc,
   onSil,
+  onKutu,
 }: {
   m: CantaMaddesi;
   /** Getirenin adı ("Sen") ya da "Üstlenilmedi": ekran okuyucu etiketine girer. */
@@ -296,10 +298,22 @@ function Satir({
   onIsaretle: (m: CantaMaddesi) => void;
   onAc: (m: CantaMaddesi) => void;
   onSil: (m: CantaMaddesi) => void;
+  /**
+   * #993 KK5: başkasının satırında kutu yalnız gösterge ("çantada"yı yalnız getiren koyar). Basma tepkisi yok, ekran okuyucu
+   * ayrı öğe olarak duymaz (satır etiketi yeter); dokunuş #992'deki "{kişi} getiriyor" bandını açar, "Ortak eşya"yı değil.
+   */
+  onKutu?: () => void;
 }) {
+  const kutu = <KareOnay isaretli={m.cantada} v37 />;
   const sol = (
     <>
-      <KareOnay isaretli={m.cantada} />
+      {onKutu ? (
+        <Pressable onPress={onKutu} style={s.kutuAlani} accessible={false} importantForAccessibility="no" testID={`kutu-gosterge-${m.id}`}>
+          {kutu}
+        </Pressable>
+      ) : (
+        kutu
+      )}
       <Text style={[s.ad, m.cantada && s.adCantada]} numberOfLines={1}>
         {m.ad}
       </Text>
@@ -361,7 +375,10 @@ const s = StyleSheet.create({
   suzgec: { fontFamily: yazi.kalin, fontSize: 13, color: renk.ana },
   // Kanvas: 8/16, aralık 12; kutu 20, ad 15; altta 1 pt `#E4E7EE` (sağdaki 28 pt hapla ≈ 45 pt).
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 45, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi, backgroundColor: renk.zemin },
-  sol: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28 },
+  // #993 öz-inceleme: dokunma alanı satırın dolgusuna taşar (üst/alt 8, sol 16; görünüm aynı). Android dokunuşu üst görünümün
+  // sınırı dışına iletmediği için `hitSlop` yerine yerleşimle; içteki kutu alanı (KK5) da bu sınırın içinde ~42×44 olur.
+  sol: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28, marginVertical: -8, paddingVertical: 8, marginLeft: -16, paddingLeft: 16 },
+  kutuAlani: { marginVertical: -12, paddingVertical: 12, marginLeft: -16, paddingLeft: 16, marginRight: -6, paddingRight: 6 },
   ad: { flex: 1, fontFamily: yazi.normal, fontSize: 15, color: renk.metin },
   adCantada: { textDecorationLine: 'line-through', color: cantaV20.ikincil },
   sag: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
