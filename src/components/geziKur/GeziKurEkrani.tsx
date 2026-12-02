@@ -326,7 +326,8 @@ function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObje
       zIndex: 1,
       opacity: kutuSaydam.value,
       left: g > 0 ? solFark.value : 0,
-      ...(g > 0 ? { width: g - solFark.value - sagFark.value } : {}),
+      // Bitince (ya da kesilince) 'auto': kaldırılan stil Reanimated'de silinmez, sabit genişlik kalmasın.
+      width: g > 0 ? g - solFark.value - sagFark.value : 'auto',
       transform: [{ translateY: kutuKayma.value }],
     };
   });

@@ -215,9 +215,13 @@ export default function AnaSayfa() {
   const davetler = davet.davetler;
   // #901 KK2 → #925 KK1 · KK2: başlık ve alt satır yalnız liste gelip seyahat kartı varken. Liste beklenirken (gezisi olmayan kullanıcıda
   // önce görünüp sonra kalkmasın) ve liste okunamazken (hata satırının altında "Yeni bir gezi mi?" denmesin) yok. İlk çizimde
-  // yoktuysa liste gelince solarak gelir; ekran veriyle açıldıysa doğrudan yerinde.
+  // yoktuysa liste gelince solarak gelir; ekran veriyle açıldıysa doğrudan yerinde. "İlk çizim" yükleniyor göstergesinden sonraki
+  // ilk çizimdir (gösterge sürerken gelen liste görünür olduğu anda zaten yerinde).
   const aramaBasligi = !!seyahatler.data && kartlar.length > 0;
-  const [aramaBasligiSonradan] = useState(!aramaBasligi);
+  const [ilkCizimdeBaslik, setIlkCizimdeBaslik] = useState<boolean | null>(null);
+  const gostergede = bekleyenDavet === undefined || karsilamaBekleniyor || !!karsilanan || acilisGostergesi;
+  if (!gostergede && ilkCizimdeBaslik === null) setIlkCizimdeBaslik(aramaBasligi);
+  const aramaBasligiSonradan = ilkCizimdeBaslik === false;
   const kartGenislik = kartGenisligi(ekran, davetler.length + (kartlar.length > 0 ? kartlar.length : seyahatler.data ? 1 : 0));
 
   const tumGeziler = useMemo(() => akis.data ?? [], [akis.data]);
@@ -231,7 +235,7 @@ export default function AnaSayfa() {
     gezinme.setOptions({ tabBarStyle: acilisGostergesi ? { display: 'none' } : undefined });
   }, [gezinme, acilisGostergesi]);
 
-  if (bekleyenDavet === undefined || karsilamaBekleniyor || karsilanan || acilisGostergesi) {
+  if (gostergede) {
     return (
       <SafeAreaView style={[s.ekran, s.ortala]}>
         <ActivityIndicator color={renk.ana} />
@@ -359,6 +363,7 @@ export default function AnaSayfa() {
             <>
               {aramaBasligi ? (
                 <Animated.View entering={aramaBasligiSonradan ? BASLIK_GIRISI : undefined} testID="ana-arama-baslik">
+                  {/* Düğmenin içinde ekran okuyucu yalnız düğmeyi okur; başlık rolü görsel hiyerarşi için duruyor. */}
                   <Text accessibilityRole="header" style={s.aramaBaslik}>
                     {t('anasayfa.v9.araBaslik')}
                   </Text>
