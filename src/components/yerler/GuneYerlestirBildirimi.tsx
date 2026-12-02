@@ -75,9 +75,11 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
   }, []);
   // #927 KK1: kutulara dokunma ya da yatay kaydırma sürerken 6 sn sayacı durur; parmak kalkınca (kaydırmanın savrulması da
   // bitince) süre baştan başlar.
-  const [dokunuyor, setDokunuyor] = useState(false);
-  const [kayiyor, setKayiyor] = useState(false);
-  const durdu = eklenenGun === null && (dokunuyor || kayiyor);
+  // Duraklama bu bildirime (`olay` + hal) bağlı: yeni yer gelir ya da hal değişirse kalan bir dokunma/kaydırma süreyi kilitlemez.
+  const anahtar = `${String(olay)}:${eklenenGun ?? ''}`;
+  const [dokunuyor, setDokunuyor] = useState<string | null>(null);
+  const [kayiyor, setKayiyor] = useState<string | null>(null);
+  const durdu = eklenenGun === null && (dokunuyor === anahtar || kayiyor === anahtar);
   // 6 sn dokunulmazsa kapanır; güne konunca kısa süre "N. güne eklendi" görünür, sonra kapanır. Yeni eklemede süre baştan.
   // Atama sürerken (mesgul) süre işlemez.
   useEffect(() => {
@@ -87,9 +89,9 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
     return () => clearTimeout(z);
   }, [olay, eklenenGun, mesgul, okuyucu, durdu]);
   const dokunmaOlaylari = {
-    onTouchStart: () => setDokunuyor(true),
-    onTouchEnd: () => setDokunuyor(false),
-    onTouchCancel: () => setDokunuyor(false),
+    onTouchStart: () => setDokunuyor(anahtar),
+    onTouchEnd: () => setDokunuyor(null),
+    onTouchCancel: () => setDokunuyor(null),
   };
   const listeMetni = t('guneYerlestir.listeneEklendi', { ad });
   const ust = eklenenGun === null ? listeMetni : t('guneYerlestir.eklendi', { n: eklenenGun });
@@ -156,13 +158,10 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={[s.kutular, { paddingHorizontal: IC }]}
                 style={s.kayan}
-                onScrollBeginDrag={() => setKayiyor(true)}
-                onScrollEndDrag={(e) => {
-                  // Savrulma yoksa kaydırma burada biter; varsa `onMomentumScrollEnd` bitirir.
-                  const v = e.nativeEvent.velocity?.x ?? 0;
-                  if (Math.abs(v) < 0.01) setKayiyor(false);
-                }}
-                onMomentumScrollEnd={() => setKayiyor(false)}>
+                onScrollBeginDrag={() => setKayiyor(anahtar)}
+                onScrollEndDrag={() => setKayiyor(null)}
+                onMomentumScrollBegin={() => setKayiyor(anahtar)}
+                onMomentumScrollEnd={() => setKayiyor(null)}>
                 {kutuListesi}
               </ScrollView>
             ) : (

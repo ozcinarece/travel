@@ -75,7 +75,7 @@ import {
   type SecilenFoto,
 } from '@/features/sohbet/sorgular';
 import { useHafifYerler } from '@/features/yerler/api';
-import { onerilenGun } from '@/features/yerler/gunBaglami';
+import { gunOnerici } from '@/features/yerler/gunBaglami';
 import { sohbetYolOzeti } from '@/features/yol/hesap';
 import { useYolCanli, useYolOylari } from '@/features/yol/sorgular';
 import { t } from '@/i18n';
@@ -262,6 +262,8 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   // Listede olmayan oylama mekanı yukarıdaki fotoğraflı istekle aynı grupla istenir: o kimlik için tek istek (#248 inceleme 3).
   const fotoIle = useMemo(() => (mekanlarQ.data ? new Set(listedeOlmayan) : null), [mekanlarQ.data, listedeOlmayan]);
   const oylamaAdlari = useOylamaAdlari(oylamalar, (p) => yerIle.get(p)?.primary_type, fotoIle, cevrimdisi);
+  // #927 KK4: gün verisi bir kez kurulur (her kartta ve her tuşta değil).
+  const gunOnerisi = useMemo(() => gunOnerici(gunler, duraklar, mekanlar, kestirimYuruyusSn), [gunler, duraklar, mekanlar]);
 
   const yerBilgisi = (placeId: string) => {
     const liste = yerIle.get(placeId);
@@ -270,7 +272,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     const ad = bilinen.ad({ place_id: placeId }) ?? hy?.ad ?? kategoriEtiketi(tip);
     const konum = konumu(liste) ?? (hy ? { lat: hy.lat, lng: hy.lng } : null);
     // #927 KK4: gün önerisi "Hangi güne koyalım?" bildirimiyle aynı (`dengeliGun`); önerilen günde konumlu durak yoksa dakika yazılmaz.
-    const oneri = konum ? onerilenGun(gunler, duraklar, mekanlar, konum, kestirimYuruyusSn) : null;
+    const oneri = konum ? gunOnerisi(konum) : null;
     const puan = hy?.puan ? `★ ${hy.puan.toFixed(1).replace('.', ',')}` : null;
     const alt = [kategoriEtiketi(tip), puan, oneri && oneri.dk !== null ? t('sohbet.mekan.gune', { n: oneri.gunIndex, dk: oneri.dk }) : null].filter(Boolean).join(' · ');
     return { ad, tip, konum, alt, foto: bilinen.foto(placeId) ?? hy?.foto_uri ?? null, liste, planda: !!liste && duraklar.some((d) => d.place_ref === liste.id) };
@@ -659,9 +661,9 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
 
       {yerlestir.acik && !secilenFoto ? (
         // #927 KK5: fotoğraf Geri al bandı açıksa bildirim bandın üstüne çıkar (üst üste binmez).
-        yerlestir.bildirim(altYukseklik + (geriAlinacak ? 72 : 12))
+        yerlestir.bildirim(altYukseklik + (geriAlinacak ? GERI_AL_USTU : 12))
       ) : bildirim && !secilenFoto ? (
-        <BildirimKatmani style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + 72 }]} pointerEvents="none">
+        <BildirimKatmani style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + GERI_AL_USTU }]} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
         </BildirimKatmani>
       ) : null}
@@ -749,6 +751,8 @@ const KONUM_PAYI = 4;
 const IPUCU_ZEMIN = '#fff6e6';
 /** #227: Geri al 36 + 4'er, Tamam 32 + 6'şar → 44 pt. */
 const GERI_AL_PAYI = { top: 4, bottom: 4 };
+/** #927 KK5: fotoğraf Geri al bandı açıkken bildirimin alttan boşluğu (48 pt bant + 12 + 12). */
+const GERI_AL_USTU = 72;
 const TAMAM_PAYI = { top: 6, bottom: 6, left: 4, right: 4 };
 
 const s = StyleSheet.create({

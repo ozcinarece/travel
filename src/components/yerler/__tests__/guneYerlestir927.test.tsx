@@ -52,8 +52,9 @@ describe('#927 KK1 · KK2 GuneYerlestirBildirimi süreleri', () => {
     const kayan = ekran.getByTestId('gune-yerlestir-kayan');
     fireEvent(kayan, 'scrollBeginDrag');
     act(() => jest.advanceTimersByTime(10000));
-    // Parmak hızla kalktı: savrulma sürüyor, sayaç hâlâ durur.
-    fireEvent(kayan, 'scrollEndDrag', { nativeEvent: { velocity: { x: 1.4, y: 0 } } });
+    // Parmak hızla kalktı: savrulma başlar, sayaç hâlâ durur.
+    fireEvent(kayan, 'scrollEndDrag');
+    fireEvent(kayan, 'momentumScrollBegin');
     act(() => jest.advanceTimersByTime(10000));
     expect(onKapat).not.toHaveBeenCalled();
     fireEvent(kayan, 'momentumScrollEnd');
@@ -69,7 +70,18 @@ describe('#927 KK1 · KK2 GuneYerlestirBildirimi süreleri', () => {
     const kayan = ekran.getByTestId('gune-yerlestir-kayan');
     fireEvent(kayan, 'scrollBeginDrag');
     act(() => jest.advanceTimersByTime(8000));
-    fireEvent(kayan, 'scrollEndDrag', { nativeEvent: { velocity: { x: 0, y: 0 } } });
+    fireEvent(kayan, 'scrollEndDrag');
+    act(() => jest.advanceTimersByTime(YERLESTIR_BILDIRIMI_MS));
+    expect(onKapat).toHaveBeenCalledTimes(1);
+  });
+
+  it('KK1: biten olayı gelmeyen kaydırma yeni yerde sayacı kilitlemez', () => {
+    const onKapat = jest.fn();
+    const kutular = [1, 2, 3, 4, 5].map((n) => kutu(n, 0));
+    const ekran = render(<GuneYerlestirBildirimi {...ortak} onKapat={onKapat} kutular={kutular} />);
+    fireEvent(ekran.getByTestId('gune-yerlestir-kayan'), 'momentumScrollBegin');
+    // momentumScrollEnd gelmedi (iOS'ta savrulmayı dokunarak durdurmak); arka arkaya ikinci yer eklendi.
+    ekran.rerender(<GuneYerlestirBildirimi {...ortak} onKapat={onKapat} kutular={kutular} ad="Gölcük" olay={2} />);
     act(() => jest.advanceTimersByTime(YERLESTIR_BILDIRIMI_MS));
     expect(onKapat).toHaveBeenCalledTimes(1);
   });
