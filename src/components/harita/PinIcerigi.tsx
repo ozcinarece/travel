@@ -549,8 +549,8 @@ function KategoriPini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: bool
           testID="pin-secili"
           style={[
             s.kategoriSecili,
-            { paddingLeft: k.dolguSol, paddingRight: k.dolguSag, paddingVertical: k.dolguDikey, gap: k.aralik, borderRadius: boy / 2 },
-            // Kanvas `Harita_v37_Secili`: scale(1.12), büyümenin merkezi kategori dairesinin merkezi.
+            { paddingLeft: k.dolguSol, paddingRight: k.dolguSag, paddingVertical: k.dolguDikey, gap: k.aralik, borderRadius: k.kose },
+            // Kanvas `Harita_v37_Secili`: scale(1.12), transform-origin 18px 50% (dairenin merkezi: dolgu 5 + yarıçap 13).
             { transform: [{ scale: k.olcek }], transformOrigin: [daireX, boy / 2, 0] },
           ]}
         >

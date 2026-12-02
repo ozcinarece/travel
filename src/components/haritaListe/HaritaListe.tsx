@@ -242,9 +242,8 @@ export function HaritaListe(p: Props) {
   // açılır; önceki kart beklenmez. Yoksa (web: olayda ad yok) #909'daki gibi veri gelene kadar önceki kart kalır.
   const [googleDokunusHam, setGoogleDokunus] = useState<{ id: string; ad: string; konum: Konum } | null>(null);
   const googleDokunus = googleId && googleDokunusHam?.id === googleId ? googleDokunusHam : null;
-  // Cevap gelmeden basılan Ekle / Ayrıntı: cevap gelince yapılır (hata olursa düşer).
+  // Cevap gelmeden basılan Ekle / Ayrıntı: cevap gelince yapılır. Hata sonrası basılınca eylem korunur ve sorgu yeniden denenir.
   const [googleEylem, setGoogleEylem] = useState<{ id: string; tur: 'ekle' | 'ayrinti' } | null>(null);
-  if (googleEylem && googleGuncel?.hata && googleGuncel.id === googleEylem.id) setGoogleEylem(null);
   const googleVeri = googleGuncel?.veri ?? (googleId && !googleGuncel?.hata && !googleDokunus ? (oncekiGoogle ?? undefined) : undefined);
 
   // KK8: klavye açılınca (arama) sayfa kısaya iner.
@@ -437,6 +436,8 @@ export function HaritaListe(p: Props) {
     setVurgu(null);
     setGoogleId(null);
     setGoogleEylem(null);
+    // Aynı yere yeniden dokununca eski hata metni bir an bile görünmesin.
+    setGoogleSonuc(null);
   }, []);
 
   // #909 KK4: dokunulan Google yeri haritadaki kendi pinlerimizden biriyse (listedeki satır ya da listemizdeki yer) kart açılmaz,
@@ -455,7 +456,8 @@ export function HaritaListe(p: Props) {
     const dokunusKonumu = dokunus?.konum ?? null;
     setGoogleDokunus(dokunusAdi && dokunusKonumu ? { id: placeId, ad: dokunusAdi, konum: dokunusKonumu } : null);
     if (dokunusAdi && dokunusKonumu) setKart(null);
-    setGoogleEylem(null);
+    // Aynı yere ikinci dokunuş bekleyen Ekle / Ayrıntı'yı silmez (hata varsa aşağıda yeniden denenir).
+    if (placeId !== googleId) setGoogleEylem(null);
     setVurgu(null);
     AccessibilityInfo.announceForAccessibility(t('kesfet.haritadan.yukleniyor'));
     if (placeId === googleId && googleGuncel?.hata) {
@@ -495,9 +497,18 @@ export function HaritaListe(p: Props) {
     },
     [listede, p.haritadan],
   );
-  const googleHazirVeri = googleGuncel?.veri ?? null;
+  // #964 KK6–KK7: dokunuşun kartında Ekle / Ayrıntı — eylem saklanır; cevap hatayla döndüyse sorgu yeniden denenir.
+  const googleEylemIste = (id: string, tur: 'ekle' | 'ayrinti') => {
+    setGoogleEylem({ id, tur });
+    if (googleGuncel?.hata) {
+      setGoogleSonuc(null);
+      setGoogleDeneme((n) => n + 1);
+    }
+  };
+  // Eylem istenen yere bağlı (sorgunun kimliği), Google'ın döndürdüğü `place_id`'ye değil.
+  const googleHazirVeri = googleGuncel?.veri && googleEylem && googleGuncel.id === googleEylem.id ? googleGuncel.veri : null;
   useEffect(() => {
-    if (!googleEylem || !googleHazirVeri || googleHazirVeri.place_id !== googleEylem.id) return;
+    if (!googleEylem || !googleHazirVeri) return;
     // Bekleyen eylem cevapla bir kez yapılır.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setGoogleEylem(null);
@@ -739,7 +750,7 @@ export function HaritaListe(p: Props) {
               : googleBekleyen && p.haritadan
                 ? // #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): cevap gelmeden aynı kart — alt satırlar gri çizgi (gelmezse
                   // mevcut hata metni); Ekle ve Ayrıntı hemen basılır, cevap gelince yapılır.
-                  { icerik: <YerKarti33 yer={googleBekleyen} alt="" tz={p.tz} listede={listede(googleBekleyen.place_id)} mesgul={googleEylem?.tur === 'ekle' || (p.haritadan.mesgul?.(googleBekleyen.place_id) ?? false)} ekleEtiketi={null} bekliyor hataMetni={googleHataMetni} onEkle={() => setGoogleEylem({ id: googleBekleyen.place_id, tur: 'ekle' })} onAyrinti={() => setGoogleEylem({ id: googleBekleyen.place_id, tur: 'ayrinti' })} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => setGoogleEylem({ id: googleBekleyen.place_id, tur: 'ayrinti' }) }
+                  { icerik: <YerKarti33 yer={googleBekleyen} alt="" tz={p.tz} listede={listede(googleBekleyen.place_id)} mesgul={(googleEylem?.tur === 'ekle' && !googleHataMetni) || (p.haritadan.mesgul?.(googleBekleyen.place_id) ?? false)} ayrintiMesgul={googleEylem?.tur === 'ayrinti' && !googleHataMetni} ekleEtiketi={null} bekliyor hataMetni={googleHataMetni} onEkle={() => googleEylemIste(googleBekleyen.place_id, 'ekle')} onAyrinti={() => googleEylemIste(googleBekleyen.place_id, 'ayrinti')} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => googleEylemIste(googleBekleyen.place_id, 'ayrinti') }
                 : null
         }
         ustunde={klavye ? null : <KonumumDugmesi33 onPress={konumumaGit} izinYok={izin === 'reddedildi'} yukleniyor={konumIstek && izin === 'verildi' && !konum} />}
@@ -857,7 +868,7 @@ function KonumumDugmesi33({ onPress, izinYok, yukleniyor }: { onPress: () => voi
  * "+ Ekle" (46 pt, köşe 23, 16/800 Gece) ve "Ayrıntı" (1,5 pt Lacivert kenar, 15/800). KK9: açılınca ekran okuyucu odağı ada.
  * KK6: açık / kapalı bellekteki `tam-yer` sorgusundan (mekan paneliyle aynı önbellek; cihaza yazılmaz).
  */
-function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = false, hataMetni = null, onEkle, onAyrinti, onKapat }: { yer: HaritaListeYeri; alt: string; tz?: string; listede: boolean; mesgul: boolean; ekleEtiketi: string | null; bekliyor?: boolean; hataMetni?: string | null; onEkle: () => void; onAyrinti: () => void; onKapat: () => void }) {
+function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = false, hataMetni = null, ayrintiMesgul = false, onEkle, onAyrinti, onKapat }: { yer: HaritaListeYeri; alt: string; tz?: string; listede: boolean; mesgul: boolean; ekleEtiketi: string | null; bekliyor?: boolean; hataMetni?: string | null; ayrintiMesgul?: boolean; onEkle: () => void; onAyrinti: () => void; onKapat: () => void }) {
   const tam = useTamYer(yer.place_id, tz);
   const acik = acikDurumu(tam.data);
   const adRef = useRef<Text>(null);
@@ -927,7 +938,7 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
               </>
             )}
           </Pressable>
-          <Pressable testID="v33-kart-ayrinti" accessibilityRole="button" accessibilityLabel={t('kesfet.v33.ayrintiEtiket', { ad: yer.ad })} onPress={onAyrinti} style={({ pressed }) => [s.kartAyrinti, pressed && { opacity: 0.85 }]}>
+          <Pressable testID="v33-kart-ayrinti" accessibilityRole="button" accessibilityLabel={t('kesfet.v33.ayrintiEtiket', { ad: yer.ad })} accessibilityState={{ busy: ayrintiMesgul }} onPress={onAyrinti} style={({ pressed }) => [s.kartAyrinti, pressed && { opacity: 0.85 }]}>
             <Text style={s.kartAyrintiMetin}>{t('kesfet.v33.ayrinti')}</Text>
           </Pressable>
         </View>

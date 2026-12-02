@@ -538,11 +538,11 @@ export function daireAdGenisligi(ad: string): number {
 export const KATEGORI_PIN = { cap: 26, glif: 13, bosluk: 5, pay: 4 } as const;
 /**
  * #964 KK6 seçili kategori pini (UX önerileri kanvası r48 `Harita_v37_Secili`, not `nHarita37b`): daire YERİNDE kalır,
- * arkasında Lacivert hap sağa uzanır — dolgu sol 4 / sağ 11 / dikey 4, aralık 7, ad 13/800 beyaz (satır 15), alt satır
- * 11/600 #C9D2F2 (satır 13) — ve hap `olcek` (1,12) büyür; büyümenin merkezi kategori dairesinin merkezi (kanvas
+ * arkasında Lacivert hap sağa uzanır — dolgu 5 / 11 / 5 / 5 (üst / sağ / alt / sol; iki satırda yükseklik 38), köşe 18,
+ * aralık 7, ad 13/800 beyaz (satır 15), alt satır 11/600 #C9D2F2 (satır 13) — ve hap `olcek` (1,12) büyür; büyümenin merkezi kategori dairesinin merkezi (kanvas
  * `scale(1.12)`, `transform-origin` dairenin merkezi). Konumun üstüne ayrı bir işaret binmez (çapa dairenin merkezi).
  */
-export const KATEGORI_SECILI = { dolguSol: 4, dolguSag: 11, dolguDikey: 4, aralik: 7, adSatir: 15, altSatir: 13, pay: 8, olcek: 1.12 } as const;
+export const KATEGORI_SECILI = { dolguSol: 5, dolguSag: 11, dolguDikey: 5, aralik: 7, adSatir: 15, altSatir: 13, kose: 18, pay: 8, olcek: 1.12 } as const;
 
 /** Seçili kategori pininin metin sütunu genişliği (px): ad ve alt satırdan uzunu (sabit genişlikte kutu). */
 export function kategoriSeciliMetinGenisligi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): number {

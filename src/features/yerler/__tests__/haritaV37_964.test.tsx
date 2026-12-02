@@ -153,6 +153,10 @@ describe('#964 KK6: seçili pin yerinde kalır, üstüne ayrı işaret binmez', 
     const stil = StyleSheet.flatten(hap.props.style);
     expect(stil.transform).toEqual([{ scale: 1.12 }]);
     expect(stil.transformOrigin).toEqual([o.daireX, o.boy / 2, 0]);
+    // Kanvas birebir: padding 5px 11px 5px 5px, köşe 18, transform-origin 18px 50%, iki satırda yükseklik 38.
+    expect(stil).toEqual(expect.objectContaining({ paddingLeft: 5, paddingRight: 11, paddingVertical: 5, borderRadius: 18, gap: 7 }));
+    expect(o.daireX).toBe(18);
+    expect(o.boy).toBe(38);
     expect(pay.sol - KATEGORI_SECILI.pay).toBeGreaterThanOrEqual(o.daireX * 0.12);
     expect(pay.sag - KATEGORI_SECILI.pay).toBeGreaterThanOrEqual((o.en - o.daireX) * 0.12);
     // Engel kutusu büyümüş hap: dairenin merkezinden sola daireX × 1,12, sağa (en − daireX) × 1,12; konumun üstüne taşmaz.
