@@ -7681,6 +7681,52 @@ do $$ begin
 end $$;
 update public.canta_maddeleri set getiren_id = null where ad = 'Kamp ocağı';
 do $$ begin assert (select getiren_id from public.canta_maddeleri where ad = 'Kamp ocağı') is null, '#800 KK8: bırak (Sonra)'; end $$;
+-- #968 KK5: üstlenilmemişi her üye atar; başkasının üstlendiğini yalnız o kişi ya da gezi yöneticisi (sahip) değiştirir.
+select pg_temp.as_user(:O3);
+update public.canta_maddeleri set getiren_id = '80000000-0000-4000-8000-000000000012' where ad = 'Kamp ocağı';
+do $$ begin assert (select getiren_id from public.canta_maddeleri where ad = 'Kamp ocağı') = '80000000-0000-4000-8000-000000000012', '#968 KK5: üstlenilmemişi üye atar'; end $$;
+select pg_temp.hata_bekle(format($$update public.canta_maddeleri set getiren_id = %L where ad = 'Kamp ocağı'$$, :O3), '42501');
+select pg_temp.hata_bekle(format($$update public.canta_maddeleri set getiren_id = %L where ad = 'Kamp ocağı'$$, :O1), '42501');
+select pg_temp.hata_bekle($$update public.canta_maddeleri set getiren_id = null where ad = 'Kamp ocağı'$$, '42501');
+-- Üye olmayana atama yine üyelik hatası (önce o denetlenir).
+select pg_temp.hata_bekle(format($$update public.canta_maddeleri set getiren_id = %L where ad = 'Kamp ocağı'$$, :O4), '23514');
+do $$ begin
+  assert (select getiren_id from public.canta_maddeleri where ad = 'Kamp ocağı') = '80000000-0000-4000-8000-000000000012', '#968 KK5: başkasınınki yerinde kalır';
+end $$;
+-- Getireni değiştirmeyen güncelleme (ad) etkilenmez.
+update public.canta_maddeleri set ad = 'Kamp ocağı ve tüp' where ad = 'Kamp ocağı';
+update public.canta_maddeleri set ad = 'Kamp ocağı' where ad = 'Kamp ocağı ve tüp';
+-- Getiren kendisi devreder ("Ayşe'ye verildi"); alan da geri verebilir.
+update public.canta_maddeleri set getiren_id = '80000000-0000-4000-8000-000000000012' where ad = 'JBL hoparlör';
+select pg_temp.as_user(:O2);
+update public.canta_maddeleri set getiren_id = '80000000-0000-4000-8000-000000000013' where ad = 'JBL hoparlör';
+do $$ begin assert (select getiren_id from public.canta_maddeleri where ad = 'JBL hoparlör') = '80000000-0000-4000-8000-000000000013', '#968 KK5: getiren devreder'; end $$;
+select pg_temp.hata_bekle($$update public.canta_maddeleri set getiren_id = null where ad = 'JBL hoparlör'$$, '42501');
+-- Gezi yöneticisi başkasının üstlendiğini bırakır.
+select pg_temp.as_user(:O1);
+update public.canta_maddeleri set getiren_id = null where ad = 'Kamp ocağı';
+do $$ begin assert (select getiren_id from public.canta_maddeleri where ad = 'Kamp ocağı') is null, '#968 KK5: yönetici değiştirir'; end $$;
+-- #968 öz-inceleme 1: ortak eşya üstlenmiş üyeyi yönetim panelinden silen admin (gezinin sahibi değil) engellenmez; eşya
+-- "Üstlenilmedi"ye döner, silme tamamlanır.
+reset role;
+\set O5 '''80000000-0000-4000-8000-000000000015'''
+insert into auth.users (id, is_anonymous) values (:O5, false);
+insert into public.profiles (id, name, username) values (:O5, 'Selin', 'selin968o');
+set role authenticated;
+select pg_temp.as_user(:O5);
+select public.join_trip(:'ortak_token', 'Selin');
+update public.canta_maddeleri set getiren_id = auth.uid() where ad = 'Kamp ocağı';
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$ begin assert public.is_admin() and not public.is_owner(current_setting('test.ortak_trip')::uuid), '#968: admin gezinin sahibi değil'; end $$;
+select public.yonetim_hesap_sil(:O5);
+reset role;
+do $$ begin
+  assert not exists (select 1 from auth.users where id = '80000000-0000-4000-8000-000000000015'), '#968: admin hesabı sildi';
+  assert (select getiren_id is null from public.canta_maddeleri where ad = 'Kamp ocağı'), '#968: silinenin üstlendiği eşya Üstlenilmedi''ye döner';
+end $$;
+-- Getiren gezide değilse (ör. veri tutarsızlığı) boşaltma her üyeye açık; yine de üyeye başkasınınkini vermek kapalı (yukarıda).
+set role authenticated;
+select pg_temp.as_user(:O1);
 
 -- KK9: kişisel madde başkasına verilir → o kişi adına ortak satır, kişisel satır silinir; çantada işareti ve özel kategori düşer.
 select pg_temp.as_user(:O2);
@@ -7753,6 +7799,7 @@ end $$;
 do $$ begin
   assert not has_function_privilege('anon', 'public.canta_baskasina_ver(uuid, uuid)', 'execute'), '#800 KK9: anon veremez';
   assert not has_function_privilege('authenticated', 'public.canta_uye_cikti()', 'execute'), '#800: tetikleyici fonksiyonu doğrudan çağrılmaz';
+  assert not has_function_privilege('authenticated', 'public.canta_maddeleri_ustlenen_yetkisi()', 'execute'), '#968: tetikleyici fonksiyonu doğrudan çağrılmaz';
   -- KK10: ortak listeye ekleme ve atama grup geçmişine (dolayısıyla sohbete) düşmez.
   assert not exists (select 1 from public.changes where entity = 'canta_maddeleri'), '#800 KK10: çanta sohbete düşmez';
 end $$;

@@ -2272,6 +2272,30 @@
       "satirEklendi": "{ad}, {tur}, eklendi",
       "bantEtiketi": "{kategori}, {n} eşya",
       "bantEtiketiGezi": "{kategori}, {m} eşyadan {n} tanesi hazır"
+    },
+    "v37": {
+      "ozet": "{m} eşyadan {n} üstlenilmedi",
+      "sadeceBenimkiler": "Sadece benimkiler",
+      "tumunuGoster": "Tümünü göster",
+      "hepsiUstlenildi": "Hepsi üstlenildi",
+      "benimOzet": "Senin getirdiğin {n} eşya",
+      "benimBos": "Üstlendiğin ortak eşya yok",
+      "kimGetiriyor": "{kisi} getiriyor · yalnız {kisi} ya da gezi yöneticisi değiştirebilir",
+      "hapKilitliIpucu": "Kimin getirdiğini duymak için iki kez dokun",
+      "hapSen": "{ad}, sen getiriyorsun",
+      "hapKisi": "{ad}, {kisi} getiriyor",
+      "hapIpucu": "Değiştirmek için iki kez dokun",
+      "satirIpucu": "Ortak eşyayı açmak için dokun",
+      "benimSatirIpucu": "Çantama koydum demek için dokun, ortak eşyayı açmak için uzun bas",
+      "ortakEsya": "Ortak eşya",
+      "uyeSen": "{n} eşya üstlendin",
+      "uyeSayi": "{n} eşya",
+      "henuzYok": "Henüz yok",
+      "uyeEtiketi": "{ad}, {alt}",
+      "kimse": "Kimse getirmesin (üstlenilmedi)",
+      "verildi": "{kisiye} verildi",
+      "sanaVerildi": "Sana verildi",
+      "birakildi": "{ad} artık üstlenilmedi"
     }
   }
 }
