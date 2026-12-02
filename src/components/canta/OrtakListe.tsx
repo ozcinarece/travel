@@ -8,7 +8,11 @@
 // - Satır sağı (KK3): üstlenen kişinin hapı (28 pt, köşe 14, `#F6F7FA`; 22 pt yüz + ad 13/700) ya da küçük kırmızı "Üstlenilmedi"
 //   (22 pt, yatay 8, köşe 11, `#FDE8E8` zemin, `#C53B3B` 12/700) + "Ben getiririm" (28 pt, yatay 10, 1,5 Gece çerçeve, 12/800).
 // - Benim üstlendiğim satırda hap "Sen ⌄" (`#EEF3FF` zemin, Gece yazı, 12 pt chevron): dokununca "Kim getirecek?" (KK4). Gezi
-//   yöneticisi başkasının hapına da dokunup değiştirebilir; diğerleri yalnız kimin getirdiğini görür (KK5).
+//   yöneticisi başkasının hapına da dokunup değiştirebilir; değiştirebildiği her hapta ⌄ var. Diğerleri başkasının hapına dokununca
+//   sayfa açılmaz, alttaki bantta 5 sn "{kişi} getiriyor · yalnız {kişi} ya da gezi yöneticisi değiştirebilir" (KK5).
+// - Özet sıfırda "Hepsi üstlenildi". "Sadece benimkiler" açıkken süzgeç "Tümünü göster", özet "Senin getirdiğin {n} eşya"; boşsa
+//   bant yok, özet "Üstlendiğin ortak eşya yok" (Ürün kararı, #992).
+// - Listenin altında Benim çantam'daki gibi küçük turuncu "+ Ortak listeye ekle" (Hızlı ekle'yi açar).
 // Kaydırınca ikonsuz kırmızı "Sil" (#817 KK6). Hata ve Geri al alttaki koyu bantta (`bant`). Boşken #817 KK1 boş hali.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -32,7 +36,7 @@ import { iyelikEkli } from '@/lib/ek';
 import { klavyeyiKapatanAlan } from '@/lib/klavye';
 import { cantaV20, cantaV37, renk, yazi } from '@/theme';
 
-import { AlansizBant, AltAlan, cantaStil, KareOnay, KisiYuzu, TuruncuDugme, useBantBoslugu } from './CantaParcalari';
+import { AlansizBant, AltAlan, cantaStil, KareOnay, KisiYuzu, KucukTuruncuDugme, TuruncuDugme, useBantBoslugu } from './CantaParcalari';
 import { EklendiYazisi, RenkliKategoriBandi, SatirIciKutu, useKlavyeOrtusmesi, useKutuKaydirma, vurguZemini, type useKategoriyeEkle, type Vurgu } from './KategoriyeEkle';
 
 type Props = {
@@ -51,16 +55,29 @@ type Props = {
   onAc: (m: CantaMaddesi) => void;
   /** #968 KK4: "Kim getirecek?" sayfası (benim satırımda "Sen ⌄"; yöneticide her üstlenilmiş satırda). */
   onKimGetirecek: (m: CantaMaddesi) => void;
+  /** #968 KK5: değiştiremediğim (başkasının) hapa dokununca kimin getirdiği alttaki bantta söylenir. */
+  onKimGetiriyor: (m: CantaMaddesi) => void;
   onSil: (m: CantaMaddesi) => void;
   onEkle: () => void;
   /** #968 KK1: bant artısı ve satır içi kutu (durum ekranda, `useKategoriyeEkle`). */
   ekleme?: ReturnType<typeof useKategoriyeEkle>;
 };
 
-export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant, onUstlen, onIsaretle, onAc, onKimGetirecek, onSil, onEkle, ekleme }: Props) {
+export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant, onUstlen, onIsaretle, onAc, onKimGetirecek, onKimGetiriyor, onSil, onEkle, ekleme }: Props) {
   const ozet = ortakOzeti(ortak);
   const [benimkiler, setBenimkiler] = useState(false);
-  const gruplar = ortakGruplari(sadeceBenimkiler(ortak, benId, benimkiler));
+  const gorunen = sadeceBenimkiler(ortak, benId, benimkiler);
+  const gruplar = ortakGruplari(gorunen);
+  // Ürün kararı (#992 madde 1 · 4): süzgeç açıkken özet benim eşyalarımı sayar (boşsa bant yok, ayrı metin); sıfırda "Hepsi
+  // üstlenildi".
+  const ozetMetni = benimkiler
+    ? gorunen.length > 0
+      ? t('canta.v37.benimOzet', { n: gorunen.length })
+      : t('canta.v37.benimBos')
+    : ozet.ustlenilmedi === 0
+      ? t('canta.v37.hepsiUstlenildi')
+      : t('canta.v37.ozet', { m: ozet.toplam, n: iyelikEkli(ozet.ustlenilmedi) });
+  const suzgecMetni = benimkiler ? t('canta.v37.tumunuGoster') : t('canta.v37.sadeceBenimkiler');
   const kisi = (id: string | null) => kisiler.find((k) => k.id === id);
   // #822 KK3: bant görünürken son satır bandın altında kalmasın.
   const { altBosluk, olcum } = useBantBoslugu(bant);
@@ -102,15 +119,15 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
         contentContainerStyle={{ paddingBottom: listeAlti }}
         showsVerticalScrollIndicator={false}
         testID="ortak-liste">
-        {/* KK2: "7 eşyadan 2'si üstlenilmedi" · "Sadece benimkiler". */}
+        {/* KK2: "7 eşyadan 2'si üstlenilmedi" · "Sadece benimkiler" (açıkken "Senin getirdiğin 2 eşya" · "Tümünü göster"). */}
         <View style={s.ozet}>
           <Text style={s.ozetMetin} numberOfLines={1}>
-            {t('canta.v37.ozet', { m: ozet.toplam, n: iyelikEkli(ozet.ustlenilmedi) })}
+            {ozetMetni}
           </Text>
           <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: benimkiler }}
-            accessibilityLabel={t('canta.v37.sadeceBenimkiler')}
+            // Görünen metin durumla değişir ("Tümünü göster"); ekran okuyucu da aynı metni düğme olarak okur.
+            accessibilityRole="button"
+            accessibilityLabel={suzgecMetni}
             onPress={() => {
               // Süzgeç açılırken açık satır içi kutu kapanır (eklenen satır süzgeçte görünmez).
               if (!benimkiler) ekleme?.kapat();
@@ -119,7 +136,7 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
             // Dokunma alanı ≥ 44 (satır ≈ 17 + 14 + 14).
             hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
             testID="sadece-benimkiler">
-            <Text style={s.suzgec}>{t('canta.v37.sadeceBenimkiler')}</Text>
+            <Text style={s.suzgec}>{suzgecMetni}</Text>
           </Pressable>
         </View>
 
@@ -199,7 +216,7 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                             benim={benim}
                             ad={kimAdi}
                             degisir={getireniDegistirebilir(m, benId, yonetici)}
-                            onPress={() => (getireniDegistirebilir(m, benId, yonetici) ? onKimGetirecek(m) : onAc(m))}
+                            onPress={() => (getireniDegistirebilir(m, benId, yonetici) ? onKimGetirecek(m) : onKimGetiriyor(m))}
                           />
                         )
                       }
@@ -212,8 +229,11 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
         })}
       </ScrollView>
 
+      {/* Ürün kararı (#992 madde 3): Benim çantam ile aynı alt alan ve küçük turuncu düğme (`BenimCantam`); Hızlı ekle'yi açar. */}
       <AltAlan bant={bant} olcum={olcum}>
-        <TuruncuDugme metin={t('canta.ortak.ekle')} arti onPress={onEkle} />
+        <View style={s.alt}>
+          <KucukTuruncuDugme metin={t('canta.ortak.ekle')} onPress={onEkle} />
+        </View>
       </AltAlan>
     </View>
   );
@@ -221,8 +241,9 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
 
 /**
  * KK3 · KK4 · KK7: kişi hapı — 28 pt, köşe 14, sol 3 sağ 10, aralık 6; 22 pt yüz, ad 13/700. Benimse "Sen" Gece, `#EEF3FF`
- * zemin ve 12 pt chevron. Düğme: değiştirilebiliyorsa "Kim getirecek?" ("Kamp ocağı ve tüp, sen getiriyorsun" + "Değiştirmek
- * için iki kez dokun"); değilse (KK5) kişi seçimi kilitli "Ortak eşya" ("Çadır, Mert getiriyor" + "Ortak eşyayı açmak için dokun").
+ * zemin. Değiştirebiliyorsam (benimse ya da yöneticiysem) 12 pt chevron. Düğme: değiştirilebiliyorsa "Kim getirecek?" ("Kamp
+ * ocağı ve tüp, sen getiriyorsun" + "Değiştirmek için iki kez dokun"); değilse (KK5) sayfa açılmaz, alttaki bantta kimin getirdiği
+ * ("Çadır, Mert getiriyor" + "Kimin getirdiğini duymak için iki kez dokun").
  */
 function KisiHapi({ m, kisi, benim, ad, degisir, onPress }: { m: CantaMaddesi; kisi: CantaKisi | undefined; benim: boolean; ad: string; degisir: boolean; onPress: () => void }) {
   const etiket = benim ? t('canta.v37.hapSen', { ad: m.ad }) : t('canta.v37.hapKisi', { ad: m.ad, kisi: ad });
@@ -232,7 +253,7 @@ function KisiHapi({ m, kisi, benim, ad, degisir, onPress }: { m: CantaMaddesi; k
       <Text style={[s.hapAd, benim && s.hapAdBen]} numberOfLines={1}>
         {ad}
       </Text>
-      {benim ? <Ikon ad="asagi" boyut={12} renk={cantaV37.chevron} kalinlik={2.6} /> : null}
+      {degisir ? <Ikon ad="asagi" boyut={12} renk={cantaV37.chevron} kalinlik={2.6} /> : null}
     </>
   );
   const stil = [s.hap, benim && s.hapBen];
@@ -240,7 +261,7 @@ function KisiHapi({ m, kisi, benim, ad, degisir, onPress }: { m: CantaMaddesi; k
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={etiket}
-      accessibilityHint={degisir ? t('canta.v37.hapIpucu') : t('canta.v37.satirIpucu')}
+      accessibilityHint={degisir ? t('canta.v37.hapIpucu') : t('canta.v37.hapKilitliIpucu')}
       onPress={onPress}
       hitSlop={{ top: 8, bottom: 8 }}
       style={({ pressed }) => [...stil, pressed && { opacity: 0.7 }]}
@@ -358,4 +379,6 @@ const s = StyleSheet.create({
   bos: { paddingTop: 120, paddingHorizontal: 32, alignItems: 'center', gap: 8 },
   bosMetin: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 21, color: cantaV20.ikincil, textAlign: 'center' },
   bosDugme: { marginTop: 14 },
+  // Benim çantam'daki alt satır gibi (`BenimCantam` `alt`): düğme sağda, içeriği kadar geniş.
+  alt: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 12 },
 });

@@ -74,7 +74,7 @@ import {
   useOzelKategoriler,
   UstlenildiHatasi,
 } from '@/features/canta/sorgular';
-import { useGeriAlinabilirIslem } from '@/features/mekanlar/geriAlinabilirSil';
+import { GERI_AL_MS, useGeriAlinabilirIslem } from '@/features/mekanlar/geriAlinabilirSil';
 import { useUyeler } from '@/features/mekanlar/sorgular';
 import { cantamaGit } from '@/features/profil/cantamaGit';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
@@ -138,8 +138,11 @@ type Bekleyen =
   | { metin: string; tip: 'ver'; madde: CantaMaddesi; kisiId: string }
   | { metin: string; tip: 'ata'; madde: CantaMaddesi; kisiId: string | null }
   | { metin: string; tip: 'ortaga'; madde: CantaMaddesi };
-/** Ekran hatası: bantta metin ve (varsa) "Tekrar dene". */
-type Hata = { metin: string; tekrar?: () => void; olay: number };
+/**
+ * Ekran hatası: bantta metin ve (varsa) "Tekrar dene". `sureli`: (#968 KK5) eylemsiz bilgi bandı, 5 sn sonra kendiliğinden kapanır
+ * ("Mert getiriyor · yalnız Mert ya da gezi yöneticisi değiştirebilir").
+ */
+type Hata = { metin: string; tekrar?: () => void; olay: number; sureli?: boolean };
 
 const yuzRengi = (kimlik: string) => kisiRengi(kimlik, cantaV20.yuzler);
 
@@ -183,8 +186,15 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   const [kimGetirecek, setKimGetirecek] = useState<CantaMaddesi | null>(null);
   const gonderiliyor = useRef(false);
 
-  const hataGoster = (tekrar?: () => void, metin = t('canta.bant.kaydedilemedi')) => setHataDurumu({ metin, tekrar, olay: Date.now() });
+  const hataGoster = (tekrar?: () => void, metin = t('canta.bant.kaydedilemedi'), sureli?: boolean) => setHataDurumu({ metin, tekrar, olay: Date.now(), sureli });
   const hataKapat = () => setHataDurumu(null);
+  // #968 KK5: süreli bilgi bandı 5 sn sonra kapanır (yerine başka bant geldiyse ona dokunmaz).
+  useEffect(() => {
+    if (!hata?.sureli) return;
+    const olay = hata.olay;
+    const z = setTimeout(() => setHataDurumu((h) => (h?.olay === olay ? null : h)), GERI_AL_MS);
+    return () => clearTimeout(z);
+  }, [hata]);
 
   // KK+P2-1 / KK+P2-3: bant kapanınca (5 sn, ekrandan çıkış, arka plan ya da ikinci işlem) yazılır.
   const yaz = (b: Bekleyen) => {
@@ -473,6 +483,13 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
           : t('canta.ver.verildi', { ad: m.ad, kisi: ad });
     bekleyenBaslat({ tip: 'ata', madde: m, kisiId, metin });
   };
+  // #968 KK5 (Ürün kararı, #992 madde 2): değiştiremediğim hapa dokununca sayfa açılmaz; alttaki bantta 5 sn kimin getirdiği. Açık
+  // "Geri al" bandı kapanır, bekleyen işlem yazılır (#599: iki bant aynı anda görünmez).
+  const kimGetiriyorGoster = (m: CantaMaddesi) => {
+    if (!m.getiren_id) return;
+    islem.kapat();
+    hataGoster(undefined, t('canta.v37.kimGetiriyor', { kisi: kisiAdi(m.getiren_id) }), true);
+  };
   // KK+P2-1: kaydırıp Sil — satır düşer, bantta "{ad} silindi" + "Geri al" (5 sn).
   const ortakMaddeyiSil = (m: CantaMaddesi) => bekleyenBaslat({ tip: 'sil', madde: m, metin: t('canta.bant.silindi', { ad: m.ad }) });
   const sekmeSec = (k: CantaKipi) => {
@@ -572,6 +589,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
             setOrtakSayfa({ anahtar: Date.now(), madde: m });
           }}
           onKimGetirecek={setKimGetirecek}
+          onKimGetiriyor={kimGetiriyorGoster}
           onSil={ortakMaddeyiSil}
           onEkle={hizliAc}
           ekleme={ortakEkleme}
