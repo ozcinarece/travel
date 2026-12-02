@@ -3,6 +3,7 @@
 // Görünüm `PinIcerigi`'nde (docs/05 §2): bu dosya yalnız hangi türün, hangi gün renginin, hangi opaklığın kullanılacağını söyler.
 // Gün rengi tek kaynaktan (`gunRengi`, #310 KK7). Saf hesap; Google isteği yok.
 import { t } from '@/i18n';
+import { pinIkonu } from '@/lib/pinIkonu';
 import { gunRengi, renk } from '@/theme';
 
 import { KONUM_RENGI } from '../geo';
@@ -94,6 +95,11 @@ export function v18NoktaPini(id: string, konum: Konum): HaritaPini {
 /** #758 KK4 (v18 pin planı): sayılı Lacivert küme balonu. */
 export function kumePini(id: string, konum: Konum, sayi: number): HaritaPini {
   return { id, konum, renk: renk.ana, tur: 'kume', etiket: String(sayi) };
+}
+
+/** #909 KK2 (kanvas `Harita_v32_Haritadan`): haritada dokunulan Google yeri — Lacivert daire içinde beyaz kategori glifi. */
+export function googleYeriPini(id: string, konum: Konum, primaryType: string | null | undefined, ad: string): HaritaPini {
+  return { id, konum, renk: renk.ana, tur: 'google', ikon: pinIkonu(primaryType), erisim: ad };
 }
 
 /** 3.3 Otel seçimi: seçilen otel (Gece kare + ev, sürüklenebilir). */

@@ -30,9 +30,11 @@ export type HaritaPini = {
    * otel: siyah kare + ev · aday: beyaz hap "★ puan · ad" (3.3) · etiket: küçük beyaz hap (rota bacağı süresi, #33) ·
    * konum: kullanıcının yeri (mavi nokta, #42) · #758 (Yer ekle v18, il listesi): hap = isimli hap (`hapRozet` numara / tik /
    * ev, `hapMetin`), nokta = 14 pt lacivert nokta, kume = sayılı lacivert balon (`etiket` = sayı), gun = gün renginde 22 pt
-   * numaralı daire (KK8, `opaklik` 0,9, önerilerin altında) · varsayılan: standart iğne.
+   * numaralı daire (KK8, `opaklik` 0,9, önerilerin altında) · #909 google = haritada dokunulan Google yeri (kanvas
+   * `Harita_v32_Haritadan`: 34 pt lacivert daire, 3 pt beyaz kenar, 17 pt beyaz kategori glifi, altında 3 × 8 lacivert sap; çapa
+   * sapın ucu) · varsayılan: standart iğne.
    */
-  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire';
+  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'google';
   /**
    * #835 KK4 (kanvas `YerEkle_v24_TumIl`): `daire` = 30 pt numaralı beyaz daire (2,5 pt lacivert kenar); `hapRozet` 'tik' turuncu
    * dolu daire + tik, 'ev' 28 pt lacivert daire + beyaz ev. Çizim sırası `z` (sıra numarası küçük olan üstte).
@@ -177,6 +179,14 @@ export type HaritaProps = {
   hap?: GunHapi | null;
   /** #101 KK2: bacak hapının üstünde ulaşım seçicisi; yoksa yok. */
   secici?: HaritaSecici | null;
-  /** #310 KK5: `gezi` = gezi günü stili (ara sokak adları açık); varsayılan açık stil. Yalnız mobil (web `mapId`). */
-  stil?: 'acik' | 'gezi';
+  /**
+   * #310 KK5: `gezi` = gezi günü stili (ara sokak adları açık); varsayılan açık stil. #909 KK1: `haritadan` = açık stil + Google'ın
+   * gezilecek yer, ibadet yeri ve park ikonları ile adları soluk (Yer ekle ve sihirbaz). Yalnız mobil (web `mapId`).
+   */
+  stil?: 'acik' | 'gezi' | 'haritadan';
+  /**
+   * #909 KK1 · KK6: haritadaki bir Google yerine (POI) dokunuldu — YALNIZ `place_id` iletilir (ad, konum ve tür Google'ın
+   * dokunuş olayından alınmaz; mevcut yer kartı akışı Edge Function'dan getirir). Verilmezse POI dokunuşu dinlenmez.
+   */
+  onYerBas?: (placeId: string) => void;
 };

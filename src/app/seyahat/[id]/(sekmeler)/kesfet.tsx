@@ -44,6 +44,7 @@ import { useOneCikanlar } from '@/features/yerler/oneCikan';
 import { useKesfetOnerileri } from '@/features/yerler/kesfetYukleme';
 import { baglamGunSecenekleri, bugununGunSirasi, etkinGunSirasi, GUN_BILDIRIMI_MS, gunEklendiMetni, gunEkleEtiketi, gunHapiMetni, yerlestirmeGunleri } from '@/features/yerler/gunBaglami';
 import { sehirCipleri } from '@/features/yerler/sehirListesi';
+import { tamdanHafif } from '@/features/yerler/haritadanEkle';
 import { kesfetDurumunuAl, useKesfetDurumu } from '@/features/yerler/kesfetDurumu';
 import { useGeciciGorunur } from '@/features/yerler/geciciHata';
 import { t } from '@/i18n';
@@ -1318,6 +1319,21 @@ function Kesfet({
         listende={{ sayi: havuz.length, onPress: listendekileriAc }}
         tz={seyahat.tz}
         geriRef={haritaGeri}
+        // #909: haritadaki Google yerine dokunup ekleme. "+ Ekle" bugünkü ekleme yolu (gün bağlamı, #903 "Hangi güne koyalım?",
+        // hata kutusu) ve `yer_eklendi` olayında kaynak `harita` (KK7); "✓ Eklendi" satırın ✓'i gibi; "Ayrıntı" mekan paneli.
+        haritadan={{
+          onEkle: (y) => void listeyeEkle({ place_id: y.place_id, ad: y.ad, primary_type: y.primary_type, lat: y.lat, lng: y.lng }, 'harita'),
+          onCikar: (y) => void cekmecedenCikar(y.place_id),
+          onAc: (y) => {
+            setAcilanYer(tamdanHafif(y));
+            setSecim({ place_id: y.place_id, kaynak: 'harita' });
+          },
+          mesgul: (id) => {
+            const m = havuz.find((x) => x.place_id === id);
+            return cekmeceMesgul === id || (!!m && (geciciMi(m) || atanan === id));
+          },
+          onHata: setHata,
+        }}
         listendekiler={
           listendekiler
             ? {
@@ -1385,7 +1401,7 @@ function HataKutusu({ metin }: { metin: string }) {
 }
 
 /** #317 KK4: panel seçiminin kaynağı → `yer_eklendi` kaynağı (listedeki pin zaten eklidir; öneri sayılır). */
-function secimKaynagi(k: 'oneri' | 'arama' | 'liste' | 'pin' | 'rehber'): EklemeKaynagi {
+function secimKaynagi(k: 'oneri' | 'arama' | 'liste' | 'pin' | 'rehber' | 'harita'): EklemeKaynagi {
   return k === 'liste' ? 'oneri' : k;
 }
 
