@@ -19,7 +19,8 @@ export function cantamaGit(kullanici: string | undefined, { yerine = false, it =
   // #898 KK1: itilen ekran sekmeyi kendi parametresiyle alır; alttaki açık profil ve son sekme kaydı değişmez.
   if (it && kullanici) {
     const simdi = Date.now();
-    if (simdi - sonItme < ITME_KILIDI_MS) return;
+    // Saat geri alınırsa (fark eksi) kilit açılır; düğme ölü kalmaz.
+    if (simdi >= sonItme && simdi - sonItme < ITME_KILIDI_MS) return;
     sonItme = simdi;
     return router.push({ pathname: '/kisi/[id]', params: { id: kullanici, sekme: 'cantam' } });
   }

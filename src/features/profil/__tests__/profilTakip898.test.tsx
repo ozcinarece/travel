@@ -99,6 +99,10 @@ describe('#934 KK2 · Eşya listeme git çift basış', () => {
     simdi.mockReturnValue(10_000 + ITME_KILIDI_MS);
     cantamaGit('ece', { it: true });
     expect(push).toHaveBeenCalledTimes(2);
+    // Cihaz saati geri alınırsa kilit açılır (düğme ölü kalmaz).
+    simdi.mockReturnValue(5_000);
+    cantamaGit('ece', { it: true });
+    expect(push).toHaveBeenCalledTimes(3);
   });
 });
 

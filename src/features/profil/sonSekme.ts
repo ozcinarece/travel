@@ -49,7 +49,7 @@ export const gecerliSekme = (ham: string | null | undefined): ProfilSekmesi | nu
  */
 export function useProfilSekmesi(kullanici: string | null, ilk?: ProfilSekmesi | null): { sekme: ProfilSekmesi; sec: (s: ProfilSekmesi) => void; hazir: boolean } {
   // #898: dışarıdan belli bir sekmeyle açılan ekran (çantadan "Eşya listeme git") o sekmeyle başlar; kayıt okunmaz, yazılmaz.
-  // #934 KK1: o ekranda sekme değiştirmek de kaydı yazmaz; alttaki Profil sekmesi önceki sekmesinde kalır.
+  // #934 KK1: o ekranda sekme değiştirmek de kaydı yazmaz (alttaki Profil sekmesi önceki sekmesinde kalır); dışarıdan seçim de onu değiştirmez.
   const [itilen] = useState(ilk != null);
   const onceki = ilk ?? (kullanici ? bellekte.get(kullanici) : undefined);
   const [sekme, setSekme] = useState<ProfilSekmesi>(onceki ?? 'ozet');
@@ -73,7 +73,7 @@ export function useProfilSekmesi(kullanici: string | null, ilk?: ProfilSekmesi |
     };
   }, [hazir, kullanici]);
   useEffect(() => {
-    if (!kullanici) return;
+    if (!kullanici || itilen) return;
     const dinle = (k: string, s: ProfilSekmesi) => {
       if (k !== kullanici) return;
       setSekme(s);
@@ -83,7 +83,7 @@ export function useProfilSekmesi(kullanici: string | null, ilk?: ProfilSekmesi |
     return () => {
       dinleyiciler.delete(dinle);
     };
-  }, [kullanici]);
+  }, [kullanici, itilen]);
   const sec = (s: ProfilSekmesi) => {
     setSekme(s);
     setHazir(true);
