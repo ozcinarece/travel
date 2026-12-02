@@ -1,8 +1,9 @@
 // #961 KK1 · KK2 · KK4: sohbetteki mekan kartında önerilen gün boşsa "N. gün boş"; Güne yerleştir bildirimi alttaki boşluk
 // değişince zıplamaz, kayar. #976 KK1–KK3: yalnız Geri al bandı payı (`kayma`) kayar, `alt` (klavye) anında; konumsuz duraklı gün
 // "boş" değil; hareketi azaltta değer doğrudan atanır.
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { render } from '@testing-library/react-native';
+import { useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 
@@ -58,54 +59,75 @@ describe('#961 KK1 · KK4 mekan kartı gün ipucu', () => {
 describe('#961 KK2 · #976 KK1 · KK3 bildirimin alt boşluğu', () => {
   const ortak = { onSec: jest.fn(), onGeriAl: jest.fn(), onKapat: jest.fn(), mesgul: false, ad: 'Abant Gölü', onerilenId: 'g1', eklenenGun: null, olay: 1, kutular: [] };
   const alt = (ekran: ReturnType<typeof render>) => StyleSheet.flatten(ekran.getByTestId('gune-yerlestir-bildirimi').props.style).bottom;
+  // Reanimated mock'u her çizimde yeni shared value kurar (bottom hep prop'tan okunur). Gerçekteki gibi kararlı değer: yalnız
+  // efekt `.set` çağırınca değişir; atananlar kaydedilir (sayı = doğrudan atama, `withTiming` mock'u da hedefi döndürür).
+  let atananlar: unknown[] = [];
+  beforeEach(() => {
+    atananlar = [];
+    jest.spyOn(Reanimated, 'useSharedValue').mockImplementation(((ilk: unknown) => {
+      const r = useRef<{ get: () => unknown; set: (v: unknown) => void } | null>(null);
+      if (!r.current) {
+        let deger = ilk;
+        r.current = {
+          get: () => deger,
+          set: (v: unknown) => {
+            atananlar.push(v);
+            deger = v;
+          },
+        };
+      }
+      return r.current;
+    }) as unknown as typeof Reanimated.useSharedValue);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    azalt.mockReturnValue(false);
+  });
+  // Not: Animated görünümün `bottom`'u mock'ta ilk çizimdeki stilde kalır; değişimi `atananlar` gösterir.
 
   it('Geri al bandı kapanınca (kayma 60 → 0) bildirim yeni yerine iner', () => {
     const ekran = render(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={60} />);
     expect(alt(ekran)).toBe(72);
+    atananlar = [];
     ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={0} />);
-    expect(alt(ekran)).toBe(12);
+    // alt aynı (atanmaz), kayma 0'a (mock'ta withTiming hedefi döner).
+    expect(atananlar).toEqual([0]);
   });
 
   it('kayma değişince #921 liste süresiyle (200 ms) kayar; hedef yeni kayma', () => {
     const izle = jest.spyOn(Reanimated, 'withTiming');
     const ekran = render(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={60} />);
-    izle.mockClear();
+    // İlk çizimde hareket kurulmaz.
+    expect(izle).not.toHaveBeenCalled();
     ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={0} />);
     expect(izle).toHaveBeenCalledTimes(1);
     expect(izle.mock.calls[0][0]).toBe(0);
     expect((izle.mock.calls[0][1] as { duration: number }).duration).toBe(SURE.liste);
-    izle.mockRestore();
   });
 
-  it('#976 KK1: klavye ya da yazı alanı yüksekliği (alt) değişince anında yerine gelir; kayma hareketi kurulmaz', () => {
+  it('#976 KK1: klavye ya da yazı alanı yüksekliği (alt) değişince anında atanır; kayma hareketi kurulmaz', () => {
     const izle = jest.spyOn(Reanimated, 'withTiming');
     const ekran = render(<GuneYerlestirBildirimi {...ortak} alt={12} />);
-    izle.mockClear();
+    atananlar = [];
     // Klavye açıldı: yazı alanı 300 pt yukarı.
     ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={312} />);
-    expect(alt(ekran)).toBe(312);
-    expect(izle).not.toHaveBeenCalled();
-    // Bant açıkken de klavye anında: kayma payı korunur.
+    expect(atananlar).toEqual([312]);
+    // Bant açıkken klavye kapanır: kayma payı korunur, yine hareket yok.
     ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={312} kayma={60} />);
     izle.mockClear();
+    atananlar = [];
     ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={60} />);
-    expect(alt(ekran)).toBe(72);
+    expect(atananlar).toEqual([12]);
     expect(izle).not.toHaveBeenCalled();
-    izle.mockRestore();
   });
 
   it('#976 KK3: hareketi azalt açıkken withTiming çağrılmaz, değer doğrudan atanır', () => {
     azalt.mockReturnValue(true);
     const izle = jest.spyOn(Reanimated, 'withTiming');
-    try {
-      const ekran = render(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={60} />);
-      izle.mockClear();
-      ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={0} />);
-      expect(izle).not.toHaveBeenCalled();
-      expect(alt(ekran)).toBe(12);
-    } finally {
-      izle.mockRestore();
-      azalt.mockReturnValue(false);
-    }
+    const ekran = render(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={60} />);
+    atananlar = [];
+    ekran.rerender(<GuneYerlestirBildirimi {...ortak} alt={12} kayma={0} />);
+    expect(izle).not.toHaveBeenCalled();
+    expect(atananlar).toEqual([0]);
   });
 });
