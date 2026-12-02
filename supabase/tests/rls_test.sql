@@ -8420,4 +8420,117 @@ delete from public.yerler where id = '92800000-0000-4000-8000-000000000003';
 delete from public.geziler where id = '92800000-0000-4000-8000-000000000002';
 delete from public.sehirler where id = :S928;
 
+-- #905 KK2 · KK3 · KK5: Plan'da "Bu günü kaldır" ve 5 sn "Geri al". Yalnız seyahatin üyesi (mevcut `days_all` kuralı) kaldırır
+-- ve geri alır. Durakları kalkar, mekanları listede kalır; sonraki günler bir öne kayar (numara ve tarih), bitiş tarihi bir gün
+-- geri; tek günlük gezide kaldırılamaz. Geri al günü (aynı kimlik, numara, tarih, saat), durakları, harcama bağını ve bitişi geri
+-- koyar; bir kez. Değişiklik geçmişinde tek kayıt (satırlar kayda bağlı), kayıtta üye adı yok (#711). Gün eklemenin geri
+-- alınması (bitişi uzatmamış eklenen gün) bitişi kısaltmaz.
+reset role;
+\set GU '''aaaaaaaa-9050-0000-0000-000000000001'''
+\set GM '''aaaaaaaa-9050-0000-0000-000000000002'''
+\set GN '''aaaaaaaa-9050-0000-0000-000000000003'''
+insert into auth.users (id, is_anonymous) values (:GU, false), (:GM, false), (:GN, false);
+insert into public.profiles (id, name, username) values (:GU, 'Gün Sahibi', 'gunsahibi905'), (:GM, 'Gün Üyesi', 'gunuyesi905'), (:GN, 'Yabancı', 'yabanci905');
+insert into public.trips (id, owner_id, city_place_id, city_label, lat, lng, tz, start_date, end_date)
+  values ('90500000-0000-4000-8000-0000000000f1', :GU, 'ChIJ-gun-905', 'Gün', 39.77, 30.52, 'Europe/Istanbul', '2027-01-07', '2027-01-09');
+insert into public.members (trip_id, user_id, display_name) values ('90500000-0000-4000-8000-0000000000f1', :GM, 'Gün Üyesi');
+update public.days set start_time = '10:00' where trip_id = '90500000-0000-4000-8000-0000000000f1' and index = 2;
+insert into public.places (id, trip_id, place_id, lat, lng, default_minutes, added_by) values
+  ('90500000-0000-4000-8000-0000000000a1', '90500000-0000-4000-8000-0000000000f1', 'ChIJ-gun-A-905', 39.77, 30.52, 60, :GU),
+  ('90500000-0000-4000-8000-0000000000a2', '90500000-0000-4000-8000-0000000000f1', 'ChIJ-gun-B-905', 39.77, 30.52, 60, :GU),
+  ('90500000-0000-4000-8000-0000000000a3', '90500000-0000-4000-8000-0000000000f1', 'ChIJ-gun-C-905', 39.77, 30.52, 60, :GU);
+insert into public.stops (id, trip_id, day_id, place_ref, order_key, minutes, skipped)
+select v.id::uuid, '90500000-0000-4000-8000-0000000000f1', d.id, v.place::uuid, v.k, 45, v.atla
+from (values ('90500000-0000-4000-8000-0000000000d1', '90500000-0000-4000-8000-0000000000a1', 'a0', 2, false),
+             ('90500000-0000-4000-8000-0000000000d2', '90500000-0000-4000-8000-0000000000a2', 'a1', 2, true),
+             ('90500000-0000-4000-8000-0000000000d3', '90500000-0000-4000-8000-0000000000a3', 'a0', 3, false)) v(id, place, k, gun, atla)
+join public.days d on d.trip_id = '90500000-0000-4000-8000-0000000000f1' and d.index = v.gun;
+begin;
+insert into public.harcamalar (id, trip_id, aciklama, tutar_kurus, tl_kurus, odeyen_id, stop_id, olusturan)
+  values ('90500000-0000-4000-8000-0000000000e1', '90500000-0000-4000-8000-0000000000f1', 'Bilet', 100, 100, :GU, '90500000-0000-4000-8000-0000000000d1', :GU);
+insert into public.harcama_paylari (harcama_id, trip_id, user_id, pay_kurus)
+  values ('90500000-0000-4000-8000-0000000000e1', '90500000-0000-4000-8000-0000000000f1', :GU, 100);
+commit;
+create temp table gun905 (ad text primary key, gun uuid, k bigint);
+grant all on gun905 to authenticated;
+insert into gun905 (ad, gun) select 'g' || index, id from public.days where trip_id = '90500000-0000-4000-8000-0000000000f1';
+do $$ begin
+  assert not has_function_privilege('anon', 'public.gunu_kaldir(uuid)', 'execute')
+     and not has_function_privilege('anon', 'public.gun_kaldirmayi_geri_al(bigint)', 'execute'), '#905: anon çağıramaz';
+end $$;
+set role authenticated;
+-- Üye olmayan kaldıramaz.
+select pg_temp.as_user(:GN);
+select pg_temp.hata_bekle($$select public.gunu_kaldir((select gun from gun905 where ad = 'g2'))$$, '42501');
+-- Üye (sahip değil) aradaki günü kaldırır.
+select pg_temp.as_user(:GM);
+update gun905 set k = public.gunu_kaldir(gun) where ad = 'g2';
+do $$
+declare
+  t uuid := '90500000-0000-4000-8000-0000000000f1';
+  k bigint := (select k from gun905 where ad = 'g2');
+  c public.changes;
+begin
+  assert (select count(*) from public.days where trip_id = t) = 2, '#905 KK2: gün silindi';
+  assert (select index from public.days where id = (select gun from gun905 where ad = 'g3')) = 2, '#905 KK2: sonraki gün bir öne kaydı';
+  assert (select date from public.days where id = (select gun from gun905 where ad = 'g3')) = date '2027-01-08', '#905 KK2: tarihi de kaydı';
+  assert (select end_date from public.trips where id = t) = date '2027-01-08', '#905 KK2: bitiş bir gün geri';
+  assert not exists (select 1 from public.stops where id in ('90500000-0000-4000-8000-0000000000d1', '90500000-0000-4000-8000-0000000000d2')), '#905 KK2: durakları kalktı';
+  assert (select count(*) from public.places where trip_id = t) = 3, '#905 KK2: mekanlar listede kalır';
+  assert (select stop_id from public.harcamalar where id = '90500000-0000-4000-8000-0000000000e1') is null, 'harcamanın durak bağı boşaldı';
+  select * into c from public.changes where id = k;
+  assert c.entity = 'gun_kaldir' and c.user_id = 'aaaaaaaa-9050-0000-0000-000000000002' and c.grup is null, '#905 KK5: tek kayıt, kimin yaptığı';
+  assert c.new = '{"index": 2, "durak": 2}'::jsonb, '#905 KK5: kayıt özeti: ' || c.new::text;
+  assert position('Gün Üyesi' in c.old::text) = 0 and position('Gün Sahibi' in c.old::text) = 0, '#711: kayıtta üye adı yok';
+  assert (select count(*) from public.changes where trip_id = t and grup = k) >= 4, '#905 KK5: silme, durak ve kayma satırları kayda bağlı';
+  assert (select count(*) from public.changes where trip_id = t and grup is null and at = c.at) = 1, '#905 KK5: akışta tek satır';
+end $$;
+-- Geri al: üye olmayan yapamaz; başka üye (sahip) yapabilir; bir kez.
+select pg_temp.as_user(:GN);
+select pg_temp.hata_bekle($$select public.gun_kaldirmayi_geri_al((select k from gun905 where ad = 'g2'))$$, '42501');
+select pg_temp.as_user(:GU);
+select pg_temp.hata_bekle($$select public.gun_kaldirmayi_geri_al((select min(id) from public.changes where trip_id = '90500000-0000-4000-8000-0000000000f1'))$$, '42501');
+do $$
+declare
+  t uuid := '90500000-0000-4000-8000-0000000000f1';
+  g2 uuid := (select gun from gun905 where ad = 'g2');
+  geri bigint;
+begin
+  assert public.gun_kaldirmayi_geri_al((select k from gun905 where ad = 'g2')) = g2, '#905 KK3: günün kimliği döner';
+  assert (select count(*) from public.days where trip_id = t) = 3, '#905 KK3: gün geri geldi';
+  assert (select index from public.days where id = g2) = 2 and (select date from public.days where id = g2) = date '2027-01-08'
+     and (select start_time from public.days where id = g2) = time '10:00', '#905 KK3: aynı numara, tarih ve saat';
+  assert (select index from public.days where id = (select gun from gun905 where ad = 'g3')) = 3
+     and (select date from public.days where id = (select gun from gun905 where ad = 'g3')) = date '2027-01-09', '#905 KK3: sonraki gün eski yerine';
+  assert (select count(*) from public.stops where day_id = g2) = 2
+     and (select order_key from public.stops where id = '90500000-0000-4000-8000-0000000000d1') = 'a0'
+     and (select skipped from public.stops where id = '90500000-0000-4000-8000-0000000000d2'), '#905 KK3: duraklar eski yerinde';
+  assert (select stop_id from public.harcamalar where id = '90500000-0000-4000-8000-0000000000e1') = '90500000-0000-4000-8000-0000000000d1', 'harcama bağı geri geldi';
+  assert (select end_date from public.trips where id = t) = date '2027-01-09', '#905 KK3: bitiş eski haline döndü';
+  select id into geri from public.changes where trip_id = t and entity = 'gun_kaldir_geri';
+  assert geri is not null and (select user_id from public.changes where id = geri) = 'aaaaaaaa-9050-0000-0000-000000000001', '#905 KK5: geri alma tek kayıt';
+  assert (select count(*) from public.changes where trip_id = t and grup is null and at = (select at from public.changes where id = geri)) = 1, '#905 KK5: geri alma akışta tek satır';
+end $$;
+select pg_temp.hata_bekle($$select public.gun_kaldirmayi_geri_al((select k from gun905 where ad = 'g2'))$$, '22023');
+-- Son gün kaldırılınca bitiş bir gün geri; tek gün kalınca kaldırılamaz.
+update gun905 set k = public.gunu_kaldir(gun) where ad = 'g3';
+do $$ begin
+  assert (select end_date from public.trips where id = '90500000-0000-4000-8000-0000000000f1') = date '2027-01-08', '#905 KK2: son gün → bitiş bir gün geri';
+end $$;
+update gun905 set k = public.gunu_kaldir(gun) where ad = 'g2';
+select pg_temp.hata_bekle($$select public.gunu_kaldir((select gun from gun905 where ad = 'g1'))$$, '22023');
+do $$ begin
+  assert (select count(*) from public.days where trip_id = '90500000-0000-4000-8000-0000000000f1') = 1, '#905 KK2: tek gün kaldı';
+  assert (select end_date from public.trips where id = '90500000-0000-4000-8000-0000000000f1') = date '2027-01-07', '#905 KK2: bitiş = başlangıç';
+end $$;
+-- KK4: istemci gün ekler (bitiş uzamaz); eklemeyi geri almak bitişi kısaltmaz.
+insert into public.days (trip_id, index, date) values ('90500000-0000-4000-8000-0000000000f1', 2, '2027-01-08');
+select public.gunu_kaldir((select id from public.days where trip_id = '90500000-0000-4000-8000-0000000000f1' and index = 2));
+do $$ begin
+  assert (select count(*) from public.days where trip_id = '90500000-0000-4000-8000-0000000000f1') = 1, '#905 KK4: eklenen gün geri alındı';
+  assert (select end_date from public.trips where id = '90500000-0000-4000-8000-0000000000f1') = date '2027-01-07', '#905 KK4: bitiş aynı';
+end $$;
+reset role;
+delete from public.trips where id = '90500000-0000-4000-8000-0000000000f1';
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'
