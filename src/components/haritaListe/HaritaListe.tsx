@@ -277,7 +277,8 @@ export function HaritaListe(p: Props) {
     () => kategoriyeGore(listeHazir ? onerilerdeKalanlar(yerler, listedeGorunur ? (id) => listede(id) && !listedeGorunur(id) : listede, buEkrandaEklenen) : yerler, kategori),
     [yerler, listede, listedeGorunur, buEkrandaEklenen, listeHazir, kategori],
   );
-  const alanda = useMemo(() => alandakiler(gecenler, bolge), [gecenler, bolge]);
+  // #965: görünen alan aynı yerleri gösterdikçe aynı dizi — kaydırma liste ve alt sayfayı yeniden çizdirmez.
+  const alanda = useAyniDizi(useMemo(() => alandakiler(gecenler, bolge), [gecenler, bolge]));
   const haplar = useMemo(() => bolgeHapSatiri({ bolgeler, gecenler, ilAdi, elle, alanSayisi: alanda.length }), [bolgeler, gecenler, ilAdi, elle, alanda.length]);
   // KK2 · KK5 (v24): seçili bölgenin sayısı kategori yüzünden 0 olduysa (hap yok) seçim "Tüm {il}".
   const seciliBolge = gecerliBolge(seciliBolgeHam, haplar);
@@ -336,10 +337,10 @@ export function HaritaListe(p: Props) {
     // Yalnız istek, izin ya da konum değişince.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [konumIstek, izin, konum]);
-  const konumumaGit = () => {
+  const konumumaGit = useCallback(() => {
     setKonumAktif(true);
     setKonumIstek(true);
-  };
+  }, []);
 
   const kartYer = kart ? (yerler.find((y) => y.place_id === kart) ?? null) : null;
   const kartAcik = !!kartYer;
@@ -380,9 +381,12 @@ export function HaritaListe(p: Props) {
   );
   const tumPinlerG = useMemo(() => (googlePin ? [...tumPinler, googlePin] : tumPinler), [tumPinler, googlePin]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin (ve #909 Google yeri) hep çizilir.
-  const gorunurler = useMemo(
-    () => gorunurPinler(tumPinlerG, bolge, new Set([...(seciliId ? [seciliId] : []), ...(googlePin ? [googlePin.id] : [])])),
-    [tumPinlerG, bolge, seciliId, googlePin],
+  // #965: aynı pinler görünür kaldıkça aynı dizi — harita kaydırılınca çakışma hesabı ve işaretçi planı yeniden kurulmaz.
+  const gorunurler = useAyniDizi(
+    useMemo(
+      () => gorunurPinler(tumPinlerG, bolge, new Set([...(seciliId ? [seciliId] : []), ...(googlePin ? [googlePin.id] : [])])),
+      [tumPinlerG, bolge, seciliId, googlePin],
+    ),
   );
   // #964 KK2: hiçbir zoomda pin sayıya ya da başka biçime dönmez; çakışan adı çekirdek gizler (pin kalır).
   const pinler = gorunurler;
@@ -498,13 +502,17 @@ export function HaritaListe(p: Props) {
     [listede, p.haritadan],
   );
   // #964 KK6–KK7: dokunuşun kartında Ekle / Ayrıntı — eylem saklanır; cevap hatayla döndüyse sorgu yeniden denenir.
-  const googleEylemIste = (id: string, tur: 'ekle' | 'ayrinti') => {
-    setGoogleEylem({ id, tur });
-    if (googleGuncel?.hata) {
-      setGoogleSonuc(null);
-      setGoogleDeneme((n) => n + 1);
-    }
-  };
+  const googleHataVar = !!googleGuncel?.hata;
+  const googleEylemIste = useCallback(
+    (id: string, tur: 'ekle' | 'ayrinti') => {
+      setGoogleEylem({ id, tur });
+      if (googleHataVar) {
+        setGoogleSonuc(null);
+        setGoogleDeneme((n) => n + 1);
+      }
+    },
+    [googleHataVar],
+  );
   // Eylem istenen yere bağlı (sorgunun kimliği), Google'ın döndürdüğü `place_id`'ye değil.
   const googleHazirVeri = googleGuncel?.veri && googleEylem && googleGuncel.id === googleEylem.id ? googleGuncel.veri : null;
   useEffect(() => {
@@ -593,57 +601,109 @@ export function HaritaListe(p: Props) {
   const listedeYerVar = p.listeBos !== undefined ? !p.listeBos : yerler.some((y) => listede(y.place_id));
   const gizliYazisi = listedeYerVar && !listedeGorunur ? t('kesfet.v37.listendekilerGizli') : null;
   const tutamak = tutamakErisimi(hal, gizliYazisi ? `${baslik}, ${gizliYazisi}` : baslik);
-  const tutamakEylemi = (e: AccessibilityActionEvent) => {
+  const { etiket: tutamakEtiketi, deger: tutamakDegeri, ipucu: tutamakIpucu } = tutamak;
+  const tutamakEylemi = useCallback((e: AccessibilityActionEvent) => {
     const ad = e.nativeEvent.actionName;
     if (ad === 'activate') setHal(basliktaDokun);
     if (ad === 'increment') setHal((h) => komsuHal(h, 1));
     if (ad === 'decrement') setHal((h) => komsuHal(h, -1));
-  };
+  }, []);
 
   // Sayfanın başlığı (kısa yükseklik): tutamak + başlık (dokununca yükseklik değişir) · sağda "Listendekiler gizli" · kategori
-  // sekmeleri (#964 KK3, kanvas `Harita_v37_Liste`).
-  const ustIcerik = (
-    <View>
-      <Pressable
-        testID="v33-tutamak"
-        accessibilityRole="adjustable"
-        accessibilityLabel={tutamak.etiket}
-        accessibilityValue={{ text: tutamak.deger }}
-        accessibilityHint={tutamak.ipucu}
-        accessibilityActions={[{ name: 'activate' }, { name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={tutamakEylemi}
-        onPress={() => setHal(basliktaDokun)}
-        style={s.tutamakAlan}>
-        <View style={s.tutamak} />
-        <View style={s.baslikSatir}>
-          <Text style={s.baslik} numberOfLines={1}>
-            {baslik}
-          </Text>
-          {/* Kanvas `Harita_v37_Liste`: sağda 13 #5B6178 bilgi (düğme değil). */}
-          {gizliYazisi ? (
-            <Text testID="v37-gizli" style={s.gizliBilgi} numberOfLines={1}>
-              {gizliYazisi}
+  // sekmeleri (#964 KK3, kanvas `Harita_v37_Liste`). #965: içeriği değişmedikçe aynı öğe (alt sayfa harita kaydırılınca
+  // yeniden çizilmez).
+  const { kategoriler, ipucuAnahtari, onKategori, sekmeler } = p;
+  const ustIcerik = useMemo(
+    () => (
+      <View>
+        <Pressable
+          testID="v33-tutamak"
+          accessibilityRole="adjustable"
+          accessibilityLabel={tutamakEtiketi}
+          accessibilityValue={{ text: tutamakDegeri }}
+          accessibilityHint={tutamakIpucu}
+          accessibilityActions={[{ name: 'activate' }, { name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={tutamakEylemi}
+          onPress={() => setHal(basliktaDokun)}
+          style={s.tutamakAlan}>
+          <View style={s.tutamak} />
+          <View style={s.baslikSatir}>
+            <Text style={s.baslik} numberOfLines={1}>
+              {baslik}
             </Text>
-          ) : null}
-        </View>
-      </Pressable>
-      {p.kategoriler ? (
-        <KategoriSekmeleri ipucuAnahtari={p.ipucuAnahtari} kategoriler={p.kategoriler} secili={kategori} onSec={p.onKategori} olcu={V24_SEKME} />
-      ) : p.sekmeler ? (
-        // KK10 (v24): `KategoriSekmeleri` ile aynı satır ve ölçü (15 px, aralık 20, alt çizgi 2,5).
-        <SekmeSatiri aralik={V24_SEKME.aralik} etiket={t('ilOneri.kategoriEtiketi')} ipucuAnahtari={p.ipucuAnahtari} keyboardShouldPersistTaps="handled">
-          {p.sekmeler.ogeler.map((o) => (
-            <Sekme key={o.id} baslik={o.baslik} boyut={V24_SEKME.boyut} cizgi={V24_SEKME.cizgi} secili={p.sekmeler!.secili === o.id} onPress={() => p.sekmeler!.onSec(o.id)} />
-          ))}
-        </SekmeSatiri>
-      ) : null}
-    </View>
+            {/* Kanvas `Harita_v37_Liste`: sağda 13 #5B6178 bilgi (düğme değil). */}
+            {gizliYazisi ? (
+              <Text testID="v37-gizli" style={s.gizliBilgi} numberOfLines={1}>
+                {gizliYazisi}
+              </Text>
+            ) : null}
+          </View>
+        </Pressable>
+        {kategoriler ? (
+          <KategoriSekmeleri ipucuAnahtari={ipucuAnahtari} kategoriler={kategoriler} secili={kategori} onSec={onKategori} olcu={V24_SEKME} />
+        ) : sekmeler ? (
+          // KK10 (v24): `KategoriSekmeleri` ile aynı satır ve ölçü (15 px, aralık 20, alt çizgi 2,5).
+          <SekmeSatiri aralik={V24_SEKME.aralik} etiket={t('ilOneri.kategoriEtiketi')} ipucuAnahtari={ipucuAnahtari} keyboardShouldPersistTaps="handled">
+            {sekmeler.ogeler.map((o) => (
+              <Sekme key={o.id} baslik={o.baslik} boyut={V24_SEKME.boyut} cizgi={V24_SEKME.cizgi} secili={sekmeler.secili === o.id} onPress={() => sekmeler.onSec(o.id)} />
+            ))}
+          </SekmeSatiri>
+        ) : null}
+      </View>
+    ),
+    [tutamakEtiketi, tutamakDegeri, tutamakIpucu, tutamakEylemi, baslik, gizliYazisi, kategoriler, ipucuAnahtari, kategori, onKategori, sekmeler],
   );
 
   // Harita alt dolgusu görünen sayfa / kart kadar (en çok yarım): Google logosu her halde sayfanın üstünde görünür kalır,
   // kamera kartın üstüne kayar. Tamda harita örtülü; dolgu yarımda kalır.
   const haritaAlt = Math.min(yukseklik.yarim, kartAcik || googleKartAcik ? kartH : yukseklik[hal]);
   const kartDurumu = kartYer ? ekleDurumu?.(kartYer.place_id, kartYer.ad) : undefined;
+  // #965: alt sayfanın kartı, Konumum düğmesi ve listesi içerikleri değişmedikçe aynı nesneler — memo'lu alt sayfa harita
+  // kaydırılınca ya da pin seçimi dışında yeniden çizilmez.
+  const kartMesgul = kartDurumu?.mesgul ?? false;
+  const kartEkleEtiketi = kartDurumu?.etiket ?? null;
+  const { otel, merkez, tz, haritadan } = p;
+  const googleMesgul = googleYer ? (haritadan?.mesgul?.(googleYer.place_id) ?? false) : googleBekleyen ? (haritadan?.mesgul?.(googleBekleyen.place_id) ?? false) : false;
+  const sayfaKarti = useMemo(
+    () =>
+      kartYer && kartAcik
+        ? { icerik: <YerKarti33 yer={kartYer} alt={kartAltMetni(kartYer.kategoriAdi || null, kartYer, otel, merkez)} tz={tz} listede={listede(kartYer.place_id)} mesgul={kartMesgul} ekleEtiketi={kartEkleEtiketi} onEkle={() => {
+          const ekleniyor = !listede(kartYer.place_id);
+          satirDegistir(kartYer);
+          // #909 KK5 ile aynı: "+ Ekle" sonrası kart kapanır, yer tikli pin olur ("Hangi güne koyalım?" bildirimi görünür kalır).
+          if (ekleniyor) kartiKapat();
+        }} onAyrinti={() => satirAc(kartYer)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => satirAc(kartYer) }
+        : googleYer && googleVeri && haritadan
+          ? // #909 KK3–KK5: Google yerinin kartı — v33 kartıyla aynı bileşen; listedeyse "✓ Eklendi" (KK4); "+ Ekle" sonrası kapanır.
+            { icerik: <YerKarti33 yer={googleYer} alt={kartAltMetni(googleYer.kategoriAdi || null, googleYer, otel, merkez)} tz={tz} listede={listede(googleYer.place_id)} mesgul={googleMesgul} ekleEtiketi={null} onEkle={() => googleEkle(googleVeri)} onAyrinti={() => haritadan.onAc(googleVeri)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => haritadan.onAc(googleVeri) }
+          : googleBekleyen && haritadan
+            ? // #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): cevap gelmeden aynı kart — alt satırlar gri çizgi (gelmezse
+              // mevcut hata metni); Ekle ve Ayrıntı hemen basılır, cevap gelince yapılır.
+              { icerik: <YerKarti33 yer={googleBekleyen} alt="" tz={tz} listede={listede(googleBekleyen.place_id)} mesgul={(googleEylem?.tur === 'ekle' && !googleHataMetni) || googleMesgul} ayrintiMesgul={googleEylem?.tur === 'ayrinti' && !googleHataMetni} ekleEtiketi={null} bekliyor hataMetni={googleHataMetni} onEkle={() => googleEylemIste(googleBekleyen.place_id, 'ekle')} onAyrinti={() => googleEylemIste(googleBekleyen.place_id, 'ayrinti')} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => googleEylemIste(googleBekleyen.place_id, 'ayrinti') }
+            : null,
+    [kartYer, kartAcik, otel, merkez, tz, listede, kartMesgul, kartEkleEtiketi, satirDegistir, kartiKapat, satirAc, googleYer, googleVeri, haritadan, googleMesgul, googleEkle, googleBekleyen, googleEylem, googleHataMetni, googleEylemIste],
+  );
+  const izinYok = izin === 'reddedildi';
+  const konumYukleniyor = konumIstek && izin === 'verildi' && !konum;
+  const ustunde = useMemo(() => (klavye ? null : <KonumumDugmesi33 onPress={konumumaGit} izinYok={izinYok} yukleniyor={konumYukleniyor} />), [klavye, konumumaGit, izinYok, konumYukleniyor]);
+  const { yukleniyor, listeAltPay } = p;
+  const bosOgesi = useMemo(() => (yukleniyor ? <ActivityIndicator color={renk.ana} style={s.cark} /> : <Text style={s.bos}>{bos}</Text>), [yukleniyor, bos]);
+  const govde = useCallback(
+    ({ kaydirilabilir, kaydirma, jest }: { kaydirilabilir: boolean; kaydirma: SharedValue<number>; jest: NativeGesture }) => (
+      <V33Listesi
+        listeRef={liste}
+        jest={jest}
+        kaydirma={kaydirma}
+        kaydirilabilir={kaydirilabilir}
+        data={satirlar}
+        extraData={renderItem}
+        renderItem={renderItem}
+        altPay={listeAltPay ?? 0}
+        bos={bosOgesi}
+      />
+    ),
+    [satirlar, renderItem, listeAltPay, bosOgesi],
+  );
   // Kadraj yüzen üst alanın (arama + bölge hapları) altına: ölçülen yükseklik üst paya eklenir (ölçü yoksa istek olduğu gibi).
   const haritaSigdirme = useMemo(() => (sigdirme && ustH > 0 ? { ...sigdirme, ust: sigdirme.ust + ustH } : sigdirme), [sigdirme, ustH]);
 
@@ -736,43 +796,26 @@ export function HaritaListe(p: Props) {
         ust={ustIcerik}
         onUstYukseklik={setKisaH}
         onKartYukseklik={setKartH}
-        kart={
-          kartYer && kartAcik
-            ? { icerik: <YerKarti33 yer={kartYer} alt={kartAltMetni(kartYer.kategoriAdi || null, kartYer, p.otel, p.merkez)} tz={p.tz} listede={listede(kartYer.place_id)} mesgul={kartDurumu?.mesgul ?? false} ekleEtiketi={kartDurumu?.etiket ?? null} onEkle={() => {
-              const ekleniyor = !listede(kartYer.place_id);
-              satirDegistir(kartYer);
-              // #909 KK5 ile aynı: "+ Ekle" sonrası kart kapanır, yer tikli pin olur ("Hangi güne koyalım?" bildirimi görünür kalır).
-              if (ekleniyor) kartiKapat();
-            }} onAyrinti={() => satirAc(kartYer)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => satirAc(kartYer) }
-            : googleYer && googleVeri && p.haritadan
-              ? // #909 KK3–KK5: Google yerinin kartı — v33 kartıyla aynı bileşen; listedeyse "✓ Eklendi" (KK4); "+ Ekle" sonrası kapanır.
-                { icerik: <YerKarti33 yer={googleYer} alt={kartAltMetni(googleYer.kategoriAdi || null, googleYer, p.otel, p.merkez)} tz={p.tz} listede={listede(googleYer.place_id)} mesgul={p.haritadan.mesgul?.(googleYer.place_id) ?? false} ekleEtiketi={null} onEkle={() => googleEkle(googleVeri)} onAyrinti={() => p.haritadan?.onAc(googleVeri)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => p.haritadan?.onAc(googleVeri) }
-              : googleBekleyen && p.haritadan
-                ? // #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): cevap gelmeden aynı kart — alt satırlar gri çizgi (gelmezse
-                  // mevcut hata metni); Ekle ve Ayrıntı hemen basılır, cevap gelince yapılır.
-                  { icerik: <YerKarti33 yer={googleBekleyen} alt="" tz={p.tz} listede={listede(googleBekleyen.place_id)} mesgul={(googleEylem?.tur === 'ekle' && !googleHataMetni) || (p.haritadan.mesgul?.(googleBekleyen.place_id) ?? false)} ayrintiMesgul={googleEylem?.tur === 'ayrinti' && !googleHataMetni} ekleEtiketi={null} bekliyor hataMetni={googleHataMetni} onEkle={() => googleEylemIste(googleBekleyen.place_id, 'ekle')} onAyrinti={() => googleEylemIste(googleBekleyen.place_id, 'ayrinti')} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => googleEylemIste(googleBekleyen.place_id, 'ayrinti') }
-                : null
-        }
-        ustunde={klavye ? null : <KonumumDugmesi33 onPress={konumumaGit} izinYok={izin === 'reddedildi'} yukleniyor={konumIstek && izin === 'verildi' && !konum} />}
-        govde={({ kaydirilabilir, kaydirma, jest }) => (
-          <V33Listesi
-            listeRef={liste}
-            jest={jest}
-            kaydirma={kaydirma}
-            kaydirilabilir={kaydirilabilir}
-            data={satirlar}
-            extraData={renderItem}
-            renderItem={renderItem}
-            altPay={p.listeAltPay ?? 0}
-            bos={p.yukleniyor ? <ActivityIndicator color={renk.ana} style={s.cark} /> : <Text style={s.bos}>{bos}</Text>}
-          />
-        )}
+        kart={sayfaKarti}
+        ustunde={ustunde}
+        govde={govde}
       />
     </View>
   );
 }
 
 type GoogleSonucu = { id: string; veri?: TamYer; hata?: unknown };
+
+/**
+ * #965: öğeleri (sırasıyla, aynı nesneler) öncekiyle aynı olan dizi için önceki dizi döner — bağlı `useMemo`'lar ve memo'lu
+ * bileşenler (harita işaretçi planı, alt sayfa listesi) harita her kaydırıldığında yeniden kurulmaz. "Önceki render" deseni.
+ */
+function useAyniDizi<T>(dizi: readonly T[]): readonly T[] {
+  const [onceki, setOnceki] = useState(dizi);
+  const ayni = onceki === dizi || (onceki.length === dizi.length && onceki.every((x, i) => x === dizi[i]));
+  if (!ayni) setOnceki(dizi);
+  return ayni ? onceki : dizi;
+}
 
 /**
  * #909 KK6: dokunulan Google yerinin verisi — yer kartının mevcut `tam-yer` sorgusu (Edge Function `places-full`, 24 sa bellek;
@@ -788,8 +831,11 @@ function GoogleYerSorgusu({ placeId, tz, onSonuc }: { placeId: string; tz?: stri
   return null;
 }
 
-/** Sayfa gövdesindeki liste: UI iş parçacığında kaydırma konumunu sayfaya bildirir (tamda en üstteyken aşağı çekiş, KK3). */
-function V33Listesi({
+/**
+ * Sayfa gövdesindeki liste: UI iş parçacığında kaydırma konumunu sayfaya bildirir (tamda en üstteyken aşağı çekiş, KK3).
+ * #965: memo'lu — kart açılıp kapanırken ya da sayfa yüksekliği değişirken veri aynıysa yeniden çizilmez.
+ */
+const V33Listesi = memo(function V33Listesi({
   listeRef,
   jest,
   kaydirma,
@@ -835,7 +881,7 @@ function V33Listesi({
       />
     </GestureDetector>
   );
-}
+});
 
 /**
  * KK7 (kanvas `Harita_v33_Buyuk`): Konumum — 44 pt beyaz daire, gölge 0 2 8 %18, 20 pt Lacivert artı + daire (2,2 çizgi).

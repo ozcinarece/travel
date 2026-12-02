@@ -68,3 +68,29 @@ export function planFarki(onceki: Isaretci[], yeni: Isaretci[]): number {
   for (const i of yeni) if (!a.has(i.anahtar)) yuvalar.add(`${i.pin.id}|${i.tur}`);
   return yuvalar.size;
 }
+
+/**
+ * #965: iki pin aynı görünür mü — bütün alanlar aynı (konum gibi iç içe nesneler alan alan). İşaretçi bileşenleri bununla
+ * memo'lanır: harita kaydırılınca, sekme ya da sayfa yüksekliği değişince pin nesnesi yeniden üretilse de değeri aynıysa
+ * işaretçi yeniden çizilmez (yerel özellik güncellemesi ve görünüm çizimi yok). Bir alan farklıysa (ya da birinde eksikse)
+ * farklı sayılır.
+ */
+export function pinAyni(a: HaritaPini, b: HaritaPini): boolean {
+  if (a === b) return true;
+  const anahtarlar = Object.keys(a) as (keyof HaritaPini)[];
+  if (anahtarlar.length !== Object.keys(b).length) return false;
+  for (const k of anahtarlar) {
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+    const x: unknown = a[k];
+    const y: unknown = b[k];
+    if (x === y) continue;
+    if (!x || !y || typeof x !== 'object' || typeof y !== 'object' || !duzAyni(x as Record<string, unknown>, y as Record<string, unknown>)) return false;
+  }
+  return true;
+}
+
+function duzAyni(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && a[k] === b[k]);
+}
