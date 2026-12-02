@@ -36,6 +36,7 @@ import { kisiler as kisiKaynagi } from '@/features/harcama/metin';
 import { useHarcamalar } from '@/features/harcama/sorgular';
 import { useDegisikligiGeriAl } from '@/features/listem/sorgular';
 import { useMekanEkle, useMekanlar, useUyeler } from '@/features/mekanlar/sorgular';
+import { BILDIRIM_BOSLUGU } from '@/components/yerler/GuneYerlestirBildirimi';
 import { useGuneYerlestir } from '@/components/yerler/useGuneYerlestir';
 import { degisiklikGruplari, geriAlinabilir, geriAlmaYetkisi, grupMetni, type DegisiklikGrubu } from '@/features/program/degisiklikMetni';
 import { useSimdi } from '@/features/program/useProgram';
@@ -624,7 +625,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
       </View>
 
       {geriAlinacak ? (
-        <View style={[s.geriAlBildirim, { bottom: altYukseklik + 12 }]} accessibilityLiveRegion="polite">
+        <View style={[s.geriAlBildirim, { bottom: altYukseklik + BILDIRIM_BOSLUGU }]} accessibilityLiveRegion="polite">
           <Text style={s.geriAlMetin} accessibilityRole="text">
             {t('sohbet.foto.gonderildi')}
           </Text>
@@ -664,7 +665,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
       {yerlestir.acik && !secilenFoto ? (
         // #927 KK5: fotoğraf Geri al bandı açıksa bildirim bandın üstüne çıkar (üst üste binmez). #976 KK1: yalnız bant payı kayar;
         // klavye ya da yazı alanı yüksekliği (`altYukseklik`) değişince bildirim anında yerine gelir.
-        yerlestir.bildirim(altYukseklik + 12, geriAlinacak ? GERI_AL_USTU - 12 : 0)
+        yerlestir.bildirim(altYukseklik + BILDIRIM_BOSLUGU, geriAlinacak ? GERI_AL_USTU - BILDIRIM_BOSLUGU : 0)
       ) : bildirim && !secilenFoto ? (
         <BildirimKatmani style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + GERI_AL_USTU }]} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
@@ -754,8 +755,8 @@ const KONUM_PAYI = 4;
 const IPUCU_ZEMIN = '#fff6e6';
 /** #227: Geri al 36 + 4'er, Tamam 32 + 6'şar → 44 pt. */
 const GERI_AL_PAYI = { top: 4, bottom: 4 };
-/** #927 KK5: fotoğraf Geri al bandı açıkken bildirimin alttan boşluğu (48 pt bant + 12 + 12). */
-const GERI_AL_USTU = 72;
+/** #927 KK5: fotoğraf Geri al bandı açıkken bildirimin alttan boşluğu (48 pt bant + iki boşluk = 72). */
+const GERI_AL_USTU = 48 + 2 * BILDIRIM_BOSLUGU;
 const TAMAM_PAYI = { top: 6, bottom: 6, left: 4, right: 4 };
 
 const s = StyleSheet.create({
