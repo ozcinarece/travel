@@ -19,7 +19,14 @@ import CantaEkrani from '../../../app/seyahat/[id]/canta';
 import { EsyaListem } from '../EsyaListem';
 
 type Satir = Record<string, unknown>;
-const mockDb: { tablolar: Record<string, Satir[]>; rpc: { ad: string; args: unknown }[]; yazilan: { tablo: string; tur: string; veri: unknown }[]; eklemeHatasi: Record<string, number> } = {
+const mockDb: {
+  tablolar: Record<string, Satir[]>;
+  rpc: { ad: string; args: unknown }[];
+  yazilan: { tablo: string; tur: string; veri: unknown }[];
+  eklemeHatasi: Record<string, number>;
+  /** Başlangıç listesi daha önce yüklendi (kullanıcı sonra hepsini sildi): `esya_listesi_baslat` 0 döner. */
+  baslatildi?: boolean;
+} = {
   tablolar: {},
   rpc: [],
   yazilan: [],
@@ -111,7 +118,7 @@ jest.mock('@/lib/supabase', () => {
           return { data: `${p_madde}-ortak`, error: null };
         }
         if (ad !== 'esya_listesi_baslat') return { data: null, error: { message: ad } };
-        if ((mockDb.tablolar.esyalar ?? []).length > 0) return { data: 0, error: null };
+        if (mockDb.baslatildi || (mockDb.tablolar.esyalar ?? []).length > 0) return { data: 0, error: null };
         mockDb.tablolar.esyalar = args.p_esyalar.map((e, i) => ({ id: `b${i}`, kategori_id: null, created_at: `2026-11-30T10:00:${String(i).padStart(2, '0')}Z`, ...e }));
         return { data: args.p_esyalar.length, error: null };
       },
@@ -166,12 +173,12 @@ beforeEach(() => {
   mockDb.rpc = [];
   mockDb.yazilan = [];
   mockDb.eklemeHatasi = {};
+  mockDb.baslatildi = false;
 });
 
 describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
   const MAYO = { id: 'e1', ad: 'Mayo', kategori: 'kiyafet', kategori_id: null, etiketler: ['deniz'], created_at: '2026-11-30T10:00:00Z' };
   const FENER = { id: 'e2', ad: 'Kafa feneri', kategori: 'kamp_ekipmani', kategori_id: null, etiketler: ['kamp'], created_at: '2026-11-30T10:00:01Z' };
-  // Kanvas yalnız dolu bantları çizer: artısına basılacak kategoride en az bir eşya olmalı.
   const HAVLU = { id: 'e7', ad: 'Plaj havlusu', kategori: 'plaj', kategori_id: null, etiketler: ['deniz'], created_at: '2026-11-30T10:00:03Z' };
   const SARJ = { id: 'e8', ad: 'Şarj aleti', kategori: 'elektronik', kategori_id: null, etiketler: [], created_at: '2026-11-30T10:00:04Z' };
   const sayilar = () => screen.getAllByRole('button').filter((b) => /\(\d+\)$/.test(String(b.props.accessibilityLabel ?? ''))).map((b) => b.props.accessibilityLabel);
@@ -193,9 +200,11 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     // KK1 · KK4: tablo başlığı ve "Yeni eşya yaz…" kutusu yok.
     for (const b of ['EŞYA', 'KATEGORİ', 'GEZİ TÜRÜ']) expect(screen.queryByText(b, { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByLabelText('Yeni eşya yaz…')).toBeNull();
-    // Kanvas yalnız dolu bantları çizer: eşyası olmayan kategori (Bebek, Çocuk, Diğer) bandı yok; başlığa göre sıralı.
-    expect(basliklar()).toEqual(['BELGELER', 'ELEKTRONİK', 'KAMP EKİPMANI', 'KIYAFET', 'KİŞİSEL BAKIM', 'PLAJ', 'SAĞLIK', 'YİYECEK VE İÇECEK']);
-    expect(screen.queryByTestId('bant-bebek')).toBeNull();
+    // "Tümü"de boş kategori bandı da görünür (Bebek, Çocuk, Diğer: "0" ve artısıyla), dolu bantlardan sonra; ikisinde de başlığa
+    // göre, "Diğer" en sonda (Ürün kararı, PR #942 inceleme 2).
+    expect(basliklar()).toEqual(['BELGELER', 'ELEKTRONİK', 'KAMP EKİPMANI', 'KIYAFET', 'KİŞİSEL BAKIM', 'PLAJ', 'SAĞLIK', 'YİYECEK VE İÇECEK', 'BEBEK', 'ÇOCUK', 'DİĞER']);
+    expect(within(screen.getByTestId('bant-bebek')).getByText('0', { includeHiddenElements: true })).toBeTruthy();
+    expect(within(screen.getByTestId('bant-bebek')).getByRole('button', { name: 'Bebek kategorisine eşya ekle' })).toBeTruthy();
     // #900 renkleri ve ikonu; sayı; KK5 artı (28 pt beyaz, dokunma 44) kategori renginde.
     const kamp = screen.getByTestId('bant-kamp_ekipmani');
     expect(StyleSheet.flatten(kamp.props.style).backgroundColor).toBe('#E3F4EC');
@@ -230,6 +239,31 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     expect(screen.getByText('Powerbank')).toBeTruthy();
     expect(screen.queryByText('Pasaport')).toBeNull();
     expect(basliklar()).not.toContain('PLAJ');
+    expect(basliklar()).not.toContain('BEBEK');
+  });
+
+  it('KK1 · KK3 · KK5: "Tümü"de eşya yokken bütün kategori bantları "0" ve artısıyla görünür; artı o kategoriye ekler', async () => {
+    // Başlangıç listesi daha önce yüklendi, kullanıcı hepsini sildi: liste boş kalır.
+    mockDb.baslatildi = true;
+    mockDb.tablolar.esyalar = [];
+    mockDb.tablolar.esya_kategorileri = [{ id: 'k1', ad: 'Aksesuar', created_at: '2026-11-30T10:00:00Z' }];
+    render(sar(<EsyaListem />));
+    await waitFor(() => expect(screen.getByText('Tümü (0)')).toBeTruthy());
+    expect(basliklar()).toEqual(['AKSESUAR', 'BEBEK', 'BELGELER', 'ÇOCUK', 'ELEKTRONİK', 'KAMP EKİPMANI', 'KIYAFET', 'KİŞİSEL BAKIM', 'PLAJ', 'SAĞLIK', 'YİYECEK VE İÇECEK', 'DİĞER']);
+    const anahtarlar = ['ozel:k1', 'bebek', 'belgeler', 'cocuk', 'elektronik', 'kamp_ekipmani', 'kiyafet', 'kisisel_bakim', 'plaj', 'saglik', 'yiyecek', 'diger'];
+    for (const a of anahtarlar) {
+      const grup = screen.getByTestId(`grup-${a}`);
+      expect(within(grup).getByText('0', { includeHiddenElements: true })).toBeTruthy();
+      expect(within(grup).getAllByRole('button').filter((b) => /eşya ekle$/.test(String(b.props.accessibilityLabel)))).toHaveLength(1);
+    }
+    expect(screen.getByRole('button', { name: 'Aksesuar kategorisine eşya ekle' })).toBeTruthy();
+    // Boş kategoriye doğrudan ekleme: artı kutuyu o bandın altında açar, eklenen eşya o kategoriye girer.
+    fireEvent.press(screen.getByRole('button', { name: 'Bebek kategorisine eşya ekle' }));
+    expect(within(screen.getByTestId('grup-bebek')).getByTestId('satir-ici-kutu')).toBeTruthy();
+    fireEvent.changeText(kutu(), 'Biberon');
+    fireEvent.press(ekle());
+    await waitFor(() => expect(eklenenler()).toEqual([expect.objectContaining({ ad: 'Biberon', kategori: 'bebek', kategori_id: null })]));
+    await waitFor(() => expect(within(screen.getByTestId('grup-bebek')).getByText('Biberon')).toBeTruthy());
   });
 
   it('KK2: satıra dokununca düzenle sayfası açılır, kaydedince eşya güncellenir', async () => {

@@ -58,12 +58,17 @@ describe('#932 KK8 yeni eklenenler kategorinin başında', () => {
 describe('#932 KK1 · KK3 Profil › Çantam grupları', () => {
   const liste = [esya('1', 'Powerbank', 'elektronik'), esya('2', 'Termos', 'kamp_ekipmani', ['kamp']), esya('3', 'Şal', null, ['kis'], 'k1')];
   const ozel = [{ id: 'k1', ad: 'Aksesuar' }];
-  it('"Tümü"de yalnız dolu bantlar (kanvas; boş kategori bandı yok), kullanıcının kategorileri dahil, başlığa göre', () => {
+  it('"Tümü"de her kategori bandı (boş olsa da) ve kullanıcının kategorileri; boşlar dolulardan sonra, ikisinde de başlığa göre, "Diğer" en sonda', () => {
     const g = profilGruplari(liste, ozel, 'tumu');
-    expect(g.map((x) => x.baslik)).toEqual(['Aksesuar', 'Elektronik', 'Kamp ekipmanı']);
+    expect(g.map((x) => x.baslik)).toEqual(['Aksesuar', 'Elektronik', 'Kamp ekipmanı', 'Bebek', 'Belgeler', 'Çocuk', 'Kıyafet', 'Kişisel bakım', 'Plaj', 'Sağlık', 'Yiyecek ve içecek', 'Diğer']);
     expect(g.find((x) => x.anahtar === 'elektronik')!.ogeler.map((e) => e.ad)).toEqual(['Powerbank']);
-    expect(g.find((x) => x.anahtar === 'bebek')).toBeUndefined();
+    expect(g.find((x) => x.anahtar === 'bebek')!.ogeler).toEqual([]);
     expect(g.find((x) => x.anahtar === 'ozel:k1')!.ogeler.map((e) => e.ad)).toEqual(['Şal']);
+  });
+  it('"Tümü"de eşya yokken bütün bantlar boş görünür', () => {
+    const g = profilGruplari([], ozel, 'tumu');
+    expect(g.map((x) => x.anahtar)).toEqual(['ozel:k1', 'bebek', 'belgeler', 'cocuk', 'elektronik', 'kamp_ekipmani', 'kiyafet', 'kisisel_bakim', 'plaj', 'saglik', 'yiyecek', 'diger']);
+    expect(g.every((x) => x.ogeler.length === 0)).toBe(true);
   });
   it('süzgeç seçiliyken boş kalan bant gizlenir; bu açılışta eklenenler (muaf) süzgeçten bağımsız görünür', () => {
     expect(profilGruplari(liste, ozel, 'kamp').map((x) => x.anahtar)).toEqual(['kamp_ekipmani']);

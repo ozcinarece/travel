@@ -213,16 +213,26 @@ export function yenilerOnde<T extends { ad: string; kategori: string | null; kat
 }
 
 /**
- * #932 KK1 · KK3: Profil › Çantam kategori grupları. Kanvas (`Canta_v36_ProfilGruplu`) yalnız dolu bantları çizer: eşyası olmayan
- * kategori bandı gösterilmez (boş kategoriye ekleme yolu tasarım bekliyor). Süzgeç seçiliyken süzgeçten sonra boş kalan bant da
- * gizlenir. `muaf` (bu açılışta eklenenlerin vurgu anahtarları) süzgeçten bağımsız görünür. Sıra `kategoriGruplari` ile aynı.
+ * #932 KK1 · KK3: Profil › Çantam kategori grupları. "Tümü"de her kategori bandı görünür (boş olsa da, sayı "0": boş kategoriye ve
+ * boş listeye ekleme bandın artısından; Ürün kararı, PR #942 inceleme 2). Boş bantlar dolu bantlardan sonra gelir. Süzgeç
+ * seçiliyken süzgeçten sonra boş kalan bant gizlenir. `muaf` (bu açılışta eklenenlerin vurgu anahtarları) süzgeçten bağımsız
+ * görünür. Her iki kümede sıra `kategoriGruplari` ile aynı (başlığa göre, "Diğer" en sonda).
  */
 export function profilGruplari(esyalar: readonly Esya[], ozel: readonly OzelKategori[], suzgec: Suzgec, muaf: readonly string[] = []): Grup<Esya>[] {
   const suzulen = new Set(suz(esyalar, suzgec));
-  return kategoriGruplari(
+  const dolu = kategoriGruplari(
     esyalar.filter((e) => suzulen.has(e) || muaf.includes(vurguAnahtari(e))),
     ozel,
   );
+  if (suzgec !== 'tumu') return dolu;
+  const var_ = new Set(dolu.map((g) => g.anahtar));
+  const bos: Grup<Esya>[] = [
+    ...SECICI_KATEGORILERI.map((k) => ({ kategori: k as string, kategori_id: null })),
+    ...ozel.map((o) => ({ kategori: null, kategori_id: o.id })),
+  ]
+    .filter((k) => !var_.has(grupAnahtari(k)))
+    .map((k) => ({ anahtar: grupAnahtari(k), baslik: kategoriAdi(k, ozel), ogeler: [] }));
+  return [...dolu, ...bos.sort((a, b) => Number(a.anahtar === DIGER) - Number(b.anahtar === DIGER) || a.baslik.localeCompare(b.baslik, 'tr'))];
 }
 
 /** Grubun kategori seçimi (anahtardan). */

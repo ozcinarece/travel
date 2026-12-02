@@ -1,7 +1,7 @@
 // #932 Çanta v36 (UX önerileri kanvası r46 `Canta_v36_ProfilGruplu` · `Canta_v36_KategoriyeEkle`, not `nCanta36`): Profil ›
 // Çantam — kategori başlıklı liste (#869/#893 tablosunun yerine; sekmenin gövdesi, başlık ve sayı sekmede: "Çantam (N)").
-// - KK1: her kategori renkli bantla (#900 v29: ikon + BÜYÜK HARF ad + eşya sayısı), altında o kategorinin eşyaları. Kanvas gibi
-//   yalnız dolu bantlar (boş kategoriye ekleme yolu tasarım bekliyor); süzgeç seçiliyken boş kalan bant gizlenir (KK3).
+// - KK1: her kategori renkli bantla (#900 v29: ikon + BÜYÜK HARF ad + eşya sayısı), altında o kategorinin eşyaları. "Tümü"de
+//   boş kategori bandı da ("0" ve artısıyla) dolu bantlardan sonra görünür; süzgeç seçiliyken boş kalan bant gizlenir (KK3).
 // - KK2: satır eşya adı, sağda gezi türü etiketleri (kısa ad, ince çerçeve); türü yoksa düz "Her gezi". Satıra dokununca düzenleme
 //   sayfası (#800, "Sil" ile); kaydırınca sil (#806 KK+T5: onaysız, bantta "{ad} silindi" + "Geri al", bant kapanınca yazılır).
 // - KK3: sayılı süzgeç hapları aynen (Tümü, Her gezi, sonra kullanılan etiketler). KK4: üstteki "Yeni eşya yaz…" kutusu yok.
