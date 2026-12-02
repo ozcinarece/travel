@@ -239,6 +239,28 @@ export function profilGruplari(esyalar: readonly Esya[], ozel: readonly OzelKate
   return [...dolu, ...bos.sort((a, b) => Number(a.anahtar === DIGER) - Number(b.anahtar === DIGER) || a.baslik.localeCompare(b.baslik, 'tr'))];
 }
 
+/**
+ * #951 KK3: bantlar bu oturumda yerinden oynamaz. `onceki` (son çizilen bant sırası) varsa, orada olan bantlar o sırayla kalır
+ * (boş bandı dolduran ekleme, kutunun kapanması ya da bandın son eşyasının silinmesi bandı taşımaz); yeni gelen bant hesaplanan
+ * sıradaki yerine, kendinden önceki bandın hemen arkasına girer. Ekran yeniden açılınca ya da süzgeç değişince sıra yeniden
+ * hesaplanır (`onceki` verilmez).
+ */
+export function sabitSirala<T extends { anahtar: string }>(gruplar: readonly T[], onceki: readonly string[] | null): T[] {
+  if (!onceki || onceki.length === 0) return [...gruplar];
+  const varOlan = new Map(gruplar.map((g) => [g.anahtar, g]));
+  const sira = onceki.filter((a) => varOlan.has(a));
+  const yerlesik = new Set(sira);
+  let son: string | null = null;
+  for (const g of gruplar) {
+    if (!yerlesik.has(g.anahtar)) {
+      sira.splice(son === null ? 0 : sira.indexOf(son) + 1, 0, g.anahtar);
+      yerlesik.add(g.anahtar);
+    }
+    son = g.anahtar;
+  }
+  return sira.map((a) => varOlan.get(a)!);
+}
+
 /** Grubun kategori seçimi (anahtardan). */
 export function grupSecimi(anahtar: string): KategoriSecimi {
   return anahtar.startsWith('ozel:') ? { kategori: null, kategori_id: anahtar.slice(5) } : { kategori: anahtar, kategori_id: null };

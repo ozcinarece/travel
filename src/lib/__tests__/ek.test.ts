@@ -198,4 +198,15 @@ describe('ilgiEkli (#432 KK9)', () => {
     ]);
     expect(ilgiEkli('Ayşe 2')).toBeNull();
   });
+
+  it('#951 KK6: ince "l"li yabancı adlarda kalınlık kalinEkMi ile — Nepal\'in, Seul\'ün', () => {
+    expect(['Nepal', 'Seul', ' Nepal ', 'Kathmandu Nepal', 'Okan', 'Bursa'].map(ilgiEkli)).toEqual([
+      "Nepal'in",
+      "Seul'ün",
+      "Nepal'in",
+      "Kathmandu Nepal'in",
+      "Okan'ın",
+      "Bursa'nın",
+    ]);
+  });
 });

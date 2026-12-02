@@ -146,7 +146,10 @@ export function ilgiEkli(ad: string): string | null {
   const temiz = ad.trim();
   const son = temiz.slice(-1).toLocaleLowerCase('tr');
   if (!/\p{L}/u.test(son)) return null;
-  const sonUnlu = [...temiz.toLocaleLowerCase('tr')].reverse().find((h) => UNLU.includes(h)) ?? 'e';
-  const unlu = 'aı'.includes(sonUnlu) ? 'ı' : 'ei'.includes(sonUnlu) ? 'i' : 'ou'.includes(sonUnlu) ? 'u' : 'ü';
+  const kucuk = temiz.toLocaleLowerCase('tr');
+  const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h)) ?? 'e';
+  // #951 KK6: kalınlık `kalinEkMi`'den (ince "l"li yabancı adlar: "Nepal'in", "Seul'ün"), yuvarlaklık son ünlüden.
+  const yuvarlak = 'ouöü'.includes(sonUnlu);
+  const unlu = kalinEkMi(kucuk) ? (yuvarlak ? 'u' : 'ı') : yuvarlak ? 'ü' : 'i';
   return `${temiz}'${UNLU.includes(son) ? 'n' : ''}${unlu}n`;
 }

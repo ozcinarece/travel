@@ -293,7 +293,8 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     // Eşya listesi yüklenmediyse (ya da okunamadıysa) ekleme sırasında okunur; okunamazsa bantta "Kaydedilemedi · Tekrar dene"
     // (Ekle sessiz kalmaz).
     hazir: true,
-    mevcut: (ad, k) => !!kategorideAyni(maddeler, ad, k),
+    // #951 KK5: ortaktan üstlendiğim aynı kategorideki eşya da "zaten var" sayılır (çantamda, "Üstlendiklerin" bandında).
+    mevcut: (ad, k) => !!kategorideAyni([...maddeler, ...benimOrtak], ad, k),
     ekle: async (ad, k) => {
       hataKapat();
       let liste = esyalar.data;

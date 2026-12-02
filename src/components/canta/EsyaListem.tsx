@@ -21,6 +21,7 @@ import {
   kategorideAyni,
   onSecimTurleri,
   profilGruplari,
+  sabitSirala,
   suz,
   suzgecAdi,
   suzgecler,
@@ -111,9 +112,18 @@ export function EsyaListem() {
   });
   const { kaydirma, kaydirmaOlaylari, grupYerlesti, kutuYerlesti, satirYerlesti, satiraKaydir } = useKutuKaydirma(ekleme.acik?.anahtar ?? null, klavye);
   // KK8: bu açılışta eklenenler süzgeçten bağımsız görünür (kutu kapanınca süzgece döner).
-  const gruplar = profilGruplari(liste, ozelListe, suzgec, ekleme.yeniler);
+  // #951 KK3: bant sırası bu açılışta ve bu süzgeçte sabit (dolan ya da boşalan bant yerinde kalır); süzgeç değişince yeniden.
+  // Sıra, liste ilk kez dolu geldiğinde tutulmaya başlar (başlangıç listesi yüklenirken boş haldeki sıra tutulmaz).
+  const [sira, setSira] = useState<{ suzgec: Suzgec; anahtarlar: string[] }>({ suzgec, anahtarlar: [] });
+  const ayniSuzgec = sira.suzgec === suzgec;
+  const gruplar = sabitSirala(profilGruplari(liste, ozelListe, suzgec, ekleme.yeniler), ayniSuzgec ? sira.anahtarlar : null);
+  const anahtarlar = gruplar.map((g) => g.anahtar);
+  const tut = yuklendi && (liste.length > 0 || (ayniSuzgec && sira.anahtarlar.length > 0));
+  if (tut ? !ayniSuzgec || anahtarlar.join('\n') !== sira.anahtarlar.join('\n') : sira.anahtarlar.length > 0 && !ayniSuzgec) {
+    setSira({ suzgec, anahtarlar: tut ? anahtarlar : [] });
+  }
   // KK3: süzgeç değişip kutunun bandı gizlenirse kutu kapanır.
-  useBandKorumasi(ekleme, gruplar.map((g) => g.anahtar));
+  useBandKorumasi(ekleme, anahtarlar);
   const cizilenler = new Set(gruplar.flatMap((g) => g.ogeler.map(vurguAnahtari)));
   // KK10 · KK17: "zaten var" metni satır görünse de görünmese de kutunun altında.
   const uyari = ekleme.uyari ? t('canta.v36.zatenVar', { ad: ekleme.uyari.ad }) : null;
@@ -315,7 +325,8 @@ export function EsyaListem() {
 }
 
 const s = StyleSheet.create({
-  haplarKap: { flexGrow: 0 },
+  // #951 KK1: yatay hap şeridi dikeyde küçülmez (web'de haplar alttan kırpılıyordu).
+  haplarKap: { flexGrow: 0, flexShrink: 0 },
   // Sayılı haplar (#869 KK4, aynen): 28 pt, köşe 8; seçili Gece zemin beyaz yazı, değilse `#F6F7FA` Lacivert.
   haplar: { gap: 6, paddingVertical: 10, paddingHorizontal: 16 },
   hap: { height: 28, paddingHorizontal: 10, borderRadius: 8, justifyContent: 'center' },

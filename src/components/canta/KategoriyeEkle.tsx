@@ -13,7 +13,6 @@ import { useFocusEffect } from 'expo-router';
 import { type RefObject, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
-  ActivityIndicator,
   BackHandler,
   Dimensions,
   Keyboard,
@@ -171,7 +170,8 @@ export function SatirIciKutu({ k, baslik, kutu, ad, onAd, onEkle, onBlur, mesgul
           hitSlop={{ top: 2, bottom: 2 }}
           style={({ pressed }) => [s.ekle, pressed && { opacity: 0.85 }]}
           testID="satir-ici-ekle">
-          {mesgul ? <ActivityIndicator color={renk.metin} /> : <Text style={s.ekleMetin}>{t('canta.listem.ekle')}</Text>}
+          {/* #951 KK4: istek sürerken de "Ekle" yazar (art arda eklemede düğme yanıp sönmez); meşgul hali yalnız ekran okuyucuda. */}
+          <Text style={s.ekleMetin}>{t('canta.listem.ekle')}</Text>
         </Pressable>
       </View>
       {uyari ? (
@@ -269,6 +269,9 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
   const [vurgular, setVurgular] = useState<Record<string, Vurgu>>({});
   const [yeniler, setYeniler] = useState<string[]>([]);
   const zamanlayicilar = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // #951 KK2 (web): işaretçi basılıyken giden odağın bekleyen kapanışı (aşağıda `odakGitti`).
+  const isaretciBasili = useRef(false);
+  const bekleyenKapanis = useRef<(() => void) | null>(null);
 
   const adYaz = (x: string) => {
     adRef.current = x;
@@ -283,6 +286,11 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
   const setTurler = (x: string[]) => {
     turlerElle.current = true;
     turleriKur(x);
+    // #951 KK2 (web): kutunun içindeki hapa basmak kutuyu kapatmaz; odak kutuya döner (yerelde odak zaten kutuda kalır).
+    if (bekleyenKapanis.current) {
+      bekleyenKapanis.current = null;
+      kutu.current?.focus();
+    }
   };
   const vurgula = (anahtar: string, tur: Vurgu) => {
     setVurgular((v) => ({ ...v, [anahtar]: tur }));
@@ -436,11 +444,46 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     return () => clearTimeout(z);
   }, [sirada, mesgul]);
 
+  /**
+   * #951 KK2 (web): basılı işaretçi kutunun odağını alırsa (başka bandın artısı, bir hap) kutu hemen kapanmaz; kapanış işaretçi
+   * bırakılıp dokunulan öğenin tıklaması işlendikten sonra denenir. Yoksa kutu tıklamadan önce kapanır, bantlar yer değiştirir ve
+   * tıklama başka öğeye düşer. Klavyeyle (Tab) odak giderse kapanış hemen.
+   */
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const belge = document;
+    const bas = () => {
+      isaretciBasili.current = true;
+    };
+    const birak = () => {
+      isaretciBasili.current = false;
+      const f = bekleyenKapanis.current;
+      if (!f) return;
+      bekleyenKapanis.current = null;
+      // Tıklama (click) bu olaydan sonra dağıtılır; kapanış ondan sonraki turda.
+      setTimeout(f, 0);
+    };
+    belge.addEventListener('pointerdown', bas, true);
+    belge.addEventListener('pointerup', birak, true);
+    belge.addEventListener('pointercancel', birak, true);
+    return () => {
+      belge.removeEventListener('pointerdown', bas, true);
+      belge.removeEventListener('pointerup', birak, true);
+      belge.removeEventListener('pointercancel', birak, true);
+    };
+  }, []);
+
   /** KK9: dışarı dokunma (odak gider) kutu boşken kutuyu kapatır; "+ Tür" seçicisi açıkken kapanmaz. */
   const odakGitti = (n: number) => {
     if (acikRef.current?.n !== n) return;
     odakKaybedildi.current = true;
-    if (!temizle(adRef.current) && !mesgulRef.current && !turAcikRef.current) kapat();
+    const dene = () => {
+      // Bu arada kutu taşındı, kapandı ya da odak kutuya döndüyse dokunulmaz.
+      if (acikRef.current?.n !== n || kutu.current?.isFocused()) return;
+      if (!temizle(adRef.current) && !mesgulRef.current && !turAcikRef.current) kapat();
+    };
+    if (isaretciBasili.current) bekleyenKapanis.current = dene;
+    else dene();
   };
 
   // KK9: Android geri kutuyu kapatır. Dinleyici yalnız ekran odaktayken ve kutu açıkken kayıtlı (başka ekran ya da gizli kutu
