@@ -9,6 +9,7 @@ import { ScrollView, StyleSheet, TextInput } from 'react-native';
 import { KESFET_KART_YERI } from '@/components/anasayfa/KesfetIskeleti';
 import { acilisKarariniKapat } from '@/lib/acilis';
 import { dikeyKaydirmaIcerigi, stilY, stilYuksekligi } from '@/testYardim/yerlesim';
+import { iskelet } from '@/theme';
 import type { SeyahatOzet } from '@/lib/tipler';
 import { yerelTarih } from '@/lib/zaman';
 
@@ -710,7 +711,8 @@ describe('#1000 Keşfet yükleme iskeleti (ekran düzeyi)', () => {
     expect(yer.props['aria-hidden']).toBe(true);
     const bloklar = within(e.getByTestId('kesfet-iskelet-baslik', gizli)).getAllByTestId('iskelet-blok', gizli);
     expect(bloklar).toHaveLength(1);
-    expect(duz(bloklar[0].props.style)).toMatchObject({ height: 20, borderRadius: 6 });
+    // Arama alanının içinde (kart içi yazı yeri rengi; zemin rengi alanın renginde görünmez).
+    expect(duz(bloklar[0].props.style)).toMatchObject({ height: 20, borderRadius: 6, backgroundColor: iskelet.ic });
     const yerBoyu = stilYuksekligi(yer);
     mockSeyahatler = [sy('Esk', gun(2), gun(4), 'Eskişehir')];
     mockSeyahatYukleniyor = false;

@@ -18,12 +18,14 @@ export const KESFET_KART_YERI = KART_YUKSEKLIK;
 /**
  * #1000 Ürün cevabı 1 (kural notu: "başlık blok"): arama alanındaki "Yeni bir gezi mi?" başlığının (#901) yerinde tek satırlık
  * blok. Gerçek başlık satırı boyunda: genişliği başlık yazısının genişliği (sarmalayan satır), yüksekliği yazı boyu (20), satırın
- * ortasında. Çağıran bunu görünmez gerçek başlığın satırına koyar; yer gerçek başlıkla birebir aynı kalır.
+ * ortasında. Çağıran bunu görünmez gerçek başlığın satırına koyar; yer gerçek başlıkla birebir aynı kalır. Başlık açık lacivert
+ * arama alanının (kart gibi bir kabın) içinde olduğundan rengi kart içindeki yazı yeri (`ic`, Çizgi; KK1): Buz zemin
+ * (#EEF2FF) alanın kendi renginde (#EEF1FA) görünmez.
  */
 export function KesfetBaslikIskeleti() {
   return (
     <IskeletNabzi style={s.baslikBlok} testID="kesfet-iskelet-baslik">
-      <IskeletBlok tur="yazi" yukseklik={BASLIK_YAZI} />
+      <IskeletBlok ic tur="yazi" yukseklik={BASLIK_YAZI} />
     </IskeletNabzi>
   );
 }
