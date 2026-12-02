@@ -104,6 +104,8 @@ export type IkonAdi =
   | 'takvim'
   | 'begen'
   | 'cop'
+  // #905 (UX önerileri kanvası `Plan_v31_GunKaldir`): gün menüsünün "Durakları başka güne taşı" satırı (üç satır, sonuncusu kısa).
+  | 'duraklariTasi'
   // #164 (kanvas 14): "Burada kalış" satırındaki kronometre.
   | 'saat'
   // #168 (kanvas 10 · 12): durak kartındaki Yol tarifi pusulası (dolu ibre).
@@ -239,6 +241,10 @@ export function Ikon({ ad, boyut = 24, renk, kalinlik = 2, dolgu }: Props) {
       ) : ad === 'cop' ? (
         <>
           <Path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" {...ortak} />
+        </>
+      ) : ad === 'duraklariTasi' ? (
+        <>
+          <Path d="M7 7h10M7 12h10M7 17h6" {...ortak} />
         </>
       ) : ad === 'kesfet' ? (
         <>

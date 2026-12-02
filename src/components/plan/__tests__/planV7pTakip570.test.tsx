@@ -2,7 +2,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { render, within } from '@testing-library/react-native';
 
-import { gunSilMetni } from '@/components/plan/GunSilSayfasi';
 import { durakEtiketi, durakOzeti, PlanListesi, rozetAnahtari, type PlanSatirGorunumu } from '@/components/plan/PlanListesi';
 import { SecimMenusu } from '@/components/program/SecimMenusu';
 import { t } from '@/i18n';
@@ -55,13 +54,7 @@ const ciz = (ek: Partial<Parameters<typeof PlanListesi>[0]>) =>
   );
 
 describe('Plan v7p takip (#570)', () => {
-  it('KK1: onay metni — son gün değil / son gün / durak yok', () => {
-    expect(gunSilMetni(3, false)).toBe("3 durak Listem'e döner; yerler silinmez. Sonraki günler bir gün öne kayar.");
-    expect(gunSilMetni(3, true)).toBe("3 durak Listem'e döner; yerler silinmez.");
-    expect(gunSilMetni(0, false)).toBe('Bu günde durak yok. Sonraki günler bir gün öne kayar.');
-    expect(gunSilMetni(0, true)).toBe('Bu günde durak yok.');
-  });
-
+  // KK1 (onay metni) #905'te kalktı: gün silme onayı yerine gün menüsü ve 5 sn Geri al (gunMenusu905.test.tsx).
   it('KK2: atlanan durağın kesik dairesi boş ("–" yok)', () => {
     const r = satir('9', { atlandi: true, numara: null, saat: null });
     const { getByLabelText } = ciz({ satirlar: [satir('1'), r, satir('2')] });
