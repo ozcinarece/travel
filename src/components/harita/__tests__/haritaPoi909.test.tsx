@@ -46,13 +46,13 @@ const { Harita: WebHarita } = require('../Harita.web') as { Harita: ComponentTyp
 const MERKEZ = { lat: 40.7, lng: 31.6 };
 
 describe('#909 native POI dokunuşu', () => {
-  it('yalnız place_id iletilir; stil haritadan', () => {
+  it('place_id + (#964 KK6–KK7) yalnız ekran için dokunuştaki ad ve koordinat iletilir; stil haritadan', () => {
     const onYerBas = jest.fn();
     render(<NativeHarita merkez={MERKEZ} stil="haritadan" onYerBas={onYerBas} />);
     expect(mockNative.son.customMapStyle).toBe(HARITADAN_HARITA_STILI);
-    act(() => mockNative.son.onPoiClick?.({ nativeEvent: { placeId: 'test-poi-1', name: 'Örnek', coordinate: { latitude: 1, longitude: 2 } } }));
+    act(() => mockNative.son.onPoiClick?.({ nativeEvent: { placeId: 'test-poi-1', name: 'Örnek\nYer ', coordinate: { latitude: 1, longitude: 2 } } }));
     expect(onYerBas).toHaveBeenCalledTimes(1);
-    expect(onYerBas).toHaveBeenCalledWith('test-poi-1');
+    expect(onYerBas).toHaveBeenCalledWith('test-poi-1', { ad: 'Örnek Yer', konum: { lat: 1, lng: 2 } });
   });
 
   it('onYerBas yoksa dinlenmez, stil açık', () => {
@@ -63,14 +63,14 @@ describe('#909 native POI dokunuşu', () => {
 });
 
 describe('#909 web POI tıklaması', () => {
-  it('placeId varsa Google bilgi penceresi durdurulur, yalnız place_id iletilir; boş yere tıklama onHaritaBas', () => {
+  it('placeId varsa Google bilgi penceresi durdurulur, place_id ve koordinat iletilir (webde ad yok); boş yere tıklama onHaritaBas', () => {
     const onYerBas = jest.fn();
     const onHaritaBas = jest.fn();
     render(<WebHarita merkez={MERKEZ} onYerBas={onYerBas} onHaritaBas={onHaritaBas} />);
     const stop = jest.fn();
     act(() => mockWeb.son.onClick?.({ detail: { latLng: { lat: 1, lng: 2 }, placeId: 'test-poi-2' }, stop }));
     expect(stop).toHaveBeenCalled();
-    expect(onYerBas).toHaveBeenCalledWith('test-poi-2');
+    expect(onYerBas).toHaveBeenCalledWith('test-poi-2', { ad: null, konum: { lat: 1, lng: 2 } });
     expect(onHaritaBas).not.toHaveBeenCalled();
     act(() => mockWeb.son.onClick?.({ detail: { latLng: { lat: 1, lng: 2 }, placeId: null }, stop: jest.fn() }));
     expect(onHaritaBas).toHaveBeenCalledTimes(1);

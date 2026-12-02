@@ -20,15 +20,14 @@ jest.mock('@/components/harita/Harita', () => ({
 /* eslint-disable import/first */
 import { gunCizgisi, tahminiCizgiVar } from '../cekirdek/cizgiler';
 import { kadraj, kadrajImzasi, kartKamerasi, odakIstegi } from '../cekirdek/kamera';
-import { EN_COK_PIN_TURU, gunDuragiPini, konumPini, oneriPini, otelPini, pinTurleri, pinTuru, SOLUK, v24GunDairesi, v24OtelPini } from '../cekirdek/pinler';
+import { EN_COK_PIN_TURU, gunDuragiPini, konumPini, oneriPini, otelPini, pinTurleri, pinTuru, SOLUK, v24OtelPini } from '../cekirdek/pinler';
 import { HaritaCekirdegi } from '../HaritaCekirdegi';
 import { genelHaritaVerisi } from '@/features/plan/genelBakis';
 import { ustHaritaVerisi } from '@/features/gezi/ustHarita';
 import { geziGunCizgileri, hazirGeziPinleri } from '@/features/icerik/gezi';
 import { rotaHaritasi } from '@/features/icerik/geziRota';
 import { programCizgileri, programPinleri } from '@/features/program/haritaVerisi';
-import { oneriPinleri } from '@/features/yerler/haritaV24';
-import { gunDurakPinleri } from '@/features/yerler/yerEkleV18';
+import { seviyePinleri } from '@/features/yerler/haritaV32';
 import { gunRengi, renk, rotaRengi } from '@/theme';
 /* eslint-enable import/first */
 
@@ -161,7 +160,6 @@ describe('#907 KK2: pin üreticileri ve gün rengi tek kaynaktan', () => {
   });
 
   it('v24 gün dairesi ve otel Yer ekle dilinde', () => {
-    expect(v24GunDairesi({ id: 'g', konum: A, gunNo: 1, sira: 3, erisim: 'e' })).toMatchObject({ tur: 'gun', renk: gunRengi(1), etiket: '3', opaklik: 0.9 });
     expect(v24OtelPini('o', A, 'daire')).toMatchObject({ tur: 'daire', hapRozet: 'ev', renk: renk.ana });
     expect(otelPini('o', A, { soluk: true })).toMatchObject({ tur: 'otel', opaklik: SOLUK });
   });
@@ -169,7 +167,6 @@ describe('#907 KK2: pin üreticileri ve gün rengi tek kaynaktan', () => {
 
 describe('#907 KK4: bir ekranda en çok üç pin türü', () => {
   it('anlam türü: v24 gün dairesi durak, evli hap otel, bacak hapı pin değil', () => {
-    expect(pinTuru(v24GunDairesi({ id: 'g', konum: A, gunNo: 1, sira: 1, erisim: '' }))).toBe('durak');
     expect(pinTuru(v24OtelPini('o', A, 'hap'))).toBe('otel');
     expect(pinTuru({ id: 'e', tur: 'etiket', konum: A, renk: '#000' })).toBeNull();
     expect(pinTurleri([konumPini('k', A), oneriPini('o', A), otelPini('t', A), gunDuragiPini({ id: 'd', konum: A, gunNo: 1 })])).toHaveLength(4);
@@ -219,8 +216,8 @@ describe('#907 KK4: bir ekranda en çok üç pin türü', () => {
       'Yer ekle',
       () => [
         v24OtelPini('otel:o', K(39.771, 30.529), 'daire'),
-        ...gunDurakPinleri(duraklar, gunler, mekanlar),
-        ...oneriPinleri([{ place_id: 'p9', ad: 'Z', no: 1, lat: ARA.lat, lng: ARA.lng, ilce: null, kategori: null }], 'hap', () => false),
+        // #964: numarasız kategori pinleri (listedeki yerler ve gün daireleri bu haritada yok).
+        ...seviyePinleri({ yerler: [{ place_id: 'p9', ad: 'Z', no: 1, lat: ARA.lat, lng: ARA.lng, ilce: null, kategori: null }], seviye: 'orta', bolgeler: [], eklendi: () => false, altMetin: () => '' }),
       ],
     ],
   ])('%s', (_ad, pinler) => {
