@@ -312,6 +312,7 @@
       "ilce": "Kadıköy",
       "merkeze_km": 5,
       "neden": "Moda Burnu çevresinde sahil yolu ve çay bahçeleri; karşıda Tarihi Yarımada silueti",
+      "osm": "way/66320564",
       "place_id": "ChIJxX8aa4q4yhQRKiIKntQmhCo"
     },
     {
@@ -339,7 +340,7 @@
       "merkeze_km": 4,
       "neden": "1923'te Beyoğlu'nda açıldı, 1961'den beri Kadıköy'de; karamelli, bademli kup griye",
       "osm": "node/1394941165",
-      "place_id": null
+      "place_id": "ChIJYeZr6me4yhQRRtlqAlFv5_A"
     },
     {
       "sira": 26,
@@ -379,6 +380,7 @@
       "ilce": "Üsküdar",
       "merkeze_km": 8,
       "neden": "268 metrelik tepe; korudan iki Boğaz köprüsü, Kız Kulesi ve Tarihi Yarımada görülür",
+      "osm": "relation/9948513",
       "place_id": "ChIJM_wBSqXJyhQRx17gdpw5I88"
     },
     {
@@ -448,6 +450,7 @@
       "ilce": "Adalar",
       "merkeze_km": 20,
       "neden": "Vapurla gidilen ada; ahşap köşkler, çam yamaçları ve Yücetepe'deki Aya Yorgi Manastırı",
+      "osm": "node/4580125160",
       "place_id": "ChIJo3rvAuzByhQRBJD4EB8adb8"
     },
     {
@@ -461,6 +464,7 @@
       "ilce": "Beykoz",
       "merkeze_km": 23,
       "neden": "1842'de Polonyalı göçmenlerin kurduğu köy; meşe ormanında yürüyüş ve köy kahvaltısı",
+      "osm": "node/13959573501",
       "place_id": "ChIJU0zs1nTYn0ARfNNAoMdLcdY"
     },
     {
@@ -474,6 +478,7 @@
       "ilce": "Şile",
       "merkeze_km": 75,
       "neden": "Göksu ve Yeşilçay derelerinin denize döküldüğü Şile köyü; dere kıyısında kayık",
+      "osm": "way/875086270",
       "place_id": "ChIJ0X1lKpE7nkARsnQpM9wQhuo"
     },
     {
