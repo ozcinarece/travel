@@ -47,10 +47,10 @@ const UNLU = 'aeıioöuü';
 // #864: ı/i/u/ü'nün önündeki ünlüye göre iyelik ekinin beklenen ünlüsü (a/ı → ı, e/i → i, o/u → u, ö/ü → ü).
 const IYELIK_UNLUSU: Record<string, string> = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' };
 
-// #890 KK2: iyelik ekine benzeyen ama ek almamış bilinen son kelimeler ("Doğu Anadolu", -lı/-li/-lu ile biten ilçe adları).
-// #912 KK2–KK4: "Orta Doğu", "Uzak Doğu"; -lı/-li/-lu ilçeler; yabancı "New Delhi".
 // #890 KK1: "l" ile biten, iyelik eki (-i) alan Türkçe kökler. #912 KK1: "Afrika Fili", "Bakır Teli".
 const INCE_L_KOKLER = new Set(['il', 'el', 'bel', 'hal', 'dil', 'sel', 'yel', 'fil', 'tel']);
+// #890 KK2: iyelik ekine benzeyen ama ek almamış bilinen son kelimeler ("Doğu Anadolu", -lı/-li/-lu ile biten ilçe adları).
+// #912 KK2–KK4: "Orta Doğu", "Uzak Doğu"; -lı/-li/-lu ilçeler; yabancı "New Delhi".
 const IYELIKSIZ_SON_KELIMELER = new Set([
   'anadolu',
   'şişli',

@@ -167,6 +167,11 @@ describe('#912 ek küçükleri', () => {
     expect(ayrilmaEkli(ad)).toBe(ayrilma);
   });
 
+  it('ince "l"li ad ve Doğu tamlamanın ilk kelimesinde, sondaki boşlukla', () => {
+    expect(['Nepal Gezisi', 'Seul ', 'Orta Doğu Gezisi'].map(yonelmeEkli)).toEqual(["Nepal Gezisi'ne", "Seul'e", "Orta Doğu Gezisi'ne"]);
+    expect(['Nepal Gezisi', ' Nepal', 'Orta Doğu Gezisi'].map(bulunmaEkli)).toEqual(["Nepal Gezisi'nde", "Nepal'de", "Orta Doğu Gezisi'nde"]);
+  });
+
   it('tek kelimelik Doğu ve kalın "l"li adlar değişmez', () => {
     expect(['Doğu', 'İstanbul', 'Kemal Paşa Gezisi', 'Bayraklı'].map(yonelmeEkli)).toEqual([
       "Doğu'ya",
