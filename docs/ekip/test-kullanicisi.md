@@ -11,6 +11,34 @@ Gerçek web uygulamasını bir test hesabıyla telefon boyutunda (390×844, doku
 - Koşu en çok 30 dakika sürer. Adım hataları koşuyu durdurmaz; yalnız giriş ya da gezi kurma olmazsa iş kırmızı biter.
 - Hesap: `test-kullanicisi@<APP_DOMAIN>` (depo değişkeni `TEST_KULLANICISI_EPOSTA` ile değişir; `test-kullanicisi@…` ya da `test-kullanicisi+…@…` olmalı, değilse betik hiçbir hesaba dokunmadan durur). Var olan hesap yalnız `test_hesabi` zaten true ise kullanılır; işaretsiz bulunan hesapta betik durur (hesap elle silinir ya da işaretlenir). E-posta gönderilmez; giriş bağlantısı iş akışında üretilir ve hemen kullanılır. Profilde `test_hesabi = true`: metrik ve büyüme sayımlarına girmez. Koşunun başında ve sonunda test hesabının kendi gezileri silinir.
 
+## Sonuçlar daldan nasıl alınır (ajan, #1021)
+Bulut oturumları artifact depolamasına erişemez (`gh run download` 403 verir). Bu yüzden her koşunun sonunda `sonuc-dali` işi aynı dosyaları `test-kullanicisi-sonuc` dalına da koyar:
+- Dal orphan'dır ve **tek commit**'tir. Her koşu öncekini force-push ile ezer; geçmiş birikmez. Dalda yalnız son koşu bulunur.
+- Dala yalnız iki dosya girer: `ozet.json` ve (secret varsa) şifreli `goruntuler.tar.gz.enc`. Düz ekran görüntüsü, video ve log girmez.
+- Push'tan önce `node scripts/test-kullanicisi-sonuc.mjs denetle` çalışır. Şunlardan biri varsa push edilmez ve iş kırmızı biter:
+  - bilinmeyen dosya ya da alan;
+  - gizli değer biçimi;
+  - konsol iletisinde tırnaklı değer;
+  - `Salted__` ile başlamayan, yani şifresiz arşiv.
+- Commit mesajı `[skip ci]` ile başlar ve commit GITHUB_TOKEN ile atılır. CI ve yayın iş akışları yalnız `main`'e push'ta çalışır; bu dal hiçbirini tetiklemez. `main` korumaları bu dala uygulanmaz.
+- Artifact eskisi gibi yüklenir (7 gün).
+
+Almak için:
+```bash
+git fetch origin test-kullanicisi-sonuc
+git show FETCH_HEAD:ozet.json > ozet.json
+git show FETCH_HEAD:goruntuler.tar.gz.enc > goruntuler.tar.gz.enc   # şifre çözme aşağıda
+```
+Doğru koşuyu aldığınızı `ozet.json`'daki şu alanlarla denetleyin:
+- `kosu`: koşu numarası (Actions'taki `#N`).
+- `kosu_id`: çalışmanın kimliği (`actions/runs/<kosu_id>`).
+- `sha`: iş akışının çalıştığı commit, yani senaryo kodunun sürümü.
+- `dal`: o commit'in dalı.
+
+Commit mesajı da aynı bilgiyi taşır: `[skip ci] test-kullanicisi koşu N (<sha>)`. Koşu yayındaki web uygulamasını kullanır; uygulamanın sürümü `main`'in son `web-yayin` çıktısıdır, `sha` değil.
+
+`ozet.json`'daki `hata` metni iki parçadır: Playwright'ın ilk satırı ve beklenen seçici (`Locator: …` ya da `waiting for …`). Seçiciler bizim kodumuzdan gelir: testID, `tr.json` metni, şehir girdisi. Sayfadan gelen satırlar (`Received: …`, katı mod eşleşme listesi) yazılmaz, çünkü yer adı taşıyabilir.
+
 ## Artifact nasıl indirilir
 - Çalışmanın sayfasında *Artifacts* › `test-kullanicisi-<numara>`. Ya da: `gh run download <run-id> -n test-kullanicisi-<numara>`
 - Depo herkese açık; açık deponun artifact'ını her GitHub kullanıcısı indirebilir. Bu yüzden:
@@ -24,7 +52,7 @@ Gerçek web uygulamasını bir test hesabıyla telefon boyutunda (390×844, doku
   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:TK_SIFRE -in goruntuler.tar.gz.enc | tar xzf -
   ```
 - Çözülen dosyalar:
-  - `ozet.json`: her adım için senaryo, adım adı, durum (`tamam` / `hata` / `atlandi`), `sure_ms`, `tamam_ms`, hata, konsol hataları, ekran görüntüsünün adı. En üstte toplamlar ve Google istek sayıları.
+  - `ozet.json`: her adım için senaryo, adım adı, durum (`tamam` / `hata` / `atlandi`), `sure_ms`, `tamam_ms`, hata, konsol hataları, ekran görüntüsünün adı. En üstte koşu numarası ve commit SHA'sı, toplamlar ve Google istek sayıları.
     - `sure_ms`: son dokunuştan ya da son tuştan ekrandaki ilk görünür değişikliğe kadar (basılı hal dahil, imleç yanıp sönmesi hariç).
     - `tamam_ms`: aynı andan beklenen sonucun göründüğü ana kadar.
   - `ekran/`: adım başına adlandırılmış ekran görüntüsü (`08-2-kur-plani-kur.png` gibi).
