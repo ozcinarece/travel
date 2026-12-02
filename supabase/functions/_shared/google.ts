@@ -1,6 +1,7 @@
 // Google Places API (New) çağrıları. Anahtar YALNIZCA burada okunur
 // (Supabase secret GOOGLE_SERVER_KEY); istemci paketine asla girmez (PRD §7, teknik not §3).
 
+import type { DigerYer } from './digerYerler.ts';
 import { fotoAtfi, fotoListesi } from './fotoAtfi.ts';
 import { googleSay } from './sayac.ts';
 
@@ -497,6 +498,33 @@ async function yakinAraBir(secenek: YakinSecenek, birincil: boolean, haric: stri
     foto_ad: d.photos?.[0]?.name ?? null,
     tipler: d.types ?? [],
   }));
+}
+
+/** #1020 KK9: "diğer yerler" alan maskesi — yalnız bu dört alan (Nearby Search Pro SKU). */
+export const DIGER_MASKE = 'places.id,places.displayName,places.location,places.primaryType';
+
+/**
+ * #1020 KK7 · KK9: "Yakındaki diğer yerler" — Nearby Search (New), alan maskesi en dar (`DIGER_MASKE`; puan / saat / fotoğraf
+ * istenmez). Konaklama dışlanır. Tek istek (tip hatasında yeniden deneme yok). Cevap sunucuda tutulmaz.
+ */
+export async function digerYerAra(secenek: { merkez: { lat: number; lng: number }; yaricapM: number; tipler: readonly string[] }): Promise<DigerYer[]> {
+  const cevap = await istek<{ places?: DetailsCevap[] }>('places:searchNearby', {
+    govde: {
+      includedTypes: [...secenek.tipler],
+      excludedPrimaryTypes: KONAKLAMA_TIPLERI,
+      excludedTypes: ['lodging'],
+      maxResultCount: 20,
+      rankPreference: 'POPULARITY',
+      languageCode: DIL,
+      locationRestriction: {
+        circle: { center: { latitude: secenek.merkez.lat, longitude: secenek.merkez.lng }, radius: Math.min(secenek.yaricapM, 50_000) },
+      },
+    },
+    maske: DIGER_MASKE,
+  });
+  return (cevap.places ?? []).flatMap((d) =>
+    d.id && d.location ? [{ place_id: d.id, ad: d.displayName?.text ?? '', lat: d.location.latitude, lng: d.location.longitude, primary_type: d.primaryType ?? null }] : [],
+  );
 }
 
 /** İstemciye giden biçim: tipler atılır. */

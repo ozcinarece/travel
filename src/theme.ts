@@ -127,6 +127,19 @@ export const haritaV37 = {
 } as const;
 
 /**
+ * #1020 Harita v38 (UX önerileri kanvası r48 `Harita_v38_TumYerler` · `Harita_v38_Liste`, not `nHarita38`): Google'ın bütün
+ * yerleri haritada gri (ikon + ad 11/600 `googleAdi`); listede önerilerin altındaki "Yakındaki diğer yerler" bölümü — gri
+ * ayraç (`ayracZemin`), satırda 28 pt gri daire (`googleIkonZemin`) içinde gri ikon (`googleAdi`), ince çerçeveli Ekle
+ * (`inceCerceve`).
+ */
+export const haritaV38 = {
+  googleAdi: '#5F6B7A',
+  ayracZemin: '#F6F7F9',
+  googleIkonZemin: '#EEF0F4',
+  inceCerceve: '#C3C8D4',
+} as const;
+
+/**
  * #1000 (UX önerileri kanvası r49 `Iskelet_v49_Kesfet` · `Iskelet_v49_Gezilerim`, not "İskelet v49 kuralları"): yükleme
  * iskeleti. Blok zemini Buz, kartın içindeki yazı ve avatar yeri Çizgi; kart üstündeki avatar yerinin 2 pt kenarı beyaz.
  */

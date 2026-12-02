@@ -12,7 +12,7 @@ jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('../pinOnYukleme', () => ({ usePinGorselleri: () => true }));
 
-type NativeP = { customMapStyle?: unknown; onPoiClick?: (e: { nativeEvent: { placeId: string; name: string; coordinate: { latitude: number; longitude: number } } }) => void; onPress?: (e: unknown) => void };
+type NativeP = { customMapStyle?: unknown; showsPointsOfInterests?: boolean; onPoiClick?: (e: { nativeEvent: { placeId: string; name: string; coordinate: { latitude: number; longitude: number } } }) => void; onPress?: (e: unknown) => void };
 const mockNative: { son: NativeP } = { son: {} };
 jest.mock('react-native-maps', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -50,6 +50,8 @@ describe('#909 native POI dokunuşu', () => {
     const onYerBas = jest.fn();
     render(<NativeHarita merkez={MERKEZ} stil="haritadan" onYerBas={onYerBas} />);
     expect(mockNative.son.customMapStyle).toBe(HARITADAN_HARITA_STILI);
+    // #1020 KK2: stil kuralıyla birlikte native POI de açık.
+    expect(mockNative.son.showsPointsOfInterests).toBe(true);
     act(() => mockNative.son.onPoiClick?.({ nativeEvent: { placeId: 'test-poi-1', name: 'Örnek\nYer ', coordinate: { latitude: 1, longitude: 2 } } }));
     expect(onYerBas).toHaveBeenCalledTimes(1);
     expect(onYerBas).toHaveBeenCalledWith('test-poi-1', { ad: 'Örnek Yer', konum: { lat: 1, lng: 2 } });
@@ -59,6 +61,8 @@ describe('#909 native POI dokunuşu', () => {
     render(<NativeHarita merkez={MERKEZ} />);
     expect(mockNative.son.onPoiClick).toBeUndefined();
     expect(mockNative.son.customMapStyle).toBe(ACIK_HARITA_STILI);
+    // #1020 KK1: Plan / Gezi günü gibi diğer haritalarda Google yerleri kapalı.
+    expect(mockNative.son.showsPointsOfInterests).toBe(false);
   });
 });
 
