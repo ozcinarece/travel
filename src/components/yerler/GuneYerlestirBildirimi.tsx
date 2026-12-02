@@ -6,8 +6,9 @@
 // 4'ten fazla günde kutular yatay kayar (dördü sığacak genişlikte).
 // #927 KK1: gün kutularına dokunurken ya da yatay kaydırırken 6 sn sayacı durur; parmak kalkınca baştan başlar.
 // #927 KK3: web'de metinler `aria-live="polite"` bölgesinde (native'de duyuru `useOlayDuyurusu` ile).
-// #961 KK2: `alt` değişince (sohbette fotoğraf Geri al bandı kapanınca 72 → 12) bildirim anlık zıplamaz; #921 liste süresiyle
-// (`SURE.liste`, 200 ms, yavaşlayarak) kayar. Hareketi azaltta anında.
+// #961 KK2 · #976 KK1: yalnız `kayma` (sohbette fotoğraf Geri al bandı açılıp kapanınca 60 → 0) #921 liste süresiyle (`SURE.liste`,
+// 200 ms, yavaşlayarak) kayar; hareketi azaltta anında. `alt` (klavye, yazı alanı yüksekliği) değişince bildirim anında yerine
+// gelir, yazı alanına binmez.
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -34,8 +35,10 @@ type Props = {
   onGeriAl: () => void;
   /** "Şimdilik listede kalsın", 6 sn zaman aşımı ve "eklendi"den sonra kapanış. */
   onKapat: () => void;
-  /** Ekranın altından (sekme çubuğunun üstünde) boşluk. */
+  /** Ekranın altından (sekme çubuğunun üstünde) boşluk; değişince anında uygulanır. */
   alt?: number;
+  /** `alt`'ın üstüne ek boşluk (sohbette fotoğraf Geri al bandı); değişince kayar (#976 KK1). */
+  kayma?: number;
 };
 
 /** Ekran okuyucu açıkken "N. güne eklendi" duyurusunun okunabilmesi için. */
@@ -52,15 +55,24 @@ export function kutuAltMetni(k: YerlestirmeKutusu, onerilen: boolean): string {
   return onerilen ? `${t('guneYerlestir.onerilen')} · ${alt}` : alt;
 }
 
-export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, olay, mesgul, onSec, onGeriAl, onKapat, alt = KENAR }: Props) {
+export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, olay, mesgul, onSec, onGeriAl, onKapat, alt = KENAR, kayma = 0 }: Props) {
   const { width } = useWindowDimensions();
   const azalt = useHareketiAzalt();
-  // #961 KK2: ilk çizimde yerinde (giriş hareketi `BildirimKatmani`'nda); sonraki `alt` değişimleri kayar.
+  // #961 KK2: ilk çizimde yerinde (giriş hareketi `BildirimKatmani`'nda); sonraki `kayma` değişimleri kayar. #976 KK1: `alt`
+  // (klavye, yazı alanı) anında.
   const altDeger = useSharedValue(alt);
+  const kaymaDeger = useSharedValue(kayma);
   useEffect(() => {
-    altDeger.set(azalt ? alt : withTiming(alt, zamanlama(SURE.liste)));
-  }, [alt, azalt, altDeger]);
-  const altStil = useAnimatedStyle(() => ({ bottom: altDeger.get() }));
+    altDeger.set(alt);
+  }, [alt, altDeger]);
+  // Yalnız `kayma` gerçekten değişince hareket kurulur (`alt` değişip yeniden çizilince değil).
+  const oncekiKayma = useRef(kayma);
+  useEffect(() => {
+    if (oncekiKayma.current === kayma) return;
+    oncekiKayma.current = kayma;
+    kaymaDeger.set(azalt ? kayma : withTiming(kayma, zamanlama(SURE.liste)));
+  }, [kayma, azalt, kaymaDeger]);
+  const altStil = useAnimatedStyle(() => ({ bottom: altDeger.get() + kaymaDeger.get() }));
   const kapat = useRef(onKapat);
   useEffect(() => {
     kapat.current = onKapat;
