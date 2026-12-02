@@ -10,7 +10,7 @@
 // park ikonları soluk görünür (KK1); birine dokununca yalnız `place_id` alınır (KK6), yer lacivert işaretle seçilir (KK2) ve alt
 // sayfa aynı yer kartına döner (KK3); ad, kategori ve konum kartın mevcut `tam-yer` sorgusundan (Edge Function, yalnız bellekte).
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
-import { ActivityIndicator, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type AccessibilityActionEvent, type FlatList } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type AccessibilityActionEvent, type FlatList } from 'react-native';
 import { GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedScrollHandler, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -130,6 +130,11 @@ type Props = {
     onAc: (yer: TamYer) => void;
     mesgul?: (placeId: string) => boolean;
     onHata?: (metin: string) => void;
+    /**
+     * KK4: dokunulan Google yerinin ekrandaki karşılığı — ekranın kendi eşlemesiyle (gün dairesi `g:`, il satırının ikizi `o:`)
+     * pin kimliği; verilirse o pinin yolu (`onEkPinBas` / satır kartı) kullanılır. null: `o:` / `m:` eşlemesine bakılır.
+     */
+    pinBul?: (placeId: string) => string | null;
   } | null;
   testID?: string;
 };
@@ -189,7 +194,11 @@ export function HaritaListe(p: Props) {
   const googleGuncel = googleId && googleSonuc?.id === googleId ? googleSonuc : null;
   // Aynı sonuç (aynı nesneler) yeniden yazılmaz: sorgu bileşeni her çizimde bildirir.
   const googleSonucuYaz = useCallback((y: GoogleSonucu) => setGoogleSonuc((o) => (o && o.id === y.id && o.veri === y.veri && o.hata === y.hata ? o : y)), []);
-  const googleVeri = googleGuncel?.veri;
+  // Dokunuş → veri arası boş kalmasın: yeni yerin verisi gelene kadar önceki Google kartı açık kalır (hata olursa kapanır).
+  const [oncekiGoogle, setOncekiGoogle] = useState<TamYer | null>(null);
+  if (googleGuncel?.veri && oncekiGoogle !== googleGuncel.veri) setOncekiGoogle(googleGuncel.veri);
+  if (!googleId && oncekiGoogle) setOncekiGoogle(null);
+  const googleVeri = googleGuncel?.veri ?? (googleId && !googleGuncel?.hata ? (oncekiGoogle ?? undefined) : undefined);
 
   // KK8: klavye açılınca (arama) sayfa kısaya iner.
   useEffect(() => {
@@ -360,17 +369,23 @@ export function HaritaListe(p: Props) {
   // #909 KK4: dokunulan Google yeri haritadaki kendi pinlerimizden biriyse (listedeki satır ya da listemizdeki yer) kart açılmaz,
   // o pinin mevcut yolu (#920 KK5). Değilse yer kartı Google yeriyle açılır; veri `tam-yer` sorgusundan gelir.
   const yerBas = (placeId: string) => {
+    const ekran = p.haritadan?.pinBul?.(placeId) ?? null;
+    if (ekran) return pinBas(ekran);
     const pin = haritadakiPin(placeId, tumPinler);
     // Listemizdeki ek pinin (m:) yolu yoksa (sihirbaz) kart "✓ Eklendi" ile açılır.
     if (pin && (pin.startsWith('o:') || p.onEkPinBas)) return pinBas(pin);
-    setKart(null);
+    // Açık kart veri gelene kadar kalır (aşağıda kapanır); ekran okuyucuya yükleniyor duyurusu.
     setVurgu(null);
+    AccessibilityInfo.announceForAccessibility(t('kesfet.haritadan.yukleniyor'));
     if (placeId === googleId && googleGuncel?.hata) {
       setGoogleSonuc(null);
       setGoogleDeneme((n) => n + 1);
     }
     setGoogleId(placeId);
   };
+  // Google yerinin verisi geldi: açık satır kartı şimdi kapanır (satır kartı her zaman Google dokunuşundan önce açılmıştır —
+  // pine dokunuş Google seçimini temizler).
+  if (googleGuncel?.veri && kart !== null) setKart(null);
   // KK3: veri gelince kamera yeri kartın üstüne kaydırır (zoom aynı; harita alt dolgusu kart kadar) — her yer için bir kez.
   const [odaklananGoogle, setOdaklananGoogle] = useState<string | null>(null);
   if (googleYer && googleVeri && odaklananGoogle !== googleYer.place_id) {
@@ -533,7 +548,7 @@ export function HaritaListe(p: Props) {
           // Yer ekle'de seçili günün çizgisinin kanvas karşılığı yok (tasarım bekliyor).
           katmanlar={[{ ad: 'yerEkle', pinler }]}
           // #909 KK1: Google'ın yer ikonları soluk ve dokunulabilir (yalnız `place_id` alınır, KK6).
-          stil={p.haritadan ? 'haritadan' : undefined}
+          stil={p.haritadan && !p.listendekiler ? 'haritadan' : undefined}
           onYerBas={p.haritadan && !p.listendekiler ? yerBas : undefined}
           seciliId={seciliId}
           odak={odak}

@@ -677,7 +677,8 @@
       "konumumIzinIpucu": "Konum izni gerekir"
     },
     "haritadan": {
-      "acilamadi": "Bu yerin bilgisi alınamadı. Tekrar dokun."
+      "acilamadi": "Bu yerin bilgisi alınamadı. Tekrar dokun.",
+      "yukleniyor": "Yer bilgisi yükleniyor."
     }
   },
   "mekan": {

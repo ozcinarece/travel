@@ -1333,6 +1333,13 @@ function Kesfet({
             return cekmeceMesgul === id || (!!m && (geciciMi(m) || atanan === id));
           },
           onHata: setHata,
+          // KK4: güne yerleşmiş yer gün dairesiyle (g:), il satırının ikizi (gerçek kimliği listede) il satırıyla (o:) eşlenir.
+          pinBul: (id) => {
+            const g = gunPinleri.find((x) => x.placeId === id);
+            if (g) return g.id;
+            for (const [il, v] of ilIkizleri) if (v.gercek === id) return `o:${il}`;
+            return null;
+          },
         }}
         listendekiler={
           listendekiler

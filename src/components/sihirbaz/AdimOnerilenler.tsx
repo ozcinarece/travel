@@ -84,7 +84,7 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
   const ekle = useMekanEkle(seyahat.id);
   const sil = useMekanSil(seyahat.id);
   const [mesgul, setMesgul] = useState<string | null>(null);
-  // #909 KK7: haritadan eklemede `yer_eklendi` olayı kaynak `harita` ile yazılır (diğer sihirbaz eklemeleri bugünkü gibi olaysız).
+  // #909 KK7: eklemede `yer_eklendi` olayı kaynağıyla yazılır (çıkarmada olay yok).
   const degistir = async (m: OnerilenMekan, kaynak?: EklemeKaynagi) => {
     onHata(null);
     setMesgul(m.place_id);
@@ -134,7 +134,8 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
         ekleDurumu={(id) => ({ mesgul: mesgul === id })}
         onDegistir={(y: HaritaListeYeri) => {
           const m = listeIle.get(y.place_id);
-          if (m) void degistir(m);
+          // #909 KK7: sihirbaz eklemeleri de `yer_eklendi` yazar (öneriler `oneri`, Yer ekle'deki gibi) — haritadan olanlar `harita`.
+          if (m) void degistir(m, m.neden === 'rehber' ? 'rehber' : 'oneri');
         }}
         onAc={(y: HaritaListeYeri) => {
           const m = listeIle.get(y.place_id);

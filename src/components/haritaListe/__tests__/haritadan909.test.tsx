@@ -4,7 +4,7 @@
 // Test kimlikleri uydurmadır.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { AccessibilityInfo, BackHandler } from 'react-native';
 
 import type { HaritaPini } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
@@ -139,6 +139,37 @@ describe('#909 haritadan ekle', () => {
     yerBas(GOOGLE.place_id);
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
     expect(screen.getByText(t('kesfet.v33.eklendi'))).toBeTruthy();
+  });
+
+  it('KK4: ekranın eşlemesi (gün dairesi g:) önce gelir — "Eklendi" kartı açılmaz, gün pininin yolu çağrılır', () => {
+    const onEkPinBas = jest.fn();
+    const pinBul = jest.fn((id: string) => (id === GOOGLE.place_id ? 'g:test-gun-1' : null));
+    kur({ onEkPinBas, haritadan: { onEkle: jest.fn(), onCikar: jest.fn(), onAc: jest.fn(), pinBul } }, [GOOGLE.place_id]);
+    yerBas(GOOGLE.place_id);
+    expect(onEkPinBas).toHaveBeenCalledWith('g:test-gun-1');
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+  });
+
+  it('dokunuş → veri arası: açık kart veri gelene kadar kalır, ekran okuyucuya duyurulur; veri gelince Google kartı', () => {
+    const duyuru = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    let hazir = false;
+    mockTamYer.mockImplementation((id) => ({ data: id === GOOGLE.place_id && hazir ? GOOGLE : undefined }));
+    kur();
+    act(() => mockHarita.son.onPinBas?.('o:test-satir-1'));
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Çarşı');
+    yerBas(GOOGLE.place_id);
+    expect(duyuru).toHaveBeenCalledWith(t('kesfet.haritadan.yukleniyor'));
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Çarşı');
+    // Sorgu sonucu gelir (react-query yeniden çizer; burada harita bölge olayıyla yeniden çizim).
+    hazir = true;
+    act(() => (mockHarita.son as { onBolgeDegisti?: (b: unknown) => void }).onBolgeDegisti?.({ merkez: OTEL, yaricapM: 1000, latDelta: 0.01, lngDelta: 0.01, zoom: 14 }));
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
+  });
+
+  it('Listendekiler modunda POI stili kapalı ve dokunuş dinlenmez', () => {
+    kur({ listendekiler: { pinler: [], icerik: null } });
+    expect(mockHarita.son.stil).toBeUndefined();
+    expect(mockHarita.son.onYerBas).toBeUndefined();
   });
 
   it('"Ayrıntı" mekan panelini yerle açar', () => {
