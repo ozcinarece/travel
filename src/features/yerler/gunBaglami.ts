@@ -72,7 +72,8 @@ export function gunOnerici(
 ): (konum: Konum) => { gunIndex: number; dk: number | null } | null {
   const { oneriGunleri } = gunVerisi(gunler, duraklar, mekanlar);
   return (konum) => {
-    const gun = oneriGunleri.find((g) => g.id === dengeliGun(konum, oneriGunleri));
+    const gunId = dengeliGun(konum, oneriGunleri);
+    const gun = oneriGunleri.find((g) => g.id === gunId);
     if (!gun) return null;
     let dk: number | null = null;
     for (const k of gun.duraklar) {
@@ -81,6 +82,15 @@ export function gunOnerici(
     }
     return { gunIndex: gun.index, dk };
   };
+}
+
+/**
+ * #961 KK1: sohbetteki mekan kartının gün ipucu. Önerilen günde konumlu durak varsa "2. güne 12 dk", yoksa "2. gün boş";
+ * önerilecek gün yoksa null (ipucu yazılmaz).
+ */
+export function gunIpucuMetni(oneri: { gunIndex: number; dk: number | null } | null): string | null {
+  if (!oneri) return null;
+  return oneri.dk !== null ? t('sohbet.mekan.gune', { n: oneri.gunIndex, dk: oneri.dk }) : t('sohbet.mekan.guneBos', { n: oneri.gunIndex });
 }
 
 /** Bildirim süresi (KK3: 4 sn). */

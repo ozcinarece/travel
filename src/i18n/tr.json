@@ -1737,6 +1737,7 @@
       "listen": "Listendekiler · {n}",
       "listeBos": "Listende henüz mekan yok; yukarıdan arayabilirsin.",
       "gune": "{n}. güne {dk} dk",
+      "guneBos": "{n}. gün boş",
       "birMekan": "bir mekan"
     },
     "oylama": {
