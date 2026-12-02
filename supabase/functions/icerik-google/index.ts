@@ -4,25 +4,30 @@
 //            istek sayısı ayrı, ücretsiz sayaca (`icerik-kimlik`) yazılır. Başka alan istenirse reddedilir.
 //   puan   — kısa liste (≤ 30): ad, tip, işletme durumu, puan, yorum sayısı (Place Details Enterprise).
 //   detay  — yükleme (≤ 60): ad, tip, konum, işletme durumu (Place Details Pro).
+//   konum  — #974: il önerisi listesinde OSM'siz satırın konumu (≤ 60): Place Details Essentials, alan maskesi yalnız
+//            `location` (#262'nin places-yenile isteğiyle aynı). Ad, puan, saat istenmez ve dönmez.
 //   sehir  — #368: şehir kimliği (place_id, saat dilimi, ülke kodu). place_id yoksa önce 1 kimlik araması (IDs Only,
 //            ücretsiz, `icerik-kimlik` sayacı), sonra 1 Details (şehir maskesi, Pro).
 // puan, detay ve sehir Google'a gitmeden önce günlük bütçeyi (yonetim_ayarlari.google_gunluk_butce) bu isteğin tahmini maliyetiyle
 // denetler; okunamazsa istek yapılmaz. Cevap yalnız çağırana döner; gövde ve Google verisi loga, DB'ye yazılmaz (PRD §7).
-import { GoogleHatasi, icerikDetay, icerikKimlik, icerikPuan, icerikSehir, type IcerikDetay, type IcerikPuan } from '../_shared/google.ts';
+import { GoogleHatasi, icerikDetay, icerikKimlik, icerikPuan, icerikSehir, konumYenile, type IcerikDetay, type IcerikPuan } from '../_shared/google.ts';
 import { govde, hata, json, onKontrol } from '../_shared/http.ts';
 import { sehirIstegiAl, sehirYeriBul } from '../_shared/icerikSehir.ts';
+import { KONUM_MASKESI, konumAyikla } from '../_shared/placesYenile.ts';
 import { sayacli } from '../_shared/sayac.ts';
 
 const EN_COK_KIMLIK = 80;
 const EN_COK_PUAN = 30;
 const EN_COK_DETAY = 60;
+/** #974: il listesi en çok 50 yer; Google'a yalnız OSM'siz ve place_id'li olanlar gider. */
+const EN_COK_KONUM = 60;
 const PLACE_ID = /^[A-Za-z0-9_-]{10,255}$/;
 /** kimlik isteğinde izin verilen anahtarlar: alan maskesi ya da alan listesi gönderilemez (IDs Only kalır). */
 const KIMLIK_ANAHTARLARI = new Set(['islem', 'sorgular', 'merkez', 'yaricap_m']);
 
 type KimlikSorgusu = { metin: string; lat?: number; lng?: number; yaricap_m?: number };
 type Istek = {
-  islem: 'kimlik' | 'puan' | 'detay' | 'sehir';
+  islem: 'kimlik' | 'puan' | 'detay' | 'sehir' | 'konum';
   merkez: { lat: number; lng: number };
   yaricap_m: number;
   sorgular: KimlikSorgusu[];
@@ -193,6 +198,27 @@ Deno.serve(sayacli('icerik-google', async (istek) => {
     return json({ islem: g.islem, yerler });
   }
 
+  if (g.islem === 'konum') {
+    // #974: Place Details Essentials, yalnız `location`. Bütçe istek sayısıyla önce denetlenir; okunamazsa Google'a gidilmez.
+    const idler = idleriAl(g, EN_COK_KONUM);
+    if (idler instanceof Response) return idler;
+    const butce = await butceVar(idler.length);
+    if (!butce) return hata('bütçe denetlenemedi; Google çağrısı yapılmadı', 503);
+    if (!butce.yeterli) return json({ hata: 'günlük Google bütçesi dolu', harcanan: butce.harcanan, butce: butce.butce }, 429);
+    const yerler = await sirayla(idler, 8, async (id): Promise<{ place_id: string; lat: number; lng: number } | { place_id: string; hata: number }> => {
+      try {
+        const cevap = await konumYenile(id, KONUM_MASKESI);
+        if (cevap === null) return { place_id: id, hata: 404 };
+        const konum = konumAyikla(cevap);
+        return konum ? { place_id: id, ...konum } : { place_id: id, hata: 502 };
+      } catch (e) {
+        console.error('icerik-google konum', googleDurumu(e));
+        return { place_id: id, hata: googleDurumu(e) };
+      }
+    });
+    return json({ islem: 'konum', yerler });
+  }
+
   if (g.islem === 'sehir') {
     const s = sehirIstegiAl(g as Record<string, unknown>);
     if (typeof s === 'string') return hata(s);
@@ -216,5 +242,5 @@ Deno.serve(sayacli('icerik-google', async (istek) => {
     }
   }
 
-  return hata("islem 'kimlik', 'puan', 'detay' ya da 'sehir' olmalı");
+  return hata("islem 'kimlik', 'puan', 'detay', 'konum' ya da 'sehir' olmalı");
 }));

@@ -2,7 +2,7 @@
 // koordinatı 30 günü geçmeden yenilenir; Google 404 dönen place_id'nin koordinatı hemen, 30 günü geçen her koordinat turun
 // sonunda boşaltılır (satır silinmez; place_id ve kullanıcının yazdıkları kalır). Yalnız service_role çağırır (günlük GitHub Actions işi, places-yenile.yml); kullanıcı oturumu ve anon anahtar
 // 403 alır. İstek gövdesi okunmaz: place_id'ler yalnız veritabanından (`places_yenilenecekler`, 25 günü geçen, en eski önce;
-// #329 KK6: sonra koordinatı boşalmış satırlar, 404 alan hariç) gelir; o gün denenen place_id ikinci kez verilmez (son_deneme). Her place_id için tek Place Details Essentials isteği (yalnız `location`); koordinat o place_id'nin bütün satırlarına
+// #329 KK6: sonra koordinatı boşalmış satırlar, 404 alan hariç; #974: en sonda il önerilerinin Google konumlu satırları) gelir; o gün denenen place_id ikinci kez verilmez (son_deneme). Her place_id için tek Place Details Essentials isteği (yalnız `location`); koordinat o place_id'nin bütün satırlarına
 // yazılır. Sayaç kullanıcıların günlük Places sınırından ayrı ve aylık (`places_yenileme_artir`); 8.000'de durur.
 // Log ve cevapta yalnız sayı vardır: place_id ya da koordinat yazılmaz.
 import { createClient } from 'npm:@supabase/supabase-js@2';

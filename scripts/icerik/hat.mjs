@@ -31,7 +31,7 @@ import {
 import { eslemeSorgusu, osmAdaylariOku } from './aday.mjs';
 import { commonsBilgisi, kapakDenetimi, kapakIndir, kapakIstekleri, kapakVerisi } from './kapak.mjs';
 import { ADAY_KOVA, dosyaAdi, kapakOnerileriDenetle, onerileriHazirla, oneriVerisi, webpGecerli } from './kapakOneri.mjs';
-import { ilDenetle, ilListesiOku, ilOsmIdleri, ilYuklemeVerisi, kategoriDagilimi } from './il.mjs';
+import { googleKonumlariAyikla, ilDenetle, ilGoogleIdleri, ilListesiOku, ilOsmIdleri, ilYuklemeVerisi, kategoriDagilimi } from './il.mjs';
 import { OsmOkumaHatasi, osmKonumlariOku, yuklemeKonumlari } from './konum.mjs';
 import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs';
 import { sehirKimligiCoz as sehirKimligiCozGoogle } from './sehir.mjs';
@@ -834,7 +834,12 @@ async function kesfetOlc() {
 
 // ---------------------------------------------------------------- #401 KK3: il önerileri
 
-/** `il`: icerik/iller/<il>.json doğrulanır, konumlar OSM'den okunur, liste BO'ya taslak yüklenir (Google isteği yok). */
+/**
+ * `il`: icerik/iller/<il>.json doğrulanır, konumlar OSM'den okunur, liste BO'ya taslak yüklenir. #974 KK1: OSM kimliği olmayan
+ * ve place_id'li satırın konumu `kuru=false` iken `icerik-google` `konum` ile alınır (Place Details Essentials, yalnız
+ * `location`; satır başına tek istek) ve `google_30g` yazılır. Kuru çalıştırmada Google'a gidilmez, yalnız sayı verilir.
+ * Log ve özette yalnız sayı (place_id ve koordinat basılmaz).
+ */
 async function ilYukle() {
   const dosya = (ortam.DOSYA ?? '').trim();
   if (!/^icerik\/iller\/[a-z0-9-]{2,60}\.json$/.test(dosya)) throw new HatHatasi('dosya: icerik/iller/<il>.json olmalı');
@@ -852,13 +857,27 @@ async function ilYukle() {
     if (e instanceof OsmOkumaHatasi) throw new HatHatasi(e.message);
     throw e;
   }
-  const yukleme = JSON.stringify(ilYuklemeVerisi(veri, osmKonumlari));
+  // #974 KK1: OSM'den sonra; Overpass düşerse Google'a istek gitmez. Bütçe doluysa (429) iş durur, liste yazılmaz.
+  const googleIdler = ilGoogleIdleri(veri);
+  let googleKonumlari = new Map();
+  let googleHata = 0;
+  if (!KURU && googleIdler.length) {
+    const g = googleKonumlariAyikla(await google({ islem: 'konum', idler: googleIdler }), googleIdler);
+    googleKonumlari = g.konumlar;
+    googleHata = g.hata;
+  }
+  const yukleme = JSON.stringify(ilYuklemeVerisi(veri, osmKonumlari, googleKonumlari));
   const etiket = dolarEtiketi(yukleme);
   const r = await yazanCagri(`public.icerik_il_taslak_yukle(${etiket}${yukleme}${etiket}::jsonb)`, yukleme);
+  const osmKonum = r.osm_konum ?? r.konum;
+  const googleKonum = r.google_konum ?? 0;
   const satir = [
     `${KURU ? 'KURU: denetimler geçti, hiçbir şey yazılmadı' : 'YÜKLENDİ (taslak)'} · il ${r.slug} · ${r.yer} yer · ${r.yeni ? 'yeni' : 'yeniden yazıldı'}`,
     `kategori: ${kategoriDagilimi(veri)}`,
-    `konum: ${r.konum} yer OSM · ${r.yer - r.konum} yer konumsuz`,
+    `konum: ${osmKonum} yer OSM · ${googleKonum} yer Google (30 gün) · ${r.yer - osmKonum - googleKonum} yer konumsuz`,
+    KURU
+      ? `Google: ${googleIdler.length} yer için konum istenecek (Essentials, yalnız konum); kuru çalıştırmada istek atılmadı`
+      : `Google: ${googleIdler.length} istek (Essentials, yalnız konum) · ${googleKonumlari.size} konum · ${googleHata} bulunamadı/hata`,
     ...(KURU ? [] : [`BO: ${YONETIM_URL}/yonetim/il-onerileri?il=${r.slug}`]),
   ];
   duyuru('notice', `${KURU ? 'Kuru il yüklemesi' : 'İl yüklemesi'} · ${r.slug}`, satir);

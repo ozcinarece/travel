@@ -17,7 +17,7 @@ export const NEDEN_EN_COK = 90;
 
 const UST_ALANLAR = new Set(['il', 'slug', 'guncelleme', 'oneriler']);
 const YER_ALANLARI = new Set(['sira', 'ad', 'kategori', 'amaclar', 'ilce', 'merkeze_km', 'neden', 'osm', 'place_id']);
-/** Google'dan gelebilecek alanlar: hata metni ayrıca söyler (PRD §7; konum OSM'den, yükleme anında). */
+/** Google'dan gelebilecek alanlar: hata metni ayrıca söyler (PRD §7; konum yükleme anında OSM'den, yoksa Google'dan; dosyaya yazılmaz). */
 const GOOGLE_ALANLARI = new Set(['lat', 'lng', 'konum', 'location', 'puan', 'rating', 'puan_sayisi', 'userRatingCount', 'yorum', 'yorumlar', 'reviews', 'adres', 'address', 'saatler', 'periyotlar', 'openingHours', 'foto', 'fotograf', 'photos', 'primary_type']);
 
 function alanDenetle(nesne, izinli, yer, hatalar) {
@@ -72,8 +72,15 @@ export function ilDenetle(veri, { dosyaSlug } = {}) {
   const sirali = [...siralar].sort((a, b) => a - b);
   if (new Set(siralar).size !== siralar.length) hatalar.push('sira: tekil olmalı');
   else if (sirali.some((s, i) => s !== i + 1)) hatalar.push('sira: 1’den başlayıp boşluksuz ardışık olmalı');
-  const osmsuz = liste.filter((o) => o && !o.osm).length;
-  if (osmsuz) uyarilar.push(`${osmsuz} yerde OSM kimliği yok; konumları boş kalır`);
+  const osmsuz = liste.filter((o) => o && !o.osm);
+  if (osmsuz.length) {
+    // #974: OSM'siz ve place_id'li satırın konumu yüklemede Google'dan (Essentials, yalnız konum, 30 gün) alınır.
+    const googleli = osmsuz.filter((o) => typeof o.place_id === 'string' && o.place_id.trim()).length;
+    const bos = osmsuz.length - googleli;
+    uyarilar.push(
+      `${osmsuz.length} yerde OSM kimliği yok; ${googleli} yerin konumu Google'dan alınır (30 gün)${bos ? `, ${bos} yer konumsuz kalır` : ''}`,
+    );
+  }
   for (const [k, n] of kategoriler) {
     const enAz = KATEGORI_EN_AZ_OZEL[k] ?? KATEGORI_EN_AZ;
     if (n < enAz) hatalar.push(`kategori ${k}: en az ${enAz} yer (${n})`);
@@ -81,13 +88,19 @@ export function ilDenetle(veri, { dosyaSlug } = {}) {
   return { hatalar, uyarilar };
 }
 
-/** KK3: `icerik_il_taslak_yukle` girdisi. Konum yalnız OSM'den (`osmKonumlari`: 'node/1' → {lat, lng}). */
-export function ilYuklemeVerisi(veri, osmKonumlari = new Map()) {
+/**
+ * KK3: `icerik_il_taslak_yukle` girdisi. Konum önce OSM'den (`osmKonumlari`: 'node/1' → {lat, lng}; `konum_kaynagi = osm`).
+ * #974: OSM kimliği olmayan ve place_id'li satırın konumu Google'dan (`googleKonumlari`: place_id → {lat, lng};
+ * `konum_kaynagi = google_30g`, damgayı veritabanı yazar). OSM'li satır, OSM konumu bulunamasa da Google konumu almaz.
+ */
+export function ilYuklemeVerisi(veri, osmKonumlari = new Map(), googleKonumlari = new Map()) {
   return {
     il: veri.il.trim(),
     slug: veri.slug,
     oneriler: veri.oneriler.map((o) => {
-      const konum = o.osm ? osmKonumlari.get(o.osm) : undefined;
+      const osmKonum = o.osm ? osmKonumlari.get(o.osm) : undefined;
+      const googleKonum = !o.osm && o.place_id ? googleKonumlari.get(o.place_id) : undefined;
+      const konum = osmKonum ? { ...osmKonum, kaynak: 'osm' } : googleKonum ? { ...googleKonum, kaynak: 'google_30g' } : undefined;
       return {
         sira: o.sira,
         ad: o.ad.trim(),
@@ -98,7 +111,7 @@ export function ilYuklemeVerisi(veri, osmKonumlari = new Map()) {
         neden: o.neden.trim(),
         osm: o.osm ?? null,
         place_id: o.place_id ?? null,
-        ...(konum ? { lat: konum.lat, lng: konum.lng } : {}),
+        ...(konum ? { lat: konum.lat, lng: konum.lng, konum_kaynagi: konum.kaynak } : {}),
       };
     }),
   };
@@ -106,6 +119,32 @@ export function ilYuklemeVerisi(veri, osmKonumlari = new Map()) {
 
 /** Listedeki OSM kimlikleri (tekrarsız). */
 export const ilOsmIdleri = (veri) => [...new Set((veri.oneriler ?? []).map((o) => o.osm).filter((x) => typeof x === 'string' && OSM_ID.test(x)))];
+
+/** `icerik-google` place_id biçimi (Edge Function aynısını ister; biçim dışı id isteği bütünüyle düşürürdü). */
+const GOOGLE_PLACE_ID = /^[A-Za-z0-9_-]{10,255}$/;
+
+/** #974 KK1: Google'a konumu sorulacak place_id'ler: OSM kimliği olmayan ve place_id'li satırlar (tekrarsız). */
+export const ilGoogleIdleri = (veri) => [
+  ...new Set((veri.oneriler ?? []).filter((o) => o && !o.osm && typeof o.place_id === 'string' && GOOGLE_PLACE_ID.test(o.place_id)).map((o) => o.place_id)),
+];
+
+/**
+ * #974: `icerik-google` `konum` cevabı → { konumlar: place_id → {lat, lng}, hata: sayı }. İstenmeyen id ve bozuk koordinat
+ * alınmaz; konumu gelmeyen istenen id hata sayılır. Yalnız sayı loglanır; place_id ve koordinat basılmaz.
+ */
+export function googleKonumlariAyikla(cevap, istenen) {
+  const izinli = new Set(istenen);
+  const konumlar = new Map();
+  for (const y of Array.isArray(cevap?.yerler) ? cevap.yerler : []) {
+    const gecerli =
+      y && izinli.has(y.place_id) && y.hata === undefined &&
+      typeof y.lat === 'number' && typeof y.lng === 'number' && Number.isFinite(y.lat) && Number.isFinite(y.lng) &&
+      Math.abs(y.lat) <= 90 && Math.abs(y.lng) <= 180;
+    if (gecerli) konumlar.set(y.place_id, { lat: y.lat, lng: y.lng });
+  }
+  // Konumu gelmeyen her istenen id (Google 404, hata, eksik cevap) bir hata.
+  return { konumlar, hata: izinli.size - konumlar.size };
+}
 
 /** Özet satırı için kategori dağılımı ("doga 11 · yemek 8 …"), kategori listesi sırasıyla. */
 export function kategoriDagilimi(veri) {

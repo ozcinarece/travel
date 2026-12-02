@@ -1,5 +1,6 @@
 // #262: kullanıcı tablolarının (places, trips, stays) Google koordinatı 30 günü geçmeden yenilenir; yenilenemeyen 30. günde
-// boşaltılır (places-yenile). Saf yardımcılar
+// boşaltılır (places-yenile). #974: il önerilerinin Google konumu (`il_oneriler`, google_30g) da, kullanıcı tablolarından
+// sonra; tavan ortak. Saf yardımcılar
 // burada (Jest de sınar); Google ve veritabanı çağrıları fonksiyonda.
 
 /** Aylık üst sınır: bu kadar Essentials isteğinden sonra iş durur ve masaya bir kez yazılır (ücretsiz kota 10.000/ay). */
