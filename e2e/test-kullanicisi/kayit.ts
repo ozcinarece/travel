@@ -45,6 +45,18 @@ export function gizle(metin: string, tirnaklar = false): string {
   return tirnaklar ? temiz.replace(/"[^"]{3,}"|'[^']{3,}'|“[^”]{3,}”/g, '"…"') : temiz;
 }
 
+/**
+ * Adımın hata metni: ilk satır ve (varsa) Playwright'ın beklediği seçici (`Locator: …` ya da `- waiting for …`), #1021.
+ * Seçiciler bizim koddadır (testID, tr.json metni, şehir girdisi); sayfadan gelen satırlar (`Received: …`, katı mod
+ * eşleşmelerinin listesi, çağrı günlüğünün geri kalanı) alınmaz: Google içeriği (yer adı) taşıyabilirler.
+ */
+export function hataMetni(e: unknown): string {
+  if (!(e instanceof Error)) return gizle(String(e).split('\n')[0]);
+  const satirlar = e.message.split('\n').map((s) => s.trim());
+  const secici = satirlar.find((s) => /^Locator:\s/.test(s) || /^- waiting for /.test(s));
+  return gizle(secici ? `${satirlar[0]} · ${secici.replace(/^- /, '').replace(/\s+/g, ' ')}` : satirlar[0]);
+}
+
 const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function goruntuIzi(page: Page): Promise<string> {
@@ -112,7 +124,7 @@ export class Kayit {
       const not = await fn();
       if (not) a.not = not;
     } catch (e) {
-      const mesaj = gizle(e instanceof Error ? e.message.split('\n')[0] : String(e));
+      const mesaj = hataMetni(e);
       if (e instanceof Atla) {
         a.durum = 'atlandi';
         a.not = mesaj;

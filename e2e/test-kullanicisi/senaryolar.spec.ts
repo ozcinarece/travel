@@ -51,7 +51,16 @@ test.setTimeout(25 * 60_000);
 test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
   const dosya = JSON.parse(readFileSync(process.env.TK_OTURUM!, 'utf8')) as { depoAnahtari: string; oturum: unknown };
   await betikleriKur(context, { anahtar: dosya.depoAnahtari, deger: JSON.stringify(dosya.oturum) });
-  const k = new Kayit(page, CIKTI, { senaryo: secilen, sehir: SEHIR, boyut: '390x844 dokunmatik' });
+  // #1021 KK4: ajan sonuç dalından doğru koşuyu aldığını koşu numarası ve commit SHA'sıyla bilir.
+  const k = new Kayit(page, CIKTI, {
+    senaryo: secilen,
+    sehir: SEHIR,
+    boyut: '390x844 dokunmatik',
+    kosu: process.env.GITHUB_RUN_NUMBER ?? '',
+    kosu_id: process.env.GITHUB_RUN_ID ?? '',
+    sha: process.env.GITHUB_SHA ?? '',
+    dal: process.env.GITHUB_REF_NAME ?? '',
+  });
 
   const engeller = async () => {
     // Tanıtım / ipucu katmanları adımı kapatmasın.

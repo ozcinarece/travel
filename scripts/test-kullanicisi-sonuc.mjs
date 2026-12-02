@@ -1,0 +1,161 @@
+// #1021 Test kullanıcısı sonuç dalı: push öncesi denetim (iş akışı `test-kullanicisi`, `sonuc-dali` işi).
+//
+//   node scripts/test-kullanicisi-sonuc.mjs denetle <klasör>   → sorun varsa çıkış 1 (dal push edilmez)
+//
+// `test-kullanicisi-sonuc` dalı herkese açık depodadır. Dala yalnız şunlar girer (KK3):
+// - `ozet.json`: Google içeriği olmayan adım özeti. Alanları sabit listededir; bilinmeyen alan, gizli değer biçimi (JWT, anahtar,
+//   token parametresi, davet / paylaşım kodu, sorgulu adres) ya da konsol iletisinde tırnaklı değer (yer adı, sunucu yanıtı)
+//   bulunursa reddedilir.
+// - `goruntuler.tar.gz.enc` (isteğe bağlı): şifreli görüntü arşivi. openssl `-salt` başlığıyla (`Salted__`) başlamalıdır;
+//   düz tar, gzip, PNG ya da video reddedilir.
+// Başka hiçbir dosya ya da klasör (düz ekran görüntüsü, video, log) kabul edilmez.
+//
+// Sorun iletileri yalnız dosya adı, alan yolu ve kural adı içerir; değerin kendisi loga yazılmaz.
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+export const IZINLI_DOSYALAR = ['ozet.json', 'goruntuler.tar.gz.enc'];
+
+const UST_ALANLAR = {
+  senaryo: 'metin',
+  sehir: 'metin',
+  boyut: 'metin',
+  kosu: 'metin',
+  kosu_id: 'metin',
+  sha: 'metin',
+  dal: 'metin',
+  baslangic: 'metin',
+  toplam_ms: 'sayi',
+  sonuc: 'nesne',
+  google: 'nesne',
+  adimlar: 'dizi',
+};
+const ADIM_ALANLARI = {
+  no: 'sayi',
+  senaryo: 'metin',
+  adim: 'metin',
+  durum: 'metin',
+  sure_ms: 'sayi?',
+  tamam_ms: 'sayi?',
+  hata: 'metin?',
+  not: 'metin?',
+  konsol_hatalari: 'dizi',
+  ekran_goruntusu: 'metin?',
+};
+const SONUC_ALANLARI = ['tamam', 'hata', 'atlandi'];
+const GOOGLE_ALANLARI = ['maps_js', 'places', 'rota', 'otomatik_tamamlama', 'diger_fonksiyon'];
+
+/** Metinde gizli değer biçimi: [kural adı, desen]. */
+const GIZLI = [
+  ['jwt', /eyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]+/],
+  ['anahtar', /\bsb_(?:secret|publishable)_[\w-]+|\bAIza[\w-]{30,}/],
+  ['token-parametresi', /(?:access_token|refresh_token|token_hash|token|apikey|key|code)=(?!\*\*\*)[^&\s"'#]+/i],
+  ['davet-kodu', /\/r\/(?:g\/|h\/)?(?!\*\*\*)[A-Za-z0-9_-]{6,}/],
+  ['sorgulu-adres', /https?:\/\/[^\s"')]+[?#]/],
+];
+/** Konsol iletisinde tırnaklı değer (`gizle(…, true)` bunları `"…"` yapar; kalmışsa Google içeriği olabilir). */
+const TIRNAKLI = /"(?!…")[^"]{3,}"|'[^']{3,}'|“[^”]{3,}”/;
+
+function tur(deger, beklenen) {
+  const bos = beklenen.endsWith('?');
+  const t = beklenen.replace('?', '');
+  if (bos && deger === null) return true;
+  if (t === 'metin') return typeof deger === 'string';
+  if (t === 'sayi') return typeof deger === 'number' && Number.isFinite(deger);
+  if (t === 'nesne') return deger !== null && typeof deger === 'object' && !Array.isArray(deger);
+  if (t === 'dizi') return Array.isArray(deger);
+  return false;
+}
+
+function metinDenetle(metin, yer, sorunlar, { tirnak = false } = {}) {
+  for (const [ad, desen] of GIZLI) if (desen.test(metin)) sorunlar.push(`${yer}: ${ad}`);
+  if (tirnak && TIRNAKLI.test(metin)) sorunlar.push(`${yer}: tırnaklı değer`);
+}
+
+/** ozet.json nesnesi: sorun listesi (boşsa temiz). Saf; test edilir. */
+export function ozetDenetle(ozet) {
+  const sorunlar = [];
+  if (!tur(ozet, 'nesne')) return ['ozet.json: nesne değil'];
+  for (const [alan, deger] of Object.entries(ozet)) {
+    if (!(alan in UST_ALANLAR)) sorunlar.push('ozet.json: bilinmeyen üst alan');
+    else if (!tur(deger, UST_ALANLAR[alan])) sorunlar.push(`ozet.json: ${alan} türü`);
+    else if (typeof deger === 'string') metinDenetle(deger, `ozet.json ${alan}`, sorunlar);
+  }
+  for (const alan of ['kosu', 'sha', 'adimlar', 'sonuc']) if (!(alan in ozet)) sorunlar.push(`ozet.json: ${alan} yok`);
+  if (typeof ozet.sha === 'string' && !/^[0-9a-f]{40}$/.test(ozet.sha)) sorunlar.push('ozet.json: sha biçimi');
+  if (typeof ozet.kosu === 'string' && !/^\d+$/.test(ozet.kosu)) sorunlar.push('ozet.json: kosu biçimi');
+  for (const [ad, liste] of [['sonuc', SONUC_ALANLARI], ['google', GOOGLE_ALANLARI]]) {
+    if (!tur(ozet[ad], 'nesne')) continue;
+    for (const [alan, deger] of Object.entries(ozet[ad])) {
+      if (!liste.includes(alan) || !tur(deger, 'sayi')) sorunlar.push(`ozet.json ${ad}: alan ya da tür`);
+    }
+  }
+  (Array.isArray(ozet.adimlar) ? ozet.adimlar : []).forEach((a, i) => {
+    const yer = `ozet.json adimlar[${i}]`;
+    if (!tur(a, 'nesne')) {
+      sorunlar.push(`${yer}: nesne değil`);
+      return;
+    }
+    for (const [alan, deger] of Object.entries(a)) {
+      if (!(alan in ADIM_ALANLARI)) sorunlar.push(`${yer}: bilinmeyen alan`);
+      else if (!tur(deger, ADIM_ALANLARI[alan])) sorunlar.push(`${yer}.${alan}: tür`);
+      else if (typeof deger === 'string') metinDenetle(deger, `${yer}.${alan}`, sorunlar);
+    }
+    if (a.durum !== undefined && !['tamam', 'hata', 'atlandi'].includes(a.durum)) sorunlar.push(`${yer}.durum: değer`);
+    if (typeof a.ekran_goruntusu === 'string' && !/^[\w.-]+\.png$/.test(a.ekran_goruntusu)) sorunlar.push(`${yer}.ekran_goruntusu: ad`);
+    (Array.isArray(a.konsol_hatalari) ? a.konsol_hatalari : []).forEach((m, j) => {
+      if (typeof m !== 'string') sorunlar.push(`${yer}.konsol_hatalari[${j}]: tür`);
+      else metinDenetle(m, `${yer}.konsol_hatalari[${j}]`, sorunlar, { tirnak: true });
+    });
+  });
+  return sorunlar;
+}
+
+/** Şifreli arşiv: openssl `enc -salt` başlığı (`Salted__` + 8 bayt tuz) ve en az bir blok. */
+export function sifreliMi(b) {
+  return b.length >= 32 && b.subarray(0, 8).toString('latin1') === 'Salted__';
+}
+
+/** Klasör: yalnız izinli dosyalar, ozet.json temiz, arşiv şifreli. Sorun listesi döner. */
+export function klasorDenetle(klasor) {
+  const sorunlar = [];
+  const girdiler = readdirSync(klasor, { withFileTypes: true });
+  for (const g of girdiler) {
+    // Dosya adı loga yazılmaz: denetim değeri değil kuralı söyler.
+    if (!g.isFile() || !IZINLI_DOSYALAR.includes(g.name)) sorunlar.push(`izinsiz ${g.isDirectory() ? 'klasör' : 'dosya'}`);
+  }
+  const adlar = girdiler.filter((g) => g.isFile()).map((g) => g.name);
+  if (!adlar.includes('ozet.json')) sorunlar.push('ozet.json yok');
+  else {
+    const ham = readFileSync(path.join(klasor, 'ozet.json'));
+    if (ham.length > 1_000_000) sorunlar.push('ozet.json çok büyük');
+    let ozet = null;
+    try {
+      ozet = JSON.parse(ham.toString('utf8'));
+    } catch {
+      sorunlar.push('ozet.json okunamadı');
+    }
+    if (ozet !== null) sorunlar.push(...ozetDenetle(ozet));
+  }
+  if (adlar.includes('goruntuler.tar.gz.enc') && !sifreliMi(readFileSync(path.join(klasor, 'goruntuler.tar.gz.enc')))) {
+    sorunlar.push('goruntuler.tar.gz.enc şifreli değil');
+  }
+  return sorunlar;
+}
+
+// Yalnız doğrudan çalıştırılınca (testler saf yardımcıları içe aktarır).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [komut, klasor] = process.argv.slice(2);
+  if (komut !== 'denetle' || !klasor) {
+    console.error('kullanım: node scripts/test-kullanicisi-sonuc.mjs denetle <klasör>');
+    process.exit(1);
+  }
+  const sorunlar = klasorDenetle(klasor);
+  if (sorunlar.length > 0) {
+    for (const s of sorunlar.slice(0, 50)) console.log(`::error::sonuç dalı denetimi: ${s}`);
+    console.log(`${sorunlar.length} sorun; dal push edilmedi`);
+    process.exit(1);
+  }
+  console.log(`sonuç dalı denetimi temiz: ${readdirSync(klasor).sort().join(', ')}`);
+}
