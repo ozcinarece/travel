@@ -1,7 +1,7 @@
 {
   "il": "Van",
   "slug": "van",
-  "guncelleme": "2026-11-20",
+  "guncelleme": "2026-12-02",
   "oneriler": [
     {
       "sira": 1,
@@ -383,6 +383,59 @@
       "merkeze_km": 110,
       "neden": "Yazın yaylaları, dereleri ve balıyla bilinen dağ ilçesi; kışın yolu kapanabilir",
       "place_id": "ChIJFaAEv5q2DUAR03018htgAlY"
+    },
+    {
+      "sira": 31,
+      "ad": "Toprakkale (Rusahinili)",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Tuşba",
+      "merkeze_km": 2,
+      "neden": "II. Rusa'nın kurduğu Urartu kalesi; çarşının hemen doğusundaki tepeden şehre bakar",
+      "osm": "way/185615962",
+      "place_id": "ChIJ2V0Ak_pvEkARKQgNa00kI5Y"
+    },
+    {
+      "sira": 32,
+      "ad": "Meher Kapısı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Tuşba",
+      "merkeze_km": 2,
+      "neden": "Kayaya oyulmuş Urartu kapı nişi; yanındaki yazıt tanrılara sunulan kurbanları sayar",
+      "osm": "node/12174688240",
+      "place_id": "ChIJhWSGnQBwEkARWRqrdpYEnfo"
+    },
+    {
+      "sira": 33,
+      "ad": "Anzaf Kaleleri",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "doga"
+      ],
+      "ilce": "Tuşba",
+      "merkeze_km": 9,
+      "neden": "Yukarı ve Aşağı Anzaf: şehrin kuzeydoğusunda, ovaya hâkim iki Urartu kalesi",
+      "osm": "way/1057267786",
+      "place_id": "ChIJH9SKIpZlEkARiM9G4VopJFY"
+    },
+    {
+      "sira": 34,
+      "ad": "Yoncatepe Sarayı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Tuşba",
+      "merkeze_km": 9,
+      "neden": "Şehrin güneydoğusundaki tepede Urartu sarayı ve kaya mezarları; kazı alanı",
+      "osm": "way/1054672592",
+      "place_id": "ChIJN8XrSPFzEkAREKxRzdFcqaQ"
     }
   ]
 }
