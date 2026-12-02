@@ -8420,4 +8420,121 @@ delete from public.yerler where id = '92800000-0000-4000-8000-000000000003';
 delete from public.geziler where id = '92800000-0000-4000-8000-000000000002';
 delete from public.sehirler where id = :S928;
 
+-- #995 Test kullanıcısı (KK4): `profiles.test_hesabi` yalnız sunucudan değişir; test hesabının olayları, seyahatleri ve paylaşım
+-- linkleri metrik sayımlarına girmez (aynı işi yapan normal hesap girer); test hesabı yalnız üyesi olduğu seyahatleri görür;
+-- `test_gezilerini_temizle()` yalnız test hesabının SAHİBİ olduğu seyahatleri siler, test olmayan hesapta hiçbir şey yapmaz.
+reset role;
+\set T995 '''99500000-0000-4000-8000-0000000000a1'''
+\set N995 '''99500000-0000-4000-8000-0000000000a2'''
+\set O995 '''99500000-0000-4000-8000-0000000000a3'''
+insert into auth.users (id, is_anonymous) values (:T995, false), (:N995, false), (:O995, false);
+insert into public.profiles (id, name, username) values (:O995, 'Başkası', 'baskasi_995');
+-- Sunucu (postgres / service_role) test hesabını işaretler.
+insert into public.profiles (id, name, username, test_hesabi) values (:T995, 'Test Kullanıcısı', 'test_kullanicisi_995', true);
+set role service_role;
+update public.profiles set name = 'Test Kullanıcısı' where id = :T995;
+update public.profiles set test_hesabi = true where id = :T995;
+reset role;
+insert into public.trips (id, owner_id, city_place_id, city_label, lat, lng, tz) values
+  ('99500000-0000-4000-8000-000000000003', :O995, 'ChIJ-995-o', 'Bolu', 40.73, 31.61, 'Europe/Istanbul');
+insert into public.members (trip_id, user_id, display_name, role) values ('99500000-0000-4000-8000-000000000003', :T995, 'Test', 'member');
+
+set role authenticated;
+-- Normal hesap kendini test hesabı yapamaz: profil eklerken de, sonradan da.
+select pg_temp.as_user(:N995);
+select pg_temp.hata_bekle($$insert into public.profiles (id, name, username, test_hesabi) values ('99500000-0000-4000-8000-0000000000a2', 'Normal', 'normal_995', true)$$, '42501');
+insert into public.profiles (id, name, username) values (:N995, 'Normal', 'normal_995');
+select pg_temp.hata_bekle($$update public.profiles set test_hesabi = true where id = auth.uid()$$, '42501');
+update public.profiles set name = 'Normal Kişi' where id = auth.uid();
+do $$ begin
+  assert not (select test_hesabi from public.profiles where id = auth.uid()), '#995 KK4: normal hesap test_hesabi true yapamaz';
+  assert (select name from public.profiles where id = auth.uid()) = 'Normal Kişi', '#995: diğer profil alanları değişir';
+end $$;
+-- Test hesabı da işaretini kaldıramaz; kendi adını değiştirebilir.
+select pg_temp.as_user(:T995);
+select pg_temp.hata_bekle($$update public.profiles set test_hesabi = false where id = auth.uid()$$, '42501');
+update public.profiles set name = 'Test Kullanıcısı 2' where id = auth.uid();
+do $$ begin assert (select test_hesabi from public.profiles where id = auth.uid()), '#995 KK4: işaret yerinde'; end $$;
+-- Sayım görünümleri istemciye kapalı.
+select pg_temp.hata_bekle($$select count(*) from public.sayim_olaylari$$, '42501');
+select pg_temp.hata_bekle($$select count(*) from public.sayim_seyahatleri$$, '42501');
+select pg_temp.hata_bekle($$select count(*) from public.sayim_paylasimlari$$, '42501');
+
+-- Metrikler: önce/sonra farkı (önceki testlerin satırları da sayılır).
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+create temp table once_995 as select public.yonetim_genel(7) as g, public.yonetim_paylasim_hunisi(7) as p, public.yonetim_olcum_hunisi(7) as o,
+  public.gezi_alinma_sayisi('33333333-3333-4333-8333-000000000001') as alinma;
+reset role;
+grant select on once_995 to authenticated;
+set role authenticated;
+
+-- Test hesabı gerçek kullanıcı gibi: seyahat kurar, olay yazar, paylaşım linki açar.
+select pg_temp.as_user(:T995);
+-- Seyahat kimliği sunucuda üretilir (trips_kimlik_sunucuda); dönen kimlik psql değişkenine alınır.
+insert into public.trips (owner_id, city_place_id, city_label, lat, lng, tz) values
+  (:T995, 'ChIJ-995-t', 'Bolu', 40.73, 31.61, 'Europe/Istanbul') returning id as t995 \gset
+select set_config('test.t995', :'t995', false);
+insert into public.olaylar (tur, hedef_id, meta) values
+  ('plan_kuruldu', current_setting('test.t995')::uuid, '{"sure_sn": 40, "ilk_acilistan_sn": 60}'),
+  ('gezi_alindi', '33333333-3333-4333-8333-000000000001', jsonb_build_object('seyahat', current_setting('test.t995'))),
+  ('yol_acildi', current_setting('test.t995')::uuid, '{"tur": "araba", "kisi": 2}');
+insert into public.gezi_paylasim (trip_id) values (current_setting('test.t995')::uuid);
+insert into public.olaylar (tur, hedef_id)
+  select 'paylasimdan_alindi', g.id from public.gezi_paylasim g where g.trip_id = current_setting('test.t995')::uuid;
+-- KK4: yalnız üyesi olduğu seyahatleri görür (kendi + üye olduğu); başkasının seyahati görünmez.
+do $$ begin
+  assert (select count(*) from public.trips) = 2, '#995 KK4: test hesabı kendi ve üyesi olduğu seyahati görür: ' || (select count(*) from public.trips);
+  assert not exists (select 1 from public.trips where owner_id not in ('99500000-0000-4000-8000-0000000000a1', '99500000-0000-4000-8000-0000000000a3')),
+    '#995 KK4: başka seyahat görünmez';
+end $$;
+-- Denetim: aynı işi normal hesap yapınca sayılır.
+select pg_temp.as_user(:N995);
+insert into public.trips (owner_id, city_place_id, city_label, lat, lng, tz) values
+  (:N995, 'ChIJ-995-n', 'Bolu', 40.73, 31.61, 'Europe/Istanbul') returning id as n995 \gset
+select set_config('test.n995', :'n995', false);
+insert into public.olaylar (tur, hedef_id, meta) values ('plan_kuruldu', :'n995', '{"sure_sn": 50, "ilk_acilistan_sn": 70}');
+
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$
+declare
+  o once_995;
+  g jsonb := public.yonetim_genel(7);
+  p jsonb := public.yonetim_paylasim_hunisi(7);
+  ol jsonb := public.yonetim_olcum_hunisi(7);
+begin
+  select * into o from once_995;
+  assert (g #>> '{plan,sayi}')::int - (o.g #>> '{plan,sayi}')::int = 1, format('#995 KK4: plan sayısına yalnız normal hesap girer: %s → %s', o.g -> 'plan', g -> 'plan');
+  assert (g #>> '{davet,kurulan}')::int - (o.g #>> '{davet,kurulan}')::int = 1, format('#995 KK4: kurulan seyahate test seyahati girmez: %s → %s', o.g -> 'davet', g -> 'davet');
+  assert (g #>> '{gezi,sayi}')::int = (o.g #>> '{gezi,sayi}')::int, '#995 KK4: test hesabının gezi alımı sayılmaz';
+  assert (p ->> 'link')::int = (o.p ->> 'link')::int and (p ->> 'alinan')::int = (o.p ->> 'alinan')::int, format('#995 KK4: paylaşım hunisi: %s → %s', o.p, p);
+  assert (ol #>> '{yol,acildi}')::int = (o.o #>> '{yol,acildi}')::int, '#995 KK4: yol olayı sayılmaz';
+  assert (ol #>> '{ilk_acilis,n}')::int - (o.o #>> '{ilk_acilis,n}')::int = 1, format('#995 KK4: ilk açılış ölçümüne yalnız normal hesap: %s → %s', o.o, ol);
+  assert public.gezi_alinma_sayisi('33333333-3333-4333-8333-000000000001') = o.alinma, '#995 KK4: gezinin alınma sayısı değişmez';
+end $$;
+
+-- Temizlik: test olmayan hesapta hiçbir şey silmez.
+select pg_temp.as_user(:N995);
+do $$ begin
+  assert public.test_gezilerini_temizle() = 0, '#995 KK4: normal hesapta temizlik 0';
+  assert exists (select 1 from public.trips where id = current_setting('test.n995')::uuid), '#995 KK4: normal hesabın seyahati yerinde';
+end $$;
+-- Test hesabı: yalnız sahibi olduğu seyahat silinir; üyesi olduğu başkasının seyahati ve diğer seyahatler kalır.
+select pg_temp.as_user(:T995);
+do $$ begin assert public.test_gezilerini_temizle() = 1, '#995 KK4: test hesabı kendi seyahatini siler'; end $$;
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.trips where id = current_setting('test.t995')::uuid), '#995 KK4: test seyahati silindi';
+  assert exists (select 1 from public.trips where id = '99500000-0000-4000-8000-000000000003'), '#995 KK4: üyesi olunan başkasının seyahati kalır';
+  assert exists (select 1 from public.trips where id = current_setting('test.n995')::uuid), '#995 KK4: normal hesabın seyahati kalır';
+  assert exists (select 1 from public.members where trip_id = '99500000-0000-4000-8000-000000000003' and user_id = '99500000-0000-4000-8000-0000000000a1'),
+    '#995 KK4: başkasının seyahatindeki üyelik silinmez';
+  assert (select count(*) from public.trips where owner_id is null or owner_id::text not like '99500000-%') > 0, '#995: önceki testlerin seyahatleri yerinde';
+end $$;
+set role anon;
+select pg_temp.as_user(null);
+select pg_temp.hata_bekle($$select public.test_gezilerini_temizle()$$, '42501');
+reset role;
+delete from public.trips where owner_id in (:T995, :N995, :O995);
+delete from auth.users where id in (:T995, :N995, :O995);
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'
