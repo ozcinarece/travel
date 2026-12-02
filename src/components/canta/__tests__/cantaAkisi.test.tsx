@@ -330,27 +330,39 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       await waitFor(() => expect(screen.getByText('Tümü (2)')).toBeTruthy());
       fireEvent.press(screen.getByRole('button', { name: 'Bebek kategorisine eşya ekle' }));
       expect(within(screen.getByTestId('grup-bebek')).getByTestId('satir-ici-kutu')).toBeTruthy();
-      // Başka bandın artısına basılır: önce işaretçi iner ve kutu odağı kaybeder; kutu kapanmaz, artı kutuyu oraya taşır.
+      // Fare: başka bandın artısına basılır; işaretçi iner, kutu odağı kaybeder; kutu kapanmaz, artı kutuyu oraya taşır.
       act(() => olaylar.pointerdown());
       fireEvent(kutu(), 'blur');
       expect(kutular()).toHaveLength(1);
-      fireEvent.press(screen.getByRole('button', { name: 'Kamp ekipmanına eşya ekle' }));
       act(() => olaylar.pointerup());
+      fireEvent.press(screen.getByRole('button', { name: 'Kamp ekipmanına eşya ekle' }));
+      act(() => olaylar.click());
       await turSonra();
       expect(within(screen.getByTestId('grup-kamp_ekipmani')).getByTestId('satir-ici-kutu')).toBeTruthy();
       expect(kutular()).toHaveLength(1);
+      // Dokunmatik: odak `pointerup`'tan sonra gider; yine dokunulan artı çalışır.
+      act(() => olaylar.pointerdown());
+      act(() => olaylar.pointerup());
+      fireEvent(kutu(), 'blur');
+      expect(kutular()).toHaveLength(1);
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      act(() => olaylar.click());
+      await turSonra();
+      expect(within(screen.getByTestId('grup-kiyafet')).getByTestId('satir-ici-kutu')).toBeTruthy();
       // Kutudaki hapa basmak kutuyu kapatmaz.
       act(() => olaylar.pointerdown());
       fireEvent(kutu(), 'blur');
-      fireEvent.press(screen.getByRole('checkbox', { name: 'Her gezi' }));
       act(() => olaylar.pointerup());
+      fireEvent.press(screen.getByRole('checkbox', { name: 'Her gezi' }));
+      act(() => olaylar.click());
       await turSonra();
       expect(kutular()).toHaveLength(1);
       // Boş bir yere basılırsa tıklamadan sonra kapanır.
       act(() => olaylar.pointerdown());
       fireEvent(kutu(), 'blur');
-      expect(kutular()).toHaveLength(1);
       act(() => olaylar.pointerup());
+      expect(kutular()).toHaveLength(1);
+      act(() => olaylar.click());
       await turSonra();
       expect(kutular()).toHaveLength(0);
       // Klavyeyle (işaretçi yok) odak giderse hemen kapanır.

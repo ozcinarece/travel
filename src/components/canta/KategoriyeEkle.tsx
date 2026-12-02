@@ -445,31 +445,51 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
   }, [sirada, mesgul]);
 
   /**
-   * #951 KK2 (web): basılı işaretçi kutunun odağını alırsa (başka bandın artısı, bir hap) kutu hemen kapanmaz; kapanış işaretçi
-   * bırakılıp dokunulan öğenin tıklaması işlendikten sonra denenir. Yoksa kutu tıklamadan önce kapanır, bantlar yer değiştirir ve
-   * tıklama başka öğeye düşer. Klavyeyle (Tab) odak giderse kapanış hemen.
+   * #951 KK2 (web): işaretçiyle yapılan bir dokunuş kutunun odağını alırsa (başka bandın artısı, bir hap) kutu hemen kapanmaz;
+   * kapanış dokunulan öğenin tıklaması (click) işlendikten sonra denenir. Yoksa kutu tıklamadan önce kapanır, bantlar yer
+   * değiştirir ve tıklama başka öğeye düşer. Dokunuş `pointerdown`'dan tıklamaya kadar sürer: farede odak `pointerdown`'dan sonra,
+   * dokunmatikte `pointerup`'tan sonra gider; tıklama gelmezse `pointerup`'tan 500 ms sonra biter. Klavyeyle (Tab) odak giderse
+   * kapanış hemen.
    */
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const belge = document;
+    let zaman: ReturnType<typeof setTimeout> | null = null;
+    const sustur = () => {
+      if (zaman) clearTimeout(zaman);
+      zaman = null;
+    };
+    const bitir = () => {
+      zaman = null;
+      isaretciBasili.current = false;
+      const f = bekleyenKapanis.current;
+      bekleyenKapanis.current = null;
+      f?.();
+    };
     const bas = () => {
+      sustur();
       isaretciBasili.current = true;
     };
     const birak = () => {
-      isaretciBasili.current = false;
-      const f = bekleyenKapanis.current;
-      if (!f) return;
-      bekleyenKapanis.current = null;
-      // Tıklama (click) bu olaydan sonra dağıtılır; kapanış ondan sonraki turda.
-      setTimeout(f, 0);
+      sustur();
+      zaman = setTimeout(bitir, 500);
+    };
+    // Belgedeki (kabarcık) tıklama dinleyicisi hedefin tıklamasından sonra çalışır; kapanış ondan sonraki turda.
+    const tikla = () => {
+      sustur();
+      zaman = setTimeout(bitir, 0);
     };
     belge.addEventListener('pointerdown', bas, true);
     belge.addEventListener('pointerup', birak, true);
     belge.addEventListener('pointercancel', birak, true);
+    belge.addEventListener('click', tikla);
     return () => {
+      sustur();
+      bekleyenKapanis.current = null;
       belge.removeEventListener('pointerdown', bas, true);
       belge.removeEventListener('pointerup', birak, true);
       belge.removeEventListener('pointercancel', birak, true);
+      belge.removeEventListener('click', tikla);
     };
   }, []);
 
