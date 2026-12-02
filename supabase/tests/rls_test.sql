@@ -4964,6 +4964,45 @@ end $$;
 reset role;
 delete from public.il_listeleri where il_slug in ('il-984', 'il-984b', 'il-984t');
 
+-- ---------------------------------------------------------------- #990: görünmeyen il satırı aylık yenilemeden çıkar
+-- `places_yenilenecekler` il grupları (`il_dolu`, `il_bos`) yalnız görünür ve yayındaki listede duran satırı seçer: BO'da
+-- gizlenen satır ve taslağa dönen listenin satırı Google'a gitmez; satır yeniden görünür olunca yine seçilir.
+insert into public.il_listeleri (il_slug, il, yayinda, yayinlandi_at) values ('il-990', 'Görünür', true, now()), ('il-990t', 'Geri çekilen', true, now());
+insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id, lat, lng, konum_kaynagi, google_fetched_at, gorunur) values
+  ('il-990', 1, 'Görünür boş', 'doga', 'ChIJ_990_gorunur', null, null, 'google_30g', null, true),
+  ('il-990', 2, 'Görünür dolu', 'doga', 'ChIJ_990_gorunur_dolu', 40.1, 31.1, 'google_30g', now() - interval '27 days', true),
+  ('il-990', 3, 'Gizli boş', 'tarih', 'ChIJ_990_gizli', null, null, 'google_30g', null, false),
+  ('il-990', 4, 'Gizli dolu', 'tarih', 'ChIJ_990_gizli_dolu', 40.2, 31.2, 'google_30g', now() - interval '27 days', false),
+  ('il-990t', 1, 'Taslakta boş', 'doga', 'ChIJ_990_taslak', null, null, 'google_30g', null, true),
+  ('il-990t', 2, 'Taslakta dolu', 'doga', 'ChIJ_990_taslak_dolu', 40.3, 31.3, 'google_30g', now() - interval '27 days', true);
+update public.il_listeleri set yayinda = false where il_slug = 'il-990t';
+set role service_role;
+do $$
+declare
+  v text[];
+begin
+  delete from public.places_yenileme_deneme where place_id like 'ChIJ_990_%';
+  select array_agg(place_id order by place_id) into v from public.places_yenilenecekler(500) where place_id like 'ChIJ_990_%';
+  assert v = array['ChIJ_990_gorunur', 'ChIJ_990_gorunur_dolu'], '#990 KK1: yalnız görünür ve yayındaki satır: ' || coalesce(v::text, 'boş');
+  delete from public.places_yenileme_deneme where place_id like 'ChIJ_990_%';
+end $$;
+reset role;
+-- Satır yeniden görünür olur ya da liste yeniden yayına girerse bir sonraki turda yine seçilir (işaret kalır).
+update public.il_oneriler set gorunur = true where place_id in ('ChIJ_990_gizli', 'ChIJ_990_gizli_dolu');
+update public.il_listeleri set yayinda = true, yayinlandi_at = now() where il_slug = 'il-990t';
+set role service_role;
+do $$
+declare
+  v text[];
+begin
+  select array_agg(place_id order by place_id) into v from public.places_yenilenecekler(500) where place_id like 'ChIJ_990_%';
+  assert v = array['ChIJ_990_gizli', 'ChIJ_990_gizli_dolu', 'ChIJ_990_gorunur', 'ChIJ_990_gorunur_dolu', 'ChIJ_990_taslak', 'ChIJ_990_taslak_dolu'],
+    '#990 KK1: yeniden görünen satır yine seçilir: ' || coalesce(v::text, 'boş');
+  delete from public.places_yenileme_deneme where place_id like 'ChIJ_990_%';
+end $$;
+reset role;
+delete from public.il_listeleri where il_slug in ('il-990', 'il-990t');
+
 -- ---------------------------------------------------------------- #757 KK2–KK3: taslak il listelerini toplu yayınla
 -- BO tek güncellemeyle (`update … where il_slug in (…) and not yayinda`) yayınlar; yetki `il_listeleri_admin` RLS'inde.
 insert into public.il_listeleri (il_slug, il) values ('il-757a', 'Bir'), ('il-757b', 'İki'), ('il-757c', 'Üç');
