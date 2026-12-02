@@ -4,6 +4,7 @@
 // eskisi kaldırılır. Aynı place_id için en fazla bir pin + bir ad (KK1).
 import type { ImageRequireSource } from 'react-native';
 
+import { seciliGorunum } from './cekirdek/pinler';
 import { detayGoster, isaretciImzasi, type GizliEtiketler } from './geo';
 import { pinGorselAdi, pinGorseli } from './PinIcerigi';
 import type { HaritaPini } from './tipler';
@@ -24,7 +25,8 @@ export function isaretciPlani(gorunen: HaritaPini[], gizli: GizliEtiketler, zoom
     // KK1: aynı kimlik iki kez gelirse (üst katman hatası) ikincisi çizilmez.
     if (gorulen.has(ham.id)) continue;
     gorulen.add(ham.id);
-    const p = seciliId !== null && ham.id === seciliId && !ham.secili ? { ...ham, secili: true } : ham;
+    // #908 KK1: seçili Yer ekle pini iki satırlı lacivert hap (`seciliGorunum`, tek çekirdek kuralı).
+    const p = seciliGorunum(seciliId !== null && ham.id === seciliId && !ham.secili ? { ...ham, secili: true } : ham);
     const detay = detayGoster(p, zoom) && !gizli.detay.has(p.id);
     const etiketGizli = gizli.etiket.has(p.id) && !p.secili;
     const gorsel = pinGorseli(p);

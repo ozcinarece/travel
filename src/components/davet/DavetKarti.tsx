@@ -36,7 +36,7 @@ export function DavetKarti({ davet, kapak, genislik, onHayir, onKatil, katiliyor
   return (
     <View style={[s.kart, { width: genislik }]} testID={`davet-karti-${davet.id}`}>
       {kapak ? (
-        <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} />
+        <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
       ) : (
         <SeyahatKapagi kimlik={davet.trip_id} yukseklik={KART_YUKSEKLIK} kose={KART_KOSE} stil={StyleSheet.absoluteFill} />
       )}

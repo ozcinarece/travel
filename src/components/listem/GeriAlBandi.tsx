@@ -4,6 +4,7 @@
 // #410 inceleme: `olay` (ör. bekleyen silme nesnesi) değişince aynı metin de yeniden duyurulur; art arda iki çıkarma iki duyuru.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { t } from '@/i18n';
 import { useOlayDuyurusu } from '@/lib/duyuru';
 import { renk, seyahatV7, yazi } from '@/theme';
@@ -32,7 +33,7 @@ export function GeriAlBandi({ metin, onGeriAl, alt = 16, olay, yazili, kesilen, 
   const duyuru = onGeriAl ? `${metin}. ${dugme}` : metin;
   useOlayDuyurusu(duyuru, olay);
   return (
-    <View style={[s.bant, yazili && s.bantYazili, { bottom: alt }]} pointerEvents={onGeriAl ? 'auto' : 'none'} testID="geri-al-bandi">
+    <BildirimKatmani style={[s.bant, yazili && s.bantYazili, { bottom: alt }]} pointerEvents={onGeriAl ? 'auto' : 'none'} testID="geri-al-bandi">
       {yazili && kesilen && metin.startsWith(kesilen) ? (
         <View style={s.parcali} accessible accessibilityLabel={metin}>
           <Text style={[s.metin, s.metinYazili, s.kesilen]} numberOfLines={1}>
@@ -52,7 +53,7 @@ export function GeriAlBandi({ metin, onGeriAl, alt = 16, olay, yazili, kesilen, 
           <Text style={yazili ? s.dugmeYaziliMetin : s.dugmeMetin}>{dugme}</Text>
         </Pressable>
       ) : null}
-    </View>
+    </BildirimKatmani>
   );
 }
 

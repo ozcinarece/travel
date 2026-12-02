@@ -85,3 +85,18 @@ describe('#332 KK6: Listem yol tarifi', () => {
     ac.mockRestore();
   });
 });
+
+describe('#898 KK7: Listem "Sırala" menüsü seçili sıralamayı bildirir', () => {
+  it('açık sıralama "seçili"; değişince öteki seçili olur', async () => {
+    ciz();
+    fireEvent.press(await screen.findByText('Sırala: Plan sırası'));
+    // Menü satırı: etiketi yok, metninden okunur (üstteki "Sırala: …" düğmesi ayrı).
+    const satir = (ad: string) => screen.getAllByRole('button', { name: ad }).find((b) => b.props.accessibilityLabel === undefined)!;
+    expect(satir('Plan sırası').props.accessibilityState).toEqual({ selected: true });
+    expect(satir('En çok oy').props.accessibilityState?.selected).toBeFalsy();
+    fireEvent.press(satir('En çok oy'));
+    fireEvent.press(await screen.findByText('Sırala: En çok oy'));
+    expect(satir('En çok oy').props.accessibilityState).toEqual({ selected: true });
+    expect(satir('Plan sırası').props.accessibilityState?.selected).toBeFalsy();
+  });
+});

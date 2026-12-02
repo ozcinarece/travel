@@ -1,7 +1,7 @@
 {
   "il": "Nevşehir",
   "slug": "nevsehir",
-  "guncelleme": "2026-11-29",
+  "guncelleme": "2026-12-01",
   "oneriler": [
     {
       "sira": 1,
@@ -66,6 +66,7 @@
       "ilce": "Derinkuyu",
       "merkeze_km": 28,
       "neden": "Kat kat yerin altına inen tüneller, ahırlar ve sürgü taşlı kapılar",
+      "osm": "node/281777097",
       "place_id": "ChIJd8QGwXwaKhURb4-IR633Sa8"
     },
     {
@@ -106,6 +107,7 @@
       "ilce": "Merkez",
       "merkeze_km": 18,
       "neden": "Dar geçitlerle birbirine bağlanan katlar; Derinkuyu'yla aynı yolda, 9 km kuzeyde",
+      "osm": "node/27151654",
       "place_id": "ChIJk9bxn8ITKhURGcquDqMYZDA"
     },
     {
@@ -264,6 +266,7 @@
       "ilce": "Hacıbektaş",
       "merkeze_km": 38,
       "neden": "Hacı Bektaş Veli'nin dergâhı; türbe, meydan evi ve çilehane bir arada",
+      "osm": "way/168407999",
       "place_id": "ChIJb6qlQXKBKhURY64P_WmYQ-U"
     },
     {
@@ -290,6 +293,7 @@
       "ilce": "Gülşehir",
       "merkeze_km": 17,
       "neden": "Avlulu kaya yapıları ve mantar biçimli kaya; kalabalıktan uzak bir ören yeri",
+      "osm": "node/800022437",
       "place_id": "ChIJAwAKAuB6KhURD68Q9gM1qW8"
     },
     {
@@ -381,6 +385,7 @@
       "ilce": "Avanos",
       "merkeze_km": 21,
       "neden": "Avanos'un kuzeyinde; katlar arası haberleşme delikleri ve daha az kalabalık",
+      "osm": "node/1628116735",
       "place_id": "ChIJw-VP8L-KKhURbMHi4Q4hisY"
     },
     {
@@ -445,6 +450,7 @@
       "ilce": "Ürgüp",
       "merkeze_km": 19,
       "neden": "Cemil yolunda kaya manastırı; kararmış kilise içinde fresk izleri ve mutfak",
+      "osm": "node/284660795",
       "place_id": "ChIJb3YfKzZBKhUR0HifWCMZktc"
     },
     {
@@ -457,6 +463,7 @@
       "ilce": "Gülşehir",
       "merkeze_km": 15,
       "neden": "Gülşehir girişinde iki katlı kaya kilisesi; Son Yargı freski iyi korunmuş",
+      "osm": "node/800022238",
       "place_id": "ChIJf63ZuUl6KhURfG0J1ZaL51M"
     },
     {
@@ -470,6 +477,7 @@
       "ilce": "Merkez",
       "merkeze_km": 0,
       "neden": "Şehrin tepesindeki Selçuklu kalesi; Erciyes ve Hasandağı'na bakan surlar",
+      "osm": "way/492643645",
       "place_id": "ChIJcwtDCHJuKhUROd-6mya0bbU"
     },
     {
@@ -495,6 +503,7 @@
       "ilce": "Ürgüp",
       "merkeze_km": 24,
       "neden": "Şahinefendi köyünde Roma dönemi hamam ve mozaikli tabanlar",
+      "osm": "node/144468459",
       "place_id": "ChIJKXMwi0pHKhURuGtLv4jW9nY"
     },
     {
@@ -533,6 +542,7 @@
       "ilce": "Avanos",
       "merkeze_km": 15,
       "neden": "Avanos'un bilinen çömlek atölyesi; ustaların işleri satış galerisinde",
+      "osm": "node/842223798",
       "place_id": "ChIJoXG5b7NgKhURe0m20GRvCgs"
     },
     {
@@ -582,6 +592,7 @@
       "ilce": "Merkez",
       "merkeze_km": 10,
       "neden": "Göreme'de balon sabahından sonra kahve ve kahvaltı; vegan seçenekler de var",
+      "osm": "node/8051720689",
       "place_id": "ChIJN7_1yhdpKhURqfiEplodDMc"
     },
     {
@@ -595,6 +606,7 @@
       "ilce": "Merkez",
       "merkeze_km": 10,
       "neden": "Göremeli kadınların işlettiği kafe; gözleme, çay ve sade kahvaltı",
+      "osm": "node/10235794409",
       "place_id": "ChIJw27MfidpKhURKIBbd5zUVX8"
     }
   ]

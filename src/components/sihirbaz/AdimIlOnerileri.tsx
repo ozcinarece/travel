@@ -2,21 +2,23 @@
 // "Neleri görmek istersin?" adımı Yer ekle ile aynı bölünmüş harita–liste düzenidir (`HaritaListe`): bölge hapları → sabit
 // 300 pt harita → kategori sekmeleri → liste; aynı pin, satır, bölge ve kategori kuralları. Harita önizlemesi (büyüt) ve
 // "Yakındaki diğer yerler" yok; satırda fotoğraf yok (KK9). Ada dokunma mekan panelini açar; + / ✓ listeye ekler / çıkarır.
+// #920 (Harita v33): sabit 300 pt harita yerine tam ekran harita + üç yükseklikli alt sayfa (`HaritaListe`); pine dokunma yer kartı.
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { v24YerPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaPini } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { doluKategoriler, ilYeriMekani, kategoriAdi, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
-import { useMekanEkle, useMekanSil } from '@/features/mekanlar/sorgular';
+import { useMekanEkle, useMekanSil, type EklemeKaynagi } from '@/features/mekanlar/sorgular';
 import type { OnerilenMekan } from '@/features/sihirbaz/onerilenler';
 import { ilListesiYerleri, otelPini } from '@/features/yerler/haritaV24';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
+import { tamdanOnerilen } from '@/features/yerler/haritadanEkle';
 import { t } from '@/i18n';
 import { haritaMerkezi, konumu, konumVar } from '@/lib/konum';
 import type { Mekan, Seyahat } from '@/lib/tipler';
-import { renk } from '@/theme';
 
 type Props = {
   seyahat: Seyahat;
@@ -28,9 +30,11 @@ type Props = {
   onAc: (m: OnerilenMekan) => void;
   /** Alt çubuğun payı (liste en altta çubuğun altında kalmasın). */
   altPay?: number;
+  /** #920 KK5: sihirbazın geri dinleyicisi önce alt sayfaya sorar (kart kapanır / sayfa kısalır). */
+  geriRef?: { current: (() => boolean) | null };
 };
 
-export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, altPay }: Props) {
+export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, altPay, geriRef }: Props) {
   const [sekme, setSekme] = useState<IlSekmesi>(null);
   const kategoriler = useMemo(() => doluKategoriler(yerler), [yerler]);
   const duzen = useMemo(() => ilListesiYerleri(yerler, (k) => kategoriAdi(k as IlKategori)), [yerler]);
@@ -45,13 +49,14 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
   const ekle = useMekanEkle(seyahat.id);
   const sil = useMekanSil(seyahat.id);
   const [mesgul, setMesgul] = useState<string | null>(null);
-  const degistir = async (m: OnerilenMekan) => {
+  // #909 KK7: eklemede `yer_eklendi` olayı kaynağıyla yazılır (çıkarmada olay yok).
+  const degistir = async (m: OnerilenMekan, kaynak?: EklemeKaynagi) => {
     onHata(null);
     setMesgul(m.place_id);
     try {
       const kayit = havuzIle.get(m.place_id);
       if (kayit) await sil.mutateAsync(kayit.id);
-      else await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika });
+      else await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika, kaynak });
     } catch {
       onHata(t('sihirbaz.onerilenler.ekleHata'));
     } finally {
@@ -67,7 +72,10 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
   const ekPinler = useCallback(
     (bicim: 'daire' | 'hap'): HaritaPini[] => [
       ...(otel && konumVar(otel) ? [otelPini(`otel:${otel.id}`, { lat: otel.lat, lng: otel.lng }, bicim)] : []),
-      ...havuz.filter(konumVar).filter((m) => !ilIle.has(m.place_id)).map((m): HaritaPini => ({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, renk: renk.ana, tur: bicim, hapRozet: 'tik', hapMetin: '', erisim: t('kesfet.v24.pinListedeAdsiz') })),
+      ...havuz
+        .filter(konumVar)
+        .filter((m) => !ilIle.has(m.place_id))
+        .map((m): HaritaPini => v24YerPini({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, bicim, ad: '', listede: true, erisim: t('kesfet.v24.pinListedeAdsiz') })),
     ],
     [otel, havuz, ilIle],
   );
@@ -90,14 +98,25 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
         ekleDurumu={(id) => ({ mesgul: mesgul === id })}
         onDegistir={(y) => {
           const m = mekani(y);
-          if (m) void degistir(m);
+          // #909 KK7: sihirbaz eklemeleri de `yer_eklendi` yazar (il listesi `rehber`, Yer ekle'deki gibi) — haritadan olanlar `harita`.
+          if (m) void degistir(m, 'rehber');
         }}
         onAc={(y) => {
           const m = mekani(y);
           if (m) onAc(m);
         }}
         ekPinler={ekPinler}
+        tz={seyahat.tz}
         listeAltPay={altPay}
+        geriRef={geriRef}
+        // #909: haritadaki Google yerine dokunup ekleme / çıkarma (sihirbazda gün yok: "Hangi güne koyalım?" çıkmaz, #903 kapsamı).
+        haritadan={{
+          onEkle: (y) => void degistir(tamdanOnerilen(y), 'harita'),
+          onCikar: (y) => void degistir(tamdanOnerilen(y)),
+          onAc: (y) => onAc(tamdanOnerilen(y)),
+          mesgul: (id) => mesgul === id,
+          onHata: (m) => onHata(m),
+        }}
       />
     </View>
   );

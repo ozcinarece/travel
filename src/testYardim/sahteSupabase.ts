@@ -59,6 +59,8 @@ export const supabase = {
   functions: {
     invoke: async (ad: string) => {
       sahte.invoke.push(ad);
+      // #904: route-legs günlük sınır (429) döner — yeniden denenmez, walk_cache önbelleği okunur.
+      if (ad === 'route-legs') return { data: null, error: { message: 'gunluk_sinir', context: { status: 429 } } };
       return { data: null, error: { message: `Google isteği beklenmiyordu: ${ad}` } };
     },
   },

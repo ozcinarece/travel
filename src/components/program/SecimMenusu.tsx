@@ -1,13 +1,32 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { t } from '@/i18n';
 import { minDokunma, renk, yazi } from '@/theme';
 
 /** `ayrac`: satırın üstünde ince çizgi (#554 KK4: ⋯ menüsünde "Günü sil"). `ipucu`: ekran okuyucu ipucu (#570: pasif satırın sebebi). */
 /** `rozet` (#817 KK7, kanvas r40 `Canta_v21_Ver` 7): etiketin 8 px sağında Mandalina sayı rozeti; `rozet.etiket` ekran okuyucu etiketi. */
-export type SecimSecenegi = { etiket: string; onPress: () => void; tehlike?: boolean; pasif?: boolean; ayrac?: boolean; ipucu?: string; rozet?: { sayi: number; etiket: string } };
+/** `secili` (#898 KK7): şu anki seçim; ekran okuyucu "seçili" okur (görsel işaret kanvasta yok, eklenmez). */
+export type SecimSecenegi = {
+  etiket: string;
+  onPress: () => void;
+  tehlike?: boolean;
+  pasif?: boolean;
+  ayrac?: boolean;
+  ipucu?: string;
+  rozet?: { sayi: number; etiket: string };
+  secili?: boolean;
+  /** Ekran okuyucu etiketi, görünen metinden farklıysa (#898 KK7: görünen "✓" seçili durumla çift okunmasın). */
+  erisimEtiketi?: string;
+};
+
+/** Satırın erişilebilirlik durumu: pasif ve seçili; ikisi de yoksa undefined. */
+export function secenekDurumu(o: Pick<SecimSecenegi, 'pasif' | 'secili'>): { disabled?: boolean; selected?: boolean } | undefined {
+  if (!o.pasif && !o.secili) return undefined;
+  return { ...(o.pasif ? { disabled: true } : null), ...(o.secili ? { selected: true } : null) };
+}
 
 /** `v7p` (#554, kanvas `Plan_v7p_Haller` 4a): Plan çekmecesi — perde %38, 22 köşe, tutamak, 18/800 başlık, 48 px satırlar. */
 /** `onKapandi`: Modal tamamen kapandıktan sonra (iOS `onDismiss`; diğerlerinde kapanır kapanmaz) — #570 KK8: kapanan Modal'ın
@@ -15,8 +34,12 @@ export type SecimSecenegi = { etiket: string; onPress: () => void; tehlike?: boo
 type Props = { acik: boolean; baslik?: string; secenekler: SecimSecenegi[]; onKapat: () => void; gorunus?: 'v7p'; onKapandi?: () => void };
 
 /** Kanvas `Plan_v7p_Haller` 4a–4b ortak çekmece ölçüleri (`GunSilSayfasi` da kullanır). */
+/** #921: perde rengi `HareketliModal`'a verilir (200 ms'de solar, sayfayla kaymaz); `perde` stili yalnız düzen. */
+export const V7P_PERDE = 'rgba(14,20,48,0.38)';
+const ESKI_PERDE = 'rgba(15,15,15,0.35)';
+
 export const v7pCekmece = StyleSheet.create({
-  perde: { flex: 1, backgroundColor: 'rgba(14,20,48,0.38)', justifyContent: 'flex-end' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   kutu: { backgroundColor: renk.zemin, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 10, paddingHorizontal: 16, paddingBottom: 30 },
   tutamac: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#D5DAE5', marginBottom: 14 },
   baslik: { fontFamily: yazi.ekstra, fontSize: 18, color: renk.metin },
@@ -28,7 +51,7 @@ export const v7pCekmece = StyleSheet.create({
 export function SecimMenusu({ acik, baslik, secenekler, onKapat, gorunus, onKapandi }: Props) {
   const v = gorunus === 'v7p';
   return (
-    <Modal visible={acik} transparent animationType="fade" onRequestClose={onKapat} onDismiss={onKapandi}>
+    <HareketliModal visible={acik} onRequestClose={onKapat} onDismiss={onKapandi} perde={v ? V7P_PERDE : ESKI_PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={v ? v7pCekmece.perde : s.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
@@ -44,10 +67,10 @@ export function SecimMenusu({ acik, baslik, secenekler, onKapat, gorunus, onKapa
                 key={o.etiket}
                 accessibilityRole="button"
                 disabled={o.pasif}
-                // #570 KK4: pasif satır "…, devre dışı" okunur.
-                accessibilityState={o.pasif ? { disabled: true } : undefined}
+                // #570 KK4: pasif satır "…, devre dışı" okunur. #898 KK7: seçili satır "seçili" okunur.
+                accessibilityState={secenekDurumu(o)}
                 accessibilityHint={o.ipucu}
-                accessibilityLabel={o.rozet?.etiket}
+                accessibilityLabel={o.erisimEtiketi ?? o.rozet?.etiket}
                 onPress={() => {
                   onKapat();
                   o.onPress();
@@ -67,12 +90,12 @@ export function SecimMenusu({ acik, baslik, secenekler, onKapat, gorunus, onKapa
           </CekilenSayfa>
         </View>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
 const s = StyleSheet.create({
-  perde: { flex: 1, backgroundColor: 'rgba(15,15,15,0.35)', justifyContent: 'flex-end' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   kutu: { backgroundColor: renk.zemin, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 12, paddingBottom: 28, gap: 2 },
   baslik: { fontFamily: yazi.ekstra, fontSize: 16, color: renk.metin, paddingHorizontal: 12, paddingVertical: 10 },
   satir: { minHeight: minDokunma, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center' },

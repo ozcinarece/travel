@@ -1,10 +1,11 @@
 // #581 KK3b: taslak seyahatin şehri değişince ve 3. adımda yer seçildiyse onay çekmecesi. Günü sil onayıyla aynı çekmece
 // (`GunSilSayfasi`, `v7pCekmece`): soru başlığı "Şehir {şehir} olsun mu?", altında "Seçtiğin {n} yer listeden çıkar.", kırmızı
 // "Devam et", altta büyük "Vazgeç".
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { v7pCekmece } from '@/components/program/SecimMenusu';
+import { HareketliModal } from '@/components/ui/HareketliModal';
+import { V7P_PERDE, v7pCekmece } from '@/components/program/SecimMenusu';
 import { CekilenSayfa, modalKokuStili } from '@/components/ui/sayfaCekme';
 import { t } from '@/i18n';
 import { anaV5, renk, yazi } from '@/theme';
@@ -20,7 +21,7 @@ type Props = {
 
 export function SehirDegisimSayfasi({ yerSayisi, sehir, onDevam, onVazgec }: Props) {
   return (
-    <Modal visible={yerSayisi !== null} transparent animationType="fade" onRequestClose={onVazgec}>
+    <HareketliModal visible={yerSayisi !== null} onRequestClose={onVazgec} perde={V7P_PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={v7pCekmece.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onVazgec} accessibilityLabel={t('genel.vazgec')} />
@@ -39,7 +40,7 @@ export function SehirDegisimSayfasi({ yerSayisi, sehir, onDevam, onVazgec }: Pro
           </CekilenSayfa>
         </View>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 

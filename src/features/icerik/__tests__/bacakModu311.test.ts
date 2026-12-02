@@ -76,6 +76,7 @@ describe('#311 KK5 yürüyüş ve araç karışık gün', () => {
     const [ab, bc, cd] = geziGunCizgileri([A, B, C, D], 0, rotalar);
     expect(ab.kesik).toBeFalsy();
     expect(ab.arac).toBeFalsy();
+    // Satır var, araç yolu yok: araba çizgisi (4,5 dp kesik kuş uçuşu).
     expect(bc).toEqual(expect.objectContaining({ id: 'gc:B>C', kesik: true, arac: true, noktalar: kus(B, C) }));
     expect(bc.ince).toBeFalsy();
     expect(cd.kesik).toBeFalsy();

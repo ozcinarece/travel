@@ -183,7 +183,7 @@ Google'dan taze alınır. Mekan rehberleri ayrı dosyalarda: `icerik/yerler/<şe
   olup olmadığına bakılır; veritabanına durak olarak girmez.
 - `kapak` (isteğe bağlı; gezide, `sehir`'de ve durakta, #345): `{"commons": "File:Koza Han.jpg"}`. `yukle` lisansı
   Commons API'den okur (kuru çalıştırmada da); yalnız CC0, PD, CC BY ve CC BY-SA kabul edilir, diğerleri HATA. Gerçek
-  yüklemede Commons'ın 1600 px küçük boyu `icerik` kovasına (`kapak/commons/…`) konur; `kapak_url` ve `kapak_atif`
+  yüklemede Commons'ın 1280 px standart küçük boyu (#916; yoksa asıl dosya, ≤ 5 MB) `icerik` kovasına (`kapak/commons/…`) konur; `kapak_url` ve `kapak_atif`
   (`{yazar, lisans, kaynak_url}`) yazılır. Boş kapak yazılır; dolu kapak yalnız taslak satırda ve yine Commons'tan geldiyse
   değişir; Ece'nin kapağı ve yayındaki kapak ezilmez. Google fotoğrafı hiç kullanılmaz.
   Yazar `Artist`'ten, boşsa `Credit`'ten, o da boşsa `Attribution`'dan okunur; üçü de boşsa HATA (atıfsız yükleme yok).
@@ -221,18 +221,21 @@ Google'dan taze alınır. Mekan rehberleri ayrı dosyalarda: `icerik/yerler/<şe
   - Aynı dosya aynı hedefe bir kez eklenir; reddedilen öneri yeniden yüklemeyle geri gelmez. Dosyalar repoya girmez:
     planda yalnız adres ve lisans bilgisi.
   - Yükleme (`yukle` ya da `kapak-oneri`, `kuru=false`) üç adımdır:
-    (a) **secret'sız** adım (`kapak-indir.mjs`): biçim ve Commons lisansı denetlenir; Commons'ta 1600 px küçük boy, Pexels'te
+    (a) **secret'sız** adım (`kapak-indir.mjs`): biçim ve Commons lisansı denetlenir; Commons'ta 1920 px standart küçük boy (#916; yoksa asıl dosya), Pexels'te
     CDN'in 1600 px boyu indirilir (yalnız `upload.wikimedia.org` ve `images.pexels.com`, yönlendirme izlenmez, en çok 5 MB;
     boyut başlığı yoksa akış 5 MB'ta kesilir).
     (b) **secret'sız** adım (`gorsel-isle.cjs`): uzun kenar ≤ 1600 px **WebP**. sharp `scripts/icerik/sharp/` kilit
     dosyasıyla (sürüm ve integrity sabit) `npm ci --ignore-scripts` ile `/tmp`'ye kurulur. Süreç ayrı bir kullanıcıyla
-    (`nobody`) çalışır, adım sonunda o kullanıcının bütün süreçleri öldürülür. Böylece üçüncü parti kod sonraki adımın
-    ortamını (`/proc/<pid>/environ`) okuyamaz. sharp uygulama paketine girmez.
+    (`nobody`) çalışır, adım sonunda o kullanıcının bütün süreçleri öldürülür (#891: birkaç kez; süreç kalırsa adım düşer).
+    Böylece üçüncü parti kod sonraki adımın ortamını (`/proc/<pid>/environ`) okuyamaz. Çıktıdan yalnız düz `.webp`
+    dosyaları kopyalanır (sembolik bağ ya da dizin değil). sharp uygulama paketine girmez.
     (c) secret'lı adım (hat): önerinin bilgisi plandan yeniden hesaplanır, dosya WebP ve ≤ 5 MB mı denetlenir, özel
     `kapak-aday` kovasına (`<gezi|sehir>/<slug>/<24 hex>.webp`) konur. Satır `kapak_onerileri`'ne `bekliyor` olarak yazılır
     (`icerik_kapak_onerisi_yaz`, yalnız `postgres`). Aday kovası ve tablo yalnız admin: uygulama adayları göremez.
   - Onay (BO, `kapak_onerisi_onayla`): dosya `icerik/kapak/oneri/<aynı yol>`a kopyalanır, gezinin ya da şehrin
-    `kapak_url`'i olur (adres yalnız `https://<proje>.supabase.co/…/icerik/kapak/oneri/<önerinin yolu>`; onay yazılamazsa
+    `kapak_url`'i olur (adres yalnız `https://<proje>.supabase.co/…/icerik/kapak/oneri/<önerinin yolu>`, `<proje>`
+    çağıranın JWT'sindeki `iss`ten, #891; yerelde (`supabase start`, `iss` `http://127.0.0.1…`) ve özel alan adında `iss`
+    `https://<proje>.supabase.co/auth/v1` biçiminde olmadığından onay bilerek kapalı kalır, #933; onay yazılamazsa
     kopya geri silinir), atıf `kapak_atif`'e `{yazar, lisans, kaynak_url: sayfa_url}` olarak yazılır; öneri `onaylandi`, aynı
     hedefin bekleyen diğer önerileri `reddedildi`. "Hiçbiri" hepsini `reddedildi` yapar. Mevcut kapak (Ece'ninki dahil) yalnız
     Ece onaylarsa değişir.

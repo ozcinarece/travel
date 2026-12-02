@@ -56,15 +56,19 @@ Listede, durak, otel ve seçili pinler her zoom'da tam boyutta çizilir.
 
 **Hazır gezi sayfası (#680):** Hazır gezi sayfasındaki harita statik; dokunuş sayfa kaydırmasına bırakılır (`HazirGeziHaritasi.tsx`).
 
+**Yer ekle ve sihirbaz (#908, UX önerileri kanvası `Harita_v32_Secili` · `Harita_v32_Zoom`):** yakınlığa göre üç seviye (`features/yerler/haritaV32.ts`). Uzak (alan > ~40 km): bölge kümesi — 32 pt Lacivert hap, 2 pt beyaz kenar, 24 pt beyaz dairede sayı + bölge adı; dokununca bölgeye yakınlaşır ve bölge hapı seçilir. Orta: 30 pt numaralı daire + sağında kısa ad (12/800 `#2B3245`; çakışırsa ad gizlenir, numara kalır). Yakın (alan < ~12 km, bir bölge ya da elle gezinme): iki satırlı beyaz hap (22 pt rozet, ad 13/800, "kategori · ~N dk" 11/600); birbirine binen hapın önceliği düşük olanı numaralı daireye döner. Ekli yerde turuncu tik ve otelde ev her seviyede. **Seçili:** hangi seviyede olursa olsun iki satırlı Lacivert hap, %12 büyük, en önde (`cekirdek/pinler.ts` `seciliGorunum`); ekran okuyucu "…, seçili".
+
 ## 3. Rota çizgileri
 
 | Tür | Katmanlar |
 |---|---|
 | Yürüme (seçili gün) | gölge 11 dp `#0f0f0f` %12 · beyaz 9 dp · rota tonu 5,5 dp; yuvarlak uç ve köşe; **~24 px aralıkla** beyaz yön oku (sık, Google'ın yürüme görünümüne yakın) |
-| Araba (uzun bacak, >40 dk yürüme) | **#136: kuş uçuşu KESİK çizgi** (logodaki gibi), rota tonu 4,5 dp, gölgesiz, yön oku yok; araba yolu çizilmez, süre `drive_seconds`. Adı "araba"; taksi mi kendi aracı mı kullanıcı karar verir |
+| Araba (uzun bacak, >40 dk yürüme) | **#136: KESİK çizgi** (logodaki gibi), rota tonu 4,5 dp, gölgesiz, yön oku yok. **#904 / #923:** araba yolu (`drive_polyline`; hazır gezide `arac_polyline`) geldiyse kesik çizgi yolu izler, gelmediyse kuş uçuşu (tahmini). Süre `drive_seconds`. Adı "araba"; taksi mi kendi aracı mı kullanıcı karar verir |
 | Diğer günler | **çizilmez.** Yalnız durakları soluk nokta olarak kalır (§2). v1.7'deki "3 dp %32" kalktı: boş gün planlarken başka günün rotası ekranı dolduruyordu (11 Eki cihaz incelemesi) |
-| Rota gelene kadar | gün rengi 3 dp, kesikli (kuş uçuşu). **Yalnız seçili gün için**; diğer günler için hiçbir zaman çizilmez |
+| Rota gelene kadar | gün rengi 3 dp, kesikli (kuş uçuşu); rota yüklenirken süre hapı olan yüzeylerde yürüme ve araba bacağında aynı (araba bacağının hapında araba glifi kalır). Hazır gezi haritasında (hap ve glif yok, satır gelmeyebilir) araba bacağı bu kurala girmez: rota tonunda 4,5 dp kesik kuş uçuşu (tahmini, #311 KK3). **Yalnız seçili gün için**; diğer günler için hiçbir zaman çizilmez |
 | **Konumdan sıradaki durağa** (#310, gezi günü) | **Mandalina `#ff7a1a` 6 dp kesik**, rotanın üstünde, oksuz, hapsız. Yol önbellekteki yürüme rotasından (kullanıcı o bacağın yolunun 120 m yakınındaysa yolun kalanı), yoksa kuş uçuşu düz; durağa 30 m'den yakınsa ve buradayken çizilmez. Yeni Routes isteği yok |
+
+**#907 (kod):** bütün haritalar çizgiyi tek kuraldan kurar (`src/components/harita/cekirdek/cizgiler.ts`, `gunCizgisi`); pinler `cekirdek/pinler.ts` üreticilerinden, kamera `cekirdek/kamera.ts`'ten.
 
 **#310 KK7 (UX önerileri kanvası `Harita_GunRenkleri`, Ece #309'da onayladı):** gün renkleri (pin, numara, rota tonu aynı): 1 `#2350c4` · 2 `#7a3fc0` · 3 `#b3305e` · 4 `#0e6a85` · 5 `#6b5a1e` · 6 `#3e4a63`; üstünde beyaz numara. Turuncu (sıradaki) ve yeşil (gezildi) gün renklerinde yok. Önceki (#136): gün 1 `#2c64f5` · 2 `#f5a524` · 3 `#16a06e` · 4 `#7b4fe0` · 5 `#e0457b` · 6 `#0ea5e9`, rota tonu ~%20 koyusu.
 

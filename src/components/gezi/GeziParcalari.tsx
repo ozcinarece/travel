@@ -72,7 +72,7 @@ export function FotoKutusu({ uri, tip, boyut, kose, stil, yerTutucu }: { uri: st
   const olcu = boyut ? { width: boyut, height: boyut } : null;
   return (
     <View style={[{ borderRadius: kose, overflow: 'hidden', backgroundColor: KUTU_RENGI[pinKategorisi(tip)] }, olcu, stil]}>
-      {uri ? <Foto source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : (yerTutucu ?? <KategoriIkonu tip={tip} boyut={Math.round((boyut ?? 46) * 0.45)} />)}
+      {uri ? <Foto source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : (yerTutucu ?? <KategoriIkonu tip={tip} boyut={Math.round((boyut ?? 46) * 0.45)} />)}
     </View>
   );
 }

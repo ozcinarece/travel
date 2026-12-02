@@ -4,7 +4,9 @@ import { Text, View, useWindowDimensions } from 'react-native';
 
 import { t } from '@/i18n';
 import { renk } from '@/theme';
+import { hareketiAzaltMi } from '@/ui/hareketTemel';
 
+import { seciliGorunum } from './cekirdek/pinler';
 import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, elleMi, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
@@ -19,7 +21,9 @@ function OdakGit({ odak }: { odak?: HaritaOdagi }) {
   const harita = useMap();
   useEffect(() => {
     if (!odak || !harita) return;
-    harita.panTo(odak.konum);
+    // #908 KK9: "Hareketi azalt" açıkken kamera anında.
+    if (hareketiAzaltMi()) harita.setCenter(odak.konum);
+    else harita.panTo(odak.konum);
     // #758 KK10: yalnız kaydırma — zoom değişmez.
     if (!odak.yalnizKaydir) harita.setZoom(odak.zoom);
   }, [harita, odak]);
@@ -95,7 +99,7 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
 }
 
 // Web'de `altBosluk` yok sayılır (Maps JS logosu konumlanmaz; panel web'de ikincil); uzun basma yok.
-export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, onElle, haritaYuksekligi, ustBosluk = 0, sigdir, seciliId = null, hap = null }: HaritaProps) {
+export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, onElle, haritaYuksekligi, ustBosluk = 0, sigdir, seciliId = null, hap = null, onYerBas }: HaritaProps) {
   const ekran = useWindowDimensions();
   const [bolge, setBolge] = useState<HaritaBolgesi>(() => bolgeHesapla(merkez, zoomDelta(zoom), zoomDelta(zoom)));
   const olcu = useMemo(() => ({ genislik: ekran.width, yukseklik: ekran.height }), [ekran.width, ekran.height]);
@@ -114,7 +118,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
   const tumPinler = useMemo(() => [...zoomaGorePinler(pinler, etiketBolge.zoom), ...bacakEtiketPinleri(cizgiler, etiketBolge.zoom)], [pinler, cizgiler, etiketBolge.zoom]);
   const gizli = useMemo(() => gizliEtiketler(tumPinler, etiketBolge, olcu, ustBosluk), [tumPinler, etiketBolge, olcu, ustBosluk]);
   // #75: seçim listeden ayrı (`seciliId`); çakışma hesabı seçimle değişmez.
-  const gorunen = useMemo(() => tumPinler.filter((p) => !(p.tur === 'etiket' && gizli.etiket.has(p.id))).map((p) => (seciliId !== null && p.id === seciliId && !p.secili ? { ...p, secili: true } : p)), [tumPinler, gizli, seciliId]);
+  const gorunen = useMemo(() => tumPinler.filter((p) => !(p.tur === 'etiket' && gizli.etiket.has(p.id))).map((p) => seciliGorunum(seciliId !== null && p.id === seciliId && !p.secili ? { ...p, secili: true } : p)), [tumPinler, gizli, seciliId]);
 
   if (!anahtar) {
     return (
@@ -137,7 +141,16 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
           mapId="GEZI_ACIK"
           disableDefaultUI
           gestureHandling="greedy"
-          onClick={() => onHaritaBas?.()}
+          onClick={(e) => {
+            // #909 KK1 · KK6: Google yerine (POI) tıklama — yalnız `placeId` iletilir; Google'ın kendi bilgi penceresi açılmaz.
+            const placeId = onYerBas ? e.detail.placeId : null;
+            if (placeId) {
+              e.stop();
+              onYerBas?.(placeId);
+              return;
+            }
+            onHaritaBas?.();
+          }}
           // #758 KK10: kullanıcı haritayı sürüklemeye başladı — bittiğinde (idle) merkez anlamlı kaydıysa ve zoom değişmediyse
           // (`kaydirmaMi`) `onKaydir`.
           onDragstart={
@@ -186,7 +199,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
             const detay = detayGoster(p, etiketBolge.zoom) && !gizli.detay.has(p.id);
             const bacak = p.tur === 'etiket' || p.tur === 'konum';
             const yuzde = ({ x, y }: { x: number; y: number }) => [`${x * 100}%`, `${y * 100}%`];
-            const v18 = v18Capasi(p);
+            const v18 = v18Capasi(p, !(gizli.etiket.has(p.id) && !p.secili));
             const capa = v18
               ? yuzde(v18)
               : p.tur === 'aday' ? ['10%', '50%'] : p.tur === 'etiket' ? yuzde(bacakHapCapasi(p.etiket ?? '')) : p.tur === 'otel' || bacak ? ['50%', '50%'] : yuzde(pinCapasi(p, detay));

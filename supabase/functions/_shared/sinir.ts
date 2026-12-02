@@ -2,7 +2,7 @@
 // #246: Routes fonksiyonları (route-matrix, route-legs) `rota` kategorisinde sayılır; sayılan şey Google'a giden ELEMAN
 // (matris kaynak × hedef; route-legs'te her computeRoutes 1).
 // Sayaç public.places_gunluk_sayac (kullanıcı kimliğinin SHA-256 özeti × gün × kategori); artırma atomik
-// (places_sinir_artir, yalnız service_role). Sayılan şey Google'a gidecek istektir: izolat önbelleğinden dönen cevap sayılmaz.
+// (places_sinir_artir, yalnız service_role). Sayılan şey Google'a gidecek istektir (#321: Places'te sunucu önbelleği yok).
 // Misafir (anonim oturum) ayrıca bütün misafirlerin ortak günlük tavanından geçer (MISAFIR_TOPLAM; yeni anonim oturum yeni
 // kota demek olduğu için). Sayaç okunamazsa: kayıtlı kullanıcı geçer (fail-open), misafir 503 alır (fail-closed).
 // Log'a yalnız kategori ve hata kodu yazılır.
@@ -52,7 +52,7 @@ function sayacYok(k: Kullanici): Response | null {
 }
 
 /**
- * Google isteğinden hemen önce çağrılır: `adet` (gidecek Google isteği; places-light'ta önbellekte olmayan kimlik sayısı)
+ * Google isteğinden hemen önce çağrılır: `adet` (gidecek Google isteği; places-light'ta tekil kimlik sayısı)
  * sınıra sığıyorsa sayacı artırır ve null döner; sığmıyorsa 429, sayaç okunamıyorsa misafire 503 cevabı döner.
  */
 export async function sinirKontrol(k: Kullanici, kategori: SinirKategorisi, adet = 1): Promise<Response | null> {

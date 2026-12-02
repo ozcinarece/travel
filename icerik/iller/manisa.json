@@ -1,7 +1,7 @@
 {
   "il": "Manisa",
   "slug": "manisa",
-  "guncelleme": "2026-11-24",
+  "guncelleme": "2026-12-01",
   "oneriler": [
     {
       "sira": 1,
@@ -14,6 +14,7 @@
       "ilce": "Salihli",
       "merkeze_km": 65,
       "neden": "Lidya'nın başkenti; Artemis Tapınağı'nın sütunları ve 1962'de bulunan dev sinagog",
+      "osm": "node/6550571786",
       "place_id": "ChIJo6L7LUdRuBQRlgZXLDcbm60"
     },
     {
@@ -27,6 +28,7 @@
       "ilce": "Şehzadeler",
       "merkeze_km": 0,
       "neden": "III. Murad için 1583'te başlandı; tasarımı Sinan'a atfedilir, çinileri ve ahşap işleri",
+      "osm": "way/1285325750",
       "place_id": "ChIJQ_Zby0GcuRQRnfN5iYVRRN8"
     },
     {
@@ -51,6 +53,7 @@
       "ilce": "Yunusemre",
       "merkeze_km": 3,
       "neden": "2025'te yeni binasında açıldı; Lidya kartal kabartmaları ve 2,6 m'lik Hestia heykeli",
+      "osm": "relation/18387490",
       "place_id": "ChIJDdnFEwCduRQRO1a5oIhsyks"
     },
     {
@@ -63,7 +66,9 @@
       ],
       "ilce": "Kula",
       "merkeze_km": 135,
-      "neden": "Kula-Salihli UNESCO Jeoparkı'nın kalbi; genç volkan konisi ve çevresindeki lav akıntıları"
+      "neden": "Kula-Salihli UNESCO Jeoparkı'nın kalbi; genç volkan konisi ve çevresindeki lav akıntıları",
+      "osm": "way/769563991",
+      "place_id": "ChIJczHcPIMKuBQR7l87YWy9hOA"
     },
     {
       "sira": 6,
@@ -76,6 +81,7 @@
       "ilce": "Şehzadeler",
       "merkeze_km": 20,
       "neden": "Şehrin üstündeki dağ; yayla yolundan Gediz ovasını görür, baharda yaban lalesi bulursun",
+      "osm": "node/3259774193",
       "place_id": "ChIJCf7lqwJ2uRQRwqigd_N9AIQ"
     },
     {
@@ -124,6 +130,7 @@
       "ilce": "Şehzadeler",
       "merkeze_km": 0,
       "neden": "Acem Ali'nin 1522 tarihli külliyesi; mesir her bahar buranın kubbesinden saçılır",
+      "osm": "relation/5910974",
       "place_id": "ChIJAWyr6EGcuRQR7TQUfO3k4R8"
     },
     {
@@ -136,7 +143,9 @@
       ],
       "ilce": "Kula",
       "merkeze_km": 130,
-      "neden": "Volkan külünün aşınmasıyla şapka taşları kalan peri bacaları; jeopark rotası üstünde"
+      "neden": "Volkan külünün aşınmasıyla şapka taşları kalan peri bacaları; jeopark rotası üstünde",
+      "osm": "node/4269894994",
+      "place_id": "ChIJM00aOwjxxxQRjcpEJ2xouY0"
     },
     {
       "sira": 12,
@@ -159,6 +168,7 @@
       "ilce": "Şehzadeler",
       "merkeze_km": 0,
       "neden": "İshak Çelebi'nin 1376 külliyesi; beylik dönemi planı ve oyma ahşap işçiliği",
+      "osm": "relation/15541637",
       "place_id": "ChIJTzKUWECcuRQRgrPR_aTxans"
     },
     {
@@ -171,6 +181,7 @@
       "ilce": "Akhisar",
       "merkeze_km": 50,
       "neden": "İncil'deki yedi kiliseden Thyateira'nın kalıntıları, Akhisar'ın tam ortasında",
+      "osm": "way/1370679043",
       "place_id": "ChIJPekihgPSuRQR3xgaYSFivm0"
     },
     {
@@ -183,6 +194,7 @@
       "ilce": "Alaşehir",
       "merkeze_km": 105,
       "neden": "Yedi kiliseden Philadelphia; Alaşehir'in ortasında yükselen dev tuğla ayaklar",
+      "osm": "way/377498728",
       "place_id": "ChIJv2JgBGR7uBQR2sfnsIVnvzM"
     },
     {
@@ -196,6 +208,7 @@
       "ilce": "Salihli",
       "merkeze_km": 60,
       "neden": "Marmara Gölü kıyısında Lidya krallarının tümülüs tepeleri; en büyüğü Alyattes'e ait",
+      "osm": "way/363246604",
       "place_id": "ChIJTeWn1WhNuBQRc9MSo6Cu-aE"
     },
     {
@@ -220,6 +233,7 @@
       "ilce": "Şehzadeler",
       "merkeze_km": 5,
       "neden": "Spil eteğinde ağlayan kadına benzetilen kaya; mitolojideki Niobe'yle anılır",
+      "osm": "node/2871086988",
       "place_id": "ChIJH6wZV0ScuRQRc2innfEPvBM"
     },
     {
@@ -256,6 +270,7 @@
       "ilce": "Akhisar",
       "merkeze_km": 50,
       "neden": "1932'lik okul binasında; Yortan kapları ve Gökçeler tümülüsünün altın, gümüş eserleri",
+      "osm": "way/1411083878",
       "place_id": "ChIJ85i0fwTSuRQRArAfNFzWg9g"
     },
     {
@@ -280,6 +295,7 @@
       "ilce": "Gölmarmara",
       "merkeze_km": 55,
       "neden": "Gediz ovasında sığ göl; kıyısında kuş izlemek ve Bintepeler'e bakmak için",
+      "osm": "relation/1761470",
       "place_id": "ChIJ5X-wYRtMuBQRpbAe5AtInng"
     },
     {
@@ -348,6 +364,7 @@
       "ilce": "Kula",
       "merkeze_km": 140,
       "neden": "Soğuyan lavın çatlayarak oluşturduğu altıgen bazalt sütunlar; jeopark durağı",
+      "osm": "way/1157692421",
       "place_id": "ChIJBdlrwe72xxQRG72BryaPz68"
     },
     {
@@ -405,7 +422,9 @@
       ],
       "ilce": "Şehzadeler",
       "merkeze_km": 0,
-      "neden": "1484 tarihli erken Osmanlı camisi; Muradiye ile Sultan Camii arasındaki yürüyüşte"
+      "neden": "1484 tarihli erken Osmanlı camisi; Muradiye ile Sultan Camii arasındaki yürüyüşte",
+      "osm": "way/303599507",
+      "place_id": "ChIJf8c7l0ScuRQRwJEbiQyL48g"
     },
     {
       "sira": 35,

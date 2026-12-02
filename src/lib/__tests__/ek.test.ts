@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { ILLER } from '@/features/icerik/ilTablosu';
 
-import { bulunmaEkli, ilgiEkli, iyelikEkli, yonelmeEkli } from '../ek';
+import { ayrilmaEkli, bulunmaEkli, ilgiEkli, iyelikEkli, yonelmeEkli } from '../ek';
 
 describe('iyelikEkli (#143)', () => {
   it('son okunan sayının sesine göre ek', () => {
@@ -66,6 +66,47 @@ describe('yonelmeEkli (#144)', () => {
     expect(yonelmeEkli('Kırşehir')).toBe("Kırşehir'e");
     expect(yonelmeEkli('Iğdır')).toBe("Iğdır'a");
   });
+
+  it('#890 KK4: 81 il "Gezisi" ve "Tatili" bileşiklerinde -n- alır', () => {
+    const iller = Object.values(ILLER);
+    expect(iller.map((il) => yonelmeEkli(`${il} Gezisi`))).toEqual(iller.map((il) => `${il} Gezisi'ne`));
+    expect(iller.map((il) => yonelmeEkli(`${il} Tatili`))).toEqual(iller.map((il) => `${il} Tatili'ne`));
+    expect(iller.map((il) => bulunmaEkli(`${il} Gezisi`))).toEqual(iller.map((il) => `${il} Gezisi'nde`));
+    expect(iller.map((il) => ayrilmaEkli(`${il} Tatili`))).toEqual(iller.map((il) => `${il} Tatili'nden`));
+  });
+
+  it('#890 KK1: -li istisnası yalnız 3+ ünlülü son kelimede', () => {
+    expect(['Film Festivali', 'Şampiyonlar Ligi Finali', 'Sabiha Gökçen Terminali', 'Bali', 'Kuta Bali', 'Lombok Gili'].map(yonelmeEkli)).toEqual([
+      "Film Festivali'ne",
+      "Şampiyonlar Ligi Finali'ne",
+      "Sabiha Gökçen Terminali'ne",
+      "Bali'ye",
+      "Kuta Bali'ye",
+      "Lombok Gili'ye",
+    ]);
+    expect(['Antalya İli', 'Sertavul Beli', 'Balık Hali'].map(yonelmeEkli)).toEqual(["Antalya İli'ne", "Sertavul Beli'ne", "Balık Hali'ne"]);
+    expect(bulunmaEkli('Antalya İli')).toBe("Antalya İli'nde");
+  });
+
+  it('#890 KK2: Anadolu ve -lı/-li/-lu ilçe adları -ya/-ye alır', () => {
+    expect(
+      ['Doğu Anadolu', 'İç Anadolu', 'Güneydoğu Anadolu', 'İstanbul Şişli', 'Ankara Polatlı', 'İzmir Çiğli', 'Mersin Erdemli', 'Kastamonu İnebolu', 'Çeşme Alaçatı'].map(
+        yonelmeEkli,
+      ),
+    ).toEqual([
+      "Doğu Anadolu'ya",
+      "İç Anadolu'ya",
+      "Güneydoğu Anadolu'ya",
+      "İstanbul Şişli'ye",
+      "Ankara Polatlı'ya",
+      "İzmir Çiğli'ye",
+      "Mersin Erdemli'ye",
+      "Kastamonu İnebolu'ya",
+      "Çeşme Alaçatı'ya",
+    ]);
+    expect(bulunmaEkli('Doğu Anadolu')).toBe("Doğu Anadolu'da");
+    expect(yonelmeEkli('Anadolu Kalesi')).toBe("Anadolu Kalesi'ne");
+  });
 });
 
 describe('bulunmaEkli (#191)', () => {
@@ -84,6 +125,61 @@ describe('bulunmaEkli (#191)', () => {
     ]);
     expect(bulunmaEkli('Yaz 2026')).toBeNull();
   });
+
+  it('#890 KK3: bulunma ve ayrılma yönelmeyle aynı kuralı kullanır', () => {
+    expect(['Abu Dabi', 'Machu Picchu', 'Kuta Bali', 'Ağrı Dağı', 'Roma Tatili', 'Film Festivali', 'Galata Saati'].map(bulunmaEkli)).toEqual([
+      "Abu Dabi'de",
+      "Machu Picchu'da",
+      "Kuta Bali'de",
+      "Ağrı Dağı'nda",
+      "Roma Tatili'nde",
+      "Film Festivali'nde",
+      "Galata Saati'nde",
+    ]);
+    expect(['Abu Dabi', 'Ankara Polatlı', 'Eskişehir Gezisi'].map(ayrilmaEkli)).toEqual(["Abu Dabi'den", "Ankara Polatlı'dan", "Eskişehir Gezisi'nden"]);
+  });
+});
+
+describe('#912 ek küçükleri', () => {
+  // KK5: her ad için yönelme, bulunma ve ayrılma.
+  const beklenen: [string, string, string, string][] = [
+    // KK1: ince "l"li Türkçe kökler (fil, tel) iki ünlüyle de tamlama.
+    ['Afrika Fili', "Afrika Fili'ne", "Afrika Fili'nde", "Afrika Fili'nden"],
+    ['Bakır Teli', "Bakır Teli'ne", "Bakır Teli'nde", "Bakır Teli'nden"],
+    // KK2: Doğu bileşikleri.
+    ['Orta Doğu', "Orta Doğu'ya", "Orta Doğu'da", "Orta Doğu'dan"],
+    ['Uzak Doğu', "Uzak Doğu'ya", "Uzak Doğu'da", "Uzak Doğu'dan"],
+    // KK3: -lı/-li/-lu ilçeler.
+    ['İzmir Bayraklı', "İzmir Bayraklı'ya", "İzmir Bayraklı'da", "İzmir Bayraklı'dan"],
+    ['İzmir Torbalı', "İzmir Torbalı'ya", "İzmir Torbalı'da", "İzmir Torbalı'dan"],
+    ['İzmir Dikili', "İzmir Dikili'ye", "İzmir Dikili'de", "İzmir Dikili'den"],
+    ['Tekirdağ Çorlu', "Tekirdağ Çorlu'ya", "Tekirdağ Çorlu'da", "Tekirdağ Çorlu'dan"],
+    ['Giresun Dereli', "Giresun Dereli'ye", "Giresun Dereli'de", "Giresun Dereli'den"],
+    ['Kütahya Tavşanlı', "Kütahya Tavşanlı'ya", "Kütahya Tavşanlı'da", "Kütahya Tavşanlı'dan"],
+    // KK4: yabancı adlarda ünlü uyumu.
+    ['Nepal', "Nepal'e", "Nepal'de", "Nepal'den"],
+    ['Seul', "Seul'e", "Seul'de", "Seul'den"],
+    ['New Delhi', "New Delhi'ye", "New Delhi'de", "New Delhi'den"],
+  ];
+  it.each(beklenen)('%s', (ad, yonelme, bulunma, ayrilma) => {
+    expect(yonelmeEkli(ad)).toBe(yonelme);
+    expect(bulunmaEkli(ad)).toBe(bulunma);
+    expect(ayrilmaEkli(ad)).toBe(ayrilma);
+  });
+
+  it('ince "l"li ad ve Doğu tamlamanın ilk kelimesinde, sondaki boşlukla', () => {
+    expect(['Nepal Gezisi', 'Seul ', 'Orta Doğu Gezisi'].map(yonelmeEkli)).toEqual(["Nepal Gezisi'ne", "Seul'e", "Orta Doğu Gezisi'ne"]);
+    expect(['Nepal Gezisi', ' Nepal', 'Orta Doğu Gezisi'].map(bulunmaEkli)).toEqual(["Nepal Gezisi'nde", "Nepal'de", "Orta Doğu Gezisi'nde"]);
+  });
+
+  it('tek kelimelik Doğu ve kalın "l"li adlar değişmez', () => {
+    expect(['Doğu', 'İstanbul', 'Kemal Paşa Gezisi', 'Bayraklı'].map(yonelmeEkli)).toEqual([
+      "Doğu'ya",
+      "İstanbul'a",
+      "Kemal Paşa Gezisi'ne",
+      "Bayraklı'ya",
+    ]);
+  });
 });
 
 describe('ilgiEkli (#432 KK9)', () => {
@@ -101,5 +197,16 @@ describe('ilgiEkli (#432 KK9)', () => {
       "Ece Özçınar'ın",
     ]);
     expect(ilgiEkli('Ayşe 2')).toBeNull();
+  });
+
+  it('#951 KK6: ince "l"li yabancı adlarda kalınlık kalinEkMi ile — Nepal\'in, Seul\'ün', () => {
+    expect(['Nepal', 'Seul', ' Nepal ', 'Kathmandu Nepal', 'Okan', 'Bursa'].map(ilgiEkli)).toEqual([
+      "Nepal'in",
+      "Seul'ün",
+      "Nepal'in",
+      "Kathmandu Nepal'in",
+      "Okan'ın",
+      "Bursa'nın",
+    ]);
   });
 });

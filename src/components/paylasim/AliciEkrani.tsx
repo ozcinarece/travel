@@ -11,9 +11,12 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-// #550: yerelde doğrudan Harita; web'de ayrı parça (PaylasimHaritasi.web.tsx).
-import { PaylasimHaritasi as Harita } from '@/components/paylasim/PaylasimHaritasi';
+import { gunCizgisi } from '@/components/harita/cekirdek/cizgiler';
+import { kadraj } from '@/components/harita/cekirdek/kamera';
+import { gunDuragiPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
+// #550: yerelde doğrudan harita çekirdeği; web'de ayrı parça (PaylasimHaritasi.web.tsx).
+import { PaylasimHaritasi } from '@/components/paylasim/PaylasimHaritasi';
 import { paylasimOzeti } from '@/features/paylasim/baslik';
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
@@ -22,7 +25,7 @@ import { adsizDurakVar, aliciBasligi, durakSatiri, type AcikPaylasimOzeti, type 
 import { t } from '@/i18n';
 import { acilisKarariniKapat } from '@/lib/acilis';
 import { useOturum } from '@/lib/oturum';
-import { anaV5, gunRengi, paylasimGunRengi, renk, rotaRengi, yazi } from '@/theme';
+import { anaV5, paylasimGunRengi, renk, yazi } from '@/theme';
 
 type HaritaDurumu = 'kapali' | 'soruluyor' | 'acik' | 'yok';
 
@@ -61,11 +64,13 @@ export function AliciGovdesi({ kapakKimligi, o, canliAd, haritaIzni, onAl, alMes
   const gunNo = gun?.gun ?? 1;
   const duraklar = useMemo(() => gun?.duraklar ?? [], [gun]);
   const pinler = useMemo<HaritaPini[]>(
-    () => duraklar.flatMap((d, i): HaritaPini[] => (konumlu(d) ? [{ id: `pd:${gunNo}:${i}`, tur: 'durak', konum: { lat: d.lat, lng: d.lng }, renk: gunRengi(gunNo), etiket: String(i + 1) }] : [])),
+    () => duraklar.flatMap((d, i): HaritaPini[] => (konumlu(d) ? [gunDuragiPini({ id: `pd:${gunNo}:${i}`, konum: { lat: d.lat, lng: d.lng }, gunNo, sira: i + 1 })] : [])),
     [duraklar, gunNo],
   );
+  // #907 KK3: paylaşım özetinde yol verisi yok (Google verisi paylaşılmaz) — çizgi çekirdeğin "rota gelmedi" kuralıyla: gün
+  // renginde ince kesik kuş uçuşu (bugünkü görünüm), bacak bacak.
   const cizgiler = useMemo<HaritaCizgisi[]>(
-    () => (pinler.length > 1 ? [{ id: `pc:${gunNo}`, noktalar: pinler.map((p) => p.konum), renk: rotaRengi(gunNo), kesik: true, ince: true }] : []),
+    () => pinler.slice(1).map((p, i) => gunCizgisi({ id: `pc:${gunNo}:${i}`, a: pinler[i].konum, z: p.konum, gunNo, mod: 'yuru', rota: null })),
     [pinler, gunNo],
   );
   const haritaVar = o.gunler.some((g) => g.duraklar.some(konumlu));
@@ -93,7 +98,14 @@ export function AliciGovdesi({ kapakKimligi, o, canliAd, haritaIzni, onAl, alMes
         {haritaVar ? (
           harita === 'acik' ? (
             <View style={s.harita} testID="paylasim-harita">
-              {pinler.length > 0 ? <Harita merkez={pinler[0].konum} zoom={13} pinler={pinler} cizgiler={cizgiler} sigdir={{ noktalar: pinler.map((p) => p.konum), ust: 24, alt: 24 }} /> : null}
+              {pinler.length > 0 ? (
+                <PaylasimHaritasi
+                  merkez={pinler[0].konum}
+                  zoom={13}
+                  katmanlar={[{ ad: 'gunDuraklari', pinler }, { ad: 'gunCizgisi', cizgiler }]}
+                  kadraj={kadraj(pinler.map((p) => p.konum), 24, 24)}
+                />
+              ) : null}
             </View>
           ) : harita === 'yok' ? (
             <Text style={s.haritaYok}>{t('paylasim.haritaYok')}</Text>

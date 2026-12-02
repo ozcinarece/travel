@@ -1,0 +1,252 @@
+// #920 Harita v33 (kanvas `Harita_v33_Buyuk` · `Harita_v33_Yarim` · `Harita_v33_Secili`): HaritaListe tam ekran harita + üç
+// yükseklikli alt sayfa. KK1 yüzen bölge hapları; KK2 başlık "… yer · Listende N ›"; KK3 başlığa dokunma; KK5 pine dokununca
+// yer kartı (ad, alt metin, açık / kapalı, Ekle, Ayrıntı, kapat), boş haritaya dokunma ve Android geri; KK6 açık / kapalı
+// yalnız ekranda; KK7 Konumum sayfanın üstünde; KK8 klavye; KK9 tutamak ve kart erişilebilirliği.
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { BackHandler, Keyboard, StyleSheet } from 'react-native';
+
+import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
+import { t } from '@/i18n';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+const mockTamYer = jest.fn((..._a: unknown[]) => ({ data: undefined as unknown }));
+jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: (...a: unknown[]) => mockTamYer(...a) }));
+type HaritaP = { altBosluk?: number; onPinBas?: (id: string) => void; onHaritaBas?: () => void; seciliId?: string | null; odak?: { konum: { lat: number; lng: number }; yalnizKaydir?: boolean } };
+const mockHarita: { son: HaritaP } = { son: {} };
+jest.mock('@/components/harita/Harita', () => ({
+  Harita: (p: HaritaP) => {
+    mockHarita.son = p;
+    return null;
+  },
+}));
+
+const yer = (no: number, ad: string, lat: number, lng: number, ilce: string, kategoriAdi = 'Çarşı'): HaritaListeYeri => ({ place_id: `p${no}`, ad, no, lat, lng, ilce, kategori: 'carsi', kategoriAdi });
+const YERLER = [yer(1, 'Kökez Çarşısı', 40.742, 31.611, 'Merkez'), yer(2, 'Abant Gölü', 40.61, 31.28, 'Mudurnu', 'Doğa')];
+const OTEL = { lat: 40.735, lng: 31.607 };
+
+function kur(ek: Partial<Parameters<typeof HaritaListe>[0]> = {}) {
+  const onDegistir = jest.fn();
+  const onAc = jest.fn();
+  const r = render(
+    <HaritaListe
+      testID="kap"
+      yerler={YERLER}
+      kategoriler={null}
+      ipucuAnahtari="test920"
+      kategori={null as never}
+      onKategori={() => undefined}
+      ilAdi="Bolu"
+      otel={OTEL}
+      merkez={OTEL}
+      ilkMerkez={OTEL}
+      ilkZoom={11}
+      tz="Europe/Istanbul"
+      listede={(id) => id === 'p2'}
+      onDegistir={onDegistir}
+      onAc={onAc}
+      {...ek}
+    />,
+  );
+  act(() => {
+    r.getByTestId('kap').props.onLayout({ nativeEvent: { layout: { width: 390, height: 760, x: 0, y: 0 } } });
+  });
+  return { ...r, onDegistir, onAc };
+}
+
+const tutamak = () => screen.getByTestId('v33-tutamak');
+const pinBas = (id: string) => act(() => mockHarita.son.onPinBas?.(id));
+
+let geriDinleyiciler: (() => boolean)[] = [];
+beforeEach(() => {
+  geriDinleyiciler = [];
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_olay, f) => {
+    geriDinleyiciler.push(f as () => boolean);
+    return { remove: () => (geriDinleyiciler = geriDinleyiciler.filter((x) => x !== f)) };
+  });
+  mockTamYer.mockReturnValue({ data: undefined });
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+describe('#920 Harita v33', () => {
+  it('KK1–KK2: bölge hapları yüzer; sayfa kısa açılır, başlık "Bolu\'da 2 yer" ve "Listende N ›"', () => {
+    const onListende = jest.fn();
+    kur({ listende: { sayi: 1, onPress: onListende } });
+    expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByText("Bolu'da 2 yer")).toBeTruthy();
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
+    fireEvent.press(screen.getByText('Listende 1 ›'));
+    expect(onListende).toHaveBeenCalled();
+    // Sayfa: alanın (760) altından kısa yükseklik kadar görünür.
+    const sayfa = StyleSheet.flatten(screen.getByTestId('v33-sayfa').props.style) as { transform: { translateY: number }[] };
+    expect(sayfa.transform[0].translateY).toBe(760 - 96);
+  });
+
+  it('KK2: bölge seçilince başlık bölgede ("Merkezde 1 yer")', () => {
+    kur();
+    fireEvent.press(screen.getByText('Merkez · 1'));
+    expect(screen.getByText('Merkezde 1 yer')).toBeTruthy();
+  });
+
+  it('KK3 · KK9: başlığa dokunma kısa → yarım → tam; ekran okuyucu "Liste, yarım açık, açmak için iki kez dokun"', () => {
+    kur();
+    fireEvent.press(tutamak());
+    // Başlık da okunur: "Bolu'da 2 yer, liste, yarım açık, açmak için iki kez dokun".
+    expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 2 yer, liste");
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
+    expect(tutamak().props.accessibilityHint).toBe(t('kesfet.v33.acIpucu'));
+    expect(tutamak().props.accessibilityRole).toBe('adjustable');
+    fireEvent.press(tutamak());
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'tam açık' });
+    expect(tutamak().props.accessibilityHint).toBe(t('kesfet.v33.kucultIpucu'));
+    // Artır / azalt eylemleri (iOS yukarı / aşağı kaydırma).
+    fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
+    fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
+  });
+
+  it('KK5: pine dokununca yer kartı — ad, "kategori · otele km · süre yürüyüş", Ekle, Ayrıntı; kamera pine kayar (zoom aynı)', () => {
+    const { onDegistir, onAc } = kur();
+    pinBas('o:p1');
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kökez Çarşısı');
+    expect(screen.getByText(/^Çarşı · otele .+ · ~\d+ dk yürüyüş$/)).toBeTruthy();
+    expect(mockHarita.son.seciliId).toBe('o:p1');
+    expect(mockHarita.son.odak).toEqual(expect.objectContaining({ konum: { lat: 40.742, lng: 31.611 }, yalnizKaydir: true }));
+    // Kart açıkken liste ekran okuyucudan da gizli.
+    expect(screen.queryByTestId('satir-p1')).toBeNull();
+    fireEvent.press(screen.getByTestId('v33-kart-ayrinti'));
+    expect(onAc).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'p1' }));
+    fireEvent.press(screen.getByTestId('v33-kart-ekle'));
+    expect(onDegistir).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'p1' }));
+    // "+ Ekle" sonrası kart kapanır (#909 KK5 ile aynı).
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+  });
+
+  it('KK5: listedeki yerde kart "Eklendi" der; ekleyince kapanmaz (çıkarma)', () => {
+    const { onDegistir } = kur();
+    pinBas('o:p2');
+    expect(screen.getByTestId('v33-kart-ekle')).toHaveTextContent(t('kesfet.v33.eklendi'));
+    expect(screen.getByText(/^Doğa · otele \d+ km · .+ araba$/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('v33-kart-ekle'));
+    expect(onDegistir).toHaveBeenCalled();
+    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
+  });
+
+  it('KK5: kapatınca, boş haritaya dokununca ve Android geri ile kart kapanır; sayfa önceki yüksekliğine döner', () => {
+    kur();
+    // #908 (v33 kararı): yer kartı yalnız kısa sayfada açılır; kapanınca sayfa kısada kalır.
+    pinBas('o:p1');
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
+    pinBas('o:p1');
+    act(() => mockHarita.son.onHaritaBas?.());
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    pinBas('o:p1');
+    let tuketti = false;
+    act(() => {
+      tuketti = geriDinleyiciler.at(-1)!();
+    });
+    expect(tuketti).toBe(true);
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
+    // Kart yok, sayfa kısa: geri ekrana kalır (dinleyici yok).
+    expect(geriDinleyiciler).toHaveLength(0);
+    // Yarım sayfada pine dokunmak kart açmaz (liste eşleşmesi); geri sayfayı kısaya indirir.
+    fireEvent.press(tutamak());
+    pinBas('o:p1');
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    act(() => {
+      tuketti = geriDinleyiciler.at(-1)!();
+    });
+    expect(tuketti).toBe(true);
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
+    expect(geriDinleyiciler).toHaveLength(0);
+  });
+
+  it('KK6: açık / kapalı satırı ekranda ("Açık · 20:00\'ye kadar"; mekan paneliyle aynı saat biçimi), seyahatin saat dilimiyle istenir', () => {
+    mockTamYer.mockReturnValue({ data: { acik: true, kapanis: '20:00' } });
+    kur();
+    pinBas('o:p1');
+    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/^Açık · 20:00'ye kadar$/);
+    expect(mockTamYer).toHaveBeenCalledWith('p1', 'Europe/Istanbul');
+  });
+
+  it('KK7: Konumum sayfanın hemen üstünde; tam yükseklikte gizli', () => {
+    kur();
+    expect(screen.getByTestId('v33-konumum').props.accessibilityLabel).toBe(t('kesfet.v33.konumum'));
+    fireEvent.press(tutamak());
+    fireEvent.press(tutamak());
+    expect(screen.queryByTestId('v33-konumum')).toBeNull();
+  });
+
+  it('KK8: klavye açılınca sayfa kısaya iner; kabın küçülmesi haritayı ve sayfayı oynatmaz', () => {
+    const dinleyiciler: Record<string, () => void> = {};
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((olay: string, f: () => void) => {
+      dinleyiciler[olay] = f;
+      return { remove: () => undefined };
+    }) as unknown as typeof Keyboard.addListener);
+    const r = kur();
+    fireEvent.press(tutamak());
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
+    act(() => (dinleyiciler.keyboardWillShow ?? dinleyiciler.keyboardDidShow)());
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
+    pinBas('o:p1');
+    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
+    act(() => (dinleyiciler.keyboardWillShow ?? dinleyiciler.keyboardDidShow)());
+    // Kart da kapanır (arama sonuçları ve harita görünür kalsın).
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
+    act(() => {
+      r.getByTestId('kap').props.onLayout({ nativeEvent: { layout: { width: 390, height: 420, x: 0, y: 0 } } });
+    });
+    const sayfa = StyleSheet.flatten(screen.getByTestId('v33-sayfa').props.style) as { transform: { translateY: number }[] };
+    expect(sayfa.transform[0].translateY).toBe(760 - 96);
+  });
+
+  it('Google logosu görünür kalır: harita alt dolgusu görünen sayfa / kart kadar (en çok yarım)', () => {
+    kur();
+    expect(mockHarita.son.altBosluk).toBe(96);
+    fireEvent.press(tutamak());
+    expect(mockHarita.son.altBosluk).toBe(350);
+    fireEvent.press(tutamak());
+    // Tamda harita örtülü; dolgu yarımda kalır.
+    expect(mockHarita.son.altBosluk).toBe(350);
+    fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    pinBas('o:p1');
+    // Kart: ölçülen yüksekliği (ölçü gelene kadar kanvastaki 156).
+    expect(mockHarita.son.altBosluk).toBe(156);
+    act(() => {
+      screen.getByTestId('v33-kart').props.onLayout({ nativeEvent: { layout: { width: 390, height: 170, x: 0, y: 0 } } });
+    });
+    expect(mockHarita.son.altBosluk).toBe(170);
+  });
+
+  it('KK5: ekran geri dinleyicisini verince (geriRef) bileşen kendi dinleyicisini kurmaz; ekran önce ona sorar', () => {
+    const geriRef: { current: (() => boolean) | null } = { current: null };
+    kur({ geriRef });
+    pinBas('o:p1');
+    expect(geriDinleyiciler).toHaveLength(0);
+    let tuketti = false;
+    act(() => {
+      tuketti = geriRef.current!();
+    });
+    expect(tuketti).toBe(true);
+    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
+    // Kısa ve kartsız: tüketmez, ekran (sihirbaz) bir önceki adıma döner.
+    expect(geriRef.current!()).toBe(false);
+  });
+
+  it("kanvas: kartta ' · 20:00'ye kadar' 500 ağırlık, #5B6178", () => {
+    mockTamYer.mockReturnValue({ data: { acik: true, kapanis: '20:00' } });
+    kur();
+    pinBas('o:p1');
+    const ek = screen.getByText(/· 20:00'ye kadar/);
+    expect(StyleSheet.flatten(ek.props.style)).toEqual(expect.objectContaining({ fontFamily: 'Figtree_500Medium', color: '#5B6178' }));
+  });
+});

@@ -2,11 +2,23 @@
 // azalt dalı (KK5). Hareketin kendisi Reanimated'da (UI iş parçacığı); jest'te resmi taklitle yalnız dallar sınanır.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
-import { aramaGecisi, GERI_MS, kutuBaslangicFarki, yiginGecisi } from '@/features/geziKur/gecis';
+import { aramaGecisi, GERI_MS, kutuBaslangicFarki, yatayBaslangicFarki, yiginGecisi } from '@/features/geziKur/gecis';
 import { t } from '@/i18n';
 
+// #921: hareketi azalt kararı hareket dosyasından (tek kural); testte elle verilir.
+jest.mock('@/ui/hareketTemel', () => ({
+  ...jest.requireActual<object>('@/ui/hareketTemel'),
+  hareketiAzaltMi: jest.fn(() => false),
+  useHareketiAzalt: jest.fn(() => false),
+}));
+// #895: şehir kapakları (RPC) testte `useSehirler` verisinden; kapak kuralı gerçek.
+jest.mock('@/features/icerik/sehirKapaklari', () => ({
+  ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
+  useSehirKapaklari: () => ({ data: jest.requireMock<{ useSehirler: () => { data?: unknown } }>('@/features/icerik/sorgular').useSehirler().data }),
+}));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
@@ -16,7 +28,7 @@ jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadasPaylasimlari: () 
 jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: [] }) }));
 jest.mock('@/features/geziKur/kimlerle', () => ({ useKimlerle: () => ({ secilenIdleri: [] }) }));
 
-const azalt = jest.requireMock<{ useReducedMotion: jest.Mock }>('react-native-reanimated').useReducedMotion;
+const azalt = jest.requireMock<{ useHareketiAzalt: jest.Mock }>('@/ui/hareketTemel').useHareketiAzalt;
 const eskiYerTutucu = () => screen.queryByText(t('anasayfa.v9.ara'), { includeHiddenElements: true });
 
 afterEach(() => {
@@ -44,10 +56,25 @@ describe('#870 parametreler', () => {
   });
 
   it('KK2: kutu ana sayfadaki yerinden başlar (iki kutunun dikey ortası üst üste)', () => {
-    // Ana sayfa kutusu y=400 (52 pt, ortası 426); Kur kutusu y=120 (56 pt, ortası 148) → 278 pt aşağıdan başlar.
-    expect(kutuBaslangicFarki(400, 120)).toBe(278);
+    // Ana sayfa kutusu y=400 (54 pt, #901; ortası 427); Kur kutusu y=120 (56 pt, ortası 148) → 279 pt aşağıdan başlar.
+    expect(kutuBaslangicFarki(400, 120)).toBe(279);
     // Kutu Kur'dakinden yukarıdaysa aşağı doğru kayar.
-    expect(kutuBaslangicFarki(80, 120)).toBe(-42);
+    expect(kutuBaslangicFarki(80, 120)).toBe(-41);
+  });
+});
+
+describe('#901 KK3 yatay açılış', () => {
+  it('x ve genişlik ikisi de sayıysa geçer; biri eksikse yalnız y', () => {
+    expect(aramaGecisi('arama', '412', '32', '326')).toEqual({ kutuY: 412, kutuX: 32, kutuG: 326 });
+    expect(aramaGecisi('arama', '412', '32', undefined)).toEqual({ kutuY: 412 });
+    expect(aramaGecisi('arama', '412', 'abc', '326')).toEqual({ kutuY: 412 });
+    expect(aramaGecisi('arama', '412', '32', '0')).toEqual({ kutuY: 412 });
+  });
+
+  it('Kur kutusu ana sayfadakinin kenarlarından başlar: alanın içindeki kutu her yandan 16 pt içeride', () => {
+    // 390 pt ekran: ana sayfa kutusu x=32, 326 pt; Kur kutusu x=16, 358 pt.
+    expect(yatayBaslangicFarki(32, 326, 16, 358)).toEqual({ sol: 16, sag: 16 });
+    expect(yatayBaslangicFarki(16, 358, 16, 358)).toEqual({ sol: 0, sag: 0 });
   });
 });
 
@@ -78,3 +105,32 @@ describe('#870 Kur açılışı', () => {
     expect(screen.getByTestId('kur-sehir-kutu')).toBeTruthy();
   });
 });
+
+describe('#925 Kur açılışı küçükleri', () => {
+  const duz = (st: unknown) => StyleSheet.flatten(st as never) as Record<string, unknown>;
+
+  it('KK4: yatay açılış kenar boşluğuyla (margin) değil; kutunun kenar boşluğu sabit 16', () => {
+    render(<GeziKurEkrani onKendiRota={jest.fn()} gecis={{ kutuY: 400, kutuX: 32, kutuG: 326 }} />);
+    const stil = duz(screen.getByTestId('kur-sehir-kutu').props.style);
+    expect(stil.marginHorizontal).toBe(16);
+    expect(stil.marginLeft).toBeUndefined();
+    expect(stil.marginRight).toBeUndefined();
+  });
+
+  it('KK5: solan eski yazı rengini Kur yer tutucusunun rengine doğru değiştirir (aynı renkte buluşur)', () => {
+    // Resmi taklitte `interpolateColor` boş döner; çağrıyı yakalayıp başlangıç rengini veririz.
+    const reanimated = jest.requireMock<{ interpolateColor: (...a: unknown[]) => unknown }>('react-native-reanimated');
+    const renkGecisi = jest.spyOn(reanimated, 'interpolateColor').mockImplementation((...a: unknown[]) => (a[2] as string[])[0]);
+    try {
+      render(<GeziKurEkrani onKendiRota={jest.fn()} gecis={{ kutuY: 400 }} />);
+      expect(renkGecisi).toHaveBeenCalledWith(0, [0, 1], ['#0E1430', '#5B6178']);
+      const yer = screen.getByLabelText(t('geziKur.sehirEtiket'));
+      // Son renk Kur yer tutucusunun rengi.
+      expect(yer.props.placeholderTextColor).toBe('#5B6178');
+      expect(duz(eskiYerTutucu()!.props.style)).toMatchObject({ opacity: 1, color: '#0E1430' });
+    } finally {
+      renkGecisi.mockRestore();
+    }
+  });
+});
+

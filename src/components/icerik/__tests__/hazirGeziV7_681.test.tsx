@@ -101,9 +101,10 @@ const mockAlProps: { son: { seciciAcik?: boolean; ilkHedefId?: string | null; on
 jest.mock('@/components/icerik/GeziAl', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    GeziAl: (p: { seciciAcik?: boolean; ilkHedefId?: string | null; onSeyahatSec?: (id: string) => void }) => {
+    GeziAl: (p: { acik?: boolean; seciciAcik?: boolean; ilkHedefId?: string | null; onSeyahatSec?: (id: string) => void }) => {
       mockAlProps.son = p;
-      return <View testID="gezi-al" />;
+      // #921: kapanış hareketi için kapanırken çizili kalır (`acik` false); gerçek Modal o zaman görünmez.
+      return p.acik === false ? null : <View testID="gezi-al" />;
     },
   };
 });

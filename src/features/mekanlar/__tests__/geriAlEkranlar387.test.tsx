@@ -11,6 +11,11 @@ import GeziEkrani from '../../../app/gezi/[slug]';
 import YerlerEkrani from '../../../app/yerler';
 
 const mockGezinme = { getState: jest.fn((): unknown => undefined), dispatch: jest.fn() };
+// #895: şehir kapakları (RPC) testte `useSehirler` verisinden; kapak kuralı gerçek.
+jest.mock('@/features/icerik/sehirKapaklari', () => ({
+  ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
+  useSehirKapaklari: () => ({ data: jest.requireMock<{ useSehirler: () => { data?: unknown } }>('@/features/icerik/sorgular').useSehirler().data }),
+}));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({
   // #809 KK+2: hazır gezi ekranı yığını okur ("Hazır gezilere bak").
@@ -36,6 +41,7 @@ let mockDuraklar: { place_ref: string; day_id: string }[] = [];
 jest.mock('@/features/gunler/sorgular', () => ({
   useGunler: () => ({ data: [{ id: 'g1', index: 1 }, { id: 'g2', index: 2 }] }),
   useDuraklar: () => ({ data: mockDuraklar }),
+  useDuragaAta: () => ({ mutateAsync: jest.fn() }),
 }));
 
 // Yerler ekranı verisi.

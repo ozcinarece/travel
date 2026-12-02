@@ -52,7 +52,7 @@ function KartZemini({ kimlik, kapak, yukseklik, kose, gecisBasi, gecisSonu }: { 
   return (
     <>
       {kapak ? (
-        <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} testID="gezilerim-kapak" />
+        <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} testID="gezilerim-kapak" />
       ) : (
         <SeyahatKapagi kimlik={kimlik} yukseklik={yukseklik} kose={kose} stil={StyleSheet.absoluteFill} />
       )}
@@ -279,7 +279,7 @@ export function BosHal({ kapak, onYeni, onKatilAc, katilAcik, katilAlani, arkada
   return (
     <View testID="gezilerim-bos">
       <View style={s.bosGorsel}>
-        {kapak ? <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} testID="gezilerim-karsilama" /> : <SeyahatKapagi kimlik="karsilama" yukseklik={220} kose={20} />}
+        {kapak ? <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} testID="gezilerim-karsilama" /> : <SeyahatKapagi kimlik="karsilama" yukseklik={220} kose={20} />}
         {kapak?.atif ? <KapakAtfi atif={kapak.atif} sade /> : null}
       </View>
       <View style={s.bosMetinler}>

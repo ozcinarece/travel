@@ -24,7 +24,9 @@ import { OylamaFormu } from '@/components/sohbet/OylamaFormu';
 import { OylamaKarti } from '@/components/sohbet/OylamaKarti';
 import { YolSohbetKarti, yolKartiErisim } from '@/components/sohbet/YolSohbetKarti';
 import { Avatar } from '@/components/ui/Avatar';
+import { useKapanisTutucu } from '@/components/ui/HareketliModal';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
+import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
 import { mekanAdi as mekanAdiYaDaKategori } from '@/features/gezi/geziOzeti';
 import { geziyeGit } from '@/features/gezi/gezinti';
@@ -34,6 +36,7 @@ import { kisiler as kisiKaynagi } from '@/features/harcama/metin';
 import { useHarcamalar } from '@/features/harcama/sorgular';
 import { useDegisikligiGeriAl } from '@/features/listem/sorgular';
 import { useMekanEkle, useMekanlar, useUyeler } from '@/features/mekanlar/sorgular';
+import { useGuneYerlestir } from '@/components/yerler/useGuneYerlestir';
 import { degisiklikGruplari, geriAlinabilir, geriAlmaYetkisi, grupMetni, type DegisiklikGrubu } from '@/features/program/degisiklikMetni';
 import { useSimdi } from '@/features/program/useProgram';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
@@ -41,7 +44,6 @@ import { useOylamaAdlari } from '@/features/sohbet/oylamaAdlari';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import {
-  enYakinGun,
   kapanisZamani,
   okunduMu,
   oylamaOzeti,
@@ -73,6 +75,7 @@ import {
   type SecilenFoto,
 } from '@/features/sohbet/sorgular';
 import { useHafifYerler } from '@/features/yerler/api';
+import { gunIpucuMetni, gunOnerici } from '@/features/yerler/gunBaglami';
 import { sohbetYolOzeti } from '@/features/yol/hesap';
 import { useYolCanli, useYolOylari } from '@/features/yol/sorgular';
 import { t } from '@/i18n';
@@ -177,9 +180,13 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     setBildirim(m);
     setTimeout(() => setBildirim(null), 2500);
   };
+  // #903 KK1: listeye eklenen yer için "Hangi güne koyalım?" (#927 KK4: mekan kartının gün önerisi de aynı `dengeliGun`).
+  const yerlestir = useGuneYerlestir(seyahat.id, bildir);
 
   // #227 KK1: seçilen fotoğraf önce önizlemede; KK3: gönderilen fotoğrafın 5 sn "Geri al"ı; KK4: bir kezlik basılı tut ipucu.
   const [secilenFoto, setSecilenFoto] = useState<SecilenFoto | null>(null);
+  // #921: önizleme kapanırken solarak gitsin diye son foto tutulur.
+  const onizleme = useKapanisTutucu(secilenFoto);
   const [geriAlinacak, setGeriAlinacak] = useState<{ id: string; fotoYolu: string } | null>(null);
   const geriAlZamani = useRef<ReturnType<typeof setTimeout> | null>(null);
   const canli = useRef(true);
@@ -255,14 +262,8 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   // Listede olmayan oylama mekanı yukarıdaki fotoğraflı istekle aynı grupla istenir: o kimlik için tek istek (#248 inceleme 3).
   const fotoIle = useMemo(() => (mekanlarQ.data ? new Set(listedeOlmayan) : null), [mekanlarQ.data, listedeOlmayan]);
   const oylamaAdlari = useOylamaAdlari(oylamalar, (p) => yerIle.get(p)?.primary_type, fotoIle, cevrimdisi);
-  const durakKonumlari = useMemo(() => {
-    const gunIle = new Map(gunler.map((g) => [g.id, g.index]));
-    return duraklar
-      .filter((d) => !d.skipped)
-      .map((d) => ({ gunIndex: gunIle.get(d.day_id) ?? 1, konum: konumu(mekanIle.get(d.place_ref)) }))
-      // #318: koordinatı boşalmış durak yakınlık hesabına girmez.
-      .filter((x): x is { gunIndex: number; konum: { lat: number; lng: number } } => !!x.konum);
-  }, [duraklar, gunler, mekanIle]);
+  // #927 KK4: gün verisi bir kez kurulur (her kartta ve her tuşta değil).
+  const gunOnerisi = useMemo(() => gunOnerici(gunler, duraklar, mekanlar, kestirimYuruyusSn), [gunler, duraklar, mekanlar]);
 
   const yerBilgisi = (placeId: string) => {
     const liste = yerIle.get(placeId);
@@ -270,15 +271,31 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     const tip = liste?.primary_type ?? hy?.primary_type ?? null;
     const ad = bilinen.ad({ place_id: placeId }) ?? hy?.ad ?? kategoriEtiketi(tip);
     const konum = konumu(liste) ?? (hy ? { lat: hy.lat, lng: hy.lng } : null);
-    const yakin = konum ? enYakinGun(konum, durakKonumlari, kestirimYuruyusSn) : null;
+    // #927 KK4: gün önerisi "Hangi güne koyalım?" bildirimiyle aynı (`dengeliGun`). #961 KK1: önerilen günde konumlu durak yoksa
+    // "N. gün boş"; önerilecek gün yoksa ipucu yok.
+    const oneri = konum ? gunOnerisi(konum) : null;
     const puan = hy?.puan ? `★ ${hy.puan.toFixed(1).replace('.', ',')}` : null;
-    const alt = [kategoriEtiketi(tip), puan, yakin ? t('sohbet.mekan.gune', { n: yakin.gunIndex, dk: yakin.dk }) : null].filter(Boolean).join(' · ');
+    const alt = [kategoriEtiketi(tip), puan, gunIpucuMetni(oneri)].filter(Boolean).join(' · ');
     return { ad, tip, konum, alt, foto: bilinen.foto(placeId) ?? hy?.foto_uri ?? null, liste, planda: !!liste && duraklar.some((d) => d.place_ref === liste.id) };
   };
   const listeyeEkle = (placeId: string) => {
     const b = yerBilgisi(placeId);
     if (!b.konum || b.liste) return;
-    mekanEkle.mutate({ place_id: placeId, primary_type: b.tip, lat: b.konum.lat, lng: b.konum.lng }, { onSuccess: () => bildir(t('sohbet.listeyeEklendi')), onError: () => bildir(t('sohbet.gonderilemedi')) });
+    const konum = b.konum;
+    // #903 KK1: gün bağlamı yok — yeni eklenen yerden sonra "Hangi güne koyalım?" (gezinin günü yoksa eski kısa bildirim).
+    mekanEkle.mutate(
+      { place_id: placeId, primary_type: b.tip, lat: konum.lat, lng: konum.lng },
+      {
+        onSuccess: (e) => {
+          if (e?.yeni && gunler.length > 0) yerlestir.goster({ place_id: placeId, ad: b.ad, lat: konum.lat, lng: konum.lng });
+          else bildir(t('sohbet.listeyeEklendi'));
+        },
+        onError: () => {
+          yerlestir.kapat();
+          bildir(t('sohbet.gonderilemedi'));
+        },
+      },
+    );
   };
   const planaEkle = (sc: OylamaSecenegi) => {
     if (!sc.place_id) return;
@@ -616,9 +633,11 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         </View>
       ) : null}
 
-      {secilenFoto ? (
+      {onizleme.son ? (
         <FotoOnizleme
-          foto={secilenFoto}
+          key={onizleme.anahtar}
+          acik={onizleme.acik}
+          foto={onizleme.son}
           seyahatAdi={seyahatAdi(seyahat)}
           ilkNot={onizlemeOnDolum}
           gonderiliyor={fotoYukleniyor}
@@ -634,14 +653,20 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
               setMetin((m) => (m.trim() && m.trim() !== onizlemeOnDolum ? m : aktarilacak));
             }
           }}
-          onGonder={(not) => void fotoGonder(secilenFoto, not, onizlemeOnDolum)}
+          onGonder={(not) => {
+            // Kapanırken (foto seçimi boşaldıysa) gönderilmez.
+            if (secilenFoto) void fotoGonder(secilenFoto, not, onizlemeOnDolum);
+          }}
         />
       ) : null}
 
-      {bildirim && !secilenFoto ? (
-        <View style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + 72 }]} pointerEvents="none">
+      {yerlestir.acik && !secilenFoto ? (
+        // #927 KK5: fotoğraf Geri al bandı açıksa bildirim bandın üstüne çıkar (üst üste binmez).
+        yerlestir.bildirim(altYukseklik + (geriAlinacak ? GERI_AL_USTU : 12))
+      ) : bildirim && !secilenFoto ? (
+        <BildirimKatmani style={[s.bildirim, geriAlinacak && { bottom: altYukseklik + GERI_AL_USTU }]} pointerEvents="none">
           <Text style={s.bildirimMetin}>{bildirim}</Text>
-        </View>
+        </BildirimKatmani>
       ) : null}
 
       <MekanSecici
@@ -694,7 +719,7 @@ function FotoMesaji({ yol, not, benim }: { yol: string; not: string; benim: bool
     <View style={[s.fotoBalon, benim ? s.fotoBalonBenim : s.fotoBalonDiger]}>
       <View style={s.foto}>
         {adres.data ? (
-          <Foto source={{ uri: adres.data }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessibilityLabel={t('sohbet.foto.gonderilen')} />
+          <Foto source={{ uri: adres.data }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={t('sohbet.foto.gonderilen')} />
         ) : (
           <ActivityIndicator color={benim ? renk.zemin : renk.ana} />
         )}
@@ -727,6 +752,8 @@ const KONUM_PAYI = 4;
 const IPUCU_ZEMIN = '#fff6e6';
 /** #227: Geri al 36 + 4'er, Tamam 32 + 6'şar → 44 pt. */
 const GERI_AL_PAYI = { top: 4, bottom: 4 };
+/** #927 KK5: fotoğraf Geri al bandı açıkken bildirimin alttan boşluğu (48 pt bant + 12 + 12). */
+const GERI_AL_USTU = 72;
 const TAMAM_PAYI = { top: 6, bottom: 6, left: 4, right: 4 };
 
 const s = StyleSheet.create({

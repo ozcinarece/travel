@@ -1,5 +1,5 @@
 // #189 Ek 2 (#66 karo yükleyicisinin yerine): Keşfet öneri yükleyicisi. Şehir istekleri (şehir merkezi + çip) oturumda bir kez
-// atılır ve sunucuda 24 sa önbellekte kalır (aynı şehre bakan ikinci kullanıcı yeni istek doğurmaz); harita kaydırılıp
+// atılır (sonuç bu modülün belleğinde; sunucu önbelleği yok, #321); harita kaydırılıp
 // yakınlaştırılınca istek yok; "Bu alanda ara" tek istek (+ az sonuçta bir genişletme). Birikim ve aranan alanlar seyahate göre
 // ayrı, oturum boyu modül belleğinde (ekran yeniden açılsa da yerinde). Oturum başına istek sayacı (tanı şeridi + Sentry izi).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

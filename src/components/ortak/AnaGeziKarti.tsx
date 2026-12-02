@@ -10,6 +10,7 @@ import { kartAltSatiri } from '@/features/anasayfa/v5';
 import { useKayitli } from '@/components/icerik/Kalp';
 import { useKaydet } from '@/features/icerik/sorgular';
 import { t } from '@/i18n';
+import { hazirGeziKapagi, type SehirKapagi } from '@/features/icerik/sehirKapaklari';
 import type { Gezi } from '@/lib/tipler';
 import { anaV5, minDokunma, renk, yazi, type AmacTonu } from '@/theme';
 
@@ -18,7 +19,10 @@ import { AmacKapagi } from './AmacKapagi';
 export const KAPAK_YUKSEKLIK = 230;
 
 type Props = {
-  gezi: Pick<Gezi, 'id' | 'baslik' | 'ozet' | 'kapak_url' | 'gun_sayisi' | 'mekan_sayisi'> & { gunDuraklari?: readonly number[] };
+  gezi: Pick<Gezi, 'id' | 'baslik' | 'ozet' | 'kapak_url' | 'gun_sayisi' | 'mekan_sayisi'> &
+    Partial<Pick<Gezi, 'sehir_id' | 'sehirler'>> & { gunDuraklari?: readonly number[] };
+  /** #895 KK2: gezinin kapağı yoksa şehrinki (`useSehirKapaklari`). */
+  sehirKapaklari?: readonly SehirKapagi[];
   /** Kapak yoksa zeminin tonu (`kapakTonu`). */
   ton: AmacTonu;
   onAc: () => void;
@@ -28,14 +32,15 @@ type Props = {
   onKalp?: () => void;
 };
 
-export function AnaGeziKarti({ gezi, ton, onAc, altSatir, onKalp }: Props) {
+export function AnaGeziKarti({ gezi, ton, onAc, altSatir, onKalp, sehirKapaklari }: Props) {
   const alt = altSatir ?? kartAltSatiri(gezi);
+  const kapak = hazirGeziKapagi(gezi, sehirKapaklari);
   return (
     <View style={s.kart}>
       <Pressable accessibilityRole="button" accessibilityLabel={[gezi.baslik, gezi.ozet, alt].filter(Boolean).join(', ')} onPress={onAc} style={({ pressed }) => [s.govde, pressed && s.basili]}>
         <View style={s.kapak}>
-          {gezi.kapak_url ? (
-            <Foto source={{ uri: gezi.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} />
+          {kapak ? (
+            <Foto source={{ uri: kapak.url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
           ) : (
             <AmacKapagi ton={ton} yukseklik={KAPAK_YUKSEKLIK} />
           )}

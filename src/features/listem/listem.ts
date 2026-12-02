@@ -10,6 +10,7 @@ import { konumu } from '@/lib/konum';
 import type { Durak, Gun, Mekan, Oy, Seyahat } from '@/lib/tipler';
 import { googleGunu, type Periyot } from '@/schedule/acilis';
 import { enUcuzEklemeIndeksi, programHesapla, type Program, type ProgramDuragi, type YuruyusKaynagi } from '@/schedule/program';
+import { dengeliGun, planliDk, type OneriGunu } from '@/schedule/tempo';
 
 export type ListemSiralama = 'plan' | 'oy';
 
@@ -135,11 +136,10 @@ export type GunSecenegi = {
 };
 
 /**
- * KK5: "Hangi güne ekleyelim?" — her gün için yakınlık ve bitiş saatinin nasıl değişeceği. Önerilen: durağı olan günler
- * arasında en yakın durağı en yakın olan (eklenince gün `gunSonuDk`'yı aşmayanlar önce); hiç durak yoksa ilk boş gün.
+ * KK5: "Hangi güne ekleyelim?" — her gün için yakınlık ve bitiş saatinin nasıl değişeceği. #903 KK2: önerilen gün
+ * `dengeliGun` (yakınlık + doluluk + boş gün); önerilen en üstte.
  */
-export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; duraklar: Durak[]; gunSonuDk?: number }): GunSecenegi[] {
-  const sonuDk = p.gunSonuDk ?? 20 * 60;
+export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; duraklar: Durak[] }): GunSecenegi[] {
   // #318: koordinatı boşalmış mekanda yakınlık yok (mesafe Infinity); gün seçenekleri yine listelenir.
   const konum = konumu(p.mekan);
   const yeni = programDuragi(p.mekan, `yeni:${p.mekan.id}`, p.mekan.default_minutes);
@@ -174,9 +174,15 @@ export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; dur
       sonGun: g.index === sonIndex && sirali.length > 1,
     };
   });
-  const dolu = secenekler.filter((x) => x.enYakinM !== null);
-  const sigan = dolu.filter((x) => x.yeniBitisDk <= sonuDk);
-  const aday = [...(sigan.length ? sigan : dolu)].sort((a, b) => a.enYakinM! - b.enYakinM! || a.yeniBitisDk - b.yeniBitisDk)[0] ?? secenekler.find((x) => x.durakSayisi === 0);
+  // #903 KK2: dengeli öneri (yakınlık + doluluk + boş gün; `dengeliGun`; ~7 saati geçen gün önerilmez).
+  const oneri = dengeliGun(
+    konum,
+    sirali.map((g): OneriGunu => {
+      const duraklar = gunDuraklari(g, p.duraklar.filter((d) => d.place_ref !== p.mekan.id), p.mekanIle).filter((d) => !d.skipped);
+      return { id: g.id, index: g.index, duraklar: duraklar.flatMap((d) => (d.konum ? [d.konum] : [])), durakSayisi: duraklar.length, planliDk: planliDk(duraklar) };
+    }),
+  );
+  const aday = secenekler.find((x) => x.gun.id === oneri);
   if (aday) aday.onerilen = true;
   // Önerilen en üstte, diğerleri gün sırasıyla.
   return [...secenekler.filter((x) => x.onerilen), ...secenekler.filter((x) => !x.onerilen)];
@@ -184,18 +190,18 @@ export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; dur
 
 /**
  * #534 KK8 (`Plan_v7p_HangiGune`): "Hangi güne?" sırası. Bağlamdaki gün en üstte (#532 KK4); bağlam yoksa bugün (gezi modunda).
- * Kalan günler gün sırasıyla, geçmiş günler (bugünden önce) en altta ve `gecti`. "EN YAKIN" yalnız durağı olan önerilen günde
- * (gunSecenekleri'nin en yakın günü); bağlam ya da bugün olsa da yerinde kalır.
+ * Kalan günler gün sırasıyla, geçmiş günler (bugünden önce) en altta ve `gecti`. #903 KK2: "ÖNERİLEN" rozeti (eski "EN YAKIN")
+ * gunSecenekleri'nin dengeli önerisinde (boş gün de olabilir; geçmiş günde değil); bağlam ya da bugün olsa da yerinde kalır.
  */
 export function hangiGuneSirasi(
   secenekler: GunSecenegi[],
   { baglamGunId, bugunIndex }: { baglamGunId?: string | null; bugunIndex: number | null },
-): { secenek: GunSecenegi; gecti: boolean; enYakin: boolean }[] {
+): { secenek: GunSecenegi; gecti: boolean; onerilen: boolean }[] {
   const gunSirali = [...secenekler].sort((a, b) => a.gun.index - b.gun.index);
   const ust = (baglamGunId ? gunSirali.find((x) => x.gun.id === baglamGunId) : undefined) ?? (bugunIndex !== null ? gunSirali.find((x) => x.gun.index === bugunIndex) : undefined);
   const gecti = (x: GunSecenegi) => bugunIndex !== null && x.gun.index < bugunIndex && x !== ust;
   const sira = [...(ust ? [ust] : []), ...gunSirali.filter((x) => x !== ust && !gecti(x)), ...gunSirali.filter(gecti)];
-  return sira.map((x) => ({ secenek: x, gecti: gecti(x), enYakin: x.onerilen && x.enYakinM !== null }));
+  return sira.map((x) => ({ secenek: x, gecti: gecti(x), onerilen: x.onerilen && !gecti(x) }));
 }
 
 /** #562 KK1: seyahatin saatiyle (`trips.tz`) bu dakikadan sonra "akşam boş" eki gösterilmez; akşam geçmiştir. */

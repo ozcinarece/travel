@@ -8,6 +8,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import { haritaIlleri, ProfilV12 } from '@/components/profil/ProfilV12';
 import type { ProfilGezisi, ProfilOzeti } from '@/features/profil/profilV12';
+import { cantamaGit, itmeKilidiniSifirla } from '@/features/profil/cantamaGit';
 import { gecerliSekme, profilSekmeAnahtari, sonSekmeSifirla } from '@/features/profil/sonSekme';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
@@ -31,11 +32,11 @@ jest.mock('@/features/canta/sorgular', () => ({
     return etkin ? { data: [{ id: 1 }, { id: 2 }, { id: 3 }] } : { data: undefined };
   },
 }));
-// Çantam sekmesinin gövdesi (eşya listesi, Parça 2'de tablo): yalnız gömülü çizildiği sınanır.
+// Çantam sekmesinin gövdesi (eşya listesi tablosu, Parça 2; ayrı sınanır: cantaAkisi).
 jest.mock('@/components/canta/EsyaListem', () => ({
-  EsyaListem: ({ gomulu }: { gomulu?: boolean }) => {
+  EsyaListem: () => {
     const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-    return jest.requireActual<typeof import('react')>('react').createElement(Text, null, `esya-listem gomulu=${String(gomulu)}`);
+    return jest.requireActual<typeof import('react')>('react').createElement(Text, null, 'esya-listem');
   },
 }));
 
@@ -79,6 +80,7 @@ afterEach(async () => {
   mockUid = 'ece';
   jest.clearAllMocks();
   sonSekmeSifirla();
+  itmeKilidiniSifirla();
   await AsyncStorage.clear();
 });
 
@@ -108,7 +110,7 @@ describe('#869 KK1 sekmeler', () => {
 
     fireEvent.press(e.getByTestId('profil-sekme-cantam'));
     expect(e.getByTestId('profil-sekme-cantam').props.accessibilityState).toEqual({ selected: true });
-    expect(e.getByText('esya-listem gomulu=true')).toBeTruthy();
+    expect(e.getByText('esya-listem')).toBeTruthy();
     expect(e.queryByTestId('profil-ozet')).toBeNull();
   });
 
@@ -187,6 +189,10 @@ describe('#869 KK2 Özet', () => {
     fireEvent.press(secici);
     await waitFor(() => expect(e.getByText('Birlikte gezdiğim kişiler ✓')).toBeTruthy());
     expect(e.getByText('Yalnız ben')).toBeTruthy();
+    // #898 KK7: seçili satır "seçili" durumuyla; görünen "✓" ekran okuyucu etiketinde yok (çift okunmasın).
+    const secili = e.getByLabelText('Birlikte gezdiğim kişiler');
+    expect(secili.props.accessibilityState).toEqual({ selected: true });
+    expect(e.getByText('Yalnız ben').parent?.parent?.props.accessibilityState?.selected).toBeFalsy();
   });
 
   it('arkadaşın profilinde görünürlük seçici yok', async () => {
@@ -251,5 +257,89 @@ describe('#869 KK3 Geziler sekmesi', () => {
     });
     expect(e.getByTestId('gezi-g1')).toBeTruthy();
     expect(e.getByTestId('gezi-g2')).toBeTruthy();
+  });
+});
+
+describe('#869 KK6 Eşya listem profil sekmesinde', () => {
+  it('"Eşya listeme git" (ve eski /esya-listem) profili Çantam sekmesiyle açar; açık profil de Çantam\'a geçer, seçim hatırlanır', async () => {
+    const { router } = jest.requireMock<{ router: Record<'navigate' | 'replace', jest.Mock> }>('expo-router');
+    const e = ciz(kendi);
+    await waitFor(() => expect(e.getByTestId('profil-ozet')).toBeTruthy());
+    await act(async () => {
+      cantamaGit('ece');
+    });
+    expect(router.navigate).toHaveBeenLastCalledWith('/(tabs)/profil');
+    expect(e.getByTestId('profil-sekme-cantam').props.accessibilityState).toEqual({ selected: true });
+    expect(e.getByText('esya-listem')).toBeTruthy();
+    await waitFor(async () => expect(await AsyncStorage.getItem(profilSekmeAnahtari('ece'))).toBe('cantam'));
+    await act(async () => {
+      cantamaGit('ece', { yerine: true });
+    });
+    expect(router.replace).toHaveBeenLastCalledWith('/(tabs)/profil');
+  });
+
+  it('başka kullanıcının seçimi açık profili değiştirmez', async () => {
+    const e = ciz(kendi);
+    await waitFor(() => expect(e.getByTestId('profil-ozet')).toBeTruthy());
+    await act(async () => {
+      cantamaGit('baskasi');
+    });
+    expect(e.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true });
+  });
+});
+
+describe('#898 KK1 çantadan itilen profil', () => {
+  it('itilen ekran Çantam ile açılır; alttaki açık profilin sekmesi ve son sekme kaydı değişmez', async () => {
+    const { router } = jest.requireMock<{ router: Record<'push', jest.Mock> }>('expo-router');
+    const alttaki = ciz(kendi);
+    await waitFor(() => expect(alttaki.getByTestId('profil-ozet')).toBeTruthy());
+    await act(async () => {
+      cantamaGit('ece', { it: true });
+    });
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/kisi/[id]', params: { id: 'ece', sekme: 'cantam' } });
+    expect(alttaki.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true });
+    expect(await AsyncStorage.getItem(profilSekmeAnahtari('ece'))).toBeNull();
+    // İtilen ekran (`/kisi/[id]?sekme=cantam`).
+    const itilen = render(
+      <QueryClientProvider client={istemci!}>
+        <ProfilV12 kisi="ece" ilkSekme="cantam" />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(itilen.getByTestId('profil-sekme-cantam').props.accessibilityState).toEqual({ selected: true }));
+    expect(itilen.getByText('esya-listem')).toBeTruthy();
+    expect(alttaki.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true });
+  });
+});
+
+describe('#934 KK1 itilen profilde sekme değiştirmek kaydı değiştirmez', () => {
+  it("itilen profilde Geziler'e geçilir; geri dönünce alttaki Profil sekmesi önceki sekmesinde (Özet) açılır", async () => {
+    const alttaki = ciz(kendi);
+    await waitFor(() => expect(alttaki.getByTestId('profil-ozet')).toBeTruthy());
+    const itilen = render(
+      <QueryClientProvider client={istemci!}>
+        <ProfilV12 kisi="ece" ilkSekme="cantam" />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(itilen.getByTestId('profil-sekme-cantam').props.accessibilityState).toEqual({ selected: true }));
+    await act(async () => {
+      fireEvent.press(itilen.getByTestId('profil-sekme-geziler'));
+    });
+    expect(itilen.getByTestId('profil-sekme-geziler').props.accessibilityState).toEqual({ selected: true });
+    expect(alttaki.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true });
+    expect(await AsyncStorage.getItem(profilSekmeAnahtari('ece'))).toBeNull();
+    // Geri: itilen kapanır; Profil sekmesi yeniden açılınca kayıttan (yoksa Özet) gelir.
+    itilen.unmount();
+    alttaki.unmount();
+    const yeniden = ciz(kendi);
+    await waitFor(() => expect(yeniden.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true }));
+  });
+
+  it('alttaki Profil sekmesinde seçim hâlâ kaydedilir', async () => {
+    const e = ciz(kendi);
+    await waitFor(() => expect(e.getByTestId('profil-ozet')).toBeTruthy());
+    await act(async () => {
+      fireEvent.press(e.getByTestId('profil-sekme-geziler'));
+    });
+    await waitFor(async () => expect(await AsyncStorage.getItem(profilSekmeAnahtari('ece'))).toBe('geziler'));
   });
 });

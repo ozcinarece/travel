@@ -30,9 +30,11 @@ export type HaritaPini = {
    * otel: siyah kare + ev · aday: beyaz hap "★ puan · ad" (3.3) · etiket: küçük beyaz hap (rota bacağı süresi, #33) ·
    * konum: kullanıcının yeri (mavi nokta, #42) · #758 (Yer ekle v18, il listesi): hap = isimli hap (`hapRozet` numara / tik /
    * ev, `hapMetin`), nokta = 14 pt lacivert nokta, kume = sayılı lacivert balon (`etiket` = sayı), gun = gün renginde 22 pt
-   * numaralı daire (KK8, `opaklik` 0,9, önerilerin altında) · varsayılan: standart iğne.
+   * numaralı daire (KK8, `opaklik` 0,9, önerilerin altında) · #909 google = haritada dokunulan Google yeri (kanvas
+   * `Harita_v32_Haritadan`: 34 pt lacivert daire, 3 pt beyaz kenar, 17 pt beyaz kategori glifi, altında 3 × 8 lacivert sap; çapa
+   * sapın ucu) · varsayılan: standart iğne.
    */
-  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire';
+  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge' | 'google';
   /**
    * #835 KK4 (kanvas `YerEkle_v24_TumIl`): `daire` = 30 pt numaralı beyaz daire (2,5 pt lacivert kenar); `hapRozet` 'tik' turuncu
    * dolu daire + tik, 'ev' 28 pt lacivert daire + beyaz ev. Çizim sırası `z` (sıra numarası küçük olan üstte).
@@ -46,12 +48,21 @@ export type HaritaPini = {
   /** #758 KK4: hap pininin metni (en çok 18 karakter, fazlası "…"). Ad etiketi (`ad`) değil: çakışma hesabına girmez. */
   hapMetin?: string;
   /**
+   * #908 KK1 · KK7 (kanvas `Harita_v32_Secili` · `Harita_v32_Zoom` yakın): hapın ikinci satırı ("Çarşı · ~4 dk"). Verilen hap
+   * iki satırlı çizilir. `daire` pininde de verilebilir: seçilince pin iki satırlı lacivert hapa döner (`seciliGorunum`).
+   */
+  hapAlt?: string;
+  /**
    * #758 KK9: yeri başka bir üye ekledi — hapın sağ üst köşesinde 24 pt avatar (baş harf; adı gizli üyede `harf` null: baş
    * harfsiz gri). `metin` ("Ayşe ekledi") ekran okuyucu metnine girer.
    */
   arkadas?: { harf: string | null; metin: string };
   /** #758 KK13: ekran okuyucu metni hazır verilirse (gün dairesi: "1. gün, 2. durak"). */
   erisim?: string;
+  /**
+   * #908 KK5 (kanvas `Harita_v32_Zoom` uzak): `bolge` = bölge kümesi — lacivert hap, beyaz dairede sayı (`etiket`) + bölge adı
+   * (`hapMetin`); ekran okuyucu metni `erisim`. #908 KK6: `daire` pininde `ad` dairenin sağında kısa ad (çakışırsa gizlenir).
+   */
   /** Vurgulu (seçili) pin: büyük daire; aday için siyah hap. #42 KK5: Program'da ayrıca turuncu halka. */
   secili?: boolean;
   /** #69: öne çıkan (şehrin en iyi %10'u) — sol üstte turuncu ★ rozeti; her zoom'da tam boy, adının altında ★ puan. */
@@ -90,8 +101,10 @@ export type HaritaCizgisi = {
   opaklik?: number;
   /** Kesik çizgi: rota gelmemiş kuş uçuşu (ince) ya da #136 araba bacağı (4,5 dp rota tonu, kuş uçuşu). */
   kesik?: boolean;
-  /** Araba bacağı: #136'dan beri kuş uçuşu kesik çizgi; yön oku ve hap glifi `araba`. */
+  /** Araba bacağı: #136 kesik çizgi (rota tonu 4,5 dp); #904: araba yolu (`drive_polyline`) geldiyse yolu izler. Hap glifi `araba`. */
   arac?: boolean;
+  /** #904 KK3: gerçek yol verisi yok (rota gelmedi ya da bacağın yolu alınamadı) — kuş uçuşu tahmini çizildi. Görünüme etkisi yok. */
+  tahmini?: boolean;
   /** 3 dp, kenarsız, oksuz — #91'den beri yalnız kuş uçuşu (`kesik`) ince; diğer günlerin rotası hiç çizilmez. */
   ince?: boolean;
   /** #667 (Plan v13 genel bakış): düz 4 dp tek renk katmanı — gölgesiz, kenarsız, oksuz, hapsız. */
@@ -175,6 +188,14 @@ export type HaritaProps = {
   hap?: GunHapi | null;
   /** #101 KK2: bacak hapının üstünde ulaşım seçicisi; yoksa yok. */
   secici?: HaritaSecici | null;
-  /** #310 KK5: `gezi` = gezi günü stili (ara sokak adları açık); varsayılan açık stil. Yalnız mobil (web `mapId`). */
-  stil?: 'acik' | 'gezi';
+  /**
+   * #310 KK5: `gezi` = gezi günü stili (ara sokak adları açık); varsayılan açık stil. #909 KK1: `haritadan` = açık stil + Google'ın
+   * gezilecek yer, ibadet yeri ve park ikonları ile adları soluk (Yer ekle ve sihirbaz). Yalnız mobil (web `mapId`).
+   */
+  stil?: 'acik' | 'gezi' | 'haritadan';
+  /**
+   * #909 KK1 · KK6: haritadaki bir Google yerine (POI) dokunuldu — YALNIZ `place_id` iletilir (ad, konum ve tür Google'ın
+   * dokunuş olayından alınmaz; mevcut yer kartı akışı Edge Function'dan getirir). Verilmezse POI dokunuşu dinlenmez.
+   */
+  onYerBas?: (placeId: string) => void;
 };

@@ -51,6 +51,8 @@ export const anaV5 = {
   ikincil: '#5B6178',
   cizgi: '#E4E7EE',
   satirZemin: '#F6F7FA',
+  /** #901 (UX önerileri kanvası `Ana_v30_AramaAlani`): "Nereye gitmek istersin?" kutusunun açık lacivert alanı. */
+  aramaAlani: '#EEF1FA',
   /** "Sıradaki adım: …" turuncusu. */
   adim: '#C25200',
   /** Profil dairesi ve kapaksız küçük kapak zemini. */
@@ -84,6 +86,18 @@ export const yerEkleV18 = {
   gunsuz: '#C4C9D4',
   /** #776 KK1 (`YerEkle_v18_Listende`): "Çıkar" düğmesinin 1,5 pt gri çerçevesi. */
   cikarKenar: '#D5DAE5',
+} as const;
+
+/** #908 (UX önerileri kanvası `Harita_v32_Secili` · `Harita_v32_Zoom`): harita seçili durumu ve yakınlığa göre pinler. */
+export const haritaV32 = {
+  /** Seçili yerin liste satırı zemini (açık mavi). */
+  seciliSatir: '#EEF3FF',
+  /** Seçili satırın 3 pt sol çizgisi. */
+  seciliCizgi: '#2F5BD3',
+  /** Seçili (lacivert) pinin ikinci satırı ("Çarşı · ~4 dk"). */
+  seciliAlt: '#C9D2F2',
+  /** Orta seviyede numaralı dairenin yanındaki kısa ad. */
+  pinAdi: '#2B3245',
 } as const;
 
 /** #405 alt menü sekme renkleri (`AltMenu`); #308 KK7 seyahat içi menü de aynı. */
@@ -363,4 +377,50 @@ export const cantaV20 = {
     { zemin: '#152A6B', harf: '#FFFFFF' },
     { zemin: '#E3F4EC', harf: '#0E7A52' },
   ],
+} as const;
+
+/**
+ * #900 · #932 (UX önerileri kanvası r40 not `nCanta29`, r46 `Canta_v36_*`): çanta kategori renkleri tek yerde — bant zemini
+ * ve bandın yazı/ikon/artı rengi. Kullanıcının kategorileri ve "Diğer" gri (`diger`). Kanvastaki tablodan birebir; anahtarlar
+ * `canta_kategorileri()` ile aynı.
+ */
+export const cantaKategori: Record<string, { zemin: string; yazi: string }> = {
+  elektronik: { zemin: '#E6EEFA', yazi: '#2F5BD3' },
+  kamp_ekipmani: { zemin: '#E3F4EC', yazi: '#0E7A52' },
+  kisisel_bakim: { zemin: '#F3E8FA', yazi: '#7B4FE0' },
+  kiyafet: { zemin: '#FFF1DC', yazi: '#9A5B00' },
+  belgeler: { zemin: '#EEF0F4', yazi: '#4A5060' },
+  saglik: { zemin: '#FDE8E8', yazi: '#C53B3B' },
+  plaj: { zemin: '#E2F4FA', yazi: '#1A7FA3' },
+  bebek: { zemin: '#FFF1E6', yazi: '#C9590A' },
+  cocuk: { zemin: '#FFF6D6', yazi: '#8A6A00' },
+  yiyecek: { zemin: '#FFEEDB', yazi: '#A65A00' },
+  diger: { zemin: '#EEF0F4', yazi: '#4A5060' },
+};
+
+/**
+ * #932 (UX önerileri kanvası r46 `Canta_v36_ProfilGruplu` · `Canta_v36_KategoriyeEkle`): bant artısının gölgesi (0 1 2, Lacivert
+ * %12), satırdaki gezi türü etiketinin çerçevesi ve "Hangi gezilerde?" seçili olmayan hapın çerçevesi, yeni eklenen satırın açık
+ * yeşil zemini ve "Eklendi" yeşili.
+ */
+export const cantaV36 = {
+  golge: '#0E1430',
+  etiketKenar: '#D5DAE5',
+  eklendiZemin: '#F2FAF6',
+  eklendi: '#0E7A52',
+} as const;
+
+/**
+ * #903 KK1 (UX önerileri kanvası `YerEkle_v31_GuneYerlestir`): "Hangi güne koyalım?" koyu bildirimi. Zemin Gece, tik dairesi ve
+ * "Geri al" Mandalina; ikincil metin, kutu çizgisi, önerilen gün çerçevesi ve alt yazısı.
+ */
+export const guneYerlestirV31 = {
+  zemin: '#0E1430',
+  vurgu: '#FF7A1A',
+  tik: '#0E1430',
+  metin: '#FFFFFF',
+  ikincil: '#B5BCD0',
+  kutuCizgi: '#3A4466',
+  onerilenCizgi: '#F0A020',
+  onerilenAlt: '#FFD9B8',
 } as const;

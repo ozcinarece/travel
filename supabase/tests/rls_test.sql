@@ -1035,7 +1035,7 @@ end $$;
 -- `dakika`, şehrin editör kapağını (adla eşleşen yayınlı şehir) döner. Tablo istemciye kapalı; görsel kovası özel.
 reset role;
 insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif)
-values ('66766766-0000-4000-8000-000000000001', 'İzmir', 'izmir-667', 38.42, 27.14, true, 'https://upload.wikimedia.org/izmir.jpg', '{"yazar": "Y", "lisans": "CC BY-SA 4.0"}');
+values ('66766766-0000-4000-8000-000000000001', 'İzmir', 'izmir-667', 38.42, 27.14, true, 'https://upload.wikimedia.org/wikipedia/commons/izmir.jpg', '{"yazar": "Y", "lisans": "CC BY-SA 4.0"}');
 select set_config('test.davet_trip', (select id::text from public.trips where city_place_id = 'ChIJ-izmir'), false);
 set role anon;
 select pg_temp.as_user(null);
@@ -1043,7 +1043,7 @@ do $$
 declare o jsonb := public.davet_ozeti(current_setting('test.davet_token'));
 begin
   assert o -> 'kart' = 'null'::jsonb, 'kart yazılmadan null';
-  assert (o ->> 'kapak_url') = 'https://upload.wikimedia.org/izmir.jpg' and (o -> 'kapak_atif' ->> 'yazar') = 'Y', 'şehrin kapağı ve atfı: ' || o::text;
+  assert (o ->> 'kapak_url') = 'https://upload.wikimedia.org/wikipedia/commons/izmir.jpg' and (o -> 'kapak_atif' ->> 'yazar') = 'Y', 'şehrin kapağı ve atfı: ' || o::text;
   assert (o -> 'gunler' -> 0 ->> 'etkin') = '0' and (o -> 'gunler' -> 0 ->> 'dakika') = '0', 'gün yedeği: etkin ve dakika';
   assert o -> 'lat' is null and o -> 'lng' is null, 'özet konum taşımaz';
 end $$;
@@ -1856,7 +1856,7 @@ select pg_temp.hata_bekle($$insert into public.gezi_duraklari (gezi_gun_id, sira
 do $$ begin assert not exists (select 1 from public.geziler where slug = 'hat-gelis-bozuk'), 'KK1: bozuk gelis iz bırakmaz'; end $$;
 
 -- p_yeniden: taslağı yeniden yazar (kimlik, kapak ve sıra kalır; yayın tarihi sıfırlanır).
-update public.geziler set kapak_url = 'https://ornek/kapak.webp', sira = 7, yayin_at = now() + interval '3 days' where slug = 'hat-eskisehir';
+update public.geziler set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/kapak.webp', sira = 7, yayin_at = now() + interval '3 days' where slug = 'hat-eskisehir';
 do $$
 declare
   v_id uuid := (select id from public.geziler where slug = 'hat-eskisehir');
@@ -1865,7 +1865,7 @@ declare
 begin
   select * into g from public.geziler where slug = 'hat-eskisehir';
   assert g.id = v_id and (r ->> 'yeniden')::boolean and (r ->> 'gun_sayisi')::int = 1 and (r ->> 'mekan_sayisi')::int = 2, format('yeniden: %s', r);
-  assert not g.yayin and g.yayin_at is null and g.kapak_url = 'https://ornek/kapak.webp' and g.sira = 7, 'taslak kalır, kapak ve sıra korunur';
+  assert not g.yayin and g.yayin_at is null and g.kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/kapak.webp' and g.sira = 7, 'taslak kalır, kapak ve sıra korunur';
   assert (select count(*) from public.gezi_gunleri where gezi_id = v_id) = 1, 'eski günler silindi';
 end $$;
 
@@ -4470,16 +4470,16 @@ delete from public.sehirler where id = '66300000-0000-4000-8000-000000000001';
 -- Okuma ve yazma satırın mevcut kuralıyla aynı: yayındaki satırın atfı herkese görünür, taslağınki görünmez; yalnız admin yazar.
 -- Biçim denetimi: yalnız yazar / lisans / kaynak_url, yazar zorunlu, kaynak https.
 insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif) values
-  ('34500000-0000-4000-8000-000000000001', 'Atıf Açık', 'atif-acik', 39.7, 30.5, true, 'sehirler/a.webp',
+  ('34500000-0000-4000-8000-000000000001', 'Atıf Açık', 'atif-acik', 39.7, 30.5, true, 'https://upload.wikimedia.org/wikipedia/commons/sehirler-a.webp',
     '{"yazar": "Ayşe Y.", "lisans": "CC BY-SA 4.0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:A.jpg"}'),
-  ('34500000-0000-4000-8000-000000000002', 'Atıf Taslak', 'atif-taslak', 39.7, 30.5, false, 'sehirler/b.webp', '{"yazar": "Tripmate"}');
+  ('34500000-0000-4000-8000-000000000002', 'Atıf Taslak', 'atif-taslak', 39.7, 30.5, false, 'https://upload.wikimedia.org/wikipedia/commons/sehirler-b.webp', '{"yazar": "Tripmate"}');
 insert into public.yerler (id, sehir_id, ad, lat, lng, yayin, kapak_url, kapak_atif) values
-  ('34500000-0000-4000-8000-000000000011', '34500000-0000-4000-8000-000000000001', 'Yayındaki yer', 39.7, 30.5, true, 'yerler/a.webp',
+  ('34500000-0000-4000-8000-000000000011', '34500000-0000-4000-8000-000000000001', 'Yayındaki yer', 39.7, 30.5, true, 'https://upload.wikimedia.org/wikipedia/commons/yerler-a.webp',
     '{"yazar": "Ali K.", "lisans": "CC0", "kaynak_url": null}'),
-  ('34500000-0000-4000-8000-000000000012', '34500000-0000-4000-8000-000000000001', 'Taslak yer', 39.7, 30.5, false, 'yerler/b.webp',
+  ('34500000-0000-4000-8000-000000000012', '34500000-0000-4000-8000-000000000001', 'Taslak yer', 39.7, 30.5, false, 'https://upload.wikimedia.org/wikipedia/commons/yerler-b.webp',
     '{"yazar": "Tripmate"}');
 insert into public.geziler (id, sehir_id, baslik, slug, yayin, kapak_url, kapak_atif) values
-  ('34500000-0000-4000-8000-000000000021', '34500000-0000-4000-8000-000000000001', 'Yayındaki gezi', 'atif-gezi-acik', true, 'geziler/a.webp',
+  ('34500000-0000-4000-8000-000000000021', '34500000-0000-4000-8000-000000000001', 'Yayındaki gezi', 'atif-gezi-acik', true, 'https://upload.wikimedia.org/wikipedia/commons/geziler-a.webp',
     '{"yazar": "Veli D.", "lisans": "CC BY 2.0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:B.jpg"}'),
   ('34500000-0000-4000-8000-000000000022', '34500000-0000-4000-8000-000000000001', 'Taslak gezi', 'atif-gezi-taslak', false, null, null);
 -- Biçim dışı atıf reddedilir (tablo sahibi için de).
@@ -4505,7 +4505,7 @@ select pg_temp.as_user('26200000-0000-4000-8000-000000000001');
 update public.geziler set kapak_atif = '{"yazar": "Saldırgan"}' where slug = 'atif-gezi-acik';
 update public.sehirler set kapak_atif = null where slug = 'atif-acik';
 select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
-update public.yerler set kapak_url = 'yerler/c.webp', kapak_atif = '{"yazar": "Tripmate"}' where id = '34500000-0000-4000-8000-000000000012';
+update public.yerler set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/yerler-c.webp', kapak_atif = '{"yazar": "Tripmate"}' where id = '34500000-0000-4000-8000-000000000012';
 update public.geziler set kapak_atif = null where slug = 'atif-gezi-taslak';
 reset role;
 do $$
@@ -4513,7 +4513,7 @@ begin
   assert (select kapak_atif ->> 'yazar' from public.yerler where id = '34500000-0000-4000-8000-000000000011') = 'Ali K.', '#345: anon atıf yazamaz';
   assert (select kapak_atif ->> 'yazar' from public.geziler where slug = 'atif-gezi-acik') = 'Veli D.', '#345: sıradan hesap atıf yazamaz';
   assert (select kapak_atif is not null from public.sehirler where slug = 'atif-acik'), '#345: sıradan hesap atfı silemez';
-  assert (select kapak_url = 'yerler/c.webp' and kapak_atif = '{"yazar": "Tripmate"}' from public.yerler where id = '34500000-0000-4000-8000-000000000012'),
+  assert (select kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/yerler-c.webp' and kapak_atif = '{"yazar": "Tripmate"}' from public.yerler where id = '34500000-0000-4000-8000-000000000012'),
     '#345: admin kapağı değiştirir, atıf Tripmate olur';
 end $$;
 -- #345 KK2: içerik hattı Commons kapağını yazar. Boş kapak yazılır; dolu kapak yalnız taslak satırda ve Commons'tan
@@ -4521,7 +4521,7 @@ end $$;
 insert into public.yerler (id, sehir_id, ad, lat, lng, yayin, place_id, kapak_url, kapak_atif) values
   ('34500000-0000-4000-8000-000000000013', '34500000-0000-4000-8000-000000000001', 'Kapaksız taslak', 39.7, 30.5, false, 'ChIJ_345_bos', null, null),
   ('34500000-0000-4000-8000-000000000014', '34500000-0000-4000-8000-000000000002', 'Başka şehir', 39.7, 30.5, false, 'ChIJ_345_bos', null, null),
-  ('34500000-0000-4000-8000-000000000015', '34500000-0000-4000-8000-000000000001', 'Commons taslak', 39.7, 30.5, false, 'ChIJ_345_commons', 'https://eski',
+  ('34500000-0000-4000-8000-000000000015', '34500000-0000-4000-8000-000000000001', 'Commons taslak', 39.7, 30.5, false, 'ChIJ_345_commons', 'https://upload.wikimedia.org/wikipedia/commons/eski.jpg',
     '{"yazar": "Eski", "lisans": "CC0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:Eski.jpg"}');
 update public.yerler set place_id = 'ChIJ_345_tripmate' where id = '34500000-0000-4000-8000-000000000012';
 update public.yerler set place_id = 'ChIJ_345_yayinda' where id = '34500000-0000-4000-8000-000000000011';
@@ -4532,22 +4532,22 @@ declare
 begin
   r := public.icerik_kapak_yaz(jsonb_build_object(
     'sehir_slug', 'atif-acik', 'gezi_slug', 'atif-gezi-taslak',
-    'gezi', jsonb_build_object('kapak_url', 'https://yeni/g', 'kapak_atif', a),
-    'sehir', jsonb_build_object('kapak_url', 'https://yeni/s', 'kapak_atif', a),
+    'gezi', jsonb_build_object('kapak_url', 'https://upload.wikimedia.org/wikipedia/commons/yeni-g.jpg', 'kapak_atif', a),
+    'sehir', jsonb_build_object('kapak_url', 'https://upload.wikimedia.org/wikipedia/commons/yeni-s.jpg', 'kapak_atif', a),
     'yerler', jsonb_build_array(
-      jsonb_build_object('place_id', 'ChIJ_345_bos', 'kapak_url', 'https://yeni/1', 'kapak_atif', a),
-      jsonb_build_object('place_id', 'ChIJ_345_commons', 'kapak_url', 'https://yeni/2', 'kapak_atif', a),
-      jsonb_build_object('place_id', 'ChIJ_345_tripmate', 'kapak_url', 'https://yeni/3', 'kapak_atif', a),
-      jsonb_build_object('place_id', 'ChIJ_345_yayinda', 'kapak_url', 'https://yeni/4', 'kapak_atif', a))));
+      jsonb_build_object('place_id', 'ChIJ_345_bos', 'kapak_url', 'https://upload.wikimedia.org/wikipedia/commons/yeni-1.jpg', 'kapak_atif', a),
+      jsonb_build_object('place_id', 'ChIJ_345_commons', 'kapak_url', 'https://upload.wikimedia.org/wikipedia/commons/yeni-2.jpg', 'kapak_atif', a),
+      jsonb_build_object('place_id', 'ChIJ_345_tripmate', 'kapak_url', 'https://upload.wikimedia.org/wikipedia/commons/yeni-3.jpg', 'kapak_atif', a),
+      jsonb_build_object('place_id', 'ChIJ_345_yayinda', 'kapak_url', 'https://upload.wikimedia.org/wikipedia/commons/yeni-4.jpg', 'kapak_atif', a))));
   assert (r ->> 'yazilan')::int = 3, '#345 KK2: gezi + 2 yer yazılır, sonuç ' || r::text;
   assert jsonb_array_length(r -> 'atlanan') = 3, '#345 KK2: yayındaki şehir, Tripmate ve yayındaki yer atlanır';
-  assert (select kapak_url = 'https://yeni/g' and kapak_atif = a from public.geziler where slug = 'atif-gezi-taslak'), '#345 KK2: boş gezi kapağı yazılır';
-  assert (select kapak_url = 'sehirler/a.webp' from public.sehirler where slug = 'atif-acik'), '#345 KK2: yayındaki şehrin kapağı ezilmez';
-  assert (select kapak_url = 'https://yeni/1' from public.yerler where id = '34500000-0000-4000-8000-000000000013'), '#345 KK2: boş yer kapağı yazılır';
+  assert (select kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/yeni-g.jpg' and kapak_atif = a from public.geziler where slug = 'atif-gezi-taslak'), '#345 KK2: boş gezi kapağı yazılır';
+  assert (select kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/sehirler-a.webp' from public.sehirler where slug = 'atif-acik'), '#345 KK2: yayındaki şehrin kapağı ezilmez';
+  assert (select kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/yeni-1.jpg' from public.yerler where id = '34500000-0000-4000-8000-000000000013'), '#345 KK2: boş yer kapağı yazılır';
   assert (select kapak_url is null from public.yerler where id = '34500000-0000-4000-8000-000000000014'), '#345 KK2: başka şehirdeki aynı place_id yazılmaz';
-  assert (select kapak_url = 'https://yeni/2' from public.yerler where id = '34500000-0000-4000-8000-000000000015'), '#345 KK2: taslaktaki Commons kapağı yenilenir';
-  assert (select kapak_url = 'yerler/c.webp' from public.yerler where id = '34500000-0000-4000-8000-000000000012'), '#345 KK2: Ece''nin (Tripmate) kapağı ezilmez';
-  assert (select kapak_url = 'yerler/a.webp' from public.yerler where id = '34500000-0000-4000-8000-000000000011'), '#345 KK2: yayındaki yerin kapağı ezilmez';
+  assert (select kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/yeni-2.jpg' from public.yerler where id = '34500000-0000-4000-8000-000000000015'), '#345 KK2: taslaktaki Commons kapağı yenilenir';
+  assert (select kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/yerler-c.webp' from public.yerler where id = '34500000-0000-4000-8000-000000000012'), '#345 KK2: Ece''nin (Tripmate) kapağı ezilmez';
+  assert (select kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/yerler-a.webp' from public.yerler where id = '34500000-0000-4000-8000-000000000011'), '#345 KK2: yayındaki yerin kapağı ezilmez';
 end $$;
 select pg_temp.hata_bekle($$select public.icerik_kapak_yaz('{"sehir_slug": "yok-boyle"}')$$, '22023');
 set role authenticated;
@@ -5009,13 +5009,23 @@ begin
     '#707: geniş kapak dönmez, görsel ve atıf aynı (karo) fotoğrafın: ' || o::text;
 end $$;
 reset role;
--- Şehir yayında değilse kapak yok (25 km içindeki "Roma 432" kapaksız); özet yine döner.
+-- #928 (#895 kuralı): şehir taslakta da olsa atıflı kapağı döner (`sehir_kapaklari()` ile aynı); atıfsız kapak dönmez
+-- (25 km içindeki "Roma 432" kapaksız); özet yine döner.
 update public.sehirler set yayin = false where id = '43200000-0000-4000-8000-0000000000c1';
 set role anon;
 do $$
 declare o jsonb := public.paylasim_onizleme(current_setting('test.paylasim_token'));
 begin
-  assert o ->> 'sehir' = 'Roma' and o -> 'kapak_url' = 'null'::jsonb and o -> 'kapak_atif' = 'null'::jsonb, '#432 KK4: yayında olmayan şehrin kapağı dönmez: ' || o::text;
+  assert o ->> 'kapak_url' = 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Roma.jpg/1280px-Roma.jpg'
+     and o #>> '{kapak_atif,yazar}' = 'Ali Veli', '#928: taslak şehrin atıflı kapağı döner: ' || o::text;
+end $$;
+reset role;
+update public.sehirler set kapak_atif = null where id = '43200000-0000-4000-8000-0000000000c1';
+set role anon;
+do $$
+declare o jsonb := public.paylasim_onizleme(current_setting('test.paylasim_token'));
+begin
+  assert o ->> 'sehir' = 'Roma' and o -> 'kapak_url' = 'null'::jsonb and o -> 'kapak_atif' = 'null'::jsonb, '#928: atıfsız kapak dönmez: ' || o::text;
 end $$;
 reset role;
 delete from public.sehirler where id = '43200000-0000-4000-8000-0000000000c1';
@@ -7774,7 +7784,7 @@ update public.kapak_onerileri set durum = 'onaylandi';
 select pg_temp.hata_bekle($$insert into public.kapak_onerileri (sehir_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
   values ('88200000-0000-4000-8000-000000000011', 1, 'sehir/kapak-882/aaaaaaaaaaaaaaaaaaaaaaaa.webp', 'pexels',
   'https://images.pexels.com/photos/1/a.jpg', 'https://www.pexels.com/photo/x-1/', 'Pexels', 'Y', 'Foto: Y')$$, '42501');
-select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://p.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
   (select id from public.kapak_onerileri limit 1)), '42501');
 select pg_temp.hata_bekle($$insert into storage.objects (bucket_id, name) values ('kapak-aday', 'gezi/x/aaaaaaaaaaaaaaaaaaaaaaaa.webp')$$, '42501');
 reset role;
@@ -7790,15 +7800,37 @@ do $$ begin
   assert exists (select 1 from storage.objects where bucket_id = 'kapak-aday'), '#882 KK2: admin aday kovasını okur';
 end $$;
 select pg_temp.hata_bekle($$select public.icerik_kapak_onerisi_yaz('{}')$$, '42501');
-select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://p.supabase.co/storage/v1/object/public/icerik/geziler/baska.webp')$$,
+-- #891 KK6: admin de aday kovasına yazamaz, değiştiremez, silemez (yalnız hat, service_role).
+select pg_temp.hata_bekle($$insert into storage.objects (bucket_id, name) values ('kapak-aday', 'gezi/x/bbbbbbbbbbbbbbbbbbbbbbbb.webp')$$, '42501');
+do $$ declare n integer; begin
+  update storage.objects set name = 'gezi/x/cccccccccccccccccccccccc.webp' where bucket_id = 'kapak-aday';
+  get diagnostics n = row_count;
+  assert n = 0, '#891 KK6: admin aday kovasındaki dosyayı değiştiremez';
+  delete from storage.objects where bucket_id = 'kapak-aday';
+  get diagnostics n = row_count;
+  assert n = 0, '#891 KK6: admin aday kovasından silemez';
+end $$;
+-- #891 KK5/KK6: adres projenin kendi alt alan adına sabit (JWT `iss`). `iss` yokken doğru biçimli adres de reddedilir.
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+  (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
+-- #933 KK4: `iss` `set_config(..., false)` ile eklenir, yani işlem bitince düşmez, oturumda kalır. Sonraki testler
+-- claim'leri `pg_temp.as_user` ile baştan kurar (yalnız `sub` ve `is_anonymous`); `iss` ilk `as_user` çağrısında silinir.
+select set_config('request.jwt.claims', (current_setting('request.jwt.claims')::jsonb || '{"iss": "https://xwqeobelyeuzoxyuvauw.supabase.co/auth/v1"}')::text, false);
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://baska.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+  (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'http://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+  (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://xwqeobelyeuzoxyuvauw.supabase.co.kotu.com/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+  (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/geziler/baska.webp')$$,
   (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
 select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://kotu.ornek.com/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
   (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
-select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://p.supabase.co/storage/v1/object/public/icerik/kapak/oneri/x/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/x/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
   (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), '22023');
 select public.kapak_onerisi_onayla((select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null),
-  'https://p.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp');
-select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://p.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
+  'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp');
+select pg_temp.hata_bekle(format($$select public.kapak_onerisi_onayla(%L, 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/gezi/kapak-882-gezi/0123456789abcdef01234567.webp')$$,
   (select id from public.kapak_onerileri where kaynak = 'commons' and gezi_id is not null)), 'P0002');
 -- KK3 "Hiçbiri": şehrin bekleyenleri reddedilir.
 update public.kapak_onerileri set durum = 'reddedildi' where sehir_id = '88200000-0000-4000-8000-000000000011' and durum = 'bekliyor';
@@ -7891,5 +7923,222 @@ do $$ begin
 end $$;
 delete from public.trips where id = :'v_trip';
 delete from auth.users where id in (:V1, :V2, :V3);
+
+-- ---------------------------------------------------------------- #869 KK7: profil Geziler zaman çizelgesi
+-- `profil_ozeti` gezide ilk 3 durağın kimliği (`duraklar`), sohbet fotoğraflarının yolu (`fotolar`, en yeni 3) ve hazır gezi
+-- kapağı (`kapak`). Durak ve fotoğraf yalnız izleyenin üyesi olduğu gezide; kapak yayınlı hazır gezinin (herkese açık içerik).
+-- G1 (Ece) G1 gezisini kurdu, G2 (Deniz) katıldı; G2 gezisi Ece'nin tek başına, hazır geziden.
+\set G1 '''86970000-0000-4000-8000-0000000000a1'''
+\set G2 '''86970000-0000-4000-8000-0000000000b2'''
+reset role;
+insert into auth.users (id, is_anonymous) values (:G1, false), (:G2, false);
+insert into public.profiles (id, name, username) values (:G1, 'Ece', 'ece869'), (:G2, 'Deniz', 'deniz869');
+insert into public.trips (id, owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date) values
+  ('86970000-0000-4000-8000-000000000001', :G1, 'ChIJ-bolu-869', 'Bolu', 'TR', 40.735, 31.608, 'Europe/Istanbul', current_date - 40, current_date - 39),
+  ('86970000-0000-4000-8000-000000000002', :G1, 'ChIJ-mardin-869', 'Mardin', 'TR', 37.31, 40.74, 'Europe/Istanbul', current_date - 90, current_date - 89);
+insert into public.members (trip_id, user_id, display_name) values ('86970000-0000-4000-8000-000000000001', :G2, 'Deniz');
+-- G1 durakları: 1. gün b, a (sıra anahtarıyla a önce), atlanan c; 2. gün d; 2. gün e (4. durak, dönmez).
+insert into public.places (id, trip_id, place_id, lat, lng) values
+  ('86970000-0000-4000-8000-0000000000f1', '86970000-0000-4000-8000-000000000001', 'ChIJ-869-golcuk', 40.70, 31.60),
+  ('86970000-0000-4000-8000-0000000000f2', '86970000-0000-4000-8000-000000000001', 'ChIJ-869-abant', 40.60, 31.28),
+  ('86970000-0000-4000-8000-0000000000f3', '86970000-0000-4000-8000-000000000001', 'ChIJ-869-atlanan', 40.61, 31.29),
+  ('86970000-0000-4000-8000-0000000000f4', '86970000-0000-4000-8000-000000000001', 'ChIJ-869-kokez', 40.80, 31.70),
+  ('86970000-0000-4000-8000-0000000000f5', '86970000-0000-4000-8000-000000000001', 'ChIJ-869-dorduncu', 40.81, 31.71),
+  ('86970000-0000-4000-8000-0000000000f6', '86970000-0000-4000-8000-000000000002', 'ChIJ-869-mardin-yer', 37.31, 40.74);
+insert into public.stops (trip_id, day_id, place_ref, order_key, minutes, skipped)
+select p.trip_id, (select d.id from public.days d where d.trip_id = p.trip_id and d.index = v.gun), p.id, v.sira, 60, v.atla
+from public.places p
+join (values ('f1', 1, 'b', false), ('f2', 1, 'a', false), ('f3', 1, 'aa', true), ('f4', 2, 'a', false), ('f5', 2, 'b', false), ('f6', 1, 'a', false))
+  v (son, gun, sira, atla) on p.id = ('86970000-0000-4000-8000-0000000000' || v.son)::uuid;
+-- G1 sohbeti: 4 fotoğraf (en yeni 3 döner), silinmiş fotoğraf ve metin mesajı dönmez. G2'de 1 fotoğraf.
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000001', :G1, 'foto', '86970000-0000-4000-8000-000000000001/1.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000001', :G2, 'foto', '86970000-0000-4000-8000-000000000001/2.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000001', :G1, 'foto', '86970000-0000-4000-8000-000000000001/3.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000001', :G1, 'foto', '86970000-0000-4000-8000-000000000001/silinen.jpg');
+update public.mesajlar set silindi_at = now() where foto_yolu like '%/silinen.jpg';
+insert into public.mesajlar (trip_id, user_id, tur, metin) values ('86970000-0000-4000-8000-000000000001', :G2, 'metin', 'Gölcük çok güzeldi');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000001', :G2, 'foto', '86970000-0000-4000-8000-000000000001/4.jpg');
+insert into public.mesajlar (trip_id, user_id, tur, foto_yolu) values ('86970000-0000-4000-8000-000000000002', :G1, 'foto', '86970000-0000-4000-8000-000000000002/m.jpg');
+-- G2 hazır geziden: önce taslak (yayınsız) bir gezinin olayı, sonra yayınlı ve kapaklı gezinin; başkasının olayı sayılmaz.
+insert into public.sehirler (id, ad, slug, lat, lng, yayin) values ('86970000-0000-4000-8000-0000000000c1', 'Mardin 869', 'mardin-869', 37.31, 40.74, true);
+insert into public.geziler (id, sehir_id, baslik, slug, kapak_url, yayin) values
+  ('86970000-0000-4000-8000-0000000000d1', '86970000-0000-4000-8000-0000000000c1', 'Taslak', 'taslak-869', 'https://upload.wikimedia.org/wikipedia/commons/taslak.jpg', false),
+  ('86970000-0000-4000-8000-0000000000d2', '86970000-0000-4000-8000-0000000000c1', 'Mardin''de iki gün', 'mardin-869-gezi', 'https://upload.wikimedia.org/wikipedia/commons/mardin.jpg', true),
+  ('86970000-0000-4000-8000-0000000000d3', '86970000-0000-4000-8000-0000000000c1', 'Başka', 'baska-869', 'https://upload.wikimedia.org/wikipedia/commons/baska.jpg', true);
+insert into public.olaylar (user_id, tur, hedef_id, meta, created_at) values
+  (:G1, 'gezi_alindi', '86970000-0000-4000-8000-0000000000d1', '{"seyahat": "86970000-0000-4000-8000-000000000002"}', now() - interval '3 minutes'),
+  (:G2, 'gezi_alindi', '86970000-0000-4000-8000-0000000000d3', '{"seyahat": "86970000-0000-4000-8000-000000000002"}', now() - interval '2 minutes'),
+  (:G1, 'gezi_alindi', '86970000-0000-4000-8000-0000000000d2', '{"seyahat": "86970000-0000-4000-8000-000000000002", "yeni_seyahat": true}', now() - interval '1 minute');
+set role authenticated;
+-- Kendi profilinde: iki gezide de durak ve fotoğraf; kapak yalnız hazır geziden kurulanda.
+select pg_temp.as_user(:G1);
+do $$
+declare
+  o jsonb := public.profil_ozeti('86970000-0000-4000-8000-0000000000a1');
+  bolu jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Bolu');
+  mardin jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Mardin');
+begin
+  assert bolu -> 'duraklar' = '["ChIJ-869-abant", "ChIJ-869-golcuk", "ChIJ-869-kokez"]'::jsonb, '#869 KK7: ilk 3 durak, gün ve sıraya göre, atlanan yok: ' || (bolu -> 'duraklar')::text;
+  assert bolu -> 'fotolar' = '["86970000-0000-4000-8000-000000000001/4.jpg", "86970000-0000-4000-8000-000000000001/3.jpg", "86970000-0000-4000-8000-000000000001/2.jpg"]'::jsonb,
+    '#869 KK7: en yeni 3 sohbet fotoğrafı, silinen yok: ' || (bolu -> 'fotolar')::text;
+  assert bolu -> 'kapak' = 'null'::jsonb, '#869 KK7: hazır geziden olmayan gezide kapak yok';
+  assert mardin -> 'kapak' = '"https://upload.wikimedia.org/wikipedia/commons/mardin.jpg"'::jsonb, '#869 KK7: yayınlı hazır gezinin kapağı (taslak ve başkasının olayı değil): ' || (mardin -> 'kapak')::text;
+  assert mardin -> 'duraklar' = '["ChIJ-869-mardin-yer"]'::jsonb and jsonb_array_length(mardin -> 'fotolar') = 1, '#869 KK7: kendi tek başına gezisi';
+end $$;
+-- Arkadaşın profilinde: birlikte gidilen gezide durak ve fotoğraf; katılmadığı gezide yok (kapak herkese açık içerik).
+select pg_temp.as_user(:G2);
+do $$
+declare
+  o jsonb := public.profil_ozeti('86970000-0000-4000-8000-0000000000a1');
+  bolu jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Bolu');
+  mardin jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Mardin');
+begin
+  assert (bolu ->> 'uyesiyim')::boolean and jsonb_array_length(bolu -> 'duraklar') = 3 and jsonb_array_length(bolu -> 'fotolar') = 3, '#869 KK7: birlikte gidilen gezi: ' || bolu::text;
+  assert not (mardin ->> 'uyesiyim')::boolean and mardin -> 'duraklar' = '[]'::jsonb and mardin -> 'fotolar' = '[]'::jsonb,
+    '#869 KK7: katılmadığı gezinin durağı ve fotoğrafı dönmez: ' || mardin::text;
+  assert mardin -> 'kapak' = '"https://upload.wikimedia.org/wikipedia/commons/mardin.jpg"'::jsonb, '#869 KK7: hazır gezi kapağı arkadaşta da';
+  -- Sohbet kovası yalnız üyeye açık: katılmadığı gezinin fotoğraf yolu zaten dönmüyor.
+  assert not public.fis_seyahat_uyesi('86970000-0000-4000-8000-000000000002/m.jpg'), '#869 KK7: katılmadığı gezinin kovası kapalı';
+end $$;
+-- Harita "yalnız ben" → arkadaş gezileri hiç görmez (#600 ile aynı).
+select pg_temp.as_user(:G1);
+update public.profiles set map_visibility = 'me' where id = auth.uid();
+select pg_temp.as_user(:G2);
+do $$ begin
+  assert public.profil_ozeti('86970000-0000-4000-8000-0000000000a1') -> 'geziler' = '[]'::jsonb, '#869 KK7: gizli haritada gezi yok';
+end $$;
+reset role;
+do $$ begin
+  assert not has_function_privilege('anon', 'public.profil_ozeti(uuid)', 'execute'), '#869 KK7: anon çağıramaz';
+  assert has_function_privilege('authenticated', 'public.profil_ozeti(uuid)', 'execute'), '#869 KK7: hesaplı çağırır';
+end $$;
+delete from public.trips where id::text like '86970000-0000-4000-8000-00000000000%';
+delete from public.geziler where sehir_id = '86970000-0000-4000-8000-0000000000c1';
+delete from public.sehirler where id = '86970000-0000-4000-8000-0000000000c1';
+delete from public.olaylar where user_id in (:G1, :G2);
+delete from auth.users where id in (:G1, :G2);
+
+-- ---------------------------------------------------------------- #895 KK3: taslak şehrin kapağı (yalnız kapak alanları)
+reset role;
+insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif, ozet) values
+  ('89500000-0000-4000-8000-000000000001', 'Bolu895', 'bolu-895', 40.73, 31.61, false, 'https://upload.wikimedia.org/wikipedia/commons/bolu.jpg',
+   '{"yazar": "Tripmate"}', 'Taslak rehber özeti'),
+  ('89500000-0000-4000-8000-000000000002', 'Kapaksız895', 'kapaksiz-895', 41.0, 32.0, false, null, null, null),
+  ('89500000-0000-4000-8000-000000000003', 'Atıfsız895', 'atifsiz-895', 41.2, 32.6, false, 'https://upload.wikimedia.org/wikipedia/commons/atifsiz.jpg', null, null);
+set role authenticated;
+select pg_temp.as_user(:B);
+do $$ begin
+  assert not exists (select 1 from public.sehirler where slug = 'bolu-895'), '#895: taslak şehir tablodan yine okunmaz (rehber taslakta)';
+  assert (select kapak_url from public.sehir_kapaklari() where slug = 'bolu-895') = 'https://upload.wikimedia.org/wikipedia/commons/bolu.jpg', '#895 KK3: taslak şehrin kapağı okunur';
+  assert (select kapak_atif ->> 'yazar' from public.sehir_kapaklari() where slug = 'bolu-895') = 'Tripmate', '#895 KK4: atıf gelir';
+  assert not exists (select 1 from public.sehir_kapaklari() where slug = 'kapaksiz-895'), '#895 KK3: kapaksız şehir dönmez';
+  assert not exists (select 1 from public.sehir_kapaklari() where slug = 'atifsiz-895'), '#895 KK4: atıfsız kapak dönmez';
+  assert (select count(*) from public.sehir_kapaklari() where not public.kapak_atfi_gecerli(kapak_atif)) = 0, '#895: atıf yalnız izinli alanlar';
+end $$;
+set role anon;
+select pg_temp.as_user(:G, true);
+do $$ begin
+  assert (select count(*) from public.sehir_kapaklari() where slug = 'bolu-895') = 1, '#895 KK3: anonim de taslak şehrin kapağını okur';
+end $$;
+reset role;
+do $$ begin
+  -- Yalnız kapak alanları: özet, rehber, place_id, tz, yayın durumu dönmez.
+  assert (select pg_get_function_result('public.sehir_kapaklari()'::regprocedure))
+    = 'TABLE(id uuid, ad text, slug text, lat double precision, lng double precision, kapak_url text, kapak_atif jsonb)', '#895 KK3: yalnız kapak alanları';
+  assert has_function_privilege('anon', 'public.sehir_kapaklari()', 'execute'), '#895: anon çağırır';
+end $$;
+delete from public.sehirler where id in ('89500000-0000-4000-8000-000000000001', '89500000-0000-4000-8000-000000000002', '89500000-0000-4000-8000-000000000003');
+
+-- #928 KK1/KK2: `sehirler`, `geziler`, `yerler` kapak adresi banner kuralıyla (Commons ya da projenin `icerik` kovası).
+-- Google fotoğraf adresi (googleusercontent, maps/places.googleapis.com) ve başka sunucu reddedilir; admin ve hat için de.
+\set S928 '''92800000-0000-4000-8000-000000000001'''
+\set U928 '''92800000-0000-4000-8000-0000000000a1'''
+insert into public.sehirler (id, ad, slug, lat, lng, yayin) values (:S928, 'Şanlıurfa', 'sanliurfa-928', 37.16, 38.79, false);
+insert into public.geziler (id, sehir_id, baslik, slug, yayin) values ('92800000-0000-4000-8000-000000000002', :S928, 'Urfa 928', 'urfa-928', false);
+insert into public.yerler (id, sehir_id, ad, lat, lng, yayin) values ('92800000-0000-4000-8000-000000000003', :S928, 'Balıklıgöl 928', 37.15, 38.78, false);
+select pg_temp.hata_bekle($$update public.sehirler set kapak_url = 'https://lh3.googleusercontent.com/places/abc=w800' where slug = 'sanliurfa-928'$$, '23514');
+select pg_temp.hata_bekle($$update public.sehirler set kapak_url = 'https://lh3.googleusercontent.com/p/AF1QipX' where slug = 'sanliurfa-928'$$, '23514');
+select pg_temp.hata_bekle($$update public.geziler set kapak_url = 'https://maps.googleapis.com/maps/api/place/photo' where slug = 'urfa-928'$$, '23514');
+select pg_temp.hata_bekle($$update public.yerler set kapak_url = 'https://places.googleapis.com/v1/places/x/photos/y/media' where id = '92800000-0000-4000-8000-000000000003'$$, '23514');
+select pg_temp.hata_bekle($$update public.yerler set kapak_url = 'http://ornek.com/k.jpg' where id = '92800000-0000-4000-8000-000000000003'$$, '23514');
+select pg_temp.hata_bekle($$update public.geziler set kapak_url = 'https://upload.wikimedia.org/wikipedia/en/a/ab/Poster.jpg' where slug = 'urfa-928'$$, '23514');
+-- İçerik hattı da Google adresi yazamaz.
+select pg_temp.hata_bekle($$select public.icerik_kapak_yaz(jsonb_build_object('sehir_slug', 'sanliurfa-928', 'gezi_slug', 'urfa-928',
+  'gezi', jsonb_build_object('kapak_url', 'https://lh3.googleusercontent.com/p/x', 'kapak_atif', '{"yazar": "X"}'::jsonb)))$$, '23514');
+-- Admin (BO) de yazamaz; Commons ve kova adresi kabul edilir.
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.hata_bekle($$update public.sehirler set kapak_url = 'https://lh3.googleusercontent.com/p/x' where slug = 'sanliurfa-928'$$, '23514');
+update public.sehirler set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/u/ur/Urfa.jpg/1920px-Urfa.jpg', kapak_atif = '{"yazar": "Tripmate"}' where slug = 'sanliurfa-928';
+update public.geziler set kapak_url = 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/geziler/928/a.webp' where slug = 'urfa-928';
+update public.yerler set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/b/b1/Balikligol.jpg' where id = '92800000-0000-4000-8000-000000000003';
+reset role;
+do $$ begin
+  assert (select kapak_url like 'https://upload.wikimedia.org/wikipedia/commons/%' from public.sehirler where slug = 'sanliurfa-928'), '#928 KK2: Commons kapağı kabul edilir (şehir)';
+  assert (select kapak_url like 'https://xwqeobelyeuzoxyuvauw.supabase.co/%' from public.geziler where slug = 'urfa-928'), '#928 KK2: kova adresi kabul edilir (gezi)';
+  assert (select kapak_url like 'https://upload.wikimedia.org/wikipedia/commons/%' from public.yerler where id = '92800000-0000-4000-8000-000000000003'), '#928 KK2: Commons kapağı kabul edilir (yer)';
+  assert (select count(*) from pg_constraint where conname in ('sehirler_kapak_url_izinli', 'geziler_kapak_url_izinli', 'yerler_kapak_url_izinli') and convalidated) = 3,
+    '#928 KK1: ihlal yokken üç kısıt da doğrulanmış';
+end $$;
+-- #928 KK1 yedek yolu: uyumsuz eski satır varken konan tetikleyici yalnız değişen kapağı denetler (öteki alanlar yazılır).
+create temp table kapak928 (id int primary key, ad text, kapak_url text);
+insert into kapak928 values (1, 'eski', 'https://lh3.googleusercontent.com/p/eski');
+create trigger kapak928_izinli before insert or update of kapak_url on kapak928 for each row execute function public.kapak_adresi_denetle();
+update kapak928 set ad = 'yeni' where id = 1;
+update kapak928 set kapak_url = 'https://upload.wikimedia.org/wikipedia/commons/a.jpg' where id = 1;
+select pg_temp.hata_bekle($$update kapak928 set kapak_url = 'https://lh3.googleusercontent.com/p/x' where id = 1$$, '23514');
+select pg_temp.hata_bekle($$insert into kapak928 values (2, 'x', 'https://maps.googleapis.com/x')$$, '23514');
+do $$ begin assert (select ad = 'yeni' from kapak928 where id = 1), '#928: tetikleyici öteki alan yazımını durdurmaz'; end $$;
+drop table kapak928;
+-- #928 ek: davet özeti şehir kapağını `sehir_kapaklari()` kuralıyla alır: rehberi taslaktaki şehrin atıflı kapağı, aksansız
+-- ad eşleşmesiyle de ("Sanliurfa" = "Şanlıurfa"; konum 25 km dışında). Atıfsız kapak dönmez.
+insert into auth.users (id, is_anonymous) values (:U928, false);
+insert into public.profiles (id, name, username) values (:U928, 'Ece', 'ece928');
+insert into public.trips (id, owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date) values
+  ('92800000-0000-4000-8000-0000000000b1', :U928, 'ChIJ-urfa-928', 'Sanliurfa', 'TR', 10.0, 10.0, 'Europe/Istanbul', current_date + 10, current_date + 11);
+select invite_token as t928 from public.trips where id = '92800000-0000-4000-8000-0000000000b1' \gset
+select set_config('test.t928', :'t928', false);
+set role anon;
+do $$
+declare o jsonb := public.davet_ozeti(current_setting('test.t928'));
+begin
+  assert o ->> 'kapak_url' = 'https://upload.wikimedia.org/wikipedia/commons/thumb/u/ur/Urfa.jpg/1920px-Urfa.jpg'
+     and o -> 'kapak_atif' = '{"yazar": "Tripmate"}'::jsonb, '#928: davet özetinde taslak şehrin atıflı kapağı (aksansız ad): ' || o::text;
+end $$;
+reset role;
+update public.sehirler set kapak_atif = null where slug = 'sanliurfa-928';
+set role anon;
+do $$
+declare o jsonb := public.davet_ozeti(current_setting('test.t928'));
+begin
+  assert o -> 'kapak_url' = 'null'::jsonb and o -> 'kapak_atif' = 'null'::jsonb, '#928: atıfsız kapak davet özetinde dönmez: ' || o::text;
+end $$;
+reset role;
+-- #940 Ürün değişiklik 1: okuma süzgeci. Kısıt/tetikleyiciden önce yazılmış (tetikleyici yedeğinde tabloda kalan) Google
+-- adresli atıflı kapak `sehir_kapaklari()`'ndan ve davet özetinden dönmez. Eski satırı taklit etmek için kısıt geçici kalkar.
+alter table public.sehirler drop constraint sehirler_kapak_url_izinli;
+update public.sehirler set kapak_url = 'https://lh3.googleusercontent.com/p/eski928', kapak_atif = '{"yazar": "Tripmate"}' where slug = 'sanliurfa-928';
+set role anon;
+do $$
+declare o jsonb := public.davet_ozeti(current_setting('test.t928'));
+begin
+  assert not exists (select 1 from public.sehir_kapaklari() k where k.slug = 'sanliurfa-928'), '#940: Google adresli eski kapak sehir_kapaklari()''ndan dönmez';
+  assert o -> 'kapak_url' = 'null'::jsonb and o -> 'kapak_atif' = 'null'::jsonb, '#940: Google adresli eski kapak davet özetinde dönmez: ' || o::text;
+end $$;
+reset role;
+update public.sehirler set kapak_url = null, kapak_atif = null where slug = 'sanliurfa-928';
+alter table public.sehirler add constraint sehirler_kapak_url_izinli
+  check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
+alter table public.sehirler validate constraint sehirler_kapak_url_izinli;
+do $$ begin
+  assert not has_function_privilege('anon', 'public.seyahat_sehir_kapagi(text, double precision, double precision)', 'execute')
+     and not has_function_privilege('authenticated', 'public.seyahat_sehir_kapagi(text, double precision, double precision)', 'execute'),
+    '#928: yardımcı fonksiyon istemciye kapalı';
+  assert public.sehir_adi_sade(' Eskişehir ') = public.sehir_adi_sade('Eskisehir') and public.sehir_adi_sade('İstanbul') = 'istanbul', '#928: sade ad';
+end $$;
+delete from public.trips where id = '92800000-0000-4000-8000-0000000000b1';
+delete from public.yerler where id = '92800000-0000-4000-8000-000000000003';
+delete from public.geziler where id = '92800000-0000-4000-8000-000000000002';
+delete from public.sehirler where id = :S928;
 
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

@@ -207,8 +207,7 @@
     "yardimKonu": "Tripmate geri bildirim",
     "iban": "IBAN",
     "ibanNot": "Yalnız sana borcu olan seyahat arkadaşların görür; Bakiyeler'de yanında yazılır.",
-    "ibanGecersiz": "Bu IBAN geçerli görünmüyor.",
-    "esyaListem": "Eşya listem"
+    "ibanGecersiz": "Bu IBAN geçerli görünmüyor."
   },
   "profilV12": {
     "geri": "Geri",
@@ -261,18 +260,16 @@
       "henuzYok": "Henüz yok",
       "kazanildi": "{n} kazanıldı"
     },
-    "geziler": {
-      "baslik": "Gezileri",
-      "baslikKendi": "Gezilerin",
-      "satir": "{sehir} · {n} gün",
-      "kaldi": "{n} gün kaldı",
+    "cizelge": {
+      "yilEtiket": "Yıla göre",
+      "tumu": "Tümü",
+      "sayi": "{n} gezi",
+      "gun": "{n} gün",
+      "yaklasan": "Yaklaşan · {n} gün",
       "bugun": "Bugün · {n}. gün",
-      "ac": "Aç",
-      "paylas": "Paylaş",
-      "rotayiAl": "Rotayı al",
-      "acEtiket": "{sehir} gezisini aç",
-      "paylasEtiket": "{sehir} gezisini paylaş",
-      "rotayiAlEtiket": "{sehir} gezisinin rotasını al"
+      "altSatir": "{n} durak · {tarih}",
+      "ayrac": " · ",
+      "yeniGezi": "Yeni gezi"
     },
     "planla": "{ad} ile gezi planla",
     "ilSecici": {
@@ -339,7 +336,7 @@
     "webNot": "Uygulaman yoksa da sorun yok: burada katıl; sonra indirirsen aynı hesapla doğrudan seyahate düşersin.",
     "og": {
       "baslik": "Tripmate · Seyahat planına davet",
-      "aciklama": "Planı gör, tek dokunuşla katıl.",
+      "aciklama": "Günleri ve durakları gör, sen de katıl.",
       "gorsel": "Davetiye kartı: gezi adı, tarih ve gün çubukları"
     },
     "webAcilis": {
@@ -414,7 +411,11 @@
     }
   },
   "harita": {
-    "anahtarYok": "Harita anahtarı tanımlı değil"
+    "anahtarYok": "Harita anahtarı tanımlı değil",
+    "secili": "seçili",
+    "yaklasik": "yaklaşık",
+    "saat": "{n} saat",
+    "dakika": "{n} dakika"
   },
   "takvim": {
     "baslikGidis": "Gidiş günü seç",
@@ -518,6 +519,18 @@
     "mekanSayisi": "{n} rehber mekânı",
     "listeyeEkle": "Seyahat listesine ekle",
     "geriSeyahat": "Geri: {seyahat}"
+  },
+  "guneYerlestir": {
+    "listeneEklendi": "{ad} listene eklendi",
+    "geriAl": "Geri al",
+    "soru": "Hangi güne koyalım?",
+    "gun": "{n}. gün",
+    "durak": "{n} durak",
+    "bos": "boş",
+    "onerilen": "önerilen",
+    "kalsin": "Şimdilik listede kalsın",
+    "eklendi": "{n}. güne eklendi",
+    "geriAlinamadi": "Geri alınamadı. Tekrar dene."
   },
   "kesfet": {
     "guneEkliyorsun": "{n}. güne ekliyorsun",
@@ -636,7 +649,43 @@
       "pinListedeAdsiz": "Listendeki yer",
       "adAc": "{ad}, ayrıntıları aç",
       "satirVurgu": "Haritada göster",
-      "harita": "Harita"
+      "harita": "Harita",
+      "satirHata": "Eklenemedi.",
+      "satirBaglanti": "Bağlantı yok.",
+      "satirSinir": "Bugünlük sınır doldu."
+    },
+    "v33": {
+      "baslik": "{yer} {n} yer",
+      "baslikEksiz": "{yer} · {n} yer",
+      "baslikMerkez": "Merkezde {n} yer",
+      "baslikAlan": "Bu alanda {n} yer",
+      "listende": "Listende {n} ›",
+      "listendeEtiket": "Listende {n} yer, listeni göster",
+      "tutamak": "Liste",
+      "tutamakBaslikli": "{baslik}, liste",
+      "hal": {
+        "kisa": "kısa",
+        "yarim": "yarım açık",
+        "tam": "tam açık"
+      },
+      "acIpucu": "Açmak için iki kez dokun.",
+      "kucultIpucu": "Küçültmek için iki kez dokun.",
+      "yuruyus": "yürüyüş",
+      "araba": "araba",
+      "ekle": "Ekle",
+      "eklendi": "Eklendi",
+      "ayrinti": "Ayrıntı",
+      "ayrintiEtiket": "{ad}, ayrıntıları aç",
+      "kartiKapat": "Kartı kapat",
+      "konumum": "Konumum",
+      "konumumIzinIpucu": "Konum izni gerekir"
+    },
+    "v32": {
+      "kumeEtiket": "{ad}, {n} yer, yakınlaştırmak için dokun"
+    },
+    "haritadan": {
+      "acilamadi": "Bu yerin bilgisi alınamadı. Tekrar dokun.",
+      "yukleniyor": "Yer bilgisi yükleniyor."
     }
   },
   "mekan": {
@@ -752,6 +801,7 @@
     "surukle": "Sürükle",
     "hata": "Kaydedilemedi. Tekrar dene.",
     "yuruyusHata": "Yürüyüş süreleri alınamadı; kestirim gösteriliyor.",
+    "yolCizgisiHata": "Yol çizgisi alınamadı, tahmini gösteriliyor.",
     "cubuk": {
       "yuruyus": "{ad}'a {n} dk",
       "gec": "{n} dk geç",
@@ -1099,6 +1149,8 @@
       "yeniGezi": "Yeni gezi oluştur",
       "ara": "Nereye gitmek istersin?",
       "araIpucu": "Yeni gezi oluşturmayı açar",
+      "araBaslik": "Yeni bir gezi mi?",
+      "araAlt": "Şehri seç, gerisini birlikte kuralım",
       "arkadasRotalari": "Arkadaşlarının rotaları",
       "arkadasAlt": "{ad} · {n} gün",
       "arkadasEtiket": "{sehir}, {ad} · {n} gün",
@@ -1480,7 +1532,7 @@
       "gezildi": "{n} durak gezildi",
       "aksamBos": "akşam boş",
       "enYakin": "en yakını {mesafe}",
-      "enYakinRozet": "EN YAKIN",
+      "onerilenRozet": "ÖNERİLEN",
       "bos": "Boş gün",
       "bosDonus": "Boş gün · dönüş",
       "gecti": "Geçti",
@@ -1526,7 +1578,7 @@
     "seninDurumun": "Senin durumun",
     "odesmissin": "ödeşmişsin",
     "bosBaslik": "Henüz harcama yok",
-    "bosMetin": "Yol, yemek, bilet… Kim ne ödediyse ekle; sonunda kim kime ne borçlu, tek dokunuşla görürsünüz.",
+    "bosMetin": "Yol, yemek, bilet… Kim ne ödediyse ekle; kim kime ne borçlu, burada görürsün.",
     "dipnot": "Tutarlar ₺. Yurt dışında döviz girersin, kurdan ₺'ye çevrilir.",
     "payin": "payın {tutar}",
     "payinYok": "payın yok",
@@ -1685,6 +1737,7 @@
       "listen": "Listendekiler · {n}",
       "listeBos": "Listende henüz mekan yok; yukarıdan arayabilirsin.",
       "gune": "{n}. güne {dk} dk",
+      "guneBos": "{n}. gün boş",
       "birMekan": "bir mekan"
     },
     "oylama": {
@@ -2044,6 +2097,16 @@
       "yurtdisi": "Yurt dışı",
       "araba": "Araba yolculuğu"
     },
+    "etiketKisa": {
+      "sehir": "Şehir",
+      "deniz": "Deniz",
+      "kamp": "Kamp",
+      "kaplica": "Kaplıca",
+      "kis": "Kayak",
+      "doga": "Doğa",
+      "yurtdisi": "Yurt dışı",
+      "araba": "Araba"
+    },
     "baslangic": {
       "sarj": "Telefon şarj aleti",
       "powerbank": "Powerbank",
@@ -2073,12 +2136,15 @@
     "herGezi": "Her gezi",
     "esyaEkle": "Eşya ekle",
     "listem": {
-      "baslik": "Eşya listem",
-      "sayi": "{n} eşya",
       "tumu": "Tümü",
       "sil": "Sil",
       "yuklenemedi": "Eşya listen açılamadı.",
-      "tekrarDene": "Tekrar dene"
+      "tekrarDene": "Tekrar dene",
+      "ekle": "Ekle",
+      "geziTuru": "Gezi türü",
+      "tamam": "Tamam",
+      "kapat": "Kapat",
+      "hap": "{ad} ({n})"
     },
     "esya": {
       "baslikEkle": "Eşya ekle",
@@ -2197,6 +2263,31 @@
       "baslik": "Çanta",
       "hazir": "{n}/{m} hazır",
       "ustlenilmedi": "{n} eşya üstlenilmedi"
+    },
+    "v36": {
+      "kategoriyeEkle": {
+        "elektronik": "Elektroniğe eşya ekle",
+        "kamp_ekipmani": "Kamp ekipmanına eşya ekle",
+        "kisisel_bakim": "Kişisel bakıma eşya ekle",
+        "kiyafet": "Kıyafet kategorisine eşya ekle",
+        "belgeler": "Belgelere eşya ekle",
+        "saglik": "Sağlık kategorisine eşya ekle",
+        "plaj": "Plaj kategorisine eşya ekle",
+        "bebek": "Bebek kategorisine eşya ekle",
+        "cocuk": "Çocuk kategorisine eşya ekle",
+        "yiyecek": "Yiyecek ve içeceğe eşya ekle",
+        "diger": "Diğer kategorisine eşya ekle"
+      },
+      "kategoriyeEkleOzel": "{kategori} kategorisine eşya ekle",
+      "kutuEtiketi": "{kategori} · eşyanın adı",
+      "turEkle": "+ Tür",
+      "eklendi": "Eklendi",
+      "eklendiDuyuru": "{ad} eklendi",
+      "zatenVar": "{ad} bu kategoride zaten var",
+      "satirEtiketi": "{ad}, {tur}",
+      "satirEklendi": "{ad}, {tur}, eklendi",
+      "bantEtiketi": "{kategori}, {n} eşya",
+      "bantEtiketiGezi": "{kategori}, {m} eşyadan {n} tanesi hazır"
     }
   }
 }

@@ -2,13 +2,15 @@
 // hesapları. Gün kartı "K durak · X / 8 sa" ve dolgu çubuğu (Program'ın tempo hesabından), gün başlığı, gün detayının özet
 // satırı ve bacak metni, harita pinleri / çizgileri ve gün lejantı. Google'a istek yok: konumlar DB'den, çizgiler kuş uçuşu
 // (genel bakış) ya da önbellekteki rota (gün detayı, `programCizgileri`).
+import { genelBakisCizgisi } from '@/components/harita/cekirdek/cizgiler';
+import { gunDuragiPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
 import { konumu } from '@/lib/konum';
 import { AYLAR, GUNLER_KISA, haftaGunu, parcala } from '@/lib/takvim';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
 import { saatDakika } from '@/schedule/tempo';
-import { gunRengi, planV13, rotaRengi } from '@/theme';
+import { gunRengi, planV13 } from '@/theme';
 
 import { kmMetni } from './planListesi';
 
@@ -104,11 +106,11 @@ export function genelHaritaVerisi(p: { gunler: Gun[]; duraklar: Durak[]; mekanla
       const k = konumu(mekanIle.get(d.place_ref));
       if (!k) continue;
       noktalar.push(k);
-      pinler.push({ id: `genel:${d.id}`, tur: 'durak', konum: k, renk: gunRengi(g.index), etiket: '' });
+      pinler.push(gunDuragiPini({ id: `genel:${d.id}`, konum: k, gunNo: g.index }));
     }
     if (noktalar.length === 0) continue;
     lejant.push({ gunId: g.id, index: g.index, renk: gunRengi(g.index), etiket: t('planV13.gunNo', { n: g.index }) });
-    if (noktalar.length > 1) cizgiler.push({ id: `genel:${g.id}`, noktalar, renk: rotaRengi(g.index), genel: true });
+    if (noktalar.length > 1) cizgiler.push(genelBakisCizgisi(`genel:${g.id}`, g.index, noktalar, 'genel'));
   }
   return { pinler, cizgiler, lejant, noktalar: pinler.map((x) => x.konum) };
 }

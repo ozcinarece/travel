@@ -7,6 +7,8 @@ import { haritaStili } from './haritaStili';
 
 import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
 import { izBirak } from '@/lib/hataRaporu';
+// #921: kamera süresi ortak hareket dosyasından (~300 ms; hareketi azaltta anında).
+import { hareketiAzaltMi, kameraSuresi } from '@/ui/hareketTemel';
 import { GunHapiIcerigi } from './GunHapi';
 import { HAP_UCGEN, hapCapasi, hapYerlesimi, noktaEkranX, seciciYerlesimi } from './hap';
 import { dokunusuIletir, isaretciPlani, planFarki } from './isaretciler';
@@ -49,6 +51,7 @@ export function Harita({
   hap = null,
   secici = null,
   stil,
+  onYerBas,
 }: HaritaProps) {
   const ref = useRef<MapView>(null);
   const ekran = useWindowDimensions();
@@ -92,23 +95,24 @@ export function Harita({
     if (!odak) return;
     // #758 KK10: yalnız kaydırma — zoom'u olduğu gibi bırakan kamera (merkez dışındaki alanlar korunur).
     if (odak.yalnizKaydir) {
-      ref.current?.animateCamera({ center: { latitude: odak.konum.lat, longitude: odak.konum.lng } }, { duration: 450 });
+      ref.current?.animateCamera({ center: { latitude: odak.konum.lat, longitude: odak.konum.lng } }, { duration: kameraSuresi(hareketiAzaltMi()) });
       return;
     }
     // #776 KK1: önceki görünüme dönüşte bölge kaydedilen açıklıkla (kare bölge hafif uzaklaştırırdı).
     const d = zoomDelta(odak.zoom);
-    ref.current?.animateToRegion({ latitude: odak.konum.lat, longitude: odak.konum.lng, latitudeDelta: odak.delta?.lat ?? d, longitudeDelta: odak.delta?.lng ?? d }, 450);
+    ref.current?.animateToRegion({ latitude: odak.konum.lat, longitude: odak.konum.lng, latitudeDelta: odak.delta?.lat ?? d, longitudeDelta: odak.delta?.lng ?? d }, kameraSuresi(hareketiAzaltMi()));
   }, [odak]);
 
   const sigdirKamera = (noktalar: Konum[], kenar: { top: number; right: number; bottom: number; left: number }) => {
     if (noktalar.length === 1) {
       const d = zoomDelta(15);
-      ref.current?.animateToRegion({ latitude: noktalar[0].lat, longitude: noktalar[0].lng, latitudeDelta: d, longitudeDelta: d }, 450);
+      ref.current?.animateToRegion({ latitude: noktalar[0].lat, longitude: noktalar[0].lng, latitudeDelta: d, longitudeDelta: d }, kameraSuresi(hareketiAzaltMi()));
       return;
     }
     ref.current?.fitToCoordinates(
       noktalar.map((n) => ({ latitude: n.lat, longitude: n.lng })),
-      { edgePadding: kenar, animated: true },
+      // #908 KK9: kadraja sığdırma da "Hareketi azalt" açıkken anında (süre Google'ın; animateToRegion gibi ~300 ms değil).
+      { edgePadding: kenar, animated: !hareketiAzaltMi() },
     );
   };
   // #55 §A5: noktaları sığdır — harita hazır olunca (fitToCoordinates; dolgu panel yüksekliğini zaten içerir).
@@ -222,6 +226,8 @@ export function Harita({
         if (e.nativeEvent.action !== 'marker-press') dokun(e.nativeEvent.coordinate, false);
       }}
       onMarkerPress={(e) => dokun(e.nativeEvent.coordinate, true)}
+      // #909 KK1 · KK6: Google yerine (POI) dokunuş — yalnız `placeId` iletilir; olaydaki ad ve koordinat kullanılmaz.
+      onPoiClick={onYerBas ? (e) => onYerBas(e.nativeEvent.placeId) : undefined}
       onLongPress={(e) => uzunBas(e.nativeEvent.coordinate)}
       onRegionChange={secici ? () => seciciNoktasiniBul() : undefined}
       // #758 KK10: yalnız parmak hareketi (Google `REASON_GESTURE`; `animateToRegion` / `fitToCoordinates` değil) ve yalnız
@@ -430,7 +436,7 @@ function OzelIsaretci({
   // #95: hapın çapası glif yuvasının merkezi — bacağın orta noktası oraya düşer, glif PNG işaretçisi aynı noktada.
   // #758: v18 hap ucu konumda; nokta ve küme merkezde.
   const capa =
-    v18Capasi(p) ??
+    v18Capasi(p, !etiketGizli) ??
     (p.tur === 'aday' ? { x: 0.1, y: 0.5 } : bacakHapi ? bacakHapCapasi(p.etiket ?? '') : p.tur === 'otel' || p.tur === 'konum' || !p.tur ? { x: 0.5, y: 0.5 } : yalnizEtiket && p.secili ? { x: 0.5, y: 0 } : pinCapasi(p, detay));
   // #73: dokunuş işaretçide değil haritanın onPress'inde çözülür (en yakın pin); `tappable` yalnız iOS'ta anlamlı.
   const bacak = !dokunusuIletir(p);

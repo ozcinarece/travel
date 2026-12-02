@@ -14,6 +14,8 @@ import { EN_BUYUK_KAPAK, kapakIndir } from './kapak.mjs';
 export const EN_COK_ONERI = 3;
 export const ONERI_ALANLARI = ['kaynak', 'kaynak_url', 'sayfa_url', 'lisans', 'yazar', 'atif'];
 export const KAPAK_KENAR = 1600;
+/** #916: Commons'tan istenen küçük boy standart bir basamak (1920); WebP adımı uzun kenarı `KAPAK_KENAR`'a indirir. */
+export const ONERI_COMMONS_GENISLIK = 1920;
 export const ADAY_KOVA = 'kapak-aday';
 /** `kapak_atif.kaynak_url` (= sayfa_url) DB'de en çok 500 karakter. */
 const EN_UZUN_URL = 500;
@@ -163,7 +165,7 @@ export function yazarNormal(ad) {
 /**
  * Commons önerisinin beyanı Commons'ın kendi bilgisiyle tutmalı (dosya var; lisans aynı ve kabul edilir; yazar aynı —
  * planın `yazar`ı onayda `kapak_atif`'e yazılır, yanlış ad CC BY ihlali olur). Döner hata listesi; uyan önerilere
- * indirme adresi (`indir`: Commons'ın 1600 px küçük boyu, upload.wikimedia.org) eklenir.
+ * indirme adresi (`indir`: Commons'ın 1920 px standart küçük boyu, upload.wikimedia.org; #916) eklenir.
  * `bilgi`: `commonsBilgisi` (kapak.mjs) sonucu.
  */
 export function commonsUyumu(istekler, bilgi) {
@@ -177,7 +179,7 @@ export function commonsUyumu(istekler, bilgi) {
     else if (b.lisans !== i.lisans) hatalar.push(`${kod}: planda ${i.lisans}, Commons'ta ${b.lisans}; planı düzelt`);
     else if (!yazarNormal(b.yazar)) hatalar.push(`${kod}: Commons'ta yazar yok (Artist, Credit ve Attribution boş); atıfsız yüklenmez`);
     else if (yazarNormal(b.yazar) !== yazarNormal(i.yazar)) hatalar.push(`${kod}: planda yazar "${i.yazar}", Commons'ta "${yazarNormal(b.yazar)}"; planda yazar ve atıfı Commons'taki adla düzelt`);
-    else if (!b.kucukUrl || !/^https:\/\/upload\.wikimedia\.org\//.test(b.kucukUrl)) hatalar.push(`${kod}: indirme adresi alınamadı`);
+    else if (!b.kucukUrl || !/^https:\/\/upload\.wikimedia\.org\//.test(b.kucukUrl)) hatalar.push(`${kod}: indirme adresi alınamadı${b.kucukHata ? ` (Commons: ${b.kucukHata})` : ''}; başka dosya seç ya da sonra yeniden dene`);
     else i.indir = b.kucukUrl;
   }
   return hatalar;
@@ -233,7 +235,7 @@ export async function onerileriHazirla(plan, { commonsBilgisiFn }) {
   if (commons.length) {
     let bilgi;
     try {
-      bilgi = await commonsBilgisiFn(commons.map((i) => commonsBasligi(i.sayfa_url)).filter(Boolean));
+      bilgi = await commonsBilgisiFn(commons.map((i) => commonsBasligi(i.sayfa_url)).filter(Boolean), { genislik: ONERI_COMMONS_GENISLIK, asilDosyaYedegi: true });
     } catch (e) {
       return { istekler, hatalar: [`öneri lisansı okunamadı (${e.message})`] };
     }

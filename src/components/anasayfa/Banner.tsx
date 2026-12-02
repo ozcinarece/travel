@@ -33,7 +33,7 @@ export function Banner({ banner, onAc }: { banner: BannerVerisi; onAc: () => voi
         style={({ pressed }) => [StyleSheet.absoluteFill, pressed && s.basili]}
       >
         {banner.kapak ? (
-          <Foto source={{ uri: banner.kapak }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} />
+          <Foto source={{ uri: banner.kapak }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
         ) : (
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
             <Defs>

@@ -1,17 +1,29 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { StyleSheet, Text } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { t } from '@/i18n';
 import { bosluk, renk, yazi } from '@/theme';
+import { bildirimCikisi, bildirimGirisi, useHareketiAzalt } from '@/ui/hareket';
+
+/**
+ * #921 KK1: her bildirimin (toast, geri al bandı) kabı. Alttan 220 ms'de yavaşlayarak girer, 180 ms'de solarak çıkar
+ * (Reanimated, UI iş parçacığında); hareketi azaltta yalnız kısa solma. Bildirim ekrandan kalkınca (koşullu çizim) çıkış oynar.
+ * Stil Reanimated animasyonlu stili de alabilir (#961 KK2: alt boşluk kayarak değişir).
+ */
+export function BildirimKatmani(p: ComponentProps<typeof Animated.View>) {
+  const azalt = useHareketiAzalt();
+  return <Animated.View {...p} entering={bildirimGirisi(azalt)} exiting={bildirimCikisi()} />;
+}
 
 /** Ekranın altında 3 sn görünen kısa bildirim ("Seyahat silindi"); dokunmayı engellemez, ekran okuyucu okur. */
 export function KisaBildirim({ metin, alt = 24 }: { metin: string | null; alt?: number }) {
   if (!metin) return null;
   return (
-    <View style={[s.kap, { bottom: alt }]} pointerEvents="none" accessibilityLiveRegion="polite">
+    <BildirimKatmani style={[s.kap, { bottom: alt }]} pointerEvents="none" accessibilityLiveRegion="polite">
       <Text style={s.metin}>{metin}</Text>
-    </View>
+    </BildirimKatmani>
   );
 }
 

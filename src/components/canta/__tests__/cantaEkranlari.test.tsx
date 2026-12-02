@@ -84,7 +84,7 @@ describe('#800 KK5 Listemden doldur', () => {
     expect(screen.getByText('ELEKTRONİK')).toBeTruthy();
     expect(screen.getByText('KAMP EKİPMANI')).toBeTruthy();
     expect(screen.getByText('KİŞİSEL BAKIM')).toBeTruthy();
-    expect(screen.getAllByText('3/3')).toHaveLength(2);
+    expect(screen.getAllByText('3/3', { includeHiddenElements: true })).toHaveLength(2);
     expect(screen.queryByText('Mayo')).toBeNull();
     expect(screen.getByText('Kamp, Araba yolculuğu')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Termos, Kamp, Araba yolculuğu' }).props.accessibilityState).toEqual({ checked: true });
@@ -96,7 +96,7 @@ describe('#800 KK5 Listemden doldur', () => {
     const { onEkle } = ciz();
     fireEvent.press(screen.getByRole('checkbox', { name: 'Termos, Kamp, Araba yolculuğu' }));
     expect(screen.getByText('6 eşyayı çantama ekle')).toBeTruthy();
-    expect(screen.getByText('2/3')).toBeTruthy();
+    expect(screen.getByText('2/3', { includeHiddenElements: true })).toBeTruthy();
     fireEvent.press(hap('Deniz tatili'));
     expect(screen.getByText('Mayo')).toBeTruthy();
     expect(screen.getByText('8 eşyayı çantama ekle')).toBeTruthy();
@@ -273,8 +273,8 @@ describe('#800 KK6 · #869 KK8 Benim çantam', () => {
     );
     expect(screen.getByText('ELEKTRONİK')).toBeTruthy();
     expect(screen.getByText('KAMP EKİPMANI')).toBeTruthy();
-    expect(screen.getByText('2/3')).toBeTruthy();
-    expect(screen.getByText('1/2')).toBeTruthy();
+    expect(screen.getByText('2/3', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('1/2', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: 'Powerbank' }).props.accessibilityState).toEqual({ checked: true });
     expect(screen.getByRole('checkbox', { name: 'Kafa lambası' }).props.accessibilityState).toEqual({ checked: false });
     fireEvent.press(screen.getByRole('checkbox', { name: 'Kafa lambası' }));

@@ -5,10 +5,11 @@
 // açıklama paragrafı kalktı; tek durak sayfadaki satırın "+"sıyla eklenir. "Yeni seyahat" sihirbaza gitmez (#193): aynı sayfada
 // şehir (gezinin, kilitli), kaç gün, ne zaman; seyahat ve plan tek işlemde açılır.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { HedefSeridi } from '@/components/icerik/HedefSeridi';
 import { Buton } from '@/components/ui/Buton';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
@@ -61,6 +62,8 @@ export type YeniSeyahatIstegi = {
 export type Form = { gunSayisi: number; baslangic: string | null; tarihsiz: boolean };
 
 type Props = {
+  /** #921: üst bileşen kapanış hareketi için sayfayı çizili tutar; `false` iken solarak kapanır. */
+  acik?: boolean;
   gezi: GeziDetay;
   seyahatler: SeyahatOzet[];
   /** Açılışta seçili seyahat (sayfadaki "+ ve ✓" bağlamı). */
@@ -85,7 +88,7 @@ type Props = {
 
 const YENI = 'yeni';
 
-export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, onAl, onYeni, hata, yukleniyor = false, seciciAcik: ilkSeciciAcik = false, onSeyahatSec }: Props) {
+export function SeyahatimeAl({ acik = true, gezi, seyahatler, ilkHedefId, kimlik, onKapat, onAl, onYeni, hata, yukleniyor = false, seciciAcik: ilkSeciciAcik = false, onSeyahatSec }: Props) {
   // #583 KK1: hedef verilmediyse (aynı şehirde seyahat yok) "Yeni seyahat" seçili gelir; ilk seyahate düşülmez.
   // #587 inceleme: kullanıcı bir çipe dokunana kadar hedef her çizimde listeden hesaplanır; liste geç gelirse verilen hedef
   // seçili olur (açılışta boş listeden kalıcı "Yeni seyahat" yok). Dokunulduysa seçim korunur.
@@ -95,7 +98,7 @@ export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, on
   const [seciciAcik, setSeciciAcik] = useState(ilkSeciciAcik);
   const [form, setForm] = useState<Form>(() => ({ gunSayisi: gunSiniri(gezi.gezi_gunleri.length || gezi.gun_sayisi || 1), baslangic: null, tarihsiz: false }));
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal visible={acik} onRequestClose={onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={s.perde}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onKapat} accessibilityLabel={t('genel.vazgec')} />
@@ -140,7 +143,7 @@ export function SeyahatimeAl({ gezi, seyahatler, ilkHedefId, kimlik, onKapat, on
           </CekilenSayfa>
         </View>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
@@ -398,8 +401,11 @@ export function YeniSeyahatFormu({ sehirAdi, form, setForm, tz }: { sehirAdi: st
   );
 }
 
+/** #921: perde rengi; `HareketliModal` 200 ms'de soldurur (sayfayla kaymaz). */
+const PERDE = 'rgba(14,20,48,0.35)';
+
 const s = StyleSheet.create({
-  perde: { flex: 1, backgroundColor: 'rgba(14,20,48,0.35)', justifyContent: 'flex-end' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   // Kanvas: köşe 24, iç boşluk 10 · 20 · 30, aralar 14.
   kutu: { maxHeight: '92%', backgroundColor: renk.zemin, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, paddingHorizontal: 20, paddingBottom: 30, gap: 14 },
   tutamak: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: anaV5.cizgi },

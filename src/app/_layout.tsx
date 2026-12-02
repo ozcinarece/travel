@@ -7,6 +7,7 @@ import { AcilisKapisi, KokHataEkrani, KokSaglayicilari, kokuBaslat } from '@/com
 import { ilkAcilisiKaydet } from '@/features/olcum/ilkAcilis';
 import { acilisGecisi } from '@/lib/acilis';
 import { hataRaporunuBaslat, hataRaporuyla } from '@/lib/hataRaporu';
+import { useYiginSecenekleri } from '@/ui/hareket';
 
 hataRaporunuBaslat();
 SplashScreen.preventAutoHideAsync();
@@ -20,9 +21,11 @@ function Kok() {
   return <AcilisKapisi>{(girisTamam) => <Yigin girisTamam={girisTamam} />}</AcilisKapisi>;
 }
 
+// #921 KK1: yığın geçişleri (sağdan ~280 ms, yavaşlayan; hareketi azaltta kısa solma) `src/ui/hareket.ts`'ten.
 function Yigin({ girisTamam }: { girisTamam: boolean }) {
+  const secenekler = useYiginSecenekleri();
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={secenekler}>
       <Stack.Protected guard={!girisTamam}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
@@ -32,7 +35,7 @@ function Yigin({ girisTamam }: { girisTamam: boolean }) {
         {/* #98: yalnız sihirbaz / günün oteli "Haritadan" seçimi (secim=1); 3.3 tek başına akış kalktı. */}
         <Stack.Screen name="yeni/otel" />
         {/* #283 inceleme 2 · 2: açılış kuralının Gezi'ye geçişi (`acilis=1`) animasyonsuz. */}
-        <Stack.Screen name="seyahat/[id]" options={({ route }) => ({ animation: acilisGecisi(route.params) ? 'none' : 'default' })} />
+        <Stack.Screen name="seyahat/[id]" options={({ route }) => (acilisGecisi(route.params) ? { animation: 'none' } : {})} />
         {/* #97: ana sayfa içerik rotaları. */}
         <Stack.Screen name="ara" />
         <Stack.Screen name="geziler" />

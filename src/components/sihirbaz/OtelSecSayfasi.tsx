@@ -2,9 +2,10 @@
 // seçimi, secim=1) + seyahatte kullanılan oteller + "Otel yok". GunOteliSayfasi'nın (#56) gün/kapsam mantığı olmayan hali.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { HareketliModal } from '@/components/ui/HareketliModal';
 import { CekilenSayfa, modalKokuStili, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { Ikon } from '@/components/ui/Ikon';
 import { GoogleAtfi } from '@/components/yerler/GoogleAtfi';
@@ -82,7 +83,7 @@ export function OtelSecSayfasi({ acik, baslik, seyahat, konaklamalar, onKapat, o
   };
 
   return (
-    <Modal visible={acik && !haritada} transparent animationType="slide" onRequestClose={onKapat}>
+    <HareketliModal visible={acik && !haritada} onRequestClose={onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
         {/* #117 KK5a: Android'de de klavye kadar yukarı kalk (Modal içinde pencere yeniden boyutlanmaz). */}
         <KeyboardAvoidingView style={s.perde} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}>
@@ -155,12 +156,15 @@ export function OtelSecSayfasi({ acik, baslik, seyahat, konaklamalar, onKapat, o
           </CekilenSayfa>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
-    </Modal>
+    </HareketliModal>
   );
 }
 
+/** #921: perde rengi; `HareketliModal` 200 ms'de soldurur (sayfayla kaymaz). */
+const PERDE = 'rgba(15,15,15,0.35)';
+
 const s = StyleSheet.create({
-  perde: { flex: 1, backgroundColor: 'rgba(15,15,15,0.35)', justifyContent: 'flex-end' },
+  perde: { flex: 1, justifyContent: 'flex-end' },
   kutu: { maxHeight: '88%', backgroundColor: renk.zemin, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10 },
   tutamak: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: renk.ayrac },
   baslik: { fontFamily: yazi.ekstra, fontSize: 17, color: renk.metin, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 6 },

@@ -1,42 +1,24 @@
 // #42: Program tek ekran haritasının pin ve çizgi verisi (saf fonksiyonlar).
-import { KONUM_RENGI, mesafeM } from '@/components/harita/geo';
+// #907: pin, çizgi ve kamera kuralları tek harita çekirdeğinde (`@/components/harita/cekirdek`); burada yalnız Program verisi
+// çekirdeğin girdisine çevrilir.
+import { CIZGI_OPAKLIK, GECILEN_RENK, gunCizgisi, konumCizgisi as konumCizgisiCekirdek, rotaNoktalari, tahminiCizgiVar, UC_PAYI_M } from '@/components/harita/cekirdek/cizgiler';
+import { gunDuragiPini, konumPini, otelPini, SOLUK } from '@/components/harita/cekirdek/pinler';
+import { mesafeM } from '@/components/harita/geo';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
 import type { GunUcNoktalari } from '@/features/konaklama/plan';
 import type { HafifYer } from '@/features/yerler/api';
 import { konumu } from '@/lib/konum';
-import { polylineCoz } from '@/lib/polyline';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
 import { bacakModu, type BacakKaynagi, type TempoSonucu } from '@/schedule/tempo';
-import { gunRengi, renk, rotaRengi } from '@/theme';
 
 import { bacakListesi, type MatrisNoktasi, type RotaHaritasi } from './sorgular';
 
 /** #42 KK5 / #65 (docs/05 §2): seçili güne ait olmayan pinler ve atanmamış öneri pinleri bu opaklıkta (%45). */
-export const SOLUK_PIN = 0.45;
+export const SOLUK_PIN = SOLUK;
 /** #42 KK7: geçilen rota parçası. #140 KK5 (kanvas 12): gri (`GECILEN_RENK`), hapsız. */
-export const SOLUK_BACAK = 0.9;
-export const GECILEN_RENK = '#b4bbd3';
-
-/**
- * #61 §5: Google yolu en yakın yola "oturtur" — pin yoldan uzaktaysa polyline pine değmez, dolambaçlıysa (yakın iki
- * POI arasında blok turu) pinlerden kopuk bir çizgi kalır. Çizgi uçlara düz parçayla bağlanır; yol kuş uçuşunun
- * 3 katı ya da kuş uçuşu + 100 m'den (hangisi büyükse) uzunsa, ya da uçları pinlerden 120 m'den uzaksa düz çizgi kullanılır.
- * #88 KK2: kısa bacakta (50 m) eski "3 kat + 150 m" kuralı 300 m'lik dolambaca izin veriyordu; şimdi 150 m.
- */
-export const SAPMA_ORANI = 3;
-export const SAPMA_PAYI_M = 100;
-export const UC_PAYI_M = 120;
-export function rotaNoktalari(polyline: string, a: Konum, z: Konum): Konum[] {
-  const yol = polylineCoz(polyline).filter((n) => Number.isFinite(n.lat) && Number.isFinite(n.lng));
-  if (yol.length < 2) return [a, z];
-  let uzunluk = 0;
-  for (let i = 1; i < yol.length; i++) uzunluk += mesafeM(yol[i - 1], yol[i]);
-  const kus = mesafeM(a, z);
-  const basUzak = mesafeM(a, yol[0]);
-  const sonUzak = mesafeM(yol[yol.length - 1], z);
-  if (uzunluk > Math.max(kus * SAPMA_ORANI, kus + SAPMA_PAYI_M) || basUzak > UC_PAYI_M || sonUzak > UC_PAYI_M) return [a, z];
-  return [...(basUzak > 2 ? [a] : []), ...yol, ...(sonUzak > 2 ? [z] : [])];
-}
+export const SOLUK_BACAK = CIZGI_OPAKLIK;
+export { GECILEN_RENK, rotaNoktalari, UC_PAYI_M };
+export { SAPMA_ORANI, SAPMA_PAYI_M } from '@/components/harita/cekirdek/cizgiler';
 
 export function programPinleri(secenek: {
   /** #56: her günün başlangıç / bitiş oteli. */
@@ -77,24 +59,28 @@ export function programPinleri(secenek: {
     // #318: Google koordinatı boşalmış mekan haritada pin olmaz (listede kalır); numarası diğerlerinde aynı kalır.
     const mekanKonumu = konumu(m);
     if (!mekanKonumu) continue;
-    const ortak = {
-      id: `m:${m.id}`,
-      konum: mekanKonumu,
-      ad: hafif?.ad ?? '…',
-      puan: hafif?.puan ?? null,
-      yorumSayisi: hafif?.puan_sayisi ?? null,
-      secili,
-      // KK5: seçili günün pinleri tam renk; diğer günler soluk (seçili pin hariç).
-      opaklik: seciliGunde || secili ? 1 : SOLUK_PIN,
-    };
     // #140 KK4: güne atanmamış mekanlar Program haritasında yok (Listem'de).
     if (!idx) continue;
     // #61 §5: numara yalnız seçili günün pinlerinde (diğer günler numarasız küçük, yarı saydam nokta; rota yok).
     const sira = seciliGunde ? gunSiralari.get(m.id) : undefined;
-    pinler.push({ ...ortak, tur: 'durak', renk: gunRengi(idx), etiket: sira ? String(sira) : '', tamam: seciliGunde && tamamlananMekanIds.has(m.id) });
+    pinler.push(
+      gunDuragiPini({
+        id: `m:${m.id}`,
+        konum: mekanKonumu,
+        gunNo: idx,
+        sira,
+        ad: hafif?.ad ?? '…',
+        puan: hafif?.puan ?? null,
+        yorumSayisi: hafif?.puan_sayisi ?? null,
+        secili,
+        // KK5: seçili günün pinleri tam renk; diğer günler soluk (seçili pin hariç).
+        opaklik: seciliGunde || secili ? 1 : SOLUK_PIN,
+        tamam: seciliGunde && tamamlananMekanIds.has(m.id),
+      }),
+    );
   }
   // #310 KK4: konum noktası Gece.
-  if (konum) pinler.push({ id: 'konum', tur: 'konum', konum, renk: KONUM_RENGI });
+  if (konum) pinler.push(konumPini('konum', konum));
   return pinler;
 }
 
@@ -113,13 +99,7 @@ export function otelPinleri(gunler: Gun[], gunUclari: Map<string, GunUcNoktalari
       oteller.set(n.key, { konum: { lat: n.lat, lng: n.lng }, secili });
     }
   }
-  return [...oteller].map(([key, o]) => ({
-    id: `otel:${key}`,
-    tur: 'otel' as const,
-    konum: o.konum,
-    renk: renk.ana,
-    opaklik: o.secili ? 1 : SOLUK_PIN,
-  }));
+  return [...oteller].map(([key, o]) => otelPini(`otel:${key}`, o.konum, { soluk: !o.secili }));
 }
 
 export function programCizgileri(secenek: {
@@ -136,8 +116,6 @@ export function programCizgileri(secenek: {
   return gunler.flatMap((g): HaritaCizgisi[] => {
     const tp = tempolar.get(g.id);
     if (!tp || tp.sira.length === 0) return [];
-    // #59 §C: çizgi koyu rota tonunda (pinler gün renginde).
-    const rengi = rotaRengi(g.index);
     // #77: çizgi kimliği her günde BACAK bazlı ve rota gelsin gelmesin aynı (`rota:<gün>:<from>><to>`): gün seçimi ya da rota
     // gelişi işaretçiyi kaldırıp yeniden kurmak yerine aynı Polyline'ın özelliklerini günceller (Android'de kaldırılan çizgi
     // hayalet kalabiliyordu). Anahtarlar seçili günün matris anahtarlarıyla aynı (mekan: place_id, otel: stay anahtarı).
@@ -158,7 +136,6 @@ export function programCizgileri(secenek: {
     // kullanılmaz (Android Polyline/Marker eski koordinatta kalıyordu); aynı çift iki kez geçerse sıra no ayırır.
     return bacakListesi(seciliNoktalar, true).flatMap((b, i): HaritaCizgisi[] => {
       const gecildi = i < gecilenBacak;
-      const opaklik = 0.9;
       const cift = `${b.from.key}>${b.to.key}`;
       const id = kimlik(b.from.key, b.to.key);
       // #329 KK3 (kanvas 24b-A notu: "Haritada 1 ve 3 görünür, 2 görünmez"): arada konumsuz durak var — yol bilinmiyor; çizgi
@@ -167,51 +144,26 @@ export function programCizgileri(secenek: {
       const r = rotalar[cift];
       const a = { lat: b.from.lat, lng: b.from.lng };
       const z = { lat: b.to.lat, lng: b.to.lng };
-      // #101: mod elle seçimden ya da 40 dk kuralından (bacak kaynağı `secim` taşır); yürüme yolu `polyline`, araba yolu
-      // `drive_polyline` (yoksa araba bacağı kuş uçuşu düz çizgi, süre kestirim).
+      // #101: mod elle seçimden ya da 40 dk kuralından (bacak kaynağı `secim` taşır). Rota geldiyse süreler rotadan (yürüme
+      // `seconds`, araba `drive_seconds`); elle seçim yoksa sunucunun otomatik önerisi (mode DRIVE = 40 dk üstü) geçerli.
       const k = bacak(a, z);
-      // Rota geldiyse süreler rotadan (yürüme `seconds`, araba `drive_seconds`); seçim bacak kaynağından.
-      // Elle seçim yoksa sunucunun otomatik önerisi (mode DRIVE = 40 dk üstü) geçerli.
       const m = bacakModu(a, z, r ? { yuruyusSn: r.seconds, taksiSn: r.drive_seconds ?? null, kestirim: false, secim: k.secim ?? (r.mode === 'DRIVE' && r.drive_seconds ? 'araba' : null) } : k);
-      if (r) {
-        const taksi = m.mod === 'taksi';
-        // Eski satırlar (migration öncesi): mode DRIVE iken `polyline` araba yoluydu, yürüme yolu yok.
-        const eskiAraba = r.mode === 'DRIVE' && !r.drive_polyline;
-        // #136 (kanvas Temel · harita dili): yürüme gerçek yol düz çizgi; ARABA kuş uçuşu kesik çizgi (araba yolu çizilmez,
-        // süre `drive_seconds`'tan). Eski satırlarda (mode DRIVE, polyline araba yolu) yürüme yolu yoktur → kuş uçuşu.
-        const yol = taksi ? null : eskiAraba ? null : r.polyline;
-        const dk = Math.max(1, Math.round(m.sn / 60));
-        return [
-          {
-            id,
-            noktalar: yol ? rotaNoktalari(yol, a, z) : [a, z],
-          renk: gecildi ? GECILEN_RENK : rengi,
-          opaklik,
-          arac: taksi,
-          kesik: !yol,
-          ince: !yol && !taksi,
-          etiket: gecildi ? undefined : `${m.kestirim ? '~' : ''}${dk} dk`,
-          etiketIkon: taksi ? 'araba' : 'yuru',
-          etiketRenk: rengi,
-          },
-        ];
-      }
+      const dk = Math.max(1, Math.round(m.sn / 60));
+      // #907 KK3: çizgi tek kuraldan (`gunCizgisi`): yürüme `polyline`, araba `drive_polyline` (#904); yol yoksa kuş uçuşu
+      // tahmini. Eski satırlarda (migration öncesi: mode DRIVE, `drive_polyline` yok) `polyline` araba yoludur → yürüme yolu yok.
+      const eskiAraba = !!r && r.mode === 'DRIVE' && !r.drive_polyline;
       return [
-        {
-        id,
-        noktalar: [a, z],
-        // docs/05 §3: rota gelene kadar GÜN renginde (rota tonu değil), 3 dp, kesikli.
-        renk: gecildi ? GECILEN_RENK : gunRengi(g.index),
-        opaklik,
-        // Gerçek yol gelene kadar kuş uçuşu: ince kesikli (docs/05 §3).
-        kesik: true,
-        ince: true,
-        arac: m.mod === 'taksi',
-        etiket: gecildi ? undefined : `~${Math.max(1, Math.round(m.sn / 60))} dk`,
-        etiketIkon: m.mod === 'taksi' ? 'araba' : 'yuru',
-        // Çizgi gün renginde (kuş uçuşu); hap glifi rota tonunda kalır (PNG yalnız rota tonlarında var).
-        etiketRenk: rengi,
-        },
+        gunCizgisi({
+          id,
+          a,
+          z,
+          gunNo: g.index,
+          mod: m.mod === 'taksi' ? 'araba' : 'yuru',
+          rota: r ? { yuruYolu: eskiAraba ? null : r.polyline || null, arabaYolu: r.drive_polyline || null } : null,
+          gecildi,
+          // #95: her bacakta süre hapı (yürüme `yuru`, araba `araba`); kestirimde "~".
+          sure: `${r && !m.kestirim ? '' : '~'}${dk} dk`,
+        }),
       ];
     });
   });
@@ -241,7 +193,7 @@ export type KonumYolu = { noktalar: Konum[]; yoldan: boolean };
 
 /** `konumYolu`'ndan haritadaki Mandalina kesik çizgi. */
 export function konumCizgisiYolu(yol: KonumYolu | null): HaritaCizgisi | null {
-  return yol ? { id: 'konum>siradaki', noktalar: yol.noktalar, renk: renk.vurgu, kesik: true, konum: true, opaklik: 1 } : null;
+  return yol ? konumCizgisiCekirdek(yol.noktalar) : null;
 }
 
 /**
@@ -285,4 +237,14 @@ export function yolUzunluguM(noktalar: Konum[]): number {
   let m = 0;
   for (let i = 1; i < noktalar.length; i++) m += mesafeM(noktalar[i - 1], noktalar[i]);
   return m;
+}
+
+/**
+ * #904 KK3: gün çizgilerinden en az biri gerçek yol yerine kuş uçuşu tahmini mi (rota istendi ve yüklenmesi bitti; hata
+ * verdiyse walk_cache'ten gelenler gerçek yol sayılır)? Gün başlığında bir kez "Yol çizgisi alınamadı, tahmini gösteriliyor" notu bundan çıkar; sessiz düşüş yok.
+ * Rota hiç istenmediyse (ağ kapalı ekran) not yok.
+ */
+export function yolCizgisiAlinamadi(secenek: { istendi: boolean; yukleniyor: boolean; cizgiler: HaritaCizgisi[] }): boolean {
+  // Hata tek başına not değildir: yenileme hatasında eski gerçek yol (ya da walk_cache) çiziliyorsa not yok.
+  return tahminiCizgiVar(secenek);
 }

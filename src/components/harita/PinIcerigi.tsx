@@ -4,9 +4,9 @@ import Svg, { Path } from 'react-native-svg';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
-import { anaV5, renk, yazi, yerEkleV18 } from '@/theme';
+import { anaV5, haritaV32, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { BOLGE_KUME_PAY, GOOGLE_PIN, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -176,8 +176,11 @@ export function PinIcerigi({
    */
   glifAyri?: boolean;
 }) {
+  if (pin.tur === 'hap' && pin.hapAlt !== undefined) return <IkiSatirHap pin={pin} />;
+  if (pin.tur === 'bolge') return <BolgeKumesi pin={pin} />;
   if (pin.tur === 'hap' || pin.tur === 'nokta' || pin.tur === 'kume' || pin.tur === 'gun') return <V18Pin pin={pin} />;
-  if (pin.tur === 'daire') return <V24Daire pin={pin} />;
+  if (pin.tur === 'daire') return <V24Daire pin={pin} etiketGizli={!!etiketGizli} />;
+  if (pin.tur === 'google') return <GoogleYeriPini pin={pin} />;
   if (pin.tur === 'aday') {
     const puan = puanMetni(pin.puan);
     return (
@@ -309,7 +312,7 @@ export function PinIcerigi({
  * vurgulu tikli daire Lacivert dolgu, Mandalina tik (vurgu biçimi #842'de Ürün kabul etti).
  * Başka üyenin eklediği yerde v18 avatarı (#769) sağ üstte.
  */
-function V24Daire({ pin }: { pin: HaritaPini }) {
+function V24Daire({ pin, etiketGizli = false }: { pin: HaritaPini; etiketGizli?: boolean }) {
   if (pin.hapRozet === 'ev') {
     return (
       <View style={s.v18Pay} collapsable={false}>
@@ -324,24 +327,106 @@ function V24Daire({ pin }: { pin: HaritaPini }) {
   }
   const tik = pin.hapRozet === 'tik';
   const arkadas = pin.arkadas;
+  // #908 KK6 (kanvas `Harita_v32_Zoom` orta): kısa ad dairenin sağında (12/800, beyaz hale), sabit genişlikte kutuda
+  // (`daireAdGenisligi`); çapa dairenin merkezi (`v18Capasi(p, adGorunur)`). Çakışırsa ad gizlenir, numara kalır.
+  const ad = pin.ad && !etiketGizli ? kisaAd(pin.ad) : null;
+  const daire = (
+    <View>
+      <View testID="v24-daire" style={[s.v24Daire, s.v24Golge, tik && s.v24DaireTik, pin.secili && s.v24DaireSecili]}>
+        {tik ? (
+          // Vurgulu tikli daire: Lacivert dolgu, Mandalina tik (numaralının vurgusuyla aynı dil; listede bilgisi kalır).
+          <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={pin.secili ? renk.vurgu : renk.metin} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+            <Path d="M5 12.5l4.5 4.5L19 7.5" />
+          </Svg>
+        ) : (
+          <Text style={[s.v24DaireMetin, pin.secili && { color: renk.zemin }]}>{pin.etiket ?? ''}</Text>
+        )}
+      </View>
+      {arkadas ? (
+        <View testID="daire-avatar" style={[s.v24Avatar, !arkadas.harf && s.v18AvatarGizli]}>
+          {arkadas.harf ? <Text style={s.v18GunAvatarMetin}>{arkadas.harf}</Text> : null}
+        </View>
+      ) : null}
+    </View>
+  );
   return (
-    <View style={[s.v18Pay, arkadas && s.v24AvatarPay]} collapsable={false}>
-      <View>
-        <View testID="v24-daire" style={[s.v24Daire, s.v24Golge, tik && s.v24DaireTik, pin.secili && s.v24DaireSecili]}>
+    <View style={[s.v18Pay, arkadas && s.v24AvatarPay, ad ? s.daireAdSatir : null]} collapsable={false}>
+      {daire}
+      {ad ? (
+        <Text testID="daire-ad" style={[s.daireAd, { width: daireAdGenisligi(ad) }]} numberOfLines={1}>
+          {ad}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * #908 KK1 · KK7 (kanvas `Harita_v32_Secili` · `Harita_v32_Zoom` yakın): iki satırlı hap — beyaz, köşe 16, dolgu 5 / 11 / 5 / 5,
+ * 22 pt rozet (Lacivert daire + beyaz numara · Mandalina daire + Gece tik), ad 13/800 Gece, alt satır 11/600 #5B6178, gölge
+ * 0 2 8 %20. Seçili: Lacivert zemin, beyaz ad, #C9D2F2 alt satır, beyaz rozet + Lacivert numara (ekli yerde Mandalina tik
+ * kalır, KK8), gölge %35, %12 büyük. Ucu (alt orta) konumda.
+ */
+function IkiSatirHap({ pin }: { pin: HaritaPini }) {
+  const secili = !!pin.secili;
+  const { olcek: k } = ikiSatirHapOlcusu(pin);
+  const tik = pin.hapRozet === 'tik';
+  const alt = pin.hapAlt ?? '';
+  const rozet = IKI_SATIR.rozet * k;
+  return (
+    <View style={{ padding: IKI_SATIR_PAY }} collapsable={false}>
+      <View
+        testID={secili ? 'pin-secili' : 'pin-iki-satir'}
+        style={[
+          s.ikiSatir,
+          {
+            paddingTop: IKI_SATIR.dolguDikey * k,
+            paddingBottom: IKI_SATIR.dolguDikey * k,
+            paddingLeft: IKI_SATIR.dolguSol * k,
+            paddingRight: IKI_SATIR.dolguSag * k,
+            borderRadius: IKI_SATIR.kose * k,
+            gap: IKI_SATIR.aralik * k,
+          },
+          secili && s.ikiSatirSecili,
+        ]}>
+        <View style={{ width: rozet, height: rozet, borderRadius: rozet / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: tik ? renk.vurgu : secili ? renk.zemin : renk.ana }}>
           {tik ? (
-            // Vurgulu tikli daire: Lacivert dolgu, Mandalina tik (numaralının vurgusuyla aynı dil; listede bilgisi kalır).
-            <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={pin.secili ? renk.vurgu : renk.metin} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+            <Svg width={12 * k} height={12 * k} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
               <Path d="M5 12.5l4.5 4.5L19 7.5" />
             </Svg>
           ) : (
-            <Text style={[s.v24DaireMetin, pin.secili && { color: renk.zemin }]}>{pin.etiket ?? ''}</Text>
+            <Text style={[s.ikiSatirNo, { fontSize: 11 * k, color: secili ? renk.ana : renk.zemin }]}>{pin.etiket ?? ''}</Text>
           )}
         </View>
-        {arkadas ? (
-          <View testID="daire-avatar" style={[s.v24Avatar, !arkadas.harf && s.v18AvatarGizli]}>
-            {arkadas.harf ? <Text style={s.v18GunAvatarMetin}>{arkadas.harf}</Text> : null}
-          </View>
-        ) : null}
+        <View>
+          <Text style={[s.ikiSatirAd, { fontSize: 13 * k, lineHeight: IKI_SATIR.adSatir * k }, secili && { color: renk.zemin }]} numberOfLines={1}>
+            {kisaAd(pin.hapMetin ?? '')}
+          </Text>
+          {alt ? (
+            <Text style={[s.ikiSatirAlt, { fontSize: 11 * k, lineHeight: IKI_SATIR.altSatir * k }, secili && { color: haritaV32.seciliAlt }]} numberOfLines={1}>
+              {alt}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * #908 KK5 (kanvas `Harita_v32_Zoom` uzak): bölge kümesi — 32 pt Lacivert hap, 2 pt beyaz kenar, köşe 16, dolgu 4 / 12, aralık
+ * 7; solda 24 pt beyaz daire içinde sayı (12/800 Lacivert), bölge adı 13/800 beyaz; gölge 0 2 6 %28. Çapa merkez.
+ */
+function BolgeKumesi({ pin }: { pin: HaritaPini }) {
+  return (
+    <View style={{ padding: BOLGE_KUME_PAY }} collapsable={false}>
+      <View testID="bolge-kume" style={s.bolgeKume}>
+        <View style={s.bolgeKumeSayi}>
+          <Text style={s.bolgeKumeSayiMetin}>{pin.etiket ?? ''}</Text>
+        </View>
+        <Text style={s.bolgeKumeAd} numberOfLines={1}>
+          {kisaAd(pin.hapMetin ?? '')}
+        </Text>
       </View>
     </View>
   );
@@ -429,8 +514,41 @@ function V18Pin({ pin }: { pin: HaritaPini }) {
   );
 }
 
+/**
+ * #909 KK2 (UX önerileri kanvası `Harita_v32_Haritadan`): haritada dokunulan Google yeri — 34 pt Lacivert daire, 3 pt beyaz kenar,
+ * 17 pt beyaz kategori glifi (2,2 çizgi), gölge 0 2 8 %35; altında 3 × 8 Lacivert sap (çapa sapın ucu, `v18Capasi`).
+ */
+function GoogleYeriPini({ pin }: { pin: HaritaPini }) {
+  return (
+    <View testID="google-yeri-pini" style={s.googlePay} collapsable={false}>
+      <View style={[s.googleDaire, s.googleGolge]}>
+        <Ikon ad={(pin.ikon ?? 'kamera') as IkonAdi} boyut={17} renk={renk.zemin} kalinlik={2.2} />
+      </View>
+      <View style={s.googleSap} />
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  googlePay: { padding: GOOGLE_PIN.pay, alignItems: 'center' },
+  googleDaire: { width: GOOGLE_PIN.cap, height: GOOGLE_PIN.cap, borderRadius: GOOGLE_PIN.cap / 2, backgroundColor: renk.ana, borderWidth: 3, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  googleGolge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 4, elevation: 4 },
+  googleSap: { width: 3, height: GOOGLE_PIN.sap, backgroundColor: renk.ana },
   v18Pay: { padding: 3 },
+  // #908 KK6: kısa adlı daire (ad sağda; solda görünmez eşi).
+  daireAdSatir: { flexDirection: 'row', alignItems: 'center', gap: DAIRE_AD_BOSLUK },
+  daireAd: { fontFamily: yazi.ekstra, fontSize: 12, lineHeight: DAIRE_AD_YUKSEKLIK, color: haritaV32.pinAdi, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
+  // #908 KK1 · KK7: iki satırlı hap.
+  ikiSatir: { flexDirection: 'row', alignItems: 'center', backgroundColor: renk.zemin, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
+  ikiSatirSecili: { backgroundColor: renk.ana, shadowOpacity: 0.35, elevation: 6 },
+  ikiSatirNo: { fontFamily: yazi.ekstra },
+  ikiSatirAd: { fontFamily: yazi.ekstra, color: renk.metin },
+  ikiSatirAlt: { fontFamily: yazi.yari, color: anaV5.ikincil },
+  // #908 KK5: bölge kümesi.
+  bolgeKume: { height: BOLGE_KUME_YUKSEKLIK, paddingLeft: 4, paddingRight: 12, borderRadius: BOLGE_KUME_YUKSEKLIK / 2, borderWidth: 2, borderColor: renk.zemin, backgroundColor: renk.ana, flexDirection: 'row', alignItems: 'center', gap: 7, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.28, shadowRadius: 6, elevation: 4 },
+  bolgeKumeSayi: { minWidth: 24, height: 24, paddingHorizontal: 4, borderRadius: 12, backgroundColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  bolgeKumeSayiMetin: { fontFamily: yazi.ekstra, fontSize: 12, color: renk.ana },
+  bolgeKumeAd: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.zemin },
   v24Daire: { width: 30, height: 30, borderRadius: 15, backgroundColor: renk.zemin, borderWidth: 2.5, borderColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
   v24DaireTik: { backgroundColor: renk.vurgu, borderColor: renk.vurgu },
   v24DaireSecili: { backgroundColor: renk.ana, borderColor: renk.ana },

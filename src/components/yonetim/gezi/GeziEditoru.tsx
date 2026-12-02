@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { blokEkle, GEZI_SEKMELERI as SEKMELER, geziDurumu, gorselSatiri, kapakDegisikligi, saatMetni, yayinlaAlanlari, type GeziSekmesi } from '@/features/yonetim/gezi';
+import { blokEkle, GEZI_SEKMELERI as SEKMELER, geziDurumu, gorselSatiri, kapakAdresiGecerli, kapakDegisikligi, saatMetni, yayinlaAlanlari, type GeziSekmesi } from '@/features/yonetim/gezi';
 import { fotoHataAnahtari, useFotoIslemleri, useIcerikFotolari } from '@/features/yonetim/fotolar';
 import {
   alanlariAl,
@@ -134,7 +134,7 @@ export function GeziEditoru({
           />
         ) : null}
         {sekme === 'plan' ? <GeziPlanEditoru gunler={gezi.gezi_gunleri} merkez={merkez} islemler={islemler} onHata={islemHatasi} /> : null}
-        {sekme === 'fotolar' ? <HedefinOnerilenKapagi hedef="gezi" id={gezi.id} onKapak={(k) => degistir(k, true)} /> : null}
+        {sekme === 'fotolar' ? <HedefinOnerilenKapagi hedef="gezi" id={gezi.id} kapakVar={!!taslak.kapak_url} onKapak={(k) => degistir(k, true)} /> : null}
         {sekme === 'fotolar' ? (
           <IcerikFotolari
             fotolar={fotolar.data ?? []}
@@ -151,7 +151,10 @@ export function GeziEditoru({
                 }
               }
             }}
-            onKapak={(kapak_url) => degistir(kapakDegisikligi(kapak_url), true)}
+            onKapak={(kapak_url) =>
+              // #928 KK3: veritabanı kısıtıyla aynı kural; uymayan adres gönderilmez, panel söyler.
+              kapakAdresiGecerli(kapak_url) ? degistir(kapakDegisikligi(kapak_url), true) : setHata(ty('gezi.kapakAdresHata'))
+            }
             onYaziyaEkle={(f) => yaziyaEkle(f.yol, f.altyazi ?? '')}
             onAltyazi={(yol, a) => fotoIs.altyazi(yol, a).catch(islemHatasi)}
             onSirala={(yollar) => fotoIs.sirala(yollar).catch(islemHatasi)}

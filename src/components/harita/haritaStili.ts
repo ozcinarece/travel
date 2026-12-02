@@ -72,7 +72,34 @@ export const GEZI_HARITA_STILI = [
   { featureType: 'road.local', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
 ];
 
-/** `HaritaProps.stil` → stil dizisi: gezi günü haritası `gezi`, diğer bütün haritalar açık stil. */
-export function haritaStili(stil: 'acik' | 'gezi' | undefined) {
-  return stil === 'gezi' ? GEZI_HARITA_STILI : ACIK_HARITA_STILI;
+/**
+ * #909 KK1 (UX önerileri kanvası `Harita_v32_Haritadan`, not `nHarita32`): Yer ekle ve sihirbaz haritasında Google'ın kendi yer
+ * ikonları ve adları görünür, dokunulabilir; açık stilin üstüne yalnız gezilecek yer (`poi.attraction`: müze, anıt, kule),
+ * ibadet yeri ve park katmanı açılır — işletmeler, okul, hastane, resmi kurum kapalı kalır. Kanvastaki gibi soluk: gezilecek yer
+ * ve ibadet yeri gri-mavi (#6A7A8C), park yeşil (#3F8F5A) ad; ikonlar renksizleştirilip açılır (Google ikonun biçimini
+ * değiştirtmez, yalnız rengini). Web'de stil `mapId` ile (#887); bu dizi yalnız mobilde uygulanır.
+ */
+export const HARITADAN_RENKLERI = {
+  yerAdi: '#6a7a8c',
+  parkAdi: '#3f8f5a',
+};
+
+const h = HARITADAN_RENKLERI;
+
+export const HARITADAN_HARITA_STILI = [
+  ...ACIK_HARITA_STILI,
+  { featureType: 'poi.attraction', elementType: 'labels', stylers: [{ visibility: 'on' }] },
+  { featureType: 'poi.attraction', elementType: 'labels.icon', stylers: [{ visibility: 'on' }, { saturation: -100 }, { lightness: 15 }] },
+  { featureType: 'poi.attraction', elementType: 'labels.text.fill', stylers: [{ color: h.yerAdi }] },
+  { featureType: 'poi.place_of_worship', elementType: 'labels', stylers: [{ visibility: 'on' }] },
+  { featureType: 'poi.place_of_worship', elementType: 'labels.icon', stylers: [{ visibility: 'on' }, { saturation: -100 }, { lightness: 15 }] },
+  { featureType: 'poi.place_of_worship', elementType: 'labels.text.fill', stylers: [{ color: h.yerAdi }] },
+  { featureType: 'poi.park', elementType: 'labels', stylers: [{ visibility: 'on' }] },
+  { featureType: 'poi.park', elementType: 'labels.icon', stylers: [{ visibility: 'on' }, { saturation: -40 }, { lightness: 10 }] },
+  { featureType: 'poi.park', elementType: 'labels.text.fill', stylers: [{ color: h.parkAdi }] },
+];
+
+/** `HaritaProps.stil` → stil dizisi: gezi günü haritası `gezi`, Yer ekle ve sihirbaz `haritadan`, diğer bütün haritalar açık. */
+export function haritaStili(stil: 'acik' | 'gezi' | 'haritadan' | undefined) {
+  return stil === 'gezi' ? GEZI_HARITA_STILI : stil === 'haritadan' ? HARITADAN_HARITA_STILI : ACIK_HARITA_STILI;
 }

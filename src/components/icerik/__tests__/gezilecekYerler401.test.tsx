@@ -10,11 +10,13 @@ import { SehirRehberi } from '@/components/icerik/SehirRehberi';
 import type { IlYeri } from '@/features/icerik/ilOnerileri';
 import { t } from '@/i18n';
 
+// #895: şehir kapakları (RPC) testte boş; kapak kuralı gerçek.
+jest.mock('@/features/icerik/sehirKapaklari', () => ({ ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'), useSehirKapaklari: () => ({ data: [] }) }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
-jest.mock('@/features/gunler/sorgular', () => ({ useGunler: () => ({ data: [] }), useDuraklar: () => ({ data: [] }) }));
+jest.mock('@/features/gunler/sorgular', () => ({ useGunler: () => ({ data: [] }), useDuraklar: () => ({ data: [] }), useDuragaAta: () => ({ mutateAsync: jest.fn() }) }));
 const mockEkle = jest.fn(async (_: unknown) => undefined);
 jest.mock('@/features/mekanlar/sorgular', () => ({
   useMekanlar: (id?: string) => ({ data: id ? [{ id: 'm1', place_id: 'p1', primary_type: null, lat: 40.7, lng: 31.6, default_minutes: 60 }] : undefined }),

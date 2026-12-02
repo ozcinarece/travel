@@ -51,6 +51,9 @@ type YeniGirisi = {
   /** #870 KK1: ana sayfa kutusundan geliş (`arama` hareketli, `dogrudan` hareketi azalt); `y` kutunun pencere içindeki üstü. */
   gecis?: string;
   y?: string;
+  /** #901 KK3: ana sayfa kutusunun soldan yeri ve genişliği. */
+  x?: string;
+  g?: string;
 };
 
 /**
@@ -82,7 +85,7 @@ export default function YeniEkrani() {
   return (
     <>
       <View style={{ flex: 1, display: kendi ? 'none' : 'flex' }}>
-        <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} gecis={aramaGecisi(giris.gecis, giris.y)} onKendiRota={kendiRota} />
+        <GeziKurEkrani key={anahtar} sehirId={giris.sehir} ilkMetin={giris.metin} arkadas={giris.arkadas} gecis={aramaGecisi(giris.gecis, giris.y, giris.x, giris.g)} onKendiRota={kendiRota} />
       </View>
       {kendi ? <Sihirbaz giris={kendi} onCik={() => setKendi(null)} /> : null}
     </>
@@ -226,6 +229,7 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
   const kayitSuruyor = kuruluyor || taslakTarihi.isPending || taslakSehri.isPending || adKaydet.isPending || planUygula.isPending;
 
   // #581 KK4: Android geri tuşu sihirbazda bir önceki adıma döner (1. adımda sistem davranışı).
+  const haritaGeri = useRef<(() => boolean) | null>(null);
   useFocusEffect(
     useCallback(() => {
       const abonelik = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -241,6 +245,9 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
           setPanel(null);
           return true;
         }
+        // #920 KK5: "Neleri görmek istersin?" adımında önce alt sayfa: yer kartı kapanır ya da sayfa kısaya iner. Tek dinleyici
+        // (bu) sorar; dinleyici yeniden kaydolsa da (ör. panel kapanınca) sıra bozulmaz.
+        if (haritaGeri.current?.()) return true;
         const o = oncekiAdim(adim);
         if (!o) {
           if (!onCik) return false;
@@ -661,9 +668,9 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
         {ilBekliyor ? (
           <ActivityIndicator color={renk.ana} style={{ marginTop: 40 }} accessibilityLabel={t('ilOneri.listeYukleniyor')} />
         ) : ilListesi ? (
-          <AdimIlOnerileri seyahat={seyahat.data} yerler={ilListesi} havuz={havuz} ilAdi={ilEs?.ad ?? sehir?.ad ?? etiketIlAdi(seyahat.data.city_label) ?? seyahat.data.city_label} onHata={setHata} onAc={setPanel} />
+          <AdimIlOnerileri seyahat={seyahat.data} yerler={ilListesi} havuz={havuz} ilAdi={ilEs?.ad ?? sehir?.ad ?? etiketIlAdi(seyahat.data.city_label) ?? seyahat.data.city_label} onHata={setHata} onAc={setPanel} geriRef={haritaGeri} />
         ) : (
-          <AdimOnerilenler seyahat={seyahat.data} rehberSehir={rehberSehir} havuz={havuz} onHata={setHata} onAc={setPanel} onOneriHata={setOneriHatasi} />
+          <AdimOnerilenler seyahat={seyahat.data} rehberSehir={rehberSehir} havuz={havuz} onHata={setHata} onAc={setPanel} onOneriHata={setOneriHatasi} geriRef={haritaGeri} />
         )}
       </AdimKabugu>
       {panel ? (

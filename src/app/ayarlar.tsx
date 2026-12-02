@@ -75,8 +75,7 @@ export default function AyarlarEkrani() {
 
         <View style={{ gap: 18 }}>
           <View>
-            {/* #800: profil eşya listesi (Çanta v20). */}
-            <Satir baslik={t('profil.esyaListem')} onPress={() => router.push('/esya-listem')} />
+            {/* #869 KK6: "Eşya listem" satırı kalktı; eşya listesi Profil › Çantam sekmesinde. */}
             <Satir baslik={t('profil.gizlilik')} deger={p ? t(`profilV12.gizlilikSecenek.${gorunenGizlilik(p.map_visibility)}`) : ''} onPress={() => setGizlilikAcik(true)} />
             <Satir baslik={t('profil.bildirimler')} onPress={ayarlar} />
             <Satir
@@ -143,6 +142,9 @@ export default function AyarlarEkrani() {
           const secili = !!p && gorunenGizlilik(p.map_visibility) === g;
           return {
             etiket: `${t(`profilV12.gizlilikSecenek.${g}`)}${secili ? ` ${t('profilV12.secili')}` : ''}`,
+            // #898 KK7: görünen "✓" ekran okuyucuda okunmaz; seçili durum `secili`den.
+            erisimEtiketi: t(`profilV12.gizlilikSecenek.${g}`),
+            secili,
             onPress: () => {
               if (!secili) guncelle.mutate({ map_visibility: g });
             },

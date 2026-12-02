@@ -8,11 +8,13 @@ import { KapakAtfi } from '@/components/icerik/KapakAtfi';
 import { MdYazi } from '@/components/icerik/MdYazi';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
+import { useGuneYerlestir } from '@/components/yerler/useGuneYerlestir';
 import { AnaGeziKarti } from '@/components/ortak/AnaGeziKarti';
 import { Kamera, YerSatiri } from '@/components/ortak/YerSatiri';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import { Buton } from '@/components/ui/Buton';
 import { Foto } from '@/components/ui/Foto';
+import { useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { kapakTonu } from '@/features/anasayfa/v5';
 import { icerikHafif, type IcerikHafif } from '@/features/icerik/fotolar';
 import { ilBulunma, ilYeriAltSatiri, type IlYeri } from '@/features/icerik/ilOnerileri';
@@ -64,6 +66,8 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
   const kenar = useSafeAreaInsets();
   const rehber = useSehirRehberi(sehir?.id);
   const geziler = useGeziler(sehir?.id);
+  // #895 KK2: gezinin kapağı yoksa şehrinki.
+  const sehirKapaklari = useSehirKapaklari();
   const sehirYerleri = useSehirYerleri(sehir?.id);
   const bolumler = useMemo(() => rehber.data ?? [], [rehber.data]);
   const mekanIdleri = useMemo(() => rehberMekanIdleri(bolumler.map((b) => b.yazi_md)), [bolumler]);
@@ -90,6 +94,8 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
     return () => clearTimeout(z);
   }, [bildirim]);
   const geriAlinabilir = useGeriAlinabilirSil(seyahat?.id, () => setBildirim(t('listem.hata')));
+  // #903 KK1: gün bağlamı yok — yeni eklenen yerden sonra "Hangi güne koyalım?" (yalnız seyahat içinde).
+  const yerlestir = useGuneYerlestir(seyahat?.id, setBildirim);
   const cikanId = geriAlinabilir.bekleyen?.mekanId;
   const listedeki = (placeId: string) => mekanlar.data?.find((m) => m.place_id === placeId && m.id !== cikanId);
   const [mesgulId, setMesgulId] = useState<string | null>(null);
@@ -97,11 +103,15 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
     if (!seyahat) return;
     const m = listedeki(y.place_id);
     // #387 KK1: ✓ hemen silmez (bant kapanınca silinir); bant açıkken aynı mekana + basılırsa çıkarma geri alınır.
-    if (m) return geriAlinabilir.cikar(m, y.ad);
+    if (m) {
+      yerlestir.kapat();
+      return geriAlinabilir.cikar(m, y.ad);
+    }
     if (geriAlinabilir.bekleyen?.placeId === y.place_id) return geriAlinabilir.geriAl();
     setMesgulId(y.place_id);
     try {
-      await ekle.mutateAsync({ place_id: y.place_id, primary_type: y.primary_type, lat: y.lat, lng: y.lng });
+      const eklenen = await ekle.mutateAsync({ place_id: y.place_id, primary_type: y.primary_type, lat: y.lat, lng: y.lng });
+      if (eklenen?.yeni) yerlestir.goster(y);
     } finally {
       setMesgulId(null);
     }
@@ -162,7 +172,7 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
       <ScrollView contentContainerStyle={{ paddingBottom: Math.max(kenar.bottom, 16) + 24 }}>
         {/* KK1: Commons kapağı ~260 px; yoksa düz zemin. Süsler yok. */}
         <View style={s.kapak}>
-          {sehir.kapak_url ? <Foto source={{ uri: sehir.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} /> : <Kamera />}
+          {sehir.kapak_url ? <Foto source={{ uri: sehir.kapak_url }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} /> : <Kamera />}
           {sehirAtif ? <KapakAtfi atif={sehirAtif} /> : null}
         </View>
         {/* KK2: şehir adı 28 px, altında en çok 2 satır özet. */}
@@ -211,7 +221,7 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
               {t('rehber.geziler')}
             </Text>
             {geziler.data.map((g) => (
-              <AnaGeziKarti key={g.id} gezi={g} ton={kapakTonu(g.amaclar, null)} onAc={() => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } })} />
+              <AnaGeziKarti key={g.id} gezi={g} sehirKapaklari={sehirKapaklari.data} ton={kapakTonu(g.amaclar, null)} onAc={() => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } })} />
             ))}
           </View>
         ) : null}
@@ -249,6 +259,8 @@ export function SehirRehberi({ sehir, sehirlerYukleniyor, onGeri, seyahat, onReh
       ) : null}
       {geriAlinabilir.bekleyen ? (
         <GeriAlBandi metin={geriAlinabilir.bekleyen.metin} olay={geriAlinabilir.bekleyen} onGeriAl={geriAlinabilir.geriAl} alt={kenar.bottom + 16} />
+      ) : yerlestir.acik ? (
+        yerlestir.bildirim(kenar.bottom + 12)
       ) : bildirim ? (
         <GeriAlBandi metin={bildirim} alt={kenar.bottom + 16} />
       ) : null}

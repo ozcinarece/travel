@@ -417,7 +417,11 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     fireEvent.press(screen.getByTestId('satir-ChIJ-il-2'));
     expect(screen.getByTestId('secili')).toHaveTextContent('o:ChIJ-il-2');
     fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
-    expect(screen.getByTestId('satir-ChIJ-il-3').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+    // #920 KK5: kısa sayfada pin → yer kartı (ad, Ekle, Ayrıntı), pin seçili; #908: kart kapanınca seçim de kalkar.
+    expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
+    expect(screen.getByTestId('secili')).toHaveTextContent('o:ChIJ-il-3');
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
+    expect(screen.getByTestId('satir-ChIJ-il-3').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
     expect(screen.queryByTestId('panel-cta')).toBeNull();
     fireEvent.press(screen.getByTestId('ad-ChIJ-il-1'));
     expect(await screen.findByTestId('panel-cta')).toBeTruthy();
@@ -508,7 +512,10 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     expect(screen.getByTestId('secili')).toHaveTextContent('o:ChIJ-oneri-2');
     fireEvent.press(screen.getByTestId('satir-ChIJ-oneri-1'));
     fireEvent.press(screen.getByTestId('pin-o:ChIJ-oneri-2'));
-    expect(screen.getByTestId('satir-ChIJ-oneri-2').props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
+    // #920 KK5: kısa sayfada pin → yer kartı, pin seçili; #908: kart kapanınca seçim de kalkar.
+    expect(screen.getByTestId('secili')).toHaveTextContent('o:ChIJ-oneri-2');
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
+    expect(screen.getByTestId('satir-ChIJ-oneri-2').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
     expect(screen.queryByTestId('panel-cta')).toBeNull();
     fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: KURSUNLU.ad })));
     await waitFor(() => expect(mockOlaylar).toEqual([expect.objectContaining({ meta: expect.objectContaining({ place_id: KURSUNLU.place_id, kaynak: 'oneri' }) })]));

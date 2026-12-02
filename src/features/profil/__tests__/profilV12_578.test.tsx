@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
-import { geziAltMetni, geziOlusturParametreleri, ProfilV12 } from '@/components/profil/ProfilV12';
+import { geziOlusturParametreleri, ProfilV12 } from '@/components/profil/ProfilV12';
 import { ILLER, istekSirasi, ozetRozetleri, rozetListesi, type ProfilGezisi, type ProfilOzeti } from '@/features/profil/profilV12';
 import { sonSekmeSifirla } from '@/features/profil/sonSekme';
 import type { Sehir } from '@/lib/tipler';
@@ -157,13 +157,6 @@ describe('#578 KK4 · KK5 yardımcılar', () => {
     expect(p).not.toHaveProperty('arkadas');
     expect(geziOlusturParametreleri(sehirler, { arkadas: 'deniz' })).toEqual({ n: expect.any(String), arkadas: 'deniz' });
   });
-
-  it('gezi satırı: geçmişte ay, yaklaşanda seyahatin saat dilimine göre kalan gün', () => {
-    const an = new Date('2026-11-27T22:30:00Z'); // İstanbul'da 28 Kasım 01:30
-    expect(geziAltMetni(gezi({ start_date: '2026-11-07' }), an)).toBe('Kasım');
-    expect(geziAltMetni(gezi({ bitti: false, start_date: '2026-11-30', end_date: '2026-12-01' }), an)).toBe('2 gün kaldı');
-    expect(geziAltMetni(gezi({ bitti: false, start_date: '2026-11-27', end_date: '2026-11-29' }), an)).toBe('Bugün · 2. gün');
-  });
 });
 
 describe('#578 arkadaşın profili (`Profil_v12_Arkadas`)', () => {
@@ -193,13 +186,13 @@ describe('#578 arkadaşın profili (`Profil_v12_Arkadas`)', () => {
     fireEvent.press(e.getByText('Deniz ile gezi planla'));
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String), arkadas: 'deniz' } });
 
-    // #869 KK3: geziler Geziler sekmesinde.
+    // #869 KK3 → KK7: geziler Geziler sekmesinde (zaman çizelgesi); yalnız izleyenin de üyesi olduğu gezi açılır.
     fireEvent.press(e.getByText('Geziler (2)'));
-    expect(e.getByText('Bolu · 2 gün')).toBeTruthy();
-    // "Rotayı al" yalnız izleyenin de üyesi olduğu gezide.
-    expect(e.getAllByText('Rotayı al')).toHaveLength(1);
-    fireEvent.press(e.getByText('Rotayı al'));
-    expect(mockRouter.navigate).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { tekrar: 'g2', n: expect.any(String) } });
+    expect(e.getByText('Bolu')).toBeTruthy();
+    expect(e.getByText('Datça')).toBeTruthy();
+    expect(e.queryByRole('button', { name: /^Bolu/ })).toBeNull();
+    fireEvent.press(e.getByRole('button', { name: /^Datça, 4 gün/ }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/seyahat/[id]', params: { id: 'g2' } });
 
     expect(mockSupabase.rpc).toHaveBeenCalledWith('profil_ozeti', { p_kisi: 'deniz' });
     expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
@@ -267,9 +260,12 @@ describe('#578 kendi profilin (`Profil_v12_Kendi`)', () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: expect.objectContaining({ metin: 'Kars', il: '36' }) });
     expect(mockRouter.push.mock.calls.at(-1)?.[0]).not.toHaveProperty('params.arkadas');
 
+    // #869 KK7: kendi profilinde her gezi açılır; sağ altta "+ Yeni gezi".
     fireEvent.press(e.getByText('Geziler (2)'));
-    expect(e.getByText('Aç')).toBeTruthy();
-    expect(e.getByText('Paylaş')).toBeTruthy();
+    fireEvent.press(e.getByRole('button', { name: /Kapadokya/ }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/seyahat/[id]', params: { id: 'g3' } });
+    fireEvent.press(e.getByTestId('profil-yeni-gezi'));
+    expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String) } });
   });
 });
 
@@ -289,12 +285,12 @@ describe('#578 inceleme', () => {
     expect(e.queryByText('Düzenle')).toBeNull();
   });
 
-  it('#869 KK3: Geziler sekmesi bütün gezileri gösterir (2 satır sınırı ve "Tümü" yok)', async () => {
+  it('#869 KK3: Geziler sekmesi bütün gezileri gösterir (2 satır sınırı yok)', async () => {
     const uc = [gezi({ id: 'a' }), gezi({ id: 'b', sehir: 'Datça' }), gezi({ id: 'c', sehir: 'Kars' })];
     const e = ciz({ ...arkadas, geziler: uc });
     fireEvent.press(await e.findByText('Geziler (3)'));
-    expect(e.getByText('Bolu · 2 gün')).toBeTruthy();
-    expect(e.getByText('Kars · 2 gün')).toBeTruthy();
-    expect(e.queryByText('Tümü')).toBeNull();
+    expect(e.getByText('Bolu')).toBeTruthy();
+    expect(e.getByText('Kars')).toBeTruthy();
+    expect(e.getByText('3 gezi')).toBeTruthy();
   });
 });

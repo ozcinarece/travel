@@ -22,7 +22,7 @@ export function MekanKarti({ mekan, listede, mesgul, onEkle, onCikar, onAc }: Pr
   return (
     <Pressable accessibilityRole={onAc ? 'button' : undefined} onPress={onAc} disabled={!onAc} style={s.kart}>
       <View style={[s.foto, { backgroundColor: kategoriRenk }]}>
-        {mekan.foto_uri ? <Foto source={{ uri: mekan.foto_uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+        {mekan.foto_uri ? <Foto source={{ uri: mekan.foto_uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
         {mekan.neden ? (
           <View style={s.rozet}>
             <Ikon ad="yildiz" boyut={10} renk={renk.vurgu} />

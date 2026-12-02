@@ -91,6 +91,11 @@ export function etiketAdi(e: string): string {
   return t(`canta.etiketler.${e}`);
 }
 
+/** #893: Çantam tablosu ve hapları kısa adı kullanır ("Deniz", "Araba"; kanvas `Profil_v28_Cantam`). Seçici ve düzenleme uzun adla. */
+export function etiketKisaAdi(e: string): string {
+  return t(`canta.etiketKisa.${e}`);
+}
+
 /** Etiketleri sabit sırada, adlarıyla "Kamp, Araba yolculuğu". */
 export function etiketMetni(etiketler: readonly string[]): string {
   return ETIKETLER.filter((e) => etiketler.includes(e)).map(etiketAdi).join(', ');
@@ -102,7 +107,8 @@ export function kategoriAdi(k: { kategori: string | null; kategori_id: string | 
   return ozel.find((o) => o.id === k.kategori_id)?.ad ?? '';
 }
 
-function kategoriAnahtari(k: { kategori: string | null; kategori_id: string | null }): string {
+/** Grup anahtarı: öntanımlı kategori anahtarı ya da `ozel:<kimlik>`. */
+export function grupAnahtari(k: { kategori: string | null; kategori_id: string | null }): string {
   return k.kategori ?? `ozel:${k.kategori_id ?? ''}`;
 }
 
@@ -112,7 +118,7 @@ export type Grup<T> = { anahtar: string; baslik: string; ogeler: T[] };
 export function kategoriGruplari<T extends { kategori: string | null; kategori_id: string | null }>(ogeler: readonly T[], ozel: readonly OzelKategori[]): Grup<T>[] {
   const gruplar = new Map<string, Grup<T>>();
   for (const o of ogeler) {
-    const anahtar = kategoriAnahtari(o);
+    const anahtar = grupAnahtari(o);
     let g = gruplar.get(anahtar);
     if (!g) {
       g = { anahtar, baslik: kategoriAdi(o, ozel), ogeler: [] };
@@ -158,8 +164,118 @@ export function suz(esyalar: readonly Esya[], suzgec: Suzgec): Esya[] {
   return esyalar.filter((e) => e.etiketler.includes(suzgec));
 }
 
+/** Hap adı: etiketlerde kısa ad (#893). */
 export function suzgecAdi(s: Suzgec): string {
-  return s === 'tumu' ? t('canta.listem.tumu') : s === 'herGezi' ? t('canta.herGezi') : etiketAdi(s);
+  return s === 'tumu' ? t('canta.listem.tumu') : s === 'herGezi' ? t('canta.herGezi') : etiketKisaAdi(s);
+}
+
+// ---------------------------------------------------------------- #932 Çanta v36: kategoriye doğrudan ekle
+
+/** #932 KK7: kategori varsayılan gezi türü (Kamp ekipmanı → Kamp, Plaj → Deniz); diğerleri "Her gezi" (boş). */
+const KATEGORI_TURU: Partial<Record<string, Etiket>> = { kamp_ekipmani: 'kamp', plaj: 'deniz' };
+
+/**
+ * #932 KK7: "Hangi gezilerde?" ön seçimi. Süzgeç bir türse o tür, "Her gezi"yse boş (her gezi); "Tümü"yse kategorinin
+ * varsayılanı.
+ */
+export function onSecimTurleri(k: { kategori: string | null }, suzgec: Suzgec = 'tumu'): string[] {
+  if (suzgec === 'herGezi') return [];
+  if (suzgec !== 'tumu') return [suzgec];
+  const tur = k.kategori ? KATEGORI_TURU[k.kategori] : undefined;
+  return tur ? [tur] : [];
+}
+
+/** #932 KK10: aynı adlı (boşluk ve büyük/küçük harf farkı yok sayılır) öğe bu kategoride var mı; varsa o öğe. */
+export function kategorideAyni<T extends { ad: string; kategori: string | null; kategori_id: string | null }>(
+  ogeler: readonly T[],
+  ad: string,
+  k: { kategori: string | null; kategori_id: string | null },
+): T | undefined {
+  const a = adAnahtari(ad);
+  const g = grupAnahtari(k);
+  return ogeler.find((o) => grupAnahtari(o) === g && adAnahtari(o.ad) === a);
+}
+
+/** #932 KK8 · KK10: satırın vurgu anahtarı (kategori + ad); yeni eklenen ve "zaten var" vurgusu bununla bulunur. */
+export function vurguAnahtari(o: { ad: string; kategori: string | null; kategori_id: string | null }): string {
+  return `${grupAnahtari(o)}|${adAnahtari(o.ad)}`;
+}
+
+/**
+ * #932 KK8 (kanvas `Canta_v36_KategoriyeEkle`: yeni satır kutunun hemen altında): bu açılışta eklenenler kategorinin başına,
+ * en yenisi üstte; diğerlerinin sırası korunur. `yeniler` eklenme sırasıyla vurgu anahtarları.
+ */
+export function yenilerOnde<T extends { ad: string; kategori: string | null; kategori_id: string | null }>(ogeler: readonly T[], yeniler: readonly string[]): T[] {
+  if (yeniler.length === 0) return [...ogeler];
+  const sira = (o: T) => yeniler.lastIndexOf(vurguAnahtari(o));
+  const one = ogeler.filter((o) => sira(o) >= 0).sort((a, b) => sira(b) - sira(a));
+  return [...one, ...ogeler.filter((o) => sira(o) < 0)];
+}
+
+/**
+ * #932 KK1 · KK3: Profil › Çantam kategori grupları. "Tümü"de her kategori bandı görünür (boş olsa da, sayı "0": boş kategoriye ve
+ * boş listeye ekleme bandın artısından; Ürün kararı, PR #942 inceleme 2). Boş bantlar dolu bantlardan sonra gelir. Süzgeç
+ * seçiliyken süzgeçten sonra boş kalan bant gizlenir. `muaf` (bu açılışta eklenenlerin vurgu anahtarları) süzgeçten bağımsız
+ * görünür. Her iki kümede sıra `kategoriGruplari` ile aynı (başlığa göre, "Diğer" en sonda).
+ * KK6 · KK8: yalnız bu açılışta eklenenlerle dolan bant yerinde (boşların arasında) kalır; açık kutu ve "Eklendi" satırı ekrandan
+ * kaçmaz. Kutu kapanınca (`muaf` sıfırlanır) dolu bantların arasına geçer.
+ */
+export function profilGruplari(esyalar: readonly Esya[], ozel: readonly OzelKategori[], suzgec: Suzgec, muaf: readonly string[] = []): Grup<Esya>[] {
+  const suzulen = new Set(suz(esyalar, suzgec));
+  const gruplar = kategoriGruplari(
+    esyalar.filter((e) => suzulen.has(e) || muaf.includes(vurguAnahtari(e))),
+    ozel,
+  );
+  if (suzgec !== 'tumu') return gruplar;
+  const yalnizYeni = (g: Grup<Esya>) => g.ogeler.every((e) => muaf.includes(vurguAnahtari(e)));
+  const dolu = gruplar.filter((g) => !yalnizYeni(g));
+  const var_ = new Set(gruplar.map((g) => g.anahtar));
+  const bos: Grup<Esya>[] = [
+    ...gruplar.filter(yalnizYeni),
+    ...[...SECICI_KATEGORILERI.map((k) => ({ kategori: k as string, kategori_id: null })), ...ozel.map((o) => ({ kategori: null, kategori_id: o.id }))]
+      .filter((k) => !var_.has(grupAnahtari(k)))
+      .map((k) => ({ anahtar: grupAnahtari(k), baslik: kategoriAdi(k, ozel), ogeler: [] })),
+  ];
+  return [...dolu, ...bos.sort((a, b) => Number(a.anahtar === DIGER) - Number(b.anahtar === DIGER) || a.baslik.localeCompare(b.baslik, 'tr'))];
+}
+
+/**
+ * #951 KK3: bantlar bu oturumda yerinden oynamaz. `onceki` (son çizilen bant sırası) varsa, orada olan bantlar o sırayla kalır
+ * (boş bandı dolduran ekleme, kutunun kapanması ya da bandın son eşyasının silinmesi bandı taşımaz); yeni gelen bant hesaplanan
+ * sıradaki yerine, kendinden önceki bandın hemen arkasına girer. Ekran yeniden açılınca ya da süzgeç değişince sıra yeniden
+ * hesaplanır (`onceki` verilmez).
+ */
+export function sabitSirala<T extends { anahtar: string }>(gruplar: readonly T[], onceki: readonly string[] | null): T[] {
+  if (!onceki || onceki.length === 0) return [...gruplar];
+  const varOlan = new Map(gruplar.map((g) => [g.anahtar, g]));
+  const sira = onceki.filter((a) => varOlan.has(a));
+  const yerlesik = new Set(sira);
+  let son: string | null = null;
+  for (const g of gruplar) {
+    if (!yerlesik.has(g.anahtar)) {
+      sira.splice(son === null ? 0 : sira.indexOf(son) + 1, 0, g.anahtar);
+      yerlesik.add(g.anahtar);
+    }
+    son = g.anahtar;
+  }
+  return sira.map((a) => varOlan.get(a)!);
+}
+
+/** Grubun kategori seçimi (anahtardan). */
+export function grupSecimi(anahtar: string): KategoriSecimi {
+  return anahtar.startsWith('ozel:') ? { kategori: null, kategori_id: anahtar.slice(5) } : { kategori: anahtar, kategori_id: null };
+}
+
+/**
+ * #932 KK6: kutu klavyenin (ya da alttaki alanın) üstünde kalsın diye listenin kayacağı yer; kutu zaten görünürse `null`.
+ * `kutuUst`/`kutuAlt` içerikteki konum, `ofset` bugünkü kaydırma, `gorunum` kaydırma alanının yüksekliği, `ortu` alttan örtülen
+ * yükseklik (klavye ya da alt alan). Aralık 8 pt.
+ */
+export function kaydirmaHedefi({ kutuUst, kutuAlt, ofset, gorunum, ortu }: { kutuUst: number; kutuAlt: number; ofset: number; gorunum: number; ortu: number }): number | null {
+  const gorunurAlt = ofset + gorunum - ortu - 8;
+  if (kutuAlt > gorunurAlt) return Math.max(0, Math.min(kutuUst - 8, kutuAlt - (gorunum - ortu - 8)));
+  if (kutuUst < ofset) return Math.max(0, kutuUst - 8);
+  return null;
 }
 
 /** Eşya zaten çantada mı: aynı kaynaktan ya da aynı adla eklenmiş bir madde varsa. */

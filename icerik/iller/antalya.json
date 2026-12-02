@@ -15,6 +15,7 @@
       "ilce": "Muratpaşa",
       "merkeze_km": 0,
       "neden": "Hadrian Kapısı'ndan girilen surlu kent: kiremit çatılı evler, eski limana inen sokaklar",
+      "osm": "way/91728341",
       "place_id": "ChIJX5StnAaQwxQRc7qzVRv65do"
     },
     {
@@ -27,6 +28,7 @@
       "ilce": "Serik",
       "merkeze_km": 42,
       "neden": "MS 161-180'de Aspendoslu Zenon'un yaptığı Roma tiyatrosu; sahne binası hâlâ ayakta",
+      "osm": "way/477089808",
       "place_id": "ChIJ3W73OHaexBQRtjbW352tqoI"
     },
     {
@@ -39,6 +41,7 @@
       "ilce": "Aksu",
       "merkeze_km": 16,
       "neden": "Ana caddenin ortasından basamaklı su kanalı akar; Plancia Magna'nın genişlettiği kapı",
+      "osm": "relation/11916419",
       "place_id": "ChIJQwc3aqmBwxQRB7Tr2OhnhMY"
     },
     {
@@ -52,6 +55,7 @@
       "ilce": "Muratpaşa",
       "merkeze_km": 8,
       "neden": "Düden Çayı Lara'da 40 metrelik yardan denize dökülür; yar üstündeki parktan izlenir",
+      "osm": "node/27597250",
       "place_id": "ChIJCx42HgCbwxQRr-WJXGvgAAQ"
     },
     {
@@ -79,6 +83,7 @@
       "ilce": "Konyaaltı",
       "merkeze_km": 7,
       "neden": "Kentin batısında 13 km'lik ince çakıllı mavi bayraklı kıyı; arkasında Beach Park",
+      "osm": "relation/7447994",
       "place_id": "ChIJVVomOEuQwxQRmQMLiTqogSQ"
     },
     {
@@ -120,6 +125,7 @@
       "ilce": "Demre",
       "merkeze_km": 108,
       "neden": "Tekneyle 2. yüzyıl depreminde kısmen batan Dolikisthe kalıntılarının üstünden geçilir",
+      "osm": "way/28319558",
       "place_id": "ChIJK779rt7twRQRQghH2mQUx7A"
     },
     {
@@ -214,6 +220,7 @@
       "ilce": "Manavgat",
       "merkeze_km": 54,
       "neden": "Beşkonak'ta Köprüçay'da rafting; kanyonun içinde Roma dönemi Oluk Köprüsü",
+      "osm": "node/311043250",
       "place_id": "ChIJKwq8WDRZwxQRxJCvFDTqZM0"
     },
     {
@@ -283,6 +290,7 @@
       "ilce": "Kepez",
       "merkeze_km": 9,
       "neden": "Düden Çayı'nın Kepez'deki yukarı şelalesi; ağaçlı parkta, denize döküldüğü yerin kuzeyinde",
+      "osm": "node/295173415",
       "place_id": "ChIJu3F7zgmGwxQRiKcatsput3I"
     },
     {
@@ -391,6 +399,7 @@
       "ilce": "Alanya",
       "merkeze_km": 121,
       "neden": "1948'de liman için taş çıkarılırken bulunan sarkıtlı mağara; içi yıl boyu 22-23 °C",
+      "osm": "node/719113468",
       "place_id": "ChIJF3muFJyi3BQRjLvNQprzYas"
     },
     {
@@ -558,6 +567,7 @@
       "ilce": "Manavgat",
       "merkeze_km": 62,
       "neden": "Köprülü Kanyon Milli Parkı'nda, duvarları 200-400 metreye çıkan 4 km'lik dar kanyon",
+      "osm": "node/1695962229",
       "place_id": "ChIJyd5pnhmUxBQRNH-POtGGfIA"
     },
     {
@@ -583,6 +593,7 @@
       "ilce": "Manavgat",
       "merkeze_km": 53,
       "neden": "Köprülü Kanyon Milli Parkı içinde kalan antik kent; Oluk Köprüsü'nden sonra dağa çıkılır",
+      "osm": "node/859840746",
       "place_id": "ChIJPZ2XjCiTxBQRIkhGn8P4Z6Q"
     },
     {

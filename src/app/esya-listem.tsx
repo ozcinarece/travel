@@ -1,6 +1,14 @@
-import { EsyaListem } from '@/components/canta/EsyaListem';
+import { useEffect } from 'react';
 
-/** #800 KK3 (kanvas `Canta_v20_Listem`): Profil › Ayarlar › Eşya listem. */
+import { cantamaGit } from '@/features/profil/cantamaGit';
+import { useOturum } from '@/lib/oturum';
+
+/** #869 KK6: eski Profil › Ayarlar › Eşya listem adresi; eşya listesi artık Profil › Çantam sekmesinde. */
 export default function EsyaListemEkrani() {
-  return <EsyaListem />;
+  const { session } = useOturum();
+  const uid = session?.user.id;
+  useEffect(() => {
+    cantamaGit(uid, { yerine: true });
+  }, [uid]);
+  return null;
 }
