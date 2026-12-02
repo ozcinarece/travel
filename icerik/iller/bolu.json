@@ -1,7 +1,7 @@
 {
   "il": "Bolu",
   "slug": "bolu",
-  "guncelleme": "2026-11-19",
+  "guncelleme": "2026-12-02",
   "oneriler": [
     {
       "sira": 1,
@@ -27,6 +27,7 @@
       "ilce": "Mengen",
       "merkeze_km": 26,
       "neden": "Orman içinde birbirine akan yedi göl; kar ve buzda yol kapanabilir",
+      "osm": "way/62367437",
       "place_id": "ChIJ8dcXWBo_nUARM6kPTfod8vY"
     },
     {
@@ -41,6 +42,7 @@
       "ilce": "Merkez",
       "merkeze_km": 9,
       "neden": "Şehre en yakın göl: kıyıda kısa yürüyüş ve piknik, yarım günde gidilip dönülür",
+      "osm": "way/126755240",
       "place_id": "ChIJC6wS-1xGnUARarWWaEMm0qc"
     },
     {
@@ -80,6 +82,7 @@
       "ilce": "Mengen",
       "merkeze_km": 45,
       "neden": "Türkiye'nin ilk aşçılık okulu 1985'te burada açıldı; Mengen pilavı ve Bolu keşkeği",
+      "osm": "node/5017444833",
       "place_id": "ChIJXUBfrDbXnEARoRYl3WTGRi4"
     },
     {
@@ -133,6 +136,7 @@
       "ilce": "Göynük",
       "merkeze_km": 65,
       "neden": "Karaçam ormanında göl; ahşap iskele, orman patikaları ve kano",
+      "osm": "way/59855187",
       "place_id": "ChIJ1cnp0_YmzRQRv4c8vgSoXjk"
     },
     {
@@ -235,6 +239,7 @@
       "ilce": "Göynük",
       "merkeze_km": 79,
       "neden": "Fatih'in hocası Akşemseddin'in türbesi; mayısın üçüncü haftası adına şenlik yapılır",
+      "osm": "way/1387284613",
       "place_id": "ChIJH_9KKs_dzBQRSWHc_CMH0gE"
     },
     {
@@ -287,6 +292,7 @@
       "ilce": "Yeniçağa",
       "merkeze_km": 36,
       "neden": "Göçmen kuşların konakladığı göl; kıyısında kuş gözlemevi var",
+      "osm": "relation/1794689",
       "place_id": "ChIJk5xTNFYsnUARvXXLBjmdiOo"
     },
     {
@@ -448,8 +454,9 @@
         "lezzet"
       ],
       "ilce": "Göynük",
-      "merkeze_km": 75,
+      "merkeze_km": 71,
       "neden": "Göynük'te kıyısında balık lokantaları olan göl",
+      "osm": "way/48286207",
       "place_id": "ChIJQ3T5nbnZzBQRp5Y4KgZ2_b4"
     },
     {
@@ -462,6 +469,7 @@
       "ilce": "Gerede",
       "merkeze_km": 50,
       "neden": "Gerede'nin üstündeki kale kalıntısı; tepeden ilçeyi görürsün",
+      "osm": "way/220645118",
       "place_id": "ChIJ0e4qyJ_VgkARit_sGwMTsvI"
     },
     {
@@ -573,6 +581,47 @@
       "ilce": "Yeniçağa",
       "merkeze_km": 40,
       "neden": "Seksen yılı aşkın köy çay ocağı: çay odun ateşinde demlenir, ücretini içen belirler"
+    },
+    {
+      "sira": 46,
+      "ad": "Karaçayır Parkı",
+      "kategori": "doga",
+      "amaclar": [
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Çarşının hemen güneyinde göletli büyük park; akşamüstü yürüyüşü ve çocuk oyun alanı",
+      "osm": "way/460831454",
+      "place_id": "ChIJ43vqE2g_nUARanyIgVUqOxA"
+    },
+    {
+      "sira": 47,
+      "ad": "Şahbazlar Şelalesi",
+      "kategori": "doga",
+      "amaclar": [
+        "doga"
+      ],
+      "ilce": "Mengen",
+      "merkeze_km": 29,
+      "neden": "Yedigöller ile Mengen arasındaki orman içinde küçük şelale; yağışlı aylarda gürleşir",
+      "osm": "node/9903443684",
+      "place_id": "ChIJfTb1p1InnUARFhcBGKceNzQ"
+    },
+    {
+      "sira": 48,
+      "ad": "Yeniçağa Kuş Gözlemevi",
+      "kategori": "manzara",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Yeniçağa",
+      "merkeze_km": 36,
+      "neden": "Göl kıyısındaki gözlem noktası; sabah erken saatte saz kuşlarını izlemek için dürbün al",
+      "osm": "node/11017292608",
+      "place_id": "ChIJA3g-K2AtnUAR8zDNBzfJy1s"
     }
   ]
 }
