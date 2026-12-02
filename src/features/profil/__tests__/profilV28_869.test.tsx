@@ -8,7 +8,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import { haritaIlleri, ProfilV12 } from '@/components/profil/ProfilV12';
 import type { ProfilGezisi, ProfilOzeti } from '@/features/profil/profilV12';
-import { cantamaGit } from '@/features/profil/cantamaGit';
+import { cantamaGit, itmeKilidiniSifirla } from '@/features/profil/cantamaGit';
 import { gecerliSekme, profilSekmeAnahtari, sonSekmeSifirla } from '@/features/profil/sonSekme';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
@@ -80,6 +80,7 @@ afterEach(async () => {
   mockUid = 'ece';
   jest.clearAllMocks();
   sonSekmeSifirla();
+  itmeKilidiniSifirla();
   await AsyncStorage.clear();
 });
 
@@ -307,5 +308,38 @@ describe('#898 KK1 çantadan itilen profil', () => {
     await waitFor(() => expect(itilen.getByTestId('profil-sekme-cantam').props.accessibilityState).toEqual({ selected: true }));
     expect(itilen.getByText('esya-listem')).toBeTruthy();
     expect(alttaki.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true });
+  });
+});
+
+describe('#934 KK1 itilen profilde sekme değiştirmek kaydı değiştirmez', () => {
+  it("itilen profilde Geziler'e geçilir; geri dönünce alttaki Profil sekmesi önceki sekmesinde (Özet) açılır", async () => {
+    const alttaki = ciz(kendi);
+    await waitFor(() => expect(alttaki.getByTestId('profil-ozet')).toBeTruthy());
+    const itilen = render(
+      <QueryClientProvider client={istemci!}>
+        <ProfilV12 kisi="ece" ilkSekme="cantam" />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(itilen.getByTestId('profil-sekme-cantam').props.accessibilityState).toEqual({ selected: true }));
+    await act(async () => {
+      fireEvent.press(itilen.getByTestId('profil-sekme-geziler'));
+    });
+    expect(itilen.getByTestId('profil-sekme-geziler').props.accessibilityState).toEqual({ selected: true });
+    expect(alttaki.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true });
+    expect(await AsyncStorage.getItem(profilSekmeAnahtari('ece'))).toBeNull();
+    // Geri: itilen kapanır; Profil sekmesi yeniden açılınca kayıttan (yoksa Özet) gelir.
+    itilen.unmount();
+    alttaki.unmount();
+    const yeniden = ciz(kendi);
+    await waitFor(() => expect(yeniden.getByTestId('profil-sekme-ozet').props.accessibilityState).toEqual({ selected: true }));
+  });
+
+  it('alttaki Profil sekmesinde seçim hâlâ kaydedilir', async () => {
+    const e = ciz(kendi);
+    await waitFor(() => expect(e.getByTestId('profil-ozet')).toBeTruthy());
+    await act(async () => {
+      fireEvent.press(e.getByTestId('profil-sekme-geziler'));
+    });
+    await waitFor(async () => expect(await AsyncStorage.getItem(profilSekmeAnahtari('ece'))).toBe('geziler'));
   });
 });

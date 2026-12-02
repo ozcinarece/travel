@@ -9,7 +9,7 @@ import { Keyboard, Pressable, Text, View } from 'react-native';
 
 import { tabloAltBoslugu } from '@/components/canta/EsyaListem';
 import { SecimMenusu, secenekDurumu } from '@/components/program/SecimMenusu';
-import { cantamaGit } from '@/features/profil/cantamaGit';
+import { cantamaGit, ITME_KILIDI_MS, itmeKilidiniSifirla } from '@/features/profil/cantamaGit';
 import { sonSekmeSifirla } from '@/features/profil/sonSekme';
 import { klavyeyiKapatanAlan } from '@/lib/klavye';
 
@@ -18,6 +18,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
 afterEach(() => {
   sonSekmeSifirla();
+  itmeKilidiniSifirla();
   jest.restoreAllMocks();
 });
 
@@ -69,6 +70,35 @@ describe('#898 KK1 · Eşya listeme git çantaya geri döner', () => {
     expect(replace).toHaveBeenLastCalledWith('/(tabs)/profil');
     cantamaGit('ece', { it: true });
     expect(push).toHaveBeenLastCalledWith({ pathname: '/kisi/[id]', params: { id: 'ece', sekme: 'cantam' } });
+  });
+});
+
+describe('#934 KK2 · Eşya listeme git çift basış', () => {
+  it('hızlı iki basış tek profil iter; Geri bir kez çantaya döner', () => {
+    const e = kur();
+    act(() => router.push('/seyahat/t1'));
+    act(() => router.push('/seyahat/t1/canta'));
+    act(() => {
+      fireEvent.press(screen.getByTestId('listeme-git'));
+      fireEvent.press(screen.getByTestId('listeme-git'));
+    });
+    expect(e.getPathname()).toBe('/kisi/ece');
+    act(() => router.back());
+    expect(e.getPathname()).toBe('/seyahat/t1/canta');
+  });
+
+  it('kilit gezinme süresince; süre geçince yeni basış yine iter', () => {
+    const push = jest.spyOn(router, 'push').mockImplementation(() => undefined);
+    const simdi = jest.spyOn(Date, 'now').mockReturnValue(10_000);
+    cantamaGit('ece', { it: true });
+    cantamaGit('ece', { it: true });
+    expect(push).toHaveBeenCalledTimes(1);
+    simdi.mockReturnValue(10_000 + ITME_KILIDI_MS - 1);
+    cantamaGit('ece', { it: true });
+    expect(push).toHaveBeenCalledTimes(1);
+    simdi.mockReturnValue(10_000 + ITME_KILIDI_MS);
+    cantamaGit('ece', { it: true });
+    expect(push).toHaveBeenCalledTimes(2);
   });
 });
 
