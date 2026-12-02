@@ -1269,7 +1269,6 @@ const s = StyleSheet.create({
   v24Ust: { paddingHorizontal: 16 },
   v24AramaSatir: { flexDirection: 'row', gap: 10 },
   v24Arama: { flex: 1, height: 48, borderRadius: 24, backgroundColor: renk.zemin, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 8, elevation: 4 },
-  v24Suzgec: { width: 48, height: 48, borderRadius: 24, backgroundColor: renk.zemin, alignItems: 'center', justifyContent: 'center', shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 8, elevation: 4 },
   v24Gun: { alignItems: 'flex-start' },
   v24Sonuclar: { position: 'absolute', left: 16, right: 16, zIndex: 20, elevation: 20 },
   // #532 KK4, kanvas `YerEkle_Gunle`: gün renginde 34 pt hap, 13 pt kalın metin, 24 pt ✕ dairesi.

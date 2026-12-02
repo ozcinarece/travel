@@ -52,6 +52,11 @@ export function degisiklikMetni(d: Degisiklik, mekanAdi: (placesId: string | nul
     }
     case 'dagit_geri':
       return 'günlere dağıtımı geri aldı';
+    // #905 KK5: gün kaldırma ve geri alması tek kayıt (sunucu `gunu_kaldir`); sohbete düşmez, yalnız Son değişiklikler'de.
+    case 'gun_kaldir':
+      return t('degisiklik.gunKaldirdi', { n: Number((yeni as { index?: number } | null)?.index ?? 0) });
+    case 'gun_kaldir_geri':
+      return t('degisiklik.gunKaldirmaGeri', { n: Number((yeni as { index?: number } | null)?.index ?? 0) });
     // #517 KK1: link oluştu (yeni true) ya da kapandı (yeni false); kayıtta token yok.
     case 'gezi_paylasim':
       return d.new === false ? t('degisiklik.paylasimKapandi') : t('degisiklik.paylasimAcildi');

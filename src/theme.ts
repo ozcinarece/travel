@@ -223,6 +223,18 @@ export const planV13 = {
   },
 } as const;
 
+/** #905 (UX önerileri kanvası `Plan_v31_GunKaldir`): gün menüsü sayfası. */
+export const gunMenusuV31 = {
+  /** Sayfanın tutamağı (40 × 5). */
+  tutamak: '#D5DAE5',
+  /** Satırların alt çizgisi. */
+  cizgi: '#E4E7EE',
+  /** "K durak" ve açıklama. */
+  ikincil: '#5B6178',
+  /** "Bu günü kaldır" ikonu ve metni. */
+  kaldir: '#D93A3A',
+} as const;
+
 /** #687 (UX önerileri kanvası `Gezilerim_v14_Dolu` · `Gezilerim_v14_Bos`): Gezilerim v14. */
 export const gezilerimV14 = {
   /** Davet kartı ve "Arkadaşların nereye gitti" satırının zemini. */

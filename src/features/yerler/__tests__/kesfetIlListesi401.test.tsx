@@ -289,7 +289,9 @@ afterEach(async () => {
 });
 
 function ciz() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: 0 } } });
+  // #985 KK3: kendi `retry`'si olan sorgular (`birKezDene`) yeniden denemeyi beklemeden yapar; varsayılan 1 sn'lik bekleme yük
+  // altında KK4'ün süresini aşıyordu. Davranış aynı (bir yeniden deneme), yalnız bekleme yok.
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0, gcTime: Infinity }, mutations: { retry: false, gcTime: 0 } } });
   const sarmal = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>
       <SeyahatIdSaglayici id="t1">{children}</SeyahatIdSaglayici>
@@ -387,11 +389,12 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     await olc('pin-o:ChIJ-il-1');
     expect(screen.getByTestId('pin-o:ChIJ-il-1')).toHaveTextContent('kategori:::Odunpazarı Evleri');
     // Liste kaydı ve il satırlarının ikiz eşlemesi (adlar; burada Google isteği düşer, bir yeniden denemeyle) bitince.
-    await waitFor(() => expect(screen.queryByTestId(`satir-${ONERI.place_id}`)).toBeNull(), { timeout: 4000 });
+    await waitFor(() => expect(screen.queryByTestId(`satir-${ONERI.place_id}`)).toBeNull(), { timeout: 8000 });
     expect(screen.queryByTestId('pin-g:d1')).toBeNull();
     expect(screen.queryByTestId(`pin-o:${ONERI.place_id}`)).toBeNull();
     expect(screen.queryByTestId(`pin-m:${ONERI.place_id}`)).toBeNull();
-  });
+    // #985 KK3: bekleme zamanlayıcı değil, çizim (yük altında 1–6 sn ölçüldü); iç beklemeler 8 sn, test süresi onlara göre.
+  }, 15000);
 
   it('KK5 · KK6: sekmeler süzer (liste, pin, bölge sayısı); satır numara + ad + "kategori · merkeze X km"', async () => {
     mockTablolar.il_oneriler = IL_LISTESI;
@@ -472,10 +475,19 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
   });
 });
 
+/**
+ * #985 KK3: Google şehir listesi düzeni oturdu. İlk pin, il listesi sorgusu boş dönmeden de çizilebiliyor (o anda sekmeler yok,
+ * liste süzülmemiş); yük altında testler bu ara hale düşüyordu. Sekmeler il listesi boş döndükten sonra gelir (KK10): ikisini bekle.
+ */
+async function googleListesiHazir() {
+  await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+  await screen.findByRole('tab', { name: 'Kafe' }, { timeout: 8000 });
+}
+
 describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeninde', () => {
   it('aynı düzen: bölge hapı yalnız "Bu alanda · N"; sekmeler hızlı çipler; numaralı satır ve pin; Google şehir listesi bugünkü gibi', async () => {
     ciz();
-    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    await googleListesiHazir();
     expect(screen.getByTestId('harita-liste')).toBeTruthy();
     await waitFor(() => expect(mockYakinCagri.mock.calls.at(-1)?.[1]).not.toBeNull());
     // Bölge hapı tek: "Bu alanda · 1" (seçili; #964 KK4: listedeki Eti Müzesi sayılmaz); "Tüm …" ve bölge yok.
@@ -508,7 +520,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
 
   it('satır ↔ pin: satıra dokununca pin vurgulu; pine dokununca satır vurgulu; ada dokununca panel; + listeye ekler (kaynak öneri)', async () => {
     ciz();
-    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    await googleListesiHazir();
     fireEvent.press(screen.getByTestId('satir-ChIJ-oneri-2'));
     expect(screen.getByTestId('secili')).toHaveTextContent('o:ChIJ-oneri-2');
     fireEvent.press(screen.getByTestId('pin-o:ChIJ-oneri-2'));
@@ -525,7 +537,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
 
   it('sekme seçimi listeyi, pinleri ve "Bu alanda" sayısını süzer; numara sekmeden bağımsız; çipin bugünkü isteği; elle gezinme istek atmaz', async () => {
     ciz();
-    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    await googleListesiHazir();
     // Turistik: lokanta süzülür.
     expect(screen.queryByTestId('satir-ChIJ-oneri-3')).toBeNull();
     fireEvent.press(screen.getByRole('tab', { name: 'Yemek' }));
@@ -561,7 +573,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     mockYakin = yakin;
     mockCevrimdisi = cevrimdisi;
     ciz();
-    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    await googleListesiHazir();
     fireEvent.press(screen.getByRole('tab', { name: 'Kafe' }));
     expect(within(screen.getByTestId('harita-liste')).getByText(t(anahtar))).toBeTruthy();
     expect(screen.queryByText(t('kesfet.v24.bosAlanEksiz'))).toBeNull();
@@ -570,7 +582,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
   it('#850 KK1: hata varken seçili sekmeye yeniden dokunmak yeniden dener; seçili olmayana dokunmak denemez', async () => {
     mockYakin = { hata: true, sinir: false };
     ciz();
-    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    await googleListesiHazir();
     fireEvent.press(await screen.findByRole('tab', { name: 'Kafe' }, { timeout: 8000 }));
     expect(mockYenidenDene).not.toHaveBeenCalled();
     fireEvent.press(screen.getByRole('tab', { name: 'Kafe' }));
@@ -585,7 +597,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     mockYakin = { hata, sinir: false };
     mockCevrimdisi = true;
     const r = ciz();
-    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    await googleListesiHazir();
     fireEvent.press(await screen.findByRole('tab', { name: 'Kafe' }, { timeout: 8000 }));
     expect(within(screen.getByTestId('harita-liste')).getByText(t('geziSayfasi.cevrimdisi.baglantiYok'))).toBeTruthy();
     expect(mockYenidenDene).not.toHaveBeenCalled();
@@ -620,7 +632,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     mockTablolar.days = [{ id: 'g1', trip_id: 't1', index: 1 }, { id: 'g2', trip_id: 't1', index: 2 }];
     mockParametre = { gun: '2', n: '1' };
     ciz();
-    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    await googleListesiHazir();
     expect(await screen.findByLabelText(t('kesfet.guneEkle', { n: 2 }))).toBeTruthy();
     expect(screen.getByLabelText(t('ilOneri.listendeGuneEkle', { ad: ONERI.ad, n: 2 }))).toBeTruthy();
     // #964: tikli kategori pini; "Listendekiler gizli" yazmaz; başlık yalnız önerileri sayar.
@@ -633,7 +645,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     mockTablolar.days = [{ id: 'g1', trip_id: 't1', index: 1 }, { id: 'g2', trip_id: 't1', index: 2 }];
     mockParametre = { gun: '1', n: '1' };
     ciz();
-    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    await googleListesiHazir();
     expect(await screen.findByLabelText(t('ilOneri.listendeGunde', { ad: ONERI.ad, n: 1 }))).toBeTruthy();
     expect(screen.queryByLabelText(t('ilOneri.listende', { ad: ONERI.ad }))).toBeNull();
     expect(t('ilOneri.listendeGunde', { ad: 'Kale', n: 1 })).toBe('Kale, listende ve 1. günde.');
@@ -641,7 +653,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
 
   it('#964 KK3: il listesi olmadan da süzgeç ve Listendekiler yok; başlık "Bu alanda N öneri" + "Listendekiler gizli"', async () => {
     ciz();
-    await screen.findByTestId('pin-o:ChIJ-oneri-2', {}, { timeout: 8000 });
+    await googleListesiHazir();
     expect(screen.queryByTestId('suzgec-dugmesi')).toBeNull();
     await waitFor(() => expect(screen.getByText(t('kesfet.v37.baslikAlan', { n: 1 }))).toBeTruthy());
     expect(screen.getByText(t('kesfet.v37.listendekilerGizli'))).toBeTruthy();

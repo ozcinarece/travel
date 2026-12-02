@@ -73,9 +73,9 @@ export function detayGoster(p: HaritaPini, zoom: number): boolean {
 export const ETIKET_EN_FAZLA = 18;
 
 /** Pin altı etiketi: ≤ 18 karakter, aşarsa "…". */
-export function kisaAd(ad: string): string {
+export function kisaAd(ad: string, enFazla: number = ETIKET_EN_FAZLA): string {
   const t = ad.trim();
-  return t.length <= ETIKET_EN_FAZLA ? t : `${t.slice(0, ETIKET_EN_FAZLA - 1).trimEnd()}…`;
+  return t.length <= enFazla ? t : `${t.slice(0, enFazla - 1).trimEnd()}…`;
 }
 
 /**
@@ -544,9 +544,19 @@ export const KATEGORI_PIN = { cap: 26, glif: 13, bosluk: 5, pay: 4 } as const;
  */
 export const KATEGORI_SECILI = { dolguSol: 5, dolguSag: 11, dolguDikey: 5, aralik: 7, adSatir: 15, altSatir: 13, kose: 18, pay: 8, olcek: 1.12 } as const;
 
+/**
+ * #985 KK-ek3 (kanvas r48 `Harita_v37_Secili`: "Bolu Çikolatacısı" tam): seçili hapta ad tam yazılır; kısaltma yalnız hap en dar
+ * telefona (360 pt, iki yanda 16 pt) sığmadığında. Büyümüş (1,12) hap 328 pt'yi geçmesin: metin sütunu ≤ 328 / 1,12 − (5 + 26 +
+ * 7 + 11) ≈ 243 pt → 13/800'de (7,4 pt/harf) en çok 32 harf.
+ */
+export const SECILI_AD_EN_FAZLA = Math.floor(((360 - 2 * 16) / KATEGORI_SECILI.olcek - (KATEGORI_SECILI.dolguSol + KATEGORI_PIN.cap + KATEGORI_SECILI.aralik + KATEGORI_SECILI.dolguSag) - 4) / IKI_SATIR_AD_HARF);
+export function seciliHapAdi(ad: string): string {
+  return kisaAd(ad, SECILI_AD_EN_FAZLA);
+}
+
 /** Seçili kategori pininin metin sütunu genişliği (px): ad ve alt satırdan uzunu (sabit genişlikte kutu). */
 export function kategoriSeciliMetinGenisligi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): number {
-  const ad = kisaAd(p.hapMetin ?? p.ad ?? '');
+  const ad = seciliHapAdi(p.hapMetin ?? p.ad ?? '');
   return Math.round(Math.max(ad.length * IKI_SATIR_AD_HARF, (p.hapAlt ?? '').length * IKI_SATIR_ALT_HARF) + 4);
 }
 
@@ -578,6 +588,21 @@ export function kategoriSeciliKutusu(p: Partial<Pick<HaritaPini, 'hapMetin' | 'a
   const { en, boy, daireX } = kategoriSeciliOlcusu(p);
   const o = KATEGORI_SECILI.olcek;
   return { sol: daireX * o, sag: (en - daireX) * o, yari: (boy / 2) * o };
+}
+
+/**
+ * #1006 KK1: seçili hap ekrana sığsın — kamera pini değil, büyümüş hapın ortasını ortalar. Hapın ortası dairenin merkezinden
+ * bu kadar sağdadır (px; `kategoriSeciliKutusu`). Ortalanınca hapın sağ kenarı ekranın ortasından en çok 328 / 2 pt ötede
+ * kalır (`SECILI_AD_EN_FAZLA`): 360 pt'de de iki yanda 16 pt boşluk.
+ */
+export function seciliHapOrtaKaymasi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): number {
+  const { sol, sag } = kategoriSeciliKutusu(p);
+  return (sag - sol) / 2;
+}
+
+/** Seçili hapın kamera merkezi: pin kadar kuzey-güney, hapın ortası kadar doğu. `derecePx`: haritada 1 px'in boylam açıklığı. */
+export function seciliHapMerkezi(konum: Konum, p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>, derecePx: number): Konum {
+  return { lat: konum.lat, lng: konum.lng + seciliHapOrtaKaymasi(p) * derecePx };
 }
 
 /** #964: kategori pininin çapası — her halde dairenin merkezi (ad sağda, solda ya da gizli; seçili hapta da). */

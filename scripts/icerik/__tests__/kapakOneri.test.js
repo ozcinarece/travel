@@ -12,8 +12,10 @@ import {
   oneriIndirmeUygun,
   oneriIstekleri,
   oneriVerisi,
+  ONERI_INDIRME_HOSTLARI,
   pexelsIndirmeAdresi,
 } from '../kapakOneri.mjs';
+import { COMMONS_INDIRME_HOSTLARI } from '../kapak.mjs';
 
 const commons = (ek = {}) => ({
   kaynak: 'commons',
@@ -180,7 +182,7 @@ describe('oneriIstekleri ve veri (KK2)', () => {
       return { i, hatalar: commonsUyumu([i], bilgi) };
     };
     const ileti = (neden) => `gezi g1 öneri 1: indirme adresi alınamadı (${neden}); başka dosya seç ya da sonra yeniden dene`;
-    const izinsiz = (neden) => `gezi g1 öneri 1: indirme adresi izinli değil (${neden}); yalnız https://upload.wikimedia.org kabul edilir, yeniden denemek düzeltmez: başka dosya seç ya da #916'ya yaz`;
+    const izinsiz = (neden) => `gezi g1 öneri 1: indirme adresi izinli değil (${neden}); yalnız https://upload.wikimedia.org ya da https://thumb.wikimedia.org kabul edilir, yeniden denemek düzeltmez: başka dosya seç ya da #916'ya yaz`;
 
     it('adres yok', () => {
       expect(uyum({ kucukUrl: null }).hatalar).toEqual([ileti('adres yok')]);
@@ -215,6 +217,60 @@ describe('oneriIstekleri ve veri (KK2)', () => {
       for (const [kucukUrl, neden] of ornekler) {
         expect(uyum({ kucukUrl, kucukKaynak: 'thumburl' }).hatalar).toEqual([izinsiz(neden)]);
       }
+    });
+  });
+
+  describe('#916 KK7–KK8: thumb.wikimedia.org da izinli (tek liste, tam eşleşme)', () => {
+    const plan = { gezi: { slug: 'g1', kapak_onerileri: [commons()] } };
+    const uyum = (kucukUrl) => {
+      const [i] = oneriIstekleri(plan);
+      const bilgi = new Map([['File:Koza Han.jpg', { var: true, kabul: true, lisans: i.lisans, yazar: i.yazar, kucukUrl, kucukKaynak: 'thumburl' }]]);
+      return { i, hatalar: commonsUyumu([i], bilgi) };
+    };
+    const izinsiz = (neden) => `gezi g1 öneri 1: indirme adresi izinli değil (thumburl: ${neden}); yalnız https://upload.wikimedia.org ya da https://thumb.wikimedia.org kabul edilir, yeniden denemek düzeltmez: başka dosya seç ya da #916'ya yaz`;
+    const thumb = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/1920px-X.jpg';
+
+    it('thumb.wikimedia.org kabul edilir ve indirilebilir', () => {
+      const { i, hatalar } = uyum(thumb);
+      expect(hatalar).toEqual([]);
+      expect(i.indir).toBe(thumb);
+      expect(oneriIndirmeUygun(i.indir)).toBe(true);
+      expect(ONERI_INDIRME_HOSTLARI).toEqual([...COMMONS_INDIRME_HOSTLARI, 'images.pexels.com']);
+    });
+
+    it("http ve protokolsüz thumb adresi https'e çevrilir", () => {
+      for (const kucukUrl of ['http://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/1920px-X.jpg', '//thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/1920px-X.jpg', 'HTTP://THUMB.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/1920px-X.jpg']) {
+        const { i, hatalar } = uyum(kucukUrl);
+        expect(hatalar).toEqual([]);
+        expect(i.indir).toBe(thumb);
+      }
+    });
+
+    it('benzer görünen host reddedilir', () => {
+      const ornekler = [
+        ['https://thumb.wikimedia.org.evil.com/a.jpg', 'https://thumb.wikimedia.org.evil.com'],
+        ['https://x.thumb.wikimedia.org/a.jpg', 'https://x.thumb.wikimedia.org'],
+        ['https://thumb.wikimedia.orgx/a.jpg', 'https://thumb.wikimedia.orgx'],
+        ['https://thumb-wikimedia.org/a.jpg', 'https://thumb-wikimedia.org'],
+        ['https://thumb.wikimedia.org:8443/a.jpg', 'https://thumb.wikimedia.org:8443'],
+        ['https://kisi@thumb.wikimedia.org/a.jpg', 'https://thumb.wikimedia.org'],
+        ['ftp://thumb.wikimedia.org/a.jpg', 'ftp://thumb.wikimedia.org'],
+        ['https://wikimedia.org/a.jpg', 'https://wikimedia.org'],
+        ['https://thumb.wikimedia.org./a.jpg', 'https://thumb.wikimedia.org.'],
+        ['https://thumb%2Ewikimedia.org/a.jpg', 'https://thumb%2ewikimedia.org'],
+        ['https:\\\\thumb.wikimedia.org\\a.jpg', 'https://thumb.wikimedia.org'],
+        ['https://thumb.wikimedia.org/a b.jpg', 'https://thumb.wikimedia.org'],
+      ];
+      for (const [kucukUrl, neden] of ornekler) {
+        const { i, hatalar } = uyum(kucukUrl);
+        expect(hatalar).toEqual([izinsiz(neden)]);
+        expect(i.indir).toBeUndefined();
+      }
+    });
+
+    it("plandaki kaynak_url genişlemez (DB kısıtı yalnız upload.wikimedia.org)", () => {
+      const h = kapakOnerileriDenetle({ gezi: { slug: 'g1', kapak_onerileri: [commons({ kaynak_url: 'https://thumb.wikimedia.org/wikipedia/commons/a/ab/Koza_Han.jpg' })] } });
+      expect(h.join(' ')).toMatch(/kaynak_url/);
     });
   });
 

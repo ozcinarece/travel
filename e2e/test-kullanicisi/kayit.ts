@@ -1,0 +1,211 @@
+// #995 Test kullanıcısı: adım kaydı, süre ölçümü ve ozet.json. Yalnız `test-kullanicisi` iş akışında çalışır (normal CI'da değil).
+//
+// Süre (KK3): her adımın ölçülen dokunuşu için iki değer:
+// - `sure_ms`: dokunuştan ekranda ilk görünür değişikliğe kadar. Dokunuştan hemen önce sayfanın küçük bir görüntüsü alınır;
+//   dokunuştan sonra görüntü değişene kadar (~her 60–120 ms) yeniden alınır. Ölçüm çözünürlüğü bu aralık kadardır.
+// - `tamam_ms`: dokunuştan beklenen sonucun (öğe, metin, adres) göründüğü ana kadar (adımda bekleme varsa).
+//
+// Gizlilik (KK5): konsol hataları ve hata metinleri yazılmadan önce `gizle` ile temizlenir (JWT, anahtar, token parametresi,
+// davet / paylaşım bağlantısı). Adres (URL) kaydedilmez.
+import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+import type { Locator, Page } from '@playwright/test';
+
+export type Durum = 'tamam' | 'hata' | 'atlandi';
+
+export type Adim = {
+  no: number;
+  senaryo: string;
+  adim: string;
+  durum: Durum;
+  sure_ms: number | null;
+  tamam_ms: number | null;
+  hata: string | null;
+  not: string | null;
+  konsol_hatalari: string[];
+  ekran_goruntusu: string | null;
+};
+
+/** Adımı "varsa" koşulu sağlanmadığı için atlamak (hata değil). */
+export class Atla extends Error {}
+
+/** Loga ve ozet.json'a giden metinden gizli değerleri siler. Saf; test edilebilir. */
+export function gizle(metin: string, tirnaklar = false): string {
+  const temiz = metin
+    .replace(/eyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]+/g, '<jwt>')
+    .replace(/\bsb_(?:secret|publishable)_[\w-]+/g, '<anahtar>')
+    .replace(/\bAIza[\w-]{30,}/g, '<anahtar>')
+    .replace(/((?:access_token|refresh_token|token_hash|token|apikey|key|code)=)[^&\s"'#]+/gi, '$1***')
+    .replace(/\/r\/(?:g\/|h\/)?[A-Za-z0-9_-]{6,}/g, '/r/***')
+    .replace(/https?:\/\/[^\s"')]+/g, (u) => u.split('?')[0].split('#')[0])
+    .slice(0, 400);
+  // Konsol iletilerinde tırnak içindeki değerler (ör. yer adı, sunucu yanıtı) yazılmaz; ozet.json'da Google içeriği olmasın.
+  return tirnaklar ? temiz.replace(/"[^"]{3,}"|'[^']{3,}'|“[^”]{3,}”/g, '"…"') : temiz;
+}
+
+const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function goruntuIzi(page: Page): Promise<string> {
+  const b = await page.screenshot({ type: 'jpeg', quality: 35, scale: 'css', animations: 'allow', caret: 'hide' });
+  return createHash('sha1').update(b).digest('hex');
+}
+
+export type Olcum = { sure_ms: number | null; tamam_ms: number | null };
+
+export class Kayit {
+  readonly adimlar: Adim[] = [];
+  private konsol: string[] = [];
+  private gecerli: Adim | null = null;
+  readonly google = { maps_js: 0, places: 0, rota: 0, otomatik_tamamlama: 0, diger_fonksiyon: 0 };
+  private readonly baslangic = Date.now();
+
+  constructor(
+    private readonly page: Page,
+    private readonly klasor: string,
+    private readonly bilgi: Record<string, string>,
+  ) {
+    mkdirSync(path.join(klasor, 'ekran'), { recursive: true });
+    this.dinle(page);
+  }
+
+  /** Konsol hataları ve Google'a giden istek sayıları (aynı bağlamdaki ikinci sayfa da eklenebilir). */
+  dinle(page: Page) {
+    page.on('console', (m) => {
+      if (m.type() === 'error') this.konsol.push(gizle(m.text(), true));
+    });
+    page.on('pageerror', (e) => this.konsol.push(gizle(`pageerror: ${e.message}`, true)));
+    page.on('request', (r) => {
+      const u = r.url();
+      if (/^https:\/\/maps\.googleapis\.com\/maps\/api\/js\b/.test(u)) this.google.maps_js += 1;
+      const f = /\/functions\/v1\/([a-z0-9-]+)/.exec(u)?.[1];
+      if (!f || r.method() === 'OPTIONS') return;
+      if (f === 'places-autocomplete') this.google.otomatik_tamamlama += 1;
+      else if (f.startsWith('places-') || f === 'resolve-link') this.google.places += 1;
+      else if (f.startsWith('route-')) this.google.rota += 1;
+      else this.google.diger_fonksiyon += 1;
+    });
+  }
+
+  /**
+   * Bir adım: `fn` çalışır; hata ya da `Atla` yakalanır (koşu durmaz), adımın sonunda adlandırılmış ekran görüntüsü alınır.
+   * `fn` en çok bir kez `olc` çağırır; onun süreleri adıma yazılır.
+   */
+  async adim(senaryo: string, ad: string, fn: () => Promise<string | void>): Promise<boolean> {
+    const a: Adim = {
+      no: this.adimlar.length + 1,
+      senaryo,
+      adim: ad,
+      durum: 'tamam',
+      sure_ms: null,
+      tamam_ms: null,
+      hata: null,
+      not: null,
+      konsol_hatalari: [],
+      ekran_goruntusu: null,
+    };
+    this.adimlar.push(a);
+    this.gecerli = a;
+    this.konsol = [];
+    try {
+      const not = await fn();
+      if (not) a.not = not;
+    } catch (e) {
+      const mesaj = gizle(e instanceof Error ? e.message.split('\n')[0] : String(e));
+      if (e instanceof Atla) {
+        a.durum = 'atlandi';
+        a.not = mesaj;
+      } else {
+        a.durum = 'hata';
+        a.hata = mesaj;
+      }
+    }
+    await bekle(150);
+    a.konsol_hatalari = [...new Set(this.konsol)].slice(0, 20);
+    const dosya = `${String(a.no).padStart(2, '0')}-${senaryo}-${slug(ad)}.png`;
+    try {
+      await this.page.screenshot({ path: path.join(this.klasor, 'ekran', dosya), animations: 'allow', timeout: 10_000 });
+      a.ekran_goruntusu = dosya;
+    } catch {
+      a.ekran_goruntusu = null;
+    }
+    this.gecerli = null;
+    this.yaz();
+    return a.durum === 'tamam';
+  }
+
+  /**
+   * Dokunuş → ekranda değişiklik. `eylem` dokunuşu yapar; `sonuc` verilirse beklenen sonucu bekler (zaman aşımında hata).
+   * Görünür değişiklik `sinirMs` içinde gelmezse `sure_ms` null kalır (adım yine `sonuc`a göre geçer ya da düşer).
+   */
+  async olc(eylem: () => Promise<unknown>, sonuc?: () => Promise<unknown>, sinirMs = 10_000): Promise<Olcum> {
+    const once = await goruntuIzi(this.page);
+    const t0 = Date.now();
+    await eylem();
+    let sure: number | null = null;
+    let dur = false;
+    const gorsel = (async () => {
+      while (!dur && Date.now() - t0 < sinirMs) {
+        if ((await goruntuIzi(this.page)) !== once) {
+          sure = Date.now() - t0;
+          return;
+        }
+      }
+    })();
+    let tamam: number | null = null;
+    try {
+      if (sonuc) {
+        await sonuc();
+        tamam = Date.now() - t0;
+      }
+    } finally {
+      // Sonuç gelmezse (hata) görüntü yoklaması durur; sonraki adımın ölçümüne karışmaz.
+      if (tamam === null && sonuc) dur = true;
+      await gorsel;
+    }
+    const o = { sure_ms: sure, tamam_ms: tamam };
+    if (this.gecerli) {
+      this.gecerli.sure_ms = o.sure_ms;
+      this.gecerli.tamam_ms = o.tamam_ms;
+    }
+    return o;
+  }
+
+  /** Ölçüm başka bir sayfada yapıldıysa (ör. oturumsuz önizleme) süreyi adıma elle yazar. */
+  sureYaz(o: Olcum) {
+    if (!this.gecerli) return;
+    this.gecerli.sure_ms = o.sure_ms;
+    this.gecerli.tamam_ms = o.tamam_ms;
+  }
+
+  yaz() {
+    const say = (d: Durum) => this.adimlar.filter((a) => a.durum === d).length;
+    const ozet = {
+      ...this.bilgi,
+      baslangic: new Date(this.baslangic).toISOString(),
+      toplam_ms: Date.now() - this.baslangic,
+      sonuc: { tamam: say('tamam'), hata: say('hata'), atlandi: say('atlandi') },
+      google: this.google,
+      adimlar: this.adimlar,
+    };
+    writeFileSync(path.join(this.klasor, 'ozet.json'), `${JSON.stringify(ozet, null, 2)}\n`);
+  }
+}
+
+function slug(s: string): string {
+  const harf: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', i: 'i', ö: 'o', ş: 's', ü: 'u' };
+  return s
+    .toLocaleLowerCase('tr')
+    .replace(/[çğıiöşü]/g, (h) => harf[h] ?? h)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 48);
+}
+
+/** Görünürse dokunur (bekleme yok); dokunduysa true. Engelleyen tanıtım katmanları için. */
+export async function varsaDokun(l: Locator): Promise<boolean> {
+  if (!(await l.first().isVisible().catch(() => false))) return false;
+  await l.first().tap({ timeout: 3_000 }).catch(() => undefined);
+  return true;
+}

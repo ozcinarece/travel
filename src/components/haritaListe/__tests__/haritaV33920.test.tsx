@@ -134,7 +134,9 @@ describe('#920 Harita v33', () => {
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kökez Çarşısı');
     expect(screen.getByText(/^Çarşı · otele .+ · ~\d+ dk yürüyüş$/)).toBeTruthy();
     expect(mockHarita.son.seciliId).toBe('o:p1');
-    expect(mockHarita.son.odak).toEqual(expect.objectContaining({ konum: { lat: 40.742, lng: 31.611 }, yalnizKaydir: true }));
+    // #1006 KK1: kamera pinin enleminde, hapın ortası kadar doğuda (hap ekrana sığsın).
+    expect(mockHarita.son.odak).toEqual(expect.objectContaining({ konum: { lat: 40.742, lng: expect.any(Number) }, yalnizKaydir: true }));
+    expect(mockHarita.son.odak!.konum.lng).toBeGreaterThan(31.611);
     // Kart açıkken liste ekran okuyucudan da gizli.
     expect(screen.queryByTestId('satir-p1')).toBeNull();
     fireEvent.press(screen.getByTestId('v33-kart-ayrinti'));
