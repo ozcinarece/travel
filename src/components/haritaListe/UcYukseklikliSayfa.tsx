@@ -6,7 +6,7 @@
 // küçültür. "Hareketi azalt" açıkken yay yok, anında. KK7: sayfanın hemen üstündeki içerik (Konumum) sayfayla birlikte kalkar.
 // KK8: sayfa ekranın altına değil, kabın ilk (klavyesiz) yüksekliğine göre yerleşir — Android'de klavye pencereyi küçültse de
 // sayfa ve harita zıplamaz.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
@@ -45,7 +45,11 @@ type Props = {
   ustunde?: ReactNode;
 };
 
-export function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYukseklik, onKartYukseklik, govde, kart, ustunde }: Props) {
+/**
+ * #965: memo'lu — ekran (HaritaListe) harita kaydırıldıkça yeniden çizilir; sayfanın prop'ları (başlık, kart, liste gövdesi)
+ * değişmedikçe sayfa, sekmeler ve liste yeniden çizilmez. Sürükleme zaten UI iş parçacığında (KK10).
+ */
+export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYukseklik, onKartYukseklik, govde, kart, ustunde }: Props) {
   const azalt = useHareketiAzalt();
   const kartAcik = !!kart;
   const [kartH, setKartH] = useKartYuksekligi();
@@ -217,7 +221,7 @@ export function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYuks
       </Animated.View>
     </>
   );
-}
+});
 
 /** Kartın ölçülen yüksekliği (ölçü gelene kadar kanvastaki tahmin); yarım pt'lik ölçü oynaması yeniden çizdirmez. */
 function useKartYuksekligi(): [number, (n: number) => void] {

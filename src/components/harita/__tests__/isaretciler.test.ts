@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { gizliEtiketler } from '../geo';
-import { dokunusuIletir, isaretciPlani, planFarki } from '../isaretciler';
+import { dokunusuIletir, isaretciPlani, pinAyni, planFarki } from '../isaretciler';
 import type { HaritaPini } from '../tipler';
 
 const roma = { lat: 41.9028, lng: 12.4964 };
@@ -110,5 +110,22 @@ describe('isaretciPlani (#71)', () => {
     expect(planFarki(p1, p3)).toBe(1);
     // Program'da her durağın tek adı: görünüm işaretçisi adı kendi içinde taşır, ayrı ad işaretçisi yok (KK2).
     expect(p1.filter((i) => i.tur === 'ad')).toHaveLength(0);
+  });
+});
+
+// #965: memo'lu işaretçilerin karşılaştırması — değeri aynı (yeniden üretilmiş) pin aynı, tek alan farkı farklı.
+describe('pinAyni (#965)', () => {
+  const a = p('o:a', 0, { tur: 'kategori', hapAlt: 'Çarşı · ~4 dk', arkadas: { harf: 'E', metin: 'Ece ekledi' } });
+  it('yeniden üretilen eşit pin (konum ve iç içe nesneler yeni) aynı sayılır', () => {
+    expect(pinAyni(a, { ...a, konum: { ...a.konum }, arkadas: { harf: 'E', metin: 'Ece ekledi' } })).toBe(true);
+  });
+  it('konum, görünüm alanı, seçim, eksik / fazla alan farklı sayılır', () => {
+    expect(pinAyni(a, { ...a, konum: { ...a.konum, lat: a.konum.lat + 0.0001 } })).toBe(false);
+    expect(pinAyni(a, { ...a, adSolda: true })).toBe(false);
+    expect(pinAyni(a, { ...a, secili: true })).toBe(false);
+    expect(pinAyni(a, { ...a, hapAlt: undefined })).toBe(false);
+    expect(pinAyni(a, { ...a, arkadas: { harf: null, metin: 'Ece ekledi' } })).toBe(false);
+    const { hapAlt: _h, ...eksik } = a;
+    expect(pinAyni(a, eksik)).toBe(false);
   });
 });

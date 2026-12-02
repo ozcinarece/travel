@@ -5,9 +5,10 @@
 // adlar uydurma (Google verisi yok).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { bolgeHesapla } from '@/components/harita/geo';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
 import { hafifOnbellek } from '@/features/yerler/api';
@@ -29,18 +30,23 @@ jest.mock('expo-router', () => ({
   useGlobalSearchParams: () => ({}),
   useFocusEffect: () => undefined,
 }));
+// #965: haritanın bölge bildirimi (onBolgeDegisti) testten çağrılır.
+const mockBolge: { bildir?: (b: unknown) => void } = {};
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    Harita: ({ pinler, onPinBas }: { pinler: { id: string; tur: string; hapRozet?: string; hapMetin?: string }[]; onPinBas: (id: string) => void }) => (
-      <View>
-        {pinler.map((p) => (
-          <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
-            <Text>{`${p.tur}:${p.hapRozet ?? ''}:${p.hapMetin ?? ''}`}</Text>
-          </Pressable>
-        ))}
-      </View>
-    ),
+    Harita: ({ pinler, onPinBas, onBolgeDegisti }: { pinler: { id: string; tur: string; hapRozet?: string; hapMetin?: string }[]; onPinBas: (id: string) => void; onBolgeDegisti?: (b: unknown) => void }) => {
+      mockBolge.bildir = onBolgeDegisti;
+      return (
+        <View>
+          {pinler.map((p) => (
+            <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
+              <Text>{`${p.tur}:${p.hapRozet ?? ''}:${p.hapMetin ?? ''}`}</Text>
+            </Pressable>
+          ))}
+        </View>
+      );
+    },
   };
 });
 jest.mock('@/components/mekan/MekanPaneli', () => ({ MekanPaneli: () => null }));
@@ -303,5 +309,27 @@ describe('#902 Yer ekle: il listesinin her satırı eklenebilir', () => {
     await waitFor(() => expect(mockCagrilar.some((c) => c.ad === 'places-light')).toBe(true));
     await new Promise((r) => setTimeout(r, 50));
     expect(within(satir(1)).getByText(t('kesfet.v18.ekle'))).toBeTruthy();
+  });
+});
+
+// #965 KK3 (bilinen şüpheli: "bölge değişiminde gereksiz Edge Function çağrısı"): haritayı kaydırmak ve yakınlaştırmak hiçbir
+// Supabase isteği (Edge Function ya da tablo) doğurmaz — bölge yalnız ekran belleğine yazılır (`kesfetDurumu`).
+describe('#965 Yer ekle: harita hareketi istek doğurmaz', () => {
+  it('20 bölge değişimi (kaydırma + yakınlaştırma): yeni Edge Function çağrısı yok, satırlar yerinde', async () => {
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-1', {}, { timeout: 8000 });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    const once = mockCagrilar.length;
+    for (let i = 0; i < 20; i += 1) {
+      const delta = 0.05 / (1 + (i % 4));
+      act(() => mockBolge.bildir?.(bolgeHesapla({ lat: 40.73 + i * 0.002, lng: 31.6 - i * 0.002 }, delta, delta)));
+    }
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(mockCagrilar.length - once).toBe(0);
+    expect(satir(1)).toBeTruthy();
   });
 });
