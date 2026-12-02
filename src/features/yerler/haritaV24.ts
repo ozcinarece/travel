@@ -19,7 +19,17 @@ export const BOLGE_AYRIM_M = 15_000;
 export const EN_COK_BOLGE = 6;
 
 /** Düzenin bir yeri: liste numarası `no` (1'den, seçili kategorideki sıra değil: il listesinin `sira` sırası). */
-export type V24Yer = { place_id: string; ad: string; no: number; lat: number | null; lng: number | null; ilce: string | null; kategori: string | null };
+export type V24Yer = {
+  place_id: string;
+  ad: string;
+  no: number;
+  lat: number | null;
+  lng: number | null;
+  ilce: string | null;
+  kategori: string | null;
+  /** #964: kategori görünümü (il listesi olmayan yerde Google birincil tipinden tahmin); yalnız eldeki veri. */
+  primary_type?: string | null;
+};
 
 /** KK2: bir bölge — kimlik, ad ve içindeki yerlerin kimlikleri (en önemli yer başta). */
 export type Bolge = { id: string; ad: string; yerler: readonly string[] };

@@ -11,7 +11,7 @@ import { isaretciPlani } from '@/components/harita/isaretciler';
 import { PinIcerigi } from '@/components/harita/PinIcerigi';
 import type { HaritaPini } from '@/components/harita/tipler';
 import { bolgeleriTuret } from '@/features/yerler/haritaV24';
-import { bolgeKumeleri, otelHapa, etkinSeviye, haritaSeviyesi, kumeErisimMetni, pinAltMetni, seviyeBicimi, seviyePinleri, UZAK_KM, YAKIN_KM, yakinCakisanlar, yakinPinleri } from '@/features/yerler/haritaV32';
+import { bolgeKumeleri, otelHapa, etkinSeviye, haritaSeviyesi, kumeErisimMetni, pinAltMetni, seviyeBicimi, seviyePinleri, UZAK_KM, YAKIN_KM } from '@/features/yerler/haritaV32';
 import { okunurSure, pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 import { t } from '@/i18n';
 import { haritaV32, renk } from '@/theme';
@@ -76,39 +76,23 @@ describe('#908 KK5: bölge kümeleri', () => {
     expect(kumeErisimMetni('Gölcük', 4)).toBe(t('kesfet.v32.kumeEtiket', { ad: 'Gölcük', n: 4 }));
   });
 
-  it('uzak: kümeler + listedeki yer tikli daire olarak ayrı (KK8) + seçili yer; orta: numaralı daire + kısa ad; yakın: iki satırlı hap', () => {
-    const ortak = { yerler: YERLER, bolgeler, listede: (id: string) => id === 'p3', altMetin: (id: string) => `alt-${id}` };
+  it('#964: uzak: kümeler + bu ekranda eklenen yer (tik) ayrı + seçili yer; orta ve yakın: aynı numarasız kategori pini', () => {
+    const ortak = { yerler: YERLER, bolgeler, eklendi: (id: string) => id === 'p3', altMetin: (id: string) => `alt-${id}` };
     const uzak = seviyePinleri({ ...ortak, seviye: 'uzak', secili: 'p4' });
-    expect(uzak.map((p) => `${p.tur}:${p.id}`)).toEqual([`bolge:b:${bolgeler[0].id}`, `bolge:b:${bolgeler[1].id}`, 'daire:o:p3', 'daire:o:p4']);
+    expect(uzak.map((p) => `${p.tur}:${p.id}`)).toEqual([`bolge:b:${bolgeler[0].id}`, `bolge:b:${bolgeler[1].id}`, 'kategori:o:p3', 'kategori:o:p4']);
     expect(uzak.find((p) => p.id === 'o:p3')?.hapRozet).toBe('tik');
     const orta = seviyePinleri({ ...ortak, seviye: 'orta' });
     expect(orta).toHaveLength(4);
-    expect(orta[0]).toEqual(expect.objectContaining({ tur: 'daire', ad: 'Kökez Çarşısı', hapAlt: 'alt-p1', hapRozet: 'numara', etiket: '1' }));
-    expect(orta[2]).toEqual(expect.objectContaining({ hapRozet: 'tik' }));
+    expect(orta[0]).toEqual(expect.objectContaining({ tur: 'kategori', ad: 'Kökez Çarşısı', hapMetin: 'Kökez Çarşısı', hapAlt: 'alt-p1', erisim: 'Kökez Çarşısı' }));
+    expect(orta[0].etiket).toBeUndefined();
+    expect(orta[0].hapRozet).toBeUndefined();
+    expect(orta[2]).toEqual(expect.objectContaining({ hapRozet: 'tik', z: 999 }));
     const yakin = seviyePinleri({ ...ortak, seviye: 'yakin' });
-    expect(yakin[0]).toEqual(expect.objectContaining({ tur: 'hap', hapMetin: 'Kökez Çarşısı', hapAlt: 'alt-p1' }));
-    expect(yakin[0].ad).toBeUndefined();
+    expect(yakin).toEqual(orta);
   });
 });
 
-describe('#908 KK6: yakında çakışan hap numaralı daireye döner', () => {
-  it('birbirine binen haplardan küçük numaralı (ve listedeki) kalır; uzaktaki hap kalır', () => {
-    const p = (no: number, lat: number, lng: number, listede = false) =>
-      v24YerPini({ id: `o:p${no}`, konum: { lat, lng }, bicim: 'hap', ad: `Yer ${no}`, no, listede, z: 1000 - no, alt: 'Çarşı · ~4 dk' });
-    const bolge = bolgeHesapla({ lat: 40.74, lng: 31.6 }, 0.02, 0.02);
-    const olcu = { genislik: 390, yukseklik: 760 };
-    const pinler = [p(1, 40.74, 31.6), p(2, 40.7401, 31.6001), p(3, 40.7402, 31.6002, true), p(4, 40.733, 31.6)];
-    const donen = yakinCakisanlar(pinler, bolge, olcu);
-    // 3 listede (önce), sonra 1; 2 ikisine de biner → daire. 1, 3'le binişirse 1 de döner; 4 uzakta kalır.
-    expect(donen.has('o:p3')).toBe(false);
-    expect(donen.has('o:p2')).toBe(true);
-    expect(donen.has('o:p4')).toBe(false);
-    const yeni = yakinPinleri(pinler, donen);
-    const iki = yeni.find((x) => x.id === 'o:p2')!;
-    expect(iki).toEqual(expect.objectContaining({ tur: 'daire', ad: 'Yer 2', etiket: '2', hapAlt: 'Çarşı · ~4 dk' }));
-    expect(yakinPinleri(pinler, new Set())).toBe(pinler);
-  });
-
+describe('#908 KK6: çakışan ad', () => {
   it('orta seviyede çakışan kısa ad gizlenir, daire (numara) kalır; ad dairenin sağında engel kutusu alır', () => {
     const d = (no: number, lng: number) => v24YerPini({ id: `o:p${no}`, konum: { lat: 40.74, lng }, bicim: 'daire', ad: `Uzun Bir Yer Adı ${no}`, no, z: 1000 - no, daireAdi: true });
     const bolge = bolgeHesapla({ lat: 40.74, lng: 31.6 }, 0.1, 0.1);

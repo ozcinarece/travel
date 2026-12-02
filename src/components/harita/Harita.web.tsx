@@ -118,7 +118,15 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
   const tumPinler = useMemo(() => [...zoomaGorePinler(pinler, etiketBolge.zoom), ...bacakEtiketPinleri(cizgiler, etiketBolge.zoom)], [pinler, cizgiler, etiketBolge.zoom]);
   const gizli = useMemo(() => gizliEtiketler(tumPinler, etiketBolge, olcu, ustBosluk), [tumPinler, etiketBolge, olcu, ustBosluk]);
   // #75: seçim listeden ayrı (`seciliId`); çakışma hesabı seçimle değişmez.
-  const gorunen = useMemo(() => tumPinler.filter((p) => !(p.tur === 'etiket' && gizli.etiket.has(p.id))).map((p) => seciliGorunum(seciliId !== null && p.id === seciliId && !p.secili ? { ...p, secili: true } : p)), [tumPinler, gizli, seciliId]);
+  // #964 KK2: sağa sığmayan kategori pini adı dairenin solunda (`gizli.sol`; seçili pinde değil).
+  const gorunen = useMemo(
+    () =>
+      tumPinler
+        .filter((p) => !(p.tur === 'etiket' && gizli.etiket.has(p.id)))
+        .map((p) => seciliGorunum(seciliId !== null && p.id === seciliId && !p.secili ? { ...p, secili: true } : p))
+        .map((p) => (gizli.sol?.has(p.id) && !p.secili ? { ...p, adSolda: true } : p)),
+    [tumPinler, gizli, seciliId],
+  );
 
   if (!anahtar) {
     return (

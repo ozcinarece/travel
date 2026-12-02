@@ -2,6 +2,7 @@
 // hazır gezi, paylaşılan gezi, tam ekran) pinlerini buradaki üreticilerle kurar; ekran yalnız hangi katmanı açacağını seçer.
 // Görünüm `PinIcerigi`'nde (docs/05 §2): bu dosya yalnız hangi türün, hangi gün renginin, hangi opaklığın kullanılacağını söyler.
 // Gün rengi tek kaynaktan (`gunRengi`, #310 KK7). Saf hesap; Google isteği yok.
+import type { V37Glif } from '@/features/yerler/haritaV37';
 import { t } from '@/i18n';
 import { pinIkonu } from '@/lib/pinIkonu';
 import { gunRengi, renk } from '@/theme';
@@ -100,6 +101,23 @@ export function v24YerPini(p: {
   if (p.no != null) pin.etiket = String(p.no);
   if (p.z !== undefined) pin.z = p.z;
   if (p.arkadas) pin.arkadas = p.arkadas;
+  return pin;
+}
+
+/**
+ * #964 KK1 (UX önerileri kanvası r47 `Harita_v37_Isimli`): Yer ekle ve sihirbazda bir öneri — numarasız; kategori renginde
+ * 26 pt daire + beyaz kategori glifi + yanında yer adı (çakışırsa ad gizlenir, pin kalır). `eklendi`: bu ekranda listeye
+ * eklendi (KK4) — turuncu daire + Gece tik, en üstte. `alt` ("kategori · otele süre") seçilince ikinci satır. `z`: çakışmada
+ * liste sırası önde olan üstte (numara görünmez). `erisim`: ad (KK8: sıra numarası yok).
+ */
+export function v37KategoriPini(p: { id: string; konum: Konum; ad: string; renk: string; glif: V37Glif; eklendi?: boolean; z?: number; erisim: string; alt?: string }): HaritaPini {
+  const pin: HaritaPini = { id: p.id, konum: p.konum, renk: p.renk, tur: 'kategori', glif: p.glif, hapMetin: p.ad, erisim: p.erisim };
+  if (p.ad) pin.ad = p.ad;
+  if (p.alt !== undefined) pin.hapAlt = p.alt;
+  if (p.eklendi) {
+    pin.hapRozet = 'tik';
+    pin.z = 999;
+  } else if (p.z !== undefined) pin.z = p.z;
   return pin;
 }
 

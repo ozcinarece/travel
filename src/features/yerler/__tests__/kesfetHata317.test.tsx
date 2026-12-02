@@ -189,8 +189,8 @@ function ciz() {
 }
 
 const hataKatmani = async () => within(await screen.findByTestId('harita-hata'));
-// #835 KK10: satırın adı mekan panelini açar; öneri pininin rozeti listede "tik", değilse "numara".
-const paneliAc = async (id: string) => fireEvent.press(await screen.findByTestId(`ad-${id}`));
+// #835 KK10 → #964: satırın "ayrıntıları aç" eylemi mekan panelini açar; öneri pininin rozeti bu ekranda eklenince "tik", değilse boş.
+const paneliAc = async (id: string) => fireEvent(await screen.findByTestId(`satir-${id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
 const pinRozeti = (id: string) => within(screen.getByTestId(`pin-o:${id}`)).getByText(/:/).props.children as string;
 
 describe('#317 Yer ekle: hatalar ve iyimser ekleme', () => {
@@ -205,8 +205,8 @@ describe('#317 Yer ekle: hatalar ve iyimser ekleme', () => {
     await waitFor(() => expect(pinRozeti(ONERI.place_id)).toMatch(/:tik$/));
     expect(screen.getByTestId('panel-cta').props.accessibilityState.busy).toBe(true);
     await act(async () => birak());
-    // Hata: pin öneriye (numaralı) döner, hata katmanı panel açıkken de görünür.
-    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toMatch(/:numara$/));
+    // Hata: pin öneriye (#964: tiksiz kategori pini) döner, hata katmanı panel açıkken de görünür.
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toBe('kategori:'));
     expect(screen.queryByTestId(`pin-m:${ONERI.place_id}`)).toBeNull();
     expect((await hataKatmani()).getByText(t('kesfet.ekleHata'))).toBeTruthy();
     expect(screen.getByTestId('panel-cta')).toBeTruthy();

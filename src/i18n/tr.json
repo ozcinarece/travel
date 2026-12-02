@@ -680,6 +680,13 @@
       "konumum": "Konumum",
       "konumumIzinIpucu": "Konum izni gerekir"
     },
+    "v37": {
+      "baslik": "{yer} {n} öneri",
+      "baslikEksiz": "{yer} · {n} öneri",
+      "baslikMerkez": "Merkezde {n} öneri",
+      "baslikAlan": "Bu alanda {n} öneri",
+      "listendekilerGizli": "Listendekiler gizli"
+    },
     "v32": {
       "kumeEtiket": "{ad}, {n} yer, yakınlaştırmak için dokun"
     },

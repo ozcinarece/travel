@@ -282,7 +282,7 @@ describe('#579 Yer ekle: gezi sırasında bugüne ekle', () => {
     mockTablolar.stops = [{ id: 'd0', trip_id: 't1', day_id: 'g2', place_ref: 'eski', order_key: 'a0', skipped: false }];
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     expect(bant.getByLabelText(`${ONERI.ad} bugüne eklendi`)).toBeTruthy();
@@ -306,7 +306,7 @@ describe('#579 Yer ekle: gezi sırasında bugüne ekle', () => {
     mockParametre = { gun: '3', n: '1' };
     ciz();
     expect(within(await screen.findByTestId('gun-hapi')).getByText(`3. gün · ${gunYonelmesi(3)} ekleniyor`)).toBeTruthy();
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     jest.useFakeTimers();
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
@@ -324,7 +324,7 @@ describe('#579 Yer ekle: gezi sırasında bugüne ekle', () => {
     for (const k of Object.keys(mockTablolar)) delete mockTablolar[k];
     fikstur(false);
     ciz();
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await waitFor(() => expect(mockEklenen.some((e) => e.tablo === 'places')).toBe(true));
     expect(screen.queryByTestId('gun-hapi')).toBeNull();
@@ -337,7 +337,7 @@ describe('#579 inceleme düzeltmeleri', () => {
     mockEkleme.hata = { code: '23505', message: 'duplicate' };
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     const durak = mockEklenen.find((e) => e.tablo === 'stops')?.satir as { place_ref: string; order_key: string };
@@ -351,7 +351,7 @@ describe('#579 inceleme düzeltmeleri', () => {
   it('2: gün bağlamında panel düğmesi "Bugüne ekle"', async () => {
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     expect((await screen.findByTestId('panel-cta-metni')).props.children).toBe(t('kesfet.bugunEkle'));
   });
 
@@ -359,14 +359,14 @@ describe('#579 inceleme düzeltmeleri', () => {
     mockParametre = { gun: '3', n: '1' };
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     expect((await screen.findByTestId('panel-cta-metni')).props.children).toBe(t('kesfet.gunEkle', { gun: gunYonelmesi(3) }));
   });
 
   it('3: uzun adda yalnız ad kesilir; "bugüne eklendi" ayrı ve sabit', async () => {
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     const ad = bant.getByText(ONERI.ad);
@@ -382,7 +382,7 @@ describe('#579 inceleme düzeltmeleri', () => {
     let ac: () => void = () => undefined;
     mockGunKapisi.bekle = new Promise<void>((c) => (ac = c));
     ciz();
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await new Promise((c) => setTimeout(c, 20));
     expect(mockEklenen).toEqual([]);
@@ -416,7 +416,7 @@ describe('#579 inceleme 4: gece yarısı', () => {
     ciz();
     expect(within(await screen.findByTestId('gun-hapi')).getByText(`2. gün · ${gunYonelmesi(2)} ekleniyor`)).toBeTruthy();
     jest.setSystemTime(sabah);
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     expect(bant.getByText(' bugüne eklendi')).toBeTruthy();
@@ -429,9 +429,10 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
 
   it('1: listedeki yer gün bağlamında panelde "Bugüne ekle"; dokununca güne eklenir, listeden çıkmaz; Geri al yalnız durağı siler', async () => {
     mockTablolar.places = [LISTEDEKI];
+    mockParametre = { mekan: ONERI.place_id };
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    // #964 KK4: listedeki yer önerilerde yok — panel derin bağlantıyla (Yer ekle'nin `mekan` parametresi) açılır.
     expect((await screen.findByTestId('panel-cta-metni')).props.children).toBe(t('kesfet.bugunEkle'));
     fireEvent.press(screen.getByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
@@ -448,10 +449,11 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
 
   it('1: yer zaten seçili gündeyse panel "Listeden çıkar" (gün metni yok), atama yapılmaz', async () => {
     mockTablolar.places = [LISTEDEKI];
+    mockParametre = { mekan: ONERI.place_id };
     mockTablolar.stops = [{ id: 'd1', trip_id: 't1', day_id: 'g2', place_ref: 'm1', order_key: 'a0', skipped: false }];
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    // #964 KK4: listedeki yer önerilerde yok — panel derin bağlantıyla (Yer ekle'nin `mekan` parametresi) açılır.
     await screen.findByTestId('panel-cta');
     await waitFor(() => expect(screen.queryByTestId('panel-cta-metni')).toBeNull());
     expect(screen.getByText('cikar')).toBeTruthy();
@@ -483,7 +485,7 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     mockDurakEkleme.hata = { message: 'durak eklenemedi' };
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     fireEvent.press(await screen.findByTestId('panel-cta'));
     // #539 KK2: liste eklemesi bitip güne atama düşünce ayrı metin.
     expect(await screen.findByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeTruthy();
@@ -499,10 +501,11 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
 
   it('#539 KK2: listede olan yerin güne ataması düşerse eski metin ("Güne eklenemedi"); liste metni yok', async () => {
     mockTablolar.places = [LISTEDEKI];
+    mockParametre = { mekan: ONERI.place_id };
     mockDurakEkleme.hata = { message: 'durak eklenemedi' };
     ciz();
     await screen.findByTestId('gun-hapi');
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    // #964 KK4: listedeki yer önerilerde yok — panel derin bağlantıyla (Yer ekle'nin `mekan` parametresi) açılır.
     fireEvent.press(await screen.findByTestId('panel-cta'));
     expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
     expect(screen.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeNull();
@@ -515,7 +518,7 @@ describe('#539 öz-inceleme 3: yer önceden listedeyse "listeye eklendi" denmez'
     mockDurakEkleme.hata = { message: 'durak eklenemedi' };
     ciz();
     await screen.findByTestId('gun-hapi', {}, { timeout: 8000 });
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     fireEvent.press(await screen.findByTestId('panel-cta'));
     expect(await screen.findByText(t('kesfet.guneEklenemedi'))).toBeTruthy();
     expect(screen.queryByText(t('kesfet.listeyeEklendiGuneEklenemedi', { ad: ONERI.ad }))).toBeNull();
@@ -534,7 +537,7 @@ describe('#539 ek (a): gün bağlamı blur\'da temizlenir (#536 inceleme 4)', ()
     // Aynı istek (`gun`, `n` değişmedi) yeniden uygulanmaz; sekmeye dönünce bugün (2. gün) seçili.
     r.rerender(<KesfetEkrani />);
     await waitFor(() => expect(within(screen.getByTestId('gun-hapi')).getByText(`2. gün · ${gunYonelmesi(2)} ekleniyor`)).toBeTruthy());
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await screen.findByTestId('geri-al-bandi');
     expect((mockEklenen.find((e) => e.tablo === 'stops')?.satir as { day_id: string }).day_id).toBe('g2');
@@ -549,7 +552,7 @@ describe('#539 ek (a): gün bağlamı blur\'da temizlenir (#536 inceleme 4)', ()
     act(() => mockOdak.kayip!());
     r.rerender(<KesfetEkrani />);
     await waitFor(() => expect(screen.queryByText(t('kesfet.guneEkliyorsun', { n: 3 }))).toBeNull());
-    fireEvent.press(await screen.findByTestId(`ad-${ONERI.place_id}`));
+    fireEvent(await screen.findByTestId(`satir-${ONERI.place_id}`), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
     fireEvent.press(await screen.findByTestId('panel-cta'));
     await waitFor(() => expect(mockEklenen.filter((e) => e.tablo === 'places')).toHaveLength(1));
     await new Promise((c) => setTimeout(c, 30));

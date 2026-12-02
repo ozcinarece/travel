@@ -194,12 +194,19 @@ function ciz() {
   );
   const r = render(<KesfetEkrani />, { wrapper: sarmal });
   acik.push({ unmount: r.unmount, qc });
+  sonCizim = r;
   return { ...r, qc };
 }
+let sonCizim: ReturnType<typeof render> | null = null;
 
 
 
-const paneliAc = async (id: string) => fireEvent.press(await screen.findByTestId(`ad-${id}`));
+// #964 KK4: listedeki yer (ONERI) önerilerde ve haritada yok — panel Yer ekle'nin `mekan` derin bağlantısıyla açılır.
+const paneliAc = async (id: string) => {
+  mockParametre = { mekan: id };
+  sonCizim!.rerender(<KesfetEkrani />);
+  await screen.findByTestId('panel-cta');
+};
 const pinRozeti = (id: string) => within(screen.getByTestId(`pin-o:${id}`)).getByText(/:/).props.children as string;
 
 describe('#387 Keşfet: ✓ geri alınabilir', () => {
@@ -210,13 +217,14 @@ describe('#387 Keşfet: ✓ geri alınabilir', () => {
     fireEvent.press(await screen.findByTestId('panel-cta'));
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     expect(bant.getByText(`${ONERI.ad} 1. günden de çıktı`)).toBeTruthy();
-    // Bant açıkken pin öneriye (numaralı) döner (listede sayılmaz).
-    expect(pinRozeti(ONERI.place_id)).toMatch(/:numara$/);
+    // Bant açıkken yer öneri olarak geri gelir (listede sayılmaz; #964: tiksiz kategori pini).
+    expect(pinRozeti(ONERI.place_id)).toBe('kategori:');
     fireEvent.press(bant.getByRole('button', { name: t('listem.geriAl') }));
     act(() => jest.advanceTimersByTime(6000));
     jest.useRealTimers();
     expect(screen.queryByTestId('geri-al-bandi')).toBeNull();
-    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toMatch(/:tik$/));
+    // #964 KK4: ekrana girerken listede olan yer, geri alınınca yine önerilerden düşer.
+    await waitFor(() => expect(screen.queryByTestId(`pin-o:${ONERI.place_id}`)).toBeNull());
     expect(mockSilinen).toEqual([]);
   });
 

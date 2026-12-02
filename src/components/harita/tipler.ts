@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import type { V37Glif } from '@/features/yerler/haritaV37';
 import type { PinIkonu } from '@/lib/pinIkonu';
 
 export type Konum = { lat: number; lng: number };
@@ -34,7 +35,14 @@ export type HaritaPini = {
    * `Harita_v32_Haritadan`: 34 pt lacivert daire, 3 pt beyaz kenar, 17 pt beyaz kategori glifi, altında 3 × 8 lacivert sap; çapa
    * sapın ucu) · varsayılan: standart iğne.
    */
-  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge' | 'google';
+  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge' | 'google' | 'kategori';
+  /**
+   * #964 KK1 (kanvas `Harita_v37_Isimli`): `kategori` türünde dairenin beyaz glifi (`renk` dairenin kategori rengi, `ad` yanındaki
+   * yer adı, `hapRozet` 'tik' = bu ekranda eklendi: turuncu daire + Gece tik, `hapAlt` seçilince ikinci satır).
+   */
+  glif?: V37Glif;
+  /** #964 KK2: kategori pininin adı dairenin solunda (sağda sığmadı); çakışma hesabından (`gizliEtiketler`) gelir. */
+  adSolda?: boolean;
   /**
    * #835 KK4 (kanvas `YerEkle_v24_TumIl`): `daire` = 30 pt numaralı beyaz daire (2,5 pt lacivert kenar); `hapRozet` 'tik' turuncu
    * dolu daire + tik, 'ev' 28 pt lacivert daire + beyaz ev. Çizim sırası `z` (sıra numarası küçük olan üstte).

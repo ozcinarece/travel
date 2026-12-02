@@ -8,7 +8,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { kadraj } from '@/components/harita/cekirdek/kamera';
-import { v24YerPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaPini, HaritaSigdirma } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
@@ -98,17 +97,10 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
       setMesgul(null);
     }
   };
-
-  // Otel ve bu çipin listesinde olmayan seçilenler (tikli, adsız) ek pin — il listesi adımıyla aynı.
+  // Otel ek pin. #964 KK4: listedeki (seçilen) yerler haritada gizli — yalnız bu adımda eklenen öneri turuncu tikli kalır.
   const ekPinler = useCallback(
-    (bicim: 'daire' | 'hap'): HaritaPini[] => [
-      ...(otel && konumVar(otel) ? [otelPini(`otel:${otel.id}`, { lat: otel.lat, lng: otel.lng }, bicim)] : []),
-      ...havuz
-        .filter(konumVar)
-        .filter((m) => !listeIle.has(m.place_id))
-        .map((m): HaritaPini => v24YerPini({ id: `m:${m.place_id}`, konum: { lat: m.lat, lng: m.lng }, bicim, ad: '', listede: true, erisim: t('kesfet.v24.pinListedeAdsiz') })),
-    ],
-    [otel, havuz, listeIle],
+    (bicim: 'daire' | 'hap'): HaritaPini[] => (otel && konumVar(otel) ? [otelPini(`otel:${otel.id}`, { lat: otel.lat, lng: otel.lng }, bicim)] : []),
+    [otel],
   );
   const listede = useCallback((id: string) => havuzIle.has(id), [havuzIle]);
   const bos = hata ? t('sihirbaz.onerilenler.hata') : liste.length === 0 ? t('sihirbaz.onerilenler.bos') : null;

@@ -1,13 +1,13 @@
 // #908 (UX önerileri kanvası r43 `Harita_v32_Secili`, `Harita_v32_Zoom`, not `nHarita32`; düzen #920 / v33): Yer ekle ve
 // sihirbaz haritasının seçili durumu ve yakınlaştıkça ayrıntı kuralları. Saf hesap: seviye (uzak / orta / yakın), bölge
-// kümeleri (KK5), seviyeye göre pinler (KK6–KK8), yakında çakışan hapın daireye dönmesi (KK6: "pinler asla anlamsız sayı
-// kümelerine birleşmez") ve pinin ikinci satırı (KK1). Hepsi eldeki listeden ve kendi konum verimizden; Google isteği yok.
-import { bolgeKumePini, v24YerPini } from '@/components/harita/cekirdek/pinler';
-import { pinKutusu } from '@/components/harita/geo';
+// kümeleri (KK5), seviyeye göre pinler (#964: numarasız kategori pinleri; "pinler asla anlamsız sayı kümelerine birleşmez")
+// ve pinin ikinci satırı (KK1). Hepsi eldeki listeden ve kendi konum verimizden; Google isteği yok.
+import { bolgeKumePini, v37KategoriPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
 
-import { gorunumKm, pinErisimMetni, siraZ, sureMetni, type Bolge, type V24Yer } from './haritaV24';
+import { gorunumKm, siraZ, sureMetni, type Bolge, type V24Yer } from './haritaV24';
+import { kategoriGorunumu, v37ErisimMetni } from './haritaV37';
 
 // ---------------------------------------------------------------- seviye
 
@@ -101,69 +101,33 @@ export function bolgeKumeleri(bolgeler: readonly Bolge[], gecenler: readonly V24
 // ---------------------------------------------------------------- KK6–KK8 seviyeye göre pinler
 
 /**
- * KK5–KK8: seviyeye göre yer pinleri (kimlik `o:<place_id>`, satır ↔ pin eşleşmesi tek kimlikle):
- * - uzak: bölge kümeleri; listedeki yer turuncu tikli daire olarak kümeden ayrı kalır (KK8); seçili yer de çizilir (KK3:
- *   harita ve liste hiçbir an farklı yer göstermez);
- * - orta: numaralı daire + sağında kısa ad (`daireAdi`; çakışırsa çekirdek adı gizler, numara kalır);
- * - yakın: iki satırlı hap (ad + kategori · otele süre).
- * Her pin ikinci satırını (`alt`) taşır: seçilince iki satırlı lacivert hap olur (KK1, `seciliGorunum`).
+ * #908 KK5 → #964 KK1–KK2 (kanvas r47 `Harita_v37_Isimli`): seviyeye göre yer pinleri (kimlik `o:<place_id>`, satır ↔ pin
+ * eşleşmesi tek kimlikle). Numara YOK: her pin kategori renginde daire + beyaz glif + yanında ad (`v37KategoriPini`; ad
+ * çakışırsa gizlenir, pin kalır). Pin hiçbir zoomda sayıya dönüşmez:
+ * - uzak: bölge kümeleri (v32 "Merkez · 8" hapı, dokununca o bölgeye yakınlaşır); bu ekranda eklenen yer (turuncu tik) ve
+ *   seçili yer kümeden ayrı çizilir (harita ve liste hiçbir an farklı yer göstermez);
+ * - orta ve yakın: kategori pinleri.
+ * Her pin ikinci satırını (`alt`) taşır: seçilince daire yerinde kalır, arkasında Lacivert hap ad + "kategori · otele süre".
  */
 export function seviyePinleri(o: {
   yerler: readonly V24Yer[];
   seviye: HaritaSeviyesi;
   bolgeler: readonly Bolge[];
-  listede: (placeId: string) => boolean;
+  /** KK4: bu ekranda listeye eklenen yer (turuncu tikli pin). */
+  eklendi: (placeId: string) => boolean;
   altMetin: (placeId: string) => string;
-  ekleyen?: (placeId: string) => { harf: string | null; metin: string } | null | undefined;
   /** Seçili yerin kimliği (place_id): uzak seviyede de çizilir. */
   secili?: string | null;
 }): HaritaPini[] {
-  const yerPini = (y: V24Yer & Konum, bicim: 'daire' | 'hap'): HaritaPini => {
-    const ekli = o.listede(y.place_id);
-    const arkadas = ekli ? (o.ekleyen?.(y.place_id) ?? undefined) : undefined;
-    return v24YerPini({ id: `o:${y.place_id}`, konum: { lat: y.lat, lng: y.lng }, bicim, ad: y.ad, no: y.no, listede: ekli, z: siraZ(y.no), erisim: pinErisimMetni(y.no, y.ad, ekli), arkadas, alt: o.altMetin(y.place_id), daireAdi: o.seviye === 'orta' });
+  const yerPini = (y: V24Yer & Konum): HaritaPini => {
+    const ekli = o.eklendi(y.place_id);
+    const g = kategoriGorunumu(y.kategori, y.primary_type);
+    return v37KategoriPini({ id: `o:${y.place_id}`, konum: { lat: y.lat, lng: y.lng }, ad: y.ad, renk: g.renk, glif: g.glif, eklendi: ekli, z: siraZ(y.no), erisim: v37ErisimMetni(y.ad, ekli), alt: o.altMetin(y.place_id) });
   };
   const konumlular = o.yerler.filter((y): y is V24Yer & Konum => typeof y.lat === 'number' && typeof y.lng === 'number');
   if (o.seviye === 'uzak') {
-    const tekler = konumlular.filter((y) => o.listede(y.place_id) || y.place_id === o.secili).map((y) => yerPini(y, 'daire'));
+    const tekler = konumlular.filter((y) => o.eklendi(y.place_id) || y.place_id === o.secili).map(yerPini);
     return [...bolgeKumeleri(o.bolgeler, o.yerler), ...tekler];
   }
-  return konumlular.map((y) => yerPini(y, seviyeBicimi(o.seviye)));
-}
-
-/**
- * KK6 · KK7 (nHarita33: "sığmayan ad gizlenir, numara kalır"): yakın seviyede birbirine binen iki satırlı haplardan önceliği
- * düşük olan numaralı daireye döner (adı da çekirdekteki çakışma kuralına girer). Öncelik: listede (tik) önce, sonra küçük
- * numara. Daireler ve diğer pinler engel sayılır. Ekran pikseli: görünür bölge + harita ölçüsü. Dönen: daireye dönecek kimlikler.
- */
-export function yakinCakisanlar(pinler: readonly HaritaPini[], bolge: HaritaBolgesi | null, olcu: { genislik: number; yukseklik: number }): Set<string> {
-  const donen = new Set<string>();
-  if (!bolge || !(bolge.latDelta > 0) || !(bolge.lngDelta > 0)) return donen;
-  const pxLat = olcu.yukseklik / bolge.latDelta;
-  const pxLng = olcu.genislik / bolge.lngDelta;
-  const nokta = (p: HaritaPini) => ({ cx: (p.konum.lng - bolge.merkez.lng) * pxLng, cy: -(p.konum.lat - bolge.merkez.lat) * pxLat });
-  type Kutu = { x1: number; y1: number; x2: number; y2: number };
-  const kutu = (p: HaritaPini): Kutu => {
-    const { cx, cy } = nokta(p);
-    return pinKutusu(p, cx, cy);
-  };
-  const ikiSatir = (p: HaritaPini) => p.tur === 'hap' && p.hapAlt !== undefined;
-  const yerlesen: Kutu[] = pinler.filter((p) => !ikiSatir(p) && p.tur !== 'etiket' && p.tur !== 'konum').map(kutu);
-  const oncelik = (p: HaritaPini) => (p.hapRozet === 'tik' ? 2000 : 0) + (p.z ?? 0);
-  const sirali = pinler.filter(ikiSatir).sort((a, b) => oncelik(b) - oncelik(a) || a.id.localeCompare(b.id));
-  for (const p of sirali) {
-    const k = kutu(p);
-    if (yerlesen.some((x) => k.x1 < x.x2 && k.x2 > x.x1 && k.y1 < x.y2 && k.y2 > x.y1)) {
-      donen.add(p.id);
-      // Daireye dönen pin kendi dairesiyle engel olur.
-      yerlesen.push(kutu({ ...p, tur: 'daire' }));
-    } else yerlesen.push(k);
-  }
-  return donen;
-}
-
-/** KK6: çakışan hapları daireye çevir (ad dairenin yanında, çekirdekte çakışırsa gizlenir). Değişiklik yoksa aynı dizi. */
-export function yakinPinleri(pinler: HaritaPini[], donen: ReadonlySet<string>): HaritaPini[] {
-  if (donen.size === 0) return pinler;
-  return pinler.map((p) => (donen.has(p.id) ? { ...p, tur: 'daire' as const, ad: p.hapMetin } : p));
+  return konumlular.map(yerPini);
 }

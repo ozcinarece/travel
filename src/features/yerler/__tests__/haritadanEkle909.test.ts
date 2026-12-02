@@ -50,11 +50,11 @@ describe('#909 KK1: haritadan stili', () => {
     expect(HARITADAN_HARITA_STILI).toContainEqual({ featureType: 'poi', stylers: [{ visibility: 'off' }] });
   });
 
-  it('kanvastaki soluk renkler: ad #6A7A8C (park #3F8F5A), ikon renksiz; yalnız 6 haneli renk (Android)', () => {
-    expect(kural(HARITADAN_HARITA_STILI, 'poi.attraction', 'labels.text.fill')).toEqual([{ color: '#6a7a8c' }]);
-    expect(kural(HARITADAN_HARITA_STILI, 'poi.place_of_worship', 'labels.text.fill')).toEqual([{ color: '#6a7a8c' }]);
-    expect(kural(HARITADAN_HARITA_STILI, 'poi.park', 'labels.text.fill')).toEqual([{ color: '#3f8f5a' }]);
-    expect(kural(HARITADAN_HARITA_STILI, 'poi.attraction', 'labels.icon')).toContainEqual({ saturation: -100 });
+  it('#964 KK7 (kanvas r47 `Harita_v37_Isimli`): Google yer adları okunur gri #7C8494 (park dahil), ikonlar renksiz gri (soluklaştırma yok); yalnız 6 haneli renk (Android)', () => {
+    for (const tur of ['poi.attraction', 'poi.place_of_worship', 'poi.park']) {
+      expect(kural(HARITADAN_HARITA_STILI, tur, 'labels.text.fill')).toEqual([{ color: '#7c8494' }]);
+      expect(kural(HARITADAN_HARITA_STILI, tur, 'labels.icon')).toEqual([{ visibility: 'on' }, { saturation: -100 }]);
+    }
     const renkler = HARITADAN_HARITA_STILI.flatMap((k) => k.stylers.map((s) => ('color' in s ? s.color : undefined))).filter((r): r is string => !!r);
     for (const r of renkler) expect(r).toMatch(/^#[0-9a-f]{6}$/i);
   });

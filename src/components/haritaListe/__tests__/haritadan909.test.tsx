@@ -166,12 +166,6 @@ describe('#909 haritadan ekle', () => {
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
   });
 
-  it('Listendekiler modunda POI stili kapalı ve dokunuş dinlenmez', () => {
-    kur({ listendekiler: { pinler: [], icerik: null } });
-    expect(mockHarita.son.stil).toBeUndefined();
-    expect(mockHarita.son.onYerBas).toBeUndefined();
-  });
-
   it('"Ayrıntı" mekan panelini yerle açar', () => {
     const { haritadan } = kur();
     yerBas(GOOGLE.place_id);

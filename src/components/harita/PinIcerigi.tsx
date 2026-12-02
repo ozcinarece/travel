@@ -4,9 +4,10 @@ import Svg, { Path } from 'react-native-svg';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
-import { anaV5, haritaV32, renk, yazi, yerEkleV18 } from '@/theme';
+import { V37_GLIFLER } from '@/features/yerler/haritaV37';
+import { anaV5, haritaV32, haritaV37, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { BOLGE_KUME_PAY, GOOGLE_PIN, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliMetinGenisligi, kategoriSeciliOlcusu, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -181,6 +182,7 @@ export function PinIcerigi({
   if (pin.tur === 'hap' || pin.tur === 'nokta' || pin.tur === 'kume' || pin.tur === 'gun') return <V18Pin pin={pin} />;
   if (pin.tur === 'daire') return <V24Daire pin={pin} etiketGizli={!!etiketGizli} />;
   if (pin.tur === 'google') return <GoogleYeriPini pin={pin} />;
+  if (pin.tur === 'kategori') return <KategoriPini pin={pin} etiketGizli={!!etiketGizli} />;
   if (pin.tur === 'aday') {
     const puan = puanMetni(pin.puan);
     return (
@@ -514,6 +516,64 @@ function V18Pin({ pin }: { pin: HaritaPini }) {
   );
 }
 
+/** #964: kategori dairesi — kategori renginde 26 pt, 2 pt beyaz kenar, 13 pt beyaz glif (2,2); eklendi: Mandalina + Gece tik. */
+function KategoriDairesi({ pin }: { pin: HaritaPini }) {
+  const tik = pin.hapRozet === 'tik';
+  const yollar = tik ? ['M5 12.5l4.5 4.5L19 7.5'] : V37_GLIFLER[pin.glif ?? 'kamera'];
+  return (
+    <View testID={tik ? 'kategori-daire-tik' : 'kategori-daire'} style={[s.kategoriDaire, s.kategoriGolge, { backgroundColor: tik ? renk.vurgu : pin.renk }]}>
+      <Svg width={KATEGORI_PIN.glif} height={KATEGORI_PIN.glif} viewBox="0 0 24 24" fill="none" stroke={tik ? renk.metin : renk.zemin} strokeWidth={tik ? 3.2 : 2.2} strokeLinecap="round" strokeLinejoin="round">
+        {yollar.map((d) => (
+          <Path key={d} d={d} />
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
+/**
+ * #964 KK1 · KK2 (UX önerileri kanvası r47 `Harita_v37_Isimli`): Yer ekle ve sihirbaz önerisi — numarasız kategori dairesi +
+ * yanında ad (12/800 Gece, beyaz hale, daireden 5 pt); ad sağda, sağa sığmazsa solda (`adSolda`), hiç sığmazsa gizli; pin kalır.
+ * KK6 seçili: daire YERİNDE kalır, arkasında Lacivert hap sağa uzanır (ad 13/800 beyaz + "kategori · otele süre" 11/600
+ * #C9D2F2), gölge 0 2 8 %35 — konumun üstüne ayrı bir işaret binmez. Çapa her halde dairenin merkezi (`kategoriCapasi`).
+ */
+function KategoriPini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: boolean }) {
+  if (pin.secili) {
+    const { boy } = kategoriSeciliOlcusu(pin);
+    const k = KATEGORI_SECILI;
+    return (
+      <View style={{ padding: k.pay }} collapsable={false}>
+        <View testID="pin-secili" style={[s.kategoriSecili, { paddingLeft: k.dolguSol, paddingRight: k.dolguSag, paddingVertical: k.dolguDikey, gap: k.aralik, borderRadius: boy / 2 }]}>
+          <KategoriDairesi pin={pin} />
+          <View style={{ width: kategoriSeciliMetinGenisligi(pin) }}>
+            <Text style={s.kategoriSeciliAd} numberOfLines={1}>
+              {kisaAd(pin.hapMetin ?? pin.ad ?? '')}
+            </Text>
+            {pin.hapAlt ? (
+              <Text style={s.kategoriSeciliAlt} numberOfLines={1}>
+                {pin.hapAlt}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      </View>
+    );
+  }
+  const ad = pin.ad && !etiketGizli ? kisaAd(pin.ad) : null;
+  const adMetni = ad ? (
+    <Text testID={pin.adSolda ? 'kategori-ad-sol' : 'kategori-ad'} style={[s.kategoriAd, { width: daireAdGenisligi(ad), textAlign: pin.adSolda ? 'right' : 'left' }]} numberOfLines={1}>
+      {ad}
+    </Text>
+  ) : null;
+  return (
+    <View style={[s.kategoriSatir, { padding: KATEGORI_PIN.pay }]} collapsable={false}>
+      {pin.adSolda ? adMetni : null}
+      <KategoriDairesi pin={pin} />
+      {pin.adSolda ? null : adMetni}
+    </View>
+  );
+}
+
 /**
  * #909 KK2 (UX önerileri kanvası `Harita_v32_Haritadan`): haritada dokunulan Google yeri — 34 pt Lacivert daire, 3 pt beyaz kenar,
  * 17 pt beyaz kategori glifi (2,2 çizgi), gölge 0 2 8 %35; altında 3 × 8 Lacivert sap (çapa sapın ucu, `v18Capasi`).
@@ -530,6 +590,14 @@ function GoogleYeriPini({ pin }: { pin: HaritaPini }) {
 }
 
 const s = StyleSheet.create({
+  // #964 (kanvas `Harita_v37_Isimli`).
+  kategoriSatir: { flexDirection: 'row', alignItems: 'center', gap: KATEGORI_PIN.bosluk },
+  kategoriDaire: { width: KATEGORI_PIN.cap, height: KATEGORI_PIN.cap, borderRadius: KATEGORI_PIN.cap / 2, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  kategoriGolge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 4, elevation: 3 },
+  kategoriAd: { fontFamily: yazi.ekstra, fontSize: 12, lineHeight: DAIRE_AD_YUKSEKLIK, color: haritaV37.pinAdi, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
+  kategoriSecili: { flexDirection: 'row', alignItems: 'center', backgroundColor: renk.ana, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 8, elevation: 6 },
+  kategoriSeciliAd: { fontFamily: yazi.ekstra, fontSize: 13, lineHeight: KATEGORI_SECILI.adSatir, color: renk.zemin },
+  kategoriSeciliAlt: { fontFamily: yazi.yari, fontSize: 11, lineHeight: KATEGORI_SECILI.altSatir, color: haritaV32.seciliAlt },
   googlePay: { padding: GOOGLE_PIN.pay, alignItems: 'center' },
   googleDaire: { width: GOOGLE_PIN.cap, height: GOOGLE_PIN.cap, borderRadius: GOOGLE_PIN.cap / 2, backgroundColor: renk.ana, borderWidth: 3, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   googleGolge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 4, elevation: 4 },

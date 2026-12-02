@@ -78,6 +78,19 @@ export function kartKapanirMi(asagiYol: number, asagiHiz: number): boolean {
   return asagiYol >= KART_KAPATMA_YOLU || asagiHiz >= FIRLATMA_HIZI;
 }
 
+/**
+ * #964 KK5: yer kartı yukarı bu kadar (pt) çekilirse büyük yer sayfası açılır (kart yerine oturur); çekiş bu yolun en çok
+ * `KART_ACMA_ESNEME` katı kadar görünür (kart ekrandan kaçmaz).
+ */
+export const KART_ACMA_YOLU = 56;
+export const KART_ACMA_ESNEME = 1.5;
+
+/** #964 KK5: yer kartı bırakılınca büyük sayfa açılır mı (yukarı yol pt, hız pt/sn — yukarı pozitif). */
+export function kartAcilirMi(yukariYol: number, yukariHiz: number): boolean {
+  'worklet';
+  return yukariYol >= KART_ACMA_YOLU || yukariHiz >= FIRLATMA_HIZI;
+}
+
 /** Sayfa halinin sırası (UI iş parçacığında paylaşılan değer olarak taşınır). */
 export function halSirasi(h: SayfaHali33): number {
   'worklet';
