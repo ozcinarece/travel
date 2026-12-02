@@ -11,7 +11,10 @@
 -- 3. `places_yenilenecekler` (20270107100000 sürümü + il): il satırları kullanıcı tablolarından SONRA gelir. Sıra: kullanıcı
 --    satırı dolu (yenileme yaşında) → kullanıcı satırı boş → il satırı dolu (25 günü geçen google_30g) → il satırı boş
 --    (Google konumu 30. günde boşalmış google_30g; 404 alan bir daha denenmez, #329 kuralı). Aynı place_id kullanıcı
---    tablosundaysa il grubunda yinelenmez: o yenileme il satırına da yazar.
+--    tablosundaysa il grubunda yinelenmez: o yenileme il satırına da yazar. Dolu il satırında da 404 kuralı geçerli: place_id
+--    damgadan sonra "bulunamadı" işaretlendiyse 25–30. gün arası her gün yeniden istenmez.
+--    Dönüşe `il` sütunu eklenir (dönüş tipi değiştiği için fonksiyon düşürülüp yeniden kurulur; tablo verisine dokunulmaz):
+--    places-yenile aylık sayaç tüm listeye yetmezse yalnız kullanıcı satırlarıyla yeniden dener (kullanıcılar önce, #974 KK2).
 -- 4. `places_koordinat_yenile` (20270107100000 sürümü + il): koordinat o place_id'nin yenileme yaşındaki ya da boşalmış
 --    google_30g il satırlarına da yazılır (damga now()). OSM satırına ve konumsuz (kaynaksız) satıra dokunulmaz.
 -- 5. Gece temizliği: `il_konum_bosalt(p_gun)` 30 günü geçen google_30g il satırının lat/lng'sini boşaltır (satır, place_id,
@@ -20,7 +23,8 @@
 --    (`PLACES_YENILE_ACIK`) kapalıyken de çalışır: gece cron'u Google'a gitmez.
 -- İl satırına yazan sistem işleri BO'nun "son değişiklik" satırını değiştirmez (`gezi.il_yukleme` işareti).
 --
--- Veri silen ifade yok: yeni sütun, kısıt, dizin, tetikleyici ve `create or replace` fonksiyon. Var olan satır güncellenmez
+-- Veri silen ifade yok: yeni sütun, kısıt, dizin, tetikleyici, `create or replace` fonksiyon ve bir fonksiyonun
+-- (`places_yenilenecekler`, yalnız tanım) düşürülüp yeniden kurulması. Var olan satır güncellenmez
 -- (bugün google_30g il satırı yok; ilk gece temizliği boşaltacak bir şey bulmaz). Bu dosya hiçbir fonksiyonu çağırmaz.
 
 -- ---------------------------------------------------------------- 1
@@ -88,8 +92,9 @@ end $$;
 revoke execute on function public.icerik_il_taslak_yukle(jsonb) from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------- 3
-create or replace function public.places_yenilenecekler(p_adet integer)
-returns table (place_id text)
+drop function public.places_yenilenecekler(integer);
+create function public.places_yenilenecekler(p_adet integer)
+returns table (place_id text, il boolean)
 language plpgsql security definer set search_path = ''
 as $$
 #variable_conflict use_column
@@ -112,8 +117,10 @@ begin
     ), il_dolu as (
       select o.place_id as pid, min(o.google_fetched_at) as damga
       from public.il_oneriler o
+      left join public.places_yenileme_deneme d on d.place_id = o.place_id
       where o.konum_kaynagi = 'google_30g' and o.place_id is not null and o.lat is not null
         and o.google_fetched_at < public.places_yenileme_esigi()
+        and (d.bulunamadi is null or o.google_fetched_at > d.bulunamadi)
       group by o.place_id
     ), il_bos as (
       select o.place_id as pid, min(o.google_fetched_at) as damga
@@ -135,7 +142,8 @@ begin
        where not exists (select 1 from kullanici k where k.pid = j.pid)
          and not exists (select 1 from il_dolu i where i.pid = j.pid)
     ), secilen as (
-      select a.pid, row_number() over (order by a.grup, (d.son_deneme is not null), a.damga nulls first, a.pid) as sira
+      select a.pid, a.grup >= 2 as il,
+             row_number() over (order by a.grup, (d.son_deneme is not null), a.damga nulls first, a.pid) as sira
       from aday a
       left join public.places_yenileme_deneme d on d.place_id = a.pid
       where d.son_deneme is null or d.son_deneme < now() - interval '20 hours'
@@ -146,7 +154,7 @@ begin
       select s.pid, now() from secilen s
       on conflict (place_id) do update set son_deneme = excluded.son_deneme
     )
-    select s.pid from secilen s order by s.sira;
+    select s.pid, s.il from secilen s order by s.sira;
 end;
 $$;
 revoke execute on function public.places_yenilenecekler(integer) from public, anon, authenticated;

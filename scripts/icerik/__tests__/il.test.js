@@ -2,7 +2,17 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { googleKonumlariAyikla, IL_KATEGORILERI, ilDenetle, ilGoogleIdleri, ilOsmIdleri, ilYuklemeVerisi, kategoriDagilimi } from '../il.mjs';
+import {
+  googleKonumlariAyikla,
+  IL_KATEGORILERI,
+  ilDenetle,
+  ilGoogleIdleri,
+  ilOnDenetimHatasi,
+  ilOnDenetimSql,
+  ilOsmIdleri,
+  ilYuklemeVerisi,
+  kategoriDagilimi,
+} from '../il.mjs';
 
 const KAT = ['doga', 'yemek', 'tarih', 'muze', 'carsi', 'manzara', 'aktivite'];
 function liste(n = 21) {
@@ -158,6 +168,22 @@ describe('ilYuklemeVerisi', () => {
     expect([...konumlar.entries()]).toEqual([['ChIJ_aaaaaaaa', { lat: 40.5, lng: 31.5 }]]);
     expect(hata).toBe(3);
     expect(googleKonumlariAyikla(null, istenen).hata).toBe(4);
+  });
+
+  it('#974 inceleme 5: uyarıdaki Google sayısı ilGoogleIdleri ile aynı biçim kuralını kullanır', () => {
+    const v = liste();
+    v.oneriler[3].place_id = 'kisa';
+    expect(ilDenetle(v).uyarilar).toEqual(["20 yerde OSM kimliği yok; 1 yerin konumu Google'dan alınır (30 gün), 19 yer konumsuz kalır"]);
+  });
+
+  it('#974 inceleme 2, 4: yayındaki liste ve eski şema Google\'dan önce durur; ileti yalnız slug ve sayı', () => {
+    expect(ilOnDenetimSql('bolu')).toContain("il_slug = 'bolu'");
+    expect(() => ilOnDenetimSql("x'; drop")).toThrow();
+    expect(ilOnDenetimHatasi({ yayinda: true, kaynak: true }, 'bolu', 26)).toBe("il listesi yayında (bolu); yüklenmez, Google'a gidilmedi (26 istek atılmadı)");
+    expect(ilOnDenetimHatasi({ yayinda: false, kaynak: false }, 'bolu', 26)).toMatch(/migration'ı yok.*26 istek atılmadı/);
+    expect(ilOnDenetimHatasi({ yayinda: null, kaynak: true }, 'bolu', 26)).toBeNull(); // yeni liste
+    expect(ilOnDenetimHatasi({ yayinda: false, kaynak: true }, 'bolu', 26)).toBeNull();
+    expect(ilOnDenetimHatasi(undefined, 'bolu', 1)).not.toBeNull();
   });
 
   it('kategori dağılımı kategori sırasıyla', () => {

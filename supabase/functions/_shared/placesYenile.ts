@@ -87,6 +87,30 @@ export async function topluBosalt(rpc: Rpc, s: YenilemeSonucu): Promise<void> {
   }
 }
 
+/** `places_yenilenecekler` satırı: #974'ten sonra `il` (il önerisi grubu, kullanıcı tablolarından sonra) da gelir. */
+export type Aday = { place_id: unknown; il?: unknown };
+
+/**
+ * #974 inceleme 1: aylık sayaç tur için bir kez ve hep-ya-hiç artar. Bütün liste sığmazsa yalnız kullanıcı satırları
+ * (`il` olmayanlar; liste sırası zaten kullanıcılar önce) denenir: ayın sonunda il satırları kullanıcıların yenilenmesini
+ * engellemesin. Döner: `{ idler, il_atlanan }` (sığdı) · `{ sigmadi: true }` · `{ hata }` (sayaç okunamadı).
+ */
+export async function sayacaSigdir(
+  rpc: Rpc,
+  adaylar: Aday[],
+  sinir: number = AYLIK_SINIR,
+): Promise<{ idler: string[]; il_atlanan: number } | { sigmadi: true } | { hata: string }> {
+  const gecerli = adaylar.filter((a): a is { place_id: string; il?: unknown } => placeIdGecerli(a.place_id));
+  const kullanici = gecerli.filter((a) => a.il !== true);
+  const denemeler = kullanici.length < gecerli.length && kullanici.length > 0 ? [gecerli, kullanici] : [gecerli];
+  for (const liste of denemeler) {
+    const { data, error } = await rpc('places_yenileme_artir', { p_adet: liste.length, p_sinir: sinir });
+    if (error) return { hata: error.code ?? '' };
+    if (data === true) return { idler: liste.map((a) => a.place_id), il_atlanan: gecerli.length - liste.length };
+  }
+  return { sigmadi: true };
+}
+
 /** `places_koordinat_bosalt` cevabındaki dört sayının toplamı; bozuk cevapta 0. */
 export function bosaltilanToplami(satirlar: unknown): number {
   const satir = Array.isArray(satirlar) ? satirlar[0] : satirlar;

@@ -15,6 +15,9 @@ export const KATEGORI_EN_AZ = 3;
 export const KATEGORI_EN_AZ_OZEL = { yemek: 2 };
 export const NEDEN_EN_COK = 90;
 
+/** `icerik-google` place_id biçimi (Edge Function aynısını ister; biçim dışı id isteği bütünüyle düşürürdü). */
+const GOOGLE_PLACE_ID = /^[A-Za-z0-9_-]{10,255}$/;
+
 const UST_ALANLAR = new Set(['il', 'slug', 'guncelleme', 'oneriler']);
 const YER_ALANLARI = new Set(['sira', 'ad', 'kategori', 'amaclar', 'ilce', 'merkeze_km', 'neden', 'osm', 'place_id']);
 /** Google'dan gelebilecek alanlar: hata metni ayrıca söyler (PRD §7; konum yükleme anında OSM'den, yoksa Google'dan; dosyaya yazılmaz). */
@@ -75,7 +78,7 @@ export function ilDenetle(veri, { dosyaSlug } = {}) {
   const osmsuz = liste.filter((o) => o && !o.osm);
   if (osmsuz.length) {
     // #974: OSM'siz ve place_id'li satırın konumu yüklemede Google'dan (Essentials, yalnız konum, 30 gün) alınır.
-    const googleli = osmsuz.filter((o) => typeof o.place_id === 'string' && o.place_id.trim()).length;
+    const googleli = osmsuz.filter((o) => typeof o.place_id === 'string' && GOOGLE_PLACE_ID.test(o.place_id)).length;
     const bos = osmsuz.length - googleli;
     uyarilar.push(
       `${osmsuz.length} yerde OSM kimliği yok; ${googleli} yerin konumu Google'dan alınır (30 gün)${bos ? `, ${bos} yer konumsuz kalır` : ''}`,
@@ -120,9 +123,6 @@ export function ilYuklemeVerisi(veri, osmKonumlari = new Map(), googleKonumlari 
 /** Listedeki OSM kimlikleri (tekrarsız). */
 export const ilOsmIdleri = (veri) => [...new Set((veri.oneriler ?? []).map((o) => o.osm).filter((x) => typeof x === 'string' && OSM_ID.test(x)))];
 
-/** `icerik-google` place_id biçimi (Edge Function aynısını ister; biçim dışı id isteği bütünüyle düşürürdü). */
-const GOOGLE_PLACE_ID = /^[A-Za-z0-9_-]{10,255}$/;
-
 /** #974 KK1: Google'a konumu sorulacak place_id'ler: OSM kimliği olmayan ve place_id'li satırlar (tekrarsız). */
 export const ilGoogleIdleri = (veri) => [
   ...new Set((veri.oneriler ?? []).filter((o) => o && !o.osm && typeof o.place_id === 'string' && GOOGLE_PLACE_ID.test(o.place_id)).map((o) => o.place_id)),
@@ -144,6 +144,27 @@ export function googleKonumlariAyikla(cevap, istenen) {
   }
   // Konumu gelmeyen her istenen id (Google 404, hata, eksik cevap) bir hata.
   return { konumlar, hata: izinli.size - konumlar.size };
+}
+
+/**
+ * #974 (inceleme 2, 4): Google'a gitmeden önce veritabanı denetimi. Liste yayındaysa yükleme fonksiyonu reddeder (55000);
+ * #974 migration'ı (`il_oneriler.konum_kaynagi`) uygulanmamışsa eski fonksiyon Google konumunu damgasız yazardı. Tek SELECT;
+ * slug doğrulayıcıdan geçmiştir (`SEHIR_SLUG`).
+ */
+export function ilOnDenetimSql(slug) {
+  if (!SEHIR_SLUG.test(slug ?? '')) throw new Error('slug geçersiz');
+  return (
+    `select (select yayinda from public.il_listeleri where il_slug = '${slug}') as yayinda, ` +
+    `exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'il_oneriler' ` +
+    `and column_name = 'konum_kaynagi') as kaynak`
+  );
+}
+
+/** Ön denetim satırı → durma iletisi (yalnız slug ve sayı) ya da null. `n`: Google'a gidecek istek sayısı. */
+export function ilOnDenetimHatasi(satir, slug, n) {
+  if (satir?.yayinda === true) return `il listesi yayında (${slug}); yüklenmez, Google'a gidilmedi (${n} istek atılmadı)`;
+  if (satir?.kaynak !== true) return `veritabanında #974 migration'ı yok (il_oneriler.konum_kaynagi); Google'a gidilmedi (${n} istek atılmadı)`;
+  return null;
 }
 
 /** Özet satırı için kategori dağılımı ("doga 11 · yemek 8 …"), kategori listesi sırasıyla. */

@@ -31,7 +31,17 @@ import {
 import { eslemeSorgusu, osmAdaylariOku } from './aday.mjs';
 import { commonsBilgisi, kapakDenetimi, kapakIndir, kapakIstekleri, kapakVerisi } from './kapak.mjs';
 import { ADAY_KOVA, dosyaAdi, kapakOnerileriDenetle, onerileriHazirla, oneriVerisi, webpGecerli } from './kapakOneri.mjs';
-import { googleKonumlariAyikla, ilDenetle, ilGoogleIdleri, ilListesiOku, ilOsmIdleri, ilYuklemeVerisi, kategoriDagilimi } from './il.mjs';
+import {
+  googleKonumlariAyikla,
+  ilDenetle,
+  ilGoogleIdleri,
+  ilListesiOku,
+  ilOnDenetimHatasi,
+  ilOnDenetimSql,
+  ilOsmIdleri,
+  ilYuklemeVerisi,
+  kategoriDagilimi,
+} from './il.mjs';
 import { OsmOkumaHatasi, osmKonumlariOku, yuklemeKonumlari } from './konum.mjs';
 import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs';
 import { sehirKimligiCoz as sehirKimligiCozGoogle } from './sehir.mjs';
@@ -862,6 +872,9 @@ async function ilYukle() {
   let googleKonumlari = new Map();
   let googleHata = 0;
   if (!KURU && googleIdler.length) {
+    // İnceleme 2, 4: yayındaki liste ve eski şema Google'dan ÖNCE durdurulur (istek harcanmaz, damgasız konum yazılmaz).
+    const durma = ilOnDenetimHatasi((await sql(ilOnDenetimSql(veri.slug)))[0], veri.slug, googleIdler.length);
+    if (durma) throw new HatHatasi(durma);
     const g = googleKonumlariAyikla(await google({ islem: 'konum', idler: googleIdler }), googleIdler);
     googleKonumlari = g.konumlar;
     googleHata = g.hata;
@@ -869,6 +882,8 @@ async function ilYukle() {
   const yukleme = JSON.stringify(ilYuklemeVerisi(veri, osmKonumlari, googleKonumlari));
   const etiket = dolarEtiketi(yukleme);
   const r = await yazanCagri(`public.icerik_il_taslak_yukle(${etiket}${yukleme}${etiket}::jsonb)`, yukleme);
+  // Eski yükleme fonksiyonu yeni alanları dönmez; ön denetim bunu Google'dan önce yakalar, burası yalnız güvence.
+  if (googleKonumlari.size && r.google_konum === undefined) throw new HatHatasi("yükleme fonksiyonu Google konumunu tanımıyor (#974 migration'ı yok)");
   const osmKonum = r.osm_konum ?? r.konum;
   const googleKonum = r.google_konum ?? 0;
   const satir = [

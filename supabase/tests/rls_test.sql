@@ -4811,10 +4811,13 @@ set role service_role;
 do $$
 declare
   v text[];
+  w boolean[];
 begin
   delete from public.places_yenileme_deneme where place_id like 'ChIJ_974_%';
-  select array_agg(place_id) into v from public.places_yenilenecekler(500) where place_id like 'ChIJ_974_%';
+  select array_agg(place_id), array_agg(il) into v, w from public.places_yenilenecekler(500) where place_id like 'ChIJ_974_%';
   assert v = array['ChIJ_974_kullanici', 'ChIJ_974_il_eski', 'ChIJ_974_il_bos'], '#974 KK2: il satırları kullanıcı tablolarından sonra: ' || coalesce(v::text, 'boş');
+  -- İnceleme 1: `il` işareti; places-yenile sayaç tüm listeye yetmezse yalnız `il = false` satırlarla yeniden dener.
+  assert w = array[false, true, true], '#974 KK2: il işareti: ' || coalesce(w::text, 'boş');
   -- Yenileme il satırına yazar (damga now()); OSM ve konumsuz satıra dokunmaz; BO "son değişiklik" değişmez.
   assert public.places_koordinat_yenile('ChIJ_974_il_eski', 40.45, 31.05) = 1, '#974 KK2: il satırı yenilenir';
   assert (select lat = 40.45 and google_fetched_at > now() - interval '1 minute' and ad = 'Arasta' and neden = 'Google'
@@ -4831,6 +4834,13 @@ begin
   perform public.places_bulunamadi('ChIJ_974_il_bos');
   update public.places_yenileme_deneme set son_deneme = now() - interval '3 days' where place_id = 'ChIJ_974_il_bos';
   assert not exists (select 1 from public.places_yenilenecekler(500) where place_id = 'ChIJ_974_il_bos'), '#974: 404 alan il satırı bir daha denenmez';
+  -- İnceleme 3: dolu il satırı da (25–30. gün) damgasından sonra 404 aldıysa her gün yeniden istenmez.
+  update public.il_oneriler set google_fetched_at = now() - interval '27 days' where place_id = 'ChIJ_974_il_eski';
+  delete from public.places_yenileme_deneme where place_id = 'ChIJ_974_il_eski';
+  assert exists (select 1 from public.places_yenilenecekler(500) where place_id = 'ChIJ_974_il_eski'), '#974: 25 günü geçen dolu il satırı istenir';
+  perform public.places_bulunamadi('ChIJ_974_il_eski');
+  update public.places_yenileme_deneme set son_deneme = now() - interval '3 days' where place_id = 'ChIJ_974_il_eski';
+  assert not exists (select 1 from public.places_yenilenecekler(500) where place_id = 'ChIJ_974_il_eski'), '#974 inceleme 3: 404 alan dolu il satırı her gün istenmez';
   delete from public.places_yenileme_deneme where place_id like 'ChIJ_974_%';
 end $$;
 reset role;

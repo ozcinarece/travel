@@ -10,6 +10,7 @@ import {
   konumAyikla,
   ozetSatiri,
   placeIdGecerli,
+  sayacaSigdir,
   topluBosalt,
   TUR_BASINA,
   turKesildi,
@@ -114,5 +115,52 @@ describe('#262 places koordinat yenilemesi', () => {
     expect(s.hatali).toBe(1);
     expect(s.bosaltilan).toBe(0);
     hata.mockRestore();
+  });
+
+  describe('#974 inceleme 1: aylık sayaç il satırları yüzünden kullanıcı satırlarını düşürmez', () => {
+    const adaylar = [
+      { place_id: 'ChIJ_kullanici_1', il: false },
+      { place_id: 'ChIJ_kullanici_2', il: false },
+      { place_id: 'ChIJ_il_1', il: true },
+      { place_id: 'ChIJ_il_2', il: true },
+      { place_id: '../bozuk', il: false },
+    ];
+    /** Sayaç: `kalan` kadar yer var; hep-ya-hiç. */
+    const sayac = (kalan: number) => {
+      const cagrilar: number[] = [];
+      const rpc = async (_ad: string, arg?: Record<string, unknown>) => {
+        const n = arg?.p_adet as number;
+        cagrilar.push(n);
+        return { data: n <= kalan, error: null };
+      };
+      return { rpc, cagrilar };
+    };
+
+    it('bütün liste sığarsa tek artış, sıra korunur, biçim dışı id gitmez', async () => {
+      const { rpc, cagrilar } = sayac(100);
+      expect(await sayacaSigdir(rpc, adaylar)).toEqual({ idler: ['ChIJ_kullanici_1', 'ChIJ_kullanici_2', 'ChIJ_il_1', 'ChIJ_il_2'], il_atlanan: 0 });
+      expect(cagrilar).toEqual([4]);
+    });
+
+    it('sınıra yakın: bütün liste sığmazsa yalnız kullanıcı satırları yenilenir', async () => {
+      const { rpc, cagrilar } = sayac(3);
+      expect(await sayacaSigdir(rpc, adaylar)).toEqual({ idler: ['ChIJ_kullanici_1', 'ChIJ_kullanici_2'], il_atlanan: 2 });
+      expect(cagrilar).toEqual([4, 2]);
+    });
+
+    it('kullanıcı satırları da sığmazsa durur; yalnız il varsa tek deneme', async () => {
+      const a = sayac(1);
+      expect(await sayacaSigdir(a.rpc, adaylar)).toEqual({ sigmadi: true });
+      expect(a.cagrilar).toEqual([4, 2]);
+      const b = sayac(1);
+      expect(await sayacaSigdir(b.rpc, adaylar.filter((x) => x.il))).toEqual({ sigmadi: true });
+      expect(b.cagrilar).toEqual([2]);
+    });
+
+    it('sayaç hatası döner, ikinci deneme yapılmaz', async () => {
+      const rpc = jest.fn(async () => ({ data: null, error: { code: '42501' } }));
+      expect(await sayacaSigdir(rpc, adaylar)).toEqual({ hata: '42501' });
+      expect(rpc).toHaveBeenCalledTimes(1);
+    });
   });
 });
