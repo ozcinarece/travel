@@ -370,7 +370,13 @@ export function useKategoriyeEkle({ ekle, mevcut, hazir, onSecim, onHata, secimA
     // Kutu zaten bu kategoride açıksa yazılan silinmez; yalnız odak kutuya döner.
     if (acikRef.current?.anahtar === grupAnahtari(k)) {
       odakKaybedildi.current = false;
-      if (!odakBekliyor.current) odakla();
+      // Açılış odağı hâlâ bekleniyorsa onu efekt verir (ekran okuyucu odağıyla birlikte).
+      if (odakBekliyor.current) return;
+      // #986 KK2: iOS'ta odaktaki kutunun klavyesi yalnız donanım klavyesi takılıyken kapalıdır (`Keyboard.isVisible()` hep
+      // `false`); orada `odakla` boşuna bırakıp yeniden verirdi. Odak kutuda kalır, yalnız ekran okuyucu odağı taşınır.
+      // Android'de geri tuşu klavyeyi kapatıp odağı kutuda bırakır; orada `odakla` klavyeyi yeniden açar (#967).
+      if (!(Platform.OS === 'ios' && kutu.current?.isFocused())) odakla();
+      if (Platform.OS !== 'web') erisimOdagi(kutu.current as unknown as View | null);
       return;
     }
     hemenOdak.current = Keyboard.isVisible() || TextInput.State.currentlyFocusedInput() != null;
