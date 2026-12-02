@@ -121,6 +121,7 @@
       "ilce": "Fatih",
       "merkeze_km": 1,
       "neden": "1660'ta tamamlanan L biçimli çarşı; baharat, kuruyemiş, lokum ve peynir tezgâhları",
+      "osm": "relation/7574356",
       "place_id": "ChIJn9t8b-u5yhQRXVCwl43vu0Q"
     },
     {
@@ -299,6 +300,7 @@
       "ilce": "Kadıköy",
       "merkeze_km": 5,
       "neden": "Güneşlibahçe ve çevresinde balıkçı, turşucu, şarküteri ve kuruyemişçi sokakları",
+      "osm": "way/694715128",
       "place_id": "ChIJGboMYwC5yhQRQMgExP-G0tc"
     },
     {
@@ -436,6 +438,7 @@
       "ilce": "Sarıyer",
       "merkeze_km": 19,
       "neden": "Kent suyunu toplayan Osmanlı bentleri arasında yürüyüş ve koşu yolları; Neşet Suyu girişi",
+      "osm": "way/179484113",
       "place_id": "ChIJE6H1dRDin0ARcQg-b4fLOzw"
     },
     {
@@ -640,6 +643,7 @@
       "ilce": "Fatih",
       "merkeze_km": 1,
       "neden": "Beyazıt Camii ile Kapalıçarşı arasındaki çınarlı avlu; eski baskılar, hat ve kitapçılar",
+      "osm": "relation/12342892",
       "place_id": "ChIJi-brEJG5yhQRM-Yt0LMlpRw"
     },
     {
