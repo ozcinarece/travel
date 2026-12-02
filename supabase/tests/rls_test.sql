@@ -4987,7 +4987,7 @@ begin
   delete from public.places_yenileme_deneme where place_id like 'ChIJ_990_%';
 end $$;
 reset role;
--- Satır yeniden görünür olur ya da liste yeniden yayına girerse bir sonraki turda yine seçilir (işaret kalır).
+-- Satır yeniden görünür olur ya da liste yeniden yayına girerse bir sonraki turda yine seçilir (`konum_kaynagi` değişmedi).
 update public.il_oneriler set gorunur = true where place_id in ('ChIJ_990_gizli', 'ChIJ_990_gizli_dolu');
 update public.il_listeleri set yayinda = true, yayinlandi_at = now() where il_slug = 'il-990t';
 set role service_role;
