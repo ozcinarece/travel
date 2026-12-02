@@ -13,7 +13,7 @@ gece işine bağlama (gece cron'unun çağırdığı fonksiyona ya da `gece_temi
 | `20261218100000_icerik_koordinat_ilk_bosaltma.sql` (#205, #640) | İçerik koordinatı tetikleyicisini kurar ve gece işini bir kez çalıştırır. Bu çalıştırma places, changes ve içerik adımlarını kapsar. | `scripts/icerik-koordinat-kuru.sql` |
 | `20261219100000_bilinen_temizligi.sql` (#642) | `sehir_rehberi_taslak.bilinen`'den adı atar, damgasız koordinatı boşaltır. | `scripts/bilinen-kuru.sql` |
 | `20261220100000_bilinen_suresi_gecen_bosaltma.sql` (#663) | `bilinen` gece tetikleyicisini kurar, ilk boşaltmayı yapar ve sonucu denetler. | `scripts/bilinen-suresi-gecen-kuru.sql` |
-| `20261226100000_changes_uye_adi_temizligi.sql` (#383) | `changes`'tan üyenin görünen adını atar. | `scripts/changes-uye-adi-kuru.sql` |
+| `20261226100000_changes_uye_adi_temizligi.sql` (#383) | `changes`'tan üyenin görünen adını atar; yalnız adı taşıyan ad değişikliği satırlarını siler. | `scripts/changes-uye-adi-kuru.sql` |
 | `20261228220000_yol_mesafesi_temizligi.sql` (#737) | `rota_onbellegi_temizle()` (gece cron'u) içine `yol_mesafeleri` silmesini ekler ve bir kez çalıştırır. | `scripts/yol-mesafesi-kuru.sql` |
 
 `20261219100000` artık `bilinen_temizle`'nin 20261220000000 sürümüyle çalışır. Bu sürüm 30 günü geçen koordinatı da
