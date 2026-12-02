@@ -4,7 +4,7 @@
 // (KK7), "Kim getirecek?" (KK8), "Başkasına ver" (KK9), doldurmada ortak listede başkasının getirdiği eşya işaretsiz. #806:
 // doldurma bir kez (KK3), bant hataları ve Tekrar dene (KK+T4), ortak silmede ve Başkasına ver'de Geri al (KK+P2-1, KK+P2-3).
 // #869: "↗ Ortak" (KK8), Hızlı ekle (KK9). #932: Profil › Çantam kategori başlıklı liste ve bant artısıyla ekleme (KK1–KK10,
-// KK13, KK16–KK17); gezide Benim çantam bant artısı (KK11). #951: hap şeridi, web blur, sabit bant sırası, sabit Ekle, üstlenilen "zaten var". Google'a istek yok.
+// KK13, KK16–KK17); gezide Benim çantam bant artısı (KK11). #967: artıya basınca klavye (odak kutu yerleşince). #951: hap şeridi, web blur, sabit bant sırası, sabit Ekle, üstlenilen "zaten var". Google'a istek yok.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -439,8 +439,9 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       const ilk = odak.mock.calls.length;
       fireEvent.press(screen.getByRole('button', { name: 'Kamp ekipmanına eşya ekle' }));
       expect(kutular()).toHaveLength(1);
-      // KK6 · KK13: odak kutuya (klavye açılır), ekran okuyucu odağı da.
-      expect(odak.mock.calls.length).toBe(ilk + 1);
+      // KK6 · KK13: odak kutuya (klavye açılır), ekran okuyucu odağı da. #967 KK1: yerelde kutu yerleştikten sonra.
+      expect(odak.mock.calls.length).toBe(ilk);
+      await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
       expect(mockErisimOdagi).toHaveBeenLastCalledWith(expect.objectContaining({ props: expect.objectContaining({ testID: 'satir-ici-yazi' }) }));
       expect(kutu().props.accessibilityLabel).toBe('Kamp ekipmanı · eşyanın adı');
       expect(StyleSheet.flatten(kutu().props.style)).toMatchObject({ borderWidth: 2, borderColor: '#0E7A52', height: 40, borderRadius: 10 });
@@ -649,8 +650,11 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
       render(sar(<EsyaListem />));
       await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
       expect(etkin.size).toBe(0);
+      const ilk = odak.mock.calls.length;
       fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
       expect(etkin.size).toBe(1);
+      // #967 KK1: yerelde odak kutu yerleşince.
+      await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
       fireEvent.changeText(kutu(), 'Şap');
       const once = odak.mock.calls.length;
       fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
@@ -663,6 +667,105 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     } finally {
       odak.mockRestore();
       geri.mockRestore();
+    }
+  });
+
+  it('#967 KK1: yerelde odak (klavye) kutu yerleşince verilir, bir kez; bu arada aynı artıya basmak ikinci odak vermez', async () => {
+    const odak = jest.spyOn((TextInput as unknown as { prototype: { focus: () => void } }).prototype, 'focus');
+    try {
+      mockDb.tablolar.esyalar = [MAYO];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const ilk = odak.mock.calls.length;
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      expect(kutular()).toHaveLength(1);
+      // Kutu çizildi ama liste animasyonu sürüyor: odak henüz verilmedi (erken odak klavyeyi açmadan "odakta" sayılır).
+      expect(odak.mock.calls.length).toBe(ilk);
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      expect(odak.mock.calls.length).toBe(ilk);
+      await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
+      await act(() => new Promise<void>((coz) => setTimeout(coz, 300)));
+      expect(odak.mock.calls.length).toBe(ilk + 1);
+      expect(mockErisimOdagi).toHaveBeenLastCalledWith(expect.objectContaining({ props: expect.objectContaining({ testID: 'satir-ici-yazi' }) }));
+    } finally {
+      odak.mockRestore();
+    }
+  });
+
+  it('#967: klavye açıkken kutu başka banda taşınırsa odak beklemeden verilir (klavye kapanıp açılmaz)', async () => {
+    const odak = jest.spyOn((TextInput as unknown as { prototype: { focus: () => void } }).prototype, 'focus');
+    const gorunur = jest.spyOn(Keyboard, 'isVisible');
+    try {
+      mockDb.tablolar.esyalar = [MAYO, FENER];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (2)')).toBeTruthy());
+      const ilk = odak.mock.calls.length;
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
+      gorunur.mockReturnValue(true);
+      fireEvent.press(screen.getByRole('button', { name: 'Kamp ekipmanına eşya ekle' }));
+      expect(within(screen.getByTestId('grup-kamp_ekipmani')).getByTestId('satir-ici-kutu')).toBeTruthy();
+      expect(odak.mock.calls.length).toBe(ilk + 2);
+    } finally {
+      odak.mockRestore();
+      gorunur.mockRestore();
+    }
+  });
+
+  it('#967 KK1 (web): odak dokunuşun içinde, hemen verilir (mobil tarayıcı klavyeyi ancak böyle açar)', async () => {
+    const rn = jest.requireActual<typeof import('react-native')>('react-native');
+    const eskiOS = rn.Platform.OS;
+    Object.defineProperty(rn.Platform, 'OS', { configurable: true, get: () => 'web' });
+    const odak = jest.spyOn((TextInput as unknown as { prototype: { focus: () => void } }).prototype, 'focus');
+    try {
+      mockDb.tablolar.esyalar = [MAYO];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const ilk = odak.mock.calls.length;
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      expect(odak.mock.calls.length).toBe(ilk + 1);
+    } finally {
+      odak.mockRestore();
+      Object.defineProperty(rn.Platform, 'OS', { configurable: true, get: () => eskiOS });
+    }
+  });
+
+  it('#967 KK1: kutu odakta ama klavye kapalıysa (Android geri tuşu) artı odağı bırakıp yeniden verir, kutu kapanmaz; klavye açıksa bırakmaz', async () => {
+    const proto = (TextInput as unknown as { prototype: { focus: () => void; blur: () => void; isFocused: () => boolean } }).prototype;
+    const odak = jest.spyOn(proto, 'focus');
+    const birak = jest.spyOn(proto, 'blur');
+    const odakta = jest.spyOn(proto, 'isFocused').mockReturnValue(true);
+    const gorunur = jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
+    try {
+      mockDb.tablolar.esyalar = [MAYO];
+      render(sar(<EsyaListem />));
+      await waitFor(() => expect(screen.getByText('Tümü (1)')).toBeTruthy());
+      const ilk = odak.mock.calls.length;
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
+      birak.mockClear();
+      // Klavye geri tuşuyla kapandı (kutu odakta kaldı); artıya yeniden basılır.
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      expect(birak).toHaveBeenCalledTimes(1);
+      expect(odak.mock.calls.length).toBe(ilk + 2);
+      expect(birak.mock.invocationCallOrder[0]).toBeLessThan(odak.mock.invocationCallOrder[odak.mock.calls.length - 1]);
+      // Bırakılan odağın blur olayı boş kutuyu kapatmaz.
+      fireEvent(kutu(), 'blur');
+      expect(kutular()).toHaveLength(1);
+      // Klavye açıkken artı odağı bırakmaz.
+      gorunur.mockReturnValue(true);
+      birak.mockClear();
+      fireEvent.press(screen.getByRole('button', { name: 'Kıyafet kategorisine eşya ekle' }));
+      expect(birak).not.toHaveBeenCalled();
+      // Sonraki gerçek odak kaybı boş kutuyu yine kapatır.
+      odakta.mockReturnValue(false);
+      fireEvent(kutu(), 'blur');
+      expect(kutular()).toHaveLength(0);
+    } finally {
+      odak.mockRestore();
+      birak.mockRestore();
+      odakta.mockRestore();
+      gorunur.mockRestore();
     }
   });
 
@@ -1389,8 +1492,13 @@ describe('#932 KK11 Gezi › Benim çantam: bant artısı', () => {
       expect(within(bant).UNSAFE_getAllByType(Ikon).map((i) => i.props.ad)).toEqual(['kElektronik', 'arti']);
       // Kanvas `Canta_v36_GeziArti`: "↗ Ortak" 13/700 Lacivert.
       expect(StyleSheet.flatten(within(screen.getByRole('button', { name: 'Ortak listeye geçir · Powerbank' })).getByText('↗ Ortak').props.style)).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_700Bold', color: '#152a6b' });
+      const odak = jest.spyOn((TextInput as unknown as { prototype: { focus: () => void } }).prototype, 'focus');
+      const ilk = odak.mock.calls.length;
       fireEvent.press(screen.getByRole('button', { name: 'Elektroniğe eşya ekle' }));
       expect(screen.getAllByTestId('satir-ici-kutu')).toHaveLength(1);
+      // #967 KK3: gezide de klavye açılır (odak kutu yerleşince).
+      await waitFor(() => expect(odak.mock.calls.length).toBe(ilk + 1));
+      odak.mockRestore();
       expect(screen.queryByText('Hangi gezilerde?')).toBeNull();
       expect(screen.queryByRole('button', { name: '+ Tür' })).toBeNull();
       expect(StyleSheet.flatten(kutu().props.style).borderColor).toBe('#2F5BD3');
