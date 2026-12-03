@@ -1,7 +1,7 @@
 {
   "il": "Muğla",
   "slug": "mugla",
-  "guncelleme": "2026-12-01",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -114,17 +114,6 @@
     },
     {
       "sira": 9,
-      "ad": "Bodrum çökertme kebabı",
-      "kategori": "yemek",
-      "amaclar": [
-        "lezzet"
-      ],
-      "ilce": "Bodrum",
-      "merkeze_km": 85,
-      "neden": "Kibrit gibi kızarmış patates, süzme yoğurt ve sote et: Bodrum'un tescilli kebabı"
-    },
-    {
-      "sira": 10,
       "ad": "Fethiye Balık Pazarı",
       "kategori": "yemek",
       "amaclar": [
@@ -136,7 +125,7 @@
       "neden": "Ortadaki tezgâhtan aldığın balığı çevredeki lokantalar senin için pişirir"
     },
     {
-      "sira": 11,
+      "sira": 10,
       "ad": "Akyaka ve Azmak Nehri",
       "kategori": "doga",
       "amaclar": [
@@ -150,7 +139,7 @@
       "place_id": "ChIJ1XHatcGfvxQRWKOVn0PjDcE"
     },
     {
-      "sira": 12,
+      "sira": 11,
       "ad": "Sedir Adası",
       "kategori": "doga",
       "amaclar": [
@@ -164,7 +153,7 @@
       "place_id": "ChIJfVArq3-kvxQRzAs3C2BXrSQ"
     },
     {
-      "sira": 13,
+      "sira": 12,
       "ad": "Stratonikeia Antik Kenti",
       "kategori": "tarih",
       "amaclar": [
@@ -178,7 +167,7 @@
       "place_id": "ChIJW7GuPQAbvxQRNf-Y75ECShc"
     },
     {
-      "sira": 14,
+      "sira": 13,
       "ad": "Kelebekler Vadisi",
       "kategori": "doga",
       "amaclar": [
@@ -191,7 +180,7 @@
       "place_id": "ChIJLY5R-dY-wBQRZ1_zJFltil0"
     },
     {
-      "sira": 15,
+      "sira": 14,
       "ad": "Fethiye 12 Adalar tekne turu",
       "kategori": "aktivite",
       "amaclar": [
@@ -203,7 +192,7 @@
       "neden": "Fethiye limanından kalkan günlük tekneler körfezdeki adalarda yüzme molası verir"
     },
     {
-      "sira": 16,
+      "sira": 15,
       "ad": "Dalyan Kanalı tekne turu",
       "kategori": "aktivite",
       "amaclar": [
@@ -215,7 +204,7 @@
       "neden": "Kooperatif tekneleri sazlık kanaldan İztuzu'ya, kaya mezarlarına, çamur banyosuna gider"
     },
     {
-      "sira": 17,
+      "sira": 16,
       "ad": "Gümüşlük",
       "kategori": "manzara",
       "amaclar": [
@@ -230,7 +219,7 @@
       "place_id": "ChIJAzsf6u10vhQRkgqBDems5do"
     },
     {
-      "sira": 18,
+      "sira": 17,
       "ad": "Amintas Kaya Mezarı",
       "kategori": "tarih",
       "amaclar": [
@@ -243,7 +232,7 @@
       "place_id": "ChIJT2INUF5BwBQROqI6I92vvII"
     },
     {
-      "sira": 19,
+      "sira": 18,
       "ad": "Lagina Hekate Kutsal Alanı",
       "kategori": "tarih",
       "amaclar": [
@@ -256,7 +245,7 @@
       "place_id": "ChIJWXP8g18ZvxQRzDTRfMTeME0"
     },
     {
-      "sira": 20,
+      "sira": 19,
       "ad": "Saburhane ve eski Muğla evleri",
       "kategori": "tarih",
       "amaclar": [
@@ -270,7 +259,7 @@
       "place_id": "ChIJH7fTJPNtvxQRhGLpcp4gILk"
     },
     {
-      "sira": 21,
+      "sira": 20,
       "ad": "Muğla Arastası",
       "kategori": "carsi",
       "amaclar": [
@@ -283,7 +272,7 @@
       "place_id": "ChIJQeZruIttvxQRbic5Z9QZ4g0"
     },
     {
-      "sira": 22,
+      "sira": 21,
       "ad": "Fethiye Salı Pazarı",
       "kategori": "carsi",
       "amaclar": [
@@ -295,7 +284,7 @@
       "neden": "Salı günleri kurulur: köy sebzesi, yaprak sarması, gözleme, reçel ve fırın ekmeği"
     },
     {
-      "sira": 23,
+      "sira": 22,
       "ad": "Mausoleion (Halikarnassos Mozolesi)",
       "kategori": "tarih",
       "amaclar": [
@@ -308,7 +297,7 @@
       "place_id": "ChIJlwmXEkdsvhQR0fktlJphpF4"
     },
     {
-      "sira": 24,
+      "sira": 23,
       "ad": "Tlos Antik Kenti",
       "kategori": "tarih",
       "amaclar": [
@@ -321,7 +310,7 @@
       "place_id": "ChIJv6N-xYNNwBQRJwP5Obd_7Ag"
     },
     {
-      "sira": 25,
+      "sira": 24,
       "ad": "Eski Datça",
       "kategori": "tarih",
       "amaclar": [
@@ -334,7 +323,7 @@
       "place_id": "ChIJsb9C-b8kvhQRiL2XG6I_QQM"
     },
     {
-      "sira": 26,
+      "sira": 25,
       "ad": "Marmaris Kalesi ve Müzesi",
       "kategori": "muze",
       "amaclar": [
@@ -347,7 +336,7 @@
       "place_id": "ChIJgaHLoN29vxQR2YBWDNbMgXE"
     },
     {
-      "sira": 27,
+      "sira": 26,
       "ad": "Sakar Geçidi",
       "kategori": "manzara",
       "amaclar": [
@@ -359,7 +348,7 @@
       "place_id": "ChIJgT4680ifvxQRVw5No7ZHh9Q"
     },
     {
-      "sira": 28,
+      "sira": 27,
       "ad": "Orhaniye Kızkumu",
       "kategori": "doga",
       "amaclar": [
@@ -373,40 +362,7 @@
       "place_id": "ChIJ8ZEOkjTGvxQR2bWKvUbuX5c"
     },
     {
-      "sira": 29,
-      "ad": "Muğla çam balı",
-      "kategori": "tatli_kahve",
-      "amaclar": [
-        "lezzet"
-      ],
-      "ilce": "Marmaris",
-      "merkeze_km": 41,
-      "neden": "Dünya çam balının yüzde 90'dan fazlası Muğla'dan; Marmaris'in kızılçam ormanlarında"
-    },
-    {
-      "sira": 30,
-      "ad": "Muğla saraylısı",
-      "kategori": "tatli_kahve",
-      "amaclar": [
-        "lezzet"
-      ],
-      "ilce": "Menteşe",
-      "merkeze_km": 0,
-      "neden": "Cevizli ince yufka katları ve şerbet: Yörüklerin bayram ve nişan tatlısı, tescilli"
-    },
-    {
-      "sira": 31,
-      "ad": "Datça bademi",
-      "kategori": "tatli_kahve",
-      "amaclar": [
-        "lezzet"
-      ],
-      "ilce": "Datça",
-      "merkeze_km": 81,
-      "neden": "Coğrafi işaretli Datça nurlu bademi; çarşıda kavrulmuşu ve badem ezmesi satılır"
-    },
-    {
-      "sira": 32,
+      "sira": 28,
       "ad": "Beçin Kalesi",
       "kategori": "tarih",
       "amaclar": [
@@ -419,7 +375,7 @@
       "place_id": "ChIJLfXiXnf5vhQRM8Zr-0VK7vc"
     },
     {
-      "sira": 33,
+      "sira": 29,
       "ad": "Euromos Zeus Tapınağı",
       "kategori": "tarih",
       "amaclar": [
@@ -432,7 +388,7 @@
       "place_id": "ChIJq_ZTq-HxvhQRJjPpguLMoZo"
     },
     {
-      "sira": 34,
+      "sira": 30,
       "ad": "Herakleia (Kapıkırı)",
       "kategori": "tarih",
       "amaclar": [
@@ -447,7 +403,7 @@
       "place_id": "ChIJUxpo2V2TvhQR-D64L0ogvYg"
     },
     {
-      "sira": 35,
+      "sira": 31,
       "ad": "Labranda",
       "kategori": "tarih",
       "amaclar": [
@@ -460,7 +416,7 @@
       "place_id": "ChIJ4yYmycPkvhQR-5RUKXhWZ3A"
     },
     {
-      "sira": 36,
+      "sira": 32,
       "ad": "Letoon",
       "kategori": "tarih",
       "amaclar": [
@@ -473,7 +429,7 @@
       "place_id": "ChIJc53BUd8xwBQRqlUKzJSY3dQ"
     },
     {
-      "sira": 37,
+      "sira": 33,
       "ad": "Likya Yolu Ovacık–Faralya etabı",
       "kategori": "aktivite",
       "amaclar": [
@@ -484,7 +440,7 @@
       "neden": "Kırmızı-beyaz işaretli yolun ilk etabı; Faralya'ya yürürken yamaçtan Ölüdeniz görünür"
     },
     {
-      "sira": 38,
+      "sira": 34,
       "ad": "Köyceğiz Gölü ve Sultaniye Kaplıcaları",
       "kategori": "doga",
       "amaclar": [
@@ -498,7 +454,7 @@
       "place_id": "ChIJ5SRw-GCGvxQRD7T3q2rUbXk"
     },
     {
-      "sira": 39,
+      "sira": 35,
       "ad": "Köyceğiz Pazartesi Pazarı",
       "kategori": "carsi",
       "amaclar": [
@@ -511,7 +467,7 @@
       "place_id": "ChIJPfZ3S-5_wBQRdFtvkukmwvc"
     },
     {
-      "sira": 40,
+      "sira": 36,
       "ad": "Zeki Müren Sanat Müzesi",
       "kategori": "muze",
       "amaclar": [
@@ -524,7 +480,7 @@
       "place_id": "ChIJBQsjnm5svhQRJz_yDJJmtw0"
     },
     {
-      "sira": 41,
+      "sira": 37,
       "ad": "Deniz Kaplumbağaları Müzesi (DEKAMER)",
       "kategori": "muze",
       "amaclar": [
@@ -537,7 +493,7 @@
       "place_id": "ChIJwRwSTiCJvxQRmeM4AVnZtsM"
     },
     {
-      "sira": 42,
+      "sira": 38,
       "ad": "Palamutbükü",
       "kategori": "doga",
       "amaclar": [
@@ -552,7 +508,7 @@
       "place_id": "ChIJT_xqXagfvhQRivvK0VmLHOM"
     },
     {
-      "sira": 43,
+      "sira": 39,
       "ad": "Yuvarlakçay",
       "kategori": "yemek",
       "amaclar": [
@@ -564,18 +520,7 @@
       "neden": "Soğuk derenin kıyısında, çınar gölgesindeki masalarda alabalık ve gözleme"
     },
     {
-      "sira": 44,
-      "ad": "Muğla tarhanası",
-      "kategori": "yemek",
-      "amaclar": [
-        "lezzet"
-      ],
-      "ilce": "Menteşe",
-      "merkeze_km": 0,
-      "neden": "İki türlü pişer: sade hamurlu ya da baklagilli, biberli kırmızı tarhana çorbası"
-    },
-    {
-      "sira": 45,
+      "sira": 40,
       "ad": "Akyaka'da uçurtma sörfü",
       "kategori": "aktivite",
       "amaclar": [
@@ -588,7 +533,7 @@
       "place_id": "ChIJQ3L-KUifvxQRj3q_t0B0dOM"
     },
     {
-      "sira": 46,
+      "sira": 41,
       "ad": "Bodrum Barlar Sokağı",
       "kategori": "aktivite",
       "amaclar": [
@@ -599,7 +544,7 @@
       "neden": "Kaleden Kumbahçe'ye uzanan sahil sokağı; barlar gece yarısından sonra da açık"
     },
     {
-      "sira": 47,
+      "sira": 42,
       "ad": "Babadağ Teleferiği",
       "kategori": "manzara",
       "amaclar": [
@@ -613,7 +558,7 @@
       "place_id": "ChIJOw2EN8JBwBQR-h0UNjKazL0"
     },
     {
-      "sira": 48,
+      "sira": 43,
       "ad": "Gemiler Adası",
       "kategori": "tarih",
       "amaclar": [
@@ -625,6 +570,97 @@
       "neden": "Kayaköy kıyısındaki adada Bizans kiliseleri; bir görüşe göre Aziz Nikolaos'un ilk mezarı",
       "osm": "way/185324443",
       "place_id": "ChIJ55S91Io_wBQRmuGlN_Qzr1k"
+    },
+    {
+      "sira": 44,
+      "ad": "Muğla Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Menteşe",
+      "merkeze_km": 1,
+      "neden": "Stratonikeia'nın gladyatör mezar taşları ve Yatağan'da bulunan fosiller burada",
+      "osm": "relation/9685368"
+    },
+    {
+      "sira": 45,
+      "ad": "Muğla Ulu Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Menteşe",
+      "merkeze_km": 0,
+      "neden": "Menteşeoğulları döneminden kalma, kentin en eski camilerinden",
+      "osm": "way/696750115"
+    },
+    {
+      "sira": 46,
+      "ad": "Kurşunlu Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Menteşe",
+      "merkeze_km": 0,
+      "neden": "Arastanın hemen yanında; kubbesi kurşun kaplı olduğu için bu adı almış",
+      "osm": "way/696499764"
+    },
+    {
+      "sira": 47,
+      "ad": "Muğla Saat Kulesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Menteşe",
+      "merkeze_km": 1,
+      "neden": "Konakaltı'ndaki taş kule; eski Muğla evlerinin sokaklarına buradan girersin",
+      "osm": "node/10241568110"
+    },
+    {
+      "sira": 48,
+      "ad": "Thera Antik Kenti",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "doga"
+      ],
+      "ilce": "Menteşe",
+      "merkeze_km": 11,
+      "neden": "Yeşilyurt yakınında, çam ormanı içinde kaya mezarları olan küçük bir Karia kenti",
+      "osm": "way/533609267"
+    },
+    {
+      "sira": 49,
+      "ad": "Ula Göleti",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Ula",
+      "merkeze_km": 10,
+      "neden": "Çam ağaçlarıyla çevrili gölet; kent merkezine yakın, sakin bir yürüyüş ve piknik yeri",
+      "osm": "way/272845998"
+    },
+    {
+      "sira": 50,
+      "ad": "Bodrum Antik Tiyatrosu",
+      "kategori": "manzara",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Bodrum",
+      "merkeze_km": 86,
+      "neden": "Göktepe yamacındaki tiyatronun üst sıralarından kale ve koy bir arada görünür",
+      "osm": "way/1211500967"
     }
   ]
 }

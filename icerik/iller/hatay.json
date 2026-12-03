@@ -1,7 +1,7 @@
 {
   "il": "Hatay",
   "slug": "hatay",
-  "guncelleme": "2026-11-24",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -32,15 +32,16 @@
     },
     {
       "sira": 3,
-      "ad": "Hatay künefesi",
+      "ad": "Çınaraltı Künefe (Gastronomi Çarşısı)",
       "kategori": "tatli_kahve",
       "amaclar": [
         "lezzet",
         "gece"
       ],
       "ilce": "Antakya",
-      "merkeze_km": 0,
-      "neden": "Tuzsuz künefelik peynirle ocakta pişer; 2008'den beri tescilli, sıcak servis edilir"
+      "merkeze_km": 3,
+      "neden": "Depremden sonra Odabaşı'ndaki Gastronomi Çarşısı'na taşınan künefeci",
+      "osm": "node/12567656151"
     },
     {
       "sira": 4,
@@ -57,14 +58,15 @@
     },
     {
       "sira": 5,
-      "ad": "Hatay tepsi kebabı",
+      "ad": "Pöç Kasabı (Gastronomi Çarşısı)",
       "kategori": "yemek",
       "amaclar": [
         "lezzet"
       ],
       "ilce": "Antakya",
-      "merkeze_km": 0,
-      "neden": "Kıyma tepsiye yayılıp fırına verilir; Aralık 2025'te Hatay adıyla tescillendi"
+      "merkeze_km": 3,
+      "neden": "Kasap ve fırın bir arada: tepsi kebabını burada kıyılan etle hazırlatabilirsin",
+      "osm": "node/12567656161"
     },
     {
       "sira": 6,
@@ -83,14 +85,15 @@
     },
     {
       "sira": 7,
-      "ad": "Hatay humusu",
+      "ad": "Humusçu Nedim Usta (Gastronomi Çarşısı)",
       "kategori": "yemek",
       "amaclar": [
         "lezzet"
       ],
       "ilce": "Antakya",
-      "merkeze_km": 0,
-      "neden": "Nohut, tahin ve limonla ezilir, üstüne kırmızı biberli yağ; 2024'ten beri tescilli"
+      "merkeze_km": 3,
+      "neden": "Sabah kahvaltısında sıcak, üstü tereyağlı humus yiyebileceğin usta işi bir dükkân",
+      "osm": "node/12567656156"
     },
     {
       "sira": 8,
@@ -230,15 +233,16 @@
     },
     {
       "sira": 19,
-      "ad": "Uzun Çarşı (geçici çarşı)",
+      "ad": "Uzun Çarşı (prefabrik çarşı)",
       "kategori": "carsi",
       "amaclar": [
         "kultur_tarih",
         "lezzet"
       ],
       "ilce": "Antakya",
-      "merkeze_km": 1,
-      "neden": "Tarihi çarşı yeniden yapılıyor; esnaf Haraparası'ndaki 374 dükkanlık geçici çarşıda"
+      "merkeze_km": 0,
+      "neden": "Yıkılan tarihi çarşının yerinde prefabrik dükkânlar: künefeci, sabuncu, baharatçı",
+      "osm": "node/10224938534"
     },
     {
       "sira": 20,
@@ -293,26 +297,28 @@
     },
     {
       "sira": 24,
-      "ad": "Hatay haytalı",
+      "ad": "Tarihi Bizim Künefeci",
       "kategori": "tatli_kahve",
       "amaclar": [
         "lezzet",
         "cocuklu"
       ],
       "ilce": "Antakya",
-      "merkeze_km": 0,
-      "neden": "Nişasta muhallebisi, kar ya da buz ve gül şerbetiyle; Ocak 2026'da tescillendi"
+      "merkeze_km": 3,
+      "neden": "1949'dan beri künefe yapan aile dükkânı; depremden sonra Odabaşı'na taşındı",
+      "osm": "node/12567656159"
     },
     {
       "sira": 25,
-      "ad": "Biberli ekmek",
+      "ad": "Bucaklar Fırın (Gastronomi Çarşısı)",
       "kategori": "yemek",
       "amaclar": [
         "lezzet"
       ],
       "ilce": "Antakya",
-      "merkeze_km": 0,
-      "neden": "Biber salçası, soğan ve baharatlı hamur fırında; kahvaltıda ve ara öğünde yenir"
+      "merkeze_km": 3,
+      "neden": "Taş fırında biberli ekmek ve kömbe; depremde yıkılan fırın çarşıda yeniden açıldı",
+      "osm": "node/12567656153"
     },
     {
       "sira": 26,
@@ -359,6 +365,58 @@
       "ilce": "Samandağ",
       "merkeze_km": 35,
       "neden": "Seleukeia limanını selden korumak için kayaya oyulan Roma kanalı; içinden yürünür"
+    },
+    {
+      "sira": 30,
+      "ad": "Hatay Arkeoloji Müzesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Antakya",
+      "merkeze_km": 3,
+      "neden": "Antakya ve Daphne villalarından çıkan mozaiklerin toplandığı müze; açılış tarihine bak",
+      "osm": "way/1039441368"
+    },
+    {
+      "sira": 31,
+      "ad": "Demir Kapı (Bab-ı Hadid)",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Antakya",
+      "merkeze_km": 2,
+      "neden": "Habib-i Neccar Dağı eteğinde, iki yamaç arasına kurulmuş antik sur kapısı",
+      "osm": "way/1102905090"
+    },
+    {
+      "sira": 32,
+      "ad": "Kantara Su Kemeri",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Antakya",
+      "merkeze_km": 6,
+      "neden": "Antik Antakya'ya dağdan su taşıyan kemerin ayakta kalan kısmı",
+      "osm": "way/1077208538"
+    },
+    {
+      "sira": 33,
+      "ad": "Hatay EXPO Parkı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "cocuklu"
+      ],
+      "ilce": "Antakya",
+      "merkeze_km": 7,
+      "neden": "EXPO 2021 için kurulan geniş park; yürüyüş yolları ve çocuk alanları var",
+      "osm": "way/1020656239"
     }
   ]
 }
