@@ -56,6 +56,9 @@ type YeniGirisi = {
   g?: string;
 };
 
+/** Sihirbazın girişi: URL parametreleri ya da #1058 Nereye listesinde Google'da çözülmüş şehir (`secim`, tarih adımından). */
+type SihirbazGirisi = YeniGirisi & { secim?: SehirSecimi };
+
 /**
  * #574 Gezi oluşturma v11 (KK1): "Yeni gezi oluştur" (ana sayfa), Gezilerim'deki "+" ve ana sayfa aramasından şehirle gelen
  * giriş "Nasıl bir gezi?" ekranını açar (`GeziKurEkrani`; şehir kutusu dolu, `arkadas` yol arkadaşı seçili). Eski sihirbazın
@@ -68,7 +71,7 @@ export default function YeniEkrani() {
   const giris = useLocalSearchParams<YeniGirisi>();
   const anahtar = [giris.tekrar, giris.sehir, giris.yerler, giris.metin, giris.il, giris.arkadas, giris.n].map((x) => x ?? '').join('|');
   const [uygulanan, setUygulanan] = useState(anahtar);
-  const [kendi, setKendi] = useState<YeniGirisi | null>(null);
+  const [kendi, setKendi] = useState<SihirbazGirisi | null>(null);
   // Yeni parametreyle gelindiyse (sekme açık kalır) "Kendi rotanı kur"dan açılan sihirbaz kapanır.
   if (uygulanan !== anahtar) {
     setUygulanan(anahtar);
@@ -79,7 +82,11 @@ export default function YeniEkrani() {
   if (giris.tekrar || giris.yerler || (giris.metin && giris.il)) return <Sihirbaz giris={giris} />;
   const kendiRota = (g: KendiRotaGirisi, arkadas?: string) => {
     const ek = arkadas ? { arkadas } : {};
-    setKendi(g === null ? ek : 'sehirId' in g ? { sehir: g.sehirId, adim: 'nezaman', n: yeniGirisNo(), ...ek } : { metin: g.metin, n: yeniGirisNo(), ...ek });
+    if (g === null) return setKendi(ek);
+    if ('sehirId' in g) return setKendi({ sehir: g.sehirId, adim: 'nezaman', n: yeniGirisNo(), ...ek });
+    // #1058 KK2: Nereye listesinde seçilen şehir (rehberli değil) → doğrudan tarih adımı.
+    if ('secim' in g) return setKendi({ secim: g.secim, adim: 'nezaman', n: yeniGirisNo(), ...ek });
+    setKendi({ metin: g.metin, n: yeniGirisNo(), ...ek });
   };
   // Sihirbaz açıkken "Nasıl bir gezi?" gizli ama kurulu kalır: 1. adımdan geri dönünce yazılan şehir ve süzgeçler yerinde.
   return (
@@ -102,7 +109,7 @@ export default function YeniEkrani() {
  * #144 girişleri: `tekrar` (geçmiş seyahat → aynı şehir ve ad, 2. adımdan; seyahat oluşunca plan kopyalanır, Program açılır),
  * `sehir` + `yerler` (Kaydettiklerim → rehberli şehir seçili; seyahat oluşunca kaydedilen yerler listeye).
  */
-export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. adımda geri "Nasıl bir gezi?"ye döner. */ onCik?: () => void }) {
+export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1. adımda geri "Nasıl bir gezi?"ye döner. */ onCik?: () => void }) {
   const [adim, setAdim] = useState<Adim>('nereye');
   const [sehir, setSehir] = useState<SehirSecimi | null>(null);
   const [ad, setAd] = useState<string | null>(null);
@@ -142,9 +149,11 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
     ? `tekrar:${giris.tekrar}:${giris.n ?? ''}`
     : giris.sehir
       ? `sehir:${giris.sehir}:${giris.yerler ?? ''}:${giris.adim ?? ''}:${giris.n ?? ''}`
-      : giris.metin
-        ? `metin:${giris.metin}:${giris.n ?? ''}`
-        : null;
+      : giris.secim
+        ? `secim:${giris.secim.place_id}:${giris.n ?? ''}`
+        : giris.metin
+          ? `metin:${giris.metin}:${giris.n ?? ''}`
+          : null;
   const [ilkSorgu, setIlkSorgu] = useState<{ metin: string; anahtar: string } | null>(null);
   const [uygulananGiris, setUygulananGiris] = useState<string | null>(null);
   /** Uygulanan giriş: kopyalanacak seyahat ya da listeye eklenecek kaydedilen yerler (yalnız şehir değişmediyse). */
@@ -176,7 +185,7 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
   }, [profil.data?.onboarding_done_at]);
 
   if (girisAnahtari && girisAnahtari !== uygulananGiris) {
-    const hazir = giris.tekrar ? tekrarKaynagi.data : giris.sehir ? girisSehri.data : giris.metin;
+    const hazir = giris.tekrar ? tekrarKaynagi.data : giris.sehir ? girisSehri.data : (giris.secim ?? giris.metin);
     if (hazir) {
       setUygulananGiris(girisAnahtari);
       setTripId(null);
@@ -195,6 +204,12 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
         setGirisPlani({ tur: 'yerler', sehirId: girisSehri.data.place_id });
         // #574 KK1: "Kendi rotanı kur" şehir dolu, 2. adımdan açar.
         setAdim(giris.adim === 'nezaman' ? 'nezaman' : 'nereye');
+      } else if (giris.secim) {
+        // #1058 KK2: Nereye listesinde seçilen şehir; sihirbaz tarih adımından açılır (1. adımda şehir seçili, ✕ ile değişir).
+        setSehir(giris.secim);
+        setAd(null);
+        setGirisPlani(null);
+        setAdim('nezaman');
       } else if (giris.metin) {
         setSehir(null);
         setAd(null);

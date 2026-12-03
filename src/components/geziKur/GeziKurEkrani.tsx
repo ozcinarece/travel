@@ -2,9 +2,12 @@
 // KK2 açılış: geri oku, "Nasıl bir gezi?" (26/800), 56 pt "Hangi şehir?" kutusu (köşe 16, 2 pt #E4E7EE kenar; doluyken Gece),
 // süzgeç çipleri (2 gün · 3–5 gün · Lezzet · Doğa · Kültür; 36 pt, seçili Gece), hazır geziler (Keşfet akışının sırasıyla),
 // "Arkadaşlarından" rafı (#533 açık paylaşımlar) ve en altta "Kendi rotanı kur".
-// KK3 şehir yazılınca: lacivert "{Şehir} için kendi rotanı kur" satırı, "{Şehir} rotaları", arkadaşların o şehirdeki rotaları;
-// her harfte süzülür. Hazır gezi yoksa "Bu şehir için hazır rota yok, kendi rotanı kur".
-// "Bunu seç" (ya da arkadaş kartı) → çekmece (`BunuSecCekmecesi`). Google'a istek yok (yalnız kendi tablolarımız).
+// #1058 (UX önerileri kanvası r50 `Kur_v39_Nereye`, not `nKur39`) şehir yazılınca tek liste (`NereyeListesi`): üstte eşleşen
+// şehir ve bölgeler (ilk satır vurgulu, "Seç ›"), altında "{İL} İÇİN HAZIR GEZİLER" (kapak, ad, "N gün · M durak", "Gör ›";
+// hazır gezi yoksa bölüm yok), sonra arkadaşların o şehirdeki rotaları. "{Şehir} için kendi rotanı kur" ara satırı ve Nereye'deki
+// ikinci liste kalktı: şehre dokunmak sihirbazı doğrudan tarih adımında açar. Şehri değiştirmek için kutudaki ✕.
+// "Bunu seç" (ya da arkadaş kartı) → çekmece (`BunuSecCekmecesi`). Google: açılışta istek yok; yazarken kendi verimizde eşleşme
+// yoksa Autocomplete (cities, yurt dışı şehirler); rehberli olmayan il ya da ilçe seçilince bir Autocomplete oturumu.
 import { router } from 'expo-router';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextStyle, type ViewStyle } from 'react-native';
@@ -22,26 +25,34 @@ import {
   geziSuz,
   gidenArkadaslar,
   GUN_SUZGECLERI,
-  sehirAdi,
   sehirEslesmesi,
-  sehirGezileri,
   type Suzgec,
 } from '@/features/geziKur/geziKur';
+import { nereyeEslesmeleri, oneriAdlari, satirSehirleri, type NereyeSatiri } from '@/features/geziKur/nereye';
 import { ALT_GECIKME_MS, ALT_KAYMA, ALT_MS, kutuBaslangicFarki, KUTU_MS, yatayBaslangicFarki, type AramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
+import { useIlYerleri } from '@/features/icerik/ilOnerileri';
+import { ILLER } from '@/features/icerik/ilTablosu';
 import { useKesfetAkisi, type AkisGezisi } from '@/features/icerik/kesfetAkisi';
 import { hazirGeziKapagi, kapakSec, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { useSehirler } from '@/features/icerik/sorgular';
+import { adlaSehirSecimi, sehirSecimi } from '@/features/sihirbaz/girisler';
+import { placesHatasi, useSehirOnerileri, yeniOturumJetonu, type Oneri } from '@/features/yerler/api';
 import { t } from '@/i18n';
+import type { SehirSecimi } from '@/lib/tipler';
 import { minDokunma, renk, yazi } from '@/theme';
 import { useHareketiAzalt, zamanlama } from '@/ui/hareket';
 import { klavyeIleOdak } from '@/ui/klavyeOdagi';
 
 import { BunuSecCekmecesi, type SecilenRota } from './BunuSecCekmecesi';
+import { NereyeListesi, type ListeSatiri } from './NereyeListesi';
 import { ArkadasRotaKarti, kurRenk, RotaKarti, type Kapak } from './RotaKarti';
 
-/** "Kendi rotanı kur": rehberli şehir seçiliyse sihirbaz 2. adımdan, değilse yazılan metin Nereye'de aranmış ya da boş. */
-export type KendiRotaGirisi = { sehirId: string } | { metin: string } | null;
+/**
+ * Sihirbaza giriş. "Kendi rotanı kur" (açılış): boş. #1058 KK2 Nereye listesinde satır: rehberli şehir (`sehirId`) ya da Google'da
+ * çözülmüş şehir (`secim`) → sihirbaz tarih adımından; çözülemezse yazılan ad Nereye'de aranmış (`metin`, yedek yol).
+ */
+export type KendiRotaGirisi = { sehirId: string } | { secim: SehirSecimi } | { metin: string } | null;
 
 type Props = {
   /** KK1 · KK-ek2: ana sayfa aramasından ya da profilden gelen rehberli şehir (kutu dolu açılır). */
@@ -78,9 +89,25 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const geziler = useMemo(() => akis.data ?? [], [akis.data]);
   const arkadasListesi = useMemo(() => paylasimlar.data ?? [], [paylasimlar.data]);
   const yazili = sorgu.trim().length > 0;
-  const eslesme = useMemo(() => sehirEslesmesi(yazili ? sorgu : '', sehirler.data), [yazili, sorgu, sehirler.data]);
-  const sehir = eslesme.tam;
-  const gorunenGeziler = useMemo(() => (yazili ? sehirGezileri(geziler, eslesme.sehirler) : geziSuz(geziler, suzgec)), [yazili, geziler, eslesme, suzgec]);
+  // Arkadaş rafı: tam eşleşmede şehrin adı, yoksa yazılanla başlayan şehir etiketi (#574 KK3).
+  const sehir = useMemo(() => sehirEslesmesi(yazili ? sorgu : '', sehirler.data).tam, [yazili, sorgu, sehirler.data]);
+  // #1058 KK1: eşleşen şehir ve bölgeler; ilk satır vurgulu, hazır geziler onun.
+  const satirlar = useMemo(() => nereyeEslesmeleri(yazili ? sorgu : '', sehirler.data), [yazili, sorgu, sehirler.data]);
+  const ilk: NereyeSatiri | undefined = satirlar[0];
+  const ilkIl = ilk?.tur === 'il' ? ilk.il : null;
+  const ilEs = useMemo(() => (ilkIl ? { slug: ilkIl, ad: ILLER[ilkIl] ?? ilkIl, ilceler: null } : null), [ilkIl]);
+  // Vurgulu il satırının "22 öneri · Abant, Gölcük…" alt satırı: yayındaki il listesi (kendi tablomuz; il başına bir istek, 1 sa önbellek).
+  const ilYerleri = useIlYerleri(ilEs);
+  // Kendi verimizde eşleşme yoksa (yurt dışı, bilinmeyen yer) Google Autocomplete (cities); rehberli şehirler yüklenmeden istek yok.
+  const [jeton, setJeton] = useState(yeniOturumJetonu);
+  const googleAcik = yazili && !sehirler.isLoading && satirlar.length === 0;
+  const google = useSehirOnerileri(googleAcik ? sorgu : '', jeton);
+  const [mesgul, setMesgul] = useState<string | null>(null);
+  const gorunenGeziler = useMemo(() => {
+    if (!yazili) return geziSuz(geziler, suzgec);
+    const idler = new Set(satirSehirleri(ilk, sehirler.data));
+    return geziler.filter((g) => idler.has(g.sehir_id));
+  }, [yazili, geziler, suzgec, ilk, sehirler.data]);
   const gorunenArkadaslar = useMemo(() => arkadasRotalari(arkadasListesi, yazili ? sorgu : '', sehir), [arkadasListesi, yazili, sorgu, sehir]);
 
   const kapakBul = (g: AkisGezisi): Kapak => {
@@ -89,12 +116,52 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   };
   const arkadasKapagi = (p: ArkadasPaylasimi) => kapakSec(null, { ad: p.sehir }, sehirKapaklari.data);
   const geri = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
-  const kendiRota = () => {
-    const a = kimlerle.secilenIdleri.join(',') || undefined;
-    if (!yazili) return onKendiRota(null, a);
-    // Yalnız tam eşleşmede şehir dolu 2. adım; değilse yazılan metin Nereye'de aranmış.
-    onKendiRota(sehir ? { sehirId: sehir.id } : { metin: sorgu.trim() }, a);
+  const yolArkadaslari = () => kimlerle.secilenIdleri.join(',') || undefined;
+  const kendiRota = () => onKendiRota(null, yolArkadaslari());
+  // #1058 KK2: şehre dokunmak sihirbazı tarih adımında açar. Google'da çözülemezse (ağ, kota) eski yol: ad Nereye'de aranmış.
+  const coz = async (anahtar: string, ad: string, cozucu: () => Promise<SehirSecimi>) => {
+    if (mesgul) return;
+    const a = yolArkadaslari();
+    setMesgul(anahtar);
+    try {
+      onKendiRota({ secim: await cozucu() }, a);
+    } catch {
+      onKendiRota({ metin: ad }, a);
+    } finally {
+      setMesgul(null);
+    }
   };
+  const satirSec = (x: NereyeSatiri) => {
+    if (mesgul) return;
+    if (x.sehir) return onKendiRota({ sehirId: x.sehir.id }, yolArkadaslari());
+    void coz(x.anahtar, x.ad, () => adlaSehirSecimi(x.ad, x.arama));
+  };
+  const googleSec = (o: Oneri) =>
+    void coz(`google:${o.place_id}`, o.ana, async () => {
+      const secim = await sehirSecimi(o.place_id, o.ana, o.ikincil, jeton);
+      setJeton(yeniOturumJetonu());
+      return secim;
+    });
+  const satirAlti = (x: NereyeSatiri, vurgulu: boolean): string => {
+    if (x.tur === 'il') {
+      const liste = vurgulu ? ilYerleri.data : undefined;
+      return liste?.length ? t('geziKur.nereye.ilOneri', { n: liste.length, adlar: oneriAdlari(liste) }) : t('geziKur.nereye.il');
+    }
+    return x.il && ILLER[x.il] ? t('geziKur.nereye.bolge', { il: ILLER[x.il] }) : t('geziKur.nereye.bolgeIlsiz');
+  };
+  const listeSatirlari: ListeSatiri[] =
+    satirlar.length > 0
+      ? satirlar.map((x, i) => ({ anahtar: x.anahtar, ad: x.ad, alt: satirAlti(x, i === 0), onPress: () => satirSec(x) }))
+      : googleAcik
+        ? (google.data ?? []).map((o) => ({ anahtar: `google:${o.place_id}`, ad: o.ana, alt: o.ikincil, onPress: () => googleSec(o) }))
+        : [];
+  const googleDurumu = !googleAcik
+    ? null
+    : google.isError
+      ? placesHatasi(google.error, t('sihirbaz.nereye.araHata'))
+      : google.data?.length === 0
+        ? t('sihirbaz.nereye.sonucYok')
+        : null;
   const arkadasSec = (p: ArkadasPaylasimi) => setSecilen({ tur: 'arkadas', paylasim: p, kapak: arkadasKapagi(p), baslik: p.ad?.trim() || t('geziKur.arkadasBaslik', { sehir: p.sehir, n: p.gun_sayisi }) });
 
   const rotaKartlari = (yukseklik: number) =>
@@ -171,6 +238,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
                 onChangeText={setYazilan}
                 onFocus={() => setKlavyeOdak(klavyeIleOdak())}
                 onBlur={() => setKlavyeOdak(false)}
+                onSubmitEditing={() => listeSatirlari[0]?.onPress()}
                 autoCorrect={false}
                 autoCapitalize="words"
                 returnKeyType="search"
@@ -200,18 +268,16 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
         <Animated.View style={acilis.altStil}>
           {yazili ? (
             <>
-              <KendiRotaSatiri baslik={t('geziKur.sehirleKur', { sehir: sehirAdi(sorgu, sehir) })} onPress={kendiRota} ust={12} />
-              {akisDurumu ??
-                (gorunenGeziler.length > 0 ? (
-                  <>
-                    <Text accessibilityRole="header" style={[s.bolumBaslik, s.sehirBaslik]}>
-                      {t('geziKur.sehirRotalari', { sehir: sehirAdi(sorgu, sehir) })}
-                    </Text>
-                    {rotaKartlari(210)}
-                  </>
-                ) : (
-                  <Text style={[s.bilgi, s.sehirBaslik]}>{t('geziKur.hazirYok')}</Text>
-                ))}
+              <NereyeListesi
+                satirlar={listeSatirlari}
+                sorgu={sorgu}
+                mesgul={mesgul}
+                durum={googleDurumu}
+                google={googleAcik && listeSatirlari.length > 0}
+                hazirBaslik={ilk ? t('geziKur.nereye.hazirlar', { yer: ilk.ad }) : null}
+                hazirlar={ilk ? gorunenGeziler.map((g) => ({ id: g.id, ad: g.baslik, alt: t('geziKur.nereye.kartAlt', { gun: g.gun_sayisi, durak: durakSayisi(g) }), kapak: kapakBul(g), onPress: () => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } }) })) : []}
+                hazirDurumu={ilk ? akisDurumu : null}
+              />
               {arkadasRafi(false)}
             </>
           ) : (

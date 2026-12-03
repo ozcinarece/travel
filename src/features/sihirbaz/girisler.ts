@@ -33,6 +33,17 @@ export async function icerikSehirSecimi(k: Pick<Sehir, 'ad' | 'lat' | 'lng' | 'p
   return sehirSecimi(o.place_id, k.ad, o.ikincil, oturum);
 }
 
+/**
+ * #1058 KK2: "Nereye" listesinde rehberli olmayan il ya da ilçe → seçim. Adıyla Autocomplete (cities), ilk öneri, sonra hafif
+ * yer (saat dilimi, ülke kodu); tek oturum. `girdi` ilçede il adıyla ("Mudurnu, Bolu"); seyahatin adı `ad`.
+ */
+export async function adlaSehirSecimi(ad: string, girdi: string = ad): Promise<SehirSecimi> {
+  const oturum = yeniOturumJetonu();
+  const [o] = await otomatikTamamla({ girdi, oturum, tur: 'cities', limit: 1 });
+  if (!o) throw new Error('öneri yok');
+  return sehirSecimi(o.place_id, ad, o.ikincil, oturum);
+}
+
 export function useIcerikSehirSecimi(sehir: Sehir | undefined) {
   return useQuery({
     queryKey: ['sihirbaz', 'sehir', sehir?.id],

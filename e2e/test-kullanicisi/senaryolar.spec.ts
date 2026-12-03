@@ -120,14 +120,15 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await kutu.pressSequentially(SEHIR.slice(0, -1), { delay: 60 });
     await k.olc(
       () => kutu.press(SEHIR.slice(-1)),
-      () => expect(page.getByTestId('kendi-rota')).toBeVisible({ timeout: 15_000 }),
+      () => expect(page.getByTestId('nereye-satir-0')).toBeVisible({ timeout: 15_000 }),
     );
   });
-  await k.adim('2-kur', 'Kendi rotanı kur', async () => {
+  // #1058: ara satır kalktı; listedeki ilk şehir doğrudan tarih adımını açar (Google'da çözülemezse Nereye'de aranmış).
+  await k.adim('2-kur', 'Şehri seç', async () => {
     const neZaman = page.getByText(tr.sihirbaz.nezaman.baslik, { exact: true });
     const nereye = page.getByText(tr.sihirbaz.nereye.baslik, { exact: true });
     await k.olc(
-      () => page.getByTestId('kendi-rota').tap(),
+      () => page.getByTestId('nereye-satir-0').tap(),
       () => expect(neZaman.or(nereye)).toBeVisible({ timeout: 20_000 }),
     );
     if (await nereye.isVisible()) {

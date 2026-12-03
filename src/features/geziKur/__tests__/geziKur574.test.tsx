@@ -3,7 +3,7 @@
 // metinler (KK8) ve girişteki yol arkadaşı (KK-ek1).
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Alert, Modal, Text } from 'react-native';
+import { Alert, Modal } from 'react-native';
 
 import { Baslik } from '@/components/gezi/SeyahatV7';
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
@@ -34,6 +34,9 @@ jest.mock('@/features/icerik/sehirKapaklari', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+// #1058: Nereye listesinin verisi (il listesi, Google Autocomplete) testte istek atmaz; şehir yazılınca davranış nereye1058'de.
+jest.mock('@/features/icerik/ilOnerileri', () => ({ ...jest.requireActual<object>('@/features/icerik/ilOnerileri'), useIlYerleri: () => ({ data: undefined }) }));
+jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useSehirOnerileri: () => ({ data: undefined, isError: false }) }));
 jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
 jest.mock('expo-router', () => ({
@@ -260,57 +263,6 @@ describe('#574 KK2 açılış', () => {
     expect(kartlar()).toEqual(['rota-esk3', 'rota-bolu']);
     fireEvent.press(screen.getByText('Doğa'));
     expect(kartlar()).toEqual(['rota-bolu']);
-  });
-});
-
-describe('#574 KK3 şehir yazılınca', () => {
-  it('lacivert satır en üstte, "{Şehir} rotaları", sonra arkadaşların o şehirdeki rotaları; her harfte süzülür', () => {
-    mockPaylasimlar = [paylasim('p1', 'u-ayse', 'Ayşe', 'Eskişehir', null), paylasim('p2', 'u-mert', 'Mert', 'Mardin', null)];
-    const onKendi = jest.fn();
-    render(<GeziKurEkrani onKendiRota={onKendi} />);
-    const kutu = screen.getByLabelText(t('geziKur.sehirEtiket'));
-    // Önek: liste süzülür ama satır ve başlık yazılan metni gösterir (tam eşleşme yok).
-    fireEvent.changeText(kutu, 'Eski');
-    expect(screen.getByText('Eski için kendi rotanı kur')).toBeTruthy();
-    expect(screen.getByText('Eski rotaları')).toBeTruthy();
-    expect(kartlar()).toEqual(['rota-esk3', 'rota-esk2']);
-    fireEvent.press(screen.getByTestId('kendi-rota'));
-    expect(onKendi).toHaveBeenLastCalledWith({ metin: 'Eski' }, undefined);
-    fireEvent.changeText(kutu, 'Eskişehir');
-    expect(screen.getByText('Eskişehir için kendi rotanı kur')).toBeTruthy();
-    expect(screen.getByText('Eskişehir rotaları')).toBeTruthy();
-    expect(kartlar()).toEqual(['rota-esk3', 'rota-esk2']);
-    // Çipler şehir yazılınca gizli (kanvas `Kur_v11_Sehir`).
-    expect(screen.queryByText('3–5 gün')).toBeNull();
-    const raf = screen.getByTestId('arkadaslardan');
-    expect(within(raf).getByText('Eskişehir, 2 gün')).toBeTruthy();
-    expect(within(raf).queryByText('Mardin, 2 gün')).toBeNull();
-    // Sıra: lacivert satır → şehir rotaları → arkadaşlar.
-    const metinler = screen.UNSAFE_getAllByType(Text).map((x) => x.props.children).filter((c): c is string => typeof c === 'string');
-    const i = (m: string) => metinler.indexOf(m);
-    expect(i('Eskişehir için kendi rotanı kur')).toBeLessThan(i('Eskişehir rotaları'));
-    expect(i('Eskişehir rotaları')).toBeLessThan(i('Arkadaşlarından'));
-    fireEvent.press(screen.getByTestId('kendi-rota'));
-    expect(onKendi).toHaveBeenLastCalledWith({ sehirId: 's-esk' }, undefined);
-    fireEvent.changeText(kutu, 'İz');
-    expect(screen.getByText('İz için kendi rotanı kur')).toBeTruthy();
-    expect(screen.getByText('İz rotaları')).toBeTruthy();
-    expect(kartlar()).toEqual(['rota-urla']);
-    expect(screen.queryByTestId('arkadaslardan')).toBeNull();
-  });
-
-  it('hazır gezi yoksa yalnız lacivert satır ve "Bu şehir için hazır rota yok, kendi rotanı kur"; satır metni Nereye\'de arar', () => {
-    const onKendi = jest.fn();
-    render(<GeziKurEkrani onKendiRota={onKendi} />);
-    fireEvent.changeText(screen.getByLabelText(t('geziKur.sehirEtiket')), 'Kars');
-    expect(screen.getByText('Kars için kendi rotanı kur')).toBeTruthy();
-    expect(screen.getByText('Bu şehir için hazır rota yok, kendi rotanı kur')).toBeTruthy();
-    expect(kartlar()).toEqual([]);
-    fireEvent.press(screen.getByTestId('kendi-rota'));
-    expect(onKendi).toHaveBeenCalledWith({ metin: 'Kars' }, undefined);
-    // ✕ kutuyu boşaltır; açılış geri gelir.
-    fireEvent.press(screen.getByLabelText(t('geziKur.sehirTemizle')));
-    expect(kartlar()).toHaveLength(4);
   });
 });
 
@@ -567,6 +519,9 @@ describe('#574 KK6 Kimlerle? · KK-ek1 yol arkadaşı', () => {
   it('`arkadas` verilmişse o kişi yuvarlaklarda seçili gelir (ilk 3\'te değilse başa), dokununca kalkar; şehir kutusu dolu', () => {
     render(<GeziKurEkrani sehirId="s-esk" arkadas="u-can" onKendiRota={jest.fn()} />);
     expect(screen.getByLabelText(t('geziKur.sehirEtiket')).props.value).toBe('Eskişehir');
+    // #1058: kutu doluyken hazır geziler Nereye listesinde; çekmece açılış kartlarından (✕ ile kutu boşalınca).
+    expect(screen.getByTestId('nereye-gezi-esk3')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText(t('geziKur.sehirTemizle')));
     fireEvent.press(within(screen.getByTestId('rota-esk3')).getByText('Bunu seç'));
     const ids = screen.getAllByTestId(/^kimlerle-/).map((x) => x.props.testID as string);
     expect(ids).toEqual(['kimlerle-u-can', 'kimlerle-u-ayse', 'kimlerle-u-mert']);

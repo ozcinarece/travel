@@ -21,6 +21,9 @@ jest.mock('@/features/icerik/sehirKapaklari', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+// #1058: Nereye listesinin verisi (il listesi, Google Autocomplete) testte istek atmaz.
+jest.mock('@/features/icerik/ilOnerileri', () => ({ ...jest.requireActual<object>('@/features/icerik/ilOnerileri'), useIlYerleri: () => ({ data: undefined }) }));
+jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useSehirOnerileri: () => ({ data: undefined, isError: false }) }));
 jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
 jest.mock('expo-router', () => ({
