@@ -2,7 +2,7 @@
 // bekleyip yeniden dener, `Retry-After`'a uyar) ve süre bütçesiyle sorulur. Google'a gidilmez. Loglara sorgu ya da yanıt
 // yazılmaz; hata satırında yalnız durum kodu ve deneme sayısı var. `hat.mjs` üst düzey `await` kullandığı için ayrı dosya
 // (`osm-esle`'nin `eslemeSorgusu` da burada, testli).
-import { osmOgeKonumu } from './dogrula.mjs';
+import { mesafeM, osmOgeKonumu } from './dogrula.mjs';
 import { OsmOkumaHatasi, overpassHataSatiri } from './konum.mjs';
 import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs';
 
@@ -10,7 +10,7 @@ import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs
 export const OSM_ADAY_BUTCE_MS = 15 * 60_000;
 
 /** OSM etiketlerinden yalnız aday seçimine yarayanlar (ODbL; atıf: © OpenStreetMap katkıcıları). */
-export const OSM_ETIKETLERI = ['name', 'name:tr', 'name:en', 'tourism', 'historic', 'amenity', 'leisure', 'natural', 'waterway', 'religion', 'cuisine', 'opening_hours', 'wikipedia', 'wikidata', 'website', 'heritage'];
+export const OSM_ETIKETLERI = ['name', 'name:tr', 'name:en', 'tourism', 'historic', 'amenity', 'leisure', 'natural', 'waterway', 'religion', 'cuisine', 'opening_hours', 'wikipedia', 'wikidata', 'website', 'heritage', 'highway'];
 
 /**
  * #424 KK1 ve 26 Kasım eki: adlı doğa nesneleri (göl, zirve, plaj, mağara, şelale, kaynak, vadi, kanyon). Aday ve eşleştirme
@@ -25,6 +25,9 @@ export const dogaSatirlari = (a) => `  nwr${a}["natural"~"${OSM_DOGA}"]["name"];
 export function overpassSorgusu({ lat, lng }, yaricap) {
   const a = `(around:${Math.round(yaricap)},${lat},${lng})`;
   // #424 KK-ek2: `bb` way/relation'a sınır kutusunu ekler (merkez kutunun ortası); alan eşleşmesi onu kullanır. Ek istek yok.
+  // #1073 KK1: pazarlar (`amenity=marketplace`, node ve way) ve adlı yaya yolları (`highway=pedestrian`). Yaya yolu aynı
+  // istekte ikinci çıktıyla, çizgisiyle (`out geom`) gelir: konum yolun orta noktasıdır (`yolOrtaNoktasi`), kutunun ortası
+  // değil (kıvrılan sokakta kutu ortası sokağın dışına düşebilir).
   return `[out:json][timeout:90];
 (
   nwr${a}["tourism"~"^(museum|attraction|viewpoint|gallery|artwork|zoo|theme_park)$"]["name"];
@@ -32,9 +35,12 @@ export function overpassSorgusu({ lat, lng }, yaricap) {
   nwr${a}["amenity"="place_of_worship"]["name"];
   nwr${a}["leisure"~"^(park|garden)$"]["name"];
   nwr${a}["amenity"~"^(restaurant|cafe)$"]["name"];
+  nw${a}["amenity"="marketplace"]["name"];
 ${dogaSatirlari(a)}
 );
-out tags bb;`;
+out tags bb;
+way${a}["highway"="pedestrian"]["name"];
+out geom;`;
 }
 
 /**
@@ -62,14 +68,43 @@ out tags bb;`;
  * (`dogrula.mjs` `osmUzaklik`, gezi hattıyla aynı kural).
  */
 export function adaylariAyikla(veri) {
+  const gorulen = new Set();
   return (veri?.elements ?? [])
     .map((e) => {
       const konum = osmOgeKonumu(e);
+      // #1073 KK1: yaya yolunda konum çizginin orta noktası; çizgi yoksa kutunun ortası.
+      const orta = e.tags?.highway === 'pedestrian' ? yolOrtaNoktasi(e.geometry) : null;
       const etiketler = Object.fromEntries(OSM_ETIKETLERI.filter((k) => e.tags?.[k] !== undefined).map((k) => [k, e.tags[k]]));
-      return { osm: `${e.type}/${e.id}`, ad: e.tags?.['name:tr'] ?? e.tags?.name, lat: konum?.lat, lng: konum?.lng, ...(konum?.sinir ? { sinir: konum.sinir } : {}), etiketler };
+      return { osm: `${e.type}/${e.id}`, ad: e.tags?.['name:tr'] ?? e.tags?.name, lat: orta?.lat ?? konum?.lat, lng: orta?.lng ?? konum?.lng, ...(konum?.sinir ? { sinir: konum.sinir } : {}), etiketler };
     })
-    .filter((a) => a.ad && typeof a.lat === 'number' && typeof a.lng === 'number');
+    .filter((a) => a.ad && typeof a.lat === 'number' && typeof a.lng === 'number')
+    // Aynı yol iki çıktıda da gelebilir (ör. hem `historic` hem yaya yolu): ilk görülen kalır.
+    .filter((a) => (gorulen.has(a.osm) ? false : (gorulen.add(a.osm), true)));
 }
+
+/**
+ * #1073 KK1: Overpass `geometry` dizisinin ([{ lat, lon }]) uzunluk boyunca orta noktası. Geçersiz ya da boşsa null.
+ */
+export function yolOrtaNoktasi(geometri) {
+  const n = (geometri ?? []).filter((p) => typeof p?.lat === 'number' && typeof p?.lon === 'number').map((p) => ({ lat: p.lat, lng: p.lon }));
+  if (n.length === 0) return null;
+  if (n.length === 1) return n[0];
+  const parcalar = n.slice(1).map((p, i) => mesafeM(n[i], p));
+  const toplam = parcalar.reduce((a, b) => a + b, 0);
+  if (toplam === 0) return n[0];
+  let kalan = toplam / 2;
+  for (let i = 0; i < parcalar.length; i++) {
+    if (kalan <= parcalar[i]) {
+      const k = parcalar[i] === 0 ? 0 : kalan / parcalar[i];
+      return { lat: n[i].lat + (n[i + 1].lat - n[i].lat) * k, lng: n[i].lng + (n[i + 1].lng - n[i].lng) * k };
+    }
+    kalan -= parcalar[i];
+  }
+  return n[n.length - 1];
+}
+
+/** #1073 KK2: çarşı adayı (pazar ya da adlı yaya sokağı); `osm` özetinde `carsi` sayısı. */
+export const carsiAdayi = (a) => a?.etiketler?.amenity === 'marketplace' || a?.etiketler?.highway === 'pedestrian';
 
 /**
  * KK1–KK3: şehrin OSM aday listesi. Düşerse (yeniden denemeler ya da bütçe bitince) tek satırlık `OsmOkumaHatasi`:
