@@ -127,10 +127,20 @@ describe('#925 Kur açılışı küçükleri', () => {
       const yer = screen.getByLabelText(t('geziKur.sehirEtiket'));
       // Son renk Kur yer tutucusunun rengi.
       expect(yer.props.placeholderTextColor).toBe('#5B6178');
-      expect(duz(eskiYerTutucu()!.props.style)).toMatchObject({ opacity: 1, color: '#0E1430' });
+      expect(duz(eskiYerTutucu()!.props.style)).toMatchObject({ color: '#0E1430' });
+      // #1039 KK2: saydamlık yazıyı saran alanda.
+      expect(duz(screen.getByTestId('kur-eski-yer-tutucu', { includeHiddenElements: true }).props.style)).toMatchObject({ opacity: 1 });
     } finally {
       renkGecisi.mockRestore();
     }
+  });
+
+  it('#1039 KK2: eski yer tutucu kutuyu dolduran alanın ortasında, "Hangi şehir?" ile aynı satırda (üst üste iki satır yok)', () => {
+    render(<GeziKurEkrani onKendiRota={jest.fn()} gecis={{ kutuY: 400 }} />);
+    const alan = duz(screen.getByTestId('kur-eski-yer-tutucu', { includeHiddenElements: true }).props.style);
+    expect(alan).toMatchObject({ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center' });
+    // Yazının kendisi mutlak konumlu değil: web'de kutunun üstüne yapışmaz.
+    expect(duz(eskiYerTutucu()!.props.style).position).toBeUndefined();
   });
 });
 

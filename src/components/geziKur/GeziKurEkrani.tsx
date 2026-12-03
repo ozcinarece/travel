@@ -7,7 +7,7 @@
 // "Bunu seç" (ya da arkadaş kartı) → çekmece (`BunuSecCekmecesi`). Google'a istek yok (yalnız kendi tablolarımız).
 import { router } from 'expo-router';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -35,6 +35,7 @@ import { useSehirler } from '@/features/icerik/sorgular';
 import { t } from '@/i18n';
 import { minDokunma, renk, yazi } from '@/theme';
 import { useHareketiAzalt, zamanlama } from '@/ui/hareket';
+import { klavyeIleOdak } from '@/ui/klavyeOdagi';
 
 import { BunuSecCekmecesi, type SecilenRota } from './BunuSecCekmecesi';
 import { ArkadasRotaKarti, kurRenk, RotaKarti, type Kapak } from './RotaKarti';
@@ -71,6 +72,8 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
 
   const kutuRef = useRef<View>(null);
   const acilis = useAcilisGecisi(gecis, kutuRef);
+  // #1039 KK3: web'de klavyeyle odakta kutunun köşesinde 2 pt Gece çerçeve; dokunuş ya da tıklamada çerçeve yok.
+  const [klavyeOdak, setKlavyeOdak] = useState(false);
 
   const geziler = useMemo(() => akis.data ?? [], [akis.data]);
   const arkadasListesi = useMemo(() => paylasimlar.data ?? [], [paylasimlar.data]);
@@ -153,7 +156,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
             {t('geziKur.baslik')}
           </Text>
         </Animated.View>
-        <Animated.View ref={kutuRef} onLayout={acilis.kutuYerlesti} testID="kur-sehir-kutu" style={[s.kutu, yazili && s.kutuDolu, acilis.kutuStil]}>
+        <Animated.View ref={kutuRef} onLayout={acilis.kutuYerlesti} testID="kur-sehir-kutu" style={[s.kutu, yazili && s.kutuDolu, klavyeOdak && webOdakHalkasi, acilis.kutuStil]}>
           <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={kurRenk.lacivert} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <Path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z" />
             <Circle cx={12} cy={10} r={2.5} />
@@ -166,18 +169,25 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
                 placeholderTextColor={kurRenk.ikincil}
                 value={sorgu}
                 onChangeText={setYazilan}
+                onFocus={() => setKlavyeOdak(klavyeIleOdak())}
+                onBlur={() => setKlavyeOdak(false)}
                 autoCorrect={false}
                 autoCapitalize="words"
                 returnKeyType="search"
                 selectionColor={kurRenk.turuncu}
-                style={[s.girdi, yazili && s.girdiDolu]}
+                style={[s.girdi, yazili && s.girdiDolu, webOdakCizgisiYok]}
+                testID="kur-sehir-girdi"
               />
             </Animated.View>
             {acilis.kutuHareketli ? (
-              // KK2: ana sayfanın yer tutucusu Kur'unkine yumuşak geçer (ekran okuyucuya görünmez).
-              <Animated.Text aria-hidden pointerEvents="none" numberOfLines={1} style={[s.girdi, s.eskiYerTutucu, acilis.eskiYerTutucuStil]}>
-                {t('anasayfa.v9.ara')}
-              </Animated.Text>
+              // KK2: ana sayfanın yer tutucusu Kur'unkine yumuşak geçer (ekran okuyucuya görünmez). #1039 KK2: iki yazı aynı satırda
+              // buluşur; mutlak konumlu yazı web'de kutunun üstüne yapışıp "Hangi şehir?"in üstünde ikinci satır gibi duruyordu, bu
+              // yüzden kutuyu dolduran sarmalın ortasında.
+              <Animated.View aria-hidden pointerEvents="none" style={[s.eskiYerTutucuAlani, acilis.eskiYerTutucuSaydam]} testID="kur-eski-yer-tutucu">
+                <Animated.Text numberOfLines={1} style={[s.girdi, s.eskiYerTutucu, acilis.eskiYerTutucuStil]}>
+                  {t('anasayfa.v9.ara')}
+                </Animated.Text>
+              </Animated.View>
             ) : null}
           </View>
           {yazili ? (
@@ -225,6 +235,15 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
     </SafeAreaView>
   );
 }
+
+/**
+ * #1039 KK3: tarayıcının köşeli siyah odak çizgisi metin kutusunda kapalı; odak kutunun kendisinde gösterilir (RN tipleri
+ * `none`'ı tanımaz, yalnız web'de anlamlı).
+ */
+const webOdakCizgisiYok = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
+/** #1039 KK3: klavye odağında kutunun dışında, köşesiyle aynı yuvarlaklıkta 2 pt Gece çerçeve (yalnız web). */
+const webOdakHalkasi: ViewStyle | null =
+  Platform.OS === 'web' ? { outlineStyle: 'solid', outlineWidth: 2, outlineColor: kurRenk.lacivert, outlineOffset: 2 } : null;
 
 /** `s.kutu` yan boşluğu. #901 yatay açılış bunu değiştirmez (#925 KK4: `left`/`width` ile, kenar boşluğu sabit). */
 const KUTU_KENAR = 16;
@@ -334,13 +353,13 @@ function useAcilisGecisi(gecis: AramaGecisi | null | undefined, kutuRef: RefObje
   const girdiStil = useAnimatedStyle(() => ({ opacity: yerTutucu.value }));
   // #925 KK5: solan eski yazı rengini Kur yer tutucusunun rengine doğru değiştirir; iki yazı aynı renkte buluşur (renk sıçraması
   // yok). Kalınlık ve boy çapraz solmayla Kur yer tutucusununkine geçer.
+  const eskiYerTutucuSaydam = useAnimatedStyle(() => ({ opacity: 1 - yerTutucu.value }));
   const eskiYerTutucuStil = useAnimatedStyle(() => ({
-    opacity: 1 - yerTutucu.value,
     color: interpolateColor(yerTutucu.value, [0, 1], [ESKI_YAZI_RENGI, kurRenk.ikincil]),
   }));
   const altStil = useAnimatedStyle(() => ({ opacity: altSaydam.value, transform: [{ translateY: altKayma.value }] }));
 
-  return { kutuYerlesti, kutuHareketli, kutuStil, girdiStil, eskiYerTutucuStil, altStil };
+  return { kutuYerlesti, kutuHareketli, kutuStil, girdiStil, eskiYerTutucuSaydam, eskiYerTutucuStil, altStil };
 }
 
 function Cip({ metin, secili, onPress }: { metin: string; secili: boolean; onPress: () => void }) {
@@ -382,7 +401,8 @@ const s = StyleSheet.create({
   girdiAlani: { flex: 1, height: '100%', justifyContent: 'center' },
   girdiSarmal: { flex: 1 },
   // #901 KK3: ana sayfadaki kutu yazısıyla aynı (16/700, ana metin rengi); Kur'un yer tutucusuna solar.
-  eskiYerTutucu: { position: 'absolute', left: 0, right: 0, height: undefined, fontFamily: yazi.kalin, fontSize: 16, color: kurRenk.metin },
+  eskiYerTutucuAlani: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center' },
+  eskiYerTutucu: { flex: 0, height: undefined, fontFamily: yazi.kalin, fontSize: 16, color: kurRenk.metin },
   temizle: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#C8CDD9', alignItems: 'center', justifyContent: 'center' },
   temizleMetin: { fontSize: 13, lineHeight: 16, color: kurRenk.beyaz },
   cipler: { flexDirection: 'row', gap: 8, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4 },
