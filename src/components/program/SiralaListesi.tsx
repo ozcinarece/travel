@@ -4,6 +4,7 @@ import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, 
 import { SayfaKaydirmasi, useSayfaKaydirma, useSayfaKilidi } from '@/components/ui/sayfaCekme';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
+import { okunurAyrac } from '@/lib/okunur';
 import { anaV5, kose, renk, yazi } from '@/theme';
 
 /** #53 §5 → #140 (kanvas 11): listedeki durak satırı. */
@@ -32,8 +33,13 @@ export type SiralaSatiri = {
   onBaskaGuneTasi?: (() => void) | null;
 };
 
-/** #1060: `PlanListesi` `TASI_HITSLOP` ile aynı (oradan alınmaz: o modül haritayı yükler). Dokunma alanı 44 pt. */
-const TASI_HITSLOP = { top: 18, bottom: 8, left: 8, right: 8 };
+/** #1088 KK3: uyarılı alt satırın satır yüksekliği (`PlanListesi` `ALT_SATIR_YUKSEKLIK` ile aynı; oradan alınmaz: o modül haritayı yükler). */
+export const TASI_SATIR_YUKSEKLIK = 18;
+/** #1088 KK3: "Başka güne taşı ›" dokunma alanı 18 + 20 + 6 = 44 pt, Android dahil. Altta yalnız satırın 6 pt dolgusu var (Android'de
+ * hitSlop üst kabı aşamaz; `adKutu` uyarılı satırda bu dolguya uzanır), fazlası üstte (ad satırının üzerinde; bağlantı z-sırasında sonra). */
+export const TASI_HITSLOP = { top: 20, bottom: 6, left: 8, right: 8 };
+/** #1088 KK2: "Başka güne taşı" satırın ekran okuyucu özel eylemi (`PlanListesi` `TASI_EYLEMI` ile aynı ad, #582). */
+export const TASI_EYLEMI = 'baskaGuneTasi';
 /** #55 §C8: durak satırı en az 50 px (ad 2 satıra kadar); üstündeki bacak satırı 38 px (30 px hap). */
 export const DURAK_EN_AZ = 50;
 export const ARA_YUKSEKLIK = 38;
@@ -293,9 +299,27 @@ function SiraSatiri({
   onBas: () => void;
   onUzunBas?: () => void;
 }) {
+  const tasi = satir.kapali ? satir.onBaskaGuneTasi : null;
   return (
     <View style={s.satir}>
-      <Pressable accessibilityRole="button" onPress={onBas} onLongPress={onUzunBas} delayLongPress={350} style={s.satirIc}>
+      <Pressable
+        accessibilityRole="button"
+        // #1088 KK2: uyarılı satırın etiketi uzun uyarıyı okur ("Pazartesi kapalı"); iç bağlantıya ekran okuyucu ulaşamaz (satır tek öğe),
+        // "Başka güne taşı" satırın özel eylemi ve ipucu (#582 deseni, `PlanListesi`).
+        accessibilityLabel={satir.kapali ? okunurAyrac([satir.saat, satir.ad, satir.alt, satir.kapaliUzun ?? satir.kapali].filter(Boolean).join(', ')) : undefined}
+        accessibilityActions={tasi ? [{ name: TASI_EYLEMI, label: t('plan.baskaGuneTasi') }] : undefined}
+        accessibilityHint={tasi ? t('plan.baskaGuneTasi') : undefined}
+        onAccessibilityAction={
+          tasi
+            ? (e) => {
+                if (e.nativeEvent.actionName === TASI_EYLEMI) tasi();
+              }
+            : undefined
+        }
+        onPress={onBas}
+        onLongPress={onUzunBas}
+        delayLongPress={350}
+        style={s.satirIc}>
         <Text style={[s.saat, satir.atlandi && { color: renk.soluk }]}>{satir.saat ?? '–'}</Text>
         <View
           style={[
@@ -312,29 +336,30 @@ function SiraSatiri({
           )}
         </View>
         {/* #55 §C8–9: ad en fazla 2 satır (kesilmez), altında "Kategori · süre · 10:51'e kadar". */}
-        <View style={s.adKutu}>
+        {/* #1088 KK3: bağlantının hitSlop'u Android'de üst kabı aşamaz — bağlantılı satırda sütun satırın tam yüksekliğine uzar (görünüş aynı). */}
+        <View style={[s.adKutu, tasi && s.adKutuTam]}>
           <Text style={[s.ad, satir.atlandi && s.cizili]} numberOfLines={2}>
             {satir.ad}
           </Text>
           {satir.kapali ? (
             <View style={s.altSatir}>
-              <Text style={[s.alt, s.kisalir]} numberOfLines={1}>
+              <Text style={[s.alt, s.altUyarili, s.kisalir]} numberOfLines={1}>
                 {satir.alt}
               </Text>
-              <Text style={[s.alt, s.kapali]} numberOfLines={1}>
+              <Text style={[s.alt, s.altUyarili, s.kapali]} numberOfLines={1}>
                 {` · ${satir.kapali}`}
               </Text>
-              {satir.onBaskaGuneTasi ? (
+              {tasi ? (
                 <>
-                  <Text style={[s.alt, s.sabit]}>{' · '}</Text>
+                  <Text style={[s.alt, s.altUyarili, s.sabit]}>{' · '}</Text>
                   {/* Plan gün detayındaki bağlantının aynısı (`PlanListesi`): dokunma alanı hitSlop ile 44 pt. */}
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('plan.kapaliTasiEtiket', { uyari: satir.kapaliUzun ?? satir.kapali })}
-                    onPress={satir.onBaskaGuneTasi}
+                    onPress={tasi}
                     hitSlop={TASI_HITSLOP}
                     style={s.sabit}>
-                    <Text style={[s.alt, s.kapali, s.tasi]} numberOfLines={1}>
+                    <Text style={[s.alt, s.altUyarili, s.kapali, s.tasi]} numberOfLines={1}>
                       {t('plan.baskaGuneTasiBag')}
                     </Text>
                   </Pressable>
@@ -368,12 +393,16 @@ const s = StyleSheet.create({
   satirIc: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   saat: { width: 44, fontFamily: yazi.ekstra, fontSize: 13, color: renk.metin },
   adKutu: { flex: 1, minWidth: 0, gap: 1 },
+  // #1088 KK3 (`PlanListesi` `icerikTam`): `satirIc`'in 6 pt dikey dolgusuna uzanır; içerik ortada kalır.
+  adKutuTam: { alignSelf: 'stretch', justifyContent: 'center', marginVertical: -6, paddingVertical: 6 },
   numara: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   numaraMetin: { fontFamily: yazi.ekstra, fontSize: 13 },
   ad: { fontFamily: yazi.ekstra, fontSize: 15, lineHeight: 19, color: renk.metin },
   alt: { fontFamily: yazi.normal, fontSize: 12, lineHeight: 15, color: renk.ikincil },
   // #1060 KK2: uyarı Plan gün detayındaki gibi (`PlanListesi` `kapali`) Adım renginde; sığmazsa önce `alt` kısalır.
   altSatir: { flexDirection: 'row', alignItems: 'center', minWidth: 0 },
+  // #1088 KK3: uyarılı alt satır 18 pt (bağlantının dokunma alanı 44 pt'ye bununla tamamlanır).
+  altUyarili: { lineHeight: TASI_SATIR_YUKSEKLIK },
   kisalir: { flexShrink: 1, minWidth: 0 },
   kapali: { flexShrink: 0, color: anaV5.adim },
   sabit: { flexShrink: 0 },

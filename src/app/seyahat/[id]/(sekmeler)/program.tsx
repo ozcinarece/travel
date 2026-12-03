@@ -112,6 +112,8 @@ const YURUME_YARICAPI_M = 1500;
 const KAYDEDILDI_MS = 4000;
 /** #140 KK10: bu kadar ve üstü gecikmede "Saatleri kaydır" önerilir. */
 const GERIDEYIZ_ESIGI_DK = 10;
+/** #1088 KK1: sabit "+ Durak ekle"nin gövdeden aldığı yer — üst 8 + düğme 52 (`TuruncuDugme`) + alt menüyle 12. */
+const DURAK_EKLE_PAYI = 8 + 52 + 12;
 
 /** #45 §3: alt panel üç hal. */
 type PanelHali = 'katli' | 'yari' | 'tam';
@@ -1083,8 +1085,9 @@ function ProgramSekmesi({
   // #539 KK3: bir günün içinden açılınca `gun` (gün sırası) geçer; Listem'in Güne ekle sayfası o günü üstte ve vurgulu açar (#532 KK4).
   const listemeGit = () => router.navigate({ pathname: '/seyahat/[id]/listem', params: gun ? { id: seyahat.id, gun: String(gun.index) } : { id: seyahat.id } });
   const atanmamisKutusu = atanmamisSayisi > 0 ? <ListemBekliyorSatiri n={atanmamisSayisi} onPress={listemeGit} /> : null;
-  // #1060 KK1 · KK2: ara gün detayı kalktı; onun "+ Durak ekle"si (aynı bileşen, Yer ekle o gün seçili) düzenleme listesinin
-  // sonunda (#534 KK7 `yerEkleAc` ile aynı hedef). Gezi süren günde (KK4) eskisi gibi yok.
+  // #1060 KK1 · KK2: ara gün detayı kalktı; onun "+ Durak ekle"si (aynı bileşen, Yer ekle o gün seçili; #534 KK7 `yerEkleAc` ile aynı
+  // hedef). #1088 KK1: kayan listenin sonunda değil, eski gün detayındaki yerinde — panelin altında sabit, alt menünün 12 pt üstünde
+  // (#667 KK4, `PlanV13` `altDugme`); yarı açık panelde de görünür. Gezi süren günde (#1060 KK4) eskisi gibi yok.
   const durakEkleSatiri = prog?.bugun ? null : (
     <View style={s.durakEkleKap}>
       <TuruncuDugme metin={t('planV13.durakEkle')} etiket={t('planV13.durakEkleEtiket')} onPress={() => {
@@ -1191,27 +1194,25 @@ function ProgramSekmesi({
           </Text>
         ) : null}
         {siralaSatirlari.length === 0 ? (
-          <View style={{ gap: 10 }}>
-            {basOtelSatiri}
-            <Text style={s.uyariMetin}>{t('program.ozetGunBos', { gun: gunEtiketKisa(gun) })}</Text>
-            {/* #562 KK4: kabın `gap: 10`'u tek boşluk; satır kendi üst boşluğunu eklemez. */}
-            {atanmamisSayisi > 0 ? <ListemBekliyorSatiri n={atanmamisSayisi} onPress={listemeGit} kapBosluklu /> : null}
+          // #1088 KK1: boş günde de düğme gövdenin altında (içerik kısa; boşluk araya girer, içerik uzarsa düğme aşağı itilir).
+          <View style={{ minHeight: Math.max(0, yukseklik - ustUyari) }}>
+            <View style={{ gap: 10 }}>
+              {basOtelSatiri}
+              <Text style={s.uyariMetin}>{t('program.ozetGunBos', { gun: gunEtiketKisa(gun) })}</Text>
+              {/* #562 KK4: kabın `gap: 10`'u tek boşluk; satır kendi üst boşluğunu eklemez. */}
+              {atanmamisSayisi > 0 ? <ListemBekliyorSatiri n={atanmamisSayisi} onPress={listemeGit} kapBosluklu /> : null}
+            </View>
+            {durakEkleSatiri ? <View style={s.durakEkleBosluk} /> : null}
             {durakEkleSatiri}
           </View>
         ) : (
+          <>
           <SiralaListesi
             satirlar={siralaSatirlari}
             bas={basOtelSatiri}
             son={sonOtelSatiri}
-            alt={
-              atanmamisKutusu || durakEkleSatiri ? (
-                <>
-                  {atanmamisKutusu}
-                  {durakEkleSatiri}
-                </>
-              ) : null
-            }
-            yukseklik={Math.max(120, yukseklik - ustUyari)}
+            alt={atanmamisKutusu}
+            yukseklik={Math.max(120, yukseklik - ustUyari - (durakEkleSatiri ? DURAK_EKLE_PAYI : 0))}
             numaraRengi={gunRengi(gun.index)}
             acikBacakId={acikBacak?.kaynak === 'panel' ? acikCift : null}
             onBacakBas={(id) => {
@@ -1229,6 +1230,8 @@ function ProgramSekmesi({
               if (d) uzunBas(d.place_ref);
             }}
           />
+          {durakEkleSatiri}
+          </>
         )}
       </>
     );
@@ -2020,7 +2023,10 @@ function ProgramSekmesi({
 
 const s = StyleSheet.create({
   sagUst: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  durakEkleKap: { paddingTop: 12, paddingBottom: 8 },
+  // #1088 KK1: sabit "+ Durak ekle" — listeyle arası 8, alt menüyle 12 (kanvas 84 + 12, `PlanV13` `altDugme`). KK5: boş günde
+  // içerikle arası `durakEkleBosluk` (en az 2) + 8 = 10, kabın eski `gap`'i kadar — çift boşluk yok.
+  durakEkleKap: { paddingTop: 8, paddingBottom: 12 },
+  durakEkleBosluk: { flexGrow: 1, minHeight: 2 },
   golge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 12, elevation: 4 },
   avatarlar: { flexDirection: 'row', minHeight: minDokunma, alignItems: 'center', paddingHorizontal: 6, borderRadius: 999, backgroundColor: renk.zemin },
   avatarCerceve: { borderWidth: 2, borderColor: renk.zemin, borderRadius: 15 },
