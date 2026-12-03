@@ -2796,10 +2796,15 @@ begin
   assert m.seconds = 420 and m.fetched_at < now() - interval '19 days' and m.rota_yok_at > now() - interval '1 minute', '#1025 KK5: süre ve yaş korunur, bayrak taze';
 end $$;
 
--- #1025 KK6: gece temizliği 7 günü geçmiş bayrağı (ve ona bağlı araba yolunu) null yapar; satır silinmez, taze bayrak kalır.
+-- #1025 KK6: gece temizliği (`rota_yok_temizle`, aynı cron işi) 7 günü geçmiş bayrağı (ve ona bağlı araba yolunu) null yapar;
+-- satır silinmez, taze bayrak kalır. Üye çağıramaz.
+set role authenticated;
+select pg_temp.as_user(:RU);
+select pg_temp.hata_bekle($$select public.rota_yok_temizle()$$, '42501');
+reset role;
 update public.walk_cache set rota_yok_at = now() - interval '8 days', drive_seconds = 600, drive_meters = 4000, drive_polyline = 'araba-yolu'
 where trip_id = '19201920-0000-4000-8000-0000000000f1' and from_key = 'ChIJ-durak-Cxxx' and to_key = 'ChIJ-durak-T2xx';
-select public.rota_onbellegi_temizle();
+select public.rota_yok_temizle();
 do $$
 declare
   m public.walk_cache;
