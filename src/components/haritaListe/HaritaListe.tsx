@@ -312,6 +312,16 @@ export function HaritaListe(p: Props) {
   // KK2 · KK5 (v24): seçili bölgede geçen yer kalmadıysa (kategori değişti; hap yok) seçim "Tüm {il}". #1100: bütün yerleri
   // eklendiyse hap "· 0" ile kalır, seçim (liste başlığı, kadraj) değişmez.
   const seciliBolge = gecerliBolge(seciliBolgeHam, haplar);
+  // #1100 (inceleme): seçili bölge hap satırından düştüyse (kategori değişti; ekrandan çıkıp dönünce `oturum` eklenenleri düşürdü)
+  // seçim kalıcı olarak "Tüm {il}" olur (yer sonra geri alınınca bölgeye kendiliğinden dönülmez) ve kamera bütün yerlere sığar
+  // (liste başlığı ile harita aynı yeri göstersin). Elle gezinmede kamera kullanıcıda kalır.
+  if (seciliBolge !== seciliBolgeHam) {
+    setSeciliBolge(seciliBolge);
+    if (!elle) {
+      const k = kadraj(haplar.find((h) => h.id === 'tum')?.noktalar ?? [], KADRAJ_UST, KADRAJ_ALT);
+      if (k) setSigdirme(k);
+    }
+  }
   const satirlar = useMemo(() => (elle ? alanda : bolgedekiler(gecenler, bolgeler, seciliBolge)), [elle, alanda, gecenler, bolgeler, seciliBolge]);
   // #1020 KK7: "Yakındaki diğer yerler" — yalnız haritadan ekleme olan ekranda (Yer ekle, sihirbaz) ve bir bölge hapı seçiliyken
   // (elle gezinmede ya da il listesi yokken bölüm yok). Alan bölgenin bütün yerlerinden (sekme değişince aynı); KK6: Manzara ve

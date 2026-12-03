@@ -26,7 +26,7 @@ const YERLER: HaritaListeYeri[] = [
 ];
 const MUDURNU = ['p7', 'p8', 'p9', 'p10', 'p11', 'p12'];
 
-function kur(ekli: readonly string[]) {
+function kur(ekli: readonly string[], oturum?: number) {
   return (
     <HaritaListe
       yerler={YERLER}
@@ -42,6 +42,7 @@ function kur(ekli: readonly string[]) {
       listede={(id) => ekli.includes(id)}
       onDegistir={() => undefined}
       onAc={() => undefined}
+      oturum={oturum}
     />
   );
 }
@@ -93,6 +94,25 @@ describe('#1100 seçili bölge hapı 0\'da kalır', () => {
     expect(screen.queryByText(/^Mudurnu · /)).toBeNull();
     // Geri al: hap "· 1" ile döner ama seçim "Tüm Bolu"da kalır (#1051'deki kendiliğinden bölgeye dönüş yok).
     r.rerender(kur(MUDURNU.slice(0, 5)));
+    expect(seciliMi(hap(1))).toBe(false);
+    expect(seciliMi(t('kesfet.v24.tumIl', { il: 'Bolu', n: 7 }))).toBe(true);
+  });
+
+  it('inceleme: "Mudurnu · 0" seçiliyken ekrandan çıkıp dönünce (oturum) seçim "Tüm Bolu" olur, kamera bütün yerlere sığar; sonra geri alınca bölgeye dönülmez', () => {
+    const r = render(kur([]));
+    fireEvent.press(screen.getByText(hap(6)));
+    r.rerender(kur(MUDURNU));
+    expect(seciliMi(hap(0))).toBe(true);
+    const bolgeKadraji = mockHarita.son.sigdir;
+    // Dönüş: eklenen yerler önerilerden düşer, hap gizlenir; başlık ve kadraj birlikte "Tüm Bolu"ya geçer.
+    r.rerender(kur(MUDURNU, 1));
+    expect(screen.queryByText(/^Mudurnu · /)).toBeNull();
+    expect(seciliMi(t('kesfet.v24.tumIl', { il: 'Bolu', n: 6 }))).toBe(true);
+    expect(screen.getAllByText(t('kesfet.v37.baslik', { yer: "Bolu'da", n: 6 }), { includeHiddenElements: true }).length).toBeGreaterThan(0);
+    expect(mockHarita.son.sigdir).not.toBe(bolgeKadraji);
+    expect(mockHarita.son.sigdir?.noktalar.length).toBe(6);
+    // Başka yerden bir Mudurnu yeri listeden çıkarıldı: hap "· 1" ile döner ama seçilmez.
+    r.rerender(kur(MUDURNU.slice(0, 5), 1));
     expect(seciliMi(hap(1))).toBe(false);
     expect(seciliMi(t('kesfet.v24.tumIl', { il: 'Bolu', n: 7 }))).toBe(true);
   });
