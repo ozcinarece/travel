@@ -179,8 +179,10 @@ export function bacakKaynagi(yuruyus: YuruyusKaynagi, rotalar: RotaHaritasi, mod
     // #1025 KK5: rotasız bacakta (yürüyüş yolu yok) route-legs yalnız araba yolunu döner; seconds -1 = yürüyüş süresi bilinmiyor.
     const w = yuruyus(a, b) ?? (r && r.seconds >= 0 ? { sn: r.seconds, m: r.meters } : null);
     const secim = modlar?.get(cift) ?? null;
-    if (!w) return null;
     const taksi = r && r.drive_seconds ? { sn: r.drive_seconds, m: r.drive_meters ?? 0 } : null;
+    // #1025 KK5: yürüyüşü hiç bilinmeyen (rotasız) bacakta araba seçili ve araba yolu geldiyse bacak araba süresiyle hesaplanır
+    // (haritadaki hapla aynı süre); yürüme süresi yerine de araba süresi durur (yalnız sıralama maliyeti okur).
+    if (!w) return taksi && secim === 'araba' ? { sn: taksi.sn, m: taksi.m, taksi, secim } : null;
     return { sn: w.sn, m: w.m, taksi, secim };
   };
 }

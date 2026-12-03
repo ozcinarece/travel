@@ -69,12 +69,15 @@ describe('#1025 KK5: rotasız bacakta araba isteği (route-legs)', () => {
 describe('#1025 KK5: istemci rotasız bacağı araba süresiyle gösterir', () => {
   const rotasiz: RotaBacagi = { from_key: 'A', to_key: 'B', seconds: -1, meters: -1, mode: 'WALK', polyline: '', drive_seconds: 540, drive_meters: 4200, drive_polyline: null };
 
-  it('bacak kaynağı: matris süresi varsa araba süresi gerçek; yoksa -1 yürüme süresi kullanılmaz', () => {
+  it('bacak kaynağı: araba süresi gerçek; -1 yürüme süresi hiç kullanılmaz', () => {
     const modlar = new Map([['A>B', 'araba' as const]]);
     const matrisli = bacakKaynagi(() => ({ sn: 1800, m: 2200 }), { 'A>B': rotasiz }, modlar);
     expect(matrisli('A', 'B')).toEqual({ sn: 1800, m: 2200, taksi: { sn: 540, m: 4200 }, secim: 'araba' });
+    // Matris de yoksa (ör. ada–kara): araba seçiliyken zaman çizelgesi haritadaki gerçek araba süresini kullanır.
     const matrissiz = bacakKaynagi(() => null, { 'A>B': rotasiz }, modlar);
-    expect(matrissiz('A', 'B')).toBeNull();
+    expect(matrissiz('A', 'B')).toEqual({ sn: 540, m: 4200, taksi: { sn: 540, m: 4200 }, secim: 'araba' });
+    // Araba seçili değilse -1 yürüme süresi kullanılmaz: bacak bilinmiyor (kestirim).
+    expect(bacakKaynagi(() => null, { 'A>B': rotasiz }, new Map())('A', 'B')).toBeNull();
   });
 
   const A: MatrisNoktasi = { key: 'A', lat: 40.73, lng: 31.6 };
