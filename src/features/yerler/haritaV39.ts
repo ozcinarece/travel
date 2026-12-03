@@ -2,7 +2,7 @@
 // pinlerin yana ayrılması (KK1) ve küçük kartın satırları (KK3). Saf hesap: ekran ölçeği görünen bölgeden, kayma pt cinsinden;
 // eldeki listeden ve kendi konum verimizden. Google isteği yok, saklanan bir şey yok.
 import { kuyrukPini, yiginPini } from '@/components/harita/cekirdek/pinler';
-import { BOLGE_KUME_YUKSEKLIK, bolgeKumeGenisligi, KATEGORI_PIN, kategoriSeciliKutusu, pinKutusu } from '@/components/harita/geo';
+import { BOLGE_KUME_YUKSEKLIK, bolgeKumeGenisligi, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliKutusu, pinKutusu } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
 import { sureMetni, varsayilanDakika } from '@/lib/kategori';
@@ -69,6 +69,21 @@ const hapKutusu = (n: Nokta, ad: string): Kutu => {
   const en = bolgeKumeGenisligi({ hapMetin: ad });
   return { x1: n.x - en / 2, y1: n.y - BOLGE_KUME_YUKSEKLIK / 2, x2: n.x + en / 2, y2: n.y + BOLGE_KUME_YUKSEKLIK / 2 };
 };
+/**
+ * #1077 KK4: komşu pinin dairesi (26 pt, merkezi `m`) seçili görünüme biniyor mu — seçili pin 34 pt daire (merkezi `n`) + sağında
+ * 6 pt aralıkla 26 pt boyunda ad hapı (`kategoriSeciliKutusu` `s`: sağ kenar). Daire–daire merkez uzaklığından, daire–hap en yakın
+ * noktadan; 0,5 pt pay (`CAKISMA_PX` ile aynı).
+ */
+export function komsuSeciliyeBiner(n: { x: number; y: number }, s: { sag: number }, m: { x: number; y: number }): boolean {
+  const r = KATEGORI_PIN.cap / 2;
+  if (Math.hypot(m.x - n.x, m.y - n.y) < KATEGORI_SECILI.cap / 2 + r - 0.5) return true;
+  const x1 = n.x + KATEGORI_SECILI.cap / 2 + KATEGORI_SECILI.aralik;
+  const x2 = n.x + s.sag;
+  if (x2 <= x1) return false;
+  const dx = Math.max(x1 - m.x, 0, m.x - x2);
+  const dy = Math.max(Math.abs(m.y - n.y) - KATEGORI_SECILI.hapBoy / 2, 0);
+  return Math.hypot(dx, dy) < r - 0.5;
+}
 /** Yığın hapı başka bir şeye biniyorsa denenecek kaymalar (pt): önce yerinde, sonra aşağı / yukarı / yana; yakından uzağa. */
 const HAP_KAYMALARI: readonly Nokta[] = [
   { x: 0, y: 0 },
@@ -482,7 +497,8 @@ export function pinleriAyristir(o: {
       }
       if (!hapVar) continue;
       const merkez = girenler.reduce((a, p) => ({ x: a.x + gercek.get(p.id)!.x / girenler.length, y: a.y + gercek.get(p.id)!.y / girenler.length }), { x: 0, y: 0 });
-      const ad = o.yiginAdi(girenler.map((p) => p.id));
+      // #1077 KK3: bölge ve ilçe adı yoksa hapta "yer" (sayı dairesiyle "6 yer"); kutu da bu metinle ölçülür.
+      const ad = o.yiginAdi(girenler.map((p) => p.id)).trim() || yiginAdsizMetni();
       const bos = HAP_KAYMALARI.map((k) => ({ x: merkez.x + k.x, y: merkez.y + k.y })).find((n) => !engeller.some((e) => (e.grup !== id || e.tik) && kutuCakisir(hapKutusu(n, ad), e.kutu)));
       let hapOnce = false;
       if (!bos) {
@@ -552,8 +568,13 @@ export function pinleriAyristir(o: {
   return { pinler: [...kuyruklar, ...cikti, ...yiginPinleri], yiginlar: yiginKonumlari, uyeler, pxLng, pxLat };
 }
 
+/** #1077 KK3: adsız yığın hapının metni ("· 6" değil; sayı dairesinin yanında "yer" → "6 yer"). */
+export const yiginAdsizMetni = () => t('kesfet.v39.yiginAdsiz');
+
 function yiginPin(kimlik: string, konum: Konum, ad: string, n: number): HaritaPini {
-  return yiginPini({ kimlik, konum, ad, sayi: n, erisim: ad ? t('kesfet.v32.kumeEtiket', { ad, n }) : t('kesfet.v18.kumeEtiket', { n }) });
+  // Adsız hap ekran okuyucuda yalnız sayıyla ("6 yer, yakınlaştırmak için dokun"); "yer, 6 yer" değil.
+  const adli = !!ad && ad !== yiginAdsizMetni();
+  return yiginPini({ kimlik, konum, ad: ad || yiginAdsizMetni(), sayi: n, erisim: adli ? t('kesfet.v32.kumeEtiket', { ad, n }) : t('kesfet.v18.kumeEtiket', { n }) });
 }
 
 /**
@@ -595,6 +616,10 @@ export function seciliyiAyir(a: Ayrisma, seciliId: string | null | undefined): A
   // `digerHaplar` v32 bölge haplarını zaten içerir; otel bir kez eklenir.
   const engelKutulari = [...digerHaplar, ...otelKutulari];
   const bosMu = (n: Nokta) => komsular.every((m) => Math.hypot(m.x - n.x, m.y - n.y) >= CAKISMA_PX) && !engelKutulari.some((h) => kutuCakisir(h, daireKutusu(n)));
+  // #1077 KK4: seçili pin 34 pt daire + ad hapıyla ölçülür — hiçbir komşu daire seçili görünümün altında kalmayan adaylar önce
+  // denenir (aynı sırada); yoksa eski kural (daireler ≥ 26 pt). 52 pt sınırı ve sabit engeller (#1101) önceliğini korur.
+  const altindaKalmaz = (n: Nokta) => !komsular.some((m) => komsuSeciliyeBiner(n, s, m));
+  const seciliOnce = (kaymalar: readonly Kayma[]) => [...kaymalar.filter((y) => altindaKalmaz(yer(secili, y))), ...kaymalar.filter((y) => !altindaKalmaz(yer(secili, y)))];
   const enYakin = (n: Nokta) => Math.min(Infinity, ...komsular.map((m) => Math.hypot(m.x - n.x, m.y - n.y)));
   const yer = (p: HaritaPini, k: Kayma): Nokta => ({ x: xy(p.konum).x + k.dx, y: xy(p.konum).y + k.dy });
   // Önce yukarı (olmazsa aşağı / sola / sağa), sonra öbür yönler; en son yerinde.
@@ -624,7 +649,7 @@ export function seciliyiAyir(a: Ayrisma, seciliId: string | null | undefined): A
     const enIyi = (adaylar: readonly Kayma[]) => adaylar.reduce<Kayma | undefined>((en, y) => (en && enYakin(yer(secili, en)) >= enYakin(yer(secili, y)) ? en : y), undefined);
     const hapsiz = (y: Kayma) => !engelKutulari.some((h) => kutuCakisir(h, daireKutusu(yer(secili, y))));
     // #1101 KK1 · KK4: yakından uzağa — 26 pt, 39 / 52 pt, sonra 65–104 pt (`KAYMA_EN_COK`).
-    const yakin = [...yonler, ...GENIS_KAYMALAR];
+    const yakin = seciliOnce([...yonler, ...GENIS_KAYMALAR]);
     const tum = [...yakin, ...UZAK_KAYMALAR];
     const ilk = (kaymalar: readonly Kayma[], kosul: (y: Kayma) => boolean) => kaymalar.find((x) => bosMu(yer(secili, x)) && kosul(x) && hapAdayi(x));
     // Sıra: komşulardan ≥ 26 pt uzak adaylar arasında önce hiçbir hapa ve otele binmeyen, sonra sabit engellere binmeyen; 52 pt
@@ -674,11 +699,12 @@ export function seciliyiAyir(a: Ayrisma, seciliId: string | null | undefined): A
       return undefined;
     };
     // #1101 KK1: ikisi de boş çiftler arasında önce seçili kutusu haplara ve otele binmeyen, sonra sabit engellere binmeyen.
-    const ikiliAra = (secTemiz: (y: Kayma) => boolean) => {
-      const uygun = (ks: Kayma, ko: Kayma) => secTemiz(ks) && ikisiBos(ks, ko);
+    // #1077 KK4: `siki` — öbür pin ve komşular seçili görünümün (34 pt daire + ad hapı) altında kalmaz.
+    const ikiliAra = (secTemiz: (y: Kayma) => boolean, siki = false) => {
+      const uygun = (ks: Kayma, ko: Kayma) => secTemiz(ks) && ikisiBos(ks, ko) && (!siki || (altindaKalmaz(yer(secili, ks)) && !komsuSeciliyeBiner(yer(secili, ks), s, yer(obur, ko))));
       return ciftler.find(([x, y]) => uygun(x, y)) ?? ikinci(TEK_KAYMALAR, uygun) ?? ikinci(tumKaymalar, uygun);
     };
-    ikili = ikiliAra(kutuTemiz) ?? ikiliAra(sabitTemiz) ?? ikiliAra(() => true) ?? null;
+    ikili = ikiliAra(kutuTemiz, true) ?? ikiliAra(kutuTemiz) ?? ikiliAra(sabitTemiz, true) ?? ikiliAra(sabitTemiz) ?? ikiliAra(() => true) ?? null;
     // Boş yer yoksa en az binen çift (en yakın komşu / birbirine uzaklık en büyük).
     if (!ikili) {
       const pay = ([ks, ko]: [Kayma, Kayma]) => {
@@ -823,7 +849,9 @@ function seciliyiHaptanCek(a: Ayrisma, pinler: HaritaPini[], secili: HaritaPini,
   const adaylar = (yigindan ? [{ dx: 0, dy: 0 }, ...SERBEST_KAYMALAR] : [])
     .filter((k) => komsular.every((m) => Math.hypot(m.x - gercek.x - k.dx, m.y - gercek.y - k.dy) >= CAKISMA_PX))
     .map((k) => ({ k, carpar: sabitCarpar({ x: gercek.x + k.dx, y: gercek.y + k.dy }) }))
-    .sort((x, y) => Number(x.carpar) - Number(y.carpar));
+    // #1077 KK4: aynı sınıfta komşu daireyi seçili görünümün (34 pt daire + ad hapı) altında bırakmayan aday önce.
+    .map((o) => ({ ...o, alt: komsular.some((m) => komsuSeciliyeBiner({ x: gercek.x + o.k.dx, y: gercek.y + o.k.dy }, s, m)) }))
+    .sort((x, y) => Number(x.carpar) - Number(y.carpar) || Number(x.alt) - Number(y.alt));
   let en: { k: Kayma | null; derinlik: number; yerler: Map<string, Nokta>; carpar: boolean } = { k: null, ...dene(simdi), carpar: sabitCarpar(simdi) };
   for (const { k, carpar } of adaylar) {
     // Adaylar binmeyenler önce sıralı: elde binmeyen bir yer varken binen adaylara geçilmez.

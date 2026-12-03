@@ -16,9 +16,19 @@ import { renk } from '@/theme';
 import { YAY, useHareketiAzalt } from '@/ui/hareket';
 
 /**
- * #1057 K5 (kanvas r50 `Harita_v39_Kart`): dolu küçük kart (fotoğraf, satırlar, neden, düğmeler) ~220 pt — ölçü gelene kadar.
+ * #1077 KK1 (kanvas r50 `Harita_v39_Kart`): dolu küçük kartın yüksekliği (pt) — ölçü gelene kadar; kart açılırken sayfa bir kez bu
+ * yüksekliğe oturur, ölçü gelince aynı yere yakın kalır (görünür büyüme yok). Kartın ölçülerinden (`HaritaListe` `kartKap`,
+ * `kartGovde`): üst dolgu 8 + tutamak 5 + 12; fotoğraf–bilgi satırı (fotoğraflı 72, fotoğrafsız ad 22 + 2 + iki 16'lık satır + 2 ≈ 60);
+ * fotoğraflıda atıf satırı (10 aralık + 14 − 4); neden (10 aralık + iki satır × 19, kanvastaki gibi); 10 aralık + düğmeler 46 + alt
+ * dolgu 12. Fotoğraflı 233, fotoğrafsız 201 (~200, kanvas).
  */
-export const KART_TAHMINI = 220;
+export const KART_TAHMINI = { fotolu: 233, fotosuz: 201 } as const;
+/** #1077 KK1: neden cümlesi yoksa kart bu kadar (pt) kısa: 10 aralık + iki satır × 19. */
+export const KART_NEDEN_PAYI = 48;
+/** #1077 KK1: açılan kartın yükseklik tahmini — fotoğraf (önbellekte yoksa yükleniyor sayılır: iskelet 72 pt, fotoğraflı) ve neden. */
+export function kartTahmini(o: { foto: boolean; neden: boolean }): number {
+  return (o.foto ? KART_TAHMINI.fotolu : KART_TAHMINI.fotosuz) - (o.neden ? 0 : KART_NEDEN_PAYI);
+}
 /** KK7 (kanvas `Harita_v33_Buyuk`): Konumum sayfanın 16 pt üstünde; yer kartında 10 pt (`Harita_v33_Secili`). */
 const USTUNDE_ARA = 16;
 const USTUNDE_ARA_KART = 10;
@@ -42,7 +52,7 @@ type Props = {
    * KK5: yer kartı — verilince sayfa karta döner; kapanınca önceki yüksekliğe. Aşağı çekip bırakmak kartı kapatır; #964 KK5:
    * yukarı çekip bırakmak (`onYukari`) büyük yer sayfasını açar, kart yerine oturur.
    */
-  kart: { icerik: ReactNode; onKapat: () => void; onYukari?: () => void } | null;
+  kart: { icerik: ReactNode; onKapat: () => void; onYukari?: () => void; /** #1077 KK1: açılışta yükseklik tahmini (pt; `kartTahmini`). */ tahmin?: number } | null;
   /** KK7: sayfanın hemen üstünde, sağda (Konumum). Tam yükseklikte gizli. */
   ustunde?: ReactNode;
 };
@@ -54,7 +64,7 @@ type Props = {
 export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYukseklik, onKartYukseklik, govde, kart, ustunde }: Props) {
   const azalt = useHareketiAzalt();
   const kartAcik = !!kart;
-  const [kartH, setKartH] = useKartYuksekligi();
+  const [kartH, setKartH] = useKartYuksekligi(kartAcik, kart?.tahmin ?? KART_TAHMINI.fotolu);
   const hedef = kartAcik ? kartH : yukseklik[hal];
 
   const gorunur = useSharedValue(hedef);
@@ -225,9 +235,17 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
   );
 });
 
-/** Kartın ölçülen yüksekliği (ölçü gelene kadar kanvastaki tahmin); yarım pt'lik ölçü oynaması yeniden çizdirmez. */
-function useKartYuksekligi(): [number, (n: number) => void] {
-  const [deger, setDeger] = useState(KART_TAHMINI);
+/**
+ * Kartın ölçülen yüksekliği (ölçü gelene kadar tahmin); yarım pt'lik ölçü oynaması yeniden çizdirmez. #1077 KK1: kart her açılışta
+ * önceki kartın ölçüsünden değil, bu kartın tahmininden başlar (aynı çizimde; sayfa bir kez oturur).
+ */
+function useKartYuksekligi(acik: boolean, tahmin: number): [number, (n: number) => void] {
+  const [deger, setDeger] = useState(tahmin);
+  const [oncekiAcik, setOncekiAcik] = useState(acik);
+  if (acik !== oncekiAcik) {
+    setOncekiAcik(acik);
+    if (acik) setDeger(tahmin);
+  }
   return [deger, (n: number) => setDeger((d) => (Math.abs(d - n) < 0.5 ? d : n))];
 }
 
