@@ -3,12 +3,13 @@
 // sorgusu duraklar / durur / hata verirse 72 pt gri iskelet kalmaz. Gerçek `HaritaListe`; harita taklit (alt dolguyu kaydeder).
 // Yer adları ve konumlar uydurmadır (Google verisi yok).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { KART_NEDEN_PAYI, KART_TAHMINI, kartTahmini } from '@/components/haritaListe/UcYukseklikliSayfa';
+import { baglantiyiIzle, baglantiyiSifirla, cevrimdisiMi } from '@/lib/baglanti';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 type Sorgu = { data?: unknown; isError?: boolean; fetchStatus?: string; failureCount?: number };
@@ -77,7 +78,19 @@ beforeEach(() => {
 });
 afterEach(() => {
   jest.restoreAllMocks();
+  act(() => baglantiyiSifirla());
 });
+
+/**
+ * Uygulamadaki gibi çevrimdışı ol: `onlineManager` bağlı değil (RN'de hep çevrimiçi), bağlantı `baglanti.ts`'te bir sorgunun ağ
+ * hatasından çıkarılır. Dönen fonksiyon izlemeyi bırakır.
+ */
+async function cevrimdisiOl(istemci: QueryClient) {
+  const birak = baglantiyiIzle(istemci);
+  await istemci.prefetchQuery({ queryKey: ['profil'], queryFn: () => Promise.reject(new TypeError('Network request failed')) });
+  expect(cevrimdisiMi()).toBe(true);
+  return birak;
+}
 
 describe('#1077 KK1: kart ilk karede sıçramaz', () => {
   it('iki tahmin (kanvas `Harita_v39_Kart` ölçülerinden): fotoğraflı 233 (öğeler 221 + 12 alt dolgu), fotoğrafsız 201; neden yoksa 48 pt kısa', () => {
@@ -139,22 +152,26 @@ describe('#1077 KK1: kart ilk karede sıçramaz', () => {
     istemci.clear();
   });
 
-  it('cihaz çevrimdışıyken (önbellekte veri yok) fotoğrafsız tahmin; çevrimiçi olunca yine fotoğraflı', () => {
+  it('`baglanti` çevrimdışıyken (önbellekte veri yok) kart ilk karede fotoğrafsız (201) açılır, gri kutu hiç yok; çevrimiçi olunca yine fotoğraflı', async () => {
     const istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    onlineManager.setOnline(false);
+    const birak = await cevrimdisiOl(istemci);
     try {
-      mockTamYer.mockImplementation(() => ({ data: undefined, fetchStatus: 'paused', failureCount: 0 }));
+      // RN'de `onlineManager` hep çevrimiçi: sorgu duraklamaz, ağa gider (`fetching`) ve düşer — kart o sırada açılır.
+      mockTamYer.mockImplementation(() => ({ data: undefined, isError: false, fetchStatus: 'fetching', failureCount: 0 }));
       kur(istemci);
-      pinBas('o:p1');
-      expect(mockHarita.son.altBosluk).toBe(kartTahmini({ foto: false, neden: false }));
+      pinBas('o:p2');
+      expect(mockHarita.son.altBosluk).toBe(201);
+      expect(sayfaBoyu()).toBe(201);
       expect(screen.queryByTestId('v39-kart-foto-iskelet')).toBeNull();
+      expect(screen.queryByTestId('v39-kart-foto')).toBeNull();
       fireEvent.press(screen.getByTestId('v33-kart-kapat'));
     } finally {
-      onlineManager.setOnline(true);
+      birak();
     }
-    mockTamYer.mockImplementation(() => ({ data: undefined, fetchStatus: 'fetching', failureCount: 0 }));
-    pinBas('o:p1');
-    expect(mockHarita.son.altBosluk).toBe(kartTahmini({ foto: true, neden: false }));
+    act(() => baglantiyiSifirla());
+    pinBas('o:p2');
+    expect(mockHarita.son.altBosluk).toBe(kartTahmini({ foto: true, neden: true }));
+    expect(screen.getByTestId('v39-kart-foto-iskelet')).toBeTruthy();
     istemci.clear();
   });
 });
