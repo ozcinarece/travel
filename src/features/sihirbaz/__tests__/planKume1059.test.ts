@@ -390,7 +390,8 @@ describe('#1084 sığmayan yer ve özellik testi', () => {
     expect(p.atanmamis).toEqual([]);
   });
 
-  it('KK3: 500 rastgele senaryo (sabit tohum; 1–5 gün, 1–18 yer, %20 kapalı gün) → her yer tam bir kez, boş gün varken tavan aşılmaz', () => {
+  /** KK3 üreteci: sabit tohumlu 500 senaryo (1–5 gün, 1–18 yer; her yer %20 olasılıkla gezinin bir gününde kapalı). */
+  const kk3Senaryolari = () => {
     // mulberry32 (sabit tohum): 500 senaryonun hepsi birbirinden farklı (31 bitlik LCG'nin düşük bitleri kısa döngülü).
     let tohum = 1084;
     const rastgele = () => {
@@ -399,8 +400,7 @@ describe('#1084 sığmayan yer ve özellik testi', () => {
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    const tavanIhlali: number[] = [];
-    for (let s = 0; s < 500; s++) {
+    return Array.from({ length: 500 }, () => {
       const gun = 1 + Math.floor(rastgele() * 5);
       const n = 1 + Math.floor(rastgele() * 18);
       // Gezi günleri ardışık hafta günleri (Google 0 = Pazar … 6 = Cumartesi).
@@ -409,20 +409,29 @@ describe('#1084 sığmayan yer ve özellik testi', () => {
       const merkezler = Array.from({ length: 1 + Math.floor(rastgele() * 4) }, () => [40.7 + rastgele() * 0.1, 31.5 + rastgele() * 0.1]);
       const yerler = Array.from({ length: n }, (_, i) => {
         const [la, ln] = merkezler[i % merkezler.length];
-        // %20: yer gezinin günlerinden birinde kapalı.
         const ek = rastgele() < 0.2 ? { kapaliGunler: [haftaGunleri[Math.floor(rastgele() * gun)]] } : {};
         return m(`r${i}`, la + (rastgele() - 0.5) * 0.012, ln + (rastgele() - 0.5) * 0.012, 30 + Math.floor(rastgele() * 4) * 15, ek);
       });
-      const p = planKur(yerler, gunler(gun, haftaGunleri));
-      // Her yer tam bir kez: ya bir günde ya "sığmıyor"da.
+      return { gun, yerler, p: planKur(yerler, gunler(gun, haftaGunleri)) };
+    });
+  };
+
+  it('KK3: 500 rastgele senaryo (%20 kapalı gün) → her yer tam bir kez (günde ya da "sığmıyor"da)', () => {
+    for (const { yerler, p } of kk3Senaryolari()) {
       const kimlikler = [...p.gunler.flatMap((g) => g.mekanlar.map((y) => y.id)), ...p.atanmamis.map((y) => y.id)];
       expect(kimlikler.sort()).toEqual(yerler.map((y) => y.id).sort());
-      const sayi = sayilar(p);
-      if (sayi.some((v) => v === 0) && Math.max(...sayi) > Math.ceil((n - p.atanmamis.length) / gun) + 1) tavanIhlali.push(s);
     }
-    // Bilinen hata (#1087): yoğun tek kümede komşusu kapalı olan gün atlanınca (#1059 KK2 `esKapali`) günler boş
-    // kalıyor. s125: 5 gün, 17 yer → 7|0|0|4|6; s180: 4 gün, 16 yer → 5|5|6|0. Kapalı gün olmadan 500 senaryoda ihlal 0.
-    // Düzeltme bu listeyi boşaltır; yeni bir ihlal de testi düşürür.
+  });
+
+  it('KK3 tavan: bilinen ihlal #1087 (s125, s180); başka hiçbir senaryoda boş gün varken ceil(yer / gün) + 1 aşılmaz', () => {
+    const tavanIhlali: number[] = [];
+    kk3Senaryolari().forEach(({ gun, yerler, p }, s) => {
+      const sayi = sayilar(p);
+      if (sayi.some((v) => v === 0) && Math.max(...sayi) > Math.ceil((yerler.length - p.atanmamis.length) / gun) + 1) tavanIhlali.push(s);
+    });
+    // #1087: yoğun tek kümede komşusu kapalı olan gün atlanınca (#1059 KK2 `esKapali`) günler boş kalıyor.
+    // s125: 5 gün, 17 yer → 7|0|0|4|6; s180: 4 gün, 16 yer → 5|5|6|0. Kapalı gün olmadan aynı üreteçte ihlal 0.
+    // #1087'yi düzelten bu listeyi [] yapar; yeni bir ihlal de testi düşürür.
     expect(tavanIhlali).toEqual([125, 180]);
   });
 });
