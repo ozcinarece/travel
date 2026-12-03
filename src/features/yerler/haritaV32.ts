@@ -7,7 +7,7 @@ import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tiple
 import { t } from '@/i18n';
 
 import { bolgedekiler, gorunumKm, oneriSayisi, siraZ, sureMetni, type Bolge, type V24Yer } from './haritaV24';
-import { kategoriGorunumu, v37ErisimMetni } from './haritaV37';
+import { ilKategorisi, kategoriGorunumu, v37ErisimMetni } from './haritaV37';
 
 // ---------------------------------------------------------------- seviye
 
@@ -153,12 +153,17 @@ export type ListedekiYer = { place_id: string; ad: string | null; lat: number | 
  * "ekli yerde turuncu tik her seviyede") çizilir; sessizce gizlenmez. Önem sırası otel > listedekiler > öneriler > Google
  * yerleri (`LISTEDE_Z`). Öneri düzeninde (`yerler`) olan yer o satırın kimliğiyle (`o:`; dokununca o satırın yer kartı "Eklendi"),
  * olmayan `m:` kimliğiyle; zaten çizilen pin (`cizilen`, ör. bu ekranda eklenen öneri) tekrar çizilmez. Konumsuz yer çizilmez.
+ * #1065 KK3: adı bellekte olmayan yer de aynı v37 tikli kategori pini (kategori glifi + `hapRozet: 'tik'`), boş daire değil;
+ * ad saklanmaz (PRD §7), ekran okuyucu "Listendeki yer". #1065 KK5: `kategori` (seçili il kategorisi sekmesi) verilirse yalnız
+ * o kategorideki listedeki yerler (öneri satırının kategorisi, yoksa birincil tipten tahmin; "Diğer" hiçbir sekmede yok).
  */
 export function listedekiPinleri(o: {
   listedekiler: readonly ListedekiYer[];
   /** Öneri düzeninin yerleri (kategori, ad ve `o:` kimliği için). */
   yerler: readonly V24Yer[];
   cizilen: ReadonlySet<string>;
+  /** #1065 KK5: seçili kategori sekmesi (il kategorisi); null / verilmezse hepsi. */
+  kategori?: string | null;
   altMetin: (y: { place_id: string; lat: number; lng: number; primary_type: string | null; oneri: V24Yer | null }) => string;
 }): HaritaPini[] {
   const oneriIle = new Map(o.yerler.map((y) => [y.place_id, y] as const));
@@ -169,8 +174,10 @@ export function listedekiPinleri(o: {
     const oneri = oneriIle.get(m.place_id) ?? null;
     const id = `${oneri ? 'o' : 'm'}:${m.place_id}`;
     if (o.cizilen.has(`o:${m.place_id}`) || o.cizilen.has(`m:${m.place_id}`)) return [];
+    const tip = oneri?.primary_type ?? m.primary_type;
+    if (o.kategori != null && ilKategorisi(oneri?.kategori ?? null, tip) !== o.kategori) return [];
     const ad = oneri?.ad ?? m.ad ?? '';
-    const g = kategoriGorunumu(oneri?.kategori ?? null, oneri?.primary_type ?? m.primary_type);
+    const g = kategoriGorunumu(oneri?.kategori ?? null, tip);
     const pin = v37KategoriPini({
       id,
       konum: { lat: m.lat, lng: m.lng },

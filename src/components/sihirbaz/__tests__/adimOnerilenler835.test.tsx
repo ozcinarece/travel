@@ -85,7 +85,7 @@ describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde'
     // #964 KK4: listedeki yer önerilerde yok (adıma girerken listede); başlık "Bu alanda 1 öneri" + "Listendekiler gizli".
     expect(screen.queryByTestId('satir-g2')).toBeNull();
     expect(screen.getByText(t('kesfet.v37.baslikAlan', { n: 1 }))).toBeTruthy();
-    expect(screen.getByText(t('kesfet.v37.listendekilerGizli'))).toBeTruthy();
+    expect(screen.getByText(t('kesfet.v37.listendekilerHaritada'))).toBeTruthy();
     expect(mockOnerilenler.mock.calls.every((c) => c[3]?.size === 0)).toBe(true);
     // Satırda fotoğraf yok (KK9).
     expect(screen.UNSAFE_queryAllByProps({ source: { uri: 'https://ornek/f.jpg' } })).toHaveLength(0);

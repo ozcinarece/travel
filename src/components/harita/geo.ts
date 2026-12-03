@@ -569,9 +569,19 @@ export function kategoriSeciliMetinGenisligi(p: Partial<Pick<HaritaPini, 'hapMet
   return Math.round(ad.length * IKI_SATIR_AD_HARF + 4);
 }
 
+/**
+ * #1065 KK10: seçili kategori pininde ad hapı var mı — adı olmayan (listedeki adsız) pinde hap yok, yalnız 34 pt seçili daire
+ * (kanvasta adsız seçili hal yok: ad yoksa hap da yok).
+ */
+export function kategoriSeciliHapVar(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad'>>): boolean {
+  return seciliHapAdi(p.hapMetin ?? p.ad ?? '') !== '';
+}
+
 /** Seçili kategori pininin ölçüsü (pay hariç): daire + aralık + ad hapı; `daireX` dairenin merkezinin soldan uzaklığı. */
 export function kategoriSeciliOlcusu(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): { en: number; boy: number; daireX: number } {
   const k = KATEGORI_SECILI;
+  // #1065 KK10: adsız pinde yalnız daire.
+  if (!kategoriSeciliHapVar(p)) return { en: k.cap, boy: k.cap, daireX: k.cap / 2 };
   return { en: k.cap + k.aralik + 2 * k.hapDolgu + kategoriSeciliMetinGenisligi(p), boy: k.cap, daireX: k.cap / 2 };
 }
 

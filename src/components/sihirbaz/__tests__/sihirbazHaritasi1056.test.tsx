@@ -260,3 +260,44 @@ describe('#1056 KK3: geziyle ilgili her yer haritada', () => {
     expect(pinler().find((p) => p.id === 'm:test-google-3')?.erisim).toBe(t('kesfet.v39.listedeAdsiz'));
   });
 });
+
+describe('#1065: sihirbaz haritasında listedekiler (KK4 · KK5 · KK8)', () => {
+  afterEach(() => {
+    hafifOnbellek.temizle();
+  });
+
+  it('KK8: ad önbelleğe adım açıkken sonradan girerse pin güncellenir (yeni istek yok)', () => {
+    const havuz = [{ id: 'm9', place_id: 'test-google-9', primary_type: 'museum', lat: 40.742, lng: 31.612, default_minutes: 60 }] as never;
+    const istek = jest.spyOn(hafifOnbellek, 'getirHepsi');
+    ciz({ havuz });
+    expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: '', hapRozet: 'tik', glif: 'muze', erisim: t('kesfet.v39.listedeAdsiz') }));
+    // Başka bir ekranın (ör. mekan paneli) cevabı önbelleğe yazılır.
+    act(() => hafifOnbellek.yaz([{ place_id: 'test-google-9', ad: 'Örnek Müze', lat: 40.742, lng: 31.612, primary_type: 'museum', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' } as never], 'pro'));
+    expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: 'Örnek Müze', hapRozet: 'tik' }));
+    // KK6: adı almak için istek yok (yalnız önbellekteki).
+    expect(istek.mock.calls.some((c) => c[0].includes('test-google-9'))).toBe(false);
+    expect(mockTamYer.mock.calls.some((c) => c[0] === 'test-google-9')).toBe(false);
+  });
+
+  it('KK5: kategori sekmesi seçilince yalnız o kategorideki listedekilerin tikli pini ("Yemek"te müze tiki yok)', () => {
+    const havuz = [
+      { id: 'm2', place_id: 'test-google-2', primary_type: 'museum', lat: 40.74, lng: 31.61, default_minutes: 60 },
+      { id: 'm4', place_id: 'test-google-4', primary_type: 'restaurant', lat: 40.741, lng: 31.611, default_minutes: 60 },
+    ] as never;
+    ciz({ havuz });
+    expect(pinler().some((p) => p.id === 'm:test-google-2')).toBe(true);
+    fireEvent.press(screen.getByRole('tab', { name: 'Yemek' }));
+    expect(pinler().some((p) => p.id === 'm:test-google-2')).toBe(false);
+    expect(pinler().find((p) => p.id === 'm:test-google-4')?.hapRozet).toBe('tik');
+    fireEvent.press(screen.getByRole('tab', { name: t('ilOneri.hepsi') }));
+    expect(pinler().some((p) => p.id === 'm:test-google-2')).toBe(true);
+  });
+
+  it('KK5: Google önerili adımda (il listesi yok) Yemek çipinde müze tiki yok, Görmen gerekenler\'de var', () => {
+    const havuz = [{ id: 'm2', place_id: 'test-google-2', primary_type: 'museum', lat: 40.74, lng: 31.61, default_minutes: 60 }] as never;
+    render(<AdimOnerilenler seyahat={SEYAHAT} rehberSehir={undefined} havuz={havuz} onHata={jest.fn()} onAc={jest.fn()} />);
+    expect(pinler().some((p) => p.id === 'm:test-google-2')).toBe(true);
+    fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.yemek') }));
+    expect(pinler().some((p) => p.id === 'm:test-google-2')).toBe(false);
+  });
+});

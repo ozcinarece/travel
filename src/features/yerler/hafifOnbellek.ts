@@ -68,6 +68,9 @@ export class HafifOnbellek {
   /** #595 KK4: saat grubu her yazıldığında artar; ekranlar `abone` ile dinler (yalnız saat; foto ve puan yeniden çizdirmez). */
   private saatSurumu = 0;
   private dinleyiciler = new Set<() => void>();
+  /** #1065 KK8: bir kimliğin adı önbelleğe ilk girdiğinde ya da değiştiğinde artar (`adAbone` ile dinlenir). */
+  private adSurumu = 0;
+  private adDinleyicileri = new Set<() => void>();
 
   constructor(
     private readonly getir: (ids: string[], seviye: Seviye) => Promise<HafifYer[]>,
@@ -97,22 +100,44 @@ export class HafifOnbellek {
   /** #595 KK4: saat grubunun sürümü; değişmesi önbelleğe yeni açılış saati girdiği anlamına gelir. */
   saatAnlik = (): number => this.saatSurumu;
 
+  /**
+   * #1065 KK8: bir kimliğin adı önbelleğe girince (ya da değişince) haber verir; puan, saat ve fotoğraf yazımları haber vermez.
+   * Dönen işlev aboneliği kaldırır.
+   */
+  adAbone = (dinleyici: () => void): (() => void) => {
+    this.adDinleyicileri.add(dinleyici);
+    return () => {
+      this.adDinleyicileri.delete(dinleyici);
+    };
+  };
+
+  /** #1065 KK8: ad sürümü; değişmesi önbellekte yeni bir ad olduğu anlamına gelir. */
+  adAnlik = (): number => this.adSurumu;
+
+  private adHaberVer() {
+    this.adSurumu += 1;
+    for (const d of [...this.adDinleyicileri]) d();
+  }
+
   /** Tüm kayıtları atar (oturum değişince ya da testte başka bir cihazı taklit ederken). */
   temizle() {
     this.kayitlar.clear();
     this.saatSurumu += 1;
     for (const d of [...this.dinleyiciler]) d();
+    this.adHaberVer();
   }
 
   /** Dışarıdan gelen cevabı (ör. otomatik tamamlama seçimi, pin paneli) önbelleğe yazar. */
   yaz(yerler: HafifYer[], seviye: Seviye, idler?: string[]) {
     const gruplar = SEVIYE_GRUPLARI[seviye];
     const an = this.simdi();
+    let yeniAd = false;
     yerler.forEach((y, i) => {
       if (!y) return;
       for (const id of new Set([idler?.[i] ?? y.place_id, y.place_id])) {
         const eski = this.kayitlar.get(id);
         const gecerliEski = eski && this.taze(eski, 'temel') ? eski : undefined;
+        if (y.ad && gecerliEski?.yer.ad !== y.ad) yeniAd = true;
         const zaman = new Map(gecerliEski?.zaman ?? []);
         zaman.set('temel', an);
         for (const g of gruplar) zaman.set(g, an);
@@ -123,6 +148,7 @@ export class HafifOnbellek {
       this.saatSurumu += 1;
       for (const d of [...this.dinleyiciler]) d();
     }
+    if (yeniAd) this.adHaberVer();
   }
 
   /**

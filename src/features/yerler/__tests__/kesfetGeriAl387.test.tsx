@@ -223,8 +223,8 @@ describe('#387 Keşfet: ✓ geri alınabilir', () => {
     act(() => jest.advanceTimersByTime(6000));
     jest.useRealTimers();
     expect(screen.queryByTestId('geri-al-bandi')).toBeNull();
-    // #964 KK4: ekrana girerken listede olan yer, geri alınınca yine önerilerden düşer.
-    await waitFor(() => expect(screen.queryByTestId(`pin-o:${ONERI.place_id}`)).toBeNull());
+    // #964 KK4: ekrana girerken listede olan yer, geri alınınca yine önerilerden düşer; #1065 KK1: haritada turuncu tikli pinle.
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toBe('kategori:tik'));
     expect(mockSilinen).toEqual([]);
   });
 

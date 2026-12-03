@@ -665,7 +665,8 @@
       "baslikEksiz": "{yer} · {n} öneri",
       "baslikMerkez": "Merkezde {n} öneri",
       "baslikAlan": "Bu alanda {n} öneri",
-      "listendekilerGizli": "Listendekiler gizli",
+      "listendekilerHaritada": "Listendekiler haritada ✓ ile",
+      "listendekilerHaritadaEtiket": "Listendekiler haritada tikle işaretli",
       "satirIpucu": "Yer kartını açar."
     },
     "v38": {

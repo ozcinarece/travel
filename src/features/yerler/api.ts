@@ -187,6 +187,14 @@ export function useSaatOnbellegi(etkin = true): number {
   return useSyncExternalStore(etkin ? hafifOnbellek.abone : aboneYok, etkin ? hafifOnbellek.saatAnlik : sifir, etkin ? hafifOnbellek.saatAnlik : sifir);
 }
 
+/**
+ * #1065 KK8: ortak önbelleğe yeni bir yer adı girdikçe yeniden çizdirir (istek atmaz). Dönen sayı önbelleğin ad sürümü;
+ * `hafifOnbellek.oku(id)?.ad` okuyan hesaplar (ör. sihirbazdaki listedeki yerin pin adı) bunu bağımlılık olarak kullanır.
+ */
+export function useAdOnbellegi(): number {
+  return useSyncExternalStore(hafifOnbellek.adAbone, hafifOnbellek.adAnlik, hafifOnbellek.adAnlik);
+}
+
 /** Ekranın gösterdiği alanlar → önbellek grupları. `puan`: puan ya da "şu an açık" gösteriliyor mu (KK3). */
 export type HafifIhtiyac = { puan: boolean; saatler?: boolean; foto?: boolean };
 function gruplar(i: HafifIhtiyac): AlanGrubu[] {
