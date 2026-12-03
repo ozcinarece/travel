@@ -389,15 +389,16 @@ export class YorumSiniri extends Error {
 }
 
 /**
- * #80 KK8 / #142 KK3: yorumlar yalnız sekmeye dokununca istenir; aynı oturumda cihazda tutulur (ikinci açılışta istek yok),
- * DB'ye yazılmaz (PRD §7). Sınır doluysa YorumSiniri (önbelleğe girmez; sonraki açılışta yeniden denenir).
+ * #80 KK8 / #142 KK3: yorumlar yalnız sekmeye dokununca istenir; aynı oturumda bellekte tutulur (ikinci açılışta istek yok),
+ * diske ve DB'ye yazılmaz (PRD §7). #970 KK1: diğer Google sorguları gibi en çok 24 saat (sonsuz değil).
+ * Sınır doluysa YorumSiniri (önbelleğe girmez; sonraki açılışta yeniden denenir).
  */
 export function useYorumlar(placeId: string | undefined, acik: boolean) {
   return useQuery({
     queryKey: ['yorumlar', placeId],
     enabled: !!placeId && acik,
-    staleTime: Infinity,
-    gcTime: Infinity,
+    staleTime: 24 * 60 * 60 * 1000,
+    gcTime: 24 * 60 * 60 * 1000,
     retry: (n, e) => !(e instanceof YorumSiniri) && birKezDene(n, e),
     queryFn: async () => {
       const cevap = await cagir<YorumOzeti | { sinir: true }>('places-reviews', { id: placeId });

@@ -7,6 +7,7 @@ import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { oturumAnahtari, tekOku } from '../_shared/oturum.ts';
 import { sayacli } from '../_shared/sayac.ts';
 import { sinirKontrol } from '../_shared/sinir.ts';
+import { PLACES_FULL_SINIRLARI, siraylaSinir } from '../_shared/sinirSirasi.ts';
 
 type Istek = { id: string; tz?: string; sessionToken?: string };
 
@@ -14,17 +15,18 @@ Deno.serve(sayacli('places-full', async (istek) => {
   const k = await kullaniciDogrula(istek);
   if (k instanceof Response) return k;
   const g = await govde<Istek>(istek);
-  if (typeof g.id !== 'string' || !g.id) return hata('id gerekli');
+  // #970 KK3: daraltma kapanışa (detay) taşınmaz; kimlik sabite alınır (deno check).
+  const id = g.id;
+  if (typeof id !== 'string' || !id) return hata('id gerekli');
   const tz = typeof g.tz === 'string' && g.tz.length < 64 ? g.tz : undefined;
   const oturum = oturumAnahtari(g.sessionToken);
   try {
     const sonuc = await tekOku({
       oturum,
-      sinir: async () =>
-        (await sinirKontrol(k, 'details')) ??
-        // #226: tamDetay ilk fotoğrafı ayrıca Place Photo ile URI'ye çeviriyor (fotoUri); o istek de Photo kovasından düşülür.
-        (await sinirKontrol(k, 'photo')),
-      detay: (o) => tamDetay(g.id, tz, o),
+      // #226: tamDetay ilk fotoğrafı ayrıca Place Photo ile URI'ye çeviriyor (fotoUri); o istek de Photo kovasından düşülür.
+      // #970 KK2: places-light'taki sıra — önce Photo, sonra Details; Photo'ya sığmayan istek Details hakkını boşuna yakmaz.
+      sinir: () => siraylaSinir(PLACES_FULL_SINIRLARI, (kategori) => sinirKontrol(k, kategori)),
+      detay: (o) => tamDetay(id, tz, o),
     });
     if ('red' in sonuc) return sonuc.red;
     return json({ yer: sonuc.deger });
