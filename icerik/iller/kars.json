@@ -1,7 +1,7 @@
 {
   "il": "Kars",
   "slug": "kars",
-  "guncelleme": "2026-11-20",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -40,7 +40,8 @@
       "ilce": "Merkez",
       "merkeze_km": 1,
       "neden": "10. yüzyıl Bagratlı kilisesi; kubbe kasnağında on iki havarinin kabartması",
-      "place_id": "ChIJy5OufOiOaUARMoxjaCWg0AY"
+      "place_id": "ChIJy5OufOiOaUARMoxjaCWg0AY",
+      "osm": "way/547018564"
     },
     {
       "sira": 4,
@@ -335,6 +336,55 @@
       "merkeze_km": 90,
       "neden": "Kayalara kazınmış av ve dans sahneleri; Aras vadisinin en eski izlerinden",
       "place_id": "ChIJ0dcRoQHDa0ARcFqqbxqSo1M"
+    },
+    {
+      "sira": 27,
+      "ad": "Cuma Hamamı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Kars Çayı kıyısındaki Osmanlı hamamlarından biri; Taş Köprü'den yürüyerek kalıntısına var",
+      "osm": "way/293230529"
+    },
+    {
+      "sira": 28,
+      "ad": "Kars Osmanlı-Rus Mevzileri",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 4,
+      "neden": "Kenti savunan tabya ve siper hatlarından biri; Harp Tarihi Müzesi'nden sonra yerinde gör",
+      "osm": "way/562557084"
+    },
+    {
+      "sira": 29,
+      "ad": "Oklava Ev Yemekleri",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Çarşının içinde yöresel ev yemekleri; öğlen tencere yemeğiyle hızlı bir sofra",
+      "osm": "node/9729696607"
+    },
+    {
+      "sira": 30,
+      "ad": "Tarihi Lokomotif 55011",
+      "kategori": "tarih",
+      "amaclar": [
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Gar yakınında sergilenen buharlı lokomotif; trenle gelenler için kısa bir fotoğraf durağı",
+      "osm": "way/1411165656"
     }
   ]
 }
