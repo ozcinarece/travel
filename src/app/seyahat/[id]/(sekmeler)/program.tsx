@@ -75,7 +75,7 @@ import { gizliyleSiradakiId, gunIlerlemesi, gunIlerlemesiEtiketi } from '@/featu
 import { bacakAnahtari, useBacakModlari, useBacakModuKaydet, useDurakGuncelle, useGunGuncelle, useSiraYaz, varislariTemizle, type MatrisNoktasi } from '@/features/program/sorgular';
 import { gunDuraklari, saatKisa, useGunProgrami, useSimdi } from '@/features/program/useProgram';
 import { useProgramVerisi } from '@/features/program/useProgramVerisi';
-import { UYARI_SATIRI_EN_COK_SATIR, UYARI_SATIRI_MIN, uyariSatiriPayi } from '@/features/program/uyariSatiri';
+import { UYARI_SATIRI_EN_COK_SATIR, UYARI_SATIRI_MIN, haritaUyarisiAnahtari, uyariSatiriPayi } from '@/features/program/uyariSatiri';
 import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
 import { geziyeGit } from '@/features/gezi/gezinti';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
@@ -1135,12 +1135,8 @@ function ProgramSekmesi({
     </View>
   );
   // #926 KK4: yürüyüş süreleri ve yol çizgisi birlikte alınamadıysa (429'da ikisi de) tek satır.
-  const haritaUyarisi =
-    verisi.matrisHata && yolCizgisiNotu
-      ? t(verisi.matrisSiniri ? 'program.yuruyusYolSinir' : 'program.yuruyusYolHata')
-      : verisi.matrisHata
-        ? t(verisi.matrisSiniri ? 'yerler.gunlukSinir' : 'program.yuruyusHata')
-        : yolCizgisiNotu;
+  const haritaUyarisiK = haritaUyarisiAnahtari({ matrisHata: verisi.matrisHata, matrisSiniri: verisi.matrisSiniri, yolCizgisiHata: !!yolCizgisiNotu });
+  const haritaUyarisi = haritaUyarisiK ? t(haritaUyarisiK) : null;
   const ustUyari = (haritaUyarisi ? uyariSatiriPayi(uyariSatiriH) : 0) + (hata ? 20 : 0) + (bugun && izin === 'reddedildi' ? 66 : 0); // #242: izin uyarısı 44 pt düğmeli satır + 6 üst boşluk
   const govde = (yukseklik: number) =>
     panel === 'katli' || !gun || !prog ? null : (

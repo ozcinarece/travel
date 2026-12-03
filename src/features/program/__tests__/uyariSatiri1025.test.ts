@@ -4,7 +4,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import tr from '../../../i18n/tr.json';
-import { UYARI_SATIRI_EN_COK_SATIR, UYARI_SATIRI_MIN, uyariSatiriPayi } from '../uyariSatiri';
+import { UYARI_SATIRI_EN_COK_SATIR, UYARI_SATIRI_MIN, haritaUyarisiAnahtari, uyariSatiriPayi } from '../uyariSatiri';
 
 const program = (tr as unknown as { program: Record<string, string> }).program;
 const UYARI_ANAHTARLARI = ['yuruyusHata', 'yolCizgisiHata', 'yuruyusYolHata', 'yuruyusYolSinir'] as const;
@@ -43,4 +43,18 @@ describe('#1025 KK4: iki satıra inebilir, pay en az 20 pt', () => {
     expect(kaynak).toMatch(/haritaUyarisi \? uyariSatiriPayi\(uyariSatiriH\) : 0/);
     expect(kaynak).not.toMatch(/haritaUyarisi \? 20 : 0/);
   });
+});
+
+describe('#1025: uyarı satırı anahtar seçimi', () => {
+  const k = (matrisHata: boolean, matrisSiniri: boolean, yolCizgisiHata: boolean) => haritaUyarisiAnahtari({ matrisHata, matrisSiniri, yolCizgisiHata });
+  it('hata yoksa satır yok', () => expect(k(false, false, false)).toBeNull());
+  it('ikisi birden: tek satır; sınırda çözüm cümlesi', () => {
+    expect(k(true, false, true)).toBe('program.yuruyusYolHata');
+    expect(k(true, true, true)).toBe('program.yuruyusYolSinir');
+  });
+  it('yalnız süreler', () => {
+    expect(k(true, false, false)).toBe('program.yuruyusHata');
+    expect(k(true, true, false)).toBe('yerler.gunlukSinir');
+  });
+  it('yalnız yol çizgisi', () => expect(k(false, false, true)).toBe('program.yolCizgisiHata'));
 });
