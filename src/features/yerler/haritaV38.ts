@@ -9,7 +9,7 @@ import { t } from '@/i18n';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { mesafeMetni } from '@/lib/mesafe';
 
-import { digerEslemesi } from '../../../supabase/functions/_shared/digerYerler';
+import { digerEslemesi, digerSekmesindeMi } from '../../../supabase/functions/_shared/digerYerler';
 
 import type { DigerAlani, DigerYer } from './api';
 import type { Bolge, V24Yer } from './haritaV24';
@@ -52,13 +52,16 @@ export function digerSekmesi(kategori: IlSekmesi): string | null {
 // ---------------------------------------------------------------- KK8 tekrar yok
 
 /**
- * KK8: önerilerimizde (`oneriler`: bu ekranın bütün öneri kimlikleri, sekmeden bağımsız) ya da listede olan yer "diğer
- * yerler"de çıkmaz; aynı yer iki kez gelmez. Sıra (Google popülerliği) korunur.
+ * KK6 · KK8: bölgenin tek cevabından (bütün türler) seçili sekmenin satırları — sekmeye girmeyen birincil tip düşer (eşleme tek
+ * yerde, `digerSekmesindeMi`); önerilerimizde (`oneriler`: bu ekranın bütün öneri kimlikleri, sekmeden bağımsız) ya da listede
+ * olan yer çıkmaz; aynı yer iki kez gelmez. Sıra (Google popülerliği) korunur. Sekme yoksa (bölümsüz sekme) boş.
  */
-export function digerSatirlari(yerler: readonly DigerYer[], oneriler: ReadonlySet<string>, listede: (placeId: string) => boolean): DigerYer[] {
+export function digerSatirlari(yerler: readonly DigerYer[], sekme: string | null, oneriler: ReadonlySet<string>, listede: (placeId: string) => boolean): DigerYer[] {
+  if (!sekme) return [];
   const goruldu = new Set<string>();
   return yerler.filter((y) => {
     if (!y.place_id || goruldu.has(y.place_id) || oneriler.has(y.place_id) || listede(y.place_id)) return false;
+    if (!digerSekmesindeMi(sekme, y.primary_type)) return false;
     goruldu.add(y.place_id);
     return true;
   });
@@ -92,4 +95,21 @@ export function digerAltMetni(y: DigerYer, otel: Konum | null, merkez: Konum | n
 export function digerEsigi(p: { istendi: boolean; hal: 'kisa' | 'yarim' | 'tam'; kartAcik: boolean; ayracY: number | null; gorunenH: number }): number | null {
   if (p.istendi || p.hal === 'kisa' || p.kartAcik || p.ayracY === null || p.gorunenH <= 0) return null;
   return p.ayracY - p.gorunenH;
+}
+
+/**
+ * KK7 (inceleme düzeltmesi): ayracın liste içeriğindeki üstü. Bölüm FlatList'in altlığıdır ve listenin kendi sarmalayıcısında
+ * durur (kendi `layout.y`'si hep 0); yeri içerik yüksekliğinden: içerik − alt pay (dolgu) − bölümün yüksekliği. Ölçülmeden null.
+ */
+export function digerAyracY(p: { icerikH: number; altPay: number; bolumH: number }): number | null {
+  if (p.icerikH <= 0 || p.bolumH <= 0) return null;
+  return Math.max(0, p.icerikH - p.altPay - p.bolumH);
+}
+
+/**
+ * Başlığın sağındaki "+ yakındaki her yer": bölüm yüklenirken ve doluyken; boş ya da hatalıyken yazmaz (kanvasta yalnız dolu
+ * hal çizili, `Harita_v38_TumYerler`).
+ */
+export function digerBaslikGorunur(durum: 'bekliyor' | 'hata' | 'hazir', satirSayisi: number): boolean {
+  return durum === 'bekliyor' || (durum === 'hazir' && satirSayisi > 0);
 }

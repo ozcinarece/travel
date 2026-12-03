@@ -22,8 +22,8 @@ type Props = {
   satirlar: readonly DigerSatiri[];
   /** Ekleme sürerken düğmesi çarklı satırlar. */
   mesgul: ReadonlySet<string>;
-  /** Ayracın liste içeriğindeki konumu (KK7 tembel yükleme eşiği). */
-  onAyracKonumu: (y: number) => void;
+  /** Bölümün yüksekliği: ayracın listedeki yeri içerik boyundan bununla bulunur (KK7 tembel yükleme eşiği). */
+  onYukseklik: (h: number) => void;
   onSatirBas: (y: DigerYer) => void;
   onEkle: (y: DigerYer) => void;
 };
@@ -32,10 +32,10 @@ type Props = {
  * KK5 · KK7 · KK9: bölüm. Hazır ve boşsa hiç çizilmez (yalnız ayraç kalmasın). Günlük Google sınırı ya da başka hata: ayraç
  * altında "Şu an gösterilemiyor" (kanvasta çizimi yok: listenin boş metni biçimi). Yüklenirken listenin çarkı.
  */
-export const DigerYerlerBolumu = memo(function DigerYerlerBolumu({ durum, satirlar, mesgul, onAyracKonumu, onSatirBas, onEkle }: Props) {
+export const DigerYerlerBolumu = memo(function DigerYerlerBolumu({ durum, satirlar, mesgul, onYukseklik, onSatirBas, onEkle }: Props) {
   if (durum === 'hazir' && satirlar.length === 0) return null;
   return (
-    <View testID="diger-bolum" onLayout={(e: LayoutChangeEvent) => onAyracKonumu(e.nativeEvent.layout.y)}>
+    <View testID="diger-bolum" onLayout={(e: LayoutChangeEvent) => onYukseklik(e.nativeEvent.layout.height)}>
       <View testID="diger-ayrac" accessible accessibilityRole="header" accessibilityLabel={t('kesfet.v38.digerBaslikEtiket')} style={s.ayrac}>
         <Text style={s.ayracMetin} numberOfLines={1}>
           {t('kesfet.v38.digerBaslik')}

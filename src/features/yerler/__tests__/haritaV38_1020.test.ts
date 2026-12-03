@@ -3,7 +3,7 @@
 // Bütün kimlikler ve adlar uydurmadır (Google cevabı değil).
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
-import { digerAlani, digerAltMetni, digerEsigi, digerSatirlari, digerSekmesi, DIGER_EN_AZ_M, DIGER_EN_COK_M } from '@/features/yerler/haritaV38';
+import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi, DIGER_EN_AZ_M, DIGER_EN_COK_M } from '@/features/yerler/haritaV38';
 import type { V24Yer } from '@/features/yerler/haritaV24';
 
 import { DIGER_SEKMELERI, digerEslemesi, digerSekmesindeMi, digerSuz } from '../../../../supabase/functions/_shared/digerYerler';
@@ -104,6 +104,21 @@ describe('KK7: alan (bölge merkezi ve yarıçapı)', () => {
   });
 });
 
+describe('KK7: ayracın yeri (inceleme düzeltmesi)', () => {
+  it('içerik yüksekliği − alt pay − bölüm yüksekliği; ölçülmeden null', () => {
+    expect(digerAyracY({ icerikH: 1000, altPay: 16, bolumH: 300 })).toBe(684);
+    expect(digerAyracY({ icerikH: 0, altPay: 16, bolumH: 300 })).toBeNull();
+    expect(digerAyracY({ icerikH: 1000, altPay: 16, bolumH: 0 })).toBeNull();
+  });
+
+  it('başlıkta "+ yakındaki her yer" yüklenirken ve doluyken; boş ya da hatalıyken yok', () => {
+    expect(digerBaslikGorunur('bekliyor', 0)).toBe(true);
+    expect(digerBaslikGorunur('hazir', 3)).toBe(true);
+    expect(digerBaslikGorunur('hazir', 0)).toBe(false);
+    expect(digerBaslikGorunur('hata', 0)).toBe(false);
+  });
+});
+
 describe('KK7: tembel eşik', () => {
   it('kısa yükseklikte, kart açıkken, ölçülmeden ya da zaten istenmişse denetim yok', () => {
     const t = { istendi: false, hal: 'yarim' as const, kartAcik: false, ayracY: 300, gorunenH: 400 };
@@ -120,8 +135,22 @@ describe('KK8 · KK5: satırlar', () => {
   const G = (id: string, primary_type: string | null, lat = 40.0, lng = 31.0) => ({ place_id: id, ad: id, lat, lng, primary_type });
 
   it('önerilerde ya da listede olan ve tekrar eden yer çıkmaz; sıra korunur', () => {
-    const s = digerSatirlari([G('a', 'cafe'), G('oneri', 'museum'), G('liste', 'park'), G('a', 'cafe'), G('b', 'park')], new Set(['oneri']), (id) => id === 'liste');
+    const s = digerSatirlari([G('a', 'cafe'), G('oneri', 'museum'), G('liste', 'park'), G('a', 'cafe'), G('b', 'park')], 'hepsi', new Set(['oneri']), (id) => id === 'liste');
     expect(s.map((y) => y.place_id)).toEqual(['a', 'b']);
+  });
+
+  it('KK6: bölgenin tek cevabı istemcide sekmeye göre süzülür (aynı eşleme); bölümsüz sekmede boş', () => {
+    const yerler = [G('k', 'cafe'), G('r', 'restaurant'), G('m', 'museum'), G('c', 'mosque'), G('p', 'park'), G('d', 'clothing_store'), G('h', 'dentist')];
+    const yok = () => false;
+    const ids = (sekme: string | null) => digerSatirlari(yerler, sekme, new Set(), yok).map((y) => y.place_id);
+    expect(ids('hepsi')).toEqual(['k', 'r', 'm', 'c', 'p', 'd']);
+    expect(ids('yemek')).toEqual(['r']);
+    expect(ids('tatli_kahve')).toEqual(['k']);
+    expect(ids('tarih')).toEqual(['m', 'c']);
+    expect(ids('muze')).toEqual(['m']);
+    expect(ids('doga')).toEqual(['p']);
+    expect(ids('carsi')).toEqual(['d']);
+    expect(ids(null)).toEqual([]);
   });
 
   it('"tür · otele km" (süre yok); 1 km altı metre; otel yoksa merkeze; tip yoksa "Mekan"', () => {

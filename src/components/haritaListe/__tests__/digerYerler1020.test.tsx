@@ -77,7 +77,16 @@ function kur(ek: Partial<Parameters<typeof HaritaListe>[0]> = {}) {
 
 const tutamak = () => screen.getByTestId('v33-tutamak');
 /** Bölümün ayracı listenin içinde `y`'de ölçülür (liste kısa: kaymadan görünür). */
-const ayracOlc = (y = 120) => act(() => screen.queryByTestId('diger-bolum')?.props.onLayout({ nativeEvent: { layout: { x: 0, y, width: 390, height: 40 } } }));
+/**
+ * Bölümün ayracı listenin içinde `y`'de: gerçek FlatList'teki gibi bölümün kendi `layout.y`'si 0 (altlık kendi sarmalayıcısında),
+ * yeri listenin içerik boyundan (`onContentSizeChange`) çıkar — içerik = y + bölüm (300) + alt pay (16).
+ */
+const BOLUM_H = 300;
+const ayracOlc = (y = 120) =>
+  act(() => {
+    screen.queryByTestId('diger-bolum')?.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: BOLUM_H } } });
+    fireEvent(screen.getByTestId('v33-liste'), 'contentSizeChange', 390, y + BOLUM_H + 16);
+  });
 const bekle = async () => {
   await act(async () => {
     await Promise.resolve();
@@ -94,7 +103,7 @@ beforeEach(() => {
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation(() => ({ remove: () => undefined }));
   qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   mockInvoke.mockReset();
-  mockInvoke.mockImplementation(async (_ad, o) => ({ data: { yerler: CEVAP.filter((y) => o.body.diger !== 'yemek' || y.primary_type === 'restaurant') }, error: null }));
+  mockInvoke.mockImplementation(async () => ({ data: { yerler: CEVAP }, error: null }));
 });
 afterEach(() => {
   qc.clear();
@@ -169,40 +178,53 @@ describe('#1020 Yakındaki diğer yerler', () => {
     expect(haritadan.onEkle).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'g-kafe', ad: 'Deneme Kafe', lat: 40.745, lng: 31.62, primary_type: 'cafe', puan: null, saatler: [], fotolar: [], foto_uri: null }));
   });
 
-  it('KK6 · KK9: sekme değişince o sekme istenir; aynı bölge + sekmeye dönüşte yeni çağrı yok', async () => {
+  it('KK7 (inceleme): bölümün kendi layout.y\'si 0 olsa da (gerçek FlatList) içerik uzunsa kaydırmadan istek yok; sekme ve hap değişimi de istemez', async () => {
     const r = kur();
     fireEvent.press(tutamak());
-    ayracOlc();
+    act(() => screen.getByTestId('diger-bolum').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: BOLUM_H } } }));
+    await bekle();
+    expect(digerCagrilari()).toHaveLength(0);
+    act(() => fireEvent(screen.getByTestId('v33-liste'), 'contentSizeChange', 390, 5000));
     await bekle();
     r.yeniden({ kategori: 'yemek' });
-    ayracOlc(80);
     await bekle();
-    expect(digerCagrilari().map(([, o]) => o.body.diger)).toEqual(['hepsi', 'yemek']);
-    r.yeniden({ kategori: null });
-    ayracOlc(120);
+    expect(digerCagrilari()).toHaveLength(0);
+    // Ayraç görünen alana girince (içerik kısalınca; kaydırma eşiği UI iş parçacığında, web görüntüsünde gerçek FlatList'le
+    // denendi) bir kez istenir.
+    act(() => fireEvent(screen.getByTestId('v33-liste'), 'contentSizeChange', 390, 200 + BOLUM_H + 16));
     await bekle();
-    r.yeniden({ kategori: 'yemek' });
-    ayracOlc(80);
-    await bekle();
-    expect(digerCagrilari()).toHaveLength(2);
+    expect(digerCagrilari()).toHaveLength(1);
   });
 
-  it('KK9: boş dönen sekme de yeniden istenmez (bölüm çizilmez)', async () => {
-    mockInvoke.mockImplementation(async (_ad, o) => ({ data: { yerler: o.body.diger === 'yemek' ? [] : CEVAP }, error: null }));
+  it('KK6 · KK9: bölge başına TEK çağrı (bütün türler); sekme istemcide süzer, sekme değişimi yeni çağrı yapmaz', async () => {
     const r = kur();
     fireEvent.press(tutamak());
     ayracOlc();
     await bekle();
+    expect(screen.getByTestId('diger-g-muze')).toBeTruthy();
     r.yeniden({ kategori: 'yemek' });
-    ayracOlc(80);
+    await bekle();
+    expect(screen.getByTestId('diger-g-lokanta')).toBeTruthy();
+    expect(screen.queryByTestId('diger-g-muze')).toBeNull();
+    expect(screen.queryByTestId('diger-g-kafe')).toBeNull();
+    r.yeniden({ kategori: 'tatli_kahve' });
+    await bekle();
+    expect(screen.getByTestId('diger-g-kafe')).toBeTruthy();
+    r.yeniden({ kategori: null });
+    await bekle();
+    expect(digerCagrilari().map(([, o]) => o.body.diger)).toEqual(['hepsi']);
+  });
+
+  it('KK5: sekmede Google yeri yoksa bölüm çizilmez ve başlıkta "+ yakındaki her yer" yazmaz', async () => {
+    const r = kur();
+    fireEvent.press(tutamak());
+    ayracOlc();
+    await bekle();
+    expect(screen.getByText(t('kesfet.v38.yakindakiHerYer'))).toBeTruthy();
+    r.yeniden({ kategori: 'doga' });
     await bekle();
     expect(screen.queryByTestId('diger-ayrac')).toBeNull();
-    r.yeniden({ kategori: null });
-    ayracOlc(120);
-    await bekle();
-    r.yeniden({ kategori: 'yemek' });
-    await bekle();
-    expect(digerCagrilari().map(([, o]) => o.body.diger)).toEqual(['hepsi', 'yemek']);
+    expect(screen.queryByText(t('kesfet.v38.yakindakiHerYer'))).toBeNull();
   });
 
   it('KK6: Manzara sekmesinde (KK6 eşlemesinde yok) bölüm ve istek yok', async () => {
@@ -222,6 +244,7 @@ describe('#1020 Yakındaki diğer yerler', () => {
     await bekle();
     expect(screen.getByTestId('diger-gosterilemiyor')).toHaveTextContent(t('kesfet.v38.gosterilemiyor'));
     expect(digerCagrilari()).toHaveLength(1);
+    expect(screen.queryByText(t('kesfet.v38.yakindakiHerYer'))).toBeNull();
   });
 
   it('KK7: elle gezinmede (bölge seçili değil) ve haritadan ekleme olmayan ekranda bölüm yok', () => {

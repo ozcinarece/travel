@@ -464,28 +464,31 @@ export function useYerFotolari(placeIds: string[]) {
  */
 export type DigerYer = { place_id: string; ad: string; lat: number; lng: number; primary_type: string | null };
 
-/** Bölüm isteğinin alanı: bölge merkezi ve yarıçapı; `anahtar` aynı bölgeyi tanır (KK9: aynı bölge + sekme tek çağrı). */
+/** Bölüm isteğinin alanı: bölge merkezi ve yarıçapı; `anahtar` aynı bölgeyi tanır (KK9: bölge başına tek çağrı). */
 export type DigerAlani = { anahtar: string; merkez: { lat: number; lng: number }; yaricapM: number };
 
-export async function digerYerleri(alan: DigerAlani, sekme: string): Promise<DigerYer[]> {
-  const cevap = await cagir<{ yerler: DigerYer[] }>('places-nearby', { merkez: { lat: alan.merkez.lat, lng: alan.merkez.lng }, yaricapM: alan.yaricapM, diger: sekme });
+/** Bölgenin bütün türleri (`hepsi`); sekme süzgeci istemcide (`haritaV38.digerSatirlari`, eşleme `_shared/digerYerler.ts`). */
+export async function digerYerleri(alan: DigerAlani): Promise<DigerYer[]> {
+  const cevap = await cagir<{ yerler: DigerYer[] }>('places-nearby', { merkez: { lat: alan.merkez.lat, lng: alan.merkez.lng }, yaricapM: alan.yaricapM, diger: 'hepsi' });
   return Array.isArray(cevap.yerler) ? cevap.yerler : [];
 }
 
 /**
- * KK7 · KK9: bölüm görününce (`etkin`) bir kez istenir; ekran açıkken aynı bölge + sekme yeniden istenmez (`staleTime` sonsuz,
- * odak / yeniden bağlanma yenilemez). 429 (günlük sınır) yeniden denenmez: bölüm "Şu an gösterilemiyor".
+ * KK7 · KK9: bölüm görününce (`etkin`) bir kez istenir; ekran açıkken aynı bölge yeniden istenmez — sekme değişse de (`staleTime`
+ * sonsuz, odak / yeniden bağlanma yenilemez). Hata halindeki sorgu yeniden kurulunca da denenmez (`retryOnMount: false`). 429
+ * (günlük sınır) yeniden denenmez: bölüm "Şu an gösterilemiyor".
  */
-export function useDigerYerler(alan: DigerAlani | null, sekme: string | null, etkin: boolean) {
+export function useDigerYerler(alan: DigerAlani | null, etkin: boolean) {
   return useQuery({
-    queryKey: ['diger-yerler', alan?.anahtar ?? null, sekme],
-    enabled: etkin && !!alan && !!sekme,
+    queryKey: ['diger-yerler', alan?.anahtar ?? null],
+    enabled: etkin && !!alan,
     staleTime: Infinity,
     gcTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     refetchOnMount: false,
+    retryOnMount: false,
     retry: birKezDene,
-    queryFn: () => digerYerleri(alan!, sekme!),
+    queryFn: () => digerYerleri(alan!),
   });
 }
