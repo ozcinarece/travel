@@ -197,7 +197,7 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                       onKutu={m.getiren_id && !benim ? () => (degisir ? onKimGetirecek(m) : onKimGetiriyor(m)) : undefined}
                       // #1032 KK1: yöneticide kutu bir eylem (düğme, hapla aynı ipucu ve basma tepkisi); diğer üyede yalnız gösterge.
                       // Etiket hapınkinden ayrı ("Kim getirecek? · Çadır"): ekran okuyucu aynı adlı iki düğme duymasın.
-                      kutuEylem={m.getiren_id && !benim && degisir ? `${t('canta.kim.soru')} · ${m.ad}` : undefined}
+                      kutuEylem={m.getiren_id && !benim && degisir ? t('canta.ortak.kutuEtiketi', { ad: m.ad }) : undefined}
                       sag={
                         !m.getiren_id ? (
                           <>
@@ -374,7 +374,7 @@ function Satir({
               accessibilityRole="button"
               accessibilityLabel={kutuEylem}
               accessibilityHint={t('canta.v37.hapIpucu')}
-              style={({ pressed }) => [s.kutuAlani, pressed && { opacity: 0.7 }]}
+              style={({ pressed }) => [s.kutuAlani, s.kutuDugmeAlani, pressed && { opacity: 0.7 }]}
               testID={`kutu-eylem-${m.id}`}>
               {kutu}
             </Pressable>
@@ -415,6 +415,8 @@ const s = StyleSheet.create({
   sol: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28, marginVertical: -8, paddingVertical: 8, marginLeft: -16, paddingLeft: 16 },
   // #1032 KK1: kutu kardeş düğmeyken ad alanı sol dolguya taşmaz (taşan alan kutunun).
   solKutusuz: { marginLeft: 0, paddingLeft: 0 },
+  // Öz-inceleme: kutu düğmesinin alanı ada kadar uzar (aradaki 12 pt boşta kalmasın); görünüm aynı.
+  kutuDugmeAlani: { marginRight: -12, paddingRight: 12 },
   kutuAlani: { marginVertical: -12, paddingVertical: 12, marginLeft: -16, paddingLeft: 16, marginRight: -6, paddingRight: 6 },
   ad: { flex: 1, fontFamily: yazi.normal, fontSize: 15, color: renk.metin },
   adCantada: { textDecorationLine: 'line-through', color: cantaV20.ikincil },

@@ -1809,6 +1809,7 @@ describe('#800 Parça 2 · ortak liste', () => {
     fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (3)' }));
     const kutu = screen.getByRole('button', { name: 'Kim getirecek? · Çadır' });
     expect(kutu.props.accessibilityHint).toBe('Değiştirmek için iki kez dokun');
+    expect(StyleSheet.flatten(screen.getByTestId('kutu-eylem-o2').props.style)).not.toHaveProperty('opacity');
     expect(screen.getByTestId('kutu-eylem-o2')).toBeTruthy();
     expect(screen.queryByTestId('kutu-gosterge-o2')).toBeNull();
     // Hap etiketiyle çakışmaz: "Çadır, Mert getiriyor" tek düğme.

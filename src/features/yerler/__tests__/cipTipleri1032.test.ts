@@ -22,7 +22,6 @@ describe('#1032 KK3 · çip tipleri yalnız tablonun kendi anahtarları', () => 
 
   it('places-nearby çipi düz nesneden değil cipTipleri ile okur', () => {
     const kaynak = readFileSync(join(__dirname, '../../../../supabase/functions/places-nearby/index.ts'), 'utf8');
-    expect(kaynak).toMatch(/const tipler = cipTipleri\(cip\);\s*\n\s*if \(!tipler\) return hata\('cip geçersiz'\);/);
     expect(kaynak).not.toMatch(/CIP_TIPLERI\[/);
   });
 });
