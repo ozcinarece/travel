@@ -1,9 +1,10 @@
 // #869 KK7 (UX önerileri kanvası r39 `Profil_v28_Geziler`, not `nProf28`; not görselin önüne geçer): Profil › Geziler zaman
 // çizelgesi. Üstte yıl süzgeci (Tümü, yıllar) ve sağda "N gezi"; sol kenarda kesik çizgi üzerinde tarih rozetleri (AY / YY;
 // gelecek gezide kesik kenar). Kart: "Yaklaşan · N gün" (gelecek gezi), ad ve gün sayısı; açıklama = ilk 3 durak adı (görseldeki
-// serbest cümle yok); 3 karo (sohbet fotoğrafları → hazır gezi kapağı → gün renkli boş karo; Google fotoğrafı yok); altta
-// "N durak · tarih aralığı" ve yüzler. Karta dokununca gezi açılır (izleyen o gezinin üyesiyse). Kendi profilinde sağ altta
-// turuncu "+ Yeni gezi" (Kur v11). Renk ve yazı temamızdan (`renk`, `yazi`, Figtree).
+// serbest cümle yok); 3 karo (sohbet fotoğrafları → #895 tek kapak kuralı: hazır gezi kapağı, yoksa şehrin BO kapağı → gün
+// renkli boş karo; Google fotoğrafı yok); altta "N durak · tarih aralığı" ve yüzler. Karta dokununca gezi açılır (izleyen o
+// gezinin üyesiyse). Kendi profilinde sağ altta turuncu "+ Yeni gezi" (Kur v11). Renk ve yazı temamızdan (`renk`, `yazi`,
+// Figtree).
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,9 +13,12 @@ import Svg, { Line } from 'react-native-svg';
 import { Avatar } from '@/components/ui/Avatar';
 import { Foto } from '@/components/ui/Foto';
 import { Ikon } from '@/components/ui/Ikon';
+import { useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import {
+  cizelgeKapagi,
   cizelgeSirasi,
   durakSatiri,
+  fotoBekleniyor,
   geziAltSatiri,
   geziEtiketi,
   geziBasligi,
@@ -69,6 +73,8 @@ export function GezilerSekmesi({ geziler, kendi, sahip, cevrimdisi, altBosluk, o
   // Durak adları istek atılmadan (bizim içeriğimiz + oturum önbelleği); yıl değişince yeniden sorulmaz.
   const durakAdi = useDurakAdlari(tumSirali, cevrimdisi);
   const fotoAdresi = useSohbetFotolari(geziler.flatMap((g) => g.fotolar ?? []));
+  // #895 KK2 · KK3: şehir kapakları (taslak şehir dahil, yalnız kapak alanları); diğer ekranlarla aynı tek istek.
+  const sehirKapaklari = useSehirKapaklari();
   const icerikGenislik = width - SOL - 16;
   const karo = Math.floor((icerikGenislik - 2 * KARO_ARA) / 3);
   // "+ Yeni gezi" (48 pt) son kartın üstüne binmesin.
@@ -110,6 +116,7 @@ export function GezilerSekmesi({ geziler, kendi, sahip, cevrimdisi, altBosluk, o
             kendi={kendi}
             aciklama={durakSatiri(g.duraklar, durakAdi)}
             fotolar={(g.fotolar ?? []).map(fotoAdresi).filter((x): x is string => !!x)}
+            kapak={fotoBekleniyor(g.fotolar, fotoAdresi) ? null : cizelgeKapagi(g, sehirKapaklari.data)}
             onAc={kendi || g.uyesiyim ? () => onAc(g.id) : undefined}
           />
         ))}
@@ -133,6 +140,7 @@ function GeziGirisi({
   kendi,
   aciklama,
   fotolar,
+  kapak,
   onAc,
 }: {
   g: ProfilGezisi;
@@ -143,6 +151,8 @@ function GeziGirisi({
   kendi: boolean;
   aciklama: string | null;
   fotolar: string[];
+  /** #895: hazır gezi kapağı, yoksa şehrin BO kapağı; yoksa null. */
+  kapak: string | null;
   onAc?: () => void;
 }) {
   const rozet = tarihRozeti(g.start_date);
@@ -177,7 +187,7 @@ function GeziGirisi({
         </Text>
       ) : null}
       <View style={s.karolar}>
-        {karolar(fotolar, g.kapak).map((k, i) => (
+        {karolar(fotolar, kapak).map((k, i) => (
           <View key={i} style={[s.karo, { width: karo, height: Math.round(karo * 0.62) }, k.tur === 'bos' && { backgroundColor: k.renk, opacity: 0.16 }]} testID={`gezi-karo-${g.id}-${k.tur}`}>
             {k.tur === 'bos' ? null : <Foto source={{ uri: k.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />}
           </View>

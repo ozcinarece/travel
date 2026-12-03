@@ -1,6 +1,7 @@
 // #869 KK7 (UX önerileri kanvası r39 `Profil_v28_Geziler`, not `nProf28`): Profil › Geziler zaman çizelgesinin saf hesapları ve
-// verisi. Yıl süzgeci, tarih rozeti (AY / YY), "Yaklaşan · N gün", ilk 3 durak adı, 3 karo (sohbet fotoğrafı → hazır gezi kapağı
-// → gün renkli boş karo), "N durak · tarih aralığı". Tarihler seyahatin saat dilimiyle (`trips.tz`), cihaz saatiyle değil.
+// verisi. Yıl süzgeci, tarih rozeti (AY / YY), "Yaklaşan · N gün", ilk 3 durak adı, 3 karo (sohbet fotoğrafı → #895 tek kapak
+// kuralı: hazır gezi kapağı, yoksa şehrin BO kapağı → gün renkli boş karo), "N durak · tarih aralığı". Tarihler seyahatin saat
+// dilimiyle (`trips.tz`), cihaz saatiyle değil.
 //
 // Google'a etki: istek yok (#893 Ürün kararı, maliyet). Durak adı yalnız bizim içeriğimizden (`icerik_mekan_bilgileri`) ve oturumda
 // başka ekranın zaten aldığı places-light önbelleğinden; ikisinde de olmayan durak satırda atlanır. Google fotoğrafı yok:
@@ -9,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { useIcerikMekanDb } from '@/features/icerik/mekanBilgileri';
+import { kapakSec, type SehirKapagi } from '@/features/icerik/sehirKapaklari';
 import { hafifOnbellek } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -98,11 +100,28 @@ export function durakSatiri(duraklar: readonly string[] | undefined, ad: (placeI
   return adlar.length ? adlar.join(t('profilV12.cizelge.ayrac')) : null;
 }
 
+/**
+ * #895 KK2: kartın kapak karosu — tek kapak kuralı (`kapakSec`): gezinin kendi kapağı (hazır geziden kurulduysa o gezinin
+ * kapağı), yoksa şehrin BO kapağı (taslak şehir dahil, `useSehirKapaklari`; eşleşme `sehirEslestir`, adla), yoksa null (gün
+ * renkli boş karo). Sohbet fotoğrafları bundan önce gelir (`karolar`). Google fotoğrafı yok; atıf kartta değil (KK4).
+ */
+export function cizelgeKapagi(g: Pick<ProfilGezisi, 'kapak' | 'sehir'>, sehirler: readonly SehirKapagi[] | undefined): string | null {
+  return kapakSec({ kapak_url: g.kapak }, { ad: g.sehir }, sehirler)?.url ?? null;
+}
+
+/**
+ * #895: kapak karosu, gezinin sohbet fotoğraflarının adresleri gelene kadar gösterilmez (yoksa kapak 1. karoya oturur,
+ * fotoğraflar gelince kayardı). Adres alınamayan fotoğraf beklenmez.
+ */
+export function fotoBekleniyor(yollar: readonly string[] | undefined, adres: (yol: string) => string | null | undefined): boolean {
+  return (yollar ?? []).some((y) => adres(y) === undefined);
+}
+
 export type Karo = { tur: 'foto'; uri: string } | { tur: 'kapak'; uri: string } | { tur: 'bos'; renk: string };
 
 /**
- * 3 karo: önce gezinin sohbet fotoğrafları (imzalı adresi gelenler), boş kalan ilk yere hazır gezi kapağı, kalanlar gün renkli
- * boş karo (1., 2., 3. günün rengi). Google fotoğrafı yok.
+ * 3 karo: önce gezinin sohbet fotoğrafları (imzalı adresi gelenler), boş kalan ilk yere kapak (`cizelgeKapagi`), kalanlar gün
+ * renkli boş karo (1., 2., 3. günün rengi). Google fotoğrafı yok.
  */
 export function karolar(fotoAdresleri: readonly string[], kapak: string | null | undefined): Karo[] {
   const sonuc: Karo[] = fotoAdresleri.slice(0, KARO_SAYISI).map((uri) => ({ tur: 'foto', uri }));
@@ -113,7 +132,8 @@ export function karolar(fotoAdresleri: readonly string[], kapak: string | null |
 
 /**
  * Sohbet fotoğraflarının imzalı adresleri (kova yalnız üyeye açık; sunucu yalnız üyesi olunan gezinin yolunu döner). Bütün
- * yollar tek istekte; adresi alınamayan fotoğraf yok sayılır (karo kapağa ya da boşa düşer).
+ * yollar tek istekte; adresi alınamayan fotoğraf yok sayılır (karo kapağa ya da boşa düşer). Dönen işlev: adres; alınamadıysa
+ * null; cevap henüz gelmediyse undefined (#895: o gezide kapak beklenir, fotoğraflar gelince kayma olmasın).
  */
 export function useSohbetFotolari(yollar: readonly string[]) {
   const sirali = useMemo(() => [...new Set(yollar)].sort(), [yollar]);
@@ -131,7 +151,9 @@ export function useSohbetFotolari(yollar: readonly string[]) {
       return harita;
     },
   });
-  return (yol: string): string | null => q.data?.get(yol) ?? null;
+  // Önceki anahtarın verisi (placeholder) bu yolu bilmiyorsa ya da cevap hiç gelmediyse: bekleniyor.
+  const bekliyor = !q.isError && (!q.data || q.isPlaceholderData);
+  return (yol: string): string | null | undefined => q.data?.get(yol) ?? (bekliyor ? undefined : null);
 }
 
 /**
