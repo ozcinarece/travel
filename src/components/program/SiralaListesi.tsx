@@ -4,7 +4,7 @@ import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, 
 import { SayfaKaydirmasi, useSayfaKaydirma, useSayfaKilidi } from '@/components/ui/sayfaCekme';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
-import { kose, renk, yazi } from '@/theme';
+import { anaV5, kose, renk, yazi } from '@/theme';
 
 /** #53 §5 → #140 (kanvas 11): listedeki durak satırı. */
 export type SiralaSatiri = {
@@ -24,6 +24,8 @@ export type SiralaSatiri = {
   bacak?: { metin: string; ikon: 'yurume' | 'araba'; id?: string };
   /** #140 KK1: varıştan önceki boşluk, sebebiyle ("4 dk serbest · 12:00'de açılıyor"). */
   bosluk?: string | null;
+  /** #1060 KK2: gün detayındaki "Pzt kapalı" uyarısı (#582) alt satırın sonunda; kesilmez, önce `alt` kısalır. */
+  kapali?: string | null;
 };
 
 /** #55 §C8: durak satırı en az 50 px (ad 2 satıra kadar); üstündeki bacak satırı 38 px (30 px hap). */
@@ -308,9 +310,20 @@ function SiraSatiri({
           <Text style={[s.ad, satir.atlandi && s.cizili]} numberOfLines={2}>
             {satir.ad}
           </Text>
-          <Text style={s.alt} numberOfLines={1}>
-            {satir.alt}
-          </Text>
+          {satir.kapali ? (
+            <View style={s.altSatir}>
+              <Text style={[s.alt, s.kisalir]} numberOfLines={1}>
+                {satir.alt}
+              </Text>
+              <Text style={[s.alt, s.kapali]} numberOfLines={1}>
+                {` · ${satir.kapali}`}
+              </Text>
+            </View>
+          ) : (
+            <Text style={s.alt} numberOfLines={1}>
+              {satir.alt}
+            </Text>
+          )}
         </View>
       </Pressable>
       <View {...tutamac?.panHandlers} accessibilityRole="adjustable" accessibilityLabel={t('program.surukle')} style={s.tutamac} hitSlop={6}>
@@ -337,6 +350,10 @@ const s = StyleSheet.create({
   numaraMetin: { fontFamily: yazi.ekstra, fontSize: 13 },
   ad: { fontFamily: yazi.ekstra, fontSize: 15, lineHeight: 19, color: renk.metin },
   alt: { fontFamily: yazi.normal, fontSize: 12, lineHeight: 15, color: renk.ikincil },
+  // #1060 KK2: uyarı Plan gün detayındaki gibi (`PlanListesi` `kapali`) Adım renginde; sığmazsa önce `alt` kısalır.
+  altSatir: { flexDirection: 'row', alignItems: 'center', minWidth: 0 },
+  kisalir: { flexShrink: 1, minWidth: 0 },
+  kapali: { flexShrink: 0, color: anaV5.adim },
   cizili: { textDecorationLine: 'line-through', color: renk.soluk },
   tutamac: { width: 40, minHeight: DURAK_EN_AZ, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   tutulan: {
