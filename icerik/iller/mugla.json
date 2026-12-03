@@ -181,30 +181,6 @@
     },
     {
       "sira": 14,
-      "ad": "Fethiye 12 Adalar tekne turu",
-      "kategori": "aktivite",
-      "amaclar": [
-        "doga",
-        "cocuklu"
-      ],
-      "ilce": "Fethiye",
-      "merkeze_km": 93,
-      "neden": "Fethiye limanından kalkan günlük tekneler körfezdeki adalarda yüzme molası verir"
-    },
-    {
-      "sira": 15,
-      "ad": "Dalyan Kanalı tekne turu",
-      "kategori": "aktivite",
-      "amaclar": [
-        "doga",
-        "cocuklu"
-      ],
-      "ilce": "Ortaca",
-      "merkeze_km": 49,
-      "neden": "Kooperatif tekneleri sazlık kanaldan İztuzu'ya, kaya mezarlarına, çamur banyosuna gider"
-    },
-    {
-      "sira": 16,
       "ad": "Gümüşlük",
       "kategori": "manzara",
       "amaclar": [
@@ -219,7 +195,7 @@
       "place_id": "ChIJAzsf6u10vhQRkgqBDems5do"
     },
     {
-      "sira": 17,
+      "sira": 15,
       "ad": "Amintas Kaya Mezarı",
       "kategori": "tarih",
       "amaclar": [
@@ -232,7 +208,7 @@
       "place_id": "ChIJT2INUF5BwBQROqI6I92vvII"
     },
     {
-      "sira": 18,
+      "sira": 16,
       "ad": "Lagina Hekate Kutsal Alanı",
       "kategori": "tarih",
       "amaclar": [
@@ -245,7 +221,7 @@
       "place_id": "ChIJWXP8g18ZvxQRzDTRfMTeME0"
     },
     {
-      "sira": 19,
+      "sira": 17,
       "ad": "Saburhane ve eski Muğla evleri",
       "kategori": "tarih",
       "amaclar": [
@@ -259,7 +235,7 @@
       "place_id": "ChIJH7fTJPNtvxQRhGLpcp4gILk"
     },
     {
-      "sira": 20,
+      "sira": 18,
       "ad": "Muğla Arastası",
       "kategori": "carsi",
       "amaclar": [
@@ -272,7 +248,7 @@
       "place_id": "ChIJQeZruIttvxQRbic5Z9QZ4g0"
     },
     {
-      "sira": 21,
+      "sira": 19,
       "ad": "Fethiye Salı Pazarı",
       "kategori": "carsi",
       "amaclar": [
@@ -284,7 +260,7 @@
       "neden": "Salı günleri kurulur: köy sebzesi, yaprak sarması, gözleme, reçel ve fırın ekmeği"
     },
     {
-      "sira": 22,
+      "sira": 20,
       "ad": "Mausoleion (Halikarnassos Mozolesi)",
       "kategori": "tarih",
       "amaclar": [
@@ -297,7 +273,7 @@
       "place_id": "ChIJlwmXEkdsvhQR0fktlJphpF4"
     },
     {
-      "sira": 23,
+      "sira": 21,
       "ad": "Tlos Antik Kenti",
       "kategori": "tarih",
       "amaclar": [
@@ -310,7 +286,7 @@
       "place_id": "ChIJv6N-xYNNwBQRJwP5Obd_7Ag"
     },
     {
-      "sira": 24,
+      "sira": 22,
       "ad": "Eski Datça",
       "kategori": "tarih",
       "amaclar": [
@@ -323,7 +299,7 @@
       "place_id": "ChIJsb9C-b8kvhQRiL2XG6I_QQM"
     },
     {
-      "sira": 25,
+      "sira": 23,
       "ad": "Marmaris Kalesi ve Müzesi",
       "kategori": "muze",
       "amaclar": [
@@ -336,7 +312,20 @@
       "place_id": "ChIJgaHLoN29vxQR2YBWDNbMgXE"
     },
     {
-      "sira": 26,
+      "sira": 24,
+      "ad": "Amos Antik Kenti",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Marmaris",
+      "merkeze_km": 51,
+      "neden": "Turunç'un üstündeki burunda Rodoslu kent; tiyatronun sıralarından Kumlubük koyu görünür",
+      "osm": "node/6883632586"
+    },
+    {
+      "sira": 25,
       "ad": "Sakar Geçidi",
       "kategori": "manzara",
       "amaclar": [
@@ -348,7 +337,7 @@
       "place_id": "ChIJgT4680ifvxQRVw5No7ZHh9Q"
     },
     {
-      "sira": 27,
+      "sira": 26,
       "ad": "Orhaniye Kızkumu",
       "kategori": "doga",
       "amaclar": [
@@ -362,7 +351,7 @@
       "place_id": "ChIJ8ZEOkjTGvxQR2bWKvUbuX5c"
     },
     {
-      "sira": 28,
+      "sira": 27,
       "ad": "Beçin Kalesi",
       "kategori": "tarih",
       "amaclar": [
@@ -375,7 +364,7 @@
       "place_id": "ChIJLfXiXnf5vhQRM8Zr-0VK7vc"
     },
     {
-      "sira": 29,
+      "sira": 28,
       "ad": "Euromos Zeus Tapınağı",
       "kategori": "tarih",
       "amaclar": [
@@ -388,7 +377,7 @@
       "place_id": "ChIJq_ZTq-HxvhQRJjPpguLMoZo"
     },
     {
-      "sira": 30,
+      "sira": 29,
       "ad": "Herakleia (Kapıkırı)",
       "kategori": "tarih",
       "amaclar": [
@@ -403,7 +392,7 @@
       "place_id": "ChIJUxpo2V2TvhQR-D64L0ogvYg"
     },
     {
-      "sira": 31,
+      "sira": 30,
       "ad": "Labranda",
       "kategori": "tarih",
       "amaclar": [
@@ -416,7 +405,7 @@
       "place_id": "ChIJ4yYmycPkvhQR-5RUKXhWZ3A"
     },
     {
-      "sira": 32,
+      "sira": 31,
       "ad": "Letoon",
       "kategori": "tarih",
       "amaclar": [
@@ -429,18 +418,7 @@
       "place_id": "ChIJc53BUd8xwBQRqlUKzJSY3dQ"
     },
     {
-      "sira": 33,
-      "ad": "Likya Yolu Ovacık–Faralya etabı",
-      "kategori": "aktivite",
-      "amaclar": [
-        "doga"
-      ],
-      "ilce": "Fethiye",
-      "merkeze_km": 101,
-      "neden": "Kırmızı-beyaz işaretli yolun ilk etabı; Faralya'ya yürürken yamaçtan Ölüdeniz görünür"
-    },
-    {
-      "sira": 34,
+      "sira": 32,
       "ad": "Köyceğiz Gölü ve Sultaniye Kaplıcaları",
       "kategori": "doga",
       "amaclar": [
@@ -454,7 +432,7 @@
       "place_id": "ChIJ5SRw-GCGvxQRD7T3q2rUbXk"
     },
     {
-      "sira": 35,
+      "sira": 33,
       "ad": "Köyceğiz Pazartesi Pazarı",
       "kategori": "carsi",
       "amaclar": [
@@ -467,7 +445,7 @@
       "place_id": "ChIJPfZ3S-5_wBQRdFtvkukmwvc"
     },
     {
-      "sira": 36,
+      "sira": 34,
       "ad": "Zeki Müren Sanat Müzesi",
       "kategori": "muze",
       "amaclar": [
@@ -480,7 +458,7 @@
       "place_id": "ChIJBQsjnm5svhQRJz_yDJJmtw0"
     },
     {
-      "sira": 37,
+      "sira": 35,
       "ad": "Deniz Kaplumbağaları Müzesi (DEKAMER)",
       "kategori": "muze",
       "amaclar": [
@@ -493,7 +471,7 @@
       "place_id": "ChIJwRwSTiCJvxQRmeM4AVnZtsM"
     },
     {
-      "sira": 38,
+      "sira": 36,
       "ad": "Palamutbükü",
       "kategori": "doga",
       "amaclar": [
@@ -508,7 +486,7 @@
       "place_id": "ChIJT_xqXagfvhQRivvK0VmLHOM"
     },
     {
-      "sira": 39,
+      "sira": 37,
       "ad": "Yuvarlakçay",
       "kategori": "yemek",
       "amaclar": [
@@ -520,7 +498,7 @@
       "neden": "Soğuk derenin kıyısında, çınar gölgesindeki masalarda alabalık ve gözleme"
     },
     {
-      "sira": 40,
+      "sira": 38,
       "ad": "Akyaka'da uçurtma sörfü",
       "kategori": "aktivite",
       "amaclar": [
@@ -533,7 +511,7 @@
       "place_id": "ChIJQ3L-KUifvxQRj3q_t0B0dOM"
     },
     {
-      "sira": 41,
+      "sira": 39,
       "ad": "Bodrum Barlar Sokağı",
       "kategori": "aktivite",
       "amaclar": [
@@ -544,7 +522,7 @@
       "neden": "Kaleden Kumbahçe'ye uzanan sahil sokağı; barlar gece yarısından sonra da açık"
     },
     {
-      "sira": 42,
+      "sira": 40,
       "ad": "Babadağ Teleferiği",
       "kategori": "manzara",
       "amaclar": [
@@ -558,7 +536,7 @@
       "place_id": "ChIJOw2EN8JBwBQR-h0UNjKazL0"
     },
     {
-      "sira": 43,
+      "sira": 41,
       "ad": "Gemiler Adası",
       "kategori": "tarih",
       "amaclar": [
@@ -572,7 +550,7 @@
       "place_id": "ChIJ55S91Io_wBQRmuGlN_Qzr1k"
     },
     {
-      "sira": 44,
+      "sira": 42,
       "ad": "Muğla Müzesi",
       "kategori": "muze",
       "amaclar": [
@@ -585,7 +563,7 @@
       "osm": "relation/9685368"
     },
     {
-      "sira": 45,
+      "sira": 43,
       "ad": "Muğla Ulu Camii",
       "kategori": "tarih",
       "amaclar": [
@@ -598,7 +576,7 @@
       "osm": "way/696750115"
     },
     {
-      "sira": 46,
+      "sira": 44,
       "ad": "Kurşunlu Camii",
       "kategori": "tarih",
       "amaclar": [
@@ -611,7 +589,7 @@
       "osm": "way/696499764"
     },
     {
-      "sira": 47,
+      "sira": 45,
       "ad": "Muğla Saat Kulesi",
       "kategori": "tarih",
       "amaclar": [
@@ -624,7 +602,7 @@
       "osm": "node/10241568110"
     },
     {
-      "sira": 48,
+      "sira": 46,
       "ad": "Thera Antik Kenti",
       "kategori": "tarih",
       "amaclar": [
@@ -637,7 +615,7 @@
       "osm": "way/533609267"
     },
     {
-      "sira": 49,
+      "sira": 47,
       "ad": "Ula Göleti",
       "kategori": "doga",
       "amaclar": [
@@ -650,7 +628,7 @@
       "osm": "way/272845998"
     },
     {
-      "sira": 50,
+      "sira": 48,
       "ad": "Bodrum Antik Tiyatrosu",
       "kategori": "manzara",
       "amaclar": [
