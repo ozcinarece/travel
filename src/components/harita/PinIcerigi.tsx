@@ -416,7 +416,7 @@ function IkiSatirHap({ pin }: { pin: HaritaPini }) {
 }
 
 /**
- * #908 KK5 (kanvas `Harita_v32_Zoom` uzak): bölge kümesi — 32 pt Lacivert hap, 2 pt beyaz kenar, köşe 16, dolgu 4 / 12, aralık
+ * #908 KK5 · #955 KK1 (kanvas `Harita_v32_Zoom` uzak): bölge kümesi — 32 pt içerik + 2 pt beyaz kenar = 36 pt Lacivert hap, köşe 16, dolgu 4 / 12, aralık
  * 7; solda 24 pt beyaz daire içinde sayı (12/800 Lacivert), bölge adı 13/800 beyaz; gölge 0 2 6 %28. Çapa merkez.
  */
 function BolgeKumesi({ pin }: { pin: HaritaPini }) {
@@ -668,7 +668,7 @@ const s = StyleSheet.create({
   ikiSatirAd: { fontFamily: yazi.ekstra, color: renk.metin },
   ikiSatirAlt: { fontFamily: yazi.yari, color: anaV5.ikincil },
   // #908 KK5: bölge kümesi.
-  bolgeKume: { height: BOLGE_KUME_YUKSEKLIK, paddingLeft: 4, paddingRight: 12, borderRadius: BOLGE_KUME_YUKSEKLIK / 2, borderWidth: 2, borderColor: renk.zemin, backgroundColor: renk.ana, flexDirection: 'row', alignItems: 'center', gap: 7, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.28, shadowRadius: 6, elevation: 4 },
+  bolgeKume: { height: BOLGE_KUME_YUKSEKLIK, paddingLeft: 4, paddingRight: 12, borderRadius: 16, borderWidth: 2, borderColor: renk.zemin, backgroundColor: renk.ana, flexDirection: 'row', alignItems: 'center', gap: 7, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.28, shadowRadius: 6, elevation: 4 },
   bolgeKumeSayi: { minWidth: 24, height: 24, paddingHorizontal: 4, borderRadius: 12, backgroundColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   bolgeKumeSayiMetin: { fontFamily: yazi.ekstra, fontSize: 12, color: renk.ana },
   bolgeKumeAd: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.zemin },

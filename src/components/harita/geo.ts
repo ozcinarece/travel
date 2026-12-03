@@ -512,8 +512,11 @@ export function ikiSatirHapOlcusu(p: Pick<HaritaPini, 'hapMetin' | 'hapAlt'> & P
   return { en: (IKI_SATIR.dolguSol + IKI_SATIR.rozet + IKI_SATIR.aralik + metin + IKI_SATIR.dolguSag) * k, boy: (2 * IKI_SATIR.dolguDikey + icerik) * k, olcek: k };
 }
 
-/** #908 KK5 (kanvas `Harita_v32_Zoom` uzak): bölge kümesi hapı 32 pt (2 pt beyaz kenar dahil), dolgu 4 / 12, 24 pt sayı dairesi. */
-export const BOLGE_KUME_YUKSEKLIK = 32;
+/**
+ * #908 KK5 / #955 KK1 (kanvas `Harita_v32_Zoom` uzak): bölge kümesi hapı 32 pt içerik (dolgu 4 + 24 pt sayı dairesi + 4)
+ * + 2 pt beyaz kenar = toplam 36 pt. Çapa (orta) ve dokunma / çakışma kutusu bu yükseklikle.
+ */
+export const BOLGE_KUME_YUKSEKLIK = 36;
 /** Bölge kümesinin gölge payı (px). */
 export const BOLGE_KUME_PAY = 6;
 export function bolgeKumeGenisligi(p: Pick<HaritaPini, 'hapMetin'>): number {
@@ -716,4 +719,40 @@ export function enYakinPin(
     if (!enYakin || d < enYakin.d - 1e-6 || (Math.abs(d - enYakin.d) <= 1e-6 && z > enYakin.z)) enYakin = { id: p.id, d, z };
   }
   return enYakin?.id ?? null;
+}
+
+// ---------------------------------------------------------------- #955 KK4 animasyonsuz sığdırma (web)
+
+const EN_YAKIN_ZOOM = 21;
+/** Tek noktaya sığdırmada zoom (web ve native aynı). */
+export const TEK_NOKTA_ZOOM = 15;
+const dunyaX = (lng: number) => (lng + 180) / 360;
+const dunyaY = (lat: number) => {
+  const s = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
+  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+};
+const enlem = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+
+/**
+ * #955 KK4: `fitBounds`'un hesapladığı kamera (tam sayı zoom, Web Mercator, 256 px karo), animasyonsuz `moveCamera` için.
+ * Kenar boşlukları (px) noktaların sığacağı alanı daraltır; üst/alt farklıysa merkez o kadar kayar.
+ */
+export function sigdirmaKamerasi(
+  noktalar: Konum[],
+  olcu: { genislik: number; yukseklik: number },
+  kenar: { top: number; bottom: number; left: number; right: number },
+): { merkez: Konum; zoom: number } {
+  const xs = noktalar.map((n) => dunyaX(n.lng));
+  const ys = noktalar.map((n) => dunyaY(n.lat));
+  const [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const en = Math.max(1, olcu.genislik - kenar.left - kenar.right);
+  const boy = Math.max(1, olcu.yukseklik - kenar.top - kenar.bottom);
+  const zx = x2 > x1 ? Math.log2(en / ((x2 - x1) * 256)) : EN_YAKIN_ZOOM;
+  const zy = y2 > y1 ? Math.log2(boy / ((y2 - y1) * 256)) : EN_YAKIN_ZOOM;
+  // Hepsi aynı konumdaysa tek nokta yolu gibi 15 (21'e atlamasın).
+  const zoom = x2 === x1 && y2 === y1 ? TEK_NOKTA_ZOOM : Math.max(0, Math.min(EN_YAKIN_ZOOM, Math.floor(Math.min(zx, zy))));
+  const olcek = 256 * 2 ** zoom;
+  const mx = (x1 + x2) / 2 - (kenar.left - kenar.right) / 2 / olcek;
+  const my = (y1 + y2) / 2 - (kenar.top - kenar.bottom) / 2 / olcek;
+  return { merkez: { lat: enlem(my), lng: mx * 360 - 180 }, zoom };
 }
