@@ -1,7 +1,7 @@
 {
   "il": "Iğdır",
   "slug": "igdir",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -76,7 +76,8 @@
       ],
       "ilce": "Karakoyunlu",
       "merkeze_km": 13,
-      "neden": "Bazalttan oyulmuş koç başlı Karakoyunlu mezar taşları açık alanda sergileniyor"
+      "neden": "Bazalttan oyulmuş koç başlı Karakoyunlu mezar taşları açık alanda sergileniyor",
+      "place_id": "ChIJ_ceDmP_bakARMcF9DUE2Mr8"
     },
     {
       "sira": 7,
@@ -138,7 +139,8 @@
       ],
       "ilce": "Aralık",
       "merkeze_km": 20,
-      "neden": "Ağrı Dağı eteğindeki sazlıkta kışın bile 35'ten fazla kuş türü sayıldı"
+      "neden": "Ağrı Dağı eteğindeki sazlıkta kışın bile 35'ten fazla kuş türü sayıldı",
+      "place_id": "ChIJH6DhNwBra0ARDxA6N__o66o"
     },
     {
       "sira": 12,
@@ -187,7 +189,8 @@
       ],
       "ilce": "Aralık",
       "merkeze_km": 60,
-      "neden": "İki Ağrı doruğu arasındaki eyerden Büyük ve Küçük Ağrı yan yana görünür"
+      "neden": "İki Ağrı doruğu arasındaki eyerden Büyük ve Küçük Ağrı yan yana görünür",
+      "place_id": "ChIJ_ZUe6ZPRFEARZEBjA5onjAA"
     },
     {
       "sira": 16,
@@ -235,7 +238,8 @@
       ],
       "ilce": "Tuzluca",
       "merkeze_km": 50,
-      "neden": "Kar erimesinde, ilkbahar ve erken yazda akan mevsimlik şelaleler; yazın kurur"
+      "neden": "Kar erimesinde, ilkbahar ve erken yazda akan mevsimlik şelaleler; yazın kurur",
+      "place_id": "ChIJvzDn3h4Ja0ARokyxksZfooI"
     },
     {
       "sira": 20,
@@ -246,7 +250,73 @@
       ],
       "ilce": "Aralık",
       "merkeze_km": 50,
-      "neden": "Aralık'ın Ortaköy köyündeki eski hamam, ilçenin kayıtlı tarihî yapılarından"
+      "neden": "Aralık'ın Ortaköy köyündeki eski hamam, ilçenin kayıtlı tarihî yapılarından",
+      "place_id": "ChIJKXhCVQAtFUARFqnq1y7iQJQ"
+    },
+    {
+      "sira": 21,
+      "ad": "Iğdır Kent Ormanı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "doga",
+        "yavas",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 3,
+      "neden": "Kentin kenarında yürüyüş yolları ve dinlenme alanları olan koru; hafta içi sabah sakin",
+      "place_id": "ChIJn46J7EYda0ARBunHVCXXctI"
+    },
+    {
+      "sira": 22,
+      "ad": "Şehit Mehmet Çavuş Parkı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "yavas",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Merkezde anıtlı, ağaçlı park; çarşı turunun arasında gölgede mola ver",
+      "place_id": "ChIJgZyyKXoha0AR7q8DN0ZA2OM"
+    },
+    {
+      "sira": 23,
+      "ad": "Bulakbaşı Piknik Alanı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 10,
+      "neden": "Melekli'de küçük göletler ve sazlıklar arasında piknik ve yürüyüş alanı",
+      "place_id": "ChIJe6IKbgDbakAR0seBc_Hquk4"
+    },
+    {
+      "sira": 24,
+      "ad": "Dinazor Tepesi",
+      "kategori": "manzara",
+      "amaclar": [
+        "doga"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 10,
+      "neden": "Melekli yakınında aşınmayla oyulmuş çıplak tepeler; ışık alçakken fotoğrafla",
+      "place_id": "ChIJ8XrGwSTZakAR_CoHQheHiG8"
+    },
+    {
+      "sira": 25,
+      "ad": "Testere Vadisi",
+      "kategori": "doga",
+      "amaclar": [
+        "doga"
+      ],
+      "ilce": "Tuzluca",
+      "merkeze_km": 50,
+      "neden": "Aras Dağları eteğinde 70 m'ye varan testere dişi kayalıkların arasından dere akar",
+      "place_id": "ChIJ8-v6XUkJa0ARnAdTGkqtKCs"
     }
   ]
 }
