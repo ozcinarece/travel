@@ -11,7 +11,7 @@
 // en dar (id, ad, konum, birincil tip; Nearby Search Pro), sekme eşlemesi `_shared/digerYerler.ts`'te. Aynı günlük `nearby`
 // sınırına sayılır (429 → istemcide "Şu an gösterilemiyor"); yeniden deneme yok, süzgeç yalnız birincil tip.
 import { digerEslemesi, digerSuz } from '../_shared/digerYerler.ts';
-import { CIP_TIPLERI, digerYerAra, GoogleHatasi, hafifYer, istekBirincilTipleri, kesfetSuzgeci, KONAKLAMA_TIPLERI, yakinAra, type YakinYer } from '../_shared/google.ts';
+import { cipTipleri, digerYerAra, GoogleHatasi, hafifYer, istekBirincilTipleri, kesfetSuzgeci, KONAKLAMA_TIPLERI, yakinAra, type YakinYer } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { kesfetAyari } from '../_shared/kesfetAyari.ts';
 import { sayacli } from '../_shared/sayac.ts';
@@ -50,7 +50,8 @@ Deno.serve(sayacli('places-nearby', async (istek) => {
   // #970 KK3: çip sabite alınıp daraltılır; kapanışlarda (cevapla, yakinAra) `string` kalır (deno check).
   const cip = g.cip;
   if (typeof cip !== 'string') return hata('cip geçersiz');
-  const tipler = CIP_TIPLERI[cip];
+  // #1032 KK3: yalnız tablonun kendi anahtarları (`constructor` gibi prototip adı 400).
+  const tipler = cipTipleri(cip);
   if (!tipler) return hata('cip geçersiz');
   const ayarIstegi = kesfetAyari();
   const yaricapM = g.sehir === true ? (await ayarIstegi).sehirYaricapM : Math.min(Math.max(Number(g.yaricapM) || 3000, 100), 15_000);

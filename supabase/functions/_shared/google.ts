@@ -388,6 +388,14 @@ export const CIP_TIPLERI: Record<string, string[]> = {
 };
 
 /**
+ * #1032 KK3: çip adına göre istek tipleri; yalnız tablonun kendi anahtarları (`constructor`, `__proto__`, `toString` gibi
+ * prototip adları `null`, istek 400'e düşer).
+ */
+export function cipTipleri(cip: string): string[] | null {
+  return Object.hasOwn(CIP_TIPLERI, cip) ? CIP_TIPLERI[cip] : null;
+}
+
+/**
  * #164 KK2: konaklama birincil tipleri (Places API (New) Table A, Lodging). Google bazı otelleri `tourist_attraction` diye de
  * etiketlediğinden otel dışındaki tüm öneri istekleri bunları `excludedPrimaryTypes` ile dışlar; istemci de ayrıca süzer.
  */

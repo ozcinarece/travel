@@ -2198,6 +2198,7 @@
     },
     "menuRozet": "Çanta, {n} eşya boşta",
     "ortak": {
+      "kutuEtiketi": "Kim getirecek? · {ad}",
       "ilerleme": "{n}/{m} ortak eşya çantada",
       "ustlenilmedi": "Üstlenilmedi",
       "ustlenilenler": "Üstlenilenler",
