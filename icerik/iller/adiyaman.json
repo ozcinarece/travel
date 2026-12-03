@@ -1,7 +1,7 @@
 {
   "il": "Adıyaman",
   "slug": "adiyaman",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -70,17 +70,31 @@
     },
     {
       "sira": 6,
-      "ad": "Adıyaman etsiz çiğ köftesi",
+      "ad": "Esensoy Çiğ Köfte",
       "kategori": "yemek",
       "amaclar": [
         "lezzet"
       ],
       "ilce": "Merkez",
-      "merkeze_km": 0,
-      "neden": "Etsiz yapılır: ince bulgur, isot, nar ekşisi ve cevizle yoğrulur; tescilli"
+      "merkeze_km": 1,
+      "neden": "1983'ten beri Adıyaman usulü etsiz çiğ köfte; isot ve nar ekşisiyle, dürüm ya da tabak",
+      "place_id": "ChIJk3WEGXoTMxURY1nQuDB_bUI"
     },
     {
       "sira": 7,
+      "ad": "Adıyaman Müzesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Perre, Samsat ve Ancoz kazılarından buluntular; Hava Tanrısı steli burada",
+      "osm": "relation/15552863"
+    },
+    {
+      "sira": 8,
       "ad": "Yeni Kale (Eski Kâhta Kalesi)",
       "kategori": "tarih",
       "amaclar": [
@@ -94,7 +108,7 @@
       "place_id": "ChIJd8wMdoBVMxURfS3pCGUv4k0"
     },
     {
-      "sira": 8,
+      "sira": 9,
       "ad": "Kahta balcanı dev çorbası",
       "kategori": "yemek",
       "amaclar": [
@@ -105,7 +119,7 @@
       "neden": "Yoğurt, bulgur ve ezilmiş patlıcanla pişer, üstüne tereyağlı soğan; 2026'da tescillendi"
     },
     {
-      "sira": 9,
+      "sira": 10,
       "ad": "Kızılin Kanyonu",
       "kategori": "doga",
       "amaclar": [
@@ -118,7 +132,7 @@
       "place_id": "ChIJMbfcwvCxMxURinotK8xkcGY"
     },
     {
-      "sira": 10,
+      "sira": 11,
       "ad": "Gölbaşı Gölleri Tabiat Parkı",
       "kategori": "doga",
       "amaclar": [
@@ -132,7 +146,7 @@
       "place_id": "ChIJZ9Qcq2pkMhURu7t_kOf1B9U"
     },
     {
-      "sira": 11,
+      "sira": 12,
       "ad": "Adıyaman tene helvası",
       "kategori": "tatli_kahve",
       "amaclar": [
@@ -143,7 +157,44 @@
       "neden": "Nişasta, üzüm pekmezi ve tereyağı tane tane olana dek karıştırılır; sıcak yenir; tescilli"
     },
     {
-      "sira": 12,
+      "sira": 13,
+      "ad": "Adıyaman Kalesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Şehrin ortasındaki höyüğün üstünde kale kalıntısı; tepeden eski mahallelere bakılır",
+      "osm": "way/223412528"
+    },
+    {
+      "sira": 14,
+      "ad": "Çarşı Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Eski çarşının adını verdiği cami; çevresindeki dükkânlarda isot ve bulgur satılır",
+      "osm": "way/392396414"
+    },
+    {
+      "sira": 15,
+      "ad": "Palanlı Mağarası",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "doga"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 7,
+      "neden": "Kaya duvarına kazınmış tarih öncesi hayvan figürleri; şehre 7 km",
+      "osm": "node/7948515618"
+    },
+    {
+      "sira": 16,
       "ad": "Besni üzümü",
       "kategori": "tatli_kahve",
       "amaclar": [
@@ -154,7 +205,7 @@
       "neden": "Çekirdekli kurutmalık üzüm; potaslı suya batırılıp kurutulur, ağustos–eylülde; tescilli"
     },
     {
-      "sira": 13,
+      "sira": 17,
       "ad": "Kavurmalı hıtap",
       "kategori": "yemek",
       "amaclar": [
@@ -165,7 +216,19 @@
       "neden": "Kavurma, soğan ve maydanoz mayasız hamura kapanıp taş fırında pişer; kış yemeği"
     },
     {
-      "sira": 14,
+      "sira": 18,
+      "ad": "Yeni Pınar Çiğ Köfte Salonu",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Atatürk Caddesi'nde oturup yenen çiğ köfte salonu; yanında açık büfe turşu",
+      "place_id": "ChIJQytpfncTMxUROMivTz6MxVM"
+    },
+    {
+      "sira": 19,
       "ad": "Gerger Kalesi",
       "kategori": "tarih",
       "amaclar": [
@@ -178,7 +241,7 @@
       "place_id": "ChIJ4SleqQ3vdUAR1uiera-P15M"
     },
     {
-      "sira": 15,
+      "sira": 20,
       "ad": "Musalla Camii",
       "kategori": "tarih",
       "amaclar": [
@@ -190,7 +253,19 @@
       "place_id": "ChIJMyy-9HYTMxURBaKgQBEKWEU"
     },
     {
-      "sira": 16,
+      "sira": 21,
+      "ad": "Adıyaman Ulu Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Çarşının yanındaki eski cami; Çarşı ve Kap camileriyle aynı yürüyüşte görülür",
+      "osm": "way/223412530"
+    },
+    {
+      "sira": 22,
       "ad": "Besni Kurşunlu Camii",
       "kategori": "tarih",
       "amaclar": [
@@ -202,7 +277,45 @@
       "place_id": "ChIJ1WJ2CohXMhUR9D1f1jJwRgg"
     },
     {
-      "sira": 17,
+      "sira": 23,
+      "ad": "Çamgazi Baraj Gölü",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 14,
+      "neden": "Şehre 14 km baraj gölü; kıyıda piknik yerleri, yazın akşamüstü serin",
+      "osm": "relation/4572832"
+    },
+    {
+      "sira": 24,
+      "ad": "Tuz Hanı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Eski çarşı içinde taş han; adını bir zamanlar burada satılan tuzdan alır",
+      "osm": "relation/15584726"
+    },
+    {
+      "sira": 25,
+      "ad": "Mor Petrus ve Mor Paulus Kilisesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Adıyaman Süryanilerinin ayin yapılan kilisesi; ziyaret saatini önceden sorun",
+      "osm": "way/295635991"
+    },
+    {
+      "sira": 26,
       "ad": "Kahta bademli irmik helvası",
       "kategori": "tatli_kahve",
       "amaclar": [
@@ -213,7 +326,7 @@
       "neden": "Kahta bademi ve rendelenmiş kaşarla yapılan sarı renkli irmik helvası; tescilli"
     },
     {
-      "sira": 18,
+      "sira": 27,
       "ad": "Kahta bulgur pilavı",
       "kategori": "yemek",
       "amaclar": [
@@ -224,7 +337,7 @@
       "neden": "Tavuk, iri pilavlık bulgur, sarımsak ve karabiberle pişen sarı renkli pilav; tescilli"
     },
     {
-      "sira": 19,
+      "sira": 28,
       "ad": "Besni tavası",
       "kategori": "yemek",
       "amaclar": [
@@ -235,7 +348,19 @@
       "neden": "Kuzu eti patlıcan, domates, biber, soğan ve sarımsakla geniş tavada pişirilir"
     },
     {
-      "sira": 20,
+      "sira": 29,
+      "ad": "Haydaran Kaya Mezarları",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 10,
+      "neden": "Haydaran köyünde kayaya oyulmuş mezar odaları; Perre'yle aynı yarım güne sığar",
+      "osm": "node/10086881442"
+    },
+    {
+      "sira": 30,
       "ad": "Kahta narı",
       "kategori": "tatli_kahve",
       "amaclar": [
@@ -246,7 +371,7 @@
       "neden": "Katırbaşı çeşidi; 350–700 g'lık iri meyve, açık kırmızı kolay ayrılan daneler; tescilli"
     },
     {
-      "sira": 21,
+      "sira": 31,
       "ad": "Tut dutu",
       "kategori": "tatli_kahve",
       "amaclar": [
@@ -257,7 +382,7 @@
       "neden": "Akdağlar eteğinde ağaç altına serilen filelerde kurutulur; hasat haziran sonu; tescilli"
     },
     {
-      "sira": 22,
+      "sira": 32,
       "ad": "Çat Barajı yüzen adaları",
       "kategori": "doga",
       "amaclar": [
@@ -269,7 +394,32 @@
       "neden": "Baraj gölünde sürüklenen turba adacıkları; kıyıda piknik yeri ve oyun alanı var"
     },
     {
-      "sira": 23,
+      "sira": 33,
+      "ad": "Mahmud el-Ensari Türbesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 7,
+      "neden": "Şehre 7 km, yörede çok ziyaret edilen türbe; cuma günleri kalabalık olur",
+      "osm": "way/328816308"
+    },
+    {
+      "sira": 34,
+      "ad": "Kap Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Eski mahallede küçük tarihi cami; Ulu ve Çarşı camileriyle birlikte yürünür",
+      "osm": "way/296241647"
+    },
+    {
+      "sira": 35,
       "ad": "Meyir çorbası",
       "kategori": "yemek",
       "amaclar": [
@@ -280,7 +430,7 @@
       "neden": "Yoğurtlu Adıyaman çorbası; nohut, dövme buğday ve patlıcanla kaynatılır"
     },
     {
-      "sira": 24,
+      "sira": 36,
       "ad": "Adıyaman içli köftesi",
       "kategori": "yemek",
       "amaclar": [
@@ -291,7 +441,7 @@
       "neden": "Bulgur ve irmik hamuru kıymalı soğanlı harçla doldurulur, burada fırında pişirilir"
     },
     {
-      "sira": 25,
+      "sira": 37,
       "ad": "Şıllık tatlısı",
       "kategori": "tatli_kahve",
       "amaclar": [
@@ -302,7 +452,7 @@
       "neden": "Un ve sütle yapılan ince yufkalar şerbete batırılır, ceviz ya da fıstıkla katlanır"
     },
     {
-      "sira": 26,
+      "sira": 38,
       "ad": "Pirpirim salatası",
       "kategori": "yemek",
       "amaclar": [
