@@ -92,6 +92,19 @@ const HAP_KAYMALARI: readonly Nokta[] = [
   { x: -100, y: 0 },
 ];
 
+/**
+ * #1093 KK4: seçimde hapın denenecek yerleri — önce `HAP_KAYMALARI`, sonra 100 pt içinde 10 pt ızgara (yakından uzağa). Hap en çok
+ * 100 pt kayar (D3).
+ */
+const SECIM_HAP_KAYMALARI: readonly Nokta[] = [
+  ...HAP_KAYMALARI,
+  ...Array.from({ length: 21 * 21 }, (_, i) => ({ x: (i % 21) * 10 - 100, y: Math.floor(i / 21) * 10 - 100 }))
+    .filter((n) => Math.hypot(n.x, n.y) <= 100 && !HAP_KAYMALARI.some((h) => h.x === n.x && h.y === n.y))
+    .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y) || a.y - b.y || a.x - b.x),
+];
+/** #1093 KK4: iki kutunun örtüşme derinliği (pt): kesişimin dar kenarı; binmiyorsa 0. */
+const ortusmeDerinligi = (a: Kutu, b: Kutu) => Math.max(0, Math.min(Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1), Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1)));
+
 /** Kayma tam pt'ye yakın (kaydırmada aynı sayı; −0 yok). */
 function yuvarla(n: number): number {
   const r = Math.round(n * 100) / 100;
@@ -112,12 +125,38 @@ const TEK_KAYMALAR: readonly Kayma[] = [
 ];
 
 /**
+ * #1093 KK1–KK2: 26 pt içinde boş yer yoksa yığından çıkan pin için halkanın 2. katına kadar (39 ve 52 pt) aynı yönler. Seçim
+ * komşuları kaydırmaz (D3); çıkan pin daha uzağa gider.
+ */
+const GENIS_KAYMALAR: readonly Kayma[] = [39, 52].flatMap((r) => TEK_YONLER.map((aci) => ({ dx: yuvarla(r * Math.cos((aci * Math.PI) / 180)), dy: yuvarla(r * Math.sin((aci * Math.PI) / 180)) })));
+
+/** #1093 KK1: halkanın yarıçap adımı (pt): 1. kat 26 pt, 2. kat 52 pt — halkada komşu iki konum da birbirinden ≥ 26 pt. */
+export const HALKA_ADIM = AYRISMA_KAYMA;
+/**
+ * #1093 KK1 · KK2: halka konumları (pt, merkeze göre): 0. kat merkez; k. kat k × 26 pt yarıçapta 6k konum (1. katta 60°, 2. katta
+ * 30° arayla; sol · sağ önce). Komşu konumlar arası ≥ 26 pt (1. kat tam 26, 2. kat 26,9, kat arası 26).
+ */
+function halkaKati(kat: number): Nokta[] {
+  if (kat === 0) return [{ x: 0, y: 0 }];
+  const adim = 360 / (6 * kat);
+  const acilar = Array.from({ length: 6 * kat }, (_, i) => (180 + i * adim) % 360).sort((a, b) => Number(a % 180 !== 0) - Number(b % 180 !== 0) || a - b);
+  return acilar.map((aci) => ({ x: yuvarla(HALKA_ADIM * kat * Math.cos((aci * Math.PI) / 180)), y: yuvarla(HALKA_ADIM * kat * Math.sin((aci * Math.PI) / 180)) }));
+}
+/** #1093 KK1 · KK2: n pine yeten en küçük kat: 2–7 pin merkez + 26 pt halka (6 konum), 8–19 pin 52 pt'lik 2. kata taşar. */
+function halkaKatSayisi(n: number): number {
+  let kat = 1;
+  while (1 + 3 * kat * (kat + 1) < n) kat += 1;
+  return kat;
+}
+
+/**
  * KK1 (kanvas r50 `Harita_v39_Kart`): ekranda daireleri çakışan kategori pinleri yana ayrılır — gerçek konumda 6 pt koyu nokta +
  * ince çizgi (`kuyrukPini`) kalır, pin gerçek konumundan en çok 26 pt kayar: iki pin sola ve sağa (olmazsa üst / alt), üç ve dört
  * pin yelpaze gibi. Yelpaze bir komşuya biniyorsa grup o komşuyla birleşir ve yeniden yerleşir; yalnız dörtten kalabalık grup
  * v32 bölge hapına ("Merkez · 8", `yiginPini`) döner. Hap da engeldir: hapa binen pin hapa katılır, hap başka hapa ya da
  * katılamayan pine biniyorsa biraz kayar. Bu ekranda eklenen (tikli) pin hapa girmez (#964 · #1056: "sessizce gizlenmez"):
- * kalabalıkta tikliler yelpaze ya da tek tek boş yere (en çok 26 pt) açılır, yer yoksa grup çarptığı grupla birleşir.
+ * kalabalıkta tikliler yelpaze ya da tek tek boş yere (en çok 26 pt) açılır; birbirine 26 pt'den yakınsa ya da yer yoksa merkez +
+ * 26 pt halkaya, 8 ve üstünde 52 pt'lik 2. kata (#1093 KK1–KK2); halkada da yer yoksa grup çarptığı grupla birleşir.
  * Seçim burada YOK (D3: seçim yığını ve hapı yeniden dağıtmaz): seçili pin `seciliyiAyir` ile ayrıca yığından çıkarılır.
  * Yalnız `kategori` pinleri ayrışır; otel, Google yeri, bölge kümesi ve konum olduğu gibi geçer.
  * Ölçek (`olcek`, pt / boylam derecesi) yalnız zoom değişince değişir; aynı ölçekte aynı sonuç (kaydırmada titreme yok).
@@ -196,6 +235,65 @@ export function pinleriAyristir(o: {
       const n = gercek.get(p.id)!;
       return k ? { x: n.x + k.dx, y: n.y + k.dy } : n;
     };
+    /**
+     * Yelpaze tutmayınca (#1093 KK1–KK2): pinler birbirine 26 pt'den yakınsa ya da tek tek boş yere (en çok 26 pt; `TEK_KAYMALAR`)
+     * sığmıyorsa hepsi gerçek konumlarının ortasında merkez + 26 pt halkaya (6 konum), 8 ve üstünde 52 pt'lik 2. kata yerleşir; her
+     * pin en yakın boş konuma. Halkada öbür gruplara binmeyen yer yetmiyorsa çarptığı grup döner (birleşilir); birleşecek grup yoksa halka dışa büyür.
+     */
+    const tekTekYaDaHalka = (serbest: readonly HaritaPini[], id: string): { yer: Map<string, Kayma>; carpan: string | null } => {
+      // Sırayla her pine ilk boş kayma; biri yer bulamazsa o pin başa alınıp yeniden denenir (en çok 3 kez; çok kalabalıkta hız).
+      const tekTek = (sira: readonly HaritaPini[]) => {
+        const yer = new Map<string, Kayma>();
+        const konan: Nokta[] = [];
+        let yersiz: HaritaPini | null = null;
+        for (const p of sira) {
+          const bulunan = TEK_KAYMALAR.find((k) => !konan.some((d) => Math.hypot(d.x - son(p, k).x, d.y - son(p, k).y) < CAKISMA_PX - 0.5) && !engeller.some((e) => daireCarpar(son(p, k), e)));
+          yersiz ??= bulunan ? null : p;
+          yer.set(p.id, bulunan ?? { dx: 0, dy: 0 });
+          konan.push(son(p, yer.get(p.id)));
+        }
+        return { yer, yersiz };
+      };
+      // KK1: hepsi birbirine 26 pt'den yakınsa (aynı nokta ya da sık küme) doğrudan halka; değilse (zincir gibi yayılmış) önce tek tek.
+      const sik = serbest.every((a, i) => serbest.every((b, j) => j <= i || Math.hypot(gercek.get(a.id)!.x - gercek.get(b.id)!.x, gercek.get(a.id)!.y - gercek.get(b.id)!.y) < CAKISMA_PX));
+      if (!sik) {
+        let sira = [...serbest].sort((a, b) => a.id.localeCompare(b.id));
+        let sonuc = tekTek(sira);
+        for (let i = 1; i < Math.min(serbest.length, TEKRAR_EN_COK + 1) && sonuc.yersiz; i += 1) {
+          const ilk = sonuc.yersiz;
+          sira = [ilk, ...sira.filter((p) => p !== ilk)];
+          sonuc = tekTek(sira);
+        }
+        if (!sonuc.yersiz) return { yer: sonuc.yer, carpan: null };
+      }
+      // Halka: gerçek konumların ortası; önce gereken kat, öbür gruplara binen konumlar sayılmaz.
+      const orta = serbest.reduce((a, p) => ({ x: a.x + gercek.get(p.id)!.x / serbest.length, y: a.y + gercek.get(p.id)!.y / serbest.length }), { x: 0, y: 0 });
+      const gereken = halkaKatSayisi(serbest.length);
+      const tum: Nokta[] = [];
+      for (let kat = 0; ; kat += 1) {
+        tum.push(...halkaKati(kat).map((o) => ({ x: orta.x + o.x, y: orta.y + o.y })));
+        if (kat < gereken) continue;
+        const bos = tum.filter((n) => !engeller.some((e) => daireCarpar(n, e)));
+        if (bos.length >= serbest.length) return { yer: halkayaAta(serbest, bos), carpan: null };
+        if (kat === gereken) {
+          const carpan = engeller.find((e) => e.grup !== id && tum.some((n) => daireCarpar(n, e)))?.grup ?? null;
+          if (carpan) return { yer: new Map(), carpan };
+        }
+      }
+    };
+    /** Halka konumlarını pinlere dağıt: en kısa kayma önce (pin–konum çiftleri uzaklığa göre; eşitse konum sırası, kimlik). */
+    const halkayaAta = (serbest: readonly HaritaPini[], bos: readonly Nokta[]) => {
+      const ciftler = serbest.flatMap((p) => bos.map((n, i) => ({ p, n, i, d: Math.hypot(n.x - gercek.get(p.id)!.x, n.y - gercek.get(p.id)!.y) })));
+      ciftler.sort((a, b) => a.d - b.d || a.i - b.i || a.p.id.localeCompare(b.p.id));
+      const yer = new Map<string, Kayma>();
+      const dolu = new Set<number>();
+      for (const c of ciftler) {
+        if (yer.has(c.p.id) || dolu.has(c.i)) continue;
+        yer.set(c.p.id, { dx: yuvarla(c.n.x - gercek.get(c.p.id)!.x), dy: yuvarla(c.n.y - gercek.get(c.p.id)!.y) });
+        dolu.add(c.i);
+      }
+      return yer;
+    };
     for (const [id, grup] of sirali) {
       if (grup.length === 1 || (grup.length <= YELPAZE_EN_COK && grup.length >= 2)) {
         const takimlar = grup.length === 1 ? [[]] : YON_TAKIMLARI[grup.length];
@@ -224,16 +322,27 @@ export function pinleriAyristir(o: {
           birlesti = true;
           break;
         }
-        // Grup kendi içinde ayrışamıyor (gerçek konumlar yelpazeye göre geniş) ve bir komşuya da binmiyor: yerinde kalır.
-        for (const p of grup) engeller.push({ kutu: daireKutusu(son(p)), grup: id });
+        // Grup kendi içinde ayrışamıyor (gerçek konumlar yelpazeye göre geniş) ve bir komşuya da binmiyor: tek tek boş yere, olmazsa
+        // halkaya (#1093 KK1); yer yoksa çarptığı grupla birleşir.
+        const { yer: tekYer, carpan: tekCarpan } = tekTekYaDaHalka(grup, id);
+        if (tekCarpan) {
+          birles(id, tekCarpan);
+          birlesti = true;
+          break;
+        }
+        for (const p of grup) {
+          const k = tekYer.get(p.id);
+          if (k && (k.dx !== 0 || k.dy !== 0)) kayma.set(p.id, k);
+          engeller.push({ kutu: daireKutusu(son(p, k)), grup: id, merkez: son(p, k) });
+        }
         continue;
       }
       // Kalabalık: tikli pinler yığına girmez; geri kalanı bölge hapı. Hapa en az iki pin kalmıyorsa hap yok, hepsi tek tek.
       const girenler = grup.filter((p) => !tikli(p));
       const hapVar = girenler.length >= 2;
       const serbest = hapVar ? grup.filter(tikli) : grup;
-      // Serbest pinler: önce yelpaze (dörde kadar), tutmazsa her pin kendi boş yerine (en çok 26 pt). Kendi aralarında da, öbür
-      // gruplarla da çakışmazlar; yer yoksa çarptıkları grupla birleşilir.
+      // Serbest pinler: önce yelpaze (dörde kadar), tutmazsa her pin kendi boş yerine (en çok 26 pt), o da tutmazsa halka (#1093).
+      // Kendi aralarında da, öbür gruplarla da çakışmazlar; halkada yer yoksa çarptıkları grupla birleşilir.
       let serbestYer: Map<string, Kayma> | null = null;
       for (const takim of YON_TAKIMLARI[serbest.length] ?? []) {
         const y = yerlesim(serbest, takim);
@@ -245,32 +354,7 @@ export function pinleriAyristir(o: {
         }
       }
       let serbestCarpan: string | null = null;
-      if (!serbestYer) {
-        // Sırayla her pine ilk boş kayma; biri yer bulamazsa o pin başa alınıp yeniden denenir (en çok 3 kez; çok kalabalıkta hız).
-        const tekTek = (sira: readonly HaritaPini[]) => {
-          const yer = new Map<string, Kayma>();
-          const konan: Nokta[] = [];
-          let yersiz: HaritaPini | null = null;
-          for (const p of sira) {
-            const bulunan = TEK_KAYMALAR.find((k) => !konan.some((d) => Math.hypot(d.x - son(p, k).x, d.y - son(p, k).y) < CAKISMA_PX - 0.5) && !engeller.some((e) => daireCarpar(son(p, k), e)));
-            yersiz ??= bulunan ? null : p;
-            yer.set(p.id, bulunan ?? { dx: 0, dy: 0 });
-            konan.push(son(p, yer.get(p.id)));
-          }
-          return { yer, yersiz };
-        };
-        let sira = [...serbest].sort((a, b) => a.id.localeCompare(b.id));
-        let sonuc = tekTek(sira);
-        for (let i = 1; i < Math.min(serbest.length, TEKRAR_EN_COK + 1) && sonuc.yersiz; i += 1) {
-          const ilk = sonuc.yersiz;
-          sira = [ilk, ...sira.filter((p) => p !== ilk)];
-          sonuc = tekTek(sira);
-        }
-        serbestYer = sonuc.yer;
-        // Yine yer yoksa yerini kapatan başka grupla birleşilir (onun pinleri hapa girer, yer açılır).
-        const yersiz = sonuc.yersiz;
-        if (yersiz) serbestCarpan = engeller.find((e) => e.grup !== id && TEK_KAYMALAR.some((k) => daireCarpar(son(yersiz, k), e)))?.grup ?? null;
-      }
+      if (!serbestYer) ({ yer: serbestYer, carpan: serbestCarpan } = tekTekYaDaHalka(serbest, id));
       if (serbestCarpan) {
         birles(id, serbestCarpan);
         birlesti = true;
@@ -285,13 +369,30 @@ export function pinleriAyristir(o: {
       const merkez = girenler.reduce((a, p) => ({ x: a.x + gercek.get(p.id)!.x / girenler.length, y: a.y + gercek.get(p.id)!.y / girenler.length }), { x: 0, y: 0 });
       const ad = o.yiginAdi(girenler.map((p) => p.id));
       const bos = HAP_KAYMALARI.map((k) => ({ x: merkez.x + k.x, y: merkez.y + k.y })).find((n) => !engeller.some((e) => (e.grup !== id || e.tik) && kutuCakisir(hapKutusu(n, ad), e.kutu)));
+      let hapOnce = false;
       if (!bos) {
-        // Hapın gidecek boş yeri yok: üstüne bindiği (tiksiz) yerleşmiş grup hapa katılır, baştan yerleşilir.
-        const engel = engeller.find((e) => e.grup !== id && !e.tik && kutuCakisir(hapKutusu(merkez, ad), e.kutu));
+        // Hapın gidecek boş yeri yok: üstüne bindiği yerleşmiş grup hapa katılır (tiklileri serbest kalır), baştan yerleşilir.
+        const engel = engeller.find((e) => e.grup !== id && kutuCakisir(hapKutusu(merkez, ad), e.kutu));
         if (engel) {
           birles(id, engel.grup);
           birlesti = true;
           break;
+        }
+        // #1093: yalnız grubun kendi tiklileri yer bırakmıyor: hap ortada kalır, tikliler hapa binmeyen yere yeniden yerleşir.
+        for (let i = engeller.length - 1; i >= 0; i -= 1) if (engeller[i].grup === id && engeller[i].tik) engeller.splice(i, 1);
+        engeller.push({ kutu: hapKutusu(merkez, ad), grup: id });
+        hapOnce = true;
+        const yeniden = tekTekYaDaHalka(serbest, id);
+        if (yeniden.carpan) {
+          birles(id, yeniden.carpan);
+          birlesti = true;
+          break;
+        }
+        for (const p of serbest) {
+          const k = yeniden.yer.get(p.id);
+          if (k && (k.dx !== 0 || k.dy !== 0)) kayma.set(p.id, k);
+          else kayma.delete(p.id);
+          engeller.push({ kutu: daireKutusu(son(p, k)), grup: id, tik: true, merkez: son(p, k) });
         }
       }
       const yer = bos ?? merkez;
@@ -303,7 +404,7 @@ export function pinleriAyristir(o: {
         birlesti = true;
         break;
       }
-      engeller.push({ kutu, grup: id });
+      if (!hapOnce) engeller.push({ kutu, grup: id });
       yiginlar.push({ kimlik: [...girenler].map((p) => p.id).sort()[0], uyeler: girenler, merkez: yer, ad });
     }
     if (!birlesti) break;
@@ -343,9 +444,9 @@ function yiginPin(kimlik: string, konum: Konum, ad: string, n: number): HaritaPi
 /**
  * KK1 · KK2 · D3: seçim yığını ve hapı yeniden dağıtmaz — yalnız seçilen pin yığındaysa yığından çıkar; gerisi yerinde. Çıkan pin
  * gerçek konumundan 26 pt (yukarı, olmazsa aşağı / sola / sağa, sonra ara yönler ve 13 pt) kuyrukla, komşu pinlerden ≥ 26 pt uzağa
- * kayar; seçili görünümün kutusu (`kategoriSeciliKutusu`, 34 pt daire + ad hapı) hapa biniyorsa hap biraz aşağı / yukarı kayar.
- * Hapta tek yer kalırsa hap kalkar, iki pin sola / sağa (olmazsa üst / alt ya da ayrı boş yerlere) ayrılır. 26 pt içinde boş yer
- * hiç yoksa (komşular kaymaz) en az binen yer seçilir.
+ * kayar (26 pt içinde yoksa 52 pt'ye kadar; #1093); seçili görünümün kutusu (`kategoriSeciliKutusu`, 34 pt daire + ad hapı) hapa
+ * biniyorsa hap 100 pt içinde kayar. Hapta tek yer kalırsa hap kalkar, iki pin sola / sağa (olmazsa üst / alt ya da ayrı boş
+ * yerlere) ayrılır. Boş yer hiç yoksa (komşular kaymaz) en az binen yer seçilir; seçili kutu hapa en çok 4 pt biner (KK4).
  * Seçili pin yığında değilse aynı sonuç döner (yeni nesne yok).
  */
 export function seciliyiAyir(a: Ayrisma, seciliId: string | null | undefined): Ayrisma {
@@ -379,30 +480,38 @@ export function seciliyiAyir(a: Ayrisma, seciliId: string | null | undefined): A
   let ikili: [Kayma, Kayma] | null = null;
   if (kalan.length >= 2) {
     const hapAdayi = (y: Kayma) =>
-      HAP_KAYMALARI.map((h) => ({ x: ilkYer.x + h.x, y: ilkYer.y + h.y })).find((n) => {
+      SECIM_HAP_KAYMALARI.map((h) => ({ x: ilkYer.x + h.x, y: ilkYer.y + h.y })).find((n) => {
         const hk = hapKutusu(n, ad);
         return !kutuCakisir(seciliKutu(y), hk) && !digerKutular.some((d) => kutuCakisir(d, hk));
       });
     // Komşulardan 26 pt uzak yer yoksa (seçim öbür pinleri kaydırmaz, D3) en az binen aday: en yakın komşusu en uzak olan.
     const enIyi = (adaylar: readonly Kayma[]) => adaylar.reduce<Kayma | undefined>((en, y) => (en && enYakin(yer(secili, en)) >= enYakin(yer(secili, y)) ? en : y), undefined);
     const hapsiz = (y: Kayma) => !digerHaplar.some((h) => kutuCakisir(h, daireKutusu(yer(secili, y))));
-    const secim = yonler.filter((y) => bosMu(yer(secili, y))).find((y) => hapAdayi(y)) ?? enIyi(yonler.filter((y) => hapAdayi(y) && hapsiz(y)));
+    // #1093 KK4: önce seçili kutusu öbür haplara da binmeyen yön (26 pt, olmazsa 52 pt'ye kadar).
+    const kutuHapsiz = (y: Kayma) => !digerHaplar.some((h) => kutuCakisir(seciliKutu(y), h));
+    const secim =
+      yonler.filter((y) => bosMu(yer(secili, y)) && kutuHapsiz(y)).find((y) => hapAdayi(y)) ??
+      GENIS_KAYMALAR.filter((y) => bosMu(yer(secili, y)) && kutuHapsiz(y)).find((y) => hapAdayi(y)) ??
+      yonler.filter((y) => bosMu(yer(secili, y))).find((y) => hapAdayi(y)) ??
+      GENIS_KAYMALAR.filter((y) => bosMu(yer(secili, y))).find((y) => hapAdayi(y)) ??
+      enIyi(yonler.filter((y) => hapAdayi(y) && hapsiz(y)));
     if (secim) {
       k = secim;
       hapYeri = hapAdayi(secim)!;
     } else {
-      // D3: hap yakında (`HAP_KAYMALARI`, ≤ 100 pt) yer bulamıyorsa yerinde kalır; seçili pin ona binmeyen bir yön arar.
-      const hapaBinmez = (y: Kayma) => !kutuCakisir(seciliKutu(y), hapKutusu(ilkYer, ad));
-      // Hiçbir yön hapa binmeden olmuyorsa hapla en az örtüşen (alan; eşitse en yakın komşusu en uzak) yön.
+      // D3: hap yakında (`SECIM_HAP_KAYMALARI`, ≤ 100 pt) yer bulamıyorsa yerinde kalır; seçili pin ona binmeyen bir yön arar
+      // (#1093: 26 pt'de yoksa 52 pt'ye kadar).
       const hk = hapKutusu(ilkYer, ad);
-      const ortusme = (y: Kayma) => {
-        const sk = seciliKutu(y);
-        return Math.max(0, Math.min(sk.x2, hk.x2) - Math.max(sk.x1, hk.x1)) * Math.max(0, Math.min(sk.y2, hk.y2) - Math.max(sk.y1, hk.y1));
-      };
+      const tum = [...yonler, ...GENIS_KAYMALAR];
+      const hapaBinmez = (y: Kayma) => !kutuCakisir(seciliKutu(y), hk);
+      const haplaraBinmez = (y: Kayma) => hapaBinmez(y) && !digerHaplar.some((h) => kutuCakisir(seciliKutu(y), h));
+      // Hiçbir yön hapa binmeden olmuyorsa haplarla en az örtüşen (derinlik; eşitse en yakın komşusu en uzak) yön; seçili pin üstte.
+      const derinlik = (y: Kayma) => Math.max(ortusmeDerinligi(seciliKutu(y), hk), ...digerHaplar.map((h) => ortusmeDerinligi(seciliKutu(y), h)));
       k =
-        yonler.find((y) => hapaBinmez(y) && bosMu(yer(secili, y))) ??
-        enIyi(yonler.filter((y) => hapaBinmez(y) && hapsiz(y))) ??
-        yonler.reduce((en, y) => (ortusme(y) < ortusme(en) || (ortusme(y) === ortusme(en) && enYakin(yer(secili, y)) > enYakin(yer(secili, en))) ? y : en));
+        tum.find((y) => haplaraBinmez(y) && bosMu(yer(secili, y))) ??
+        tum.find((y) => hapaBinmez(y) && bosMu(yer(secili, y))) ??
+        enIyi(tum.filter((y) => hapaBinmez(y) && hapsiz(y))) ??
+        tum.reduce((en, y) => (derinlik(y) < derinlik(en) || (derinlik(y) === derinlik(en) && enYakin(yer(secili, y)) > enYakin(yer(secili, en))) ? y : en));
     }
   } else {
     // Hapta tek yer kaldı: hap kalkar, iki pin sola / sağa (olmazsa üst / alta, olmazsa ayrı ayrı boş yere) ayrılır.
@@ -424,6 +533,13 @@ export function seciliyiAyir(a: Ayrisma, seciliId: string | null | undefined): A
       const ko = TEK_KAYMALAR.find((y) => ikisiBos(ks, y));
       if (ko) ikili = [ks, ko];
     }
+    // #1093: 26 pt içinde iki boş yer yoksa halkanın 2. katına kadar (52 pt).
+    const tumKaymalar = [...TEK_KAYMALAR, ...GENIS_KAYMALAR];
+    for (const ks of tumKaymalar) {
+      if (ikili) break;
+      const ko = tumKaymalar.find((y) => ikisiBos(ks, y));
+      if (ko) ikili = [ks, ko];
+    }
     // Boş yer yoksa en az binen çift (en yakın komşu / birbirine uzaklık en büyük).
     if (!ikili) {
       const pay = ([ks, ko]: [Kayma, Kayma]) => {
@@ -433,7 +549,7 @@ export function seciliyiAyir(a: Ayrisma, seciliId: string | null | undefined): A
         return Math.min(Math.hypot(n1.x - n2.x, n1.y - n2.y), enYakin(n1), enYakin(n2)) - (hapa ? 1000 : 0);
       };
       ikili = ciftler[0];
-      for (const ks of TEK_KAYMALAR) for (const ko of TEK_KAYMALAR) if (pay([ks, ko]) > pay(ikili)) ikili = [ks, ko];
+      for (const ks of tumKaymalar) for (const ko of tumKaymalar) if (pay([ks, ko]) > pay(ikili)) ikili = [ks, ko];
     }
   }
   const yeniPinler: HaritaPini[] = [];
@@ -486,12 +602,47 @@ function haplariSeciliden(a: Ayrisma, seciliId: string): Ayrisma {
     const yer = xy(hap.konum);
     if (!kutuCakisir(seciliKutu, hapKutusu(yer, ad))) continue;
     const digerleri = pinler.filter((p) => p.id !== hap.id && p.id !== seciliId && (p.tur === 'kategori' || p.tur === 'bolge')).map((p) => (p.tur === 'bolge' ? hapKutusu(xy(p.konum), p.hapMetin ?? '') : daireKutusu(xy(p.konum))));
-    const bos = HAP_KAYMALARI.map((h) => ({ x: yer.x + h.x, y: yer.y + h.y })).find((n) => !kutuCakisir(seciliKutu, hapKutusu(n, ad)) && !digerleri.some((d) => kutuCakisir(d, hapKutusu(n, ad))));
-    if (!bos) continue;
+    const adaylar = SECIM_HAP_KAYMALARI.map((h) => ({ x: yer.x + h.x, y: yer.y + h.y })).filter((n) => !digerleri.some((d) => kutuCakisir(d, hapKutusu(n, ad))));
+    // Binmeyen yer yoksa (#1093 KK4) seçili kutuyla en az örtüşen yer; seçili pin üstte kalır.
+    const derinlik = (n: Nokta) => ortusmeDerinligi(seciliKutu, hapKutusu(n, ad));
+    const bos = adaylar.find((n) => !kutuCakisir(seciliKutu, hapKutusu(n, ad))) ?? adaylar.reduce<Nokta | undefined>((en, n) => (en && derinlik(en) <= derinlik(n) ? en : n), undefined);
+    if (!bos || derinlik(bos) >= derinlik(yer)) continue;
     pinler = pinler.map((p) => (p.id === hap.id ? { ...p, konum: { lat: -bos.y / a.pxLat, lng: bos.x / a.pxLng } } : p));
   }
+  pinler = seciliyiHaptanCek(a, pinler, secili);
   return pinler === a.pinler ? a : { ...a, pinler };
 }
+
+/** #1093 KK4: seçili kutu bir yığın hapına bu kadardan (pt, örtüşme derinliği) çok binmez; seçili pin üstte kalır. */
+export const SECILI_HAP_ORTUSME_EN_COK = 4;
+
+/**
+ * #1093 KK4: haplar 100 pt içinde kayıp yer açamadıysa ve seçili kutu bir hapa hâlâ 4 pt'den çok biniyorsa seçili pin kendisi
+ * (gerçek konumundan kuyrukla, 26 pt, olmazsa 52 pt'ye kadar) komşulardan ≥ 26 pt uzağa, haplara binmeyen (olmazsa en az binen)
+ * yere geçer. Hap ve öbür pinler yerinde (D3). Yer yoksa olduğu gibi.
+ */
+function seciliyiHaptanCek(a: Ayrisma, pinler: HaritaPini[], secili: HaritaPini): HaritaPini[] {
+  const xy = (k: Konum): Nokta => ({ x: k.lng * a.pxLng, y: -k.lat * a.pxLat });
+  const s = kategoriSeciliKutusu(secili);
+  const kutusu = (n: Nokta): Kutu => ({ x1: n.x - s.sol, y1: n.y - s.yari, x2: n.x + s.sag, y2: n.y + s.yari });
+  const haplar = pinler.filter((p) => p.tur === 'bolge' && a.uyeler.has(p.id)).map((p) => hapKutusu(xy(p.konum), p.hapMetin ?? ''));
+  const derinlik = (n: Nokta) => Math.max(0, ...haplar.map((h) => ortusmeDerinligi(kutusu(n), h)));
+  const simdi = xy(pinlerdeki(pinler, secili.id).konum);
+  if (derinlik(simdi) <= SECILI_HAP_ORTUSME_EN_COK) return pinler;
+  const kuyrukId = `k:${secili.id}`;
+  const kuyruk = pinler.find((p) => p.id === kuyrukId);
+  const gercekKonum = kuyruk ? kuyruk.konum : secili.konum;
+  const gercek = xy(gercekKonum);
+  const komsular = pinler.filter((p) => p.tur === 'kategori' && p.id !== secili.id).map((p) => xy(p.konum));
+  const uygun = (n: Nokta) => komsular.every((m) => Math.hypot(m.x - n.x, m.y - n.y) >= CAKISMA_PX) && !haplar.some((h) => kutuCakisir(h, daireKutusu(n)));
+  const adaylar = [...TEK_KAYMALAR, ...GENIS_KAYMALAR].filter((k) => uygun({ x: gercek.x + k.dx, y: gercek.y + k.dy }));
+  const d = (k: Kayma) => derinlik({ x: gercek.x + k.dx, y: gercek.y + k.dy });
+  const en = adaylar.find((k) => d(k) === 0) ?? adaylar.reduce<Kayma | undefined>((b, k) => (b && d(b) <= d(k) ? b : k), undefined);
+  if (!en || d(en) >= derinlik(simdi)) return pinler;
+  const yeni = pinler.filter((p) => p.id !== kuyrukId).map((p) => (p.id === secili.id ? { ...p, konum: { lat: gercekKonum.lat - en.dy / a.pxLat, lng: gercekKonum.lng + en.dx / a.pxLng } } : p));
+  return en.dx === 0 && en.dy === 0 ? yeni : [kuyrukPini(secili.id, gercekKonum, en), ...yeni];
+}
+const pinlerdeki = (pinler: readonly HaritaPini[], id: string) => pinler.find((p) => p.id === id)!;
 
 // ---------------------------------------------------------------- KK3 dolu küçük kart
 

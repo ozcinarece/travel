@@ -1161,7 +1161,22 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
   const fotoYukleniyor = !tam.data && !tam.isError && tam.fetchStatus !== 'paused';
   const yazar = tam.data?.fotolar?.[0]?.yazar?.trim() || null;
   const yazarBaglantisi = googleYazarBaglantisi(yazar, tam.data?.fotolar?.[0]?.yazar_uri);
-  const atifMetni = yazar ? t('kesfet.v39.fotoAtif', { yazar }) : t('kesfet.v39.fotoAtifYazarsiz');
+  // #1093 KK5: atıf uygulamanın geri kalanıyla aynı kalıptan ("Foto: {yazar} · Google Maps", yazarsız "Foto: Google Maps"; `KapakAtfi`).
+  // Yazar uzunsa yalnız yazar "…" ile kısalır; "· Google Maps" hep görünür.
+  const atifSatiri = yazar ? (
+    <View testID="v39-kart-foto-atif" style={s.kartFotoAtifSatir}>
+      <Text testID="v39-kart-foto-atif-yazar" style={[s.kartFotoAtifMetin, s.kartFotoAtifYazar]} numberOfLines={1} ellipsizeMode="tail">
+        {t('kapak.atif', { yazar })}
+      </Text>
+      <Text testID="v39-kart-foto-atif-google" style={s.kartFotoAtifMetin} numberOfLines={1}>
+        {` ${t('kapak.atifGoogle')}`}
+      </Text>
+    </View>
+  ) : (
+    <Text testID="v39-kart-foto-atif" style={s.kartFotoAtifMetin} numberOfLines={1}>
+      {t('kapak.atifGoogleYazarsiz')}
+    </Text>
+  );
   const gezme = gezmeSuresiMetni(tam.data?.primary_type ?? yer.primary_type ?? null);
   const neden = yer.neden?.trim() || null;
   return (
@@ -1208,18 +1223,18 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
             {!bekliyor ? (
               <Text testID="v33-kart-acik" style={s.kartAlt}>
                 {acik ? <Text style={acik.acik ? s.acik : s.kapali}>{acik.acik ? t('mekan.acik') : t('mekan.kapali')}</Text> : null}
-                {/* Kanvas: " · 18.00'e kadar · ~1 sa gezilir" 500 #5B6178. */}
+                {/* Kanvas: " · 18.00'e kadar · ~1 sa gezilir" 500 #5B6178; açılış da noktalı: " · bugün 09.00" (#1093 KK6). */}
                 <Text style={s.acikEk}>
                   {acik?.acik && acik.kapanis ? ` · ${saatEkli(acik.kapanis, 'yonelme', '.')} ${t('mekan.panel.kadar')}` : ''}
-                  {acik && !acik.acik && acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: acik.acilis.saat })}` : ''}
+                  {acik && !acik.acik && acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: acik.acilis.saat.replace(':', '.') })}` : ''}
                   {acik ? ` · ${gezme}` : gezme}
                 </Text>
               </Text>
             ) : null}
           </View>
         </View>
-        {/* Kanvas `Harita_v39_Kart`: fotoğraf–bilgi satırının altında tam genişlikte "Foto: {yazar} · Google" (11/14 #5B6178, taşarsa
-            üç nokta); fotoğraf yoksa satır yok. Ekran okuyucu yazarı fotoğrafın etiketinden okur. */}
+        {/* Kanvas `Harita_v39_Kart`: fotoğraf–bilgi satırının altında tam genişlikte "Foto: {yazar} · Google Maps" (11/14 #5B6178,
+            taşarsa yazar üç nokta); fotoğraf yoksa satır yok. Ekran okuyucu atfı fotoğrafın etiketinden okur (aynı "Google Maps"). */}
         {fotoUri && yazar && yazarBaglantisi ? (
           <Pressable
             testID="v39-kart-foto-atif-baglanti"
@@ -1230,14 +1245,12 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
             }}
             hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }}
             style={s.kartFotoAtifKap}>
-            <Text testID="v39-kart-foto-atif" style={s.kartFotoAtifMetin} numberOfLines={1}>
-              {atifMetni}
-            </Text>
+            {atifSatiri}
           </Pressable>
         ) : fotoUri ? (
-          <Text testID="v39-kart-foto-atif" style={[s.kartFotoAtifKap, s.kartFotoAtifMetin]} numberOfLines={1} accessible={false} importantForAccessibility="no">
-            {atifMetni}
-          </Text>
+          <View style={s.kartFotoAtifKap} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {atifSatiri}
+          </View>
         ) : null}
         {neden && !bekliyor ? (
           <Text testID="v39-kart-neden" style={s.kartNeden}>
@@ -1410,6 +1423,8 @@ const s = StyleSheet.create({
   kartFotoIskelet: { backgroundColor: haritaV37.iskelet },
   kartFotoAtifKap: { marginTop: -4 },
   kartFotoAtifMetin: { fontFamily: yazi.normal, fontSize: 11, lineHeight: 14, color: haritaV39.fotoAtif },
+  kartFotoAtifSatir: { flexDirection: 'row' },
+  kartFotoAtifYazar: { flexShrink: 1 },
   kartMetin: { flex: 1, minWidth: 0, gap: 2 },
   kartAdSatir: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   kartAd: { flexShrink: 1, fontFamily: yazi.ekstra, fontSize: 18, color: renk.metin },
