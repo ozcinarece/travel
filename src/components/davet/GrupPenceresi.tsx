@@ -1,5 +1,5 @@
 // #137 KK6 (kanvas 16 · Grup): üstteki yüzlere dokununca açılan pencere — katılanlar (+ kaç mekan ekledi, #140 gezi
-// sırasında "vardı: {mekan} · 12 dk önce"), "Davet linkini gönder" (profil onayıyla), Son değişiklikler, "Seyahatten ayrıl"
+// sırasında "vardı: {mekan} · 12 dk önce"), "Davet linkini gönder" (profil onayıyla), Son değişiklikler, "Geziden ayrıl"
 // (üye) ya da #174 "Geziyi sil" (#1039 KK4) (sahip; aynı kırmızı metin düğmesi).
 // #141 KK6: Son değişiklikler aynı işlemdeki alanları tek cümlede toplar ve "Geri al" düğmesi taşır (degisikligi_geri_al).
 import { router } from 'expo-router';
@@ -104,7 +104,7 @@ export function GrupPenceresi({ acik, onKapat, seyahat, uyeler, mekanlar }: Prop
     }
   };
 
-  // #174 KK2–KK4, KK9: onay (tek başına / başkaları da var), silince Keşfet'e dönüş + "Seyahat silindi"; hata pencerede.
+  // #174 KK2–KK4, KK9: onay (tek başına / başkaları da var), silince Keşfet'e dönüş + "Gezi silindi"; hata pencerede.
   const seyahatiSil = async () => {
     const onay = await onayIste(t('seyahatler.silOnay'), silmeMetni(uyeler.length), t('seyahatler.silEvet'), t('genel.vazgec'));
     if (!onay) return;

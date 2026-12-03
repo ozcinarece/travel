@@ -586,10 +586,10 @@ describe('Kalan davranışlar', () => {
     expect(e.getAllByText('Güncellenemedi')).toHaveLength(1);
   });
 
-  it('silindi parametresiyle gelince "Seyahat silindi" bildirimi', async () => {
+  it('silindi parametresiyle gelince "Gezi silindi" bildirimi', async () => {
     mockParametre = { bildirim: 'silindi' };
     const e = render(<AnaSayfa />);
-    await waitFor(() => expect(e.getByText('Seyahat silindi')).toBeTruthy());
+    await waitFor(() => expect(e.getByText('Gezi silindi')).toBeTruthy());
   });
 });
 

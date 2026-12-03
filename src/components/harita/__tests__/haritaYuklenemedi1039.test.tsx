@@ -10,7 +10,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@vis.gl/react-google-maps', () => {
   const Gecir = (p: { children?: unknown }) => <>{p.children as never}</>;
   const Bos = () => null;
-  return { __esModule: true, APIProvider: Gecir, Map: Gecir, AdvancedMarker: Bos, Marker: Bos, Circle: Bos, useMap: () => null, useMapsLibrary: () => null };
+  return { __esModule: true, APIProvider: Gecir, Map: Gecir, AdvancedMarker: Bos, Marker: Bos, Circle: Bos, useMap: () => null, useMapsLibrary: () => null, useApiLoadingStatus: () => 'NOT_LOADED' };
 });
 
 // Anahtar modül yüklenirken okunur; ortam ayarından sonra require ile.

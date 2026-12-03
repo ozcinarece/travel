@@ -81,7 +81,7 @@ export function pinAyni(a: HaritaPini, b: HaritaPini): boolean {
   const anahtarlar = Object.keys(a) as (keyof HaritaPini)[];
   if (anahtarlar.length !== Object.keys(b).length) return false;
   for (const k of anahtarlar) {
-    if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+    if (!Object.hasOwn(b, k)) return false;
     const x: unknown = a[k];
     const y: unknown = b[k];
     if (x === y) continue;
@@ -93,5 +93,5 @@ export function pinAyni(a: HaritaPini, b: HaritaPini): boolean {
 function duzAyni(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
   const ka = Object.keys(a);
   if (ka.length !== Object.keys(b).length) return false;
-  return ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && a[k] === b[k]);
+  return ka.every((k) => Object.hasOwn(b, k) && a[k] === b[k]);
 }

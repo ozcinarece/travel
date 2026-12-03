@@ -34,7 +34,7 @@ jest.mock('@vis.gl/react-google-maps', () => {
   };
   const Gecir = (p: { children?: unknown }) => <>{p.children as never}</>;
   const Bos = () => null;
-  return { __esModule: true, APIProvider: Gecir, Map, AdvancedMarker: Bos, Marker: Bos, Circle: Bos, useMap: () => null, useMapsLibrary: () => null };
+  return { __esModule: true, APIProvider: Gecir, Map, AdvancedMarker: Bos, Marker: Bos, Circle: Bos, useMap: () => null, useMapsLibrary: () => null, useApiLoadingStatus: () => 'LOADED' };
 });
 
 process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY = 'test';
