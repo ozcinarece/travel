@@ -38,6 +38,7 @@ import {
   cantaKisileri,
   ETIKETLER,
   GECICI_ONEK,
+  getirenAyrildi,
   getireniDegistirebilir,
   ilerleme,
   kategorideAyni,
@@ -494,6 +495,25 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     islem.kapat();
     hataGoster(undefined, t('canta.v37.kimGetiriyor', { kisi: kisiAdi(m.getiren_id) }), true);
   };
+  // #1032 KK2 (Ürün kararı B, Geri al'sız): getiren artık gezide değilse yönetici olmayan üye hapa ya da kutuya dokununca bant
+  // yerine eşya doğrudan "Üstlenilmedi"ye döner; kısa bilgi bandı "{eşya} artık üstlenilmedi" (5 sn). Geri al yok: RLS bu üyeye
+  // yalnız boşaltma izni veriyor, eski kişiyi geri yazmak 42501 ile düşer. Bu arada başkası üstlendiyse (42501) tekrar denenmez,
+  // liste yenilenir.
+  const getireniBosalt = (m: CantaMaddesi) => {
+    islem.kapat();
+    const yaz = () =>
+      ortakGuncelle.mutate(
+        { id: m.id, getiren_id: null },
+        {
+          onError: (e) => {
+            if ((e as { code?: string } | null)?.code !== '42501') hataGoster(yaz);
+          },
+        },
+      );
+    hataGoster(undefined, t('canta.v37.birakildi', { ad: m.ad }), true);
+    yaz();
+  };
+  const kimGetiriyorDokun = (m: CantaMaddesi) => (getirenAyrildi(m, benId, yonetici, kisiler) ? getireniBosalt(m) : kimGetiriyorGoster(m));
   // KK+P2-1: kaydırıp Sil — satır düşer, bantta "{ad} silindi" + "Geri al" (5 sn). #993 KK4: başkasının üstlendiğini yalnız getiren
   // ya da gezi yöneticisi siler (`canta_maddeleri_delete`). #1025 KK1: yetkisiz üyede "Sil" zaten çıkmaz; bu yalnız
   // bayat liste için savunma: satır yerinde kalır, bantta kimin getirdiği (#968 KK5). Sunucu yarışı `UstlenildiHatasi` yolunda.
@@ -601,7 +621,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
             setOrtakSayfa({ anahtar: Date.now(), madde: m });
           }}
           onKimGetirecek={setKimGetirecek}
-          onKimGetiriyor={kimGetiriyorGoster}
+          onKimGetiriyor={kimGetiriyorDokun}
           onSil={ortakMaddeyiSil}
           onEkle={hizliAc}
           ekleme={ortakEkleme}

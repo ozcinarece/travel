@@ -470,6 +470,15 @@ export function ortakSilinebilir(m: { getiren_id: string | null }, benId: string
 }
 
 /**
+ * #1032 KK2 (Ürün kararı B): getiren artık gezide değilse yönetici olmayan üye getireni yalnız boşaltabilir (RLS
+ * `canta_maddeleri_ustlenen_yetkisi`, #968 istisnası). Bu durumda hapa ya da kutuya dokununca bant ve sayfa yok; eşya doğrudan
+ * "Üstlenilmedi"ye döner. Değiştirebiliyorsam (getiren ben ya da yöneticiyim) "Kim getirecek?" açılır, bu değil.
+ */
+export function getirenAyrildi(m: { getiren_id: string | null }, benId: string | undefined, yonetici: boolean, kisiler: readonly { id: string }[]): boolean {
+  return !!m.getiren_id && !getireniDegistirebilir(m, benId, yonetici) && !kisiler.some((k) => k.id === m.getiren_id);
+}
+
+/**
  * KK5 (Parça 2 sonrası): listedeki eşyanın adı ortak listede varsa getireni. Getiren bensem eşya zaten çantamdadır (tekrar
  * eklenmez); başkasıysa satır işaretsiz gelir ve altında "Ortak listede · {ad} getiriyor" yazar. Üstlenilmeyen ortak madde
  * eşleşmez (henüz kimse getirmiyor).
