@@ -12,6 +12,7 @@ import type { HaritaPini } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { doluKategoriler, ilYeriMekani, kategoriAdi, type IlSekmesi, type IlYeri } from '@/features/icerik/ilOnerileri';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
+import { hafifOnbellek } from '@/features/yerler/api';
 import { useMekanEkle, useMekanSil, type EklemeKaynagi } from '@/features/mekanlar/sorgular';
 import type { OnerilenMekan } from '@/features/sihirbaz/onerilenler';
 import { ilListesiYerleri, otelPini } from '@/features/yerler/haritaV24';
@@ -84,8 +85,9 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
     [otel],
   );
   const listede = useCallback((id: string) => havuzIle.has(id), [havuzIle]);
-  // #1056 KK3: listedeki yerler (plandaki duraklar da bunlardan) haritada turuncu tikli pinle — önerilerde gizli olsalar da.
-  const listedekiler = useMemo(() => havuz.map((m) => ({ place_id: m.place_id, ad: adlar.get(m.place_id) ?? null, lat: m.lat, lng: m.lng, primary_type: m.primary_type })), [havuz, adlar]);
+  // #1056 KK3: listedeki yerler (plandaki duraklar da bunlardan) haritada turuncu tikli pinle — önerilerde gizli olsalar da. Ad bu
+  // adımda eklenenden ya da bellekteki yer önbelleğinden (yeni istek yok); hiçbiri yoksa adsız pin.
+  const listedekiler = useMemo(() => havuz.map((m) => ({ place_id: m.place_id, ad: adlar.get(m.place_id) ?? hafifOnbellek.oku(m.place_id)?.ad ?? null, lat: m.lat, lng: m.lng, primary_type: m.primary_type })), [havuz, adlar]);
 
   return (
     <View style={s.kap}>

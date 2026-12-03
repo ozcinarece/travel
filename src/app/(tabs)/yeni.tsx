@@ -32,7 +32,7 @@ import { gunSayisiSinirla, secimGunSayisi, sehirDegisti, tarihDegisti, tarihSeci
 import type { HafifYer } from '@/features/yerler/api';
 import { etiketIlAdi } from '@/features/yerler/haritaV24';
 import { t } from '@/i18n';
-import type { SehirSecimi } from '@/lib/tipler';
+import type { Mekan, SehirSecimi } from '@/lib/tipler';
 import { renk, yazi } from '@/theme';
 
 /** Ekranın giriş parametreleri. */
@@ -603,7 +603,7 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
       </AdimKabugu>
     );
   }
-  const havuz = mekanlar.data ?? [];
+  const havuz = mekanlar.data ?? BOS_HAVUZ;
   const panelMekan = panel ? havuz.find((m) => m.place_id === panel.place_id) : undefined;
   const panelHafif: HafifYer | null = panel
     ? { place_id: panel.place_id, ad: panel.ad, lat: panel.lat, lng: panel.lng, primary_type: panel.primary_type, tz: null, puan: panel.puan, puan_sayisi: panel.puan_sayisi, acik: null, ulke_kodu: null, foto_uri: panel.foto_uri }
@@ -692,6 +692,9 @@ export function Sihirbaz({ giris, onCik }: { giris: YeniGirisi; /** #574: 1. ad�
     </View>
   );
 }
+
+/** #1056 inceleme K3: liste yüklenmemişken her çizimde yeni boş dizi olmasın (harita pinleri yeniden kurulmasın). */
+const BOS_HAVUZ: Mekan[] = [];
 
 const s = StyleSheet.create({
   hataKutu: { gap: 16, paddingTop: 20 },
