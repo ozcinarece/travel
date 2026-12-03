@@ -3,6 +3,8 @@
 // 300 pt harita → kategori sekmeleri → liste; aynı pin, satır, bölge ve kategori kuralları. Harita önizlemesi (büyüt) ve
 // "Yakındaki diğer yerler" yok; satırda fotoğraf yok (KK9). Ada dokunma mekan panelini açar; + / ✓ listeye ekler / çıkarır.
 // #920 (Harita v33): sabit 300 pt harita yerine tam ekran harita + üç yükseklikli alt sayfa (`HaritaListe`); pine dokunma yer kartı.
+// #1056: Yer ekle ile aynı kurallar — `haritadan` (Google yerleri, küçük kart, bölge seçiliyken "Yakındaki diğer yerler");
+// KK3: listedeki yerler satırda gizli ama haritada turuncu tikli (`listedekiler`), otel en üstte.
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -53,6 +55,8 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
   const ekle = useMekanEkle(seyahat.id);
   const sil = useMekanSil(seyahat.id);
   const [mesgul, setMesgul] = useState<string | null>(null);
+  // #1056 KK3: bu adımda eklenen yerin adı (yalnız bellekte, PRD §7) — listedeki yerin pininde ad.
+  const [adlar, setAdlar] = useState<ReadonlyMap<string, string>>(() => new Map());
   // #909 KK7: eklemede `yer_eklendi` olayı kaynağıyla yazılır (çıkarmada olay yok).
   const degistir = async (m: OnerilenMekan, kaynak?: EklemeKaynagi) => {
     onHata(null);
@@ -60,7 +64,10 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
     try {
       const kayit = havuzIle.get(m.place_id);
       if (kayit) await sil.mutateAsync(kayit.id);
-      else await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika, kaynak });
+      else {
+        if (m.ad) setAdlar((o) => new Map(o).set(m.place_id, m.ad));
+        await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika, kaynak });
+      }
     } catch {
       onHata(t('sihirbaz.onerilenler.ekleHata'));
     } finally {
@@ -71,12 +78,14 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
     const il = ilIle.get(y.place_id);
     return il ? ilYeriMekani(il, null) : null;
   };
-  // Otel ek pin. #964 KK4: listedeki (seçilen) yerler haritada gizli — yalnız bu adımda eklenen öneri turuncu tikli kalır.
+  // Otel ek pin. #964 KK4: listedeki (seçilen) yerler önerilerde (satır) gizli; #1056 KK3: haritada `listedekiler` ile turuncu tikli.
   const ekPinler = useCallback(
     (bicim: 'daire' | 'hap'): HaritaPini[] => (otel && konumVar(otel) ? [otelPini(`otel:${otel.id}`, { lat: otel.lat, lng: otel.lng }, bicim)] : []),
     [otel],
   );
   const listede = useCallback((id: string) => havuzIle.has(id), [havuzIle]);
+  // #1056 KK3: listedeki yerler (plandaki duraklar da bunlardan) haritada turuncu tikli pinle — önerilerde gizli olsalar da.
+  const listedekiler = useMemo(() => havuz.map((m) => ({ place_id: m.place_id, ad: adlar.get(m.place_id) ?? null, lat: m.lat, lng: m.lng, primary_type: m.primary_type })), [havuz, adlar]);
 
   return (
     <View style={s.kap}>
@@ -104,6 +113,7 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
           if (m) onAc(m);
         }}
         ekPinler={ekPinler}
+        listedekiler={listedekiler}
         tz={seyahat.tz}
         listeAltPay={altPay}
         geriRef={geriRef}

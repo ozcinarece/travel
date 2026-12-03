@@ -88,6 +88,8 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
   const ekle = useMekanEkle(seyahat.id);
   const sil = useMekanSil(seyahat.id);
   const [mesgul, setMesgul] = useState<string | null>(null);
+  // #1056 KK3: bu adımda eklenen yerin adı (yalnız bellekte, PRD §7) — listedeki yerin pininde ad.
+  const [adlar, setAdlar] = useState<ReadonlyMap<string, string>>(() => new Map());
   // #909 KK7: eklemede `yer_eklendi` olayı kaynağıyla yazılır (çıkarmada olay yok).
   const degistir = async (m: OnerilenMekan, kaynak?: EklemeKaynagi) => {
     onHata(null);
@@ -95,19 +97,24 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
     try {
       const kayit = havuzIle.get(m.place_id);
       if (kayit) await sil.mutateAsync(kayit.id);
-      else await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika, kaynak });
+      else {
+        if (m.ad) setAdlar((o) => new Map(o).set(m.place_id, m.ad));
+        await ekle.mutateAsync({ place_id: m.place_id, primary_type: m.primary_type, lat: m.lat, lng: m.lng, default_minutes: m.dakika, kaynak });
+      }
     } catch {
       onHata(t('sihirbaz.onerilenler.ekleHata'));
     } finally {
       setMesgul(null);
     }
   };
-  // Otel ek pin. #964 KK4: listedeki (seçilen) yerler haritada gizli — yalnız bu adımda eklenen öneri turuncu tikli kalır.
+  // Otel ek pin. #964 KK4: listedeki (seçilen) yerler önerilerde (satır) gizli; #1056 KK3: haritada `listedekiler` ile turuncu tikli.
   const ekPinler = useCallback(
     (bicim: 'daire' | 'hap'): HaritaPini[] => (otel && konumVar(otel) ? [otelPini(`otel:${otel.id}`, { lat: otel.lat, lng: otel.lng }, bicim)] : []),
     [otel],
   );
   const listede = useCallback((id: string) => havuzIle.has(id), [havuzIle]);
+  // #1056 KK3: listedeki yerler (plandaki duraklar da bunlardan) haritada turuncu tikli pinle — önerilerde gizli olsalar da.
+  const listedekiler = useMemo(() => havuz.map((m) => ({ place_id: m.place_id, ad: adlar.get(m.place_id) ?? null, lat: m.lat, lng: m.lng, primary_type: m.primary_type })), [havuz, adlar]);
   const bos = hata ? t('sihirbaz.onerilenler.hata') : liste.length === 0 ? t('sihirbaz.onerilenler.bos') : null;
 
   return (
@@ -140,6 +147,7 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
           if (m) onAc(m);
         }}
         ekPinler={ekPinler}
+        listedekiler={listedekiler}
         tz={seyahat.tz}
         listeAltPay={altPay}
         geriRef={geriRef}

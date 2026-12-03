@@ -44,13 +44,14 @@ import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { placesHatasi, useDigerYerler, useTamYer, type DigerAlani, type DigerYer, type TamYer } from '@/features/yerler/api';
 import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, oneriSayisi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
 import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from '@/features/yerler/haritadanEkle';
-import { etkinSeviye, haritaSeviyesi, otelHapa, pinAltMetni, seviyeBicimi, seviyePinleri, type HaritaSeviyesi } from '@/features/yerler/haritaV32';
+import { etkinSeviye, haritaSeviyesi, listedekiPinleri, otelHapa, pinAltMetni, seviyeBicimi, seviyePinleri, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { kategoriGorunumu, onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
 import { basliktaDokun, geriTusu33, kartAltMetni, klavyeAcilincaHal, komsuHal, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
 import { t } from '@/i18n';
 import { yonelmeEkli } from '@/lib/ek';
 import { erisimOdagi } from '@/lib/erisimOdagi';
+import { kategoriEtiketi } from '@/lib/kategori';
 import { saatEkli } from '@/lib/zaman';
 import { anaV5, haritaV32, haritaV37, renk, yazi, yerEkleV18 } from '@/theme';
 
@@ -114,6 +115,12 @@ type Props = {
   listedeGorunur?: (placeId: string) => boolean;
   /** #964 KK3: listede hiç yer yok — "Listendekiler gizli" yazmaz. Verilmezse yerlerden biri listedeyse yazar. */
   listeBos?: boolean;
+  /**
+   * #1056 KK3: listedeki (geziye eklenmiş) yerler — verilirse önerilerde gizlenseler de haritada her seviyede turuncu tikli pinle
+   * çizilir (`listedekiPinleri`; otel > listedekiler > öneriler > Google yerleri). Önerilerde olmayanın (`m:`) dokunuşu
+   * `onEkPinBas` yoksa Google yerinin kartına ("✓ Eklendi") gider. Verilmezse (Yer ekle) bugünkü gibi.
+   */
+  listedekiler?: readonly ListedekiYer[];
   /**
    * Satırın + / ✓ durumu. `etiket`: düğmenin ekran okuyucu metni (verilirse; ör. gün bağlamında "Bugüne ekle", listede olup
    * seçili günde olmayan yerde "{ad}, listende. {n}. güne eklemek için dokun.").
@@ -400,13 +407,23 @@ export function HaritaListe(p: Props) {
   const pinAltlari = useMemo(() => new Map(yerler.map((y) => [y.place_id, pinAltMetni(y.kategoriAdi || null, y, p.otel)] as const)), [yerler, p.otel]);
   // Uzak seviyede seçili yer kümeden ayrı çizilir (seçim yalnız o seviyede pin listesine girer).
   const uzakSecili = seviye === 'uzak' ? (vurgu ?? kart) : null;
-  const { ekPinler } = p;
+  const { ekPinler, listedekiler } = p;
+  const otelKonumu = p.otel;
   const tumPinler = useMemo((): HaritaPini[] => {
     const konumP = konum ? [konumPini('konum', konum)] : [];
     // #964 KK1 · KK4: numarasız kategori pinleri; bu ekranda eklenen yer turuncu tikli.
     const yerPinleri = seviyePinleri({ yerler: gecenler, seviye, bolgeler, eklendi: listede, altMetin: (id) => pinAltlari.get(id) ?? '', secili: uzakSecili });
-    return [...otelHapa(ekPinler?.(bicim) ?? []), ...yerPinleri, ...konumP];
-  }, [ekPinler, bicim, seviye, bolgeler, gecenler, listede, pinAltlari, uzakSecili, konum]);
+    // #1056 KK3: listedeki yerler önerilerde gizli olsa da haritada (turuncu tik, önerilerin üstünde).
+    const listePinleri = listedekiler?.length
+      ? listedekiPinleri({
+          listedekiler,
+          yerler,
+          cizilen: new Set(yerPinleri.map((x) => x.id)),
+          altMetin: (y) => pinAltlari.get(y.place_id) ?? pinAltMetni(kategoriEtiketi(y.primary_type) || null, y, otelKonumu),
+        })
+      : [];
+    return [...otelHapa(ekPinler?.(bicim) ?? []), ...yerPinleri, ...listePinleri, ...konumP];
+  }, [ekPinler, bicim, seviye, bolgeler, gecenler, listede, pinAltlari, uzakSecili, konum, listedekiler, yerler, otelKonumu]);
   // #909 KK2: dokunulan Google yeri lacivert daire içinde beyaz kategori glifiyle (kart açıkken).
   // #964 KK6–KK7: cevap gelmeden dokunuşun koordinatında konum ikonlu işaret + ad; cevap gelince ikon kategoriye döner.
   // #985 KK-ek1: cevap gelince işaret dokunuşun koordinatından Google'ın konumuna sıçramaz, kamera süresinde kayar (aynı kimlik).
@@ -487,6 +504,11 @@ export function HaritaListe(p: Props) {
     const id = pinYeri(pinId);
     const y = id ? yerler.find((x) => x.place_id === id) : undefined;
     if (!id || !y) {
+      // #1056 KK3: listedeki yerin (önerilerde yok) pini — ek pin yolu yoksa (sihirbaz) Google yerinin kartı "✓ Eklendi" ile.
+      if (id && !p.onEkPinBas && p.haritadan && pinId.startsWith('m:')) {
+        yerBas(id);
+        return;
+      }
       p.onEkPinBas?.(pinId);
       return;
     }
