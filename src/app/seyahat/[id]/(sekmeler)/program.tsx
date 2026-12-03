@@ -318,7 +318,10 @@ function ProgramSekmesi({
     gundenAcildi.current = v;
     setGundenAcik(v);
   }, []);
-  // #1089: sekme açıkken gelen düzenleme isteği; önceki açık kart / bacak / gün hapı aşağıda (tanımlarından sonra) kapanır.
+  useEffect(() => {
+    gundenAcildi.current = gundenAcik;
+  }, [gundenAcik]);
+  // #1089: sekme açıkken gelen düzenleme isteği; önceki açık kart / bacak / gün hapı aşağıda (tanımlarından sonra, aynı "önceki render" deseniyle) kapanır.
   const [duzenlemeTemizle, setDuzenlemeTemizle] = useState(0);
   // #181: sekme açıkken Gezi sayfasından gelen istek (gün kartı, "Otel seç", "Planı kur"); "önceki render" deseni — ilk
   // kurulumda useState başlangıçları zaten uygular.
@@ -333,7 +336,8 @@ function ProgramSekmesi({
     if (planKuruldu) setPlanHazirAcik(true);
     setGorunum(haritaAcik || duzenle ? 'harita' : 'liste');
     setHaritaGezidenAcildi(!!haritaAcik || duzenle);
-    gundenAcikYap(duzenle);
+    // Ref (`gundenAcildi`) render'da yazılmaz; aşağıdaki effect durumla eşitler.
+    setGundenAcik(duzenle);
     if (duzenle) {
       setPanel('yari');
       setDuzenlemeTemizle((n) => n + 1);
@@ -386,12 +390,13 @@ function ProgramSekmesi({
   const bacakKaydet = useBacakModuKaydet(seyahat.id);
   const [acikBacak, setAcikBacak] = useState<{ from: MatrisNoktasi; to: MatrisNoktasi; kaynak: 'harita' | 'panel' } | null>(null);
   // #1089: Gezi'nin gün kartından gelen düzenleme isteği önceki açık kartı, bacağı ve gün hapını kapatır (`gunuAc` ile aynı).
-  useEffect(() => {
-    if (!duzenlemeTemizle) return;
+  const [sonDuzenlemeTemizle, setSonDuzenlemeTemizle] = useState(duzenlemeTemizle);
+  if (duzenlemeTemizle !== sonDuzenlemeTemizle) {
+    setSonDuzenlemeTemizle(duzenlemeTemizle);
     setGunHapiMekanId(null);
     setKartDurakId(null);
     setAcikBacak(null);
-  }, [duzenlemeTemizle]);
+  }
   const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: gun, konaklamalar, modlar: modlar.data, aracBacagi: acikBacak, ag: harita, rotaAg: harita || (gunDetayi && !!gun) });
   const seyahatMerkezi = useSeyahatMerkezi(seyahat).merkez;
   // #318 inceleme 4: harita ilk merkezle kurulur; canlı şehir konumu harita kurulduktan sonra gelirse kamera oraya kayar

@@ -348,7 +348,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await sakinles(qc);
   });
 
-  it('gezi modu: bugünün detayında geçilen durak ✓, sıradaki vurgulu; durağa dokununca durak çekmecesi — Google için yalnız route-legs (#904)', async () => {
+  it('gezi modu (#1089 KK4: Gezi\'nin bugün kartından): bugünün detayında geçilen durak ✓, sıradaki vurgulu; durağa dokununca durak çekmecesi — Google için yalnız route-legs (#904)', async () => {
     const bas = yerelTarih(new Date(), IST);
     const f = fikstur(bas);
     f.stops = [
@@ -357,10 +357,9 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
       durak('d3', 'g2', 'm333', 'a0'),
     ];
     sahteSifirla(f, { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
-    const { getByText, getByLabelText, getAllByRole, qc } = ciz();
-    await waitFor(() => getByLabelText(t('plan.diger')));
-    await sakinles(qc);
-    fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 1, date: bas })}, `)));
+    // #1089 KK4: Gezi sayfasının bugün kartı (`gun` + `duzenle`) bugünün gün detayını açar.
+    mockParametreler = { gun: '1', duzenle: '1' };
+    const { getByText, getAllByRole, qc } = ciz();
     await waitFor(() => getByText(t('planV13.duzenle')));
     await sakinles(qc);
     // KK5: gezilen durağın alt satırında "· gezildi".
