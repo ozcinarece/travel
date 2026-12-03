@@ -1,7 +1,7 @@
 {
   "il": "Kayseri",
   "slug": "kayseri",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -459,6 +459,30 @@
       "neden": "1249 tarihli Selçuklu camisi ve medresesi; iki oymalı taç kapısıyla.",
       "osm": "way/254554664",
       "place_id": "ChIJ34UsdhsSKxURbsBx6xLnFPg"
+    },
+    {
+      "sira": 38,
+      "ad": "Güpgüpoğlu Konağı (Etnografya Müzesi)",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Melikgazi",
+      "merkeze_km": 1,
+      "neden": "Kale dibinde iki katlı taş konak; odalarında eski Kayseri evinin döşeği ve eşyası.",
+      "osm": "way/537197645"
+    },
+    {
+      "sira": 39,
+      "ad": "Kurşunlu Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Melikgazi",
+      "merkeze_km": 0,
+      "neden": "Mimar Sinan’a bağlanan, kurşun kaplı kubbesiyle anılan 16. yüzyıl camisi.",
+      "osm": "way/253029266"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "il": "Denizli",
   "slug": "denizli",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -115,7 +115,8 @@
       ],
       "ilce": "Pamukkale",
       "merkeze_km": 10,
-      "neden": "Teleferikle çıkılan yaylada çam ormanı, yürüyüş yolları ve aşağıda bütün kent."
+      "neden": "Teleferikle çıkılan yaylada çam ormanı, yürüyüş yolları ve aşağıda bütün kent.",
+      "place_id": "ChIJx8JYlR08xxQR-ZaTwRGcsMY"
     },
     {
       "sira": 10,
@@ -401,7 +402,58 @@
       ],
       "ilce": "Merkezefendi",
       "merkeze_km": 0,
-      "neden": "Eski kale surlarının içinde kalan çarşı; havlu, bez ve bakır dükkânları."
+      "neden": "Eski kale surlarının içinde kalan çarşı; havlu, bez ve bakır dükkânları.",
+      "place_id": "ChIJU2xk-LY_xxQRzoJhWTGY_UI"
+    },
+    {
+      "sira": 33,
+      "ad": "Hüsamettin Usta Kocabaylar Kebap Salonu",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkezefendi",
+      "merkeze_km": 1,
+      "neden": "Denizli kebabını kâğıt üstünde, pideyle veren kebap salonu; öğle saatlerine göre git.",
+      "osm": "node/9186911017"
+    },
+    {
+      "sira": 34,
+      "ad": "Çamlık Hayvanat Bahçesi",
+      "kategori": "aktivite",
+      "amaclar": [
+        "cocuklu"
+      ],
+      "ilce": "Merkezefendi",
+      "merkeze_km": 4,
+      "neden": "Kentin güneyindeki Çamlık korusunda; çocukla yarım günlük bir mola.",
+      "osm": "way/372705252"
+    },
+    {
+      "sira": 35,
+      "ad": "Merkezefendi Lavanta Bahçesi",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Merkezefendi",
+      "merkeze_km": 5,
+      "neden": "Kentin hemen dışında belediyenin lavanta tarlası; çiçek zamanı yaz başı.",
+      "osm": "way/1055459109"
+    },
+    {
+      "sira": 36,
+      "ad": "Tarihi Lokomotif 56553",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Merkezefendi",
+      "merkeze_km": 1,
+      "neden": "Merkeze yakın sergilenen buharlı lokomotif; demiryolu kentinin eski yüzü.",
+      "osm": "way/1409792571"
     }
   ]
 }
