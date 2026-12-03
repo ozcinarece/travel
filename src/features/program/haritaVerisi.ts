@@ -241,7 +241,7 @@ export function yolUzunluguM(noktalar: Konum[]): number {
 
 /**
  * #904 KK3: gün çizgilerinden en az biri gerçek yol yerine kuş uçuşu tahmini mi (rota istendi ve yüklenmesi bitti; hata
- * verdiyse walk_cache'ten gelenler gerçek yol sayılır)? Gün başlığında bir kez "Yol çizgisi alınamadı, tahmini gösteriliyor" notu bundan çıkar; sessiz düşüş yok.
+ * verdiyse walk_cache'ten gelenler gerçek yol sayılır)? Gün başlığında bir kez "Yol çizgisi alınamadı; tahmini gösteriliyor" notu bundan çıkar; sessiz düşüş yok.
  * Rota hiç istenmediyse (ağ kapalı ekran) not yok.
  */
 export function yolCizgisiAlinamadi(secenek: { istendi: boolean; yukleniyor: boolean; cizgiler: HaritaCizgisi[] }): boolean {
