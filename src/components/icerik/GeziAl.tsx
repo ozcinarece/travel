@@ -14,7 +14,7 @@ import { useIcerikCanli } from '@/features/icerik/fotolar';
 import { useDavetGonder } from '@/features/davet/uygulamaIci';
 import { eklemeHatasi, hepsiListedeBilgisi, type EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
 import { useArkadaslarim } from '@/features/arkadaslar/sorgular';
-import { giristekiler } from '@/features/geziKur/kimlerle';
+import { giristekiler, kimlerleKisileri, kimlerleSecilenIdleri, kimlerleSecilenler } from '@/features/geziKur/kimlerle';
 import { useGezi } from '@/features/icerik/sorgular';
 import { hedefSeyahatler, varsayilanHedef } from '@/features/icerik/yerEkle';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
@@ -64,13 +64,15 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
   // KK3: "plan kuruldu" süresi sayfanın açılışından ölçülür (sihirbazla aynı).
   const [acilis] = useState(() => Date.now());
   const davetGonder = useDavetGonder();
-  // Yalnız birlikte gezilen, misafir olmayan kişiler (sihirbazdaki `kimlerle.secilenler` gibi; sunucu biri tutmazsa hiçbirini yazmaz).
+  // Yalnız birlikte gezilen, misafir olmayan kişiler (sunucu biri tutmazsa hiçbirini yazmaz). #1083 KK7: çekmecedeki gibi
+  // `kimlerleSecilenIdleri` (#687); arkadaş listesi henüz gelmediyse girişteki kişiler sessizce atlanmaz, olduğu gibi davet alır.
   const arkadaslar = useArkadaslarim();
   const davetEt = async (seyahatId: string) => {
     const giris = giristekiler(arkadas);
     if (giris.length === 0) return;
-    const bilinen = new Set((arkadaslar.data ?? []).filter((a) => !a.misafir).map((a) => a.user_id));
-    const kisiler = giris.filter((id) => bilinen.has(id));
+    const secili = new Set(giris);
+    const secilenler = kimlerleSecilenler(arkadaslar.data, kimlerleKisileri(arkadaslar.data, giris), giris, secili);
+    const kisiler = kimlerleSecilenIdleri(arkadaslar.data, secilenler, giris, secili);
     if (kisiler.length === 0) return;
     await davetGonder.mutateAsync({ tripId: seyahatId, kisiler }).catch(() => Alert.alert(t('genel.hataBaslik'), t('genel.hataMetin')));
   };
