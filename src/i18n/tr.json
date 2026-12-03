@@ -676,6 +676,9 @@
       "gosterilemiyor": "Şu an gösterilemiyor",
       "yukleniyor": "Yakındaki diğer yerler yükleniyor"
     },
+    "v39": {
+      "listedeAdsiz": "Listendeki yer"
+    },
     "v32": {
       "kumeEtiket": "{ad}, {n} yer, yakınlaştırmak için dokun"
     },

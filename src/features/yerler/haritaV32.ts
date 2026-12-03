@@ -134,3 +134,49 @@ export function seviyePinleri(o: {
   }
   return konumlular.map(yerPini);
 }
+
+// ---------------------------------------------------------------- #1056 KK3 listedeki yerler
+
+/** #1056 KK3: listedeki yer pininin çizim sırası — otelin (3000) ve bölge kümesinin (1500) altında, önerilerin (≤ 999) üstünde. */
+export const LISTEDE_Z = 1000;
+
+/** #1056 KK3: geziye eklenmiş (listedeki) bir yer — konum ve tip listeden (`trip_places`), ad yalnız eldeyse (bellekte). */
+export type ListedekiYer = { place_id: string; ad: string | null; lat: number | null; lng: number | null; primary_type: string | null };
+
+/**
+ * #1056 KK3 (Ece: "Geziyle ilgili her yer haritada gözükmeli"): listedeki yerler (plandaki duraklar da listedeki yerlerdir,
+ * `place_ref`) önerilerde gizlense de (#964 KK4) haritada her seviyede turuncu tikli kategori pininde (v37 `Harita_v37_Isimli`
+ * "ekli yerde turuncu tik her seviyede") çizilir; sessizce gizlenmez. Önem sırası otel > listedekiler > öneriler > Google
+ * yerleri (`LISTEDE_Z`). Öneri düzeninde (`yerler`) olan yer o satırın kimliğiyle (`o:`; dokununca o satırın yer kartı "Eklendi"),
+ * olmayan `m:` kimliğiyle; zaten çizilen pin (`cizilen`, ör. bu ekranda eklenen öneri) tekrar çizilmez. Konumsuz yer çizilmez.
+ */
+export function listedekiPinleri(o: {
+  listedekiler: readonly ListedekiYer[];
+  /** Öneri düzeninin yerleri (kategori, ad ve `o:` kimliği için). */
+  yerler: readonly V24Yer[];
+  cizilen: ReadonlySet<string>;
+  altMetin: (y: { place_id: string; lat: number; lng: number; primary_type: string | null; oneri: V24Yer | null }) => string;
+}): HaritaPini[] {
+  const oneriIle = new Map(o.yerler.map((y) => [y.place_id, y] as const));
+  const goruldu = new Set<string>();
+  return o.listedekiler.flatMap((m) => {
+    if (typeof m.lat !== 'number' || typeof m.lng !== 'number' || goruldu.has(m.place_id)) return [];
+    goruldu.add(m.place_id);
+    const oneri = oneriIle.get(m.place_id) ?? null;
+    const id = `${oneri ? 'o' : 'm'}:${m.place_id}`;
+    if (o.cizilen.has(`o:${m.place_id}`) || o.cizilen.has(`m:${m.place_id}`)) return [];
+    const ad = oneri?.ad ?? m.ad ?? '';
+    const g = kategoriGorunumu(oneri?.kategori ?? null, oneri?.primary_type ?? m.primary_type);
+    const pin = v37KategoriPini({
+      id,
+      konum: { lat: m.lat, lng: m.lng },
+      ad,
+      renk: g.renk,
+      glif: g.glif,
+      eklendi: true,
+      erisim: ad ? v37ErisimMetni(ad, true) : t('kesfet.v39.listedeAdsiz'),
+      alt: o.altMetin({ place_id: m.place_id, lat: m.lat, lng: m.lng, primary_type: m.primary_type, oneri }),
+    });
+    return [{ ...pin, z: LISTEDE_Z }];
+  });
+}

@@ -98,11 +98,13 @@ describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde'
     expect(screen.queryByTestId('satir-g2')).toBeNull();
   });
 
-  it('satır ↔ pin: numarasız kategori pini; listedeki yerlerin (bu çipte olsun olmasın) pini yok; satır ve pin yer kartını açar', () => {
+  it('satır ↔ pin: numarasız kategori pini; #1056 KK3: listedeki yerler (bu çipte olsun olmasın) turuncu tikli pinle haritada; satır ve pin yer kartını açar', () => {
     ciz();
     expect(screen.getByTestId('pin-o:g1')).toHaveTextContent(/^kategori:::Kurşunlu Külliyesi$/);
-    expect(screen.queryByTestId('pin-o:g2')).toBeNull();
-    expect(screen.queryByTestId('pin-m:baska')).toBeNull();
+    // #964 KK4: listedeki yer satırda yok; #1056 KK3: haritada sessizce gizlenmez — tikli pin (önerideyse o satırın kimliği).
+    expect(screen.queryByTestId('satir-g2')).toBeNull();
+    expect(screen.getByTestId('pin-o:g2')).toHaveTextContent(/^kategori:tik:/);
+    expect(screen.getByTestId('pin-m:baska')).toHaveTextContent(/^kategori:tik::$/);
     fireEvent.press(screen.getByTestId('satir-g1'));
     expect(screen.getByTestId('secili')).toHaveTextContent('o:g1');
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kurşunlu Külliyesi');

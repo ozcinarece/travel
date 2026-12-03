@@ -107,10 +107,10 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     expect(screen.queryAllByText(/^kume:/)).toHaveLength(0);
   });
 
-  it('#964 KK4: listedeki yer satırda ve haritada yok; bu adımda eklenen "Eklendi" satırı ve turuncu tikli pinle kalır; adıma dönüşte düşer', () => {
+  it('#964 KK4: listedeki yer satırda yok (#1056 KK3: haritada tikli pinle); bu adımda eklenen "Eklendi" satırı ve turuncu tikli pinle kalır; adıma dönüşte satırı düşer', () => {
     const r = ciz({ havuz: HAVUZ });
     expect(screen.queryByTestId('satir-p1')).toBeNull();
-    expect(screen.queryByTestId('pin-o:p1')).toBeNull();
+    expect(screen.getByTestId('pin-o:p1')).toHaveTextContent(/^kategori:tik:$/);
     // #1020 (kanvas r48 `Harita_v38_TumYerler`): bölge seçiliyken sağdaki bilgi "+ yakındaki her yer".
     expect(screen.getByText(t('kesfet.v38.yakindakiHerYer'))).toBeTruthy();
     expect(screen.getByText("Bolu'da 3 öneri")).toBeTruthy();
@@ -124,7 +124,7 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     r.unmount();
     render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={yeni} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} />);
     expect(screen.queryByTestId('satir-p2')).toBeNull();
-    expect(screen.queryByTestId('pin-o:p2')).toBeNull();
+    expect(screen.getByTestId('pin-o:p2')).toHaveTextContent(/^kategori:tik:$/);
   });
 
   it('#1038 KK2: hap sayısı = listedeki öneri sayısı; eklenen yer düşünce ikisi birlikte azalır, konumsuz yer de sayılır', () => {
@@ -149,7 +149,8 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     expect(screen.getByTestId('satir-p1')).toBeTruthy();
     r.rerender(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} listeHazir />);
     expect(screen.queryByTestId('satir-p1')).toBeNull();
-    expect(screen.queryByTestId('pin-o:p1')).toBeNull();
+    // #1056 KK3: haritada tikli pinle kalır (önerilerin üstünde).
+    expect(screen.getByTestId('pin-o:p1')).toHaveTextContent(/^kategori:tik:$/);
   });
 
   it('#964 KK4 karşı sınama: listeHazir verilmeseydi (yarış) ilk çizimdeki boş havuz yer "Eklendi" diye kalırdı', () => {
