@@ -17,6 +17,7 @@ import { DurakKartlari } from '@/components/program/DurakKartlari';
 import { GEZI_KARTI_TAHMINI, GeziKarti, geziKartiAltBoslugu, KONUMUM_BEKLEME_MS, KonumumDugmesi, konumumPanelUstuAlt, PanelUstuKonumum } from '@/components/program/GeziKarti';
 import { GunKartlari, gunEtiketKisa, gunEtiketUzun, gunHucresi } from '@/components/program/GunKartlari';
 import { GunOteliSayfasi } from '@/components/program/GunOteliSayfasi';
+import { HaritaUyariSatiri } from '@/components/program/HaritaUyariSatiri';
 import { OtelSayfasi, OtelSeridi } from '@/components/program/OtelSayfasi';
 import { OtelUcSatiri } from '@/components/program/OtelUcSatiri';
 import { HarcamaFormu } from '@/components/harcama/HarcamaFormu';
@@ -75,7 +76,7 @@ import { gizliyleSiradakiId, gunIlerlemesi, gunIlerlemesiEtiketi } from '@/featu
 import { bacakAnahtari, useBacakModlari, useBacakModuKaydet, useDurakGuncelle, useGunGuncelle, useSiraYaz, varislariTemizle, type MatrisNoktasi } from '@/features/program/sorgular';
 import { gunDuraklari, saatKisa, useGunProgrami, useSimdi } from '@/features/program/useProgram';
 import { useProgramVerisi } from '@/features/program/useProgramVerisi';
-import { UYARI_SATIRI_EN_COK_SATIR, UYARI_SATIRI_MIN, haritaUyarisiAnahtari, uyariSatiriPayi } from '@/features/program/uyariSatiri';
+import { HATA_SATIRI_MIN, IZIN_UYARISI_MIN, UYARI_SATIRI_MIN, haritaUyarisiAnahtari, ustUyariPayi, useOlculenYukseklik } from '@/features/program/uyariSatiri';
 import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
 import { geziyeGit } from '@/features/gezi/gezinti';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
@@ -751,8 +752,6 @@ function ProgramSekmesi({
   // Kart ekranda (mekan paneli açıkken kart çizilmez).
   const geziKartiGorunur = geziKartiAcik && !seciliMekan;
   const [geziKartiH, setGeziKartiH] = useState(0);
-  // #1025 KK4: uyarı satırının ölçülen yüksekliği (büyük yazıda iki satır).
-  const [uyariSatiriH, setUyariSatiriH] = useState(UYARI_SATIRI_MIN);
   // Çıkar'ın ve günün (#905) Geri al bantları: haritada gezi kartı açıkken kartın üstünde, yoksa sekme çubuğunun üstünde.
   const geriAlBandiAlt = harita && geziKartiAcik ? 12 + (geziKartiH || GEZI_KARTI_TAHMINI) + 8 : 80;
   // #871: yalnız kartın yüksekliği (Konumum hariç) — harita alt dolgusu (Google logosu kartın üstünde).
@@ -1137,27 +1136,32 @@ function ProgramSekmesi({
   // #926 KK4: yürüyüş süreleri ve yol çizgisi birlikte alınamadıysa (429'da ikisi de) tek satır.
   const haritaUyarisiK = haritaUyarisiAnahtari({ matrisHata: verisi.matrisHata, matrisSiniri: verisi.matrisSiniri, yolCizgisiHata: !!yolCizgisiNotu });
   const haritaUyarisi = haritaUyarisiK ? t(haritaUyarisiK) : null;
-  const ustUyari = (haritaUyarisi ? uyariSatiriPayi(uyariSatiriH) : 0) + (hata ? 20 : 0) + (bugun && izin === 'reddedildi' ? 66 : 0); // #242: izin uyarısı 44 pt düğmeli satır + 6 üst boşluk
+  const izinUyarisiGorunur = bugun && izin === 'reddedildi';
+  // #1025 KK4 / #1032 KK11: üst satırların ölçülen yükseklikleri (büyük yazıda birden çok satır); satır kaybolunca en küçüğe döner.
+  // Panel katlıyken gövde çizilmez; ölçümler de sıfırlanır.
+  const govdeAcik = !(panel === 'katli' || !gun || !prog);
+  const [uyariSatiriH, uyariSatiriOlc] = useOlculenYukseklik(govdeAcik && !!haritaUyarisi, UYARI_SATIRI_MIN);
+  const [hataSatiriH, hataSatiriOlc] = useOlculenYukseklik(govdeAcik && !!hata, HATA_SATIRI_MIN);
+  const [izinUyarisiH, izinUyarisiOlc] = useOlculenYukseklik(govdeAcik && izinUyarisiGorunur, IZIN_UYARISI_MIN);
+  const ustUyari = ustUyariPayi({ uyari: !!haritaUyarisi, uyariH: uyariSatiriH, hata: !!hata, hataH: hataSatiriH, izin: izinUyarisiGorunur, izinH: izinUyarisiH });
   const govde = (yukseklik: number) =>
-    panel === 'katli' || !gun || !prog ? null : (
+    !govdeAcik ? null : (
       <>
         {haritaUyarisi ? (
-          // #1025 KK4: büyük yazıda iki satıra inebilir; liste payı ölçülen yükseklik (en az 20 pt).
-          <Text
-            style={[s.uyariMetin, { minHeight: UYARI_SATIRI_MIN }]}
-            numberOfLines={UYARI_SATIRI_EN_COK_SATIR}
-            onLayout={(e) => setUyariSatiriH(e.nativeEvent.layout.height)}
-          >
-            {haritaUyarisi}
-          </Text>
+          // #1025 KK4 / #1032 KK9: büyük yazıda birden çok satıra inebilir, kesilmez; liste payı ölçülen yükseklik (en az 20 pt).
+          <HaritaUyariSatiri metin={haritaUyarisi} onLayout={uyariSatiriOlc} />
         ) : null}
         {/* #242 KK4 (kanvas 23d-C): metin + "Ayarları aç". */}
-        {bugun && izin === 'reddedildi' ? (
-          <View style={{ paddingTop: 6 }}>
+        {izinUyarisiGorunur ? (
+          <View style={{ paddingTop: 6 }} onLayout={izinUyarisiOlc}>
             <KonumIzniUyarisi onAyarlar={konumAyarlari} />
           </View>
         ) : null}
-        {hata ? <Text style={s.hata}>{hata}</Text> : null}
+        {hata ? (
+          <Text style={s.hata} onLayout={hataSatiriOlc}>
+            {hata}
+          </Text>
+        ) : null}
         {siralaSatirlari.length === 0 ? (
           <View style={{ gap: 10 }}>
             {basOtelSatiri}
