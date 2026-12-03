@@ -110,7 +110,8 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     const r = ciz({ havuz: HAVUZ });
     expect(screen.queryByTestId('satir-p1')).toBeNull();
     expect(screen.queryByTestId('pin-o:p1')).toBeNull();
-    expect(screen.getByText(t('kesfet.v37.listendekilerGizli'))).toBeTruthy();
+    // #1020 (kanvas r48 `Harita_v38_TumYerler`): bölge seçiliyken sağdaki bilgi "+ yakındaki her yer".
+    expect(screen.getByText(t('kesfet.v38.yakindakiHerYer'))).toBeTruthy();
     expect(screen.getByText("Bolu'da 3 öneri")).toBeTruthy();
     // p2 bu adımda eklendi (liste kaydı geldi): satır "Eklendi", pin turuncu tikli; satır listede kalır.
     const yeni = [...(HAVUZ as unknown as object[]), { id: 'm2', place_id: 'p2', primary_type: null, lat: 40.94, lng: 31.75, default_minutes: 90 }] as never;

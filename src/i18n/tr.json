@@ -668,6 +668,14 @@
       "listendekilerGizli": "Listendekiler gizli",
       "satirIpucu": "Yer kartını açar."
     },
+    "v38": {
+      "yakindakiHerYer": "+ yakındaki her yer",
+      "yakindakiHerYerEtiket": "yakındaki diğer yerler de listede",
+      "digerBaslik": "YAKINDAKİ DİĞER YERLER",
+      "digerBaslikEtiket": "Yakındaki diğer yerler, {atif}",
+      "gosterilemiyor": "Şu an gösterilemiyor",
+      "yukleniyor": "Yakındaki diğer yerler yükleniyor"
+    },
     "v32": {
       "kumeEtiket": "{ad}, {n} yer, yakınlaştırmak için dokun"
     },

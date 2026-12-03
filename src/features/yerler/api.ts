@@ -456,3 +456,45 @@ export function useYerFotolari(placeIds: string[]) {
     },
   });
 }
+
+/**
+ * #1020 KK7 · KK9 (Harita v38): "Yakındaki diğer yerler" — Yer ekle / sihirbaz listesinde önerilerimizin altındaki Google yerleri.
+ * Yalnız ad, konum ve birincil tip gelir (en dar alan maskesi; Edge Function `places-nearby` `diger` isteği). Cevap yalnız bu
+ * sorgunun belleğinde durur: ortak hafif önbelleğe ve cihaza yazılmaz (`kaliciOnbellek` izin listesinde değil), DB'ye yalnız
+ * kullanıcı "Ekle"ye basınca mevcut ekleme yoluyla `place_id`, konum ve `primary_type` girer (PRD §7).
+ */
+export type DigerYer = { place_id: string; ad: string; lat: number; lng: number; primary_type: string | null };
+
+/** Bölüm isteğinin alanı: bölge merkezi ve yarıçapı; `anahtar` aynı bölgeyi tanır (KK9: bölge + sekme başına tek çağrı). */
+export type DigerAlani = { anahtar: string; merkez: { lat: number; lng: number }; yaricapM: number };
+
+/**
+ * KK6 (Ürün değişiklik isteği 2): bölgenin bir sekmesinin yerleri — sekme (`hepsi` ya da il kategorisi) kendi `istek` tipleriyle
+ * çağrılır; sunucu cevabı aynı eşlemeyle süzer (`_shared/digerYerler.ts`). Bölge başına en çok bölümlü sekme sayısı kadar çağrı
+ * (Hepsi, Yemek, Tatlı ve kahve, Tarih, Müze, Doğa, Çarşı: 7; Manzara ve Aktivite'de bölüm yok), yalnız açılan sekmeler; hepsi
+ * aynı günlük `nearby` sınırında.
+ */
+export async function digerYerleri(alan: DigerAlani, sekme: string): Promise<DigerYer[]> {
+  const cevap = await cagir<{ yerler: DigerYer[] }>('places-nearby', { merkez: { lat: alan.merkez.lat, lng: alan.merkez.lng }, yaricapM: alan.yaricapM, diger: sekme });
+  return Array.isArray(cevap.yerler) ? cevap.yerler : [];
+}
+
+/**
+ * KK6 · KK7 · KK9: bölüm bir bölge + sekmede görününce (`etkin`) bir kez istenir; ekran açıkken aynı bölge + sekme yeniden
+ * istenmez — sekmeye geri dönülse de (`staleTime` sonsuz, odak / yeniden bağlanma yenilemez). Hata halindeki sorgu yeniden
+ * kurulunca da denenmez (`retryOnMount: false`). 429 (günlük sınır) yeniden denenmez: bölüm "Şu an gösterilemiyor".
+ */
+export function useDigerYerler(alan: DigerAlani | null, sekme: string | null, etkin: boolean) {
+  return useQuery({
+    queryKey: ['diger-yerler', alan?.anahtar ?? null, sekme],
+    enabled: etkin && !!alan && !!sekme,
+    staleTime: Infinity,
+    gcTime: 30 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: false,
+    retryOnMount: false,
+    retry: birKezDene,
+    queryFn: () => digerYerleri(alan!, sekme!),
+  });
+}

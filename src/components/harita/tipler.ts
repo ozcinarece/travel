@@ -201,7 +201,8 @@ export type HaritaProps = {
   secici?: HaritaSecici | null;
   /**
    * #310 KK5: `gezi` = gezi günü stili (ara sokak adları açık); varsayılan açık stil. #909 KK1: `haritadan` = açık stil + Google'ın
-   * gezilecek yer, ibadet yeri ve park ikonları ile adları soluk (Yer ekle ve sihirbaz). Yalnız mobil (web `mapId`).
+   * gezilecek yer, ibadet yeri ve park ikonları ile adları soluk (Yer ekle ve sihirbaz). Web'de stil `mapId` ile: `haritadan` ayrı
+   * `mapId` alır (#1020 KK1, `haritaStili.webMapId`).
    */
   stil?: 'acik' | 'gezi' | 'haritadan';
   /**

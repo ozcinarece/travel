@@ -12,7 +12,7 @@ jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('../pinOnYukleme', () => ({ usePinGorselleri: () => true }));
 
-type NativeP = { customMapStyle?: unknown; onPoiClick?: (e: { nativeEvent: { placeId: string; name: string; coordinate: { latitude: number; longitude: number } } }) => void; onPress?: (e: unknown) => void };
+type NativeP = { customMapStyle?: unknown; showsPointsOfInterests?: boolean; onPoiClick?: (e: { nativeEvent: { placeId: string; name: string; coordinate: { latitude: number; longitude: number } } }) => void; onPress?: (e: unknown) => void };
 const mockNative: { son: NativeP } = { son: {} };
 jest.mock('react-native-maps', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -38,6 +38,7 @@ jest.mock('@vis.gl/react-google-maps', () => {
 });
 
 process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY = 'test';
+process.env.EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER = 'test-yerler';
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { Harita: NativeHarita } = require('../Harita.native') as { Harita: ComponentType<HaritaProps> };
 const { Harita: WebHarita } = require('../Harita.web') as { Harita: ComponentType<HaritaProps> };
@@ -50,6 +51,8 @@ describe('#909 native POI dokunuşu', () => {
     const onYerBas = jest.fn();
     render(<NativeHarita merkez={MERKEZ} stil="haritadan" onYerBas={onYerBas} />);
     expect(mockNative.son.customMapStyle).toBe(HARITADAN_HARITA_STILI);
+    // #1020 KK2: stil kuralıyla birlikte native POI de açık.
+    expect(mockNative.son.showsPointsOfInterests).toBe(true);
     act(() => mockNative.son.onPoiClick?.({ nativeEvent: { placeId: 'test-poi-1', name: 'Örnek\nYer ', coordinate: { latitude: 1, longitude: 2 } } }));
     expect(onYerBas).toHaveBeenCalledTimes(1);
     expect(onYerBas).toHaveBeenCalledWith('test-poi-1', { ad: 'Örnek Yer', konum: { lat: 1, lng: 2 } });
@@ -59,6 +62,8 @@ describe('#909 native POI dokunuşu', () => {
     render(<NativeHarita merkez={MERKEZ} />);
     expect(mockNative.son.onPoiClick).toBeUndefined();
     expect(mockNative.son.customMapStyle).toBe(ACIK_HARITA_STILI);
+    // #1020 KK1: Plan / Gezi günü gibi diğer haritalarda Google yerleri kapalı.
+    expect(mockNative.son.showsPointsOfInterests).toBe(false);
   });
 });
 
@@ -74,6 +79,15 @@ describe('#909 web POI tıklaması', () => {
     expect(onHaritaBas).not.toHaveBeenCalled();
     act(() => mockWeb.son.onClick?.({ detail: { latLng: { lat: 1, lng: 2 }, placeId: null }, stop: jest.fn() }));
     expect(onHaritaBas).toHaveBeenCalledTimes(1);
+  });
+
+  it('#1020 KK1: Yer ekle / sihirbaz (`haritadan`) ayrı mapId; diğer haritalar (Plan / Gezi günü) GEZI_ACIK', () => {
+    render(<WebHarita merkez={MERKEZ} stil="haritadan" onYerBas={jest.fn()} />);
+    expect((mockWeb.son as { mapId?: string }).mapId).toBe('test-yerler');
+    render(<WebHarita merkez={MERKEZ} stil="gezi" />);
+    expect((mockWeb.son as { mapId?: string }).mapId).toBe('GEZI_ACIK');
+    render(<WebHarita merkez={MERKEZ} />);
+    expect((mockWeb.son as { mapId?: string }).mapId).toBe('GEZI_ACIK');
   });
 
   it('onYerBas yoksa POI tıklaması bugünkü gibi onHaritaBas', () => {

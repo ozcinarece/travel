@@ -221,7 +221,9 @@ export function Harita({
       // #47 A1: harita görünür alanı panelin üstünde biter; Google logosu panelin üstünde kalır.
       mapPadding={dolgu}
       onMapReady={haritaHazir}
-      showsPointsOfInterests={false}
+      // #1020 KK2: Yer ekle ve sihirbaz haritasında (`stil: 'haritadan'`) Google'ın yerleri açık — stil kuralıyla birlikte (iOS ve
+      // Android aynı görünsün); diğer haritalarda kapalı.
+      showsPointsOfInterests={stil === 'haritadan'}
       // #32: pine dokunmak haritayı kaydırmaz.
       moveOnMarkerPress={false}
       // #75 (ürün kararı): çift dokunmayla yakınlaştırma kapalı — Google Maps tek dokunuşu çift dokunma süresi kadar

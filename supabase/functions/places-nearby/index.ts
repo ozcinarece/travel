@@ -7,13 +7,17 @@
 // #190: kategori çiplerinde istek de birincil tiple atılır (includedPrimaryTypes); sonradan süzgeç güvenlik ağı.
 // #189 Ek 2: `sehir: true` şehir listesi isteğidir — yarıçapı istemci değil ayar belirler (kesfet_esikleri.sehir_yaricap_m,
 // varsayılan 8 km). Cevap kullanılan yarıçapı da taşır. #66: yarıçap en az 100 m.
-import { CIP_TIPLERI, GoogleHatasi, hafifYer, istekBirincilTipleri, kesfetSuzgeci, KONAKLAMA_TIPLERI, yakinAra, type YakinYer } from '../_shared/google.ts';
+// #1020 KK7 · KK9 (Harita v38): `diger: <sekme>` Yer ekle / sihirbaz listesindeki "Yakındaki diğer yerler" isteğidir — alan maskesi
+// en dar (id, ad, konum, birincil tip; Nearby Search Pro), sekme eşlemesi `_shared/digerYerler.ts`'te. Aynı günlük `nearby`
+// sınırına sayılır (429 → istemcide "Şu an gösterilemiyor"); yeniden deneme yok, süzgeç yalnız birincil tip.
+import { digerEslemesi, digerSuz } from '../_shared/digerYerler.ts';
+import { CIP_TIPLERI, digerYerAra, GoogleHatasi, hafifYer, istekBirincilTipleri, kesfetSuzgeci, KONAKLAMA_TIPLERI, yakinAra, type YakinYer } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { kesfetAyari } from '../_shared/kesfetAyari.ts';
 import { sayacli } from '../_shared/sayac.ts';
 import { sinirKontrol } from '../_shared/sinir.ts';
 
-type Istek = { merkez: { lat: number; lng: number }; yaricapM?: number; cip: string; enFazla?: number; sehir?: boolean };
+type Istek = { merkez: { lat: number; lng: number }; yaricapM?: number; cip?: string; enFazla?: number; sehir?: boolean; diger?: string };
 
 Deno.serve(sayacli('places-nearby', async (istek) => {
   const k = await kullaniciDogrula(istek);
@@ -23,6 +27,26 @@ Deno.serve(sayacli('places-nearby', async (istek) => {
   const lat = Number(g.merkez?.lat);
   const lng = Number(g.merkez?.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return hata('merkez geçersiz');
+  if (g.diger !== undefined) {
+    const esleme = typeof g.diger === 'string' ? digerEslemesi(g.diger) : null;
+    if (!esleme) return hata('diger geçersiz');
+    const sekme = g.diger as string;
+    const yaricap = Math.min(Math.max(Number(g.yaricapM) || 3000, 100), 15_000);
+    const sinir = await sinirKontrol(k, 'nearby');
+    if (sinir) return sinir;
+    try {
+      const yerler = await digerYerAra({ merkez: { lat, lng }, yaricapM: yaricap, tipler: esleme.istek });
+      return json({ yerler: digerSuz(sekme, yerler) });
+    } catch (e) {
+      // Log'a yalnız durum kodu (Google cevabı ya da yer adı yazılmaz).
+      if (e instanceof GoogleHatasi) {
+        console.error('places-nearby diger google', e.durum);
+        return hata('yerler şu an alınamıyor', 502);
+      }
+      console.error('places-nearby diger', e instanceof Error ? e.name : 'bilinmeyen');
+      return hata('sunucu hatası', 500);
+    }
+  }
   // #970 KK3: çip sabite alınıp daraltılır; kapanışlarda (cevapla, yakinAra) `string` kalır (deno check).
   const cip = g.cip;
   if (typeof cip !== 'string') return hata('cip geçersiz');

@@ -35,24 +35,23 @@ const TAM: TamYer = {
   google_maps_uri: null,
 };
 
-describe('#909 KK1: haritadan stili', () => {
-  it('açık stilin üstüne gezilecek yer, ibadet yeri ve park ikon + adları açık; işletmeler kapalı kalır', () => {
+describe('#909 KK1 → #1020 KK1: haritadan stili', () => {
+  it('açık stilin üstüne Google yerleri açık — #1020: yalnız gezilecek yer / ibadet / park değil, bütün `poi` (işletmeler dahil)', () => {
     expect(haritaStili('haritadan')).toBe(HARITADAN_HARITA_STILI);
     expect(haritaStili(undefined)).toBe(ACIK_HARITA_STILI);
     // Açık stilin bütün kuralları önce gelir (sonraki kural öncekini ezer).
     expect(HARITADAN_HARITA_STILI.slice(0, ACIK_HARITA_STILI.length)).toEqual(ACIK_HARITA_STILI);
-    for (const tur of ['poi.attraction', 'poi.place_of_worship', 'poi.park']) {
+    for (const tur of ['poi', 'poi.park']) {
       expect(kural(HARITADAN_HARITA_STILI, tur, 'labels')).toEqual([{ visibility: 'on' }]);
       expect(kural(HARITADAN_HARITA_STILI, tur, 'labels.icon')).toContainEqual({ visibility: 'on' });
     }
-    // İşletme, okul, sağlık, resmi kurum için açan kural yok: genel `poi` kapalı kuralı geçerli.
+    // Alt türü kapatan kural yok (işletme, okul, sağlık, resmi kurum da açık).
     for (const tur of ['poi.business', 'poi.school', 'poi.medical', 'poi.government', 'poi.sports_complex']) expect(HARITADAN_HARITA_STILI.some((k) => 'featureType' in k && k.featureType === tur)).toBe(false);
-    expect(HARITADAN_HARITA_STILI).toContainEqual({ featureType: 'poi', stylers: [{ visibility: 'off' }] });
   });
 
-  it('#964 KK7 (kanvas r47 `Harita_v37_Isimli`): Google yer adları okunur gri #7C8494 (park dahil), ikonlar renksiz gri (soluklaştırma yok); yalnız 6 haneli renk (Android)', () => {
-    for (const tur of ['poi.attraction', 'poi.place_of_worship', 'poi.park']) {
-      expect(kural(HARITADAN_HARITA_STILI, tur, 'labels.text.fill')).toEqual([{ color: '#7c8494' }]);
+  it('#964 KK7 → #1020 (kanvas r48 `Harita_v38_TumYerler`): Google yer adları okunur gri #5F6B7A (park dahil), ikonlar renksiz gri; yalnız 6 haneli renk (Android)', () => {
+    for (const tur of ['poi', 'poi.park']) {
+      expect(kural(HARITADAN_HARITA_STILI, tur, 'labels.text.fill')).toEqual([{ color: '#5f6b7a' }]);
       expect(kural(HARITADAN_HARITA_STILI, tur, 'labels.icon')).toEqual([{ visibility: 'on' }, { saturation: -100 }]);
     }
     const renkler = HARITADAN_HARITA_STILI.flatMap((k) => k.stylers.map((s) => ('color' in s ? s.color : undefined))).filter((r): r is string => !!r);

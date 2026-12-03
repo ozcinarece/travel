@@ -458,7 +458,9 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     await olc('pin-o:ChIJ-il-1');
     await screen.findByText(TUM);
     expect(screen.getByText("Eskişehir'de 3 öneri")).toBeTruthy();
-    expect(screen.getByText(t('kesfet.v37.listendekilerGizli'))).toBeTruthy();
+    // #1020 (kanvas r48 `Harita_v38_TumYerler`): bölge seçiliyken sağdaki bilgi "+ yakındaki her yer" ("Listendekiler gizli"nin yerinde).
+    expect(screen.getByText(t('kesfet.v38.yakindakiHerYer'))).toBeTruthy();
+    expect(screen.queryByText(t('kesfet.v37.listendekilerGizli'))).toBeNull();
     expect(screen.queryByText(/^Listende \d+ ›$/)).toBeNull();
     expect(screen.queryByTestId('suzgec-dugmesi')).toBeNull();
     expect(screen.queryByTestId(`pin-m:${ONERI.place_id}`)).toBeNull();
