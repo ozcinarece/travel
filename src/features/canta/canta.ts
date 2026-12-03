@@ -461,6 +461,15 @@ export function getireniDegistirebilir(m: { getiren_id: string | null }, benId: 
 }
 
 /**
+ * #1025 KK1: ortak eşyayı silebilir miyim? RLS `canta_maddeleri_delete` (20270118100000_canta_ustlenen_silme.sql:11-22) ile
+ * aynı kural: üstlenilmemiş eşya, getiren bensem, gezi sahibiysem ya da getiren artık gezide değilse (`kisiler` gezinin üyeleri).
+ * Silemiyorsam satırda kaydırınca "Sil" çıkmaz.
+ */
+export function ortakSilinebilir(m: { getiren_id: string | null }, benId: string | undefined, yonetici: boolean, kisiler: readonly { id: string }[]): boolean {
+  return getireniDegistirebilir(m, benId, yonetici) || !kisiler.some((k) => k.id === m.getiren_id);
+}
+
+/**
  * KK5 (Parça 2 sonrası): listedeki eşyanın adı ortak listede varsa getireni. Getiren bensem eşya zaten çantamdadır (tekrar
  * eklenmez); başkasıysa satır işaretsiz gelir ve altında "Ortak listede · {ad} getiriyor" yazar. Üstlenilmeyen ortak madde
  * eşleşmez (henüz kimse getirmiyor).

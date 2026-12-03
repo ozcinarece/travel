@@ -47,13 +47,15 @@ Deno.serve(sayacli('places-nearby', async (istek) => {
       return hata('sunucu hatası', 500);
     }
   }
-  const tipler = typeof g.cip === 'string' ? CIP_TIPLERI[g.cip] : undefined;
+  // #970 KK3: çip sabite alınıp daraltılır; kapanışlarda (cevapla, yakinAra) `string` kalır (deno check).
+  const cip = g.cip;
+  if (typeof cip !== 'string') return hata('cip geçersiz');
+  const tipler = CIP_TIPLERI[cip];
   if (!tipler) return hata('cip geçersiz');
   const ayarIstegi = kesfetAyari();
   const yaricapM = g.sehir === true ? (await ayarIstegi).sehirYaricapM : Math.min(Math.max(Number(g.yaricapM) || 3000, 100), 15_000);
   const enFazla = Math.min(Math.max(Math.trunc(Number(g.enFazla) || 20), 1), 20);
 
-  const cip = g.cip as string;
   const cevapla = async (ham: YakinYer[]) => {
     const ayar = await ayarIstegi;
     // `onbellek: false` eski istemcilerle aynı cevap biçimi için kalır (#321: sunucu önbelleği yok).

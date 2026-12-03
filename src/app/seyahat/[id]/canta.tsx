@@ -45,6 +45,7 @@ import {
   ortakGruplari,
   ortakKategorili,
   ortakOzeti,
+  ortakSilinebilir,
   ustlendiklerim,
   ustlenmeSayilari,
   type CantaMaddesi,
@@ -494,10 +495,10 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     hataGoster(undefined, t('canta.v37.kimGetiriyor', { kisi: kisiAdi(m.getiren_id) }), true);
   };
   // KK+P2-1: kaydırıp Sil — satır düşer, bantta "{ad} silindi" + "Geri al" (5 sn). #993 KK4: başkasının üstlendiğini yalnız getiren
-  // ya da gezi yöneticisi siler (`canta_maddeleri_delete`); diğer üyede satır yerinde kalır, bantta kimin getirdiği (#968 KK5).
+  // ya da gezi yöneticisi siler (`canta_maddeleri_delete`). #1025 KK1: yetkisiz üyede "Sil" zaten çıkmaz; bu yalnız
+  // bayat liste için savunma: satır yerinde kalır, bantta kimin getirdiği (#968 KK5). Sunucu yarışı `UstlenildiHatasi` yolunda.
   const ortakMaddeyiSil = (m: CantaMaddesi) => {
-    const getirenGezide = !!m.getiren_id && kisiler.some((k) => k.id === m.getiren_id);
-    if (getirenGezide && !getireniDegistirebilir(m, benId, yonetici)) {
+    if (!ortakSilinebilir(m, benId, yonetici, kisiler)) {
       kimGetiriyorGoster(m);
       return;
     }

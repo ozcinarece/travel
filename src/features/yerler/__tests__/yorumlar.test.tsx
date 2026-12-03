@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { renderHook } from '@testing-library/react-native';
 
+import { saklanabilir } from '@/lib/kaliciOnbellek';
+
 import { useYorumlar, YorumSiniri } from '../api';
 
 type Secenek = { queryKey: unknown[]; enabled: boolean; queryFn: () => Promise<unknown> };
@@ -28,8 +30,10 @@ describe('useYorumlar (#80)', () => {
     const son = kayitlar.at(-1)!;
     expect(son.enabled).toBe(true);
     expect(son.queryKey).toEqual(['yorumlar', 'p1']);
-    expect((son as unknown as { staleTime: number; gcTime: number }).staleTime).toBe(Infinity);
-    expect((son as unknown as { staleTime: number; gcTime: number }).gcTime).toBe(Infinity);
+    // #970 KK1: Google cevabı istemcide yalnız bellekte, en çok 24 saat (sonsuz değil; diske yazılmaz).
+    const GUN = 24 * 60 * 60 * 1000;
+    expect((son as unknown as { staleTime: number; gcTime: number }).staleTime).toBe(GUN);
+    expect((son as unknown as { staleTime: number; gcTime: number }).gcTime).toBe(GUN);
     mockInvoke.mockResolvedValue({ data: { place_id: 'p1', puan: 4.6, puan_sayisi: 13204, yorumlar: [] }, error: null });
     const sonuc = (await son.queryFn()) as { puan_sayisi: number };
     expect(mockInvoke).toHaveBeenCalledTimes(1);
@@ -41,6 +45,10 @@ describe('useYorumlar (#80)', () => {
     const { unmount } = renderHook(() => useYorumlar(undefined, true));
     expect(kayitlar.at(-1)?.enabled).toBe(false);
     unmount();
+  });
+
+  it("#970 KK1: yorumlar cihaza (AsyncStorage) yazılmaz", () => {
+    expect(saklanabilir(['yorumlar', 'p1'])).toBe(false);
   });
 
   it('#142 KK3: günlük sınır doluysa YorumSiniri (yeniden denenmez, önbelleğe girmez)', async () => {

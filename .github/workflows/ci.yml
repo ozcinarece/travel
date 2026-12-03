@@ -31,6 +31,19 @@ jobs:
           python3 -m pip install --quiet --break-system-packages fonttools==4.67.0 brotli==1.2.1
           python3 scripts/font-altkume.py --denetle
 
+  # #970 KK3: Edge Function'lar Deno'da derlenir; tsc/jest bunların tip hatalarını (ör. kapanışta daraltılmamış değer) görmez.
+  edge-fonksiyonlari:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.6
+      # Kilit dosyası repoda yok (dağıtımı etkilemesin diye); --no-lock ile yazılmaz.
+      - name: deno check (supabase/functions)
+        working-directory: supabase/functions
+        run: deno check --no-lock */index.ts
+
   # #106 KK1: yönetim paneli mobil pakete girmez — android paketinde (yonetim) rotası ya da panel kodu olmamalı.
   mobil-paket:
     runs-on: ubuntu-latest
