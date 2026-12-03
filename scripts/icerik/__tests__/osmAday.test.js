@@ -187,9 +187,21 @@ describe('osm aday listesi: pazar ve yaya sokağı (#1073)', () => {
     expect(pazar.etiketler).toEqual({ name: 'Pazar', amenity: 'marketplace' });
   });
 
-  it('aynı yol iki çıktıda gelirse tek aday', () => {
-    const e = { type: 'way', id: 5, bounds: { minlat: 1, minlon: 1, maxlat: 1.001, maxlon: 1.001 }, tags: { name: 'Yol', highway: 'pedestrian', historic: 'yes' } };
-    expect(adaylariAyikla({ elements: [e, { ...e, geometry: [{ lat: 1, lon: 1 }, { lat: 1.001, lon: 1.001 }] }] })).toHaveLength(1);
+  it('aynı yol iki çıktıda gelirse tek aday; çizgili kayıt kalır (konum orta nokta)', () => {
+    const e = { type: 'way', id: 5, bounds: { minlat: 1, minlon: 1, maxlat: 1.001, maxlon: 1.003 }, tags: { name: 'Çarşı Sokağı', highway: 'pedestrian', amenity: 'marketplace' } };
+    const geometry = [{ lat: 1, lon: 1 }, { lat: 1.001, lon: 1 }, { lat: 1.001, lon: 1.003 }];
+    const adaylar = adaylariAyikla({ elements: [e, { ...e, geometry }] });
+    expect(adaylar).toHaveLength(1);
+    expect(adaylar[0].lat).toBeCloseTo(1.001, 6);
+    expect(adaylar[0].lng).toBeGreaterThan(1.0005);
+  });
+
+  it('kapalı yaya alanı (meydan): konum kutunun ortası', () => {
+    const halka = [{ lat: 1, lon: 1 }, { lat: 1.002, lon: 1 }, { lat: 1.002, lon: 1.002 }, { lat: 1, lon: 1.002 }, { lat: 1, lon: 1 }];
+    expect(yolOrtaNoktasi(halka)).toBeNull();
+    const [m] = adaylariAyikla({ elements: [{ type: 'way', id: 6, bounds: { minlat: 1, minlon: 1, maxlat: 1.002, maxlon: 1.002 }, geometry: halka, tags: { name: 'Meydan', highway: 'pedestrian', area: 'yes' } }] });
+    expect(m.lat).toBeCloseTo(1.001, 6);
+    expect(m.lng).toBeCloseTo(1.001, 6);
   });
 
   it('KK2: pazar ve yaya sokağı çarşı sayılır; restoran sayılmaz', () => {

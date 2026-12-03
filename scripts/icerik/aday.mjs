@@ -68,8 +68,12 @@ out tags bb;`;
  * (`dogrula.mjs` `osmUzaklik`, gezi hattıyla aynı kural).
  */
 export function adaylariAyikla(veri) {
+  // Aynı yol iki çıktıda da gelebilir (ör. hem `amenity=marketplace` hem yaya yolu): çizgisi olan kayıt (ikinci çıktı) kalır.
+  const ogeler = veri?.elements ?? [];
+  const cizgili = new Set(ogeler.filter((e) => Array.isArray(e?.geometry)).map((e) => `${e.type}/${e.id}`));
   const gorulen = new Set();
-  return (veri?.elements ?? [])
+  return ogeler
+    .filter((e) => Array.isArray(e?.geometry) || !cizgili.has(`${e.type}/${e.id}`))
     .map((e) => {
       const konum = osmOgeKonumu(e);
       // #1073 KK1: yaya yolunda konum çizginin orta noktası; çizgi yoksa kutunun ortası.
@@ -78,17 +82,19 @@ export function adaylariAyikla(veri) {
       return { osm: `${e.type}/${e.id}`, ad: e.tags?.['name:tr'] ?? e.tags?.name, lat: orta?.lat ?? konum?.lat, lng: orta?.lng ?? konum?.lng, ...(konum?.sinir ? { sinir: konum.sinir } : {}), etiketler };
     })
     .filter((a) => a.ad && typeof a.lat === 'number' && typeof a.lng === 'number')
-    // Aynı yol iki çıktıda da gelebilir (ör. hem `historic` hem yaya yolu): ilk görülen kalır.
     .filter((a) => (gorulen.has(a.osm) ? false : (gorulen.add(a.osm), true)));
 }
 
 /**
- * #1073 KK1: Overpass `geometry` dizisinin ([{ lat, lon }]) uzunluk boyunca orta noktası. Geçersiz ya da boşsa null.
+ * #1073 KK1: Overpass `geometry` dizisinin ([{ lat, lon }]) uzunluk boyunca orta noktası. Geçersiz, boş ya da kapalı halkaysa
+ * null.
  */
 export function yolOrtaNoktasi(geometri) {
   const n = (geometri ?? []).filter((p) => typeof p?.lat === 'number' && typeof p?.lon === 'number').map((p) => ({ lat: p.lat, lng: p.lon }));
   if (n.length === 0) return null;
   if (n.length === 1) return n[0];
+  // Kapalı halka (meydan, `area=yes`): çevrenin yarısı karşı kenara düşer; konum kutunun ortası (çağıran yedeği) olur.
+  if (n.length > 2 && n[0].lat === n[n.length - 1].lat && n[0].lng === n[n.length - 1].lng) return null;
   const parcalar = n.slice(1).map((p, i) => mesafeM(n[i], p));
   const toplam = parcalar.reduce((a, b) => a + b, 0);
   if (toplam === 0) return n[0];
