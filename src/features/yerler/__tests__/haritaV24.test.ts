@@ -108,10 +108,27 @@ describe('KK2 · bölge türetme', () => {
     // Merkez'den bir yer eklendi ("Eklendi" satırı listede kalır ama öneri sayılmaz): Tüm ve Merkez birlikte 1 azalır.
     const eklendi = kontrol((id) => id === 'p5');
     expect(eklendi.map((h) => h.metin)).toEqual(['Tüm Bolu · 7', 'Merkez · 2', 'Abant Gölü · 1', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
-    // Bölgenin bütün yerleri eklense de hap kalır (seçim "Tüm"e atlamaz), sayı 0.
-    expect(kontrol((id) => id === 'p1').find((h) => h.metin.startsWith('Abant'))?.metin).toBe('Abant Gölü · 0');
+    // #1051 KK1: bölgenin bütün yerleri eklenince hap gizlenir (aşağıdaki testte ayrıntı).
+    expect(kontrol((id) => id === 'p1').some((h) => h.metin.startsWith('Abant'))).toBe(false);
     // Konumsuz yer pin olmaz ama "Tüm" sayısında ve listede.
     expect(oneriSayisi(bolgedekiler(BOLU, bolgeler, 'tum'), () => false)).toBe(8);
+  });
+
+  it('#1051 KK1: önerisi 0 olan bölge hapı gizlenir, seçiliyse seçim "Tüm {il}"e geçer; "Tüm {il}" ve "Bu alanda" 0\'da kalır', () => {
+    const bolgeler = turet1(BOLU, MERKEZ);
+    const abant = bolgeler.find((x) => x.ad === 'Abant Gölü')!.id;
+    // Abant'ın tek yeri (p1) eklendi: "Eklendi" satırı gecenler'de kalsa da öneri 0 → hap yok, seçim "Tüm".
+    const haplar = bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0, listede: (id) => id === 'p1' });
+    expect(haplar.map((h) => h.metin)).toEqual(['Tüm Bolu · 7', 'Merkez · 3', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
+    expect(gecerliBolge(abant, haplar)).toBe('tum');
+    // Başka bölge seçiliyken seçim korunur.
+    const merkez = bolgeler.find((x) => x.ad === 'Merkez')!.id;
+    expect(gecerliBolge(merkez, haplar)).toBe(merkez);
+    // Her şey eklendi: yalnız "Tüm Bolu · 0"; elle gezinmede "Bu alanda · 0" ve "Tüm Bolu · 0" kalır, bölge hapı yok.
+    const hepsiEkli = () => true;
+    expect(bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0, listede: hepsiEkli }).map((h) => h.metin)).toEqual(['Tüm Bolu · 0']);
+    expect(bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: true, alanSayisi: 0, listede: hepsiEkli }).map((h) => h.metin)).toEqual(['Bu alanda · 0', 'Tüm Bolu · 0']);
+    expect(bolgeHapSatiri({ bolgeler: [], gecenler: BOLU, ilAdi: null, elle: false, alanSayisi: 0, listede: hepsiEkli }).map((h) => h.metin)).toEqual(['Bu alanda · 0']);
   });
 });
 

@@ -185,7 +185,8 @@ describe('#908 yakınlaştıkça ayrıntı', () => {
     bolgeye(20, { lat: 40.61, lng: 31.28 });
     expect(pin('o:p3')).toEqual(expect.objectContaining({ tur: 'kategori', hapRozet: 'tik' }));
     bolgeye(90);
-    expect(turler()).toEqual(['bolge:b:bolge:p1', 'bolge:b:bolge:p3', 'kategori:o:p3']);
+    // #1051 KK2: Abant bölgesinin önerisi kalmadı (p3 eklendi): küme yok (hap da yok), p3 kendi tikli pininde.
+    expect(turler()).toEqual(['bolge:b:bolge:p1', 'kategori:o:p3']);
     // Ekrandan çıkıp dönünce (oturum) bu ekranda eklenen de düşer.
     yeniden(1);
     expect(screen.queryByTestId('satir-p3')).toBeNull();

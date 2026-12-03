@@ -6,7 +6,7 @@ import { bolgeKumePini, v37KategoriPini } from '@/components/harita/cekirdek/pin
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
 
-import { gorunumKm, siraZ, sureMetni, type Bolge, type V24Yer } from './haritaV24';
+import { bolgedekiler, gorunumKm, oneriSayisi, siraZ, sureMetni, type Bolge, type V24Yer } from './haritaV24';
 import { kategoriGorunumu, v37ErisimMetni } from './haritaV37';
 
 // ---------------------------------------------------------------- seviye
@@ -82,19 +82,21 @@ export function kumeErisimMetni(ad: string, n: number): string {
 }
 
 /**
- * KK5: bölge kümeleri — her bölge için bir pin; konum bölgedeki (seçili kategoriden geçen, konumlu) yerlerin ortası, sayı
- * bu konumlu yerler. (#1038: bölge hapının sayısı ise listedeki öneri sayısı, `oneriSayisi`.) Yeri olmayan bölge çizilmez.
+ * KK5: bölge kümeleri — her bölge için bir pin; konum bölgedeki (seçili kategoriden geçen, konumlu) yerlerin ortası. #1051 KK2:
+ * sayı aynı bölgenin hapıyla aynı — o bölge seçiliyken listedeki öneri sayısı (`oneriSayisi`, `listede` olan düşer). Konumlu
+ * yeri olmayan ya da önerisi kalmayan (sayı 0; hap da yok, #1051 KK1) bölge çizilmez.
  */
-export function bolgeKumeleri(bolgeler: readonly Bolge[], gecenler: readonly V24Yer[]): HaritaPini[] {
+export function bolgeKumeleri(bolgeler: readonly Bolge[], gecenler: readonly V24Yer[], listede: (placeId: string) => boolean = () => false): HaritaPini[] {
   const ile = new Map(gecenler.map((y) => [y.place_id, y] as const));
   return bolgeler.flatMap((b) => {
     const noktalar = b.yerler.flatMap((id) => {
       const y = ile.get(id);
       return y && typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : [];
     });
-    if (noktalar.length === 0) return [];
+    const sayi = oneriSayisi(bolgedekiler(gecenler, [b], b.id), listede);
+    if (noktalar.length === 0 || sayi === 0) return [];
     const konum = { lat: noktalar.reduce((a, n) => a + n.lat, 0) / noktalar.length, lng: noktalar.reduce((a, n) => a + n.lng, 0) / noktalar.length };
-    return [bolgeKumePini({ bolgeId: b.id, konum, ad: b.ad, sayi: noktalar.length, erisim: kumeErisimMetni(b.ad, noktalar.length) })];
+    return [bolgeKumePini({ bolgeId: b.id, konum, ad: b.ad, sayi, erisim: kumeErisimMetni(b.ad, sayi) })];
   });
 }
 
@@ -119,6 +121,8 @@ export function seviyePinleri(o: {
   altMetin: (placeId: string) => string;
   /** Seçili yerin kimliği (place_id): uzak seviyede de çizilir. */
   secili?: string | null;
+  /** #1051 KK2: listedeki yer — küme sayısı hapınki gibi `oneriSayisi` (verilmezse hiçbiri listede değil). */
+  listede?: (placeId: string) => boolean;
 }): HaritaPini[] {
   const yerPini = (y: V24Yer & Konum): HaritaPini => {
     const ekli = o.eklendi(y.place_id);
@@ -130,7 +134,7 @@ export function seviyePinleri(o: {
     // #975 KK2: hiçbir bölge hapına girmeyen yer (ince grup, 6 sınırının dışı) kümesiz kalmasın: kendi pininde çizilir.
     const kumede = new Set(o.bolgeler.flatMap((b) => b.yerler));
     const tekler = konumlular.filter((y) => !kumede.has(y.place_id) || o.eklendi(y.place_id) || y.place_id === o.secili).map(yerPini);
-    return [...bolgeKumeleri(o.bolgeler, o.yerler), ...tekler];
+    return [...bolgeKumeleri(o.bolgeler, o.yerler, o.listede), ...tekler];
   }
   return konumlular.map(yerPini);
 }
