@@ -1,7 +1,7 @@
 {
   "il": "Rize",
   "slug": "rize",
-  "guncelleme": "2026-11-27",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -117,6 +117,7 @@
       "ilce": "Merkez",
       "merkeze_km": 2,
       "neden": "1924'te Zihni Derin'in kurduğu çay-narenciye fidanlığı; terasta demlik çay",
+      "osm": "way/247789328",
       "place_id": "ChIJPadUmvp6ZkARsOBZMcfJqTI"
     },
     {
@@ -193,6 +194,7 @@
       "ilce": "Merkez",
       "merkeze_km": 1,
       "neden": "1921 yapımı üç katlı köşk; Mustafa Kemal 1924'te burada kaldı, 1985'te müze oldu",
+      "osm": "way/1223946040",
       "place_id": "ChIJRzb_Y5V6ZkARtr95Vx3840o"
     },
     {
@@ -380,7 +382,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 0,
-      "neden": "Merkezde pastane; üzüm suyu ve mısır unuyla koyulaşan pepeçura tatlısıyla anılır"
+      "neden": "Merkezde pastane; üzüm suyu ve mısır unuyla koyulaşan pepeçura tatlısıyla anılır",
+      "place_id": "ChIJt4x5rJx7ZkARLVgFnr9fo5w"
     },
     {
       "sira": 31,
@@ -452,7 +455,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 0,
-      "neden": "Osman Karavin Caddesi çevresi: dökme çay, Rize bezi, kel simit ve yayla peyniri"
+      "neden": "Osman Karavin Caddesi çevresi: dökme çay, Rize bezi, kel simit ve yayla peyniri",
+      "place_id": "ChIJG7F0Uu96ZkARXiT3s7ZRZ-Y"
     },
     {
       "sira": 37,
@@ -477,6 +481,31 @@
       "ilce": "Çamlıhemşin",
       "merkeze_km": 67,
       "neden": "Fırtına kıyısındaki dükkânlarda Laz böreği ve içi helvalı Hemşin ketesi"
+    },
+    {
+      "sira": 39,
+      "ad": "İslampaşa Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Kent merkezinde, çarşıya inen yolun üstünde; adını yaptıran İslam Paşa'dan alır",
+      "place_id": "ChIJRRvod0tlZkARQrapYvZf8eQ"
+    },
+    {
+      "sira": 40,
+      "ad": "Eskitoğlu Şelalesi",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 6,
+      "neden": "Merkeze 6 km; kentten uzaklaşmadan dere ve orman görmek için kısa bir kaçamak",
+      "osm": "node/4867392823"
     }
   ]
 }
