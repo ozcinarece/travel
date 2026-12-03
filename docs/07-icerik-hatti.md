@@ -388,6 +388,12 @@ Dal silinemezse: `inputs[islem]=temizle`, `inputs[istek]=<run_id>` (ya da `hepsi
   (bütün yayındaki iller için argümansız); logda yalnız sayı. Maliyet tek seferlik değil, süresiz: işaretli satır başına
   ayda ≈ 1 Essentials isteği (25 günde bir yenileme ya da 30 günde boşalıp yeniden dolma). Bolu ≈ 26 istek/ay ≈ 0,13 $/ay
   (ücretsiz kota içinde); kullanıcı başına 0.
+- **Taslak il listesini yayına almadan hemen önce (#966, Ürün 3 Aralık).** Taslaktaki `google_30g` konumları 30 günü
+  dolunca gece temizliğinde boşalır; ilk yüklemesi eski olan bir taslak, yayına konumsuz satırlarla çıkar. Bu yüzden her il,
+  Ece yayına almadan hemen önce `il` `kuru=false` ile bir kez yeniden yüklenir (`ref=main`, dosya
+  `icerik/iller/<il>.json`; OSM'siz, `place_id`'li satır başına 1 Essentials, il başına ≤ 0,25 $). Yeniden yükleme BO'da
+  taslağa yapılmış düzenlemeleri siler: önce BO'daki değişiklikler dosyaya taşınır. Yükleme duyurusundaki "konumsuz" sayısı
+  masaya yazılır; konumu yoksa satır yayında gizli kalır (haritaya düşmeyen satır yayında olmaz, #1069).
 - **Konumun kaynağı (#205).** `sehirler`, `yerler` ve `gezi_duraklari`'nda `konum_kaynagi` sütunu var. Değerleri:
   - `osm`: OSM adayının konumu, `osm_id` ile (ODbL, atıfla süresiz).
   - `elle`: BO'da haritadan işaretlenmiş konum.
