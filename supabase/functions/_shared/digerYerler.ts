@@ -64,7 +64,7 @@ export const DIGER_SEKMELERI = ['hepsi', ...Object.keys(ESLEME)] as const;
 /** Sekmenin eşlemesi; bölümü olmayan (Manzara, Aktivite) ya da tanınmayan sekmede null. */
 export function digerEslemesi(sekme: string): Esleme | null {
   if (sekme === 'hepsi') return HEPSI;
-  return Object.prototype.hasOwnProperty.call(ESLEME, sekme) ? ESLEME[sekme] : null;
+  return Object.hasOwn(ESLEME, sekme) ? ESLEME[sekme] : null;
 }
 
 /** Yerin birincil tipi bu sekmeye giriyor mu (boş tip girmez). */

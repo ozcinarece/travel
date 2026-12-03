@@ -13,10 +13,6 @@ export function olculenPay(olculen: number | null | undefined, min: number): num
   return olculen != null && olculen > min ? Math.ceil(olculen) : min;
 }
 
-export function uyariSatiriPayi(olculen: number | null | undefined): number {
-  return olculenPay(olculen, UYARI_SATIRI_MIN);
-}
-
 /** Görünen satırların toplam payı; görünmeyen satır 0, görünen satır ölçülen yüksekliği (en az kendi en küçüğü). */
 export function ustUyariPayi(d: {
   uyari: boolean;

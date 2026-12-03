@@ -111,9 +111,9 @@ describe('Seyahatlerim (#405 KK2)', () => {
     const ekran = ciz(uzunBas);
     const etiketler = (n: { props: Record<string, unknown> }) => (n.props.accessibilityActions as { label: string }[]).map((a) => a.label);
     const gecmisSatir = ekran.getByRole('button', { name: /^Eskişehir,/ });
-    expect(etiketler(gecmisSatir)).toEqual(['Tekrar kur', 'Seyahati sil']);
-    expect(etiketler(ekran.getByRole('button', { name: /^Mardin,/ }))).toEqual(['Seyahati sil']);
-    expect(etiketler(ekran.getByTestId('seyahatlerim-buyuk-kart'))).toEqual(['Seyahati sil']);
+    expect(etiketler(gecmisSatir)).toEqual(['Tekrar kur', 'Geziyi sil']);
+    expect(etiketler(ekran.getByRole('button', { name: /^Mardin,/ }))).toEqual(['Geziyi sil']);
+    expect(etiketler(ekran.getByTestId('seyahatlerim-buyuk-kart'))).toEqual(['Geziyi sil']);
     fireEvent(gecmisSatir, 'accessibilityAction', { nativeEvent: { actionName: 'tekrar' } });
     expect(mockRouter.navigate).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/(tabs)/yeni', params: expect.objectContaining({ tekrar: 'eski' }) }));
     const uyari = jest.spyOn(Alert, 'alert');

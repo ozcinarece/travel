@@ -1,6 +1,6 @@
 // #137 KK6 (kanvas 16 · Grup): üstteki yüzlere dokununca açılan pencere — katılanlar (+ kaç mekan ekledi, #140 gezi
 // sırasında "vardı: {mekan} · 12 dk önce"), "Davet linkini gönder" (profil onayıyla), Son değişiklikler, "Seyahatten ayrıl"
-// (üye) ya da #174 "Seyahati sil" (sahip; aynı kırmızı metin düğmesi).
+// (üye) ya da #174 "Geziyi sil" (#1039 KK4) (sahip; aynı kırmızı metin düğmesi).
 // #141 KK6: Son değişiklikler aynı işlemdeki alanları tek cümlede toplar ve "Geri al" düğmesi taşır (degisikligi_geri_al).
 import { router } from 'expo-router';
 import { useState } from 'react';

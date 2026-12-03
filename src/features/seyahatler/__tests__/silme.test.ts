@@ -16,7 +16,7 @@ describe('#174 seyahat silme', () => {
   });
   it('KK3: onay metni — tek başına kalıcılık, başkaları varsa kişi sayısı', () => {
     expect(silmeMetni(1)).toBe('Plan, listen ve tüm günler kalıcı olarak silinir. Bu geri alınamaz.');
-    expect(silmeMetni(3)).toBe('2 kişi daha bu seyahatte; silersen onlar için de silinir. Bu geri alınamaz.');
+    expect(silmeMetni(3)).toBe('2 kişi daha bu gezide; silersen onlar için de silinir. Bu geri alınamaz.');
     expect(silmeMetni(0)).toBe(silmeMetni(1));
   });
   it('KK5: tek seyahat sorgusunda satır yoksa (PGRST116) silinmiş sayılır; ağ hatası sayılmaz', () => {

@@ -58,10 +58,10 @@
     "kisi": "{n} kişi",
     "sen": "Sen",
     "sadeceSen": "sadece sen",
-    "sil": "Seyahati sil",
-    "silOnay": "Seyahati sil?",
+    "sil": "Geziyi sil",
+    "silOnay": "Geziyi sil?",
     "silMetinTek": "Plan, listen ve tüm günler kalıcı olarak silinir. Bu geri alınamaz.",
-    "silMetinCok": "{n} kişi daha bu seyahatte; silersen onlar için de silinir. Bu geri alınamaz.",
+    "silMetinCok": "{n} kişi daha bu gezide; silersen onlar için de silinir. Bu geri alınamaz.",
     "silEvet": "Sil",
     "silindi": "Seyahat silindi",
     "silHata": "Silinemedi. Tekrar dene.",
@@ -379,7 +379,7 @@
       "ayrilMetin": "Eklediğin mekanlar kalır; linkle yeniden katılabilirsin.",
       "ayrilEvet": "Ayrıl",
       "ayrilHata": "Ayrılamadın. Tekrar dene.",
-      "sil": "Seyahati sil",
+      "sil": "Geziyi sil",
       "geriAl": "Geri al",
       "geriAlHata": "Geri alınamadı, tekrar dener misin?",
       "vardi": "vardı: {ad} · {zaman}"
@@ -415,7 +415,7 @@
     }
   },
   "harita": {
-    "anahtarYok": "Harita anahtarı tanımlı değil",
+    "yuklenemedi": "Harita şu an yüklenemedi",
     "secili": "seçili",
     "yaklasik": "yaklaşık",
     "saat": "{n} saat",
