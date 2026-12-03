@@ -5,7 +5,7 @@ import { FotoKutusu } from '@/components/gezi/GeziParcalari';
 import { useIlFotolari } from '@/features/icerik/ilOnerileri';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
-import { gunEki } from '@/features/sihirbaz/planKur';
+import { GUN_KAPASITE_SA } from '@/features/plan/genelBakis';
 import { anaV5, baslikStili, gunRengi, kose, renk, yazi } from '@/theme';
 
 type Props = {
@@ -14,14 +14,16 @@ type Props = {
   onHaritayaGec: () => void;
   yukleniyor?: boolean;
   /**
-   * #401 (`Ekran07cIlOnerileri` A–B): il listesi olan şehirde "N yer · G günün X'i dolu" ve gün çubukları (gün renkleri,
+   * #401 (`Ekran07cIlOnerileri` A–B): il listesi olan şehirde "N yer · doluluk" ve gün çubukları (gün renkleri,
    * sırayla dolar). Verilmezse bugünkü "N mekan / K bölge · ~S saat". #443 inceleme 3: 390 px'ten dar ekranda ya da büyük
    * yazıda doluluk metni "N yer"in altına iner (2 satır); 390 px ve üstünde kanvastaki gibi tek satır.
    * #445 (`Ekran07dDolulukTasma`): `sigmayan` = "Planı kur"un bugünkü kuralıyla hiçbir güne sığmayacak yer sayısı
    * (`planiHesapla(...).atanmamis`). ≥ 1 ise taşma hali: "G gün doldu · K yer sığmıyor" (her genişlikte alt satırda), gün
    * çubukları tam dolu ve arkalarında sabit 24 px kırmızı parça. Taşma yokken doluluk gün sayısına ulaştıysa "G gün dolu".
+   * #1038 KK1 (kanvas `Sihirbaz_v24_AltCubuk`, not `nDoluluk1038`): kısmi dolulukta ondalık oran yerine Plan sekmesinin dili,
+   * "{saat} / {toplam} sa" (`saatMetni`); `saat` seçimin süresi saate yuvarlı (en az 1).
    */
-  doluluk?: { gun: number; dolu: number; cubuklar: number[]; sigmayan?: number };
+  doluluk?: { gun: number; dolu: number; saat: number; cubuklar: number[]; sigmayan?: number };
   /**
    * #835 KK8–KK9 (UX önerileri kanvası `Sihirbaz_v24_AltCubuk`): il listesi düzeni. Boşken "Beğendiğin yerleri + ile ekle" ve
    * gri "Planı kur" ("Haritaya geç" yok); seçilince en çok 3 küçük fotoğraf (30 pt, köşe 9, 2 pt beyaz kenar, −8 bindirme; foto
@@ -29,6 +31,14 @@ type Props = {
    */
   v24?: { secilenler: { id: string; tip: string | null }[] };
 };
+
+/**
+ * #1038 KK1: "1 / 16 sa" — dolu saat / gün sayısı × günün saati (Plan sekmesinin gün kartıyla aynı ölçü, `GUN_KAPASITE_SA`;
+ * kanvas notu `nDoluluk1038`: "toplam = gün × 8 sa"). Ekran okuyucu da bu metni okur.
+ */
+export function saatMetni(d: { gun: number; saat: number }): string {
+  return t('sihirbaz.onerilenler.ozetSaat', { dolu: d.saat, toplam: d.gun * GUN_KAPASITE_SA });
+}
 
 /** #443 inceleme 3: kanvas genişliği; altında ya da büyük yazıda doluluk metni ikinci satıra iner. */
 export const DOLULUK_TEK_SATIR_GENISLIK = 390;
@@ -65,7 +75,7 @@ export function PlanCubugu({ ozet, onPlaniKur, onHaritayaGec, yukleniyor, dolulu
                 ) : tamDolu ? (
                   t('sihirbaz.onerilenler.ozetDolulukTam', { gun: doluluk.gun })
                 ) : (
-                  t('sihirbaz.onerilenler.ozetDoluluk', { gun: doluluk.gun, dolu: gunEki(doluluk.dolu) })
+                  saatMetni(doluluk)
                 )}
               </Text>
             </View>
@@ -144,7 +154,7 @@ function PlanCubugu24({ ozet, doluluk, secilenler, onPlaniKur, yukleniyor }: { o
                 ) : tamDolu ? (
                   t('sihirbaz.onerilenler.ozetDolulukTam', { gun: doluluk.gun })
                 ) : (
-                  t('sihirbaz.onerilenler.ozetDoluluk', { gun: doluluk.gun, dolu: gunEki(doluluk.dolu) })
+                  saatMetni(doluluk)
                 )}
               </Text>
             ) : null}

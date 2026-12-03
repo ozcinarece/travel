@@ -10,6 +10,7 @@ import { BackHandler } from 'react-native';
 import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
 import { PlanCubugu } from '@/components/sihirbaz/PlanCubugu';
 import type { IlYeri } from '@/features/icerik/ilOnerileri';
+import { gunDolulugu } from '@/features/sihirbaz/planKur';
 import { t } from '@/i18n';
 
 // #975: bu dosyanın küçük il listesi bölge haplarını sınar; 6 yer eşiği (`EN_AZ_BOLGE_YERI`) `haritaV24.test.ts`'de.
@@ -124,6 +125,22 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={yeni} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} />);
     expect(screen.queryByTestId('satir-p2')).toBeNull();
     expect(screen.queryByTestId('pin-o:p2')).toBeNull();
+  });
+
+  it('#1038 KK2: hap sayısı = listedeki öneri sayısı; eklenen yer düşünce ikisi birlikte azalır, konumsuz yer de sayılır', () => {
+    const konumsuz = { ...yer(5, 'Bolu Müzesi', 'muze', 'Merkez', null, null), lat: null, lng: null } as unknown as IlYeri;
+    const yerler = [...YERLER, konumsuz];
+    const r = ciz({ yerler });
+    expect(screen.getByText('Tüm Bolu · 5')).toBeTruthy();
+    expect(screen.getByText("Bolu'da 5 öneri")).toBeTruthy();
+    // p2 bu adımda eklendi: "Eklendi" satırı kalır ama öneri sayılmaz; hap ve başlık birlikte 4.
+    const yeni = [{ id: 'm2', place_id: 'p2', primary_type: null, lat: 40.94, lng: 31.75, default_minutes: 90 }] as never;
+    r.rerender(<AdimIlOnerileri seyahat={SEYAHAT} yerler={yerler} havuz={yeni} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} />);
+    expect(screen.getByText('Tüm Bolu · 4')).toBeTruthy();
+    expect(screen.getByText("Bolu'da 4 öneri")).toBeTruthy();
+    // Bölge hapı (Mengen: yalnız p2) seçiliyken de aynı: "Mengen · 0" ↔ "Mengen'de 0 öneri".
+    fireEvent.press(screen.getByText('Mengen · 0'));
+    expect(screen.getByText("Mengen'de 0 öneri")).toBeTruthy();
   });
 
   it('#964 KK4: mekanlar sorgusu yüklenene kadar (listeHazir false) gelen liste kaydı "bu adımda eklendi" sayılmaz — yüklenince listedeki yer düşer', () => {
@@ -258,7 +275,7 @@ describe('#835 sihirbaz il listesi (v24)', () => {
   });
 
   it('KK8–KK9: v24 alt çubuğu — boşken "Beğendiğin yerleri + ile ekle", gri Planı kur, Haritaya geç yok', () => {
-    const r = render(<PlanCubugu ozet={{ mekan: 0, bolge: 0, saat: 0 }} doluluk={{ gun: 2, dolu: 0, cubuklar: [0, 0] }} v24={{ secilenler: [] }} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />);
+    const r = render(<PlanCubugu ozet={{ mekan: 0, bolge: 0, saat: 0 }} doluluk={{ gun: 2, dolu: 0, saat: 0, cubuklar: [0, 0] }} v24={{ secilenler: [] }} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />);
     expect(r.getByText(t('sihirbaz.onerilenler.ozetBosV24'))).toBeTruthy();
     expect(r.queryByText(t('sihirbaz.onerilenler.haritayaGec'))).toBeNull();
     expect(r.getByRole('button', { name: t('sihirbaz.onerilenler.planiKur') }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
@@ -269,21 +286,69 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     const r = render(
       <PlanCubugu
         ozet={{ mekan: 3, bolge: 1, saat: 5 }}
-        doluluk={{ gun: 2, dolu: 1, cubuklar: [1, 0] }}
+        doluluk={{ gun: 2, dolu: 1, saat: 9, cubuklar: [1, 0] }}
         v24={{ secilenler: [{ id: 'a', tip: 'park' }, { id: 'b', tip: 'park' }, { id: 'c', tip: 'restaurant' }] }}
         onPlaniKur={onPlaniKur}
         onHaritayaGec={jest.fn()}
       />,
     );
     expect(r.getByText(t('sihirbaz.onerilenler.ozetYer', { n: 3 }))).toBeTruthy();
-    expect(r.getByText(t('sihirbaz.onerilenler.ozetDoluluk', { gun: 2, dolu: "1'i" }))).toBeTruthy();
+    // #1038 KK1: ondalık oran yok; "{dolu} / {toplam} sa" (2 gün × 8 sa). Ekran okuyucu görünen metni okur: öğe erişilebilirlik
+    // ağacında (gizli değil; getByText gizlileri bulmaz) ve görünen metni ezen ayrı bir etiket yok.
+    const saatMetni = r.getByText('9 / 16 sa');
+    expect(saatMetni.props.accessibilityLabel).toBeUndefined();
+    expect(saatMetni.props.accessibilityElementsHidden).toBeFalsy();
+    expect(saatMetni.props.importantForAccessibility).not.toBe('no-hide-descendants');
+    expect(r.queryByText(/günün/)).toBeNull();
     expect(r.getAllByTestId('kategori-ikonu', { includeHiddenElements: true })).toHaveLength(2);
     fireEvent.press(r.getByRole('button', { name: t('sihirbaz.onerilenler.planiKur') }));
     expect(onPlaniKur).toHaveBeenCalled();
   });
 
+  it('#1038 KK1: 1 yer, 2 gün → "1 yer" · "1 / 16 sa" (gün × 8 sa); tam dolu metni değişmez', () => {
+    const cubuk = (doluluk: { gun: number; dolu: number; saat: number; cubuklar: number[] }, mekan = 1) => (
+      <PlanCubugu ozet={{ mekan, bolge: 1, saat: 1 }} doluluk={doluluk} v24={{ secilenler: [{ id: 'a', tip: 'park' }] }} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />
+    );
+    const r = render(cubuk({ gun: 2, dolu: 0.1, saat: 1, cubuklar: [0.1, 0] }));
+    expect(r.getByText(t('sihirbaz.onerilenler.ozetYer', { n: 1 }))).toBeTruthy();
+    expect(r.getByText(t('sihirbaz.onerilenler.ozetSaat', { dolu: 1, toplam: 16 }))).toBeTruthy();
+    expect(r.getByText('1 / 16 sa')).toBeTruthy();
+    expect(r.queryByText(/0,1/)).toBeNull();
+    r.rerender(cubuk({ gun: 3, dolu: 0.9, saat: 8, cubuklar: [0.9, 0, 0] }, 3));
+    expect(r.getByText('8 / 24 sa')).toBeTruthy();
+    r.rerender(cubuk({ gun: 2, dolu: 2, saat: 18, cubuklar: [1, 1] }, 6));
+    expect(r.getByText(t('sihirbaz.onerilenler.ozetDolulukTam', { gun: 2 }))).toBeTruthy();
+    expect(r.queryByText(/ sa$/)).toBeNull();
+  });
+
+  // Uçtan uca: gunDolulugu → PlanCubugu (#1049 Ürün kararı): gösterim tek ölçüyle, gün = 8 sa. Metin "{toplam} / {toplam} sa"ya
+  // ulaşınca "2 gün dolu"; "16 / 16 sa" ve "17 / 16 sa" hiç görünmez.
+  it.each([
+    [840, '14 / 16 sa'],
+    [924, '15 / 16 sa'],
+    [929, '15 / 16 sa'],
+    [930, '2 gün dolu'],
+    [936, '2 gün dolu'],
+    [960, '2 gün dolu'],
+    [1020, '2 gün dolu'],
+    [1053, '2 gün dolu'],
+  ])('#1038 KK1 sınır: 2 gün, seçim %i dk → "%s"', (dk, beklenen) => {
+    const secim = [{ id: 'a', lat: 40.7, lng: 31.6, dakika: dk }];
+    const d = gunDolulugu(secim, 2);
+    render(<PlanCubugu ozet={{ mekan: 1, bolge: 1, saat: 0 }} doluluk={{ gun: 2, ...d }} v24={{ secilenler: [{ id: 'a', tip: 'park' }] }} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />);
+    expect(screen.getByText(beklenen)).toBeTruthy();
+    expect(screen.queryByText(/^1[6-9] \/ 16 sa$/)).toBeNull();
+  });
+
+  it('#1049: taşma metni Plan kur dağıtımından gelir, tam dolu ölçüsünden bağımsız', () => {
+    const d = gunDolulugu([{ id: 'a', lat: 40.7, lng: 31.6, dakika: 1020 }], 2);
+    render(<PlanCubugu ozet={{ mekan: 4, bolge: 1, saat: 0 }} doluluk={{ gun: 2, ...d, sigmayan: 3 }} v24={{ secilenler: [{ id: 'a', tip: 'park' }] }} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />);
+    expect(screen.getByText(new RegExp(t('sihirbaz.onerilenler.ozetSigmiyor', { k: 3 }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeTruthy();
+    expect(screen.queryByText(t('sihirbaz.onerilenler.ozetDolulukTam', { gun: 2 }))).toBeNull();
+  });
+
   it('3: 360 px ya da büyük yazıda doluluk ikinci satıra iner, 390 px tek satır', () => {
-    const cubuk = () => <PlanCubugu ozet={{ mekan: 5, bolge: 2, saat: 9 }} doluluk={{ gun: 2, dolu: 1.2, cubuklar: [1, 0.2] }} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />;
+    const cubuk = () => <PlanCubugu ozet={{ mekan: 5, bolge: 2, saat: 9 }} doluluk={{ gun: 2, dolu: 1.2, saat: 9, cubuklar: [1, 0.2] }} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />;
     mockGenislik = 390;
     mockYazi = 1;
     const r = render(cubuk());

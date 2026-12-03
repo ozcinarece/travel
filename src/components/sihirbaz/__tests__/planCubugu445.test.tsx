@@ -18,8 +18,8 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: () => ({ width: mockGenislik, height: 800, scale: 2, fontScale: mockFontScale }),
 }));
 
-const cubuk = (doluluk: { gun: number; dolu: number; cubuklar: number[]; sigmayan?: number }) => (
-  <PlanCubugu ozet={{ mekan: 9, bolge: 2, saat: 20 }} doluluk={doluluk} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />
+const cubuk = (doluluk: { gun: number; dolu: number; saat?: number; cubuklar: number[]; sigmayan?: number }) => (
+  <PlanCubugu ozet={{ mekan: 9, bolge: 2, saat: 20 }} doluluk={{ saat: 1, ...doluluk }} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />
 );
 
 describe('#445 alt çubuk taşma hali', () => {
@@ -32,9 +32,9 @@ describe('#445 alt çubuk taşma hali', () => {
     expect(screen.queryByTestId('tasma-parcasi')).toBeNull();
   });
 
-  it('kısmi dolulukta bugünkü metin kalır, taşma parçası yok', () => {
-    render(cubuk({ gun: 2, dolu: 1.2, cubuklar: [1, 0.2], sigmayan: 0 }));
-    expect(screen.getByText("2 günün 1,2'si dolu")).toBeTruthy();
+  it('#1038 KK1: kısmi dolulukta "{dolu} / {toplam} sa", taşma parçası yok', () => {
+    render(cubuk({ gun: 2, dolu: 1.2, saat: 13, cubuklar: [1, 0.2], sigmayan: 0 }));
+    expect(screen.getByText("13 / 16 sa")).toBeTruthy();
     expect(screen.queryByTestId('tasma-parcasi')).toBeNull();
   });
 
@@ -82,8 +82,8 @@ describe('#445 alt çubuk taşma hali', () => {
 
   it('taşma yokken büyük yazıda iki satır sınırı korunur', () => {
     mockFontScale = 2;
-    render(cubuk({ gun: 2, dolu: 1.2, cubuklar: [1, 0.2], sigmayan: 0 }));
-    expect(screen.getByText("2 günün 1,2'si dolu").props.numberOfLines).toBe(2);
+    render(cubuk({ gun: 2, dolu: 1.2, saat: 13, cubuklar: [1, 0.2], sigmayan: 0 }));
+    expect(screen.getByText("13 / 16 sa").props.numberOfLines).toBe(2);
     mockFontScale = 1;
   });
 

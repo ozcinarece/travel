@@ -42,7 +42,7 @@ import { useKonum } from '@/features/konum/useKonum';
 import { acikDurumu } from '@/features/mekan/panel';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { placesHatasi, useDigerYerler, useTamYer, type DigerAlani, type DigerYer, type TamYer } from '@/features/yerler/api';
-import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, oneriSayisi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
 import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from '@/features/yerler/haritadanEkle';
 import { etkinSeviye, haritaSeviyesi, otelHapa, pinAltMetni, seviyeBicimi, seviyePinleri, type HaritaSeviyesi } from '@/features/yerler/haritaV32';
 import { kategoriGorunumu, onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
@@ -287,7 +287,8 @@ export function HaritaListe(p: Props) {
   );
   // #965: görünen alan aynı yerleri gösterdikçe aynı dizi — kaydırma liste ve alt sayfayı yeniden çizdirmez.
   const alanda = useAyniDizi(useMemo(() => alandakiler(gecenler, bolge), [gecenler, bolge]));
-  const haplar = useMemo(() => bolgeHapSatiri({ bolgeler, gecenler, ilAdi, elle, alanSayisi: alanda.length }), [bolgeler, gecenler, ilAdi, elle, alanda.length]);
+  // #1038 KK2: hap sayısı = o hap seçiliyken listedeki öneri sayısı (liste başlığıyla aynı fonksiyon, `oneriSayisi`).
+  const haplar = useMemo(() => bolgeHapSatiri({ bolgeler, gecenler, ilAdi, elle, alanSayisi: oneriSayisi(alanda, listede), listede }), [bolgeler, gecenler, ilAdi, elle, alanda, listede]);
   // KK2 · KK5 (v24): seçili bölgenin sayısı kategori yüzünden 0 olduysa (hap yok) seçim "Tüm {il}".
   const seciliBolge = gecerliBolge(seciliBolgeHam, haplar);
   const satirlar = useMemo(() => (elle ? alanda : bolgedekiler(gecenler, bolgeler, seciliBolge)), [elle, alanda, gecenler, bolgeler, seciliBolge]);
@@ -665,9 +666,9 @@ export function HaritaListe(p: Props) {
 
   // #964 KK3: "Merkezde 14 öneri" — seçili bölge (elle gezinmede "Bu alanda"), sayı listedeki satırlar (= haritadaki öneriler).
   const seciliBolgeAdi = elle || !ilAdi ? null : seciliBolge === 'tum' ? ilAdi : (bolgeler.find((b) => b.id === seciliBolge)?.ad ?? ilAdi);
-  // #964 KK3: sayı yalnız öneriler — "Eklendi" (listedeki) satırlar sayılmaz.
-  const oneriSayisi = useMemo(() => satirlar.filter((y) => !listede(y.place_id)).length, [satirlar, listede]);
-  const baslik = v37Baslik({ bolgeAdi: seciliBolgeAdi, merkez: !elle && seciliBolge !== 'tum' && seciliBolgeAdi === t('kesfet.v24.merkez'), sayi: oneriSayisi });
+  // #964 KK3: sayı yalnız öneriler — "Eklendi" (listedeki) satırlar sayılmaz. #1038 KK3: hap sayılarıyla aynı fonksiyon.
+  const listeOneriSayisi = useMemo(() => oneriSayisi(satirlar, listede), [satirlar, listede]);
+  const baslik = v37Baslik({ bolgeAdi: seciliBolgeAdi, merkez: !elle && seciliBolge !== 'tum' && seciliBolgeAdi === t('kesfet.v24.merkez'), sayi: listeOneriSayisi });
   // "Listendekiler gizli": listede yer varsa ve listedekiler gerçekten gizliyse (gün bağlamında değil); ekran okuyucu da okur.
   const listedeYerVar = p.listeBos !== undefined ? !p.listeBos : yerler.some((y) => listede(y.place_id));
   // #1020 (kanvas r48 `Harita_v38_TumYerler`): bölüm varken sağda "+ yakındaki her yer".

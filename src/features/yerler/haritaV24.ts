@@ -139,24 +139,44 @@ export function kisaYerAdi(ad: string): string {
 export type BolgeHapi24 = { id: string; metin: string; sayi: number; noktalar: Konum[] };
 
 /**
- * KK2 · KK3 · KK5: hap satırı. İlk hap elle gezinmede "Bu alanda · N" (N = görünen alandaki yer sayısı, `alanSayisi`), değilse
- * "Tüm {il} · N". `ilAdi` yoksa (KK10: il listesi olmayan yer) yalnız "Bu alanda · N" ve bölge yok. Bölge sayıları seçili
- * kategoriden geçen yerlerle (`gecenler`); sayısı 0 olan bölge gösterilmez.
+ * #1038 KK2 · KK3: bir hap seçiliyken listede görünen öneri sayısı — hapın satırlarından listede olmayanlar ("Eklendi" satırı
+ * öneri sayılmaz; konumsuz yer pin olmasa da sayılır). Hap sayıları ("Tüm Bolu · N", "Merkez · N", "Bu alanda · N") ve liste
+ * başlığı ("Bolu'da N öneri") bu tek fonksiyondan; sihirbaz 3. adım ve Yer ekle aynı hesabı kullanır (`HaritaListe`).
  */
-export function bolgeHapSatiri(p: { bolgeler: readonly Bolge[]; gecenler: readonly V24Yer[]; ilAdi: string | null; elle: boolean; alanSayisi: number }): BolgeHapi24[] {
+export function oneriSayisi(satirlar: readonly { place_id: string }[], listede: (placeId: string) => boolean): number {
+  return satirlar.reduce((n, y) => (listede(y.place_id) ? n : n + 1), 0);
+}
+
+/**
+ * KK2 · KK3 · KK5: hap satırı. İlk hap elle gezinmede "Bu alanda · N" (N = görünen alanın öneri sayısı, `alanSayisi`), değilse
+ * "Tüm {il} · N". `ilAdi` yoksa (KK10: il listesi olmayan yer) yalnız "Bu alanda · N" ve bölge yok. Bölgeler seçili kategoriden
+ * geçen yerlerle (`gecenler`); geçen yeri olmayan bölge gösterilmez. #1038 KK2: sayı, o hap seçiliyken listedeki öneri sayısı
+ * (`oneriSayisi`: listede olan düşer, konumsuz yer de sayılır).
+ */
+export function bolgeHapSatiri(p: {
+  bolgeler: readonly Bolge[];
+  gecenler: readonly V24Yer[];
+  ilAdi: string | null;
+  elle: boolean;
+  alanSayisi: number;
+  listede?: (placeId: string) => boolean;
+}): BolgeHapi24[] {
+  const listede = p.listede ?? (() => false);
   const ile = new Map(p.gecenler.map((y) => [y.place_id, y] as const));
   const noktalar = (ids: readonly string[]) => ids.flatMap((id) => {
     const y = ile.get(id);
     return y && konumlu(y) ? [{ lat: y.lat, lng: y.lng }] : [];
   });
-  // "Tüm {il}" yalnız konumlu yerleri sayar (bölge ve alan sayılarıyla tutarlı).
   const tumNoktalar = noktalar(p.gecenler.map((y) => y.place_id));
-  const tumHap = (il: string): BolgeHapi24 => ({ id: 'tum', metin: t('kesfet.v24.tumIl', { il, n: tumNoktalar.length }), sayi: tumNoktalar.length, noktalar: tumNoktalar });
+  const tumSayi = oneriSayisi(p.gecenler, listede);
+  const tumHap = (il: string): BolgeHapi24 => ({ id: 'tum', metin: t('kesfet.v24.tumIl', { il, n: tumSayi }), sayi: tumSayi, noktalar: tumNoktalar });
   const ilk: BolgeHapi24 = p.elle || !p.ilAdi ? { id: 'alan', metin: t('kesfet.v24.buAlanda', { n: p.alanSayisi }), sayi: p.alanSayisi, noktalar: [] } : tumHap(p.ilAdi);
   if (!p.ilAdi) return [ilk];
   const bolgeler = p.bolgeler.flatMap((b): BolgeHapi24[] => {
-    const sayi = b.yerler.filter((id) => ile.has(id)).length;
-    return sayi > 0 ? [{ id: b.id, metin: t('kesfet.v24.bolge', { ad: b.ad, n: sayi }), sayi, noktalar: noktalar(b.yerler) }] : [];
+    const satirlar = bolgedekiler(p.gecenler, [b], b.id);
+    if (satirlar.length === 0) return [];
+    const sayi = oneriSayisi(satirlar, listede);
+    return [{ id: b.id, metin: t('kesfet.v24.bolge', { ad: b.ad, n: sayi }), sayi, noktalar: noktalar(b.yerler) }];
   });
   // Elle gezinmede "Tüm {il}"e dönüş hapı ikinci sırada kalır (KK3: "Tüm {il}"e basınca geri döner).
   const tum: BolgeHapi24[] = p.elle ? [tumHap(p.ilAdi)] : [];
