@@ -1231,7 +1231,8 @@ function ProgramSekmesi({
         ) : null}
         {siralaSatirlari.length === 0 ? (
           // #1088 KK1: boş günde de düğme gövdenin altında, hep görünür: içerik kalan yüksekliğe sığmazsa (büyük yazı) kırpılır, düğme itilmez.
-          <View style={{ height: Math.max(0, yukseklik - ustUyari) }}>
+          // #1096 KK3: düğme yokken (bugün) kap sabit değil, en az bu yükseklikte — büyük yazıda içerik kesilmez.
+          <View style={durakEkleSatiri ? { height: Math.max(0, yukseklik - ustUyari) } : { minHeight: Math.max(0, yukseklik - ustUyari) }}>
             <View style={durakEkleSatiri ? s.bosGunIcerik : undefined}>
               <View style={{ gap: 10 }}>
               {basOtelSatiri}

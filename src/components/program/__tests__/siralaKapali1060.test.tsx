@@ -34,9 +34,9 @@ describe('#1060 KK2: sıralama satırında kapalı uyarısı', () => {
 
   it('taşınacak gün varsa "Başka güne taşı" bağlantısı; ekran okuyucu etiketi uzun uyarıyla', () => {
     const tasi = jest.fn();
-    const { getByLabelText, getByText } = ciz([satir('c', { kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: tasi })]);
+    const { getByTestId, getByText } = ciz([satir('c', { kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: tasi })]);
     expect(getByText(t('plan.baskaGuneTasiBag'))).toBeTruthy();
-    fireEvent.press(getByLabelText(t('plan.kapaliTasiEtiket', { uyari: 'Pazartesi kapalı' })));
+    fireEvent.press(getByTestId('baskaGuneTasi:c'));
     expect(tasi).toHaveBeenCalledTimes(1);
   });
 
@@ -55,7 +55,7 @@ describe('#1088 KK2 · KK3: "Başka güne taşı" ekran okuyucu ve dokunma alan�
       <SiralaListesi satirlar={[satir('c', { kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: tasi })]} bas={<Text>Başlangıç</Text>} yukseklik={600} onTasi={() => undefined} onSatirBas={bas} />,
     );
     const satirDugme = getByLabelText("10:00, Yer c, Müze, 1 sa, 11:00'e kadar, Pazartesi kapalı");
-    expect(satirDugme.props.accessibilityHint).toBe(t('plan.baskaGuneTasi'));
+    expect(satirDugme.props.accessibilityHint).toBe(t('plan.baskaGuneTasiIpucu'));
     expect(satirDugme.props.accessibilityActions).toEqual([{ name: TASI_EYLEMI, label: t('plan.baskaGuneTasi') }]);
     fireEvent(satirDugme, 'accessibilityAction', { nativeEvent: { actionName: TASI_EYLEMI } });
     expect(tasi).toHaveBeenCalledTimes(1);
@@ -71,8 +71,8 @@ describe('#1088 KK2 · KK3: "Başka güne taşı" ekran okuyucu ve dokunma alan�
   });
 
   it('KK3: dokunma alanı 18 + üst + alt ≥ 44 pt; alt payı satırın dolgusunu aşmaz, sütun dolguya uzanır', () => {
-    const { getByLabelText, getByText } = ciz([satir('f', { kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: () => undefined })]);
-    const bag = getByLabelText(t('plan.kapaliTasiEtiket', { uyari: 'Pazartesi kapalı' }));
+    const { getByTestId, getByText } = ciz([satir('f', { kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: () => undefined })]);
+    const bag = getByTestId('baskaGuneTasi:f');
     expect(bag.props.hitSlop).toEqual(TASI_HITSLOP);
     expect(StyleSheet.flatten(getByText(t('plan.baskaGuneTasiBag')).props.style).lineHeight).toBe(TASI_SATIR_YUKSEKLIK);
     expect(TASI_SATIR_YUKSEKLIK + TASI_HITSLOP.top + TASI_HITSLOP.bottom).toBeGreaterThanOrEqual(44);
@@ -82,5 +82,31 @@ describe('#1088 KK2 · KK3: "Başka güne taşı" ekran okuyucu ve dokunma alan�
     const stil = StyleSheet.flatten(kutu!.props.style);
     expect(stil.marginVertical).toBe(-6);
     expect(stil.paddingVertical).toBeGreaterThanOrEqual(TASI_HITSLOP.bottom);
+  });
+});
+
+describe('#1096 KK1 · KK2: "Başka güne taşı" tek odak, ipucu eylemi tekrarlamaz', () => {
+  it('KK1: iç bağlantı ekran okuyucuda ayrıca odaklanmaz; dokunuşla yine taşır', () => {
+    const tasi = jest.fn();
+    const { getByTestId, queryAllByRole } = ciz([satir('g', { kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: tasi })]);
+    const bag = getByTestId('baskaGuneTasi:g');
+    expect(bag.props.accessible).toBe(false);
+    expect(bag.props.importantForAccessibility).toBe('no');
+    expect(bag.props.accessibilityRole).toBeUndefined();
+    expect(bag.props.accessibilityLabel).toBeUndefined();
+    // Bağlantının metnini taşıyan tek düğme satırın kendisi (özel eylemli); bağlantı ayrı bir düğme değil.
+    const dugmeler = queryAllByRole('button', { name: /Başka güne taşı/ });
+    expect(dugmeler).toHaveLength(1);
+    expect(dugmeler[0].props.accessibilityActions).toEqual([{ name: TASI_EYLEMI, label: t('plan.baskaGuneTasi') }]);
+    fireEvent.press(bag);
+    expect(tasi).toHaveBeenCalledTimes(1);
+  });
+
+  it('KK2: ipucu "Taşımak için eylemler menüsünü aç"; eylemin etiketiyle aynı değil', () => {
+    const { getByLabelText } = ciz([satir('h', { kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: () => undefined })]);
+    const d = getByLabelText(/Yer h, .*Pazartesi kapalı$/);
+    expect(t('plan.baskaGuneTasiIpucu')).toBe('Taşımak için eylemler menüsünü aç');
+    expect(d.props.accessibilityHint).toBe(t('plan.baskaGuneTasiIpucu'));
+    expect(d.props.accessibilityHint).not.toBe(d.props.accessibilityActions[0].label);
   });
 });
