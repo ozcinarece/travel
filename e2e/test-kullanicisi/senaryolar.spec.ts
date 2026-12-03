@@ -21,6 +21,7 @@ import { betikleriKur } from './tarayici';
 const ADRES = process.env.TK_ADRES ?? '';
 const CIKTI = path.resolve(process.env.TK_CIKTI ?? 'test-kullanicisi-cikti');
 const SEHIR_GIRDI = (process.env.TK_SEHIR ?? 'bolu').trim() || 'bolu';
+// ozet.json'daki hata ve not metinlerinde tırnak kullanılmaz: tırnaklı değer yer adı sayılır ve gizlenir (#1021 KK3).
 const SEHIR = SEHIR_GIRDI.charAt(0).toLocaleUpperCase('tr') + SEHIR_GIRDI.slice(1).toLocaleLowerCase('tr');
 
 const SENARYOLAR = { harita: '3', plan: '4', canta: '5', harcama: '6', paylas: '7' } as const;
@@ -133,7 +134,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       await expect(neZaman).toBeVisible({ timeout: 20_000 });
       return 'şehir öneriden seçildi (nereye adımı)';
     }
-    return 'şehir içerikten geldi (doğrudan "Ne zaman?")';
+    return 'şehir içerikten geldi (doğrudan Ne zaman? adımı)';
   });
   const gunSec = async (gun: string) => {
     const hucre = page.getByTestId(`gun-${gun}`);
@@ -153,7 +154,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
   });
   await k.adim('2-kur', 'Kişi (varsa)', async () => {
     const kisi = page.locator('[data-testid^="kimlerle-"]');
-    if ((await kisi.count()) === 0) throw new Atla('"Kimlerle?" satırı yalnız arkadaşı olan hesapta çıkar; test hesabının arkadaşı yok (davet linki gönderilmedi)');
+    if ((await kisi.count()) === 0) throw new Atla('Kimlerle? satırı yalnız arkadaşı olan hesapta çıkar; test hesabının arkadaşı yok (davet linki gönderilmedi)');
     await k.olc(() => kisi.first().tap());
   });
   await k.adim('2-kur', 'Kur (Devam: gezi oluşur)', async () => {
@@ -221,7 +222,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('3-harita', 'Zoom 3: uzaklaş', () => zoom(800));
     await k.adim('3-harita', 'Bölge hapına dokun', async () => {
       const hap = page.locator('[data-testid^="bolge-"]:not([data-testid="bolge-alan"]):not([data-testid="bolge-kume"])');
-      if ((await hap.count()) === 0) throw new Atla('bölge hapı yok (yalnız "Bu alanda")');
+      if ((await hap.count()) === 0) throw new Atla('bölge hapı yok (yalnız Bu alanda hapı)');
       const secilmemis = hap.and(page.locator('[aria-selected="false"]'));
       const hedef = (await secilmemis.count()) > 0 ? secilmemis.first() : hap.first();
       await k.olc(() => hedef.tap(), () => bekle(1_500));
@@ -251,7 +252,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('3-harita', 'Güne yerleştir bildirimi', async () => {
       // KK2.3: "+ Ekle" sonrası bildirim beklenir; çıkmazsa hata (atlanmaz).
       const bildirim = page.getByTestId('gune-yerlestir-bildirimi');
-      if (!(await bildirim.waitFor({ timeout: 4_000 }).then(() => true, () => false))) throw new Error('"+ Ekle" sonrası güne yerleştir bildirimi çıkmadı');
+      if (!(await bildirim.waitFor({ timeout: 4_000 }).then(() => true, () => false))) throw new Error('+ Ekle sonrası güne yerleştir bildirimi çıkmadı');
       const kutu = page.getByTestId('gune-yerlestir-kutular').getByRole('button').first();
       if (await kutu.isVisible().catch(() => false)) await k.olc(() => kutu.tap(), () => bekle(1_000));
     });
@@ -318,7 +319,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     });
     await k.adim('4-plan', 'Geri al (varsa)', async () => {
       const geri = page.getByRole('button', { name: tr.listem.geriAl, exact: true }).or(page.getByText(tr.listem.geriAl, { exact: true })).first();
-      if (!(await geri.waitFor({ timeout: 4_000 }).then(() => true, () => false))) throw new Atla('gün silindikten sonra "Geri al" yok');
+      if (!(await geri.waitFor({ timeout: 4_000 }).then(() => true, () => false))) throw new Atla('gün silindikten sonra Geri al yok');
       await k.olc(() => geri.tap(), () => bekle(1_500));
     });
   }
@@ -355,12 +356,12 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       );
       if ((await kategoriArtisi().count()) > 0) {
         await bantlaEkle('Test çadır');
-        return 'ortak listeye "Test çadır" eklendi';
+        return 'ortak listeye Test çadır eklendi';
       }
     });
     await k.adim('5-canta', 'Ben getiririm', async () => {
       const ben = page.getByRole('button', { name: new RegExp(`^${tr.canta.ortak.benGetiririm}`) }).first();
-      if (!(await ben.waitFor({ timeout: 3_000 }).then(() => true, () => false))) throw new Error('"Ben getiririm" düğmesi yok');
+      if (!(await ben.waitFor({ timeout: 3_000 }).then(() => true, () => false))) throw new Error('Ben getiririm düğmesi yok');
       await k.olc(() => ben.tap(), () => bekle(1_500));
     });
     await k.adim('5-canta', 'Başkasına ata (varsa)', async () => {

@@ -18,7 +18,8 @@ Bulut oturumları artifact depolamasına erişemez (`gh run download` 403 verir)
 - Push'tan önce `node scripts/test-kullanicisi-sonuc.mjs denetle` çalışır. Şunlardan biri varsa push edilmez ve iş kırmızı biter:
   - bilinmeyen dosya ya da alan;
   - gizli değer biçimi;
-  - konsol iletisinde tırnaklı değer;
+  - e-posta, GitHub token'ı, `Bearer …` ya da fonksiyon yolundaki kimlik (`/functions/v1/places-…/<kimlik>`);
+  - hata, not ya da konsol iletisinde testID dışında tırnaklı değer;
   - `Salted__` ile başlamayan, yani şifresiz arşiv.
 - Commit mesajı `[skip ci]` ile başlar ve commit GITHUB_TOKEN ile atılır. CI ve yayın iş akışları yalnız `main`'e push'ta çalışır; bu dal hiçbirini tetiklemez. `main` korumaları bu dala uygulanmaz.
 - Artifact eskisi gibi yüklenir (7 gün).
@@ -37,7 +38,7 @@ Doğru koşuyu aldığınızı `ozet.json`'daki şu alanlarla denetleyin:
 
 Commit mesajı da aynı bilgiyi taşır: `[skip ci] test-kullanicisi koşu N (<sha>)`. Koşu yayındaki web uygulamasını kullanır; uygulamanın sürümü `main`'in son `web-yayin` çıktısıdır, `sha` değil.
 
-`ozet.json`'daki `hata` metni iki parçadır: Playwright'ın ilk satırı ve beklenen seçici (`Locator: …` ya da `waiting for …`). Seçiciler bizim kodumuzdan gelir: testID, `tr.json` metni, şehir girdisi. Sayfadan gelen satırlar (`Received: …`, katı mod eşleşme listesi) yazılmaz, çünkü yer adı taşıyabilir.
+`ozet.json`'daki `hata` metni iki parçadır: Playwright'ın ilk satırı ve beklenen seçici (`Locator: …` ya da `waiting for …`). Sayfadan gelen satırlar (`Received: …`, katı mod eşleşme listesi) yazılmaz, çünkü yer adı taşıyabilir. `hata` ve `not`'ta tırnaklı metinler `"…"` olur; yalnız testID (`'harita-kap'`) okunur kalır. Senaryo iletilerinde tırnak kullanmayın.
 
 ## Artifact nasıl indirilir
 - Çalışmanın sayfasında *Artifacts* › `test-kullanicisi-<numara>`. Ya da: `gh run download <run-id> -n test-kullanicisi-<numara>`

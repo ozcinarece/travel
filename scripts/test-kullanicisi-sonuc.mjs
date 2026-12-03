@@ -4,8 +4,8 @@
 //
 // `test-kullanicisi-sonuc` dalı herkese açık depodadır. Dala yalnız şunlar girer (KK3):
 // - `ozet.json`: Google içeriği olmayan adım özeti. Alanları sabit listededir; bilinmeyen alan, gizli değer biçimi (JWT, anahtar,
-//   token parametresi, davet / paylaşım kodu, sorgulu adres) ya da konsol iletisinde tırnaklı değer (yer adı, sunucu yanıtı)
-//   bulunursa reddedilir.
+//   GitHub token'ı, Bearer, e-posta, token parametresi, davet / paylaşım kodu, fonksiyon yolundaki kimlik, sorgulu adres) ya da
+//   hata, not ve konsol iletisinde testID dışında tırnaklı değer (yer adı, sunucu yanıtı) bulunursa reddedilir.
 // - `goruntuler.tar.gz.enc` (isteğe bağlı): şifreli görüntü arşivi. openssl `-salt` başlığıyla (`Salted__`) başlamalıdır;
 //   düz tar, gzip, PNG ya da video reddedilir.
 // Başka hiçbir dosya ya da klasör (düz ekran görüntüsü, video, log) kabul edilmez.
@@ -50,15 +50,30 @@ const GOOGLE_ALANLARI = ['maps_js', 'places', 'rota', 'otomatik_tamamlama', 'dig
 const GIZLI = [
   ['jwt', /eyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]+/],
   ['anahtar', /\bsb_(?:secret|publishable)_[\w-]+|\bAIza[\w-]{30,}/],
+  ['github-token', /\b(?:gh[opsur]_[A-Za-z0-9]{16,}|github_pat_\w{20,})/],
+  ['bearer', /\bBearer\s+(?!\*\*\*)[\w.~+/=-]{8,}/i],
+  ['eposta', /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/],
   ['token-parametresi', /(?:access_token|refresh_token|token_hash|token|apikey|key|code)=(?!\*\*\*)[^&\s"'#]+/i],
   ['davet-kodu', /\/r\/(?:g\/|h\/)?(?!\*\*\*)[A-Za-z0-9_-]{6,}/],
+  // Fonksiyon yolundaki kimlik (`/functions/v1/places-details/<place_id>`): sorgusuz olsa da yazılmaz.
+  ['fonksiyon-yolu', /\/functions\/v1\/[a-z0-9-]+\/(?!\*\*\*)[^\s"')]+/],
   ['sorgulu-adres', /https?:\/\/[^\s"')]+[?#]/],
 ];
 /**
- * Konsol iletisinde tırnaklı değer (`gizle(…, true)` bunları `"…"` yapar; kalmışsa Google içeriği olabilir). Yer tutucular
- * önce silinir: iki yer tutucunun arası (`"…" is not "…"`) tırnaklı değer sayılmasın.
+ * Tırnaklı değer (yer adı, sunucu yanıtı olabilir). `gizle(…, true)` bunları `"…"` yapar; yer tutucular önce silinir (iki yer
+ * tutucunun arası, `"…" is not "…"`, değer sayılmaz). İzinli tek biçim testID'dir: küçük ASCII harf, rakam ve en az bir
+ * tire (`'harita-kap'`, `"kimlerle-"`); yer adı bu biçimde olmaz. Aynı kural e2e/test-kullanicisi/kayit.ts `gizle`'de.
  */
-const TIRNAKLI = /"[^"]{3,}"|'[^']{3,}'|“[^”]{3,}”/;
+const TIRNAKLI = /"([^"]{3,})"|'([^']{3,})'|“([^”]{3,})”/g;
+const TEST_ID = /^[a-z0-9-]*-[a-z0-9-]*$/;
+
+/** Metinde testID dışında tırnaklı değer var mı. Saf; test edilir. */
+export function tirnakliDegerVar(metin) {
+  for (const m of metin.replaceAll('"…"', '').matchAll(TIRNAKLI)) {
+    if (!TEST_ID.test(m[1] ?? m[2] ?? m[3])) return true;
+  }
+  return false;
+}
 
 function tur(deger, beklenen) {
   const bos = beklenen.endsWith('?');
@@ -73,7 +88,7 @@ function tur(deger, beklenen) {
 
 function metinDenetle(metin, yer, sorunlar, { tirnak = false } = {}) {
   for (const [ad, desen] of GIZLI) if (desen.test(metin)) sorunlar.push(`${yer}: ${ad}`);
-  if (tirnak && TIRNAKLI.test(metin.replaceAll('"…"', ''))) sorunlar.push(`${yer}: tırnaklı değer`);
+  if (tirnak && tirnakliDegerVar(metin)) sorunlar.push(`${yer}: tırnaklı değer`);
 }
 
 /** ozet.json nesnesi: sorun listesi (boşsa temiz). Saf; test edilir. */
@@ -103,7 +118,8 @@ export function ozetDenetle(ozet) {
     for (const [alan, deger] of Object.entries(a)) {
       if (!(alan in ADIM_ALANLARI)) sorunlar.push(`${yer}: bilinmeyen alan`);
       else if (!tur(deger, ADIM_ALANLARI[alan])) sorunlar.push(`${yer}.${alan}: tür`);
-      else if (typeof deger === 'string') metinDenetle(deger, `${yer}.${alan}`, sorunlar);
+      // hata ve not da tırnak denetiminden geçer (Playwright seçicisi ya da bizim iletimiz içinde yer adı olmasın).
+      else if (typeof deger === 'string') metinDenetle(deger, `${yer}.${alan}`, sorunlar, { tirnak: alan === 'hata' || alan === 'not' });
     }
     if (a.durum !== undefined && !['tamam', 'hata', 'atlandi'].includes(a.durum)) sorunlar.push(`${yer}.durum: değer`);
     if (typeof a.ekran_goruntusu === 'string' && !/^[\w.-]+\.png$/.test(a.ekran_goruntusu)) sorunlar.push(`${yer}.ekran_goruntusu: ad`);

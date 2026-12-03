@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { klasorDenetle, ozetDenetle, sifreliMi } from './test-kullanicisi-sonuc.mjs';
+import { klasorDenetle, ozetDenetle, sifreliMi, tirnakliDegerVar } from './test-kullanicisi-sonuc.mjs';
 
 const adim = (ek = {}) => ({
   no: 1,
@@ -14,7 +14,7 @@ const adim = (ek = {}) => ({
   durum: 'hata',
   sure_ms: 120,
   tamam_ms: null,
-  hata: 'locator.tap: Timeout 20000ms exceeded. · waiting for getByRole(\'button\', { name: \'Devam\' })',
+  hata: 'locator.tap: Timeout 20000ms exceeded. · waiting for getByRole("…", { name: "…" }).and(getByTestId(\'kendi-rota\'))',
   not: null,
   konsol_hatalari: ['pageerror: "…" is not defined', 'Failed to load resource: https://x.supabase.co/functions/v1/places-nearby'],
   ekran_goruntusu: '08-2-kur-kur.png',
@@ -65,6 +65,47 @@ test('gizli değer biçimleri reddedilir, maskelenmiş hali geçer', () => {
   for (const m of kotu) assert.ok(ozetDenetle(ozet({ adimlar: [adim({ hata: m })] })).length > 0, m);
   for (const m of ['token=***', 'https://gezi-web.pages.dev/r/***', 'key=***']) {
     assert.deepEqual(ozetDenetle(ozet({ adimlar: [adim({ not: m })] })), [], m);
+  }
+});
+
+test('atlatma denemeleri: e-posta, GitHub token, Bearer, fonksiyon yolu kimliği (hata, not, konsol)', () => {
+  const kotu = [
+    ['eposta', 'giriş: test-kullanicisi@gezi-web.pages.dev'],
+    ['github-token', `ghs_${'A1'.repeat(12)}`],
+    ['github-token', `gho_${'b2'.repeat(12)}`],
+    ['github-token', `github_pat_${'c3'.repeat(12)}`],
+    ['bearer', 'authorization: Bearer abcdefgh.ijk'],
+    ['fonksiyon-yolu', 'Failed to load resource: https://x.supabase.co/functions/v1/places-details/ChIJabcdef123'],
+  ];
+  for (const alan of ['hata', 'not']) {
+    for (const [kural, m] of kotu) {
+      assert.ok(ozetDenetle(ozet({ adimlar: [adim({ [alan]: m })] })).includes(`ozet.json adimlar[0].${alan}: ${kural}`), `${alan} ${m}`);
+    }
+  }
+  for (const [kural, m] of kotu) {
+    assert.ok(ozetDenetle(ozet({ adimlar: [adim({ konsol_hatalari: [m] })] })).includes(`ozet.json adimlar[0].konsol_hatalari[0]: ${kural}`), m);
+  }
+  // gizle'nin maskelenmiş biçimleri geçer.
+  for (const m of ['<eposta>', 'Bearer ***', '<anahtar>', 'https://x.supabase.co/functions/v1/places-details/***', 'https://x.supabase.co/functions/v1/places-nearby']) {
+    assert.deepEqual(ozetDenetle(ozet({ adimlar: [adim({ not: m })] })), [], m);
+  }
+});
+
+test('hata ve notta tırnaklı yer adı reddedilir; testID ve yer tutucu geçer', () => {
+  const kotu = [
+    "locator.tap: Timeout · waiting for getByText('Örnek Kale', { exact: true })",
+    'ortak listeye "Örnek Yer" eklendi',
+    '“Örnek Yer” bulunamadı',
+    "getByText('örnek yer')",
+  ];
+  for (const alan of ['hata', 'not']) {
+    for (const m of kotu) {
+      assert.ok(ozetDenetle(ozet({ adimlar: [adim({ [alan]: m })] })).includes(`ozet.json adimlar[0].${alan}: tırnaklı değer`), `${alan} ${m}`);
+    }
+  }
+  for (const m of ["waiting for getByTestId('harita-liste').getByTestId('harita-kap')", 'locator("…").and(locator("kimlerle-"))', 'getByText("…", { exact: true })', 'Kimlerle? satırı yok']) {
+    assert.equal(tirnakliDegerVar(m), false, m);
+    assert.deepEqual(ozetDenetle(ozet({ adimlar: [adim({ hata: m, not: m })] })), [], m);
   }
 });
 

@@ -154,7 +154,8 @@ jobs:
   # push'ta çalışır; dalda .github yok.
   sonuc-dali:
     needs: kos
-    if: always() && needs.kos.result != 'skipped'
+    # İptal edilen koşuda çalışmaz (artifact olmayabilir; gereksiz kırmızı olmasın). kos düşse de çalışır.
+    if: ${{ !cancelled() && needs.kos.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
