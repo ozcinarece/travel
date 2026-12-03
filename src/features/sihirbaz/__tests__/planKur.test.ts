@@ -35,7 +35,8 @@ describe('planKur (#139 KK5)', () => {
     expect(p.bolgeSayisi).toBe(2);
     expect(p.gunler.map((g) => g.mekanlar.length)).toEqual([2, 2, 1]);
     expect(p.gunler[0].mekanlar.map((x) => x.id).sort()).toEqual(['o1', 'o2']);
-    expect(p.gunler[1].mekanlar.map((x) => x.id)).toEqual(['o3', 's2']);
+    // #1059 KK3: gün içi sıra en kısa yol (sıra kesin değil, içerik aynı).
+    expect(p.gunler[1].mekanlar.map((x) => x.id).sort()).toEqual(['o3', 's2']);
     expect(p.gunler[2].mekanlar.map((x) => x.id)).toEqual(['s1']);
     expect(p.atanmamis).toEqual([]);
   });
@@ -69,8 +70,9 @@ describe('planKur (#139 KK5)', () => {
   });
 
   it('hiçbir güne sığmayan mekan önceki günün kalan kapasitesini boşa harcatmaz', () => {
-    // Her gün 8 saat dolu (mevcut); 10 saatlik mekan hiçbir güne sığmaz ve kota kapmaz; 30 dk'lık mekan 1. günün kalanına girer.
-    const mevcut = new Map(gunler.map((g) => [g.id, [m(`dolu-${g.id}`, 39.7637, 30.5243, 480)]]));
+    // Her gün 7 saat dolu (mevcut); 10 saatlik mekan hiçbir güne sığmaz ve kota kapmaz; 30 dk'lık mekan 1. günün kalanına girer.
+    // (#1059 KK6: gün 8 sa; eski 8 saatlik mevcut gün artık 30 dk'yı alamaz, 7 saate indirildi.)
+    const mevcut = new Map(gunler.map((g) => [g.id, [m(`dolu-${g.id}`, 39.7637, 30.5243, 420)]]));
     const p = planKur([m('dev', 39.7637, 30.5243, 600), m('kucuk', 39.7638, 30.5244, 30)], gunler, { mevcut });
     expect(p.atanmamis.map((x) => x.id)).toEqual(['dev']);
     expect(p.gunler[0].mekanlar.map((x) => x.id)).toEqual(['kucuk']);
@@ -114,7 +116,7 @@ describe('#401 gün doluluğu', () => {
     expect(gunDolulugu(yer(8 * 60 + 10), 2).saat).toBe(8);
   });
 
-  it('#1049: metin toplamına ulaşınca tam dolu, çubuklar %100; Plan kur dağıtımı 9 sa kalır', () => {
+  it('#1049: metin toplamına ulaşınca tam dolu, çubuklar %100; #1059 KK6: Plan kur dağıtımı da 8 sa', () => {
     const yer = (dakika: number) => [{ id: 'a', lat: 39.76, lng: 30.52, dakika }];
     // 15,6 sa: "16 / 16 sa" değil, tam dolu.
     expect(gunDolulugu(yer(936), 2)).toEqual({ dolu: 2, saat: 16, cubuklar: [1, 1] });
@@ -127,6 +129,6 @@ describe('#401 gün doluluğu', () => {
     expect(kismi.cubuklar[1]).toBeLessThan(1);
     // 17 sa: tam dolu, çubuklar %100.
     expect(gunDolulugu(yer(17 * 60), 2)).toEqual({ dolu: 2.1, saat: 17, cubuklar: [1, 1] });
-    expect(GUN_KAPASITESI_DK).toBe(9 * 60);
+    expect(GUN_KAPASITESI_DK).toBe(GUN_KAPASITE_SA * 60);
   });
 });

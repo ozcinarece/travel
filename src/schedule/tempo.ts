@@ -176,6 +176,20 @@ export const UZAK_GUN_M = 15_000;
 /** #903 KK2: boş gün varken dolu gün yalnız bu mesafenin altındaysa önerilir. */
 export const BOS_GUN_VARKEN_M = 3_000;
 
+/** #1059 KK1: yürüme mesafesi — kuş uçuşu bu kadar ya da azsa iki yer "dip dibe" sayılır (aynı güne düşer). */
+export const YAKIN_ESIGI_M = 800;
+/** #1059 KK1: ya da yürüyüş tahmini (`kestirimYuruyusSn`) bu kadar dakika ya da azsa. */
+export const YAKIN_ESIGI_DK = 10;
+
+/**
+ * #1059 KK1: iki yer yürüme mesafesinde mi (≤ 800 m kuş uçuşu ya da ≤ 10 dk yürüyüş tahmini). İstek yok (haversine).
+ * Not: yürüyüş tahmini kuş uçuşu × 1,3 ÷ 4,5 km/sa olduğundan 10 dk ≈ 577 m kuş uçuşuna denk gelir; yani bugünkü
+ * hızlarla ≤ 10 dk koşulu 800 m'nin içinde kalır ve pratikte belirleyici olan 800 m'dir (hız değişirse koşul anlam kazanır).
+ */
+export function yakinMi(a: Konum, b: Konum): boolean {
+  return mesafeM(a, b) <= YAKIN_ESIGI_M || kestirimYuruyusSn(a, b) <= YAKIN_ESIGI_DK * 60;
+}
+
 /**
  * #903 KK2: öneri için gün — konumlu durakların konumları, (konumsuzlar dahil) gerçek durak sayısı ve planlı süresi
  * (dk; `planliDk`).
@@ -215,6 +229,7 @@ export function gunPuani(konum: Konum | null, g: OneriGunu): number {
  * #903 KK2 (`tempo.enYakinGun`un yerine): dengeli gün önerisi. Kurallar: planlı süresi `DOLU_GUN_DK`'yı geçen gün önerilmez;
  * yer durağı olan günlerin hepsine `UZAK_GUN_M`'den uzaksa ilk boş gün; boş gün varken durağı olan gün yalnız en yakın durağı
  * `BOS_GUN_VARKEN_M`'den yakınsa (yoksa ilk boş gün); kalan adaylardan `gunPuani` en küçük olan (eşitlikte erken gün).
+ * #1059 KK1: bunlardan önce, yerin yürüme mesafesinde (`yakinMi`) durağı olan aday gün varsa öneri onlardan biridir.
  * Uygun gün yoksa null.
  */
 export function dengeliGun(konum: Konum | null, gunler: OneriGunu[]): string | null {
@@ -224,6 +239,10 @@ export function dengeliGun(konum: Konum | null, gunler: OneriGunu[]): string | n
   const dolu = adaylar.filter((g) => g.durakSayisi > 0);
   const enYakin = (g: OneriGunu) => (konum && g.duraklar.length ? Math.min(...g.duraklar.map((d) => mesafeM(konum, d))) : Infinity);
   const enIyi = (liste: OneriGunu[]) => liste.reduce<OneriGunu | null>((e, g) => (!e || gunPuani(konum, g) < gunPuani(konum, e) ? g : e), null)?.id ?? null;
+  // #1059 KK1: yer, bir günün durağına yürüme mesafesindeyse (`yakinMi`) o gün(ler)den biri önerilir; dip dibe iki yer
+  // farklı günlere düşmez. Planlı süresi ~7 saati geçen gün zaten aday değil (kapasite).
+  const dipDibe = konum ? dolu.filter((g) => g.duraklar.some((d) => yakinMi(konum, d))) : [];
+  if (dipDibe.length) return enIyi(dipDibe);
   if (bos.length === 0) return enIyi(dolu);
   if (dolu.length === 0 || dolu.every((g) => enYakin(g) > UZAK_GUN_M)) return bos[0].id;
   const yakin = dolu.filter((g) => enYakin(g) < BOS_GUN_VARKEN_M);
