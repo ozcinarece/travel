@@ -91,6 +91,7 @@ describe('#1096 KK1 · KK2: "Başka güne taşı" tek odak, ipucu eylemi tekrarl
     const { getByTestId, queryAllByRole } = ciz([satir('g', { kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: tasi })]);
     const bag = getByTestId('baskaGuneTasi:g');
     expect(bag.props.accessible).toBe(false);
+    expect(bag.props.focusable).toBe(false);
     expect(bag.props.importantForAccessibility).toBe('no');
     expect(bag.props.accessibilityRole).toBeUndefined();
     expect(bag.props.accessibilityLabel).toBeUndefined();

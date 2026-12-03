@@ -323,6 +323,7 @@ export function DurakSatirlari(p: {
                         <Pressable
                           testID={`baskaGuneTasi:${r.id}`}
                           accessible={false}
+                          focusable={false}
                           importantForAccessibility="no"
                           onPress={tasi}
                           hitSlop={TASI_HITSLOP}

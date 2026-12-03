@@ -317,6 +317,7 @@ describe('#582 KK3 Plan satırında kapalı gün uyarısı', () => {
     const { getByLabelText, getByTestId, queryAllByRole } = ciz([r], tasi);
     const bag = getByTestId('baskaGuneTasi:d1');
     expect(bag.props.accessible).toBe(false);
+    expect(bag.props.focusable).toBe(false);
     expect(bag.props.importantForAccessibility).toBe('no');
     expect(bag.props.accessibilityLabel).toBeUndefined();
     // Bağlantının metnini taşıyan tek düğme satırın kendisi (özel eylemli); bağlantı ayrı bir düğme değil.

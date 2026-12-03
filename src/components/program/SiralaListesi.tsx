@@ -375,6 +375,7 @@ function SiraSatiri({
                   <Pressable
                     testID={`baskaGuneTasi:${satir.id}`}
                     accessible={false}
+                    focusable={false}
                     importantForAccessibility="no"
                     onPress={tasi}
                     hitSlop={TASI_HITSLOP}
