@@ -18,6 +18,7 @@ import {
   cizelgeKapagi,
   cizelgeSirasi,
   durakSatiri,
+  fotoBekleniyor,
   geziAltSatiri,
   geziEtiketi,
   geziBasligi,
@@ -115,7 +116,7 @@ export function GezilerSekmesi({ geziler, kendi, sahip, cevrimdisi, altBosluk, o
             kendi={kendi}
             aciklama={durakSatiri(g.duraklar, durakAdi)}
             fotolar={(g.fotolar ?? []).map(fotoAdresi).filter((x): x is string => !!x)}
-            kapak={cizelgeKapagi(g, sehirKapaklari.data)}
+            kapak={fotoBekleniyor(g.fotolar, fotoAdresi) ? null : cizelgeKapagi(g, sehirKapaklari.data)}
             onAc={kendi || g.uyesiyim ? () => onAc(g.id) : undefined}
           />
         ))}

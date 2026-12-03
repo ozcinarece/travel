@@ -109,6 +109,14 @@ export function cizelgeKapagi(g: Pick<ProfilGezisi, 'kapak' | 'sehir'>, sehirler
   return kapakSec({ kapak_url: g.kapak }, { ad: g.sehir }, sehirler)?.url ?? null;
 }
 
+/**
+ * #895: kapak karosu, gezinin sohbet fotoğraflarının adresleri gelene kadar gösterilmez (yoksa kapak 1. karoya oturur,
+ * fotoğraflar gelince kayardı). Adres alınamayan fotoğraf beklenmez.
+ */
+export function fotoBekleniyor(yollar: readonly string[] | undefined, adres: (yol: string) => string | null | undefined): boolean {
+  return (yollar ?? []).some((y) => adres(y) === undefined);
+}
+
 export type Karo = { tur: 'foto'; uri: string } | { tur: 'kapak'; uri: string } | { tur: 'bos'; renk: string };
 
 /**
@@ -124,7 +132,8 @@ export function karolar(fotoAdresleri: readonly string[], kapak: string | null |
 
 /**
  * Sohbet fotoğraflarının imzalı adresleri (kova yalnız üyeye açık; sunucu yalnız üyesi olunan gezinin yolunu döner). Bütün
- * yollar tek istekte; adresi alınamayan fotoğraf yok sayılır (karo kapağa ya da boşa düşer).
+ * yollar tek istekte; adresi alınamayan fotoğraf yok sayılır (karo kapağa ya da boşa düşer). Dönen işlev: adres; alınamadıysa
+ * null; cevap henüz gelmediyse undefined (#895: o gezide kapak beklenir, fotoğraflar gelince kayma olmasın).
  */
 export function useSohbetFotolari(yollar: readonly string[]) {
   const sirali = useMemo(() => [...new Set(yollar)].sort(), [yollar]);
@@ -142,7 +151,9 @@ export function useSohbetFotolari(yollar: readonly string[]) {
       return harita;
     },
   });
-  return (yol: string): string | null => q.data?.get(yol) ?? null;
+  // Önceki anahtarın verisi (placeholder) bu yolu bilmiyorsa ya da cevap hiç gelmediyse: bekleniyor.
+  const bekliyor = !q.isError && (!q.data || q.isPlaceholderData);
+  return (yol: string): string | null | undefined => q.data?.get(yol) ?? (bekliyor ? undefined : null);
 }
 
 /**

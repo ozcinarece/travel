@@ -3,12 +3,12 @@
 // renkli boş karo (bugünkü ton yer tutucu). Google fotoğrafı ve Google isteği yok.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
 
 import { GezilerSekmesi } from '@/components/profil/GezilerSekmesi';
 import type { SehirKapagi } from '@/features/icerik/sehirKapaklari';
-import { cizelgeKapagi } from '@/features/profil/geziCizelgesi';
+import { cizelgeKapagi, fotoBekleniyor } from '@/features/profil/geziCizelgesi';
 import type { ProfilGezisi } from '@/features/profil/profilV12';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
@@ -18,6 +18,8 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 const BOLU: SehirKapagi = { id: 's-bolu', ad: 'Bolu', slug: 'bolu', lat: 40.735, lng: 31.607, kapak_url: 'https://ornek.test/bolu.jpg', kapak_atif: { yazar: 'Tripmate' } };
 const mockRpc: string[] = [];
 const mockFonksiyonlar: string[] = [];
+// İmzalı adres cevabı bir kapıyla bekletilebilir (ara durum: fotoğraf adresleri henüz gelmedi).
+let mockKapi: Promise<void> | null = null;
 jest.mock('@/lib/supabase', () => ({
   supabase: {
     rpc: jest.fn(async (ad: string) => {
@@ -32,7 +34,10 @@ jest.mock('@/lib/supabase', () => ({
     },
     storage: {
       from: () => ({
-        createSignedUrls: async (yollar: string[]) => ({ data: yollar.map((path) => ({ path, signedUrl: `https://depo.test/${path}`, error: null })), error: null }),
+        createSignedUrls: async (yollar: string[]) => {
+          if (mockKapi) await mockKapi;
+          return { data: yollar.map((path) => ({ path, signedUrl: `https://depo.test/${path}`, error: null })), error: null };
+        },
       }),
     },
   },
@@ -64,6 +69,7 @@ afterEach(() => {
   istemci?.clear();
   mockRpc.length = 0;
   mockFonksiyonlar.length = 0;
+  mockKapi = null;
   jest.clearAllMocks();
 });
 
@@ -87,6 +93,14 @@ describe('#895 KK1 · KK2 çizelge kapağı (saf)', () => {
     expect(cizelgeKapagi({ sehir: 'bolu ', kapak: undefined }, [BOLU])).toBe(BOLU.kapak_url);
     expect(cizelgeKapagi({ sehir: 'Van', kapak: null }, [BOLU])).toBeNull();
     expect(cizelgeKapagi({ sehir: 'Bolu', kapak: null }, undefined)).toBeNull();
+  });
+
+  it('fotoğraf adresi beklenirken kapak beklenir; alınamayan adres beklenmez', () => {
+    expect(fotoBekleniyor(['a'], () => undefined)).toBe(true);
+    expect(fotoBekleniyor(['a', 'b'], (y) => (y === 'a' ? 'https://depo.test/a' : undefined))).toBe(true);
+    expect(fotoBekleniyor(['a'], () => null)).toBe(false);
+    expect(fotoBekleniyor([], () => undefined)).toBe(false);
+    expect(fotoBekleniyor(undefined, () => undefined)).toBe(false);
   });
 });
 
@@ -119,5 +133,28 @@ describe('#895 KK5 profil › Geziler çizelgesi satırı', () => {
     // Kapaklar tek RPC'den (kendi tablomuz); Google'a (Edge Function) istek yok.
     expect(mockRpc).toEqual(['sehir_kapaklari']);
     expect(mockFonksiyonlar).toEqual([]);
+  });
+
+  it('ara durum: fotoğraf adresleri gelene kadar kapak 1. karoya oturmaz; gelince fotoğraf, sonra kapak (kayma yok)', async () => {
+    let ac: () => void = () => undefined;
+    mockKapi = new Promise<void>((r) => {
+      ac = r;
+    });
+    const e = ciz([gezi({ id: 'karma', sehir: 'Bolu', fotolar: ['karma/1.jpg'] }), gezi({ id: 'yalin', sehir: 'Bolu', start_date: '2026-07-01', end_date: '2026-07-02' })]);
+
+    // Şehir kapakları geldi (fotoğrafsız gezide kapak görünür), fotoğraf adresi henüz gelmedi.
+    expect(karoAdresi(await e.findByTestId('gezi-karo-yalin-kapak'))).toBe(BOLU.kapak_url);
+    expect(e.queryByTestId('gezi-karo-karma-kapak')).toBeNull();
+    expect(e.queryByTestId('gezi-karo-karma-foto')).toBeNull();
+    expect(e.getAllByTestId('gezi-karo-karma-bos')).toHaveLength(3);
+
+    await act(async () => {
+      ac();
+    });
+    await e.findByTestId('gezi-karo-karma-foto');
+    const karolar = e.getAllByTestId(/^gezi-karo-karma-/).map((k) => k.props.testID as string);
+    expect(karolar).toEqual(['gezi-karo-karma-foto', 'gezi-karo-karma-kapak', 'gezi-karo-karma-bos']);
+    expect(karoAdresi(e.getByTestId('gezi-karo-karma-foto'))).toBe('https://depo.test/karma/1.jpg');
+    expect(karoAdresi(e.getByTestId('gezi-karo-karma-kapak'))).toBe(BOLU.kapak_url);
   });
 });
