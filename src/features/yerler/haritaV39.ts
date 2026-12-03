@@ -587,14 +587,13 @@ export function seciliyiAyir(a: Ayrisma, seciliId: string | null | undefined): A
   const digerHaplar = a.pinler.filter((p) => p.id !== hapId && p.tur === 'bolge').map((p) => hapKutusu(xy(p.konum), p.hapMetin ?? ''));
   // #1101 KK1 · KK3: öbür haplar (v32 bölge hapları dahil) ve otel pini engel; seçili pin bunlara binmez.
   // Sabit engeller (seçimde kaymazlar): v32 bölge hapları (yığın hapı olmayan) ve otel pini.
-  const sabitKutular = [
-    ...a.pinler.filter((p) => p.tur === 'bolge' && !a.uyeler.has(p.id)).map((p) => hapKutusu(xy(p.konum), p.hapMetin ?? '')),
-    ...a.pinler.filter(otelMi).map((p) => {
-      const n = xy(p.konum);
-      return pinKutusu(p, n.x, n.y);
-    }),
-  ];
-  const engelKutulari = [...digerHaplar, ...sabitKutular];
+  const otelKutulari = a.pinler.filter(otelMi).map((p) => {
+    const n = xy(p.konum);
+    return pinKutusu(p, n.x, n.y);
+  });
+  const sabitKutular = [...a.pinler.filter((p) => p.tur === 'bolge' && !a.uyeler.has(p.id)).map((p) => hapKutusu(xy(p.konum), p.hapMetin ?? '')), ...otelKutulari];
+  // `digerHaplar` v32 bölge haplarını zaten içerir; otel bir kez eklenir.
+  const engelKutulari = [...digerHaplar, ...otelKutulari];
   const bosMu = (n: Nokta) => komsular.every((m) => Math.hypot(m.x - n.x, m.y - n.y) >= CAKISMA_PX) && !engelKutulari.some((h) => kutuCakisir(h, daireKutusu(n)));
   const enYakin = (n: Nokta) => Math.min(Infinity, ...komsular.map((m) => Math.hypot(m.x - n.x, m.y - n.y)));
   const yer = (p: HaritaPini, k: Kayma): Nokta => ({ x: xy(p.konum).x + k.dx, y: xy(p.konum).y + k.dy });
@@ -811,7 +810,8 @@ function seciliyiHaptanCek(a: Ayrisma, pinler: HaritaPini[], secili: HaritaPini,
     }
     return { derinlik: enDerin, yerler };
   };
-  // #1101 KK1 · KK3: seçili kutu v32 bölge hapına (`ozel`) ve otel pinine binmeyen aday önce gelir (örtüşme derinliği eşitse).
+  // #1101 KK1 · KK3: seçili kutu v32 bölge hapına (`ozel`) ve otel pinine binmeyen aday önce gelir; bunlara binen aday binmeyenin
+  // yerini hiç almaz (örtüşme derinliği daha az olsa da). Binmeyenler arasında en az örtüşen seçilir.
   const sabit = [
     ...ozel,
     ...pinler.filter(otelMi).map((p) => {
@@ -826,10 +826,11 @@ function seciliyiHaptanCek(a: Ayrisma, pinler: HaritaPini[], secili: HaritaPini,
     .sort((x, y) => Number(x.carpar) - Number(y.carpar));
   let en: { k: Kayma | null; derinlik: number; yerler: Map<string, Nokta>; carpar: boolean } = { k: null, ...dene(simdi), carpar: sabitCarpar(simdi) };
   for (const { k, carpar } of adaylar) {
-    if (en.derinlik === 0 && !en.carpar) break;
-    if (carpar && en.derinlik === 0) break;
+    // Adaylar binmeyenler önce sıralı: elde binmeyen bir yer varken binen adaylara geçilmez.
+    if (carpar && !en.carpar) break;
+    if (en.derinlik === 0 && en.carpar === carpar) break;
     const r = dene({ x: gercek.x + k.dx, y: gercek.y + k.dy });
-    if (r.derinlik < en.derinlik || (r.derinlik === en.derinlik && en.carpar && !carpar)) en = { k, ...r, carpar };
+    if ((en.carpar && !carpar) || r.derinlik < en.derinlik) en = { k, ...r, carpar };
   }
   if (en.derinlik >= simdiDerinlik) return pinler;
   const secim = en.k;
