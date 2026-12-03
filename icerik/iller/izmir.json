@@ -1,7 +1,7 @@
 {
   "il": "İzmir",
   "slug": "izmir",
-  "guncelleme": "2026-11-19",
+  "guncelleme": "2026-12-02",
   "oneriler": [
     {
       "sira": 1,
@@ -653,6 +653,20 @@
       "merkeze_km": 72,
       "neden": "Çeşme çarşısında sakız aromalı dondurma, muhallebi ve ev yapımı reçeller",
       "place_id": "ChIJQ110MDR6uxQR4mNGMCpZRbk"
+    },
+    {
+      "sira": 50,
+      "ad": "Pamucak Plajı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Selçuk",
+      "merkeze_km": 55,
+      "neden": "Selçuk'un denize açıldığı yer: Küçük Menderes ağzına uzanan geniş kumsal",
+      "osm": "way/118841206",
+      "place_id": "ChIJPV_C1pisvhQRuAHWNrqdKBk"
     }
   ]
 }
