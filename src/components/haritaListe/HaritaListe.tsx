@@ -304,7 +304,8 @@ export function HaritaListe(p: Props) {
   const alanda = useAyniDizi(useMemo(() => alandakiler(gecenler, bolge), [gecenler, bolge]));
   // #1038 KK2: hap sayısı = o hap seçiliyken listedeki öneri sayısı (liste başlığıyla aynı fonksiyon, `oneriSayisi`).
   const haplar = useMemo(() => bolgeHapSatiri({ bolgeler, gecenler, ilAdi, elle, alanSayisi: oneriSayisi(alanda, listede), listede }), [bolgeler, gecenler, ilAdi, elle, alanda, listede]);
-  // KK2 · KK5 (v24): seçili bölgenin sayısı kategori yüzünden 0 olduysa (hap yok) seçim "Tüm {il}".
+  // KK2 · KK5 (v24) · #1051 KK1: seçili bölgenin öneri sayısı 0'a düştüyse (kategori değişti ya da bütün yerleri eklendi; hap
+  // yok) seçim "Tüm {il}".
   const seciliBolge = gecerliBolge(seciliBolgeHam, haplar);
   const satirlar = useMemo(() => (elle ? alanda : bolgedekiler(gecenler, bolgeler, seciliBolge)), [elle, alanda, gecenler, bolgeler, seciliBolge]);
   // #1020 KK7: "Yakındaki diğer yerler" — yalnız haritadan ekleme olan ekranda (Yer ekle, sihirbaz) ve bir bölge hapı seçiliyken
@@ -420,7 +421,7 @@ export function HaritaListe(p: Props) {
   const tumPinler = useMemo((): HaritaPini[] => {
     const konumP = konum ? [konumPini('konum', konum)] : [];
     // #964 KK1 · KK4: numarasız kategori pinleri; bu ekranda eklenen yer turuncu tikli.
-    const yerPinleri = seviyePinleri({ yerler: gecenler, seviye, bolgeler, eklendi: listede, altMetin: (id) => pinAltlari.get(id) ?? '', secili: uzakSecili });
+    const yerPinleri = seviyePinleri({ yerler: gecenler, seviye, bolgeler, eklendi: listede, listede, altMetin: (id) => pinAltlari.get(id) ?? '', secili: uzakSecili });
     // #1056 KK3: listedeki yerler önerilerde gizli olsa da haritada (turuncu tik, önerilerin üstünde).
     const listePinleri = listedekiler?.length
       ? listedekiPinleri({
