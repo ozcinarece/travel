@@ -81,7 +81,6 @@ import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
 import { yonelmeEkli } from '@/lib/ek';
-import { kisiRengi } from '@/lib/kisiRengi';
 import { useOturum } from '@/lib/oturum';
 import type { Seyahat, Uye } from '@/lib/tipler';
 import { cantaV20 } from '@/theme';
@@ -143,7 +142,7 @@ type Bekleyen =
  */
 type Hata = { metin: string; tekrar?: () => void; olay: number; sureli?: boolean };
 
-const yuzRengi = (kimlik: string) => kisiRengi(kimlik, cantaV20.yuzler);
+const YUZ_RENKLERI = { ben: cantaV20.ben, palet: cantaV20.yuzler };
 
 function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, benId, turler, ozelKategoriler, doldurmaGosterildi }: Props) {
   const esyalar = useEsyalar();
@@ -199,7 +198,13 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   const yaz = (b: Bekleyen) => {
     const tekrar = () => yaz(b);
     if (b.tip === 'sil') {
-      ortakSil.mutate(b.madde.id, { onError: () => hataGoster(tekrar) });
+      ortakSil.mutate(b.madde.id, {
+        onError: (e) => {
+          // #993 KK4: liste eskiyken başkası üstlendiyse satır geri gelir, bantta kimin getirdiği (tekrar denenmez).
+          if (e instanceof UstlenildiHatasi && e.getiren_id) hataGoster(undefined, t('canta.v37.kimGetiriyor', { kisi: kisiAdi(e.getiren_id) }), true);
+          else hataGoster(tekrar);
+        },
+      });
     } else if (b.tip === 'ortaga') {
       ortagaGec.mutate(b.madde, { onError: () => hataGoster(tekrar) });
     } else if (b.tip === 'ata') {
@@ -248,7 +253,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   // "Profilime de kaydet": listeye yazılan eşya (madde eklenemezse yeniden denemede listeye ikinci kez yazılmasın).
   const kaydedilenEsya = useRef<{ ad: string; id: string } | null>(null);
   const geziAdi = seyahatAdi(seyahat);
-  const kisiler = cantaKisileri(uyeler, benId, yuzRengi);
+  const kisiler = cantaKisileri(uyeler, benId, YUZ_RENKLERI);
   // KK9: verilecek kişiler — ben ve (ortak maddede) bugünkü getiren hariç. #817 KK2: kimse yoksa "Ver" sunulmaz.
   const verAdaylari = (m: CantaMaddesi | null) => kisiler.filter((k) => !k.ben && k.id !== m?.getiren_id);
   const verilecekKisiler = verAdaylari(verilecek);
@@ -488,8 +493,16 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     islem.kapat();
     hataGoster(undefined, t('canta.v37.kimGetiriyor', { kisi: kisiAdi(m.getiren_id) }), true);
   };
-  // KK+P2-1: kaydırıp Sil — satır düşer, bantta "{ad} silindi" + "Geri al" (5 sn).
-  const ortakMaddeyiSil = (m: CantaMaddesi) => bekleyenBaslat({ tip: 'sil', madde: m, metin: t('canta.bant.silindi', { ad: m.ad }) });
+  // KK+P2-1: kaydırıp Sil — satır düşer, bantta "{ad} silindi" + "Geri al" (5 sn). #993 KK4: başkasının üstlendiğini yalnız getiren
+  // ya da gezi yöneticisi siler (`canta_maddeleri_delete`); diğer üyede satır yerinde kalır, bantta kimin getirdiği (#968 KK5).
+  const ortakMaddeyiSil = (m: CantaMaddesi) => {
+    const getirenGezide = !!m.getiren_id && kisiler.some((k) => k.id === m.getiren_id);
+    if (getirenGezide && !getireniDegistirebilir(m, benId, yonetici)) {
+      kimGetiriyorGoster(m);
+      return;
+    }
+    bekleyenBaslat({ tip: 'sil', madde: m, metin: t('canta.bant.silindi', { ad: m.ad }) });
+  };
   const sekmeSec = (k: CantaKipi) => {
     if (k !== kip) {
       ortagiKesinlestir();

@@ -511,6 +511,8 @@ export function HaritaListe(p: Props) {
   // #909 KK4: dokunulan Google yeri haritadaki kendi pinlerimizden biriyse (listedeki satır ya da listemizdeki yer) kart açılmaz,
   // o pinin mevcut yolu (#920 KK5). Değilse yer kartı Google yeriyle açılır; veri `tam-yer` sorgusundan gelir.
   const yerBas = (placeId: string, dokunus?: YerDokunusu) => {
+    // #955 KK3: boş ya da eksik `placeId` (bazı POI olayları) — hiçbir şey yapılmaz; açık kart kalır, duyuru yok.
+    if (typeof placeId !== 'string' || placeId.trim() === '') return;
     const ekran = p.haritadan?.pinBul?.(placeId) ?? null;
     if (ekran) return pinBas(ekran);
     // #908 × #909 KK4: uzak seviyede satırlar bölge kümesinde, `o:` pini yok — listedeki satır yine o satırın yolundan açılır.
@@ -591,7 +593,10 @@ export function HaritaListe(p: Props) {
   }, [googleEylem, googleHazirVeri, googleEkle, p.haritadan]);
 
   // KK5: Android geri — kart açıksa kart kapanır, sayfa büyükse kısaya iner; yoksa olağan geri.
-  const geriIsi = geriTusu33({ kartAcik: kartAcik || googleKartAcik, hal });
+  // #955 KK2: hiç kart açık değilken bir Google yerinin verisi beklenirken (dokunuşta ad yoksa kart da yok) geri tuşu ekrandan
+  // çıkmaz; önce bekleyen açılışı iptal eder.
+  const googleAciliyor = !!googleId && !googleGuncel?.hata;
+  const geriIsi = geriTusu33({ kartAcik: kartAcik || googleKartAcik || googleAciliyor, hal });
   const geriIsle = useCallback((): boolean => {
     if (!geriIsi) return false;
     if (geriIsi === 'kartiKapat') kartiKapat();

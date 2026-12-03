@@ -8,8 +8,11 @@ import type { GunHapi } from './tipler';
 
 type Props = {
   hap: GunHapi;
-  /** Üçgenin hap içindeki x'i (sol kenardan, px) — hapYerlesimi. */
-  uc: number;
+  /**
+   * Üçgenin hap içindeki x'i (sol kenardan, px) — hapYerlesimi. Verilmezse üçgen çizilmez (native: üçgen ayrı işaretçi,
+   * `GunHapiUcgeni`; #997 KK2).
+   */
+  uc?: number;
   onLayout?: (e: LayoutChangeEvent) => void;
 };
 
@@ -31,7 +34,25 @@ export function GunHapiIcerigi({ hap, uc, onLayout }: Props) {
           <Text style={s.dugmeMetin}>{hap.dugme}</Text>
         </View>
       </View>
-      <View style={[s.ucgen, { left: uc - HAP_UCGEN / 2 }]} />
+      {uc === undefined ? null : <View style={[s.ucgen, { left: uc - HAP_UCGEN / 2 }]} />}
+    </View>
+  );
+}
+
+/** Üçgenin döndürülünce taşan köşesi için üstte bırakılan pay (px; 8 px karenin köşegeni ~11,3). */
+const UCGEN_PAYI = 2;
+
+/**
+ * #997 KK2 (native): hapın üçgeni ayrı işaretçi — çapası (0,5; 1) noktanın kendisi. Hapta üçgen hep noktanın üstündedir
+ * (hap çapası = üçgenin hap içindeki x'i), bu yüzden üçgen ayrı çizilince hap bitmap'i ekrandaki x'e bağlı kalmaz. Ölçüler
+ * `GunHapiIcerigi`'ndekiyle aynı: kare noktanın HAP_NOKTA_BOSLUGU_PX + HAP_UCGEN / 2 üstünden başlar (hapın alt kenarının
+ * 4 px üstü), 45° döndürülmüş.
+ */
+export function GunHapiUcgeni() {
+  return (
+    // Süs: ekran okuyucuda gizli (hap zaten okunur); dokunuş işaretçinin konumuna düşer, görünümden etkilenmez.
+    <View style={s.ucgenKap} collapsable={false} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={[s.ucgen, s.ucgenAyri]} />
     </View>
   );
 }
@@ -56,4 +77,7 @@ const s = StyleSheet.create({
   dugmeMetin: { color: renk.metin, fontSize: 10.5, fontFamily: yazi.ekstra },
   // Üçgen: hapın alt kenarının 4 px üstünden başlayan 45° kare; görünen ucu ~6 px aşağıda.
   ucgen: { position: 'absolute', top: HAP_YUKSEKLIK - HAP_UCGEN / 2, width: HAP_UCGEN, height: HAP_UCGEN, backgroundColor: renk.metin, transform: [{ rotate: '45deg' }] },
+  // #997 KK2: ayrı üçgen işaretçisi — genişlik 2 × kare (döndürülmüş köşegen sığar), alt kenar = nokta.
+  ucgenKap: { width: HAP_UCGEN * 2, height: UCGEN_PAYI + HAP_UCGEN + HAP_NOKTA_BOSLUGU_PX - HAP_UCGEN / 2 },
+  ucgenAyri: { top: UCGEN_PAYI, left: HAP_UCGEN / 2 },
 });

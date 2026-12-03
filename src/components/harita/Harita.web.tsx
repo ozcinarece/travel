@@ -7,7 +7,7 @@ import { renk } from '@/theme';
 import { hareketiAzaltMi } from '@/ui/hareketTemel';
 
 import { seciliGorunum } from './cekirdek/pinler';
-import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, elleMi, pinCapasi, pinZ, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, elleMi, pinCapasi, pinZ, sigdirmaKamerasi, TEK_NOKTA_ZOOM, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
@@ -35,9 +35,20 @@ function SigdirGit({ sigdir }: { sigdir?: HaritaSigdirma }) {
   const harita = useMap();
   useEffect(() => {
     if (!sigdir || !harita || sigdir.noktalar.length === 0) return;
+    // #955 KK4: "Hareketi azalt" açıkken kamera animasyonsuz (OdakGit gibi) — `fitBounds` kendi animasyonunu oynatır.
+    const azalt = hareketiAzaltMi();
     if (sigdir.noktalar.length === 1) {
-      harita.panTo(sigdir.noktalar[0]);
-      harita.setZoom(15);
+      if (azalt) harita.moveCamera({ center: sigdir.noktalar[0], zoom: TEK_NOKTA_ZOOM });
+      else {
+        harita.panTo(sigdir.noktalar[0]);
+        harita.setZoom(TEK_NOKTA_ZOOM);
+      }
+      return;
+    }
+    if (azalt) {
+      const kap = harita.getDiv();
+      const k = sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: kap.clientHeight }, { top: sigdir.ust, bottom: sigdir.alt, left: 48, right: 48 });
+      harita.moveCamera({ center: k.merkez, zoom: k.zoom });
       return;
     }
     const lat = sigdir.noktalar.map((n) => n.lat);

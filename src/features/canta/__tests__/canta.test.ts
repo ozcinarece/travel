@@ -4,6 +4,8 @@
 import { describe, expect, it } from '@jest/globals';
 
 import tr from '@/i18n/tr.json';
+import { kisiRengi } from '@/lib/kisiRengi';
+import { cantaV20 } from '@/theme';
 
 import {
   BASLANGIC,
@@ -217,22 +219,40 @@ const ortakMadde = (ad: string, getiren_id: string | null, cantada = false): Can
 });
 
 describe('#800 Parça 2 ortak liste', () => {
-  it('kişi sırası: önce ben, sonra katılma sırası; yüz rengi kişiye sabit (#806 KK+P2-5)', () => {
-    const renkler: Record<string, { zemin: string; harf: string }> = { ben: { zemin: 'E', harf: 'e' }, mert: { zemin: 'M', harf: 'm' }, ayse: { zemin: 'E', harf: 'e' } };
-    const renk = (id: string) => renkler[id];
+  it('kişi sırası: önce ben, sonra katılma sırası; Sen Gece, diğerleri kişiye sabit (#806 KK+P2-5, #993 KK1)', () => {
     const uyeler = [
       { user_id: 'mert', display_name: 'Mert' },
       { user_id: 'ben', display_name: 'Ece', photo_url: 'f.jpg' },
       { user_id: 'ayse', display_name: 'Ayşe' },
     ];
-    expect(cantaKisileri(uyeler, 'ben', renk)).toEqual([
-      { id: 'ben', ad: 'Ece', ben: true, zemin: 'E', harf: 'e', foto: 'f.jpg' },
-      { id: 'mert', ad: 'Mert', ben: false, zemin: 'M', harf: 'm', foto: null },
-      { id: 'ayse', ad: 'Ayşe', ben: false, zemin: 'E', harf: 'e', foto: null },
+    const kisiler = cantaKisileri(uyeler, 'ben', { ben: cantaV20.ben, palet: cantaV20.yuzler });
+    expect(kisiler.map((k) => [k.id, k.ben, k.foto])).toEqual([
+      ['ben', true, 'f.jpg'],
+      ['mert', false, null],
+      ['ayse', false, null],
     ]);
-    // Sıra değişse de (Mert önce gelirse ya da Ayşe ayrılırsa) aynı kişi aynı renkte.
-    const ikinci = cantaKisileri([uyeler[0], uyeler[1]], 'ben', renk);
-    expect(ikinci.find((k) => k.id === 'mert')).toMatchObject({ zemin: 'M', harf: 'm' });
+    // Kanvas r47: "Sen" Gece zeminde beyaz harf.
+    expect(kisiler[0]).toMatchObject({ zemin: '#152A6B', harf: '#FFFFFF' });
+    // Diğerleri Gece'yi hiç almaz; Mert'in rengi Ayşe ayrılınca değişmez (önce katıldı).
+    expect(kisiler.slice(1).every((k) => k.zemin !== '#152A6B')).toBe(true);
+    const ikinci = cantaKisileri([uyeler[0], uyeler[1]], 'ben', { ben: cantaV20.ben, palet: cantaV20.yuzler });
+    expect(ikinci.find((k) => k.id === 'mert')).toMatchObject({ zemin: kisiler[1].zemin, harf: kisiler[1].harf });
+    // Tek başına katılan kişi karma rengini alır (#692): her ekranda aynı.
+    const tek = cantaKisileri([uyeler[1], uyeler[2]], 'ben', { ben: cantaV20.ben, palet: cantaV20.yuzler });
+    expect(tek[1].zemin).toBe(kisiRengi('ayse', cantaV20.yuzler).zemin);
+  });
+
+  it('#993 KK1: dört kişilik gezide iki kişi aynı renge düşmez; kanvastaki dördüncü renk (#E3F4EC / #0E7A52) palette', () => {
+    expect(cantaV20.yuzler).toContainEqual({ zemin: '#E3F4EC', harf: '#0E7A52' });
+    // Karması aynı renge düşen kimlikler dahil 200 farklı dörtlü: hepsinde dört ayrı renk.
+    for (let n = 0; n < 200; n++) {
+      const uyeler = ['ben', `a${n}`, `b${n}`, `c${n}`].map((id) => ({ user_id: id, display_name: id }));
+      const zeminler = cantaKisileri(uyeler, 'ben', { ben: cantaV20.ben, palet: cantaV20.yuzler }).map((k) => k.zemin);
+      expect(new Set(zeminler).size).toBe(4);
+    }
+    // Beşinci kişiden sonra renk tekrarlanabilir ama Gece olmaz.
+    const bes = ['ben', 'a', 'b', 'c', 'd'].map((id) => ({ user_id: id, display_name: id }));
+    expect(cantaKisileri(bes, 'ben', { ben: cantaV20.ben, palet: cantaV20.yuzler })[4].zemin).not.toBe('#152A6B');
   });
 
   it('KK7/KK10: özet (N/M çantada, üstlenilmeyen sayısı) ve bölümler (eklenme sırası korunur)', () => {

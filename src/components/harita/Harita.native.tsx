@@ -9,8 +9,8 @@ import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
 import { izBirak } from '@/lib/hataRaporu';
 // #921: kamera süresi ortak hareket dosyasından (~300 ms; hareketi azaltta anında).
 import { hareketiAzaltMi, kameraSuresi } from '@/ui/hareketTemel';
-import { GunHapiIcerigi } from './GunHapi';
-import { HAP_UCGEN, hapCapasi, hapYerlesimi, noktaEkranX, seciciYerlesimi } from './hap';
+import { GunHapiIcerigi, GunHapiUcgeni } from './GunHapi';
+import { HAP_UCGEN, gunHapiImzasi, hapCapasi, hapYerlesimi, noktaEkranX, seciciYerlesimi } from './hap';
 import { dokunusuIletir, isaretciPlani, pinAyni, planFarki } from './isaretciler';
 import { isaretciOpakligi, PinIcerigi, pinPngAnahtari } from './PinIcerigi';
 import { IGNE_CAPA, IGNE_CAPA_34, PIN_IKONLARI } from './pinIkonlari';
@@ -364,6 +364,9 @@ function RotaYuvasi({ cizgi }: { cizgi: HaritaCizgisi | null }) {
  * #91 B: gün hapı işaretçisi — noktanın üstünde, ekran kenarından taşmaz (hap.ts). Genişlik onLayout ile ölçülür; ölçüm ve
  * içerik değişince bitmap yeniden alınır (tracksViewChanges 350 ms). Dokunuş: Android'de işaretçi dokunuşu bu işaretçinin
  * KONUMUNA (= noktanın konumu) düşer → `dokun` en yakın pini (noktayı) bulur → `onPinBas(nokta)`; ekran bunu "Güne git" sayar.
+ * #997 KK2: ekrandaki x yalnız çapayı (yerel özellik) değiştirir, imzaya girmez — kaydırma bitmap izlemesini yeniden açmaz.
+ * Üçgen ayrı işaretçidir (`GunHapiUcgeni`, çapası nokta): hap içindeki yeri x'e bağlı olduğu için hap bitmap'inde olsaydı
+ * her kaydırmada yeniden yakalanması gerekirdi. Ekranda üçgen yine hapın `uc`'unda, noktanın tam üstünde.
  */
 function GunHapiIsaretcisi({ hap, bolge, ekranGenisligi }: { hap: GunHapi; bolge: HaritaBolgesi; ekranGenisligi: number }) {
   const [genislik, setGenislik] = useState(0);
@@ -371,22 +374,33 @@ function GunHapiIsaretcisi({ hap, bolge, ekranGenisligi }: { hap: GunHapi; bolge
   const [yakalanan, setYakalanan] = useState<string | null>(null);
   const x = noktaEkranX(hap.konum, bolge, ekranGenisligi);
   const yer = hapYerlesimi(x, ekranGenisligi, genislik || 200);
-  const imza = `${hap.metin}|${hap.renk}|${genislik}|${Math.round(yer.uc)}`;
+  const imza = gunHapiImzasi(hap, genislik);
   const izle = yakalanan !== imza;
   useEffect(() => {
     const z = setTimeout(() => setYakalanan(imza), YAKALAMA_GECIKMESI_MS);
     return () => clearTimeout(z);
   }, [imza]);
+  // Üçgenin görünümü sabit: kurulumda bir kez yakalanır.
+  const [ucgenYakalandi, setUcgenYakalandi] = useState(false);
+  useEffect(() => {
+    const z = setTimeout(() => setUcgenYakalandi(true), YAKALAMA_GECIKMESI_MS);
+    return () => clearTimeout(z);
+  }, []);
+  const koordinat = { latitude: hap.konum.lat, longitude: hap.konum.lng };
   return (
-    <Marker
-      coordinate={{ latitude: hap.konum.lat, longitude: hap.konum.lng }}
-      anchor={hapCapasi(yer.uc, genislik || 200)}
-      tracksViewChanges={izle}
-      zIndex={60}>
-      <GunHapiIcerigi hap={hap} uc={yer.uc} onLayout={(e) => setGenislik(Math.round(e.nativeEvent.layout.width))} />
-    </Marker>
+    <>
+      <Marker coordinate={koordinat} anchor={hapCapasi(yer.uc, genislik || 200)} tracksViewChanges={izle} zIndex={60}>
+        <GunHapiIcerigi hap={hap} onLayout={(e) => setGenislik(Math.round(e.nativeEvent.layout.width))} />
+      </Marker>
+      <Marker coordinate={koordinat} anchor={UCGEN_CAPASI} tracksViewChanges={!ucgenYakalandi} zIndex={61}>
+        <GunHapiUcgeni />
+      </Marker>
+    </>
   );
 }
+
+/** Üçgen işaretçisinin çapası: alt orta = nokta (üçgen hapın `uc`'unda, noktanın üstünde). */
+const UCGEN_CAPASI = { x: 0.5, y: 1 };
 
 /** Görünüm değişince bitmap bu kadar ms sonra alınır (yerleşim + çizim payı). */
 const YAKALAMA_GECIKMESI_MS = 350;

@@ -167,6 +167,13 @@ function sar(children: ReactNode) {
   acikIstemciler.push(qc);
   return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 }
+// #993 KK-ek1: testler `Platform.OS`'u (web, android) taklit eder. Taklit kurulduktan sonra `try`'a girmeden hata çıkarsa
+// testin `finally`'si çalışmaz; sonraki testler yanlış platformda koşmasın diye her testten sonra ilk tanım geri konur.
+const RN_GERCEK = jest.requireActual<typeof import('react-native')>('react-native');
+const ILK_OS = Object.getOwnPropertyDescriptor(RN_GERCEK.Platform, 'OS');
+afterEach(() => {
+  if (ILK_OS) Object.defineProperty(RN_GERCEK.Platform, 'OS', ILK_OS);
+});
 afterEach(async () => {
   while (acikIstemciler.length) {
     const qc = acikIstemciler.pop()!;

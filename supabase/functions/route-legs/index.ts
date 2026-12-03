@@ -7,6 +7,8 @@
 // `polyline` her zaman yürüme, `drive_polyline` araba (24 sa istemci / 30 gün sunucu önbelleği).
 // Önbellek: walk_cache satırı (route-matrix ile aynı anahtar) polyline/mode/drive_* sütunlarıyla; ≤ 30 gün.
 // Yalnızca polyline'ı eksik bacaklar (ya da arabası gerekip eksik olanlar) Google'a sorulur; service_role ile yazılır.
+// #926 KK1: Google rota döndürmezse bacak "rota yok" işaretlenir (`rota_yok_at`, RPC `walk_cache_rota_yok`; var olan satırın
+// süresi korunur), 7 gün yeniden sorulmaz. Önbellek kararı `_shared/rotaYok.ts` `sorulacaklar`da.
 // #737 KK3 `yol` işlemi: { trip_id, yol: { kalkis_place_id } } → kalkış şehri ile seyahatin şehri (trips.city_place_id, DB'den)
 // arasındaki araç yolu: { yol: { metre, saniye } | null, onbellek }. Şehir çifti (yönsüz) başına Google'a bir kez gidilir
 // (computeRoutes DRIVE, `rota` sayacında 1 eleman); yalnız metre ve saniye `yol_mesafeleri`ne yazılır (≤ 30 gün).
@@ -16,6 +18,7 @@ import { GoogleHatasi } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula, type Kullanici } from '../_shared/http.ts';
 import { anahtarAl, noktalariCoz, noktalariOku } from '../_shared/rotaNoktalari.ts';
 import { rotaBacagi, sehirlerArasiYol, type Nokta, type RotaModu } from '../_shared/routes.ts';
+import { onbellekSuzgeci, rotaYokArgumani, sorulacaklar, type OnbellekSatiri } from '../_shared/rotaYok.ts';
 import { sayacli } from '../_shared/sayac.ts';
 import { sinirKontrol } from '../_shared/sinir.ts';
 import { ciftAnahtari, placeIdGecerli, tazeMi, yolCevabi, type YolSatiri } from '../_shared/yolMesafesi.ts';
@@ -39,9 +42,6 @@ type CevapBacagi = {
   drive_polyline: string | null;
 };
 
-type Satir = CevapBacagi & { fetched_at?: string };
-
-const ONBELLEK_GUN = 30;
 const EN_FAZLA_BACAK = 12;
 /** PRD §5.1 (güncel #33): bu süreyi aşan yürüyüş bacağı araçla alınır. */
 const TAKSI_ESIGI_SN = 40 * 60;
@@ -83,19 +83,34 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   const dbNoktalari = cozum.noktalar;
   const bacaklar: IstekBacagi[] = ciftler.map((b) => ({ from: dbNoktalari.get(b.from)!, to: dbNoktalari.get(b.to)! }));
 
-  const esik = new Date(Date.now() - ONBELLEK_GUN * 86_400_000).toISOString();
+  const simdiMs = Date.now();
   const { data: eski, error: onbellekHatasi } = await servis
     .from('walk_cache')
-    .select('from_key, to_key, seconds, meters, mode, polyline, drive_seconds, drive_meters, drive_polyline')
+    .select('from_key, to_key, seconds, meters, mode, polyline, drive_seconds, drive_meters, drive_polyline, fetched_at, rota_yok_at')
     .eq('trip_id', tripId)
     .in('from_key', anahtarlar)
     .in('to_key', anahtarlar)
-    .gte('fetched_at', esik)
-    .not('polyline', 'is', null);
+    .or(onbellekSuzgeci(simdiMs));
   if (onbellekHatasi) return hata('önbellek okunamadı', 500);
 
+  // #926 KK1: ≤ 30 günlük gerçek yol bilinir; "rota yok" bayraklı bacaklar (≤ 7 gün) Google'a sorulmaz, cevapta da yer almaz
+  // (istemcide çizgi tahmini).
+  const karar = sorulacaklar(ciftler.map((c) => `${c.from}>${c.to}`), (eski ?? []) as OnbellekSatiri[], simdiMs);
+  const rotaYok = karar.rotaYok;
   const bilinen = new Map<string, CevapBacagi>();
-  for (const s of (eski ?? []) as Satir[]) bilinen.set(`${s.from_key}>${s.to_key}`, { ...s, mode: (s.mode ?? 'WALK') as RotaModu, drive_polyline: s.drive_polyline ?? null });
+  for (const [cift, s] of karar.bilinen) {
+    bilinen.set(cift, {
+      from_key: s.from_key,
+      to_key: s.to_key,
+      seconds: s.seconds,
+      meters: s.meters,
+      mode: (s.mode ?? 'WALK') as RotaModu,
+      polyline: s.polyline!,
+      drive_seconds: s.drive_seconds,
+      drive_meters: s.drive_meters,
+      drive_polyline: s.drive_polyline ?? null,
+    });
+  }
 
   // #101: araba seçili bacaklar (bacak_modlari) — araba yolu bunlar için de alınır.
   const { data: secimler } = await servis.from('bacak_modlari').select('from_key, to_key, mod').eq('trip_id', tripId).eq('mod', 'araba');
@@ -106,6 +121,7 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   // aşınca çıkan araba isteği ayrıca 1 sayılır, sığmazsa yalnız yürüyüş döner.
   let onceden = 0;
   for (const b of bacaklar) {
+    if (rotaYok.has(`${b.from.key}>${b.to.key}`)) continue;
     const s = bilinen.get(`${b.from.key}>${b.to.key}`);
     if (!s) onceden += 1 + (aracIstendi || arabaSecili.has(`${b.from.key}>${b.to.key}`) ? 1 : 0);
     else if (aracGerekli(b, s.seconds) && !s.drive_polyline) onceden += 1;
@@ -116,17 +132,23 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   }
   const onceSayildi = (b: IstekBacagi) => aracIstendi || arabaSecili.has(`${b.from.key}>${b.to.key}`);
 
-  let eksik = false;
+  // #926 KK2: Google hatası veren bacaklar (`eksikler`); "rota yok" bacakları eksik sayılmaz.
+  const eksikler: string[] = [];
   const yeni: CevapBacagi[] = [];
+  const yeniRotaYok: string[] = [];
   await Promise.all(
     bacaklar.map(async (b) => {
       const cift = `${b.from.key}>${b.to.key}`;
+      if (rotaYok.has(cift)) return;
       try {
         let satir = bilinen.get(cift);
         const yeniYuruyus = !satir;
         if (!satir) {
           const yuruyus = await rotaBacagi(b.from, b.to, 'WALK');
-          if (!yuruyus) return;
+          if (!yuruyus) {
+            yeniRotaYok.push(cift);
+            return;
+          }
           satir = {
             from_key: b.from.key,
             to_key: b.to.key,
@@ -150,7 +172,7 @@ Deno.serve(sayacli('route-legs', async (istek) => {
       } catch (e) {
         if (e instanceof GoogleHatasi) {
           console.error('route-legs google', e.durum, e.message);
-          eksik = true;
+          eksikler.push(cift);
         } else throw e;
       }
     }),
@@ -158,10 +180,21 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   for (const s of yeni) bilinen.set(`${s.from_key}>${s.to_key}`, s);
   if (yeni.length > 0) {
     const simdi = new Date().toISOString();
-    const { error } = await servis.from('walk_cache').upsert(yeni.map((s) => ({ trip_id: tripId, ...s, fetched_at: simdi })), { onConflict: 'trip_id,from_key,to_key' });
+    // Gerçek yol gelince "rota yok" bayrağı kalkar.
+    const { error } = await servis
+      .from('walk_cache')
+      .upsert(yeni.map((s) => ({ trip_id: tripId, ...s, fetched_at: simdi, rota_yok_at: null })), { onConflict: 'trip_id,from_key,to_key' });
     if (error) console.error('walk_cache upsert (route-legs)', error.message);
   }
-  return json({ bacaklar: bacaklar.map((b) => bilinen.get(`${b.from.key}>${b.to.key}`)).filter(Boolean), ...(eksik ? { eksik: true } : {}) });
+  if (yeniRotaYok.length > 0) {
+    // Satır yoksa yalnız anahtar + bayrak; varsa yalnız bayrak (route-matrix'in süresi ve yaşı korunur).
+    const { error } = await servis.rpc('walk_cache_rota_yok', { p_trip: tripId, p_ciftler: rotaYokArgumani(yeniRotaYok) });
+    if (error) console.error('walk_cache_rota_yok (route-legs)', error.message);
+  }
+  return json({
+    bacaklar: bacaklar.map((b) => bilinen.get(`${b.from.key}>${b.to.key}`)).filter(Boolean),
+    ...(eksikler.length > 0 ? { eksik: true, eksikler } : {}),
+  });
 }));
 
 /** #737 KK3: kalkış şehrinden seyahatin şehrine araç yolu (yönsüz şehir çifti başına bir Google isteği, 30 gün önbellek). */
