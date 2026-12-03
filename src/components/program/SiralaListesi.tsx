@@ -3,7 +3,6 @@ import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, 
 
 import { SayfaKaydirmasi, useSayfaKaydirma, useSayfaKilidi } from '@/components/ui/sayfaCekme';
 import { Ikon } from '@/components/ui/Ikon';
-import { TASI_HITSLOP } from '@/components/plan/PlanListesi';
 import { t } from '@/i18n';
 import { anaV5, kose, renk, yazi } from '@/theme';
 
@@ -33,6 +32,8 @@ export type SiralaSatiri = {
   onBaskaGuneTasi?: (() => void) | null;
 };
 
+/** #1060: `PlanListesi` `TASI_HITSLOP` ile aynı (oradan alınmaz: o modül haritayı yükler). Dokunma alanı 44 pt. */
+const TASI_HITSLOP = { top: 18, bottom: 8, left: 8, right: 8 };
 /** #55 §C8: durak satırı en az 50 px (ad 2 satıra kadar); üstündeki bacak satırı 38 px (30 px hap). */
 export const DURAK_EN_AZ = 50;
 export const ARA_YUKSEKLIK = 38;

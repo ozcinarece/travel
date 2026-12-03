@@ -45,6 +45,8 @@ jest.mock('@vis.gl/react-google-maps', () => {
     Circle: Bos,
     useMap: () => harita,
     useMapsLibrary: (ad: string) => kutuphaneler[ad] ?? null,
+    // #1068 yükleme kapısı (main'de #1076'dan önce birleşti): harita yüklendi.
+    useApiLoadingStatus: () => 'LOADED',
   };
 });
 
