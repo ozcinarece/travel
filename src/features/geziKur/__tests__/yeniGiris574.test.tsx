@@ -46,6 +46,9 @@ jest.mock('@/components/geziKur/GeziKurEkrani', () => {
         <P onPress={() => p.onKendiRota({ metin: 'Kars' })}>
           <T>kendi-metinle</T>
         </P>
+        <P onPress={() => p.onKendiRota({ secim: { place_id: 'p-kars', ad: 'Kars', ikincil: 'Türkiye', lat: 40.6, lng: 43.1, tz: 'Europe/Istanbul', country_code: 'TR' } })}>
+          <T>nereye-secim</T>
+        </P>
       </>
     ),
   };
@@ -144,6 +147,14 @@ describe('#574 KK1 giriş', () => {
     expect(screen.queryByText(/^nereye:/)).toBeNull();
     expect(screen.getByText('kur:-:-')).toBeTruthy();
     expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('#1058 KK2: Nereye listesinde Google\'da çözülen şehir sihirbazı tarih adımında açar; 1. adımda şehir seçili', () => {
+    render(<YeniEkrani />);
+    fireEvent.press(screen.getByText('nereye-secim'));
+    expect(screen.getByText('nezaman-adimi')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText(t('sihirbaz.geri')));
+    expect(screen.getByText('nereye:-:Kars')).toBeTruthy();
   });
 
   it('rehberli olmayan şehirde "Kendi rotanı kur" yazılanı Nereye\'de aranmış açar', () => {

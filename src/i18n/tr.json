@@ -1968,10 +1968,17 @@
       "kultur_tarih": "Kültür"
     },
     "kendiKur": "Kendi rotanı kur",
-    "sehirleKur": "{sehir} için kendi rotanı kur",
     "kendiAlt": "Tarihi seç, yerleri sen ekle",
-    "sehirRotalari": "{sehir} rotaları",
-    "hazirYok": "Bu şehir için hazır rota yok, kendi rotanı kur",
+    "nereye": {
+      "il": "İl",
+      "ilOneri": "İl · {n} öneri · {adlar}",
+      "bolge": "{il} · bölge",
+      "bolgeIlsiz": "Bölge",
+      "sec": "Seç ›",
+      "hazirlar": "{yer} için hazır geziler",
+      "kartAlt": "{gun} gün · {durak} durak",
+      "gor": "Gör ›"
+    },
     "suzgecBos": "Bu seçimle hazır rota yok",
     "rotaHata": "Hazır rotalar yüklenemedi.",
     "arkadaslardan": "Arkadaşlarından",

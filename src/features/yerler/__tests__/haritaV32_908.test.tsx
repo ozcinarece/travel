@@ -10,7 +10,7 @@ import { bolgeHesapla, daireAdGenisligi, gizliEtiketler, ikiSatirHapOlcusu, IKI_
 import { isaretciPlani } from '@/components/harita/isaretciler';
 import { PinIcerigi } from '@/components/harita/PinIcerigi';
 import type { HaritaPini } from '@/components/harita/tipler';
-import { bolgeleriTuret } from '@/features/yerler/haritaV24';
+import { bolgeHapSatiri, bolgeleriTuret } from '@/features/yerler/haritaV24';
 import { bolgeKumeleri, otelHapa, etkinSeviye, haritaSeviyesi, kumeErisimMetni, pinAltMetni, seviyeBicimi, seviyePinleri, UZAK_KM, YAKIN_KM } from '@/features/yerler/haritaV32';
 import { okunurSure, pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 import { t } from '@/i18n';
@@ -75,6 +75,31 @@ describe('#908 KK5: bölge kümeleri', () => {
     // Kategori süzgeci bölgeyi boşaltırsa küme çizilmez.
     expect(bolgeKumeleri(bolgeler, YERLER.slice(0, 2))).toHaveLength(1);
     expect(kumeErisimMetni('Gölcük', 4)).toBe(t('kesfet.v32.kumeEtiket', { ad: 'Gölcük', n: 4 }));
+  });
+
+  it('#1051 KK2: küme sayısı = aynı bölgenin hap sayısı (`oneriSayisi`); konum yine yalnız konumlu yerlerden; 0 olan küme yok', () => {
+    const konumsuz = { place_id: 'p9', ad: 'Konumsuz', no: 9, lat: null, lng: null, ilce: 'Merkez', kategori: 'carsi' };
+    // Konumsuz yer bölgeye girmez (bolgeleriTuret yalnız konumlu); gecenler'de olması sayıyı ve konumu değiştirmez.
+    const gecenler = [...YERLER, konumsuz];
+    const listede = (id: string) => id === 'p1';
+    const haplar = bolgeHapSatiri({ bolgeler, gecenler, ilAdi: 'Bolu', elle: false, alanSayisi: 0, listede });
+    const kumeler = bolgeKumeleri(bolgeler, gecenler, listede);
+    for (const k of kumeler) {
+      const hap = haplar.find((h) => h.id === pinBolgesi(k.id))!;
+      expect(k.etiket).toBe(String(hap.sayi));
+      expect(k.erisim).toBe(kumeErisimMetni(k.hapMetin!, hap.sayi));
+    }
+    // Merkez: p1 eklendi → 1 öneri; konum iki konumlu yerin (p1, p2) ortası, eklenen yer konumda kalır.
+    expect(kumeler[0]).toEqual(expect.objectContaining({ etiket: '1', hapMetin: 'Merkez' }));
+    expect(kumeler[0].konum.lat).toBeCloseTo((40.742 + 40.736) / 2, 6);
+    expect(kumeler[0].konum.lng).toBeCloseTo((31.611 + 31.6) / 2, 6);
+    // Bölgenin bütün yerleri eklendi: hap yok (KK1), küme de yok; eklenen yerler uzakta kendi tikli pininde.
+    const ekli = (id: string) => id === 'p3' || id === 'p4';
+    expect(bolgeKumeleri(bolgeler, YERLER, ekli).map((k) => k.hapMetin)).toEqual(['Merkez']);
+    const uzak = seviyePinleri({ yerler: YERLER, bolgeler, seviye: 'uzak', eklendi: ekli, listede: ekli, altMetin: () => '' });
+    expect(uzak.map((p) => `${p.tur}:${p.id}`)).toEqual([`bolge:b:${bolgeler[0].id}`, 'kategori:o:p3', 'kategori:o:p4']);
+    // Uzak seviyede küme sayısı da hapla aynı.
+    expect(seviyePinleri({ yerler: YERLER, bolgeler, seviye: 'uzak', eklendi: listede, listede, altMetin: () => '' })[0].etiket).toBe('1');
   });
 
   it('#964: uzak: kümeler + bu ekranda eklenen yer (tik) ayrı + seçili yer; orta ve yakın: aynı numarasız kategori pini', () => {
