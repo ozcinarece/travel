@@ -175,19 +175,33 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     const adaylar = page.locator('[data-testid^="satir-"]:has([data-testid^="kategori-dairesi-"])').filter({ visible: true });
     await adaylar.first().waitFor({ timeout: 30_000 });
     const tutamak = page.getByTestId('v33-tutamak').filter({ visible: true }).first();
-    for (let i = 0; i < 2; i += 1) {
-      const satir = await adaylar.first().boundingBox();
-      const cubukUst = (await cubuk.boundingBox())?.y ?? 844;
-      if (satir && satir.y + satir.height <= cubukUst) break;
-      if (!(await varsaDokun(tutamak))) break;
-      await bekle(700);
-    }
+    // Sayfa kısa açılır; tutamak dokunuşu kısa → yarım → tam (tamken yarıma iner). Bütün adımda en çok iki dokunuş: tama
+    // varıldıktan sonra bir daha dokunulup sayfa küçültülmez.
+    let tutamakDokunusu = 0;
+    /** Satırın tamamı alt çubuğun üstünde mi; değilse önce kaydırılır, yetmezse sayfa büyütülür. */
+    const satiriGoster = async (satir: Locator) => {
+      for (;;) {
+        await satir.scrollIntoViewIfNeeded({ timeout: 2_000 }).catch(() => undefined);
+        const b = await satir.boundingBox();
+        const cubukUst = (await cubuk.boundingBox())?.y ?? 844;
+        if (b && b.y >= 0 && b.y + b.height <= cubukUst) return true;
+        if (tutamakDokunusu >= 2 || !(await varsaDokun(tutamak))) return false;
+        tutamakDokunusu += 1;
+        await bekle(700);
+      }
+    };
+    await satiriGoster(adaylar.first());
     const once = await sayi();
     const oneri = await adaylar.count();
     const hedef = Math.min(3, oneri);
     let atla = 0;
     for (let deneme = 0; deneme < hedef + 3 && (await sayi()) - once < hedef && atla < (await adaylar.count()); deneme += 1) {
       const onceki = await sayi();
+      // Her satır dokunmadan önce alt çubuğun üstüne getirilir (çubuğun arkasındaki satıra dokunuş başka öğeye gider).
+      if (!(await satiriGoster(adaylar.nth(atla)))) {
+        atla += 1;
+        continue;
+      }
       const ekle = adaylar.nth(atla).getByRole('button', { name: kalip(tr.ilOneri.ekle) });
       const artti = () => expect.poll(sayi, { timeout: 10_000 }).toBeGreaterThan(onceki);
       const sonuc = deneme === 0 ? k.olc(() => ekle.tap({ timeout: 5_000 }), artti) : ekle.tap({ timeout: 5_000 }).then(artti);
@@ -293,22 +307,26 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       return sayfaHali({ ust: (await sayfa.boundingBox())?.y, alanUst: a?.y, alanBoy: a?.height });
     };
     const HAL_ADI = tr.kesfet.v33.hal;
-    let cdp: CDPSession | null | undefined;
     const parmakla = async (x: number, y0: number, y1: number) => {
-      if (cdp === undefined) cdp = await context.newCDPSession(page).catch(() => null);
+      const cdp: CDPSession | null = await context.newCDPSession(page).catch(() => null);
       if (!cdp) return false;
-      const dokun = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
-        cdp!.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x, y }] });
-      await dokun('touchStart', y0);
-      // ~500 px/sn: fırlatma eşiğinin (700) altında; bırakınca en yakın yükseklik seçilir.
-      const adim = 30;
-      for (let i = 1; i <= adim; i += 1) {
-        await dokun('touchMove', y0 + ((y1 - y0) * i) / adim);
-        await bekle(25);
+      try {
+        const dokun = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+          cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x, y }] });
+        await dokun('touchStart', y0);
+        // Her 25 ms'de en çok 10 px (≤ 400 px/sn; CDP gidiş-dönüşüyle daha yavaş): fırlatma eşiğinin (700 px/sn) altında,
+        // bırakmadan önce de durulur; bırakınca en yakın yükseklik seçilir.
+        const adim = Math.max(10, Math.ceil(Math.abs(y1 - y0) / 10));
+        for (let i = 1; i <= adim; i += 1) {
+          await dokun('touchMove', y0 + ((y1 - y0) * i) / adim);
+          await bekle(25);
+        }
+        await bekle(150);
+        await dokun('touchEnd');
+        return true;
+      } finally {
+        await cdp.detach().catch(() => undefined);
       }
-      await bekle(150);
-      await dokun('touchEnd');
-      return true;
     };
     const fareyle = async (x: number, y0: number, y1: number) => {
       await page.mouse.move(x, y0);
@@ -381,6 +399,8 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     // Artık yalnız görünen gün kartı aranır (`planV13.kartEtiket`, dolu ve "Boş gün" kartı; tarihli ve tarihsiz başlık) ve
     // önce genel bakışa dönülür. Genel bakış kartında uzun basma yok: gün, kendi detayındaki "Gün seçenekleri" → "Bu günü
     // kaldır" ile kaldırılır (#905 KK1).
+    let gunKaldirildi = false;
+    let geriAlNotu: string | null = null;
     const gunKarti = (n: number) => page.getByRole('button', { name: gunKartiDeseni(n, tr.planV13) }).filter({ visible: true }).first();
     const genelBakisa = async () => {
       if (await varsaDokun(page.getByRole('button', { name: tr.planV13.geri, exact: true }).filter({ visible: true }))) await bekle(800);
@@ -394,7 +414,8 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('4-plan', 'Günü kaldır (2. gün, Gün seçenekleri → Bu günü kaldır)', async () => {
       await genelBakisa();
       const gun2 = gunKarti(2);
-      if (!(await gun2.waitFor({ timeout: 5_000 }).then(() => true, () => false))) throw new Atla('2. gün yok');
+      // Senaryo 2 her koşuda 2 günlük gezi kurar: 2. günün kartı yoksa hata (atlanmaz).
+      if (!(await gun2.waitFor({ timeout: 5_000 }).then(() => true, () => false))) throw new Error('2. günün kartı genel bakışta yok');
       const bos = (await gun2.getAttribute('aria-label'))?.includes(tr.planV13.bosGun) ?? false;
       await gun2.tap();
       const secenekler = page.getByRole('button', { name: tr.planV13.duzenleEtiket, exact: true }).filter({ visible: true }).first();
@@ -407,12 +428,27 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
         await expect(gunKarti(1)).toBeVisible({ timeout: 10_000 });
         await expect(gunKarti(2)).toBeHidden({ timeout: 10_000 });
       });
-      return bos ? 'boş 2. gün kaldırıldı' : '2. gün kaldırıldı';
+      gunKaldirildi = true;
+      // "Geri al" bandı 5 sn (GUN_GERI_AL_MS) kalır: bu adımın ekran görüntüsü ve sonraki adımın başı yavaş çalıştırıcıda bu
+      // süreyi aşabilir. Bant burada, kart kaybolur kaybolmaz aranır ve dokunulur; sonraki adım sonucu (2. gün geri geldi mi) denetler.
+      const geri = page.getByRole('button', { name: tr.listem.geriAl, exact: true }).filter({ visible: true }).first();
+      const kaldirmaNotu = bos ? 'boş 2. gün kaldırıldı' : '2. gün kaldırıldı';
+      if (!(await geri.waitFor({ timeout: 3_000 }).then(() => true, () => false))) {
+        geriAlNotu = 'gün kaldırıldıktan sonra Geri al bandı çıkmadı';
+        return `${kaldirmaNotu}; Geri al bandı yok`;
+      }
+      geriAlNotu = await geri.tap({ timeout: 3_000 }).then(
+        () => null,
+        () => 'Geri al bandına dokunulamadı',
+      );
+      return `${kaldirmaNotu}; Geri al'a hemen dokunuldu (sonucu sonraki adımda)`;
     });
-    await k.adim('4-plan', 'Geri al (varsa)', async () => {
-      const geri = page.getByRole('button', { name: tr.listem.geriAl, exact: true }).or(page.getByText(tr.listem.geriAl, { exact: true })).first();
-      if (!(await geri.waitFor({ timeout: 4_000 }).then(() => true, () => false))) throw new Atla('gün silindikten sonra Geri al yok');
-      await k.olc(() => geri.tap(), () => bekle(1_500));
+    await k.adim('4-plan', 'Geri al (2. gün geri gelir)', async () => {
+      // Kaldırma başarılıysa bant ve geri alma beklenir; çıkmazsa hata (atlanmaz).
+      if (!gunKaldirildi) throw new Atla('2. gün kaldırılamadı; geri alınacak bir şey yok');
+      if (geriAlNotu) throw new Error(geriAlNotu);
+      await expect(gunKarti(2)).toBeVisible({ timeout: 15_000 });
+      return 'Geri al dokunuşu önceki adımın sonunda (bant 5 sn kalır); 2. günün kartı geri geldi';
     });
   }
 
