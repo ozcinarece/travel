@@ -412,7 +412,7 @@ describe('#1084 sığmayan yer ve özellik testi', () => {
         const ek = rastgele() < 0.2 ? { kapaliGunler: [haftaGunleri[Math.floor(rastgele() * gun)]] } : {};
         return m(`r${i}`, la + (rastgele() - 0.5) * 0.012, ln + (rastgele() - 0.5) * 0.012, 30 + Math.floor(rastgele() * 4) * 15, ek);
       });
-      return { gun, yerler, p: planKur(yerler, gunler(gun, haftaGunleri)) };
+      return { gun, yerler, haftaGunleri, p: planKur(yerler, gunler(gun, haftaGunleri)) };
     });
   };
 
@@ -423,15 +423,28 @@ describe('#1084 sığmayan yer ve özellik testi', () => {
     }
   });
 
-  it('KK3 tavan: bilinen ihlal #1087 (s125, s180); başka hiçbir senaryoda boş gün varken ceil(yer / gün) + 1 aşılmaz', () => {
+  it('KK3 tavan (#1087 KK2): hiçbir senaryoda boş gün varken ceil(yer / gün) + 1 aşılmaz', () => {
     const tavanIhlali: number[] = [];
     kk3Senaryolari().forEach(({ gun, yerler, p }, s) => {
       const sayi = sayilar(p);
       if (sayi.some((v) => v === 0) && Math.max(...sayi) > Math.ceil((yerler.length - p.atanmamis.length) / gun) + 1) tavanIhlali.push(s);
     });
-    // #1087: yoğun tek kümede komşusu kapalı olan gün atlanınca (#1059 KK2 `esKapali`) günler boş kalıyor.
-    // s125: 5 gün, 17 yer → 7|0|0|4|6; s180: 4 gün, 16 yer → 5|5|6|0. Kapalı gün olmadan aynı üreteçte ihlal 0.
-    // #1087'yi düzelten bu listeyi [] yapar; yeni bir ihlal de testi düşürür.
-    expect(tavanIhlali).toEqual([125, 180]);
+    // #1087 öncesi s125 (5 gün, 17 yer) 7|0|0|4|6, s180 (4 gün, 16 yer) 5|5|6|0 idi: yoğun kümede komşusu kapalı gün atlanıyordu.
+    expect(tavanIhlali).toEqual([]);
+  });
+
+  it('#1087 KK3: s125 ve s180 (yoğun küme, kapalı günler) → hiçbir gün boş değil, hiçbir yer kapalı olduğu güne düşmüyor', () => {
+    const senaryolar = kk3Senaryolari();
+    for (const s of [125, 180]) {
+      const { gun, yerler, haftaGunleri, p } = senaryolar[s];
+      const sayi = sayilar(p);
+      expect(sayi).toHaveLength(gun);
+      expect(sayi.every((v) => v > 0)).toBe(true);
+      expect(p.atanmamis).toEqual([]);
+      // Düzeltmeyle s125 → 3|4|5|2|3, s180 → 3|5|4|4.
+      expect(sayi.reduce((a, b) => a + b, 0)).toBe(yerler.length);
+      expect(Math.max(...sayi) - Math.min(...sayi)).toBeLessThanOrEqual(3);
+      p.gunler.forEach((g) => g.mekanlar.forEach((y) => expect(y.kapaliGunler ?? []).not.toContain(haftaGunleri[g.index - 1])));
+    }
   });
 });
