@@ -28,7 +28,7 @@ import {
   yuklemeVerisi,
   mekanDurumuDenetle,
 } from './dogrula.mjs';
-import { eslemeSorgusu, osmAdaylariOku } from './aday.mjs';
+import { carsiAdayi, eslemeSorgusu, osmAdaylariOku } from './aday.mjs';
 import { commonsBilgisi, kapakDenetimi, kapakIndir, kapakIstekleri, kapakVerisi } from './kapak.mjs';
 import { ADAY_KOVA, dosyaAdi, kapakOnerileriDenetle, onerileriHazirla, oneriVerisi, webpGecerli } from './kapakOneri.mjs';
 import {
@@ -330,7 +330,7 @@ async function osm() {
   await sifreliYaz({ zaman: new Date().toISOString(), kaynak: '© OpenStreetMap katkıcıları (ODbL)', merkez, yaricap_m: yaricap, adaylar }, acik);
   const say = (f) => adaylar.filter(f).length;
   const satir = [
-    `${adaylar.length} aday · müze/galeri ${say((a) => /museum|gallery/.test(a.etiketler.tourism ?? ''))} · tarihi ${say((a) => a.etiketler.historic)} · ibadet ${say((a) => a.etiketler.amenity === 'place_of_worship')} · park ${say((a) => a.etiketler.leisure)} · yemek/kafe ${say((a) => /restaurant|cafe/.test(a.etiketler.amenity ?? ''))} · doğa ${say((a) => a.etiketler.natural || a.etiketler.waterway)}`,
+    `${adaylar.length} aday · müze/galeri ${say((a) => /museum|gallery/.test(a.etiketler.tourism ?? ''))} · tarihi ${say((a) => a.etiketler.historic)} · ibadet ${say((a) => a.etiketler.amenity === 'place_of_worship')} · park ${say((a) => a.etiketler.leisure)} · yemek/kafe ${say((a) => /restaurant|cafe/.test(a.etiketler.amenity ?? ''))} · doğa ${say((a) => a.etiketler.natural || a.etiketler.waterway)} · çarşı ${say(carsiAdayi)}`,
     `wikidata ${say((a) => a.etiketler.wikidata)} · opening_hours ${say((a) => a.etiketler.opening_hours)}`,
     `şifreli sonuç: icerik-sonuc/${ortam.GITHUB_RUN_ID}`,
   ];
