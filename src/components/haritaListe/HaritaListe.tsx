@@ -563,7 +563,8 @@ export function HaritaListe(p: Props) {
       const merkez = hapMerkezi({ ...y, lat: y.lat, lng: y.lng });
       setOdak((o) => odakIstegi(o, merkez, bolgeRef.current?.zoom ?? ilkZoom, { yalnizKaydir: true }));
     }
-    if (!satirlar.some((x) => x.place_id === id) && !elle) setSeciliBolge('tum');
+    // #1056 KK3 (inceleme O1): listede olup satırlarda gizli yerin tikli pini bölgeyi "Tüm {il}"e sıfırlamaz; yalnız kart açılır.
+    if (!satirlar.some((x) => x.place_id === id) && !elle && !listede(id)) setSeciliBolge('tum');
   };
 
   // Kart kapanınca seçim de kalkar (pin seçili kalıp listede karşılığı görünmesin, KK3).

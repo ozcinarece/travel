@@ -1,7 +1,7 @@
 {
   "il": "Ağrı",
   "slug": "agri",
-  "guncelleme": "2026-11-27",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -314,6 +314,19 @@
       "merkeze_km": 75,
       "neden": "Doğal kayaya oyulmuş yeraltı kalesi; 13 basamak ve üç kapıdan geçilerek girilir",
       "place_id": "ChIJl0gDX6ypbEAR6vBbrxG1G7E"
+    },
+    {
+      "sira": 26,
+      "ad": "Yazıcı Baraj Gölü",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 14,
+      "neden": "Kentin 14 km kuzeydoğusunda, 2009'da su tutmaya başlayan DSİ barajının gölü",
+      "osm": "relation/2910939"
     }
   ]
 }

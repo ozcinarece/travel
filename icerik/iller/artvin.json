@@ -1,7 +1,7 @@
 {
   "il": "Artvin",
   "slug": "artvin",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -101,7 +101,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 12,
-      "neden": "Şehrin hemen dışında V biçimli vadi; şelaleler ve 1994'ten beri milli park"
+      "neden": "Şehrin hemen dışında V biçimli vadi; şelaleler ve 1994'ten beri milli park",
+      "place_id": "ChIJdzJ4hjDYZ0ARZI0JyA_Uu-s"
     },
     {
       "sira": 9,
@@ -156,6 +157,32 @@
     },
     {
       "sira": 13,
+      "ad": "Artvin Kalesi (Livane)",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Çoruh kıyısında sarp kaya üstüne kurulmuş Orta Çağ kalesi; şehre girerken yolun üstünde",
+      "osm": "node/8505014782",
+      "place_id": "ChIJcSJ8Tzt2aEARXNoucbf0sb8"
+    },
+    {
+      "sira": 14,
+      "ad": "Cam Seyir Terası",
+      "kategori": "manzara",
+      "amaclar": [
+        "doga",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 6,
+      "neden": "Kafkasör yolunda boşluğa uzanan cam zeminli teras; ayağının altında Çoruh vadisi",
+      "osm": "node/5001369927"
+    },
+    {
+      "sira": 15,
       "ad": "Kafkasör boğa güreşleri",
       "kategori": "aktivite",
       "amaclar": [
@@ -163,10 +190,24 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 8,
-      "neden": "Her temmuz Kafkasör Yaylası'ndaki festivalde yöre boğaları güreşir"
+      "neden": "Her temmuz Kafkasör Yaylası'ndaki festivalde yöre boğaları güreşir",
+      "place_id": "ChIJgzs0DzB3aEARu-BhjoGh54s"
     },
     {
-      "sira": 14,
+      "sira": 16,
+      "ad": "Artvin Kültür Evi",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet",
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Eski bir Artvin evinde açılan lokanta; yöre yemeklerini şehrin ortasında denemek için",
+      "osm": "way/1101437235"
+    },
+    {
+      "sira": 17,
       "ad": "Hamsili ekmek (Hopa)",
       "kategori": "yemek",
       "amaclar": [
@@ -177,7 +218,7 @@
       "neden": "Mısır unlu hamura karışan hamsi; kışın, hamsi mevsiminde fırından sıcak yenir"
     },
     {
-      "sira": 15,
+      "sira": 18,
       "ad": "Şavşat ketesi",
       "kategori": "tatli_kahve",
       "amaclar": [
@@ -189,7 +230,7 @@
       "neden": "Yayla tereyağıyla kat kat sarılıp odun sobasında pişen çörek; 2021'de tescillendi"
     },
     {
-      "sira": 16,
+      "sira": 19,
       "ad": "Kaçkar Dağı zirve tırmanışı",
       "kategori": "aktivite",
       "amaclar": [
@@ -200,7 +241,7 @@
       "neden": "3937 m'lik zirveye Olgunlar'dan iki-üç günlük çıkış; temmuz–ağustos, rehberle"
     },
     {
-      "sira": 17,
+      "sira": 20,
       "ad": "Hatila balı",
       "kategori": "yemek",
       "amaclar": [
@@ -211,7 +252,7 @@
       "neden": "Hatila Vadisi'nde Kafkas arısından süzülen amber renkli bal; menşe adı 2021'de alındı"
     },
     {
-      "sira": 18,
+      "sira": 21,
       "ad": "Yusufeli Barajı Gölü",
       "kategori": "manzara",
       "amaclar": [
@@ -222,7 +263,19 @@
       "neden": "Eski ilçe merkezini örten 275 m'lik barajın gölü; yeni viyadüklerden izlenir"
     },
     {
-      "sira": 19,
+      "sira": 22,
+      "ad": "Deriner Barajı Gölü",
+      "kategori": "manzara",
+      "amaclar": [
+        "doga"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 6,
+      "neden": "Çoruh'un dar kanyonunu dolduran göl ve 249 m'lik kemer baraj; yol kenarından izlenir",
+      "osm": "relation/7416160"
+    },
+    {
+      "sira": 23,
       "ad": "Deliklikaya Şelalesi",
       "kategori": "doga",
       "amaclar": [
@@ -236,7 +289,7 @@
       "place_id": "ChIJ3Woqw3TFZ0AR1hxsFCY3ORA"
     },
     {
-      "sira": 20,
+      "sira": 24,
       "ad": "Tibeti Kilisesi (Cevizli)",
       "kategori": "tarih",
       "amaclar": [
@@ -247,7 +300,7 @@
       "neden": "9.–10. yy'da kurulan büyük katedralin kalıntısı; kubbesi 1953'te çöktü"
     },
     {
-      "sira": 21,
+      "sira": 25,
       "ad": "Kestane balı (Arhavi)",
       "kategori": "tatli_kahve",
       "amaclar": [
@@ -258,7 +311,7 @@
       "neden": "Koyu renkli, hafif acı kestane balı; Arhavi adıyla coğrafi işaretli"
     },
     {
-      "sira": 22,
+      "sira": 26,
       "ad": "Puçuko",
       "kategori": "yemek",
       "amaclar": [
@@ -269,7 +322,20 @@
       "neden": "Yazın güneşte kurutulan taze fasulyeyle kışın pişen yemek; 2017'de tescillendi"
     },
     {
-      "sira": 23,
+      "sira": 27,
+      "ad": "Orta Mahalle Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Yamaçtaki eski Orta Mahalle'nin camisi; dik sokaklarla birlikte yürüyerek gezilir",
+      "osm": "way/1101437234"
+    },
+    {
+      "sira": 28,
       "ad": "Mencuna Şelalesi",
       "kategori": "doga",
       "amaclar": [
@@ -280,7 +346,7 @@
       "neden": "Arhavi Küçükköy'de, yoldan bir saatlik patikayla ulaşılan yüksek şelale"
     },
     {
-      "sira": 24,
+      "sira": 29,
       "ad": "Yeni Rabat Kilisesi (Bulanık)",
       "kategori": "tarih",
       "amaclar": [
@@ -291,7 +357,7 @@
       "neden": "10.–11. yy Gürcü kilisesi; serbest haç planı ve kapı üstü yazıtlar"
     },
     {
-      "sira": 25,
+      "sira": 30,
       "ad": "Atabarı Kayak Merkezi",
       "kategori": "aktivite",
       "amaclar": [
@@ -300,10 +366,25 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 18,
-      "neden": "Mersivan Dağı'nda 2200 m'de; telesiyej ve teleski, sezon aralıktan nisana"
+      "neden": "Mersivan Dağı'nda 2200 m'de; telesiyej ve teleski, sezon aralıktan nisana",
+      "place_id": "ChIJYdy5hkd4aEARiVebSXG5X2w"
     },
     {
-      "sira": 26,
+      "sira": 31,
+      "ad": "Artvin Çoruh Üniversitesi Botanik Bahçesi",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 3,
+      "neden": "Seyitler kampüsünde yöre bitkilerinin toplandığı bahçe; şehirden çıkmadan kısa yürüyüş",
+      "osm": "node/10154376578"
+    },
+    {
+      "sira": 32,
       "ad": "İskender Paşa Camii",
       "kategori": "tarih",
       "amaclar": [
@@ -315,7 +396,7 @@
       "osm": "way/96535237"
     },
     {
-      "sira": 27,
+      "sira": 33,
       "ad": "Arsiyan Yaylası",
       "kategori": "manzara",
       "amaclar": [
@@ -327,7 +408,7 @@
       "neden": "Gürcistan sınırındaki yüksek yayla; temmuzda çiçekli çayırlar, sınır ötesine bakış"
     },
     {
-      "sira": 28,
+      "sira": 34,
       "ad": "Demir elma (Borçka)",
       "kategori": "yemek",
       "amaclar": [
@@ -338,7 +419,7 @@
       "neden": "İlaçsız yetişen, dokuz aya dek saklanabilen sert elma; 2023'te tescillendi"
     },
     {
-      "sira": 29,
+      "sira": 35,
       "ad": "Kemalpaşa Plajı",
       "kategori": "doga",
       "amaclar": [
@@ -350,7 +431,7 @@
       "neden": "Sarp sınır kapısına yakın 2 km'lik sahil; temmuz–ağustos denize girilir"
     },
     {
-      "sira": 30,
+      "sira": 36,
       "ad": "Opiza Manastırı (Bağcılar)",
       "kategori": "tarih",
       "amaclar": [

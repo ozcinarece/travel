@@ -1,7 +1,7 @@
 {
   "il": "Bingöl",
   "slug": "bingol",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -62,7 +62,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 2,
-      "neden": "Domatesli-biberli Bingöl tavası ve kavurmasıyla 1965'ten beri bilinen esnaf lokantası"
+      "neden": "Domatesli-biberli Bingöl tavası ve kavurmasıyla 1965'ten beri bilinen esnaf lokantası",
+      "place_id": "ChIJvfO0Ml7Pc0AR3ABYTPRSYNo"
     },
     {
       "sira": 6,
@@ -135,7 +136,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 8,
-      "neden": "16. yy'da Çapakçur Beyi İsfahan Bey'in yaptırdığı, kentin ayakta kalan tek eski yapısı"
+      "neden": "16. yy'da Çapakçur Beyi İsfahan Bey'in yaptırdığı, kentin ayakta kalan tek eski yapısı",
+      "place_id": "ChIJRfD0YgDPc0ARBZbuFm1Yosc"
     },
     {
       "sira": 12,

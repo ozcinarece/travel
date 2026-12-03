@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { depoAnahtari, oturumParcasi, profilHazirla, testEpostasiMi } from './test-kullanicisi.mjs';
-import { eklemeSonucu, gunKartiDeseni, hedefUst, sayfaHali, sablonDeseni, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
+import { eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
 
 const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 
@@ -165,4 +165,17 @@ test('adım 25–26: gün kartı seçicisi boş günü de bulur; gün çipini ve
   assert.doesNotMatch(`${tr.program.gunSec.replace('{n}', '2')} · ${tr.gunler.durakSayisi.replace('{n}', '0')}`, gun2);
   assert.doesNotMatch(v.doldurEtiket.replace('{gun}', '2. gün · Per 17 Aralık'), gun2);
   assert.match(kart('1. gün · Çar 16 Aralık', '1 durak · 1 / 8 sa'), gunKartiDeseni(1, v));
+});
+
+test('#1070 KK2: hata sınırı konsolda ya da sayfada görünürse adım hata sayılır', () => {
+  // Koşu 7, adım 25: konsolda hata sınırı satırı (gizle'den geçmiş biçim).
+  const kosu7 = 'hata-siniri: C TypeError: Cannot read properties of undefined (reading "…")\n    at a (https://gezi-web.pages.dev/_expo/static/js/web/entry-c0651dc1.js:22:2863697)';
+  assert.match(hataSiniriHatasi(['Failed to load resource', kosu7], false), /^hata sınırı: hata-siniri: C TypeError/);
+  assert.equal(hataSiniriHatasi([kosu7], false).includes('\n'), false);
+  // Konsol satırı kaçsa da sayfadaki başlık yeter.
+  assert.match(hataSiniriHatasi([], true), /^hata sınırı: /);
+  // Hata sınırı yoksa adım olduğu gibi kalır.
+  assert.equal(hataSiniriHatasi(['pageerror: findNodeHandle is not supported on web.'], false), null);
+  assert.equal(hataSiniriHatasi([], false), null);
+  assert.equal(tr.genel.hataBaslik, 'Bir şeyler ters gitti');
 });

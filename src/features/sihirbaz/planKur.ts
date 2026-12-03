@@ -6,10 +6,18 @@
 // #582: dağıtım sırası önce oy, sonra il listesi sırası, sonra yakınlık; açılış saatine göre kapalı günler atlanır. Oy, sıra ve
 // saatleri çağıran verir (planUygula); verilmezse eski davranış. Bu fonksiyon saf; "Planı kur" (planUygula) tarihli seyahatte
 // önbellekte saati olmayan mekanlar için ⌈N/25⌉ places-light 'saat' isteği atar (24 sa önbellek, 4 sn süre sınırı).
+// #1059: yürüme mesafesindeki (≤ 800 m ya da ≤ 10 dk, `yakinMi`) yerler bir "yakın küme"dir ve aynı güne birlikte girer;
+// küme bölünmez, günün kapasitesi yetmezse kümenin en uzak yeri (ilk yerleşene göre) dışarıda kalıp sonraki güne geçer. Bir
+// yer kapalı olduğu için başka güne giderse kümesindeki yakınlar da (o gün kapalı değillerse) onunla gider. Gün içi sıra en
+// kısa yol (`varsayilanSira`: en yakın komşu + 2-opt). Gün kapasitesi Plan sekmesiyle aynı ölçü: 8 sa (`GUN_KAPASITE_SA`).
 import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
+import { t } from '@/i18n';
 import { konumu, konumVar } from '@/lib/konum';
-import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, GUN_KAPASITE_SA, kestirimTaksiSn, kestirimYuruyusSn, planliDk, TAKSI_ESIGI_SN } from '@/schedule/tempo';
+import { varsayilanSira } from '@/schedule/siralama';
+import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, GUN_KAPASITE_SA, kestirimTaksiSn, kestirimYuruyusSn, planliDk, TAKSI_ESIGI_SN, yakinMi } from '@/schedule/tempo';
+
+export { yakinMi, YAKIN_ESIGI_DK, YAKIN_ESIGI_M } from '@/schedule/tempo';
 
 /**
  * #318: `lat`/`lng` null = Google koordinatı boşalmış mekan; yol hesabına girmez, sıranın sonuna eklenir.
@@ -21,13 +29,30 @@ export type KonumluMekan = PlanMekani & Konum;
 /** #200: `kapasiteDk` verilirse o günün penceresi (başlangıç–bitiş); yoksa ortak kapasite. #582: `haftaGunu` Google hafta günü (0 = Pazar); tarihsiz günde yok. */
 export type PlanGunu = { id: string; index: number; kapasiteDk?: number; haftaGunu?: number | null };
 
-/** 10:00–19:00. */
-export const GUN_KAPASITESI_DK = 9 * 60;
+/** #1059 KK6: Plan sekmesinin gün ölçüsüyle aynı (`GUN_KAPASITE_SA`, 8 sa): Planı kur hiçbir günü bundan fazla doldurmaz. */
+export const GUN_KAPASITESI_DK = GUN_KAPASITE_SA * 60;
 /** İki mekan arası kuş uçuşu bu kadar ya da azsa aynı bölge (yürüme mesafesi, ~20 dk). */
 export const BOLGE_ESIGI_M = 1500;
 
 export type PlanGunSonucu = { gunId: string; index: number; mekanlar: PlanMekani[]; ziyaretDk: number; yolDk: number; arabaBacagi: number };
-export type PlanSonucu = { gunler: PlanGunSonucu[]; atanmamis: PlanMekani[]; bolgeSayisi: number };
+/**
+ * #1059 KK5: "Neden bu gün?" — `kapali`: yer kapalı olduğu için sıradaki gününe değil `gunIndex`. güne kondu; `yakinlar`
+ * onunla aynı güne taşınan yakın küme komşuları (kimlik). Yalnız taşınma olduysa yazılır.
+ */
+export type PlanGerekcesi = { tur: 'kapali'; gunIndex: number; yakinlar: string[] };
+export type PlanSonucu = { gunler: PlanGunSonucu[]; atanmamis: PlanMekani[]; bolgeSayisi: number; gerekceler: Map<string, PlanGerekcesi> };
+
+/**
+ * #1059 KK5: "Neden bu gün?" satırı — "Kapalı olduğu için 2. güne, yakınındaki Kubbealtı ile". `ad` komşunun görünen adını
+ * verir (bilinmiyorsa null: sayıyla yazılır). Metinler `plan.nedenBuGun`.
+ */
+export function gerekceMetni(g: PlanGerekcesi, ad: (id: string) => string | null | undefined): string {
+  if (g.yakinlar.length === 0) return t('plan.nedenBuGun.kapali', { n: g.gunIndex });
+  const ilk = ad(g.yakinlar[0]);
+  if (!ilk) return t('plan.nedenBuGun.kapaliYakinSayi', { n: g.gunIndex, k: g.yakinlar.length });
+  if (g.yakinlar.length === 1) return t('plan.nedenBuGun.kapaliYakin', { n: g.gunIndex, ad: ilk });
+  return t('plan.nedenBuGun.kapaliYakinlar', { n: g.gunIndex, ad: ilk, k: g.yakinlar.length - 1 });
+}
 
 /** Bacak: kuş uçuşu yürüyüş tahmini; 40 dk'yı aşarsa araç tahmini (Program'ın 40 dk kuralı). Dakika kesirli (yuvarlama yok). */
 export function bacakDk(a: Konum, b: Konum): { dk: number; araba: boolean } {
@@ -54,11 +79,20 @@ export function sonKonum(liste: PlanMekani[], yedek: Konum | null): Konum | null
 
 /** Tek bağlantılı kümeleme: eşiğin altındaki her çift aynı bölgede (birleşim-bul). Sıra girdiyle kararlı. */
 export function bolgeler<T extends KonumluMekan>(mekanlar: T[], esikM = BOLGE_ESIGI_M): T[][] {
+  return kumele(mekanlar, (a, b) => mesafeM(a, b) <= esikM);
+}
+
+/** #1059 KK1: yakın kümeler — yürüme mesafesindeki (`yakinMi`) her çift aynı kümede (tek bağlantılı). Sıra girdiyle kararlı. */
+export function yakinKumeler<T extends KonumluMekan>(mekanlar: T[]): T[][] {
+  return kumele(mekanlar, yakinMi);
+}
+
+function kumele<T extends KonumluMekan>(mekanlar: T[], bagli: (a: T, b: T) => boolean): T[][] {
   const ata = mekanlar.map((_, i) => i);
   const kok = (i: number): number => (ata[i] === i ? i : (ata[i] = kok(ata[i])));
   for (let i = 0; i < mekanlar.length; i++) {
     for (let j = i + 1; j < mekanlar.length; j++) {
-      if (mesafeM(mekanlar[i], mekanlar[j]) <= esikM) ata[kok(j)] = kok(i);
+      if (bagli(mekanlar[i], mekanlar[j])) ata[kok(j)] = kok(i);
     }
   }
   const gruplar = new Map<number, T[]>();
@@ -163,8 +197,8 @@ function secimSuresi(mekanlar: PlanMekani[]): { dk: number; bolgeSayisi: number 
  * #1038 KK1: `saat` alt çubuğun "{dolu} / {toplam} sa" metnindeki dolu saat — seçimin süresi (ziyaret + yol) saate yuvarlı, en
  * az 1 (seçim boşsa 0). Gösterim tek ölçüyle: gün = `GUN_KAPASITE_SA` (8 sa, Plan sekmesinin gün kartı ve kanvas
  * `nDoluluk1038`); metin, "dolu" eşiği ve çubuklar bu ölçüden. Metin "{toplam} / {toplam} sa"ya ulaşınca gün sayısı dolu
- * sayılır (çubuklar %100), yani "16 / 16 sa" ya da "17 / 16 sa" görünmez. Taşma ("K yer sığmıyor") bundan bağımsız, Plan
- * kur'un dağıtımından (`GUN_KAPASITESI_DK`, 9 sa) gelir.
+ * sayılır (çubuklar %100), yani "16 / 16 sa" ya da "17 / 16 sa" görünmez. Taşma ("K yer sığmıyor") Plan kur'un dağıtımından
+ * gelir; #1059 KK6'dan beri onun gün kapasitesi de aynı ölçü (`GUN_KAPASITESI_DK` = 8 sa).
  */
 export function gunDolulugu(mekanlar: PlanMekani[], gunSayisi: number): { dolu: number; saat: number; cubuklar: number[] } {
   const dk = mekanlar.length ? secimSuresi(mekanlar).dk : 0;
@@ -232,7 +266,7 @@ function dagit(
   });
   const gezme = gezmeSirasi(mekanlar, bas);
   const { bolgeSayisi } = gezme;
-  const { sira, degisti } = oncelikSirasi(gezme.sira);
+  const { sira } = oncelikSirasi(gezme.sira);
   const atanmamis: PlanMekani[] = [];
   const gunBasi = dolu.map((d) => d.son);
   const sayi = sirali.map((g) => secenek.mevcut?.get(g.id)?.length ?? 0);
@@ -279,8 +313,6 @@ function dagit(
     const bSon = son ? bolgeNo.get(son.id) : undefined;
     return b != null && bSon != null && b !== bSon && bolgeBoyu[b] >= 2;
   };
-  /** Kota aşımıyla eklenen günler: gün içi sıra sonunda en yakın komşuyla düzeltilir. */
-  const tasanGunler = new Set<number>();
   /** Sığıyorsa `k`. güne ekler. */
   const yerlestir = (m: PlanMekani, k: number): boolean => {
     const onceki = dolu[k].son;
@@ -295,16 +327,152 @@ function dagit(
     sayi[k] += 1;
     return true;
   };
+  // #1059 KK1: yeni yerlerin yakın kümeleri (yürüme mesafesi). Konumsuz yer kümeye girmez. Bir yer güne konunca kümesinin
+  // yerleşmemiş üyeleri de (gezme sırasıyla) aynı güne girer. #665: günler yine kotayla dengelenir; küme günün kalan kotasından
+  // büyükse yalnız gün sınırı çevresindeki en büyük boşluktan bölünür (`kesim`): doğrudan dip dibe ikililer ancak bütün aday
+  // boşluklar dip dibeyse (ör. 600 m arayla zincir) ayrılır, dev küme tek güne yığılmaz.
+  const siraNo = new Map(sira.map((x, i) => [x.id, i]));
+  const kumeNo = new Map<string, number>();
+  const kumeler = yakinKumeler(mekanlar.filter((m): m is KonumluMekan => konumVar(m)));
+  kumeler.forEach((k, i) => k.forEach((x) => kumeNo.set(x.id, i)));
+  const yerlesen = new Set<string>();
+  /** #1059: sırası gelip hiçbir güne giremeyen yerler; sonradan bir komşunun bloğuyla güne girmez (hem planda hem "sığmıyor"da görünmesin). */
+  const sigmayan = new Set<string>();
+  const gerekceler = new Map<string, PlanGerekcesi>();
+  /** `m`'nin henüz yerleşmemiş küme komşuları. */
+  const esleri = (m: PlanMekani): KonumluMekan[] => {
+    const no = kumeNo.get(m.id);
+    return no == null ? [] : kumeler[no].filter((x) => x.id !== m.id && !yerlesen.has(x.id) && !sigmayan.has(x.id));
+  };
+  /** #1059 KK2: `x`'e doğrudan yürüme mesafesinde olup `k`. gün kapalı olan, yerleşmemiş küme komşuları. */
+  const kapaliKomsular = (x: PlanMekani, k: number): KonumluMekan[] => {
+    const kx = konumu(x);
+    return kx ? esleri(x).filter((y) => gundeKapali(y, sirali[k]) && yakinMi(kx, y)) : [];
+  };
+  /** `m`, `j`. güne (kapalılık, ~7 saat, kota ve kapasiteyle) girebilir mi. */
+  const gunUygun = (m: PlanMekani, j: number): boolean => {
+    if (gundeKapali(m, sirali[j]) || doluGun[j] || sayi[j] >= kota[j]) return false;
+    const onceki = dolu[j].son;
+    return dolu[j].dk + (onceki ? bacakVarsa(onceki, m).dk : 0) + m.dakika <= (sirali[j].kapasiteDk ?? kapasite);
+  };
+  /**
+   * #1059 KK2: `k`. gün `m`'nin doğrudan yakınındaki bir yere kapalıysa ve imleçten sonra ikisinin de açık olduğu, kotası ve
+   * kapasitesi uygun bir gün varsa `k` atlanır: kapalı yer taşınırken yakını da onunla taşınır.
+   */
+  const esKapali = (m: PlanMekani, k: number, g0: number): boolean => {
+    const kapalilar = kapaliKomsular(m, k);
+    if (kapalilar.length === 0) return false;
+    return sirali.some((gun, j) => j >= g0 && j !== k && gunUygun(m, j) && kapalilar.every((x) => !gundeKapali(x, gun)));
+  };
+  /** `m` ile `k`. güne birlikte gidecek komşular (gezme sırasıyla): o gün kapalı olanlar ve kapalı bir yerin doğrudan yakınları hariç. */
+  const blokUyeleri = (m: PlanMekani, k: number): PlanMekani[] => {
+    if (!konumu(m)) return [m];
+    const es = esleri(m)
+      .filter((x) => !gundeKapali(x, sirali[k]) && kapaliKomsular(x, k).length === 0)
+      .sort((a, b) => siraNo.get(a.id)! - siraNo.get(b.id)!);
+    return [m, ...es];
+  };
+  /**
+   * #1059 KK1 · KK2: `m`'yi `k`. güne, yerleşmemiş küme komşularından en çok `adet - 1` tanesiyle (gezme sırasıyla) koyar;
+   * kapasiteye sığmayan komşu atlanır ve sırası gelince başka güne gider. `dogal`: imlecin günü. KK5: yer, aradaki her günde
+   * kendisi kapalı olduğu için `dogal`dan `k`'ya kaydıysa gerekçe yazılır (yakınlar: onunla gelen doğrudan komşular).
+   */
+  const blokYerlestir = (m: PlanMekani, k: number, dogal: number, adet = Infinity): boolean => {
+    if (!yerlestir(m, k)) return false;
+    yerlesen.add(m.id);
+    const blok: PlanMekani[] = [m];
+    for (const x of blokUyeleri(m, k).slice(1)) {
+      if (blok.length >= adet) break;
+      if (!yerlestir(x, k)) continue;
+      yerlesen.add(x.id);
+      blok.push(x);
+    }
+    for (const x of dogal < k ? blok : []) {
+      let hepKapali = true;
+      for (let d = dogal; d < k; d++) if (!gundeKapali(x, sirali[d])) hepKapali = false;
+      const kx = konumu(x);
+      if (!hepKapali || !kx) continue;
+      const yakinlar = blok.filter((y): y is KonumluMekan => y !== x && konumVar(y) && yakinMi(kx, y) && !gundeKapali(y, sirali[dogal])).map((y) => y.id);
+      gerekceler.set(x.id, { tur: 'kapali', gunIndex: sirali[k].index, yakinlar });
+    }
+    return true;
+  };
+  /** `k`. günden sonra kalan kotası en çok olan günün boş kotası. */
+  const sonrakiBos = (k: number) => Math.max(0, ...kota.map((n, j) => (j > k ? n - sayi[j] : 0)));
+  /**
+   * #665 · #1059 KK1: `k`. güne `m`'nin bloğundan kaç yer girsin. Blok günün kalan kotasına (r) sığıyorsa hepsi. Bir fazlaysa
+   * ve kesim yerleri dip dibeyse kota 1 aşılır (aşım sonraki günlerden düşülür, `kotaDengele`): kapalılık taşımasında (KK2)
+   * ve dip dibe ikilide (r = 1) her zaman, yoksa sonraki bir günde en az 3 boş kota varsa (o gün bir ikiliyi yine alabilsin).
+   * Değilse gün sınırı r ya da
+   * r − 1 yerden sonraya, aradaki boşluğu en büyük olana konur (eşitlikte r). 0: gün `m`'den önce kapanır (son durağı ile `m`
+   * arası en büyük boşluk).
+   */
+  const kesim = (m: PlanMekani, k: number, kapaliTasima = false): number => {
+    const r = kota[k] - sayi[k];
+    const uyeler = blokUyeleri(m, k);
+    if (uyeler.length <= r) return uyeler.length;
+    if (uyeler.length === r + 1) {
+      const dipDibe = [r - 1, r].every((c) => {
+        const a = c === 0 ? null : konumu(uyeler[c - 1]);
+        const b = konumu(uyeler[c]);
+        return c === 0 || (a && b && yakinMi(a, b));
+      });
+      if (kapaliTasima || (dipDibe && (r === 1 || sonrakiBos(k) >= 3))) return r + 1;
+    }
+    const son = sayi[k] > 0 ? dolu[k].son : null;
+    // KK1b: zincir en uzun bağından bölünür (aday iki kesim yerinden boşluğu büyük olan; eşitlikte gün kotası kadar dolar).
+    const bosluk = (c: number): number => {
+      const a = c === 0 ? son : konumu(uyeler[c - 1]);
+      const b = konumu(uyeler[c]);
+      return a && b ? mesafeM(a, b) : 0;
+    };
+    let en = r;
+    if (r - 1 >= 0 && (r - 1 > 0 || son) && bosluk(r - 1) > bosluk(r)) en = r - 1;
+    return en;
+  };
+  /** #665: `k`. günün kota aşımı, sonraki günlerden boş kotası en çok olandan (eşitlikte en sondakinden) düşülür; toplam korunur. */
+  const kotaDengele = (k: number) => {
+    for (let fazla = sayi[k] - kota[k]; fazla > 0; fazla--) {
+      kota[k] += 1;
+      let en = -1;
+      // Yalnız en az 2 boş kotası olan günden (o gün boş kalmasın).
+      for (let j = k + 1; j < kota.length; j++) if (kota[j] - sayi[j] >= 2 && (en < 0 || kota[j] - sayi[j] >= kota[en] - sayi[en])) en = j;
+      if (en < 0) break;
+      kota[en] -= 1;
+    }
+  };
+  /** `k`. günü erken kapatır: kalan kotası sonraki günlerden kotası en az olana (eşitlikte erkene) birer birer geçer. */
+  const erkenKapat = (k: number) => {
+    for (let kalan = kota[k] - sayi[k]; kalan > 0 && k + 1 < kota.length; kalan--) {
+      let en = k + 1;
+      for (let j = k + 2; j < kota.length; j++) if (kota[j] < kota[en]) en = j;
+      kota[en] += 1;
+    }
+    kota[k] = sayi[k];
+  };
   let g = 0;
   for (const m of sira) {
+    // #1059 KK1: küme komşusuyla birlikte zaten yerleşti.
+    if (yerlesen.has(m.id)) continue;
     let yerlesti = false;
+    const km = konumu(m);
+    // #1059 KK1: günlerde zaten olan bir durağa yürüme mesafesindeyse önce o güne. #903: ~7 saati geçmiş gün yeni yer almaz;
+    // #665: kotası dolan gün de almaz.
+    if (km) {
+      for (let k = 0; k < sirali.length && !yerlesti; k++) {
+        if (doluGun[k] || sayi[k] >= kota[k] || gundeKapali(m, sirali[k]) || !mevcutKonumlar[k].some((x) => yakinMi(x, km))) continue;
+        yerlesti = blokYerlestir(m, k, k, Math.max(1, kesim(m, k)));
+        if (yerlesti) kotaDengele(k);
+      }
+    }
     // İmleç yalnız mekan yerleşince ilerler: sığmayan mekan (boş güne bile) önceki günün kalan kapasitesini boşa harcatmaz.
     // #582 KK2: kapalı olduğu gün atlanır ama imleci ilerletmez (o gün başka mekanlara açık kalır).
-    // #665: kotası dolan gün atlanır (gezme sırası günlere ardışık bölünür; küme günlere yayılır).
+    // #665: kotası dolan gün atlanır (gezme sırası günlere ardışık bölünür).
     let ilkKapali = -1;
-    for (let k = g; k < sonuc.length; k++) {
+    for (let k = g; k < sonuc.length && !yerlesti; k++) {
       // #903 KK3: boş gün varken uzak dolu gün kapalı gün gibi atlanır (imleç ilerlemez; yakın yerler o güne girebilir).
-      if (gundeKapali(m, sirali[k]) || uzakMevcut(m, k)) {
+      // #1059 KK2: doğrudan yakınına kapalı gün de (ikisi açık oldukları güne birlikte gider).
+      if (gundeKapali(m, sirali[k]) || uzakMevcut(m, k) || esKapali(m, k, g)) {
         if (ilkKapali < 0) ilkKapali = k;
         continue;
       }
@@ -314,7 +482,17 @@ function dagit(
         kota[k + 1] += 1;
         continue;
       }
-      if (yerlestir(m, k)) {
+      // #1059: küme günün kalan kotasından büyükse gün sınırı en büyük boşluğa (0: gün burada kapanır).
+      const adet = kesim(m, k, ilkKapali >= 0);
+      if (adet === 0) {
+        erkenKapat(k);
+        continue;
+      }
+      // KK1b: gün sınırı kotadan önceki boşluğa kaydıysa (küme kotadan büyük ve kesim < r) gün kesimden sonra kapanır.
+      const kesildi = adet < kota[k] - sayi[k] && adet < blokUyeleri(m, k).length;
+      if (blokYerlestir(m, k, g, adet)) {
+        kotaDengele(k);
+        if (kesildi) erkenKapat(k);
         yerlesti = true;
         g = ilkKapali >= 0 ? ilkKapali : k;
         break;
@@ -323,30 +501,28 @@ function dagit(
       if (dolu[k].dk === 0) break;
     }
     // #665: kotalı günlere (kapalı gün ya da kapasite yüzünden) giremediyse kota aşılır: açık ve sığan, en az duraklı gün;
-    // eşitlikte son noktası mekana en yakın gün.
+    // eşitlikte son noktası mekana en yakın gün. #1059 KK2: önce komşularının da açık olduğu günler.
     if (!yerlesti && yerlesebilir.has(m.id)) {
-      const km = konumu(m);
       const uzaklik = (k: number) => (km && dolu[k].son ? mesafeM(dolu[k].son!, km) : Infinity);
+      const esKapaliSayisi = (k: number) => kapaliKomsular(m, k).length;
       const adaylar = sirali
         .map((_, k) => k)
         .filter((k) => !gundeKapali(m, sirali[k]))
-        .sort((a, b) => sayi[a] - sayi[b] || uzaklik(a) - uzaklik(b) || a - b);
+        .sort((a, b) => esKapaliSayisi(a) - esKapaliSayisi(b) || sayi[a] - sayi[b] || uzaklik(a) - uzaklik(b) || a - b);
       // #903 KK3: önce dengeli kurala uyan günler; hiçbirine sığmazsa eskisi gibi.
-      const k = adaylar.filter((x) => !uzakMevcut(m, x)).find((x) => yerlestir(m, x)) ?? adaylar.find((x) => yerlestir(m, x));
-      if (k != null) {
-        yerlesti = true;
-        tasanGunler.add(k);
-      }
+      // Kota aşımında blok en çok ikili (doğrudan dip dibe komşusuyla); küme kotası olmayan güne yığılmaz.
+      const k = adaylar.filter((x) => !uzakMevcut(m, x)).find((x) => blokYerlestir(m, x, g, 2)) ?? adaylar.find((x) => blokYerlestir(m, x, g, 2));
+      if (k != null) yerlesti = true;
     }
-    if (!yerlesti) atanmamis.push(m);
+    if (!yerlesti) {
+      atanmamis.push(m);
+      sigmayan.add(m.id);
+    }
   }
-  // #582 KK1: öncelik sırası yakınlığı bozduysa gün içi sıra yeniden en yakın komşu (günün son noktasından); kapasiteyi
-  // aşarsa öncelik sırası kalır.
-  // #665: kota aşımıyla mekan eklenen gün de yeniden dizilir.
-  sonuc.forEach((s, k) => {
-    if (degisti || tasanGunler.has(k)) gunIciYakinlik(s, gunBasi[k], sirali[k].kapasiteDk ?? kapasite, dolu[k].dk);
-  });
-  return { gunler: sonuc, atanmamis, bolgeSayisi };
+  // #1059 KK3: gün içi sıra en kısa yol (en yakın komşu + 2-opt, `varsayilanSira`); yeni yerler günün mevcut duraklarının
+  // ardından, son noktadan (ya da otelden) dizilir. Kapasiteyi aşarsa yerleşme sırası kalır.
+  sonuc.forEach((s, k) => gunIciEnKisa(s, gunBasi[k], sirali[k].kapasiteDk ?? kapasite, dolu[k].dk));
+  return { gunler: sonuc, atanmamis, bolgeSayisi, gerekceler };
 }
 
 /**
@@ -366,11 +542,19 @@ export function gunKotalari(mevcutSayi: number[], yeni: number): number[] {
   return kota;
 }
 
-/** Yeni mekanları en yakın komşu sırasına dizer; yol yeniden hesaplanır. Toplam `kapasite`yi aşarsa dokunulmaz. */
-function gunIciYakinlik(s: PlanGunSonucu, bas: Konum | null, kapasite: number, doluDk: number) {
+/**
+ * #1059 KK3: yeni mekanları en kısa yol sırasına dizer (`varsayilanSira`: `bas`tan en yakın komşu + 2-opt; `bas` yoksa en
+ * batıdaki yer sabit başlangıç). Konumsuzlar sonda. Yol yeniden hesaplanır; toplam `kapasite`yi aşarsa dokunulmaz.
+ */
+function gunIciEnKisa(s: PlanGunSonucu, bas: Konum | null, kapasite: number, doluDk: number) {
   if (s.mekanlar.length < 2) return;
-  const konumlu = s.mekanlar.filter((m): m is KonumluMekan => konumVar(m));
-  const yeni = [...enYakinKomsu(konumlu, bas), ...s.mekanlar.filter((m) => !konumVar(m))];
+  const konumlu = enYakinKomsu(
+    s.mekanlar.filter((m): m is KonumluMekan => konumVar(m)),
+    bas,
+  );
+  const nokta = (i: number): Konum => (i < 0 ? bas! : konumlu[i]);
+  const sira = varsayilanSira(konumlu.length, (a, b) => mesafeM(nokta(a), nokta(b)), bas != null, 'yok').map((i) => konumlu[i]);
+  const yeni = [...sira, ...s.mekanlar.filter((m) => !konumVar(m))];
   const yol = (liste: PlanMekani[]) => {
     let dk = 0;
     let araba = 0;

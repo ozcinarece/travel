@@ -102,21 +102,21 @@ describe('#582 KK1 dağıtım önceliği: oy → il listesi sırası → yakınl
 });
 
 describe('#582 KK2 kapalı gün atlama', () => {
-  it('Pazartesi kapalı mekan Pazartesi gününe konmaz, ertesi açık güne geçer', () => {
+  it('Pazartesi kapalı mekan Pazartesi gününe konmaz, ertesi açık güne geçer; #1059 KK2: dip dibe komşusu da onunla', () => {
     const muze = { ...o1, kapaliGunler: [PZT] };
     const p = planKur([muze, o2], gunlerTarihli);
-    expect(ids(p.gunler[0].mekanlar)).toEqual(['o2']);
-    expect(ids(p.gunler[1].mekanlar)).toEqual(['o1']);
+    expect(ids(p.gunler[0].mekanlar)).toEqual([]);
+    expect(ids(p.gunler[1].mekanlar).sort()).toEqual(['o1', 'o2']);
     expect(p.atanmamis).toEqual([]);
   });
 
   it('kapalı gün imleci ilerletmez: sonraki mekanlar yine Pazartesi gününe girebilir', () => {
     const muze = { ...o1, kapaliGunler: [PZT] };
-    // #665: günler dengeli (3 mekan / 3 gün → birer); müze Salı'ya, ardından gelen o2 yine Pazartesi'ye.
+    // Müze (ve #1059 KK2: dip dibe komşusu o2) Salı'ya; ardından gelen s1 yine Pazartesi'ye.
     const p = planKur([muze, o2, s1], gunlerTarihli);
-    expect(ids(p.gunler[0].mekanlar)).toEqual(['o2']);
-    expect(ids(p.gunler[1].mekanlar)).toEqual(['o1']);
-    expect(ids(p.gunler[2].mekanlar)).toEqual(['s1']);
+    expect(ids(p.gunler[0].mekanlar)).toEqual(['s1']);
+    expect(ids(p.gunler[1].mekanlar).sort()).toEqual(['o1', 'o2']);
+    expect(ids(p.gunler[2].mekanlar)).toEqual([]);
   });
 
   it('bütün günlerde kapalıysa atanmamış kalır', () => {
@@ -130,8 +130,8 @@ describe('#582 KK2 kapalı gün atlama', () => {
     const saatsiz = planKur([o1, o2], gunlerTarihli);
     const eski = planKur([o1, o2], gunlerTarihli.map(({ id, index }) => ({ id, index })));
     expect(saatsiz).toEqual(eski);
-    // #665: 2 mekan / 3 gün → 1-1-0 (gezme sırasıyla).
-    expect(saatsiz.gunler.map((g) => g.mekanlar.length)).toEqual([1, 1, 0]);
+    // #1059: dip dibe 2 mekan bölünmez → 2-0-0.
+    expect(saatsiz.gunler.map((g) => g.mekanlar.length)).toEqual([2, 0, 0]);
     const tarihsiz = planKur([{ ...o1, kapaliGunler: [PZT] }, o2], gunlerTarihli.map(({ id, index }) => ({ id, index })));
     expect(tarihsiz.gunler.map((g) => ids(g.mekanlar))).toEqual(eski.gunler.map((g) => ids(g.mekanlar)));
     expect(tarihsiz.atanmamis).toEqual([]);

@@ -13,6 +13,9 @@ import path from 'node:path';
 
 import type { Locator, Page } from '@playwright/test';
 
+import tr from '../../src/i18n/tr.json';
+import { hataSiniriHatasi } from './yardimcilar.mjs';
+
 export type Durum = 'tamam' | 'hata' | 'atlandi';
 
 export type Adim = {
@@ -145,6 +148,19 @@ export class Kayit {
       }
     }
     await bekle(150);
+    // #1070 KK2: hata sınırına düşen adım "tamam" sayılmaz (koşu 7: Plan › 1. gün çöktü, adım tamam yazıldı).
+    if (a.durum === 'tamam') {
+      const baslik = await this.page
+        .getByText(tr.genel.hataBaslik, { exact: true })
+        .filter({ visible: true })
+        .count()
+        .catch(() => 0);
+      const siniri = hataSiniriHatasi(this.konsol, baslik > 0);
+      if (siniri) {
+        a.durum = 'hata';
+        a.hata = gizle(siniri, true);
+      }
+    }
     a.konsol_hatalari = [...new Set(this.konsol)].slice(0, 20);
     const dosya = `${String(a.no).padStart(2, '0')}-${senaryo}-${slug(ad)}.png`;
     try {
