@@ -362,8 +362,15 @@ function dagit(
   const esKapali = (m: PlanMekani, k: number, g0: number): boolean => {
     const kapalilar = kapaliKomsular(m, k);
     if (kapalilar.length === 0) return false;
+    // #1087 KK1: atlama yalnız `k`. günün kalan kotası (bu yerin payı hariç) başka yerlerle dolabiliyorsa: yoğun kümede hemen
+    // her yerin kapalı bir komşusu olduğundan gün yoksa boş (ya da tek yerle) kalır, yerler sonraki günlere yığılır. Yerin
+    // kendisi `k`. gün kapalıysa imleç döngüsü onu yine her zaman atlar.
+    if (digerAlabilir(m, k) < kota[k] - sayi[k] - 1) return false;
     return sirali.some((gun, j) => j >= g0 && j !== k && gunUygun(m, j) && kapalilar.every((x) => !gundeKapali(x, gun)));
   };
+  /** #1087: `m` dışında, henüz yerleşmemiş ve `k`. güne kapalılık kuralına (kendisi ya da doğrudan yakını) takılmadan girebilecek yer sayısı. */
+  const digerAlabilir = (m: PlanMekani, k: number): number =>
+    sira.filter((x) => x.id !== m.id && yerlesebilir.has(x.id) && !yerlesen.has(x.id) && !sigmayan.has(x.id) && !gundeKapali(x, sirali[k]) && kapaliKomsular(x, k).length === 0).length;
   /** `m` ile `k`. güne birlikte gidecek komşular (gezme sırasıyla): o gün kapalı olanlar ve kapalı bir yerin doğrudan yakınları hariç. */
   const blokUyeleri = (m: PlanMekani, k: number): PlanMekani[] => {
     if (!konumu(m)) return [m];
