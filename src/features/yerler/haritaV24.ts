@@ -151,7 +151,8 @@ export function oneriSayisi(satirlar: readonly { place_id: string }[], listede: 
  * KK2 · KK3 · KK5: hap satırı. İlk hap elle gezinmede "Bu alanda · N" (N = görünen alanın öneri sayısı, `alanSayisi`), değilse
  * "Tüm {il} · N". `ilAdi` yoksa (KK10: il listesi olmayan yer) yalnız "Bu alanda · N" ve bölge yok. Bölgeler seçili kategoriden
  * geçen yerlerle (`gecenler`); geçen yeri olmayan bölge gösterilmez. #1038 KK2: sayı, o hap seçiliyken listedeki öneri sayısı
- * (`oneriSayisi`: listede olan düşer, konumsuz yer de sayılır).
+ * (`oneriSayisi`: listede olan düşer, konumsuz yer de sayılır). #1051 KK1: önerisi kalmayan (sayı 0, ör. bütün yerleri eklendi)
+ * bölge hapı gösterilmez; "Tüm {il}" ve "Bu alanda" 0'da da kalır.
  */
 export function bolgeHapSatiri(p: {
   bolgeler: readonly Bolge[];
@@ -173,9 +174,8 @@ export function bolgeHapSatiri(p: {
   const ilk: BolgeHapi24 = p.elle || !p.ilAdi ? { id: 'alan', metin: t('kesfet.v24.buAlanda', { n: p.alanSayisi }), sayi: p.alanSayisi, noktalar: [] } : tumHap(p.ilAdi);
   if (!p.ilAdi) return [ilk];
   const bolgeler = p.bolgeler.flatMap((b): BolgeHapi24[] => {
-    const satirlar = bolgedekiler(p.gecenler, [b], b.id);
-    if (satirlar.length === 0) return [];
-    const sayi = oneriSayisi(satirlar, listede);
+    const sayi = oneriSayisi(bolgedekiler(p.gecenler, [b], b.id), listede);
+    if (sayi === 0) return [];
     return [{ id: b.id, metin: t('kesfet.v24.bolge', { ad: b.ad, n: sayi }), sayi, noktalar: noktalar(b.yerler) }];
   });
   // Elle gezinmede "Tüm {il}"e dönüş hapı ikinci sırada kalır (KK3: "Tüm {il}"e basınca geri döner).
@@ -184,7 +184,8 @@ export function bolgeHapSatiri(p: {
 }
 
 /**
- * KK2 · KK5: seçili bölge hap satırında yoksa (kategori değişti, bölgenin sayısı 0 oldu) seçim "Tüm {il}"e döner.
+ * KK2 · KK5: seçili bölge hap satırında yoksa (kategori değişti, bölgenin sayısı 0 oldu; #1051 KK1: bölgenin bütün yerleri
+ * eklendi) seçim "Tüm {il}"e döner.
  */
 export function gecerliBolge(secili: string, haplar: readonly Pick<BolgeHapi24, 'id'>[]): string {
   return secili === 'tum' || haplar.some((h) => h.id === secili) ? secili : 'tum';

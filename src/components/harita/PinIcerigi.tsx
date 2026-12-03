@@ -606,7 +606,7 @@ function Kuyruk({ pin }: { pin: HaritaPini }) {
   const g = kuyrukGeometrisi(pin.kuyruk);
   return (
     <View testID="pin-kuyruk" style={{ width: g.en, height: g.boy }} collapsable={false} pointerEvents="none">
-      {g.cizgi.en > 0 && g.cizgi.boy > 0 ? <View testID="pin-kuyruk-cizgi" style={[s.kuyrukCizgi, { left: g.cizgi.x, top: g.cizgi.y, width: g.cizgi.en, height: g.cizgi.boy }]} /> : null}
+      {g.cizgi.en > 0 && g.cizgi.boy > 0 ? <View testID="pin-kuyruk-cizgi" style={[s.kuyrukCizgi, { left: g.cizgi.x, top: g.cizgi.y, width: g.cizgi.en, height: g.cizgi.boy }, g.cizgi.aci !== 0 && { transform: [{ rotate: `${g.cizgi.aci}deg` }] }]} /> : null}
       <View testID="pin-kuyruk-nokta" style={[s.kuyrukNokta, { left: g.nokta.x - KUYRUK_NOKTA / 2, top: g.nokta.y - KUYRUK_NOKTA / 2 }]} />
     </View>
   );

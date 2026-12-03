@@ -259,7 +259,7 @@ describe('#1057 D2: hiçbir zoomda iki pin üst üste binmez (hap ve seçili kut
     }
   });
 
-  it('rastgele 1000 dağılım (2–14 pin, 120 pt kutu, %20 tikli, her birinde bir pin seçili): çökmez; seçili olmayanlar ≥ 26 pt, hap hiçbir şeye binmez; seçili pin komşuya ≥ 23 pt, kuralı en çok 2 / 1000 dağılımda esner', () => {
+  it('rastgele 1000 dağılım (2–14 pin, 120 pt kutu, %20 tikli, her birinde bir pin seçili): çökmez; seçili olmayanlar ≥ 26 pt, hap hiçbir şeye binmez; seçili pin de komşuya ≥ 26 pt, seçili kutu hapa binmez (#1093: 0 / 1000)', () => {
     let tohum = 1057;
     const rastgele = () => {
       tohum = (tohum * 16807) % 2147483647;
@@ -278,9 +278,9 @@ describe('#1057 D2: hiçbir zoomda iki pin üst üste binmez (hap ve seçili kut
       cakismaYok({ ...a, pinler: a.pinler.filter((p) => p.id !== secili) });
       if (seciliIhlali(a, secili)) seciliIhlalleri += 1;
     }
-    // Seçili pin: 26 pt içinde hiç boş yer yoksa (D3: komşular kaymaz, hap en çok 100 pt kayar) en az binen yere gider; bu
-    // tohumda 1000 dağılımda 1 kez (seçili kutu hapa 1 pt'den az değiyor). Sınır: en çok 2 / 1000, komşuya hiçbir zaman < 23 pt.
-    expect(seciliIhlalleri).toBeLessThanOrEqual(2);
+    // Seçili pin: 26 pt içinde boş yer yoksa 52 pt'ye kadar gider; hap 100 pt içinde 10 pt ızgarada yer arar (#1093 KK4). Bu
+    // tohumda ihlal yok (#1057'de 1 / 1000).
+    expect(seciliIhlalleri).toBe(0);
   });
 });
 

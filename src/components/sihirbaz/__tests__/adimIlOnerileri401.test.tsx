@@ -138,9 +138,8 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     r.rerender(<AdimIlOnerileri seyahat={SEYAHAT} yerler={yerler} havuz={yeni} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} />);
     expect(screen.getByText('Tüm Bolu · 4')).toBeTruthy();
     expect(screen.getByText("Bolu'da 4 öneri")).toBeTruthy();
-    // Bölge hapı (Mengen: yalnız p2) seçiliyken de aynı: "Mengen · 0" ↔ "Mengen'de 0 öneri".
-    fireEvent.press(screen.getByText('Mengen · 0'));
-    expect(screen.getByText("Mengen'de 0 öneri")).toBeTruthy();
+    // #1051 KK1: bölge hapının (Mengen: yalnız p2) önerisi 0'a düştü: hap gizlenir ("Mengen · 0" yok).
+    expect(screen.queryByText(/^Mengen · /)).toBeNull();
   });
 
   it('#964 KK4: mekanlar sorgusu yüklenene kadar (listeHazir false) gelen liste kaydı "bu adımda eklendi" sayılmaz — yüklenince listedeki yer düşer', () => {
