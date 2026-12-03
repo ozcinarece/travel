@@ -365,12 +365,15 @@ function dagit(
     // #1087 KK1: atlama yalnız `k`. günün kalan kotası (bu yerin payı hariç) başka yerlerle dolabiliyorsa: yoğun kümede hemen
     // her yerin kapalı bir komşusu olduğundan gün yoksa boş (ya da tek yerle) kalır, yerler sonraki günlere yığılır. Yerin
     // kendisi `k`. gün kapalıysa imleç döngüsü onu yine her zaman atlar.
-    if (digerAlabilir(m, k) < kota[k] - sayi[k] - 1) return false;
-    return sirali.some((gun, j) => j >= g0 && j !== k && gunUygun(m, j) && kapalilar.every((x) => !gundeKapali(x, gun)));
+    if (!sirali.some((gun, j) => j >= g0 && j !== k && gunUygun(m, j) && kapalilar.every((x) => !gundeKapali(x, gun)))) return false;
+    return digerAlabilir(m, k) >= kota[k] - sayi[k] - 1;
   };
-  /** #1087: `m` dışında, henüz yerleşmemiş ve `k`. güne kapalılık kuralına (kendisi ya da doğrudan yakını) takılmadan girebilecek yer sayısı. */
-  const digerAlabilir = (m: PlanMekani, k: number): number =>
-    sira.filter((x) => x.id !== m.id && yerlesebilir.has(x.id) && !yerlesen.has(x.id) && !sigmayan.has(x.id) && !gundeKapali(x, sirali[k]) && kapaliKomsular(x, k).length === 0).length;
+  /** #1087: `m` dışında, henüz yerleşmemiş ve `k`. güne kapalılık kuralına (kendisi ya da doğrudan yakını) takılmadan girebilecek, küme eşi olmayan yer sayısı. */
+  const digerAlabilir = (m: PlanMekani, k: number): number => {
+    // Küme eşleri sayılmaz: atlanırsa `blokUyeleri` ile `m`'yle birlikte gider, `k`. günü doldurmaz.
+    const blokta = new Set(esleri(m).map((x) => x.id));
+    return sira.filter((x) => x.id !== m.id && !blokta.has(x.id) && yerlesebilir.has(x.id) && !yerlesen.has(x.id) && !sigmayan.has(x.id) && !gundeKapali(x, sirali[k]) && kapaliKomsular(x, k).length === 0).length;
+  };
   /** `m` ile `k`. güne birlikte gidecek komşular (gezme sırasıyla): o gün kapalı olanlar ve kapalı bir yerin doğrudan yakınları hariç. */
   const blokUyeleri = (m: PlanMekani, k: number): PlanMekani[] => {
     if (!konumu(m)) return [m];
