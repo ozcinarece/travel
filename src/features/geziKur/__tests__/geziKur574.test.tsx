@@ -18,7 +18,6 @@ import {
   gittiMetni,
   kaynakRotaMetni,
   sehirEslesmesi,
-  sehirGezileri,
   secimGunVeBaslangic,
   tarihSatiri,
 } from '@/features/geziKur/geziKur';
@@ -185,7 +184,6 @@ describe('#574 saf yardımcılar', () => {
     expect(sehirEslesmesi('İz', mockSehirListesi).sehirler.map((x) => x.id)).toEqual(['s-izm']);
     expect(sehirEslesmesi('Kars', mockSehirListesi)).toEqual({ tam: undefined, sehirler: [] });
     expect(sehirEslesmesi('  ', mockSehirListesi)).toEqual({ tam: undefined, sehirler: [] });
-    expect(sehirGezileri(mockGeziler, [{ id: 's-esk' }]).map((g) => g.id)).toEqual(['esk3', 'esk2']);
     const p = [paylasim('p1', 'u1', 'Ayşe', 'Eskişehir', null), paylasim('p2', 'u2', 'Mert', 'Mardin', null)];
     expect(arkadasRotalari(p, 'eski', { ad: 'Eskişehir' }).map((x) => x.id)).toEqual(['p1']);
     expect(arkadasRotalari(p, 'Mar', undefined).map((x) => x.id)).toEqual(['p2']);

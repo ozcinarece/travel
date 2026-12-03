@@ -164,7 +164,7 @@ function mevcutSeyahat() {
 }
 
 let qc: QueryClient;
-function ac(ilkHedefId?: string | null, ek: { seciciAcik?: boolean; onSeyahatSec?: (id: string) => void } = {}) {
+function ac(ilkHedefId?: string | null, ek: { seciciAcik?: boolean; onSeyahatSec?: (id: string) => void; arkadas?: string } = {}) {
   // gcTime sonsuz: gözlemcisi kalkan sorgu / mutasyon zamanlayıcı kurmaz (jest açık kalmaz).
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
   const onKapat = jest.fn();
@@ -524,5 +524,37 @@ describe('#670 KK4 yeni seyahat şeridinde "bugün" şehrin saatiyle', () => {
     ac(null);
     await sehirHazir();
     expect(screen.getByLabelText(kisaTarih('2027-01-14'))).toBeTruthy();
+  });
+});
+
+describe('#1058 (#574) arkadaşla geliş: "Seyahatime al" seçili yol arkadaşlarına davet gönderir', () => {
+  const davetler = () => mockDb.rpc.filter((r) => r.ad === 'davet_gonder').map((r) => r.args);
+
+  it('yeni seyahat: açılınca arkadaşlara uygulama içi davet gider, sonra Plan açılır', async () => {
+    ac(null, { arkadas: 'u1,u2' });
+    await sehirHazir();
+    fireEvent.press(screen.getByText('Tarih sonra'));
+    fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(davetler()).toEqual([{ p_trip: 'yeni-trip', p_kisiler: ['u1', 'u2'] }]);
+    // Davet seyahat açıldıktan sonra, Plan'a geçmeden önce.
+    expect(mockDb.rpc.map((r) => r.ad).indexOf('davet_gonder')).toBeGreaterThan(mockDb.rpc.map((r) => r.ad).indexOf('geziden_seyahat_ac'));
+  });
+
+  it('mevcut seyahat: aktarımdan sonra o seyahate davet', async () => {
+    mevcutSeyahat();
+    ac('t1', { arkadas: 'u1' });
+    fireEvent.press(await screen.findByText('3 durağı al'));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(davetler()).toEqual([{ p_trip: 't1', p_kisiler: ['u1'] }]);
+  });
+
+  it('arkadaşsız gelişte davet yok', async () => {
+    ac(null);
+    await sehirHazir();
+    fireEvent.press(screen.getByText('Tarih sonra'));
+    fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(davetler()).toEqual([]);
   });
 });

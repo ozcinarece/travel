@@ -123,24 +123,28 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       () => expect(page.getByTestId('nereye-satir-0')).toBeVisible({ timeout: 15_000 }),
     );
   });
-  // #1058: ara satır kalktı; listedeki ilk şehir doğrudan tarih adımını açar (Google'da çözülemezse Nereye'de aranmış).
-  await k.adim('2-kur', 'Şehri seç', async () => {
+  // #1058 KK2: ara satır kalktı; listedeki ilk şehre dokunmak doğrudan tarih adımını açar. Nereye adımı açılırsa KK2 bozuk
+  // sayılır (adım düşer); senaryonun kalanı için şehir bir sonraki adımda Nereye'den seçilir.
+  await k.adim('2-kur', 'Şehri seç: doğrudan tarih', async () => {
     const neZaman = page.getByText(tr.sihirbaz.nezaman.baslik, { exact: true });
     const nereye = page.getByText(tr.sihirbaz.nereye.baslik, { exact: true });
     await k.olc(
       () => page.getByTestId('nereye-satir-0').tap(),
       () => expect(neZaman.or(nereye)).toBeVisible({ timeout: 20_000 }),
     );
-    if (await nereye.isVisible()) {
-      // Şehir içeriğimizde yoksa: arama önerilerinden (Google Autocomplete) şehir seçilir.
-      const oneri = page.getByRole('button', { name: new RegExp(`^${SEHIR}`) }).first();
-      await oneri.waitFor({ timeout: 15_000 });
-      await oneri.tap();
-      await dugme(tr.sihirbaz.devam).tap();
-      await expect(neZaman).toBeVisible({ timeout: 20_000 });
-      return 'şehir öneriden seçildi (nereye adımı)';
-    }
-    return 'şehir içerikten geldi (doğrudan Ne zaman? adımı)';
+    if (await nereye.isVisible()) throw new Error('KK2: şehre dokununca tarih adımı yerine Nereye adımı açıldı');
+    await expect(neZaman).toBeVisible();
+  });
+  await k.adim('2-kur', 'Nereye yedeği (varsa)', async () => {
+    const nereye = page.getByText(tr.sihirbaz.nereye.baslik, { exact: true });
+    if (!(await nereye.isVisible())) throw new Atla('tarih adımı doğrudan açıldı');
+    // Senaryonun kalanı için: arama önerilerinden (Google Autocomplete) şehir seçilir.
+    const oneri = page.getByRole('button', { name: new RegExp(`^${SEHIR}`) }).first();
+    await oneri.waitFor({ timeout: 15_000 });
+    await oneri.tap();
+    await dugme(tr.sihirbaz.devam).tap();
+    await expect(page.getByText(tr.sihirbaz.nezaman.baslik, { exact: true })).toBeVisible({ timeout: 20_000 });
+    return 'şehir öneriden seçildi (nereye adımı)';
   });
   const gunSec = async (gun: string) => {
     const hucre = page.getByTestId(`gun-${gun}`);

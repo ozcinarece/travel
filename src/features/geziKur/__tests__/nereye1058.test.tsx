@@ -7,7 +7,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
 import { AdimNereye } from '@/components/sihirbaz/AdimNereye';
-import { adParcalari, nereyeEslesmeleri, oneriAdlari, SATIR_EN_COK, satirSehirleri, sehrinIli } from '@/features/geziKur/nereye';
+import { adParcalari, kisaAd, nereyeEslesmeleri, oneriAdlari, SATIR_EN_COK, satirSehirleri, sehrinIli } from '@/features/geziKur/nereye';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
 import { t } from '@/i18n';
 import tr from '@/i18n/tr.json';
@@ -48,7 +48,9 @@ const mockSehirler = [
   { id: 's-kap', ad: 'Kapadokya', slug: 'kapadokya' },
 ];
 jest.mock('@/features/icerik/kesfetAkisi', () => ({ useKesfetAkisi: () => ({ data: mockGeziler, isLoading: false, isError: false }) }));
-jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadasPaylasimlari: () => ({ data: [] }), useArkadaslarim: () => ({ data: [] }) }));
+// Birlikte gezilen arkadaşlar ("Kimlerle?" seçimi; `arkadas` girişi bunlardan biriyse seçili kalır).
+let mockArkadaslar: { user_id: string; ad: string; foto: null; misafir: boolean }[] = [];
+jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadasPaylasimlari: () => ({ data: [] }), useArkadaslarim: () => ({ data: mockArkadaslar }) }));
 jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: mockSehirler, isLoading: false }) }));
 
 const mockSecim = { place_id: 'p-x', ad: 'Kars', ikincil: 'Türkiye', lat: 40.6, lng: 43.1, tz: 'Europe/Istanbul', country_code: 'TR' };
@@ -82,7 +84,8 @@ jest.mock('@/features/yerler/api', () => ({
 }));
 
 beforeEach(() => {
-  mockIlYerleri = [{ ad: 'Abant Gölü' }, { ad: 'Gölcük' }, { ad: 'Yedigöller' }, { ad: 'Mudurnu' }];
+  mockIlYerleri = [{ ad: 'Abant Gölü' }, { ad: 'Gölcük Tabiat Parkı' }, { ad: 'Yedigöller Milli Parkı' }, { ad: 'Mudurnu Arasta Çarşısı' }];
+  mockArkadaslar = [];
   mockGoogle = undefined;
   jest.clearAllMocks();
 });
@@ -122,6 +125,22 @@ describe('#1058 saf yardımcılar', () => {
     expect(adParcalari('Paris', 'x')).toEqual(['', 'Paris']);
     expect(oneriAdlari([{ ad: 'A' }, { ad: 'B' }, { ad: 'C' }, { ad: 'D' }])).toBe('A, B, C…');
     expect(oneriAdlari([{ ad: 'A' }, { ad: 'B' }])).toBe('A, B');
+    expect(oneriAdlari([{ ad: 'Abant Gölü' }, { ad: 'Gölcük Tabiat Parkı' }, { ad: 'Yedigöller Milli Parkı' }, { ad: 'Mudurnu' }], 'Bolu')).toBe('Abant, Gölcük, Yedigöller…');
+  });
+
+  it('kısa adlar (kanvas "Abant, Gölcük, Yedigöller"): genel ekler, ayraç ve " ve …" kuyruğu atılır; il adına düşmez', () => {
+    expect(kisaAd('Abant Gölü', 'Bolu')).toBe('Abant');
+    expect(kisaAd('Yedigöller Milli Parkı', 'Bolu')).toBe('Yedigöller');
+    expect(kisaAd('Mudurnu Arasta Çarşısı', 'Bolu')).toBe('Mudurnu');
+    expect(kisaAd('Güzeldere Şelalesi Tabiat Parkı', 'Düzce')).toBe('Güzeldere');
+    expect(kisaAd('Efes Antik Kenti', 'İzmir')).toBe('Efes');
+    expect(kisaAd('Van Kalesi (Tuşpa)', 'Van')).toBe('Van Kalesi');
+    expect(kisaAd('Kaunos Antik Kenti ve Kral Kaya Mezarları', 'Muğla')).toBe('Kaunos');
+    // İl adına düşen ya da anlamını yitiren adlar kalır.
+    expect(kisaAd('Van Gölü', 'Van')).toBe('Van Gölü');
+    expect(kisaAd('Cennet ve Cehennem Obrukları', 'Mersin')).toBe('Cennet ve Cehennem Obrukları');
+    expect(kisaAd('Afyonkarahisar Ulu Camii', 'Afyonkarahisar')).toBe('Afyonkarahisar Ulu Camii');
+    expect(kisaAd('Anıtkabir')).toBe('Anıtkabir');
   });
 });
 
@@ -130,7 +149,7 @@ describe('#1058 KK1–KK2 tek liste', () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     yaz('Bolu');
     const ilk = screen.getByTestId('nereye-satir-0');
-    expect(within(ilk).getByText('İl · 4 öneri · Abant Gölü, Gölcük, Yedigöller…')).toBeTruthy();
+    expect(within(ilk).getByText('İl · 4 öneri · Abant, Gölcük, Yedigöller…')).toBeTruthy();
     expect(within(ilk).getByText('Seç ›')).toBeTruthy();
     expect(screen.getAllByText('Seç ›')).toHaveLength(1);
     expect(mockIlIstegi).toHaveBeenLastCalledWith(expect.objectContaining({ slug: 'bolu' }));
@@ -210,6 +229,15 @@ describe('#1058 KK1–KK2 tek liste', () => {
     yaz('Bolu');
     fireEvent.press(screen.getByTestId('nereye-gezi-bolu2'));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/gezi/[slug]', params: { slug: 'bolu2-slug' } });
+  });
+
+  it('#574 arkadaşla geliş: hazır gezi kartında "Bunu seç" yok; seçili yol arkadaşı gezi sayfasına (`arkadas`) taşınır', () => {
+    mockArkadaslar = [{ user_id: 'u1', ad: 'Ayşe', foto: null, misafir: false }];
+    render(<GeziKurEkrani sehirId="s-bolu" arkadas="u1" onKendiRota={jest.fn()} />);
+    const kart = screen.getByTestId('nereye-gezi-bolu2');
+    expect(within(kart).queryByText(t('geziKur.bunuSec'))).toBeNull();
+    fireEvent.press(kart);
+    expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/gezi/[slug]', params: { slug: 'bolu2-slug', arkadas: 'u1' } });
   });
 
   it('✕ kutuyu boşaltır; açılış (çipler, kartlar, Kendi rotanı kur) geri gelir', () => {

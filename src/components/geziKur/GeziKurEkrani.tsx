@@ -145,7 +145,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const satirAlti = (x: NereyeSatiri, vurgulu: boolean): string => {
     if (x.tur === 'il') {
       const liste = vurgulu ? ilYerleri.data : undefined;
-      return liste?.length ? t('geziKur.nereye.ilOneri', { n: liste.length, adlar: oneriAdlari(liste) }) : t('geziKur.nereye.il');
+      return liste?.length ? t('geziKur.nereye.ilOneri', { n: liste.length, adlar: oneriAdlari(liste, ilEs?.ad) }) : t('geziKur.nereye.il');
     }
     return x.il && ILLER[x.il] ? t('geziKur.nereye.bolge', { il: ILLER[x.il] }) : t('geziKur.nereye.bolgeIlsiz');
   };
@@ -162,6 +162,12 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
       : google.data?.length === 0
         ? t('sihirbaz.nereye.sonucYok')
         : null;
+  // KK4: hazır gezi sayfası. #1058 inceleme (Ürün, #574): seçili yol arkadaşları (`arkadas`, Kimlerle seçimi) sayfaya ve
+  // oradaki "Seyahatime al"a taşınır; gezi arkadaşla kurulur.
+  const hazirGeziAc = (g: AkisGezisi) => {
+    const a = yolArkadaslari();
+    router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug, ...(a ? { arkadas: a } : {}) } });
+  };
   const arkadasSec = (p: ArkadasPaylasimi) => setSecilen({ tur: 'arkadas', paylasim: p, kapak: arkadasKapagi(p), baslik: p.ad?.trim() || t('geziKur.arkadasBaslik', { sehir: p.sehir, n: p.gun_sayisi }) });
 
   const rotaKartlari = (yukseklik: number) =>
@@ -275,7 +281,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
                 durum={googleDurumu}
                 google={googleAcik && listeSatirlari.length > 0}
                 hazirBaslik={ilk ? t('geziKur.nereye.hazirlar', { yer: ilk.ad }) : null}
-                hazirlar={ilk ? gorunenGeziler.map((g) => ({ id: g.id, ad: g.baslik, alt: t('geziKur.nereye.kartAlt', { gun: g.gun_sayisi, durak: durakSayisi(g) }), kapak: kapakBul(g), onPress: () => router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug } }) })) : []}
+                hazirlar={ilk ? gorunenGeziler.map((g) => ({ id: g.id, ad: g.baslik, alt: t('geziKur.nereye.kartAlt', { gun: g.gun_sayisi, durak: durakSayisi(g) }), kapak: kapakBul(g), onPress: () => hazirGeziAc(g) })) : []}
                 hazirDurumu={ilk ? akisDurumu : null}
               />
               {arkadasRafi(false)}

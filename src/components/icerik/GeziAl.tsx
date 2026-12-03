@@ -4,14 +4,16 @@
 // seçili ve kısa bildirim (KK4 · KK7). Keşfet'e gidilmez. #408 KK6: "Yalnız mekanlar" yolu kalktı (tek durak satırın "+"sıyla).
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Buton } from '@/components/ui/Buton';
 import type { AktarmaPlani } from '@/features/icerik/aktar';
 import { useGeziAktar, useGezidenSeyahatAc } from '@/features/icerik/aktarSorgu';
 import { useIcerikCanli } from '@/features/icerik/fotolar';
+import { useDavetGonder } from '@/features/davet/uygulamaIci';
 import { eklemeHatasi, hepsiListedeBilgisi, type EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
+import { giristekiler } from '@/features/geziKur/kimlerle';
 import { useGezi } from '@/features/icerik/sorgular';
 import { hedefSeyahatler, varsayilanHedef } from '@/features/icerik/yerEkle';
 import { useSeyahatler } from '@/features/seyahatler/sorgular';
@@ -34,6 +36,11 @@ type Props = {
   /** #681 KK1: "Değiştir" — seçici açık gelir; seçilen seyahat çağırana bildirilir. */
   seciciAcik?: boolean;
   onSeyahatSec?: (seyahatId: string) => void;
+  /**
+   * #1058 (#574): "Nasıl bir gezi?"de seçili yol arkadaşları (virgüllü kimlikler). Gezi seyahate alınınca onlara uygulama içi
+   * davet gider (sihirbazdaki gibi); davet düşerse seyahat yine açılır, genel hata söylenir.
+   */
+  arkadas?: string;
 };
 
 /** #118 KK4: hiçbir şey eklenmediyse sebep (ilk çözülemeyen mekan ya da "hepsi zaten listende"). */
@@ -46,7 +53,7 @@ function eklenmediSebebi(cozumsuzler: { ad: string; sebep: string }[]): EklemeDu
   return { metin: t('anasayfa.ekleHata'), tur: 'hata' };
 }
 
-export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', seciciAcik, onSeyahatSec }: Props) {
+export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', seciciAcik, onSeyahatSec, arkadas }: Props) {
   const seyahatler = useSeyahatler();
   const hedefler = useMemo(() => hedefSeyahatler(seyahatler.data), [seyahatler.data]);
   const ilk = ilkHedefId !== undefined ? ilkHedefId : (varsayilanHedef(hedefler, gezi.sehirler?.ad)?.id ?? null);
@@ -55,6 +62,12 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
   const [hata, setHata] = useState<EklemeDurumu | null>(null);
   // KK3: "plan kuruldu" süresi sayfanın açılışından ölçülür (sihirbazla aynı).
   const [acilis] = useState(() => Date.now());
+  const davetGonder = useDavetGonder();
+  const davetEt = async (seyahatId: string) => {
+    const kisiler = giristekiler(arkadas);
+    if (kisiler.length === 0) return;
+    await davetGonder.mutateAsync({ tripId: seyahatId, kisiler }).catch(() => Alert.alert(t('genel.hataBaslik'), t('genel.hataMetin')));
+  };
 
   const git = (hedef: Parameters<typeof router.push>[0]) => {
     if (gecis === 'replace') router.replace(hedef);
@@ -71,6 +84,7 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
         setHata(eklenmediSebebi(sonuc.cozumsuzler));
         return;
       }
+      await davetEt(seyahatId);
       onKapat();
       git({
         pathname: '/seyahat/[id]/(sekmeler)/program',
@@ -89,6 +103,7 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
         setHata(eklenmediSebebi(sonuc.cozumsuzler));
         return;
       }
+      await davetEt(sonuc.seyahatId);
       onKapat();
       git({
         pathname: '/seyahat/[id]/(sekmeler)/program',

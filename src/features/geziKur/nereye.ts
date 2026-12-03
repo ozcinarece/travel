@@ -93,8 +93,35 @@ export function satirSehirleri(satir: NereyeSatiri | undefined, sehirler: readon
   return satir.sehir ? [satir.sehir.id] : [];
 }
 
-/** Alt satırdaki ilk öneri adları ("Abant Gölü, Gölcük Tabiat Parkı, Yedigöller Milli Parkı"); daha fazlası varsa "…" ile. */
-export function oneriAdlari(liste: readonly { ad: string }[]): string {
-  const adlar = liste.slice(0, ONERI_ADI_EN_COK).map((y) => y.ad);
+/**
+ * Kısa adda sondan atılan genel ekler (kanvas `Kur_v39_Nereye`: "Abant Gölü" → "Abant", "Yedigöller Milli Parkı" → "Yedigöller",
+ * "Mudurnu Arasta Çarşısı" → "Mudurnu"). Yalnız atılınca geriye özel ad kalanlar; "Camii", "Müzesi", "Kalesi" gibi ekler kalır
+ * ("Ulu Camii", "Bolu Kalesi" kısalınca anlamını yitirir).
+ */
+const GENEL_EKLER = ['Milli Parkı', 'Millî Parkı', 'Tabiat Parkı', 'Tabiat Anıtı', 'Antik Kenti', 'Ören Yeri', 'Kayak Merkezi', 'Arasta Çarşısı', 'Gölü', 'Şelalesi', 'Kanyonu', 'Yaylası'];
+
+/**
+ * Alt satırdaki kısa yer adı: ayraç içi ve (solu en az iki sözcükse) " ve …" kuyruğu atılır, sonra sondaki genel ekler ("Gölü",
+ * "Tabiat Parkı"…). Kalan boşsa ya da ilin adına düşerse ("Van Gölü" → "Van") bir önceki biçim kalır.
+ */
+export function kisaAd(ad: string, ilAdi?: string | null): string {
+  const ilMi = (x: string) => !!ilAdi && sade(x) === sade(ilAdi);
+  let kisa = ad.replace(/\s*\([^)]*\)/g, '').trim() || ad;
+  // "Kaunos Antik Kenti ve Kral Kaya Mezarları" → "Kaunos Antik Kenti"; tek sözcüklü sol bölünmez ("Cennet ve Cehennem Obrukları").
+  const sol = kisa.split(' ve ')[0].trim();
+  if (sol.includes(' ')) kisa = sol;
+  for (;;) {
+    const ek = GENEL_EKLER.find((e) => kisa.endsWith(` ${e}`));
+    if (!ek) break;
+    const kalan = kisa.slice(0, -(ek.length + 1)).trim();
+    if (!kalan || ilMi(kalan)) break;
+    kisa = kalan;
+  }
+  return kisa;
+}
+
+/** Alt satırdaki ilk öneri adları, kısa ("Abant, Gölcük, Yedigöller"); daha fazlası varsa "…" ile. */
+export function oneriAdlari(liste: readonly { ad: string }[], ilAdi?: string | null): string {
+  const adlar = liste.slice(0, ONERI_ADI_EN_COK).map((y) => kisaAd(y.ad, ilAdi));
   return adlar.join(', ') + (liste.length > ONERI_ADI_EN_COK ? '…' : '');
 }
