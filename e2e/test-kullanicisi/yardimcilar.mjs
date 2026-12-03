@@ -1,0 +1,98 @@
+// #1021 Test kullanıcısı senaryosunun saf yardımcıları (senaryolar.spec.ts kullanır; testleri scripts/test-kullanicisi.test.mjs).
+// Tarayıcı ya da Playwright gerektirmez.
+
+const kacis = (s) => s.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+
+/**
+ * tr.json kalıbından düzenli ifade kaynağı: `{ad}` yer tutucuları `degerler[ad]` (düzenli ifade kaynağı) ile, verilmeyenler
+ * `.+?` ile değişir; geri kalan metin kaçışlanır.
+ * @param {string} sablon
+ * @param {Record<string, string>} [degerler]
+ * @returns {string}
+ */
+export function sablonDeseni(sablon, degerler = {}) {
+  return sablon
+    .split(/(\{[a-z]+\})/i)
+    .map((p) => {
+      const m = /^\{([a-z]+)\}$/i.exec(p);
+      return m ? (degerler[m[1]] ?? '.+?') : kacis(p);
+    })
+    .join('');
+}
+
+/**
+ * Adım 9: sihirbazın alt çubuğundaki "N yer" (`sihirbaz.onerilenler.ozetYer`) = gezideki gerçek yer sayısı. Çubukta sayı
+ * yoksa ("Beğendiğin yerleri + ile ekle") 0. İlk eşleşme alınır (doluluk satırındaki "K yer sığmıyor" sonra gelir).
+ * @param {string} metin çubuğun görünen metni
+ * @param {string} ozetYer tr.json kalıbı ("{n} yer")
+ * @returns {number}
+ */
+export function yerSayisi(metin, ozetYer) {
+  const m = new RegExp(`(?:^|[^\\d])${sablonDeseni(ozetYer, { n: '(\\d+)' })}(?![\\p{L}])`, 'u').exec(metin ?? '');
+  return m ? Number(m[1]) : 0;
+}
+
+/**
+ * Adım 9'un sonucu: hedeflenen sayıda yer gerçekten eklendiyse not, eklenmediyse hata metni (adım `hata` olur; başka
+ * adımlarda da beklenen sonuç gelmezse adım hata verir, atlanmaz). Sayılar çubuktaki gerçek sayıdan.
+ * @param {{ hedef: number; once: number; sonra: number; oneri: number }} o
+ *   hedef: eklenmesi istenen (en çok 3, öneri azsa öneri sayısı); once / sonra: çubuktaki yer sayısı; oneri: eklenebilir satır
+ * @returns {{ tamam: boolean; metin: string }}
+ */
+export function eklemeSonucu({ hedef, once, sonra, oneri }) {
+  const eklenen = Math.max(0, sonra - once);
+  const eksikOneri = oneri < 3 ? ` (yalnız ${oneri} öneri vardı)` : '';
+  const ozet = `${eklenen} yer eklendi; gezide ${sonra} yer${eksikOneri}`;
+  if (hedef === 0) return { tamam: false, metin: `eklenecek öneri yok; gezide ${sonra} yer` };
+  if (eklenen >= hedef) return { tamam: true, metin: ozet };
+  return { tamam: false, metin: `${hedef} yer hedeflendi, ${ozet}` };
+}
+
+/** Alt sayfanın üç yüksekliği (src/features/yerler/haritaV33.ts `SayfaHali33`). */
+export const HALLER = /** @type {const} */ (['kisa', 'yarim', 'tam']);
+
+/** haritaV33.ts `YARIM_ORAN`: yarım yükseklik alanın %46'sı. */
+export const YARIM_ORAN = 0.46;
+
+/**
+ * Adım 20–22: sayfanın ölçülen üst kenarından (`v33-sayfa` y) hangi yükseklikte olduğu. `alanUst` / `alanBoy`: haritanın ve
+ * sayfanın alanı (`harita-liste`). Görünen yükseklik = alanın altı − üst kenar; küçük y = uzun sayfa. Yükseklikler: kısa =
+ * başlık + sekmeler (~%10–20), yarım = %46, tam = arama satırının altına kadar (~%85+). Eşikler aralarının ortası.
+ * Ölçü yoksa null.
+ * @param {{ ust: number | null | undefined; alanUst: number | null | undefined; alanBoy: number | null | undefined }} o
+ * @returns {'kisa' | 'yarim' | 'tam' | null}
+ */
+export function sayfaHali({ ust, alanUst, alanBoy }) {
+  if (ust == null || alanUst == null || !alanBoy || alanBoy <= 0) return null;
+  const oran = (alanUst + alanBoy - ust) / alanBoy;
+  if (oran < 0.3) return 'kisa';
+  if (oran < 0.69) return 'yarim';
+  return 'tam';
+}
+
+/**
+ * Adım 20–22: sürüklemede sayfanın üst kenarının bırakılacağı y — o yüksekliğin tam üstü (yavaş bırakışta en yakın
+ * yükseklik seçilir). Kısa için alanın en altı (sayfa kısa yükseklikte durur), tam için alanın en üstü.
+ * @param {'kisa' | 'yarim' | 'tam'} hal
+ * @param {{ alanUst: number; alanBoy: number }} alan
+ * @returns {number}
+ */
+export function hedefUst(hal, { alanUst, alanBoy }) {
+  if (hal === 'tam') return alanUst;
+  if (hal === 'kisa') return alanUst + alanBoy;
+  return Math.round(alanUst + alanBoy * (1 - YARIM_ORAN));
+}
+
+/**
+ * Adım 25–26: Plan genel bakışındaki n. gün kartının erişilebilir adı (`planV13.kartEtiket`: "{baslik}, {alt}. Gün detayını
+ * açar"; başlık tarihli "2. gün · Per 17 Aralık", tarihsiz "2. gün"). Dolu ve boş ("Boş gün") kartı eşler; gün çipi
+ * ("2. gün · 0 durak") ve "+ Doldur" düğmesi eşleşmez.
+ * @param {number} n
+ * @param {{ kartEtiket: string; gunNo: string; gunBaslik: string }} sablon tr.json `planV13`
+ * @returns {RegExp}
+ */
+export function gunKartiDeseni(n, { kartEtiket, gunNo, gunBaslik }) {
+  const no = { n: String(n) };
+  const baslik = `(?:${sablonDeseni(gunBaslik, { ...no, tarih: '[^,]+' })}|${sablonDeseni(gunNo, no)})`;
+  return new RegExp(`^${sablonDeseni(kartEtiket, { baslik, alt: '.+' })}$`);
+}

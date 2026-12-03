@@ -1,9 +1,14 @@
-// node --test scripts/test-kullanicisi.test.mjs (CI `uygulama` işinde çalışır) — #995 giriş betiğinin saf yardımcıları.
+// node --test scripts/test-kullanicisi.test.mjs (CI `uygulama` işinde çalışır) — #995 giriş betiğinin ve #1021 senaryonun
+// (e2e/test-kullanicisi/yardimcilar.mjs) saf yardımcıları.
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { depoAnahtari, oturumParcasi, profilHazirla, testEpostasiMi } from './test-kullanicisi.mjs';
+import { eklemeSonucu, gunKartiDeseni, hedefUst, sayfaHali, sablonDeseni, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
+
+const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 
 test('oturum dönüş adresinin parçasından okunur', () => {
   const o = oturumParcasi('https://gezi-web.pages.dev/#access_token=a.b.c&expires_at=2000000000&expires_in=3600&refresh_token=r1&token_type=bearer&type=magiclink');
@@ -99,4 +104,65 @@ test('test adresi değilse betik ağa çıkmadan durur ve adresi loga yazmaz', (
   assert.equal(r.status, 1);
   assert.match(r.stderr, /test adresi değil/);
   assert.doesNotMatch(r.stdout + r.stderr, /gercek\.kisi|SUPABASE_ACCESS_TOKEN/);
+});
+
+// ---------------------------------------------------------------- #1021 senaryo yardımcıları (koşu 6 notları)
+
+test('tr.json kalıbı düzenli ifadeye: yer tutucular değişir, nokta kaçışlanır', () => {
+  assert.equal(sablonDeseni('{n}. gün', { n: '2' }), '2\\. gün');
+  assert.equal(sablonDeseni('{a} · {b}'), '.+? · .+?');
+});
+
+test('adım 9: yer sayısı alt çubuğun "N yer" metninden', () => {
+  const k = tr.sihirbaz.onerilenler.ozetYer;
+  assert.equal(yerSayisi("1 yer\n2 günün 1'i dolu\nPlanı kur", k), 1);
+  assert.equal(yerSayisi('3 yer\n2 gün doldu · 1 yer sığmıyor', k), 3);
+  assert.equal(yerSayisi(`${tr.sihirbaz.onerilenler.ozetBosV24}\nPlanı kur`, k), 0);
+  assert.equal(yerSayisi('', k), 0);
+  assert.equal(yerSayisi('12 yerleri', k), 0);
+});
+
+test('adım 9: not gerçekte eklenen sayıyı yazar; hedeften az eklendiyse adım hata', () => {
+  // Koşu 6: üç satır denendi, gezide 1 yer vardı → artık hata ve gerçek sayı.
+  assert.deepEqual(eklemeSonucu({ hedef: 3, once: 0, sonra: 1, oneri: 12 }), { tamam: false, metin: '3 yer hedeflendi, 1 yer eklendi; gezide 1 yer' });
+  assert.deepEqual(eklemeSonucu({ hedef: 3, once: 0, sonra: 3, oneri: 12 }), { tamam: true, metin: '3 yer eklendi; gezide 3 yer' });
+  // Listede önceden yer varsa (giriş planı) yalnız fark sayılır.
+  assert.deepEqual(eklemeSonucu({ hedef: 3, once: 2, sonra: 5, oneri: 12 }), { tamam: true, metin: '3 yer eklendi; gezide 5 yer' });
+  // Öneri azsa hedef öneri sayısı; not bunu söyler.
+  assert.deepEqual(eklemeSonucu({ hedef: 2, once: 0, sonra: 2, oneri: 2 }), { tamam: true, metin: '2 yer eklendi; gezide 2 yer (yalnız 2 öneri vardı)' });
+  assert.equal(eklemeSonucu({ hedef: 0, once: 0, sonra: 0, oneri: 0 }).tamam, false);
+});
+
+test('adım 20–22: yükseklik sayfanın üst kenarından (küçük y = uzun sayfa)', () => {
+  // Koşu 6 ölçüleri: kısa 687, yarım 420, tam 62 px (alan 0–777 px).
+  const alan = { alanUst: 0, alanBoy: 777 };
+  assert.equal(sayfaHali({ ust: 687, ...alan }), 'kisa');
+  assert.equal(sayfaHali({ ust: 420, ...alan }), 'yarim');
+  assert.equal(sayfaHali({ ust: 62, ...alan }), 'tam');
+  // Alan ekranın üstünden başlamıyorsa oran alana göre.
+  assert.equal(sayfaHali({ ust: 60 + 420, alanUst: 60, alanBoy: 777 }), 'yarim');
+  assert.equal(sayfaHali({ ust: null, ...alan }), null);
+  assert.equal(sayfaHali({ ust: 400, alanUst: 0, alanBoy: 0 }), null);
+});
+
+test('adım 20–22: sürükleme hedefi adındaki yüksekliğe düşer', () => {
+  const alan = { alanUst: 0, alanBoy: 777 };
+  for (const hal of ['kisa', 'yarim', 'tam']) assert.equal(sayfaHali({ ust: hedefUst(hal, alan), ...alan }), hal);
+  assert.equal(hedefUst('yarim', alan), 420);
+  assert.ok(hedefUst('tam', alan) < hedefUst('yarim', alan) && hedefUst('yarim', alan) < hedefUst('kisa', alan));
+});
+
+test('adım 25–26: gün kartı seçicisi boş günü de bulur; gün çipini ve Doldur düğmesini almaz', () => {
+  const v = tr.planV13;
+  const gun2 = gunKartiDeseni(2, v);
+  const kart = (baslik, alt) => v.kartEtiket.replace('{baslik}', baslik).replace('{alt}', alt);
+  // Koşu 6: 2. gün boş ("+ Doldur").
+  assert.match(kart('2. gün · Per 17 Aralık', v.bosGun), gun2);
+  assert.match(kart('2. gün', v.bosGun), gun2);
+  assert.match(kart('2. gün · Per 17 Aralık', '1 durak · 1 / 8 sa'), gun2);
+  assert.doesNotMatch(kart('1. gün · Çar 16 Aralık', '1 durak · 1 / 8 sa'), gun2);
+  assert.doesNotMatch(kart('12. gün · Per 17 Aralık', v.bosGun), gun2);
+  assert.doesNotMatch(`${tr.program.gunSec.replace('{n}', '2')} · ${tr.gunler.durakSayisi.replace('{n}', '0')}`, gun2);
+  assert.doesNotMatch(v.doldurEtiket.replace('{gun}', '2. gün · Per 17 Aralık'), gun2);
+  assert.match(kart('1. gün · Çar 16 Aralık', '1 durak · 1 / 8 sa'), gunKartiDeseni(1, v));
 });
