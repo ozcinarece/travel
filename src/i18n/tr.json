@@ -1250,9 +1250,12 @@
     "yeniBilgiBos": "**{ad}** adıyla yeni seyahat açılır.",
     "yeniBilgiListe": "Kalan **{n} mekan** Listem'e girer.",
     "yeniBilgiSonra": "Otel ve davet sonra.",
+    "yeniBilgiDavet": "{adlar} davet gider.",
     "yeniBilgiMekan": "**{ad}** adıyla yeni seyahat açılır; seçtiğin **{n} mekan** güne atanmadan Listem'e girer.",
     "yeniAcPlan": "Seyahati aç ve planı al",
     "yeniDipnotPlan": "Sihirbaza gitmez; bitince yeni seyahatin Plan'ı açılır.",
+    "yeniDipnotDavet": "Bitince “{gezi} hazır” açılır.",
+    "mevcutDavetNotu": "{adlar} {de} çağırmak için Yeni seyahat’i seç.",
     "yeniSehirHata": "Şehir bilgisi alınamadı.",
     "yeniSehirTekrar": "Tekrar dene",
     "v6": {
@@ -1977,7 +1980,11 @@
       "sec": "Seç ›",
       "hazirlar": "{yer} için hazır geziler",
       "kartAlt": "{gun} gün · {durak} durak",
-      "gor": "Gör ›"
+      "kartAltDuraklar": "{adlar} · {durak} durak",
+      "gor": "Gör ›",
+      "satirIpucu": "Gezi kurmaya başlar",
+      "geziIpucu": "Gezi sayfasını açar",
+      "sonucBulunamadi": "Sonuç bulunamadı"
     },
     "suzgecBos": "Bu seçimle hazır rota yok",
     "rotaHata": "Hazır rotalar yüklenemedi.",

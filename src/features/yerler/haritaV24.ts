@@ -152,7 +152,9 @@ export function oneriSayisi(satirlar: readonly { place_id: string }[], listede: 
  * "Tüm {il} · N". `ilAdi` yoksa (KK10: il listesi olmayan yer) yalnız "Bu alanda · N" ve bölge yok. Bölgeler seçili kategoriden
  * geçen yerlerle (`gecenler`); geçen yeri olmayan bölge gösterilmez. #1038 KK2: sayı, o hap seçiliyken listedeki öneri sayısı
  * (`oneriSayisi`: listede olan düşer, konumsuz yer de sayılır). #1051 KK1: önerisi kalmayan (sayı 0, ör. bütün yerleri eklendi)
- * bölge hapı gösterilmez; "Tüm {il}" ve "Bu alanda" 0'da da kalır.
+ * bölge hapı gösterilmez; "Tüm {il}" ve "Bu alanda" 0'da da kalır. #1100 KK1 · KK2: seçili bölgenin (`secili`) hapı ise yerleri
+ * eklenip 0'a düşse de "{Bölge} · 0" olarak kalır (seçim ve kadraj değişmez); başka hapa geçilince gizlenir. Bölgede geçen yer hiç
+ * yoksa (kategori değişti) seçili de olsa gösterilmez.
  */
 export function bolgeHapSatiri(p: {
   bolgeler: readonly Bolge[];
@@ -161,6 +163,8 @@ export function bolgeHapSatiri(p: {
   elle: boolean;
   alanSayisi: number;
   listede?: (placeId: string) => boolean;
+  /** #1100: seçili bölge hapının kimliği (elle gezinmede verilmez) — önerisi 0'a düşse de hap satırında kalır. */
+  secili?: string | null;
 }): BolgeHapi24[] {
   const listede = p.listede ?? (() => false);
   const ile = new Map(p.gecenler.map((y) => [y.place_id, y] as const));
@@ -174,8 +178,9 @@ export function bolgeHapSatiri(p: {
   const ilk: BolgeHapi24 = p.elle || !p.ilAdi ? { id: 'alan', metin: t('kesfet.v24.buAlanda', { n: p.alanSayisi }), sayi: p.alanSayisi, noktalar: [] } : tumHap(p.ilAdi);
   if (!p.ilAdi) return [ilk];
   const bolgeler = p.bolgeler.flatMap((b): BolgeHapi24[] => {
-    const sayi = oneriSayisi(bolgedekiler(p.gecenler, [b], b.id), listede);
-    if (sayi === 0) return [];
+    const satirlar = bolgedekiler(p.gecenler, [b], b.id);
+    const sayi = oneriSayisi(satirlar, listede);
+    if (satirlar.length === 0 || (sayi === 0 && b.id !== p.secili)) return [];
     return [{ id: b.id, metin: t('kesfet.v24.bolge', { ad: b.ad, n: sayi }), sayi, noktalar: noktalar(b.yerler) }];
   });
   // Elle gezinmede "Tüm {il}"e dönüş hapı ikinci sırada kalır (KK3: "Tüm {il}"e basınca geri döner).
@@ -184,8 +189,8 @@ export function bolgeHapSatiri(p: {
 }
 
 /**
- * KK2 · KK5: seçili bölge hap satırında yoksa (kategori değişti, bölgenin sayısı 0 oldu; #1051 KK1: bölgenin bütün yerleri
- * eklendi) seçim "Tüm {il}"e döner.
+ * KK2 · KK5: seçili bölge hap satırında yoksa (kategori değişti, bölgede geçen yer kalmadı) seçim "Tüm {il}"e döner. #1100: bütün
+ * yerleri eklenen seçili bölgenin hapı satırda kaldığından (`bolgeHapSatiri` `secili`) seçim de kalır.
  */
 export function gecerliBolge(secili: string, haplar: readonly Pick<BolgeHapi24, 'id'>[]): string {
   return secili === 'tum' || haplar.some((h) => h.id === secili) ? secili : 'tum';

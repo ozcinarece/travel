@@ -130,6 +130,26 @@ describe('KK2 · bölge türetme', () => {
     expect(bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: true, alanSayisi: 0, listede: hepsiEkli }).map((h) => h.metin)).toEqual(['Bu alanda · 0', 'Tüm Bolu · 0']);
     expect(bolgeHapSatiri({ bolgeler: [], gecenler: BOLU, ilAdi: null, elle: false, alanSayisi: 0, listede: hepsiEkli }).map((h) => h.metin)).toEqual(['Bu alanda · 0']);
   });
+
+  it('#1100 KK1 · KK2: seçili bölgenin hapı 0\'da da kalır (seçim korunur); seçili olmayan 0\'lı hap ve geçen yeri olmayan bölge gizli', () => {
+    const bolgeler = turet1(BOLU, MERKEZ);
+    const abant = bolgeler.find((x) => x.ad === 'Abant Gölü')!.id;
+    const merkez = bolgeler.find((x) => x.ad === 'Merkez')!.id;
+    const listede = (id: string) => id === 'p1';
+    const satir = (secili: string | null) => bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0, listede, secili });
+    // KK1: Abant seçiliyken tek yeri eklendi → "Abant Gölü · 0" kalır, seçim Abant'ta.
+    const seciliyken = satir(abant);
+    expect(seciliyken.map((h) => h.metin)).toEqual(['Tüm Bolu · 7', 'Merkez · 3', 'Abant Gölü · 0', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
+    expect(gecerliBolge(abant, seciliyken)).toBe(abant);
+    // KK2: başka hap seçili (ya da elle gezinme: `secili` verilmez) → 0'lı hap yok.
+    expect(satir(merkez).some((h) => h.metin.startsWith('Abant'))).toBe(false);
+    expect(satir(null).some((h) => h.metin.startsWith('Abant'))).toBe(false);
+    // Kategori değişti, bölgede geçen yer yok: seçili de olsa hap yok, seçim "Tüm" (KK2 · KK5 v24).
+    const abantsiz = BOLU.filter((y) => y.place_id !== 'p1');
+    const kategorisiz = bolgeHapSatiri({ bolgeler, gecenler: abantsiz, ilAdi: 'Bolu', elle: false, alanSayisi: 0, listede, secili: abant });
+    expect(kategorisiz.some((h) => h.id === abant)).toBe(false);
+    expect(gecerliBolge(abant, kategorisiz)).toBe('tum');
+  });
 });
 
 const bolge = (lat: number, lng: number, d: number): HaritaBolgesi => ({ merkez: { lat, lng }, latDelta: d, lngDelta: d, yaricapM: 0, zoom: 12 });
