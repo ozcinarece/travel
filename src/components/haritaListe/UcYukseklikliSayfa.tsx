@@ -15,8 +15,10 @@ import { halSirasi, kartAcilirMi, kartKapanirMi, KART_ACMA_ESNEME, KART_ACMA_YOL
 import { renk } from '@/theme';
 import { YAY, useHareketiAzalt } from '@/ui/hareket';
 
-/** Kanvas `Harita_v33_Secili`: yer kartı sayfası 844 pt ekranda alt menünün üstünde 156 pt (ölçü gelene kadar). */
-export const KART_TAHMINI = 156;
+/**
+ * #1057 K5 (kanvas r50 `Harita_v39_Kart`): dolu küçük kart (fotoğraf, satırlar, neden, düğmeler) ~220 pt — ölçü gelene kadar.
+ */
+export const KART_TAHMINI = 220;
 /** KK7 (kanvas `Harita_v33_Buyuk`): Konumum sayfanın 16 pt üstünde; yer kartında 10 pt (`Harita_v33_Secili`). */
 const USTUNDE_ARA = 16;
 const USTUNDE_ARA_KART = 10;

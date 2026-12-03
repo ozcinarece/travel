@@ -7,7 +7,7 @@ import { puanMetni } from '@/lib/puan';
 import { V37_GLIFLER } from '@/features/yerler/haritaV37';
 import { anaV5, haritaV32, haritaV37, haritaV39, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -596,31 +596,18 @@ function KategoriPini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: bool
   );
 }
 
-/** #1057 KK1: kuyruğun yarıçapı (pt) — en büyük kayma + noktanın yarısı; görünüm 2R × 2R, nokta ortada (çapa). */
-export const KUYRUK_YARICAP = 26 + 3;
-const KUYRUK_NOKTA = 6;
-const KUYRUK_CIZGI = 1.5;
 
 /**
  * #1057 KK1 (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39`): yana ayrılan pinin gerçek konumu — 6 pt koyu nokta
  * (#2B3245) ve pinin dairesinin merkezine uzanan 1,5 pt çizgi (aynı renk, %60). Çizgi pinin altında kalır (pinZ 0).
  */
 function Kuyruk({ pin }: { pin: HaritaPini }) {
-  const { dx, dy } = pin.kuyruk ?? { dx: 0, dy: 0 };
-  const boy = Math.hypot(dx, dy);
-  const r = KUYRUK_YARICAP;
+  // #1057 D1: görünüm yalnız nokta + çizginin kutusu kadar (çevrede dokunuş yutmaz); çapa noktanın merkezi (`kuyrukGeometrisi`).
+  const g = kuyrukGeometrisi(pin.kuyruk);
   return (
-    <View testID="pin-kuyruk" style={{ width: 2 * r, height: 2 * r }} collapsable={false} pointerEvents="none">
-      {boy > 0 ? (
-        <View
-          testID="pin-kuyruk-cizgi"
-          style={[
-            s.kuyrukCizgi,
-            { width: boy, left: r + dx / 2 - boy / 2, top: r + dy / 2 - KUYRUK_CIZGI / 2, transform: [{ rotate: `${(Math.atan2(dy, dx) * 180) / Math.PI}deg` }] },
-          ]}
-        />
-      ) : null}
-      <View testID="pin-kuyruk-nokta" style={[s.kuyrukNokta, { left: r - KUYRUK_NOKTA / 2, top: r - KUYRUK_NOKTA / 2 }]} />
+    <View testID="pin-kuyruk" style={{ width: g.en, height: g.boy }} collapsable={false} pointerEvents="none">
+      {g.cizgi.en > 0 && g.cizgi.boy > 0 ? <View testID="pin-kuyruk-cizgi" style={[s.kuyrukCizgi, { left: g.cizgi.x, top: g.cizgi.y, width: g.cizgi.en, height: g.cizgi.boy }]} /> : null}
+      <View testID="pin-kuyruk-nokta" style={[s.kuyrukNokta, { left: g.nokta.x - KUYRUK_NOKTA / 2, top: g.nokta.y - KUYRUK_NOKTA / 2 }]} />
     </View>
   );
 }
@@ -672,7 +659,7 @@ const s = StyleSheet.create({
   kategoriSeciliAd: { fontFamily: yazi.ekstra, fontSize: 13, lineHeight: 16, color: renk.zemin },
   // #1057 KK1: kuyruk — 6 pt nokta, 1,5 pt çizgi %60.
   kuyrukNokta: { position: 'absolute', width: KUYRUK_NOKTA, height: KUYRUK_NOKTA, borderRadius: KUYRUK_NOKTA / 2, backgroundColor: haritaV39.kuyruk },
-  kuyrukCizgi: { position: 'absolute', height: KUYRUK_CIZGI, backgroundColor: haritaV39.kuyruk, opacity: haritaV39.kuyrukCizgiOpaklik },
+  kuyrukCizgi: { position: 'absolute', backgroundColor: haritaV39.kuyruk, opacity: haritaV39.kuyrukCizgiOpaklik },
   googlePay: { padding: GOOGLE_PIN.pay, alignItems: 'center' },
   googleSatir: { flexDirection: 'row', alignItems: 'flex-start' },
   googleSutun: { alignItems: 'center' },

@@ -19,7 +19,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: async () =
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
 jest.mock('@/lib/erisimOdagi', () => ({ erisimOdagi: () => undefined }));
 jest.mock('@/components/harita/pinOnYukleme', () => ({ usePinGorselleri: () => true }));
-type Sorgu = { data?: unknown; isError?: boolean; isFetching?: boolean };
+type Sorgu = { data?: unknown; isError?: boolean; isFetching?: boolean; fetchStatus?: string };
 const mockTamYer = jest.fn((..._a: unknown[]): Sorgu => ({ data: undefined }));
 jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: (...a: unknown[]) => mockTamYer(...a) }));
 
@@ -189,6 +189,20 @@ describe('#1057 KK1: çakışan pinler yana ayrışır', () => {
     expect(kuyruklar()).toHaveLength(2);
   });
 
+  it('D1: kuyruğa (gerçek konumdaki noktaya) dokunuş sahibi pinin kartını açar; çevresi ölü alan değil', () => {
+    kur();
+    const kuyrukIsaretcisi = (sahip: string) =>
+      screen.getAllByTestId('isaretci').find((i) => {
+        const k = (i.props as { koordinat: Koordinat }).koordinat;
+        const y = sahip === 'Kökez Çarşısı' ? KOKEZ : MENGEN;
+        return i.findAll((n) => n.props.testID === 'pin-kuyruk').length > 0 && k.latitude === y.lat && k.longitude === y.lng;
+      })!;
+    markerBas((kuyrukIsaretcisi('Mengen Aşçısı').props as { koordinat: Koordinat }).koordinat);
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Mengen Aşçısı');
+    markerBas((kuyrukIsaretcisi('Kökez Çarşısı').props as { koordinat: Koordinat }).koordinat);
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kökez Çarşısı');
+  });
+
   it('dörtten kalabalık grup "· 6" bölge hapı; dokununca grubun ortasına iki zoom basamağı yakınlaşılır, kart açılmaz', () => {
     kur();
     expect(screen.queryByLabelText('Çarşı Yeri 1')).toBeNull();
@@ -342,6 +356,14 @@ describe('#1057 KK3: dolu küçük kart', () => {
     });
     // Harita alt dolgusu (Google logosu kartın üstünde) kart kadar.
     expect((mockNative.son as { mapPadding?: { bottom: number } }).mapPadding?.bottom).toBe(268);
+  });
+
+  it('K1: çevrimdışıyken (sorgu duraklatıldı) gri fotoğraf kutusu gösterilmez', () => {
+    mockTamYer.mockImplementation(() => ({ data: undefined, fetchStatus: 'paused' }));
+    kur();
+    markerBas(koordinat('Kökez Çarşısı'));
+    expect(screen.queryByTestId('v39-kart-foto-iskelet')).toBeNull();
+    expect(screen.queryByTestId('v39-kart-foto')).toBeNull();
   });
 
   it('fotoğraf yoksa fotoğraf yeri hiç açılmaz; yüklenirken gri kutu; neden yalnız il listesinde (Mengen\'de yok)', () => {

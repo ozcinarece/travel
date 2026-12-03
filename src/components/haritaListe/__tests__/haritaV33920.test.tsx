@@ -250,8 +250,8 @@ describe('#920 Harita v33', () => {
     fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
     fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
     pinBas('o:p1');
-    // Kart: ölçülen yüksekliği (ölçü gelene kadar kanvastaki 156).
-    expect(mockHarita.son.altBosluk).toBe(156);
+    // Kart: ölçülen yüksekliği (ölçü gelene kadar #1057 v39 kartının tahmini 220).
+    expect(mockHarita.son.altBosluk).toBe(220);
     act(() => {
       screen.getByTestId('v33-kart').props.onLayout({ nativeEvent: { layout: { width: 390, height: 170, x: 0, y: 0 } } });
     });

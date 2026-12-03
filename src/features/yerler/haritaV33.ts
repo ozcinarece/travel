@@ -1,14 +1,9 @@
 // #920 (UX önerileri kanvası r44 "Harita v33 · ONAYLI": `Harita_v33_Buyuk`, `Harita_v33_Yarim`, `Harita_v33_Secili`, not
 // `nHarita33`): tam ekran harita + üç yükseklikli alt sayfanın saf kuralları — yükseklikler, bırakınca hangi yüksekliğe
-// oturulacağı (en yakın / fırlatma), başlığa dokunma, Android geri tuşu, klavye, ekran okuyucu metni ve yer kartının
-// alt metni (#964: sayfa başlığı `haritaV37.v37Baslik`). Sayfanın sürükleme işleyicileri UI iş parçacığında çalıştığı için yükseklik kuralları `worklet`tir (KK10).
+// oturulacağı (en yakın / fırlatma), başlığa dokunma, Android geri tuşu, klavye, ekran okuyucu metni (yer kartının alt metni #1057'den beri
+// satırınki, `haritaV24.satirAltMetni`; #964: sayfa başlığı `haritaV37.v37Baslik`). Sayfanın sürükleme işleyicileri UI iş parçacığında çalıştığı için yükseklik kuralları `worklet`tir (KK10).
 // Google / Routes isteği yok: hepsi eldeki yer listesinden ve kendi konum verimizden.
-import { mesafeM } from '@/components/harita/geo';
-import type { Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
-import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
-
-import { satirAltMetni } from './haritaV24';
 
 /** KK2: alt sayfanın üç yüksekliği — kısa (varsayılan: başlık + sekmeler), yarım (liste satırları), tam (yalnız liste). */
 export type SayfaHali33 = 'kisa' | 'yarim' | 'tam';
@@ -137,15 +132,3 @@ export function tutamakErisimi(h: SayfaHali33, baslik: string | null = null): { 
   };
 }
 
-/**
- * KK5 (kanvas `Harita_v33_Secili`): yer kartının alt metni — satırınki ("Çarşı · otele 1 km · ~4 dk") ve sonunda ulaşım
- * biçimi ("yürüyüş" ya da uzun bacakta "araba", satırın süresiyle aynı tahmin modeli). Otel ya da konum yoksa satırla aynı.
- */
-export function kartAltMetni(kategori: string | null, yer: { lat: number | null; lng: number | null }, otel: Konum | null, merkez: Konum | null): string {
-  const satir = satirAltMetni(kategori, yer, otel, merkez);
-  if (!otel || typeof yer.lat !== 'number' || typeof yer.lng !== 'number') return satir;
-  const hedef = { lat: yer.lat, lng: yer.lng };
-  if (mesafeM(otel, hedef) <= 0) return satir;
-  const { mod } = bacakModu(otel, hedef, { yuruyusSn: kestirimYuruyusSn(otel, hedef), taksiSn: null, kestirim: true });
-  return `${satir} ${t(mod === 'yuruyus' ? 'kesfet.v33.yuruyus' : 'kesfet.v33.araba')}`;
-}

@@ -47,7 +47,7 @@ import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge
 import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from '@/features/yerler/haritadanEkle';
 import { etkinSeviye, haritaSeviyesi, listedekiPinleri, otelHapa, pinAltMetni, seviyeBicimi, seviyePinleri, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { kategoriGorunumu, onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
-import { ayrismaOlcegi, gezmeSuresiMetni, pinleriAyristir } from '@/features/yerler/haritaV39';
+import { ayrismaOlcegi, gezmeSuresiMetni, pinleriAyristir, seciliyiAyir } from '@/features/yerler/haritaV39';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
 import { basliktaDokun, geriTusu33, klavyeAcilincaHal, komsuHal, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
 import { t } from '@/i18n';
@@ -465,10 +465,12 @@ export function HaritaListe(p: Props) {
     },
     [bolgeler, yerler],
   );
-  const ayrisma = useMemo(() => pinleriAyristir({ pinler: tumPinler, olcek, korunan: seciliId, yiginAdi }), [tumPinler, olcek, seciliId, yiginAdi]);
-  const ayrismaRef = useRef({ tumPinler, olcek, yiginAdi, ayrisma });
+  // #1057 D3: seçim yığını ve hapı yeniden dağıtmaz — temel ayrışma seçimden bağımsız; seçili pin yalnız yığındaysa ayrıca çıkar.
+  const temelAyrisma = useMemo(() => pinleriAyristir({ pinler: tumPinler, olcek, yiginAdi }), [tumPinler, olcek, yiginAdi]);
+  const ayrisma = useMemo(() => seciliyiAyir(temelAyrisma, seciliId), [temelAyrisma, seciliId]);
+  const temelRef = useRef(temelAyrisma);
   useEffect(() => {
-    ayrismaRef.current = { tumPinler, olcek, yiginAdi, ayrisma };
+    temelRef.current = temelAyrisma;
   });
   const tumPinlerG = useMemo(() => (googlePin ? [...ayrisma.pinler, googlePin] : ayrisma.pinler), [ayrisma, googlePin]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin (ve #909 Google yeri) hep çizilir.
@@ -501,9 +503,9 @@ export function HaritaListe(p: Props) {
       const b = bolgeRef.current;
       const en = Math.max(1, kapEnRef.current || genislik);
       const derecePx = b ? b.lngDelta / en : zoomDelta(ilkZoom) / (Platform.OS === 'web' ? 256 : en);
-      const r = ayrismaRef.current;
+      // #1057 K3: hazır temel ayrışmadan (yeniden hesap yok); yalnız seçim adımı (yığındaysa çıkış) uygulanır.
       const kimlik = `o:${y.place_id}`;
-      const ayrilmis = pinleriAyristir({ pinler: r.tumPinler, olcek: r.olcek, korunan: kimlik, yiginAdi: r.yiginAdi }).pinler.find((x) => x.id === kimlik)?.konum;
+      const ayrilmis = seciliyiAyir(temelRef.current, kimlik).pinler.find((x) => x.id === kimlik)?.konum;
       return seciliHapMerkezi(ayrilmis ?? { lat: y.lat, lng: y.lng }, { hapMetin: y.ad }, derecePx);
     },
     [genislik, ilkZoom],
@@ -1151,7 +1153,8 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
   }, [yer.place_id]);
   const ekle = { listede, mesgul, onPress: onEkle };
   const fotoUri = tam.data?.foto_uri ?? null;
-  const fotoYukleniyor = !tam.data && !tam.isError;
+  // #1057 K1: çevrimdışıyken (sorgu duraklatıldı) gri kutu sonsuza dek kalmasın: yer açılmaz.
+  const fotoYukleniyor = !tam.data && !tam.isError && tam.fetchStatus !== 'paused';
   const yazar = tam.data?.fotolar?.[0]?.yazar?.trim() || null;
   const gezme = gezmeSuresiMetni(tam.data?.primary_type ?? yer.primary_type ?? null);
   const neden = yer.neden?.trim() || null;

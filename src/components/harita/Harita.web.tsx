@@ -7,7 +7,7 @@ import { renk } from '@/theme';
 import { hareketiAzaltMi } from '@/ui/hareketTemel';
 
 import { seciliGorunum } from './cekirdek/pinler';
-import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, elleMi, pinCapasi, pinZ, sigdirmaKamerasi, TEK_NOKTA_ZOOM, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, kuyrukSahibiId, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, elleMi, pinCapasi, pinZ, sigdirmaKamerasi, TEK_NOKTA_ZOOM, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { webMapId } from './haritaStili';
@@ -221,7 +221,6 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
           ) : null}
           {gorunen.map((p) => {
             const detay = detayGoster(p, etiketBolge.zoom) && !gizli.detay.has(p.id);
-            // #1057 KK1: kuyruk da dokunulmaz.
             const bacak = !dokunusuIletir(p);
             const yuzde = ({ x, y }: { x: number; y: number }) => [`${x * 100}%`, `${y * 100}%`];
             const v18 = v18Capasi(p, !(gizli.etiket.has(p.id) && !p.secili));
@@ -239,7 +238,8 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
                 anchorPoint={capa as [string, string]}
                 clickable={!bacak}
                 onClick={() => {
-                  if (!bacak) onPinBas?.(p.id);
+                  // #1057 D1: kuyruğa tıklama sahibi pine.
+                  if (!bacak) onPinBas?.(kuyrukSahibiId(p.id));
                 }}
                 onDragEnd={(e) => {
                   const konum = e.latLng;

@@ -466,7 +466,7 @@ export function poiAdi(ham: string | null | undefined): string | null {
  * #758 KK4–KK5: v18 pinlerinin çapası — hap ucu konumda (kanvas: translate(-50%, -100%), altta pay kadar boşluk), nokta,
  * küme ve gün dairesi (KK8) merkezde. Diğer türlerde null.
  */
-export function v18Capasi(p: Pick<HaritaPini, 'tur'> & Partial<Pick<HaritaPini, 'hapAlt' | 'hapMetin' | 'secili' | 'ad' | 'arkadas' | 'adSolda'>>, adGorunur = false): { x: number; y: number } | null {
+export function v18Capasi(p: Pick<HaritaPini, 'tur'> & Partial<Pick<HaritaPini, 'hapAlt' | 'hapMetin' | 'secili' | 'ad' | 'arkadas' | 'adSolda' | 'kuyruk'>>, adGorunur = false): { x: number; y: number } | null {
   if (p.tur === 'kategori') return kategoriCapasi(p, adGorunur);
   // #909 KK2: çapa sapın ucu (görünümün altındaki gölge payının üstü).
   // #964 KK6–KK7: yanında ad varsa görünüm sağa uzar; çapa yine dairenin altındaki sapın ucu.
@@ -487,7 +487,11 @@ export function v18Capasi(p: Pick<HaritaPini, 'tur'> & Partial<Pick<HaritaPini, 
   }
   if (p.tur === 'hap') return { x: 0.5, y: (V18_HAP_YUKSEKLIK + V18_HAP_PAY) / (V18_HAP_YUKSEKLIK + 2 * V18_HAP_PAY) };
   // #1057 KK1: kuyruğun çapası gerçek konumdaki noktanın merkezi (görünümün ortası).
-  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire' || p.tur === 'bolge' || p.tur === 'kuyruk') return { x: 0.5, y: 0.5 };
+  if (p.tur === 'kuyruk') {
+    const g = kuyrukGeometrisi(p.kuyruk);
+    return { x: g.nokta.x / g.en, y: g.nokta.y / g.boy };
+  }
+  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire' || p.tur === 'bolge') return { x: 0.5, y: 0.5 };
   return null;
 }
 
@@ -572,7 +576,7 @@ export function kategoriSeciliOlcusu(p: Partial<Pick<HaritaPini, 'hapMetin' | 'a
 }
 
 /** Seçili kategori pini görünümünün her yandaki payı (px): gölge payı (Android bitmap'i görünüm sınırında keser). */
-export function kategoriSeciliPaylari(_p?: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): { sol: number; sag: number; dikey: number } {
+export function kategoriSeciliPaylari(): { sol: number; sag: number; dikey: number } {
   const k = KATEGORI_SECILI;
   return { sol: k.pay, sag: k.pay, dikey: k.pay };
 }
@@ -602,7 +606,7 @@ export function seciliHapMerkezi(konum: Konum, p: Partial<Pick<HaritaPini, 'hapM
 export function kategoriCapasi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt' | 'secili' | 'adSolda'>>, adGorunur: boolean): { x: number; y: number } {
   if (p.secili) {
     const { en, daireX } = kategoriSeciliOlcusu(p);
-    const { sol, sag } = kategoriSeciliPaylari(p);
+    const { sol, sag } = kategoriSeciliPaylari();
     return { x: (sol + daireX) / (sol + en + sag), y: 0.5 };
   }
   if (!p.ad || !adGorunur) return { x: 0.5, y: 0.5 };
@@ -677,6 +681,37 @@ export function izlemeGerekli(imza: string, yakalanan: string | null, beklenenPn
  */
 export function isaretciImzasi(p: HaritaPini, etiketGizli: boolean, detay: boolean): string {
   return [p.tur ?? '', p.renk, p.etiket ?? '', p.hapRozet ?? '', p.hapMetin ?? '', p.hapAlt ?? '', p.arkadas ? `a${p.arkadas.harf ?? ''}` : '', p.ikon ?? '', p.kategoriRenk ?? '', p.etiketIkon ?? '', p.secili ? 1 : 0, p.kucuk ? 1 : 0, p.oneCikan ? 1 : 0, p.tamam ? 1 : 0, p.ad && !etiketGizli ? p.ad : '', detay ? 1 : 0, p.puan ?? '', p.yorumSayisi ?? '', p.glif ?? '', p.adSolda ? 'L' : '', p.kuyruk ? `${p.kuyruk.dx},${p.kuyruk.dy}` : ''].join('|');
+}
+
+/**
+ * #1057 KK1 · D1: kuyruğun görünümü yalnız nokta ile çizginin kutusu kadar (6 pt nokta + pine uzanan 1,5 pt çizgi): gerçek konumun
+ * çevresinde fazladan dokunuş alanı yutmaz. `nokta`: noktanın merkezi (çapa), `cizgi`: çizginin kutusu (pt, görünümün içinde).
+ */
+export const KUYRUK_NOKTA = 6;
+export const KUYRUK_CIZGI = 1.5;
+export function kuyrukGeometrisi(k: { dx: number; dy: number } | undefined): { en: number; boy: number; nokta: { x: number; y: number }; cizgi: { x: number; y: number; en: number; boy: number } } {
+  const dx = k?.dx ?? 0;
+  const dy = k?.dy ?? 0;
+  const r = KUYRUK_NOKTA / 2;
+  const nokta = { x: r + Math.max(0, -dx), y: r + Math.max(0, -dy) };
+  const yatay = Math.abs(dx) >= Math.abs(dy);
+  const cizgi = yatay
+    ? { x: Math.min(nokta.x, nokta.x + dx), y: nokta.y - KUYRUK_CIZGI / 2, en: Math.abs(dx), boy: KUYRUK_CIZGI }
+    : { x: nokta.x - KUYRUK_CIZGI / 2, y: Math.min(nokta.y, nokta.y + dy), en: KUYRUK_CIZGI, boy: Math.abs(dy) };
+  return { en: Math.abs(dx) + KUYRUK_NOKTA, boy: Math.abs(dy) + KUYRUK_NOKTA, nokta, cizgi };
+}
+
+/**
+ * #1057 D1: işaretçi dokunuşunun koordinatı bir kuyruğun noktasıysa (Android'de işaretçi dokunuşunun koordinatı işaretçinin
+ * konumudur) kuyruğun sahibi pin; değilse null. Kuyruğa dokunuş sahibi pine gider, gerçek konumun çevresi ölü alan olmaz.
+ */
+export function kuyrukSahibi(pinler: readonly HaritaPini[], konum: Konum): string | null {
+  const k = pinler.find((p) => p.tur === 'kuyruk' && Math.abs(p.konum.lat - konum.lat) < 1e-9 && Math.abs(p.konum.lng - konum.lng) < 1e-9);
+  return k ? kuyrukSahibiId(k.id) : null;
+}
+/** `k:<pin>` → `<pin>`; kuyruk kimliği değilse aynı kimlik. */
+export function kuyrukSahibiId(id: string): string {
+  return id.startsWith('k:') ? id.slice(2) : id;
 }
 
 /** #73 B: dokunma hedefi — pin merkezine en çok bu kadar px (≥ 44 px kutu). Uzun basmada 28 (eski kural). */

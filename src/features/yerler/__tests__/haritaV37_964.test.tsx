@@ -149,7 +149,7 @@ describe('#964 KK6 → #1057 KK2: seçili pin yerinde kalır, üstüne ayrı iş
     expect(r.getByText('Kökez Çarşısı')).toBeTruthy();
     expect(r.queryByText('Çarşı · ~4 dk')).toBeNull();
     const o = kategoriSeciliOlcusu(p);
-    const pay = kategoriSeciliPaylari(p);
+    const pay = kategoriSeciliPaylari();
     const capa = kategoriCapasi(p, true);
     expect(capa.y).toBe(0.5);
     expect(capa.x * (pay.sol + o.en + pay.sag)).toBeCloseTo(pay.sol + KATEGORI_SECILI.cap / 2, 6);
