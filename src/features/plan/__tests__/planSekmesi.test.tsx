@@ -242,8 +242,8 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(fetchSahte).not.toHaveBeenCalled();
   });
 
-  // #1060: Plan'daki gün kartı artık düzenleme görünümünü açar; gün detayı Gezi sayfasının gün kartından (`gun`) açılır.
-  it('gün detayı (Gezi\'den): geri, başlık, Düzenle, özet satırı, otel satırı, saatli satırlar, ekleyenin yüzü, + Durak ekle', async () => {
+  // #1060 · #1089: Plan'daki ve Gezi'deki gün kartı düzenleme görünümünü açar; gün detayı `gun` parametresiyle (duzenle'siz) açılır.
+  it('gün detayı (gun parametresi): geri, başlık, Düzenle, özet satırı, otel satırı, saatli satırlar, ekleyenin yüzü, + Durak ekle', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     mockParametreler = { gun: '1' };
@@ -288,7 +288,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(fetchSahte).not.toHaveBeenCalled();
   });
 
-  it('boş gün detayı (Gezi\'den): "{gün} henüz boş" ve açıklama, + Durak ekle; ⋯ Günü sil → seçili boş günün menüsü', async () => {
+  it('boş gün detayı (gun parametresi): "{gün} henüz boş" ve açıklama, + Durak ekle; ⋯ Günü sil → seçili boş günün menüsü', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     mockParametreler = { gun: '3' };
@@ -406,7 +406,62 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await sakinles(qc);
   });
 
-  it('Gezi sayfasının gün kartından (gun parametresi) doğrudan o günün detayı açılır', async () => {
+  it('#1089 KK2: Gezi sayfasının bugün kartından (gun + duzenle) bugünün gün detayı açılır, düzenleme görünümü değil', async () => {
+    const bas = yerelTarih(new Date(), IST);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    mockParametreler = { gun: '1', duzenle: '1' };
+    const { getByText, queryByText, qc } = ciz();
+    await waitFor(() => getByText(t('planV13.duzenle')));
+    expect(queryByText(t('program.liste.haritayaDon'))).toBeNull();
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 5000 });
+    await sakinles(qc);
+    mockParametreler = {};
+  });
+
+  it('#1089 KK1 · KK3: Gezi sayfasının gelecek gün kartından (gun + duzenle) düzenleme görünümü; başlık "‹ Gezi", geri tek adımda Gezi', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    mockParametreler = { gun: '2', duzenle: '1' };
+    (router.navigate as jest.Mock).mockClear();
+    const { getByText, getByLabelText, getAllByLabelText, queryByText, queryByLabelText, qc, UNSAFE_root } = ciz();
+    await ekraniOlc(getByLabelText, UNSAFE_root);
+    // Ara gün detayı yok: gün haritası + yarı açık sıra listesi (#1060 ile aynı görünüm).
+    await waitFor(() => getByText(t('program.liste.haritayaDon')));
+    expect(queryByText(t('planV13.duzenle'))).toBeNull();
+    expect(queryByLabelText(t('planV13.geri'))).toBeNull();
+    expect(getAllByLabelText(t('program.surukle')).length).toBeGreaterThan(0);
+    // KK3: başlık hapı "‹ Gezi"; geri tek adımda Gezi sayfasına (Plan genel bakışına değil).
+    expect(getByText(t('seyahatMenusu.gezi'))).toBeTruthy();
+    fireEvent.press(getByLabelText(t('genel.geri')));
+    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: 't1' } });
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 });
+    await sakinles(qc);
+    mockParametreler = {};
+  });
+
+  it('#1089 KK1 · KK3: sekme açıkken (yeni istekNo) Gezi\'nin gün kartı da düzenleme görünümünü açar; geri Gezi', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    (router.navigate as jest.Mock).mockClear();
+    const r = ciz();
+    await waitFor(() => r.getByLabelText(t('plan.diger')));
+    await sakinles(r.qc);
+    mockParametreler = { gun: '3', duzenle: '1', n: '7' };
+    r.rerender(<ProgramEkrani />);
+    await ekraniOlc(r.getByLabelText, r.UNSAFE_root);
+    await waitFor(() => r.getByText(t('program.liste.haritayaDon')));
+    expect(r.queryByText(t('planV13.duzenle'))).toBeNull();
+    expect(r.getByLabelText(t('planV13.durakEkleEtiket'))).toBeTruthy();
+    expect(r.getByText(t('seyahatMenusu.gezi'))).toBeTruthy();
+    fireEvent.press(r.getByLabelText(t('genel.geri')));
+    expect(router.navigate).toHaveBeenLastCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: 't1' } });
+    await waitFor(() => r.getByLabelText(t('plan.diger')));
+    await waitFor(() => expect(r.qc.isFetching()).toBe(0), { timeout: 4000 });
+    await sakinles(r.qc);
+    mockParametreler = {};
+  });
+
+  it('#1089: duzenle olmadan gun parametresi (Yer ekle dönüşü, Gezi\'yi seyahatime al) o günün detayını açar', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     mockParametreler = { gun: '2' };
@@ -501,7 +556,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     sahte.rpcCevaplari = { gunu_kaldir: 77, gun_kaldirmayi_geri_al: 'g2' };
-    // #1060: gün detayı Gezi sayfasının gün kartından (`gun`) açılır.
+    // #1060 · #1089: gün detayı `gun` parametresiyle (duzenle'siz) açılır.
     mockParametreler = { gun: '2' };
     const { getByText, getByLabelText, queryByText, qc } = ciz();
     await waitFor(() => getByText('Park'));
@@ -553,7 +608,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
   it('#905 KK1: "Durakları başka güne taşı" → gün seçimi (öbür günler)', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
-    // #1060: gün detayı Gezi sayfasının gün kartından (`gun`) açılır.
+    // #1060 · #1089: gün detayı `gun` parametresiyle (duzenle'siz) açılır.
     mockParametreler = { gun: '2' };
     const { getByText, queryByText, qc } = ciz();
     await waitFor(() => getByText('Park'));
@@ -610,7 +665,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(t('planV13.duzenleEtiket')).toBe('Gün seçenekleri');
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(tekGunlu(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
-    // #1060: gün detayı Gezi sayfasının gün kartından (`gun`) açılır.
+    // #1060 · #1089: gün detayı `gun` parametresiyle (duzenle'siz) açılır.
     mockParametreler = { gun: '1' };
     const { getByLabelText, queryByText, queryByLabelText, qc } = ciz();
     await waitFor(() => getByLabelText(t('planV13.geri')));
