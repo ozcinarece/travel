@@ -36,8 +36,8 @@ describe('#903 dengeliGun', () => {
   });
 
   it('doluluk: boş gün yokken yakınlık ve yük birlikte tartılır', () => {
-    // g1 0,5 km ama 6 saat dolu; g2 2 km, 1 saat → g2 (0,5 + 6 > 2 + 1).
-    const g1 = gun('g1', 1, [kuzeye(0.5)], 360);
+    // g1 1 km (yürüme mesafesinin dışında, #1059) ama 6 saat dolu; g2 2 km, 1 saat → g2 (1 + 6 > 2 + 1).
+    const g1 = gun('g1', 1, [kuzeye(1)], 360);
     const g2 = gun('g2', 2, [kuzeye(-2)], 60);
     expect(gunPuani(merkez, g1)).toBeGreaterThan(gunPuani(merkez, g2));
     expect(dengeliGun(merkez, [g1, g2])).toBe('g2');

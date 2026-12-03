@@ -1464,7 +1464,13 @@
     "kapaliGun": "{gun} kapalı",
     "baskaGuneTasi": "Başka güne taşı",
     "baskaGuneTasiBag": "Başka güne taşı ›",
-    "kapaliTasiEtiket": "{uyari}. Başka güne taşı"
+    "kapaliTasiEtiket": "{uyari}. Başka güne taşı",
+    "nedenBuGun": {
+      "kapali": "Kapalı olduğu için {n}. güne",
+      "kapaliYakin": "Kapalı olduğu için {n}. güne, yakınındaki {ad} ile",
+      "kapaliYakinlar": "Kapalı olduğu için {n}. güne, yakınındaki {ad} ve {k} yer ile",
+      "kapaliYakinSayi": "Kapalı olduğu için {n}. güne, yakınındaki {k} yerle birlikte"
+    }
   },
   "planV13": {
     "gunNo": "{n}. gün",
