@@ -95,7 +95,8 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     if (/\/giris\b/.test(new URL(page.url()).pathname)) throw new Error('giriş ekranı göründü: oturum alınmadı');
     // #1039 KK1: arama alanı beklerken de gerçek; göründüğü an ekran ilk 300 ms'de olabilir (iskelet kasıtlı olarak yok) ve
     // görüntü boş çıkıyordu (koşu 6). Görüntü içerik gelince alınır (ölçüme girmez).
-    await expect(page.getByTestId('kesfet-kapsayici')).toHaveAttribute('aria-busy', 'false', { timeout: 20_000 }).catch(() => undefined);
+    await expect(page.getByTestId('kesfet-kapsayici')).toHaveAttribute('aria-busy', 'false', { timeout: 20_000 })
+      .catch(() => console.warn('#1039: Keşfet 20 sn içinde yüklenmedi; görüntü yükleniyor halinde'));
   });
   if (!girisTamam) {
     k.yaz();

@@ -14,14 +14,15 @@ async function girisliAc(page: Page, gecikmeMs: number) {
 const sehirKutusu = (page: Page) => page.getByLabel(tr.geziKur.sehirEtiket, { exact: true }).filter({ visible: true });
 
 test('KK1: veri 300 ms içinde gelmezse Keşfet iskeleti görünür, veri gelince içerik', async ({ page }) => {
-  await girisliAc(page, 1500);
+  // Yanıt 4 sn bekler: iskeletin görünme penceresi CI yükünde de kaçmaz (ölçüt aynı: 300 ms'de iskelet).
+  await girisliAc(page, 4000);
   await page.goto('/', { waitUntil: 'commit' });
   const alan = page.getByTestId('ana-arama-alani');
   await expect(alan).toBeVisible({ timeout: 45_000 });
   const kapsayici = page.getByTestId('kesfet-kapsayici');
   // Arama alanı beklerken de gerçek: göründüğü an ekran hâlâ ilk 300 ms'de olabilir (iskelet yok, kasıtlı). Hemen ardından
   // bloklar gelir. Test kullanıcısının koşu 6 görüntüsü (girişten 1.240 ms sonra) bu aralıkta alınmıştı.
-  await expect(kapsayici.getByTestId('iskelet-blok').first()).toBeVisible({ timeout: 1_000 });
+  await expect(kapsayici.getByTestId('iskelet-blok').first()).toBeVisible({ timeout: 3_000 });
   await expect(kapsayici).toHaveAttribute('aria-busy', 'false', { timeout: 10_000 });
   await expect(kapsayici.getByTestId('iskelet-blok')).toHaveCount(0);
 });

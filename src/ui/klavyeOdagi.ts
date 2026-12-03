@@ -30,8 +30,3 @@ export function klavyeIleOdak(): boolean {
   dinle();
   return Platform.OS === 'web' && sonKlavye;
 }
-
-/** Yalnız test: son etkileşim türünü sıfırlar. */
-export function klavyeOdagiSifirla() {
-  sonKlavye = false;
-}
