@@ -1,4 +1,4 @@
-// #181 KK4: kapaktaki ⋯ menü — (#432: Geziyi paylaş ·) (#800: Çanta, KK10 · #817 KK7: boşta ortak eşya sayısı rozette ·) Yeniden adlandır · Tarihleri değiştir · Geziyi sil (sahip; #1039 KK4) / Seyahatten ayrıl (üye). Silme ve
+// #181 KK4: kapaktaki ⋯ menü — (#432: Geziyi paylaş ·) (#800: Çanta, KK10 · #817 KK7: boşta ortak eşya sayısı rozette ·) Yeniden adlandır · Tarihleri değiştir · Geziyi sil (sahip; #1039 KK4) / Geziden ayrıl (üye). Silme ve
 // ayrılma #174 ile aynı onay ve dönüş (Seyahatler + bildirim). Tarih kısalırsa sondaki günlerin durakları için onay istenir.
 import { router } from 'expo-router';
 import { useState } from 'react';

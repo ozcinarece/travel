@@ -1,5 +1,5 @@
-import { AdvancedMarker, APIProvider, Circle, Map, Marker, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { AdvancedMarker, APIProvider, Circle, Map, Marker, useApiLoadingStatus, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 
 import { t } from '@/i18n';
@@ -17,6 +17,44 @@ import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaProps, HaritaSigdirma } from './tipler';
 
 const anahtar = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY;
+
+/** #1039 KK5 · #1061 KK4: harita gösterilemezse (anahtar yok, Maps JS yüklenemedi ya da yetki hatası) aynı kullanıcı metni. */
+function YuklenemediKutusu() {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: renk.yuzey }}>
+      <Text style={{ color: renk.ikincil }}>{t('harita.yuklenemedi')}</Text>
+    </View>
+  );
+}
+
+/** #1061 KK4: Google anahtarı reddederse (geçersiz anahtar, referrer, faturalandırma) Maps JS yine "yüklendi" sayılır ve sonra
+ *  `window.gm_authFailure`'ı çağırır; vis.gl bunu duruma yansıtmaz. Çağrı burada yakalanır, açık bütün haritalar kutuya döner. */
+let yetkiHatasi = false;
+const yetkiDinleyicileri = new Set<() => void>();
+function yetkiHatasiniDinle(dinle: () => void) {
+  yetkiDinleyicileri.add(dinle);
+  return () => {
+    yetkiDinleyicileri.delete(dinle);
+  };
+}
+if (typeof window !== 'undefined') {
+  const pencere = window as unknown as { gm_authFailure?: () => void };
+  const onceki = pencere.gm_authFailure;
+  pencere.gm_authFailure = () => {
+    yetkiHatasi = true;
+    yetkiDinleyicileri.forEach((d) => d());
+    onceki?.();
+  };
+}
+
+/** #1061 KK4: anahtar tanımlıyken Maps JS yüklenemezse (ağ, `FAILED`) ya da anahtar reddedilirse (`gm_authFailure`;
+ *  Google'ın kendi hata kutusu yerine) haritanın yerine `YuklenemediKutusu`. */
+function YuklemeKapisi({ children }: { children: ReactNode }) {
+  const durum = useApiLoadingStatus();
+  const reddedildi = useSyncExternalStore(yetkiHatasiniDinle, () => yetkiHatasi, () => false);
+  if (reddedildi || durum === 'FAILED' || durum === 'AUTH_FAILURE') return <YuklenemediKutusu />;
+  return <>{children}</>;
+}
 
 function OdakGit({ odak }: { odak?: HaritaOdagi }) {
   const harita = useMap();
@@ -140,129 +178,125 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
     [tumPinler, gizli, seciliId],
   );
 
-  if (!anahtar) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: renk.yuzey }}>
-        <Text style={{ color: renk.ikincil }}>{t('harita.yuklenemedi')}</Text>
-      </View>
-    );
-  }
+  if (!anahtar) return <YuklenemediKutusu />;
 
   return (
     <APIProvider apiKey={anahtar} language="tr">
-      <View testID="harita-kap" style={{ width: '100%', height: '100%' }} onLayout={(e) => setKapGenisligi(Math.round(e.nativeEvent.layout.width))}>
-        <Map
-          style={{ width: '100%', height: '100%' }}
-          defaultCenter={merkez}
-          defaultZoom={zoom}
-          // #17 KK1: açık tema. Özel pinler (AdvancedMarker) mapId ister; mapId'li haritada stil JSON'u uygulanmaz,
-          // açıklık colorScheme ile zorlanır. #1020 KK1: Yer ekle ve sihirbaz (`haritadan`) Google yerlerinin açık olduğu ayrı
-          // mapId'yi alır (tanımlı değilse GEZI_ACIK); diğer bütün haritalar GEZI_ACIK.
-          colorScheme="LIGHT"
-          mapId={webMapId(stil)}
-          disableDefaultUI
-          gestureHandling="greedy"
-          onClick={(e) => {
-            // #909 KK1 · KK6: Google yerine (POI) tıklama — yalnız `placeId` iletilir; Google'ın kendi bilgi penceresi açılmaz.
-            const placeId = onYerBas ? e.detail.placeId : null;
-            if (placeId) {
-              e.stop();
-              // #964 KK6–KK7: web olayında ad yok; koordinat yalnız ekranda.
-              const k = e.detail.latLng;
-              onYerBas?.(placeId, { ad: null, konum: k ? { lat: k.lat, lng: k.lng } : null });
-              return;
+      <YuklemeKapisi>
+        <View testID="harita-kap" style={{ width: '100%', height: '100%' }} onLayout={(e) => setKapGenisligi(Math.round(e.nativeEvent.layout.width))}>
+          <Map
+            style={{ width: '100%', height: '100%' }}
+            defaultCenter={merkez}
+            defaultZoom={zoom}
+            // #17 KK1: açık tema. Özel pinler (AdvancedMarker) mapId ister; mapId'li haritada stil JSON'u uygulanmaz,
+            // açıklık colorScheme ile zorlanır. #1020 KK1: Yer ekle ve sihirbaz (`haritadan`) Google yerlerinin açık olduğu ayrı
+            // mapId'yi alır (tanımlı değilse GEZI_ACIK); diğer bütün haritalar GEZI_ACIK.
+            colorScheme="LIGHT"
+            mapId={webMapId(stil)}
+            disableDefaultUI
+            gestureHandling="greedy"
+            onClick={(e) => {
+              // #909 KK1 · KK6: Google yerine (POI) tıklama — yalnız `placeId` iletilir; Google'ın kendi bilgi penceresi açılmaz.
+              const placeId = onYerBas ? e.detail.placeId : null;
+              if (placeId) {
+                e.stop();
+                // #964 KK6–KK7: web olayında ad yok; koordinat yalnız ekranda.
+                const k = e.detail.latLng;
+                onYerBas?.(placeId, { ad: null, konum: k ? { lat: k.lat, lng: k.lng } : null });
+                return;
+              }
+              onHaritaBas?.();
+            }}
+            // #758 KK10: kullanıcı haritayı sürüklemeye başladı — bittiğinde (idle) merkez anlamlı kaydıysa ve zoom değişmediyse
+            // (`kaydirmaMi`) `onKaydir`.
+            onDragstart={
+              onKaydir || onElle
+                ? () => {
+                    if (!kaydirmaBasi.current) kaydirmaBasi.current = bolge;
+                  }
+                : undefined
             }
-            onHaritaBas?.();
-          }}
-          // #758 KK10: kullanıcı haritayı sürüklemeye başladı — bittiğinde (idle) merkez anlamlı kaydıysa ve zoom değişmediyse
-          // (`kaydirmaMi`) `onKaydir`.
-          onDragstart={
-            onKaydir || onElle
-              ? () => {
-                  if (!kaydirmaBasi.current) kaydirmaBasi.current = bolge;
-                }
-              : undefined
-          }
-          onIdle={(e) => {
-            const b = e.map.getBounds();
-            const c = e.map.getCenter();
-            if (!b || !c) return;
-            const ne = b.getNorthEast();
-            const sw = b.getSouthWest();
-            const yeni = bolgeHesapla({ lat: c.lat(), lng: c.lng() }, ne.lat() - sw.lat(), ne.lng() - sw.lng(), e.map.getZoom() ?? undefined);
-            const bas = kaydirmaBasi.current;
-            kaydirmaBasi.current = null;
-            if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
-            if (bas && onElle && elleMi(bas, yeni, elleOlcu)) onElle();
-            setBolge(yeni);
-            setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));
-            onBolgeDegisti?.(yeni);
-          }}>
-          <OdakGit odak={odak} />
-          <SigdirGit sigdir={sigdir} />
-          {cizgiler.map((c) => (
-            <Cizgi key={c.id} cizgi={c} />
-          ))}
-          {daireler.map((d) => (
-            <Circle
-              key={d.id}
-              center={d.merkez}
-              radius={d.yaricapM}
-              strokeColor={d.renk}
-              strokeWeight={1.5}
-              fillOpacity={0}
-            />
-          ))}
-          {hap && hapYer ? (
-            <AdvancedMarker position={hap.konum} zIndex={60} anchorPoint={(({ x, y }) => [`${x * 100}%`, `${y * 100}%`])(hapCapasi(hapYer.uc, hapGenisligi || 200)) as [string, string]} onClick={() => onPinBas?.(hap.pinId)}>
-              <GunHapiIcerigi hap={hap} uc={hapYer.uc} onLayout={(e) => setHapGenisligi(Math.round(e.nativeEvent.layout.width))} />
-            </AdvancedMarker>
-          ) : null}
-          {gorunen.map((p) => {
-            const detay = detayGoster(p, etiketBolge.zoom) && !gizli.detay.has(p.id);
-            const bacak = p.tur === 'etiket' || p.tur === 'konum';
-            const yuzde = ({ x, y }: { x: number; y: number }) => [`${x * 100}%`, `${y * 100}%`];
-            const v18 = v18Capasi(p, !(gizli.etiket.has(p.id) && !p.secili));
-            const capa = v18
-              ? yuzde(v18)
-              : p.tur === 'aday' ? ['10%', '50%'] : p.tur === 'etiket' ? yuzde(bacakHapCapasi(p.etiket ?? '')) : p.tur === 'otel' || bacak ? ['50%', '50%'] : yuzde(pinCapasi(p, detay));
-            return p.tur ? (
-              <AdvancedMarker
-                key={p.id}
-                position={p.konum}
-                draggable={p.surukle}
-                zIndex={pinZ(p)}
-                // #758 KK13: v18 pinleri ekran okuyucuda ad ve sayıyla okunur (işaretçinin erişilebilir adı).
-                title={pinErisimEtiketi(p) ?? undefined}
-                anchorPoint={capa as [string, string]}
-                clickable={!bacak}
-                onClick={() => {
-                  if (!bacak) onPinBas?.(p.id);
-                }}
-                onDragEnd={(e) => {
-                  const konum = e.latLng;
-                  if (konum) onPinSuruklendi?.(p.id, { lat: konum.lat(), lng: konum.lng() });
-                }}>
-                <View style={{ opacity: isaretciOpakligi(p) }}>
-                  <PinIcerigi pin={p} etiketGizli={gizli.etiket.has(p.id) && !p.secili} detay={detay} />
-                </View>
-              </AdvancedMarker>
-            ) : (
-              <Marker
-                key={p.id}
-                position={p.konum}
-                label={p.etiket}
-                draggable={p.surukle}
-                onClick={() => onPinBas?.(p.id)}
-                onDragEnd={(e) => {
-                  const konum = e.latLng;
-                  if (konum) onPinSuruklendi?.(p.id, { lat: konum.lat(), lng: konum.lng() });
-                }}
+            onIdle={(e) => {
+              const b = e.map.getBounds();
+              const c = e.map.getCenter();
+              if (!b || !c) return;
+              const ne = b.getNorthEast();
+              const sw = b.getSouthWest();
+              const yeni = bolgeHesapla({ lat: c.lat(), lng: c.lng() }, ne.lat() - sw.lat(), ne.lng() - sw.lng(), e.map.getZoom() ?? undefined);
+              const bas = kaydirmaBasi.current;
+              kaydirmaBasi.current = null;
+              if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
+              if (bas && onElle && elleMi(bas, yeni, elleOlcu)) onElle();
+              setBolge(yeni);
+              setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));
+              onBolgeDegisti?.(yeni);
+            }}>
+            <OdakGit odak={odak} />
+            <SigdirGit sigdir={sigdir} />
+            {cizgiler.map((c) => (
+              <Cizgi key={c.id} cizgi={c} />
+            ))}
+            {daireler.map((d) => (
+              <Circle
+                key={d.id}
+                center={d.merkez}
+                radius={d.yaricapM}
+                strokeColor={d.renk}
+                strokeWeight={1.5}
+                fillOpacity={0}
               />
-            );
-          })}
-        </Map>
-      </View>
+            ))}
+            {hap && hapYer ? (
+              <AdvancedMarker position={hap.konum} zIndex={60} anchorPoint={(({ x, y }) => [`${x * 100}%`, `${y * 100}%`])(hapCapasi(hapYer.uc, hapGenisligi || 200)) as [string, string]} onClick={() => onPinBas?.(hap.pinId)}>
+                <GunHapiIcerigi hap={hap} uc={hapYer.uc} onLayout={(e) => setHapGenisligi(Math.round(e.nativeEvent.layout.width))} />
+              </AdvancedMarker>
+            ) : null}
+            {gorunen.map((p) => {
+              const detay = detayGoster(p, etiketBolge.zoom) && !gizli.detay.has(p.id);
+              const bacak = p.tur === 'etiket' || p.tur === 'konum';
+              const yuzde = ({ x, y }: { x: number; y: number }) => [`${x * 100}%`, `${y * 100}%`];
+              const v18 = v18Capasi(p, !(gizli.etiket.has(p.id) && !p.secili));
+              const capa = v18
+                ? yuzde(v18)
+                : p.tur === 'aday' ? ['10%', '50%'] : p.tur === 'etiket' ? yuzde(bacakHapCapasi(p.etiket ?? '')) : p.tur === 'otel' || bacak ? ['50%', '50%'] : yuzde(pinCapasi(p, detay));
+              return p.tur ? (
+                <AdvancedMarker
+                  key={p.id}
+                  position={p.konum}
+                  draggable={p.surukle}
+                  zIndex={pinZ(p)}
+                  // #758 KK13: v18 pinleri ekran okuyucuda ad ve sayıyla okunur (işaretçinin erişilebilir adı).
+                  title={pinErisimEtiketi(p) ?? undefined}
+                  anchorPoint={capa as [string, string]}
+                  clickable={!bacak}
+                  onClick={() => {
+                    if (!bacak) onPinBas?.(p.id);
+                  }}
+                  onDragEnd={(e) => {
+                    const konum = e.latLng;
+                    if (konum) onPinSuruklendi?.(p.id, { lat: konum.lat(), lng: konum.lng() });
+                  }}>
+                  <View style={{ opacity: isaretciOpakligi(p) }}>
+                    <PinIcerigi pin={p} etiketGizli={gizli.etiket.has(p.id) && !p.secili} detay={detay} />
+                  </View>
+                </AdvancedMarker>
+              ) : (
+                <Marker
+                  key={p.id}
+                  position={p.konum}
+                  label={p.etiket}
+                  draggable={p.surukle}
+                  onClick={() => onPinBas?.(p.id)}
+                  onDragEnd={(e) => {
+                    const konum = e.latLng;
+                    if (konum) onPinSuruklendi?.(p.id, { lat: konum.lat(), lng: konum.lng() });
+                  }}
+                />
+              );
+            })}
+          </Map>
+        </View>
+      </YuklemeKapisi>
     </APIProvider>
   );
 }
