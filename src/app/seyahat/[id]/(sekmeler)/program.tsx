@@ -127,9 +127,11 @@ type PanelHali = 'katli' | 'yari' | 'tam';
  */
 export default function ProgramEkrani() {
   const id = useSeyahatId();
-  const { gun: gunParam, eklenenGun, eklenenDurak, eklenenMekan, atlanan, katildin, planKuruldu, otel: otelParam, n: istekNo, harita: haritaParam, davet: davetParam } = useLocalSearchParams<{
+  const { gun: gunParam, eklenenGun, eklenenDurak, eklenenMekan, atlanan, katildin, planKuruldu, otel: otelParam, n: istekNo, harita: haritaParam, davet: davetParam, duzenle: duzenleParam } = useLocalSearchParams<{
     /** #182: "1" → harita görünümü (Gezi sayfasının "Haritada gör"ü). */
     harita?: string;
+    /** #1089: "1" → Gezi sayfasının gün kartı; bugün olmayan gün düzenleme görünümüyle açılır (#1060). */
+    duzenle?: string;
     /** #181: Gezi sayfasından her istekte yeni; sekme zaten açıksa gün / otel / plan hazır isteği yeniden uygulanır. */
     n?: string;
     gun?: string;
@@ -183,6 +185,7 @@ export default function ProgramEkrani() {
         otelAcik={otelParam === '1'}
         istekNo={istekNo}
         haritaAcik={haritaParam === '1'}
+        gunDuzenle={duzenleParam === '1'}
       />
       {gezidenBildirim ? (
         <BildirimKatmani style={s.gezidenBildirim} pointerEvents="none">
@@ -219,6 +222,7 @@ function ProgramSekmesi({
   otelAcik,
   istekNo,
   haritaAcik,
+  gunDuzenle,
 }: {
   seyahat: Seyahat;
   gunler: Gun[];
@@ -236,6 +240,8 @@ function ProgramSekmesi({
   otelAcik?: boolean;
   istekNo?: string;
   haritaAcik?: boolean;
+  /** #1089: Gezi sayfasının gün kartı (`gun` ile); bugün olmayan gün doğrudan düzenleme görünümüyle açılır. */
+  gunDuzenle?: boolean;
 }) {
   const { session } = useOturum();
   const ekran = useWindowDimensions();
@@ -287,41 +293,57 @@ function ProgramSekmesi({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [seciliGunId, setSeciliGunId] = useState<string | null>(null);
+  // #1089 KK1 · KK2: Gezi sayfasının gün kartından (`gun` + `duzenle`) bugün olmayan gün → düzenleme görünümü (gün haritası +
+  // yarı açık sıra listesi, #1060); bugünün kartı eski gün detayını açar. Geri "‹ Gezi" ile tek adımda Gezi'ye (KK3).
+  const duzenlemeIstegi = (hedef: Gun | undefined) => !!gunDuzenle && !!hedef && hedef.index !== bugunIndex;
+  const [ilkDuzenleme] = useState(() => duzenlemeIstegi(gunler.find((g) => String(g.index) === gunParam)));
   // #182 KK1: Plan sekmesi "liste önce"; harita (kanvas 10 · 12) "Haritayı aç" ya da "Sırayı düzenle" ile tam ekran açılır.
   // KK7: listede Google'a istek yok — yürüyüş / rota yalnız önbellekten, adlar DB'den ya da oturum önbelleğinden.
   // #396 KK1 (`Sayfa_v5_PlanHazir`): Plan hazır çekmecesi haritanın üstünde açılır.
-  const [gorunum, setGorunum] = useState<'liste' | 'harita'>(haritaAcik ? 'harita' : 'liste');
+  const [gorunum, setGorunum] = useState<'liste' | 'harita'>(haritaAcik || ilkDuzenleme ? 'harita' : 'liste');
   // Harita Gezi'den ("Haritada gör") açıldıysa geri Gezi'ye döner, listeye değil.
-  const [haritaGezidenAcildi, setHaritaGezidenAcildi] = useState(!!haritaAcik);
+  const [haritaGezidenAcildi, setHaritaGezidenAcildi] = useState(!!haritaAcik || ilkDuzenleme);
   const harita = gorunum === 'harita';
   // #667 KK3 · KK4: liste görünümü genel bakışla açılır; gün kartına dokununca gün detayı. Gezi sayfasının gün kartından
   // (`gun` parametresi) gelince doğrudan o günün detayı.
-  const [gunDetayi, setGunDetayi] = useState(() => !!gunParam && gunler.some((g) => String(g.index) === gunParam));
+  const [gunDetayi, setGunDetayi] = useState(() => !ilkDuzenleme && !!gunParam && gunler.some((g) => String(g.index) === gunParam));
+  const [panel, setPanel] = useState<PanelHali>(ilkDuzenleme ? 'yari' : 'katli');
+  // #672: gün detayından Yer ekle'ye gidildi (dönüşte aynı gün açık kalır).
+  const yerEkleyeGidildi = useRef(false);
+  // #1060: güne dokunarak açılan düzenleme görünümü (harita + liste) gün detayının yerini aldı; aynı kurallarla kapanır (#667 KK3, #672).
+  const gundenAcildi = useRef(ilkDuzenleme);
+  // Aynı bilgi render için (gündeyken açılış odak kartı açılmaz; liste görünür kalır). Haritadan çıkınca sıfırlanır.
+  const [gundenAcik, setGundenAcik] = useState(ilkDuzenleme);
+  const gundenAcikYap = useCallback((v: boolean) => {
+    gundenAcildi.current = v;
+    setGundenAcik(v);
+  }, []);
+  useEffect(() => {
+    gundenAcildi.current = gundenAcik;
+  }, [gundenAcik]);
+  // #1089: sekme açıkken gelen düzenleme isteği; önceki açık kart / bacak / gün hapı aşağıda (tanımlarından sonra, aynı "önceki render" deseniyle) kapanır.
+  const [duzenlemeTemizle, setDuzenlemeTemizle] = useState(0);
   // #181: sekme açıkken Gezi sayfasından gelen istek (gün kartı, "Otel seç", "Planı kur"); "önceki render" deseni — ilk
   // kurulumda useState başlangıçları zaten uygular.
   const [oncekiIstek, setOncekiIstek] = useState(istekNo);
   if (istekNo !== oncekiIstek) {
     setOncekiIstek(istekNo);
     const hedef = gunler.find((g) => String(g.index) === gunParam);
+    const duzenle = duzenlemeIstegi(hedef);
     if (hedef) setSeciliGunId(hedef.id);
-    setGunDetayi(!!hedef);
+    setGunDetayi(!!hedef && !duzenle);
     if (otelAcik) setNereKaliyorAcik(true);
     if (planKuruldu) setPlanHazirAcik(true);
-    setGorunum(haritaAcik ? 'harita' : 'liste');
-    setHaritaGezidenAcildi(!!haritaAcik);
+    setGorunum(haritaAcik || duzenle ? 'harita' : 'liste');
+    setHaritaGezidenAcildi(!!haritaAcik || duzenle);
+    // Ref (`gundenAcildi`) render'da yazılmaz; aşağıdaki effect durumla eşitler.
+    setGundenAcik(duzenle);
+    if (duzenle) {
+      setPanel('yari');
+      setDuzenlemeTemizle((n) => n + 1);
+    }
   }
   const gun = gunler.find((g) => g.id === seciliGunId) ?? gunler.find((g) => String(g.index) === gunParam) ?? gunler.find((g) => g.index === bugunIndex) ?? gunler[0];
-  const [panel, setPanel] = useState<PanelHali>('katli');
-  // #672: gün detayından Yer ekle'ye gidildi (dönüşte aynı gün açık kalır).
-  const yerEkleyeGidildi = useRef(false);
-  // #1060: güne dokunarak açılan düzenleme görünümü (harita + liste) gün detayının yerini aldı; aynı kurallarla kapanır (#667 KK3, #672).
-  const gundenAcildi = useRef(false);
-  // Aynı bilgi render için (gündeyken açılış odak kartı açılmaz; liste görünür kalır). Haritadan çıkınca sıfırlanır.
-  const [gundenAcik, setGundenAcik] = useState(false);
-  const gundenAcikYap = useCallback((v: boolean) => {
-    gundenAcildi.current = v;
-    setGundenAcik(v);
-  }, []);
   const [puanDurakId, setPuanDurakId] = useState<string | null>(null);
   const [listeMenuAcik, setListeMenuAcik] = useState(false);
   // #56 §2: günün oteli alt sayfası.
@@ -367,6 +389,14 @@ function ProgramSekmesi({
   const modlar = useBacakModlari(seyahat.id);
   const bacakKaydet = useBacakModuKaydet(seyahat.id);
   const [acikBacak, setAcikBacak] = useState<{ from: MatrisNoktasi; to: MatrisNoktasi; kaynak: 'harita' | 'panel' } | null>(null);
+  // #1089: Gezi'nin gün kartından gelen düzenleme isteği önceki açık kartı, bacağı ve gün hapını kapatır (`gunuAc` ile aynı).
+  const [sonDuzenlemeTemizle, setSonDuzenlemeTemizle] = useState(duzenlemeTemizle);
+  if (duzenlemeTemizle !== sonDuzenlemeTemizle) {
+    setSonDuzenlemeTemizle(duzenlemeTemizle);
+    setGunHapiMekanId(null);
+    setKartDurakId(null);
+    setAcikBacak(null);
+  }
   const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: gun, konaklamalar, modlar: modlar.data, aracBacagi: acikBacak, ag: harita, rotaAg: harita || (gunDetayi && !!gun) });
   const seyahatMerkezi = useSeyahatMerkezi(seyahat).merkez;
   // #318 inceleme 4: harita ilk merkezle kurulur; canlı şehir konumu harita kurulduktan sonra gelirse kamera oraya kayar
