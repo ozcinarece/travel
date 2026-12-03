@@ -715,8 +715,9 @@ export function kuyrukSahibi(pinler: readonly HaritaPini[], konum: Konum): strin
   const k = pinler.find((p) => p.tur === 'kuyruk' && Math.abs(p.konum.lat - konum.lat) < 1e-9 && Math.abs(p.konum.lng - konum.lng) < 1e-9);
   return k ? kuyrukSahibiId(k.id) : null;
 }
-/** `k:<pin>` → `<pin>`; kuyruk kimliği değilse aynı kimlik. */
+/** `k:<pin>` (ve #1118 gerçek konum noktası `kn:<pin>`) → `<pin>`; kuyruk kimliği değilse aynı kimlik. */
 export function kuyrukSahibiId(id: string): string {
+  if (id.startsWith('kn:')) return id.slice(3);
   return id.startsWith('k:') ? id.slice(2) : id;
 }
 
