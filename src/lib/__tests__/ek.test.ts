@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { ILLER } from '@/features/icerik/ilTablosu';
 
-import { ayrilmaEkli, bulunmaEkli, ilgiEkli, iyelikEkli, yonelmeEkli } from '../ek';
+import { ayrilmaEkli, belirtmeEkli, bulunmaEkli, ilgiEkli, iyelikEkli, yonelmeEkli } from '../ek';
 
 describe('iyelikEkli (#143)', () => {
   it('son okunan sayının sesine göre ek', () => {
@@ -208,5 +208,20 @@ describe('ilgiEkli (#432 KK9)', () => {
       "Okan'ın",
       "Bursa'nın",
     ]);
+  });
+});
+
+describe('belirtmeEkli (#1095 KK2)', () => {
+  it('dört yönlü uyum ve ünlüden sonra -y-', () => {
+    expect(belirtmeEkli('Deniz')).toBe("Deniz'i");
+    expect(belirtmeEkli('Ece')).toBe("Ece'yi");
+    expect(belirtmeEkli('Okan')).toBe("Okan'ı");
+    expect(belirtmeEkli('Burcu')).toBe("Burcu'yu");
+    expect(belirtmeEkli('Göktürk')).toBe("Göktürk'ü");
+    expect(belirtmeEkli('Mert')).toBe("Mert'i");
+    expect(belirtmeEkli('Ayşe')).toBe("Ayşe'yi");
+  });
+  it('harfle bitmeyen adda karar verilemez', () => {
+    expect(belirtmeEkli('R2')).toBeNull();
   });
 });

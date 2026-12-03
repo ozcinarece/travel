@@ -38,7 +38,7 @@ import { kategoriEtiketi, sureMetni, varsayilanDakika } from '@/lib/kategori';
 import { kategoriPini } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
 import type { Gun } from '@/lib/tipler';
-import { saatEkli } from '@/lib/zaman';
+import { saatEkli, saatNoktali } from '@/lib/zaman';
 import { baslikStili, bosluk, gunRengi, kose, renk, yazi } from '@/theme';
 
 export type MekanPaneliProps = {
@@ -173,9 +173,10 @@ export function MekanPaneli(p: MekanPaneliProps) {
     <>
       {' · '}
       <Text style={acik.acik ? s.acik : s.kapali}>{acik.acik ? t('mekan.acik') : t('mekan.kapali')}</Text>
-      {acik.acik && acik.kapanis ? ` · ${saatEkli(acik.kapanis, 'yonelme')} ${t('mekan.panel.kadar')}` : ''}
+      {/* #1102: açılış ve kapanış saati noktalı ("09.00"), harita kartıyla aynı yardımcı. */}
+      {acik.acik && acik.kapanis ? ` · ${saatEkli(acik.kapanis, 'yonelme', '.')} ${t('mekan.panel.kadar')}` : ''}
       {!acik.acik && acik.acilis && acik.acilis.gun !== 'sonra'
-        ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: acik.acilis.saat })}`
+        ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: saatNoktali(acik.acilis.saat) })}`
         : ''}
     </>
   ) : null;
@@ -453,7 +454,7 @@ function BilgilerSekmesi({ yer, yukleniyor, hata, gunSecici, mesgul }: { yer: Ta
           {acik && !acik.acik ? (
             <Text style={[s.deger, s.kapali]} numberOfLines={1}>
               {t('mekan.kapali')}
-              {acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: acik.acilis.saat })}` : ''}
+              {acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: saatNoktali(acik.acilis.saat) })}` : ''}
             </Text>
           ) : (
             <Text style={s.deger} numberOfLines={1}>

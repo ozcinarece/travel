@@ -4,6 +4,8 @@
 //   satırın sağında "Seç ›" 13/800 Gece.
 // - Kutunun altında 6 pt boşluk. "{İL} İÇİN HAZIR GEZİLER": iç 14/16/4, 13/800 #5B6178, harf aralığı 0,04 em.
 // - Hazır gezi satırı: iç 8/16, aralık 12; 64 pt kapak (köşe 14), ad 16/800, alt satır 13 #5B6178 (aralık 2), sağda "Gör ›" 13/800 Gece.
+// #1083: Google önerileri beklenirken ekranın yükleme çarkı (KK2); rehberli şehirler yüklenene kadar satırlar pasif (KK4); ekran
+// okuyucu ipuçları (KK5).
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -13,7 +15,7 @@ import { Foto } from '@/components/ui/Foto';
 import { GoogleAtfi } from '@/components/yerler/GoogleAtfi';
 import { adParcalari } from '@/features/geziKur/nereye';
 import { t } from '@/i18n';
-import { yazi } from '@/theme';
+import { renk, yazi } from '@/theme';
 
 import { kurRenk, type Kapak } from './RotaKarti';
 
@@ -27,6 +29,10 @@ type Props = {
   mesgul: string | null;
   /** Google satırlarının durumu ("Sonuç bulunamadı", hata); yoksa null. */
   durum: string | null;
+  /** #1083 KK2: satırlar beklenirken (Google Autocomplete, rehberli şehirler) çark. */
+  bekliyor?: boolean;
+  /** #1083 KK4: satırlar henüz dokunulamaz (rehberli şehirler yüklenmedi). */
+  pasif?: boolean;
   /** Satırlar Google Autocomplete'ten: altında "Google Maps" atfı. */
   google: boolean;
   hazirBaslik: string | null;
@@ -35,12 +41,14 @@ type Props = {
   hazirDurumu: ReactNode;
 };
 
-export function NereyeListesi({ satirlar, sorgu, mesgul, durum, google, hazirBaslik, hazirlar, hazirDurumu }: Props) {
+export function NereyeListesi({ satirlar, sorgu, mesgul, durum, bekliyor = false, pasif = false, google, hazirBaslik, hazirlar, hazirDurumu }: Props) {
   return (
     <View style={s.kap} testID="nereye-listesi">
       {satirlar.map((x, i) => (
-        <Satir key={x.anahtar} satir={x} sorgu={sorgu} vurgulu={i === 0} mesgul={mesgul === x.anahtar} pasif={!!mesgul} testID={`nereye-satir-${i}`} />
+        <Satir key={x.anahtar} satir={x} sorgu={sorgu} vurgulu={i === 0} mesgul={mesgul === x.anahtar} pasif={pasif || !!mesgul} testID={`nereye-satir-${i}`} />
       ))}
+      {/* Ekranın yükleme deseni (hazır geziler yüklenirkenki çark, `GeziKurEkrani` `akisDurumu`). */}
+      {bekliyor ? <ActivityIndicator accessibilityLabel={t('genel.yukleniyor')} color={renk.ana} style={s.cark} testID="nereye-bekliyor" /> : null}
       {google ? <GoogleAtfi stil={s.atif} /> : null}
       {durum ? <Text style={s.durum}>{durum}</Text> : null}
       {hazirDurumu ??
@@ -64,6 +72,7 @@ function Satir({ satir, sorgu, vurgulu, mesgul, pasif, testID }: { satir: ListeS
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[satir.ad, satir.alt].filter(Boolean).join(', ')}
+      accessibilityHint={t('geziKur.nereye.satirIpucu')}
       accessibilityState={{ busy: mesgul, disabled: pasif }}
       disabled={pasif}
       onPress={satir.onPress}
@@ -93,7 +102,7 @@ function Satir({ satir, sorgu, vurgulu, mesgul, pasif, testID }: { satir: ListeS
 
 function HazirGezi({ gezi }: { gezi: HazirSatiri }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${gezi.ad}, ${gezi.alt}`} onPress={gezi.onPress} style={({ pressed }) => [s.gezi, pressed && { opacity: 0.7 }]} testID={`nereye-gezi-${gezi.id}`}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${gezi.ad}, ${gezi.alt}`} accessibilityHint={t('geziKur.nereye.geziIpucu')} onPress={gezi.onPress} style={({ pressed }) => [s.gezi, pressed && { opacity: 0.7 }]} testID={`nereye-gezi-${gezi.id}`}>
       <View style={s.kapak}>
         {gezi.kapak.uri ? (
           <Foto source={{ uri: gezi.kapak.uri }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
@@ -128,6 +137,7 @@ const s = StyleSheet.create({
   alt: { fontFamily: yazi.normal, fontSize: 13, color: kurRenk.ikincil },
   sag: { fontFamily: yazi.ekstra, fontSize: 13, color: kurRenk.lacivert },
   atif: { paddingHorizontal: 16 },
+  cark: { marginTop: 24 },
   durum: { paddingTop: 12, paddingHorizontal: 16, fontFamily: yazi.normal, fontSize: 15, lineHeight: 21, color: kurRenk.ikincil },
   baslik: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4, fontFamily: yazi.ekstra, fontSize: 13, letterSpacing: 0.52, color: kurRenk.ikincil },
   gezi: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 16 },
