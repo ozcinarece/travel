@@ -5,9 +5,9 @@ import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
 import { V37_GLIFLER } from '@/features/yerler/haritaV37';
-import { anaV5, haritaV32, haritaV37, renk, yazi, yerEkleV18 } from '@/theme';
+import { anaV5, haritaV32, haritaV37, haritaV39, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliMetinGenisligi, kategoriSeciliOlcusu, kategoriSeciliPaylari, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -183,6 +183,7 @@ export function PinIcerigi({
   if (pin.tur === 'daire') return <V24Daire pin={pin} etiketGizli={!!etiketGizli} />;
   if (pin.tur === 'google') return <GoogleYeriPini pin={pin} />;
   if (pin.tur === 'kategori') return <KategoriPini pin={pin} etiketGizli={!!etiketGizli} />;
+  if (pin.tur === 'kuyruk') return <Kuyruk pin={pin} />;
   if (pin.tur === 'aday') {
     const puan = puanMetni(pin.puan);
     return (
@@ -516,13 +517,17 @@ function V18Pin({ pin }: { pin: HaritaPini }) {
   );
 }
 
-/** #964: kategori dairesi — kategori renginde 26 pt, 2 pt beyaz kenar, 13 pt beyaz glif (2,2); eklendi: Mandalina + Gece tik. */
-function KategoriDairesi({ pin }: { pin: HaritaPini }) {
+/**
+ * #964: kategori dairesi — kategori renginde 26 pt, 2 pt beyaz kenar, 13 pt beyaz glif (2,2); eklendi: Mandalina + Gece tik.
+ * #1057 KK2 (`buyuk`, kanvas r50 `Harita_v39_Kart` seçili): 34 pt, 3 pt beyaz kenar, 16 pt glif, gölge 0 2 8 %40.
+ */
+function KategoriDairesi({ pin, buyuk = false }: { pin: HaritaPini; buyuk?: boolean }) {
   const tik = pin.hapRozet === 'tik';
   const yollar = tik ? ['M5 12.5l4.5 4.5L19 7.5'] : V37_GLIFLER[pin.glif ?? 'diger'];
+  const glif = buyuk ? KATEGORI_SECILI.glif : KATEGORI_PIN.glif;
   return (
-    <View testID={tik ? 'kategori-daire-tik' : 'kategori-daire'} style={[s.kategoriDaire, s.kategoriGolge, { backgroundColor: tik ? renk.vurgu : pin.renk }]}>
-      <Svg width={KATEGORI_PIN.glif} height={KATEGORI_PIN.glif} viewBox="0 0 24 24" fill="none" stroke={tik ? renk.metin : renk.zemin} strokeWidth={tik ? 3.2 : 2.2} strokeLinecap="round" strokeLinejoin="round">
+    <View testID={tik ? 'kategori-daire-tik' : 'kategori-daire'} style={[buyuk ? s.kategoriDaireBuyuk : s.kategoriDaire, buyuk ? s.kategoriGolgeBuyuk : s.kategoriGolge, { backgroundColor: tik ? renk.vurgu : pin.renk }]}>
+      <Svg width={glif} height={glif} viewBox="0 0 24 24" fill="none" stroke={tik ? renk.metin : renk.zemin} strokeWidth={tik ? 3.2 : 2.2} strokeLinecap="round" strokeLinejoin="round">
         {yollar.map((d) => (
           <Path key={d} d={d} />
         ))}
@@ -556,36 +561,21 @@ function HaleliAd({ testID, kutuStili, metinStili, children }: { testID: string;
 /**
  * #964 KK1 · KK2 (UX önerileri kanvası r47 `Harita_v37_Isimli`): Yer ekle ve sihirbaz önerisi — numarasız kategori dairesi +
  * yanında ad (12/800 Gece, beyaz hale, daireden 5 pt); ad sağda, sağa sığmazsa solda (`adSolda`), hiç sığmazsa gizli; pin kalır.
- * KK6 seçili (kanvas r48 `Harita_v37_Secili`): daire YERİNDE kalır, arkasında Lacivert hap sağa uzanır (ad 13/800 beyaz +
- * "kategori · otele süre" 11/600 #C9D2F2), gölge 0 2 8 %35, hap dairenin merkezinden 1,12 büyür — konumun üstüne ayrı bir
- * işaret binmez. Çapa her halde dairenin merkezi (`kategoriCapasi`).
+ * #1057 KK2 seçili (kanvas r50 `Harita_v39_Kart`): 34 pt daire (3 pt beyaz kenar, 16 pt glif) + 6 pt sağında Lacivert ad hapı
+ * (26 pt, köşe 13, yatay dolgu 10, ad 13/800 beyaz); numara ve ikinci satır yok. Çapa dairenin merkezi (`kategoriCapasi`).
  */
 function KategoriPini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: boolean }) {
   if (pin.secili) {
-    const { boy, daireX } = kategoriSeciliOlcusu(pin);
-    const pay = kategoriSeciliPaylari(pin);
     const k = KATEGORI_SECILI;
+    const pay = kategoriSeciliPaylari();
     return (
       <View style={{ paddingLeft: pay.sol, paddingRight: pay.sag, paddingVertical: pay.dikey }} collapsable={false}>
-        <View
-          testID="pin-secili"
-          style={[
-            s.kategoriSecili,
-            { paddingLeft: k.dolguSol, paddingRight: k.dolguSag, paddingVertical: k.dolguDikey, gap: k.aralik, borderRadius: k.kose },
-            // Kanvas `Harita_v37_Secili`: scale(1.12), transform-origin 18px 50% (dairenin merkezi: dolgu 5 + yarıçap 13).
-            { transform: [{ scale: k.olcek }], transformOrigin: [daireX, boy / 2, 0] },
-          ]}
-        >
-          <KategoriDairesi pin={pin} />
-          <View style={{ width: kategoriSeciliMetinGenisligi(pin) }}>
-            <Text style={s.kategoriSeciliAd} numberOfLines={1}>
+        <View testID="pin-secili" style={[s.kategoriSecili, { gap: k.aralik }]}>
+          <KategoriDairesi pin={pin} buyuk />
+          <View testID="pin-secili-hap" style={s.kategoriSeciliHap}>
+            <Text style={[s.kategoriSeciliAd, { width: kategoriSeciliMetinGenisligi(pin) }]} numberOfLines={1}>
               {seciliHapAdi(pin.hapMetin ?? pin.ad ?? '')}
             </Text>
-            {pin.hapAlt ? (
-              <Text style={s.kategoriSeciliAlt} numberOfLines={1}>
-                {pin.hapAlt}
-              </Text>
-            ) : null}
           </View>
         </View>
       </View>
@@ -602,6 +592,22 @@ function KategoriPini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: bool
       {pin.adSolda ? adMetni : null}
       <KategoriDairesi pin={pin} />
       {pin.adSolda ? null : adMetni}
+    </View>
+  );
+}
+
+
+/**
+ * #1057 KK1 (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39`): yana ayrılan pinin gerçek konumu — 6 pt koyu nokta
+ * (#2B3245) ve pinin dairesinin merkezine uzanan 1,5 pt çizgi (aynı renk, %60). Çizgi pinin altında kalır (pinZ 0).
+ */
+function Kuyruk({ pin }: { pin: HaritaPini }) {
+  // #1057 D1: görünüm yalnız nokta + çizginin kutusu kadar (çevrede dokunuş yutmaz); çapa noktanın merkezi (`kuyrukGeometrisi`).
+  const g = kuyrukGeometrisi(pin.kuyruk);
+  return (
+    <View testID="pin-kuyruk" style={{ width: g.en, height: g.boy }} collapsable={false} pointerEvents="none">
+      {g.cizgi.en > 0 && g.cizgi.boy > 0 ? <View testID="pin-kuyruk-cizgi" style={[s.kuyrukCizgi, { left: g.cizgi.x, top: g.cizgi.y, width: g.cizgi.en, height: g.cizgi.boy }]} /> : null}
+      <View testID="pin-kuyruk-nokta" style={[s.kuyrukNokta, { left: g.nokta.x - KUYRUK_NOKTA / 2, top: g.nokta.y - KUYRUK_NOKTA / 2 }]} />
     </View>
   );
 }
@@ -645,9 +651,15 @@ const s = StyleSheet.create({
   kategoriDaire: { width: KATEGORI_PIN.cap, height: KATEGORI_PIN.cap, borderRadius: KATEGORI_PIN.cap / 2, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   kategoriGolge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 4, elevation: 3 },
   kategoriAd: { fontFamily: yazi.ekstra, fontSize: 12, lineHeight: DAIRE_AD_YUKSEKLIK, color: haritaV37.pinAdi, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
-  kategoriSecili: { flexDirection: 'row', alignItems: 'center', backgroundColor: renk.ana, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 8, elevation: 6 },
-  kategoriSeciliAd: { fontFamily: yazi.ekstra, fontSize: 13, lineHeight: KATEGORI_SECILI.adSatir, color: renk.zemin },
-  kategoriSeciliAlt: { fontFamily: yazi.yari, fontSize: 11, lineHeight: KATEGORI_SECILI.altSatir, color: haritaV32.seciliAlt },
+  // #1057 KK2 (kanvas r50 `Harita_v39_Kart`): 34 pt daire + Lacivert ad hapı.
+  kategoriDaireBuyuk: { width: KATEGORI_SECILI.cap, height: KATEGORI_SECILI.cap, borderRadius: KATEGORI_SECILI.cap / 2, borderWidth: KATEGORI_SECILI.kenar, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  kategoriGolgeBuyuk: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.4, shadowRadius: 8, elevation: 6 },
+  kategoriSecili: { flexDirection: 'row', alignItems: 'center' },
+  kategoriSeciliHap: { height: KATEGORI_SECILI.hapBoy, paddingHorizontal: KATEGORI_SECILI.hapDolgu, borderRadius: KATEGORI_SECILI.kose, backgroundColor: renk.ana, justifyContent: 'center' },
+  kategoriSeciliAd: { fontFamily: yazi.ekstra, fontSize: 13, lineHeight: 16, color: renk.zemin },
+  // #1057 KK1: kuyruk — 6 pt nokta, 1,5 pt çizgi %60.
+  kuyrukNokta: { position: 'absolute', width: KUYRUK_NOKTA, height: KUYRUK_NOKTA, borderRadius: KUYRUK_NOKTA / 2, backgroundColor: haritaV39.kuyruk },
+  kuyrukCizgi: { position: 'absolute', backgroundColor: haritaV39.kuyruk, opacity: haritaV39.kuyrukCizgiOpaklik },
   googlePay: { padding: GOOGLE_PIN.pay, alignItems: 'center' },
   googleSatir: { flexDirection: 'row', alignItems: 'flex-start' },
   googleSutun: { alignItems: 'center' },

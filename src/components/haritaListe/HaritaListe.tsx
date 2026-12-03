@@ -22,6 +22,7 @@
 // (stil `haritadan`), önerilerimiz üstte. Listede önerilerin altında "Yakındaki diğer yerler" (`DigerYerlerBolumu`): bölge
 // seçiliyken ve liste o bölüme kaydırılınca bir kez istenir (Edge Function Nearby, en dar maske; aynı bölge + sekme tek çağrı),
 // sekme iki bölümü de süzer, önerilerde ya da listede olan yer tekrar çıkmaz. Yerler yalnız ekranda (PRD §7).
+import * as WebBrowser from 'expo-web-browser';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type AccessibilityActionEvent, type FlatList } from 'react-native';
 import { GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
@@ -29,15 +30,17 @@ import Animated, { runOnJS, useAnimatedScrollHandler, useSharedValue, type Share
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { kadraj, odakIstegi } from '@/components/harita/cekirdek/kamera';
-import { googleDokunusPini, googleYeriPini, konumPini, pinBolgesi } from '@/components/harita/cekirdek/pinler';
+import { googleDokunusPini, googleYeriPini, konumPini, pinBolgesi, YIGIN_PIN_ON } from '@/components/harita/cekirdek/pinler';
 import { seciliHapMerkezi, zoomDelta } from '@/components/harita/geo';
 import { HaritaCekirdegi } from '@/components/harita/HaritaCekirdegi';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum, YerDokunusu } from '@/components/harita/tipler';
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
 import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
+import { Foto } from '@/components/ui/Foto';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
+import { googleYazarBaglantisi } from '@/features/icerik/kapakAtfi';
 import { useKonum } from '@/features/konum/useKonum';
 import { acikDurumu } from '@/features/mekan/panel';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
@@ -46,19 +49,23 @@ import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge
 import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from '@/features/yerler/haritadanEkle';
 import { etkinSeviye, haritaSeviyesi, listedekiPinleri, otelHapa, pinAltMetni, seviyeBicimi, seviyePinleri, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { kategoriGorunumu, onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
+import { ayrismaOlcegi, gezmeSuresiMetni, pinleriAyristir, seciliyiAyir } from '@/features/yerler/haritaV39';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
-import { basliktaDokun, geriTusu33, kartAltMetni, klavyeAcilincaHal, komsuHal, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
+import { basliktaDokun, geriTusu33, klavyeAcilincaHal, komsuHal, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
 import { t } from '@/i18n';
 import { yonelmeEkli } from '@/lib/ek';
 import { erisimOdagi } from '@/lib/erisimOdagi';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { saatEkli } from '@/lib/zaman';
-import { anaV5, haritaV32, haritaV37, renk, yazi, yerEkleV18 } from '@/theme';
+import { anaV5, haritaV32, haritaV37, haritaV39, renk, yazi, yerEkleV18 } from '@/theme';
 
 import { DigerYerlerBolumu, type DigerDurumu } from './DigerYerler';
 import { useKayanKonum } from './kayanKonum';
 import { KART_TAHMINI, UcYukseklikliSayfa } from './UcYukseklikliSayfa';
 
+/** #1057 KK1: yığın hapına dokununca bu kadar zoom basamağı yakınlaşılır (en çok `YIGIN_EN_YAKIN_ZOOM`). */
+const YIGIN_ZOOM_ADIMI = 2;
+const YIGIN_EN_YAKIN_ZOOM = 18;
 /** KK2: bölge / il kadrajının kenar payları (px) — yüzen üst alanın ve kısa sayfanın üstünde. */
 const KADRAJ_UST = 24;
 const KADRAJ_ALT = 16;
@@ -67,7 +74,8 @@ export const KISA_TAHMINI = 96;
 /** KK2: tam yükseklikte sayfa arama satırının bu kadar altından başlar. */
 const TAM_UST_ARA = 8;
 
-export type HaritaListeYeri = V24Yer & { kategoriAdi: string };
+/** `neden`: #1057 KK3 — il listesindeki "neden" cümlemiz (küçük kartta); Google önerisinde ve Google yerinde yok. */
+export type HaritaListeYeri = V24Yer & { kategoriAdi: string; neden?: string | null };
 
 type Props = {
   /** Bütün yerler (il listesi `sira` sırasıyla ya da KK10'da Google önerileri); `no` liste numarası. */
@@ -443,12 +451,35 @@ export function HaritaListe(p: Props) {
           : null,
     [googleYer, googleVeri, googleBekleyen, googleDokunus, googlePinKonumu],
   );
-  const tumPinlerG = useMemo(() => (googlePin ? [...tumPinler, googlePin] : tumPinler), [tumPinler, googlePin]);
+  // #1057 KK1 (kanvas r50 `Harita_v39_Kart`): ekranda daireleri çakışan pinler yana ayrılır (gerçek konumda nokta + ince çizgi,
+  // en çok 26 pt), üç–dört pin yelpaze; daha kalabalığı bölge hapı. Ölçek yalnız zoom değişince değişir: kaydırmada (ve kaydırma
+  // sürerken — bölge yalnız hareket bitince gelir) yeniden hesaplanmaz, pinler titremez. Google yeri işareti ayrışmaya girmez.
+  const olcek = ayrismaOlcegi(bolge, pencere.width);
+  const yiginAdi = useCallback(
+    (pinIdleri: readonly string[]) => {
+      const idler = pinIdleri.map((id) => pinYeri(id)).filter((id): id is string => !!id);
+      // Gruptaki yerlerin çoğunun bölgesi ("Merkez"); bölge yoksa ilk yerin ilçesi; o da yoksa yalnız sayı.
+      const sayac = new Map<string, number>();
+      for (const b of bolgeler) for (const id of idler) if (b.yerler.includes(id)) sayac.set(b.ad, (sayac.get(b.ad) ?? 0) + 1);
+      const enCok = [...sayac.entries()].sort((a, b) => b[1] - a[1])[0];
+      if (enCok) return enCok[0];
+      return idler.map((id) => yerler.find((y) => y.place_id === id)?.ilce?.trim()).find(Boolean) ?? '';
+    },
+    [bolgeler, yerler],
+  );
+  // #1057 D3: seçim yığını ve hapı yeniden dağıtmaz — temel ayrışma seçimden bağımsız; seçili pin yalnız yığındaysa ayrıca çıkar.
+  const temelAyrisma = useMemo(() => pinleriAyristir({ pinler: tumPinler, olcek, yiginAdi }), [tumPinler, olcek, yiginAdi]);
+  const ayrisma = useMemo(() => seciliyiAyir(temelAyrisma, seciliId), [temelAyrisma, seciliId]);
+  const temelRef = useRef(temelAyrisma);
+  useEffect(() => {
+    temelRef.current = temelAyrisma;
+  });
+  const tumPinlerG = useMemo(() => (googlePin ? [...ayrisma.pinler, googlePin] : ayrisma.pinler), [ayrisma, googlePin]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin (ve #909 Google yeri) hep çizilir.
   // #965: aynı pinler görünür kaldıkça aynı dizi — harita kaydırılınca çakışma hesabı ve işaretçi planı yeniden kurulmaz.
   const gorunurler = useAyniDizi(
     useMemo(
-      () => gorunurPinler(tumPinlerG, bolge, new Set([...(seciliId ? [seciliId] : []), ...(googlePin ? [googlePin.id] : [])])),
+      () => gorunurPinler(tumPinlerG, bolge, new Set([...(seciliId ? [seciliId, `k:${seciliId}`] : []), ...(googlePin ? [googlePin.id] : [])])),
       [tumPinlerG, bolge, seciliId, googlePin],
     ),
   );
@@ -468,14 +499,18 @@ export function HaritaListe(p: Props) {
   // çevrilir (`Harita.native` `zoomDelta`). Harita kabın eninde (web'de pencereden dar olabilir); en yalnız ref'te (#965).
   const genislik = pencere.width;
   const kapEnRef = useRef(0);
+  // #1057 KK1: seçilen pin yana ayrılmışsa kamera ayrılmış konumunu ortalar (seçiliyken yığına girmeyen hali; ölçek aynı).
   const hapMerkezi = useCallback(
     (y: HaritaListeYeri & Konum): Konum => {
       const b = bolgeRef.current;
       const en = Math.max(1, kapEnRef.current || genislik);
       const derecePx = b ? b.lngDelta / en : zoomDelta(ilkZoom) / (Platform.OS === 'web' ? 256 : en);
-      return seciliHapMerkezi({ lat: y.lat, lng: y.lng }, { hapMetin: y.ad, hapAlt: pinAltlari.get(y.place_id) ?? '' }, derecePx);
+      // #1057 K3: hazır temel ayrışmadan (yeniden hesap yok); yalnız seçim adımı (yığındaysa çıkış) uygulanır.
+      const kimlik = `o:${y.place_id}`;
+      const ayrilmis = seciliyiAyir(temelRef.current, kimlik).pinler.find((x) => x.id === kimlik)?.konum;
+      return seciliHapMerkezi(ayrilmis ?? { lat: y.lat, lng: y.lng }, { hapMetin: y.ad }, derecePx);
     },
-    [genislik, ilkZoom, pinAltlari],
+    [genislik, ilkZoom],
   );
   const satirBas = useCallback(
     (y: HaritaListeYeri) => {
@@ -496,6 +531,16 @@ export function HaritaListe(p: Props) {
     // #909: Google yerinin kendi işaretine dokunmak kartı açık bırakır.
     if (googlePiniMi(pinId)) return;
     setGoogleId(null);
+    // #1057 KK1: kalabalık yığının hapı ("Merkez · 8") — dokununca yığının yerlerine yakınlaşılır (iki zoom basamağı; pinler
+    // yana ayrılacak kadar açılır). Seçim ve kart kalkar.
+    const yigin = pinId.startsWith(YIGIN_PIN_ON) ? ayrisma.yiginlar.get(pinId) : undefined;
+    if (yigin) {
+      setVurgu(null);
+      setKart(null);
+      const orta = { lat: yigin.reduce((a, n) => a + n.lat, 0) / yigin.length, lng: yigin.reduce((a, n) => a + n.lng, 0) / yigin.length };
+      setOdak((o) => odakIstegi(o, orta, Math.min(YIGIN_EN_YAKIN_ZOOM, (bolgeRef.current?.zoom ?? ilkZoom) + YIGIN_ZOOM_ADIMI)));
+      return;
+    }
     const bolgeId = pinBolgesi(pinId);
     if (bolgeId) {
       kumeBas(bolgeId);
@@ -766,7 +811,7 @@ export function HaritaListe(p: Props) {
   const sayfaKarti = useMemo(
     () =>
       kartYer && kartAcik
-        ? { icerik: <YerKarti33 yer={kartYer} alt={kartAltMetni(kartYer.kategoriAdi || null, kartYer, otel, merkez)} tz={tz} listede={listede(kartYer.place_id)} mesgul={kartMesgul} ekleEtiketi={kartEkleEtiketi} onEkle={() => {
+        ? { icerik: <YerKarti33 yer={kartYer} alt={altMetinler.get(kartYer.place_id) ?? satirAltMetni(kartYer.kategoriAdi || null, kartYer, otel, merkez)} tz={tz} listede={listede(kartYer.place_id)} mesgul={kartMesgul} ekleEtiketi={kartEkleEtiketi} onEkle={() => {
           const ekleniyor = !listede(kartYer.place_id);
           satirDegistir(kartYer);
           // #909 KK5 ile aynı: "+ Ekle" sonrası kart kapanır, yer tikli pin olur ("Hangi güne koyalım?" bildirimi görünür kalır).
@@ -775,13 +820,13 @@ export function HaritaListe(p: Props) {
         : googleYer && googleVeri && haritadan
           ? // #909 KK3–KK5: Google yerinin kartı — v33 kartıyla aynı bileşen; listedeyse "✓ Eklendi" (KK4); "+ Ekle" sonrası kapanır.
             // #985 KK-ek2: cevabın geldiği karede bekleyen eylem henüz yapılmadı (efektte yapılır) — o karede de Ekle / Ayrıntı meşgul.
-            { icerik: <YerKarti33 yer={googleYer} alt={kartAltMetni(googleYer.kategoriAdi || null, googleYer, otel, merkez)} tz={tz} listede={listede(googleYer.place_id)} mesgul={googleMesgul || googleBekleyenEylem === 'ekle'} ayrintiMesgul={googleBekleyenEylem === 'ayrinti'} ekleEtiketi={null} onEkle={() => googleEkle(googleVeri)} onAyrinti={() => haritadan.onAc(googleVeri)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => haritadan.onAc(googleVeri) }
+            { icerik: <YerKarti33 yer={googleYer} alt={satirAltMetni(googleYer.kategoriAdi || null, googleYer, otel, merkez)} tz={tz} listede={listede(googleYer.place_id)} mesgul={googleMesgul || googleBekleyenEylem === 'ekle'} ayrintiMesgul={googleBekleyenEylem === 'ayrinti'} ekleEtiketi={null} onEkle={() => googleEkle(googleVeri)} onAyrinti={() => haritadan.onAc(googleVeri)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => haritadan.onAc(googleVeri) }
           : googleBekleyen && haritadan
             ? // #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): cevap gelmeden aynı kart — alt satırlar gri çizgi (gelmezse
               // mevcut hata metni); Ekle ve Ayrıntı hemen basılır, cevap gelince yapılır.
               { icerik: <YerKarti33 yer={googleBekleyen} alt="" tz={tz} listede={listede(googleBekleyen.place_id)} mesgul={(googleEylem?.tur === 'ekle' && !googleHataMetni) || googleMesgul} ayrintiMesgul={googleEylem?.tur === 'ayrinti' && !googleHataMetni} ekleEtiketi={null} bekliyor hataMetni={googleHataMetni} onEkle={() => googleEylemIste(googleBekleyen.place_id, 'ekle')} onAyrinti={() => googleEylemIste(googleBekleyen.place_id, 'ayrinti')} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => googleEylemIste(googleBekleyen.place_id, 'ayrinti') }
             : null,
-    [kartYer, kartAcik, otel, merkez, tz, listede, kartMesgul, kartEkleEtiketi, satirDegistir, kartiKapat, satirAc, googleYer, googleVeri, haritadan, googleMesgul, googleBekleyenEylem, googleEkle, googleBekleyen, googleEylem, googleHataMetni, googleEylemIste],
+    [kartYer, kartAcik, altMetinler, otel, merkez, tz, listede, kartMesgul, kartEkleEtiketi, satirDegistir, kartiKapat, satirAc, googleYer, googleVeri, haritadan, googleMesgul, googleBekleyenEylem, googleEkle, googleBekleyen, googleEylem, googleHataMetni, googleEylemIste],
   );
   const izinYok = izin === 'reddedildi';
   const konumYukleniyor = konumIstek && izin === 'verildi' && !konum;
@@ -1090,10 +1135,16 @@ function KonumumDugmesi33({ onPress, izinYok, yukleniyor }: { onPress: () => voi
 }
 
 /**
- * KK5 (kanvas `Harita_v33_Secili`): yer kartı — tutamak, ad 20/800, "kategori · otele km · süre" 14 #5B6178, açık / kapalı
- * satırı 14 ("Açık" 700 Başarı, " · 20.00'ye kadar" 500 #5B6178), 32 pt ✕ dairesi (#F6F7FA); altında tam genişlik turuncu
- * "+ Ekle" (46 pt, köşe 23, 16/800 Gece) ve "Ayrıntı" (1,5 pt Lacivert kenar, 15/800). KK9: açılınca ekran okuyucu odağı ada.
- * KK6: açık / kapalı bellekteki `tam-yer` sorgusundan (mekan paneliyle aynı önbellek; cihaza yazılmaz).
+ * #1057 KK3 (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39`; v33 `Harita_v33_Secili` kartının yerine): dolu küçük yer
+ * kartı — tutamak; solda 72 pt fotoğraf (köşe 12; Google'ın fotoğrafı yalnız ekranda, bellekte: `Foto` → `memory`, PRD §7); sağında ad 18/800 + 28 pt ✕ dairesi (#F6F7FA), "kategori · otele km · süre" 13 #5B6178, açık / kapalı
+ * 13 ("Açık" 700 Başarı, " · 18.00'e kadar · ~1 sa gezilir" 500 #5B6178); fotoğraf–bilgi satırının altında tam genişlikte
+ * "Foto: {yazar} · Google" 11/14 #5B6178, tek satır (taşarsa "…"; yazarın Google sayfası geldiyse dokununca tarayıcıda açılır,
+ * dokunma alanı 44 pt; fotoğraf yoksa satır yok); altında bizim "neden" cümlemiz 14 Gece (satır 19; il
+ * listesinden, Google yerinde yok); en altta turuncu "+ Ekle" (46 pt, köşe 23, 16/800 Gece) ve "Ayrıntı" (1,5 pt Lacivert kenar,
+ * 15/800). Kart içeriği kadar yüksek (sabit yükseklik yok; sayfa kartın ölçüsünü alır). Büyük sayfa yalnız "Ayrıntı" ya da yukarı
+ * çekmeyle. KK9 (v33): açılınca ekran okuyucu odağı ada. Fotoğraf, açık / kapalı ve fotoğraf atfı kartın mevcut `tam-yer`
+ * sorgusundan (mekan paneliyle aynı önbellek; yeni Google isteği yok, cihaza yazılmaz). Fotoğraf yoksa yer açılmaz (boş alan yok);
+ * yüklenirken 72 pt gri kutu (`Harita_v37_GoogleDokunus` iskelet rengi).
  */
 function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = false, hataMetni = null, ayrintiMesgul = false, onEkle, onAyrinti, onKapat }: { yer: HaritaListeYeri; alt: string; tz?: string; listede: boolean; mesgul: boolean; ekleEtiketi: string | null; bekliyor?: boolean; hataMetni?: string | null; ayrintiMesgul?: boolean; onEkle: () => void; onAyrinti: () => void; onKapat: () => void }) {
   const tam = useTamYer(yer.place_id, tz);
@@ -1105,15 +1156,37 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
     return () => clearTimeout(zaman);
   }, [yer.place_id]);
   const ekle = { listede, mesgul, onPress: onEkle };
+  const fotoUri = tam.data?.foto_uri ?? null;
+  // #1057 K1: çevrimdışıyken (sorgu duraklatıldı) gri kutu sonsuza dek kalmasın: yer açılmaz.
+  const fotoYukleniyor = !tam.data && !tam.isError && tam.fetchStatus !== 'paused';
+  const yazar = tam.data?.fotolar?.[0]?.yazar?.trim() || null;
+  const yazarBaglantisi = googleYazarBaglantisi(yazar, tam.data?.fotolar?.[0]?.yazar_uri);
+  const atifMetni = yazar ? t('kesfet.v39.fotoAtif', { yazar }) : t('kesfet.v39.fotoAtifYazarsiz');
+  const gezme = gezmeSuresiMetni(tam.data?.primary_type ?? yer.primary_type ?? null);
+  const neden = yer.neden?.trim() || null;
   return (
     <View style={s.kartKap}>
       <View style={s.tutamak} />
       <View style={s.kartGovde}>
         <View style={s.kartUst}>
+          {fotoUri ? (
+            <View testID="v39-kart-foto" style={s.kartFoto} accessible accessibilityRole="image" accessibilityLabel={yazar ? t('kapak.erisimGoogle', { yazar }) : t('kapak.atifGoogleYazarsiz')}>
+              <Foto source={{ uri: fotoUri }} style={s.kartFotoGorsel} contentFit="cover" accessible={false} />
+            </View>
+          ) : fotoYukleniyor ? (
+            <View testID="v39-kart-foto-iskelet" style={[s.kartFoto, s.kartFotoIskelet]} />
+          ) : null}
           <View style={s.kartMetin}>
-            <Text ref={adRef} testID="v33-kart-ad" accessibilityRole="header" style={s.kartAd} numberOfLines={2}>
-              {yer.ad}
-            </Text>
+            <View style={s.kartAdSatir}>
+              <Text ref={adRef} testID="v33-kart-ad" accessibilityRole="header" style={s.kartAd} numberOfLines={2}>
+                {yer.ad}
+              </Text>
+              <Pressable testID="v33-kart-kapat" accessibilityRole="button" accessibilityLabel={t('kesfet.v33.kartiKapat')} onPress={onKapat} hitSlop={8} style={({ pressed }) => [s.kartKapat, pressed && { opacity: 0.7 }]}>
+                <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+                  <Path d="M6 6l12 12M18 6L6 18" />
+                </Svg>
+              </Pressable>
+            </View>
             {/* #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): cevap beklenirken iki gri çizgi; gelmezse mevcut hata metni. */}
             {bekliyor ? (
               hataMetni ? (
@@ -1127,24 +1200,50 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
                 </View>
               )
             ) : null}
-            {alt ? <Text style={s.kartAlt}>{alt}</Text> : null}
-            {acik && !bekliyor ? (
+            {alt ? (
+              <Text testID="v39-kart-alt" style={s.kartAlt}>
+                {alt}
+              </Text>
+            ) : null}
+            {!bekliyor ? (
               <Text testID="v33-kart-acik" style={s.kartAlt}>
-                <Text style={acik.acik ? s.acik : s.kapali}>{acik.acik ? t('mekan.acik') : t('mekan.kapali')}</Text>
-                {/* Kanvas: " · 20.00'ye kadar" 500 #5B6178. */}
+                {acik ? <Text style={acik.acik ? s.acik : s.kapali}>{acik.acik ? t('mekan.acik') : t('mekan.kapali')}</Text> : null}
+                {/* Kanvas: " · 18.00'e kadar · ~1 sa gezilir" 500 #5B6178. */}
                 <Text style={s.acikEk}>
-                  {acik.acik && acik.kapanis ? ` · ${saatEkli(acik.kapanis, 'yonelme')} ${t('mekan.panel.kadar')}` : ''}
-                  {!acik.acik && acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: acik.acilis.saat })}` : ''}
+                  {acik?.acik && acik.kapanis ? ` · ${saatEkli(acik.kapanis, 'yonelme', '.')} ${t('mekan.panel.kadar')}` : ''}
+                  {acik && !acik.acik && acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: acik.acilis.saat })}` : ''}
+                  {acik ? ` · ${gezme}` : gezme}
                 </Text>
               </Text>
             ) : null}
           </View>
-          <Pressable testID="v33-kart-kapat" accessibilityRole="button" accessibilityLabel={t('kesfet.v33.kartiKapat')} onPress={onKapat} hitSlop={6} style={({ pressed }) => [s.kartKapat, pressed && { opacity: 0.7 }]}>
-            <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
-              <Path d="M6 6l12 12M18 6L6 18" />
-            </Svg>
-          </Pressable>
         </View>
+        {/* Kanvas `Harita_v39_Kart`: fotoğraf–bilgi satırının altında tam genişlikte "Foto: {yazar} · Google" (11/14 #5B6178, taşarsa
+            üç nokta); fotoğraf yoksa satır yok. Ekran okuyucu yazarı fotoğrafın etiketinden okur. */}
+        {fotoUri && yazar && yazarBaglantisi ? (
+          <Pressable
+            testID="v39-kart-foto-atif-baglanti"
+            accessibilityRole="link"
+            accessibilityLabel={t('kapak.erisimGoogleBaglanti', { atif: t('kapak.erisimGoogle', { yazar }) })}
+            onPress={() => {
+              WebBrowser.openBrowserAsync(yazarBaglantisi).catch(() => {});
+            }}
+            hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }}
+            style={s.kartFotoAtifKap}>
+            <Text testID="v39-kart-foto-atif" style={s.kartFotoAtifMetin} numberOfLines={1}>
+              {atifMetni}
+            </Text>
+          </Pressable>
+        ) : fotoUri ? (
+          <Text testID="v39-kart-foto-atif" style={[s.kartFotoAtifKap, s.kartFotoAtifMetin]} numberOfLines={1} accessible={false} importantForAccessibility="no">
+            {atifMetni}
+          </Text>
+        ) : null}
+        {neden && !bekliyor ? (
+          <Text testID="v39-kart-neden" style={s.kartNeden}>
+            {neden}
+          </Text>
+        ) : null}
         <View style={s.kartDugmeler}>
           <Pressable
             testID="v33-kart-ekle"
@@ -1302,13 +1401,20 @@ const s = StyleSheet.create({
   alt: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
   // KK7: Konumum 44 pt beyaz daire, gölge 0 2 8 %18.
   konumum: { width: 44, height: 44, borderRadius: 22, backgroundColor: renk.zemin, alignItems: 'center', justifyContent: 'center', shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.18, shadowRadius: 8, elevation: 4 },
-  // KK5 yer kartı (kanvas `Harita_v33_Secili`).
+  // #1057 KK3 dolu küçük kart (kanvas r50 `Harita_v39_Kart`).
   kartKap: { paddingTop: 8, paddingBottom: 12, backgroundColor: renk.zemin, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
   kartGovde: { paddingTop: 12, paddingHorizontal: 16, gap: 10 },
   kartUst: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  kartMetin: { flex: 1, minWidth: 0, gap: 3 },
-  kartAd: { fontFamily: yazi.ekstra, fontSize: 20, color: renk.metin },
-  kartAlt: { fontFamily: yazi.normal, fontSize: 14, color: anaV5.ikincil },
+  kartFoto: { width: 72, height: 72, borderRadius: 12, overflow: 'hidden', flexShrink: 0 },
+  kartFotoGorsel: { width: 72, height: 72 },
+  kartFotoIskelet: { backgroundColor: haritaV37.iskelet },
+  kartFotoAtifKap: { marginTop: -4 },
+  kartFotoAtifMetin: { fontFamily: yazi.normal, fontSize: 11, lineHeight: 14, color: haritaV39.fotoAtif },
+  kartMetin: { flex: 1, minWidth: 0, gap: 2 },
+  kartAdSatir: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  kartAd: { flexShrink: 1, fontFamily: yazi.ekstra, fontSize: 18, color: renk.metin },
+  kartAlt: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
+  kartNeden: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 19, color: renk.metin },
   // #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): bekleyen alt satırlar — 12 pt yükseklik, köşe 6, #E4E7EE; 190 / 120 pt.
   iskelet: { height: 12, borderRadius: 6, backgroundColor: haritaV37.iskelet },
   iskelet1: { width: 190, marginTop: 5 },
@@ -1316,7 +1422,7 @@ const s = StyleSheet.create({
   acik: { fontFamily: yazi.kalin, color: renk.basariMetin },
   kapali: { fontFamily: yazi.kalin, color: renk.uyari },
   acikEk: { fontFamily: yazi.orta, color: anaV5.ikincil },
-  kartKapat: { width: 32, height: 32, borderRadius: 16, backgroundColor: anaV5.satirZemin, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  kartKapat: { width: 28, height: 28, borderRadius: 14, backgroundColor: anaV5.satirZemin, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   kartDugmeler: { flexDirection: 'row', gap: 10 },
   kartEkle: { flex: 1, height: 46, borderRadius: 23, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   kartEklendi: { backgroundColor: renk.vurguZemin },

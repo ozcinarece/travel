@@ -116,8 +116,9 @@ describe('#985 KK2: pin adının halesi iki katman', () => {
 
 describe('#985 KK-ek3: seçili hapta ad tam', () => {
   it('18 harften uzun adlar (kanvas `Harita_v37_Secili` "Bolu Çikolatacısı" gibi) tam; kısaltma yalnız 360 pt ekrana sığmayınca', () => {
-    expect(SECILI_AD_EN_FAZLA).toBe(32);
-    const uzun = 'Abant Gölü Milli Parkı Yürüyüş Yolu';
+    // #1057 KK2: v39 seçili pin 35 harfe kadar tam.
+    expect(SECILI_AD_EN_FAZLA).toBe(35);
+    const uzun = 'Abant Gölü Milli Parkı Yürüyüş Yolu Girişi';
     expect(uzun.length).toBeGreaterThan(SECILI_AD_EN_FAZLA);
     const orta = 'Gölcük Tabiat Parkı Seyir Tepesi';
     expect(orta.length).toBeGreaterThan(18);
@@ -128,8 +129,8 @@ describe('#985 KK-ek3: seçili hapta ad tam', () => {
     const pin: HaritaPini = { ...v37KategoriPini({ id: 'o:p1', konum: { lat: 40.74, lng: 31.6 }, ad: orta, renk: haritaV37.carsi, glif: 'carsi', erisim: orta, z: 990 }), secili: true };
     const r = render(<PinIcerigi pin={pin} />);
     expect(r.getByText(orta)).toBeTruthy();
-    // Metin kutusu tam adın genişliğinde; büyümüş hap en dar ekrana (360 − 2 × 16) sığar.
-    expect(kategoriSeciliMetinGenisligi({ ad: uzun })).toBeLessThanOrEqual((360 - 32) / 1.12 - (5 + 26 + 7 + 11));
+    // Metin kutusu tam adın genişliğinde; daire + ad hapı en dar ekrana (360 − 2 × 16) sığar.
+    expect(kategoriSeciliMetinGenisligi({ ad: uzun })).toBeLessThanOrEqual(360 - 32 - (34 + 6 + 2 * 10));
   });
 });
 

@@ -10,7 +10,6 @@ import {
   geriTusu33,
   halSirasi,
   KART_KAPATMA_YOLU,
-  kartAltMetni,
   kartKapanirMi,
   klavyeAcilincaHal,
   komsuHal,
@@ -100,15 +99,6 @@ describe('KK5 · yer kartı ve Android geri', () => {
     expect(geriTusu33({ kartAcik: false, hal: 'tam' })).toBe('kisalt');
     expect(geriTusu33({ kartAcik: false, hal: 'yarim' })).toBe('kisalt');
     expect(geriTusu33({ kartAcik: false, hal: 'kisa' })).toBeNull();
-  });
-
-  it('kartın alt metni: "kategori · otele km · süre" ve ulaşım biçimi (yakın: yürüyüş, uzak: araba)', () => {
-    const otel = { lat: 40.735, lng: 31.607 };
-    expect(kartAltMetni('Çarşı', { lat: 40.742, lng: 31.611 }, otel, null)).toMatch(/^Çarşı · otele .+ · ~\d+ dk yürüyüş$/);
-    expect(kartAltMetni('Doğa', { lat: 40.61, lng: 31.28 }, otel, null)).toMatch(/^Doğa · otele \d+ km · ~.+ araba$/);
-    // Otel yoksa satırla aynı ("merkeze X km", süre yok).
-    expect(kartAltMetni('Doğa', { lat: 40.61, lng: 31.28 }, null, otel)).toMatch(/^Doğa · merkeze \d+ km$/);
-    expect(kartAltMetni('Doğa', { lat: null, lng: null }, otel, null)).toBe('Doğa');
   });
 });
 

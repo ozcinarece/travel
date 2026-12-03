@@ -133,11 +133,11 @@ describe('#920 Harita v33', () => {
     expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
   });
 
-  it('KK5: pine dokununca yer kartı — ad, "kategori · otele km · süre yürüyüş", Ekle, Ayrıntı; kamera pine kayar (zoom aynı)', () => {
+  it('KK5 → #1057 KK3: pine dokununca yer kartı — ad, "kategori · otele km · süre", Ekle, Ayrıntı; kamera pine kayar (zoom aynı)', () => {
     const { onDegistir, onAc } = kur();
     pinBas('o:p1');
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kökez Çarşısı');
-    expect(screen.getByText(/^Çarşı · otele .+ · ~\d+ dk yürüyüş$/)).toBeTruthy();
+    expect(screen.getByTestId('v39-kart-alt')).toHaveTextContent(/^Çarşı · otele .+ · ~\d+ dk$/);
     expect(mockHarita.son.seciliId).toBe('o:p1');
     // #1006 KK1: kamera pinin enleminde, hapın ortası kadar doğuda (hap ekrana sığsın).
     expect(mockHarita.son.odak).toEqual(expect.objectContaining({ konum: { lat: 40.742, lng: expect.any(Number) }, yalnizKaydir: true }));
@@ -156,7 +156,7 @@ describe('#920 Harita v33', () => {
     const { onDegistir } = kur();
     pinBas('o:p2');
     expect(screen.getByTestId('v33-kart-ekle')).toHaveTextContent(t('kesfet.v33.eklendi'));
-    expect(screen.getByText(/^Doğa · otele \d+ km · .+ araba$/)).toBeTruthy();
+    expect(screen.getByTestId('v39-kart-alt')).toHaveTextContent(/^Doğa · otele \d+ km · ~.+$/);
     fireEvent.press(screen.getByTestId('v33-kart-ekle'));
     expect(onDegistir).toHaveBeenCalled();
     expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
@@ -199,11 +199,11 @@ describe('#920 Harita v33', () => {
     expect(geriDinleyiciler).toHaveLength(0);
   });
 
-  it('KK6: açık / kapalı satırı ekranda ("Açık · 20:00\'ye kadar"; mekan paneliyle aynı saat biçimi), seyahatin saat dilimiyle istenir', () => {
+  it('KK6: açık / kapalı satırı ekranda ("Açık · 20.00\'ye kadar"; #1057 kanvas `Harita_v39_Kart`: noktalı saat), seyahatin saat dilimiyle istenir', () => {
     mockTamYer.mockReturnValue({ data: { acik: true, kapanis: '20:00' } });
     kur();
     pinBas('o:p1');
-    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/^Açık · 20:00'ye kadar$/);
+    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/^Açık · 20\.00'ye kadar · ~45 dk gezilir$/);
     expect(mockTamYer).toHaveBeenCalledWith('p1', 'Europe/Istanbul');
   });
 
@@ -250,8 +250,8 @@ describe('#920 Harita v33', () => {
     fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
     fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
     pinBas('o:p1');
-    // Kart: ölçülen yüksekliği (ölçü gelene kadar kanvastaki 156).
-    expect(mockHarita.son.altBosluk).toBe(156);
+    // Kart: ölçülen yüksekliği (ölçü gelene kadar #1057 v39 kartının tahmini 220).
+    expect(mockHarita.son.altBosluk).toBe(220);
     act(() => {
       screen.getByTestId('v33-kart').props.onLayout({ nativeEvent: { layout: { width: 390, height: 170, x: 0, y: 0 } } });
     });
@@ -273,11 +273,11 @@ describe('#920 Harita v33', () => {
     expect(geriRef.current!()).toBe(false);
   });
 
-  it("kanvas: kartta ' · 20:00'ye kadar' 500 ağırlık, #5B6178", () => {
+  it("kanvas: kartta ' · 20.00'ye kadar' (#1057 kanvas `Harita_v39_Kart`: noktalı saat) 500 ağırlık, #5B6178", () => {
     mockTamYer.mockReturnValue({ data: { acik: true, kapanis: '20:00' } });
     kur();
     pinBas('o:p1');
-    const ek = screen.getByText(/· 20:00'ye kadar/);
+    const ek = screen.getByText(/· 20\.00'ye kadar/);
     expect(StyleSheet.flatten(ek.props.style)).toEqual(expect.objectContaining({ fontFamily: 'Figtree_500Medium', color: '#5B6178' }));
   });
 });

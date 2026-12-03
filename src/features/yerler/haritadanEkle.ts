@@ -33,7 +33,7 @@ export function haritadakiPin(placeId: string, pinler: readonly Pick<HaritaPini,
 
 /** KK3 (v33 kartı): Edge Function'dan gelen yerden yer kartının satırı — numarasız, kategori adı `primary_type`'tan. */
 export function haritadanKartYeri(yer: Pick<TamYer, 'place_id' | 'ad' | 'lat' | 'lng' | 'primary_type'>): HaritaListeYeri {
-  return { place_id: yer.place_id, ad: yer.ad, no: 0, lat: yer.lat, lng: yer.lng, ilce: null, kategori: yer.primary_type, kategoriAdi: kategoriEtiketi(yer.primary_type) };
+  return { place_id: yer.place_id, ad: yer.ad, no: 0, lat: yer.lat, lng: yer.lng, ilce: null, kategori: yer.primary_type, kategoriAdi: kategoriEtiketi(yer.primary_type), primary_type: yer.primary_type };
 }
 
 /** Yer ekle'nin mekan paneli ("Ayrıntı") için eldeki hafif veri — `aramaSecimi`'ndeki dönüşümün aynısı (yalnız bellekte). */

@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PixelRatio, StyleSheet, View, useWindowDimensions, type ImageRequireSource } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
-import { bolgeHesapla, enYakinPin, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, enYakinPin, kuyrukSahibi, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { haritaStili } from './haritaStili';
 
 import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
@@ -167,6 +167,12 @@ export function Harita({
   // konumunda olduğundan aynı pine düşer (ad işaretçisinin dokunuşu yutması böylece bitti). Pin yoksa harita dokunuşu.
   // #101 KK2: bacak hapına dokunma da iletilir (`bacak:<çizgi>`); yalnız kullanıcı konumu dışarıda.
   const dokun = (k: { latitude: number; longitude: number }, isaretci: boolean) => {
+    // #1057 D1: kuyruk işaretçisine dokunuş (koordinat = kuyruğun noktası) sahibi pine gider.
+    const sahip = isaretci ? kuyrukSahibi(gorunen, { lat: k.latitude, lng: k.longitude }) : null;
+    if (sahip) {
+      pinBas(sahip);
+      return;
+    }
     const id = enYakinPin(gorunen, bolge, olcu, { lat: k.latitude, lng: k.longitude }, undefined, (p) => p.tur === 'konum');
     if (id) pinBas(id);
     else if (!isaretci) onHaritaBas?.();
