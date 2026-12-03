@@ -13,6 +13,7 @@ import { useGeziAktar, useGezidenSeyahatAc } from '@/features/icerik/aktarSorgu'
 import { useIcerikCanli } from '@/features/icerik/fotolar';
 import { useDavetGonder } from '@/features/davet/uygulamaIci';
 import { eklemeHatasi, hepsiListedeBilgisi, type EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
+import { useArkadaslarim } from '@/features/arkadaslar/sorgular';
 import { giristekiler } from '@/features/geziKur/kimlerle';
 import { useGezi } from '@/features/icerik/sorgular';
 import { hedefSeyahatler, varsayilanHedef } from '@/features/icerik/yerEkle';
@@ -37,8 +38,8 @@ type Props = {
   seciciAcik?: boolean;
   onSeyahatSec?: (seyahatId: string) => void;
   /**
-   * #1058 (#574): "Nasıl bir gezi?"de seçili yol arkadaşları (virgüllü kimlikler). Gezi seyahate alınınca onlara uygulama içi
-   * davet gider (sihirbazdaki gibi); davet düşerse seyahat yine açılır, genel hata söylenir.
+   * #1058 (#574): "Nasıl bir gezi?"de seçili yol arkadaşları (virgüllü kimlikler). Yalnız yeni seyahat açılınca onlara uygulama
+   * içi davet gider (sihirbazdaki gibi); mevcut seyahate alınınca davet yok. Davet düşerse seyahat yine açılır, genel hata söylenir.
    */
   arkadas?: string;
 };
@@ -63,8 +64,13 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
   // KK3: "plan kuruldu" süresi sayfanın açılışından ölçülür (sihirbazla aynı).
   const [acilis] = useState(() => Date.now());
   const davetGonder = useDavetGonder();
+  // Yalnız birlikte gezilen, misafir olmayan kişiler (sihirbazdaki `kimlerle.secilenler` gibi; sunucu biri tutmazsa hiçbirini yazmaz).
+  const arkadaslar = useArkadaslarim();
   const davetEt = async (seyahatId: string) => {
-    const kisiler = giristekiler(arkadas);
+    const giris = giristekiler(arkadas);
+    if (giris.length === 0) return;
+    const bilinen = new Set((arkadaslar.data ?? []).filter((a) => !a.misafir).map((a) => a.user_id));
+    const kisiler = giris.filter((id) => bilinen.has(id));
     if (kisiler.length === 0) return;
     await davetGonder.mutateAsync({ tripId: seyahatId, kisiler }).catch(() => Alert.alert(t('genel.hataBaslik'), t('genel.hataMetin')));
   };
@@ -84,7 +90,6 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
         setHata(eklenmediSebebi(sonuc.cozumsuzler));
         return;
       }
-      await davetEt(seyahatId);
       onKapat();
       git({
         pathname: '/seyahat/[id]/(sekmeler)/program',

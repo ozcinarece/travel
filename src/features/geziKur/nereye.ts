@@ -101,20 +101,18 @@ export function satirSehirleri(satir: NereyeSatiri | undefined, sehirler: readon
 const GENEL_EKLER = ['Milli Parkı', 'Millî Parkı', 'Tabiat Parkı', 'Tabiat Anıtı', 'Antik Kenti', 'Ören Yeri', 'Kayak Merkezi', 'Arasta Çarşısı', 'Gölü', 'Şelalesi', 'Kanyonu', 'Yaylası'];
 
 /**
- * Alt satırdaki kısa yer adı: ayraç içi ve (solu en az iki sözcükse) " ve …" kuyruğu atılır, sonra sondaki genel ekler ("Gölü",
- * "Tabiat Parkı"…). Kalan boşsa ya da ilin adına düşerse ("Van Gölü" → "Van") bir önceki biçim kalır.
+ * Alt satırdaki kısa yer adı: ayraç içi, sonra sondaki genel ekler ("Gölü", "Tabiat Parkı"…) atılır. Kalan boşsa, ilin
+ * adına düşerse ("Van Gölü" → "Van") ya da tek ve en çok 4 harfli sözcükse ("Tuz Gölü") bir önceki biçim kalır.
  */
 export function kisaAd(ad: string, ilAdi?: string | null): string {
   const ilMi = (x: string) => !!ilAdi && sade(x) === sade(ilAdi);
   let kisa = ad.replace(/\s*\([^)]*\)/g, '').trim() || ad;
-  // "Kaunos Antik Kenti ve Kral Kaya Mezarları" → "Kaunos Antik Kenti"; tek sözcüklü sol bölünmez ("Cennet ve Cehennem Obrukları").
-  const sol = kisa.split(' ve ')[0].trim();
-  if (sol.includes(' ')) kisa = sol;
   for (;;) {
     const ek = GENEL_EKLER.find((e) => kisa.endsWith(` ${e}`));
     if (!ek) break;
     const kalan = kisa.slice(0, -(ek.length + 1)).trim();
-    if (!kalan || ilMi(kalan)) break;
+    // Tek ve kısa sözcük kalıyorsa ek atılmaz ("Tuz Gölü" kalır).
+    if (!kalan || ilMi(kalan) || (!kalan.includes(' ') && kalan.length <= 4)) break;
     kisa = kalan;
   }
   return kisa;

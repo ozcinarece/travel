@@ -128,16 +128,18 @@ describe('#1058 saf yardımcılar', () => {
     expect(oneriAdlari([{ ad: 'Abant Gölü' }, { ad: 'Gölcük Tabiat Parkı' }, { ad: 'Yedigöller Milli Parkı' }, { ad: 'Mudurnu' }], 'Bolu')).toBe('Abant, Gölcük, Yedigöller…');
   });
 
-  it('kısa adlar (kanvas "Abant, Gölcük, Yedigöller"): genel ekler, ayraç ve " ve …" kuyruğu atılır; il adına düşmez', () => {
+  it('kısa adlar (kanvas "Abant, Gölcük, Yedigöller"): genel ekler ve ayraç atılır; il adına ya da tek kısa sözcüğe düşmez', () => {
     expect(kisaAd('Abant Gölü', 'Bolu')).toBe('Abant');
     expect(kisaAd('Yedigöller Milli Parkı', 'Bolu')).toBe('Yedigöller');
     expect(kisaAd('Mudurnu Arasta Çarşısı', 'Bolu')).toBe('Mudurnu');
     expect(kisaAd('Güzeldere Şelalesi Tabiat Parkı', 'Düzce')).toBe('Güzeldere');
-    expect(kisaAd('Efes Antik Kenti', 'İzmir')).toBe('Efes');
+    expect(kisaAd('Hierapolis Antik Kenti', 'Denizli')).toBe('Hierapolis');
+    expect(kisaAd('Efes Antik Kenti', 'İzmir')).toBe('Efes Antik Kenti');
     expect(kisaAd('Van Kalesi (Tuşpa)', 'Van')).toBe('Van Kalesi');
-    expect(kisaAd('Kaunos Antik Kenti ve Kral Kaya Mezarları', 'Muğla')).toBe('Kaunos');
+    expect(kisaAd('Kral Yolu ve Frig Vadisi', 'Eskişehir')).toBe('Kral Yolu ve Frig Vadisi');
     // İl adına düşen ya da anlamını yitiren adlar kalır.
     expect(kisaAd('Van Gölü', 'Van')).toBe('Van Gölü');
+    expect(kisaAd('Tuz Gölü', 'Aksaray')).toBe('Tuz Gölü');
     expect(kisaAd('Cennet ve Cehennem Obrukları', 'Mersin')).toBe('Cennet ve Cehennem Obrukları');
     expect(kisaAd('Afyonkarahisar Ulu Camii', 'Afyonkarahisar')).toBe('Afyonkarahisar Ulu Camii');
     expect(kisaAd('Anıtkabir')).toBe('Anıtkabir');
