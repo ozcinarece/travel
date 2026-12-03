@@ -52,8 +52,8 @@ export function digerSekmesi(kategori: IlSekmesi): string | null {
 // ---------------------------------------------------------------- KK8 tekrar yok
 
 /**
- * KK6 · KK8: bölgenin tek cevabından (bütün türler) seçili sekmenin satırları — sekmeye girmeyen birincil tip düşer (eşleme tek
- * yerde, `digerSekmesindeMi`); önerilerimizde (`oneriler`: bu ekranın bütün öneri kimlikleri, sekmeden bağımsız) ya da listede
+ * KK6 · KK8: bölge + sekmenin cevabından satırlar — sekmeye girmeyen birincil tip düşer (sunucu da süzer; eşleme tek yerde,
+ * `digerSekmesindeMi`); önerilerimizde (`oneriler`: bu ekranın bütün öneri kimlikleri, sekmeden bağımsız) ya da listede
  * olan yer çıkmaz; aynı yer iki kez gelmez. Sıra (Google popülerliği) korunur. Sekme yoksa (bölümsüz sekme) boş.
  */
 export function digerSatirlari(yerler: readonly DigerYer[], sekme: string | null, oneriler: ReadonlySet<string>, listede: (placeId: string) => boolean): DigerYer[] {

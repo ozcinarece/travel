@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { ACIK_HARITA_STILI, GEZI_HARITA_STILI, HARITADAN_HARITA_STILI, haritaStili } from '../haritaStili';
+import { ACIK_HARITA_STILI, GEZI_ACIK, GEZI_HARITA_STILI, HARITADAN_HARITA_STILI, haritaStili, webMapId } from '../haritaStili';
 
 /** Bir kuralın stylers'ı (featureType + elementType ile). */
 function kural(featureType: string | undefined, elementType?: string) {
@@ -104,5 +104,15 @@ describe('#1020 KK1–KK2: Yer ekle ve sihirbaz haritasında Google\'ın bütün
     for (const stil of [ACIK_HARITA_STILI, GEZI_HARITA_STILI]) {
       expect(stil.some((k) => 'featureType' in k && k.featureType === 'poi' && k.stylers.some((x) => 'visibility' in x && x.visibility === 'on'))).toBe(false);
     }
+  });
+});
+
+describe('#1020 KK1 web mapId (Ürün değişiklik isteği 1)', () => {
+  it('yalnız `haritadan` ayrı mapId alır; tanımlı değilse GEZI_ACIK; Plan / Gezi günü hep GEZI_ACIK', () => {
+    expect(GEZI_ACIK).toBe('GEZI_ACIK');
+    expect(webMapId('haritadan', 'test-yerler')).toBe('test-yerler');
+    expect(webMapId('haritadan', '')).toBe(GEZI_ACIK);
+    expect(webMapId('haritadan', '   ')).toBe(GEZI_ACIK);
+    for (const stil of [undefined, 'acik', 'gezi'] as const) expect(webMapId(stil, 'test-yerler')).toBe(GEZI_ACIK);
   });
 });

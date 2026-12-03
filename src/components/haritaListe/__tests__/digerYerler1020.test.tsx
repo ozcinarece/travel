@@ -112,11 +112,15 @@ afterEach(() => {
 });
 
 describe('#1020 Yakındaki diğer yerler', () => {
-  it('KK5 · KK10: önerilerin altında gri ayraç "YAKINDAKİ DİĞER YERLER · Google"; başlıkta "+ yakındaki her yer"', () => {
+  it('KK5 · KK10: önerilerin altında gri ayraç "YAKINDAKİ DİĞER YERLER · Google Maps"; başlıkta "+ yakındaki her yer"', () => {
     kur();
     expect(screen.getByTestId('diger-ayrac')).toBeTruthy();
     expect(screen.getByText(t('kesfet.v38.digerBaslik'))).toBeTruthy();
-    expect(screen.getByText(t('kesfet.v38.google'))).toBeTruthy();
+    // KK10 (Ürün değişiklik isteği 4): atıf uygulamanın geri kalanıyla aynı metin (`yerler.atif`).
+    expect(t('yerler.atif')).toBe('Google Maps');
+    expect(screen.getByTestId('diger-atif')).toHaveTextContent(t('yerler.atif'));
+    expect(screen.getByTestId('diger-ayrac').props.accessibilityLabel).toBe(t('kesfet.v38.digerBaslikEtiket', { atif: 'Google Maps' }));
+    expect(screen.getByTestId('diger-ayrac').props.accessibilityLabel).toContain('Google Maps');
     expect(screen.getByText(t('kesfet.v38.yakindakiHerYer'))).toBeTruthy();
     expect(tutamak().props.accessibilityLabel).toContain(t('kesfet.v38.yakindakiHerYerEtiket'));
   });
@@ -196,23 +200,53 @@ describe('#1020 Yakındaki diğer yerler', () => {
     expect(digerCagrilari()).toHaveLength(1);
   });
 
-  it('KK6 · KK9: bölge başına TEK çağrı (bütün türler); sekme istemcide süzer, sekme değişimi yeni çağrı yapmaz', async () => {
+  it('KK6 · KK9 (Ürün değişiklik isteği 2): her sekme o bölgede ilk açıldığında kendi çağrısı; geri dönüş yeni çağrı yapmaz', async () => {
+    // Sunucu sekmenin tipleriyle ister ve süzer: taklit de gelen sekmeye göre döner (Hepsi birleşik).
+    const SEKME_CEVABI: Record<string, DigerYer[]> = {
+      hepsi: CEVAP,
+      yemek: [G('g-lokanta', 'Deneme Pideci', 'restaurant', 40.733, 31.603), G('g-lokanta-2', 'Deneme Köfteci', 'restaurant', 40.734, 31.604)],
+      tatli_kahve: [G('g-kafe', 'Deneme Kafe', 'cafe', 40.745, 31.62)],
+    };
+    mockInvoke.mockImplementation(async (_ad, o) => ({ data: { yerler: SEKME_CEVABI[o.body.diger ?? ''] ?? [] }, error: null }));
     const r = kur();
     fireEvent.press(tutamak());
     ayracOlc();
     await bekle();
     expect(screen.getByTestId('diger-g-muze')).toBeTruthy();
     r.yeniden({ kategori: 'yemek' });
+    ayracOlc();
     await bekle();
-    expect(screen.getByTestId('diger-g-lokanta')).toBeTruthy();
+    // Hepsi'nin havuzunda olmayan sekme yeri de gelir (Tarih / Doğa havuz dolunca boşalmasın).
+    expect(screen.getByTestId('diger-g-lokanta-2')).toBeTruthy();
     expect(screen.queryByTestId('diger-g-muze')).toBeNull();
-    expect(screen.queryByTestId('diger-g-kafe')).toBeNull();
     r.yeniden({ kategori: 'tatli_kahve' });
+    ayracOlc();
     await bekle();
     expect(screen.getByTestId('diger-g-kafe')).toBeTruthy();
     r.yeniden({ kategori: null });
+    ayracOlc();
     await bekle();
-    expect(digerCagrilari().map(([, o]) => o.body.diger)).toEqual(['hepsi']);
+    r.yeniden({ kategori: 'yemek' });
+    ayracOlc();
+    await bekle();
+    expect(screen.getByTestId('diger-g-lokanta-2')).toBeTruthy();
+    expect(digerCagrilari().map(([, o]) => o.body.diger)).toEqual(['hepsi', 'yemek', 'tatli_kahve']);
+    // Aynı bölge: bütün çağrılar aynı alanla.
+    expect(new Set(digerCagrilari().map(([, o]) => `${o.body.merkez.lat},${o.body.merkez.lng},${o.body.yaricapM}`)).size).toBe(1);
+  });
+
+  it('KK9: sorgu anahtarı [diger-yerler, bölge, sekme]', async () => {
+    const r = kur();
+    fireEvent.press(tutamak());
+    ayracOlc();
+    await bekle();
+    r.yeniden({ kategori: 'carsi' });
+    ayracOlc();
+    await bekle();
+    const anahtarlar = qc.getQueryCache().findAll({ queryKey: ['diger-yerler'] }).map((q) => q.queryKey);
+    expect(anahtarlar).toHaveLength(2);
+    expect(anahtarlar.map((k) => k[2])).toEqual(expect.arrayContaining(['hepsi', 'carsi']));
+    expect(anahtarlar[0][1]).toBe(anahtarlar[1][1]);
   });
 
   it('KK5: sekmede Google yeri yoksa bölüm çizilmez ve başlıkta "+ yakındaki her yer" yazmaz', async () => {

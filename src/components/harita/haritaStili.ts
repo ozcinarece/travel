@@ -104,3 +104,17 @@ export const HARITADAN_HARITA_STILI = [
 export function haritaStili(stil: 'acik' | 'gezi' | 'haritadan' | undefined) {
   return stil === 'gezi' ? GEZI_HARITA_STILI : stil === 'haritadan' ? HARITADAN_HARITA_STILI : ACIK_HARITA_STILI;
 }
+
+/**
+ * #1020 KK1 (Ürün değişiklik isteği): web'de stil Cloud Console `mapId`'den gelir; bütün haritalar `GEZI_ACIK`'i kullanır. Google
+ * yerleri (`poi`) yalnız Yer ekle ve sihirbaz haritasında (`haritadan`) açılsın diye o haritanın ayrı `mapId`'si var
+ * (`EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER`; Console'da yalnız onda `poi` açık). Tanımlı değilse `GEZI_ACIK`'e düşülür. Plan günü ve
+ * Gezi günü haritaları hep `GEZI_ACIK`'te kalır.
+ */
+export const GEZI_ACIK = 'GEZI_ACIK';
+
+/** `HaritaProps.stil` → web `mapId`. `GEZI_YERLER` = `EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER` (derlemede gömülür; boşsa yok). */
+export function webMapId(stil: 'acik' | 'gezi' | 'haritadan' | undefined, yerlerId: string = process.env.EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER ?? ''): string {
+  const yerler = yerlerId.trim();
+  return stil === 'haritadan' && yerler ? yerler : GEZI_ACIK;
+}

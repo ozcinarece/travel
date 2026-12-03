@@ -5,10 +5,11 @@
 // jest'te aynı dosya (testi `src/features/yerler/__tests__/haritaV38_1020.test.ts`).
 //
 // Kanvas eşlemesi (KK6): Yemek → restoran, kafe dışı yemek yerleri · Tatlı ve kahve → kafe, pastane · Tarih → müze, cami,
-// tarihi yer · Doğa → park · Çarşı → çarşı, mağaza. Müze sekmesi Tarih'in müze kısmı. Manzara ve Aktivite sekmelerinin KK6'da
-// karşılığı yok: o sekmelerde bölüm yok (null; Ürün'e soru).
+// tarihi yer · Doğa → park · Çarşı → AVM, pazar, mağaza (dokuz tip; Ürün, soru 8). Müze sekmesi Tarih'in müze kısmı. Manzara
+// ve Aktivite sekmelerinin KK6'da karşılığı yok: o sekmelerde bölüm yok (null). Her sekme kendi `istek` tipleriyle ayrı çağrı
+// yapar (Ürün değişiklik isteği 2: tek `hepsi` havuzu 20 popüler sonuçta Tarih / Doğa'yı boşaltıyordu); Hepsi birleşik çağrı.
 
-/** Sekme → eşleme. İstek tipleri canlıda kullanılan Table A tipleri (`google.ts` KATEGORI_TIPLERI / BIRINCIL_TIPLER) + `store`. */
+/** Sekme → eşleme. İstek tipleri canlıda kullanılan ya da Ürün'ün belirlediği Table A tipleri. */
 type Esleme = { istek: readonly string[]; birincil: (tip: string) => boolean };
 
 const YEMEK = new Set([
@@ -27,14 +28,16 @@ const MUZE = new Set(['museum', 'art_museum', 'history_museum', 'art_gallery']);
 const TARIHI = new Set(['tourist_attraction', 'historical_landmark', 'historical_place', 'cultural_landmark', 'monument', 'sculpture', 'castle']);
 const IBADET = new Set(['mosque', 'church', 'synagogue', 'hindu_temple', 'place_of_worship']);
 const DOGA = new Set(['park', 'city_park', 'state_park', 'national_park', 'dog_park', 'garden', 'botanical_garden', 'zoo', 'hiking_area', 'wildlife_park', 'beach']);
-const CARSI = new Set(['shopping_mall', 'market', 'farmers_market', 'flea_market', 'department_store', 'store', 'gift_shop']);
+// Soru 8 (Ürün kararı): Çarşı yalnız bu dokuz tip — `store` ve bütün `*_store` (market zinciri, kırtasiye…) fazla geniş.
+const CARSI_TIPLERI = ['shopping_mall', 'market', 'farmers_market', 'flea_market', 'department_store', 'gift_shop', 'book_store', 'clothing_store', 'jewelry_store'] as const;
+const CARSI = new Set<string>(CARSI_TIPLERI);
 
 const yemekMi = (p: string) => YEMEK.has(p) || p.endsWith('_restaurant');
 const tatliKahveMi = (p: string) => TATLI_KAHVE.has(p);
 const muzeMi = (p: string) => MUZE.has(p);
 const tarihMi = (p: string) => MUZE.has(p) || TARIHI.has(p) || IBADET.has(p);
 const dogaMi = (p: string) => DOGA.has(p);
-const carsiMi = (p: string) => CARSI.has(p) || p.endsWith('_store');
+const carsiMi = (p: string) => CARSI.has(p);
 
 const ESLEME: Record<string, Esleme | null> = {
   yemek: { istek: ['restaurant'], birincil: yemekMi },
@@ -42,7 +45,7 @@ const ESLEME: Record<string, Esleme | null> = {
   tarih: { istek: ['museum', 'tourist_attraction', 'historical_landmark', 'cultural_landmark', 'monument', 'mosque', 'church', 'synagogue'], birincil: tarihMi },
   muze: { istek: ['museum', 'art_gallery'], birincil: muzeMi },
   doga: { istek: ['park', 'garden', 'botanical_garden', 'zoo', 'national_park'], birincil: dogaMi },
-  carsi: { istek: ['shopping_mall', 'market', 'store'], birincil: carsiMi },
+  carsi: { istek: CARSI_TIPLERI, birincil: carsiMi },
   manzara: null,
   aktivite: null,
 };

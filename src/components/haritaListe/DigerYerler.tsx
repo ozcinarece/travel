@@ -1,5 +1,5 @@
 // #1020 Harita v38 (UX önerileri kanvası r48 `Harita_v38_Liste`, not `nHarita38`): Yer ekle ve sihirbaz listesinde önerilerimizin
-// altındaki "Yakındaki diğer yerler" bölümü — gri ayraç "YAKINDAKİ DİĞER YERLER · Google" (KK5, KK10) ve Google yerlerinin
+// altındaki "Yakındaki diğer yerler" bölümü — gri ayraç "YAKINDAKİ DİĞER YERLER · Google Maps" (KK5, KK10) ve Google yerlerinin
 // satırları: 28 pt gri daire içinde gri ikon, ad 15/700, "tür · otele km" 13 #5B6178, ince çerçeveli "+ Ekle" (KK5). Satıra dokunmak
 // küçük yer kartını açar (KK4, #909). Yerler yalnız ekranda (PRD §7); bu bileşen yalnız çizer, istek ve süzgeç HaritaListe'de.
 import { memo } from 'react';
@@ -36,12 +36,15 @@ export const DigerYerlerBolumu = memo(function DigerYerlerBolumu({ durum, satirl
   if (durum === 'hazir' && satirlar.length === 0) return null;
   return (
     <View testID="diger-bolum" onLayout={(e: LayoutChangeEvent) => onYukseklik(e.nativeEvent.layout.height)}>
-      <View testID="diger-ayrac" accessible accessibilityRole="header" accessibilityLabel={t('kesfet.v38.digerBaslikEtiket')} style={s.ayrac}>
+      <View testID="diger-ayrac" accessible accessibilityRole="header" accessibilityLabel={t('kesfet.v38.digerBaslikEtiket', { atif: t('yerler.atif') })} style={s.ayrac}>
         <Text style={s.ayracMetin} numberOfLines={1}>
           {t('kesfet.v38.digerBaslik')}
         </Text>
-        {/* KK10: Google atfı ayraçta (kanvas: 11 #5B6178). */}
-        <Text style={s.atif}>{t('kesfet.v38.google')}</Text>
+        {/* KK10 (Ürün değişiklik isteği 4): harita dışındaki Places içeriğinin atfı "Google Maps" — uygulamanın geri kalanıyla aynı
+            metin (`yerler.atif`, çevrilmez, tek satır); ayraçta kanvas biçimiyle (11 #5B6178). */}
+        <Text testID="diger-atif" style={s.atif} numberOfLines={1} {...({ translate: 'no' } as object)}>
+          {t('yerler.atif')}
+        </Text>
       </View>
       {durum === 'bekliyor' ? (
         <ActivityIndicator testID="diger-yukleniyor" accessibilityLabel={t('kesfet.v38.yukleniyor')} color={renk.ana} style={s.cark} />

@@ -95,6 +95,8 @@ jobs:
       EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_XB3vg3rrcdIK9Bafkv-Uug_G-5IEyyN
       EXPO_PUBLIC_APPLE_SIGN_IN: '0'
       EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY: ${{ vars.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY }}
+      # #1020 KK1: Yer ekle / sihirbaz haritasının Map ID'si (repo değişkeni; boşsa GEZI_ACIK).
+      EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER: ${{ vars.EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER }}
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'app.gezi.dev' }}
       ANDROID_PACKAGE: ${{ vars.ANDROID_PACKAGE || 'app.gezi.dev' }}

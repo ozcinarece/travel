@@ -672,8 +672,7 @@
       "yakindakiHerYer": "+ yakındaki her yer",
       "yakindakiHerYerEtiket": "yakındaki diğer yerler de listede",
       "digerBaslik": "YAKINDAKİ DİĞER YERLER",
-      "digerBaslikEtiket": "Yakındaki diğer yerler, Google",
-      "google": "Google",
+      "digerBaslikEtiket": "Yakındaki diğer yerler, {atif}",
       "gosterilemiyor": "Şu an gösterilemiyor",
       "yukleniyor": "Yakındaki diğer yerler yükleniyor"
     },

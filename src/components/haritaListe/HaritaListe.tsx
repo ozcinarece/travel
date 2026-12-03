@@ -297,9 +297,9 @@ export function HaritaListe(p: Props) {
   const digerVar = !!p.haritadan;
   const digerAlan = useMemo(() => (digerVar ? digerAlani({ yerler, bolgeler, seciliBolge, elle, ilVar: !!ilAdi }) : null), [digerVar, yerler, bolgeler, seciliBolge, elle, ilAdi]);
   const digerSekme = digerAlan ? digerSekmesi(kategori) : null;
-  // KK9 (inceleme): bölge başına TEK çağrı (bütün türler, `hepsi`); sekme süzgeci istemcide, aynı eşlemeyle (KK6). Bölüm yalnız
-  // eşlemesi olan sekmede (Manzara, Aktivite yok). Anahtar yalnız bölge.
-  const digerAnahtar = digerAlan && digerSekme ? digerAlan.anahtar : null;
+  // KK6 · KK9 (Ürün değişiklik isteği 2): bölge + sekme başına bir çağrı — her sekme o bölgede ilk açıldığında kendi `istek`
+  // tipleriyle; Hepsi birleşik çağrı. Bölüm yalnız eşlemesi olan sekmede (Manzara, Aktivite yok). Anahtar bölge + sekme.
+  const digerAnahtar = digerAlan && digerSekme ? `${digerAlan.anahtar}|${digerSekme}` : null;
   // KK7 tembel: bölüm göründüğünde anahtarı istenenlere girer; bir kez istenen anahtar ekran açıkken istenmiş kalır.
   const [digerIstenen, setDigerIstenen] = useState<ReadonlySet<string>>(() => new Set());
   const digerIstendi = !!digerAnahtar && digerIstenen.has(digerAnahtar);
@@ -893,7 +893,7 @@ export function HaritaListe(p: Props) {
           })}
         </ScrollView>
       </View>
-      {digerIstendi && digerAlan && digerAnahtar ? <DigerSorgusu key={digerAnahtar} alan={digerAlan} anahtar={digerAnahtar} onSonuc={digerSonucuYaz} /> : null}
+      {digerIstendi && digerAlan && digerSekme && digerAnahtar ? <DigerSorgusu key={digerAnahtar} alan={digerAlan} sekme={digerSekme} anahtar={digerAnahtar} onSonuc={digerSonucuYaz} /> : null}
       {googleId && p.haritadan ? <GoogleYerSorgusu key={`${googleId}:${googleDeneme}`} placeId={googleId} tz={p.tz} onSonuc={googleSonucuYaz} /> : null}
       <UcYukseklikliSayfa
         alan={alan}
@@ -953,8 +953,8 @@ type DigerSonucu = { anahtar: string; veri?: DigerYer[]; hata?: boolean };
  * #1020 KK7 · KK9: "Yakındaki diğer yerler" sorgusu — yalnız bölüm görününce kurulur (tembel); aynı bölge + sekme ekran açıkken
  * yeniden istenmez (`useDigerYerler`). Sonucu üst bileşene bildirir. Yeniden deneme sürerken hata bildirilmez.
  */
-function DigerSorgusu({ alan, anahtar, onSonuc }: { alan: DigerAlani; anahtar: string; onSonuc: (s: DigerSonucu) => void }) {
-  const q = useDigerYerler(alan, true);
+function DigerSorgusu({ alan, sekme, anahtar, onSonuc }: { alan: DigerAlani; sekme: string; anahtar: string; onSonuc: (s: DigerSonucu) => void }) {
+  const q = useDigerYerler(alan, sekme, true);
   const hata = q.isError && !q.isFetching;
   useEffect(() => {
     onSonuc({ anahtar, veri: q.data, hata });

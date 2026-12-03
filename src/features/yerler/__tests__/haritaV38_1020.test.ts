@@ -33,8 +33,15 @@ describe('KK6: sekme eşlemesi (tek yer)', () => {
     ['carsi', 'clothing_store', true],
     ['carsi', 'shopping_mall', true],
     ['carsi', 'cafe', false],
+    // Soru 8 (Ürün kararı): `store` ve diğer `*_store` (market zinciri, kırtasiye…) Çarşı değil.
+    ['carsi', 'store', false],
+    ['carsi', 'grocery_store', false],
+    ['carsi', 'supermarket', false],
+    ['carsi', 'convenience_store', false],
     ['hepsi', 'cafe', true],
     ['hepsi', 'clothing_store', true],
+    ['hepsi', 'store', false],
+    ['hepsi', 'hardware_store', false],
     ['hepsi', 'hotel', false],
     ['hepsi', 'dentist', false],
   ])('%s · %s → %s', (sekme, tip, beklenen) => {
@@ -57,7 +64,16 @@ describe('KK6: sekme eşlemesi (tek yer)', () => {
       expect(e.istek.length).toBeLessThanOrEqual(50);
       expect(new Set(e.istek).size).toBe(e.istek.length);
     }
-    expect(digerEslemesi('hepsi')!.istek).toEqual(expect.arrayContaining(['restaurant', 'cafe', 'museum', 'mosque', 'park', 'store']));
+    expect(digerEslemesi('hepsi')!.istek).toEqual(expect.arrayContaining(['restaurant', 'cafe', 'museum', 'mosque', 'park', 'shopping_mall']));
+    expect(digerEslemesi('hepsi')!.istek).not.toContain('store');
+  });
+
+  it('Soru 8: Çarşı istek ve birincil tipleri yalnız Ürün\'ün dokuz tipi', () => {
+    const DOKUZ = ['shopping_mall', 'market', 'farmers_market', 'flea_market', 'department_store', 'gift_shop', 'book_store', 'clothing_store', 'jewelry_store'];
+    const e = digerEslemesi('carsi')!;
+    expect([...e.istek].sort()).toEqual([...DOKUZ].sort());
+    for (const tip of DOKUZ) expect(e.birincil(tip)).toBe(true);
+    for (const tip of ['store', 'shoe_store', 'electronics_store', 'grocery_store', 'home_goods_store']) expect(e.birincil(tip)).toBe(false);
   });
 
   it('cevap süzgeci: sekmeye girmeyen birincil tip düşer, sıra korunur, en çok 20', () => {
@@ -139,8 +155,8 @@ describe('KK8 · KK5: satırlar', () => {
     expect(s.map((y) => y.place_id)).toEqual(['a', 'b']);
   });
 
-  it('KK6: bölgenin tek cevabı istemcide sekmeye göre süzülür (aynı eşleme); bölümsüz sekmede boş', () => {
-    const yerler = [G('k', 'cafe'), G('r', 'restaurant'), G('m', 'museum'), G('c', 'mosque'), G('p', 'park'), G('d', 'clothing_store'), G('h', 'dentist')];
+  it('KK6: cevap istemcide de sekmeye göre süzülür (sunucuyla aynı eşleme); bölümsüz sekmede boş', () => {
+    const yerler = [G('k', 'cafe'), G('r', 'restaurant'), G('m', 'museum'), G('c', 'mosque'), G('p', 'park'), G('d', 'clothing_store'), G('h', 'dentist'), G('s', 'stationery_store')];
     const yok = () => false;
     const ids = (sekme: string | null) => digerSatirlari(yerler, sekme, new Set(), yok).map((y) => y.place_id);
     expect(ids('hepsi')).toEqual(['k', 'r', 'm', 'c', 'p', 'd']);
