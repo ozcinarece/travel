@@ -135,35 +135,30 @@ describe('#964 KK2: ad çakışırsa solda, sığmazsa gizli; pin kalır', () =>
   });
 });
 
-describe('#964 KK6: seçili pin yerinde kalır, üstüne ayrı işaret binmez', () => {
-  it('daire aynı yerde, arkasında Lacivert hap sağa uzanır: ad + "kategori · süre"; çapa dairenin merkezi', () => {
+describe('#964 KK6 → #1057 KK2: seçili pin yerinde kalır, üstüne ayrı işaret binmez', () => {
+  it('v39 (kanvas r50 `Harita_v39_Kart`): 34 pt daire + sağında Lacivert ad hapı; ikinci satır ve büyüme yok; çapa dairenin merkezi', () => {
     const p = { ...pin('o:p1', 0, { ad: 'Kökez Çarşısı', alt: 'Çarşı · ~4 dk' }), secili: true };
     const r = render(<PinIcerigi pin={p} />);
-    const hap = r.getByTestId('pin-secili');
-    expect(StyleSheet.flatten(hap.props.style).backgroundColor).toBe(renk.ana);
-    expect(r.getByTestId('kategori-daire')).toBeTruthy();
+    const daire = StyleSheet.flatten(r.getByTestId('kategori-daire').props.style);
+    expect(daire).toEqual(expect.objectContaining({ width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: renk.zemin, shadowOpacity: 0.4, shadowRadius: 8 }));
+    const hap = StyleSheet.flatten(r.getByTestId('pin-secili-hap').props.style);
+    expect(hap).toEqual(expect.objectContaining({ height: 26, paddingHorizontal: 10, borderRadius: 13, backgroundColor: renk.ana }));
+    const satir = StyleSheet.flatten(r.getByTestId('pin-secili').props.style);
+    expect(satir).toEqual(expect.objectContaining({ flexDirection: 'row', gap: 6 }));
+    expect(satir.transform).toBeUndefined();
     expect(r.getByText('Kökez Çarşısı')).toBeTruthy();
-    expect(r.getByText('Çarşı · ~4 dk')).toBeTruthy();
+    expect(r.queryByText('Çarşı · ~4 dk')).toBeNull();
     const o = kategoriSeciliOlcusu(p);
     const pay = kategoriSeciliPaylari(p);
     const capa = kategoriCapasi(p, true);
     expect(capa.y).toBe(0.5);
-    expect(capa.x * (pay.sol + o.en + pay.sag)).toBeCloseTo(pay.sol + KATEGORI_SECILI.dolguSol + 13, 6);
-    // r48 `Harita_v37_Secili`: hap %12 büyür, büyüme dairenin merkezinden; görünüm büyümüş hapı kesmeyecek kadar pay taşır.
-    const stil = StyleSheet.flatten(hap.props.style);
-    expect(stil.transform).toEqual([{ scale: 1.12 }]);
-    expect(stil.transformOrigin).toEqual([o.daireX, o.boy / 2, 0]);
-    // Kanvas birebir: padding 5px 11px 5px 5px, köşe 18, transform-origin 18px 50%, iki satırda yükseklik 38.
-    expect(stil).toEqual(expect.objectContaining({ paddingLeft: 5, paddingRight: 11, paddingVertical: 5, borderRadius: 18, gap: 7 }));
-    expect(o.daireX).toBe(18);
-    expect(o.boy).toBe(38);
-    expect(pay.sol - KATEGORI_SECILI.pay).toBeGreaterThanOrEqual(o.daireX * 0.12);
-    expect(pay.sag - KATEGORI_SECILI.pay).toBeGreaterThanOrEqual((o.en - o.daireX) * 0.12);
-    // Engel kutusu büyümüş hap: dairenin merkezinden sola daireX × 1,12, sağa (en − daireX) × 1,12; konumun üstüne taşmaz.
+    expect(capa.x * (pay.sol + o.en + pay.sag)).toBeCloseTo(pay.sol + KATEGORI_SECILI.cap / 2, 6);
+    expect(o.boy).toBe(34);
+    // Engel kutusu: daire + ad hapı; dairenin merkezinden sola yarıçap, sağa geri kalanı.
     const k = pinKutusu(p, 0, 0);
-    expect(k.x1).toBeCloseTo(-o.daireX * 1.12, 6);
-    expect(k.x2).toBeCloseTo((o.en - o.daireX) * 1.12, 6);
-    expect(k.y1).toBeCloseTo((-o.boy / 2) * 1.12, 6);
+    expect(k.x1).toBeCloseTo(-17, 6);
+    expect(k.x2).toBeCloseTo(o.en - 17, 6);
+    expect(k.y1).toBeCloseTo(-17, 6);
   });
 });
 

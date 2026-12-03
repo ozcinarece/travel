@@ -162,7 +162,7 @@ export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; 
   if (p.tur === 'kategori') {
     // #964: daire konumun ortasında; seçiliyken lacivert hap daireden sağa uzanır (daire yerinde kalır).
     if (p.secili) {
-      // Hap 1,12 büyümüş hâliyle (büyüme dairenin merkezinden).
+      // #1057 KK2: 34 pt daire + sağında ad hapı.
       const k = kategoriSeciliKutusu(p);
       return { x1: cx - k.sol, y1: cy - k.yari, x2: cx + k.sag, y2: cy + k.yari };
     }
@@ -292,8 +292,9 @@ export function gizliEtiketler(
   const pxLng = ekran.genislik / bolge.lngDelta;
   type Kutu = { x1: number; y1: number; x2: number; y2: number; pin?: string };
   // #55 §A2: pin daireleri de engeldir — bir etiket başka bir pinin dairesinin üstüne binemez.
+  // #1057 KK1: ayrılan pinin kuyruğu (6 pt nokta + ince çizgi) engel değildir.
   const yerlesen: Kutu[] = pinler
-    .filter((p) => p.tur !== 'etiket')
+    .filter((p) => p.tur !== 'etiket' && p.tur !== 'kuyruk')
     .map((p) => {
       const cx = (p.konum.lng - bolge.merkez.lng) * pxLng;
       const cy = -(p.konum.lat - bolge.merkez.lat) * pxLat;
@@ -404,7 +405,8 @@ export function pinZ(p: HaritaPini): number {
   // #908 KK5: bölge kümesi numaralı dairelerin (1–999) ve tikli yerlerin üstünde, otelin altında.
   if (p.tur === 'bolge') return 1500;
   // #758 KK8: gün daireleri arka planda — öneri noktalarının (100) altında.
-  if (p.tur === 'etiket' || p.tur === 'gun') return 0;
+  // #1057 KK1: ayrılan pinin kuyruğu (nokta + çizgi) bütün pinlerin altında.
+  if (p.tur === 'etiket' || p.tur === 'gun' || p.tur === 'kuyruk') return 0;
   return p.oneCikan ? 500 : 100;
 }
 
@@ -484,7 +486,8 @@ export function v18Capasi(p: Pick<HaritaPini, 'tur'> & Partial<Pick<HaritaPini, 
     return { x: 0.5, y: (boy + IKI_SATIR_PAY) / (boy + 2 * IKI_SATIR_PAY) };
   }
   if (p.tur === 'hap') return { x: 0.5, y: (V18_HAP_YUKSEKLIK + V18_HAP_PAY) / (V18_HAP_YUKSEKLIK + 2 * V18_HAP_PAY) };
-  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire' || p.tur === 'bolge') return { x: 0.5, y: 0.5 };
+  // #1057 KK1: kuyruğun çapası gerçek konumdaki noktanın merkezi (görünümün ortası).
+  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire' || p.tur === 'bolge' || p.tur === 'kuyruk') return { x: 0.5, y: 0.5 };
   return null;
 }
 
@@ -540,63 +543,50 @@ export function daireAdGenisligi(ad: string): number {
  */
 export const KATEGORI_PIN = { cap: 26, glif: 13, bosluk: 5, pay: 4 } as const;
 /**
- * #964 KK6 seçili kategori pini (UX önerileri kanvası r48 `Harita_v37_Secili`, not `nHarita37b`): daire YERİNDE kalır,
- * arkasında Lacivert hap sağa uzanır — dolgu 5 / 11 / 5 / 5 (üst / sağ / alt / sol; iki satırda yükseklik 38), köşe 18,
- * aralık 7, ad 13/800 beyaz (satır 15), alt satır 11/600 #C9D2F2 (satır 13) — ve hap `olcek` (1,12) büyür; büyümenin merkezi kategori dairesinin merkezi (kanvas
- * `scale(1.12)`, `transform-origin` dairenin merkezi). Konumun üstüne ayrı bir işaret binmez (çapa dairenin merkezi).
+ * #1057 KK2 seçili kategori pini (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39`; #964'teki v37 hapın yerine): pin
+ * 34 pt kategori renginde daire (3 pt beyaz kenar, 16 pt beyaz glif, gölge 0 2 8 %40) + 6 pt sağında Lacivert ad hapı (26 pt,
+ * köşe 13, yatay dolgu 10, ad 13/800 beyaz); numara yok, ikinci satır yok, büyüme yok. Çapa dairenin merkezi (konumun üstüne
+ * ayrı bir işaret binmez). `pay`: görünümün her yandaki gölge payı.
  */
-export const KATEGORI_SECILI = { dolguSol: 5, dolguSag: 11, dolguDikey: 5, aralik: 7, adSatir: 15, altSatir: 13, kose: 18, pay: 8, olcek: 1.12 } as const;
+export const KATEGORI_SECILI = { cap: 34, kenar: 3, glif: 16, aralik: 6, hapBoy: 26, hapDolgu: 10, kose: 13, pay: 8 } as const;
 
 /**
- * #985 KK-ek3 (kanvas r48 `Harita_v37_Secili`: "Bolu Çikolatacısı" tam): seçili hapta ad tam yazılır; kısaltma yalnız hap en dar
- * telefona (360 pt, iki yanda 16 pt) sığmadığında. Büyümüş (1,12) hap 328 pt'yi geçmesin: metin sütunu ≤ 328 / 1,12 − (5 + 26 +
- * 7 + 11) ≈ 243 pt → 13/800'de (7,4 pt/harf) en çok 32 harf.
+ * #985 KK-ek3 → #1057: seçili hapta ad tam yazılır; kısaltma yalnız pin en dar telefona (360 pt, iki yanda 16 pt) sığmadığında:
+ * daire + aralık + hap ≤ 328 pt → metin ≤ 328 − (34 + 6 + 2 × 10) − 4 = 264 pt → 13/800'de (7,4 pt/harf) en çok 35 harf.
  */
-export const SECILI_AD_EN_FAZLA = Math.floor(((360 - 2 * 16) / KATEGORI_SECILI.olcek - (KATEGORI_SECILI.dolguSol + KATEGORI_PIN.cap + KATEGORI_SECILI.aralik + KATEGORI_SECILI.dolguSag) - 4) / IKI_SATIR_AD_HARF);
+export const SECILI_AD_EN_FAZLA = Math.floor((360 - 2 * 16 - (KATEGORI_SECILI.cap + KATEGORI_SECILI.aralik + 2 * KATEGORI_SECILI.hapDolgu) - 4) / IKI_SATIR_AD_HARF);
 export function seciliHapAdi(ad: string): string {
   return kisaAd(ad, SECILI_AD_EN_FAZLA);
 }
 
-/** Seçili kategori pininin metin sütunu genişliği (px): ad ve alt satırdan uzunu (sabit genişlikte kutu). */
+/** Seçili kategori pininin ad hapındaki metin genişliği (px; sabit genişlikte kutu). v39'da ikinci satır yok. */
 export function kategoriSeciliMetinGenisligi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): number {
   const ad = seciliHapAdi(p.hapMetin ?? p.ad ?? '');
-  return Math.round(Math.max(ad.length * IKI_SATIR_AD_HARF, (p.hapAlt ?? '').length * IKI_SATIR_ALT_HARF) + 4);
+  return Math.round(ad.length * IKI_SATIR_AD_HARF + 4);
 }
 
-/** Seçili kategori pininin hap ölçüsü (pay hariç) ve dairenin merkezinin hapın solundan uzaklığı. */
+/** Seçili kategori pininin ölçüsü (pay hariç): daire + aralık + ad hapı; `daireX` dairenin merkezinin soldan uzaklığı. */
 export function kategoriSeciliOlcusu(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): { en: number; boy: number; daireX: number } {
   const k = KATEGORI_SECILI;
-  const metinBoy = k.adSatir + (p.hapAlt ? k.altSatir : 0);
-  return {
-    en: k.dolguSol + KATEGORI_PIN.cap + k.aralik + kategoriSeciliMetinGenisligi(p) + k.dolguSag,
-    boy: 2 * k.dolguDikey + Math.max(KATEGORI_PIN.cap, metinBoy),
-    daireX: k.dolguSol + KATEGORI_PIN.cap / 2,
-  };
+  return { en: k.cap + k.aralik + 2 * k.hapDolgu + kategoriSeciliMetinGenisligi(p), boy: k.cap, daireX: k.cap / 2 };
 }
 
-/**
- * Seçili kategori pini görünümünün her yandaki payı (px): gölge payı (`pay`) + 1,12 büyümenin hapın düzen kutusundan taşan
- * kısmı (büyüme dairenin merkezinden: sola `daireX`, sağa `en − daireX`, yukarı / aşağı `boy / 2` oranında). Android bitmap'i
- * görünüm sınırında keser; büyümüş hap görünümün içinde kalır.
- */
-export function kategoriSeciliPaylari(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): { sol: number; sag: number; dikey: number } {
-  const { en, boy, daireX } = kategoriSeciliOlcusu(p);
+/** Seçili kategori pini görünümünün her yandaki payı (px): gölge payı (Android bitmap'i görünüm sınırında keser). */
+export function kategoriSeciliPaylari(_p?: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): { sol: number; sag: number; dikey: number } {
   const k = KATEGORI_SECILI;
-  const tasma = k.olcek - 1;
-  return { sol: k.pay + Math.ceil(daireX * tasma), sag: k.pay + Math.ceil((en - daireX) * tasma), dikey: k.pay + Math.ceil((boy / 2) * tasma) };
+  return { sol: k.pay, sag: k.pay, dikey: k.pay };
 }
 
-/** Seçili kategori pininin büyümüş hapının kutusu (px), dairenin merkezine göre — çakışma hesabı bunu kullanır. */
+/** Seçili kategori pininin kutusu (px), dairenin merkezine göre — çakışma hesabı bunu kullanır. */
 export function kategoriSeciliKutusu(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): { sol: number; sag: number; yari: number } {
   const { en, boy, daireX } = kategoriSeciliOlcusu(p);
-  const o = KATEGORI_SECILI.olcek;
-  return { sol: daireX * o, sag: (en - daireX) * o, yari: (boy / 2) * o };
+  return { sol: daireX, sag: en - daireX, yari: boy / 2 };
 }
 
 /**
- * #1006 KK1: seçili hap ekrana sığsın — kamera pini değil, büyümüş hapın ortasını ortalar. Hapın ortası dairenin merkezinden
- * bu kadar sağdadır (px; `kategoriSeciliKutusu`). Ortalanınca hapın sağ kenarı ekranın ortasından en çok 328 / 2 pt ötede
- * kalır (`SECILI_AD_EN_FAZLA`): 360 pt'de de iki yanda 16 pt boşluk.
+ * #1006 KK1: seçili hap ekrana sığsın — kamera pini değil, seçili görünümün ortasını ortalar. Ortası dairenin merkezinden
+ * bu kadar sağdadır (px; `kategoriSeciliKutusu`). Ortalanınca sağ kenar ekranın ortasından en çok 328 / 2 pt ötede kalır
+ * (`SECILI_AD_EN_FAZLA`): 360 pt'de de iki yanda 16 pt boşluk.
  */
 export function seciliHapOrtaKaymasi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | 'hapAlt'>>): number {
   const { sol, sag } = kategoriSeciliKutusu(p);
@@ -686,7 +676,7 @@ export function izlemeGerekli(imza: string, yakalanan: string | null, beklenenPn
  * KURULMAZ; anahtar yalnız pin kimliğidir). Konum, opaklık ve z-sırası native özelliktir, imzaya girmez.
  */
 export function isaretciImzasi(p: HaritaPini, etiketGizli: boolean, detay: boolean): string {
-  return [p.tur ?? '', p.renk, p.etiket ?? '', p.hapRozet ?? '', p.hapMetin ?? '', p.hapAlt ?? '', p.arkadas ? `a${p.arkadas.harf ?? ''}` : '', p.ikon ?? '', p.kategoriRenk ?? '', p.etiketIkon ?? '', p.secili ? 1 : 0, p.kucuk ? 1 : 0, p.oneCikan ? 1 : 0, p.tamam ? 1 : 0, p.ad && !etiketGizli ? p.ad : '', detay ? 1 : 0, p.puan ?? '', p.yorumSayisi ?? '', p.glif ?? '', p.adSolda ? 'L' : ''].join('|');
+  return [p.tur ?? '', p.renk, p.etiket ?? '', p.hapRozet ?? '', p.hapMetin ?? '', p.hapAlt ?? '', p.arkadas ? `a${p.arkadas.harf ?? ''}` : '', p.ikon ?? '', p.kategoriRenk ?? '', p.etiketIkon ?? '', p.secili ? 1 : 0, p.kucuk ? 1 : 0, p.oneCikan ? 1 : 0, p.tamam ? 1 : 0, p.ad && !etiketGizli ? p.ad : '', detay ? 1 : 0, p.puan ?? '', p.yorumSayisi ?? '', p.glif ?? '', p.adSolda ? 'L' : '', p.kuyruk ? `${p.kuyruk.dx},${p.kuyruk.dy}` : ''].join('|');
 }
 
 /** #73 B: dokunma hedefi — pin merkezine en çok bu kadar px (≥ 44 px kutu). Uzun basmada 28 (eski kural). */
@@ -705,12 +695,14 @@ export function enYakinPin(
   esikPx = DOKUNMA_ESIGI_PX,
   haric: (p: HaritaPini) => boolean = (p) => p.tur === 'etiket' || p.tur === 'konum',
 ): string | null {
+  // #1057 KK1: ayrılan pinin kuyruğu hiçbir zaman dokunuş hedefi değildir (dokunuş ayrılmış pine düşer).
+  const disla = (p: HaritaPini) => p.tur === 'kuyruk' || haric(p);
   if (!bolge || bolge.latDelta <= 0 || bolge.lngDelta <= 0) return null;
   const pxLat = ekran.yukseklik / bolge.latDelta;
   const pxLng = ekran.genislik / bolge.lngDelta;
   let enYakin: { id: string; d: number; z: number } | null = null;
   for (const p of pinler) {
-    if (haric(p)) continue;
+    if (disla(p)) continue;
     // #909 KK2: Google yeri işaretinin dairesi de ucun üstünde.
     const basY = p.tur === 'google' ? GOOGLE_PIN_MERKEZ : p.secili && !v18Capasi(p) ? (() => { const o = igneOlcusu(p); return o.boy - o.en / 2; })() : 0;
     const d = Math.hypot((p.konum.lng - konum.lng) * pxLng, (p.konum.lat - konum.lat) * pxLat + basY);

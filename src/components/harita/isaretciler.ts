@@ -53,7 +53,8 @@ export function isaretciPlani(gorunen: HaritaPini[], gizli: GizliEtiketler, zoom
  * dokunuş onda biter (Google Maps alttaki işaretçiye düşürmez).
  */
 export function dokunusuIletir(p: HaritaPini): boolean {
-  return p.tur !== 'etiket' && p.tur !== 'konum';
+  // #1057 KK1: ayrılan pinin kuyruğu da dokunulmaz (dokunuş ayrılmış pine düşer).
+  return p.tur !== 'etiket' && p.tur !== 'konum' && p.tur !== 'kuyruk';
 }
 
 /**

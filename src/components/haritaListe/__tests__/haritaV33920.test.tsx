@@ -133,11 +133,11 @@ describe('#920 Harita v33', () => {
     expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
   });
 
-  it('KK5: pine dokununca yer kartı — ad, "kategori · otele km · süre yürüyüş", Ekle, Ayrıntı; kamera pine kayar (zoom aynı)', () => {
+  it('KK5 → #1057 KK3: pine dokununca yer kartı — ad, "kategori · otele km · süre", Ekle, Ayrıntı; kamera pine kayar (zoom aynı)', () => {
     const { onDegistir, onAc } = kur();
     pinBas('o:p1');
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kökez Çarşısı');
-    expect(screen.getByText(/^Çarşı · otele .+ · ~\d+ dk yürüyüş$/)).toBeTruthy();
+    expect(screen.getByTestId('v39-kart-alt')).toHaveTextContent(/^Çarşı · otele .+ · ~\d+ dk$/);
     expect(mockHarita.son.seciliId).toBe('o:p1');
     // #1006 KK1: kamera pinin enleminde, hapın ortası kadar doğuda (hap ekrana sığsın).
     expect(mockHarita.son.odak).toEqual(expect.objectContaining({ konum: { lat: 40.742, lng: expect.any(Number) }, yalnizKaydir: true }));
@@ -156,7 +156,7 @@ describe('#920 Harita v33', () => {
     const { onDegistir } = kur();
     pinBas('o:p2');
     expect(screen.getByTestId('v33-kart-ekle')).toHaveTextContent(t('kesfet.v33.eklendi'));
-    expect(screen.getByText(/^Doğa · otele \d+ km · .+ araba$/)).toBeTruthy();
+    expect(screen.getByTestId('v39-kart-alt')).toHaveTextContent(/^Doğa · otele \d+ km · ~.+$/);
     fireEvent.press(screen.getByTestId('v33-kart-ekle'));
     expect(onDegistir).toHaveBeenCalled();
     expect(screen.getByTestId('v33-kart-ad')).toBeTruthy();
@@ -203,7 +203,7 @@ describe('#920 Harita v33', () => {
     mockTamYer.mockReturnValue({ data: { acik: true, kapanis: '20:00' } });
     kur();
     pinBas('o:p1');
-    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/^Açık · 20:00'ye kadar$/);
+    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/^Açık · 20:00'ye kadar · ~45 dk gezilir$/);
     expect(mockTamYer).toHaveBeenCalledWith('p1', 'Europe/Istanbul');
   });
 

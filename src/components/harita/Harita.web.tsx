@@ -11,6 +11,7 @@ import { bolgeHesapla, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketle
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { webMapId } from './haritaStili';
+import { dokunusuIletir } from './isaretciler';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
@@ -220,7 +221,8 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
           ) : null}
           {gorunen.map((p) => {
             const detay = detayGoster(p, etiketBolge.zoom) && !gizli.detay.has(p.id);
-            const bacak = p.tur === 'etiket' || p.tur === 'konum';
+            // #1057 KK1: kuyruk da dokunulmaz.
+            const bacak = !dokunusuIletir(p);
             const yuzde = ({ x, y }: { x: number; y: number }) => [`${x * 100}%`, `${y * 100}%`];
             const v18 = v18Capasi(p, !(gizli.etiket.has(p.id) && !p.secili));
             const capa = v18

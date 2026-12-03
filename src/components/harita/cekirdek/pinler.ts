@@ -5,7 +5,7 @@
 import type { V37Glif } from '@/features/yerler/haritaV37';
 import { t } from '@/i18n';
 import { pinIkonu } from '@/lib/pinIkonu';
-import { gunRengi, renk } from '@/theme';
+import { gunRengi, haritaV39, renk } from '@/theme';
 
 import { KONUM_RENGI } from '../geo';
 import type { HaritaPini, Konum } from '../tipler';
@@ -121,6 +121,28 @@ export function bolgeKumePini(p: { bolgeId: string; konum: Konum; ad: string; sa
   return { id: `${BOLGE_PIN_ON}${p.bolgeId}`, konum: p.konum, renk: renk.ana, tur: 'bolge', etiket: String(p.sayi), hapMetin: p.ad, erisim: p.erisim };
 }
 
+/**
+ * #1057 KK1 (kanvas r50 `Harita_v39_Kart`): yana ayrılan pinin kuyruğu — gerçek konumda 6 pt koyu nokta + pinin dairesinin
+ * merkezine uzanan 1,5 pt çizgi. `dx` / `dy` pinin ekrandaki kayması (pt). Kimlik `k:<pin>`; dokunulmaz, ekran okuyucuda yok.
+ */
+export function kuyrukPini(pinId: string, konum: Konum, kayma: { dx: number; dy: number }): HaritaPini {
+  return { id: `${KUYRUK_PIN_ON}${pinId}`, tur: 'kuyruk', konum, renk: haritaV39.kuyruk, kuyruk: kayma };
+}
+
+/** #1057 KK1: kuyruk pininin kimlik öneki. */
+export const KUYRUK_PIN_ON = 'k:';
+
+/**
+ * #1057 KK1: çok kalabalık (yelpazeye sığmayan) pin yığını — v32 bölge hapı görünümü ("Merkez · 8"); kimlik `y:<ilk pin>`.
+ * Dokununca ekran yığının yerlerine yakınlaşır.
+ */
+export function yiginPini(p: { kimlik: string; konum: Konum; ad: string; sayi: number; erisim: string }): HaritaPini {
+  return { id: `${YIGIN_PIN_ON}${p.kimlik}`, konum: p.konum, renk: renk.ana, tur: 'bolge', etiket: String(p.sayi), hapMetin: p.ad, erisim: p.erisim };
+}
+
+/** #1057 KK1: yığın pininin kimlik öneki. */
+export const YIGIN_PIN_ON = 'y:';
+
 /** #908 KK5: bölge kümesi pininin kimlik öneki. */
 export const BOLGE_PIN_ON = 'b:';
 
@@ -203,6 +225,7 @@ export type PinTuru = 'durak' | 'oneri' | 'otel' | 'konum';
 export function pinTuru(p: HaritaPini): PinTuru | null {
   switch (p.tur) {
     case 'etiket':
+    case 'kuyruk':
       return null;
     case 'durak':
     case 'gun':

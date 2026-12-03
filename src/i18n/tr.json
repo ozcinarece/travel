@@ -677,7 +677,9 @@
       "yukleniyor": "Yakındaki diğer yerler yükleniyor"
     },
     "v39": {
-      "listedeAdsiz": "Listendeki yer"
+      "listedeAdsiz": "Listendeki yer",
+      "gezilir": "~{sure} gezilir",
+      "fotoAtif": "Google"
     },
     "v32": {
       "kumeEtiket": "{ad}, {n} yer, yakınlaştırmak için dokun"

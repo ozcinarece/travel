@@ -97,7 +97,8 @@ function hapKenarlari(pin: HaritaPini, merkez: Konum, en: number) {
 
 describe('#1006 KK1: seçili hap ekrana sığar', () => {
   it('geometri: hapın ortası dairenin sağında; ortalanınca 32 harflik ad 360 ve 390 pt\'de iki yanda 16 pt içinde', () => {
-    expect(SECILI_AD_EN_FAZLA).toBe(32);
+    // #1057 KK2: v39 seçili pin (34 pt daire + 6 + ad hapı, büyüme yok) 35 harfe kadar tam yazar.
+    expect(SECILI_AD_EN_FAZLA).toBe(35);
     expect(seciliHapAdi(UZUN_AD)).toBe(UZUN_AD);
     const p = { hapMetin: UZUN_AD, hapAlt: 'Çarşı · ~4 dk' };
     const { sol, sag } = kategoriSeciliKutusu(p);

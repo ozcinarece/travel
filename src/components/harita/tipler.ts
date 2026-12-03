@@ -38,7 +38,12 @@ export type HaritaPini = {
    * `Harita_v32_Haritadan`: 34 pt lacivert daire, 3 pt beyaz kenar, 17 pt beyaz kategori glifi, altında 3 × 8 lacivert sap; çapa
    * sapın ucu) · varsayılan: standart iğne.
    */
-  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge' | 'google' | 'kategori';
+  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge' | 'google' | 'kategori' | 'kuyruk';
+  /**
+   * #1057 KK1 (kanvas r50 `Harita_v39_Kart`): `kuyruk` türü — yana ayrılan pinin GERÇEK konumunda 6 pt koyu nokta ve pinin
+   * dairesinin merkezine uzanan ince çizgi. `dx` / `dy`: pinin merkezinin noktaya göre ekran kayması (pt; y aşağı). Dokunulmaz.
+   */
+  kuyruk?: { dx: number; dy: number };
   /**
    * #964 KK1 (kanvas `Harita_v37_Isimli`): `kategori` türünde dairenin beyaz glifi (`renk` dairenin kategori rengi, `ad` yanındaki
    * yer adı, `hapRozet` 'tik' = bu ekranda eklendi: turuncu daire + Gece tik, `hapAlt` seçilince ikinci satır).

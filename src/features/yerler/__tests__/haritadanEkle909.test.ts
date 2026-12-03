@@ -105,7 +105,7 @@ describe('#909 KK4: dokunulan yer bizim pinimiz mi?', () => {
 
 describe('#909 KK3 · KK6: kart satırı ve panel verisi yalnız bellekteki Edge Function cevabından', () => {
   it('kart satırı: numarasız, kategori adı primary_type\'tan', () => {
-    expect(haritadanKartYeri(TAM)).toEqual({ place_id: 'test-yer-1', ad: 'Örnek Müze', no: 0, lat: 40.74, lng: 31.61, ilce: null, kategori: 'museum', kategoriAdi: 'Müze' });
+    expect(haritadanKartYeri(TAM)).toEqual({ place_id: 'test-yer-1', ad: 'Örnek Müze', no: 0, lat: 40.74, lng: 31.61, ilce: null, kategori: 'museum', kategoriAdi: 'Müze', primary_type: 'museum' });
   });
 
   it('panel ve sihirbaz girdisi: ekleme yalnız place_id, konum, primary_type ve süreyi taşır', () => {

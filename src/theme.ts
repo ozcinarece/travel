@@ -140,6 +140,17 @@ export const haritaV38 = {
 } as const;
 
 /**
+ * #1057 Harita v39 (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39`): çakışan pinler yana ayrılınca gerçek konumda
+ * kalan 6 pt nokta ve pine uzanan 1,5 pt çizgi (`kuyruk`, çizgi %60 opak); küçük kartın fotoğrafındaki "Google" atfı (9 px beyaz
+ * %85).
+ */
+export const haritaV39 = {
+  kuyruk: '#2B3245',
+  kuyrukCizgiOpaklik: 0.6,
+  fotoAtif: 'rgba(255,255,255,0.85)',
+} as const;
+
+/**
  * #1000 (UX önerileri kanvası r49 `Iskelet_v49_Kesfet` · `Iskelet_v49_Gezilerim`, not "İskelet v49 kuralları"): yükleme
  * iskeleti. Blok zemini Buz, kartın içindeki yazı ve avatar yeri Çizgi; kart üstündeki avatar yerinin 2 pt kenarı beyaz.
  */
