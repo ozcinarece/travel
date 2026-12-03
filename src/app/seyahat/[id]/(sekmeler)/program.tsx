@@ -1138,12 +1138,14 @@ function ProgramSekmesi({
   const haritaUyarisi = haritaUyarisiK ? t(haritaUyarisiK) : null;
   const izinUyarisiGorunur = bugun && izin === 'reddedildi';
   // #1025 KK4 / #1032 KK11: üst satırların ölçülen yükseklikleri (büyük yazıda birden çok satır); satır kaybolunca en küçüğe döner.
-  const [uyariSatiriH, uyariSatiriOlc] = useOlculenYukseklik(!!haritaUyarisi, UYARI_SATIRI_MIN);
-  const [hataSatiriH, hataSatiriOlc] = useOlculenYukseklik(!!hata, HATA_SATIRI_MIN);
-  const [izinUyarisiH, izinUyarisiOlc] = useOlculenYukseklik(izinUyarisiGorunur, IZIN_UYARISI_MIN);
+  // Panel katlıyken gövde çizilmez; ölçümler de sıfırlanır.
+  const govdeAcik = !(panel === 'katli' || !gun || !prog);
+  const [uyariSatiriH, uyariSatiriOlc] = useOlculenYukseklik(govdeAcik && !!haritaUyarisi, UYARI_SATIRI_MIN);
+  const [hataSatiriH, hataSatiriOlc] = useOlculenYukseklik(govdeAcik && !!hata, HATA_SATIRI_MIN);
+  const [izinUyarisiH, izinUyarisiOlc] = useOlculenYukseklik(govdeAcik && izinUyarisiGorunur, IZIN_UYARISI_MIN);
   const ustUyari = ustUyariPayi({ uyari: !!haritaUyarisi, uyariH: uyariSatiriH, hata: !!hata, hataH: hataSatiriH, izin: izinUyarisiGorunur, izinH: izinUyarisiH });
   const govde = (yukseklik: number) =>
-    panel === 'katli' || !gun || !prog ? null : (
+    !govdeAcik ? null : (
       <>
         {haritaUyarisi ? (
           // #1025 KK4 / #1032 KK9: büyük yazıda birden çok satıra inebilir, kesilmez; liste payı ölçülen yükseklik (en az 20 pt).
