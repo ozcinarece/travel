@@ -298,3 +298,11 @@ test('#383: changes üye adı temizliği bekçide durur, tanım dosyası durmaz'
   assert.equal(veriSilebilir(yalnizUpdate), true);
   assert.equal(veriSilebilir(`do $$ begin ${yalnizUpdate} end $$;`), true);
 });
+
+// #1025 KK6: "rota yok" bayrağının gece temizliği (`rota_yok_temizle`) yalnız tanımlanır ve cron komutuna eklenir (dosyada
+// çalışmaz): bekçi durdurmaz, otomatik gider. Ertelenen yol mesafesi dosyası yine durur.
+test('#1025 KK6: rota yok temizliği tanımı bekçide durmaz', async () => {
+  const sonuc = bekciSonuclari(await migrationVeErtelenen());
+  assert.equal(sonuc.get('20270119200000_rota_yok_temizlik.sql'), false);
+  assert.equal(sonuc.get('ertelenen/20261228220000_yol_mesafesi_temizligi.sql'), true);
+});

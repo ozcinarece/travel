@@ -147,7 +147,20 @@ export function programCizgileri(secenek: {
       // #101: mod elle seçimden ya da 40 dk kuralından (bacak kaynağı `secim` taşır). Rota geldiyse süreler rotadan (yürüme
       // `seconds`, araba `drive_seconds`); elle seçim yoksa sunucunun otomatik önerisi (mode DRIVE = 40 dk üstü) geçerli.
       const k = bacak(a, z);
-      const m = bacakModu(a, z, r ? { yuruyusSn: r.seconds, taksiSn: r.drive_seconds ?? null, kestirim: false, secim: k.secim ?? (r.mode === 'DRIVE' && r.drive_seconds ? 'araba' : null) } : k);
+      // #1025 KK5: rotasız bacak (seconds -1) yalnız araba yolu taşır; yürüme süresi bacak kaynağından (matris ya da kestirim).
+      const yuruBilinmez = !!r && r.seconds < 0;
+      const m = bacakModu(
+        a,
+        z,
+        r
+          ? {
+              yuruyusSn: yuruBilinmez ? k.yuruyusSn : r.seconds,
+              taksiSn: r.drive_seconds ?? null,
+              kestirim: yuruBilinmez && (k.secim ?? null) !== 'araba' ? k.kestirim : false,
+              secim: k.secim ?? (r.mode === 'DRIVE' && r.drive_seconds ? 'araba' : null),
+            }
+          : k,
+      );
       const dk = Math.max(1, Math.round(m.sn / 60));
       // #907 KK3: çizgi tek kuraldan (`gunCizgisi`): yürüme `polyline`, araba `drive_polyline` (#904); yol yoksa kuş uçuşu
       // tahmini. Eski satırlarda (migration öncesi: mode DRIVE, `drive_polyline` yok) `polyline` araba yoludur → yürüme yolu yok.
