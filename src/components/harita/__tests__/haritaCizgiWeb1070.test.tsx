@@ -45,6 +45,7 @@ jest.mock('@vis.gl/react-google-maps', () => {
     Circle: Bos,
     useMap: () => harita,
     useMapsLibrary: (ad: string) => kutuphaneler[ad] ?? null,
+    useApiLoadingStatus: () => 'LOADED',
   };
 });
 
