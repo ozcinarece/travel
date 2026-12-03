@@ -13,6 +13,9 @@ as $$
   delete from public.gezi_rota_onbellek where fetched_at < now() - interval '31 days';
   delete from public.walk_cache where fetched_at < now() - interval '31 days';
   delete from public.yol_mesafeleri where fetched_at < now() - interval '31 days';
+  -- #1025 KK6 (tanım 20270119200000): 7 günü geçmiş "rota yok" bayrağı ve ona bağlı araba yolu boşalır; satır silinmez.
+  update public.walk_cache set rota_yok_at = null, drive_seconds = null, drive_meters = null, drive_polyline = null
+  where rota_yok_at < now() - interval '7 days';
 $$;
 revoke execute on function public.rota_onbellegi_temizle() from public, anon, authenticated;
 

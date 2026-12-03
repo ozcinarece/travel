@@ -31,7 +31,7 @@ export type RotaBacagi = {
   polyline: string;
   drive_seconds: number | null;
   drive_meters: number | null;
-  /** #101: araba yolu (kodlu); `polyline` her zaman yürüme yolu. */
+  /** #101: araba yolu (kodlu); `polyline` her zaman yürüme yolu. #1025 KK5: rotasız bacakta `polyline` '' ve seconds -1 olabilir. */
   drive_polyline?: string | null;
 };
 export type RotaHaritasi = Record<string, RotaBacagi>;
@@ -176,7 +176,8 @@ export function bacakKaynagi(yuruyus: YuruyusKaynagi, rotalar: RotaHaritasi, mod
   return (a, b) => {
     const cift = bacakAnahtari(a, b);
     const r = rotalar[cift];
-    const w = yuruyus(a, b) ?? (r ? { sn: r.seconds, m: r.meters } : null);
+    // #1025 KK5: rotasız bacakta (yürüyüş yolu yok) route-legs yalnız araba yolunu döner; seconds -1 = yürüyüş süresi bilinmiyor.
+    const w = yuruyus(a, b) ?? (r && r.seconds >= 0 ? { sn: r.seconds, m: r.meters } : null);
     const secim = modlar?.get(cift) ?? null;
     if (!w) return null;
     const taksi = r && r.drive_seconds ? { sn: r.drive_seconds, m: r.drive_meters ?? 0 } : null;
