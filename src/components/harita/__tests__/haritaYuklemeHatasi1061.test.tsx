@@ -1,6 +1,6 @@
 // #1061 KK4: anahtar tanımlıyken Maps JS yüklenemezse (ağ ya da yetki hatası) de "Harita şu an yüklenemedi" kutusu çıkar.
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import type { ComponentType } from 'react';
 
 import type { HaritaProps } from '../tipler';
@@ -42,5 +42,16 @@ describe('#1061 KK4: anahtarlı web haritasında yükleme hatası', () => {
     ciz();
     expect(screen.getByText('google-harita')).toBeTruthy();
     expect(screen.queryByText('Harita şu an yüklenemedi')).toBeNull();
+  });
+
+  // Son test: modül düzeyindeki yetki hatası kalıcıdır (sayfa yenilenene kadar).
+  it('anahtar reddedilirse (Google `gm_authFailure` çağırır, durum LOADED kalır) açık harita kutuya döner', () => {
+    ciz();
+    expect(screen.getByText('google-harita')).toBeTruthy();
+    act(() => {
+      (window as unknown as { gm_authFailure: () => void }).gm_authFailure();
+    });
+    expect(screen.getByText('Harita şu an yüklenemedi')).toBeTruthy();
+    expect(screen.queryByText('google-harita')).toBeNull();
   });
 });

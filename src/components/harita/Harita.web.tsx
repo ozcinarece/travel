@@ -1,5 +1,5 @@
 import { AdvancedMarker, APIProvider, Circle, Map, Marker, useApiLoadingStatus, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 
 import { t } from '@/i18n';
@@ -27,11 +27,32 @@ function YuklenemediKutusu() {
   );
 }
 
-/** #1061 KK4: anahtar tanımlıyken Maps JS yüklenemezse (ağ, `FAILED`) ya da anahtar reddedilirse (`AUTH_FAILURE`; Google'ın
- *  kendi hata kutusu yerine) haritanın yerine `YuklenemediKutusu`. */
+/** #1061 KK4: Google anahtarı reddederse (geçersiz anahtar, referrer, faturalandırma) Maps JS yine "yüklendi" sayılır ve sonra
+ *  `window.gm_authFailure`'ı çağırır; vis.gl bunu duruma yansıtmaz. Çağrı burada yakalanır, açık bütün haritalar kutuya döner. */
+let yetkiHatasi = false;
+const yetkiDinleyicileri = new Set<() => void>();
+function yetkiHatasiniDinle(dinle: () => void) {
+  yetkiDinleyicileri.add(dinle);
+  return () => {
+    yetkiDinleyicileri.delete(dinle);
+  };
+}
+if (typeof window !== 'undefined') {
+  const pencere = window as unknown as { gm_authFailure?: () => void };
+  const onceki = pencere.gm_authFailure;
+  pencere.gm_authFailure = () => {
+    yetkiHatasi = true;
+    yetkiDinleyicileri.forEach((d) => d());
+    onceki?.();
+  };
+}
+
+/** #1061 KK4: anahtar tanımlıyken Maps JS yüklenemezse (ağ, `FAILED`) ya da anahtar reddedilirse (`gm_authFailure`;
+ *  Google'ın kendi hata kutusu yerine) haritanın yerine `YuklenemediKutusu`. */
 function YuklemeKapisi({ children }: { children: ReactNode }) {
   const durum = useApiLoadingStatus();
-  if (durum === 'FAILED' || durum === 'AUTH_FAILURE') return <YuklenemediKutusu />;
+  const reddedildi = useSyncExternalStore(yetkiHatasiniDinle, () => yetkiHatasi, () => false);
+  if (reddedildi || durum === 'FAILED' || durum === 'AUTH_FAILURE') return <YuklenemediKutusu />;
   return <>{children}</>;
 }
 
