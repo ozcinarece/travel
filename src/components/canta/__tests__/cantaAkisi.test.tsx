@@ -167,6 +167,16 @@ function sar(children: ReactNode) {
   acikIstemciler.push(qc);
   return <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
 }
+/** #1039 KK7: Pressable'ın basılı stili; ana öğeden yukarı çıkıp stil işlevini `pressed: true` ile çözer. */
+function basiliStil(el: { props: { style?: unknown }; parent?: unknown }): Record<string, unknown> {
+  let d = el as { props?: { style?: unknown }; parent?: unknown } | null;
+  while (d) {
+    const st = d.props?.style;
+    if (typeof st === 'function') return StyleSheet.flatten(st({ pressed: true }) as never) as Record<string, unknown>;
+    d = (d.parent ?? null) as typeof d;
+  }
+  throw new Error('Pressable stil işlevi bulunamadı');
+}
 // #993 KK-ek1: testler `Platform.OS`'u (web, android) taklit eder. Taklit kurulduktan sonra `try`'a girmeden hata çıkarsa
 // testin `finally`'si çalışmaz; sonraki testler yanlış platformda koşmasın diye her testten sonra ilk tanım geri konur.
 const RN_GERCEK = jest.requireActual<typeof import('react-native')>('react-native');
@@ -1810,6 +1820,8 @@ describe('#800 Parça 2 · ortak liste', () => {
     const kutu = screen.getByRole('button', { name: 'Kim getirecek? · Çadır' });
     expect(kutu.props.accessibilityHint).toBe('Değiştirmek için iki kez dokun');
     expect(StyleSheet.flatten(screen.getByTestId('kutu-eylem-o2').props.style)).not.toHaveProperty('opacity');
+    // #1039 KK7: basılı hal de ölçülür (Pressable'ın stil işlevi pressed: true ile çözülür → 0,7).
+    expect(basiliStil(screen.getByTestId('kutu-eylem-o2'))).toHaveProperty('opacity', 0.7);
     expect(screen.getByTestId('kutu-eylem-o2')).toBeTruthy();
     expect(screen.queryByTestId('kutu-gosterge-o2')).toBeNull();
     // Hap etiketiyle çakışmaz: "Çadır, Mert getiriyor" tek düğme.

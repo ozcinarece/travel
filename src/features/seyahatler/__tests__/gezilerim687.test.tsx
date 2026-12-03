@@ -257,7 +257,7 @@ describe('ekran', () => {
     mockSorgu = { data: [seyahat('g1', 'Eskişehir', '2026-11-01', '2026-11-06')] };
     const ekran = ciz();
     const satir = ekran.getByRole('button', { name: /^Eskişehir,/ });
-    expect((satir.props.accessibilityActions as { label: string }[]).map((a) => a.label)).toEqual(['Tekrar kur', 'Seyahati sil']);
+    expect((satir.props.accessibilityActions as { label: string }[]).map((a) => a.label)).toEqual(['Tekrar kur', 'Geziyi sil']);
     fireEvent(satir, 'accessibilityAction', { nativeEvent: { actionName: 'tekrar' } });
     expect(mockRouter.navigate).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/(tabs)/yeni', params: expect.objectContaining({ tekrar: 'g1' }) }));
   });

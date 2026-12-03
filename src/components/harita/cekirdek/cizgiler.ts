@@ -99,7 +99,7 @@ export function konumCizgisi(noktalar: Konum[]): HaritaCizgisi {
 
 /**
  * #904 KK3: gün çizgilerinden en az biri gerçek yol yerine kuş uçuşu tahmini mi? Ekran bundan bir kez not çıkarır ("Yol
- * çizgisi alınamadı, tahmini gösteriliyor"). Rota istenmediyse ya da yükleniyorsa not yok.
+ * çizgisi alınamadı; tahmini gösteriliyor"). Rota istenmediyse ya da yükleniyorsa not yok.
  */
 export function tahminiCizgiVar(secenek: { istendi: boolean; yukleniyor: boolean; cizgiler: readonly HaritaCizgisi[] }): boolean {
   return secenek.istendi && !secenek.yukleniyor && secenek.cizgiler.some((c) => c.tahmini);

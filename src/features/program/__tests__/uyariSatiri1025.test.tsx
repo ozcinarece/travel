@@ -12,9 +12,9 @@ import {
   IZIN_UYARISI_MIN,
   UYARI_SATIRI_MIN,
   haritaUyarisiAnahtari,
+  olculenPay,
   ustUyariPayi,
   useOlculenYukseklik,
-  uyariSatiriPayi,
 } from '../uyariSatiri';
 
 const program = (tr as unknown as { program: Record<string, string> }).program;
@@ -66,14 +66,14 @@ describe('#1025 KK4 / #1032 KK9: satır kesilmez, en az 20 pt, yüksekliğini bi
 
 describe('#1032 KK11: üst satırların payı', () => {
   it('ölçüm yokken ya da tek satırda en küçükler', () => {
-    expect(uyariSatiriPayi(undefined)).toBe(20);
-    expect(uyariSatiriPayi(19.5)).toBe(20);
+    expect(olculenPay(undefined, UYARI_SATIRI_MIN)).toBe(20);
+    expect(olculenPay(19.5, UYARI_SATIRI_MIN)).toBe(20);
     expect(ustUyariPayi({ uyari: true, hata: true, izin: true })).toBe(UYARI_SATIRI_MIN + HATA_SATIRI_MIN + IZIN_UYARISI_MIN);
     expect(ustUyariPayi({ uyari: false, hata: false, izin: false, uyariH: 80, hataH: 40, izinH: 120 })).toBe(0);
   });
 
   it('büyük yazıda her satır ölçülen yüksekliğiyle (yukarı yuvarlanır)', () => {
-    expect(uyariSatiriPayi(33.4)).toBe(34);
+    expect(olculenPay(33.4, UYARI_SATIRI_MIN)).toBe(34);
     expect(ustUyariPayi({ uyari: true, uyariH: 62, hata: true, hataH: 35.2, izin: true, izinH: 110 })).toBe(62 + 36 + 110);
     expect(ustUyariPayi({ uyari: false, uyariH: 62, hata: true, hataH: 35.2, izin: false, izinH: 110 })).toBe(36);
   });

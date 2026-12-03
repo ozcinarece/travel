@@ -143,7 +143,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
   if (!anahtar) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: renk.yuzey }}>
-        <Text style={{ color: renk.ikincil }}>{t('harita.anahtarYok')}</Text>
+        <Text style={{ color: renk.ikincil }}>{t('harita.yuklenemedi')}</Text>
       </View>
     );
   }
