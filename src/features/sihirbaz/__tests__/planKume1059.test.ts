@@ -81,15 +81,10 @@ describe('#1059 KK1 yakın küme', () => {
     // Dip dibe dört yer, her biri 150 dk: bir güne en çok üçü sığar (8 sa). İlk yerleşenden en uzak olan ertesi güne.
     const dort = [m('k1', 40.7355, 31.6078, 150), m('k2', 40.7362, 31.6085, 150), m('k3', 40.7369, 31.6092, 150), m('k4', 40.7376, 31.6099, 150)];
     expect(yakinKumeler(dort)).toHaveLength(1);
-    const p = planKur(dort, gunler(2));
-    expect(p.atanmamis).toEqual([]);
-    const sayilar = p.gunler.map((g) => g.mekanlar.length).sort();
-    expect(sayilar).toEqual([1, 3]);
-    const tek = p.gunler.find((g) => g.mekanlar.length === 1)!.mekanlar[0].id;
-    const ilk = p.gunler.find((g) => g.mekanlar.length === 3)!;
-    // Taşınan, üçlünün her birinden daha uzak olandır (zincirin ucu).
-    expect(['k1', 'k4']).toContain(tek);
-    expect(ilk.mekanlar.map((x) => x.id)).not.toContain(tek);
+    const p = planKur(dort, gunler(1));
+    expect(p.gunler[0].mekanlar).toHaveLength(3);
+    // Dışarıda kalan, ilk yerleşenden en uzak olan (zincirin ucu).
+    expect(p.atanmamis.map((x) => x.id)).toEqual(['k4']);
   });
 
   it('dengeli gün önerisi: dip dibe durağı olan gün, daha az dolu uzak günün önüne geçer', () => {
@@ -173,5 +168,89 @@ describe('#1059 KK3 · KK4 · KK6 günler', () => {
     const p = planKur(yedi, gunler(1));
     expect(p.gunler[0].ziyaretDk + p.gunler[0].yolDk).toBeLessThanOrEqual(480);
     expect(p.atanmamis).toHaveLength(1);
+  });
+});
+
+// İnceleme senaryoları (PR #1067): zincirleme küme, kümeler arası denge (#665), gerekçe ve komşu kapalılığı.
+const ADIM = 600 / 111_200;
+/** Kuzeye doğru 600 m arayla `n` yer (uçtan uca zincir; her ardışık ikili dip dibe). */
+const zincir = (n: number, on = 'z', dakika = 60): KonumluMekan[] => Array.from({ length: n }, (_, i) => m(`${on}${i}`, 40.7 + i * ADIM, 31.6, dakika));
+const sayilar = (p: PlanSonucu) => p.gunler.map((g) => g.mekanlar.length);
+
+describe('#1059 inceleme: zincir ve denge', () => {
+  it('E1: 600 m arayla 10 yer tek zincir, yalnız z9 Pazartesi kapalı → Pazartesi boş kalmaz', () => {
+    const z = zincir(10);
+    z[9] = { ...z[9], kapaliGunler: [1] };
+    const p = planKur(z, gunler(3, [1, 2, 3]));
+    expect(p.atanmamis).toEqual([]);
+    expect(sayilar(p).every((n) => n >= 3)).toBe(true);
+    expect(gunu(p, 'z9')).not.toBe(0);
+    // z9'un doğrudan yakını z8 onunla aynı günde.
+    expect(gunu(p, 'z8')).toBe(gunu(p, 'z9'));
+  });
+
+  it('E2: Bolu merkezi 7 dip dibe yer / 4 gün → tek güne yığılmaz (#665), boş gün yok', () => {
+    const yedi = Array.from({ length: 7 }, (_, i) => m(`b${i}`, 40.7355 + (i % 3) * 0.0015, 31.6078 + Math.floor(i / 3) * 0.002));
+    expect(yakinKumeler(yedi)).toHaveLength(1);
+    const p = planKur(yedi, gunler(4));
+    expect(p.atanmamis).toEqual([]);
+    expect(Math.max(...sayilar(p))).toBeLessThanOrEqual(3);
+    expect(sayilar(p).every((n) => n >= 1)).toBe(true);
+  });
+
+  it('E2: 600 m arayla 12 yer / 4 gün → 3-3-3-3, her gün zincirin ardışık parçası', () => {
+    const p = planKur(zincir(12), gunler(4));
+    expect(sayilar(p)).toEqual([3, 3, 3, 3]);
+    p.gunler.forEach((g) => {
+      const no = g.mekanlar.map((x) => Number(x.id.slice(1))).sort((a, b) => a - b);
+      expect(no[no.length - 1] - no[0]).toBe(2);
+    });
+  });
+
+  it('E2: mevcut duraklı gün + 6 dip dibe yeni yer / 3 gün → mevcut gün kotasını aşmaz', () => {
+    const mevcut = new Map([['g1', [m('x', 40.7, 31.6)]]]);
+    const p = planKur(zincir(6), gunler(3), { mevcut });
+    expect(p.atanmamis).toEqual([]);
+    const toplam = sayilar(p).map((n, i) => n + (i === 0 ? 1 : 0));
+    expect(Math.max(...toplam) - Math.min(...toplam)).toBeLessThanOrEqual(2);
+    expect(toplam[0]).toBeLessThanOrEqual(3);
+  });
+
+  it('E2: iki uzak küme 3 + 3 / 4 gün → boş gün yok, hiçbir gün iki kümeyi karıştırmaz', () => {
+    const a = zincir(3, 'a');
+    const b = zincir(3, 'b').map((x) => ({ ...x, lng: x.lng + 0.1 }));
+    const p = planKur([...a, ...b], gunler(4));
+    expect(sayilar(p).every((n) => n >= 1)).toBe(true);
+    p.gunler.forEach((g) => expect(new Set(g.mekanlar.map((x) => x.id[0])).size).toBe(1));
+  });
+
+  it('O2: gerekçe yalnız atlanma nedeni kendi kapalılığıysa (z0 Pzt, z9 Sal kapalı)', () => {
+    const z = zincir(10);
+    z[0] = { ...z[0], kapaliGunler: [1] };
+    z[9] = { ...z[9], kapaliGunler: [2] };
+    const p = planKur(z, gunler(3, [1, 2, 3]));
+    const g0 = p.gerekceler.get('z0');
+    const z0Gunu = p.gunler[gunu(p, 'z0')].index;
+    expect(z0Gunu).not.toBe(1);
+    expect(gunu(p, 'z9')).not.toBe(1);
+    // Gerekçe varsa z0'un gerçekten kondu günü söyler ve yalnız kendi kapalı günü (Pazartesi) atlandıysa yazılır: "2. güne".
+    if (g0) expect(g0.gunIndex).toBe(2);
+    if (z0Gunu === 3) expect(g0).toBeUndefined();
+  });
+
+  it('O3: komşunun kapalı olduğu gün, diğer gün kota/kapasite yüzünden uygun değilse atlanmaz', () => {
+    // 2. gün mevcut durakla ~7,5 sa dolu (yeni yer almaz). Müze Pazartesi kapalı; Ulu Camii Pazartesi'den kaçmamalı.
+    const mevcut = new Map([['g2', [m('dolu', 40.9, 31.9, 450)]]]);
+    const p = planKur([ulucami, { ...muze, kapaliGunler: [1] }], gunler(2, [1, 2]), { mevcut });
+    expect(gunu(p, 'ulucami')).toBe(0);
+  });
+
+  it('K2: sığmayan komşu atlanır, sonraki küçük komşu yine bloğa girer', () => {
+    const bas = m('bas', 40.7355, 31.6078, 60);
+    const buyuk = m('buyuk', 40.7358, 31.6078, 430);
+    const kucuk = m('kucuk', 40.7375, 31.6078, 30);
+    const p = planKur([bas, buyuk, kucuk], gunler(1));
+    expect(p.gunler[0].mekanlar.map((x) => x.id).sort()).toEqual(['bas', 'kucuk']);
+    expect(p.atanmamis.map((x) => x.id)).toEqual(['buyuk']);
   });
 });

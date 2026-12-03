@@ -39,16 +39,9 @@ describe('#903 KK3 planKur dengeli kural', () => {
     expect(g1.every((id) => id === 'yakin')).toBe(true);
     expect(p.gunler.find((g) => g.gunId === 'g2')!.mekanlar.map((x) => x.id)).toEqual(expect.arrayContaining(['u1', 'u2', 'u3', 'konumsuz']));
   });
-  it('#1059: 1. gün ~7 saatin altındaysa ve yerler mevcut durağa dip dibeyse (≤ 800 m) hepsi o güne; bölünmez', () => {
+  it('1. gün ~7 saatin altındaysa ve yerler yakınsa kota eskisi gibi bölünür', () => {
     const az = new Map([['g1', [m('v0', 40.73)]]]);
     const p = planKur([m('a', 40.731), m('b', 40.732), m('c', 40.733)], gunler, { mevcut: az });
-    const sayi = p.gunler.map((g) => g.mekanlar.length + (g.gunId === 'g1' ? 1 : 0));
-    expect(sayi).toEqual([4, 0]);
-  });
-
-  it('1. gün ~7 saatin altındaysa ve yerler yakın ama yürüme mesafesinde değilse (1–3 km) kota eskisi gibi bölünür', () => {
-    const az = new Map([['g1', [m('v0', 40.73)]]]);
-    const p = planKur([m('a', 40.74), m('b', 40.75), m('c', 40.76)], gunler, { mevcut: az });
     const sayi = p.gunler.map((g) => g.mekanlar.length + (g.gunId === 'g1' ? 1 : 0));
     expect(sayi).toEqual([2, 2]);
   });

@@ -181,7 +181,11 @@ export const YAKIN_ESIGI_M = 800;
 /** #1059 KK1: ya da yürüyüş tahmini (`kestirimYuruyusSn`) bu kadar dakika ya da azsa. */
 export const YAKIN_ESIGI_DK = 10;
 
-/** #1059 KK1: iki yer yürüme mesafesinde mi (≤ 800 m kuş uçuşu ya da ≤ 10 dk yürüyüş tahmini). İstek yok (haversine). */
+/**
+ * #1059 KK1: iki yer yürüme mesafesinde mi (≤ 800 m kuş uçuşu ya da ≤ 10 dk yürüyüş tahmini). İstek yok (haversine).
+ * Not: yürüyüş tahmini kuş uçuşu × 1,3 ÷ 4,5 km/sa olduğundan 10 dk ≈ 577 m kuş uçuşuna denk gelir; yani bugünkü
+ * hızlarla ≤ 10 dk koşulu 800 m'nin içinde kalır ve pratikte belirleyici olan 800 m'dir (hız değişirse koşul anlam kazanır).
+ */
 export function yakinMi(a: Konum, b: Konum): boolean {
   return mesafeM(a, b) <= YAKIN_ESIGI_M || kestirimYuruyusSn(a, b) <= YAKIN_ESIGI_DK * 60;
 }

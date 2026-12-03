@@ -28,21 +28,23 @@ describe('planKur (#139 KK5)', () => {
     expect(bacakDk(odunpazari[0], { lat: 39.9, lng: 30.6 }).araba).toBe(true);
   });
 
-  it('#665 · #1059: en kalabalık bölge önce; dip dibe Odunpazarı üçlüsü bölünmez, sığmayan Sazova ikilisinin en uzağı taşınır', () => {
-    // Kapasite 200 dk: Odunpazarı (3 × 60 + yürüyüş) tek güne sığar. Sazova 90 + 120 tek güne sığmaz: ilk yerleşenin günü
-    // dolunca komşusu sonraki güne geçer.
+  it('#665: gezme sırası günlere ardışık ve dengeli bölünür (5 mekan / 3 gün → 2-2-1); en kalabalık bölge önce', () => {
+    // Kapasite 200 dk: Odunpazarı önce (en kalabalık bölge), kotası dolan gün atlanır. Sazova 90 + 120 tek güne sığmadığı
+    // için gün sınırı bölge sınırına kaydırılmaz (kaydırılsa s1 atanmamış kalırdı); o3 ile s2 aynı gün.
     const p = planKur([...sazova, ...odunpazari], gunler, { kapasiteDk: 200 });
     expect(p.bolgeSayisi).toBe(2);
-    expect(p.gunler.map((g) => g.mekanlar.length)).toEqual([3, 1, 1]);
-    expect(p.gunler[0].mekanlar.map((x) => x.id).sort()).toEqual(['o1', 'o2', 'o3']);
-    expect([...p.gunler[1].mekanlar, ...p.gunler[2].mekanlar].map((x) => x.id).sort()).toEqual(['s1', 's2']);
+    expect(p.gunler.map((g) => g.mekanlar.length)).toEqual([2, 2, 1]);
+    expect(p.gunler[0].mekanlar.map((x) => x.id).sort()).toEqual(['o1', 'o2']);
+    // #1059 KK3: gün içi sıra en kısa yol (sıra kesin değil, içerik aynı).
+    expect(p.gunler[1].mekanlar.map((x) => x.id).sort()).toEqual(['o3', 's2']);
+    expect(p.gunler[2].mekanlar.map((x) => x.id)).toEqual(['s1']);
     expect(p.atanmamis).toEqual([]);
   });
 
-  it('#1059 KK6: tam günde (8 sa) yakın kümeler bölünmez, her biri kendi gününde (araç bacağı yok)', () => {
+  it('#665: tam günde (9 sa) bile tek güne yığılmaz; gün sınırı bölge sınırına kayar (araç bacağı yok)', () => {
     const p = planKur([...odunpazari, ...sazova], gunler);
-    expect(p.gunler.map((g) => g.mekanlar.length)).toEqual([3, 2, 0]);
-    expect(p.gunler[1].mekanlar.map((x) => x.id).sort()).toEqual(['s1', 's2']);
+    expect(p.gunler.map((g) => g.mekanlar.length)).toEqual([2, 1, 2]);
+    expect(p.gunler[2].mekanlar.map((x) => x.id).sort()).toEqual(['s1', 's2']);
     expect(p.gunler.reduce((t, g) => t + g.ziyaretDk, 0)).toBe(390);
     p.gunler.forEach((g) => expect(g.ziyaretDk + g.yolDk).toBeLessThanOrEqual(GUN_KAPASITESI_DK));
     expect(p.gunler.every((g) => g.arabaBacagi === 0)).toBe(true);
@@ -58,18 +60,18 @@ describe('planKur (#139 KK5)', () => {
   });
 
   it('mevcut duraklar kapasiteyi doldurur; yeni mekanlar arkalarına eklenir (#141 Günlere dağıt)', () => {
-    // 1. gün 500 dk dolu: yeni mekan sığmaz (o1 mevcut durağa dip dibe olsa da); #1059: dip dibe Odunpazarı üçlüsü bölünmeden
-    // tek bir güne.
+    // 1. gün 500 dk dolu: yeni mekan sığmaz; #665 kota 1. günü sayar, kalan 3 mekan 2. ve 3. güne bölünür (kota aşımı en az duraklıya).
     const mevcut = new Map([['g1', [m('x', 39.7637, 30.5243, 500)]]]);
     const p = planKur(odunpazari, gunler, { mevcut });
     expect(p.gunler[0].mekanlar).toHaveLength(0);
-    expect(p.gunler.filter((g) => g.mekanlar.length > 0).map((g) => g.mekanlar.length)).toEqual([3]);
+    expect(p.gunler[1].mekanlar.length + p.gunler[2].mekanlar.length).toBe(3);
+    expect(p.gunler[2].mekanlar.length).toBeGreaterThanOrEqual(1);
     expect(p.atanmamis).toEqual([]);
   });
 
   it('hiçbir güne sığmayan mekan önceki günün kalan kapasitesini boşa harcatmaz', () => {
     // Her gün 7 saat dolu (mevcut); 10 saatlik mekan hiçbir güne sığmaz ve kota kapmaz; 30 dk'lık mekan 1. günün kalanına girer.
-    // (#1059 KK6: gün 8 sa; 7 saatlik gün 30 dk'yı alır.)
+    // (#1059 KK6: gün 8 sa; eski 8 saatlik mevcut gün artık 30 dk'yı alamaz, 7 saate indirildi.)
     const mevcut = new Map(gunler.map((g) => [g.id, [m(`dolu-${g.id}`, 39.7637, 30.5243, 420)]]));
     const p = planKur([m('dev', 39.7637, 30.5243, 600), m('kucuk', 39.7638, 30.5244, 30)], gunler, { mevcut });
     expect(p.atanmamis.map((x) => x.id)).toEqual(['dev']);
@@ -114,7 +116,7 @@ describe('#401 gün doluluğu', () => {
     expect(gunDolulugu(yer(8 * 60 + 10), 2).saat).toBe(8);
   });
 
-  it('#1049: metin toplamına ulaşınca tam dolu, çubuklar %100; Plan kur dağıtımı 9 sa kalır', () => {
+  it('#1049: metin toplamına ulaşınca tam dolu, çubuklar %100; #1059 KK6: Plan kur dağıtımı da 8 sa', () => {
     const yer = (dakika: number) => [{ id: 'a', lat: 39.76, lng: 30.52, dakika }];
     // 15,6 sa: "16 / 16 sa" değil, tam dolu.
     expect(gunDolulugu(yer(936), 2)).toEqual({ dolu: 2, saat: 16, cubuklar: [1, 1] });
@@ -127,7 +129,6 @@ describe('#401 gün doluluğu', () => {
     expect(kismi.cubuklar[1]).toBeLessThan(1);
     // 17 sa: tam dolu, çubuklar %100.
     expect(gunDolulugu(yer(17 * 60), 2)).toEqual({ dolu: 2.1, saat: 17, cubuklar: [1, 1] });
-    // #1059 KK6: Plan kur'un gün kapasitesi de aynı ölçü (8 sa).
     expect(GUN_KAPASITESI_DK).toBe(GUN_KAPASITE_SA * 60);
   });
 });
