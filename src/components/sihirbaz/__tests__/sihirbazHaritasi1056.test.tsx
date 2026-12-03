@@ -141,17 +141,18 @@ describe('#1056 KK2 · KK4: Bolu ile "Tüm Bolu" (gerçek il listesi)', () => {
     expect(haritada).toHaveLength(konumlu.length);
     expect(ilceleri(haritada).size).toBeGreaterThanOrEqual(4);
     for (const ad of ['Göynük', 'Abant Gölü', 'Mudurnu Arasta Çarşısı', 'Yedigöller Milli Parkı']) expect(pinler().some((p) => p.hapMetin === ad)).toBe(true);
-    // Açılış kadrajı: bütün konumlu öneriler.
-    expect(mockHarita.son.sigdir?.noktalar).toHaveLength(konumlu.length);
+    // Açılış kadrajı: bütün konumlu öneriler (#1057 ek (a): sınır kutusu + %10, köşeleri).
+    const [gb, kd] = mockHarita.son.sigdir!.noktalar;
+    for (const y of konumlu) expect(y.lat! > gb.lat && y.lat! < kd.lat && y.lng! > gb.lng && y.lng! < kd.lng).toBe(true);
   });
 
-  it('KK2: il görünümünde (uzak) bölge kümeleri + kümesiz pinler birlikte bütün konumlu yerler; ≥ 4 ilçe', () => {
+  it('KK2: il görünümünde (uzak) bütün konumlu yerler; ≥ 4 ilçe (#1057 ek (b): "Tüm Bolu"da bölge kümesi ve yığın hapı yok)', () => {
     const konumlu = boluListesi().filter((y) => y.place_id && y.lat !== null);
     ciz();
     olc();
     act(() => mockHarita.son.onBolgeDegisti?.(IL_BOLGESI));
     const kumeler = pinler().filter((p) => p.tur === 'bolge');
-    expect(kumeler.length).toBeGreaterThan(0);
+    expect(kumeler).toHaveLength(0);
     const kumede = kumeler.reduce((n, p) => n + Number(p.etiket), 0);
     const tekil = yerPinleri().map((p) => p.id.slice(2));
     expect(kumede + tekil.length).toBe(konumlu.length);

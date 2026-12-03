@@ -12,12 +12,23 @@ import { hizliCipBas, hizliCipSecili, type Filtre, type HizliCip } from './filtr
 
 // ---------------------------------------------------------------- KK2 bölge türetme
 
-/** KK2: aynı ilçede birbirinden bu kadar (m) uzak yer grupları ayrı bölge (zincirleme: A–B ve B–C yakınsa üçü bir grup). */
-export const BOLGE_AYRIM_M = 15_000;
+/**
+ * KK2: aynı ilçede grubun en önemli yerine (tohum) bundan (m) uzak yer ayrı grup. #1057 ek (c): 15 km'de Bolu'nun Gölcük'ü (şehre
+ * ~9 km) Merkez'e karışıyordu; 7 km kasaba ve göl çevresini bir arada tutar, komşu gezi noktalarını ayırır (grup çapı ≤ 14 km).
+ */
+export const BOLGE_AYRIM_M = 7_000;
+/** KK2: "Merkez" bölgesi: otel / seyahat merkezine en yakın yeri bu kadar (m) içinde olan grup. */
+const MERKEZ_YAKIN_M = 15_000;
 /** KK2: "Tüm {il}" dışında en çok bu kadar bölge hapı. */
 export const EN_COK_BOLGE = 6;
-/** #975 KK1: bölge hapı olmak için en az bu kadar konumlu yer; daha ince grubun yerleri yalnız "Tüm {il}"de kalır. */
-export const EN_AZ_BOLGE_YERI = 6;
+/**
+ * #975 KK1 → #1057 ek (c): bölge hapı olmak için en az bu kadar konumlu yer. Yalnız gerçekten küçük grup (1–2 yer; #975'teki
+ * Seben, Kıbrıscık, Gerede) hap olmaz: en yakın hapa katılır (tohumlar arası ≤ `KUCUK_BIRLESME_M`), yoksa yerleri yalnız
+ * "Tüm {il}"de kalır.
+ */
+export const EN_AZ_BOLGE_YERI = 3;
+/** #1057 ek (c): küçük grup, tohumu kendi tohumuna bu kadar (m) yakın olan en yakın hapa katılır. */
+export const KUCUK_BIRLESME_M = 2 * BOLGE_AYRIM_M;
 
 /** Düzenin bir yeri: liste numarası `no` (1'den, seçili kategorideki sıra değil: il listesinin `sira` sırası). */
 export type V24Yer = {
@@ -39,15 +50,16 @@ const konumlu = <T extends { lat: number | null; lng: number | null }>(y: T): y 
 
 /**
  * KK2: il listesinin konumlu yerlerinden bölgeler. Önce `ilce` alanı (boş ilçe kendi başına bir grup); aynı ilçede her yer, en
- * önemli yeri (tohum) kendisine ≤ 15 km olan ilk gruba girer, yoksa yeni grup açar — zincirleme yok, grup çapı en çok 30 km.
+ * önemli yeri (tohum) kendisine ≤ 7 km olan ilk gruba girer, yoksa yeni grup açar — zincirleme yok, grup çapı en çok 14 km.
  * İlçede tek grup varsa adı ilçe. Birden çok grup varsa ilçe adını alan grup: adı ilçe adını içeren yeri olan grup; ilçe
  * "Merkez" ise otel / merkeze en yakın grup; yoksa en önemli grup. Diğer gruplar en önemli yerlerinin adıyla (en çok 18
  * karakter, `kisaYerAdi`). "Merkez": otel ya da seyahat merkezine (`merkez`) en yakın yeri 15 km içinde olan grup; o grup başka
  * bir ilçedeyse ve listede "Merkez" adlı bir bölge zaten varsa ad çakışmasın diye ilçe adı korunur. Aynı ad iki grupta
  * çıkarsa sonrakiler en önemli yerlerinin adıyla. Sıra: Merkez önde (kanvas), kalanlar en önemli yerlerine göre; en çok 6.
  * #975: `enAz` (varsayılan `EN_AZ_BOLGE_YERI`) konumlu yerden ince grup, "Merkez" dahil, adlandırmadan ve 6 sınırından ÖNCE
- * düşer; yerleri "Tüm {il}"de ve haritada kalır (bölgeler yalnız hap; yer listesi buradan süzülmez). Tek grup kalırsa bölge
- * yok (boş).
+ * düşer; yerleri "Tüm {il}"de ve haritada kalır (bölgeler yalnız hap; yer listesi buradan süzülmez). #1057 ek (c): eşikten önce
+ * ince grup, tohumu ≤ 14 km olan ve kendisinden küçük olmayan en yakın gruba (ilçesi başka olsa da) katılır; katıldığı grup
+ * eşiği geçerse hap olur (ad ve kimlik o grubun). Tek grup kalırsa bölge yok (boş).
  */
 export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, enAz: number = EN_AZ_BOLGE_YERI): Bolge[] {
   const sirali = yerler.filter(konumlu).sort((a, b) => a.no - b.no);
@@ -60,14 +72,47 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, 
   const kucukHarf = (x: string) => x.toLocaleLowerCase('tr');
   const enYakin = (g: readonly Konum[]) => (merkez ? Math.min(...g.map((y) => mesafeM(merkez, y))) : Infinity);
   type Grup = { ad: string; uyeler: (V24Yer & Konum)[] };
+  // #1057 ek (c): önce bütün tohum grupları (ilçesiyle); ince grup (en küçüğü ve en az önemlisi önce) kendisinden küçük olmayan en
+  // yakın gruba katılır (tohumlar arası ≤ 14 km; ilçesi başka olabilir). Hedefin tohumu başta kalır, gerisi önem sırasıyla. Böylece
+  // tek yerler (Kartalkaya, At Yaylası) Gölcük'e katılıp onu hap yapabilir; komşusuz ince grup (Gerede) yine hap olmaz.
+  const tumGruplar = [...ilceler].flatMap(([ilce, liste]) => tohumGruplari(liste).map((uyeler) => ({ ilce, uyeler })));
+  type TohumGrubu = (typeof tumGruplar)[number];
+  const inceSira = tumGruplar.filter((g) => g.uyeler.length < enAz).sort((a, b) => a.uyeler.length - b.uyeler.length || a.uyeler[0].no - b.uyeler[0].no);
+  const katilan = new Set<TohumGrubu>();
+  // Zincirleme yok: katılan grubun her yeri hedefin tohumuna ≤ 14 km.
+  const sigar = (hedef: TohumGrubu, g: TohumGrubu) => g.uyeler.every((y) => mesafeM(hedef.uyeler[0], y) <= KUCUK_BIRLESME_M);
+  const katil = (hedef: TohumGrubu, g: TohumGrubu) => {
+    hedef.uyeler = [hedef.uyeler[0], ...[...hedef.uyeler.slice(1), ...g.uyeler].sort((a, b) => a.no - b.no)];
+    katilan.add(g);
+  };
+  for (const g of inceSira) {
+    // Başka gruba katıldıysa ya da bu arada katılanlarla eşiği geçtiyse atlanır.
+    if (katilan.has(g) || g.uyeler.length >= enAz) continue;
+    let hedef: TohumGrubu | null = null;
+    let enD = KUCUK_BIRLESME_M;
+    for (const k of tumGruplar) {
+      if (k === g || katilan.has(k) || k.uyeler.length < g.uyeler.length) continue;
+      const d = mesafeM(k.uyeler[0], g.uyeler[0]);
+      if (d <= enD && sigar(k, g)) {
+        enD = d;
+        hedef = k;
+      }
+    }
+    if (!hedef) continue;
+    // Eşit büyüklükte iki ince grup: daha önemli tohum başta kalır (Yedigöller'e Kapankaya katılır, tersi değil).
+    if (hedef.uyeler.length === g.uyeler.length && g.uyeler[0].no < hedef.uyeler[0].no && sigar(g, hedef)) katil(g, hedef);
+    else katil(hedef, g);
+  }
   const gruplar: Grup[] = [];
-  for (const [ilce, liste] of ilceler) {
-    const parcalar = tohumGruplari(liste).filter((g) => g.length >= enAz);
+  for (const ilce of ilceler.keys()) {
+    const parcalar = tumGruplar.filter((g) => g.ilce === ilce && !katilan.has(g) && g.uyeler.length >= enAz).map((g) => g.uyeler);
     let ilceGrubu = -1;
     if (ilce) {
-      const adli = parcalar.findIndex((g) => g.some((y) => kucukHarf(y.ad).includes(kucukHarf(ilce))));
+      // #1057 ek (c): "Merkez" ilçesinde ad eşleşmesine bakılmaz ("Kartalkaya Kayak Merkezi" Merkez değil); otele en yakın grup.
+      const merkezIlcesi = kucukHarf(ilce) === kucukHarf(MERKEZ_AD) && !!merkez;
+      const adli = merkezIlcesi ? -1 : parcalar.findIndex((g) => g.some((y) => kucukHarf(y.ad).includes(kucukHarf(ilce))));
       if (adli >= 0) ilceGrubu = adli;
-      else if (kucukHarf(ilce) === kucukHarf(MERKEZ_AD) && merkez) {
+      else if (merkezIlcesi) {
         let enD = Infinity;
         parcalar.forEach((g, i) => {
           const d = enYakin(g);
@@ -83,7 +128,7 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, 
   if (gruplar.length < 2) return [];
   let merkezGrubu = -1;
   if (merkez) {
-    let enD = BOLGE_AYRIM_M;
+    let enD = MERKEZ_YAKIN_M;
     gruplar.forEach((g, i) => {
       const d = enYakin(g.uyeler);
       if (d <= enD) {
@@ -316,16 +361,17 @@ export const pinAdi = kisaAd;
  * İl listesinin eklenebilir (kimlikli) yerleri düzen yerine: `no` kimlikli yerler arasındaki sıra (`sira` sırasında 1'den; kategori
  * değişse de aynı numara — kanvas `YerEkle_v24_BolgeKategori`: Yemek sekmesinde 9, 12, 14).
  */
-export function ilListesiYerleri<T extends { place_id: string | null; ad: string; sira: number; lat: number | null; lng: number | null; ilce: string | null; kategori: string; primary_type: string | null; neden?: string | null }>(
+export function ilListesiYerleri<T extends { place_id: string | null; ad: string; sira: number; lat: number | null; lng: number | null; ilce: string | null; kategori: string; primary_type: string | null; neden?: string | null; merkeze_km?: number | null }>(
   liste: readonly T[],
   kategoriAdi: (k: string) => string,
-): (V24Yer & { kategoriAdi: string; primary_type: string | null; neden: string | null })[] {
+): (V24Yer & { kategoriAdi: string; primary_type: string | null; neden: string | null; merkeze_km: number | null })[] {
   // #846 KK6: kimliksiz yer numara tüketmez (listede 1, 2, 4 atlaması olmasın).
   return [...liste]
     .sort((a, b) => a.sira - b.sira)
     .flatMap((y) => (y.place_id ? [{ ...y, place_id: y.place_id }] : []))
     // #1057 KK3: il listesinin "neden" cümlesi küçük kartta (yalnız bizim içeriğimiz).
-    .map((y, i) => ({ place_id: y.place_id, ad: y.ad, no: i + 1, lat: y.lat, lng: y.lng, ilce: y.ilce, kategori: y.kategori, kategoriAdi: kategoriAdi(y.kategori), primary_type: y.primary_type, neden: y.neden ?? null }));
+    // #1057 ek (a): içeriğin "merkeze_km"si açılış kadrajında il dışına düşen (yanlış konumlu) yeri ayırmak için.
+    .map((y, i) => ({ place_id: y.place_id, ad: y.ad, no: i + 1, lat: y.lat, lng: y.lng, ilce: y.ilce, kategori: y.kategori, kategoriAdi: kategoriAdi(y.kategori), primary_type: y.primary_type, neden: y.neden ?? null, merkeze_km: y.merkeze_km ?? null }));
 }
 
 // ---------------------------------------------------------------- KK10 il listesi olmayan yer: Google önerileri

@@ -194,6 +194,11 @@ export function pinleriAyristir(o: {
   olcek: number | null;
   /** Yığın hapının adı ("Merkez") — gruptaki pinlerin kimliklerinden; boş olabilir. */
   yiginAdi: (pinIdleri: readonly string[]) => string;
+  /**
+   * #1057 ek (b): "Tüm {il}" görünümü — kalabalık grup da hapa inmez; bütün pinleri tikliler gibi yelpaze / halka / ızgaraya açılır
+   * (uzak zoomda bir bölge tek hapta kaybolmaz).
+   */
+  yiginsiz?: boolean;
 }): Ayrisma {
   const bos = (pxLng = 0, pxLat = 0): Ayrisma => ({ pinler: [...o.pinler], yiginlar: new Map(), uyeler: new Map(), pxLng, pxLat });
   if (!o.olcek) return bos();
@@ -204,7 +209,7 @@ export function pinleriAyristir(o: {
   const latRef = adaylar[0].konum.lat;
   const pxLat = pxLng / Math.max(0.01, Math.cos((latRef * Math.PI) / 180));
   const gercek = new Map(adaylar.map((p) => [p.id, { x: p.konum.lng * pxLng, y: -p.konum.lat * pxLat }] as const));
-  const tikli = (p: HaritaPini) => p.hapRozet === 'tik';
+  const tikli = (p: HaritaPini) => !!o.yiginsiz || p.hapRozet === 'tik';
 
   // Gruplar: gerçek konumda çakışanlar (birleşim-bul); yerleşim sırasında çakışan gruplar birleşir.
   const ata = new Map(adaylar.map((p) => [p.id, p.id] as const));

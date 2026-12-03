@@ -67,10 +67,13 @@ describe('#846 Harita v24 küçükleri (HaritaListe)', () => {
   it('KK4: son görünümden (ilkBolge) geri açılışta "Tüm {il}" seçili ve harita bütün yerlere sığar', () => {
     kur({ ilkBolge: { merkez: { lat: 40.9, lng: 31.7 }, latDelta: 0.02, lngDelta: 0.02, zoom: 15, yaricapM: 1000 } });
     expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual({ selected: true });
-    expect(mockHarita.son.sigdir?.noktalar).toEqual([
-      { lat: 40.66, lng: 31.63 },
-      { lat: 40.61, lng: 31.28 },
-    ]);
+    // #1057 ek (a): yerlerin sınır kutusu + her yanda %10 (güneybatı, kuzeydoğu köşesi).
+    const k = mockHarita.son.sigdir!.noktalar;
+    expect(k).toHaveLength(2);
+    expect(k[0].lat).toBeCloseTo(40.605, 9);
+    expect(k[0].lng).toBeCloseTo(31.245, 9);
+    expect(k[1].lat).toBeCloseTo(40.665, 9);
+    expect(k[1].lng).toBeCloseTo(31.665, 9);
   });
 
   it('KK4: seçili yerle geri açılışta (#79 KK1) kamera korunur, hap "Bu alanda" seçili (sığdırma yok)', () => {

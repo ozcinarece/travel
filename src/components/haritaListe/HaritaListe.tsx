@@ -50,6 +50,7 @@ import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from
 import { etkinSeviye, haritaSeviyesi, listedekiPinleri, otelHapa, pinAltMetni, seviyeBicimi, seviyePinleri, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { kategoriGorunumu, onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { ayrismaOlcegi, gezmeSuresiMetni, pinleriAyristir, seciliyiAyir } from '@/features/yerler/haritaV39';
+import { acilisNoktalari } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
 import { basliktaDokun, geriTusu33, klavyeAcilincaHal, komsuHal, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
 import { t } from '@/i18n';
@@ -75,7 +76,7 @@ export const KISA_TAHMINI = 96;
 const TAM_UST_ARA = 8;
 
 /** `neden`: #1057 KK3 — il listesindeki "neden" cümlemiz (küçük kartta); Google önerisinde ve Google yerinde yok. */
-export type HaritaListeYeri = V24Yer & { kategoriAdi: string; neden?: string | null };
+export type HaritaListeYeri = V24Yer & { kategoriAdi: string; neden?: string | null; merkeze_km?: number | null };
 
 type Props = {
   /** Bütün yerler (il listesi `sira` sırasıyla ya da KK10'da Google önerileri); `no` liste numarası. */
@@ -195,8 +196,8 @@ export function HaritaListe(p: Props) {
   const [sigdirme, setSigdirme] = useState<HaritaSigdirma | undefined>(() => {
     if (seciliyleDonus) return undefined;
     if (!ilAdi) return p.sigdir;
-    const noktalar = kategoriyeGore(yerler, kategori).flatMap((y) => (typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : []));
-    return kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT);
+    // #1057 ek (a): ilin önerilerinin sınır kutusu + %10; il dışına düşen yer kutuya girmez.
+    return kadraj(acilisNoktalari(kategoriyeGore(yerler, kategori), p.merkez), KADRAJ_UST, KADRAJ_ALT);
   });
   const liste = useRef<FlatList<HaritaListeYeri>>(null);
   // Dışarıdan gelen kamera istekleri ("önceki render" deseni) iç isteklerle aynı sayaçta.
@@ -357,7 +358,8 @@ export function HaritaListe(p: Props) {
     setGoogleId(null);
     setElle(false);
     setSeciliBolge(id);
-    sigdirAt(noktalar);
+    // #1057 ek (a): "Tüm {il}"e dönüş açılış kadrajıyla aynı (sınır kutusu + %10, il dışı yer yok).
+    sigdirAt(id === 'tum' ? acilisNoktalari(gecenler, p.merkez) : noktalar);
   };
   // #908 KK5: bölge kümesine dokununca o bölgeye yakınlaşılır ve üstteki bölge hapı seçilir (hapa dokunmakla aynı).
   const kumeBas = (bolgeId: string) => {
@@ -469,7 +471,10 @@ export function HaritaListe(p: Props) {
     [bolgeler, yerler],
   );
   // #1057 D3: seçim yığını ve hapı yeniden dağıtmaz — temel ayrışma seçimden bağımsız; seçili pin yalnız yığındaysa ayrıca çıkar.
-  const temelAyrisma = useMemo(() => pinleriAyristir({ pinler: tumPinler, olcek, yiginAdi }), [tumPinler, olcek, yiginAdi]);
+  // #1057 ek (b): "Tüm {il}" il ölçeğinde (uzak) açıkken kalabalık da yığın hapına inmez (bir bölge uzak zoomda tek hapta
+  // kaybolmasın), pinler yana ayrılır. Yakında ve elle gezinmede #1057 KK1 aynen (dörtten kalabalık yığın hapı).
+  const yiginsiz = !elle && seciliBolge === 'tum' && seviyeHam === 'uzak';
+  const temelAyrisma = useMemo(() => pinleriAyristir({ pinler: tumPinler, olcek, yiginAdi, yiginsiz }), [tumPinler, olcek, yiginAdi, yiginsiz]);
   const ayrisma = useMemo(() => seciliyiAyir(temelAyrisma, seciliId), [temelAyrisma, seciliId]);
   const temelRef = useRef(temelAyrisma);
   useEffect(() => {

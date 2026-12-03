@@ -26,6 +26,7 @@ type HaritaP = {
   onPinBas?: (id: string) => void;
   onHaritaBas?: () => void;
   onBolgeDegisti?: (b: HaritaBolgesi) => void;
+  onElle?: () => void;
   seciliId?: string | null;
   sigdir?: { noktalar: { lat: number; lng: number }[] };
   odak?: { konum: { lat: number; lng: number }; yalnizKaydir?: boolean; sayac: number };
@@ -72,6 +73,11 @@ const tutamak = () => screen.getByTestId('v33-tutamak');
 const pinBas = (id: string) => act(() => mockHarita.son.onPinBas?.(id));
 const bolgeye = (km: number, merkez = { lat: 40.74, lng: 31.6 }) => act(() => mockHarita.son.onBolgeDegisti?.(bolgeHesapla(merkez, km / 111.32, km / 111.32 / 2)));
 const pin = (id: string) => mockHarita.son.pinler?.find((p) => p.id === id);
+/** #1057 ek (b): bölge kümeleri yalnız elle uzaklaşınca ("Tüm {il}"de bölgeler kümeye inmez). */
+const elleUzaklas = (km: number) => {
+  act(() => mockHarita.son.onElle?.());
+  bolgeye(km);
+};
 const turler = () => (mockHarita.son.pinler ?? []).map((p) => `${p.tur}:${p.id}`).sort();
 
 afterEach(() => {
@@ -159,14 +165,14 @@ describe('#908 seçili durum', () => {
 });
 
 describe('#908 yakınlaştıkça ayrıntı', () => {
-  it('KK5: uzakta bölge kümeleri (sayı + ad); otel ve konum dışında yer pini yok; #964 KK4: listedeki yer kümede de sayılmaz', () => {
+  it('KK5: (elle) uzakta bölge kümeleri (sayı + ad); otel ve konum dışında yer pini yok; #964 KK4: listedeki yer kümede de sayılmaz', () => {
     kur();
-    bolgeye(90);
+    elleUzaklas(90);
     expect(turler()).toEqual(['bolge:b:bolge:p1', 'bolge:b:bolge:p3']);
     expect(pin('b:bolge:p1')).toEqual(expect.objectContaining({ etiket: '2', hapMetin: 'Merkez', erisim: 'Merkez, 2 yer, yakınlaştırmak için dokun' }));
     // p3 ekrana girerken listede: önerilerde, kümede ve haritada yok (Mudurnu kümesi boşalır).
     kur({ listede: (id) => id === 'p3' });
-    bolgeye(90);
+    elleUzaklas(90);
     expect(turler()).toEqual(['bolge:b:bolge:p1']);
   });
 
@@ -184,7 +190,7 @@ describe('#908 yakınlaştıkça ayrıntı', () => {
     expect(screen.getByTestId('eklendi-dairesi-p3')).toBeTruthy();
     bolgeye(20, { lat: 40.61, lng: 31.28 });
     expect(pin('o:p3')).toEqual(expect.objectContaining({ tur: 'kategori', hapRozet: 'tik' }));
-    bolgeye(90);
+    elleUzaklas(90);
     // #1051 KK2: Abant bölgesinin önerisi kalmadı (p3 eklendi): küme yok (hap da yok), p3 kendi tikli pininde.
     expect(turler()).toEqual(['bolge:b:bolge:p1', 'kategori:o:p3']);
     // Ekrandan çıkıp dönünce (oturum) bu ekranda eklenen de düşer.
