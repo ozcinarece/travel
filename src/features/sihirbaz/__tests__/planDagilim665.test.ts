@@ -72,13 +72,15 @@ describe('#665 KK2 günlere dengeli dağıtım', () => {
   it('günde mevcut durak varsa dengeye sayılır (#141 Günlere dağıt): yeni mekanlar boş günlere', () => {
     const mevcut = new Map([['g1', [m('x1', 39.4167, 29.9811), m('x2', 39.4186, 29.9838)]]]);
     const p = planKur(merkez.slice(0, 2), gunler(3), { mevcut });
-    expect(sayilar(p)).toEqual([0, 1, 1]);
+    // #1059 KK1: kale ile Ulu Cami dip dibe (~300 m) ikili; bölünmez, 1. gün kotası dolu olduğu için ikisi birlikte boş güne.
+    expect(sayilar(p)).toEqual([0, 2, 0]);
   });
 
   it('kota yalnız girebilecek mekanları sayar: her gün kapalı mekan atanmamış, kalan 3 mekan 1-1-1', () => {
     const hepKapali = { ...aizanoi, kapaliGunler: [4, 5, 6] };
     const p = planKur([...merkez.slice(0, 3), hepKapali], gunler(3, [4, 5, 6]));
-    expect(sayilar(p)).toEqual([1, 1, 1]);
+    // #1059 KK1: Ulu Cami ile Çini dip dibe (~50 m) ikili; bölünmez (1-1-1 yerine 1-2-0).
+    expect(sayilar(p)).toEqual([1, 2, 0]);
     expect(p.atanmamis.map((x) => x.id)).toEqual(['aizanoi']);
   });
 
@@ -88,7 +90,8 @@ describe('#665 KK2 günlere dengeli dağıtım', () => {
     expect(bolgeler([...a, ...b])).toHaveLength(2);
     const p = planKur([...a, ...b], gunler(4));
     const bolgesi = (id: string) => (id.startsWith('b') ? 'b' : 'a');
-    expect(sayilar(p)).toEqual([2, 1, 2, 1]);
+    // #1059 KK1b: merkez üçlüsünün en uzun bağı kale–Ulu Cami (~300 m; Ulu Cami–Çini ~50 m) → gün sınırı oraya: [kale][ulucami,cini].
+    expect(sayilar(p)).toEqual([1, 2, 2, 1]);
     // Hiçbir gün iki bölgeyi karıştırmaz.
     p.gunler.forEach((g) => expect(new Set(g.mekanlar.map((x) => bolgesi(x.id))).size).toBe(1));
     expect(p.gunler[2].mekanlar.every((x) => bolgesi(x.id) === 'b')).toBe(true);
@@ -101,11 +104,12 @@ describe('#665 KK2 günlere dengeli dağıtım', () => {
     const b = [m('b1', 39.2, 29.61), m('b2', 39.201, 29.611)].map(cmtKapali);
     const p = planKur([...a, ...b], gunler(3, [4, 5, 6]));
     expect(p.atanmamis).toEqual([]);
-    expect(sayilar(p)).toEqual([2, 3, 0]);
-    const ikinci = p.gunler[1].mekanlar.map((x) => x.id);
-    expect([...ikinci].sort()).toEqual(['b1', 'b2', 'cini']);
-    // En yakın komşu: b1 ile b2 yan yana, merkezdeki durak bir uçta.
-    expect([0, 2]).toContain(ikinci.indexOf('cini'));
+    // #1059 KK1a/KK1b: merkez üçlüsü en uzun bağından (kale | Ulu Cami–Çini) bölünür, dip dibe ikililer ayrılmaz; 5 yer 2 açık güne.
+    expect([...sayilar(p)].sort()).toEqual([0, 2, 3]);
+    const gun = (id: string) => p.gunler.findIndex((g) => g.mekanlar.some((x) => x.id === id));
+    expect(gun('ulucami')).toBe(gun('cini'));
+    expect(gun('b1')).toBe(gun('b2'));
+    expect(p.gunler[2].mekanlar).toEqual([]);
   });
 
   it('tek gün: kapasite yettiğince hepsi o güne (eski davranış)', () => {
