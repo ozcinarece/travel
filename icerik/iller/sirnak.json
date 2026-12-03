@@ -1,7 +1,7 @@
 {
   "il": "Şırnak",
   "slug": "sirnak",
-  "guncelleme": "2026-11-27",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -351,6 +351,19 @@
       "merkeze_km": 105,
       "neden": "Ilıca köyünde kayadan çıkan 39°C su; havuzlara asma köprüyle dere geçilerek ulaşılıyor",
       "place_id": "ChIJU1uX8GvrDkAR0XkTb4QVvOk"
+    },
+    {
+      "sira": 29,
+      "ad": "Yılmaz Güney Parkı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "Silopi",
+      "merkeze_km": 80,
+      "neden": "Silopi'de yürüyüş yolu ve çocuk oyun alanı olan şehir parkı; Nuh Nebi'den sonra mola yeri",
+      "place_id": "ChIJzZcobdtqCUAR8LAeUfoGnpI"
     }
   ]
 }
