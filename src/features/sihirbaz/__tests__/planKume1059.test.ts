@@ -366,3 +366,72 @@ describe('#1059 Ürün incelemesi', () => {
     expect(kapali.gerekceler.has('l')).toBe(false);
   });
 });
+
+// #1084 (PR #1067 takibi): 400 dk örneği, ters sıra ve sabit tohumlu özellik testi.
+describe('#1084 sığmayan yer ve özellik testi', () => {
+  // 1. gün mevcut durak 400 dk (8 saate 80 dk kaldı). x 2,25 km'de (yürüyüş ~39 dk + 45 dk → 484 dk, sığmaz); m 2,6 km'de
+  // (araç ~12 dk + 15 dk → 427 dk, sığar); x–m 350 m (yürüyüş ~6 dk → m'den sonra x: 478 dk, sığar).
+  const mevcut400 = () => new Map([['g1', [m('dolu', 40.0, 32.0, 400)]]]);
+  const x = m('x', 40.0 + 2250 / 111_200, 32.0, 45);
+  const mm = m('m', 40.0 + 2600 / 111_200, 32.0, 15);
+
+  it('KK1: 400 dk dolu gün, sıra [x, m] → gün [m], sığmayan [x]; aynı yer iki yerde değil', () => {
+    const p = planKur([x, mm], gunler(1), { mevcut: mevcut400() });
+    expect(p.gunler[0].mekanlar.map((y) => y.id)).toEqual(['m']);
+    expect(p.atanmamis.map((y) => y.id)).toEqual(['x']);
+    const gunde = new Set(p.gunler.flatMap((g) => g.mekanlar.map((y) => y.id)));
+    p.atanmamis.forEach((y) => expect(gunde.has(y.id)).toBe(false));
+  });
+
+  it('KK2: sıra [m, x] → toplam 8 saatin içinde, ikisi de güne girer; sığmayan boş', () => {
+    const p = planKur([mm, x], gunler(1), { mevcut: mevcut400() });
+    expect(p.gunler[0].mekanlar.map((y) => y.id)).toEqual(['m', 'x']);
+    expect(400 + p.gunler[0].ziyaretDk + p.gunler[0].yolDk).toBeLessThanOrEqual(GUN_KAPASITESI_DK);
+    expect(p.atanmamis).toEqual([]);
+  });
+
+  /** KK3 üreteci: sabit tohumlu 500 senaryo (1–5 gün, 1–18 yer; her yer %20 olasılıkla gezinin bir gününde kapalı). */
+  const kk3Senaryolari = () => {
+    // mulberry32 (sabit tohum): 500 senaryonun hepsi birbirinden farklı (31 bitlik LCG'nin düşük bitleri kısa döngülü).
+    let tohum = 1084;
+    const rastgele = () => {
+      tohum = (tohum + 0x6d2b79f5) | 0;
+      let t = Math.imul(tohum ^ (tohum >>> 15), 1 | tohum);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    return Array.from({ length: 500 }, () => {
+      const gun = 1 + Math.floor(rastgele() * 5);
+      const n = 1 + Math.floor(rastgele() * 18);
+      // Gezi günleri ardışık hafta günleri (Google 0 = Pazar … 6 = Cumartesi).
+      const ilk = Math.floor(rastgele() * 7);
+      const haftaGunleri = Array.from({ length: gun }, (_, i) => (ilk + i) % 7);
+      const merkezler = Array.from({ length: 1 + Math.floor(rastgele() * 4) }, () => [40.7 + rastgele() * 0.1, 31.5 + rastgele() * 0.1]);
+      const yerler = Array.from({ length: n }, (_, i) => {
+        const [la, ln] = merkezler[i % merkezler.length];
+        const ek = rastgele() < 0.2 ? { kapaliGunler: [haftaGunleri[Math.floor(rastgele() * gun)]] } : {};
+        return m(`r${i}`, la + (rastgele() - 0.5) * 0.012, ln + (rastgele() - 0.5) * 0.012, 30 + Math.floor(rastgele() * 4) * 15, ek);
+      });
+      return { gun, yerler, p: planKur(yerler, gunler(gun, haftaGunleri)) };
+    });
+  };
+
+  it('KK3: 500 rastgele senaryo (%20 kapalı gün) → her yer tam bir kez (günde ya da "sığmıyor"da)', () => {
+    for (const { yerler, p } of kk3Senaryolari()) {
+      const kimlikler = [...p.gunler.flatMap((g) => g.mekanlar.map((y) => y.id)), ...p.atanmamis.map((y) => y.id)];
+      expect(kimlikler.sort()).toEqual(yerler.map((y) => y.id).sort());
+    }
+  });
+
+  it('KK3 tavan: bilinen ihlal #1087 (s125, s180); başka hiçbir senaryoda boş gün varken ceil(yer / gün) + 1 aşılmaz', () => {
+    const tavanIhlali: number[] = [];
+    kk3Senaryolari().forEach(({ gun, yerler, p }, s) => {
+      const sayi = sayilar(p);
+      if (sayi.some((v) => v === 0) && Math.max(...sayi) > Math.ceil((yerler.length - p.atanmamis.length) / gun) + 1) tavanIhlali.push(s);
+    });
+    // #1087: yoğun tek kümede komşusu kapalı olan gün atlanınca (#1059 KK2 `esKapali`) günler boş kalıyor.
+    // s125: 5 gün, 17 yer → 7|0|0|4|6; s180: 4 gün, 16 yer → 5|5|6|0. Kapalı gün olmadan aynı üreteçte ihlal 0.
+    // #1087'yi düzelten bu listeyi [] yapar; yeni bir ihlal de testi düşürür.
+    expect(tavanIhlali).toEqual([125, 180]);
+  });
+});
