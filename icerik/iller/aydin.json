@@ -1,7 +1,7 @@
 {
   "il": "Aydın",
   "slug": "aydin",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -296,7 +296,8 @@
       "ilce": "Efeler",
       "merkeze_km": 1,
       "neden": "Tralleis, Magnesia ve Nysa kazılarından heykeller; bahçede lahitler ve taş eserler",
-      "place_id": "ChIJezspOw4ruRQRYEFaT6H0YZA"
+      "place_id": "ChIJezspOw4ruRQRYEFaT6H0YZA",
+      "osm": "way/517638951"
     },
     {
       "sira": 25,
@@ -332,7 +333,8 @@
       "ilce": "Efeler",
       "merkeze_km": 0,
       "neden": "1756'da Cihanoğulları'nın yaptırdığı cami; barok etkili taş süslemeler",
-      "place_id": "ChIJJQf_IHsruRQR2IT8Tsdt29o"
+      "place_id": "ChIJJQf_IHsruRQR2IT8Tsdt29o",
+      "osm": "way/1315211060"
     },
     {
       "sira": 28,
@@ -453,6 +455,79 @@
       "ilce": "Nazilli",
       "merkeze_km": 43,
       "neden": "1937'de Atatürk'ün açtığı basma fabrikası; lojmanları ve sosyal tesisleriyle"
+    },
+    {
+      "sira": 38,
+      "ad": "Ramazan Paşa Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Efeler",
+      "merkeze_km": 1,
+      "neden": "1595'te Ramazan Paşa'nın yaptırdığı tek kubbeli Osmanlı camisi; Efeler'in merkezinde",
+      "osm": "way/317054724"
+    },
+    {
+      "sira": 39,
+      "ad": "Üveys Paşa Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Efeler",
+      "merkeze_km": 1,
+      "neden": "16. yüzyıldan tek kubbeli Osmanlı camisi; çarşıdan yürüyerek birkaç dakika",
+      "osm": "way/317054725"
+    },
+    {
+      "sira": 40,
+      "ad": "Zincirlihan",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Efeler",
+      "merkeze_km": 1,
+      "neden": "Eski çarşının ortasındaki Osmanlı hanı; avlusunun çevresinde bugün de dükkânlar var",
+      "osm": "relation/18039018"
+    },
+    {
+      "sira": 41,
+      "ad": "Gümrükönü Hanı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Efeler",
+      "merkeze_km": 1,
+      "neden": "Gümrükönü semtinde Osmanlı hanı; hemen yanındaki aynı adlı hamamla birlikte gezilir",
+      "osm": "way/884512758"
+    },
+    {
+      "sira": 42,
+      "ad": "Adnan Menderes Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Efeler",
+      "merkeze_km": 9,
+      "neden": "Eski başbakanın Çakırbeyli'deki çiftlik evi; eşyaları ve fotoğraflarıyla müze",
+      "osm": "way/1021899846"
+    },
+    {
+      "sira": 43,
+      "ad": "Karakemer Su Kemeri",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Efeler",
+      "merkeze_km": 8,
+      "neden": "Ova kenarında ayakta kalan taş kemerler; Tralleis'e su taşıyan hattın parçası",
+      "osm": "way/117817897"
     }
   ]
 }

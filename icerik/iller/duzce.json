@@ -1,7 +1,7 @@
 {
   "il": "Düzce",
   "slug": "duzce",
-  "guncelleme": "2026-11-25",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -327,6 +327,43 @@
       "ilce": "Akçakoca",
       "merkeze_km": 37,
       "neden": "Ceneviz Kalesi ile Değirmenağzı arasında 30 m'ye varan deniz falezleri"
+    },
+    {
+      "sira": 27,
+      "ad": "Konuralp Müzesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 7,
+      "neden": "Prusias kazılarından heykeller, mozaikler ve lahitler; antik tiyatronun yakınında",
+      "osm": "node/2902366795"
+    },
+    {
+      "sira": 28,
+      "ad": "Konuralp Roma Köprüsü",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 7,
+      "neden": "Konuralp çıkışında Roma döneminden taş kemerli köprü; yakın yıllarda onarıldı",
+      "osm": "node/3302846919"
+    },
+    {
+      "sira": 29,
+      "ad": "Düzce Kent Ormanı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 7,
+      "neden": "Şehrin hemen dışında orman içi yürüyüş yolları ve ovaya bakan seyir noktası",
+      "osm": "node/4629664191"
     }
   ]
 }
