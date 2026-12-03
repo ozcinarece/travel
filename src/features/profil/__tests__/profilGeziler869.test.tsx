@@ -138,6 +138,8 @@ afterEach(async () => {
 const ciz = async (o: ProfilOzeti) => {
   mockOzet = o;
   istemci = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  // #895: şehir kapakları bu dosyada boş (kapak yedeği `profilGeziKapagi895`te); RPC sorulmaz.
+  istemci.setQueryData(['icerik', 'sehir-kapaklari'], []);
   const e = render(
     <QueryClientProvider client={istemci}>
       <ProfilV12 kisi={o.id} />
