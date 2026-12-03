@@ -224,7 +224,7 @@ describe('#1058 KK1–KK2 tek liste', () => {
     // Google sonuç vermezse bilgi satırı.
     mockGoogle = [];
     yaz('Qwxyz');
-    expect(screen.getByText(t('sihirbaz.nereye.sonucYok'))).toBeTruthy();
+    expect(screen.getByText(t('geziKur.nereye.sonucBulunamadi'))).toBeTruthy();
   });
 
   it('KK4: hazır gezi satırı hazır gezi sayfasını açar', () => {

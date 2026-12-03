@@ -121,7 +121,15 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
     return { uri: k?.url ?? null, atif: k?.atif ?? null };
   };
   const arkadasKapagi = (p: ArkadasPaylasimi) => kapakSec(null, { ad: p.sehir }, sehirKapaklari.data);
-  const geri = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
+  // #1083 KK3: ekran kapanınca ya da geri basılınca süren çözüm sihirbazı açmaz.
+  useEffect(() => () => {
+    cozumNo.current += 1;
+  }, []);
+  const geri = () => {
+    cozumNo.current += 1;
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)');
+  };
   const yolArkadaslari = () => kimlerle.secilenIdleri.join(',') || undefined;
   const kendiRota = () => onKendiRota(null, yolArkadaslari());
   // #1058 KK2: şehre dokunmak sihirbazı tarih adımında açar. Google'da çözülemezse (ağ, kota) eski yol: ad Nereye'de aranmış.
@@ -180,11 +188,11 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const googleDurumu = !googleAcik
     ? null
     : kisaYazim
-      ? t('sihirbaz.nereye.sonucYok')
+      ? t('geziKur.nereye.sonucBulunamadi')
       : google.isError
         ? placesHatasi(google.error, t('sihirbaz.nereye.araHata'))
         : google.data?.length === 0
-          ? t('sihirbaz.nereye.sonucYok')
+          ? t('geziKur.nereye.sonucBulunamadi')
           : null;
   // KK4: hazır gezi sayfası. #1058 inceleme (Ürün, #574): seçili yol arkadaşları (`arkadas`, Kimlerle seçimi) sayfaya ve
   // oradaki "Seyahatime al"a taşınır; gezi arkadaşla kurulur.

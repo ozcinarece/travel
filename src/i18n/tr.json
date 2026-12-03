@@ -1982,7 +1982,8 @@
       "kartAltDuraklar": "{adlar} · {durak} durak",
       "gor": "Gör ›",
       "satirIpucu": "Gezi kurmaya başlar",
-      "geziIpucu": "Gezi sayfasını açar"
+      "geziIpucu": "Gezi sayfasını açar",
+      "sonucBulunamadi": "Sonuç bulunamadı"
     },
     "suzgecBos": "Bu seçimle hazır rota yok",
     "rotaHata": "Hazır rotalar yüklenemedi.",

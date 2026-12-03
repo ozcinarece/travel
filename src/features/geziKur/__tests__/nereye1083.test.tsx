@@ -124,11 +124,11 @@ describe('#1083 KK2 Google beklenirken boş ekran yok', () => {
     yaz('Paris');
     expect(mockGoogleIstegi).toHaveBeenLastCalledWith('Paris');
     expect(screen.getByTestId('nereye-bekliyor')).toBeTruthy();
-    expect(screen.queryByText(t('sihirbaz.nereye.sonucYok'))).toBeNull();
+    expect(screen.queryByText(t('geziKur.nereye.sonucBulunamadi'))).toBeNull();
     mockGoogle = [];
     rerender(<GeziKurEkrani onKendiRota={jest.fn()} />);
     expect(screen.queryByTestId('nereye-bekliyor')).toBeNull();
-    expect(screen.getByText(t('sihirbaz.nereye.sonucYok'))).toBeTruthy();
+    expect(screen.getByText(t('geziKur.nereye.sonucBulunamadi'))).toBeTruthy();
   });
 
   it('sonuç gelince çark kalkar; hata olursa çark yerine hata metni', () => {
@@ -153,7 +153,7 @@ describe('#1083 KK2 Google beklenirken boş ekran yok', () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     yaz('Q');
     expect(screen.queryByTestId('nereye-bekliyor')).toBeNull();
-    expect(screen.getByText(t('sihirbaz.nereye.sonucYok'))).toBeTruthy();
+    expect(screen.getByText(t('geziKur.nereye.sonucBulunamadi'))).toBeTruthy();
   });
 
   it('kendi verimizde eşleşme varken çark yok, Google\'a istek yok', () => {
@@ -192,6 +192,21 @@ describe('#1083 KK3 çözülme zaman aşımı', () => {
     });
     expect(onKendi).toHaveBeenLastCalledWith({ metin: 'Kars' }, undefined);
     expect(screen.getByTestId('nereye-satir-0').props.accessibilityState).toMatchObject({ busy: false });
+  });
+
+  it('çözülürken ekran kapanırsa ya da geri basılırsa sihirbaz açılmaz', async () => {
+    const bekle = ertelenmis<typeof mockSecim>();
+    mockAdla.mockImplementationOnce(() => bekle.soz);
+    const onKendi = jest.fn();
+    const ekran = render(<GeziKurEkrani onKendiRota={onKendi} />);
+    yaz('Kars');
+    fireEvent.press(screen.getByTestId('nereye-satir-0'));
+    ekran.unmount();
+    await act(async () => {
+      bekle.coz(mockSecim);
+      await bekle.soz;
+    });
+    expect(onKendi).not.toHaveBeenCalled();
   });
 
   it('çözülürken ✕ ile kutu boşaltılırsa sihirbaz açılmaz; satırlar yeniden dokunulabilir', async () => {
