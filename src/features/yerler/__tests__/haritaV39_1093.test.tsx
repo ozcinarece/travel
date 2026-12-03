@@ -204,6 +204,7 @@ describe('#1093 KK4: seçili pinin kutusu (daire + ad hapı) yığın haplarına
     let enDerin = 0;
     let yerindeBinen = 0;
     let uzunKayma = 0;
+    let seciliUzun = 0;
     let enUzun = 0;
     let seciliYakin = 0;
     for (let deneme = 0; deneme < 1000; deneme += 1) {
@@ -220,7 +221,9 @@ describe('#1093 KK4: seçili pinin kutusu (daire + ad hapı) yığın haplarına
         if (!p.kuyruk) continue;
         const u = Math.hypot(p.kuyruk.dx, p.kuyruk.dy);
         enUzun = Math.max(enUzun, u);
-        if (u > HALKA_EN_COK_KAYMA + 0.05) uzun = true;
+        // #1101: yığından çıkan seçili pinin kayması ayrı sayılır (52 pt içinde boş yer yoksa 104 pt'ye kadar gider).
+        if (u > HALKA_EN_COK_KAYMA + 0.05 && p.id === `k:${secili}` && a.pinler.includes(p) && yigindaMi(temel, secili)) seciliUzun += 1;
+        else if (u > HALKA_EN_COK_KAYMA + 0.05) uzun = true;
       }
       if (uzun) uzunKayma += 1;
       const s = a.pinler.find((p) => p.id === secili && p.tur === 'kategori');
@@ -238,11 +241,13 @@ describe('#1093 KK4: seçili pinin kutusu (daire + ad hapı) yığın haplarına
     }
     expect(enDerin).toBeLessThanOrEqual(SECILI_HAP_ORTUSME_EN_COK);
     // Ölçüm (bu tohum): 52 pt içinde boş yer hiç olmayan kalabalıkta (ör. 20 pt kutuda 17 tikli + hap) pinler üst üste binmesin diye
-    // ızgara büyür; kayma kodda en çok 104 pt (`KAYMA_EN_COK`). Yığından çıkan seçili pin yer yoksa komşusuna 26 pt'den yakın
-    // kalabilir (#1101).
+    // ızgara büyür; kayma kodda en çok 104 pt (`KAYMA_EN_COK`).
     expect(uzunKayma).toBeLessThanOrEqual(30);
     expect(enUzun).toBeLessThanOrEqual(KAYMA_EN_COK + 0.05);
-    expect(seciliYakin).toBeLessThanOrEqual(40);
+    // #1101 KK2: yığından çıkan seçili pin komşusuna 26 pt'den yakın kalmaz (eskiden 26 / 1000; şimdi 0). Yerine
+    // 52 pt içinde boş yer yoksa 104 pt'ye kadar kayar (KK4): bu tohumda 28 / 1000.
+    expect(seciliYakin).toBeLessThanOrEqual(5);
+    expect(seciliUzun).toBeLessThanOrEqual(30);
     expect(yerindeBinen).toBe(0);
   });
 });
