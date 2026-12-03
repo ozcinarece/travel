@@ -3,10 +3,12 @@ import { describe, expect, it, jest } from '@jest/globals';
 import type { GeziDetay, GeziDuragi } from '@/lib/tipler';
 
 import {
+  davetliAdlari,
   grupHepsiSecili,
   gunSiniri,
   mekanGruplari,
   mekanSecimPlani,
+  mevcutSeyahatDavetNotu,
   secilebilirler,
   varsayilanMekanSecimi,
   yeniSeyahatBilgisi,
@@ -102,6 +104,25 @@ describe('#193 KK2–KK3 yeni seyahat planı', () => {
     expect(yeniSeyahatBilgisi("Eskişehir'de üç gün", { gun: 3, durak: 5, listeye: 0 })).toBe("**Eskişehir'de üç gün** adıyla yeni seyahat açılır, 3 günün 5 durağı aynı sırayla gelir. Otel ve davet sonra.");
     expect(yeniSeyahatBilgisi('X', { gun: 2, durak: 4, listeye: 1 })).toBe("**X** adıyla yeni seyahat açılır, 2 günün 4 durağı aynı sırayla gelir. Kalan **1 mekan** Listem'e girer. Otel ve davet sonra.");
     expect(yeniSeyahatBilgisi('X', { gun: 3, durak: 5, listeye: 0 }, 4)).toBe("**X** adıyla yeni seyahat açılır; seçtiğin **4 mekan** güne atanmadan Listem'e girer.");
+  });
+});
+
+describe('#1095 arkadaşla geliş: davet cümleleri (kanvas 19d · 19e)', () => {
+  it('KK1: davet gidecek kişi varsa son cümle "{ad}’e davet gider."; kimse yoksa eski cümle', () => {
+    expect(yeniSeyahatBilgisi("Eskişehir'de üç gün", { gun: 3, durak: 14, listeye: 0 }, undefined, ['Deniz'])).toBe("**Eskişehir'de üç gün** adıyla yeni seyahat açılır, 3 günün 14 durağı aynı sırayla gelir. **Deniz**’e davet gider.");
+    expect(yeniSeyahatBilgisi('X', { gun: 3, durak: 5, listeye: 0 }, undefined, [])).toBe('**X** adıyla yeni seyahat açılır, 3 günün 5 durağı aynı sırayla gelir. Otel ve davet sonra.');
+  });
+  it('adlar "Deniz ve Ece" diye birleşir, ek sonuncuya; üç kişide virgül', () => {
+    expect(davetliAdlari(['Deniz', 'Ece'], 'yonelme')).toBe('**Deniz** ve **Ece**’ye');
+    expect(davetliAdlari(['Ayşe', 'Mert', 'Okan'], 'belirtme')).toBe('**Ayşe**, **Mert** ve **Okan**’ı');
+    expect(davetliAdlari(['Ayşe Yılmaz'], 'yonelme')).toBe('**Ayşe Yılmaz**’a');
+    expect(davetliAdlari(['  '], 'yonelme')).toBe('');
+  });
+  it('KK2: mevcut seyahat notu "{ad}’i de çağırmak için Yeni seyahat’i seç."; bağlaç ünlü uyumuyla; kimse yoksa yok', () => {
+    expect(mevcutSeyahatDavetNotu(['Deniz'])).toBe('**Deniz**’i de çağırmak için Yeni seyahat’i seç.');
+    expect(mevcutSeyahatDavetNotu(['Deniz', 'Ece'])).toBe('**Deniz** ve **Ece**’yi de çağırmak için Yeni seyahat’i seç.');
+    expect(mevcutSeyahatDavetNotu(['Okan'])).toBe('**Okan**’ı da çağırmak için Yeni seyahat’i seç.');
+    expect(mevcutSeyahatDavetNotu([])).toBeNull();
   });
 });
 
