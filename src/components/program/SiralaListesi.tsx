@@ -4,7 +4,7 @@ import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, 
 import { SayfaKaydirmasi, useSayfaKaydirma, useSayfaKilidi } from '@/components/ui/sayfaCekme';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
-import { kose, renk, yazi } from '@/theme';
+import { anaV5, kose, renk, yazi } from '@/theme';
 
 /** #53 §5 → #140 (kanvas 11): listedeki durak satırı. */
 export type SiralaSatiri = {
@@ -24,8 +24,16 @@ export type SiralaSatiri = {
   bacak?: { metin: string; ikon: 'yurume' | 'araba'; id?: string };
   /** #140 KK1: varıştan önceki boşluk, sebebiyle ("4 dk serbest · 12:00'de açılıyor"). */
   bosluk?: string | null;
+  /** #1060 KK2: gün detayındaki "Pzt kapalı" uyarısı (#582) alt satırın sonunda; kesilmez, önce `alt` kısalır. */
+  kapali?: string | null;
+  /** Ekran okuyucu için uzun uyarı ("Pazartesi kapalı"). */
+  kapaliUzun?: string | null;
+  /** #582 · #1060 KK2: uyarının yanında "Başka güne taşı ›" (yalnız taşınacak gün varsa). */
+  onBaskaGuneTasi?: (() => void) | null;
 };
 
+/** #1060: `PlanListesi` `TASI_HITSLOP` ile aynı (oradan alınmaz: o modül haritayı yükler). Dokunma alanı 44 pt. */
+const TASI_HITSLOP = { top: 18, bottom: 8, left: 8, right: 8 };
 /** #55 §C8: durak satırı en az 50 px (ad 2 satıra kadar); üstündeki bacak satırı 38 px (30 px hap). */
 export const DURAK_EN_AZ = 50;
 export const ARA_YUKSEKLIK = 38;
@@ -308,9 +316,36 @@ function SiraSatiri({
           <Text style={[s.ad, satir.atlandi && s.cizili]} numberOfLines={2}>
             {satir.ad}
           </Text>
-          <Text style={s.alt} numberOfLines={1}>
-            {satir.alt}
-          </Text>
+          {satir.kapali ? (
+            <View style={s.altSatir}>
+              <Text style={[s.alt, s.kisalir]} numberOfLines={1}>
+                {satir.alt}
+              </Text>
+              <Text style={[s.alt, s.kapali]} numberOfLines={1}>
+                {` · ${satir.kapali}`}
+              </Text>
+              {satir.onBaskaGuneTasi ? (
+                <>
+                  <Text style={[s.alt, s.sabit]}>{' · '}</Text>
+                  {/* Plan gün detayındaki bağlantının aynısı (`PlanListesi`): dokunma alanı hitSlop ile 44 pt. */}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('plan.kapaliTasiEtiket', { uyari: satir.kapaliUzun ?? satir.kapali })}
+                    onPress={satir.onBaskaGuneTasi}
+                    hitSlop={TASI_HITSLOP}
+                    style={s.sabit}>
+                    <Text style={[s.alt, s.kapali, s.tasi]} numberOfLines={1}>
+                      {t('plan.baskaGuneTasiBag')}
+                    </Text>
+                  </Pressable>
+                </>
+              ) : null}
+            </View>
+          ) : (
+            <Text style={s.alt} numberOfLines={1}>
+              {satir.alt}
+            </Text>
+          )}
         </View>
       </Pressable>
       <View {...tutamac?.panHandlers} accessibilityRole="adjustable" accessibilityLabel={t('program.surukle')} style={s.tutamac} hitSlop={6}>
@@ -337,6 +372,12 @@ const s = StyleSheet.create({
   numaraMetin: { fontFamily: yazi.ekstra, fontSize: 13 },
   ad: { fontFamily: yazi.ekstra, fontSize: 15, lineHeight: 19, color: renk.metin },
   alt: { fontFamily: yazi.normal, fontSize: 12, lineHeight: 15, color: renk.ikincil },
+  // #1060 KK2: uyarı Plan gün detayındaki gibi (`PlanListesi` `kapali`) Adım renginde; sığmazsa önce `alt` kısalır.
+  altSatir: { flexDirection: 'row', alignItems: 'center', minWidth: 0 },
+  kisalir: { flexShrink: 1, minWidth: 0 },
+  kapali: { flexShrink: 0, color: anaV5.adim },
+  sabit: { flexShrink: 0 },
+  tasi: { fontFamily: yazi.yari },
   cizili: { textDecorationLine: 'line-through', color: renk.soluk },
   tutamac: { width: 40, minHeight: DURAK_EN_AZ, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   tutulan: {
