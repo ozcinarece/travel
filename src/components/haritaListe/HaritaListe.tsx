@@ -797,9 +797,10 @@ export function HaritaListe(p: Props) {
             <Text style={s.baslik} numberOfLines={1}>
               {baslik}
             </Text>
-            {/* Kanvas `Harita_v37_Liste`: sağda 13 #5B6178 bilgi (düğme değil). */}
+            {/* Kanvas `Harita_v37_Liste`: sağda 13 #5B6178 bilgi (düğme değil). #1123: dar ekranda başlık değil bu küçülür,
+                sağa hizalı en çok 2 satıra iner. */}
             {gizliYazisi ? (
-              <Text testID="v37-gizli" style={s.gizliBilgi} numberOfLines={1}>
+              <Text testID="v37-gizli" style={s.gizliBilgi} numberOfLines={2}>
                 {gizliYazisi}
               </Text>
             ) : null}
@@ -1421,8 +1422,10 @@ const s = StyleSheet.create({
   tutamak: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: yerEkleV18.tutamak },
   // #964 (kanvas `Harita_v37_Liste`): başlık 18/800 solda, bilgi yazısı (#1065 KK2: "Listendekiler haritada ✓ ile") 13 #5B6178 sağda (aynı satır, ortalı).
   baslikSatir: { paddingTop: 10, paddingHorizontal: 16, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  baslik: { flexShrink: 1, fontFamily: yazi.ekstra, fontSize: 18, lineHeight: 22, color: renk.metin },
-  gizliBilgi: { flexShrink: 0, fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
+  // #1123: başlıktaki sayı kesilmez. Başlık küçülmez (yalnız satırdan uzunsa `maxWidth` ile kesilir); dar ekranda bilgi yazısı
+  // küçülür ve sağa hizalı en çok 2 satıra iner. Geniş ekranda ikisi de tek satır, görünüm aynı.
+  baslik: { flexShrink: 0, maxWidth: '100%', fontFamily: yazi.ekstra, fontSize: 18, lineHeight: 22, color: renk.metin },
+  gizliBilgi: { flexShrink: 1, textAlign: 'right', fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   liste: { flex: 1 },
   cark: { paddingVertical: 24 },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },

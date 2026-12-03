@@ -108,6 +108,20 @@ describe('#920 Harita v33', () => {
     expect(mockHarita.son.pinler?.find((x) => x.id === 'o:p2')).toEqual(expect.objectContaining({ tur: 'kategori', hapRozet: 'tik' }));
   });
 
+  it('#1123 inceleme 1: dar ekranda (360 pt) başlıktaki sayı kesilmez; bilgi yazısı küçülür, sağa hizalı en çok 2 satıra iner', () => {
+    kur({ ilAdi: 'Eskişehir' });
+    // Yerleşim ölçülemez; sözleşme stil üzerinden sınanır: başlık küçülmez, küçülen bilgi yazısıdır.
+    const baslik = screen.getByText("Eskişehir'de 1 öneri");
+    const b = StyleSheet.flatten(baslik.props.style) as { flexShrink?: number };
+    expect(b.flexShrink).toBe(0);
+    expect(baslik.props.numberOfLines).toBe(1);
+    const bilgi = screen.getByTestId('v37-gizli');
+    const g = StyleSheet.flatten(bilgi.props.style) as { flexShrink?: number; textAlign?: string };
+    expect(g.flexShrink).toBe(1);
+    expect(g.textAlign).toBe('right');
+    expect(bilgi.props.numberOfLines).toBe(2);
+  });
+
   it('KK2: bölge seçilince başlık bölgede ("Merkezde 1 öneri")', () => {
     kur();
     fireEvent.press(screen.getByText('Merkez · 1'));
