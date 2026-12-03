@@ -231,7 +231,9 @@ Deno.serve(sayacli('route-legs', async (istek) => {
           .update({ drive_seconds: a.drive_seconds, drive_meters: a.drive_meters, drive_polyline: a.drive_polyline })
           .eq('trip_id', tripId)
           .eq('from_key', a.from_key)
-          .eq('to_key', a.to_key);
+          .eq('to_key', a.to_key)
+          // RPC düştüyse bayraksız satıra araba yolu yazılmaz (7 günlük temizlik yalnız bayraklı satırı görür).
+          .not('rota_yok_at', 'is', null);
         if (error) console.error('walk_cache araba (route-legs, rota yok)', error.message);
       }),
     );

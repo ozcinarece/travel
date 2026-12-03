@@ -66,7 +66,7 @@ import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
 import { useGuneEkle } from '@/features/gezi/bugunEkle';
 import { eklenenleriSabitle, yakindaAdaylari, type YakinAday } from '@/features/gezi/yakinda';
 import { ilEslesmesi, kategoriAdi, useIlYerleri } from '@/features/icerik/ilOnerileri';
-import { bacakSecimi, hapCifti, hapPinId, seciciBasligi, seciciSecenekleri } from '@/features/program/bacakSecimi';
+import { bacakSecimi, bilinenYurumeSn, hapCifti, hapPinId, seciciBasligi, seciciSecenekleri } from '@/features/program/bacakSecimi';
 import { kartListesi, odakKarti, type DurakKarti } from '@/features/program/durakKarti';
 import { geriKalmaHesapla, kaydirmaYazimi } from '@/features/program/geriKalma';
 import { gunHapiVerisi, pinDokunusu } from '@/features/program/gunHapi';
@@ -987,7 +987,7 @@ function ProgramSekmesi({
         const a = { lat: acikBacak.from.lat, lng: acikBacak.from.lng };
         const b = { lat: acikBacak.to.lat, lng: acikBacak.to.lng };
         const c = verisi.yuruyus(acikBacak.from.key, acikBacak.to.key);
-        return seciciSecenekleri({ yurumeSn: c?.sn ?? null, arabaSn: verisi.rotalar[acikCift!]?.drive_seconds ?? null, arabaKestirimSn: kestirimTaksiSn(a, b), arabaYukleniyor: verisi.aracYukleniyor, etkin: bacakModu(a, b, verisi.bacak(a, b)).mod });
+        return seciciSecenekleri({ yurumeSn: bilinenYurumeSn(c), yurumeKestirimSn: kestirimYuruyusSn(a, b), arabaSn: verisi.rotalar[acikCift!]?.drive_seconds ?? null, arabaKestirimSn: kestirimTaksiSn(a, b), arabaYukleniyor: verisi.aracYukleniyor, etkin: bacakModu(a, b, verisi.bacak(a, b)).mod });
       })()
     : [];
   const bacakAdi = (key: string): { no: number | 'O'; ad: string } => {

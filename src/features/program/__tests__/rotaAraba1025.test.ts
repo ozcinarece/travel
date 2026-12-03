@@ -5,6 +5,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import type { Gun } from '@/lib/tipler';
 import type { BacakKaynagi, TempoSonucu } from '@/schedule/tempo';
 
+import { bilinenYurumeSn, seciciSecenekleri } from '../bacakSecimi';
 import { programCizgileri } from '../haritaVerisi';
 import { bacakKaynagi, type MatrisNoktasi, type RotaBacagi } from '../sorgular';
 
@@ -75,9 +76,20 @@ describe('#1025 KK5: istemci rotasız bacağı araba süresiyle gösterir', () =
     expect(matrisli('A', 'B')).toEqual({ sn: 1800, m: 2200, taksi: { sn: 540, m: 4200 }, secim: 'araba' });
     // Matris de yoksa (ör. ada–kara): araba seçiliyken zaman çizelgesi haritadaki gerçek araba süresini kullanır.
     const matrissiz = bacakKaynagi(() => null, { 'A>B': rotasiz }, modlar);
-    expect(matrissiz('A', 'B')).toEqual({ sn: 540, m: 4200, taksi: { sn: 540, m: 4200 }, secim: 'araba' });
+    expect(matrissiz('A', 'B')).toEqual({ sn: 540, m: 4200, taksi: { sn: 540, m: 4200 }, secim: 'araba', yuruBilinmez: true });
     // Araba seçili değilse -1 yürüme süresi kullanılmaz: bacak bilinmiyor (kestirim).
     expect(bacakKaynagi(() => null, { 'A>B': rotasiz }, new Map())('A', 'B')).toBeNull();
+  });
+
+  it('seçici: rotasız ve matrissiz bacakta araba seçiliyken yürüme seçeneği kestirim (~), araba süresi değil', () => {
+    const c = bacakKaynagi(() => null, { 'A>B': rotasiz }, new Map([['A>B', 'araba' as const]]))('A', 'B');
+    expect(bilinenYurumeSn(c)).toBeNull();
+    const [yurume, araba] = seciciSecenekleri({ yurumeSn: bilinenYurumeSn(c), yurumeKestirimSn: 2280, arabaSn: 540, arabaKestirimSn: 600, arabaYukleniyor: false, etkin: 'taksi' });
+    expect(yurume).toMatchObject({ mod: 'yurume', dk: 38, kestirim: true });
+    expect(araba).toMatchObject({ mod: 'araba', dk: 9, kestirim: false, secili: true });
+    // Matris varsa yürüme süresi gerçektir.
+    const m = bacakKaynagi(() => ({ sn: 1800, m: 2200 }), { 'A>B': rotasiz }, new Map([['A>B', 'araba' as const]]))('A', 'B');
+    expect(bilinenYurumeSn(m)).toBe(1800);
   });
 
   const A: MatrisNoktasi = { key: 'A', lat: 40.73, lng: 31.6 };

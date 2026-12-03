@@ -181,8 +181,8 @@ export function bacakKaynagi(yuruyus: YuruyusKaynagi, rotalar: RotaHaritasi, mod
     const secim = modlar?.get(cift) ?? null;
     const taksi = r && r.drive_seconds ? { sn: r.drive_seconds, m: r.drive_meters ?? 0 } : null;
     // #1025 KK5: yürüyüşü hiç bilinmeyen (rotasız) bacakta araba seçili ve araba yolu geldiyse bacak araba süresiyle hesaplanır
-    // (haritadaki hapla aynı süre); yürüme süresi yerine de araba süresi durur (yalnız sıralama maliyeti okur).
-    if (!w) return taksi && secim === 'araba' ? { sn: taksi.sn, m: taksi.m, taksi, secim } : null;
+    // (haritadaki hapla aynı süre); `sn` araba süresidir, `yuruBilinmez` seçicinin yürüme seçeneğine kestirim göstermesi için.
+    if (!w) return taksi && secim === 'araba' ? { sn: taksi.sn, m: taksi.m, taksi, secim, yuruBilinmez: true } : null;
     return { sn: w.sn, m: w.m, taksi, secim };
   };
 }
