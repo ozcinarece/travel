@@ -59,6 +59,8 @@ export type Ayrisma = {
   yiginlar: ReadonlyMap<string, readonly Konum[]>;
   /** Seçim adımı için: yığın hapı → içindeki pinler (gerçek konumlarında) ve ölçek. */
   uyeler: ReadonlyMap<string, readonly HaritaPini[]>;
+  /** #1077 KK3: bölge ve ilçe adı olmayan yığın haplarının kimlikleri (hapta "yer"; ekran okuyucu yalnız sayıyla). */
+  adsizlar?: ReadonlySet<string>;
   pxLng: number;
   pxLat: number;
 };
@@ -245,7 +247,7 @@ export function pinleriAyristir(o: {
     }
   }
 
-  type Yigin = { kimlik: string; uyeler: HaritaPini[]; merkez: Nokta; ad: string };
+  type Yigin = { kimlik: string; uyeler: HaritaPini[]; merkez: Nokta; ad: string; adsiz: boolean };
   let kayma = new Map<string, Kayma>();
   let yiginlar: Yigin[] = [];
   // Her turda gruplar sırayla yerleşir; yerleşemeyen grup çakıştığı grupla birleşir ve baştan başlanır (en çok n tur).
@@ -498,7 +500,9 @@ export function pinleriAyristir(o: {
       if (!hapVar) continue;
       const merkez = girenler.reduce((a, p) => ({ x: a.x + gercek.get(p.id)!.x / girenler.length, y: a.y + gercek.get(p.id)!.y / girenler.length }), { x: 0, y: 0 });
       // #1077 KK3: bölge ve ilçe adı yoksa hapta "yer" (sayı dairesiyle "6 yer"); kutu da bu metinle ölçülür.
-      const ad = o.yiginAdi(girenler.map((p) => p.id)).trim() || yiginAdsizMetni();
+      const ozelAd = o.yiginAdi(girenler.map((p) => p.id)).trim();
+      const adsiz = !ozelAd;
+      const ad = ozelAd || yiginAdsizMetni();
       const bos = HAP_KAYMALARI.map((k) => ({ x: merkez.x + k.x, y: merkez.y + k.y })).find((n) => !engeller.some((e) => (e.grup !== id || e.tik) && kutuCakisir(hapKutusu(n, ad), e.kutu)));
       let hapOnce = false;
       if (!bos) {
@@ -536,7 +540,7 @@ export function pinleriAyristir(o: {
         break;
       }
       if (!hapOnce) engeller.push({ kutu, grup: id });
-      yiginlar.push({ kimlik: [...girenler].map((p) => p.id).sort()[0], uyeler: girenler, merkez: yer, ad });
+      yiginlar.push({ kimlik: [...girenler].map((p) => p.id).sort()[0], uyeler: girenler, merkez: yer, ad, adsiz });
     }
     if (!birlesti) break;
   }
@@ -547,9 +551,11 @@ export function pinleriAyristir(o: {
   const yiginPinleri: HaritaPini[] = [];
   const yiginKonumlari = new Map<string, Konum[]>();
   const uyeler = new Map<string, HaritaPini[]>();
+  const adsizlar = new Set<string>();
   const konumu = (n: Nokta): Konum => ({ lat: -n.y / pxLat, lng: n.x / pxLng });
   for (const y of yiginlar) {
-    const pin = yiginPin(y.kimlik, konumu(y.merkez), y.ad, y.uyeler.length);
+    const pin = yiginPin(y.kimlik, konumu(y.merkez), y.ad, y.uyeler.length, y.adsiz);
+    if (y.adsiz) adsizlar.add(pin.id);
     yiginKonumlari.set(pin.id, y.uyeler.map((p) => p.konum));
     uyeler.set(pin.id, y.uyeler);
     yiginPinleri.push(pin);
@@ -565,16 +571,15 @@ export function pinleriAyristir(o: {
     kuyruklar.push(kuyrukPini(p.id, p.konum, k));
   }
   // Kuyruklar en altta (pinZ 0), yığınlar bölge hapı sırasında.
-  return { pinler: [...kuyruklar, ...cikti, ...yiginPinleri], yiginlar: yiginKonumlari, uyeler, pxLng, pxLat };
+  return { pinler: [...kuyruklar, ...cikti, ...yiginPinleri], yiginlar: yiginKonumlari, uyeler, adsizlar, pxLng, pxLat };
 }
 
 /** #1077 KK3: adsız yığın hapının metni ("· 6" değil; sayı dairesinin yanında "yer" → "6 yer"). */
 export const yiginAdsizMetni = () => t('kesfet.v39.yiginAdsiz');
 
-function yiginPin(kimlik: string, konum: Konum, ad: string, n: number): HaritaPini {
+function yiginPin(kimlik: string, konum: Konum, ad: string, n: number, adsiz: boolean): HaritaPini {
   // Adsız hap ekran okuyucuda yalnız sayıyla ("6 yer, yakınlaştırmak için dokun"); "yer, 6 yer" değil.
-  const adli = !!ad && ad !== yiginAdsizMetni();
-  return yiginPini({ kimlik, konum, ad: ad || yiginAdsizMetni(), sayi: n, erisim: adli ? t('kesfet.v32.kumeEtiket', { ad, n }) : t('kesfet.v18.kumeEtiket', { n }) });
+  return yiginPini({ kimlik, konum, ad: adsiz ? yiginAdsizMetni() : ad, sayi: n, erisim: adsiz ? t('kesfet.v18.kumeEtiket', { n }) : t('kesfet.v32.kumeEtiket', { ad, n }) });
 }
 
 /**
@@ -732,7 +737,7 @@ export function seciliyiAyir(a: Ayrisma, seciliId: string | null | undefined): A
       continue;
     }
     if (kalan.length >= 2) {
-      yeniPinler.push({ ...yiginPin(hapId.slice(2), konumu(hapYeri), ad, kalan.length), id: hapId });
+      yeniPinler.push({ ...yiginPin(hapId.slice(2), konumu(hapYeri), ad, kalan.length, !!a.adsizlar?.has(hapId)), id: hapId });
       yiginlar.set(hapId, kalan.map((x) => x.konum));
       yeniUyeler.set(hapId, kalan);
     }

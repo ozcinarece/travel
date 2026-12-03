@@ -20,7 +20,8 @@ import { YAY, useHareketiAzalt } from '@/ui/hareket';
  * yüksekliğe oturur, ölçü gelince aynı yere yakın kalır (görünür büyüme yok). Kartın ölçülerinden (`HaritaListe` `kartKap`,
  * `kartGovde`): üst dolgu 8 + tutamak 5 + 12; fotoğraf–bilgi satırı (fotoğraflı 72, fotoğrafsız ad 22 + 2 + iki 16'lık satır + 2 ≈ 60);
  * fotoğraflıda atıf satırı (10 aralık + 14 − 4); neden (10 aralık + iki satır × 19, kanvastaki gibi); 10 aralık + düğmeler 46 + alt
- * dolgu 12. Fotoğraflı 233, fotoğrafsız 201 (~200, kanvas).
+ * dolgu 12. Fotoğraflı 233 (öğeler 221 + 12 alt dolgu), fotoğrafsız 201. Kanvastaki ~200 pt kartın boyu değil, sayfa başı (560) ile
+ * sekme çubuğu (760) arasındaki görünen alan; kanvasta kartın altı sekme çubuğunun altında kalır.
  */
 export const KART_TAHMINI = { fotolu: 233, fotosuz: 201 } as const;
 /** #1077 KK1: neden cümlesi yoksa kart bu kadar (pt) kısa: 10 aralık + iki satır × 19. */

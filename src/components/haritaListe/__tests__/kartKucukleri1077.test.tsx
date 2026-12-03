@@ -3,7 +3,7 @@
 // sorgusu duraklar / durur / hata verirse 72 pt gri iskelet kalmaz. Gerçek `HaritaListe`; harita taklit (alt dolguyu kaydeder).
 // Yer adları ve konumlar uydurmadır (Google verisi yok).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
@@ -80,7 +80,7 @@ afterEach(() => {
 });
 
 describe('#1077 KK1: kart ilk karede sıçramaz', () => {
-  it('iki tahmin (kanvas `Harita_v39_Kart` ölçülerinden): fotoğraflı 233, fotoğrafsız 201 (~200); neden yoksa 48 pt kısa', () => {
+  it('iki tahmin (kanvas `Harita_v39_Kart` ölçülerinden): fotoğraflı 233 (öğeler 221 + 12 alt dolgu), fotoğrafsız 201; neden yoksa 48 pt kısa', () => {
     expect(KART_TAHMINI).toEqual({ fotolu: 233, fotosuz: 201 });
     // 8 + 5 + 12 + 72 + (10 + 14 − 4) + (10 + 2 × 19) + 10 + 46 + 12
     expect(8 + 5 + 12 + 72 + (10 + 14 - 4) + (10 + 2 * 19) + 10 + 46 + 12).toBe(KART_TAHMINI.fotolu);
@@ -125,6 +125,38 @@ describe('#1077 KK1: kart ilk karede sıçramaz', () => {
     expect(getir).not.toHaveBeenCalled();
     istemci.clear();
   });
+
+  it('`tam-yer` sorgusu hatadaysa fotoğrafsız tahmin (KK2 iskeleti o karede kapatır; 233 → 201 küçülme yok)', async () => {
+    const istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await istemci.prefetchQuery({ queryKey: ['tam-yer', 'p2', TZ], queryFn: () => Promise.reject(new Error('ağ')) });
+    expect(istemci.getQueryState(['tam-yer', 'p2', TZ])?.status).toBe('error');
+    mockTamYer.mockImplementation(() => ({ data: undefined, isError: true, fetchStatus: 'idle', failureCount: 1 }));
+    kur(istemci);
+    pinBas('o:p2');
+    expect(mockHarita.son.altBosluk).toBe(kartTahmini({ foto: false, neden: true }));
+    expect(sayfaBoyu()).toBe(kartTahmini({ foto: false, neden: true }));
+    expect(screen.queryByTestId('v39-kart-foto-iskelet')).toBeNull();
+    istemci.clear();
+  });
+
+  it('cihaz çevrimdışıyken (önbellekte veri yok) fotoğrafsız tahmin; çevrimiçi olunca yine fotoğraflı', () => {
+    const istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    onlineManager.setOnline(false);
+    try {
+      mockTamYer.mockImplementation(() => ({ data: undefined, fetchStatus: 'paused', failureCount: 0 }));
+      kur(istemci);
+      pinBas('o:p1');
+      expect(mockHarita.son.altBosluk).toBe(kartTahmini({ foto: false, neden: false }));
+      expect(screen.queryByTestId('v39-kart-foto-iskelet')).toBeNull();
+      fireEvent.press(screen.getByTestId('v33-kart-kapat'));
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    mockTamYer.mockImplementation(() => ({ data: undefined, fetchStatus: 'fetching', failureCount: 0 }));
+    pinBas('o:p1');
+    expect(mockHarita.son.altBosluk).toBe(kartTahmini({ foto: true, neden: false }));
+    istemci.clear();
+  });
 });
 
 describe('#1077 KK2: fotoğraf sorgusu duraklar ya da hata verirse gri iskelet kalmaz', () => {
@@ -137,9 +169,15 @@ describe('#1077 KK2: fotoğraf sorgusu duraklar ya da hata verirse gri iskelet k
     expect(iskelet()).toBeTruthy();
   });
 
+  it('ilk deneme düştü, yeniden deneniyor: kutu kalır (ikinci deneme fotoğrafı getirirse kart büyümez)', () => {
+    mockTamYer.mockImplementation(() => ({ data: undefined, isError: false, fetchStatus: 'fetching', failureCount: 1 }));
+    kur();
+    pinBas('o:p1');
+    expect(iskelet()).toBeTruthy();
+  });
+
   it.each([
     ['hata verdi', { data: undefined, isError: true, fetchStatus: 'idle', failureCount: 1 }],
-    ['ilk deneme düştü, yeniden deneniyor (beklenmez)', { data: undefined, isError: false, fetchStatus: 'fetching', failureCount: 1 }],
     ['duraklatıldı (çevrimdışı)', { data: undefined, isError: false, fetchStatus: 'paused', failureCount: 0 }],
     ['durdu (istek iptal, sonuç yok)', { data: undefined, isError: false, fetchStatus: 'idle', failureCount: 0 }],
   ])('%s: fotoğraf yeri kapanır (fotoğraf yokken nasılsa öyle)', (_ad, sorgu) => {

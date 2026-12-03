@@ -92,6 +92,22 @@ describe('#1077 KK4: seçili pin 34 pt daire + ad hapıyla ölçülür', () => {
     expect(Math.hypot(kuyruk.dx, kuyruk.dy)).toBeLessThanOrEqual(HALKA_EN_COK_KAYMA + 0.05);
   });
 
+  it('SINIR (#1093 · D3, kapsam dışı): yığında OLMAYAN seçili pin kaymaz, komşular da kaymaz — 40 pt sağdaki komşu daire ad hapının altında kalır', () => {
+    // İki pin 40 pt arada: daireler ayrık (≥ 26 pt), ayrışma yok, yığın yok. Seçili pin (dokunulan yer parmağın altında kalır, Ürün
+    // kararı #1093) ve komşu (seçim komşuları kaydırmaz, D3) yerinde; KK4 yalnız yığından çıkan seçili pine uygulanır.
+    const secili = pin('o:a', pt(100, 100));
+    const komsu = pin('o:b', pt(140, 100));
+    const temel = pinleriAyristir({ pinler: [secili, komsu], olcek: OLCEK, yiginAdi: () => 'Merkez' });
+    expect(temel.uyeler.size).toBe(0);
+    const a = seciliyiAyir(temel, 'o:a');
+    const s = a.pinler.find((p) => p.id === 'o:a' && p.tur === 'kategori')!;
+    const k = a.pinler.find((p) => p.id === 'o:b')!;
+    expect(ekran(s)).toEqual(ekran(secili));
+    expect(ekran(k)).toEqual(ekran(komsu));
+    expect(a.pinler.some((p) => p.id === 'k:o:a')).toBe(false);
+    expect(komsuSeciliyeBiner(ekran(s), kategoriSeciliKutusu(s), ekran(k))).toBe(true);
+  });
+
   it('rastgele 1000 dağılım (5–30 pin, 120–220 pt kutu, yığından bir pin seçili): komşu dairesi seçili görünümün altında kalan seçim ≤ %3; kayma ≤ 104 pt', () => {
     let tohum = 1077;
     const rnd = () => {

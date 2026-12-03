@@ -22,7 +22,7 @@
 // (stil `haritadan`), önerilerimiz üstte. Listede önerilerin altında "Yakındaki diğer yerler" (`DigerYerlerBolumu`): bölge
 // seçiliyken ve liste o bölüme kaydırılınca bir kez istenir (Edge Function Nearby, en dar maske; aynı bölge + sekme tek çağrı),
 // sekme iki bölümü de süzer, önerilerde ya da listede olan yer tekrar çıkmaz. Yerler yalnız ekranda (PRD §7).
-import { QueryClientContext } from '@tanstack/react-query';
+import { onlineManager, QueryClientContext } from '@tanstack/react-query';
 import * as WebBrowser from 'expo-web-browser';
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type AccessibilityActionEvent, type FlatList } from 'react-native';
@@ -825,13 +825,16 @@ export function HaritaListe(p: Props) {
   const kartEkleEtiketi = kartDurumu?.etiket ?? null;
   const { otel, merkez, tz, haritadan } = p;
   const googleMesgul = googleYer ? (haritadan?.mesgul?.(googleYer.place_id) ?? false) : googleBekleyen ? (haritadan?.mesgul?.(googleBekleyen.place_id) ?? false) : false;
-  // #1077 KK1: kartın açılış yüksekliği — fotoğraf `tam-yer` önbelleğinden (sağlayıcı yoksa ya da önbellekte yoksa yükleniyor:
-  // fotoğraflı), neden yerin kendisinden. Yeni istek yok, yalnız önbelleğe bakılır.
+  // #1077 KK1: kartın açılış yüksekliği — fotoğraf `tam-yer` önbelleğinden: veri varsa fotoğrafı; yoksa sorgu hatadaysa ya da
+  // cihaz çevrimdışıysa fotoğrafsız (KK2 o karede iskeleti kapatır), değilse yükleniyor (iskelet 72 pt: fotoğraflı). Neden yerin
+  // kendisinden. Yeni istek yok, yalnız önbelleğe bakılır.
   const sorguIstemcisi = useContext(QueryClientContext);
   const tahmin = useCallback(
     (y: HaritaListeYeri) => {
-      const onbellek = sorguIstemcisi?.getQueryData<TamYer>(['tam-yer', y.place_id, tz ?? null]);
-      return kartTahmini({ foto: onbellek ? !!onbellek.foto_uri : true, neden: !!y.neden?.trim() });
+      const durum = sorguIstemcisi?.getQueryState<TamYer>(['tam-yer', y.place_id, tz ?? null]);
+      const veri = durum?.data;
+      const foto = veri ? !!veri.foto_uri : durum?.status !== 'error' && onlineManager.isOnline();
+      return kartTahmini({ foto, neden: !!y.neden?.trim() });
     },
     [sorguIstemcisi, tz],
   );
@@ -1192,9 +1195,9 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
   }, [yer.place_id]);
   const ekle = { listede, mesgul, onPress: onEkle };
   const fotoUri = tam.data?.foto_uri ?? null;
-  // #1057 K1 · #1077 KK2: gri kutu yalnız sorgu gerçekten sürerken. Duraklatıldıysa (çevrimdışı), durduysa (`idle`), hata verdiyse
-  // ya da ilk deneme düştüyse (yeniden deneme beklenmez) fotoğraf yeri kapanır — fotoğraf yokken nasılsa öyle.
-  const fotoYukleniyor = !tam.data && !tam.isError && tam.fetchStatus !== 'paused' && tam.fetchStatus !== 'idle' && !(tam.failureCount > 0);
+  // #1057 K1 · #1077 KK2: gri kutu yalnız sorgu sürerken (yeniden deneme dahil: ikinci deneme gelirse kart büyümesin). Duraklatıldıysa
+  // (çevrimdışı), durduysa (`idle`) ya da kesin hata verdiyse (`isError`) fotoğraf yeri kapanır — fotoğraf yokken nasılsa öyle.
+  const fotoYukleniyor = !tam.data && !tam.isError && tam.fetchStatus !== 'paused' && tam.fetchStatus !== 'idle';
   const yazar = tam.data?.fotolar?.[0]?.yazar?.trim() || null;
   const yazarBaglantisi = googleYazarBaglantisi(yazar, tam.data?.fotolar?.[0]?.yazar_uri);
   // #1093 KK5: atıf uygulamanın geri kalanıyla aynı kalıptan ("Foto: {yazar} · Google Maps", yazarsız "Foto: Google Maps"; `KapakAtfi`).
