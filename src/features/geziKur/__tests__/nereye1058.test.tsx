@@ -123,9 +123,10 @@ describe('#1058 saf yardımcılar', () => {
     expect(adParcalari('Bolu Dağları', 'bolu')).toEqual(['Bolu', ' Dağları']);
     expect(adParcalari('Eskişehir', 'eskis')).toEqual(['Eskiş', 'ehir']);
     expect(adParcalari('Paris', 'x')).toEqual(['', 'Paris']);
-    expect(oneriAdlari([{ ad: 'A' }, { ad: 'B' }, { ad: 'C' }, { ad: 'D' }])).toBe('A, B, C…');
+    // #1083 KK8: 4 ad, sonda "…" yok (satıra sığmazsa satır kesilir).
+    expect(oneriAdlari([{ ad: 'A' }, { ad: 'B' }, { ad: 'C' }, { ad: 'D' }, { ad: 'E' }])).toBe('A, B, C, D');
     expect(oneriAdlari([{ ad: 'A' }, { ad: 'B' }])).toBe('A, B');
-    expect(oneriAdlari([{ ad: 'Abant Gölü' }, { ad: 'Gölcük Tabiat Parkı' }, { ad: 'Yedigöller Milli Parkı' }, { ad: 'Mudurnu' }], 'Bolu')).toBe('Abant, Gölcük, Yedigöller…');
+    expect(oneriAdlari([{ ad: 'Abant Gölü' }, { ad: 'Gölcük Tabiat Parkı' }, { ad: 'Yedigöller Milli Parkı' }, { ad: 'Mudurnu' }], 'Bolu')).toBe('Abant, Gölcük, Yedigöller, Mudurnu');
   });
 
   it('kısa adlar (kanvas "Abant, Gölcük, Yedigöller"): genel ekler ve ayraç atılır; il adına ya da tek kısa sözcüğe düşmez', () => {
@@ -151,7 +152,7 @@ describe('#1058 KK1–KK2 tek liste', () => {
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     yaz('Bolu');
     const ilk = screen.getByTestId('nereye-satir-0');
-    expect(within(ilk).getByText('İl · 4 öneri · Abant, Gölcük, Yedigöller…')).toBeTruthy();
+    expect(within(ilk).getByText('İl · 4 öneri · Abant, Gölcük, Yedigöller, Mudurnu')).toBeTruthy();
     expect(within(ilk).getByText('Seç ›')).toBeTruthy();
     expect(screen.getAllByText('Seç ›')).toHaveLength(1);
     expect(mockIlIstegi).toHaveBeenLastCalledWith(expect.objectContaining({ slug: 'bolu' }));

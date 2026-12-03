@@ -54,7 +54,7 @@ jest.mock('@/features/yerler/api', () => ({
   yeniOturumJetonu: () => 'oturum-jetonu-1',
 }));
 // #1058: birlikte gezilen arkadaşlar (davet yalnız misafir olmayan bu kişilere).
-let mockArkadaslar: { user_id: string; ad: string; foto: null; misafir: boolean }[] = [];
+let mockArkadaslar: { user_id: string; ad: string; foto: null; misafir: boolean }[] | undefined = [];
 jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: mockArkadaslar }) }));
 jest.mock('@/features/seyahatler/sorgular', () => ({
   useSeyahatler: () => ({ data: mockDb.seyahatYukleniyor ? undefined : (mockDb.tablolar.ozet ?? []), isLoading: mockDb.seyahatYukleniyor }),
@@ -576,6 +576,16 @@ describe('#1058 (#574) arkadaşla geliş: yeni seyahatte seçili yol arkadaşlar
     fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
     expect(davetler()).toEqual([]);
+  });
+
+  it('#1083 KK7: arkadaş listesi yüklenmeden davet sessizce atlanmaz; girişteki kişiler (çekmecedeki gibi) davet alır', async () => {
+    mockArkadaslar = undefined;
+    ac(null, { arkadas: 'u1,u2' });
+    await sehirHazir();
+    fireEvent.press(screen.getByText('Tarih sonra'));
+    fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(davetler()).toEqual([{ p_trip: 'yeni-trip', p_kisiler: ['u1', 'u2'] }]);
   });
 
   it('arkadaşsız gelişte davet yok', async () => {

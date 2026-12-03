@@ -8,6 +8,8 @@
 // ikinci liste kalktı: şehre dokunmak sihirbazı doğrudan tarih adımında açar. Şehri değiştirmek için kutudaki ✕.
 // "Bunu seç" (ya da arkadaş kartı) → çekmece (`BunuSecCekmecesi`). Google: açılışta istek yok; yazarken kendi verimizde eşleşme
 // yoksa Autocomplete (cities, yurt dışı şehirler); rehberli olmayan il ya da ilçe seçilince bir Autocomplete oturumu.
+// #1083 (kanvas `Kur_v39_Nereye`): geri oku başlıkla aynı satırda, kutuda büyüteç (KK1); öneriler beklenirken çark (KK2); satır
+// çözülürken en çok 10 sn, ✕ çözümü iptal eder (KK3); rehberli şehirler yüklenmeden satırlar pasif (KK4).
 import { router } from 'expo-router';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextStyle, type ViewStyle } from 'react-native';
@@ -28,7 +30,7 @@ import {
   sehirEslesmesi,
   type Suzgec,
 } from '@/features/geziKur/geziKur';
-import { nereyeEslesmeleri, oneriAdlari, satirSehirleri, type NereyeSatiri } from '@/features/geziKur/nereye';
+import { COZUM_SURESI_MS, durakAdlari, nereyeEslesmeleri, oneriAdlari, satirSehirleri, zamanAsimiyla, type NereyeSatiri } from '@/features/geziKur/nereye';
 import { ALT_GECIKME_MS, ALT_KAYMA, ALT_MS, kutuBaslangicFarki, KUTU_MS, yatayBaslangicFarki, type AramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
 import { useIlYerleri } from '@/features/icerik/ilOnerileri';
@@ -102,7 +104,11 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const [jeton, setJeton] = useState(yeniOturumJetonu);
   const googleAcik = yazili && !sehirler.isLoading && satirlar.length === 0;
   const google = useSehirOnerileri(googleAcik ? sorgu : '', jeton);
+  // #1083 KK4: rehberli şehirler gelmeden satır il tipine düşer (Bolu rehber bağını kaybeder); yüklenene kadar satırlar pasif.
+  const sehirlerBekleniyor = sehirler.isLoading;
   const [mesgul, setMesgul] = useState<string | null>(null);
+  // #1083 KK3: süren çözümün numarası; ✕ (kutu boşalınca) artırılır, dönen sonuç sihirbazı açmaz.
+  const cozumNo = useRef(0);
   const gorunenGeziler = useMemo(() => {
     if (!yazili) return geziSuz(geziler, suzgec);
     const idler = new Set(satirSehirleri(ilk, sehirler.data));
@@ -119,20 +125,32 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   const yolArkadaslari = () => kimlerle.secilenIdleri.join(',') || undefined;
   const kendiRota = () => onKendiRota(null, yolArkadaslari());
   // #1058 KK2: şehre dokunmak sihirbazı tarih adımında açar. Google'da çözülemezse (ağ, kota) eski yol: ad Nereye'de aranmış.
+  // #1083 KK3: 10 sn'de çözülmezse de aynı yedek; bu arada kutu boşaltıldıysa sihirbaz açılmaz.
   const coz = async (anahtar: string, ad: string, cozucu: () => Promise<SehirSecimi>) => {
     if (mesgul) return;
     const a = yolArkadaslari();
+    const no = ++cozumNo.current;
     setMesgul(anahtar);
+    let giris: KendiRotaGirisi;
     try {
-      onKendiRota({ secim: await cozucu() }, a);
+      giris = { secim: await zamanAsimiyla(cozucu(), COZUM_SURESI_MS) };
     } catch {
-      onKendiRota({ metin: ad }, a);
-    } finally {
-      setMesgul(null);
+      giris = { metin: ad };
     }
+    if (cozumNo.current !== no) return;
+    onKendiRota(giris, a);
+    setMesgul(null);
+  };
+  const cozumuIptalEt = () => {
+    cozumNo.current += 1;
+    setMesgul(null);
+  };
+  const metinDegisti = (x: string) => {
+    if (!x.trim() && mesgul) cozumuIptalEt();
+    setYazilan(x);
   };
   const satirSec = (x: NereyeSatiri) => {
-    if (mesgul) return;
+    if (mesgul || sehirlerBekleniyor) return;
     if (x.sehir) return onKendiRota({ sehirId: x.sehir.id }, yolArkadaslari());
     void coz(x.anahtar, x.ad, () => adlaSehirSecimi(x.ad, x.arama));
   };
@@ -155,18 +173,30 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
       : googleAcik
         ? (google.data ?? []).map((o) => ({ anahtar: `google:${o.place_id}`, ad: o.ana, alt: o.ikincil, onPress: () => googleSec(o) }))
         : [];
+  // #1083 KK2: eşleşmesiz yazımda öneriler beklenirken (rehberli şehirler, 300 ms gecikme, Autocomplete) boş ekran yerine çark.
+  // 2 harften az yazımda Autocomplete'e gidilmez: "Sonuç bulunamadı".
+  const kisaYazim = sorgu.trim().length < 2;
+  const bekliyor = yazili && satirlar.length === 0 && (sehirlerBekleniyor || (googleAcik && !kisaYazim && google.data === undefined && !google.isError));
   const googleDurumu = !googleAcik
     ? null
-    : google.isError
-      ? placesHatasi(google.error, t('sihirbaz.nereye.araHata'))
-      : google.data?.length === 0
-        ? t('sihirbaz.nereye.sonucYok')
-        : null;
+    : kisaYazim
+      ? t('sihirbaz.nereye.sonucYok')
+      : google.isError
+        ? placesHatasi(google.error, t('sihirbaz.nereye.araHata'))
+        : google.data?.length === 0
+          ? t('sihirbaz.nereye.sonucYok')
+          : null;
   // KK4: hazır gezi sayfası. #1058 inceleme (Ürün, #574): seçili yol arkadaşları (`arkadas`, Kimlerle seçimi) sayfaya ve
   // oradaki "Seyahatime al"a taşınır; gezi arkadaşla kurulur.
   const hazirGeziAc = (g: AkisGezisi) => {
     const a = yolArkadaslari();
     router.push({ pathname: '/gezi/[slug]', params: { slug: g.slug, ...(a ? { arkadas: a } : {}) } });
+  };
+  // #1083 KK9 (kanvas `Kur_v39_Nereye`): "Abant, Gölcük, Kökez Çarşısı · 9 durak" (ilk 3 durak · durak sayısı); durak adı
+  // gelmediyse eski biçim ("2 gün · 8 durak").
+  const hazirAlti = (g: AkisGezisi) => {
+    const adlar = durakAdlari(g.ilkDuraklar, g.sehirler?.ad);
+    return adlar ? t('geziKur.nereye.kartAltDuraklar', { adlar, durak: durakSayisi(g) }) : t('geziKur.nereye.kartAlt', { gun: g.gun_sayisi, durak: durakSayisi(g) });
   };
   const arkadasSec = (p: ArkadasPaylasimi) => setSecilen({ tur: 'arkadas', paylasim: p, kapak: arkadasKapagi(p), baslik: p.ad?.trim() || t('geziKur.arkadasBaslik', { sehir: p.sehir, n: p.gun_sayisi }) });
 
@@ -217,22 +247,24 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   return (
     <SafeAreaView style={s.ekran} edges={['top']}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.icerik}>
-        <View style={s.ust}>
+        {/* #1083 KK1 (kanvas `Kur_v39_Nereye`): geri oku (24 pt) başlıkla aynı satırda, aralarında 10 pt; dokunma alanı 44 pt. */}
+        <View style={s.ust} testID="kur-ust">
           <Pressable accessibilityRole="button" accessibilityLabel={t('genel.geri')} onPress={geri} hitSlop={8} style={s.geri}>
-            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={kurRenk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={kurRenk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <Path d="M15 5l-7 7 7 7" />
             </Svg>
           </Pressable>
+          <Animated.View style={[s.baslikAlani, acilis.altStil]}>
+            <Text accessibilityRole="header" style={s.baslik}>
+              {t('geziKur.baslik')}
+            </Text>
+          </Animated.View>
         </View>
-        <Animated.View style={acilis.altStil}>
-          <Text accessibilityRole="header" style={s.baslik}>
-            {t('geziKur.baslik')}
-          </Text>
-        </Animated.View>
         <Animated.View ref={kutuRef} onLayout={acilis.kutuYerlesti} testID="kur-sehir-kutu" style={[s.kutu, yazili && s.kutuDolu, klavyeOdak && webOdakHalkasi, acilis.kutuStil]}>
-          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={kurRenk.lacivert} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <Path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z" />
-            <Circle cx={12} cy={10} r={2.5} />
+          {/* #1083 KK1 (UX önerileri kanvası r50): konum ikonu yerine 20 pt büyüteç (çizgi 2,4, metin rengi). */}
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={kurRenk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <Circle cx={11} cy={11} r={7} />
+            <Path d="M20 20l-3.5-3.5" />
           </Svg>
           <View style={s.girdiAlani}>
             <Animated.View style={[s.girdiSarmal, acilis.girdiStil]}>
@@ -241,7 +273,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
                 placeholder={t('geziKur.sehirYer')}
                 placeholderTextColor={kurRenk.ikincil}
                 value={sorgu}
-                onChangeText={setYazilan}
+                onChangeText={metinDegisti}
                 onFocus={() => setKlavyeOdak(klavyeIleOdak())}
                 onBlur={() => setKlavyeOdak(false)}
                 onSubmitEditing={() => listeSatirlari[0]?.onPress()}
@@ -265,7 +297,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
             ) : null}
           </View>
           {yazili ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={t('geziKur.sehirTemizle')} onPress={() => setYazilan('')} hitSlop={11} style={s.temizle}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('geziKur.sehirTemizle')} onPress={() => metinDegisti('')} hitSlop={11} style={s.temizle}>
               <Text style={s.temizleMetin}>✕</Text>
             </Pressable>
           ) : null}
@@ -279,9 +311,11 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
                 sorgu={sorgu}
                 mesgul={mesgul}
                 durum={googleDurumu}
+                bekliyor={bekliyor}
+                pasif={sehirlerBekleniyor}
                 google={googleAcik && listeSatirlari.length > 0}
                 hazirBaslik={ilk ? t('geziKur.nereye.hazirlar', { yer: ilk.ad }) : null}
-                hazirlar={ilk ? gorunenGeziler.map((g) => ({ id: g.id, ad: g.baslik, alt: t('geziKur.nereye.kartAlt', { gun: g.gun_sayisi, durak: durakSayisi(g) }), kapak: kapakBul(g), onPress: () => hazirGeziAc(g) })) : []}
+                hazirlar={ilk ? gorunenGeziler.map((g) => ({ id: g.id, ad: g.baslik, alt: hazirAlti(g), kapak: kapakBul(g), onPress: () => hazirGeziAc(g) })) : []}
                 hazirDurumu={ilk ? akisDurumu : null}
               />
               {arkadasRafi(false)}
@@ -317,6 +351,8 @@ const webOdakCizgisiYok = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as u
 const webOdakHalkasi: ViewStyle | null =
   Platform.OS === 'web' ? { outlineStyle: 'solid', outlineWidth: 2, outlineColor: kurRenk.lacivert, outlineOffset: 2 } : null;
 
+/** Geri okunun (24 pt) 44 pt dokunma alanındaki iç boşluğu: ok kenardan 16 pt'de görünür. */
+const GERI_IC = (minDokunma - 24) / 2;
 /** `s.kutu` yan boşluğu. #901 yatay açılış bunu değiştirmez (#925 KK4: `left`/`width` ile, kenar boşluğu sabit). */
 const KUTU_KENAR = 16;
 // #921 KK6: yavaşlayan eğri ortak hareket dosyasından.
@@ -463,10 +499,13 @@ function KendiRotaSatiri({ baslik, onPress, ust }: { baslik: string; onPress: ()
 const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: kurRenk.beyaz },
   icerik: { paddingBottom: 32 },
-  ust: { paddingTop: 8, paddingHorizontal: 16, paddingBottom: 6 },
-  geri: { width: minDokunma, height: minDokunma, marginLeft: -11, alignItems: 'center', justifyContent: 'center' },
-  baslik: { paddingTop: 4, paddingHorizontal: 16, fontFamily: yazi.ekstra, fontSize: 26, letterSpacing: -0.26, color: kurRenk.metin },
-  kutu: { marginTop: 14, marginHorizontal: KUTU_KENAR, height: 56, borderRadius: 16, borderWidth: 2, borderColor: kurRenk.cizgi, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  // #1083 KK1: tek satır (geri oku + başlık). 44 pt dokunma alanı satırı büyütmesin diye dikeyde taşar; ok 16'da, başlık okun
+  // 10 pt sağında başlar.
+  ust: { paddingTop: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
+  geri: { width: minDokunma, height: minDokunma, marginLeft: -GERI_IC, marginRight: 10 - GERI_IC, marginVertical: -6, alignItems: 'center', justifyContent: 'center' },
+  baslikAlani: { flex: 1 },
+  baslik: { fontFamily: yazi.ekstra, fontSize: 26, letterSpacing: -0.26, color: kurRenk.metin },
+  kutu: { marginTop: 14, marginHorizontal: KUTU_KENAR, height: 56, borderRadius: 16, borderWidth: 2, borderColor: kurRenk.cizgi, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
   kutuDolu: { borderColor: kurRenk.lacivert },
   girdi: { flex: 1, height: '100%', fontFamily: yazi.orta, fontSize: 17, color: kurRenk.metin, padding: 0 },
   girdiDolu: { fontFamily: yazi.kalin },
