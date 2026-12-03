@@ -96,3 +96,20 @@ export function gunKartiDeseni(n, { kartEtiket, gunNo, gunBaslik }) {
   const baslik = `(?:${sablonDeseni(gunBaslik, { ...no, tarih: '[^,]+' })}|${sablonDeseni(gunNo, no)})`;
   return new RegExp(`^${sablonDeseni(kartEtiket, { baslik, alt: '.+' })}$`);
 }
+
+/** Uygulamanın hata sınırı (`HataSiniri.tsx`) konsola `hata-siniri` önekiyle yazar (`hataBildir`). */
+export const HATA_SINIRI_ONEKI = 'hata-siniri';
+
+/**
+ * #1070 KK2: "tamam" biten bir adım, sayfa hata sınırına düştüyse hata sayılır. Koşu 7'de Plan › 1. gün ekranda
+ * "Bir şeyler ters gitti" iken adım tamam yazılmıştı. Kanıt: adım sırasında konsolda `hata-siniri` satırı ya da sayfada
+ * hata sınırının başlığı (`genel.hataBaslik`). Hata yoksa null; varsa adımın hata metni.
+ * @param {readonly string[]} konsol adım sırasındaki konsol hataları
+ * @param {boolean} baslikGorunur sayfada hata sınırı başlığı görünüyor mu
+ * @returns {string | null}
+ */
+export function hataSiniriHatasi(konsol, baslikGorunur) {
+  const satir = konsol.find((k) => k.includes(HATA_SINIRI_ONEKI));
+  if (satir) return `hata sınırı: ${satir.split('\n')[0].slice(0, 200)}`;
+  return baslikGorunur ? 'hata sınırı: sayfada hata başlığı (genel.hataBaslik)' : null;
+}

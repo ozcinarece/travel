@@ -70,10 +70,15 @@ function SigdirGit({ sigdir }: { sigdir?: HaritaSigdirma }) {
 function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
   const harita = useMap();
   const kutuphane = useMapsLibrary('maps');
+  // #1070: `SymbolPath` Maps JS'in `maps` kütüphanesinde değil, `core`'da. `maps.SymbolPath` undefined olduğu için noktalı ya da
+  // oklu çizgi (gün detayı, yürüyüş bacağı) çizilirken efekt "reading 'CIRCLE'" ile düşüyordu; genel bakışın düz çizgisi
+  // simge kullanmadığından çalışıyordu.
+  const cekirdek = useMapsLibrary('core');
   useEffect(() => {
-    if (!harita || !kutuphane) return;
+    if (!harita || !kutuphane || !cekirdek) return;
+    const { SymbolPath } = cekirdek;
     const opaklik = cizgi.opaklik ?? 1;
-    const nokta = (renk: string, scale: number) => ({ icon: { path: kutuphane.SymbolPath.CIRCLE, strokeOpacity: 0, fillOpacity: opaklik, fillColor: renk, scale }, offset: '0', repeat: '11px' });
+    const nokta = (renk: string, scale: number) => ({ icon: { path: SymbolPath.CIRCLE, strokeOpacity: 0, fillOpacity: opaklik, fillColor: renk, scale }, offset: '0', repeat: '11px' });
     // Yalnız renk katmanı noktalı (gölge ve beyaz kenar düz); oklar yürüyüş bacağında.
     const katman = (renk: string, kalinlik: number, zIndex: number, secenek: { noktali?: boolean; oklar?: boolean; opaklik?: number }) =>
       new kutuphane.Polyline({
@@ -86,7 +91,7 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
         icons: secenek.noktali
           ? [nokta(renk, kalinlik / 2)]
           : secenek.oklar
-            ? [{ icon: { path: kutuphane.SymbolPath.FORWARD_OPEN_ARROW, strokeColor: '#ffffff', strokeWeight: 2, scale: 2.2 }, offset: '12px', repeat: '24px' }]
+            ? [{ icon: { path: SymbolPath.FORWARD_OPEN_ARROW, strokeColor: '#ffffff', strokeWeight: 2, scale: 2.2 }, offset: '12px', repeat: '24px' }]
             : undefined,
       });
     // #136: araba bacağı kuş uçuşu kesik 4,5 px rota tonunda (gölgesiz); kuş uçuşu ince 3 px.
@@ -106,7 +111,7 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
           katman(cizgi.renk, 5.5, 3, { noktali: cizgi.kesik, oklar: !cizgi.kesik && !cizgi.arac && opaklik >= 0.5 }),
         ];
     return () => katmanlar.forEach((k) => k.setMap(null));
-  }, [harita, kutuphane, cizgi]);
+  }, [harita, kutuphane, cekirdek, cizgi]);
   return null;
 }
 
