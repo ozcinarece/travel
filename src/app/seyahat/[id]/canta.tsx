@@ -20,6 +20,7 @@
 // kategoride, üstlenilmemiş ekler (KK1). "Sen ⌄" hapı "Kim getirecek?"i açar; seçim hemen atanmış görünür, bantta 5 sn "Ayşe'ye
 // verildi · Geri al" (işlem bant kapanınca yazılır, KK4). Başkasının üstlendiğini yalnız o kişi ya da gezi yöneticisi değiştirir
 // (KK5; veritabanında `canta_maddeleri_ustlenen_yetkisi`). Bildirim kanalı yok (KK6 ayrı iş).
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -155,6 +156,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   const esyaKaydet = useEsyaKaydet();
   const ortakEkle = useOrtakEkle(seyahat.id);
   const ortakGuncelle = useOrtakGuncelle(seyahat.id);
+  const qc = useQueryClient();
   const ortakSil = useOrtakSil(seyahat.id);
   const ortakUstlen = useOrtakUstlen(seyahat.id);
   const baskasinaVer = useBaskasinaVer(seyahat.id);
@@ -497,20 +499,23 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
   };
   // #1032 KK2 (Ürün kararı B, Geri al'sız): getiren artık gezide değilse yönetici olmayan üye hapa ya da kutuya dokununca bant
   // yerine eşya doğrudan "Üstlenilmedi"ye döner; kısa bilgi bandı "{eşya} artık üstlenilmedi" (5 sn). Geri al yok: RLS bu üyeye
-  // yalnız boşaltma izni veriyor, eski kişiyi geri yazmak 42501 ile düşer. Bu arada başkası üstlendiyse (42501) tekrar denenmez,
-  // liste yenilenir.
+  // yalnız boşaltma izni veriyor, eski kişiyi geri yazmak 42501 ile düşer. Yetkiden düşerse (üye listesi bayat: getiren aslında
+  // gezide) tekrar denenmez: bilgi bandı kalkar (yanlış söylemesin), satır eski getirenine döner, liste ve üyeler yenilenir.
   const getireniBosalt = (m: CantaMaddesi) => {
     islem.kapat();
+    const bilgi = t('canta.v37.birakildi', { ad: m.ad });
     const yaz = () =>
       ortakGuncelle.mutate(
         { id: m.id, getiren_id: null },
         {
           onError: (e) => {
-            if ((e as { code?: string } | null)?.code !== '42501') hataGoster(yaz);
+            if ((e as { code?: string } | null)?.code !== '42501') return hataGoster(yaz);
+            setHataDurumu((h) => (h?.metin === bilgi ? null : h));
+            void qc.invalidateQueries({ queryKey: ['uyeler', seyahat.id] });
           },
         },
       );
-    hataGoster(undefined, t('canta.v37.birakildi', { ad: m.ad }), true);
+    hataGoster(undefined, bilgi, true);
     yaz();
   };
   const kimGetiriyorDokun = (m: CantaMaddesi) => (getirenAyrildi(m, benId, yonetici, kisiler) ? getireniBosalt(m) : kimGetiriyorGoster(m));

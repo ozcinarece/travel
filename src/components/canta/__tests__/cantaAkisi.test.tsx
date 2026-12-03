@@ -1842,6 +1842,9 @@ describe('#800 Parça 2 · ortak liste', () => {
     const { unmount } = render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (5)' })).toBeTruthy());
     fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (5)' }));
+    // Ekran okuyucu ipucu dokunuşun boşaltacağını söyler; gezideki getirenin hapında bugünkü ipucu.
+    expect(screen.getByTestId('kisi-hapi-o4').props.accessibilityHint).toBe('Üstlenilmedi yapmak için iki kez dokun');
+    expect(screen.getByTestId('kisi-hapi-o2').props.accessibilityHint).toBe('Kimin getirdiğini duymak için iki kez dokun');
     // Hap: sayfa açılmaz, "getiriyor" bandı yok; kısa bildirim, Geri al yok.
     fireEvent.press(screen.getByTestId('kisi-hapi-o4'));
     expect(screen.queryByText('Kim getirecek?')).toBeNull();
@@ -1863,7 +1866,7 @@ describe('#800 Parça 2 · ortak liste', () => {
     unmount();
   });
 
-  it('#1032 KK2: boşaltma yetkiden (42501) düşerse "Tekrar dene" yok', async () => {
+  it('#1032 KK2: boşaltma yetkiden (42501) düşerse "Tekrar dene" yok, bilgi bandı kalkar, satır eski getirenle kalır', async () => {
     mockDb.tablolar.members = UYELER.map((u) => (u.user_id === 'ben' ? { ...u, role: 'member' } : u.user_id === 'mert' ? { ...u, role: 'owner' } : u));
     mockDb.tablolar.canta_maddeleri = [...mockDb.tablolar.canta_maddeleri, madde({ id: 'o4', ad: 'Kamp ocağı', getiren_id: 'zeynep', created_at: '2026-11-30T10:00:04Z' })];
     mockDb.guncellemeHatasi = { canta_maddeleri: '42501' };
@@ -1872,8 +1875,22 @@ describe('#800 Parça 2 · ortak liste', () => {
     fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (4)' }));
     fireEvent.press(screen.getByTestId('kisi-hapi-o4'));
     await waitFor(() => expect(mockDb.yazilan.some((y) => y.tur === 'update')).toBe(true));
-    await waitFor(() => expect(screen.queryByText('Kaydedilemedi')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Kamp ocağı artık üstlenilmedi')).toBeNull());
+    expect(screen.queryByText('Kaydedilemedi')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Tekrar dene' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ben getiririm · Kamp ocağı' })).toBeNull();
+    expect(mockDb.tablolar.canta_maddeleri.find((m) => m.id === 'o4')?.getiren_id).toBe('zeynep');
+    unmount();
+  });
+
+  it('#1032 KK2: gezi yöneticisinde getiren gezide değilse de "Kim getirecek?" açılır (boşaltma yok)', async () => {
+    mockDb.tablolar.canta_maddeleri = [...mockDb.tablolar.canta_maddeleri, madde({ id: 'o4', ad: 'Kamp ocağı', getiren_id: 'zeynep', created_at: '2026-11-30T10:00:04Z' })];
+    const { unmount } = render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (4)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (4)' }));
+    fireEvent.press(screen.getByTestId('kisi-hapi-o4'));
+    expect(screen.getByText('Kim getirecek?')).toBeTruthy();
+    expect(mockDb.yazilan.some((y) => y.tur === 'update')).toBe(false);
     unmount();
   });
 
