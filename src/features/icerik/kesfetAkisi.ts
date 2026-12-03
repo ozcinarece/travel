@@ -9,21 +9,32 @@ import type { Gezi } from '@/lib/tipler';
 import type { Amac } from './amaclar';
 import { geziYayinda, sehirGommesi, useYayinSuzgeci, yayinAnahtari } from './yayin';
 
-/** Akış kartı: gezi + günlerin durak sayıları (rota şeridi, 1. günden başlayarak). */
-export type AkisGezisi = Gezi & { gunDuraklari: number[] };
+/**
+ * Akış kartı: gezi + günlerin durak sayıları (rota şeridi, 1. günden başlayarak). #1083 KK9: `ilkDuraklar` gezinin ilk durak
+ * adları (gün ve durak sırasıyla, en çok `ILK_DURAK_EN_COK`; kendi içerik tablomuzdan, Google'dan değil).
+ */
+export type AkisGezisi = Gezi & { gunDuraklari: number[]; ilkDuraklar?: string[] };
+
+/** Akışta taşınan ilk durak adı sayısı (Nereye listesindeki hazır gezi kartı en çok 3 gösterir). */
+const ILK_DURAK_EN_COK = 3;
 
 type HamGezi = Gezi & {
-  gezi_gunleri?: { sira: number; gezi_duraklari?: { count: number }[] }[] | null;
+  gezi_gunleri?: { sira: number; gezi_duraklari?: { count: number }[]; duraklar?: { sira: number; ad: string }[] | null }[] | null;
 };
 
 const akisAlanlari = (suz: boolean) =>
-  `id, sehir_id, baslik, slug, kapak_url, kapak_atif, ozet, yazar_ad, gun_sayisi, mekan_sayisi, sira, created_at, amaclar, ${sehirGommesi('ad, slug, kapak_url', suz)}, gezi_gunleri(sira, gezi_duraklari(count))`;
+  `id, sehir_id, baslik, slug, kapak_url, kapak_atif, ozet, yazar_ad, gun_sayisi, mekan_sayisi, sira, created_at, amaclar, ${sehirGommesi('ad, slug, kapak_url', suz)}, gezi_gunleri(sira, gezi_duraklari(count), duraklar:gezi_duraklari(sira, ad))`;
 
 /** Ham satırdan kart verisi: günler sıraya dizilir, her günün durak sayısı alınır. */
 export function akisGezisi(h: HamGezi): AkisGezisi {
   const { gezi_gunleri, ...gezi } = h;
-  const gunDuraklari = [...(gezi_gunleri ?? [])].sort((a, b) => a.sira - b.sira).map((g) => g.gezi_duraklari?.[0]?.count ?? 0);
-  return { ...gezi, gunDuraklari };
+  const gunler = [...(gezi_gunleri ?? [])].sort((a, b) => a.sira - b.sira);
+  const gunDuraklari = gunler.map((g) => g.gezi_duraklari?.[0]?.count ?? 0);
+  const ilkDuraklar = gunler
+    .flatMap((g) => [...(g.duraklar ?? [])].sort((a, b) => a.sira - b.sira))
+    .map((d) => d.ad)
+    .slice(0, ILK_DURAK_EN_COK);
+  return { ...gezi, gunDuraklari, ilkDuraklar };
 }
 
 /** Akışın gezileri: sıra, sonra yeni (her açılışta aynı; rastgelelik yok). */

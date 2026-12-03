@@ -1,6 +1,7 @@
 // #193 (kanvas 19b · 19c): "Seyahatime al" — yeni seyahat akışın içinde ve "Yalnız mekanlar" seçimi. Saf hesaplar (ekrandan ve
 // ağdan bağımsız; test edilir): yeni seyahatin günleri ve planı, tek işlem RPC'sinin gövdesi, mekan seçim listesi.
 import { t } from '@/i18n';
+import { belirtmeEkli, dahiBaglaci, yonelmeEkli } from '@/lib/ek';
 import { tarihEkle } from '@/lib/takvim';
 import { pinKategorisi } from '@/lib/pinIkonu';
 import type { GeziDetay, GeziDuragi, GeziGunu, Gun } from '@/lib/tipler';
@@ -96,11 +97,39 @@ export function yeniSeyahatGovdesi(
   return { mekanlar: [...mekanlar.values()], duraklar, diziler };
 }
 
-/** KK2 bilgi satırı: "**Eskişehir'de üç gün** adıyla yeni seyahat açılır, 3 günün 14 durağı aynı sırayla gelir. Otel ve davet sonra." */
-export function yeniSeyahatBilgisi(ad: string, ozet: YeniSeyahatOzeti, mekanSecimi?: number): string {
+/**
+ * KK2 bilgi satırı: "**Eskişehir'de üç gün** adıyla yeni seyahat açılır, 3 günün 14 durağı aynı sırayla gelir. Otel ve davet sonra."
+ * #1095 KK1 (kanvas 19d): davet gidecek kişi varsa son cümle "**Deniz**’e davet gider." olur; kimse yoksa eski cümle kalır.
+ */
+export function yeniSeyahatBilgisi(ad: string, ozet: YeniSeyahatOzeti, mekanSecimi?: number, davetliler: readonly string[] = []): string {
   if (mekanSecimi !== undefined) return t('gezi.yeniBilgiMekan', { ad, n: mekanSecimi });
   const ana = ozet.durak > 0 ? t('gezi.yeniBilgi', { ad, gun: ozet.gun, durak: ozet.durak }) : t('gezi.yeniBilgiBos', { ad });
-  return `${ana}${ozet.listeye > 0 ? ` ${t('gezi.yeniBilgiListe', { n: ozet.listeye })}` : ''} ${t('gezi.yeniBilgiSonra')}`;
+  const adlar = davetliAdlari(davetliler, 'yonelme');
+  const son = adlar ? t('gezi.yeniBilgiDavet', { adlar }) : t('gezi.yeniBilgiSonra');
+  return `${ana}${ozet.listeye > 0 ? ` ${t('gezi.yeniBilgiListe', { n: ozet.listeye })}` : ''} ${son}`;
+}
+
+/**
+ * #1095: kalın adlar, ek sonuncunun ardında (kanvas 19d · 19e): "**Deniz**’e", "**Deniz** ve **Ece**’yi", "**A**, **B** ve **C**’yi".
+ * Ek adın son kelimesine göre; karar verilemezse (harfle bitmeyen ad) ek yok. Kimse yoksa boş.
+ */
+export function davetliAdlari(adlar: readonly string[], ek: 'yonelme' | 'belirtme'): string {
+  const temiz = adlar.map((a) => a.trim()).filter(Boolean);
+  if (temiz.length === 0) return '';
+  const sonAd = temiz[temiz.length - 1];
+  const sonKelime = sonAd.split(/\s+/).pop()!;
+  const ekli = ek === 'yonelme' ? yonelmeEkli(sonKelime) : belirtmeEkli(sonKelime);
+  const sonek = ekli ? ekli.slice(sonKelime.length).replace("'", '’') : '';
+  const kalin = temiz.map((a) => `**${a}**`);
+  const liste = kalin.length === 1 ? kalin[0] : `${kalin.slice(0, -1).join(', ')} ${t('davet.gonderildi.ve')} ${kalin[kalin.length - 1]}`;
+  return `${liste}${sonek}`;
+}
+
+/** #1095 KK2 (kanvas 19e): mevcut seyahat seçiliyken tek satır — "**Deniz**’i de çağırmak için Yeni seyahat’i seç." Kimse yoksa null. */
+export function mevcutSeyahatDavetNotu(adlar: readonly string[]): string | null {
+  const liste = davetliAdlari(adlar, 'belirtme');
+  if (!liste) return null;
+  return t('gezi.mevcutDavetNotu', { adlar: liste, de: dahiBaglaci(liste.replace(/\*\*/g, '')) });
 }
 
 // ---------------------------------------------------------------- KK8: "Yalnız mekanlar" seçim listesi
