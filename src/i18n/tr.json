@@ -2309,6 +2309,7 @@
       "benimBos": "Üstlendiğin ortak eşya yok",
       "kimGetiriyor": "{kisi} getiriyor · yalnız {kisi} ya da gezi yöneticisi değiştirebilir",
       "hapKilitliIpucu": "Kimin getirdiğini duymak için iki kez dokun",
+      "hapAyrildiIpucu": "Üstlenilmedi yapmak için iki kez dokun",
       "hapSen": "{ad}, sen getiriyorsun",
       "hapKisi": "{ad}, {kisi} getiriyor",
       "hapIpucu": "Değiştirmek için iki kez dokun",

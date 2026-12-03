@@ -25,6 +25,7 @@ import {
   grupSecimi,
   ortakGruplari,
   ortakOzeti,
+  getirenAyrildi,
   ortakSilinebilir,
   sadeceBenimkiler,
   vurguAnahtari,
@@ -224,6 +225,7 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                             benim={benim}
                             ad={kimAdi}
                             degisir={degisir}
+                            ayrildi={getirenAyrildi(m, benId, yonetici, kisiler)}
                             onPress={() => (degisir ? onKimGetirecek(m) : onKimGetiriyor(m))}
                           />
                         )
@@ -253,7 +255,7 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
  * ocağı ve tüp, sen getiriyorsun" + "Değiştirmek için iki kez dokun"); değilse (KK5) sayfa açılmaz, alttaki bantta kimin getirdiği
  * ("Çadır, Mert getiriyor" + "Kimin getirdiğini duymak için iki kez dokun").
  */
-function KisiHapi({ m, kisi, benim, ad, degisir, onPress }: { m: CantaMaddesi; kisi: CantaKisi | undefined; benim: boolean; ad: string; degisir: boolean; onPress: () => void }) {
+function KisiHapi({ m, kisi, benim, ad, degisir, ayrildi = false, onPress }: { m: CantaMaddesi; kisi: CantaKisi | undefined; benim: boolean; ad: string; degisir: boolean; ayrildi?: boolean; onPress: () => void }) {
   const etiket = benim ? t('canta.v37.hapSen', { ad: m.ad }) : t('canta.v37.hapKisi', { ad: m.ad, kisi: ad });
   const icerik = (
     <>
@@ -269,7 +271,8 @@ function KisiHapi({ m, kisi, benim, ad, degisir, onPress }: { m: CantaMaddesi; k
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={etiket}
-      accessibilityHint={degisir ? t('canta.v37.hapIpucu') : t('canta.v37.hapKilitliIpucu')}
+      // #1032 KK2: getiren gezide değilse dokunuş eşyayı boşaltır; ipucu bunu söyler.
+      accessibilityHint={degisir ? t('canta.v37.hapIpucu') : ayrildi ? t('canta.v37.hapAyrildiIpucu') : t('canta.v37.hapKilitliIpucu')}
       onPress={onPress}
       hitSlop={{ top: 8, bottom: 8 }}
       style={({ pressed }) => [...stil, pressed && { opacity: 0.7 }]}
