@@ -75,6 +75,7 @@ import { gizliyleSiradakiId, gunIlerlemesi, gunIlerlemesiEtiketi } from '@/featu
 import { bacakAnahtari, useBacakModlari, useBacakModuKaydet, useDurakGuncelle, useGunGuncelle, useSiraYaz, varislariTemizle, type MatrisNoktasi } from '@/features/program/sorgular';
 import { gunDuraklari, saatKisa, useGunProgrami, useSimdi } from '@/features/program/useProgram';
 import { useProgramVerisi } from '@/features/program/useProgramVerisi';
+import { UYARI_SATIRI_EN_COK_SATIR, UYARI_SATIRI_MIN, uyariSatiriPayi } from '@/features/program/uyariSatiri';
 import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
 import { geziyeGit } from '@/features/gezi/gezinti';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
@@ -750,6 +751,8 @@ function ProgramSekmesi({
   // Kart ekranda (mekan paneli açıkken kart çizilmez).
   const geziKartiGorunur = geziKartiAcik && !seciliMekan;
   const [geziKartiH, setGeziKartiH] = useState(0);
+  // #1025 KK4: uyarı satırının ölçülen yüksekliği (büyük yazıda iki satır).
+  const [uyariSatiriH, setUyariSatiriH] = useState(UYARI_SATIRI_MIN);
   // Çıkar'ın ve günün (#905) Geri al bantları: haritada gezi kartı açıkken kartın üstünde, yoksa sekme çubuğunun üstünde.
   const geriAlBandiAlt = harita && geziKartiAcik ? 12 + (geziKartiH || GEZI_KARTI_TAHMINI) + 8 : 80;
   // #871: yalnız kartın yüksekliği (Konumum hariç) — harita alt dolgusu (Google logosu kartın üstünde).
@@ -1138,13 +1141,17 @@ function ProgramSekmesi({
       : verisi.matrisHata
         ? t(verisi.matrisSiniri ? 'yerler.gunlukSinir' : 'program.yuruyusHata')
         : yolCizgisiNotu;
-  const ustUyari = (haritaUyarisi ? 20 : 0) + (hata ? 20 : 0) + (bugun && izin === 'reddedildi' ? 66 : 0); // #242: izin uyarısı 44 pt düğmeli satır + 6 üst boşluk
+  const ustUyari = (haritaUyarisi ? uyariSatiriPayi(uyariSatiriH) : 0) + (hata ? 20 : 0) + (bugun && izin === 'reddedildi' ? 66 : 0); // #242: izin uyarısı 44 pt düğmeli satır + 6 üst boşluk
   const govde = (yukseklik: number) =>
     panel === 'katli' || !gun || !prog ? null : (
       <>
         {haritaUyarisi ? (
-          // #926 KK4: yer tek satıra göre ayrılır (ustUyari 20 pt).
-          <Text style={s.uyariMetin} numberOfLines={1}>
+          // #1025 KK4: büyük yazıda iki satıra inebilir; liste payı ölçülen yükseklik (en az 20 pt).
+          <Text
+            style={[s.uyariMetin, { minHeight: UYARI_SATIRI_MIN }]}
+            numberOfLines={UYARI_SATIRI_EN_COK_SATIR}
+            onLayout={(e) => setUyariSatiriH(e.nativeEvent.layout.height)}
+          >
             {haritaUyarisi}
           </Text>
         ) : null}
