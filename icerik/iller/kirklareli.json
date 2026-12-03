@@ -1,7 +1,7 @@
 {
   "il": "Kırklareli",
   "slug": "kirklareli",
-  "guncelleme": "2026-11-24",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -197,7 +197,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 3,
-      "neden": "Yeniden yapılmış üç Neolitik evli açık hava müzesi; gitmeden Kırklareli Müzesi'ne sorun"
+      "neden": "Yeniden yapılmış üç Neolitik evli açık hava müzesi; gitmeden Kırklareli Müzesi'ne sorun",
+      "place_id": "ChIJHxrjZldTp0ARfeDGgBK0TXg"
     },
     {
       "sira": 17,
@@ -319,6 +320,157 @@
       "merkeze_km": 48,
       "neden": "Antik tiyatronun hemen üstünde, Bizans surlarından kalan kale",
       "place_id": "ChIJKSbi7Z2coEARojN69Z0QeXo"
+    },
+    {
+      "sira": 27,
+      "ad": "Kırklareli Atatürk Evi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Atatürk'ün Selanik'te doğduğu evin Yayla Mahallesi'nde yapılmış birebir kopyası",
+      "place_id": "ChIJOZCR6hRTp0ARFstYs2xQeN0"
+    },
+    {
+      "sira": 28,
+      "ad": "Hızırbey Hamamı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Külliyenin 14. yüzyıldan kalan çifte hamamı hâlâ işliyor; kadın ve erkek bölümü ayrı",
+      "place_id": "ChIJ9TBPlmpTp0ARfMY-UjcEIzc"
+    },
+    {
+      "sira": 29,
+      "ad": "Ali Rıza Efendi Kültür Evi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Balkan göçmenlerinin giysi ve eşyaları; karşıdaki parkta Mübadele anıtı durur",
+      "place_id": "ChIJZUieYBRTp0ARMRFfAwjXAAc"
+    },
+    {
+      "sira": 30,
+      "ad": "Birtat Köftecisi",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Müzenin karşısındaki köfteci; köftenin yanına ekmek, sos ve sebze gelir",
+      "place_id": "ChIJxfmmvkFTp0ARUctQSjCsWr8"
+    },
+    {
+      "sira": 31,
+      "ad": "Kırk Şehitler Anıtı",
+      "kategori": "manzara",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Şehre adını veren Kırklar Tepesi'nde, 40 akıncı için kırk mermer sütunlu 1952 anıtı",
+      "place_id": "ChIJRYdNnj9Tp0ARohgw8gWIV-Q"
+    },
+    {
+      "sira": 32,
+      "ad": "Kapan Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Karacaibrahim'de 1640'ta yapılan kesme taş cami; 2007'de aslına uygun onarıldı",
+      "place_id": "ChIJm0bGlEFTp0ARggaLSltwVM4"
+    },
+    {
+      "sira": 33,
+      "ad": "Hızırbey Camii Çeşmesi (Alman Çeşmesi)",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "1913–14'te bitirilen dört cepheli, kırmızı-beyaz mermer çeşme; avlu duvarının köşesinde",
+      "place_id": "ChIJfXAqmGpTp0ARvVyMjySPY3o"
+    },
+    {
+      "sira": 34,
+      "ad": "Yayla Parkı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "yavas",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Rum evli Yayla Mahallesi'nin yaşlı ağaçlı parkı; çay bahçesinde mola yerin",
+      "place_id": "ChIJJYb2khRTp0ARiuDdyb1-Xw0"
+    },
+    {
+      "sira": 35,
+      "ad": "Şevket Dingiloğlu Parkı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Mustafa Kemal Bulvarı'nın ucunda havuzlu, çınarlı park; kentlinin oturup sohbet ettiği yer",
+      "place_id": "ChIJRXiAL0BTp0ARchoetCEsVuU"
+    },
+    {
+      "sira": 36,
+      "ad": "Karahıdır Göleti",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 6,
+      "neden": "Merkezin batısında ormanla çevrili gölet; olta balıkçılığı ve piknik için gidilir",
+      "place_id": "ChIJQX9P0GdUp0ARaSwiSUOs3GE"
+    },
+    {
+      "sira": 37,
+      "ad": "Kırklareli Millet Bahçesi",
+      "kategori": "aktivite",
+      "amaclar": [
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 2,
+      "neden": "Yürüyüş yolu, oyun alanı ve çardakları olan geniş park; hafta sonları kalabalık",
+      "place_id": "ChIJb0EZj3xTp0ARu1cHZ3VXII8"
+    },
+    {
+      "sira": 38,
+      "ad": "Kırklareli Barajı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 5,
+      "neden": "1998'de açılan, 6 km²'lik göl oluşturan baraj; şehrin hemen doğusunda",
+      "place_id": "ChIJgyEw39isoEAR49O00qj1B-o"
     }
   ]
 }
