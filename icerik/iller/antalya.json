@@ -1,7 +1,7 @@
 {
   "il": "Antalya",
   "slug": "antalya",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -658,6 +658,20 @@
       "merkeze_km": 1,
       "neden": "Demirci ve bakırcıların hâlâ tezgâh başında olduğu eski zanaat çarşısı",
       "place_id": "ChIJe78iUQOQwxQRxC8KDeCTD1E"
+    },
+    {
+      "sira": 50,
+      "ad": "Antalya Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Konyaaltı",
+      "merkeze_km": 3,
+      "neden": "Perge'den çıkan heykeller ve 2011'de geri dönen Yorgun Herakles'in üst yarısı burada",
+      "osm": "way/435948613",
+      "place_id": "ChIJsVVnQzqQwxQRcGRvVaiTVnw"
     }
   ]
 }
