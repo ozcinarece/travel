@@ -12,6 +12,7 @@ import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
 import { AdimOnerilenler } from '@/components/sihirbaz/AdimOnerilenler';
 import type { IlYeri } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
+import { hafifOnbellek } from '@/features/yerler/api';
 import { t } from '@/i18n';
 
 import boluIl from '../../../../icerik/iller/bolu.json';
@@ -231,5 +232,31 @@ describe('#1056 KK3: geziyle ilgili her yer haritada', () => {
     fireEvent.press(screen.getByTestId('v33-kart-kapat'));
     act(() => mockHarita.son.onPinBas?.('m:test-google-2'));
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
+  });
+  it('inceleme O1: bölge seçiliyken listedeki (satırda gizli) yerin tikli pinine dokunmak bölgeyi "Tüm Bolu"ya sıfırlamaz, yalnız kartı açar', () => {
+    const havuz = [{ id: 'm7', place_id: 'bolu-7', primary_type: null, lat: 40.399, lng: 30.783, default_minutes: 60 }] as never;
+    ciz({ havuz });
+    olc();
+    fireEvent.press(screen.getByText(/^Göynük · \d+$/));
+    const oncekiListe = listeVerisi().map((y) => y.place_id);
+    expect(oncekiListe).not.toContain('bolu-7');
+    expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+    act(() => mockHarita.son.onPinBas?.('o:bolu-7'));
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Göynük');
+    // Bölge Göynük'te kalır: "Tüm Bolu" seçilmez, liste aynı (Göynük'ün satırları).
+    expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+    expect(listeVerisi().map((y) => y.place_id)).toEqual(oncekiListe);
+  });
+
+  it('inceleme K1: önerilerde olmayan listedeki yerin adı bellekteki yer önbelleğinden (yeni istek yok); yoksa adsız', () => {
+    jest.spyOn(hafifOnbellek, 'oku').mockImplementation((id: string) => (id === 'test-google-2' ? ({ place_id: id, ad: 'Örnek Müze' } as never) : undefined));
+    const havuz = [
+      { id: 'm2', place_id: 'test-google-2', primary_type: 'museum', lat: 40.74, lng: 31.61, default_minutes: 60 },
+      { id: 'm3', place_id: 'test-google-3', primary_type: 'cafe', lat: 40.741, lng: 31.611, default_minutes: 60 },
+    ] as never;
+    ciz({ havuz });
+    expect(pinler().find((p) => p.id === 'm:test-google-2')?.hapMetin).toBe('Örnek Müze');
+    expect(pinler().find((p) => p.id === 'm:test-google-3')?.hapMetin).toBe('');
+    expect(pinler().find((p) => p.id === 'm:test-google-3')?.erisim).toBe(t('kesfet.v39.listedeAdsiz'));
   });
 });
