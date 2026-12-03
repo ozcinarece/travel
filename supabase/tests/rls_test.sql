@@ -8938,6 +8938,43 @@ begin
   assert public.gezi_alinma_sayisi('33333333-3333-4333-8333-000000000001') = o.alinma, '#995 KK4: gezinin alınma sayısı değişmez';
 end $$;
 
+-- #1001 KK2: ana sayfa "en çok alınan" seçimi test hesabının alımlarını saymaz. Test hesabı, şu an birinci olmayan
+-- yayındaki bir geziyi birinciden daha çok kez alır; seçim değişmez. Denetim: aynı alımları normal hesap yapınca değişir.
+reset role;
+select public.ana_sayfa_en_cok_alinan() as ilk_1001 \gset
+select g.id as rakip_1001
+  from public.geziler g join public.sehirler s on s.id = g.sehir_id
+  where g.yayin and s.yayin and (g.yayin_at is null or g.yayin_at <= now()) and g.id <> :'ilk_1001'
+  order by g.created_at limit 1 \gset
+-- Birinciyi geçmeye yetecek alım sayısı: son 30 gündeki en yüksek gezi_alindi sayısının bir fazlası.
+select coalesce(max(n), 0) + 1 as adet_1001
+  from (select count(*) as n from public.olaylar where tur = 'gezi_alindi' and created_at > now() - interval '30 days' group by hedef_id) x \gset
+select set_config('test.rakip_1001', :'rakip_1001', false), set_config('test.ilk_1001', :'ilk_1001', false),
+  set_config('test.adet_1001', :'adet_1001', false);
+set role authenticated;
+select pg_temp.as_user(:T995);
+insert into public.olaylar (tur, hedef_id, meta)
+  select 'gezi_alindi', current_setting('test.rakip_1001')::uuid, jsonb_build_object('seyahat', 'test-' || i)
+  from generate_series(1, current_setting('test.adet_1001')::int) i;
+do $$ begin
+  assert (select count(*) from public.olaylar where tur = 'gezi_alindi' and meta ->> 'seyahat' like 'test-%')
+    = current_setting('test.adet_1001')::int, '#1001 KK2: test hesabının alımları yazıldı';
+end $$;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$ begin
+  assert public.ana_sayfa_en_cok_alinan() = current_setting('test.ilk_1001')::uuid,
+    format('#1001 KK2: test hesabının %s alımı "en çok alınan"ı değiştirmez', current_setting('test.adet_1001'));
+end $$;
+select pg_temp.as_user(:N995);
+insert into public.olaylar (tur, hedef_id, meta)
+  select 'gezi_alindi', current_setting('test.rakip_1001')::uuid, jsonb_build_object('seyahat', 'normal-' || i)
+  from generate_series(1, current_setting('test.adet_1001')::int) i;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$ begin
+  assert public.ana_sayfa_en_cok_alinan() = current_setting('test.rakip_1001')::uuid,
+    '#1001 KK2 denetim: aynı alımları normal hesap yapınca "en çok alınan" değişir';
+end $$;
+
 -- Temizlik: test olmayan hesapta hiçbir şey silmez.
 select pg_temp.as_user(:N995);
 do $$ begin
