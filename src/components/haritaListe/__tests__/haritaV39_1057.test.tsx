@@ -12,9 +12,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Profiler, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
+import * as WebBrowser from 'expo-web-browser';
+
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { t } from '@/i18n';
 
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve({ type: 'opened' })) }));
 jest.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: async () => ({ data: null, error: null }) } } }));
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
 jest.mock('@/lib/erisimOdagi', () => ({ erisimOdagi: () => undefined }));
@@ -345,6 +348,31 @@ describe('#1057 KK3: dolu küçük kart', () => {
     expect(ON_AC).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId('v33-kart-ayrinti'));
     expect(ON_AC).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'p1' }));
+  });
+
+  it('yazarın Google sayfası geldiyse atıf satırı bağlantı (görünüm aynı, 44 pt dokunma): tarayıcıda açılır; https değilse dokunulmaz', () => {
+    const uri = 'https://ornek.test/yazar-1';
+    mockTamYer.mockImplementation((id) => ({ data: id === 'p1' ? { ...TAM, fotolar: [{ ad: 'places/x/photos/y', yazar: 'Örnek Yazar', yazar_uri: uri }] } : undefined }));
+    kur();
+    markerBas(koordinat('Kökez Çarşısı'));
+    const baglanti = screen.getByTestId('v39-kart-foto-atif-baglanti');
+    expect(baglanti.props.accessibilityRole).toBe('link');
+    expect(baglanti.props.accessibilityLabel).toBe(t('kapak.erisimGoogleBaglanti', { atif: t('kapak.erisimGoogle', { yazar: 'Örnek Yazar' }) }));
+    expect(14 + baglanti.props.hitSlop.top + baglanti.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
+    const atif = screen.getByTestId('v39-kart-foto-atif');
+    expect(atif).toHaveTextContent('Foto: Örnek Yazar · Google');
+    expect(atif.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(atif.props.style)).toEqual(expect.objectContaining({ fontSize: 11, lineHeight: 14, color: '#5B6178' }));
+    fireEvent.press(baglanti);
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(uri);
+  });
+
+  it('yazar bağlantısı https değilse ya da yoksa atıf düz metin (dokunulmaz)', () => {
+    mockTamYer.mockImplementation((id) => ({ data: id === 'p1' ? { ...TAM, fotolar: [{ ad: 'places/x/photos/y', yazar: 'Örnek Yazar', yazar_uri: 'javascript:alert(1)' }] } : undefined }));
+    kur();
+    markerBas(koordinat('Kökez Çarşısı'));
+    expect(screen.queryByTestId('v39-kart-foto-atif-baglanti')).toBeNull();
+    expect(screen.getByTestId('v39-kart-foto-atif')).toHaveTextContent('Foto: Örnek Yazar · Google');
   });
 
   it('fotoğrafın yazarı yoksa atıf "Foto: Google"; yüklenirken (gri kutu) atıf satırı yok', () => {

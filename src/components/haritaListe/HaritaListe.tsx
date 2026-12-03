@@ -22,6 +22,7 @@
 // (stil `haritadan`), önerilerimiz üstte. Listede önerilerin altında "Yakındaki diğer yerler" (`DigerYerlerBolumu`): bölge
 // seçiliyken ve liste o bölüme kaydırılınca bir kez istenir (Edge Function Nearby, en dar maske; aynı bölge + sekme tek çağrı),
 // sekme iki bölümü de süzer, önerilerde ya da listede olan yer tekrar çıkmaz. Yerler yalnız ekranda (PRD §7).
+import * as WebBrowser from 'expo-web-browser';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type AccessibilityActionEvent, type FlatList } from 'react-native';
 import { GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
@@ -39,6 +40,7 @@ import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
 import { Foto } from '@/components/ui/Foto';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
+import { googleYazarBaglantisi } from '@/features/icerik/kapakAtfi';
 import { useKonum } from '@/features/konum/useKonum';
 import { acikDurumu } from '@/features/mekan/panel';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
@@ -1133,9 +1135,10 @@ function KonumumDugmesi33({ onPress, izinYok, yukleniyor }: { onPress: () => voi
 
 /**
  * #1057 KK3 (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39`; v33 `Harita_v33_Secili` kartının yerine): dolu küçük yer
- * kartı — tutamak; solda 72 pt fotoğraf (köşe 12, sağ altta "Google" 9 px beyaz %85; Google'ın fotoğrafı yalnız ekranda, bellekte:
- * `Foto` → `memory`, PRD §7); sağında ad 18/800 + 28 pt ✕ dairesi (#F6F7FA), "kategori · otele km · süre" 13 #5B6178, açık / kapalı
- * 13 ("Açık" 700 Başarı, " · 18.00'e kadar · ~1 sa gezilir" 500 #5B6178); altında bizim "neden" cümlemiz 14 Gece (satır 19; il
+ * kartı — tutamak; solda 72 pt fotoğraf (köşe 12; Google'ın fotoğrafı yalnız ekranda, bellekte: `Foto` → `memory`, PRD §7); sağında ad 18/800 + 28 pt ✕ dairesi (#F6F7FA), "kategori · otele km · süre" 13 #5B6178, açık / kapalı
+ * 13 ("Açık" 700 Başarı, " · 18.00'e kadar · ~1 sa gezilir" 500 #5B6178); fotoğraf–bilgi satırının altında tam genişlikte
+ * "Foto: {yazar} · Google" 11/14 #5B6178, tek satır (taşarsa "…"; yazarın Google sayfası geldiyse dokununca tarayıcıda açılır,
+ * dokunma alanı 44 pt; fotoğraf yoksa satır yok); altında bizim "neden" cümlemiz 14 Gece (satır 19; il
  * listesinden, Google yerinde yok); en altta turuncu "+ Ekle" (46 pt, köşe 23, 16/800 Gece) ve "Ayrıntı" (1,5 pt Lacivert kenar,
  * 15/800). Kart içeriği kadar yüksek (sabit yükseklik yok; sayfa kartın ölçüsünü alır). Büyük sayfa yalnız "Ayrıntı" ya da yukarı
  * çekmeyle. KK9 (v33): açılınca ekran okuyucu odağı ada. Fotoğraf, açık / kapalı ve fotoğraf atfı kartın mevcut `tam-yer`
@@ -1156,6 +1159,8 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
   // #1057 K1: çevrimdışıyken (sorgu duraklatıldı) gri kutu sonsuza dek kalmasın: yer açılmaz.
   const fotoYukleniyor = !tam.data && !tam.isError && tam.fetchStatus !== 'paused';
   const yazar = tam.data?.fotolar?.[0]?.yazar?.trim() || null;
+  const yazarBaglantisi = googleYazarBaglantisi(yazar, tam.data?.fotolar?.[0]?.yazar_uri);
+  const atifMetni = yazar ? t('kesfet.v39.fotoAtif', { yazar }) : t('kesfet.v39.fotoAtifYazarsiz');
   const gezme = gezmeSuresiMetni(tam.data?.primary_type ?? yer.primary_type ?? null);
   const neden = yer.neden?.trim() || null;
   return (
@@ -1214,9 +1219,23 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
         </View>
         {/* Kanvas `Harita_v39_Kart`: fotoğraf–bilgi satırının altında tam genişlikte "Foto: {yazar} · Google" (11/14 #5B6178, taşarsa
             üç nokta); fotoğraf yoksa satır yok. Ekran okuyucu yazarı fotoğrafın etiketinden okur. */}
-        {fotoUri ? (
-          <Text testID="v39-kart-foto-atif" style={s.kartFotoAtif} numberOfLines={1} accessible={false} importantForAccessibility="no">
-            {yazar ? t('kesfet.v39.fotoAtif', { yazar }) : t('kesfet.v39.fotoAtifYazarsiz')}
+        {fotoUri && yazar && yazarBaglantisi ? (
+          <Pressable
+            testID="v39-kart-foto-atif-baglanti"
+            accessibilityRole="link"
+            accessibilityLabel={t('kapak.erisimGoogleBaglanti', { atif: t('kapak.erisimGoogle', { yazar }) })}
+            onPress={() => {
+              WebBrowser.openBrowserAsync(yazarBaglantisi).catch(() => {});
+            }}
+            hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }}
+            style={s.kartFotoAtifKap}>
+            <Text testID="v39-kart-foto-atif" style={s.kartFotoAtifMetin} numberOfLines={1}>
+              {atifMetni}
+            </Text>
+          </Pressable>
+        ) : fotoUri ? (
+          <Text testID="v39-kart-foto-atif" style={[s.kartFotoAtifKap, s.kartFotoAtifMetin]} numberOfLines={1} accessible={false} importantForAccessibility="no">
+            {atifMetni}
           </Text>
         ) : null}
         {neden && !bekliyor ? (
@@ -1388,7 +1407,8 @@ const s = StyleSheet.create({
   kartFoto: { width: 72, height: 72, borderRadius: 12, overflow: 'hidden', flexShrink: 0 },
   kartFotoGorsel: { width: 72, height: 72 },
   kartFotoIskelet: { backgroundColor: haritaV37.iskelet },
-  kartFotoAtif: { marginTop: -4, fontFamily: yazi.normal, fontSize: 11, lineHeight: 14, color: haritaV39.fotoAtif },
+  kartFotoAtifKap: { marginTop: -4 },
+  kartFotoAtifMetin: { fontFamily: yazi.normal, fontSize: 11, lineHeight: 14, color: haritaV39.fotoAtif },
   kartMetin: { flex: 1, minWidth: 0, gap: 2 },
   kartAdSatir: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   kartAd: { flexShrink: 1, fontFamily: yazi.ekstra, fontSize: 18, color: renk.metin },

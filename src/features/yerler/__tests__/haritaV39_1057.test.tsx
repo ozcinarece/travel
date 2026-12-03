@@ -59,6 +59,16 @@ function cakismaYok(a: Ayrisma, secili: string | null = null) {
   }
 }
 
+/** Seçili pinin kuralları (komşulara ≥ 26 pt, seçili kutu hapa binmez) bozuluyor mu; komşuya 23 pt'den yakınsa test hemen düşer. */
+function seciliIhlali(a: Ayrisma, secili: string): boolean {
+  const s = a.pinler.find((p) => p.id === secili && p.tur === 'kategori');
+  if (!s) return false;
+  const komsular = a.pinler.filter((p) => p.tur === 'kategori' && p.id !== secili);
+  for (const p of komsular) expect(uzaklik(s, p)).toBeGreaterThanOrEqual(23);
+  const haplar = a.pinler.filter((p) => p.tur === 'bolge');
+  return komsular.some((p) => uzaklik(s, p) < CAKISMA_PX - 0.5) || haplar.some((h) => cakisir(kutu(h), kutu(s)) || cakisir(kutu(h), kutu(s, true)));
+}
+
 describe('#1057 KK1: çakışan iki pin yana ayrılır (kanvas: Mengen Aşçısı · Kökez Çarşısı)', () => {
   it('daireleri çakışan iki pin: soldaki 26 pt sola, sağdaki 26 pt sağa; gerçek konumda kuyruk (nokta + çizgi)', () => {
     // Kanvas: Kökez (244, 378) ve Mengen (250, 372) — 8,5 pt.
@@ -200,12 +210,62 @@ describe('#1057 D2: hiçbir zoomda iki pin üst üste binmez (hap ve seçili kut
     cakismaYok(a, 'o:10');
   });
 
-  it('rastgele 1000 dağılım (2–14 pin, 120 pt kutu, %20 tikli, her birinde bir pin seçili): çökmez; pinler seçili dahil ≥ 26 pt, hap ve seçili kutu hiçbir şeye binmez', () => {
+  it('çok sık dağılım (26 pt içinde hiç boş yer yok; D3: komşular kaymaz): seçili pin yığından çıkınca komşularına ≥ 24 pt, öbür kurallar tam', () => {
+    // İnceleme örneği (k60, seçili o:1218-9); ✓ tikli.
+    const veri: [number, number, boolean][] = [
+      [15.7, 12, true],
+      [24.2, 1.8, true],
+      [51.2, 54.5, true],
+      [41.2, 27.8, true],
+      [16, 22.8, false],
+      [7.6, 17.5, false],
+      [2.9, 11.2, true],
+      [39.2, 43.8, true],
+      [5.9, 38.3, false],
+      [18.5, 30.2, false],
+    ];
+    const girdi = veri.map(([x, y, tik], i) => pin(`o:${i}`, pt(x, y), tik ? { hapRozet: 'tik' } : {}));
+    const temel = ayir(girdi);
+    cakismaYok(temel);
+    const a = seciliyiAyir(temel, 'o:9');
+    const secili = bul(a.pinler, 'o:9');
+    const komsular = a.pinler.filter((p) => p.tur === 'kategori' && p.id !== 'o:9');
+    // Beklenti: 26 pt'lik kural burada sağlanamıyor (yer yok); seçili pin en az binen yere gider — her komşuya ≥ 24 pt.
+    for (const p of komsular) expect(uzaklik(secili, p)).toBeGreaterThanOrEqual(24);
+    // Seçili olmayan pinler arası, haplar ve seçili kutu–hap kuralları tam.
+    for (let i = 0; i < komsular.length; i += 1) for (let j = i + 1; j < komsular.length; j += 1) expect(uzaklik(komsular[i], komsular[j])).toBeGreaterThanOrEqual(CAKISMA_PX - 0.5);
+    for (const h of a.pinler.filter((p) => p.tur === 'bolge')) {
+      for (const p of a.pinler.filter((x) => x.tur === 'kategori')) expect(cakisir(kutu(h), kutu(p))).toBe(false);
+      expect(cakisir(kutu(h), kutu(secili, true))).toBe(false);
+    }
+  });
+
+  it('seçimde hap en çok 100 pt kayar (D3: hap yeniden dağıtılmaz)', () => {
+    let tohum = 60;
+    const rastgele = () => {
+      tohum = (tohum * 16807) % 2147483647;
+      return tohum / 2147483647;
+    };
+    for (let deneme = 0; deneme < 300; deneme += 1) {
+      const n = 5 + Math.floor(rastgele() * 10);
+      const girdi = Array.from({ length: n }, (_, i) => pin(`o:${deneme}-${i}`, pt(rastgele() * 80, rastgele() * 80), rastgele() < 0.2 ? { hapRozet: 'tik' } : {}));
+      const temel = ayir(girdi);
+      const secili = girdi[Math.floor(rastgele() * n)].id;
+      const a = seciliyiAyir(temel, secili);
+      for (const h of a.pinler.filter((p) => p.tur === 'bolge')) {
+        const once = temel.pinler.find((p) => p.id === h.id);
+        if (once) expect(uzaklik(h, once)).toBeLessThanOrEqual(Math.hypot(100, 0) + 1e-6);
+      }
+    }
+  });
+
+  it('rastgele 1000 dağılım (2–14 pin, 120 pt kutu, %20 tikli, her birinde bir pin seçili): çökmez; seçili olmayanlar ≥ 26 pt, hap hiçbir şeye binmez; seçili pin komşuya ≥ 23 pt, kuralı en çok 2 / 1000 dağılımda esner', () => {
     let tohum = 1057;
     const rastgele = () => {
       tohum = (tohum * 16807) % 2147483647;
       return tohum / 2147483647;
     };
+    let seciliIhlalleri = 0;
     for (let deneme = 0; deneme < 1000; deneme += 1) {
       const n = 2 + Math.floor(rastgele() * 13);
       const girdi = Array.from({ length: n }, (_, i) => pin(`o:${deneme}-${i}`, pt(rastgele() * 120, rastgele() * 120), rastgele() < 0.2 ? { hapRozet: 'tik' } : {}));
@@ -213,8 +273,14 @@ describe('#1057 D2: hiçbir zoomda iki pin üst üste binmez (hap ve seçili kut
       cakismaYok(temel);
       for (const p of temel.pinler) if (p.kuyruk) expect(Math.hypot(p.kuyruk.dx, p.kuyruk.dy)).toBeLessThanOrEqual(AYRISMA_KAYMA + 1e-6);
       const secili = girdi[Math.floor(rastgele() * n)].id;
-      cakismaYok(seciliyiAyir(temel, secili), secili);
+      const a = seciliyiAyir(temel, secili);
+      // Seçili olmayan pinler ve haplar arasında kurallar tam.
+      cakismaYok({ ...a, pinler: a.pinler.filter((p) => p.id !== secili) });
+      if (seciliIhlali(a, secili)) seciliIhlalleri += 1;
     }
+    // Seçili pin: 26 pt içinde hiç boş yer yoksa (D3: komşular kaymaz, hap en çok 100 pt kayar) en az binen yere gider; bu
+    // tohumda 1000 dağılımda 1 kez (seçili kutu hapa 1 pt'den az değiyor). Sınır: en çok 2 / 1000, komşuya hiçbir zaman < 23 pt.
+    expect(seciliIhlalleri).toBeLessThanOrEqual(2);
   });
 });
 

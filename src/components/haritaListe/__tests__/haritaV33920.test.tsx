@@ -203,7 +203,7 @@ describe('#920 Harita v33', () => {
     mockTamYer.mockReturnValue({ data: { acik: true, kapanis: '20:00' } });
     kur();
     pinBas('o:p1');
-    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/^Açık · 20.00'ye kadar · ~45 dk gezilir$/);
+    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/^Açık · 20\.00'ye kadar · ~45 dk gezilir$/);
     expect(mockTamYer).toHaveBeenCalledWith('p1', 'Europe/Istanbul');
   });
 
@@ -277,7 +277,7 @@ describe('#920 Harita v33', () => {
     mockTamYer.mockReturnValue({ data: { acik: true, kapanis: '20:00' } });
     kur();
     pinBas('o:p1');
-    const ek = screen.getByText(/· 20.00'ye kadar/);
+    const ek = screen.getByText(/· 20\.00'ye kadar/);
     expect(StyleSheet.flatten(ek.props.style)).toEqual(expect.objectContaining({ fontFamily: 'Figtree_500Medium', color: '#5B6178' }));
   });
 });
