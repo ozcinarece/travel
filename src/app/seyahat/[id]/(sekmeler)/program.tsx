@@ -312,6 +312,12 @@ function ProgramSekmesi({
   const yerEkleyeGidildi = useRef(false);
   // #1060: güne dokunarak açılan düzenleme görünümü (harita + liste) gün detayının yerini aldı; aynı kurallarla kapanır (#667 KK3, #672).
   const gundenAcildi = useRef(false);
+  // Aynı bilgi render için (gündeyken açılış odak kartı açılmaz; liste görünür kalır). Haritadan çıkınca sıfırlanır.
+  const [gundenAcik, setGundenAcik] = useState(false);
+  const gundenAcikYap = useCallback((v: boolean) => {
+    gundenAcildi.current = v;
+    setGundenAcik(v);
+  }, []);
   const [puanDurakId, setPuanDurakId] = useState<string | null>(null);
   const [listeMenuAcik, setListeMenuAcik] = useState(false);
   // #56 §2: günün oteli alt sayfası.
@@ -978,8 +984,11 @@ function ProgramSekmesi({
         : undefined,
       bosluk: x.bosluk ? t('program.liste.bosluk', { dk: x.bosluk.dk, saat: saatEkli(x.bosluk.saat, 'bulunma') }) : null,
       // #1060 KK2: gün detayındaki kapalı uyarısı (#582 KK3 ile aynı kural) sıralama satırında da.
-      kapali:
-        m && !atlandi && !konumsuzHal(m) && !(prog?.bugun && x.durum === 'gecildi') && !d?.completed_at ? (kapaliUyarisi(gun?.date ?? null, periyotlari(m))?.kisa ?? null) : null,
+      ...(() => {
+        const k = m && !atlandi && !konumsuzHal(m) && !(prog?.bugun && x.durum === 'gecildi') && !d?.completed_at ? kapaliUyarisi(gun?.date ?? null, periyotlari(m)) : null;
+        const tasinabilir = !!k && !!gun && !!m && tasinabilirGunler(gunler, gun.id, periyotlari(m)).length > 0;
+        return { kapali: k?.kisa ?? null, kapaliUzun: k?.uzun ?? null, onBaskaGuneTasi: tasinabilir && d ? () => setGunSecDurak(d) : null };
+      })(),
     };
   });
   // #101: açık bacağın seçenekleri (yürüme matris/rota, araba rota `drive_seconds` — yoksa yükleniyor/kestirim) ve başlığı.
@@ -1243,7 +1252,7 @@ function ProgramSekmesi({
   // #140 KK8: saate göre odak — açılışta (bir kez) gezi gününde buradasın / sıradaki durağın kartı öne gelir (kamera kayar);
   // plan gününde ilk durağın kartı açılır (harita günü sığdırmaya devam eder).
   const [odakAcildi, setOdakAcildi] = useState(false);
-  if (harita && !odakAcildi && kartlar.length > 0 && prog) {
+  if (harita && !odakAcildi && !gundenAcik && kartlar.length > 0 && prog) {
     setOdakAcildi(true);
     const k = odakKarti(kartlar, prog.bugun);
     if (k) {
@@ -1360,7 +1369,8 @@ function ProgramSekmesi({
     alt: [a.ilKategori ? kategoriAdi(a.ilKategori) : kategoriEtiketi(a.tip), a.mesafeM !== null ? mesafeMetni(Math.round(a.mesafeM / 10) * 10) : null].filter(Boolean).join(' · '),
   }));
   const haritayiAc = () => {
-    gundenAcildi.current = false;
+    // ⋯ "Sırayı düzenle" gün görünümünün içinden seçilirse görünüm gün görünümü olarak kalır (#667 KK3 kuralı sürer).
+    if (!harita) gundenAcikYap(false);
     setHaritaGezidenAcildi(false);
     setGorunum('harita');
   };
@@ -1369,7 +1379,7 @@ function ProgramSekmesi({
     setPanel('tam');
   };
   const haritaKapat = useCallback(() => {
-    gundenAcildi.current = false;
+    gundenAcikYap(false);
     setKartDurakId(null);
     setAcikBacak(null);
     setPanel('katli');
@@ -1378,7 +1388,7 @@ function ProgramSekmesi({
       setHaritaGezidenAcildi(false);
       geziyeGit(seyahat.id);
     }
-  }, [haritaGezidenAcildi, seyahat.id]);
+  }, [haritaGezidenAcildi, seyahat.id, gundenAcikYap]);
   // Android geri tuşu haritadan listeye döner.
   useEffect(() => {
     if (!harita) return;
@@ -1399,13 +1409,13 @@ function ProgramSekmesi({
     if (!karar.kapat) return;
     setGunDetayi(false);
     if (gundenAcildi.current) {
-      gundenAcildi.current = false;
+      gundenAcikYap(false);
       setKartDurakId(null);
       setAcikBacak(null);
       setPanel('katli');
       setGorunum('liste');
     }
-  }, []);
+  }, [gundenAcikYap]);
   useFocusEffect(useCallback(() => () => olayaGore({ tur: 'cikis' }), [olayaGore]));
   const sekmeGezinme = useNavigation();
   useEffect(() => {
@@ -1463,11 +1473,10 @@ function ProgramSekmesi({
     setGunHapiMekanId(null);
     setKartDurakId(null);
     setAcikBacak(null);
-    // Açılışta ilk durağın kartı açılmaz: kart açıkken liste gizlenir (#140 KK8 yalnız haritaya doğrudan açılışta).
-    setOdakAcildi(true);
     haritayiAc();
     setPanel('yari');
-    gundenAcildi.current = true;
+    // Açılışta ilk durağın kartı açılmaz (kart açıkken liste gizlenir); #140 KK8 odak kartı yalnız haritaya doğrudan açılışta.
+    gundenAcikYap(true);
   };
   // KK3: "+ Doldur" Yer ekle'yi o gün seçili açar (#534 KK7 ile aynı bağlam).
   const doldur = (gunId: string) => {
