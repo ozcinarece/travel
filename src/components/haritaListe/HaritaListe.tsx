@@ -1166,9 +1166,6 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
           {fotoUri ? (
             <View testID="v39-kart-foto" style={s.kartFoto} accessible accessibilityRole="image" accessibilityLabel={yazar ? t('kapak.erisimGoogle', { yazar }) : t('kapak.atifGoogleYazarsiz')}>
               <Foto source={{ uri: fotoUri }} style={s.kartFotoGorsel} contentFit="cover" accessible={false} />
-              <Text style={s.kartFotoAtif} accessible={false}>
-                {t('kesfet.v39.fotoAtif')}
-              </Text>
             </View>
           ) : fotoYukleniyor ? (
             <View testID="v39-kart-foto-iskelet" style={[s.kartFoto, s.kartFotoIskelet]} />
@@ -1207,7 +1204,7 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
                 {acik ? <Text style={acik.acik ? s.acik : s.kapali}>{acik.acik ? t('mekan.acik') : t('mekan.kapali')}</Text> : null}
                 {/* Kanvas: " · 18.00'e kadar · ~1 sa gezilir" 500 #5B6178. */}
                 <Text style={s.acikEk}>
-                  {acik?.acik && acik.kapanis ? ` · ${saatEkli(acik.kapanis, 'yonelme')} ${t('mekan.panel.kadar')}` : ''}
+                  {acik?.acik && acik.kapanis ? ` · ${saatEkli(acik.kapanis, 'yonelme', '.')} ${t('mekan.panel.kadar')}` : ''}
                   {acik && !acik.acik && acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: acik.acilis.saat })}` : ''}
                   {acik ? ` · ${gezme}` : gezme}
                 </Text>
@@ -1215,6 +1212,13 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
             ) : null}
           </View>
         </View>
+        {/* Kanvas `Harita_v39_Kart`: fotoğraf–bilgi satırının altında tam genişlikte "Foto: {yazar} · Google" (11/14 #5B6178, taşarsa
+            üç nokta); fotoğraf yoksa satır yok. Ekran okuyucu yazarı fotoğrafın etiketinden okur. */}
+        {fotoUri ? (
+          <Text testID="v39-kart-foto-atif" style={s.kartFotoAtif} numberOfLines={1} accessible={false} importantForAccessibility="no">
+            {yazar ? t('kesfet.v39.fotoAtif', { yazar }) : t('kesfet.v39.fotoAtifYazarsiz')}
+          </Text>
+        ) : null}
         {neden && !bekliyor ? (
           <Text testID="v39-kart-neden" style={s.kartNeden}>
             {neden}
@@ -1384,7 +1388,7 @@ const s = StyleSheet.create({
   kartFoto: { width: 72, height: 72, borderRadius: 12, overflow: 'hidden', flexShrink: 0 },
   kartFotoGorsel: { width: 72, height: 72 },
   kartFotoIskelet: { backgroundColor: haritaV37.iskelet },
-  kartFotoAtif: { position: 'absolute', right: 4, bottom: 3, fontFamily: yazi.normal, fontSize: 9, color: haritaV39.fotoAtif },
+  kartFotoAtif: { marginTop: -4, fontFamily: yazi.normal, fontSize: 11, lineHeight: 14, color: haritaV39.fotoAtif },
   kartMetin: { flex: 1, minWidth: 0, gap: 2 },
   kartAdSatir: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   kartAd: { flexShrink: 1, fontFamily: yazi.ekstra, fontSize: 18, color: renk.metin },

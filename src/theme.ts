@@ -141,13 +141,13 @@ export const haritaV38 = {
 
 /**
  * #1057 Harita v39 (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39`): çakışan pinler yana ayrılınca gerçek konumda
- * kalan 6 pt nokta ve pine uzanan 1,5 pt çizgi (`kuyruk`, çizgi %60 opak); küçük kartın fotoğrafındaki "Google" atfı (9 px beyaz
- * %85).
+ * kalan 6 pt nokta ve pine uzanan 1,5 pt çizgi (`kuyruk`, çizgi %60 opak); küçük kartta fotoğrafın altındaki "Foto: {yazar} ·
+ * Google" atfı (11/14 #5B6178).
  */
 export const haritaV39 = {
   kuyruk: '#2B3245',
   kuyrukCizgiOpaklik: 0.6,
-  fotoAtif: 'rgba(255,255,255,0.85)',
+  fotoAtif: '#5B6178',
 } as const;
 
 /**

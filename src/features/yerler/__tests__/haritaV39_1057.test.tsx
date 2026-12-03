@@ -43,9 +43,12 @@ function kutu(p: HaritaPini, secili = false): Kutu {
   const r = KATEGORI_PIN.cap / 2;
   return { x1: x - r, y1: y - r, x2: x + r, y2: y + r };
 }
-/** Çakışma denetimi: kategori pinleri birbirinden ≥ 26 pt, hiçbir pin ya da hap başka bir hapa binmez; seçili kutu hapa binmez. */
+/**
+ * Çakışma denetimi: kategori pinleri (seçili dahil) birbirinden ≥ 26 pt, hiçbir pin ya da hap başka bir hapa binmez; seçili kutu
+ * hapa binmez.
+ */
 function cakismaYok(a: Ayrisma, secili: string | null = null) {
-  const yerler = a.pinler.filter((p) => p.tur === 'kategori' && p.id !== secili);
+  const yerler = a.pinler.filter((p) => p.tur === 'kategori');
   const haplar = a.pinler.filter((p) => p.tur === 'bolge');
   for (let i = 0; i < yerler.length; i += 1) for (let j = i + 1; j < yerler.length; j += 1) expect(uzaklik(yerler[i], yerler[j])).toBeGreaterThanOrEqual(CAKISMA_PX - 0.5);
   for (const h of haplar) {
@@ -169,15 +172,43 @@ describe('#1057 D2: hiçbir zoomda iki pin üst üste binmez (hap ve seçili kut
     expect(a.yiginlar.get(hapId)).toHaveLength(5);
   });
 
-  it('rastgele 300 dağılım (2–14 pin, 120 pt kutu, her birinde bir pin seçili): pinler ≥ 26 pt, hap ve seçili kutu hiçbir şeye binmez', () => {
+  it('tikli pin olan kalabalıkta çökmez (yelpaze tikli pine çarpınca grup adı birleşim-bul kökü): hepsi ayrık, tikliler hapa girmez', () => {
+    // Ürün (PR #1074): `abcca5c3`'te `localeCompare` undefined ile çöküyordu.
+    const girdi = [
+      pin('o:0', pt(54, 50)),
+      pin('o:2', pt(69, 89)),
+      pin('o:3', pt(64, 52), { hapRozet: 'tik' }),
+      pin('o:4', pt(85, 112), { hapRozet: 'tik' }),
+      pin('o:5', pt(118, 22)),
+      pin('o:8', pt(18, 59)),
+      pin('o:10', pt(79, 102)),
+    ];
+    const a = ayir(girdi);
+    cakismaYok(a);
+    for (const id of ['o:3', 'o:4']) expect(a.pinler.some((p) => p.id === id && p.tur === 'kategori')).toBe(true);
+    for (const p of girdi) cakismaYok(seciliyiAyir(a, p.id), p.id);
+  });
+
+  it('seçili pin yığından çıkınca komşuya binmez (yukarısı dolu: o:9 26 pt yukarı-solda; eskiden 16,6 pt)', () => {
+    // Ürün (PR #1074): seçili o:10 yukarı çıkıp (77, 40)'a düşüyor, komşu o:9 (70, 25).
+    const yigin = [71, 74, 80, 83].map((x, i) => pin(`o:p${i}`, pt(x, 66)));
+    const temel = ayir([...yigin, pin('o:10', pt(77, 66)), pin('o:9', pt(70, 25))]);
+    expect(temel.pinler.find((p) => p.tur === 'bolge')!.etiket).toBe('5');
+    const a = seciliyiAyir(temel, 'o:10');
+    expect(uzaklik(bul(a.pinler, 'o:10'), bul(a.pinler, 'o:9'))).toBeGreaterThanOrEqual(CAKISMA_PX);
+    expect(Math.hypot(bul(a.pinler, 'k:o:10').kuyruk!.dx, bul(a.pinler, 'k:o:10').kuyruk!.dy)).toBeLessThanOrEqual(AYRISMA_KAYMA + 1e-6);
+    cakismaYok(a, 'o:10');
+  });
+
+  it('rastgele 1000 dağılım (2–14 pin, 120 pt kutu, %20 tikli, her birinde bir pin seçili): çökmez; pinler seçili dahil ≥ 26 pt, hap ve seçili kutu hiçbir şeye binmez', () => {
     let tohum = 1057;
     const rastgele = () => {
       tohum = (tohum * 16807) % 2147483647;
       return tohum / 2147483647;
     };
-    for (let deneme = 0; deneme < 300; deneme += 1) {
+    for (let deneme = 0; deneme < 1000; deneme += 1) {
       const n = 2 + Math.floor(rastgele() * 13);
-      const girdi = Array.from({ length: n }, (_, i) => pin(`o:${deneme}-${i}`, pt(rastgele() * 120, rastgele() * 120)));
+      const girdi = Array.from({ length: n }, (_, i) => pin(`o:${deneme}-${i}`, pt(rastgele() * 120, rastgele() * 120), rastgele() < 0.2 ? { hapRozet: 'tik' } : {}));
       const temel = ayir(girdi);
       cakismaYok(temel);
       for (const p of temel.pinler) if (p.kuyruk) expect(Math.hypot(p.kuyruk.dx, p.kuyruk.dy)).toBeLessThanOrEqual(AYRISMA_KAYMA + 1e-6);

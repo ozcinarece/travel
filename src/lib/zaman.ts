@@ -70,14 +70,17 @@ const BULUNMA_ON = ['da', 'da', 'de', 'da', 'ta', 'de'];
 const YONELME_BIR = ['a', 'e', 'ye', 'e', 'e', 'e', 'ya', 'ye', 'e', 'a'];
 const YONELME_ON = ['a', 'a', 'ye', 'a', 'a', 'ye'];
 
-/** "HH:MM" + kesme + ek: `bulunma` (-de/-da/-te/-ta) ya da `yonelme` (-e/-a/-ye/-ya). */
-export function saatEkli(hhmm: string, tur: 'bulunma' | 'yonelme'): string {
+/**
+ * "HH:MM" + kesme + ek: `bulunma` (-de/-da/-te/-ta) ya da `yonelme` (-e/-a/-ye/-ya). `ayrac: '.'` saati noktayla yazar
+ * ("18.00'e"; #1057 kanvas `Harita_v39_Kart`).
+ */
+export function saatEkli(hhmm: string, tur: 'bulunma' | 'yonelme', ayrac: ':' | '.' = ':'): string {
   const [s, d] = hhmm.split(':').map(Number);
   const n = d ? d : s % 24;
   const bir = n % 10;
   const on = Math.floor(n / 10) % 10;
   const ek = tur === 'bulunma' ? (bir || !on ? BULUNMA_BIR[bir] : BULUNMA_ON[on]) : bir || !on ? YONELME_BIR[bir] : YONELME_ON[on];
-  return `${hhmm}'${ek}`;
+  return `${ayrac === '.' ? hhmm.replace(':', '.') : hhmm}'${ek}`;
 }
 
 /**

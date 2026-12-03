@@ -679,7 +679,8 @@
     "v39": {
       "listedeAdsiz": "Listendeki yer",
       "gezilir": "~{sure} gezilir",
-      "fotoAtif": "Google"
+      "fotoAtif": "Foto: {yazar} · Google",
+      "fotoAtifYazarsiz": "Foto: Google"
     },
     "v32": {
       "kumeEtiket": "{ad}, {n} yer, yakınlaştırmak için dokun"

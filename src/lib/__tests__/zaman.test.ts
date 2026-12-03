@@ -84,4 +84,8 @@ describe('saatEkli (#140)', () => {
     expect(saatEkli('14:06', 'yonelme')).toBe("14:06'ya");
     expect(saatEkli('15:20', 'yonelme')).toBe("15:20'ye");
   });
+  it("#1057: noktalı yazım (kanvas \"18.00'e kadar\"); ek aynı", () => {
+    expect(saatEkli('18:00', 'yonelme', '.')).toBe("18.00'e");
+    expect(saatEkli('09:30', 'bulunma', '.')).toBe("09.30'da");
+  });
 });
