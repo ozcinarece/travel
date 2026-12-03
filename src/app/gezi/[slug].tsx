@@ -64,7 +64,8 @@ type Yer = { anahtar: string; place_id: string; ad: string; primary_type: string
 export default function GeziEkrani() {
   // #803: paylaş linkinden (`/r/h/{slug}`) gelişte `paylasim=1` (açılış olayı), girişten sonra dönüşte `al=1` (çekmece açık).
   // #809 KK+2: `link=1` linkten açıldı (`hazirGeziHedefi`); yoksa uygulama içinden (Gezilerim, Ara, Kaydettiklerim, Rehber).
-  const { slug, al, paylasim, link } = useLocalSearchParams<{ slug: string; al?: string; paylasim?: string; link?: string }>();
+  // #1058 (#574): "Nasıl bir gezi?"den yol arkadaşıyla gelişte `arkadas` (virgüllü kimlikler); "Seyahatime al" onlara davet gönderir.
+  const { slug, al, paylasim, link, arkadas } = useLocalSearchParams<{ slug: string; al?: string; paylasim?: string; link?: string; arkadas?: string }>();
   const gezi = useGezi(slug);
   const gezinme = useNavigation();
   const rota = useRoute();
@@ -514,6 +515,7 @@ export default function GeziEkrani() {
             gezi={g}
             kimlik={kimlik}
             ilkHedefId={tasinan?.seyahatId ?? hedef?.id ?? null}
+            arkadas={tasinan ? undefined : arkadas}
             seciciAcik={!!tasinan}
             onSeyahatSec={tasinan ? (id) => void tasi(tasinan, id) : undefined}
             onKapat={() => {

@@ -31,6 +31,10 @@ export const kurRenk = {
   cizgi: '#E4E7EE',
   acikMavi: '#C9D2F2',
   beyaz: '#FFFFFF',
+  /** #1058 (`Kur_v39_Nereye`): Nereye listesinde vurgulu (ilk) satırın zemini. */
+  seciliSatir: '#EEF3FF',
+  /** #1058: Nereye satırının konum ikonu kutusu (vurgulu satırda beyaz). */
+  kutuZemin: '#F6F7FA',
 } as const;
 
 /** Kanvas: arkadaş yüzlerinin zemini ve harfi sırayla (A #152A6B/beyaz, M #C9D2F2/#152A6B, D #E3F4EC/#0E7A52). */

@@ -43,17 +43,6 @@ export function sehirEslesmesi(sorgu: string, sehirler: readonly Pick<Sehir, 'id
   return { tam, sehirler: tam ? [tam] : sehirler.filter((s) => sade(s.ad).startsWith(q)) };
 }
 
-/** Lacivert satırdaki ve başlıktaki şehir adı: yalnız tam eşleşmede rehberli şehrin adı, yoksa yazılan metin (kırpılmış). */
-export function sehirAdi(sorgu: string, tam: Pick<Sehir, 'ad'> | undefined): string {
-  return tam?.ad ?? sorgu.trim();
-}
-
-/** KK3: eşleşen şehirlerin hazır gezileri (şehir kimliğiyle; Keşfet sırası). Her harfte süzülür. */
-export function sehirGezileri<T extends Pick<AkisGezisi, 'sehir_id'>>(geziler: readonly T[], sehirler: readonly Pick<Sehir, 'id'>[]): T[] {
-  const idler = new Set(sehirler.map((x) => x.id));
-  return geziler.filter((g) => idler.has(g.sehir_id));
-}
-
 /** KK3: arkadaşların o şehirdeki rotaları — tam eşleşmede şehrin adı, yoksa yazılanla başlayan şehir etiketi. Boş metinde hepsi. */
 export function arkadasRotalari(paylasimlar: readonly ArkadasPaylasimi[], sorgu: string, tam: Pick<Sehir, 'ad'> | undefined): ArkadasPaylasimi[] {
   const q = sade(sorgu);

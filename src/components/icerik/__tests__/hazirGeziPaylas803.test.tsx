@@ -67,9 +67,16 @@ jest.mock('@/features/icerik/fotolar', () => ({
 }));
 jest.mock('@/features/icerik/mekanBilgileri', () => ({ useIcerikMekanlari: () => ({ mekan: () => undefined, foto: () => null }) }));
 jest.mock('@/components/icerik/GeziPlani', () => ({ GeziPlani: () => null }));
+// #1058: "Seyahatime al"a giden yol arkadaşları (`arkadas`) sayfadan okunur.
+const mockGeziAlProps = jest.fn((_p: { arkadas?: string }) => undefined);
 jest.mock('@/components/icerik/GeziAl', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { GeziAl: (p: { acik?: boolean }) => (p.acik === false ? null : <View testID="gezi-al" />) };
+  return {
+    GeziAl: (p: { acik?: boolean; arkadas?: string }) => {
+      mockGeziAlProps(p);
+      return p.acik === false ? null : <View testID="gezi-al" />;
+    },
+  };
 });
 // Harita bölümündeki geri ve paylaş daireleri (görünüm HazirGeziHaritasi'nda; burada yalnız geri çağrılar).
 jest.mock('@/components/icerik/HazirGeziHaritasi', () => {
@@ -141,5 +148,23 @@ describe('#803 hazır gezi ekranı', () => {
     mockRouter.geriVar = true;
     fireEvent.press(screen.getByLabelText('harita-geri'));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('#1058 (#574) arkadaşla geliş', () => {
+  it('"Nasıl bir gezi?"den gelen `arkadas` "Seyahatime al"a iletilir; arkadaşsız açılışta boş', async () => {
+    mockParam.arkadas = 'u1,u2';
+    const { unmount } = render(<GeziEkrani />);
+    fireEvent.press(screen.getByText(t('gezi.al')));
+    await act(async () => {});
+    expect(screen.getByTestId('gezi-al')).toBeTruthy();
+    expect(mockGeziAlProps).toHaveBeenLastCalledWith(expect.objectContaining({ arkadas: 'u1,u2' }));
+    unmount();
+    delete mockParam.arkadas;
+    mockGeziAlProps.mockClear();
+    render(<GeziEkrani />);
+    fireEvent.press(screen.getByText(t('gezi.al')));
+    await act(async () => {});
+    expect(mockGeziAlProps).toHaveBeenLastCalledWith(expect.objectContaining({ arkadas: undefined }));
   });
 });

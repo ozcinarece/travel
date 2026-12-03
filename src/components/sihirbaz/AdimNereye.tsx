@@ -1,5 +1,5 @@
 // #98 KK2 → #139 (kanvas 4): 1. adım "Nereye gidiyorsun?" — arama kutusunda seçili şehir Gece çip (×), altında "ÖNERİLER"
-// hap çipleri (rehberi hazır şehirler), "SEYAHAT ADI" otomatik ("{Şehir} Gezisi") + Değiştir.
+// hap çipleri (rehberi hazır şehirler; #1058 KK3: yalnız şehir seçilmemişken), "SEYAHAT ADI" otomatik ("{Şehir} Gezisi") + Değiştir.
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -116,28 +116,25 @@ export function AdimNereye({ sehir, onSehir, ad, onerilenAd, onAd, sehirler, ilk
         </View>
       ) : null}
 
-      {/* KK2: "ÖNERİLER" küçük hap çipler (rehberi hazır şehirler); "+ Şehir ekle / yakında" kartı yok. */}
-      {!listeAcik && sehirler && sehirler.length > 0 ? (
+      {/* KK2: "ÖNERİLER" küçük hap çipler (rehberi hazır şehirler); "+ Şehir ekle / yakında" kartı yok. #1058 KK3: şehir seçiliyken
+          gösterilmez (çip şehri eklemiyor, değiştiriyordu); şehri değiştirmek için kutudaki ×. */}
+      {!sehir && !listeAcik && sehirler && sehirler.length > 0 ? (
         <View style={{ gap: 10 }}>
           <Text style={s.etiket}>{t('sihirbaz.nereye.oneriler')}</Text>
           <View style={s.oneriler}>
-            {sehirler.map((k, i) => {
-              const secili = sehir?.ad === k.ad;
-              return (
-                <Pressable
-                  key={k.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: secili }}
-                  disabled={!!mesgul || secili}
-                  onPress={() => karoSec(k)}
-                  style={({ pressed }) => [s.oneri, secili && s.oneriSecili, pressed && { opacity: 0.6 }]}>
-                  <View style={[s.oneriIkon, { backgroundColor: secili ? renk.anaAcik : ONERI_ZEMINLERI[i % ONERI_ZEMINLERI.length] }]}>
-                    {mesgul === k.id ? <ActivityIndicator color={renk.ana} /> : secili ? <Ikon ad="tik" boyut={14} renk={renk.ana} kalinlik={3} /> : <Text style={s.oneriHarf}>{k.ad.charAt(0).toLocaleUpperCase('tr')}</Text>}
-                  </View>
-                  <Text style={[s.oneriMetin, secili && { color: renk.ana }]}>{k.ad}</Text>
-                </Pressable>
-              );
-            })}
+            {sehirler.map((k, i) => (
+              <Pressable
+                key={k.id}
+                accessibilityRole="button"
+                disabled={!!mesgul}
+                onPress={() => karoSec(k)}
+                style={({ pressed }) => [s.oneri, pressed && { opacity: 0.6 }]}>
+                <View style={[s.oneriIkon, { backgroundColor: ONERI_ZEMINLERI[i % ONERI_ZEMINLERI.length] }]}>
+                  {mesgul === k.id ? <ActivityIndicator color={renk.ana} /> : <Text style={s.oneriHarf}>{k.ad.charAt(0).toLocaleUpperCase('tr')}</Text>}
+                </View>
+                <Text style={s.oneriMetin}>{k.ad}</Text>
+              </Pressable>
+            ))}
           </View>
           <Text style={s.not}>{t('sihirbaz.nereye.onerilerNot')}</Text>
         </View>
@@ -206,7 +203,6 @@ const s = StyleSheet.create({
   etiket: { fontFamily: yazi.ekstra, fontSize: 12, letterSpacing: 0.5, color: renk.ikincil },
   oneriler: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   oneri: { height: minDokunma, paddingLeft: 6, paddingRight: 14, borderRadius: kose.cip, borderWidth: 1.5, borderColor: renk.ayrac, backgroundColor: renk.zemin, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  oneriSecili: { backgroundColor: renk.yuzey, borderColor: renk.yuzey, opacity: 0.5 },
   oneriIkon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   oneriHarf: { ...baslikStili(14), color: renk.ana },
   oneriMetin: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },

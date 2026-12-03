@@ -33,6 +33,24 @@ export async function icerikSehirSecimi(k: Pick<Sehir, 'ad' | 'lat' | 'lng' | 'p
   return sehirSecimi(o.place_id, k.ad, o.ikincil, oturum);
 }
 
+/**
+ * #1058 KK2: "Nereye" listesinde rehberli olmayan il ya da ilçe → seçim. Adıyla Autocomplete (cities), ilk öneri, sonra hafif
+ * yer (saat dilimi, ülke kodu); tek oturum. `girdi` ilçede il adıyla ("Mudurnu, Bolu"); seyahatin adı `ad`.
+ * Liste yalnız Türkiye'nin il ve ilçeleri: aramaya ", Türkiye" eklenir; dönen şehir Türkiye'de değilse seçim yapılmaz (hata;
+ * çağıran ad yedeğine, Nereye'de aranmışa düşer). Ülke sınırı olmadan "Van", "Kars" gibi kısa adlarda ilk öneri yurt dışı olabilir.
+ */
+export async function adlaSehirSecimi(ad: string, girdi: string = ad): Promise<SehirSecimi> {
+  const oturum = yeniOturumJetonu();
+  const [o] = await otomatikTamamla({ girdi: `${girdi}, ${TURKIYE}`, oturum, tur: 'cities', limit: 1 });
+  if (!o) throw new Error('öneri yok');
+  const secim = await sehirSecimi(o.place_id, ad, o.ikincil, oturum);
+  if (secim.country_code !== 'TR') throw new Error('Türkiye dışı');
+  return secim;
+}
+
+/** `adlaSehirSecimi` arama metnine eklenen ülke (Google'a giden girdi; ekranda görünmez). */
+const TURKIYE = 'Türkiye';
+
 export function useIcerikSehirSecimi(sehir: Sehir | undefined) {
   return useQuery({
     queryKey: ['sihirbaz', 'sehir', sehir?.id],
