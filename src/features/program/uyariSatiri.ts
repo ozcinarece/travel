@@ -7,8 +7,10 @@ export function uyariSatiriPayi(olculen: number | null | undefined): number {
   return olculen != null && olculen > UYARI_SATIRI_MIN ? Math.ceil(olculen) : UYARI_SATIRI_MIN;
 }
 
+export type HaritaUyarisiAnahtari = 'program.yuruyusYolSinir' | 'program.yuruyusYolHata' | 'yerler.gunlukSinir' | 'program.yuruyusHata' | 'program.yolCizgisiHata';
+
 /** #926 KK4 / #1025 KK3: Plan haritası uyarı satırının metin anahtarı (yoksa null). */
-export function haritaUyarisiAnahtari(d: { matrisHata: boolean; matrisSiniri: boolean; yolCizgisiHata: boolean }): string | null {
+export function haritaUyarisiAnahtari(d: { matrisHata: boolean; matrisSiniri: boolean; yolCizgisiHata: boolean }): HaritaUyarisiAnahtari | null {
   if (d.matrisHata && d.yolCizgisiHata) return d.matrisSiniri ? 'program.yuruyusYolSinir' : 'program.yuruyusYolHata';
   if (d.matrisHata) return d.matrisSiniri ? 'yerler.gunlukSinir' : 'program.yuruyusHata';
   return d.yolCizgisiHata ? 'program.yolCizgisiHata' : null;
