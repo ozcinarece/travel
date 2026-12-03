@@ -85,11 +85,20 @@ Koşu **web** uygulamasıdır (react-native-web + Google Maps JavaScript API). A
   - "Kişi": sihirbazdaki "Kimlerle?" satırı yalnız arkadaşı olan hesapta çıkar; adım `atlandi` olur.
   - "Başkasına ata": atanacak üye yok; adım `atlandi` olur.
 
-## Maliyet
-Koşu başına tahmini Google kullanımı:
-- Birkaç Maps JS harita yüklemesi: Gezi üst haritası, sihirbaz ve Yer ekle haritası, Plan haritası.
-- Yer önerileri ve kart için birkaç yer isteği.
-- Plan rotası için birkaç rota isteği.
-- Şehir içeriğimizde yoksa birkaç otomatik tamamlama isteği.
+## Maliyet (#1001 KK1)
+Koşu başına Google kullanımı. Bütün istekler gerçek web anahtarı ve gerçek Edge Function'lar üzerinden gider.
 
-Gerçek sayılar her koşunun `ozet.json › google` alanında ve iş özetindedir. Önerilen sıklık: günde bir koşu.
+| Kalem | Tahmin (Maliyet-Güvenlik) | İlk gerçek koşu (koşu 5, `ozet.json › google`) |
+|---|---|---|
+| Maps JS harita yüklemesi (Gezi üst haritası, sihirbaz, Yer ekle, Plan) | 4–6 | 0 (aşağıdaki nota bakın) |
+| Yer isteği (`places-*`, `resolve-link`) | 10–25 | 3 |
+| Rota isteği (`route-*`) | 3–6 | 0 |
+| Otomatik tamamlama (şehir içeriğimizde yoksa) | birkaç | 2 |
+
+- **Tutar:** koşu başına ≲ 0,5 $; günde bir koşuyla ayda ≲ 15 $.
+- **Koşu 5'in sayıları alt sınırdır.** Senaryo 3, 5, 6 ve 7'deki adımların çoğu seçici hatasıyla başarısız oldu (18 hata); bu adımlar istek yapmadı. Senaryo 4'te gün haritası ve rota çizgisi adımı `tamam` olduğu hâlde `maps_js` ve `rota` 0 göründü. `maps_js` harita sayısını değil Maps JS betiğinin yüklenmesini sayar (sayfa başına en çok 1); harita yüklemesi ve rota için tahmin kullanılır.
+- Senaryolar düzelip tam bir koşu alınınca bu tablo o koşunun `ozet.json`'uyla güncellenir.
+- Gerçek sayılar her koşunun `ozet.json › google` alanında ve iş özetindedir. Önerilen sıklık: günde bir koşu.
+
+## Bilinen risk: başkasının verisi silinebilir (#1001 KK3)
+Gerçek bir kullanıcı test gezisine katılırsa `test_gezilerini_temizle()` o kişinin o gezideki verisini de siler; olasılık düşüktür, çünkü paylaşım ve davet bağlantıları ekranda bulanık, `ozet.json`'da maskelidir.
