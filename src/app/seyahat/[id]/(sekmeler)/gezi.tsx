@@ -327,7 +327,7 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
 
   // ---------------------------------------------------------------- gezinti
   // Her istekte yeni `n`; önceki isteğin anahtarları (otel, gün, plan hazır, çip) açıkça boşaltılır (parametre birleşmesin).
-  const BOS_ISTEK = { program: { gun: '', otel: '', planKuruldu: '', davet: '', harita: '' }, kesfet: { cip: '', cekmece: '', gun: '' } };
+  const BOS_ISTEK = { program: { gun: '', otel: '', planKuruldu: '', davet: '', harita: '', duzenle: '' }, kesfet: { cip: '', cekmece: '', gun: '' } };
   const sekme = (ad: 'program' | 'kesfet', params: Record<string, string> = {}) =>
     router.navigate({ pathname: `/seyahat/[id]/(sekmeler)/${ad}`, params: { id: seyahat.id, ...BOS_ISTEK[ad], ...params, n: String(Date.now()) } });
   const plan = (params: Record<string, string> = {}) => sekme('program', params);
@@ -774,7 +774,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
             ) : null}
             <View style={s.bolum}>
               <BolumBasligi baslik={t('seyahatV7.gunler')} baglanti={gunSatirlari.length > GUN_SINIRI ? t('seyahatV7.planiAc') : undefined} onBaglanti={() => plan()} />
-              <GunlerV7 satirlar={gunSatirlari.slice(0, GUN_SINIRI)} onGun={(gun) => plan({ gun })} />
+              {/* #1089: gün kartı Plan'daki gibi düzenleme görünümünü açar (bugün hariç; o gün detayı). */}
+              <GunlerV7 satirlar={gunSatirlari.slice(0, GUN_SINIRI)} onGun={(gun) => plan({ gun, duzenle: '1' })} />
               <ListemSatiriV7 alt={gunsuz > 0 ? t('seyahatV7.listemGunsuz', { n: gunsuz }) : null} onPress={() => listemiAc()} />
               {/* #869 KK10: gezi öncesi modunda görünür çanta girişi (bitmiş gezide yok). */}
               {mod === 'plan' ? <CantaGirisi seyahatId={seyahat.id} /> : null}

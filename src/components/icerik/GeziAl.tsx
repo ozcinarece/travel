@@ -91,9 +91,11 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
   const davetEt = async (seyahatId: string): Promise<KimlerleKisi[]> => {
     if (!arkadasla) return [];
     const kisiler = kimlerle.secilenler;
-    if (kisiler.length === 0) return [];
+    // #1083 KK7: kimlikler `kimlerleSecilenIdleri`'nden; arkadaş listesi henüz gelmediyse girişteki kişiler atlanmaz.
+    const idler = kimlerle.secilenIdleri;
+    if (idler.length === 0) return [];
     try {
-      await davetGonder.mutateAsync({ tripId: seyahatId, kisiler: kisiler.map((k) => k.id) });
+      await davetGonder.mutateAsync({ tripId: seyahatId, kisiler: idler });
       return kisiler;
     } catch {
       Alert.alert(t('genel.hataBaslik'), t('genel.hataMetin'));

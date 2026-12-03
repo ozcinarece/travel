@@ -10,8 +10,17 @@ import type { Sehir } from '@/lib/tipler';
 /** Listede en çok bu kadar satır (kanvas: hazır geziler ilk ekranda görünsün). */
 export const SATIR_EN_COK = 5;
 
-/** Alt satırdaki öneri adı sayısı ("Abant, Gölcük, Yedigöller…"). */
-export const ONERI_ADI_EN_COK = 3;
+/**
+ * Alt satırdaki öneri adı sayısı (#1083 KK8, kanvas `Kur_v39_Nereye`: "Abant, Gölcük, Yedigöller, Mudurnu"). Satıra sığmazsa
+ * sonda "…" (satır tek satır, kuyruğu kesilir).
+ */
+export const ONERI_ADI_EN_COK = 4;
+
+/** #1083 KK9: hazır gezi kartının alt satırındaki durak adı sayısı ("Abant, Gölcük, Kökez Çarşısı · 9 durak"). */
+export const DURAK_ADI_EN_COK = 3;
+
+/** #1083 KK3: satır çözülürken çarkın en uzun dönme süresi; dolunca ad Nereye'de aranmış olarak açılır. */
+export const COZUM_SURESI_MS = 10_000;
 
 type RehberSehri = Pick<Sehir, 'id' | 'ad' | 'slug'>;
 
@@ -118,8 +127,38 @@ export function kisaAd(ad: string, ilAdi?: string | null): string {
   return kisa;
 }
 
-/** Alt satırdaki ilk öneri adları, kısa ("Abant, Gölcük, Yedigöller"); daha fazlası varsa "…" ile. */
+/**
+ * Alt satırdaki ilk öneri adları, kısa ("Abant, Gölcük, Yedigöller, Mudurnu"). #1083 KK8: kanvastaki gibi 4 ad, sonda "…" yok;
+ * satıra sığmazsa satır kendisi "…" ile kesilir.
+ */
 export function oneriAdlari(liste: readonly { ad: string }[], ilAdi?: string | null): string {
-  const adlar = liste.slice(0, ONERI_ADI_EN_COK).map((y) => kisaAd(y.ad, ilAdi));
-  return adlar.join(', ') + (liste.length > ONERI_ADI_EN_COK ? '…' : '');
+  return liste
+    .slice(0, ONERI_ADI_EN_COK)
+    .map((y) => kisaAd(y.ad, ilAdi))
+    .join(', ');
+}
+
+/** #1083 KK9: hazır gezi kartının ilk durak adları, kısa ("Abant, Gölcük, Kökez Çarşısı"); durak adı yoksa boş. */
+export function durakAdlari(adlar: readonly string[] | undefined, ilAdi?: string | null): string {
+  return (adlar ?? [])
+    .slice(0, DURAK_ADI_EN_COK)
+    .map((ad) => kisaAd(ad, ilAdi))
+    .join(', ');
+}
+
+/** Süre aşılınca `Error('zaman-asimi')` ile düşen söz (#1083 KK3: satır çözülürken çark 10 sn'den uzun dönmez). */
+export function zamanAsimiyla<T>(soz: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((coz, red) => {
+    const zamanlayici = setTimeout(() => red(new Error('zaman-asimi')), ms);
+    soz.then(
+      (x) => {
+        clearTimeout(zamanlayici);
+        coz(x);
+      },
+      (e: unknown) => {
+        clearTimeout(zamanlayici);
+        red(e);
+      },
+    );
+  });
 }
