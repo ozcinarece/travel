@@ -10,6 +10,7 @@ import { BackHandler } from 'react-native';
 import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
 import { PlanCubugu } from '@/components/sihirbaz/PlanCubugu';
 import type { IlYeri } from '@/features/icerik/ilOnerileri';
+import { gunDolulugu } from '@/features/sihirbaz/planKur';
 import { t } from '@/i18n';
 
 // #975: bu dosyanın küçük il listesi bölge haplarını sınar; 6 yer eşiği (`EN_AZ_BOLGE_YERI`) `haritaV24.test.ts`'de.
@@ -292,8 +293,12 @@ describe('#835 sihirbaz il listesi (v24)', () => {
       />,
     );
     expect(r.getByText(t('sihirbaz.onerilenler.ozetYer', { n: 3 }))).toBeTruthy();
-    // #1038 KK1: ondalık oran yok; "{dolu} / {toplam} sa" (2 gün × 8 sa), ekran okuyucu da aynı metni okur.
-    expect(r.getByText('9 / 16 sa')).toBeTruthy();
+    // #1038 KK1: ondalık oran yok; "{dolu} / {toplam} sa" (2 gün × 8 sa). Ekran okuyucu görünen metni okur: öğe erişilebilirlik
+    // ağacında (gizli değil; getByText gizlileri bulmaz) ve görünen metni ezen ayrı bir etiket yok.
+    const saatMetni = r.getByText('9 / 16 sa');
+    expect(saatMetni.props.accessibilityLabel).toBeUndefined();
+    expect(saatMetni.props.accessibilityElementsHidden).toBeFalsy();
+    expect(saatMetni.props.importantForAccessibility).not.toBe('no-hide-descendants');
     expect(r.queryByText(/günün/)).toBeNull();
     expect(r.getAllByTestId('kategori-ikonu', { includeHiddenElements: true })).toHaveLength(2);
     fireEvent.press(r.getByRole('button', { name: t('sihirbaz.onerilenler.planiKur') }));
@@ -314,6 +319,24 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     r.rerender(cubuk({ gun: 2, dolu: 2, saat: 18, cubuklar: [1, 1] }, 6));
     expect(r.getByText(t('sihirbaz.onerilenler.ozetDolulukTam', { gun: 2 }))).toBeTruthy();
     expect(r.queryByText(/ sa$/)).toBeNull();
+  });
+
+  // Uçtan uca: gunDolulugu → PlanCubugu. Bugünkü davranışın belgesi (kapasite Ürün kararı bekliyor, #1049): metnin toplamı gün
+  // × 8 sa, tam dolu eşiği gün × 9 sa (GUN_KAPASITESI_DK, ondalık 1,95'ten yuvarlanır). 2 günde 960–1052 dk arası "16–18 / 16 sa",
+  // 1053 dk'dan itibaren "2 gün dolu".
+  it.each([
+    [960, '16 / 16 sa'],
+    [989, '16 / 16 sa'],
+    [990, '17 / 16 sa'],
+    [1049, '17 / 16 sa'],
+    [1050, '18 / 16 sa'],
+    [1052, '18 / 16 sa'],
+    [1053, '2 gün dolu'],
+  ])('#1038 KK1 sınır: 2 gün, seçim %i dk → "%s"', (dk, beklenen) => {
+    const secim = [{ id: 'a', lat: 40.7, lng: 31.6, dakika: dk }];
+    const d = gunDolulugu(secim, 2);
+    render(<PlanCubugu ozet={{ mekan: 1, bolge: 1, saat: 0 }} doluluk={{ gun: 2, ...d }} v24={{ secilenler: [{ id: 'a', tip: 'park' }] }} onPlaniKur={jest.fn()} onHaritayaGec={jest.fn()} />);
+    expect(screen.getByText(beklenen)).toBeTruthy();
   });
 
   it('3: 360 px ya da büyük yazıda doluluk ikinci satıra iner, 390 px tek satır', () => {
