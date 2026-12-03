@@ -303,10 +303,25 @@ export function HaritaListe(p: Props) {
   // #965: görünen alan aynı yerleri gösterdikçe aynı dizi — kaydırma liste ve alt sayfayı yeniden çizdirmez.
   const alanda = useAyniDizi(useMemo(() => alandakiler(gecenler, bolge), [gecenler, bolge]));
   // #1038 KK2: hap sayısı = o hap seçiliyken listedeki öneri sayısı (liste başlığıyla aynı fonksiyon, `oneriSayisi`).
-  const haplar = useMemo(() => bolgeHapSatiri({ bolgeler, gecenler, ilAdi, elle, alanSayisi: oneriSayisi(alanda, listede), listede }), [bolgeler, gecenler, ilAdi, elle, alanda, listede]);
-  // KK2 · KK5 (v24) · #1051 KK1: seçili bölgenin öneri sayısı 0'a düştüyse (kategori değişti ya da bütün yerleri eklendi; hap
-  // yok) seçim "Tüm {il}".
+  // #1100 KK1 · KK2: seçili bölgenin hapı son önerisi eklenince "· 0" ile kalır; başka hapa geçince (ya da elle gezinmede) gizlenir.
+  const hapSecili = elle ? null : seciliBolgeHam;
+  const haplar = useMemo(
+    () => bolgeHapSatiri({ bolgeler, gecenler, ilAdi, elle, alanSayisi: oneriSayisi(alanda, listede), listede, secili: hapSecili }),
+    [bolgeler, gecenler, ilAdi, elle, alanda, listede, hapSecili],
+  );
+  // KK2 · KK5 (v24): seçili bölgede geçen yer kalmadıysa (kategori değişti; hap yok) seçim "Tüm {il}". #1100: bütün yerleri
+  // eklendiyse hap "· 0" ile kalır, seçim (liste başlığı, kadraj) değişmez.
   const seciliBolge = gecerliBolge(seciliBolgeHam, haplar);
+  // #1100 (inceleme): seçili bölge hap satırından düştüyse (kategori değişti; ekrandan çıkıp dönünce `oturum` eklenenleri düşürdü)
+  // seçim kalıcı olarak "Tüm {il}" olur (yer sonra geri alınınca bölgeye kendiliğinden dönülmez) ve kamera bütün yerlere sığar
+  // (liste başlığı ile harita aynı yeri göstersin). Elle gezinmede kamera kullanıcıda kalır.
+  if (seciliBolge !== seciliBolgeHam) {
+    setSeciliBolge(seciliBolge);
+    if (!elle) {
+      const k = kadraj(haplar.find((h) => h.id === 'tum')?.noktalar ?? [], KADRAJ_UST, KADRAJ_ALT);
+      if (k) setSigdirme(k);
+    }
+  }
   const satirlar = useMemo(() => (elle ? alanda : bolgedekiler(gecenler, bolgeler, seciliBolge)), [elle, alanda, gecenler, bolgeler, seciliBolge]);
   // #1020 KK7: "Yakındaki diğer yerler" — yalnız haritadan ekleme olan ekranda (Yer ekle, sihirbaz) ve bir bölge hapı seçiliyken
   // (elle gezinmede ya da il listesi yokken bölüm yok). Alan bölgenin bütün yerlerinden (sekme değişince aynı); KK6: Manzara ve
