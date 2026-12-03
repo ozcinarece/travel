@@ -22,6 +22,16 @@ describe('#1060 KK2: sıralama satırında kapalı uyarısı', () => {
     expect(StyleSheet.flatten(getByText("Müze · 1 sa · 11:00'e kadar").props.style).flexShrink).toBe(1);
   });
 
+  it('#1088 KK4: tür verilince önce tür, sonra süre kısalır; uyarı ve bağlantı kısalmaz', () => {
+    const { getByText } = ciz([satir('t', { altTur: 'Müze', kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: () => undefined })]);
+    const tur = StyleSheet.flatten(getByText('Müze').props.style).flexShrink!;
+    const ara = StyleSheet.flatten(getByText(" · 1 sa · 11:00'e kadar").props.style).flexShrink!;
+    expect(tur).toBeGreaterThan(ara);
+    expect(ara).toBeGreaterThan(0);
+    expect(StyleSheet.flatten(getByText(' · Pzt kapalı').props.style).flexShrink).toBe(0);
+    expect(StyleSheet.flatten(getByText(t('plan.baskaGuneTasiBag')).props.style).flexShrink ?? 0).toBe(0);
+  });
+
   it('taşınacak gün varsa "Başka güne taşı" bağlantısı; ekran okuyucu etiketi uzun uyarıyla', () => {
     const tasi = jest.fn();
     const { getByLabelText, getByText } = ciz([satir('c', { kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: tasi })]);

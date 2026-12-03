@@ -25,6 +25,8 @@ export type SiralaSatiri = {
   bacak?: { metin: string; ikon: 'yurume' | 'araba'; id?: string };
   /** #140 KK1: varıştan önceki boşluk, sebebiyle ("4 dk serbest · 12:00'de açılıyor"). */
   bosluk?: string | null;
+  /** #1088 KK4: `alt`'ın başındaki tür ("Müze"); uyarılı satırda önce bu kısalır, sonra süre (`PlanListesi` `altParcala`). */
+  altTur?: string | null;
   /** #1060 KK2: gün detayındaki "Pzt kapalı" uyarısı (#582) alt satırın sonunda; kesilmez, önce `alt` kısalır. */
   kapali?: string | null;
   /** Ekran okuyucu için uzun uyarı ("Pazartesi kapalı"). */
@@ -45,6 +47,14 @@ export const DURAK_EN_AZ = 50;
 export const ARA_YUKSEKLIK = 38;
 /** Kenara bu kadar yaklaşınca liste kendiliğinden kayar. */
 const KENAR_PAYI = 48;
+const AYRAC = ' · ';
+
+/** #1088 KK4 (`PlanListesi` `altParcala` ile aynı kural; oradan alınmaz: o modül haritayı yükler): kısalabilen tür ve "· süre ·" ara metni. */
+export function altParcala(r: { alt: string; altTur?: string | null }): { tur: string | null; ara: string } {
+  const tur = r.altTur && r.alt.startsWith(r.altTur) ? r.altTur : null;
+  const kalan = (tur ? r.alt.slice(tur.length) : r.alt).replace(/^ · /, '');
+  return { tur, ara: `${tur ? AYRAC : ''}${kalan}` };
+}
 const KAYMA_HIZI = 7;
 
 /** Ölçülen yuva (yürüyüş satırı + durak satırı): içerikteki y ve yükseklik. */
@@ -300,6 +310,7 @@ function SiraSatiri({
   onUzunBas?: () => void;
 }) {
   const tasi = satir.kapali ? satir.onBaskaGuneTasi : null;
+  const parca = altParcala(satir);
   return (
     <View style={s.satir}>
       <Pressable
@@ -343,8 +354,14 @@ function SiraSatiri({
           </Text>
           {satir.kapali ? (
             <View style={s.altSatir}>
+              {/* #1088 KK4: dar ekranda (360 dp) önce tür, sonra süre "…" ile kısalır; uyarı ve bağlantı kesilmez. */}
+              {parca.tur ? (
+                <Text style={[s.alt, s.altUyarili, s.turKisalir]} numberOfLines={1}>
+                  {parca.tur}
+                </Text>
+              ) : null}
               <Text style={[s.alt, s.altUyarili, s.kisalir]} numberOfLines={1}>
-                {satir.alt}
+                {parca.ara}
               </Text>
               <Text style={[s.alt, s.altUyarili, s.kapali]} numberOfLines={1}>
                 {` · ${satir.kapali}`}
@@ -404,6 +421,8 @@ const s = StyleSheet.create({
   // #1088 KK3: uyarılı alt satır 18 pt (bağlantının dokunma alanı 44 pt'ye bununla tamamlanır).
   altUyarili: { lineHeight: TASI_SATIR_YUKSEKLIK },
   kisalir: { flexShrink: 1, minWidth: 0 },
+  // #1088 KK4: tür süreden önce kısalır (çok yüksek ağırlık, `PlanListesi` `kisalir`).
+  turKisalir: { flexShrink: 1000, minWidth: 0 },
   kapali: { flexShrink: 0, color: anaV5.adim },
   sabit: { flexShrink: 0 },
   tasi: { fontFamily: yazi.yari },
