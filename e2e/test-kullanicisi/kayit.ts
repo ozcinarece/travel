@@ -31,18 +31,41 @@ export type Adim = {
 /** Adımı "varsa" koşulu sağlanmadığı için atlamak (hata değil). */
 export class Atla extends Error {}
 
+/** Tırnaklı değer; izinli tek biçim testID (küçük ASCII, rakam, en az bir tire). scripts/test-kullanicisi-sonuc.mjs ile aynı. */
+const TIRNAKLI = /"([^"]{3,})"|'([^']{3,})'|“([^”]{3,})”/g;
+const TEST_ID = /^[a-z0-9-]*-[a-z0-9-]*$/;
+
 /** Loga ve ozet.json'a giden metinden gizli değerleri siler. Saf; test edilebilir. */
 export function gizle(metin: string, tirnaklar = false): string {
   const temiz = metin
     .replace(/eyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]+/g, '<jwt>')
     .replace(/\bsb_(?:secret|publishable)_[\w-]+/g, '<anahtar>')
     .replace(/\bAIza[\w-]{30,}/g, '<anahtar>')
+    .replace(/\b(?:gh[opsur]_[A-Za-z0-9]{16,}|github_pat_\w{20,})/g, '<anahtar>')
+    .replace(/\b(Bearer\s+)[\w.~+/=-]{8,}/gi, '$1***')
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '<eposta>')
     .replace(/((?:access_token|refresh_token|token_hash|token|apikey|key|code)=)[^&\s"'#]+/gi, '$1***')
     .replace(/\/r\/(?:g\/|h\/)?[A-Za-z0-9_-]{6,}/g, '/r/***')
+    // Fonksiyon yolundaki kimlik (`/functions/v1/places-details/<place_id>`) yazılmaz (#1021).
+    .replace(/(\/functions\/v1\/[a-z0-9-]+\/)[^\s"')?#]+/g, '$1***')
     .replace(/https?:\/\/[^\s"')]+/g, (u) => u.split('?')[0].split('#')[0])
     .slice(0, 400);
-  // Konsol iletilerinde tırnak içindeki değerler (ör. yer adı, sunucu yanıtı) yazılmaz; ozet.json'da Google içeriği olmasın.
-  return tirnaklar ? temiz.replace(/"[^"]{3,}"|'[^']{3,}'|“[^”]{3,}”/g, '"…"') : temiz;
+  // Tırnak içindeki değerler (ör. yer adı, sunucu yanıtı) yazılmaz; ozet.json'da Google içeriği olmasın. testID kalır.
+  return tirnaklar ? temiz.replace(TIRNAKLI, (t, a, b, c) => (TEST_ID.test(a ?? b ?? c) ? t : '"…"')) : temiz;
+}
+
+/**
+ * Adımın hata metni: ilk satır ve (varsa) Playwright'ın beklediği seçici (`Locator: …` ya da `- waiting for …`), #1021.
+ * Seçiciler bizim koddadır (testID, tr.json metni, şehir girdisi); sayfadan gelen satırlar (`Received: …`, katı mod
+ * eşleşmelerinin listesi, çağrı günlüğünün geri kalanı) alınmaz: Google içeriği (yer adı) taşıyabilirler.
+ */
+export function hataMetni(e: unknown): string {
+  if (!(e instanceof Error)) return gizle(String(e).split('\n')[0], true);
+  // Playwright çağrı günlüğünü renk kodlarıyla yazar (`\x1b[2m  - waiting for …\x1b[22m`); önce kodlar silinir.
+  const satirlar = e.message.replace(/\x1b\[[0-9;]*m/g, '').split('\n').map((s) => s.trim());
+  const secici = satirlar.find((s) => /^Locator:\s/.test(s) || /^- waiting for /.test(s));
+  // Seçicideki tırnaklı metinler (`getByText('…')`) de `"…"` olur; yalnız testID okunur kalır.
+  return gizle(secici ? `${satirlar[0]} · ${secici.replace(/^- /, '').replace(/\s+/g, ' ')}` : satirlar[0], true);
 }
 
 const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -110,9 +133,9 @@ export class Kayit {
     this.konsol = [];
     try {
       const not = await fn();
-      if (not) a.not = not;
+      if (not) a.not = gizle(not, true);
     } catch (e) {
-      const mesaj = gizle(e instanceof Error ? e.message.split('\n')[0] : String(e));
+      const mesaj = hataMetni(e);
       if (e instanceof Atla) {
         a.durum = 'atlandi';
         a.not = mesaj;
