@@ -4,7 +4,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { pinZ } from '@/components/harita/geo';
 import type { HaritaBolgesi } from '@/components/harita/tipler';
-import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_AZ_BOLGE_YERI, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, numaraAta, oneriSekmesiSec, oneriYerleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_AZ_BOLGE_YERI, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, numaraAta, oneriSayisi, oneriSekmesiSec, oneriYerleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
 import { hizliCipSecili, TURISTIK, VARSAYILAN_FILTRE } from '@/features/yerler/filtre';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { seviyePinleri } from '@/features/yerler/haritaV32';
@@ -82,10 +82,10 @@ describe('KK2 · bölge türetme', () => {
     expect(turet1(cok, null)).toHaveLength(EN_COK_BOLGE);
   });
 
-  it('hap satırı: "Tüm {il} · N" (konumsuz sayılmaz) + "Ad · N"; sayılar kategoriye göre, 0 olan bölge yok', () => {
+  it('hap satırı: "Tüm {il} · N" (#1038: konumsuz da sayılır, listedeki öneriyle aynı) + "Ad · N"; sayılar kategoriye göre, 0 olan bölge yok', () => {
     const bolgeler = turet1(BOLU, MERKEZ);
     const hepsi = bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0 });
-    expect(hepsi.map((h) => h.metin)).toEqual(['Tüm Bolu · 7', 'Merkez · 3', 'Abant Gölü · 1', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
+    expect(hepsi.map((h) => h.metin)).toEqual(['Tüm Bolu · 8', 'Merkez · 3', 'Abant Gölü · 1', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
     const yemek = bolgeHapSatiri({ bolgeler, gecenler: kategoriyeGore(BOLU, 'yemek'), ilAdi: 'Bolu', elle: false, alanSayisi: 0 });
     expect(yemek.map((h) => h.metin)).toEqual(['Tüm Bolu · 1', 'Merkez · 1']);
     expect(yemek[1].noktalar).toEqual([{ lat: 40.738, lng: 31.605 }]);
@@ -94,6 +94,24 @@ describe('KK2 · bölge türetme', () => {
     expect(gecerliBolge(abant, hepsi)).toBe(abant);
     expect(gecerliBolge(abant, yemek)).toBe('tum');
     expect(gecerliBolge('tum', yemek)).toBe('tum');
+  });
+
+  it('#1038 KK2 · KK3: hap sayısı = o hap seçiliyken listedeki öneri sayısı; eklenen yer ikisinden birlikte düşer', () => {
+    const bolgeler = turet1(BOLU, MERKEZ);
+    const kontrol = (listede: (id: string) => boolean) => {
+      const haplar = bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0, listede });
+      // Her hap için: liste = o hapın satırları (`bolgedekiler`), başlık sayısı = `oneriSayisi` — hapla aynı.
+      for (const h of haplar) expect(h.sayi).toBe(oneriSayisi(bolgedekiler(BOLU, bolgeler, h.id), listede));
+      return haplar;
+    };
+    expect(kontrol(() => false)[0].metin).toBe('Tüm Bolu · 8');
+    // Merkez'den bir yer eklendi ("Eklendi" satırı listede kalır ama öneri sayılmaz): Tüm ve Merkez birlikte 1 azalır.
+    const eklendi = kontrol((id) => id === 'p5');
+    expect(eklendi.map((h) => h.metin)).toEqual(['Tüm Bolu · 7', 'Merkez · 2', 'Abant Gölü · 1', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
+    // Bölgenin bütün yerleri eklense de hap kalır (seçim "Tüm"e atlamaz), sayı 0.
+    expect(kontrol((id) => id === 'p1').find((h) => h.metin.startsWith('Abant'))?.metin).toBe('Abant Gölü · 0');
+    // Konumsuz yer pin olmaz ama "Tüm" sayısında ve listede.
+    expect(oneriSayisi(bolgedekiler(BOLU, bolgeler, 'tum'), () => false)).toBe(8);
   });
 });
 
@@ -162,7 +180,7 @@ describe('KK3 · elle gezinme ve alan süzme', () => {
 
   it('elle gezinmede ilk hap "Bu alanda · N", "Tüm {il}" ikinci (geri dönüş); il listesi yoksa (KK10) yalnız "Bu alanda"', () => {
     const bolgeler = turet1(BOLU, MERKEZ);
-    expect(bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: true, alanSayisi: 2 }).slice(0, 2).map((h) => h.metin)).toEqual(['Bu alanda · 2', 'Tüm Bolu · 7']);
+    expect(bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: true, alanSayisi: 2 }).slice(0, 2).map((h) => h.metin)).toEqual(['Bu alanda · 2', 'Tüm Bolu · 8']);
     expect(bolgeHapSatiri({ bolgeler: [], gecenler: BOLU, ilAdi: null, elle: false, alanSayisi: 5 }).map((h) => h.metin)).toEqual(['Bu alanda · 5']);
   });
 

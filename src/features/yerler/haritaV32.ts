@@ -83,7 +83,7 @@ export function kumeErisimMetni(ad: string, n: number): string {
 
 /**
  * KK5: bölge kümeleri — her bölge için bir pin; konum bölgedeki (seçili kategoriden geçen, konumlu) yerlerin ortası, sayı
- * bölge hapındaki sayıyla aynı (`bolgeHapSatiri`). Yeri olmayan bölge çizilmez.
+ * bu konumlu yerler. (#1038: bölge hapının sayısı ise listedeki öneri sayısı, `oneriSayisi`.) Yeri olmayan bölge çizilmez.
  */
 export function bolgeKumeleri(bolgeler: readonly Bolge[], gecenler: readonly V24Yer[]): HaritaPini[] {
   const ile = new Map(gecenler.map((y) => [y.place_id, y] as const));

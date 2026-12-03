@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { bacakDk, bolgeler, durakDakikasi, enYakinKomsu, GUN_KAPASITESI_DK, gunDolulugu, gunEki, planKur, secimOzeti, type KonumluMekan } from '../planKur';
+import { bacakDk, bolgeler, durakDakikasi, enYakinKomsu, GUN_KAPASITESI_DK, gunDolulugu, planKur, secimOzeti, type KonumluMekan } from '../planKur';
 
 // Eskişehir: Odunpazarı kümesi (birbirine ~300–600 m) ve Sazova kümesi (~5 km batıda).
 const m = (id: string, lat: number, lng: number, dakika = 60): KonumluMekan => ({ id, lat, lng, dakika });
@@ -96,26 +96,20 @@ describe('planKur (#139 KK5)', () => {
   });
 });
 
-// #401 (`Ekran07cIlOnerileri` A–B alt çubuğu): "2 günün 1,2'si dolu" ve gün çubukları.
-describe('#401 gün doluluğu ve iyelik eki', () => {
-  it('ek okunuşa göre çekimlenir', () => {
-    expect(gunEki(1.2)).toBe("1,2'si");
-    expect(gunEki(1.6)).toBe("1,6'sı");
-    expect(gunEki(1)).toBe("1'i");
-    expect(gunEki(0.5)).toBe("0,5'i");
-    expect(gunEki(2)).toBe("2'si");
-    expect(gunEki(3.3)).toBe("3,3'ü");
-    expect(gunEki(0.9)).toBe("0,9'u");
-    expect(gunEki(0)).toBe("0'ı");
-    expect(gunEki(10)).toBe("10'u");
-    expect(gunEki(20)).toBe("20'si");
-    expect(gunEki(1.04)).toBe("1'i");
-  });
-
+// #401 (`Ekran07cIlOnerileri` A–B alt çubuğu): gün doluluğu ve gün çubukları; #1038 KK1: dolu saat.
+describe('#401 gün doluluğu', () => {
   it('günler sırayla dolar; kapasite GUN_KAPASITESI_DK', () => {
     const tek = [{ id: 'a', lat: 39.76, lng: 30.52, dakika: GUN_KAPASITESI_DK * 1.2 }];
-    expect(gunDolulugu(tek, 2)).toEqual({ dolu: 1.2, cubuklar: [1, expect.closeTo(0.2, 5)] });
-    expect(gunDolulugu([], 2)).toEqual({ dolu: 0, cubuklar: [0, 0] });
+    expect(gunDolulugu(tek, 2)).toEqual({ dolu: 1.2, saat: Math.round((GUN_KAPASITESI_DK * 1.2) / 60), cubuklar: [1, expect.closeTo(0.2, 5)] });
+    expect(gunDolulugu([], 2)).toEqual({ dolu: 0, saat: 0, cubuklar: [0, 0] });
     expect(gunDolulugu(tek, 0).cubuklar).toEqual([]);
+  });
+
+  it('#1038 KK1: dolu saat seçimin süresi saate yuvarlı, en az 1', () => {
+    const yer = (dakika: number) => [{ id: 'a', lat: 39.76, lng: 30.52, dakika }];
+    expect(gunDolulugu(yer(20), 2).saat).toBe(1);
+    expect(gunDolulugu(yer(89), 2).saat).toBe(1);
+    expect(gunDolulugu(yer(90), 2).saat).toBe(2);
+    expect(gunDolulugu(yer(8 * 60 + 10), 2).saat).toBe(8);
   });
 });

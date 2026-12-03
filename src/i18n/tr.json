@@ -1051,7 +1051,7 @@
       "kmUzak": "{ad} · {km} km",
       "altIl": "{il} · seçtiklerini günlere biz dağıtalım.",
       "ozetYer": "{n} yer",
-      "ozetDoluluk": "{gun} günün {dolu} dolu",
+      "ozetSaat": "{dolu} / {toplam} sa",
       "ozetDolulukTam": "{gun} gün dolu",
       "ozetDoldu": "{gun} gün doldu · ",
       "ozetSigmiyor": "{k} yer sığmıyor",
