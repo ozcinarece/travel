@@ -6,7 +6,7 @@ import { OTEL_SERIT_ONEKI } from '@/features/konaklama/otelSeridi';
 import { t } from '@/i18n';
 import type { UyeOzet } from '@/lib/tipler';
 
-/** KK1–KK2: silme yalnız sahipte; üye "Seyahatten ayrıl" görür. */
+/** KK1–KK2: silme yalnız sahipte; üye "Geziden ayrıl" görür. */
 export function sahipMi(uyeler: Pick<UyeOzet, 'user_id' | 'role'>[], kullaniciId: string | undefined): boolean {
   return !!kullaniciId && uyeler.some((u) => u.user_id === kullaniciId && u.role === 'owner');
 }
@@ -23,8 +23,8 @@ export function seyahatYokMu(hata: unknown): boolean {
 }
 
 /**
- * Bu cihazda sahibin sildiği seyahatler: seyahat ekranındaki "Bu seyahat silindi" bekçisi kendi silmemizde ikinci kez
- * uyarmasın (sahip zaten "Seyahat silindi" bildirimini görür).
+ * Bu cihazda sahibin sildiği seyahatler: seyahat ekranındaki "Bu gezi silindi" bekçisi kendi silmemizde ikinci kez
+ * uyarmasın (sahip zaten "Gezi silindi" bildirimini görür).
  */
 export const kendiSildiklerim = new Set<string>();
 

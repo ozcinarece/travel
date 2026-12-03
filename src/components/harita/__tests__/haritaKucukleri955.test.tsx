@@ -27,7 +27,7 @@ jest.mock('@vis.gl/react-google-maps', () => {
   const Map = (p: { children?: unknown }) => <View>{p.children as never}</View>;
   const Gecir = (p: { children?: unknown }) => <>{p.children as never}</>;
   const Bos = () => null;
-  return { __esModule: true, APIProvider: Gecir, Map, AdvancedMarker: Bos, Marker: Bos, Circle: Bos, useMap: () => mockHaritaNesnesi, useMapsLibrary: () => null };
+  return { __esModule: true, APIProvider: Gecir, Map, AdvancedMarker: Bos, Marker: Bos, Circle: Bos, useMap: () => mockHaritaNesnesi, useMapsLibrary: () => null, useApiLoadingStatus: () => 'LOADED' };
 });
 process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY = 'test';
 // eslint-disable-next-line @typescript-eslint/no-require-imports

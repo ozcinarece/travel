@@ -49,9 +49,9 @@ export default function SeyahatLayout() {
 }
 
 /**
- * #174 KK5: açık seyahat başka biri (sahip) tarafından silinirse çökmeden "Bu seyahat silindi" deyip Seyahatler'e döner.
+ * #174 KK5: açık seyahat başka biri (sahip) tarafından silinirse çökmeden "Bu gezi silindi" deyip Seyahatler'e döner.
  * Seyahat satırı silinince (realtime) ya da uygulama öne gelince tek seyahat sorgusu yenilenir; satır yoksa (PGRST116)
- * liste güncellenir ve dönülür. Sahibin kendi silmesinde bildirim zaten "Seyahat silindi"dir (ikinci uyarı yok).
+ * liste güncellenir ve dönülür. Sahibin kendi silmesinde bildirim zaten "Gezi silindi"dir (ikinci uyarı yok).
  */
 function useSilinmeBekcisi(seyahatId: string | undefined) {
   const qc = useQueryClient();

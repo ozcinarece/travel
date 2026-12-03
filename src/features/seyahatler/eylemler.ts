@@ -1,5 +1,5 @@
 // #405 inceleme 1 → #687 KK8: seyahat kartının ekran okuyucu eylemleri. Geçmişte önce "Tekrar kur" (aynı plan, yeni tarih),
-// sonra sahipte "Geziyi sil" (#1039 KK4), üyede "Seyahatten ayrıl"; onay ve kısa bildirim. Gezilerim v14 ekranı ve eski liste düzeni
+// sonra sahipte "Geziyi sil" (#1039 KK4), üyede "Geziden ayrıl"; onay ve kısa bildirim. Gezilerim v14 ekranı ve eski liste düzeni
 // ("Tümü") aynı kancayı kullanır. #754 KK6: uzun basma menüsü kalktı; basılı tutmak çoklu seçimi açar (`topluSecim.ts`).
 import { router } from 'expo-router';
 

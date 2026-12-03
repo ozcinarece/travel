@@ -20,8 +20,8 @@ import { anaV5, renk, yazi, yuzRenkleri } from '@/theme';
  * #275 KK4 → #405 KK2 (UX önerileri kanvası, `Ana_v6_Seyahatlerim`): Seyahatlerim sekmesinin listesi.
  * YAKLAŞAN — bitmemiş seyahatler ve taslaklar (tarih sırası, taslaklar sonda). En yakını büyük kapakla: "N gün kaldı"
  * etiketi, ad, "tarih · gün · durak", turuncu "Sıradaki adım: …" (`serit.ts`), sağda kişi yüzleri; diğerleri satır.
- * GEÇMİŞ — satır: "ay · gün · kişiler". Satır dokununca seyahati açar; sağda kanvastaki ok. #174 eylemleri (sahipte "Seyahati
- * sil", üyede "Seyahatten ayrıl"; #405 inceleme 1: geçmişte önce "Tekrar kur") ekran okuyucu için satırın `accessibilityActions`'ında
+ * GEÇMİŞ — satır: "ay · gün · kişiler". Satır dokununca seyahati açar; sağda kanvastaki ok. #174 eylemleri (sahipte "Geziyi
+ * sil", üyede "Geziden ayrıl"; #405 inceleme 1: geçmişte önce "Tekrar kur") ekran okuyucu için satırın `accessibilityActions`'ında
  * (iç içe düğme yok). #687 KK8: Gezilerim v14'ten sonra bu düzen "Tümü" ekranında (`/gezilerim-tumu`) yaşar; eylemler
  * `useSeyahatEylemleri`'nde. #754 KK6: uzun basma menüsü kalktı; basılı tutmak `onUzunBas` ile çoklu seçimi açar.
  */

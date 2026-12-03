@@ -17,7 +17,7 @@ export function BildirimKatmani(p: ComponentProps<typeof Animated.View>) {
   return <Animated.View {...p} entering={bildirimGirisi(azalt)} exiting={bildirimCikisi()} />;
 }
 
-/** Ekranın altında 3 sn görünen kısa bildirim ("Seyahat silindi"); dokunmayı engellemez, ekran okuyucu okur. */
+/** Ekranın altında 3 sn görünen kısa bildirim ("Gezi silindi"); dokunmayı engellemez, ekran okuyucu okur. */
 export function KisaBildirim({ metin, alt = 24 }: { metin: string | null; alt?: number }) {
   if (!metin) return null;
   return (
