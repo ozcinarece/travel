@@ -58,6 +58,8 @@ let mockArkadaslar: { user_id: string; ad: string; foto: null; misafir: boolean 
 jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: mockArkadaslar }) }));
 jest.mock('@/features/seyahatler/sorgular', () => ({
   useSeyahatler: () => ({ data: mockDb.seyahatYukleniyor ? undefined : (mockDb.tablolar.ozet ?? []), isLoading: mockDb.seyahatYukleniyor }),
+  // #1095: "{Gezi} hazır" çekmecesinin "Linki de paylaş"ı yeni seyahatin davet linkini okur.
+  useSeyahat: (id: string | undefined) => ({ data: id ? { id, invite_token: 'tok', city_label: 'Eskişehir' } : undefined, isError: false, refetch: async () => undefined }),
 }));
 jest.mock('@/features/gunler/sorgular', () => ({
   useGunler: (id: string) => ({ data: (mockDb.tablolar.days ?? []).filter((g) => g.trip_id === id), isPending: false }),
@@ -537,11 +539,12 @@ describe('#670 KK4 yeni seyahat şeridinde "bugün" şehrin saatiyle', () => {
 describe('#1058 (#574) arkadaşla geliş: yeni seyahatte seçili yol arkadaşlarına davet', () => {
   const davetler = () => mockDb.rpc.filter((r) => r.ad === 'davet_gonder').map((r) => r.args);
 
-  it('yeni seyahat: açılınca arkadaşlara uygulama içi davet gider, sonra Plan açılır', async () => {
+  it('yeni seyahat: açılınca arkadaşlara uygulama içi davet gider, sonra "{Gezi} hazır" ve Plan açılır', async () => {
     ac(null, { arkadas: 'u1,u2' });
     await sehirHazir();
     fireEvent.press(screen.getByText('Tarih sonra'));
     fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
+    fireEvent.press(await screen.findByText('Geziye git'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
     expect(davetler()).toEqual([{ p_trip: 'yeni-trip', p_kisiler: ['u1', 'u2'] }]);
     // Davet seyahat açıldıktan sonra, Plan'a geçmeden önce.
@@ -565,6 +568,7 @@ describe('#1058 (#574) arkadaşla geliş: yeni seyahatte seçili yol arkadaşlar
     await sehirHazir();
     fireEvent.press(screen.getByText('Tarih sonra'));
     fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
+    fireEvent.press(await screen.findByText('Geziye git'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
     expect(davetler()).toEqual([{ p_trip: 'yeni-trip', p_kisiler: ['u1'] }]);
   });
@@ -585,5 +589,106 @@ describe('#1058 (#574) arkadaşla geliş: yeni seyahatte seçili yol arkadaşlar
     fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
     expect(davetler()).toEqual([]);
+  });
+});
+
+describe('#1095 Seyahatime al: arkadaşla gelişte kime davet gideceği görünür (kanvas 19d · 19e)', () => {
+  const davetler = () => mockDb.rpc.filter((r) => r.ad === 'davet_gonder').map((r) => r.args);
+  const secili = (id: string) => screen.getByTestId(`kimlerle-${id}`).props.accessibilityState?.selected;
+
+  it('KK1: "Kimlerle?" satırı girişteki kişilerle dolu gelir; bilgi kutusu ve dipnot davetten söz eder', async () => {
+    ac(null, { arkadas: 'u1' });
+    await sehirHazir();
+    expect(screen.getByText('Kimlerle?')).toBeTruthy();
+    expect(secili('u1')).toBe(true);
+    expect(secili('u2')).toBe(false);
+    expect(screen.getByText("Eskişehir'de üç gün adıyla yeni seyahat açılır, 3 günün 5 durağı aynı sırayla gelir. Ayşe’ye davet gider.")).toBeTruthy();
+    expect(screen.getByText("Bitince “Eskişehir'de üç gün hazır” açılır.")).toBeTruthy();
+  });
+
+  it('KK1: satır değiştirilebilir; çıkarılan kişiye davet gitmez, eklenen kişiye gider', async () => {
+    ac(null, { arkadas: 'u1' });
+    await sehirHazir();
+    fireEvent.press(screen.getByTestId('kimlerle-u1'));
+    fireEvent.press(screen.getByTestId('kimlerle-u2'));
+    expect(secili('u1')).toBe(false);
+    expect(screen.getByText(/Mert’e davet gider\.$/)).toBeTruthy();
+    fireEvent.press(screen.getByText('Tarih sonra'));
+    fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
+    expect(await screen.findByText("Eskişehir'de üç gün hazır")).toBeTruthy();
+    expect(davetler()).toEqual([{ p_trip: 'yeni-trip', p_kisiler: ['u2'] }]);
+  });
+
+  it('KK1 · KK4: herkes çıkarılınca davet yok, eski cümle ve dipnot; Plan doğrudan açılır', async () => {
+    const onKapat = ac(null, { arkadas: 'u1,u2' });
+    await sehirHazir();
+    fireEvent.press(screen.getByTestId('kimlerle-u1'));
+    fireEvent.press(screen.getByTestId('kimlerle-u2'));
+    expect(screen.getByText(/Otel ve davet sonra\.$/)).toBeTruthy();
+    expect(screen.getByText("Sihirbaza gitmez; bitince yeni seyahatin Plan'ı açılır.")).toBeTruthy();
+    fireEvent.press(screen.getByText('Tarih sonra'));
+    fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(onKapat).toHaveBeenCalled();
+    expect(davetler()).toEqual([]);
+    expect(screen.queryByText('Geziye git')).toBeNull();
+  });
+
+  it('KK2 · KK4: mevcut seyahat seçiliyken satır yok, tek satır not; aktarımda davet gitmez', async () => {
+    mevcutSeyahat();
+    ac('t1', { arkadas: 'u1,u2' });
+    expect(await screen.findByText('Ayşe ve Mert’i de çağırmak için Yeni seyahat’i seç.')).toBeTruthy();
+    expect(screen.queryByText('Kimlerle?')).toBeNull();
+    fireEvent.press(await screen.findByText('3 durağı al'));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(davetler()).toEqual([]);
+  });
+
+  it('KK2: arkadaşsız gelişte mevcut seyahatte not ve satır yok', async () => {
+    mevcutSeyahat();
+    ac('t1');
+    await screen.findByText('3 durağı al');
+    expect(screen.queryByTestId('mevcut-davet-notu')).toBeNull();
+    expect(screen.queryByText('Kimlerle?')).toBeNull();
+  });
+
+  it('KK2: "Yeni seyahat"te herkes çıkarılıp mevcut seyahate geçilince not yok (seçim korunur)', async () => {
+    mevcutSeyahat();
+    ac('t1', { arkadas: 'u1' });
+    expect(await screen.findByTestId('mevcut-davet-notu')).toBeTruthy();
+    // Seyahat seçicisinden "Yeni seyahat"e geç, kişiyi çıkar, mevcut seyahate dön.
+    fireEvent.press(screen.getByRole('button', { name: /Eskişehir Gezisi · 17–18 May/ }));
+    fireEvent.press(screen.getByRole('button', { name: /Yeni seyahat/ }));
+    fireEvent.press(await screen.findByTestId('kimlerle-u1'));
+    fireEvent.press(screen.getByRole('button', { name: 'Yeni seyahat' }));
+    fireEvent.press(screen.getByRole('button', { name: /Eskişehir Gezisi/ }));
+    await screen.findByText('3 durağı al');
+    expect(screen.queryByTestId('mevcut-davet-notu')).toBeNull();
+  });
+
+  it('KK3: davet gidince "{Gezi} hazır" çekmecesi kişilerle açılır; "Geziye git" Plan\'a (1. gün) döner', async () => {
+    const onKapat = ac(null, { arkadas: 'u1' });
+    await sehirHazir();
+    fireEvent.press(screen.getByText('Tarih sonra'));
+    fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
+    expect(await screen.findByText("Eskişehir'de üç gün hazır")).toBeTruthy();
+    expect(screen.getByTestId('gonderilen-u1')).toBeTruthy();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(onKapat).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText('Geziye git'));
+    expect(onKapat).toHaveBeenCalled();
+    expect(mockRouter.replace).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/seyahat/[id]/(sekmeler)/program', params: expect.objectContaining({ id: 'yeni-trip', gun: '1' }) }));
+  });
+
+  it("KK5: Google'a yeni istek yok (şehir kimliği tabloda; Autocomplete, hafif yer ve Edge Function çağrılmaz)", async () => {
+    ac(null, { arkadas: 'u1' });
+    await sehirHazir();
+    fireEvent.press(screen.getByTestId('kimlerle-u2'));
+    fireEvent.press(screen.getByText('Tarih sonra'));
+    fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
+    await screen.findByText("Eskişehir'de üç gün hazır");
+    expect(mockGoogle.otomatikTamamla).not.toHaveBeenCalled();
+    expect(mockGoogle.hafifYerler).not.toHaveBeenCalled();
+    expect(mockDb.invoke).toEqual([]);
   });
 });

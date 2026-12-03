@@ -1252,9 +1252,12 @@
     "yeniBilgiBos": "**{ad}** adıyla yeni seyahat açılır.",
     "yeniBilgiListe": "Kalan **{n} mekan** Listem'e girer.",
     "yeniBilgiSonra": "Otel ve davet sonra.",
+    "yeniBilgiDavet": "{adlar} davet gider.",
     "yeniBilgiMekan": "**{ad}** adıyla yeni seyahat açılır; seçtiğin **{n} mekan** güne atanmadan Listem'e girer.",
     "yeniAcPlan": "Seyahati aç ve planı al",
     "yeniDipnotPlan": "Sihirbaza gitmez; bitince yeni seyahatin Plan'ı açılır.",
+    "yeniDipnotDavet": "Bitince “{gezi} hazır” açılır.",
+    "mevcutDavetNotu": "{adlar} {de} çağırmak için Yeni seyahat’i seç.",
     "yeniSehirHata": "Şehir bilgisi alınamadı.",
     "yeniSehirTekrar": "Tekrar dene",
     "v6": {
