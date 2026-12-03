@@ -336,11 +336,13 @@ function dagit(
   const kumeler = yakinKumeler(mekanlar.filter((m): m is KonumluMekan => konumVar(m)));
   kumeler.forEach((k, i) => k.forEach((x) => kumeNo.set(x.id, i)));
   const yerlesen = new Set<string>();
+  /** #1059: sırası gelip hiçbir güne giremeyen yerler; sonradan bir komşunun bloğuyla güne girmez (hem planda hem "sığmıyor"da görünmesin). */
+  const sigmayan = new Set<string>();
   const gerekceler = new Map<string, PlanGerekcesi>();
   /** `m`'nin henüz yerleşmemiş küme komşuları. */
   const esleri = (m: PlanMekani): KonumluMekan[] => {
     const no = kumeNo.get(m.id);
-    return no == null ? [] : kumeler[no].filter((x) => x.id !== m.id && !yerlesen.has(x.id));
+    return no == null ? [] : kumeler[no].filter((x) => x.id !== m.id && !yerlesen.has(x.id) && !sigmayan.has(x.id));
   };
   /** #1059 KK2: `x`'e doğrudan yürüme mesafesinde olup `k`. gün kapalı olan, yerleşmemiş küme komşuları. */
   const kapaliKomsular = (x: PlanMekani, k: number): KonumluMekan[] => {
@@ -418,11 +420,11 @@ function dagit(
       if (kapaliTasima || (dipDibe && (r === 1 || sonrakiBos(k) >= 3))) return r + 1;
     }
     const son = sayi[k] > 0 ? dolu[k].son : null;
-    // Dip dibe boşluk (yürüme mesafesi) 0 sayılır: iki kesim yeri de dip dibeyse fark etmez, gün kotası kadar dolar.
+    // KK1b: zincir en uzun bağından bölünür (aday iki kesim yerinden boşluğu büyük olan; eşitlikte gün kotası kadar dolar).
     const bosluk = (c: number): number => {
       const a = c === 0 ? son : konumu(uyeler[c - 1]);
       const b = konumu(uyeler[c]);
-      return a && b && !yakinMi(a, b) ? mesafeM(a, b) : 0;
+      return a && b ? mesafeM(a, b) : 0;
     };
     let en = r;
     if (r - 1 >= 0 && (r - 1 > 0 || son) && bosluk(r - 1) > bosluk(r)) en = r - 1;
@@ -486,8 +488,11 @@ function dagit(
         erkenKapat(k);
         continue;
       }
+      // KK1b: gün sınırı kotadan önceki boşluğa kaydıysa (küme kotadan büyük ve kesim < r) gün kesimden sonra kapanır.
+      const kesildi = adet < kota[k] - sayi[k] && adet < blokUyeleri(m, k).length;
       if (blokYerlestir(m, k, g, adet)) {
         kotaDengele(k);
+        if (kesildi) erkenKapat(k);
         yerlesti = true;
         g = ilkKapali >= 0 ? ilkKapali : k;
         break;
@@ -509,7 +514,10 @@ function dagit(
       const k = adaylar.filter((x) => !uzakMevcut(m, x)).find((x) => blokYerlestir(m, x, g, 2)) ?? adaylar.find((x) => blokYerlestir(m, x, g, 2));
       if (k != null) yerlesti = true;
     }
-    if (!yerlesti) atanmamis.push(m);
+    if (!yerlesti) {
+      atanmamis.push(m);
+      sigmayan.add(m.id);
+    }
   }
   // #1059 KK3: gün içi sıra en kısa yol (en yakın komşu + 2-opt, `varsayilanSira`); yeni yerler günün mevcut duraklarının
   // ardından, son noktadan (ya da otelden) dizilir. Kapasiteyi aşarsa yerleşme sırası kalır.
