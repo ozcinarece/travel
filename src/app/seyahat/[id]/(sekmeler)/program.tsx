@@ -1455,6 +1455,9 @@ function ProgramSekmesi({
       setAcikBacak(null);
       setPanel('katli');
       setGorunum('liste');
+      // #1106 KK3: Gezi'den açılan düzenleme görünümü kapanınca "‹ Gezi" bayrağı da sıfırlanır. Savunma amaçlı: bugün haritayı
+      // açan her yol (`haritayiAc`, istek deseni) bayrağı zaten yeniden yazıyor; yeni bir giriş eklenirse eski bayrak sızmasın.
+      setHaritaGezidenAcildi(false);
     }
   }, [gundenAcikYap]);
   useFocusEffect(useCallback(() => () => olayaGore({ tur: 'cikis' }), [olayaGore]));
