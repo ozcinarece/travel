@@ -414,11 +414,12 @@ export const cantaV20 = {
   yesilZemin: '#E3F4EC',
   /** Seçicinin seçili yarısının gölgesi (0 1 3, Lacivert %12). */
   golge: '#0E1430',
-  /** Kişi yüzleri, kanvas sırası (E · M · A · D: önce ben, sonra katılma sırasıyla): zemin ve baş harf. */
+  /** #993 KK1 (kanvas r47 `Canta_v37_KimGetirecek`): "Sen" her zaman Gece. */
+  ben: { zemin: '#152A6B', harf: '#FFFFFF' },
+  /** Diğer kişilerin yüzleri (kanvas A · M · D): zemin ve baş harf. Dört kişiye kadar kimse aynı renge düşmez (`cantaKisileri`). */
   yuzler: [
     { zemin: '#FFE3CC', harf: '#0E1430' },
     { zemin: '#C9D2F2', harf: '#152A6B' },
-    { zemin: '#152A6B', harf: '#FFFFFF' },
     { zemin: '#E3F4EC', harf: '#0E7A52' },
   ],
 } as const;

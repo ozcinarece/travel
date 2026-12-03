@@ -61,8 +61,9 @@ export function useProgramVerisi(secenek: {
   /** #101 KK4: seçici açık bacak — araba yolu yalnız o an istenir (maliyet). */
   aracBacagi?: { from: MatrisNoktasi; to: MatrisNoktasi } | null;
   /**
-   * #181 KK13: false → route-matrix / route-legs istenmez; yalnız önbellekteki (Plan sekmesi açıldıysa) yürüyüşler, yoksa
-   * kuş uçuşu kestirimi. Gezi sayfası açılışında Google'a istek gitmez.
+   * #181 KK13: false → route-matrix istenmez; yalnız önbellekteki (Plan sekmesi açıldıysa) yürüyüşler, yoksa kuş uçuşu
+   * kestirimi. route-legs `rotaAg` verilmediyse bunu izler. Gezi sayfası `ag: false` verir ama #904 KK2 ile bugünün gerçek yolunu
+   * `rotaAg` ile ister (yalnız 'gezi' halinde ve gün bitmemişken, #926 KK3); sunucu yalnız eksik bacakları Google'a sorar.
    */
   ag?: boolean;
   /**

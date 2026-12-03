@@ -1131,12 +1131,23 @@ function ProgramSekmesi({
       )}
     </View>
   );
-  const ustUyari = (verisi.matrisHata ? 20 : 0) + (yolCizgisiNotu ? 20 : 0) + (hata ? 20 : 0) + (bugun && izin === 'reddedildi' ? 66 : 0); // #242: izin uyarısı 44 pt düğmeli satır + 6 üst boşluk
+  // #926 KK4: yürüyüş süreleri ve yol çizgisi birlikte alınamadıysa (429'da ikisi de) tek satır.
+  const haritaUyarisi =
+    verisi.matrisHata && yolCizgisiNotu
+      ? t(verisi.matrisSiniri ? 'program.yuruyusYolSinir' : 'program.yuruyusYolHata')
+      : verisi.matrisHata
+        ? t(verisi.matrisSiniri ? 'yerler.gunlukSinir' : 'program.yuruyusHata')
+        : yolCizgisiNotu;
+  const ustUyari = (haritaUyarisi ? 20 : 0) + (hata ? 20 : 0) + (bugun && izin === 'reddedildi' ? 66 : 0); // #242: izin uyarısı 44 pt düğmeli satır + 6 üst boşluk
   const govde = (yukseklik: number) =>
     panel === 'katli' || !gun || !prog ? null : (
       <>
-        {verisi.matrisHata ? <Text style={s.uyariMetin}>{t(verisi.matrisSiniri ? 'yerler.gunlukSinir' : 'program.yuruyusHata')}</Text> : null}
-        {yolCizgisiNotu ? <Text style={s.uyariMetin}>{yolCizgisiNotu}</Text> : null}
+        {haritaUyarisi ? (
+          // #926 KK4: yer tek satıra göre ayrılır (ustUyari 20 pt).
+          <Text style={s.uyariMetin} numberOfLines={1}>
+            {haritaUyarisi}
+          </Text>
+        ) : null}
         {/* #242 KK4 (kanvas 23d-C): metin + "Ayarları aç". */}
         {bugun && izin === 'reddedildi' ? (
           <View style={{ paddingTop: 6 }}>

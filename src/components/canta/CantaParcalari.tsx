@@ -322,15 +322,19 @@ export function KategoriBandi({ baslik, sayi }: { baslik: string; sayi: string }
   );
 }
 
-/** #869 KK8 · KK9: kare onay kutusu (yalnız görünüm; rolü satır taşır) — 20 pt, köşe 4; işaretli Gece dolgu + beyaz ✓ 13, boş 1,5 `#C3C8D4`. */
-export function KareOnay({ isaretli, boyut = 20 }: { isaretli: boolean; boyut?: number }) {
+/**
+ * #869 KK8 · KK9: kare onay kutusu (yalnız görünüm; rolü satır taşır) — 20 pt, köşe 4; işaretli Gece dolgu + beyaz ✓ 13, boş 1,5
+ * `#C3C8D4`. #993 KK2 (kanvas r47 `Canta_v37_Ortak` · `Canta_v37_KimGetirecek`): Benim çantam ve Ortak liste `v37` ile 2 pt çizgi,
+ * köşe 5 (iki sekme aynı). Hızlı ekle (v28) bugünkü gibi kalır.
+ */
+export function KareOnay({ isaretli, boyut = 20, v37 = false }: { isaretli: boolean; boyut?: number; v37?: boolean }) {
   const olcu = { width: boyut, height: boyut };
   return isaretli ? (
-    <View style={[s.kare, olcu, s.kareDolu]}>
+    <View style={[s.kare, olcu, v37 && s.kare37, s.kareDolu]}>
       <Ikon ad="tik" boyut={Math.round(boyut * 0.65)} renk={renk.zemin} kalinlik={3} />
     </View>
   ) : (
-    <View style={[s.kare, olcu, s.kareBos]} />
+    <View style={[s.kare, olcu, s.kareBos, v37 && s.kare37, v37 && s.kareBos37]} />
   );
 }
 
@@ -398,6 +402,8 @@ const s = StyleSheet.create({
   kare: { borderRadius: 4, flexShrink: 0 },
   kareDolu: { backgroundColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
   kareBos: { borderWidth: 1.5, borderColor: cantaV20.bosKenar, backgroundColor: renk.zemin },
+  kare37: { borderRadius: 5 },
+  kareBos37: { borderWidth: 2 },
   kucukTuruncu: { height: 40, borderRadius: 10, paddingHorizontal: 16, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' },
   kucukTuruncuMetin: { fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
   ilerleme: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4 },

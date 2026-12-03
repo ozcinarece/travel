@@ -227,9 +227,15 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   const paylasimKipi = kisiKipi(mod);
   const bugunIndex = kacinciGun(seyahat, an);
   const bugunGun = mod === 'gezi' ? gunler.find((g) => g.index === bugunIndex) : undefined;
-  // KK13: ag=false — yürüyüş matrisi istenmez; Plan açıldıysa önbellektekiler, yoksa kuş uçuşu kestirimi. #904 KK2: gezi gününde
-  // aktif durağı olan bugünün (hal 'gezi') gerçek yolu (route-legs) istenir; sunucu yalnız eksik bacakları Google'a sorar (24 sa istemci / 30 gün sunucu önbelleği).
-  const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: bugunGun, konaklamalar, ag: false, rotaAg: !!bugunGun && duraklar.some((d) => d.day_id === bugunGun.id && !d.skipped) });
+  const bugunDuraklari = useMemo(() => (bugunGun ? gunDuraklari(bugunGun, gorunenDuraklar) : []), [bugunGun, gorunenDuraklar]);
+  // #308 v7: ekranın hali (üst harita, başlık, gövde bundan).
+  const bugunAktif = useMemo(() => bugunDuraklari.filter((d) => !d.skipped), [bugunDuraklari]);
+  const hal: UstHaritaHali = mod !== 'gezi' ? 'plan' : bugunAktif.length === 0 ? 'bos' : 'gezi';
+  // KK13: ag=false — yürüyüş matrisi istenmez; Plan açıldıysa önbellektekiler, yoksa kuş uçuşu kestirimi. #904 KK2: bugünün gerçek
+  // yolu (route-legs) istenir; sunucu yalnız eksik bacakları Google'a sorar (24 sa istemci / 30 gün sunucu önbelleği). #926 KK3:
+  // yalnız ekran 'gezi' halindeyken ve gezilmemiş durak kaldıysa; gün bitmişken istek gitmez (çizgi önbellekten).
+  const rotaAg = hal === 'gezi' && bugunAktif.some((d) => !d.completed_at);
+  const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: bugunGun, konaklamalar, ag: false, rotaAg });
   // #243 KK5: çevrimdışıyken ad yalnız bizim içeriğimizden (yoksa kategori), fotoğraf yerine kategori ikonu.
   const bilinen = useBilinenMekanlar(useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]), cevrimdisi);
   const mekanIle = useMemo(() => new Map(mekanlar.map((m) => [m.id, m])), [mekanlar]);
@@ -297,7 +303,6 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   // ---------------------------------------------------------------- gezi modu: bugünün kartı ve grup
   // #242 KK1: izin sayfa açılınca istenmez; Bugün kartının altındaki satırdan istenir (KK2: reddedildiyse Ayarlar).
   const { konum, izin: konumIzni, iste: konumIzniIste, ayarlariAc: konumAyarlari } = useKonum(mod === 'gezi' && odakta);
-  const bugunDuraklari = useMemo(() => (bugunGun ? gunDuraklari(bugunGun, gorunenDuraklar) : []), [bugunGun, gorunenDuraklar]);
   const konumBuradaId = useMemo(
     () => (konum ? yakinDurakId(konum, bugunDuraklari.filter((d) => !d.skipped && !d.completed_at).map((d) => ({ id: d.id, konum: konumu(mekanIle.get(d.place_ref)) }))) : null),
     [konum, bugunDuraklari, mekanIle],
@@ -408,9 +413,7 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   const benUye = uyeListesi.find((u) => u.user_id === benId);
   const metin = gorunenAdim ? adimMetni(gorunenAdim) : null;
 
-  // ---------------------------------------------------------------- #308 v7: hal, üst harita, başlık, kişiler, sohbet ipucu
-  const bugunAktif = useMemo(() => bugunDuraklari.filter((d) => !d.skipped), [bugunDuraklari]);
-  const hal: UstHaritaHali = mod !== 'gezi' ? 'plan' : bugunAktif.length === 0 ? 'bos' : 'gezi';
+  // ---------------------------------------------------------------- #308 v7: üst harita, başlık, kişiler, sohbet ipucu (hal yukarıda)
   // #532 KK2: "Yakında, bugüne ekle" — gezi modunda gün bitiyorsa; boş günde aynı adaylar (3 yer). Referans: son gezilen ya da
   // sıradaki durak, yoksa konum, yoksa otel / şehir.
   const yakindaAcik = hal === 'bos' || (hal === 'gezi' && yakindaGorunur(bugunKartlari.map((k) => ({ numara: k.numara, gezildi: gezildiMi(k), varisDk: k.varisDk, dakika: k.dakika }))));
@@ -696,7 +699,6 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
           </View>
         ) : null}
         <Baslik ad={seyahatAdi(seyahat)} alt={altSatir} kaynak={kaynakMetni} />
-        {yolCizgisiNotu ? <Text style={s.yolNotu}>{t('program.yolCizgisiHata')}</Text> : null}
         <KisilerSatiri kisiler={kisiYuzleri} sag={kisilerSag} sagYesil={!!varanMetni} onCagir={davet.paylas} onYuzler={() => setGrupAcik(true)} pasif={cevrimdisi} />
         {ipucu ? <SohbetIpucu kim={ipucu.kim} metin={ipucu.metin} onPress={sohbeteGit} /> : null}
         {hatirlatmaVakti(seyahat, an) && mod === 'gezi' ? (
@@ -741,6 +743,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
             ) : null}
             <View style={s.bolum}>
               <BolumBasligi baslik={t('seyahatV7.bugununPlani')} baglanti={t('seyahatV7.planiAc')} onBaglanti={() => plan({ gun: String(bugunGun?.index ?? 1) })} />
+              {/* #926 KK5 (#904 KK3 "gün başlığında"): not gün başlığının altında. */}
+              {yolCizgisiNotu ? <Text style={s.yolNotu}>{t('program.yolCizgisiHata')}</Text> : null}
               <BugununPlaniV7 satirlar={planSatirlari} onSatir={cekmeceyiAc} />
               {/* #579 KK4: "Bugüne yer ekle" artık hep yukarıda; aday yoksa "Yakında, bugüne ekle" bölümü çıkmaz (aynı eylem iki yerde
                   olmasın; #536 inceleme 1'deki tek satırın yerini o aldı). */}
@@ -866,8 +870,9 @@ const s = StyleSheet.create({
   ekran: { flex: 1, backgroundColor: renk.zemin },
   serit: { paddingTop: 12, paddingHorizontal: 16 },
   bolum: { paddingHorizontal: 16 },
-  // #904 KK3: Plan haritasındaki not satırıyla aynı (`program.tsx` uyariMetin: 11 normal, ikincil).
-  yolNotu: { fontFamily: yazi.normal, fontSize: 11, color: renk.ikincil, paddingTop: 6, paddingHorizontal: 16 },
+  // #904 KK3: Plan haritasındaki not satırıyla aynı (`program.tsx` uyariMetin: 11 normal, ikincil). #926 KK5: `bolum` içinde (yan
+  // boşluk oradan).
+  yolNotu: { fontFamily: yazi.normal, fontSize: 11, color: renk.ikincil, paddingTop: 6 },
   bildirim: { position: 'absolute', left: 20, right: 20, bottom: 16, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 14, backgroundColor: renk.metin },
   bildirimMetin: { fontFamily: yazi.yari, fontSize: 14, color: renk.zemin, textAlign: 'center' },
 });

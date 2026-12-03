@@ -59,7 +59,10 @@ Deno.serve(sayacli('route-matrix', async (istek) => {
     .eq('trip_id', tripId)
     .in('from_key', anahtarlar)
     .in('to_key', anahtarlar)
-    .gte('fetched_at', esik);
+    .gte('fetched_at', esik)
+    // #926 KK1: route-legs'in yalnız-bayrak satırı (seconds -1, `walk_cache_rota_yok`) yürüyüş süresi değildir; matris onu
+    // yeniden sorar ve gerçek süreyi üstüne yazar (bayrak kalır).
+    .gte('seconds', 0);
   if (onbellekHatasi) return hata('önbellek okunamadı', 500);
 
   const bilinen = new Map<string, Bacak>();

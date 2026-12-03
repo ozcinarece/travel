@@ -24,6 +24,7 @@ on:
         default: bolu
         type: string
 
+# Varsayılan salt okuma; yalnız `sonuc-dali` işi dala yazar (#1021).
 permissions:
   contents: read
 
@@ -144,3 +145,49 @@ jobs:
           path: test-kullanicisi-cikti/
           retention-days: 7
           if-no-files-found: warn
+
+  # #1021: sonuçlar ajanın ulaşabileceği yere de konur (bulut oturumları artifact depolamasına erişemez). Artifact aynen kalır;
+  # ayrıca ozet.json ve şifreli goruntuler.tar.gz.enc, tek commit'lik orphan `test-kullanicisi-sonuc` dalına force-push edilir
+  # (geçmiş birikmez). Ajan: `git fetch origin test-kullanicisi-sonuc` (docs/ekip/test-kullanicisi.md).
+  # Yazma izni yalnız bu işte: npm ci ve tarayıcı burada çalışmaz; dalın içeriği push'tan önce denetlenir (KK3).
+  # CI'ı tetiklemez (KK5): commit `[skip ci]`; GITHUB_TOKEN'ın push'u iş akışı başlatmaz; ci.yml ve yayınlar yalnız main'e
+  # push'ta çalışır; dalda .github yok.
+  sonuc-dali:
+    needs: kos
+    # İptal edilen koşuda çalışmaz (artifact olmayabilir; gereksiz kırmızı olmasın). kos düşse de çalışır.
+    if: ${{ !cancelled() && needs.kos.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Artifact'ı al
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "test-kullanicisi-$GITHUB_RUN_NUMBER" -D "$RUNNER_TEMP/sonuc"
+      # KK3: yalnız ozet.json (bilinen alanlar, gizli değer ya da tırnaklı konsol değeri yok) ve şifreli arşiv (`Salted__`).
+      # Düz ekran görüntüsü, video, log ya da başka dosya varsa push edilmez, iş kırmızı biter.
+      - name: Push öncesi denetim
+        run: node scripts/test-kullanicisi-sonuc.mjs denetle "$RUNNER_TEMP/sonuc"
+      - name: Sonuç dalına tek commit (force-push)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/sonuc"
+          git init -q -b test-kullanicisi-sonuc
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "[skip ci] test-kullanicisi koşu ${GITHUB_RUN_NUMBER} (${GITHUB_SHA})"
+          yetki=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$yetki"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $yetki" \
+            push -q --force "https://github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/test-kullanicisi-sonuc
+          {
+            echo "### Sonuç dalı (#1021)"
+            echo "- \`test-kullanicisi-sonuc\` ← koşu ${GITHUB_RUN_NUMBER} (${GITHUB_SHA}): $(git ls-files | tr '\n' ' ')"
+          } >> "$GITHUB_STEP_SUMMARY"
