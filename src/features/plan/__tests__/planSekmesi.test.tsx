@@ -503,7 +503,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     }
   });
 
-  it('#1106 KK3: Gezi\'den açılan düzenleme görünümünden başka sekmeye geçince "‹ Gezi" bayrağı sıfırlanır; sonraki gün Plan\'a döner', async () => {
+  it('#1106 KK3: Gezi\'den açılan düzenleme görünümünden başka sekmeye geçince sonraki gün Plan\'a döner (davranış koruması; bayrak ayrıca `haritayiAc`\'ta da sıfırlanır)', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     mockParametreler = { gun: '2', duzenle: '1' };
