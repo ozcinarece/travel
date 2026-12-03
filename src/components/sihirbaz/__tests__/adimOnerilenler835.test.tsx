@@ -82,7 +82,7 @@ describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde'
     expect(screen.getAllByRole('tab').map((x) => x.props.accessibilityLabel)).toEqual(['gormen', 'yemek', 'kafe', 'manzara'].map((c) => t(`sihirbaz.onerilenler.cip.${c}`)));
     expect(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.gormen') }).props.accessibilityState).toEqual({ selected: true });
     expect(screen.getByTestId('satir-g1').props.accessibilityLabel).toMatch(/^Kurşunlu Külliyesi, Cami · merkeze /);
-    // #964 KK4: listedeki yer önerilerde yok (adıma girerken listede); başlık "Bu alanda 1 öneri" + "Listendekiler gizli".
+    // #964 KK4: listedeki yer önerilerde yok (adıma girerken listede); başlık "Bu alanda 1 öneri" + "Listendekiler haritada ✓ ile" (#1065 KK2).
     expect(screen.queryByTestId('satir-g2')).toBeNull();
     expect(screen.getByText(t('kesfet.v37.baslikAlan', { n: 1 }))).toBeTruthy();
     expect(screen.getByText(t('kesfet.v37.listendekilerHaritada'))).toBeTruthy();

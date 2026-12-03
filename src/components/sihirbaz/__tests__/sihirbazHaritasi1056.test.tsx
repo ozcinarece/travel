@@ -5,14 +5,14 @@
 // Dosyada konum yok (konum OSM'den ya da Google'dan, yalnız veritabanında): her satıra ilçesinin bilinen yerleşimine göre
 // YAKLAŞIK, elle yazılmış bir nokta verilir (Google verisi değil; tohum gruplaması gerçek ilçe dağılımına yakın kalsın diye).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 
 import type { HaritaPini, HaritaSigdirma } from '@/components/harita/tipler';
 import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
 import { AdimOnerilenler } from '@/components/sihirbaz/AdimOnerilenler';
 import type { IlYeri } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
-import { hafifOnbellek } from '@/features/yerler/api';
+import { hafifOnbellek, useOnbellekAdlari } from '@/features/yerler/api';
 import { t } from '@/i18n';
 
 import boluIl from '../../../../icerik/iller/bolu.json';
@@ -277,6 +277,30 @@ describe('#1065: sihirbaz haritasında listedekiler (KK4 · KK5 · KK8)', () => 
     // KK6: adı almak için istek yok (yalnız önbellekteki).
     expect(istek.mock.calls.some((c) => c[0].includes('test-google-9'))).toBe(false);
     expect(mockTamYer.mock.calls.some((c) => c[0] === 'test-google-9')).toBe(false);
+  });
+
+  it('KK8: Google önerili adımda (AdimOnerilenler) da ad sonradan gelince pin güncellenir', () => {
+    const havuz = [{ id: 'm9', place_id: 'test-google-9', primary_type: 'museum', lat: 40.742, lng: 31.612, default_minutes: 60 }] as never;
+    render(<AdimOnerilenler seyahat={SEYAHAT} rehberSehir={undefined} havuz={havuz} onHata={jest.fn()} onAc={jest.fn()} />);
+    expect(pinler().find((p) => p.id === 'm:test-google-9')?.hapMetin).toBe('');
+    const yerYaz = (place_id: string, ad: string) =>
+      act(() => hafifOnbellek.yaz([{ place_id, ad, lat: 40.742, lng: 31.612, primary_type: 'museum', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' } as never], 'pro'));
+    yerYaz('test-google-9', 'Örnek Müze');
+    expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: 'Örnek Müze', hapRozet: 'tik' }));
+  });
+
+  it('inceleme 4: `useOnbellekAdlari` başka yerin adı önbelleğe girince aynı nesneyi döner; ilgili ad gelince yenisini', () => {
+    const ids = ['test-google-9'];
+    const h = renderHook(() => useOnbellekAdlari(ids));
+    const once = h.result.current;
+    expect(once.size).toBe(0);
+    const yaz = (place_id: string, ad: string) =>
+      act(() => hafifOnbellek.yaz([{ place_id, ad, lat: 40.7, lng: 31.6, primary_type: null, tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' } as never], 'pro'));
+    yaz('test-baska', 'Başka Yer');
+    expect(h.result.current).toBe(once);
+    yaz('test-google-9', 'Örnek Müze');
+    expect(h.result.current).not.toBe(once);
+    expect(h.result.current.get('test-google-9')).toBe('Örnek Müze');
   });
 
   it('KK5: kategori sekmesi seçilince yalnız o kategorideki listedekilerin tikli pini ("Yemek"te müze tiki yok)', () => {

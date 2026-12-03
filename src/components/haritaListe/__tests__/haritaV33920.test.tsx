@@ -89,7 +89,7 @@ describe('#920 Harita v33', () => {
     expect(sayfa.transform[0].translateY).toBe(760 - 96);
   });
 
-  it('#964 KK3: listesi boşsa "Listendekiler gizli" yazmaz (ekran okuyucu da okumaz); listeBos verilince ona uyar', () => {
+  it('#964 KK3: listesi boşsa "Listendekiler haritada ✓ ile" yazmaz (ekran okuyucu da okumaz); listeBos verilince ona uyar', () => {
     kur({ listede: () => false });
     expect(screen.queryByTestId('v37-gizli')).toBeNull();
     expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 2 öneri, liste");
@@ -100,7 +100,7 @@ describe('#920 Harita v33', () => {
     expect(screen.getByTestId('v37-gizli')).toBeTruthy();
   });
 
-  it('#964 KK8 · gün bağlamı (#598): listedekiler görünür kalırsa "Eklendi" satırı olur, başlık sayısına girmez, "gizli" yazmaz', () => {
+  it('#964 KK8 · gün bağlamı (#598): listedekiler görünür kalırsa "Eklendi" satırı olur, başlık sayısına girmez, "Listendekiler haritada ✓ ile" yazmaz', () => {
     kur({ listedeGorunur: () => true });
     expect(screen.getByTestId('satir-p2')).toBeTruthy();
     expect(screen.getByText("Bolu'da 1 öneri")).toBeTruthy();

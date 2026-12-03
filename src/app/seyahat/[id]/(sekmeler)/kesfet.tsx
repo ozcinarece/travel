@@ -7,7 +7,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { kadraj, kartKamerasi, odakIstegi } from '@/components/harita/cekirdek/kamera';
 import { v37KategoriPini } from '@/components/harita/cekirdek/pinler';
-import type { ListedekiYer } from '@/features/yerler/haritaV32';
+import { listedekiPinKimligi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { kategoriGorunumu, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { bolgeHesapla, zoomDelta } from '@/components/harita/geo';
 import { secimSuresiKaydet, taniSayaclari } from '@/components/harita/tani';
@@ -312,7 +312,6 @@ function Kesfet({
   const ilHaritasi = useMemo(() => (ilListesi ? ilHaritaYerleri(ilListesi, ilSekmesi) : null), [ilListesi, ilSekmesi]);
   // #835: bölünmüş düzenin yerleri — numara il listesinin `sira` sırası (kategori değişse de aynı, kanvas).
   const ilDuzen = useMemo(() => (ilListesi ? ilListesiYerleri(ilListesi, (k) => kategoriAdi(k as IlYeri['kategori'])) : []), [ilListesi]);
-  const ilSiraTum = useMemo(() => new Set(ilDuzen.map((y) => y.place_id)), [ilDuzen]);
   // #758 KK3 · KK6: uzaklık ve "Merkez" bölgesi otele (yoksa seyahat merkezine) göre; kendi konum verimizden, istek yok.
   const otelLat = ilkOtel?.lat;
   const otelLng = ilkOtel?.lng;
@@ -430,14 +429,22 @@ function Kesfet({
           : oneriYerleri(gecenler.filter((y) => havuzIdleri.has(y.place_id) || !listedeSayilan.has(y.place_id)), kategoriEtiketi, guncelNumaralar),
     [ilListesi, rehberAcik, rehberYerleri, gecenler, havuzIdleri, listedeSayilan, guncelNumaralar],
   );
-  const oneriTum = useMemo(() => new Set([...oneriListesi, ...rehberYerleri].map((y) => y.place_id)), [oneriListesi, rehberYerleri]);
-  // Düzenin bütün yerleri (sekmeden bağımsız): listedeki bu yerler öneri piniyle (tikli) çizilir, ayrıca pin yok.
-  const v24Tum = ilListesi ? ilSiraTum : oneriTum;
   // #902 KK2 · KK4: haritada il satırının kendi pini yalnız satırın (OSM) konumu varsa; konumlu satırın ikizi ayrıca çizilmez.
   // #964 → #1065 KK1: düzende olmayan listedeki yerler ayrı (m:) pinle (`listedekiler`).
   const ilPinliler = useMemo(() => new Set(ilDuzen.filter(konumluYer).map((y) => y.place_id)), [ilDuzen]);
   // #1065 KK1: pinli il satırının listedeki ikizi (gerçek kimlik → il satırı): haritada il satırının kimliğiyle (o:) çizilir.
   const ikizPinleri = useMemo(() => new Map([...ilIkizleri].filter(([il]) => ilPinliler.has(il)).map(([il, v]) => [v.gercek, il] as const)), [ilIkizleri, ilPinliler]);
+  // #1065 inceleme 1: `HaritaListe`'ye giden düzenin kimlikleri — listedeki yerin pini o: / m: kararı (`listedekiPinKimligi`) bu
+  // kümeden; seçili ve arama pini de aynı karardan (Rehberden sekmesinde düzen rehber yerleridir, Google önerileri değil).
+  const duzenIdleri = useMemo(() => new Set((ilListesi ? ilDuzen : oneriDuzen).map((y) => y.place_id)), [ilListesi, ilDuzen, oneriDuzen]);
+  const pinKimligi = useCallback(
+    (id: string) => {
+      const il = ikizPinleri.get(id);
+      if (il) return `o:${il}`;
+      return havuzIdleri.has(id) ? listedekiPinKimligi(id, duzenIdleri) : `o:${id}`;
+    },
+    [ikizPinleri, havuzIdleri, duzenIdleri],
+  );
   // #1065 KK1 (#1056 KK1 "aynı kurallar"): Yer ekle haritası da listedeki yerleri sihirbazdaki gibi turuncu tikli pinle gösterir
   // (`HaritaListe` `listedekiler`); önerilerde gizli olsalar da. Ad eldeki hafif veriden (mevcut istek, yeni istek yok); yoksa adsız
   // tikli pin. #1065 KK5: il listesi olmayan yerde seçili sekmenin kategorileri (`kategoriyeUyar`, listeyle aynı kural) — il
@@ -1035,8 +1042,8 @@ function Kesfet({
       // olmayan m:, düzendeki o:); arama pini o kimlikle çizilir, `HaritaListe` aynı kimliği ikinci kez çizmez (sekme o yeri
       // süzse de aranan yer görünür). Önerilerde görünen yerin kendi pini var: düzende ve (listede değil ya da gün bağlamında).
       const ikizIl = a ? ikizPinleri.get(a.place_id) : undefined;
-      const kendiPiniVar = !!a && (ikizIl ? gunBaglamiVar : v24Tum.has(a.place_id) && (!aramaListede || gunBaglamiVar));
-      const aramaId = !a ? '' : ikizIl ? `o:${ikizIl}` : aramaListede && !v24Tum.has(a.place_id) ? `m:${a.place_id}` : `o:${a.place_id}`;
+      const kendiPiniVar = !!a && (ikizIl ? gunBaglamiVar : duzenIdleri.has(a.place_id) && (!aramaListede || gunBaglamiVar));
+      const aramaId = a ? pinKimligi(a.place_id) : '';
       const aramaPini = a && !kendiPiniVar ? [aramaListede ? listedekiPin(aramaId, { lat: a.lat, lng: a.lng }, a.ad, a.primary_type) : (() => {
         const g = kategoriGorunumu(null, a.primary_type);
         return v37KategoriPini({ id: aramaId, konum: { lat: a.lat, lng: a.lng }, ad: a.ad, renk: g.renk, glif: g.glif, erisim: v37ErisimMetni(a.ad, false) });
@@ -1044,7 +1051,7 @@ function Kesfet({
       // #1065 KK1: gün bağlamında düzende olmayan listedeki yerlerin tikli pini artık `listedekiler`den (her bağlamda).
       return [...konaklamalar.filter(konumVar).map((k) => otelPini(`otel:${k.id}`, { lat: k.lat, lng: k.lng }, bicim)), ...aramaPini];
     },
-    [konaklamalar, v24Tum, aramaSonucu, havuzIdleri, v24Listede, gunBaglamiVar, ikizPinleri],
+    [konaklamalar, aramaSonucu, havuzIdleri, v24Listede, gunBaglamiVar, ikizPinleri, duzenIdleri, pinKimligi],
   );
   const v24BolgeYaz = useCallback((b: HaritaBolgesi) => {
     kesfetDurumunuAl(seyahat.id).bolge = b;
@@ -1061,8 +1068,7 @@ function Kesfet({
     setSecim({ place_id: pinId.slice(2), kaynak: pinId.startsWith('m:') ? 'liste' : 'arama' });
   };
   // #1065 KK1: seçili yerin pini `listedekiler`deki kimliğiyle (pinli il satırının ikizi o:{il satırı}, düzende olmayan listedeki m:).
-  const seciliIkiz = secim ? ikizPinleri.get(secim.place_id) : undefined;
-  const seciliPin = secim ? (seciliIkiz ? `o:${seciliIkiz}` : havuzIdleri.has(secim.place_id) && !v24Tum.has(secim.place_id) ? `m:${secim.place_id}` : `o:${secim.place_id}`) : null;
+  const seciliPin = secim ? pinKimligi(secim.place_id) : null;
   // KK10: Keşfet'in hızlı çipleri v24 sekmesi olarak (il listesi gelirken yok): Hepsi (= Tümü, il listesindeki gibi ilk) ·
   // Turistik · Yemek · Kafe · Park · Alışveriş · Rehberden (yayınlı rehberle eşleşen şehirde; #142 KK4).
   const sekmeSec = (id: string) => {

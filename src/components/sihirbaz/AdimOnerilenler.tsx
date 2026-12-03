@@ -11,7 +11,7 @@ import { kadraj } from '@/components/harita/cekirdek/kamera';
 import type { HaritaPini, HaritaSigdirma } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
-import { hafifOnbellek, useAdOnbellegi } from '@/features/yerler/api';
+import { useOnbellekAdlari } from '@/features/yerler/api';
 import { useMekanEkle, useMekanSil, type EklemeKaynagi } from '@/features/mekanlar/sorgular';
 import { cipeUyar, CIPLER, useOnerilenler, type OnerilenCipi, type OnerilenMekan } from '@/features/sihirbaz/onerilenler';
 import { konumluYer, numaraAta, oneriYerleri, otelPini } from '@/features/yerler/haritaV24';
@@ -116,16 +116,17 @@ export function AdimOnerilenler({ seyahat, rehberSehir, havuz, onHata, onAc, alt
   const listede = useCallback((id: string) => havuzIle.has(id), [havuzIle]);
   // #1056 KK3: listedeki yerler (plandaki duraklar da bunlardan) haritada turuncu tikli pinle — önerilerde gizli olsalar da. Ad bu
   // adımda eklenenden ya da bellekteki yer önbelleğinden (yeni istek yok); hiçbiri yoksa adsız pin.
-  // #1065 KK8: ad önbelleğe adım açıkken sonradan girerse (ör. başka ekranın isteği) pin güncellenir (`adSurumu` bağımlılık).
-  const adSurumu = useAdOnbellegi();
+  // #1065 KK8: ad önbelleğe adım açıkken sonradan girerse (ör. başka ekranın isteği) pin güncellenir; başka yerin adı girince
+  // pinler yeniden kurulmaz (`useOnbellekAdlari` aynı nesneyi döner).
+  const havuzKimlikleri = useMemo(() => havuz.map((m) => m.place_id), [havuz]);
+  const onbellekAdlari = useOnbellekAdlari(havuzKimlikleri);
   const listedekiler = useMemo(
     // #1065 KK5: seçili sekmeye uyanlar (Yemek'te müze tiki yok).
     () =>
       havuz
         .filter((m) => cipeUyar(cip, m.primary_type))
-        .map((m) => ({ place_id: m.place_id, ad: adlar.get(m.place_id) ?? hafifOnbellek.oku(m.place_id)?.ad ?? null, lat: m.lat, lng: m.lng, primary_type: m.primary_type })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- adSurumu: önbellekteki ad değişince yeniden hesap
-    [havuz, adlar, adSurumu, cip],
+        .map((m) => ({ place_id: m.place_id, ad: adlar.get(m.place_id) ?? onbellekAdlari.get(m.place_id) ?? null, lat: m.lat, lng: m.lng, primary_type: m.primary_type })),
+    [havuz, adlar, onbellekAdlari, cip],
   );
   const bos = hata ? t('sihirbaz.onerilenler.hata') : liste.length === 0 ? t('sihirbaz.onerilenler.bos') : null;
 

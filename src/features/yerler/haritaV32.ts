@@ -148,6 +148,14 @@ export const LISTEDE_Z = 1000;
 export type ListedekiYer = { place_id: string; ad: string | null; lat: number | null; lng: number | null; primary_type: string | null };
 
 /**
+ * #1065 inceleme 1: listedeki yerin pin kimliği — öneri düzeninde (`HaritaListe`'ye giden `yerler`) ise o satırın kimliği `o:`,
+ * değilse `m:`. `listedekiPinleri` ve ekranın seçili / arama pini aynı kümeden karar verir (seçili halka pine denk gelsin).
+ */
+export function listedekiPinKimligi(placeId: string, duzen: { has: (id: string) => boolean }): string {
+  return `${duzen.has(placeId) ? 'o' : 'm'}:${placeId}`;
+}
+
+/**
  * #1056 KK3 (Ece: "Geziyle ilgili her yer haritada gözükmeli"): listedeki yerler (plandaki duraklar da listedeki yerlerdir,
  * `place_ref`) önerilerde gizlense de (#964 KK4) haritada her seviyede turuncu tikli kategori pininde (v37 `Harita_v37_Isimli`
  * "ekli yerde turuncu tik her seviyede") çizilir; sessizce gizlenmez. Önem sırası otel > listedekiler > öneriler > Google
@@ -172,7 +180,7 @@ export function listedekiPinleri(o: {
     if (typeof m.lat !== 'number' || typeof m.lng !== 'number' || goruldu.has(m.place_id)) return [];
     goruldu.add(m.place_id);
     const oneri = oneriIle.get(m.place_id) ?? null;
-    const id = `${oneri ? 'o' : 'm'}:${m.place_id}`;
+    const id = listedekiPinKimligi(m.place_id, oneriIle);
     if (o.cizilen.has(`o:${m.place_id}`) || o.cizilen.has(`m:${m.place_id}`)) return [];
     const tip = oneri?.primary_type ?? m.primary_type;
     if (o.kategori != null && ilKategorisi(oneri?.kategori ?? null, tip) !== o.kategori) return [];

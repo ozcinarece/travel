@@ -1,7 +1,7 @@
 // Places çağrıları — hepsi Supabase Edge Function üzerinden (PRD §7; Autocomplete dahil, ürün onayı PR #4).
 // İstemci Google anahtarı taşımaz; oturum token'ı burada üretilir, seçimdeki places-full ile kapanır (#316 KK2).
 import { useQuery, type QueryClient } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 import { t } from '@/i18n';
 import { supabase } from '@/lib/supabase';
@@ -193,6 +193,20 @@ export function useSaatOnbellegi(etkin = true): number {
  */
 export function useAdOnbellegi(): number {
   return useSyncExternalStore(hafifOnbellek.adAbone, hafifOnbellek.adAnlik, hafifOnbellek.adAnlik);
+}
+
+/**
+ * #1065 KK8 (inceleme 4): verilen kimliklerin önbellekteki adları (yalnız bellekte; istek atmaz). Önbelleğe başka bir yerin adı
+ * girse de bu kimliklerin adları değişmedikçe aynı nesne döner: bağlı hesaplar (listedeki yerlerin pinleri) yeniden kurulmaz.
+ */
+export function useOnbellekAdlari(ids: readonly string[]): ReadonlyMap<string, string> {
+  const surum = useAdOnbellegi();
+  const anahtar = useMemo(
+    () => JSON.stringify(ids.map((id) => [id, hafifOnbellek.oku(id)?.ad ?? null])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- surum: önbellekteki ad değişince yeniden oku
+    [ids, surum],
+  );
+  return useMemo(() => new Map((JSON.parse(anahtar) as [string, string | null][]).flatMap(([id, ad]) => (ad ? [[id, ad] as const] : []))), [anahtar]);
 }
 
 /** Ekranın gösterdiği alanlar → önbellek grupları. `puan`: puan ya da "şu an açık" gösteriliyor mu (KK3). */

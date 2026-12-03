@@ -12,7 +12,7 @@
 // #964 Harita v37 (UX önerileri kanvası r47 `Harita_v37_Isimli` · `Harita_v37_Liste`, not `nHarita37`; kart `Harita_v33_Secili`):
 // numaralar kalktı — pin kategori renginde daire + beyaz glif + yanında ad (KK1–KK2); liste = harita: alt sayfadaki satırlar
 // haritadaki önerilerin aynısı ve aynı sırada, kategori sekmesi ikisini birlikte süzer; "Listende N ›" modu ve Listendekiler
-// çekmecesi yok, başlık "Merkezde 14 öneri" + "Listendekiler gizli" (KK3); listede olan yer öneri olarak gelmez, bu ekranda
+// çekmecesi yok, başlık "Merkezde 14 öneri" + "Listendekiler haritada ✓ ile" (KK3; #1065 KK2); listede olan yer öneri olarak gelmez, bu ekranda
 // eklenen ekrandan çıkılana kadar "Eklendi" + turuncu tikli pin kalır (KK4); pine ya da satıra ilk dokunuş her yükseklikte küçük
 // yer kartı, büyük sayfa yalnız "Ayrıntı" ya da kartı yukarı çekince (KK5–KK6).
 // #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`, not `nHarita37b`): Google yerine dokunulduğu an, `tam-yer` cevabını
