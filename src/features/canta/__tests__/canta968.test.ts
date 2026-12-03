@@ -2,7 +2,7 @@
 // getireni kim değiştirir (KK5; veritabanı kuralıyla aynı), özet metni ve "Ayşe'ye verildi" ekleri.
 import { describe, expect, it } from '@jest/globals';
 
-import { getireniDegistirebilir, ortakGruplari, ortakKategorili, sadeceBenimkiler, ustlenmeSayilari, type CantaMaddesi } from '@/features/canta/canta';
+import { getireniDegistirebilir, ortakGruplari, ortakKategorili, ortakSilinebilir, sadeceBenimkiler, ustlenmeSayilari, type CantaMaddesi } from '@/features/canta/canta';
 import { t } from '@/i18n';
 import { iyelikEkli, yonelmeEkli } from '@/lib/ek';
 import { cantaKategori, cantaV37 } from '@/theme';
@@ -83,5 +83,15 @@ describe('#968 KK5 getireni kim değiştirir', () => {
     expect(getireniDegistirebilir({ getiren_id: 'mert' }, 'ayse', false)).toBe(false);
     expect(getireniDegistirebilir({ getiren_id: 'mert' }, 'ayse', true)).toBe(true);
     expect(getireniDegistirebilir({ getiren_id: 'mert' }, undefined, false)).toBe(false);
+  });
+
+  it('#1025 KK1: ortak eşyayı silebilir mi — RLS `canta_maddeleri_delete` ile aynı', () => {
+    const uyeler = [{ id: 'ayse' }, { id: 'mert' }];
+    expect(ortakSilinebilir({ getiren_id: null }, 'ayse', false, uyeler)).toBe(true);
+    expect(ortakSilinebilir({ getiren_id: 'ayse' }, 'ayse', false, uyeler)).toBe(true);
+    expect(ortakSilinebilir({ getiren_id: 'mert' }, 'ayse', false, uyeler)).toBe(false);
+    expect(ortakSilinebilir({ getiren_id: 'mert' }, 'ayse', true, uyeler)).toBe(true);
+    // Getiren gezide değil (ayrıldı ya da çıkarıldı): herkes siler.
+    expect(ortakSilinebilir({ getiren_id: 'zeynep' }, 'ayse', false, uyeler)).toBe(true);
   });
 });

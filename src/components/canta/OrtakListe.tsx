@@ -13,7 +13,7 @@
 // - Özet sıfırda "Hepsi üstlenildi". "Sadece benimkiler" açıkken süzgeç "Tümünü göster", özet "Senin getirdiğin {n} eşya"; boşsa
 //   bant yok, özet "Üstlendiğin ortak eşya yok" (Ürün kararı, #992).
 // - Listenin altında Benim çantam'daki gibi küçük turuncu "+ Ortak listeye ekle" (Hızlı ekle'yi açar).
-// Kaydırınca ikonsuz kırmızı "Sil" (#817 KK6). Hata ve Geri al alttaki koyu bantta (`bant`). Boşken #817 KK1 boş hali.
+// Kaydırınca ikonsuz kırmızı "Sil" (#817 KK6; #1025 KK1: yalnız silme yetkim varsa). Hata ve Geri al alttaki koyu bantta (`bant`). Boşken #817 KK1 boş hali.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -25,6 +25,7 @@ import {
   grupSecimi,
   ortakGruplari,
   ortakOzeti,
+  ortakSilinebilir,
   sadeceBenimkiler,
   vurguAnahtari,
   yenilerOnde,
@@ -181,6 +182,7 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                 const benim = !!benId && m.getiren_id === benId;
                 const k2 = kisi(m.getiren_id);
                 const kimAdi = benim ? t('canta.ortak.sen') : m.getiren_id ? (k2?.ad ?? t('canta.ortak.birUye')) : t('canta.ortak.ustlenilmedi');
+                const degisir = getireniDegistirebilir(m, benId, yonetici);
                 return (
                   <View key={m.id} onLayout={satirYerlesti(g.anahtar, vurguAnahtari(m))}>
                     <Satir
@@ -190,8 +192,9 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                       vurgu={vurgu}
                       onIsaretle={onIsaretle}
                       onAc={onAc}
-                      onSil={onSil}
-                      onKutu={m.getiren_id && !benim ? () => onKimGetiriyor(m) : undefined}
+                      onSil={ortakSilinebilir(m, benId, yonetici, kisiler) ? onSil : undefined}
+                      // #1025 KK2: yönetici başkasının kutusuna dokununca bant değil, hapla aynı "Kim getirecek?" açılır.
+                      onKutu={m.getiren_id && !benim ? () => (degisir ? onKimGetirecek(m) : onKimGetiriyor(m)) : undefined}
                       sag={
                         !m.getiren_id ? (
                           <>
@@ -217,8 +220,8 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                             kisi={k2}
                             benim={benim}
                             ad={kimAdi}
-                            degisir={getireniDegistirebilir(m, benId, yonetici)}
-                            onPress={() => (getireniDegistirebilir(m, benId, yonetici) ? onKimGetirecek(m) : onKimGetiriyor(m))}
+                            degisir={degisir}
+                            onPress={() => (degisir ? onKimGetirecek(m) : onKimGetiriyor(m))}
                           />
                         )
                       }
@@ -275,7 +278,7 @@ function KisiHapi({ m, kisi, benim, ad, degisir, onPress }: { m: CantaMaddesi; k
 
 /**
  * Kompakt satır: kare onay kutusu + ad (solda), `sag` (sağda). Kendi satırımda sol kısım onay kutusu ("çantada"yı yalnız getiren
- * koyar; uzun bas → "Ortak eşya"); diğer satırlarda dokununca "Ortak eşya". Kaydırınca "Sil" (ikonsuz, #817 KK6). Sağdaki öğeler
+ * koyar; uzun bas → "Ortak eşya"); diğer satırlarda dokununca "Ortak eşya". Kaydırınca "Sil" (ikonsuz, #817 KK6; #1025 KK1: yalnız silme yetkim varsa). Sağdaki öğeler
  * dokunma alanının kardeşi: ekran okuyucu ayrı ayrı ulaşır.
  */
 function Satir({
@@ -297,10 +300,12 @@ function Satir({
   sag: ReactNode;
   onIsaretle: (m: CantaMaddesi) => void;
   onAc: (m: CantaMaddesi) => void;
-  onSil: (m: CantaMaddesi) => void;
+  /** #1025 KK1: yoksa (silme yetkim yok) satır kaydırılmaz, "Sil" çıkmaz. */
+  onSil?: (m: CantaMaddesi) => void;
   /**
    * #993 KK5: başkasının satırında kutu yalnız gösterge ("çantada"yı yalnız getiren koyar). Basma tepkisi yok, ekran okuyucu
    * ayrı öğe olarak duymaz (satır etiketi yeter); dokunuş #992'deki "{kişi} getiriyor" bandını açar, "Ortak eşya"yı değil.
+   * #1025 KK2: gezi yöneticisinde bant yerine "Kim getirecek?" açılır (hapla aynı).
    */
   onKutu?: () => void;
 }) {
@@ -332,37 +337,42 @@ function Satir({
       </View>
     );
   }
+  const satir = (
+    <View style={[s.satir, vurguZemini(vurgu)]}>
+      {benim ? (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: m.cantada }}
+          accessibilityLabel={m.ad}
+          accessibilityHint={t('canta.v37.benimSatirIpucu')}
+          accessibilityActions={[{ name: 'longpress', label: t('canta.v37.ortakEsya') }]}
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName === 'longpress') onAc(m);
+          }}
+          onPress={() => onIsaretle(m)}
+          onLongPress={() => onAc(m)}
+          style={s.sol}>
+          {sol}
+        </Pressable>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('canta.ortak.satirEtiketi', { ad: m.ad, kim })}
+          accessibilityHint={t('canta.v37.satirIpucu')}
+          onPress={() => onAc(m)}
+          style={s.sol}>
+          {sol}
+        </Pressable>
+      )}
+      {vurgu === 'eklendi' ? <EklendiYazisi /> : null}
+      <View style={s.sag}>{sag}</View>
+    </View>
+  );
+  // #1025 KK1: silme yetkim yoksa (RLS ile aynı kural, `ortakSilinebilir`) satır kaydırılmaz; ekran okuyucu da "Sil"i duymaz.
+  if (!onSil) return satir;
   return (
     <KaydirilirSatir etiket={m.ad} metin={t('canta.listem.sil')} genislik={92} kose={0} ikon={false} onCikar={() => onSil(m)}>
-      <View style={[s.satir, vurguZemini(vurgu)]}>
-        {benim ? (
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: m.cantada }}
-            accessibilityLabel={m.ad}
-            accessibilityHint={t('canta.v37.benimSatirIpucu')}
-            accessibilityActions={[{ name: 'longpress', label: t('canta.v37.ortakEsya') }]}
-            onAccessibilityAction={(e) => {
-              if (e.nativeEvent.actionName === 'longpress') onAc(m);
-            }}
-            onPress={() => onIsaretle(m)}
-            onLongPress={() => onAc(m)}
-            style={s.sol}>
-            {sol}
-          </Pressable>
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('canta.ortak.satirEtiketi', { ad: m.ad, kim })}
-            accessibilityHint={t('canta.v37.satirIpucu')}
-            onPress={() => onAc(m)}
-            style={s.sol}>
-            {sol}
-          </Pressable>
-        )}
-        {vurgu === 'eklendi' ? <EklendiYazisi /> : null}
-        <View style={s.sag}>{sag}</View>
-      </View>
+      {satir}
     </KaydirilirSatir>
   );
 }

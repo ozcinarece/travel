@@ -1770,6 +1770,39 @@ describe('#800 Parça 2 · ortak liste', () => {
     await waitFor(() => expect(mockDb.tablolar.canta_maddeleri.find((m) => m.id === 'o2')?.getiren_id).toBe('ayse'));
   });
 
+  it('#1025 KK1: silme yetkim yoksa başkasının üstlendiği satırda "Sil" yok; üstlenilmemiş ve kendi satırımda var; getiren gezide değilse var', async () => {
+    mockDb.tablolar.members = UYELER.map((u) => (u.user_id === 'ben' ? { ...u, role: 'member' } : u.user_id === 'mert' ? { ...u, role: 'owner' } : u));
+    mockDb.tablolar.canta_maddeleri = [
+      ...mockDb.tablolar.canta_maddeleri,
+      madde({ id: 'o4', ad: 'Kamp ocağı', getiren_id: 'zeynep', created_at: '2026-11-30T10:00:04Z' }),
+    ];
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (4)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (4)' }));
+    expect(screen.getByRole('button', { name: 'Çadır, Mert' })).toBeTruthy();
+    expect(screen.queryByLabelText('Sil · Çadır')).toBeNull();
+    expect(screen.getByLabelText('Sil · JBL hoparlör')).toBeTruthy();
+    expect(screen.getByLabelText('Sil · Çöp poşeti')).toBeTruthy();
+    // Getiren (Zeynep) artık gezide değil: RLS gibi herkes siler.
+    expect(screen.getByLabelText('Sil · Kamp ocağı')).toBeTruthy();
+    // Satıra dokunma ve "getiriyor" bandı bugünkü gibi.
+    fireEvent.press(screen.getByTestId('kutu-gosterge-o2'));
+    expect(within(screen.getByTestId('canta-bandi')).getByText('Mert getiriyor · yalnız Mert ya da gezi yöneticisi değiştirebilir')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Çadır, Mert' }));
+    expect(screen.getByText('Ortak eşya')).toBeTruthy();
+  });
+
+  it('#1025 KK1 · KK2: gezi sahibi başkasının üstlendiğini silebilir; kutusuna dokununca bant yok, "Kim getirecek?" açılır', async () => {
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (3)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (3)' }));
+    expect(screen.getByLabelText('Sil · Çadır')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('kutu-gosterge-o2'));
+    expect(screen.queryByTestId('canta-bandi')).toBeNull();
+    expect(screen.getByText('Kim getirecek?')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Mert, 1 eşya' }).props.accessibilityState).toEqual({ checked: true });
+  });
+
   it('#968 KK1: ortak listede bant artısı satır içi kutuyu açar; ortak listeye o kategoride, üstlenilmemiş ekler; aynı ad eklenmez', async () => {
     mockDb.tablolar.canta_maddeleri = [
       ...mockDb.tablolar.canta_maddeleri,
