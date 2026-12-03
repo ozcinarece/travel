@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Modal, Platform, StyleSheet } from 'react-native';
+import { Modal, Platform, ScrollView, StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 
 import { gunEtiketi } from '@/features/gezi/geziOzeti';
@@ -320,7 +320,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
   it('#1060 KK1 · KK2 · KK3: Plan\'da güne dokununca doğrudan düzenlenebilir gün (harita + sıra listesi + "+ Durak ekle"); geri tek adımda Plan', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
-    const { getByText, getByLabelText, getAllByLabelText, queryByText, queryByLabelText, qc, UNSAFE_root } = ciz();
+    const { getByText, getByLabelText, getAllByLabelText, queryByText, queryByLabelText, qc, UNSAFE_root, UNSAFE_getAllByType } = ciz();
     await waitFor(() => getByLabelText(t('plan.diger')));
     await sakinles(qc);
     fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 2, date: tarihEkle(bas, 1) })}, 1 durak`)));
@@ -330,7 +330,10 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(queryByText(t('planV13.duzenle'))).toBeNull();
     expect(queryByLabelText(t('planV13.geri'))).toBeNull();
     expect(getAllByLabelText(t('program.surukle')).length).toBeGreaterThan(0);
-    // KK2: ara sayfanın "+ Durak ekle"si listenin sonunda → Yer ekle bu gün seçili.
+    // KK2: ara sayfanın "+ Durak ekle"si → Yer ekle bu gün seçili. #1088 KK1: kayan listenin içinde değil, altında sabit.
+    const liste = UNSAFE_getAllByType(ScrollView).find((sv) => within(sv).queryAllByLabelText(t('program.surukle')).length > 0)!;
+    expect(within(liste).queryByLabelText(t('planV13.durakEkleEtiket'))).toBeNull();
+    expect(getByLabelText(t('planV13.durakEkleEtiket'))).toBeTruthy();
     fireEvent.press(getByText(t('planV13.durakEkle')));
     expect(router.navigate).toHaveBeenLastCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/kesfet', params: expect.objectContaining({ id: 't1', gun: '2' }) });
     // KK3: geri tek adımda Plan genel bakış.
@@ -377,6 +380,30 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(yalnizRotaBacaklari()).toEqual([]);
     expect(sahte.invoke).toContain('route-legs');
     expect(fetchSahte).not.toHaveBeenCalled();
+  });
+
+  it('#1088 KK6 (#1060 KK4): gezi sürerken Plan\'da bugüne dokununca gün detayı açılır; düzenleme listesinde "+ Durak ekle" yok', async () => {
+    const bas = yerelTarih(new Date(), IST);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, getAllByLabelText, queryByText, queryAllByLabelText, qc, UNSAFE_root } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 1, date: bas })}, `)));
+    // Bugün: ara gün detayı (Düzenle) açılır, doğrudan düzenleme görünümü değil; detayın kendi sabit düğmesi tek.
+    await waitFor(() => getByText(t('planV13.duzenle')));
+    expect(queryByText(t('program.liste.haritayaDon'))).toBeNull();
+    expect(queryAllByLabelText(t('planV13.durakEkleEtiket'))).toHaveLength(1);
+    // Detayın haritasından düzenleme görünümüne geçilir: sıra listesi açık, "+ Durak ekle" yok.
+    fireEvent.press(getByLabelText(t('planV13.haritayiAc')));
+    await ekraniOlc(getByLabelText, UNSAFE_root);
+    await waitFor(() => getAllByLabelText(t('program.paneliAc')));
+    fireEvent.press(getAllByLabelText(t('program.paneliAc'))[0]);
+    await waitFor(() => getByText(t('program.liste.haritayaDon')));
+    expect(getAllByLabelText(t('program.surukle')).length).toBeGreaterThan(0);
+    expect(queryAllByLabelText(t('planV13.durakEkleEtiket'))).toHaveLength(0);
+    // Gezi modunun haritası rota isteklerini başlatır; tam takım yükünde 1 sn'yi aşabilir.
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 5000 });
+    await sakinles(qc);
   });
 
   it('Gezi sayfasının gün kartından (gun parametresi) doğrudan o günün detayı açılır', async () => {
