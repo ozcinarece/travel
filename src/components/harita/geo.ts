@@ -685,19 +685,25 @@ export function isaretciImzasi(p: HaritaPini, etiketGizli: boolean, detay: boole
 
 /**
  * #1057 KK1 · D1: kuyruğun görünümü yalnız nokta ile çizginin kutusu kadar (6 pt nokta + pine uzanan 1,5 pt çizgi): gerçek konumun
- * çevresinde fazladan dokunuş alanı yutmaz. `nokta`: noktanın merkezi (çapa), `cizgi`: çizginin kutusu (pt, görünümün içinde).
+ * çevresinde fazladan dokunuş alanı yutmaz. `nokta`: noktanın merkezi (çapa), `cizgi`: çizginin döndürülmeden önceki kutusu (pt,
+ * görünümün içinde; ortası noktayla pin merkezinin ortası) ve `aci` (derece, −90…90): #1093 her açıda noktadan pin merkezine tek düz
+ * çizgi (halka ve geniş kaymalar çapraz; 0° kanvastaki `Harita_v39_Kart` yatay örneği).
  */
 export const KUYRUK_NOKTA = 6;
 export const KUYRUK_CIZGI = 1.5;
-export function kuyrukGeometrisi(k: { dx: number; dy: number } | undefined): { en: number; boy: number; nokta: { x: number; y: number }; cizgi: { x: number; y: number; en: number; boy: number } } {
+export function kuyrukGeometrisi(k: { dx: number; dy: number } | undefined): { en: number; boy: number; nokta: { x: number; y: number }; cizgi: { x: number; y: number; en: number; boy: number; aci: number } } {
   const dx = k?.dx ?? 0;
   const dy = k?.dy ?? 0;
   const r = KUYRUK_NOKTA / 2;
   const nokta = { x: r + Math.max(0, -dx), y: r + Math.max(0, -dy) };
-  const yatay = Math.abs(dx) >= Math.abs(dy);
-  const cizgi = yatay
-    ? { x: Math.min(nokta.x, nokta.x + dx), y: nokta.y - KUYRUK_CIZGI / 2, en: Math.abs(dx), boy: KUYRUK_CIZGI }
-    : { x: nokta.x - KUYRUK_CIZGI / 2, y: Math.min(nokta.y, nokta.y + dy), en: KUYRUK_CIZGI, boy: Math.abs(dy) };
+  const uzunluk = Math.hypot(dx, dy);
+  // Çizgi döndürmede ortasının çevresinde döner; 180° farklı açı aynı çizgi (−90…90'a indirgenir, yatayda 0).
+  let aci = uzunluk > 0 ? (Math.atan2(dy, dx) * 180) / Math.PI : 0;
+  if (aci > 90) aci -= 180;
+  if (aci <= -90) aci += 180;
+  aci = Math.round(aci * 1000) / 1000 || 0;
+  const orta = { x: nokta.x + dx / 2, y: nokta.y + dy / 2 };
+  const cizgi = { x: orta.x - uzunluk / 2, y: orta.y - KUYRUK_CIZGI / 2, en: uzunluk, boy: KUYRUK_CIZGI, aci };
   return { en: Math.abs(dx) + KUYRUK_NOKTA, boy: Math.abs(dy) + KUYRUK_NOKTA, nokta, cizgi };
 }
 

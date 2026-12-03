@@ -304,6 +304,8 @@ describe('#1057 KK2 · KK4: ilk dokunuşta seçili görünüm ve kart (aynı com
 });
 
 describe('#1057 KK3: dolu küçük kart', () => {
+  /** Bağlantısız atıf satırı ekran okuyucudan gizli (atıf fotoğrafın etiketinde); sorgu gizlileri de görsün. */
+  const GIZLI = { includeHiddenElements: true } as const;
   const TAM = {
     place_id: 'p1',
     ad: 'Kökez Çarşısı',
@@ -324,18 +326,25 @@ describe('#1057 KK3: dolu küçük kart', () => {
     google_maps_uri: null,
   };
 
-  it('fotoğraf (72 pt, yazar ekran okuyucuda), altında "Foto: {yazar} · Google" (11/14 #5B6178, tek satır), ad, "kategori · otele km · süre", "Açık · 18.00\'e kadar · ~1 sa gezilir", neden, Ekle, Ayrıntı, kapat', () => {
+  it('fotoğraf (72 pt, yazar ekran okuyucuda), altında "Foto: {yazar} · Google Maps" (11/14 #5B6178, tek satır), ad, "kategori · otele km · süre", "Açık · 18.00\'e kadar · ~1 sa gezilir", neden, Ekle, Ayrıntı, kapat', () => {
     mockTamYer.mockImplementation((id) => ({ data: id === 'p1' ? TAM : undefined }));
     kur();
     markerBas(koordinat('Kökez Çarşısı'));
     const foto = screen.getByTestId('v39-kart-foto');
     expect(StyleSheet.flatten(foto.props.style)).toEqual(expect.objectContaining({ width: 72, height: 72, borderRadius: 12 }));
     expect(foto.props.accessibilityLabel).toBe(t('kapak.erisimGoogle', { yazar: 'Örnek Yazar' }));
-    const atif = screen.getByTestId('v39-kart-foto-atif');
-    expect(atif).toHaveTextContent('Foto: Örnek Yazar · Google');
-    expect(atif.props.numberOfLines).toBe(1);
-    expect(StyleSheet.flatten(atif.props.style)).toEqual(expect.objectContaining({ fontSize: 11, lineHeight: 14, color: '#5B6178' }));
+    const atif = screen.getByTestId('v39-kart-foto-atif', GIZLI);
+    // #1093 KK5: kapak kalıbı ("Foto: {yazar}" + "· Google Maps"); yalnız yazar kısalır.
+    expect(atif).toHaveTextContent('Foto: Örnek Yazar · Google Maps');
     expect(StyleSheet.flatten(atif.props.style).position).toBeUndefined();
+    const atifYazar = screen.getByTestId('v39-kart-foto-atif-yazar', GIZLI);
+    expect(atifYazar).toHaveTextContent(t('kapak.atif', { yazar: 'Örnek Yazar' }));
+    expect(atifYazar.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(atifYazar.props.style)).toEqual(expect.objectContaining({ fontSize: 11, lineHeight: 14, color: '#5B6178', flexShrink: 1 }));
+    const atifGoogle = screen.getByTestId('v39-kart-foto-atif-google', GIZLI);
+    expect(atifGoogle).toHaveTextContent(t('kapak.atifGoogle'));
+    expect(StyleSheet.flatten(atifGoogle.props.style)).toEqual(expect.objectContaining({ fontSize: 11, lineHeight: 14, color: '#5B6178' }));
+    expect(StyleSheet.flatten(atifGoogle.props.style).flexShrink).toBeUndefined();
     const ad = screen.getByTestId('v33-kart-ad');
     expect(StyleSheet.flatten(ad.props.style)).toEqual(expect.objectContaining({ fontSize: 18 }));
     expect(screen.getByTestId('v39-kart-alt')).toHaveTextContent(/^Çarşı · otele .+ · ~\d+ dk$/);
@@ -359,10 +368,11 @@ describe('#1057 KK3: dolu küçük kart', () => {
     expect(baglanti.props.accessibilityRole).toBe('link');
     expect(baglanti.props.accessibilityLabel).toBe(t('kapak.erisimGoogleBaglanti', { atif: t('kapak.erisimGoogle', { yazar: 'Örnek Yazar' }) }));
     expect(14 + baglanti.props.hitSlop.top + baglanti.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
-    const atif = screen.getByTestId('v39-kart-foto-atif');
-    expect(atif).toHaveTextContent('Foto: Örnek Yazar · Google');
-    expect(atif.props.numberOfLines).toBe(1);
-    expect(StyleSheet.flatten(atif.props.style)).toEqual(expect.objectContaining({ fontSize: 11, lineHeight: 14, color: '#5B6178' }));
+    expect(screen.getByTestId('v39-kart-foto-atif', GIZLI)).toHaveTextContent('Foto: Örnek Yazar · Google Maps');
+    expect(baglanti.props.accessibilityLabel).toContain('Google Maps');
+    const atifYazar = screen.getByTestId('v39-kart-foto-atif-yazar', GIZLI);
+    expect(atifYazar.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(atifYazar.props.style)).toEqual(expect.objectContaining({ fontSize: 11, lineHeight: 14, color: '#5B6178' }));
     fireEvent.press(baglanti);
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(uri);
   });
@@ -372,18 +382,31 @@ describe('#1057 KK3: dolu küçük kart', () => {
     kur();
     markerBas(koordinat('Kökez Çarşısı'));
     expect(screen.queryByTestId('v39-kart-foto-atif-baglanti')).toBeNull();
-    expect(screen.getByTestId('v39-kart-foto-atif')).toHaveTextContent('Foto: Örnek Yazar · Google');
+    expect(screen.getByTestId('v39-kart-foto-atif', GIZLI)).toHaveTextContent('Foto: Örnek Yazar · Google Maps');
   });
 
-  it('fotoğrafın yazarı yoksa atıf "Foto: Google"; yüklenirken (gri kutu) atıf satırı yok', () => {
+  it('fotoğrafın yazarı yoksa atıf "Foto: Google Maps" (görünen ve okunan metin aynı); yüklenirken (gri kutu) atıf satırı yok', () => {
     mockTamYer.mockImplementation((id) => ({ data: id === 'p1' ? { ...TAM, fotolar: [{ ad: 'places/x/photos/y', yazar: ' ' }] } : undefined }));
     kur();
     markerBas(koordinat('Kökez Çarşısı'));
-    expect(screen.getByTestId('v39-kart-foto-atif')).toHaveTextContent('Foto: Google');
+    const atif = screen.getByTestId('v39-kart-foto-atif', GIZLI);
+    expect(atif).toHaveTextContent(/^Foto: Google Maps$/);
+    expect(atif).toHaveTextContent(t('kapak.atifGoogleYazarsiz'));
+    expect(atif.props.numberOfLines).toBe(1);
     expect(screen.getByTestId('v39-kart-foto').props.accessibilityLabel).toBe(t('kapak.atifGoogleYazarsiz'));
     markerBas(koordinat('Mengen Aşçısı'));
     expect(screen.getByTestId('v39-kart-foto-iskelet')).toBeTruthy();
     expect(screen.queryByTestId('v39-kart-foto-atif')).toBeNull();
+  });
+
+  it('#1093 KK6: kapalıyken açılış saati de noktalı ("Kapalı · bugün 09.00", "yarın 08.30"); kapanışla aynı biçim', () => {
+    mockTamYer.mockImplementation((id) => ({ data: id === 'p1' ? { ...TAM, acik: false, kapanis: null, acilis: { gun: 'bugun', saat: '09:00' } } : id === 'p2' ? { ...TAM, place_id: 'p2', acik: false, kapanis: null, acilis: { gun: 'yarin', saat: '08:30' } } : undefined }));
+    kur();
+    markerBas(koordinat('Kökez Çarşısı'));
+    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent('Kapalı · bugün 09.00 · ~1 sa gezilir');
+    markerBas(koordinat('Mengen Aşçısı'));
+    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/^Kapalı · yarın 08\.30 · /);
+    expect(screen.getByTestId('v33-kart-acik')).not.toHaveTextContent(/\d:\d/);
   });
 
   it('kart içeriği kadar yüksek: sabit yükseklik yok; sayfa kartın ölçüsünü alır (boş alan kalmaz)', () => {
