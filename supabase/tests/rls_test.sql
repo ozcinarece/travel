@@ -2781,6 +2781,43 @@ select pg_temp.as_user(:RU);
 select pg_temp.hata_bekle($$select public.walk_cache_rota_yok('19201920-0000-4000-8000-0000000000f1', '[]'::jsonb)$$, '42501');
 reset role;
 
+-- #1025 KK5: bayrak tazelenince bayraklı satırın araba yolu (drive_*) boşalır; seconds / meters / fetched_at yine korunur.
+update public.walk_cache set drive_seconds = 600, drive_meters = 4000, drive_polyline = 'araba-yolu'
+where trip_id = '19201920-0000-4000-8000-0000000000f1' and from_key = 'ChIJ-durak-Cxxx' and to_key = 'ChIJ-durak-T2xx';
+set role service_role;
+select public.walk_cache_rota_yok('19201920-0000-4000-8000-0000000000f1', '[{"from_key":"ChIJ-durak-Cxxx","to_key":"ChIJ-durak-T2xx"}]');
+reset role;
+do $$
+declare
+  m public.walk_cache;
+begin
+  select * into m from public.walk_cache where trip_id = '19201920-0000-4000-8000-0000000000f1' and from_key = 'ChIJ-durak-Cxxx' and to_key = 'ChIJ-durak-T2xx';
+  assert m.drive_seconds is null and m.drive_meters is null and m.drive_polyline is null, '#1025 KK5: bayrak tazelenince araba yolu boşalır';
+  assert m.seconds = 420 and m.fetched_at < now() - interval '19 days' and m.rota_yok_at > now() - interval '1 minute', '#1025 KK5: süre ve yaş korunur, bayrak taze';
+end $$;
+
+-- #1025 KK6: gece temizliği (`rota_yok_temizle`, aynı cron işi) 7 günü geçmiş bayrağı (ve ona bağlı araba yolunu) null yapar;
+-- satır silinmez, taze bayrak kalır. Üye çağıramaz.
+set role authenticated;
+select pg_temp.as_user(:RU);
+select pg_temp.hata_bekle($$select public.rota_yok_temizle()$$, '42501');
+reset role;
+update public.walk_cache set rota_yok_at = now() - interval '8 days', drive_seconds = 600, drive_meters = 4000, drive_polyline = 'araba-yolu'
+where trip_id = '19201920-0000-4000-8000-0000000000f1' and from_key = 'ChIJ-durak-Cxxx' and to_key = 'ChIJ-durak-T2xx';
+select public.rota_yok_temizle();
+do $$
+declare
+  m public.walk_cache;
+  y public.walk_cache;
+begin
+  select * into m from public.walk_cache where trip_id = '19201920-0000-4000-8000-0000000000f1' and from_key = 'ChIJ-durak-Cxxx' and to_key = 'ChIJ-durak-T2xx';
+  assert found, '#1025 KK6: satır silinmez';
+  assert m.rota_yok_at is null and m.drive_polyline is null and m.drive_seconds is null, '#1025 KK6: 7 günü geçmiş bayrak ve araba yolu boşalır';
+  assert m.seconds = 420 and m.meters = 500, '#1025 KK6: matris süresi korunur';
+  select * into y from public.walk_cache where trip_id = '19201920-0000-4000-8000-0000000000f1' and from_key = 'ChIJ-durak-T2xx' and to_key = 'ChIJ-durak-Cxxx';
+  assert found and y.rota_yok_at is not null, '#1025 KK6: taze bayrak kalır';
+end $$;
+
 -- Gezi silinince rota satırları da gider (cascade).
 delete from public.geziler where id = '19201920-0000-4000-8000-000000000010';
 do $$ begin assert not exists (select 1 from public.gezi_rota_onbellek where gezi_gun_id = '19201920-0000-4000-8000-000000000011'), 'cascade'; end $$;

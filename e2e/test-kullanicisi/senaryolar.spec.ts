@@ -457,8 +457,21 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('5-canta', 'Çanta (Gezi › Diğer seçenekler › Çanta)', async () => {
       await geziSekmesi();
       await dugme(tr.seyahatV7.menu).tap();
-      const oge = page.getByRole('button', { name: new RegExp(`^${tr.canta.menu}`) }).or(page.getByText(tr.canta.menu, { exact: true })).first();
-      await k.olc(() => oge.tap(), () => expect(page.getByRole('tab', { name: kalip(tr.canta.v28.sekmeBenim) }).or(page.getByText(tr.canta.doldur.bosBasla, { exact: true })).first()).toBeVisible({ timeout: 20_000 }));
+      // #1037: satır açık menünün içinde aranır (web'de Modal `role="dialog"`). Plan modunda gövdedeki "Çanta" girişi (#869 KK10)
+      // DOM'da menüden önce gelir; `.first()` onu seçince perde dokunuşu keser, Playwright her denemede arkadaki listeyi başka
+      // hizayla kaydırır (ekran "zıplar") ve dokunuş 20 sn'de düşer.
+      const menu = page.getByRole('dialog').last();
+      const oge = menu.getByRole('button', { name: new RegExp(`^${tr.canta.menu}`) }).or(menu.getByText(tr.canta.menu, { exact: true })).first();
+      try {
+        await k.olc(() => oge.tap(), () => expect(page.getByRole('tab', { name: kalip(tr.canta.v28.sekmeBenim) }).or(page.getByText(tr.canta.doldur.bosBasla, { exact: true })).first()).toBeVisible({ timeout: 20_000 }));
+      } catch (e) {
+        // Açık kalan menü sonraki adımları (Harcama, Paylaş) kapatmasın: önce Escape, kapanmadıysa menüdeki "Vazgeç".
+        if (await menu.isVisible().catch(() => false)) {
+          await page.keyboard.press('Escape').catch(() => undefined);
+          if (await menu.isVisible().catch(() => false)) await varsaDokun(menu.getByRole('button', { name: tr.genel.vazgec, exact: true }).last());
+        }
+        throw e;
+      }
       await varsaDokun(page.getByText(tr.canta.doldur.bosBasla, { exact: true }));
       await engeller();
     });

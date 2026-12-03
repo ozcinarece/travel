@@ -48,7 +48,7 @@ export type Yuruyus = { sn: number; m: number; kestirim: boolean; mod: 'yuruyus'
  * Önbellekten bacak; yoksa null (kestirime düşülür). Anahtarlar place_id ya da 'hotel'.
  * `taksi`: route-legs'ten araç süresi (yalnız 40 dk üstü bacaklarda gelir); yoksa kestirim.
  */
-export type YuruyusKaynagi = (fromKey: string, toKey: string) => { sn: number; m: number; taksi?: { sn: number; m: number } | null; /** #101: elle seçim (yürüme / araba); yoksa otomatik. */ secim?: BacakSecimi | null } | null;
+export type YuruyusKaynagi = (fromKey: string, toKey: string) => { sn: number; m: number; taksi?: { sn: number; m: number } | null; /** #101: elle seçim (yürüme / araba); yoksa otomatik. */ secim?: BacakSecimi | null; /** #1025 KK5: rotasız bacak — `sn` araba süresi, yürüme süresi bilinmiyor. */ yuruBilinmez?: boolean } | null;
 
 /** gecildi = tamamlandı (elle ya da otomatik) · buradasin = sıradaki durak, kullanıcı 100 m içinde (konum, #140) · siradaki · bekliyor · atlandi. */
 export type DurakDurumu = 'gecildi' | 'buradasin' | 'siradaki' | 'bekliyor' | 'atlandi';

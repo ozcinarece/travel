@@ -2,6 +2,7 @@
 // null) bacak walk_cache'te "rota yok" diye işaretlenir (`rota_yok_at`, RPC `walk_cache_rota_yok`) ve ROTA_YOK_GUN boyunca
 // Google'a yeniden sorulmaz; istemcide çizgi tahmini kalır. Saklanan yalnız bacak anahtarı ve bayrak (PRD §7); var olan satırın
 // seconds / meters / fetched_at'i korunur. Saf yardımcılar burada (Jest de sınar); akış route-legs'te.
+// #1025 KK5: bayrak yalnız yürüyüşü kapatır; araba seçili bacakta araba yolu yine alınır (`rotaYokArabaSorulacak`).
 
 /** Gerçek yol (polyline) önbelleğinin ömrü (gün; Google Routes koşulu). */
 export const ONBELLEK_GUN = 30;
@@ -42,17 +43,31 @@ export function onbellekSuzgeci(simdi: number): string {
  * İstenen bacaklar (`from>to`) + walk_cache satırları → bilinen gerçek yollar, "rota yok" bacakları ve yürüyüşü Google'a
  * sorulacak bacaklar. Taze gerçek yol bayrağa üstündür (ör. "Seyahatime al" sonradan yol getirdiyse).
  */
-export function sorulacaklar<S extends OnbellekSatiri>(ciftler: string[], satirlar: S[], simdi: number): { bilinen: Map<string, S>; rotaYok: Set<string>; sor: string[] } {
+export function sorulacaklar<S extends OnbellekSatiri>(
+  ciftler: string[],
+  satirlar: S[],
+  simdi: number,
+): { bilinen: Map<string, S>; rotaYok: Set<string>; rotaYokSatirlari: Map<string, S>; sor: string[] } {
   const bilinen = new Map<string, S>();
-  const bayrakli = new Set<string>();
+  const bayrakli = new Map<string, S>();
   for (const s of satirlar) {
     const cift = `${s.from_key}>${s.to_key}`;
     if (s.polyline && yeniMi(s.fetched_at, simdi, ONBELLEK_GUN)) bilinen.set(cift, s);
-    else if (yeniMi(s.rota_yok_at, simdi, ROTA_YOK_GUN)) bayrakli.add(cift);
+    else if (yeniMi(s.rota_yok_at, simdi, ROTA_YOK_GUN)) bayrakli.set(cift, s);
   }
-  const rotaYok = new Set([...bayrakli].filter((c) => !bilinen.has(c)));
+  const rotaYokSatirlari = new Map([...bayrakli].filter(([c]) => !bilinen.has(c)));
+  const rotaYok = new Set(rotaYokSatirlari.keys());
   const sor = ciftler.filter((c, i) => ciftler.indexOf(c) === i && !bilinen.has(c) && !rotaYok.has(c));
-  return { bilinen, rotaYok, sor };
+  return { bilinen, rotaYok, rotaYokSatirlari, sor };
+}
+
+/**
+ * #1025 KK5: "rota yok" bayrağı yalnız yürüyüş isteğini kapatır. Araba seçili (`bacak_modlari`) bayraklı bacakta araba yolu
+ * bayraktan bağımsız alınır; bayraklı satırın `drive_*` sütunları o yolun önbelleğidir (bayrakla yaşar: bayrak tazelenince ya
+ * da gece temizliğinde 7 günü geçince boşalır). Önbellekte araba yolu varsa Google'a gidilmez.
+ */
+export function rotaYokArabaSorulacak(satir: Pick<OnbellekSatiri, 'drive_polyline'> | undefined, arabaSecili: boolean): boolean {
+  return arabaSecili && !satir?.drive_polyline;
 }
 
 /** `walk_cache_rota_yok` RPC argümanı: yalnız anahtarlar. */
