@@ -401,6 +401,8 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await waitFor(() => getByText(t('program.liste.haritayaDon')));
     expect(getAllByLabelText(t('program.surukle')).length).toBeGreaterThan(0);
     expect(queryAllByLabelText(t('planV13.durakEkleEtiket'))).toHaveLength(0);
+    // Gezi modunun haritası rota isteklerini başlatır; tam takım yükünde 1 sn'yi aşabilir.
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 5000 });
     await sakinles(qc);
   });
 
