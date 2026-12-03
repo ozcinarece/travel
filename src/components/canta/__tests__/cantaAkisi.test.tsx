@@ -1797,10 +1797,38 @@ describe('#800 Parça 2 · ortak liste', () => {
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (3)' })).toBeTruthy());
     fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (3)' }));
     expect(screen.getByLabelText('Sil · Çadır')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('kutu-gosterge-o2'));
+    fireEvent.press(screen.getByTestId('kutu-eylem-o2'));
     expect(screen.queryByTestId('canta-bandi')).toBeNull();
     expect(screen.getByText('Kim getirecek?')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Mert, 1 eşya' }).props.accessibilityState).toEqual({ checked: true });
+  });
+
+  it('#1032 KK1: yöneticide kutu düğme (etiket, ipucu, basma tepkisi); yönetici olmayan üyede yalnız gösterge', async () => {
+    const { unmount } = render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (3)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (3)' }));
+    const kutu = screen.getByRole('button', { name: 'Kim getirecek? · Çadır' });
+    expect(kutu.props.accessibilityHint).toBe('Değiştirmek için iki kez dokun');
+    expect(screen.getByTestId('kutu-eylem-o2')).toBeTruthy();
+    expect(screen.queryByTestId('kutu-gosterge-o2')).toBeNull();
+    // Hap etiketiyle çakışmaz: "Çadır, Mert getiriyor" tek düğme.
+    expect(screen.getAllByRole('button', { name: 'Çadır, Mert getiriyor' })).toHaveLength(1);
+    // Kendi satırımda kutu onay kutusu, üstlenilmemiş satırda kutu eylemi yok.
+    expect(screen.queryByTestId('kutu-eylem-o3')).toBeNull();
+    expect(screen.queryByTestId('kutu-eylem-o1')).toBeNull();
+    fireEvent.press(kutu);
+    expect(screen.getByText('Kim getirecek?')).toBeTruthy();
+    unmount();
+
+    mockDb.tablolar.members = UYELER.map((u) => (u.user_id === 'ben' ? { ...u, role: 'member' } : u.user_id === 'mert' ? { ...u, role: 'owner' } : u));
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (3)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (3)' }));
+    expect(screen.queryByRole('button', { name: 'Kim getirecek? · Çadır' })).toBeNull();
+    expect(screen.queryByTestId('kutu-eylem-o2')).toBeNull();
+    const gosterge = screen.getByTestId('kutu-gosterge-o2');
+    expect(gosterge.props.accessible).toBe(false);
+    expect(gosterge.props.importantForAccessibility).toBe('no');
   });
 
   it('#968 KK1: ortak listede bant artısı satır içi kutuyu açar; ortak listeye o kategoride, üstlenilmemiş ekler; aynı ad eklenmez', async () => {

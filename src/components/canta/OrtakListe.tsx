@@ -195,6 +195,9 @@ export function OrtakListe({ ortak, kisiler, benId, yonetici = false, ust, bant,
                       onSil={ortakSilinebilir(m, benId, yonetici, kisiler) ? onSil : undefined}
                       // #1025 KK2: yönetici başkasının kutusuna dokununca bant değil, hapla aynı "Kim getirecek?" açılır.
                       onKutu={m.getiren_id && !benim ? () => (degisir ? onKimGetirecek(m) : onKimGetiriyor(m)) : undefined}
+                      // #1032 KK1: yöneticide kutu bir eylem (düğme, hapla aynı ipucu ve basma tepkisi); diğer üyede yalnız gösterge.
+                      // Etiket hapınkinden ayrı ("Kim getirecek? · Çadır"): ekran okuyucu aynı adlı iki düğme duymasın.
+                      kutuEylem={m.getiren_id && !benim && degisir ? `${t('canta.kim.soru')} · ${m.ad}` : undefined}
                       sag={
                         !m.getiren_id ? (
                           <>
@@ -291,6 +294,7 @@ function Satir({
   onAc,
   onSil,
   onKutu,
+  kutuEylem,
 }: {
   m: CantaMaddesi;
   /** Getirenin adı ("Sen") ya da "Üstlenilmedi": ekran okuyucu etiketine girer. */
@@ -308,11 +312,18 @@ function Satir({
    * #1025 KK2: gezi yöneticisinde bant yerine "Kim getirecek?" açılır (hapla aynı).
    */
   onKutu?: () => void;
+  /**
+   * #1032 KK1: kutu bir eylemse (gezi yöneticisi, "Kim getirecek?") ekran okuyucu etiketi. Varsa kutu hapla aynı düğme olur:
+   * `button` rolü, bu etiket, "Değiştirmek için iki kez dokun" ipucu ve basma tepkisi. Yoksa #993 KK5 göstergesi aynen.
+   */
+  kutuEylem?: string;
 }) {
   const kutu = <KareOnay isaretli={m.cantada} v37 />;
+  // #1032 KK1: eylem olan kutu satır düğmesinin kardeşi (içinde olsa iOS'ta satır düğmesi onu yutar, ekran okuyucu ulaşamaz).
+  const kutuDugme = !!onKutu && !!kutuEylem && !geciciMi(m);
   const sol = (
     <>
-      {onKutu ? (
+      {kutuDugme ? null : onKutu ? (
         <Pressable onPress={onKutu} style={s.kutuAlani} accessible={false} importantForAccessibility="no" testID={`kutu-gosterge-${m.id}`}>
           {kutu}
         </Pressable>
@@ -355,14 +366,28 @@ function Satir({
           {sol}
         </Pressable>
       ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('canta.ortak.satirEtiketi', { ad: m.ad, kim })}
-          accessibilityHint={t('canta.v37.satirIpucu')}
-          onPress={() => onAc(m)}
-          style={s.sol}>
-          {sol}
-        </Pressable>
+        <>
+          {kutuDugme ? (
+            // Görünüm aynı: kutu alanı satırın sol dolgusuna taşar, ada 12 aralık satırın `gap`'inden gelir.
+            <Pressable
+              onPress={onKutu}
+              accessibilityRole="button"
+              accessibilityLabel={kutuEylem}
+              accessibilityHint={t('canta.v37.hapIpucu')}
+              style={({ pressed }) => [s.kutuAlani, pressed && { opacity: 0.7 }]}
+              testID={`kutu-eylem-${m.id}`}>
+              {kutu}
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('canta.ortak.satirEtiketi', { ad: m.ad, kim })}
+            accessibilityHint={t('canta.v37.satirIpucu')}
+            onPress={() => onAc(m)}
+            style={[s.sol, kutuDugme && s.solKutusuz]}>
+            {sol}
+          </Pressable>
+        </>
       )}
       {vurgu === 'eklendi' ? <EklendiYazisi /> : null}
       <View style={s.sag}>{sag}</View>
@@ -388,6 +413,8 @@ const s = StyleSheet.create({
   // #993 öz-inceleme: dokunma alanı satırın dolgusuna taşar (üst/alt 8, sol 16; görünüm aynı). Android dokunuşu üst görünümün
   // sınırı dışına iletmediği için `hitSlop` yerine yerleşimle; içteki kutu alanı (KK5) da bu sınırın içinde ~42×44 olur.
   sol: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28, marginVertical: -8, paddingVertical: 8, marginLeft: -16, paddingLeft: 16 },
+  // #1032 KK1: kutu kardeş düğmeyken ad alanı sol dolguya taşmaz (taşan alan kutunun).
+  solKutusuz: { marginLeft: 0, paddingLeft: 0 },
   kutuAlani: { marginVertical: -12, paddingVertical: 12, marginLeft: -16, paddingLeft: 16, marginRight: -6, paddingRight: 6 },
   ad: { flex: 1, fontFamily: yazi.normal, fontSize: 15, color: renk.metin },
   adCantada: { textDecorationLine: 'line-through', color: cantaV20.ikincil },

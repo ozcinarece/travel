@@ -7,6 +7,10 @@ on:
   # Çakışmalı açılıp tabanı sonradan değişen PR'da pull_request olayı gelmez; CI elle çalıştırılabilsin.
   workflow_dispatch:
 
+# #1032 KK4: iş akışı yalnız okur (checkout); yazma yetkisi gerekmez.
+permissions:
+  contents: read
+
 jobs:
   uygulama:
     runs-on: ubuntu-latest
