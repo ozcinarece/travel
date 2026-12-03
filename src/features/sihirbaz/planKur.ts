@@ -9,7 +9,7 @@
 import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
 import { konumu, konumVar } from '@/lib/konum';
-import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, kestirimTaksiSn, kestirimYuruyusSn, planliDk, TAKSI_ESIGI_SN } from '@/schedule/tempo';
+import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, GUN_KAPASITE_SA, kestirimTaksiSn, kestirimYuruyusSn, planliDk, TAKSI_ESIGI_SN } from '@/schedule/tempo';
 
 /**
  * #318: `lat`/`lng` null = Google koordinatı boşalmış mekan; yol hesabına girmez, sıranın sonuna eklenir.
@@ -159,16 +159,21 @@ function secimSuresi(mekanlar: PlanMekani[]): { dk: number; bolgeSayisi: number 
 
 /**
  * #401 (`Ekran07cIlOnerileri` A–B alt çubuğu): seçimin kaç gün doldurduğu (`dolu`, bir ondalıkla; tam dolu / taşma kuralı) ve
- * gün çubuklarının doluluğu (1. gün dolunca 2. gün; her biri 0–1). Gün kapasitesi `GUN_KAPASITESI_DK`.
+ * gün çubuklarının doluluğu (1. gün dolunca 2. gün; her biri 0–1).
  * #1038 KK1: `saat` alt çubuğun "{dolu} / {toplam} sa" metnindeki dolu saat — seçimin süresi (ziyaret + yol) saate yuvarlı, en
- * az 1 (seçim boşsa 0).
+ * az 1 (seçim boşsa 0). Gösterim tek ölçüyle: gün = `GUN_KAPASITE_SA` (8 sa, Plan sekmesinin gün kartı ve kanvas
+ * `nDoluluk1038`); metin, "dolu" eşiği ve çubuklar bu ölçüden. Metin "{toplam} / {toplam} sa"ya ulaşınca gün sayısı dolu
+ * sayılır (çubuklar %100), yani "16 / 16 sa" ya da "17 / 16 sa" görünmez. Taşma ("K yer sığmıyor") bundan bağımsız, Plan
+ * kur'un dağıtımından (`GUN_KAPASITESI_DK`, 9 sa) gelir.
  */
 export function gunDolulugu(mekanlar: PlanMekani[], gunSayisi: number): { dolu: number; saat: number; cubuklar: number[] } {
   const dk = mekanlar.length ? secimSuresi(mekanlar).dk : 0;
-  const dolu = Math.round((dk / GUN_KAPASITESI_DK) * 10) / 10;
-  const kesin = dk / GUN_KAPASITESI_DK;
+  const kesin = dk / (GUN_KAPASITE_SA * 60);
   const saat = mekanlar.length ? Math.max(1, Math.round(dk / 60)) : 0;
-  return { dolu, saat, cubuklar: Array.from({ length: Math.max(0, gunSayisi) }, (_, i) => Math.min(1, Math.max(0, kesin - i))) };
+  const gun = Math.max(0, gunSayisi);
+  const tam = gun > 0 && saat >= gun * GUN_KAPASITE_SA;
+  const dolu = tam ? Math.max(gun, Math.round(kesin * 10) / 10) : Math.round(kesin * 10) / 10;
+  return { dolu, saat, cubuklar: Array.from({ length: gun }, (_, i) => (tam ? 1 : Math.min(1, Math.max(0, kesin - i)))) };
 }
 
 /** #582 KK2: mekan o gün kapalı mı (saat ya da tarih yoksa hayır). */

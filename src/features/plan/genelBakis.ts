@@ -9,13 +9,13 @@ import { t } from '@/i18n';
 import { konumu } from '@/lib/konum';
 import { AYLAR, GUNLER_KISA, haftaGunu, parcala } from '@/lib/takvim';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
-import { saatDakika } from '@/schedule/tempo';
+import { GUN_KAPASITE_SA, saatDakika } from '@/schedule/tempo';
 import { gunRengi, planV13 } from '@/theme';
 
 import { kmMetni } from './planListesi';
 
 /** KK3: gün kartındaki dolgu çubuğunun ölçüsü — günün süresi / 8 saat (kanvas notu "dolgu = süre / 8 sa"). */
-export const GUN_KAPASITE_SA = 8;
+export { GUN_KAPASITE_SA };
 
 export type GunKartiOzeti = {
   gunId: string;

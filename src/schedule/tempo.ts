@@ -229,3 +229,6 @@ export function dengeliGun(konum: Konum | null, gunler: OneriGunu[]): string | n
   const yakin = dolu.filter((g) => enYakin(g) < BOS_GUN_VARKEN_M);
   return yakin.length ? enIyi(yakin) : bos[0].id;
 }
+
+/** Gösterimde bir günün saati (Plan sekmesinin gün kartı, sihirbaz alt çubuğu #1049). `features/plan/genelBakis` yeniden dışa aktarır. */
+export const GUN_KAPASITE_SA = 8;

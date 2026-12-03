@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { GUN_KAPASITE_SA } from '@/features/plan/genelBakis';
 import { bacakDk, bolgeler, durakDakikasi, enYakinKomsu, GUN_KAPASITESI_DK, gunDolulugu, planKur, secimOzeti, type KonumluMekan } from '../planKur';
 
 // Eskişehir: Odunpazarı kümesi (birbirine ~300–600 m) ve Sazova kümesi (~5 km batıda).
@@ -98,9 +99,9 @@ describe('planKur (#139 KK5)', () => {
 
 // #401 (`Ekran07cIlOnerileri` A–B alt çubuğu): gün doluluğu ve gün çubukları; #1038 KK1: dolu saat.
 describe('#401 gün doluluğu', () => {
-  it('günler sırayla dolar; kapasite GUN_KAPASITESI_DK', () => {
-    const tek = [{ id: 'a', lat: 39.76, lng: 30.52, dakika: GUN_KAPASITESI_DK * 1.2 }];
-    expect(gunDolulugu(tek, 2)).toEqual({ dolu: 1.2, saat: Math.round((GUN_KAPASITESI_DK * 1.2) / 60), cubuklar: [1, expect.closeTo(0.2, 5)] });
+  it('günler sırayla dolar; gösterim kapasitesi GUN_KAPASITE_SA (8 sa, #1049)', () => {
+    const tek = [{ id: 'a', lat: 39.76, lng: 30.52, dakika: GUN_KAPASITE_SA * 60 * 1.2 }];
+    expect(gunDolulugu(tek, 2)).toEqual({ dolu: 1.2, saat: Math.round((GUN_KAPASITE_SA * 1.2 * 60) / 60), cubuklar: [1, expect.closeTo(0.2, 5)] });
     expect(gunDolulugu([], 2)).toEqual({ dolu: 0, saat: 0, cubuklar: [0, 0] });
     expect(gunDolulugu(tek, 0).cubuklar).toEqual([]);
   });
@@ -111,5 +112,21 @@ describe('#401 gün doluluğu', () => {
     expect(gunDolulugu(yer(89), 2).saat).toBe(1);
     expect(gunDolulugu(yer(90), 2).saat).toBe(2);
     expect(gunDolulugu(yer(8 * 60 + 10), 2).saat).toBe(8);
+  });
+
+  it('#1049: metin toplamına ulaşınca tam dolu, çubuklar %100; Plan kur dağıtımı 9 sa kalır', () => {
+    const yer = (dakika: number) => [{ id: 'a', lat: 39.76, lng: 30.52, dakika }];
+    // 15,6 sa: "16 / 16 sa" değil, tam dolu.
+    expect(gunDolulugu(yer(936), 2)).toEqual({ dolu: 2, saat: 16, cubuklar: [1, 1] });
+    // 15,5 sa saate yuvarlanınca 16: yine tam dolu (ondalık 1,9 olsa da).
+    expect(gunDolulugu(yer(930), 2)).toEqual({ dolu: 2, saat: 16, cubuklar: [1, 1] });
+    // 15,4 sa: kısmi, "15 / 16 sa".
+    const kismi = gunDolulugu(yer(924), 2);
+    expect(kismi.saat).toBe(15);
+    expect(kismi.dolu).toBeLessThan(2);
+    expect(kismi.cubuklar[1]).toBeLessThan(1);
+    // 17 sa: tam dolu, çubuklar %100.
+    expect(gunDolulugu(yer(17 * 60), 2)).toEqual({ dolu: 2.1, saat: 17, cubuklar: [1, 1] });
+    expect(GUN_KAPASITESI_DK).toBe(9 * 60);
   });
 });
