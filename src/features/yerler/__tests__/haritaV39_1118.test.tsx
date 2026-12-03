@@ -5,7 +5,8 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { bolgeKumePini, KUYRUK_NOKTA_Z, v24OtelPini, v37KategoriPini } from '@/components/harita/cekirdek/pinler';
-import { kategoriSeciliKutusu, kuyrukGeometrisi, kuyrukSahibiId, pinKutusu, pinZ, v18Capasi } from '@/components/harita/geo';
+import { kategoriSeciliKutusu, kuyrukGeometrisi, kuyrukNoktasiMi, kuyrukSahibiId, noktaninAltindakiHap, pinKutusu, pinZ, v18Capasi } from '@/components/harita/geo';
+import { dokunusuIletir } from '@/components/harita/isaretciler';
 import type { HaritaPini, Konum } from '@/components/harita/tipler';
 import {
   CAKISMA_PX,
@@ -191,9 +192,27 @@ describe('#1118 KK3: uzak kaymada gerçek konum noktası yığın hapının üst
     expect(pinZ(nokta)).toBeLessThan(pinZ({ ...seciliPin(a, id), secili: true }));
     // Kuyruğun kendisi (çizgi) en altta kalır.
     expect(pinZ(kuyruk)).toBe(0);
-    // Dokunuş sahibine gider.
-    expect(kuyrukSahibiId(nokta.id)).toBe(id);
+    // Nokta dokunulmaz (hapın üstünde, hapa dokunuşu yutmaz); kuyruğun kendisi eskisi gibi sahibine.
+    expect(dokunusuIletir(nokta)).toBe(false);
+    expect(dokunusuIletir(kuyruk)).toBe(true);
     expect(kuyrukSahibiId(kuyruk.id)).toBe(id);
+  });
+
+  it('Android: noktaya dokunuş (koordinat = nokta) seçili pini yeniden seçmez, altındaki yığın hapına gider', () => {
+    const nokta = seciliGercekNoktasi(a, id)!;
+    const pinler = [...a.pinler, nokta];
+    expect(kuyrukNoktasiMi(pinler, nokta.konum)).toBe(true);
+    expect(kuyrukNoktasiMi(a.pinler, nokta.konum)).toBe(false);
+    // Ekran ölçeği testinkiyle aynı (1 derece = 10 000 pt).
+    const bolge = { merkez: nokta.konum, yaricapM: 300, latDelta: 0.04, lngDelta: 0.04, zoom: 16 };
+    const ekranOlcu = { genislik: 400, yukseklik: 400 };
+    // Yığın hapı ("Merkez · 5") noktanın 10 pt sağında: nokta hapın üstünde; dokunuş hapa (yığına yakınlaşma), seçili pine değil.
+    const hap = { ...a.pinler.find((p) => p.id.startsWith('y:'))!, konum: { lat: nokta.konum.lat, lng: nokta.konum.lng + 10 / OLCEK } };
+    const ustte = [...a.pinler.filter((p) => !p.id.startsWith('y:')), hap, nokta];
+    expect(noktaninAltindakiHap(ustte, bolge, ekranOlcu, nokta.konum)).toBe(hap.id);
+    // Hap 200 pt uzaktaysa altında hap yok: dokunuş yok sayılır.
+    const uzakta = { ...hap, konum: { lat: nokta.konum.lat, lng: nokta.konum.lng + 200 / OLCEK } };
+    expect(noktaninAltindakiHap([...a.pinler.filter((p) => !p.id.startsWith('y:')), uzakta, nokta], bolge, ekranOlcu, nokta.konum)).toBeNull();
   });
 
   it('kayma ≤ 52 pt ise nokta pini yok (kuyruk olduğu gibi); seçim yoksa yok', () => {
@@ -211,7 +230,7 @@ describe('#1118 KK4: uzak kaymada kamera gerçek konuma ortalanır, seçili gör
 
   it.each([360, 390])('%i pt: sığıyorsa merkez tam gerçek konum (fark 0)', (en) => {
     for (const dx of [-104, -65, 0, 65]) {
-      expect(uzakKaymaKameraFarki({ dx, dy: 0 }, kisa, en)).toBe(0);
+      expect(uzakKaymaKameraFarki({ dx, dy: 0 }, kisa, { genislik: en })).toEqual({ dx: 0, dy: 0 });
       const k = kenarlar(dx, kisa, 0, en);
       expect(k.sol).toBeGreaterThanOrEqual(KAMERA_KENAR_PAYI);
       expect(k.sag).toBeLessThanOrEqual(en - KAMERA_KENAR_PAYI);
@@ -221,7 +240,7 @@ describe('#1118 KK4: uzak kaymada kamera gerçek konuma ortalanır, seçili gör
   it.each([360, 390])('%i pt: uzun adlı hap doğuya kaymışsa merkez en az kadar kayar; gerçek konum ve pinin dairesi her durumda ekranda', (en) => {
     const yari = en / 2 - KAMERA_KENAR_PAYI;
     for (const dx of [104, 91, 65, -65, -104]) {
-      const fark = uzakKaymaKameraFarki({ dx, dy: 0 }, uzun, en);
+      const fark = uzakKaymaKameraFarki({ dx, dy: 0 }, uzun, { genislik: en }).dx;
       const k = kenarlar(dx, uzun, fark, en);
       // Gerçek konum (ekranın ortasından `fark` pt batıda) ve pinin dairesi görünür alanda.
       expect(Math.abs(fark)).toBeLessThanOrEqual(yari + 1e-9);
@@ -237,11 +256,33 @@ describe('#1118 KK4: uzak kaymada kamera gerçek konuma ortalanır, seçili gör
   });
 
   it('kutu ekrandan genişse bile gerçek konum kenarda (16 pt) kalır', () => {
-    const genis = { sol: 17, sag: 400 };
-    expect(uzakKaymaKameraFarki({ dx: 70, dy: 0 }, genis, 360)).toBeCloseTo(360 / 2 - KAMERA_KENAR_PAYI, 9);
+    const genis = { sol: 17, sag: 400, yari: 17 };
+    expect(uzakKaymaKameraFarki({ dx: 70, dy: 0 }, genis, { genislik: 360 }).dx).toBeCloseTo(360 / 2 - KAMERA_KENAR_PAYI, 9);
   });
 
-  it('dikey kayma yatay merkezi değiştirmez', () => {
-    expect(uzakKaymaKameraFarki({ dx: 0, dy: -104 }, kisa, 360)).toBe(0);
+  it('dikey kayma yatay merkezi değiştirmez; yükseklik verilmezse dikey fark 0', () => {
+    expect(uzakKaymaKameraFarki({ dx: 0, dy: -104 }, kisa, { genislik: 360 })).toEqual({ dx: 0, dy: 0 });
+  });
+
+  // iPhone SE (667 pt): kart açıkken harita alanı ~417 pt, üstünde arama + çipler ~142 pt.
+  const SE = { genislik: 375, yukseklik: 417, ust: 142 };
+  /** Merkez gerçek konumdan `fy` pt güneydeyken bir noktanın (gerçek konuma göre `y`) harita alanında üstten konumu. */
+  const ustten = (y: number, fy: number) => SE.yukseklik / 2 + y - fy;
+
+  it.each([-104, -91, -65])('kısa ekran, pin %i pt yukarı kaymış: merkez en az kadar kuzeye kayar; pin üst katmanın altında kalmaz, gerçek konum ekranda', (dy) => {
+    const f = uzakKaymaKameraFarki({ dx: 0, dy }, kisa, SE);
+    // Eski (yalnız yatay) hesapta pinin üstü örtülürdü.
+    if (dy === -104) expect(ustten(dy - kisa.yari, 0)).toBeLessThan(SE.ust + KAMERA_KENAR_PAYI);
+    expect(ustten(dy - kisa.yari, f.dy)).toBeGreaterThanOrEqual(SE.ust + KAMERA_KENAR_PAYI - 1e-9);
+    expect(ustten(0, f.dy)).toBeLessThanOrEqual(SE.yukseklik - KAMERA_KENAR_PAYI + 1e-9);
+    expect(ustten(0, f.dy)).toBeGreaterThanOrEqual(SE.ust + KAMERA_KENAR_PAYI - 1e-9);
+    // En az kayma: pinin üstü kenar payına dayalı ya da fark 0.
+    expect(f.dy === 0 || Math.abs(ustten(dy - kisa.yari, f.dy) - (SE.ust + KAMERA_KENAR_PAYI)) < 1e-9).toBe(true);
+  });
+
+  it('kısa ekran, pin 104 pt aşağı kaymış: sığıyorsa merkez tam gerçek konum', () => {
+    const f = uzakKaymaKameraFarki({ dx: 0, dy: 104 }, kisa, SE);
+    expect(ustten(104 + kisa.yari, f.dy)).toBeLessThanOrEqual(SE.yukseklik - KAMERA_KENAR_PAYI + 1e-9);
+    expect(ustten(0, f.dy)).toBeGreaterThanOrEqual(SE.ust + KAMERA_KENAR_PAYI - 1e-9);
   });
 });

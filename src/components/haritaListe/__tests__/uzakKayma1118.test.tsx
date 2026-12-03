@@ -124,7 +124,7 @@ describe('#1118 KK4: uzak kaymada kamera gerçek konuma ortalanır', () => {
     sec(YER);
     const odak = mockHarita.son.odak!;
     const kutu = kategoriSeciliKutusu({ hapMetin: YER.ad });
-    const fark = uzakKaymaKameraFarki({ dx: 91, dy: 0 }, kutu, en);
+    const fark = uzakKaymaKameraFarki({ dx: 91, dy: 0 }, kutu, { genislik: en }).dx;
     expect(odak.konum.lat).toBe(YER.lat);
     expect(odak.konum.lng).toBeCloseTo(YER.lng! + fark * derecePx, 12);
     const gercekX = en / 2 + (YER.lng! - odak.konum.lng) / derecePx;

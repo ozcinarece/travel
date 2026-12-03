@@ -517,6 +517,11 @@ export function HaritaListe(p: Props) {
   // çevrilir (`Harita.native` `zoomDelta`). Harita kabın eninde (web'de pencereden dar olabilir); en yalnız ref'te (#965).
   const genislik = pencere.width;
   const kapEnRef = useRef(0);
+  // #1118 KK4: seçimden sonra kameranın ortaladığı harita alanı (alt dolgu = küçük kart, en çok yarım) ve üstü örten katman.
+  const gorunurRef = useRef({ yukseklik: 0, ust: 0 });
+  useEffect(() => {
+    gorunurRef.current = { yukseklik: alan - Math.min(yukseklik.yarim, kartH), ust: ustH };
+  });
   // #1057 KK1: seçilen pin yana ayrılmışsa kamera ayrılmış konumunu ortalar (seçiliyken yığına girmeyen hali; ölçek aynı).
   const hapMerkezi = useCallback(
     (y: HaritaListeYeri & Konum): Konum => {
@@ -528,7 +533,13 @@ export function HaritaListe(p: Props) {
       const secimli = seciliyiAyir(temelRef.current, kimlik);
       // #1118 KK4: uzak kaymada (> 52 pt) kamera yerin gerçek konumuna ortalanır; seçili görünüm ekrana sığmazsa en az kadar kayar.
       const uzak = seciliUzakKuyrugu(secimli, kimlik)?.kuyruk;
-      if (uzak) return { lat: y.lat, lng: y.lng + uzakKaymaKameraFarki(uzak, kategoriSeciliKutusu({ hapMetin: y.ad }), en) * derecePx };
+      if (uzak) {
+        // Seçimle küçük kart açılır: harita alt dolgusu kart kadar (en çok yarım), üstü arama + çip katmanı örter.
+        const g = gorunurRef.current;
+        const f = uzakKaymaKameraFarki(uzak, kategoriSeciliKutusu({ hapMetin: y.ad }), { genislik: en, yukseklik: g.yukseklik, ust: g.ust });
+        // Enlemin pikseli boylamınkinin cos(enlem) katı (Mercator; `pinleriAyristir` ile aynı).
+        return { lat: y.lat - f.dy * derecePx * Math.cos((y.lat * Math.PI) / 180), lng: y.lng + f.dx * derecePx };
+      }
       const ayrilmis = secimli.pinler.find((x) => x.id === kimlik)?.konum;
       return seciliHapMerkezi(ayrilmis ?? { lat: y.lat, lng: y.lng }, { hapMetin: y.ad }, derecePx);
     },

@@ -715,10 +715,31 @@ export function kuyrukSahibi(pinler: readonly HaritaPini[], konum: Konum): strin
   const k = pinler.find((p) => p.tur === 'kuyruk' && Math.abs(p.konum.lat - konum.lat) < 1e-9 && Math.abs(p.konum.lng - konum.lng) < 1e-9);
   return k ? kuyrukSahibiId(k.id) : null;
 }
-/** `k:<pin>` (ve #1118 gerçek konum noktası `kn:<pin>`) → `<pin>`; kuyruk kimliği değilse aynı kimlik. */
+/** `k:<pin>` → `<pin>`; kuyruk kimliği değilse aynı kimlik. */
 export function kuyrukSahibiId(id: string): string {
-  if (id.startsWith('kn:')) return id.slice(3);
   return id.startsWith('k:') ? id.slice(2) : id;
+}
+
+/** #1118 KK3: bu koordinatta seçili pinin gerçek konum noktası (`kn:<pin>`, dokunulmaz) var mı? */
+export function kuyrukNoktasiMi(pinler: readonly HaritaPini[], konum: Konum): boolean {
+  return pinler.some((p) => p.id.startsWith('kn:') && Math.abs(p.konum.lat - konum.lat) < 1e-9 && Math.abs(p.konum.lng - konum.lng) < 1e-9);
+}
+
+/**
+ * #1118 KK3: Android'de dokunulmaz işaretçi dokunuşu alttakine geçirmez (`tappable` yalnız iOS); gerçek konum noktasına dokunuş
+ * (koordinat = nokta) altındaki yığın / bölge hapına çevrilir. Hap yoksa null (dokunuş yok sayılır).
+ */
+export function noktaninAltindakiHap(pinler: readonly HaritaPini[], bolge: HaritaBolgesi | null, ekran: { genislik: number; yukseklik: number }, konum: Konum): string | null {
+  if (!bolge || bolge.latDelta <= 0 || bolge.lngDelta <= 0) return null;
+  const pxLat = ekran.yukseklik / bolge.latDelta;
+  const pxLng = ekran.genislik / bolge.lngDelta;
+  const altta = pinler
+    .filter((p) => p.tur === 'bolge')
+    .filter((p) => {
+      const k = pinKutusu(p, (p.konum.lng - konum.lng) * pxLng, (konum.lat - p.konum.lat) * pxLat);
+      return k.x1 <= 0 && k.x2 >= 0 && k.y1 <= 0 && k.y2 >= 0;
+    });
+  return altta.sort((a, b) => pinZ(b) - pinZ(a))[0]?.id ?? null;
 }
 
 /** #73 B: dokunma hedefi — pin merkezine en çok bu kadar px (≥ 44 px kutu). Uzun basmada 28 (eski kural). */

@@ -621,20 +621,22 @@ export function seciliyiAyir(a: Ayrisma, seciliId: string | null | undefined): A
       return hapAdaylari.get(y);
     };
     // #1118 KK1: hap seçili kutuya binmeden yer bulamıyorsa, seçili kutuya en çok 4 pt (`SECILI_HAP_ORTUSME_EN_COK`, #1099)
-    // binen, öbür pinlere ve haplara binmeyen en az örtüşen yeri (eşitse en kısa kayma).
+    // binen, öbür pinlere ve haplara binmeyen en az örtüşen yeri (eşitse hapın en kısa kayması).
     const payliHapAdaylari = new Map<Kayma, Nokta | undefined>();
     const payliHapAdayi = (y: Kayma) => {
       if (!payliHapAdaylari.has(y)) {
         let en: Nokta | undefined;
         let enD = Infinity;
+        let enKayma = Infinity;
         for (const h of SECIM_HAP_KAYMALARI) {
           const n = { x: ilkYer.x + h.x, y: ilkYer.y + h.y };
           const hk = hapKutusu(n, ad);
           const d = ortusmeDerinligi(seciliKutu(y), hk);
-          if (d > SECILI_HAP_ORTUSME_EN_COK || d >= enD || digerKutular.some((x) => kutuCakisir(x, hk))) continue;
+          const kayma = Math.hypot(h.x, h.y);
+          if (d > SECILI_HAP_ORTUSME_EN_COK || d > enD || (d === enD && kayma >= enKayma) || digerKutular.some((x) => kutuCakisir(x, hk))) continue;
           en = n;
           enD = d;
-          if (d === 0) break;
+          enKayma = kayma;
         }
         payliHapAdaylari.set(y, en);
       }
@@ -896,21 +898,38 @@ export function seciliGercekNoktasi(a: Ayrisma, seciliId: string | null | undefi
 export const KAMERA_KENAR_PAYI = 16;
 
 /**
- * #1118 KK4: uzak kaymada kamera yerin gerçek konumuna ortalanır (kaymış pine değil). Sonuç: merkezin gerçek konumdan yatay farkı
- * (pt, doğu +); 0 = tam gerçek konum. Seçili görünüm (`kategoriSeciliKutusu`: daire + ad hapı) ekrana (kenarlarda 16 pt) sığmıyorsa
- * merkez en az kadar kayar; ama gerçek konum ve pinin dairesi her durumda ekranda kalır (ikisiyle birlikte sığmayan uzun adın ucu
- * kenardan taşabilir; ad kartta yazılı). Dikeyde kayma ≤ 104 + 17 pt; kartın üstündeki harita alanının yarısından kısa.
+ * #1118 KK4: bir eksende kameranın gerçek konumdan farkı (pt). `d`: pinin kayması; `once` / `sonra`: kutunun pine göre iki yanı
+ * (sol / sağ ya da üst / alt); `r`: dairenin yarıçapı; `az`..`cok`: kameranın merkezine göre görünür aralık (kenar payı içeride).
+ * Önce tam gerçek konum (0); kutu sığmıyorsa en az kayma; gerçek konum ve daire her durumda aralıkta.
  */
-export function uzakKaymaKameraFarki(kayma: { dx: number; dy: number }, kutu: { sol: number; sag: number }, ekranGenisligi: number): number {
-  const yari = ekranGenisligi / 2 - KAMERA_KENAR_PAYI;
-  // Bütün kutu ekrandaysa fark bu aralıkta; aralık boşsa (kutu ekrandan geniş) hapın ortası.
-  const kutuAz = kayma.dx + kutu.sag - yari;
-  const kutuCok = kayma.dx - kutu.sol + yari;
-  const hedef = kutuAz <= kutuCok ? Math.min(Math.max(0, kutuAz), kutuCok) : kayma.dx + (kutu.sag - kutu.sol) / 2;
-  // Gerçek konum ve pinin dairesi (yarıçap `sol`) ekranda kalır.
-  const enAz = Math.max(-yari, kayma.dx + kutu.sol - yari);
-  const enCok = Math.min(yari, kayma.dx - kutu.sol + yari);
+function eksenFarki(d: number, once: number, sonra: number, r: number, az: number, cok: number): number {
+  const kutuAz = d + sonra - cok;
+  const kutuCok = d - once - az;
+  const hedef = kutuAz <= kutuCok ? Math.min(Math.max(0, kutuAz), kutuCok) : d + (sonra - once) / 2 - (az + cok) / 2;
+  const enAz = Math.max(-cok, d + r - cok);
+  const enCok = Math.min(-az, d - r - az);
+  if (enAz > enCok) return (enAz + enCok) / 2;
   return Math.min(Math.max(hedef, enAz), enCok);
+}
+
+/**
+ * #1118 KK4: uzak kaymada kamera yerin gerçek konumuna ortalanır (kaymış pine değil). Sonuç: merkezin gerçek konumdan farkı (pt;
+ * `dx` doğu +, `dy` güney +); 0 = tam gerçek konum. Seçili görünüm (`kategoriSeciliKutusu`: daire + ad hapı) görünür alana
+ * (kenarlarda 16 pt) sığmıyorsa merkez en az kadar kayar; gerçek konum ve pinin dairesi her durumda görünür alanda kalır (ikisiyle
+ * birlikte sığmayan uzun adın ucu kenardan taşabilir; ad kartta yazılı). Görünür alan: yatayda ekran eni; dikeyde kameranın
+ * ortaladığı harita alanı (`yukseklik`, alt dolgu = kart düşülmüş) eksi üstte haritayı örten arama + çip katmanı (`ust`).
+ */
+export function uzakKaymaKameraFarki(
+  kayma: { dx: number; dy: number },
+  kutu: { sol: number; sag: number; yari: number },
+  gorunur: { genislik: number; yukseklik?: number; ust?: number },
+): { dx: number; dy: number } {
+  const yariEn = gorunur.genislik / 2 - KAMERA_KENAR_PAYI;
+  const dx = eksenFarki(kayma.dx, kutu.sol, kutu.sag, kutu.sol, -yariEn, yariEn);
+  if (!gorunur.yukseklik || gorunur.yukseklik <= 0) return { dx, dy: 0 };
+  const yariBoy = gorunur.yukseklik / 2;
+  const dy = eksenFarki(kayma.dy, kutu.yari, kutu.yari, kutu.yari, (gorunur.ust ?? 0) - yariBoy + KAMERA_KENAR_PAYI, yariBoy - KAMERA_KENAR_PAYI);
+  return { dx, dy };
 }
 
 // ---------------------------------------------------------------- KK3 dolu küçük kart

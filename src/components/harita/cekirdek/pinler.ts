@@ -132,7 +132,7 @@ export function kuyrukPini(pinId: string, konum: Konum, kayma: { dx: number; dy:
 /** #1057 KK1: kuyruk pininin kimlik öneki. */
 export const KUYRUK_PIN_ON = 'k:';
 
-/** #1118 KK3: seçili pinin gerçek konum noktasının (çizgisiz kuyruk) kimlik öneki. Dokunuş sahibine gider (`kuyrukSahibiId`). */
+/** #1118 KK3: seçili pinin gerçek konum noktasının (çizgisiz kuyruk) kimlik öneki. Dokunulmaz (`dokunusuIletir`). */
 export const KUYRUK_NOKTA_PIN_ON = 'kn:';
 
 /** #1118 KK3: gerçek konum noktasının çizim sırası — yığın / bölge hapının (`pinZ` 1500) üstünde, otelin ve seçili pinin altında. */
@@ -141,7 +141,8 @@ export const KUYRUK_NOKTA_Z = 1600;
 /**
  * #1118 KK3 (kanvas `Harita_v39_Kart`, kuyruğun 6 pt koyu noktası; yeni görsel yok): uzak kaymada (> 52 pt) seçili pinin gerçek
  * konumu kalan yığın hapının altında kalmasın diye nokta ayrıca hapın üstünde çizilir. Çizgi kuyrukta, en altta kalır (kayma 0:
- * yalnız nokta). Dokunulmaz, ekran okuyucuda yok.
+ * yalnız nokta). Dokunulmaz: dokunuş alttaki yığın hapına gider (iOS / web işaretçi dokunuşu geçirir; Android'de
+ * `noktaninAltindakiHap`). Ekran okuyucuda yok.
  */
 export function kuyrukNoktasiPini(pinId: string, konum: Konum): HaritaPini {
   return { id: `${KUYRUK_NOKTA_PIN_ON}${pinId}`, tur: 'kuyruk', konum, renk: haritaV39.kuyruk, kuyruk: { dx: 0, dy: 0 }, z: KUYRUK_NOKTA_Z };
