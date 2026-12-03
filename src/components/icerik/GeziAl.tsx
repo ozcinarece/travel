@@ -4,10 +4,11 @@
 // seçili ve kısa bildirim (KK4 · KK7). Keşfet'e gidilmez. #408 KK6: "Yalnız mekanlar" yolu kalktı (tek durak satırın "+"sıyla).
 // #1095 (kanvas 19d · 19e): arkadaşla gelişte seçim "Kimlerle?" satırında (`useKimlerle`, "Bunu seç" çekmecesiyle aynı kanca);
 // davet yalnız yeni seyahatte seçili kişilere gider, ardından "{Gezi} hazır" çekmecesi (`DavetGonderildi`) açılır; "Geziye git"
-// Plan'a döner. Google'a yeni istek yok.
+// Plan'a döner. Kesikli "+" (davet linki) seçiliyse seyahat açılınca link paylaşımı da açılır (önce "{Gezi} hazır", kişi yoksa
+// doğrudan; web'de kendiliğinden açılmaz). Google'a yeni istek yok.
 import { router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DavetGonderildi } from '@/components/davet/DavetGonderildi';
 import { ProfilOnayi } from '@/components/davet/ProfilOnayi';
@@ -60,6 +61,12 @@ function eklenmediSebebi(cozumsuzler: { ad: string; sebep: string }[]): EklemeDu
   return { metin: t('anasayfa.ekleHata'), tur: 'hata' };
 }
 
+type Hedef = Parameters<typeof router.push>[0];
+/** Seyahat verisi gelmeden `useDavetPaylas`'a verilen boş seyahat ("Bunu seç" çekmecesindeki gibi). */
+const BOS_SEYAHAT = { id: '', invite_token: '', city_label: '' };
+/** "Bunu seç" çekmecesiyle aynı: kayan sayfa yerine oturunca paylaşım. */
+const OTOMATIK_PAYLASIM_MS = 400;
+
 export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis = 'replace', seciciAcik, onSeyahatSec, arkadas }: Props) {
   const seyahatler = useSeyahatler();
   const hedefler = useMemo(() => hedefSeyahatler(seyahatler.data), [seyahatler.data]);
@@ -74,8 +81,12 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
   // tutmazsa hiçbirini yazmaz). Arkadaşsız gelişte satır yok.
   const kimlerle = useKimlerle(arkadas);
   const arkadasla = giristekiler(arkadas).length > 0;
-  // KK3: davet gittiyse "{Gezi} hazır" çekmecesi; "Geziye git" Plan'a döner.
-  const [gonderildi, setGonderildi] = useState<{ id: string; kisiler: KimlerleKisi[]; hedef: Parameters<typeof router.push>[0] } | null>(null);
+  // Kanvas 19d: kesikli "+" (davet linki; "Bunu seç" çekmecesindeki gibi).
+  const [davet, setDavet] = useState(false);
+  // KK3: davet gittiyse "{Gezi} hazır" çekmecesi; "Geziye git" Plan'a döner. `link`: "+" seçiliydi, paylaşım kendiliğinden açılır.
+  const [gonderildi, setGonderildi] = useState<{ id: string; kisiler: KimlerleKisi[]; hedef: Hedef; link: boolean } | null>(null);
+  // "+" seçili ama uygulama içi davet gitmedi: Plan'a geçmeden önce link paylaşımı.
+  const [linkIcin, setLinkIcin] = useState<{ id: string; hedef: Hedef } | null>(null);
   /** Davet gittiyse gidenler; gitmediyse (kimse yok ya da hata) boş. */
   const davetEt = async (seyahatId: string): Promise<KimlerleKisi[]> => {
     if (!arkadasla) return [];
@@ -90,7 +101,7 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
     }
   };
 
-  const git = (hedef: Parameters<typeof router.push>[0]) => {
+  const git = (hedef: Hedef) => {
     if (gecis === 'replace') router.replace(hedef);
     else router.push(hedef);
   };
@@ -128,8 +139,14 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
         params: { id: sonuc.seyahatId, gun: '1', eklenenGun: String(sonuc.gun), eklenenDurak: String(sonuc.eklenenDurak), atlanan: String(sonuc.cozumsuz) },
       } as const;
       const gidenler = await davetEt(sonuc.seyahatId);
+      // Web'de tarayıcı paylaşımı dokunuş ister: kendiliğinden açılmaz ("Linki de paylaş" hazır kalır).
+      const link = arkadasla && davet && Platform.OS !== 'web';
       if (gidenler.length > 0) {
-        setGonderildi({ id: sonuc.seyahatId, kisiler: gidenler, hedef });
+        setGonderildi({ id: sonuc.seyahatId, kisiler: gidenler, hedef, link });
+        return;
+      }
+      if (link) {
+        setLinkIcin({ id: sonuc.seyahatId, hedef });
         return;
       }
       onKapat();
@@ -145,9 +162,21 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
         gezi={gezi.baslik}
         seyahatId={gonderildi.id}
         kisiler={gonderildi.kisiler}
+        otomatikLink={gonderildi.link}
         onGeziyeGit={() => {
           onKapat();
           git(gonderildi.hedef);
+        }}
+      />
+    );
+  }
+  if (linkIcin) {
+    return (
+      <LinkPaylasimi
+        seyahatId={linkIcin.id}
+        onBitti={() => {
+          onKapat();
+          git(linkIcin.hedef);
         }}
       />
     );
@@ -166,7 +195,7 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
       yukleniyor={seyahatler.isLoading}
       seciciAcik={seciciAcik}
       onSeyahatSec={onSeyahatSec}
-      kimlerle={arkadasla ? kimlerle : undefined}
+      kimlerle={arkadasla ? { ...kimlerle, davet, onDavet: () => setDavet((d) => !d) } : undefined}
     />
   );
 }
@@ -175,10 +204,38 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
  * #1095 KK3: "{Gezi} hazır" çekmecesi ("Bunu seç" çekmecesindeki gibi): kişiler ve davet durumları; "Linki de paylaş" yeni
  * seyahatin davet linkiyle sistem paylaşımı (veri gelene kadar meşgul). Kapatmak da "Geziye git" gibi Plan'a döner.
  */
-function GeziHazir({ acik, gezi, seyahatId, kisiler, onGeziyeGit }: { acik: boolean; gezi: string; seyahatId: string; kisiler: KimlerleKisi[]; onGeziyeGit: () => void }) {
+function GeziHazir({
+  acik,
+  gezi,
+  seyahatId,
+  kisiler,
+  otomatikLink,
+  onGeziyeGit,
+}: {
+  acik: boolean;
+  gezi: string;
+  seyahatId: string;
+  kisiler: KimlerleKisi[];
+  /** "+" seçiliydi: seyahat verisi gelince paylaşım bir kez kendiliğinden açılır. */
+  otomatikLink: boolean;
+  onGeziyeGit: () => void;
+}) {
   const gonderilen = useGonderilenDavetler(seyahatId);
   const seyahat = useSeyahat(seyahatId);
-  const link = useDavetPaylas(seyahat.data ?? { id: '', invite_token: '', city_label: '' });
+  const link = useDavetPaylas(seyahat.data ?? BOS_SEYAHAT);
+  // "Bunu seç" çekmecesi (#614 madde 1): çekmece kayarak açılırken iOS ikinci sayfa sunamaz; kısa bekleme, bir kez.
+  const hazir = !!seyahat.data;
+  const paylasRef = useRef(link.paylas);
+  useEffect(() => {
+    paylasRef.current = link.paylas;
+  });
+  const acildi = useRef(false);
+  useEffect(() => {
+    if (!otomatikLink || !hazir || acildi.current) return;
+    acildi.current = true;
+    const zaman = setTimeout(() => void paylasRef.current(), OTOMATIK_PAYLASIM_MS);
+    return () => clearTimeout(zaman);
+  }, [otomatikLink, hazir]);
   const durumlu = kisiler.map((k) => ({ ...k, durum: kisiDurumu(gonderilen.data?.get(k.id), false) }));
   return (
     <>
@@ -197,6 +254,52 @@ function GeziHazir({ acik, gezi, seyahatId, kisiler, onGeziyeGit }: { acik: bool
       {link.onayAcik ? <ProfilOnayi acik onKapat={link.onayKapat} onGonder={link.onayla} /> : null}
     </>
   );
+}
+
+/**
+ * #1095: "+" seçili, uygulama içi davet gitmedi (kimse seçili değil ya da davet düştü): sayfa kapanır, yeni seyahatin davet
+ * linkiyle paylaşım açılır; paylaşım (ya da profil onayı) bitince Plan açılır. Seyahat okunamazsa genel hata, yine Plan.
+ */
+function LinkPaylasimi({ seyahatId, onBitti }: { seyahatId: string; onBitti: () => void }) {
+  const seyahat = useSeyahat(seyahatId);
+  const bittiRef = useRef(onBitti);
+  useEffect(() => {
+    bittiRef.current = onBitti;
+  });
+  const bitti = useRef(false);
+  const bitir = useCallback(() => {
+    if (bitti.current) return;
+    bitti.current = true;
+    bittiRef.current();
+  }, []);
+  const link = useDavetPaylas(seyahat.data ?? BOS_SEYAHAT, bitir);
+  const paylasRef = useRef(link.paylas);
+  useEffect(() => {
+    paylasRef.current = link.paylas;
+  });
+  const hazir = !!seyahat.data;
+  const hatali = seyahat.isError;
+  useEffect(() => {
+    if (hatali) {
+      Alert.alert(t('genel.hataBaslik'), t('genel.hataMetin'));
+      bitir();
+      return;
+    }
+    if (!hazir) return;
+    // Sayfa solarak kapanırken iOS ikinci sayfa sunamaz; kısa bekleme.
+    const zaman = setTimeout(() => void paylasRef.current().catch(bitir), OTOMATIK_PAYLASIM_MS);
+    return () => clearTimeout(zaman);
+  }, [hazir, hatali, bitir]);
+  return link.onayAcik ? (
+    <ProfilOnayi
+      acik
+      onKapat={() => {
+        link.onayKapat();
+        bitir();
+      }}
+      onGonder={link.onayla}
+    />
+  ) : null;
 }
 
 /** #144 KK2: slug'dan gezi detayı ve durakların Google kimlikleri yüklenir, sonra aynı alt sayfa. */

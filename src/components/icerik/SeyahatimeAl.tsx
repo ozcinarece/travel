@@ -65,7 +65,11 @@ export type YeniSeyahatIstegi = {
 };
 
 /** #1095: arkadaşla gelişte "Kimlerle?" seçimi (üst bileşen tutar; seyahat değişince korunur). */
-export type SeyahatimeAlKimlerle = Pick<Kimlerle, 'kisiler' | 'secili' | 'degistir' | 'secilenler'>;
+export type SeyahatimeAlKimlerle = Pick<Kimlerle, 'kisiler' | 'secili' | 'degistir' | 'secilenler'> & {
+  /** Kanvas 19d: kesikli "+" (davet linki) seçili mi. */
+  davet?: boolean;
+  onDavet?: () => void;
+};
 
 /** Yeni seyahat formu (seyahat seçici açılıp kapanınca korunur). */
 export type Form = { gunSayisi: number; baslangic: string | null; tarihsiz: boolean };
@@ -354,7 +358,7 @@ function YeniSeyahat({ gezi, form, setForm, onYeni, hata, kimlerle }: { gezi: Ge
     <>
       <SayfaKaydirici style={s.kaydirma} contentContainerStyle={{ gap: 12 }}>
         <YeniSeyahatFormu sehirAdi={sehirAdi} form={form} setForm={setForm} tz={sehir.data?.tz ?? sehirKaydi?.tz} />
-        {kimlerle && kimlerle.kisiler.length > 0 ? <KimlerleSatiri kimlerle={kimlerle} stil={s.kimlerle} /> : null}
+        {kimlerle ? <KimlerleSatiri kimlerle={kimlerle} davet={kimlerle.davet} onDavet={kimlerle.onDavet} stil={s.kimlerle} /> : null}
         {ozet ? (
           <View style={s.bilgi} testID="yeni-bilgi">
             <KalinMetin metin={yeniSeyahatBilgisi(gezi.baslik, ozet, undefined, davetliler)} stil={s.bilgiMetin} kalin={s.bilgiKalin} />
@@ -506,7 +510,8 @@ const s = StyleSheet.create({
   bilgi: { marginTop: 4, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: renk.yuzey },
   bilgiMetin: { fontFamily: yazi.normal, fontSize: 13, lineHeight: 19, color: renk.metin },
   bilgiKalin: { fontFamily: yazi.kalin },
-  not19e: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20 },
+  // Kanvas 19e: seyahat satırının 8 px altında (sayfa aralığı 14 − 6).
+  not19e: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20, marginTop: -6 },
   not19eMetin: { fontFamily: yazi.normal, fontSize: 13, lineHeight: 18, color: renk.ikincil },
   not19eKalin: { fontFamily: yazi.kalin, color: renk.metin },
 });
