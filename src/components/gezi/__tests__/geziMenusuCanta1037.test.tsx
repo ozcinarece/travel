@@ -21,12 +21,15 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.mocked(router.push).mockClear();
 });
+let qc: QueryClient | null = null;
 afterEach(() => {
+  qc?.clear();
+  qc = null;
   jest.useRealTimers();
 });
 
 const ciz = (onKapat: () => void, onCommit?: () => void) => {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   qc.setQueryData(ortakSayiAnahtari('t1'), 0);
   render(
     <QueryClientProvider client={qc}>
