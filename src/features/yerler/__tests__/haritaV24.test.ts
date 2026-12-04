@@ -31,18 +31,17 @@ const BOLU: V24Yer[] = [
 ];
 
 describe('KK2 · bölge türetme', () => {
-  it('önce ilçe; ilçe içinde tohuma > 7 km yer ayrı grup; "Merkez" ilçesinde ilçe adı otele en yakın gruba; Merkez önde', () => {
+  it('önce ilçe; ilçe içinde tohuma > 15 km yer ayrı grup; "Merkez" ilçesinde ilçe adı otele en yakın gruba; Merkez önde', () => {
     const b = turet1(BOLU, MERKEZ);
-    // #1057 ek (c): Gölcük (şehre ~8,5 km) Merkez'e karışmaz, kendi bölgesi.
-    expect(b.map((x) => x.ad)).toEqual(['Merkez', 'Abant Gölü', 'Gölcük Tabiat Par…', 'Yedigöller Milli…', 'Mudurnu']);
-    expect(b[0].yerler).toEqual(['p5', 'p6']);
+    expect(b.map((x) => x.ad)).toEqual(['Merkez', 'Abant Gölü', 'Yedigöller Milli…', 'Mudurnu']);
+    expect(b[0].yerler).toEqual(['p2', 'p5', 'p6']);
     expect(b.find((x) => x.ad === 'Yedigöller Milli…')?.yerler).toEqual(['p3', 'p7']);
   });
 
   it('aynı ilçede iki grup: adı ilçeyi içeren yerin grubu ilçe adını, diğeri en önemli yerinin tam adını (≤ 18) alır', () => {
     const b = turet1(BOLU, null);
-    expect(b.map((x) => x.ad)).toEqual(['Abant Gölü', 'Merkez', 'Yedigöller Milli…', 'Mudurnu', 'Kökez Çarşısı']);
-    expect(b.map((x) => x.yerler[0])).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+    expect(b.map((x) => x.ad)).toEqual(['Abant Gölü', 'Merkez', 'Yedigöller Milli…', 'Mudurnu']);
+    expect(b.map((x) => x.yerler[0])).toEqual(['p1', 'p2', 'p3', 'p4']);
   });
 
   it('sıfatla başlayan ad kesilmez: "Tarihi Çarşı" (ilk sözcük değil, tam ad)', () => {
@@ -68,8 +67,8 @@ describe('KK2 · bölge türetme', () => {
     expect(new Set(b.map((x) => x.ad)).size).toBe(b.length);
   });
 
-  it('zincirleme yok: 5,5 km arayla 6 yer (28 km) tek bölge olmaz; grupta her yer tohuma ≤ 7 km', () => {
-    const zincir = Array.from({ length: 6 }, (_, i) => yer(i + 1, `Durak ${i + 1}`, 40 + i * 0.05, 31, 'X'));
+  it('zincirleme yok: 10 km arayla 6 yer (50 km) tek bölge olmaz; grupta her yer tohuma ≤ 15 km', () => {
+    const zincir = Array.from({ length: 6 }, (_, i) => yer(i + 1, `Durak ${i + 1}`, 40 + i * 0.09, 31, 'X'));
     const b = turet1(zincir, null);
     expect(b.length).toBeGreaterThanOrEqual(3);
     expect(b[0].yerler).toEqual(['p1', 'p2']);
@@ -87,7 +86,7 @@ describe('KK2 · bölge türetme', () => {
   it('hap satırı: "Tüm {il} · N" (#1038: konumsuz da sayılır, listedeki öneriyle aynı) + "Ad · N"; sayılar kategoriye göre, 0 olan bölge yok', () => {
     const bolgeler = turet1(BOLU, MERKEZ);
     const hepsi = bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0 });
-    expect(hepsi.map((h) => h.metin)).toEqual(['Tüm Bolu · 8', 'Merkez · 2', 'Abant Gölü · 1', 'Gölcük Tabiat Par… · 1', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
+    expect(hepsi.map((h) => h.metin)).toEqual(['Tüm Bolu · 8', 'Merkez · 3', 'Abant Gölü · 1', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
     const yemek = bolgeHapSatiri({ bolgeler, gecenler: kategoriyeGore(BOLU, 'yemek'), ilAdi: 'Bolu', elle: false, alanSayisi: 0 });
     expect(yemek.map((h) => h.metin)).toEqual(['Tüm Bolu · 1', 'Merkez · 1']);
     expect(yemek[1].noktalar).toEqual([{ lat: 40.738, lng: 31.605 }]);
@@ -109,7 +108,7 @@ describe('KK2 · bölge türetme', () => {
     expect(kontrol(() => false)[0].metin).toBe('Tüm Bolu · 8');
     // Merkez'den bir yer eklendi ("Eklendi" satırı listede kalır ama öneri sayılmaz): Tüm ve Merkez birlikte 1 azalır.
     const eklendi = kontrol((id) => id === 'p5');
-    expect(eklendi.map((h) => h.metin)).toEqual(['Tüm Bolu · 7', 'Merkez · 1', 'Abant Gölü · 1', 'Gölcük Tabiat Par… · 1', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
+    expect(eklendi.map((h) => h.metin)).toEqual(['Tüm Bolu · 7', 'Merkez · 2', 'Abant Gölü · 1', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
     // #1051 KK1: bölgenin bütün yerleri eklenince hap gizlenir (aşağıdaki testte ayrıntı).
     expect(kontrol((id) => id === 'p1').some((h) => h.metin.startsWith('Abant'))).toBe(false);
     // Konumsuz yer pin olmaz ama "Tüm" sayısında ve listede.
@@ -121,7 +120,7 @@ describe('KK2 · bölge türetme', () => {
     const abant = bolgeler.find((x) => x.ad === 'Abant Gölü')!.id;
     // Abant'ın tek yeri (p1) eklendi: "Eklendi" satırı gecenler'de kalsa da öneri 0 → hap yok, seçim "Tüm".
     const haplar = bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0, listede: (id) => id === 'p1' });
-    expect(haplar.map((h) => h.metin)).toEqual(['Tüm Bolu · 7', 'Merkez · 2', 'Gölcük Tabiat Par… · 1', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
+    expect(haplar.map((h) => h.metin)).toEqual(['Tüm Bolu · 7', 'Merkez · 3', 'Yedigöller Milli… · 2', 'Mudurnu · 1']);
     expect(gecerliBolge(abant, haplar)).toBe('tum');
     // Başka bölge seçiliyken seçim korunur.
     const merkez = bolgeler.find((x) => x.ad === 'Merkez')!.id;
@@ -161,12 +160,11 @@ describe('#975 · ince bölge hap olmaz', () => {
   const ilce = (ad: string, lat: number, n: number, ilkNo: number) =>
     Array.from({ length: n }, (_, i) => yer(ilkNo + i, `${ad} yeri ${i + 1}`, lat + i * 0.001, 31, ad));
 
-  // #1057 ek (c): eşik 6'dan 3'e — yalnız gerçekten küçük (1–2 yerli) grup hap olmaz.
-  it('KK1: en az 3 konumlu yer; 2 yerli grup elenir (konumsuz sayılmaz), "Merkez" de', () => {
-    expect(EN_AZ_BOLGE_YERI).toBe(3);
-    const yerler = [...ilce('Merkez', 40.0, 2, 1), yer(3, 'Konumsuz', null as unknown as number, null as unknown as number, 'Merkez'), ...ilce('Göynük', 40.5, 3, 4), ...ilce('Mudurnu', 41.0, 4, 7)];
+  it('KK1: en az 6 konumlu yer; 5 yerli grup elenir (konumsuz sayılmaz), "Merkez" de', () => {
+    expect(EN_AZ_BOLGE_YERI).toBe(6);
+    const yerler = [...ilce('Merkez', 40.0, 5, 1), yer(6, 'Konumsuz', null as unknown as number, null as unknown as number, 'Merkez'), ...ilce('Göynük', 40.5, 6, 7), ...ilce('Mudurnu', 41.0, 7, 13)];
     const b = bolgeleriTuret(yerler, { lat: 40.0, lng: 31 });
-    expect(b.map((x) => [x.ad, x.yerler.length])).toEqual([['Göynük', 3], ['Mudurnu', 4]]);
+    expect(b.map((x) => [x.ad, x.yerler.length])).toEqual([['Göynük', 6], ['Mudurnu', 7]]);
   });
 
   it('KK2: elenen grubun yerleri "Tüm {il}"de ve haritada kalır; hiçbir yer kaybolmaz', () => {
@@ -182,8 +180,8 @@ describe('#975 · ince bölge hap olmaz', () => {
   });
 
   it('KK1: tek grup kalırsa ya da hepsi inceyse hap yok', () => {
-    expect(bolgeleriTuret([...ilce('A', 40.0, 3, 1), ...ilce('B', 40.5, 2, 4)], null)).toEqual([]);
-    expect(bolgeleriTuret([...ilce('A', 40.0, 2, 1), ...ilce('B', 40.5, 2, 3), ...ilce('C', 41.0, 1, 5)], null)).toEqual([]);
+    expect(bolgeleriTuret([...ilce('A', 40.0, 6, 1), ...ilce('B', 40.5, 5, 7)], null)).toEqual([]);
+    expect(bolgeleriTuret([...ilce('A', 40.0, 5, 1), ...ilce('B', 40.5, 5, 6), ...ilce('C', 41.0, 2, 11)], null)).toEqual([]);
   });
 
   it('KK3: 6 hap sınırı eşikten SONRA: önde duran ince gruplar 6 kalın grubun yerini almaz', () => {
@@ -194,7 +192,7 @@ describe('#975 · ince bölge hap olmaz', () => {
     expect(b.map((x) => x.ad)).toEqual(['Kalin0', 'Kalin1', 'Kalin2', 'Kalin3', 'Kalin4', 'Kalin5']);
   });
 
-  it('KK4: Bolu dosyası (#973): yalnız ≥ 3 yerli ilçe hap; Seben, Kıbrıscık, Gerede gibi ince ilçeler "Tüm Bolu"da', () => {
+  it('KK4: Bolu dosyası (#973): yalnız ≥ 6 yerli ilçe hap; Seben, Kıbrıscık, Gerede gibi ince ilçeler "Tüm Bolu"da', () => {
     // Dosyada konum yok (yükleme anında gelir): her ilçeye ayrı bir nokta, ilçe içi ≤ 1 km (ilçe tek grup).
     const ilceler = [...new Set(boluIl.oneriler.map((o) => o.ilce))];
     const yerler: V24Yer[] = boluIl.oneriler.map((o, i) => ({ place_id: `b${o.sira}`, ad: o.ad, no: o.sira, lat: 39 + ilceler.indexOf(o.ilce) * 0.5 + (i % 10) * 0.001, lng: 31, ilce: o.ilce, kategori: o.kategori }));
@@ -363,7 +361,7 @@ describe('KK3 · elle gezinme ve alan süzme', () => {
 
   it('seçili bölgenin yerleri; tüm/alan hepsi', () => {
     const bolgeler = turet1(BOLU, MERKEZ);
-    expect(bolgedekiler(BOLU, bolgeler, bolgeler[0].id).map((y) => y.place_id)).toEqual(['p5', 'p6']);
+    expect(bolgedekiler(BOLU, bolgeler, bolgeler[0].id).map((y) => y.place_id)).toEqual(['p2', 'p5', 'p6']);
     expect(bolgedekiler(BOLU, bolgeler, 'tum')).toHaveLength(8);
   });
 });
