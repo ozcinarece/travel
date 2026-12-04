@@ -9101,7 +9101,7 @@ delete from public.il_listeleri where il_slug in ('mugla', 'antalya', 'nevsehir'
 delete from auth.users where id = :K1;
 
 -- #1170 KK1: places, stops ve days silmesi süzgeçsiz dinleniyor (#1155); replica identity varsayılan kalmalı, yoksa başka
--- gezilerin silinen satırları (ad, not, trip_id) her istemciye gider.
+-- gezilerin silinen satırları (not, place_id, trip_id, lat/lng) her istemciye gider.
 do $$ begin
   assert (select array_agg(relname::text || '=' || relreplident::text order by relname) from pg_class
     where relnamespace = 'public'::regnamespace and relname in ('places', 'stops', 'days'))

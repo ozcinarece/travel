@@ -190,6 +190,7 @@ export function useSeyahatCanli(seyahatId: string | undefined) {
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'stops', filter: suzgec }, yenile('duraklar', 'sohbet-degisiklikler'))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'days', filter: suzgec }, yenile('gunler', 'sohbet-degisiklikler'))
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'days', filter: suzgec }, yenile('gunler', 'sohbet-degisiklikler'))
+      // #1155: süzgeçsiz DELETE aboneliği; replica identity full yapılmaz (#1170, yukarıdaki not).
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'places' }, silinince('mekanlar', 'mekanlar', 'duraklar', 'sohbet-degisiklikler'))
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'stops' }, silinince('duraklar', 'duraklar', 'sohbet-degisiklikler'))
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'days' }, silinince('gunler', 'gunler', 'duraklar', 'sohbet-degisiklikler'))

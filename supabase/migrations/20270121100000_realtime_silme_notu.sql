@@ -2,7 +2,7 @@
 --
 -- `useSeyahatCanli` (src/features/mekanlar/sorgular.ts) places, stops ve days silmesini süzgeçsiz dinler. Replica identity
 -- varsayılan (`d`) kaldığı sürece süzgeçsiz silme olayı başka gezilerden yalnız birincil anahtarı (rastgele UUID) taşır.
--- `replica identity full` yapılırsa eski satırın bütün sütunları (ad, not, trip_id) her açık istemciye gider; yapılmaz.
+-- `replica identity full` yapılırsa eski satırın bütün sütunları (not, place_id, trip_id, lat/lng) her açık istemciye gider; yapılmaz.
 -- supabase/tests/rls_test.sql üç tablonun `relreplident = 'd'` olduğunu doğrular.
 
 comment on table public.places is
