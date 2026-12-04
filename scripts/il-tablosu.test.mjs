@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anahtar, BOLGELER, CIKTI, dosyaMetni, ilDosyalari, RESMI_BELIRSIZ, tabloUret } from './il-tablosu.mjs';
+import { anahtar, BELDELER, BOLGELER, CIKTI, dosyaMetni, ilDosyalari, RESMI_BELIRSIZ, tabloUret } from './il-tablosu.mjs';
 
 test('anahtar: Türkçe harf ve büyük harf (İ, Ğ) slug kuralıyla', () => {
   assert.equal(anahtar('Muğla'), 'mugla');
@@ -50,4 +50,18 @@ test('81 il; repodaki src/features/icerik/ilTablosu.ts güncel', () => {
   const t = tabloUret(ilDosyalari());
   assert.equal(Object.keys(t.iller).length, 81);
   assert.equal(readFileSync(CIKTI, 'utf8'), dosyaMetni(t), 'güncel değil: npm run icerik:il-tablosu');
+});
+
+// #602 KK8: profil haritası (SQL `il_etiketten`) aynı bölge, belde ve belirsiz ad listesini kullanır.
+test('SQL il_etiketten: bölge, belde ve belirsiz adlar bu dosyayla aynı', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20270120100000_profil_il_eslesmesi.sql', import.meta.url), 'utf8');
+  const govde = sql.slice(sql.indexOf('create function public.il_etiketten'), sql.indexOf('revoke all on function public.il_etiketten'));
+  const sabit = [...govde.slice(govde.indexOf('sabit (k, il_slug)'), govde.indexOf('belirsiz (k)')).matchAll(/\('([a-z]+)', '([a-z]+)'\)/g)]
+    .map(([, k, il]) => `${k}:${il}`)
+    .sort();
+  const belirsiz = [...govde.slice(govde.indexOf('belirsiz (k)'), govde.indexOf('select coalesce')).matchAll(/'([a-z]+)'/g)]
+    .map(([, k]) => k)
+    .sort();
+  assert.deepEqual(sabit, [...BELDELER, ...BOLGELER].map((b) => `${anahtar(b.ad)}:${b.il}`).sort());
+  assert.deepEqual(belirsiz, ['merkez', ...RESMI_BELIRSIZ.map(anahtar)].sort());
 });

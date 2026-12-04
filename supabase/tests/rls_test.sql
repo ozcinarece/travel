@@ -9037,4 +9037,55 @@ reset role;
 delete from public.trips where owner_id in (:T995, :N995, :O995);
 delete from auth.users where id in (:T995, :N995, :O995);
 
+-- #602 KK8: koordinatı boşalmış bitmiş seyahatin şehir etiketi kendi verimizle ile döner (`il_etiketten`):
+-- "Kapadokya" (rehber bölgesi) Nevşehir'i, "Bodrum" yayındaki il listesinin ilçesiyle Muğla'yı, "Ortahisar, Nevşehir" etiketteki
+-- il adıyla Nevşehir'i sayar. "Merkez", resmî listede belirsiz "Kemer" (listelerimizde yalnız Antalya'da olsa da), taslak
+-- listedeki ve gizli önerideki ilçe, bilinmeyen ad sayılmaz. Koordinat varsa etiketten önce gelir.
+-- KK9: `profil_rozetleri` tek kişi için okunurken `gezilen` bütün kullanıcılar için hesaplanmaz (CTE Scan yok, members dizini).
+\set K1 '''60200000-0000-4000-8000-0000000000a1'''
+insert into auth.users (id, is_anonymous) values (:K1, false);
+insert into public.profiles (id, name, username) values (:K1, 'Kaan', 'kaan602');
+insert into public.il_listeleri (il_slug, il, yayinda, yayinlandi_at) values
+  ('mugla', 'Muğla', true, now()), ('antalya', 'Antalya', true, now()), ('nevsehir', 'Nevşehir', true, now()),
+  ('rize', 'Rize', true, now()), ('trabzon', 'Trabzon', true, now());
+insert into public.il_listeleri (il_slug, il) values ('artvin', 'Artvin');
+insert into public.il_oneriler (il_slug, sira, ad, kategori, ilce, gorunur) values
+  ('mugla', 1, 'Kale', 'tarih', 'Bodrum', true), ('antalya', 1, 'Plaj', 'doga', 'Kemer', true),
+  ('nevsehir', 1, 'Vadi', 'doga', 'Merkez', true), ('rize', 1, 'Çay', 'manzara', 'Merkez', true),
+  ('trabzon', 1, 'Yayla', 'doga', 'Ortahisar', true), ('rize', 2, 'Gizli', 'doga', 'Fındıklı', false),
+  ('artvin', 1, 'Taslak', 'doga', 'Hopa', true);
+insert into public.trips (id, owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date)
+select ('60200000-0000-4000-8000-0000000000' || lpad(x.n::text, 2, '0'))::uuid, :K1, 'ChIJ-602-' || x.n, x.etiket, 'TR', x.lat, x.lng,
+  'Europe/Istanbul', current_date - 10 * x.n, current_date - 10 * x.n
+from (values (1, 'Kapadokya', null::float8, null::float8), (2, 'Bodrum, Muğla, Türkiye', null, null),
+  (3, 'Ortahisar, Nevşehir', null, null), (4, 'Merkez', null, null), (5, 'Kemer', null, null), (6, 'Fındıklı', null, null),
+  (7, 'Hopa', null, null), (8, 'Bilinmeyen Kasaba', null, null), (9, 'Kapadokya', 41.0, 29.0)) x (n, etiket, lat, lng);
+do $$
+declare
+  satir text;
+  plan text := '';
+begin
+  assert public.il_etiketten('Bodrum') = 48 and public.il_etiketten('Kemer, Antalya') = 7 and public.il_etiketten('Göreme') = 50
+    and public.il_etiketten(null) is null, '#602 KK8: il_etiketten';
+  -- 48 Bodrum, 50 Kapadokya ve Ortahisar, Nevşehir; 34 koordinatlı "Kapadokya" seyahati (İstanbul koordinatı) etiketten önce.
+  assert (select array_agg(plaka order by plaka) from public.gidilen_iller where user_id = '60200000-0000-4000-8000-0000000000a1')
+    = array[34, 48, 50]::smallint[], '#602 KK8: gidilen: ' || (select array_agg(plaka order by plaka) from public.gidilen_iller
+      where user_id = '60200000-0000-4000-8000-0000000000a1')::text;
+  for satir in execute 'explain select * from public.profil_rozetleri where user_id = ''60200000-0000-4000-8000-0000000000a1''' loop
+    plan := plan || satir || E'\n';
+  end loop;
+  assert plan not like '%CTE Scan%' and plan like '%user_id = pr.id%', '#602 KK9: gezilen kişiye göre süzülür: ' || plan;
+end $$;
+select pg_temp.as_user(:K1);
+set role authenticated;
+do $$ begin
+  assert public.profil_ozeti(auth.uid()) -> 'gidilen' = '[34, 48, 50]'::jsonb,
+    '#602 KK8: profil haritası: ' || (public.profil_ozeti(auth.uid()) -> 'gidilen')::text;
+end $$;
+select pg_temp.hata_bekle($$select public.il_etiketten('Bodrum')$$, '42501');
+reset role;
+delete from public.trips where owner_id = :K1;
+delete from public.il_listeleri where il_slug in ('mugla', 'antalya', 'nevsehir', 'rize', 'trabzon', 'artvin');
+delete from auth.users where id = :K1;
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'
