@@ -13,18 +13,24 @@ import path from 'node:path';
 
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 
+import boluIl from '../../icerik/iller/bolu.json';
 import tr from '../../src/i18n/tr.json';
 import { Atla, Kayit, varsaDokun } from './kayit';
 import { TELEFON } from './cihaz';
 import { onerilerdenEkle } from './oneriEkle';
 import { betikleriKur } from './tarayici';
-import { eklemeSonucu, gunKartiDeseni, hedefUst, sayfaHali, secimGecti, seciliSekme } from './yardimcilar.mjs';
+import { eklemeSonucu, gunKartiDeseni, hedefUst, sablonDeseni, sayfaHali, secimGecti, seciliSekme, tumIlKaniti } from './yardimcilar.mjs';
 
 const ADRES = process.env.TK_ADRES ?? '';
 const CIKTI = path.resolve(process.env.TK_CIKTI ?? 'test-kullanicisi-cikti');
 const SEHIR_GIRDI = (process.env.TK_SEHIR ?? 'bolu').trim() || 'bolu';
 // ozet.json'daki hata ve not metinlerinde tırnak kullanılmaz: tırnaklı değer yer adı sayılır ve gizlenir (#1021 KK3).
 const SEHIR = SEHIR_GIRDI.charAt(0).toLocaleUpperCase('tr') + SEHIR_GIRDI.slice(1).toLocaleLowerCase('tr');
+
+// #1056 KK4: Bolu il listesinin (kendi içeriğimiz) kimlik → ilçe tablosu; sihirbaz haritasının ilçe sayısı bundan.
+const BOLU_ILCELERI = new Map<string, string | null>(
+  (boluIl as { oneriler: { place_id?: string | null; ilce?: string | null }[] }).oneriler.flatMap((o) => (o.place_id ? [[o.place_id, o.ilce ?? null] as const] : [])),
+);
 
 const SENARYOLAR = { harita: '3', plan: '4', canta: '5', harcama: '6', paylas: '7' } as const;
 const secilen = (process.env.TK_SENARYO ?? 'hepsi').toLocaleLowerCase('tr');
@@ -205,6 +211,56 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       () => expect(page.getByText(tr.sihirbaz.onerilenler.baslik, { exact: true })).toBeVisible({ timeout: 30_000 }),
       30_000,
     );
+  });
+  // #1056 KK4 · KK5 (kapanış kanıtı): sihirbazın "Neleri görmek istersin?" haritası. "Tüm Bolu"da ≥ 20 yer ve en az 4 ilçeden
+  // yer; ilçeler listede okunan satırların kimliğinden, il listesi dosyasıyla (kendi içeriğimiz; yer adı ya da kimlik nota
+  // yazılmaz). İki adımın ekran görüntüsü (Tüm Bolu ve Merkez) KK5'in web görüntüsüdür; yalnız şifreli arşivde.
+  let merkezSecildi = false;
+  const sihirbazHapi = (id: string) => page.getByTestId(`bolge-${id}`).filter({ visible: true }).first();
+  await k.adim('2-kur', 'Sihirbaz haritası: Tüm Bolu ≥ 20 yer, ≥ 4 ilçe', async () => {
+    if (SEHIR_GIRDI.toLocaleLowerCase('tr') !== 'bolu') throw new Atla('yalnız Bolu gezisinde (#1056 KK4)');
+    const tum = sihirbazHapi('tum');
+    await tum.waitFor({ timeout: 30_000 });
+    await page.locator('[data-testid^="satir-"]').filter({ visible: true }).first().waitFor({ timeout: 30_000 });
+    // Sanal liste: kaydırılabilir kap sonuna kadar kaydırılarak bütün satırların kimliği okunur, sonra başa dönülür
+    // (yalnız okuma; görüntü listenin başıyla alınır).
+    const liste = page.getByTestId('v33-liste').filter({ visible: true }).first();
+    const satirlar = await liste.evaluate(async (kok) => {
+      const kap = [kok, ...Array.from(kok.querySelectorAll('*'))].find((e) => e.scrollHeight > e.clientHeight + 4) ?? kok;
+      const ids = new Set<string>();
+      const oku = () => kok.querySelectorAll('[data-testid^="satir-"]').forEach((e) => ids.add(e.getAttribute('data-testid')!.slice('satir-'.length)));
+      oku();
+      for (let i = 0, onceki = -1; i < 60 && kap.scrollTop !== onceki; i += 1) {
+        onceki = kap.scrollTop;
+        kap.scrollTop += Math.max(200, kap.clientHeight);
+        await new Promise((r) => setTimeout(r, 250));
+        oku();
+      }
+      kap.scrollTop = 0;
+      await new Promise((r) => setTimeout(r, 250));
+      return [...ids];
+    });
+    const s = tumIlKaniti({ hapMetni: await tum.innerText(), sablon: tr.kesfet.v24.tumIl, il: 'Bolu', satirlar, ilceler: BOLU_ILCELERI });
+    if (!s.tamam) throw new Error(s.metin);
+    return s.metin;
+  });
+  await k.adim('2-kur', 'Sihirbaz haritası: Merkez hapı', async () => {
+    if (SEHIR_GIRDI.toLocaleLowerCase('tr') !== 'bolu') throw new Atla('yalnız Bolu gezisinde (#1056 KK5)');
+    const merkez = page
+      .getByRole('button', { name: new RegExp(`^${sablonDeseni(tr.kesfet.v24.bolge, { ad: sablonDeseni(tr.kesfet.v24.merkez), n: '\\d+' })}$`) })
+      .filter({ visible: true })
+      .first();
+    if (!(await merkez.isVisible().catch(() => false))) throw new Error('Merkez hapı yok');
+    // Seçim web'de `aria-selected` olarak yazılmaz (#1021 koşu 8); görüntü harita o bölgeye sığdıktan sonra alınır.
+    await k.olc(() => merkez.tap(), () => bekle(1_500));
+    merkezSecildi = true;
+  });
+  await k.adim('2-kur', 'Sihirbaz haritası: Tüm Bolu hapına dön', async () => {
+    if (SEHIR_GIRDI.toLocaleLowerCase('tr') !== 'bolu') throw new Atla('yalnız Bolu gezisinde');
+    // Merkez seçiliyken "Tüm Bolu" hapı yoksa ürün hatası (sonraki adımlar Merkez listesiyle sürerdi); seçilmediyse dönüş gerekmez.
+    if (!merkezSecildi) throw new Atla('Merkez hapı seçilmedi; dönüş gerekmez');
+    if (!(await varsaDokun(sihirbazHapi('tum')))) throw new Error('Merkez seçiliyken Tüm Bolu hapı bulunamadı');
+    await bekle(1_000);
   });
   // #1021 (koşu 6): not, denenen satır sayısını yazıyordu ("3 yer eklendi"); gezide 1 yer vardı. Sayı artık alt çubuğun
   // "N yer"inden (gezideki gerçek yer sayısı); her dokunuştan sonra artması beklenir. Alt sayfa kısayken satırlar alt çubuğun
