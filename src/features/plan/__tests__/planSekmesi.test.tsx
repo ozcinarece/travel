@@ -171,6 +171,7 @@ afterEach(() => {
     r.qc.clear();
   }
   globalThis.fetch = eskiFetch;
+  jest.useRealTimers();
 });
 
 function ciz() {
@@ -382,6 +383,11 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
   });
 
   it('#1088 KK6 (#1060 KK4): gezi sürerken Plan\'da bugüne dokununca gün detayı açılır; düzenleme listesinde "+ Durak ekle" yok', async () => {
+    // Saat sabit: bugün 12.00 İstanbul (UTC+3); sonuç CI'nın çalıştığı saate bağlı olmasın. Yalnız Date sahte, zamanlayıcılar gerçek.
+    // 12.00'de fikstürün iki durağı da (09.30 + 2 × 60 dk + pay) geçilmiş sayılır: sıradaki durak, dolayısıyla gezi kartı yok.
+    // Daha erken saatte haritaya ilk girişte sıradaki durağın kartı açılır ve alt sayfayı (sıra listesini) gizler (#1088'de soru).
+    jest.useFakeTimers({ doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'hrtime'] });
+    jest.setSystemTime(new Date(`${yerelTarih(new Date(), IST)}T09:00:00Z`));
     const bas = yerelTarih(new Date(), IST);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     const { getByText, getByLabelText, getAllByLabelText, queryByText, queryAllByLabelText, qc, UNSAFE_root } = ciz();
