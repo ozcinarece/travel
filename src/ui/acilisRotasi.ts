@@ -1,7 +1,7 @@
 // #931 (Ece onayı 3 Aralık, kanvas r45 `Acilis_v35_V1Kareler`): açılış logo animasyonu V1 "İki Geçiş"in saf hesapları.
 // Değerler issue'daki parametrelerle birebir. React Native'e ve Reanimated'e bağlı değil. Rota uzunluğu, nokta anları ve kesik
 // hizası sabit olarak yazılı (`ROTA`; KK3: her karede aranmaz, soğuk açılışta da hesaplanmaz); test sabitlerin
-// `rotayiHesapla()` ile aynı olduğunu doğrular. Kare başına çalışan tek iş `pencereKesikleri` (UI iş parçacığında, worklet) ve o
+// `rotayiHesapla()` ile aynı olduğunu doğrular. Kare başına çalışan tek iş `pencereDizileri` (UI iş parçacığında, worklet) ve o
 // da yalnız birkaç toplama yapar.
 
 /** Logo koordinatları (viewBox `0 0 80 48`); son kare bugünkü `Logo` ile birebir. */
@@ -12,6 +12,8 @@ export const GIRIS_YOLU =
   'M 182 4 C 142 -6, 104 4, 56 14 C 41.6 17, 34 21, 24 14 C 4 0, -65 -2, -115 16 C -140 25, -140 44, -115 48 C -85 52.8, -62 42, -32 26 C -12 15.3, 4 15.6, 20 30';
 /** Gülücük (bugünkü `Logo`daki `M20 30 Q40 48 60 30`), giriş yolunun ucundan devam eder. */
 export const GULUCUK_YOLU = ' Q 40 48, 60 30';
+/** Gülücük, bugünkü `Logo`daki yazımıyla: ekranda ayrı yol olarak çizilir (KK1). */
+export const LOGO_GULUCUK_YOLU = 'M20 30 Q40 48 60 30';
 /** Rota yolu = giriş + gülücük (tek alt yol: kesik deseni yol boyunca kesintisiz akar). */
 export const ROTA_YOLU = GIRIS_YOLU + GULUCUK_YOLU;
 
@@ -189,21 +191,15 @@ export function pencere(ilerleme: number, girisUzunlugu: number = ROTA.girisUzun
 }
 
 /**
- * Kesikli turuncu yolun penceredeki görünen kısmı, tek bir `strokeDasharray` olarak. Yol yerinde sabit durur: desen
- * `kesikKaymasi` ile hizalı (yolun `s` uzunluğundaki faz = (s + kayma) mod 11,5) ve pencerenin dışı boş. Maske katmanıyla
- * aynı görüntü (butt uçlar, aynı kesikler), ama Android/iOS'ta animasyonlu maske yerine tek yolun özelliği değişir.
- * Dizi dolu ile başlar, boş ile biter (çift uzunluk). Karede birkaç toplama: pencere 75 birim ≈ 7 kesik.
+ * Bir yolun `[bas, son]` aralığında görünen kesikleri, tek bir `strokeDasharray` olarak. Yol yerinde sabit durur: desen
+ * `kayma` ile hizalı (yolun `s` uzunluğundaki faz = (s + kayma) mod 11,5) ve aralığın dışı boş. Maske katmanıyla aynı görüntü
+ * (butt uçlar, aynı kesikler), ama Android/iOS'ta animasyonlu maske yerine yolun tek özelliği değişir. Dizi dolu ile başlar,
+ * boş ile biter (çift uzunluk). Karede birkaç toplama: pencere 75 birim ≈ 7 kesik.
  */
-export function pencereKesikleri(
-  ilerleme: number,
-  girisUzunlugu: number = ROTA.girisUzunlugu,
-  toplamUzunluk: number = ROTA.toplamUzunluk,
-  kayma: number = ROTA.kesikKaymasi,
-): number[] {
+export function kesikDizisi(bas: number, son: number, kayma: number): number[] {
   'worklet';
-  const { kuyruk, bas } = pencere(ilerleme, girisUzunlugu, toplamUzunluk);
   const tur = ACILIS.kesikDolu + ACILIS.kesikBos;
-  // Çift indisler dolu, tek indisler boş; ilk dolu 0 uzunlukta (yol başı pencerenin dışında).
+  // Çift indisler dolu, tek indisler boş; ilk dolu 0 uzunlukta (yol başı aralığın dışında).
   const dizi: number[] = [0];
   const ekle = (dolu: boolean, uzunluk: number) => {
     if (uzunluk <= 0) return;
@@ -212,12 +208,12 @@ export function pencereKesikleri(
     else dizi.push(uzunluk);
   };
   let konum = 0;
-  if (bas > kuyruk) {
+  if (son > bas) {
     // Desenin k. turu yolda `k × 11,5 − kayma`da başlar: [başlangıç, +7] dolu. Mutlak sınırlar: birikimli kayan nokta hatası yok.
-    for (let k = Math.floor((kuyruk + kayma) / tur); k * tur - kayma < bas; k++) {
+    for (let k = Math.floor((bas + kayma) / tur); k * tur - kayma < son; k++) {
       const x = k * tur - kayma;
-      const doluBas = Math.max(x, kuyruk);
-      const doluSon = Math.min(x + ACILIS.kesikDolu, bas);
+      const doluBas = Math.max(x, bas);
+      const doluSon = Math.min(x + ACILIS.kesikDolu, son);
       if (doluSon > doluBas) {
         ekle(false, doluBas - konum);
         ekle(true, doluSon - doluBas);
@@ -227,6 +223,27 @@ export function pencereKesikleri(
   }
   ekle(false, SON_BOSLUK);
   return dizi;
+}
+
+/**
+ * Pencere iki ayrı yola bölünür (KK1: son karenin bugünkü `Logo` ile aynılığı JS'teki uzunluk hesabına bağlı kalmasın):
+ * - giriş yolu (`GIRIS_YOLU`), kayma `kesikKaymasi`, aralık `[kuyruk, min(bas, L_giriş)]`. Son karede kuyruk = L_giriş: boş.
+ * - gülücük (bugünkü `Logo`nun yolu `M20 30 Q40 48 60 30`), kayma 0, aralık `[max(0, kuyruk − L_giriş), bas − L_giriş]`.
+ *   Baş rotanın sonuna varınca gülücüğün tamamı görünür ve dizi bugünkü `Logo`nunki (`7 4.5`) olur: tanım gereği aynı.
+ */
+export function pencereDizileri(
+  ilerleme: number,
+  girisUzunlugu: number = ROTA.girisUzunlugu,
+  toplamUzunluk: number = ROTA.toplamUzunluk,
+  kayma: number = ROTA.kesikKaymasi,
+): { giris: number[]; gulucuk: number[] } {
+  'worklet';
+  const { kuyruk, bas } = pencere(ilerleme, girisUzunlugu, toplamUzunluk);
+  const giris = kesikDizisi(kuyruk, Math.min(bas, girisUzunlugu), kayma);
+  const gulucukBas = Math.max(0, kuyruk - girisUzunlugu);
+  const gulucuk =
+    bas >= toplamUzunluk && gulucukBas <= 0 ? [ACILIS.kesikDolu, ACILIS.kesikBos] : kesikDizisi(gulucukBas, bas - girisUzunlugu, 0);
+  return { giris, gulucuk };
 }
 
 /** Hareketin bitişi: çizim süresi ile son noktanın girişinin bitişinin büyüğü (V1'de çizim süresi). */

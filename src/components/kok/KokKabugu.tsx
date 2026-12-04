@@ -52,11 +52,15 @@ export function KokSaglayicilari({ children }: { children: ReactNode }) {
   );
 }
 
-/** #931: açılış animasyonu katmanının sözleşmesi. `yuklendi`: uygulama hazır; `onBitti`: katman kalktı (bir daha çizilmez). */
-export type AcilisKatmaniProps = { yuklendi: boolean; onBitti: () => void };
+/**
+ * #931: açılış animasyonu katmanının sözleşmesi. `yuklendi`: uygulama hazır; `onBasladi`: animasyon başladı (bir daha
+ * başlamaz); `onBitti`: katman kalktı.
+ */
+export type AcilisKatmaniProps = { yuklendi: boolean; onBasladi: () => void; onBitti: () => void };
 
-// #931 KK8: animasyon JS süreci başına bir kez (soğuk açılış). Arka plandan dönüşte kök yeniden kurulmaz; Android'de geri
-// tuşuyla çıkıp dönünce ya da hata sınırı yeniden kurunca kapı yeniden kurulsa da animasyon oynamaz (bugünkü açılış).
+// #931 KK8: animasyon JS süreci başına bir kez (soğuk açılış), başladığı anda işaretlenir. Arka plandan dönüşte kök yeniden
+// kurulmaz; Android'de geri tuşuyla çıkıp dönünce ya da hata sınırı kapıyı yeniden kurunca (animasyon sırasında bile)
+// animasyon baştan oynamaz (bugünkü açılış).
 let acilisOynadi = false;
 
 /** Testler için: modül durumunu sıfırlar. */
@@ -80,6 +84,9 @@ export function AcilisKapisi({
   katman?: ComponentType<AcilisKatmaniProps> | null;
 }) {
   const [katmanAcik, setKatmanAcik] = useState(() => !!Katman && !acilisOynadi);
+  const katmanBasladi = () => {
+    acilisOynadi = true;
+  };
   const katmanBitti = () => {
     acilisOynadi = true;
     setKatmanAcik(false);
@@ -138,10 +145,22 @@ export function AcilisKapisi({
   }
 
   // Ağaç yapısı katman açıkken de kapalıyken de aynı (içerik ilk sırada): katman kalkınca uygulama yeniden kurulmaz.
+  // `katman` verilmişse (bileşen ömrü boyunca sabit) içerik bir sarmalayıcıda: katman açıkken ekran okuyucudan gizli (KK10).
+  // Verilmemişse (web davet girişi, eski runtime) bugünkü ağaç aynen.
   return (
     <>
-      {icerik}
-      {katmanAcik && Katman ? <Katman yuklendi={yuklendi} onBitti={katmanBitti} /> : null}
+      {Katman ? (
+        <View
+          style={k.kok}
+          accessibilityElementsHidden={katmanAcik}
+          importantForAccessibility={katmanAcik ? 'no-hide-descendants' : 'auto'}
+        >
+          {icerik}
+        </View>
+      ) : (
+        icerik
+      )}
+      {katmanAcik && Katman ? <Katman yuklendi={yuklendi} onBasladi={katmanBasladi} onBitti={katmanBitti} /> : null}
     </>
   );
 }
@@ -160,6 +179,7 @@ export function KokHataEkrani({ error, retry }: ErrorBoundaryProps) {
 }
 
 const k = StyleSheet.create({
+  kok: { flex: 1 },
   hata: { flex: 1, backgroundColor: renk.zemin, justifyContent: 'center', padding: 24, gap: 16 },
   hataMetin: { fontFamily: yazi.yari, fontSize: 15, lineHeight: 22, textAlign: 'center', color: renk.metin },
 });

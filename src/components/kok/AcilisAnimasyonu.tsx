@@ -7,7 +7,7 @@
 // pencere dizisi kurulur (KK3: JS yüklenirken takılmaz).
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -26,7 +26,7 @@ import type { AcilisKatmaniProps } from '@/components/kok/KokKabugu';
 import { Logo } from '@/components/ui/Logo';
 import { t } from '@/i18n';
 import { renk } from '@/theme';
-import { ACILIS, ROTA, ROTA_YOLU, ekranViewBox, pencereKesikleri, type NoktaRengi } from '@/ui/acilisRotasi';
+import { ACILIS, GIRIS_YOLU, LOGO_GULUCUK_YOLU, ROTA, ekranViewBox, pencereDizileri, type NoktaRengi } from '@/ui/acilisRotasi';
 import { EGRI, SURE, hareketiAzaltMi } from '@/ui/hareket';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -36,6 +36,8 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const GIRIS = ROTA.girisUzunlugu;
 const TOPLAM = ROTA.toplamUzunluk;
 const KAYMA = ROTA.kesikKaymasi;
+/** İlk kare: iki yol da boş (KK4: boş zeminden başlar). */
+const ILK_DIZILER = pencereDizileri(0, GIRIS, TOPLAM, KAYMA);
 
 /** Noktaların çizim sırası bugünkü `Logo` ile aynı: önce Mandalina (24,14), sonra beyaz (56,14). */
 const CIZIM_SIRASI = (['mandalina', 'beyaz'] as const).flatMap((r) => ROTA.noktalar.filter((n) => n.renk === r));
@@ -62,12 +64,15 @@ function AcilisNoktasi({ cx, cy, renkAdi, deger }: { cx: number; cy: number; ren
  * Açılış katmanı: Gece zeminde tam ekran. İlk karede boş zemin (gömülü açılış ekranıyla aynı); yerleşince gömülü ekran kapanır
  * ve animasyon başlar (KK6). Animasyon bitip uygulama da yüklenince (`yuklendi`) solarak kalkar: bekleme = max(yükleme, 2,05 sn).
  */
-export function AcilisAnimasyonu({ yuklendi, onBitti }: AcilisKatmaniProps) {
+export function AcilisAnimasyonu({ yuklendi, onBasladi, onBitti }: AcilisKatmaniProps) {
   // KK9: "Hareketi azalt" açılışta bir kez okunur. Reanimated'inki eşzamanlı (ilk karede hazır); #896 kuralının canlı değeri de
   // o an biliniyorsa hesaba katılır. Animasyon başladıktan sonra değişmez.
   const sistemAzalt = useReducedMotion();
   const [azalt] = useState(() => sistemAzalt || hareketiAzaltMi());
-  const [alan, setAlan] = useState<{ w: number; h: number } | null>(null);
+  // SVG ilk render'da kurulur (ekran ölçüsüyle); yerleşince katmanın gerçek ölçüsü gelir. JS meşgulken baştaki kareler kaybolmaz.
+  const pencereOlcusu = useWindowDimensions();
+  const [olcu, setOlcu] = useState<{ w: number; h: number } | null>(null);
+  const alan = olcu ?? { w: pencereOlcusu.width, h: pencereOlcusu.height };
   const [animasyonBitti, setAnimasyonBitti] = useState(false);
   const basladi = useRef(false);
   const cikisBasladi = useRef(false);
@@ -82,9 +87,11 @@ export function AcilisAnimasyonu({ yuklendi, onBitti }: AcilisKatmaniProps) {
 
   const baslat = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
-    setAlan({ w: width, h: height });
+    if (width > 0 && height > 0 && (width !== alan.w || height !== alan.h)) setOlcu({ w: width, h: height });
     if (basladi.current) return;
     basladi.current = true;
+    // KK8: kapı bu noktadan sonra yeniden kurulsa da animasyon baştan oynamaz.
+    onBasladi();
     // KK6: gömülü açılış ekranı (yalnız Gece zemin) animasyon başlarken kapanır; yükleme arka planda sürer.
     void SplashScreen.hideAsync().catch(() => undefined);
     const bitti = (tamam?: boolean) => {
@@ -113,7 +120,8 @@ export function AcilisAnimasyonu({ yuklendi, onBitti }: AcilisKatmaniProps) {
     });
   }, [cikiyor, katmanOpak, onBitti]);
 
-  const yolProps = useAnimatedProps(() => ({ strokeDasharray: pencereKesikleri(ilerleme.value, GIRIS, TOPLAM, KAYMA) }));
+  const girisProps = useAnimatedProps(() => ({ strokeDasharray: pencereDizileri(ilerleme.value, GIRIS, TOPLAM, KAYMA).giris }));
+  const gulucukProps = useAnimatedProps(() => ({ strokeDasharray: pencereDizileri(ilerleme.value, GIRIS, TOPLAM, KAYMA).gulucuk }));
   const katmanStili = useAnimatedStyle(() => ({ opacity: katmanOpak.value }));
   const logoStili = useAnimatedStyle(() => ({ opacity: logoOpak.value }));
 
@@ -134,7 +142,7 @@ export function AcilisAnimasyonu({ yuklendi, onBitti }: AcilisKatmaniProps) {
         <Animated.View style={logoStili}>
           <Logo boyut={ACILIS.logoGenislik} koyuZemin gizli />
         </Animated.View>
-      ) : alan ? (
+      ) : (
         <Svg
           width={alan.w}
           height={alan.h}
@@ -143,22 +151,29 @@ export function AcilisAnimasyonu({ yuklendi, onBitti }: AcilisKatmaniProps) {
           accessible={false}
           aria-hidden
         >
-          {/* Çizim sırası bugünkü `Logo` ile aynı: noktalar, üstte yol. */}
+          {/* Çizim sırası bugünkü `Logo` ile aynı: noktalar, üstte yol. Gülücük ayrı yol (KK1: son kare `Logo`nun kendisi). */}
           {CIZIM_SIRASI.map((n) => (
             <AcilisNoktasi key={n.renk} cx={n.cx} cy={n.cy} renkAdi={n.renk} deger={n.renk === 'beyaz' ? beyaz : mandalina} />
           ))}
           <AnimatedPath
-            d={ROTA_YOLU}
+            d={GIRIS_YOLU}
             stroke={renk.vurgu}
             strokeWidth={ACILIS.kalinlik}
             strokeLinecap="butt"
             fill="none"
-            strokeDasharray={pencereKesikleri(0, GIRIS, TOPLAM, KAYMA)}
-            animatedProps={yolProps}
+            strokeDasharray={ILK_DIZILER.giris}
+            animatedProps={girisProps}
+          />
+          <AnimatedPath
+            d={LOGO_GULUCUK_YOLU}
+            stroke={renk.vurgu}
+            strokeWidth={ACILIS.kalinlik}
+            strokeLinecap="butt"
+            fill="none"
+            strokeDasharray={ILK_DIZILER.gulucuk}
+            animatedProps={gulucukProps}
           />
         </Svg>
-      ) : (
-        <View />
       )}
     </Animated.View>
   );

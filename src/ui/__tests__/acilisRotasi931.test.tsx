@@ -17,8 +17,9 @@ import {
   ekranViewBox,
   enYakinUzunluk,
   kesikKaymasi,
+  LOGO_GULUCUK_YOLU,
   pencere,
-  pencereKesikleri,
+  pencereDizileri,
   rotayiHesapla,
   yolUzunlugu,
   yoluAyristir,
@@ -166,10 +167,21 @@ describe('#931 açılış rotası: sabit yazılan değerler (KK3)', () => {
   });
 });
 
-describe('#931 maske penceresi', () => {
-  it('ilk karede boş (KK4: boş zeminden başlar), son karede gülücüğün tamamı', () => {
+/** Bir karenin iki yoldaki dolu aralıkları, rota koordinatında (gülücük L_giriş kadar kaydırılır). */
+function karedekiAraliklar(p: number): [number, number][] {
+  const { giris, gulucuk } = pencereDizileri(p);
+  const L = ROTA.toplamUzunluk - ROTA.girisUzunlugu;
+  // `7 4.5` tekrarlı desen: gülücüğün tamamı (bugünkü Logo).
+  const gulucukAraliklari = gulucuk.length === 2 && gulucuk[0] === 7 && gulucuk[1] === 4.5 ? logoKesikleri(L) : doluAraliklar(gulucuk);
+  return [...doluAraliklar(giris), ...gulucukAraliklari.map(([x, y]) => [x + ROTA.girisUzunlugu, y + ROTA.girisUzunlugu] as [number, number])];
+}
+
+describe('#931 maske penceresi (giriş yolu + ayrı gülücük)', () => {
+  it('ilk karede iki yol da boş (KK4: boş zeminden başlar)', () => {
     expect(pencere(0)).toEqual({ kuyruk: 0, bas: 0 });
-    expect(doluAraliklar(pencereKesikleri(0))).toEqual([]);
+    const { giris, gulucuk } = pencereDizileri(0);
+    expect(doluAraliklar(giris)).toEqual([]);
+    expect(doluAraliklar(gulucuk)).toEqual([]);
     const son = pencere(1);
     expect(son.kuyruk).toBeCloseTo(ROTA.girisUzunlugu, 12);
     expect(son.bas).toBeCloseTo(ROTA.toplamUzunluk, 12);
@@ -189,33 +201,43 @@ describe('#931 maske penceresi', () => {
     expect(sonaYakin.kuyruk).toBeLessThan(ROTA.girisUzunlugu);
   });
 
-  it('son karenin kesikleri bugünkü Logo\'nunkiyle aynı: gülücüğün başından 7 / 4,5', () => {
-    const dizi = pencereKesikleri(1);
-    expect(dizi[0]).toBe(0);
-    expect(dizi[1]).toBeCloseTo(ROTA.girisUzunlugu, 9);
-    const gulucuk = ROTA.toplamUzunluk - ROTA.girisUzunlugu;
-    const bizim = doluAraliklar(dizi).map(([a, b]) => [a - ROTA.girisUzunlugu, b - ROTA.girisUzunlugu]);
-    const logo = logoKesikleri(gulucuk);
-    expect(bizim).toHaveLength(logo.length);
-    bizim.forEach(([a, b], i) => {
-      expect(a).toBeCloseTo(logo[i][0], 9);
-      expect(b).toBeCloseTo(logo[i][1], 9);
-    });
+  it('KK1 son kare: giriş yolu tamamen görünmez (şerit yok), gülücük bugünkü Logo ile tanım gereği aynı (7 4.5, kayma 0)', () => {
+    const { giris, gulucuk } = pencereDizileri(1);
+    expect(doluAraliklar(giris)).toEqual([]);
+    expect(giris).toEqual([0, 100000]);
+    expect(gulucuk).toEqual([7, 4.5]);
+    expect(LOGO_GULUCUK_YOLU).toBe('M20 30 Q40 48 60 30');
+    // Baş sona vardıktan sonra (kuyruk hâlâ girişte) da gülücük tam Logo deseni.
+    expect(pencereDizileri(0.97).gulucuk).toEqual([7, 4.5]);
   });
 
-  it('her karede: dizi çift uzunlukta, negatif yok; dolu kısımlar pencere içinde ve desene hizalı (yol yerinde sabit)', () => {
+  it('gülücük, baş ona varınca baştan (kayma 0) açılır; giriş yolu L_girişte kesilir', () => {
+    const L = ROTA.girisUzunlugu + ACILIS.pencere;
+    const p = (ROTA.girisUzunlugu + 20) / L; // baş gülücüğün 20. biriminde
+    const { giris, gulucuk } = pencereDizileri(p);
+    expect(doluAraliklar(gulucuk)).toEqual([
+      [0, 7],
+      [11.5, 18.5],
+    ]);
+    const girisAraliklari = doluAraliklar(giris);
+    expect(Math.max(...girisAraliklari.map(([, y]) => y))).toBeLessThanOrEqual(ROTA.girisUzunlugu + 1e-9);
+  });
+
+  it('her karede: diziler çift uzunlukta, negatif yok; dolu kısımlar pencere içinde ve desene hizalı (yol yerinde sabit)', () => {
     for (let i = 0; i <= 400; i++) {
       const p = i / 400;
-      const dizi = pencereKesikleri(p);
-      expect(dizi.length % 2).toBe(0);
-      expect(dizi.every((u) => u >= 0)).toBe(true);
-      expect(dizi.reduce((a, b) => a + b, 0)).toBeGreaterThan(ROTA.toplamUzunluk);
+      const { giris, gulucuk } = pencereDizileri(p);
+      for (const dizi of [giris, gulucuk]) {
+        expect(dizi.length % 2).toBe(0);
+        expect(dizi.every((u) => u >= 0)).toBe(true);
+      }
+      expect(giris.reduce((a, b) => a + b, 0)).toBeGreaterThan(ROTA.girisUzunlugu);
       const { kuyruk, bas } = pencere(p);
       let doluToplam = 0;
-      for (const [a, b] of doluAraliklar(dizi)) {
+      for (const [a, b] of karedekiAraliklar(p)) {
         expect(a).toBeGreaterThanOrEqual(kuyruk - 1e-9);
         expect(b).toBeLessThanOrEqual(bas + 1e-9);
-        // Dolu aralığın her noktası desenin dolu kısmında: faz ∈ [0, 7].
+        // Dolu aralığın her noktası desenin dolu kısmında: rota boyunca faz = (s + kayma) mod 11,5 ∈ [0, 7].
         const faz = (((a + ROTA.kesikKaymasi) % KESIK_TURU) + KESIK_TURU) % KESIK_TURU;
         const fazDuzeltilmis = faz > KESIK_TURU - 1e-6 ? 0 : faz;
         expect(fazDuzeltilmis + (b - a)).toBeLessThanOrEqual(ACILIS.kesikDolu + 1e-6);

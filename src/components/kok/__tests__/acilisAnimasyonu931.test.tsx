@@ -12,7 +12,7 @@ import { Path } from 'react-native-svg';
 import { AcilisAnimasyonu } from '@/components/kok/AcilisAnimasyonu';
 import { AcilisKapisi, acilisDurumunuSifirla } from '@/components/kok/KokKabugu';
 import { t } from '@/i18n';
-import { ROTA_YOLU } from '@/ui/acilisRotasi';
+import { GIRIS_YOLU, LOGO_GULUCUK_YOLU } from '@/ui/acilisRotasi';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 // Sentry'nin gerçek modülü jest'te zamanlayıcı bırakır; açılış kapısı hata raporunu yalnız içe aktarır.
@@ -85,13 +85,15 @@ describe('#931 yeni runtime: açılış animasyonu', () => {
     render(<Kapi katman={AcilisAnimasyonu} />);
     const katman = screen.getByTestId('acilis-animasyonu');
     expect(katman).toBeTruthy();
-    // Yerleşmeden önce rota çizilmez (ilk kare = gömülü ekran: yalnız zemin) ve gömülü ekran kapanmaz.
-    expect(screen.UNSAFE_queryAllByType(Path)).toHaveLength(0);
+    // SVG ilk render'da kurulu (yerleşmeyi beklemez) ama ilk karede boş: iki yol da görünmez, noktalar saydam (ilk kare =
+    // gömülü ekran: yalnız zemin). Gömülü ekran yerleşmeden kapanmaz.
+    const yollar = screen.UNSAFE_getAllByType(Path).map((p) => p.props as { d: string; strokeDasharray: number[] });
+    expect(yollar.map((y) => y.d)).toEqual([GIRIS_YOLU, LOGO_GULUCUK_YOLU]);
+    for (const y of yollar) expect(y.strokeDasharray).toEqual([0, 100000]);
     expect(hideAsync).not.toHaveBeenCalled();
 
     katmaniYerlestir();
     expect(hideAsync).toHaveBeenCalledTimes(1);
-    expect(screen.UNSAFE_getAllByType(Path).some((p) => (p.props as { d: string }).d === ROTA_YOLU)).toBe(true);
     // Uygulama henüz hazır değil: animasyon bitse de son kare bekler.
     expect(screen.getByTestId('acilis-animasyonu')).toBeTruthy();
     expect(screen.queryByText('uygulama')).toBeNull();
@@ -109,8 +111,8 @@ describe('#931 yeni runtime: açılış animasyonu', () => {
   it('KK6: uygulama animasyondan önce hazırsa, katman animasyon bitene kadar uygulamanın üstünde kalır', () => {
     mockFontlar = true;
     render(<Kapi katman={AcilisAnimasyonu} />);
-    // Uygulama altta çizildi, katman üstte; animasyon başlamadı (yerleşmedi) → bitmedi → katman duruyor.
-    expect(screen.getByText('uygulama')).toBeTruthy();
+    // Uygulama altta çizildi (ekran okuyucudan gizli), katman üstte; animasyon başlamadı (yerleşmedi) → katman duruyor.
+    expect(screen.getByText('uygulama', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByTestId('acilis-animasyonu')).toBeTruthy();
     act(() => katmaniYerlestir());
     expect(screen.queryByTestId('acilis-animasyonu')).toBeNull();
@@ -129,6 +131,34 @@ describe('#931 yeni runtime: açılış animasyonu', () => {
     render(<Kapi katman={AcilisAnimasyonu} />);
     expect(screen.queryByTestId('acilis-animasyonu')).toBeNull();
     expect(screen.getByText('uygulama')).toBeTruthy();
+  });
+
+  it('KK8: animasyon başladıktan sonra kapı yeniden kurulursa (animasyon sürerken) baştan oynamaz', () => {
+    const ilk = render(<Kapi katman={AcilisAnimasyonu} />);
+    katmaniYerlestir();
+    // Uygulama hazır değil: katman hâlâ açık (animasyon sürüyor / son kare bekliyor).
+    expect(screen.getByTestId('acilis-animasyonu')).toBeTruthy();
+    ilk.unmount();
+
+    render(<Kapi katman={AcilisAnimasyonu} />);
+    expect(screen.queryByTestId('acilis-animasyonu')).toBeNull();
+  });
+
+  it('KK8: kapı animasyon başlamadan yeniden kurulursa animasyon oynar (henüz oynamadı)', () => {
+    render(<Kapi katman={AcilisAnimasyonu} />).unmount();
+    render(<Kapi katman={AcilisAnimasyonu} />);
+    expect(screen.getByTestId('acilis-animasyonu')).toBeTruthy();
+  });
+
+  it('KK10: katman açıkken altındaki uygulama ekran okuyucudan gizli; katman kalkınca görünür', () => {
+    mockFontlar = true;
+    render(<Kapi katman={AcilisAnimasyonu} />);
+    expect(screen.UNSAFE_getByProps({ importantForAccessibility: 'no-hide-descendants' }).props.accessibilityElementsHidden).toBe(true);
+    expect(screen.queryByText('uygulama', { includeHiddenElements: false })).toBeNull();
+    act(() => katmaniYerlestir());
+    expect(screen.queryByTestId('acilis-animasyonu')).toBeNull();
+    expect(screen.UNSAFE_getByProps({ importantForAccessibility: 'auto' }).props.accessibilityElementsHidden).toBe(false);
+    expect(screen.getByText('uygulama', { includeHiddenElements: false })).toBeTruthy();
   });
 
   it('KK10: ekran okuyucu açılışı tek öğe olarak "Tripmate" diye okur', () => {
