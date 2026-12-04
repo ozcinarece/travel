@@ -7,10 +7,12 @@
 // kayar. Kaydet kullanılamıyorsa nedeni çubukta tek satırla yazar; tutar alanı odaktayken 2 px vurgu kenarı alır.
 // #1153 (kanvas 25b · 25d): kategori çiplerinde ikon (seçili olmayan Buz dolgu), Bölüşüm seçicisi başlığın sağında küçük, açıklama
 // 1,5 px çerçeveli, fişte kamera; başlık 24, yan boşluk 22. Web'de kur, açıklama ve kişi tutarı da odağı 2 px kenarla gösterir.
+// #1162: çip şeridi baştan başlar (düzenlemede seçili çip ekran dışındaysa onu gösterecek kadar kayar); bölüm boşluğu 16, Kapat
+// köşesi 11, tutar dolgusu 14/16, "Bölüşüm" 14 px; salt-okunurda çipler ve Bölüşüm seçicisi `disabled` bildirir.
 import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Foto } from '@/components/ui/Foto';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, type LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -130,7 +132,10 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   });
   const webOdakta = (anahtar: string) => WEB && odak === anahtar;
   const kategoriKaydirici = useRef<ScrollView>(null);
+  // #1162 KK1: şeridin ve çiplerin yerleşimi; seçili çip görünmüyorsa (yalnız düzenlemede) bir kez kaydırılır.
   const kategoriKaydirildi = useRef(false);
+  const kategoriGenisligi = useRef(0);
+  const cipKonumlari = useRef<Partial<Record<HarcamaKategorisi, { x: number; genislik: number }>>>({});
   const benId = session?.user.id ?? '';
   const k = useMemo(() => kisiKaynagi(uyeler), [uyeler]);
   const harcamalar = useHarcamalar(seyahat.id);
@@ -315,6 +320,21 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
     return x?.g ? `${ad} · ${gunEtiketi(x.g)}` : ad;
   };
 
+  const seciliCipiGoster = () => {
+    if (kategoriKaydirildi.current) return;
+    // Yeni harcamada şerit hep baştan başlar (kartta olduğu gibi Yemek görünür).
+    if (!harcama) {
+      kategoriKaydirildi.current = true;
+      return;
+    }
+    const cip = cipKonumlari.current[kategori];
+    const genislik = kategoriGenisligi.current;
+    if (!cip || !genislik) return;
+    kategoriKaydirildi.current = true;
+    const sag = cip.x + cip.genislik;
+    if (sag > genislik) kategoriKaydirici.current?.scrollTo({ x: sag - genislik, animated: false });
+  };
+
   const baslik = !harcama ? t('harcama.form.baslik') : salt ? t('harcama.form.gorBaslik') : t('harcama.form.duzenleBaslik');
 
   return (
@@ -394,20 +414,29 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
           {/* Kanvas 25b: çipler tek satır; sığmayan kaydırılır. */}
           <ScrollView
             ref={kategoriKaydirici}
+            testID="harcama-kategori-seridi"
             horizontal
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             style={s.kategoriKaydirici}
             contentContainerStyle={s.kategoriSatiri}
-            // Seçili çip sondakilerdense (ör. varsayılan Diğer) ilk açılışta görünsün.
-            onContentSizeChange={() => {
-              if (kategoriKaydirildi.current) return;
-              kategoriKaydirildi.current = true;
-              if (KATEGORILER.indexOf(kategori) >= 3) kategoriKaydirici.current?.scrollToEnd({ animated: false });
+            onLayout={(e) => {
+              kategoriGenisligi.current = e.nativeEvent.layout.width;
+              seciliCipiGoster();
             }}
           >
             {KATEGORILER.map((kat) => (
-              <KategoriCipi key={kat} kategori={kat} secili={kategori === kat} onPress={() => !salt && setKategori(kat)} />
+              <KategoriCipi
+                key={kat}
+                kategori={kat}
+                secili={kategori === kat}
+                kapali={salt}
+                onPress={() => setKategori(kat)}
+                onLayout={(e) => {
+                  cipKonumlari.current[kat] = { x: e.nativeEvent.layout.x, genislik: e.nativeEvent.layout.width };
+                  seciliCipiGoster();
+                }}
+              />
             ))}
           </ScrollView>
         </View>
@@ -478,19 +507,19 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         {/* Bölüşüm */}
         <View style={{ gap: 10 }}>
           <View style={s.satir}>
-            <Text style={s.etiket}>{t('harcama.form.bolusum')}</Text>
-            {!salt ? (
-              <SegmentSecici
-                kucuk
-                secenekler={[
-                  { deger: 'esit', etiket: t('harcama.form.esit') },
-                  { deger: 'tutar', etiket: t('harcama.form.tutarModu') },
-                  { deger: 'pay', etiket: t('harcama.form.payModu') },
-                ]}
-                deger={mod}
-                onDeger={modDegistir}
-              />
-            ) : null}
+            <Text style={[s.etiket, s.bolusumEtiket]}>{t('harcama.form.bolusum')}</Text>
+            {/* #1162 KK4: salt-okunurda da görünür, basılmaz ve `disabled` bildirir. */}
+            <SegmentSecici
+              kucuk
+              kapali={salt}
+              secenekler={[
+                { deger: 'esit', etiket: t('harcama.form.esit') },
+                { deger: 'tutar', etiket: t('harcama.form.tutarModu') },
+                { deger: 'pay', etiket: t('harcama.form.payModu') },
+              ]}
+              deger={mod}
+              onDeger={modDegistir}
+            />
           </View>
           {kisiIdleri.map((id) => {
             const dahil = secili.has(id);
@@ -624,10 +653,19 @@ const CIP_IKONU: Record<HarcamaKategorisi, { ad: IkonAdi; renk: string }> = {
 const CIP_PAYI = { top: 5, bottom: 5 };
 
 /** Kanvas 25b: 34 px, köşe 10; seçili Gece dolu, diğerleri Buz dolgu, çerçevesiz. */
-function KategoriCipi({ kategori, secili, onPress }: { kategori: HarcamaKategorisi; secili: boolean; onPress: () => void }) {
+function KategoriCipi({ kategori, secili, kapali, onPress, onLayout }: { kategori: HarcamaKategorisi; secili: boolean; kapali: boolean; onPress: () => void; onLayout: (e: LayoutChangeEvent) => void }) {
   const ikon = CIP_IKONU[kategori];
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: secili }} onPress={onPress} hitSlop={CIP_PAYI} style={[s.kategoriCip, secili && s.kategoriCipSecili]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={kapali ? { selected: secili, disabled: true } : { selected: secili }}
+      disabled={kapali}
+      onPress={onPress}
+      onLayout={onLayout}
+      testID={`kategori-cip-${kategori}`}
+      hitSlop={CIP_PAYI}
+      style={[s.kategoriCip, secili && s.kategoriCipSecili]}
+    >
       <Ikon ad={ikon.ad} boyut={14} renk={secili ? renk.zemin : ikon.renk} kalinlik={2.3} />
       <Text style={[s.kategoriMetin, secili && { color: renk.zemin }]}>{t(`harcama.kategori.${kategori}`)}</Text>
     </Pressable>
@@ -643,12 +681,12 @@ const s = StyleSheet.create({
   tutamac: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: renk.ayrac },
   // Gövde kısalır (flexGrow 0; ScrollView'un flexShrink'i 1), alt çubuk pencerenin dibinde kalır.
   govde: { flexGrow: 0 },
-  icerik: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 20, gap: 14 },
+  icerik: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 20, gap: 16 },
   ustSatir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   baslik: { ...baslikStili(24), color: renk.metin },
-  kapat: { width: 36, height: 36, borderRadius: 12, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },
+  kapat: { width: 36, height: 36, borderRadius: 11, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },
   // Kenar hep 2 px (saydam): odakta yalnız rengi değişir, alan zıplamaz.
-  tutarKutu: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 18, backgroundColor: renk.yuzey, borderWidth: 2, borderColor: 'transparent' },
+  tutarKutu: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: renk.yuzey, borderWidth: 2, borderColor: 'transparent' },
   tutarOdak: { borderColor: ODAK },
   // #1143: minWidth 0 — web'de 36 px yazılı girdinin tarayıcı genişliği satırdan büyük; küçülmezse otomatik odak gövdeyi yatay kaydırıyor.
   tutarGirdi: { flex: 1, minWidth: 0, ...baslikStili(36), color: renk.metin, paddingVertical: 0 },
@@ -681,6 +719,7 @@ const s = StyleSheet.create({
   secimMetin: { flex: 1, fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
   satir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   etiket: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.metin },
+  bolusumEtiket: { fontSize: 14 },
   odeyen: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 6, paddingRight: 10, borderRadius: 12, backgroundColor: renk.yuzey, maxWidth: '65%' },
   odeyenAd: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin, flexShrink: 1 },
   kisi: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },

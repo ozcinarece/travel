@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { Share, StyleSheet } from 'react-native';
+import { ScrollView, Share, StyleSheet } from 'react-native';
 import type { ReactElement, ReactNode } from 'react';
 
 import { paraMetni } from '@/features/harcama/hesap';
@@ -391,6 +391,104 @@ describe('#224 Harcama ekle: sabit alt çubuk (kanvas 25d)', () => {
     await waitFor(() => expect(kutu()).toMatchObject({ borderWidth: 2, borderColor: '#2c64f5' }));
     fireEvent(getByLabelText('Tutar'), 'blur');
     await waitFor(() => expect(kutu()).toMatchObject({ borderColor: 'transparent' }));
+  });
+});
+
+describe('#1162 Harcama ekle takibi (kanvas 25b)', () => {
+  // Şerit 240 px; beş çip 80 px, aralık 6 → Yemek 0, Ulaşım 86, Konaklama 172, Bilet 258, Diğer 344 (sağ kenarı 424).
+  const KATLAR = ['yemek', 'ulasim', 'konaklama', 'bilet', 'diger'] as const;
+  const yerlesim = (r: ReturnType<typeof ciz>) => {
+    fireEvent(r.getByTestId('harcama-kategori-seridi'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 240, height: 44 } } });
+    KATLAR.forEach((kat, i) => fireEvent(r.getByTestId(`kategori-cip-${kat}`), 'layout', { nativeEvent: { layout: { x: i * 86, y: 5, width: 80, height: 34 } } }));
+    // Eski hata `onContentSizeChange`'te sona kaydırıyordu; o olay da gelsin ki geri dönüş testte yakalansın.
+    fireEvent(r.getByTestId('harcama-kategori-seridi'), 'contentSizeChange', 424, 44);
+  };
+  const proto = ScrollView.prototype as unknown as { scrollTo: (o: unknown) => void; scrollToEnd: (o: unknown) => void };
+  let kaydir: jest.SpiedFunction<(o: unknown) => void>;
+  let sonaKaydir: jest.SpiedFunction<(o: unknown) => void>;
+  beforeEach(() => {
+    kaydir = jest.spyOn(proto, 'scrollTo').mockImplementation(() => {});
+    sonaKaydir = jest.spyOn(proto, 'scrollToEnd').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    kaydir.mockRestore();
+    sonaKaydir.mockRestore();
+  });
+  const seritKaydi = () => kaydir.mock.calls.filter(([o]) => typeof (o as { x?: number })?.x === 'number' && (o as { x: number }).x > 0);
+  const listeyiAc = async () => {
+    const r = ciz(<HarcamaSekmesi />);
+    await waitFor(() => r.getByText('Toplam · 3 kişi'));
+    await sakinles(r.qc);
+    return r;
+  };
+
+  it('KK1: yeni harcamada varsayılan Diğer olsa da şerit baştan başlar (Yemek görünür, kaydırma yok)', async () => {
+    mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    const r = await listeyiAc();
+    fireEvent.press(r.getByLabelText('Harcama ekle'));
+    await waitFor(() => r.getByLabelText('Tutar'));
+    yerlesim(r);
+    expect(r.getByTestId('kategori-cip-diger').props.accessibilityState).toMatchObject({ selected: true });
+    expect(seritKaydi()).toEqual([]);
+    expect(sonaKaydir).not.toHaveBeenCalled();
+  });
+
+  it('KK1: düzenlemede seçili çip ekran dışındaysa tam görünecek kadar kayar; görünüyorsa kaymaz', async () => {
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    (f.harcamalar as unknown[]).push(harcama('h4', 'Hediyelik', 12000, 'ben', [pay('ben', 12000)], '2026-10-16T07:00:00Z', 'diger'));
+    mockTablolar = f;
+    const r = await listeyiAc();
+    fireEvent.press(r.getByText('Hediyelik'));
+    await waitFor(() => r.getByTestId('harcama-kategori-seridi'));
+    yerlesim(r);
+    // Diğer'in sağ kenarı 424 − şerit 240 = 184.
+    expect(seritKaydi()).toEqual([[{ x: 184, animated: false }]]);
+    // İkinci yerleşimde tekrar kaymaz.
+    yerlesim(r);
+    expect(seritKaydi()).toHaveLength(1);
+  });
+
+  it('KK1: düzenlemede Yemek seçiliyse şerit kaymaz', async () => {
+    mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    const r = await listeyiAc();
+    fireEvent.press(r.getByText('Kahve'));
+    await waitFor(() => r.getByTestId('harcama-kategori-seridi'));
+    yerlesim(r);
+    expect(seritKaydi()).toEqual([]);
+  });
+
+  it('KK2 · KK5: bölüm boşluğu 16, Kapat köşesi 11, tutar dolgusu 14/16, "Bölüşüm" 14 px 800; küçük seçici sarmalayıcısı düzleşmez', async () => {
+    mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    const r = await listeyiAc();
+    fireEvent.press(r.getByLabelText('Harcama ekle'));
+    await waitFor(() => r.getByLabelText('Tutar'));
+    expect(StyleSheet.flatten(r.getByTestId('harcama-form-govde').props.contentContainerStyle)).toMatchObject({ gap: 16 });
+    const kapat = r.getAllByLabelText('Kapat').find((x) => StyleSheet.flatten(x.props.style)?.width === 36)!;
+    expect(StyleSheet.flatten(kapat.props.style)).toMatchObject({ borderRadius: 11 });
+    expect(StyleSheet.flatten(r.getByTestId('harcama-tutar-kutu').props.style)).toMatchObject({ paddingVertical: 14, paddingHorizontal: 16 });
+    expect(StyleSheet.flatten(r.getByText('Bölüşüm').props.style)).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold' });
+    expect(r.getByTestId('segment-kucuk-pay').props.collapsable).toBe(false);
+  });
+
+  it('KK4: salt-okunurda kategori çipleri ve Bölüşüm seçicisi disabled bildirir, dokunuş seçimi değiştirmez', async () => {
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    (f.members as { role: string }[])[0].role = 'member';
+    mockTablolar = f;
+    const r = await listeyiAc();
+    fireEvent.press(r.getByText('Tramvay'));
+    await waitFor(() => r.getByText('Bu harcamayı yalnız ekleyen ya da seyahatin sahibi değiştirebilir.'));
+    for (const kat of KATLAR) expect(r.getByTestId(`kategori-cip-${kat}`).props.accessibilityState).toMatchObject({ disabled: true });
+    const formSekmeleri = () => within(r.getByTestId('harcama-form-govde')).getAllByRole('tab');
+    expect(formSekmeleri().map((x) => x.props.accessibilityState)).toEqual([
+      expect.objectContaining({ selected: true, disabled: true }),
+      expect.objectContaining({ selected: false, disabled: true }),
+      expect.objectContaining({ selected: false, disabled: true }),
+    ]);
+    fireEvent.press(r.getByTestId('kategori-cip-bilet'));
+    fireEvent.press(within(r.getByTestId('harcama-form-govde')).getByText('Tutar'));
+    expect(r.getByTestId('kategori-cip-ulasim').props.accessibilityState).toMatchObject({ selected: true });
+    expect(r.getByTestId('kategori-cip-bilet').props.accessibilityState).toMatchObject({ selected: false });
+    expect(formSekmeleri()[0].props.accessibilityState).toMatchObject({ selected: true });
   });
 });
 

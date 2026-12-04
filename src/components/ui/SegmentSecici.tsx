@@ -9,14 +9,15 @@ type Secenek<T extends string> = { deger: T; etiket: string; /** #143: dilimde e
  * #136: segment seçici — Buz kap (köşe 12, 3 px dolgu), seçili beyaz dilim + Gece yazı.
  * #143 `buyuk` (kanvas 17–18 gezi sekmeleri): köşe 14, 4 px dolgu, 40 px dilim, 14 px yazı, seçili dilimde hafif gölge.
  * #1153 `kucuk` (kanvas 25b Bölüşüm): başlığın sağında içerik genişliğinde; köşe 10, 3 px dolgu, 28 px dilim, 12 px yazı, seçili dilimde gölge.
+ * #1162 KK4 `kapali`: salt-okunur; dilimler basılmaz ve ekran okuyucuya `disabled` bildirir (görünüm aynı).
  */
-export function SegmentSecici<T extends string>({ secenekler, deger, onDeger, buyuk, kucuk }: { secenekler: Secenek<T>[]; deger: T; onDeger: (d: T) => void; buyuk?: boolean; kucuk?: boolean }) {
+export function SegmentSecici<T extends string>({ secenekler, deger, onDeger, buyuk, kucuk, kapali }: { secenekler: Secenek<T>[]; deger: T; onDeger: (d: T) => void; buyuk?: boolean; kucuk?: boolean; kapali?: boolean }) {
   const kap = (
     <View style={[s.kap, buyuk && s.kapBuyuk, kucuk && s.kapKucuk]} accessibilityRole="tablist">
       {secenekler.map((o) => {
         const secili = o.deger === deger;
         return (
-          <Pressable key={o.deger} accessibilityRole="tab" accessibilityState={{ selected: secili }} onPress={() => onDeger(o.deger)} hitSlop={kucuk ? DIKEY_PAY : undefined} style={[s.dilim, buyuk && s.dilimBuyuk, kucuk && s.dilimKucuk, secili && s.secili, secili && buyuk && s.seciliGolge, secili && kucuk && s.seciliGolgeKucuk]}>
+          <Pressable key={o.deger} accessibilityRole="tab" accessibilityState={kapali ? { selected: secili, disabled: true } : { selected: secili }} disabled={kapali} onPress={() => onDeger(o.deger)} hitSlop={kucuk ? DIKEY_PAY : undefined} style={[s.dilim, buyuk && s.dilimBuyuk, kucuk && s.dilimKucuk, secili && s.secili, secili && buyuk && s.seciliGolge, secili && kucuk && s.seciliGolgeKucuk]}>
             {o.ikon?.(secili)}
             <Text style={[s.metin, buyuk && s.metinBuyuk, kucuk && s.metinKucuk, secili && (buyuk || kucuk ? s.seciliMetinBuyuk : s.seciliMetin)]} numberOfLines={1}>
               {o.etiket}
@@ -27,7 +28,12 @@ export function SegmentSecici<T extends string>({ secenekler, deger, onDeger, bu
     </View>
   );
   // Android hitSlop'u üst görünümün sınırında keser: `kucuk`ta saydam 5'er px sarmalayıcı, görünüm yerinde kalır (negatif kenar).
-  return kucuk ? <View style={s.kucukPay}>{kap}</View> : kap;
+  // #1162 KK5: yalnız yerleşim yapan görünüm Android'de düzleşir, pay da kaybolur; `collapsable={false}` sarmalayıcıyı tutar.
+  return kucuk ? (
+    <View collapsable={false} testID="segment-kucuk-pay" style={s.kucukPay}>
+      {kap}
+    </View>
+  ) : kap;
 }
 
 /** `kucuk` dilim 28 px: dikeyde 8'er = 44 pt dokunma alanı. */
