@@ -172,7 +172,10 @@ export function useSeyahatCanli(seyahatId: string | undefined) {
     };
     // #1155: places, stops ve days silmesi süzgeçli abonelikle gelmez (replica identity varsayılan: `old` yalnız `id` taşır,
     // `trip_id` süzgeci eşleşemez). Ekleme ve güncelleme süzgeçli kalır; silme süzgeçsiz dinlenir ve yalnız kimlik bu
-    // seyahatin önbelleğindeyse ilgili sorgular yenilenir (başka gezinin silmesi istek doğurmaz).
+    // seyahatin önbelleğindeyse ilgili sorgular yenilenir (başka gezinin silmesi istek doğurmaz; liste o an okunuyorsa
+    // `silinenBuSeyahatte` evet der ve 2–3 sorgu yeniden istenir).
+    // #1170 KK1: bu tablolarda `replica identity full` yapılmaz: süzgeçsiz DELETE aboneliği var; replica identity full başka
+    // gezilerin silinen satırlarını her istemciye taşır (migration 20270121100000, rls_test.sql `relreplident = 'd'`).
     const silinince =
       (tablo: string, ...anahtarlar: string[]) =>
       (olay: { old?: { id?: unknown } | null }) => {
