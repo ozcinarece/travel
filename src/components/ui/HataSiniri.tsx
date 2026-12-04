@@ -1,3 +1,4 @@
+import * as SplashScreen from 'expo-splash-screen';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -25,6 +26,8 @@ export class HataSiniri extends Component<Props, Durum> {
   componentDidCatch(hata: Error, bilgi: ErrorInfo) {
     // #552: açılış kararından önce çökerse web davet katmanı (#549) kartın üstünde sonsuza dek kalmasın.
     webAcilisiKaldir();
+    // #1185 KK2: açılış katmanı ya da kapı yüklenirken çökerse kart gömülü açılış ekranının (Gece zemin) arkasında kalmasın.
+    SplashScreen.hideAsync().catch(() => {});
     const bilesen = ilkBilesen(bilgi.componentStack);
     this.setState({ bilesen });
     hataBildir(hata, `hata-siniri${bilesen ? `: ${bilesen}` : ''}`);

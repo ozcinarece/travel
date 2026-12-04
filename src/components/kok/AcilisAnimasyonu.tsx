@@ -23,6 +23,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { AcilisKatmaniProps } from '@/components/kok/KokKabugu';
+import { CIKIS_SIGORTASI, CIZIM_SIGORTASI } from '@/components/kok/sigorta';
 import { Logo } from '@/components/ui/Logo';
 import { t } from '@/i18n';
 import { renk } from '@/theme';
@@ -76,6 +77,28 @@ export function AcilisAnimasyonu({ yuklendi, onBasladi, onBitti }: AcilisKatmani
   const [animasyonBitti, setAnimasyonBitti] = useState(false);
   const basladi = useRef(false);
   const cikisBasladi = useRef(false);
+  // #1185 KK1: geri çağrı gelmezse ya da `finished=false` dönerse JS zamanlayıcısı katmanı kapatır. Normal akışta zamanlayıcılar
+  // geri çağrıdan sonra dolar ve bir şey yapmaz; katman sökülünce temizlenir.
+  const animasyonBittiRef = useRef(false);
+  const kapandi = useRef(false);
+  const [zorla, setZorla] = useState(false);
+  const cizimSigortasi = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cikisSigortasi = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bittiIsaretle = () => {
+    animasyonBittiRef.current = true;
+    if (cizimSigortasi.current) {
+      clearTimeout(cizimSigortasi.current);
+      cizimSigortasi.current = null;
+    }
+    setAnimasyonBitti(true);
+  };
+  useEffect(
+    () => () => {
+      if (cizimSigortasi.current) clearTimeout(cizimSigortasi.current);
+      if (cikisSigortasi.current) clearTimeout(cikisSigortasi.current);
+    },
+    [],
+  );
   // KK5 · KK6: animasyon bitti ve uygulama hazır → katman kalkıyor (bekleme = max(yükleme, animasyon)).
   const cikiyor = animasyonBitti && yuklendi;
 
@@ -94,9 +117,16 @@ export function AcilisAnimasyonu({ yuklendi, onBasladi, onBitti }: AcilisKatmani
     onBasladi();
     // KK6: gömülü açılış ekranı (yalnız Gece zemin) animasyon başlarken kapanır; yükleme arka planda sürer.
     void SplashScreen.hideAsync().catch(() => undefined);
+    // #1185 KK1: çizim geri çağrısı sigorta süresinde gelmezse son kare bitmiş sayılır; katman solmadan kalkar.
+    cizimSigortasi.current = setTimeout(() => {
+      cizimSigortasi.current = null;
+      if (animasyonBittiRef.current) return;
+      setZorla(true);
+      bittiIsaretle();
+    }, CIZIM_SIGORTASI);
     const bitti = (tamam?: boolean) => {
       'worklet';
-      if (tamam) runOnJS(setAnimasyonBitti)(true);
+      if (tamam) runOnJS(bittiIsaretle)();
     };
     if (azalt) {
       logoOpak.value = withTiming(1, AZALT_SOLMA, bitti);
@@ -114,11 +144,26 @@ export function AcilisAnimasyonu({ yuklendi, onBasladi, onBitti }: AcilisKatmani
   useEffect(() => {
     if (!cikiyor || cikisBasladi.current) return;
     cikisBasladi.current = true;
+    const kapatJs = () => {
+      if (kapandi.current) return;
+      kapandi.current = true;
+      onBitti();
+    };
+    // #1185 KK1: çizim sigortası doldu (animasyon geri çağrıları güvenilmez): solma beklenmez, katman hemen kalkar.
+    if (zorla) {
+      kapatJs();
+      return;
+    }
+    // #1185 KK1: solmanın geri çağrısı gelmezse ya da `finished=false` dönerse katman yine kalkar.
+    cikisSigortasi.current = setTimeout(() => {
+      cikisSigortasi.current = null;
+      kapatJs();
+    }, CIKIS_SIGORTASI);
     katmanOpak.value = withTiming(0, CIKIS, (tamam) => {
       'worklet';
-      if (tamam) runOnJS(onBitti)();
+      if (tamam) runOnJS(kapatJs)();
     });
-  }, [cikiyor, katmanOpak, onBitti]);
+  }, [cikiyor, zorla, katmanOpak, onBitti]);
 
   const girisProps = useAnimatedProps(() => ({ strokeDasharray: pencereDizileri(ilerleme.value, GIRIS, TOPLAM, KAYMA).giris }));
   const gulucukProps = useAnimatedProps(() => ({ strokeDasharray: pencereDizileri(ilerleme.value, GIRIS, TOPLAM, KAYMA).gulucuk }));

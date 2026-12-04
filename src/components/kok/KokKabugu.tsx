@@ -23,6 +23,7 @@ import { OturumSaglayici, useOturum } from '@/lib/oturum';
 import { webAcilisiKaldir } from '@/lib/webAcilis';
 
 import { FIGTREE } from './fontlar';
+import { CIZIM_SIGORTASI } from './sigorta';
 
 let queryClient: QueryClient | null = null;
 
@@ -91,6 +92,15 @@ export function AcilisKapisi({
     acilisOynadi = true;
     setKatmanAcik(false);
   };
+  // #1185 KK1: katman hiç başlamazsa (ilk yerleşme gelmezse) uygulama arkasında ekran okuyucudan gizli kalmasın; çizim
+  // sigortası süresinde başlamamış katman kapanır. Başlamışsa sigortayı katmanın kendisi tutar.
+  useEffect(() => {
+    if (!katmanAcik) return;
+    const z = setTimeout(() => {
+      if (!acilisOynadi) setKatmanAcik(false);
+    }, CIZIM_SIGORTASI);
+    return () => clearTimeout(z);
+  }, [katmanAcik]);
   // #307: tek aile Figtree (metin 400–600, düğme 700, başlık 800). JS varlığı — OTA ile gider, yerel derleme gerekmez.
   // Logo yazısı "tripmate" font değil, SVG yolu (Logo.tsx).
   // #643: native paketin TTF'leri (`fontlar.ts`), web woff2 alt küme (`fontlar.web.ts`); aile adları aynı.
