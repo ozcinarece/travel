@@ -55,4 +55,9 @@ describe('seritAdimMetni', () => {
     expect(seritAdimMetni({ tur: 'yemek', gun: { index: 1, date: '2026-11-20' } as Gun })).toBe('Sıradaki adım: 20 Kasım için öğle yemeği ekle');
     expect(seritAdimMetni({ tur: 'yarin', ilkMekanId: null, cikis: '09:30' })).toBe('Sıradaki adım: yarın başlıyor, çıkış 09:30');
   });
+
+  it('#1142 KK-G2: listede yer yoksa Gezi sayfasıyla aynı başlık; yer varken "planı kur" kalır', () => {
+    expect(seritAdimMetni({ tur: 'planKur', mekanSayisi: 0 })).toBe('Sıradaki adım: önce görmek istediğin yerleri seç');
+    expect(seritAdimMetni({ tur: 'planKur', mekanSayisi: 3 })).toBe('Sıradaki adım: planı kur');
+  });
 });

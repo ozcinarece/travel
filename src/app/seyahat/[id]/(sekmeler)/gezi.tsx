@@ -356,10 +356,11 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
     return plan({ gun: '1', duzenle: '1' });
   };
   const adimMetni = (a: SiradakiAdim): { baslik: string; alt: string | null; dugme: string } => {
+    // #1142 KK-G1: listede yer yokken plan kurulamaz; satır önce yer seçmeyi söyler, düğme yaptığı işi ("Yer ekle") yazar.
     if (a.tur === 'planKur')
       return a.mekanSayisi > 0
         ? { baslik: t('geziSayfasi.adim.planKur'), alt: t('geziSayfasi.adim.planKurAlt', { n: a.mekanSayisi }), dugme: t('geziSayfasi.adim.planKurDugme') }
-        : { baslik: t('geziSayfasi.adim.planKur'), alt: t('geziSayfasi.adim.planKurBosAlt'), dugme: t('geziSayfasi.adim.planKurDugme') };
+        : { baslik: t('geziSayfasi.adim.planKurBosAlt'), alt: null, dugme: t('seyahatMenusu.kesfeteGit') };
     if (a.tur === 'dagit') {
       const adlar = a.mekanIdleri
         .map((mid) => mekanIle.get(mid))

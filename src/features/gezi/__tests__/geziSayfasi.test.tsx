@@ -394,3 +394,35 @@ describe('#1106: Gezi → gün düzenleme görünümü', () => {
     expect(planIstegi()).toMatchObject({ id: 't1', gun: '1', duzenle: '1' });
   });
 });
+
+// #1142 KK-G1 · KK-G3 · KK-G4: listede yer kalmayınca (günler duruyor) Sıradaki adım "Planı kur" demez; önce yer seçmeyi
+// söyler, düğme "Yer ekle" olur ve Yer ekle sekmesini açar. Yer varken ve durak yokken metin ve davranış aynı kalır.
+describe('#1142: 0 yerde Sıradaki adım "Yer ekle"', () => {
+  const sonGecis = () => (router.navigate as jest.Mock).mock.calls.at(-1)?.[0] as { pathname: string };
+
+  it('KK-G1: 0 yer + günler var → "Önce görmek istediğin yerleri seç" · "Yer ekle", dokunuş Yer ekle sekmesini açar', async () => {
+    const f = fikstur(tarihEkle(bugun(), 12));
+    f.places = [];
+    f.stops = [];
+    mockTablolar = f;
+    (router.navigate as jest.Mock).mockClear();
+    const { getByText, queryByText, getByRole, queryByRole, qc } = ciz();
+    await waitFor(() => getByText(t('geziSayfasi.adim.planKurBosAlt')));
+    await sakinles(qc);
+    expect(queryByText(t('geziSayfasi.adim.planKur'))).toBeNull();
+    expect(queryByRole('button', { name: t('geziSayfasi.adim.planKurDugme') })).toBeNull();
+    fireEvent.press(getByRole('button', { name: t('seyahatMenusu.kesfeteGit') }));
+    expect(sonGecis().pathname).toBe('/seyahat/[id]/(sekmeler)/kesfet');
+  });
+
+  it('KK-G3: 3 yer + 0 durak → "Plan henüz kurulmadı" · "Planı kur" (değişmez)', async () => {
+    const f = fikstur(tarihEkle(bugun(), 12));
+    f.stops = [];
+    mockTablolar = f;
+    const { getByText, getByRole, queryByText, qc } = ciz();
+    await waitFor(() => getByText(t('geziSayfasi.adim.planKur')));
+    await sakinles(qc);
+    expect(getByRole('button', { name: t('geziSayfasi.adim.planKurDugme') })).toBeTruthy();
+    expect(queryByText(t('geziSayfasi.adim.planKurBosAlt'))).toBeNull();
+  });
+});

@@ -1811,6 +1811,7 @@
     "siradaki": "Sıradaki adım: {adim}",
     "adim": {
       "planKur": "planı kur",
+      "yerSec": "önce görmek istediğin yerleri seç",
       "dagit": "{n} mekanı güne dağıt",
       "otel": "otel seç",
       "davet": "arkadaşlarını davet et",
