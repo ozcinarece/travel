@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 
 import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
 import { ilYeriEklemeMekani, type IlYeri } from '@/features/icerik/ilOnerileri';
-import type { HafifYer } from '@/features/yerler/api';
+import { GunlukSinir, type HafifYer } from '@/features/yerler/api';
 import { t } from '@/i18n';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -115,6 +115,52 @@ describe('#1144: art arda "+ Ekle"', () => {
     expect(ekleDugmesi(4)).toBeTruthy();
     await ekleVeBekle(6);
     expect(eklenenler()).toEqual(['test-yer-6']);
+  });
+});
+
+describe('#1144 öz-inceleme: süren eklemeler ve günlük sınır', () => {
+  const mesgulMu = (n: number) => !!ekleDugmesi(n).props.accessibilityState?.busy;
+
+  it("A'nın konum isteği sürerken B'ye dokunulunca iki çark da kalır; A bitince B'ninki silinmez", async () => {
+    // A = 4, B = 5: ikisi de konumsuz, konumları elle (sırayla) gelir.
+    const coz: Record<string, (k: Record<string, HafifYer>) => void> = {};
+    mockGetir.mockImplementation((ids) => new Promise((r) => (coz[ids[0]] = r)));
+    render(<Kap onHata={jest.fn()} />);
+    olc();
+    fireEvent.press(ekleDugmesi(4));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10);
+    });
+    fireEvent.press(ekleDugmesi(5));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10);
+    });
+    expect(mesgulMu(4)).toBe(true);
+    expect(mesgulMu(5)).toBe(true);
+    // A'nın konumu gelir ve A eklenir; B'nin isteği sürüyor, çarkı A'nın bitişiyle silinmez.
+    await act(async () => {
+      coz['test-yer-4']({ 'test-yer-4': hafif('test-yer-4', 40.46, 31.2) });
+      await jest.advanceTimersByTimeAsync(400);
+    });
+    expect(eklenenler()).toEqual(['test-yer-4']);
+    expect(mesgulMu(5)).toBe(true);
+    await act(async () => {
+      coz['test-yer-5']({ 'test-yer-5': hafif('test-yer-5', 40.47, 31.21) });
+      await jest.advanceTimersByTimeAsync(400);
+    });
+    expect(eklenenler()).toEqual(['test-yer-4', 'test-yer-5']);
+  });
+
+  it('places-light günlük sınırı: mevcut sınır metni (kesfet.v24.satirSinir), genel hata değil', async () => {
+    mockGetir.mockImplementation(async () => {
+      throw new GunlukSinir();
+    });
+    const onHata = jest.fn();
+    render(<Kap onHata={onHata} />);
+    olc();
+    await ekleVeBekle(4);
+    expect(onHata).toHaveBeenLastCalledWith(t('kesfet.v24.satirSinir'));
+    expect(eklenenler()).toEqual([]);
   });
 });
 

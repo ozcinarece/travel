@@ -136,7 +136,16 @@ test('adım 9: not gerçekte eklenen sayıyı yazar; hedeften az eklendiyse adı
     tamam: false,
     metin: "3 yer hedeflendi, 1 yer eklendi; gezide 1 yer (2 satırda dokunuldu, sayı 10 sn içinde artmadı; 1 satırın düğmesi dokunulabilir yere gelmedi)",
   });
-  assert.equal(eklemeSonucu({ hedef: 3, once: 0, sonra: 3, oneri: 46, artmadi: 1 }).metin, '3 yer eklendi; gezide 3 yer');
+  // Tepkisiz satır atlanıp sonrakilerle hedefe varılsa da adım hata (düzeltilen hatayı gizlemesin).
+  assert.deepEqual(eklemeSonucu({ hedef: 3, once: 0, sonra: 3, oneri: 46, artmadi: 1 }), {
+    tamam: false,
+    metin: '3 yer eklendi; gezide 3 yer, ama tepkisiz + Ekle vardı (1 satırda dokunuldu, sayı 10 sn içinde artmadı)',
+  });
+  // Yalnız ulaşılamayan satır (betik yerleşimi) hedefe varınca adımı düşürmez; not nedeni söyler.
+  assert.deepEqual(eklemeSonucu({ hedef: 3, once: 0, sonra: 3, oneri: 46, erisilemedi: 1 }), {
+    tamam: true,
+    metin: '3 yer eklendi; gezide 3 yer (1 satırın düğmesi dokunulabilir yere gelmedi)',
+  });
 });
 
 test('adım 20–22: yükseklik sayfanın üst kenarından (küçük y = uzun sayfa)', () => {

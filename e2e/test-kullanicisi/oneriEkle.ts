@@ -108,7 +108,8 @@ export async function onerilerdenEkle(
     const dokun = () => page.touchscreen.tap(nokta.x, nokta.y);
     const artti = () => expect.poll(sayi, { timeout: 10_000 }).toBeGreaterThan(onceki);
     const sonuc = deneme === 0 && ilkDokunus ? ilkDokunus(dokun, artti) : dokun().then(artti);
-    // Eklenmeyen satır bir daha denenmez; sonraki satıra geçilir.
+    // Eklenmeyen satır bir daha denenmez; sonraki satıra geçilir. `artmadi` sayılır: hedefe sonrakilerle varılsa da adım hata
+    // verir (`eklemeSonucu`), tepkisiz "+ Ekle" gizlenmez.
     if (!(await sonuc.then(() => true, () => false))) {
       artmadi += 1;
       atla += 1;
