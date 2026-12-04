@@ -39,7 +39,7 @@ import { useKesfetAkisi, type AkisGezisi } from '@/features/icerik/kesfetAkisi';
 import { hazirGeziKapagi, kapakSec, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { useSehirler } from '@/features/icerik/sorgular';
 import { adlaSehirSecimi, sehirSecimi } from '@/features/sihirbaz/girisler';
-import { placesHatasi, useSehirOnerileri, yeniOturumJetonu, type Oneri } from '@/features/yerler/api';
+import { ONERI_GECIKME_MS, placesHatasi, useSehirOnerileri, yeniOturumJetonu, type Oneri } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import type { SehirSecimi } from '@/lib/tipler';
 import { useGecikmeli } from '@/lib/useGecikmeli';
@@ -182,12 +182,12 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
       : googleAcik
         ? (google.data ?? []).map((o) => ({ anahtar: `google:${o.place_id}`, ad: o.ana, alt: o.ikincil, onPress: () => googleSec(o) }))
         : [];
-  // #1083 KK2: eşleşmesiz yazımda öneriler beklenirken (rehberli şehirler, 300 ms gecikme, Autocomplete) boş ekran yerine çark.
+  // #1083 KK2: eşleşmesiz yazımda öneriler beklenirken (rehberli şehirler, `ONERI_GECIKME_MS` gecikme, Autocomplete) boş ekran yerine çark.
   // 2 harften az yazımda Autocomplete'e gidilmez: "Sonuç bulunamadı".
   const kisaYazim = sorgu.trim().length < 2;
-  // #1107 KK2: Autocomplete 300 ms gecikmeli sorguyla çalışır; bu sürede `google` önceki sorgunun sonucunu taşır ("Qw" → "Qwx"
+  // #1107 KK2: Autocomplete gecikmeli sorguyla çalışır (#1140: süre `ONERI_GECIKME_MS`, `useOneriler` ile aynı); bu sürede `google` önceki sorgunun sonucunu taşır ("Qw" → "Qwx"
   // yazılınca önbellekteki boş sonuç). Yazılanla gecikmiş sorgu ayrışıkken eski boş sonuç ya da hata gösterilmez, çark döner.
-  const googleSorgusu = useGecikmeli(googleAcik ? sorgu.trim() : '', 300);
+  const googleSorgusu = useGecikmeli(googleAcik ? sorgu.trim() : '', ONERI_GECIKME_MS);
   const googleEski = googleAcik && !kisaYazim && googleSorgusu !== sorgu.trim();
   const googleSatiriYok = !google.data?.length;
   const bekliyor =

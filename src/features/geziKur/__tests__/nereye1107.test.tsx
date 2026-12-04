@@ -1,11 +1,12 @@
 // #1107 Nereye küçükleri (#1103 incelemesi; kanvas `Kur_v39_Nereye`): geri okunun 44 pt alanı satırın içinde (KK1), önbellekte
-// boş sonucu olan sorgudan yeni harfe geçince 300 ms boyunca "Sonuç bulunamadı" yok (KK2), ✕ 22 pt daire içinde 12 pt SVG (KK3).
+// boş sonucu olan sorgudan yeni harfe geçince Autocomplete gecikmesi boyunca "Sonuç bulunamadı" yok (KK2), ✕ 22 pt daire içinde 12 pt SVG (KK3).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
+import { ONERI_GECIKME_MS as G } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import { minDokunma } from '@/theme';
 
@@ -35,14 +36,17 @@ jest.mock('@/features/icerik/ilOnerileri', () => ({
   ...jest.requireActual<object>('@/features/icerik/ilOnerileri'),
   useIlYerleri: () => ({ data: undefined }),
 }));
-// Gerçek `useOneriler` gibi: sorgu 300 ms gecikmeyle anahtara geçer; önbellekteki yanıt o anahtarınki, yoksa bekleniyor.
+// Gerçek `useOneriler` gibi: sorgu `ONERI_GECIKME_MS` gecikmeyle anahtara geçer; önbellekteki yanıt o anahtarınki, yoksa bekleniyor.
+// #1140 KK2: süre gerçek değerden (300) farklı tutulur; ekran sabit yerine sayı kullanırsa ekran ile hook ayrışır ve "Qwx" sınaması düşer.
 const mockOnbellek = new Map<string, { place_id: string; ana: string; ikincil: string; tipler: string[] }[]>();
 jest.mock('@/features/yerler/api', () => {
   const { useGecikmeli } = jest.requireActual<typeof import('@/lib/useGecikmeli')>('@/lib/useGecikmeli');
+  const gecikme = 450;
   return {
     ...jest.requireActual<object>('@/features/yerler/api'),
+    ONERI_GECIKME_MS: gecikme,
     useSehirOnerileri: (g: string) => {
-      const gecikmis = useGecikmeli(g.trim(), 300);
+      const gecikmis = useGecikmeli(g.trim(), gecikme);
       const data = gecikmis.length >= 2 ? mockOnbellek.get(gecikmis) : undefined;
       return { data, isError: false, isFetching: gecikmis.length >= 2 && data === undefined };
     },
@@ -78,17 +82,17 @@ describe('#1107 KK1 geri okunun dokunma alanı', () => {
 });
 
 describe('#1107 KK2 boş sonuçtan yeni harfe geçiş', () => {
-  it('"Qw" boş döndükten sonra "Qwx" yazılınca 300 ms "Sonuç bulunamadı" yok, çark var; yanıt boşsa sonra görünür', () => {
+  it('"Qw" boş döndükten sonra "Qwx" yazılınca gecikme boyunca "Sonuç bulunamadı" yok, çark var; yanıt boşsa sonra görünür', () => {
     mockOnbellek.set('Qw', []);
     const { rerender } = render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     yaz('Qw');
-    bekle(300);
+    bekle(G);
     expect(screen.getByText(t('geziKur.nereye.sonucBulunamadi'))).toBeTruthy();
 
     yaz('Qwx');
     expect(screen.queryByText(t('geziKur.nereye.sonucBulunamadi'))).toBeNull();
     expect(screen.getByTestId('nereye-bekliyor')).toBeTruthy();
-    bekle(299);
+    bekle(G - 1);
     expect(screen.queryByText(t('geziKur.nereye.sonucBulunamadi'))).toBeNull();
     expect(screen.getByTestId('nereye-bekliyor')).toBeTruthy();
     // Gecikme doldu, yanıt bekleniyor: yine çark.
@@ -106,7 +110,7 @@ describe('#1107 KK2 boş sonuçtan yeni harfe geçiş', () => {
     mockOnbellek.set('Par', [{ place_id: 'p-paris', ana: 'Paris', ikincil: 'Fransa', tipler: [] }]);
     render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     yaz('Par');
-    bekle(300);
+    bekle(G);
     expect(screen.getByTestId('nereye-satir-0')).toBeTruthy();
     yaz('Pari');
     expect(screen.getByTestId('nereye-satir-0')).toBeTruthy();

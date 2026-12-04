@@ -219,8 +219,12 @@ function gruplar(i: HafifIhtiyac): AlanGrubu[] {
   return g;
 }
 
+/** Autocomplete yazım gecikmesi (PRD 3.2 KK1, 300 ms). #1140: `useOneriler` ve onun gecikmiş sorgusunu izleyen ekranlar
+ * (Nereye, #1107 KK2) bu tek sabiti okur; süre yalnız burada değişir. */
+export const ONERI_GECIKME_MS = 300;
+
 export function useOneriler(anahtar: string, girdi: string, oturum: string, tur: 'cities' | 'lodging' | undefined, merkez?: Merkez, etkin = true) {
-  const gecikmis = useGecikmeli(girdi.trim(), 300);
+  const gecikmis = useGecikmeli(girdi.trim(), ONERI_GECIKME_MS);
   return useQuery({
     queryKey: [anahtar, gecikmis, oturum, merkez?.lat, merkez?.lng],
     enabled: etkin && gecikmis.length >= 2,
@@ -230,7 +234,7 @@ export function useOneriler(anahtar: string, girdi: string, oturum: string, tur:
   });
 }
 
-/** PRD 3.2 KK1: şehir araması, ilk 3 sonuç; 300 ms debounce, 2 karakterden az arama yok. */
+/** PRD 3.2 KK1: şehir araması, ilk 3 sonuç; `ONERI_GECIKME_MS` debounce, 2 karakterden az arama yok. */
 export function useSehirOnerileri(girdi: string, oturum: string) {
   return useOneriler('sehir-oneri', girdi, oturum, 'cities');
 }
