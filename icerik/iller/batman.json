@@ -1,7 +1,7 @@
 {
   "il": "Batman",
   "slug": "batman",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -282,6 +282,45 @@
       "merkeze_km": 85,
       "neden": "Asırlık çınarların gölgesinde soğuk kaynak suları olan piknik yeri",
       "place_id": "ChIJmddM6TJLc0ARClIYkpPJrkI"
+    },
+    {
+      "sira": 23,
+      "ad": "On Kemerli Köprü",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 7,
+      "neden": "Batman Çayı üstünde on gözlü taş köprü; kaynaklar Artuklu dönemine bağlıyor",
+      "place_id": "ChIJBe2Th1kWC0AR0R6MoXQrfIA"
+    },
+    {
+      "sira": 24,
+      "ad": "Yeşil Vadi Café & Restoran",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet",
+        "gece"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Turgut Özal Bulvarı'nda 8. kattaki salon; iç pilav, çiğ köfte ve şehre bakan pencere",
+      "place_id": "ChIJXaaCjuJGC0ARSY-r2N8yNUg"
+    },
+    {
+      "sira": 25,
+      "ad": "Kıra Dağı Mesire Alanı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 15,
+      "neden": "Beşiri yolunda tepe; piknik alanı, yürüyüş yolu, Batman Çayı'na ve şehre bakış",
+      "place_id": "ChIJezMPGsBDC0ARem0wZQL2Jbc"
     }
   ]
 }
