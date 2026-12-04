@@ -65,6 +65,19 @@ describe('ilDenetle', () => {
     expect(ilDenetle(bir).hatalar).toContain('kategori yemek: en az 2 yer (1)');
   });
 
+  it('#1108: muze kategorisinde 1 yer yeter; öbür kategorilerin eşiği değişmez', () => {
+    const tekMuze = liste();
+    tekMuze.oneriler[10].kategori = 'doga';
+    tekMuze.oneriler[17].kategori = 'doga'; // muze: yalnız 3 → 1 yer
+    expect(tekMuze.oneriler.filter((o) => o.kategori === 'muze')).toHaveLength(1);
+    expect(ilDenetle(tekMuze).hatalar).toEqual([]);
+
+    const ikiTatli = liste(28); // her kategori 4 yer
+    ikiTatli.oneriler[0].kategori = 'tatli_kahve'; // doga 3
+    ikiTatli.oneriler[1].kategori = 'tatli_kahve'; // yemek 3; tatli_kahve 2
+    expect(ilDenetle(ikiTatli).hatalar).toEqual(['kategori tatli_kahve: en az 3 yer (2)']);
+  });
+
   it('sira tekil ve 1\'den ardışık', () => {
     const v = liste();
     v.oneriler[3].sira = 3;

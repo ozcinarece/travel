@@ -1,7 +1,7 @@
 {
   "il": "Tunceli",
   "slug": "tunceli",
-  "guncelleme": "2026-11-27",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -61,7 +61,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 5,
-      "neden": "Kar suyuyla beslenen Munzur'da rafting; ulusal yarışlara da ev sahipliği yapıyor"
+      "neden": "Kar suyuyla beslenen Munzur'da rafting; ulusal yarışlara da ev sahipliği yapıyor",
+      "place_id": "ChIJFQt-r8AhcUARF3lfocyecCU"
     },
     {
       "sira": 6,
@@ -325,6 +326,57 @@
       "ilce": "Pertek",
       "merkeze_km": 50,
       "neden": "16. yy türbesi; halk Besime Hatun da diyor, yaptıranı kesin bilinmiyor"
+    },
+    {
+      "sira": 28,
+      "ad": "Zembul Kadın Kooperatifi",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "İl merkezinde kadınların işlettiği kooperatif lokantası; yöresel ev yemekleri",
+      "osm": "node/11265023194"
+    },
+    {
+      "sira": 29,
+      "ad": "Anafatma Kaplıcası ve Hamamı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "yavas",
+        "doga"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 7,
+      "neden": "Merkeze 7 km'deki kaplıca ve hamam; vadi gezisinden sonra sıcak su molası",
+      "place_id": "ChIJH-GfhjcfcUARVLKSJHy0T4E"
+    },
+    {
+      "sira": 30,
+      "ad": "Halbori Gözeleri",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Ovacık",
+      "merkeze_km": 70,
+      "neden": "Ovacık yolunda, Munzur'u besleyen kaynaklardan; serin su başında piknik yeri",
+      "place_id": "ChIJIwgSsRbhcEAReLKqcjdYsPs"
+    },
+    {
+      "sira": 31,
+      "ad": "Tunceli Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Eski kışla binasında; Pulur Höyüğü'nden çıkan 5 bin yıllık kutsal ocak burada sergileniyor",
+      "place_id": "ChIJkwKe7PgjcUARyfDOqHplXco"
     }
   ]
 }

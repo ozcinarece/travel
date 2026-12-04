@@ -224,7 +224,8 @@ describe('#1058 KK1–KK2 tek liste', () => {
     // Google sonuç vermezse bilgi satırı.
     mockGoogle = [];
     yaz('Qwxyz');
-    expect(screen.getByText(t('geziKur.nereye.sonucBulunamadi'))).toBeTruthy();
+    // #1107 KK2: boş sonuç, Autocomplete'in 300 ms gecikmesi dolunca gösterilir.
+    expect(await screen.findByText(t('geziKur.nereye.sonucBulunamadi'))).toBeTruthy();
   });
 
   it('KK4: hazır gezi satırı hazır gezi sayfasını açar', () => {
