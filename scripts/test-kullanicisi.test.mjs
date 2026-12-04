@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { depoAnahtari, oturumParcasi, profilHazirla, testEpostasiMi } from './test-kullanicisi.mjs';
-import { eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
+import { eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
 
 const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 
@@ -193,4 +193,49 @@ test('#1070 KK2: hata sınırı konsolda ya da sayfada görünürse adım hata s
   assert.equal(hataSiniriHatasi(['pageerror: findNodeHandle is not supported on web.'], false), null);
   assert.equal(hataSiniriHatasi([], false), null);
   assert.equal(tr.genel.hataBaslik, 'Bir şeyler ters gitti');
+});
+
+// #1021 (koşu 8): web'de `accessibilityState.selected` DOM'a aria-selected olarak yazılmaz; seçim görünümden okunur.
+const SECILI = 'koyu kalın|çizgi';
+const DUZ = 'gri orta|şeffaf';
+const d = (imza, secili = null) => ({ secili, imza });
+
+test('adım 24: seçili kategori sekmesi aria-selected varsa ondan, yoksa görünümü ayrılan tek sekmeden', () => {
+  assert.equal(seciliSekme([d(DUZ, 'false'), d(DUZ, 'true'), d(DUZ, 'false')]), 1);
+  assert.equal(seciliSekme([d(DUZ, 'false'), d(DUZ, 'false')]), null);
+  assert.equal(seciliSekme([d(SECILI), d(DUZ), d(DUZ), d(DUZ)]), 0);
+  assert.equal(seciliSekme([d(DUZ), d(DUZ), d(SECILI)]), 2);
+  // İki sekmede, hepsi aynı görünümde ya da üç ayrı görünümde bilinmez.
+  assert.equal(seciliSekme([d(SECILI), d(DUZ)]), null);
+  assert.equal(seciliSekme([d(DUZ), d(DUZ), d(DUZ)]), null);
+  assert.equal(seciliSekme([d(SECILI), d(DUZ), d('başka')]), null);
+});
+
+test('adım 24 ve 31: dokunulan sekme seçili görünümü alırsa tamam; ürün tepki vermezse hata kalır', () => {
+  const once = [d(SECILI), d(DUZ), d(DUZ)];
+  assert.equal(secimGecti(once, [d(DUZ), d(SECILI), d(DUZ)], 1, 0).tamam, true);
+  // Dokunuş seçimi değiştirmedi (ürün hatası): adım hata.
+  const degismedi = secimGecti(once, once, 1, 0);
+  assert.equal(degismedi.tamam, false);
+  assert.match(degismedi.neden, /değişmedi/);
+  // İkisi birden seçili görünüyor.
+  assert.equal(secimGecti(once, [d(SECILI), d(SECILI), d(DUZ)], 1, 0).tamam, false);
+  // Başka bir görünüme geçti ama seçili görünüm değil.
+  assert.equal(secimGecti(once, [d(DUZ), d('basılı'), d(DUZ)], 1, 0).tamam, false);
+  // Sekme sayısı değişti ya da önceki seçili bilinmiyor.
+  assert.equal(secimGecti(once, [d(DUZ), d(SECILI)], 1, 0).tamam, false);
+  assert.equal(secimGecti(once, [d(DUZ), d(SECILI), d(DUZ)], 1, null).tamam, false);
+  // Çanta (2 sekme, Benim çantam önce seçili): "Ortak liste (0)" adı sayıdan bağımsız; görünüm yer değiştirir.
+  assert.equal(secimGecti([d(SECILI), d(DUZ)], [d(DUZ), d(SECILI)], 1, 0).tamam, true);
+  // Öznitelik varsa o okunur.
+  assert.equal(secimGecti([d(DUZ, 'true'), d(DUZ, 'false')], [d(DUZ, 'false'), d(DUZ, 'true')], 1, 0).tamam, true);
+  assert.equal(secimGecti([d(DUZ, 'true'), d(DUZ, 'false')], [d(DUZ, 'true'), d(DUZ, 'false')], 1, 0).tamam, false);
+});
+
+test('koşu 8 senaryosunun kullandığı metinler tr.json\'da', () => {
+  for (const m of [tr.davet.onay.baslik, tr.davet.onay.gonder, tr.canta.esyaEkle, tr.canta.ortak.bosEkle, tr.canta.ortak.ekle, tr.canta.hizli.yerTutucu, tr.canta.geri, tr.genel.geri, tr.plan.baslik, tr.planV13.geri]) {
+    assert.equal(typeof m, 'string');
+    assert.ok(m.length > 0);
+  }
+  assert.match(tr.canta.v28.sekmeOrtak, /\{n\}/);
 });

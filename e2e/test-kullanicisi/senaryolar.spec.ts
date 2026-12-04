@@ -18,7 +18,7 @@ import { Atla, Kayit, varsaDokun } from './kayit';
 import { TELEFON } from './cihaz';
 import { onerilerdenEkle } from './oneriEkle';
 import { betikleriKur } from './tarayici';
-import { eklemeSonucu, gunKartiDeseni, hedefUst, sayfaHali } from './yardimcilar.mjs';
+import { eklemeSonucu, gunKartiDeseni, hedefUst, sayfaHali, secimGecti, seciliSekme } from './yardimcilar.mjs';
 
 const ADRES = process.env.TK_ADRES ?? '';
 const CIKTI = path.resolve(process.env.TK_CIKTI ?? 'test-kullanicisi-cikti');
@@ -84,6 +84,37 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       await page.goto(`/seyahat/${seyahatId}/gezi`);
     }
     await expect(dugme(tr.seyahatV7.menu)).toBeVisible({ timeout: 20_000 });
+  };
+  // #1021 (koşu 8, adım 24 ve 31): sekme seçimi. Uygulama seçimi `accessibilityState.selected` ile verir; react-native-web bunu
+  // DOM'a `aria-selected` olarak yazmaz (koşu 8'de `[aria-selected]` arayan seçici 20 sn'de düştü, ekranda sekme seçiliydi).
+  // Öznitelik varsa o, yoksa sekmenin seçimle değişen görünümü (yazı rengi / ailesi / kalınlığı, zemin, alt çizgi; metin ve
+  // ölçü girmez) okunur: yardimcilar.mjs `seciliSekme` · `secimGecti`. Dokunuş seçimi değiştirmezse adım yine hata verir.
+  const sekmeDurumlari = (sekmeler: Locator) =>
+    sekmeler.evaluateAll((ogeler) =>
+      ogeler.map((oge) => {
+        const gorunum = (e: Element) => {
+          const c = getComputedStyle(e);
+          return [c.color, c.fontFamily, c.fontWeight, c.backgroundColor, c.borderBottomColor, c.borderBottomStyle, c.borderBottomWidth].join(' ');
+        };
+        return { secili: oge.getAttribute('aria-selected'), imza: [oge, ...Array.from(oge.querySelectorAll('*'))].map(gorunum).join('|') };
+      }),
+    );
+  const sekmeyiSec = async (sekmeler: Locator, hedef: number, eski: number | null) => {
+    const once = await sekmeDurumlari(sekmeler);
+    let son = { tamam: false, neden: 'denenmedi' };
+    await k.olc(
+      () => sekmeler.nth(hedef).tap(),
+      async () => {
+        const t0 = Date.now();
+        do {
+          son = secimGecti(once, await sekmeDurumlari(sekmeler), hedef, eski);
+          if (son.tamam) return;
+          await bekle(200);
+        } while (Date.now() - t0 < 5_000);
+      },
+    );
+    if (!son.tamam) throw new Error(`sekme seçili olmadı: ${son.neden}`);
+    return son.neden;
   };
 
   // ---------------------------------------------------------------- 1. Giriş, ardından ana sayfa
@@ -351,10 +382,16 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('3-harita', 'Alt sayfa: kısa', () => sayfayiGetir('kisa'));
     await k.adim('3-harita', 'Kategori sekmesi değiştir', async () => {
       await sayfayiGetir('yarim').catch(() => undefined);
-      const sekmeler = sayfa.getByRole('tab');
-      if ((await sekmeler.count()) < 2) throw new Atla('kategori sekmesi yok');
-      const hedef = sekmeler.and(page.locator('[aria-selected="false"]')).first();
-      await k.olc(() => hedef.tap(), () => expect(hedef).toHaveAttribute('aria-selected', 'true', { timeout: 5_000 }));
+      // #1021 (koşu 8): `aria-selected="false"` web'de hiç yok; seçili sekme görünümünden okunur (bkz. `sekmeDurumlari`).
+      const sekmeler = sayfa.getByRole('tab').filter({ visible: true });
+      const durum = await sekmeDurumlari(sekmeler);
+      if (durum.length < 2) throw new Atla('kategori sekmesi yok');
+      // İki sekmede (Hepsi + tek kategori) seçili olan görünümden ayrılamaz: açılışta Hepsi (ilk sekme) seçilidir.
+      const eski = durum.length === 2 ? (seciliSekme(durum) ?? 0) : seciliSekme(durum);
+      if (eski == null) throw new Error(`seçili kategori sekmesi okunamadı (${durum.length} sekme)`);
+      const hedef = eski + 1 < durum.length ? eski + 1 : eski - 1;
+      const neden = await sekmeyiSec(sekmeler, hedef, eski);
+      return `${durum.length} sekme; ${eski + 1}. sekmeden ${hedef + 1}. sekmeye geçildi (${neden})`;
     });
   }
 
@@ -376,8 +413,18 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     let gunKaldirildi = false;
     let geriAlNotu: string | null = null;
     const gunKarti = (n: number) => page.getByRole('button', { name: gunKartiDeseni(n, tr.planV13) }).filter({ visible: true }).first();
+    // #1021 (koşu 8): bugün olmayan günün kartı gün detayını değil, gün haritasını açar (program.tsx `gunuAc` → `haritayiAc`).
+    // Oradan dönüş sol üstteki "‹ Plan" hapıdır (`HaritaEkrani` `GeriHapi`, etiketi `genel.geri`); yalnız "Plana dön" (gün
+    // detayı) aranıyordu, adım 27 gün haritasında kaldı ve 2. günün kartını bulamadı. Dönülemezse adım hata verir.
     const genelBakisa = async () => {
-      if (await varsaDokun(page.getByRole('button', { name: tr.planV13.geri, exact: true }).filter({ visible: true }))) await bekle(800);
+      if (await gunKarti(1).isVisible().catch(() => false)) return;
+      const planaDon = page.getByRole('button', { name: tr.planV13.geri, exact: true }).filter({ visible: true });
+      const haritadanGeri = page
+        .getByRole('button', { name: tr.genel.geri, exact: true })
+        .filter({ visible: true, hasText: new RegExp(`^\\s*${tr.plan.baslik}\\s*$`) });
+      if (!(await varsaDokun(planaDon))) await varsaDokun(haritadanGeri);
+      if (!(await gunKarti(1).waitFor({ timeout: 10_000 }).then(() => true, () => false))) throw new Error('Plan genel bakışına dönülemedi (gün detayı ya da gün haritasından geri)');
+      await bekle(500);
     };
     await k.adim('4-plan', 'Gün haritası (1. gün, rota çizgisi)', async () => {
       await genelBakisa();
@@ -460,19 +507,47 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       await yazi.fill(ad);
       await k.olc(() => page.getByTestId('satir-ici-ekle').tap(), () => expect(page.getByText(ad, { exact: true }).first()).toBeVisible({ timeout: 10_000 }));
     };
-    await k.adim('5-canta', "Benim çantam: bant artısı, yaz, Ekle", async () => {
-      await page.getByRole('tab', { name: kalip(tr.canta.v28.sekmeBenim) }).tap();
-      await bantlaEkle('Test şarj kablosu');
+    // #1021 (koşu 8): boş çantada kategori bandı (ve bant artısı) yok; boş durumda "Listemden doldur" ve altta "+ Eşya ekle"
+    // (`BenimCantam`), boş Ortak listede ortada "+ Ortak eşya ekle" (`OrtakListe`). Bant varsa bant artısıyla satır içi eklenir;
+    // yoksa düğme Hızlı ekle'yi açar (`HizliEkle`): yaz, "“ad” ekle" (`hizli-yeni-ekle`), "Az önce eklendi"de görünür, geri,
+    // listede görünür. Hiçbiri yoksa ya da eşya listede görünmezse adım hata verir.
+    const esyaEkle = async (ad: string, dugmeler: string[]) => {
+      if ((await kategoriArtisi().count()) > 0) {
+        await bantlaEkle(ad);
+        return 'bant artısıyla';
+      }
+      const ac = page
+        .getByRole('button', { name: new RegExp(`^(${dugmeler.map((d) => kalip(d).source.slice(1, -1)).join('|')})$`) })
+        .filter({ visible: true })
+        .last();
+      if (!(await ac.waitFor({ timeout: 5_000 }).then(() => true, () => false))) throw new Error('kategori bandında artı da eşya ekle düğmesi de yok');
+      await ac.tap();
+      const kutu = page.getByLabel(tr.canta.hizli.yerTutucu, { exact: true }).filter({ visible: true });
+      await kutu.waitFor({ timeout: 10_000 });
+      await kutu.fill(ad);
+      const satir = () => page.getByText(ad, { exact: true }).filter({ visible: true }).first();
+      await k.olc(() => page.getByTestId('hizli-yeni-ekle').filter({ visible: true }).tap(), () => expect(satir()).toBeVisible({ timeout: 10_000 }));
+      await page.getByRole('button', { name: tr.canta.geri, exact: true }).filter({ visible: true }).first().tap();
+      await expect(satir()).toBeVisible({ timeout: 10_000 });
+      return 'Hızlı ekle ile (boş liste)';
+    };
+    // Sıra `CantaSekmeleri`: Benim çantam, Ortak liste. Adlar sayıdan bağımsız ("Ortak liste (0)" de "(3)" de eşleşir).
+    const cantaSekmeleri = () =>
+      page
+        .getByRole('tab', { name: new RegExp(`^(${[tr.canta.v28.sekmeBenim, tr.canta.v28.sekmeOrtak].map((m) => kalip(m).source.slice(1, -1)).join('|')})$`) })
+        .filter({ visible: true });
+    await k.adim('5-canta', 'Benim çantam: eşya ekle', async () => {
+      await page.getByRole('tab', { name: kalip(tr.canta.v28.sekmeBenim) }).filter({ visible: true }).tap();
+      return `Test şarj kablosu eklendi (${await esyaEkle('Test şarj kablosu', [tr.canta.esyaEkle])})`;
     });
     await k.adim('5-canta', 'Ortak liste', async () => {
-      await k.olc(
-        () => page.getByRole('tab', { name: kalip(tr.canta.v28.sekmeOrtak) }).tap(),
-        () => expect(page.getByRole('tab', { name: kalip(tr.canta.v28.sekmeOrtak) })).toHaveAttribute('aria-selected', 'true', { timeout: 5_000 }),
-      );
-      if ((await kategoriArtisi().count()) > 0) {
-        await bantlaEkle('Test çadır');
-        return 'ortak listeye Test çadır eklendi';
-      }
+      const sekmeler = cantaSekmeleri();
+      const durum = await sekmeDurumlari(sekmeler);
+      if (durum.length !== 2) throw new Error(`Çanta sekmeleri bulunamadı (${durum.length} sekme)`);
+      // İki sekmede seçili olan görünümden ayrılamaz: önceki adım Benim çantam'a (ilk sekme) dokundu.
+      const neden = await sekmeyiSec(sekmeler, 1, seciliSekme(durum) ?? 0);
+      const yol = await esyaEkle('Test çadır', [tr.canta.ortak.bosEkle, tr.canta.ortak.ekle]);
+      return `Ortak liste seçildi (${neden}); Test çadır eklendi (${yol})`;
     });
     await k.adim('5-canta', 'Ben getiririm', async () => {
       const ben = page.getByRole('button', { name: new RegExp(`^${tr.canta.ortak.benGetiririm}`) }).first();
@@ -529,12 +604,24 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('7-paylas', 'Arkadaş çağır (davet linki)', async () => {
       await varsaDokun(dugme(tr.paylasim.kapat));
       const once = (await paylasilan()).length;
+      // #1021 (koşu 8): ilk davette önce "Arkadaşların seni böyle görecek" sayfası çıkar (`ProfilOnayi`, #137 KK5); bağlantı
+      // ancak "Tamam, gönder"den sonra paylaşılır. Sayfa çıkarsa ona dokunulur; çıkmazsa (onay verilmiş) paylaşım doğrudan gelir.
+      // İkisinde de bağlantı 15 sn içinde paylaşılmazsa adım hata verir.
+      const onay = page.getByText(tr.davet.onay.baslik, { exact: true }).filter({ visible: true });
+      const paylasildi = async () => (await paylasilan()).length > once;
       await k.olc(
         () => dugme(tr.seyahatV7.arkadasCagir).first().tap(),
-        () => expect.poll(async () => (await paylasilan()).length, { timeout: 15_000 }).toBeGreaterThan(once),
+        () => expect.poll(async () => (await paylasildi()) || (await onay.isVisible().catch(() => false)), { timeout: 15_000 }).toBe(true),
       );
+      let not = '';
+      if (!(await paylasildi()) && (await onay.isVisible().catch(() => false))) {
+        await page.getByRole('button', { name: tr.davet.onay.gonder, exact: true }).filter({ visible: true }).last().tap();
+        not = 'önce profil onayı sayfası çıktı, Tamam, gönder dokunuldu; ';
+      }
+      await expect.poll(paylasildi, { timeout: 15_000 }).toBe(true);
       davetYolu = yolBul((await paylasilan()).at(-1), /\/r\/[A-Za-z0-9]{8}(?![A-Za-z0-9/])/);
       if (!davetYolu) throw new Error('paylaşılan metinde davet bağlantısı yok');
+      return `${not}davet bağlantısı paylaşıldı`;
     });
     // Önizlemeler davet edilen kişinin gördüğü gibi: oturumsuz ayrı tarayıcı bağlamında (kendi videosu da kaydedilir).
     const disari = await browser.newContext({
