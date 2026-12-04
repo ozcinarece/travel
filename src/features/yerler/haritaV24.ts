@@ -41,13 +41,14 @@ const konumlu = <T extends { lat: number | null; lng: number | null }>(y: T): y 
  * KK2: il listesinin konumlu yerlerinden bölgeler. Önce `ilce` alanı (boş ilçe kendi başına bir grup); aynı ilçede her yer, en
  * önemli yeri (tohum) kendisine ≤ 15 km olan ilk gruba girer, yoksa yeni grup açar — zincirleme yok, grup çapı en çok 30 km.
  * İlçe adını alan parça: adı ilçe adını içeren yeri olan parça (#1011 KK8: ilçe "Merkez" iken bu alt dize eşleşmesi yapılmaz —
- * "Kayak Merkezi", "Kültür Merkezi" ad vermez); ilçe "Merkez" ise tohumu otel / merkeze en yakın parça (KK9: en yakın üye
+ * "Kayak Merkezi", "Kültür Merkezi" ad vermez); ilçe "Merkez" ise tohumu merkeze en yakın parça (KK9: en yakın üye
  * değil, tohum); yoksa en önemli parça. Diğer parçalar en önemli yerlerinin adıyla (en çok 18 karakter, `kisaYerAdi`).
- * #1011 KK1 (karar A): `merkez` (otel ya da seyahat merkezi) varsa, tohumu `merkez`'e ≤ 15 km ve `enAz`'dan az yerli (ince)
- * gruplar, ilçe farkı gözetmeksizin tohumu merkeze en yakın gruba katılır (KK9: tohum mesafesi; "Merkez" ilçe adlı grup ≤ 15 km
+ * #1011 KK1 (karar A): `merkez` (seyahat / il merkezi; #1135 KK2: otel değil, `bolgeMerkezi`) varsa, tohumu `merkez`'e ≤ 15 km
+ * ve `enAz`'dan az yerli (ince) gruplar — #1135 KK1: aynı ilçede tohumu merkeze ≤ 15 km kalın grup varsa önce ona —, yoksa ilçe
+ * farkı gözetmeksizin tohumu merkeze en yakın gruba katılır (KK9: tohum mesafesi; "Merkez" ilçe adlı grup ≤ 15 km
  * ise o, yoksa önce kalın gruplar arasından, yoksa ince olanlardan). Bu hedef grubun adı "Merkez" olur; birleşen grupta tohum ve sıra birleşenlerin en önemli yeri. 6 ve
  * daha çok yerli gruplar ayrı kalır (Nevşehir: Merkez · Ürgüp · Avanos). KK2: `merkez` yoksa birleşim yok. Listede "Merkez"
- * adını ilçe adı olarak taşıyan başka bir grup varsa (otel başka ilçede) hedef grup ad çakışmasın diye kendi adını korur.
+ * adını ilçe adı olarak taşıyan başka bir grup varsa (merkez başka ilçede) hedef grup ad çakışmasın diye kendi adını korur.
  * #975 / #1011 KK3: `enAz` (varsayılan `EN_AZ_BOLGE_YERI`) konumlu yerden ince grup birleşimden SONRA, 6 sınırından ÖNCE
  * düşer; yerleri "Tüm {il}"de ve haritada kalır (bölgeler yalnız hap; yer listesi buradan süzülmez).
  * #1011 KK5: ilçe adını alan parça elenir (ya da birleşime girer) ise ad, aynı ilçenin kalan parçalarından tohumu `merkez`'e
@@ -55,6 +56,14 @@ const konumlu = <T extends { lat: number | null; lng: number | null }>(y: T): y 
  * 40 km ötedeki parçaya geçmez). Aynı ad iki grupta çıkarsa sonrakiler en önemli yerlerinin adıyla. Sıra: Merkez önde
  * (kanvas), kalanlar en önemli yerlerine göre; en çok 6. Tek grup kalırsa bölge yok (boş).
  */
+/**
+ * #1135 KK2: bölgelerin merkezi ("Merkez" adı ve 15 km birleşimi) — seyahat / il merkezi; otel bu hesaba girmez (otel yalnız
+ * uzaklık metinlerinde: `satirAltMetni`, `digerAltMetni`). Merkez yoksa birleşim yok (#1011 KK2).
+ */
+export function bolgeMerkezi(p: { otel: Konum | null; merkez: Konum | null }): Konum | null {
+  return p.merkez;
+}
+
 export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, enAz: number = EN_AZ_BOLGE_YERI): Bolge[] {
   const sirali = yerler.filter(konumlu).sort((a, b) => a.no - b.no);
   const ilceler = new Map<string, (V24Yer & Konum)[]>();
@@ -89,7 +98,10 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, 
   const hedef = merkezIlcesi ?? enYakin(yakinlar.filter((g) => g.uyeler.length >= enAz)) ?? enYakin(yakinlar);
   if (hedef) {
     const katilanlar = yakinlar.filter((g) => g !== hedef && g.uyeler.length < enAz);
-    hedef.uyeler = [hedef, ...katilanlar].flatMap((g) => g.uyeler).sort((a, b) => a.no - b.no);
+    // #1135 KK1: ince parça, aynı ilçede tohumu merkeze ≤ 15 km kalın grup varsa önce ona (tohumu merkeze en yakını) katılır.
+    const kalinlar = yakinlar.filter((g) => g.uyeler.length >= enAz);
+    const yeri = new Map(katilanlar.map((g) => [g, (g.ilce && enYakin(kalinlar.filter((k) => k.ilce === g.ilce))) || hedef] as const));
+    for (const k of new Set(yeri.values())) k.uyeler = [k, ...katilanlar.filter((g) => yeri.get(g) === k)].flatMap((g) => g.uyeler).sort((a, b) => a.no - b.no);
     hedef.merkez = true;
     for (const g of katilanlar) gruplar.splice(gruplar.indexOf(g), 1);
   }
