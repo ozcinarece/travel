@@ -4,7 +4,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { pinZ } from '@/components/harita/geo';
 import type { HaritaBolgesi } from '@/components/harita/tipler';
-import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_AZ_BOLGE_YERI, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, kisaYerAdi, numaraAta, oneriSayisi, oneriSekmesiSec, oneriYerleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, bolgeMerkezi, EN_AZ_BOLGE_YERI, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, kisaYerAdi, numaraAta, oneriSayisi, oneriSekmesiSec, oneriYerleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
 import { hizliCipSecili, TURISTIK, VARSAYILAN_FILTRE } from '@/features/yerler/filtre';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { seviyePinleri } from '@/features/yerler/haritaV32';
@@ -244,6 +244,24 @@ describe('#1011 · şehir merkezi tek bölge hapı (karar A: merkeze yalnız inc
     expect(adSayi(b)).toEqual([['Merkez', 10], ['Ürgüp', 7]]);
   });
 
+  it('#1135 KK1: yakın ince parça, aynı ilçede tohumu merkeze ≤ 15 km kalın grup varsa önce ona katılır; yoksa "Merkez"e', () => {
+    // Ürgüp 7 yer 10 km kuzeyde; Ürgüp'ün ince parçası (Sobesos gibi) 14 km güneyde (Ürgüp tohumuna 24 km: ayrı parça);
+    // Merkez ilçesi 8 yer 2 km'de; Derinkuyu 2 yer 5 km güneyde (Ürgüp'ün değil, kalın grubu yok).
+    const urgup = ilce('Ürgüp', km(10), 7, 1);
+    const sobesos = ilce('Ürgüp', km(-14), 2, 8, (i) => `Sobesos ${i}`);
+    const merkez = ilce('Merkez', km(2), 8, 10);
+    const derinkuyu = ilce('Derinkuyu', km(-5), 2, 18);
+    const b = bolgeleriTuret([...urgup, ...sobesos, ...merkez, ...derinkuyu], VAN);
+    expect(adSayi(b)).toEqual([['Merkez', 10], ['Ürgüp', 9]]);
+    expect(b[1].yerler).toEqual(idler([...urgup, ...sobesos]));
+    expect(b[0].yerler).toEqual(idler([...merkez, ...derinkuyu]));
+    // Ürgüp'ün kalın grubu merkeze 15 km'den uzaksa ince parça bugünkü gibi "Merkez"e girer.
+    const uzakUrgup = ilce('Ürgüp', km(20), 7, 1);
+    const b2 = bolgeleriTuret([...uzakUrgup, ...sobesos, ...merkez, ...derinkuyu], VAN);
+    expect(adSayi(b2)).toEqual([['Merkez', 12], ['Ürgüp', 7]]);
+    expect(b2[0].yerler).toEqual(expect.arrayContaining(idler(sobesos)));
+  });
+
   it('KK1: tam 6 yerli yakın grup ayrı kalır', () => {
     const b = bolgeleriTuret([...ilce('A', km(1), 7, 1), ...ilce('B', km(4), 6, 8)], VAN);
     expect(adSayi(b)).toEqual([['Merkez', 7], ['B', 6]]);
@@ -318,15 +336,17 @@ describe('#1011 · şehir merkezi tek bölge hapı (karar A: merkeze yalnız inc
   const dosyaYerleri = (dosya: IlDosyasi, m: { lat: number; lng: number }, yon: Record<string, number>, ozel: Record<number, number> = {}): V24Yer[] =>
     dosya.oneriler.map((o) => ({ place_id: `d${o.sira}`, ad: o.ad, no: o.sira, ...nokta(m, o.merkeze_km, ozel[o.sira] ?? yon[o.ilce]), ilce: o.ilce, kategori: o.kategori }));
 
-  it('KK4: gerçek Nevşehir verisi: Merkez · Avanos · Ürgüp hapları bugünkü gibi (merkez il merkezinde ya da otel Göreme\'de)', () => {
+  it('KK4 · #1135 KK2: gerçek Nevşehir verisi: Merkez · Avanos · Ürgüp hapları; otel yok, Göreme\'de, Ürgüp\'te ya da Derinkuyu\'da aynı', () => {
     const NEVSEHIR = { lat: 38.625, lng: 34.714 };
     const yon = { Merkez: 95, Avanos: 55, Ürgüp: 110, Derinkuyu: 185, Gülşehir: 320, Hacıbektaş: 345, Kozaklı: 350 };
     const yerler = dosyaYerleri(nevsehirIl, NEVSEHIR, yon, { 8: 185 }); // 8: Kaymaklı güneyde
     const kalin = (b: readonly { ad: string; yerler: readonly string[] }[]) => b.filter((x) => x.ad !== 'Merkez');
     // Bugünkü kural (#1011 öncesi): ince gruplar düşer, kalın her ilçe ayrı; otele en yakın grup "Merkez".
     const bugun = { Merkez: yerler.filter((y) => y.ilce === 'Merkez' && y.no !== 8), Avanos: yerler.filter((y) => y.ilce === 'Avanos'), Ürgüp: yerler.filter((y) => y.ilce === 'Ürgüp') };
-    for (const otel of [NEVSEHIR, nokta(NEVSEHIR, 12, 95)]) {
-      const b = bolgeleriTuret(yerler, otel);
+    // #1135 KK2: "Merkez" adı ve birleşim il merkezinden; otel (yok / Göreme / Ürgüp / Derinkuyu) hap listesini değiştirmez.
+    const oteller = { yok: null, Göreme: nokta(NEVSEHIR, 12, 95), Ürgüp: nokta(NEVSEHIR, 17, 110), Derinkuyu: nokta(NEVSEHIR, 28, 185) };
+    for (const otel of Object.values(oteller)) {
+      const b = bolgeleriTuret(yerler, bolgeMerkezi({ otel, merkez: NEVSEHIR }));
       expect(b.map((x) => x.ad)).toEqual(['Merkez', 'Avanos', 'Ürgüp']);
       expect(adSayi(kalin(b))).toEqual([['Avanos', bugun.Avanos.length], ['Ürgüp', bugun.Ürgüp.length]]);
       expect(kalin(b).map((x) => x.yerler)).toEqual([idler(bugun.Avanos), idler(bugun.Ürgüp)]);
@@ -335,6 +355,17 @@ describe('#1011 · şehir merkezi tek bölge hapı (karar A: merkeze yalnız inc
       for (const id of b[0].yerler) expect(['Merkez', 'Gülşehir']).toContain(yerler.find((y) => y.place_id === id)?.ilce);
     }
     expect(bolgeleriTuret(yerler, null).map((x) => x.ad)).toEqual(['Merkez', 'Avanos', 'Ürgüp']);
+    expect(bolgeleriTuret(yerler, bolgeMerkezi({ otel: oteller.Derinkuyu, merkez: null })).map((x) => x.ad)).toEqual(['Merkez', 'Avanos', 'Ürgüp']);
+  });
+
+  it('#1135 KK2: bölge merkezi seyahat / il merkezi, otel değil; merkez yoksa birleşim yok (otel olsa da)', () => {
+    const otel = { lat: km(25), lng: VAN.lng };
+    expect(bolgeMerkezi({ otel, merkez: VAN })).toBe(VAN);
+    expect(bolgeMerkezi({ otel, merkez: null })).toBeNull();
+    expect(bolgeMerkezi({ otel: null, merkez: null })).toBeNull();
+    // Otel Gevaş'ta (25 km) da "Merkez" il merkezindeki birleşik grup; merkez yoksa ilçeler ayrı, ince ilçeler düşer.
+    expect(adSayi(bolgeleriTuret(van, bolgeMerkezi({ otel, merkez: VAN })))).toEqual([['Merkez', 12], ['Gevaş', 6]]);
+    expect(adSayi(bolgeleriTuret(van, bolgeMerkezi({ otel, merkez: null })))).toEqual([['Tuşba', 8], ['Gevaş', 6]]);
   });
 
   it('KK4: gerçek Bolu verisi: hap listesi merkezle ve merkezsiz aynı (merkeze ≤ 15 km ince grup yok)', () => {
