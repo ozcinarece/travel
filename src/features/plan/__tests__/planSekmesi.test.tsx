@@ -411,39 +411,6 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await sakinles(qc);
   });
 
-  it('#1122 KK2: bugünün boş gün kabı sayfa gövdesinde kayar (büyük yazıda taşan içerik kesilmez); kap yüksekliği aynı', async () => {
-    // Bugün 3. gün (fikstürde boş); saat sabit, sonuç CI saatine bağlı olmasın.
-    jest.useFakeTimers({ doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'hrtime'] });
-    jest.setSystemTime(new Date(`${yerelTarih(new Date(), IST)}T09:00:00Z`));
-    const bugun = yerelTarih(new Date(), IST);
-    const bas = tarihEkle(bugun, -2);
-    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
-    const { getByText, getByLabelText, getAllByLabelText, getByTestId, queryAllByLabelText, qc, UNSAFE_root } = ciz();
-    await waitFor(() => getByLabelText(t('plan.diger')));
-    await sakinles(qc);
-    // Kartın kendisi (ilk eşleşme); ayrı "Doldur" düğmesi de aynı başlıkla başlar.
-    fireEvent.press(getAllByLabelText(new RegExp(`^${gunBasligiV13({ index: 3, date: bugun })}`))[0]);
-    await waitFor(() => getByText(t('planV13.duzenle')));
-    fireEvent.press(getByLabelText(t('planV13.haritayiAc')));
-    await ekraniOlc(getByLabelText, UNSAFE_root);
-    await waitFor(() => getAllByLabelText(t('program.paneliAc')));
-    fireEvent.press(getAllByLabelText(t('program.paneliAc'))[0]);
-    const kap = await waitFor(() => getByTestId('bosGunKaydirma'));
-    // Kayan kap: dikey ScrollView, yüksekliği sabit (gövdeye sığar), içerik onun içinde — sığmayan kısım kaydırılarak okunur.
-    expect(String(kap.type)).toMatch(/ScrollView/);
-    const stil = StyleSheet.flatten(kap.props.style);
-    expect(typeof stil.height).toBe('number');
-    expect(stil.height).toBeGreaterThan(0);
-    expect(stil.minHeight).toBeUndefined();
-    expect(kap.props.horizontal).toBeFalsy();
-    expect(kap.props.bounces).toBe(false);
-    expect(within(kap).getByText(new RegExp(t('program.ozetGunBos', { gun: '.+' }).replace('·', '·')))).toBeTruthy();
-    // Bugün: "+ Durak ekle" yok (#1088 KK6).
-    expect(queryAllByLabelText(t('planV13.durakEkleEtiket'))).toHaveLength(0);
-    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 5000 });
-    await sakinles(qc);
-  });
-
   it('#1089 KK2: Gezi sayfasının bugün kartından (gun + duzenle) bugünün gün detayı açılır, düzenleme görünümü değil', async () => {
     const bas = yerelTarih(new Date(), IST);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
@@ -630,6 +597,8 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await waitFor(() => getByLabelText(t('plan.diger')));
     expect(queryByText(t('program.liste.haritayaDon'))).toBeNull();
     mockOdakliSekme = 'program';
+    // Düzenleme görünümünün rota istekleri tam takım yükünde 1 sn'yi aşabilir (temiz `main`'de de ara sıra düşüyordu).
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 });
     await sakinles(qc);
   });
 
@@ -973,5 +942,41 @@ describe('#667 KK1: Planın hazır tam ekranı', () => {
     const ekran = within(r.getByTestId('plan-hazir'));
     expect(ekran.queryByText(/seni .*çağırıyor$/)).toBeNull();
     expect(ekran.getByText('3. günü birlikte dolduralım')).toBeTruthy();
+  });
+});
+
+// #1122 KK2: gezi modu (bugün) haritası rota isteklerini sürdürür; dosyanın sonunda, diğer testlerin zamanlamasını etkilemesin.
+describe('#1122 KK2: bugünün boş gün kabı', () => {
+  it('#1122 KK2: bugünün boş gün kabı sayfa gövdesinde kayar (büyük yazıda taşan içerik kesilmez); kap yüksekliği aynı', async () => {
+    // Bugün 3. gün (fikstürde boş); saat sabit, sonuç CI saatine bağlı olmasın.
+    jest.useFakeTimers({ doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'hrtime'] });
+    jest.setSystemTime(new Date(`${yerelTarih(new Date(), IST)}T09:00:00Z`));
+    const bugun = yerelTarih(new Date(), IST);
+    const bas = tarihEkle(bugun, -2);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, getAllByLabelText, getByTestId, queryAllByLabelText, qc, UNSAFE_root } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    // Kartın kendisi (ilk eşleşme); ayrı "Doldur" düğmesi de aynı başlıkla başlar.
+    fireEvent.press(getAllByLabelText(new RegExp(`^${gunBasligiV13({ index: 3, date: bugun })}`))[0]);
+    await waitFor(() => getByText(t('planV13.duzenle')));
+    fireEvent.press(getByLabelText(t('planV13.haritayiAc')));
+    await ekraniOlc(getByLabelText, UNSAFE_root);
+    await waitFor(() => getAllByLabelText(t('program.paneliAc')));
+    fireEvent.press(getAllByLabelText(t('program.paneliAc'))[0]);
+    const kap = await waitFor(() => getByTestId('bosGunKaydirma'));
+    // Kayan kap: dikey ScrollView, yüksekliği sabit (gövdeye sığar), içerik onun içinde — sığmayan kısım kaydırılarak okunur.
+    expect(String(kap.type)).toMatch(/ScrollView/);
+    const stil = StyleSheet.flatten(kap.props.style);
+    expect(typeof stil.height).toBe('number');
+    expect(stil.height).toBeGreaterThan(0);
+    expect(stil.minHeight).toBeUndefined();
+    expect(kap.props.horizontal).toBeFalsy();
+    expect(kap.props.bounces).toBe(false);
+    expect(within(kap).getByText(new RegExp(t('program.ozetGunBos', { gun: '.+' })))).toBeTruthy();
+    // Bugün: "+ Durak ekle" yok (#1088 KK6).
+    expect(queryAllByLabelText(t('planV13.durakEkleEtiket'))).toHaveLength(0);
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 5000 });
+    await sakinles(qc);
   });
 });

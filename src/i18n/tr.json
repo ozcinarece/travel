@@ -1472,7 +1472,7 @@
     "baskaGuneTasi": "Başka güne taşı",
     "baskaGuneTasiBag": "Başka güne taşı ›",
     "baskaGuneTasiIpucu": "Taşımak için eylemler menüsünü aç",
-    "baskaGuneTasiIpucuIos": "Taşımak için yukarı ya da aşağı kaydırıp eylemi seç",
+    "baskaGuneTasiIpucuIos": "Taşımak için yukarı ya da aşağı kaydırıp çift dokun",
     "nedenBuGun": {
       "kapali": "Kapalı olduğu için {n}. güne",
       "kapaliYakin": "Kapalı olduğu için {n}. güne, yakınındaki {ad} ile",
