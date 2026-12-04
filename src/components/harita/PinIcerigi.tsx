@@ -671,8 +671,8 @@ const s = StyleSheet.create({
   kuyrukNokta: { position: 'absolute', width: KUYRUK_NOKTA, height: KUYRUK_NOKTA, borderRadius: KUYRUK_NOKTA / 2, backgroundColor: haritaV39.kuyruk },
   kuyrukCizgi: { position: 'absolute', backgroundColor: haritaV39.kuyruk, opacity: haritaV39.kuyrukCizgiOpaklik },
   // #1118 KK3 (kanvas `Harita_v39_KuyrukNoktasi`): noktanın 2 pt beyaz halkası (10 pt daire) ve çizginin 3,5 pt beyaz halesi.
-  kuyrukHalka: { position: 'absolute', width: KUYRUK_NOKTA + 2 * KUYRUK_HALKA, height: KUYRUK_NOKTA + 2 * KUYRUK_HALKA, borderRadius: KUYRUK_NOKTA / 2 + KUYRUK_HALKA, backgroundColor: renk.zemin },
-  kuyrukHale: { position: 'absolute', backgroundColor: renk.zemin },
+  kuyrukHalka: { position: 'absolute', width: KUYRUK_NOKTA + 2 * KUYRUK_HALKA, height: KUYRUK_NOKTA + 2 * KUYRUK_HALKA, borderRadius: KUYRUK_NOKTA / 2 + KUYRUK_HALKA, backgroundColor: haritaV39.kuyrukHalka },
+  kuyrukHale: { position: 'absolute', backgroundColor: haritaV39.kuyrukHalka },
   googlePay: { padding: GOOGLE_PIN.pay, alignItems: 'center' },
   googleSatir: { flexDirection: 'row', alignItems: 'flex-start' },
   googleSutun: { alignItems: 'center' },
