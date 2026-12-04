@@ -3,7 +3,8 @@
 // #904 KK2: gezi gününde yalnız route-legs (bugünün gerçek yolu) istenir.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 
 import { t } from '@/i18n';
@@ -356,5 +357,40 @@ describe('#243 çevrimdışı: son görülen hal okunur (kanvas 23c)', () => {
     await waitFor(() => getByText('Eskişehir Gezisi'));
     expect(qc.getQueryData(['konaklamalar', 't1'])).toBeUndefined();
     expect(getByText(/Çevrimdışı/)).toBeTruthy();
+  });
+});
+
+// #1106 KK1 · KK4 (#1089 takibi): gelecek günün kartı ve "Yarın başlıyor" yedeği Plan'ı düzenleme görünümüyle açar (`duzenle: '1'`).
+describe('#1106: Gezi → gün düzenleme görünümü', () => {
+  const planIstegi = () => {
+    const cagri = (router.navigate as jest.Mock).mock.calls.at(-1)?.[0] as { pathname: string; params: Record<string, string> };
+    expect(cagri.pathname).toBe('/seyahat/[id]/(sekmeler)/program');
+    return cagri.params;
+  };
+
+  it('KK1: gelecek günün kartı plan({ gun, duzenle: "1" }) ile açılır', async () => {
+    mockTablolar = fikstur(tarihEkle(bugun(), 12));
+    (router.navigate as jest.Mock).mockClear();
+    const { getByText, getAllByRole, qc } = ciz();
+    await waitFor(() => getByText('Günler'));
+    await sakinles(qc);
+    const kart = getAllByRole('button').find((b) => /2 durak/.test(String(b.props.accessibilityLabel)));
+    expect(kart).toBeTruthy();
+    fireEvent.press(kart!);
+    expect(planIstegi()).toMatchObject({ id: 't1', gun: '1', duzenle: '1' });
+  });
+
+  it('KK4: "Yarın başlıyor" (1. gün gelecekte) gün kartıyla aynı yolu açar', async () => {
+    const f = fikstur(tarihEkle(bugun(), 1));
+    // Yarın adımına kadar her şey tamam: mekanlar günde, otel var, iki kişi, günde yemek durağı.
+    f.stops = [...f.stops, durak('d3', 'g1', 'm3', 'a2')];
+    f.stays = [{ id: 'k1', trip_id: 't1', place_id: null, lat: 39.77, lng: 30.52, label: 'Otel', takma_ad: null, created_at: '2026-10-01T00:00:00Z' }];
+    mockTablolar = f;
+    (router.navigate as jest.Mock).mockClear();
+    const { getByText, getByRole, qc } = ciz();
+    await waitFor(() => getByText(t('geziSayfasi.adim.yarin')));
+    await sakinles(qc);
+    fireEvent.press(getByRole('button', { name: t('geziSayfasi.adim.yarinDugme') }));
+    expect(planIstegi()).toMatchObject({ id: 't1', gun: '1', duzenle: '1' });
   });
 });
