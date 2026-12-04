@@ -12,7 +12,7 @@
 // #964 Harita v37 (UX önerileri kanvası r47 `Harita_v37_Isimli` · `Harita_v37_Liste`, not `nHarita37`; kart `Harita_v33_Secili`):
 // numaralar kalktı — pin kategori renginde daire + beyaz glif + yanında ad (KK1–KK2); liste = harita: alt sayfadaki satırlar
 // haritadaki önerilerin aynısı ve aynı sırada, kategori sekmesi ikisini birlikte süzer; "Listende N ›" modu ve Listendekiler
-// çekmecesi yok, başlık "Merkezde 14 öneri" + "Listendekiler gizli" (KK3); listede olan yer öneri olarak gelmez, bu ekranda
+// çekmecesi yok, başlık "Merkezde 14 öneri" + "Listendekiler haritada ✓ ile" (KK3; #1065 KK2); listede olan yer öneri olarak gelmez, bu ekranda
 // eklenen ekrandan çıkılana kadar "Eklendi" + turuncu tikli pin kalır (KK4); pine ya da satıra ilk dokunuş her yükseklikte küçük
 // yer kartı, büyük sayfa yalnız "Ayrıntı" ya da kartı yukarı çekince (KK5–KK6).
 // #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`, not `nHarita37b`): Google yerine dokunulduğu an, `tam-yer` cevabını
@@ -58,7 +58,7 @@ import { useCevrimdisi } from '@/lib/baglanti';
 import { yonelmeEkli } from '@/lib/ek';
 import { erisimOdagi } from '@/lib/erisimOdagi';
 import { kategoriEtiketi } from '@/lib/kategori';
-import { saatEkli } from '@/lib/zaman';
+import { saatEkli, saatNoktali } from '@/lib/zaman';
 import { anaV5, haritaV32, haritaV37, haritaV39, renk, yazi, yerEkleV18 } from '@/theme';
 
 import { DigerYerlerBolumu, type DigerDurumu } from './DigerYerler';
@@ -120,15 +120,15 @@ type Props = {
   listeHazir?: boolean;
   /**
    * #964 · #598: verilirse listedeki yerlerden bunun true döndürdükleri önerilerde kalır (satır "Eklendi" / tikli pin) — Yer
-   * ekle'de gün bağlamında listedeki yer o güne eklenebilsin. Verilince "Listendekiler gizli" yazmaz.
+   * ekle'de gün bağlamında listedeki yer o güne eklenebilsin. Verilince "Listendekiler haritada ✓ ile" yazmaz.
    */
   listedeGorunur?: (placeId: string) => boolean;
-  /** #964 KK3: listede hiç yer yok — "Listendekiler gizli" yazmaz. Verilmezse yerlerden biri listedeyse yazar. */
+  /** #964 KK3: listede hiç yer yok — "Listendekiler haritada ✓ ile" yazmaz. Verilmezse yerlerden biri listedeyse yazar. */
   listeBos?: boolean;
   /**
    * #1056 KK3: listedeki (geziye eklenmiş) yerler — verilirse önerilerde gizlenseler de haritada her seviyede turuncu tikli pinle
    * çizilir (`listedekiPinleri`; otel > listedekiler > öneriler > Google yerleri). Önerilerde olmayanın (`m:`) dokunuşu
-   * `onEkPinBas` yoksa Google yerinin kartına ("✓ Eklendi") gider. Verilmezse (Yer ekle) bugünkü gibi.
+   * `onEkPinBas` yoksa Google yerinin kartına ("✓ Eklendi") gider. #1065 KK1: Yer ekle ve sihirbaz ikisi de verir (aynı kural).
    */
   listedekiler?: readonly ListedekiYer[];
   /**
@@ -439,17 +439,20 @@ export function HaritaListe(p: Props) {
     const konumP = konum ? [konumPini('konum', konum)] : [];
     // #964 KK1 · KK4: numarasız kategori pinleri; bu ekranda eklenen yer turuncu tikli.
     const yerPinleri = seviyePinleri({ yerler: gecenler, seviye, bolgeler, eklendi: listede, listede, altMetin: (id) => pinAltlari.get(id) ?? '', secili: uzakSecili });
-    // #1056 KK3: listedeki yerler önerilerde gizli olsa da haritada (turuncu tik, önerilerin üstünde).
+    const ekler = otelHapa(ekPinler?.(bicim) ?? []);
+    // #1056 KK3: listedeki yerler önerilerde gizli olsa da haritada (turuncu tik, önerilerin üstünde). #1065 KK1: ekranın kendi
+    // çizdiği pin (ör. Yer ekle'de arama sonucu) aynı kimlikle ikinci kez çizilmez. #1065 KK5: seçili kategori sekmesine uyanlar.
     const listePinleri = listedekiler?.length
       ? listedekiPinleri({
           listedekiler,
           yerler,
-          cizilen: new Set(yerPinleri.map((x) => x.id)),
+          cizilen: new Set([...yerPinleri, ...ekler].map((x) => x.id)),
+          kategori,
           altMetin: (y) => pinAltlari.get(y.place_id) ?? pinAltMetni(kategoriEtiketi(y.primary_type) || null, y, otelKonumu),
         })
       : [];
-    return [...otelHapa(ekPinler?.(bicim) ?? []), ...yerPinleri, ...listePinleri, ...konumP];
-  }, [ekPinler, bicim, seviye, bolgeler, gecenler, listede, pinAltlari, uzakSecili, konum, listedekiler, yerler, otelKonumu]);
+    return [...ekler, ...yerPinleri, ...listePinleri, ...konumP];
+  }, [ekPinler, bicim, seviye, bolgeler, gecenler, listede, pinAltlari, uzakSecili, konum, listedekiler, yerler, otelKonumu, kategori]);
   // #909 KK2: dokunulan Google yeri lacivert daire içinde beyaz kategori glifiyle (kart açıkken).
   // #964 KK6–KK7: cevap gelmeden dokunuşun koordinatında konum ikonlu işaret + ad; cevap gelince ikon kategoriye döner.
   // #985 KK-ek1: cevap gelince işaret dokunuşun koordinatından Google'ın konumuna sıçramaz, kamera süresinde kayar (aynı kimlik).
@@ -577,12 +580,18 @@ export function HaritaListe(p: Props) {
     }
     setVurgu(id);
     setKart(id);
+    // #1056 KK3 (inceleme O1): listede olup satırlarda gizli yerin tikli pini bölgeyi "Tüm {il}"e sıfırlamaz; yalnız kart açılır.
+    // #1119 KK2 (#964 KK3): seçim "Tüm {il}"e geçerken kamera da bütün yerlere sığar (hap dokunuşuyla aynı kadraj); harita ile
+    // liste ayrışmaz. Sığdırma pine kaydırmanın yerine geçer (iki kamera isteği üst üste gönderilmez).
+    if (!satirlar.some((x) => x.place_id === id) && !elle && !listede(id)) {
+      setSeciliBolge('tum');
+      sigdirAt(haplar.find((h) => h.id === 'tum')?.noktalar ?? []);
+      return;
+    }
     if (typeof y.lat === 'number' && typeof y.lng === 'number') {
       const merkez = hapMerkezi({ ...y, lat: y.lat, lng: y.lng });
       setOdak((o) => odakIstegi(o, merkez, bolgeRef.current?.zoom ?? ilkZoom, { yalnizKaydir: true }));
     }
-    // #1056 KK3 (inceleme O1): listede olup satırlarda gizli yerin tikli pini bölgeyi "Tüm {il}"e sıfırlamaz; yalnız kart açılır.
-    if (!satirlar.some((x) => x.place_id === id) && !elle && !listede(id)) setSeciliBolge('tum');
   };
 
   // Kart kapanınca seçim de kalkar (pin seçili kalıp listede karşılığı görünmesin, KK3).
@@ -755,13 +764,16 @@ export function HaritaListe(p: Props) {
   // #964 KK3: sayı yalnız öneriler — "Eklendi" (listedeki) satırlar sayılmaz. #1038 KK3: hap sayılarıyla aynı fonksiyon.
   const listeOneriSayisi = useMemo(() => oneriSayisi(satirlar, listede), [satirlar, listede]);
   const baslik = v37Baslik({ bolgeAdi: seciliBolgeAdi, merkez: !elle && seciliBolge !== 'tum' && seciliBolgeAdi === t('kesfet.v24.merkez'), sayi: listeOneriSayisi });
-  // "Listendekiler gizli": listede yer varsa ve listedekiler gerçekten gizliyse (gün bağlamında değil); ekran okuyucu da okur.
+  // #1065 KK2 "Listendekiler haritada ✓ ile": listede yer varsa ve listedekiler gerçekten gizliyse (gün bağlamında değil); ekran okuyucu da okur.
   const listedeYerVar = p.listeBos !== undefined ? !p.listeBos : yerler.some((y) => listede(y.place_id));
   // #1020 (kanvas r48 `Harita_v38_TumYerler`): bölüm varken sağda "+ yakındaki her yer".
   // Bölüm boş ya da hatalıyken yazmaz (kanvasta yalnız dolu hali çizili; Ürün'e soru).
   const digerBaslikta = !!digerAnahtar && digerBaslikGorunur(digerDurum, digerSatirlari_.length);
-  const gizliYazisi = digerBaslikta ? t('kesfet.v38.yakindakiHerYer') : listedeYerVar && !listedeGorunur ? t('kesfet.v37.listendekilerGizli') : null;
-  const gizliErisim = digerBaslikta ? t('kesfet.v38.yakindakiHerYerEtiket') : gizliYazisi;
+  // #1065 KK2 · KK9: listedekiler listede gizli ama haritada tikli pinle — "Listendekiler haritada ✓ ile"; ekran okuyucu "… tikle
+  // işaretli" okur (simge okunmaz).
+  const listedeYazisi = listedeYerVar && !listedeGorunur;
+  const gizliYazisi = digerBaslikta ? t('kesfet.v38.yakindakiHerYer') : listedeYazisi ? t('kesfet.v37.listendekilerHaritada') : null;
+  const gizliErisim = digerBaslikta ? t('kesfet.v38.yakindakiHerYerEtiket') : listedeYazisi ? t('kesfet.v37.listendekilerHaritadaEtiket') : null;
   const tutamak = tutamakErisimi(hal, gizliErisim ? `${baslik}, ${gizliErisim}` : baslik);
   const { etiket: tutamakEtiketi, deger: tutamakDegeri, ipucu: tutamakIpucu } = tutamak;
   const tutamakEylemi = useCallback((e: AccessibilityActionEvent) => {
@@ -771,7 +783,7 @@ export function HaritaListe(p: Props) {
     if (ad === 'decrement') setHal((h) => komsuHal(h, -1));
   }, []);
 
-  // Sayfanın başlığı (kısa yükseklik): tutamak + başlık (dokununca yükseklik değişir) · sağda "Listendekiler gizli" · kategori
+  // Sayfanın başlığı (kısa yükseklik): tutamak + başlık (dokununca yükseklik değişir) · sağda "Listendekiler haritada ✓ ile" (#1065 KK2) · kategori
   // sekmeleri (#964 KK3, kanvas `Harita_v37_Liste`). #965: içeriği değişmedikçe aynı öğe (alt sayfa harita kaydırılınca
   // yeniden çizilmez).
   const { kategoriler, ipucuAnahtari, onKategori, sekmeler } = p;
@@ -793,9 +805,10 @@ export function HaritaListe(p: Props) {
             <Text style={s.baslik} numberOfLines={1}>
               {baslik}
             </Text>
-            {/* Kanvas `Harita_v37_Liste`: sağda 13 #5B6178 bilgi (düğme değil). */}
+            {/* Kanvas `Harita_v37_Liste`: sağda 13 #5B6178 bilgi (düğme değil). #1123: dar ekranda başlık değil bu küçülür,
+                sağa hizalı en çok 2 satıra iner. */}
             {gizliYazisi ? (
-              <Text testID="v37-gizli" style={s.gizliBilgi} numberOfLines={1}>
+              <Text testID="v37-gizli" style={s.gizliBilgi} numberOfLines={2}>
                 {gizliYazisi}
               </Text>
             ) : null}
@@ -1270,7 +1283,7 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
                 {/* Kanvas: " · 18.00'e kadar · ~1 sa gezilir" 500 #5B6178; açılış da noktalı: " · bugün 09.00" (#1093 KK6). */}
                 <Text style={s.acikEk}>
                   {acik?.acik && acik.kapanis ? ` · ${saatEkli(acik.kapanis, 'yonelme', '.')} ${t('mekan.panel.kadar')}` : ''}
-                  {acik && !acik.acik && acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: acik.acilis.saat.replace(':', '.') })}` : ''}
+                  {acik && !acik.acik && acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: saatNoktali(acik.acilis.saat) })}` : ''}
                   {acik ? ` · ${gezme}` : gezme}
                 </Text>
               </Text>
@@ -1441,10 +1454,12 @@ const s = StyleSheet.create({
   // Kanvas: tutamak 40 × 5, köşe 3, #D5DAE5, üstten 8; başlık satırı 10 / 16 dolgu, 18/800; "Listende 1 ›" 14/700 Lacivert.
   tutamakAlan: { paddingTop: 8 },
   tutamak: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: yerEkleV18.tutamak },
-  // #964 (kanvas `Harita_v37_Liste`): başlık 18/800 solda, "Listendekiler gizli" 13 #5B6178 sağda (aynı satır, ortalı).
+  // #964 (kanvas `Harita_v37_Liste`): başlık 18/800 solda, bilgi yazısı (#1065 KK2: "Listendekiler haritada ✓ ile") 13 #5B6178 sağda (aynı satır, ortalı).
   baslikSatir: { paddingTop: 10, paddingHorizontal: 16, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  baslik: { flexShrink: 1, fontFamily: yazi.ekstra, fontSize: 18, lineHeight: 22, color: renk.metin },
-  gizliBilgi: { flexShrink: 0, fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
+  // #1123: başlıktaki sayı kesilmez. Başlık küçülmez (yalnız satırdan uzunsa `maxWidth` ile kesilir); dar ekranda bilgi yazısı
+  // küçülür ve sağa hizalı en çok 2 satıra iner. Geniş ekranda ikisi de tek satır, görünüm aynı.
+  baslik: { flexShrink: 0, maxWidth: '100%', fontFamily: yazi.ekstra, fontSize: 18, lineHeight: 22, color: renk.metin },
+  gizliBilgi: { flexShrink: 1, textAlign: 'right', fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   liste: { flex: 1 },
   cark: { paddingVertical: 24 },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },

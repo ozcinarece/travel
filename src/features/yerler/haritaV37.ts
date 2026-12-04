@@ -57,12 +57,21 @@ const TARIH_TIPI = /tourist_attraction|histor|landmark|monument|memorial|castle|
  * "Diğer" (Lacivert + konum ikonu).
  */
 export function kategoriGorunumu(kategori: string | null | undefined, primaryType?: string | null): V37Gorunum {
-  if (kategori && IL_KATEGORI.has(kategori)) return IL_GORUNUMU[kategori as IlKategori];
+  const k = ilKategorisi(kategori, primaryType);
+  return k ? IL_GORUNUMU[k] : YEDEK_GORUNUM;
+}
+
+/**
+ * #1065 KK5: yerin il kategorisi (sekmesi) — pinin rengi ve glifiyle aynı kural (`kategoriGorunumu`): il listesindeki kategori,
+ * yoksa birincil tipten tahmin. Boş ya da tanınmayan tip ("Diğer") hiçbir kategori sekmesine girmez: null.
+ */
+export function ilKategorisi(kategori: string | null | undefined, primaryType?: string | null): IlKategori | null {
+  if (kategori && IL_KATEGORI.has(kategori)) return kategori as IlKategori;
   const tip = (primaryType ?? '').toLowerCase();
-  if (!tip) return YEDEK_GORUNUM;
+  if (!tip) return null;
   const k = kategoriTahmini(tip, null);
-  if (k === 'tarih' && !TARIH_TIPI.test(tip)) return YEDEK_GORUNUM;
-  return IL_GORUNUMU[k];
+  if (k === 'tarih' && !TARIH_TIPI.test(tip)) return null;
+  return k;
 }
 
 // ---------------------------------------------------------------- KK8 ekran okuyucu

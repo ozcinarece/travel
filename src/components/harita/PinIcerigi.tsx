@@ -7,7 +7,7 @@ import { puanMetni } from '@/lib/puan';
 import { V37_GLIFLER } from '@/features/yerler/haritaV37';
 import { anaV5, haritaV32, haritaV37, haritaV39, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliHapVar, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -572,11 +572,14 @@ function KategoriPini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: bool
       <View style={{ paddingLeft: pay.sol, paddingRight: pay.sag, paddingVertical: pay.dikey }} collapsable={false}>
         <View testID="pin-secili" style={[s.kategoriSecili, { gap: k.aralik }]}>
           <KategoriDairesi pin={pin} buyuk />
-          <View testID="pin-secili-hap" style={s.kategoriSeciliHap}>
-            <Text style={[s.kategoriSeciliAd, { width: kategoriSeciliMetinGenisligi(pin) }]} numberOfLines={1}>
-              {seciliHapAdi(pin.hapMetin ?? pin.ad ?? '')}
-            </Text>
-          </View>
+          {/* #1065 KK10: adı olmayan (listedeki adsız) pinde Lacivert ad hapı yok; yalnız seçili daire. */}
+          {kategoriSeciliHapVar(pin) ? (
+            <View testID="pin-secili-hap" style={s.kategoriSeciliHap}>
+              <Text style={[s.kategoriSeciliAd, { width: kategoriSeciliMetinGenisligi(pin) }]} numberOfLines={1}>
+                {seciliHapAdi(pin.hapMetin ?? pin.ad ?? '')}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
     );

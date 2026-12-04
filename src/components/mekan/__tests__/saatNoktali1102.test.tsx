@@ -4,7 +4,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { act, render } from '@testing-library/react-native';
 
 import type { TamYer } from '@/features/yerler/api';
-import { saatEkli, saatNoktali } from '@/lib/zaman';
+import { saatEkli, saatleriNoktali, saatNoktali } from '@/lib/zaman';
 
 import { MekanPaneli } from '../MekanPaneli';
 
@@ -68,7 +68,7 @@ describe('#1102 saatNoktali', () => {
 });
 
 describe('#1102 MekanPaneli saatleri', () => {
-  it('KK1/KK3: kapalı yerde açılış saati "bugün 09.00" (başlık satırı ve Bugün satırı); ":" yok', () => {
+  it('KK1/KK3 (yalnız kapalı yer): açılış saati "bugün 09.00" (başlık satırı ve Bugün satırı); ":" yok', () => {
     const r = ciz(yer({ acik: false, acilis: { gun: 'bugun', saat: '09:00' } }));
     const m = metinler(r);
     expect(m.match(/bugün 09\.00/g)?.length).toBe(2);
@@ -85,5 +85,27 @@ describe('#1102 MekanPaneli saatleri', () => {
     const m = metinler(ciz(yer({ acik: true, kapanis: '18:00' })));
     expect(m).toContain("18.00'e");
     expect(m).not.toContain('18:00');
+  });
+});
+
+describe('#1113 Bugün satırı açık yerde de noktalı', () => {
+  it('saatleriNoktali: metindeki her "HH:MM" noktalı, gerisi aynı', () => {
+    expect(saatleriNoktali('09:00–18:00')).toBe('09.00–18.00');
+    expect(saatleriNoktali('09:00–12:30, 13:30–18:00')).toBe('09.00–12.30, 13.30–18.00');
+    expect(saatleriNoktali('9:00–17:30')).toBe('09.00–17.30');
+    expect(saatleriNoktali('24 saat açık')).toBe('24 saat açık');
+  });
+
+  it('KK1/KK2: açık yerde Bugün satırı "09.00–18.00"; "09:" hiç yok', () => {
+    const m = metinler(ciz(yer({ acik: true, kapanis: '18:00', bugun: '09:00–18:00' })));
+    expect(m).toContain('09.00–18.00');
+    expect(m).not.toContain('09:');
+    expect(m).not.toContain('18:00');
+  });
+
+  it('KK1: açık/kapalı bilgisi yokken de Bugün satırı noktalı', () => {
+    const m = metinler(ciz(yer({ bugun: '10:00–17:30' })));
+    expect(m).toContain('10.00–17.30');
+    expect(m).not.toContain('10:00');
   });
 });

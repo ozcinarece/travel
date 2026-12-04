@@ -665,7 +665,8 @@
       "baslikEksiz": "{yer} · {n} öneri",
       "baslikMerkez": "Merkezde {n} öneri",
       "baslikAlan": "Bu alanda {n} öneri",
-      "listendekilerGizli": "Listendekiler gizli",
+      "listendekilerHaritada": "Listendekiler haritada ✓ ile",
+      "listendekilerHaritadaEtiket": "Listendekiler haritada tikle işaretli",
       "satirIpucu": "Yer kartını açar."
     },
     "v38": {
@@ -1473,6 +1474,7 @@
     "baskaGuneTasi": "Başka güne taşı",
     "baskaGuneTasiBag": "Başka güne taşı ›",
     "baskaGuneTasiIpucu": "Taşımak için eylemler menüsünü aç",
+    "baskaGuneTasiIpucuIos": "Taşımak için yukarı ya da aşağı kaydırıp çift dokun",
     "nedenBuGun": {
       "kapali": "Kapalı olduğu için {n}. güne",
       "kapaliYakin": "Kapalı olduğu için {n}. güne, yakınındaki {ad} ile",

@@ -77,12 +77,12 @@ afterEach(() => {
 });
 
 describe('#920 Harita v33', () => {
-  it('KK1–KK2 → #964 KK3: bölge hapları yüzer; sayfa kısa açılır, başlık "Bolu\'da 1 öneri" + "Listendekiler gizli" ("Listende N ›" yok)', () => {
+  it('KK1–KK2 → #964 KK3: bölge hapları yüzer; sayfa kısa açılır, başlık "Bolu\'da 1 öneri" + #1065 KK2 "Listendekiler haritada ✓ ile" ("Listende N ›" yok)', () => {
     kur();
     expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual({ selected: true });
     // p2 listede: önerilerde yok (#964 KK4).
     expect(screen.getByText("Bolu'da 1 öneri")).toBeTruthy();
-    expect(screen.getByTestId('v37-gizli')).toHaveTextContent(t('kesfet.v37.listendekilerGizli'));
+    expect(screen.getByTestId('v37-gizli')).toHaveTextContent(t('kesfet.v37.listendekilerHaritada'));
     expect(screen.queryByText(/^Listende \d+ ›$/)).toBeNull();
     expect(tutamak().props.accessibilityValue).toEqual({ text: 'kısa' });
     // Sayfa: alanın (760) altından kısa yükseklik kadar görünür.
@@ -90,7 +90,7 @@ describe('#920 Harita v33', () => {
     expect(sayfa.transform[0].translateY).toBe(760 - 96);
   });
 
-  it('#964 KK3: listesi boşsa "Listendekiler gizli" yazmaz (ekran okuyucu da okumaz); listeBos verilince ona uyar', () => {
+  it('#964 KK3: listesi boşsa "Listendekiler haritada ✓ ile" yazmaz (ekran okuyucu da okumaz); listeBos verilince ona uyar', () => {
     kur({ listede: () => false });
     expect(screen.queryByTestId('v37-gizli')).toBeNull();
     expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 2 öneri, liste");
@@ -101,12 +101,26 @@ describe('#920 Harita v33', () => {
     expect(screen.getByTestId('v37-gizli')).toBeTruthy();
   });
 
-  it('#964 KK8 · gün bağlamı (#598): listedekiler görünür kalırsa "Eklendi" satırı olur, başlık sayısına girmez, "gizli" yazmaz', () => {
+  it('#964 KK8 · gün bağlamı (#598): listedekiler görünür kalırsa "Eklendi" satırı olur, başlık sayısına girmez, "Listendekiler haritada ✓ ile" yazmaz', () => {
     kur({ listedeGorunur: () => true });
     expect(screen.getByTestId('satir-p2')).toBeTruthy();
     expect(screen.getByText("Bolu'da 1 öneri")).toBeTruthy();
     expect(screen.queryByTestId('v37-gizli')).toBeNull();
     expect(mockHarita.son.pinler?.find((x) => x.id === 'o:p2')).toEqual(expect.objectContaining({ tur: 'kategori', hapRozet: 'tik' }));
+  });
+
+  it('#1123 inceleme 1: dar ekranda (360 pt) başlıktaki sayı kesilmez; bilgi yazısı küçülür, sağa hizalı en çok 2 satıra iner', () => {
+    kur({ ilAdi: 'Eskişehir' });
+    // Yerleşim ölçülemez; sözleşme stil üzerinden sınanır: başlık küçülmez, küçülen bilgi yazısıdır.
+    const baslik = screen.getByText("Eskişehir'de 1 öneri");
+    const b = StyleSheet.flatten(baslik.props.style) as { flexShrink?: number };
+    expect(b.flexShrink).toBe(0);
+    expect(baslik.props.numberOfLines).toBe(1);
+    const bilgi = screen.getByTestId('v37-gizli');
+    const g = StyleSheet.flatten(bilgi.props.style) as { flexShrink?: number; textAlign?: string };
+    expect(g.flexShrink).toBe(1);
+    expect(g.textAlign).toBe('right');
+    expect(bilgi.props.numberOfLines).toBe(2);
   });
 
   it('KK2: bölge seçilince başlık bölgede ("Merkezde 1 öneri")', () => {
@@ -118,8 +132,9 @@ describe('#920 Harita v33', () => {
   it('KK3 · KK9: başlığa dokunma kısa → yarım → tam; ekran okuyucu "Liste, yarım açık, açmak için iki kez dokun"', () => {
     kur();
     fireEvent.press(tutamak());
-    // Başlık ve "Listendekiler gizli" de okunur (#964): "Bolu'da 1 öneri, Listendekiler gizli, liste, yarım açık, …".
-    expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 1 öneri, Listendekiler gizli, liste");
+    // Başlık ve sağdaki bilgi de okunur (#964; #1065 KK9: simge yerine "tikle işaretli"): "Bolu'da 1 öneri, Listendekiler
+    // haritada tikle işaretli, liste, yarım açık, …".
+    expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 1 öneri, Listendekiler haritada tikle işaretli, liste");
     expect(tutamak().props.accessibilityValue).toEqual({ text: 'yarım açık' });
     expect(tutamak().props.accessibilityHint).toBe(t('kesfet.v33.acIpucu'));
     expect(tutamak().props.accessibilityRole).toBe('adjustable');
@@ -280,5 +295,36 @@ describe('#920 Harita v33', () => {
     pinBas('o:p1');
     const ek = screen.getByText(/· 20\.00'ye kadar/);
     expect(StyleSheet.flatten(ek.props.style)).toEqual(expect.objectContaining({ fontFamily: 'Figtree_500Medium', color: '#5B6178' }));
+  });
+});
+
+describe('#1065 Yer ekle düzeni (ek pin yolu + listedekiler)', () => {
+  const LISTEDEKILER = [
+    { place_id: 'p2', ad: null, lat: 40.61, lng: 31.28, primary_type: null },
+    { place_id: 'g-muze', ad: null, lat: 40.743, lng: 31.612, primary_type: 'museum' },
+  ];
+
+  it('KK1: listedeki yerler (önerideki o:, önerilerde olmayan m:) turuncu tikli pinle; ek pin yolu olan ekranda da', () => {
+    kur({ listedekiler: LISTEDEKILER, onEkPinBas: jest.fn() });
+    expect(mockHarita.son.pinler?.find((x) => x.id === 'o:p2')).toEqual(expect.objectContaining({ tur: 'kategori', hapRozet: 'tik' }));
+    expect(mockHarita.son.pinler?.find((x) => x.id === 'm:g-muze')).toEqual(expect.objectContaining({ tur: 'kategori', hapRozet: 'tik' }));
+  });
+
+  it('KK4 (#1079, bozulmadı): bölge seçiliyken listedeki (satırda gizli) yerin tikli pinine dokunmak bölgeyi sıfırlamaz', () => {
+    kur({ listedekiler: LISTEDEKILER, onEkPinBas: jest.fn() });
+    fireEvent.press(screen.getByText('Merkez · 1'));
+    expect(screen.getByText('Merkezde 1 öneri')).toBeTruthy();
+    pinBas('o:p2');
+    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Abant Gölü');
+    expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual(expect.objectContaining({ selected: false }));
+    fireEvent.press(screen.getByTestId('v33-kart-kapat'));
+    expect(screen.getByText('Merkezde 1 öneri')).toBeTruthy();
+  });
+
+  it('KK5: listedeki tikli pinler seçili kategori sekmesine uyar (Çarşı sekmesinde müze ve doğa tiki yok)', () => {
+    kur({ listedekiler: LISTEDEKILER, onEkPinBas: jest.fn(), kategori: 'carsi' as never });
+    expect(mockHarita.son.pinler?.some((x) => x.id === 'm:g-muze')).toBe(false);
+    kur({ listedekiler: LISTEDEKILER, onEkPinBas: jest.fn(), kategori: 'muze' as never });
+    expect(mockHarita.son.pinler?.some((x) => x.id === 'm:g-muze')).toBe(true);
   });
 });

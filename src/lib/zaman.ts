@@ -76,6 +76,14 @@ export function saatNoktali(hhmm: string): string {
 }
 
 /**
+ * #1113 KK1: metindeki her "HH:MM" kalıbını `saatNoktali` ile yazar ("09:00–18:00" → "09.00–18.00"). Sunucudan gelen
+ * hazır saat metni (ör. mekan panelinde Bugün satırı) için; tek haneli saat "9:00" → "09.00", saat olmayan kısımlar olduğu gibi kalır.
+ */
+export function saatleriNoktali(metin: string): string {
+  return metin.replace(/\b(\d{1,2}):(\d{2})\b/g, (_, s: string, d: string) => saatNoktali(`${s.padStart(2, '0')}:${d}`));
+}
+
+/**
  * "HH:MM" + kesme + ek: `bulunma` (-de/-da/-te/-ta) ya da `yonelme` (-e/-a/-ye/-ya). `ayrac: '.'` saati noktayla yazar
  * ("18.00'e"; #1057 kanvas `Harita_v39_Kart`).
  */
