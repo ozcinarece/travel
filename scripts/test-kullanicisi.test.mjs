@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { depoAnahtari, oturumParcasi, profilHazirla, testEpostasiMi } from './test-kullanicisi.mjs';
-import { eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
+import { eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
 
 const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 
@@ -238,4 +238,49 @@ test('koşu 8 senaryosunun kullandığı metinler tr.json\'da', () => {
     assert.ok(m.length > 0);
   }
   assert.match(tr.canta.v28.sekmeOrtak, /\{n\}/);
+});
+
+// #1056 KK4: sihirbaz haritası "Tüm Bolu" ≥ 20 yer, ≥ 4 ilçe. İlçeler il listesi dosyasından (kendi içeriğimiz).
+const bolu = JSON.parse(readFileSync(new URL('../icerik/iller/bolu.json', import.meta.url), 'utf8'));
+const BOLU_ILCE = new Map(bolu.oneriler.filter((o) => o.place_id).map((o) => [o.place_id, o.ilce ?? null]));
+const tumIl = (n, satirlar, il = 'Bolu') => tumIlKaniti({ hapMetni: `Tüm ${il} · ${n}`, sablon: tr.kesfet.v24.tumIl, il, satirlar, ilceler: BOLU_ILCE });
+
+test('#1056 KK4: Bolu il dosyasının bütün satırları okunursa ≥ 20 yer, ≥ 4 ilçe; not yalnız sayı taşır', () => {
+  const ids = [...BOLU_ILCE.keys()];
+  const s = tumIl(ids.length, ids);
+  assert.equal(s.tamam, true, s.metin);
+  assert.equal(s.sayi, ids.length);
+  assert.ok(s.sayi >= 20 && s.ilce >= 4);
+  assert.equal(s.metin, `Tüm Bolu · ${ids.length}: ${s.ilce} ilçeden yer`);
+  // Not yer adı ya da kimlik taşımaz (ozet.json herkese açık dalda).
+  for (const id of ids) assert.ok(!s.metin.includes(id));
+  for (const o of bolu.oneriler) assert.ok(!s.metin.includes(o.ad));
+});
+
+test('#1056 KK4: ilçe yerleri süzülürse (yalnız Merkez) ya da 20 yerden azsa adım hata', () => {
+  const merkez = [...BOLU_ILCE].filter(([, ilce]) => ilce === 'Merkez').map(([id]) => id);
+  const s = tumIl(merkez.length, merkez);
+  assert.equal(s.tamam, false);
+  assert.match(s.metin, /^KK4: 20 yerden az, 4 ilçeden az · /);
+  const az = [...BOLU_ILCE.keys()].slice(0, 12);
+  assert.equal(tumIl(12, az).tamam, false);
+  // Hap 46 diyor ama liste yalnız Merkez'i gösteriyor: yine hata (ilçe şartı listede okunan satırlardan).
+  const yalniz = tumIl(46, merkez);
+  assert.equal(yalniz.tamam, false);
+  assert.match(yalniz.metin, /4 ilçeden az/);
+  assert.match(yalniz.metin, /UYARI: listede yalnız \d+\/46 satır okunabildi/);
+  // Kısa liste tek başına düşürmez (yanlış alarm riski) ama notta uyarı olarak kalır.
+  const ids = [...BOLU_ILCE.keys()];
+  const kisa = tumIl(ids.length + 5, ids);
+  assert.equal(kisa.tamam, true);
+  assert.match(kisa.metin, new RegExp(`UYARI: listede yalnız ${ids.length}/${ids.length + 5} satır`));
+});
+
+test('#1056 KK4: hap okunamazsa ya da başka ilin hapıysa hata; il dosyasında olmayan kimlik ilçe saymaz, notta yazar', () => {
+  const ids = [...BOLU_ILCE.keys()];
+  assert.equal(tumIlKaniti({ hapMetni: '', sablon: tr.kesfet.v24.tumIl, il: 'Bolu', satirlar: ids, ilceler: BOLU_ILCE }).tamam, false);
+  assert.equal(tumIlKaniti({ hapMetni: `Tüm Düzce · ${ids.length}`, sablon: tr.kesfet.v24.tumIl, il: 'Bolu', satirlar: ids, ilceler: BOLU_ILCE }).sayi, null);
+  const s = tumIl(ids.length + 2, [...ids, 'yeni-1', 'yeni-2', 'yeni-1']);
+  assert.equal(s.tamam, true);
+  assert.match(s.metin, /\(2 satırın ilçesi il dosyasında yok\)$/);
 });
