@@ -1,7 +1,7 @@
 {
   "il": "Osmaniye",
   "slug": "osmaniye",
-  "guncelleme": "2026-11-27",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -247,7 +247,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 1,
-      "neden": "Anıtkabir'e giden Osmaniye kırmızısı mermerin öteki yarısı; Ticaret Odası bahçesinde"
+      "neden": "Anıtkabir'e giden Osmaniye kırmızısı mermerin öteki yarısı; Ticaret Odası bahçesinde",
+      "place_id": "ChIJffjvNLkhLxUR2x_J9ybvS0Y"
     },
     {
       "sira": 20,
