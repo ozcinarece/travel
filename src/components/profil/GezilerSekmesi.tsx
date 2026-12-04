@@ -3,12 +3,12 @@
 // gelecek gezide kesik kenar). Kart: "Yaklaşan · N gün" (gelecek gezi), ad ve gün sayısı; açıklama = ilk 3 durak adı (görseldeki
 // serbest cümle yok); 3 karo (sohbet fotoğrafları → #895 tek kapak kuralı: hazır gezi kapağı, yoksa şehrin BO kapağı → gün
 // renkli boş karo; Google fotoğrafı yok); altta "N durak · tarih aralığı" ve yüzler. Karta dokununca gezi açılır (izleyen o
-// gezinin üyesiyse). Kendi profilinde sağ altta turuncu "+ Yeni gezi" (Kur v11). Renk ve yazı temamızdan (`renk`, `yazi`,
+// gezinin üyesiyse). Kendi profilinde sağ altta turuncu "+ Yeni gezi" (Kur v11). Gezi yokken boş hal (#869 madde 2, `BosHal`). Renk ve yazı temamızdan (`renk`, `yazi`,
 // Figtree).
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Line } from 'react-native-svg';
+import Svg, { Line, Path, Rect } from 'react-native-svg';
 
 import { Avatar } from '@/components/ui/Avatar';
 import { Foto } from '@/components/ui/Foto';
@@ -82,6 +82,8 @@ export function GezilerSekmesi({ geziler, kendi, sahip, cevrimdisi, altBosluk, o
   const alt = kendi ? Math.max(altBosluk, fabAlt + 48 + 16) : altBosluk;
   const suzgecler: { k: YilSuzgeci; metin: string }[] = [{ k: 'tumu', metin: t('profilV12.cizelge.tumu') }, ...yilListesi.map((y) => ({ k: y, metin: String(y) }))];
 
+  if (geziler.length === 0) return <BosHal kendi={kendi} altBosluk={altBosluk} onYeniGezi={onYeniGezi} />;
+
   return (
     <View style={s.govde} testID="profil-geziler">
       <View style={s.ust}>
@@ -128,6 +130,42 @@ export function GezilerSekmesi({ geziler, kendi, sahip, cevrimdisi, altBosluk, o
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * #869 madde 2 (kanvas `Profil_v41_BosHaller` B · B2): gezi yokken. Kendi profilinde ikon dairesi, "Henüz gezin yok" ve açıklama,
+ * altında tam genişlik turuncu "Yeni gezi" (Kur v11; FAB ile aynı yol); FAB ve yıl süzgeci yok. Arkadaşta yalnız "Henüz gezi yok".
+ */
+function BosHal({ kendi, altBosluk, onYeniGezi }: { kendi: boolean; altBosluk: number; onYeniGezi: () => void }) {
+  if (!kendi) {
+    return (
+      <View style={s.govde} testID="profil-geziler-bos">
+        <Text style={s.bosArkadas}>{t('profilV12.cizelge.bosArkadas')}</Text>
+      </View>
+    );
+  }
+  return (
+    <ScrollView style={s.govde} contentContainerStyle={{ paddingBottom: altBosluk }} testID="profil-geziler-bos">
+      <View style={s.bosUst}>
+        <View style={s.bosIkon}>
+          <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke={renk.ana} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <Rect x={4} y={7} width={16} height={13} rx={2} />
+            <Path d="M9 7V5h6v2M4 12h16" />
+          </Svg>
+        </View>
+        <Text accessibilityRole="header" style={s.bosBaslik}>
+          {t('profilV12.cizelge.bosBaslik')}
+        </Text>
+        <Text style={s.bosMetin}>{t('profilV12.cizelge.bosMetin')}</Text>
+      </View>
+      <View style={s.bosDugmeKap}>
+        <Pressable accessibilityRole="button" onPress={onYeniGezi} style={({ pressed }) => [s.bosDugme, pressed && { opacity: 0.9 }]} testID="profil-yeni-gezi-bos">
+          <Ikon ad="arti" boyut={18} renk={renk.metin} kalinlik={2.6} />
+          <Text style={s.bosDugmeMetin}>{t('profilV12.cizelge.yeniGezi')}</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
   );
 }
 
@@ -298,4 +336,15 @@ const s = StyleSheet.create({
     elevation: 4,
   },
   fabMetin: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },
+  // Kanvas `Profil_v41_BosHaller` B: üst 48, yan 24, ortalı; ikon dairesi 64 `#EEF2FF`, ikon 28 Gece; başlık 16 altta 20/800
+  // (-0,3); metin 6 altta 15/21 `#4A5274`. Düğme 24 altta, yan 16: 52, köşe 26, Mandalina; artı 18 (2,6) ve 16/800 Lacivert, aralık 8.
+  bosUst: { paddingTop: 48, paddingHorizontal: 24, alignItems: 'center' },
+  bosIkon: { width: 64, height: 64, borderRadius: 32, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },
+  bosBaslik: { marginTop: 16, fontFamily: yazi.ekstra, fontSize: 20, letterSpacing: -0.3, color: renk.metin, textAlign: 'center' },
+  bosMetin: { marginTop: 6, fontFamily: yazi.normal, fontSize: 15, lineHeight: 21, color: renk.ikincil, textAlign: 'center' },
+  bosDugmeKap: { paddingTop: 24, paddingHorizontal: 16 },
+  bosDugme: { height: 52, borderRadius: 26, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  bosDugmeMetin: { fontFamily: yazi.ekstra, fontSize: 16, color: renk.metin },
+  // B2: üst 28, yan 16, alt 32; ortalı 15 `#4A5274`.
+  bosArkadas: { paddingTop: 28, paddingHorizontal: 16, paddingBottom: 32, textAlign: 'center', fontFamily: yazi.normal, fontSize: 15, color: renk.ikincil },
 });

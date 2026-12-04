@@ -59,7 +59,7 @@ import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
 import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/features/mekanlar/sorgular';
 import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
-import { nedenBuGun, otomatikSirayiIsle, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
+import { nedenBuGun, otomatikSiraYaz, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
 import { GUN_GERI_AL_MS, gunGeriAlMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
 import { bosGunMetni, cagiriyorMetni, davetiyeKartGunleri, hazirCubuklari, hazirTarihSatiri } from '@/features/plan/planHazir';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
@@ -495,22 +495,29 @@ function ProgramSekmesi({
       return { id, order_key: k };
     });
     // #1071: otomatik sıra kullanıcı düzenlemesi değil; "neden bu gün" satırı kalır.
+    // #1184 KK4: imza yalnız yazım başarıyla bitince taşınır; yazım hata verirse eski imza kalır, satır düşmez.
     const yeniAnahtar = new Map(guncellemeler.map((u) => [u.id, u.order_key]));
     const gunId = gun.id;
-    const oncekiSira = gunDurak;
-    // #1194 KK4: sıra tek RPC ile yazılır. Yalnız başarıda `sonYazilan` güncellenir ve gerekçe imzası yeni sıraya taşınır
-    // (önbellekle aynı anda); hata olursa sıra eskide kalır, hata bandı çıkar, bir sonraki değişiklik yazımı yeniden dener.
-    siraYaz
-      .mutateAsync({
-        gunId,
-        sira: guncellemeler,
-        yazilinca: () => {
-          sonYazilan.current = imza;
-          // Önceki başarısız sıra yazımının bandı, başarılı yazımda kalkar.
-          setHata((h) => (h === t('program.hata') ? null : h));
-          otomatikSirayiIsle(seyahat.id, gunId, oncekiSira, oncekiSira.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key })));
-        },
-      })
+    const oncekiDizi = gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: d.order_key }));
+    const yeniDizi = gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key }));
+    // #1194 KK4: sıra tek RPC ile yazılır. `sonYazilan` yalnız başarıda güncellenir; hata olursa sıra eskide kalır,
+    // hata bandı çıkar, bir sonraki değişiklik yazımı yeniden dener. Gerekçe imzası #1184'teki gibi `otomatikSiraYaz`la taşınır.
+    otomatikSiraYaz(
+      () =>
+        siraYaz.mutateAsync({
+          gunId,
+          sira: guncellemeler,
+          yazilinca: () => {
+            sonYazilan.current = imza;
+            // Önceki başarısız sıra yazımının bandı, başarılı yazımda kalkar.
+            setHata((h) => (h === t('program.hata') ? null : h));
+          },
+        }),
+      seyahat.id,
+      gunId,
+      oncekiDizi,
+      yeniDizi,
+    )
       .catch(() => setHata(t('program.hata')))
       .finally(() => {
         if (siraYaziliyor.current === imza) siraYaziliyor.current = '';

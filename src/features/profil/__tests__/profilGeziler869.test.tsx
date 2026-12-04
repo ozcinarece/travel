@@ -292,6 +292,34 @@ describe('#869 KK7 Geziler zaman çizelgesi', () => {
   });
 });
 
+describe('#869 madde 2 Geziler boş hali (kanvas `Profil_v41_BosHaller` B · B2)', () => {
+  it('kendi profilinde başlık, açıklama ve tam genişlik "Yeni gezi" Kur v11\'i açar; FAB ve yıl süzgeci yok', async () => {
+    const e = await ciz({ ...kendi, geziler: [] });
+    expect(e.getByText('Geziler (0)')).toBeTruthy();
+    const baslik = e.getByText('Henüz gezin yok');
+    expect(baslik.props.accessibilityRole).toBe('header');
+    expect(baslik).toHaveStyle({ fontSize: 20, fontFamily: 'Figtree_800ExtraBold' });
+    expect(e.getByText('Kurduğun ve katıldığın geziler burada görünür.')).toHaveStyle({ fontSize: 15, color: '#4a5274' });
+    const dugme = e.getByTestId('profil-yeni-gezi-bos');
+    expect(dugme).toHaveStyle({ height: 52, borderRadius: 26, backgroundColor: '#ff7a1a' });
+    expect(within(dugme).getByText('Yeni gezi')).toBeTruthy();
+    expect(e.queryByTestId('profil-yeni-gezi')).toBeNull();
+    expect(e.queryByTestId('gezi-yil-tumu')).toBeNull();
+    expect(e.queryByText('0 gezi')).toBeNull();
+    fireEvent.press(e.getByRole('button', { name: 'Yeni gezi' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/(tabs)/yeni', params: { n: expect.any(String) } });
+  });
+
+  it('arkadaşın profilinde yalnız "Henüz gezi yok"; düğme yok', async () => {
+    const e = await ciz({ ...kendi, id: 'deniz', ad: 'Deniz Kaya', kendi: false, gizlilik: null, benim_istek: [], geziler: [] });
+    expect(e.getByText('Henüz gezi yok')).toBeTruthy();
+    expect(e.queryByText('Henüz gezin yok')).toBeNull();
+    expect(e.queryByTestId('profil-yeni-gezi-bos')).toBeNull();
+    expect(e.queryByTestId('profil-yeni-gezi')).toBeNull();
+    expect(e.queryByRole('button', { name: 'Yeni gezi' })).toBeNull();
+  });
+});
+
 describe('#898 KK2 süren gezide "Bugün · N. gün"', () => {
   const SUREN = { start_date: '2026-12-01', end_date: '2026-12-03', tz: 'Europe/Istanbul' };
   // İstanbul saatiyle o günün 10:00'u (UTC+3).

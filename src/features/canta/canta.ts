@@ -23,6 +23,16 @@ export const SECICI_KATEGORILERI = [...KATEGORILER, DIGER] as const;
 export const ETIKETLER = ['sehir', 'deniz', 'kamp', 'kaplica', 'kis', 'doga', 'yurtdisi', 'araba'] as const;
 export type Etiket = (typeof ETIKETLER)[number];
 
+/**
+ * #869 madde 4 (kanvas `Profil_v41_BosHaller` C): gezi türü çoklu seçicisinde dokunuş. Boş dizi = "Her gezi". "Her gezi"
+ * (`null`) seçilince diğer türler temizlenir; bir tür seçilince "Her gezi" kalkar; seçili türe dokununca kalkar, hiç tür
+ * kalmazsa "Her gezi" kendiliğinden seçili olur. Sonuç `ETIKETLER` sırasında.
+ */
+export function geziTuruDokunus(secili: readonly string[], e: string | null): string[] {
+  if (e === null) return [];
+  return secili.includes(e) ? ETIKETLER.filter((x) => x !== e && secili.includes(x)) : ETIKETLER.filter((x) => x === e || secili.includes(x));
+}
+
 /** Eşya ve madde adı en çok 60, kategori adı en çok 40 karakter (veritabanı kısıtı). */
 export const AD_EN_COK = 60;
 export const KATEGORI_AD_EN_COK = 40;
