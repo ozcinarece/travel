@@ -3,6 +3,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 
+import { baskaGuneTasiIpucu } from '@/components/plan/tasiIpucu';
 import { t } from '@/i18n';
 import { anaV5 } from '@/theme';
 
@@ -55,7 +56,7 @@ describe('#1088 KK2 · KK3: "Başka güne taşı" ekran okuyucu ve dokunma alan�
       <SiralaListesi satirlar={[satir('c', { kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: tasi })]} bas={<Text>Başlangıç</Text>} yukseklik={600} onTasi={() => undefined} onSatirBas={bas} />,
     );
     const satirDugme = getByLabelText("10:00, Yer c, Müze, 1 sa, 11:00'e kadar, Pazartesi kapalı");
-    expect(satirDugme.props.accessibilityHint).toBe(t('plan.baskaGuneTasiIpucu'));
+    expect(satirDugme.props.accessibilityHint).toBe(baskaGuneTasiIpucu());
     expect(satirDugme.props.accessibilityActions).toEqual([{ name: TASI_EYLEMI, label: t('plan.baskaGuneTasi') }]);
     fireEvent(satirDugme, 'accessibilityAction', { nativeEvent: { actionName: TASI_EYLEMI } });
     expect(tasi).toHaveBeenCalledTimes(1);
@@ -103,11 +104,11 @@ describe('#1096 KK1 · KK2: "Başka güne taşı" tek odak, ipucu eylemi tekrarl
     expect(tasi).toHaveBeenCalledTimes(1);
   });
 
-  it('KK2: ipucu "Taşımak için eylemler menüsünü aç"; eylemin etiketiyle aynı değil', () => {
+  it('KK2: ipucu platforma göre (#1122 KK1; Android "Taşımak için eylemler menüsünü aç"); eylemin etiketiyle aynı değil', () => {
     const { getByLabelText } = ciz([satir('h', { kapali: 'Pzt kapalı', kapaliUzun: 'Pazartesi kapalı', onBaskaGuneTasi: () => undefined })]);
     const d = getByLabelText(/Yer h, .*Pazartesi kapalı$/);
     expect(t('plan.baskaGuneTasiIpucu')).toBe('Taşımak için eylemler menüsünü aç');
-    expect(d.props.accessibilityHint).toBe(t('plan.baskaGuneTasiIpucu'));
+    expect(d.props.accessibilityHint).toBe(baskaGuneTasiIpucu());
     expect(d.props.accessibilityHint).not.toBe(d.props.accessibilityActions[0].label);
   });
 });
