@@ -1,7 +1,7 @@
 {
   "il": "Bilecik",
   "slug": "bilecik",
-  "guncelleme": "2026-11-25",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -102,7 +102,7 @@
       "ilce": "Merkez",
       "merkeze_km": 1,
       "neden": "1935'te Ferit Akkoç'un açtığı esnaf lokantası; fırın kebabı ve kabak tatlısı yenir",
-      "place_id": null
+      "place_id": "ChIJV5PTQtyPyxQRBlpk2xO8MxU"
     },
     {
       "sira": 9,
@@ -378,6 +378,31 @@
       "merkeze_km": 2,
       "neden": "Şehre bakan seyir tepesinde aile çay bahçesi; boza ve helvadan sonra sade bir çay molası",
       "place_id": null
+    },
+    {
+      "sira": 30,
+      "ad": "Bala Hatun Türbesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Şeyh Edebali'nin kızı, Osman Gazi'nin eşi Bala Hatun'un mezarı; Edebali türbesinin yanında",
+      "place_id": "ChIJV5Vcze-PyxQRu6YgirYvAp8"
+    },
+    {
+      "sira": 31,
+      "ad": "Bilecik Yaşayan Şehir Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 2,
+      "neden": "Balmumu figürler, 3B Bilecik canlandırmaları ve yöre yemeklerinin tanıtıldığı Yörük çadırı",
+      "place_id": "ChIJj6k8cP-PyxQRF4hzbifISL8"
     }
   ]
 }
