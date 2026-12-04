@@ -400,6 +400,8 @@ describe('#1162 Harcama ekle takibi (kanvas 25b)', () => {
   const yerlesim = (r: ReturnType<typeof ciz>) => {
     fireEvent(r.getByTestId('harcama-kategori-seridi'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 240, height: 44 } } });
     KATLAR.forEach((kat, i) => fireEvent(r.getByTestId(`kategori-cip-${kat}`), 'layout', { nativeEvent: { layout: { x: i * 86, y: 5, width: 80, height: 34 } } }));
+    // Eski hata `onContentSizeChange`'te sona kaydırıyordu; o olay da gelsin ki geri dönüş testte yakalansın.
+    fireEvent(r.getByTestId('harcama-kategori-seridi'), 'contentSizeChange', 424, 44);
   };
   const proto = ScrollView.prototype as unknown as { scrollTo: (o: unknown) => void; scrollToEnd: (o: unknown) => void };
   let kaydir: jest.SpiedFunction<(o: unknown) => void>;
