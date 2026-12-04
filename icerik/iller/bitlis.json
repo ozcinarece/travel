@@ -1,7 +1,7 @@
 {
   "il": "Bitlis",
   "slug": "bitlis",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -52,7 +52,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 1,
-      "neden": "Kuyu tandırında asılarak pişen, coğrafi işaretli Bitlis büryanını çarşıda tadın"
+      "neden": "Kuyu tandırında asılarak pişen, coğrafi işaretli Bitlis büryanını çarşıda tadın",
+      "place_id": "ChIJE0yq61AhDUAROV6SFTCLE6c"
     },
     {
       "sira": 5,
@@ -190,7 +191,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 12,
-      "neden": "16. yy kervansarayında büryan, tandır eti ve avşor çorbası sunan lokanta"
+      "neden": "16. yy kervansarayında büryan, tandır eti ve avşor çorbası sunan lokanta",
+      "place_id": "ChIJT3x-l1Y7DUARrLyJ7e8lrgo"
     },
     {
       "sira": 16,
@@ -351,7 +353,57 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 4,
-      "neden": "Kent merkezine birkaç dakikalık pist; Bitlis'in bol karında gün içi kayak"
+      "neden": "Kent merkezine birkaç dakikalık pist; Bitlis'in bol karında gün içi kayak",
+      "place_id": "ChIJDd_JCRUhDUARgdR53iO8YT0"
+    },
+    {
+      "sira": 29,
+      "ad": "El Aman Hanı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 10,
+      "neden": "1579'da Köse Hüsrev Paşa için yapılan 160 odalı han; içinde mescit ve hamam var",
+      "place_id": "ChIJhw82WlM6DUARemU9EdzvRAI"
+    },
+    {
+      "sira": 30,
+      "ad": "Hazo Hanı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Çarşı içindeki kesme taş han; restorasyonu bitip 2025'te yeniden açıldı",
+      "place_id": "ChIJ0SetSgAhDUAR4f8ZwBJinno"
+    },
+    {
+      "sira": 31,
+      "ad": "Hacı Begiye Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Çarşının küçük taş camisi; 2022'de başlayan onarımdan sonra 2025'te açıldı",
+      "place_id": "ChIJG_-pXQEhDUARVMll-AiJodY"
+    },
+    {
+      "sira": 32,
+      "ad": "Kureyşi Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Eski mahallelerin arasındaki taş cami; 1810'daki onarım kitabeyle biliniyor",
+      "place_id": "ChIJPxGQaU0hDUAR-kGD2DtawHY"
     }
   ]
 }
