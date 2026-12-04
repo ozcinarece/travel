@@ -7,6 +7,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { BackHandler, Keyboard, StyleSheet } from 'react-native';
 
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
+import { kartTahmini } from '@/components/haritaListe/UcYukseklikliSayfa';
 import { t } from '@/i18n';
 
 // #975: bu dosyanın küçük il listesi bölge haplarını sınar; 6 yer eşiği (`EN_AZ_BOLGE_YERI`) `haritaV24.test.ts`'de.
@@ -250,8 +251,8 @@ describe('#920 Harita v33', () => {
     fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
     fireEvent(tutamak(), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
     pinBas('o:p1');
-    // Kart: ölçülen yüksekliği (ölçü gelene kadar #1057 v39 kartının tahmini 220).
-    expect(mockHarita.son.altBosluk).toBe(220);
+    // Kart: ölçülen yüksekliği (ölçü gelene kadar #1077 KK1 v39 kartının tahmini: fotoğraf yükleniyor → fotoğraflı, neden yok).
+    expect(mockHarita.son.altBosluk).toBe(kartTahmini({ foto: true, neden: false }));
     act(() => {
       screen.getByTestId('v33-kart').props.onLayout({ nativeEvent: { layout: { width: 390, height: 170, x: 0, y: 0 } } });
     });
