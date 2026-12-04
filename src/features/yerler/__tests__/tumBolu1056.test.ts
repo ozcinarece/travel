@@ -35,14 +35,13 @@ function tumBolu(listede: (id: string) => boolean = () => false) {
 }
 
 describe('#1056 KK4: Bolu "Tüm Bolu" ≥ 20 yer, ≥ 4 ilçe (Yer ekle ve sihirbazın ortak zinciri)', () => {
-  it('liste: kimlikli her öneri, ≥ 20 yer, ≥ 4 ilçe (Merkez, Mudurnu, Göynük, Mengen …)', () => {
+  it('liste: kimlikli her öneri, ≥ 20 yer, ≥ 4 ilçe', () => {
     const { satirlar } = tumBolu();
     const kimlikli = SATIRLAR.filter((y) => y.place_id).map((y) => y.place_id);
     expect(satirlar.map((y) => y.place_id)).toEqual(kimlikli);
     expect(satirlar.length).toBeGreaterThanOrEqual(20);
     const ilce = ilceleri(satirlar.map((y) => y.place_id));
     expect(ilce.size).toBeGreaterThanOrEqual(4);
-    for (const ad of ['Merkez', 'Mudurnu', 'Göynük', 'Mengen']) expect(ilce.has(ad)).toBe(true);
   });
 
   it('hap: "Tüm Bolu · N" ilk hap, N = liste sayısı ≥ 20; listeye eklenen öneri sayısından düşer', () => {

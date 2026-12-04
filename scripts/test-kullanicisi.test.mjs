@@ -268,7 +268,12 @@ test('#1056 KK4: ilçe yerleri süzülürse (yalnız Merkez) ya da 20 yerden azs
   const yalniz = tumIl(46, merkez);
   assert.equal(yalniz.tamam, false);
   assert.match(yalniz.metin, /4 ilçeden az/);
-  assert.match(yalniz.metin, /listede \d+ satır okunabildi/);
+  assert.match(yalniz.metin, /UYARI: listede yalnız \d+\/46 satır okunabildi/);
+  // Kısa liste tek başına düşürmez (yanlış alarm riski) ama notta uyarı olarak kalır.
+  const ids = [...BOLU_ILCE.keys()];
+  const kisa = tumIl(ids.length + 5, ids);
+  assert.equal(kisa.tamam, true);
+  assert.match(kisa.metin, new RegExp(`UYARI: listede yalnız ${ids.length}/${ids.length + 5} satır`));
 });
 
 test('#1056 KK4: hap okunamazsa ya da başka ilin hapıysa hata; il dosyasında olmayan kimlik ilçe saymaz, notta yazar', () => {

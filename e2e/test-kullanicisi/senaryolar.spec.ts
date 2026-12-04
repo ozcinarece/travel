@@ -215,6 +215,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
   // #1056 KK4 · KK5 (kapanış kanıtı): sihirbazın "Neleri görmek istersin?" haritası. "Tüm Bolu"da ≥ 20 yer ve en az 4 ilçeden
   // yer; ilçeler listede okunan satırların kimliğinden, il listesi dosyasıyla (kendi içeriğimiz; yer adı ya da kimlik nota
   // yazılmaz). İki adımın ekran görüntüsü (Tüm Bolu ve Merkez) KK5'in web görüntüsüdür; yalnız şifreli arşivde.
+  let merkezSecildi = false;
   const sihirbazHapi = (id: string) => page.getByTestId(`bolge-${id}`).filter({ visible: true }).first();
   await k.adim('2-kur', 'Sihirbaz haritası: Tüm Bolu ≥ 20 yer, ≥ 4 ilçe', async () => {
     if (SEHIR_GIRDI.toLocaleLowerCase('tr') !== 'bolu') throw new Atla('yalnız Bolu gezisinde (#1056 KK4)');
@@ -252,10 +253,13 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     if (!(await merkez.isVisible().catch(() => false))) throw new Error('Merkez hapı yok');
     // Seçim web'de `aria-selected` olarak yazılmaz (#1021 koşu 8); görüntü harita o bölgeye sığdıktan sonra alınır.
     await k.olc(() => merkez.tap(), () => bekle(1_500));
+    merkezSecildi = true;
   });
   await k.adim('2-kur', 'Sihirbaz haritası: Tüm Bolu hapına dön', async () => {
     if (SEHIR_GIRDI.toLocaleLowerCase('tr') !== 'bolu') throw new Atla('yalnız Bolu gezisinde');
-    if (!(await varsaDokun(sihirbazHapi('tum')))) throw new Atla('Tüm Bolu hapı görünmüyor');
+    // Merkez seçiliyken "Tüm Bolu" hapı yoksa ürün hatası (sonraki adımlar Merkez listesiyle sürerdi); seçilmediyse dönüş gerekmez.
+    if (!merkezSecildi) throw new Atla('Merkez hapı seçilmedi; dönüş gerekmez');
+    if (!(await varsaDokun(sihirbazHapi('tum')))) throw new Error('Merkez seçiliyken Tüm Bolu hapı bulunamadı');
     await bekle(1_000);
   });
   // #1021 (koşu 6): not, denenen satır sayısını yazıyordu ("3 yer eklendi"); gezide 1 yer vardı. Sayı artık alt çubuğun

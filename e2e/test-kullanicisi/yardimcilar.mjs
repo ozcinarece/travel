@@ -179,8 +179,8 @@ export function hataSiniriHatasi(konsol, baslikGorunur) {
  * #1056 KK4 (kapanış kanıtı): sihirbaz haritasında "Tüm {il}" ≥ `enAzYer` yer ve en az `enAzIlce` ilçeden yer. Sayı hapın
  * metninden ("Tüm Bolu · 46", tr.json `kesfet.v24.tumIl`; hap sayısı = liste sayısı, #1049); ilçeler listede okunan satırların
  * kimliğinden, il listesi dosyasının (`icerik/iller/<il>.json`, kendi içeriğimiz) `ilce` alanıyla. Not yalnız sayı taşır (yer
- * adı ya da kimlik yok). Listede okunan satır hapın sayısından azsa (sanal liste sonuna kadar okunamadı) notta yazar; ilçe şartı
- * okunan satırlardan karşılanmıyorsa adım hata verir.
+ * adı ya da kimlik yok). Listede okunan satır hapın sayısından azsa (sanal liste sonuna kadar okunamadı) adım düşmez ama nota
+ * açık bir UYARI yazılır; ilçe şartı okunan satırlardan karşılanmıyorsa adım hata verir.
  * @param {{ hapMetni: string; sablon: string; il: string; satirlar: readonly string[]; ilceler: ReadonlyMap<string, string | null>; enAzYer?: number; enAzIlce?: number }} o
  *   hapMetni: "Tüm {il}" hapının görünen metni; sablon: tr.json `kesfet.v24.tumIl`; satirlar: listede okunan satır kimlikleri
  * @returns {{ tamam: boolean; metin: string; sayi: number | null; ilce: number }}
@@ -192,7 +192,8 @@ export function tumIlKaniti({ hapMetni, sablon, il, satirlar, ilceler, enAzYer =
   const bilinmeyen = tekil.filter((id) => !ilceler.has(id)).length;
   if (!m) return { tamam: false, metin: `Tüm ${il} hapı okunamadı; listede ${tekil.length} yer, ${ilce} ilçe`, sayi: null, ilce };
   const sayi = Number(m[1]);
-  const eksik = tekil.length < sayi ? `; listede ${tekil.length} satır okunabildi` : '';
+  // Kısa liste (kaydırma yarım kaldı ya da hap ile liste ayrıştı) adımı düşürmez (yanlış alarm riski), ama notta açık uyarıdır.
+  const eksik = tekil.length < sayi ? ` · UYARI: listede yalnız ${tekil.length}/${sayi} satır okunabildi (kaydırma yarım ya da hap ≠ liste)` : '';
   const bilinmez = bilinmeyen ? ` (${bilinmeyen} satırın ilçesi il dosyasında yok)` : '';
   const ozet = `Tüm ${il} · ${sayi}: ${ilce} ilçeden yer${bilinmez}${eksik}`;
   const sorun = [sayi < enAzYer ? `${enAzYer} yerden az` : null, ilce < enAzIlce ? `${enAzIlce} ilçeden az` : null].filter(Boolean);
