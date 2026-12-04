@@ -50,7 +50,7 @@ import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge
 import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from '@/features/yerler/haritadanEkle';
 import { etkinSeviye, haritaSeviyesi, listedekiPinleri, otelHapa, pinAltMetni, seviyeBicimi, seviyePinleri, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { kategoriGorunumu, onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
-import { ayrismaOlcegi, gezmeSuresiMetni, pinleriAyristir, seciliGercekNoktasi, seciliUzakKuyrugu, seciliyiAyir, uzakKaymaKameraFarki } from '@/features/yerler/haritaV39';
+import { ayrismaOlcegi, gezmeSuresiMetni, pinleriAyristir, seciliGercekNoktasi, seciliUzakKuyrugu, seciliyiAyir, uzakKaymaKameraFarki, yiginAdiSec } from '@/features/yerler/haritaV39';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
 import { basliktaDokun, geriTusu33, klavyeAcilincaHal, komsuHal, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
 import { t } from '@/i18n';
@@ -476,16 +476,9 @@ export function HaritaListe(p: Props) {
   // en çok 26 pt), üç–dört pin yelpaze; daha kalabalığı bölge hapı. Ölçek yalnız zoom değişince değişir: kaydırmada (ve kaydırma
   // sürerken — bölge yalnız hareket bitince gelir) yeniden hesaplanmaz, pinler titremez. Google yeri işareti ayrışmaya girmez.
   const olcek = ayrismaOlcegi(bolge, pencere.width);
+  // #1141: yığındaki yerlerin çoğunun bölgesi ("Merkez"); bölgesiz yer ilçesiyle sayılır (`yiginAdiSec`); ad yoksa yalnız sayı.
   const yiginAdi = useCallback(
-    (pinIdleri: readonly string[]) => {
-      const idler = pinIdleri.map((id) => pinYeri(id)).filter((id): id is string => !!id);
-      // Gruptaki yerlerin çoğunun bölgesi ("Merkez"); bölge yoksa ilk yerin ilçesi; o da yoksa yalnız sayı.
-      const sayac = new Map<string, number>();
-      for (const b of bolgeler) for (const id of idler) if (b.yerler.includes(id)) sayac.set(b.ad, (sayac.get(b.ad) ?? 0) + 1);
-      const enCok = [...sayac.entries()].sort((a, b) => b[1] - a[1])[0];
-      if (enCok) return enCok[0];
-      return idler.map((id) => yerler.find((y) => y.place_id === id)?.ilce?.trim()).find(Boolean) ?? '';
-    },
+    (pinIdleri: readonly string[]) => yiginAdiSec(pinIdleri.map((id) => pinYeri(id)).filter((id): id is string => !!id), bolgeler, yerler),
     [bolgeler, yerler],
   );
   // #1057 D3: seçim yığını ve hapı yeniden dağıtmaz — temel ayrışma seçimden bağımsız; seçili pin yalnız yığındaysa ayrıca çıkar.

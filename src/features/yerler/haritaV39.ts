@@ -577,6 +577,53 @@ export function pinleriAyristir(o: {
 /** #1077 KK3: adsız yığın hapının metni ("· 6" değil; sayı dairesinin yanında "yer" → "6 yer"). */
 export const yiginAdsizMetni = () => t('kesfet.v39.yiginAdsiz');
 
+/**
+ * #1141: yığın hapının adı ("Merkez"), yığındaki yerlerin bulunduğu bölgeden. Yığındaki her yer bir oy verir: bir bölgedeyse o
+ * bölgenin adına, hiçbir bölgede değilse (#975 ince grup, "Tüm {il}"de kalan yer) kendi ilçesine; ilçesiz yer oy vermez. En çok
+ * oy alan ad seçilir; eşitlikte önce şehir merkezi ("Merkez" adı: Merkez bölgesi ya da bölgesiz Merkez ilçesi), sonra bölge sırası
+ * (`bolgeler`), sonra en önemli yer (`no`). Hiç ad yoksa boş (#1077 KK3: "N yer").
+ * Önceden yalnız bölgedeki yerler sayılıyor, hiçbiri bölgede değilse yığının İLK pininin ilçesi alınıyordu (pin sırası `no`).
+ * Merkezdeki yığına sırası önde olan başka ilçeli bir il satırı girince (ör. bolu.json #6 "Mengen", kanvasta merkezde) hap o
+ * ilçenin adını alıyordu; yer listeye eklenince (tikli) yığından çıktığı için ad, gezide o yerin olup olmamasına göre
+ * değişiyordu ("5 Merkez" ↔ "6 Mengen"). Artık her yer sayılır; tek bir yer çoğunluğu çevirmez, sıra adı belirlemez.
+ */
+export function yiginAdiSec(
+  yerIdleri: readonly string[],
+  bolgeler: readonly { ad: string; yerler: readonly string[] }[],
+  yerler: readonly { place_id: string; ilce: string | null; no: number }[],
+): string {
+  const bolgesi = new Map<string, number>();
+  bolgeler.forEach((b, i) => {
+    for (const id of b.yerler) if (!bolgesi.has(id)) bolgesi.set(id, i);
+  });
+  const yerIle = new Map(yerler.map((y) => [y.place_id, y] as const));
+  type Oy = { ad: string; n: number; sira: number; no: number };
+  const oylar = new Map<string, Oy>();
+  for (const id of yerIdleri) {
+    const bi = bolgesi.get(id);
+    const y = yerIle.get(id);
+    const ad = bi !== undefined ? bolgeler[bi].ad : (y?.ilce ?? '').trim();
+    if (!ad) continue;
+    const anahtar = ad.toLocaleLowerCase('tr');
+    const sira = bi ?? Number.POSITIVE_INFINITY;
+    const no = y?.no ?? Number.POSITIVE_INFINITY;
+    const o = oylar.get(anahtar);
+    if (!o) oylar.set(anahtar, { ad, n: 1, sira, no });
+    else {
+      o.n += 1;
+      // Bölge adıyla ilçe adı aynıysa ("Merkez") bölgenin yazımı kalır.
+      if (bi !== undefined && sira < o.sira) o.ad = ad;
+      o.sira = Math.min(o.sira, sira);
+      o.no = Math.min(o.no, no);
+    }
+  }
+  const once = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
+  const merkezAnahtari = t('kesfet.v24.merkez').toLocaleLowerCase('tr');
+  const merkezde = (o: Oy) => (o.ad.toLocaleLowerCase('tr') === merkezAnahtari ? 0 : 1);
+  const [ilk] = [...oylar.values()].sort((a, b) => b.n - a.n || merkezde(a) - merkezde(b) || once(a.sira, b.sira) || once(a.no, b.no));
+  return ilk?.ad ?? '';
+}
+
 function yiginPin(kimlik: string, konum: Konum, ad: string, n: number, adsiz: boolean): HaritaPini {
   // Adsız hap ekran okuyucuda yalnız sayıyla ("6 yer, yakınlaştırmak için dokun"); "yer, 6 yer" değil.
   return yiginPini({ kimlik, konum, ad: adsiz ? yiginAdsizMetni() : ad, sayi: n, erisim: adsiz ? t('kesfet.v18.kumeEtiket', { n }) : t('kesfet.v32.kumeEtiket', { ad, n }) });
