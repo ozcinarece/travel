@@ -238,6 +238,17 @@ describe('#1011 · şehir merkezi tek bölge hapı (karar A: merkeze yalnız inc
     expect(adSayi(b)).toEqual([['Merkez', 9], ['Tepebaşı', 6]]);
   });
 
+  it('KK1 (öz-inceleme): otel başka ilçedeyken ince gruplar "Merkez" ilçesine katılır, başka ilçenin adı altına girmez', () => {
+    // Otel Ürgüp'te gibi: Ürgüp 7 yer 1 km'de, Merkez ilçesi 8 yer 10 km'de, Derinkuyu 2 yer 3 km'de.
+    const b = bolgeleriTuret([...ilce('Ürgüp', km(1), 7, 1), ...ilce('Merkez', km(10), 8, 8), ...ilce('Derinkuyu', km(-3), 2, 16)], VAN);
+    expect(adSayi(b)).toEqual([['Merkez', 10], ['Ürgüp', 7]]);
+  });
+
+  it('KK1: tam 6 yerli yakın grup ayrı kalır', () => {
+    const b = bolgeleriTuret([...ilce('A', km(1), 7, 1), ...ilce('B', km(4), 6, 8)], VAN);
+    expect(adSayi(b)).toEqual([['Merkez', 7], ['B', 6]]);
+  });
+
   it('KK1: 15 km sınırı tohumda: tohumu 14 km\'deki ince grup katılır, 16 km\'deki katılmaz', () => {
     const b = bolgeleriTuret([...ilce('A', km(2), 6, 1), ...ilce('D', km(14), 2, 7), ...ilce('C', km(-16), 2, 9), ...ilce('E', km(40), 6, 11)], VAN);
     expect(adSayi(b)).toEqual([['Merkez', 8], ['E', 6]]);

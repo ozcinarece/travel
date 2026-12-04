@@ -44,8 +44,8 @@ const konumlu = <T extends { lat: number | null; lng: number | null }>(y: T): y 
  * "Kayak Merkezi", "Kültür Merkezi" ad vermez); ilçe "Merkez" ise tohumu otel / merkeze en yakın parça (KK9: en yakın üye
  * değil, tohum); yoksa en önemli parça. Diğer parçalar en önemli yerlerinin adıyla (en çok 18 karakter, `kisaYerAdi`).
  * #1011 KK1 (karar A): `merkez` (otel ya da seyahat merkezi) varsa, tohumu `merkez`'e ≤ 15 km ve `enAz`'dan az yerli (ince)
- * gruplar, ilçe farkı gözetmeksizin tohumu merkeze en yakın gruba katılır (KK9: tohum mesafesi; önce kalın gruplar arasından,
- * yoksa ince olanlardan). Bu hedef grubun adı "Merkez" olur; birleşen grupta tohum ve sıra birleşenlerin en önemli yeri. 6 ve
+ * gruplar, ilçe farkı gözetmeksizin tohumu merkeze en yakın gruba katılır (KK9: tohum mesafesi; "Merkez" ilçe adlı grup ≤ 15 km
+ * ise o, yoksa önce kalın gruplar arasından, yoksa ince olanlardan). Bu hedef grubun adı "Merkez" olur; birleşen grupta tohum ve sıra birleşenlerin en önemli yeri. 6 ve
  * daha çok yerli gruplar ayrı kalır (Nevşehir: Merkez · Ürgüp · Avanos). KK2: `merkez` yoksa birleşim yok. Listede "Merkez"
  * adını ilçe adı olarak taşıyan başka bir grup varsa (otel başka ilçede) hedef grup ad çakışmasın diye kendi adını korur.
  * #975 / #1011 KK3: `enAz` (varsayılan `EN_AZ_BOLGE_YERI`) konumlu yerden ince grup birleşimden SONRA, 6 sınırından ÖNCE
@@ -84,7 +84,9 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, 
   // KK1 · KK9: tohumu merkeze ≤ 15 km gruplardan hedef = tohumu en yakın kalın grup, yoksa en yakın ince grup; yakın ince
   // gruplar ilçe farkı gözetmeksizin hedefe katılır. Kalın gruplar ayrı kalır. KK2: merkez yoksa `yakinlar` boş.
   const yakinlar = gruplar.filter((g) => tohumUzakligi(g) <= BOLGE_AYRIM_M);
-  const hedef = enYakin(yakinlar.filter((g) => g.uyeler.length >= enAz)) ?? enYakin(yakinlar);
+  // Öz-inceleme: "Merkez" ilçe adını taşıyan grup yakındaysa hedef odur (ince gruplar başka ilçenin adı altına girmesin).
+  const merkezIlcesi = yakinlar.find((g) => g.ilceAdli && merkezAdi(g.ilce));
+  const hedef = merkezIlcesi ?? enYakin(yakinlar.filter((g) => g.uyeler.length >= enAz)) ?? enYakin(yakinlar);
   if (hedef) {
     const katilanlar = yakinlar.filter((g) => g !== hedef && g.uyeler.length < enAz);
     hedef.uyeler = [hedef, ...katilanlar].flatMap((g) => g.uyeler).sort((a, b) => a.no - b.no);
