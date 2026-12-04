@@ -107,6 +107,57 @@ export function gunKartiDeseni(n, { kartEtiket, gunNo, gunBaslik }) {
   return new RegExp(`^${sablonDeseni(kartEtiket, { baslik, alt: '.+' })}$`);
 }
 
+/**
+ * @typedef {{ secili: string | null; imza: string }} SekmeDurumu
+ *   secili: öğenin `aria-selected` özniteliği (yoksa null); imza: sekmenin ve içindekilerin seçimle değişen görünümü (yazı
+ *   rengi, yazı ailesi ve kalınlığı, zemin, alt çizgi; metin ve ölçü girmez). `sekmeDurumlari` (senaryolar.spec.ts) okur.
+ */
+
+/**
+ * #1021 (koşu 8, adım 24 ve 31): sekme listesinde seçili olanın sırası. Uygulama seçimi `accessibilityState.selected` ile
+ * verir; react-native-web 0.21 bunu DOM'a `aria-selected` olarak yazmaz (yalnız `aria-selected` / `accessibilitySelected`
+ * prop'unu yazar). Web'de seçili sekme bu yüzden yalnız görünümünden ayrılır: kategori sekmesinde (`Sekme`) koyu ve kalın
+ * yazı + alt çizgi, Çanta'da (`CantaSekmeleri`) koyu ve kalın yazı + altında çizgi öğesi. Öznitelik varsa o okunur; yoksa
+ * görünümü ötekilerden ayrılan tek sekme seçilidir (en az 3 sekme: ikide hangisinin seçili olduğu görünümden ayrılamaz).
+ * Bilinmiyorsa null.
+ * @param {readonly SekmeDurumu[]} sekmeler
+ * @returns {number | null}
+ */
+export function seciliSekme(sekmeler) {
+  const oznitelikli = sekmeler.findIndex((s) => s.secili === 'true');
+  if (oznitelikli >= 0) return oznitelikli;
+  if (sekmeler.some((s) => s.secili != null)) return null;
+  if (sekmeler.length < 3) return null;
+  const sayilar = new Map();
+  for (const s of sekmeler) sayilar.set(s.imza, (sayilar.get(s.imza) ?? 0) + 1);
+  if (sayilar.size !== 2) return null;
+  const tek = sekmeler.findIndex((s) => sayilar.get(s.imza) === 1);
+  return tek >= 0 && sayilar.get(sekmeler[(tek + 1) % sekmeler.length].imza) === sekmeler.length - 1 ? tek : null;
+}
+
+/**
+ * #1021 (koşu 8): `hedef` sekmesine dokunduktan sonra seçim ona geçti mi. Öznitelik varsa `aria-selected="true"` beklenir.
+ * Yoksa görünüm yer değiştirmeli: hedef, dokunuştan önce seçili olan `eski` sekmenin görünümünü almalı ve eski sekme o
+ * görünümü bırakmalı. Sekme ekranda seçili görünmüyorsa (ürün dokunuşa tepki vermediyse) tamam değildir.
+ * @param {readonly SekmeDurumu[]} once dokunuştan önce
+ * @param {readonly SekmeDurumu[]} sonra dokunuştan sonra
+ * @param {number} hedef dokunulan sekmenin sırası
+ * @param {number | null} eski dokunuştan önce seçili sekmenin sırası
+ * @returns {{ tamam: boolean; neden: string }}
+ */
+export function secimGecti(once, sonra, hedef, eski) {
+  if (sonra.length !== once.length) return { tamam: false, neden: `sekme sayısı değişti (${once.length} → ${sonra.length})` };
+  const h = sonra[hedef];
+  if (!h) return { tamam: false, neden: 'dokunulan sekme yok' };
+  if (h.secili != null) return { tamam: h.secili === 'true', neden: h.secili === 'true' ? 'aria-selected' : 'aria-selected true olmadı' };
+  if (eski == null || eski === hedef || !once[eski] || !once[hedef]) return { tamam: false, neden: 'önceki seçili sekme bilinmiyor' };
+  if (once[eski].imza === once[hedef].imza) return { tamam: false, neden: 'dokunuştan önce seçili sekme görünümden ayrılmıyordu' };
+  if (h.imza === once[hedef].imza) return { tamam: false, neden: 'dokunulan sekmenin görünümü değişmedi' };
+  if (h.imza !== once[eski].imza) return { tamam: false, neden: 'dokunulan sekme seçili görünümü almadı' };
+  if (sonra[eski].imza === once[eski].imza) return { tamam: false, neden: 'önceki sekme hâlâ seçili görünüyor' };
+  return { tamam: true, neden: 'görünüm (yazı ve alt çizgi) dokunulan sekmeye geçti' };
+}
+
 /** Uygulamanın hata sınırı (`HataSiniri.tsx`) konsola `hata-siniri` önekiyle yazar (`hataBildir`). */
 export const HATA_SINIRI_ONEKI = 'hata-siniri';
 
