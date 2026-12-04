@@ -1,7 +1,7 @@
 {
   "il": "Ordu",
   "slug": "ordu",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -74,7 +74,8 @@
       ],
       "ilce": "Altınordu",
       "merkeze_km": 1,
-      "neden": "1896 yapımı üç katlı taş konak; boyalı ahşap tavan ve taş balkonlar müze olarak gezilir"
+      "neden": "1896 yapımı üç katlı taş konak; boyalı ahşap tavan ve taş balkonlar müze olarak gezilir",
+      "place_id": "ChIJ-RfxfUggY0ARm2ROmACVfMg"
     },
     {
       "sira": 7,
@@ -122,18 +123,20 @@
       ],
       "ilce": "Altınordu",
       "merkeze_km": 1,
-      "neden": "Sahildeki istasyondan Boztepe'ye çıkan kabinli hat; yürüyüş ya da araç gerektirmez"
+      "neden": "Sahildeki istasyondan Boztepe'ye çıkan kabinli hat; yürüyüş ya da araç gerektirmez",
+      "place_id": "ChIJeaLyfWsgY0ARvNOBOiKpqWI"
     },
     {
       "sira": 11,
-      "ad": "Ordu pidesi (Ordu yağlısı)",
+      "ad": "Meşhur Pide",
       "kategori": "yemek",
       "amaclar": [
         "lezzet"
       ],
       "ilce": "Altınordu",
-      "merkeze_km": 0,
-      "neden": "Yarı açık pişen kıymalı, peynirli ya da kuşbaşılı pide; coğrafi işaretli"
+      "merkeze_km": 1,
+      "neden": "Düz Mahalle'de eski usul Ordu pidesi; kıymalı kaşarlı ya da kavurmalı olanı dene",
+      "place_id": "ChIJZypTKDggY0AR1YyGVTk1a6Q"
     },
     {
       "sira": 12,
@@ -190,7 +193,8 @@
       ],
       "ilce": "Altınordu",
       "merkeze_km": 1,
-      "neden": "Rum kilisesi olarak yapılmış, sonra cezaevi olmuş bina; bugün konser ve sergi mekânı"
+      "neden": "Rum kilisesi olarak yapılmış, sonra cezaevi olmuş bina; bugün konser ve sergi mekânı",
+      "place_id": "ChIJKYVLUjwgY0ARnt96xnJfb9M"
     },
     {
       "sira": 17,
@@ -202,7 +206,8 @@
       ],
       "ilce": "Altınordu",
       "merkeze_km": 1,
-      "neden": "Kurtuluş Savaşı'nda cephane taşıyan geminin sahilde kurulan gerçek boyutlu kopyası"
+      "neden": "Kurtuluş Savaşı'nda cephane taşıyan geminin sahilde kurulan gerçek boyutlu kopyası",
+      "place_id": "ChIJbfOaLGUhY0ARlfFvWlSquCA"
     },
     {
       "sira": 18,
@@ -262,7 +267,8 @@
       ],
       "ilce": "Altınordu",
       "merkeze_km": 1,
-      "neden": "Kahraman Sağra Konağı'nda fındığın bahçeden sofraya yolculuğu ve eski hasat aletleri"
+      "neden": "Kahraman Sağra Konağı'nda fındığın bahçeden sofraya yolculuğu ve eski hasat aletleri",
+      "place_id": "ChIJN7FMciwhY0ARyWtuOofjyfA"
     },
     {
       "sira": 23,
@@ -345,6 +351,55 @@
       "neden": "Şehrin ilk yerleşim yeri sayılan kıyı tepesi; Bizans gözetleme kulesi kalıntısı",
       "osm": "node/11081214190",
       "place_id": "ChIJswSJm3UfY0ARxt4sYerogls"
+    },
+    {
+      "sira": 30,
+      "ad": "Aktaşlar Pide Çarşı",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Altınordu",
+      "merkeze_km": 1,
+      "neden": "Şarkiye'de 1981'den beri açık pideci; kuşbaşılı pideyi küçük boy da yapıyorlar",
+      "place_id": "ChIJEQwfgjcgY0ARKzqFCr3_Jsk"
+    },
+    {
+      "sira": 31,
+      "ad": "Atik İsmail Paşa Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Altınordu",
+      "merkeze_km": 1,
+      "neden": "İlki 1770'te ahşaptan yapılmış, 1802'de yeniden kurulan cami; minaresi çift şerefeli",
+      "place_id": "ChIJSa3SIgAhY0ARppuC4UXt2-U"
+    },
+    {
+      "sira": 32,
+      "ad": "Osman Paşa Şadırvanı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Altınordu",
+      "merkeze_km": 1,
+      "neden": "1842'de Hazinedarzade Osman Paşa'nın yaptırdığı, uzun sütunlarıyla bilinen şadırvan",
+      "place_id": "ChIJxXVKeOQhY0ARq9Vh7R_w0xg"
+    },
+    {
+      "sira": 33,
+      "ad": "Ters Ev",
+      "kategori": "aktivite",
+      "amaclar": [
+        "cocuklu"
+      ],
+      "ilce": "Altınordu",
+      "merkeze_km": 1,
+      "neden": "Atatürk Bulvarı'nda 2019'da açılan, eşyaları tavana asılı iki katlı ters ev; fotoğraf için",
+      "place_id": "ChIJwbyne4ghY0ARlZKB6fAJKRA"
     }
   ]
 }
