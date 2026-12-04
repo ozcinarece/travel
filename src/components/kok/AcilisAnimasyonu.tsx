@@ -86,6 +86,10 @@ export function AcilisAnimasyonu({ yuklendi, onBasladi, onBitti }: AcilisKatmani
   const cikisSigortasi = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bittiIsaretle = () => {
     animasyonBittiRef.current = true;
+    if (cizimSigortasi.current) {
+      clearTimeout(cizimSigortasi.current);
+      cizimSigortasi.current = null;
+    }
     setAnimasyonBitti(true);
   };
   useEffect(

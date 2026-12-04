@@ -9,6 +9,7 @@ import { AcilisAnimasyonu } from '@/components/kok/AcilisAnimasyonu';
 import { AcilisKapisi, acilisDurumunuSifirla } from '@/components/kok/KokKabugu';
 import { CIKIS_SIGORTASI, CIZIM_SIGORTASI } from '@/components/kok/sigorta';
 import { HataSiniri } from '@/components/ui/HataSiniri';
+import { SURE } from '@/ui/hareketTemel';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: jest.fn(), hataBildir: jest.fn() }));
@@ -42,8 +43,10 @@ jest.mock('react-native-reanimated', () => {
     ...gercek,
     useReducedMotion: () => false,
     withTiming: (deger: number, ayar: { duration?: number } | undefined, cb?: (tamam: boolean) => void) => {
-      // Çıkış solması 200 ms (SURE.kapanis); çizim 2050 ms. Nokta girişleri geri çağrısız.
-      const tur = ayar?.duration === 200 ? mockCikis : mockCizim;
+      // Çıkış solması SURE.kapanis (200 ms); çizim 2050 ms. Nokta girişleri geri çağrısız.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const kapanis = (require('@/ui/hareketTemel') as typeof import('@/ui/hareketTemel')).SURE.kapanis;
+      const tur = ayar?.duration === kapanis ? mockCikis : mockCizim;
       if (tur === 'tamam') cb?.(true);
       else if (tur === 'iptal') cb?.(false);
       return deger;
@@ -135,6 +138,32 @@ describe('#1185 KK1: sigorta süresi', () => {
     act(() => jest.advanceTimersByTime(1));
     expect(screen.queryByTestId('acilis-animasyonu', gizliDahil)).toBeNull();
     expect(uygulamaGizli()).toBe(false);
+  });
+
+  it('yavaş yüklemede (çizim geri çağrısı geldi) sigorta solmayı atlamaz: katman hazır olunca solarak kalkar', () => {
+    mockCikis = 'yok';
+    mockFontlar = false;
+    const { rerender } = render(<Kapi />);
+    act(() => katmaniYerlestir());
+    // Çizim normal bitti; uygulama sigorta süresinden sonra da hazır değil.
+    act(() => jest.advanceTimersByTime(CIZIM_SIGORTASI + 1000));
+    expect(screen.getByTestId('acilis-animasyonu')).toBeTruthy();
+    mockFontlar = true;
+    rerender(<Kapi />);
+    // `zorla` dalı tetiklenseydi katman hemen kalkardı; solma başladı, katman solma sigortasına kadar durur.
+    const gizliDahil = { includeHiddenElements: true } as const;
+    expect(screen.getByTestId('acilis-animasyonu', gizliDahil)).toBeTruthy();
+    act(() => jest.advanceTimersByTime(CIKIS_SIGORTASI));
+    expect(screen.queryByTestId('acilis-animasyonu', gizliDahil)).toBeNull();
+  });
+
+  it('çizim geri çağrısı gelince çizim sigortası temizlenir (bekleyen zamanlayıcı kalmaz)', () => {
+    mockFontlar = false;
+    render(<Kapi />);
+    act(() => katmaniYerlestir());
+    // Yalnız kapının "başlamadıysa kapat" zamanlayıcısı kalabilir; katmanınki temizlendi.
+    expect(jest.getTimerCount()).toBeLessThanOrEqual(1);
+    expect(SURE.kapanis + 1500).toBe(CIKIS_SIGORTASI);
   });
 
   it('normal akışta sigorta bir şey yapmaz; katman kalkınca zamanlayıcı kalmaz', () => {
