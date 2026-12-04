@@ -1471,7 +1471,7 @@
     "kapaliGun": "{gun} kapalı",
     "baskaGuneTasi": "Başka güne taşı",
     "baskaGuneTasiBag": "Başka güne taşı ›",
-    "kapaliTasiEtiket": "{uyari}. Başka güne taşı",
+    "baskaGuneTasiIpucu": "Taşımak için eylemler menüsünü aç",
     "nedenBuGun": {
       "kapali": "Kapalı olduğu için {n}. güne",
       "kapaliYakin": "Kapalı olduğu için {n}. güne, yakınındaki {ad} ile",

@@ -351,7 +351,9 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
     if (a.tur === 'yemek') return sekme('kesfet', { cip: 'yemek' });
     if (a.tur === 'harcamaKapat') return bakiyeler();
     if (a.tur === 'paylas') return setPaylasimKaynagi('siradaki_adim');
-    return plan({ gun: '1' });
+    // #1106 KK4: "Yarın başlıyor" (1. gün gelecekte) gün kartıyla aynı yolu açar: düzenleme görünümü. 1. gün bugünse Plan
+    // `duzenle`'yi yok sayar ve gün detayını açar (#1089 KK2, `program.tsx` `duzenlemeIstegi`).
+    return plan({ gun: '1', duzenle: '1' });
   };
   const adimMetni = (a: SiradakiAdim): { baslik: string; alt: string | null; dugme: string } => {
     if (a.tur === 'planKur')
