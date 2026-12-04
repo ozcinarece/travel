@@ -76,6 +76,26 @@ function ortayaUzakliklar(girdi: HaritaPini[], a: Ayrisma): number[] {
   });
 }
 
+/**
+ * #1101: yığından çıkan seçili pin için 52 pt içinde (yerinde; 13 / 26 / 39 / 52 pt'de 16 yön) seçimden önceki komşulardan ≥ 26 pt
+ * uzak, seçili kutusu kendi yığın hapı dışındaki hiçbir hapa binmeyen bir aday var mı? (Kendi hapı seçimde kayar.)
+ */
+function yakindaUygunYerVar(temel: Ayrisma, a: Ayrisma, secili: string): boolean {
+  const kendiHapi = [...temel.uyeler.entries()].find(([, u]) => u.some((p) => p.id === secili))![0];
+  const s = a.pinler.find((p) => p.id === secili && p.tur === 'kategori')!;
+  const g = ekran(a.pinler.find((p) => p.id === `k:${secili}`)!);
+  const komsular = temel.pinler.filter((p) => p.tur === 'kategori' && p.id !== secili).map(ekran);
+  const haplar = temel.pinler.filter((p) => p.tur === 'bolge' && p.id !== kendiHapi).map((p) => kutu(p));
+  const sk = kategoriSeciliKutusu(s);
+  const yonler = [180, 0, 270, 90, 225, 315, 135, 45, 202.5, 337.5, 157.5, 22.5, 247.5, 292.5, 112.5, 67.5];
+  const adaylar = [{ x: 0, y: 0 }, ...[13, 26, 39, 52].flatMap((r) => yonler.map((aci) => ({ x: r * Math.cos((aci * Math.PI) / 180), y: r * Math.sin((aci * Math.PI) / 180) })))];
+  return adaylar.some((o) => {
+    const n = { x: g.x + o.x, y: g.y + o.y };
+    const sKutu = { x1: n.x - sk.sol, y1: n.y - sk.yari, x2: n.x + sk.sag, y2: n.y + sk.yari };
+    return komsular.every((m) => Math.hypot(m.x - n.x, m.y - n.y) >= CAKISMA_PX + 0.5) && !haplar.some((h) => cakisir(h, sKutu));
+  });
+}
+
 describe('#1093 KK1–KK2: kalabalık tikli pinler halkaya yerleşir', () => {
   it('KK3 sabit örnek (Ürün): 5 tikli pin t0(9,3) t1(1,4) t2(4,7) t3(2,1) t4(6,7) — eskiden 2,5 pt; şimdi merkez + 26 pt halkada, hepsi ≥ 26 pt', () => {
     const girdi = [pt(9, 3), pt(1, 4), pt(4, 7), pt(2, 1), pt(6, 7)].map((k, i) => pin(`t${i}`, k, TIK));
@@ -204,6 +224,8 @@ describe('#1093 KK4: seçili pinin kutusu (daire + ad hapı) yığın haplarına
     let enDerin = 0;
     let yerindeBinen = 0;
     let uzunKayma = 0;
+    let seciliUzun = 0;
+    let gerekcesizUzun = 0;
     let enUzun = 0;
     let seciliYakin = 0;
     for (let deneme = 0; deneme < 1000; deneme += 1) {
@@ -215,14 +237,22 @@ describe('#1093 KK4: seçili pinin kutusu (daire + ad hapı) yığın haplarına
       const secili = girdi[Math.floor(rastgele() * n)].id;
       const a = seciliyiAyir(temel, secili);
       expect(cakismalar(a, secili)).toBe(0);
+      const yigindanCikti = yigindaMi(temel, secili);
       let uzun = false;
       for (const p of [...temel.pinler, ...a.pinler]) {
         if (!p.kuyruk) continue;
         const u = Math.hypot(p.kuyruk.dx, p.kuyruk.dy);
         enUzun = Math.max(enUzun, u);
+        // #1101: yığından çıkan seçili pinin kayması aşağıda ayrıca denetlenir.
+        if (yigindanCikti && p.id === `k:${secili}`) continue;
         if (u > HALKA_EN_COK_KAYMA + 0.05) uzun = true;
       }
       if (uzun) uzunKayma += 1;
+      const seciliKuyruk = a.pinler.find((p) => p.id === `k:${secili}`)?.kuyruk;
+      if (yigindanCikti && seciliKuyruk && Math.hypot(seciliKuyruk.dx, seciliKuyruk.dy) > HALKA_EN_COK_KAYMA + 0.05) {
+        seciliUzun += 1;
+        if (yakindaUygunYerVar(temel, a, secili)) gerekcesizUzun += 1;
+      }
       const s = a.pinler.find((p) => p.id === secili && p.tur === 'kategori');
       if (!s) continue;
       const yigindan = yigindaMi(temel, secili);
@@ -238,11 +268,14 @@ describe('#1093 KK4: seçili pinin kutusu (daire + ad hapı) yığın haplarına
     }
     expect(enDerin).toBeLessThanOrEqual(SECILI_HAP_ORTUSME_EN_COK);
     // Ölçüm (bu tohum): 52 pt içinde boş yer hiç olmayan kalabalıkta (ör. 20 pt kutuda 17 tikli + hap) pinler üst üste binmesin diye
-    // ızgara büyür; kayma kodda en çok 104 pt (`KAYMA_EN_COK`). Yığından çıkan seçili pin yer yoksa komşusuna 26 pt'den yakın
-    // kalabilir (#1101).
+    // ızgara büyür; kayma kodda en çok 104 pt (`KAYMA_EN_COK`).
     expect(uzunKayma).toBeLessThanOrEqual(30);
     expect(enUzun).toBeLessThanOrEqual(KAYMA_EN_COK + 0.05);
-    expect(seciliYakin).toBeLessThanOrEqual(40);
+    // #1101 KK2: yığından çıkan seçili pin komşusuna 26 pt'den yakın kalmaz (eskiden 26 / 1000; şimdi 0). KK1 · KK4: 52 pt'den uzağa
+    // (en çok 104 pt) yalnız 52 pt içinde komşulardan ≥ 26 pt uzak, seçili kutusu öbür haplara binmeyen yer yoksa gider.
+    expect(seciliYakin).toBeLessThanOrEqual(5);
+    expect(seciliUzun).toBeGreaterThan(0);
+    expect(gerekcesizUzun).toBe(0);
     expect(yerindeBinen).toBe(0);
   });
 });

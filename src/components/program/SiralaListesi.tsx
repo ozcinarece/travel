@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type PanResponderInstance } from 'react-native';
 
+import { baskaGuneTasiIpucu } from '@/components/plan/tasiIpucu';
 import { SayfaKaydirmasi, useSayfaKaydirma, useSayfaKilidi } from '@/components/ui/sayfaCekme';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
@@ -319,7 +320,8 @@ function SiraSatiri({
         // "Başka güne taşı" satırın özel eylemi ve ipucu (#582 deseni, `PlanListesi`).
         accessibilityLabel={satir.kapali ? okunurAyrac([satir.saat, satir.ad, satir.alt, satir.kapaliUzun ?? satir.kapali].filter(Boolean).join(', ')) : undefined}
         accessibilityActions={tasi ? [{ name: TASI_EYLEMI, label: t('plan.baskaGuneTasi') }] : undefined}
-        accessibilityHint={tasi ? t('plan.baskaGuneTasi') : undefined}
+        // #1096 KK2: ipucu eylemin adını tekrarlamaz, eyleme nasıl ulaşılacağını tarif eder; #1122 KK1: TalkBack ve VoiceOver için ayrı metin.
+        accessibilityHint={tasi ? baskaGuneTasiIpucu() : undefined}
         onAccessibilityAction={
           tasi
             ? (e) => {
@@ -370,9 +372,12 @@ function SiraSatiri({
                 <>
                   <Text style={[s.alt, s.altUyarili, s.sabit]}>{' · '}</Text>
                   {/* Plan gün detayındaki bağlantının aynısı (`PlanListesi`): dokunma alanı hitSlop ile 44 pt. */}
+                  {/* #1096 KK1: ekran okuyucu bağlantıya ayrıca odaklanmaz; satırın özel eylemi yeterli (çift odak yok). */}
                   <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('plan.kapaliTasiEtiket', { uyari: satir.kapaliUzun ?? satir.kapali })}
+                    testID={`baskaGuneTasi:${satir.id}`}
+                    accessible={false}
+                    focusable={false}
+                    importantForAccessibility="no"
                     onPress={tasi}
                     hitSlop={TASI_HITSLOP}
                     style={s.sabit}>

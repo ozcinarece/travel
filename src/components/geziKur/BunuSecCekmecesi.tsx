@@ -10,7 +10,7 @@
 // uygulama içi davet gittiyse önce "{Gezi} hazır" çekmecesi, onun "Geziye git"i de "Planın hazır"ı açar.
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { DavetGonderildi } from '@/components/davet/DavetGonderildi';
@@ -282,9 +282,20 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
  * KK6 · KK-ek1: "Kimlerle?" satırı — son gezilen arkadaşlar (40 pt yuvarlak, en çok 3; seçili olan Mandalina halka + tik;
  * dokunma alanı 44 pt) ve isteğe bağlı "+" (davet linki). Sihirbaz da aynı satırı kullanır ("+" yok).
  */
-export function KimlerleSatiri({ kimlerle, davet, onDavet }: { kimlerle: Pick<Kimlerle, 'kisiler' | 'secili' | 'degistir'>; davet?: boolean; onDavet?: () => void }) {
+export function KimlerleSatiri({
+  kimlerle,
+  davet,
+  onDavet,
+  stil,
+}: {
+  kimlerle: Pick<Kimlerle, 'kisiler' | 'secili' | 'degistir'>;
+  davet?: boolean;
+  onDavet?: () => void;
+  /** #1095: "Seyahatime al"da üst boşluk sayfanın aralığından gelir. */
+  stil?: StyleProp<ViewStyle>;
+}) {
   return (
-    <View style={s.kimler}>
+    <View style={[s.kimler, stil]}>
       <Text style={[s.bolum, { marginRight: 4 }]}>{t('geziKur.kimlerle')}</Text>
       {kimlerle.kisiler.map((k) => {
         const sec = kimlerle.secili.has(k.id);

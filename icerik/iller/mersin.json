@@ -1,7 +1,7 @@
 {
   "il": "Mersin",
   "slug": "mersin",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-03",
   "oneriler": [
     {
       "sira": 1,
@@ -269,39 +269,18 @@
     },
     {
       "sira": 21,
-      "ad": "Kerebiç",
+      "ad": "Kerebiççi Hayri Usta",
       "kategori": "tatli_kahve",
       "amaclar": [
         "lezzet"
       ],
       "ilce": "Akdeniz",
-      "merkeze_km": 0,
-      "neden": "İrmikli hamur cevizle doldurulur; üstüne çöven kökünden çırpılmış beyaz köpük konur."
+      "merkeze_km": 1,
+      "neden": "Adını kerebiçten alan tatlıcı; fıstıklı irmik kurabiyesi çöven köpüğüyle gelir",
+      "osm": "node/7014689198"
     },
     {
       "sira": 22,
-      "ad": "Tarsus humusu",
-      "kategori": "yemek",
-      "amaclar": [
-        "lezzet"
-      ],
-      "ilce": "Tarsus",
-      "merkeze_km": 27,
-      "neden": "Tarsus'ta ana yemek: sıcak, tereyağlı ve kimyonlu gelir; isteyene üstü pastırmalı."
-    },
-    {
-      "sira": 23,
-      "ad": "Batırık",
-      "kategori": "yemek",
-      "amaclar": [
-        "lezzet"
-      ],
-      "ilce": "Akdeniz",
-      "merkeze_km": 0,
-      "neden": "İnce bulgur, domates, salça ve yeşillikle yapılan sulu, soğuk Mersin mezesi."
-    },
-    {
-      "sira": 24,
       "ad": "Kelenderis Antik Kenti",
       "kategori": "tarih",
       "amaclar": [
@@ -313,7 +292,7 @@
       "osm": "way/330459586"
     },
     {
-      "sira": 25,
+      "sira": 23,
       "ad": "Elaiussa Sebaste",
       "kategori": "tarih",
       "amaclar": [
@@ -326,7 +305,7 @@
       "osm": "way/278146315"
     },
     {
-      "sira": 26,
+      "sira": 24,
       "ad": "Adamkayalar",
       "kategori": "tarih",
       "amaclar": [
@@ -339,7 +318,7 @@
       "osm": "node/1757257688"
     },
     {
-      "sira": 27,
+      "sira": 25,
       "ad": "Lamas Kanyonu",
       "kategori": "aktivite",
       "amaclar": [
@@ -351,7 +330,7 @@
       "osm": "node/13202132467"
     },
     {
-      "sira": 28,
+      "sira": 26,
       "ad": "Mersin Deniz Müzesi",
       "kategori": "muze",
       "amaclar": [
@@ -365,7 +344,7 @@
       "place_id": "ChIJn9YdeVfzJxUR6-dxOVNQff0"
     },
     {
-      "sira": 29,
+      "sira": 27,
       "ad": "Gözne Kalesi",
       "kategori": "manzara",
       "amaclar": [
@@ -379,7 +358,7 @@
       "place_id": "ChIJIUaZwjn5JxURLX_8gqZUw-U"
     },
     {
-      "sira": 30,
+      "sira": 28,
       "ad": "Namrun Kalesi",
       "kategori": "tarih",
       "amaclar": [
@@ -393,7 +372,7 @@
       "place_id": "ChIJ57MZLAsEKBURMjpUnnM9S5A"
     },
     {
-      "sira": 31,
+      "sira": 29,
       "ad": "Zevzek Tepesi Seyir Terası",
       "kategori": "manzara",
       "amaclar": [
@@ -406,7 +385,7 @@
       "osm": "node/13096130260"
     },
     {
-      "sira": 32,
+      "sira": 30,
       "ad": "Gülek Kalesi",
       "kategori": "manzara",
       "amaclar": [
@@ -420,19 +399,20 @@
       "place_id": "ChIJ9cLAtzYUKBURAHsiU5CJP_A"
     },
     {
-      "sira": 33,
-      "ad": "Mersin Sahil Yolu",
+      "sira": 31,
+      "ad": "Atatürk Parkı ve sahil yolu",
       "kategori": "aktivite",
       "amaclar": [
         "yavas",
         "cocuklu"
       ],
-      "ilce": "Yenişehir",
-      "merkeze_km": 3,
-      "neden": "Akdeniz ilçesinden Mezitli yönüne kıyı boyunca uzanan yürüyüş ve bisiklet yolu."
+      "ilce": "Akdeniz",
+      "merkeze_km": 1,
+      "neden": "2000'de açılan kıyı parkı; Refah Şehitleri Anıtı ve açık hava tiyatrosu içinde",
+      "osm": "relation/3917705"
     },
     {
-      "sira": 34,
+      "sira": 32,
       "ad": "Kızkalesi sahili ve deniz kalesine geçiş",
       "kategori": "aktivite",
       "amaclar": [
@@ -445,7 +425,7 @@
       "osm": "node/10255318209"
     },
     {
-      "sira": 35,
+      "sira": 33,
       "ad": "Bici bici",
       "kategori": "tatli_kahve",
       "amaclar": [
@@ -457,7 +437,7 @@
       "neden": "Nişasta pelteği rendelenmiş buzun üstünde; gül şurubu ve pudra şekeriyle yaz tatlısı."
     },
     {
-      "sira": 36,
+      "sira": 34,
       "ad": "Anamur kumsalı",
       "kategori": "doga",
       "amaclar": [
@@ -469,7 +449,7 @@
       "neden": "Mamure ile Anemurium arasındaki uzun kumsal; deniz kaplumbağalarının yumurtlama alanı."
     },
     {
-      "sira": 37,
+      "sira": 35,
       "ad": "Mut Kalesi",
       "kategori": "tarih",
       "amaclar": [
@@ -482,7 +462,7 @@
       "place_id": "ChIJ1QboUtJs2RQR8vw2R91Jx1Y"
     },
     {
-      "sira": 38,
+      "sira": 36,
       "ad": "Softa Kalesi",
       "kategori": "tarih",
       "amaclar": [
@@ -496,7 +476,7 @@
       "place_id": "ChIJrQBXgsEe3BQRO2AnqNiLK7g"
     },
     {
-      "sira": 39,
+      "sira": 37,
       "ad": "Astım Mağarası",
       "kategori": "doga",
       "amaclar": [
@@ -507,7 +487,7 @@
       "neden": "Cennet obruğunun yakınında damlataşlı mağara; nemli havası astıma iyi gelir diye bilinir."
     },
     {
-      "sira": 40,
+      "sira": 38,
       "ad": "Anamur Müzesi",
       "kategori": "muze",
       "amaclar": [
@@ -520,7 +500,7 @@
       "place_id": "ChIJ1XlEtKnzJxURcqHPqb_Qb6E"
     },
     {
-      "sira": 41,
+      "sira": 39,
       "ad": "Taşucu Amfora Müzesi",
       "kategori": "muze",
       "amaclar": [
@@ -533,7 +513,7 @@
       "place_id": "ChIJ9ReKJFPZ2BQRtUu8LDsP8is"
     },
     {
-      "sira": 42,
+      "sira": 40,
       "ad": "Kırkkaşık Bedesteni",
       "kategori": "tarih",
       "amaclar": [
@@ -547,7 +527,7 @@
       "place_id": "ChIJK-yEFWbeJxUR9cFzFREtH8Y"
     },
     {
-      "sira": 43,
+      "sira": 41,
       "ad": "Danyal Peygamber Makamı (Makam Camii)",
       "kategori": "tarih",
       "amaclar": [
@@ -558,6 +538,119 @@
       "neden": "Danyal Peygamber'in yattığı anlatılan türbe; Berdan kıyısındaki caminin altında.",
       "osm": "way/376520800",
       "place_id": "ChIJb76Vs2feJxURpDJtImyW0hY"
+    },
+    {
+      "sira": 42,
+      "ad": "Yumuktepe Höyüğü",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Toroslar",
+      "merkeze_km": 3,
+      "neden": "Şehrin içinde kalan höyük; Neolitik'ten bu yana üst üste yerleşim katmanı taşıyor",
+      "osm": "way/183183252"
+    },
+    {
+      "sira": 43,
+      "ad": "Mersin Kent Tarihi Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Akdeniz",
+      "merkeze_km": 0,
+      "neden": "2010'da açılan özel müze; 150 yıllık restore bir evde kentin liman geçmişi",
+      "osm": "node/8315417318"
+    },
+    {
+      "sira": 44,
+      "ad": "Mersin Atatürk Evi Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Akdeniz",
+      "merkeze_km": 1,
+      "neden": "Atatürk'ün 1925'teki Mersin ziyaretinde kaldığı ev; bugün müze",
+      "osm": "way/473703078"
+    },
+    {
+      "sira": 45,
+      "ad": "Mersin Eski Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Akdeniz",
+      "merkeze_km": 0,
+      "neden": "Çarşının ortasındaki Osmanlı dönemi cami; yapım tarihi kesin bilinmiyor",
+      "osm": "way/396129316"
+    },
+    {
+      "sira": 46,
+      "ad": "Mersin Latin Katolik Kilisesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Akdeniz",
+      "merkeze_km": 0,
+      "neden": "Çarşı yakınındaki Katolik kilisesi; liman kentinin Levanten geçmişinden bir iz",
+      "osm": "way/309924607"
+    },
+    {
+      "sira": 47,
+      "ad": "Memoş Tantuni",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Yenişehir",
+      "merkeze_km": 2,
+      "neden": "Şehrin bilinen tantuncularından; sacda pişen dana eti lavaşa sarılır",
+      "osm": "node/9669709185"
+    },
+    {
+      "sira": 48,
+      "ad": "Karaduvar Tarihi Su Kemeri",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Akdeniz",
+      "merkeze_km": 6,
+      "neden": "Karaduvar'da ayakta kalan eski su kemeri; doğu kıyı yolunda kısa bir sapma",
+      "osm": "way/951902450"
+    },
+    {
+      "sira": 49,
+      "ad": "Gelincik Tepesi",
+      "kategori": "manzara",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Toroslar",
+      "merkeze_km": 11,
+      "neden": "Toros eteğinde körfeze bakan tepe; yamaç paraşütü buradan kalkıyor",
+      "osm": "node/13329936299"
+    },
+    {
+      "sira": 50,
+      "ad": "Mersin Marina",
+      "kategori": "aktivite",
+      "amaclar": [
+        "yavas",
+        "gece",
+        "cocuklu"
+      ],
+      "ilce": "Yenişehir",
+      "merkeze_km": 5,
+      "neden": "2011'de açılan yat limanı; iskele boyunca yürüyüş yolu, akşamları kalabalık",
+      "place_id": "ChIJoXrj2DmLJxURgjJQi-Oad2I"
     }
   ]
 }

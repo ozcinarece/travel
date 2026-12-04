@@ -7,6 +7,7 @@ import { kapaliGunKisa, tasinabilirGunler } from '@/features/plan/planListesi';
 import { gundeKapali, oncelikSirasi, planKur, type PlanMekani } from '@/features/sihirbaz/planKur';
 import { planiHesapla, planOnceliginiOku, SAAT_SURESI_MS } from '@/features/sihirbaz/planUygula';
 import { hafifOnbellek, type HafifYer } from '@/features/yerler/api';
+import { baskaGuneTasiIpucu } from '@/components/plan/tasiIpucu';
 import { t } from '@/i18n';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
 import type { Periyot } from '@/schedule/acilis';
@@ -253,7 +254,7 @@ describe('#582 KK3 Plan satırında kapalı gün uyarısı', () => {
   });
 
   it('tek satır; kısalma sırası önce tür, sonra süre (numberOfLines 1); uyarı ve bağlantı kesilmez (flexShrink 0)', () => {
-    const { getByText, getByLabelText } = ciz([pzt({ ad: 'Eti Arkeoloji', alt: 'Arkeoloji müzesi ve sanat galerisi · 1 sa 30 dk', altTur: 'Arkeoloji müzesi ve sanat galerisi' })], () => undefined);
+    const { getByText, getByTestId } = ciz([pzt({ ad: 'Eti Arkeoloji', alt: 'Arkeoloji müzesi ve sanat galerisi · 1 sa 30 dk', altTur: 'Arkeoloji müzesi ve sanat galerisi' })], () => undefined);
     const tur = getByText('Arkeoloji müzesi ve sanat galerisi');
     const ara = getByText(' · 1 sa 30 dk · ');
     expect(tur.props.numberOfLines).toBe(1);
@@ -261,7 +262,7 @@ describe('#582 KK3 Plan satırında kapalı gün uyarısı', () => {
     expect(duz(tur.props.style).flexShrink).toBeGreaterThanOrEqual(1000);
     expect(duz(ara.props.style).flexShrink).toBe(1);
     expect(duz(getByText('Pzt kapalı').props.style).flexShrink).toBe(0);
-    expect(duz(getByLabelText('Pazartesi kapalı. Başka güne taşı').props.style).flexShrink).toBe(0);
+    expect(duz(getByTestId('baskaGuneTasi:d1').props.style).flexShrink).toBe(0);
   });
 
   it('320 dp: tür önce tükenir, süre kısalır, "Pzt kapalı" ve bağlantı tam genişlikte kalır', () => {
@@ -277,7 +278,7 @@ describe('#582 KK3 Plan satırında kapalı gün uyarısı', () => {
       }
       return w;
     };
-    const { getByText, getByLabelText } = ciz([pzt({ alt: 'Tarihî yer · 1 sa 30 dk', altTur: 'Tarihî yer' })], () => undefined);
+    const { getByText, getByTestId } = ciz([pzt({ alt: 'Tarihî yer · 1 sa 30 dk', altTur: 'Tarihî yer' })], () => undefined);
     const shrink = (n: { props: { [k: string]: unknown } }) => (duz(n.props.style).flexShrink as number) ?? 0;
     const px = (m: string) => m.length * 6.6; // 13 px Figtree için kaba ortalama
     // 320 − 2×16 kenar − 44 saat − 12 − 28 daire − 12 = 192 px içerik.
@@ -287,7 +288,7 @@ describe('#582 KK3 Plan satırında kapalı gün uyarısı', () => {
       { w: px(' · 1 sa 30 dk · '), shrink: shrink(getByText(' · 1 sa 30 dk · ')) },
       { w: px('Pzt kapalı'), shrink: shrink(getByText('Pzt kapalı')) },
       { w: px(' · '), shrink: 0 },
-      { w: px('Başka güne taşı ›'), shrink: shrink(getByLabelText('Pazartesi kapalı. Başka güne taşı')) },
+      { w: px('Başka güne taşı ›'), shrink: shrink(getByTestId('baskaGuneTasi:d1')) },
     ];
     const [tur, ara, uyari, ayrac, bag] = kucult(alan, ogeler);
     expect(tur).toBeLessThan(1);
@@ -311,16 +312,25 @@ describe('#582 KK3 Plan satırında kapalı gün uyarısı', () => {
     expect(getByText('Müze · 1 sa')).toBeTruthy();
   });
 
-  it('ekran okuyucu: bağlantı "Pazartesi kapalı. Başka güne taşı"; satır gün adını tam okur ve özel eylemi durağı verir', () => {
+  it('ekran okuyucu: bağlantı ayrıca odaklanmaz (#1096 KK1); satır gün adını tam okur ve özel eylemi durağı verir', () => {
     const tasi = jest.fn();
     const r = pzt();
-    const { getByLabelText } = ciz([r], tasi);
-    expect(getByLabelText('Pazartesi kapalı. Başka güne taşı')).toBeTruthy();
+    const { getByLabelText, getByTestId, queryAllByRole } = ciz([r], tasi);
+    const bag = getByTestId('baskaGuneTasi:d1');
+    expect(bag.props.accessible).toBe(false);
+    expect(bag.props.focusable).toBe(false);
+    expect(bag.props.importantForAccessibility).toBe('no');
+    expect(bag.props.accessibilityLabel).toBeUndefined();
+    // Bağlantının metnini taşıyan tek düğme satırın kendisi (özel eylemli); bağlantı ayrı bir düğme değil.
+    const dugmeler = queryAllByRole('button', { name: /Başka güne taşı/ });
+    expect(dugmeler).toHaveLength(1);
+    expect(dugmeler[0].props.accessibilityActions).toEqual([{ name: TASI_EYLEMI, label: t('plan.baskaGuneTasi') }]);
     expect(durakEtiketi(r)).toContain('Pazartesi kapalı');
     const dugme = getByLabelText(durakEtiketi(r));
     expect(dugme.props.accessibilityActions).toEqual([{ name: TASI_EYLEMI, label: t('plan.baskaGuneTasi') }]);
-    // Eylem menüsünü açmayan kullanıcı da duyar.
-    expect(dugme.props.accessibilityHint).toBe(t('plan.baskaGuneTasi'));
+    // Eylem menüsünü açmayan kullanıcı da duyar; #1096 KK2: ipucu eylemin adını tekrarlamaz.
+    expect(dugme.props.accessibilityHint).toBe(baskaGuneTasiIpucu());
+    expect(t('plan.baskaGuneTasiIpucu')).toBe('Taşımak için eylemler menüsünü aç');
     fireEvent(dugme, 'accessibilityAction', { nativeEvent: { actionName: TASI_EYLEMI } });
     expect(tasi).toHaveBeenCalledWith('d1');
   });
@@ -329,8 +339,8 @@ describe('#582 KK3 Plan satırında kapalı gün uyarısı', () => {
     const uyarisiz = ciz([satir({ id: 'd2' })]);
     expect(duz(uyarisiz.getByText('Müze · 1 sa').props.style).lineHeight).toBe(ALT_SATIR_YUKSEKLIK);
     uyarisiz.unmount();
-    const { getByLabelText, getByText } = ciz([pzt()], () => undefined);
-    const baglanti = getByLabelText('Pazartesi kapalı. Başka güne taşı');
+    const { getByTestId, getByText } = ciz([pzt()], () => undefined);
+    const baglanti = getByTestId('baskaGuneTasi:d1');
     expect(baglanti.props.hitSlop).toEqual(TASI_HITSLOP);
     // Alt satır 18 pt + üst/alt hitSlop ≥ 44; altta durağın 8 pt dolgusunu aşmaz (Android).
     expect(ALT_SATIR_YUKSEKLIK + TASI_HITSLOP.top + TASI_HITSLOP.bottom).toBeGreaterThanOrEqual(44);

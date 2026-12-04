@@ -139,6 +139,22 @@ export function ayrilmaEkli(ad: string): string | null {
 }
 
 /**
+ * #1095 KK2: özel adın belirtme eki — "Deniz'i", "Ece'yi", "Okan'ı", "Burcu'yu", "Göktürk'ü". Dört yönlü uyum (kalınlık
+ * `kalinEkMi`'den, yuvarlaklık son ünlüden; `ilgiEkli` ile aynı); ünlüyle biten adda kaynaştırma -y-. Harfle bitmeyen adda
+ * karar verilemez → null.
+ */
+export function belirtmeEkli(ad: string): string | null {
+  const temiz = ad.trim();
+  const son = temiz.slice(-1).toLocaleLowerCase('tr');
+  if (!/\p{L}/u.test(son)) return null;
+  const kucuk = temiz.toLocaleLowerCase('tr');
+  const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h)) ?? 'e';
+  const yuvarlak = 'ouöü'.includes(sonUnlu);
+  const unlu = kalinEkMi(kucuk) ? (yuvarlak ? 'u' : 'ı') : yuvarlak ? 'ü' : 'i';
+  return `${temiz}'${UNLU.includes(son) ? 'y' : ''}${unlu}`;
+}
+
+/**
  * #432 KK9: özel adın ilgi eki — "Ayşe'nin", "Mert'in", "Okan'ın", "Burcu'nun", "Göktürk'ün". Son ünlüye göre -ın/-in/-un/-ün;
  * ünlüyle biten adda kaynaştırma -n-. Harfle bitmeyen adda karar verilemez → null.
  */

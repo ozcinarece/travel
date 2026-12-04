@@ -119,7 +119,7 @@ describe('#1083 KK1 üst kısım (kanvas Kur_v39_Nereye)', () => {
 });
 
 describe('#1083 KK2 Google beklenirken boş ekran yok', () => {
-  it('eşleşmesiz yazımda yanıt beklenirken çark; sonuç gelmezse "Sonuç bulunamadı"', () => {
+  it('eşleşmesiz yazımda yanıt beklenirken çark; sonuç gelmezse "Sonuç bulunamadı"', async () => {
     const { rerender } = render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     yaz('Paris');
     expect(mockGoogleIstegi).toHaveBeenLastCalledWith('Paris');
@@ -127,11 +127,11 @@ describe('#1083 KK2 Google beklenirken boş ekran yok', () => {
     expect(screen.queryByText(t('geziKur.nereye.sonucBulunamadi'))).toBeNull();
     mockGoogle = [];
     rerender(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    expect(await screen.findByText(t('geziKur.nereye.sonucBulunamadi'))).toBeTruthy();
     expect(screen.queryByTestId('nereye-bekliyor')).toBeNull();
-    expect(screen.getByText(t('geziKur.nereye.sonucBulunamadi'))).toBeTruthy();
   });
 
-  it('sonuç gelince çark kalkar; hata olursa çark yerine hata metni', () => {
+  it('sonuç gelince çark kalkar; hata olursa çark yerine hata metni', async () => {
     mockGoogle = [{ place_id: 'p-paris', ana: 'Paris', ikincil: 'Fransa', tipler: [] }];
     const { rerender } = render(<GeziKurEkrani onKendiRota={jest.fn()} />);
     yaz('Paris');
@@ -139,8 +139,8 @@ describe('#1083 KK2 Google beklenirken boş ekran yok', () => {
     expect(screen.getByTestId('nereye-satir-0')).toBeTruthy();
     mockGoogle = 'hata';
     rerender(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    expect(await screen.findByText(t('sihirbaz.nereye.araHata'))).toBeTruthy();
     expect(screen.queryByTestId('nereye-bekliyor')).toBeNull();
-    expect(screen.getByText(t('sihirbaz.nereye.araHata'))).toBeTruthy();
   });
 
   it('rehberli şehirler yüklenirken eşleşmesiz yazımda çark; 2 harften kısa yazımda Google yok, "Sonuç bulunamadı"', () => {

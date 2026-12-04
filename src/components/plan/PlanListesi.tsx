@@ -5,6 +5,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { baskaGuneTasiIpucu } from '@/components/plan/tasiIpucu';
 import { BolumBasligi, BugunBosV7, type BosGunYeri } from '@/components/gezi/SeyahatV7';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
@@ -257,8 +258,8 @@ export function DurakSatirlari(p: {
               accessibilityLabel={r.yuz ? okunurAyrac(`${durakEtiketi(r)}, ${r.yuz.etiket}`) : durakEtiketi(r)}
               // #582: iç bağlantıya ekran okuyucu ulaşamaz (satır tek öğe) — "Başka güne taşı" satırın özel eylemi.
               accessibilityActions={tasi ? [{ name: TASI_EYLEMI, label: t('plan.baskaGuneTasi') }] : undefined}
-              // #582: eylem menüsünü açmayan kullanıcı da "Başka güne taşı"yı duysun.
-              accessibilityHint={tasi ? t('plan.baskaGuneTasi') : undefined}
+              // #582: eylem menüsünü açmayan kullanıcı da duysun. #1096 KK2: ipucu eylemin adını tekrarlamaz, eyleme nasıl ulaşılacağını tarif eder; #1122 KK1: TalkBack ve VoiceOver için ayrı metin.
+              accessibilityHint={tasi ? baskaGuneTasiIpucu() : undefined}
               onAccessibilityAction={
                 tasi
                   ? (e) => {
@@ -319,9 +320,12 @@ export function DurakSatirlari(p: {
                       <>
                         <Text style={[s.alt, s.sabit]}>{AYRAC}</Text>
                         {/* Dokunma alanı 44 pt: satır yüksekliği değişmesin diye hitSlop ile. */}
+                        {/* #1096 KK1: ekran okuyucu bağlantıya ayrıca odaklanmaz; satırın özel eylemi yeterli (çift odak yok). */}
                         <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={t('plan.kapaliTasiEtiket', { uyari: r.kapaliUzun ?? r.kapali })}
+                          testID={`baskaGuneTasi:${r.id}`}
+                          accessible={false}
+                          focusable={false}
+                          importantForAccessibility="no"
                           onPress={tasi}
                           hitSlop={TASI_HITSLOP}
                           style={s.sabit}>

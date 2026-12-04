@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Modal, Platform, ScrollView, StyleSheet } from 'react-native';
+import { BackHandler, Modal, Platform, ScrollView, StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 
 import { gunEtiketi } from '@/features/gezi/geziOzeti';
@@ -171,6 +171,7 @@ afterEach(() => {
     r.qc.clear();
   }
   globalThis.fetch = eskiFetch;
+  jest.useRealTimers();
 });
 
 function ciz() {
@@ -382,6 +383,11 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
   });
 
   it('#1088 KK6 (#1060 KK4): gezi sürerken Plan\'da bugüne dokununca gün detayı açılır; düzenleme listesinde "+ Durak ekle" yok', async () => {
+    // Saat sabit: bugün 12.00 İstanbul (UTC+3); sonuç CI'nın çalıştığı saate bağlı olmasın. Yalnız Date sahte, zamanlayıcılar gerçek.
+    // 12.00'de fikstürün iki durağı da (09.30 + 2 × 60 dk + pay) geçilmiş sayılır: sıradaki durak, dolayısıyla gezi kartı yok.
+    // Daha erken saatte haritaya ilk girişte sıradaki durağın kartı açılır ve alt sayfayı (sıra listesini) gizler (#1088'de soru).
+    jest.useFakeTimers({ doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'hrtime'] });
+    jest.setSystemTime(new Date(`${yerelTarih(new Date(), IST)}T09:00:00Z`));
     const bas = yerelTarih(new Date(), IST);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     const { getByText, getByLabelText, getAllByLabelText, queryByText, queryAllByLabelText, qc, UNSAFE_root } = ciz();
@@ -471,6 +477,72 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(getByText('Park')).toBeTruthy();
     mockParametreler = {};
   });
+  it('#1106 KK2: Gezi\'den açılan düzenleme görünümünde Android donanım geri tek adımda Gezi\'ye döner', async () => {
+    const geriler: ((e: never) => boolean | null | undefined)[] = [];
+    const geri = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_olay, f) => {
+      geriler.push(f);
+      return { remove: () => void geriler.splice(geriler.indexOf(f), 1) };
+    });
+    try {
+      const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+      sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+      mockParametreler = { gun: '2', duzenle: '1' };
+      (router.navigate as jest.Mock).mockClear();
+      const { getByText, getByLabelText, qc, UNSAFE_root } = ciz();
+      await ekraniOlc(getByLabelText, UNSAFE_root);
+      await waitFor(() => getByText(t('program.liste.haritayaDon')));
+      expect(geriler.length).toBeGreaterThan(0);
+      // Son kaydolan dinleyici önce çalışır (RN BackHandler sırası).
+      let tuketti: boolean | null | undefined;
+      act(() => {
+        tuketti = geriler[geriler.length - 1]({} as never);
+      });
+      expect(tuketti).toBe(true);
+      expect(router.navigate).toHaveBeenCalledTimes(1);
+      expect(router.navigate).toHaveBeenLastCalledWith({ pathname: '/seyahat/[id]/(sekmeler)/gezi', params: { id: 't1' } });
+      await waitFor(() => getByLabelText(t('plan.diger')));
+      await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 });
+      await sakinles(qc);
+    } finally {
+      geri.mockRestore();
+      mockParametreler = {};
+    }
+  });
+
+  it('#1106 KK3: Gezi\'den açılan düzenleme görünümünden başka sekmeye geçince sonraki gün Plan\'a döner (davranış koruması; bayrak ayrıca `haritayiAc`\'ta da sıfırlanır)', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    mockParametreler = { gun: '2', duzenle: '1' };
+    (router.navigate as jest.Mock).mockClear();
+    const { getByText, getByLabelText, queryByText, qc, UNSAFE_root } = ciz();
+    await ekraniOlc(getByLabelText, UNSAFE_root);
+    await waitFor(() => getByText(t('program.liste.haritayaDon')));
+    expect(getByText(t('seyahatMenusu.gezi'))).toBeTruthy();
+    // Başka sekmeye geçiş (odak kaybı) → Plan genel bakışı.
+    act(() => mockOdakKaybi?.());
+    act(() => {
+      mockOdakliSekme = 'sohbet';
+      mockDurumDegisti?.();
+    });
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    act(() => {
+      mockOdakliSekme = 'program';
+      mockDurumDegisti?.();
+    });
+    // Plan'dan açılan gün: başlık "Plan", geri Plan'da kalır (Gezi'ye gitmez).
+    fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 1, date: bas })}, 2 durak`)));
+    await ekraniOlc(getByLabelText, UNSAFE_root);
+    await waitFor(() => getByText(t('program.liste.haritayaDon')));
+    expect(queryByText(t('seyahatMenusu.gezi'))).toBeNull();
+    expect(getByText(t('plan.baslik'))).toBeTruthy();
+    fireEvent.press(getByLabelText(t('genel.geri')));
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    expect(router.navigate).not.toHaveBeenCalled();
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 });
+    await sakinles(qc);
+    mockParametreler = {};
+  });
+
   it('KK3 (#1060 düzenleme görünümü): sekmeden çıkınca ve açık sekmeye yeniden basınca gün kapanır, Plan genel bakışla açılır', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
@@ -525,6 +597,8 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await waitFor(() => getByLabelText(t('plan.diger')));
     expect(queryByText(t('program.liste.haritayaDon'))).toBeNull();
     mockOdakliSekme = 'program';
+    // Düzenleme görünümünün rota istekleri tam takım yükünde 1 sn'yi aşabilir (temiz `main`'de de ara sıra düşüyordu).
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 4000 });
     await sakinles(qc);
   });
 
@@ -774,6 +848,32 @@ describe('#667 KK1: Planın hazır tam ekranı', () => {
     }
   });
 
+  it('#1122 KK3: Gezi\'den haritayla gelen "Plan hazır"dan "Plana geç" → sonra açılan gün "‹ Plan" başlığıyla, geri Plan\'da kalır (davranış koruması)', async () => {
+    (router.navigate as jest.Mock).mockClear();
+    // `hazirCiz` genel bakışı bekler; harita parametresiyle açılış haritada başlar, burada elle kurulur.
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    mockParametreler = { planKuruldu: '1', harita: '1' };
+    const r = { ...ciz(), bas };
+    await waitFor(() => r.getByRole('button', { name: 'Plana geç' }));
+    // Harita görünümü rota isteklerini başlatır; tam takım yükünde 1 sn'yi aşabilir.
+    await waitFor(() => expect(r.qc.isFetching()).toBe(0), { timeout: 5000 });
+    await sakinles(r.qc);
+    fireEvent.press(r.getByRole('button', { name: 'Plana geç' }));
+    await waitFor(() => expect(r.queryByTestId('plan-hazir')).toBeNull());
+    await waitFor(() => r.getByLabelText(t('plan.diger')));
+    fireEvent.press(r.getByLabelText(new RegExp(`^${gunBasligiV13({ index: 2, date: tarihEkle(r.bas, 1) })}, 1 durak`)));
+    await ekraniOlc(r.getByLabelText, r.UNSAFE_root);
+    await waitFor(() => r.getByText(t('program.liste.haritayaDon')));
+    expect(r.queryByText(t('seyahatMenusu.gezi'))).toBeNull();
+    expect(r.getByText(t('plan.baslik'))).toBeTruthy();
+    fireEvent.press(r.getByLabelText(t('genel.geri')));
+    await waitFor(() => r.getByLabelText(t('plan.diger')));
+    expect(router.navigate).not.toHaveBeenCalled();
+    await waitFor(() => expect(r.qc.isFetching()).toBe(0), { timeout: 4000 });
+    await sakinles(r.qc);
+  });
+
   it('Android geri (onRequestClose) Plan genel bakışı açar', async () => {
     const r = await hazirCiz();
     act(() => hazirModali(r).props.onRequestClose!());
@@ -842,5 +942,41 @@ describe('#667 KK1: Planın hazır tam ekranı', () => {
     const ekran = within(r.getByTestId('plan-hazir'));
     expect(ekran.queryByText(/seni .*çağırıyor$/)).toBeNull();
     expect(ekran.getByText('3. günü birlikte dolduralım')).toBeTruthy();
+  });
+});
+
+// #1122 KK2: gezi modu (bugün) haritası rota isteklerini sürdürür; dosyanın sonunda, diğer testlerin zamanlamasını etkilemesin.
+describe('#1122 KK2: bugünün boş gün kabı', () => {
+  it('#1122 KK2: bugünün boş gün kabı sayfa gövdesinde kayar (büyük yazıda taşan içerik kesilmez); kap yüksekliği aynı', async () => {
+    // Bugün 3. gün (fikstürde boş); saat sabit, sonuç CI saatine bağlı olmasın.
+    jest.useFakeTimers({ doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'hrtime'] });
+    jest.setSystemTime(new Date(`${yerelTarih(new Date(), IST)}T09:00:00Z`));
+    const bugun = yerelTarih(new Date(), IST);
+    const bas = tarihEkle(bugun, -2);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, getAllByLabelText, getByTestId, queryAllByLabelText, qc, UNSAFE_root } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    // Kartın kendisi (ilk eşleşme); ayrı "Doldur" düğmesi de aynı başlıkla başlar.
+    fireEvent.press(getAllByLabelText(new RegExp(`^${gunBasligiV13({ index: 3, date: bugun })}`))[0]);
+    await waitFor(() => getByText(t('planV13.duzenle')));
+    fireEvent.press(getByLabelText(t('planV13.haritayiAc')));
+    await ekraniOlc(getByLabelText, UNSAFE_root);
+    await waitFor(() => getAllByLabelText(t('program.paneliAc')));
+    fireEvent.press(getAllByLabelText(t('program.paneliAc'))[0]);
+    const kap = await waitFor(() => getByTestId('bosGunKaydirma'));
+    // Kayan kap: dikey ScrollView, yüksekliği sabit (gövdeye sığar), içerik onun içinde — sığmayan kısım kaydırılarak okunur.
+    expect(String(kap.type)).toMatch(/ScrollView/);
+    const stil = StyleSheet.flatten(kap.props.style);
+    expect(typeof stil.height).toBe('number');
+    expect(stil.height).toBeGreaterThan(0);
+    expect(stil.minHeight).toBeUndefined();
+    expect(kap.props.horizontal).toBeFalsy();
+    expect(kap.props.bounces).toBe(false);
+    expect(within(kap).getByText(new RegExp(t('program.ozetGunBos', { gun: '.+' })))).toBeTruthy();
+    // Bugün: "+ Durak ekle" yok (#1088 KK6).
+    expect(queryAllByLabelText(t('planV13.durakEkleEtiket'))).toHaveLength(0);
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 5000 });
+    await sakinles(qc);
   });
 });

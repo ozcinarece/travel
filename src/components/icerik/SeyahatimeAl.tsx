@@ -4,11 +4,15 @@
 // seçilmez), "1'i zaten listende" ve tek turuncu "N durağı al". "Planı al / Yalnız mekanlar" seçicisi, tarih eşleme çipleri ve
 // açıklama paragrafı kalktı; tek durak sayfadaki satırın "+"sıyla eklenir. "Yeni seyahat" sihirbaza gitmez (#193): aynı sayfada
 // şehir (gezinin, kilitli), kaç gün, ne zaman; seyahat ve plan tek işlemde açılır.
+// #1095 (kanvas 19d · 19e): arkadaşla gelişte "Yeni seyahat"te "Kimlerle?" satırı (`KimlerleSatiri`, seçili kişilerle dolu ve
+// değiştirilebilir), bilgi kutusunda "**Deniz**’e davet gider." ve dipnotta "Bitince “{Gezi} hazır” açılır."; mevcut seyahat
+// seçiliyken satır yok, seyahat satırının altında tek satır not: "**Deniz**’i de çağırmak için Yeni seyahat’i seç."
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 
+import { KimlerleSatiri } from '@/components/geziKur/BunuSecCekmecesi';
 import { HareketliModal } from '@/components/ui/HareketliModal';
 import { HedefSeridi } from '@/components/icerik/HedefSeridi';
 import { Buton } from '@/components/ui/Buton';
@@ -16,6 +20,7 @@ import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
 import { Ikon } from '@/components/ui/Ikon';
 import { CekilenSayfa, modalKokuStili, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { cevrimdisiDurumu, type EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
+import type { Kimlerle } from '@/features/geziKur/kimlerle';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import {
   aktarmaOzeti,
@@ -25,6 +30,7 @@ import {
   geziGunuBasligi,
   hedefEslesmesi,
   hedefListesi,
+  kalinParcalar,
   sanalGun,
   sanalGunMu,
   sanalSira,
@@ -33,7 +39,7 @@ import {
   type AktarmaPlani,
   type AktarmaSecimi,
 } from '@/features/icerik/aktar';
-import { EN_AZ_GUN, EN_COK_GUN, gunSiniri } from '@/features/icerik/seyahateAl';
+import { EN_AZ_GUN, EN_COK_GUN, gunSiniri, mevcutSeyahatDavetNotu, yeniSeyahatBilgisi, yeniSeyahatPlani } from '@/features/icerik/seyahateAl';
 import { durakAlDugmesi, eklenecekGunMetni, goreceklerSatiri, hedefGunMetni, zatenListendeSayisi } from '@/features/icerik/seyahatimeAlV5';
 import { useSehirler } from '@/features/icerik/sorgular';
 import { baslangicHedefi } from '@/features/icerik/yerEkle';
@@ -56,6 +62,13 @@ export type YeniSeyahatIstegi = {
   /** null → "Tarih sonra". */
   baslangic: string | null;
   secim: { tur: 'plan' };
+};
+
+/** #1095: arkadaşla gelişte "Kimlerle?" seçimi (üst bileşen tutar; seyahat değişince korunur). */
+export type SeyahatimeAlKimlerle = Pick<Kimlerle, 'kisiler' | 'secili' | 'degistir' | 'secilenler'> & {
+  /** Kanvas 19d: kesikli "+" (davet linki) seçili mi. */
+  davet?: boolean;
+  onDavet?: () => void;
 };
 
 /** Yeni seyahat formu (seyahat seçici açılıp kapanınca korunur). */
@@ -84,11 +97,13 @@ type Props = {
    * modda "Yeni seyahat" çipi ve bütün planı alma bölümü (gün eşleşmesi, "N durağı al", yeni seyahat formu) yok.
    */
   onSeyahatSec?: (seyahatId: string) => void;
+  /** #1095: arkadaşla geliş; verilmezse "Kimlerle?" satırı, davet cümlesi ve mevcut seyahat notu yok. */
+  kimlerle?: SeyahatimeAlKimlerle;
 };
 
 const YENI = 'yeni';
 
-export function SeyahatimeAl({ acik = true, gezi, seyahatler, ilkHedefId, kimlik, onKapat, onAl, onYeni, hata, yukleniyor = false, seciciAcik: ilkSeciciAcik = false, onSeyahatSec }: Props) {
+export function SeyahatimeAl({ acik = true, gezi, seyahatler, ilkHedefId, kimlik, onKapat, onAl, onYeni, hata, yukleniyor = false, seciciAcik: ilkSeciciAcik = false, onSeyahatSec, kimlerle }: Props) {
   // #583 KK1: hedef verilmediyse (aynı şehirde seyahat yok) "Yeni seyahat" seçili gelir; ilk seyahate düşülmez.
   // #587 inceleme: kullanıcı bir çipe dokunana kadar hedef her çizimde listeden hesaplanır; liste geç gelirse verilen hedef
   // seçili olur (açılışta boş listeden kalıcı "Yeni seyahat" yok). Dokunulduysa seçim korunur.
@@ -97,6 +112,8 @@ export function SeyahatimeAl({ acik = true, gezi, seyahatler, ilkHedefId, kimlik
   const hedef = hedefId === YENI ? null : (seyahatler.find((s) => s.id === hedefId) ?? null);
   const [seciciAcik, setSeciciAcik] = useState(ilkSeciciAcik);
   const [form, setForm] = useState<Form>(() => ({ gunSayisi: gunSiniri(gezi.gezi_gunleri.length || gezi.gun_sayisi || 1), baslangic: null, tarihsiz: false }));
+  // #1095 KK2: mevcut seyahate davet gitmez; seçili kişiler varsa söylenir.
+  const mevcutNotu = hedef && kimlerle && !onSeyahatSec ? mevcutSeyahatDavetNotu(kimlerle.secilenler.map((k) => k.ad)) : null;
   return (
     <HareketliModal visible={acik} onRequestClose={onKapat} perde={PERDE}>
       <GestureHandlerRootView style={modalKokuStili}>
@@ -130,10 +147,11 @@ export function SeyahatimeAl({ acik = true, gezi, seyahatler, ilkHedefId, kimlik
                         }}
                       />
                     ) : null}
+                    {mevcutNotu ? <MevcutSeyahatNotu metin={mevcutNotu} /> : null}
                   </>
                 ) : null}
                 {onSeyahatSec ? null : !hedef ? (
-                  <YeniSeyahat gezi={gezi} form={form} setForm={setForm} onYeni={onYeni} hata={hata} />
+                  <YeniSeyahat gezi={gezi} form={form} setForm={setForm} onYeni={onYeni} hata={hata} kimlerle={kimlerle} />
                 ) : (
                   // Seyahat değişince gün seçimi ve eşleşme baştan kurulur.
                   <HedefGunleri key={hedef.id} gezi={gezi} seyahatId={hedef.id} kimlik={kimlik} onAl={onAl} hata={hata} />
@@ -185,6 +203,29 @@ function SeyahatSatiri({ hedef, acik, onPress }: { hedef: SeyahatOzet | null; ac
         <Path d={acik ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6'} />
       </Svg>
     </Pressable>
+  );
+}
+
+/** Kanvas 19e: gri, ikonlu tek satır (16 px bilgi ikonu, 13 px #4A5274; adlar kalın Lacivert). */
+function MevcutSeyahatNotu({ metin }: { metin: string }) {
+  return (
+    <View style={s.not19e} testID="mevcut-davet-notu">
+      <Ikon ad="bilgi" boyut={16} renk={renk.ikincil} kalinlik={2.2} />
+      <KalinMetin metin={metin} stil={s.not19eMetin} kalin={s.not19eKalin} />
+    </View>
+  );
+}
+
+/** `**kalın**` işaretli metin (bilgi kutusu, not). */
+function KalinMetin({ metin, stil, kalin }: { metin: string; stil: object; kalin: object }) {
+  return (
+    <Text style={[stil, { flexShrink: 1 }]}>
+      {kalinParcalar(metin).map((p, i) => (
+        <Text key={i} style={p.kalin ? kalin : undefined}>
+          {p.metin}
+        </Text>
+      ))}
+    </Text>
   );
 }
 
@@ -284,7 +325,7 @@ function HedefGunleri({ gezi, seyahatId, kimlik, onAl, hata }: { gezi: GeziDetay
 
 // ---------------------------------------------------------------- 19b · Yeni seyahat (akışın içinde)
 
-function YeniSeyahat({ gezi, form, setForm, onYeni, hata }: { gezi: GeziDetay; form: Form; setForm: (f: Form) => void; onYeni: Props['onYeni']; hata: EklemeDurumu | null }) {
+function YeniSeyahat({ gezi, form, setForm, onYeni, hata, kimlerle }: { gezi: GeziDetay; form: Form; setForm: (f: Form) => void; onYeni: Props['onYeni']; hata: EklemeDurumu | null; kimlerle?: SeyahatimeAlKimlerle }) {
   // #388 KK5 (kanvas 23c): bağlantı yokken ekleme düğmesi pasif.
   const cevrimdisi = useCevrimdisi();
   // Gezinin şehri, kilitli: Google kimliği ve saat dilimi sihirbazın "Bu şehre seyahat kur"uyla aynı yoldan (oturumda bir kez).
@@ -309,10 +350,20 @@ function YeniSeyahat({ gezi, form, setForm, onYeni, hata }: { gezi: GeziDetay; f
     }
   };
   const durum = gorunenDurum(hata, cevrimdisi);
+  // #1095 KK1 (kanvas 19d): arkadaşla gelişte bilgi kutusu; davet gidecek kişi varsa son cümlesi "{ad}’e davet gider.".
+  const davetliler = kimlerle?.secilenler.map((k) => k.ad) ?? [];
+  const arkadasla = !!kimlerle;
+  const ozet = useMemo(() => (arkadasla ? yeniSeyahatPlani(gezi, form.gunSayisi, baslangic).ozet : null), [arkadasla, gezi, form.gunSayisi, baslangic]);
   return (
     <>
       <SayfaKaydirici style={s.kaydirma} contentContainerStyle={{ gap: 12 }}>
         <YeniSeyahatFormu sehirAdi={sehirAdi} form={form} setForm={setForm} tz={sehir.data?.tz ?? sehirKaydi?.tz} />
+        {kimlerle ? <KimlerleSatiri kimlerle={kimlerle} davet={kimlerle.davet} onDavet={kimlerle.onDavet} stil={s.kimlerle} /> : null}
+        {ozet ? (
+          <View style={s.bilgi} testID="yeni-bilgi">
+            <KalinMetin metin={yeniSeyahatBilgisi(gezi.baslik, ozet, undefined, davetliler)} stil={s.bilgiMetin} kalin={s.bilgiKalin} />
+          </View>
+        ) : null}
         {sehirHatasi ? (
           <View style={s.sehirHata}>
             <Text style={[s.hata, { flex: 1 }]}>{t('gezi.yeniSehirHata')}</Text>
@@ -334,7 +385,8 @@ function YeniSeyahat({ gezi, form, setForm, onYeni, hata }: { gezi: GeziDetay; f
         yukleniyor={mesgul}
         ipucu={cevrimdisi ? t('ekleme.baglantiYokIpucu') : undefined}
       />
-      <Text style={s.dipnot}>{t('gezi.yeniDipnotPlan')}</Text>
+      {/* #1095 KK3: davet gidecekse bitince "{Gezi} hazır" çekmecesi açılır (kanvas 19d). */}
+      <Text style={s.dipnot}>{davetliler.length > 0 ? t('gezi.yeniDipnotDavet', { gezi: gezi.baslik }) : t('gezi.yeniDipnotPlan')}</Text>
     </>
   );
 }
@@ -453,4 +505,13 @@ const s = StyleSheet.create({
   dipnot: { fontFamily: yazi.normal, fontSize: 12, color: renk.ikincil, textAlign: 'center', marginTop: -6 },
   not: { fontFamily: yazi.normal, fontSize: 12, lineHeight: 17, color: renk.ikincil },
   hata: { fontFamily: yazi.yari, fontSize: 12, color: renk.uyari },
+  // #1095 (kanvas 19d · 19e): aralar 16 (sayfa aralığı 12 + 4).
+  kimlerle: { paddingTop: 4 },
+  bilgi: { marginTop: 4, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: renk.yuzey },
+  bilgiMetin: { fontFamily: yazi.normal, fontSize: 13, lineHeight: 19, color: renk.metin },
+  bilgiKalin: { fontFamily: yazi.kalin },
+  // Kanvas 19e: seyahat satırının 8 px altında (sayfa aralığı 14 − 6).
+  not19e: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20, marginTop: -6 },
+  not19eMetin: { fontFamily: yazi.normal, fontSize: 13, lineHeight: 18, color: renk.ikincil },
+  not19eKalin: { fontFamily: yazi.kalin, color: renk.metin },
 });

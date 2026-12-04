@@ -42,6 +42,7 @@ import { adlaSehirSecimi, sehirSecimi } from '@/features/sihirbaz/girisler';
 import { placesHatasi, useSehirOnerileri, yeniOturumJetonu, type Oneri } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import type { SehirSecimi } from '@/lib/tipler';
+import { useGecikmeli } from '@/lib/useGecikmeli';
 import { minDokunma, renk, yazi } from '@/theme';
 import { useHareketiAzalt, zamanlama } from '@/ui/hareket';
 import { klavyeIleOdak } from '@/ui/klavyeOdagi';
@@ -184,12 +185,22 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   // #1083 KK2: eşleşmesiz yazımda öneriler beklenirken (rehberli şehirler, 300 ms gecikme, Autocomplete) boş ekran yerine çark.
   // 2 harften az yazımda Autocomplete'e gidilmez: "Sonuç bulunamadı".
   const kisaYazim = sorgu.trim().length < 2;
-  const bekliyor = yazili && satirlar.length === 0 && (sehirlerBekleniyor || (googleAcik && !kisaYazim && google.data === undefined && !google.isError));
+  // #1107 KK2: Autocomplete 300 ms gecikmeli sorguyla çalışır; bu sürede `google` önceki sorgunun sonucunu taşır ("Qw" → "Qwx"
+  // yazılınca önbellekteki boş sonuç). Yazılanla gecikmiş sorgu ayrışıkken eski boş sonuç ya da hata gösterilmez, çark döner.
+  const googleSorgusu = useGecikmeli(googleAcik ? sorgu.trim() : '', 300);
+  const googleEski = googleAcik && !kisaYazim && googleSorgusu !== sorgu.trim();
+  const googleSatiriYok = !google.data?.length;
+  const bekliyor =
+    yazili &&
+    satirlar.length === 0 &&
+    (sehirlerBekleniyor || (googleAcik && !kisaYazim && ((google.data === undefined && !google.isError) || (googleEski && googleSatiriYok))));
   const googleDurumu = !googleAcik
     ? null
     : kisaYazim
       ? t('geziKur.nereye.sonucBulunamadi')
-      : google.isError
+      : googleEski && googleSatiriYok
+        ? null
+        : google.isError
         ? placesHatasi(google.error, t('sihirbaz.nereye.araHata'))
         : google.data?.length === 0
           ? t('geziKur.nereye.sonucBulunamadi')
@@ -306,7 +317,10 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
           </View>
           {yazili ? (
             <Pressable accessibilityRole="button" accessibilityLabel={t('geziKur.sehirTemizle')} onPress={() => metinDegisti('')} hitSlop={11} style={s.temizle}>
-              <Text style={s.temizleMetin}>✕</Text>
+              {/* #1107 KK3 (kanvas `Kur_v39_Nereye`): 22 pt gri daire içinde 12 pt SVG çarpı (çizgi 3, beyaz). */}
+              <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={kurRenk.beyaz} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <Path d="M6 6l12 12M18 6L6 18" />
+              </Svg>
             </Pressable>
           ) : null}
         </Animated.View>
@@ -509,11 +523,13 @@ const s = StyleSheet.create({
   icerik: { paddingBottom: 32 },
   // #1083 KK1: tek satır (geri oku + başlık). 44 pt dokunma alanı satırı büyütmesin diye dikeyde taşar; ok 16'da, başlık okun
   // 10 pt sağında başlar.
-  ust: { paddingTop: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
+  // #1107 KK1: okun alttaki 6 pt taşması satırın içinde kalsın (Android taşan alana dokunuşu iletmez); kutunun üst boşluğu
+  // 14 → 8, görünen aralık yine 14.
+  ust: { paddingTop: 8, paddingBottom: 6, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
   geri: { width: minDokunma, height: minDokunma, marginLeft: -GERI_IC, marginRight: 10 - GERI_IC, marginVertical: -6, alignItems: 'center', justifyContent: 'center' },
   baslikAlani: { flex: 1 },
   baslik: { fontFamily: yazi.ekstra, fontSize: 26, letterSpacing: -0.26, color: kurRenk.metin },
-  kutu: { marginTop: 14, marginHorizontal: KUTU_KENAR, height: 56, borderRadius: 16, borderWidth: 2, borderColor: kurRenk.cizgi, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
+  kutu: { marginTop: 8, marginHorizontal: KUTU_KENAR, height: 56, borderRadius: 16, borderWidth: 2, borderColor: kurRenk.cizgi, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
   kutuDolu: { borderColor: kurRenk.lacivert },
   girdi: { flex: 1, height: '100%', fontFamily: yazi.orta, fontSize: 17, color: kurRenk.metin, padding: 0 },
   girdiDolu: { fontFamily: yazi.kalin },
@@ -523,7 +539,6 @@ const s = StyleSheet.create({
   eskiYerTutucuAlani: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center' },
   eskiYerTutucu: { flex: 0, height: undefined, fontFamily: yazi.kalin, fontSize: 16, color: kurRenk.metin },
   temizle: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#C8CDD9', alignItems: 'center', justifyContent: 'center' },
-  temizleMetin: { fontSize: 13, lineHeight: 16, color: kurRenk.beyaz },
   cipler: { flexDirection: 'row', gap: 8, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4 },
   cip: { height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: kurRenk.cizgi, justifyContent: 'center' },
   cipSecili: { backgroundColor: kurRenk.lacivert, borderColor: kurRenk.lacivert },

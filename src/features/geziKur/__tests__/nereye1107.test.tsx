@@ -1,0 +1,129 @@
+// #1107 Nereye küçükleri (#1103 incelemesi; kanvas `Kur_v39_Nereye`): geri okunun 44 pt alanı satırın içinde (KK1), önbellekte
+// boş sonucu olan sorgudan yeni harfe geçince 300 ms boyunca "Sonuç bulunamadı" yok (KK2), ✕ 22 pt daire içinde 12 pt SVG (KK3).
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import { GeziKurEkrani } from '@/components/geziKur/GeziKurEkrani';
+import { t } from '@/i18n';
+import { minDokunma } from '@/theme';
+
+jest.mock('@/features/icerik/sehirKapaklari', () => ({
+  ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
+  useSehirKapaklari: () => ({ data: [] }),
+}));
+jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), navigate: jest.fn(), canGoBack: () => true },
+}));
+jest.mock('@/features/icerik/kesfetAkisi', () => ({
+  ...jest.requireActual<object>('@/features/icerik/kesfetAkisi'),
+  useKesfetAkisi: () => ({ data: [], isLoading: false, isError: false }),
+}));
+jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadasPaylasimlari: () => ({ data: [] }), useArkadaslarim: () => ({ data: [] }) }));
+jest.mock('@/features/icerik/sorgular', () => ({ useSehirler: () => ({ data: [{ id: 's-bolu', ad: 'Bolu', slug: 'bolu' }], isLoading: false }) }));
+jest.mock('@/features/sihirbaz/girisler', () => ({
+  adlaSehirSecimi: jest.fn(),
+  sehirSecimi: jest.fn(),
+  icerikSehirSecimi: jest.fn(),
+  useIcerikSehirSecimi: () => ({ data: undefined }),
+}));
+jest.mock('@/features/icerik/ilOnerileri', () => ({
+  ...jest.requireActual<object>('@/features/icerik/ilOnerileri'),
+  useIlYerleri: () => ({ data: undefined }),
+}));
+// Gerçek `useOneriler` gibi: sorgu 300 ms gecikmeyle anahtara geçer; önbellekteki yanıt o anahtarınki, yoksa bekleniyor.
+const mockOnbellek = new Map<string, { place_id: string; ana: string; ikincil: string; tipler: string[] }[]>();
+jest.mock('@/features/yerler/api', () => {
+  const { useGecikmeli } = jest.requireActual<typeof import('@/lib/useGecikmeli')>('@/lib/useGecikmeli');
+  return {
+    ...jest.requireActual<object>('@/features/yerler/api'),
+    useSehirOnerileri: (g: string) => {
+      const gecikmis = useGecikmeli(g.trim(), 300);
+      const data = gecikmis.length >= 2 ? mockOnbellek.get(gecikmis) : undefined;
+      return { data, isError: false, isFetching: gecikmis.length >= 2 && data === undefined };
+    },
+  };
+});
+
+beforeEach(() => {
+  mockOnbellek.clear();
+  jest.useFakeTimers();
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+const yaz = (metin: string) => fireEvent.changeText(screen.getByLabelText(t('geziKur.sehirEtiket')), metin);
+const bekle = (ms: number) =>
+  act(() => {
+    jest.advanceTimersByTime(ms);
+  });
+
+describe('#1107 KK1 geri okunun dokunma alanı', () => {
+  it('okun 6 pt alt taşması satırın alt boşluğunda; kutu 8 pt aşağıda, görünen aralık 14 pt', () => {
+    render(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    const ust = StyleSheet.flatten(screen.getByTestId('kur-ust').props.style);
+    const geri = StyleSheet.flatten(within(screen.getByTestId('kur-ust')).getByLabelText(t('genel.geri')).props.style);
+    expect(geri).toMatchObject({ width: minDokunma, height: minDokunma, marginVertical: -6 });
+    expect(ust.paddingBottom).toBe(6);
+    expect(ust.paddingTop).toBeGreaterThanOrEqual(6);
+    const kutu = StyleSheet.flatten(screen.getByTestId('kur-sehir-kutu').props.style);
+    expect(kutu.marginTop).toBe(8);
+    expect((ust.paddingBottom as number) + (kutu.marginTop as number)).toBe(14);
+  });
+});
+
+describe('#1107 KK2 boş sonuçtan yeni harfe geçiş', () => {
+  it('"Qw" boş döndükten sonra "Qwx" yazılınca 300 ms "Sonuç bulunamadı" yok, çark var; yanıt boşsa sonra görünür', () => {
+    mockOnbellek.set('Qw', []);
+    const { rerender } = render(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    yaz('Qw');
+    bekle(300);
+    expect(screen.getByText(t('geziKur.nereye.sonucBulunamadi'))).toBeTruthy();
+
+    yaz('Qwx');
+    expect(screen.queryByText(t('geziKur.nereye.sonucBulunamadi'))).toBeNull();
+    expect(screen.getByTestId('nereye-bekliyor')).toBeTruthy();
+    bekle(299);
+    expect(screen.queryByText(t('geziKur.nereye.sonucBulunamadi'))).toBeNull();
+    expect(screen.getByTestId('nereye-bekliyor')).toBeTruthy();
+    // Gecikme doldu, yanıt bekleniyor: yine çark.
+    bekle(1);
+    expect(screen.queryByText(t('geziKur.nereye.sonucBulunamadi'))).toBeNull();
+    expect(screen.getByTestId('nereye-bekliyor')).toBeTruthy();
+    // Yanıt boş geldi.
+    mockOnbellek.set('Qwx', []);
+    rerender(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    expect(screen.getByText(t('geziKur.nereye.sonucBulunamadi'))).toBeTruthy();
+    expect(screen.queryByTestId('nereye-bekliyor')).toBeNull();
+  });
+
+  it('eski sorgunun sonuçları varken yeni harfte satırlar kalır, çark araya girmez', () => {
+    mockOnbellek.set('Par', [{ place_id: 'p-paris', ana: 'Paris', ikincil: 'Fransa', tipler: [] }]);
+    render(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    yaz('Par');
+    bekle(300);
+    expect(screen.getByTestId('nereye-satir-0')).toBeTruthy();
+    yaz('Pari');
+    expect(screen.getByTestId('nereye-satir-0')).toBeTruthy();
+    expect(screen.queryByTestId('nereye-bekliyor')).toBeNull();
+    expect(screen.queryByText(t('geziKur.nereye.sonucBulunamadi'))).toBeNull();
+  });
+});
+
+describe('#1107 KK3 ✕ simgesi (kanvas Kur_v39_Nereye)', () => {
+  it('22 pt gri daire içinde 12 pt SVG çarpı (çizgi 3, beyaz); metin glifi yok', () => {
+    render(<GeziKurEkrani onKendiRota={jest.fn()} />);
+    yaz('Bolu');
+    const dugme = screen.getByLabelText(t('geziKur.sehirTemizle'));
+    expect(StyleSheet.flatten(dugme.props.style)).toMatchObject({ width: 22, height: 22, borderRadius: 11, backgroundColor: '#C8CDD9' });
+    const ic = within(dugme);
+    expect(ic.UNSAFE_getByType(Svg).props).toMatchObject({ width: 12, height: 12, strokeWidth: 3, stroke: '#FFFFFF' });
+    expect(ic.UNSAFE_getByType(Path).props.d).toBe('M6 6l12 12M18 6L6 18');
+    expect(ic.queryByText('✕')).toBeNull();
+  });
+});
