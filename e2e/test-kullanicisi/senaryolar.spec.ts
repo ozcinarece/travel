@@ -336,6 +336,8 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       const sayfaUst = (await sayfa.boundingBox())?.y ?? (kutu ? kutu.y + kutu.height : 844);
       const pinler = page.locator('[data-testid="harita-liste"] gmp-advanced-marker');
       const n = await pinler.count();
+      const LISTEDE = new RegExp(sablonDeseni(tr.ilOneri.listende));
+      let listedeAtlanan = 0;
       for (let i = 0; i < n; i += 1) {
         const b = await pinler.nth(i).boundingBox();
         if (!b || b.width < 8) continue;
@@ -344,9 +346,18 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
         // Arama ve bölge hapları (üstte) ile alt sayfanın altında kalan pin dokunulmaz.
         if (y < 150 || y > sayfaUst - 12 || x < 12 || x > 378) continue;
         await k.olc(() => page.touchscreen.tap(x, y), () => expect(page.getByTestId('v33-kart')).toBeVisible({ timeout: 10_000 }));
-        return `${n} pin, ${i + 1}. pine dokunuldu`;
+        // #1021 koşu 11–12: #1065'ten beri listedeki yerler de turuncu ✓ pin; o kartta "+ Ekle" yeri çıkarır ve güne yerleştir
+        // bildirimi çıkmaz. Listedeki yerin kartı kapatılır, sonraki pine geçilir.
+        const etiket = (await page.getByTestId('v33-kart-ekle').getAttribute('aria-label').catch(() => null)) ?? '';
+        if (LISTEDE.test(etiket)) {
+          listedeAtlanan += 1;
+          await varsaDokun(page.getByTestId('v33-kart-kapat'));
+          await bekle(500);
+          continue;
+        }
+        return `${n} pin, ${i + 1}. pine dokunuldu (listede olduğu için atlanan: ${listedeAtlanan})`;
       }
-      throw new Error(`dokunulabilir pin bulunamadı (${n} pin)`);
+      throw new Error(`listede olmayan dokunulabilir pin bulunamadı (${n} pin, listede: ${listedeAtlanan})`);
     });
     await k.adim('3-harita', '"+ Ekle" (karttan)', async () => {
       const ekle = page.getByTestId('v33-kart-ekle');
@@ -354,9 +365,10 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       await k.olc(() => ekle.tap(), () => bekle(1_500));
     });
     await k.adim('3-harita', 'Güne yerleştir bildirimi', async () => {
-      // KK2.3: "+ Ekle" sonrası bildirim beklenir; çıkmazsa hata (atlanmaz).
+      // KK2.3: "+ Ekle" sonrası bildirim beklenir; çıkmazsa hata (atlanmaz). Şehir listesinde ekleme önce Google kimliğini
+      // çözer (kesfet.tsx), bu yüzden 8 sn beklenir.
       const bildirim = page.getByTestId('gune-yerlestir-bildirimi');
-      if (!(await bildirim.waitFor({ timeout: 4_000 }).then(() => true, () => false))) throw new Error('+ Ekle sonrası güne yerleştir bildirimi çıkmadı');
+      if (!(await bildirim.waitFor({ timeout: 8_000 }).then(() => true, () => false))) throw new Error('+ Ekle sonrası güne yerleştir bildirimi çıkmadı');
       const kutu = page.getByTestId('gune-yerlestir-kutular').getByRole('button').first();
       if (await kutu.isVisible().catch(() => false)) await k.olc(() => kutu.tap(), () => bekle(1_000));
     });
