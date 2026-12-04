@@ -1,7 +1,7 @@
 {
   "il": "Aksaray",
   "slug": "aksaray",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -286,7 +286,9 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 0,
-      "neden": "1408–1409'da Karamanoğlu Mehmet Bey yaptırdı; abanoz ağacından oyma minberi var"
+      "neden": "1408–1409'da Karamanoğlu Mehmet Bey yaptırdı; abanoz ağacından oyma minberi var",
+      "osm": "way/191984372",
+      "place_id": "ChIJIUT7cxhx1hQR4MmL82GZThk"
     },
     {
       "sira": 24,
@@ -433,6 +435,44 @@
       "ilce": "Merkez",
       "merkeze_km": 0,
       "neden": "Kadın tırnağı denen yerel kabaktan; güneşte kurutulan çekirdek menşe adıyla tescilli"
+    },
+    {
+      "sira": 36,
+      "ad": "Somuncu Baba Türbesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Hamîd-i Aksarâyî'nin Ervah Kabristanı'ndaki türbesi; oğlu Hakiki Baba'nın kabri de yakında",
+      "place_id": "ChIJ01pw0jhx1hQRBIUTFqOmSD0"
+    },
+    {
+      "sira": 37,
+      "ad": "Kardeşler Restoran",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Taşpazar'da Aksaray tavası ve kuzu pirzolasıyla bilinen lokanta; 2026 Michelin listesinde",
+      "place_id": "ChIJiVj2u-Jw1hQR_yeatDcbK7A"
+    },
+    {
+      "sira": 38,
+      "ad": "Paşa Hamamı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "yavas",
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Osmanlı döneminden kalma, şehirde hâlâ yıkanılan tek tarihî hamam olarak anılıyor",
+      "place_id": "ChIJY2iSJh9x1hQR6r6W1xg36x8"
     }
   ]
 }
