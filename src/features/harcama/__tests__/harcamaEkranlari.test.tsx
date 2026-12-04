@@ -480,26 +480,104 @@ describe('#1162 Harcama ekle takibi (kanvas 25b)', () => {
     expect(odeyen).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold' });
     expect(odeyen).toEqual(bolusum);
   });
+});
 
-  it('KK4: salt-okunurda kategori çipleri ve Bölüşüm seçicisi disabled bildirir, dokunuş seçimi değiştirmez', async () => {
+describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
+  const listeyiAc = async () => {
+    const r = ciz(<HarcamaSekmesi />);
+    await waitFor(() => r.getByText('Toplam · 3 kişi'));
+    await sakinles(r.qc);
+    return r;
+  };
+  /** Ben üyeyim (sahip değil); Ayşe'nin iki harcaması: A eşit (Mert dahil değil), B tutara göre. */
+  const saltFikstur = () => {
     const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
     (f.members as { role: string }[])[0].role = 'member';
-    mockTablolar = f;
+    f.harcamalar = [
+      ...(f.harcamalar as unknown[]),
+      harcama('h4', 'Öğle yemeği', 55000, 'ayse', [pay('ben', 27500), pay('ayse', 27500)], '2026-10-17T12:00:00Z'),
+      harcama('h5', 'Müze kart', 55000, 'ayse', [pay('ben', 22000), pay('ayse', 11000), pay('mert', 22000)], '2026-10-17T13:00:00Z', 'bilet'),
+    ];
+    return f;
+  };
+  const govde = (r: ReturnType<typeof ciz>) => within(r.getByTestId('harcama-form-govde'));
+  const stil = (x: { props: { [ad: string]: unknown } }) => StyleSheet.flatten(x.props.style as never) as Record<string, unknown>;
+
+  it('KK1–KK5 · KK8: başlık "Harcama"; para birimi, açıklama ve ödeyen düz metin; yalnız seçili kategori tek çip', async () => {
+    mockTablolar = saltFikstur();
+    const r = await listeyiAc();
+    fireEvent.press(r.getByText('Öğle yemeği'));
+    await waitFor(() => r.getByText('Bu harcamayı yalnız ekleyen ya da seyahatin sahibi değiştirebilir.'));
+    const g = govde(r);
+    expect(g.getByRole('header').props.children).toBe('Harcama');
+    // KK2: "₺ TRY" düz metin 13/800 ikincil; Para birimi düğmesi yok.
+    expect(stil(g.getByText('₺ TRY'))).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_800ExtraBold', color: '#4a5274' });
+    expect(g.queryByLabelText('Para birimi')).toBeNull();
+    // KK3: açıklama çerçevesiz düz metin 16/700; tek kategori çipi (30 px, köşe 10, Buz), kaydırma şeridi yok.
+    expect(g.queryByLabelText('Açıklama (ör. Tramvay)')).toBeNull();
+    expect(stil(g.getByText('Öğle yemeği'))).toMatchObject({ fontSize: 16, fontFamily: 'Figtree_700Bold' });
+    expect(g.queryByTestId('harcama-kategori-seridi')).toBeNull();
+    expect(g.queryByTestId('kategori-cip-bilet')).toBeNull();
+    const cip = g.getByTestId('kategori-salt');
+    expect(stil(cip)).toMatchObject({ height: 30, borderRadius: 10, backgroundColor: '#eef2ff' });
+    expect(within(cip).getByText('Yemek')).toBeTruthy();
+    expect(stil(within(cip).getByText('Yemek'))).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_800ExtraBold', color: '#152a6b' });
+    // KK5: ödeyen düğmesi yok; ad 14/800.
+    expect(g.queryByLabelText('Ödeyeni seç')).toBeNull();
+    const odeyen = g.getByTestId('harcama-odeyen-salt');
+    expect(stil(odeyen)).not.toHaveProperty('backgroundColor');
+    expect(stil(within(odeyen).getByText('Ayşe'))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold' });
+    // Alt çubuk yok.
+    expect(r.queryByTestId('harcama-alt-cubuk')).toBeNull();
+  });
+
+  it('KK6 · KK7 · KK9: seçici yok, "Bölüşüm, Eşit" tek öğe; dahil olmayan kişi soluk ve "—"; onay kutusu yok', async () => {
+    mockTablolar = saltFikstur();
+    const r = await listeyiAc();
+    fireEvent.press(r.getByText('Öğle yemeği'));
+    await waitFor(() => r.getByText('Bu harcamayı yalnız ekleyen ya da seyahatin sahibi değiştirebilir.'));
+    const g = govde(r);
+    expect(g.queryAllByRole('tab')).toHaveLength(0);
+    expect(g.queryAllByRole('checkbox')).toHaveLength(0);
+    const bolusum = g.getByTestId('harcama-bolusum-salt');
+    expect(bolusum.props.accessible).toBe(true);
+    expect(bolusum.props.accessibilityLabel).toBe('Bölüşüm, Eşit');
+    expect(stil(within(bolusum).getByText('Eşit'))).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_800ExtraBold', color: '#4a5274' });
+    expect(g.getByTestId('kisi-salt-ayse').props.accessibilityLabel).toBe('Ayşe, 275 ₺');
+    expect(g.getByTestId('kisi-salt-ben').props.accessibilityLabel).toBe('Sen, 275 ₺');
+    const mert = g.getByTestId('kisi-salt-mert');
+    expect(mert.props.accessibilityLabel).toBe('Mert, dahil değil');
+    expect(stil(within(mert).getByText('Mert'))).toMatchObject({ color: '#6a7290', fontSize: 15, fontFamily: 'Figtree_700Bold' });
+    expect(stil(within(mert).getByText('—'))).toMatchObject({ color: '#6a7290', fontSize: 14, fontFamily: 'Figtree_800ExtraBold' });
+    expect(g.queryByTestId('kisi-kutu-mert')).toBeNull();
+  });
+
+  it('KK6: farklı paylarda "Tutara göre", kişi tutarları düz metin (giriş alanı yok)', async () => {
+    mockTablolar = saltFikstur();
+    const r = await listeyiAc();
+    fireEvent.press(r.getByText('Müze kart'));
+    await waitFor(() => r.getByText('Bu harcamayı yalnız ekleyen ya da seyahatin sahibi değiştirebilir.'));
+    const g = govde(r);
+    expect(g.getByTestId('harcama-bolusum-salt').props.accessibilityLabel).toBe('Bölüşüm, Tutara göre');
+    expect(g.queryByLabelText('Ayşe tutarı')).toBeNull();
+    expect(g.getByTestId('kisi-salt-ayse').props.accessibilityLabel).toBe('Ayşe, 110 ₺');
+    expect(g.getByTestId('kisi-salt-mert').props.accessibilityLabel).toBe('Mert, 220 ₺');
+    expect(within(g.getByTestId('kategori-salt')).getByText('Bilet')).toBeTruthy();
+  });
+
+  it('KK10: düzenlenebilir formda seçici, beş çip, onay kutuları ve Para birimi düğmesi durur', async () => {
+    mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
     const r = await listeyiAc();
     fireEvent.press(r.getByText('Tramvay'));
-    await waitFor(() => r.getByText('Bu harcamayı yalnız ekleyen ya da seyahatin sahibi değiştirebilir.'));
-    for (const kat of KATLAR) expect(r.getByTestId(`kategori-cip-${kat}`).props.accessibilityState).toMatchObject({ disabled: true });
-    const formSekmeleri = () => within(r.getByTestId('harcama-form-govde')).getAllByRole('tab');
-    expect(formSekmeleri().map((x) => x.props.accessibilityState)).toEqual([
-      expect.objectContaining({ selected: true, disabled: true }),
-      expect.objectContaining({ selected: false, disabled: true }),
-      expect.objectContaining({ selected: false, disabled: true }),
-    ]);
-    fireEvent.press(r.getByTestId('kategori-cip-bilet'));
-    fireEvent.press(within(r.getByTestId('harcama-form-govde')).getByText('Tutar'));
-    expect(r.getByTestId('kategori-cip-ulasim').props.accessibilityState).toMatchObject({ selected: true });
-    expect(r.getByTestId('kategori-cip-bilet').props.accessibilityState).toMatchObject({ selected: false });
-    expect(formSekmeleri()[0].props.accessibilityState).toMatchObject({ selected: true });
+    await waitFor(() => r.getByTestId('harcama-kategori-seridi'));
+    const g = govde(r);
+    expect(g.getAllByRole('tab')).toHaveLength(3);
+    expect(g.getAllByRole('checkbox')).toHaveLength(3);
+    for (const kat of ['yemek', 'ulasim', 'konaklama', 'bilet', 'diger']) expect(g.getByTestId(`kategori-cip-${kat}`).props.accessibilityState).toEqual({ selected: kat === 'ulasim' });
+    expect(g.getByLabelText('Para birimi')).toBeTruthy();
+    expect(g.getByLabelText('Ödeyeni seç')).toBeTruthy();
+    expect(g.queryByTestId('harcama-bolusum-salt')).toBeNull();
+    expect(r.getByTestId('harcama-alt-cubuk')).toBeTruthy();
   });
 });
 

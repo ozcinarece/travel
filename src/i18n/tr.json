@@ -1655,6 +1655,13 @@
       "esit": "Eşit",
       "tutarModu": "Tutar",
       "payModu": "Pay",
+      "modMetni": {
+        "esit": "Eşit",
+        "tutar": "Tutara göre",
+        "pay": "Paya göre"
+      },
+      "payAdedi": "{n} pay",
+      "dahilDegil": "dahil değil",
       "kisiTutari": "{ad} tutarı",
       "payAzalt": "{ad} payını azalt",
       "payArtir": "{ad} payını artır",
