@@ -295,9 +295,10 @@ export function HaritaListe(p: Props) {
   }, []);
 
   // #1135 KK2: "Merkez" bölgesi ve 15 km birleşimi seyahat / il merkezinden; otel yalnız uzaklık metinlerinde. #1057 ek Karar 1:
-  // il merkezi listeden (`ilMerkezi`: "merkeze_km" ≤ 2 yerlerin ortancası, yoksa seyahat merkezi); merkez yoksa birleşim yok.
+  // il merkezi listeden (`ilMerkezi`: "merkeze_km" ≤ 2 yerlerin ortancası, yoksa seyahat merkezi); ikisi de yoksa birleşim yok.
+  // #1169 KK2: seyahatin merkezi boşken de `ilMerkezi` çağrılır (Nevşehir "Merkez · 18" merkezsiz seyahatte de).
   const bolgeMerkez = p.merkez;
-  const bolgeler = useMemo(() => (ilAdi ? bolgeleriTuret(yerler, bolgeMerkez && ilMerkezi(yerler, bolgeMerkez)) : []), [yerler, ilAdi, bolgeMerkez]);
+  const bolgeler = useMemo(() => (ilAdi ? bolgeleriTuret(yerler, ilMerkezi(yerler, bolgeMerkez)) : []), [yerler, ilAdi, bolgeMerkez]);
   // #964 KK3 · KK4: önerilerde kalanlar (listede olan yer düşer; bu ekranda eklenen kalır) kategoriye göre — liste ve harita aynı
   // dizi, aynı sıra (bölge hapı sayıları da). Bölgeler bütün yerlerden: ekleme bölgeleri yeniden gruplamaz.
   const { listede } = p;

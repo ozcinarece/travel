@@ -2,7 +2,7 @@
 // `Sihirbaz_v24_AltCubuk`, not `nHarita24`): bölünmüş harita–liste düzeninin saf kuralları — bölge türetme (KK2), görünen alana
 // süzme (KK3), kategori süzme (KK5), pin biçimi ve çakışma sırası (KK4), satır metni (KK6). Hepsi eldeki il listesinden ya da
 // eldeki Google önerilerinden (KK10) ve kendi konum verimizden; Google / Routes isteği yok.
-import { kisaAd, mesafeM } from '@/components/harita/geo';
+import { ETIKET_EN_FAZLA, kisaAd, mesafeM } from '@/components/harita/geo';
 import type { HaritaBolgesi, Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
 import { mesafeMetni } from '@/lib/mesafe';
@@ -100,8 +100,11 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, 
   const MERKEZ_AD = t('kesfet.v24.merkez');
   const kucukHarf = (x: string) => x.toLocaleLowerCase('tr');
   const merkezAdi = (x: string) => kucukHarf(x) === kucukHarf(MERKEZ_AD);
-  /** `kimlik`: #1158 KK2 — hap kimliği ve (ilçe adı yoksa) adı bu yerden; yoksa `uyeler[0]`. */
-  type Grup = { ilce: string; uyeler: (V24Yer & Konum)[]; ilceAdli: boolean; merkez: boolean; kimlik?: V24Yer & Konum };
+  /**
+   * `kimlik`: #1158 KK2 — hap kimliği ve (ilçe adı yoksa) adı bu yerden; yoksa `uyeler[0]`. `kendi`: #1169 KK3 — ince parçalar
+   * (#1011 / #1135 KK1) katılmadan önceki yerler; aynı ad çakışmasında yedek ad yalnız bunlardan (ad kalın gruptan kalır).
+   */
+  type Grup = { ilce: string; uyeler: (V24Yer & Konum)[]; ilceAdli: boolean; merkez: boolean; kimlik?: V24Yer & Konum; kendi?: readonly (V24Yer & Konum)[] };
   const kimlikYeri = (g: Grup) => g.kimlik ?? g.uyeler[0];
   /**
    * KK9: grubun merkeze uzaklığı tohumundan (en önemli yer); merkez yoksa sonsuz. #1135 KK2 · #1057 inceleme: `merkez` il merkezidir,
@@ -189,7 +192,9 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, 
     for (const k of new Set(yeri.values())) {
       // #1158 KK2: ince parçanın katıldığı kalın grubun (#1135 KK1) hap kimliği ve adı katılmadan önceki ilk yerinden (no'su
       // küçük parça katılsa da). Merkez hedefinde #1011 aynen: kimlik de birleşenlerin en önemli yeri.
-      if (k !== hedef && kalinMi(k)) k.kimlik = kimlikYeri(k);
+      // #1169 KK4: `hedef` dışındaki her `k` zaten kalın (`kalinlar`dan), ayrıca sınanmaz.
+      if (k !== hedef) k.kimlik = kimlikYeri(k);
+      k.kendi ??= k.uyeler;
       k.uyeler = [k, ...katilanlar.filter((g) => yeri.get(g) === k)].flatMap((g) => g.uyeler).sort((a, b) => a.no - b.no);
     }
     hedef.merkez = true;
@@ -204,22 +209,23 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, 
     if (yeni) yeni.ilceAdli = true;
   }
   if (kalanlar.length < 2) return [];
-  const ad = (g: Grup) => (g.ilceAdli ? g.ilce : bolgeKisaAdi(kimlikYeri(g).ad));
+  const ad = (g: Grup) => (g.ilceAdli ? g.ilce : bolgeKisaAdi(kimlikYeri(g).ad, g.ilce));
   // (a) Başka bir grup zaten "Merkez" adını (ilçe adı) taşıyorsa hedef grup yeniden adlandırılmaz.
   const cakisma = kalanlar.some((g) => !g.merkez && merkezAdi(ad(g)));
-  const bolgeler = kalanlar.map((g): Bolge & { ust: number; merkez: boolean } => {
+  const bolgeler = kalanlar.map((g): Bolge & { ust: number; merkez: boolean; yedekler: readonly (V24Yer & Konum)[] } => {
     const merkezde = g.merkez && (!cakisma || merkezAdi(ad(g)));
-    return { id: `bolge:${kimlikYeri(g).place_id}`, ad: merkezde ? MERKEZ_AD : ad(g), yerler: g.uyeler.map((y) => y.place_id), ust: g.uyeler[0].no, merkez: merkezde };
+    return { id: `bolge:${kimlikYeri(g).place_id}`, ad: merkezde ? MERKEZ_AD : ad(g), yerler: g.uyeler.map((y) => y.place_id), ust: g.uyeler[0].no, merkez: merkezde, yedekler: g.kendi ?? g.uyeler };
   });
   // Merkez önde (kanvas): birleşim hedefi ya da "Merkez" adlı grup (otel şehirden > 15 km iken de; inceleme #1057).
   const onde = (b: { merkez: boolean; ad: string }) => b.merkez || merkezAdi(b.ad);
   bolgeler.sort((a, b) => (onde(a) === onde(b) ? a.ust - b.ust : onde(a) ? -1 : 1));
-  // Aynı ad iki kez: sonraki grup, yerlerinin sırayla kısa adıyla.
+  // Aynı ad iki kez: sonraki grup, yerlerinin sırayla kısa adıyla. #1169 KK3: yalnız grubun kendi (kalın) yerleri — katılan ince
+  // parçanın yeri `no`'su küçük olsa da ad vermez (#1158 KK2). KK1: hapa sığmayan ad aday olmaz (kesik ad yok).
   const goruldu = new Set<string>();
   for (const b of bolgeler) {
     if (goruldu.has(kucukHarf(b.ad))) {
       // Sırayla grubun yerlerinin adları denenir; hepsi çakışırsa ad kalır.
-      const adaylar = b.yerler.flatMap((id) => sirali.filter((y) => y.place_id === id).map((y) => bolgeKisaAdi(y.ad)));
+      const adaylar = b.yedekler.flatMap((y) => sigarKisaAd(y.ad) ?? []);
       const bos = adaylar.find((a) => !goruldu.has(kucukHarf(a)));
       if (bos) b.ad = bos;
     }
@@ -250,12 +256,24 @@ export function kisaYerAdi(ad: string): string {
 /**
  * #1057 ek (c) 4 (Ürün, 4 Aralık): hap adı bölgenin kısa adı, yerin tam adı değil — "Gölcük Tabiat Parkı" → "Gölcük", "Abant Gölü"
  * → "Abant", "Göreme Açık Hava Müzesi" → "Göreme". Addaki yer türünü söyleyen sondaki genel sözcükler atılır (en az bir sözcük
- * kalır); kalan en çok 18 karakter (`kisaAd`). Yalnız kendi içeriğimizdeki ad (Google adı değil).
+ * kalır). Yalnız kendi içeriğimizdeki ad (Google adı değil).
+ * #1169 KK1: kesik ("…") ad yok — kalan ad hapa (en çok 18 karakter, `ETIKET_EN_FAZLA`) sığmıyorsa hap ilçenin adını alır
+ * ("Nuh'un Gemisi İzi (Durupınar)" → "Doğubayazıt"); ilçe yoksa (ya da "Merkez": o ad Merkez hapının) "Bölge".
  */
-export function bolgeKisaAdi(ad: string): string {
+export function bolgeKisaAdi(ad: string, ilce?: string | null): string {
+  const sigan = sigarKisaAd(ad);
+  if (sigan) return sigan;
+  const i = (ilce ?? '').trim();
+  const merkezIlcesi = i.toLocaleLowerCase('tr') === t('kesfet.v24.merkez').toLocaleLowerCase('tr');
+  return i && !merkezIlcesi && i.length <= ETIKET_EN_FAZLA ? i : t('kesfet.v24.bolgeAdsiz');
+}
+
+/** `bolgeKisaAdi`: genel sözcükleri atılmış ad hapa sığıyorsa o, sığmıyorsa null (kesilmez). */
+function sigarKisaAd(ad: string): string | null {
   const sozcukler = ad.trim().split(/\s+/);
   while (sozcukler.length > 1 && GENEL_SOZCUKLER.has(sozcukler[sozcukler.length - 1].toLocaleLowerCase('tr'))) sozcukler.pop();
-  return kisaAd(sozcukler.join(' '));
+  const kisa = sozcukler.join(' ');
+  return kisa && kisa.length <= ETIKET_EN_FAZLA ? kisa : null;
 }
 /** `bolgeKisaAdi`: yer türü sözcükleri (iyelik ekli; "Tarihi Çarşı" gibi eksiz adlar kesilmez). İçerik eşleşmesi, ekranda görünmez. */
 const GENEL_SOZCUKLER = new Set([
