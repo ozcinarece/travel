@@ -3,10 +3,13 @@
 // yığın hapının üstünde (KK3), kamera gerçek konuma ortalanır (KK4). Konumlar uydurmadır; dağılımlar #1115 ölçümüyle aynı tohumlu
 // üreteçten (tohum 7). Saf hesap: Google isteği yok (KK6).
 import { describe, expect, it } from '@jest/globals';
+import { render } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
-import { bolgeKumePini, KUYRUK_NOKTA_Z, v24OtelPini, v37KategoriPini } from '@/components/harita/cekirdek/pinler';
-import { kategoriSeciliKutusu, kuyrukGeometrisi, kuyrukNoktasiMi, kuyrukSahibiId, noktaninAltindakiHap, pinKutusu, pinZ, v18Capasi } from '@/components/harita/geo';
+import { bolgeKumePini, KUYRUK_NOKTA_PIN_ON, KUYRUK_NOKTA_Z, KUYRUK_PIN_ON, v24OtelPini, v37KategoriPini } from '@/components/harita/cekirdek/pinler';
+import { kategoriSeciliKutusu, kuyrukGeometrisi, KUYRUK_CIZGI, KUYRUK_HALE, KUYRUK_HALKA, KUYRUK_NOKTA, kuyrukNoktasiMi, kuyrukSahibi, kuyrukSahibiId, noktaninAltindakiHap, pinKutusu, pinZ, v18Capasi } from '@/components/harita/geo';
 import { dokunusuIletir } from '@/components/harita/isaretciler';
+import { PinIcerigi } from '@/components/harita/PinIcerigi';
 import type { HaritaPini, Konum } from '@/components/harita/tipler';
 import {
   CAKISMA_PX,
@@ -219,6 +222,82 @@ describe('#1118 KK3: uzak kaymada gerçek konum noktası yığın hapının üst
     const { temel: t2 } = dagilim(false, 650);
     expect(seciliGercekNoktasi(seciliyiAyir(t2, 'o:650-2'), 'o:650-2')).toBeNull();
     expect(seciliGercekNoktasi(a, null)).toBeNull();
+  });
+});
+
+describe('#1118 KK3 (kanvas r50 `Harita_v39_KuyrukNoktasi`): nokta 2 pt beyaz halkalı, çizgi 3,5 pt beyaz haleli', () => {
+  const beyaz = '#ffffff';
+  const renkKucuk = (st: Record<string, unknown>) => String(st.backgroundColor).toLowerCase();
+
+  it('sabitler: nokta 6 pt aynı, halka 2 pt (toplam 10 pt), çizgi 1,5 pt aynı, hale 3,5 pt', () => {
+    expect(KUYRUK_NOKTA).toBe(6);
+    expect(KUYRUK_HALKA).toBe(2);
+    expect(KUYRUK_CIZGI).toBe(1.5);
+    expect(KUYRUK_HALE).toBe(3.5);
+    expect(KUYRUK_PIN_ON).toBe('k:');
+    expect(KUYRUK_NOKTA_PIN_ON).toBe('kn:');
+  });
+
+  it('kutu halka kadar büyür: her yanda 5 pt pay (eskiden 3); hale çizgiyle aynı ortada, aynı açıda, uçları kutunun içinde', () => {
+    // Çizgisiz nokta (kn:): 10 × 10, merkez ortada.
+    const yalniz = kuyrukGeometrisi({ dx: 0, dy: 0 });
+    expect(yalniz).toEqual(expect.objectContaining({ en: 10, boy: 10, nokta: { x: 5, y: 5 } }));
+    expect(yalniz.hale.en).toBe(0);
+    for (const k of [{ dx: 26, dy: 0 }, { dx: -45, dy: 26 }, { dx: 0, dy: -104 }, { dx: 73.5, dy: -73.5 }]) {
+      const g = kuyrukGeometrisi(k);
+      expect(g.en).toBeCloseTo(Math.abs(k.dx) + KUYRUK_NOKTA + 2 * KUYRUK_HALKA, 5);
+      expect(g.boy).toBeCloseTo(Math.abs(k.dy) + KUYRUK_NOKTA + 2 * KUYRUK_HALKA, 5);
+      expect(g.hale.boy).toBe(KUYRUK_HALE);
+      expect(g.hale.en).toBeCloseTo(g.cizgi.en + KUYRUK_HALE, 5);
+      expect(g.hale.aci).toBe(g.cizgi.aci);
+      expect(g.hale.x + g.hale.en / 2).toBeCloseTo(g.cizgi.x + g.cizgi.en / 2, 5);
+      expect(g.hale.y + g.hale.boy / 2).toBeCloseTo(g.cizgi.y + g.cizgi.boy / 2, 5);
+      // Halenin döndürülmüş dış uçları (yuvarlak uç dahil) kutunun içinde.
+      const v = { x: Math.cos((g.hale.aci * Math.PI) / 180), y: Math.sin((g.hale.aci * Math.PI) / 180) };
+      const o = { x: g.hale.x + g.hale.en / 2, y: g.hale.y + g.hale.boy / 2 };
+      for (const isaret of [-1, 1]) {
+        const u = { x: o.x + (isaret * v.x * g.hale.en) / 2, y: o.y + (isaret * v.y * g.hale.en) / 2 };
+        expect(u.x).toBeGreaterThanOrEqual(-0.05);
+        expect(u.x).toBeLessThanOrEqual(g.en + 0.05);
+        expect(u.y).toBeGreaterThanOrEqual(-0.05);
+        expect(u.y).toBeLessThanOrEqual(g.boy + 0.05);
+      }
+    }
+  });
+
+  it('görünüm: alttan üste hale, çizgi, halka, nokta; halka 10 pt beyaz daire noktayla eş merkezli; hale 3,5 pt beyaz, yuvarlak uçlu', () => {
+    const r = render(<PinIcerigi pin={{ id: 'k:o:a', tur: 'kuyruk', konum: pt(0), renk: '#2B3245', kuyruk: { dx: -13, dy: 22.52 } }} />);
+    const sira = r.getByTestId('pin-kuyruk').props.children.filter(Boolean).map((c: { props: { testID: string } }) => c.props.testID);
+    expect(sira).toEqual(['pin-kuyruk-hale', 'pin-kuyruk-cizgi', 'pin-kuyruk-halka', 'pin-kuyruk-nokta']);
+    const g = kuyrukGeometrisi({ dx: -13, dy: 22.52 });
+    const halka = StyleSheet.flatten(r.getByTestId('pin-kuyruk-halka').props.style) as Record<string, number>;
+    expect(halka).toEqual(expect.objectContaining({ width: 10, height: 10, borderRadius: 5, left: g.nokta.x - 5, top: g.nokta.y - 5 }));
+    expect(renkKucuk(halka)).toBe(beyaz);
+    const nokta = StyleSheet.flatten(r.getByTestId('pin-kuyruk-nokta').props.style) as Record<string, number>;
+    expect(nokta).toEqual(expect.objectContaining({ width: 6, height: 6, borderRadius: 3, backgroundColor: '#2B3245', left: g.nokta.x - 3, top: g.nokta.y - 3 }));
+    const hale = StyleSheet.flatten(r.getByTestId('pin-kuyruk-hale').props.style) as Record<string, unknown>;
+    expect(hale).toEqual(expect.objectContaining({ height: 3.5, borderRadius: 1.75, left: g.hale.x, top: g.hale.y, transform: [{ rotate: `${g.cizgi.aci}deg` }] }));
+    expect(hale.width).toBeCloseTo(Math.hypot(13, 22.52) + 3.5, 5);
+    expect(hale.opacity).toBeUndefined();
+    expect(renkKucuk(hale)).toBe(beyaz);
+    // Çizgi değişmedi: 1,5 pt #2B3245 %60.
+    expect(StyleSheet.flatten(r.getByTestId('pin-kuyruk-cizgi').props.style)).toEqual(expect.objectContaining({ height: 1.5, backgroundColor: '#2B3245', opacity: 0.6 }));
+  });
+
+  it('hap üstündeki gerçek konum noktası (kn:, çizgisiz) da halkalı: 10 × 10 görünüm, hale ve çizgi yok, z ve dokunuş aynı', () => {
+    const nokta: HaritaPini = { id: `${KUYRUK_NOKTA_PIN_ON}o:a`, tur: 'kuyruk', konum: pt(0), renk: '#2B3245', kuyruk: { dx: 0, dy: 0 }, z: KUYRUK_NOKTA_Z };
+    const r = render(<PinIcerigi pin={nokta} />);
+    expect(StyleSheet.flatten(r.getByTestId('pin-kuyruk').props.style)).toEqual(expect.objectContaining({ width: 10, height: 10 }));
+    expect(StyleSheet.flatten(r.getByTestId('pin-kuyruk-halka').props.style)).toEqual(expect.objectContaining({ left: 0, top: 0, width: 10, height: 10 }));
+    expect(StyleSheet.flatten(r.getByTestId('pin-kuyruk-nokta').props.style)).toEqual(expect.objectContaining({ left: 2, top: 2, width: 6 }));
+    expect(r.queryByTestId('pin-kuyruk-hale')).toBeNull();
+    expect(r.queryByTestId('pin-kuyruk-cizgi')).toBeNull();
+    expect(v18Capasi(nokta)).toEqual({ x: 0.5, y: 0.5 });
+    expect(pinZ(nokta)).toBe(1600);
+    expect(dokunusuIletir(nokta)).toBe(false);
+    // `kuyrukSahibi` yalnız `k:` kuyruğuna bakar (öneki sabitten): nokta pininin koordinatı sahibe çevrilmez.
+    expect(kuyrukSahibi([nokta], pt(0))).toBeNull();
+    expect(kuyrukSahibi([{ ...nokta, id: `${KUYRUK_PIN_ON}o:a`, z: undefined }], pt(0))).toBe('o:a');
   });
 });
 

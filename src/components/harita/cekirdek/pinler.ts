@@ -7,7 +7,7 @@ import { t } from '@/i18n';
 import { pinIkonu } from '@/lib/pinIkonu';
 import { gunRengi, haritaV39, renk } from '@/theme';
 
-import { KONUM_RENGI } from '../geo';
+import { KONUM_RENGI, KUYRUK_NOKTA_PIN_ON, KUYRUK_PIN_ON } from '../geo';
 import type { HaritaPini, Konum } from '../tipler';
 
 /** docs/05 §2 "Diğer gün durağı": seçili güne ait olmayan durak ve otel bu opaklıkta (%45). */
@@ -129,17 +129,14 @@ export function kuyrukPini(pinId: string, konum: Konum, kayma: { dx: number; dy:
   return { id: `${KUYRUK_PIN_ON}${pinId}`, tur: 'kuyruk', konum, renk: haritaV39.kuyruk, kuyruk: kayma };
 }
 
-/** #1057 KK1: kuyruk pininin kimlik öneki. */
-export const KUYRUK_PIN_ON = 'k:';
-
-/** #1118 KK3: seçili pinin gerçek konum noktasının (çizgisiz kuyruk) kimlik öneki. Dokunulmaz (`dokunusuIletir`). */
-export const KUYRUK_NOKTA_PIN_ON = 'kn:';
+// #1118: kimlik önekleri `geo.ts`'te tanımlı (kuyrukSahibi de kullanır; döngüsel içe aktarma olmasın); buradan da dışa verilir.
+export { KUYRUK_NOKTA_PIN_ON, KUYRUK_PIN_ON };
 
 /** #1118 KK3: gerçek konum noktasının çizim sırası — yığın / bölge hapının (`pinZ` 1500) üstünde, otelin ve seçili pinin altında. */
 export const KUYRUK_NOKTA_Z = 1600;
 
 /**
- * #1118 KK3 (kanvas `Harita_v39_Kart`, kuyruğun 6 pt koyu noktası; yeni görsel yok): uzak kaymada (> 52 pt) seçili pinin gerçek
+ * #1118 KK3 (kanvas `Harita_v39_Kart` kuyruğun 6 pt koyu noktası; `Harita_v39_KuyrukNoktasi` 2 pt beyaz halka): uzak kaymada (> 52 pt) seçili pinin gerçek
  * konumu kalan yığın hapının altında kalmasın diye nokta ayrıca hapın üstünde çizilir. Çizgi kuyrukta, en altta kalır (kayma 0:
  * yalnız nokta). Dokunulmaz: dokunuş alttaki yığın hapına, hap yoksa alttaki kuyruğun sahibine gider (iOS / web işaretçi
  * dokunuşu geçirir; Android'de işaretçi kimliğiyle `noktaninAltindakiHap`, yoksa sahibi). Ekran okuyucuda yok.

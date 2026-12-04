@@ -324,8 +324,8 @@ describe('#1093 inceleme 1: kuyruk her açıda noktadan pin merkezine tek düz �
   });
 
   it('yatay kuyruk eskisiyle aynı (kanvas `Harita_v39_Kart`, döndürme yok); çaprazda aynı 1,5 pt çizgi açıyla döner', () => {
-    expect(kuyrukGeometrisi({ dx: 26, dy: 0 }).cizgi).toEqual({ x: 3, y: 2.25, en: 26, boy: 1.5, aci: 0 });
-    expect(kuyrukGeometrisi({ dx: -26, dy: 0 }).cizgi).toEqual({ x: 3, y: 2.25, en: 26, boy: 1.5, aci: 0 });
+    expect(kuyrukGeometrisi({ dx: 26, dy: 0 }).cizgi).toEqual({ x: 5, y: 4.25, en: 26, boy: 1.5, aci: 0 });
+    expect(kuyrukGeometrisi({ dx: -26, dy: 0 }).cizgi).toEqual({ x: 5, y: 4.25, en: 26, boy: 1.5, aci: 0 });
     expect(kuyrukGeometrisi({ dx: 0, dy: -26 }).cizgi.aci).toBe(90);
     const yatay = render(<PinIcerigi pin={{ id: 'k:o:a', tur: 'kuyruk', konum: pt(0), renk: '#2B3245', kuyruk: { dx: 26, dy: 0 } }} />);
     expect(StyleSheet.flatten(yatay.getByTestId('pin-kuyruk-cizgi').props.style).transform).toBeUndefined();
@@ -334,7 +334,10 @@ describe('#1093 inceleme 1: kuyruk her açıda noktadan pin merkezine tek düz �
     expect(stil).toEqual(expect.objectContaining({ height: 1.5, backgroundColor: '#2B3245', opacity: 0.6 }));
     expect(stil.width).toBeCloseTo(26, 1);
     expect(stil.transform).toEqual([{ rotate: `${kuyrukGeometrisi({ dx: -13, dy: 22.52 }).cizgi.aci}deg` }]);
-    expect(StyleSheet.flatten(capraz.getByTestId('pin-kuyruk').props.style)).toEqual(expect.objectContaining({ width: 19, height: 28.52 }));
+    // #1118 KK3: kutu her yanda halka kadar (5 pt) pay bırakır.
+    const kutu = StyleSheet.flatten(capraz.getByTestId('pin-kuyruk').props.style) as { width: number; height: number };
+    expect(kutu.width).toBeCloseTo(23, 5);
+    expect(kutu.height).toBeCloseTo(32.52, 5);
   });
 });
 
