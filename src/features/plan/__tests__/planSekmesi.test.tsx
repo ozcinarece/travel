@@ -848,7 +848,12 @@ describe('#667 KK1: Planın hazır tam ekranı', () => {
     }
   });
 
-  it('#1122 KK3: Gezi\'den haritayla gelen "Plan hazır"dan "Plana geç" → sonra açılan gün "‹ Plan" başlığıyla, geri Plan\'da kalır (davranış koruması)', async () => {
+  // #1133 KK4: bu test AYIRT EDİCİ DEĞİL, davranış korumasıdır. `genelBakisaGec` içindeki `setHaritaGezidenAcildi(false)` geri
+  // alınınca da geçer (denendi: dosyanın 35 testi geçti). Nedeni: bayrak yalnız harita görünümünde okunur ("‹ Gezi" başlığı ve
+  // `haritaKapat`), haritayı açan her yol ise bayrağı yeniden yazar (`haritayiAc` → false; gün kartı `gunuAc` → `haritayiAc`;
+  // Gezi'den gelen istek deseni → `harita`/`duzenle` parametresi). "Plana geç"ten sonra eski bayrağı okuyan bir yol yok; satır
+  // savunma amaçlı (yeni bir harita girişi eklenirse eski bayrak sızmasın). Test bugünkü davranışı korur.
+  it('#1122 KK3 davranış koruması: Gezi\'den haritayla gelen "Plan hazır"dan "Plana geç" → sonra açılan gün "‹ Plan" başlığıyla, geri Plan\'da kalır', async () => {
     (router.navigate as jest.Mock).mockClear();
     // `hazirCiz` genel bakışı bekler; harita parametresiyle açılış haritada başlar, burada elle kurulur.
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);

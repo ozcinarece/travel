@@ -1,7 +1,7 @@
 // #1057 Harita v39 (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39` HARİTA): Yer ekle ve sihirbaz haritasında çakışan
 // pinlerin yana ayrılması (KK1) ve küçük kartın satırları (KK3). Saf hesap: ekran ölçeği görünen bölgeden, kayma pt cinsinden;
 // eldeki listeden ve kendi konum verimizden. Google isteği yok, saklanan bir şey yok.
-import { kuyrukNoktasiPini, kuyrukPini, yiginPini } from '@/components/harita/cekirdek/pinler';
+import { KUYRUK_PIN_ON, kuyrukNoktasiPini, kuyrukPini, yiginPini } from '@/components/harita/cekirdek/pinler';
 import { BOLGE_KUME_YUKSEKLIK, bolgeKumeGenisligi, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliKutusu, pinKutusu } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
@@ -886,7 +886,7 @@ function seciliyiHaptanCek(a: Ayrisma, pinler: HaritaPini[], secili: HaritaPini,
   const simdi = xy(pinlerdeki(pinler, secili.id).konum);
   const simdiDerinlik = Math.max(0, ...haplar.map((h) => ortusmeDerinligi(kutusu(simdi), hapKutusuP(h))));
   if (simdiDerinlik <= SECILI_HAP_ORTUSME_EN_COK) return pinler;
-  const kuyrukId = `k:${secili.id}`;
+  const kuyrukId = `${KUYRUK_PIN_ON}${secili.id}`;
   const kuyruk = pinler.find((p) => p.id === kuyrukId);
   const gercekKonum = kuyruk ? kuyruk.konum : secili.konum;
   const gercek = xy(gercekKonum);
@@ -961,7 +961,7 @@ const pinlerdeki = (pinler: readonly HaritaPini[], id: string) => pinler.find((p
 /** #1118: seçili pinin kuyruğu 52 pt'yi (`HALKA_EN_COK_KAYMA`) aşıyorsa o kuyruk (uzak kayma); değilse null. */
 export function seciliUzakKuyrugu(a: Ayrisma, seciliId: string | null | undefined): HaritaPini | null {
   if (!seciliId) return null;
-  const k = a.pinler.find((p) => p.id === `k:${seciliId}`);
+  const k = a.pinler.find((p) => p.id === `${KUYRUK_PIN_ON}${seciliId}`);
   return k?.kuyruk && Math.hypot(k.kuyruk.dx, k.kuyruk.dy) > HALKA_EN_COK_KAYMA + 0.05 ? k : null;
 }
 

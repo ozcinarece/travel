@@ -31,7 +31,7 @@ import Animated, { runOnJS, useAnimatedScrollHandler, useSharedValue, type Share
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { kadraj, odakIstegi } from '@/components/harita/cekirdek/kamera';
-import { googleDokunusPini, googleYeriPini, konumPini, pinBolgesi, YIGIN_PIN_ON } from '@/components/harita/cekirdek/pinler';
+import { googleDokunusPini, googleYeriPini, konumPini, KUYRUK_PIN_ON, pinBolgesi, YIGIN_PIN_ON } from '@/components/harita/cekirdek/pinler';
 import { kategoriSeciliKutusu, seciliHapMerkezi, zoomDelta } from '@/components/harita/geo';
 import { HaritaCekirdegi } from '@/components/harita/HaritaCekirdegi';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum, YerDokunusu } from '@/components/harita/tipler';
@@ -497,7 +497,7 @@ export function HaritaListe(p: Props) {
   // #965: aynı pinler görünür kaldıkça aynı dizi — harita kaydırılınca çakışma hesabı ve işaretçi planı yeniden kurulmaz.
   const gorunurler = useAyniDizi(
     useMemo(
-      () => gorunurPinler(tumPinlerG, bolge, new Set([...(seciliId ? [seciliId, `k:${seciliId}`] : []), ...(gercekNokta ? [gercekNokta.id] : []), ...(googlePin ? [googlePin.id] : [])])),
+      () => gorunurPinler(tumPinlerG, bolge, new Set([...(seciliId ? [seciliId, `${KUYRUK_PIN_ON}${seciliId}`] : []), ...(gercekNokta ? [gercekNokta.id] : []), ...(googlePin ? [googlePin.id] : [])])),
       [tumPinlerG, bolge, seciliId, gercekNokta, googlePin],
     ),
   );
