@@ -1,7 +1,7 @@
 {
   "il": "Isparta",
   "slug": "isparta",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -43,14 +43,15 @@
     },
     {
       "sira": 4,
-      "ad": "Isparta kebabı (fırın kebabı)",
+      "ad": "Kebapçı Kadir",
       "kategori": "yemek",
       "amaclar": [
         "lezzet"
       ],
       "ilce": "Merkez",
       "merkeze_km": 0,
-      "neden": "Kuzu, odun ateşli fırında tuzsuz ve baharatsız yaklaşık 3 saat pişer, ince pideyle gelir"
+      "neden": "Hükümet Meydanı'ndaki Kebapçılar Arastası'nda fırın kebabı ve kuzu şiş yenir",
+      "place_id": "ChIJZ5D3vL61xRQR9wWT4wvabVw"
     },
     {
       "sira": 5,
@@ -200,7 +201,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 12,
-      "neden": "Şehre 12 km'lik volkanik krater gölü; çevresinde karaçam, sedir ve meşe ormanı"
+      "neden": "Şehre 12 km'lik volkanik krater gölü; çevresinde karaçam, sedir ve meşe ormanı",
+      "place_id": "ChIJrXiyhcnKxRQR0W6UYaXUjOo"
     },
     {
       "sira": 17,
@@ -502,6 +504,60 @@
       "ilce": "Yalvaç",
       "merkeze_km": 105,
       "neden": "Sütle ıslanan güllaç yapraklarının arasına bol kesmik serilip şerbet dökülür"
+    },
+    {
+      "sira": 42,
+      "ad": "Kirazlıdere Cam Seyir Terası",
+      "kategori": "manzara",
+      "amaclar": [
+        "yavas",
+        "cocuklu",
+        "gece"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 4,
+      "neden": "Kenti yukarıdan gören cam zeminli teras; 2023'ten beri açık, akşam ışıklandırılıyor",
+      "place_id": "ChIJIeleMfK1xRQR07PSxZOoafI"
+    },
+    {
+      "sira": 43,
+      "ad": "Isparta Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Millet Caddesi'nde 2002'de açılan il müzesi; Yalvaç'a gitmeden ilin geçmişine kısa bakış",
+      "place_id": "ChIJp_QMpL-1xRQRXtGsSSbRAzY"
+    },
+    {
+      "sira": 44,
+      "ad": "Halil Hamit Paşa (İplikçi) Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Çarşı kıyısındaki 18. yüzyıl camisi; avludaki şadırvan ve mermer kapı işçiliği",
+      "place_id": "ChIJN-EeEby1xRQRw8ipahZKUqg"
+    },
+    {
+      "sira": 45,
+      "ad": "Ayazmana Mesire Alanı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 3,
+      "neden": "Yaşlı çınar ve kestanelerin gölgesinde eski çeşmeler ve çocuk oyun alanı",
+      "place_id": "ChIJD7-PO1G0xRQRuFFV5bkI2Bo"
     }
   ]
 }
