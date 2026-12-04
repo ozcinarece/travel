@@ -5,7 +5,7 @@
 import type { ImageRequireSource } from 'react-native';
 
 import { seciliGorunum } from './cekirdek/pinler';
-import { detayGoster, isaretciImzasi, type GizliEtiketler } from './geo';
+import { detayGoster, isaretciImzasi, KUYRUK_NOKTA_PIN_ON, type GizliEtiketler } from './geo';
 import { pinGorselAdi, pinGorseli } from './PinIcerigi';
 import type { HaritaPini } from './tipler';
 
@@ -54,7 +54,8 @@ export function isaretciPlani(gorunen: HaritaPini[], gizli: GizliEtiketler, zoom
  */
 export function dokunusuIletir(p: HaritaPini): boolean {
   // #1057 D1: kuyruğa dokunuş da iletilir; harita onu sahibi pine çevirir (`kuyrukSahibi` / `kuyrukSahibiId`).
-  return p.tur !== 'etiket' && p.tur !== 'konum';
+  // #1118 KK3: seçili pinin gerçek konum noktası (`kn:`) dokunulmaz — yığın hapının üstünde, hapa dokunuşu yutmasın.
+  return p.tur !== 'etiket' && p.tur !== 'konum' && !p.id.startsWith(KUYRUK_NOKTA_PIN_ON);
 }
 
 /**

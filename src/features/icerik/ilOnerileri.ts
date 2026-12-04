@@ -146,6 +146,23 @@ export function ilYeriMekani(y: IlYeri, foto: string | null | undefined): Oneril
 }
 
 /**
+ * #1144: listeye eklenecek kayıt. Konumu boş il satırı (OSM'siz, Google konumu henüz dolmamış: #973'te Bolu'da 48 satırın
+ * 26'sı) satırda "+ Ekle" ile görünür ama `ilYeriMekani` null döndüğü için dokunuş hiçbir şey yapmıyordu. Konum ortak hafif
+ * önbellekten alınır (yoksa places-light Edge Function'ı, temel alanlar; aynı yer için ikinci istek yok). Kimliksiz satır ya da
+ * konum alınamazsa null (çağıran hata gösterir). Konum yalnız eklenen kayda yazılır (`places`, PRD §7: ≤ 30 gün).
+ */
+export async function ilYeriEklemeMekani(
+  y: IlYeri,
+  getir: (id: string) => Promise<Record<string, HafifYer>> = (id) => hafifOnbellek.getirHepsi([id]),
+): Promise<OnerilenMekan | null> {
+  const hazir = ilYeriMekani(y, null);
+  if (hazir || !y.place_id) return hazir;
+  const k = (await getir(y.place_id))[y.place_id];
+  if (!k || typeof k.lat !== 'number' || typeof k.lng !== 'number') return null;
+  return ilYeriMekani({ ...y, lat: k.lat, lng: k.lng }, null);
+}
+
+/**
  * #401 KK6: il satırı ya da Google satırı (sihirbaz kaydı) → Keşfet'in hafif yeri (listeye ekleme ve panel başlığı). Puan
  * yalnız Google satırında vardır; ad ve puan yalnız bellekte (PRD §7).
  */

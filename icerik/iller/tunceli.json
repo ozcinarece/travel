@@ -1,7 +1,7 @@
 {
   "il": "Tunceli",
   "slug": "tunceli",
-  "guncelleme": "2026-12-03",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -365,6 +365,18 @@
       "merkeze_km": 70,
       "neden": "Ovacık yolunda, Munzur'u besleyen kaynaklardan; serin su başında piknik yeri",
       "place_id": "ChIJIwgSsRbhcEAReLKqcjdYsPs"
+    },
+    {
+      "sira": 31,
+      "ad": "Tunceli Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Eski kışla binasında; Pulur Höyüğü'nden çıkan 5 bin yıllık kutsal ocak burada sergileniyor",
+      "place_id": "ChIJkwKe7PgjcUARyfDOqHplXco"
     }
   ]
 }

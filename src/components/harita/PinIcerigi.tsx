@@ -7,7 +7,7 @@ import { puanMetni } from '@/lib/puan';
 import { V37_GLIFLER } from '@/features/yerler/haritaV37';
 import { anaV5, haritaV32, haritaV37, haritaV39, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliHapVar, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliHapVar, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_HALKA, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -603,13 +603,20 @@ function KategoriPini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: bool
 /**
  * #1057 KK1 (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39`): yana ayrılan pinin gerçek konumu — 6 pt koyu nokta
  * (#2B3245) ve pinin dairesinin merkezine uzanan 1,5 pt çizgi (aynı renk, %60). Çizgi pinin altında kalır (pinZ 0).
+ * #1118 KK3 (kanvas r50 `Harita_v39_KuyrukNoktasi`): noktanın çevresinde her durumda 2 pt beyaz halka (toplam 10 pt; lacivert
+ * yığın hapının üstünde de seçilir), çizginin altında 3,5 pt beyaz, uçları yuvarlak hale. Sıra alttan üste: hale, çizgi, halka, nokta.
  */
 function Kuyruk({ pin }: { pin: HaritaPini }) {
   // #1057 D1: görünüm yalnız nokta + çizginin kutusu kadar (çevrede dokunuş yutmaz); çapa noktanın merkezi (`kuyrukGeometrisi`).
   const g = kuyrukGeometrisi(pin.kuyruk);
+  const donus = g.cizgi.aci !== 0 && { transform: [{ rotate: `${g.cizgi.aci}deg` }] };
+  const halkaCap = KUYRUK_NOKTA + 2 * KUYRUK_HALKA;
+  const cizgiVar = g.cizgi.en > 0 && g.cizgi.boy > 0;
   return (
     <View testID="pin-kuyruk" style={{ width: g.en, height: g.boy }} collapsable={false} pointerEvents="none">
-      {g.cizgi.en > 0 && g.cizgi.boy > 0 ? <View testID="pin-kuyruk-cizgi" style={[s.kuyrukCizgi, { left: g.cizgi.x, top: g.cizgi.y, width: g.cizgi.en, height: g.cizgi.boy }, g.cizgi.aci !== 0 && { transform: [{ rotate: `${g.cizgi.aci}deg` }] }]} /> : null}
+      {cizgiVar ? <View testID="pin-kuyruk-hale" style={[s.kuyrukHale, { left: g.hale.x, top: g.hale.y, width: g.hale.en, height: g.hale.boy, borderRadius: g.hale.boy / 2 }, donus]} /> : null}
+      {cizgiVar ? <View testID="pin-kuyruk-cizgi" style={[s.kuyrukCizgi, { left: g.cizgi.x, top: g.cizgi.y, width: g.cizgi.en, height: g.cizgi.boy }, donus]} /> : null}
+      <View testID="pin-kuyruk-halka" style={[s.kuyrukHalka, { left: g.nokta.x - halkaCap / 2, top: g.nokta.y - halkaCap / 2 }]} />
       <View testID="pin-kuyruk-nokta" style={[s.kuyrukNokta, { left: g.nokta.x - KUYRUK_NOKTA / 2, top: g.nokta.y - KUYRUK_NOKTA / 2 }]} />
     </View>
   );
@@ -663,6 +670,9 @@ const s = StyleSheet.create({
   // #1057 KK1: kuyruk — 6 pt nokta, 1,5 pt çizgi %60.
   kuyrukNokta: { position: 'absolute', width: KUYRUK_NOKTA, height: KUYRUK_NOKTA, borderRadius: KUYRUK_NOKTA / 2, backgroundColor: haritaV39.kuyruk },
   kuyrukCizgi: { position: 'absolute', backgroundColor: haritaV39.kuyruk, opacity: haritaV39.kuyrukCizgiOpaklik },
+  // #1118 KK3 (kanvas `Harita_v39_KuyrukNoktasi`): noktanın 2 pt beyaz halkası (10 pt daire) ve çizginin 3,5 pt beyaz halesi.
+  kuyrukHalka: { position: 'absolute', width: KUYRUK_NOKTA + 2 * KUYRUK_HALKA, height: KUYRUK_NOKTA + 2 * KUYRUK_HALKA, borderRadius: KUYRUK_NOKTA / 2 + KUYRUK_HALKA, backgroundColor: renk.zemin },
+  kuyrukHale: { position: 'absolute', backgroundColor: renk.zemin },
   googlePay: { padding: GOOGLE_PIN.pay, alignItems: 'center' },
   googleSatir: { flexDirection: 'row', alignItems: 'flex-start' },
   googleSutun: { alignItems: 'center' },

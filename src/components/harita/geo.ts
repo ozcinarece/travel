@@ -698,13 +698,22 @@ export function isaretciImzasi(p: HaritaPini, etiketGizli: boolean, detay: boole
  * çevresinde fazladan dokunuş alanı yutmaz. `nokta`: noktanın merkezi (çapa), `cizgi`: çizginin döndürülmeden önceki kutusu (pt,
  * görünümün içinde; ortası noktayla pin merkezinin ortası) ve `aci` (derece, −90…90): #1093 her açıda noktadan pin merkezine tek düz
  * çizgi (halka ve geniş kaymalar çapraz; 0° kanvastaki `Harita_v39_Kart` yatay örneği).
+ * #1118 KK3 (UX önerileri kanvası r50 `Harita_v39_KuyrukNoktasi`): noktanın çevresinde her durumda 2 pt beyaz halka (toplam 10 pt),
+ * çizginin altında 3,5 pt beyaz hale (uçları yuvarlak: hale çizgiden her uçta 1,75 pt taşar). Kutu her yanda halka kadar (5 pt) pay
+ * bırakır; `hale`: halenin döndürülmeden önceki kutusu (ortası ve açısı çizgininkiyle aynı).
  */
 export const KUYRUK_NOKTA = 6;
 export const KUYRUK_CIZGI = 1.5;
-export function kuyrukGeometrisi(k: { dx: number; dy: number } | undefined): { en: number; boy: number; nokta: { x: number; y: number }; cizgi: { x: number; y: number; en: number; boy: number; aci: number } } {
+/** #1118 KK3: noktanın çevresindeki beyaz halkanın kalınlığı (pt). */
+export const KUYRUK_HALKA = 2;
+/** #1118 KK3: çizginin altındaki beyaz halenin kalınlığı (pt). */
+export const KUYRUK_HALE = 3.5;
+type KuyrukCizgisi = { x: number; y: number; en: number; boy: number; aci: number };
+export function kuyrukGeometrisi(k: { dx: number; dy: number } | undefined): { en: number; boy: number; nokta: { x: number; y: number }; cizgi: KuyrukCizgisi; hale: KuyrukCizgisi } {
   const dx = k?.dx ?? 0;
   const dy = k?.dy ?? 0;
-  const r = KUYRUK_NOKTA / 2;
+  // Pay: halkalı noktanın yarıçapı (5 pt); halenin yuvarlak ucu (1,75 pt) bunun içinde kalır.
+  const r = Math.max(KUYRUK_NOKTA / 2 + KUYRUK_HALKA, KUYRUK_HALE / 2);
   const nokta = { x: r + Math.max(0, -dx), y: r + Math.max(0, -dy) };
   const uzunluk = Math.hypot(dx, dy);
   // Çizgi döndürmede ortasının çevresinde döner; 180° farklı açı aynı çizgi (−90…90'a indirgenir, yatayda 0).
@@ -714,20 +723,49 @@ export function kuyrukGeometrisi(k: { dx: number; dy: number } | undefined): { e
   aci = Math.round(aci * 1000) / 1000 || 0;
   const orta = { x: nokta.x + dx / 2, y: nokta.y + dy / 2 };
   const cizgi = { x: orta.x - uzunluk / 2, y: orta.y - KUYRUK_CIZGI / 2, en: uzunluk, boy: KUYRUK_CIZGI, aci };
-  return { en: Math.abs(dx) + KUYRUK_NOKTA, boy: Math.abs(dy) + KUYRUK_NOKTA, nokta, cizgi };
+  const haleEn = uzunluk > 0 ? uzunluk + KUYRUK_HALE : 0;
+  const hale = { x: orta.x - haleEn / 2, y: orta.y - KUYRUK_HALE / 2, en: haleEn, boy: KUYRUK_HALE, aci };
+  return { en: Math.abs(dx) + 2 * r, boy: Math.abs(dy) + 2 * r, nokta, cizgi, hale };
 }
 
+/** #1057 KK1: kuyruk pininin kimlik öneki. */
+export const KUYRUK_PIN_ON = 'k:';
+/** #1118 KK3: seçili pinin gerçek konum noktasının (çizgisiz kuyruk) kimlik öneki. Dokunulmaz (`dokunusuIletir`). */
+export const KUYRUK_NOKTA_PIN_ON = 'kn:';
+
 /**
- * #1057 D1: işaretçi dokunuşunun koordinatı bir kuyruğun noktasıysa (Android'de işaretçi dokunuşunun koordinatı işaretçinin
+ * #1057 D1: kimliksiz işaretçi dokunuşunun koordinatı bir `k:` kuyruğunun noktasıysa (Android'de işaretçi dokunuşunun koordinatı işaretçinin
  * konumudur) kuyruğun sahibi pin; değilse null. Kuyruğa dokunuş sahibi pine gider, gerçek konumun çevresi ölü alan olmaz.
  */
 export function kuyrukSahibi(pinler: readonly HaritaPini[], konum: Konum): string | null {
-  const k = pinler.find((p) => p.tur === 'kuyruk' && Math.abs(p.konum.lat - konum.lat) < 1e-9 && Math.abs(p.konum.lng - konum.lng) < 1e-9);
+  const k = pinler.find((p) => p.tur === 'kuyruk' && p.id.startsWith(KUYRUK_PIN_ON) && Math.abs(p.konum.lat - konum.lat) < 1e-9 && Math.abs(p.konum.lng - konum.lng) < 1e-9);
   return k ? kuyrukSahibiId(k.id) : null;
 }
 /** `k:<pin>` → `<pin>`; kuyruk kimliği değilse aynı kimlik. */
 export function kuyrukSahibiId(id: string): string {
-  return id.startsWith('k:') ? id.slice(2) : id;
+  return id.startsWith(KUYRUK_PIN_ON) ? id.slice(KUYRUK_PIN_ON.length) : id;
+}
+
+/** #1118 KK3: bu koordinatta seçili pinin gerçek konum noktası (`kn:<pin>`, dokunulmaz) var mı? */
+export function kuyrukNoktasiMi(pinler: readonly HaritaPini[], konum: Konum): boolean {
+  return pinler.some((p) => p.id.startsWith(KUYRUK_NOKTA_PIN_ON) && Math.abs(p.konum.lat - konum.lat) < 1e-9 && Math.abs(p.konum.lng - konum.lng) < 1e-9);
+}
+
+/**
+ * #1118 KK3: Android'de dokunulmaz işaretçi dokunuşu alttakine geçirmez (`tappable` yalnız iOS); gerçek konum noktasına dokunuş
+ * (koordinat = nokta) altındaki yığın / bölge hapına çevrilir. Hap yoksa null (`Harita.native` dokunuşu kuyruğun sahibine verir).
+ */
+export function noktaninAltindakiHap(pinler: readonly HaritaPini[], bolge: HaritaBolgesi | null, ekran: { genislik: number; yukseklik: number }, konum: Konum): string | null {
+  if (!bolge || bolge.latDelta <= 0 || bolge.lngDelta <= 0) return null;
+  const pxLat = ekran.yukseklik / bolge.latDelta;
+  const pxLng = ekran.genislik / bolge.lngDelta;
+  const altta = pinler
+    .filter((p) => p.tur === 'bolge')
+    .filter((p) => {
+      const k = pinKutusu(p, (p.konum.lng - konum.lng) * pxLng, (konum.lat - p.konum.lat) * pxLat);
+      return k.x1 <= 0 && k.x2 >= 0 && k.y1 <= 0 && k.y2 >= 0;
+    });
+  return altta.sort((a, b) => pinZ(b) - pinZ(a))[0]?.id ?? null;
 }
 
 /** #73 B: dokunma hedefi — pin merkezine en çok bu kadar px (≥ 44 px kutu). Uzun basmada 28 (eski kural). */

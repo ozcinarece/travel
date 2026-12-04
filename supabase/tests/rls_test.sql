@@ -9067,6 +9067,18 @@ declare
 begin
   assert public.il_etiketten('Bodrum') = 48 and public.il_etiketten('Kemer, Antalya') = 7 and public.il_etiketten('Göreme') = 50
     and public.il_etiketten(null) is null, '#602 KK8: il_etiketten';
+  -- #1137 KK2: parça sırası uygulamadaki `ilEslesmesi` gibi; iki ili gösteren etikette ilk parçanın ili (bölge önce değil).
+  -- İl adı yine her parçadan önce gelir.
+  assert public.il_etiketten('Bodrum, Kapadokya') = 48 and public.il_etiketten('Kapadokya, Bodrum') = 50
+    and public.il_etiketten('Bilinmeyen, Kapadokya') = 50 and public.il_etiketten('Bodrum, Nevşehir') = 50,
+    '#1137 KK2: parça sırası: ' || concat_ws(' ', public.il_etiketten('Bodrum, Kapadokya'), public.il_etiketten('Kapadokya, Bodrum'),
+      public.il_etiketten('Bilinmeyen, Kapadokya'), public.il_etiketten('Bodrum, Nevşehir'));
+  -- #1137 KK1: `gidilen_iller` planında `il_etiketten` bir kez geçer (seçimde ve süzgeçte ayrı ayrı hesaplanmaz).
+  for satir in execute 'explain verbose select * from public.gidilen_iller' loop
+    plan := plan || satir || E'\n';
+  end loop;
+  assert (length(plan) - length(replace(plan, 'il_etiketten(', ''))) / length('il_etiketten(') = 1, '#1137 KK1: tek çağrı: ' || plan;
+  plan := '';
   -- 48 Bodrum, 50 Kapadokya ve Ortahisar, Nevşehir; 34 koordinatlı "Kapadokya" seyahati (İstanbul koordinatı) etiketten önce.
   assert (select array_agg(plaka order by plaka) from public.gidilen_iller where user_id = '60200000-0000-4000-8000-0000000000a1')
     = array[34, 48, 50]::smallint[], '#602 KK8: gidilen: ' || (select array_agg(plaka order by plaka) from public.gidilen_iller

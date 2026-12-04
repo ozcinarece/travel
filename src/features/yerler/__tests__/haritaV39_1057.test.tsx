@@ -303,17 +303,17 @@ describe('#1057 KK1: kayma hesabı kaydırma bitince; kaydırmada pin titremez',
 describe('#1057 KK1 · D1: kuyruk — görünüm, dokunuş, çakışma, tür', () => {
   const kuyruk: HaritaPini = { id: 'k:o:a', tur: 'kuyruk', konum: pt(0), renk: haritaV39.kuyruk, kuyruk: { dx: 26, dy: 0 } };
 
-  it('görünüm yalnız nokta + çizgi kutusu (32 × 6 pt; çevrede dokunuş yutmaz): 6 pt nokta çapada, pine uzanan 1,5 pt çizgi %60', () => {
+  it('görünüm yalnız nokta + çizgi kutusu (#1118 KK3 halkayla 36 × 10 pt; çevrede dokunuş yutmaz): 6 pt nokta çapada, pine uzanan 1,5 pt çizgi %60', () => {
     const r = render(<PinIcerigi pin={kuyruk} />);
-    expect(StyleSheet.flatten(r.getByTestId('pin-kuyruk').props.style)).toEqual(expect.objectContaining({ width: 32, height: 6 }));
-    expect(StyleSheet.flatten(r.getByTestId('pin-kuyruk-nokta').props.style)).toEqual(expect.objectContaining({ width: 6, height: 6, borderRadius: 3, backgroundColor: '#2B3245', left: 0, top: 0 }));
-    expect(StyleSheet.flatten(r.getByTestId('pin-kuyruk-cizgi').props.style)).toEqual(expect.objectContaining({ width: 26, height: 1.5, backgroundColor: '#2B3245', opacity: 0.6, left: 3, top: 2.25 }));
+    expect(StyleSheet.flatten(r.getByTestId('pin-kuyruk').props.style)).toEqual(expect.objectContaining({ width: 36, height: 10 }));
+    expect(StyleSheet.flatten(r.getByTestId('pin-kuyruk-nokta').props.style)).toEqual(expect.objectContaining({ width: 6, height: 6, borderRadius: 3, backgroundColor: '#2B3245', left: 2, top: 2 }));
+    expect(StyleSheet.flatten(r.getByTestId('pin-kuyruk-cizgi').props.style)).toEqual(expect.objectContaining({ width: 26, height: 1.5, backgroundColor: '#2B3245', opacity: 0.6, left: 5, top: 4.25 }));
     // Çapa noktanın merkezi: sağa giden kuyrukta solda; sola ve yukarı giden kuyrukta öbür uçta.
-    expect(v18Capasi(kuyruk)).toEqual({ x: 3 / 32, y: 0.5 });
-    expect(v18Capasi({ ...kuyruk, kuyruk: { dx: -26, dy: 0 } })).toEqual({ x: 29 / 32, y: 0.5 });
+    expect(v18Capasi(kuyruk)).toEqual({ x: 5 / 36, y: 0.5 });
+    expect(v18Capasi({ ...kuyruk, kuyruk: { dx: -26, dy: 0 } })).toEqual({ x: 31 / 36, y: 0.5 });
     const yukari = render(<PinIcerigi pin={{ ...kuyruk, kuyruk: { dx: 0, dy: -26 } }} />);
-    expect(StyleSheet.flatten(yukari.getByTestId('pin-kuyruk').props.style)).toEqual(expect.objectContaining({ width: 6, height: 32 }));
-    expect(v18Capasi({ ...kuyruk, kuyruk: { dx: 0, dy: -26 } })).toEqual({ x: 0.5, y: 29 / 32 });
+    expect(StyleSheet.flatten(yukari.getByTestId('pin-kuyruk').props.style)).toEqual(expect.objectContaining({ width: 10, height: 36 }));
+    expect(v18Capasi({ ...kuyruk, kuyruk: { dx: 0, dy: -26 } })).toEqual({ x: 0.5, y: 31 / 36 });
   });
 
   it('dokunuş: kuyruk işaretçisine basış (koordinat = noktası) sahibi pine gider; harita dokunuşunda en yakın pin hedefi değil', () => {
