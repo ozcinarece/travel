@@ -177,9 +177,12 @@ export function AcilisKapisi({
 
 // #552: kök düzenin kendisi (sağlayıcılar, HataSiniri'nin dışı) çökerse Expo Router bunu gösterir. Web davet
 // katmanı (#549) kaldırılır; yoksa "Sayfayı kapatma" notu hata kartının üstünde sonsuza dek kalır.
+// #1205 KK1: gömülü açılış ekranı da kapanır. Kök düzen `HataSiniri` dışında çökerse `AcilisKapisi` hiç çizilmez, `hideAsync`'i
+// çağıran kalmaz; kart açılış ekranının arkasında kalır, kullanıcı boş lacivert ekranı görür.
 export function KokHataEkrani({ error, retry }: ErrorBoundaryProps) {
   useEffect(() => {
     webAcilisiKaldir();
+    SplashScreen.hideAsync().catch(() => {});
   }, []);
   // #403 KK2: kartta yayında hata özeti yok; sebep Sentry'ye gider.
   useEffect(() => {

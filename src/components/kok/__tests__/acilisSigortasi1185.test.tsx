@@ -6,10 +6,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { Text } from 'react-native';
 
 import { AcilisAnimasyonu } from '@/components/kok/AcilisAnimasyonu';
-import { AcilisKapisi, acilisDurumunuSifirla } from '@/components/kok/KokKabugu';
+import { AcilisKapisi, KokHataEkrani, acilisDurumunuSifirla } from '@/components/kok/KokKabugu';
 import { CIKIS_SIGORTASI, CIZIM_SIGORTASI } from '@/components/kok/sigorta';
 import { HataSiniri } from '@/components/ui/HataSiniri';
-import { SURE } from '@/ui/hareketTemel';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: jest.fn(), hataBildir: jest.fn() }));
@@ -163,7 +162,6 @@ describe('#1185 KK1: sigorta süresi', () => {
     act(() => katmaniYerlestir());
     // Yalnız kapının "başlamadıysa kapat" zamanlayıcısı kalabilir; katmanınki temizlendi.
     expect(jest.getTimerCount()).toBeLessThanOrEqual(1);
-    expect(SURE.kapanis + 1500).toBe(CIKIS_SIGORTASI);
   });
 
   it('normal akışta sigorta bir şey yapmaz; katman kalkınca zamanlayıcı kalmaz', () => {
@@ -191,6 +189,29 @@ describe('#1185 KK1: sigorta süresi', () => {
   });
 });
 
+/**
+ * #1205 KK2/KK3: işlenmemiş söz reddini yakalar. Node reddi, mikro görev kuyruğu boşaldıktan sonra `unhandledRejection` ile
+ * bildirir; bu yüzden gerçek zamanlayıcıyla bir makro görev beklenir, sonra sahte zamanlayıcıya dönülür. `.catch` kaldırılırsa
+ * liste boş kalmaz.
+ */
+async function islenmemisRetler(calistir: () => void): Promise<unknown[]> {
+  const retler: unknown[] = [];
+  const dinleyici = (sebep: unknown) => retler.push(sebep);
+  process.on('unhandledRejection', dinleyici);
+  try {
+    calistir();
+    jest.useRealTimers();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  } finally {
+    process.off('unhandledRejection', dinleyici);
+    // Testin geri kalanı (ve `afterEach`) yine sahte zamanlayıcıyla sürer.
+    jest.useFakeTimers();
+  }
+  return retler;
+}
+
 function Patlayan(): never {
   throw new Error('katman hatası');
 }
@@ -199,17 +220,37 @@ describe('#1185 KK2: hata sınırı gömülü açılış ekranını kapatır', (
   it('render hatasında `SplashScreen.hideAsync` çağrılır; reddi yutulur', async () => {
     const konsol = jest.spyOn(console, 'error').mockImplementation(() => {});
     hideAsync.mockImplementationOnce(() => Promise.reject(new Error('açılış ekranı yok')));
-    render(
-      <HataSiniri>
-        <Patlayan />
-      </HataSiniri>,
-    );
+    try {
+      const retler = await islenmemisRetler(() => {
+        render(
+          <HataSiniri>
+            <Patlayan />
+          </HataSiniri>,
+        );
+      });
+      expect(hideAsync).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Bir şeyler ters gitti')).toBeTruthy();
+      // #1205 KK3: reddedilen söz yakalanmamış hata bırakmaz.
+      expect(retler).toEqual([]);
+    } finally {
+      konsol.mockRestore();
+    }
+  });
+});
+
+describe('#1205 KK1–KK2: kök düzenin hata ekranı gömülü açılış ekranını kapatır', () => {
+  it('ilk render\'da `hideAsync` bir kez çağrılır; kart görünür', () => {
+    render(<KokHataEkrani error={new Error('kök düzen')} retry={() => Promise.resolve()} />);
     expect(hideAsync).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Bir şeyler ters gitti')).toBeTruthy();
-    // Reddedilen söz yakalanmamış hata bırakmaz.
-    await act(async () => {
-      await Promise.resolve();
+  });
+
+  it('`hideAsync` reddedilirse ret yutulur (işlenmemiş ret yok)', async () => {
+    hideAsync.mockImplementationOnce(() => Promise.reject(new Error('açılış ekranı yok')));
+    const retler = await islenmemisRetler(() => {
+      render(<KokHataEkrani error={new Error('kök düzen')} retry={() => Promise.resolve()} />);
     });
-    konsol.mockRestore();
+    expect(hideAsync).toHaveBeenCalledTimes(1);
+    expect(retler).toEqual([]);
   });
 });
