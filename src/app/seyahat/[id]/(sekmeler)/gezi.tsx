@@ -356,10 +356,11 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
     return plan({ gun: '1', duzenle: '1' });
   };
   const adimMetni = (a: SiradakiAdim): { baslik: string; alt: string | null; dugme: string } => {
+    // #1142 KK-G1: listede yer yokken plan kurulamaz; satır önce yer seçmeyi söyler, düğme yaptığı işi ("Yer ekle") yazar.
     if (a.tur === 'planKur')
       return a.mekanSayisi > 0
         ? { baslik: t('geziSayfasi.adim.planKur'), alt: t('geziSayfasi.adim.planKurAlt', { n: a.mekanSayisi }), dugme: t('geziSayfasi.adim.planKurDugme') }
-        : { baslik: t('geziSayfasi.adim.planKur'), alt: t('geziSayfasi.adim.planKurBosAlt'), dugme: t('geziSayfasi.adim.planKurDugme') };
+        : { baslik: t('geziSayfasi.adim.planKurBosAlt'), alt: null, dugme: t('seyahatMenusu.kesfeteGit') };
     if (a.tur === 'dagit') {
       const adlar = a.mekanIdleri
         .map((mid) => mekanIle.get(mid))
@@ -772,7 +773,7 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
         ) : (
           <>
             {gorunenAdim && metin ? (
-              <SiradakiAdimV7 baslik={metin.baslik} dugme={metin.dugme} mesgul={gorunenAdim.tur === 'planKur' && planUygula.isPending} onPress={() => void adimEylemi(gorunenAdim)} pasif={cevrimdisi} />
+              <SiradakiAdimV7 baslik={metin.baslik} dugme={metin.dugme} mesgul={gorunenAdim.tur === 'planKur' && gorunenAdim.mekanSayisi > 0 && planUygula.isPending} onPress={() => void adimEylemi(gorunenAdim)} pasif={cevrimdisi} />
             ) : null}
             <View style={s.bolum}>
               <BolumBasligi baslik={t('seyahatV7.gunler')} baglanti={gunSatirlari.length > GUN_SINIRI ? t('seyahatV7.planiAc') : undefined} onBaglanti={() => plan()} />

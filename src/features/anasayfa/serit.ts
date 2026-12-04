@@ -47,7 +47,8 @@ export function kesfetDurumu(s: Siniflar, yeniBitenKartiVar: boolean): KesfetDur
 /** Şeritteki tek satır: "Sıradaki adım: 2 mekanı güne dağıt" (kanvas 29b). */
 export function seritAdimMetni(a: SiradakiAdim): string {
   const adim = (() => {
-    if (a.tur === 'planKur') return t('serit.adim.planKur');
+    // #1142 KK-G2: listede yer yoksa Gezi sayfasıyla aynı başlık ("önce görmek istediğin yerleri seç").
+    if (a.tur === 'planKur') return a.mekanSayisi > 0 ? t('serit.adim.planKur') : t('serit.adim.yerSec');
     if (a.tur === 'dagit') return t('serit.adim.dagit', { n: a.mekanIdleri.length });
     if (a.tur === 'otel') return t('serit.adim.otel');
     if (a.tur === 'davet') return t('serit.adim.davet');
