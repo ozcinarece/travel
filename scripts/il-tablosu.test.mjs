@@ -1,7 +1,7 @@
 // node --test scripts/il-tablosu.test.mjs (CI `uygulama` işinde): #777 KK1.4 il/ilçe tablosu kuralları ve repodaki dosyanın güncelliği.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { anahtar, BELDELER, BOLGELER, CIKTI, dosyaMetni, ilDosyalari, RESMI_BELIRSIZ, tabloUret } from './il-tablosu.mjs';
 
 test('anahtar: Türkçe harf ve büyük harf (İ, Ğ) slug kuralıyla', () => {
@@ -52,10 +52,19 @@ test('81 il; repodaki src/features/icerik/ilTablosu.ts güncel', () => {
   assert.equal(readFileSync(CIKTI, 'utf8'), dosyaMetni(t), 'güncel değil: npm run icerik:il-tablosu');
 });
 
-// #602 KK8: profil haritası (SQL `il_etiketten`) aynı bölge, belde ve belirsiz ad listesini kullanır.
+// #602 KK8: profil haritası (SQL `il_etiketten`) aynı bölge, belde ve belirsiz ad listesini kullanır. #1137: canlıdaki tanım,
+// `il_etiketten`'i tanımlayan en son migration'dır.
 test('SQL il_etiketten: bölge, belde ve belirsiz adlar bu dosyayla aynı', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/20270120100000_profil_il_eslesmesi.sql', import.meta.url), 'utf8');
-  const govde = sql.slice(sql.indexOf('create function public.il_etiketten'), sql.indexOf('revoke all on function public.il_etiketten'));
+  const klasor = new URL('../supabase/migrations/', import.meta.url);
+  const tanim = /create (or replace )?function public\.il_etiketten/;
+  const sql = readdirSync(klasor)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()
+    .map((f) => readFileSync(new URL(f, klasor), 'utf8'))
+    .filter((m) => tanim.test(m))
+    .at(-1);
+  assert.ok(sql, 'il_etiketten tanımı bulunamadı');
+  const govde = sql.slice(sql.search(tanim), sql.indexOf('revoke all on function public.il_etiketten'));
   const sabit = [...govde.slice(govde.indexOf('sabit (k, il_slug)'), govde.indexOf('belirsiz (k)')).matchAll(/\('([a-z]+)', '([a-z]+)'\)/g)]
     .map(([, k, il]) => `${k}:${il}`)
     .sort();
