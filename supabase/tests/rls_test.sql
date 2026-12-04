@@ -8507,12 +8507,21 @@ delete from public.sehirler where id in ('89500000-0000-4000-8000-000000000001',
 reset role;
 insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif) values
   ('89510000-0000-4000-8000-0000000000c1', 'Bolu8951', 'bolu-8951', 40.735, 31.607, false, 'https://upload.wikimedia.org/wikipedia/commons/bolu8951.jpg', '{"yazar": "Tripmate"}'),
-  ('89510000-0000-4000-8000-0000000000c2', 'Uzak8951', 'uzak-8951', 40.90, 31.607, true, 'https://upload.wikimedia.org/wikipedia/commons/uzak8951.jpg', '{"yazar": "Tripmate"}'),
+  ('89510000-0000-4000-8000-0000000000c2', 'Uzak8951', 'uzak-8951', 40.95, 31.607, true, 'https://upload.wikimedia.org/wikipedia/commons/uzak8951.jpg', '{"yazar": "Tripmate"}'),
   ('89510000-0000-4000-8000-0000000000c3', 'Atıfsız8951', 'atifsiz-8951', 40.74, 31.46, true, 'https://upload.wikimedia.org/wikipedia/commons/atifsiz8951.jpg', null);
+insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif) values
+  ('89510000-0000-4000-8000-0000000000c4', 'Akçakoca8951', 'akcakoca-8951', 40.92, 31.44, true, 'https://upload.wikimedia.org/wikipedia/commons/akcakoca8951.jpg', '{"yazar": "Tripmate"}'),
+  ('89510000-0000-4000-8000-0000000000c5', 'Abant8951', 'abant-8951', 40.745, 31.44, true, null, null);
+-- #940 gibi: kısıttan önce yazılmış Google adresli eski kapak (en yakın ve adı en önde) dönmez. Kısıt geçici kalkar.
+alter table public.sehirler drop constraint sehirler_kapak_url_izinli;
+update public.sehirler set kapak_url = 'https://lh3.googleusercontent.com/p/eski8951', kapak_atif = '{"yazar": "Tripmate"}'
+ where id = '89510000-0000-4000-8000-0000000000c5';
 insert into auth.users (id, is_anonymous) values (:K1, false), (:K2, false);
 insert into public.profiles (id, name, username) values (:K1, 'Kerem', 'kerem8951'), (:K2, 'Lale', 'lale8951');
--- 1: birlikte gidilen (arkadaşlık için). 2: K1'in tek başına "Abant" gezisi: Bolu8951'e ≈ 14 km, Uzak8951'e ≈ 23 km (en yakın
--- Bolu8951); atıfsız şehir ≈ 2 km ile en yakını ama dönmez. 3: Mardin, 25 km içinde kapaklı şehir yok.
+-- 1: birlikte gidilen (arkadaşlık için). 2: K1'in tek başına "Abant" gezisi. 25 km içinde: Akçakoca8951 (≈ 20 km), Bolu8951
+-- (≈ 14 km), atıfsız şehir (≈ 2 km), Google adresli eski kapak (≈ 1 km). Uzak8951 ≈ 26 km, dışarıda. Sonuç ad sırasında ilk
+-- geçerli şehir, Akçakoca8951 (istemcinin `sehirEslestir`'i ve `seyahat_sehir_kapagi` ile aynı; en yakın değil).
+-- 3: Mardin, 25 km içinde kapaklı şehir yok.
 insert into public.trips (id, owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date) values
   ('89510000-0000-4000-8000-000000000001', :K1, 'ChIJ-8951-bir', 'Ankara', 'TR', 39.93, 32.85, 'Europe/Istanbul', current_date - 30, current_date - 29),
   ('89510000-0000-4000-8000-000000000002', :K1, 'ChIJ-8951-abant', 'Abant', 'TR', 40.74, 31.44, 'Europe/Istanbul', current_date - 20, current_date - 19),
@@ -8527,7 +8536,7 @@ declare
   abant jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Abant');
   mardin jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Mardin');
 begin
-  assert abant ->> 'kapak_sehir' = '89510000-0000-4000-8000-0000000000c1', '#895 KK1: en yakın kapaklı taslak şehir (atıfsız değil): ' || abant::text;
+  assert abant ->> 'kapak_sehir' = '89510000-0000-4000-8000-0000000000c4', '#895 KK1: 25 km içinde ad sırasında ilk geçerli kapaklı şehir (atıfsız, Google adresli ve 25 km dışı değil): ' || abant::text;
   assert mardin -> 'kapak_sehir' = 'null'::jsonb, '#895 KK1: 25 km içinde kapaklı şehir yoksa null: ' || mardin::text;
   assert position('40.74' in o::text) = 0 and position('31.44' in o::text) = 0, '#895: seyahatin koordinatı dönmez';
 end $$;
@@ -8536,14 +8545,23 @@ select pg_temp.as_user(:K2);
 do $$
 declare m text := (select coalesce(json_agg(x)::text, '') from public.arkadas_paylasimlari() x);
 begin
-  assert (select kapak_sehir from public.arkadas_paylasimlari() where sehir = 'Abant') = '89510000-0000-4000-8000-0000000000c1', '#895 KK1: akışta 25 km yedeği: ' || m;
+  assert (select kapak_sehir from public.arkadas_paylasimlari() where sehir = 'Abant') = '89510000-0000-4000-8000-0000000000c4', '#895 KK1: akışta 25 km yedeği: ' || m;
   assert (select kapak_sehir from public.arkadas_paylasimlari() where sehir = 'Mardin') is null, '#895 KK1: akışta yakın kapak yoksa null: ' || m;
   assert position('40.74' in m) = 0 and position('31.44' in m) = 0, '#895: akışta seyahatin koordinatı yok: ' || m;
   -- Yardımcı yalnız sunucu fonksiyonlarının içinden; istemci konum sorgulayamaz.
   perform pg_temp.hata_bekle($q$select public.kapak_sehri_yakin(40.74, 31.44)$q$, '42501');
 end $$;
--- Konumu boşalmış seyahat (gece temizliği) yalnız adla eşleşir: kimlik null.
 reset role;
+update public.sehirler set kapak_url = null, kapak_atif = null where id = '89510000-0000-4000-8000-0000000000c5';
+alter table public.sehirler add constraint sehirler_kapak_url_izinli
+  check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
+alter table public.sehirler validate constraint sehirler_kapak_url_izinli;
+-- Akçakoca kapağını kaybederse sıradaki geçerli şehir (taslak Bolu8951) gelir.
+update public.sehirler set kapak_url = null, kapak_atif = null where id = '89510000-0000-4000-8000-0000000000c4';
+do $$ begin
+  assert public.kapak_sehri_yakin(40.74, 31.44) = '89510000-0000-4000-8000-0000000000c1', '#895 KK1: taslak şehir de yedek olur';
+end $$;
+-- Konumu boşalmış seyahat (gece temizliği) yalnız adla eşleşir: kimlik null.
 update public.trips set lat = null, lng = null where id = '89510000-0000-4000-8000-000000000002';
 do $$ begin
   assert public.kapak_sehri_yakin(null, null) is null, '#895 KK1: konumsuz seyahatte null';

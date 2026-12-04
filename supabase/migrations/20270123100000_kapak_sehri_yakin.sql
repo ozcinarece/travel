@@ -2,9 +2,10 @@
 -- akışı (ana sayfanın arkadaş rafı da) bugüne kadar yalnız adla eşleşiyordu, çünkü bu iki RPC seyahatin konumunu dönmüyor.
 -- Seyahatin koordinatı istemciye açılmaz; sunucu 25 km içindeki kapaklı şehrin yalnız kimliğini döner (`kapak_sehir`).
 -- Uygulama bunu adla eşleşme bulamazsa kullanır (`kapakSehri`), sıra `sehirEslestir` ile aynı.
--- - `kapak_sehri_yakin(lat, lng)`: `sehir_kapaklari()`'nın döndürdüğü şehirlerden (kapağı ve atfı olan, taslak dahil) merkezi
---   25 km içindeki en yakını; mesafe `sehirEslestir` ile aynı düz yaklaşım (1° = 111 km, boylam cos(enlem) ile). Konumu
---   boşalmış seyahat ya da şehirde null. Yalnız bu dosyadaki security definer fonksiyonların içinden çağrılır; istemciye kapalı.
+-- - `kapak_sehri_yakin(lat, lng)`: `sehir_kapaklari()`'nın döndürdüğü şehirlerden (kapağı, atfı ve izinli adresi olan, taslak
+--   dahil; 20270112100000 tanımı) merkezi 25 km içinde olanlardan ad sırasında ilki. Sıra, istemcideki `sehirEslestir`
+--   (ad sıralı listede ilk 25 km eşleşmesi) ve sunucudaki `seyahat_sehir_kapagi` ile aynı: tek kapak kuralı. Mesafe aynı
+--   düz yaklaşım (1° = 111 km, boylam cos(enlem) ile). Konumu boşalmış seyahat ya da şehirde null. Yalnız bu dosyadaki security definer fonksiyonların içinden çağrılır; istemciye kapalı.
 -- - `profil_ozeti`: gövde 20270109200000 ile aynı, her geziye `kapak_sehir` eklenir (dönüş tipi jsonb, aynı).
 -- - `arkadas_paylasimlari`: dönüş tablosuna son kolon `kapak_sehir uuid` eklenir. Dönüş tipi değiştiği için fonksiyon düşürülüp
 --   aynı gövde ve yetkilerle yeniden kurulur (20270106100000 gibi); bağlı nesne yok, `cascade` yok, tablo ya da satır değişmez.
@@ -13,17 +14,15 @@
 create or replace function public.kapak_sehri_yakin(p_lat double precision, p_lng double precision) returns uuid
 language sql stable security definer set search_path = ''
 as $$
-  select x.id
-  from (
-    select s.id, s.ad,
-      sqrt(power((s.lat - p_lat) * 111, 2) + power((s.lng - p_lng) * 111 * cos(radians(p_lat)), 2)) as km
-    from public.sehirler s
-    where p_lat is not null and p_lng is not null and s.lat is not null and s.lng is not null
-      -- `sehir_kapaklari()` ile aynı küme: kapağı ve atfı olan şehir (taslak dahil).
-      and s.kapak_url is not null and btrim(s.kapak_url) <> '' and s.kapak_atif is not null
-  ) x
-  where x.km <= 25
-  order by x.km, x.ad, x.id
+  select s.id
+  from public.sehirler s
+  where p_lat is not null and p_lng is not null and s.lat is not null and s.lng is not null
+    -- `sehir_kapaklari()` ile aynı küme: kapağı, atfı ve izinli adresi olan şehir (taslak dahil).
+    and s.kapak_url is not null and btrim(s.kapak_url) <> '' and s.kapak_atif is not null
+    and public.banner_gorsel_adresi_gecerli(s.kapak_url)
+    and sqrt(power((s.lat - p_lat) * 111, 2) + power((s.lng - p_lng) * 111 * cos(radians(p_lat)), 2)) <= 25
+  -- `sehir_kapaklari()` ad sırasıyla döner, istemci ilk eşleşeni alır; burada da ad sırası (en yakın değil).
+  order by s.ad, s.id
   limit 1
 $$;
 
