@@ -470,6 +470,17 @@ describe('#1162 Harcama ekle takibi (kanvas 25b)', () => {
     expect(r.getByTestId('segment-kucuk-pay').props.collapsable).toBe(false);
   });
 
+  it('#1179 KK1: "Ödeyen" ve "Bölüşüm" etiketleri aynı stil, 14 px / 800 (kanvas 25b)', async () => {
+    mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    const r = await listeyiAc();
+    fireEvent.press(r.getByLabelText('Harcama ekle'));
+    await waitFor(() => r.getByLabelText('Tutar'));
+    const odeyen = StyleSheet.flatten(r.getByText('Ödeyen').props.style);
+    const bolusum = StyleSheet.flatten(r.getByText('Bölüşüm').props.style);
+    expect(odeyen).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold' });
+    expect(odeyen).toEqual(bolusum);
+  });
+
   it('KK4: salt-okunurda kategori çipleri ve Bölüşüm seçicisi disabled bildirir, dokunuş seçimi değiştirmez', async () => {
     const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
     (f.members as { role: string }[])[0].role = 'member';

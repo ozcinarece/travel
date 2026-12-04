@@ -507,7 +507,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         {/* Bölüşüm */}
         <View style={{ gap: 10 }}>
           <View style={s.satir}>
-            <Text style={[s.etiket, s.bolusumEtiket]}>{t('harcama.form.bolusum')}</Text>
+            <Text style={s.etiket}>{t('harcama.form.bolusum')}</Text>
             {/* #1162 KK4: salt-okunurda da görünür, basılmaz ve `disabled` bildirir. */}
             <SegmentSecici
               kucuk
@@ -718,8 +718,8 @@ const s = StyleSheet.create({
   secimSatiri: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: renk.ayrac },
   secimMetin: { flex: 1, fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
   satir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  etiket: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.metin },
-  bolusumEtiket: { fontSize: 14 },
+  // #1179 KK1: "Ödeyen" ve "Bölüşüm" aynı etiket (kanvas 25b: 14 px / 800).
+  etiket: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin },
   odeyen: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 6, paddingRight: 10, borderRadius: 12, backgroundColor: renk.yuzey, maxWidth: '65%' },
   odeyenAd: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin, flexShrink: 1 },
   kisi: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
