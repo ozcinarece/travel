@@ -1479,8 +1479,7 @@
     "nedenBuGun": {
       "kapali": "Kapalı olduğu için bu güne alındı",
       "kapaliYakin": "Kapalı olduğu için bu güne alındı, yakınındaki {ad} ile",
-      "kapaliYakinlar": "Kapalı olduğu için bu güne alındı, yakınındaki {ad} ve {k} yer ile",
-      "kapaliYakinSayi": "Kapalı olduğu için bu güne alındı, yakındaki {k} yerle"
+      "kapaliYakinlar": "Kapalı olduğu için bu güne alındı, yakınındaki {ad} ve {k} yer ile"
     }
   },
   "planV13": {

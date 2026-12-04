@@ -209,6 +209,8 @@ export function DurakSatirlari(p: {
     <>
       {p.satirlar.map((r, i) => {
         const soluk = r.gecildi || r.atlandi;
+        // #1184 KK1: atlanan durakta "neden bu gün" satırı gizli (yalnız görünüm; atlama geri alınınca döner).
+        const neden = r.atlandi ? null : r.neden;
         const daire = daireTuru(r, p.bugun);
         // #570 KK3: vurgulu durakta SIRADAKİ ya da BURADASIN (aynı biçim, yalnız biri).
         const rozet = rozetAnahtari(r);
@@ -352,9 +354,9 @@ export function DurakSatirlari(p: {
                   </Text>
                 ) : null}
                 {/* #1071 (kanvas `Plan_v40_NedenBuGun`): alt satırın altında, aynı stil (13/18, ikincil), en çok 2 satır; üst boşluk `icerik` gap'i (1). */}
-                {r.neden ? (
+                {neden ? (
                   <Text testID={`nedenBuGun:${r.id}`} style={s.alt} numberOfLines={2}>
-                    {r.neden}
+                    {neden}
                   </Text>
                 ) : null}
               </View>
@@ -445,8 +447,9 @@ export function durakEtiketi(r: {
 }): string {
   const durum = r.vurgulu ? t(r.buradasin ? 'plan.buradasinDurak' : 'plan.siradakiDurak') : r.atlandi ? t('plan.atlandi') : null;
   // #582: ekran okuyucu gün adını tam okur ("Pazartesi kapalı").
-  // #1071: "neden bu gün" satırı da okunur (alt satırdan sonra).
-  return okunurAyrac([r.saat, r.ad, r.alt, r.kapaliUzun ?? r.kapali, r.neden, durum].filter(Boolean).join(', '));
+  // #1071: "neden bu gün" satırı da okunur (alt satırdan sonra); #1184 KK1: atlanan durakta okunmaz.
+  const neden = r.atlandi ? null : r.neden;
+  return okunurAyrac([r.saat, r.ad, r.alt, r.kapaliUzun ?? r.kapali, neden, durum].filter(Boolean).join(', '));
 }
 
 /** #570 KK6: gün özetinin durak parçası — bütün duraklar atlandıysa (atlanan numarasız) "Hepsi atlandı", yoksa numaralı durak sayısı. */

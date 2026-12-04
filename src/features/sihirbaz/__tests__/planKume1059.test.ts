@@ -147,7 +147,7 @@ describe('#1059 KK2 kapalı yer yakınlarıyla taşınır', () => {
     expect(gerekceMetni({ tur: 'kapali', gunIndex: 2, yakinlar: ['ulucami'] }, ad)).toBe('Kapalı olduğu için bu güne alındı, yakınındaki Kubbealtı ile');
     expect(gerekceMetni({ tur: 'kapali', gunIndex: 3, yakinlar: [] }, ad)).toBe('Kapalı olduğu için bu güne alındı');
     expect(gerekceMetni({ tur: 'kapali', gunIndex: 2, yakinlar: ['ulucami', 'muze'] }, ad)).toBe('Kapalı olduğu için bu güne alındı, yakınındaki Kubbealtı ve 1 yer ile');
-    expect(gerekceMetni({ tur: 'kapali', gunIndex: 2, yakinlar: ['k3', 'muze'] }, ad)).toBe('Kapalı olduğu için bu güne alındı, yakındaki 2 yerle');
+    expect(gerekceMetni({ tur: 'kapali', gunIndex: 2, yakinlar: ['k3', 'muze'] }, ad)).toBe('Kapalı olduğu için bu güne alındı, yakınındaki Müze ve 1 yer ile'); // #1184 KK2: adı bilinen ilk komşu
   });
 });
 
