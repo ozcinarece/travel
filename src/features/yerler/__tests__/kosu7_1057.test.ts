@@ -14,7 +14,7 @@ import { kadraj } from '@/components/harita/cekirdek/kamera';
 import { bolgeHesapla, mesafeM, sigdirmaKamerasi } from '@/components/harita/geo';
 import type { HaritaBolgesi, Konum } from '@/components/harita/tipler';
 import { acilisNoktalari, ilIcindeMi, ilMerkezi, KADRAJ_DOLGU } from '@/features/yerler/acilisKadraji';
-import { BOLGE_AYRIM_M, bolgeHapSatiri, bolgeKisaAdi, bolgeleriTuret, bolgeMerkezi, EN_AZ_BOLGE_YERI, ILCE_EN_AZ_YERI, ILCE_GRUP_M, ILCE_HAP_EN_AZ_KONUMLU, KUCUK_BIRLESME_M } from '@/features/yerler/haritaV24';
+import { BOLGE_AYRIM_M, bolgeHapSatiri, bolgeKisaAdi, bolgeleriTuret, EN_AZ_BOLGE_YERI, ILCE_EN_AZ_YERI, ILCE_GRUP_M, ILCE_HAP_EN_AZ_KONUMLU, KUCUK_BIRLESME_M } from '@/features/yerler/haritaV24';
 import { etkinSeviye, haritaSeviyesi, seviyePinleri } from '@/features/yerler/haritaV32';
 import { AYRISMA_KAYMA, ayrismaOlcegi, pinleriAyristir } from '@/features/yerler/haritaV39';
 import { BOLU_MERKEZ, boluYerleri, ilYerleri, type IlAnahtari } from '@/testYardim/ilFiksturu';
@@ -122,20 +122,17 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
   // İnceleme (#1057): otelin yeri hap listesini değiştirmez (şehir grubu ve küçük grup birleşimi il merkezinden); Merkez önde.
   it('Nevşehir otel Göreme\'deyken hap listesi main ile aynı (Merkez·18, Avanos·10, Ürgüp·15)', () => {
     const { yerler, merkez } = ilYerleri('nevsehir');
-    const goreme = yerler.find((y) => y.ad === 'Göreme Açık Hava Müzesi')!;
-    const otel = { lat: goreme.lat!, lng: goreme.lng! };
-    expect(bolgeleriTuret(yerler, bolgeMerkezi({ otel, merkez })).map((b) => [b.ad, b.yerler.length])).toEqual(BUGUN.nevsehir);
+    expect(bolgeleriTuret(yerler, merkez).map((b) => [b.ad, b.yerler.length])).toEqual(BUGUN.nevsehir);
   });
 
   it('Bolu otel Gölcük\'teyken Gölcük hapı var; liste otelsizle aynı', () => {
-    const golcuk = BOLU.find((y) => y.ad === 'Gölcük Tabiat Parkı')!;
-    const b = bolgeleriTuret(BOLU, bolgeMerkezi({ otel: { lat: golcuk.lat!, lng: golcuk.lng! }, merkez: MERKEZ }));
+    const b = bolgeleriTuret(BOLU, MERKEZ);
     expect(b.map((x) => x.ad)).toContain('Gölcük');
     expect(b.map((x) => x.ad)).toEqual(['Merkez', 'Abant', 'Gölcük', 'Mudurnu', 'Göynük']);
   });
 
   it('Bolu otel Mudurnu\'dayken (şehre > 15 km) ilk hap Merkez', () => {
-    const b = bolgeleriTuret(BOLU, bolgeMerkezi({ otel: { lat: 40.464, lng: 31.207 }, merkez: MERKEZ }));
+    const b = bolgeleriTuret(BOLU, MERKEZ);
     expect(b[0].ad).toBe('Merkez');
   });
 

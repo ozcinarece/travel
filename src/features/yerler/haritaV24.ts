@@ -71,13 +71,15 @@ const konumlu = <T extends { lat: number | null; lng: number | null }>(y: T): y 
  * "Kayak Merkezi", "Kültür Merkezi" ad vermez); ilçe "Merkez" ise tohumu merkeze en yakın parça (KK9: en yakın üye
  * değil, tohum); yoksa en önemli parça. Diğer parçalar bölgenin kısa adıyla (#1057 ek (c) 4: en önemli yerinin adından genel
  * sözcükler atılır — "Gölcük Tabiat Parkı" → "Gölcük"; `bolgeKisaAdi`).
- * #1011 KK1 (karar A): `merkez` (il merkezi; #1135 KK2: otel değil — `bolgeMerkezi`, HaritaListe'de `ilMerkezi` ile) varsa,
+ * #1011 KK1 (karar A): `merkez` (il merkezi, HaritaListe'de `ilMerkezi` ile; #1135 KK2: otel bu hesaba girmez — yalnız uzaklık
+ * metinlerinde, `satirAltMetni` / `digerAltMetni`) varsa,
  * tohumu `merkez`'e ≤ 15 km (`BOLGE_AYRIM_M`) ince (kalın olmayan) gruplar — #1135 KK1: aynı ilçede tohumu merkeze ≤ 15 km kalın
  * grup varsa önce ona —, yoksa ilçe farkı gözetmeksizin tohumu merkeze en yakın gruba katılır (KK9: tohum mesafesi; "Merkez" ilçe adlı grup
  * ≤ 15 km ise o, yoksa önce kalın gruplar arasından, yoksa ince olanlardan). Bu hedef grubun adı "Merkez" olur; birleşen grupta
  * tohum ve sıra birleşenlerin en önemli yeri. Kalın gruplar ayrı kalır (Nevşehir: Merkez · Ürgüp · Avanos). KK2: `merkez` yoksa
  * birleşim yok. Listede "Merkez" adını ilçe adı olarak taşıyan başka bir grup varsa (merkez başka ilçede) hedef grup ad çakışmasın
- * diye kendi adını korur.
+ * diye kendi adını korur. #1158 KK2: ince parça (#1135 KK1) Merkez hedefi olmayan kalın gruba katılınca, no'su daha küçük olsa
+ * da hap kimliği ve adı katılmadan önceki kalın grubun ilk yerinden kalır (`kimlik`); tohum ve sıra yine birleşenlerin en önemli yeri.
  * #1057 ek, Karar 1 (Ürün, 4 Aralık 11:10): şehir grubu (`merkez`i içeren Merkez ilçesi
  * grubu) il merkezine 15 km içinde kendisinden BÜYÜK bir Merkez ilçesi grubu varsa onların en büyüğüne katılır; birleşik grup
  * "Merkez" (Nevşehir: Göreme + Uçhisar + şehir). Şehir grubundan küçük ≥ 3 yerli gruplar ayrı kalır (Bolu: Gölcük).
@@ -88,14 +90,6 @@ const konumlu = <T extends { lat: number | null; lng: number | null }>(y: T): y 
  * ötedeki parçaya geçmez). Aynı ad iki grupta çıkarsa sonrakiler grubun başka yerlerinin kısa adıyla. Sıra: Merkez önde (kanvas),
  * kalanlar en önemli yerlerine göre; en çok 6. Tek grup kalırsa bölge yok (boş).
  */
-/**
- * #1135 KK2: bölgelerin merkezi ("Merkez" adı ve 15 km birleşimi) — seyahat / il merkezi; otel bu hesaba girmez (otel yalnız
- * uzaklık metinlerinde: `satirAltMetni`, `digerAltMetni`). Merkez yoksa birleşim yok (#1011 KK2).
- */
-export function bolgeMerkezi(p: { otel: Konum | null; merkez: Konum | null }): Konum | null {
-  return p.merkez;
-}
-
 export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, enAz: number = EN_AZ_BOLGE_YERI): Bolge[] {
   const sirali = yerler.filter(konumlu).sort((a, b) => a.no - b.no);
   const ilceler = new Map<string, (V24Yer & Konum)[]>();
@@ -106,7 +100,9 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, 
   const MERKEZ_AD = t('kesfet.v24.merkez');
   const kucukHarf = (x: string) => x.toLocaleLowerCase('tr');
   const merkezAdi = (x: string) => kucukHarf(x) === kucukHarf(MERKEZ_AD);
-  type Grup = { ilce: string; uyeler: (V24Yer & Konum)[]; ilceAdli: boolean; merkez: boolean };
+  /** `kimlik`: #1158 KK2 — hap kimliği ve (ilçe adı yoksa) adı bu yerden; yoksa `uyeler[0]`. */
+  type Grup = { ilce: string; uyeler: (V24Yer & Konum)[]; ilceAdli: boolean; merkez: boolean; kimlik?: V24Yer & Konum };
+  const kimlikYeri = (g: Grup) => g.kimlik ?? g.uyeler[0];
   /**
    * KK9: grubun merkeze uzaklığı tohumundan (en önemli yer); merkez yoksa sonsuz. #1135 KK2 · #1057 inceleme: `merkez` il merkezidir,
    * otel değil — bütün yakınlıklar (küçük grup birleşimi, Merkez birleşimi, ad) ona göre; otelin yeri hapları değiştirmez.
@@ -190,7 +186,12 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, 
     // #1135 KK1: ince parça, aynı ilçede tohumu merkeze ≤ 15 km kalın grup varsa önce ona (tohumu merkeze en yakını) katılır.
     const kalinlar = yakinlar.filter(kalinMi);
     const yeri = new Map(katilanlar.map((g) => [g, (g.ilce && enYakin(kalinlar.filter((k) => k.ilce === g.ilce))) || hedef] as const));
-    for (const k of new Set(yeri.values())) k.uyeler = [k, ...katilanlar.filter((g) => yeri.get(g) === k)].flatMap((g) => g.uyeler).sort((a, b) => a.no - b.no);
+    for (const k of new Set(yeri.values())) {
+      // #1158 KK2: ince parçanın katıldığı kalın grubun (#1135 KK1) hap kimliği ve adı katılmadan önceki ilk yerinden (no'su
+      // küçük parça katılsa da). Merkez hedefinde #1011 aynen: kimlik de birleşenlerin en önemli yeri.
+      if (k !== hedef && kalinMi(k)) k.kimlik = kimlikYeri(k);
+      k.uyeler = [k, ...katilanlar.filter((g) => yeri.get(g) === k)].flatMap((g) => g.uyeler).sort((a, b) => a.no - b.no);
+    }
     hedef.merkez = true;
     for (const g of katilanlar) gruplar.splice(gruplar.indexOf(g), 1);
   }
@@ -203,12 +204,12 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, 
     if (yeni) yeni.ilceAdli = true;
   }
   if (kalanlar.length < 2) return [];
-  const ad = (g: Grup) => (g.ilceAdli ? g.ilce : bolgeKisaAdi(g.uyeler[0].ad));
+  const ad = (g: Grup) => (g.ilceAdli ? g.ilce : bolgeKisaAdi(kimlikYeri(g).ad));
   // (a) Başka bir grup zaten "Merkez" adını (ilçe adı) taşıyorsa hedef grup yeniden adlandırılmaz.
   const cakisma = kalanlar.some((g) => !g.merkez && merkezAdi(ad(g)));
   const bolgeler = kalanlar.map((g): Bolge & { ust: number; merkez: boolean } => {
     const merkezde = g.merkez && (!cakisma || merkezAdi(ad(g)));
-    return { id: `bolge:${g.uyeler[0].place_id}`, ad: merkezde ? MERKEZ_AD : ad(g), yerler: g.uyeler.map((y) => y.place_id), ust: g.uyeler[0].no, merkez: merkezde };
+    return { id: `bolge:${kimlikYeri(g).place_id}`, ad: merkezde ? MERKEZ_AD : ad(g), yerler: g.uyeler.map((y) => y.place_id), ust: g.uyeler[0].no, merkez: merkezde };
   });
   // Merkez önde (kanvas): birleşim hedefi ya da "Merkez" adlı grup (otel şehirden > 15 km iken de; inceleme #1057).
   const onde = (b: { merkez: boolean; ad: string }) => b.merkez || merkezAdi(b.ad);
