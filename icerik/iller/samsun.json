@@ -1,7 +1,7 @@
 {
   "il": "Samsun",
   "slug": "samsun",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -148,7 +148,8 @@
       ],
       "ilce": "Atakum",
       "merkeze_km": 8,
-      "neden": "Kilometrelerce sahil yolu; yürüyüş, bisiklet ve akşam gün batımı"
+      "neden": "Kilometrelerce sahil yolu; yürüyüş, bisiklet ve akşam gün batımı",
+      "place_id": "ChIJ5RmwNQB5iEARrb3jYAIN_JI"
     },
     {
       "sira": 13,
@@ -289,7 +290,8 @@
       ],
       "ilce": "Tekkeköy",
       "merkeze_km": 14,
-      "neden": "Mezolitik dönemden izler taşıyan kaya sığınakları"
+      "neden": "Mezolitik dönemden izler taşıyan kaya sığınakları",
+      "place_id": "ChIJ4QHp7hLgh0ARPWmNvfhSZ-c"
     },
     {
       "sira": 25,
@@ -357,6 +359,70 @@
       "ilce": "Çarşamba",
       "merkeze_km": 35,
       "neden": "Buğdayla etin kazanda saatlerce pişip dövüldüğü, Çarşamba'ya tescilli keşkek"
+    },
+    {
+      "sira": 31,
+      "ad": "Saathane Meydanı ve Saat Kulesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "İlkadım",
+      "merkeze_km": 0,
+      "neden": "Kentin eski çekirdeği; saat kulesinin çevresinde baharatçılar ve esnaf lokantaları",
+      "place_id": "ChIJn8xoLbx3iEARiw9HmQprLTc"
+    },
+    {
+      "sira": 32,
+      "ad": "Taşhan",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "İlkadım",
+      "merkeze_km": 0,
+      "neden": "Saathane'deki Osmanlı hanı; Şifa Hamamı'yla birlikte Vakıflar onardı",
+      "place_id": "ChIJhfUlsL93iEARZGvkEd8_60A"
+    },
+    {
+      "sira": 33,
+      "ad": "Doğupark",
+      "kategori": "aktivite",
+      "amaclar": [
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "İlkadım",
+      "merkeze_km": 2,
+      "neden": "Kentin en büyük parkı; Bandırma Gemi-Müzesi'nin yanında, deniz kıyısında yürüyüş",
+      "place_id": "ChIJYdTT_D52iEARNRlUJ-ivXxk"
+    },
+    {
+      "sira": 34,
+      "ad": "Samsun Teleferik",
+      "kategori": "aktivite",
+      "amaclar": [
+        "cocuklu",
+        "doga"
+      ],
+      "ilce": "İlkadım",
+      "merkeze_km": 4,
+      "neden": "Sahildeki istasyondan Amisos Tepesi'ne çıkan hat; yukarıda tümülüsler ve körfez manzarası",
+      "place_id": "ChIJAa1nVdd5iEARa9FSo6wxm-k"
+    },
+    {
+      "sira": 35,
+      "ad": "Sevgi Gölü",
+      "kategori": "doga",
+      "amaclar": [
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "İlkadım",
+      "merkeze_km": 2,
+      "neden": "Kuğuların yüzdüğü gölet; hemen yanında hayvanat bahçesi ve piknik alanı",
+      "place_id": "ChIJ1VHVpLV3iEARNLXAKaNq2iQ"
     }
   ]
 }
