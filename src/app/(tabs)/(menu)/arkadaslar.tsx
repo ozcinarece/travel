@@ -155,7 +155,7 @@ export default function ArkadaslarEkrani() {
                   foto={p.foto ?? liste.find((k) => k.user_id === p.paylasan)?.foto ?? null}
                   renk={kisiRengi(sira.get(p.paylasan) ?? 0)}
                   onBegen={() => begen(p)}
-                  kapak={kapakSec(null, { ad: p.sehir }, sehirKapaklari.data)}
+                  kapak={kapakSec(null, { ad: p.sehir, yakinSehirId: p.kapak_sehir }, sehirKapaklari.data)}
                 />
               ))
             )}

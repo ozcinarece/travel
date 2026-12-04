@@ -5748,7 +5748,7 @@ begin
     '#710 KK3: görünmeyen seyahatin dilimi akışa girmez';
   assert pg_get_function_result('public.arkadas_paylasimlari()'::regprocedure) = 'TABLE(id uuid, paylasan uuid, paylasan_ad text, '
     'foto text, sehir text, ad text, olusturuldu timestamp with time zone, gun_sayisi integer, durak_sayisi integer, '
-    'kisi_sayisi integer, kisi_kip text, begendim boolean, tz text)', '#710 KK3: yalnız tz eklendi: '
+    'kisi_sayisi integer, kisi_kip text, begendim boolean, tz text, kapak_sehir uuid)', '#710 KK3 · #895: yalnız tz ve kapak şehri eklendi: '
     || pg_get_function_result('public.arkadas_paylasimlari()'::regprocedure);
   assert (select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'public.arkadas_paylasimlari()'::regprocedure),
     '#710 KK1: security definer ve search_path korunur';
@@ -8498,6 +8498,90 @@ do $$ begin
   assert has_function_privilege('anon', 'public.sehir_kapaklari()', 'execute'), '#895: anon çağırır';
 end $$;
 delete from public.sehirler where id in ('89500000-0000-4000-8000-000000000001', '89500000-0000-4000-8000-000000000002', '89500000-0000-4000-8000-000000000003');
+
+-- ---------------------------------------------------------------- #895 KK1: konumu istemciye gelmeyen kartta 25 km yedeği
+-- Profil › Geziler (`profil_ozeti`) ve Arkadaşlar akışı (`arkadas_paylasimlari`) seyahatin koordinatını dönmez; 25 km içindeki
+-- kapaklı (atıflı) şehrin yalnız kimliği döner (`kapak_sehir`). Taslak şehir dahil; atıfsız kapak ve 25 km dışı null.
+\set K1 '''89510000-0000-4000-8000-0000000000a1'''
+\set K2 '''89510000-0000-4000-8000-0000000000b2'''
+reset role;
+insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif) values
+  ('89510000-0000-4000-8000-0000000000c1', 'Bolu8951', 'bolu-8951', 40.735, 31.607, false, 'https://upload.wikimedia.org/wikipedia/commons/bolu8951.jpg', '{"yazar": "Tripmate"}'),
+  ('89510000-0000-4000-8000-0000000000c2', 'Uzak8951', 'uzak-8951', 40.95, 31.607, true, 'https://upload.wikimedia.org/wikipedia/commons/uzak8951.jpg', '{"yazar": "Tripmate"}'),
+  ('89510000-0000-4000-8000-0000000000c3', 'Atıfsız8951', 'atifsiz-8951', 40.74, 31.46, true, 'https://upload.wikimedia.org/wikipedia/commons/atifsiz8951.jpg', null);
+insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif) values
+  ('89510000-0000-4000-8000-0000000000c4', 'Akçakoca8951', 'akcakoca-8951', 40.92, 31.44, true, 'https://upload.wikimedia.org/wikipedia/commons/akcakoca8951.jpg', '{"yazar": "Tripmate"}'),
+  ('89510000-0000-4000-8000-0000000000c5', 'Abant8951', 'abant-8951', 40.745, 31.44, true, null, null);
+-- #940 gibi: kısıttan önce yazılmış Google adresli eski kapak (en yakın ve adı en önde) dönmez. Kısıt geçici kalkar.
+alter table public.sehirler drop constraint sehirler_kapak_url_izinli;
+update public.sehirler set kapak_url = 'https://lh3.googleusercontent.com/p/eski8951', kapak_atif = '{"yazar": "Tripmate"}'
+ where id = '89510000-0000-4000-8000-0000000000c5';
+insert into auth.users (id, is_anonymous) values (:K1, false), (:K2, false);
+insert into public.profiles (id, name, username) values (:K1, 'Kerem', 'kerem8951'), (:K2, 'Lale', 'lale8951');
+-- 1: birlikte gidilen (arkadaşlık için). 2: K1'in tek başına "Abant" gezisi. 25 km içinde: Akçakoca8951 (≈ 20 km), Bolu8951
+-- (≈ 14 km), atıfsız şehir (≈ 2 km), Google adresli eski kapak (≈ 1 km). Uzak8951 ≈ 26 km, dışarıda. Sonuç ad sırasında ilk
+-- geçerli şehir, Akçakoca8951 (istemcinin `sehirEslestir`'i ve `seyahat_sehir_kapagi` ile aynı; en yakın değil).
+-- 3: Mardin, 25 km içinde kapaklı şehir yok.
+insert into public.trips (id, owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date) values
+  ('89510000-0000-4000-8000-000000000001', :K1, 'ChIJ-8951-bir', 'Ankara', 'TR', 39.93, 32.85, 'Europe/Istanbul', current_date - 30, current_date - 29),
+  ('89510000-0000-4000-8000-000000000002', :K1, 'ChIJ-8951-abant', 'Abant', 'TR', 40.74, 31.44, 'Europe/Istanbul', current_date - 20, current_date - 19),
+  ('89510000-0000-4000-8000-000000000003', :K1, 'ChIJ-8951-mardin', 'Mardin', 'TR', 37.31, 40.74, 'Europe/Istanbul', current_date - 10, current_date - 9);
+insert into public.members (trip_id, user_id, display_name) values ('89510000-0000-4000-8000-000000000001', :K2, 'Lale');
+set role authenticated;
+select pg_temp.as_user(:K1);
+insert into public.gezi_paylasim (trip_id) values ('89510000-0000-4000-8000-000000000002'), ('89510000-0000-4000-8000-000000000003');
+do $$
+declare
+  o jsonb := public.profil_ozeti(auth.uid());
+  abant jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Abant');
+  mardin jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Mardin');
+begin
+  assert abant ->> 'kapak_sehir' = '89510000-0000-4000-8000-0000000000c4', '#895 KK1: 25 km içinde ad sırasında ilk geçerli kapaklı şehir (atıfsız, Google adresli ve 25 km dışı değil): ' || abant::text;
+  assert mardin -> 'kapak_sehir' = 'null'::jsonb, '#895 KK1: 25 km içinde kapaklı şehir yoksa null: ' || mardin::text;
+  assert position('40.74' in o::text) = 0 and position('31.44' in o::text) = 0, '#895: seyahatin koordinatı dönmez';
+end $$;
+-- Arkadaşın akışında aynı kimlik; koordinat yine dönmez.
+select pg_temp.as_user(:K2);
+do $$
+declare m text := (select coalesce(json_agg(x)::text, '') from public.arkadas_paylasimlari() x);
+begin
+  assert (select kapak_sehir from public.arkadas_paylasimlari() where sehir = 'Abant') = '89510000-0000-4000-8000-0000000000c4', '#895 KK1: akışta 25 km yedeği: ' || m;
+  assert (select kapak_sehir from public.arkadas_paylasimlari() where sehir = 'Mardin') is null, '#895 KK1: akışta yakın kapak yoksa null: ' || m;
+  assert position('40.74' in m) = 0 and position('31.44' in m) = 0, '#895: akışta seyahatin koordinatı yok: ' || m;
+  -- Yardımcı yalnız sunucu fonksiyonlarının içinden; istemci konum sorgulayamaz.
+  perform pg_temp.hata_bekle($q$select public.kapak_sehri_yakin(40.74, 31.44)$q$, '42501');
+end $$;
+reset role;
+update public.sehirler set kapak_url = null, kapak_atif = null where id = '89510000-0000-4000-8000-0000000000c5';
+alter table public.sehirler add constraint sehirler_kapak_url_izinli
+  check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
+alter table public.sehirler validate constraint sehirler_kapak_url_izinli;
+-- Akçakoca kapağını kaybederse sıradaki geçerli şehir (taslak Bolu8951) gelir.
+update public.sehirler set kapak_url = null, kapak_atif = null where id = '89510000-0000-4000-8000-0000000000c4';
+do $$ begin
+  assert public.kapak_sehri_yakin(40.74, 31.44) = '89510000-0000-4000-8000-0000000000c1', '#895 KK1: taslak şehir de yedek olur';
+end $$;
+-- Konumu boşalmış seyahat (gece temizliği) yalnız adla eşleşir: kimlik null.
+update public.trips set lat = null, lng = null where id = '89510000-0000-4000-8000-000000000002';
+do $$ begin
+  assert public.kapak_sehri_yakin(null, null) is null, '#895 KK1: konumsuz seyahatte null';
+  assert not has_function_privilege('anon', 'public.kapak_sehri_yakin(double precision, double precision)', 'execute')
+    and not has_function_privilege('authenticated', 'public.kapak_sehri_yakin(double precision, double precision)', 'execute'),
+    '#895: yardımcı istemciye kapalı';
+  assert (select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'public.arkadas_paylasimlari()'::regprocedure)
+    and has_function_privilege('authenticated', 'public.arkadas_paylasimlari()', 'execute')
+    and not has_function_privilege('anon', 'public.arkadas_paylasimlari()', 'execute'), '#895: akış yetkileri korunur';
+end $$;
+set role authenticated;
+select pg_temp.as_user(:K1);
+do $$ begin
+  assert (select g -> 'kapak_sehir' from jsonb_array_elements(public.profil_ozeti(auth.uid()) -> 'geziler') g where g ->> 'sehir' = 'Abant') = 'null'::jsonb,
+    '#895 KK1: konumu boşalan seyahatte kapak şehri yok';
+end $$;
+reset role;
+delete from public.trips where id::text like '89510000-0000-4000-8000-00000000000%';
+delete from public.sehirler where id::text like '89510000-0000-4000-8000-0000000000c%';
+delete from auth.users where id in (:K1, :K2);
 
 -- #928 KK1/KK2: `sehirler`, `geziler`, `yerler` kapak adresi banner kuralıyla (Commons ya da projenin `icerik` kovası).
 -- Google fotoğraf adresi (googleusercontent, maps/places.googleapis.com) ve başka sunucu reddedilir; admin ve hat için de.

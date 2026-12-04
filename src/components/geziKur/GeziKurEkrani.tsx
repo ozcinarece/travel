@@ -121,7 +121,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
     const k = hazirGeziKapagi(g, sehirKapaklari.data);
     return { uri: k?.url ?? null, atif: k?.atif ?? null };
   };
-  const arkadasKapagi = (p: ArkadasPaylasimi) => kapakSec(null, { ad: p.sehir }, sehirKapaklari.data);
+  const arkadasKapagi = (p: ArkadasPaylasimi) => kapakSec(null, { ad: p.sehir, yakinSehirId: p.kapak_sehir }, sehirKapaklari.data);
   // #1083 KK3: ekran kapanınca ya da geri basılınca süren çözüm sihirbazı açmaz.
   useEffect(() => () => {
     cozumNo.current += 1;

@@ -49,6 +49,11 @@ export type ProfilGezisi = {
   fotolar?: string[];
   /** #869 KK7: gezi hazır geziden kurulduysa o gezinin kapağı (kendi içeriğimiz). */
   kapak?: string | null;
+  /**
+   * #895 KK1 (20270123100000): adla eşleşme yoksa kapak yedeği — seyahat merkezine 25 km içindeki kapaklı şehrin kimliği.
+   * Koordinat dönmez; eski sunucuda alan yok.
+   */
+  kapak_sehir?: string | null;
 };
 
 export type RozetSayilari = Partial<Record<RozetAdi, number>>;

@@ -61,7 +61,7 @@ export function ArkadasRotalari({
               style={({ pressed }) => [s.arkadasKart, pressed && s.basili]}
               testID={`arkadas-rota-${p.id}`}
             >
-              <SeyahatKapagi kimlik={p.id} yukseklik={ARKADAS_KAPAK} kose={14} kapak={kapakSec(null, { ad: p.sehir }, sehirKapaklari)} />
+              <SeyahatKapagi kimlik={p.id} yukseklik={ARKADAS_KAPAK} kose={14} kapak={kapakSec(null, { ad: p.sehir, yakinSehirId: p.kapak_sehir }, sehirKapaklari)} />
               <View style={s.arkadasSatir}>
                 <Avatar ad={ad} url={p.foto} boyut={26} arkaPlan={arkadasRenkleri[(sira.get(p.paylasan) ?? 0) % arkadasRenkleri.length]} yuvarlak harfBoyutu={11} />
                 <View style={s.arkadasMetin}>
