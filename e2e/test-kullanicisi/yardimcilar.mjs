@@ -35,17 +35,23 @@ export function yerSayisi(metin, ozetYer) {
 /**
  * Adım 9'un sonucu: hedeflenen sayıda yer gerçekten eklendiyse not, eklenmediyse hata metni (adım `hata` olur; başka
  * adımlarda da beklenen sonuç gelmezse adım hata verir, atlanmaz). Sayılar çubuktaki gerçek sayıdan.
- * @param {{ hedef: number; once: number; sonra: number; oneri: number }} o
+ * #1144: eksik kaldıysa eklenmeyen denemelerin nedeni de yazılır (koşu 8'de yalnız "1 yer eklendi" vardı; dokunuş mu düştü,
+ * ürün mü cevap vermedi ayrılamıyordu): `artmadi` dokunuldu ama sayı artmadı, `erisilemedi` düğme dokunulabilir yere gelmedi.
+ * @param {{ hedef: number; once: number; sonra: number; oneri: number; artmadi?: number; erisilemedi?: number }} o
  *   hedef: eklenmesi istenen (en çok 3, öneri azsa öneri sayısı); once / sonra: çubuktaki yer sayısı; oneri: eklenebilir satır
  * @returns {{ tamam: boolean; metin: string }}
  */
-export function eklemeSonucu({ hedef, once, sonra, oneri }) {
+export function eklemeSonucu({ hedef, once, sonra, oneri, artmadi = 0, erisilemedi = 0 }) {
   const eklenen = Math.max(0, sonra - once);
   const eksikOneri = oneri < 3 ? ` (yalnız ${oneri} öneri vardı)` : '';
   const ozet = `${eklenen} yer eklendi; gezide ${sonra} yer${eksikOneri}`;
   if (hedef === 0) return { tamam: false, metin: `eklenecek öneri yok; gezide ${sonra} yer` };
   if (eklenen >= hedef) return { tamam: true, metin: ozet };
-  return { tamam: false, metin: `${hedef} yer hedeflendi, ${ozet}` };
+  const neden = [
+    artmadi ? `${artmadi} satırda dokunuldu, sayı 10 sn içinde artmadı` : null,
+    erisilemedi ? `${erisilemedi} satırın düğmesi dokunulabilir yere gelmedi` : null,
+  ].filter(Boolean);
+  return { tamam: false, metin: `${hedef} yer hedeflendi, ${ozet}${neden.length ? ` (${neden.join('; ')})` : ''}` };
 }
 
 /** Alt sayfanın üç yüksekliği (src/features/yerler/haritaV33.ts `SayfaHali33`). */

@@ -131,6 +131,12 @@ test('adım 9: not gerçekte eklenen sayıyı yazar; hedeften az eklendiyse adı
   // Öneri azsa hedef öneri sayısı; not bunu söyler.
   assert.deepEqual(eklemeSonucu({ hedef: 2, once: 0, sonra: 2, oneri: 2 }), { tamam: true, metin: '2 yer eklendi; gezide 2 yer (yalnız 2 öneri vardı)' });
   assert.equal(eklemeSonucu({ hedef: 0, once: 0, sonra: 0, oneri: 0 }).tamam, false);
+  // #1144: eksik kaldıysa eklenmeyen denemelerin nedeni (dokunuldu ama artmadı / düğmeye ulaşılamadı).
+  assert.deepEqual(eklemeSonucu({ hedef: 3, once: 0, sonra: 1, oneri: 46, artmadi: 2, erisilemedi: 1 }), {
+    tamam: false,
+    metin: "3 yer hedeflendi, 1 yer eklendi; gezide 1 yer (2 satırda dokunuldu, sayı 10 sn içinde artmadı; 1 satırın düğmesi dokunulabilir yere gelmedi)",
+  });
+  assert.equal(eklemeSonucu({ hedef: 3, once: 0, sonra: 3, oneri: 46, artmadi: 1 }).metin, '3 yer eklendi; gezide 3 yer');
 });
 
 test('adım 20–22: yükseklik sayfanın üst kenarından (küçük y = uzun sayfa)', () => {
