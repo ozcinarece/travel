@@ -6,7 +6,8 @@ import { useSyncExternalStore } from 'react';
 
 import type { PlanGerekcesi, PlanSonucu } from '@/features/sihirbaz/planKur';
 
-type Kayit = { gerekce: PlanGerekcesi; gunId: string; imza: string };
+/** `bekleyen`: #1184 KK4 — sürmekte olan otomatik sıra yazımının hedef imzası (yazım sürerken Realtime yankısı satırı düşürmesin). */
+type Kayit = { gerekce: PlanGerekcesi; gunId: string; imza: string; bekleyen?: string };
 type GunDuragi = { day_id: string; place_ref: string; order_key: string };
 
 /** seyahat → mekan (places.id) → kayıt */
@@ -56,7 +57,8 @@ export function gerekceleriKaydet(seyahatId: string, plan: Pick<PlanSonucu, 'gun
 export function nedenBuGun(seyahatId: string, mekanId: string, gunId: string, gunDuraklari: { place_ref: string; order_key: string }[]): PlanGerekcesi | null {
   const k = depo.get(seyahatId)?.get(mekanId);
   if (!k || k.gunId !== gunId) return null;
-  return k.imza === gunImzasi(gunDuraklari) ? k.gerekce : null;
+  const imza = gunImzasi(gunDuraklari);
+  return k.imza === imza || k.bekleyen === imza ? k.gerekce : null;
 }
 
 /**
@@ -76,7 +78,7 @@ export function otomatikSirayiIsle(
   let degisti = false;
   for (const [id, k] of kayitlar) {
     if (k.gunId === gunId && k.imza === eski && eski !== imza) {
-      kayitlar.set(id, { ...k, imza });
+      kayitlar.set(id, { gerekce: k.gerekce, gunId: k.gunId, imza });
       degisti = true;
     }
   }
@@ -84,8 +86,9 @@ export function otomatikSirayiIsle(
 }
 
 /**
- * #1184 KK4: otomatik sıra yazımı — `yaz` başarıyla bitince imza yeni sıraya taşınır. Yazım hata verirse imza eski kalır
- * (DB'deki sıra değişmedi, satır düşmez) ve hata çağırana geri atılır.
+ * #1184 KK4: otomatik sıra yazımı. Yazım sürerken yeni sıra "bekleyen" imza olarak da kabul edilir (her `stops` güncellemesinin
+ * Realtime yankısı listeyi yazım bitmeden yeni sırayla getirebilir; satır düşmez). `yaz` başarıyla bitince imza yeni sıraya
+ * taşınır; hata verirse imza eski kalır, bekleyen silinir ve hata çağırana geri atılır.
  */
 export async function otomatikSiraYaz(
   yaz: () => Promise<unknown>,
@@ -94,7 +97,29 @@ export async function otomatikSiraYaz(
   onceki: { place_ref: string; order_key: string }[],
   yeni: { place_ref: string; order_key: string }[],
 ): Promise<void> {
-  await yaz();
+  const eski = gunImzasi(onceki);
+  const hedef = gunImzasi(yeni);
+  const bekleyenler = new Set<string>();
+  const kayitlar = depo.get(seyahatId);
+  if (kayitlar && eski !== hedef) {
+    for (const [id, k] of kayitlar) {
+      if (k.gunId === gunId && k.imza === eski) {
+        kayitlar.set(id, { ...k, bekleyen: hedef });
+        bekleyenler.add(id);
+      }
+    }
+  }
+  try {
+    await yaz();
+  } catch (e) {
+    const simdi = depo.get(seyahatId);
+    for (const id of bekleyenler) {
+      const k = simdi?.get(id);
+      if (k && k.bekleyen === hedef) simdi!.set(id, { gerekce: k.gerekce, gunId: k.gunId, imza: k.imza });
+    }
+    if (bekleyenler.size > 0) haberVer();
+    throw e;
+  }
   otomatikSirayiIsle(seyahatId, gunId, onceki, yeni);
 }
 

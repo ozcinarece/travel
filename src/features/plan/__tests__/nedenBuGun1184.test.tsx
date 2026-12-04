@@ -79,20 +79,22 @@ describe('#1184 KK4: imza yalnız sıra yazımı başarıyla bitince taşınır'
       ikili,
     );
 
-  it('yazım bitmeden imza eski; başarıyla bitince yeni sırada satır kalır', async () => {
+  it('yazım sürerken eski ve yeni sıra (Realtime yankısı) ikisi de satırı tutar; başarıyla bitince yalnız yeni sıra', async () => {
     kaydet();
     let bitir!: () => void;
     const yazim = otomatikSiraYaz(() => new Promise<void>((r) => (bitir = r)), 's9', 'g2', ikili, t7);
     expect(nedenBuGun('s9', 'k', 'g2', ikili)).not.toBeNull();
-    expect(nedenBuGun('s9', 'k', 'g2', t7)).toBeNull();
+    expect(nedenBuGun('s9', 'k', 'g2', t7)).not.toBeNull();
     bitir();
     await yazim;
     expect(nedenBuGun('s9', 'k', 'g2', t7)).not.toBeNull();
+    expect(nedenBuGun('s9', 'k', 'g2', ikili)).toBeNull();
   });
 
   it('yazım hata verirse imza eski kalır, satır düşmez; hata çağırana geri atılır', async () => {
     kaydet();
-    await expect(otomatikSiraYaz(() => Promise.reject(new Error('ağ')), 's9', 'g2', ikili, t7)).rejects.toThrow('ağ');
+    const yazim = otomatikSiraYaz(() => Promise.reject(new Error('ağ')), 's9', 'g2', ikili, t7);
+    await expect(yazim).rejects.toThrow('ağ');
     expect(nedenBuGun('s9', 'k', 'g2', ikili)).not.toBeNull();
     expect(nedenBuGun('s9', 'k', 'g2', t7)).toBeNull();
   });
