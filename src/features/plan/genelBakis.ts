@@ -50,6 +50,16 @@ export function gunKartiOzeti(
   return { ...temel, durak, saat, oran: Math.min(1, saat / GUN_KAPASITE_SA), bos: false, hepsiAtlandi: false };
 }
 
+/**
+ * #1142: gün kartının `toplamDurak`ı — günün durakları (atlananlar dahil), ama yalnız yeri hâlâ gezide olanlar. Yer geziden
+ * çıkınca durağı veritabanında da silinir; durak önbelleği o an eski kalsa bile durağı kalmayan gün "Hepsi atlandı" değil
+ * boş gün sayılır.
+ */
+export function gundekiDurakSayisi(duraklar: readonly Pick<Durak, 'day_id' | 'place_ref'>[], mekanlar: readonly Pick<Mekan, 'id'>[], gunId: string): number {
+  const idler = new Set(mekanlar.map((m) => m.id));
+  return duraklar.filter((d) => d.day_id === gunId && idler.has(d.place_ref)).length;
+}
+
 /** "5" · "3,5" (Türkçe ondalık). */
 export function saatSayisi(saat: number): string {
   return String(saat).replace('.', ',');

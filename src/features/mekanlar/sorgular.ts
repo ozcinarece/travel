@@ -133,7 +133,10 @@ export function useMekanSil(seyahatId: string) {
       const { error } = await supabase.from('places').delete().eq('id', id);
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['mekanlar', seyahatId] }),
+    // #1142: yerin durakları veritabanında `on delete cascade` ile gider; Realtime'ın süzgeçli DELETE olayı gelmediği için durak
+    // önbelleği de burada yenilenir (yoksa Plan, yeri kalmayan günü "Hepsi atlandı" sanar).
+    onSuccess: () =>
+      Promise.all([qc.invalidateQueries({ queryKey: ['mekanlar', seyahatId] }), qc.invalidateQueries({ queryKey: ['duraklar', seyahatId] })]),
   });
 }
 
