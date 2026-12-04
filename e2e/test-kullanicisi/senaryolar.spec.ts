@@ -250,7 +250,13 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       .getByRole('button', { name: new RegExp(`^${sablonDeseni(tr.kesfet.v24.bolge, { ad: sablonDeseni(tr.kesfet.v24.merkez), n: '\\d+' })}$`) })
       .filter({ visible: true })
       .first();
-    if (!(await merkez.isVisible().catch(() => false))) throw new Error('Merkez hapı yok');
+    // #1056 KK5 (koşu 11–12): "Merkez hapı yok" iki kez geldi, ekranda hangi hapların olduğu okunamıyordu. Hata metni görünen
+    // hapların adlarını sayar (bölge ve ilçe adları bizim; Google verisi değil). Bölge hapı yalnız konumlu yerlerden çıkar:
+    // yalnız "Tüm Bolu" varsa il listesinin konumları dolmamıştır (#966), seçici değil.
+    if (!(await merkez.waitFor({ timeout: 5_000 }).then(() => true, () => false))) {
+      const haplar = await page.locator('[data-testid^="bolge-"]').filter({ visible: true }).allInnerTexts();
+      throw new Error(`Merkez hapı yok; görünen haplar (${haplar.length}): ${haplar.map((h) => h.trim()).join(' | ') || '—'}`);
+    }
     // Seçim web'de `aria-selected` olarak yazılmaz (#1021 koşu 8); görüntü harita o bölgeye sığdıktan sonra alınır.
     await k.olc(() => merkez.tap(), () => bekle(1_500));
     merkezSecildi = true;
