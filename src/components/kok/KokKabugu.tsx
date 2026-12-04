@@ -7,7 +7,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import type { ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { HataKarti, HataSiniri } from '@/components/ui/HataSiniri';
@@ -53,10 +53,44 @@ export function KokSaglayicilari({ children }: { children: ReactNode }) {
 }
 
 /**
+ * #931: açılış animasyonu katmanının sözleşmesi. `yuklendi`: uygulama hazır; `onBasladi`: animasyon başladı (bir daha
+ * başlamaz); `onBitti`: katman kalktı.
+ */
+export type AcilisKatmaniProps = { yuklendi: boolean; onBasladi: () => void; onBitti: () => void };
+
+// #931 KK8: animasyon JS süreci başına bir kez (soğuk açılış), başladığı anda işaretlenir. Arka plandan dönüşte kök yeniden
+// kurulmaz; Android'de geri tuşuyla çıkıp dönünce ya da hata sınırı kapıyı yeniden kurunca (animasyon sırasında bile)
+// animasyon baştan oynamaz (bugünkü açılış).
+let acilisOynadi = false;
+
+/** Testler için: modül durumunu sıfırlar. */
+export function acilisDurumunuSifirla(): void {
+  acilisOynadi = false;
+}
+
+/**
  * Açılış kapısı: fontlar, oturum ve (hesaplıysa) profil hazır olana kadar hiçbir şey çizmez; sonra açılış ekranını ve web
  * davet katmanını (#549) kaldırır ve `children(girisTamam)`ı çizer. Profil okunamazsa "Tekrar dene".
+ *
+ * #931: `katman` verilirse (uygulamanın kök düzeni, yalnız logosuz gömülü açılış ekranlı derlemede) açılış animasyonu ilk
+ * kareden itibaren uygulamanın üstünde oynar; yükleme arkada sürer, katman kendisi kalkar. Verilmezse (web davet girişi, eski
+ * runtime) bugünkü davranış aynen.
  */
-export function AcilisKapisi({ children }: { children: (girisTamam: boolean) => ReactNode }) {
+export function AcilisKapisi({
+  children,
+  katman: Katman,
+}: {
+  children: (girisTamam: boolean) => ReactNode;
+  katman?: ComponentType<AcilisKatmaniProps> | null;
+}) {
+  const [katmanAcik, setKatmanAcik] = useState(() => !!Katman && !acilisOynadi);
+  const katmanBasladi = () => {
+    acilisOynadi = true;
+  };
+  const katmanBitti = () => {
+    acilisOynadi = true;
+    setKatmanAcik(false);
+  };
   // #307: tek aile Figtree (metin 400–600, düğme 700, başlık 800). JS varlığı — OTA ile gider, yerel derleme gerekmez.
   // Logo yazısı "tripmate" font değil, SVG yolu (Logo.tsx).
   // #643: native paketin TTF'leri (`fontlar.ts`), web woff2 alt küme (`fontlar.web.ts`); aile adları aynı.
@@ -91,22 +125,44 @@ export function AcilisKapisi({ children }: { children: (girisTamam: boolean) => 
   const yuklendi = (fontlar || !!fontHatasi) && hazir && (!profilBekleniyor || hataEkrani);
   useEffect(() => {
     if (!yuklendi) return;
+    // #931: katman varken gömülü ekranı katman animasyon başlarken kapatmıştır (KK6); bu çağrı o zaman etkisizdir.
     SplashScreen.hideAsync();
     webAcilisiKaldir();
   }, [yuklendi]);
-  if (!yuklendi) return null;
-  if (hataEkrani) {
+
+  let icerik: ReactNode = null;
+  if (yuklendi && hataEkrani) {
     const tekrarDene = () => (profil.isError ? profil.refetch() : hazirlaMutate());
-    return (
+    icerik = (
       <View style={k.hata}>
         {deneniyor ? <ActivityIndicator color={renk.ana} /> : <Text style={k.hataMetin}>{t('giris.profilHata')}</Text>}
         <Buton baslik={t('genel.yenidenDene')} onPress={tekrarDene} yukleniyor={deneniyor} />
       </View>
     );
+  } else if (yuklendi) {
+    // Hesap + profil tamamsa uygulama; değilse giriş.
+    icerik = children(hesapli && !!profil.data);
   }
 
-  // Hesap + profil tamamsa uygulama; değilse giriş.
-  return <>{children(hesapli && !!profil.data)}</>;
+  // Ağaç yapısı katman açıkken de kapalıyken de aynı (içerik ilk sırada): katman kalkınca uygulama yeniden kurulmaz.
+  // `katman` verilmişse (bileşen ömrü boyunca sabit) içerik bir sarmalayıcıda: katman açıkken ekran okuyucudan gizli (KK10).
+  // Verilmemişse (web davet girişi, eski runtime) bugünkü ağaç aynen.
+  return (
+    <>
+      {Katman ? (
+        <View
+          style={k.kok}
+          accessibilityElementsHidden={katmanAcik}
+          importantForAccessibility={katmanAcik ? 'no-hide-descendants' : 'auto'}
+        >
+          {icerik}
+        </View>
+      ) : (
+        icerik
+      )}
+      {katmanAcik && Katman ? <Katman yuklendi={yuklendi} onBasladi={katmanBasladi} onBitti={katmanBitti} /> : null}
+    </>
+  );
 }
 
 // #552: kök düzenin kendisi (sağlayıcılar, HataSiniri'nin dışı) çökerse Expo Router bunu gösterir. Web davet
@@ -123,6 +179,7 @@ export function KokHataEkrani({ error, retry }: ErrorBoundaryProps) {
 }
 
 const k = StyleSheet.create({
+  kok: { flex: 1 },
   hata: { flex: 1, backgroundColor: renk.zemin, justifyContent: 'center', padding: 24, gap: 16 },
   hataMetin: { fontFamily: yazi.yari, fontSize: 15, lineHeight: 22, textAlign: 'center', color: renk.metin },
 });

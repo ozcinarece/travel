@@ -3,9 +3,11 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AcilisAnimasyonu } from '@/components/kok/AcilisAnimasyonu';
 import { AcilisKapisi, KokHataEkrani, KokSaglayicilari, kokuBaslat } from '@/components/kok/KokKabugu';
 import { ilkAcilisiKaydet } from '@/features/olcum/ilkAcilis';
 import { acilisGecisi } from '@/lib/acilis';
+import { buDerlemedeAcilisAnimasyonu } from '@/lib/acilisKorumasi';
 import { hataRaporunuBaslat, hataRaporuyla } from '@/lib/hataRaporu';
 import { useYiginSecenekleri } from '@/ui/hareket';
 
@@ -16,9 +18,13 @@ kokuBaslat();
 // #795 KK1: cihazda ilk açılışın anı (bir kez; ilk planın süresi için).
 void ilkAcilisiKaydet();
 
+// #931: açılış logo animasyonu yalnız gömülü açılış ekranı logosuz derlemede (runtime ≥ 0.2.0); eski derlemede (gömülü
+// ekranda logo) ve Expo Go / web'de bugünkü açılış. Karar süreç başına bir kez.
+const ACILIS_KATMANI = buDerlemedeAcilisAnimasyonu() ? AcilisAnimasyonu : null;
+
 // #550: sağlayıcılar, açılış kapısı ve kök hata ekranı `KokKabugu`'nda; web davet girişi (`src/davet-web`) de onları kullanır.
 function Kok() {
-  return <AcilisKapisi>{(girisTamam) => <Yigin girisTamam={girisTamam} />}</AcilisKapisi>;
+  return <AcilisKapisi katman={ACILIS_KATMANI}>{(girisTamam) => <Yigin girisTamam={girisTamam} />}</AcilisKapisi>;
 }
 
 // #921 KK1: yığın geçişleri (sağdan ~280 ms, yavaşlayan; hareketi azaltta kısa solma) `src/ui/hareket.ts`'ten.

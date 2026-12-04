@@ -23,7 +23,9 @@ const config: ExpoConfig = {
   name: 'Tripmate',
   slug: 'gezi',
   owner: 'eceoz1',
-  version: '0.1.0',
+  // #931: native değişiklik (gömülü açılış ekranı logosuz) → 0.2.0. `runtimeVersion` politikası `appVersion`: bu sürüm yeni
+  // EAS build ister, OTA ile 0.1.0'a gitmez. `src/lib/acilisKorumasi.ts` animasyonu bu sürümden itibaren oynatır.
+  version: '0.2.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'gezi',
@@ -63,9 +65,11 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        // #136 KK7: Gece zemin + logo (ikon/splash yerel: bir sonraki EAS build'de görünür).
+        // #931 KK4: yalnız Gece zemin; logoyu JS'teki açılış animasyonu boş zeminden çizer. Görsel saydam (480 × 288, boş):
+        // eklenti görselsiz yapılandırmada Android'de `splashscreen_logo` çizilebilirini üretmez, Android 12+ de boş simgede
+        // uygulama ikonunu gösterir. Saydam görselle iki platformda da ekranda yalnız zemin kalır.
         backgroundColor: '#152A6B',
-        image: './assets/images/splash-icon.png',
+        image: './assets/images/splash-bos.png',
         imageWidth: 120,
       },
     ],
