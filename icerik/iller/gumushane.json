@@ -1,7 +1,7 @@
 {
   "il": "Gümüşhane",
   "slug": "gumushane",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -343,6 +343,34 @@
       "ilce": "Torul",
       "merkeze_km": 20,
       "neden": "Hicri 865'te (1460-61) Selçuklu üslubunda yapıldığı yazan Zigana köyü camisi"
+    },
+    {
+      "sira": 28,
+      "ad": "Sema Doğan Parkı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 5,
+      "neden": "Harşit Çayı kıyısında sinema, kafeler ve oyun alanları olan ücretsiz şehir parkı",
+      "osm": "way/1255619685",
+      "place_id": "ChIJ_UmvE4sZZUARsII_0rD4iFs"
+    },
+    {
+      "sira": 29,
+      "ad": "Canca Kalesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 3,
+      "neden": "Şehrin ilk kurulduğu Canca'daki kale; Süleymaniye Mahallesi gezisiyle birlikte görülür",
+      "osm": "way/891063499",
+      "place_id": "ChIJb6cPkhUcZUARnaJFgzP46zw"
     }
   ]
 }
