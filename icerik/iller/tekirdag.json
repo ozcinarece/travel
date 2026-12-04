@@ -1,7 +1,7 @@
 {
   "il": "Tekirdağ",
   "slug": "tekirdag",
-  "guncelleme": "2026-11-24",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -30,14 +30,15 @@
     },
     {
       "sira": 3,
-      "ad": "Tekirdağ köftesi",
+      "ad": "Meşhur Köfteci Abdi Özcan",
       "kategori": "yemek",
       "amaclar": [
         "lezzet"
       ],
       "ilce": "Süleymanpaşa",
       "merkeze_km": 0,
-      "neden": "Coğrafi işaretli, uzun ve yassı biçimli ızgara köfte; kent merkezindeki köftecilerde yenir"
+      "neden": "Kolordu Caddesi'nde Tekirdağ köftesi; sıcak kalsın diye beşer beşer gelir, yanında piyaz",
+      "place_id": "ChIJWQ-ERIOKtBQR5L2rjKgRbJg"
     },
     {
       "sira": 4,
@@ -340,6 +341,57 @@
       "ilce": "Süleymanpaşa",
       "merkeze_km": 0,
       "neden": "Coğrafi işaretli yapıncak yaprağı ince ve yumuşaktır; zeytinyağlı sarması yapılır"
+    },
+    {
+      "sira": 29,
+      "ad": "İbrahim Balaban Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Süleymanpaşa",
+      "merkeze_km": 1,
+      "neden": "Ressam İbrahim Balaban'ın eserleri; 2018'de eski bir Osmanlı konağında açıldı",
+      "place_id": "ChIJES3MYveLtBQR6EeYXXEzvCA"
+    },
+    {
+      "sira": 30,
+      "ad": "Müzik Teknolojileri Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Süleymanpaşa",
+      "merkeze_km": 1,
+      "neden": "2017'de açıldı; Türkiye'nin ilk müzik teknolojileri müzesi olarak tanıtılıyor",
+      "place_id": "ChIJS6CVW4KKtBQRdHjvapptuhQ"
+    },
+    {
+      "sira": 31,
+      "ad": "Orta Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Süleymanpaşa",
+      "merkeze_km": 0,
+      "neden": "Kürkçü Sinan Bey'in yaptırdığı cami; mahalleye adını verdi, 1912'de yeniden yapıldı",
+      "place_id": "ChIJO4FerJyKtBQRovAczOCw-8o"
+    },
+    {
+      "sira": 32,
+      "ad": "Barbaros",
+      "kategori": "manzara",
+      "amaclar": [
+        "yavas",
+        "lezzet"
+      ],
+      "ilce": "Süleymanpaşa",
+      "merkeze_km": 10,
+      "neden": "Antik Panion'un yerindeki kıyı köyü; küçük limanda balıkçı tekneleri bağlanır",
+      "place_id": "ChIJJxzoD7JmtBQRqJkcSpRgZrY"
     }
   ]
 }
