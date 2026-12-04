@@ -1,6 +1,6 @@
 // #401 KK1: il önerileri dosyasının (icerik/iller/<il>.json) doğrulayıcısı ve yükleme verisi. Saf; testli.
 // Kurallar Ece'nin 19 Kasım 15:52 güncellemesiyle: 20–50 yer, kategori zorunlu ve tek değer, bulunan her kategoride en az
-// 3 yer, `sira` tekil ve 1'den ardışık, `neden` en çok 90 karakter, Google alanı yok. Hata satırlarında yalnız sıra ve alan adı
+// 3 yer (yemek 2, müze 1; `KATEGORI_EN_AZ_OZEL`), `sira` tekil ve 1'den ardışık, `neden` en çok 90 karakter, Google alanı yok. Hata satırlarında yalnız sıra ve alan adı
 // yazılır (loglar herkese açık).
 import { readFile } from 'node:fs/promises';
 
@@ -11,8 +11,11 @@ export const IL_KATEGORILERI = ['doga', 'yemek', 'tatli_kahve', 'muze', 'tarih',
 export const IL_EN_AZ = 20;
 export const IL_EN_COK = 50;
 export const KATEGORI_EN_AZ = 3;
-/** #504 (Ürün kararı, #402): her il için en az 2 yöresel yemek yeri yeter (#401); öteki kategoriler 3. */
-export const KATEGORI_EN_AZ_OZEL = { yemek: 2 };
+/**
+ * #504 (Ürün kararı, #402): her il için en az 2 yöresel yemek yeri yeter (#401).
+ * #1108 (#966 kuralı: kaynaklı kaç yer varsa o kadar, dolgu yok): tek müzeli illerde 1 müze yeter. Öteki kategoriler 3.
+ */
+export const KATEGORI_EN_AZ_OZEL = { yemek: 2, muze: 1 };
 export const NEDEN_EN_COK = 90;
 
 /** `icerik-google` place_id biçimi (Edge Function aynısını ister; biçim dışı id isteği bütünüyle düşürürdü). */
