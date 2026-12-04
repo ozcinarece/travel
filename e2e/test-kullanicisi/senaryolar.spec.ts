@@ -251,11 +251,20 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       .filter({ visible: true })
       .first();
     // #1056 KK5 (koşu 11–12): "Merkez hapı yok" iki kez geldi, ekranda hangi hapların olduğu okunamıyordu. Hata metni görünen
-    // hapların adlarını sayar (bölge ve ilçe adları bizim; Google verisi değil). Bölge hapı yalnız konumlu yerlerden çıkar:
-    // yalnız "Tüm Bolu" varsa il listesinin konumları dolmamıştır (#966), seçici değil.
+    // hapları sayar. Bölge hapı bir yerin kısa adını da taşıyabilir (Google adı olabilir, test-kullanicisi.md): yalnız "Tüm …",
+    // "Merkez" ve Bolu ilçe adları yazılır, diğerleri "<yer>". Bölge hapı yalnız konumlu yerlerden çıkar: yalnız "Tüm Bolu" varsa
+    // il listesinin konumları dolmamıştır (#966), seçici değil.
     if (!(await merkez.waitFor({ timeout: 5_000 }).then(() => true, () => false))) {
-      const haplar = await page.locator('[data-testid^="bolge-"]').filter({ visible: true }).allInnerTexts();
-      throw new Error(`Merkez hapı yok; görünen haplar (${haplar.length}): ${haplar.map((h) => h.trim()).join(' | ') || '—'}`);
+      const bilinen = new Set<string>([tr.kesfet.v24.merkez, ...[...BOLU_ILCELERI.values()].filter((x): x is string => !!x)]);
+      const haplar = (
+        await page.locator('[data-testid^="bolge-"]:not([data-testid="bolge-kume"])').filter({ visible: true }).allInnerTexts()
+      ).map((h) => {
+        const m = /^(.*?) · (\d+)$/.exec(h.trim());
+        if (!m) return '<yer>';
+        const ad = m[1].startsWith('Tüm ') || bilinen.has(m[1]) ? m[1] : '<yer>';
+        return `${ad} · ${m[2]}`;
+      });
+      throw new Error(`Merkez hapı yok; görünen haplar (${haplar.length}): ${haplar.join(' | ') || '—'}`);
     }
     // Seçim web'de `aria-selected` olarak yazılmaz (#1021 koşu 8); görüntü harita o bölgeye sığdıktan sonra alınır.
     await k.olc(() => merkez.tap(), () => bekle(1_500));
@@ -333,10 +342,13 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     });
     await k.adim('3-harita', 'Pine dokun → küçük kart', async () => {
       const kutu = await harita.boundingBox();
-      const sayfaUst = (await sayfa.boundingBox())?.y ?? (kutu ? kutu.y + kutu.height : 844);
+      let sayfaUst = (await sayfa.boundingBox())?.y ?? (kutu ? kutu.y + kutu.height : 844);
       const pinler = page.locator('[data-testid="harita-liste"] gmp-advanced-marker');
       const n = await pinler.count();
-      const LISTEDE = new RegExp(sablonDeseni(tr.ilOneri.listende));
+      // Listedeki yerin düğme etiketleri (YerEkleSatiri v18EkleEtiketi, kesfet.tsx ekleDurumu).
+      const LISTEDE = new RegExp(
+        [tr.ilOneri.listende, tr.ilOneri.listendeGuneEkle, tr.ilOneri.listendeGunde, tr.seyahatV7.guneEklenemediTekrar].map((x) => sablonDeseni(x)).join('|'),
+      );
       let listedeAtlanan = 0;
       for (let i = 0; i < n; i += 1) {
         const b = await pinler.nth(i).boundingBox();
@@ -348,11 +360,14 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
         await k.olc(() => page.touchscreen.tap(x, y), () => expect(page.getByTestId('v33-kart')).toBeVisible({ timeout: 10_000 }));
         // #1021 koşu 11–12: #1065'ten beri listedeki yerler de turuncu ✓ pin; o kartta "+ Ekle" yeri çıkarır ve güne yerleştir
         // bildirimi çıkmaz. Listedeki yerin kartı kapatılır, sonraki pine geçilir.
-        const etiket = (await page.getByTestId('v33-kart-ekle').getAttribute('aria-label').catch(() => null)) ?? '';
+        const etiket = await page.getByTestId('v33-kart-ekle').filter({ visible: true }).first().getAttribute('aria-label', { timeout: 3_000 });
+        if (etiket === null) throw new Error('kartın ekle düğmesinde etiket yok');
         if (LISTEDE.test(etiket)) {
           listedeAtlanan += 1;
           await varsaDokun(page.getByTestId('v33-kart-kapat'));
-          await bekle(500);
+          // Kart kapanmadan sonraki pine geçilirse eski kart okunur.
+          await expect(page.getByTestId('v33-kart')).toBeHidden({ timeout: 3_000 });
+          sayfaUst = (await sayfa.boundingBox())?.y ?? sayfaUst;
           continue;
         }
         return `${n} pin, ${i + 1}. pine dokunuldu (listede olduğu için atlanan: ${listedeAtlanan})`;
