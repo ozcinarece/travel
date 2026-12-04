@@ -1,7 +1,7 @@
 {
   "il": "Balıkesir",
   "slug": "balikesir",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -182,14 +182,15 @@
     },
     {
       "sira": 15,
-      "ad": "Balıkesir höşmerimi",
+      "ad": "Mehmet Usta Höşmerimleri",
       "kategori": "tatli_kahve",
       "amaclar": [
         "lezzet"
       ],
       "ilce": "Karesi",
       "merkeze_km": 0,
-      "neden": "Peynir, un ve şekerle kazanda karıştırılarak yapılan, kaymaklı yenen tatlı."
+      "neden": "Hisariçi'nde günlük höşmerim: peynir, un ve şekerle kazanda pişen kaymaklı tatlı.",
+      "place_id": "ChIJF-j5kTUAtxQRQ_rMGUU0Cag"
     },
     {
       "sira": 16,
@@ -457,6 +458,56 @@
       "ilce": "Susurluk",
       "merkeze_km": 38,
       "neden": "Yayıkta çalkalanıp bakır taslarda köpüğüyle gelen ayran; tostun yanında içilir."
+    },
+    {
+      "sira": 38,
+      "ad": "Yıldırım Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Karesi",
+      "merkeze_km": 1,
+      "neden": "Yıldırım Bayezid'in 1388'de yaptırdığı cami; külliyenin medrese ve imareti de gezilir.",
+      "place_id": "ChIJBWFX9zUAtxQRJME5FZ9dC6A"
+    },
+    {
+      "sira": 39,
+      "ad": "Yeşilli Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Karesi",
+      "merkeze_km": 0,
+      "neden": "Hisariçi Camii de denir; 1700'lerde onarılmış ahşap çatılı cami, iç süslemesiyle.",
+      "place_id": "ChIJLV6OsEsAtxQRF9Ox_eHzVMY"
+    },
+    {
+      "sira": 40,
+      "ad": "Atatürk Parkı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "Karesi",
+      "merkeze_km": 1,
+      "neden": "1937'de açılan kent parkı; yapay göl, çay bahçeleri ve çocuk alanlarıyla.",
+      "place_id": "ChIJJZ_Xwk4AtxQRVpUvQ4YRsM0"
+    },
+    {
+      "sira": 41,
+      "ad": "Değirmenboğazı Tabiat Parkı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "cocuklu"
+      ],
+      "ilce": "Karesi",
+      "merkeze_km": 10,
+      "neden": "Bursa yolunda, ahşap köprüler ve çardaklarla piknik yapılan orman vadisi.",
+      "place_id": "ChIJI9ocQLFVthQR0qvQlg_yiv8"
     }
   ]
 }
