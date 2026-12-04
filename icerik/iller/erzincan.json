@@ -1,7 +1,7 @@
 {
   "il": "Erzincan",
   "slug": "erzincan",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -229,7 +229,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 10,
-      "neden": "Ekşi, kükürtlü, sıcak, tatlı ve maden suyu yan yana çıkar; sazlıkta 149 kuş türü sayıldı"
+      "neden": "Ekşi, kükürtlü, sıcak, tatlı ve maden suyu yan yana çıkar; sazlıkta 149 kuş türü sayıldı",
+      "osm": "way/223155030"
     },
     {
       "sira": 19,
@@ -362,6 +363,55 @@
       "ilce": "İliç",
       "merkeze_km": 86,
       "neden": "Ankara–Kars treninden İliç garında inilip Kemaliye ve Karanlık Kanyon'a gidilir"
+    },
+    {
+      "sira": 30,
+      "ad": "Erzincan Saat Kulesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "1939 depreminde yıkılan kulenin 2011'de aslına uygun yapılan beş katlı kopyası.",
+      "place_id": "ChIJISdQN7YMcEAR7M56ukk3V0Y"
+    },
+    {
+      "sira": 31,
+      "ad": "Çadırcı Hamamı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Çarşı içinde, 16. yüzyılın ortasında yapılmış ve restore edilmiş Osmanlı hamamı.",
+      "place_id": "ChIJUSgcLcJzcEAR7wQicFgRHNg"
+    },
+    {
+      "sira": 32,
+      "ad": "Erzincan Ilıcası",
+      "kategori": "aktivite",
+      "amaclar": [
+        "yavas",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 13,
+      "neden": "Ekşisu yolunda, belediyenin işlettiği ılık sulu termal havuz ve kaplıca.",
+      "place_id": "ChIJA8H-2JEScEARZJTSRSpbeQE"
+    },
+    {
+      "sira": 33,
+      "ad": "Ekşisu Kaplıcası",
+      "kategori": "aktivite",
+      "amaclar": [
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 15,
+      "neden": "Erzurum yolunda, içmek ve yıkanmak için gidilen doğal maden suyu kaynağı.",
+      "place_id": "ChIJJ6XZyFsScEARE4i3QbjDiZo"
     }
   ]
 }
