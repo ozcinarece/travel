@@ -358,7 +358,8 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
   });
 
   it('KK2: "Tüm {il} · N" + ilçe/yakınlık bölgeleri ("Merkez" otel/merkez çevresi); hap listeyi bölgeye indirir ve haritayı sığdırır', async () => {
-    mockTablolar.il_oneriler = IL_LISTESI;
+    // #1011 KK9: "Merkez" tohum mesafesiyle seçilir; Tepebaşı'nın tohumu Odunpazarı'nınkinden yakın olmasın diye Sazova ~20 km kuzeyde.
+    mockTablolar.il_oneriler = IL_LISTESI.map((y) => (y.sira === 2 ? { ...y, lat: 39.95 } : y));
     ciz();
     await olc('pin-o:ChIJ-il-1');
     await screen.findByText(TUM);

@@ -4,13 +4,14 @@ import { describe, expect, it } from '@jest/globals';
 
 import { pinZ } from '@/components/harita/geo';
 import type { HaritaBolgesi } from '@/components/harita/tipler';
-import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_AZ_BOLGE_YERI, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, numaraAta, oneriSayisi, oneriSekmesiSec, oneriYerleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, EN_AZ_BOLGE_YERI, EN_COK_BOLGE, gecerliBolge, gorunumKm, gorunurPinler, ilListesiYerleri, kategoriyeGore, kisaYerAdi, numaraAta, oneriSayisi, oneriSekmesiSec, oneriYerleri, otelPini, pinBicimi, pinYeri, satirAltMetni, siraZ, sureMetni, type V24Yer } from '@/features/yerler/haritaV24';
 import { hizliCipSecili, TURISTIK, VARSAYILAN_FILTRE } from '@/features/yerler/filtre';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { seviyePinleri } from '@/features/yerler/haritaV32';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 
 import boluIl from '../../../../icerik/iller/bolu.json';
+import nevsehirIl from '../../../../icerik/iller/nevsehir.json';
 
 /** Ad, sınır ve sıra kurallarının testleri küçük listelerle: #975 eşiği (6 yer) burada 1; eşik kendi `describe`'ında. */
 const turet1 = (y: readonly V24Yer[], m: Parameters<typeof bolgeleriTuret>[1]) => bolgeleriTuret(y, m, 1);
@@ -206,6 +207,132 @@ describe('#975 · ince bölge hap olmaz', () => {
     expect(ilceler.some((a) => sayi(a) < EN_AZ_BOLGE_YERI)).toBe(true);
     const uzak = seviyePinleri({ yerler, seviye: 'uzak', bolgeler: b, eklendi: () => false, altMetin: () => '' });
     expect(uzak.reduce((n, p) => n + (p.tur === 'bolge' ? Number(p.etiket) : 1), 0)).toBe(yerler.length);
+  });
+});
+
+describe('#1011 · şehir merkezi tek bölge hapı (karar A: merkeze yalnız ince gruplar katılır)', () => {
+  // Van gibi: merkez 38.50, 43.38; 0,009° enlem ≈ 1 km. İlçe içi yerler ≤ 1 km.
+  const VAN = { lat: 38.5, lng: 43.38 };
+  const km = (k: number) => VAN.lat + k * 0.009;
+  const ilce = (ad: string, lat: number, n: number, ilkNo: number, adi = (i: number) => `${ad} yeri ${i + 1}`) =>
+    Array.from({ length: n }, (_, i) => yer(ilkNo + i, adi(i), lat + i * 0.001, VAN.lng, ad));
+  // Bugünkü Van sayıları: İpekyolu 2 (3 km), Tuşba 8 (6 km), Edremit 2 (11 km); Gevaş 25 km'de.
+  const ipekyolu = ilce('İpekyolu', km(3), 2, 1);
+  const tusba = ilce('Tuşba', km(6), 8, 3);
+  const edremit = ilce('Edremit', km(11), 2, 11);
+  const gevas = ilce('Gevaş', km(25), 6, 13);
+  const van = [...ipekyolu, ...tusba, ...edremit, ...gevas];
+  const idler = (y: readonly V24Yer[]) => y.map((x) => x.place_id);
+  const adSayi = (b: readonly { ad: string; yerler: readonly string[] }[]) => b.map((x) => [x.ad, x.yerler.length]);
+
+  it('KK1 · KK4: Tuşba 8 + İpekyolu 2 + Edremit 2 → "Merkez · 12"; 25 km\'deki ilçe ayrı hap; tohum ve sıra en önemli yer', () => {
+    const b = bolgeleriTuret(van, VAN);
+    expect(adSayi(b)).toEqual([['Merkez', 12], ['Gevaş', 6]]);
+    expect(b[0].id).toBe('bolge:p1');
+    expect(b[0].yerler).toEqual(idler([...ipekyolu, ...tusba, ...edremit]));
+    expect(bolgeHapSatiri({ bolgeler: b, gecenler: van, ilAdi: 'Van', elle: false, alanSayisi: 0 }).map((h) => h.metin)).toEqual(['Tüm Van · 18', 'Merkez · 12', 'Gevaş · 6']);
+  });
+
+  it('KK1: 6 ve daha çok yerli yakın gruplar ayrı kalır (Odunpazarı 7 + Tepebaşı 6); ince yakın grup merkeze en yakın gruba katılır', () => {
+    const b = bolgeleriTuret([...ilce('Odunpazarı', km(1), 7, 1), ...ilce('Tepebaşı', km(3), 6, 8), ...ilce('Sazova', km(5), 2, 14)], VAN);
+    expect(adSayi(b)).toEqual([['Merkez', 9], ['Tepebaşı', 6]]);
+  });
+
+  it('KK1: 15 km sınırı tohumda: tohumu 14 km\'deki ince grup katılır, 16 km\'deki katılmaz', () => {
+    const b = bolgeleriTuret([...ilce('A', km(2), 6, 1), ...ilce('D', km(14), 2, 7), ...ilce('C', km(-16), 2, 9), ...ilce('E', km(40), 6, 11)], VAN);
+    expect(adSayi(b)).toEqual([['Merkez', 8], ['E', 6]]);
+  });
+
+  it('KK3: 6 yer eşiği birleşimden SONRA: İpekyolu\'nun ve Edremit\'in 2\'şer yeri "Merkez"de, "Tüm Van"a düşmez; birleşim 5 yerse hap yok', () => {
+    const b = bolgeleriTuret(van, VAN);
+    for (const y of [...ipekyolu, ...edremit]) expect(b[0].yerler).toContain(y.place_id);
+    const ince = [...ilce('İpekyolu', km(3), 2, 1), ...ilce('Tuşba', km(6), 3, 3), ...ilce('Gevaş', km(25), 6, 6), ...ilce('Erciş', km(80), 6, 12)];
+    expect(bolgeleriTuret(ince, VAN).map((x) => x.ad)).toEqual(['Gevaş', 'Erciş']);
+  });
+
+  it('KK2 · KK4: merkez yoksa birleşim yok: ilçeler ayrı gruplar; ince ilçeler "Tüm Van"da', () => {
+    expect(turet1(van, null).map((x) => x.ad)).toEqual(['İpekyolu', 'Tuşba', 'Edremit', 'Gevaş']);
+    expect(adSayi(bolgeleriTuret(van, null))).toEqual([['Tuşba', 8], ['Gevaş', 6]]);
+  });
+
+  it('KK5 · KK6: Merkez ilçesi iki uzak parça (merkezde 5, 40 km\'de 7 yer): uzak parça "Merkez" adını almaz, 5 yer "Tüm Bolu"da', () => {
+    const merkezde = Array.from({ length: 5 }, (_, i) => yer(i + 1, `Çarşı ${i + 1}`, MERKEZ.lat + i * 0.001, MERKEZ.lng, 'Merkez'));
+    const uzak = Array.from({ length: 7 }, (_, i) => yer(i + 6, i === 0 ? 'Yedigöller Milli Parkı' : `Yedigöller ${i}`, 41.095 + i * 0.001, 31.607, 'Merkez'));
+    const mudurnu = Array.from({ length: 6 }, (_, i) => yer(i + 13, `Mudurnu yeri ${i + 1}`, 40.47 + i * 0.001, 31.21, 'Mudurnu'));
+    const yerler = [...merkezde, ...uzak, ...mudurnu];
+    for (const m of [MERKEZ, null]) {
+      const b = bolgeleriTuret(yerler, m);
+      expect(b.map((x) => x.ad)).toEqual(['Yedigöller Milli…', 'Mudurnu']);
+      for (const y of merkezde) expect(b.flatMap((x) => x.yerler)).not.toContain(y.place_id);
+      expect(bolgeHapSatiri({ bolgeler: b, gecenler: yerler, ilAdi: 'Bolu', elle: false, alanSayisi: 0 }).map((h) => h.metin)).toEqual(['Tüm Bolu · 18', 'Yedigöller Milli… · 7', 'Mudurnu · 6']);
+      expect(bolgedekiler(yerler, b, 'tum')).toHaveLength(18);
+    }
+  });
+
+  it('KK5: ilçe adlı parça elenince ad, tohumu merkeze ≤ 15 km kalan parçaya geçer', () => {
+    // Göynük ilçesinde: "Göynük Çarşısı" adlı 2 yerli parça (merkezden 30 km) elenir; 6 yerli parça merkezden 10 km'de.
+    const yerler = [...ilce('A', km(1), 6, 1), ...ilce('Göynük', km(30), 2, 7, (i) => `Göynük Çarşısı ${i}`), ...ilce('Göynük', km(10), 6, 9, (i) => `Göl ${i}`), ...ilce('X', km(60), 6, 15)];
+    expect(adSayi(bolgeleriTuret(yerler, VAN))).toEqual([['Merkez', 6], ['Göynük', 6], ['X', 6]]);
+    // Merkez yoksa ad geçmez: kalan parça en önemli yerinin adıyla.
+    expect(bolgeleriTuret(yerler, null).map((x) => x.ad)).toEqual(['A', 'Göl 0', 'X']);
+  });
+
+  it('KK8: ilçe "Merkez" iken yer adında alt dize eşleşmesi yok: "Kayak Merkezi" uzak parçaya "Merkez" adı vermez', () => {
+    const yakin = ilce('Merkez', km(2), 6, 1, (i) => `Çarşı ${i}`);
+    const kayak = ilce('Merkez', km(40), 6, 7, (i) => ['Kartalkaya Kayak Merkezi', 'Kültür Merkezi'][i] ?? `Pist ${i}`);
+    const b = bolgeleriTuret([...yakin, ...kayak, ...ilce('Mudurnu', km(-50), 6, 13)], VAN);
+    expect(b.map((x) => x.ad)).toEqual(['Merkez', kisaYerAdi('Kartalkaya Kayak Merkezi'), 'Mudurnu']);
+    expect(b[0].yerler).toEqual(idler(yakin));
+    expect(b.filter((x) => x.ad === 'Merkez')).toHaveLength(1);
+  });
+
+  it('KK9: "Merkez" adını alan parça ve birleşim hedefi tohum mesafesiyle seçilir, en yakın üyeyle değil', () => {
+    // Kuzey parçası: tohumu 14 km'de, üyeleri 1 km'de. Güney parçası: tohumu ve üyeleri 10 km'de. İnce Y: 12 km kuzeyde.
+    const kuzey = [yer(1, 'Kuzey Tepe', km(14), VAN.lng, 'Merkez'), ...ilce('Merkez', km(1), 5, 2, (i) => `Kuzey ${i}`)];
+    const guney = ilce('Merkez', km(-10), 6, 7, (i) => `Güney ${i}`);
+    const y = ilce('Y', km(12), 2, 13);
+    const b = bolgeleriTuret([...kuzey, ...guney, ...y], VAN);
+    expect(adSayi(b)).toEqual([['Merkez', 8], ['Kuzey Tepe', 6]]);
+    expect(b[0].yerler).toEqual(idler([...guney, ...y]));
+  });
+
+  // Gerçek dosyalar: dosyada konum yok (yükleme anında gelir). Her yer merkezden `merkeze_km` × 0,85 (kuş uçuşu) uzakta,
+  // ilçesinin yaklaşık yönünde (derece, kuzeyden saat yönünde); bazı yerler kendi yönünde.
+  const nokta = (m: { lat: number; lng: number }, kmYol: number, aci: number) => {
+    const d = kmYol * 0.85;
+    const r = (aci * Math.PI) / 180;
+    return { lat: m.lat + (d * Math.cos(r)) / 111.2, lng: m.lng + (d * Math.sin(r)) / (111.2 * Math.cos((m.lat * Math.PI) / 180)) };
+  };
+  type IlDosyasi = { oneriler: { sira: number; ad: string; ilce: string; kategori: string; merkeze_km: number }[] };
+  const dosyaYerleri = (dosya: IlDosyasi, m: { lat: number; lng: number }, yon: Record<string, number>, ozel: Record<number, number> = {}): V24Yer[] =>
+    dosya.oneriler.map((o) => ({ place_id: `d${o.sira}`, ad: o.ad, no: o.sira, ...nokta(m, o.merkeze_km, ozel[o.sira] ?? yon[o.ilce]), ilce: o.ilce, kategori: o.kategori }));
+
+  it('KK4: gerçek Nevşehir verisi: Merkez · Avanos · Ürgüp hapları bugünkü gibi (merkez il merkezinde ya da otel Göreme\'de)', () => {
+    const NEVSEHIR = { lat: 38.625, lng: 34.714 };
+    const yon = { Merkez: 95, Avanos: 55, Ürgüp: 110, Derinkuyu: 185, Gülşehir: 320, Hacıbektaş: 345, Kozaklı: 350 };
+    const yerler = dosyaYerleri(nevsehirIl, NEVSEHIR, yon, { 8: 185 }); // 8: Kaymaklı güneyde
+    const kalin = (b: readonly { ad: string; yerler: readonly string[] }[]) => b.filter((x) => x.ad !== 'Merkez');
+    // Bugünkü kural (#1011 öncesi): ince gruplar düşer, kalın her ilçe ayrı; otele en yakın grup "Merkez".
+    const bugun = { Merkez: yerler.filter((y) => y.ilce === 'Merkez' && y.no !== 8), Avanos: yerler.filter((y) => y.ilce === 'Avanos'), Ürgüp: yerler.filter((y) => y.ilce === 'Ürgüp') };
+    for (const otel of [NEVSEHIR, nokta(NEVSEHIR, 12, 95)]) {
+      const b = bolgeleriTuret(yerler, otel);
+      expect(b.map((x) => x.ad)).toEqual(['Merkez', 'Avanos', 'Ürgüp']);
+      expect(adSayi(kalin(b))).toEqual([['Avanos', bugun.Avanos.length], ['Ürgüp', bugun.Ürgüp.length]]);
+      expect(kalin(b).map((x) => x.yerler)).toEqual([idler(bugun.Avanos), idler(bugun.Ürgüp)]);
+      // Merkez hapı bugünkü yerlerini korur; yalnız merkeze ≤ 15 km ince grup (Gülşehir) katılabilir.
+      expect(b[0].yerler).toEqual(expect.arrayContaining(idler(bugun.Merkez)));
+      for (const id of b[0].yerler) expect(['Merkez', 'Gülşehir']).toContain(yerler.find((y) => y.place_id === id)?.ilce);
+    }
+    expect(bolgeleriTuret(yerler, null).map((x) => x.ad)).toEqual(['Merkez', 'Avanos', 'Ürgüp']);
+  });
+
+  it('KK4: gerçek Bolu verisi: hap listesi merkezle ve merkezsiz aynı (merkeze ≤ 15 km ince grup yok)', () => {
+    const yon = { Merkez: 190, Mudurnu: 265, Mengen: 20, Göynük: 255, Seben: 225, Yeniçağa: 85, Gerede: 80, Kıbrıscık: 215 };
+    const yerler = dosyaYerleri(boluIl, MERKEZ, yon, { 1: 235, 24: 235, 27: 235 }); // Abant, Mudurnu'nun doğusunda
+    const merkezli = bolgeleriTuret(yerler, MERKEZ);
+    expect(adSayi(merkezli)).toEqual(adSayi(bolgeleriTuret(yerler, null)));
+    expect(merkezli[0].ad).toBe('Merkez');
+    expect(merkezli[0].yerler).toEqual(idler(yerler.filter((y) => y.ilce === 'Merkez')));
   });
 });
 
