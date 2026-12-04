@@ -41,8 +41,9 @@ describe('KK2 · bölge türetme', () => {
 
   it('aynı ilçede iki grup: adı ilçeyi içeren yerin grubu ilçe adını, diğeri bölgenin kısa adını (en önemli yerinden, ≤ 18) alır', () => {
     const b = turet1(BOLU, null);
-    expect(b.map((x) => x.ad)).toEqual(['Abant', 'Merkez', 'Yedigöller', 'Mudurnu', 'Kökez']);
-    expect(b.map((x) => x.yerler[0])).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+    // İnceleme (#1057): "Merkez" adlı grup merkez yokken de önde.
+    expect(b.map((x) => x.ad)).toEqual(['Merkez', 'Abant', 'Yedigöller', 'Mudurnu', 'Kökez']);
+    expect(b.map((x) => x.yerler[0])).toEqual(['p2', 'p1', 'p3', 'p4', 'p5']);
   });
 
   it('sıfatla başlayan ad kesilmez: "Tarihi Çarşı" (ilk sözcük değil, tam ad)', () => {
@@ -328,20 +329,16 @@ describe('#1011 · şehir merkezi tek bölge hapı (karar A: merkeze yalnız inc
     const kalin = (b: readonly { ad: string; yerler: readonly string[] }[]) => b.filter((x) => x.ad !== 'Merkez');
     // Bugünkü kural (#1011 öncesi): ince gruplar düşer, kalın her ilçe ayrı; otele en yakın grup "Merkez".
     const bugun = { Merkez: yerler.filter((y) => y.ilce === 'Merkez' && y.no !== 8), Avanos: yerler.filter((y) => y.ilce === 'Avanos'), Ürgüp: yerler.filter((y) => y.ilce === 'Ürgüp') };
-    // #1057 ek (c): 38 Sobesos (24 km) bu fikstürde Ürgüp tohumuna ~9 km, 7 km'lik ilçe grubunda tek kalır (< 3 yer). Merkez il
-    // merkezindeyken 14 km içindeki en yakın gruba (Ürgüp) katılır; otel Göreme'deyken otele ≤ 15 km ince grup olarak #1011 KK1
-    // birleşimiyle "Merkez"e girer (ilçe farkı gözetmeksizin).
-    // #1057 ek Karar 1: şehir grubu il merkezinden (`sehir`; HaritaListe `ilMerkezi`), otel Göreme'de olsa da.
+    // #1057 ek Karar 1 · inceleme: şehir grubu ve küçük grup birleşimi il merkezinden (`sehir`; HaritaListe `ilMerkezi`), otelden
+    // değil — otel Göreme'de olsa da liste aynı (Sobesos Ürgüp'te).
     for (const otel of [NEVSEHIR, nokta(NEVSEHIR, 12, 95)]) {
-      const goremede = otel !== NEVSEHIR;
-      const urgup = bugun.Ürgüp.filter((y) => !goremede || y.no !== 38);
       const b = bolgeleriTuret(yerler, otel, undefined, NEVSEHIR);
       expect(b.map((x) => x.ad)).toEqual(['Merkez', 'Avanos', 'Ürgüp']);
-      expect(adSayi(kalin(b))).toEqual([['Avanos', bugun.Avanos.length], ['Ürgüp', urgup.length]]);
-      expect(kalin(b).map((x) => x.yerler)).toEqual([idler(bugun.Avanos), idler(urgup)]);
-      // Merkez hapı bugünkü yerlerini korur; yalnız otele ≤ 15 km ince grup (Gülşehir; otel Göreme'deyken Sobesos) katılabilir.
+      expect(adSayi(kalin(b))).toEqual([['Avanos', bugun.Avanos.length], ['Ürgüp', bugun.Ürgüp.length]]);
+      expect(kalin(b).map((x) => x.yerler)).toEqual([idler(bugun.Avanos), idler(bugun.Ürgüp)]);
+      // Merkez hapı bugünkü yerlerini korur; yalnız il merkezine ≤ 15 km ince grup (Gülşehir) katılabilir.
       expect(b[0].yerler).toEqual(expect.arrayContaining(idler(bugun.Merkez)));
-      for (const id of b[0].yerler) if (!(goremede && id === 'd38')) expect(['Merkez', 'Gülşehir']).toContain(yerler.find((y) => y.place_id === id)?.ilce);
+      for (const id of b[0].yerler) expect(['Merkez', 'Gülşehir']).toContain(yerler.find((y) => y.place_id === id)?.ilce);
     }
     // KK2: merkez ve il merkezi yoksa birleşim yok — 7 km'lik grupta şehir (4 yer; ilçesinde ≥ 6 yer, Karar 2) ayrı hap. İl merkezi
     // biliniyorsa (HaritaListe `ilMerkezi`) Karar 1 şehri Göreme'ye katar: liste bugünkü gibi.
@@ -354,9 +351,9 @@ describe('#1011 · şehir merkezi tek bölge hapı (karar A: merkeze yalnız inc
   it('KK4: gerçek Bolu verisi: merkezle Merkez ilçesinin bütün yerleri "Merkez" hapında; merkezsiz birleşim yok', () => {
     const yon = { Merkez: 190, Mudurnu: 265, Mengen: 20, Göynük: 255, Seben: 225, Yeniçağa: 85, Gerede: 80, Kıbrıscık: 215 };
     const yerler = dosyaYerleri(boluIl, MERKEZ, yon, { 1: 235, 24: 235, 27: 235 }); // Abant, Mudurnu'nun doğusunda
-    const merkezli = bolgeleriTuret(yerler, MERKEZ);
+    const merkezli = bolgeleriTuret(yerler, MERKEZ, undefined, MERKEZ);
     expect(adSayi(merkezli)).toEqual([['Merkez', 17], ['Abant', 5], ['Mudurnu', 8], ['Göynük', 8]]);
-    expect(adSayi(bolgeleriTuret(yerler, null))).toEqual([['Abant', 5], ['Merkez', 11], ['Mudurnu', 8], ['Göynük', 8], ['Taşhan', 6]]);
+    expect(adSayi(bolgeleriTuret(yerler, null))).toEqual([['Merkez', 11], ['Abant', 5], ['Mudurnu', 8], ['Göynük', 8], ['Taşhan', 6]]);
     expect(merkezli[0].ad).toBe('Merkez');
     expect(merkezli[0].yerler).toEqual(idler(yerler.filter((y) => y.ilce === 'Merkez')));
   });

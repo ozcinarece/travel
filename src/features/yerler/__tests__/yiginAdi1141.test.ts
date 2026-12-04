@@ -93,7 +93,7 @@ describe('#1141 · yığın hapının adı gezideki yere bağlı değil', () => 
   });
 
   it('invariant (bolu.json satırları, konumlar türetilmiş), merkez il merkezinde (sihirbaz ve Yer ekle, otel yok): merkezdeki yığın gezide yer olsa da olmasa da "Merkez"', () => {
-    const b = bolgeleriTuret(BOLU, MERKEZ);
+    const b = bolgeleriTuret(BOLU, MERKEZ, undefined, MERKEZ);
     expect(b[0].ad).toBe('Merkez');
     expect(yiginAdiSec(MERKEZDEKILER, b, BOLU)).toBe('Merkez');
     // Gezideki yer (tikli) yığından çıkar: her biri tek tek çıkınca da ad aynı.

@@ -16,7 +16,7 @@ import { t } from '@/i18n';
 // #975: bu dosyanın küçük il listesi bölge haplarını sınar; 6 yer eşiği (`EN_AZ_BOLGE_YERI`) `haritaV24.test.ts`'de.
 jest.mock('@/features/yerler/haritaV24', () => {
   const g = jest.requireActual<typeof import('@/features/yerler/haritaV24')>('@/features/yerler/haritaV24');
-  return { ...g, bolgeleriTuret: (y: Parameters<typeof g.bolgeleriTuret>[0], m: Parameters<typeof g.bolgeleriTuret>[1]) => g.bolgeleriTuret(y, m, 1) };
+  return { ...g, bolgeleriTuret: (y: Parameters<typeof g.bolgeleriTuret>[0], m: Parameters<typeof g.bolgeleriTuret>[1], _e?: number, s?: Parameters<typeof g.bolgeleriTuret>[3]) => g.bolgeleriTuret(y, m, 1, s) };
 });
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 // #920: pine dokununca açılan yer kartının açık / kapalı sorgusu (Google) testte istek atmaz.
