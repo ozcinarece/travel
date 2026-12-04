@@ -279,7 +279,7 @@ describe('#1118 KK3 (kanvas r50 `Harita_v39_KuyrukNoktasi`): nokta 2 pt beyaz ha
     expect(hale).toEqual(expect.objectContaining({ height: 3.5, borderRadius: 1.75, left: g.hale.x, top: g.hale.y, transform: [{ rotate: `${g.cizgi.aci}deg` }] }));
     expect(hale.width).toBeCloseTo(Math.hypot(13, 22.52) + 3.5, 5);
     expect(hale.opacity).toBeUndefined();
-    // #1133 KK7: halenin beyazı da harita sabitinden (`haritaV39.kuyrukHalka`); görünüm aynı.
+    // #1133 KK7 · #1169 KK4: halenin rengi değer olarak beyaz (#ffffff); sabitin kaynağını (`haritaV39.kuyrukHalka`) bu test sınamaz.
     expect(renkKucuk(hale)).toBe(beyaz);
     // Çizgi değişmedi: 1,5 pt #2B3245 %60.
     expect(StyleSheet.flatten(r.getByTestId('pin-kuyruk-cizgi').props.style)).toEqual(expect.objectContaining({ height: 1.5, backgroundColor: '#2B3245', opacity: 0.6 }));
