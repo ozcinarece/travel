@@ -527,6 +527,8 @@ describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
     const odeyen = g.getByTestId('harcama-odeyen-salt');
     expect(stil(odeyen)).not.toHaveProperty('backgroundColor');
     expect(stil(within(odeyen).getByText('Ayşe'))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold' });
+    expect(stil(within(odeyen).getByText('A'))).toMatchObject({ fontSize: 11 });
+    expect(g.getByLabelText('Ödeyen, Ayşe')).toBeTruthy();
     // Alt çubuk yok.
     expect(r.queryByTestId('harcama-alt-cubuk')).toBeNull();
   });

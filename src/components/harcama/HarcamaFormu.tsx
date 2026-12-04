@@ -493,11 +493,16 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         ) : null}
 
         {/* Ödeyen */}
-        <View style={[s.satir, salt && s.satirSalt]}>
+        <View
+          style={[s.satir, salt && s.satirSalt]}
+          accessible={salt}
+          accessibilityLabel={salt ? `${t('harcama.form.odeyen')}, ${odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}` : undefined}
+        >
           <Text style={s.etiket}>{t('harcama.form.odeyen')}</Text>
           {salt ? (
             <View testID="harcama-odeyen-salt" style={s.odeyenSalt}>
-              <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={22} arkaPlan={k.renk(odeyen)} />
+              {/* Kanvas 25f: 22 px avatarda harf 11 px. */}
+              <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={22} harfBoyutu={11} arkaPlan={k.renk(odeyen)} />
               <Text style={s.odeyenAd} numberOfLines={1}>
                 {odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}
               </Text>
