@@ -9100,4 +9100,14 @@ delete from public.trips where owner_id = :K1;
 delete from public.il_listeleri where il_slug in ('mugla', 'antalya', 'nevsehir', 'rize', 'trabzon', 'artvin');
 delete from auth.users where id = :K1;
 
+-- #1170 KK1: places, stops ve days silmesi süzgeçsiz dinleniyor (#1155); replica identity varsayılan kalmalı, yoksa başka
+-- gezilerin silinen satırları (not, place_id, trip_id, lat/lng) her istemciye gider.
+do $$ begin
+  assert (select array_agg(relname::text || '=' || relreplident::text order by relname) from pg_class
+    where relnamespace = 'public'::regnamespace and relname in ('places', 'stops', 'days'))
+    = array['days=d', 'places=d', 'stops=d'],
+    '#1170 KK1: replica identity: ' || (select array_agg(relname::text || '=' || relreplident::text order by relname)
+      from pg_class where relnamespace = 'public'::regnamespace and relname in ('places', 'stops', 'days'))::text;
+end $$;
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'
