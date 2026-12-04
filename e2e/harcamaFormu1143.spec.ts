@@ -32,6 +32,9 @@ const UYELER = [
 
 const json = (govde: unknown) => ({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: JSON.stringify(govde) });
 
+// Koşu 8'in ekranı (Pixel 7'nin 412 px'i yerine).
+test.use({ viewport: { width: 390, height: 844 } });
+
 async function harcamaSekmesi(page: Page) {
   await supabaseTaklidi(page);
   await page.route(`${SUPABASE}/rest/v1/trips*`, (r) => {
