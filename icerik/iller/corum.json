@@ -1,7 +1,7 @@
 {
   "il": "Çorum",
   "slug": "corum",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -13,7 +13,8 @@
       ],
       "ilce": "Boğazkale",
       "merkeze_km": 82,
-      "neden": "Hitit başkentinin 6 km'lik surları; Aslanlı Kapı ve 71 m'lik Yerkapı tünelinden yürünür"
+      "neden": "Hitit başkentinin 6 km'lik surları; Aslanlı Kapı ve 71 m'lik Yerkapı tünelinden yürünür",
+      "place_id": "ChIJ8YNqLzpfgEARek5Y5SF9LMw"
     },
     {
       "sira": 2,
@@ -24,7 +25,8 @@
       ],
       "ilce": "Boğazkale",
       "merkeze_km": 84,
-      "neden": "Hattuşa'nın açık hava tapınağı; kayada 12 yeraltı tanrısı ve IV. Tuthaliya kabartması"
+      "neden": "Hattuşa'nın açık hava tapınağı; kayada 12 yeraltı tanrısı ve IV. Tuthaliya kabartması",
+      "place_id": "ChIJzbYm8DBfgEARVQTC2zo93q4"
     },
     {
       "sira": 3,
@@ -185,7 +187,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 22,
-      "neden": "1984'ten beri korunan karaçam ormanı; mayıs–ekim arası yürüyüş ve piknik yapılır"
+      "neden": "1984'ten beri korunan karaçam ormanı; mayıs–ekim arası yürüyüş ve piknik yapılır",
+      "place_id": "ChIJWTLoolTOhkARcKjLvDJLLhQ"
     },
     {
       "sira": 16,
@@ -221,7 +224,8 @@
       ],
       "ilce": "İskilip",
       "merkeze_km": 56,
-      "neden": "100 m'lik kayanın tepesindeki kale; yamacında aslan figürlü kaya mezarları var"
+      "neden": "100 m'lik kayanın tepesindeki kale; yamacında aslan figürlü kaya mezarları var",
+      "place_id": "ChIJU5HGGsmzhkAROxr0_Xblwfg"
     },
     {
       "sira": 19,
@@ -256,7 +260,8 @@
       ],
       "ilce": "Mecitözü",
       "merkeze_km": 30,
-      "neden": "Âşık Paşa'nın oğlu Elvan Çelebi'nin zaviyesi; dört eyvanlı avlunun ortasında şadırvan"
+      "neden": "Âşık Paşa'nın oğlu Elvan Çelebi'nin zaviyesi; dört eyvanlı avlunun ortasında şadırvan",
+      "place_id": "ChIJAQAAwP8uh0ARTv_y6nfV4Bw"
     },
     {
       "sira": 22,
@@ -394,7 +399,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 3,
-      "neden": "212 dönümlük park; bisiklet ve koşu yolları, arıtma göletinde pedallı tekne"
+      "neden": "212 dönümlük park; bisiklet ve koşu yolları, arıtma göletinde pedallı tekne",
+      "place_id": "ChIJF1Ya2XQrh0ARr02FWfkq3IE"
     },
     {
       "sira": 34,
