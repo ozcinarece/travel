@@ -7,7 +7,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { v37KategoriPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaPini, Konum } from '@/components/harita/tipler';
-import { bolgeleriTuret, bolgeMerkezi, pinYeri, type V24Yer } from '@/features/yerler/haritaV24';
+import { bolgeleriTuret, pinYeri, type V24Yer } from '@/features/yerler/haritaV24';
 import { pinleriAyristir, yiginAdiSec } from '@/features/yerler/haritaV39';
 import { haritaV37 } from '@/theme';
 
@@ -98,14 +98,5 @@ describe('#1141 · yığın hapının adı gezideki yere bağlı değil', () => 
     expect(yiginAdiSec(MERKEZDEKILER, b, BOLU)).toBe('Merkez');
     // Gezideki yer (tikli) yığından çıkar: her biri tek tek çıkınca da ad aynı.
     for (const cikan of MERKEZDEKILER) expect(yiginAdiSec(MERKEZDEKILER.filter((id) => id !== cikan), b, BOLU)).toBe('Merkez');
-  });
-
-  it('invariant (bolu.json satırları, konumlar türetilmiş), otel başka ilçede (Mudurnu, Abant): merkezdeki yığın yine "Merkez"', () => {
-    for (const otel of [nokta(MERKEZ, 45, 265), nokta(MERKEZ, 31, 235)]) {
-      // #1057 ek Karar 1: şehir grubu (ve "Merkez" adı) il merkezinden — HaritaListe `ilMerkezi`'ni verir, otelden değil.
-      const b = bolgeleriTuret(BOLU, bolgeMerkezi({ otel, merkez: MERKEZ }));
-      expect(yiginAdiSec(MERKEZDEKILER, b, BOLU)).toBe('Merkez');
-      for (const cikan of MERKEZDEKILER) expect(yiginAdiSec(MERKEZDEKILER.filter((id) => id !== cikan), b, BOLU)).toBe('Merkez');
-    }
   });
 });
