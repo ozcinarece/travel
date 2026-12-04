@@ -59,6 +59,30 @@ export function nedenBuGun(seyahatId: string, mekanId: string, gunId: string, gu
   return k.imza === gunImzasi(gunDuraklari) ? k.gerekce : null;
 }
 
+/**
+ * T7'nin otomatik sıra yazımı (elle sıralanmamış günde gerçek yürüyüşle) kullanıcı düzenlemesi değildir: gün planın
+ * bıraktığı gibiyse kayıtların imzası yeni sıraya taşınır, satır kalır. `onceki` yazımdan önceki, `yeni` sonraki durak dizisi.
+ */
+export function otomatikSirayiIsle(
+  seyahatId: string,
+  gunId: string,
+  onceki: { place_ref: string; order_key: string }[],
+  yeni: { place_ref: string; order_key: string }[],
+): void {
+  const kayitlar = depo.get(seyahatId);
+  if (!kayitlar) return;
+  const eski = gunImzasi(onceki);
+  const imza = gunImzasi(yeni);
+  let degisti = false;
+  for (const [id, k] of kayitlar) {
+    if (k.gunId === gunId && k.imza === eski && eski !== imza) {
+      kayitlar.set(id, { ...k, imza });
+      degisti = true;
+    }
+  }
+  if (degisti) haberVer();
+}
+
 function abone(d: () => void) {
   dinleyiciler.add(d);
   return () => {

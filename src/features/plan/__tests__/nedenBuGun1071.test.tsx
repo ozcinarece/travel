@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 
 import { DurakSatirlari, durakEtiketi, type PlanSatirGorunumu } from '@/components/plan/PlanListesi';
-import { gerekceleriKaydet, gunImzasi, nedenBuGun, nedenBuGunTemizle } from '@/features/plan/nedenBuGun';
+import { gerekceleriKaydet, gunImzasi, nedenBuGun, nedenBuGunTemizle, otomatikSirayiIsle } from '@/features/plan/nedenBuGun';
 import { gerekceMetni, planKur, type KonumluMekan, type PlanGunu, type PlanSonucu } from '@/features/sihirbaz/planKur';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
@@ -96,6 +96,22 @@ describe('#1071 KK3: elle taşınınca ya da gün düzenlenince satır kaybolur'
     const d2 = [...d, { day_id: 'g2', place_ref: 'n', order_key: 'a9' }];
     gerekceleriKaydet('s1', { gunler: [ek], gerekceler: new Map() }, d2);
     expect(nedenBuGun('s1', 'k', 'g2', gunun(d2, 'g2'))).toBeNull();
+  });
+
+  it('haritanın otomatik sıra yazımı (T7) düzenleme sayılmaz: satır kalır; sonra elle sıra değişirse kaybolur', () => {
+    const ikili = [
+      { day_id: 'g2', place_ref: 'k', order_key: 'a0' },
+      { day_id: 'g2', place_ref: 'x', order_key: 'a1' },
+    ];
+    gerekceleriKaydet('s3', { gunler: [{ gunId: 'g2', index: 2, mekanlar: [{ id: 'k', lat: 0, lng: 0, dakika: 60 }], ziyaretDk: 60, yolDk: 0, arabaBacagi: 0 }], gerekceler: new Map([['k', { tur: 'kapali', gunIndex: 2, yakinlar: [] }]]) }, ikili);
+    const t7 = [
+      { day_id: 'g2', place_ref: 'k', order_key: 'b1' },
+      { day_id: 'g2', place_ref: 'x', order_key: 'b0' },
+    ];
+    otomatikSirayiIsle('s3', 'g2', ikili, t7);
+    expect(nedenBuGun('s3', 'k', 'g2', t7)).not.toBeNull();
+    const elle = t7.map((x) => (x.place_ref === 'k' ? { ...x, order_key: 'a' } : x));
+    expect(nedenBuGun('s3', 'k', 'g2', elle)).toBeNull();
   });
 
   it('başka seyahatin kaydı karışmaz; gün imzası sıraya bakar', () => {
