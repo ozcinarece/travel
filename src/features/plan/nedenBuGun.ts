@@ -83,6 +83,21 @@ export function otomatikSirayiIsle(
   if (degisti) haberVer();
 }
 
+/**
+ * #1184 KK4: otomatik sıra yazımı — `yaz` başarıyla bitince imza yeni sıraya taşınır. Yazım hata verirse imza eski kalır
+ * (DB'deki sıra değişmedi, satır düşmez) ve hata çağırana geri atılır.
+ */
+export async function otomatikSiraYaz(
+  yaz: () => Promise<unknown>,
+  seyahatId: string,
+  gunId: string,
+  onceki: { place_ref: string; order_key: string }[],
+  yeni: { place_ref: string; order_key: string }[],
+): Promise<void> {
+  await yaz();
+  otomatikSirayiIsle(seyahatId, gunId, onceki, yeni);
+}
+
 function abone(d: () => void) {
   dinleyiciler.add(d);
   return () => {

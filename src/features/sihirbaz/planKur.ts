@@ -44,13 +44,19 @@ export type PlanSonucu = { gunler: PlanGunSonucu[]; atanmamis: PlanMekani[]; bol
 
 /**
  * #1059 KK5 / #1071: "neden bu gün" satırı — "Kapalı olduğu için bu güne alındı, yakınındaki Kubbealtı ile". Satır zaten o
- * günün listesinde olduğu için gün numarası yazılmaz (#1071 KK6). `ad` komşunun görünen adını verir (bilinmiyorsa null:
- * sayıyla yazılır). Metinler `plan.nedenBuGun`.
+ * günün listesinde olduğu için gün numarası yazılmaz (#1071 KK6). `ad` komşunun görünen adını verir (bilinmiyorsa null).
+ * #1184 KK2: komşulardan adı bilinen ilki yazılır; adı bilinen komşu yoksa düz "kapalı" metni. Metinler `plan.nedenBuGun`.
  */
 export function gerekceMetni(g: PlanGerekcesi, ad: (id: string) => string | null | undefined): string {
-  if (g.yakinlar.length === 0) return t('plan.nedenBuGun.kapali');
-  const ilk = ad(g.yakinlar[0]);
-  if (!ilk) return t('plan.nedenBuGun.kapaliYakinSayi', { k: g.yakinlar.length });
+  let ilk: string | null = null;
+  for (const id of g.yakinlar) {
+    const a = ad(id);
+    if (a) {
+      ilk = a;
+      break;
+    }
+  }
+  if (!ilk) return t('plan.nedenBuGun.kapali');
   if (g.yakinlar.length === 1) return t('plan.nedenBuGun.kapaliYakin', { ad: ilk });
   return t('plan.nedenBuGun.kapaliYakinlar', { ad: ilk, k: g.yakinlar.length - 1 });
 }

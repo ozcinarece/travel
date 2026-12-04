@@ -59,7 +59,7 @@ import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
 import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/features/mekanlar/sorgular';
 import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
-import { nedenBuGun, otomatikSirayiIsle, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
+import { nedenBuGun, otomatikSiraYaz, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
 import { GUN_GERI_AL_MS, gunGeriAlMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
 import { bosGunMetni, cagiriyorMetni, davetiyeKartGunleri, hazirCubuklari, hazirTarihSatiri } from '@/features/plan/planHazir';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
@@ -493,9 +493,12 @@ function ProgramSekmesi({
       return { id, order_key: k };
     });
     // #1071: otomatik sıra kullanıcı düzenlemesi değil; "neden bu gün" satırı kalır.
+    // #1184 KK4: imza yalnız yazım başarıyla bitince taşınır; yazım hata verirse eski imza kalır, satır düşmez.
     const yeniAnahtar = new Map(guncellemeler.map((u) => [u.id, u.order_key]));
-    otomatikSirayiIsle(seyahat.id, gun.id, gunDurak, gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key })));
-    siraYaz.mutateAsync(guncellemeler).catch(() => setHata(t('program.hata')));
+    const oncekiDizi = gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: d.order_key }));
+    const yeniDizi = gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key }));
+    otomatikSiraYaz(() => siraYaz.mutateAsync(guncellemeler), seyahat.id, gun.id, oncekiDizi, yeniDizi)
+      .catch(() => setHata(t('program.hata')));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [harita, gun?.id, gun?.order_manual, verisi.matrisYukleniyor, gunDurak.map((d) => `${d.id}:${d.skipped}`).join(','), seciliUclar.baslangic?.key, seciliUclar.bitis?.key]);
 
