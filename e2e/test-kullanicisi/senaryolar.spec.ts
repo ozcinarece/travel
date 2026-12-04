@@ -432,7 +432,11 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       await k.olc(() => gun1.tap(), () => bekle(2_500));
       return 'rota çizgisi ekran görüntüsünde (Maps JS çizgisi DOM\'da sayılamaz)';
     });
-    await k.adim('4-plan', 'Günü kaldır (2. gün, Gün seçenekleri → Bu günü kaldır)', async () => {
+    // #1021 (koşu 9): #1060'tan beri bugün olmayan günün kartı gün detayını değil, gün haritasını açar; "Gün seçenekleri"
+    // (Düzenle) yalnız bugünün gün detayında. Gün haritasında gün menüsü ⋯ (`program.diger`) → "Günü kaldır" (`gunler.gunuSil`)
+    // ile açılır (program.tsx). İkisi de olmazsa adım hata verir. Gün haritasında kaldırınca harita açık kalır: sonuç "2. gün
+    // kaldırıldı" bandıdır (`gunMenusu.kaldirildi`; sunucu kaldırınca çıkar); gün detayından kaldırınca genel bakış da denetlenir.
+    await k.adim('4-plan', 'Günü kaldır (2. gün, gün menüsü → Bu günü kaldır)', async () => {
       await genelBakisa();
       const gun2 = gunKarti(2);
       // Senaryo 2 her koşuda 2 günlük gezi kurar: 2. günün kartı yoksa hata (atlanmaz).
@@ -440,20 +444,35 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       const bos = (await gun2.getAttribute('aria-label'))?.includes(tr.planV13.bosGun) ?? false;
       await gun2.tap();
       const secenekler = page.getByRole('button', { name: tr.planV13.duzenleEtiket, exact: true }).filter({ visible: true }).first();
-      await secenekler.waitFor({ timeout: 10_000 });
-      await secenekler.tap();
+      const diger = page.getByRole('button', { name: tr.program.diger, exact: true }).filter({ visible: true }).first();
+      if (!(await secenekler.or(diger).first().waitFor({ timeout: 10_000 }).then(() => true, () => false))) {
+        throw new Error('2. gün açıldı ama gün menüsüne giden düğme yok (Gün seçenekleri ya da Diğer)');
+      }
+      const detaydan = await secenekler.isVisible().catch(() => false);
+      if (detaydan) await secenekler.tap();
+      else {
+        await diger.tap();
+        const gunuSil = page.getByRole('button', { name: tr.gunler.gunuSil, exact: true }).filter({ visible: true }).last();
+        await gunuSil.waitFor({ timeout: 5_000 });
+        await gunuSil.tap();
+      }
       const kaldir = page.getByRole('button', { name: tr.gunMenusu.kaldir }).filter({ visible: true }).last();
       await kaldir.waitFor({ timeout: 5_000 });
-      // Kaldırınca genel bakışa dönülür (#667): 1. günün kartı görünür, 2. günün kartı yok.
+      const bantMetni = tr.gunMenusu.kaldirildi.replace('{n}', '2');
+      const bant = page.getByText(bantMetni, { exact: true }).or(page.getByLabel(bantMetni, { exact: true })).filter({ visible: true }).first();
       await k.olc(() => kaldir.tap(), async () => {
-        await expect(gunKarti(1)).toBeVisible({ timeout: 10_000 });
-        await expect(gunKarti(2)).toBeHidden({ timeout: 10_000 });
+        if (!(await bant.waitFor({ timeout: 10_000 }).then(() => true, () => false))) throw new Error('Bu günü kaldır sonrası 2. gün kaldırıldı bandı çıkmadı');
+        // Gün detayından kaldırınca genel bakışa dönülür (#667): 1. günün kartı görünür, 2. günün kartı yok.
+        if (detaydan) {
+          await expect(gunKarti(1)).toBeVisible({ timeout: 10_000 });
+          await expect(gunKarti(2)).toBeHidden({ timeout: 10_000 });
+        }
       });
       gunKaldirildi = true;
       // "Geri al" bandı 5 sn (GUN_GERI_AL_MS) kalır: bu adımın ekran görüntüsü ve sonraki adımın başı yavaş çalıştırıcıda bu
       // süreyi aşabilir. Bant burada, kart kaybolur kaybolmaz aranır ve dokunulur; sonraki adım sonucu (2. gün geri geldi mi) denetler.
       const geri = page.getByRole('button', { name: tr.listem.geriAl, exact: true }).filter({ visible: true }).first();
-      const kaldirmaNotu = bos ? 'boş 2. gün kaldırıldı' : '2. gün kaldırıldı';
+      const kaldirmaNotu = `${bos ? 'boş 2. gün' : '2. gün'} kaldırıldı (${detaydan ? 'gün detayı › Gün seçenekleri' : 'gün haritası › Diğer › Günü kaldır'})`;
       if (!(await geri.waitFor({ timeout: 3_000 }).then(() => true, () => false))) {
         geriAlNotu = 'gün kaldırıldıktan sonra Geri al bandı çıkmadı';
         return `${kaldirmaNotu}; Geri al bandı yok`;
@@ -468,6 +487,8 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       // Kaldırma başarılıysa bant ve geri alma beklenir; çıkmazsa hata (atlanmaz).
       if (!gunKaldirildi) throw new Atla('2. gün kaldırılamadı; geri alınacak bir şey yok');
       if (geriAlNotu) throw new Error(geriAlNotu);
+      // Gün haritasından kaldırıldıysa harita açık: genel bakışa dönülüp 2. günün kartı aranır.
+      await genelBakisa();
       await expect(gunKarti(2)).toBeVisible({ timeout: 15_000 });
       return 'Geri al dokunuşu önceki adımın sonunda (bant 5 sn kalır); 2. günün kartı geri geldi';
     });
@@ -475,6 +496,35 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
 
   // ---------------------------------------------------------------- 5. Çanta
   if (calissin('canta')) {
+    // #1021 (koşu 9): çanta bu gezide ilk açılışta "Listemden doldur"la açılır (`ListedenDoldur`, #806 KK3). Eşya listesi yüklenirken
+    // altta "Boş başla" görünür; liste boşsa (test hesabı) yerini "Çantaya geç" alır, tür seçilmeden pasiftir (#817 KK8). "Boş
+    // başla"ya tam o arada dokunulunca dokunuş boşa gidebiliyor, çanta açılmıyordu (koşu 9, adım 30). Sekmeler görünene kadar:
+    // "Boş başla", ya da "Çantaya geç" (pasifse önce ilk tür hapı). Geçilemezse adım hata verir.
+    const benimSekmesi = () => page.getByRole('tab', { name: kalip(tr.canta.v28.sekmeBenim) }).filter({ visible: true });
+    const bosBaslaDugmesi = page.getByRole('button', { name: tr.canta.doldur.bosBasla, exact: true }).filter({ visible: true }).first();
+    const cantayaGecDugmesi = page.getByRole('button', { name: tr.canta.doldur.cantayaGec, exact: true }).filter({ visible: true }).first();
+    const cantayaGec = async () => {
+      const yollar: string[] = [];
+      for (let i = 0; i < 4; i += 1) {
+        if (await benimSekmesi().first().waitFor({ timeout: 2_500 }).then(() => true, () => false)) return yollar;
+        if (await bosBaslaDugmesi.isVisible().catch(() => false)) {
+          await bosBaslaDugmesi.tap({ timeout: 3_000 }).catch(() => undefined);
+          yollar.push('Boş başla');
+        } else if (await cantayaGecDugmesi.isVisible().catch(() => false)) {
+          if (!(await cantayaGecDugmesi.isEnabled().catch(() => false))) {
+            // Pasifken listede eşya satırı yok: görünen onay kutuları yalnız tür haplarıdır.
+            const tur = page.getByRole('checkbox').filter({ visible: true }).first();
+            if (await varsaDokun(tur)) yollar.push('ilk tür seçildi');
+          }
+          await cantayaGecDugmesi.tap({ timeout: 3_000 }).catch(() => undefined);
+          yollar.push('Çantaya geç');
+        }
+      }
+      if (!(await benimSekmesi().first().isVisible().catch(() => false))) {
+        throw new Error(`Listemden doldur ekranından çantaya geçilemedi (${yollar.join(', ') || 'Boş başla ve Çantaya geç yok'})`);
+      }
+      return yollar;
+    };
     await k.adim('5-canta', 'Çanta (Gezi › Diğer seçenekler › Çanta)', async () => {
       await geziSekmesi();
       await dugme(tr.seyahatV7.menu).tap();
@@ -484,7 +534,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       const menu = page.getByRole('dialog').last();
       const oge = menu.getByRole('button', { name: new RegExp(`^${tr.canta.menu}`) }).or(menu.getByText(tr.canta.menu, { exact: true })).first();
       try {
-        await k.olc(() => oge.tap(), () => expect(page.getByRole('tab', { name: kalip(tr.canta.v28.sekmeBenim) }).or(page.getByText(tr.canta.doldur.bosBasla, { exact: true })).first()).toBeVisible({ timeout: 20_000 }));
+        await k.olc(() => oge.tap(), () => expect(benimSekmesi().or(bosBaslaDugmesi).or(cantayaGecDugmesi).first()).toBeVisible({ timeout: 20_000 }));
       } catch (e) {
         // Açık kalan menü sonraki adımları (Harcama, Paylaş) kapatmasın: önce Escape, kapanmadıysa menüdeki "Vazgeç".
         if (await menu.isVisible().catch(() => false)) {
@@ -493,8 +543,9 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
         }
         throw e;
       }
-      await varsaDokun(page.getByText(tr.canta.doldur.bosBasla, { exact: true }));
+      const yollar = await cantayaGec();
       await engeller();
+      if (yollar.length > 0) return `Listemden doldur açıldı; ${yollar.join(', ')}`;
     });
     const kategoriArtisi = () =>
       page.getByRole('button', { name: new RegExp(`^(${[...Object.values(tr.canta.v36.kategoriyeEkle), tr.canta.v36.kategoriyeEkleOzel].map((m) => kalip(m).source.slice(1, -1)).join('|')})$`) });
@@ -537,7 +588,8 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
         .getByRole('tab', { name: new RegExp(`^(${[tr.canta.v28.sekmeBenim, tr.canta.v28.sekmeOrtak].map((m) => kalip(m).source.slice(1, -1)).join('|')})$`) })
         .filter({ visible: true });
     await k.adim('5-canta', 'Benim çantam: eşya ekle', async () => {
-      await page.getByRole('tab', { name: kalip(tr.canta.v28.sekmeBenim) }).filter({ visible: true }).tap();
+      await cantayaGec();
+      await benimSekmesi().tap();
       return `Test şarj kablosu eklendi (${await esyaEkle('Test şarj kablosu', [tr.canta.esyaEkle])})`;
     });
     await k.adim('5-canta', 'Ortak liste', async () => {
