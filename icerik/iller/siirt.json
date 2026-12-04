@@ -1,7 +1,7 @@
 {
   "il": "Siirt",
   "slug": "siirt",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -37,7 +37,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 12,
-      "neden": "Baraj suyuyla dolan kanyon; nisan-mayısta yamaçlarda Siirt'e özgü sümbüller açar"
+      "neden": "Baraj suyuyla dolan kanyon; nisan-mayısta yamaçlarda Siirt'e özgü sümbüller açar",
+      "place_id": "ChIJ8xFOMZF9DEARihgleSOLKNw"
     },
     {
       "sira": 4,
@@ -109,7 +110,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 3,
-      "neden": "Coğrafi işaretli şal-şepik kumaşının tezgâhta dokunduğu atölyeye ev sahipliği yapıyor"
+      "neden": "Coğrafi işaretli şal-şepik kumaşının tezgâhta dokunduğu atölyeye ev sahipliği yapıyor",
+      "place_id": "ChIJSweHr72HDEARt0UGFmz0cTU"
     },
     {
       "sira": 10,
@@ -167,7 +169,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 15,
-      "neden": "Tahta Mendik'te durgun baraj suyunda hafta sonları kano ve SUP küreği çekiliyor"
+      "neden": "Tahta Mendik'te durgun baraj suyunda hafta sonları kano ve SUP küreği çekiliyor",
+      "place_id": "ChIJLfXUQ8F_DEAR9Xtfn422kJA"
     },
     {
       "sira": 15,
@@ -202,7 +205,8 @@
       ],
       "ilce": "Aydınlar",
       "merkeze_km": 13,
-      "neden": "1847'de ölen, geniş bir divan bırakan Tillolu şair-velinin türbesi"
+      "neden": "1847'de ölen, geniş bir divan bırakan Tillolu şair-velinin türbesi",
+      "place_id": "ChIJP1Ftgp9iDEARI9OezPsLPMU"
     },
     {
       "sira": 18,
@@ -250,6 +254,19 @@
       "ilce": "Pervari",
       "merkeze_km": 100,
       "neden": "Haziran-ekim arası 2600 m'ye dek kovanların kurulduğu, Pervari balının dağı"
+    },
+    {
+      "sira": 22,
+      "ad": "Tillo Cam Seyir Terası",
+      "kategori": "manzara",
+      "amaclar": [
+        "yavas",
+        "doga"
+      ],
+      "ilce": "Aydınlar",
+      "merkeze_km": 13,
+      "neden": "Tillo Kalesi yamacındaki cam zeminli terastan ilçe ve vadi ayağının altında",
+      "place_id": "ChIJUzU17FBjDEAR-x6xeMO7new"
     }
   ]
 }
