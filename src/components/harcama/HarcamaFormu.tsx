@@ -8,7 +8,7 @@
 import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Foto } from '@/components/ui/Foto';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -331,7 +331,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
             autoFocus={!harcama}
             editable={!salt}
             accessibilityLabel={t('harcama.form.tutar')}
-            style={s.tutarGirdi}
+            style={[s.tutarGirdi, webOdakCizgisiYok]}
           />
           <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.paraBirimi')} disabled={salt} onPress={() => ac('para')} style={({ pressed }) => [s.paraDugme, pressed && { opacity: 0.8 }]}>
             <Text style={s.paraMetin}>
@@ -574,6 +574,9 @@ const PAY_PAYI = 7;
 /** Onay kutusu 22 px: dikeyde 11'er; solda 8 (yanındaki tutar kutusuyla aralık 10, çakışma yok). */
 const KUTU_PAYI = { top: 11, bottom: 11, left: 8, right: 11 };
 
+/** #1143: web'de odak kutunun 2 px kenarında (kanvas 25d); metin kutusunda tarayıcının köşeli çizgisi çizilmez. */
+const webOdakCizgisiYok = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
+
 /** #921: perde rengi; `HareketliModal` 200 ms'de soldurur (sayfayla kaymaz). */
 const PERDE = 'rgba(14,20,48,0.45)';
 
@@ -590,7 +593,8 @@ const s = StyleSheet.create({
   // Kenar hep 2 px (saydam): odakta yalnız rengi değişir, alan zıplamaz.
   tutarKutu: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 18, backgroundColor: renk.yuzey, borderWidth: 2, borderColor: 'transparent' },
   tutarOdak: { borderColor: ODAK },
-  tutarGirdi: { flex: 1, ...baslikStili(36), color: renk.metin, paddingVertical: 0 },
+  // #1143: minWidth 0 — web'de 36 px yazılı girdinin tarayıcı genişliği satırdan büyük; küçülmezse otomatik odak gövdeyi yatay kaydırıyor.
+  tutarGirdi: { flex: 1, minWidth: 0, ...baslikStili(36), color: renk.metin, paddingVertical: 0 },
   paraDugme: { height: 36, paddingHorizontal: 12, borderRadius: 11, backgroundColor: renk.zemin, justifyContent: 'center' },
   paraMetin: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.ana },
   kurSatiri: { flexDirection: 'row', alignItems: 'center', gap: 8 },
