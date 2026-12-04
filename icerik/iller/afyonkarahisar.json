@@ -1,7 +1,7 @@
 {
   "il": "Afyonkarahisar",
   "slug": "afyonkarahisar",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -385,6 +385,116 @@
       "ilce": "İscehisar",
       "merkeze_km": 20,
       "neden": "Roma'nın renkli mermerini veren ocaklar; kesim izleri hâlâ görünür"
+    },
+    {
+      "sira": 33,
+      "ad": "İkbal Lokantası",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Uzun Çarşı'da 1922'den beri; Afyon tandırı, pastırmalı kuru fasulye, kaymaklı kadayıf",
+      "place_id": "ChIJkSugjDQWzxQRZN0mW-RduMg"
+    },
+    {
+      "sira": 34,
+      "ad": "Salim Usta",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Uzun Çarşı geçidinde sabah erkenden keşkek ve çorba, öğlen kuzu tandır ve zülbiye",
+      "place_id": "ChIJSTYg9dEXzxQRcfPUqqsfHUQ"
+    },
+    {
+      "sira": 35,
+      "ad": "Aşçı Bacaksız",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Yeni Saraçlar Çarşısı'nda 19. yüzyıldan kalma aşçı dükkânı; kuzu kebabı ve tandır",
+      "place_id": "ChIJu5-BuMQXzxQR2gq85ug5PeA"
+    },
+    {
+      "sira": 36,
+      "ad": "Musakka Restaurant",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Basın Caddesi'nde yöre yemekleri; göce köftesi, keşkek, yufkasız patlıcan böreği",
+      "place_id": "ChIJPyH3i3sXzxQRDNBK8ggyD_8"
+    },
+    {
+      "sira": 37,
+      "ad": "Aftat",
+      "kategori": "tatli_kahve",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Uzun Çarşı girişinde vişneli kaymaklı ekmek kadayıfı; yola götürmek için paketlenir",
+      "place_id": "ChIJkxSa5dEXzxQR9e-IDgc8fc8"
+    },
+    {
+      "sira": 38,
+      "ad": "Hidayet Abi'nin Yeri",
+      "kategori": "tatli_kahve",
+      "amaclar": [
+        "lezzet",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Vişneli ekmek kadayıfı, manda kaymağı ve manda sütüyle yapılan dondurma",
+      "place_id": "ChIJeynmtNEXzxQR49OhaR-V_tw"
+    },
+    {
+      "sira": 39,
+      "ad": "Afyonkarahisar Bedesteni",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "1914'te Hacı Bekir Tiryaki yaptırdı; 71 dükkânda oya, çeyiz ve yöresel ürün var",
+      "place_id": "ChIJySBpTdIXzxQRCn-RpgwP6EY"
+    },
+    {
+      "sira": 40,
+      "ad": "Millet Hamamı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "18. yüzyıldan kaldığı sanılan çifte hamam; bugün sergi açılan kültür ve sanat evi",
+      "place_id": "ChIJ9XPmztQXzxQRfA8w3aRlsHQ"
+    },
+    {
+      "sira": 41,
+      "ad": "Zafer (Utku) Anıtı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Anıtpark'taki zafer anıtı; 1936'da açıldı, heykeltıraş Heinrich Krippel'in eseri",
+      "place_id": "ChIJ9Xnjx9EXzxQRS7WCDgPUbgs"
     }
   ]
 }
