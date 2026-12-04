@@ -169,9 +169,10 @@ function ProfilIcerigi({ o, ilkSekme }: { o: ProfilOzeti; ilkSekme?: ProfilSekme
   // KK1: Çantam (N) yalnız kendi profilinde; sayı eşya listesinden (Çantam sekmesiyle aynı önbellek).
   const esyalar = useEsyalar(o.kendi);
   const sekmeDurumu = useProfilSekmesi(o.kendi ? o.id : null, o.kendi ? ilkSekme : null);
-  // Gezi yoksa Geziler sekmesi yok (boş hal tasarım bekliyor). Arkadaş haritasını kapattıysa (`me`) sunucu gezileri boş
-  // döner: tek sekme kalır ve v12'deki gibi yalnız başlık (ve "{Ad} ile gezi planla") görünür, sekme satırı ve gövde yok.
-  const sekmeler = (o.kendi ? PROFIL_SEKMELERI : ARKADAS_SEKMELERI).filter((k) => k !== 'geziler' || o.geziler.length > 0);
+  // #869 madde 2 (kanvas `Profil_v41_BosHaller` B): gezi yokken de Geziler sekmesi görünür (boş hal `GezilerSekmesi`nde). Arkadaş
+  // haritasını kapattıysa (`me`) sunucu gezileri boş döner: sekme gizli kalır, tek sekmeyle v12'deki gibi yalnız başlık (ve
+  // "{Ad} ile gezi planla") görünür, sekme satırı ve gövde yok.
+  const sekmeler = (o.kendi ? PROFIL_SEKMELERI : ARKADAS_SEKMELERI).filter((k) => k !== 'geziler' || o.kendi || o.harita_acik);
   const sekme = sekmeler.includes(sekmeDurumu.sekme) ? sekmeDurumu.sekme : 'ozet';
   const gizliProfil = !o.kendi && !o.harita_acik;
   const [gizlilikAcik, setGizlilikAcik] = useState(false);

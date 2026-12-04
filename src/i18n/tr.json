@@ -273,7 +273,10 @@
       "bugun": "Bugün · {n}. gün",
       "altSatir": "{n} durak · {tarih}",
       "ayrac": " · ",
-      "yeniGezi": "Yeni gezi"
+      "yeniGezi": "Yeni gezi",
+      "bosBaslik": "Henüz gezin yok",
+      "bosMetin": "Kurduğun ve katıldığın geziler burada görünür.",
+      "bosArkadas": "Henüz gezi yok"
     },
     "planla": "{ad} ile gezi planla",
     "ilSecici": {
@@ -2182,7 +2185,10 @@
       "geziTuru": "Gezi türü",
       "tamam": "Tamam",
       "kapat": "Kapat",
-      "hap": "{ad} ({n})"
+      "hap": "{ad} ({n})",
+      "bosBaslik": "Eşya listen boş",
+      "bosMetin": "Bir kategorinin artısına dokun, eşyanın adını yaz. Yeni gezide çantan bu listeden dolar.",
+      "geziTuruNot": "Birden çok tür seçebilirsin."
     },
     "esya": {
       "baslikEkle": "Eşya ekle",
