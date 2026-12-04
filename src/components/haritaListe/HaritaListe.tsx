@@ -46,7 +46,7 @@ import { useKonum } from '@/features/konum/useKonum';
 import { acikDurumu } from '@/features/mekan/panel';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { placesHatasi, useDigerYerler, useTamYer, type DigerAlani, type DigerYer, type TamYer } from '@/features/yerler/api';
-import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, oneriSayisi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
+import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, bolgeMerkezi, gecerliBolge, gorunurPinler, kategoriyeGore, oneriSayisi, pinYeri, satirAltMetni, type V24Yer } from '@/features/yerler/haritaV24';
 import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from '@/features/yerler/haritadanEkle';
 import { etkinSeviye, haritaSeviyesi, listedekiPinleri, otelHapa, pinAltMetni, seviyeBicimi, seviyePinleri, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { kategoriGorunumu, onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
@@ -100,7 +100,7 @@ type Props = {
   onKategori: (k: IlSekmesi) => void;
   /** KK2: "Tüm {il}" hapındaki il adı; null (KK10: il listesi yok) → yalnız "Bu alanda · N", bölge yok. */
   ilAdi: string | null;
-  /** KK6: otel (yoksa seyahat merkezi) — uzaklık / süre ve "Merkez" bölgesi. */
+  /** KK6: otel (yoksa seyahat merkezi) — uzaklık / süre. #1135 KK2: "Merkez" bölgesi yalnız `merkez`ten. */
   otel: Konum | null;
   merkez: Konum | null;
   ilkMerkez: Konum;
@@ -294,8 +294,10 @@ export function HaritaListe(p: Props) {
     };
   }, []);
 
-  // #1057 ek Karar 1: şehir grubu il merkezinden (otelden değil; `ilMerkezi`: "merkeze_km" ≤ 2 yerlerin ortancası).
-  const bolgeler = useMemo(() => (ilAdi ? bolgeleriTuret(yerler, p.otel ?? p.merkez, undefined, ilMerkezi(yerler, p.merkez)) : []), [yerler, ilAdi, p.otel, p.merkez]);
+  // #1135 KK2: "Merkez" bölgesi ve 15 km birleşimi seyahat / il merkezinden; otel yalnız uzaklık metinlerinde. #1057 ek Karar 1:
+  // il merkezi listeden (`ilMerkezi`: "merkeze_km" ≤ 2 yerlerin ortancası, yoksa seyahat merkezi); merkez yoksa birleşim yok.
+  const bolgeMerkez = bolgeMerkezi(p);
+  const bolgeler = useMemo(() => (ilAdi ? bolgeleriTuret(yerler, bolgeMerkez && ilMerkezi(yerler, bolgeMerkez)) : []), [yerler, ilAdi, bolgeMerkez]);
   // #964 KK3 · KK4: önerilerde kalanlar (listede olan yer düşer; bu ekranda eklenen kalır) kategoriye göre — liste ve harita aynı
   // dizi, aynı sıra (bölge hapı sayıları da). Bölgeler bütün yerlerden: ekleme bölgeleri yeniden gruplamaz.
   const { listede } = p;

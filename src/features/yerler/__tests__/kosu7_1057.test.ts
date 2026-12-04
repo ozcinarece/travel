@@ -14,7 +14,7 @@ import { kadraj } from '@/components/harita/cekirdek/kamera';
 import { bolgeHesapla, mesafeM, sigdirmaKamerasi } from '@/components/harita/geo';
 import type { HaritaBolgesi, Konum } from '@/components/harita/tipler';
 import { acilisNoktalari, ilIcindeMi, ilMerkezi, KADRAJ_DOLGU } from '@/features/yerler/acilisKadraji';
-import { BOLGE_AYRIM_M, bolgeHapSatiri, bolgeKisaAdi, bolgeleriTuret, EN_AZ_BOLGE_YERI, ILCE_EN_AZ_YERI, ILCE_GRUP_M, ILCE_HAP_EN_AZ_KONUMLU, KUCUK_BIRLESME_M } from '@/features/yerler/haritaV24';
+import { BOLGE_AYRIM_M, bolgeHapSatiri, bolgeKisaAdi, bolgeleriTuret, bolgeMerkezi, EN_AZ_BOLGE_YERI, ILCE_EN_AZ_YERI, ILCE_GRUP_M, ILCE_HAP_EN_AZ_KONUMLU, KUCUK_BIRLESME_M } from '@/features/yerler/haritaV24';
 import { etkinSeviye, haritaSeviyesi, seviyePinleri } from '@/features/yerler/haritaV32';
 import { AYRISMA_KAYMA, ayrismaOlcegi, pinleriAyristir } from '@/features/yerler/haritaV39';
 import { BOLU_MERKEZ, boluYerleri, ilYerleri, type IlAnahtari } from '@/testYardim/ilFiksturu';
@@ -66,7 +66,7 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
   });
 
   it('Bolu: Merkez, Abant, Gölcük, Mudurnu, Göynük (Merkez önde); her hap ≥ 3 yer', () => {
-    const bolgeler = bolgeleriTuret(BOLU, MERKEZ, undefined, MERKEZ);
+    const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
     expect(bolgeler.map((b) => b.ad)).toEqual(['Merkez', 'Abant', 'Gölcük', 'Mudurnu', 'Göynük']);
     // Karar 1 (Ürün, 4 Aralık 11:10): şehir (12) Gölcük'ten (4) büyük; Gölcük ayrı kalır.
     expect(bolgeler.map((b) => [b.ad, b.yerler.length])).toEqual([['Merkez', 12], ['Abant', 3], ['Gölcük', 4], ['Mudurnu', 8], ['Göynük', 8]]);
@@ -77,7 +77,7 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
   });
 
   it('Gölcük şehre (~9 km) karışmaz; tek yerler en yakın gruba katılır (Akkaya → Merkez, Sünnet Gölü → Göynük, Kartalkaya → Gölcük)', () => {
-    const bolgeler = bolgeleriTuret(BOLU, MERKEZ, undefined, MERKEZ);
+    const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
     const yerleri = (ad: string) => bolgeler.find((b) => b.ad === ad)!.yerler.map((id) => BOLU.find((y) => y.place_id === id)!.ad);
     expect(yerleri('Merkez')).not.toContain('Gölcük Tabiat Parkı');
     expect(yerleri('Merkez')).toEqual(expect.arrayContaining(['Taşhan', 'Akkaya Travertenleri']));
@@ -91,7 +91,7 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
   });
 
   it('ilçesi bütünüyle ince grup hap olmaz (Mengen 4, Seben, Kıbrıscık, Gerede, Yeniçağa); yerleri "Tüm Bolu"da', () => {
-    const bolgeler = bolgeleriTuret(BOLU, MERKEZ, undefined, MERKEZ);
+    const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
     const ilcesi = (id: string) => BOLU.find((y) => y.place_id === id)!.ilce;
     for (const ince of ['Mengen', 'Seben', 'Kıbrıscık', 'Gerede', 'Yeniçağa']) expect(bolgeler.some((b) => b.yerler.every((id) => ilcesi(id) === ince))).toBe(false);
     expect(bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0 })[0].sayi).toBe(BOLU.length);
@@ -107,12 +107,12 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
   };
   it.each(Object.keys(BUGUN) as IlAnahtari[])('%s: hap listesi bugünkü (main) gibi', (il) => {
     const { yerler, merkez } = ilYerleri(il);
-    expect(bolgeleriTuret(yerler, merkez, undefined, merkez).map((b) => [b.ad, b.yerler.length])).toEqual(BUGUN[il]);
+    expect(bolgeleriTuret(yerler, merkez).map((b) => [b.ad, b.yerler.length])).toEqual(BUGUN[il]);
   });
 
   it('Karar 1 (seçenek A): Nevşehir şehir grubu (4) 15 km içindeki daha büyük Merkez ilçesi grubuna (Göreme, 12) katılır: "Merkez · 18"', () => {
     const { yerler, merkez } = ilYerleri('nevsehir');
-    const bolgeler = bolgeleriTuret(yerler, merkez, undefined, merkez);
+    const bolgeler = bolgeleriTuret(yerler, merkez);
     const merkezHapi = bolgeler.find((b) => b.ad === 'Merkez')!;
     expect(merkezHapi.yerler).toHaveLength(18);
     const adlar = merkezHapi.yerler.map((id) => yerler.find((y) => y.place_id === id)!.ad);
@@ -124,24 +124,24 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
     const { yerler, merkez } = ilYerleri('nevsehir');
     const goreme = yerler.find((y) => y.ad === 'Göreme Açık Hava Müzesi')!;
     const otel = { lat: goreme.lat!, lng: goreme.lng! };
-    expect(bolgeleriTuret(yerler, otel, undefined, merkez).map((b) => [b.ad, b.yerler.length])).toEqual(BUGUN.nevsehir);
+    expect(bolgeleriTuret(yerler, bolgeMerkezi({ otel, merkez })).map((b) => [b.ad, b.yerler.length])).toEqual(BUGUN.nevsehir);
   });
 
   it('Bolu otel Gölcük\'teyken Gölcük hapı var; liste otelsizle aynı', () => {
     const golcuk = BOLU.find((y) => y.ad === 'Gölcük Tabiat Parkı')!;
-    const b = bolgeleriTuret(BOLU, { lat: golcuk.lat!, lng: golcuk.lng! }, undefined, MERKEZ);
+    const b = bolgeleriTuret(BOLU, bolgeMerkezi({ otel: { lat: golcuk.lat!, lng: golcuk.lng! }, merkez: MERKEZ }));
     expect(b.map((x) => x.ad)).toContain('Gölcük');
     expect(b.map((x) => x.ad)).toEqual(['Merkez', 'Abant', 'Gölcük', 'Mudurnu', 'Göynük']);
   });
 
   it('Bolu otel Mudurnu\'dayken (şehre > 15 km) ilk hap Merkez', () => {
-    const b = bolgeleriTuret(BOLU, { lat: 40.464, lng: 31.207 }, undefined, MERKEZ);
+    const b = bolgeleriTuret(BOLU, bolgeMerkezi({ otel: { lat: 40.464, lng: 31.207 }, merkez: MERKEZ }));
     expect(b[0].ad).toBe('Merkez');
   });
 
   it('Nevşehir: Göreme ve Uçhisar ayrı hap değil, Merkez hapında', () => {
     const { yerler, merkez } = ilYerleri('nevsehir');
-    const bolgeler = bolgeleriTuret(yerler, merkez, undefined, merkez);
+    const bolgeler = bolgeleriTuret(yerler, merkez);
     const kimlik = (ad: string) => yerler.find((y) => y.ad === ad)!.place_id;
     for (const ad of ['Göreme Açık Hava Müzesi', 'Uçhisar Kalesi']) expect(bolgeler.find((b) => b.yerler.includes(kimlik(ad)))?.ad).toBe('Merkez');
     expect(bolgeler.map((b) => b.ad)).not.toEqual(expect.arrayContaining(['Göreme']));
@@ -161,7 +161,7 @@ describe('#1057 ek (c) 4: hap adı ilçe ya da bölgenin kısa adı', () => {
   });
 
   it('Bolu haplarında kesik ("…") ya da yer türü sözcüğü yok', () => {
-    for (const b of bolgeleriTuret(BOLU, MERKEZ, undefined, MERKEZ)) {
+    for (const b of bolgeleriTuret(BOLU, MERKEZ)) {
       expect(b.ad).not.toMatch(/…|Tabiat|Parkı|Gölü/);
     }
   });
@@ -228,7 +228,7 @@ describe('#1057 ek (a): açılış kadrajı = sınır kutusu + %10; kapsar ve or
 });
 
 describe('#1057 ek (b): "Tüm {il}" açılışında hiçbir öneri gizlenmez (seçenek A)', () => {
-  const bolgeler = bolgeleriTuret(BOLU, MERKEZ, undefined, MERKEZ);
+  const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
   const { bolge, ekranda } = acilisGorunumu(acilisNoktalari(BOLU, MERKEZ));
   const seviye = etkinSeviye({ ham: haritaSeviyesi(bolge), bolgeVar: bolgeler.length >= 2, tumIl: true });
   const pinler = seviyePinleri({ yerler: BOLU, seviye, bolgeler, eklendi: () => false, altMetin: () => '' });
