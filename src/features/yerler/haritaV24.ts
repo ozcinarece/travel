@@ -209,26 +209,27 @@ export function bolgeleriTuret(yerler: readonly V24Yer[], merkez: Konum | null, 
     if (yeni) yeni.ilceAdli = true;
   }
   if (kalanlar.length < 2) return [];
-  const ad = (g: Grup) => (g.ilceAdli ? g.ilce : bolgeKisaAdi(kimlikYeri(g).ad, g.ilce));
+  // #1169: ilçe adı taşımayan grubun ad adayları — kimlik yerinin, sonra grubun kendi (kalın) yerlerinin sığan kısa adı, ilçe, "Bölge".
+  const adaylari = (g: Grup) => adAdaylari(kimlikYeri(g).ad, g.ilce, (g.kendi ?? g.uyeler).map((y) => y.ad));
+  const ad = (g: Grup) => (g.ilceAdli ? g.ilce : adaylari(g)[0]);
   // (a) Başka bir grup zaten "Merkez" adını (ilçe adı) taşıyorsa hedef grup yeniden adlandırılmaz.
   const cakisma = kalanlar.some((g) => !g.merkez && merkezAdi(ad(g)));
-  const bolgeler = kalanlar.map((g): Bolge & { ust: number; merkez: boolean; yedekler: readonly (V24Yer & Konum)[] } => {
+  const bolgeler = kalanlar.map((g): Bolge & { ust: number; merkez: boolean; sabit: boolean; adaylar: readonly string[] } => {
     const merkezde = g.merkez && (!cakisma || merkezAdi(ad(g)));
-    return { id: `bolge:${kimlikYeri(g).place_id}`, ad: merkezde ? MERKEZ_AD : ad(g), yerler: g.uyeler.map((y) => y.place_id), ust: g.uyeler[0].no, merkez: merkezde, yedekler: g.kendi ?? g.uyeler };
+    const sabit = merkezde || g.ilceAdli;
+    return { id: `bolge:${kimlikYeri(g).place_id}`, ad: merkezde ? MERKEZ_AD : ad(g), yerler: g.uyeler.map((y) => y.place_id), ust: g.uyeler[0].no, merkez: merkezde, sabit, adaylar: sabit ? [] : adaylari(g) };
   });
   // Merkez önde (kanvas): birleşim hedefi ya da "Merkez" adlı grup (otel şehirden > 15 km iken de; inceleme #1057).
   const onde = (b: { merkez: boolean; ad: string }) => b.merkez || merkezAdi(b.ad);
   bolgeler.sort((a, b) => (onde(a) === onde(b) ? a.ust - b.ust : onde(a) ? -1 : 1));
-  // Aynı ad iki kez: sonraki grup, yerlerinin sırayla kısa adıyla. #1169 KK3: yalnız grubun kendi (kalın) yerleri — katılan ince
-  // parçanın yeri `no`'su küçük olsa da ad vermez (#1158 KK2). KK1: hapa sığmayan ad aday olmaz (kesik ad yok).
-  const goruldu = new Set<string>();
+  // Aynı ad iki kez. #1169: "Merkez" ve ilçe adını taşıyan hap adını korur (sıra ilçe adını başka gruba vermez); öbürleri sırayla
+  // ilk boş adaylarını alır (`adAdaylari`: yalnız grubun kendi kalın yerleri — KK3, katılan ince parçanın yeri ad vermez; hapa
+  // sığmayan ad aday olmaz — KK1; ilçe ve "Bölge" en sonda, ikinci bir "Bölge" yerine sığan yedek). Hepsi doluysa ad kalır.
+  const goruldu = new Set(bolgeler.filter((b) => b.sabit).map((b) => kucukHarf(b.ad)));
   for (const b of bolgeler) {
-    if (goruldu.has(kucukHarf(b.ad))) {
-      // Sırayla grubun yerlerinin adları denenir; hepsi çakışırsa ad kalır.
-      const adaylar = b.yedekler.flatMap((y) => sigarKisaAd(y.ad) ?? []);
-      const bos = adaylar.find((a) => !goruldu.has(kucukHarf(a)));
-      if (bos) b.ad = bos;
-    }
+    if (b.sabit) continue;
+    const bos = b.adaylar.find((a) => !goruldu.has(kucukHarf(a)));
+    if (bos) b.ad = bos;
     goruldu.add(kucukHarf(b.ad));
   }
   return bolgeler.slice(0, EN_COK_BOLGE).map(({ id, ad, yerler: y }) => ({ id, ad, yerler: y }));
@@ -257,15 +258,21 @@ export function kisaYerAdi(ad: string): string {
  * #1057 ek (c) 4 (Ürün, 4 Aralık): hap adı bölgenin kısa adı, yerin tam adı değil — "Gölcük Tabiat Parkı" → "Gölcük", "Abant Gölü"
  * → "Abant", "Göreme Açık Hava Müzesi" → "Göreme". Addaki yer türünü söyleyen sondaki genel sözcükler atılır (en az bir sözcük
  * kalır). Yalnız kendi içeriğimizdeki ad (Google adı değil).
- * #1169 KK1: kesik ("…") ad yok — kalan ad hapa (en çok 18 karakter, `ETIKET_EN_FAZLA`) sığmıyorsa hap ilçenin adını alır
- * ("Nuh'un Gemisi İzi (Durupınar)" → "Doğubayazıt"); ilçe yoksa (ya da "Merkez": o ad Merkez hapının) "Bölge".
+ * #1169 KK1: kesik ("…") ad yok — sıra: (a) yerin sığan (en çok 18 karakter, `ETIKET_EN_FAZLA`) kısa adı, (b) grubun öbür
+ * (kendi) yerlerinden sığan ilk kısa ad (`yedekler`), (c) ilçe adı ("Merkez" değilse: o ad Merkez hapının), (d) "Bölge".
  */
-export function bolgeKisaAdi(ad: string, ilce?: string | null): string {
-  const sigan = sigarKisaAd(ad);
-  if (sigan) return sigan;
+export function bolgeKisaAdi(ad: string, ilce?: string | null, yedekler: readonly string[] = []): string {
+  return adAdaylari(ad, ilce, yedekler)[0];
+}
+
+/** `bolgeKisaAdi` sırasıyla bütün ad adayları (tekrarsız); son aday her zaman "Bölge". Ad çakışmasında sıradaki boş aday alınır. */
+function adAdaylari(ad: string, ilce: string | null | undefined, yedekler: readonly string[]): string[] {
   const i = (ilce ?? '').trim();
   const merkezIlcesi = i.toLocaleLowerCase('tr') === t('kesfet.v24.merkez').toLocaleLowerCase('tr');
-  return i && !merkezIlcesi && i.length <= ETIKET_EN_FAZLA ? i : t('kesfet.v24.bolgeAdsiz');
+  const adaylar = [ad, ...yedekler].flatMap((a) => sigarKisaAd(a) ?? []);
+  if (i && !merkezIlcesi && i.length <= ETIKET_EN_FAZLA) adaylar.push(i);
+  adaylar.push(t('kesfet.v24.bolgeAdsiz'));
+  return [...new Set(adaylar)];
 }
 
 /** `bolgeKisaAdi`: genel sözcükleri atılmış ad hapa sığıyorsa o, sığmıyorsa null (kesilmez). */

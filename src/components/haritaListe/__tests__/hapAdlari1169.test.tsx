@@ -1,7 +1,9 @@
 // #1169 (#1163 / #1164 / #1167 incelemelerinden kalanlar): bölge hapı adları.
-// KK1: kesik ("…") hap adı yok — kısa ad hapa sığmıyorsa ilçe adı, ilçe yoksa "Bölge". 81 il dosyasının hepsinde denenir.
+// KK1: kesik ("…") hap adı yok — sıra: yerin sığan kısa adı, grubun kendi yerlerinden sığan ilk kısa ad, ilçe adı ("Merkez"
+// değilse), "Bölge". 81 il dosyasının hepsinde denenir.
 // KK2: seyahatin merkezi boşken de "Merkez" il merkezinden (`ilMerkezi`) — Nevşehir merkezsiz de "Merkez · 18".
 // KK3: aynı ad çakışmasında yedek ad kalın grubun kendi yerlerinden; katılan ince parçanın yeri (no'su küçük olsa da) ad vermez.
+// Öz-inceleme: ilçe adını taşıyan hap çakışmada adını korur (sıra ilçe adını başka gruba vermez); aynı ilde iki "Bölge" yok.
 // Konumlar yaklaşık ve test için üretilir (`ilFiksturu`); Google verisi yok.
 import { describe, expect, it, jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
@@ -34,18 +36,32 @@ function ilinYerleri(slug: string) {
 }
 
 describe('#1169 KK1: kesik hap adı yok', () => {
-  it('üç örnek: sığmayan kısa ad yerine ilçe adı; ilçe yoksa ya da "Merkez" ise "Bölge"', () => {
+  it('geri düşüş sırası: sığan kısa ad → grubun sığan yedeği → ilçe ("Merkez" değilse) → "Bölge"', () => {
     // Ağrı: "Nuh'un Gemisi İzi (Durupınar)" (Doğubayazıt) → önceden "Nuh'un Gemisi İzi…".
     expect(bolgeKisaAdi("Nuh'un Gemisi İzi (Durupınar)", 'Doğubayazıt')).toBe('Doğubayazıt');
-    // Bayburt: "Dede Korkut Kümbeti" (Merkez) → önceden "Dede Korkut Kümbe…"; "Merkez" adı Merkez hapının, yerine "Bölge".
-    expect(bolgeKisaAdi('Dede Korkut Kümbeti', 'Merkez')).toBe(t('kesfet.v24.bolgeAdsiz'));
-    // Kırıkkale: "Hasandede Camii ve Türbesi" (Merkez) → önceden "Hasandede Camii v…".
-    expect(bolgeKisaAdi('Hasandede Camii ve Türbesi', 'Merkez')).toBe(t('kesfet.v24.bolgeAdsiz'));
+    // Kırıkkale: "Hasandede Camii ve Türbesi" (Merkez) → önceden "Hasandede Camii v…"; grubun öbür yeri sığıyorsa o.
+    expect(bolgeKisaAdi('Hasandede Camii ve Türbesi', 'Merkez', ['Hasandede Camii ve Türbesi', 'Hasandede Göleti'])).toBe('Hasandede Göleti');
+    // Yedek yoksa: ilçe; ilçe "Merkez" (o ad Merkez hapının) ya da yoksa "Bölge".
     expect(bolgeKisaAdi('Hasandede Camii ve Türbesi', 'Delice')).toBe('Delice');
+    expect(bolgeKisaAdi('Dede Korkut Kümbeti', 'Merkez')).toBe(t('kesfet.v24.bolgeAdsiz'));
     expect(bolgeKisaAdi('Hasandede Camii ve Türbesi', null)).toBe(t('kesfet.v24.bolgeAdsiz'));
     expect(t('kesfet.v24.bolgeAdsiz')).toBe('Bölge');
     // Sığan ad aynen (genel sözcükler atılır).
     expect(bolgeKisaAdi('Gölcük Tabiat Parkı', 'Merkez')).toBe('Gölcük');
+  });
+
+  // Hap düzeyi (`bolgeleriTuret`, testin yaklaşık konumlarıyla): önceden "Nuh'un Gemisi İzi…", "Dede Korkut Kümbe…",
+  // "Hasandede Camii v…" çıkıyordu.
+  const HAPLAR: [string, string[]][] = [
+    ['agri', ['Doğubayazıt', 'Meteor Çukuru']],
+    ['bayburt', ['Merkez', 'Baksı']],
+    ['kirikkale', ['Merkez', 'Keskin', 'Hasandede Göleti']],
+  ];
+  it.each(HAPLAR)('%s hap adları', (slug, beklenen) => {
+    for (const m of [MERKEZ, null]) {
+      const yerler = ilinYerleri(slug);
+      expect(bolgeleriTuret(yerler, ilMerkezi(yerler, m)).map((b) => b.ad)).toEqual(beklenen);
+    }
   });
 
   it('81 il dosyasının her yer adı için hap adı "…" ile bitmez ve en çok 18 karakter', () => {
@@ -57,15 +73,18 @@ describe('#1169 KK1: kesik hap adı yok', () => {
   it.each([true, false])('81 ilin bölge haplarında "…" ile biten ad 0 (seyahat merkezi var: %s)', (merkezli) => {
     let hap = 0;
     const kesik: string[] = [];
+    const tekrar: string[] = [];
     for (const { slug } of ilDosyalari) {
       const yerler = ilinYerleri(slug);
-      for (const b of bolgeleriTuret(yerler, ilMerkezi(yerler, merkezli ? MERKEZ : null))) {
-        hap += 1;
-        if (b.ad.endsWith('…')) kesik.push(`${slug}: ${b.ad}`);
-      }
+      const adlar = bolgeleriTuret(yerler, ilMerkezi(yerler, merkezli ? MERKEZ : null)).map((b) => b.ad);
+      hap += adlar.length;
+      kesik.push(...adlar.filter((a) => a.endsWith('…')).map((a) => `${slug}: ${a}`));
+      // Aynı ilde aynı ad (iki "Bölge" dahil) yok.
+      if (new Set(adlar.map((a) => a.toLocaleLowerCase('tr'))).size !== adlar.length) tekrar.push(`${slug}: ${adlar.join(' | ')}`);
     }
     expect(hap).toBeGreaterThan(81);
     expect(kesik).toEqual([]);
+    expect(tekrar).toEqual([]);
   });
 });
 
@@ -93,26 +112,27 @@ describe('#1169 KK2: seyahat merkezi boşken de Merkez il merkezinden', () => {
   });
 });
 
-describe('#1169 KK3: aynı ad çakışmasında yedek ad kalın gruptan', () => {
+describe('#1169 KK3: aynı ad çakışmasında yedek ad kalın gruptan; ilçe adlı hap adını korur', () => {
   const M = { lat: 40, lng: 30 };
   const y = (no: number, ad: string, lat: number, lng: number, ilce: string | null): V24Yer => ({ place_id: `y${no}`, ad, no, lat, lng, ilce, kategori: null });
-  // Z (ilçesiz, 40 km güney, 6 yer): ilk yeri "Kuzey Kalesi" → hap "Kuzey", sırada önde (no 1).
-  // K (Kuzey ilçesi, 12 km kuzey, 6 yer, kalın): ilçe adını alır → "Kuzey"; çakışır, yedek ad gerekir.
   // P (Kuzey ilçesi, 8 km doğu, 1 yer, ince, no 2): #1135 KK1 ile K'ye katılır; no'su K'nin yerlerinden küçük.
-  // Merkez ilçesi (6 yer, merkezde): Merkez hedefi.
+  // K (Kuzey ilçesi, 12 km kuzey, 6 yer, kalın): ilk yeri "Kaya Köyü" → "Kaya"; sırada önde (ust 2).
+  // W (Kaya ilçesi, 40 km güney, 6 yer): ilçe adlı "Kaya" — sırada K'den sonra olsa da adını korur.
+  // Q (Kuzey ilçesi, 40 km kuzey, 6 yer): "Kuzey Ormanı" ilçe adını alır (K ilçe adlı olmaz). Merkez ilçesi (6 yer): Merkez hedefi.
   const YERLER: V24Yer[] = [
-    y(1, 'Kuzey Kalesi', M.lat - 0.36, M.lng, null),
     y(2, 'Pınar Şelalesi', M.lat, M.lng + 0.094, 'Kuzey'),
     ...['Kaya Köyü', 'Tepe', 'Dere', 'Orman', 'Yayla', 'Han'].map((ad, i) => y(3 + i, ad, M.lat + 0.108 + i * 0.001, M.lng, 'Kuzey')),
-    ...[10, 11, 12, 13, 14].map((no, i) => y(no, `Güney ${i}`, M.lat - 0.36 + (i + 1) * 0.001, M.lng, null)),
+    ...[10, 11, 12, 13, 14, 15].map((no, i) => y(no, `Köy ${i}`, M.lat - 0.36 + i * 0.001, M.lng, 'Kaya')),
     ...[20, 21, 22, 23, 24, 25].map((no, i) => y(no, `Şehir ${i}`, M.lat + i * 0.001, M.lng - 0.001, 'Merkez')),
+    ...[30, 31, 32, 33, 34, 35].map((no, i) => y(no, i === 0 ? 'Kuzey Ormanı' : `Yer ${i}`, M.lat + 0.36 + i * 0.001, M.lng, 'Kuzey')),
   ];
 
-  it('K hapı "Pınar" (ince parçanın yeri) değil, kendi yeri "Kaya" adını alır; yerleri P\'yi de içerir', () => {
+  it('K hapı "Pınar" (ince parçanın yeri) değil kendi yeri "Tepe"; W ilçe adı "Kaya"yı korur', () => {
     const bolgeler = bolgeleriTuret(YERLER, M);
-    expect(bolgeler.map((b) => b.ad)).toEqual(['Merkez', 'Kuzey', 'Kaya']);
-    const k = bolgeler.find((b) => b.ad === 'Kaya')!;
+    expect(bolgeler.map((b) => b.ad)).toEqual(['Merkez', 'Tepe', 'Kaya', 'Kuzey']);
+    const k = bolgeler.find((b) => b.ad === 'Tepe')!;
     expect(k.yerler[0]).toBe('y2');
     expect(k.id).toBe('bolge:y3');
+    expect(bolgeler.find((b) => b.ad === 'Kaya')!.id).toBe('bolge:y10');
   });
 });
