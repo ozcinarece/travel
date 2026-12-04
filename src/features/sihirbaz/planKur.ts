@@ -43,15 +43,16 @@ export type PlanGerekcesi = { tur: 'kapali'; gunIndex: number; yakinlar: string[
 export type PlanSonucu = { gunler: PlanGunSonucu[]; atanmamis: PlanMekani[]; bolgeSayisi: number; gerekceler: Map<string, PlanGerekcesi> };
 
 /**
- * #1059 KK5: "Neden bu gün?" satırı — "Kapalı olduğu için 2. güne, yakınındaki Kubbealtı ile". `ad` komşunun görünen adını
- * verir (bilinmiyorsa null: sayıyla yazılır). Metinler `plan.nedenBuGun`.
+ * #1059 KK5 / #1071: "neden bu gün" satırı — "Kapalı olduğu için bu güne alındı, yakınındaki Kubbealtı ile". Satır zaten o
+ * günün listesinde olduğu için gün numarası yazılmaz (#1071 KK6). `ad` komşunun görünen adını verir (bilinmiyorsa null:
+ * sayıyla yazılır). Metinler `plan.nedenBuGun`.
  */
 export function gerekceMetni(g: PlanGerekcesi, ad: (id: string) => string | null | undefined): string {
-  if (g.yakinlar.length === 0) return t('plan.nedenBuGun.kapali', { n: g.gunIndex });
+  if (g.yakinlar.length === 0) return t('plan.nedenBuGun.kapali');
   const ilk = ad(g.yakinlar[0]);
-  if (!ilk) return t('plan.nedenBuGun.kapaliYakinSayi', { n: g.gunIndex, k: g.yakinlar.length });
-  if (g.yakinlar.length === 1) return t('plan.nedenBuGun.kapaliYakin', { n: g.gunIndex, ad: ilk });
-  return t('plan.nedenBuGun.kapaliYakinlar', { n: g.gunIndex, ad: ilk, k: g.yakinlar.length - 1 });
+  if (!ilk) return t('plan.nedenBuGun.kapaliYakinSayi', { k: g.yakinlar.length });
+  if (g.yakinlar.length === 1) return t('plan.nedenBuGun.kapaliYakin', { ad: ilk });
+  return t('plan.nedenBuGun.kapaliYakinlar', { ad: ilk, k: g.yakinlar.length - 1 });
 }
 
 /** Bacak: kuş uçuşu yürüyüş tahmini; 40 dk'yı aşarsa araç tahmini (Program'ın 40 dk kuralı). Dakika kesirli (yuvarlama yok). */

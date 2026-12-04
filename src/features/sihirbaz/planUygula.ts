@@ -7,6 +7,7 @@ import type { Konum } from '@/components/harita/tipler';
 import { ilceOnde, ilEslesmesi, type IlEslesmesi } from '@/features/icerik/ilOnerileri';
 import { sehirEslestir } from '@/features/icerik/sorgular';
 import { sehirYayinda } from '@/features/icerik/yayin';
+import { gerekceleriKaydet } from '@/features/plan/nedenBuGun';
 import { hafifOnbellek, useSaatOnbellegi } from '@/features/yerler/api';
 import { supabase } from '@/lib/supabase';
 import { haftaGunu } from '@/lib/takvim';
@@ -263,6 +264,8 @@ export function usePlaniUygula(seyahatId: string) {
         const { error } = await supabase.from('stops').insert(satirlar);
         if (error) throw error;
       }
+      // #1071: kapalılık gerekçesi Plan'daki durak satırında gösterilsin (yalnız bu cihazda, bellekte).
+      gerekceleriKaydet(seyahatId, plan, [...p.duraklar, ...satirlar]);
       return plan;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['duraklar', seyahatId] }),

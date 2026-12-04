@@ -52,6 +52,8 @@ export type PlanSatirGorunumu = {
   kapaliUzun?: string | null;
   /** #582: taşınabilecek (kapalı olmayan başka) gün var mı; yoksa "Başka güne taşı" gösterilmez, uyarı kalır. */
   tasinabilir?: boolean;
+  /** #1071 (kanvas `Plan_v40_NedenBuGun`): otomatik plan kapalılık yüzünden bu güne aldıysa "Kapalı olduğu için bu güne alındı…"; yoksa null. */
+  neden?: string | null;
   /** #667 KK4: durağı ekleyen üye (`places.added_by`); ekran okuyucu etiketin sonunda "{ad} ekledi". */
   yuz?: { ad: string; url: string | null; zemin: string; harf: string; etiket: string } | null;
 };
@@ -349,6 +351,12 @@ export function DurakSatirlari(p: {
                     {r.alt}
                   </Text>
                 ) : null}
+                {/* #1071 (kanvas `Plan_v40_NedenBuGun`): alt satırın altında, aynı stil (13/18, ikincil), en çok 2 satır; üst boşluk `icerik` gap'i (1). */}
+                {r.neden ? (
+                  <Text testID={`nedenBuGun:${r.id}`} style={s.alt} numberOfLines={2}>
+                    {r.neden}
+                  </Text>
+                ) : null}
               </View>
               {r.atlandi ? (
                 <View style={s.hap}>
@@ -433,10 +441,12 @@ export function durakEtiketi(r: {
   atlandi?: boolean;
   kapali?: string | null;
   kapaliUzun?: string | null;
+  neden?: string | null;
 }): string {
   const durum = r.vurgulu ? t(r.buradasin ? 'plan.buradasinDurak' : 'plan.siradakiDurak') : r.atlandi ? t('plan.atlandi') : null;
   // #582: ekran okuyucu gün adını tam okur ("Pazartesi kapalı").
-  return okunurAyrac([r.saat, r.ad, r.alt, r.kapaliUzun ?? r.kapali, durum].filter(Boolean).join(', '));
+  // #1071: "neden bu gün" satırı da okunur (alt satırdan sonra).
+  return okunurAyrac([r.saat, r.ad, r.alt, r.kapaliUzun ?? r.kapali, r.neden, durum].filter(Boolean).join(', '));
 }
 
 /** #570 KK6: gün özetinin durak parçası — bütün duraklar atlandıysa (atlanan numarasız) "Hepsi atlandı", yoksa numaralı durak sayısı. */

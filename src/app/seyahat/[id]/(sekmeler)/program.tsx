@@ -59,9 +59,11 @@ import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
 import { useMekanGuncelle, useMekanlar, useMekanSil, useUyeler } from '@/features/mekanlar/sorgular';
 import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, tasinabilirGunler, YEMEK_RENGI } from '@/features/plan/planListesi';
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
+import { nedenBuGun, otomatikSirayiIsle, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
 import { GUN_GERI_AL_MS, gunGeriAlMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
 import { bosGunMetni, cagiriyorMetni, davetiyeKartGunleri, hazirCubuklari, hazirTarihSatiri } from '@/features/plan/planHazir';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
+import { gerekceMetni } from '@/features/sihirbaz/planKur';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, gundekiDurakSayisi, yuzRengiV13 } from '@/features/plan/genelBakis';
 import { cekmeceAltSatiri, gezdimEylemi, yarinAltSatiri, yarinHedefi, yolAltSatiri } from '@/features/gezi/durakCekmecesi';
@@ -490,6 +492,9 @@ function ProgramSekmesi({
       onceki = k;
       return { id, order_key: k };
     });
+    // #1071: otomatik sıra kullanıcı düzenlemesi değil; "neden bu gün" satırı kalır.
+    const yeniAnahtar = new Map(guncellemeler.map((u) => [u.id, u.order_key]));
+    otomatikSirayiIsle(seyahat.id, gun.id, gunDurak, gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key })));
     siraYaz.mutateAsync(guncellemeler).catch(() => setHata(t('program.hata')));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [harita, gun?.id, gun?.order_manual, verisi.matrisYukleniyor, gunDurak.map((d) => `${d.id}:${d.skipped}`).join(','), seciliUclar.baslangic?.key, seciliUclar.bitis?.key]);
@@ -1330,8 +1335,19 @@ function ProgramSekmesi({
   // #536 inceleme 5: çevrimdışıyken akşam satırlarının + düğmesi pasif.
   const cevrimdisi = useCevrimdisi();
   const planSatir = useMemo(() => planSatirlari(gunDurak, mekanIle, satirlar), [gunDurak, mekanIle, satirlar]);
+  // #1071: "Planı kur"un kapalılık yüzünden bu güne aldığı yerlerin gerekçesi (bu cihazın belleğinde; gün değişince düşer).
+  const nedenSurumu = useNedenBuGunSurumu();
+  const bilinenAd = (mekanId: string) => {
+    const m = mekanIle.get(mekanId);
+    return m ? (yerler.data?.[m.place_id]?.ad ?? bilinen.ad(m) ?? null) : null;
+  };
   // #534 KK5: durak satırı — saat sütunu (varış), gün renginde numara (gezildiyse yeşil ✓), alt satır "tür · süre" (gezildiyse
   // "· gezildi"). KK6: bacak "süre · mesafe", yürüme ya da araç ikonu.
+  const nedenMetni = (mekanId: string): string | null => {
+    void nedenSurumu;
+    const g = gun ? nedenBuGun(seyahat.id, mekanId, gun.id, gunDurak) : null;
+    return g ? gerekceMetni(g, bilinenAd) : null;
+  };
   const satirGorunumleri: PlanSatirGorunumu[] = planSatir.map((r) => {
     // Ad bilinmiyorsa başlık zaten kategori; alt satırda tekrar etmez.
     const adBilinen = !!(yerler.data?.[r.mekan.place_id]?.ad ?? bilinen.ad(r.mekan));
@@ -1369,6 +1385,7 @@ function ProgramSekmesi({
       kapali: kapali?.kisa ?? null,
       kapaliUzun: kapali?.uzun ?? null,
       tasinabilir: !!gun && tasinabilirGunler(gunler, gun.id, periyotlari(r.mekan)).length > 0,
+      neden: nedenMetni(r.mekan.id),
     };
   });
   // #532 KK3: kesik çizgili "Akşam boş · Öner" kutusu kalktı; aynı koşulda (son durak 17:00'den önce bitiyor) "Akşam için

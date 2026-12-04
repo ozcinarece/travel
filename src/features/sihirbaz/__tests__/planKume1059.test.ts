@@ -142,12 +142,12 @@ describe('#1059 KK2 kapalı yer yakınlarıyla taşınır', () => {
     expect(p.gerekceler.get('muze')?.yakinlar).toEqual([]);
   });
 
-  it('KK5: "Neden bu gün?" satırı yeni kurala göre', () => {
+  it('KK5 / #1071 KK6: "neden bu gün" satırı yeni kurala göre (gün numarası yok)', () => {
     const ad = (id: string) => ({ ulucami: 'Kubbealtı', muze: 'Müze', k3: null })[id];
-    expect(gerekceMetni({ tur: 'kapali', gunIndex: 2, yakinlar: ['ulucami'] }, ad)).toBe('Kapalı olduğu için 2. güne, yakınındaki Kubbealtı ile');
-    expect(gerekceMetni({ tur: 'kapali', gunIndex: 3, yakinlar: [] }, ad)).toBe('Kapalı olduğu için 3. güne');
-    expect(gerekceMetni({ tur: 'kapali', gunIndex: 2, yakinlar: ['ulucami', 'muze'] }, ad)).toBe('Kapalı olduğu için 2. güne, yakınındaki Kubbealtı ve 1 yer ile');
-    expect(gerekceMetni({ tur: 'kapali', gunIndex: 2, yakinlar: ['k3', 'muze'] }, ad)).toBe('Kapalı olduğu için 2. güne, yakınındaki 2 yerle birlikte');
+    expect(gerekceMetni({ tur: 'kapali', gunIndex: 2, yakinlar: ['ulucami'] }, ad)).toBe('Kapalı olduğu için bu güne alındı, yakınındaki Kubbealtı ile');
+    expect(gerekceMetni({ tur: 'kapali', gunIndex: 3, yakinlar: [] }, ad)).toBe('Kapalı olduğu için bu güne alındı');
+    expect(gerekceMetni({ tur: 'kapali', gunIndex: 2, yakinlar: ['ulucami', 'muze'] }, ad)).toBe('Kapalı olduğu için bu güne alındı, yakınındaki Kubbealtı ve 1 yer ile');
+    expect(gerekceMetni({ tur: 'kapali', gunIndex: 2, yakinlar: ['k3', 'muze'] }, ad)).toBe('Kapalı olduğu için bu güne alındı, yakındaki 2 yerle');
   });
 });
 
