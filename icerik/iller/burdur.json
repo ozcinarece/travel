@@ -1,7 +1,7 @@
 {
   "il": "Burdur",
   "slug": "burdur",
-  "guncelleme": "2026-11-25",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -244,7 +244,7 @@
       "ilce": "Merkez",
       "merkeze_km": 1,
       "neden": "Cumhuriyet Meydanı'ndaki İl Özel İdaresi binasında yöresel ceviz ezmesi satılan dükkân.",
-      "place_id": null
+      "place_id": "ChIJv9sC-i8sxBQRW8tzvnEwY-Q"
     },
     {
       "sira": 20,
@@ -256,7 +256,7 @@
       "ilce": "Merkez",
       "merkeze_km": 2,
       "neden": "2003'te kurulan üretici; ceviz, irmik ve şekerle 2009 tescilli Burdur ezmesini yapıyor.",
-      "place_id": null
+      "place_id": "ChIJnZg7mh0txBQRez_at3Q8SAc"
     },
     {
       "sira": 21,
@@ -306,7 +306,7 @@
       "ilce": "Merkez",
       "merkeze_km": 1,
       "neden": "Uzun Çarşı'da baba-oğul Remzi ve Alper Tür'ün ceviz ezmesi yapıp sattığı dükkân.",
-      "place_id": null
+      "place_id": "ChIJAbneiy8sxBQRlwy5wTTrE8Q"
     },
     {
       "sira": 25,
@@ -346,6 +346,70 @@
       "neden": "Mellaart'ın 1957-60'ta kazdığı Neolitik köy; boyalı çanakları ünlü, alanda az kalıntı var.",
       "osm": "way/291656590",
       "place_id": "ChIJj3I4eMOexhQR7f9CaVUTb1Q"
+    },
+    {
+      "sira": 28,
+      "ad": "Burdur Saat Kulesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Tevfik Paşa'nın yaptırdığı 25 m'lik saat kulesi; 1914 depreminde yıkılıp yeniden yapıldı.",
+      "place_id": "ChIJRdiFhi8sxBQRBMJFYV1hZ7c"
+    },
+    {
+      "sira": 29,
+      "ad": "Hıdırlık (Dört Ayak) Kümbeti",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Kitabesi olmayan Selçuklu tarzı kümbet; Hamitoğulları döneminden kaldığı düşünülüyor.",
+      "place_id": "ChIJ0WVcjUksxBQRIfK527Zg2sw"
+    },
+    {
+      "sira": 30,
+      "ad": "Mısırlılar Evi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Oluklaraltı'nda cumbalı 19. yy konağı; ahşap tavanlı, tescilli yapı bugün konuk evi.",
+      "place_id": "ChIJb35VdiYsxBQRQ-uNyK-Dbao"
+    },
+    {
+      "sira": 31,
+      "ad": "Burdur Kent Ormanı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 10,
+      "neden": "Göl manzaralı orman parkı; piknik alanı, bisiklet ve koşu yolu, çocuk oyun alanları var.",
+      "place_id": "ChIJkwfpnFMoxBQRrEJc-nPzJQo"
+    },
+    {
+      "sira": 32,
+      "ad": "Serençay Kanyonu",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 15,
+      "neden": "Günalan köyü yakınındaki kanyon; kayaya oyulmuş MS 4.-6. yy mezarlarıyla SİT alanı.",
+      "place_id": "ChIJ_x6edWEzxBQR_O2kxOmy5_Q"
     }
   ]
 }
