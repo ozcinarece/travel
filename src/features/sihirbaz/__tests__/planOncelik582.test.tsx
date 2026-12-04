@@ -7,6 +7,7 @@ import { kapaliGunKisa, tasinabilirGunler } from '@/features/plan/planListesi';
 import { gundeKapali, oncelikSirasi, planKur, type PlanMekani } from '@/features/sihirbaz/planKur';
 import { planiHesapla, planOnceliginiOku, SAAT_SURESI_MS } from '@/features/sihirbaz/planUygula';
 import { hafifOnbellek, type HafifYer } from '@/features/yerler/api';
+import { baskaGuneTasiIpucu } from '@/components/plan/tasiIpucu';
 import { t } from '@/i18n';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
 import type { Periyot } from '@/schedule/acilis';
@@ -328,7 +329,7 @@ describe('#582 KK3 Plan satırında kapalı gün uyarısı', () => {
     const dugme = getByLabelText(durakEtiketi(r));
     expect(dugme.props.accessibilityActions).toEqual([{ name: TASI_EYLEMI, label: t('plan.baskaGuneTasi') }]);
     // Eylem menüsünü açmayan kullanıcı da duyar; #1096 KK2: ipucu eylemin adını tekrarlamaz.
-    expect(dugme.props.accessibilityHint).toBe(t('plan.baskaGuneTasiIpucu'));
+    expect(dugme.props.accessibilityHint).toBe(baskaGuneTasiIpucu());
     expect(t('plan.baskaGuneTasiIpucu')).toBe('Taşımak için eylemler menüsünü aç');
     fireEvent(dugme, 'accessibilityAction', { nativeEvent: { actionName: TASI_EYLEMI } });
     expect(tasi).toHaveBeenCalledWith('d1');
