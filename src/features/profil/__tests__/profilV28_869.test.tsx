@@ -156,11 +156,13 @@ describe('#869 KK1 sekmeler', () => {
     expect(await AsyncStorage.getItem(profilSekmeAnahtari('ece'))).toBe('geziler');
   });
 
-  it('gezi yoksa Geziler sekmesi yok; kayıtlı sekme Geziler ise Özet açılır', async () => {
+  it('#869 madde 2: gezi yokken de Geziler (0) sekmesi görünür; kayıtlı sekme Geziler ise boş hal açılır', async () => {
     await AsyncStorage.setItem(profilSekmeAnahtari('ece'), 'geziler');
     const e = ciz({ ...kendi, geziler: [] });
-    await waitFor(() => expect(e.getByTestId('profil-ozet')).toBeTruthy());
-    expect(e.getAllByRole('tab').map((s) => s.props.testID)).toEqual(['profil-sekme-ozet', 'profil-sekme-cantam']);
+    await waitFor(() => expect(e.getByTestId('profil-geziler-bos')).toBeTruthy());
+    expect(e.getAllByRole('tab').map((s) => s.props.testID)).toEqual(['profil-sekme-ozet', 'profil-sekme-cantam', 'profil-sekme-geziler']);
+    expect(e.getByText('Geziler (0)')).toBeTruthy();
+    expect(e.getByTestId('profil-sekme-geziler').props.accessibilityState).toEqual({ selected: true });
   });
 
   it('arkadaşın haritası kapalıysa (v12 gibi) sekme satırı ve gövde yok; yalnız başlık ve "{Ad} ile gezi planla"', async () => {
@@ -168,13 +170,15 @@ describe('#869 KK1 sekmeler', () => {
     await waitFor(() => expect(e.getByText('Deniz Kaya')).toBeTruthy());
     expect(e.queryAllByRole('tab')).toHaveLength(0);
     expect(e.queryByTestId('profil-ozet')).toBeNull();
+    expect(e.queryByTestId('profil-geziler-bos')).toBeNull();
     expect(e.getByText('Deniz ile gezi planla')).toBeTruthy();
   });
 
-  it('arkadaşın gezisi yoksa tek sekme kalır: sekme satırı yok, Özet görünür', async () => {
+  it('#869 madde 2: arkadaşın gezisi yoksa (haritası açık) Özet · Geziler (0) kalır', async () => {
     const e = ciz({ ...arkadas, geziler: [] });
     await waitFor(() => expect(e.getByTestId('profil-ozet')).toBeTruthy());
-    expect(e.queryAllByRole('tab')).toHaveLength(0);
+    expect(e.getAllByRole('tab').map((s) => s.props.testID)).toEqual(['profil-sekme-ozet', 'profil-sekme-geziler']);
+    expect(e.getByText('Geziler (0)')).toBeTruthy();
   });
 });
 

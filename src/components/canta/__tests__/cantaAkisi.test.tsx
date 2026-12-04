@@ -276,6 +276,16 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     mockDb.tablolar.esya_kategorileri = [{ id: 'k1', ad: 'Aksesuar', created_at: '2026-11-30T10:00:00Z' }];
     render(sar(<EsyaListem />));
     await waitFor(() => expect(screen.getByText('Tümü (0)')).toBeTruthy());
+    // #869 madde 1 (kanvas `Profil_v41_BosHaller` A): haplar yerinde; bantların üstünde kartsız, sol hizalı boş blok.
+    const bos = screen.getByTestId('esya-listem-bos');
+    expect(within(bos).getByText('Eşya listen boş')).toHaveStyle({ fontSize: 16, fontFamily: 'Figtree_800ExtraBold' });
+    expect(within(bos).getByText('Bir kategorinin artısına dokun, eşyanın adını yaz. Yeni gezide çantan bu listeden dolar.')).toHaveStyle({ fontSize: 14, color: '#4a5274' });
+    expect(StyleSheet.flatten(bos.props.style)).toMatchObject({ paddingHorizontal: 16 });
+    expect(StyleSheet.flatten(bos.props.style).backgroundColor).toBeUndefined();
+    // Blok bantların üstünde (tablonun ilk öğesi); haplar yerinde.
+    const sira = [...new Set(screen.getByTestId('esya-tablosu').findAll((n) => /^(esya-listem-bos|grup-)/.test(String(n.props.testID ?? ''))).map((n) => n.props.testID))];
+    expect(sira.slice(0, 2)).toEqual(['esya-listem-bos', 'grup-ozel:k1']);
+    expect(hap('Tümü (0)')).toBeTruthy();
     expect(basliklar()).toEqual(['AKSESUAR', 'BEBEK', 'BELGELER', 'ÇOCUK', 'ELEKTRONİK', 'KAMP EKİPMANI', 'KIYAFET', 'KİŞİSEL BAKIM', 'PLAJ', 'SAĞLIK', 'YİYECEK VE İÇECEK', 'DİĞER']);
     const anahtarlar = ['ozel:k1', 'bebek', 'belgeler', 'cocuk', 'elektronik', 'kamp_ekipmani', 'kiyafet', 'kisisel_bakim', 'plaj', 'saglik', 'yiyecek', 'diger'];
     for (const a of anahtarlar) {
@@ -291,6 +301,7 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     fireEvent.press(ekle());
     await waitFor(() => expect(eklenenler()).toEqual([expect.objectContaining({ ad: 'Biberon', kategori: 'bebek', kategori_id: null })]));
     await waitFor(() => expect(within(screen.getByTestId('grup-bebek')).getByText('Biberon')).toBeTruthy());
+    expect(screen.queryByTestId('esya-listem-bos')).toBeNull();
   });
 
   it('KK6 · KK8 · #951 KK3: "Tümü"de boş banda ekleme bandı yerinden oynatmaz; kutu kapanınca da yerinde, süzgeç değişince sıra yeniden', async () => {

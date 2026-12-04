@@ -7,7 +7,8 @@
 // - KK3: sayılı süzgeç hapları aynen (Tümü, Her gezi, sonra kullanılan etiketler). KK4: üstteki "Yeni eşya yaz…" kutusu yok.
 // - KK5–KK10: bandın artısı o bandın altında satır içi kutuyu açar (`KategoriyeEkle`); "Hangi gezilerde?" ön seçimi süzgeçten ya
 //   da kategoriden (KK7), "+ Tür" gezi türü seçicisini açar.
-// Liste ilk açılışta boşsa başlangıç listesi yüklenir (useEsyalar, #800 KK2). Google ya da AI isteği yok.
+// Liste ilk açılışta boşsa başlangıç listesi yüklenir (useEsyalar, #800 KK2). Kullanıcı hepsini sildiyse (#869 madde 1) haplar ve boş
+// bantlar yerinde, bantların üstünde "Eşya listen boş" bloğu. Google ya da AI isteği yok.
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -227,6 +228,13 @@ export function EsyaListem() {
             contentContainerStyle={{ paddingBottom: listeAlti }}
             showsVerticalScrollIndicator={false}
             testID="esya-tablosu">
+            {/* #869 madde 1 (kanvas `Profil_v41_BosHaller` A): eşya yokken bantların üstünde kartsız, sol hizalı blok. */}
+            {liste.length === 0 ? (
+              <View style={s.bos} testID="esya-listem-bos">
+                <Text style={s.bosBaslik}>{t('canta.listem.bosBaslik')}</Text>
+                <Text style={s.bosMetin}>{t('canta.listem.bosMetin')}</Text>
+              </View>
+            ) : null}
             {gruplar.map((g) => {
               const k = grupSecimi(g.anahtar);
               const acik = ekleme.acik?.anahtar === g.anahtar ? ekleme.acik : null;
@@ -340,6 +348,10 @@ const s = StyleSheet.create({
   ad: { flex: 1, fontFamily: yazi.normal, fontSize: 15, color: renk.metin },
   turler: { flexShrink: 1, maxWidth: '60%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4 },
   herGezi: { fontFamily: yazi.normal, fontSize: 12, color: cantaV20.ikincil },
+  // Kanvas `Profil_v41_BosHaller` A: üst 10, yan 16, alt 18, aralık 4; başlık 16/800, metin 14/20 `#4A5274`.
+  bos: { paddingTop: 10, paddingHorizontal: 16, paddingBottom: 18, gap: 4 },
+  bosBaslik: { fontFamily: yazi.ekstra, fontSize: 16, color: renk.metin },
+  bosMetin: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 20, color: renk.ikincil },
   hataKutu: { paddingTop: 16, paddingHorizontal: 16, gap: 8 },
   bantYeri: { position: 'absolute', left: 16, right: 16 },
 });
