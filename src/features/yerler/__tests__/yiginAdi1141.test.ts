@@ -102,7 +102,8 @@ describe('#1141 · yığın hapının adı gezideki yere bağlı değil', () => 
 
   it('invariant (bolu.json satırları, konumlar türetilmiş), otel başka ilçede (Mudurnu, Abant): merkezdeki yığın yine "Merkez"', () => {
     for (const otel of [nokta(MERKEZ, 45, 265), nokta(MERKEZ, 31, 235)]) {
-      const b = bolgeleriTuret(BOLU, otel);
+      // #1057 ek Karar 1: şehir grubu (ve "Merkez" adı) il merkezinden — HaritaListe `ilMerkezi`'ni verir, otelden değil.
+      const b = bolgeleriTuret(BOLU, otel, undefined, MERKEZ);
       expect(yiginAdiSec(MERKEZDEKILER, b, BOLU)).toBe('Merkez');
       for (const cikan of MERKEZDEKILER) expect(yiginAdiSec(MERKEZDEKILER.filter((id) => id !== cikan), b, BOLU)).toBe('Merkez');
     }

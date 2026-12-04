@@ -14,7 +14,7 @@ import { kadraj } from '@/components/harita/cekirdek/kamera';
 import { bolgeHesapla, mesafeM, sigdirmaKamerasi } from '@/components/harita/geo';
 import type { HaritaBolgesi, Konum } from '@/components/harita/tipler';
 import { acilisNoktalari, ilIcindeMi, ilMerkezi, KADRAJ_DOLGU } from '@/features/yerler/acilisKadraji';
-import { BOLGE_AYRIM_M, bolgeHapSatiri, bolgeKisaAdi, bolgeleriTuret, EN_AZ_BOLGE_YERI, ILCE_EN_AZ_YERI, ILCE_GRUP_M, KUCUK_BIRLESME_M } from '@/features/yerler/haritaV24';
+import { BOLGE_AYRIM_M, bolgeHapSatiri, bolgeKisaAdi, bolgeleriTuret, EN_AZ_BOLGE_YERI, ILCE_EN_AZ_YERI, ILCE_GRUP_M, ILCE_HAP_EN_AZ_KONUMLU, KUCUK_BIRLESME_M } from '@/features/yerler/haritaV24';
 import { etkinSeviye, haritaSeviyesi, seviyePinleri } from '@/features/yerler/haritaV32';
 import { AYRISMA_KAYMA, ayrismaOlcegi, pinleriAyristir } from '@/features/yerler/haritaV39';
 import { BOLU_MERKEZ, boluYerleri, ilYerleri, type IlAnahtari } from '@/testYardim/ilFiksturu';
@@ -35,14 +35,18 @@ const dunyaY = (lat: number) => {
 };
 const enlem = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 
-/** Açılış kamerası (web `sigdirmaKamerasi`: tam sayı zoom, yani daha uzak — en kötü durum) ve ekranın gösterdiği bölge. */
-function acilisGorunumu(noktalar: Konum[]): { bolge: HaritaBolgesi; ekranda: (k: Konum) => { x: number; y: number } } {
-  const { merkez, zoom } = sigdirmaKamerasi(noktalar, EKRAN, KENAR);
+/**
+ * Açılış kamerası (`sigdirmaKamerasi`) ve ekranın gösterdiği bölge. `kesirli` (varsayılan): native ve kesirli zoomlu web
+ * (#1057 ek Karar 3, `isFractionalZoomEnabled`); `kesirli: false`: eski web (tam sayı zoom, aşağı yuvarlanmış — en uzak).
+ */
+function acilisGorunumu(noktalar: Konum[], kesirli = true): { bolge: HaritaBolgesi; zoom: number; ekranda: (k: Konum) => { x: number; y: number } } {
+  const { merkez, zoom } = sigdirmaKamerasi(noktalar, EKRAN, KENAR, { kesirli });
   const olcek = 256 * 2 ** zoom;
   const my = dunyaY(merkez.lat);
   const lngDelta = (EKRAN.genislik / olcek) * 360;
   const latDelta = enlem(my - EKRAN.yukseklik / 2 / olcek) - enlem(my + EKRAN.yukseklik / 2 / olcek);
   return {
+    zoom,
     bolge: bolgeHesapla(merkez, latDelta, lngDelta, zoom),
     ekranda: (k) => ({ x: EKRAN.genislik / 2 + ((k.lng - merkez.lng) / 360) * olcek, y: EKRAN.yukseklik / 2 + (dunyaY(k.lat) - my) * olcek }),
   };
@@ -57,11 +61,15 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
     expect(ILCE_EN_AZ_YERI).toBe(3);
     expect(KUCUK_BIRLESME_M).toBe(14_000);
     expect(EN_AZ_BOLGE_YERI).toBe(6);
+    // Karar 2 (Ürün, 4 Aralık 11:10): 3–5 yerli grup, ilçesinde ≥ 6 konumlu yer varsa hap.
+    expect(ILCE_HAP_EN_AZ_KONUMLU).toBe(6);
   });
 
   it('Bolu: Merkez, Abant, Gölcük, Mudurnu, Göynük (Merkez önde); her hap ≥ 3 yer', () => {
     const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
     expect(bolgeler.map((b) => b.ad)).toEqual(['Merkez', 'Abant', 'Gölcük', 'Mudurnu', 'Göynük']);
+    // Karar 1 (Ürün, 4 Aralık 11:10): şehir (12) Gölcük'ten (4) büyük; Gölcük ayrı kalır.
+    expect(bolgeler.map((b) => [b.ad, b.yerler.length])).toEqual([['Merkez', 12], ['Abant', 3], ['Gölcük', 4], ['Mudurnu', 8], ['Göynük', 8]]);
     for (const b of bolgeler) expect(b.yerler.length).toBeGreaterThanOrEqual(ILCE_EN_AZ_YERI);
     const haplar = bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0 });
     expect(haplar[0].metin).toBe(`Tüm Bolu · ${BOLU.length}`);
@@ -89,7 +97,8 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
     expect(bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0 })[0].sayi).toBe(BOLU.length);
   });
 
-  // `main` (9deb2a12, #1011 kuralları) ile aynı fikstürden hesaplanan bugünkü listeler: ad · yer sayısı.
+  // `main` (9deb2a12, #1011 kuralları) ile aynı fikstürden hesaplanan bugünkü listeler: ad · yer sayısı (#1057 07:23 tablosunun
+  // "dal" sütunu; Nevşehir Karar 1 ile `main` gibi).
   const BUGUN: Record<Exclude<IlAnahtari, never>, [string, number][]> = {
     nevsehir: [['Merkez', 18], ['Avanos', 10], ['Ürgüp', 15]],
     van: [],
@@ -99,6 +108,15 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
   it.each(Object.keys(BUGUN) as IlAnahtari[])('%s: hap listesi bugünkü (main) gibi', (il) => {
     const { yerler, merkez } = ilYerleri(il);
     expect(bolgeleriTuret(yerler, merkez).map((b) => [b.ad, b.yerler.length])).toEqual(BUGUN[il]);
+  });
+
+  it('Karar 1 (seçenek A): Nevşehir şehir grubu (4) 15 km içindeki daha büyük Merkez ilçesi grubuna (Göreme, 12) katılır: "Merkez · 18"', () => {
+    const { yerler, merkez } = ilYerleri('nevsehir');
+    const bolgeler = bolgeleriTuret(yerler, merkez);
+    const merkezHapi = bolgeler.find((b) => b.ad === 'Merkez')!;
+    expect(merkezHapi.yerler).toHaveLength(18);
+    const adlar = merkezHapi.yerler.map((id) => yerler.find((y) => y.place_id === id)!.ad);
+    expect(adlar).toEqual(expect.arrayContaining(['Göreme Açık Hava Müzesi', 'Uçhisar Kalesi']));
   });
 
   it('Nevşehir: Göreme ve Uçhisar ayrı hap değil, Merkez hapında', () => {
@@ -224,6 +242,34 @@ describe('#1057 ek (b): "Tüm {il}" açılışında hiçbir öneri gizlenmez (se
       const [g, s] = [e(gercek as Konum), e(p.konum)];
       expect(Math.hypot(g.x - s.x, g.y - s.y)).toBeLessThanOrEqual(AYRISMA_KAYMA + 1);
     }
+  });
+
+  // Karar 3 (Ürün, 4 Aralık 11:10): web'de zoom 7'ye yuvarlanınca 46 öneri tek "Merkez · 46" hapındaydı. Web kesirli zoomla
+  // native ile aynı ölçekte; ikisinde de açılışta en az 2 hap ya da pin, toplam = öneri sayısı, bölge hapı (kümesi) yok.
+  const acilis = (kesirli: boolean) => {
+    const g = acilisGorunumu(acilisNoktalari(BOLU, MERKEZ), kesirli);
+    const sv = etkinSeviye({ ham: haritaSeviyesi(g.bolge), bolgeVar: bolgeler.length >= 2, tumIl: true });
+    const pn = seviyePinleri({ yerler: BOLU, seviye: sv, bolgeler, eklendi: () => false, altMetin: () => '' });
+    const ay = pinleriAyristir({ pinler: pn, olcek: ayrismaOlcegi(g.bolge, EKRAN.genislik), yiginAdi: () => 'Merkez' });
+    return { ...g, ayrisma: ay };
+  };
+  it.each(['web', 'native'] as const)('Karar 3 · %s: Bolu açılışında en az 2 hap ya da pin; pin + hap sayıları = öneri sayısı; bölge hapı yok', () => {
+    // Web (`isFractionalZoomEnabled`) ve native (`fitToCoordinates`) aynı kesirli kamera.
+    const { zoom, ayrisma, ekranda: e } = acilis(true);
+    expect(zoom).toBeGreaterThan(7);
+    expect(Number.isInteger(zoom)).toBe(false);
+    const tekil = ayrisma.pinler.filter((p) => p.tur === 'kategori');
+    const haplar = ayrisma.pinler.filter((p) => p.tur === 'bolge');
+    expect(haplar.every((h) => ayrisma.uyeler.has(h.id))).toBe(true);
+    expect(tekil.length + haplar.length).toBeGreaterThanOrEqual(2);
+    expect(tekil.length + haplar.reduce((n, p) => n + Number(p.etiket), 0)).toBe(BOLU.length);
+    for (const p of [...tekil, ...haplar]) expect(gorunurAlanda(e(p.konum))).toBe(true);
+  });
+
+  it('Karar 3: eski web (tam sayı zoom 7) hepsini tek hapa topluyordu — kesirli zoom bunu çözer', () => {
+    const eski = acilis(false);
+    expect(eski.zoom).toBe(7);
+    expect(eski.ayrisma.pinler.filter((p) => p.tur === 'kategori' || p.tur === 'bolge')).toHaveLength(1);
   });
 
   it('elle uzaklaşınca ("Bu alanda") ve bölge seçiliyken bugünkü kurallar', () => {

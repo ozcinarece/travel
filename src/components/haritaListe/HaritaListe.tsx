@@ -294,7 +294,8 @@ export function HaritaListe(p: Props) {
     };
   }, []);
 
-  const bolgeler = useMemo(() => (ilAdi ? bolgeleriTuret(yerler, p.otel ?? p.merkez) : []), [yerler, ilAdi, p.otel, p.merkez]);
+  // #1057 ek Karar 1: şehir grubu il merkezinden (otelden değil; `ilMerkezi`: "merkeze_km" ≤ 2 yerlerin ortancası).
+  const bolgeler = useMemo(() => (ilAdi ? bolgeleriTuret(yerler, p.otel ?? p.merkez, undefined, ilMerkezi(yerler, p.merkez)) : []), [yerler, ilAdi, p.otel, p.merkez]);
   // #964 KK3 · KK4: önerilerde kalanlar (listede olan yer düşer; bu ekranda eklenen kalır) kategoriye göre — liste ve harita aynı
   // dizi, aynı sıra (bölge hapı sayıları da). Bölgeler bütün yerlerden: ekleme bölgeleri yeniden gruplamaz.
   const { listede } = p;

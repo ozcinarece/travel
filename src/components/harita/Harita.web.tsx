@@ -18,6 +18,8 @@ import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaProps, HaritaSigdirma } from './tipler';
 
 const anahtar = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY;
+/** #1057 ek Karar 3: web haritası kesirli zoomla (native gibi); animasyonsuz sığdırma (`sigdirmaKamerasi`) da yuvarlamaz. */
+const KESIRLI_ZOOM = true;
 
 /** #1039 KK5 · #1061 KK4: harita gösterilemezse (anahtar yok, Maps JS yüklenemedi ya da yetki hatası) aynı kullanıcı metni. */
 function YuklenemediKutusu() {
@@ -87,7 +89,7 @@ function SigdirGit({ sigdir }: { sigdir?: HaritaSigdirma }) {
     }
     if (azalt) {
       const kap = harita.getDiv();
-      const k = sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: kap.clientHeight }, { top: sigdir.ust, bottom: sigdir.alt, left: 48, right: 48 });
+      const k = sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: kap.clientHeight }, { top: sigdir.ust, bottom: sigdir.alt, left: 48, right: 48 }, { kesirli: KESIRLI_ZOOM });
       harita.moveCamera({ center: k.merkez, zoom: k.zoom });
       return;
     }
@@ -200,6 +202,9 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
             colorScheme="LIGHT"
             mapId={webMapId(stil)}
             disableDefaultUI
+            // #1057 ek Karar 3 (Ürün, 4 Aralık 11:10): kesirli zoom — `fitBounds` zoomu tam sayıya (aşağı) yuvarlamaz; web kadrajı
+            // native ile aynı ölçekte (Bolu açılışı 7 değil ~7,9: tek "Merkez · 46" hapı yerine native'deki pinler ve haplar).
+            isFractionalZoomEnabled={KESIRLI_ZOOM}
             gestureHandling="greedy"
             onClick={(e) => {
               // #909 KK1 · KK6: Google yerine (POI) tıklama — yalnız `placeId` iletilir; Google'ın kendi bilgi penceresi açılmaz.
