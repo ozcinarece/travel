@@ -463,6 +463,8 @@ function ProgramSekmesi({
 
   // T7: elle sıralanmamış günde §5.1 sırası gerçek yürüyüşle hesaplanır ve farklıysa yazılır (herkes aynı sırayı görür).
   const sonYazilan = useRef('');
+  /** #1194: yazılmakta olan sıra (aynı sıra iki kez gönderilmesin). Hata olunca boşalır; `sonYazilan` yalnız başarıda dolar. */
+  const siraYaziliyor = useRef('');
   useEffect(() => {
     // #182: listede matris istenmez — kuş uçuşu kestirimiyle sıra yazılmasın (harita açılınca gerçek yürüyüşle yazılır).
     if (!harita || !gun || gun.order_manual || verisi.matrisYukleniyor || gunMekanlari.length < 2) return;
@@ -484,8 +486,8 @@ function ProgramSekmesi({
     const hedef = sira.map((i) => aktifler[i].id);
     const mevcut = aktifler.map((d) => d.id);
     const imza = `${gun.id}:${hedef.join(',')}`;
-    if (hedef.join(',') === mevcut.join(',') || sonYazilan.current === imza) return;
-    sonYazilan.current = imza;
+    if (hedef.join(',') === mevcut.join(',') || sonYazilan.current === imza || siraYaziliyor.current === imza) return;
+    siraYaziliyor.current = imza;
     let onceki: string | undefined;
     const guncellemeler = [...hedef, ...gunDurak.filter((d) => d.skipped).map((d) => d.id)].map((id) => {
       const k = arasindaAnahtar(onceki, undefined);
@@ -494,8 +496,23 @@ function ProgramSekmesi({
     });
     // #1071: otomatik sıra kullanıcı düzenlemesi değil; "neden bu gün" satırı kalır.
     const yeniAnahtar = new Map(guncellemeler.map((u) => [u.id, u.order_key]));
-    otomatikSirayiIsle(seyahat.id, gun.id, gunDurak, gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key })));
-    siraYaz.mutateAsync(guncellemeler).catch(() => setHata(t('program.hata')));
+    const gunId = gun.id;
+    const oncekiSira = gunDurak;
+    // #1194 KK4: sıra tek RPC ile yazılır. Yalnız başarıda `sonYazilan` güncellenir ve gerekçe imzası yeni sıraya taşınır
+    // (önbellekle aynı anda); hata olursa sıra eskide kalır, hata bandı çıkar, bir sonraki değişiklik yazımı yeniden dener.
+    siraYaz
+      .mutateAsync({
+        gunId,
+        sira: guncellemeler,
+        yazilinca: () => {
+          sonYazilan.current = imza;
+          otomatikSirayiIsle(seyahat.id, gunId, oncekiSira, oncekiSira.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key })));
+        },
+      })
+      .catch(() => setHata(t('program.hata')))
+      .finally(() => {
+        if (siraYaziliyor.current === imza) siraYaziliyor.current = '';
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [harita, gun?.id, gun?.order_manual, verisi.matrisYukleniyor, gunDurak.map((d) => `${d.id}:${d.skipped}`).join(','), seciliUclar.baslangic?.key, seciliUclar.bitis?.key]);
 

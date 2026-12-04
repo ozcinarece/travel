@@ -9100,6 +9100,119 @@ delete from public.trips where owner_id = :K1;
 delete from public.il_listeleri where il_slug in ('mugla', 'antalya', 'nevsehir', 'rize', 'trabzon', 'artvin');
 delete from auth.users where id = :K1;
 
+-- #1194 KK1 · KK2 · KK3: günün durak sırası tek çağrıda, tek işlemde (`durak_sirasi_yaz`, security invoker). Üye (sahip ya da
+-- katılan) yazar; bir durak yazılamazsa (başka günün, yinelenen, olmayan) hiçbiri değişmez; üye olmayan hiçbir şeyi
+-- değiştiremez (görmediği gün → 42501; kendi gününe başkasının durağı → hiçbiri). log_change her durak için order_key satırını
+-- yazar (aynı `at`, grupsuz).
+reset role;
+\set SU '''11940000-0000-4000-8000-0000000000a1'''
+\set SM '''11940000-0000-4000-8000-0000000000a2'''
+\set SN '''11940000-0000-4000-8000-0000000000a3'''
+insert into auth.users (id, is_anonymous) values (:SU, false), (:SM, false), (:SN, false);
+insert into public.profiles (id, name, username) values (:SU, 'Sira', 'sira1194'), (:SM, 'Uye', 'uye1194'), (:SN, 'Yabanci', 'yabanci1194');
+insert into public.trips (id, owner_id, city_place_id, city_label, lat, lng, tz, start_date, end_date) values
+  ('11940000-0000-4000-8000-0000000000f1', :SU, 'ChIJ-sira-1194', 'Sıra', 39.77, 30.52, 'Europe/Istanbul', '2026-11-02', '2026-11-03'),
+  ('11940000-0000-4000-8000-0000000000f2', :SN, 'ChIJ-sira-1194-b', 'Başka', 39.77, 30.52, 'Europe/Istanbul', '2026-11-02', '2026-11-02');
+insert into public.members (trip_id, user_id, display_name) values ('11940000-0000-4000-8000-0000000000f1', :SM, 'Uye');
+insert into public.places (id, trip_id, place_id, lat, lng, default_minutes, added_by) values
+  ('11940000-0000-4000-8000-0000000000b1', '11940000-0000-4000-8000-0000000000f1', 'ChIJ-sira-A-1194', 39.77, 30.52, 60, :SU),
+  ('11940000-0000-4000-8000-0000000000b2', '11940000-0000-4000-8000-0000000000f1', 'ChIJ-sira-B-1194', 39.77, 30.52, 60, :SU),
+  ('11940000-0000-4000-8000-0000000000b3', '11940000-0000-4000-8000-0000000000f1', 'ChIJ-sira-C-1194', 39.77, 30.52, 60, :SU),
+  ('11940000-0000-4000-8000-0000000000b4', '11940000-0000-4000-8000-0000000000f1', 'ChIJ-sira-D-1194', 39.77, 30.52, 60, :SU);
+insert into public.stops (id, trip_id, day_id, place_ref, order_key, minutes)
+select x.id::uuid, '11940000-0000-4000-8000-0000000000f1', d.id, x.p::uuid, x.k, 60
+from (values ('11940000-0000-4000-8000-0000000000d1', '11940000-0000-4000-8000-0000000000b1', 'a0', 1),
+             ('11940000-0000-4000-8000-0000000000d2', '11940000-0000-4000-8000-0000000000b2', 'a1', 1),
+             ('11940000-0000-4000-8000-0000000000d3', '11940000-0000-4000-8000-0000000000b3', 'a2', 1),
+             ('11940000-0000-4000-8000-0000000000d4', '11940000-0000-4000-8000-0000000000b4', 'a0', 2)) x (id, p, k, gun)
+join public.days d on d.trip_id = '11940000-0000-4000-8000-0000000000f1' and d.index = x.gun;
+create function pg_temp.sira_1194() returns text
+language sql as $$
+  select string_agg(right(s.id::text, 2), ',' order by s.order_key) from public.stops s
+  where s.trip_id = '11940000-0000-4000-8000-0000000000f1'
+    and s.day_id = (select id from public.days where trip_id = '11940000-0000-4000-8000-0000000000f1' and index = 1);
+$$;
+create function pg_temp.gun_1194(i integer) returns text
+language sql as $$
+  select id::text from public.days where trip_id = '11940000-0000-4000-8000-0000000000f1' and index = i;
+$$;
+grant execute on function pg_temp.sira_1194(), pg_temp.gun_1194(integer) to authenticated;
+-- Anonim rol çağıramaz.
+set role anon;
+select pg_temp.hata_bekle($$select public.durak_sirasi_yaz('11940000-0000-4000-8000-0000000000f1', '[]')$$, '42501');
+-- Katılan üye yazar: tek çağrıda d3, d1, d2.
+set role authenticated;
+select pg_temp.as_user(:SM);
+select public.durak_sirasi_yaz(pg_temp.gun_1194(1)::uuid,
+  '[{"id": "11940000-0000-4000-8000-0000000000d3", "order_key": "b0"},
+    {"id": "11940000-0000-4000-8000-0000000000d1", "order_key": "b1"},
+    {"id": "11940000-0000-4000-8000-0000000000d2", "order_key": "b2"}]');
+do $$
+declare
+  t uuid := '11940000-0000-4000-8000-0000000000f1';
+begin
+  assert pg_temp.sira_1194() = 'd3,d1,d2', '#1194 KK1: üye sırayı yazar: ' || pg_temp.sira_1194();
+  -- KK3: satır tetikleyicisi her durak için bir order_key satırı yazar; aynı işlem → aynı an, grupsuz (akışta görünür).
+  assert (select count(*) from public.changes where trip_id = t and entity = 'stops' and field = 'order_key') = 3,
+    '#1194 KK3: her durak için bir order_key satırı';
+  assert (select count(distinct at) from public.changes where trip_id = t and entity = 'stops' and field = 'order_key') = 1,
+    '#1194 KK3: tek işlem, tek an';
+  assert (select bool_and(grup is null and user_id = auth.uid()) from public.changes where trip_id = t and field = 'order_key'),
+    '#1194 KK3: yazanın kimliği, grupsuz';
+end $$;
+-- Sahip de yazar; değişmeyen anahtar log yazmaz.
+select pg_temp.as_user(:SU);
+select public.durak_sirasi_yaz(pg_temp.gun_1194(1)::uuid,
+  '[{"id": "11940000-0000-4000-8000-0000000000d1", "order_key": "b0"},
+    {"id": "11940000-0000-4000-8000-0000000000d3", "order_key": "b1"},
+    {"id": "11940000-0000-4000-8000-0000000000d2", "order_key": "b2"}]');
+do $$ begin
+  assert pg_temp.sira_1194() = 'd1,d3,d2', '#1194 KK1: sahip yazar: ' || pg_temp.sira_1194();
+  assert (select count(*) from public.changes where trip_id = '11940000-0000-4000-8000-0000000000f1' and field = 'order_key') = 5,
+    '#1194 KK3: yalnız değişen iki durak loglanır';
+end $$;
+-- KK1: yarıda kalan yazım — biri yazılamazsa hiçbiri değişmez (başka günün durağı, yinelenen, olmayan durak).
+select pg_temp.hata_bekle(format($$select public.durak_sirasi_yaz(%L,
+  '[{"id": "11940000-0000-4000-8000-0000000000d2", "order_key": "c0"},
+    {"id": "11940000-0000-4000-8000-0000000000d1", "order_key": "c1"},
+    {"id": "11940000-0000-4000-8000-0000000000d4", "order_key": "c2"}]')$$, pg_temp.gun_1194(1)), 'P0002');
+select pg_temp.hata_bekle(format($$select public.durak_sirasi_yaz(%L,
+  '[{"id": "11940000-0000-4000-8000-0000000000d2", "order_key": "c0"},
+    {"id": "11940000-0000-4000-8000-0000000000d2", "order_key": "c1"}]')$$, pg_temp.gun_1194(1)), 'P0002');
+select pg_temp.hata_bekle(format($$select public.durak_sirasi_yaz(%L,
+  '[{"id": "11940000-0000-4000-8000-0000000000d2", "order_key": "c0"},
+    {"id": "11940000-0000-4000-8000-00000000ffff", "order_key": "c1"}]')$$, pg_temp.gun_1194(1)), 'P0002');
+select pg_temp.hata_bekle(format($$select public.durak_sirasi_yaz(%L, '[{"id": "11940000-0000-4000-8000-0000000000d2"}]')$$, pg_temp.gun_1194(1)), '22023');
+select pg_temp.hata_bekle(format($$select public.durak_sirasi_yaz(%L, '{}')$$, pg_temp.gun_1194(1)), '22023');
+do $$ begin
+  assert pg_temp.sira_1194() = 'd1,d3,d2', '#1194 KK1: hata sonrası sıra eski: ' || pg_temp.sira_1194();
+  assert (select order_key from public.stops where id = '11940000-0000-4000-8000-0000000000d4') = 'a0', '#1194 KK1: öbür gün aynı';
+  assert (select count(*) from public.changes where trip_id = '11940000-0000-4000-8000-0000000000f1' and field = 'order_key') = 5,
+    '#1194 KK3: başarısız yazım log bırakmaz';
+end $$;
+-- KK2: üye olmayan hiçbir şeyi değiştiremez: kendi gününe başkasının durakları → hiçbiri; görmediği gün → 42501.
+select pg_temp.as_user(:SN);
+select pg_temp.hata_bekle($$select public.durak_sirasi_yaz((select id from public.days where trip_id = '11940000-0000-4000-8000-0000000000f2' limit 1),
+  '[{"id": "11940000-0000-4000-8000-0000000000d2", "order_key": "c0"}]')$$, 'P0002');
+reset role;
+create temp table sira_1194_gun (id uuid);
+insert into sira_1194_gun select id from public.days where trip_id = '11940000-0000-4000-8000-0000000000f1' and index = 1;
+grant select on sira_1194_gun to authenticated;
+set role authenticated;
+select pg_temp.hata_bekle($$select public.durak_sirasi_yaz((select id from sira_1194_gun),
+  '[{"id": "11940000-0000-4000-8000-0000000000d2", "order_key": "c0"},
+    {"id": "11940000-0000-4000-8000-0000000000d3", "order_key": "c1"}]')$$, '42501');
+-- Doğrudan güncelleme de RLS'e takılır (0 satır); RPC aynı kuralı uygular.
+update public.stops set order_key = 'z' where id = '11940000-0000-4000-8000-0000000000d2';
+reset role;
+do $$ begin
+  assert pg_temp.sira_1194() = 'd1,d3,d2', '#1194 KK2: üye olmayan değiştiremez: ' || pg_temp.sira_1194();
+  assert (select count(*) from public.changes where trip_id = '11940000-0000-4000-8000-0000000000f1' and field = 'order_key') = 5,
+    '#1194 KK2: üye olmayanın denemesi log bırakmaz';
+end $$;
+delete from public.trips where id in ('11940000-0000-4000-8000-0000000000f1', '11940000-0000-4000-8000-0000000000f2');
+delete from auth.users where id in (:SU, :SM, :SN);
+
 -- #1170 KK1: places, stops ve days silmesi süzgeçsiz dinleniyor (#1155); replica identity varsayılan kalmalı, yoksa başka
 -- gezilerin silinen satırları (not, place_id, trip_id, lat/lng) her istemciye gider.
 do $$ begin
