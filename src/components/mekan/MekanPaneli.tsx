@@ -38,7 +38,7 @@ import { kategoriEtiketi, sureMetni, varsayilanDakika } from '@/lib/kategori';
 import { kategoriPini } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
 import type { Gun } from '@/lib/tipler';
-import { saatEkli, saatNoktali } from '@/lib/zaman';
+import { saatEkli, saatleriNoktali, saatNoktali } from '@/lib/zaman';
 import { baslikStili, bosluk, gunRengi, kose, renk, yazi } from '@/theme';
 
 export type MekanPaneliProps = {
@@ -458,7 +458,7 @@ function BilgilerSekmesi({ yer, yukleniyor, hata, gunSecici, mesgul }: { yer: Ta
             </Text>
           ) : (
             <Text style={s.deger} numberOfLines={1}>
-              {yer?.bugun ?? (yer ? t('mekan.saatYok') : '…')}
+              {yer?.bugun != null ? saatleriNoktali(yer.bugun) : yer ? t('mekan.saatYok') : '…'}
             </Text>
           )}
         </Satir>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type PanResponderInstance } from 'react-native';
 
+import { baskaGuneTasiIpucu } from '@/components/plan/tasiIpucu';
 import { SayfaKaydirmasi, useSayfaKaydirma, useSayfaKilidi } from '@/components/ui/sayfaCekme';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
@@ -319,8 +320,8 @@ function SiraSatiri({
         // "Başka güne taşı" satırın özel eylemi ve ipucu (#582 deseni, `PlanListesi`).
         accessibilityLabel={satir.kapali ? okunurAyrac([satir.saat, satir.ad, satir.alt, satir.kapaliUzun ?? satir.kapali].filter(Boolean).join(', ')) : undefined}
         accessibilityActions={tasi ? [{ name: TASI_EYLEMI, label: t('plan.baskaGuneTasi') }] : undefined}
-        // #1096 KK2: ipucu eylemin adını tekrarlamaz, menüyü tarif eder.
-        accessibilityHint={tasi ? t('plan.baskaGuneTasiIpucu') : undefined}
+        // #1096 KK2: ipucu eylemin adını tekrarlamaz, eyleme nasıl ulaşılacağını tarif eder; #1122 KK1: TalkBack ve VoiceOver için ayrı metin.
+        accessibilityHint={tasi ? baskaGuneTasiIpucu() : undefined}
         onAccessibilityAction={
           tasi
             ? (e) => {

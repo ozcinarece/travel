@@ -122,7 +122,7 @@ export const haritaV37 = {
   pinAdi: '#0E1430',
   /** Google'ın kendi yer adları ve ikonları (11/700 gri; kanvas `Harita_v37_Isimli`). */
   googleAdi: '#7C8494',
-  /** "Listendekiler gizli" (13 #5B6178). */
+  /** Alt sayfa başlığının sağındaki bilgi ("Listendekiler haritada ✓ ile", #1065 KK2; 13 #5B6178). */
   ikincil: '#5B6178',
 } as const;
 

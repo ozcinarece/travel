@@ -47,6 +47,7 @@ import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
 import { BildirimKatmani } from '@/components/ui/KisaBildirim';
+import { SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import { otelUcSatirlari, type Konaklama } from '@/features/konaklama/plan';
 import { useDavetPaylas } from '@/features/davet/paylas';
 import { useDavetiyeKartiniYaz } from '@/features/davet/sorgular';
@@ -1207,6 +1208,15 @@ function ProgramSekmesi({
   // #1025 KK4 / #1032 KK11: üst satırların ölçülen yükseklikleri (büyük yazıda birden çok satır); satır kaybolunca en küçüğe döner.
   // Panel katlıyken gövde çizilmez; ölçümler de sıfırlanır.
   const govdeAcik = !(panel === 'katli' || !gun || !prog);
+  // Boş günün gövdesi (otel satırı, "henüz boş" metni, Listende bekleyenler); düğmeli kapta ya da (bugün) kayan kapta çizilir.
+  const bosGunGovdesi = gun ? (
+    <View style={{ gap: 10 }}>
+      {basOtelSatiri}
+      <Text style={s.uyariMetin}>{t('program.ozetGunBos', { gun: gunEtiketKisa(gun) })}</Text>
+      {/* #562 KK4: kabın `gap: 10`'u tek boşluk; satır kendi üst boşluğunu eklemez. */}
+      {atanmamisSayisi > 0 ? <ListemBekliyorSatiri n={atanmamisSayisi} onPress={listemeGit} kapBosluklu /> : null}
+    </View>
+  ) : null;
   const [uyariSatiriH, uyariSatiriOlc] = useOlculenYukseklik(govdeAcik && !!haritaUyarisi, UYARI_SATIRI_MIN);
   const [hataSatiriH, hataSatiriOlc] = useOlculenYukseklik(govdeAcik && !!hata, HATA_SATIRI_MIN);
   const [izinUyarisiH, izinUyarisiOlc] = useOlculenYukseklik(govdeAcik && izinUyarisiGorunur, IZIN_UYARISI_MIN);
@@ -1231,18 +1241,18 @@ function ProgramSekmesi({
         ) : null}
         {siralaSatirlari.length === 0 ? (
           // #1088 KK1: boş günde de düğme gövdenin altında, hep görünür: içerik kalan yüksekliğe sığmazsa (büyük yazı) kırpılır, düğme itilmez.
-          // #1096 KK3: düğme yokken (bugün) kap sabit değil, en az bu yükseklikte — büyük yazıda içerik kesilmez.
-          <View style={durakEkleSatiri ? { height: Math.max(0, yukseklik - ustUyari) } : { minHeight: Math.max(0, yukseklik - ustUyari) }}>
-            <View style={durakEkleSatiri ? s.bosGunIcerik : undefined}>
-              <View style={{ gap: 10 }}>
-              {basOtelSatiri}
-              <Text style={s.uyariMetin}>{t('program.ozetGunBos', { gun: gunEtiketKisa(gun) })}</Text>
-              {/* #562 KK4: kabın `gap: 10`'u tek boşluk; satır kendi üst boşluğunu eklemez. */}
-              {atanmamisSayisi > 0 ? <ListemBekliyorSatiri n={atanmamisSayisi} onPress={listemeGit} kapBosluklu /> : null}
-              </View>
+          // #1096 KK3 · #1122 KK2: düğme yokken (bugün) kap aynı yükseklikte ama kayar — büyük yazıda sayfa gövdesine sığmayan
+          // içerik kesilmez, kaydırılarak ulaşılır; normal yazıda içerik sığar, görünüm aynı.
+          durakEkleSatiri ? (
+            <View style={{ height: Math.max(0, yukseklik - ustUyari) }}>
+              <View style={s.bosGunIcerik}>{bosGunGovdesi}</View>
+              {durakEkleSatiri}
             </View>
-            {durakEkleSatiri}
-          </View>
+          ) : (
+            <SayfaKaydirici testID="bosGunKaydirma" style={{ height: Math.max(0, yukseklik - ustUyari) }} showsVerticalScrollIndicator={false}>
+              {bosGunGovdesi}
+            </SayfaKaydirici>
+          )
         ) : (
           <>
           <SiralaListesi
@@ -1617,6 +1627,8 @@ function ProgramSekmesi({
     setHazirGorundu(false);
     setGunDetayi(false);
     setGorunum('liste');
+    // #1122 KK3: "‹ Gezi" bayrağı da sıfırlanır (#1106 KK3 ile tutarlı). Savunma amaçlı: haritayı açan her yol bayrağı zaten yeniden yazıyor.
+    setHaritaGezidenAcildi(false);
   };
   // #574: gezi oluşturulurken "+" (link) seçildiyse paylaşım bir kez açılır; çevrimdışıyken açılmaz, bağlantı gelince açılır.
   // Ardından `planKuruldu` ve `davet` parametreleri temizlenir: sekme yeniden kurulunca ekran ve paylaşım tekrar açılmaz.

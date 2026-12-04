@@ -433,7 +433,7 @@ describe('#598 değişiklik: listedeki yer güne atanır, yarım kalan ekleme te
     await screen.findByTestId('gun-hapi');
     const pin = await screen.findByTestId(`pin-o:${ONERI.place_id}`);
     expect(screen.getByTestId(`satir-${ONERI.place_id}`, { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.queryByText(t('kesfet.v37.listendekilerGizli'))).toBeNull();
+    expect(screen.queryByText(t('kesfet.v37.listendekilerHaritada'))).toBeNull();
     fireEvent.press(pin);
     fireEvent.press(await screen.findByTestId('v33-kart-ayrinti'));
     expect((await screen.findByTestId('panel-cta-metni')).props.children).toBe(t('kesfet.bugunEkle'));
