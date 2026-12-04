@@ -1,7 +1,7 @@
 {
   "il": "Hakkari",
   "slug": "hakkari",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -141,7 +141,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 0,
-      "neden": "Emir Sultan Parkı içinde, ceviz reçelli ve kaymaklı yöresel kahvaltı"
+      "neden": "Emir Sultan Parkı içinde, ceviz reçelli ve kaymaklı yöresel kahvaltı",
+      "place_id": "ChIJLbg-lcwBD0ARjfPUvo8XJ64"
     },
     {
       "sira": 12,
@@ -282,6 +283,56 @@
       "ilce": "Derecik",
       "merkeze_km": 150,
       "neden": "Mart–nisanda kar suyuyla coşan şelaleler; aynı haftalarda bademler çiçek açar"
+    },
+    {
+      "sira": 24,
+      "ad": "Hakkari Sofrası",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Çarşıdaki lokantada doğaba, qris ve sengeser gibi Hakkari ev yemekleri pişer",
+      "place_id": "ChIJSdqxs0AAD0ARt4fQdIMBgZc"
+    },
+    {
+      "sira": 25,
+      "ad": "Sümbül Park",
+      "kategori": "manzara",
+      "amaclar": [
+        "yavas",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Sümbül Dağı'na karşı bakan park; akşamüstü kentlilerin yürüyüş ve buluşma yeri",
+      "place_id": "ChIJU8BO8RsBD0AR8jSezkcLJA4"
+    },
+    {
+      "sira": 26,
+      "ad": "Zuryan Gölü",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 5,
+      "neden": "Kentin hemen dışındaki küçük göl; kısa yürüyüş ve çay molası için yeterli",
+      "place_id": "ChIJHSP-D0sAD0ARexS1D_ztRkc"
+    },
+    {
+      "sira": 27,
+      "ad": "Çem Lokantası",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 2,
+      "neden": "Taze alabalığıyla bilinen lokanta; tavasını ya da ızgarasını seçebilirsin",
+      "place_id": "ChIJPymkOPYDD0ARNrBToO_PPVw"
     }
   ]
 }
