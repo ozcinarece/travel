@@ -22,9 +22,13 @@ const mockHaritaNesnesi = {
   setCenter: jest.fn(),
   getDiv: () => ({ clientWidth: 390, clientHeight: 600 }),
 };
+const mockHaritaSecenekleri: { son: Record<string, unknown> | null } = { son: null };
 jest.mock('@vis.gl/react-google-maps', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  const Map = (p: { children?: unknown }) => <View>{p.children as never}</View>;
+  const Map = (p: { children?: unknown }) => {
+    mockHaritaSecenekleri.son = p as Record<string, unknown>;
+    return <View>{p.children as never}</View>;
+  };
   const Gecir = (p: { children?: unknown }) => <>{p.children as never}</>;
   const Bos = () => null;
   return { __esModule: true, APIProvider: Gecir, Map, AdvancedMarker: Bos, Marker: Bos, Circle: Bos, useMap: () => mockHaritaNesnesi, useMapsLibrary: () => null, useApiLoadingStatus: () => 'LOADED' };
@@ -59,6 +63,12 @@ describe('#955 KK4 web sığdırma, "Hareketi azalt"', () => {
     jest.clearAllMocks();
   });
 
+  it('#1057 ek Karar 3: web haritası kesirli zoomlu (isFractionalZoomEnabled) — fitBounds native ölçeğinde, 7\'ye yuvarlanmaz', () => {
+    azaltMi.mockReturnValue(false);
+    render(<Harita merkez={{ lat: 40.7, lng: 31.6 }} zoom={13} sigdir={{ noktalar: NOKTALAR, ust: 40, alt: 200 }} />);
+    expect(mockHaritaSecenekleri.son?.isFractionalZoomEnabled).toBe(true);
+  });
+
   it('kapalıyken fitBounds (animasyonlu) kullanılır', () => {
     azaltMi.mockReturnValue(false);
     render(<Harita merkez={{ lat: 40.7, lng: 31.6 }} zoom={13} sigdir={{ noktalar: NOKTALAR, ust: 40, alt: 200 }} />);
@@ -71,8 +81,10 @@ describe('#955 KK4 web sığdırma, "Hareketi azalt"', () => {
     render(<Harita merkez={{ lat: 40.7, lng: 31.6 }} zoom={13} sigdir={{ noktalar: NOKTALAR, ust: 40, alt: 200 }} />);
     expect(mockHaritaNesnesi.fitBounds).not.toHaveBeenCalled();
     expect(mockHaritaNesnesi.panTo).not.toHaveBeenCalled();
-    const k = sigdirmaKamerasi(NOKTALAR, { genislik: 390, yukseklik: 600 }, { top: 40, bottom: 200, left: 48, right: 48 });
+    // #1057 ek Karar 3: web haritası kesirli zoomlu; animasyonsuz sığdırma da zoomu yuvarlamaz (fitBounds ile aynı ölçek).
+    const k = sigdirmaKamerasi(NOKTALAR, { genislik: 390, yukseklik: 600 }, { top: 40, bottom: 200, left: 48, right: 48 }, { kesirli: true });
     expect(mockHaritaNesnesi.moveCamera).toHaveBeenCalledWith({ center: k.merkez, zoom: k.zoom });
+    expect(Number.isInteger(k.zoom)).toBe(false);
   });
 
   it('aynı konumdaki noktalar tek nokta gibi zoom 15', () => {

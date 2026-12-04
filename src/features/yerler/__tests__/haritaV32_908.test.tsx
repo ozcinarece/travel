@@ -40,7 +40,9 @@ describe('#908 KK5–KK7: seviye', () => {
   });
   it('bölge yoksa uzak ortaya iner (anlamsız sayı kümesi yok); "Tüm {il}" seçiliyken yakın ortaya iner', () => {
     expect(etkinSeviye({ ham: 'uzak', bolgeVar: false, tumIl: true })).toBe('orta');
-    expect(etkinSeviye({ ham: 'uzak', bolgeVar: true, tumIl: true })).toBe('uzak');
+    // #1057 ek (b): "Tüm {il}"de bölgeler kümeye inmez (uzak ortaya iner); bölge kümeleri yalnız elle uzaklaşınca.
+    expect(etkinSeviye({ ham: 'uzak', bolgeVar: true, tumIl: true })).toBe('orta');
+    expect(etkinSeviye({ ham: 'uzak', bolgeVar: true, tumIl: false })).toBe('uzak');
     expect(etkinSeviye({ ham: 'yakin', bolgeVar: true, tumIl: true })).toBe('orta');
     expect(etkinSeviye({ ham: 'yakin', bolgeVar: true, tumIl: false })).toBe('yakin');
     // Kümeye / bölge hapına dokununca (bölge seçili) geniş bölge de uzak kalmaz: aynı bölge yine küme olarak görünmesin.

@@ -37,13 +37,16 @@ export function haritaSeviyesi(bolge: HaritaBolgesi | null, onceki?: HaritaSeviy
 /**
  * Ekranda kullanılan seviye: bölge yoksa (il listesi olmayan yer, tek bölgeli il, Listendekiler) uzak seviye ortaya iner
  * (kümelenecek bölge yok; pinler asla anlamsız sayı kümelerine birleşmez). "Tüm {il}" seçiliyken yakın seviye ortaya iner
- * (v24 KK4 kuralı: tüm il görünümü daireyle).
+ * (v24 KK4 kuralı: tüm il görünümü daireyle); #1057 ek (b): uzak seviye de ortaya iner.
  */
 export function etkinSeviye(o: { ham: HaritaSeviyesi; bolgeVar: boolean; tumIl: boolean; bolgeSecili?: boolean }): HaritaSeviyesi {
   if (o.ham === 'uzak' && !o.bolgeVar) return 'orta';
   // KK5: kümeye (ya da bölge hapına) dokununca o bölgeye sığdırılır; zincirleme bölge 30 km'yi aşsa da görünüm uzak kalıp
   // aynı bölgeyi yine küme olarak göstermesin — bölge seçiliyken (elle gezinme yokken) uzak seviye ortaya iner.
   if (o.ham === 'uzak' && o.bolgeSecili) return 'orta';
+  // #1057 ek (b): "Tüm {il}" görünümünde de bölgeler kümeye inmez — ilin yerleri tek tek (çakışan yana ayrılır); bölge kümeleri
+  // yalnız elle uzaklaşınca ("Bu alanda").
+  if (o.ham === 'uzak' && o.tumIl) return 'orta';
   if (o.ham === 'yakin' && o.tumIl) return 'orta';
   return o.ham;
 }

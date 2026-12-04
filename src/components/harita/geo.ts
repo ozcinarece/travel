@@ -815,13 +815,16 @@ const dunyaY = (lat: number) => {
 const enlem = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 
 /**
- * #955 KK4: `fitBounds`'un hesapladığı kamera (tam sayı zoom, Web Mercator, 256 px karo), animasyonsuz `moveCamera` için.
- * Kenar boşlukları (px) noktaların sığacağı alanı daraltır; üst/alt farklıysa merkez o kadar kayar.
+ * #955 KK4: `fitBounds`'un hesapladığı kamera (Web Mercator, 256 px karo), animasyonsuz `moveCamera` için. Kenar boşlukları (px)
+ * noktaların sığacağı alanı daraltır; üst/alt farklıysa merkez o kadar kayar.
+ * Zoom: varsayılan tam sayı (kesirli zoomu kapalı Maps JS'in `fitBounds`'u gibi, aşağı yuvarlanır). `kesirli`: yuvarlanmaz —
+ * #1057 ek Karar 3 (Ürün, 4 Aralık 11:10): web haritası kesirli zoomla (`isFractionalZoomEnabled`) native ile aynı ölçeğe gelir.
  */
 export function sigdirmaKamerasi(
   noktalar: Konum[],
   olcu: { genislik: number; yukseklik: number },
   kenar: { top: number; bottom: number; left: number; right: number },
+  secenek: { kesirli?: boolean } = {},
 ): { merkez: Konum; zoom: number } {
   const xs = noktalar.map((n) => dunyaX(n.lng));
   const ys = noktalar.map((n) => dunyaY(n.lat));
@@ -831,7 +834,7 @@ export function sigdirmaKamerasi(
   const zx = x2 > x1 ? Math.log2(en / ((x2 - x1) * 256)) : EN_YAKIN_ZOOM;
   const zy = y2 > y1 ? Math.log2(boy / ((y2 - y1) * 256)) : EN_YAKIN_ZOOM;
   // Hepsi aynı konumdaysa tek nokta yolu gibi 15 (21'e atlamasın).
-  const zoom = x2 === x1 && y2 === y1 ? TEK_NOKTA_ZOOM : Math.max(0, Math.min(EN_YAKIN_ZOOM, Math.floor(Math.min(zx, zy))));
+  const zoom = x2 === x1 && y2 === y1 ? TEK_NOKTA_ZOOM : Math.max(0, Math.min(EN_YAKIN_ZOOM, secenek.kesirli ? Math.min(zx, zy) : Math.floor(Math.min(zx, zy))));
   const olcek = 256 * 2 ** zoom;
   const mx = (x1 + x2) / 2 - (kenar.left - kenar.right) / 2 / olcek;
   const my = (y1 + y2) / 2 - (kenar.top - kenar.bottom) / 2 / olcek;

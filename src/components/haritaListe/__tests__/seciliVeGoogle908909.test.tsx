@@ -17,7 +17,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 type Sorgu = { data?: unknown };
 const mockTamYer = jest.fn((..._a: unknown[]): Sorgu => ({ data: undefined }));
 jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: (...a: unknown[]) => mockTamYer(...a) }));
-type HaritaP = { onYerBas?: (id: string) => void; onPinBas?: (id: string) => void; pinler?: HaritaPini[]; seciliId?: string | null };
+type HaritaP = { onYerBas?: (id: string) => void; onPinBas?: (id: string) => void; onElle?: () => void; pinler?: HaritaPini[]; seciliId?: string | null };
 const mockHarita: { son: HaritaP } = { son: {} };
 jest.mock('@/components/harita/Harita', () => ({
   Harita: (p: HaritaP) => {
@@ -131,7 +131,8 @@ describe('#908 uzak seviye × #909 KK4', () => {
         haritadan={{ onEkle: jest.fn(), onCikar: jest.fn(), onAc: jest.fn(), onHata: jest.fn() }}
       />,
     );
-    // Uzak seviye: satırlar bölge kümelerinde, kendi `o:` pinleri yok.
+    // Uzak seviye (#1057 ek (b): kümeler yalnız elle uzaklaşınca): satırlar bölge kümelerinde, kendi `o:` pinleri yok.
+    act(() => mockHarita.son.onElle?.());
     expect(mockHarita.son.pinler?.some((p) => p.tur === 'bolge')).toBe(true);
     expect(mockHarita.son.pinler?.some((p) => p.id === `o:${YER.place_id}`)).toBe(false);
     act(() => mockHarita.son.onYerBas?.(YER.place_id));
