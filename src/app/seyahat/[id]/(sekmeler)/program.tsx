@@ -463,6 +463,8 @@ function ProgramSekmesi({
 
   // T7: elle sıralanmamış günde §5.1 sırası gerçek yürüyüşle hesaplanır ve farklıysa yazılır (herkes aynı sırayı görür).
   const sonYazilan = useRef('');
+  /** #1194: yazılmakta olan sıra (aynı sıra iki kez gönderilmesin). Hata olunca boşalır; `sonYazilan` yalnız başarıda dolar. */
+  const siraYaziliyor = useRef('');
   useEffect(() => {
     // #182: listede matris istenmez — kuş uçuşu kestirimiyle sıra yazılmasın (harita açılınca gerçek yürüyüşle yazılır).
     if (!harita || !gun || gun.order_manual || verisi.matrisYukleniyor || gunMekanlari.length < 2) return;
@@ -484,8 +486,8 @@ function ProgramSekmesi({
     const hedef = sira.map((i) => aktifler[i].id);
     const mevcut = aktifler.map((d) => d.id);
     const imza = `${gun.id}:${hedef.join(',')}`;
-    if (hedef.join(',') === mevcut.join(',') || sonYazilan.current === imza) return;
-    sonYazilan.current = imza;
+    if (hedef.join(',') === mevcut.join(',') || sonYazilan.current === imza || siraYaziliyor.current === imza) return;
+    siraYaziliyor.current = imza;
     let onceki: string | undefined;
     const guncellemeler = [...hedef, ...gunDurak.filter((d) => d.skipped).map((d) => d.id)].map((id) => {
       const k = arasindaAnahtar(onceki, undefined);
@@ -495,10 +497,31 @@ function ProgramSekmesi({
     // #1071: otomatik sıra kullanıcı düzenlemesi değil; "neden bu gün" satırı kalır.
     // #1184 KK4: imza yalnız yazım başarıyla bitince taşınır; yazım hata verirse eski imza kalır, satır düşmez.
     const yeniAnahtar = new Map(guncellemeler.map((u) => [u.id, u.order_key]));
+    const gunId = gun.id;
     const oncekiDizi = gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: d.order_key }));
     const yeniDizi = gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key }));
-    otomatikSiraYaz(() => siraYaz.mutateAsync(guncellemeler), seyahat.id, gun.id, oncekiDizi, yeniDizi)
-      .catch(() => setHata(t('program.hata')));
+    // #1194 KK4: sıra tek RPC ile yazılır. `sonYazilan` yalnız başarıda güncellenir; hata olursa sıra eskide kalır,
+    // hata bandı çıkar, bir sonraki değişiklik yazımı yeniden dener. Gerekçe imzası #1184'teki gibi `otomatikSiraYaz`la taşınır.
+    otomatikSiraYaz(
+      () =>
+        siraYaz.mutateAsync({
+          gunId,
+          sira: guncellemeler,
+          yazilinca: () => {
+            sonYazilan.current = imza;
+            // Önceki başarısız sıra yazımının bandı, başarılı yazımda kalkar.
+            setHata((h) => (h === t('program.hata') ? null : h));
+          },
+        }),
+      seyahat.id,
+      gunId,
+      oncekiDizi,
+      yeniDizi,
+    )
+      .catch(() => setHata(t('program.hata')))
+      .finally(() => {
+        if (siraYaziliyor.current === imza) siraYaziliyor.current = '';
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [harita, gun?.id, gun?.order_manual, verisi.matrisYukleniyor, gunDurak.map((d) => `${d.id}:${d.skipped}`).join(','), seciliUclar.baslangic?.key, seciliUclar.bitis?.key]);
 

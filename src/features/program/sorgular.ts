@@ -5,7 +5,7 @@ import { birKezDene, GunlukSinir, hataDurumu } from '@/features/yerler/api';
 import { konumVar } from '@/lib/konum';
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
-import type { Degisiklik } from '@/lib/tipler';
+import type { Degisiklik, Durak } from '@/lib/tipler';
 import type { YuruyusKaynagi } from '@/schedule/program';
 import type { BacakSecimi } from '@/schedule/tempo';
 
@@ -272,15 +272,29 @@ export function useDurakGuncelle(seyahatId: string) {
   });
 }
 
-/** Birden çok durağın sıra anahtarını tek seferde yazar (T7: otomatik sıralama ya da sürükleme). */
+export type SiraYazimi = {
+  gunId: string;
+  sira: { id: string; order_key: string }[];
+  /** Yazım başarılı olunca, önbellek yeni sırayı almadan hemen önce (aynı çizimde) çağrılır. */
+  yazilinca?: () => void;
+};
+
+/**
+ * Günün sıra anahtarlarını tek seferde yazar (T7: otomatik sıralama). #1194 KK1: tek RPC, tek işlem — bir durak yazılamazsa
+ * hiçbiri değişmez. KK4: hata olursa önbellek eski sırada kalır (`yazilinca` çağrılmaz); başarıda yazılan anahtarlar önbelleğe
+ * hemen konur (yenileme beklenmez, "neden bu gün" satırı yeni sırayla birlikte kalır), sonra liste sunucudan yenilenir.
+ */
 export function useSiraYaz(seyahatId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (guncellemeler: { id: string; order_key: string }[]) => {
-      for (const g of guncellemeler) {
-        const { error } = await supabase.from('stops').update({ order_key: g.order_key }).eq('id', g.id);
-        if (error) throw error;
-      }
+    mutationFn: async ({ gunId, sira }: SiraYazimi) => {
+      const { error } = await supabase.rpc('durak_sirasi_yaz', { p_gun: gunId, p_sira: sira });
+      if (error) throw error;
+    },
+    onSuccess: (_v, { sira, yazilinca }) => {
+      yazilinca?.();
+      const yeni = new Map(sira.map((s) => [s.id, s.order_key]));
+      qc.setQueryData<Durak[]>(['duraklar', seyahatId], (eski) => eski?.map((d) => (yeni.has(d.id) ? { ...d, order_key: yeni.get(d.id)! } : d)));
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['duraklar', seyahatId] }),
   });
