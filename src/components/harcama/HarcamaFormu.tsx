@@ -8,7 +8,9 @@
 // #1153 (kanvas 25b · 25d): kategori çiplerinde ikon (seçili olmayan Buz dolgu), Bölüşüm seçicisi başlığın sağında küçük, açıklama
 // 1,5 px çerçeveli, fişte kamera; başlık 24, yan boşluk 22. Web'de kur, açıklama ve kişi tutarı da odağı 2 px kenarla gösterir.
 // #1162: çip şeridi baştan başlar (düzenlemede seçili çip ekran dışındaysa onu gösterecek kadar kayar); bölüm boşluğu 16, Kapat
-// köşesi 11, tutar dolgusu 14/16, "Bölüşüm" 14 px; salt-okunurda çipler ve Bölüşüm seçicisi `disabled` bildirir.
+// köşesi 11, tutar dolgusu 14/16, "Bölüşüm" 14 px.
+// #1178 (kanvas 25f): salt-okunurda seçici yok; para birimi, açıklama, ödeyen ve bölüşüm modu düz metin, yalnız seçili kategori
+// tek çip, kişi satırında onay kutusu ve giriş yok (pay modunda "{n} pay"). Ekran okuyucu Bölüşüm'ü ve kişi satırını tek öğe okur.
 import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Foto } from '@/components/ui/Foto';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -364,11 +366,17 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
             accessibilityLabel={t('harcama.form.tutar')}
             style={[s.tutarGirdi, webOdakCizgisiYok]}
           />
-          <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.paraBirimi')} disabled={salt} onPress={() => ac('para')} style={({ pressed }) => [s.paraDugme, pressed && { opacity: 0.8 }]}>
-            <Text style={s.paraMetin}>
+          {salt ? (
+            <Text style={s.paraSalt}>
               {paraSimgesi(para)} {para}
             </Text>
-          </Pressable>
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.paraBirimi')} onPress={() => ac('para')} style={({ pressed }) => [s.paraDugme, pressed && { opacity: 0.8 }]}>
+              <Text style={s.paraMetin}>
+                {paraSimgesi(para)} {para}
+              </Text>
+            </Pressable>
+          )}
         </View>
         {acilan === 'para' ? (
           <View style={s.ciplar}>
@@ -398,48 +406,53 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
           </View>
         ) : null}
 
-        <View style={s.aciklamaGrubu}>
-          <SayfaMetinAlani
-            value={aciklama}
-            onChangeText={setAciklama}
-            placeholder={t('harcama.form.aciklama')}
-            placeholderTextColor={renk.soluk}
-            maxLength={80}
-            editable={!salt}
-            accessibilityLabel={t('harcama.form.aciklama')}
-            {...odakProps('aciklama')}
-            style={[s.aciklama, webOdakCizgisiYok, webOdakta('aciklama') && s.aciklamaOdak]}
-          />
+        {salt ? (
+          <View style={s.aciklamaGrubu}>
+            {aciklama ? <Text style={s.aciklamaSalt}>{aciklama}</Text> : null}
+            <SeciliKategori kategori={kategori} />
+          </View>
+        ) : (
+          <View style={s.aciklamaGrubu}>
+            <SayfaMetinAlani
+              value={aciklama}
+              onChangeText={setAciklama}
+              placeholder={t('harcama.form.aciklama')}
+              placeholderTextColor={renk.soluk}
+              maxLength={80}
+              accessibilityLabel={t('harcama.form.aciklama')}
+              {...odakProps('aciklama')}
+              style={[s.aciklama, webOdakCizgisiYok, webOdakta('aciklama') && s.aciklamaOdak]}
+            />
 
-          {/* Kanvas 25b: çipler tek satır; sığmayan kaydırılır. */}
-          <ScrollView
-            ref={kategoriKaydirici}
-            testID="harcama-kategori-seridi"
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            style={s.kategoriKaydirici}
-            contentContainerStyle={s.kategoriSatiri}
-            onLayout={(e) => {
-              kategoriGenisligi.current = e.nativeEvent.layout.width;
-              seciliCipiGoster();
-            }}
-          >
-            {KATEGORILER.map((kat) => (
-              <KategoriCipi
-                key={kat}
-                kategori={kat}
-                secili={kategori === kat}
-                kapali={salt}
-                onPress={() => setKategori(kat)}
-                onLayout={(e) => {
-                  cipKonumlari.current[kat] = { x: e.nativeEvent.layout.x, genislik: e.nativeEvent.layout.width };
-                  seciliCipiGoster();
-                }}
-              />
-            ))}
-          </ScrollView>
-        </View>
+            {/* Kanvas 25b: çipler tek satır; sığmayan kaydırılır. */}
+            <ScrollView
+              ref={kategoriKaydirici}
+              testID="harcama-kategori-seridi"
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              style={s.kategoriKaydirici}
+              contentContainerStyle={s.kategoriSatiri}
+              onLayout={(e) => {
+                kategoriGenisligi.current = e.nativeEvent.layout.width;
+                seciliCipiGoster();
+              }}
+            >
+              {KATEGORILER.map((kat) => (
+                <KategoriCipi
+                  key={kat}
+                  kategori={kat}
+                  secili={kategori === kat}
+                  onPress={() => setKategori(kat)}
+                  onLayout={(e) => {
+                    cipKonumlari.current[kat] = { x: e.nativeEvent.layout.x, genislik: e.nativeEvent.layout.width };
+                    seciliCipiGoster();
+                  }}
+                />
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         {/* Durağa bağla */}
         {siraliDuraklar.length > 0 || durak ? (
@@ -480,15 +493,29 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         ) : null}
 
         {/* Ödeyen */}
-        <View style={s.satir}>
+        <View
+          style={[s.satir, salt && s.satirSalt]}
+          accessible={salt}
+          accessibilityLabel={salt ? `${t('harcama.form.odeyen')}, ${odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}` : undefined}
+        >
           <Text style={s.etiket}>{t('harcama.form.odeyen')}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.odeyenSec')} disabled={salt} onPress={() => ac('odeyen')} style={({ pressed }) => [s.odeyen, pressed && { opacity: 0.8 }]}>
-            <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={26} arkaPlan={k.renk(odeyen)} />
-            <Text style={s.odeyenAd} numberOfLines={1}>
-              {odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}
-            </Text>
-            {!salt ? <Ikon ad="asagi" boyut={16} renk={renk.ikincil} kalinlik={2.4} /> : null}
-          </Pressable>
+          {salt ? (
+            <View testID="harcama-odeyen-salt" style={s.odeyenSalt}>
+              {/* Kanvas 25f: 22 px avatarda harf 11 px. */}
+              <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={22} harfBoyutu={11} arkaPlan={k.renk(odeyen)} />
+              <Text style={s.odeyenAd} numberOfLines={1}>
+                {odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}
+              </Text>
+            </View>
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.odeyenSec')} onPress={() => ac('odeyen')} style={({ pressed }) => [s.odeyen, pressed && { opacity: 0.8 }]}>
+              <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={26} arkaPlan={k.renk(odeyen)} />
+              <Text style={s.odeyenAd} numberOfLines={1}>
+                {odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}
+              </Text>
+              <Ikon ad="asagi" boyut={16} renk={renk.ikincil} kalinlik={2.4} />
+            </Pressable>
+          )}
         </View>
         {acilan === 'odeyen' ? (
           <View style={s.secimListesi}>
@@ -505,42 +532,64 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         ) : null}
 
         {/* Bölüşüm */}
-        <View style={{ gap: 10 }}>
-          <View style={s.satir}>
-            <Text style={s.etiket}>{t('harcama.form.bolusum')}</Text>
-            {/* #1162 KK4: salt-okunurda da görünür, basılmaz ve `disabled` bildirir. */}
-            <SegmentSecici
-              kucuk
-              kapali={salt}
-              secenekler={[
-                { deger: 'esit', etiket: t('harcama.form.esit') },
-                { deger: 'tutar', etiket: t('harcama.form.tutarModu') },
-                { deger: 'pay', etiket: t('harcama.form.payModu') },
-              ]}
-              deger={mod}
-              onDeger={modDegistir}
-            />
-          </View>
+        <View style={{ gap: salt ? 6 : 10 }}>
+          {salt ? (
+            // #1178 KK6 · KK9: seçici yok; mod düz metin, ekran okuyucu "Bölüşüm, Paya göre" diye tek öğe okur.
+            <View testID="harcama-bolusum-salt" accessible accessibilityLabel={`${t('harcama.form.bolusum')}, ${t(`harcama.form.modMetni.${mod}`)}`} style={[s.satir, s.satirSalt]}>
+              <Text style={s.etiket}>{t('harcama.form.bolusum')}</Text>
+              <Text style={s.saltDeger}>{t(`harcama.form.modMetni.${mod}`)}</Text>
+            </View>
+          ) : (
+            <View style={s.satir}>
+              <Text style={s.etiket}>{t('harcama.form.bolusum')}</Text>
+              <SegmentSecici
+                kucuk
+                secenekler={[
+                  { deger: 'esit', etiket: t('harcama.form.esit') },
+                  { deger: 'tutar', etiket: t('harcama.form.tutarModu') },
+                  { deger: 'pay', etiket: t('harcama.form.payModu') },
+                ]}
+                deger={mod}
+                onDeger={modDegistir}
+              />
+            </View>
+          )}
           {kisiIdleri.map((id) => {
             const dahil = secili.has(id);
             const pay = paylar?.get(id) ?? 0;
+            const ad = id === benId ? t('harcama.form.sen') : k.ad(id);
+            if (salt) {
+              // #1178 KK7 · KK9: onay kutusu, giriş, artı/eksi yok; satır tek öğe ("Ayşe, 1 pay, 110 ₺").
+              const tutarMetin = dahil && pay ? paraMetni(pay, para) : null;
+              const payAdedi = mod === 'pay' && dahil ? t('harcama.form.payAdedi', { n: agirliklar[id] ?? 1 }) : null;
+              const okunus = [ad, payAdedi, tutarMetin ?? t('harcama.form.dahilDegil')].filter(Boolean).join(', ');
+              return (
+                <View key={id} testID={`kisi-salt-${id}`} accessible accessibilityLabel={okunus} style={s.kisi}>
+                  <Avatar ad={k.ad(id)} url={k.foto(id)} boyut={32} arkaPlan={k.renk(id)} />
+                  <Text style={[s.kisiAd, !dahil && { color: renk.soluk }]} numberOfLines={1}>
+                    {ad}
+                  </Text>
+                  {payAdedi ? <Text style={s.payAdedi}>{payAdedi}</Text> : null}
+                  <Text style={[s.kisiPay, !tutarMetin && { color: renk.soluk }]}>{tutarMetin ?? '—'}</Text>
+                </View>
+              );
+            }
             return (
               <View key={id} style={s.kisi}>
                 {/* #232 KK2: kişinin avatarı ve adı da onay kutusu gibi çalışır (satır ≥ 44 pt); ekran okuyucu için tek onay kutusu bu. */}
                 <Pressable
-                  accessibilityRole={salt ? undefined : 'checkbox'}
-                  accessibilityState={salt ? undefined : { checked: dahil }}
-                  accessibilityLabel={salt ? undefined : k.ad(id)}
-                  disabled={salt}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: dahil }}
+                  accessibilityLabel={k.ad(id)}
                   onPress={() => kisiDegistir(id)}
                   style={({ pressed }) => [s.kisiSec, pressed && { opacity: 0.7 }]}
                 >
                   <Avatar ad={k.ad(id)} url={k.foto(id)} boyut={32} arkaPlan={k.renk(id)} />
                   <Text style={[s.kisiAd, !dahil && { color: renk.soluk }]} numberOfLines={1}>
-                    {id === benId ? t('harcama.form.sen') : k.ad(id)}
+                    {ad}
                   </Text>
                 </Pressable>
-                {mod === 'tutar' && dahil && !salt ? (
+                {mod === 'tutar' && dahil ? (
                   <SayfaMetinAlani
                     value={tutarlar[id] ?? ''}
                     onChangeText={(v) => setTutarlar((e) => ({ ...e, [id]: v }))}
@@ -551,7 +600,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
                     {...odakProps(`kisi:${id}`)}
                     style={[s.kisiGirdi, WEB && s.kisiGirdiWeb, webOdakCizgisiYok, webOdakta(`kisi:${id}`) && s.webOdak]}
                   />
-                ) : mod === 'pay' && dahil && !salt ? (
+                ) : mod === 'pay' && dahil ? (
                   <View style={s.agirlik}>
                     <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.payAzalt', { ad: k.ad(id) })} hitSlop={PAY_PAYI} onPress={() => setAgirliklar((e) => ({ ...e, [id]: Math.max(0, (e[id] ?? 1) - 1) }))} style={s.agirlikDugme}>
                       <Text style={s.agirlikIsaret}>−</Text>
@@ -562,23 +611,21 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
                     </Pressable>
                   </View>
                 ) : null}
-                {mod !== 'tutar' || salt ? (
+                {mod !== 'tutar' ? (
                   <Text style={[s.kisiPay, !dahil && { color: renk.soluk }]}>{dahil && pay ? paraMetni(pay, para) : '—'}</Text>
                 ) : null}
-                {!salt ? (
-                  // Görsel kutu: dokunulur (22 + 11 + 11 = 44 pt), ekran okuyucuda satırın başındaki onay kutusuyla tekrar etmesin diye gizli.
-                  <Pressable
-                    accessible={false}
-                    importantForAccessibility="no-hide-descendants"
-                    accessibilityElementsHidden
-                    testID={`kisi-kutu-${id}`}
-                    hitSlop={KUTU_PAYI}
-                    onPress={() => kisiDegistir(id)}
-                    style={[s.kutu, dahil && s.kutuSecili]}
-                  >
-                    {dahil ? <Ikon ad="tik" boyut={14} renk={renk.zemin} kalinlik={2.6} /> : null}
-                  </Pressable>
-                ) : null}
+                {/* Görsel kutu: dokunulur (22 + 11 + 11 = 44 pt), ekran okuyucuda satırın başındaki onay kutusuyla tekrar etmesin diye gizli. */}
+                <Pressable
+                  accessible={false}
+                  importantForAccessibility="no-hide-descendants"
+                  accessibilityElementsHidden
+                  testID={`kisi-kutu-${id}`}
+                  hitSlop={KUTU_PAYI}
+                  onPress={() => kisiDegistir(id)}
+                  style={[s.kutu, dahil && s.kutuSecili]}
+                >
+                  {dahil ? <Ikon ad="tik" boyut={14} renk={renk.zemin} kalinlik={2.6} /> : null}
+                </Pressable>
               </View>
             );
           })}
@@ -653,13 +700,12 @@ const CIP_IKONU: Record<HarcamaKategorisi, { ad: IkonAdi; renk: string }> = {
 const CIP_PAYI = { top: 5, bottom: 5 };
 
 /** Kanvas 25b: 34 px, köşe 10; seçili Gece dolu, diğerleri Buz dolgu, çerçevesiz. */
-function KategoriCipi({ kategori, secili, kapali, onPress, onLayout }: { kategori: HarcamaKategorisi; secili: boolean; kapali: boolean; onPress: () => void; onLayout: (e: LayoutChangeEvent) => void }) {
+function KategoriCipi({ kategori, secili, onPress, onLayout }: { kategori: HarcamaKategorisi; secili: boolean; onPress: () => void; onLayout: (e: LayoutChangeEvent) => void }) {
   const ikon = CIP_IKONU[kategori];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={kapali ? { selected: secili, disabled: true } : { selected: secili }}
-      disabled={kapali}
+      accessibilityState={{ selected: secili }}
       onPress={onPress}
       onLayout={onLayout}
       testID={`kategori-cip-${kategori}`}
@@ -669,6 +715,17 @@ function KategoriCipi({ kategori, secili, kapali, onPress, onLayout }: { kategor
       <Ikon ad={ikon.ad} boyut={14} renk={secili ? renk.zemin : ikon.renk} kalinlik={2.3} />
       <Text style={[s.kategoriMetin, secili && { color: renk.zemin }]}>{t(`harcama.kategori.${kategori}`)}</Text>
     </Pressable>
+  );
+}
+
+/** #1178 KK3 (kanvas 25f): salt-okunurda yalnız seçili kategori; 30 px, köşe 10, Buz zemin, ikon kategorinin rengi, basılmaz. */
+function SeciliKategori({ kategori }: { kategori: HarcamaKategorisi }) {
+  const ikon = CIP_IKONU[kategori];
+  return (
+    <View testID="kategori-salt" style={s.kategoriSalt}>
+      <Ikon ad={ikon.ad} boyut={14} renk={ikon.renk} kalinlik={2.3} />
+      <Text style={s.kategoriMetin}>{t(`harcama.kategori.${kategori}`)}</Text>
+    </View>
   );
 }
 
@@ -692,6 +749,9 @@ const s = StyleSheet.create({
   tutarGirdi: { flex: 1, minWidth: 0, ...baslikStili(36), color: renk.metin, paddingVertical: 0 },
   paraDugme: { height: 36, paddingHorizontal: 12, borderRadius: 11, backgroundColor: renk.zemin, justifyContent: 'center' },
   paraMetin: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.ana },
+  // #1178 KK2 · KK6: salt-okunur düz metinler (13/800 ikincil).
+  paraSalt: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ikincil },
+  saltDeger: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ikincil },
   kurSatiri: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kurEtiket: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
   kurGirdi: { width: 96, height: 40, paddingHorizontal: 12, borderRadius: 12, backgroundColor: renk.yuzey, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
@@ -700,6 +760,8 @@ const s = StyleSheet.create({
   webOdak: { borderColor: ODAK },
   kurSonuc: { flex: 1, textAlign: 'right', fontFamily: yazi.ekstra, fontSize: 14, color: renk.ikincil },
   aciklamaGrubu: { gap: 8 },
+  aciklamaSalt: { fontFamily: yazi.kalin, fontSize: 16, color: renk.metin, paddingHorizontal: 2 },
+  kategoriSalt: { alignSelf: 'flex-start', height: 30, paddingLeft: 8, paddingRight: 10, borderRadius: 10, backgroundColor: renk.yuzey, flexDirection: 'row', alignItems: 'center', gap: 5 },
   aciklama: { height: 46, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: renk.ayrac, backgroundColor: renk.zemin, fontFamily: yazi.yari, fontSize: 15, color: renk.metin },
   // Kenar 1,5 → 2 px: yazı kaymasın diye dolgu 0,5 px az.
   aciklamaOdak: { borderWidth: 2, borderColor: ODAK, paddingHorizontal: 13.5 },
@@ -718,6 +780,8 @@ const s = StyleSheet.create({
   secimSatiri: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: renk.ayrac },
   secimMetin: { flex: 1, fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
   satir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  satirSalt: { minHeight: 34 },
+  odeyenSalt: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '65%' },
   // #1179 KK1: "Ödeyen" ve "Bölüşüm" aynı etiket (kanvas 25b: 14 px / 800).
   etiket: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin },
   odeyen: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 6, paddingRight: 10, borderRadius: 12, backgroundColor: renk.yuzey, maxWidth: '65%' },
@@ -726,6 +790,7 @@ const s = StyleSheet.create({
   kisiSec: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
   kisiAd: { flex: 1, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
   kisiPay: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin },
+  payAdedi: { fontFamily: yazi.yari, fontSize: 12, color: renk.ikincil },
   kisiGirdi: { width: 96, height: 38, paddingHorizontal: 10, borderRadius: 11, backgroundColor: renk.yuzey, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin, textAlign: 'right' },
   kisiGirdiWeb: { borderWidth: 2, borderColor: 'transparent', paddingHorizontal: 8 },
   // hitSlop ebeveyn dışına taşıyor; arka plan, `testID` ya da `collapsable={false}` eklenirse Android'de alan küçülür.
