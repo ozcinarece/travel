@@ -58,7 +58,7 @@ import { useCevrimdisi } from '@/lib/baglanti';
 import { yonelmeEkli } from '@/lib/ek';
 import { erisimOdagi } from '@/lib/erisimOdagi';
 import { kategoriEtiketi } from '@/lib/kategori';
-import { saatEkli } from '@/lib/zaman';
+import { saatEkli, saatNoktali } from '@/lib/zaman';
 import { anaV5, haritaV32, haritaV37, haritaV39, renk, yazi, yerEkleV18 } from '@/theme';
 
 import { DigerYerlerBolumu, type DigerDurumu } from './DigerYerler';
@@ -580,12 +580,18 @@ export function HaritaListe(p: Props) {
     }
     setVurgu(id);
     setKart(id);
+    // #1056 KK3 (inceleme O1): listede olup satırlarda gizli yerin tikli pini bölgeyi "Tüm {il}"e sıfırlamaz; yalnız kart açılır.
+    // #1119 KK2 (#964 KK3): seçim "Tüm {il}"e geçerken kamera da bütün yerlere sığar (hap dokunuşuyla aynı kadraj); harita ile
+    // liste ayrışmaz. Sığdırma pine kaydırmanın yerine geçer (iki kamera isteği üst üste gönderilmez).
+    if (!satirlar.some((x) => x.place_id === id) && !elle && !listede(id)) {
+      setSeciliBolge('tum');
+      sigdirAt(haplar.find((h) => h.id === 'tum')?.noktalar ?? []);
+      return;
+    }
     if (typeof y.lat === 'number' && typeof y.lng === 'number') {
       const merkez = hapMerkezi({ ...y, lat: y.lat, lng: y.lng });
       setOdak((o) => odakIstegi(o, merkez, bolgeRef.current?.zoom ?? ilkZoom, { yalnizKaydir: true }));
     }
-    // #1056 KK3 (inceleme O1): listede olup satırlarda gizli yerin tikli pini bölgeyi "Tüm {il}"e sıfırlamaz; yalnız kart açılır.
-    if (!satirlar.some((x) => x.place_id === id) && !elle && !listede(id)) setSeciliBolge('tum');
   };
 
   // Kart kapanınca seçim de kalkar (pin seçili kalıp listede karşılığı görünmesin, KK3).
@@ -1277,7 +1283,7 @@ function YerKarti33({ yer, alt, tz, listede, mesgul, ekleEtiketi, bekliyor = fal
                 {/* Kanvas: " · 18.00'e kadar · ~1 sa gezilir" 500 #5B6178; açılış da noktalı: " · bugün 09.00" (#1093 KK6). */}
                 <Text style={s.acikEk}>
                   {acik?.acik && acik.kapanis ? ` · ${saatEkli(acik.kapanis, 'yonelme', '.')} ${t('mekan.panel.kadar')}` : ''}
-                  {acik && !acik.acik && acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: acik.acilis.saat.replace(':', '.') })}` : ''}
+                  {acik && !acik.acik && acik.acilis && acik.acilis.gun !== 'sonra' ? ` · ${t(acik.acilis.gun === 'bugun' ? 'mekan.panel.acilisBugun' : 'mekan.panel.acilisYarin', { saat: saatNoktali(acik.acilis.saat) })}` : ''}
                   {acik ? ` · ${gezme}` : gezme}
                 </Text>
               </Text>

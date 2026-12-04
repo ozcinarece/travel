@@ -275,7 +275,8 @@ describe('#1093 KK4: seçili pinin kutusu (daire + ad hapı) yığın haplarına
     // (en çok 104 pt) yalnız 52 pt içinde komşulardan ≥ 26 pt uzak, seçili kutusu öbür haplara binmeyen yer yoksa gider.
     expect(seciliYakin).toBeLessThanOrEqual(5);
     expect(seciliUzun).toBeGreaterThan(0);
-    expect(gerekcesizUzun).toBe(0);    expect(yerindeBinen).toBe(0);
+    expect(gerekcesizUzun).toBe(0);
+    expect(yerindeBinen).toBe(0);
   });
 });
 
