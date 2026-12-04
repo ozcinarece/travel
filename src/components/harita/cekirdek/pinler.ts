@@ -141,8 +141,8 @@ export const KUYRUK_NOKTA_Z = 1600;
 /**
  * #1118 KK3 (kanvas `Harita_v39_Kart`, kuyruğun 6 pt koyu noktası; yeni görsel yok): uzak kaymada (> 52 pt) seçili pinin gerçek
  * konumu kalan yığın hapının altında kalmasın diye nokta ayrıca hapın üstünde çizilir. Çizgi kuyrukta, en altta kalır (kayma 0:
- * yalnız nokta). Dokunulmaz: dokunuş alttaki yığın hapına gider (iOS / web işaretçi dokunuşu geçirir; Android'de
- * `noktaninAltindakiHap`). Ekran okuyucuda yok.
+ * yalnız nokta). Dokunulmaz: dokunuş alttaki yığın hapına, hap yoksa alttaki kuyruğun sahibine gider (iOS / web işaretçi
+ * dokunuşu geçirir; Android'de işaretçi kimliğiyle `noktaninAltindakiHap`, yoksa sahibi). Ekran okuyucuda yok.
  */
 export function kuyrukNoktasiPini(pinId: string, konum: Konum): HaritaPini {
   return { id: `${KUYRUK_NOKTA_PIN_ON}${pinId}`, tur: 'kuyruk', konum, renk: haritaV39.kuyruk, kuyruk: { dx: 0, dy: 0 }, z: KUYRUK_NOKTA_Z };

@@ -708,11 +708,11 @@ export function kuyrukGeometrisi(k: { dx: number; dy: number } | undefined): { e
 }
 
 /**
- * #1057 D1: işaretçi dokunuşunun koordinatı bir kuyruğun noktasıysa (Android'de işaretçi dokunuşunun koordinatı işaretçinin
+ * #1057 D1: kimliksiz işaretçi dokunuşunun koordinatı bir `k:` kuyruğunun noktasıysa (Android'de işaretçi dokunuşunun koordinatı işaretçinin
  * konumudur) kuyruğun sahibi pin; değilse null. Kuyruğa dokunuş sahibi pine gider, gerçek konumun çevresi ölü alan olmaz.
  */
 export function kuyrukSahibi(pinler: readonly HaritaPini[], konum: Konum): string | null {
-  const k = pinler.find((p) => p.tur === 'kuyruk' && Math.abs(p.konum.lat - konum.lat) < 1e-9 && Math.abs(p.konum.lng - konum.lng) < 1e-9);
+  const k = pinler.find((p) => p.tur === 'kuyruk' && p.id.startsWith('k:') && Math.abs(p.konum.lat - konum.lat) < 1e-9 && Math.abs(p.konum.lng - konum.lng) < 1e-9);
   return k ? kuyrukSahibiId(k.id) : null;
 }
 /** `k:<pin>` → `<pin>`; kuyruk kimliği değilse aynı kimlik. */
@@ -727,7 +727,7 @@ export function kuyrukNoktasiMi(pinler: readonly HaritaPini[], konum: Konum): bo
 
 /**
  * #1118 KK3: Android'de dokunulmaz işaretçi dokunuşu alttakine geçirmez (`tappable` yalnız iOS); gerçek konum noktasına dokunuş
- * (koordinat = nokta) altındaki yığın / bölge hapına çevrilir. Hap yoksa null (dokunuş yok sayılır).
+ * (koordinat = nokta) altındaki yığın / bölge hapına çevrilir. Hap yoksa null (`Harita.native` dokunuşu kuyruğun sahibine verir).
  */
 export function noktaninAltindakiHap(pinler: readonly HaritaPini[], bolge: HaritaBolgesi | null, ekran: { genislik: number; yukseklik: number }, konum: Konum): string | null {
   if (!bolge || bolge.latDelta <= 0 || bolge.lngDelta <= 0) return null;

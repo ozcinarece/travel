@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PixelRatio, StyleSheet, View, useWindowDimensions, type ImageRequireSource } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
-import { bolgeHesapla, enYakinPin, kuyrukNoktasiMi, kuyrukSahibi, noktaninAltindakiHap, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, enYakinPin, kuyrukNoktasiMi, kuyrukSahibi, kuyrukSahibiId, noktaninAltindakiHap, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
 import { haritaStili } from './haritaStili';
 
 import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
@@ -11,6 +11,7 @@ import { izBirak } from '@/lib/hataRaporu';
 import { hareketiAzaltMi, kameraSuresi } from '@/ui/hareketTemel';
 import { GunHapiIcerigi, GunHapiUcgeni } from './GunHapi';
 import { HAP_UCGEN, gunHapiImzasi, hapCapasi, hapYerlesimi, noktaEkranX, seciciYerlesimi } from './hap';
+import { KUYRUK_NOKTA_PIN_ON, KUYRUK_PIN_ON } from './cekirdek/pinler';
 import { dokunusuIletir, isaretciPlani, pinAyni, planFarki } from './isaretciler';
 import { isaretciOpakligi, PinIcerigi, pinPngAnahtari } from './PinIcerigi';
 import { IGNE_CAPA, IGNE_CAPA_34, PIN_IKONLARI } from './pinIkonlari';
@@ -166,20 +167,31 @@ export function Harita({
   // Android'de işaretçi dokunuşunun koordinatı işaretçinin konumudur: o pin 0 px'te bulunur; ad işaretçisi de pinin
   // konumunda olduğundan aynı pine düşer (ad işaretçisinin dokunuşu yutması böylece bitti). Pin yoksa harita dokunuşu.
   // #101 KK2: bacak hapına dokunma da iletilir (`bacak:<çizgi>`); yalnız kullanıcı konumu dışarıda.
-  const dokun = (k: { latitude: number; longitude: number }, isaretci: boolean) => {
-    // #1118 KK3: gerçek konum noktası dokunulmaz; Android'de dokunuşu (koordinat = nokta) altındaki hapa çevrilir.
-    if (isaretci && kuyrukNoktasiMi(gorunen, { lat: k.latitude, lng: k.longitude })) {
-      const hap = noktaninAltindakiHap(gorunen, bolge, olcu, { lat: k.latitude, lng: k.longitude });
-      if (hap) pinBas(hap);
+  // #1118 (Ürün, PR #1124 madde 1): `k:` kuyruğu ile `kn:` noktası aynı koordinatta (gerçek konum) — koordinat ikisini ayıramaz.
+  // İşaretçi kimliği (`identifier` → olayın `id`'si; iOS ve Android) varsa karar ona göre: kuyruk → sahibi, nokta → altındaki hap
+  // (hap yoksa iOS'taki gibi alttaki kuyruğun sahibi). Kimliği olmayan işaretçide (ad işaretçisi; iOS'ta "unknown") eski koordinat kuralı.
+  const dokun = (k: { latitude: number; longitude: number }, isaretci: boolean, olayId?: string | null) => {
+    const konum = { lat: k.latitude, lng: k.longitude };
+    const kimlik = isaretci && olayId && olayId !== 'unknown' ? olayId : null;
+    // #1057 D1: kuyruk işaretçisine (çizgi dahil) dokunuş sahibi pine gider.
+    if (kimlik?.startsWith(KUYRUK_PIN_ON)) {
+      pinBas(kuyrukSahibiId(kimlik));
       return;
     }
-    // #1057 D1: kuyruk işaretçisine dokunuş (koordinat = kuyruğun noktası) sahibi pine gider.
-    const sahip = isaretci ? kuyrukSahibi(gorunen, { lat: k.latitude, lng: k.longitude }) : null;
+    // #1118 KK3: gerçek konum noktası dokunulmaz; Android'de dokunuşu (koordinat = nokta) altındaki hapa, hap yoksa iOS'taki gibi
+    // alttaki kuyruğun sahibine çevrilir.
+    if (kimlik ? kimlik.startsWith(KUYRUK_NOKTA_PIN_ON) : isaretci && kuyrukNoktasiMi(gorunen, konum)) {
+      const hedef = noktaninAltindakiHap(gorunen, bolge, olcu, konum) ?? (kimlik ? kimlik.slice(KUYRUK_NOKTA_PIN_ON.length) : null);
+      if (hedef) pinBas(hedef);
+      return;
+    }
+    // #1057 D1: kimliksiz işaretçi dokunuşu (koordinat = kuyruğun noktası) sahibi pine gider.
+    const sahip = isaretci && !kimlik ? kuyrukSahibi(gorunen, konum) : null;
     if (sahip) {
       pinBas(sahip);
       return;
     }
-    const id = enYakinPin(gorunen, bolge, olcu, { lat: k.latitude, lng: k.longitude }, undefined, (p) => p.tur === 'konum');
+    const id = enYakinPin(gorunen, bolge, olcu, konum, undefined, (p) => p.tur === 'konum');
     if (id) pinBas(id);
     else if (!isaretci) onHaritaBas?.();
   };
@@ -246,7 +258,7 @@ export function Harita({
       onPress={(e) => {
         if (e.nativeEvent.action !== 'marker-press') dokun(e.nativeEvent.coordinate, false);
       }}
-      onMarkerPress={(e) => dokun(e.nativeEvent.coordinate, true)}
+      onMarkerPress={(e) => dokun(e.nativeEvent.coordinate, true, e.nativeEvent.id)}
       // #909 KK1 · KK6: Google yerine (POI) dokunuş — `placeId`; #964 KK6–KK7: olaydaki ad ve koordinat yalnız ekranda (cevap
       // gelene kadar işaret ve kart başlığı), hiçbir yere yazılmaz.
       onPoiClick={onYerBas ? (e) => onYerBas(e.nativeEvent.placeId, { ad: poiAdi(e.nativeEvent.name), konum: e.nativeEvent.coordinate ? { lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude } : null }) : undefined}
@@ -427,6 +439,8 @@ const PngIsaretci = memo(
   function PngIsaretci({ pin: p, gorsel, onPinSuruklendi }: { pin: HaritaPini; gorsel: ImageRequireSource; onPinSuruklendi: IsaretciSuruklendi }) {
     return (
       <Marker
+        // #1118: dokunuş olayında işaretçi kimliği (`k:` / `kn:` aynı koordinatta).
+        identifier={p.id}
         coordinate={{ latitude: p.konum.lat, longitude: p.konum.lng }}
         image={gorsel}
         // #65: seçili iğnenin çapası ucu; dairelerde merkez.
@@ -495,6 +509,8 @@ function OzelIsaretciGovdesi({
   const bacak = !dokunusuIletir(p);
   return (
     <Marker
+      // #1118: dokunuş olayında işaretçi kimliği (`k:` kuyruğu ile `kn:` noktası aynı koordinatta); ad işaretçisinde yok.
+      identifier={yalnizEtiket ? undefined : p.id}
       coordinate={{ latitude: p.konum.lat, longitude: p.konum.lng }}
       pinColor={p.renk}
       title={p.tur ? undefined : p.etiket}
