@@ -526,7 +526,7 @@ describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
     expect(g.queryByLabelText('Ödeyeni seç')).toBeNull();
     const odeyen = g.getByTestId('harcama-odeyen-salt');
     expect(stil(odeyen)).not.toHaveProperty('backgroundColor');
-    expect(stil(within(odeyen).getByText('Ayşe'))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold' });
+    expect(stil(within(odeyen).getByText('Ayşe'))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold', color: '#0e1430' });
     expect(stil(within(odeyen).getByText('A'))).toMatchObject({ fontSize: 11 });
     expect(g.getByLabelText('Ödeyen, Ayşe')).toBeTruthy();
     // Alt çubuk yok.
@@ -547,6 +547,10 @@ describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
     expect(stil(within(bolusum).getByText('Eşit'))).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_800ExtraBold', color: '#4a5274' });
     expect(g.getByTestId('kisi-salt-ayse').props.accessibilityLabel).toBe('Ayşe, 275 ₺');
     expect(g.getByTestId('kisi-salt-ben').props.accessibilityLabel).toBe('Sen, 275 ₺');
+    // #1189: 25b'deki form stilleri salt-okunura sızmaz (ad 15/700, tutar 14/800 Lacivert).
+    const ayse = g.getByTestId('kisi-salt-ayse');
+    expect(stil(within(ayse).getByText('Ayşe'))).toMatchObject({ fontSize: 15, fontFamily: 'Figtree_700Bold', color: '#0e1430' });
+    expect(stil(within(ayse).getByText('275 ₺'))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold', color: '#0e1430' });
     const mert = g.getByTestId('kisi-salt-mert');
     expect(mert.props.accessibilityLabel).toBe('Mert, dahil değil');
     expect(stil(within(mert).getByText('Mert'))).toMatchObject({ color: '#6a7290', fontSize: 15, fontFamily: 'Figtree_700Bold' });
@@ -580,6 +584,42 @@ describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
     expect(g.getByLabelText('Ödeyeni seç')).toBeTruthy();
     expect(g.queryByTestId('harcama-bolusum-salt')).toBeNull();
     expect(r.getByTestId('harcama-alt-cubuk')).toBeTruthy();
+  });
+});
+
+describe('#1189 Harcama ekle: Ödeyen düğmesi ve kişi satırı (kanvas 25b)', () => {
+  const formuAc = async () => {
+    mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    const r = ciz(<HarcamaSekmesi />);
+    await waitFor(() => r.getByText('Toplam · 3 kişi'));
+    await sakinles(r.qc);
+    fireEvent.press(r.getByLabelText('Harcama ekle'));
+    await waitFor(() => r.getByLabelText('Tutar'));
+    // Paylar görünsün diye tutar gir (Eşit: 300 ₺ → 100'er).
+    fireEvent.changeText(r.getByLabelText('Tutar'), '300');
+    return r;
+  };
+  const stil = (x: { props: { [ad: string]: unknown } }) => StyleSheet.flatten(x.props.style as never) as Record<string, unknown>;
+
+  it('KK1 · KK3: Ödeyen düğmesi 44 px, köşe 12, aralık 6; avatar 26; ad 14/800 Gece; ok 12 px, çizgi 3, Gece', async () => {
+    const r = await formuAc();
+    const dugme = r.getByTestId('harcama-odeyen-dugme');
+    const d = stil(dugme);
+    expect(d.height).toBeGreaterThanOrEqual(44);
+    expect(d).toMatchObject({ height: 44, borderRadius: 12, gap: 6, paddingLeft: 9, paddingRight: 12 });
+    expect(stil(r.getByTestId('harcama-odeyen-ad'))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold', color: '#152a6b' });
+    const ok = within(dugme).UNSAFE_getByProps({ ad: 'asagi' });
+    expect(ok.props).toMatchObject({ boyut: 12, kalinlik: 3, renk: '#152a6b' });
+    expect(within(dugme).UNSAFE_getByProps({ boyut: 26 }).props).toMatchObject({ harfBoyutu: 12 });
+  });
+
+  it('KK2 · KK3: kişi satırında ad 14/800, pay 13/800 ikincil; dahil olmayan kişi soluk kalır', async () => {
+    const r = await formuAc();
+    expect(stil(r.getByTestId('kisi-ad-ayse'))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold' });
+    expect(stil(r.getByTestId('kisi-pay-ayse'))).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_800ExtraBold', color: '#4a5274' });
+    fireEvent.press(r.getByRole('checkbox', { name: 'Mert' }));
+    expect(stil(r.getByTestId('kisi-ad-mert'))).toMatchObject({ color: '#6a7290' });
+    expect(stil(r.getByTestId('kisi-pay-mert'))).toMatchObject({ color: '#6a7290' });
   });
 });
 
