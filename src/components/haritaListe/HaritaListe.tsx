@@ -32,7 +32,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { kadraj, odakIstegi } from '@/components/harita/cekirdek/kamera';
 import { googleDokunusPini, googleYeriPini, konumPini, pinBolgesi, YIGIN_PIN_ON } from '@/components/harita/cekirdek/pinler';
-import { seciliHapMerkezi, zoomDelta } from '@/components/harita/geo';
+import { kategoriSeciliKutusu, seciliHapMerkezi, zoomDelta } from '@/components/harita/geo';
 import { HaritaCekirdegi } from '@/components/harita/HaritaCekirdegi';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum, YerDokunusu } from '@/components/harita/tipler';
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
@@ -50,7 +50,7 @@ import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge
 import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from '@/features/yerler/haritadanEkle';
 import { etkinSeviye, haritaSeviyesi, listedekiPinleri, otelHapa, pinAltMetni, seviyeBicimi, seviyePinleri, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { kategoriGorunumu, onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
-import { ayrismaOlcegi, gezmeSuresiMetni, pinleriAyristir, seciliyiAyir } from '@/features/yerler/haritaV39';
+import { ayrismaOlcegi, gezmeSuresiMetni, pinleriAyristir, seciliGercekNoktasi, seciliUzakKuyrugu, seciliyiAyir, uzakKaymaKameraFarki, yiginAdiSec } from '@/features/yerler/haritaV39';
 import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
 import { basliktaDokun, geriTusu33, klavyeAcilincaHal, komsuHal, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
@@ -478,16 +478,9 @@ export function HaritaListe(p: Props) {
   // en çok 26 pt), üç–dört pin yelpaze; daha kalabalığı bölge hapı. Ölçek yalnız zoom değişince değişir: kaydırmada (ve kaydırma
   // sürerken — bölge yalnız hareket bitince gelir) yeniden hesaplanmaz, pinler titremez. Google yeri işareti ayrışmaya girmez.
   const olcek = ayrismaOlcegi(bolge, pencere.width);
+  // #1141: yığındaki yerlerin çoğunun bölgesi ("Merkez"); bölgesiz yer ilçesiyle sayılır (`yiginAdiSec`); ad yoksa yalnız sayı.
   const yiginAdi = useCallback(
-    (pinIdleri: readonly string[]) => {
-      const idler = pinIdleri.map((id) => pinYeri(id)).filter((id): id is string => !!id);
-      // Gruptaki yerlerin çoğunun bölgesi ("Merkez"); bölge yoksa ilk yerin ilçesi; o da yoksa yalnız sayı.
-      const sayac = new Map<string, number>();
-      for (const b of bolgeler) for (const id of idler) if (b.yerler.includes(id)) sayac.set(b.ad, (sayac.get(b.ad) ?? 0) + 1);
-      const enCok = [...sayac.entries()].sort((a, b) => b[1] - a[1])[0];
-      if (enCok) return enCok[0];
-      return idler.map((id) => yerler.find((y) => y.place_id === id)?.ilce?.trim()).find(Boolean) ?? '';
-    },
+    (pinIdleri: readonly string[]) => yiginAdiSec(pinIdleri.map((id) => pinYeri(id)).filter((id): id is string => !!id), bolgeler, yerler),
     [bolgeler, yerler],
   );
   // #1057 D3: seçim yığını ve hapı yeniden dağıtmaz — temel ayrışma seçimden bağımsız; seçili pin yalnız yığındaysa ayrıca çıkar.
@@ -499,13 +492,15 @@ export function HaritaListe(p: Props) {
   useEffect(() => {
     temelRef.current = temelAyrisma;
   });
-  const tumPinlerG = useMemo(() => (googlePin ? [...ayrisma.pinler, googlePin] : ayrisma.pinler), [ayrisma, googlePin]);
+  // #1118 KK3: uzak kaymada (> 52 pt) seçili pinin gerçek konum noktası kalan yığın hapının üstünde ayrıca çizilir.
+  const gercekNokta = useMemo(() => seciliGercekNoktasi(ayrisma, seciliId), [ayrisma, seciliId]);
+  const tumPinlerG = useMemo(() => [...ayrisma.pinler, ...(gercekNokta ? [gercekNokta] : []), ...(googlePin ? [googlePin] : [])], [ayrisma, gercekNokta, googlePin]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin (ve #909 Google yeri) hep çizilir.
   // #965: aynı pinler görünür kaldıkça aynı dizi — harita kaydırılınca çakışma hesabı ve işaretçi planı yeniden kurulmaz.
   const gorunurler = useAyniDizi(
     useMemo(
-      () => gorunurPinler(tumPinlerG, bolge, new Set([...(seciliId ? [seciliId, `k:${seciliId}`] : []), ...(googlePin ? [googlePin.id] : [])])),
-      [tumPinlerG, bolge, seciliId, googlePin],
+      () => gorunurPinler(tumPinlerG, bolge, new Set([...(seciliId ? [seciliId, `k:${seciliId}`] : []), ...(gercekNokta ? [gercekNokta.id] : []), ...(googlePin ? [googlePin.id] : [])])),
+      [tumPinlerG, bolge, seciliId, gercekNokta, googlePin],
     ),
   );
   // #964 KK2: hiçbir zoomda pin sayıya ya da başka biçime dönmez; çakışan adı çekirdek gizler (pin kalır).
@@ -524,6 +519,11 @@ export function HaritaListe(p: Props) {
   // çevrilir (`Harita.native` `zoomDelta`). Harita kabın eninde (web'de pencereden dar olabilir); en yalnız ref'te (#965).
   const genislik = pencere.width;
   const kapEnRef = useRef(0);
+  // #1118 KK4: seçimden sonra kameranın ortaladığı harita alanı (alt dolgu = küçük kart, en çok yarım) ve üstü örten katman.
+  const gorunurRef = useRef({ yukseklik: 0, ust: 0 });
+  useEffect(() => {
+    gorunurRef.current = { yukseklik: alan - Math.min(yukseklik.yarim, kartH), ust: ustH };
+  });
   // #1057 KK1: seçilen pin yana ayrılmışsa kamera ayrılmış konumunu ortalar (seçiliyken yığına girmeyen hali; ölçek aynı).
   const hapMerkezi = useCallback(
     (y: HaritaListeYeri & Konum): Konum => {
@@ -532,7 +532,17 @@ export function HaritaListe(p: Props) {
       const derecePx = b ? b.lngDelta / en : zoomDelta(ilkZoom) / (Platform.OS === 'web' ? 256 : en);
       // #1057 K3: hazır temel ayrışmadan (yeniden hesap yok); yalnız seçim adımı (yığındaysa çıkış) uygulanır.
       const kimlik = `o:${y.place_id}`;
-      const ayrilmis = seciliyiAyir(temelRef.current, kimlik).pinler.find((x) => x.id === kimlik)?.konum;
+      const secimli = seciliyiAyir(temelRef.current, kimlik);
+      // #1118 KK4: uzak kaymada (> 52 pt) kamera yerin gerçek konumuna ortalanır; seçili görünüm ekrana sığmazsa en az kadar kayar.
+      const uzak = seciliUzakKuyrugu(secimli, kimlik)?.kuyruk;
+      if (uzak) {
+        // Seçimle küçük kart açılır: harita alt dolgusu kart kadar (en çok yarım), üstü arama + çip katmanı örter.
+        const g = gorunurRef.current;
+        const f = uzakKaymaKameraFarki(uzak, kategoriSeciliKutusu({ hapMetin: y.ad }), { genislik: en, yukseklik: g.yukseklik, ust: g.ust });
+        // Enlemin pikseli boylamınkinin cos(enlem) katı (Mercator; `pinleriAyristir` ile aynı).
+        return { lat: y.lat - f.dy * derecePx * Math.cos((y.lat * Math.PI) / 180), lng: y.lng + f.dx * derecePx };
+      }
+      const ayrilmis = secimli.pinler.find((x) => x.id === kimlik)?.konum;
       return seciliHapMerkezi(ayrilmis ?? { lat: y.lat, lng: y.lng }, { hapMetin: y.ad }, derecePx);
     },
     [genislik, ilkZoom],

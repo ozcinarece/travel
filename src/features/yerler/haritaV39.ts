@@ -1,7 +1,7 @@
 // #1057 Harita v39 (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39` HARİTA): Yer ekle ve sihirbaz haritasında çakışan
 // pinlerin yana ayrılması (KK1) ve küçük kartın satırları (KK3). Saf hesap: ekran ölçeği görünen bölgeden, kayma pt cinsinden;
 // eldeki listeden ve kendi konum verimizden. Google isteği yok, saklanan bir şey yok.
-import { kuyrukPini, yiginPini } from '@/components/harita/cekirdek/pinler';
+import { kuyrukNoktasiPini, kuyrukPini, yiginPini } from '@/components/harita/cekirdek/pinler';
 import { BOLGE_KUME_YUKSEKLIK, bolgeKumeGenisligi, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliKutusu, pinKutusu } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
@@ -577,6 +577,53 @@ export function pinleriAyristir(o: {
 /** #1077 KK3: adsız yığın hapının metni ("· 6" değil; sayı dairesinin yanında "yer" → "6 yer"). */
 export const yiginAdsizMetni = () => t('kesfet.v39.yiginAdsiz');
 
+/**
+ * #1141: yığın hapının adı ("Merkez"), yığındaki yerlerin bulunduğu bölgeden. Yığındaki her yer bir oy verir: bir bölgedeyse o
+ * bölgenin adına, hiçbir bölgede değilse (#975 ince grup, "Tüm {il}"de kalan yer) kendi ilçesine; ilçesiz yer oy vermez. En çok
+ * oy alan ad seçilir; eşitlikte önce şehir merkezi ("Merkez" adı: Merkez bölgesi ya da bölgesiz Merkez ilçesi), sonra bölge sırası
+ * (`bolgeler`), sonra en önemli yer (`no`). Hiç ad yoksa boş (#1077 KK3: "N yer").
+ * Önceden yalnız bölgedeki yerler sayılıyor, hiçbiri bölgede değilse yığının İLK pininin ilçesi alınıyordu (pin sırası `no`).
+ * Merkezdeki yığına sırası önde olan başka ilçeli bir il satırı girince (ör. bolu.json #6 "Mengen", kanvasta merkezde) hap o
+ * ilçenin adını alıyordu; yer listeye eklenince (tikli) yığından çıktığı için ad, gezide o yerin olup olmamasına göre
+ * değişiyordu ("5 Merkez" ↔ "6 Mengen"). Artık her yer sayılır; tek bir yer çoğunluğu çevirmez, sıra adı belirlemez.
+ */
+export function yiginAdiSec(
+  yerIdleri: readonly string[],
+  bolgeler: readonly { ad: string; yerler: readonly string[] }[],
+  yerler: readonly { place_id: string; ilce: string | null; no: number }[],
+): string {
+  const bolgesi = new Map<string, number>();
+  bolgeler.forEach((b, i) => {
+    for (const id of b.yerler) if (!bolgesi.has(id)) bolgesi.set(id, i);
+  });
+  const yerIle = new Map(yerler.map((y) => [y.place_id, y] as const));
+  type Oy = { ad: string; n: number; sira: number; no: number };
+  const oylar = new Map<string, Oy>();
+  for (const id of yerIdleri) {
+    const bi = bolgesi.get(id);
+    const y = yerIle.get(id);
+    const ad = bi !== undefined ? bolgeler[bi].ad : (y?.ilce ?? '').trim();
+    if (!ad) continue;
+    const anahtar = ad.toLocaleLowerCase('tr');
+    const sira = bi ?? Number.POSITIVE_INFINITY;
+    const no = y?.no ?? Number.POSITIVE_INFINITY;
+    const o = oylar.get(anahtar);
+    if (!o) oylar.set(anahtar, { ad, n: 1, sira, no });
+    else {
+      o.n += 1;
+      // Bölge adıyla ilçe adı aynıysa ("Merkez") bölgenin yazımı kalır.
+      if (bi !== undefined && sira < o.sira) o.ad = ad;
+      o.sira = Math.min(o.sira, sira);
+      o.no = Math.min(o.no, no);
+    }
+  }
+  const once = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
+  const merkezAnahtari = t('kesfet.v24.merkez').toLocaleLowerCase('tr');
+  const merkezde = (o: Oy) => (o.ad.toLocaleLowerCase('tr') === merkezAnahtari ? 0 : 1);
+  const [ilk] = [...oylar.values()].sort((a, b) => b.n - a.n || merkezde(a) - merkezde(b) || once(a.sira, b.sira) || once(a.no, b.no));
+  return ilk?.ad ?? '';
+}
+
 function yiginPin(kimlik: string, konum: Konum, ad: string, n: number, adsiz: boolean): HaritaPini {
   // Adsız hap ekran okuyucuda yalnız sayıyla ("6 yer, yakınlaştırmak için dokun"); "yer, 6 yer" değil.
   return yiginPini({ kimlik, konum, ad: adsiz ? yiginAdsizMetni() : ad, sayi: n, erisim: adsiz ? t('kesfet.v18.kumeEtiket', { n }) : t('kesfet.v32.kumeEtiket', { ad, n }) });
@@ -650,20 +697,52 @@ export function seciliyiAyir(a: Ayrisma, seciliId: string | null | undefined): A
         );
       return hapAdaylari.get(y);
     };
+    // #1118 KK1: hap seçili kutuya binmeden yer bulamıyorsa, seçili kutuya en çok 4 pt (`SECILI_HAP_ORTUSME_EN_COK`, #1099)
+    // binen, öbür pinlere ve haplara binmeyen en az örtüşen yeri (eşitse hapın en kısa kayması).
+    const payliHapAdaylari = new Map<Kayma, Nokta | undefined>();
+    const payliHapAdayi = (y: Kayma) => {
+      if (!payliHapAdaylari.has(y)) {
+        let en: Nokta | undefined;
+        let enD = Infinity;
+        let enKayma = Infinity;
+        for (const h of SECIM_HAP_KAYMALARI) {
+          const n = { x: ilkYer.x + h.x, y: ilkYer.y + h.y };
+          const hk = hapKutusu(n, ad);
+          const d = ortusmeDerinligi(seciliKutu(y), hk);
+          const kayma = Math.hypot(h.x, h.y);
+          if (d > SECILI_HAP_ORTUSME_EN_COK || d > enD || (d === enD && kayma >= enKayma) || digerKutular.some((x) => kutuCakisir(x, hk))) continue;
+          en = n;
+          enD = d;
+          enKayma = kayma;
+        }
+        payliHapAdaylari.set(y, en);
+      }
+      return payliHapAdaylari.get(y);
+    };
     // Komşulardan 26 pt uzak yer yoksa (seçim öbür pinleri kaydırmaz, D3) en az binen aday: en yakın komşusu en uzak olan.
     const enIyi = (adaylar: readonly Kayma[]) => adaylar.reduce<Kayma | undefined>((en, y) => (en && enYakin(yer(secili, en)) >= enYakin(yer(secili, y)) ? en : y), undefined);
     const hapsiz = (y: Kayma) => !engelKutulari.some((h) => kutuCakisir(h, daireKutusu(yer(secili, y))));
     // #1101 KK1 · KK4: yakından uzağa — 26 pt, 39 / 52 pt, sonra 65–104 pt (`KAYMA_EN_COK`).
     const yakin = seciliOnce([...yonler, ...GENIS_KAYMALAR]);
     const tum = [...yakin, ...UZAK_KAYMALAR];
-    const ilk = (kaymalar: readonly Kayma[], kosul: (y: Kayma) => boolean) => kaymalar.find((x) => bosMu(yer(secili, x)) && kosul(x) && hapAdayi(x));
-    // Sıra: komşulardan ≥ 26 pt uzak adaylar arasında önce hiçbir hapa ve otele binmeyen, sonra sabit engellere binmeyen; 52 pt
-    // içinde yoksa 104 pt'ye kadar. En son (yalnız yığın hapına binen) herhangi bir boş yer.
+    const ilk = (kaymalar: readonly Kayma[], kosul: (y: Kayma) => boolean, hapi: (y: Kayma) => Nokta | undefined = hapAdayi) =>
+      kaymalar.find((x) => bosMu(yer(secili, x)) && kosul(x) && hapi(x));
+    // #1118 KK1 — sıra (komşulardan ≥ 26 pt uzak adaylar; otel ve v32 bölge hapı her adımda engel, `sabitTemiz`):
+    // 1. 52 pt içinde temiz yer: kalan yığın hapı seçili kutuya binmeden yer bulur (önce hiçbir hapa binmeyen, sonra yalnız öbür
+    //    yığın haplarına binen; onlar `haplariSeciliden` ile kayar).
+    // 2. 52 pt içinde kalan yığın hapı seçili kutuya en çok 4 pt binen yer (#1099 payı; seçili pin üstte).
+    // 3. 65–104 pt halkası (aynı iki koşul). En son (yalnız yığın hapına binen) herhangi bir boş yer.
     const secim =
-      ilk(yakin, kutuTemiz) ?? ilk(yakin, sabitTemiz) ?? ilk(UZAK_KAYMALAR, kutuTemiz) ?? ilk(UZAK_KAYMALAR, sabitTemiz) ?? ilk(tum, () => true);
+      ilk(yakin, kutuTemiz) ??
+      ilk(yakin, sabitTemiz) ??
+      ilk(yakin, kutuTemiz, payliHapAdayi) ??
+      ilk(yakin, sabitTemiz, payliHapAdayi) ??
+      ilk(UZAK_KAYMALAR, kutuTemiz) ??
+      ilk(UZAK_KAYMALAR, sabitTemiz) ??
+      ilk(tum, () => true);
     if (secim) {
       k = secim;
-      hapYeri = hapAdayi(secim)!;
+      hapYeri = hapAdayi(secim) ?? payliHapAdayi(secim)!;
     } else {
       // D3: hap seçili kutuya binmeyen bir yer bulamıyorsa yerinde kalır; seçili pin ona binmeyen, komşulardan ≥ 26 pt uzak bir yön
       // arar (#1101: 104 pt'ye kadar). O da yoksa en az binen aday (hap kayarak ya da yerinde).
@@ -878,6 +957,60 @@ function seciliyiHaptanCek(a: Ayrisma, pinler: HaritaPini[], secili: HaritaPini,
   return secim.dx === 0 && secim.dy === 0 ? yeni : [kuyrukPini(secili.id, gercekKonum, secim), ...yeni];
 }
 const pinlerdeki = (pinler: readonly HaritaPini[], id: string) => pinler.find((p) => p.id === id)!;
+
+/** #1118: seçili pinin kuyruğu 52 pt'yi (`HALKA_EN_COK_KAYMA`) aşıyorsa o kuyruk (uzak kayma); değilse null. */
+export function seciliUzakKuyrugu(a: Ayrisma, seciliId: string | null | undefined): HaritaPini | null {
+  if (!seciliId) return null;
+  const k = a.pinler.find((p) => p.id === `k:${seciliId}`);
+  return k?.kuyruk && Math.hypot(k.kuyruk.dx, k.kuyruk.dy) > HALKA_EN_COK_KAYMA + 0.05 ? k : null;
+}
+
+/**
+ * #1118 KK3: uzak kaymada seçili pinin gerçek konum noktası (`kuyrukNoktasiPini`, yığın hapının üstünde). Kayma ≤ 52 pt ise null:
+ * nokta pinin yanında, kuyruk olduğu gibi.
+ */
+export function seciliGercekNoktasi(a: Ayrisma, seciliId: string | null | undefined): HaritaPini | null {
+  const k = seciliUzakKuyrugu(a, seciliId);
+  return k && seciliId ? kuyrukNoktasiPini(seciliId, k.konum) : null;
+}
+
+/** #1118 KK4: kamera ortalanınca seçili görünüm ekran kenarlarından en az bu kadar (pt) içeride kalır (#1006 ile aynı pay). */
+export const KAMERA_KENAR_PAYI = 16;
+
+/**
+ * #1118 KK4: bir eksende kameranın gerçek konumdan farkı (pt). `d`: pinin kayması; `once` / `sonra`: kutunun pine göre iki yanı
+ * (sol / sağ ya da üst / alt); `r`: dairenin yarıçapı; `az`..`cok`: kameranın merkezine göre görünür aralık (kenar payı içeride).
+ * Önce tam gerçek konum (0); kutu sığmıyorsa en az kayma; gerçek konum ve daire her durumda aralıkta.
+ */
+function eksenFarki(d: number, once: number, sonra: number, r: number, az: number, cok: number): number {
+  const kutuAz = d + sonra - cok;
+  const kutuCok = d - once - az;
+  const hedef = kutuAz <= kutuCok ? Math.min(Math.max(0, kutuAz), kutuCok) : d + (sonra - once) / 2 - (az + cok) / 2;
+  const enAz = Math.max(-cok, d + r - cok);
+  const enCok = Math.min(-az, d - r - az);
+  if (enAz > enCok) return (enAz + enCok) / 2;
+  return Math.min(Math.max(hedef, enAz), enCok);
+}
+
+/**
+ * #1118 KK4: uzak kaymada kamera yerin gerçek konumuna ortalanır (kaymış pine değil). Sonuç: merkezin gerçek konumdan farkı (pt;
+ * `dx` doğu +, `dy` güney +); 0 = tam gerçek konum. Seçili görünüm (`kategoriSeciliKutusu`: daire + ad hapı) görünür alana
+ * (kenarlarda 16 pt) sığmıyorsa merkez en az kadar kayar; gerçek konum ve pinin dairesi her durumda görünür alanda kalır (ikisiyle
+ * birlikte sığmayan uzun adın ucu kenardan taşabilir; ad kartta yazılı). Görünür alan: yatayda ekran eni; dikeyde kameranın
+ * ortaladığı harita alanı (`yukseklik`, alt dolgu = kart düşülmüş) eksi üstte haritayı örten arama + çip katmanı (`ust`).
+ */
+export function uzakKaymaKameraFarki(
+  kayma: { dx: number; dy: number },
+  kutu: { sol: number; sag: number; yari: number },
+  gorunur: { genislik: number; yukseklik?: number; ust?: number },
+): { dx: number; dy: number } {
+  const yariEn = gorunur.genislik / 2 - KAMERA_KENAR_PAYI;
+  const dx = eksenFarki(kayma.dx, kutu.sol, kutu.sag, kutu.sol, -yariEn, yariEn);
+  if (!gorunur.yukseklik || gorunur.yukseklik <= 0) return { dx, dy: 0 };
+  const yariBoy = gorunur.yukseklik / 2;
+  const dy = eksenFarki(kayma.dy, kutu.yari, kutu.yari, kutu.yari, (gorunur.ust ?? 0) - yariBoy + KAMERA_KENAR_PAYI, yariBoy - KAMERA_KENAR_PAYI);
+  return { dx, dy };
+}
 
 // ---------------------------------------------------------------- KK3 dolu küçük kart
 

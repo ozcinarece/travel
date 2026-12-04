@@ -16,8 +16,9 @@ import { expect, test, type CDPSession, type Locator, type Page } from '@playwri
 import tr from '../../src/i18n/tr.json';
 import { Atla, Kayit, varsaDokun } from './kayit';
 import { TELEFON } from './cihaz';
+import { onerilerdenEkle } from './oneriEkle';
 import { betikleriKur } from './tarayici';
-import { eklemeSonucu, gunKartiDeseni, hedefUst, sayfaHali, yerSayisi } from './yardimcilar.mjs';
+import { eklemeSonucu, gunKartiDeseni, hedefUst, sayfaHali } from './yardimcilar.mjs';
 
 const ADRES = process.env.TK_ADRES ?? '';
 const CIKTI = path.resolve(process.env.TK_CIKTI ?? 'test-kullanicisi-cikti');
@@ -177,48 +178,12 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
   // #1021 (koşu 6): not, denenen satır sayısını yazıyordu ("3 yer eklendi"); gezide 1 yer vardı. Sayı artık alt çubuğun
   // "N yer"inden (gezideki gerçek yer sayısı); her dokunuştan sonra artması beklenir. Alt sayfa kısayken satırlar alt çubuğun
   // arkasında kalıyordu: önce satır görünene kadar tutamağa dokunulur (kısa → yarım → tam).
+  // #1144 (koşu 8): satır kullanıcının yoluyla getirilir ve ekrandaki noktaya dokunulur; scrollIntoViewIfNeeded (ve locator.tap)
+  // taşması gizli kabı kaydırıp kullanıcının göremeyeceği bir düzen kuruyordu. Döngü `oneriEkle.ts`'te; web uçtan uca testi
+  // (e2e/sihirbazEkle1144.spec.ts) aynısını taklit Supabase'e karşı koşar. Eksik kalırsa hata metni nedenleri de sayar.
   await k.adim('2-kur', 'Önerilerden 3 yer ekle', async () => {
-    const cubuk = page.getByTestId('plan-cubugu-v24').filter({ visible: true }).first();
-    const sayi = async () => yerSayisi(await cubuk.innerText({ timeout: 2_000 }).catch(() => ''), tr.sihirbaz.onerilenler.ozetYer);
-    // Eklenmemiş öneri satırları (eklenen satırda kategori dairesi yerine tik dairesi çizilir).
-    const adaylar = page.locator('[data-testid^="satir-"]:has([data-testid^="kategori-dairesi-"])').filter({ visible: true });
-    await adaylar.first().waitFor({ timeout: 30_000 });
-    const tutamak = page.getByTestId('v33-tutamak').filter({ visible: true }).first();
-    // Sayfa kısa açılır; tutamak dokunuşu kısa → yarım → tam (tamken yarıma iner). Bütün adımda en çok iki dokunuş: tama
-    // varıldıktan sonra bir daha dokunulup sayfa küçültülmez.
-    let tutamakDokunusu = 0;
-    /** Satırın tamamı alt çubuğun üstünde mi; değilse önce kaydırılır, yetmezse sayfa büyütülür. */
-    const satiriGoster = async (satir: Locator) => {
-      for (;;) {
-        await satir.scrollIntoViewIfNeeded({ timeout: 2_000 }).catch(() => undefined);
-        const b = await satir.boundingBox();
-        const cubukUst = (await cubuk.boundingBox())?.y ?? 844;
-        if (b && b.y >= 0 && b.y + b.height <= cubukUst) return true;
-        if (tutamakDokunusu >= 2 || !(await varsaDokun(tutamak))) return false;
-        tutamakDokunusu += 1;
-        await bekle(700);
-      }
-    };
-    await satiriGoster(adaylar.first());
-    const once = await sayi();
-    const oneri = await adaylar.count();
-    const hedef = Math.min(3, oneri);
-    let atla = 0;
-    for (let deneme = 0; deneme < hedef + 3 && (await sayi()) - once < hedef && atla < (await adaylar.count()); deneme += 1) {
-      const onceki = await sayi();
-      // Her satır dokunmadan önce alt çubuğun üstüne getirilir (çubuğun arkasındaki satıra dokunuş başka öğeye gider).
-      if (!(await satiriGoster(adaylar.nth(atla)))) {
-        atla += 1;
-        continue;
-      }
-      const ekle = adaylar.nth(atla).getByRole('button', { name: kalip(tr.ilOneri.ekle) });
-      const artti = () => expect.poll(sayi, { timeout: 10_000 }).toBeGreaterThan(onceki);
-      const sonuc = deneme === 0 ? k.olc(() => ekle.tap({ timeout: 5_000 }), artti) : ekle.tap({ timeout: 5_000 }).then(artti);
-      // Eklenmeyen satır (dokunulamadı ya da sayı artmadı) bir daha denenmez; sonraki satıra geçilir.
-      if (!(await sonuc.then(() => true, () => false))) atla += 1;
-      await bekle(300);
-    }
-    const s = eklemeSonucu({ hedef, once, sonra: await sayi(), oneri });
+    const d = await onerilerdenEkle(page, { ilkDokunus: (dokun, artti) => k.olc(dokun, artti) });
+    const s = eklemeSonucu(d);
     if (!s.tamam) throw new Error(s.metin);
     return s.metin;
   });
