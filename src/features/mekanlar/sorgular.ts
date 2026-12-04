@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryState } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { cantamiEtkiler, ortagiEtkiler, type CantaMaddesi } from '@/features/canta/canta';
@@ -147,6 +147,17 @@ export function useMekanlariYenile() {
 }
 
 /**
+ * #1155 KK1: süzgeçsiz gelen silme olayı bu seyahatin önbelleğindeki bir satırı mı siliyor? Olay yalnız birincil anahtarı
+ * taşır. Önbellekte o liste yoksa ya da kimlik gelmediyse hayır (yenilenecek bir şey yok). Liste o an okunuyorsa, dönen yanıt
+ * silinen satırı taşıyabileceği için evet.
+ */
+export function silinenBuSeyahatte(durum: QueryState<{ id: string }[]> | undefined, id: unknown): boolean {
+  if (!durum || typeof id !== 'string') return false;
+  if (durum.fetchStatus === 'fetching') return true;
+  return !!durum.data?.some((s) => s.id === id);
+}
+
+/**
  * PRD §5.5 / 3.4 KK8: seyahat açıkken places, stops, days, members Realtime aboneliği;
  * her değişiklikte ilgili sorgu yenilenir (2 sn içinde ekran güncellenir).
  */
@@ -159,11 +170,26 @@ export function useSeyahatCanli(seyahatId: string | undefined) {
     const yenile = (...anahtarlar: string[]) => () => {
       for (const a of anahtarlar) qc.invalidateQueries({ queryKey: [a, seyahatId] });
     };
+    // #1155: places, stops ve days silmesi süzgeçli abonelikle gelmez (replica identity varsayılan: `old` yalnız `id` taşır,
+    // `trip_id` süzgeci eşleşemez). Ekleme ve güncelleme süzgeçli kalır; silme süzgeçsiz dinlenir ve yalnız kimlik bu
+    // seyahatin önbelleğindeyse ilgili sorgular yenilenir (başka gezinin silmesi istek doğurmaz).
+    const silinince =
+      (tablo: string, ...anahtarlar: string[]) =>
+      (olay: { old?: { id?: unknown } | null }) => {
+        if (silinenBuSeyahatte(qc.getQueryState<{ id: string }[]>([tablo, seyahatId]), olay.old?.id)) yenile(...anahtarlar)();
+      };
+    const suzgec = `trip_id=eq.${seyahatId}`;
     const kanal = supabase
       .channel(`seyahat:${seyahatId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'places', filter: `trip_id=eq.${seyahatId}` }, yenile('mekanlar', 'sohbet-degisiklikler'))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stops', filter: `trip_id=eq.${seyahatId}` }, yenile('duraklar', 'sohbet-degisiklikler'))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'days', filter: `trip_id=eq.${seyahatId}` }, yenile('gunler', 'sohbet-degisiklikler'))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'places', filter: suzgec }, yenile('mekanlar', 'sohbet-degisiklikler'))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'places', filter: suzgec }, yenile('mekanlar', 'sohbet-degisiklikler'))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'stops', filter: suzgec }, yenile('duraklar', 'sohbet-degisiklikler'))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'stops', filter: suzgec }, yenile('duraklar', 'sohbet-degisiklikler'))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'days', filter: suzgec }, yenile('gunler', 'sohbet-degisiklikler'))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'days', filter: suzgec }, yenile('gunler', 'sohbet-degisiklikler'))
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'places' }, silinince('mekanlar', 'mekanlar', 'duraklar', 'sohbet-degisiklikler'))
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'stops' }, silinince('duraklar', 'duraklar', 'sohbet-degisiklikler'))
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'days' }, silinince('gunler', 'gunler', 'duraklar', 'sohbet-degisiklikler'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'stays', filter: `trip_id=eq.${seyahatId}` }, yenile('konaklamalar', 'sohbet-degisiklikler'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter: `trip_id=eq.${seyahatId}` }, yenile('uyeler', 'sohbet-degisiklikler'))
       // #141 KK3: oylar.
