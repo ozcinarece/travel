@@ -174,3 +174,27 @@ export function hataSiniriHatasi(konsol, baslikGorunur) {
   if (satir) return `hata sınırı: ${satir.split('\n')[0].slice(0, 200)}`;
   return baslikGorunur ? 'hata sınırı: sayfada hata başlığı (genel.hataBaslik)' : null;
 }
+
+/**
+ * #1056 KK4 (kapanış kanıtı): sihirbaz haritasında "Tüm {il}" ≥ `enAzYer` yer ve en az `enAzIlce` ilçeden yer. Sayı hapın
+ * metninden ("Tüm Bolu · 46", tr.json `kesfet.v24.tumIl`; hap sayısı = liste sayısı, #1049); ilçeler listede okunan satırların
+ * kimliğinden, il listesi dosyasının (`icerik/iller/<il>.json`, kendi içeriğimiz) `ilce` alanıyla. Not yalnız sayı taşır (yer
+ * adı ya da kimlik yok). Listede okunan satır hapın sayısından azsa (sanal liste sonuna kadar okunamadı) notta yazar; ilçe şartı
+ * okunan satırlardan karşılanmıyorsa adım hata verir.
+ * @param {{ hapMetni: string; sablon: string; il: string; satirlar: readonly string[]; ilceler: ReadonlyMap<string, string | null>; enAzYer?: number; enAzIlce?: number }} o
+ *   hapMetni: "Tüm {il}" hapının görünen metni; sablon: tr.json `kesfet.v24.tumIl`; satirlar: listede okunan satır kimlikleri
+ * @returns {{ tamam: boolean; metin: string; sayi: number | null; ilce: number }}
+ */
+export function tumIlKaniti({ hapMetni, sablon, il, satirlar, ilceler, enAzYer = 20, enAzIlce = 4 }) {
+  const m = new RegExp(`^${sablonDeseni(sablon, { il: kacis(il), n: '(\\d+)' })}$`).exec((hapMetni ?? '').trim());
+  const tekil = [...new Set(satirlar)];
+  const ilce = new Set(tekil.map((id) => ilceler.get(id)).filter(Boolean)).size;
+  const bilinmeyen = tekil.filter((id) => !ilceler.has(id)).length;
+  if (!m) return { tamam: false, metin: `Tüm ${il} hapı okunamadı; listede ${tekil.length} yer, ${ilce} ilçe`, sayi: null, ilce };
+  const sayi = Number(m[1]);
+  const eksik = tekil.length < sayi ? `; listede ${tekil.length} satır okunabildi` : '';
+  const bilinmez = bilinmeyen ? ` (${bilinmeyen} satırın ilçesi il dosyasında yok)` : '';
+  const ozet = `Tüm ${il} · ${sayi}: ${ilce} ilçeden yer${bilinmez}${eksik}`;
+  const sorun = [sayi < enAzYer ? `${enAzYer} yerden az` : null, ilce < enAzIlce ? `${enAzIlce} ilçeden az` : null].filter(Boolean);
+  return { tamam: sorun.length === 0, metin: sorun.length ? `KK4: ${sorun.join(', ')} · ${ozet}` : ozet, sayi, ilce };
+}
