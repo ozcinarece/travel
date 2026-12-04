@@ -33,8 +33,10 @@ export function PlanHaritasi(p: {
   merkez: Konum;
   pinler: HaritaPini[];
   cizgiler: HaritaCizgisi[];
-  /** Kadraj noktaları; boşsa `merkez` zoom 13. */
+  /** Kadraj noktaları; boşsa `merkez` ve `zoom` (verilmezse 13). */
   noktalar: Konum[];
+  /** #1142: nokta yokken açılış zoom'u (şehir konumu bulunamayınca yedek merkezin ülke ölçeği). */
+  zoom?: number;
   onPress: () => void;
   /** KK3: sol üstte gün lejantı. */
   lejant?: { id: string; renk: string; etiket: string }[];
@@ -43,9 +45,12 @@ export function PlanHaritasi(p: {
     <View style={[s.harita, { height: p.boy }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('planV13.haritayiAc')} onPress={p.onPress} style={StyleSheet.absoluteFill}>
         <HaritaCekirdegi
+          // #1142: harita `merkez`i yalnız açılışta okur; nokta kalmayınca (son durak çıktı) kamera eski kadrajda kalmasın diye
+          // harita merkezde, zoom 13'te yeniden kurulur.
+          key={p.noktalar.length > 0 ? 'kadraj' : `merkez:${p.merkez.lat},${p.merkez.lng}:${p.zoom ?? 13}`}
           statik
           merkez={p.merkez}
-          zoom={13}
+          zoom={p.zoom ?? 13}
           katmanlar={[{ ad: 'gunDuraklari', pinler: p.pinler }, { ad: 'gunCizgisi', cizgiler: p.cizgiler }]}
           kadraj={kadraj(p.noktalar, p.lejant?.length ? 48 : 24, 24)}
         />

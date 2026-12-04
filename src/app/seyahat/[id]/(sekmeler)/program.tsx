@@ -63,7 +63,7 @@ import { GUN_GERI_AL_MS, gunGeriAlMetni, gunMenusuAciklamasi, gunMenusuBasligi }
 import { bosGunMetni, cagiriyorMetni, davetiyeKartGunleri, hazirCubuklari, hazirTarihSatiri } from '@/features/plan/planHazir';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
-import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, yuzRengiV13 } from '@/features/plan/genelBakis';
+import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, gundekiDurakSayisi, yuzRengiV13 } from '@/features/plan/genelBakis';
 import { cekmeceAltSatiri, gezdimEylemi, yarinAltSatiri, yarinHedefi, yolAltSatiri } from '@/features/gezi/durakCekmecesi';
 import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
 import { useGuneEkle } from '@/features/gezi/bugunEkle';
@@ -692,7 +692,7 @@ function ProgramSekmesi({
             ),
         }))
     : [];
-  const menuDurakSayisi = menuGun ? duraklar.filter((d) => d.day_id === menuGun.id).length : 0;
+  const menuDurakSayisi = menuGun ? gundekiDurakSayisi(duraklar, mekanlar, menuGun.id) : 0;
 
   // #140 KK10 "Gerideyiz": yalnız konum açıkken. Buradaysan gerçek varış (arrived_at), yoldaysan şu an + kalan yol (kuş uçuşu
   // kestirimi, seçilen mod). "Saatleri kaydır": önceki durağın ayrılışı (ilk durakta günün başlangıcı) geri çekilir.
@@ -1511,7 +1511,7 @@ function ProgramSekmesi({
   // KK3: her günün rotası kendi renginde (kuş uçuşu, Google'a istek yok); lejant yalnız durağı olan günler.
   const genelHarita = useMemo(() => genelHaritaVerisi({ gunler, duraklar, mekanlar }), [gunler, duraklar, mekanlar]);
   const genelKartlar = siraliGunler.map((g) => {
-    const o = gunKartiOzeti(g, verisi.tempolar.get(g.id), duraklar.filter((d) => d.day_id === g.id).length);
+    const o = gunKartiOzeti(g, verisi.tempolar.get(g.id), gundekiDurakSayisi(duraklar, mekanlar, g.id));
     return { id: g.id, renk: gunRengi(g.index), baslik: gunBasligiV13(g), alt: o.bos ? '' : o.hepsiAtlandi ? t('plan.hepsiAtlandi') : gunKartiAlt(o), oran: o.oran, bos: o.bos };
   });
   const gunDetayiniAc = (gunId: string) => {
@@ -1612,7 +1612,7 @@ function ProgramSekmesi({
 
   // ---------------------------------------------------------------- #667 KK1: "Planın hazır" tam ekranı
   const hazirAcik = planHazirAcik && gunler.length > 0;
-  const hazirGunleri = hazirCubuklari(gunler, verisi.tempolar, (gunId) => duraklar.filter((d) => d.day_id === gunId).length);
+  const hazirGunleri = hazirCubuklari(gunler, verisi.tempolar, (gunId) => gundekiDurakSayisi(duraklar, mekanlar, gunId));
   // KK2: linki açan kişide (web davet sayfası, önizleme görseli) aynı kart: çubukların sayıları sunucuya (yalnız değişince).
   useDavetiyeKartiniYaz(seyahat.id, davetiyeKartGunleri(hazirGunleri), !verisi.matrisYukleniyor && !verisi.rotaYukleniyor);
   // Davet eden: oturumdaki üye (yüz rengi üye sırasından, genel bakıştaki yüzlerle aynı); adı yoksa satır yok.
@@ -1697,6 +1697,7 @@ function ProgramSekmesi({
         <PlanHaritasi
           boy={GENEL_HARITA_BOY}
           merkez={genelHarita.noktalar[0] ?? haritaAcilis.merkez}
+          zoom={haritaAcilis.zoom}
           pinler={genelHarita.pinler}
           cizgiler={genelHarita.cizgiler}
           noktalar={genelHarita.noktalar}
