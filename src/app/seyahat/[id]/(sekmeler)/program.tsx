@@ -506,6 +506,8 @@ function ProgramSekmesi({
         sira: guncellemeler,
         yazilinca: () => {
           sonYazilan.current = imza;
+          // Önceki başarısız sıra yazımının bandı, başarılı yazımda kalkar.
+          setHata((h) => (h === t('program.hata') ? null : h));
           otomatikSirayiIsle(seyahat.id, gunId, oncekiSira, oncekiSira.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key })));
         },
       })

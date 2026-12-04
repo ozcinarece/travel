@@ -19,6 +19,10 @@ begin
   if p_gun is null or jsonb_typeof(p_sira) is distinct from 'array' then
     raise exception 'geçersiz istek' using errcode = '22023';
   end if;
+  -- Gün RLS ile görünmüyorsa (üye değil) yetki hatası.
+  if not exists (select 1 from public.days d where d.id = p_gun) then
+    raise exception 'yetki yok' using errcode = '42501';
+  end if;
   beklenen := jsonb_array_length(p_sira);
   if beklenen = 0 then
     return;
@@ -28,10 +32,6 @@ begin
     where x.id is null or x.order_key is null or x.order_key = ''
   ) then
     raise exception 'geçersiz istek' using errcode = '22023';
-  end if;
-  -- Gün RLS ile görünmüyorsa (üye değil) yetki hatası.
-  if not exists (select 1 from public.days d where d.id = p_gun) then
-    raise exception 'yetki yok' using errcode = '42501';
   end if;
 
   update public.stops s set order_key = x.order_key
