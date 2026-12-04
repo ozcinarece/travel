@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import { gormenTur, muzeMi, oneCikanlar } from '@/features/yerler/filtre';
+import { gormenTur, kategoriyeUyar, muzeMi, oneCikanlar } from '@/features/yerler/filtre';
 import { birKezDene, hafifOnbellek, oneriSirala, yakinYerler, type HafifYer, type OneriCipi } from '@/features/yerler/api';
 import { varsayilanDakika } from '@/lib/kategori';
 import { konaklamaMi } from '@/lib/pinIkonu';
@@ -14,6 +14,15 @@ import { useSehirYerleri, yerPlaceId } from '../icerik/sorgular';
 
 export const CIPLER = ['gormen', 'yemek', 'kafe', 'manzara', 'rehber'] as const;
 export type OnerilenCipi = (typeof CIPLER)[number];
+
+/**
+ * #1065 KK5: listedeki yerin tikli pini seçili sekmeye uyar mı. Kategori sekmeleri (Yemek · Kafe · Manzara) Keşfet'in kategori
+ * kuralıyla (`kategoriyeUyar`); karma sekmeler (Görmen gerekenler, Rehberden) bütün listedekiler.
+ */
+export function cipeUyar(cip: OnerilenCipi, primaryType: string | null | undefined): boolean {
+  if (cip === 'gormen' || cip === 'rehber') return true;
+  return kategoriyeUyar(cip, primaryType);
+}
 
 export type OnerilenMekan = {
   place_id: string;
