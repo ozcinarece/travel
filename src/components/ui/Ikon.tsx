@@ -140,7 +140,11 @@ export type IkonAdi =
   | 'kKiyafet'
   | 'kKamp'
   | 'kSaglik'
-  | 'kPlaj';
+  | 'kPlaj'
+  // #1153 (kanvas 25b): Harcama ekle kategori çiplerinde yemek (çatal-bıçak) ve diğer (alışveriş torbası), fiş düğmesinde kamera.
+  | 'hYemek'
+  | 'hDiger'
+  | 'hFis';
 
 type Props = {
   ad: IkonAdi;
@@ -196,6 +200,15 @@ export function Ikon({ ad, boyut = 24, renk, kalinlik = 2, dolgu }: Props) {
         <Path d="M5 20V10M12 20V4M19 20v-7" {...ortak} />
       ) : ad === 'gonder' ? (
         <Path d="M4 12l16-8-6 16-2-7z" {...ortak} />
+      ) : ad === 'hYemek' ? (
+        <Path d="M6 3v8a3 3 0 0 0 3 3v7M9 3v8M3 3v8M17 3c-2 0-3 3-3 6v2h3v10" {...ortak} />
+      ) : ad === 'hDiger' ? (
+        <Path d="M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2" {...ortak} />
+      ) : ad === 'hFis' ? (
+        <>
+          <Path d="M4 8h3l2-3h6l2 3h3v11H4z" {...ortak} />
+          <Circle cx={12} cy={13} r={3} {...ortak} />
+        </>
       ) : ad === 'tramvay' ? (
         <Path d="M5 16V12l2-5h10l2 5v4M3.5 16h17v3h-17z" {...ortak} />
       ) : ad === 'bilet' ? (
