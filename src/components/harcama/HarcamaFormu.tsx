@@ -5,16 +5,18 @@
 // iç içe pencere açmadan formun içinde açılır.
 // #224 (kanvas 25d): fiş ve Kaydet pencerenin altında sabit bir çubukta; klavye açıkken klavyenin hemen üstünde durur, form arkada
 // kayar. Kaydet kullanılamıyorsa nedeni çubukta tek satırla yazar; tutar alanı odaktayken 2 px vurgu kenarı alır.
+// #1153 (kanvas 25b · 25d): kategori çiplerinde ikon (seçili olmayan Buz dolgu), Bölüşüm seçicisi başlığın sağında küçük, açıklama
+// 1,5 px çerçeveli, fişte kamera; başlık 24, yan boşluk 22. Web'de kur, açıklama ve kişi tutarı da odağı 2 px kenarla gösterir.
 import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Foto } from '@/components/ui/Foto';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/ui/Avatar';
 import { Cip } from '@/components/ui/Cip';
-import { Ikon } from '@/components/ui/Ikon';
+import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { SegmentSecici } from '@/components/ui/SegmentSecici';
 import { CekilenSayfa, modalKokuStili, SayfaKaydirici, SayfaMetinAlani } from '@/components/ui/sayfaCekme';
 import { mekanAdi, gunEtiketi } from '@/features/gezi/geziOzeti';
@@ -47,7 +49,7 @@ import { useOturum } from '@/lib/oturum';
 import type { Seyahat, Uye } from '@/lib/tipler';
 import { baslikStili, renk, yazi } from '@/theme';
 
-import { durakKategorisi } from './kategori';
+import { durakKategorisi, KATEGORI_GORUNUMU } from './kategori';
 
 type Props = {
   acik: boolean;
@@ -120,6 +122,15 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   const alan = useSafeAreaInsets();
   const klavyeAcik = useKlavyeAcik();
   const [tutarOdakta, setTutarOdakta] = useState(false);
+  // #1153 KK2: web'de odaktaki öbür kutu (kur, açıklama, `kisi:<id>`); native'de kenar çizilmez.
+  const [odak, setOdak] = useState<string | null>(null);
+  const odakProps = (anahtar: string) => ({
+    onFocus: () => setOdak(anahtar),
+    onBlur: () => setOdak((e) => (e === anahtar ? null : e)),
+  });
+  const webOdakta = (anahtar: string) => WEB && odak === anahtar;
+  const kategoriKaydirici = useRef<ScrollView>(null);
+  const kategoriKaydirildi = useRef(false);
   const benId = session?.user.id ?? '';
   const k = useMemo(() => kisiKaynagi(uyeler), [uyeler]);
   const harcamalar = useHarcamalar(seyahat.id);
@@ -357,7 +368,8 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               keyboardType="decimal-pad"
               editable={!salt}
               accessibilityLabel={t('harcama.form.kurEtiketi', { para })}
-              style={s.kurGirdi}
+              {...odakProps('kur')}
+              style={[s.kurGirdi, WEB && s.kurGirdiWeb, webOdakCizgisiYok, webOdakta('kur') && s.webOdak]}
             />
             <Text style={s.kurEtiket}>₺</Text>
             <Text style={s.kurSonuc} numberOfLines={1}>
@@ -366,21 +378,38 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
           </View>
         ) : null}
 
-        <SayfaMetinAlani
-          value={aciklama}
-          onChangeText={setAciklama}
-          placeholder={t('harcama.form.aciklama')}
-          placeholderTextColor={renk.soluk}
-          maxLength={80}
-          editable={!salt}
-          accessibilityLabel={t('harcama.form.aciklama')}
-          style={s.aciklama}
-        />
+        <View style={s.aciklamaGrubu}>
+          <SayfaMetinAlani
+            value={aciklama}
+            onChangeText={setAciklama}
+            placeholder={t('harcama.form.aciklama')}
+            placeholderTextColor={renk.soluk}
+            maxLength={80}
+            editable={!salt}
+            accessibilityLabel={t('harcama.form.aciklama')}
+            {...odakProps('aciklama')}
+            style={[s.aciklama, webOdakCizgisiYok, webOdakta('aciklama') && s.aciklamaOdak]}
+          />
 
-        <View style={s.ciplar}>
-          {KATEGORILER.map((kat) => (
-            <Cip key={kat} kucuk baslik={t(`harcama.kategori.${kat}`)} secili={kategori === kat} onPress={() => !salt && setKategori(kat)} />
-          ))}
+          {/* Kanvas 25b: çipler tek satır; sığmayan kaydırılır. */}
+          <ScrollView
+            ref={kategoriKaydirici}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={s.kategoriKaydirici}
+            contentContainerStyle={s.kategoriSatiri}
+            // Seçili çip sondakilerdense (ör. varsayılan Diğer) ilk açılışta görünsün.
+            onContentSizeChange={() => {
+              if (kategoriKaydirildi.current) return;
+              kategoriKaydirildi.current = true;
+              if (KATEGORILER.indexOf(kategori) >= 3) kategoriKaydirici.current?.scrollToEnd({ animated: false });
+            }}
+          >
+            {KATEGORILER.map((kat) => (
+              <KategoriCipi key={kat} kategori={kat} secili={kategori === kat} onPress={() => !salt && setKategori(kat)} />
+            ))}
+          </ScrollView>
         </View>
 
         {/* Durağa bağla */}
@@ -448,18 +477,21 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
 
         {/* Bölüşüm */}
         <View style={{ gap: 10 }}>
-          <Text style={s.etiket}>{t('harcama.form.bolusum')}</Text>
-          {!salt ? (
-            <SegmentSecici
-              secenekler={[
-                { deger: 'esit', etiket: t('harcama.form.esit') },
-                { deger: 'tutar', etiket: t('harcama.form.tutarModu') },
-                { deger: 'pay', etiket: t('harcama.form.payModu') },
-              ]}
-              deger={mod}
-              onDeger={modDegistir}
-            />
-          ) : null}
+          <View style={s.satir}>
+            <Text style={s.etiket}>{t('harcama.form.bolusum')}</Text>
+            {!salt ? (
+              <SegmentSecici
+                kucuk
+                secenekler={[
+                  { deger: 'esit', etiket: t('harcama.form.esit') },
+                  { deger: 'tutar', etiket: t('harcama.form.tutarModu') },
+                  { deger: 'pay', etiket: t('harcama.form.payModu') },
+                ]}
+                deger={mod}
+                onDeger={modDegistir}
+              />
+            ) : null}
+          </View>
           {kisiIdleri.map((id) => {
             const dahil = secili.has(id);
             const pay = paylar?.get(id) ?? 0;
@@ -487,7 +519,8 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
                     placeholderTextColor={renk.soluk}
                     keyboardType="decimal-pad"
                     accessibilityLabel={t('harcama.form.kisiTutari', { ad: k.ad(id) })}
-                    style={s.kisiGirdi}
+                    {...odakProps(`kisi:${id}`)}
+                    style={[s.kisiGirdi, WEB && s.kisiGirdiWeb, webOdakCizgisiYok, webOdakta(`kisi:${id}`) && s.webOdak]}
                   />
                 ) : mod === 'pay' && dahil && !salt ? (
                   <View style={s.agirlik}>
@@ -550,7 +583,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               disabled={fisYukleniyor}
               style={({ pressed }) => [s.fisDugme, fis && s.fisVar, pressed && { opacity: 0.8 }]}
             >
-              {fisYukleniyor ? <ActivityIndicator color={renk.ana} /> : <Ikon ad={fis ? 'tik' : 'galeri'} boyut={20} renk={fis ? renk.basariMetin : renk.ana} kalinlik={2.2} />}
+              {fisYukleniyor ? <ActivityIndicator color={renk.ana} /> : <Ikon ad={fis ? 'tik' : 'hFis'} boyut={18} renk={fis ? renk.basariMetin : renk.ana} kalinlik={2.3} />}
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -574,8 +607,32 @@ const PAY_PAYI = 7;
 /** Onay kutusu 22 px: dikeyde 11'er; solda 8 (yanındaki tutar kutusuyla aralık 10, çakışma yok). */
 const KUTU_PAYI = { top: 11, bottom: 11, left: 8, right: 11 };
 
-/** #1143: web'de odak kutunun 2 px kenarında (kanvas 25d); metin kutusunda tarayıcının köşeli çizgisi çizilmez. */
-const webOdakCizgisiYok = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
+const WEB = Platform.OS === 'web';
+/** #1143 · #1153 KK2: web'de odak kutunun 2 px kenarında (kanvas 25d); metin kutularında tarayıcının köşeli çizgisi çizilmez. */
+const webOdakCizgisiYok = WEB ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
+
+/** Kanvas 25b: çip ikonunun rengi (seçiliyken beyaz). Yemek'in seçili olmayan hali kartta yok; liste rengi (`KATEGORI_GORUNUMU`). */
+const CIP_IKONU: Record<HarcamaKategorisi, { ad: IkonAdi; renk: string }> = {
+  yemek: { ad: 'hYemek', renk: KATEGORI_GORUNUMU.yemek.renk },
+  ulasim: { ad: 'tramvay', renk: '#2c64f5' },
+  konaklama: { ad: 'yatak', renk: renk.ana },
+  bilet: { ad: 'bilet', renk: '#7b4fe0' },
+  diger: { ad: 'hDiger', renk: renk.ikincil },
+};
+
+/** Çip 34 px: dikeyde 5'er = 44 pt (yanlarda aralık 6 px, çakışmasın diye pay yok). */
+const CIP_PAYI = { top: 5, bottom: 5 };
+
+/** Kanvas 25b: 34 px, köşe 10; seçili Gece dolu, diğerleri Buz dolgu, çerçevesiz. */
+function KategoriCipi({ kategori, secili, onPress }: { kategori: HarcamaKategorisi; secili: boolean; onPress: () => void }) {
+  const ikon = CIP_IKONU[kategori];
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: secili }} onPress={onPress} hitSlop={CIP_PAYI} style={[s.kategoriCip, secili && s.kategoriCipSecili]}>
+      <Ikon ad={ikon.ad} boyut={14} renk={secili ? renk.zemin : ikon.renk} kalinlik={2.3} />
+      <Text style={[s.kategoriMetin, secili && { color: renk.zemin }]}>{t(`harcama.kategori.${kategori}`)}</Text>
+    </Pressable>
+  );
+}
 
 /** #921: perde rengi; `HareketliModal` 200 ms'de soldurur (sayfayla kaymaz). */
 const PERDE = 'rgba(14,20,48,0.45)';
@@ -586,9 +643,9 @@ const s = StyleSheet.create({
   tutamac: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: renk.ayrac },
   // Gövde kısalır (flexGrow 0; ScrollView'un flexShrink'i 1), alt çubuk pencerenin dibinde kalır.
   govde: { flexGrow: 0 },
-  icerik: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20, gap: 14 },
+  icerik: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 20, gap: 14 },
   ustSatir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  baslik: { ...baslikStili(22), color: renk.metin },
+  baslik: { ...baslikStili(24), color: renk.metin },
   kapat: { width: 36, height: 36, borderRadius: 12, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },
   // Kenar hep 2 px (saydam): odakta yalnız rengi değişir, alan zıplamaz.
   tutarKutu: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 18, backgroundColor: renk.yuzey, borderWidth: 2, borderColor: 'transparent' },
@@ -600,9 +657,21 @@ const s = StyleSheet.create({
   kurSatiri: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kurEtiket: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
   kurGirdi: { width: 96, height: 40, paddingHorizontal: 12, borderRadius: 12, backgroundColor: renk.yuzey, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
+  // Web: kenar hep 2 px (saydam), odakta yalnız rengi değişir; yazı yerinde kalsın diye dolgu 2 px az.
+  kurGirdiWeb: { borderWidth: 2, borderColor: 'transparent', paddingHorizontal: 10 },
+  webOdak: { borderColor: ODAK },
   kurSonuc: { flex: 1, textAlign: 'right', fontFamily: yazi.ekstra, fontSize: 14, color: renk.ikincil },
-  aciklama: { height: 46, paddingHorizontal: 14, borderRadius: 12, backgroundColor: renk.yuzey, fontFamily: yazi.yari, fontSize: 15, color: renk.metin },
+  aciklamaGrubu: { gap: 8 },
+  aciklama: { height: 46, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1.5, borderColor: renk.ayrac, backgroundColor: renk.zemin, fontFamily: yazi.yari, fontSize: 15, color: renk.metin },
+  // Kenar 1,5 → 2 px: yazı kaymasın diye dolgu 0,5 px az.
+  aciklamaOdak: { borderWidth: 2, borderColor: ODAK, paddingHorizontal: 13.5 },
   ciplar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Android hitSlop'u ScrollView sınırında keser: dikeyde 5'er px dolgu + eşit negatif kenar (çip 34 + 10 = 44 pt, yerleşim aynı).
+  kategoriKaydirici: { marginVertical: -5 },
+  kategoriSatiri: { gap: 6, paddingVertical: 5 },
+  kategoriCip: { height: 34, paddingLeft: 8, paddingRight: 10, borderRadius: 10, backgroundColor: renk.yuzey, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  kategoriCipSecili: { backgroundColor: renk.ana },
+  kategoriMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },
   durak: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 12, backgroundColor: KREM },
   durakMetin: { flex: 1, fontFamily: yazi.kalin, fontSize: 13, color: renk.metin },
   durakEtiket: { fontFamily: yazi.normal, color: renk.ikincil },
@@ -619,6 +688,7 @@ const s = StyleSheet.create({
   kisiAd: { flex: 1, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
   kisiPay: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin },
   kisiGirdi: { width: 96, height: 38, paddingHorizontal: 10, borderRadius: 11, backgroundColor: renk.yuzey, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin, textAlign: 'right' },
+  kisiGirdiWeb: { borderWidth: 2, borderColor: 'transparent', paddingHorizontal: 8 },
   // hitSlop ebeveyn dışına taşıyor; arka plan, `testID` ya da `collapsable={false}` eklenirse Android'de alan küçülür.
   agirlik: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   agirlikDugme: { width: 30, height: 30, borderRadius: 9, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },

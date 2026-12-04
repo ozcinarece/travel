@@ -78,3 +78,35 @@ test('Harcama ekle formu açılınca gövde yatay kaymaz; tutar kutusu ekranın 
   expect(await girdi.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('none');
   expect(await page.getByTestId('harcama-tutar-kutu').evaluate((e) => getComputedStyle(e).borderTopColor)).toBe('rgb(44, 100, 245)');
 });
+
+// #1153 KK2: kur, açıklama ve kişi tutarı kutularında da tarayıcı çizgisi yok; odak kutunun 2 px Odak (#2C64F5) kenarında.
+// KK3: 390×844 görüntüsü PR'da kanvas 25b ile yan yana (`HARCAMA_1153_GORUNTU` verilirse oraya yazılır).
+test('Harcama ekle: kur, açıklama ve kişi tutarında web odağı tek biçim (#1153)', async ({ page }) => {
+  const ekle = await harcamaSekmesi(page);
+  await ekle.tap();
+  await expect(page.getByLabel(tr.harcama.form.tutar, { exact: true })).toBeFocused();
+  await page.waitForTimeout(800);
+  if (process.env.HARCAMA_1153_GORUNTU) await page.screenshot({ path: process.env.HARCAMA_1153_GORUNTU });
+
+  const odakta = async (kutu: ReturnType<Page['getByLabel']>) => {
+    await kutu.focus();
+    await expect(kutu).toBeFocused();
+    expect(await kutu.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('none');
+    await expect.poll(() => kutu.evaluate((e) => [getComputedStyle(e).borderTopColor, getComputedStyle(e).borderTopWidth].join(' '))).toBe('rgb(44, 100, 245) 2px');
+  };
+
+  // Açıklama: odakta değilken 1,5 px Çizgi kenarı (kanvas 25b).
+  const aciklama = page.getByLabel(tr.harcama.form.aciklama, { exact: true });
+  expect(await aciklama.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe('rgb(221, 227, 246)');
+  await odakta(aciklama);
+
+  // Kişi tutarı (Tutar modu).
+  await page.getByLabel(tr.harcama.form.tutar, { exact: true }).fill('550');
+  await page.getByRole('tab', { name: tr.harcama.form.tutarModu }).tap();
+  await odakta(page.getByLabel(tr.harcama.form.kisiTutari.replace('{ad}', 'Deneme'), { exact: true }));
+
+  // Kur (TRY dışı para birimi).
+  await page.getByRole('button', { name: tr.harcama.form.paraBirimi }).tap();
+  await page.getByRole('button', { name: /EUR/ }).tap();
+  await odakta(page.getByLabel(tr.harcama.form.kurEtiketi.replace('{para}', 'EUR'), { exact: true }));
+});
