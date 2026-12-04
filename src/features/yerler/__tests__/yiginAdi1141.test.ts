@@ -70,7 +70,29 @@ describe('#1141 · yığın hapının adı gezideki yere bağlı değil', () => 
     expect(yiginAdiSec([], b, y)).toBe('');
   });
 
-  it('gerçek Bolu dosyası, merkez il merkezinde (sihirbaz ve Yer ekle, otel yok): merkezdeki yığın gezide yer olsa da olmasa da "Merkez"', () => {
+  it('eşitlikte şehir merkezi önde: bölgesiz "Merkez" ilçesi oyu, başka bir bölgenin eşit oyunu yener', () => {
+    const b = [{ ad: 'Mudurnu', yerler: ['b'] }, { ad: 'Göynük', yerler: ['g'] }];
+    const y = [{ place_id: 'b', ilce: 'Mudurnu', no: 1 }, { place_id: 'g', ilce: 'Göynük', no: 2 }, { place_id: 'x', ilce: 'Merkez', no: 30 }];
+    expect(yiginAdiSec(['b', 'x'], b, y)).toBe('Merkez');
+    expect(yiginAdiSec(['x', 'g'], b, y)).toBe('Merkez');
+    // Merkez yoksa bölge sırası.
+    expect(yiginAdiSec(['g', 'b'], b, y)).toBe('Mudurnu');
+  });
+
+  it('regresyon (bolu.json #6 "Mengen", ilçesi Mengen, konumu merkezde; bölge yok): yığın gezide yer olsa da olmasa da "Merkez"', () => {
+    // Eski kod: hiçbir pin bölgede değilse yığının İLK pininin (sıra `no`) ilçesi. #6, merkezdeki Merkez satırlarından (#8 Taşhan, …)
+    // önce geldiği için yığındayken hap "6 Mengen", gezideyken (tikli, yığın dışı) "5 Merkez" yazıyordu.
+    const satirlar = boluIl.oneriler.filter((o) => o.sira === 6 || (o.ilce === 'Merkez' && o.merkeze_km === 0)).slice(0, 6);
+    expect(satirlar.map((o) => o.sira)).toEqual([6, 8, 9, 12, 17, 32]);
+    const yerler = satirlar.map((o) => ({ place_id: `d${o.sira}`, ilce: o.ilce, no: o.sira }));
+    const pinler = (mengenGezide: boolean) => satirlar.map((o, i) => pin(`o:d${o.sira}`, pt(200 + i * 2, 200), o.sira === 6 && mengenGezide));
+    const disarida = hap(pinleriAyristir({ pinler: pinler(false), olcek: OLCEK, yiginAdi: adci([], yerler) }).pinler);
+    const gezide = hap(pinleriAyristir({ pinler: pinler(true), olcek: OLCEK, yiginAdi: adci([], yerler) }).pinler);
+    expect(disarida).toEqual(expect.objectContaining({ etiket: '6', hapMetin: 'Merkez' }));
+    expect(gezide).toEqual(expect.objectContaining({ etiket: '5', hapMetin: 'Merkez' }));
+  });
+
+  it('invariant (bolu.json satırları, konumlar türetilmiş), merkez il merkezinde (sihirbaz ve Yer ekle, otel yok): merkezdeki yığın gezide yer olsa da olmasa da "Merkez"', () => {
     const b = bolgeleriTuret(BOLU, MERKEZ);
     expect(b[0].ad).toBe('Merkez');
     expect(yiginAdiSec(MERKEZDEKILER, b, BOLU)).toBe('Merkez');
@@ -78,7 +100,7 @@ describe('#1141 · yığın hapının adı gezideki yere bağlı değil', () => 
     for (const cikan of MERKEZDEKILER) expect(yiginAdiSec(MERKEZDEKILER.filter((id) => id !== cikan), b, BOLU)).toBe('Merkez');
   });
 
-  it('gerçek Bolu dosyası, otel başka ilçede (Mudurnu, Abant): merkezdeki yığın yine "Merkez", otelin ilçesinin adını almaz', () => {
+  it('invariant (bolu.json satırları, konumlar türetilmiş), otel başka ilçede (Mudurnu, Abant): merkezdeki yığın yine "Merkez"', () => {
     for (const otel of [nokta(MERKEZ, 45, 265), nokta(MERKEZ, 31, 235)]) {
       const b = bolgeleriTuret(BOLU, otel);
       expect(yiginAdiSec(MERKEZDEKILER, b, BOLU)).toBe('Merkez');

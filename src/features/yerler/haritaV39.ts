@@ -580,11 +580,12 @@ export const yiginAdsizMetni = () => t('kesfet.v39.yiginAdsiz');
 /**
  * #1141: yığın hapının adı ("Merkez"), yığındaki yerlerin bulunduğu bölgeden. Yığındaki her yer bir oy verir: bir bölgedeyse o
  * bölgenin adına, hiçbir bölgede değilse (#975 ince grup, "Tüm {il}"de kalan yer) kendi ilçesine; ilçesiz yer oy vermez. En çok
- * oy alan ad seçilir; eşitlikte önce bölge sırası (`bolgeler`: Merkez önde), sonra en önemli yer (`no`). Hiç ad yoksa boş
- * (#1077 KK3: "N yer").
- * Önceden yalnız bölgedeki yerler sayılıyordu: şehir merkezindeki bölgesiz beş yerin yanında başka bir bölgenin tek yeri yığına
- * girince hap o bölgenin adını alıyordu. Listeye eklenen (tikli) yer yığından çıktığı için ad, gezide o yerin olup olmamasına göre
- * değişiyordu ("5 Merkez" ↔ "6 {başka ilçe}"). Artık bölgesiz yerler de ilçeleriyle sayılır; tek bir yer çoğunluğu çevirmez.
+ * oy alan ad seçilir; eşitlikte önce şehir merkezi ("Merkez" adı: Merkez bölgesi ya da bölgesiz Merkez ilçesi), sonra bölge sırası
+ * (`bolgeler`), sonra en önemli yer (`no`). Hiç ad yoksa boş (#1077 KK3: "N yer").
+ * Önceden yalnız bölgedeki yerler sayılıyor, hiçbiri bölgede değilse yığının İLK pininin ilçesi alınıyordu (pin sırası `no`).
+ * Merkezdeki yığına sırası önde olan başka ilçeli bir il satırı girince (ör. bolu.json #6 "Mengen", kanvasta merkezde) hap o
+ * ilçenin adını alıyordu; yer listeye eklenince (tikli) yığından çıktığı için ad, gezide o yerin olup olmamasına göre
+ * değişiyordu ("5 Merkez" ↔ "6 Mengen"). Artık her yer sayılır; tek bir yer çoğunluğu çevirmez, sıra adı belirlemez.
  */
 export function yiginAdiSec(
   yerIdleri: readonly string[],
@@ -617,7 +618,9 @@ export function yiginAdiSec(
     }
   }
   const once = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
-  const [ilk] = [...oylar.values()].sort((a, b) => b.n - a.n || once(a.sira, b.sira) || once(a.no, b.no));
+  const merkezAnahtari = t('kesfet.v24.merkez').toLocaleLowerCase('tr');
+  const merkezde = (o: Oy) => (o.ad.toLocaleLowerCase('tr') === merkezAnahtari ? 0 : 1);
+  const [ilk] = [...oylar.values()].sort((a, b) => b.n - a.n || merkezde(a) - merkezde(b) || once(a.sira, b.sira) || once(a.no, b.no));
   return ilk?.ad ?? '';
 }
 
