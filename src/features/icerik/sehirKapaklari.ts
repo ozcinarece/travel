@@ -54,9 +54,24 @@ export function sade(ad: string): string {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-/** Kartın şehri: önce kimlikle (hazır gezi `sehir_id`), sonra `sehirEslestir` (ad, yoksa merkeze 25 km), en son aksansız ad. */
+/**
+ * Kapak eşleştirmesinin girdisi. `yakinSehirId`: koordinatı istemciye gelmeyen kartlarda (profil › Geziler, Arkadaşlar akışı)
+ * sunucunun bulduğu, merkezi 25 km içindeki kapaklı şehir (`kapak_sehri_yakin`); `lat`/`lng` yerine geçer.
+ */
+export type KapakYeri = {
+  sehirId?: string | null;
+  ad?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  yakinSehirId?: string | null;
+};
+
+/**
+ * Kartın şehri: önce kimlikle (hazır gezi `sehir_id`), sonra `sehirEslestir` (ad, yoksa merkeze 25 km), konumsuz kartta
+ * sunucunun 25 km eşleşmesi (`yakinSehirId`, #895), en son aksansız ad.
+ */
 export function kapakSehri(
-  yer: { sehirId?: string | null; ad?: string | null; lat?: number | null; lng?: number | null },
+  yer: KapakYeri,
   sehirler: readonly SehirKapagi[] | undefined,
 ): SehirKapagi | undefined {
   if (!sehirler?.length) return undefined;
@@ -69,6 +84,11 @@ export function kapakSehri(
   // #928 KK5: `sehirEslestir` tek yerden (ad eşitliği, yoksa merkeze 25 km); en son aksansız ad.
   const eslesen = sehirEslestir(sehirler, { ad, lat: yer.lat ?? null, lng: yer.lng ?? null });
   if (eslesen) return eslesen;
+  // #895 KK1: konumu gelmeyen kartta 25 km adımı sunucuda yapılmıştır; aynı sırada (ad eşitliğinden sonra).
+  if (yer.yakinSehirId) {
+    const yakin = sehirler.find((x) => x.id === yer.yakinSehirId);
+    if (yakin) return yakin;
+  }
   const aranan = sade(ad);
   return sehirler.find((x) => sade(x.ad) === aranan);
 }
@@ -79,7 +99,7 @@ export function kapakSehri(
  */
 export function kapakSec(
   kendi: { kapak_url?: string | null; kapak_atif?: unknown } | null | undefined,
-  yer: { sehirId?: string | null; ad?: string | null; lat?: number | null; lng?: number | null },
+  yer: KapakYeri,
   sehirler: readonly SehirKapagi[] | undefined,
 ): Kapak | null {
   if (kendi?.kapak_url) return { url: kendi.kapak_url, atif: kapakAtfiOku(kendi.kapak_atif) };

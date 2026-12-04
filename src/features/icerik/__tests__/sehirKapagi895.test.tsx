@@ -58,6 +58,20 @@ describe('#895 KK2 · KK5 kartlar', () => {
   });
 });
 
+describe('#895 KK1 konumu gelmeyen kart: sunucunun 25 km eşleşmesi (`yakinSehirId`)', () => {
+  it('ad eşleşmezse sunucunun bulduğu şehrin kapağı; ad eşleşirse ad önce; listede olmayan kimlik ve kimliksiz kartta null', () => {
+    expect(kapakSec(null, { ad: 'Abant Gölü', yakinSehirId: 's-bolu' }, KAPAKLAR)?.url).toBe(BOLU.kapak_url);
+    expect(kapakSec(null, { ad: 'Eskişehir', yakinSehirId: 's-bolu' }, KAPAKLAR)?.url).toBe(ESKISEHIR.kapak_url);
+    // Aksansız ad 25 km adımından sonra gelir (`sehirEslestir` sırası): adla tam eşleşme yoksa yakın şehir kazanır.
+    expect(kapakSec(null, { ad: 'Eskisehir', yakinSehirId: 's-bolu' }, KAPAKLAR)?.url).toBe(BOLU.kapak_url);
+    expect(kapakSec(null, { ad: 'Abant Gölü', yakinSehirId: 's-yok' }, KAPAKLAR)).toBeNull();
+    expect(kapakSec(null, { ad: 'Abant Gölü', yakinSehirId: null }, KAPAKLAR)).toBeNull();
+    expect(kapakSec({ kapak_url: 'https://ornek.test/kendi.jpg' }, { ad: 'Abant Gölü', yakinSehirId: 's-bolu' }, KAPAKLAR)?.url).toBe(
+      'https://ornek.test/kendi.jpg',
+    );
+  });
+});
+
 describe('#895 KK2 Plan hazır kapağı', () => {
   it('Bolu gezisi: Plan hazır da kart gibi taslak şehrin kapağını alır; kapaksız şehirde yer tutucu', () => {
     const sy = { city_label: 'Bolu', lat: 40.73, lng: 31.61 };

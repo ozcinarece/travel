@@ -93,6 +93,9 @@ describe('#895 KK1 · KK2 çizelge kapağı (saf)', () => {
     expect(cizelgeKapagi({ sehir: 'bolu ', kapak: undefined }, [BOLU])).toBe(BOLU.kapak_url);
     expect(cizelgeKapagi({ sehir: 'Van', kapak: null }, [BOLU])).toBeNull();
     expect(cizelgeKapagi({ sehir: 'Bolu', kapak: null }, undefined)).toBeNull();
+    // #895 KK1: adı şehirle eşleşmeyen gezi (ör. "Abant Gölü") sunucunun 25 km eşleşmesiyle şehrin kapağını alır.
+    expect(cizelgeKapagi({ sehir: 'Abant Gölü', kapak: null, kapak_sehir: BOLU.id }, [BOLU])).toBe(BOLU.kapak_url);
+    expect(cizelgeKapagi({ sehir: 'Abant Gölü', kapak: null, kapak_sehir: null }, [BOLU])).toBeNull();
   });
 
   it('fotoğraf adresi beklenirken kapak beklenir; alınamayan adres beklenmez', () => {

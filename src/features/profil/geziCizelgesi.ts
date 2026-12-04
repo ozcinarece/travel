@@ -105,8 +105,11 @@ export function durakSatiri(duraklar: readonly string[] | undefined, ad: (placeI
  * kapağı), yoksa şehrin BO kapağı (taslak şehir dahil, `useSehirKapaklari`; eşleşme `sehirEslestir`, adla), yoksa null (gün
  * renkli boş karo). Sohbet fotoğrafları bundan önce gelir (`karolar`). Google fotoğrafı yok; atıf kartta değil (KK4).
  */
-export function cizelgeKapagi(g: Pick<ProfilGezisi, 'kapak' | 'sehir'>, sehirler: readonly SehirKapagi[] | undefined): string | null {
-  return kapakSec({ kapak_url: g.kapak }, { ad: g.sehir }, sehirler)?.url ?? null;
+export function cizelgeKapagi(
+  g: Pick<ProfilGezisi, 'kapak' | 'sehir' | 'kapak_sehir'>,
+  sehirler: readonly SehirKapagi[] | undefined,
+): string | null {
+  return kapakSec({ kapak_url: g.kapak }, { ad: g.sehir, yakinSehirId: g.kapak_sehir }, sehirler)?.url ?? null;
 }
 
 /**

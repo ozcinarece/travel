@@ -35,6 +35,11 @@ export type ArkadasPaylasimi = {
    * Migration'dan önceki sunucuda alan gelmez; o zaman varsayılan dilim (İstanbul) kullanılır.
    */
   tz?: string | null;
+  /**
+   * #895 KK1 (20270123100000): adla eşleşme yoksa kapak yedeği — kaynak seyahatin merkezine 25 km içindeki kapaklı şehrin
+   * kimliği. Koordinat dönmez; eski sunucuda alan yok.
+   */
+  kapak_sehir?: string | null;
 };
 
 const KISILER = ['arkadaslarim'] as const;
