@@ -11,7 +11,7 @@ type Secenek<T extends string> = { deger: T; etiket: string; /** #143: dilimde e
  * #1153 `kucuk` (kanvas 25b Bölüşüm): başlığın sağında içerik genişliğinde; köşe 10, 3 px dolgu, 28 px dilim, 12 px yazı, seçili dilimde gölge.
  */
 export function SegmentSecici<T extends string>({ secenekler, deger, onDeger, buyuk, kucuk }: { secenekler: Secenek<T>[]; deger: T; onDeger: (d: T) => void; buyuk?: boolean; kucuk?: boolean }) {
-  return (
+  const kap = (
     <View style={[s.kap, buyuk && s.kapBuyuk, kucuk && s.kapKucuk]} accessibilityRole="tablist">
       {secenekler.map((o) => {
         const secili = o.deger === deger;
@@ -26,6 +26,8 @@ export function SegmentSecici<T extends string>({ secenekler, deger, onDeger, bu
       })}
     </View>
   );
+  // Android hitSlop'u üst görünümün sınırında keser: `kucuk`ta saydam 5'er px sarmalayıcı, görünüm yerinde kalır (negatif kenar).
+  return kucuk ? <View style={s.kucukPay}>{kap}</View> : kap;
 }
 
 /** `kucuk` dilim 28 px: dikeyde 8'er = 44 pt dokunma alanı. */
@@ -37,6 +39,7 @@ const s = StyleSheet.create({
   dilim: { flex: 1, height: 36, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   dilimBuyuk: { height: 40, borderRadius: 11 },
   kapKucuk: { gap: 4, borderRadius: 10 },
+  kucukPay: { paddingVertical: 5, marginVertical: -5 },
   dilimKucuk: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 28, paddingHorizontal: 10, borderRadius: 8 },
   seciliGolgeKucuk: { shadowColor: renk.metin, shadowOpacity: 0.1, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   metinKucuk: { fontSize: 12 },

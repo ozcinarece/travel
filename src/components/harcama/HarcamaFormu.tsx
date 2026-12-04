@@ -397,6 +397,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
             horizontal
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            style={s.kategoriKaydirici}
             contentContainerStyle={s.kategoriSatiri}
             // Seçili çip sondakilerdense (ör. varsayılan Diğer) ilk açılışta görünsün.
             onContentSizeChange={() => {
@@ -665,7 +666,9 @@ const s = StyleSheet.create({
   // Kenar 1,5 → 2 px: yazı kaymasın diye dolgu 0,5 px az.
   aciklamaOdak: { borderWidth: 2, borderColor: ODAK, paddingHorizontal: 13.5 },
   ciplar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  kategoriSatiri: { gap: 6 },
+  // Android hitSlop'u ScrollView sınırında keser: dikeyde 5'er px dolgu + eşit negatif kenar (çip 34 + 10 = 44 pt, yerleşim aynı).
+  kategoriKaydirici: { marginVertical: -5 },
+  kategoriSatiri: { gap: 6, paddingVertical: 5 },
   kategoriCip: { height: 34, paddingLeft: 8, paddingRight: 10, borderRadius: 10, backgroundColor: renk.yuzey, flexDirection: 'row', alignItems: 'center', gap: 5 },
   kategoriCipSecili: { backgroundColor: renk.ana },
   kategoriMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },
