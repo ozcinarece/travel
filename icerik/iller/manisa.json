@@ -1,7 +1,7 @@
 {
   "il": "Manisa",
   "slug": "manisa",
-  "guncelleme": "2026-12-01",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -318,7 +318,8 @@
       ],
       "ilce": "Şehzadeler",
       "merkeze_km": 7,
-      "neden": "Spil eteğinde kayaya oyulmuş oturan tanrıça kabartması; Akpınar yakınında"
+      "neden": "Spil eteğinde kayaya oyulmuş oturan tanrıça kabartması; Akpınar yakınında",
+      "place_id": "ChIJzT-kUYmfuRQR5jQFzBZv9ZI"
     },
     {
       "sira": 26,
@@ -448,6 +449,71 @@
       "ilce": "Salihli",
       "merkeze_km": 75,
       "neden": "2008'de tescillenen ilk Salihli ürünü; mayıs-haziranda bahçe kenarlarında satılır"
+    },
+    {
+      "sira": 37,
+      "ad": "Hafsa Sultan Şifahanesi (Tıp Tarihi Müzesi)",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Şehzadeler",
+      "merkeze_km": 0,
+      "neden": "Sultan Camii külliyesinin 1539 darüşşifası; Osmanlı tıp aletleri ve el yazması kitaplar",
+      "osm": "relation/5910973"
+    },
+    {
+      "sira": 38,
+      "ad": "Yeni Han",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Şehzadeler",
+      "merkeze_km": 0,
+      "neden": "19. yüzyıl sonundan iki katlı, revaklı avlulu han; avlusunda zanaat dükkânları ve kafe",
+      "osm": "way/1295066936",
+      "place_id": "ChIJj2RM0BScuRQR8k7X1Dwf81s"
+    },
+    {
+      "sira": 39,
+      "ad": "Hatuniye Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Şehzadeler",
+      "merkeze_km": 0,
+      "neden": "Hüsnüşah Hatun adına 1490-91'de yapıldı; oyma ahşap minberi ve burmalı tuğla minaresi",
+      "osm": "way/300235498",
+      "place_id": "ChIJAWNj7hScuRQRCy0ELYZS7K8"
+    },
+    {
+      "sira": 40,
+      "ad": "Manisa Kurtuluş Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Yunusemre",
+      "merkeze_km": 3,
+      "neden": "Ekim 2025'te açıldı; işgalden kurtuluşa Manisa'nın Milli Mücadele yıllarını anlatır",
+      "osm": "way/1213166985",
+      "place_id": "ChIJtZelEwCduRQRv-RC3VOsdtE"
+    },
+    {
+      "sira": 41,
+      "ad": "Kebapçı Ali",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Şehzadeler",
+      "merkeze_km": 0,
+      "neden": "1927'den beri Onaylı ailesinin dükkânı; Yeni Han girişinde pide üstünde Manisa kebabı",
+      "place_id": "ChIJ8_570RScuRQRYlGDymDdPLw"
     }
   ]
 }
