@@ -572,12 +572,14 @@ function ProgramSekmesi({
   const puanim = (mekanId: string) => puanlar.data?.find((x) => x.place_ref === mekanId && x.user_id === session?.user.id) ?? null;
 
   // ---------------------------------------------------------------- eylemler
+  // #1227 KK1: eylem yalnız kendi (sira: false) bandını temizler; kaydedilmemiş sıranın bandı yalnız başarılı sıra yazımıyla
+  // kalkar. Eylem hata verirse metin aynı (`program.hata`); sıra bandı açıksa kaynağı sıra olarak kalır.
   const guvenli = async (is: () => Promise<unknown>) => {
-    setHata(null);
+    setHataDurumu((h) => (h?.sira ? h : null));
     try {
       await is();
     } catch {
-      setHata(t('program.hata'));
+      setHataDurumu((h) => (h?.sira ? h : { metin: t('program.hata'), sira: false }));
     }
   };
   const tamamla = (d: Durak, geriAl = false) =>
@@ -642,6 +644,8 @@ function ProgramSekmesi({
         if (!gun.order_manual) qc.setQueryData<Gun[]>(['gunler', seyahat.id], (eski) => eski?.map((g) => (g.id === gun.id ? { ...g, order_manual: false } : g)));
         throw e;
       }
+      // #1227 (Ürün incelemesi): gün elle sıraya geçti; bekleyen otomatik sıra artık geçersiz, onun bandı da kalkar.
+      setHataDurumu((h) => (h?.sira ? null : h));
       setKaydedildi(Date.now());
     });
   };
@@ -1462,7 +1466,8 @@ function ProgramSekmesi({
             y.delete(placeId);
             return y;
           });
-          setHata(t('program.hata'));
+          // #1227: sıra bandı açıksa kaynağı sıra kalır (metin aynı); yalnız başarılı sıra yazımıyla kalkar.
+          setHataDurumu((h) => (h?.sira ? h : { metin: t('program.hata'), sira: false }));
         },
       },
     );
