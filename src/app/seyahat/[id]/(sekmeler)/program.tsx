@@ -644,6 +644,8 @@ function ProgramSekmesi({
         if (!gun.order_manual) qc.setQueryData<Gun[]>(['gunler', seyahat.id], (eski) => eski?.map((g) => (g.id === gun.id ? { ...g, order_manual: false } : g)));
         throw e;
       }
+      // #1227 (Ürün incelemesi): gün elle sıraya geçti; bekleyen otomatik sıra artık geçersiz, onun bandı da kalkar.
+      setHataDurumu((h) => (h?.sira ? null : h));
       setKaydedildi(Date.now());
     });
   };

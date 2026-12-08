@@ -314,6 +314,20 @@ describe('#1206: otomatik sıra yazımı ekranda', () => {
     await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0));
   });
 
+  it('#1227: sıra yazımı düşer → sürükle-bırak başarılı (gün elle sıralı) → sıra bandı kalkar', async () => {
+    sahteSifirla(fikstur(false), {});
+    mockSira.hata = { code: 'P0002', message: 'durak sırası yazılamadı (1 / 3)' };
+    mockParametreler = DUZENLE;
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(1));
+    await waitFor(() => expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0));
+    await waitFor(() => expect(mockSirala.onTasi).not.toBeNull());
+    await act(async () => mockSirala.onTasi!(0, 2));
+    await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0));
+    expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
   it('KK4: taşıma kaydedilemezse iyimser "elle sıralı" işareti geri alınır', async () => {
     sahteSifirla(fikstur(true), {});
     mockParametreler = DUZENLE;
