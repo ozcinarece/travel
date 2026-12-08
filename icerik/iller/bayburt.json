@@ -1,7 +1,7 @@
 {
   "il": "Bayburt",
   "slug": "bayburt",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -166,7 +166,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 0,
-      "neden": "Merkezde ev usulü tencere yemekleri sunan esnaf lokantası"
+      "neden": "Merkezde ev usulü tencere yemekleri sunan esnaf lokantası",
+      "place_id": "ChIJL7Mvtj6Hb0ARKCiFg9mgEeA"
     },
     {
       "sira": 14,
@@ -242,7 +243,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 15,
-      "neden": "Çayıryolu köyünde 14. yüzyıldan kesme taş kümbet"
+      "neden": "Çayıryolu köyünde 14. yüzyıldan kesme taş kümbet",
+      "place_id": "ChIJL63dCDRnZUARHUhYJ4rjTkg"
     },
     {
       "sira": 20,
@@ -294,6 +296,43 @@
       "ilce": "Merkez",
       "merkeze_km": 1,
       "neden": "Tuzcuzade ve Veysel'de taş-ahşap geleneksel evler; özel mülk, dışarıdan bakılır"
+    },
+    {
+      "sira": 24,
+      "ad": "Bayburt Bedesteni",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Ulu Cami'nin yanında Osmanlı dönemi kapalı çarşı; kitabesi bir yangında kaybolmuş",
+      "place_id": "ChIJCR98o2KHb0ARPxOmsRd0mm8"
+    },
+    {
+      "sira": 25,
+      "ad": "Türk Dünyası Parkı",
+      "kategori": "doga",
+      "amaclar": [
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Genç Osman'da büyük Dede Korkut heykelli park; Dede Korkut şenliği burada yapılır",
+      "place_id": "ChIJK2fAMKiHb0AR21_KExAxfzk"
+    },
+    {
+      "sira": 26,
+      "ad": "Bayburt Şehitliği",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 2,
+      "neden": "Şingah'ta Birinci Dünya Savaşı ve Kop savunmasında ölenler için şehitlik",
+      "place_id": "ChIJgZZqRaeHb0ARx29CNdcl1tY"
     }
   ]
 }

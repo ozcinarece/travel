@@ -1,7 +1,7 @@
 {
   "il": "Yozgat",
   "slug": "yozgat",
-  "guncelleme": "2026-11-27",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -128,7 +128,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 1,
-      "neden": "Emre Tokat'ın yeri; kuzu kuşbaşı testi kebabı bol sarımsakla közde pişer"
+      "neden": "Emre Tokat'ın yeri; kuzu kuşbaşı testi kebabı bol sarımsakla közde pişer",
+      "place_id": "ChIJ0YokUgJxgEARXOgi-qS4fBs"
     },
     {
       "sira": 11,
@@ -308,6 +309,81 @@
       "ilce": "Aydıncık",
       "merkeze_km": 80,
       "neden": "Sarkıt ve dikitli mağara; belli bir noktaya dek girilir, çevrede tesis yok"
+    },
+    {
+      "sira": 26,
+      "ad": "Karslıoğlu Konağı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "1883 yapımı konak; Atatürk 1934'teki ilk Yozgat ziyaretinde burada kaldı",
+      "place_id": "ChIJc8dL2n1xgEARTomxguXHG9g"
+    },
+    {
+      "sira": 27,
+      "ad": "Hayri İnal Konağı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Restore edilmiş eski Yozgat konağı; merkezdeki konak yürüyüşüne eklenir",
+      "place_id": "ChIJHccW8JlwgEAREvuF1eg01vo"
+    },
+    {
+      "sira": 28,
+      "ad": "Kayyumzade Konağı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Cumhuriyet Meydanı yakınında restore edilmiş konak; içinde el sanatları kursları var",
+      "place_id": "ChIJdc_A_DFxgEAR_6TiiRRzKrY"
+    },
+    {
+      "sira": 29,
+      "ad": "Çapanoğlu Çifte Hamamı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Çapanoğlu Camii'nin hemen yanında, aynı ailenin yaptırdığı çifte hamam",
+      "place_id": "ChIJz1wFf5dwgEARBrjZfQiizZg"
+    },
+    {
+      "sira": 30,
+      "ad": "Yozgat Lisesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "II. Abdülhamid döneminden idadi binası; hâlâ okul, dışarıdan bakılır",
+      "place_id": "ChIJgSmaWJ9wgEARaghhcASc_jI"
+    },
+    {
+      "sira": 31,
+      "ad": "Çeşka Yeraltı Şehri",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "doga"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 6,
+      "neden": "Kirazlı Göleti yakınında Bizans dönemi yeraltı yerleşimi; yolun yarısı toprak",
+      "place_id": "ChIJO7KdPKJ7gEARvu--NMJ60PI"
     }
   ]
 }
