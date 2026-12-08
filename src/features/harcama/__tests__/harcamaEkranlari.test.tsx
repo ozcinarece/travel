@@ -675,6 +675,154 @@ describe('#1189 Harcama ekle: Ödeyen düğmesi ve kişi satırı (kanvas 25b)',
   });
 });
 
+describe('#1199 Bölüşüm modu ve pay sayıları saklanır (kanvas 25f-B)', () => {
+  type Kayit = { p_tutar_kurus: number; p_tl_kurus: number; p_odeyen: string; p_aciklama: string; p_bolusum_modu: string; p_paylar: { user_id: string; pay_kurus: number; pay_sayisi?: number }[] };
+  /** Kaydedilenden veritabanının döndüreceği satır: mod ve (yalnız pay modunda) pay sayıları saklanır (harcama_kaydet). */
+  const kayittan = (a: Kayit, id: string, olusturan: string) => ({
+    ...harcama(id, a.p_aciklama, a.p_tl_kurus, a.p_odeyen, [], '2026-10-17T14:00:00Z', 'bilet'),
+    olusturan,
+    bolusum_modu: a.p_bolusum_modu,
+    harcama_paylari: a.p_paylar.map((x) => ({ user_id: x.user_id, pay_kurus: x.pay_kurus, pay_sayisi: a.p_bolusum_modu === 'pay' ? (x.pay_sayisi ?? null) : null })),
+  });
+  const sonKayit = () => [...mockKayit.rpc].reverse().find((r) => r.ad === 'harcama_kaydet')!.args as unknown as Kayit;
+  const listeyiAc = async () => {
+    const r = ciz(<HarcamaSekmesi />);
+    await waitFor(() => r.getByText('Toplam · 3 kişi'));
+    await sakinles(r.qc);
+    return r;
+  };
+  /** Yeni harcama: tutarı yaz, modu seç, `ayarla` ile kişileri ayarla, kaydet; kaydedilen argümanlar döner. */
+  const yeniKaydet = async (tutar: string, modEtiketi: string, ayarla: (r: ReturnType<typeof ciz>) => void) => {
+    mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    const r = await listeyiAc();
+    fireEvent.press(r.getByLabelText('Harcama ekle'));
+    await waitFor(() => r.getByLabelText('Tutar'));
+    fireEvent.changeText(r.getByLabelText('Tutar'), tutar);
+    fireEvent.changeText(r.getByLabelText('Açıklama (ör. Tramvay)'), 'Müze kart');
+    fireEvent.press(r.getByRole('tab', { name: modEtiketi }));
+    ayarla(r);
+    fireEvent.press(r.getByText('Kaydet'));
+    await waitFor(() => expect(mockKayit.rpc.some((x) => x.ad === 'harcama_kaydet')).toBe(true));
+    const a = sonKayit();
+    r.unmount();
+    return a;
+  };
+  /** Kaydedileni listeye koyup açar; `olusturan` ben değilsem (ve sahip değilsem) salt-okunur. */
+  const kayitliyiAc = async (a: Kayit, olusturan: string, sahipMiyim = true) => {
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    if (!sahipMiyim) (f.members as { role: string }[])[0].role = 'member';
+    f.harcamalar = [...(f.harcamalar as unknown[]), kayittan(a, 'h9', olusturan)];
+    mockTablolar = f;
+    mockKayit.rpc = [];
+    const r = await listeyiAc();
+    fireEvent.press(r.getByText('Müze kart'));
+    await waitFor(() => r.getByTestId('harcama-form-govde'));
+    return r;
+  };
+  const seciliSekme = (r: ReturnType<typeof ciz>) => within(r.getByTestId('harcama-form-govde')).getAllByRole('tab').find((x) => x.props.accessibilityState?.selected);
+
+  it('KK5 · KK6: Pay (2:1:2) kaydedilir → salt-okunurda "Paya göre" ve "{n} pay"; düzenlemede pay sayıları dolu, yeniden kayıt aynı', async () => {
+    const a = await yeniKaydet('550', 'Pay', (r) => {
+      fireEvent.press(r.getByLabelText('Ece payını artır'));
+      fireEvent.press(r.getByLabelText('Mert payını artır'));
+    });
+    expect(a.p_bolusum_modu).toBe('pay');
+    expect(a.p_paylar).toEqual([
+      { user_id: 'ben', pay_kurus: 22000, pay_sayisi: 2 },
+      { user_id: 'ayse', pay_kurus: 11000, pay_sayisi: 1 },
+      { user_id: 'mert', pay_kurus: 22000, pay_sayisi: 2 },
+    ]);
+
+    // Salt-okunur (Ayşe ekledi, ben üyeyim): kanvas 25f-B.
+    let r = await kayitliyiAc({ ...a, p_odeyen: 'ayse' }, 'ayse', false);
+    await waitFor(() => r.getByText('Bu harcamayı yalnız ekleyen ya da seyahatin sahibi değiştirebilir.'));
+    expect(r.getByTestId('harcama-bolusum-salt').props.accessibilityLabel).toBe('Bölüşüm, Paya göre');
+    expect(r.getByTestId('kisi-salt-ben').props.accessibilityLabel).toBe('Sen, 2 pay, 220 ₺');
+    expect(r.getByTestId('kisi-salt-ayse').props.accessibilityLabel).toBe('Ayşe, 1 pay, 110 ₺');
+    expect(within(r.getByTestId('kisi-salt-mert')).getByText('2 pay')).toBeTruthy();
+    r.unmount();
+
+    // Düzenlenebilir (ben ekledim): Pay seçili, sayılar 2 · 1 · 2; dokunmadan kaydet → aynı mod ve paylar.
+    r = await kayitliyiAc(a, 'ben');
+    await waitFor(() => r.getByTestId('pay-sayisi-ben'));
+    expect(within(seciliSekme(r)!).getByText('Pay')).toBeTruthy();
+    expect(r.getByTestId('pay-sayisi-ben').props.children).toBe(2);
+    expect(r.getByTestId('pay-sayisi-ayse').props.children).toBe(1);
+    expect(r.getByTestId('pay-sayisi-mert').props.children).toBe(2);
+    expect(r.getByTestId('kisi-pay-ayse').props.children).toBe('110 ₺');
+    fireEvent.press(r.getByText('Kaydet'));
+    await waitFor(() => expect(mockKayit.rpc.some((x) => x.ad === 'harcama_kaydet')).toBe(true));
+    expect(sonKayit()).toMatchObject({ p_bolusum_modu: 'pay', p_paylar: a.p_paylar });
+    googleYok();
+  });
+
+  it('KK6: Tutar (eşit tutarlarla bile) kaydedilir → yine "Tutara göre" ve kişi tutarları dolu', async () => {
+    const a = await yeniKaydet('100', 'Tutar', (r) => {
+      fireEvent.press(r.getByRole('checkbox', { name: 'Mert' }));
+      fireEvent.changeText(r.getByLabelText('Ece tutarı'), '50');
+      fireEvent.changeText(r.getByLabelText('Ayşe tutarı'), '50');
+    });
+    expect(a.p_bolusum_modu).toBe('tutar');
+    expect(a.p_paylar).toEqual([
+      { user_id: 'ben', pay_kurus: 5000 },
+      { user_id: 'ayse', pay_kurus: 5000 },
+    ]);
+    let r = await kayitliyiAc({ ...a, p_odeyen: 'ayse' }, 'ayse', false);
+    await waitFor(() => r.getByTestId('harcama-bolusum-salt'));
+    expect(r.getByTestId('harcama-bolusum-salt').props.accessibilityLabel).toBe('Bölüşüm, Tutara göre');
+    r.unmount();
+    r = await kayitliyiAc(a, 'ben');
+    await waitFor(() => r.getByLabelText('Ece tutarı'));
+    expect(within(seciliSekme(r)!).getByText('Tutar')).toBeTruthy();
+    expect(r.getByLabelText('Ece tutarı').props.value).toBe('50');
+    expect(r.getByLabelText('Ayşe tutarı').props.value).toBe('50');
+    fireEvent.press(r.getByText('Kaydet'));
+    await waitFor(() => expect(mockKayit.rpc.some((x) => x.ad === 'harcama_kaydet')).toBe(true));
+    expect(sonKayit()).toMatchObject({ p_bolusum_modu: 'tutar', p_paylar: a.p_paylar });
+  });
+
+  it('KK6: Eşit kaydedilir → yine "Eşit"; yeniden kayıt aynı', async () => {
+    const a = await yeniKaydet('100', 'Eşit', () => undefined);
+    expect(a.p_bolusum_modu).toBe('esit');
+    expect(a.p_paylar).toEqual([
+      { user_id: 'ben', pay_kurus: 3334 },
+      { user_id: 'ayse', pay_kurus: 3333 },
+      { user_id: 'mert', pay_kurus: 3333 },
+    ]);
+    let r = await kayitliyiAc({ ...a, p_odeyen: 'ayse' }, 'ayse', false);
+    await waitFor(() => r.getByTestId('harcama-bolusum-salt'));
+    expect(r.getByTestId('harcama-bolusum-salt').props.accessibilityLabel).toBe('Bölüşüm, Eşit');
+    r.unmount();
+    r = await kayitliyiAc(a, 'ben');
+    await waitFor(() => r.getByTestId('kisi-pay-ayse'));
+    expect(within(seciliSekme(r)!).getByText('Eşit')).toBeTruthy();
+    fireEvent.press(r.getByText('Kaydet'));
+    await waitFor(() => expect(mockKayit.rpc.some((x) => x.ad === 'harcama_kaydet')).toBe(true));
+    expect(sonKayit()).toMatchObject({ p_bolusum_modu: 'esit', p_paylar: a.p_paylar });
+  });
+
+  it('KK1 · KK6: eski (modu boş) harcama bugünkü gibi açılır: farklı paylar Tutar, eşit paylar Eşit', async () => {
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    f.harcamalar = [
+      ...(f.harcamalar as unknown[]),
+      harcama('h5', 'Müze kart', 55000, 'ben', [pay('ben', 22000), pay('ayse', 11000), pay('mert', 22000)], '2026-10-17T13:00:00Z', 'bilet'),
+    ];
+    mockTablolar = f;
+    let r = await listeyiAc();
+    fireEvent.press(r.getByText('Müze kart'));
+    await waitFor(() => r.getByLabelText('Ayşe tutarı'));
+    expect(within(seciliSekme(r)!).getByText('Tutar')).toBeTruthy();
+    expect(r.getByLabelText('Ayşe tutarı').props.value).toBe('110');
+    expect(r.queryByTestId('pay-sayisi-ayse')).toBeNull();
+    r.unmount();
+    mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    r = await listeyiAc();
+    fireEvent.press(r.getByText('Tramvay'));
+    await waitFor(() => r.getByTestId('kisi-pay-ayse'));
+    expect(within(seciliSekme(r)!).getByText('Eşit')).toBeTruthy();
+  });
+});
+
 describe('#183 KK6 Bakiyeler', () => {
   it('kişi kartları, sadeleştirilmiş "Kim kime"; alan kişi "Ödendi işaretle" → ödeşme kaydı', async () => {
     mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));

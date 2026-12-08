@@ -6,7 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '@/lib/supabase';
 import { useOturum } from '@/lib/oturum';
 
-import type { Harcama, HarcamaKategorisi, Odesme } from './hesap';
+import type { BolusumModu, Harcama, HarcamaKategorisi, Odesme } from './hesap';
 
 export const harcamaAnahtari = (seyahatId: string | undefined) => ['harcamalar', seyahatId] as const;
 export const odesmeAnahtari = (seyahatId: string | undefined) => ['odesmeler', seyahatId] as const;
@@ -24,7 +24,7 @@ export function useHarcamalar(seyahatId: string | undefined, secenek: SorguSecen
     queryFn: async () => {
       const { data, error } = await supabase
         .from('harcamalar')
-        .select('*, harcama_paylari(user_id, pay_kurus)')
+        .select('*, harcama_paylari(user_id, pay_kurus, pay_sayisi)')
         .eq('trip_id', seyahatId!)
         // #737: `taslak` sütununun migration'ı (20261228210000) Parça 1'de yazıldı ama canlıya henüz gitmedi (veri silen dosyayla
         // aynı kuyrukta, bekçide bekliyor). Bu yüzden sütuna süzgeç yok (`select *` sütun yoksa da çalışır). Taslak ayrımı
@@ -61,11 +61,13 @@ export type HarcamaKaydi = {
   odeyen_id: string;
   stop_id: string | null;
   fis_yolu: string | null;
-  /** ₺ kuruş; toplamı tl_kurus. */
-  paylar: { user_id: string; pay_kurus: number }[];
+  /** #1199: formdaki bölüşüm modu (yeniden açılınca aynı mod). */
+  bolusum_modu: BolusumModu;
+  /** ₺ kuruş; toplamı tl_kurus. Pay modunda `pay_sayisi` kişinin ağırlığı. */
+  paylar: { user_id: string; pay_kurus: number; pay_sayisi?: number }[];
 };
 
-/** KK4: harcama ve payları tek işlemde (harcama_kaydet). */
+/** KK4: harcama ve payları tek işlemde (harcama_kaydet); #1199 bölüşüm modu ve pay sayılarıyla. */
 export function useHarcamaKaydet(seyahatId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -82,6 +84,7 @@ export function useHarcamaKaydet(seyahatId: string) {
         p_stop_id: k.stop_id,
         p_fis_yolu: k.fis_yolu,
         p_paylar: k.paylar,
+        p_bolusum_modu: k.bolusum_modu,
       });
       if (error) throw error;
       return data as string;

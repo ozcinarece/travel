@@ -6,7 +6,8 @@ import { yerelAn } from '@/lib/zaman';
 export const KATEGORILER = ['yemek', 'ulasim', 'konaklama', 'bilet', 'diger'] as const;
 export type HarcamaKategorisi = (typeof KATEGORILER)[number];
 
-export type HarcamaPayi = { user_id: string; pay_kurus: number };
+/** #1199: `pay_sayisi` yalnız pay modunda kaydedilen harcamada dolu (kişinin ağırlığı); eski harcamada ve öbür modlarda boş. */
+export type HarcamaPayi = { user_id: string; pay_kurus: number; pay_sayisi?: number | null };
 
 export type Harcama = {
   id: string;
@@ -24,6 +25,8 @@ export type Harcama = {
   updated_at: string;
   /** #737 KK14: taslak (araba yolu tahmini) bakiyeye ve hesaplaşmaya girmez; sürücü kesinleştirince girer. */
   taslak?: boolean;
+  /** #1199: kaydedilen bölüşüm modu; eski harcamada boş (formda payların dağılımından çıkarılır: ilkBolusum). */
+  bolusum_modu?: BolusumModu | null;
   harcama_paylari: HarcamaPayi[];
 };
 
@@ -325,6 +328,34 @@ export function bolusumOzeti(paylar: HarcamaPayi[], uyeIdleri: string[]): Bolusu
   const disarida = uyeIdleri.filter((id) => !olanlar.has(id));
   if (disarida.length === 1 && dolu.every((p) => uyeIdleri.includes(p.user_id))) return { tur: 'haric', haric: disarida[0], n: dolu.length };
   return { tur: 'esit', n: dolu.length };
+}
+
+/**
+ * #1199: açılan harcamanın formdaki bölüşümü. Kayıtlı mod varsa o: Pay modunda kişi başı pay sayıları (boşsa 1), Tutar modunda
+ * kişi tutarları. Mod boşsa (eski harcama) bugünkü çıkarım: paylar eşitse Eşit, değilse Tutar. Tutarlar harcamanın para
+ * biriminde (kuruş); ₺ paylarından geri çevrilir, kuruş farkı ödeyene (bölüşümde yoksa ilk kişiye).
+ */
+export type IlkBolusum = { mod: BolusumModu; secili: Set<string>; tutarlar: Record<string, number>; agirliklar: Record<string, number> };
+
+export function ilkBolusum(
+  h: Pick<Harcama, 'harcama_paylari' | 'tutar_kurus' | 'tl_kurus' | 'odeyen_id'> & { bolusum_modu?: BolusumModu | null },
+  kisiIdleri: string[],
+): IlkBolusum {
+  const dolu = h.harcama_paylari.filter((x) => x.pay_kurus > 0);
+  const secili = new Set(dolu.map((x) => x.user_id));
+  const mod: BolusumModu = h.bolusum_modu ?? (bolusumOzeti(h.harcama_paylari, kisiIdleri).tur === 'farkli' ? 'tutar' : 'esit');
+  if (mod === 'pay') {
+    const agirliklar: Record<string, number> = {};
+    for (const x of dolu) agirliklar[x.user_id] = x.pay_sayisi && x.pay_sayisi > 0 ? x.pay_sayisi : 1;
+    return { mod, secili, tutarlar: {}, agirliklar };
+  }
+  if (mod === 'esit') return { mod, secili, tutarlar: {}, agirliklar: {} };
+  const tutarlar: Record<string, number> = {};
+  for (const x of dolu) tutarlar[x.user_id] = Math.floor((x.pay_kurus * h.tutar_kurus) / h.tl_kurus);
+  const fark = h.tutar_kurus - Object.values(tutarlar).reduce((a, b) => a + b, 0);
+  const sahip = secili.has(h.odeyen_id) ? h.odeyen_id : dolu[0]?.user_id;
+  if (sahip) tutarlar[sahip] = (tutarlar[sahip] ?? 0) + fark;
+  return { mod, secili, tutarlar, agirliklar: {} };
 }
 
 // ---------------------------------------------------------------- biçim

@@ -27,7 +27,7 @@ import { mekanAdi, gunEtiketi } from '@/features/gezi/geziOzeti';
 import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import {
-  bolusumOzeti,
+  ilkBolusum,
   KATEGORILER,
   kurAyristir,
   paraMetni,
@@ -186,24 +186,17 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   const [acilan, setAcilan] = useState<Acilan>(null);
   const [hata, setHata] = useState<string | null>(null);
 
-  // Bölüşüm: düzenlemede paylar eşitse Eşit, değilse Tutar (harcama para biriminde; kuruş farkı ödeyene).
-  const ilkBolusum = useMemo(() => {
-    if (!harcama) return { mod: 'esit' as BolusumModu, secili: new Set(uyeler.map((u) => u.user_id)), tutarlar: {} as Record<string, string> };
-    const secili = new Set(harcama.harcama_paylari.filter((x) => x.pay_kurus > 0).map((x) => x.user_id));
-    const oz = bolusumOzeti(harcama.harcama_paylari, kisiIdleri);
-    if (oz.tur !== 'farkli') return { mod: 'esit' as BolusumModu, secili, tutarlar: {} };
-    const cevir = (pay: number) => Math.floor((pay * harcama.tutar_kurus) / harcama.tl_kurus);
-    const tutarlar: Record<string, number> = {};
-    for (const x of harcama.harcama_paylari) if (x.pay_kurus > 0) tutarlar[x.user_id] = cevir(x.pay_kurus);
-    const fark = harcama.tutar_kurus - Object.values(tutarlar).reduce((a, b) => a + b, 0);
-    const sahip = secili.has(harcama.odeyen_id) ? harcama.odeyen_id : [...secili][0];
-    if (sahip) tutarlar[sahip] = (tutarlar[sahip] ?? 0) + fark;
-    return { mod: 'tutar' as BolusumModu, secili, tutarlar: Object.fromEntries(Object.entries(tutarlar).map(([id, v]) => [id, tutarMetni(v)])) };
+  // Bölüşüm: düzenlemede kayıtlı mod (#1199; Pay'da pay sayıları dolu); eski harcamada paylar eşitse Eşit, değilse Tutar
+  // (harcama para biriminde; kuruş farkı ödeyene).
+  const ilk = useMemo(() => {
+    if (!harcama) return { mod: 'esit' as BolusumModu, secili: new Set(uyeler.map((u) => u.user_id)), tutarlar: {} as Record<string, string>, agirliklar: {} as Record<string, number> };
+    const b = ilkBolusum(harcama, kisiIdleri);
+    return { ...b, tutarlar: Object.fromEntries(Object.entries(b.tutarlar).map(([id, v]) => [id, tutarMetni(v)])) };
   }, [harcama, uyeler, kisiIdleri]);
-  const [mod, setMod] = useState<BolusumModu>(ilkBolusum.mod);
-  const [secili, setSecili] = useState<Set<string>>(ilkBolusum.secili);
-  const [tutarlar, setTutarlar] = useState<Record<string, string>>(ilkBolusum.tutarlar);
-  const [agirliklar, setAgirliklar] = useState<Record<string, number>>({});
+  const [mod, setMod] = useState<BolusumModu>(ilk.mod);
+  const [secili, setSecili] = useState<Set<string>>(ilk.secili);
+  const [tutarlar, setTutarlar] = useState<Record<string, string>>(ilk.tutarlar);
+  const [agirliklar, setAgirliklar] = useState<Record<string, number>>(ilk.agirliklar);
 
   // ---------------------------------------------------------------- hesap
   const tutar = tutarAyristir(tutarYazi);
@@ -231,7 +224,9 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         odeyen_id: odeyen,
         stop_id: durak,
         fis_yolu: fis,
-        paylar: [...tlPaylar].map(([user_id, pay_kurus]) => ({ user_id, pay_kurus })),
+        bolusum_modu: mod,
+        // #1199: Pay modunda kişinin pay sayısı da saklanır (yeniden açılınca "{n} pay").
+        paylar: [...tlPaylar].map(([user_id, pay_kurus]) => (mod === 'pay' ? { user_id, pay_kurus, pay_sayisi: agirliklar[user_id] ?? 1 } : { user_id, pay_kurus })),
       },
       {
         onSuccess: () => {
@@ -608,7 +603,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
                     <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.payAzalt', { ad: k.ad(id) })} hitSlop={PAY_PAYI} onPress={() => setAgirliklar((e) => ({ ...e, [id]: Math.max(0, (e[id] ?? 1) - 1) }))} style={s.agirlikDugme}>
                       <Text style={s.agirlikIsaret}>−</Text>
                     </Pressable>
-                    <Text style={s.agirlikSayi}>{agirliklar[id] ?? 1}</Text>
+                    <Text testID={`pay-sayisi-${id}`} style={s.agirlikSayi}>{agirliklar[id] ?? 1}</Text>
                     <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.payArtir', { ad: k.ad(id) })} hitSlop={PAY_PAYI} onPress={() => setAgirliklar((e) => ({ ...e, [id]: Math.min(20, (e[id] ?? 1) + 1) }))} style={s.agirlikDugme}>
                       <Text style={s.agirlikIsaret}>+</Text>
                     </Pressable>

@@ -9307,4 +9307,170 @@ do $$ begin
       from pg_class where relnamespace = 'public'::regnamespace and relname in ('places', 'stops', 'days'))::text;
 end $$;
 
+-- #1199 Bölüşüm modu ve pay sayıları: harcama_kaydet yazar (pay modunda pay sayısı zorunlu, öbür modlarda boş); eski imza modu
+-- boşaltır; yalnız üyeler okur, yalnız ekleyen ya da sahip yazar (paylara doğrudan yazım yok); geri al (düzenleme · silme) mod ve
+-- pay sayılarını da geri getirir.
+reset role;
+\set BS '''aaaaaaaa-1199-0000-0000-000000000001'''
+\set BU '''aaaaaaaa-1199-0000-0000-000000000002'''
+\set BV '''aaaaaaaa-1199-0000-0000-000000000003'''
+\set BN '''aaaaaaaa-1199-0000-0000-000000000004'''
+insert into auth.users (id, is_anonymous) values (:BS, false), (:BU, false), (:BV, false), (:BN, false);
+insert into public.profiles (id, name, username) values (:BS, 'Ece', 'ece1199'), (:BU, 'Ayse', 'ayse1199'), (:BV, 'Mert', 'mert1199'), (:BN, 'Disari', 'disari1199');
+set role authenticated;
+select pg_temp.as_user(:BS);
+insert into public.trips (owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date)
+  values (:BS, 'ChIJ-bolusum1199', 'Bolusum', 'TR', 39.77, 30.52, 'Europe/Istanbul', '2026-11-20', '2026-11-22');
+reset role;
+select id as b_trip, invite_token as b_token from public.trips where owner_id = :BS and city_place_id = 'ChIJ-bolusum1199' \gset
+select set_config('test.b_trip', :'b_trip', false);
+set role authenticated;
+select pg_temp.as_user(:BU);
+select public.join_trip(:'b_token', 'Ayşe');
+select pg_temp.as_user(:BV);
+select public.join_trip(:'b_token', 'Mert');
+
+-- KK1 · KK2: Ayşe 550 ₺'yi paya göre böler (Ece 2, Ayşe 1, Mert 2 → 220 / 110 / 220).
+select pg_temp.as_user(:BU);
+select public.harcama_kaydet(:'b_trip', null, 'Müze kart', 55000, 'TRY', 55000, 'bilet', :BU, null, null,
+  jsonb_build_array(jsonb_build_object('user_id', :BS, 'pay_kurus', 22000, 'pay_sayisi', 2),
+                    jsonb_build_object('user_id', :BU, 'pay_kurus', 11000, 'pay_sayisi', 1),
+                    jsonb_build_object('user_id', :BV, 'pay_kurus', 22000, 'pay_sayisi', 2)), 'pay') as b1 \gset
+select set_config('test.b1', :'b1', false);
+do $$
+declare h uuid := current_setting('test.b1')::uuid;
+begin
+  assert (select bolusum_modu from public.harcamalar where id = h) = 'pay', '#1199 KK2: pay modu yazıldı';
+  assert (select string_agg(pay_sayisi::text || ':' || pay_kurus, ',' order by user_id) from public.harcama_paylari where harcama_id = h)
+    = '2:22000,1:11000,2:22000', '#1199 KK2: pay sayıları ve paylar';
+end $$;
+-- Pay modunda pay sayısı eksik, sıfır ya da kesirli olamaz; mod yalnız esit/tutar/pay; toplam kuralı aynen geçerli.
+select pg_temp.hata_bekle(format('select public.harcama_kaydet(%L, null, %L, 10000, %L, 10000, %L, %L, null, null, %L, %L)',
+  current_setting('test.b_trip'), 'x', 'TRY', 'diger', 'aaaaaaaa-1199-0000-0000-000000000002',
+  '[{"user_id": "aaaaaaaa-1199-0000-0000-000000000002", "pay_kurus": 10000}]', 'pay'), '22023');
+select pg_temp.hata_bekle(format('select public.harcama_kaydet(%L, null, %L, 10000, %L, 10000, %L, %L, null, null, %L, %L)',
+  current_setting('test.b_trip'), 'x', 'TRY', 'diger', 'aaaaaaaa-1199-0000-0000-000000000002',
+  '[{"user_id": "aaaaaaaa-1199-0000-0000-000000000002", "pay_kurus": 10000, "pay_sayisi": 0}]', 'pay'), '22023');
+select pg_temp.hata_bekle(format('select public.harcama_kaydet(%L, null, %L, 10000, %L, 10000, %L, %L, null, null, %L, %L)',
+  current_setting('test.b_trip'), 'x', 'TRY', 'diger', 'aaaaaaaa-1199-0000-0000-000000000002',
+  '[{"user_id": "aaaaaaaa-1199-0000-0000-000000000002", "pay_kurus": 10000, "pay_sayisi": 1.5}]', 'pay'), '22023');
+select pg_temp.hata_bekle(format('select public.harcama_kaydet(%L, null, %L, 10000, %L, 10000, %L, %L, null, null, %L, %L)',
+  current_setting('test.b_trip'), 'x', 'TRY', 'diger', 'aaaaaaaa-1199-0000-0000-000000000002',
+  '[{"user_id": "aaaaaaaa-1199-0000-0000-000000000002", "pay_kurus": 10000}]', 'yari'), '22023');
+select pg_temp.hata_bekle(format('select public.harcama_kaydet(%L, null, %L, 10000, %L, 10000, %L, %L, null, null, %L, %L)',
+  current_setting('test.b_trip'), 'x', 'TRY', 'diger', 'aaaaaaaa-1199-0000-0000-000000000002',
+  '[{"user_id": "aaaaaaaa-1199-0000-0000-000000000002", "pay_kurus": 9000, "pay_sayisi": 1}]', 'pay'), '23514');
+-- Tutar ve Eşit modunda pay sayısı gelse de boş yazılır.
+select public.harcama_kaydet(:'b_trip', null, 'Kahve', 10000, 'TRY', 10000, 'yemek', :BU, null, null,
+  jsonb_build_array(jsonb_build_object('user_id', :BS, 'pay_kurus', 5000, 'pay_sayisi', 3),
+                    jsonb_build_object('user_id', :BU, 'pay_kurus', 5000)), 'tutar') as b2 \gset
+select set_config('test.b2', :'b2', false);
+select public.harcama_kaydet(:'b_trip', null, 'Tramvay', 9000, 'TRY', 9000, 'ulasim', :BU, null, null,
+  jsonb_build_array(jsonb_build_object('user_id', :BS, 'pay_kurus', 3000), jsonb_build_object('user_id', :BU, 'pay_kurus', 3000),
+                    jsonb_build_object('user_id', :BV, 'pay_kurus', 3000)), 'esit') as b3 \gset
+select set_config('test.b3', :'b3', false);
+-- KK1: eski imza (eski uygulama sürümü) modu boş yazar.
+select public.harcama_kaydet(:'b_trip', null, 'Eski', 4000, 'TRY', 4000, 'diger', :BU, null, null,
+  jsonb_build_array(jsonb_build_object('user_id', :BU, 'pay_kurus', 4000))) as b4 \gset
+select set_config('test.b4', :'b4', false);
+do $$
+begin
+  assert (select bolusum_modu from public.harcamalar where id = current_setting('test.b2')::uuid) = 'tutar', '#1199 KK2: tutar modu';
+  assert not exists (select 1 from public.harcama_paylari where harcama_id = current_setting('test.b2')::uuid and pay_sayisi is not null),
+    '#1199 KK2: tutar modunda pay sayısı boş';
+  assert (select bolusum_modu from public.harcamalar where id = current_setting('test.b3')::uuid) = 'esit', '#1199 KK2: eşit modu';
+  assert (select bolusum_modu from public.harcamalar where id = current_setting('test.b4')::uuid) is null, '#1199 KK1: eski imza modu boş';
+end $$;
+
+-- KK4: dışarıdan biri modu ve pay sayılarını göremez; üye görür.
+select pg_temp.as_user(:BN);
+do $$
+begin
+  assert not exists (select 1 from public.harcamalar where trip_id = current_setting('test.b_trip')::uuid), '#1199 KK4: dışarıdan mod görünmez';
+  assert not exists (select 1 from public.harcama_paylari where trip_id = current_setting('test.b_trip')::uuid), '#1199 KK4: dışarıdan pay sayısı görünmez';
+end $$;
+select pg_temp.hata_bekle(format('select public.harcama_kaydet(%L, %L, %L, 55000, %L, 55000, %L, %L, null, null, %L, %L)',
+  current_setting('test.b_trip'), current_setting('test.b1'), 'x', 'TRY', 'bilet', 'aaaaaaaa-1199-0000-0000-000000000002',
+  '[{"user_id": "aaaaaaaa-1199-0000-0000-000000000002", "pay_kurus": 55000, "pay_sayisi": 1}]', 'pay'), '42501');
+-- KK4: Mert (üye, ekleyen değil, sahip değil) okur ama modu ve pay sayılarını değiştiremez.
+select pg_temp.as_user(:BV);
+do $$
+begin
+  assert (select bolusum_modu from public.harcamalar where id = current_setting('test.b1')::uuid) = 'pay', '#1199 KK4: üye modu okur';
+  assert (select pay_sayisi from public.harcama_paylari where harcama_id = current_setting('test.b1')::uuid and user_id = auth.uid()) = 2,
+    '#1199 KK4: üye pay sayısını okur';
+end $$;
+update public.harcamalar set bolusum_modu = 'esit' where id = :'b1';
+select pg_temp.hata_bekle(format('update public.harcama_paylari set pay_sayisi = 9 where harcama_id = %L', current_setting('test.b1')), '42501');
+select pg_temp.hata_bekle(format('select public.harcama_kaydet(%L, %L, %L, 55000, %L, 55000, %L, %L, null, null, %L, %L)',
+  current_setting('test.b_trip'), current_setting('test.b1'), 'x', 'TRY', 'bilet', 'aaaaaaaa-1199-0000-0000-000000000002',
+  '[{"user_id": "aaaaaaaa-1199-0000-0000-000000000003", "pay_kurus": 55000, "pay_sayisi": 1}]', 'pay'), '42501');
+do $$
+begin
+  assert (select bolusum_modu from public.harcamalar where id = current_setting('test.b1')::uuid) = 'pay', '#1199 KK4: üye modu değiştiremez';
+  assert (select sum(pay_sayisi) from public.harcama_paylari where harcama_id = current_setting('test.b1')::uuid) = 5,
+    '#1199 KK4: üye pay sayısını değiştiremez';
+end $$;
+
+-- KK2 · KK3: Ayşe yalnız pay sayılarını değiştirir (Ece 4, Ayşe 2, Mert 4; oran ve tutarlar aynı).
+select pg_temp.as_user(:BU);
+select public.harcama_kaydet(:'b_trip', :'b1', 'Müze kart', 55000, 'TRY', 55000, 'bilet', :BU, null, null,
+  jsonb_build_array(jsonb_build_object('user_id', :BS, 'pay_kurus', 22000, 'pay_sayisi', 4),
+                    jsonb_build_object('user_id', :BU, 'pay_kurus', 11000, 'pay_sayisi', 2),
+                    jsonb_build_object('user_id', :BV, 'pay_kurus', 22000, 'pay_sayisi', 4)), 'pay');
+do $$ begin
+  assert (select sum(pay_sayisi) from public.harcama_paylari where harcama_id = current_setting('test.b1')::uuid) = 10,
+    '#1199 KK2: yalnız pay sayısı değişse de yazılır';
+end $$;
+select max(id) as b_sayi_kaydi from public.changes where entity = 'harcamalar' and entity_id = :'b1' and field = 'updated_at' \gset
+-- Ardından Tutar'a geçer (300 / 100 / 150): mod 'tutar', pay sayıları boşalır.
+select public.harcama_kaydet(:'b_trip', :'b1', 'Müze kart', 55000, 'TRY', 55000, 'bilet', :BU, null, null,
+  jsonb_build_array(jsonb_build_object('user_id', :BS, 'pay_kurus', 30000), jsonb_build_object('user_id', :BU, 'pay_kurus', 10000),
+                    jsonb_build_object('user_id', :BV, 'pay_kurus', 15000)), 'tutar');
+do $$
+declare h uuid := current_setting('test.b1')::uuid;
+begin
+  assert (select bolusum_modu from public.harcamalar where id = h) = 'tutar', '#1199 KK2: mod değişti';
+  assert not exists (select 1 from public.harcama_paylari where harcama_id = h and pay_sayisi is not null), '#1199 KK2: pay sayıları boşaldı';
+end $$;
+-- KK3: Tutar'a geçiş geri alınır → mod 'pay', pay sayıları 4 · 2 · 4 ve paylar 220 / 110 / 220.
+select public.degisikligi_geri_al((select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.b1') and field = 'bolusum_modu'));
+do $$
+declare h uuid := current_setting('test.b1')::uuid;
+begin
+  assert (select bolusum_modu from public.harcamalar where id = h) = 'pay', '#1199 KK3: mod geri döndü';
+  assert (select string_agg(pay_sayisi::text || ':' || pay_kurus, ',' order by user_id) from public.harcama_paylari where harcama_id = h)
+    = '4:22000,2:11000,4:22000', '#1199 KK3: pay sayıları ve paylar geri döndü: '
+      || (select string_agg(coalesce(pay_sayisi::text, '-') || ':' || pay_kurus, ',' order by user_id) from public.harcama_paylari where harcama_id = h);
+end $$;
+-- KK3: yalnız pay sayısı değişikliği de geri alınır (tutar alanı değişmedi; harcamanın kaydı updated_at).
+select public.degisikligi_geri_al(:b_sayi_kaydi);
+do $$ begin
+  assert (select string_agg(pay_sayisi::text, ',' order by user_id) from public.harcama_paylari where harcama_id = current_setting('test.b1')::uuid)
+    = '2,1,2', '#1199 KK3: pay sayıları ilk haline döndü';
+end $$;
+-- KK3: silme geri alınınca mod ve pay sayıları birlikte gelir.
+delete from public.harcamalar where id = :'b1';
+select public.degisikligi_geri_al((select max(id) from public.changes where entity = 'harcamalar' and entity_id = current_setting('test.b1') and new is null and field is null));
+do $$
+declare h uuid := current_setting('test.b1')::uuid;
+begin
+  assert (select bolusum_modu from public.harcamalar where id = h) = 'pay', '#1199 KK3: silme geri alındı (mod)';
+  assert (select string_agg(pay_sayisi::text || ':' || pay_kurus, ',' order by user_id) from public.harcama_paylari where harcama_id = h)
+    = '2:22000,1:11000,2:22000', '#1199 KK3: silme geri alındı (pay sayıları)';
+end $$;
+-- KK1: eski imzayla düzenlenen pay harcaması eski çıkarıma döner (mod ve pay sayıları boş).
+select public.harcama_kaydet(:'b_trip', :'b1', 'Müze kart', 55000, 'TRY', 55000, 'bilet', :BU, null, null,
+  jsonb_build_array(jsonb_build_object('user_id', :BS, 'pay_kurus', 22000), jsonb_build_object('user_id', :BU, 'pay_kurus', 11000),
+                    jsonb_build_object('user_id', :BV, 'pay_kurus', 22000)));
+do $$
+declare h uuid := current_setting('test.b1')::uuid;
+begin
+  assert (select bolusum_modu from public.harcamalar where id = h) is null, '#1199 KK1: eski imza modu boşaltır';
+  assert not exists (select 1 from public.harcama_paylari where harcama_id = h and pay_sayisi is not null), '#1199 KK1: eski imza pay sayılarını boşaltır';
+end $$;
+reset role;
+delete from public.trips where id = :'b_trip';
+delete from auth.users where id in (:BS, :BU, :BV, :BN);
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

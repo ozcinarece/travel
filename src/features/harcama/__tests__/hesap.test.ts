@@ -5,6 +5,7 @@ import {
   gunGruplari,
   ibanBicimle,
   ibanGecerli,
+  ilkBolusum,
   kategoriOzeti,
   kurAyristir,
   netBakiyeler,
@@ -259,6 +260,32 @@ describe('#183 KK1–KK2 liste yardımcıları', () => {
     expect(bolusumOzeti([{ user_id: 'ece', pay_kurus: 6000 }, { user_id: 'mert', pay_kurus: 6000 }], uyeler)).toEqual({ tur: 'haric', haric: 'ayse', n: 2 });
     expect(bolusumOzeti([{ user_id: 'ece', pay_kurus: 18000 }], uyeler)).toEqual({ tur: 'yalniz', kisi: 'ece' });
     expect(bolusumOzeti([{ user_id: 'ece', pay_kurus: 7000 }, { user_id: 'mert', pay_kurus: 3000 }, { user_id: 'ayse', pay_kurus: 3000 }], uyeler)).toEqual({ tur: 'farkli', n: 3 });
+  });
+
+  it('#1199 ilk bölüşüm: kayıtlı mod korunur (Pay sayıları, Tutar, Eşit); mod boşsa bugünkü çıkarım', () => {
+    const uyeler = ['ece', 'ayse', 'mert'];
+    const h = (bolusum_modu: 'esit' | 'tutar' | 'pay' | null | undefined, paylar: { user_id: string; pay_kurus: number; pay_sayisi?: number | null }[], tutar = 55000, tl = 55000) => ({
+      bolusum_modu,
+      harcama_paylari: paylar,
+      tutar_kurus: tutar,
+      tl_kurus: tl,
+      odeyen_id: 'ayse',
+    });
+    const pay = h('pay', [{ user_id: 'ece', pay_kurus: 22000, pay_sayisi: 2 }, { user_id: 'ayse', pay_kurus: 11000, pay_sayisi: 1 }, { user_id: 'mert', pay_kurus: 22000, pay_sayisi: 2 }]);
+    expect(ilkBolusum(pay, uyeler)).toEqual({ mod: 'pay', secili: new Set(uyeler), tutarlar: {}, agirliklar: { ece: 2, ayse: 1, mert: 2 } });
+    // Pay sayısı eksikse 1.
+    expect(ilkBolusum(h('pay', [{ user_id: 'ece', pay_kurus: 100 }]), uyeler).agirliklar).toEqual({ ece: 1 });
+    // Tutar, paylar eşit olsa da Tutar kalır; dövizde ₺ payları harcama para birimine geri çevrilir, fark ödeyene.
+    expect(ilkBolusum(h('tutar', [{ user_id: 'ece', pay_kurus: 36250 }, { user_id: 'ayse', pay_kurus: 36250 }], 2000, 72500), uyeler)).toEqual({
+      mod: 'tutar',
+      secili: new Set(['ece', 'ayse']),
+      tutarlar: { ece: 1000, ayse: 1000 },
+      agirliklar: {},
+    });
+    expect(ilkBolusum(h('esit', [{ user_id: 'ece', pay_kurus: 7000 }, { user_id: 'ayse', pay_kurus: 3000 }], 10000, 10000), uyeler).mod).toBe('esit');
+    // Eski harcama (mod boş): farklı → Tutar (fark ödeyene), eşit → Eşit.
+    expect(ilkBolusum(h(null, pay.harcama_paylari.map(({ user_id, pay_kurus }) => ({ user_id, pay_kurus }))), uyeler)).toMatchObject({ mod: 'tutar', tutarlar: { ece: 22000, ayse: 11000, mert: 22000 } });
+    expect(ilkBolusum(h(undefined, [{ user_id: 'ece', pay_kurus: 18334 }, { user_id: 'ayse', pay_kurus: 18333 }, { user_id: 'mert', pay_kurus: 18333 }]), uyeler).mod).toBe('esit');
   });
 
   it('sayı yönelme eki', () => {
