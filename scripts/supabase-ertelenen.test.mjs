@@ -17,9 +17,9 @@ const ertelenenler = await oku('supabase/ertelenen/');
 const hepsiCanlida = new Set(migrationlar.map((m) => m.ad.split('_')[0]));
 const temel = { migrationlar, ertelenenler, uygulanmisSurumler: hepsiCanlida, uygulanmisErtelenen: new Set() };
 
-test('#837 KK2: ertelenen altı dosyanın hepsi bekçide veri silen sayılır', () => {
+test('#837 KK2: ertelenen yedi dosyanın hepsi bekçide veri silen sayılır', () => {
   const plan = planla({ ...temel, uygula: false, onay: '' });
-  assert.equal(plan.bekleyen.length, 6);
+  assert.equal(plan.bekleyen.length, 7);
   assert.deepEqual(plan.riskli, plan.bekleyen);
   assert.equal(plan.hata, null, 'kuru çalıştırma onay istemez');
 });
@@ -44,7 +44,7 @@ test('#837: uygulanmış ertelenen dosya bekleyen sayılmaz; hepsi uygulanmışs
   const ilk = ertelenenler[0].ad;
   const plan = planla({ ...temel, uygulanmisErtelenen: new Set([ilk]), uygula: false, onay: '' });
   assert.ok(!plan.bekleyen.includes(ilk));
-  assert.equal(plan.bekleyen.length, 5);
+  assert.equal(plan.bekleyen.length, ertelenenler.length - 1);
   const bitti = planla({
     ...temel,
     uygulanmisErtelenen: new Set(ertelenenler.map((e) => e.ad)),

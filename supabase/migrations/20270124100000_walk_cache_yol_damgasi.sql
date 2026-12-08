@@ -1,5 +1,6 @@
 -- #1046 · walk_cache'te Google yolunun (polyline, drive_*) kendi yaşı. Satır silmez; bir sütun ekler, bir fonksiyon değişir, biri
--- eklenir ve mevcut gece işinin komutuna eklenir (fonksiyon bu dosyada çağrılmaz).
+-- (yol temizliği) yalnız tanımlanır: bu dosyada çağrılmaz, gece işine de bağlanmaz. Bağlama ve ilk çalıştırma ertelendi
+-- (#837, #644 Ece kararı C): `supabase/ertelenen/20270124110000_rota_yolu_temizligi.sql`, mağaza yayınından önce Ece onayıyla.
 --
 -- Sorun: route-matrix eksik/eski bacağı yeniden yazarken `fetched_at`'i şimdiye çeker; aynı satırdaki route-legs yolu (polyline,
 -- drive_*) 30 günü geçmiş olsa da taze görünür, gece silmesi (31 gün, `fetched_at`) onu tutmaz (PRD §7).
@@ -57,8 +58,8 @@ $$;
 revoke execute on function public.gezi_rotasini_seyahate_kopyala(uuid, jsonb) from public, anon;
 grant execute on function public.gezi_rotasini_seyahate_kopyala(uuid, jsonb) to authenticated;
 
--- KK2: gece işi 30 günü geçen (ya da yaşı bilinmeyen) yolu satırı silmeden boşaltır; seconds / meters / fetched_at kalır (matris
--- süresi kendi 31 günlük silmesine bağlı). "Rota yok" bayraklı satırın araba yolu bayrakla yaşar (#1025: bayrak tazelenince ya da
+-- KK2: gece işine bağlanınca (ertelenen dosya) 30 günü geçen (ya da yaşı bilinmeyen) yolu satırı silmeden boşaltır;
+-- seconds / meters / fetched_at kalır (matris süresi kendi 31 günlük silmesine bağlı). "Rota yok" bayraklı satırın araba yolu bayrakla yaşar (#1025: bayrak tazelenince ya da
 -- `rota_yok_temizle` 7 günde boşaltır); burada yalnız bayraksız satırın drive_*'ı boşalır, iki temizlik aynı sütunu yarışmaz.
 create or replace function public.rota_yolu_temizle()
 returns void
@@ -72,16 +73,3 @@ as $$
     and (yol_fetched_at is null or yol_fetched_at < now() - interval '30 days');
 $$;
 revoke execute on function public.rota_yolu_temizle() from public, anon, authenticated;
-
--- Mevcut gece işi ('rota-onbellegi-temizle', 03:29) aynı adla yeniden zamanlanır: 31 günlük silme, bayrak boşaltma, yol boşaltma.
--- `rota_onbellegi_temizle()` yeniden tanımlanmaz (ertelenen 20261228220000 onu tanımlıyor; #837 testi).
-do $$
-begin
-  if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    perform cron.schedule('rota-onbellegi-temizle', '29 3 * * *',
-      'select public.rota_onbellegi_temizle(); select public.rota_yok_temizle(); select public.rota_yolu_temizle()');
-  end if;
-exception when others then
-  raise notice 'pg_cron zamanlanamadı: %', sqlerrm;
-end;
-$$;

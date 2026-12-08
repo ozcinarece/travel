@@ -80,7 +80,7 @@ set role authenticated;
 select pg_temp.hata_bekle($$select public.rota_yolu_temizle()$$, '42501');
 reset role;
 
--- KK2 · KK3: gece işi sırası (cron komutu): 31 günlük silme, bayrak boşaltma, yol boşaltma.
+-- KK2 · KK3: gece işi sırası (ertelenen cron komutu, 20270124110000): 31 günlük silme, bayrak boşaltma, yol boşaltma.
 select public.rota_onbellegi_temizle();
 select public.rota_yok_temizle();
 select public.rota_yolu_temizle();

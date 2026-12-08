@@ -15,6 +15,7 @@ gece işine bağlama (gece cron'unun çağırdığı fonksiyona ya da `gece_temi
 | `20261220100000_bilinen_suresi_gecen_bosaltma.sql` (#663) | `bilinen` gece tetikleyicisini kurar, ilk boşaltmayı yapar ve sonucu denetler. | `scripts/bilinen-suresi-gecen-kuru.sql` |
 | `20261226100000_changes_uye_adi_temizligi.sql` (#383) | `changes`'tan üyenin görünen adını atar. | `scripts/changes-uye-adi-kuru.sql` |
 | `20261228220000_yol_mesafesi_temizligi.sql` (#737) | `rota_onbellegi_temizle()` (gece cron'u) içine `yol_mesafeleri` silmesini ekler ve bir kez çalıştırır. | `scripts/yol-mesafesi-kuru.sql` |
+| `20270124110000_rota_yolu_temizligi.sql` (#1046) | `rota_yolu_temizle()`'yi gece cron'una bağlar ve bir kez çalıştırır: 30 günü geçen ya da yaşı bilinmeyen `walk_cache` yolunu (`polyline`, bayraksız `drive_*`) satırı silmeden boşaltır. | `scripts/rota-yolu-kuru.sql` |
 
 `20261219100000` artık `bilinen_temizle`'nin 20261220000000 sürümüyle çalışır. Bu sürüm 30 günü geçen koordinatı da
 boşaltır, yani bir sonraki dosyanın işini önden yapar. Sonuç, iki dosyanın eski sırayla çalışmasıyla aynıdır.
