@@ -361,7 +361,11 @@ function ProgramSekmesi({
   const sonZoom = useRef(15);
   const [menuDurak, setMenuDurak] = useState<Durak | null>(null);
   const [gunSecDurak, setGunSecDurak] = useState<Durak | null>(null);
-  const [hata, setHata] = useState<string | null>(null);
+  // #1206 KK1: bant kendi kaynağını taşır (`sira`: otomatik sıra yazımının). Aynı metni (`program.hata`) başka eylemler de
+  // yazar; başarılı sıra yazımı yalnız kendi bandını kaldırır, başka eylemin hatası görünür kalır.
+  const [hataDurumu, setHataDurumu] = useState<{ metin: string; sira: boolean } | null>(null);
+  const hata = hataDurumu?.metin ?? null;
+  const setHata = useCallback((metin: string | null) => setHataDurumu(metin ? { metin, sira: false } : null), []);
   // KK5 (#667) · #873 KK6: Çıkar'ın 5 sn'lik Geri al süresinde durak listede ve haritada gizli: pin, rota çizgisi, gezi kartı ve
   // konum çizgisi onsuz anlatılır; Geri al'da geri gelir.
   const geriAlinabilir = useGeriAlinabilirDurakKaldir(seyahat.id, () => setHata(t('listem.hata')));
@@ -509,8 +513,8 @@ function ProgramSekmesi({
           sira: guncellemeler,
           yazilinca: () => {
             sonYazilan.current = imza;
-            // Önceki başarısız sıra yazımının bandı, başarılı yazımda kalkar.
-            setHata((h) => (h === t('program.hata') ? null : h));
+            // #1206 KK1: yalnız önceki başarısız sıra yazımının bandı kalkar; başka eylemin hatası görünür kalır.
+            setHataDurumu((h) => (h?.sira ? null : h));
           },
         }),
       seyahat.id,
@@ -518,7 +522,7 @@ function ProgramSekmesi({
       oncekiDizi,
       yeniDizi,
     )
-      .catch(() => setHata(t('program.hata')))
+      .catch(() => setHataDurumu({ metin: t('program.hata'), sira: true }))
       .finally(() => {
         if (siraYaziliyor.current === imza) siraYaziliyor.current = '';
       });
@@ -630,8 +634,14 @@ function ProgramSekmesi({
     qc.setQueryData<Durak[]>(['duraklar', seyahat.id], (eski) => eski?.map((d) => (d.id === eleman.id ? { ...d, order_key } : d)));
     if (!gun.order_manual) qc.setQueryData<Gun[]>(['gunler', seyahat.id], (eski) => eski?.map((g) => (g.id === gun.id ? { ...g, order_manual: true } : g)));
     guvenli(async () => {
-      await durakGuncelle.mutateAsync({ id: eleman.id, order_key });
-      if (!gun.order_manual) await gunGuncelle.mutateAsync({ id: gun.id, order_manual: true });
+      try {
+        await durakGuncelle.mutateAsync({ id: eleman.id, order_key });
+        if (!gun.order_manual) await gunGuncelle.mutateAsync({ id: gun.id, order_manual: true });
+      } catch (e) {
+        // #1206 KK4: taşıma kaydedilemezse iyimser "elle sıralı" işareti geri alınır; gün otomatik sırada kalır.
+        if (!gun.order_manual) qc.setQueryData<Gun[]>(['gunler', seyahat.id], (eski) => eski?.map((g) => (g.id === gun.id ? { ...g, order_manual: false } : g)));
+        throw e;
+      }
       setKaydedildi(Date.now());
     });
   };

@@ -9296,6 +9296,13 @@ do $$ begin
 end $$;
 delete from public.trips where id in ('11940000-0000-4000-8000-0000000000f1', '11940000-0000-4000-8000-0000000000f2');
 delete from auth.users where id in (:SU, :SM, :SN);
+-- #1206 KK3: yetkiler katalogda da korunur: anon'un execute'u yok, security invoker (yetki stops RLS'inden), search_path boş.
+do $$ begin
+  assert not has_function_privilege('anon', 'public.durak_sirasi_yaz(uuid, jsonb)', 'execute'), '#1206 KK3: anon çağıramaz';
+  assert has_function_privilege('authenticated', 'public.durak_sirasi_yaz(uuid, jsonb)', 'execute'), '#1206 KK3: üye çağırır';
+  assert (select not prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'public.durak_sirasi_yaz(uuid, jsonb)'::regprocedure),
+    '#1206 KK3: security invoker ve search_path=""';
+end $$;
 
 -- #1170 KK1: places, stops ve days silmesi süzgeçsiz dinleniyor (#1155); replica identity varsayılan kalmalı, yoksa başka
 -- gezilerin silinen satırları (not, place_id, trip_id, lat/lng) her istemciye gider.
