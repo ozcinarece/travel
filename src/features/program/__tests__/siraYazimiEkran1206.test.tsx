@@ -1,0 +1,290 @@
+// #1206 (#1202 takibi) ekranda: otomatik sıra yazımı hata verince bant görünür, sıra eski kalır, aynı sıra ikinci kez gönderilmez;
+// sonraki başarılı yazım bandı kaldırır ve "neden bu gün" satırı görünür (KK2). Başarılı sıra yazımı yalnız kendi bandını kaldırır,
+// başka eylemin hatası kalır (KK1). Sürükle-bırak kaydedilemezse gün "elle sıralı" kalmaz (KK4). Düzen geziHaritasi873.test.tsx ile aynı.
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
+import { t } from '@/i18n';
+import { gerekceleriKaydet, nedenBuGunTemizle } from '@/features/plan/nedenBuGun';
+import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
+import { hafifOnbellek } from '@/features/yerler/api';
+import type { Gun } from '@/lib/tipler';
+import { tarihEkle } from '@/lib/takvim';
+import { yerelTarih } from '@/lib/zaman';
+import { sahte, sahteSifirla, type Tablolar } from '@/testYardim/sahteSupabase';
+
+import ProgramEkrani from '../../../app/seyahat/[id]/(sekmeler)/program';
+
+type Sira = { id: string; order_key: string }[];
+/** `durak_sirasi_yaz`: `hata` doluysa o hatayla döner; `bekle` verilirse cevap onu bekler. Başarıda sahte `stops` güncellenir. */
+const mockSira: { hata: unknown; bekle: Promise<void> | null; cagrilar: Sira[] } = { hata: null, bekle: null, cagrilar: [] };
+/** `stops` güncellemesi (sürükle-bırak) bu hatayla düşer. */
+const mockDurakHatasi: { hata: unknown } = { hata: null };
+jest.mock('@/lib/supabase', () => {
+  const asil = jest.requireActual<typeof import('@/testYardim/sahteSupabase')>('@/testYardim/sahteSupabase');
+  return {
+    ...asil,
+    supabase: {
+      ...asil.supabase,
+      rpc: async (ad: string, args: { p_sira?: Sira; p_place_ids?: string[] }) => {
+        if (ad !== 'durak_sirasi_yaz') return asil.supabase.rpc(ad, args);
+        mockSira.cagrilar.push(args.p_sira!);
+        if (mockSira.bekle) await mockSira.bekle;
+        if (mockSira.hata) return { data: null, error: mockSira.hata };
+        const yeni = new Map(args.p_sira!.map((u) => [u.id, u.order_key]));
+        asil.sahte.tablolar.stops = (asil.sahte.tablolar.stops as { id: string; order_key: string }[]).map((d) => (yeni.has(d.id) ? { ...d, order_key: yeni.get(d.id)! } : d));
+        return { data: null, error: null };
+      },
+      // Yürüyüş matrisi boş döner (kuş uçuşu kestirimi); Google'a istek yok, matris beklemede kalmaz.
+      functions: {
+        invoke: async (ad: string) => (ad === 'route-matrix' ? { data: { bacaklar: [] }, error: null } : asil.supabase.functions.invoke(ad)),
+      },
+      from: (tablo: string) =>
+        tablo === 'stops' && mockDurakHatasi.hata ? { update: () => ({ eq: async () => ({ data: null, error: mockDurakHatasi.hata }) }) } : asil.supabase.from(tablo),
+    },
+  };
+});
+jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
+jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
+jest.mock('@/features/davet/paylas', () => ({
+  useDavetPaylas: () => ({ paylas: async () => undefined, onayAcik: false, onayKapat: () => undefined, onayla: async () => undefined }),
+}));
+jest.mock('react-native-maps', () => ({ __esModule: true, default: () => null, Marker: () => null, Polyline: () => null, Circle: () => null, PROVIDER_GOOGLE: 'google' }));
+jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
+// Sürükle-bırak: listenin `onTasi`'si yakalanır (KK4).
+const mockSirala: { onTasi: ((from: number, to: number) => void) | null } = { onTasi: null };
+jest.mock('@/components/program/SiralaListesi', () => ({
+  SiralaListesi: (p: { onTasi: (from: number, to: number) => void }) => {
+    mockSirala.onTasi = p.onTasi;
+    return null;
+  },
+}));
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
+jest.mock('@/features/konum/useKonum', () => ({
+  useKonum: () => ({ konum: null, izin: 'verildi', iste: () => undefined, ayarlariAc: () => undefined }),
+  yakinDurakId: () => null,
+}));
+let mockParametreler: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), setParams: jest.fn(), canGoBack: () => false },
+  useLocalSearchParams: () => mockParametreler,
+  useGlobalSearchParams: () => ({}),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  useFocusEffect: (cb: () => void | (() => void)) => require('react').useEffect(() => cb(), [cb]),
+  useNavigation: () => ({ addListener: () => () => undefined, isFocused: () => true, getState: () => ({ index: 0, routes: [{ name: 'program' }] }) }),
+}));
+
+const IST = 'Europe/Istanbul';
+const mekan = (id: string, place_id: string, primary_type: string, lat: number) => ({
+  id,
+  trip_id: 't1',
+  place_id,
+  primary_type,
+  lat,
+  lng: 30.52,
+  google_fetched_at: '',
+  default_minutes: 60,
+  added_by: 'ben',
+  note: null,
+  created_at: '2026-10-01T00:00:00Z',
+});
+const durak = (id: string, place_ref: string, order_key: string) => ({
+  id,
+  trip_id: 't1',
+  day_id: 'g1',
+  place_ref,
+  order_key,
+  minutes: 60,
+  arrived_at: null,
+  arrived_by: null,
+  completed_at: null,
+  completed_by: null,
+  auto_completed: false,
+  skipped: false,
+});
+
+/**
+ * Gelecekte 2 günlük gezi; 1. gün elle sıralanmamış. Müze (m1) güneyde, park (m2) kuzeyde uzakta, kafe (m3) müzenin yanında.
+ * `enKisa` false: sıra müze → park → kafe (en kısa yol müze → kafe → park; otomatik yazım gerekir).
+ */
+function fikstur(enKisa: boolean): Tablolar {
+  const bas = tarihEkle(yerelTarih(new Date(), IST), 10);
+  return {
+    trips: [
+      {
+        id: 't1',
+        name: 'Eskişehir Gezisi',
+        city_label: 'Eskişehir',
+        country_code: 'TR',
+        lat: 39.7767,
+        lng: 30.5206,
+        tz: IST,
+        start_date: bas,
+        end_date: tarihEkle(bas, 1),
+        hotel_place_id: null,
+        hotel_lat: null,
+        hotel_lng: null,
+        hotel_label: null,
+        day_start: '09:00:00',
+        day_end: '20:00:00',
+        invite_token: 'davet123',
+      },
+    ],
+    days: [1, 2].map((i) => ({ id: `g${i}`, trip_id: 't1', index: i, date: tarihEkle(bas, i - 1), start_time: '09:30:00', end_time: null, order_manual: false, start_stay_id: null, end_stay_id: null })),
+    places: [mekan('m1', 'ChIJ-1', 'museum', 39.77), mekan('m2', 'ChIJ-2', 'park', 39.8), mekan('m3', 'ChIJ-3', 'cafe', 39.771)],
+    stops: enKisa ? [durak('d1', 'm1', 'a0'), durak('d3', 'm3', 'a1'), durak('d2', 'm2', 'a2')] : [durak('d1', 'm1', 'a0'), durak('d2', 'm2', 'a1'), durak('d3', 'm3', 'a2')],
+    stays: [],
+    members: [{ trip_id: 't1', user_id: 'ben', guest: false, display_name: 'Ece', role: 'owner', joined_at: '2026-10-01T00:00:00Z' }],
+    profiles: [],
+    oylar: [],
+    bacak_modlari: [],
+    sehirler: [],
+    yerler: [],
+  };
+}
+/** "Planı kur": kafe kapalılık yüzünden 1. güne kondu (#1071); imza o anki (eski) sıra. */
+function gerekceYaz() {
+  gerekceleriKaydet(
+    't1',
+    { gunler: [{ gunId: 'g1', index: 1, mekanlar: [{ id: 'm3', lat: 39.771, lng: 30.52, dakika: 60 }], ziyaretDk: 60, yolDk: 0, arabaBacagi: 0 }], gerekceler: new Map([['m3', { tur: 'kapali', gunIndex: 1, yakinlar: [] }]]) },
+    sahte.tablolar.stops as { day_id: string; place_ref: string; order_key: string }[],
+  );
+}
+
+const eskiFetch = globalThis.fetch;
+const acik: { unmount: () => void; qc: QueryClient }[] = [];
+beforeEach(() => {
+  globalThis.fetch = (async () => {
+    throw new Error('ağ isteği beklenmiyordu');
+  }) as unknown as typeof fetch;
+  hafifOnbellek.temizle();
+  nedenBuGunTemizle();
+  mockSira.hata = null;
+  mockSira.bekle = null;
+  mockSira.cagrilar = [];
+  mockDurakHatasi.hata = null;
+  mockSirala.onTasi = null;
+});
+afterEach(async () => {
+  while (acik.length) {
+    const r = acik.pop()!;
+    // Testin içinde zaten kapatılmış olabilir.
+    try {
+      r.unmount();
+    } catch {
+      /* kapalı */
+    }
+    await r.qc.cancelQueries();
+    r.qc.clear();
+  }
+  globalThis.fetch = eskiFetch;
+  mockParametreler = {};
+});
+
+function ciz() {
+  // gcTime sonsuz: süpürme zamanlayıcısı jest'i açık tutmasın.
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } } });
+  const sarmal = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={qc}>
+      <SeyahatIdSaglayici id="t1">{children}</SeyahatIdSaglayici>
+    </QueryClientProvider>
+  );
+  const r = render(<ProgramEkrani />, { wrapper: sarmal });
+  acik.push({ unmount: r.unmount, qc });
+  return { ...r, qc, yeniden: () => r.rerender(<ProgramEkrani />) };
+}
+/** Alt sayfa (sıra listesi ve hata bandı) ekran yüksekliği ölçülünce çizilir. */
+function olc(r: ReturnType<typeof ciz>) {
+  const ekran = r.UNSAFE_getByType(HaritaEkrani).findAll((x) => typeof x.type === 'string' && !!x.props.onLayout)[0];
+  fireEvent(ekran, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 800 } } });
+}
+const siraAnahtarlari = () => (sahte.tablolar.stops as { id: string; order_key: string }[]).map((d) => `${d.id}:${d.order_key}`);
+/** Bugün olmayan günün düzenleme görünümü: gün haritası + yarı açık sıra listesi (#1060, #1089). */
+const DUZENLE = { gun: '1', duzenle: '1' };
+const bekle = () => act(async () => new Promise<void>((r) => setTimeout(r, 0)));
+
+describe('#1206: otomatik sıra yazımı ekranda', () => {
+  it('KK2: RPC hata verir → bant görünür, sıra eski, aynı sıra ikinci kez gitmez; başarılı yazım → bant kalkar, "neden bu gün" görünür', async () => {
+    sahteSifirla(fikstur(false), {});
+    gerekceYaz();
+    mockSira.hata = { code: 'P0002', message: 'durak sırası yazılamadı (1 / 3)' };
+    mockParametreler = DUZENLE;
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(1));
+    // Hedef: müze → kafe → park.
+    expect(mockSira.cagrilar[0].map((u) => u.id)).toEqual(['d1', 'd3', 'd2']);
+    await waitFor(() => expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0));
+    expect(siraAnahtarlari()).toEqual(['d1:a0', 'd2:a1', 'd3:a2']);
+    // Yeniden çizim ve önbellek tazelemesi aynı sırayı yeniden göndermez.
+    act(() => r.yeniden());
+    await bekle();
+    await bekle();
+    expect(mockSira.cagrilar).toHaveLength(1);
+
+    // Sonraki değişiklik (park atlanır, sonra geri alınır) aynı ekranda yeniden dener; bu kez başarılı: bant kalkar, sıra yeni.
+    const parkAtlandi = (v: boolean) =>
+      act(async () => {
+        sahte.tablolar.stops = (sahte.tablolar.stops as { id: string; skipped: boolean }[]).map((d) => (d.id === 'd2' ? { ...d, skipped: v } : d));
+        await r.qc.invalidateQueries({ queryKey: ['duraklar', 't1'] });
+      });
+    await parkAtlandi(true);
+    await bekle();
+    expect(mockSira.cagrilar).toHaveLength(1);
+    expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0);
+    mockSira.hata = null;
+    await parkAtlandi(false);
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(2));
+    expect(mockSira.cagrilar[1].map((u) => u.id)).toEqual(['d1', 'd3', 'd2']);
+    await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0));
+    expect(siraAnahtarlari()).not.toEqual(['d1:a0', 'd2:a1', 'd3:a2']);
+    // Gün listesinde kafenin "neden bu gün" satırı (imza yeni sıraya taşındı); sıra yeniden gönderilmez.
+    r.unmount();
+    mockParametreler = { gun: '1' };
+    const r3 = ciz();
+    await waitFor(() => expect(r3.getByText(t('plan.nedenBuGun.kapali'))).toBeTruthy());
+    expect(mockSira.cagrilar).toHaveLength(2);
+  });
+
+  it('KK1: başka eylemin hatası, ardından gelen başarılı sıra yazımında görünür kalır', async () => {
+    sahteSifirla(fikstur(false), {});
+    let birak: () => void = () => undefined;
+    mockSira.bekle = new Promise<void>((r) => (birak = r));
+    mockParametreler = DUZENLE;
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(1));
+    await waitFor(() => expect(mockSirala.onTasi).not.toBeNull());
+    // Sıra yazımı sürerken sürükle-bırak kaydedilemez → bant (aynı metin).
+    mockDurakHatasi.hata = { message: 'ağ yok' };
+    act(() => mockSirala.onTasi!(0, 2));
+    await waitFor(() => expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0));
+    // Sıra yazımı başarıyla biter: bant sıra yazımının değil, kalır.
+    await act(async () => {
+      birak();
+      await new Promise<void>((res) => setTimeout(res, 0));
+    });
+    await bekle();
+    expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0);
+  });
+
+  it('KK4: taşıma kaydedilemezse iyimser "elle sıralı" işareti geri alınır', async () => {
+    sahteSifirla(fikstur(true), {});
+    mockParametreler = DUZENLE;
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockSirala.onTasi).not.toBeNull());
+    const gun1 = () => r.qc.getQueryData<Gun[]>(['gunler', 't1'])?.find((g) => g.id === 'g1');
+    await waitFor(() => expect(gun1()).toBeDefined());
+    expect(gun1()!.order_manual).toBe(false);
+    mockDurakHatasi.hata = { message: 'ağ yok' };
+    act(() => mockSirala.onTasi!(0, 2));
+    expect(gun1()!.order_manual).toBe(true);
+    await waitFor(() => expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0));
+    expect(gun1()!.order_manual).toBe(false);
+    expect((sahte.tablolar.days as Gun[]).find((g) => g.id === 'g1')!.order_manual).toBe(false);
+  });
+});
