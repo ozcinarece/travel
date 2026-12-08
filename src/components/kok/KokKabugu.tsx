@@ -136,7 +136,8 @@ export function AcilisKapisi({
   useEffect(() => {
     if (!yuklendi) return;
     // #931: katman varken gömülü ekranı katman animasyon başlarken kapatmıştır (KK6); bu çağrı o zaman etkisizdir.
-    SplashScreen.hideAsync();
+    // #1213: o durumda (ya da gömülü ekran hiç yoksa) söz reddedilebilir; ret yutulur, `KokHataEkrani` ve `HataSiniri` gibi.
+    SplashScreen.hideAsync().catch(() => {});
     webAcilisiKaldir();
   }, [yuklendi]);
 

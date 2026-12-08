@@ -254,3 +254,15 @@ describe('#1205 KK1–KK2: kök düzenin hata ekranı gömülü açılış ekran
     expect(retler).toEqual([]);
   });
 });
+
+describe('#1213 KK1–KK2: açılış kapısı `hideAsync` reddini yutar', () => {
+  it('yüklenince `hideAsync` reddedilirse işlenmemiş ret kalmaz; uygulama açılır', async () => {
+    hideAsync.mockImplementationOnce(() => Promise.reject(new Error('açılış ekranı yok')));
+    const retler = await islenmemisRetler(() => {
+      render(<AcilisKapisi katman={null}>{() => <Text>uygulama</Text>}</AcilisKapisi>);
+    });
+    expect(hideAsync).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('uygulama')).toBeTruthy();
+    expect(retler).toEqual([]);
+  });
+});
