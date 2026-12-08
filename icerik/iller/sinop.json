@@ -1,7 +1,7 @@
 {
   "il": "Sinop",
   "slug": "sinop",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -206,7 +206,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 3,
-      "neden": "Şehre en yakın kumsallardan; yaz akşamları yüzmeye gidilir"
+      "neden": "Şehre en yakın kumsallardan; yaz akşamları yüzmeye gidilir",
+      "place_id": "ChIJ1Rzld2sTj0ARxtUOitDaogw"
     },
     {
       "sira": 17,
@@ -288,6 +289,70 @@
       "ilce": "Merkez",
       "merkeze_km": 0,
       "neden": "Nişasta ve sütle yapılan, üstüne ceviz ya da fındık serpilen tatlı"
+    },
+    {
+      "sira": 24,
+      "ad": "Şahin Tepesi",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Kefevi'de teraslı seyir tepesi; gün doğumu ve batımı için, kahvaltıya da gelinir",
+      "place_id": "ChIJBb8uVOMSj0AR54VRdRs0reo"
+    },
+    {
+      "sira": 25,
+      "ad": "Diyojen Heykeli",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Sinop'ta doğan filozof Diyojen'in şehir içindeki heykeli; denize bakan kısa durak",
+      "place_id": "ChIJJeRZw8MSj0ARy64b3HhiemM"
+    },
+    {
+      "sira": 26,
+      "ad": "Aşıklar Caddesi",
+      "kategori": "tatli_kahve",
+      "amaclar": [
+        "yavas",
+        "gece"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Kıyı boyunca kafe, kitapçı ve hediyelik dükkânlar; yaz akşamları kalabalık",
+      "place_id": "ChIJNb97dt4Sj0ARyqD8HiBVXgk"
+    },
+    {
+      "sira": 27,
+      "ad": "Seyit Bilal Türbesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "13. yüzyıl sonundan kalma küçük cami ve türbe; eski şehrin içinde, kaleye yakın",
+      "place_id": "ChIJLfQrDeESj0ARSO64Nz1m37Q"
+    },
+    {
+      "sira": 28,
+      "ad": "Kale Burç Kafe",
+      "kategori": "tatli_kahve",
+      "amaclar": [
+        "yavas",
+        "gece"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Kale burcunun tepesinde kafe; limana bakarak çay içersin, gece geç saate dek açık",
+      "place_id": "ChIJ6ysfCd0Sj0ARmgjqT8T3HHU"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "il": "Muş",
   "slug": "mus",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -237,7 +237,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 1,
-      "neden": "Alaaddin Bey Camii ile aynı dönemde yapılan Osmanlı hamamı; bugün de yıkanılıyor"
+      "neden": "Alaaddin Bey Camii ile aynı dönemde yapılan Osmanlı hamamı; bugün de yıkanılıyor",
+      "place_id": "ChIJu4Q3KS3lckARWdZx1TbysrE"
     },
     {
       "sira": 20,
@@ -249,7 +250,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 13,
-      "neden": "Murat Köprüsü yanında zipline, macera parkuru, atlama kulesi ve küçük hayvanat bahçesi"
+      "neden": "Murat Köprüsü yanında zipline, macera parkuru, atlama kulesi ve küçük hayvanat bahçesi",
+      "place_id": "ChIJX7vI58fzckARCnzXdifcHGg"
     },
     {
       "sira": 21,
@@ -335,6 +337,43 @@
       "merkeze_km": 117,
       "neden": "Malazgirt'in 2 km dışında eski taş köprü; kale ziyaretine kısa bir ek durak",
       "place_id": "ChIJlQpOP2I9bUARNpkCehydfi4"
+    },
+    {
+      "sira": 28,
+      "ad": "Arak (Kutsal Havariler) Manastırı kalıntıları",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 11,
+      "neden": "Kepenek köyü yamacında Ermeni manastırından iki şapel duvarı kaldı; kışın yol zor",
+      "place_id": "ChIJqe-rIv3mckARFpDhscMNZn4"
+    },
+    {
+      "sira": 29,
+      "ad": "Migre Hamamı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Kubbeleri Türk üçgenleri üstüne oturan eski hamam; hasarlı, dışarıdan bakılır",
+      "place_id": "ChIJa1-dcKblckARMw6vXhbcPPo"
+    },
+    {
+      "sira": 30,
+      "ad": "Müştak Baba Türbesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Tasavvuf şairi Müştak Baba'nın şehir içindeki türbesi; çarşı gezisine kısa bir ek",
+      "place_id": "ChIJFfzcKGHlckAREQyo4Frkyx8"
     }
   ]
 }
