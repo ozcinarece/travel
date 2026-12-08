@@ -1,7 +1,7 @@
 {
   "il": "Adana",
   "slug": "adana",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -435,6 +435,44 @@
       "ilce": "Pozantı",
       "merkeze_km": 54,
       "neden": "Toros eteğinde Bağdat Demiryolu'nun tünelleri ve Alman mühendislerin kurduğu köyün izleri."
+    },
+    {
+      "sira": 35,
+      "ad": "Ramazanoğlu Konağı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Seyhan",
+      "merkeze_km": 0,
+      "neden": "Ramazanoğulları'ndan Halil Bey'in 1495'te yaptırdığı konak; Ulu Cami'nin hemen yanında.",
+      "place_id": "ChIJv9GEjGOPKBURY4DPggxWFMY"
+    },
+    {
+      "sira": 36,
+      "ad": "Bebekli Kilise (Aziz Pavlus Kilisesi)",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Seyhan",
+      "merkeze_km": 1,
+      "neden": "Tepebağ'da 19. yüzyıl Katolik kilisesi; adını kulesindeki Meryem heykelinden alır.",
+      "place_id": "ChIJ-2pvSGePKBURvWHaJQajD_Q"
+    },
+    {
+      "sira": 37,
+      "ad": "Atatürk Parkı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas",
+        "cocuklu"
+      ],
+      "ilce": "Seyhan",
+      "merkeze_km": 1,
+      "neden": "Kurtuluş'ta yaşlı ağaçlarıyla \"ağaç müzesi\" denen park; sıcakta gölge molası.",
+      "place_id": "ChIJq_FFO0KPKBURsbD7rcHZnmw"
     }
   ]
 }

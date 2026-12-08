@@ -1,7 +1,7 @@
 {
   "il": "Çankırı",
   "slug": "cankiri",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -155,7 +155,7 @@
       "ilce": "Merkez",
       "merkeze_km": 0,
       "neden": "Kurtuluş Savaşı'nda revir olan konakta yüz yıllık ev eşyası ve gelin odası",
-      "place_id": null
+      "place_id": "ChIJU6RuCKHFg0AROdbWOK017Gk"
     },
     {
       "sira": 13,
@@ -246,14 +246,14 @@
     },
     {
       "sira": 20,
-      "ad": "Ali Bey Camii ve Karataş Hamamı",
+      "ad": "Ali Bey Camii",
       "kategori": "tarih",
       "amaclar": [
         "kultur_tarih"
       ],
       "ilce": "Merkez",
       "merkeze_km": 0,
-      "neden": "1609 tarihli cami özgün kitabesiyle; yanında mütesellim Ali Bey'in hamamı",
+      "neden": "1609 tarihli cami özgün kitabesiyle duruyor; Karataş Hamamı hemen yanında",
       "osm": "way/305689275",
       "place_id": "ChIJDR4fEIDEg0ARdhE6DpTK69g"
     },
@@ -357,6 +357,32 @@
       "merkeze_km": 50,
       "neden": "2005'te bulunan, MS 2. yüzyıla tarihlenen kayaya oyulmuş yerleşim",
       "place_id": "ChIJ9Rj2Fpuzg0ARPvfaJjnebWI"
+    },
+    {
+      "sira": 29,
+      "ad": "Kenbağ Tabiat Parkı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 8,
+      "neden": "Kentin 8 km dışında karaçam ormanı; piknik alanları ve yürüyüş yolları var",
+      "place_id": "ChIJQ7dnGtbDg0AR1E6Wbh4CYMQ"
+    },
+    {
+      "sira": 30,
+      "ad": "Karataş Hamamı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Mütesellim Ali Bey'in çifte hamamı; belediye onardı, Ali Bey Camii'nin yanında",
+      "place_id": "ChIJO3tLFIDEg0ARoOADvS8G1Ck"
     }
   ]
 }
