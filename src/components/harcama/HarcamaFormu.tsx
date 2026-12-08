@@ -356,10 +356,10 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
           <SayfaMetinAlani
             value={tutarYazi}
             onChangeText={setTutarYazi}
-            // #1198 KK1: salt-okunurda odak bağlanmaz, alan sekmeyle odak almaz (web'de tabIndex -1).
+            // #1198 KK1: salt-okunurda odak bağlanmaz, alan sekmeyle odak almaz (`focusable` RNW'de eskidi; tabIndex -1).
             onFocus={salt ? undefined : () => setTutarOdakta(true)}
             onBlur={salt ? undefined : () => setTutarOdakta(false)}
-            focusable={!salt}
+            tabIndex={salt ? -1 : undefined}
             placeholder="0"
             placeholderTextColor={renk.soluk}
             keyboardType="decimal-pad"
@@ -397,7 +397,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               placeholderTextColor={renk.soluk}
               keyboardType="decimal-pad"
               editable={!salt}
-              focusable={!salt}
+              tabIndex={salt ? -1 : undefined}
               accessibilityLabel={t('harcama.form.kurEtiketi', { para })}
               {...(salt ? {} : odakProps('kur'))}
               style={[s.kurGirdi, WEB && s.kurGirdiWeb, webOdakCizgisiYok, webOdakta('kur') && s.webOdak]}

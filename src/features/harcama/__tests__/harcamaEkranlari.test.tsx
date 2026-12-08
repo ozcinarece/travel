@@ -3,7 +3,7 @@
 // Edge Function çağrıları ve fetch sayılır — bu ekranların hiçbiri Google'a gitmez.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { ScrollView, Share, StyleSheet } from 'react-native';
 import type { ReactElement, ReactNode } from 'react';
 
@@ -613,10 +613,13 @@ describe('#1198 Salt-okunur tutar odak almaz, tutar satırı taban çizgisine hi
     await waitFor(() => r.getByText('Bu harcamayı yalnız ekleyen ya da seyahatin sahibi değiştirebilir.'));
     const tutar = r.getByLabelText('Tutar');
     const kur = r.getByLabelText('1 EUR kaç ₺');
-    expect(tutar.props.focusable).toBe(false);
-    expect(kur.props.focusable).toBe(false);
-    fireEvent(tutar, 'focus');
-    fireEvent(kur, 'focus');
+    expect(tutar.props.tabIndex).toBe(-1);
+    expect(kur.props.tabIndex).toBe(-1);
+    // fireEvent, düzenlenemez alanda focus'u yutar; işleyici doğrudan çağrılır (bağlıysa kenar değişirdi).
+    act(() => {
+      tutar.props.onFocus?.({});
+      kur.props.onFocus?.({});
+    });
     await sakinles(r.qc);
     expect(kutu(r)).toMatchObject({ borderWidth: 2, borderColor: 'transparent' });
     expect(StyleSheet.flatten(kur.props.style)).not.toMatchObject({ borderColor: '#2c64f5' });
@@ -629,7 +632,7 @@ describe('#1198 Salt-okunur tutar odak almaz, tutar satırı taban çizgisine hi
     const r = await listeyiAc();
     fireEvent.press(r.getByLabelText('Harcama ekle'));
     await waitFor(() => r.getByLabelText('Tutar'));
-    expect(r.getByLabelText('Tutar').props.focusable).toBe(true);
+    expect(r.getByLabelText('Tutar').props.tabIndex).toBeUndefined();
     expect(kutu(r)).toMatchObject({ alignItems: 'baseline' });
     fireEvent(r.getByLabelText('Tutar'), 'focus');
     await waitFor(() => expect(kutu(r)).toMatchObject({ borderColor: '#2c64f5' }));
