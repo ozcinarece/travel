@@ -352,7 +352,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         </View>
 
         {/* Tutar + para birimi */}
-        <View testID="harcama-tutar-kutu" style={[s.tutarKutu, tutarOdakta && s.tutarOdak]}>
+        <View testID="harcama-tutar-kutu" style={[s.tutarKutu, salt && s.tutarKutuSalt, tutarOdakta && s.tutarOdak]}>
           <SayfaMetinAlani
             value={tutarYazi}
             onChangeText={setTutarYazi}
@@ -746,8 +746,9 @@ const s = StyleSheet.create({
   baslik: { ...baslikStili(24), color: renk.metin },
   kapat: { width: 36, height: 36, borderRadius: 11, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },
   // Kenar hep 2 px (saydam): odakta yalnız rengi değişir, alan zıplamaz.
-  // #1198 KK2: büyük rakam ile "₺ TRY" taban çizgisine hizalı (kanvas 25b/25f `align-items: baseline`).
-  tutarKutu: { flexDirection: 'row', alignItems: 'baseline', gap: 10, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: renk.yuzey, borderWidth: 2, borderColor: 'transparent' },
+  tutarKutu: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: renk.yuzey, borderWidth: 2, borderColor: 'transparent' },
+  // #1198 KK2: yalnız salt-okunurda (kanvas 25f) rakam ile "₺ TRY" düz metni taban çizgisine hizalı; 25b'de düğme ortada kalır.
+  tutarKutuSalt: { alignItems: 'baseline' },
   tutarOdak: { borderColor: ODAK },
   // #1143: minWidth 0 — web'de 36 px yazılı girdinin tarayıcı genişliği satırdan büyük; küçülmezse otomatik odak gövdeyi yatay kaydırıyor.
   tutarGirdi: { flex: 1, minWidth: 0, ...baslikStili(36), color: renk.metin, paddingVertical: 0 },

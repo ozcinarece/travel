@@ -627,13 +627,13 @@ describe('#1198 Salt-okunur tutar odak almaz, tutar satırı taban çizgisine hi
     expect(kutu(r)).toMatchObject({ flexDirection: 'row', alignItems: 'baseline' });
   });
 
-  it('KK1 · KK2: düzenlenebilir formda tutar odak alır (kenar #2C64F5), satır taban çizgisine hizalı', async () => {
+  it('KK1 · KK2: düzenlenebilir formda tutar odak alır (kenar #2C64F5), satır ortaya hizalı (kanvas 25b)', async () => {
     mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
     const r = await listeyiAc();
     fireEvent.press(r.getByLabelText('Harcama ekle'));
     await waitFor(() => r.getByLabelText('Tutar'));
     expect(r.getByLabelText('Tutar').props.tabIndex).toBeUndefined();
-    expect(kutu(r)).toMatchObject({ alignItems: 'baseline' });
+    expect(kutu(r)).toMatchObject({ flexDirection: 'row', alignItems: 'center' });
     fireEvent(r.getByLabelText('Tutar'), 'focus');
     await waitFor(() => expect(kutu(r)).toMatchObject({ borderColor: '#2c64f5' }));
   });
