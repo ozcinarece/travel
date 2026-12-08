@@ -1,7 +1,7 @@
 // #869 madde 4 (UX önerileri kanvası `Profil_v41_BosHaller` C): gezi türü çoklu seçicisinin açık hali — alt çekmece, başlık ve
 // not, "Her gezi" + 8 pt ayraç + `ETIKETLER` sırasıyla 8 tür (uzun ad), satır 48, onay kutusu 22, Gece dolu "Tamam"; seçim kuralı.
 import { describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -80,3 +80,23 @@ describe('#869 madde 4 çekmece', () => {
     expect(kapat).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('#1197 KK3 · KK4 büyük yazı boyutu', () => {
+  it('çekmece en çok ekranın %85\'i; tür listesi kayan alanda, başlık ve "Tamam" onun dışında (sabit)', () => {
+    render(<Sarici />);
+    const liste = screen.getByTestId('gezi-turu-liste');
+    expect(liste.type).toBe('RCTScrollView');
+    expect(StyleSheet.flatten(liste.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 1, marginHorizontal: -16 });
+    // Bütün seçenekler listenin içinde; başlık ve Tamam dışında.
+    expect(within(liste).getAllByRole('checkbox')).toHaveLength(ETIKETLER.length + 1);
+    expect(within(liste).queryByRole('header')).toBeNull();
+    expect(within(liste).queryByTestId('gezi-turu-tamam')).toBeNull();
+    // Kayan alanı taşıyan çekmece kutusu %85 ile sınırlı; Tamam aynı kutuda, listeden sonra.
+    let kutu = liste.parent;
+    while (kutu && StyleSheet.flatten(kutu.props.style)?.maxHeight === undefined) kutu = kutu.parent;
+    expect(StyleSheet.flatten(kutu!.props.style).maxHeight).toBe('85%');
+    expect(within(kutu!).getByTestId('gezi-turu-tamam')).toBeTruthy();
+    expect(within(kutu!).getByRole('header', { name: 'Gezi türü' })).toBeTruthy();
+  });
+});
+

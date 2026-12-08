@@ -286,7 +286,8 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     const sira = [...new Set(screen.getByTestId('esya-tablosu').findAll((n) => /^(esya-listem-bos|grup-)/.test(String(n.props.testID ?? ''))).map((n) => n.props.testID))];
     expect(sira.slice(0, 2)).toEqual(['esya-listem-bos', 'grup-ozel:k1']);
     expect(hap('Tümü (0)')).toBeTruthy();
-    expect(basliklar()).toEqual(['AKSESUAR', 'BEBEK', 'BELGELER', 'ÇOCUK', 'ELEKTRONİK', 'KAMP EKİPMANI', 'KIYAFET', 'KİŞİSEL BAKIM', 'PLAJ', 'SAĞLIK', 'YİYECEK VE İÇECEK', 'DİĞER']);
+    // #1197 KK1: boş başlığı da başlık (header) rolünde, bantlardan önce.
+    expect(basliklar()).toEqual(['Eşya listen boş', 'AKSESUAR', 'BEBEK', 'BELGELER', 'ÇOCUK', 'ELEKTRONİK', 'KAMP EKİPMANI', 'KIYAFET', 'KİŞİSEL BAKIM', 'PLAJ', 'SAĞLIK', 'YİYECEK VE İÇECEK', 'DİĞER']);
     const anahtarlar = ['ozel:k1', 'bebek', 'belgeler', 'cocuk', 'elektronik', 'kamp_ekipmani', 'kiyafet', 'kisisel_bakim', 'plaj', 'saglik', 'yiyecek', 'diger'];
     for (const a of anahtarlar) {
       const grup = screen.getByTestId(`grup-${a}`);
@@ -302,6 +303,34 @@ describe('#932 Profil › Çantam (kategori başlıklı liste)', () => {
     await waitFor(() => expect(eklenenler()).toEqual([expect.objectContaining({ ad: 'Biberon', kategori: 'bebek', kategori_id: null })]));
     await waitFor(() => expect(within(screen.getByTestId('grup-bebek')).getByText('Biberon')).toBeTruthy());
     expect(screen.queryByTestId('esya-listem-bos')).toBeNull();
+  });
+
+  it('#1197 KK1 · KK2 · KK4: liste boşken "Her gezi" süzgecinde de boş bantlar artısıyla; artı ekler; liste doluyken süzgeç aynen', async () => {
+    mockDb.baslatildi = true;
+    mockDb.tablolar.esyalar = [];
+    mockDb.tablolar.esya_kategorileri = [];
+    render(sar(<EsyaListem />));
+    await waitFor(() => expect(screen.getByText('Tümü (0)')).toBeTruthy());
+    expect(screen.getByRole('header', { name: 'Eşya listen boş' })).toBeTruthy();
+    fireEvent.press(hap('Her gezi (0)'));
+    expect(hap('Her gezi (0)').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('esya-listem-bos')).toBeTruthy();
+    const hepsi = ['BEBEK', 'BELGELER', 'ÇOCUK', 'ELEKTRONİK', 'KAMP EKİPMANI', 'KIYAFET', 'KİŞİSEL BAKIM', 'PLAJ', 'SAĞLIK', 'YİYECEK VE İÇECEK', 'DİĞER'];
+    expect(basliklar()).toEqual(['Eşya listen boş', ...hepsi]);
+    for (const a of ['bebek', 'belgeler', 'cocuk', 'elektronik', 'kamp_ekipmani', 'kiyafet', 'kisisel_bakim', 'plaj', 'saglik', 'yiyecek', 'diger']) {
+      expect(within(screen.getByTestId(`grup-${a}`)).getAllByRole('button').filter((b) => /eşya ekle$/.test(String(b.props.accessibilityLabel)))).toHaveLength(1);
+    }
+    // Artı "Her gezi"de de kutuyu açar; eklenen eşya bantlar yerindeyken görünür (bu açılışta eklenenler süzgeçten bağımsız).
+    fireEvent.press(screen.getByRole('button', { name: 'Plaj kategorisine eşya ekle' }));
+    fireEvent.changeText(kutu(), 'Mayo');
+    fireEvent.press(ekle());
+    await waitFor(() => expect(within(screen.getByTestId('grup-plaj')).getByText('Mayo')).toBeTruthy());
+    expect(eklenenler()).toEqual([expect.objectContaining({ ad: 'Mayo', kategori: 'plaj', etiketler: [] })]);
+    expect(basliklar()).toEqual(hepsi);
+    // Kutu kapanınca liste dolu: "Her gezi" süzgeci eskisi gibi yalnız dolu bandı gösterir.
+    fireEvent.press(ekle());
+    await waitFor(() => expect(kutular()).toHaveLength(0));
+    expect(basliklar()).toEqual(['PLAJ']);
   });
 
   it('KK6 · KK8 · #951 KK3: "Tümü"de boş banda ekleme bandı yerinden oynatmaz; kutu kapanınca da yerinde, süzgeç değişince sıra yeniden', async () => {
