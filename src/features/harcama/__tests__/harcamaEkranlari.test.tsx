@@ -587,6 +587,55 @@ describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
   });
 });
 
+describe('#1198 Salt-okunur tutar odak almaz, tutar satırı taban çizgisine hizalı', () => {
+  const listeyiAc = async () => {
+    const r = ciz(<HarcamaSekmesi />);
+    await waitFor(() => r.getByText('Toplam · 3 kişi'));
+    await sakinles(r.qc);
+    return r;
+  };
+  /** Ben üyeyim (sahip değil); Ayşe'nin EUR harcaması (50 € · 1 € = 36 ₺). */
+  const saltEur = () => {
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    (f.members as { role: string }[])[0].role = 'member';
+    f.harcamalar = [
+      ...(f.harcamalar as unknown[]),
+      { ...harcama('h6', 'Müze', 180000, 'ayse', [pay('ben', 90000), pay('ayse', 90000)], '2026-10-17T12:00:00Z', 'bilet'), para_birimi: 'EUR', tutar_kurus: 5000 },
+    ];
+    return f;
+  };
+  const kutu = (r: ReturnType<typeof ciz>) => StyleSheet.flatten(r.getByTestId('harcama-tutar-kutu').props.style) as Record<string, unknown>;
+
+  it('KK1 · KK3: salt-okunurda tutar ve kur sekmeyle odak almaz; odak verilince kenar saydam kalır', async () => {
+    mockTablolar = saltEur();
+    const r = await listeyiAc();
+    fireEvent.press(r.getByText('Müze'));
+    await waitFor(() => r.getByText('Bu harcamayı yalnız ekleyen ya da seyahatin sahibi değiştirebilir.'));
+    const tutar = r.getByLabelText('Tutar');
+    const kur = r.getByLabelText('1 EUR kaç ₺');
+    expect(tutar.props.focusable).toBe(false);
+    expect(kur.props.focusable).toBe(false);
+    fireEvent(tutar, 'focus');
+    fireEvent(kur, 'focus');
+    await sakinles(r.qc);
+    expect(kutu(r)).toMatchObject({ borderWidth: 2, borderColor: 'transparent' });
+    expect(StyleSheet.flatten(kur.props.style)).not.toMatchObject({ borderColor: '#2c64f5' });
+    // KK2: salt-okunurda da taban çizgisi.
+    expect(kutu(r)).toMatchObject({ flexDirection: 'row', alignItems: 'baseline' });
+  });
+
+  it('KK1 · KK2: düzenlenebilir formda tutar odak alır (kenar #2C64F5), satır taban çizgisine hizalı', async () => {
+    mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    const r = await listeyiAc();
+    fireEvent.press(r.getByLabelText('Harcama ekle'));
+    await waitFor(() => r.getByLabelText('Tutar'));
+    expect(r.getByLabelText('Tutar').props.focusable).toBe(true);
+    expect(kutu(r)).toMatchObject({ alignItems: 'baseline' });
+    fireEvent(r.getByLabelText('Tutar'), 'focus');
+    await waitFor(() => expect(kutu(r)).toMatchObject({ borderColor: '#2c64f5' }));
+  });
+});
+
 describe('#1189 Harcama ekle: Ödeyen düğmesi ve kişi satırı (kanvas 25b)', () => {
   const formuAc = async () => {
     mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));

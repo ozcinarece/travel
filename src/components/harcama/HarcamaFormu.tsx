@@ -356,8 +356,10 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
           <SayfaMetinAlani
             value={tutarYazi}
             onChangeText={setTutarYazi}
-            onFocus={() => setTutarOdakta(true)}
-            onBlur={() => setTutarOdakta(false)}
+            // #1198 KK1: salt-okunurda odak bağlanmaz, alan sekmeyle odak almaz (web'de tabIndex -1).
+            onFocus={salt ? undefined : () => setTutarOdakta(true)}
+            onBlur={salt ? undefined : () => setTutarOdakta(false)}
+            focusable={!salt}
             placeholder="0"
             placeholderTextColor={renk.soluk}
             keyboardType="decimal-pad"
@@ -395,8 +397,9 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               placeholderTextColor={renk.soluk}
               keyboardType="decimal-pad"
               editable={!salt}
+              focusable={!salt}
               accessibilityLabel={t('harcama.form.kurEtiketi', { para })}
-              {...odakProps('kur')}
+              {...(salt ? {} : odakProps('kur'))}
               style={[s.kurGirdi, WEB && s.kurGirdiWeb, webOdakCizgisiYok, webOdakta('kur') && s.webOdak]}
             />
             <Text style={s.kurEtiket}>₺</Text>
@@ -743,7 +746,8 @@ const s = StyleSheet.create({
   baslik: { ...baslikStili(24), color: renk.metin },
   kapat: { width: 36, height: 36, borderRadius: 11, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },
   // Kenar hep 2 px (saydam): odakta yalnız rengi değişir, alan zıplamaz.
-  tutarKutu: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: renk.yuzey, borderWidth: 2, borderColor: 'transparent' },
+  // #1198 KK2: büyük rakam ile "₺ TRY" taban çizgisine hizalı (kanvas 25b/25f `align-items: baseline`).
+  tutarKutu: { flexDirection: 'row', alignItems: 'baseline', gap: 10, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: renk.yuzey, borderWidth: 2, borderColor: 'transparent' },
   tutarOdak: { borderColor: ODAK },
   // #1143: minWidth 0 — web'de 36 px yazılı girdinin tarayıcı genişliği satırdan büyük; küçülmezse otomatik odak gövdeyi yatay kaydırıyor.
   tutarGirdi: { flex: 1, minWidth: 0, ...baslikStili(36), color: renk.metin, paddingVertical: 0 },
