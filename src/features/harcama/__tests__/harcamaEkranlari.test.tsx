@@ -523,7 +523,8 @@ describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
     expect(within(cip).getByText('Yemek')).toBeTruthy();
     expect(stil(within(cip).getByText('Yemek'))).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_800ExtraBold', color: '#152a6b' });
     // KK5: ödeyen düğmesi yok; ad 14/800.
-    expect(g.queryByLabelText('Ödeyeni seç')).toBeNull();
+    expect(g.queryByTestId('harcama-odeyen-dugme')).toBeNull();
+    expect(g.queryByLabelText(/^Ödeyen: .*, değiştir$/)).toBeNull();
     const odeyen = g.getByTestId('harcama-odeyen-salt');
     expect(stil(odeyen)).not.toHaveProperty('backgroundColor');
     expect(stil(within(odeyen).getByText('Ayşe'))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold', color: '#0e1430' });
@@ -581,7 +582,7 @@ describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
     expect(g.getAllByRole('checkbox')).toHaveLength(3);
     for (const kat of ['yemek', 'ulasim', 'konaklama', 'bilet', 'diger']) expect(g.getByTestId(`kategori-cip-${kat}`).props.accessibilityState).toEqual({ selected: kat === 'ulasim' });
     expect(g.getByLabelText('Para birimi')).toBeTruthy();
-    expect(g.getByLabelText('Ödeyeni seç')).toBeTruthy();
+    expect(g.getByLabelText(/^Ödeyen: .+, değiştir$/)).toBeTruthy();
     expect(g.queryByTestId('harcama-bolusum-salt')).toBeNull();
     expect(r.getByTestId('harcama-alt-cubuk')).toBeTruthy();
   });
@@ -657,12 +658,25 @@ describe('#1189 Harcama ekle: Ödeyen düğmesi ve kişi satırı (kanvas 25b)',
     const r = await formuAc();
     const dugme = r.getByTestId('harcama-odeyen-dugme');
     const d = stil(dugme);
-    expect(d.height).toBeGreaterThanOrEqual(44);
-    expect(d).toMatchObject({ height: 44, borderRadius: 12, gap: 6, paddingLeft: 9, paddingRight: 12 });
+    // #1210 KK2: sabit yükseklik yok; varsayılan boyutta 44 px tabana oturur.
+    expect(d).not.toHaveProperty('height');
+    expect(d).toMatchObject({ minHeight: 44, borderRadius: 12, gap: 6, paddingLeft: 9, paddingRight: 12 });
     expect(stil(r.getByTestId('harcama-odeyen-ad'))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold', color: '#152a6b' });
     const ok = within(dugme).UNSAFE_getByProps({ ad: 'asagi' });
     expect(ok.props).toMatchObject({ boyut: 12, kalinlik: 3, renk: '#152a6b' });
     expect(within(dugme).UNSAFE_getByProps({ boyut: 26 }).props).toMatchObject({ harfBoyutu: 12 });
+  });
+
+  it('#1210 KK1 · KK4: Ödeyen düğmesinin etiketi seçili kişiyi söyler ve seçim değişince güncellenir', async () => {
+    const r = await formuAc();
+    const dugme = r.getByTestId('harcama-odeyen-dugme');
+    expect(dugme.props.accessibilityLabel).toBe('Ödeyen: Sen, değiştir');
+    fireEvent.press(dugme);
+    // Seçim listesindeki satır (accessibilityState.selected taşıyan Ayşe düğmesi).
+    const ayse = r.getAllByRole('button', { name: 'Ayşe' }).find((x) => x.props.accessibilityState?.selected === false);
+    fireEvent.press(ayse!);
+    await waitFor(() => expect(r.getByTestId('harcama-odeyen-dugme').props.accessibilityLabel).toBe('Ödeyen: Ayşe, değiştir'));
+    expect(r.getByLabelText('Ödeyen: Ayşe, değiştir')).toBeTruthy();
   });
 
   it('KK2 · KK3: kişi satırında ad 14/800, pay 13/800 ikincil; dahil olmayan kişi soluk kalır', async () => {

@@ -1651,7 +1651,7 @@
       "sec": "Seç",
       "bagiKaldir": "Durağa bağlama",
       "odeyen": "Ödeyen",
-      "odeyenSec": "Ödeyeni seç",
+      "odeyenDegistir": "Ödeyen: {ad}, değiştir",
       "sen": "Sen",
       "bolusum": "Bölüşüm",
       "esit": "Eşit",
