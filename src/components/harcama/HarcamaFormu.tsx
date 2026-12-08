@@ -352,12 +352,14 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         </View>
 
         {/* Tutar + para birimi */}
-        <View testID="harcama-tutar-kutu" style={[s.tutarKutu, tutarOdakta && s.tutarOdak]}>
+        <View testID="harcama-tutar-kutu" style={[s.tutarKutu, salt && s.tutarKutuSalt, tutarOdakta && s.tutarOdak]}>
           <SayfaMetinAlani
             value={tutarYazi}
             onChangeText={setTutarYazi}
-            onFocus={() => setTutarOdakta(true)}
-            onBlur={() => setTutarOdakta(false)}
+            // #1198 KK1: salt-okunurda odak bağlanmaz, alan sekmeyle odak almaz (`focusable` RNW'de eskidi; tabIndex -1).
+            onFocus={salt ? undefined : () => setTutarOdakta(true)}
+            onBlur={salt ? undefined : () => setTutarOdakta(false)}
+            tabIndex={salt ? -1 : undefined}
             placeholder="0"
             placeholderTextColor={renk.soluk}
             keyboardType="decimal-pad"
@@ -395,8 +397,9 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               placeholderTextColor={renk.soluk}
               keyboardType="decimal-pad"
               editable={!salt}
+              tabIndex={salt ? -1 : undefined}
               accessibilityLabel={t('harcama.form.kurEtiketi', { para })}
-              {...odakProps('kur')}
+              {...(salt ? {} : odakProps('kur'))}
               style={[s.kurGirdi, WEB && s.kurGirdiWeb, webOdakCizgisiYok, webOdakta('kur') && s.webOdak]}
             />
             <Text style={s.kurEtiket}>₺</Text>
@@ -744,6 +747,8 @@ const s = StyleSheet.create({
   kapat: { width: 36, height: 36, borderRadius: 11, backgroundColor: renk.yuzey, alignItems: 'center', justifyContent: 'center' },
   // Kenar hep 2 px (saydam): odakta yalnız rengi değişir, alan zıplamaz.
   tutarKutu: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: renk.yuzey, borderWidth: 2, borderColor: 'transparent' },
+  // #1198 KK2: yalnız salt-okunurda (kanvas 25f) rakam ile "₺ TRY" düz metni taban çizgisine hizalı; 25b'de düğme ortada kalır.
+  tutarKutuSalt: { alignItems: 'baseline' },
   tutarOdak: { borderColor: ODAK },
   // #1143: minWidth 0 — web'de 36 px yazılı girdinin tarayıcı genişliği satırdan büyük; küçülmezse otomatik odak gövdeyi yatay kaydırıyor.
   tutarGirdi: { flex: 1, minWidth: 0, ...baslikStili(36), color: renk.metin, paddingVertical: 0 },
