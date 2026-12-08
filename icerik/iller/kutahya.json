@@ -1,7 +1,7 @@
 {
   "il": "Kütahya",
   "slug": "kutahya",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -218,7 +218,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 12,
-      "neden": "Şehre en yakın kaplıca; termal havuzlu oteller ve günübirlik hamamlar"
+      "neden": "Şehre en yakın kaplıca; termal havuzlu oteller ve günübirlik hamamlar",
+      "place_id": "ChIJgR4vxqdByRQRTDrH3jKr5kQ"
     },
     {
       "sira": 19,
@@ -293,7 +294,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 10,
-      "neden": "Şehre yakın baraj gölü; çevresinde yürüyüş ve piknik"
+      "neden": "Şehre yakın baraj gölü; çevresinde yürüyüş ve piknik",
+      "place_id": "ChIJeSHJUtlAyRQRfsVQQfK8W50"
     },
     {
       "sira": 25,
@@ -330,6 +332,57 @@
       "ilce": "Emet",
       "merkeze_km": 85,
       "neden": "Emet'in termal suları; ilçe bor madeniyle de bilinir"
+    },
+    {
+      "sira": 28,
+      "ad": "Döner Gazino",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Kale tepesinde kendi ekseninde dönen salon; şehri izlerken cimcik aşı söyle",
+      "place_id": "ChIJibzPoONHyRQRVv-zjZrWJ1k"
+    },
+    {
+      "sira": 29,
+      "ad": "Germiyan Konağı",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet",
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Restore konakta yöresel sofra; tereyağlı, sarımsaklı yoğurtlu cimciği burada dene",
+      "place_id": "ChIJvy-LXAtIyRQRLXriX0RZLCI"
+    },
+    {
+      "sira": 30,
+      "ad": "Kütahya Saat Kulesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Külah çatılı, kesme taş iki katlı kule; çarşıdan kaleye yürürken uğra",
+      "place_id": "ChIJ54dRgRJIyRQRssHhXE_emDA"
+    },
+    {
+      "sira": 31,
+      "ad": "Kütahya Jeoloji Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Eski bir hamamda ilin madenleri, süs taşları ve porselen üretimi anlatılıyor",
+      "place_id": "ChIJuRB_HghIyRQRZenbEebG-Zs"
     }
   ]
 }
