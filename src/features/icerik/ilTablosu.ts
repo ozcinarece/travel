@@ -412,6 +412,7 @@ export const ILCE_ILI: Readonly<Record<string, { il: string; ilceler: readonly s
   'koycegiz': { il: 'mugla', ilceler: ['Köyceğiz'] },
   'kozakli': { il: 'nevsehir', ilceler: ['Kozaklı'] },
   'kozan': { il: 'adana', ilceler: ['Kozan'] },
+  'kozlu': { il: 'zonguldak', ilceler: ['Kozlu'] },
   'kozluk': { il: 'batman', ilceler: ['Kozluk'] },
   'kula': { il: 'manisa', ilceler: ['Kula'] },
   'kulp': { il: 'diyarbakir', ilceler: ['Kulp'] },

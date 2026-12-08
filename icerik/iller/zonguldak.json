@@ -1,7 +1,7 @@
 {
   "il": "Zonguldak",
   "slug": "zonguldak",
-  "guncelleme": "2026-11-25",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -393,6 +393,70 @@
       "merkeze_km": 3,
       "neden": "2020'de Üzülmez'de açılan müze TTK tarihini ve madenci hayatını anlatıyor",
       "place_id": "ChIJD8QEwdB9nEARfSaIs0QF__g"
+    },
+    {
+      "sira": 31,
+      "ad": "Varagel Tüneli",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Kömür taşımak için yalıyara oyulmuş tünel; deniz ağzında fener, Fener Mahallesi'nden yürü",
+      "place_id": "ChIJNfXi44p7nEARUqQnqc1tt00"
+    },
+    {
+      "sira": 32,
+      "ad": "Zonguldak Kent Ormanı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 8,
+      "neden": "Merkeze 20 dakika; gölet, ahşap köprü, yürüyüş yolları ve seyir terası",
+      "place_id": "ChIJsUNZM_yHnEARMwMxUB8eHBw"
+    },
+    {
+      "sira": 33,
+      "ad": "Değirmenağzı Plajı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "doga",
+        "cocuklu"
+      ],
+      "ilce": "Kozlu",
+      "merkeze_km": 8,
+      "neden": "Kozlu dolmuşuyla gidilen sığ, sakin koy; duş ve tuvaleti var",
+      "place_id": "ChIJAfRDHbFknEAREDu5T4xt8oU"
+    },
+    {
+      "sira": 34,
+      "ad": "Ilıksu Plajı",
+      "kategori": "aktivite",
+      "amaclar": [
+        "doga",
+        "cocuklu"
+      ],
+      "ilce": "Kozlu",
+      "merkeze_km": 13,
+      "neden": "Kozlu'da ücretsiz halk plajı; suyu sığ, kıyıda çay bahçeleri ve büfeler",
+      "place_id": "ChIJWewFRPRknEARUTf-Nq53qyc"
+    },
+    {
+      "sira": 35,
+      "ad": "Sofular Mağarası",
+      "kategori": "doga",
+      "amaclar": [
+        "doga"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 14,
+      "neden": "Derin bir kuyudan inilen 1,5 km'lik mağara; Çaycuma yolundan sapılır",
+      "place_id": "ChIJnzPbLqKHnEARqntH92wACHw"
     }
   ]
 }

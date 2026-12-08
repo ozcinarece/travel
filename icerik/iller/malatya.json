@@ -1,7 +1,7 @@
 {
   "il": "Malatya",
   "slug": "malatya",
-  "guncelleme": "2026-12-01",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -146,7 +146,8 @@
       ],
       "ilce": "Battalgazi",
       "merkeze_km": 0,
-      "neden": "Gün kurusu kayısı, pestil, kayısı kavurması ve dibek kahvesi alınan pazar; yeni çarşıda"
+      "neden": "Gün kurusu kayısı, pestil, kayısı kavurması ve dibek kahvesi alınan pazar; yeni çarşıda",
+      "place_id": "ChIJPR_CBRcxdkARvYuJ5bG6ndo"
     },
     {
       "sira": 12,
@@ -185,7 +186,8 @@
       ],
       "ilce": "Yeşilyurt",
       "merkeze_km": 2,
-      "neden": "Kuzu, kuyruk yağı, patlıcan ve domatesin büyük tepside fırınlandığı Malatya tavası"
+      "neden": "Kuzu, kuyruk yağı, patlıcan ve domatesin büyük tepside fırınlandığı Malatya tavası",
+      "place_id": "ChIJmYwdBQAxdkAR3osikgwOYE8"
     },
     {
       "sira": 15,
@@ -197,7 +199,8 @@
       ],
       "ilce": "Battalgazi",
       "merkeze_km": 1,
-      "neden": "Kebabı bakır tasta ayranla servis eden esnaf lokantası, eskiden Bakırcılar Çarşısı'ndaydı"
+      "neden": "Kebabı bakır tasta ayranla servis eden esnaf lokantası, eskiden Bakırcılar Çarşısı'ndaydı",
+      "place_id": "ChIJBzBRsrg2dkARFCVqYoUDskY"
     },
     {
       "sira": 16,
@@ -353,6 +356,44 @@
       "merkeze_km": 10,
       "neden": "13-15. yüzyıldan iki kümbet ve motifli lahit tipi mezar taşları; restorasyon sürüyor",
       "place_id": "ChIJo8ZFWQBLdkARiEzy6Z22f1g"
+    },
+    {
+      "sira": 28,
+      "ad": "Beşkonaklar Etnografya Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Battalgazi",
+      "merkeze_km": 1,
+      "neden": "1900'lerin başından beş kerpiç konaktan biri; eski Malatya evinin odaları ve eşyası",
+      "place_id": "ChIJSQ-bh8M2dkARMS5gtk6XDHA"
+    },
+    {
+      "sira": 29,
+      "ad": "Hürriyet Parkı",
+      "kategori": "doga",
+      "amaclar": [
+        "cocuklu",
+        "yavas"
+      ],
+      "ilce": "Battalgazi",
+      "merkeze_km": 1,
+      "neden": "1930'lardan kalma şehir parkı; akşam ışıklanan fıskiyeler, Atatürk Evi'nin tam karşısı",
+      "place_id": "ChIJZ0A29sI2dkART5_B8UrKDZo"
+    },
+    {
+      "sira": 30,
+      "ad": "Eski Malatya Surları (Malatya Kalesi)",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Battalgazi",
+      "merkeze_km": 11,
+      "neden": "Roma döneminden kalan surlar; Ulu Camii ve kervansarayla aynı gezide yürüyerek dolaş",
+      "place_id": "ChIJAc4epElKdkAR9-3x_2hh9pw"
     }
   ]
 }
