@@ -508,12 +508,12 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               </Text>
             </View>
           ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.odeyenSec')} onPress={() => ac('odeyen')} style={({ pressed }) => [s.odeyen, pressed && { opacity: 0.8 }]}>
-              <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={26} arkaPlan={k.renk(odeyen)} />
-              <Text style={s.odeyenAd} numberOfLines={1}>
+            <Pressable testID="harcama-odeyen-dugme" accessibilityRole="button" accessibilityLabel={t('harcama.form.odeyenSec')} onPress={() => ac('odeyen')} style={({ pressed }) => [s.odeyen, pressed && { opacity: 0.8 }]}>
+              <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={26} harfBoyutu={12} arkaPlan={k.renk(odeyen)} />
+              <Text testID="harcama-odeyen-ad" style={[s.odeyenAd, s.odeyenAdDugme]} numberOfLines={1}>
                 {odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}
               </Text>
-              <Ikon ad="asagi" boyut={16} renk={renk.ikincil} kalinlik={2.4} />
+              <Ikon ad="asagi" boyut={12} renk={renk.ana} kalinlik={3} />
             </Pressable>
           )}
         </View>
@@ -585,7 +585,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
                   style={({ pressed }) => [s.kisiSec, pressed && { opacity: 0.7 }]}
                 >
                   <Avatar ad={k.ad(id)} url={k.foto(id)} boyut={32} arkaPlan={k.renk(id)} />
-                  <Text style={[s.kisiAd, !dahil && { color: renk.soluk }]} numberOfLines={1}>
+                  <Text testID={`kisi-ad-${id}`} style={[s.kisiAd, s.kisiAdForm, !dahil && { color: renk.soluk }]} numberOfLines={1}>
                     {ad}
                   </Text>
                 </Pressable>
@@ -612,7 +612,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
                   </View>
                 ) : null}
                 {mod !== 'tutar' ? (
-                  <Text style={[s.kisiPay, !dahil && { color: renk.soluk }]}>{dahil && pay ? paraMetni(pay, para) : '—'}</Text>
+                  <Text testID={`kisi-pay-${id}`} style={[s.kisiPay, s.kisiPayForm, !dahil && { color: renk.soluk }]}>{dahil && pay ? paraMetni(pay, para) : '—'}</Text>
                 ) : null}
                 {/* Görsel kutu: dokunulur (22 + 11 + 11 = 44 pt), ekran okuyucuda satırın başındaki onay kutusuyla tekrar etmesin diye gizli. */}
                 <Pressable
@@ -784,12 +784,17 @@ const s = StyleSheet.create({
   odeyenSalt: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '65%' },
   // #1179 KK1: "Ödeyen" ve "Bölüşüm" aynı etiket (kanvas 25b: 14 px / 800).
   etiket: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin },
-  odeyen: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingLeft: 6, paddingRight: 10, borderRadius: 12, backgroundColor: renk.yuzey, maxWidth: '65%' },
+  // #1189 KK1 (kanvas 25b): ekrandaki tek 44 pt altı dokunulan öğeydi; 44 px, köşe 12, avatar 26 (harf 12), aralık 6, dolgu 9/12.
+  odeyen: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingLeft: 9, paddingRight: 12, borderRadius: 12, backgroundColor: renk.yuzey, maxWidth: '65%' },
   odeyenAd: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin, flexShrink: 1 },
+  odeyenAdDugme: { color: renk.ana },
   kisi: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   kisiSec: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
   kisiAd: { flex: 1, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
   kisiPay: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin },
+  // #1189 KK2 (kanvas 25b): düzenlenebilir formda ad 14/800, pay 13/800 ikincil. Salt-okunur (25f) 15/700 ve 14/800 kalır.
+  kisiAdForm: { fontFamily: yazi.ekstra, fontSize: 14 },
+  kisiPayForm: { fontSize: 13, color: renk.ikincil },
   payAdedi: { fontFamily: yazi.yari, fontSize: 12, color: renk.ikincil },
   kisiGirdi: { width: 96, height: 38, paddingHorizontal: 10, borderRadius: 11, backgroundColor: renk.yuzey, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin, textAlign: 'right' },
   kisiGirdiWeb: { borderWidth: 2, borderColor: 'transparent', paddingHorizontal: 8 },
