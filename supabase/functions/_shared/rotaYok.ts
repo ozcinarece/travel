@@ -3,6 +3,8 @@
 // Google'a yeniden sorulmaz; istemcide çizgi tahmini kalır. Saklanan yalnız bacak anahtarı ve bayrak (PRD §7); var olan satırın
 // seconds / meters / fetched_at'i korunur. Saf yardımcılar burada (Jest de sınar); akış route-legs'te.
 // #1025 KK5: bayrak yalnız yürüyüşü kapatır; araba seçili bacakta araba yolu yine alınır (`rotaYokArabaSorulacak`).
+// #1046 KK1: gerçek yolun (polyline, drive_*) yaşı `yol_fetched_at`; `fetched_at` yalnız seconds / meters'ın yaşıdır (route-matrix
+// onu tazeler, yola dokunmaz). Damgasız yol (#1046 öncesi satır) eski sayılır: yeniden sorulur, gece temizliği boşaltır.
 
 /** Gerçek yol (polyline) önbelleğinin ömrü (gün; Google Routes koşulu). */
 export const ONBELLEK_GUN = 30;
@@ -21,6 +23,8 @@ export type OnbellekSatiri = {
   drive_meters: number | null;
   drive_polyline: string | null;
   fetched_at: string;
+  /** #1046: polyline / drive_* ne zaman Google'dan geldi (null = bilinmiyor, eski sayılır). */
+  yol_fetched_at: string | null;
   rota_yok_at: string | null;
 };
 
@@ -36,7 +40,7 @@ const yeniMi = (zaman: string | null | undefined, simdi: number, gun: number) =>
 export function onbellekSuzgeci(simdi: number): string {
   const yol = new Date(simdi - ONBELLEK_GUN * GUN_MS).toISOString();
   const bayrak = new Date(simdi - ROTA_YOK_GUN * GUN_MS).toISOString();
-  return `and(polyline.not.is.null,fetched_at.gte."${yol}"),rota_yok_at.gte."${bayrak}"`;
+  return `and(polyline.not.is.null,yol_fetched_at.gte."${yol}"),rota_yok_at.gte."${bayrak}"`;
 }
 
 /**
@@ -52,7 +56,7 @@ export function sorulacaklar<S extends OnbellekSatiri>(
   const bayrakli = new Map<string, S>();
   for (const s of satirlar) {
     const cift = `${s.from_key}>${s.to_key}`;
-    if (s.polyline && yeniMi(s.fetched_at, simdi, ONBELLEK_GUN)) bilinen.set(cift, s);
+    if (s.polyline && yeniMi(s.yol_fetched_at, simdi, ONBELLEK_GUN)) bilinen.set(cift, s);
     else if (yeniMi(s.rota_yok_at, simdi, ROTA_YOK_GUN)) bayrakli.set(cift, s);
   }
   const rotaYokSatirlari = new Map([...bayrakli].filter(([c]) => !bilinen.has(c)));

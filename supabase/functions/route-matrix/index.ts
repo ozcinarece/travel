@@ -84,7 +84,19 @@ Deno.serve(sayacli('route-matrix', async (istek) => {
     if (yazilacak.length === 0) return;
     const { error } = await servis
       .from('walk_cache')
-      .upsert(yazilacak.map((b) => ({ trip_id: tripId, ...b, fetched_at: new Date().toISOString() })), { onConflict: 'trip_id,from_key,to_key' });
+      // #1046 KK1: yalnız matrisin sütunları (süre, mesafe ve onların yaşı `fetched_at`) yazılır; route-legs'in yolu (polyline,
+      // drive_*) ve yaşı (`yol_fetched_at`) değişmez, böylece eski yol taze görünmez.
+      .upsert(
+        yazilacak.map((b) => ({
+          trip_id: tripId,
+          from_key: b.from_key,
+          to_key: b.to_key,
+          seconds: b.seconds,
+          meters: b.meters,
+          fetched_at: new Date().toISOString(),
+        })),
+        { onConflict: 'trip_id,from_key,to_key' },
+      );
     if (error) console.error('walk_cache upsert', error.message);
   };
 

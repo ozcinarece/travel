@@ -24,6 +24,7 @@ type Satir = {
   drive_meters: number | null;
   drive_polyline: string | null;
   fetched_at: string;
+  yol_fetched_at: string | null;
   rota_yok_at: string | null;
 };
 type Modul = {
@@ -36,7 +37,7 @@ const simdi = Date.parse('2026-12-03T10:00:00Z');
 const iso = (ms: number) => new Date(ms).toISOString();
 const satir = (cift: string, alan: Partial<Satir>): Satir => {
   const [from_key, to_key] = cift.split('>');
-  return { from_key, to_key, seconds: -1, meters: -1, mode: null, polyline: null, drive_seconds: null, drive_meters: null, drive_polyline: null, fetched_at: iso(simdi), rota_yok_at: iso(simdi), ...alan };
+  return { from_key, to_key, seconds: -1, meters: -1, mode: null, polyline: null, drive_seconds: null, drive_meters: null, drive_polyline: null, fetched_at: iso(simdi), yol_fetched_at: null, rota_yok_at: iso(simdi), ...alan };
 };
 
 describe('#1025 KK5: rotasız bacakta araba isteği (route-legs)', () => {
@@ -61,7 +62,7 @@ describe('#1025 KK5: rotasız bacakta araba isteği (route-legs)', () => {
   });
 
   it('gerçek yolu olan bacak rotasız sayılmaz (araba kararı her zamanki akışta)', () => {
-    const k = sorulacaklar(['A>B'], [satir('A>B', { seconds: 300, meters: 400, polyline: 'yol', rota_yok_at: null })], simdi);
+    const k = sorulacaklar(['A>B'], [satir('A>B', { seconds: 300, meters: 400, polyline: 'yol', yol_fetched_at: iso(simdi), rota_yok_at: null })], simdi);
     expect(k.rotaYokSatirlari.size).toBe(0);
     expect([...k.bilinen.keys()]).toEqual(['A>B']);
   });

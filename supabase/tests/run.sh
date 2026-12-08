@@ -33,3 +33,8 @@ for f in migrations/*.sql ertelenen/*.sql; do
   [ -e "$GOLGE/migrations/$(basename "$f")" ] || ln -s "$KOK/$f" "$GOLGE/migrations/$(basename "$f")"
 done
 (cd "$GOLGE" && psql -v ON_ERROR_STOP=1 -q -d "$DB" -f "$KOK/tests/rls_test.sql")
+# #1046: rls_test.sql'den ayrı testler; rls_test fikstürünü kullanır, kendi değişikliklerini geri alır.
+for f in tests/walk_cache_yol_test.sql; do
+  echo "test: $f"
+  psql -v ON_ERROR_STOP=1 -q -d "$DB" -f "$f"
+done

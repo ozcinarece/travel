@@ -109,7 +109,7 @@ export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from
       return rotaVerisi(qc.getQueryData<RotaVerisi>(queryKey), istenen, harita, !!data?.eksik, data?.eksikler);
     },
   });
-  // #192 KK5: `ag` kapalıyken (Plan listesi, Gezi sayfası) Google'a gidilmez ama walk_cache doğrudan okunur (üye okur; ≤ 30 gün):
+  // #192 KK5: `ag` kapalıyken (Plan listesi, Gezi sayfası) Google'a gidilmez ama walk_cache doğrudan okunur (üye okur; yolun damgası yol_fetched_at ≤ 30 gün, #1046):
   // önerilen geziden kopyalanan ya da daha önce hesaplanan bacakların gerçek süresi listede de görünür. #904: route-legs hata
   // verirse (429, ağ) de önbellek okunur — gün detayı ve gezi kuş uçuşuna ve "~" sürelere gerilemez.
   const onbellek = useQuery({
@@ -127,7 +127,7 @@ export function useRotaBacaklari(seyahatId: string | undefined, bacaklar: { from
         .eq('trip_id', seyahatId!)
         .in('from_key', anahtarlar)
         .in('to_key', anahtarlar)
-        .gte('fetched_at', sinir)
+        .gte('yol_fetched_at', sinir)
         .not('polyline', 'is', null);
       if (error) throw error;
       const istenen = new Set(temiz.map((b) => `${b.from.key}>${b.to.key}`));

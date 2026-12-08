@@ -6,6 +6,7 @@
 // #101 KK4: araba yolu ayrıca `arac: true` istenince (seçici açıldı) ya da bacak `bacak_modlari`nda araba seçiliyse alınır;
 // `polyline` her zaman yürüme, `drive_polyline` araba (24 sa istemci / 30 gün sunucu önbelleği).
 // Önbellek: walk_cache satırı (route-matrix ile aynı anahtar) polyline/mode/drive_* sütunlarıyla; ≤ 30 gün.
+// #1046 KK1: yolun yaşı `yol_fetched_at` (route-matrix `fetched_at`'i tazeler ama yola dokunmaz); taze/eski kararı ona göre.
 // Yalnızca polyline'ı eksik bacaklar (ya da arabası gerekip eksik olanlar) Google'a sorulur; service_role ile yazılır.
 // #926 KK1: Google rota döndürmezse bacak "rota yok" işaretlenir (`rota_yok_at`, RPC `walk_cache_rota_yok`; var olan satırın
 // süresi korunur), 7 gün yeniden sorulmaz. Önbellek kararı `_shared/rotaYok.ts` `sorulacaklar`da.
@@ -88,7 +89,7 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   const simdiMs = Date.now();
   const { data: eski, error: onbellekHatasi } = await servis
     .from('walk_cache')
-    .select('from_key, to_key, seconds, meters, mode, polyline, drive_seconds, drive_meters, drive_polyline, fetched_at, rota_yok_at')
+    .select('from_key, to_key, seconds, meters, mode, polyline, drive_seconds, drive_meters, drive_polyline, fetched_at, yol_fetched_at, rota_yok_at')
     .eq('trip_id', tripId)
     .in('from_key', anahtarlar)
     .in('to_key', anahtarlar)
@@ -210,10 +211,15 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   for (const s of yeni) bilinen.set(`${s.from_key}>${s.to_key}`, s);
   if (yeni.length > 0) {
     const simdi = new Date().toISOString();
-    // Gerçek yol gelince "rota yok" bayrağı kalkar.
-    const { error } = await servis
-      .from('walk_cache')
-      .upsert(yeni.map((s) => ({ trip_id: tripId, ...s, fetched_at: simdi, rota_yok_at: null })), { onConflict: 'trip_id,from_key,to_key' });
+    // Gerçek yol gelince "rota yok" bayrağı kalkar. #1046 KK1: önbellekten gelen bacağa (yalnız araba yolu eklendi) damgalar
+    // korunur: süre/mesafe matrisin yaşında, yol en eski parçasının (yürüme yolu) yaşında kalır; araba yolu en geç onunla boşalır.
+    const { error } = await servis.from('walk_cache').upsert(
+      yeni.map((s) => {
+        const eski = karar.bilinen.get(`${s.from_key}>${s.to_key}`);
+        return { trip_id: tripId, ...s, fetched_at: eski?.fetched_at ?? simdi, yol_fetched_at: eski?.yol_fetched_at ?? simdi, rota_yok_at: null };
+      }),
+      { onConflict: 'trip_id,from_key,to_key' },
+    );
     if (error) console.error('walk_cache upsert (route-legs)', error.message);
   }
   if (yeniRotaYok.length > 0) {
@@ -223,7 +229,8 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   }
   if (yeniAraba.length > 0) {
     // #1025 KK5: bayrak yazıldıktan SONRA (RPC bayrağı tazelerken drive_*'ı boşaltır): yalnız araba sütunları; seconds, meters,
-    // fetched_at ve bayrak değişmez.
+    // fetched_at ve bayrak değişmez. #1046: `yol_fetched_at` da değişmez (satırdaki eski yürüme yolu taze görünmesin); bayraklı
+    // satırın araba yolu bayrakla yaşar (≤ 7 gün, `rota_yok_temizle`), `rota_yolu_temizle` ona dokunmaz.
     await Promise.all(
       yeniAraba.map(async (a) => {
         const { error } = await servis

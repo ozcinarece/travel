@@ -25,6 +25,7 @@ export const KURU = [
   'scripts/bilinen-suresi-gecen-kuru.sql',
   'scripts/changes-uye-adi-kuru.sql',
   'scripts/yol-mesafesi-kuru.sql',
+  'scripts/rota-yolu-kuru.sql',
 ];
 
 const surum = (dosya) => dosya.split('_')[0];

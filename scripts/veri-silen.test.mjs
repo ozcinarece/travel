@@ -269,7 +269,7 @@ test('#837: ertelenen her dosya bekçide durur, kuyrukta kalan şema dosyaları 
   const dosyalar = await migrationVeErtelenen();
   const sonuc = bekciSonuclari(dosyalar);
   const ertelenen = dosyalar.filter((d) => d.ad.startsWith('ertelenen/'));
-  assert.equal(ertelenen.length, 6);
+  assert.equal(ertelenen.length, 7);
   for (const { ad } of ertelenen) assert.equal(sonuc.get(ad), true, ad);
   for (const ad of [
     '20261217000000_changes_koordinat_yazilmaz.sql',
@@ -305,4 +305,25 @@ test('#1025 KK6: rota yok temizliği tanımı bekçide durmaz', async () => {
   const sonuc = bekciSonuclari(await migrationVeErtelenen());
   assert.equal(sonuc.get('20270119200000_rota_yok_temizlik.sql'), false);
   assert.equal(sonuc.get('ertelenen/20261228220000_yol_mesafesi_temizligi.sql'), true);
+});
+
+// #1046 KK2: yol temizliği (`rota_yolu_temizle`) migration'da yalnız tanımlanır (çalışmaz, gece işine bağlanmaz): bekçi
+// durdurmaz. Gece bağlaması ve ilk boşaltma ertelenen dosyada (Ece kararı C): orada durur.
+test('#1046 KK2: walk_cache yol damgası bekçide durmaz, ertelenen yol temizliği durur', async () => {
+  const dosyalar = await migrationVeErtelenen();
+  const sonuc = bekciSonuclari(dosyalar);
+  assert.equal(sonuc.get('20270124100000_walk_cache_yol_damgasi.sql'), false);
+  assert.equal(sonuc.get('ertelenen/20270124110000_rota_yolu_temizligi.sql'), true);
+  const migration = dosyalar.find((d) => d.ad === '20270124100000_walk_cache_yol_damgasi.sql').sql;
+  assert.doesNotMatch(migration, /cron\.schedule/, 'gece bağlaması otomatik migration\'da olmaz');
+});
+
+// #1046 öz-inceleme: gece işi ertelenen dosyada aynı adla baştan zamanlanır. Daha yeni bir migration aynı işi yeniden
+// zamanlarsa komutunda yol temizliği de olmalı; yoksa ertelenen uygulandıktan sonra `rota_yolu_temizle` sessizce düşer.
+test('#1046: rota-onbellegi-temizle\'yi yeniden zamanlayan yeni migration yol temizliğini korur', async () => {
+  const dosyalar = (await migrationVeErtelenen()).filter((d) => !d.ad.startsWith('ertelenen/') && d.ad > '20270124100000');
+  for (const { ad, sql } of dosyalar) {
+    if (!/cron\.schedule\(\s*'rota-onbellegi-temizle'/.test(sql)) continue;
+    assert.match(sql, /rota_yolu_temizle\(\)/, `${ad}: ertelenen 20270124110000'deki komutu da taşıyın`);
+  }
 });
