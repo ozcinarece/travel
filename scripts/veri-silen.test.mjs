@@ -306,3 +306,10 @@ test('#1025 KK6: rota yok temizliği tanımı bekçide durmaz', async () => {
   assert.equal(sonuc.get('20270119200000_rota_yok_temizlik.sql'), false);
   assert.equal(sonuc.get('ertelenen/20261228220000_yol_mesafesi_temizligi.sql'), true);
 });
+
+// #1046 KK2: yol temizliği (`rota_yolu_temizle`) yalnız tanımlanır ve cron komutuna eklenir (dosyada çalışmaz): bekçi durdurmaz.
+test('#1046 KK2: walk_cache yol damgası ve temizliği bekçide durmaz', async () => {
+  const sonuc = bekciSonuclari(await migrationVeErtelenen());
+  assert.equal(sonuc.get('20270124460000_walk_cache_yol_damgasi.sql'), false);
+  assert.equal(sonuc.get('ertelenen/20261228220000_yol_mesafesi_temizligi.sql'), true);
+});

@@ -19,6 +19,7 @@ type Satir = {
   drive_meters: number | null;
   drive_polyline: string | null;
   fetched_at: string;
+  yol_fetched_at: string | null;
   rota_yok_at: string | null;
 };
 type Modul = {
@@ -35,7 +36,7 @@ const TRIP = '00000000-0000-0000-0000-000000000001';
 const iso = (ms: number) => new Date(ms).toISOString();
 const satir = (cift: string, alan: Partial<Satir>): Satir => {
   const [from_key, to_key] = cift.split('>');
-  return { from_key, to_key, seconds: 600, meters: 700, mode: 'WALK', polyline: null, drive_seconds: null, drive_meters: null, drive_polyline: null, fetched_at: iso(0), rota_yok_at: null, ...alan };
+  return { from_key, to_key, seconds: 600, meters: 700, mode: 'WALK', polyline: null, drive_seconds: null, drive_meters: null, drive_polyline: null, fetched_at: iso(0), yol_fetched_at: null, rota_yok_at: null, ...alan };
 };
 
 describe('#926 KK1: rota yok → negatif önbellek (route-legs `sorulacaklar`)', () => {
@@ -47,7 +48,7 @@ describe('#926 KK1: rota yok → negatif önbellek (route-legs `sorulacaklar`)',
     expect(ilk.sor).toEqual(['A>B', 'B>C']);
     expect(rotaYokArgumani(['A>B'])).toEqual([{ from_key: 'A', to_key: 'B' }]);
     // Sunucunun yazdığı: B>C gerçek yol, A>B yalnız bayrak (walk_cache_rota_yok: seconds -1, polyline null).
-    const onbellek = [satir('B>C', { polyline: 'xyz', fetched_at: iso(simdi) }), satir('A>B', { seconds: -1, meters: -1, fetched_at: iso(simdi), rota_yok_at: iso(simdi) })];
+    const onbellek = [satir('B>C', { polyline: 'xyz', fetched_at: iso(simdi), yol_fetched_at: iso(simdi) }), satir('A>B', { seconds: -1, meters: -1, fetched_at: iso(simdi), rota_yok_at: iso(simdi) })];
     const ikinci = sorulacaklar(['A>B', 'B>C'], onbellek, simdi + 60 * 60 * 1000);
     expect(ikinci.sor).toEqual([]);
     expect([...ikinci.rotaYok]).toEqual(['A>B']);
@@ -69,16 +70,27 @@ describe('#926 KK1: rota yok → negatif önbellek (route-legs `sorulacaklar`)',
   });
 
   it(`gerçek yol bayrağa üstündür; ${ONBELLEK_GUN} günü geçen yol bilinmez`, () => {
-    const yol = satir('A>B', { polyline: 'p', fetched_at: iso(simdi), rota_yok_at: iso(simdi - GUN) });
+    const yol = satir('A>B', { polyline: 'p', fetched_at: iso(simdi), yol_fetched_at: iso(simdi), rota_yok_at: iso(simdi - GUN) });
     const k = sorulacaklar(['A>B'], [yol], simdi);
     expect(k.bilinen.has('A>B')).toBe(true);
     expect(k.rotaYok.size).toBe(0);
-    const eski = satir('A>B', { polyline: 'p', fetched_at: iso(simdi - (ONBELLEK_GUN + 1) * GUN) });
+    const eski = satir('A>B', { polyline: 'p', fetched_at: iso(simdi - (ONBELLEK_GUN + 1) * GUN), yol_fetched_at: iso(simdi - (ONBELLEK_GUN + 1) * GUN) });
     expect(sorulacaklar(['A>B'], [eski], simdi).sor).toEqual(['A>B']);
   });
 
+  it('#1046 KK1: matrisin tazelediği satırda yol, kendi damgasıyla eski sayılır', () => {
+    // route-matrix bugün süreyi yazdı (fetched_at taze); yol 31 günlük → yeniden sorulur.
+    const matrisli = satir('A>B', { polyline: 'p', fetched_at: iso(simdi), yol_fetched_at: iso(simdi - (ONBELLEK_GUN + 1) * GUN) });
+    expect(sorulacaklar(['A>B'], [matrisli], simdi).sor).toEqual(['A>B']);
+    // Yol taze, satır matrisle de tazelendi → sorulmaz (ek istek yok).
+    const taze = satir('A>B', { polyline: 'p', fetched_at: iso(simdi), yol_fetched_at: iso(simdi - 2 * GUN) });
+    expect(sorulacaklar(['A>B'], [taze], simdi).bilinen.has('A>B')).toBe(true);
+    // #1046 öncesi satır (damgasız yol) eski sayılır.
+    expect(sorulacaklar(['A>B'], [satir('A>B', { polyline: 'p', fetched_at: iso(simdi) })], simdi).sor).toEqual(['A>B']);
+  });
+
   it('okuma süzgeci: taze yol ya da taze bayrak', () => {
-    expect(onbellekSuzgeci(simdi)).toBe(`and(polyline.not.is.null,fetched_at.gte."${iso(simdi - ONBELLEK_GUN * GUN)}"),rota_yok_at.gte."${iso(simdi - ROTA_YOK_GUN * GUN)}"`);
+    expect(onbellekSuzgeci(simdi)).toBe(`and(polyline.not.is.null,yol_fetched_at.gte."${iso(simdi - ONBELLEK_GUN * GUN)}"),rota_yok_at.gte."${iso(simdi - ROTA_YOK_GUN * GUN)}"`);
   });
 });
 
