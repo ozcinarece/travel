@@ -382,6 +382,18 @@ export function yaklasikPara(kurus: number): string {
   return paraMetni(Math.round(kurus / 100) * 100);
 }
 
+/**
+ * #1200 KK1 (kanvas 25f-C): kur düz metni — en az 2, en çok 4 ondalık, ondalık virgül, binlik nokta: 50 → "50,00",
+ * 36.2512 → "36,2512", 1234.5 → "1.234,50". `okunus`: ekran okuyucu için sondaki sıfırlar atılır (50 → "50", 36.25 → "36,25").
+ */
+export function kurMetni(kur: number, okunus = false): string {
+  const [tam, kesir = ''] = (Math.round(kur * 10_000) / 10_000).toFixed(4).split('.');
+  const binlik = tam.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const kisa = kesir.replace(/0+$/, '');
+  const k = okunus ? kisa : kisa.padEnd(2, '0');
+  return k ? `${binlik},${k}` : binlik;
+}
+
 /** Para biriminin simgesi ("₺", "€"; simgesi olmayanlarda kodu). */
 export function paraSimgesi(paraBirimi: string): string {
   return SEMBOLLER[paraBirimi] ?? paraBirimi;

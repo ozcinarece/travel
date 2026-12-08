@@ -11,6 +11,8 @@
 // köşesi 11, tutar dolgusu 14/16, "Bölüşüm" 14 px.
 // #1178 (kanvas 25f): salt-okunurda seçici yok; para birimi, açıklama, ödeyen ve bölüşüm modu düz metin, yalnız seçili kategori
 // tek çip, kişi satırında onay kutusu ve giriş yok (pay modunda "{n} pay"). Ekran okuyucu Bölüşüm'ü ve kişi satırını tek öğe okur.
+// #1200 (kanvas 25f-C): salt-okunurda kur kutusu yok; tutarın 8 px altında tek satır düz metin ("1 EUR = 50,00 ₺ · ≈ 3.000 ₺").
+// Ekran okuyucu tutarı ("Tutar: 60 euro") ve kur satırını tek öğe okur.
 import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Foto } from '@/components/ui/Foto';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -30,10 +32,12 @@ import {
   ilkBolusum,
   KATEGORILER,
   kurAyristir,
+  kurMetni,
   paraMetni,
   paraSecenekleri,
   paraSimgesi,
   paylariHesapla,
+  sayiBicimi,
   sonKur,
   tlKarsiligi,
   tlyeCevir,
@@ -202,6 +206,8 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   const tutar = tutarAyristir(tutarYazi);
   const kur = para === 'TRY' ? 1 : kurAyristir(kurYazi);
   const tl = tutar && kur ? (para === 'TRY' ? tutar : tlKarsiligi(tutar, kur)) : null;
+  // #1200 KK1: salt-okunur kur satırı kayıttaki tutarlardan (yeniden hesap kuruş kaydırmasın).
+  const saltKur = salt && harcama && para !== 'TRY' && harcama.tutar_kurus > 0 ? harcama.tl_kurus / harcama.tutar_kurus : null;
   const bolusumKisileri = kisiIdleri.map((id) => ({ id, secili: secili.has(id), tutar: tutarAyristir(tutarlar[id] ?? '') ?? 0, pay: agirliklar[id] ?? 1 }));
   const paylar = tutar ? paylariHesapla(tutar, mod, bolusumKisileri, odeyen) : null;
   const tlPaylar = paylar && tutar && tl && tl > 0 ? tlyeCevir(paylar, tutar, tl, odeyen) : null;
@@ -346,34 +352,54 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
           </Pressable>
         </View>
 
-        {/* Tutar + para birimi */}
-        <View testID="harcama-tutar-kutu" style={[s.tutarKutu, salt && s.tutarKutuSalt, tutarOdakta && s.tutarOdak]}>
-          <SayfaMetinAlani
-            value={tutarYazi}
-            onChangeText={setTutarYazi}
-            // #1198 KK1: salt-okunurda odak bağlanmaz, alan sekmeyle odak almaz (`focusable` RNW'de eskidi; tabIndex -1).
-            onFocus={salt ? undefined : () => setTutarOdakta(true)}
-            onBlur={salt ? undefined : () => setTutarOdakta(false)}
-            tabIndex={salt ? -1 : undefined}
-            placeholder="0"
-            placeholderTextColor={renk.soluk}
-            keyboardType="decimal-pad"
-            autoFocus={!harcama}
-            editable={!salt}
-            accessibilityLabel={t('harcama.form.tutar')}
-            style={[s.tutarGirdi, webOdakCizgisiYok]}
-          />
-          {salt ? (
-            <Text style={s.paraSalt}>
-              {paraSimgesi(para)} {para}
-            </Text>
-          ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.paraBirimi')} onPress={() => ac('para')} style={({ pressed }) => [s.paraDugme, pressed && { opacity: 0.8 }]}>
-              <Text style={s.paraMetin}>
+        {/* Tutar + para birimi; salt-okunurda altında kur satırı (kanvas 25f-C: aralık 8) */}
+        <View testID="harcama-tutar-grubu" style={s.tutarGrubu}>
+          <View
+            testID="harcama-tutar-kutu"
+            // #1200 KK5: salt-okunurda kutu tek öğe okunur ("Tutar: 60 euro"); içteki alan ve metin ayrıca okunmaz.
+            accessible={salt || undefined}
+            accessibilityLabel={salt ? t('harcama.form.tutarOkunus', { tutar: tutar ? `${sayiBicimi(tutar)} ${paraAdi(para)}` : '' }) : undefined}
+            style={[s.tutarKutu, salt && s.tutarKutuSalt, tutarOdakta && s.tutarOdak]}
+          >
+            <SayfaMetinAlani
+              value={tutarYazi}
+              onChangeText={setTutarYazi}
+              // #1198 KK1: salt-okunurda odak bağlanmaz, alan sekmeyle odak almaz (`focusable` RNW'de eskidi; tabIndex -1).
+              onFocus={salt ? undefined : () => setTutarOdakta(true)}
+              onBlur={salt ? undefined : () => setTutarOdakta(false)}
+              tabIndex={salt ? -1 : undefined}
+              placeholder="0"
+              placeholderTextColor={renk.soluk}
+              keyboardType="decimal-pad"
+              autoFocus={!harcama}
+              editable={!salt}
+              accessibilityLabel={t('harcama.form.tutar')}
+              {...(salt ? SALT_GIZLI : {})}
+              style={[s.tutarGirdi, webOdakCizgisiYok]}
+            />
+            {salt ? (
+              <Text style={s.paraSalt} {...SALT_GIZLI}>
                 {paraSimgesi(para)} {para}
               </Text>
-            </Pressable>
-          )}
+            ) : (
+              <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.paraBirimi')} onPress={() => ac('para')} style={({ pressed }) => [s.paraDugme, pressed && { opacity: 0.8 }]}>
+                <Text style={s.paraMetin}>
+                  {paraSimgesi(para)} {para}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+          {saltKur ? (
+            // #1200 KK1 · KK3 (kanvas 25f-C): kur kutusu yok; düz metin 13/600 ikincil, yan boşluk 2, tek öğe okunur.
+            <Text
+              testID="harcama-kur-salt"
+              accessible
+              accessibilityLabel={t('harcama.form.kurOkunus', { para: paraAdi(para), kur: kurMetni(saltKur, true), tl: sayiBicimi(harcama?.tl_kurus ?? 0) })}
+              style={s.kurSalt}
+            >
+              {`${t('harcama.form.kur', { para })} ${kurMetni(saltKur)} ₺ · ≈ ${paraMetni(harcama?.tl_kurus ?? 0)}`}
+            </Text>
+          ) : null}
         </View>
         {acilan === 'para' ? (
           <View style={s.ciplar}>
@@ -382,7 +408,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
             ))}
           </View>
         ) : null}
-        {para !== 'TRY' ? (
+        {!salt && para !== 'TRY' ? (
           <View style={s.kurSatiri}>
             <Text style={s.kurEtiket}>{t('harcama.form.kur', { para })}</Text>
             <SayfaMetinAlani
@@ -391,10 +417,8 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               placeholder="0,00"
               placeholderTextColor={renk.soluk}
               keyboardType="decimal-pad"
-              editable={!salt}
-              tabIndex={salt ? -1 : undefined}
               accessibilityLabel={t('harcama.form.kurEtiketi', { para })}
-              {...(salt ? {} : odakProps('kur'))}
+              {...odakProps('kur')}
               style={[s.kurGirdi, WEB && s.kurGirdiWeb, webOdakCizgisiYok, webOdakta('kur') && s.webOdak]}
             />
             <Text style={s.kurEtiket}>₺</Text>
@@ -627,7 +651,8 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               </View>
             );
           })}
-          {para !== 'TRY' && tl ? <Text style={s.ipucu}>{t('harcama.form.tlNotu', { tutar: paraMetni(tl) })}</Text> : null}
+          {/* #1200 (kanvas 25f-C): salt-okunurda ₺ karşılığı kur satırında; not yalnız formda. */}
+          {!salt && para !== 'TRY' && tl ? <Text style={s.ipucu}>{t('harcama.form.tlNotu', { tutar: paraMetni(tl) })}</Text> : null}
         </View>
 
         {fis && fisAdresi.data ? <Foto source={{ uri: fisAdresi.data }} style={s.fisOnizleme} contentFit="cover" accessibilityLabel={t('harcama.form.fis')} /> : null}
@@ -682,6 +707,18 @@ const PAY_PAYI = 7;
 const KUTU_PAYI = { top: 11, bottom: 11, left: 8, right: 11 };
 
 const WEB = Platform.OS === 'web';
+/** #1200 KK5: tek öğe okunan kutunun içindekiler ekran okuyucudan gizlenir (iOS · Android). */
+const SALT_GIZLI = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
+
+/** Okunuşu sözlükte olan para birimleri (öbürleri kodla okunur: "CHF"). */
+const OKUNAN_PARALAR = ['TRY', 'EUR', 'USD', 'GBP'] as const;
+type OkunanPara = (typeof OKUNAN_PARALAR)[number];
+const okunurMu = (para: string): para is OkunanPara => (OKUNAN_PARALAR as readonly string[]).includes(para);
+
+/** Para biriminin okunuşu ("euro", "lira"); sözlükte yoksa kodu ("CHF"). */
+function paraAdi(para: string): string {
+  return okunurMu(para) ? t(`harcama.form.paraAdi.${para}`) : para;
+}
 /** #1143 · #1153 KK2: web'de odak kutunun 2 px kenarında (kanvas 25d); metin kutularında tarayıcının köşeli çizgisi çizilmez. */
 const webOdakCizgisiYok = WEB ? ({ outlineStyle: 'none' } as unknown as TextStyle) : null;
 
@@ -752,6 +789,9 @@ const s = StyleSheet.create({
   // #1178 KK2 · KK6: salt-okunur düz metinler (13/800 ikincil).
   paraSalt: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ikincil },
   saltDeger: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ikincil },
+  // #1200 KK1 (kanvas 25f-C): salt-okunurda tutar kutusu ile kur satırı arası 8 (formda grupta yalnız kutu var).
+  tutarGrubu: { gap: 8 },
+  kurSalt: { fontFamily: yazi.yari, fontSize: 13, color: renk.ikincil, paddingHorizontal: 2 },
   kurSatiri: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kurEtiket: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
   kurGirdi: { width: 96, height: 40, paddingHorizontal: 12, borderRadius: 12, backgroundColor: renk.yuzey, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
