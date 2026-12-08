@@ -209,6 +209,8 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   // #1200 KK1: salt-okunur kur satırı kayıttaki tutarlardan (yeniden hesap kuruş kaydırmasın).
   const saltKur = salt && harcama && para !== 'TRY' && harcama.tutar_kurus > 0 ? harcama.tl_kurus / harcama.tutar_kurus : null;
   const bolusumKisileri = kisiIdleri.map((id) => ({ id, secili: secili.has(id), tutar: tutarAyristir(tutarlar[id] ?? '') ?? 0, pay: agirliklar[id] ?? 1 }));
+  // #1210: görünen ad ve ekran okuyucu etiketi aynı kaynaktan.
+  const odeyenAdi = odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen);
   const paylar = tutar ? paylariHesapla(tutar, mod, bolusumKisileri, odeyen) : null;
   const tlPaylar = paylar && tutar && tl && tl > 0 ? tlyeCevir(paylar, tutar, tl, odeyen) : null;
   const girilenToplam = bolusumKisileri.filter((x) => x.secili).reduce((a, x) => a + (x.tutar ?? 0), 0);
@@ -518,22 +520,29 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         <View
           style={[s.satir, salt && s.satirSalt]}
           accessible={salt}
-          accessibilityLabel={salt ? `${t('harcama.form.odeyen')}, ${odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}` : undefined}
+          accessibilityLabel={salt ? `${t('harcama.form.odeyen')}, ${odeyenAdi}` : undefined}
         >
           <Text style={s.etiket}>{t('harcama.form.odeyen')}</Text>
           {salt ? (
             <View testID="harcama-odeyen-salt" style={s.odeyenSalt}>
               {/* Kanvas 25f: 22 px avatarda harf 11 px. */}
               <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={22} harfBoyutu={11} arkaPlan={k.renk(odeyen)} />
-              <Text style={s.odeyenAd} numberOfLines={1}>
-                {odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}
+              <Text style={s.odeyenSaltAd} numberOfLines={1}>
+                {odeyenAdi}
               </Text>
             </View>
           ) : (
-            <Pressable testID="harcama-odeyen-dugme" accessibilityRole="button" accessibilityLabel={t('harcama.form.odeyenSec')} onPress={() => ac('odeyen')} style={({ pressed }) => [s.odeyen, pressed && { opacity: 0.8 }]}>
+            <Pressable
+              testID="harcama-odeyen-dugme"
+              accessibilityRole="button"
+              // #1210 KK1: ekran okuyucu seçili kişiyi duyar (kanvas 25b).
+              accessibilityLabel={t('harcama.form.odeyenDegistir', { ad: odeyenAdi })}
+              onPress={() => ac('odeyen')}
+              style={({ pressed }) => [s.odeyenDugme, pressed && { opacity: 0.8 }]}
+            >
               <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={26} harfBoyutu={12} arkaPlan={k.renk(odeyen)} />
-              <Text testID="harcama-odeyen-ad" style={[s.odeyenAd, s.odeyenAdDugme]} numberOfLines={1}>
-                {odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen)}
+              <Text testID="harcama-odeyen-ad" style={s.odeyenDugmeAd} numberOfLines={1}>
+                {odeyenAdi}
               </Text>
               <Ikon ad="asagi" boyut={12} renk={renk.ana} kalinlik={3} />
             </Pressable>
@@ -824,10 +833,12 @@ const s = StyleSheet.create({
   odeyenSalt: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '65%' },
   // #1179 KK1: "Ödeyen" ve "Bölüşüm" aynı etiket (kanvas 25b: 14 px / 800).
   etiket: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin },
-  // #1189 KK1 (kanvas 25b): ekrandaki tek 44 pt altı dokunulan öğeydi; 44 px, köşe 12, avatar 26 (harf 12), aralık 6, dolgu 9/12.
-  odeyen: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingLeft: 9, paddingRight: 12, borderRadius: 12, backgroundColor: renk.yuzey, maxWidth: '65%' },
-  odeyenAd: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin, flexShrink: 1 },
-  odeyenAdDugme: { color: renk.ana },
+  // Salt-okunur ödeyen (kanvas 25f): düz satır, ad Gece.
+  odeyenSaltAd: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin, flexShrink: 1 },
+  // #1189 KK1 (kanvas 25b): 44 px, köşe 12, avatar 26 (harf 12), aralık 6, dolgu 9/12.
+  // #1210 KK2: minHeight; büyük yazı boyutunda düğme uzar, ad kırpılmaz.
+  odeyenDugme: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 9, paddingRight: 12, borderRadius: 12, backgroundColor: renk.yuzey, maxWidth: '65%' },
+  odeyenDugmeAd: { fontFamily: yazi.ekstra, fontSize: 14, color: renk.ana, flexShrink: 1 },
   kisi: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   kisiSec: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
   kisiAd: { flex: 1, fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
