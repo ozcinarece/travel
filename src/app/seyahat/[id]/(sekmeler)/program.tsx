@@ -1464,7 +1464,8 @@ function ProgramSekmesi({
             y.delete(placeId);
             return y;
           });
-          setHata(t('program.hata'));
+          // #1227: sıra bandı açıksa kaynağı sıra kalır (metin aynı); yalnız başarılı sıra yazımıyla kalkar.
+          setHataDurumu((h) => (h?.sira ? h : { metin: t('program.hata'), sira: false }));
         },
       },
     );
