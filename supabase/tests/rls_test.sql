@@ -8569,7 +8569,7 @@ select pg_temp.as_user(:K2);
 do $$
 declare o jsonb := public.profil_ozeti('89510000-0000-4000-8000-0000000000a1');
 begin
-  assert not (o ->> 'harita_acik')::boolean and o -> 'geziler' = '[]'::jsonb, '#1207 KK2: gizli haritada gezi yok: ' || o::text;
+  assert (o ->> 'kendi')::boolean = false and not (o ->> 'harita_acik')::boolean and o -> 'geziler' = '[]'::jsonb, '#1207 KK2: gizli haritada gezi yok: ' || o::text;
   assert position('kapak_sehir' in o::text) = 0 and position('89510000-0000-4000-8000-0000000000c4' in o::text) = 0,
     '#1207 KK2: gizli haritada kapak şehri de yok: ' || o::text;
 end $$;
