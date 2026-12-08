@@ -511,7 +511,8 @@ describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
     const g = govde(r);
     expect(g.getByRole('header').props.children).toBe('Harcama');
     // KK2: "₺ TRY" düz metin 13/800 ikincil; Para birimi düğmesi yok.
-    expect(stil(g.getByText('₺ TRY'))).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_800ExtraBold', color: '#4a5274' });
+    // #1200 KK5: kutu tek öğe okunduğundan "₺ TRY" ekran okuyucudan gizli; gizliler de aranır.
+    expect(stil(g.getByText('₺ TRY', { includeHiddenElements: true }))).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_800ExtraBold', color: '#4a5274' });
     expect(g.queryByLabelText('Para birimi')).toBeNull();
     // KK3: açıklama çerçevesiz düz metin 16/700; tek kategori çipi (30 px, köşe 10, Buz), kaydırma şeridi yok.
     expect(g.queryByLabelText('Açıklama (ör. Tramvay)')).toBeNull();
@@ -606,23 +607,22 @@ describe('#1198 Salt-okunur tutar odak almaz, tutar satırı taban çizgisine hi
   };
   const kutu = (r: ReturnType<typeof ciz>) => StyleSheet.flatten(r.getByTestId('harcama-tutar-kutu').props.style) as Record<string, unknown>;
 
-  it('KK1 · KK3: salt-okunurda tutar ve kur sekmeyle odak almaz; odak verilince kenar saydam kalır', async () => {
+  it('KK1 · KK3: salt-okunurda tutar sekmeyle odak almaz, odak verilince kenar saydam kalır; kur girdisi yok (#1200 KK6)', async () => {
     mockTablolar = saltEur();
     const r = await listeyiAc();
     fireEvent.press(r.getByText('Müze'));
     await waitFor(() => r.getByText('Bu harcamayı yalnız ekleyen ya da seyahatin sahibi değiştirebilir.'));
-    const tutar = r.getByLabelText('Tutar');
-    const kur = r.getByLabelText('1 EUR kaç ₺');
+    // #1200 KK5: kutu tek öğe okunur; içteki alan ekran okuyucudan gizli, bu yüzden gizliler de aranır.
+    const tutar = r.getByLabelText('Tutar', { includeHiddenElements: true });
     expect(tutar.props.tabIndex).toBe(-1);
-    expect(kur.props.tabIndex).toBe(-1);
     // fireEvent, düzenlenemez alanda focus'u yutar; işleyici doğrudan çağrılır (bağlıysa kenar değişirdi).
     act(() => {
       tutar.props.onFocus?.({});
-      kur.props.onFocus?.({});
     });
     await sakinles(r.qc);
     expect(kutu(r)).toMatchObject({ borderWidth: 2, borderColor: 'transparent' });
-    expect(StyleSheet.flatten(kur.props.style)).not.toMatchObject({ borderColor: '#2c64f5' });
+    // #1200 KK6: salt-okunurda kur kutusu hiç yok (WEB'e bağlı kenar kontrolü yerine).
+    expect(r.queryByLabelText('1 EUR kaç ₺', { includeHiddenElements: true })).toBeNull();
     // KK2: salt-okunurda da taban çizgisi.
     expect(kutu(r)).toMatchObject({ flexDirection: 'row', alignItems: 'baseline' });
   });
@@ -636,6 +636,89 @@ describe('#1198 Salt-okunur tutar odak almaz, tutar satırı taban çizgisine hi
     expect(kutu(r)).toMatchObject({ flexDirection: 'row', alignItems: 'center' });
     fireEvent(r.getByLabelText('Tutar'), 'focus');
     await waitFor(() => expect(kutu(r)).toMatchObject({ borderColor: '#2c64f5' }));
+  });
+});
+
+describe('#1200 Salt-okunur harcamada kur satırı düz metin (kanvas 25f-C)', () => {
+  const listeyiAc = async () => {
+    const r = ciz(<HarcamaSekmesi />);
+    await waitFor(() => r.getByText('Toplam · 3 kişi'));
+    await sakinles(r.qc);
+    return r;
+  };
+  /** Ayşe'nin EUR harcaması: 60 € · 1 € = 50 ₺ → 3.000 ₺, üçe eşit (kişi başı 20 €). `sahip`: ben seyahatin sahibiyim. */
+  const eur = (sahip = false) => {
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    if (!sahip) (f.members as { role: string }[])[0].role = 'member';
+    f.harcamalar = [
+      ...(f.harcamalar as unknown[]),
+      {
+        ...harcama('h7', 'Kotor tekne turu', 300000, 'ayse', [pay('ben', 100000), pay('ayse', 100000), pay('mert', 100000)], '2026-10-17T12:00:00Z', 'bilet'),
+        para_birimi: 'EUR',
+        tutar_kurus: 6000,
+      },
+    ];
+    return f;
+  };
+  const stil = (x: { props: { [ad: string]: unknown } }) => StyleSheet.flatten(x.props.style as never) as Record<string, unknown>;
+  const ac = async () => {
+    const r = await listeyiAc();
+    fireEvent.press(r.getByText('Kotor tekne turu'));
+    await waitFor(() => r.getByTestId('harcama-tutar-kutu'));
+    return r;
+  };
+
+  it('KK1 · KK3: kur kutusu yok; tutarın 8 px altında "1 EUR = 50,00 ₺ · ≈ 3.000 ₺" 13/600 #4A5274, tek öğe okunur', async () => {
+    mockTablolar = eur();
+    const r = await ac();
+    expect(r.queryByLabelText('1 EUR kaç ₺', { includeHiddenElements: true })).toBeNull();
+    expect(r.queryByText('kuru gir')).toBeNull();
+    const satir = r.getByTestId('harcama-kur-salt');
+    expect(satir.props.children).toBe('1 EUR = 50,00 ₺ · ≈ 3.000 ₺');
+    expect(stil(satir)).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_600SemiBold', color: '#4a5274', paddingHorizontal: 2 });
+    expect(satir.props.accessible).toBe(true);
+    expect(satir.props.accessibilityLabel).toBe('Kur: 1 euro 50 lira, toplam yaklaşık 3.000 lira');
+    // Tutar kutusunun hemen altında, aynı grupta 8 px aralıkla.
+    const grup = r.getByTestId('harcama-tutar-grubu');
+    expect(within(grup).getByTestId('harcama-tutar-kutu')).toBeTruthy();
+    expect(within(grup).getByTestId('harcama-kur-salt')).toBeTruthy();
+    expect(StyleSheet.flatten(grup.props.style)).toMatchObject({ gap: 8 });
+  });
+
+  it('KK4: kişi satırlarındaki tutarlar harcamanın parasında (20 €); ₺ notu salt-okunurda yok', async () => {
+    mockTablolar = eur();
+    const r = await ac();
+    for (const id of ['ben', 'ayse', 'mert']) expect(within(r.getByTestId(`kisi-salt-${id}`)).getByText('20 €')).toBeTruthy();
+    expect(r.getByTestId('kisi-salt-ayse').props.accessibilityLabel).toBe('Ayşe, 20 €');
+    // Kanvas 25f-C: ₺ karşılığı kur satırında; kişi listesinin altındaki ₺ notu salt-okunurda yok.
+    expect(r.queryByText(/paylar ₺ üzerinden/)).toBeNull();
+  });
+
+  it('KK5: salt-okunur tutar para birimiyle tek öğe okunur ("Tutar: 60 euro"); içteki alan ve "€ EUR" gizli', async () => {
+    mockTablolar = eur();
+    const r = await ac();
+    const kutu = r.getByTestId('harcama-tutar-kutu');
+    expect(kutu.props.accessible).toBe(true);
+    expect(kutu.props.accessibilityLabel).toBe('Tutar: 60 euro');
+    expect(r.queryByLabelText('Tutar')).toBeNull();
+    const girdi = r.getByLabelText('Tutar', { includeHiddenElements: true });
+    expect(girdi.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
+    expect(r.getByText('€ EUR', { includeHiddenElements: true }).props).toMatchObject({ accessibilityElementsHidden: true });
+  });
+
+  it('KK2: düzenlenebilir formda kur kutusu bugünkü gibi; düz kur satırı ve tek öğe tutar yok', async () => {
+    mockTablolar = eur(true);
+    const r = await ac();
+    const kur = r.getByLabelText('1 EUR kaç ₺');
+    expect(kur.props.value).toBe('50');
+    expect(kur.props.editable).toBeUndefined();
+    expect(kur.props.tabIndex).toBeUndefined();
+    expect(stil(kur)).toMatchObject({ width: 96, height: 40, backgroundColor: '#eef2ff' });
+    expect(r.getByText('≈ 3.000 ₺')).toBeTruthy();
+    expect(r.getByText('₺ karşılığı 3.000 ₺; paylar ₺ üzerinden yazılır.')).toBeTruthy();
+    expect(r.queryByTestId('harcama-kur-salt')).toBeNull();
+    expect(r.getByTestId('harcama-tutar-kutu').props.accessibilityLabel).toBeUndefined();
+    expect(r.getByLabelText('Tutar')).toBeTruthy();
   });
 });
 

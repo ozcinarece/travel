@@ -1638,8 +1638,16 @@
       "gorBaslik": "Harcama",
       "kapat": "Kapat",
       "tutar": "Tutar",
+      "tutarOkunus": "Tutar: {tutar}",
       "paraBirimi": "Para birimi",
+      "paraAdi": {
+        "TRY": "lira",
+        "EUR": "euro",
+        "USD": "dolar",
+        "GBP": "sterlin"
+      },
       "kur": "1 {para} =",
+      "kurOkunus": "Kur: 1 {para} {kur} lira, toplam yaklaşık {tl} lira",
       "kurEtiketi": "1 {para} kaç ₺",
       "kurGir": "kuru gir",
       "tlNotu": "₺ karşılığı {tutar}; paylar ₺ üzerinden yazılır.",

@@ -133,15 +133,18 @@ export function SayfaKaydirici({ onScroll, ref, ...p }: ScrollViewProps & { ref?
 /**
  * #166 incelemesi: sayfa içindeki metin alanı — odaktayken sayfa çekişi kilitlenir (çok satırlı notun içinde aşağı sürüklemek
  * sayfayı kapatıp yazılanı kaybettirmesin); odak gidince ya da alan kalkınca kilit açılır.
+ * #1200 KK7: düzenlenemez alan (`editable={false}`; ör. salt-okunur harcamanın tutarı) web'de fareyle tıklanınca da odak alır;
+ * orada yazılacak bir şey yok, sayfa çekişi kilitlenmez.
  */
 export function SayfaMetinAlani({ onFocus, onBlur, ...p }: TextInputProps) {
   const kilitle = useSayfaKilidi();
+  const duzenlenir = p.editable !== false;
   useEffect(() => () => kilitle(false), [kilitle]);
   return (
     <TextInput
       {...p}
       onFocus={(e) => {
-        kilitle(true);
+        if (duzenlenir) kilitle(true);
         onFocus?.(e);
       }}
       onBlur={(e) => {

@@ -8,6 +8,7 @@ import {
   ilkBolusum,
   kategoriOzeti,
   kurAyristir,
+  kurMetni,
   netBakiyeler,
   paraMetni,
   paylariHesapla,
@@ -304,6 +305,17 @@ describe('#183 biçim ve giriş', () => {
     expect(paraMetni(4500, 'EUR')).toBe('45 €');
     expect(paraMetni(12000, 'CHF')).toBe('120 CHF');
     expect(paraMetni(123456789)).toBe('1.234.567,89 ₺');
+  });
+
+  it('#1200 KK1 · KK3: kur metni en az 2, en çok 4 ondalık; okunuşta sondaki sıfırlar yok', () => {
+    expect(kurMetni(50)).toBe('50,00');
+    expect(kurMetni(36.25)).toBe('36,25');
+    expect(kurMetni(36.2512)).toBe('36,2512');
+    expect(kurMetni(36.251)).toBe('36,251');
+    expect(kurMetni(0.21345)).toBe('0,2135');
+    expect(kurMetni(1234.5)).toBe('1.234,50');
+    expect(kurMetni(50, true)).toBe('50');
+    expect(kurMetni(36.25, true)).toBe('36,25');
   });
 
   it('tutar ayrıştırma', () => {
