@@ -1,7 +1,7 @@
 {
   "il": "Kahramanmaraş",
   "slug": "kahramanmaras",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -27,7 +27,8 @@
       ],
       "ilce": "Dulkadiroğlu",
       "merkeze_km": 1,
-      "neden": "Depremde hasar gören 140 dükkân aslına uygun yenilendi; 2026'da esnaf geri döndü"
+      "neden": "Depremde hasar gören 140 dükkân aslına uygun yenilendi; 2026'da esnaf geri döndü",
+      "place_id": "ChIJf8qfRELdLRURZIDU5hvd_gQ"
     },
     {
       "sira": 3,
@@ -51,7 +52,8 @@
       ],
       "ilce": "Dulkadiroğlu",
       "merkeze_km": 3,
-      "neden": "Anadolu fili iskeleti, Maraş aslanı, Domuztepe buluntuları; 2025'te yeniden açıldı"
+      "neden": "Anadolu fili iskeleti, Maraş aslanı, Domuztepe buluntuları; 2025'te yeniden açıldı",
+      "place_id": "ChIJHchRJqfdLRURjvWn67u47Rk"
     },
     {
       "sira": 5,
@@ -87,7 +89,8 @@
       ],
       "ilce": "Dulkadiroğlu",
       "merkeze_km": 2,
-      "neden": "Roma kenti Germanicia'nın 4.-5. yüzyıl taban mozaikleri; yalnız hafta sonu açık"
+      "neden": "Roma kenti Germanicia'nın 4.-5. yüzyıl taban mozaikleri; yalnız hafta sonu açık",
+      "place_id": "ChIJc-EGsBbdLRUR9jjY4CI617k"
     },
     {
       "sira": 8,
@@ -189,7 +192,8 @@
       ],
       "ilce": "Dulkadiroğlu",
       "merkeze_km": 1,
-      "neden": "Maraş burması, hasır örgü, kafesli kordon gibi el işi altın işçiliği"
+      "neden": "Maraş burması, hasır örgü, kafesli kordon gibi el işi altın işçiliği",
+      "place_id": "ChIJw7jwcw7dLRUROVmjS9Xpz-A"
     },
     {
       "sira": 16,
@@ -328,7 +332,8 @@
       ],
       "ilce": "Onikişubat",
       "merkeze_km": 4,
-      "neden": "Mercimek Tepesi'nde şehre bakan lokanta; bakır tepside yoğurtlu, ekşili kebap"
+      "neden": "Mercimek Tepesi'nde şehre bakan lokanta; bakır tepside yoğurtlu, ekşili kebap",
+      "place_id": "ChIJgxz8oSrbLRURL747GSGdR_Q"
     },
     {
       "sira": 27,

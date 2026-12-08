@@ -1,7 +1,7 @@
 {
   "il": "Erzurum",
   "slug": "erzurum",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -50,7 +50,8 @@
       ],
       "ilce": "Palandöken",
       "merkeze_km": 6,
-      "neden": "Şehrin hemen üstünde; FIS onaylı pistler ve gece kayağı"
+      "neden": "Şehrin hemen üstünde; FIS onaylı pistler ve gece kayağı",
+      "place_id": "ChIJL1sSgRZebkARCKPWjsOU49I"
     },
     {
       "sira": 5,
@@ -105,7 +106,7 @@
     {
       "sira": 9,
       "ad": "Rüstem Paşa Bedesteni (Taşhan)",
-      "kategori": "tarih",
+      "kategori": "carsi",
       "amaclar": [
         "kultur_tarih",
         "yavas"
@@ -395,6 +396,69 @@
       "ilce": "Yakutiye",
       "merkeze_km": 0,
       "neden": "Pazı yaprağına lor ve bulgurla sarılan ev yemeği"
+    },
+    {
+      "sira": 34,
+      "ad": "Tarihi Erzurum Evleri",
+      "kategori": "tatli_kahve",
+      "amaclar": [
+        "kultur_tarih",
+        "lezzet",
+        "yavas"
+      ],
+      "ilce": "Yakutiye",
+      "merkeze_km": 1,
+      "neden": "Koruma altındaki eski konaklar; bir kısmı müze, bir kısmında çay içilip yemek yenir",
+      "place_id": "ChIJbRZlgw5fbkARDzSJGbUURHo"
+    },
+    {
+      "sira": 35,
+      "ad": "Taş Mağazalar Çarşısı",
+      "kategori": "carsi",
+      "amaclar": [
+        "yavas"
+      ],
+      "ilce": "Yakutiye",
+      "merkeze_km": 1,
+      "neden": "Takı ve çeyiz dükkânlarının sıralandığı taş çarşı; pazarlık edilir",
+      "place_id": "ChIJR9q4rRJfbkARLrFB-0Tc4Sw"
+    },
+    {
+      "sira": 36,
+      "ad": "Tebriz Kapı Kültür Çarşısı",
+      "kategori": "carsi",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Yakutiye",
+      "merkeze_km": 0,
+      "neden": "Çifte Minareli'nin karşısında el sanatları ve yöresel ürün dükkânları",
+      "place_id": "ChIJTSuncwxfbkARipnxnbWqgJM"
+    },
+    {
+      "sira": 37,
+      "ad": "Caferiye Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Yakutiye",
+      "merkeze_km": 0,
+      "neden": "17. yüzyılda Cafer Paşa'nın yaptırdığı cami; yanında Hacı Cafer Türbesi",
+      "place_id": "ChIJcfyR0A1fbkARkAHO6U31_go"
+    },
+    {
+      "sira": 38,
+      "ad": "Kurşunlu Camii ve Medresesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Yakutiye",
+      "merkeze_km": 1,
+      "neden": "1711'de Feyzullah Efendi'nin yaptırdığı cami ve medrese",
+      "place_id": "ChIJpbzigRJfbkARVAAhTHnybvU"
     }
   ]
 }
