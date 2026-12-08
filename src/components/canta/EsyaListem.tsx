@@ -231,7 +231,9 @@ export function EsyaListem() {
             {/* #869 madde 1 (kanvas `Profil_v41_BosHaller` A): eşya yokken bantların üstünde kartsız, sol hizalı blok. */}
             {liste.length === 0 ? (
               <View style={s.bos} testID="esya-listem-bos">
-                <Text style={s.bosBaslik}>{t('canta.listem.bosBaslik')}</Text>
+                <Text accessibilityRole="header" style={s.bosBaslik}>
+                  {t('canta.listem.bosBaslik')}
+                </Text>
                 <Text style={s.bosMetin}>{t('canta.listem.bosMetin')}</Text>
               </View>
             ) : null}

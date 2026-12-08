@@ -237,7 +237,9 @@ export function profilGruplari(esyalar: readonly Esya[], ozel: readonly OzelKate
     esyalar.filter((e) => suzulen.has(e) || muaf.includes(vurguAnahtari(e))),
     ozel,
   );
-  if (suzgec !== 'tumu') return gruplar;
+  // #1197 KK2: liste boşken (yalnız bu açılışta eklenenler varken de) her süzgeçte boş bantlar artılarıyla çizilir.
+  const bosListe = esyalar.every((e) => muaf.includes(vurguAnahtari(e)));
+  if (suzgec !== 'tumu' && !bosListe) return gruplar;
   const yalnizYeni = (g: Grup<Esya>) => g.ogeler.every((e) => muaf.includes(vurguAnahtari(e)));
   const dolu = gruplar.filter((g) => !yalnizYeni(g));
   const var_ = new Set(gruplar.map((g) => g.anahtar));
