@@ -1,6 +1,6 @@
 // #1206 (#1202 takibi) ekranda: otomatik sıra yazımı hata verince bant görünür, sıra eski kalır, aynı sıra ikinci kez gönderilmez;
 // sonraki başarılı yazım bandı kaldırır ve "neden bu gün" satırı görünür (KK2). Başarılı sıra yazımı yalnız kendi bandını kaldırır,
-// başka eylemin hatası kalır (KK1). Sürükle-bırak kaydedilemezse gün "elle sıralı" kalmaz (KK4). Düzen geziHaritasi873.test.tsx ile aynı.
+// başka eylemin hatası kalır (KK1). Başka eylemin başarısı sıra bandını kaldırmaz (#1227). Sürükle-bırak kaydedilemezse gün "elle sıralı" kalmaz (KK4). Düzen geziHaritasi873.test.tsx ile aynı.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -55,10 +55,19 @@ jest.mock('@/features/davet/paylas', () => ({
 jest.mock('react-native-maps', () => ({ __esModule: true, default: () => null, Marker: () => null, Polyline: () => null, Circle: () => null, PROVIDER_GOOGLE: 'google' }));
 jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
 // Sürükle-bırak: listenin `onTasi`'si yakalanır (KK4).
-const mockSirala: { onTasi: ((from: number, to: number) => void) | null } = { onTasi: null };
+const mockSirala: { onTasi: ((from: number, to: number) => void) | null; onSatirBas: ((durakId: string) => void) | null } = { onTasi: null, onSatirBas: null };
 jest.mock('@/components/program/SiralaListesi', () => ({
-  SiralaListesi: (p: { onTasi: (from: number, to: number) => void }) => {
+  SiralaListesi: (p: { onTasi: (from: number, to: number) => void; onSatirBas: (durakId: string) => void }) => {
     mockSirala.onTasi = p.onTasi;
+    mockSirala.onSatirBas = p.onSatirBas;
+    return null;
+  },
+}));
+// #1227: mekan paneli yakalanır; süre değişikliği sıra yazımını tetiklemeyen başarılı bir eylemdir.
+const mockPanel: { onSure: ((fark: number) => void) | null } = { onSure: null };
+jest.mock('@/components/mekan/MekanPaneli', () => ({
+  MekanPaneli: (p: { onSure: (fark: number) => void }) => {
+    mockPanel.onSure = p.onSure;
     return null;
   },
 }));
@@ -167,6 +176,8 @@ beforeEach(() => {
   mockSira.cagrilar = [];
   mockDurakHatasi.hata = null;
   mockSirala.onTasi = null;
+  mockSirala.onSatirBas = null;
+  mockPanel.onSure = null;
 });
 afterEach(async () => {
   while (acik.length) {
@@ -269,6 +280,38 @@ describe('#1206: otomatik sıra yazımı ekranda', () => {
     });
     await bekle();
     expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0);
+  });
+
+  it('#1227 KK2: sıra bandı başka eylemin başarısıyla kalkmaz, yalnız başarılı sıra yazımıyla kalkar', async () => {
+    sahteSifirla(fikstur(false), {});
+    mockSira.hata = { code: 'P0002', message: 'durak sırası yazılamadı (1 / 3)' };
+    mockParametreler = DUZENLE;
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(1));
+    await waitFor(() => expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0));
+    // Başka bir eylem başarıyla biter (müzenin süresi +15 dk): sıra hâlâ kaydedilmedi, bant kalır.
+    await waitFor(() => expect(mockSirala.onSatirBas).not.toBeNull());
+    act(() => mockSirala.onSatirBas!('d1'));
+    await waitFor(() => expect(mockPanel.onSure).not.toBeNull());
+    await act(async () => mockPanel.onSure!(15));
+    const sureYazimi = () => r.qc.getMutationCache().getAll().find((m) => (m.state.variables as { minutes?: number } | undefined)?.minutes === 75);
+    await waitFor(() => expect(sureYazimi()?.state.status).toBe('success'));
+    await bekle();
+    expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0);
+    expect(mockSira.cagrilar).toHaveLength(1);
+    // Sıra yazımı başarıyla yeniden denenir (park atlanır, geri alınır): bant kalkar.
+    mockSira.hata = null;
+    const parkAtlandi = (v: boolean) =>
+      act(async () => {
+        sahte.tablolar.stops = (sahte.tablolar.stops as { id: string; skipped: boolean }[]).map((d) => (d.id === 'd2' ? { ...d, skipped: v } : d));
+        await r.qc.invalidateQueries({ queryKey: ['duraklar', 't1'] });
+      });
+    await parkAtlandi(true);
+    await bekle();
+    await parkAtlandi(false);
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(2));
+    await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0));
   });
 
   it('KK4: taşıma kaydedilemezse iyimser "elle sıralı" işareti geri alınır', async () => {
