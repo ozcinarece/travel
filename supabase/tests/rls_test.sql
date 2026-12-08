@@ -8551,7 +8551,30 @@ begin
   -- Yardımcı yalnız sunucu fonksiyonlarının içinden; istemci konum sorgulayamaz.
   perform pg_temp.hata_bekle($q$select public.kapak_sehri_yakin(40.74, 31.44)$q$, '42501');
 end $$;
+-- #1207 KK2: başkasının profilinde (`kendi = false`) açık haritada bitmiş gezinin `kapak_sehir`'i dolu; koordinat yine yok.
+do $$
+declare
+  o jsonb := public.profil_ozeti('89510000-0000-4000-8000-0000000000a1');
+  abant jsonb := (select g from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Abant');
+begin
+  assert (o ->> 'kendi')::boolean = false and (o ->> 'harita_acik')::boolean, '#1207 KK2: başkasının açık profili: ' || o::text;
+  assert abant ->> 'kapak_sehir' = '89510000-0000-4000-8000-0000000000c4', '#1207 KK2: başkasının profilinde de 25 km yedeği: ' || coalesce(abant::text, 'Abant yok');
+  assert position('40.74' in o::text) = 0 and position('31.44' in o::text) = 0, '#1207 KK2: başkasının profilinde koordinat dönmez';
+end $$;
+-- Harita "yalnız ben" olunca gezi listesi boş, `kapak_sehir` hiçbir yerde dönmez.
 reset role;
+update public.profiles set map_visibility = 'me' where id = :K1;
+set role authenticated;
+select pg_temp.as_user(:K2);
+do $$
+declare o jsonb := public.profil_ozeti('89510000-0000-4000-8000-0000000000a1');
+begin
+  assert not (o ->> 'harita_acik')::boolean and o -> 'geziler' = '[]'::jsonb, '#1207 KK2: gizli haritada gezi yok: ' || o::text;
+  assert position('kapak_sehir' in o::text) = 0 and position('89510000-0000-4000-8000-0000000000c4' in o::text) = 0,
+    '#1207 KK2: gizli haritada kapak şehri de yok: ' || o::text;
+end $$;
+reset role;
+update public.profiles set map_visibility = 'friends' where id = :K1;
 update public.sehirler set kapak_url = null, kapak_atif = null where id = '89510000-0000-4000-8000-0000000000c5';
 alter table public.sehirler add constraint sehirler_kapak_url_izinli
   check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
@@ -8571,6 +8594,12 @@ do $$ begin
   assert (select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'public.arkadas_paylasimlari()'::regprocedure)
     and has_function_privilege('authenticated', 'public.arkadas_paylasimlari()', 'execute')
     and not has_function_privilege('anon', 'public.arkadas_paylasimlari()', 'execute'), '#895: akış yetkileri korunur';
+  -- #1207 KK1: konumla çalışan yardımcı ve profil özeti de definer + boş search_path.
+  assert (select prosecdef and proconfig @> array['search_path=""'] from pg_proc
+           where oid = 'public.kapak_sehri_yakin(double precision, double precision)'::regprocedure),
+    '#1207 KK1: kapak_sehri_yakin security definer ve search_path boş';
+  assert (select prosecdef and proconfig @> array['search_path=""'] from pg_proc where oid = 'public.profil_ozeti(uuid)'::regprocedure),
+    '#1207 KK1: profil_ozeti security definer ve search_path boş';
 end $$;
 set role authenticated;
 select pg_temp.as_user(:K1);
