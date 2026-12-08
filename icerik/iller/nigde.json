@@ -1,7 +1,7 @@
 {
   "il": "Niğde",
   "slug": "nigde",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-04",
   "oneriler": [
     {
       "sira": 1,
@@ -227,7 +227,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 0,
-      "neden": "Michelin 2026 seçkisinde; ağır ateşte pişen kuzu gerdan yoğurt ve domatesle gelir"
+      "neden": "Michelin 2026 seçkisinde; ağır ateşte pişen kuzu gerdan yoğurt ve domatesle gelir",
+      "place_id": "ChIJswbM633dKRURYXS8S-FJlTg"
     },
     {
       "sira": 19,
@@ -261,7 +262,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 5,
-      "neden": "Üniversite kampüsü yanındaki baraj gölü; elmabaş ördek ve dikkuyruk dahil 225 kuş türü"
+      "neden": "Üniversite kampüsü yanındaki baraj gölü; elmabaş ördek ve dikkuyruk dahil 225 kuş türü",
+      "place_id": "ChIJY08CARjcKRURtvWkga_Ztjc"
     },
     {
       "sira": 22,
@@ -275,6 +277,67 @@
       "neden": "Bor Ovası'nın kuzeyindeki höyükte Pers dönemi ve Helenistik tapınaklar kazıyla çıkarıldı",
       "osm": "way/279592603",
       "place_id": "ChIJb4iUcKsl1hQRAmh68luW2Co"
+    },
+    {
+      "sira": 23,
+      "ad": "Niğde Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Altı salonda Köşk ve Tepecik höyüklerinin Neolitik buluntularından mumyalara uzanan sergi.",
+      "place_id": "ChIJdTF5y-jnKRURbo_GLUWov_4"
+    },
+    {
+      "sira": 24,
+      "ad": "Rahmaniye Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Abdurrahman Paşa'nın 1747'de yaptırdığı tek minareli cami; Niğde Kalesi'nin yakınında.",
+      "place_id": "ChIJ6Wk40ObnKRURh1QtLBkeJvk"
+    },
+    {
+      "sira": 25,
+      "ad": "Dörtayak Türbesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Adını dört ayağından alan kare türbe; yanındaki çeşmenin kitabesi Ebubekir Ağa'yı anar.",
+      "place_id": "ChIJO8qnUZ_nKRURuzVzLoqtIHQ"
+    },
+    {
+      "sira": 26,
+      "ad": "Esenbey Türbesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Eretna Beyliği döneminden; II. Eretna'nın oğlu Esen Bey adına yapılmış türbe.",
+      "place_id": "ChIJdY2hAt7nKRURRua7OW4QUws"
+    },
+    {
+      "sira": 27,
+      "ad": "Dışarı Camii (Çelebi Hüsamettin Camii)",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Çelebi Hüsamettin adıyla da bilinen tek kubbeli, tek minareli cami; hâlâ ibadete açık.",
+      "place_id": "ChIJcYrLrOjnKRURPs_UAYPg4hU"
     }
   ]
 }
