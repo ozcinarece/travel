@@ -1,7 +1,7 @@
 {
   "il": "Sivas",
   "slug": "sivas",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -339,7 +339,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 3,
-      "neden": "Kızılırmak üstünde 18 gözlü Selçuklu-Osmanlı köprüsü; şehrin kuzey girişinde"
+      "neden": "Kızılırmak üstünde 18 gözlü Selçuklu-Osmanlı köprüsü; şehrin kuzey girişinde",
+      "place_id": "ChIJofRYjupUeUARvxtf-OMB8hY"
     },
     {
       "sira": 29,
@@ -352,7 +353,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 5,
-      "neden": "Şehrin yanı başında çam ormanı; hafta sonu piknik ve yürüyüş yeri"
+      "neden": "Şehrin yanı başında çam ormanı; hafta sonu piknik ve yürüyüş yeri",
+      "place_id": "ChIJScqBpQyqfkARwjlWc43t9jM"
     },
     {
       "sira": 30,
@@ -366,6 +368,68 @@
       "neden": "1197 tarihli Danişmendli camisi; tuğladan eğik minaresi uzaktan seçilir",
       "osm": "way/404561290",
       "place_id": "ChIJJ5119CWrfkARaMZalShWnIk"
+    },
+    {
+      "sira": 31,
+      "ad": "Taşhan Çarşısı",
+      "kategori": "tarih",
+      "amaclar": [
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Avlulu, iki katlı eski taş han; içinde kuyumcu, kumaşçı ve lokanta dükkânları",
+      "place_id": "ChIJI2dTVSarfkARm1HMC6HMVLE"
+    },
+    {
+      "sira": 32,
+      "ad": "Kale Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Kent Meydanı'nda Osmanlı döneminden kesme taş cami; tuğla minaresiyle ayrılır",
+      "place_id": "ChIJ-fmUHCSrfkARCCUjQVK73i4"
+    },
+    {
+      "sira": 33,
+      "ad": "Kesik Köprü",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 5,
+      "neden": "Kızılırmak üstünde Selçuklu köprüsü; Eğri Köprü'yle aynı gün bakılır",
+      "place_id": "ChIJG06bG5asfkARAyhxVW-J46E"
+    },
+    {
+      "sira": 34,
+      "ad": "İsmet İnönü Konağı",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "İsmet İnönü adına müzeye çevrilmiş eski Sivas konağı; kısa bir şehir içi durak",
+      "place_id": "ChIJl3Yrp96qfkARvgBbovRwYdg"
+    },
+    {
+      "sira": 35,
+      "ad": "Çorapçı Hanı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Onarılıp kültür-sanat merkezi olmuş avlulu eski han; meydana yürüme mesafesinde",
+      "place_id": "ChIJKRQ9PSarfkARLo47fAQu3MI"
     }
   ]
 }

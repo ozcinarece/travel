@@ -1,7 +1,7 @@
 {
   "il": "Kastamonu",
   "slug": "kastamonu",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-08",
   "oneriler": [
     {
       "sira": 1,
@@ -381,6 +381,68 @@
       "ilce": "Devrekani",
       "merkeze_km": 30,
       "neden": "İki kez kızartılıp şerbete batırılan hamur tatlısı"
+    },
+    {
+      "sira": 32,
+      "ad": "Atabey Gazi Camii",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Şehrin en eski camisi; ahşap tavanı taşıyan direkleri yüzünden Kırk Direkli de denir",
+      "place_id": "ChIJneUudLDwhEARHkGqiPDGt2g"
+    },
+    {
+      "sira": 33,
+      "ad": "Münire Medresesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "yavas",
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Nasrullah Camii'nin arkasında eski medrese; odalarında bakırcı ve yazmacı, avluda kahve",
+      "place_id": "ChIJC8Ojva_whEAReC8Wt4isUQY"
+    },
+    {
+      "sira": 34,
+      "ad": "Evkaya Mezarları",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 1,
+      "neden": "Şehrin içinde kaya bloklarına oyulmuş Paflagonya mezarları; cephelerde kabartmalar",
+      "place_id": "ChIJP4zcru_xhEAR_TPL2kr6BFA"
+    },
+    {
+      "sira": 35,
+      "ad": "Şehit Şerife Bacı Tabiat Parkı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 3,
+      "neden": "Şehir ormanı; yürüyüş yolları, küçük hayvanat bahçesi ve bahçe lokantaları",
+      "place_id": "ChIJJ-Mqx4RfhEARgE7b2qMz-9Y"
+    },
+    {
+      "sira": 36,
+      "ad": "Cem Sultan Bedesteni",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Eski bedesten içinde lokanta; banduma, tirit ve ekşili pilav gibi yöresel tabaklar",
+      "place_id": "ChIJ-_bYia_whEAR_1nyJJ-gH2w"
     }
   ]
 }
