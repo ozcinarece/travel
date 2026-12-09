@@ -239,6 +239,9 @@ export function useDaveteKatil() {
 // #573 inceleme 10: reddi bekleyen davet kimlikleri ekranlar arası ortak (modül düzeyi). Ana sayfada "Hayır"a basılıp 5 sn
 // içinde Gezilerim'de kutu yeniden okunsa da satır orada da görünmez.
 let reddiBekleyenler: readonly string[] = [];
+// #607 KK8: listenin ait olduğu kullanıcı. Çıkışta ya da başka hesaba geçişte liste sıfırlanır; yoksa önceki kişinin "Hayır"ı
+// yeni oturumda aynı kimlikli daveti gizler.
+let reddiSahibi: string | null = null;
 const dinleyiciler = new Set<() => void>();
 function reddiBekleyenleriDegistir(f: (eski: readonly string[]) => readonly string[]) {
   reddiBekleyenler = f(reddiBekleyenler);
@@ -250,26 +253,56 @@ function abone(d: () => void) {
     dinleyiciler.delete(d);
   };
 }
-/** Reddi bekleyen (Geri al süresindeki) davet kimlikleri; bütün ekranlar aynı listeyi görür. */
+function reddiSahibineBagla(kullanici: string | null) {
+  if (kullanici === reddiSahibi) return;
+  reddiSahibi = kullanici;
+  if (reddiBekleyenler.length > 0) reddiBekleyenleriDegistir(() => []);
+}
+/** Reddi bekleyen (Geri al süresindeki) davet kimlikleri; bütün ekranlar aynı listeyi görür. Oturum değişince boşalır (#607 KK8). */
 export function useReddiBekleyenler(): readonly string[] {
+  const kullanici = useOturum().session?.user.id ?? null;
+  useEffect(() => reddiSahibineBagla(kullanici), [kullanici]);
   return useSyncExternalStore(abone, () => reddiBekleyenler, () => reddiBekleyenler);
+}
+
+/** Daveti kutu önbelleğine geri koyar (en yeni önde). Geri al ve düşen ret (#607 KK3) kullanır. */
+// Önbellek yoksa (ör. oturum değişiminde `qc.clear()` sonrası) yazılmaz: önceki kişinin daveti yeni oturuma taşınmaz.
+function kutuyaGeriKoy(qc: ReturnType<typeof useQueryClient>, davet: GelenDavet) {
+  qc.setQueryData<GelenDavet[]>(DAVETLERIM, (eski) => {
+    if (eski === undefined) return eski;
+    const liste = eski.filter((d) => d.id !== davet.id);
+    return [...liste, davet].sort((x, y) => y.olusturuldu.localeCompare(x.olusturuldu));
+  });
 }
 
 /**
  * KK4 · Hayır: satır hemen kalkar (kutu önbelleğinden çıkar ve ortak "reddi bekleyen" listesine girer; ana sayfa ve Gezilerim
  * ikisi de görür), altta 5 sn "Daveti geri çevirdin · Geri al". "Geri al" satırı geri koyar, sunucuya bir şey gitmez. Bant
  * kapanınca (5 sn, ekrandan çıkış ya da uygulama arka plana gidince) `daveti_reddet` çağrılır; davet edene bildirim gitmez. Aynı
- * anda tek bekleyen; başka bir davete "Hayır" öncekini hemen kesinleştirir, aynı davete ikinci dokunuş bir şey yapmaz. Hata olursa kutu yeniden okunur (davet geri gelir) ve bir kez
- * `onHata` (ekranın kısa bildirimi).
+ * anda tek bekleyen; başka bir davete "Hayır" öncekini hemen kesinleştirir, aynı davete ikinci dokunuş bir şey yapmaz. Hata olursa davet
+ * önbelleğe hemen geri konur (#607 KK3: çevrimdışında yeniden okuma beklemede kalsa da satır ekrana döner), kutu yeniden okunur ve
+ * bir kez `onHata` (ekranın kısa bildirimi).
  */
 export function useDavetGeriCevir(onHata?: () => void) {
   const qc = useQueryClient();
   const [bekleyen, setBekleyen] = useState<GelenDavet | null>(null);
-  const ref = useRef<{ davet: GelenDavet; zaman: ReturnType<typeof setTimeout> } | null>(null);
+  const ref = useRef<{ davet: GelenDavet; zaman: ReturnType<typeof setTimeout>; kullanici: string | null } | null>(null);
   const onHataRef = useRef(onHata);
   useEffect(() => {
     onHataRef.current = onHata;
   });
+  // #607 KK8: oturum değişince (çıkış ya da başka hesap) bekleyen "Hayır" sunucuya gitmeden düşer; bant kalkar. Yeni oturumla
+  // `daveti_reddet` çağrılmaz, düşen ret önceki kişinin davetini yeni kutuya geri koymaz.
+  const kullanici = useOturum().session?.user.id ?? null;
+  const kullaniciRef = useRef(kullanici);
+  useEffect(() => {
+    kullaniciRef.current = kullanici;
+    const b = ref.current;
+    if (!b || b.kullanici === kullanici) return;
+    clearTimeout(b.zaman);
+    ref.current = null;
+    setBekleyen(null);
+  }, [kullanici]);
 
   const kesinlestir = useCallback(() => {
     const b = ref.current;
@@ -277,11 +310,13 @@ export function useDavetGeriCevir(onHata?: () => void) {
     clearTimeout(b.zaman);
     ref.current = null;
     setBekleyen(null);
+    if (b.kullanici !== kullaniciRef.current) return;
     // Bant sürerken kutu yeniden okunduysa satır önbelleğe geri gelmiş olabilir: kesinleşince yine çıkar.
     qc.setQueryData<GelenDavet[]>(DAVETLERIM, (eski) => eski?.filter((d) => d.id !== b.davet.id));
     const bitti = (hata: boolean) => {
       reddiBekleyenleriDegistir((l) => l.filter((id) => id !== b.davet.id));
       if (hata) {
+        kutuyaGeriKoy(qc, b.davet);
         qc.invalidateQueries({ queryKey: DAVETLERIM });
         onHataRef.current?.();
       }
@@ -299,7 +334,7 @@ export function useDavetGeriCevir(onHata?: () => void) {
       kesinlestir();
       reddiBekleyenleriDegistir((l) => [...l.filter((id) => id !== davet.id), davet.id]);
       qc.setQueryData<GelenDavet[]>(DAVETLERIM, (eski) => eski?.filter((d) => d.id !== davet.id));
-      ref.current = { davet, zaman: setTimeout(kesinlestir, GERI_CEVIR_MS) };
+      ref.current = { davet, zaman: setTimeout(kesinlestir, GERI_CEVIR_MS), kullanici: kullaniciRef.current };
       setBekleyen(davet);
     },
     [kesinlestir, qc],
@@ -312,10 +347,7 @@ export function useDavetGeriCevir(onHata?: () => void) {
     ref.current = null;
     setBekleyen(null);
     reddiBekleyenleriDegistir((l) => l.filter((id) => id !== b.davet.id));
-    qc.setQueryData<GelenDavet[]>(DAVETLERIM, (eski) => {
-      const liste = (eski ?? []).filter((d) => d.id !== b.davet.id);
-      return [...liste, b.davet].sort((x, y) => y.olusturuldu.localeCompare(x.olusturuldu));
-    });
+    kutuyaGeriKoy(qc, b.davet);
   }, [qc]);
 
   useEffect(() => () => kesinlestir(), [kesinlestir]);
@@ -338,13 +370,18 @@ export function useDavetGeriCevir(onHata?: () => void) {
 export function useDavetEylemleri(onBildirim: (metin: string) => void) {
   const liste = useDavetlerim();
   const katil = useDaveteKatil();
-  const geriCevir = useDavetGeriCevir(() => onBildirim(t('kesfetAkisi.guncellenemedi')));
+  // #607 KK4: ret düşerse kendi metni ("Davet geri çevrilemedi, tekrar dene."), genel "Güncellenemedi" değil.
+  const geriCevir = useDavetGeriCevir(() => onBildirim(t('davet.kutu.reddedilemedi')));
   const reddiBekleyenler = useReddiBekleyenler();
   const [katilan, setKatilan] = useState<string | null>(null);
+  // #607 KK2: kilit ref'te. `katilan` state'i aynı karedeki ikinci dokunuşta henüz eski (null) okunur; ikinci `davete_katil`
+  // P0002 ile "Bu davet artık geçerli değil" gösterirdi.
+  const katilKilidi = useRef(false);
   const davetler = (liste.data ?? []).filter((d) => !reddiBekleyenler.includes(d.id));
   const katilVer = useCallback(
     async (d: GelenDavet) => {
-      if (katilan) return;
+      if (katilKilidi.current) return;
+      katilKilidi.current = true;
       setKatilan(d.id);
       try {
         const sonuc = await katil.mutateAsync(d.id);
@@ -352,10 +389,11 @@ export function useDavetEylemleri(onBildirim: (metin: string) => void) {
       } catch (e) {
         onBildirim((e as { code?: string } | null)?.code === 'P0002' ? t('davet.kutu.gecersiz') : t('davet.hata'));
       } finally {
+        katilKilidi.current = false;
         setKatilan(null);
       }
     },
-    [katil, katilan, onBildirim],
+    [katil, onBildirim],
   );
   // #1000 KK2: iskeletli ekranlar davetleri de bekler (ilk yükleme; kapalı sorgu beklenmez).
   return { davetler, yukleniyor: liste.isLoading, yenile: liste.refetch, katil: katilVer, katilan, reddet: geriCevir.reddet, geriAl: geriCevir.geriAl, bekleyen: geriCevir.bekleyen };

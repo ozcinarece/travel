@@ -402,7 +402,8 @@
       "geliyorIki": "{ad} ve {ad2} {de} geliyor",
       "geliyorCok": "{ad} ve {n} kişi daha geliyor",
       "geriCevirdin": "Daveti geri çevirdin",
-      "gecersiz": "Bu davet artık geçerli değil"
+      "gecersiz": "Bu davet artık geçerli değil",
+      "reddedilemedi": "Davet geri çevrilemedi, tekrar dene."
     },
     "gonderildi": {
       "baslik": "{gezi} hazır",
@@ -414,6 +415,7 @@
         "reddetti": "Geri çevirdi"
       },
       "geziyeGit": "Geziye git",
+      "kapat": "Kapat",
       "linkiPaylas": "Linki de paylaş"
     }
   },
