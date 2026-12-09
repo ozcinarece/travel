@@ -27,6 +27,8 @@ type Sira = { id: string; order_key: string }[];
 const mockSira: { hata: unknown; bekle: Promise<void> | null; cagrilar: Sira[] } = { hata: null, bekle: null, cagrilar: [] };
 /** `stops` güncellemesi (sürükle-bırak) bu hatayla düşer. */
 const mockDurakHatasi: { hata: unknown } = { hata: null };
+/** #1261: `days` okuması bu hatayla düşer (sunucudan yenileme). */
+const mockGunOkumaHatasi: { hata: unknown } = { hata: null };
 jest.mock('@/lib/supabase', () => {
   const asil = jest.requireActual<typeof import('@/testYardim/sahteSupabase')>('@/testYardim/sahteSupabase');
   return {
@@ -46,8 +48,15 @@ jest.mock('@/lib/supabase', () => {
       functions: {
         invoke: async (ad: string) => (ad === 'route-matrix' ? { data: { bacaklar: [] }, error: null } : asil.supabase.functions.invoke(ad)),
       },
-      from: (tablo: string) =>
-        tablo === 'stops' && mockDurakHatasi.hata ? { update: () => ({ eq: async () => ({ data: null, error: mockDurakHatasi.hata }) }) } : asil.supabase.from(tablo),
+      from: (tablo: string) => {
+        if (tablo === 'days' && mockGunOkumaHatasi.hata) {
+          const sonuc = Promise.resolve({ data: null, error: mockGunOkumaHatasi.hata });
+          const zincir: Record<string, unknown> = { then: sonuc.then.bind(sonuc) };
+          zincir.select = zincir.eq = zincir.order = () => zincir;
+          return zincir;
+        }
+        return tablo === 'stops' && mockDurakHatasi.hata ? { update: () => ({ eq: async () => ({ data: null, error: mockDurakHatasi.hata }) }) } : asil.supabase.from(tablo);
+      },
     },
   };
 });
@@ -181,6 +190,7 @@ beforeEach(() => {
   mockSira.bekle = null;
   mockSira.cagrilar = [];
   mockDurakHatasi.hata = null;
+  mockGunOkumaHatasi.hata = null;
   mockSirala.onTasi = null;
   mockSirala.onSatirBas = null;
   mockPanel.onSure = null;
@@ -768,6 +778,59 @@ describe('#1261: sıra bandı kendiliğinden yeniden dener', () => {
     await onPlanaDon();
     await bekle();
     expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
+  // Ürün isteği (#1294): yeniden denemeden önce gün ve duraklar sunucudan yenilenir; arka plandayken başka bir üye günü elle
+  // sıraladıysa (önbellekte `order_manual` false, sunucuda true) yazılmaz, bant kalkar. Yenileme kaldırılırsa bu testler düşer.
+  const sunucudaElleSirali = () => {
+    sahte.tablolar.days = (sahte.tablolar.days as Gun[]).map((g) => (g.id === 'g1' ? { ...g, order_manual: true } : g));
+  };
+  it('haritada: önbellekte elle sıralı değil, sunucuda elle sıralı → ön plana dönüş → sıra yazılmaz, bant kalkar', async () => {
+    const r = await haritadaBantli();
+    mockSira.hata = null;
+    sunucudaElleSirali();
+    expect(r.qc.getQueryData<Gun[]>(['gunler', 't1'])?.find((g) => g.id === 'g1')?.order_manual).toBe(false);
+    await onPlanaDon();
+    await waitFor(() => expect(r.queryAllByText(t('program.siraHata'))).toHaveLength(0), UZUN);
+    await bekle();
+    expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
+  it('listede: önbellekte elle sıralı değil, sunucuda elle sıralı → ön plana dönüş → düşen sıra gönderilmez, bant kalkar', async () => {
+    const r = await listedeBantli();
+    mockSira.hata = null;
+    sunucudaElleSirali();
+    await onPlanaDon();
+    await waitFor(() => expect(r.queryAllByText(t('program.siraHata'))).toHaveLength(0), UZUN);
+    await bekle();
+    expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
+  it('haritada: sunucuda sıra başka bir üyece değişmiş → hedef taze sırayla hesaplanır, eski önbellekteki sıra gönderilmez', async () => {
+    const r = await haritadaBantli();
+    mockSira.hata = null;
+    // Başka bir üye sırayı müze → kafe → park yaptı (hedef sıra): yazılacak bir şey kalmadı.
+    const yeni: Record<string, string> = { d1: 'a0', d3: 'a1', d2: 'a2' };
+    sahte.tablolar.stops = (sahte.tablolar.stops as { id: string; order_key: string }[]).map((d) => ({ ...d, order_key: yeni[d.id] }));
+    await onPlanaDon();
+    await waitFor(() => expect(r.queryAllByText(t('program.siraHata'))).toHaveLength(0), UZUN);
+    await bekle();
+    expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
+  it('yenileme düşerse sıra yazılmaz, bant kalır; sonraki ön plana dönüşte yenileme gelince yazılır', async () => {
+    const r = await haritadaBantli();
+    mockSira.hata = null;
+    mockGunOkumaHatasi.hata = { code: 'PGRST000', message: 'sunucu hatası' };
+    await onPlanaDon();
+    await bekle();
+    await bekle();
+    expect(mockSira.cagrilar).toHaveLength(1);
+    expect(r.getAllByText(t('program.siraHata')).length).toBeGreaterThan(0);
+    mockGunOkumaHatasi.hata = null;
+    await onPlanaDon();
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(2));
+    await waitFor(() => expect(r.queryAllByText(t('program.siraHata'))).toHaveLength(0), UZUN);
   });
 
   it('KK1 · KK3: listede bağlantı gelince düşen sıra bir kez yeniden yazılır → bant kalkar', async () => {

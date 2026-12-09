@@ -207,6 +207,14 @@ function kapaliUyarisi(tarih: string | null, periyotlar: Periyot[] | null | unde
   return gun && tarih ? { kisa: t('plan.kapaliGun', { gun }), uzun: t('plan.kapaliGun', { gun: GUNLER[haftaGunu(tarih)] }) } : null;
 }
 
+/** #1261: günün durak kümesi (kimlik, atlanma; sıra anahtarı değil) — yürüyüş matrisi bu kümeye göre istenir. */
+function durakKumesi(gd: Durak[]): string {
+  return gd
+    .map((d) => `${d.id}:${d.skipped}`)
+    .sort()
+    .join(',');
+}
+
 function gunBasligi(gun: Gun): string {
   if (!gun.date) return t('program.altTarihsiz');
   const { ay, gun: g } = parcala(gun.date);
@@ -519,14 +527,18 @@ function ProgramSekmesi({
    * #1246: günün otomatik sırasının durumu. `kaldir`: kaydedilecek otomatik sıra yok (elle sıralı, 2'den az durak, 2'den az
    * konumlu durak, sıra zaten hedefte); günün sıra bandı kalkar. `bekle`: şimdi karar verilemez (liste görünümü, matris
    * yükleniyor, mekan verisi eksik). Yoksa yazılacak hedef sıra.
+   * #1261: yeniden deneme sunucudan yeni gelmiş gün ve durakları (`g`, `gd`) verir; durak kümesi ekrandakinden farklıysa matris
+   * onları kapsamaz, `bekle`.
    */
-  const siraDurumu = (): 'kaldir' | 'bekle' | { hedef: string[]; imza: string } => {
-    if (!gun) return 'bekle';
+  const siraDurumu = (g: Gun | undefined = gun, gd: Durak[] = gunDurak): 'kaldir' | 'bekle' | { hedef: string[]; imza: string } => {
+    if (!g) return 'bekle';
+    const mekanlari = gd === gunDurak ? gunMekanlari : gd.map((d) => mekanIle.get(d.place_ref)).filter((m): m is Mekan => !!m);
     // #1246 KK2: bu iki kontrol matris istemez; listede (gün detayı) de bandı kaldırır. Listede sıra yine yazılmaz (#182).
-    if (gun.order_manual || gunMekanlari.length < 2) return 'kaldir';
+    if (g.order_manual || mekanlari.length < 2) return 'kaldir';
     // #182: listede matris istenmez — kuş uçuşu kestirimiyle sıra yazılmasın (harita açılınca gerçek yürüyüşle yazılır).
     if (!harita || verisi.matrisYukleniyor) return 'bekle';
-    const aktifler = gunDurak.filter((d) => !d.skipped);
+    if (g.id !== gun?.id || durakKumesi(gd) !== durakKumesi(gunDurak)) return 'bekle';
+    const aktifler = gd.filter((d) => !d.skipped);
     const noktalar = aktifler.map((d) => mekanIle.get(d.place_ref)).filter((m): m is Mekan => !!m);
     if (noktalar.length !== aktifler.length) return 'bekle';
     // #329 KK5 (#318'in yerine): koordinatı boşalmış durak yerinde kalır; konumlular kendi aralarında sıralanır.
@@ -545,7 +557,7 @@ function ProgramSekmesi({
     const hedef = sira.map((i) => aktifler[i].id);
     // #1241 KK1: sıra zaten hedefte (ör. başka bir üye yazdı); kaydedilmemiş sıra yok.
     if (hedef.join(',') === aktifler.map((d) => d.id).join(',')) return 'kaldir';
-    return { hedef, imza: `${gun.id}:${hedef.join(',')}` };
+    return { hedef, imza: `${g.id}:${hedef.join(',')}` };
   };
 
   // #1246 KK1 · KK2: bant açıkken bu efekt yalnız bandın kalkmasını yeniden değerlendirir; sıra yazımını tetiklemez (iki cihaz
@@ -572,12 +584,12 @@ function ProgramSekmesi({
     oncekiDizi: { place_ref: string; order_key: string }[];
     yeniDizi: { place_ref: string; order_key: string }[];
   };
-  const durakImzasi = gunDurak.map((d) => `${d.id}:${d.skipped}:${d.order_key}`).join(',');
+  const durakImzasiHesapla = (gd: Durak[]) => gd.map((d) => `${d.id}:${d.skipped}:${d.order_key}`).join(',');
   /** #1261 KK1: düşen son sıra yazımı (güne göre); liste görünümünde (matris yok) yeniden deneme bunu gönderir. */
   const dusenSira = useRef(new Map<string, SiraYazimi>());
-  const siraYazimiHazirla = (gunId: string, hedef: string[], imza: string): SiraYazimi => {
+  const siraYazimiHazirla = (gunId: string, hedef: string[], imza: string, gd: Durak[] = gunDurak): SiraYazimi => {
     let onceki: string | undefined;
-    const guncellemeler = [...hedef, ...gunDurak.filter((d) => d.skipped).map((d) => d.id)].map((id) => {
+    const guncellemeler = [...hedef, ...gd.filter((d) => d.skipped).map((d) => d.id)].map((id) => {
       const k = arasindaAnahtar(onceki, undefined);
       onceki = k;
       return { id, order_key: k };
@@ -588,10 +600,10 @@ function ProgramSekmesi({
     return {
       gunId,
       imza,
-      durakImzasi,
+      durakImzasi: durakImzasiHesapla(gd),
       guncellemeler,
-      oncekiDizi: gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: d.order_key })),
-      yeniDizi: gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key })),
+      oncekiDizi: gd.map((d) => ({ place_ref: d.place_ref, order_key: d.order_key })),
+      yeniDizi: gd.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key })),
     };
   };
   /** Sıra yazımını gönderir. Aynı imza yazılmışsa ya da yazılmaktaysa gönderilmez (#1194). */
@@ -646,27 +658,51 @@ function ProgramSekmesi({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [harita, gun?.id, gun?.order_manual, verisi.matrisYukleniyor, gunDurak.map((d) => `${d.id}:${d.skipped}`).join(','), seciliUclar.baslangic?.key, seciliUclar.bitis?.key]);
 
-  // #1261 KK1 · KK3: sıra bandı açıkken uygulama ön plana dönünce ya da bağlantı gelince o günün sırası bir kez yeniden yazılır
-  // (harita ve liste görünümünde). Haritada hedef yeniden hesaplanır; karar verilemiyorsa (liste, matris yükleniyor) düşen yazım,
-  // durakları o andan beri değişmediyse gönderilir (başka bir üyenin yeni sırası ezilmez, #1245). Başarıda bant kalkar (#1241).
-  const siraYenidenDene = useEffectEvent(() => {
-    if (!gun || !bantAcik) return;
-    const durum = siraDurumu();
+  /** `siraYenidenDene`nin yenilemeden sonraki adımı; ekranın o anki (son) hâliyle çalışır. */
+  const siraYenidenYaz = useEffectEvent((tazeGun: Gun, tazeGunDurak: Durak[]) => {
+    // Yenileme sürerken başka güne geçildiyse ya da bant kalktıysa yazılmaz.
+    if (!gun || gun.id !== tazeGun.id || !siraHataGunleri.has(gun.id)) return;
+    // Ekranda gün elle sıralıysa (yenileme sürerken sürükle-bırak, iyimser) de yazılmaz.
+    const durum = gun.order_manual ? 'kaldir' : siraDurumu(tazeGun, tazeGunDurak);
     if (durum === 'kaldir') {
       siraHatasiKaldir(gun.id);
       return;
     }
     if (durum !== 'bekle') {
-      siraYazimiGonder(siraYazimiHazirla(gun.id, durum.hedef, durum.imza));
+      siraYazimiGonder(siraYazimiHazirla(gun.id, durum.hedef, durum.imza, tazeGunDurak));
       return;
     }
     const dusen = dusenSira.current.get(gun.id);
-    if (dusen && dusen.durakImzasi === durakImzasi) siraYazimiGonder(dusen);
+    if (dusen && dusen.durakImzasi === durakImzasiHesapla(tazeGunDurak)) siraYazimiGonder(dusen);
+  });
+  // #1261 KK1 · KK3: sıra bandı açıkken uygulama ön plana dönünce ya da bağlantı gelince o günün sırası bir kez yeniden yazılır
+  // (harita ve liste görünümünde). Önce gün ve duraklar sunucudan yenilenir: arka plandayken başka bir üye günü elle sıralamış
+  // ya da sırayı değiştirmiş olabilir; önbellekteki eski veriyle yazılırsa onun sırası ezilir (`durak_sirasi_yaz` `order_manual`a
+  // bakmaz). Yenileme düşerse yazılmaz, bant kalır. Taze veriyle: gün elle sıralıysa bant kalkar (#1241 KK1); haritada hedef
+  // yeniden hesaplanır; karar verilemiyorsa (liste, matris yükleniyor) düşen yazım, durakları o andan beri değişmediyse gönderilir
+  // (#1245). Başarıda bant kalkar.
+  const siraYenidenDene = useEffectEvent(async () => {
+    if (!gun || !bantAcik) return;
+    const gunId = gun.id;
+    const gunlerAnahtari = ['gunler', seyahat.id];
+    const duraklarAnahtari = ['duraklar', seyahat.id];
+    const baslangic = Date.now();
+    try {
+      await Promise.all([gunlerAnahtari, duraklarAnahtari].map((queryKey) => qc.refetchQueries({ queryKey, exact: true }, { throwOnError: true })));
+    } catch {
+      return;
+    }
+    // Duraklatılmış sorgu (çevrimdışı) yenilenmeden döner: taze veri gelmediyse de yazılmaz.
+    if ([gunlerAnahtari, duraklarAnahtari].some((k) => (qc.getQueryState(k)?.dataUpdatedAt ?? 0) < baslangic)) return;
+    const tazeGun = qc.getQueryData<Gun[]>(gunlerAnahtari)?.find((g) => g.id === gunId);
+    const tazeDuraklar = qc.getQueryData<Durak[]>(duraklarAnahtari);
+    if (!tazeGun || !tazeDuraklar) return;
+    siraYenidenYaz(tazeGun, gunDuraklari(tazeGun, tazeDuraklar));
   });
   useEffect(() => {
     let onceki: AppStateStatus = AppState.currentState;
     const abonelik = AppState.addEventListener('change', (durum) => {
-      if (durum === 'active' && onceki !== 'active') siraYenidenDene();
+      if (durum === 'active' && onceki !== 'active') void siraYenidenDene();
       onceki = durum;
     });
     return () => abonelik.remove();
@@ -674,7 +710,7 @@ function ProgramSekmesi({
   const cevrimdisi = useCevrimdisi();
   const oncekiCevrimdisi = useRef(cevrimdisi);
   useEffect(() => {
-    if (oncekiCevrimdisi.current && !cevrimdisi) siraYenidenDene();
+    if (oncekiCevrimdisi.current && !cevrimdisi) void siraYenidenDene();
     oncekiCevrimdisi.current = cevrimdisi;
   }, [cevrimdisi]);
 
