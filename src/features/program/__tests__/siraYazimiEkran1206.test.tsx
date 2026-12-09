@@ -861,3 +861,31 @@ describe('#1261: sıra bandı kendiliğinden yeniden dener', () => {
     }
   });
 });
+
+describe('#1297: Plan haritasının uyarı satırı ekran okuyucuya duyurulur', () => {
+  it('KK1 · KK3: yol çizgisi uyarısı çıkınca metinle bir kez duyurulur (web: aria-live); aynı metinle yeniden çizimde yeniden duyurulmaz', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    duyur.mockClear();
+    const yolDuyurulari = () => duyur.mock.calls.filter(([m]) => m === t('program.yolCizgisiHata')).length;
+    try {
+      // Sıra zaten en kısa (sıra bandı yok); sahte route-legs 429 verir → harita tahmini çizgi, üstte uyarı satırı.
+      sahteSifirla(fikstur(true), {});
+      mockParametreler = DUZENLE;
+      const r = ciz();
+      await waitFor(() => olc(r));
+      const satir = await waitFor(() => r.getByTestId('harita-uyari-satiri'), { timeout: 5000 });
+      expect(satir.props.children).toBe(t('program.yolCizgisiHata'));
+      expect(satir.props['aria-live']).toBe('polite');
+      // Haritada bant uyarıyı taşımaz; duyuru yalnız satırdan gelir.
+      expect(r.queryAllByText(t('program.hata'))).toHaveLength(0);
+      await waitFor(() => expect(yolDuyurulari()).toBe(1));
+      act(() => r.yeniden());
+      await bekle();
+      await bekle();
+      expect(r.getByTestId('harita-uyari-satiri').props.children).toBe(t('program.yolCizgisiHata'));
+      expect(yolDuyurulari()).toBe(1);
+    } finally {
+      duyur.mockRestore();
+    }
+  });
+});
