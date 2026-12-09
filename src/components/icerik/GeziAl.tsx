@@ -14,6 +14,7 @@ import { DavetGonderildi } from '@/components/davet/DavetGonderildi';
 import { ProfilOnayi } from '@/components/davet/ProfilOnayi';
 import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Buton } from '@/components/ui/Buton';
+import { useArkadaslarim } from '@/features/arkadaslar/sorgular';
 import type { AktarmaPlani } from '@/features/icerik/aktar';
 import { useGeziAktar, useGezidenSeyahatAc } from '@/features/icerik/aktarSorgu';
 import { useIcerikCanli } from '@/features/icerik/fotolar';
@@ -81,6 +82,8 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
   // tutmazsa hiçbirini yazmaz). Arkadaşsız gelişte satır yok.
   const kimlerle = useKimlerle(arkadas);
   const arkadasla = giristekiler(arkadas).length > 0;
+  // #1112 KK2: aynı sorgu (`useKimlerle` de okur); yüklenirken "Seyahati aç" meşgul. `isLoading`: çevrimdışı duraklayan sorgu düğmeyi sonsuz meşgul tutmaz (bağlantı yok ipucu görünür). Hata hâlinde girişteki kimliklerle davet gider (#1083 KK7).
+  const kisilerYukleniyor = useArkadaslarim().isLoading;
   // Kanvas 19d: kesikli "+" (davet linki; "Bunu seç" çekmecesindeki gibi).
   const [davet, setDavet] = useState(false);
   // KK3: davet gittiyse "{Gezi} hazır" çekmecesi; "Geziye git" Plan'a döner. `link`: "+" seçiliydi, paylaşım kendiliğinden açılır.
@@ -198,7 +201,7 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
       yukleniyor={seyahatler.isLoading}
       seciciAcik={seciciAcik}
       onSeyahatSec={onSeyahatSec}
-      kimlerle={arkadasla ? { ...kimlerle, davet, onDavet: () => setDavet((d) => !d) } : undefined}
+      kimlerle={arkadasla ? { ...kimlerle, davet, onDavet: () => setDavet((d) => !d), yukleniyor: kisilerYukleniyor } : undefined}
     />
   );
 }

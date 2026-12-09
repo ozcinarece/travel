@@ -119,10 +119,16 @@ describe('#1095 arkadaşla geliş: davet cümleleri (kanvas 19d · 19e)', () => 
     expect(davetliAdlari(['  '], 'yonelme')).toBe('');
   });
   it('KK2: mevcut seyahat notu "{ad}’i de çağırmak için Yeni seyahat’i seç."; bağlaç ünlü uyumuyla; kimse yoksa yok', () => {
-    expect(mevcutSeyahatDavetNotu(['Deniz'])).toBe('**Deniz**’i de çağırmak için Yeni seyahat’i seç.');
-    expect(mevcutSeyahatDavetNotu(['Deniz', 'Ece'])).toBe('**Deniz** ve **Ece**’yi de çağırmak için Yeni seyahat’i seç.');
-    expect(mevcutSeyahatDavetNotu(['Okan'])).toBe('**Okan**’ı da çağırmak için Yeni seyahat’i seç.');
+    const tam = (adlar: string[]) => {
+      const n = mevcutSeyahatDavetNotu(adlar);
+      return n ? `${n.on} ${n.eylem}` : null;
+    };
+    expect(tam(['Deniz'])).toBe('**Deniz**’i de çağırmak için Yeni seyahat’i seç.');
+    expect(tam(['Deniz', 'Ece'])).toBe('**Deniz** ve **Ece**’yi de çağırmak için Yeni seyahat’i seç.');
+    expect(tam(['Okan'])).toBe('**Okan**’ı da çağırmak için Yeni seyahat’i seç.');
     expect(mevcutSeyahatDavetNotu([])).toBeNull();
+    // #1112 KK3: bağlantının ekran okuyucu adı noktasız.
+    expect(mevcutSeyahatDavetNotu(['Deniz'])?.etiket).toBe('Yeni seyahat’i seç');
   });
 });
 
