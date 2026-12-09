@@ -1,5 +1,5 @@
 import { AdvancedMarker, APIProvider, Circle, Map, Marker, useApiLoadingStatus, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 
 import { t } from '@/i18n';
@@ -59,16 +59,20 @@ function YuklemeKapisi({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function OdakGit({ odak }: { odak?: HaritaOdagi }) {
+/** #1301 KK1: programlı kamera hareketi başlamadan önce çağrılır; kımıldamamış tekerlek/iki parmak başlangıcını bırakır. */
+type ProgramliBildir = () => void;
+
+function OdakGit({ odak, programli }: { odak?: HaritaOdagi; programli: ProgramliBildir }) {
   const harita = useMap();
   useEffect(() => {
     if (!odak || !harita) return;
+    programli();
     // #908 KK9: "Hareketi azalt" açıkken kamera anında.
     if (hareketiAzaltMi()) harita.setCenter(odak.konum);
     else harita.panTo(odak.konum);
     // #758 KK10: yalnız kaydırma — zoom değişmez.
     if (!odak.yalnizKaydir) harita.setZoom(odak.zoom);
-  }, [harita, odak]);
+  }, [harita, odak, programli]);
   return null;
 }
 
@@ -82,8 +86,10 @@ const ELLE_BEKLEME_MS = 700;
  * `elleMi` karar verir. Kamera hiç kımıldamazsa (en büyük zoomda tekerlek, yatay tekerlek, zoomsuz iki parmak) `idle` gelmez;
  * açık kalan başlangıç sonraki programlı hareketi (ölçüm sığdırması, odak) elle saydırmasın diye `ELLE_BEKLEME_MS` içinde
  * `zoom_changed`/`center_changed` gelmezse `onIptal` çağrılır.
+ * #1301 KK1: bu süre içinde programlı bir kamera hareketi (`OdakGit`, `SigdirGit`) başlarsa (`programli` çağrılır) kımıldamamış
+ * başlangıç hemen bırakılır; o hareketin `center_changed`/`zoom_changed`'ı başlangıcı elle saydırmaz.
  */
-function ElleHareketDinle({ onBasla, onIptal }: { onBasla: () => void; onIptal: () => void }) {
+function ElleHareketDinle({ onBasla, onIptal, kaydet }: { onBasla: () => void; onIptal: () => void; kaydet: (birak: (() => void) | null) => void }) {
   const harita = useMap();
   const son = useRef({ onBasla, onIptal });
   useEffect(() => {
@@ -99,6 +105,7 @@ function ElleHareketDinle({ onBasla, onIptal }: { onBasla: () => void; onIptal: 
       son.current.onBasla();
       clearTimeout(zaman);
       zaman = setTimeout(() => {
+        zaman = undefined;
         if (!kimildadi) son.current.onIptal();
       }, ELLE_BEKLEME_MS);
     };
@@ -109,16 +116,24 @@ function ElleHareketDinle({ onBasla, onIptal }: { onBasla: () => void; onIptal: 
     const kimilda = () => {
       kimildadi = true;
     };
+    const birak = () => {
+      if (zaman === undefined || kimildadi) return;
+      clearTimeout(zaman);
+      zaman = undefined;
+      son.current.onIptal();
+    };
     const kamera = [harita.addListener('zoom_changed', kimilda), harita.addListener('center_changed', kimilda)];
     kap.addEventListener('wheel', tekerlek, { capture: true, passive: true });
     kap.addEventListener('touchstart', dokunus, { capture: true, passive: true });
+    kaydet(birak);
     return () => {
+      kaydet(null);
       clearTimeout(zaman);
       kamera.forEach((d) => d.remove());
       kap.removeEventListener('wheel', tekerlek, { capture: true });
       kap.removeEventListener('touchstart', dokunus, { capture: true });
     };
-  }, [harita]);
+  }, [harita, kaydet]);
   return null;
 }
 
@@ -148,7 +163,7 @@ const EN_AZ_SIGDIRMA_ALANI = 80;
  * gelmediyse olur. Sonraki pay değişimleri (kart açılıp kapanınca, sayfa hali) kamerayı oynatmaz; yeni sığdırma ekran yeni istek
  * nesnesiyle ister (Plan'da gün ya da panel hali değişince).
  */
-function SigdirGit({ sigdir, alt, olculdu, odak, elle }: { sigdir?: HaritaSigdirma; alt: number; olculdu: boolean; odak?: HaritaOdagi; elle: number }) {
+function SigdirGit({ sigdir, alt, olculdu, odak, elle, programli }: { sigdir?: HaritaSigdirma; alt: number; olculdu: boolean; odak?: HaritaOdagi; elle: number; programli: ProgramliBildir }) {
   const harita = useMap();
   const son = useRef<{ sigdir: HaritaSigdirma; odak: HaritaOdagi | undefined; elle: number; oturdu: boolean } | null>(null);
   useEffect(() => {
@@ -158,6 +173,8 @@ function SigdirGit({ sigdir, alt, olculdu, odak, elle }: { sigdir?: HaritaSigdir
     if (onceki?.sigdir === sigdir && (onceki.oturdu || onceki.odak !== odak || onceki.elle !== elle)) return;
     const kayit = { sigdir, odak, elle, oturdu: false };
     son.current = kayit;
+    // #1301 KK1: bu sığdırma programlı; kımıldamamış tekerlek başlangıcı elle saymasın.
+    programli();
     const kap = harita.getDiv();
     const h = kap.clientHeight;
     // #1269 KK1: NaN ya da sonsuz pay sığdırmaya gitmez (native `haritaDolgusu` gibi).
@@ -198,7 +215,7 @@ function SigdirGit({ sigdir, alt, olculdu, odak, elle }: { sigdir?: HaritaSigdir
       dinleyici.remove();
     });
     return () => dinleyici.remove();
-  }, [harita, sigdir, alt, olculdu, odak, elle]);
+  }, [harita, sigdir, alt, olculdu, odak, elle, programli]);
   return null;
 }
 
@@ -278,6 +295,13 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
   const elleIptal = () => {
     kaydirmaBasi.current = null;
   };
+  // #1301 KK1: `ElleHareketDinle` buraya bekleyen başlangıcı bırakan işlevini koyar; `OdakGit` ve `SigdirGit` kamerayı
+  // oynatmadan önce çağırır.
+  const birakici = useRef<(() => void) | null>(null);
+  const birakiciKaydet = useCallback((birak: (() => void) | null) => {
+    birakici.current = birak;
+  }, []);
+  const programli = useCallback(() => birakici.current?.(), []);
   // #91 B: gün hapı — genişlik ölçülür, kenardan taşmaz (hap.ts); tıklama = "Güne git" (onPinBas(nokta)).
   const [hapGenisligi, setHapGenisligi] = useState(0);
   const hapYer = hap ? hapYerlesimi(noktaEkranX(hap.konum, bolge, ekran.width), ekran.width, hapGenisligi || 200) : null;
@@ -350,9 +374,9 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
               setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));
               onBolgeDegisti?.(yeni);
             }}>
-            <OdakGit odak={odak} />
-            {elleDinle ? <ElleHareketDinle onBasla={elleBasladi} onIptal={elleIptal} /> : null}
-            <SigdirGit sigdir={sigdir} alt={altBosluk} olculdu={altOlculdu} odak={odak} elle={elleSayac} />
+            <OdakGit odak={odak} programli={programli} />
+            {elleDinle ? <ElleHareketDinle onBasla={elleBasladi} onIptal={elleIptal} kaydet={birakiciKaydet} /> : null}
+            <SigdirGit sigdir={sigdir} alt={altBosluk} olculdu={altOlculdu} odak={odak} elle={elleSayac} programli={programli} />
             {cizgiler.map((c) => (
               <Cizgi key={c.id} cizgi={c} />
             ))}
