@@ -374,7 +374,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
       {/* #1239 KK1 (web): `announceForAccessibility` react-native-web'de boş; çıkış görünmez canlı alana yazılır (Iskelet kalıbı).
           Alan ilk çizimden beri yerinde, metni sonradan yazılınca okunur. Görsel yok. */}
       {WEB && !salt ? (
-        <View role="status" aria-live="polite" style={s.gorunmez} testID="harcama-cikis-duyurusu">
+        <View role="status" aria-live="polite" style={s.webOkunus} testID="harcama-cikis-duyurusu">
           {/* Olaya bağlı anahtar: aynı kişi ikinci kez çıkarılınca metin yeni düğümle yeniden okunur. */}
           <Text key={cikis?.n ?? 0}>{cikisDuyurusu ?? ''}</Text>
         </View>
@@ -495,6 +495,9 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               keyboardShouldPersistTaps="handled"
               style={s.kategoriKaydirici}
               contentContainerStyle={s.kategoriSatiri}
+              // #1250 KK2: web'de çipler adlı bir grup ("Kategori"). Yalnız web: native'de `role`/`aria-label` erişilebilirlik
+              // rolüne ve etiketine dönüşür, oradaki okunuş değişmesin.
+              {...(WEB ? { role: 'group' as const, 'aria-label': t('harcama.form.kategoriGrubu') } : {})}
               onLayout={(e) => {
                 kategoriGenisligi.current = e.nativeEvent.layout.width;
                 seciliCipiGoster();
@@ -536,6 +539,8 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
             ) : null}
           </View>
         ) : null}
+        {/* #1250 KK1: Durak ve Ödeyen satırları da kategori çipi gibi (#1244): react-native-web `accessibilityState`'i yok sayar,
+            seçili satır web'de `aria-pressed` ile duyurulur (rol düğme kalır; `aria-selected`/`aria-checked` düğmede geçersiz). */}
         {acilan === 'durak' ? (
           <View style={s.secimListesi}>
             {durak ? (
@@ -544,7 +549,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               </Pressable>
             ) : null}
             {siraliDuraklar.map(({ d }) => (
-              <Pressable key={d.id} accessibilityRole="button" accessibilityState={{ selected: d.id === durak }} onPress={() => durakSec(d.id)} style={s.secimSatiri}>
+              <Pressable key={d.id} accessibilityRole="button" accessibilityState={{ selected: d.id === durak }} aria-pressed={d.id === durak} testID={`durak-secim-${d.id}`} onPress={() => durakSec(d.id)} style={s.secimSatiri}>
                 <Text style={[s.secimMetin, d.id === durak && { color: renk.ana }]} numberOfLines={1}>
                   {durakEtiketi(d.id)}
                 </Text>
@@ -591,7 +596,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         {acilan === 'odeyen' ? (
           <View style={s.secimListesi}>
             {uyeler.map((u) => (
-              <Pressable key={u.user_id} accessibilityRole="button" accessibilityState={{ selected: u.user_id === odeyen }} onPress={() => odeyenSec(u.user_id)} style={s.secimSatiri}>
+              <Pressable key={u.user_id} accessibilityRole="button" accessibilityState={{ selected: u.user_id === odeyen }} aria-pressed={u.user_id === odeyen} testID={`odeyen-secim-${u.user_id}`} onPress={() => odeyenSec(u.user_id)} style={s.secimSatiri}>
                 <Avatar ad={u.display_name} url={u.photo_url} boyut={26} arkaPlan={k.renk(u.user_id)} />
                 <Text style={[s.secimMetin, u.user_id === odeyen && { color: renk.ana }]} numberOfLines={1}>
                   {u.user_id === benId ? t('harcama.form.sen') : u.display_name}
@@ -848,8 +853,6 @@ function SeciliKategori({ kategori }: { kategori: HarcamaKategorisi }) {
 const PERDE = 'rgba(14,20,48,0.45)';
 
 const s = StyleSheet.create({
-  /** Web'de görünmez ama ekran okuyucunun okuduğu alan (yalnız duyuru için). */
-  gorunmez: { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, borderWidth: 0, overflow: 'hidden' },
   perde: { flex: 1, justifyContent: 'flex-end' },
   sayfa: { backgroundColor: renk.zemin, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 12, maxHeight: '92%' },
   tutamac: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: renk.ayrac },
@@ -873,7 +876,8 @@ const s = StyleSheet.create({
   saltDeger: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ikincil },
   // #1200 KK1 (kanvas 25f-C): salt-okunurda tutar kutusu ile kur satırı arası 8 (formda grupta yalnız kutu var).
   tutarGrubu: { gap: 8 },
-  webOkunus: { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden' },
+  /** Yalnız web: görünmez ama ekran okuyucunun okuduğu alan (okunuş metni ve çıkış duyurusu; #1250 KK3: tek stil). */
+  webOkunus: { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, borderWidth: 0, overflow: 'hidden' },
   kurSalt: { fontFamily: yazi.yari, fontSize: 13, color: renk.ikincil, paddingHorizontal: 2 },
   kurSatiri: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kurEtiket: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
