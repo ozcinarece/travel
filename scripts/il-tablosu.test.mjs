@@ -56,11 +56,25 @@ test('81 il; repodaki src/features/icerik/ilTablosu.ts güncel', () => {
 // `il_etiketten`'i tanımlayan en son migration'dır.
 test('SQL il_etiketten: bölge, belde ve belirsiz adlar bu dosyayla aynı', () => {
   const klasor = new URL('../supabase/migrations/', import.meta.url);
-  const tanim = /create (or replace )?function public\.il_etiketten/;
-  const sql = readdirSync(klasor)
+  const tanim = /create (or replace )?function public\.il_etiketten/i;
+  const dosyalar = readdirSync(klasor)
     .filter((f) => f.endsWith('.sql'))
     .sort()
-    .map((f) => readFileSync(new URL(f, klasor), 'utf8'))
+    .map((f) => ({ ad: f, metin: readFileSync(new URL(f, klasor), 'utf8') }));
+  // #1147 KK3: yeniden adlandırılan ya da düşürülen tanımı bu test izleyemez (en son `create` artık canlıdaki tanım değildir).
+  // drop function/routine (çok adlı ve tırnaklı yazım dahil) ya da alter … rename; owner/set gibi zararsız alter sayılmaz.
+  const degistiren =
+    /\bdrop\s+(function|routine)\b[^;]*\bil_etiketten\b|\balter\s+(function|routine)\s+[^;]*\bil_etiketten\b[^;]*\brename\b/i;
+  const yorumsuz = (m) => m.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '');
+  const yasak = dosyalar.filter((d) => degistiren.test(yorumsuz(d.metin))).map((d) => d.ad);
+  assert.deepEqual(
+    yasak,
+    [],
+    `il_etiketten'i alter/drop eden migration var (${yasak.join(', ')}); bu test yalnız create … function tanımını izler, ` +
+      'adı ya da imzayı değiştirmek yerine create or replace kullanın ya da testi yeni tanıma göre güncelleyin',
+  );
+  const sql = dosyalar
+    .map((d) => d.metin)
     .filter((m) => tanim.test(m))
     .at(-1);
   assert.ok(sql, 'il_etiketten tanımı bulunamadı');

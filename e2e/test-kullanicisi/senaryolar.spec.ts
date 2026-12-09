@@ -48,6 +48,28 @@ function kalip(metin: string, tam = true): RegExp {
 
 const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Sanal listenin bütün satır kimlikleri (`satir-<place_id>`): kaydırılabilir kap sonuna kadar kaydırılarak okunur, sonra başa
+ * dönülür (yalnız okuma). Kimlikler kayda yazılmaz; yalnız sayılır ve karşılaştırılır.
+ */
+function listeKimlikleri(liste: Locator): Promise<string[]> {
+  return liste.evaluate(async (kok) => {
+    const kap = [kok, ...Array.from(kok.querySelectorAll('*'))].find((e) => e.scrollHeight > e.clientHeight + 4) ?? kok;
+    const ids = new Set<string>();
+    const oku = () => kok.querySelectorAll('[data-testid^="satir-"]').forEach((e) => ids.add(e.getAttribute('data-testid')!.slice('satir-'.length)));
+    oku();
+    for (let i = 0, onceki = -1; i < 60 && kap.scrollTop !== onceki; i += 1) {
+      onceki = kap.scrollTop;
+      kap.scrollTop += Math.max(200, kap.clientHeight);
+      await new Promise((r) => setTimeout(r, 250));
+      oku();
+    }
+    kap.scrollTop = 0;
+    await new Promise((r) => setTimeout(r, 250));
+    return [...ids];
+  });
+}
+
 /** İstanbul'a göre bugünden `gun` sonra, `YYYY-MM-DD`. */
 function tarih(gun: number): string {
   const s = new Date(Date.now() + gun * 86_400_000);
@@ -105,15 +127,19 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
         return { secili: oge.getAttribute('aria-selected'), imza: [oge, ...Array.from(oge.querySelectorAll('*'))].map(gorunum).join('|') };
       }),
     );
-  const sekmeyiSec = async (sekmeler: Locator, hedef: number, eski: number | null) => {
-    const once = await sekmeDurumlari(sekmeler);
+  // #1285 KK8 (v40 çipleri): çipin içi kategoriye göre farklı (Hepsi ikonsuz, diğerleri renkli ikonlu); seçimle değişen tek ortak
+  // görünüm çipin kendi zemini (beyaz → Lacivert). Yalnız o okunur.
+  const cipDurumlari = (cipler: Locator) =>
+    cipler.evaluateAll((ogeler) => ogeler.map((oge) => ({ secili: oge.getAttribute('aria-selected'), imza: getComputedStyle(oge).backgroundColor })));
+  const sekmeyiSec = async (sekmeler: Locator, hedef: number, eski: number | null, oku: (l: Locator) => ReturnType<typeof sekmeDurumlari> = sekmeDurumlari) => {
+    const once = await oku(sekmeler);
     let son = { tamam: false, neden: 'denenmedi' };
     await k.olc(
       () => sekmeler.nth(hedef).tap(),
       async () => {
         const t0 = Date.now();
         do {
-          son = secimGecti(once, await sekmeDurumlari(sekmeler), hedef, eski);
+          son = secimGecti(once, await oku(sekmeler), hedef, eski);
           if (son.tamam) return;
           await bekle(200);
         } while (Date.now() - t0 < 5_000);
@@ -224,22 +250,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await page.locator('[data-testid^="satir-"]').filter({ visible: true }).first().waitFor({ timeout: 30_000 });
     // Sanal liste: kaydırılabilir kap sonuna kadar kaydırılarak bütün satırların kimliği okunur, sonra başa dönülür
     // (yalnız okuma; görüntü listenin başıyla alınır).
-    const liste = page.getByTestId('v33-liste').filter({ visible: true }).first();
-    const satirlar = await liste.evaluate(async (kok) => {
-      const kap = [kok, ...Array.from(kok.querySelectorAll('*'))].find((e) => e.scrollHeight > e.clientHeight + 4) ?? kok;
-      const ids = new Set<string>();
-      const oku = () => kok.querySelectorAll('[data-testid^="satir-"]').forEach((e) => ids.add(e.getAttribute('data-testid')!.slice('satir-'.length)));
-      oku();
-      for (let i = 0, onceki = -1; i < 60 && kap.scrollTop !== onceki; i += 1) {
-        onceki = kap.scrollTop;
-        kap.scrollTop += Math.max(200, kap.clientHeight);
-        await new Promise((r) => setTimeout(r, 250));
-        oku();
-      }
-      kap.scrollTop = 0;
-      await new Promise((r) => setTimeout(r, 250));
-      return [...ids];
-    });
+    const satirlar = await listeKimlikleri(page.getByTestId('v33-liste').filter({ visible: true }).first());
     const s = tumIlKaniti({ hapMetni: await tum.innerText(), sablon: tr.kesfet.v24.tumIl, il: 'Bolu', satirlar, ilceler: BOLU_ILCELERI });
     if (!s.tamam) throw new Error(s.metin);
     return s.metin;
@@ -333,18 +344,103 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     });
     await k.adim('3-harita', 'Zoom 2: yakınlaş', () => zoom(-400));
     await k.adim('3-harita', 'Zoom 3: uzaklaş', () => zoom(800));
-    await k.adim('3-harita', 'Bölge hapına dokun', async () => {
-      const hap = page.locator('[data-testid^="bolge-"]:not([data-testid="bolge-alan"]):not([data-testid="bolge-kume"])');
-      if ((await hap.count()) === 0) throw new Atla('bölge hapı yok (yalnız Bu alanda hapı)');
-      const secilmemis = hap.and(page.locator('[aria-selected="false"]'));
-      const hedef = (await secilmemis.count()) > 0 ? secilmemis.first() : hap.first();
-      await k.olc(() => hedef.tap(), () => bekle(1_500));
+    // Haritanın kabı (taşması gizli) kaydırılmışsa harita, üst alan ve alt sayfa birlikte yukarı kayar; ölçümler bozulur. Hata
+    // metinlerine eklenir (px; kabın ve atalarının toplamı). Dokunuşlar bu yüzden ekrandaki noktaya yapılır: locator.tap öğeyi
+    // görünür kılmak için gizli kabı kaydırabilir (#1144).
+    const kapKaydirmasi = () =>
+      page
+        .getByTestId('harita-liste')
+        .evaluate((e) => {
+          let t = 0;
+          for (let n: Element | null = e; n; n = n.parentElement) t += n.scrollTop;
+          return Math.round(t);
+        })
+        .catch(() => -1);
+    const ortayaDokun = async (oge: Locator) => {
+      const b = await oge.boundingBox();
+      if (!b) throw new Error('dokunulacak öğe görünmüyor');
+      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    };
+    // #1285 KK8 (v40, #1299): il listesinde bölge hapları yok; arama kutusunun sağındaki bölge seçici hapı "Bölge seç" sayfasını
+    // açar, bölge satırına dokununca sayfa kapanır ve harita o bölgeye gider (eski "Bölge hapına dokun" adımının karşılığı;
+    // koşu 17'de bu adım atlandığı için harita uzakta kaldı). Hap ve satırlar bölge adı taşır (Google adı olabilir): kayda yalnız
+    // sayılar yazılır.
+    await k.adim('3-harita', 'Bölge seçici: bölgeye git', async () => {
+      const hap = page.getByTestId('v40-bolge-hapi').filter({ visible: true }).first();
+      if (!(await hap.isVisible().catch(() => false))) {
+        // v40 üst alanı varsa (çipler görünür) hapın yokluğu gerilemedir; üst alan hiç yoksa (il listesi yok) adım atlanır.
+        if ((await page.locator('[data-testid^="v40-cip-"]').filter({ visible: true }).count()) > 0) throw new Error('kategori çipleri var ama bölge seçici hapı yok');
+        throw new Atla('bölge seçici hapı yok (il listesi yok)');
+      }
+      const secici = page.getByTestId('v40-bolge-secici');
+      const etiketOnce = await hap.getAttribute('aria-label');
+      await k.olc(() => ortayaDokun(hap), () => expect(secici).toBeVisible({ timeout: 5_000 }));
+      // KK8b: ilk satır Tüm {il}, sonra bölgeler; seçili satırda tik var.
+      const bolgeSatirlari = secici.locator(
+        '[data-testid^="v40-secici-"]:not([data-testid="v40-secici-perde"]):not([data-testid="v40-secici-kapat"]):not([data-testid="v40-secici-tik"]):not([data-testid="v40-secici-tum"])',
+      );
+      const n = await bolgeSatirlari.count();
+      if (n === 0) {
+        await varsaDokun(page.getByTestId('v40-secici-kapat'));
+        throw new Error('bölge seçicide bölge satırı yok');
+      }
+      const hedef = bolgeSatirlari.filter({ hasNot: page.getByTestId('v40-secici-tik') }).first();
+      await ortayaDokun(hedef);
+      await expect(secici).toBeHidden({ timeout: 5_000 });
+      // KK8c: seçince hap seçilen bölgenin adını alır; harita bölgeye sığana kadar beklenir.
+      await expect(hap).not.toHaveAttribute('aria-label', etiketOnce ?? '', { timeout: 3_000 });
+      await bekle(1_500);
+      return `${n} bölge satırı; seçilmemiş ilk bölgeye gidildi, hap değişti`;
+    });
+    // #1289 B · #1299: liste = nokta + pin — listedeki her önerinin haritada bir işareti var (pin, nokta ya da listende; seçili
+    // bölgenin kadrajında). İşaretler `Harita.web` `e2eIsareti`: `harita-oneri-{biçim}-{place_id}`. Kimlikler kayda yazılmaz.
+    await k.adim('3-harita', 'Liste = nokta + pin', async () => {
+      const kimlikler = await listeKimlikleri(sayfa.getByTestId('v33-liste').filter({ visible: true }).first());
+      if (kimlikler.length === 0) throw new Error('alt sayfanın listesinde satır yok');
+      const isaretler = await page
+        .locator('[data-testid="harita-liste"] [data-testid^="harita-oneri-"]')
+        .evaluateAll((ogeler) =>
+          ogeler.map((o) => {
+            const r = o.getBoundingClientRect();
+            return { t: o.getAttribute('data-testid') ?? '', x: r.x + r.width / 2, y: r.y + r.height / 2, en: r.width };
+          }),
+        );
+      // İşaret haritanın kutusunun içinde (çizilmiş) olmalı: kutu dışındaki ya da boyutsuz işaret sayılmaz.
+      const kutu = await harita.boundingBox();
+      const icinde = (i: { x: number; y: number; en: number }) => !!kutu && i.en > 0 && i.x >= kutu.x && i.x <= kutu.x + kutu.width && i.y >= kutu.y && i.y <= kutu.y + kutu.height;
+      const bicimi = new Map<string, string>();
+      let disarida = 0;
+      for (const i of isaretler) {
+        const m = /^harita-oneri-(pin|nokta|listende)-(.+)$/.exec(i.t);
+        if (!m) continue;
+        if (icinde(i)) bicimi.set(m[2], m[1]);
+        else disarida += 1;
+      }
+      if (bicimi.size === 0) throw new Error(`haritada öneri işareti yok (${kimlikler.length} satır, kutu dışında ${disarida}; yayındaki sürümde harita-oneri işareti var mı)`);
+      const say = { pin: 0, nokta: 0, listende: 0 } as Record<string, number>;
+      let eksik = 0;
+      for (const id of kimlikler) {
+        const b = bicimi.get(id);
+        if (b) say[b] += 1;
+        else eksik += 1;
+      }
+      const dokum = `pin ${say.pin}, nokta ${say.nokta}, listende ${say.listende}`;
+      if (eksik > 0) throw new Error(`listedeki ${kimlikler.length} önerinin ${eksik} tanesinin haritada işareti yok (${dokum}; kutu dışında ${disarida})`);
+      return `liste ${kimlikler.length} öneri = haritada ${kimlikler.length} işaret (${dokum}); haritadaki öneri işareti ${bicimi.size}`;
     });
     await k.adim('3-harita', 'Pine dokun → küçük kart', async () => {
       const kutu = await harita.boundingBox();
       let sayfaUst = (await sayfa.boundingBox())?.y ?? (kutu ? kutu.y + kutu.height : 844);
-      const pinler = page.locator('[data-testid="harita-liste"] gmp-advanced-marker');
+      // v40 (#1285): yalnız öneri işaretleri (pin, nokta) denenir; listende işaretinin kartı "+ Ekle" vermez, bölge adı ve otel
+      // kart açmaz. Yayındaki sürümde işaret yoksa bütün işaretçiler (eski yol).
+      const butun = page.locator('[data-testid="harita-liste"] gmp-advanced-marker');
+      const oneri = butun.filter({ has: page.locator('[data-testid^="harita-oneri-pin-"], [data-testid^="harita-oneri-nokta-"]') });
+      const pinler = (await oneri.count()) > 0 ? oneri : butun;
       const n = await pinler.count();
+      // Üst alanın (arama, bölge seçici, kategori çipleri) altı: çiplerin alt kenarı; yoksa eski sınır.
+      const cip = await page.locator('[data-testid^="v40-cip-"]').filter({ visible: true }).first().boundingBox().catch(() => null);
+      const ustSinir = Math.max(150, cip ? Math.round(cip.y + cip.height + 12) : 0);
+      const atlanan = { ust: 0, alt: 0, yan: 0, kucuk: 0 };
       // Listedeki yerin düğme etiketleri (YerEkleSatiri v18EkleEtiketi, kesfet.tsx ekleDurumu).
       const LISTEDE = new RegExp(
         [tr.ilOneri.listende, tr.ilOneri.listendeGuneEkle, tr.ilOneri.listendeGunde, tr.seyahatV7.guneEklenemediTekrar].map((x) => sablonDeseni(x)).join('|'),
@@ -352,11 +448,17 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       let listedeAtlanan = 0;
       for (let i = 0; i < n; i += 1) {
         const b = await pinler.nth(i).boundingBox();
-        if (!b || b.width < 8) continue;
+        if (!b || b.width < 8) {
+          atlanan.kucuk += 1;
+          continue;
+        }
         const x = b.x + b.width / 2;
         const y = b.y + b.height / 2;
-        // Arama ve bölge hapları (üstte) ile alt sayfanın altında kalan pin dokunulmaz.
-        if (y < 150 || y > sayfaUst - 12 || x < 12 || x > 378) continue;
+        // Üst alanın (arama, hap, çipler) ve alt sayfanın altında kalan pin dokunulmaz.
+        if (y < ustSinir) atlanan.ust += 1;
+        else if (y > sayfaUst - 12) atlanan.alt += 1;
+        else if (x < 12 || x > 378) atlanan.yan += 1;
+        if (y < ustSinir || y > sayfaUst - 12 || x < 12 || x > 378) continue;
         await k.olc(() => page.touchscreen.tap(x, y), () => expect(page.getByTestId('v33-kart')).toBeVisible({ timeout: 10_000 }));
         // #1021 koşu 11–12: #1065'ten beri listedeki yerler de turuncu ✓ pin; o kartta "+ Ekle" yeri çıkarır ve güne yerleştir
         // bildirimi çıkmaz. Listedeki yerin kartı kapatılır, sonraki pine geçilir.
@@ -372,7 +474,9 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
         }
         return `${n} pin, ${i + 1}. pine dokunuldu (listede olduğu için atlanan: ${listedeAtlanan})`;
       }
-      throw new Error(`listede olmayan dokunulabilir pin bulunamadı (${n} pin, listede: ${listedeAtlanan})`);
+      throw new Error(
+        `listede olmayan dokunulabilir pin bulunamadı (${n} pin, listede: ${listedeAtlanan}; atlanan: üstte ${atlanan.ust}, sayfanın altında ${atlanan.alt}, yanda ${atlanan.yan}, küçük ${atlanan.kucuk}; üst sınır ${ustSinir} px, sayfa üst kenarı ${Math.round(sayfaUst)} px, kap kaydırması ${await kapKaydirmasi()} px)`,
+      );
     });
     await k.adim('3-harita', '"+ Ekle" (karttan)', async () => {
       const ekle = page.getByTestId('v33-kart-ekle');
@@ -462,25 +566,40 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       const son = await halOku();
       const sonra = await sayfa.boundingBox();
       // Tutamağın erişilebilir metni bölge adı içerebilir; kayda yalnız yükseklik adı ve üst kenar (px) yazılır.
-      const metin = `${once ? HAL_ADI[once] : '?'} → ${son ? HAL_ADI[son] : '?'}; üst kenar ${Math.round(ilk?.y ?? 0)} → ${Math.round(sonra?.y ?? 0)} px; ${yollar.length ? yollar.join(', ') : 'zaten bu yükseklikte'}`;
+      const kayma = await kapKaydirmasi();
+      const metin = `${once ? HAL_ADI[once] : '?'} → ${son ? HAL_ADI[son] : '?'}; üst kenar ${Math.round(ilk?.y ?? 0)} → ${Math.round(sonra?.y ?? 0)} px; ${yollar.length ? yollar.join(', ') : 'zaten bu yükseklikte'}${kayma ? `; kap kaydırması ${kayma} px` : ''}`;
       if (son !== hedef) throw new Error(`sayfa ${HAL_ADI[hedef]} olmadı (${metin})`);
       return metin;
     };
     await k.adim('3-harita', 'Alt sayfa: tam', () => sayfayiGetir('tam'));
     await k.adim('3-harita', 'Alt sayfa: yarım', () => sayfayiGetir('yarim'));
     await k.adim('3-harita', 'Alt sayfa: kısa', () => sayfayiGetir('kisa'));
-    await k.adim('3-harita', 'Kategori sekmesi değiştir', async () => {
-      await sayfayiGetir('yarim').catch(() => undefined);
-      // #1021 (koşu 8): `aria-selected="false"` web'de hiç yok; seçili sekme görünümünden okunur (bkz. `sekmeDurumlari`).
-      const sekmeler = sayfa.getByRole('tab').filter({ visible: true });
-      const durum = await sekmeDurumlari(sekmeler);
-      if (durum.length < 2) throw new Atla('kategori sekmesi yok');
-      // İki sekmede (Hepsi + tek kategori) seçili olan görünümden ayrılamaz: açılışta Hepsi (ilk sekme) seçilidir.
+    // #1285 KK8 (v40, #1299): kategori sekmeleri alt sayfadan üst alana, ikonlu çiplere taşındı (Hepsi, Yemek, Kahve, Tarih,
+    // Doğa, Çarşı). Seçim web'de `aria-selected` olarak yazılmaz; çipin seçimle değişen görünümü (zemin, yazı rengi, kalınlık)
+    // okunur (`cipDurumlari`). KK9: çip seçilince alt sayfanın öneri sayısı (tutamağın erişilebilir adı) o kategorininkine iner.
+    await k.adim('3-harita', 'Kategori çipi değiştir', async () => {
+      const cipler = page.locator('[data-testid^="v40-cip-"]').filter({ visible: true });
+      const durum = await cipDurumlari(cipler);
+      // v40'ta Hepsi çipi her zaman var: çip hiç yoksa üst alan yok (atlanır); tek çip varsa kategori çipleri kayıp (hata).
+      if (durum.length === 0) throw new Atla('kategori çipi yok');
+      if (durum.length < 2) throw new Error(`yalnız ${durum.length} kategori çipi var`);
+      // İki çipte (Hepsi + tek kategori) seçili olan görünümden ayrılamaz: açılışta Hepsi (ilk çip) seçilidir.
       const eski = durum.length === 2 ? (seciliSekme(durum) ?? 0) : seciliSekme(durum);
-      if (eski == null) throw new Error(`seçili kategori sekmesi okunamadı (${durum.length} sekme)`);
+      if (eski == null) throw new Error(`seçili kategori çipi okunamadı (${durum.length} çip)`);
       const hedef = eski + 1 < durum.length ? eski + 1 : eski - 1;
-      const neden = await sekmeyiSec(sekmeler, hedef, eski);
-      return `${durum.length} sekme; ${eski + 1}. sekmeden ${hedef + 1}. sekmeye geçildi (${neden})`;
+      const SAYI = new RegExp(sablonDeseni(tr.kesfet.v37.baslik, { n: '(\\d+)' }));
+      const sayi = async () => {
+        const m = SAYI.exec((await tutamak.getAttribute('aria-label')) ?? '');
+        return m ? Number(m[1]) : null;
+      };
+      const nOnce = await sayi();
+      const neden = (await sekmeyiSec(cipler, hedef, eski, cipDurumlari)).replace('yazı ve alt çizgi', 'zemin');
+      await bekle(500);
+      const nSonra = await sayi();
+      // KK9: sayı okunmalı; Hepsi'nden bir kategoriye geçince öneri sayısı artamaz.
+      if (nOnce == null || nSonra == null) throw new Error(`alt sayfanın öneri sayısı okunamadı (önce ${nOnce ?? '-'}, sonra ${nSonra ?? '-'})`);
+      if (eski === 0 && hedef > 0 && nSonra > nOnce) throw new Error(`Hepsi çipinden kategoriye geçince öneri sayısı arttı (${nOnce} → ${nSonra})`);
+      return `${durum.length} çip; ${eski + 1}. çipten ${hedef + 1}. çipe geçildi (${neden}); öneri ${nOnce} → ${nSonra}`;
     });
   }
 

@@ -1,8 +1,8 @@
 // #1025 KK3–KK4 · #1032 KK7–KK11: Plan haritası uyarı satırı — tek terim "tahmini", kesilmeyen satır,
 // liste payı görünen satırların ölçülen yüksekliği.
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { act, render, renderHook, screen } from '@testing-library/react-native';
-import { StyleSheet, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, StyleSheet, type LayoutChangeEvent } from 'react-native';
 
 import { HaritaUyariSatiri } from '@/components/program/HaritaUyariSatiri';
 
@@ -61,6 +61,23 @@ describe('#1025 KK4 / #1032 KK9: satır kesilmez, en az 20 pt, yüksekliğini bi
     expect(screen.getByText(program.yuruyusSinir)).toBeTruthy();
     act(() => satir.props.onLayout(yerlesim(62)));
     expect(olcumler).toEqual([62]);
+  });
+});
+
+describe('#1297 KK1: uyarı satırı metni değişince yeniden duyurulur', () => {
+  it('ilk çizimde bir kez; aynı metinle yeniden çizimde duyuru yok; metin değişince yeni metin bir kez', () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    duyur.mockClear();
+    try {
+      const { rerender } = render(<HaritaUyariSatiri metin={program.yolCizgisiHata} />);
+      expect(duyur.mock.calls).toEqual([[program.yolCizgisiHata]]);
+      rerender(<HaritaUyariSatiri metin={program.yolCizgisiHata} />);
+      expect(duyur).toHaveBeenCalledTimes(1);
+      rerender(<HaritaUyariSatiri metin={program.yuruyusYolSinir} />);
+      expect(duyur.mock.calls).toEqual([[program.yolCizgisiHata], [program.yuruyusYolSinir]]);
+    } finally {
+      duyur.mockRestore();
+    }
   });
 });
 

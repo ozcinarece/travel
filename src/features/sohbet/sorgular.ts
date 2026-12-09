@@ -127,9 +127,36 @@ const yenile = (qc: ReturnType<typeof useQueryClient>, seyahatId: string) => {
 
 export type YeniMesaj = { tur: 'metin'; metin: string } | { tur: 'mekan'; place_id: string; metin?: string } | { tur: 'foto'; foto_yolu: string; metin?: string };
 
-export function useMesajGonder(seyahatId: string) {
+/**
+ * #1291 KK1: gönderilemeyen mesaj — sohbette "Gönderilemedi · Tekrar dene" balonu olarak kalır (yalnız bu cihazda, bellekte;
+ * sunucuya yazılmaz). `yeni`: tekrar denemede aynı gönderim.
+ */
+export type GonderilemeyenMesaj = { mesaj: Mesaj; yeni: YeniMesaj };
+export const gonderilemeyenAnahtari = (seyahatId: string) => ['mesajlar-gonderilemeyen', seyahatId] as const;
+const BOS_GONDERILEMEYEN: GonderilemeyenMesaj[] = [];
+
+/** #1291 KK1: bu seyahatte gönderilemeyip balonu kalan mesajlar (yeniden eskiye). Sorgu yok; yalnız önbellek. */
+export function useGonderilemeyenler(seyahatId: string): GonderilemeyenMesaj[] {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: gonderilemeyenAnahtari(seyahatId),
+    queryFn: () => qc.getQueryData<GonderilemeyenMesaj[]>(gonderilemeyenAnahtari(seyahatId)) ?? BOS_GONDERILEMEYEN,
+    initialData: BOS_GONDERILEMEYEN,
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+  return q.data;
+}
+
+/**
+ * @param o.hatadaBalonKalir #1291 KK1: gönderim düşerse geçici balon silinmez, "Gönderilemedi · Tekrar dene" balonuna döner
+ *   (Keşfet'in "Gruba sor"u: kullanıcı sohbete geçmiştir, hatayı orada görür). Verilmezse #298 KK7: geçici balon çıkarılır
+ *   (sohbetin kendi gönderimleri metni kutuya geri koyar).
+ */
+export function useMesajGonder(seyahatId: string, o?: { hatadaBalonKalir?: boolean }) {
   const qc = useQueryClient();
   const { session } = useOturum();
+  const hatadaBalonKalir = !!o?.hatadaBalonKalir;
   return useMutation({
     // #227 KK3: sunucunun verdiği kimlik döner ("Geri al" gerçek mesajı siler).
     mutationFn: async (m: YeniMesaj): Promise<string | null> => {
@@ -152,16 +179,34 @@ export function useMesajGonder(seyahatId: string) {
         silindi_at: null,
       };
       qc.setQueryData<Mesaj[]>(['mesajlar', seyahatId], (eski) => [gecici, ...(eski ?? [])]);
-      return { geciciId: gecici.id };
+      return { gecici };
     },
     // #298 KK7: gönderim düşerse geçici balon önbellekte "gönderildi" gibi kalmaz (bağlantı yokken yenileme de gelmez).
     // Önceki hal yerine yalnız geçici mesaj çıkarılır: bu arada canlı kanaldan gelen mesajlar kaybolmaz.
-    onError: (_hata, _m, baglam) => {
+    // #1291 KK1: `hatadaBalonKalir` ise balon "gönderilemedi" listesine geçer (yenilemede kaybolmaz, tekrar denenebilir).
+    onError: (_hata, m, baglam) => {
       if (!baglam) return;
-      qc.setQueryData<Mesaj[]>(['mesajlar', seyahatId], (eski) => eski?.filter((x) => x.id !== baglam.geciciId));
+      qc.setQueryData<Mesaj[]>(['mesajlar', seyahatId], (eski) => eski?.filter((x) => x.id !== baglam.gecici.id));
+      if (hatadaBalonKalir) {
+        qc.setQueryData<GonderilemeyenMesaj[]>(gonderilemeyenAnahtari(seyahatId), (eski) => [{ mesaj: baglam.gecici, yeni: m }, ...(eski ?? [])]);
+      }
     },
     onSettled: () => yenile(qc, seyahatId),
   });
+}
+
+/** #1291 KK1: "Tekrar dene" — gönderilemeyen balon listeden çıkar ve aynı mesaj yeniden gönderilir (düşerse yine balon kalır). */
+export function useTekrarGonder(seyahatId: string) {
+  const qc = useQueryClient();
+  const gonder = useMesajGonder(seyahatId, { hatadaBalonKalir: true });
+  const { mutate } = gonder;
+  return (mesajId: string) => {
+    const liste = qc.getQueryData<GonderilemeyenMesaj[]>(gonderilemeyenAnahtari(seyahatId)) ?? [];
+    const g = liste.find((x) => x.mesaj.id === mesajId);
+    if (!g) return;
+    qc.setQueryData<GonderilemeyenMesaj[]>(gonderilemeyenAnahtari(seyahatId), liste.filter((x) => x.mesaj.id !== mesajId));
+    mutate(g.yeni);
+  };
 }
 
 export function useMesajSil(seyahatId: string) {
