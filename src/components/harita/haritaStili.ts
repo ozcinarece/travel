@@ -162,7 +162,8 @@ export const GEZI_ACIK = 'GEZI_ACIK';
 /**
  * `HaritaProps.stil` → web `mapId`. `GEZI_YERLER` = `EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER` (derlemede gömülür; boşsa yok). #1285 KK9b:
  * kategori seçiliyken (`haritadanKategori`) `poi`'nin kapalı olduğu `GEZI_ACIK` — mapId'li haritada stil JSON'u uygulanmadığı için
- * yer etiketleri yalnız mapId değişimiyle kapanır (kütüphane haritayı yeniden kurar, kamerayı korur).
+ * yer etiketleri yalnız mapId değişimiyle kapanır. Kütüphane o mapId'nin harita örneğine geçer (önbellekte yoksa yeni örnek kurar,
+ * `Harita.web` `reuseMaps`) ve son kamera durumunu yeni örneğe taşır; eski kamera isteği yeniden uygulanmaz (`OdakGit`).
  */
 export function webMapId(stil: Stil, yerlerId: string = process.env.EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER ?? ''): string {
   const yerler = yerlerId.trim();

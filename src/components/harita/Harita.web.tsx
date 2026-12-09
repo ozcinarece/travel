@@ -62,10 +62,17 @@ function YuklemeKapisi({ children }: { children: ReactNode }) {
 /** #1301 KK1: programlı kamera hareketi başlamadan önce çağrılır; kımıldamamış tekerlek/iki parmak başlangıcını bırakır. */
 type ProgramliBildir = () => void;
 
+/**
+ * Kamera isteği (`odak`) yalnız yeni bir istek nesnesi gelince uygulanır. #1285 KK9b: kategori çipiyle mapId değişince kütüphane
+ * yeni (ya da önbellekteki) harita örneğini verir; harita değişimi tek başına eski odağa geri götürmez (pine dokun → elle kaydır →
+ * çipe bas: kamera eski pine zıplamaz). Son uygulanan istek ref'te.
+ */
 function OdakGit({ odak, programli }: { odak?: HaritaOdagi; programli: ProgramliBildir }) {
   const harita = useMap();
+  const uygulanan = useRef<HaritaOdagi | undefined>(undefined);
   useEffect(() => {
-    if (!odak || !harita) return;
+    if (!odak || !harita || uygulanan.current === odak) return;
+    uygulanan.current = odak;
     programli();
     // #908 KK9: "Hareketi azalt" açıkken kamera anında.
     if (hareketiAzaltMi()) harita.setCenter(odak.konum);
@@ -350,6 +357,10 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
             // mapId'yi alır (tanımlı değilse GEZI_ACIK); diğer bütün haritalar GEZI_ACIK.
             colorScheme="LIGHT"
             mapId={webMapId(stil)}
+            // #1285 KK9b: Yer ekle / sihirbazda kategori çipi mapId'yi değiştirir (Google yer etiketleri açık ↔ kapalı); her değişim
+            // yeni bir harita örneği (Dynamic Maps yüklemesi) olmasın diye örnekler kütüphanenin önbelleğinde (mapId başına yığın)
+            // tutulur ve geri dönüşte yeniden kullanılır. Yalnız bu iki stilde: diğer haritaların davranışı değişmez.
+            reuseMaps={stil === 'haritadan' || stil === 'haritadanKategori'}
             disableDefaultUI
             // #1057 ek Karar 3 (Ürün, 4 Aralık 11:10): kesirli zoom — `fitBounds` zoomu tam sayıya (aşağı) yuvarlamaz; web kadrajı
             // native ile aynı ölçekte (Bolu açılışı 7 değil ~7,9: tek "Merkez · 46" hapı yerine native'deki pinler ve haplar).
