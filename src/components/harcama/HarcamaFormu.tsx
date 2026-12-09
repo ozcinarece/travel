@@ -756,7 +756,8 @@ function WebOkunus({ metin }: { metin: string }) {
   return WEB ? <Text style={[s.webOkunus, tekSatir]}>{metin}</Text> : null;
 }
 /** 1 px kutuda metin harf harf satıra bölünmesin (ekran okuyucu satır satır gezerken tek parça okusun). */
-const tekSatir = WEB ? ({ whiteSpace: 'nowrap' } as unknown as TextStyle) : null;
+// Görsel olarak gizli ama okunur: opacity yerine clip-path (bazı yardımcı teknolojiler opacity:0'ı atlar).
+const tekSatir = WEB ? ({ whiteSpace: 'nowrap', clipPath: 'inset(50%)' } as unknown as TextStyle) : null;
 
 /** Okunuşu sözlükte olan para birimleri (öbürleri kodla okunur: "CHF"). */
 const OKUNAN_PARALAR = ['TRY', 'EUR', 'USD', 'GBP'] as const;
@@ -839,7 +840,7 @@ const s = StyleSheet.create({
   saltDeger: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ikincil },
   // #1200 KK1 (kanvas 25f-C): salt-okunurda tutar kutusu ile kur satırı arası 8 (formda grupta yalnız kutu var).
   tutarGrubu: { gap: 8 },
-  webOkunus: { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden', opacity: 0 },
+  webOkunus: { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden' },
   kurSalt: { fontFamily: yazi.yari, fontSize: 13, color: renk.ikincil, paddingHorizontal: 2 },
   kurSatiri: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kurEtiket: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
