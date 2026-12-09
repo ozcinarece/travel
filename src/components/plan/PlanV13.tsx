@@ -18,6 +18,7 @@ import { DurakSatirlari, type PlanSatirGorunumu } from '@/components/plan/PlanLi
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
+import { webCanliBolge } from '@/lib/duyuru';
 import { anaV5, planV13, renk, yazi } from '@/theme';
 
 /** Kanvas: genel bakış haritası 230 pt, gün detayı haritası 190 pt. */
@@ -110,7 +111,12 @@ export function PlanGenel(p: {
       </View>
       {p.harita}
       <View style={s.genelGovde}>
-        {p.uyari ? <Text style={s.uyari}>{p.uyari}</Text> : null}
+        {p.uyari ? (
+          // #1246 KK4: web'de bant canlı bölge; native'de duyuru ekranda (`useOlayDuyurusu`, #403).
+          <Text style={s.uyari} {...webCanliBolge}>
+            {p.uyari}
+          </Text>
+        ) : null}
         {p.gunsuz > 0 ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t('planV13.yerlestirEtiket', { n: p.gunsuz })} onPress={p.onYerlestir} style={({ pressed }) => [s.gunsuz, pressed && { opacity: 0.8 }]}>
             <Text style={s.gunsuzMetin}>{t('planV13.gunsuz', { n: p.gunsuz })}</Text>
@@ -220,7 +226,12 @@ export function PlanGunDetayi(p: {
               <KonumIzniUyarisi onAyarlar={p.onKonumAyarlari} />
             </View>
           ) : null}
-          {p.uyari ? <Text style={s.uyari}>{p.uyari}</Text> : null}
+          {p.uyari ? (
+            // #1246 KK4: web'de bant canlı bölge; native'de duyuru ekranda (`useOlayDuyurusu`, #403).
+            <Text style={s.uyari} {...webCanliBolge}>
+              {p.uyari}
+            </Text>
+          ) : null}
           {p.otel ? (
             <Pressable accessibilityRole="button" onPress={p.otel.onPress} style={({ pressed }) => [s.otel, pressed && { opacity: 0.8 }]}>
               <Text style={s.saat}>{p.otel.saat ?? ''}</Text>
