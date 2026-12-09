@@ -1,5 +1,5 @@
 // #869 madde 4 (UX önerileri kanvası `Profil_v41_BosHaller` C): gezi türü çoklu seçicisinin açık hali — alt çekmece, başlık ve
-// not, "Her gezi" + 8 pt ayraç + `ETIKETLER` sırasıyla 8 tür (uzun ad), satır 48, onay kutusu 22, Gece dolu "Tamam"; seçim kuralı.
+// not, "Her gezi" + 8 pt ayraç + `ETIKETLER` sırasıyla 8 tür (uzun ad), satır en az 48, onay kutusu 22, Gece dolu "Tamam"; seçim kuralı.
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
@@ -60,7 +60,7 @@ describe('#869 madde 4 çekmece', () => {
     expect(screen.getByText('Kamp')).toHaveStyle({ fontSize: 16, fontFamily: 'Figtree_600SemiBold' });
     expect(screen.getByText('Şehir')).toHaveStyle({ fontSize: 16, fontFamily: 'Figtree_400Regular' });
     const tamam = screen.getByTestId('gezi-turu-tamam');
-    expect(tamam).toHaveStyle({ height: 48, borderRadius: 24, backgroundColor: '#152a6b' });
+    expect(tamam).toHaveStyle({ minHeight: 48, borderRadius: 24, backgroundColor: '#152a6b' });
     expect(screen.getByText('Tamam')).toHaveStyle({ color: '#ffffff', fontSize: 15 });
     expect(screen.queryByText('Vazgeç')).toBeNull();
   });
@@ -236,11 +236,43 @@ describe('#1262 satır metinle büyür', () => {
     }
   });
 
-  it('KK2: sığmayan uzun ad alt satıra geçer, satır onunla uzar', () => {
+  it('KK2 (#1280 KK3): gerçek ekran genişliğinde (375) fontScale 3\'te sığmayan ad alt satıra geçer, satır onunla uzar', () => {
     render(<Sarici ilk={['kamp']} />);
     const satir = screen.getByTestId('gezi-turu-araba');
     const en = icGenislik();
-    // Dar ekranda (genişliğin yarısı) "Araba yolculuğu" fontScale 2'de iki satıra kırılır; satır tek satırlıktan uzun.
-    expect(dogal(satir, en / 2, 2)).toBeGreaterThan(dogal(satir, en, 2));
+    const ad = yerelCocuklar(satir).find((c) => (c.type as unknown) === 'Text') as Dugum;
+    const adEn = en - sayi(stil(yerelCocuklar(satir)[0]).width) - sayi(stil(satir).gap);
+    // Tek satırın model yüksekliği: Figtree 16 × 3 × 1,3. "Araba yolculuğu" 375 genişlikte fontScale 3'te en az iki satır.
+    const tekSatir = sayi(stil(ad).fontSize) * 3 * 1.3;
+    expect(dogal(ad, adEn, 3)).toBeGreaterThanOrEqual(tekSatir * 2);
+    expect(dogal(satir, en, 3)).toBeGreaterThanOrEqual(tekSatir * 2 + dikeyDolgu(stil(satir)));
+  });
+});
+
+describe('#1280 KK2 "Tamam" metinle büyür', () => {
+  const icGenislik = () => {
+    let kutu: Dugum | null = screen.getByTestId('gezi-turu-liste').parent;
+    while (kutu && stil(kutu).maxHeight === undefined) kutu = kutu.parent;
+    return EKRAN.genislik - yatayDolgu(stil(kutu as Dugum));
+  };
+
+  it('sabit yükseklik yok, en az 48 ve dikey dolgu; metin kesilmiyor', () => {
+    render(<Sarici ilk={['kamp']} />);
+    const st = stil(screen.getByTestId('gezi-turu-tamam'));
+    expect(st.height).toBeUndefined();
+    expect(st.minHeight).toBe(48);
+    expect(sayi(st.paddingVertical)).toBeGreaterThan(0);
+    expect(screen.getByText('Tamam').props.numberOfLines).toBeUndefined();
+  });
+
+  it('fontScale 1\'de 48; fontScale 3\'te 48\'den uzun ve metnin tamamını dolguyla taşıyor', () => {
+    render(<Sarici ilk={['kamp']} />);
+    const tamam = screen.getByTestId('gezi-turu-tamam');
+    const metinDugum = screen.getByText('Tamam') as unknown as Dugum;
+    const en = icGenislik();
+    expect(dogal(tamam, en, 1)).toBe(48);
+    const buyuk = dogal(tamam, en, 3);
+    expect(buyuk).toBeGreaterThan(48);
+    expect(buyuk).toBeGreaterThanOrEqual(dogal(metinDugum, en, 3) + dikeyDolgu(stil(tamam)));
   });
 });
