@@ -102,7 +102,8 @@ describe('#1285 KK8b bölge seçici satırları', () => {
 
   it('KK8 çip sırası kanvastaki gibi (Yemek, Kahve, Tarih, Doğa, Çarşı), yalnız dolu kategoriler', () => {
     expect(v40CipSirasi(['doga', 'yemek', 'tarih', 'carsi', 'tatli_kahve'])).toEqual(['yemek', 'tatli_kahve', 'tarih', 'doga', 'carsi']);
-    expect(v40CipSirasi(['doga', 'manzara', 'yemek'])).toEqual(['yemek', 'doga', 'manzara']);
+    // Ürün kararı 3: çipi olmayan kategori (Manzara) çip olmaz; yalnız "Hepsi"de görünür.
+    expect(v40CipSirasi(['doga', 'manzara', 'yemek'])).toEqual(['yemek', 'doga']);
   });
 });
 

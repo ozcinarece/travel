@@ -382,17 +382,25 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     expect(screen.getByTestId('satir-ChIJ-il-1')).toBeTruthy();
   });
 
-  it('KK3: elle gezinince liste alana iner; seçicide "Tüm {il}" geri döndürür (#1285 KK8: "Bu alanda · N" hapı yok)', async () => {
+  it('KK3: elle gezinince "Bu alanda · N" (bugünkü hâliyle, #1285 Ürün kararı 2), liste alana iner; seçicide "Tüm {il}" geri döndürür', async () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
     await hapBekle();
-    fireEvent.press(screen.getByTestId('harita-elle'));
     expect(screen.queryByTestId('bolge-alan')).toBeNull();
+    fireEvent.press(screen.getByTestId('harita-elle'));
+    expect(screen.getByText('Bu alanda · 1')).toBeTruthy();
+    // "Bu alanda" yalnız bilgi: düğme rolü yok.
+    expect(screen.getByTestId('bolge-alan').props.accessibilityRole).toBeUndefined();
+    // v40'ta bölge hapları yine yok: yalnız "Bu alanda".
+    expect(screen.queryByTestId('bolge-tum')).toBeNull();
     expect(screen.getByTestId('satir-ChIJ-il-1')).toBeTruthy();
     expect(screen.queryByTestId('satir-ChIJ-il-2')).toBeNull();
     seciciAc();
+    // Elle gezinmede hiçbir bölge seçili değil (tik yok).
+    expect(screen.queryByTestId('v40-secici-tik')).toBeNull();
     fireEvent.press(screen.getByTestId('v40-secici-tum'));
+    expect(screen.queryByText('Bu alanda · 1')).toBeNull();
     expect(screen.getByTestId('satir-ChIJ-il-2')).toBeTruthy();
   });
 

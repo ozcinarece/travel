@@ -329,12 +329,10 @@ export function v40AramaMetni(bolgeAdi: string): string {
 
 /**
  * KK8 (kanvas `Harita_v40_Genel`): üst alandaki kategori çiplerinin sırası — Hepsi, Yemek, Kahve, Tarih, Doğa, Çarşı. Yalnız dolu
- * kategoriler (bugünkü sekmelerle aynı kural). Kanvasta çipi olmayan Müze, Aktivite ve Manzara (doluysa) sona eklenir: süzme
- * yeteneği kaybolmasın (tasarım bekliyor).
+ * kategoriler (bugünkü sekmelerle aynı kural). Ürün kararı 3: çipi olmayan kategoriler (Müze, Aktivite, Manzara) yalnız "Hepsi"de
+ * görünür; yeni çip eklenmez (tasarım bekliyor).
  */
-const CIP_SIRASI: readonly IlKategori[] = ['yemek', 'tatli_kahve', 'tarih', 'doga', 'carsi', 'muze', 'aktivite', 'manzara'];
+const CIP_SIRASI: readonly IlKategori[] = ['yemek', 'tatli_kahve', 'tarih', 'doga', 'carsi'];
 export function v40CipSirasi(dolu: readonly IlKategori[]): IlKategori[] {
   return CIP_SIRASI.filter((k) => dolu.includes(k));
 }
-/** Kanvasta ikonu çizili çipler (diğerleri ikonsuz, "Hepsi" gibi). */
-export const V40_CIP_IKONLU: ReadonlySet<IlKategori> = new Set(['yemek', 'tatli_kahve', 'tarih', 'doga', 'carsi']);

@@ -1023,10 +1023,11 @@ export function HaritaListe(p: Props) {
           </View>
         ) : null}
         {/* Kanvas `Harita_v33_Buyuk`: 34 pt hap, köşe 17, 14 px; beyaz, gölge 0 1 4 %16; seçili Lacivert dolgu, beyaz 800; aralık 8.
-            #1285 KK8: v40 üst alanında bölge hapları yok (yerine bölge seçici hapı). */}
-        {v40Ust ? null : (
+            #1285 KK8: v40 üst alanında bölge hapları yok (yerine bölge seçici hapı). Ürün kararı 2: elle gezinmedeki "Bu alanda · N"
+            hapı bugünkü görünümü ve davranışıyla kalır (v40'a uyarlanmaz; tasarım bekliyor). */}
+        {v40Ust && !elle ? null : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={t('kesfet.v18.bolgeler')} style={s.hapKaydir} contentContainerStyle={s.hapSatir} keyboardShouldPersistTaps="handled">
-          {haplar.map((h) => {
+          {(v40Ust ? haplar.filter((h) => h.id === 'alan') : haplar).map((h) => {
             const secili = h.id === 'alan' ? elle : !elle && h.id === seciliBolge;
             // "Bu alanda · N" yalnız bilgi (dokununca bir şey olmaz): düğme rolü ve seçim durumu okunmaz.
             if (h.id === 'alan')
@@ -1070,7 +1071,7 @@ export function HaritaListe(p: Props) {
         govde={govde}
       />
       {v40Ust && seciciAcik && seciciSatirlari ? (
-        <BolgeSeciciSayfa tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
+        <BolgeSeciciSayfa tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={elle ? null : seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
       ) : null}
     </View>
   );

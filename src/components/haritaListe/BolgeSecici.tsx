@@ -8,7 +8,7 @@ import Svg, { Path } from 'react-native-svg';
 import { CekilenSayfa, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import { V37_GLIFLER } from '@/features/yerler/haritaV37';
-import { V40_CIP_IKONLU, v40Gorunumu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
+import { v40Gorunumu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
 import { haritaV40, ustAlanV40 as u } from '@/theme';
@@ -54,8 +54,8 @@ export function KategoriCipleri({ kategoriler, secili, onSec }: { kategoriler: r
 }
 
 function Cip({ id, kategori, baslik, secili, onPress }: { id: string; kategori?: IlKategori; baslik: string; secili: boolean; onPress: () => void }) {
-  const ikonlu = !!kategori && V40_CIP_IKONLU.has(kategori);
   const g = kategori ? v40Gorunumu(kategori) : null;
+  const ikonlu = !!g;
   return (
     <Pressable
       testID={`v40-cip-${id}`}
@@ -83,7 +83,7 @@ function Cip({ id, kategori, baslik, secili, onPress }: { id: string; kategori?:
  * harita bölgeye yakınlaşır); ✕, perdeye dokunma ya da aşağı çekme kapatır. Perde haritayı ve liste sayfasını örter; üst alan
  * (hap açık hali) perdenin üstünde kalır (`HaritaListe` sırası).
  */
-export function BolgeSeciciSayfa({ tum, bolgeler, secili, onSec, onKapat }: { tum: BolgeSeciciSatiri | null; bolgeler: readonly BolgeSeciciSatiri[]; secili: string; onSec: (s: BolgeSeciciSatiri) => void; onKapat: () => void }) {
+export function BolgeSeciciSayfa({ tum, bolgeler, secili, onSec, onKapat }: { tum: BolgeSeciciSatiri | null; bolgeler: readonly BolgeSeciciSatiri[]; secili: string | null; onSec: (s: BolgeSeciciSatiri) => void; onKapat: () => void }) {
   return (
     <View style={s.kok} testID="v40-bolge-secici">
       <Pressable testID="v40-secici-perde" style={s.perde} onPress={onKapat} accessibilityLabel={t('kesfet.v40.perdeKapat')} />
