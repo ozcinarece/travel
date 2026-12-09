@@ -517,18 +517,20 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     };
     // #1287 KK1 (#1269 KK3): yalnız ekran görüntüsü değil, sığma ölçülür. 390×844'te günün her işaretçisinin DOM kutusunun alt
     // kenarı (`top + height`) alt sayfanın (`AltSayfa`, `alt-sayfa`) üstünden yukarıda olmalı. Günün işaretçisi: soluk olmayan
-    // (diğer günlerin pinleri `SOLUK_PIN` opaklığıyla çizilir; program haritaVerisi KK5). Maps JS yüklenmezse (anahtar yok,
-    // "Harita yüklenemedi" kutusu) adım atlanır ve sebebini yazar.
+    // (diğer günlerin pinleri `SOLUK_PIN` opaklığıyla çizilir; program haritaVerisi KK5). #1296 KK1: yalnız durak ve otel pinleri
+    // ölçülür (`Harita.web` `harita-pin`); gün hapı ve bacak hapları da `AdvancedMarker` ama ölçüme girmez. #1296 KK2: adım yalnız
+    // "Harita yüklenemedi" kutusunda atlanır; harita yüklendiği halde 15 sn'de pin yoksa hata verir.
     await k.adim('4-plan', 'Gün haritası (1. gün, rota çizgisi, işaretçiler sayfanın üstünde)', async () => {
       await genelBakisa();
       const gun1 = gunKarti(1);
       await k.olc(() => gun1.tap(), () => bekle(2_500));
-      const isaretci = page.locator('gmp-advanced-marker');
+      const isaretci = page.locator('gmp-advanced-marker').filter({ has: page.getByTestId('harita-pin') });
       const yuklenemedi = page.getByText(tr.harita.yuklenemedi, { exact: true }).filter({ visible: true });
       // Gizli sekmelerdeki haritaların (Yer ekle) işaretçileri DOM'da kalır; yalnız görünenler bekleniyor ve ölçülüyor (boyutsuz olan sayılmaz).
       if (!(await isaretci.filter({ visible: true }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false))) {
-        const sebep = (await yuklenemedi.count()) > 0 ? '"Harita yüklenemedi" kutusu' : '15 sn içinde işaretçi yok';
-        throw new Atla(`harita yüklenmedi (${sebep}); sığma ölçülemedi`);
+        if ((await yuklenemedi.count()) > 0) throw new Atla('harita yüklenmedi ("Harita yüklenemedi" kutusu); sığma ölçülemedi');
+        const kap = await page.getByTestId('harita-kap').filter({ visible: true }).count();
+        throw new Error(`gün haritasında 15 sn içinde hiç durak ya da otel pini yok ("Harita yüklenemedi" kutusu yok; harita kabı ${kap > 0 ? 'var' : 'yok'})`);
       }
       // Kamera sığdırması ve sayfa yerine otursun.
       await bekle(1_500);
@@ -536,6 +538,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       if (sayfaUst === undefined) throw new Error('gün haritasında alt sayfa (durak listesi) yok');
       const kutular = await isaretci.evaluateAll((els) =>
         els.flatMap((el) => {
+          if (!el.querySelector('[data-testid="harita-pin"]')) return [];
           const r = el.getBoundingClientRect();
           if (r.width === 0 || r.height === 0) return [];
           // Başka günün (soluk) pini: opaklık sarmalayıcısı (`Harita.web` `isaretciOpakligi`, işaretçinin ilk alt öğe zinciri)
@@ -548,7 +551,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
           return soluk ? [] : [{ ust: r.top, alt: r.top + r.height }];
         }),
       );
-      if (kutular.length === 0) throw new Error('günün işaretçisi yok (hepsi soluk ya da boyutsuz)');
+      if (kutular.length === 0) throw new Error('günün durak ya da otel pini yok (hepsi soluk ya da boyutsuz)');
       const tasan = kutular.filter((b) => b.alt >= sayfaUst);
       const enAlt = Math.round(Math.max(...kutular.map((b) => b.alt)));
       if (tasan.length > 0) throw new Error(`${kutular.length} işaretçinin ${tasan.length}'i alt sayfanın altında kaldı (en alt ${enAlt} ≥ sayfa üstü ${Math.round(sayfaUst)})`);
