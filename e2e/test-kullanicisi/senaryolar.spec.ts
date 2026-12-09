@@ -396,7 +396,8 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     // bölgenin kadrajında). İşaretler `Harita.web` `e2eIsareti`: `harita-oneri-{biçim}-{place_id}`. Kimlikler kayda yazılmaz.
     // #1309 KK1 (#1285 KK3 "kadrajdaki liste"): yalnız işareti o anki harita kadrajında (kutunun içinde, çizilmiş) olan öneriler
     // karşılaştırılır. İşareti kadraj dışında olan öneri `eksik` sayılmaz, ayrıca sayılır. Hiç işareti olmayan (ya da kutunun
-    // içinde boyutsuz kalan) öneri `eksik`tir. Kayda yalnız sayılar yazılır.
+    // içinde boyutsuz kalan) öneri `eksik`tir. Kadraj = harita kutusu: alt sayfanın örttüğü işaret de kadrajda sayılır. Kayda yalnız
+    // sayılar yazılır.
     await k.adim('3-harita', 'Liste = nokta + pin', async () => {
       const kimlikler = await listeKimlikleri(sayfa.getByTestId('v33-liste').filter({ visible: true }).first());
       if (kimlikler.length === 0) throw new Error('alt sayfanın listesinde satır yok');
@@ -433,8 +434,9 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
         } else if (disarida.has(id)) kadrajDisi += 1;
         else eksik += 1;
       }
+      const domdaYok = kimlikler.filter((id) => !isaretler.some((i) => i.t.endsWith(`-${id}`))).length;
       const dokum = `kadrajda ${kadrajda}, kadraj dışı ${kadrajDisi}; pin ${say.pin}, nokta ${say.nokta}, listende ${say.listende}`;
-      if (eksik > 0) throw new Error(`listedeki ${kimlikler.length} önerinin ${eksik} tanesinin haritada işareti yok (${dokum})`);
+      if (eksik > 0) throw new Error(`listedeki ${kimlikler.length} önerinin ${eksik} tanesinin haritada işareti yok (${dokum}; ${domdaYok} tanesi DOM'da hiç yok)`);
       if (kadrajda === 0) throw new Error(`listedeki ${kimlikler.length} önerinin hiçbiri kadrajda değil (${dokum})`);
       return `liste ${kimlikler.length} öneri: ${dokum}; haritada kadrajdaki öneri işareti ${bicimi.size}`;
     });

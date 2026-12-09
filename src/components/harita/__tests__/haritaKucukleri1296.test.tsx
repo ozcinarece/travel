@@ -293,7 +293,9 @@ describe('#1285 (#1299 senaryo 3): v40 öneri işaretleri e2e sayımı için iş
   });
 });
 
-/** #1309 KK2: e2e işareti haritadaki öneri süzgeciyle (`v40OneriIsaretleri`, #1285 KK3 sayımı) aynı kümeyi işaretler. */
+/** #1309 KK2: e2e işareti haritadaki öneri süzgeciyle (`v40OneriIsaretleri`, #1285 KK3 sayımı) aynı kümeyi işaretler. Birleşimler
+ *  bugün iki işlevin baktığı alanlarla (`tur`, kimlik öneki, `v40Bicim`) ve `secili` ile kurulur; başka bir alana bağlı yeni koşul
+ *  eklenirse bu listeye de eklenmeli. */
 describe('#1309 KK2 · e2e öneri işareti ile öneri süzgeci aynı küme', () => {
   it('bütün tür × kimlik öneki × v40 biçimi × seçili birleşimlerinde `harita-oneri-` işaretliler = `v40OneriIsaretleri`', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
