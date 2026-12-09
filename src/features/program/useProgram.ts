@@ -44,7 +44,7 @@ export type GunProgrami = {
   bitisOtel: Konum | null;
 };
 
-export function useGunProgrami(secenek: {
+export type GunProgramiSecenegi = {
   seyahat: Seyahat | undefined;
   gun: Gun | undefined;
   duraklar: Durak[];
@@ -57,40 +57,52 @@ export function useGunProgrami(secenek: {
   uclar: GunUcNoktalari;
   /** #140 KK1: saatli hafif yerler (place_id → periyotlar); varsa açılışı bekleyen durakta sebepli boşluk. */
   saatler?: Record<string, { periyotlar?: Periyot[] | null }>;
-}): GunProgrami | null {
+};
+
+/**
+ * Bir günün programı (kancasız). #1254: Plan sekmesinin gün kartı da gün ekranının üst satırıyla ("09:00 – 13:31") aynı hesabı
+ * buradan alır; aynı gün için iki ekranda iki ayrı saat çıkmaz.
+ */
+export function gunProgramiHesapla(secenek: GunProgramiSecenegi): GunProgrami | null {
   const { seyahat, gun, duraklar, mekanlar, yuruyus, an, buradaId, uclar, saatler } = secenek;
-  return useMemo(() => {
-    if (!seyahat || !gun) return null;
-    const otel = uclar.baslangic ? { lat: uclar.baslangic.lat, lng: uclar.baslangic.lng } : null;
-    const bitisOtel = uclar.bitis ? { lat: uclar.bitis.lat, lng: uclar.bitis.lng } : null;
-    const uc = {
-      otel,
-      bitisOtel,
-      otelKey: uclar.baslangic?.key,
-      bitisKey: uclar.bitis?.key,
-      acilis: saatler ? (key: string) => saatler[key]?.periyotlar : undefined,
-      haftaGunu: gun.date ? googleGunu(haftaGunu(gun.date)) : null,
-    };
-    const bugun = !!gun.date && gun.date === yerelTarih(an, seyahat.tz);
-    const simdiDk = bugun ? yerelSaatDk(an, seyahat.tz) : null;
-    const mekanIle = new Map(mekanlar.map((m) => [m.id, m]));
-    const yap = (tamamlanmayla: boolean): ProgramDuragi[] =>
-      gunDuraklari(gun, duraklar)
-        .map((d) => ({ d, m: mekanIle.get(d.place_ref) }))
-        .filter((x): x is { d: Durak; m: Mekan } => !!x.m)
-        .map(({ d, m }) => ({
-          id: d.id,
-          key: m.place_id,
-          konum: konumu(m),
-          dakika: d.minutes,
-          tamamlandiDk: tamamlanmayla && d.completed_at ? yerelSaatDk(new Date(d.completed_at), seyahat.tz) : null,
-          skipped: d.skipped,
-          gezilmedi: tamamlanmayla && gezilmediMi(d),
-        }));
-    const baslangic = saatKisa(gun.start_time, saatKisa(seyahat.day_start, '09:00'));
-    const plan = programHesapla({ baslangic, duraklar: yap(false), ...uc, yuruyus, simdiDk: null });
-    const canli = programHesapla({ baslangic, duraklar: yap(true), ...uc, yuruyus, simdiDk, buradaId: buradaId ?? null });
-    const cubuk = simdiDk !== null ? miniCubuk(plan, canli, simdiDk, buradaId ?? null) : null;
-    return { gun, bugun, simdiDk, plan, canli, cubuk, otel, bitisOtel };
-  }, [seyahat, gun, duraklar, mekanlar, yuruyus, an, buradaId, uclar, saatler]);
+  if (!seyahat || !gun) return null;
+  const otel = uclar.baslangic ? { lat: uclar.baslangic.lat, lng: uclar.baslangic.lng } : null;
+  const bitisOtel = uclar.bitis ? { lat: uclar.bitis.lat, lng: uclar.bitis.lng } : null;
+  const uc = {
+    otel,
+    bitisOtel,
+    otelKey: uclar.baslangic?.key,
+    bitisKey: uclar.bitis?.key,
+    acilis: saatler ? (key: string) => saatler[key]?.periyotlar : undefined,
+    haftaGunu: gun.date ? googleGunu(haftaGunu(gun.date)) : null,
+  };
+  const bugun = !!gun.date && gun.date === yerelTarih(an, seyahat.tz);
+  const simdiDk = bugun ? yerelSaatDk(an, seyahat.tz) : null;
+  const mekanIle = new Map(mekanlar.map((m) => [m.id, m]));
+  const yap = (tamamlanmayla: boolean): ProgramDuragi[] =>
+    gunDuraklari(gun, duraklar)
+      .map((d) => ({ d, m: mekanIle.get(d.place_ref) }))
+      .filter((x): x is { d: Durak; m: Mekan } => !!x.m)
+      .map(({ d, m }) => ({
+        id: d.id,
+        key: m.place_id,
+        konum: konumu(m),
+        dakika: d.minutes,
+        tamamlandiDk: tamamlanmayla && d.completed_at ? yerelSaatDk(new Date(d.completed_at), seyahat.tz) : null,
+        skipped: d.skipped,
+        gezilmedi: tamamlanmayla && gezilmediMi(d),
+      }));
+  const baslangic = saatKisa(gun.start_time, saatKisa(seyahat.day_start, '09:00'));
+  const plan = programHesapla({ baslangic, duraklar: yap(false), ...uc, yuruyus, simdiDk: null });
+  const canli = programHesapla({ baslangic, duraklar: yap(true), ...uc, yuruyus, simdiDk, buradaId: buradaId ?? null });
+  const cubuk = simdiDk !== null ? miniCubuk(plan, canli, simdiDk, buradaId ?? null) : null;
+  return { gun, bugun, simdiDk, plan, canli, cubuk, otel, bitisOtel };
+}
+
+export function useGunProgrami(secenek: GunProgramiSecenegi): GunProgrami | null {
+  const { seyahat, gun, duraklar, mekanlar, yuruyus, an, buradaId, uclar, saatler } = secenek;
+  return useMemo(
+    () => gunProgramiHesapla({ seyahat, gun, duraklar, mekanlar, yuruyus, an, buradaId, uclar, saatler }),
+    [seyahat, gun, duraklar, mekanlar, yuruyus, an, buradaId, uclar, saatler],
+  );
 }

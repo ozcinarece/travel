@@ -56,6 +56,23 @@ export function kestirimTaksiSn(a: Konum, b: Konum): number {
   return yolTaksiSn(mesafeM(a, b) * 1.4);
 }
 
+/** #1254: gün programındaki araç tahmininde şehir içi sayılan yol uzunluğu (metre); bu kadarı ÷ 25 km/sa, kalanı ÷ 60 km/sa. */
+export const SEHIR_ICI_YOL_M = 5_000;
+const SEHIR_DISI_KMSA = 60;
+
+/**
+ * #1254: gün programında (Plan gün kartı, gün ekranının saatleri, bacak hapı ve seçicisi) gerçek araç süresi gelmeden kullanılan
+ * yedek: kuş uçuşu × 1,4 yol; ilk 5 km ÷ 25 km/sa, kalanı ÷ 60 km/sa + 3 dk. `kestirimTaksiSn` yolun tamamını şehir içi hızla
+ * sayıyor; şehir dışı günde (Bolu: Gölcük, Abant) gün iki katı uzun görünüyordu (Plan "9 / 8 sa", gün ekranı 16:11 → gerçek
+ * yol gelince 13:31). Şehir içi (≤ 5 km yol) bacakta ikisi aynı. "Planı kur"un gün bölüşümü `kestirimTaksiSn`le kalır.
+ */
+export function kestirimAracSn(a: Konum, b: Konum): number {
+  const m = mesafeM(a, b) * 1.4;
+  const ici = Math.min(m, SEHIR_ICI_YOL_M);
+  const disi = Math.max(0, m - SEHIR_ICI_YOL_M);
+  return ici / (25_000 / 3600) + disi / ((SEHIR_DISI_KMSA * 1000) / 3600) + 180;
+}
+
 /** #101 KK1: kullanıcının bacak için elle seçimi; yoksa otomatik (40 dk kuralı). v2: 'toplu'. */
 export type BacakSecimi = 'yurume' | 'araba';
 
@@ -68,7 +85,7 @@ export type BacakKaynagi = (a: Konum, b: Konum) => BacakSuresi;
  * Elle seçilen bacak otomatik değişmez; seçim çift bazlı saklandığından çift bozulunca `secim` gelmez → otomatik.
  */
 export function bacakModu(a: Konum, b: Konum, bacak: BacakSuresi): { mod: 'yuruyus' | 'taksi'; sn: number; kestirim: boolean } {
-  const taksi = () => (bacak.taksiSn !== null ? { mod: 'taksi' as const, sn: bacak.taksiSn, kestirim: bacak.kestirim } : { mod: 'taksi' as const, sn: kestirimTaksiSn(a, b), kestirim: true });
+  const taksi = () => (bacak.taksiSn !== null ? { mod: 'taksi' as const, sn: bacak.taksiSn, kestirim: bacak.kestirim } : { mod: 'taksi' as const, sn: kestirimAracSn(a, b), kestirim: true });
   if (bacak.secim === 'yurume') return { mod: 'yuruyus', sn: bacak.yuruyusSn, kestirim: bacak.kestirim };
   if (bacak.secim === 'araba') return taksi();
   if (bacak.yuruyusSn <= TAKSI_ESIGI_SN) return { mod: 'yuruyus', sn: bacak.yuruyusSn, kestirim: bacak.kestirim };

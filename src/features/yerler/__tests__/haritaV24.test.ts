@@ -476,7 +476,8 @@ describe('KK6 · satır metni', () => {
   it('"kategori · otele X km · ~Y dk" — kuş uçuşu, tahmin modeli (40 dk üstü araç)', () => {
     expect(satirAltMetni('Yemek', { lat: 40.738, lng: 31.605 }, OTEL, null)).toMatch(/^Yemek · otele \d{3} m · ~\d dk$/);
     expect(satirAltMetni('Yemek', { lat: 40.745, lng: 31.607 }, OTEL, null)).toMatch(/^Yemek · otele 1 km · ~\d+ dk$/);
-    expect(satirAltMetni('Doğa', { lat: 40.61, lng: 31.28 }, OTEL, null)).toMatch(/^Doğa · otele 31 km · ~1 sa \d+ dk$/);
+    // #1254: şehir dışı araç tahmini (ilk 5 km ÷ 25 km/sa, kalanı ÷ 60 km/sa) — eskiden yolun tamamı şehir içi hızla, ~1 sa 46 dk.
+    expect(satirAltMetni('Doğa', { lat: 40.61, lng: 31.28 }, OTEL, null)).toMatch(/^Doğa · otele 31 km · ~5\d dk$/);
   });
   it('otel yoksa "merkeze X km", süre yok; konum yoksa yalnız kategori', () => {
     expect(satirAltMetni('Doğa', { lat: 40.66, lng: 31.63 }, null, MERKEZ)).toBe('Doğa · merkeze 9 km');

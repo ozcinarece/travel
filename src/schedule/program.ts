@@ -4,6 +4,7 @@
 // KK10: yürüyüş süresi önbellekte yoksa kestirim kullanılır ve satır `kestirim` olarak işaretlenir.
 // #140 KK1: yuvarlama yok — her varış = önceki bitiş + yol süresi (hapta görünen dakika). Boşluk yalnız sebebiyle: mekan
 // varıştan sonra (en çok `ACILIS_BEKLEME_DK` içinde) açılıyorsa varış açılışa kayar ve satır "N dk serbest · HH:MM'de açılıyor" der.
+import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
 
 import { acilisDurumu, type Periyot } from './acilis';
@@ -119,8 +120,8 @@ export function programHesapla(secenek: {
     const yuruyusSn = c ? c.sn : kestirimYuruyusSn(aKonum, bKonum);
     const m = bacakModu(aKonum, bKonum, { yuruyusSn, taksiSn: c?.taksi?.sn ?? null, kestirim: !c, secim: c?.secim ?? null });
     if (m.mod === 'taksi') {
-      // Araç mesafesi: gerçek varsa o; yoksa kuş uçuşu × 1,4.
-      const metre = c?.taksi?.m ?? Math.round(((m.sn - 180) * 25_000) / 3600);
+      // Araç mesafesi: gerçek varsa o; yoksa kuş uçuşu × 1,4 (`kestirimAracSn`in yolu).
+      const metre = c?.taksi?.m ?? Math.round(mesafeM(aKonum, bKonum) * 1.4);
       return { sn: m.sn, m: Math.max(0, metre), kestirim: m.kestirim, mod: 'taksi' };
     }
     return c ? { sn: c.sn, m: c.m, kestirim: false, mod: 'yuruyus' } : { sn: yuruyusSn, m: Math.round((yuruyusSn * 4500) / 3600 / 1.3), kestirim: true, mod: 'yuruyus' };
