@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { AppState, type AppStateStatus, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { GrupPenceresi } from '@/components/davet/GrupPenceresi';
 import { KatilimSayfasi } from '@/components/davet/KatilimSayfasi';
@@ -386,12 +386,13 @@ function ProgramSekmesi({
     [],
   );
   // #1234 KK6: gün haritası ve gün detayı seçili günün sıra bandını da gösterir; genel bakış yalnız eylem hatasını.
-  const hata = eylemHata ?? (gun && siraHataGunleri.has(gun.id) ? t('program.hata') : null);
+  // #1261 KK2: sıra bandı kendi metniyle (`program.siraHata`: kendiliğinden yeniden denenir); eylem hataları `program.hata`.
+  const hata = eylemHata ?? (gun && siraHataGunleri.has(gun.id) ? t('program.siraHata') : null);
   // #1241 KK2 · #1246 KK3: ekranda gerçekten görünen bant duyurulur. Genel bakış yalnız eylem hatasını gösterir (seçili günün
-  // sıra bandı orada görünmez, duyurulmaz). Bant çıkınca, metni değişince ya da yeni bir eylem hatası düşünce (metin aynı olsa da)
-  // bir kez; eylem hatası temizlenip altındaki sıra bandı görünür kalırsa yeniden duyurulmaz.
+  // sıra bandı orada görünmez, duyurulmaz). Bant çıkınca ya da yeni bir eylem hatası düşünce (metin aynı olsa da) bir kez; eylem
+  // hatası temizlenip altındaki sıra bandı görünür kalırsa yeniden duyurulmaz (#1261: metinler artık farklı, anahtar metne bakmaz).
   const gorunenHata = harita || (gunDetayi && gun) ? hata : eylemHata;
-  useOlayDuyurusu(gorunenHata, `${gorunenHata ?? ''}#${eylemHataOlayi}`);
+  useOlayDuyurusu(gorunenHata, `${gorunenHata ? 1 : 0}#${eylemHataOlayi}`);
   // KK5 (#667) · #873 KK6: Çıkar'ın 5 sn'lik Geri al süresinde durak listede ve haritada gizli: pin, rota çizgisi, gezi kartı ve
   // konum çizgisi onsuz anlatılır; Geri al'da geri gelir.
   const geriAlinabilir = useGeriAlinabilirDurakKaldir(seyahat.id, () => eylemHatasi(t('listem.hata')));
@@ -565,6 +566,74 @@ function ProgramSekmesi({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bantAcik, harita, gun?.id, gun?.order_manual, verisi.matrisYukleniyor, bantSiraImzasi, bantKonumImzasi, seciliUclar.baslangic?.key, seciliUclar.bitis?.key]);
 
+  /** #1261: bir günün otomatik sıra yazımı (hedef sıranın anahtarları, gerekçe imzası için önceki/yeni dizi). */
+  type SiraYazimi = {
+    gunId: string;
+    imza: string;
+    /** Yazımın hesaplandığı andaki duraklar (kimlik, atlanma, sıra anahtarı); değiştiyse saklanan yazım eskimiştir. */
+    durakImzasi: string;
+    guncellemeler: { id: string; order_key: string }[];
+    oncekiDizi: { place_ref: string; order_key: string }[];
+    yeniDizi: { place_ref: string; order_key: string }[];
+  };
+  const durakImzasi = gunDurak.map((d) => `${d.id}:${d.skipped}:${d.order_key}`).join(',');
+  /** #1261 KK1: düşen son sıra yazımı (güne göre); liste görünümünde (matris yok) yeniden deneme bunu gönderir. */
+  const dusenSira = useRef(new Map<string, SiraYazimi>());
+  const siraYazimiHazirla = (gunId: string, hedef: string[], imza: string): SiraYazimi => {
+    let onceki: string | undefined;
+    const guncellemeler = [...hedef, ...gunDurak.filter((d) => d.skipped).map((d) => d.id)].map((id) => {
+      const k = arasindaAnahtar(onceki, undefined);
+      onceki = k;
+      return { id, order_key: k };
+    });
+    // #1071: otomatik sıra kullanıcı düzenlemesi değil; "neden bu gün" satırı kalır.
+    // #1184 KK4: imza yalnız yazım başarıyla bitince taşınır; yazım hata verirse eski imza kalır, satır düşmez.
+    const yeniAnahtar = new Map(guncellemeler.map((u) => [u.id, u.order_key]));
+    return {
+      gunId,
+      imza,
+      durakImzasi,
+      guncellemeler,
+      oncekiDizi: gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: d.order_key })),
+      yeniDizi: gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key })),
+    };
+  };
+  /** Sıra yazımını gönderir. Aynı imza yazılmışsa ya da yazılmaktaysa gönderilmez (#1194). */
+  const siraYazimiGonder = (y: SiraYazimi) => {
+    const { gunId, imza } = y;
+    if (sonYazilan.current === imza || siraYaziliyor.current === imza) return;
+    siraYaziliyor.current = imza;
+    // #1194 KK4: sıra tek RPC ile yazılır. `sonYazilan` yalnız başarıda güncellenir; hata olursa sıra eskide kalır,
+    // hata bandı çıkar; bir sonraki değişiklik ya da ön plana dönüş / bağlantının gelmesi (#1261 KK1) yazımı yeniden dener.
+    // Gerekçe imzası #1184'teki gibi `otomatikSiraYaz`la taşınır.
+    otomatikSiraYaz(
+      () =>
+        siraYaz.mutateAsync({
+          gunId,
+          sira: y.guncellemeler,
+          yazilinca: () => {
+            sonYazilan.current = imza;
+            dusenSira.current.delete(gunId);
+            // #1206 KK1 · #1234 KK6: yalnız bu günün başarısız sıra yazımının bandı kalkar; eylem hatası ve başka günün bandı kalır.
+            siraHatasiKaldir(gunId);
+          },
+        }),
+      seyahat.id,
+      gunId,
+      y.oncekiDizi,
+      y.yeniDizi,
+    )
+      .catch(() => {
+        // #1246 KK5: yazım sürerken gün elle sıraya geçtiyse (sürükle-bırak) bu sıra artık geçersiz; bant geri gelmez.
+        if (qc.getQueryData<Gun[]>(['gunler', seyahat.id])?.find((g) => g.id === gunId)?.order_manual) return;
+        dusenSira.current.set(gunId, y);
+        siraHatasiEkle(gunId);
+      })
+      .finally(() => {
+        if (siraYaziliyor.current === imza) siraYaziliyor.current = '';
+      });
+  };
+
   useEffect(() => {
     if (!gun) return;
     const durum = siraDurumu();
@@ -577,49 +646,41 @@ function ProgramSekmesi({
       return;
     }
     if (durum === 'bekle') return;
-    const { hedef, imza } = durum;
-    if (sonYazilan.current === imza || siraYaziliyor.current === imza) return;
-    siraYaziliyor.current = imza;
-    let onceki: string | undefined;
-    const guncellemeler = [...hedef, ...gunDurak.filter((d) => d.skipped).map((d) => d.id)].map((id) => {
-      const k = arasindaAnahtar(onceki, undefined);
-      onceki = k;
-      return { id, order_key: k };
-    });
-    // #1071: otomatik sıra kullanıcı düzenlemesi değil; "neden bu gün" satırı kalır.
-    // #1184 KK4: imza yalnız yazım başarıyla bitince taşınır; yazım hata verirse eski imza kalır, satır düşmez.
-    const yeniAnahtar = new Map(guncellemeler.map((u) => [u.id, u.order_key]));
-    const gunId = gun.id;
-    const oncekiDizi = gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: d.order_key }));
-    const yeniDizi = gunDurak.map((d) => ({ place_ref: d.place_ref, order_key: yeniAnahtar.get(d.id) ?? d.order_key }));
-    // #1194 KK4: sıra tek RPC ile yazılır. `sonYazilan` yalnız başarıda güncellenir; hata olursa sıra eskide kalır,
-    // hata bandı çıkar, bir sonraki değişiklik yazımı yeniden dener. Gerekçe imzası #1184'teki gibi `otomatikSiraYaz`la taşınır.
-    otomatikSiraYaz(
-      () =>
-        siraYaz.mutateAsync({
-          gunId,
-          sira: guncellemeler,
-          yazilinca: () => {
-            sonYazilan.current = imza;
-            // #1206 KK1 · #1234 KK6: yalnız bu günün başarısız sıra yazımının bandı kalkar; eylem hatası ve başka günün bandı kalır.
-            siraHatasiKaldir(gunId);
-          },
-        }),
-      seyahat.id,
-      gunId,
-      oncekiDizi,
-      yeniDizi,
-    )
-      .catch(() => {
-        // #1246 KK5: yazım sürerken gün elle sıraya geçtiyse (sürükle-bırak) bu sıra artık geçersiz; bant geri gelmez.
-        if (qc.getQueryData<Gun[]>(['gunler', seyahat.id])?.find((g) => g.id === gunId)?.order_manual) return;
-        siraHatasiEkle(gunId);
-      })
-      .finally(() => {
-        if (siraYaziliyor.current === imza) siraYaziliyor.current = '';
-      });
+    siraYazimiGonder(siraYazimiHazirla(gun.id, durum.hedef, durum.imza));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [harita, gun?.id, gun?.order_manual, verisi.matrisYukleniyor, gunDurak.map((d) => `${d.id}:${d.skipped}`).join(','), seciliUclar.baslangic?.key, seciliUclar.bitis?.key]);
+
+  // #1261 KK1 · KK3: sıra bandı açıkken uygulama ön plana dönünce ya da bağlantı gelince o günün sırası bir kez yeniden yazılır
+  // (harita ve liste görünümünde). Haritada hedef yeniden hesaplanır; karar verilemiyorsa (liste, matris yükleniyor) düşen yazım,
+  // durakları o andan beri değişmediyse gönderilir (başka bir üyenin yeni sırası ezilmez, #1245). Başarıda bant kalkar (#1241).
+  const siraYenidenDene = useEffectEvent(() => {
+    if (!gun || !bantAcik) return;
+    const durum = siraDurumu();
+    if (durum === 'kaldir') {
+      siraHatasiKaldir(gun.id);
+      return;
+    }
+    if (durum !== 'bekle') {
+      siraYazimiGonder(siraYazimiHazirla(gun.id, durum.hedef, durum.imza));
+      return;
+    }
+    const dusen = dusenSira.current.get(gun.id);
+    if (dusen && dusen.durakImzasi === durakImzasi) siraYazimiGonder(dusen);
+  });
+  useEffect(() => {
+    let onceki: AppStateStatus = AppState.currentState;
+    const abonelik = AppState.addEventListener('change', (durum) => {
+      if (durum === 'active' && onceki !== 'active') siraYenidenDene();
+      onceki = durum;
+    });
+    return () => abonelik.remove();
+  }, []);
+  const cevrimdisi = useCevrimdisi();
+  const oncekiCevrimdisi = useRef(cevrimdisi);
+  useEffect(() => {
+    if (oncekiCevrimdisi.current && !cevrimdisi) siraYenidenDene();
+    oncekiCevrimdisi.current = cevrimdisi;
+  }, [cevrimdisi]);
 
   // #43 KK8: otomatik tamamlanma yazımı — planlanan bitişle, bir kez.
   const otomatikYazilan = useRef(new Set<string>());
@@ -1472,8 +1533,7 @@ function ProgramSekmesi({
   const sehirKapaklari = useSehirKapaklari();
   const guneEkleKanca = useGuneEkle(seyahat.id);
   const [aksamEklenenler, setAksamEklenenler] = useState<Set<string>>(() => new Set());
-  // #536 inceleme 5: çevrimdışıyken akşam satırlarının + düğmesi pasif.
-  const cevrimdisi = useCevrimdisi();
+  // #536 inceleme 5: çevrimdışıyken akşam satırlarının + düğmesi pasif (`cevrimdisi` yukarıda, #1261 sıra yeniden denemesiyle ortak).
   const planSatir = useMemo(() => planSatirlari(gunDurak, mekanIle, satirlar), [gunDurak, mekanIle, satirlar]);
   // #1071: "Planı kur"un kapalılık yüzünden bu güne aldığı yerlerin gerekçesi (bu cihazın belleğinde; gün değişince düşer).
   const nedenSurumu = useNedenBuGunSurumu();
