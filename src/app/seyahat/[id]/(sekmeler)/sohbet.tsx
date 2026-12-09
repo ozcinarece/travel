@@ -63,6 +63,7 @@ import {
   sohbetFotoSec,
   sohbetFotoSil,
   sohbetFotoYukle,
+  useGonderilemeyenler,
   useMesajGonder,
   useMesajlar,
   useMesajOkumalari,
@@ -73,6 +74,7 @@ import {
   useSohbetDegisiklikleri,
   useSohbetFotoAdresi,
   useSohbetOkundu,
+  useTekrarGonder,
   type SecilenFoto,
 } from '@/features/sohbet/sorgular';
 import { useHafifYerler } from '@/features/yerler/api';
@@ -112,7 +114,15 @@ export default function SohbetSekmesi() {
 
 type Acik = 'mekan' | 'oylama' | 'harcama' | 'grup' | null;
 
-function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { seyahat: Seyahat; uyeler: Uye[]; mesajlar: Mesaj[]; oylamalar: Oylama[]; seyahatGuncellendi: number }) {
+function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahatGuncellendi }: { seyahat: Seyahat; uyeler: Uye[]; mesajlar: Mesaj[]; oylamalar: Oylama[]; seyahatGuncellendi: number }) {
+  // #1291 KK1: gönderilemeyen mesajlar ("Gruba sor") zaman çizelgesinde kendi yerinde, "Gönderilemedi · Tekrar dene" balonuyla.
+  const gonderilemeyenler = useGonderilemeyenler(seyahat.id);
+  const tekrarGonder = useTekrarGonder(seyahat.id);
+  const gonderilemeyenIdleri = useMemo(() => new Set(gonderilemeyenler.map((g) => g.mesaj.id)), [gonderilemeyenler]);
+  const mesajlar = useMemo(
+    () => (gonderilemeyenler.length === 0 ? sunucuMesajlari : [...sunucuMesajlari, ...gonderilemeyenler.map((g) => g.mesaj)].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))),
+    [sunucuMesajlari, gonderilemeyenler],
+  );
   // #293 KK5: bağlantı yokken en üstte 23c şeridi; giriş kutusu ve gönder pasif (yazılan metin silinmez, gönderilmez).
   const cevrimdisi = useCevrimdisi();
   const { session } = useOturum();
@@ -384,6 +394,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     const m = item.mesaj;
     const benim = m.user_id === benId;
     const silindi = !!m.silindi_at;
+    const gonderilemedi = gonderilemeyenIdleri.has(m.id);
     let ek: ReactNode = null;
     if (m.tur === 'mekan' && m.place_id) {
       const b = yerBilgisi(m.place_id);
@@ -433,7 +444,8 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
           metin={fotoMu || yolKarti ? '' : m.metin}
           silindi={silindi}
           saat={saatMetni(m.created_at, seyahat.tz)}
-          okundu={benim && !silindi && okunduMu(m, okumalar.data ?? [], uyeIdleri, benId)}
+          okundu={benim && !silindi && !gonderilemedi && okunduMu(m, okumalar.data ?? [], uyeIdleri, benId)}
+          onTekrarDene={gonderilemedi ? () => tekrarGonder(m.id) : undefined}
           ek={ek}
           onUzunBas={benim && !silindi && !m.id.startsWith('gecici-') ? () => setMenuMesaj(m) : undefined}
           // #737 KK10 · #780 KK4: kartın tamamına dokununca yol ekranı; ekran okuyucu kartın özetini okur.

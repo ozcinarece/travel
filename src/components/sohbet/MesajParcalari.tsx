@@ -1,7 +1,7 @@
 // #184 KK1 · KK4 (kanvas 26): sohbetin parçaları — tarih ayracı, balon (benim mesajım sağda Gece, diğerleri solda beyaz + avatar ve
 // ad; altında saat ve kendi mesajımda "okundu"), gri ortalı sistem satırı ("Mert Kurşunlu Külliyesi'ni 2. güne taşıdı · Geri al").
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/ui/Avatar';
 import { t } from '@/i18n';
@@ -39,9 +39,14 @@ type BalonProps = {
    * ekran okuyucu ipucuna ve Tamam'a ayrı odaklanır, ipucuna uzun basmak silme menüsünü açmaz.
    */
   alt?: ReactNode;
+  /**
+   * #1291 KK1: gönderilemeyen mesaj — saat satırının yerinde "Gönderilemedi · Tekrar dene" (sohbetin sistem satırındaki
+   * "· Geri al" ile aynı dil: 11 pt ikincil metin + kalın Gece eylem). Balonun Pressable'ının dışında, kendi düğmesi.
+   */
+  onTekrarDene?: () => void;
 };
 
-export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, saat, okundu, ek, onUzunBas, onPress, ipucu, etiket, alt }: BalonProps) {
+export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, saat, okundu, ek, onUzunBas, onPress, ipucu, etiket, alt, onTekrarDene }: BalonProps) {
   const metinVar = silindi || metin.trim().length > 0;
   const govde = (
     <View style={[s.sutun, { alignItems: benim ? 'flex-end' : 'flex-start' }]}>
@@ -54,7 +59,7 @@ export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, 
         <Text style={[s.ad, { marginLeft: 2 }]}>{ad}</Text>
       ) : null}
       {!silindi ? ek : null}
-      <Text style={s.saat}>{okundu ? `${saat} · ${t('sohbet.okundu')}` : saat}</Text>
+      {onTekrarDene ? null : <Text style={s.saat}>{okundu ? `${saat} · ${t('sohbet.okundu')}` : saat}</Text>}
     </View>
   );
   const balon = (
@@ -76,12 +81,28 @@ export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, 
       )}
     </Pressable>
   );
-  if (!alt) return balon;
+  const altIcerik = onTekrarDene ? <GonderilemediSatiri onTekrarDene={onTekrarDene} /> : alt;
+  if (!altIcerik) return balon;
   // Görünüm aynı: saatin 4 px altında, balonla aynı hizada (diğerlerinde avatar 28 + 8 boşluk kadar içeride).
   return (
     <View style={s.altli}>
       {balon}
-      <View style={[s.alt, { alignItems: benim ? 'flex-end' : 'flex-start', paddingLeft: benim ? 0 : 36 }]}>{alt}</View>
+      <View style={[s.alt, { alignItems: benim ? 'flex-end' : 'flex-start', paddingLeft: benim ? 0 : 36 }]}>{altIcerik}</View>
+    </View>
+  );
+}
+
+/** #1291 KK1: "Gönderilemedi · Tekrar dene" — görününce ekran okuyucuya duyurulur (Android canlı bölge, iOS duyuru). */
+function GonderilemediSatiri({ onTekrarDene }: { onTekrarDene: () => void }) {
+  useEffect(() => {
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('sohbet.balonTekrarDeneEtiket'));
+  }, []);
+  return (
+    <View testID="sohbet-gonderilemedi" style={s.hataSatir} accessibilityLiveRegion="polite">
+      <Text style={s.saat}>{`${t('sohbet.balonGonderilemedi')} · `}</Text>
+      <Pressable testID="sohbet-tekrar-dene" accessibilityRole="button" accessibilityLabel={t('sohbet.balonTekrarDeneEtiket')} onPress={onTekrarDene} hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }}>
+        <Text style={[s.saat, s.geriAl]}>{t('sohbet.balonTekrarDene')}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -119,4 +140,5 @@ const s = StyleSheet.create({
   sistem: { alignSelf: 'center', maxWidth: 300, textAlign: 'center', fontFamily: yazi.normal, fontSize: 12, lineHeight: 16, color: renk.ikincil },
   kalin: { fontFamily: yazi.ekstra },
   geriAl: { fontFamily: yazi.ekstra, color: renk.ana },
+  hataSatir: { flexDirection: 'row', alignItems: 'center' },
 });

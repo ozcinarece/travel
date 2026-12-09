@@ -6,9 +6,10 @@ import { act, fireEvent, render, waitFor, within } from '@testing-library/react-
 import type { ReactElement, ReactNode } from 'react';
 import type { ReactTestInstance } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState, StyleSheet, TextInput, type AppStateStatus } from 'react-native';
+import { AppState, StyleSheet, Text, TextInput, type AppStateStatus } from 'react-native';
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
+import { useMesajGonder } from '@/features/sohbet/sorgular';
 import { hafifOnbellek } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import { tarihEkle } from '@/lib/takvim';
@@ -971,5 +972,47 @@ describe('#227 fotoğraf önizleme, Geri al, basılı tut ipucu', () => {
     const ikinci = await hazir();
     await new Promise((c) => setTimeout(c, 20));
     expect(ikinci.queryByText('Kendi mesajını silmek için basılı tut.')).toBeNull();
+  });
+});
+
+describe('#1291 KK1: Gruba sor gönderilemezse balon sohbette kalır', () => {
+  // Keşfet'in "Gruba sor"u: ayrı bir ekrandaki aynı kanca (`hatadaBalonKalir`), aynı önbellek.
+  function GrubaSor() {
+    const g = useMesajGonder('t1', { hatadaBalonKalir: true });
+    return <Text onPress={() => g.mutate({ tur: 'mekan', place_id: 'ChIJ-cib' })}>Gruba sor (test)</Text>;
+  }
+
+  it('bağlantı yokken gönderim düşer: balon "Gönderilemedi · Tekrar dene" olur, kısa bildirim yok; Tekrar dene yeniden gönderir', async () => {
+    mockYazmaHatasi = 'mesajlar';
+    const { getByText, getByTestId, queryByTestId, queryByText, qc } = ciz(
+      <>
+        <SohbetSekmesi />
+        <GrubaSor />
+      </>,
+    );
+    await waitFor(() => getByText('Çibörek mi, balık mı?'));
+    await sakinles(qc);
+    fireEvent.press(getByText('Gruba sor (test)'));
+    await waitFor(() => getByTestId('sohbet-gonderilemedi'));
+    await sakinles(qc);
+    // Yenileme (onSettled) balonu silmez; sessiz kayıp yok, eski kısa bildirim de yok.
+    expect(getByTestId('sohbet-gonderilemedi')).toHaveTextContent(`${t('sohbet.balonGonderilemedi')} · ${t('sohbet.balonTekrarDene')}`);
+    expect(queryByText(t('sohbet.gonderilemedi'))).toBeNull();
+    const dugme = getByTestId('sohbet-tekrar-dene');
+    expect(dugme.props.accessibilityRole).toBe('button');
+    expect(dugme.props.accessibilityLabel).toBe(t('sohbet.balonTekrarDeneEtiket'));
+    expect(mockKayit.yaz.filter((y) => y.tablo === 'mesajlar')).toHaveLength(1);
+
+    // Tekrar dene yine düşerse balon yine kalır.
+    fireEvent.press(dugme);
+    await waitFor(() => expect(mockKayit.yaz.filter((y) => y.tablo === 'mesajlar')).toHaveLength(2));
+    await waitFor(() => getByTestId('sohbet-gonderilemedi'));
+
+    // Bağlantı gelince Tekrar dene aynı mesajı gönderir; hata satırı kalkar.
+    mockYazmaHatasi = null;
+    fireEvent.press(getByTestId('sohbet-tekrar-dene'));
+    await waitFor(() => expect(mockKayit.yaz.filter((y) => y.tablo === 'mesajlar')).toHaveLength(3));
+    expect(mockKayit.yaz.filter((y) => y.tablo === 'mesajlar').map((y) => y.satir)).toEqual(Array(3).fill({ trip_id: 't1', tur: 'mekan', place_id: 'ChIJ-cib' }));
+    await waitFor(() => expect(queryByTestId('sohbet-gonderilemedi')).toBeNull());
   });
 });

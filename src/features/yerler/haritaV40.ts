@@ -8,6 +8,7 @@ import { V40, v40AdKutusu, v40GovdeKutusu } from '@/components/harita/geo';
 import type { HaritaPini, Konum } from '@/components/harita/tipler';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
+import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
 import { haritaV37, haritaV40 } from '@/theme';
 
 import type { Bolge, V24Yer } from './haritaV24';
@@ -113,14 +114,21 @@ export function bolgeAdiPinleri(bolgeler: readonly Bolge[], yerler: readonly V24
 // ---------------------------------------------------------------- KK3 · KK4 · KK5 yerleşim
 
 type Kutu = { x1: number; y1: number; x2: number; y2: number };
-/** Noktanın denenecek kaymaları (pt; y aşağı): yerinde, sonra adın / pinin dışına ve aynı konumdaki noktadan ayrı. */
-const NOKTA_KAYMALARI: readonly (readonly [number, number])[] = [
+/** #1291 KK4: noktanın gerçek konumundan en çok bu kadar kayar (pt; kayma vektörünün uzunluğu). */
+export const NOKTA_KAYMA_SINIRI = 20;
+/**
+ * Noktanın denenecek kaymaları (pt; y aşağı): yerinde, sonra adın / pinin dışına ve aynı konumdaki noktadan ayrı. #1291 KK4:
+ * hiçbiri `NOKTA_KAYMA_SINIRI`nı geçmez (14 pt'lik çapraz 19,8 pt; 20 pt'de yalnız dikey / yatay). Yer yoksa nokta yerinde kalır
+ * ve adların / pinlerin altında çizilir (`v40Z`: nokta 100, ad + pin 500 ve üstü).
+ */
+const KAYMA_ADAYLARI: [number, number][] = [
   [0, 0],
   [7, 0],
   [-7, 0],
-  // Halkalar: önce dikey (ad satırının dışı), sonra yatay ve çapraz; en çok 36 pt.
-  ...[14, 20, 28, 36].flatMap((r) => [[0, r], [0, -r], [r, 0], [-r, 0], [r, r], [-r, r], [r, -r], [-r, -r]] as [number, number][]),
+  // Halkalar: önce dikey (ad satırının dışı), sonra yatay ve çapraz.
+  ...[14, 20].flatMap((r) => [[0, r], [0, -r], [r, 0], [-r, 0], [r, r], [-r, r], [r, -r], [-r, -r]] as [number, number][]),
 ];
+export const NOKTA_KAYMALARI: readonly (readonly [number, number])[] = KAYMA_ADAYLARI.filter(([dx, dy]) => Math.hypot(dx, dy) <= NOKTA_KAYMA_SINIRI);
 /** Bölge adının denenecek dikey kaymaları (pt; y aşağı): ortası, sonra yukarı / aşağı. */
 const BOLGE_ADI_KAYMALARI = [0, -20, 20, -36, 36];
 const cakisir = (a: Kutu, b: Kutu) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
@@ -283,6 +291,18 @@ export function v40OneriIsaretleri(pinler: readonly HaritaPini[]): HaritaPini[] 
 /** Yer kartı ve liste satırında "● En sevilen" (KK9 · KK10). */
 export function enSevilenEtiketi(): string {
   return t('kesfet.v40.enSevilen');
+}
+
+// ---------------------------------------------------------------- #1291 KK2 yol tarifi modu
+
+/**
+ * #1291 KK2: yer kartının "Yol tarifi" linkindeki `travelmode`. Plan ve Gezi'deki bacak kuralıyla aynı (`bacakModu`): kartın
+ * uzaklık metnindeki noktadan (otel, yoksa seyahat merkezi) yürüme kestirimi 40 dk'yı aşarsa `driving`, değilse `walking`.
+ * Referans yoksa `walking` (yalnız kendi konum verimiz; Google isteği yok).
+ */
+export function yolTarifiModu(referans: Konum | null | undefined, yer: Konum): 'walking' | 'driving' {
+  if (!referans) return 'walking';
+  return bacakModu(referans, yer, { yuruyusSn: kestirimYuruyusSn(referans, yer), taksiSn: null, kestirim: true }).mod === 'taksi' ? 'driving' : 'walking';
 }
 
 /** v40 sabitleri dışa (testler ve görünüm aynı sayıları kullanır). */
