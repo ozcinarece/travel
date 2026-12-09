@@ -218,8 +218,9 @@ export function kumePini(id: string, konum: Konum, sayi: number): HaritaPini {
  * #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): yanında ad 12/800 beyaz haleli (`hapMetin`; ad etiketi değil, çakışma
  * hesabına girmez).
  */
-export function googleYeriPini(id: string, konum: Konum, primaryType: string | null | undefined, ad: string): HaritaPini {
-  return { id, konum, renk: renk.ana, tur: 'google', ikon: pinIkonu(primaryType), erisim: ad, hapMetin: ad };
+export function googleYeriPini(id: string, konum: Konum, primaryType: string | null | undefined, ad: string, glif?: V37Glif): HaritaPini {
+  // #1285 KK7: seçili kırmızı damlanın beyaz kategori glifi (`glif`; yoksa konum ikonu).
+  return { id, konum, renk: haritaV40.secili, tur: 'google', ikon: pinIkonu(primaryType), erisim: ad, hapMetin: ad, ...(glif ? { glif } : {}) };
 }
 
 /**
@@ -228,7 +229,7 @@ export function googleYeriPini(id: string, konum: Konum, primaryType: string | n
  * olayındaki ad. Ad yalnız ekranda (PRD §7). Cevap gelince yerini `googleYeriPini` alır (ikon kategoriye döner).
  */
 export function googleDokunusPini(id: string, konum: Konum, ad: string): HaritaPini {
-  return { id, konum, renk: renk.ana, tur: 'google', erisim: ad, hapMetin: ad };
+  return { id, konum, renk: haritaV40.secili, tur: 'google', erisim: ad, hapMetin: ad };
 }
 
 /** 3.3 Otel seçimi: seçilen otel (Gece kare + ev, sürüklenebilir). */

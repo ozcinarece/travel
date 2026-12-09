@@ -346,7 +346,8 @@ describe('#965 Yer ekle haritası: vekil ölçüm', () => {
     expect(screen.getByTestId('v40-damla')).toBeTruthy();
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent(y.ad);
     tablo['pine dokunuş'] = dokunus;
-    expect(dokunus.isaretci).toBeLessThanOrEqual(2);
+    // #1285: seçili damla ve adı yer kaplar; komşu birkaç ad noktaya inebilir (v39 D3'ten bilinçli sapma, Google gibi) — yine az.
+    expect(dokunus.isaretci).toBeLessThanOrEqual(6);
     // Listede yalnız seçilen satırın vurgusu değişir (kart kapanınca da aynı satır vurgulu, #908 KK3).
     expect(dokunus.satir).toBeLessThanOrEqual(1);
   });

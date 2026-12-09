@@ -4,7 +4,8 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { googleYeriPini } from '@/components/harita/cekirdek/pinler';
-import { daireAdGenisligi, enYakinPin, GOOGLE_PIN, GOOGLE_PIN_MERKEZ, pinKutusu, pinZ, v18Capasi } from '@/components/harita/geo';
+import { enYakinPin, GOOGLE_PIN_MERKEZ, pinKutusu, pinZ, V40, v18Capasi, v40DamlaAdGenisligi } from '@/components/harita/geo';
+import { haritaV40 } from '@/theme';
 import { ACIK_HARITA_STILI, HARITADAN_HARITA_STILI, haritaStili } from '@/components/harita/haritaStili';
 import type { HaritaPini } from '@/components/harita/tipler';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
@@ -62,24 +63,23 @@ describe('#909 KK1 → #1020 KK1: haritadan stili', () => {
 describe('#909 KK2: Google yeri işareti', () => {
   const pin = googleYeriPini(googlePinKimligi('test-yer-1'), { lat: 40.74, lng: 31.61 }, 'museum', 'Örnek Müze');
 
-  it('lacivert, kategori glifi, ekran okuyucuda adı; kimliği öneri / listedeki pinlerden ayrı', () => {
-    expect(pin).toEqual(expect.objectContaining({ id: 'gy:test-yer-1', tur: 'google', renk: '#152a6b', ikon: 'muze' }));
+  it('#1285 KK7: kırmızı seçili damla, kategori glifi, ekran okuyucuda adı; kimliği öneri / listedeki pinlerden ayrı', () => {
+    expect(pin).toEqual(expect.objectContaining({ id: 'gy:test-yer-1', tur: 'google', renk: haritaV40.secili, ikon: 'muze' }));
     expect(pinErisimEtiketi(pin)).toBe('Örnek Müze');
     expect(googlePiniMi(pin.id)).toBe(true);
     expect(googlePiniMi('o:test-yer-1')).toBe(false);
   });
 
-  it('çapa sapın ucu (konum), en önde; engel kutusu konumun üstünde', () => {
-    const tam = 2 * GOOGLE_PIN.pay + GOOGLE_PIN.cap + GOOGLE_PIN.sap;
+  it('#1285 KK7: çapa damlanın ucu (konum), en önde; engel kutusu konumun üstünde, adı da kapsar', () => {
+    const tam = 2 * V40.pay + V40.damla.boy;
     const adsiz = { ...pin, hapMetin: undefined };
-    expect(v18Capasi(adsiz)).toEqual({ x: 0.5, y: (tam - GOOGLE_PIN.pay) / tam });
+    expect(v18Capasi(adsiz)).toEqual({ x: 0.5, y: (tam - V40.pay) / tam });
     expect(pinZ(pin)).toBe(4000);
-    expect(pinKutusu(adsiz, 100, 200)).toEqual({ x1: 83, y1: 158, x2: 117, y2: 200 });
-    // #964 KK6–KK7: yanında ad (5 pt ötede, sabit genişlikte kutu) — görünüm sağa uzar, çapa yine dairenin altındaki sapın ucu;
-    // engel kutusu adı da kapsar.
-    const adEn = GOOGLE_PIN.adBosluk + daireAdGenisligi('Örnek Müze');
-    expect(v18Capasi(pin)).toEqual({ x: (GOOGLE_PIN.pay + GOOGLE_PIN.cap / 2) / (2 * GOOGLE_PIN.pay + GOOGLE_PIN.cap + adEn), y: (tam - GOOGLE_PIN.pay) / tam });
-    expect(pinKutusu(pin, 100, 200)).toEqual({ x1: 83, y1: 158, x2: 117 + adEn, y2: 200 });
+    expect(pinKutusu(adsiz, 100, 200)).toEqual({ x1: 81, y1: 150, x2: 119, y2: 200 });
+    const adEn = v40DamlaAdGenisligi(pin);
+    const en = 2 * V40.pay + V40.damla.en + V40.damla.adX - V40.damla.en / 2 + adEn;
+    expect(v18Capasi(pin)).toEqual({ x: (V40.pay + V40.damla.en / 2) / en, y: (tam - V40.pay) / tam });
+    expect(pinKutusu(pin, 100, 200)).toEqual({ x1: 81, y1: 150, x2: 100 + V40.damla.adX + adEn, y2: 200 });
   });
 
   it('dokunma: dairenin merkezine (ucun 25 px üstü) dokunmak işarete düşer', () => {

@@ -694,24 +694,12 @@
       "enSevilenEtiket": "en sevilen",
       "enSevilenler": "En sevilenler",
       "listende": "Listende",
-      "ara": "{yer} ara",
-      "araEksiz": "{yer} içinde ara",
-      "bolgeSecici": "Bölge: {ad}. Bölgeleri göstermek için dokun.",
-      "kategoriler": "Kategoriler",
-      "hepsi": "Hepsi",
-      "yemek": "Yemek",
-      "kahve": "Kahve",
-      "tarih": "Tarih",
-      "doga": "Doğa",
-      "carsi": "Çarşı",
       "yolTarifi": "Yol tarifi",
       "yolTarifiEtiket": "Yol tarifi: {ad}",
       "grubaSor": "Gruba sor",
       "grubaSorEtiket": "{ad}: gruba sor, sohbete yer kartı gönderir",
       "paylas": "Paylaş",
-      "paylasEtiket": "{ad}: paylaş",
-      "fotolar": "{ad} fotoğrafları",
-      "uzaklik": "otele {km}"
+      "paylasEtiket": "{ad}: paylaş"
     },
     "v32": {
       "kumeEtiket": "{ad}, {n} yer, yakınlaştırmak için dokun"

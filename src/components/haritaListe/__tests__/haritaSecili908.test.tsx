@@ -11,6 +11,8 @@ import { Keyboard, StyleSheet } from 'react-native';
 import { bolgeHesapla } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
+import { alandakiler } from '@/features/yerler/haritaV24';
+import { v40OneriIsaretleri } from '@/features/yerler/haritaV40';
 import { t } from '@/i18n';
 import { haritaV32, haritaV40, renk } from '@/theme';
 
@@ -240,5 +242,26 @@ describe('#908 yakınlaştıkça ayrıntı', () => {
     bolgeye(4);
     expect(pin('o:p1')).toEqual(expect.objectContaining({ tur: 'v40', v40Bicim: 'pin', ad: 'Kökez Çarşısı' }));
     expect((mockHarita.son.pinler ?? []).some((p) => p.tur === 'hap' || p.tur === 'daire' || p.etiket)).toBe(false);
+  });
+});
+
+describe('#1285 KK3 (HaritaListe): haritaya giden öneri işaretleri = kadrajdaki liste', () => {
+  it.each([4, 20, 90])('%i km: çizilen öneri işaretleri (ad + pin, nokta, listende, seçili) kadrajdaki yerlerle aynı', (km) => {
+    const liste = new Set<string>();
+    const onDegistir = jest.fn((y: HaritaListeYeri) => liste.add(y.place_id));
+    kur({ listede: (id) => liste.has(id), onDegistir });
+    // Bu ekranda eklenen (listende) ve seçili satır da işaret sayılır.
+    fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: 'Abant Gölü' })));
+    pinBas('o:p1');
+    const merkez = { lat: 40.74, lng: 31.6 };
+    act(() => mockHarita.son.onElle?.());
+    bolgeye(km, merkez);
+    const b = bolgeHesapla(merkez, km / 111.32, km / 111.32 / 2);
+    const kadrajda = new Set(alandakiler(YERLER, b).map((y) => `o:${y.place_id}`));
+    expect(kadrajda.size).toBeGreaterThan(0);
+    const cizilen = v40OneriIsaretleri(mockHarita.son.pinler ?? [])
+      .map((p) => p.id)
+      .filter((id) => kadrajda.has(id));
+    expect(cizilen.sort()).toEqual([...kadrajda].sort());
   });
 });

@@ -483,7 +483,7 @@ export function HaritaListe(p: Props) {
   const googlePin = useMemo(
     () =>
       googleYer && googleVeri && googlePinKonumu
-        ? googleYeriPini(googlePinKimligi(googleYer.place_id), googlePinKonumu, googleVeri.primary_type, googleVeri.ad)
+        ? googleYeriPini(googlePinKimligi(googleYer.place_id), googlePinKonumu, googleVeri.primary_type, googleVeri.ad, v40Gorunumu(null, googleVeri.primary_type).glif)
         : googleBekleyen && googleDokunus && googlePinKonumu
           ? googleDokunusPini(googlePinKimligi(googleDokunus.id), googlePinKonumu, googleDokunus.ad)
           : null,
@@ -773,6 +773,7 @@ export function HaritaListe(p: Props) {
   // sekmeleri (#964 KK3, kanvas `Harita_v37_Liste`). #965: içeriği değişmedikçe aynı öğe (alt sayfa harita kaydırılınca
   // yeniden çizilmez).
   const { kategoriler, ipucuAnahtari, onKategori, sekmeler } = p;
+  const enSevilenVar = enSevilenIdleri.size > 0;
   const ustIcerik = useMemo(
     () => (
       <View>
@@ -800,6 +801,21 @@ export function HaritaListe(p: Props) {
             ) : null}
           </View>
         </Pressable>
+        {/* #1285 (kanvas `Harita_v40_Genel`): "● En sevilenler" (10 pt Mandalina nokta) · "✓ Listende" — 13 #5B6178. */}
+        {enSevilenVar ? (
+          <View testID="v40-aciklama" style={s.aciklamaSatir} accessible accessibilityLabel={`${t('kesfet.v40.enSevilenler')}, ${t('kesfet.v40.listende')}`}>
+            <View style={s.aciklamaOge}>
+              <View style={s.aciklamaNokta} />
+              <Text style={s.aciklamaMetin}>{t('kesfet.v40.enSevilenler')}</Text>
+            </View>
+            <View style={s.aciklamaOge}>
+              <Svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M5 12.5l4.5 4.5L19 7.5" />
+              </Svg>
+              <Text style={s.aciklamaMetin}>{t('kesfet.v40.listende')}</Text>
+            </View>
+          </View>
+        ) : null}
         {kategoriler ? (
           <KategoriSekmeleri ipucuAnahtari={ipucuAnahtari} kategoriler={kategoriler} secili={kategori} onSec={onKategori} olcu={V24_SEKME} />
         ) : sekmeler ? (
@@ -812,7 +828,7 @@ export function HaritaListe(p: Props) {
         ) : null}
       </View>
     ),
-    [tutamakEtiketi, tutamakDegeri, tutamakIpucu, tutamakEylemi, baslik, gizliYazisi, kategoriler, ipucuAnahtari, kategori, onKategori, sekmeler],
+    [tutamakEtiketi, tutamakDegeri, tutamakIpucu, tutamakEylemi, baslik, gizliYazisi, enSevilenVar, kategoriler, ipucuAnahtari, kategori, onKategori, sekmeler],
   );
 
   // Harita alt dolgusu görünen sayfa / kart kadar (en çok yarım): Google logosu her halde sayfanın üstünde görünür kalır,
@@ -1234,8 +1250,20 @@ function YerKarti33({ yer, kategori, uzaklik, enSevilen = false, tz, listede, me
       <View style={s.kartGovde}>
         <View style={s.kartUst}>
           <View style={s.kartMetin}>
-            <Pressable testID="v33-kart-ayrinti" accessibilityRole="button" accessibilityLabel={t('kesfet.v33.ayrintiEtiket', { ad: yer.ad })} accessibilityState={{ busy: ayrintiMesgul }} onPress={onAyrinti}>
-              <Text ref={adRef} testID="v33-kart-ad" accessibilityRole="header" style={s.kartAd} numberOfLines={2}>
+            {/* Ad kendi başlığı (KK9 odağı); ada dokunmak ayrıntıyı açar. Sarmalayıcı ekran okuyucuda öğe değil — ayrıntı başlığın
+                "Ayrıntı" eylemiyle (kanvasta Ayrıntı düğmesi yok). */}
+            <Pressable testID="v33-kart-ayrinti" accessible={false} accessibilityState={{ busy: ayrintiMesgul }} onPress={onAyrinti}>
+              <Text
+                ref={adRef}
+                testID="v33-kart-ad"
+                accessibilityRole="header"
+                accessibilityHint={t('kesfet.v33.ayrintiEtiket', { ad: yer.ad })}
+                accessibilityActions={[{ name: 'ayrinti', label: t('kesfet.v33.ayrinti') }]}
+                onAccessibilityAction={(e) => {
+                  if (e.nativeEvent.actionName === 'ayrinti') onAyrinti();
+                }}
+                style={s.kartAd}
+                numberOfLines={2}>
                 {yer.ad}
               </Text>
             </Pressable>
@@ -1285,6 +1313,7 @@ function YerKarti33({ yer, kategori, uzaklik, enSevilen = false, tz, listede, me
             accessibilityState={{ selected: listede, busy: mesgul }}
             disabled={mesgul}
             onPress={onEkle}
+            hitSlop={{ top: 3, bottom: 3 }}
             style={({ pressed }) => [s.kartCip, s.kartEkle, listede && s.kartEklendi, pressed && { opacity: 0.85 }]}>
             {mesgul ? (
               <ActivityIndicator size="small" color={renk.metin} />
@@ -1356,7 +1385,7 @@ const PAYLAS_IKONU = ['M4 12v7h16v-7M12 3v12M7 8l5-5 5 5'];
 /** #1285 KK10 (kanvas `Harita_v40_Secili`): beyaz eylem çipi — 38 pt, köşe 19, 1 pt #DADCE0 kenar, 15 pt Lacivert ikon, 14/800 Lacivert. */
 function KartCipi({ testID, etiket, metin, yollar, onPress }: { testID: string; etiket: string; metin: string; yollar: readonly string[]; onPress: () => void }) {
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={etiket} onPress={onPress} style={({ pressed }) => [s.kartCip, s.kartCipBeyaz, pressed && { opacity: 0.85 }]}>
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={etiket} onPress={onPress} hitSlop={{ top: 3, bottom: 3 }} style={({ pressed }) => [s.kartCip, s.kartCipBeyaz, pressed && { opacity: 0.85 }]}>
       <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={renk.ana} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
         {yollar.map((d) => (
           <Path key={d} d={d} />
@@ -1497,6 +1526,10 @@ const s = StyleSheet.create({
   baslik: { flexShrink: 0, maxWidth: '100%', fontFamily: yazi.ekstra, fontSize: 18, lineHeight: 22, color: renk.metin },
   gizliBilgi: { flexShrink: 1, textAlign: 'right', fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   liste: { flex: 1 },
+  aciklamaSatir: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 4 },
+  aciklamaOge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  aciklamaNokta: { width: 10, height: 10, borderRadius: 5, backgroundColor: haritaV40.enSevilen },
+  aciklamaMetin: { fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   cark: { paddingVertical: 24 },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, backgroundColor: renk.zemin },

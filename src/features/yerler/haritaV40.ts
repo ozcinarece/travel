@@ -113,6 +113,14 @@ export function bolgeAdiPinleri(bolgeler: readonly Bolge[], yerler: readonly V24
 // ---------------------------------------------------------------- KK3 · KK4 · KK5 yerleşim
 
 type Kutu = { x1: number; y1: number; x2: number; y2: number };
+/** Noktanın denenecek kaymaları (pt; y aşağı): yerinde, sonra adın / pinin dışına ve aynı konumdaki noktadan ayrı. */
+const NOKTA_KAYMALARI: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [7, 0],
+  [-7, 0],
+  // Halkalar: önce dikey (ad satırının dışı), sonra yatay ve çapraz; en çok 36 pt.
+  ...[14, 20, 28, 36].flatMap((r) => [[0, r], [0, -r], [r, 0], [-r, 0], [r, r], [-r, r], [r, -r], [-r, -r]] as [number, number][]),
+];
 /** Bölge adının denenecek dikey kaymaları (pt; y aşağı): ortası, sonra yukarı / aşağı. */
 const BOLGE_ADI_KAYMALARI = [0, -20, 20, -36, 36];
 const cakisir = (a: Kutu, b: Kutu) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
@@ -170,6 +178,14 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
     bekleyenNokta.set(p.id, v40GovdeKutusu({ v40Bicim: 'nokta' }, n.x, n.y));
   }
   const yerlesen: Kutu[] = [];
+  // Nokta olmayan yerleşmiş kutular (ad, pin, damla, bölge adı) ve yerleşmiş noktaların merkezi.
+  const yaziGovde: Kutu[] = [];
+  const noktalar: { x: number; y: number }[] = [];
+  const koy = (...k: Kutu[]) => {
+    yerlesen.push(...k);
+    yaziGovde.push(...k);
+  };
+  const binen = (k: Kutu, kendi: string) => [...bekleyenNokta].filter(([id, y]) => id !== kendi && cakisir(k, y)).length + yerlesen.filter((y) => cakisir(k, y)).length;
   const bos = (k: Kutu, kendi: string) => !yerlesen.some((y) => cakisir(k, y)) && ![...bekleyenNokta].some(([id, y]) => id !== kendi && cakisir(k, y));
   const sonuc = new Map<string, HaritaPini | null>();
   for (const { p } of sirali) {
@@ -179,8 +195,8 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
     if (secili) {
       // KK7: damla ve kırmızı adı her zaman.
       const g = { ...p, secili: true };
-      yerlesen.push(v40GovdeKutusu(g, n.x, n.y));
-      if (g.hapMetin) yerlesen.push(v40AdKutusu(g, n.x, n.y, false));
+      koy(v40GovdeKutusu(g, n.x, n.y));
+      if (g.hapMetin) koy(v40AdKutusu(g, n.x, n.y, false));
       sonuc.set(p.id, p.ad || p.v40Bicim !== 'pin' ? p : { ...p, ad: p.hapMetin });
       continue;
     }
@@ -189,7 +205,7 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
       const dy = BOLGE_ADI_KAYMALARI.find((d) => bos(v40GovdeKutusu(p, n.x, n.y + d), p.id));
       if (dy === undefined) sonuc.set(p.id, null);
       else {
-        yerlesen.push(v40GovdeKutusu(p, n.x, n.y + dy));
+        koy(v40GovdeKutusu(p, n.x, n.y + dy));
         sonuc.set(p.id, dy === 0 ? p : { ...p, konum: { lat: p.konum.lat - dy / pxLat, lng: p.konum.lng } });
       }
       continue;
@@ -198,7 +214,7 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
     const govde = v40GovdeKutusu(p, n.x, n.y);
     const ad = p.ad ?? p.hapMetin ?? '';
     if (zorunlu) {
-      yerlesen.push(govde);
+      koy(govde);
       if (!ad) {
         sonuc.set(p.id, p);
         continue;
@@ -206,8 +222,9 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
       const g = { ...p, ad };
       const sag = v40AdKutusu(g, n.x, n.y, false);
       const sol = v40AdKutusu(g, n.x, n.y, true);
-      const solda = !bos(sag, p.id) && bos(sol, p.id);
-      yerlesen.push(solda ? sol : sag);
+      // Her iki yan doluysa (zorunlu ad) daha az yere binen yan; altında kalan nokta sonra adın dışına kaydırılır.
+      const solda = bos(sag, p.id) ? false : bos(sol, p.id) ? true : binen(sol, p.id) < binen(sag, p.id);
+      koy(solda ? sol : sag);
       sonuc.set(p.id, adli(g, solda));
       continue;
     }
@@ -219,13 +236,21 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
       const sol = v40AdKutusu(g, n.x, n.y, true);
       const yer = bos(sag, p.id) ? 'sag' : bos(sol, p.id) ? 'sol' : null;
       if (yer) {
-        yerlesen.push(govde, yer === 'sag' ? sag : sol);
+        koy(govde, yer === 'sag' ? sag : sol);
         sonuc.set(p.id, adli(g, yer === 'sol'));
         continue;
       }
     }
-    const nokta = noktaya(p);
-    yerlesen.push(v40GovdeKutusu(nokta, n.x, n.y));
+    // Nokta: bir ada / pine binerse ya da başka bir noktayla aynı yerdeyse biraz kaydırılır (iki yer tek nokta gibi görünmesin).
+    const kayma = NOKTA_KAYMALARI.find(([dx, dy]) => {
+      const k = v40GovdeKutusu({ v40Bicim: 'nokta' }, n.x + dx, n.y + dy);
+      return !yaziGovde.some((y) => cakisir(k, y)) && !noktalar.some((m) => Math.hypot(m.x - n.x - dx, m.y - n.y - dy) < 3);
+    }) ?? [0, 0];
+    const [dx, dy] = kayma;
+    const ham = noktaya(p);
+    const nokta = dx || dy ? { ...ham, konum: { lat: ham.konum.lat - dy / pxLat, lng: ham.konum.lng + dx / pxLng } } : ham;
+    yerlesen.push(v40GovdeKutusu(nokta, n.x + dx, n.y + dy));
+    noktalar.push({ x: n.x + dx, y: n.y + dy });
     sonuc.set(p.id, nokta);
   }
   return o.pinler.flatMap((p) => {
@@ -249,9 +274,10 @@ function noktaya(p: HaritaPini): HaritaPini {
 
 // ---------------------------------------------------------------- KK3 sayım
 
-/** KK3: haritadaki öneri işaretleri (ad + pin ya da nokta; listende / otel / bölge adı hariç) — `o:` kimlikli v40 pinleri. */
+/** KK3: haritadaki öneri işaretleri (ad + pin, nokta ya da bu ekranda eklenen listende; seçili de) — `o:` kimlikli v40 pinleri; otel ve bölge adı hariç. */
 export function v40OneriIsaretleri(pinler: readonly HaritaPini[]): HaritaPini[] {
-  return pinler.filter((p) => p.tur === 'v40' && p.id.startsWith('o:') && (p.v40Bicim === 'pin' || p.v40Bicim === 'nokta'));
+  // Listedeki satır (bu ekranda eklenen, `listende`) ve seçili öneri de satırdır: ikisi de sayılır.
+  return pinler.filter((p) => p.tur === 'v40' && p.id.startsWith('o:') && (p.v40Bicim === 'pin' || p.v40Bicim === 'nokta' || p.v40Bicim === 'listende'));
 }
 
 /** Yer kartı ve liste satırında "● En sevilen" (KK9 · KK10). */

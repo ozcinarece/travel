@@ -151,7 +151,14 @@ export const KUCUK_PIN = 20;
 export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; y1: number; x2: number; y2: number } {
   // #909 KK2: Google yeri işareti konumun üstünde (sapın ucu konumda).
   // #964 KK6–KK7: yanındaki ad da engel.
-  if (p.tur === 'google') return { x1: cx - GOOGLE_PIN.cap / 2, y1: cy - GOOGLE_PIN.cap - GOOGLE_PIN.sap, x2: cx + GOOGLE_PIN.cap / 2 + googleAdGenisligi(p), y2: cy };
+  // #1285 KK7: dokunulan Google yeri de seçili kırmızı damla (ad sağda, başın hizasında).
+  if (p.tur === 'google') {
+    const g = { secili: true, hapMetin: p.hapMetin };
+    const d = v40GovdeKutusu(g, cx, cy);
+    if (!p.hapMetin) return d;
+    const a = v40AdKutusu(g, cx, cy, false);
+    return { x1: d.x1, y1: d.y1, x2: Math.max(d.x2, a.x2), y2: d.y2 };
+  }
   // #1285: v40 gövdesi (ad ayrı kutu); bölge adı da engel.
   if (p.tur === 'v40') return v40GovdeKutusu(p, cx, cy);
   // #758: hap konumun üstünde (ucu konumda), nokta 14 pt, küme 34 pt.
@@ -487,10 +494,8 @@ export function v18Capasi(p: Pick<HaritaPini, 'tur'> & Partial<Pick<HaritaPini, 
   if (p.tur === 'v40') return v40Capasi(p, adGorunur);
   // #909 KK2: çapa sapın ucu (görünümün altındaki gölge payının üstü).
   // #964 KK6–KK7: yanında ad varsa görünüm sağa uzar; çapa yine dairenin altındaki sapın ucu.
-  if (p.tur === 'google') {
-    const en = 2 * GOOGLE_PIN.pay + GOOGLE_PIN.cap + googleAdGenisligi(p);
-    return { x: (GOOGLE_PIN.pay + GOOGLE_PIN.cap / 2) / en, y: (GOOGLE_PIN.pay + GOOGLE_PIN.cap + GOOGLE_PIN.sap) / (2 * GOOGLE_PIN.pay + GOOGLE_PIN.cap + GOOGLE_PIN.sap) };
-  }
+  // #1285 KK7: Google yeri seçili damla — çapa damlanın ucu.
+  if (p.tur === 'google') return v40Capasi({ secili: true, hapMetin: p.hapMetin }, true);
   if (p.tur === 'daire' && p.ad && adGorunur) {
     // #908 KK6: kısa ad dairenin sağında, sabit genişlikte kutuda — çapa dairenin merkezi (soldan pay + yarıçap).
     const pay = p.arkadas ? V24_AVATAR_PAY : V24_DAIRE_PAY;
@@ -945,7 +950,7 @@ export function enYakinPin(
   for (const p of pinler) {
     if (disla(p)) continue;
     // #909 KK2: Google yeri işaretinin dairesi de ucun üstünde.
-    const basY = p.tur === 'google' ? GOOGLE_PIN_MERKEZ : p.tur === 'v40' && p.secili ? V40.damla.boy - V40.damla.basY : p.secili && !v18Capasi(p) ? (() => { const o = igneOlcusu(p); return o.boy - o.en / 2; })() : 0;
+    const basY = p.tur === 'google' || (p.tur === 'v40' && p.secili) ? V40.damla.boy - V40.damla.basY : p.secili && !v18Capasi(p) ? (() => { const o = igneOlcusu(p); return o.boy - o.en / 2; })() : 0;
     const d = Math.hypot((p.konum.lng - konum.lng) * pxLng, (p.konum.lat - konum.lat) * pxLat + basY);
     if (d > esikPx) continue;
     const z = pinZ(p);

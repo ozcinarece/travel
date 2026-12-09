@@ -742,31 +742,34 @@ function Kuyruk({ pin }: { pin: HaritaPini }) {
  * 12/800 Gece, beyaz hale, daireden 5 pt sağda, dairenin ortasıyla aynı hizada.
  */
 function GoogleYeriPini({ pin }: { pin: HaritaPini }) {
-  const ad = pin.hapMetin ? kisaAd(pin.hapMetin) : null;
+  // #1285 KK7 (kanvas r52 `Harita_v40_Secili`): dokunulan Google yeri de seçili kırmızı damla + kırmızı ad; tür bilinmiyorsa
+  // (cevap gelmeden) konum ikonu. Aynı anda tek seçili (önerinin seçimi Google dokunuşunda kalkar).
+  const pay = V40.pay;
+  const d = V40.damla;
+  const ad = v40DamlaAdi(pin);
+  const adEn = v40DamlaAdGenisligi(pin);
   return (
-    <View testID="google-yeri-pini" style={[s.googlePay, ad ? s.googleSatir : null]} collapsable={false}>
-      <View style={s.googleSutun}>
-        <View style={[s.googleDaire, s.googleGolge]}>
-          {pin.ikon ? (
-            <Ikon ad={pin.ikon as IkonAdi} boyut={17} renk={renk.zemin} kalinlik={2.2} />
-          ) : (
-            <Svg testID="google-yeri-konum" width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-              {V37_GLIFLER.diger.map((d) => (
-                <Path key={d} d={d} />
-              ))}
-            </Svg>
-          )}
-        </View>
-        <View style={s.googleSap} />
+    <View testID="google-yeri-pini" style={{ padding: pay, width: 2 * pay + d.en + (adEn ? d.adX - d.en / 2 + adEn : 0), height: 2 * pay + d.boy }} collapsable={false}>
+      <Svg width={d.en} height={d.boy} viewBox="0 0 38 50">
+        <Path d="M19 49C19 49 3 30 3 18A16 16 0 0 1 35 18C35 30 19 49 19 49Z" fill={haritaV40.secili} stroke={haritaV40.seciliKenar} strokeWidth={1} />
+        <Circle cx={19} cy={18} r={8} fill={haritaV40.seciliKenar} />
+      </Svg>
+      <View testID={pin.glif ? 'google-yeri-glif' : 'google-yeri-konum'} style={[s.v40DamlaGlif, { left: pay + (d.en - d.glif) / 2, top: pay + d.glifUst }]}>
+        <Svg width={d.glif} height={d.glif} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+          {V37_GLIFLER[pin.glif ?? 'diger'].map((y) => (
+            <Path key={y} d={y} />
+          ))}
+        </Svg>
       </View>
       {ad ? (
-        <HaleliAd testID="google-yeri-ad" kutuStili={s.googleAd} metinStili={[s.kategoriAd, { width: daireAdGenisligi(pin.hapMetin!) }]}>
+        <HaleliAd testID="google-yeri-ad" kutuStili={[s.v40DamlaAd, { left: pay + d.en / 2 + d.adX, top: pay + d.basY - d.adSatir / 2 }]} metinStili={[s.v40DamlaAdMetin, { width: adEn }]}>
           {ad}
         </HaleliAd>
       ) : null}
     </View>
   );
 }
+
 
 const s = StyleSheet.create({
   // #1285 (kanvas r52 `Harita_v40_PinDili`).
