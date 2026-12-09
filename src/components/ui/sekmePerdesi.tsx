@@ -27,9 +27,20 @@ export function useSekmePerdesi(perde: ColorValue | null) {
 /**
  * Solarak gelen / giden perde (dokunuş almaz). #921: `HareketliModal`'ın perdesiyle aynı süre ve eğri — 200 ms solarak gelir
  * (hareketi azaltta `CekilenSayfa`'nın solmasıyla aynı 150 ms), kapanırken modalla birlikte 200 ms solar; kapanış bitince kalkar.
- * `memo`: üst ekran (harita, sekme çubuğu) her çizildiğinde yeniden çizilmez (#965).
+ * `memo`: üst ekran (harita, sekme çubuğu) her çizildiğinde yeniden çizilmez (#965). `onKapandi`: kapanış solması bitip perde
+ * kalkınca (üstünde kalması gereken katman o zamana kadar üstte tutulur); sabit bir işlev verilmeli.
  */
-export const SolanPerde = memo(function SolanPerde({ renk, style, testID }: { renk: ColorValue | null; style?: StyleProp<ViewStyle>; testID?: string }) {
+export const SolanPerde = memo(function SolanPerde({
+  renk,
+  style,
+  testID,
+  onKapandi,
+}: {
+  renk: ColorValue | null;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+  onKapandi?: () => void;
+}) {
   const azalt = useHareketiAzalt();
   const acik = renk != null;
   // Kapanırken son renk tutulur (solma bitene kadar).
@@ -45,7 +56,10 @@ export const SolanPerde = memo(function SolanPerde({ renk, style, testID }: { re
       deger.set(withTiming(1, zamanlama(azalt ? SURE.azalt : SURE.karartma, 'solma')));
       return;
     }
-    const kaldir = () => setSon(null);
+    const kaldir = () => {
+      setSon(null);
+      onKapandi?.();
+    };
     deger.set(
       withTiming(0, zamanlama(SURE.kapanis, 'solma'), (bitti) => {
         // `runOnJS` (Reanimated): jest taklidinde eşzamanlı (`HareketliModal` ile aynı).
@@ -54,7 +68,7 @@ export const SolanPerde = memo(function SolanPerde({ renk, style, testID }: { re
     );
     // `azalt` yalnız açılışta okunur: ayar perde açıkken değişirse perde yeniden solmaz.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [acik, deger]);
+  }, [acik, deger, onKapandi]);
   const stil = useAnimatedStyle(() => ({ opacity: deger.value }));
   const gorunen = acik ? renk : son;
   if (gorunen == null) return null;

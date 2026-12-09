@@ -23,6 +23,7 @@
 // seçiliyken ve liste o bölüme kaydırılınca bir kez istenir (Edge Function Nearby, en dar maske; aynı bölge + sekme tek çağrı),
 // sekme iki bölümü de süzer, önerilerde ya da listede olan yer tekrar çıkmaz. Yerler yalnız ekranda (PRD §7).
 import { QueryClientContext } from '@tanstack/react-query';
+import { NavigationContext } from 'expo-router/react-navigation';
 import * as WebBrowser from 'expo-web-browser';
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Keyboard, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions, type AccessibilityActionEvent, type FlatList } from 'react-native';
@@ -959,6 +960,23 @@ export function HaritaListe(p: Props) {
   // açılış kadrajına) gider — hapa dokunmakla aynı yol (`hapBas`).
   const seciciSatirlari = useMemo(() => (v40Ust && ilAdi ? bolgeSeciciSatirlari({ haplar, bolgeler, ilAdi, listede }) : null), [v40Ust, ilAdi, haplar, bolgeler, listede]);
   const seciciKapat = useCallback(() => setSeciciAcik(false), [setSeciciAcik]);
+  // #1307: seçici açıkken ekran odağını kaybederse (bildirim, derin bağlantı, başka ekran) seçici kapanır — yoksa ekran düzeyindeki
+  // Modal ve sekme çubuğunun perdesi yeni ekranın üstünde kalır. Gezinme dışında (testler) bir şey yapmaz.
+  const gezinme = useContext(NavigationContext);
+  useEffect(() => {
+    if (!gezinme) return;
+    return gezinme.addListener('blur', () => setSeciciAcik(false));
+  }, [gezinme, setSeciciAcik]);
+  // #1307 KK1: üst alan (arama, açık hap, çipler) perde görünür kaldığı sürece — kapanış solması bitene kadar — perdenin üstünde
+  // (kanvas: perde z7, üst alan z9); `perdeSoluyor` perdenin `onKapandi`'siyle düşer.
+  const perdeAcik = v40Ust && seciciAcik && !!seciciSatirlari;
+  const [perdeSoluyor, setPerdeSoluyor] = useState(false);
+  const [oncekiPerdeAcik, setOncekiPerdeAcik] = useState(perdeAcik);
+  if (perdeAcik !== oncekiPerdeAcik) {
+    setOncekiPerdeAcik(perdeAcik);
+    setPerdeSoluyor(!perdeAcik);
+  }
+  const perdeKapandi = useCallback(() => setPerdeSoluyor(false), []);
   // #1307 KK3: seçici kapanınca (✕, perde, geri / Esc, satır seçimi) ekran okuyucu odağı bölge hapına döner — Modal'ın kapanış
   // solması bittikten sonra (web'de Modal odağı açan öğeye kendisi de döndürür; hap kurulu kaldığı için aynı öğe).
   const hapRef = useRef<View>(null);
@@ -1046,7 +1064,7 @@ export function HaritaListe(p: Props) {
         />
       </View>
       {/* KK1: arama + süzgeç (Yer ekle) ve bölge hapları haritanın üstünde yüzer. */}
-      <View style={[s.yuzen, seciciAcik && s.yuzenSecici]} pointerEvents="box-none" onLayout={(e) => setUstH(e.nativeEvent.layout.height)}>
+      <View testID="harita-ust-alan" style={[s.yuzen, (seciciAcik || perdeSoluyor) && s.yuzenSecici]} pointerEvents="box-none" onLayout={(e) => setUstH(e.nativeEvent.layout.height)}>
         {p.ust ? (
           <View pointerEvents="box-none" onLayout={(e) => setAramaH(e.nativeEvent.layout.height)}>
             {ustIslev ? ustIslev(v40UstAlan) : (p.ust as ReactNode)}
@@ -1103,7 +1121,7 @@ export function HaritaListe(p: Props) {
       />
       {/* #1307 KK1: perde kanvastaki sırayla — haritanın ve liste sayfasının üstünde, üst alanın (`yuzenSecici`) altında. Sayfa
           ve dokunma katmanı ekran düzeyindeki Modal'da (`BolgeSeciciSayfa`); sekme çubuğundaki perde `useSekmePerdesi` ile. */}
-      {v40Ust ? <SolanPerde renk={seciciPerdesi} style={s.seciciPerdesi} testID="v40-secici-ekran-perdesi" /> : null}
+      {v40Ust ? <SolanPerde renk={seciciPerdesi} style={s.seciciPerdesi} testID="v40-secici-ekran-perdesi" onKapandi={perdeKapandi} /> : null}
       {v40Ust && seciciSatirlari ? (
         <BolgeSeciciSayfa acik={seciciAcik} tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={elle ? null : seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
       ) : null}

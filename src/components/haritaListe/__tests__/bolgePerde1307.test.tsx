@@ -4,6 +4,7 @@
 // Google'a istek yok (`haritadan` verilmez, supabase boş).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { useState, type ReactNode } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
@@ -21,7 +22,6 @@ jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: 
 jest.mock('@/features/seyahatler/baglam', () => ({ useSeyahatId: () => 's1' }));
 jest.mock('@/features/sohbet/sorgular', () => ({ useOkunmamis: () => ({ data: 0 }) }));
 jest.mock('@/lib/erisimOdagi', () => ({ erisimOdagi: jest.fn() }));
-
 const yer = (no: number, ad: string, lat: number, lng: number, ilce: string, kategori: string): HaritaListeYeri =>
   ({ place_id: `p${no}`, ad, no, lat, lng, ilce, kategori, kategoriAdi: kategori }) as HaritaListeYeri;
 const YERLER: HaritaListeYeri[] = [
@@ -138,5 +138,29 @@ describe('#1307 KK2 · KK3 sayfa ekranın altında, geri / Esc, odak hapa döner
     act(() => jest.advanceTimersByTime(300));
     expect(erisimOdagi).toHaveBeenCalledTimes(1);
     expect(jest.mocked(erisimOdagi).mock.calls[0]?.[0]).toBeTruthy();
+  });
+});
+
+describe('#1307 odak kaybında seçici kapanır', () => {
+  it('seçici açıkken ekran odağını kaybederse (başka sekme / ekran) seçici, Modal ve sekme perdesi kalkar', () => {
+    const ekran = renderRouter(
+      {
+        'seyahat/[id]/(sekmeler)/_layout': SeyahatSekmeleri,
+        'seyahat/[id]/(sekmeler)/gezi': () => <Text>gezi ekranı</Text>,
+        'seyahat/[id]/(sekmeler)/program': () => null,
+        'seyahat/[id]/(sekmeler)/kesfet': Ekran,
+        'seyahat/[id]/(sekmeler)/harcama': () => null,
+        'seyahat/[id]/(sekmeler)/sohbet': () => null,
+      },
+      { initialUrl: '/seyahat/s1/kesfet' },
+    );
+    fireEvent.press(screen.getByTestId('v40-bolge-hapi'));
+    expect(seciciModali()).toBeTruthy();
+    // Bildirim / derin bağlantı: uygulama başka yere gider (sekme çubuğu kapalı olsa da yönlendirme çalışır).
+    act(() => router.navigate('/seyahat/s1/gezi'));
+    expect(ekran.getPathname()).toBe('/seyahat/s1/gezi');
+    expect(seciciModali()).toBeUndefined();
+    expect(screen.queryByTestId('sekme-perdesi', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getAllByRole('tab')).toHaveLength(5);
   });
 });
