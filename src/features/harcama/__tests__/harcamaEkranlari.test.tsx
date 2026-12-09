@@ -838,6 +838,85 @@ describe('#1189 Harcama ekle: Ödeyen düğmesi ve kişi satırı (kanvas 25b)',
   });
 });
 
+describe('#1250 Harcama formu: seçim satırları ve açılış (#1247 · #1248 artakalanlar)', () => {
+  const formuAc = async (duraklar = false) => {
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    if (duraklar) {
+      f.stops = [
+        { id: 'd1', trip_id: 't1', day_id: 'g1', place_ref: 'm1', order_key: 'a', skipped: false },
+        { id: 'd2', trip_id: 't1', day_id: 'g2', place_ref: 'm2', order_key: 'a', skipped: false },
+      ];
+    }
+    mockTablolar = f;
+    const r = ciz(<HarcamaSekmesi />);
+    await waitFor(() => r.getByText('Toplam · 3 kişi'));
+    await sakinles(r.qc);
+    fireEvent.press(r.getByLabelText('Harcama ekle'));
+    await waitFor(() => r.getByLabelText('Tutar'));
+    return r;
+  };
+  const durum = (x: { props: { [ad: string]: unknown } }) => ({ aria: x.props['aria-pressed'], native: (x.props.accessibilityState as { selected?: boolean }).selected });
+
+  it('KK1: Ödeyen listesinde seçili satır web\'de aria-pressed taşır; seçim değişince değişir, native accessibilityState aynı', async () => {
+    const r = await formuAc();
+    fireEvent.press(r.getByTestId('harcama-odeyen-dugme'));
+    await waitFor(() => r.getByTestId('odeyen-secim-ayse'));
+    // Önce: varsayılan ödeyen ben.
+    expect(durum(r.getByTestId('odeyen-secim-ben'))).toEqual({ aria: true, native: true });
+    expect(durum(r.getByTestId('odeyen-secim-ayse'))).toEqual({ aria: false, native: false });
+    expect(durum(r.getByTestId('odeyen-secim-mert'))).toEqual({ aria: false, native: false });
+    fireEvent.press(r.getByTestId('odeyen-secim-ayse'));
+    await waitFor(() => expect(r.queryByTestId('odeyen-secim-ayse')).toBeNull());
+    // Sonra: liste yeniden açılınca Ayşe basılı, ben değil.
+    fireEvent.press(r.getByTestId('harcama-odeyen-dugme'));
+    await waitFor(() => r.getByTestId('odeyen-secim-ayse'));
+    expect(durum(r.getByTestId('odeyen-secim-ayse'))).toEqual({ aria: true, native: true });
+    expect(durum(r.getByTestId('odeyen-secim-ben'))).toEqual({ aria: false, native: false });
+    // Rol değişmedi (native okunuş aynı).
+    expect(r.getByTestId('odeyen-secim-ayse').props.accessibilityRole).toBe('button');
+  });
+
+  it('KK1: Durak listesinde seçili satır web\'de aria-pressed taşır; seçim değişince değişir, native accessibilityState aynı', async () => {
+    const r = await formuAc(true);
+    await waitFor(() => r.getByText('Seç'));
+    fireEvent.press(r.getByText('Seç'));
+    await waitFor(() => r.getByTestId('durak-secim-d1'));
+    // Önce: hiçbir durak seçili değil.
+    expect(durum(r.getByTestId('durak-secim-d1'))).toEqual({ aria: false, native: false });
+    expect(durum(r.getByTestId('durak-secim-d2'))).toEqual({ aria: false, native: false });
+    fireEvent.press(r.getByTestId('durak-secim-d2'));
+    await waitFor(() => expect(r.queryByTestId('durak-secim-d2')).toBeNull());
+    // Sonra: d2 basılı, d1 değil.
+    fireEvent.press(r.getByText('Değiştir'));
+    await waitFor(() => r.getByTestId('durak-secim-d2'));
+    expect(durum(r.getByTestId('durak-secim-d2'))).toEqual({ aria: true, native: true });
+    expect(durum(r.getByTestId('durak-secim-d1'))).toEqual({ aria: false, native: false });
+    expect(r.getByTestId('durak-secim-d2').props.accessibilityRole).toBe('button');
+  });
+
+  it('KK2: native\'de kategori şeridine rol ve etiket verilmez (grup yalnız web\'de; e2e/harcamaSecim1250.spec.ts)', async () => {
+    const r = await formuAc();
+    const serit = r.getByTestId('harcama-kategori-seridi');
+    expect(serit.props.role).toBeUndefined();
+    expect(serit.props['aria-label']).toBeUndefined();
+    expect(serit.props.accessibilityLabel).toBeUndefined();
+  });
+
+  it('KK4: form açılışında çıkış duyurusu yok (announceForAccessibility çağrılmaz)', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    try {
+      const r = await formuAc();
+      fireEvent.press(r.getByRole('tab', { name: 'Pay' }));
+      await waitFor(() => r.getByTestId('pay-sayisi-ayse'));
+      expect(duyur).not.toHaveBeenCalled();
+      // Web canlı alanı native'de çizilmez (web'de boş olduğu e2e'de sınanır).
+      expect(r.queryByTestId('harcama-cikis-duyurusu', GIZLI)).toBeNull();
+    } finally {
+      duyur.mockRestore();
+    }
+  });
+});
+
 describe('#1199 Bölüşüm modu ve pay sayıları saklanır (kanvas 25f-B)', () => {
   type Kayit = { p_tutar_kurus: number; p_tl_kurus: number; p_odeyen: string; p_aciklama: string; p_bolusum_modu: string; p_paylar: { user_id: string; pay_kurus: number; pay_sayisi?: number }[] };
   /** Kaydedilenden veritabanının döndüreceği satır: mod ve (yalnız pay modunda) pay sayıları saklanır (harcama_kaydet). */
