@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
 import { GunKartlari } from '@/components/program/GunKartlari';
@@ -403,5 +404,79 @@ describe('#1206: otomatik sıra yazımı ekranda', () => {
     await waitFor(() => expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0));
     expect(gun1()!.order_manual).toBe(false);
     expect((sahte.tablolar.days as Gun[]).find((g) => g.id === 'g1')!.order_manual).toBe(false);
+  });
+});
+
+describe('#1241: kaydedilmemiş sıra kalmayınca bant kalkar, bant duyurulur', () => {
+  /** 1. günün sıra yazımı düşer, bant görünür. Sonraki yeniden denemeler yanıt bekler (bandı onlar kaldırmaz). */
+  async function bantli() {
+    sahteSifirla(fikstur(false), {});
+    mockSira.hata = { code: 'P0002', message: 'durak sırası yazılamadı (1 / 3)' };
+    mockParametreler = DUZENLE;
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(1));
+    await waitFor(() => expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0));
+    mockSira.bekle = new Promise<void>(() => undefined);
+    return r;
+  }
+  // Büyük ekran soğuk çalışmada yavaş yeniden çiziliyor; varsayılan 1 sn yetmeyebiliyor.
+  const UZUN = { timeout: 5000 };
+  const tazele = (r: ReturnType<typeof ciz>, anahtar: string) => act(async () => r.qc.invalidateQueries({ queryKey: [anahtar, 't1'] }));
+  /** Sıra yazımı durak kümesi ya da gün değişince yeniden değerlendirilir (sıra ve koordinat değişimi tek başına tetiklemez): 2. güne gidip dönülür. */
+  async function gunGidipDon(r: ReturnType<typeof ciz>) {
+    const gunSec = (id: string) => act(() => r.UNSAFE_getByType(GunKartlari).props.onSec(id));
+    gunSec('g2');
+    await bekle();
+    gunSec('g1');
+    await bekle();
+  }
+
+  it('KK1: gün başka yerden elle sıralı olunca bant kalkar', async () => {
+    const r = await bantli();
+    sahte.tablolar.days = (sahte.tablolar.days as Gun[]).map((g) => (g.id === 'g1' ? { ...g, order_manual: true } : g));
+    await tazele(r, 'gunler');
+    await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0), UZUN);
+    expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
+  it("KK1: durak sayısı 2'nin altına inince bant kalkar", async () => {
+    const r = await bantli();
+    sahte.tablolar.stops = (sahte.tablolar.stops as { id: string }[]).filter((d) => d.id === 'd1');
+    await tazele(r, 'duraklar');
+    await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0), UZUN);
+    expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
+  it('KK1: sıra başka yerden hedefe yazılınca bant kalkar, sıra yeniden gönderilmez', async () => {
+    const r = await bantli();
+    // Hedef sıra (müze → kafe → park) başka bir üyenin cihazından yazıldı.
+    const yeni: Record<string, string> = { d1: 'a0', d3: 'a1', d2: 'a2' };
+    sahte.tablolar.stops = (sahte.tablolar.stops as { id: string; order_key: string }[]).map((d) => ({ ...d, order_key: yeni[d.id] }));
+    await tazele(r, 'duraklar');
+    await gunGidipDon(r);
+    await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0), UZUN);
+    expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
+  it("KK1: konumlu durak 2'nin altına inince (konumsuzlar yerinde kalır) bant kalkar", async () => {
+    const r = await bantli();
+    sahte.tablolar.places = (sahte.tablolar.places as { id: string }[]).map((m) => (m.id === 'm1' ? m : { ...m, lat: null, lng: null }));
+    await tazele(r, 'mekanlar');
+    await gunGidipDon(r);
+    await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0), UZUN);
+    expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
+  it('KK2: hata bandı çıkınca ekran okuyucuya duyurulur (native: announceForAccessibility; web: aria-live)', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    duyur.mockClear();
+    try {
+      const r = await bantli();
+      expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0);
+      expect(duyur).toHaveBeenCalledWith(t('program.hata'));
+    } finally {
+      duyur.mockRestore();
+    }
   });
 });
