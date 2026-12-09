@@ -190,6 +190,8 @@ function pinErisimTemel(p: HaritaPini): string | null {
   if (p.tur === 'kume') return t('kesfet.v18.kumeEtiket', { n: p.etiket ?? '' });
   // #964 KK8: kategori pini yalnız adla ("Kökez Çarşısı" / "…, listende"); sıra numarası yok.
   if (p.tur === 'gun' || p.tur === 'google' || p.tur === 'kategori') return p.erisim ?? null;
+  // #1285: v40 pini (ad + pin, nokta, listende, otel) adıyla okunur; bölge adı yalnız yazı (okunmaz, dokunulmaz).
+  if (p.tur === 'v40') return p.v40Bicim === 'bolgeAdi' ? null : (p.erisim ?? p.hapMetin ?? null);
   if (p.tur !== 'hap') return null;
   if (p.hapRozet === 'ev') return t('kesfet.v18.otel');
   const ad = p.hapMetin ?? '';

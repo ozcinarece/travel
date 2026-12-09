@@ -38,7 +38,17 @@ export type HaritaPini = {
    * `Harita_v32_Haritadan`: 34 pt lacivert daire, 3 pt beyaz kenar, 17 pt beyaz kategori glifi, altında 3 × 8 lacivert sap; çapa
    * sapın ucu) · varsayılan: standart iğne.
    */
-  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge' | 'google' | 'kategori' | 'kuyruk';
+  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge' | 'google' | 'kategori' | 'kuyruk' | 'v40';
+  /**
+   * #1285 Harita v40 (UX önerileri kanvası r52 `Harita_v40_PinDili`): `v40` türünün biçimi — `pin` 24 pt kategori dairesi + aynı
+   * renkte ad (`ad`), `nokta` 12 pt kategori noktası (adsız; adı sığmayan ya da uzaktaki öneri), `listende` 26 pt turuncu daire
+   * + tik + Gece ad, `otel` 28 pt Lacivert kare + yatak + "Otelin", `bolgeAdi` uzakta büyük gri bölge adı (`hapMetin`; dokunulmaz).
+   * Seçiliyken (`secili`) hangi biçimde olursa olsun kırmızı damla + kırmızı ad (`hapMetin`). Biçim ve adın yanı (`adSolda`)
+   * `haritaV40.v40Yerlesim`'den gelir; çekirdek v40 adını gizlemez (yalnız üst katmanın altında kalanı).
+   */
+  v40Bicim?: 'pin' | 'nokta' | 'listende' | 'otel' | 'bolgeAdi';
+  /** #1285 KK2: il listesinde en üst sıralarda ("en sevilen") — pinin sağ üstünde 11 pt turuncu nokta; adı öncelikli. */
+  enSevilen?: boolean;
   /**
    * #1057 KK1 (kanvas r50 `Harita_v39_Kart`): `kuyruk` türü — yana ayrılan pinin GERÇEK konumunda 6 pt koyu nokta ve pinin
    * dairesinin merkezine uzanan ince çizgi. `dx` / `dy`: pinin merkezinin noktaya göre ekran kayması (pt; y aşağı). Dokunulmaz.

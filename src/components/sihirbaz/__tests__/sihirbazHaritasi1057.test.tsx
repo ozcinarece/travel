@@ -48,16 +48,16 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('#1057 KK5: sihirbaz haritasında da v39', () => {
-  it('çakışan iki pin yana ayrılır (kuyruklu); seçili pin ve kart (neden cümlesi) Yer ekle ile aynı', () => {
+describe('#1057 KK5 → #1285 KK11: sihirbaz haritasında da Yer ekle\'nin pin dili (v40)', () => {
+  it('çakışan iki yer yerinde (kuyruk yok), adı sığmayan nokta; seçili pin ve kart (neden cümlesi) Yer ekle ile aynı', () => {
     render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={LISTE} havuz={[] as never} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} listeHazir />);
     const kap = screen.UNSAFE_root.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')[0];
     act(() => kap.props.onLayout({ nativeEvent: { layout: { width: 390, height: 760, x: 0, y: 0 } } }));
     act(() => mockHarita.son.onBolgeDegisti?.({ merkez: MERKEZ, yaricapM: 800, latDelta: 0.02, lngDelta: 0.02, zoom: 14 }));
-    const kuyruk = pinler().filter((p) => p.tur === 'kuyruk');
-    expect(kuyruk.map((p) => p.id).sort()).toEqual(['k:o:bolu-1', 'k:o:bolu-2']);
+    expect(pinler().filter((p) => p.tur === 'kuyruk')).toHaveLength(0);
     const kokez = pinler().find((p) => p.id === 'o:bolu-1')!;
-    expect(kokez.konum.lng).toBeLessThan(MERKEZ.lng);
+    expect(kokez.tur).toBe('v40');
+    expect(pinler().every((p) => p.tur !== 'bolge' && p.tur !== 'kategori')).toBe(true);
     act(() => mockHarita.son.onPinBas?.('o:bolu-1'));
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kökez Çarşısı');
     expect(screen.getByTestId('v39-kart-neden')).toHaveTextContent('Yöresel ürünler tek sokakta.');

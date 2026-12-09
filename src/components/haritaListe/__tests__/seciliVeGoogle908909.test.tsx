@@ -108,7 +108,7 @@ describe('#908 seçili pin × #909 Google yeri', () => {
 });
 
 describe('#908 uzak seviye × #909 KK4', () => {
-  it('uzakta (satır bölge kümesinde) listedeki satırın Google yerine dokununca Google kartı değil o satırın kartı açılır', () => {
+  it('uzakta (#1285: satır noktada) listedeki satırın Google yerine dokununca Google kartı değil o satırın kartı açılır', () => {
     mockTamYer.mockImplementation((id) => ({ data: id === YER.place_id ? { ...GOOGLE, place_id: YER.place_id, ad: 'Google Adı' } : id === GOOGLE.place_id ? GOOGLE : undefined }));
     render(
       <HaritaListe
@@ -131,10 +131,10 @@ describe('#908 uzak seviye × #909 KK4', () => {
         haritadan={{ onEkle: jest.fn(), onCikar: jest.fn(), onAc: jest.fn(), onHata: jest.fn() }}
       />,
     );
-    // Uzak seviye (#1057 ek (b): kümeler yalnız elle uzaklaşınca): satırlar bölge kümelerinde, kendi `o:` pinleri yok.
+    // #1285 KK5: uzakta küme yok — satırın kendi `o:` pini (nokta) haritada.
     act(() => mockHarita.son.onElle?.());
-    expect(mockHarita.son.pinler?.some((p) => p.tur === 'bolge')).toBe(true);
-    expect(mockHarita.son.pinler?.some((p) => p.id === `o:${YER.place_id}`)).toBe(false);
+    expect(mockHarita.son.pinler?.some((p) => p.tur === 'bolge')).toBe(false);
+    expect(mockHarita.son.pinler?.find((p) => p.id === `o:${YER.place_id}`)?.tur).toBe('v40');
     act(() => mockHarita.son.onYerBas?.(YER.place_id));
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Çarşı');
     expect(mockHarita.son.pinler?.some((p) => p.tur === 'google')).toBe(false);

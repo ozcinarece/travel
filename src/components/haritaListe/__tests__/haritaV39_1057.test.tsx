@@ -1,8 +1,8 @@
 // #1057 Harita v39 (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39`; Ece canlı, 3 Aralık 11:55): Yer ekle / sihirbaz
 // haritası uçtan uca — gerçek `HaritaListe` + `HaritaCekirdegi` + `Harita.native`; yalnız yerel harita (react-native-maps)
 // taklittir: işaretçilerin koordinatını ve çizim sayısını, kamera isteklerini kaydeder.
-// KK1: çakışan iki pin yana ayrılır (kuyruk), kalabalık bölge hapı (dokununca yakınlaşır), kaydırmada yeniden hesap ve titreme
-// yok, yakınlaşınca ayrışma kalkar. KK2: seçili görünüm. KK3: dolu küçük kart. KK4: pine, Google yerine ve satıra ilk dokunuşta
+// KK1 (#1285 v40 ile değişti): çakışan yerler yerinde, adı sığmayan nokta; kaydırmada yeniden hesap ve titreme yok, yakınlaşınca
+// adlar çıkar. KK2: seçili görünüm (#1285: kırmızı damla). KK3: dolu küçük kart. KK4: pine, Google yerine ve satıra ilk dokunuşta
 // seçili görünüm ve kart AYNI commit'te; iOS'taki çift olay (`onPress` 'marker-press' + `onMarkerPress`) tek seçim; ayrılan
 // pinlere gerçek konumları aynıyken bile ilk dokunuşta doğru pin. #965 yöntemi: `OLCUM=1 npx jest haritaV39_1057` dokunuş →
 // seçili görünüm / kart commit süresini (React Profiler, jest; cihaz ölçümü değil) tablo olarak yazar.
@@ -160,6 +160,8 @@ function sifirla() {
 const isaretci = (ad: string | RegExp) => screen.getByLabelText(ad);
 const koordinat = (ad: string | RegExp) => (isaretci(ad).props as { koordinat: Koordinat }).koordinat;
 const kuyruklar = () => screen.queryAllByTestId('pin-kuyruk');
+/** #1285: işaretçinin v40 biçimi (adlı pin ya da nokta). */
+const bicimi = (ad: string) => (isaretci(ad).findAll((n) => n.props.testID === 'v40-nokta').length > 0 ? 'nokta' : isaretci(ad).findAll((n) => n.props.testID === 'v40-pin').length > 0 ? 'pin' : null);
 const markerBas = (k: Koordinat) => act(() => mockNative.son.onMarkerPress?.({ nativeEvent: { coordinate: k } }));
 const kaydet = (ad: string) => {
   tablo[ad] = { commit: commitler.n, ms: Math.round(commitler.ms * 10) / 10, isaretci: mockNative.isaretci };
@@ -177,49 +179,23 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe('#1057 KK1: çakışan pinler yana ayrışır', () => {
-  it('çakışan iki pin gerçek konumlarından 26 pt sola ve sağa; gerçek konumda iki kuyruk; çakışmayan yerinde', () => {
-    // (Ölçek oktavın 1/16'sına yuvarlı: 26 pt ± 0,5.)
+// #1285 Harita v40: v39'un yana ayrışması, kuyrukları ve yığın hapı kalktı (kanvas r52 `Harita_v40_Genel`): çakışan yerler gerçek
+// konumunda kalır; adı sığmayan 12 pt noktaya iner, hiçbir öneri gizlenmez. Kural testleri `haritaV40_1285`.
+describe('#1057 KK1 → #1285 KK3 · KK4: çakışan pinler yerinde, adı sığmayan noktaya iner', () => {
+  it('çakışan iki yer gerçek konumunda (kayma, kuyruk, yığın hapı yok); çakışmayan adlı pin', () => {
     kur();
-    const olcek = 750 / DELTA;
-    const kokez = koordinat('Kökez Çarşısı');
-    const mengen = koordinat('Mengen Aşçısı');
-    expect((kokez.longitude - KOKEZ.lng!) * olcek).toBeCloseTo(-26, 0);
-    expect((mengen.longitude - MENGEN.lng!) * olcek).toBeCloseTo(26, 0);
-    expect(kokez.latitude).toBeCloseTo(KOKEZ.lat!, 9);
-    expect(koordinat('Kubbealtı')).toEqual({ latitude: UZAK.lat, longitude: UZAK.lng });
-    // İki kuyruk: gerçek konumlarda (ekran okuyucuda okunmaz, dokunulmaz).
-    expect(kuyruklar()).toHaveLength(2);
+    expect(koordinat('Kökez Çarşısı')).toEqual({ latitude: KOKEZ.lat, longitude: KOKEZ.lng });
+    expect(koordinat('Mengen Aşçısı')).toEqual({ latitude: MENGEN.lat, longitude: MENGEN.lng });
+    expect(bicimi('Kökez Çarşısı')).toBe('nokta');
+    expect(bicimi('Mengen Aşçısı')).toBe('nokta');
+    expect(bicimi('Kubbealtı')).toBe('pin');
+    expect(kuyruklar()).toHaveLength(0);
+    // Kalabalıktaki 6 yerin her biri haritada (nokta), sayı balonu yok.
+    for (const y of KALABALIK) expect(isaretci(y.ad)).toBeTruthy();
+    expect(screen.queryByLabelText(/yakınlaştırmak için dokun$/)).toBeNull();
   });
 
-  it('D1: kuyruğa (gerçek konumdaki noktaya) dokunuş sahibi pinin kartını açar; çevresi ölü alan değil', () => {
-    kur();
-    const kuyrukIsaretcisi = (sahip: string) =>
-      screen.getAllByTestId('isaretci').find((i) => {
-        const k = (i.props as { koordinat: Koordinat }).koordinat;
-        const y = sahip === 'Kökez Çarşısı' ? KOKEZ : MENGEN;
-        return i.findAll((n) => n.props.testID === 'pin-kuyruk').length > 0 && k.latitude === y.lat && k.longitude === y.lng;
-      })!;
-    markerBas((kuyrukIsaretcisi('Mengen Aşçısı').props as { koordinat: Koordinat }).koordinat);
-    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Mengen Aşçısı');
-    markerBas((kuyrukIsaretcisi('Kökez Çarşısı').props as { koordinat: Koordinat }).koordinat);
-    expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kökez Çarşısı');
-  });
-
-  it('dörtten kalabalık grup "· 6" bölge hapı; dokununca grubun ortasına iki zoom basamağı yakınlaşılır, kart açılmaz', () => {
-    kur();
-    expect(screen.queryByLabelText('Çarşı Yeri 1')).toBeNull();
-    const hap = isaretci(/6 yer, yakınlaştırmak için dokun$/);
-    expect(hap).toBeTruthy();
-    markerBas((hap.props as { koordinat: Koordinat }).koordinat);
-    const istek = mockNative.kamera.find((k) => k.tur === 'bolge')!.arg as { latitude: number; longitude: number; longitudeDelta: number };
-    expect(istek.latitude).toBeCloseTo(KALABALIK[0].lat!, 9);
-    // Zoom iki basamak: açıklık dörtte bir civarı.
-    expect(istek.longitudeDelta).toBeLessThan(DELTA / 2);
-    expect(screen.queryByTestId('v33-kart-ad')).toBeNull();
-  });
-
-  it('kaydırmada (aynı zoom) ayrışma yeniden hesaplanmaz: işaretçi çizilmez, konumlar aynı (titreme yok)', () => {
+  it('kaydırmada (aynı zoom) yerleşim yeniden hesaplanmaz: işaretçi çizilmez, konumlar aynı (titreme yok)', () => {
     kur();
     const once = koordinat('Mengen Aşçısı');
     for (let i = 0; i < 6; i += 1) bolge(DELTA, { lat: MERKEZ.lat + (i % 2) * 0.004, lng: MERKEZ.lng + (i % 3) * 0.003 });
@@ -228,40 +204,37 @@ describe('#1057 KK1: çakışan pinler yana ayrışır', () => {
     expect(koordinat('Mengen Aşçısı')).toEqual(once);
   });
 
-  it('yakınlaşınca (daireler ayrık) pinler gerçek konumuna döner, kuyruk kalkar; uzaklaşınca yine ayrılır', () => {
+  it('yakınlaşınca noktalar adlı pine döner; uzaklaşınca yine noktaya iner', () => {
     kur();
-    bolge(DELTA / 4);
-    expect(koordinat('Mengen Aşçısı')).toEqual({ latitude: MENGEN.lat, longitude: MENGEN.lng });
-    expect(kuyruklar()).toHaveLength(0);
+    bolge(DELTA / 8);
+    expect(bicimi('Mengen Aşçısı')).toBe('pin');
+    expect(bicimi('Kökez Çarşısı')).toBe('pin');
     bolge(DELTA);
-    expect(kuyruklar()).toHaveLength(2);
+    expect(bicimi('Mengen Aşçısı')).toBe('nokta');
   });
 });
 
 describe('#1057 KK2 · KK4: ilk dokunuşta seçili görünüm ve kart (aynı commit)', () => {
-  it('ayrılan iki pin (gerçek konumları 7 pt arada): her biri ilk dokunuşta kendi kartını açar; seçili görünüm 34 pt daire + ad hapı', () => {
+  it('yan yana iki nokta (gerçek konumları 7 pt arada): her biri ilk dokunuşta kendi kartını açar; #1285 KK7 seçili kırmızı damla + ad', () => {
     kur();
     markerBas(koordinat('Kökez Çarşısı'));
-    kaydet('pine dokunuş (ayrılan pin)');
+    kaydet('pine dokunuş (nokta)');
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kökez Çarşısı');
-    expect(screen.getByTestId('pin-secili')).toBeTruthy();
-    expect(screen.getByTestId('pin-secili-hap')).toHaveTextContent('Kökez Çarşısı');
-    // Seçimde ayrışma aynı: seçili pin de yana ayrılmış konumunda kalır; yalnız seçilen pinin işaretçisi yeniden kurulur.
-    expect((koordinat(/^Kökez Çarşısı.*seçili$/).longitude - KOKEZ.lng!) * (750 / DELTA)).toBeCloseTo(-26, 0);
-    expect(mockNative.isaretci).toBeLessThanOrEqual(2);
+    expect(screen.getByTestId('v40-damla')).toBeTruthy();
+    expect(screen.getByTestId('v40-damla-ad')).toHaveTextContent('Kökez Çarşısı');
+    expect(koordinat(/^Kökez Çarşısı.*seçili$/)).toEqual({ latitude: KOKEZ.lat, longitude: KOKEZ.lng });
     sifirla();
     markerBas(koordinat('Mengen Aşçısı'));
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Mengen Aşçısı');
-    expect(screen.getByTestId('pin-secili-hap')).toHaveTextContent('Mengen Aşçısı');
+    expect(screen.getByTestId('v40-damla-ad')).toHaveTextContent('Mengen Aşçısı');
   });
 
-  it('kamera seçilen pinin ayrılmış konumunu ortalar (zoom aynı)', () => {
+  it('kamera seçili damla + adının ortasını ortalar (zoom aynı): konumun kuzeyinde ve doğusunda', () => {
     kur();
     markerBas(koordinat('Mengen Aşçısı'));
     const istek = mockNative.kamera.find((k) => k.tur === 'kamera')!.arg as { center: Koordinat };
-    expect(istek.center.latitude).toBeCloseTo(MENGEN.lat!, 9);
-    // Ayrılmış konum (26 pt doğu) + hapın ortası kadar doğu: gerçek konumun doğusunda.
-    expect((istek.center.longitude - MENGEN.lng!) * (750 / DELTA)).toBeGreaterThan(26);
+    expect(istek.center.latitude).toBeGreaterThan(MENGEN.lat!);
+    expect(istek.center.longitude).toBeGreaterThan(MENGEN.lng!);
   });
 
   it('iOS çift olayı: haritanın `onPress`i "marker-press" ile gelirse yok sayılır; `onMarkerPress` bir kez seçer', () => {
@@ -290,7 +263,7 @@ describe('#1057 KK2 · KK4: ilk dokunuşta seçili görünüm ve kart (aynı com
     fireEvent.press(screen.getByTestId('satir-p3'));
     kaydet('satıra dokunuş');
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kubbealtı');
-    expect(screen.getByTestId('pin-secili')).toBeTruthy();
+    expect(screen.getByTestId('v40-damla')).toBeTruthy();
   });
 
   it('Google yerine ilk dokunuşta (cevap beklenmeden) işaret ve kart', () => {

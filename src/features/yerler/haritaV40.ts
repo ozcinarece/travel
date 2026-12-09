@@ -1,0 +1,263 @@
+// #1285 Harita v40 (UX önerileri kanvası r52 `Harita_v40_Genel` · `_Uzak` · `_Kategori` · `_Secili` · `_PinDili`, not
+// `nHarita40`): Yer ekle ve sihirbaz haritasında Google Haritalar tarzı yer gösterimi. v37 / v39 pin dilinin (kategori pini,
+// yana ayrışma, bölge kümesi, yığın hapı) yerine geçer. Saf hesap: kategori görünümü (KK2), en sevilenler (KK2), ad ya da nokta
+// yerleşimi ve ad önceliği (KK3–KK4), uzakta bölge adları (KK5), listende / otel (KK6). Hepsi eldeki listeden ve kendi konum
+// verimizden; Google isteği yok, saklanan bir şey yok.
+import { v40BolgeAdiPini, v40OtelPini, v40Pini } from '@/components/harita/cekirdek/pinler';
+import { V40, v40AdKutusu, v40GovdeKutusu } from '@/components/harita/geo';
+import type { HaritaPini, Konum } from '@/components/harita/tipler';
+import type { IlKategori } from '@/features/yonetim/ilOneri';
+import { t } from '@/i18n';
+import { haritaV37, haritaV40 } from '@/theme';
+
+import type { Bolge, V24Yer } from './haritaV24';
+import { ilKategorisi, v37ErisimMetni, type V37Glif } from './haritaV37';
+
+// ---------------------------------------------------------------- KK2 kategori görünümü
+
+/** v40 pininin rengi ve beyaz glifi (glifler v37 ile aynı yollar: kanvas `Harita_v40_PinDili`). */
+export type V40Gorunum = { renk: string; glif: V37Glif };
+
+const IL_GORUNUMU: Record<IlKategori, V40Gorunum> = {
+  doga: { renk: haritaV40.doga, glif: 'doga' },
+  yemek: { renk: haritaV40.yemek, glif: 'yemek' },
+  tatli_kahve: { renk: haritaV40.tatliKahve, glif: 'tatli_kahve' },
+  tarih: { renk: haritaV40.tarih, glif: 'tarih' },
+  // KK2: "Tarih ve Müze" aynı renk; Müze'nin çerçeve glifi (kanvas r48) kalır.
+  muze: { renk: haritaV40.tarih, glif: 'muze' },
+  carsi: { renk: haritaV40.carsi, glif: 'carsi' },
+  // Kanvasta v40 rengi yok (tasarım bekliyor): v37 renkleri.
+  aktivite: { renk: haritaV37.aktivite, glif: 'aktivite' },
+  manzara: { renk: haritaV37.manzara, glif: 'manzara' },
+};
+
+/** Tanınmayan tür ("Diğer"): v37'deki gibi Lacivert + konum ikonu (kanvasta v40 karşılığı yok). */
+export const V40_YEDEK: V40Gorunum = { renk: haritaV37.diger, glif: 'diger' };
+
+/** KK2: yerin v40 görünümü — il kategorisi (yoksa birincil tipten tahmin; v37 `ilKategorisi` ile aynı kural). */
+export function v40Gorunumu(kategori: string | null | undefined, primaryType?: string | null): V40Gorunum {
+  const k = ilKategorisi(kategori, primaryType);
+  return k ? IL_GORUNUMU[k] : V40_YEDEK;
+}
+
+/** Glif → v40 rengi (ekranların hazır v37 kategori pinlerini çevirmek için). */
+const GLIF_RENGI: Record<V37Glif, string> = {
+  doga: haritaV40.doga,
+  yemek: haritaV40.yemek,
+  tatli_kahve: haritaV40.tatliKahve,
+  tarih: haritaV40.tarih,
+  muze: haritaV40.tarih,
+  carsi: haritaV40.carsi,
+  aktivite: haritaV37.aktivite,
+  manzara: haritaV37.manzara,
+  diger: haritaV37.diger,
+};
+
+// ---------------------------------------------------------------- KK2 en sevilenler
+
+/** KK2: il listesinde en üst sıradaki bu oran "en sevilen" (ilk ~%20). */
+export const EN_SEVILEN_ORANI = 0.2;
+
+/**
+ * KK2: il listesinin en üst sıradaki ~%20'si (liste numarası `no` küçük olan; en az 1). Yalnız il listesinde (Google önerilerinde
+ * sıra "sevilme" değil): `ilListesi` false ise boş. Kategori sekmesinden bağımsız (bütün il listesi üzerinden).
+ */
+export function enSevilenler(yerler: readonly Pick<V24Yer, 'place_id' | 'no'>[], ilListesi: boolean): ReadonlySet<string> {
+  if (!ilListesi || yerler.length === 0) return new Set();
+  const n = Math.max(1, Math.ceil(yerler.length * EN_SEVILEN_ORANI));
+  return new Set([...yerler].sort((a, b) => a.no - b.no).slice(0, n).map((y) => y.place_id));
+}
+
+// ---------------------------------------------------------------- pin üreticileri
+
+/** Öneri pini (kimlik `o:<place_id>`): başlangıçta `pin`; ad mı nokta mı `v40Yerlesim` karar verir. */
+export function v40OneriPini(y: V24Yer & Konum, o: { enSevilen: boolean; listende?: boolean; z?: number }): HaritaPini {
+  const g = v40Gorunumu(y.kategori, y.primary_type);
+  const listende = !!o.listende;
+  return v40Pini({ id: `o:${y.place_id}`, konum: { lat: y.lat, lng: y.lng }, renk: g.renk, glif: g.glif, ad: y.ad, bicim: listende ? 'listende' : 'pin', erisim: v37ErisimMetni(y.ad, listende), enSevilen: o.enSevilen, z: o.z });
+}
+
+/**
+ * Ekranın hazır pinlerini (v24 otel daire / hapı, v37 kategori pini; arama sonucu, listedeki yerler) v40 diline çevirir: ev
+ * rozetli → otel ("Otelin"), tikli kategori → listende, kategori → öneri pini (v40 rengi). Diğerleri (konum, Google yeri) aynen.
+ */
+export function v40eCevir(p: HaritaPini): HaritaPini {
+  if ((p.tur === 'daire' || p.tur === 'hap') && p.hapRozet === 'ev') return v40OtelPini(p.id, p.konum, t('kesfet.v40.otelin'));
+  if (p.tur !== 'kategori') return p;
+  const glif = p.glif ?? 'diger';
+  return v40Pini({ id: p.id, konum: p.konum, renk: GLIF_RENGI[glif], glif, ad: p.hapMetin ?? p.ad ?? '', bicim: p.hapRozet === 'tik' ? 'listende' : 'pin', erisim: p.erisim, z: p.z });
+}
+
+// ---------------------------------------------------------------- KK5 bölge adları
+
+/** Bölge adı pininin kimlik öneki (dokunulmaz). */
+export const BOLGE_ADI_ON = 'ba:';
+
+/**
+ * KK5 (kanvas `Harita_v40_Uzak`): uzakta bölgelerin adı büyük gri harfle ("ABANT"), bölgenin konumlu yerlerinin ortasında. Sayı
+ * balonu ve küme yok; bölge adı engel olur, sığmazsa (öncelikli bir ada ya da pine biniyorsa) yerleşimde düşer.
+ */
+export function bolgeAdiPinleri(bolgeler: readonly Bolge[], yerler: readonly V24Yer[]): HaritaPini[] {
+  const ile = new Map(yerler.map((y) => [y.place_id, y] as const));
+  return bolgeler.flatMap((b) => {
+    const noktalar = b.yerler.flatMap((id) => {
+      const y = ile.get(id);
+      return y && typeof y.lat === 'number' && typeof y.lng === 'number' ? [{ lat: y.lat, lng: y.lng }] : [];
+    });
+    if (noktalar.length === 0) return [];
+    const konum = { lat: noktalar.reduce((a, n) => a + n.lat, 0) / noktalar.length, lng: noktalar.reduce((a, n) => a + n.lng, 0) / noktalar.length };
+    return [v40BolgeAdiPini(`${BOLGE_ADI_ON}${b.id}`, konum, b.ad.toLocaleUpperCase('tr'))];
+  });
+}
+
+// ---------------------------------------------------------------- KK3 · KK4 · KK5 yerleşim
+
+type Kutu = { x1: number; y1: number; x2: number; y2: number };
+/** Bölge adının denenecek dikey kaymaları (pt; y aşağı): ortası, sonra yukarı / aşağı. */
+const BOLGE_ADI_KAYMALARI = [0, -20, 20, -36, 36];
+const cakisir = (a: Kutu, b: Kutu) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+
+/**
+ * KK4: ad önceliği — seçili > otel > listende > (uzakta bölge adı) > en sevilen > öneri. Aynı sınıfta liste sırası (`z` büyük =
+ * listede önde), sonra kimlik. Google'ın kendi yerleri taban haritada, hepsinin altında (öncelik en düşük).
+ */
+export function v40Onceligi(p: HaritaPini, seciliId: string | null): number {
+  if (p.id === seciliId) return 100;
+  switch (p.v40Bicim) {
+    case 'otel':
+      return 90;
+    case 'listende':
+      return 80;
+    case 'bolgeAdi':
+      return 70;
+    default:
+      return p.enSevilen ? 60 : 40;
+  }
+}
+
+/**
+ * KK3 · KK4 · KK5 (kanvas `Harita_v40_Genel` · `_Uzak` · `_PinDili`): v40 pinlerinin ad ya da nokta kararı. Ekran koordinatı
+ * yalnız ölçekten (pt / boylam derecesi; `ayrismaOlcegi`, oktavın 1/16'sına yuvarlı) — kaydırmada yeniden hesap yok, pinler
+ * titremez; yakınlaşınca yeniden hesaplanır ve daha çok ad çıkar.
+ * - Öncelik sırasıyla (`v40Onceligi`) yerleşir. Seçili damla + adı, otel ve listende her zoomda adlıdır (ad sağda, sığmazsa solda;
+ *   ikisi de doluysa yine sağda: bunlar hiç gizlenmez).
+ * - Öneri: dairesi ve adı (sağda, olmazsa solda) yerleşmiş hiçbir şeye ve henüz yerleşmemiş başka bir yerin noktasına binmiyorsa
+ *   ad + pin; binmiyor yeri yoksa 12 pt nokta (adsız). Uzakta (`uzak`) yalnız en sevilenler ad dener; diğer her öneri nokta.
+ * - Bölge adı (uzakta) yerleşmiş bir şeye binerse düşer (öneri değil).
+ * - HİÇBİR ÖNERİ GİZLENMEZ: her öneri ya ad + pin ya da nokta olarak döner (KK3). Noktalar birbirine binebilir (12 pt, aynı
+ *   konumda iki yer), adlara ve pinlere binmez.
+ * v40 olmayan pinler (konum, dokunulan Google yeri) olduğu gibi geçer. `olcek` yoksa (bölge henüz bilinmiyor) öneriler nokta.
+ */
+export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | null; uzak: boolean; seciliId?: string | null }): HaritaPini[] {
+  const seciliId = o.seciliId ?? null;
+  const v40 = o.pinler.filter((p) => p.tur === 'v40');
+  if (v40.length === 0) return [...o.pinler];
+  const olcek = o.olcek;
+  if (!olcek) {
+    return o.pinler.map((p) => (p.tur === 'v40' && p.v40Bicim === 'pin' && p.id !== seciliId ? noktaya(p) : p));
+  }
+  const pxLng = olcek;
+  const pxLat = pxLng / Math.max(0.01, Math.cos((v40[0].konum.lat * Math.PI) / 180));
+  const xy = (p: HaritaPini) => ({ x: p.konum.lng * pxLng, y: -p.konum.lat * pxLat });
+  const sirali = v40
+    .map((p, i) => ({ p, i, oncelik: v40Onceligi(p, seciliId) }))
+    .sort((a, b) => b.oncelik - a.oncelik || (b.p.z ?? 0) - (a.p.z ?? 0) || a.p.id.localeCompare(b.p.id));
+  // Yerleşmemiş yerlerin noktası (12 pt) da engel: bir ad başka bir yerin üstüne binmez.
+  const bekleyenNokta = new Map<string, Kutu>();
+  for (const { p } of sirali) {
+    if (p.v40Bicim === 'bolgeAdi') continue;
+    const n = xy(p);
+    bekleyenNokta.set(p.id, v40GovdeKutusu({ v40Bicim: 'nokta' }, n.x, n.y));
+  }
+  const yerlesen: Kutu[] = [];
+  const bos = (k: Kutu, kendi: string) => !yerlesen.some((y) => cakisir(k, y)) && ![...bekleyenNokta].some(([id, y]) => id !== kendi && cakisir(k, y));
+  const sonuc = new Map<string, HaritaPini | null>();
+  for (const { p } of sirali) {
+    const n = xy(p);
+    bekleyenNokta.delete(p.id);
+    const secili = p.id === seciliId;
+    if (secili) {
+      // KK7: damla ve kırmızı adı her zaman.
+      const g = { ...p, secili: true };
+      yerlesen.push(v40GovdeKutusu(g, n.x, n.y));
+      if (g.hapMetin) yerlesen.push(v40AdKutusu(g, n.x, n.y, false));
+      sonuc.set(p.id, p.ad || p.v40Bicim !== 'pin' ? p : { ...p, ad: p.hapMetin });
+      continue;
+    }
+    if (p.v40Bicim === 'bolgeAdi') {
+      // Bölgenin ortası çoğu zaman kendi yerlerinin üstünde: önce ortası, sonra biraz yukarısı / aşağısı (yazı bir yere binmesin).
+      const dy = BOLGE_ADI_KAYMALARI.find((d) => bos(v40GovdeKutusu(p, n.x, n.y + d), p.id));
+      if (dy === undefined) sonuc.set(p.id, null);
+      else {
+        yerlesen.push(v40GovdeKutusu(p, n.x, n.y + dy));
+        sonuc.set(p.id, dy === 0 ? p : { ...p, konum: { lat: p.konum.lat - dy / pxLat, lng: p.konum.lng } });
+      }
+      continue;
+    }
+    const zorunlu = p.v40Bicim === 'otel' || p.v40Bicim === 'listende';
+    const govde = v40GovdeKutusu(p, n.x, n.y);
+    const ad = p.ad ?? p.hapMetin ?? '';
+    if (zorunlu) {
+      yerlesen.push(govde);
+      if (!ad) {
+        sonuc.set(p.id, p);
+        continue;
+      }
+      const g = { ...p, ad };
+      const sag = v40AdKutusu(g, n.x, n.y, false);
+      const sol = v40AdKutusu(g, n.x, n.y, true);
+      const solda = !bos(sag, p.id) && bos(sol, p.id);
+      yerlesen.push(solda ? sol : sag);
+      sonuc.set(p.id, adli(g, solda));
+      continue;
+    }
+    // Öneri: uzakta yalnız en sevilenler ad dener (KK5).
+    const dener = !!ad && (!o.uzak || !!p.enSevilen);
+    if (dener && bos(govde, p.id)) {
+      const g = { ...p, ad };
+      const sag = v40AdKutusu(g, n.x, n.y, false);
+      const sol = v40AdKutusu(g, n.x, n.y, true);
+      const yer = bos(sag, p.id) ? 'sag' : bos(sol, p.id) ? 'sol' : null;
+      if (yer) {
+        yerlesen.push(govde, yer === 'sag' ? sag : sol);
+        sonuc.set(p.id, adli(g, yer === 'sol'));
+        continue;
+      }
+    }
+    const nokta = noktaya(p);
+    yerlesen.push(v40GovdeKutusu(nokta, n.x, n.y));
+    sonuc.set(p.id, nokta);
+  }
+  return o.pinler.flatMap((p) => {
+    if (p.tur !== 'v40') return [p];
+    const s = sonuc.get(p.id);
+    return s ? [s] : [];
+  });
+}
+
+/** Ad + pin hali: adın yanı açıkça yazılır (çekirdek v40 adını gizlemez, yalnız yerleştirir). */
+function adli(p: HaritaPini, solda: boolean): HaritaPini {
+  const { adSolda: _a, ...kalan } = p;
+  return solda ? { ...kalan, adSolda: true } : kalan;
+}
+
+/** Öneri noktası: aynı renk, adsız (`hapMetin` kalır: seçilince damlanın adı). */
+function noktaya(p: HaritaPini): HaritaPini {
+  const { ad: _ad, adSolda: _a, ...kalan } = p;
+  return { ...kalan, v40Bicim: 'nokta' };
+}
+
+// ---------------------------------------------------------------- KK3 sayım
+
+/** KK3: haritadaki öneri işaretleri (ad + pin ya da nokta; listende / otel / bölge adı hariç) — `o:` kimlikli v40 pinleri. */
+export function v40OneriIsaretleri(pinler: readonly HaritaPini[]): HaritaPini[] {
+  return pinler.filter((p) => p.tur === 'v40' && p.id.startsWith('o:') && (p.v40Bicim === 'pin' || p.v40Bicim === 'nokta'));
+}
+
+/** Yer kartı ve liste satırında "● En sevilen" (KK9 · KK10). */
+export function enSevilenEtiketi(): string {
+  return t('kesfet.v40.enSevilen');
+}
+
+/** v40 sabitleri dışa (testler ve görünüm aynı sayıları kullanır). */
+export { V40 };

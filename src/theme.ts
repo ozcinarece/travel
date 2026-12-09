@@ -154,6 +154,39 @@ export const haritaV39 = {
 } as const;
 
 /**
+ * #1285 Harita v40 (UX önerileri kanvası r52 `Harita_v40_Genel` · `_Uzak` · `_Kategori` · `_Secili` · `_PinDili`, not
+ * `nHarita40`): Google Haritalar tarzı pin dili. Kategori renkleri (pin dairesi ve aynı renkte ad), en sevilen rozeti, seçili
+ * kırmızı damla, otel karesi, uzakta bölge adı ve Google'a yakın zemin renkleri. Kanvasta v40 rengi olmayan kategoriler
+ * (Manzara, Aktivite, "Diğer") v37 renginde kalır (tasarım bekliyor).
+ */
+export const haritaV40 = {
+  doga: '#1E8E3E',
+  yemek: '#E8710A',
+  /** Tarih ve Müze aynı renk (KK2). */
+  tarih: '#129EAF',
+  tatliKahve: '#B3611B',
+  carsi: '#1A73E8',
+  /** En sevilen rozeti (11 pt) ve satırdaki "● En sevilen" (Mandalina). */
+  enSevilen: '#FF7A1A',
+  /** Seçili damla dolgusu, kenarı ve adı (KK7). */
+  secili: '#E5483B',
+  seciliKenar: '#B3261E',
+  /** Otelin karesi ve adı (KK6). */
+  otel: '#152A6B',
+  /** Uzakta bölge adı (13/800, aralıklı; KK5). */
+  bolgeAdi: '#5F6368',
+  /** Pin gölgesi (kanvas `rgba(60,64,67,…)`). */
+  golge: '#3C4043',
+  /** Yer kartının eylem çipi kenarı ve kapat dairesi (kanvas `Harita_v40_Secili`). */
+  cipKenar: '#DADCE0',
+  kapatZemin: '#F1F3F4',
+  /** Liste satırındaki Google yerinin gri daire ikonu (kanvas `Harita_v40_Kategori`). */
+  googleIkon: '#5F6368',
+  /** Bölge seçici hapının zemini. */
+  seciciZemin: '#F1F3F4',
+} as const;
+
+/**
  * #1000 (UX önerileri kanvası r49 `Iskelet_v49_Kesfet` · `Iskelet_v49_Gezilerim`, not "İskelet v49 kuralları"): yükleme
  * iskeleti. Blok zemini Buz, kartın içindeki yazı ve avatar yeri Çizgi; kart üstündeki avatar yerinin 2 pt kenarı beyaz.
  */

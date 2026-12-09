@@ -106,7 +106,7 @@ describe('#920 Harita v33', () => {
     expect(screen.getByTestId('satir-p2')).toBeTruthy();
     expect(screen.getByText("Bolu'da 1 öneri")).toBeTruthy();
     expect(screen.queryByTestId('v37-gizli')).toBeNull();
-    expect(mockHarita.son.pinler?.find((x) => x.id === 'o:p2')).toEqual(expect.objectContaining({ tur: 'kategori', hapRozet: 'tik' }));
+    expect(mockHarita.son.pinler?.find((x) => x.id === 'o:p2')).toEqual(expect.objectContaining({ tur: 'v40', v40Bicim: 'listende' }));
   });
 
   it('#1123 inceleme 1: dar ekranda (360 pt) başlıktaki sayı kesilmez; bilgi yazısı küçülür, sağa hizalı en çok 2 satıra iner', () => {
@@ -155,8 +155,9 @@ describe('#920 Harita v33', () => {
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kökez Çarşısı');
     expect(screen.getByTestId('v39-kart-alt')).toHaveTextContent(/^Çarşı · otele .+ · ~\d+ dk$/);
     expect(mockHarita.son.seciliId).toBe('o:p1');
-    // #1006 KK1: kamera pinin enleminde, hapın ortası kadar doğuda (hap ekrana sığsın).
-    expect(mockHarita.son.odak).toEqual(expect.objectContaining({ konum: { lat: 40.742, lng: expect.any(Number) }, yalnizKaydir: true }));
+    // #1006 KK1 → #1285 KK7: kamera seçili damla + adının ortasında (konumun kuzeyinde ve doğusunda; ad ekrana sığsın).
+    expect(mockHarita.son.odak).toEqual(expect.objectContaining({ yalnizKaydir: true }));
+    expect(mockHarita.son.odak!.konum.lat).toBeGreaterThan(40.742);
     expect(mockHarita.son.odak!.konum.lng).toBeGreaterThan(31.611);
     // Kart açıkken liste ekran okuyucudan da gizli.
     expect(screen.queryByTestId('satir-p1')).toBeNull();
@@ -306,8 +307,8 @@ describe('#1065 Yer ekle düzeni (ek pin yolu + listedekiler)', () => {
 
   it('KK1: listedeki yerler (önerideki o:, önerilerde olmayan m:) turuncu tikli pinle; ek pin yolu olan ekranda da', () => {
     kur({ listedekiler: LISTEDEKILER, onEkPinBas: jest.fn() });
-    expect(mockHarita.son.pinler?.find((x) => x.id === 'o:p2')).toEqual(expect.objectContaining({ tur: 'kategori', hapRozet: 'tik' }));
-    expect(mockHarita.son.pinler?.find((x) => x.id === 'm:g-muze')).toEqual(expect.objectContaining({ tur: 'kategori', hapRozet: 'tik' }));
+    expect(mockHarita.son.pinler?.find((x) => x.id === 'o:p2')).toEqual(expect.objectContaining({ tur: 'v40', v40Bicim: 'listende' }));
+    expect(mockHarita.son.pinler?.find((x) => x.id === 'm:g-muze')).toEqual(expect.objectContaining({ tur: 'v40', v40Bicim: 'listende' }));
   });
 
   it('KK4 (#1079, bozulmadı): bölge seçiliyken listedeki (satırda gizli) yerin tikli pinine dokunmak bölgeyi sıfırlamaz', () => {

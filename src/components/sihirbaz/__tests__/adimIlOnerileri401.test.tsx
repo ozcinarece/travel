@@ -25,11 +25,11 @@ jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/fea
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    Harita: ({ pinler, onPinBas, seciliId }: { pinler: { id: string; tur: string; hapRozet?: string; etiket?: string }[]; onPinBas: (id: string) => void; seciliId?: string | null }) => (
+    Harita: ({ pinler, onPinBas, seciliId }: { pinler: { id: string; tur: string; hapRozet?: string; v40Bicim?: string; etiket?: string }[]; onPinBas: (id: string) => void; seciliId?: string | null }) => (
       <View>
         {pinler.map((p) => (
           <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
-            <Text>{`${p.tur}:${p.hapRozet ?? ''}:${p.etiket ?? ''}`}</Text>
+            <Text>{`${p.tur}:${p.v40Bicim ?? p.hapRozet ?? ''}:${p.etiket ?? ''}`}</Text>
           </Pressable>
         ))}
         {seciliId ? <Text testID="secili">{seciliId}</Text> : null}
@@ -100,17 +100,17 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     expect(mockGoogle).not.toHaveBeenCalled();
   });
 
-  it('KK4 → #964 KK1: tüm il görünümünde numarasız kategori pini (numara yok); kümeleme yok', () => {
+  it('KK4 → #964 KK1 → #1285: tüm il görünümünde numarasız v40 pini (ad + pin ya da nokta; numara yok); kümeleme yok', () => {
     ciz();
-    expect(screen.getByTestId('pin-o:p1')).toHaveTextContent(/^kategori::$/);
-    expect(screen.getByTestId('pin-o:p2')).toHaveTextContent(/^kategori::$/);
+    expect(screen.getByTestId('pin-o:p1')).toHaveTextContent(/^v40:(pin|nokta):$/);
+    expect(screen.getByTestId('pin-o:p2')).toHaveTextContent(/^v40:(pin|nokta):$/);
     expect(screen.queryAllByText(/^kume:/)).toHaveLength(0);
   });
 
   it('#964 KK4: listedeki yer satırda yok (#1056 KK3: haritada tikli pinle); bu adımda eklenen "Eklendi" satırı ve turuncu tikli pinle kalır; adıma dönüşte satırı düşer', () => {
     const r = ciz({ havuz: HAVUZ });
     expect(screen.queryByTestId('satir-p1')).toBeNull();
-    expect(screen.getByTestId('pin-o:p1')).toHaveTextContent(/^kategori:tik:$/);
+    expect(screen.getByTestId('pin-o:p1')).toHaveTextContent(/^v40:listende:$/);
     // #1020 (kanvas r48 `Harita_v38_TumYerler`): bölge seçiliyken sağdaki bilgi "+ yakındaki her yer".
     expect(screen.getByText(t('kesfet.v38.yakindakiHerYer'))).toBeTruthy();
     expect(screen.getByText("Bolu'da 3 öneri")).toBeTruthy();
@@ -119,12 +119,12 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     r.rerender(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={yeni} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} />);
     expect(screen.getByLabelText(t('ilOneri.listende', { ad: 'Yedigöller Milli Parkı' }))).toBeTruthy();
     expect(screen.getByTestId('eklendi-dairesi-p2')).toBeTruthy();
-    expect(screen.getByTestId('pin-o:p2')).toHaveTextContent(/^kategori:tik:$/);
+    expect(screen.getByTestId('pin-o:p2')).toHaveTextContent(/^v40:listende:$/);
     // Adıma yeniden girince (bileşen yeniden kurulur) p2 de düşer.
     r.unmount();
     render(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={yeni} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} />);
     expect(screen.queryByTestId('satir-p2')).toBeNull();
-    expect(screen.getByTestId('pin-o:p2')).toHaveTextContent(/^kategori:tik:$/);
+    expect(screen.getByTestId('pin-o:p2')).toHaveTextContent(/^v40:listende:$/);
   });
 
   it('#1038 KK2: hap sayısı = listedeki öneri sayısı; eklenen yer düşünce ikisi birlikte azalır, konumsuz yer de sayılır', () => {
@@ -149,7 +149,7 @@ describe('#835 sihirbaz il listesi (v24)', () => {
     r.rerender(<AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={HAVUZ} ilAdi="Bolu" onHata={jest.fn()} onAc={jest.fn()} listeHazir />);
     expect(screen.queryByTestId('satir-p1')).toBeNull();
     // #1056 KK3: haritada tikli pinle kalır (önerilerin üstünde).
-    expect(screen.getByTestId('pin-o:p1')).toHaveTextContent(/^kategori:tik:$/);
+    expect(screen.getByTestId('pin-o:p1')).toHaveTextContent(/^v40:listende:$/);
   });
 
   it('#964 KK4 karşı sınama: listeHazir verilmeseydi (yarış) ilk çizimdeki boş havuz yer "Eklendi" diye kalırdı', () => {
