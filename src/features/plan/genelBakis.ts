@@ -1,15 +1,17 @@
 // #667 Plan v13 (UX önerileri kanvası `Plan_v13_Genel` · `Plan_v13_Gun`): Plan sekmesinin genel bakışı ve gün detayının saf
-// hesapları. Gün kartı "K durak · X / 8 sa" ve dolgu çubuğu (Program'ın tempo hesabından), gün başlığı, gün detayının özet
+// hesapları. Gün kartı "K durak · X / 8 sa" ve dolgu çubuğu (#1254: gün ekranının program hesabından), gün başlığı, gün detayının özet
 // satırı ve bacak metni, harita pinleri / çizgileri ve gün lejantı. Google'a istek yok: konumlar DB'den, çizgiler kuş uçuşu
 // (genel bakış) ya da önbellekteki rota (gün detayı, `programCizgileri`).
 import { genelBakisCizgisi } from '@/components/harita/cekirdek/cizgiler';
 import { gunDuragiPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
+import { gunProgramiHesapla, type GunProgramiSecenegi } from '@/features/program/useProgram';
 import { t } from '@/i18n';
 import { konumu } from '@/lib/konum';
 import { AYLAR, GUNLER_KISA, haftaGunu, parcala } from '@/lib/takvim';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
-import { GUN_KAPASITE_SA, saatDakika } from '@/schedule/tempo';
+import type { Program } from '@/schedule/program';
+import { dakikaSaat, GUN_KAPASITE_SA, saatDakika } from '@/schedule/tempo';
 import { gunRengi, planV13 } from '@/theme';
 
 import { kmMetni } from './planListesi';
@@ -48,6 +50,45 @@ export function gunKartiOzeti(
   const dk = Math.max(0, saatDakika(tempo.bitis) - saatDakika(tempo.baslangic));
   const saat = Math.round(dk / 30) / 2;
   return { ...temel, durak, saat, oran: Math.min(1, saat / GUN_KAPASITE_SA), bos: false, hepsiAtlandi: false };
+}
+
+/**
+ * #1254: gün kartının süresi gün ekranının üst satırıyla ("09:00 – 13:31") aynı hesaptan — günün programı (`programHesapla`:
+ * aynı bacaklar, aynı yedek tahmin, açılışı bekleyen durakta aynı boşluk). Eskiden kart ayrı bir tempo hesabından geliyordu;
+ * aynı gün Plan'da bir, gün ekranında başka saat gösterebiliyordu.
+ */
+export function programKartSuresi(p: Pick<Program, 'toplam' | 'baslangicDk' | 'bitisDk'>): { durakSayisi: number; baslangic: string; bitis: string } {
+  return { durakSayisi: p.toplam, baslangic: dakikaSaat(p.baslangicDk), bitis: dakikaSaat(p.bitisDk) };
+}
+
+export type KartSuresi = ReturnType<typeof programKartSuresi>;
+
+/**
+ * #1254: Plan sekmesinin gün kartları (`canli`, gün ekranının üst satırıyla aynı) ve "Planın hazır" çubukları (`plan`, tamamlanma
+ * işaretleri olmadan) — her gün için gün ekranının kullandığı program hesabı (`gunProgramiHesapla`), aynı bacak kaynağı ve
+ * aynı açılış saatleriyle.
+ */
+export function gunKartSureleri(
+  p: Omit<GunProgramiSecenegi, 'gun' | 'uclar' | 'buradaId'> & { gunler: Gun[]; gunUclari: Map<string, GunProgramiSecenegi['uclar']> },
+): { canli: Map<string, KartSuresi>; plan: Map<string, KartSuresi> } {
+  const canli = new Map<string, KartSuresi>();
+  const plan = new Map<string, KartSuresi>();
+  for (const g of p.gunler) {
+    const prog = gunProgramiHesapla({ ...p, gun: g, uclar: p.gunUclari.get(g.id) ?? { baslangic: null, bitis: null } });
+    if (!prog) continue;
+    canli.set(g.id, programKartSuresi(prog.canli));
+    plan.set(g.id, programKartSuresi(prog.plan));
+  }
+  return { canli, plan };
+}
+
+/**
+ * #1254: günün bitiş saati henüz hesaplanıyor mu — bacaklardan biri yedek tahminle (gerçek süre yok) ve gerçek süre şu an
+ * isteniyor (yürüyüş matrisi ya da yol). O arada üst satır bitişi göstermez, "hesaplanıyor…" der (bacak hapıyla aynı hal, #140
+ * KK2); süre gelince tek kez doğru saat çıkar. İstek yoksa (ya da alınamadıysa) tahmin gösterilir.
+ */
+export function gunBitisiHesaplaniyor(p: Pick<Program, 'kestirimVar'>, v: { matrisYukleniyor: boolean; rotaYukleniyor: boolean }): boolean {
+  return p.kestirimVar && (v.matrisYukleniyor || v.rotaYukleniyor);
 }
 
 /**
