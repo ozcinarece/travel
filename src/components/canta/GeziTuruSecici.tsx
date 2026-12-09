@@ -73,6 +73,8 @@ function Satir({ metin, secili, cizgi, onPress, testID }: { metin: string; secil
 // Kanvas `Profil_v41_BosHaller` C: başlık bloğu aralık 2, altı 8; başlık 18/800 (-0,3); not 13 `#4A5274`. Satır 48, aralık 14;
 // kutu 22, köşe 6, boşken 2 pt `#C3C8D4`, seçiliyken Gece zemin beyaz ✓ (14, çizgi 3); ad 16, seçiliyken 600. Türler arasında
 // 1 pt `#E4E7EE`; "Her gezi"nin altında kenardan kenara 8 pt `#F1F3F8` ayraç. "Tamam": üstü 16, 48, köşe 24, Gece; 15/800 beyaz.
+// #1262 KK1: satır en az 48 ve metinle büyür (büyük yazı boyutunda ad kırpılmaz, alt satıra geçer). Dikey 12 dolgu: Figtree 16'nın
+// metin satırı (~19–21) + 24 dolgu + 1 çizgi 48'in altında kaldığından varsayılan yazıda satır yine 48. Onay kutusu satır ortasında kalır.
 const s = StyleSheet.create({
   // #1197 KK3: çekmece en çok ekranın %85'i; liste küçülüp kayar (yanlara taşan ayraç için liste kutunun iç boşluğunu kendi taşır).
   sinir: { maxHeight: '85%' },
@@ -81,7 +83,7 @@ const s = StyleSheet.create({
   baslikKutu: { gap: 2, paddingBottom: 8 },
   baslik: { letterSpacing: -0.3 },
   not: { fontFamily: yazi.normal, fontSize: 13, color: renk.ikincil },
-  satir: { height: 48, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  satir: { minHeight: 48, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14 },
   satirCizgi: { borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi },
   kutu: { width: 22, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   kutuBos: { borderWidth: 2, borderColor: cantaV20.bosKenar },
