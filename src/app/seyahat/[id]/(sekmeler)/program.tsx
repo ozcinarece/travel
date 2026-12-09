@@ -61,7 +61,7 @@ import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, ta
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
 import { nedenBuGun, otomatikSiraYaz, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
 import { GUN_GERI_AL_MS, gunGeriAlMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
-import { bosGunMetni, cagiriyorMetni, davetiyeKartGunleri, hazirCubuklari, hazirTarihSatiri } from '@/features/plan/planHazir';
+import { bosGunMetni, cagiriyorMetni, hazirTarihSatiri, planHazirCubuklari } from '@/features/plan/planHazir';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { gerekceMetni } from '@/features/sihirbaz/planKur';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
@@ -388,11 +388,6 @@ function ProgramSekmesi({
   // #1234 KK6: gün haritası ve gün detayı seçili günün sıra bandını da gösterir; genel bakış yalnız eylem hatasını.
   // #1261 KK2: sıra bandı kendi metniyle (`program.siraHata`: kendiliğinden yeniden denenir); eylem hataları `program.hata`.
   const hata = eylemHata ?? (gun && siraHataGunleri.has(gun.id) ? t('program.siraHata') : null);
-  // #1241 KK2 · #1246 KK3: ekranda gerçekten görünen bant duyurulur. Genel bakış yalnız eylem hatasını gösterir (seçili günün
-  // sıra bandı orada görünmez, duyurulmaz). Bant çıkınca ya da yeni bir eylem hatası düşünce (metin aynı olsa da) bir kez; eylem
-  // hatası temizlenip altındaki sıra bandı görünür kalırsa yeniden duyurulmaz (#1261: metinler artık farklı, anahtar metne bakmaz).
-  const gorunenHata = harita || (gunDetayi && gun) ? hata : eylemHata;
-  useOlayDuyurusu(gorunenHata, `${gorunenHata ? 1 : 0}#${eylemHataOlayi}`);
   // KK5 (#667) · #873 KK6: Çıkar'ın 5 sn'lik Geri al süresinde durak listede ve haritada gizli: pin, rota çizgisi, gezi kartı ve
   // konum çizgisi onsuz anlatılır; Geri al'da geri gelir.
   const geriAlinabilir = useGeriAlinabilirDurakKaldir(seyahat.id, () => eylemHatasi(t('listem.hata')));
@@ -1056,6 +1051,17 @@ function ProgramSekmesi({
   );
   // #904 KK3: gerçek yol istendi ama en az bir bacak kuş uçuşu kaldı → gün başlığında bir kez not.
   const yolCizgisiNotu = yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, cizgiler: rotaCizgileri }) ? t('program.yolCizgisiHata') : null;
+  // #904 KK3: gün detayı haritası otel bacaklarını çizmez; bandın yol çizgisi notu yalnız görünen çizgilerden.
+  const gunDetayiUyarisi =
+    hata ?? (yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, cizgiler: gunHaritasiCizgileri(rotaCizgileri) }) ? t('program.yolCizgisiHata') : null);
+  // #1241 KK2 · #1246 KK3: ekranda gerçekten görünen bant duyurulur. Genel bakış yalnız eylem hatasını gösterir (seçili günün
+  // sıra bandı orada görünmez, duyurulmaz). Bant çıkınca, metni değişince ya da yeni bir eylem hatası düşünce (metin aynı olsa da)
+  // bir kez; eylem hatası temizlenip altındaki sıra bandı görünür kalırsa yeniden duyurulmaz (#1261: metinler artık farklı; eylem
+  // hatası ve sıra bandı anahtarda tek "hata" sayılır).
+  // #1252 KK1: gün detayının bandı yol çizgisi uyarısını da taşır (web `aria-live` okur); native duyuru da aynı metne bağlı.
+  const gorunenHata = harita ? hata : gunDetayi && gun ? gunDetayiUyarisi : eylemHata;
+  const duyuruTuru = gorunenHata == null ? '' : gorunenHata === hata ? 'hata' : gorunenHata;
+  useOlayDuyurusu(gorunenHata, `${duyuruTuru}#${eylemHataOlayi}`);
   // #310 KK2: gezi gününde konumdan sıradaki durağa Mandalina kesik çizgi (önbellekteki yürüme yolu ya da kuş uçuşu).
   const siradakiHedef = geziModu && siradakiKart?.durum === 'siradaki' ? siradakiKart : null;
   const siradakiYol = useMemo(
@@ -1851,9 +1857,15 @@ function ProgramSekmesi({
 
   // ---------------------------------------------------------------- #667 KK1: "Planın hazır" tam ekranı
   const hazirAcik = planHazirAcik && gunler.length > 0;
-  const hazirGunleri = hazirCubuklari(gunler, davetiyeSureleri, (gunId) => gundekiDurakSayisi(duraklar, mekanlar, gunId));
+  // #1267 KK5: ekrandaki çubuklar Plan gün kartıyla aynı kaynaktan (`kartSureleri`); sunucuya yazılan davetiye saatsiz kalır.
+  const { cubuklar: hazirGunleri, davetiye: davetiyeGunleri } = planHazirCubuklari({
+    gunler,
+    ekran: kartSureleri.canli,
+    davetiye: davetiyeSureleri,
+    toplamDurak: (gunId) => gundekiDurakSayisi(duraklar, mekanlar, gunId),
+  });
   // KK2: linki açan kişide (web davet sayfası, önizleme görseli) aynı kart: çubukların sayıları sunucuya (yalnız değişince).
-  useDavetiyeKartiniYaz(seyahat.id, davetiyeKartGunleri(hazirGunleri), !verisi.matrisYukleniyor && !verisi.rotaYukleniyor);
+  useDavetiyeKartiniYaz(seyahat.id, davetiyeGunleri, !verisi.matrisYukleniyor && !verisi.rotaYukleniyor);
   // Davet eden: oturumdaki üye (yüz rengi üye sırasından, genel bakıştaki yüzlerle aynı); adı yoksa satır yok.
   const benSira = uyeListesi.findIndex((u) => u.user_id === session?.user.id);
   const ben = benSira >= 0 ? uyeListesi[benSira] : undefined;
@@ -1922,8 +1934,7 @@ function ProgramSekmesi({
       // KK4: "Akşam için yakında" yalnız bugünün gün detayında.
       aksam={prog?.bugun && aksamSatirlari.length > 0 ? { yerler: aksamSatirlari, eklenenler: aksamEklenenler, onEkle: aksamEkle, pasif: cevrimdisi, onTumu: yerEkleAc } : null}
       onDurakEkle={yerEkleAc}
-      // #904 KK3: gün detayı haritası otel bacaklarını çizmez; not yalnız görünen çizgilerden.
-      uyari={hata ?? (yolCizgisiAlinamadi({ istendi: verisi.rotaIstendi, yukleniyor: verisi.rotaYukleniyor, cizgiler: gunHaritasiCizgileri(rotaCizgileri) }) ? t('program.yolCizgisiHata') : null)}
+      uyari={gunDetayiUyarisi}
       // #242 KK4 (kanvas 23d-C): reddedilmiş izin uyarısı ve "Ayarları aç".
       onKonumAyarlari={bugun && izin === 'reddedildi' ? konumAyarlari : null}
     />

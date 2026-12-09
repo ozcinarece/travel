@@ -133,10 +133,10 @@ describe('#1254: gün ekranı yol hesaplanırken tahmini bitişi göstermez', ()
     expect(gunBitisiHesaplaniyor(k, { matrisYukleniyor: false, rotaYukleniyor: false })).toBe(false);
   });
 
-  it('metinler: üst şerit "09:00 – hesaplanıyor… · 3 durak", gün detayı aralığı "09:00–hesaplanıyor…"', () => {
+  it('metinler: üst şerit "09:00 – hesaplanıyor… · 3 durak", gün detayı aralığı "09:00 – hesaplanıyor…" (#1267 KK5)', () => {
     expect(t('program.liste.ozetHesaplaniyor', { bas: '09:00', n: 3 })).toBe('09:00 – hesaplanıyor… · 3 durak');
-    // Mevcut aralık biçimleriyle aynı: gün detayı boşluksuz tire ("09:30–14:25"), üst şerit boşluklu ("09:00 – 13:31").
-    expect(t('plan.saatAraligiHesaplaniyor', { bas: '09:00' })).toBe('09:00–hesaplanıyor…');
+    // #1267 KK5: "hesaplanıyor…" boşluklu tireyle (üst şerit gibi); saat aralığı boşluksuz kalır ("09:30–14:25").
+    expect(t('plan.saatAraligiHesaplaniyor', { bas: '09:00' })).toBe('09:00 – hesaplanıyor…');
     expect(t('plan.saatAraligi', { bas: '09:30', bit: '14:25' })).toBe('09:30–14:25');
   });
 

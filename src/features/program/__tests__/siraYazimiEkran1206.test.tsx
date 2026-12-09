@@ -455,6 +455,18 @@ describe('#1241: kaydedilmemiş sıra kalmayınca bant kalkar, bant duyurulur', 
     expect(mockSira.cagrilar).toHaveLength(1);
   });
 
+  // #1252 KK2: sıra yazımı efekti yalnız durak kimliği/atlanma değişince yeniden çalışır; mekan konumu değişince çalışmaz. Sıra
+  // böylece hedefe gelirse bandı yalnız bant efekti kaldırır (efekt kaldırılırsa bu test düşer).
+  it('#1252 KK2: mekan konumu değişip mevcut sıra hedefe gelince (sıra yazımı yeniden çalışmadan) bant kalkar', async () => {
+    const r = await bantli();
+    // Park müze ile kafenin arasına taşındı: müze → park → kafe artık en kısa sıra; sıra (kimlikler) değişmedi.
+    sahte.tablolar.places = (sahte.tablolar.places as { id: string; lat: number }[]).map((m) => (m.id === 'm2' ? { ...m, lat: 39.7705 } : m));
+    await tazele(r, 'mekanlar');
+    await waitFor(() => expect(r.queryAllByText(t('program.siraHata'))).toHaveLength(0), UZUN);
+    expect(mockSira.cagrilar).toHaveLength(1);
+    expect(siraAnahtarlari()).toEqual(['d1:a0', 'd2:a1', 'd3:a2']);
+  });
+
   it("KK1: konumlu durak 2'nin altına inince (konumsuzlar yerinde kalır) bant kalkar", async () => {
     const r = await bantli();
     sahte.tablolar.places = (sahte.tablolar.places as { id: string }[]).map((m) => (m.id === 'm1' ? m : { ...m, lat: null, lng: null }));
@@ -542,6 +554,25 @@ describe('#1246: sıra bandı aynı ekranda ve listede kalkar, duyuru görünen 
       await bekle();
       expect(r.getAllByText(t('program.siraHata')).length).toBeGreaterThan(0);
       expect(duyurulanlar(duyur)).toBe(2);
+    } finally {
+      duyur.mockRestore();
+    }
+  });
+
+  it('#1252 KK1: gün detayında yol çizgisi uyarısı bantta görünür ve native ekran okuyucuya da duyurulur', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    duyur.mockClear();
+    try {
+      // Sıra zaten en kısa (sıra bandı yok); sahte route-legs 429 verir → gün detayı haritası tahmini çizgi, bantta yol çizgisi uyarısı.
+      sahteSifirla(fikstur(true), {});
+      mockParametreler = { gun: '1' };
+      const r = ciz();
+      await waitFor(() => expect(r.UNSAFE_getAllByType(PlanGunDetayi)).toHaveLength(1));
+      const bant = await waitFor(() => r.getByText(t('program.yolCizgisiHata')), UZUN);
+      expect(bant.props['aria-live']).toBe('polite');
+      expect(r.queryAllByText(t('program.hata'))).toHaveLength(0);
+      await waitFor(() => expect(duyur).toHaveBeenCalledWith(t('program.yolCizgisiHata')));
+      expect(duyur.mock.calls.filter(([m]) => m === t('program.yolCizgisiHata'))).toHaveLength(1);
     } finally {
       duyur.mockRestore();
     }

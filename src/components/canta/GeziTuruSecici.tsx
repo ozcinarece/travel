@@ -1,7 +1,7 @@
 // #869 madde 4 (UX önerileri kanvası `Profil_v41_BosHaller` C, Ürün yorumu 2026-12-04): Profil › Çantam'da "+ Tür"ün açtığı
 // gezi türü çoklu seçicisi. Alt çekmece (`v7pCekmece` ölçüleri): başlık "Gezi türü" ve altında "Birden çok tür seçebilirsin.";
-// "Her gezi" satırı, 8 pt ayraç, sonra `ETIKETLER` sırasıyla 8 tür (uzun adlar). Satır 48, onay kutusu 22; altta Gece dolu
-// "Tamam" (48, köşe 24). Değişiklik anında yazılır, "Vazgeç" yok. Seçim kuralı `geziTuruDokunus`. Satır içi haplar kısa adla kalır.
+// "Her gezi" satırı, 8 pt ayraç, sonra `ETIKETLER` sırasıyla 8 tür (uzun adlar). Satır en az 48, onay kutusu 22; altta Gece dolu
+// "Tamam" (en az 48, köşe 24). Değişiklik anında yazılır, "Vazgeç" yok. Seçim kuralı `geziTuruDokunus`. Satır içi haplar kısa adla kalır.
 // #1197 KK3: çekmece ekranın %85'ini aşarsa (büyük yazı boyutu) tür listesi kayar; başlık ve "Tamam" sabit kalır.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -70,9 +70,10 @@ function Satir({ metin, secili, cizgi, onPress, testID }: { metin: string; secil
   );
 }
 
-// Kanvas `Profil_v41_BosHaller` C: başlık bloğu aralık 2, altı 8; başlık 18/800 (-0,3); not 13 `#4A5274`. Satır 48, aralık 14;
+// Kanvas `Profil_v41_BosHaller` C: başlık bloğu aralık 2, altı 8; başlık 18/800 (-0,3); not 13 `#4A5274`. Satır en az 48, aralık 14;
 // kutu 22, köşe 6, boşken 2 pt `#C3C8D4`, seçiliyken Gece zemin beyaz ✓ (14, çizgi 3); ad 16, seçiliyken 600. Türler arasında
 // 1 pt `#E4E7EE`; "Her gezi"nin altında kenardan kenara 8 pt `#F1F3F8` ayraç. "Tamam": üstü 16, 48, köşe 24, Gece; 15/800 beyaz.
+// #1280 KK2: "Tamam" da en az 48 ve metinle büyür; 12 dikey dolgu + Figtree 15 satırı 48'in altında kaldığından varsayılan yazıda 48.
 // #1262 KK1: satır en az 48 ve metinle büyür (büyük yazı boyutunda ad kırpılmaz, alt satıra geçer). Dikey 12 dolgu: Figtree 16'nın
 // metin satırı (~19–21) + 24 dolgu + 1 çizgi 48'in altında kaldığından varsayılan yazıda satır yine 48. Onay kutusu satır ortasında kalır.
 const s = StyleSheet.create({
@@ -91,6 +92,6 @@ const s = StyleSheet.create({
   satirMetin: { flex: 1, fontFamily: yazi.normal, fontSize: 16, color: renk.metin },
   satirMetinSecili: { fontFamily: yazi.yari },
   ayrac: { height: 8, marginHorizontal: -16, backgroundColor: renk.haritaZemin },
-  tamam: { marginTop: 16, height: 48, borderRadius: 24, backgroundColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
+  tamam: { marginTop: 16, minHeight: 48, paddingVertical: 12, borderRadius: 24, backgroundColor: renk.ana, alignItems: 'center', justifyContent: 'center' },
   tamamMetin: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.zemin },
 });

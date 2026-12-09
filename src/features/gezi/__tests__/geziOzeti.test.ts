@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { Durak, Gun, Mekan, Oy, Uye, Yer } from '@/lib/tipler';
-import type { TempoSonucu } from '@/schedule/tempo';
+import type { KartSuresi } from '@/features/plan/genelBakis';
 
 import { durumCipi, geziModu, grupDurumlari, gunKartlari, listemOnizlemesi, mekanAdi, rehberOnerileri, tarihSatiri } from '../geziOzeti';
 
@@ -39,8 +39,8 @@ const durak = (id: string, gunId: string, mekanId: string, order = 'a0', ek: Par
   skipped: false,
   ...ek,
 });
-const tempo = (baslangic: string, bitis: string, kestirim = false): TempoSonucu =>
-  ({ doluluk: 0.5, etiket: 'rahat', durakSayisi: 2, geziDk: 90, yuruyusDk: 10, taksiDk: 0, kestirim, baslangic, bitis, sigar: 0, enUzun: null, sira: [] }) as TempoSonucu;
+// #1267 KK3: gün kartlarının kaynağı Plan gün kartıyla aynı (`KartSuresi`).
+const tempo = (baslangic: string, bitis: string, kestirim = false): KartSuresi => ({ durakSayisi: 2, baslangic, bitis, sureDk: 0, kestirim });
 
 describe('#181 mod ve kapak', () => {
   it('gezi modu tarihler içinde, bitti dönüş geçince; tarihsiz plan', () => {
@@ -92,7 +92,7 @@ describe('#181 KK6 gün kartları', () => {
 
   it('gün sırası, renk, etiket, tema (ilk durağın adı), durak sayısı (atlanan hariç), saat; boş gün', () => {
     const ad = (m: { place_id: string }) => (m.place_id === 'p-m1' ? 'Odunpazarı Evleri' : null);
-    const k = gunKartlari({ gunler, duraklar, mekanlar, tempolar, ad });
+    const k = gunKartlari({ gunler, duraklar, mekanlar, sureler: tempolar, ad });
     expect(k.map((x) => [x.gun.index, x.etiket, x.renk, x.tema, x.durakSayisi, x.saat])).toEqual([
       [1, 'Cum 16', '#2350c4', 'Odunpazarı Evleri', 2, '09:30–18:10'],
       // Adı bilinmeyen günde tema kategorilerden (Google'a gidilmez); yürüyüşler kestirimse saat "~" ile.
@@ -105,7 +105,7 @@ describe('#181 KK6 gün kartları', () => {
     const bos = [mekan('m1', 'museum'), { ...mekan('m2', 'restaurant'), primary_type: null }];
     const d = [durak('d1', 'g1', 'm2', 'a0'), durak('d2', 'g1', 'm1', 'a1')];
     const tur = (m: { place_id: string; primary_type: string | null }) => (m.place_id === 'p-m2' ? 'Doğa' : 'Müze');
-    expect(gunKartlari({ gunler: [gun(1, '2026-10-16')], duraklar: d, mekanlar: bos, tempolar, ad: () => null, tur })[0].tema).toBe('Doğa · Müze');
+    expect(gunKartlari({ gunler: [gun(1, '2026-10-16')], duraklar: d, mekanlar: bos, sureler: tempolar, ad: () => null, tur })[0].tema).toBe('Doğa · Müze');
     expect(mekanAdi(bos[1], () => null, tur)).toBe('Doğa');
   });
 

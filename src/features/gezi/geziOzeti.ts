@@ -5,7 +5,7 @@ import { kategoriEtiketi } from '@/lib/kategori';
 import { AYLAR, GUNLER_KISA, haftaGunu, parcala, tarihAraligi } from '@/lib/takvim';
 import type { Durak, Gun, Mekan, Oy, Seyahat, Uye, Yer } from '@/lib/tipler';
 import { aktifMi, gunSayisi, kacinciGun, yerelTarih } from '@/lib/zaman';
-import type { TempoSonucu } from '@/schedule/tempo';
+import type { KartSuresi } from '@/features/plan/genelBakis';
 import { gunRengi } from '@/theme';
 
 import type { GeziModu } from './siradakiAdim';
@@ -74,8 +74,12 @@ export type GunKarti = {
 
 const sirayla = (a: Durak, b: Durak) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0);
 
-/** KK6: yatay gün kartları — gün rengi, gün adı, tema, durak sayısı, saat aralığı (tempo hesabından; istek yok). */
-export function gunKartlari(p: { gunler: Gun[]; duraklar: Durak[]; mekanlar: Mekan[]; tempolar: Map<string, TempoSonucu>; ad: AdKaynagi; tur?: TurKaynagi }): GunKarti[] {
+/**
+ * KK6: yatay gün kartları — gün rengi, gün adı, tema, durak sayısı, saat aralığı (istek yok). #1267 KK3: saat aralığı Plan gün
+ * kartının kaynağından (`gunKartSureleri`: günün programı, açılışı bekleyen durağın boşluğu dahil); aynı gün Gezi ve Plan'da aynı
+ * bitişi gösterir. Gece yarısını aşan günde bitiş yine "00:30" yazılır.
+ */
+export function gunKartlari(p: { gunler: Gun[]; duraklar: Durak[]; mekanlar: Mekan[]; sureler: ReadonlyMap<string, KartSuresi>; ad: AdKaynagi; tur?: TurKaynagi }): GunKarti[] {
   const tur = p.tur ?? tipEtiketi;
   const mekanIle = new Map(p.mekanlar.map((m) => [m.id, m]));
   return [...p.gunler]
@@ -86,7 +90,7 @@ export function gunKartlari(p: { gunler: Gun[]; duraklar: Durak[]; mekanlar: Mek
         .sort(sirayla)
         .map((d) => mekanIle.get(d.place_ref))
         .filter((m): m is Mekan => !!m);
-      const tp = p.tempolar.get(g.id);
+      const tp = p.sureler.get(g.id);
       const ilkAd = gunun.map((m) => p.ad(m)).find((x): x is string => !!x);
       const kategoriler = [...new Set(gunun.map((m) => tur(m)))].slice(0, 2);
       return {

@@ -3,7 +3,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import { mesafeM } from '@/components/harita/geo';
 import { mesafeMetni } from '@/lib/mesafe';
-import { kestirimTaksiSn, kestirimYuruyusSn, yolTaksiSn, yolYuruyusSn } from '@/schedule/tempo';
+import { kestirimTaksiSn, kestirimYuruyusSn, yolAracSn, yolYuruyusSn } from '@/schedule/tempo';
 
 import type { DurakKarti } from '../durakKarti';
 import { geziKartiVerisi, geziKartiYolu, gizliyleSiradakiId, gunIlerlemesiEtiketi } from '../geziKarti';
@@ -102,7 +102,7 @@ describe('#873 KK3: kartın kalan yolu haritadaki çizgiyle aynı yoldan', () =>
     const metin = (sn: number, mm: number, araba = false) => `${Math.max(1, Math.ceil(sn / 60))} dk ${araba ? 'araba' : 'yürüme'} · ${mesafeMetni(Math.round(mm / 10) * 10)}`;
     expect(geziKartiYolu(kart(), yoldaki, m)).toBe(metin(yolYuruyusSn(m), m));
     const taksi = kart({ gelis: { metin: '', mod: 'taksi', dk: 20, m: 9000 } });
-    expect(geziKartiYolu(taksi, yoldaki, m)).toBe(metin(yolTaksiSn(m), m, true));
+    expect(geziKartiYolu(taksi, yoldaki, m)).toBe(metin(yolAracSn(m), m, true));
     expect(geziKartiVerisi(kart(), { kartlar: [kart()], konum: yoldaki, kalanYolM: m }).yol).toBe(metin(yolYuruyusSn(m), m));
   });
 

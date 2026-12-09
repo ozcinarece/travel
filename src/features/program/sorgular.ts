@@ -188,11 +188,11 @@ export function bacakKaynagi(yuruyus: YuruyusKaynagi, rotalar: RotaHaritasi, mod
 }
 
 /** #101 KK6: seyahatin bacak seçimleri (çift bazlı). */
-export function useBacakModlari(seyahatId: string | undefined) {
+export function useBacakModlari(seyahatId: string | undefined, etkin = true) {
   const { session } = useOturum();
   return useQuery({
     queryKey: ['bacak-modlari', seyahatId],
-    enabled: !!session && !!seyahatId,
+    enabled: etkin && !!session && !!seyahatId,
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<BacakModlari> => {
       const { data, error } = await supabase.from('bacak_modlari').select('from_key, to_key, mod').eq('trip_id', seyahatId!);

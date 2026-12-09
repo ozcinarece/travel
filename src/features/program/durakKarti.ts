@@ -12,7 +12,7 @@ import { t } from '@/i18n';
 import { acilisDurumu } from '@/schedule/acilis';
 import type { DurakDurumu, ProgramSatiri } from '@/schedule/program';
 import { yuruyusDk } from '@/schedule/program';
-import { dakikaSaat, kestirimTaksiSn, kestirimYuruyusSn } from '@/schedule/tempo';
+import { dakikaSaat, kestirimAracSn, kestirimYuruyusSn } from '@/schedule/tempo';
 
 /**
  * #168 KK6 (kanvas 10 · 12): kart soldan 12 px, sağdan 28 px içeride biter — sonraki kart sağ kenardan görünür; kartlar
@@ -157,7 +157,8 @@ export function kartSekmesi(kart: DurakKarti, secenek: { gezi: boolean; konum: K
     let ayrinti = kart.gelis?.metin ?? null;
     if (konum && kart.konum) {
       const m = mesafeM(konum, kart.konum);
-      const sn = kart.gelis?.mod === 'taksi' ? kestirimTaksiSn(konum, kart.konum) : kestirimYuruyusSn(konum, kart.konum);
+      // #1267 KK1: araç bacağında gün programıyla aynı tahmin.
+      const sn = kart.gelis?.mod === 'taksi' ? kestirimAracSn(konum, kart.konum) : kestirimYuruyusSn(konum, kart.konum);
       ayrinti = t('program.kart.kalan', { dk: Math.max(1, Math.ceil(sn / 60)), mesafe: mesafeMetni(Math.round(m / 10) * 10) });
     }
     return { metin: ayrinti ? t('program.kart.siradakiAyrinti', { ayrinti }) : t('program.kart.siradaki'), ikon: modIkonu, ton: 'normal' };

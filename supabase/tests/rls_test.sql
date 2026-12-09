@@ -5220,9 +5220,10 @@ reset role;
 do $$ begin assert (select acilma_sayisi from public.gezi_paylasim where token = current_setting('test.paylasim_token')) = 1, '#432 KK8: girişsiz açılış sayacı +1'; end $$;
 -- #1256: durak il listesindeyse özet il kategorisini (`kategori`) döndürür; yalnız yayındaki listenin görünür satırı. Listede
 -- olmayan ya da gizli / yayında olmayan satırdaki durakta null. place_id dönmez.
--- #1273 KK1: il listesindeki ad, ad `coalesce`'inin üçüncü kaynağı (yayındaki rehber yeri ve gezi durağı önce); taslak listeden ve
--- gizli satırdan ad da dönmez. KK5: gizli satır ve taslak liste AYRI place_id'lerde (muze: gizli satır; taslak: yalnız taslak
--- listede), biri sızarsa hangisi olduğu belli olsun. Taslak durak geçici olarak 1. güne eklenir, blok sonunda çıkarılır.
+-- #1273 KK1 · #1284 KK1: il listesindeki ad, ad `coalesce`'inin ilk kaynağı (sonra yayındaki rehber yeri ve gezi durağı; Plan
+-- ile aynı sıra); taslak listeden ve gizli satırdan ad da dönmez. KK5: gizli satır ve taslak liste AYRI place_id'lerde (muze:
+-- gizli satır; taslak: yalnız taslak listede), biri sızarsa hangisi olduğu belli olsun. Taslak durak geçici olarak 1. güne
+-- eklenir, blok sonunda çıkarılır.
 -- KK3: aynı place_id birden çok yayındaki listedeyse seyahatin ilinin satırı, seyahatin ili yoksa (Roma) il anahtarına göre
 -- alfabetik ilk.
 insert into public.places (id, trip_id, place_id, primary_type, lat, lng, added_by) values
@@ -5232,6 +5233,10 @@ insert into public.stops (trip_id, day_id, place_ref, order_key, minutes)
 select '43200000-0000-4000-8000-000000000001', d.id, x.p::uuid, x.k, 60
 from (values ('43200000-0000-4000-8000-000000000014', 'c'), ('43200000-0000-4000-8000-000000000015', 'd')) x(p, k)
 join public.days d on d.trip_id = '43200000-0000-4000-8000-000000000001' and d.index = 1;
+-- #1284 KK3: 'bolu' ve 'amasya' bilerek gerçek il anahtarı: KK3 sınaması seyahatin ilini `iller` tablosundan (`il_bul`,
+-- `il_etiketten` → `iller.slug`) bulur, il listesi anahtarı onunla eşleşmeli; `test-` önekli anahtar hiçbir ille eşleşmez.
+-- Alfabetik sınama da seyahatin ilinden (Bolu) önce gelen bir anahtar ister. Test veritabanında bu iki ilin listesi yok
+-- (yoksa aşağıdaki `insert` çakışırdı); blok sonunda silinen yalnız burada eklenen iki liste ve satırları.
 insert into public.il_listeleri (il_slug, il, yayinda) values
   ('test-1256-yayin', 'Test', true), ('test-1256-taslak', 'Test', false), ('bolu', 'Bolu', true), ('amasya', 'Amasya', true);
 insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id) values
@@ -5247,28 +5252,37 @@ do $$
 declare o jsonb := public.paylasim_ozeti(current_setting('test.paylasim_token'));
 begin
   assert o #>> '{gunler,1,duraklar,0,kategori}' = 'doga', '#1256: il listesindeki durakta kategori döner: ' || o::text;
-  assert o #>> '{gunler,1,duraklar,0,ad}' = 'Havuz İl Adı', '#1273 KK1: rehberde yayında ad yoksa il listesindeki ad: ' || o::text;
+  assert o #>> '{gunler,1,duraklar,0,ad}' = 'Havuz İl Adı', '#1273 KK1 · #1284: il listesindeki ad: ' || o::text;
   assert o #>> '{gunler,0,duraklar,0,kategori}' is null and o #>> '{gunler,0,duraklar,0,ad}' is null,
     '#1273 KK1 · KK5: gizli il satırının adı ve kategorisi dönmez: ' || o::text;
   assert o #>> '{gunler,0,duraklar,2,kategori}' is null and o #>> '{gunler,0,duraklar,2,ad}' is null,
     '#1273 KK1 · KK5: taslak listenin adı ve kategorisi dönmez: ' || o::text;
   assert position('Gizli Müze' in o::text) = 0 and position('Taslak Yer' in o::text) = 0, '#1273 KK1: gizli ve taslak ad hiçbir yerde yok';
   assert o #>> '{gunler,0,duraklar,1,ad}' = 'Kolezyum' and o #>> '{gunler,0,duraklar,1,kategori}' is null,
-    '#1256: listede olmayan durakta kategori null; rehber adı önce: ' || o::text;
+    '#1256: listede olmayan durakta kategori null; ad rehberden: ' || o::text;
   assert (o #> '{gunler,0,duraklar,1}') ? 'kategori', '#1256: kategori anahtarı listede olmayan durakta da var';
   assert o #>> '{gunler,0,duraklar,3,ad}' = 'Amasya Adı' and o #>> '{gunler,0,duraklar,3,kategori}' = 'tarih',
     '#1273 KK3: seyahatin ili yoksa alfabetik ilk il (amasya < bolu), ad ve kategori aynı satırdan: ' || o::text;
   assert position('ChIJ' in o::text) = 0, '#1256: place_id dönmez: ' || o::text;
 end $$;
 reset role;
--- #1273 KK1: rehberde yayındaki ad il listesindeki addan önce gelir (üçüncü kaynak).
+-- #1284 KK1 · KK2: yer hem yayındaki rehberde hem il listesindeyse il listesindeki ad önce gelir (Plan'daki adla aynı).
 update public.yerler set yayin = true where place_id = 'ChIJ-havuz-432';
 set role anon;
 do $$ begin
-  assert public.paylasim_ozeti(current_setting('test.paylasim_token')) #>> '{gunler,1,duraklar,0,ad}' = 'Yayında olmayan ad',
-    '#1273 KK1: yayındaki rehber adı il listesi adından önce';
+  assert public.paylasim_ozeti(current_setting('test.paylasim_token')) #>> '{gunler,1,duraklar,0,ad}' = 'Havuz İl Adı',
+    '#1284 KK1: il listesi adı yayındaki rehber adından önce';
 end $$;
 reset role;
+-- #1284 KK1: il satırı gizlenince ad yine yayındaki rehberden gelir; gizli satırın adı dönmez.
+update public.il_oneriler set gorunur = false where il_slug = 'test-1256-yayin' and sira = 1;
+set role anon;
+do $$ begin
+  assert public.paylasim_ozeti(current_setting('test.paylasim_token')) #>> '{gunler,1,duraklar,0,ad}' = 'Yayında olmayan ad',
+    '#1284 KK1: il satırı gizliyse rehber adı';
+end $$;
+reset role;
+update public.il_oneriler set gorunur = true where il_slug = 'test-1256-yayin' and sira = 1;
 update public.yerler set yayin = false where place_id = 'ChIJ-havuz-432';
 -- #1273 KK3: seyahatin ili Bolu (koordinat yok, şehir etiketinden) → Bolu'nun satırı, alfabetik ilk (Amasya) değil.
 update public.trips set lat = null, lng = null, city_label = 'Bolu, Türkiye' where id = '43200000-0000-4000-8000-000000000001';

@@ -8,6 +8,7 @@ import { yonelmeEkli } from '@/lib/ek';
 import { konumu } from '@/lib/konum';
 import { GUNLER, haftaGunu } from '@/lib/takvim';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
+import type { KartSuresi } from '@/features/plan/genelBakis';
 import { dengeliGun, planliDk, type OneriGunu } from '@/schedule/tempo';
 import { kacinciGun } from '@/lib/zaman';
 
@@ -20,30 +21,37 @@ export type YerlestirmeKutusu = { gun: Gun; durakSayisi: number };
 
 /**
  * #903 KK1 · KK2 (UX önerileri kanvası `YerEkle_v31_GuneYerlestir`): gün bağlamı olmadan eklenen yer için gün kutuları
- * (gün sırasıyla; atlanmayan durak sayısı) ve dengeli öneri (`dengeliGun`). Günün planlı süresi ortak `planliDk` (istek yok).
+ * (gün sırasıyla; atlanmayan durak sayısı) ve dengeli öneri (`dengeliGun`). #1267 KK2: günün süresi Plan gün kartıyla aynı
+ * (`sureler`); verilmezse ortak `planliDk` (istek yok).
  */
 export function yerlestirmeGunleri(
   gunler: Gun[],
   duraklar: Pick<Durak, 'day_id' | 'place_ref' | 'order_key' | 'minutes' | 'skipped'>[],
   mekanlar: Pick<Mekan, 'id' | 'lat' | 'lng'>[],
   konum: Konum | null,
+  sureler?: ReadonlyMap<string, Pick<KartSuresi, 'sureDk'>>,
 ): { kutular: YerlestirmeKutusu[]; onerilenId: string | null } {
-  const g = gunVerisi(gunler, duraklar, mekanlar);
+  const g = gunVerisi(gunler, duraklar, mekanlar, sureler);
   return { kutular: g.kutular, onerilenId: dengeliGun(konum, g.oneriGunleri) };
 }
 
-/** Gün kutuları ve `dengeliGun` girdisi (yerden bağımsız; bir kez kurulup her yer için kullanılabilir). */
+/**
+ * Gün kutuları ve `dengeliGun` girdisi (yerden bağımsız; bir kez kurulup her yer için kullanılabilir). #1267 KK2: `sureler`
+ * (gün kimliği → Plan gün kartının süresi, dk; `useGunSureleri`) verilirse günün doluluğu odur: Plan'da "4,5 / 8 sa" görünen gün
+ * öneride de 4,5 saat sayılır. Süresi olmayan gün (seyahat verisi henüz yok) eski kestirimle (`planliDk`).
+ */
 function gunVerisi(
   gunler: Gun[],
   duraklar: Pick<Durak, 'day_id' | 'place_ref' | 'order_key' | 'minutes' | 'skipped'>[],
   mekanlar: Pick<Mekan, 'id' | 'lat' | 'lng'>[],
+  sureler?: ReadonlyMap<string, Pick<KartSuresi, 'sureDk'>>,
 ) {
   const sirali = [...gunler].sort((a, b) => a.index - b.index);
   const mekanIle = new Map(mekanlar.map((m) => [m.id, m]));
   const gunDuraklari = sirali.map((g) => duraklar.filter((d) => d.day_id === g.id && !d.skipped).sort((a, b) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0)));
   const oneriGunleri = sirali.map((g, i): OneriGunu => {
     const gd = gunDuraklari[i].map((d) => ({ dakika: d.minutes, konum: konumu(mekanIle.get(d.place_ref) ?? null) }));
-    return { id: g.id, index: g.index, duraklar: gd.flatMap((d) => (d.konum ? [d.konum] : [])), durakSayisi: gd.length, planliDk: planliDk(gd) };
+    return { id: g.id, index: g.index, duraklar: gd.flatMap((d) => (d.konum ? [d.konum] : [])), durakSayisi: gd.length, planliDk: gd.length === 0 ? 0 : (sureler?.get(g.id)?.sureDk ?? planliDk(gd)) };
   });
   return { kutular: sirali.map((g, i) => ({ gun: g, durakSayisi: gunDuraklari[i].length })), oneriGunleri };
 }
@@ -62,8 +70,9 @@ export function onerilenGun(
   mekanlar: Pick<Mekan, 'id' | 'lat' | 'lng'>[],
   konum: Konum,
   yuruyusSn: (a: Konum, b: Konum) => number,
+  sureler?: ReadonlyMap<string, Pick<KartSuresi, 'sureDk'>>,
 ): GunOnerisi | null {
-  return gunOnerici(gunler, duraklar, mekanlar, yuruyusSn)(konum);
+  return gunOnerici(gunler, duraklar, mekanlar, yuruyusSn, sureler)(konum);
 }
 
 /** `onerilenGun`'un gün verisi bir kez kurulmuş hali (ekranda `useMemo` ile; her kart ve her çizimde yeniden kurulmaz). */
@@ -72,8 +81,9 @@ export function gunOnerici(
   duraklar: Pick<Durak, 'day_id' | 'place_ref' | 'order_key' | 'minutes' | 'skipped'>[],
   mekanlar: Pick<Mekan, 'id' | 'lat' | 'lng'>[],
   yuruyusSn: (a: Konum, b: Konum) => number,
+  sureler?: ReadonlyMap<string, Pick<KartSuresi, 'sureDk'>>,
 ): (konum: Konum) => GunOnerisi | null {
-  const { oneriGunleri } = gunVerisi(gunler, duraklar, mekanlar);
+  const { oneriGunleri } = gunVerisi(gunler, duraklar, mekanlar, sureler);
   return (konum) => {
     const gunId = dengeliGun(konum, oneriGunleri);
     const gun = oneriGunleri.find((g) => g.id === gunId);

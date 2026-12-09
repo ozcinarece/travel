@@ -51,7 +51,7 @@ export function yolTaksiSn(m: number): number {
   return m / (25_000 / 3600) + 180;
 }
 
-/** Araç kestirimi: kuş uçuşu × 1,4 ÷ 25 km/sa + 3 dk (bekleme/iniş-biniş). */
+/** Araç kestirimi: kuş uçuşu × 1,4 ÷ 25 km/sa + 3 dk. #1267: yalnız hazır gezi içeriğinin bacakları (`features/icerik/gezi.ts`); gün programı ve gezi modu `kestirimAracSn`. */
 export function kestirimTaksiSn(a: Konum, b: Konum): number {
   return yolTaksiSn(mesafeM(a, b) * 1.4);
 }
@@ -61,16 +61,24 @@ export const SEHIR_ICI_YOL_M = 5_000;
 const SEHIR_DISI_KMSA = 60;
 
 /**
- * #1254: gün programında (Plan gün kartı, gün ekranının saatleri, bacak hapı ve seçicisi) gerçek araç süresi gelmeden kullanılan
- * yedek: kuş uçuşu × 1,4 yol; ilk 5 km ÷ 25 km/sa, kalanı ÷ 60 km/sa + 3 dk. `kestirimTaksiSn` yolun tamamını şehir içi hızla
- * sayıyor; şehir dışı günde (Bolu: Gölcük, Abant) gün iki katı uzun görünüyordu (Plan "9 / 8 sa", gün ekranı 16:11 → gerçek
- * yol gelince 13:31). Şehir içi (≤ 5 km yol) bacakta ikisi aynı. "Planı kur"un gün bölüşümü `kestirimTaksiSn`le kalır.
+ * #1267: bilinen yol uzunluğundan (metre) araç süresi — ilk 5 km ÷ 25 km/sa, kalanı ÷ 60 km/sa + 3 dk. `kestirimAracSn`in yolu;
+ * gezi modunda konumdan durağa önbellekteki yolun uzunluğu bilindiğinde de aynı hız (`geziKarti.ts`).
  */
-export function kestirimAracSn(a: Konum, b: Konum): number {
-  const m = mesafeM(a, b) * 1.4;
+export function yolAracSn(m: number): number {
   const ici = Math.min(m, SEHIR_ICI_YOL_M);
   const disi = Math.max(0, m - SEHIR_ICI_YOL_M);
   return ici / (25_000 / 3600) + disi / ((SEHIR_DISI_KMSA * 1000) / 3600) + 180;
+}
+
+/**
+ * #1254: gün programında (Plan gün kartı, gün ekranının saatleri, bacak hapı ve seçicisi) gerçek araç süresi gelmeden kullanılan
+ * yedek: kuş uçuşu × 1,4 yol; ilk 5 km ÷ 25 km/sa, kalanı ÷ 60 km/sa + 3 dk. `kestirimTaksiSn` yolun tamamını şehir içi hızla
+ * sayıyor; şehir dışı günde (Bolu: Gölcük, Abant) gün iki katı uzun görünüyordu (Plan "9 / 8 sa", gün ekranı 16:11 → gerçek
+ * yol gelince 13:31). Şehir içi (≤ 5 km yol) bacakta ikisi aynı. #1267 KK1: "Planı kur"un gün bölüşümü (`planliDk`, `bacakDk`),
+ * Güne yerleştir ve gezi modunun kalan yol süreleri de bu tahmini kullanır (tek araç tahmini).
+ */
+export function kestirimAracSn(a: Konum, b: Konum): number {
+  return yolAracSn(mesafeM(a, b) * 1.4);
 }
 
 /** #101 KK1: kullanıcının bacak için elle seçimi; yoksa otomatik (40 dk kuralı). v2: 'toplu'. */
@@ -165,7 +173,9 @@ export function tempoHesapla(secenek: {
   const yuruyusDk = Math.round(yuruyusSn / 60);
   const taksiDk = Math.round(taksiSn / 60);
   const geziDk = duraklar.reduce((t, d) => t + d.dakika, 0);
-  const gunDk = Math.max(1, saatDakika(secenek.bitis) - saatDakika(secenek.baslangic));
+  // #1267 KK4: gece yarısını aşan gün penceresi (23:00 – 01:00) dakika üzerinden: bitiş başlangıçtan önceyse ertesi gün.
+  const pencere = saatDakika(secenek.bitis) - saatDakika(secenek.baslangic);
+  const gunDk = Math.max(1, pencere < 0 ? pencere + 1440 : pencere);
   const doluluk = (geziDk + yuruyusDk + taksiDk) / gunDk;
   const etiket = tempoEtiketi(doluluk);
   const kalanDk = Math.max(0, gunDk - geziDk - yuruyusDk - taksiDk);
@@ -215,7 +225,7 @@ export type OneriGunu = { id: string; index: number; duraklar: Konum[]; durakSay
 
 /**
  * #903 KK2 · KK3: günün planlı süresi (dk) — tek ortak hesap ("Hangi güne?" rozeti, güne yerleştir bildirimi, Planı kur).
- * Durak süreleri + ardışık konumlu duraklar arası kuş uçuşu kestirim (yürüyüş; 40 dk'yı aşan bacak taksi). Konumsuz durağın
+ * Durak süreleri + ardışık konumlu duraklar arası kuş uçuşu kestirim (yürüyüş; 40 dk'yı aşan bacak araç, #1267 KK1 `kestirimAracSn`). Konumsuz durağın
  * yalnız süresi sayılır. Otel bacakları ve açılış boşlukları sayılmaz.
  */
 export function planliDk(duraklar: { dakika: number; konum: Konum | null }[]): number {
@@ -226,7 +236,7 @@ export function planliDk(duraklar: { dakika: number; konum: Konum | null }[]): n
     if (!d.konum) continue;
     if (onceki) {
       const yuru = kestirimYuruyusSn(onceki, d.konum);
-      dk += (yuru <= TAKSI_ESIGI_SN ? yuru : kestirimTaksiSn(onceki, d.konum)) / 60;
+      dk += (yuru <= TAKSI_ESIGI_SN ? yuru : kestirimAracSn(onceki, d.konum)) / 60;
     }
     onceki = d.konum;
   }

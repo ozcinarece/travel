@@ -15,7 +15,7 @@ import type { Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
 import { konumu, konumVar } from '@/lib/konum';
 import { varsayilanSira } from '@/schedule/siralama';
-import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, GUN_KAPASITE_SA, kestirimTaksiSn, kestirimYuruyusSn, planliDk, TAKSI_ESIGI_SN, yakinMi } from '@/schedule/tempo';
+import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, GUN_KAPASITE_SA, kestirimAracSn, kestirimYuruyusSn, planliDk, TAKSI_ESIGI_SN, yakinMi } from '@/schedule/tempo';
 
 export { yakinMi, YAKIN_ESIGI_DK, YAKIN_ESIGI_M } from '@/schedule/tempo';
 
@@ -65,7 +65,8 @@ export function gerekceMetni(g: PlanGerekcesi, ad: (id: string) => string | null
 export function bacakDk(a: Konum, b: Konum): { dk: number; araba: boolean } {
   const yuru = kestirimYuruyusSn(a, b);
   if (yuru <= TAKSI_ESIGI_SN) return { dk: yuru / 60, araba: false };
-  return { dk: kestirimTaksiSn(a, b) / 60, araba: true };
+  // #1267 KK1: araç bacağı Plan'ın gün programıyla aynı tahminle (`kestirimAracSn`).
+  return { dk: kestirimAracSn(a, b) / 60, araba: true };
 }
 
 /** #318: iki uçtan biri koordinatsızsa bacak yok (0 dk). */

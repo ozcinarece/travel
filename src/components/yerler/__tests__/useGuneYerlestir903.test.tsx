@@ -6,6 +6,8 @@ import { t } from '@/i18n';
 
 import { useGuneYerlestir } from '../useGuneYerlestir';
 
+// #1267: Plan kartı süreleri ayrı veri kancasından (kendi sorguları); burada boş.
+jest.mock('@/features/plan/useGunSureleri', () => ({ useGunSureleri: () => new Map() }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } } }) }));
 const mockAta = jest.fn(async (_: unknown) => ({ order_key: 'b' }));
