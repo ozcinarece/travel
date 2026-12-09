@@ -57,7 +57,7 @@ jest.mock('@/components/harita/Harita', () => {
       odak,
       seciliId,
     }: {
-      pinler: { id: string; tur: string; hapRozet?: string; etiket?: string; hapMetin?: string; arkadas?: { harf: string | null }; opaklik?: number }[];
+      pinler: { id: string; tur: string; v40Bicim?: string; hapRozet?: string; etiket?: string; hapMetin?: string; arkadas?: { harf: string | null }; opaklik?: number }[];
       onPinBas: (id: string) => void;
       onHaritaBas?: () => void;
       onKaydir?: () => void;
@@ -70,7 +70,7 @@ jest.mock('@/components/harita/Harita', () => {
       <View>
         {pinler.map((p) => (
           <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
-            <Text>{`${p.tur}:${p.hapRozet ?? ''}:${p.etiket ?? ''}:${p.hapMetin ?? ''}`}</Text>
+            <Text>{`${p.tur}:${p.v40Bicim === 'listende' ? 'listende' : (p.hapRozet ?? '')}:${p.etiket ?? ''}:${p.hapMetin ?? ''}`}</Text>
             {p.arkadas ? <Text testID={`arkadas-${p.id}`}>{p.arkadas.harf ?? 'gizli'}</Text> : null}
             {p.opaklik !== undefined ? <Text testID={`opaklik-${p.id}`}>{String(p.opaklik)}</Text> : null}
           </Pressable>
@@ -393,12 +393,12 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     mockTablolar.il_oneriler = [...IL_LISTESI, { ...il(4, 'Eti Müzesi', 'tarih', 'Odunpazarı', 1, 'Müze'), place_id: ONERI.place_id }];
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    expect(screen.getByTestId('pin-o:ChIJ-il-1')).toHaveTextContent('kategori:::Odunpazarı Evleri');
+    expect(screen.getByTestId('pin-o:ChIJ-il-1')).toHaveTextContent('v40:::Odunpazarı Evleri');
     // Liste kaydı ve il satırlarının ikiz eşlemesi (adlar; burada Google isteği düşer, bir yeniden denemeyle) bitince.
     await waitFor(() => expect(screen.queryByTestId(`satir-${ONERI.place_id}`)).toBeNull(), { timeout: 8000 });
     expect(screen.queryByTestId('pin-g:d1')).toBeNull();
     // #1065 KK1: Yer ekle haritası da listedeki yeri sihirbazdaki gibi tikli kategori pinle (il satırının kimliğiyle) gösterir.
-    await waitFor(() => expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^kategori:tik::/), { timeout: 8000 });
+    await waitFor(() => expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^v40:listende::/), { timeout: 8000 });
     expect(screen.queryByTestId(`pin-m:${ONERI.place_id}`)).toBeNull();
     // #985 KK3: bekleme zamanlayıcı değil, çizim (yük altında 1–6 sn ölçüldü); iç beklemeler 8 sn, test süresi onlara göre.
   }, 15000);
@@ -465,7 +465,7 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     expect(screen.queryByText(t('kesfet.v37.listendekilerHaritada'))).toBeNull();
     expect(screen.queryByText(/^Listende \d+ ›$/)).toBeNull();
     expect(screen.queryByTestId('suzgec-dugmesi')).toBeNull();
-    expect(await screen.findByTestId(`pin-m:${ONERI.place_id}`)).toHaveTextContent(/^kategori:tik::/);
+    expect(await screen.findByTestId(`pin-m:${ONERI.place_id}`)).toHaveTextContent(/^v40:listende::/);
     expect(screen.queryByText(/^Listendekiler · /)).toBeNull();
   });
 
@@ -517,12 +517,12 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     expect(screen.getByText(/^Cami · merkeze \d/)).toBeTruthy();
     // #964 KK1–KK2: pin her yakınlıkta numarasız kategori pini (yakında da hapa ya da sayıya dönmez); listedeki yer (günü var)
     // önerilerde yok, haritada gün dairesi yok; #1065 KK1: listedeki yer turuncu tikli kategori pininde.
-    expect(screen.getByTestId('pin-o:ChIJ-oneri-2')).toHaveTextContent(/^kategori:::Kurşunlu Külliyesi$/);
+    expect(screen.getByTestId('pin-o:ChIJ-oneri-2')).toHaveTextContent(/^v40:::Kurşunlu Külliyesi$/);
     fireEvent.press(screen.getByTestId('harita-bolge'));
-    expect(screen.getByTestId('pin-o:ChIJ-oneri-2')).toHaveTextContent(/^kategori:::Kurşunlu Külliyesi$/);
+    expect(screen.getByTestId('pin-o:ChIJ-oneri-2')).toHaveTextContent(/^v40:::Kurşunlu Külliyesi$/);
     expect(screen.getByTestId('bolge-alan')).toHaveTextContent('Bu alanda · 1');
     expect(screen.queryByTestId('pin-g:d1')).toBeNull();
-    expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^kategori:tik::/);
+    expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^v40:listende::/);
     expect(screen.queryByTestId(`satir-${ONERI.place_id}`)).toBeNull();
     expect(mockFotoCagri.mock.calls.every((c) => c[0].length === 0)).toBe(true);
   });
@@ -557,7 +557,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     expect(screen.queryByTestId('pin-o:ChIJ-oneri-2')).toBeNull();
     // Numara sekmeden bağımsız (kanvas `YerEkle_v24_BolgeKategori`: Yemek'te 9, 12, 14): lokanta 3 kalır.
     expect(screen.getByTestId('satir-ChIJ-oneri-3').props.accessibilityLabel).toMatch(/^Hacı Lokantası, /);
-    expect(screen.getByTestId('pin-o:ChIJ-oneri-3')).toHaveTextContent(/^kategori:::Hacı Lokantası$/);
+    expect(screen.getByTestId('pin-o:ChIJ-oneri-3')).toHaveTextContent(/^v40:::Hacı Lokantası$/);
     // Seçili sekmeye yeniden dokunmak bir şey değiştirmez (hızlı çipteki gibi Turistik'e dönmez).
     fireEvent.press(screen.getByRole('tab', { name: 'Yemek' }));
     expect(screen.getByRole('tab', { name: 'Yemek' }).props.accessibilityState).toEqual({ selected: true });
@@ -644,7 +644,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     await screen.findByTestId('satir-ChIJ-rehber-1', {}, { timeout: 8000 });
     // Listedeki Eti Müzesi Google önerilerinde var, rehberde yok: düzen (rehber) dışında → m: tikli pin.
     const pin = await screen.findByTestId(`pin-m:${ONERI.place_id}`);
-    expect(pin).toHaveTextContent(/^kategori:tik::/);
+    expect(pin).toHaveTextContent(/^v40:listende::/);
     expect(screen.queryByTestId(`pin-o:${ONERI.place_id}`)).toBeNull();
     fireEvent.press(pin);
     await waitFor(() => expect(screen.getByTestId('secili')).toHaveTextContent(`m:${ONERI.place_id}`));
@@ -653,12 +653,12 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
   it('#1065 KK5: Google önerilerinde listedeki müzenin tikli pini "Yemek" sekmesinde yok, "Hepsi"nde var', async () => {
     ciz();
     await googleListesiHazir();
-    await waitFor(() => expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^kategori:tik::/));
+    await waitFor(() => expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^v40:listende::/));
     fireEvent.press(screen.getByRole('tab', { name: 'Yemek' }));
     await waitFor(() => expect(screen.queryByTestId(`pin-o:${ONERI.place_id}`)).toBeNull());
     expect(screen.queryByTestId(`pin-m:${ONERI.place_id}`)).toBeNull();
     fireEvent.press(screen.getByRole('tab', { name: t('ilOneri.hepsi') }));
-    expect(await screen.findByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^kategori:tik::/);
+    expect(await screen.findByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^v40:listende::/);
     expect(screen.queryByTestId(`pin-m:${ONERI.place_id}`)).toBeNull();
   });
 
@@ -670,7 +670,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     expect(await screen.findByLabelText(t('kesfet.guneEkle', { n: 2 }))).toBeTruthy();
     expect(screen.getByLabelText(t('ilOneri.listendeGuneEkle', { ad: ONERI.ad, n: 2 }))).toBeTruthy();
     // #964: tikli kategori pini; "Listendekiler haritada ✓ ile" yazmaz; başlık yalnız önerileri sayar.
-    expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^kategori:tik:/);
+    expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^v40:listende:/);
     expect(screen.queryByText(t('kesfet.v37.listendekilerHaritada'))).toBeNull();
     expect(screen.getByText(t('kesfet.v37.baslikAlan', { n: 1 }))).toBeTruthy();
   });
@@ -692,7 +692,7 @@ describe('#835 KK10 · il listesi olmayan şehirde Google önerileri v24 düzeni
     await waitFor(() => expect(screen.getByText(t('kesfet.v37.baslikAlan', { n: 1 }))).toBeTruthy());
     expect(screen.getByText(t('kesfet.v37.listendekilerHaritada'))).toBeTruthy();
     // #1065 KK1: listedeki yer önerilerin düzeninde (o:) tikli; ayrıca m: pini yok.
-    expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^kategori:tik::/);
+    expect(screen.getByTestId(`pin-o:${ONERI.place_id}`)).toHaveTextContent(/^v40:listende::/);
     expect(screen.queryByTestId(`pin-m:${ONERI.place_id}`)).toBeNull();
   });
 });

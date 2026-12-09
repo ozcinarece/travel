@@ -35,13 +35,13 @@ const mockBolge: { bildir?: (b: unknown) => void } = {};
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    Harita: ({ pinler, onPinBas, onBolgeDegisti }: { pinler: { id: string; tur: string; hapRozet?: string; hapMetin?: string }[]; onPinBas: (id: string) => void; onBolgeDegisti?: (b: unknown) => void }) => {
+    Harita: ({ pinler, onPinBas, onBolgeDegisti }: { pinler: { id: string; tur: string; v40Bicim?: string; hapRozet?: string; hapMetin?: string }[]; onPinBas: (id: string) => void; onBolgeDegisti?: (b: unknown) => void }) => {
       mockBolge.bildir = onBolgeDegisti;
       return (
         <View>
           {pinler.map((p) => (
             <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
-              <Text>{`${p.tur}:${p.hapRozet ?? ''}:${p.hapMetin ?? ''}`}</Text>
+              <Text>{`${p.tur}:${p.v40Bicim === 'listende' ? 'listende' : (p.hapRozet ?? '')}:${p.hapMetin ?? ''}`}</Text>
             </Pressable>
           ))}
         </View>
@@ -206,7 +206,7 @@ describe('#902 Yer ekle: il listesinin her satırı eklenebilir', () => {
     expect(await within(satir(2)).findByText(t('kesfet.v18.eklendi'))).toBeTruthy();
     // Satırın kendi (öneri) pini yok (konumsuz); #1065 KK1: eklenen kaydın Google konumunda il satırının kimliğiyle tek tikli
     // pin (listedekiler), ayrı m: pini yok.
-    expect(await screen.findByTestId('pin-o:ChIJ-il-2')).toHaveTextContent(/^kategori:tik:/);
+    expect(await screen.findByTestId('pin-o:ChIJ-il-2')).toHaveTextContent(/^v40:listende:/);
     expect(screen.queryByTestId('pin-m:ChIJ-il-2')).toBeNull();
     // Hafif veri eklemeden önce alınır; listenin ad/puan isteği aynı önbellekten (ikinci istek yok).
     await waitFor(() => expect(mockCagrilar.filter((c) => c.ad === 'places-light')).toHaveLength(1));
@@ -293,7 +293,7 @@ describe('#902 Yer ekle: il listesinin her satırı eklenebilir', () => {
     ciz();
     await screen.findByTestId('satir-ChIJ-il-3', {}, { timeout: 8000 });
     await waitFor(() => expect(screen.queryByTestId('satir-ChIJ-il-1')).toBeNull());
-    expect(screen.getByTestId('pin-o:ChIJ-il-1')).toHaveTextContent(/^kategori:tik:Göl Kıyısı$/);
+    expect(screen.getByTestId('pin-o:ChIJ-il-1')).toHaveTextContent(/^v40:listende:Göl Kıyısı$/);
     expect(within(satir(3)).getByText(t('kesfet.v18.ekle'))).toBeTruthy();
     expect(screen.queryByTestId('pin-m:ChIJ-google-1')).toBeNull();
     expect(mockEklenen).toHaveLength(0);

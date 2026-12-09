@@ -36,11 +36,11 @@ jest.mock('expo-router', () => ({
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    Harita: ({ pinler, onPinBas }: { pinler: { id: string; tur: string; hapRozet?: string }[]; onPinBas: (id: string) => void }) => (
+    Harita: ({ pinler, onPinBas }: { pinler: { id: string; tur: string; v40Bicim?: string; hapRozet?: string }[]; onPinBas: (id: string) => void }) => (
       <View>
         {pinler.map((p) => (
           <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
-            <Text>{`${p.tur}:${p.hapRozet ?? ''}`}</Text>
+            <Text>{`${p.tur}:${p.v40Bicim === 'listende' ? 'listende' : (p.hapRozet ?? '')}`}</Text>
           </Pressable>
         ))}
       </View>
@@ -202,11 +202,11 @@ describe('#317 Yer ekle: hatalar ve iyimser ekleme', () => {
     await paneliAc(ONERI.place_id);
     fireEvent.press(await screen.findByTestId('panel-cta'));
     // Sunucu cevabı gelmeden pin listede (tikli) ve panel "çıkar" halinde, meşgul.
-    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toMatch(/:tik$/));
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toMatch(/:listende$/));
     expect(screen.getByTestId('panel-cta').props.accessibilityState.busy).toBe(true);
     await act(async () => birak());
     // Hata: pin öneriye (#964: tiksiz kategori pini) döner, hata katmanı panel açıkken de görünür.
-    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toBe('kategori:'));
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toBe('v40:'));
     expect(screen.queryByTestId(`pin-m:${ONERI.place_id}`)).toBeNull();
     expect((await hataKatmani()).getByText(t('kesfet.ekleHata'))).toBeTruthy();
     expect(screen.getByTestId('panel-cta')).toBeTruthy();
@@ -237,7 +237,7 @@ describe('#317 Yer ekle: hatalar ve iyimser ekleme', () => {
     d.aramaSonucu = ONERI;
     d.secim = { place_id: ONERI.place_id, kaynak: 'arama' };
     ciz();
-    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toBe('kategori:tik'));
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toBe('v40:listende'));
     expect(screen.queryByTestId(`satir-${ONERI.place_id}`)).toBeNull();
   });
 

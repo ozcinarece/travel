@@ -60,7 +60,6 @@ describe('#1057 KK5 → #1285 KK11: sihirbaz haritasında da Yer ekle\'nin pin d
     expect(pinler().every((p) => p.tur !== 'bolge' && p.tur !== 'kategori')).toBe(true);
     act(() => mockHarita.son.onPinBas?.('o:bolu-1'));
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kökez Çarşısı');
-    expect(screen.getByTestId('v39-kart-neden')).toHaveTextContent('Yöresel ürünler tek sokakta.');
-    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent('~45 dk gezilir');
+    expect(screen.getByTestId('v39-kart-neden')).toHaveTextContent('Yöresel ürünler tek sokakta. · ~45 dk gezilir');
   });
 });

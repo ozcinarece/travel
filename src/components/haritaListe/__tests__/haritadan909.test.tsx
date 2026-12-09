@@ -93,7 +93,8 @@ describe('#909 haritadan ekle', () => {
     yerBas(GOOGLE.place_id);
     expect(mockTamYer).toHaveBeenCalledWith(GOOGLE.place_id, 'Europe/Istanbul');
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
-    expect(screen.getByTestId('v39-kart-alt')).toHaveTextContent(/^Müze · otele .+ · ~\d+ dk$/);
+    expect(screen.getByTestId('v39-kart-alt')).toHaveTextContent(/^Müze$/);
+    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/otele .+ · ~\d+ dk$/);
     expect(screen.getByText(t('kesfet.v33.ekle'))).toBeTruthy();
     expect(googlePini()).toEqual(expect.objectContaining({ id: 'gy:test-google-1', konum: { lat: GOOGLE.lat, lng: GOOGLE.lng }, ikon: 'muze' }));
     expect(mockHarita.son.odak).toEqual(expect.objectContaining({ konum: { lat: GOOGLE.lat, lng: GOOGLE.lng }, yalnizKaydir: true }));
@@ -238,7 +239,8 @@ describe('#964 KK6–KK7: Google yerine dokunuş — cevap beklenmeden işaret v
     yeniden();
     expect(screen.queryByTestId('v33-kart-iskelet')).toBeNull();
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Müze');
-    expect(screen.getByTestId('v39-kart-alt')).toHaveTextContent(/^Müze · otele .+ · ~\d+ dk$/);
+    expect(screen.getByTestId('v39-kart-alt')).toHaveTextContent(/^Müze$/);
+    expect(screen.getByTestId('v33-kart-acik')).toHaveTextContent(/otele .+ · ~\d+ dk$/);
     // #985 KK-ek1: konum sıçramaz, kamera süresinde (300 ms) kayar.
     act(() => jest.advanceTimersByTime(SURE.kamera + 50));
     expect(googlePini()).toEqual(expect.objectContaining({ konum: { lat: GOOGLE.lat, lng: GOOGLE.lng }, ikon: 'muze' }));

@@ -296,3 +296,13 @@ describe('#1285 KK7: seçili kırmızı damla', () => {
     expect(enYakinPin([nokta], bolge, { genislik: 390, yukseklik: 600 }, nokta.konum)).toBe(nokta.id);
   });
 });
+
+describe('#1285 KK12: başarım', () => {
+  it('200 yerin ad / nokta yerleşimi bir zoom değişiminde hızlı (jest vekil ölçümü, cihaz değil: < 60 ms)', () => {
+    const pinler = ilYerleri(200).map((y) => oneri(y, { enSevilen: y.no <= 40 }));
+    v40Yerlesim({ pinler, olcek: 6400, uzak: false });
+    const bas = Date.now();
+    for (let i = 0; i < 5; i += 1) v40Yerlesim({ pinler, olcek: 6400 * (1 + i / 10), uzak: false, seciliId: 'o:p3' });
+    expect((Date.now() - bas) / 5).toBeLessThan(60);
+  });
+});

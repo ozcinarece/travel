@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -55,6 +55,7 @@ import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
 import { anaV5, bosluk, gunRengi, renk, yazi } from '@/theme';
 import { haritaMerkezi, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
+import { useMesajGonder } from '@/features/sohbet/sorgular';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { ilListesiYerleri, konumluYer, numaraAta, oneriSekmesiSec, oneriYerleri, otelPini } from '@/features/yerler/haritaV24';
 
@@ -102,6 +103,16 @@ function Kesfet({
   gunIstegi: string | null;
 }) {
   const mekanlar = useMekanlar(seyahat.id);
+  // #1285 KK10: yer kartındaki "Gruba sor" — sohbete yer kartı (mevcut `mekan` mesajı, yalnız `place_id`) ve sohbete geçiş.
+  const mesajGonder = useMesajGonder(seyahat.id);
+  const { mutate: mesajGonderMutate } = mesajGonder;
+  const grubaSor = useCallback(
+    (placeId: string) => {
+      mesajGonderMutate({ tur: 'mekan', place_id: placeId });
+      router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/sohbet', params: { id: seyahat.id } });
+    },
+    [mesajGonderMutate, seyahat.id],
+  );
   // #532 KK4 (kanvas `YerEkle_Gunle`): gün bağlamı — "{n}. güne ekliyorsun ✕" hapı; + listeye ekler ve o günün sonuna koyar.
   const gunler = useGunler(seyahat.id);
   const duraklar = useDuraklar(seyahat.id);
@@ -1255,6 +1266,7 @@ function Kesfet({
           setSecim({ place_id: y.place_id, kaynak: rehberAcik ? 'rehber' : 'oneri' });
         }}
         ekPinler={v24EkPinler}
+        onGrubaSor={grubaSor}
         // #1065 KK1: listedeki yerler haritada turuncu tikli (sihirbazla aynı kural).
         listedekiler={listedekiler}
         onEkPinBas={ekPinBas}
