@@ -31,7 +31,12 @@ jest.mock('@/lib/supabase', () => ({ supabase: { rpc: (ad: string, args?: unknow
 jest.mock('@/features/icerik/sorgular', () => ({ olayYaz: (...a: unknown[]) => mockOlay(...a) }));
 // #607 KK8: oturumdaki kullanıcı testte değiştirilebilir.
 let mockKullanici = 'ben';
-jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: mockKullanici, is_anonymous: false } }, hazir: true, hesapli: true }) }));
+// #1260 KK1: oturum sağlayıcısının anlık değeri (çıkış olayıyla, yeniden çizimden önce değişir). `undefined`: `mockKullanici`.
+let mockAnlik: string | null | undefined;
+jest.mock('@/lib/oturum', () => ({
+  useOturum: () => ({ session: { user: { id: mockKullanici, is_anonymous: false } }, hazir: true, hesapli: true }),
+  oturumdakiKullanici: () => (mockAnlik === undefined ? mockKullanici : mockAnlik),
+}));
 jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a) } }));
 
 const urla: GelenDavet = {
@@ -116,6 +121,7 @@ describe('#573 KK4 eylemler', () => {
     mockOlay.mockReset();
     mockPush.mockReset();
     mockKullanici = 'ben';
+    mockAnlik = undefined;
     mockRpc.mockImplementation(async (ad) => {
       if (ad === 'davetlerim') return { data: [urla], error: null };
       if (ad === 'davete_katil') return { data: { trip_id: 't1', zaten_uye: false, name: 'Urla bağ rotası', city_label: 'Urla', inviter_name: 'Ayşe', day_count: 2, place_count: 0 }, error: null };
@@ -350,6 +356,53 @@ describe('#573 KK4 eylemler', () => {
       jest.advanceTimersByTime(GERI_CEVIR_MS + 100);
     });
     expect(mockRpc.mock.calls.filter(([ad]) => ad === 'daveti_reddet')).toHaveLength(0);
+    expect(bildirim).not.toHaveBeenCalled();
+  });
+
+  it('#1260 KK1: ekran çıkışla aynı karede kapanırsa bekleyen "Hayır" gönderilmez; kutuya yazılmaz, bildirim yok', async () => {
+    const bildirim = jest.fn();
+    const { result, unmount } = renderHook(() => useDavetEylemleri(bildirim), { wrapper: sarmal(qc) });
+    await waitFor(() => expect(result.current.davetler).toHaveLength(1));
+    act(() => result.current.reddet(urla));
+    // Çıkış olayı: sağlayıcı önbelleği siler ve anlık kullanıcı boşalır; ekran yeniden çizilmeden kapanır.
+    mockAnlik = null;
+    qc.removeQueries({ queryKey: DAVETLERIM });
+    unmount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockRpc.mock.calls.filter(([ad]) => ad === 'daveti_reddet')).toHaveLength(0);
+    expect(bildirim).not.toHaveBeenCalled();
+    expect(qc.getQueryData(DAVETLERIM)).toBeUndefined();
+  });
+
+  it('#1260 KK1: oturum sürerken ekran kapanırsa bekleyen "Hayır" yine gönderilir', async () => {
+    const { result, unmount } = renderHook(() => useDavetEylemleri(jest.fn()), { wrapper: sarmal(qc) });
+    await waitFor(() => expect(result.current.davetler).toHaveLength(1));
+    act(() => result.current.reddet(urla));
+    unmount();
+    expect(mockRpc.mock.calls.filter(([ad]) => ad === 'daveti_reddet')).toEqual([['daveti_reddet', { p_davet: 'd1' }]]);
+  });
+
+  it('#1260 KK2: Katıl\'dan sonra satır kutu yeniden okunmadan önbellekten düşer; geri dönülünce görünmez', async () => {
+    let okuma = 0;
+    mockRpc.mockImplementation(async (ad) => {
+      if (ad === 'davetlerim') {
+        okuma++;
+        // İlk okumadan sonraki yeniden okuma hiç bitmez (ör. çevrimdışı): satırı yalnız önbellek güncellemesi düşürebilir.
+        if (okuma > 1) return new Promise(() => undefined);
+        return { data: [urla], error: null };
+      }
+      if (ad === 'davete_katil') return { data: { trip_id: 't1', zaten_uye: false }, error: null };
+      return { data: null, error: { code: 'P0002', message: 'davet yok' } };
+    });
+    const bildirim = jest.fn();
+    const { result } = renderHook(() => useDavetEylemleri(bildirim), { wrapper: sarmal(qc) });
+    await waitFor(() => expect(result.current.davetler).toHaveLength(1));
+    await act(() => result.current.katil(urla));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(qc.getQueryData<GelenDavet[]>(DAVETLERIM)).toEqual([]);
+    expect(result.current.davetler).toHaveLength(0);
     expect(bildirim).not.toHaveBeenCalled();
   });
 

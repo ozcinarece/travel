@@ -10,7 +10,7 @@ import { AppState } from 'react-native';
 
 import { olayYaz } from '@/features/icerik/sorgular';
 import { t } from '@/i18n';
-import { useOturum } from '@/lib/oturum';
+import { oturumdakiKullanici, useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
 import { tarihAraligi } from '@/lib/takvim';
 import type { DavetKatilim } from '@/lib/tipler';
@@ -229,6 +229,10 @@ export function useDaveteKatil() {
       if (!sonuc.zaten_uye) await olayYaz('davet_katildi', sonuc.trip_id, { kanal: 'app', kaynak: 'uygulama_ici' });
       return sonuc;
     },
+    // #1260 KK2: katılınan davet kutudan hemen düşer; kutu yeniden okunmadan aynı satıra dönülüp dokunulamaz.
+    onSuccess: (_sonuc, davetId) => {
+      qc.setQueryData<GelenDavet[]>(DAVETLERIM, (eski) => eski?.filter((d) => d.id !== davetId));
+    },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['seyahatler'] });
       qc.invalidateQueries({ queryKey: DAVETLERIM });
@@ -311,6 +315,13 @@ export function useDavetGeriCevir(onHata?: () => void) {
     ref.current = null;
     setBekleyen(null);
     if (b.kullanici !== kullaniciRef.current) return;
+    // #1260 KK1: ekran çıkışla aynı karede kapanırsa temizlik eski `kullaniciRef`i görür. Oturum artık başka (ya da yok) ise ret
+    // sunucuya gitmez ve sessizce bırakılır: kutuya bir şey yazılmaz, `onHata` yok; davet bir sonraki girişte yine kutuda.
+    const anlik = oturumdakiKullanici();
+    if (anlik !== undefined && anlik !== b.kullanici) {
+      reddiBekleyenleriDegistir((l) => l.filter((id) => id !== b.davet.id));
+      return;
+    }
     // Bant sürerken kutu yeniden okunduysa satır önbelleğe geri gelmiş olabilir: kesinleşince yine çıkar.
     qc.setQueryData<GelenDavet[]>(DAVETLERIM, (eski) => eski?.filter((d) => d.id !== b.davet.id));
     const bitti = (hata: boolean) => {
