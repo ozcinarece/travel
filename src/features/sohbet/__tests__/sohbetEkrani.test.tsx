@@ -10,6 +10,7 @@ import { AppState, StyleSheet, TextInput, type AppStateStatus } from 'react-nati
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek } from '@/features/yerler/api';
+import { t } from '@/i18n';
 import { tarihEkle } from '@/lib/takvim';
 import { yerelAn, yerelTarih } from '@/lib/zaman';
 
@@ -397,6 +398,22 @@ describe('#184 Sohbet ekranı', () => {
     expect(mockKayit.rpc.some((r) => r.ad === 'sohbet_okundu')).toBe(true);
     expect(mockKayit.invoke).toEqual([]);
     expect(fetchSahte).not.toHaveBeenCalled();
+  });
+
+  // #1273 KK2: il listesinden (#401) eklenen yerin tipi boş; yer kartının alt satırı "Mekan" yazıyordu.
+  it('#1273 KK2: il listesindeki yerin kartında tür listedeki kategori ("Yemek"), "Mekan" değil; ad listedeki ad', async () => {
+    mockTablolar.places = (mockTablolar.places as { place_id: string }[]).map((p) => (p.place_id === 'ChIJ-cib' ? { ...p, primary_type: null } : p));
+    mockTablolar.il_oneriler = [
+      { id: 'i1', sira: 1, ad: 'Çibörekçi İl Listesi', kategori: 'yemek', ilce: null, merkeze_km: null, neden: null, place_id: 'ChIJ-cib', primary_type: null, lat: 39.775, lng: 30.521 },
+    ];
+    const { getByText, getAllByText, queryAllByText, qc } = ciz(<SohbetSekmesi />);
+    await waitFor(() => getByText('Çibörek mi, balık mı?'));
+    await sakinles(qc);
+    await waitFor(() => expect(getAllByText('Çibörekçi İl Listesi').length).toBeGreaterThan(0));
+    expect(getByText(/^Yemek/)).toBeTruthy();
+    // Tek "Mekan" yazısı giriş çubuğundaki ek düğmesi (sohbet.ek.mekan); kartın alt satırı değil.
+    expect(queryAllByText(/^Mekan/).map((x) => x.props.children)).toEqual([t('sohbet.ek.mekan')]);
+    expect(mockKayit.invoke).toEqual([]);
   });
 
   it('KK7: mesaj gönderilir; KK3: seçeneğe dokununca oy (tek oy, değiştirilebilir); KK4: sistem satırından Geri al', async () => {

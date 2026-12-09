@@ -136,6 +136,24 @@ export function durakTuru(primaryType: string | null | undefined, ilKategori: st
   return ilKategori && (SUZGEC_SIRASI as readonly string[]).includes(ilKategori) ? kategoriAdi(ilKategori as IlKategori) : kategoriEtiketi(primaryType);
 }
 
+/** #1273 KK3: başka ilin listesinden gelen satır (yedek); il anahtarı alfabetik seçim için. */
+export type YedekIlYeri = IlYeri & { il_slug?: string | null };
+
+/**
+ * #1273 KK3: durağın il listesi satırı (place_id → satır). Önce seyahatin ilinin listesi (`birincil`, liste sırasıyla ilk);
+ * orada olmayan yer için diğer yayındaki listeler (`yedek`), il anahtarına göre alfabetik ilk, sonra `sira`. Sunucudaki
+ * `paylasim_ozeti_govde` aynı sırayla seçer; paylaşım önizlemesi ile Plan aynı il satırını ve türü gösterir. Ad önceliği
+ * farklı: Plan'da il listesi adı önce (KK4), paylaşımda rehber adı önce (KK1). Seyahatin ili sunucuda koordinattan,
+ * istemcide rehber şehrinden bulunur; ikisi farklı ili gösterirse seçim ayrışabilir (bilinen sınır).
+ */
+export function ilYeriHaritasi(birincil: readonly IlYeri[] | undefined, yedek: readonly YedekIlYeri[] | undefined): ReadonlyMap<string, IlYeri> {
+  const harita = new Map<string, IlYeri>();
+  for (const y of birincil ?? []) if (y.place_id && !harita.has(y.place_id)) harita.set(y.place_id, y);
+  const sirali = [...(yedek ?? [])].sort((a, b) => ((a.il_slug ?? '') < (b.il_slug ?? '') ? -1 : (a.il_slug ?? '') > (b.il_slug ?? '') ? 1 : a.sira - b.sira));
+  for (const y of sirali) if (y.place_id && !harita.has(y.place_id)) harita.set(y.place_id, y);
+  return harita;
+}
+
 /** Satırın alt satırı: "Doğa · Mudurnu · 31 km"; 5 km ve altında km yazmaz; ilçe yoksa atlanır. */
 export function ilYeriAltSatiri(y: Pick<IlYeri, 'kategori' | 'ilce' | 'merkeze_km'>): string {
   const km = y.merkeze_km !== null && y.merkeze_km > KM_ESIGI ? t('ilOneri.km', { km: Math.round(y.merkeze_km) }) : null;
@@ -246,6 +264,35 @@ export function useIlYerleri(eslesme: IlEslesmesi | null) {
         .order('sira');
       if (error) throw error;
       return ((data ?? []) as (IlYeri & { il_listeleri?: unknown })[]).map(({ il_listeleri: _l, ...y }) => y as IlYeri);
+    },
+  });
+}
+
+/**
+ * #1273 KK3: seyahatin ilinin listesinde olmayan durak yerlerinin diğer yayındaki listelerdeki satırları (yedek; kendi
+ * veritabanımız, Google'a gidilmez). RLS zaten yalnız yayındaki listenin görünür satırını okutur; yönetici taslağı da
+ * okuyabildiği için burada da süzülür. İl anahtarı alfabetik, sonra `sira` (`ilYeriHaritasi` ilkini seçer).
+ */
+export function useYedekIlYerleri(placeIdleri: readonly string[], etkin: boolean) {
+  const ids = [...new Set(placeIdleri)].sort();
+  return useQuery({
+    queryKey: ['il-yerleri-yedek', ids.join(',')],
+    enabled: etkin && ids.length > 0,
+    // Durak eklenince anahtar değişir; yanıt gelene kadar önceki yedek kalsın (tür bir kez Google etiketine dönmesin).
+    placeholderData: (onceki) => onceki,
+    staleTime: 60 * 60 * 1000,
+    retry: birKezDene,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('il_oneriler')
+        .select(`il_slug, ${ALANLAR}, il_listeleri!inner(yayinda)`)
+        .in('place_id', ids)
+        .eq('gorunur', true)
+        .eq('il_listeleri.yayinda', true)
+        .order('il_slug')
+        .order('sira');
+      if (error) throw error;
+      return ((data ?? []) as (YedekIlYeri & { il_listeleri?: unknown })[]).map(({ il_listeleri: _l, ...y }) => y as YedekIlYeri);
     },
   });
 }

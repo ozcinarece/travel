@@ -27,7 +27,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { useKapanisTutucu } from '@/components/ui/HareketliModal';
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { BildirimKatmani } from '@/components/ui/KisaBildirim';
-import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
+import { useBilinenMekanlar, useDurakIlYerleri, useSeyahatIlYerleri } from '@/features/gezi/bilinenMekanlar';
 import { mekanAdi as mekanAdiYaDaKategori } from '@/features/gezi/geziOzeti';
 import { geziyeGit } from '@/features/gezi/gezinti';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
@@ -81,7 +81,6 @@ import { sohbetYolOzeti } from '@/features/yol/hesap';
 import { useYolCanli, useYolOylari } from '@/features/yol/sorgular';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
-import { kategoriEtiketi } from '@/lib/kategori';
 import { useOturum } from '@/lib/oturum';
 import type { Mekan, Seyahat, Uye } from '@/lib/tipler';
 import { yerelTarih } from '@/lib/zaman';
@@ -250,7 +249,10 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     for (const o of oylamalar) for (const sc of o.oylama_secenekleri) if (sc.place_id) ids.add(sc.place_id);
     return [...ids];
   }, [mesajlar, oylamalar]);
-  const bilinen = useBilinenMekanlar(useMemo(() => [...mekanlar.map((m) => m.place_id), ...mesajYerleri], [mekanlar, mesajYerleri]));
+  const sohbetYerleri = useMemo(() => [...mekanlar.map((m) => m.place_id), ...mesajYerleri], [mekanlar, mesajYerleri]);
+  // #1273 KK2: yer kartında ve adı bilinmeyen mekanda tür il listesindeki kategori (seyahatin ili, yoksa diğer iller).
+  const ilHaritasi = useDurakIlYerleri(useSeyahatIlYerleri(seyahat), sohbetYerleri);
+  const bilinen = useBilinenMekanlar(sohbetYerleri, false, ilHaritasi);
   // Liste gelmeden istenmez (listedeki mekanın konumu ve türü zaten bizde; yalnız listede olmayanlar places-light'tan).
   const listedeOlmayan = useMemo(
     () => (mekanlarQ.data ? mesajYerleri.filter((p) => !mekanlar.some((m) => m.place_id === p)) : []),
@@ -270,13 +272,14 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     const liste = yerIle.get(placeId);
     const hy = hafif.data?.[placeId];
     const tip = liste?.primary_type ?? hy?.primary_type ?? null;
-    const ad = bilinen.ad({ place_id: placeId }) ?? hy?.ad ?? kategoriEtiketi(tip);
+    const tur = bilinen.tur({ place_id: placeId, primary_type: tip });
+    const ad = bilinen.ad({ place_id: placeId }) ?? hy?.ad ?? tur;
     const konum = konumu(liste) ?? (hy ? { lat: hy.lat, lng: hy.lng } : null);
     // #927 KK4: gün önerisi "Hangi güne koyalım?" bildirimiyle aynı (`dengeliGun`). #961 KK1: önerilen günde konumlu durak yoksa
     // "N. gün boş"; önerilecek gün yoksa ipucu yok.
     const oneri = konum ? gunOnerisi(konum) : null;
     const puan = hy?.puan ? `★ ${hy.puan.toFixed(1).replace('.', ',')}` : null;
-    const alt = [kategoriEtiketi(tip), puan, gunIpucuMetni(oneri)].filter(Boolean).join(' · ');
+    const alt = [tur, puan, gunIpucuMetni(oneri)].filter(Boolean).join(' · ');
     return { ad, tip, konum, alt, foto: bilinen.foto(placeId) ?? hy?.foto_uri ?? null, liste, planda: !!liste && duraklar.some((d) => d.place_ref === liste.id) };
   };
   const listeyeEkle = (placeId: string) => {
@@ -323,7 +326,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   const metinKaynagi = {
     mekanAdi: (placesId: string | null | undefined) => {
       const m = placesId ? mekanIle.get(placesId) : undefined;
-      return m ? mekanAdiYaDaKategori(m, bilinen.ad) : '…';
+      return m ? mekanAdiYaDaKategori(m, bilinen.ad, bilinen.tur) : '…';
     },
     gunNo: (dayId: string) => gunler.find((g) => g.id === dayId)?.index ?? null,
     durakMekani: (durakId: string) => duraklar.find((d) => d.id === durakId)?.place_ref ?? null,
@@ -677,7 +680,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         onKapat={() => setAcik(null)}
         merkez={konumu(seyahat)}
         mekanlar={mekanlar}
-        ad={(m) => mekanAdiYaDaKategori(m, bilinen.ad)}
+        ad={(m) => mekanAdiYaDaKategori(m, bilinen.ad, bilinen.tur)}
         foto={bilinen.foto}
         onSec={mekanGonder}
       />
@@ -686,7 +689,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
         onKapat={() => setAcik(null)}
         tz={seyahat.tz}
         mekanlar={mekanlar}
-        ad={(m) => mekanAdiYaDaKategori(m, bilinen.ad)}
+        ad={(m) => mekanAdiYaDaKategori(m, bilinen.ad, bilinen.tur)}
         icerikAdi={(m) => bilinen.icerikAdi(m.place_id)}
         gonderiliyor={oylamaOlustur.isPending}
         onGonder={(o) => oylamaOlustur.mutate(o, { onSuccess: () => setAcik(null), onError: () => bildir(t('sohbet.gonderilemedi')) })}
