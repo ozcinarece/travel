@@ -1674,6 +1674,8 @@
       "dahilDegil": "dahil değil",
       "kisiTutari": "{ad} tutarı",
       "payAzalt": "{ad} payını azalt",
+      "payAzaltCikar": "{ad} bölüşümden çıkar",
+      "bolusumdenCikarildi": "{ad} bölüşümden çıkarıldı",
       "payArtir": "{ad} payını artır",
       "kalan": "Dağıtılacak {tutar} kaldı",
       "fazla": "Toplamdan {tutar} fazla",
