@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
+import { PlanGenel, PlanGunDetayi, PlanHaritasi } from '@/components/plan/PlanV13';
 import { GunKartlari } from '@/components/program/GunKartlari';
 import { t } from '@/i18n';
 import { gerekceleriKaydet, nedenBuGunTemizle } from '@/features/plan/nedenBuGun';
@@ -49,6 +50,8 @@ jest.mock('@/lib/supabase', () => {
     },
   };
 });
+// #1246 KK4: bandın web canlı bölgesini (`webCanliBolge`) taşıdığı görülsün diye web değeri; duyuru kancası asıl.
+jest.mock('@/lib/duyuru', () => ({ ...jest.requireActual<object>('@/lib/duyuru'), webCanliBolge: { 'aria-live': 'polite' } }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
 jest.mock('@/features/davet/paylas', () => ({
@@ -423,14 +426,6 @@ describe('#1241: kaydedilmemiş sıra kalmayınca bant kalkar, bant duyurulur', 
   // Büyük ekran soğuk çalışmada yavaş yeniden çiziliyor; varsayılan 1 sn yetmeyebiliyor.
   const UZUN = { timeout: 5000 };
   const tazele = (r: ReturnType<typeof ciz>, anahtar: string) => act(async () => r.qc.invalidateQueries({ queryKey: [anahtar, 't1'] }));
-  /** Sıra yazımı durak kümesi ya da gün değişince yeniden değerlendirilir (sıra ve koordinat değişimi tek başına tetiklemez): 2. güne gidip dönülür. */
-  async function gunGidipDon(r: ReturnType<typeof ciz>) {
-    const gunSec = (id: string) => act(() => r.UNSAFE_getByType(GunKartlari).props.onSec(id));
-    gunSec('g2');
-    await bekle();
-    gunSec('g1');
-    await bekle();
-  }
 
   it('KK1: gün başka yerden elle sıralı olunca bant kalkar', async () => {
     const r = await bantli();
@@ -448,13 +443,13 @@ describe('#1241: kaydedilmemiş sıra kalmayınca bant kalkar, bant duyurulur', 
     expect(mockSira.cagrilar).toHaveLength(1);
   });
 
+  // #1246 KK1: gün değiştirmeden (aynı günün haritasında dururken) kalkar.
   it('KK1: sıra başka yerden hedefe yazılınca bant kalkar, sıra yeniden gönderilmez', async () => {
     const r = await bantli();
     // Hedef sıra (müze → kafe → park) başka bir üyenin cihazından yazıldı.
     const yeni: Record<string, string> = { d1: 'a0', d3: 'a1', d2: 'a2' };
     sahte.tablolar.stops = (sahte.tablolar.stops as { id: string; order_key: string }[]).map((d) => ({ ...d, order_key: yeni[d.id] }));
     await tazele(r, 'duraklar');
-    await gunGidipDon(r);
     await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0), UZUN);
     expect(mockSira.cagrilar).toHaveLength(1);
   });
@@ -463,7 +458,6 @@ describe('#1241: kaydedilmemiş sıra kalmayınca bant kalkar, bant duyurulur', 
     const r = await bantli();
     sahte.tablolar.places = (sahte.tablolar.places as { id: string }[]).map((m) => (m.id === 'm1' ? m : { ...m, lat: null, lng: null }));
     await tazele(r, 'mekanlar');
-    await gunGidipDon(r);
     await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0), UZUN);
     expect(mockSira.cagrilar).toHaveLength(1);
   });
@@ -475,6 +469,139 @@ describe('#1241: kaydedilmemiş sıra kalmayınca bant kalkar, bant duyurulur', 
       const r = await bantli();
       expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0);
       expect(duyur).toHaveBeenCalledWith(t('program.hata'));
+    } finally {
+      duyur.mockRestore();
+    }
+  });
+});
+
+describe('#1246: sıra bandı aynı ekranda ve listede kalkar, duyuru görünen banda bağlı', () => {
+  const UZUN = { timeout: 5000 };
+  const HATA = { code: 'P0002', message: 'durak sırası yazılamadı (1 / 3)' };
+  const duyurulanlar = (duyur: { mock: { calls: unknown[][] } }) => duyur.mock.calls.filter(([m]) => m === t('program.hata')).length;
+  const tazele = (r: ReturnType<typeof ciz>, anahtar: string) => act(async () => r.qc.invalidateQueries({ queryKey: [anahtar, 't1'] }));
+  /** Gün detayından (liste) "Haritayı aç": sıra yazımı düşer, bant çıkar; sonra haritadan gün detayına dönülür. */
+  async function listedeBantli() {
+    sahteSifirla(fikstur(false), {});
+    mockSira.hata = HATA;
+    mockParametreler = { gun: '1' };
+    const r = ciz();
+    await waitFor(() => expect(r.UNSAFE_getAllByType(PlanHaritasi).length).toBeGreaterThan(0));
+    act(() => r.UNSAFE_getAllByType(PlanHaritasi)[0].props.onPress());
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(1));
+    await bekle();
+    mockSira.bekle = new Promise<void>(() => undefined);
+    act(() => r.UNSAFE_getByType(HaritaEkrani).props.geri());
+    await waitFor(() => expect(r.UNSAFE_getAllByType(PlanGunDetayi)).toHaveLength(1));
+    await waitFor(() => expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0));
+    return r;
+  }
+
+  it('KK2 · KK4: gün detayı listesinde bant görünür (web canlı bölge); gün elle sıralı olunca kalkar', async () => {
+    const r = await listedeBantli();
+    const bant = r.getByText(t('program.hata'));
+    expect(bant.props['aria-live']).toBe('polite');
+    sahte.tablolar.days = (sahte.tablolar.days as Gun[]).map((g) => (g.id === 'g1' ? { ...g, order_manual: true } : g));
+    await tazele(r, 'gunler');
+    await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0), UZUN);
+    expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
+  it("KK2: gün detayı listesinde durak 2'nin altına inince bant kalkar; listede sıra yazılmaz", async () => {
+    const r = await listedeBantli();
+    sahte.tablolar.stops = (sahte.tablolar.stops as { id: string }[]).filter((d) => d.id === 'd1');
+    await tazele(r, 'duraklar');
+    await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0), UZUN);
+    expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
+  it('KK3: sıra bandı açıkken yeni bir eylem hatası (aynı metin) yeniden duyurulur', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    duyur.mockClear();
+    try {
+      sahteSifirla(fikstur(false), {});
+      mockSira.hata = HATA;
+      mockParametreler = DUZENLE;
+      const r = ciz();
+      await waitFor(() => olc(r));
+      await waitFor(() => expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0));
+      mockSira.bekle = new Promise<void>(() => undefined);
+      await waitFor(() => expect(duyurulanlar(duyur)).toBe(1));
+      // Müzenin süresi kaydedilemez: aynı metinli eylem hatası, yeni olay.
+      mockDurakHatasi.hata = { message: 'ağ yok' };
+      await waitFor(() => expect(mockSirala.onSatirBas).not.toBeNull());
+      act(() => mockSirala.onSatirBas!('d1'));
+      await waitFor(() => expect(mockPanel.onSure).not.toBeNull());
+      await act(async () => mockPanel.onSure!(15));
+      await waitFor(() => expect(duyurulanlar(duyur)).toBe(2));
+      // Eylem hatası bir sonraki eylemle temizlenir, altındaki sıra bandı görünür kalır: yeniden duyurulmaz.
+      mockDurakHatasi.hata = null;
+      await act(async () => mockPanel.onSure!(15));
+      await bekle();
+      expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0);
+      expect(duyurulanlar(duyur)).toBe(2);
+    } finally {
+      duyur.mockRestore();
+    }
+  });
+
+  it('KK3: genel bakışta görünmeyen sıra bandı duyurulmaz', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    duyur.mockClear();
+    try {
+      sahteSifirla(fikstur(false), {});
+      let birak: () => void = () => undefined;
+      mockSira.bekle = new Promise<void>((res) => (birak = res));
+      mockSira.hata = HATA;
+      mockParametreler = DUZENLE;
+      const r = ciz();
+      await waitFor(() => olc(r));
+      await waitFor(() => expect(mockSira.cagrilar).toHaveLength(1));
+      // Yazım sürerken haritadan çıkılır: genel bakış (seçili gün 1. gün).
+      act(() => r.UNSAFE_getByType(HaritaEkrani).props.geri());
+      await waitFor(() => expect(r.UNSAFE_getAllByType(PlanGenel)).toHaveLength(1));
+      // Yazım düşer: bant 1. günde açılır ama genel bakışta görünmez, duyurulmaz.
+      await act(async () => {
+        birak();
+        await new Promise<void>((res) => setTimeout(res, 0));
+      });
+      await bekle();
+      expect(r.queryAllByText(t('program.hata'))).toHaveLength(0);
+      expect(duyurulanlar(duyur)).toBe(0);
+    } finally {
+      duyur.mockRestore();
+    }
+  });
+
+  it('KK5: yazım sürerken gün elle sıraya geçer, yazım sonra düşer → bant gelmez, duyurulmaz', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    duyur.mockClear();
+    try {
+      sahteSifirla(fikstur(false), {});
+      let birak: () => void = () => undefined;
+      mockSira.bekle = new Promise<void>((res) => (birak = res));
+      mockSira.hata = HATA;
+      mockParametreler = DUZENLE;
+      const r = ciz();
+      await waitFor(() => olc(r));
+      await waitFor(() => expect(mockSira.cagrilar).toHaveLength(1));
+      await waitFor(() => expect(mockSirala.onTasi).not.toBeNull());
+      // Sürükle-bırak: gün iyimser olarak hemen elle sıralı; kayıt başarılı (sahte istemci yazmaz, sunucu hali elle verilir).
+      sahte.tablolar.days = (sahte.tablolar.days as Gun[]).map((g) => (g.id === 'g1' ? { ...g, order_manual: true } : g));
+      act(() => mockSirala.onTasi!(0, 2));
+      expect(r.qc.getQueryData<Gun[]>(['gunler', 't1'])?.find((g) => g.id === 'g1')?.order_manual).toBe(true);
+      // Taşıma kaydı biter; otomatik sıra yazımı hâlâ yanıt bekliyor.
+      const gunYazimi = () => r.qc.getMutationCache().getAll().find((m) => (m.state.variables as { order_manual?: boolean } | undefined)?.order_manual === true);
+      await waitFor(() => expect(gunYazimi()?.state.status).toBe('success'));
+      await bekle();
+      await act(async () => {
+        birak();
+        await new Promise<void>((res) => setTimeout(res, 0));
+      });
+      await bekle();
+      expect(r.queryAllByText(t('program.hata'))).toHaveLength(0);
+      expect(duyurulanlar(duyur)).toBe(0);
     } finally {
       duyur.mockRestore();
     }
