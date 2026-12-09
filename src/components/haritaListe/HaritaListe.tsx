@@ -51,7 +51,8 @@ import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from
 import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
-import { bolgeAdiPinleri, enSevilenler, v40eCevir, v40Gorunumu, v40OneriPini, v40Yerlesim } from '@/features/yerler/haritaV40';
+import { bolgeAdiPinleri, bolgeSeciciSatirlari, enSevilenler, v40AramaMetni, v40CipSirasi, v40eCevir, v40Gorunumu, v40OneriPini, v40Yerlesim, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
+import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
 import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
 import { basliktaDokun, geriTusu33, klavyeAcilincaHal, komsuHal, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
@@ -77,6 +78,9 @@ export const KISA_TAHMINI = 96;
 const TAM_UST_ARA = 8;
 
 /** `neden`: #1057 KK3 — il listesindeki "neden" cümlemiz (küçük kartta); Google önerisinde ve Google yerinde yok. */
+/** #1285 KK8: v40 üst alanının parçaları (ekran arama kutusunu kendi kurar; hap ve çipler buradan). */
+export type V40UstAlan = { aramaMetni: string; bolgeHapi: ReactNode; cipler: ReactNode | null };
+
 export type HaritaListeYeri = V24Yer & { kategoriAdi: string; neden?: string | null; merkeze_km?: number | null };
 
 type Props = {
@@ -145,8 +149,12 @@ type Props = {
   ekPinler?: (bicim: 'daire' | 'hap') => HaritaPini[];
   /** Ek pine dokunma (öneri pini dışında). */
   onEkPinBas?: (pinId: string) => void;
-  /** Arama satırı (Yer ekle): haritanın üstünde yüzer (KK1); sihirbazda yok. */
-  ust?: ReactNode;
+  /**
+   * Arama satırı (Yer ekle): haritanın üstünde yüzer (KK1); sihirbazda yok. #1285 KK8: işlev verilirse (il listesi varken) üst
+   * alan v40 düzeninde — arama metni ("{bölge}'de ara"), bölge seçici hapı ve kategori çipleri buradan verilir; bölge hapları ve
+   * sayfadaki kategori sekmeleri çizilmez.
+   */
+  ust?: ReactNode | ((u: V40UstAlan) => ReactNode);
   /**
    * #1285 KK10: yer kartındaki "Gruba sor" — sohbete yer kartı (`mekan` mesajı; yalnız `place_id`). Verilmezse (sihirbaz: henüz
    * grup yok) çip yok.
@@ -372,6 +380,11 @@ export function HaritaListe(p: Props) {
   const v40Uzak = seviyeHam === 'uzak';
   // KK2: il listesinin en üst sıradaki ~%20'si "en sevilen" (kategori sekmesinden bağımsız; Google önerilerinde yok).
   const enSevilenIdleri = useMemo(() => enSevilenler(yerler, !!ilAdi), [yerler, ilAdi]);
+
+  // #1285 KK8: üst alan v40 düzeninde mi (ekran işlev verdi ve il listesi var); KK8a: bölge seçici açık mı.
+  const ustIslev = typeof p.ust === 'function' ? p.ust : null;
+  const v40Ust = !!ustIslev && !!ilAdi;
+  const [seciciAcik, setSeciciAcik] = useState(false);
 
   const sigdirAt = useCallback((noktalar: Konum[]) => {
     const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT);
@@ -679,11 +692,16 @@ export function HaritaListe(p: Props) {
   const googleAciliyor = !!googleId && !googleGuncel?.hata;
   const geriIsi = geriTusu33({ kartAcik: kartAcik || googleKartAcik || googleAciliyor, hal });
   const geriIsle = useCallback((): boolean => {
+    // #1285 KK8c: bölge seçici açıksa önce o kapanır.
+    if (seciciAcik) {
+      setSeciciAcik(false);
+      return true;
+    }
     if (!geriIsi) return false;
     if (geriIsi === 'kartiKapat') kartiKapat();
     else setHal('kisa');
     return true;
-  }, [geriIsi, kartiKapat]);
+  }, [geriIsi, kartiKapat, seciciAcik, setSeciciAcik]);
   // Ekran kendi (odaktayken kaydolan, tek) geri dinleyicisinden sorar: sekme arkadayken ya da sihirbazın dinleyicisi yeniden
   // kaydolunca geri tuşu yanlış yere gitmesin. `geriRef` verilmezse (yalnız testler) kendi dinleyicisi.
   const { geriRef } = p;
@@ -695,10 +713,10 @@ export function HaritaListe(p: Props) {
     };
   }, [geriRef, geriIsle]);
   useEffect(() => {
-    if (geriRef || !geriIsi) return;
+    if (geriRef || (!geriIsi && !seciciAcik)) return;
     const abone = BackHandler.addEventListener('hardwareBackPress', geriIsle);
     return () => abone.remove();
-  }, [geriRef, geriIsi, geriIsle]);
+  }, [geriRef, geriIsi, seciciAcik, geriIsle]);
 
   // Satır başına alt metin (uzaklık + tempo kestirimi) yalnız yerler / otel / merkez değişince.
   const altMetinler = useMemo(() => new Map(yerler.map((y) => [y.place_id, satirAltMetni(y.kategoriAdi || null, y, p.otel, p.merkez)] as const)), [yerler, p.otel, p.merkez]);
@@ -816,7 +834,7 @@ export function HaritaListe(p: Props) {
             </View>
           </View>
         ) : null}
-        {kategoriler ? (
+        {kategoriler && !v40Ust ? (
           <KategoriSekmeleri ipucuAnahtari={ipucuAnahtari} kategoriler={kategoriler} secili={kategori} onSec={onKategori} olcu={V24_SEKME} />
         ) : sekmeler ? (
           // KK10 (v24): `KategoriSekmeleri` ile aynı satır ve ölçü (15 px, aralık 20, alt çizgi 2,5).
@@ -828,7 +846,7 @@ export function HaritaListe(p: Props) {
         ) : null}
       </View>
     ),
-    [tutamakEtiketi, tutamakDegeri, tutamakIpucu, tutamakEylemi, baslik, gizliYazisi, enSevilenVar, kategoriler, ipucuAnahtari, kategori, onKategori, sekmeler],
+    [tutamakEtiketi, tutamakDegeri, tutamakIpucu, tutamakEylemi, baslik, gizliYazisi, enSevilenVar, kategoriler, v40Ust, ipucuAnahtari, kategori, onKategori, sekmeler],
   );
 
   // Harita alt dolgusu görünen sayfa / kart kadar (en çok yarım): Google logosu her halde sayfanın üstünde görünür kalır,
@@ -934,6 +952,22 @@ export function HaritaListe(p: Props) {
     ),
     [satirlar, renderItem, listeAltPay, bosOgesi, digerOgesi, digerEsik, digerGoster, setIcerikH],
   );
+  // ——— #1285 KK8 üst alan ———
+  // KK8b: seçicinin satırları bölge haplarıyla aynı kaynaktan (#1049). KK8c: seçince sayfa kapanır, harita bölgeye (Tüm {il}:
+  // açılış kadrajına) gider — hapa dokunmakla aynı yol (`hapBas`).
+  const seciciSatirlari = useMemo(() => (v40Ust && ilAdi ? bolgeSeciciSatirlari({ haplar, bolgeler, ilAdi, listede }) : null), [v40Ust, ilAdi, haplar, bolgeler, listede]);
+  const seciciKapat = useCallback(() => setSeciciAcik(false), [setSeciciAcik]);
+  const bolgeSec = (b: BolgeSeciciSatiri) => {
+    setSeciciAcik(false);
+    hapBas(b.id, b.noktalar);
+  };
+  // KK8 · KK8c: hap ve arama metni seçili bölgeden ("Bolu Merkez", "Bolu Merkez'de ara"); "Tüm {il}"de hap "Tüm Bolu", arama "Bolu'da ara".
+  const hapBolgeAdi = seciliBolge === 'tum' ? null : (bolgeler.find((b) => b.id === seciliBolge)?.ad ?? null);
+  const v40UstAlan: V40UstAlan = {
+    aramaMetni: v40AramaMetni(hapBolgeAdi ?? ilAdi ?? ''),
+    bolgeHapi: v40Ust ? <BolgeHapi ad={hapBolgeAdi ?? t('kesfet.v40.secici.tum', { il: ilAdi ?? '' })} acik={seciciAcik} onPress={() => setSeciciAcik((a) => !a)} /> : null,
+    cipler: v40Ust && kategoriler ? <KategoriCipleri kategoriler={v40CipSirasi(kategoriler)} secili={kategori} onSec={onKategori} /> : null,
+  };
   // Kadraj yüzen üst alanın (arama + bölge hapları) altına: ölçülen yükseklik üst paya eklenir (ölçü yoksa istek olduğu gibi).
   const haritaSigdirme = useMemo(() => (sigdirme && ustH > 0 ? { ...sigdirme, ust: sigdirme.ust + ustH } : sigdirme), [sigdirme, ustH]);
 
@@ -982,13 +1016,15 @@ export function HaritaListe(p: Props) {
         />
       </View>
       {/* KK1: arama + süzgeç (Yer ekle) ve bölge hapları haritanın üstünde yüzer. */}
-      <View style={s.yuzen} pointerEvents="box-none" onLayout={(e) => setUstH(e.nativeEvent.layout.height)}>
+      <View style={[s.yuzen, seciciAcik && s.yuzenSecici]} pointerEvents="box-none" onLayout={(e) => setUstH(e.nativeEvent.layout.height)}>
         {p.ust ? (
           <View pointerEvents="box-none" onLayout={(e) => setAramaH(e.nativeEvent.layout.height)}>
-            {p.ust}
+            {ustIslev ? ustIslev(v40UstAlan) : (p.ust as ReactNode)}
           </View>
         ) : null}
-        {/* Kanvas `Harita_v33_Buyuk`: 34 pt hap, köşe 17, 14 px; beyaz, gölge 0 1 4 %16; seçili Lacivert dolgu, beyaz 800; aralık 8. */}
+        {/* Kanvas `Harita_v33_Buyuk`: 34 pt hap, köşe 17, 14 px; beyaz, gölge 0 1 4 %16; seçili Lacivert dolgu, beyaz 800; aralık 8.
+            #1285 KK8: v40 üst alanında bölge hapları yok (yerine bölge seçici hapı). */}
+        {v40Ust ? null : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={t('kesfet.v18.bolgeler')} style={s.hapKaydir} contentContainerStyle={s.hapSatir} keyboardShouldPersistTaps="handled">
           {haplar.map((h) => {
             const secili = h.id === 'alan' ? elle : !elle && h.id === seciliBolge;
@@ -1017,6 +1053,7 @@ export function HaritaListe(p: Props) {
             );
           })}
         </ScrollView>
+        )}
       </View>
       {digerIstendi && digerAlan && digerSekme && digerAnahtar ? <DigerSorgusu key={digerAnahtar} alan={digerAlan} sekme={digerSekme} anahtar={digerAnahtar} onSonuc={digerSonucuYaz} /> : null}
       {googleId && p.haritadan ? <GoogleYerSorgusu key={`${googleId}:${googleDeneme}`} placeId={googleId} tz={p.tz} onSonuc={googleSonucuYaz} /> : null}
@@ -1032,6 +1069,9 @@ export function HaritaListe(p: Props) {
         ustunde={ustunde}
         govde={govde}
       />
+      {v40Ust && seciciAcik && seciciSatirlari ? (
+        <BolgeSeciciSayfa tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
+      ) : null}
     </View>
   );
 }
@@ -1509,6 +1549,8 @@ const s = StyleSheet.create({
   kap: { flex: 1, backgroundColor: renk.haritaZemin, overflow: 'hidden' },
   harita: { position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: renk.haritaZemin },
   yuzen: { position: 'absolute', left: 0, right: 0, top: 0, zIndex: 5, elevation: 5 },
+  // #1285 KK8a: seçici açıkken üst alan perdenin üstünde (hap Lacivert görünür).
+  yuzenSecici: { zIndex: 17, elevation: 17 },
   hapKaydir: { flexGrow: 0, flexShrink: 0 },
   // Gölge kesilmesin diye satırın altında 6 pt pay.
   hapSatir: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6, gap: 8 },

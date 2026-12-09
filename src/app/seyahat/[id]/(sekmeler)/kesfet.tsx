@@ -52,7 +52,7 @@ import { agHatasi, useCevrimdisi } from '@/lib/baglanti';
 import { izBirak } from '@/lib/hataRaporu';
 import { kategoriEtiketi, varsayilanDakika } from '@/lib/kategori';
 import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
-import { anaV5, bosluk, gunRengi, renk, yazi } from '@/theme';
+import { anaV5, bosluk, gunRengi, haritaV40, renk, ustAlanV40, yazi } from '@/theme';
 import { haritaMerkezi, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
 import { useMesajGonder } from '@/features/sohbet/sorgular';
@@ -952,7 +952,8 @@ function Kesfet({
       </View>
     ) : null;
 
-  const aramaIcerigi = (
+  // #1285 KK8 · KK8d: il listesinde ipucu seçili bölgeden ("Bolu Merkez'de ara", `HaritaListe` verir); yoksa bugünkü metin.
+  const aramaIcerigi = (bolgeIpucu?: string) => (
         <>
           <Svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
             <Circle cx={11} cy={11} r={7} />
@@ -961,7 +962,7 @@ function Kesfet({
           <TextInput
             accessibilityLabel={t('kesfet.ara')}
             // #758 KK2: "{il}'da yer ara ya da link yapıştır".
-            placeholder={ilEkli ? t('kesfet.v18.araYerIl', { il: ilEkli }) : t('kesfet.araYer')}
+            placeholder={bolgeIpucu ?? (ilEkli ? t('kesfet.v18.araYerIl', { il: ilEkli }) : t('kesfet.araYer'))}
             placeholderTextColor={anaV5.ikincil}
             value={sorgu}
             onChangeText={yaz}
@@ -1209,16 +1210,29 @@ function Kesfet({
         key={ilListesi ? 'il' : 'oneri'}
         testID="harita-liste"
         ipucuAnahtari={ilListesi ? 'kesfetIlListesi' : 'kesfetOneriler'}
-        ust={
-          <View style={[s.v24Ust, { paddingTop: kenar.top + 6 }]}>
-            {/* #920 KK1 (kanvas `Harita_v33_Buyuk`): haritanın üstünde yüzen 48 pt beyaz arama (köşe 24, gölge 0 2 8 %16, 19 pt
-                büyüteç, 15 px ipucu). #964 KK3: kanvastaki süzgeç dairesinin tek işlevi "Yalnız listemdekiler"di (Listendekiler
-                çekmecesi kalktı); işlevsiz düğme çizilmez — kanvastan sapma, Ürün kararı bekliyor. */}
-            <View style={s.v24AramaSatir}>
-              <View style={s.v24Arama}>{aramaIcerigi}</View>
+        ust={(u) =>
+          ilListesi ? (
+            // #1285 KK8 (kanvas `Harita_v40_Genel`): üstte 12 kenar payı, öğeler arası 10; 50 pt beyaz arama kutusu (köşe 25, gölge
+            // 0 1 4 rgba(60,64,67,.35), sol 16 sağ 8, aralık 10), sağında bölge seçici hapı; altında ikonlu kategori çipleri.
+            <View style={[s.v40Ust, { paddingTop: kenar.top + 6 }]}>
+              <View style={s.v40Arama}>
+                {aramaIcerigi(u.aramaMetni)}
+                {u.bolgeHapi}
+              </View>
+              {u.cipler}
+              {gunBaglami ? <View style={s.v24Gun}>{gunHapiRenkli}{gunHapiBeyaz}</View> : null}
             </View>
-            {gunBaglami ? <View style={s.v24Gun}>{gunHapiRenkli}{gunHapiBeyaz}</View> : null}
-          </View>
+          ) : (
+            <View style={[s.v24Ust, { paddingTop: kenar.top + 6 }]}>
+              {/* #920 KK1 (kanvas `Harita_v33_Buyuk`): haritanın üstünde yüzen 48 pt beyaz arama (köşe 24, gölge 0 2 8 %16, 19 pt
+                  büyüteç, 15 px ipucu). #964 KK3: kanvastaki süzgeç dairesinin tek işlevi "Yalnız listemdekiler"di (Listendekiler
+                  çekmecesi kalktı); işlevsiz düğme çizilmez — kanvastan sapma, Ürün kararı bekliyor. */}
+              <View style={s.v24AramaSatir}>
+                <View style={s.v24Arama}>{aramaIcerigi()}</View>
+              </View>
+              {gunBaglami ? <View style={s.v24Gun}>{gunHapiRenkli}{gunHapiBeyaz}</View> : null}
+            </View>
+          )
         }
         yerler={ilListesi ? ilDuzen : oneriDuzen}
         kategoriler={ilListesi ? ilKategorileri : null}
@@ -1339,6 +1353,8 @@ const s = StyleSheet.create({
   v24AramaSatir: { flexDirection: 'row', gap: 10 },
   v24Arama: { flex: 1, height: 48, borderRadius: 24, backgroundColor: renk.zemin, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.16, shadowRadius: 8, elevation: 4 },
   v24Gun: { alignItems: 'flex-start' },
+  v40Ust: { paddingHorizontal: 12, gap: 10 },
+  v40Arama: { height: ustAlanV40.aramaYukseklik, borderRadius: 25, backgroundColor: ustAlanV40.zemin, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, paddingRight: 8, shadowColor: haritaV40.golge, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.35, shadowRadius: 4, elevation: 4 },
   v24Sonuclar: { position: 'absolute', left: 16, right: 16, zIndex: 20, elevation: 20 },
   // #532 KK4, kanvas `YerEkle_Gunle`: gün renginde 34 pt hap, 13 pt kalın metin, 24 pt ✕ dairesi.
   gunHapi: { alignSelf: 'flex-start', height: 34, paddingLeft: 14, paddingRight: 8, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },

@@ -328,7 +328,11 @@ const IL_LISTESI = [
 ];
 
 /** #835 KK2: ilk bölge hapı. */
-const TUM = 'Tüm Eskişehir · 3';
+// #1285 KK8: bölge hapları yerine arama kutusunun sağında bölge seçici hapı ("Tüm Eskişehir ⌄"); bölgeler "Bölge seç" sayfasında.
+const TUM = 'Tüm Eskişehir';
+const hapBekle = () => screen.findByTestId('v40-bolge-hapi');
+const seciciAc = () => fireEvent.press(screen.getByTestId('v40-bolge-hapi'));
+const seciciSatiri = (ad: string) => screen.getAllByRole('button').find((n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(`${ad}, `));
 
 /** Çekmece ekran yüksekliği ölçülünce çizilir (HaritaEkrani `onLayout`); il listesi gelince (pin) ölçülür. */
 async function olc(pin: string) {
@@ -342,9 +346,10 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    expect(await screen.findByText(TUM)).toBeTruthy();
+    expect(await hapBekle()).toHaveTextContent(TUM);
     expect(screen.getByTestId('harita-liste')).toBeTruthy();
-    expect(screen.getByPlaceholderText("Eskişehir'de yer ara ya da link yapıştır")).toBeTruthy();
+    // #1285 KK8d: arama metni seçili bölgenin bulunma ekiyle ("Tüm {il}"de il adıyla).
+    expect(screen.getByPlaceholderText("Eskişehir'de ara")).toBeTruthy();
     // #964 KK3: süzgeç düğmesinin tek işlevi ("Yalnız listemdekiler") kalktı; düğme yok.
     expect(screen.queryByTestId('suzgec-dugmesi')).toBeNull();
     expect(screen.queryByText(t('kesfet.filtre.turistik'))).toBeNull();
@@ -362,30 +367,32 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     mockTablolar.il_oneriler = IL_LISTESI.map((y) => (y.sira === 2 ? { ...y, lat: 39.95 } : y));
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    await screen.findByText(TUM);
-    expect(screen.getByText('Merkez · 2')).toBeTruthy();
-    expect(screen.getByText('Tepebaşı · 1')).toBeTruthy();
-    fireEvent.press(screen.getByText('Tepebaşı · 1'));
+    await hapBekle();
+    seciciAc();
+    expect(seciciSatiri('Merkez')?.props.accessibilityLabel).toBe('Merkez, 2 öneri');
+    expect(seciciSatiri('Tepebaşı')?.props.accessibilityLabel).toBe('Tepebaşı, 1 öneri');
+    fireEvent.press(seciciSatiri('Tepebaşı')!);
     expect(screen.getByTestId('sigdir')).toHaveTextContent('1');
     expect(screen.queryByTestId('satir-ChIJ-il-1')).toBeNull();
     expect(screen.getByTestId('satir-ChIJ-il-2')).toBeTruthy();
-    fireEvent.press(screen.getByText(TUM));
+    // KK8c: arama metni bölgeye döner (tek kelimelik iyelikli ad "Tepebaşı"nın -nda eki `bulunmaEkli` kapsamı dışında).
+    expect(screen.getByPlaceholderText(/^Tepebaşı'n?da ara$/)).toBeTruthy();
+    seciciAc();
+    fireEvent.press(screen.getByTestId('v40-secici-tum'));
     expect(screen.getByTestId('satir-ChIJ-il-1')).toBeTruthy();
   });
 
-  it('KK3: elle gezinince seçim kalkar, ilk hap "Bu alanda · N", liste alana iner; "Tüm {il}" geri döndürür', async () => {
+  it('KK3: elle gezinince liste alana iner; seçicide "Tüm {il}" geri döndürür (#1285 KK8: "Bu alanda · N" hapı yok)', async () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    await screen.findByText(TUM);
+    await hapBekle();
     fireEvent.press(screen.getByTestId('harita-elle'));
-    expect(screen.getByText('Bu alanda · 1')).toBeTruthy();
-    // "Bu alanda" yalnız bilgi: düğme rolü yok.
-    expect(screen.getByTestId('bolge-alan').props.accessibilityRole).toBeUndefined();
+    expect(screen.queryByTestId('bolge-alan')).toBeNull();
     expect(screen.getByTestId('satir-ChIJ-il-1')).toBeTruthy();
     expect(screen.queryByTestId('satir-ChIJ-il-2')).toBeNull();
-    fireEvent.press(screen.getByText(TUM));
-    expect(screen.queryByText('Bu alanda · 1')).toBeNull();
+    seciciAc();
+    fireEvent.press(screen.getByTestId('v40-secici-tum'));
     expect(screen.getByTestId('satir-ChIJ-il-2')).toBeTruthy();
   });
 
@@ -407,12 +414,14 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    await screen.findByText(TUM);
-    expect(screen.getAllByRole('tab').map((x) => x.props.accessibilityLabel)).toEqual(['Hepsi', 'Doğa', 'Yemek', 'Tarih']);
+    await hapBekle();
+    // #1285 KK8: kategori çipleri üst alanda, kanvas sırasıyla (Yemek, Tarih, Doğa); sayfada sekme yok.
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(['hepsi', 'yemek', 'tarih', 'doga'].map((k) => screen.getByTestId(`v40-cip-${k}`))).toHaveLength(4);
     expect(screen.getAllByText(/^(Odunpazarı Evleri|Sazova Parkı|Çibörekçi)$/).map((n) => n.props.children)).toEqual(['Odunpazarı Evleri', 'Sazova Parkı', 'Çibörekçi']);
     expect(screen.getByText(/^Doğa · merkeze \d+ m$/)).toBeTruthy();
     expect(screen.queryByText('Cumbalı ahşap evlerin sokakları')).toBeNull();
-    fireEvent.press(screen.getByRole('tab', { name: 'Yemek' }));
+    fireEvent.press(screen.getByTestId('v40-cip-yemek'));
     expect(screen.queryByText('Sazova Parkı')).toBeNull();
     expect(screen.getByText('Çibörekçi')).toBeTruthy();
     // Numara il listesinin sırası (kategoride de aynı).
@@ -420,15 +429,16 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     expect(screen.getByTestId('satir-ChIJ-il-3').props.accessibilityLabel).toMatch(/^Çibörekçi, /);
     expect(screen.getByTestId('pin-o:ChIJ-il-3')).toBeTruthy();
     expect(screen.queryByTestId('pin-o:ChIJ-il-2')).toBeNull();
-    expect(screen.getByText('Tüm Eskişehir · 1')).toBeTruthy();
-    expect(screen.queryByText('Tepebaşı · 1')).toBeNull();
+    seciciAc();
+    expect(seciciSatiri(TUM)?.props.accessibilityLabel).toMatch(/^Tüm Eskişehir, 1 öneri · /);
+    expect(seciciSatiri('Tepebaşı')).toBeUndefined();
   });
 
   it('KK6: satıra dokununca pin vurgulu; pine dokununca satır vurgulu; ada dokununca mekan paneli', async () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    await screen.findByText(TUM);
+    await hapBekle();
     fireEvent.press(screen.getByTestId('satir-ChIJ-il-2'));
     expect(screen.getByTestId('secili')).toHaveTextContent('o:ChIJ-il-2');
     fireEvent.press(screen.getByTestId('pin-o:ChIJ-il-3'));
@@ -447,7 +457,7 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    await screen.findByText(TUM);
+    await hapBekle();
     fireEvent.press(screen.getByLabelText(t('ilOneri.ekle', { ad: 'Sazova Parkı' })));
     await waitFor(() => expect(mockOlaylar).toEqual([expect.objectContaining({ meta: expect.objectContaining({ place_id: 'ChIJ-il-2', kaynak: 'rehber' }) })]));
     expect(mockFotoCagri.mock.calls.every((c) => c[0].length === 0)).toBe(true);
@@ -458,7 +468,7 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     mockTablolar.il_oneriler = IL_LISTESI;
     ciz();
     await olc('pin-o:ChIJ-il-1');
-    await screen.findByText(TUM);
+    await hapBekle();
     expect(screen.getByText("Eskişehir'de 3 öneri")).toBeTruthy();
     // #1020 (kanvas r48 `Harita_v38_TumYerler`): bölge seçiliyken sağdaki bilgi "+ yakındaki her yer" ("Listendekiler haritada ✓ ile" yazısının yerinde).
     expect(screen.getByText(t('kesfet.v38.yakindakiHerYer'))).toBeTruthy();
