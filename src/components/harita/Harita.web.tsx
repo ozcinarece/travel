@@ -140,11 +140,14 @@ function ElleHareketDinle({ onBasla, onIptal, kaydet }: { onBasla: () => void; o
 /**
  * e2e işareti (görünmez): durak ve otel pini `harita-pin` (#1296 KK1, gün haritası sığma ölçümü). #1285 (#1299 senaryo 3 "liste =
  * nokta + pin"): v40 öneri işareti `harita-oneri-{pin|nokta|listende}-{place_id}` — test kullanıcısı listedeki her önerinin
- * haritada bir işareti olduğunu sayar. Bölge adı, otel ve arama sonucu işaretlenmez.
+ * haritada bir işareti olduğunu sayar. #1285 KK9b: kategori seçiliyken diğer yerlerin gri işareti `harita-diger-{google|googleNokta}-{place_id}`.
+ * Bölge adı, otel ve arama sonucu işaretlenmez.
  */
 export function e2eIsareti(p: HaritaPini): string | undefined {
   if (p.tur === 'durak' || p.tur === 'otel') return 'harita-pin';
   if (p.tur === 'v40' && p.id.startsWith('o:') && (p.v40Bicim === 'pin' || p.v40Bicim === 'nokta' || p.v40Bicim === 'listende')) return `harita-oneri-${p.v40Bicim}-${p.id.slice(2)}`;
+  // #1285 KK9b: kategori seçiliyken "Yakındaki diğer yerler"in gri pini / noktası (liste = nokta + pin + gri pin).
+  if (p.tur === 'v40' && p.id.startsWith('d:') && (p.v40Bicim === 'google' || p.v40Bicim === 'googleNokta')) return `harita-diger-${p.v40Bicim}-${p.id.slice(2)}`;
   return undefined;
 }
 

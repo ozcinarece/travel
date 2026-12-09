@@ -707,6 +707,7 @@
       "kapat": "Kapat",
       "secili": "Seçili",
       "cipler": "Kategoriler",
+      "googleYeriEtiket": "{ad}, yakındaki diğer yer",
       "secici": {
         "tum": "Tüm {il}",
         "merkez": "{il} Merkez",

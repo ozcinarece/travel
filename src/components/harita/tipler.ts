@@ -45,8 +45,10 @@ export type HaritaPini = {
    * + tik + Gece ad, `otel` 28 pt Lacivert kare + yatak + "Otelin", `bolgeAdi` uzakta büyük gri bölge adı (`hapMetin`; dokunulmaz).
    * Seçiliyken (`secili`) hangi biçimde olursa olsun kırmızı damla + kırmızı ad (`hapMetin`). Biçim ve adın yanı (`adSolda`)
    * `haritaV40.v40Yerlesim`'den gelir; çekirdek v40 adını gizlemez (yalnız üst katmanın altında kalanı).
+   * #1285 KK9b (kanvas `Harita_v40_Kategori` · `_PinDili` "Google'ın yeri"): kategori seçiliyken "Yakındaki diğer yerler" — `google`
+   * 16 pt gri daire + beyaz halka glif + gri ad 11/600; adı sığmayan `googleNokta` 12 pt gri nokta. Öncelik en düşük.
    */
-  v40Bicim?: 'pin' | 'nokta' | 'listende' | 'otel' | 'bolgeAdi';
+  v40Bicim?: 'pin' | 'nokta' | 'listende' | 'otel' | 'bolgeAdi' | 'google' | 'googleNokta';
   /** #1285 KK2: il listesinde en üst sıralarda ("en sevilen") — pinin sağ üstünde 11 pt turuncu nokta; adı öncelikli. */
   enSevilen?: boolean;
   /**
@@ -222,9 +224,10 @@ export type HaritaProps = {
   /**
    * #310 KK5: `gezi` = gezi günü stili (ara sokak adları açık); varsayılan açık stil. #909 KK1: `haritadan` = açık stil + Google'ın
    * gezilecek yer, ibadet yeri ve park ikonları ile adları soluk (Yer ekle ve sihirbaz). Web'de stil `mapId` ile: `haritadan` ayrı
-   * `mapId` alır (#1020 KK1, `haritaStili.webMapId`).
+   * `mapId` alır (#1020 KK1, `haritaStili.webMapId`). #1285 KK9b: `haritadanKategori` = `haritadan` zemini, Google'ın yer
+   * etiketleri (`poi`) kapalı (kategori seçiliyken; o kategorinin Google yerleri gri pin olarak çizilir).
    */
-  stil?: 'acik' | 'gezi' | 'haritadan';
+  stil?: 'acik' | 'gezi' | 'haritadan' | 'haritadanKategori';
   /**
    * #909 KK1 · KK6: haritadaki bir Google yerine (POI) dokunuldu — `place_id`; ad, tür ve kesin konum mevcut yer kartı akışıyla
    * Edge Function'dan gelir. #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): dokunuş olayındaki ad ve koordinat da

@@ -139,6 +139,16 @@ export function v40BolgeAdiPini(id: string, konum: Konum, ad: string): HaritaPin
 }
 
 /**
+ * #1285 KK9b (kanvas `Harita_v40_Kategori` · `_PinDili` "Google'ın yeri"): kategori seçiliyken "Yakındaki diğer yerler"in bir yeri
+ * — 16 pt gri daire + gri ad (`google`); adı sığmazsa `v40Yerlesim` gri noktaya indirir. Ad yalnız ekranda (PRD §7).
+ */
+export function v40GooglePini(id: string, konum: Konum, ad: string, erisim: string): HaritaPini {
+  const pin: HaritaPini = { id, tur: 'v40', v40Bicim: 'google', konum, renk: haritaV40.googlePin, hapMetin: ad, erisim };
+  if (ad) pin.ad = ad;
+  return pin;
+}
+
+/**
  * #908 KK5 (kanvas `Harita_v32_Zoom` uzak): bölge kümesi — lacivert hap, beyaz dairede sayı + bölge adı. Kimlik `b:<bölge>`;
  * dokununca ekran o bölgeye yakınlaşır ve bölge hapını seçer. `erisim`: "Merkez, 8 yer, yakınlaştırmak için dokun" (KK10).
  */

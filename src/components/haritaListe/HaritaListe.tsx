@@ -51,7 +51,7 @@ import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from
 import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
-import { bolgeAdiPinleri, bolgeSeciciSatirlari, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40eCevir, v40Gorunumu, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
+import { bolgeAdiPinleri, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Gorunumu, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
 import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
@@ -507,7 +507,13 @@ export function HaritaListe(p: Props) {
   // öneri gizlenmez (ya ad + pin ya nokta). Ölçek yalnız zoom değişince değişir: kaydırmada yeniden hesap yok, pinler titremez
   // (KK12). Dokunulan Google yerinin işareti yerleşime girmez.
   const olcek = ayrismaOlcegi(bolge, pencere.width);
-  const yerlesim = useMemo(() => v40Yerlesim({ pinler: tumPinler, olcek, uzak: v40Uzak, seciliId }), [tumPinler, olcek, v40Uzak, seciliId]);
+  // #1285 KK9b (kanvas `Harita_v40_Kategori`): kategori seçiliyken zeminin Google yer etiketleri kapalı (`v40HaritaStili`); o
+  // kategorinin "Yakındaki diğer yerler" satırları (listede zaten çekilen; yeni istek yok) haritada gri pin, aynı sırada (liste =
+  // harita). Dokunulup kırmızı damlayla seçilen Google yeri gri pin olarak ikinci kez çizilmez. "Hepsi"de gri pin yok.
+  const digerSecili = googlePin ? (googleDokunus?.id ?? googleYer?.place_id ?? null) : null;
+  const digerPinleri = useMemo(() => v40DigerPinleri(digerSatirlari_, kategori, digerSecili), [digerSatirlari_, kategori, digerSecili]);
+  const yerlesimGirdisi = useMemo(() => (digerPinleri.length ? [...tumPinler, ...digerPinleri] : tumPinler), [tumPinler, digerPinleri]);
+  const yerlesim = useMemo(() => v40Yerlesim({ pinler: yerlesimGirdisi, olcek, uzak: v40Uzak, seciliId }), [yerlesimGirdisi, olcek, v40Uzak, seciliId]);
   const tumPinlerG = useMemo(() => [...yerlesim, ...(googlePin ? [googlePin] : [])], [yerlesim, googlePin]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin (ve #909 Google yeri) hep çizilir.
   // #965: aynı pinler görünür kaldıkça aynı dizi — harita kaydırılınca çakışma hesabı ve işaretçi planı yeniden kurulmaz.
@@ -559,6 +565,13 @@ export function HaritaListe(p: Props) {
   const pinBas = (pinId: string) => {
     // #909: Google yerinin kendi işaretine dokunmak kartı açık bırakır.
     if (googlePiniMi(pinId)) return;
+    // #1285 KK9b: gri Google pini — listedeki "diğer yerler" satırına dokunmakla aynı yol (küçük yer kartı; ad ve konum yalnız ekranda).
+    const digerId = digerPiniYeri(pinId);
+    if (digerId) {
+      const y = digerSatirlari_.find((x) => x.place_id === digerId);
+      if (y) yerBas(y.place_id, { ad: y.ad, konum: { lat: y.lat, lng: y.lng } });
+      return;
+    }
     setGoogleId(null);
     const bolgeId = pinBolgesi(pinId);
     if (bolgeId) {
@@ -999,7 +1012,8 @@ export function HaritaListe(p: Props) {
           // Yer ekle'de seçili günün çizgisinin kanvas karşılığı yok (tasarım bekliyor).
           katmanlar={[{ ad: 'yerEkle', pinler }]}
           // #909 KK1: Google'ın yer ikonları ve adları görünür, dokunulabilir (yalnız `place_id` alınır, KK6); #964 KK7 okunur gri.
-          stil={p.haritadan ? 'haritadan' : undefined}
+          // #1285 KK9b: kategori seçiliyken Google'ın yer etiketleri kapalı (o kategorinin Google yerleri gri pin).
+          stil={v40HaritaStili(!!p.haritadan, kategori)}
           onYerBas={p.haritadan ? yerBas : undefined}
           seciliId={seciliId}
           odak={odak}
