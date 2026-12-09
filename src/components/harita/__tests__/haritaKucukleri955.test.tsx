@@ -21,6 +21,10 @@ const mockHaritaNesnesi = {
   setZoom: jest.fn(),
   setCenter: jest.fn(),
   getDiv: () => ({ clientWidth: 390, clientHeight: 600 }),
+  // #1255: sığdırma kameranın oturmasını (`idle`) dinler.
+  addListener: jest.fn(() => ({ remove: () => undefined })),
+  getCenter: () => null,
+  getZoom: () => undefined,
 };
 const mockHaritaSecenekleri: { son: Record<string, unknown> | null } = { son: null };
 jest.mock('@vis.gl/react-google-maps', () => {

@@ -72,34 +72,65 @@ function OdakGit({ odak }: { odak?: HaritaOdagi }) {
   return null;
 }
 
-/** #55 §A5: noktaları sığdır (fitBounds, kenar boşluklarıyla). */
-function SigdirGit({ sigdir }: { sigdir?: HaritaSigdirma }) {
+/** Kameranın şu anki merkezi ve zoom'u (sığdırmadan sonra kullanıcı haritayı oynattı mı diye bakmak için). */
+function kameraOku(harita: NonNullable<ReturnType<typeof useMap>>): { lat: number; lng: number; zoom: number } | null {
+  const c = harita.getCenter();
+  const z = harita.getZoom();
+  return c && z !== undefined ? { lat: c.lat(), lng: c.lng(), zoom: z } : null;
+}
+
+/**
+ * #55 §A5: noktaları sığdır (fitBounds, kenar boşluklarıyla).
+ * #1255: `alt` (alt sayfanın / panelin yüksekliği, `altBosluk`) alt kenar payına eklenir. Native'de bu pay harita dolgusudur
+ * (`mapPadding`, `fitToCoordinates` onun üstüne sığdırır); web haritasında dolgu yok, pay verilmezse noktalar haritanın tamamına
+ * sığar ve alttakiler sayfanın (Plan gün haritasında durak listesinin) altında kalırdı. Pay ölçülünce değişirse (sayfa ilk
+ * çizimde tahmini yükseklikle gelir) aynı istek yeniden sığdırılır; kullanıcı sığdırmadan sonra haritayı oynattıysa sığdırılmaz.
+ */
+function SigdirGit({ sigdir, alt }: { sigdir?: HaritaSigdirma; alt: number }) {
   const harita = useMap();
+  const son = useRef<{ sigdir: HaritaSigdirma; kamera: { lat: number; lng: number; zoom: number } | null } | null>(null);
   useEffect(() => {
     if (!sigdir || !harita || sigdir.noktalar.length === 0) return;
+    const onceki = son.current;
+    if (onceki?.sigdir === sigdir && onceki.kamera) {
+      // Yalnız pay değişti: kamera sığdırmanın bıraktığı yerde değilse kullanıcı oynatmıştır, kamera kalır.
+      const simdi = kameraOku(harita);
+      const yerinde = !!simdi && Math.abs(simdi.lat - onceki.kamera.lat) < 1e-9 && Math.abs(simdi.lng - onceki.kamera.lng) < 1e-9 && Math.abs(simdi.zoom - onceki.kamera.zoom) < 1e-9;
+      if (!yerinde) return;
+    }
+    const kayit: { sigdir: HaritaSigdirma; kamera: { lat: number; lng: number; zoom: number } | null } = { sigdir, kamera: null };
+    son.current = kayit;
+    const altPay = Math.max(0, Math.round(alt));
     // #955 KK4: "Hareketi azalt" açıkken kamera animasyonsuz (OdakGit gibi) — `fitBounds` kendi animasyonunu oynatır.
     const azalt = hareketiAzaltMi();
     if (sigdir.noktalar.length === 1) {
-      if (azalt) harita.moveCamera({ center: sigdir.noktalar[0], zoom: TEK_NOKTA_ZOOM });
+      // Native'deki gibi tek nokta dolgulu alanın (sayfanın üstü) ortasında; pay yoksa noktanın kendisi.
+      const kap = harita.getDiv();
+      const merkez = altPay > 0 ? sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: kap.clientHeight }, { top: 0, bottom: altPay, left: 0, right: 0 }).merkez : sigdir.noktalar[0];
+      if (azalt) harita.moveCamera({ center: merkez, zoom: TEK_NOKTA_ZOOM });
       else {
-        harita.panTo(sigdir.noktalar[0]);
+        harita.panTo(merkez);
         harita.setZoom(TEK_NOKTA_ZOOM);
       }
-      return;
-    }
-    if (azalt) {
+    } else if (azalt) {
       const kap = harita.getDiv();
-      const k = sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: kap.clientHeight }, { top: sigdir.ust, bottom: sigdir.alt, left: 48, right: 48 }, { kesirli: KESIRLI_ZOOM });
+      const k = sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: kap.clientHeight }, { top: sigdir.ust, bottom: sigdir.alt + altPay, left: 48, right: 48 }, { kesirli: KESIRLI_ZOOM });
       harita.moveCamera({ center: k.merkez, zoom: k.zoom });
-      return;
+    } else {
+      const lat = sigdir.noktalar.map((n) => n.lat);
+      const lng = sigdir.noktalar.map((n) => n.lng);
+      harita.fitBounds(
+        { south: Math.min(...lat), north: Math.max(...lat), west: Math.min(...lng), east: Math.max(...lng) },
+        { top: sigdir.ust, bottom: sigdir.alt + altPay, left: 48, right: 48 },
+      );
     }
-    const lat = sigdir.noktalar.map((n) => n.lat);
-    const lng = sigdir.noktalar.map((n) => n.lng);
-    harita.fitBounds(
-      { south: Math.min(...lat), north: Math.max(...lat), west: Math.min(...lng), east: Math.max(...lng) },
-      { top: sigdir.ust, bottom: sigdir.alt, left: 48, right: 48 },
-    );
-  }, [harita, sigdir]);
+    // Kamera yerine oturunca (animasyon bitti) sığdırmanın bıraktığı kamera saklanır.
+    const dinleyici = harita.addListener('idle', () => {
+      if (son.current === kayit) kayit.kamera = kameraOku(harita);
+      dinleyici.remove();
+    });
+    return () => dinleyici.remove();
+  }, [harita, sigdir, alt]);
   return null;
 }
 
@@ -156,8 +187,9 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
   return null;
 }
 
-// Web'de `altBosluk` yok sayılır (Maps JS logosu konumlanmaz; panel web'de ikincil); uzun basma yok.
-export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, onElle, haritaYuksekligi, ustBosluk = 0, sigdir, seciliId = null, hap = null, onYerBas, stil }: HaritaProps) {
+// Web'de `altBosluk` harita dolgusu değildir (Maps JS logosu konumlanmaz; panel web'de ikincil); yalnız sığdırmanın alt payına
+// eklenir (#1255, `SigdirGit`). Uzun basma yok.
+export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, onElle, haritaYuksekligi, altBosluk = 0, ustBosluk = 0, sigdir, seciliId = null, hap = null, onYerBas, stil }: HaritaProps) {
   const ekran = useWindowDimensions();
   const [bolge, setBolge] = useState<HaritaBolgesi>(() => bolgeHesapla(merkez, zoomDelta(zoom), zoomDelta(zoom)));
   const olcu = useMemo(() => ({ genislik: ekran.width, yukseklik: ekran.height }), [ekran.width, ekran.height]);
@@ -243,7 +275,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
               onBolgeDegisti?.(yeni);
             }}>
             <OdakGit odak={odak} />
-            <SigdirGit sigdir={sigdir} />
+            <SigdirGit sigdir={sigdir} alt={altBosluk} />
             {cizgiler.map((c) => (
               <Cizgi key={c.id} cizgi={c} />
             ))}
