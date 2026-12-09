@@ -1,7 +1,7 @@
 {
   "il": "Elazığ",
   "slug": "elazig",
-  "guncelleme": "2026-11-26",
+  "guncelleme": "2026-12-09",
   "oneriler": [
     {
       "sira": 1,
@@ -54,7 +54,7 @@
       "ilce": "Merkez",
       "merkeze_km": 1,
       "neden": "2026'da 1885 yapımı idadi binasında açıldı; yaklaşık 2 bin eser ve sikke",
-      "place_id": null
+      "place_id": "ChIJ74msMwDBdkARppymggTQwU8"
     },
     {
       "sira": 5,
@@ -117,7 +117,7 @@
       "ilce": "Merkez",
       "merkeze_km": 1,
       "neden": "Köfteciler Sokağı'nda salçalı Elazığ köftesini ekmek arası, porsiyonla verir",
-      "place_id": null
+      "place_id": "ChIJ9feRFnvAdkARg0S9JbAxKfg"
     },
     {
       "sira": 10,
@@ -168,7 +168,7 @@
       "ilce": "Merkez",
       "merkeze_km": 5,
       "neden": "Harput'ta Osmanlı dönemi camisi; adını kurşunla kaplı kubbesinden alır",
-      "place_id": null
+      "place_id": "ChIJDYuOoLXAdkARcVnJKpxY6qw"
     },
     {
       "sira": 14,
@@ -219,7 +219,7 @@
       "ilce": "Keban",
       "merkeze_km": 45,
       "neden": "Keban Barajı'nın suyuyla oluşan genç şelale; çevresinde alabalık lokantaları",
-      "place_id": null
+      "place_id": "ChIJAQAAANced0ARpriMOu5U55c"
     },
     {
       "sira": 18,
@@ -269,7 +269,7 @@
       "ilce": "Merkez",
       "merkeze_km": 1,
       "neden": "Sürsürü'de künefe ve şerbeti hafif, soğuk yenen baklavasıyla bilinir",
-      "place_id": null
+      "place_id": "ChIJU04eQCPAdkAR8pL55RqfbA8"
     },
     {
       "sira": 22,
