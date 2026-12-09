@@ -15,6 +15,14 @@ type Oturum = {
 
 const Baglam = createContext<Oturum>({ session: null, hazir: false, hesapli: false });
 
+// #1260 KK1: oturumdaki kullanıcının anlık kimliği (React yeniden çizimini beklemeden). Çıkışla aynı karede kapanan ekranın
+// temizliği hâlâ eski `useOturum()` değerini görür; bu değer çıkış olayıyla hemen güncellenir. `undefined`: ilk okuma bitmedi.
+let anlikKullanici: string | null | undefined;
+/** Oturumdaki kullanıcının kimliği; çıkışta `null`, ilk okuma bitmeden `undefined`. */
+export function oturumdakiKullanici(): string | null | undefined {
+  return anlikKullanici;
+}
+
 export function OturumSaglayici({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [hazir, setHazir] = useState(false);
@@ -28,6 +36,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
       .getSession()
       .then(({ data }) => {
         oncekiKullanici.current = data.session?.user.id ?? null;
+        anlikKullanici = oncekiKullanici.current;
         setSession(data.session);
       })
       .catch(() => undefined)
@@ -43,6 +52,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
         void kaliciOnbellegiSil();
       }
       oncekiKullanici.current = kullanici;
+      anlikKullanici = kullanici;
       setSession(yeni);
     });
     return () => subscription.unsubscribe();
