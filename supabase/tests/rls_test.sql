@@ -9505,6 +9505,56 @@ begin
   assert (select bolusum_modu from public.harcamalar where id = h) is null, '#1199 KK1: eski imza modu boşaltır';
   assert not exists (select 1 from public.harcama_paylari where harcama_id = h and pay_sayisi is not null), '#1199 KK1: eski imza pay sayılarını boşaltır';
 end $$;
+
+-- #1226 KK2: bölüşüm modu doğrudan yazımla değişmez (harcamalar_guard); ekleyen (Ayşe) de sahip (Ece) de harcamalar_update
+-- politikasıyla modu yazamaz, yeni harcamayı modla doğrudan ekleyemez. Modu aynı bırakan doğrudan düzenleme sürer.
+select pg_temp.as_user(:BU);
+select pg_temp.hata_bekle(format('update public.harcamalar set bolusum_modu = %L where id = %L', 'pay', current_setting('test.b1')), '42501');
+select pg_temp.hata_bekle(format('update public.harcamalar set bolusum_modu = %L where id = %L', 'esit', current_setting('test.b2')), '42501');
+select pg_temp.hata_bekle(format('update public.harcamalar set bolusum_modu = null where id = %L', current_setting('test.b3')), '42501');
+select pg_temp.hata_bekle(format(
+  'insert into public.harcamalar (trip_id, aciklama, tutar_kurus, para_birimi, tl_kurus, kategori, odeyen_id, olusturan, bolusum_modu) values (%L, %L, 100, %L, 100, %L, %L, %L, %L)',
+  current_setting('test.b_trip'), 'x', 'TRY', 'diger', 'aaaaaaaa-1199-0000-0000-000000000002', 'aaaaaaaa-1199-0000-0000-000000000002', 'esit'), '42501');
+update public.harcamalar set aciklama = 'Müze kartı' where id = :'b1';
+select pg_temp.as_user(:BS);
+select pg_temp.hata_bekle(format('update public.harcamalar set bolusum_modu = %L where id = %L', 'pay', current_setting('test.b1')), '42501');
+do $$
+begin
+  assert (select bolusum_modu from public.harcamalar where id = current_setting('test.b1')::uuid) is null, '#1226 KK2: doğrudan UPDATE modu değiştirmedi';
+  assert (select bolusum_modu from public.harcamalar where id = current_setting('test.b2')::uuid) = 'tutar', '#1226 KK2: doğrudan UPDATE tutar modunu değiştirmedi';
+  assert (select bolusum_modu from public.harcamalar where id = current_setting('test.b3')::uuid) = 'esit', '#1226 KK2: doğrudan UPDATE modu boşaltmadı';
+  assert (select aciklama from public.harcamalar where id = current_setting('test.b1')::uuid) = 'Müze kartı', '#1226 KK2: modu aynı bırakan doğrudan düzenleme sürer';
+end $$;
+-- #1226 KK2: harcama_kaydet ile mod değişir (ekleyen Ayşe: Tutar → Eşit).
+select pg_temp.as_user(:BU);
+select public.harcama_kaydet(:'b_trip', :'b2', 'Kahve', 10000, 'TRY', 10000, 'yemek', :BU, null, null,
+  jsonb_build_array(jsonb_build_object('user_id', :BS, 'pay_kurus', 5000), jsonb_build_object('user_id', :BU, 'pay_kurus', 5000)), 'esit');
+do $$ begin
+  assert (select bolusum_modu from public.harcamalar where id = current_setting('test.b2')::uuid) = 'esit', '#1226 KK2: harcama_kaydet modu değiştirir';
+end $$;
+-- #1226 KK3: gezi sahibi Ece (harcamayı ekleyen değil) harcama_kaydet ile modu (boş → Pay) ve pay sayılarını (1 · 3 · 1) değiştirir.
+select pg_temp.as_user(:BS);
+select public.harcama_kaydet(:'b_trip', :'b1', 'Müze kartı', 55000, 'TRY', 55000, 'bilet', :BU, null, null,
+  jsonb_build_array(jsonb_build_object('user_id', :BS, 'pay_kurus', 11000, 'pay_sayisi', 1),
+                    jsonb_build_object('user_id', :BU, 'pay_kurus', 33000, 'pay_sayisi', 3),
+                    jsonb_build_object('user_id', :BV, 'pay_kurus', 11000, 'pay_sayisi', 1)), 'pay');
+do $$
+declare h uuid := current_setting('test.b1')::uuid;
+begin
+  assert (select olusturan from public.harcamalar where id = h) = 'aaaaaaaa-1199-0000-0000-000000000002'::uuid, '#1226 KK3: ekleyen Ayşe';
+  assert (select bolusum_modu from public.harcamalar where id = h) = 'pay', '#1226 KK3: sahip modu değiştirdi';
+  assert (select string_agg(pay_sayisi::text || ':' || pay_kurus, ',' order by user_id) from public.harcama_paylari where harcama_id = h)
+    = '1:11000,3:33000,1:11000', '#1226 KK3: sahip pay sayılarını değiştirdi';
+end $$;
+-- Ardından sahip yalnız pay sayılarını değiştirir (2 · 1 · 2), mod Pay kalır.
+select public.harcama_kaydet(:'b_trip', :'b1', 'Müze kartı', 55000, 'TRY', 55000, 'bilet', :BU, null, null,
+  jsonb_build_array(jsonb_build_object('user_id', :BS, 'pay_kurus', 22000, 'pay_sayisi', 2),
+                    jsonb_build_object('user_id', :BU, 'pay_kurus', 11000, 'pay_sayisi', 1),
+                    jsonb_build_object('user_id', :BV, 'pay_kurus', 22000, 'pay_sayisi', 2)), 'pay');
+do $$ begin
+  assert (select string_agg(pay_sayisi::text || ':' || pay_kurus, ',' order by user_id) from public.harcama_paylari where harcama_id = current_setting('test.b1')::uuid)
+    = '2:22000,1:11000,2:22000', '#1226 KK3: sahip yalnız pay sayılarını değiştirdi';
+end $$;
 reset role;
 delete from public.trips where id = :'b_trip';
 delete from auth.users where id in (:BS, :BU, :BV, :BN);

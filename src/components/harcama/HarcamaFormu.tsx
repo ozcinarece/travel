@@ -294,6 +294,21 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
       else yeni.add(id);
       return yeni;
     });
+  // #1226 KK1: pay "−" ile 0'a inince kişi seçimden çıkar (0 paylı kişi kaydedilmez; açılınca da seçili gelmesin). Yeniden
+  // seçilince 1 paydan başlar.
+  const payAzalt = (id: string) => {
+    const yeni = (agirliklar[id] ?? 1) - 1;
+    if (yeni > 0) {
+      setAgirliklar((e) => ({ ...e, [id]: yeni }));
+      return;
+    }
+    setAgirliklar((e) => ({ ...e, [id]: 1 }));
+    setSecili((e) => {
+      const kalan = new Set(e);
+      kalan.delete(id);
+      return kalan;
+    });
+  };
   const ac = (a: Acilan) => setAcilan((e) => (e === a ? null : a));
   const durakSec = (id: string | null) => {
     setDurak(id);
@@ -633,7 +648,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
                   />
                 ) : mod === 'pay' && dahil ? (
                   <View style={s.agirlik}>
-                    <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.payAzalt', { ad: k.ad(id) })} hitSlop={PAY_PAYI} onPress={() => setAgirliklar((e) => ({ ...e, [id]: Math.max(0, (e[id] ?? 1) - 1) }))} style={s.agirlikDugme}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.payAzalt', { ad: k.ad(id) })} hitSlop={PAY_PAYI} onPress={() => payAzalt(id)} style={s.agirlikDugme}>
                       <Text style={s.agirlikIsaret}>−</Text>
                     </Pressable>
                     <Text testID={`pay-sayisi-${id}`} style={s.agirlikSayi}>{agirliklar[id] ?? 1}</Text>

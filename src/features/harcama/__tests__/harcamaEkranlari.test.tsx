@@ -853,6 +853,27 @@ describe('#1199 Bölüşüm modu ve pay sayıları saklanır (kanvas 25f-B)', ()
     googleYok();
   });
 
+  it('#1226 KK1: payı "−" ile 0\'a inen kişi seçimden çıkar; kaydet → aç → yine seçili değil', async () => {
+    const a = await yeniKaydet('300', 'Pay', (r) => {
+      fireEvent.press(r.getByLabelText('Ayşe payını azalt'));
+      expect(r.getByRole('checkbox', { name: 'Ayşe' }).props.accessibilityState).toMatchObject({ checked: false });
+      expect(r.queryByTestId('pay-sayisi-ayse')).toBeNull();
+      expect(r.getByTestId('kisi-pay-ayse').props.children).toBe('—');
+    });
+    expect(a.p_bolusum_modu).toBe('pay');
+    expect(a.p_paylar).toEqual([
+      { user_id: 'ben', pay_kurus: 15000, pay_sayisi: 1 },
+      { user_id: 'mert', pay_kurus: 15000, pay_sayisi: 1 },
+    ]);
+    const r = await kayitliyiAc(a, 'ben');
+    await waitFor(() => r.getByTestId('pay-sayisi-ben'));
+    expect(r.getByRole('checkbox', { name: 'Ayşe' }).props.accessibilityState).toMatchObject({ checked: false });
+    expect(r.queryByTestId('pay-sayisi-ayse')).toBeNull();
+    // Yeniden seçilince 1 paydan başlar.
+    fireEvent.press(r.getByRole('checkbox', { name: 'Ayşe' }));
+    expect(r.getByTestId('pay-sayisi-ayse').props.children).toBe(1);
+  });
+
   it('KK6: Tutar (eşit tutarlarla bile) kaydedilir → yine "Tutara göre" ve kişi tutarları dolu', async () => {
     const a = await yeniKaydet('100', 'Tutar', (r) => {
       fireEvent.press(r.getByRole('checkbox', { name: 'Mert' }));
