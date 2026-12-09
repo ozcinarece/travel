@@ -187,6 +187,22 @@ export const haritaV40 = {
 } as const;
 
 /**
+ * #1285 KK8 (kanvas r52 `Harita_v40_Genel` · `_BolgeSecici`, not `nHarita40b`): haritanın üst alanı ve bölge seçici. Arama kutusu
+ * 50 pt / köşe 25 / gölge 0 1 4 rgba(60,64,67,.35), ipucu 15 #5B6178; açık hap Lacivert (`haritaV40.otel`) üstünde beyaz; perde
+ * Gece %32; tutamak #D5DAE5; ayraç #E4E7EE.
+ */
+export const ustAlanV40 = {
+  zemin: '#FFFFFF',
+  yazi: '#0E1430',
+  ikincil: '#5B6178',
+  hapAcikYazi: '#FFFFFF',
+  perde: 'rgba(14,20,48,0.32)',
+  tutamak: '#D5DAE5',
+  cizgi: '#E4E7EE',
+  aramaYukseklik: 50,
+} as const;
+
+/**
  * #1000 (UX önerileri kanvası r49 `Iskelet_v49_Kesfet` · `Iskelet_v49_Gezilerim`, not "İskelet v49 kuralları"): yükleme
  * iskeleti. Blok zemini Buz, kartın içindeki yazı ve avatar yeri Çizgi; kart üstündeki avatar yerinin 2 pt kenarı beyaz.
  */

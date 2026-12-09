@@ -72,6 +72,56 @@ function OdakGit({ odak }: { odak?: HaritaOdagi }) {
   return null;
 }
 
+/** #1296 KK3: tekerlek ya da iki parmak dokunuşundan sonra bu sürede kamera kımıldamazsa başlangıç bırakılır. */
+const ELLE_BEKLEME_MS = 700;
+
+/**
+ * #1296 KK3: sürüklemesiz kamera hareketi de elle sayılır. Tekerlek (masaüstü, trackpad sıkıştırma) ya da iki parmakla
+ * sıkıştırma `dragstart` tetiklemez; bu olaylar haritanın kabında (yakalama evresinde, pasif; haritanın kendi işlemesine
+ * dokunmadan) dinlenir ve sürükleme başlangıcı gibi `onBasla` çağrılır. Hareketin elle sayılıp sayılmadığına yine `idle`'da
+ * `elleMi` karar verir. Kamera hiç kımıldamazsa (en büyük zoomda tekerlek, yatay tekerlek, zoomsuz iki parmak) `idle` gelmez;
+ * açık kalan başlangıç sonraki programlı hareketi (ölçüm sığdırması, odak) elle saydırmasın diye `ELLE_BEKLEME_MS` içinde
+ * `zoom_changed`/`center_changed` gelmezse `onIptal` çağrılır.
+ */
+function ElleHareketDinle({ onBasla, onIptal }: { onBasla: () => void; onIptal: () => void }) {
+  const harita = useMap();
+  const son = useRef({ onBasla, onIptal });
+  useEffect(() => {
+    son.current = { onBasla, onIptal };
+  }, [onBasla, onIptal]);
+  useEffect(() => {
+    const kap = harita?.getDiv();
+    if (!harita || !kap || typeof kap.addEventListener !== 'function') return;
+    let kimildadi = false;
+    let zaman: ReturnType<typeof setTimeout> | undefined;
+    const basla = () => {
+      kimildadi = false;
+      son.current.onBasla();
+      clearTimeout(zaman);
+      zaman = setTimeout(() => {
+        if (!kimildadi) son.current.onIptal();
+      }, ELLE_BEKLEME_MS);
+    };
+    const tekerlek = () => basla();
+    const dokunus = (e: TouchEvent) => {
+      if (e.touches.length >= 2) basla();
+    };
+    const kimilda = () => {
+      kimildadi = true;
+    };
+    const kamera = [harita.addListener('zoom_changed', kimilda), harita.addListener('center_changed', kimilda)];
+    kap.addEventListener('wheel', tekerlek, { capture: true, passive: true });
+    kap.addEventListener('touchstart', dokunus, { capture: true, passive: true });
+    return () => {
+      clearTimeout(zaman);
+      kamera.forEach((d) => d.remove());
+      kap.removeEventListener('wheel', tekerlek, { capture: true });
+      kap.removeEventListener('touchstart', dokunus, { capture: true });
+    };
+  }, [harita]);
+  return null;
+}
+
 /** #1287 KK2: sınır kutusu lat ve lng'de bundan darsa (~11 m) noktalar aynı yer sayılır (tek nokta yolu, zoom 15). */
 const AYNI_YER_DERECE = 1e-4;
 
@@ -220,6 +270,14 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
   // #1287 KK3: kullanıcının haritayı elle gezdirme sayısı (`elleMi`, `onElle` ile aynı eşik); `SigdirGit` bekleyen ölçüm
   // sığdırmasını bununla bırakır. `sigdir` yoksa sayılmaz (çizim olmasın).
   const [elleSayac, setElleSayac] = useState(0);
+  // #758 KK10 · #1296 KK3: elle hareket (sürükleme, tekerlek, iki parmak) başladı — başlangıç bölgesi son idle bölgesi.
+  const elleDinle = !!(onKaydir || onElle || sigdir);
+  const elleBasladi = () => {
+    if (!kaydirmaBasi.current) kaydirmaBasi.current = bolge;
+  };
+  const elleIptal = () => {
+    kaydirmaBasi.current = null;
+  };
   // #91 B: gün hapı — genişlik ölçülür, kenardan taşmaz (hap.ts); tıklama = "Güne git" (onPinBas(nokta)).
   const [hapGenisligi, setHapGenisligi] = useState(0);
   const hapYer = hap ? hapYerlesimi(noktaEkranX(hap.konum, bolge, ekran.width), ekran.width, hapGenisligi || 200) : null;
@@ -273,13 +331,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
             }}
             // #758 KK10: kullanıcı haritayı sürüklemeye başladı — bittiğinde (idle) merkez anlamlı kaydıysa ve zoom değişmediyse
             // (`kaydirmaMi`) `onKaydir`.
-            onDragstart={
-              onKaydir || onElle || sigdir
-                ? () => {
-                    if (!kaydirmaBasi.current) kaydirmaBasi.current = bolge;
-                  }
-                : undefined
-            }
+            onDragstart={elleDinle ? elleBasladi : undefined}
             onIdle={(e) => {
               const b = e.map.getBounds();
               const c = e.map.getCenter();
@@ -299,6 +351,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
               onBolgeDegisti?.(yeni);
             }}>
             <OdakGit odak={odak} />
+            {elleDinle ? <ElleHareketDinle onBasla={elleBasladi} onIptal={elleIptal} /> : null}
             <SigdirGit sigdir={sigdir} alt={altBosluk} olculdu={altOlculdu} odak={odak} elle={elleSayac} />
             {cizgiler.map((c) => (
               <Cizgi key={c.id} cizgi={c} />
@@ -344,7 +397,8 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
                     const konum = e.latLng;
                     if (konum) onPinSuruklendi?.(p.id, { lat: konum.lat(), lng: konum.lng() });
                   }}>
-                  <View style={{ opacity: isaretciOpakligi(p) }}>
+                  {/* #1296 KK1: durak ve otel pinleri işaretlenir (e2e sığma ölçümü gün hapını ve bacak haplarını saymaz). */}
+                  <View testID={p.tur === 'durak' || p.tur === 'otel' ? 'harita-pin' : undefined} style={{ opacity: isaretciOpakligi(p) }}>
                     <PinIcerigi pin={p} etiketGizli={gizli.etiket.has(p.id) && !p.secili} detay={detay} />
                   </View>
                 </AdvancedMarker>
