@@ -15,7 +15,7 @@ import { dokunusuIletir } from './isaretciler';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
-import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaProps, HaritaSigdirma } from './tipler';
+import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaPini, HaritaProps, HaritaSigdirma } from './tipler';
 
 const anahtar = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY;
 /** #1057 ek Karar 3: web haritası kesirli zoomla (native gibi); animasyonsuz sığdırma (`sigdirmaKamerasi`) da yuvarlamaz. */
@@ -120,6 +120,17 @@ function ElleHareketDinle({ onBasla, onIptal }: { onBasla: () => void; onIptal: 
     };
   }, [harita]);
   return null;
+}
+
+/**
+ * e2e işareti (görünmez): durak ve otel pini `harita-pin` (#1296 KK1, gün haritası sığma ölçümü). #1285 (#1299 senaryo 3 "liste =
+ * nokta + pin"): v40 öneri işareti `harita-oneri-{pin|nokta|listende}-{place_id}` — test kullanıcısı listedeki her önerinin
+ * haritada bir işareti olduğunu sayar. Bölge adı, otel ve arama sonucu işaretlenmez.
+ */
+export function e2eIsareti(p: HaritaPini): string | undefined {
+  if (p.tur === 'durak' || p.tur === 'otel') return 'harita-pin';
+  if (p.tur === 'v40' && p.id.startsWith('o:') && (p.v40Bicim === 'pin' || p.v40Bicim === 'nokta' || p.v40Bicim === 'listende')) return `harita-oneri-${p.v40Bicim}-${p.id.slice(2)}`;
+  return undefined;
 }
 
 /** #1287 KK2: sınır kutusu lat ve lng'de bundan darsa (~11 m) noktalar aynı yer sayılır (tek nokta yolu, zoom 15). */
@@ -397,8 +408,9 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
                     const konum = e.latLng;
                     if (konum) onPinSuruklendi?.(p.id, { lat: konum.lat(), lng: konum.lng() });
                   }}>
-                  {/* #1296 KK1: durak ve otel pinleri işaretlenir (e2e sığma ölçümü gün hapını ve bacak haplarını saymaz). */}
-                  <View testID={p.tur === 'durak' || p.tur === 'otel' ? 'harita-pin' : undefined} style={{ opacity: isaretciOpakligi(p) }}>
+                  {/* #1296 KK1: durak ve otel pinleri işaretlenir (e2e sığma ölçümü gün hapını ve bacak haplarını saymaz); v40 öneri
+                      işaretleri de (#1299 senaryo 3, `e2eIsareti`). */}
+                  <View testID={e2eIsareti(p)} style={{ opacity: isaretciOpakligi(p) }}>
                     <PinIcerigi pin={p} etiketGizli={gizli.etiket.has(p.id) && !p.secili} detay={detay} />
                   </View>
                 </AdvancedMarker>
