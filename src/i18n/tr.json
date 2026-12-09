@@ -703,9 +703,9 @@
       "paylasEtiket": "{ad}: paylaş",
       "ara": "{yer} ara",
       "bolgeSec": "Bölge seç",
-      "bolgeSecEtiket": "Bölge: {ad}. Bölge seçmek için dokun.",
+      "bolgeSecEtiket": "Bölge: {ad}",
+      "bolgeSecIpucu": "Bölge seçmek için dokun",
       "kapat": "Kapat",
-      "perdeKapat": "Bölge seçiciyi kapat",
       "secili": "Seçili",
       "cipler": "Kategoriler",
       "secici": {
