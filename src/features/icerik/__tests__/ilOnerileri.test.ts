@@ -4,7 +4,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { doluKategoriler, eklenebilir, googleAltSatiri, ilceOnde, ilEslesmesi, ilSlugu, ilYeriAltSatiri, ilYeriMekani, REHBER_ILI, sekmeyeGore, YAKIN_CIP, yakindakiDigerleri, type IlYeri } from '../ilOnerileri';
+import { doluKategoriler, durakTuru, eklenebilir, googleAltSatiri, ilceOnde, ilEslesmesi, ilSlugu, ilYeriAltSatiri, ilYeriMekani, REHBER_ILI, sekmeyeGore, YAKIN_CIP, yakindakiDigerleri, type IlYeri } from '../ilOnerileri';
 import { ILCE_ILI, ILLER } from '../ilTablosu';
 import { slugUret } from '@/features/yonetim/gezi';
 
@@ -236,5 +236,16 @@ describe('#787 il listesi ilçe takibi', () => {
     // İl adı da yazılmışsa o ilde çözülür; Ortahisar yerleri Trabzon listesinde önde kalır.
     expect(ilEslesmesi(undefined, 'Ortahisar, Trabzon')).toEqual({ slug: 'trabzon', ad: 'Trabzon', ilceler: ['Ortahisar'] });
     expect(ilEslesmesi(undefined, 'Ortahisar, Nevşehir')).toEqual({ slug: 'nevsehir', ad: 'Nevşehir', ilceler: null });
+  });
+});
+
+describe('#1256 durakTuru', () => {
+  it('il listesindeki yerde listedeki kategori; değilse birincil tipin etiketi; tanınmayan kategori yok sayılır', () => {
+    expect(durakTuru(null, 'doga')).toBe('Doğa');
+    expect(durakTuru(null, 'tarih')).toBe('Tarih');
+    expect(durakTuru('restaurant', 'yemek')).toBe('Yemek');
+    expect(durakTuru('museum', null)).toBe('Müze');
+    expect(durakTuru(null, undefined)).toBe('Mekan');
+    expect(durakTuru('park', 'bilinmeyen')).toBe('Park');
   });
 });

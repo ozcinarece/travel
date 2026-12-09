@@ -237,6 +237,22 @@ describe('#181 KK13 · #308 v7: Gezi sayfası açılışında Google isteği yok
     expect(mockSayac.rpc).toContain('icerik_mekan_bilgileri');
   });
 
+  // #1256: il listesinden (#401) eklenen yerin tipi boş; gün satırı "2 durak · 09:30 Mekan · Restoran" yazıyordu.
+  it('#1256: il listesinden eklenen ilk durak — Günler satırında il listesindeki ad, "Mekan" yok', async () => {
+    mockTablolar = fikstur(tarihEkle(bugun(), 12));
+    mockTablolar.places[0] = { ...(mockTablolar.places[0] as object), place_id: 'ChIJ-il-1', primary_type: null };
+    mockTablolar.il_oneriler = [
+      { id: 'i1', sira: 1, ad: 'Mudurnu Yıldırım Bayezid Camii', kategori: 'tarih', ilce: 'Mudurnu', merkeze_km: 45, neden: null, place_id: 'ChIJ-il-1', primary_type: null, lat: 39.77, lng: 30.52 },
+    ];
+    const { getByText, getAllByText, queryByText, qc } = ciz();
+    await waitFor(() => getByText('Eskişehir Gezisi'));
+    await sakinles(qc);
+    await waitFor(() => expect(getAllByText(/Mudurnu Yıldırım Bayezid Camii/).length).toBeGreaterThan(0));
+    expect(getByText(/^2 durak · 09:30 Mudurnu Yıldırım Bayezid Camii$/)).toBeTruthy();
+    expect(queryByText(/Mekan/)).toBeNull();
+    expect(mockSayac.invoke).toEqual([]);
+  });
+
   // #904 KK2: gezi gününde bugünün gerçek yolu için yalnız route-legs istenir (sunucu eksik bacakları sorar); başka istek yok.
   it('gezi modu: Şimdi, Yol tarifi ve bugünün planı — yalnız route-legs', async () => {
     mockTablolar = fikstur(bugun());

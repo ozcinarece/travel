@@ -236,20 +236,21 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   // yalnız ekran 'gezi' halindeyken ve gezilmemiş durak kaldıysa; gün bitmişken istek gitmez (çizgi önbellekten).
   const rotaAg = hal === 'gezi' && bugunAktif.some((d) => !d.completed_at);
   const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: bugunGun, konaklamalar, ag: false, rotaAg });
-  // #243 KK5: çevrimdışıyken ad yalnız bizim içeriğimizden (yoksa kategori), fotoğraf yerine kategori ikonu.
-  const bilinen = useBilinenMekanlar(useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]), cevrimdisi);
-  const mekanIle = useMemo(() => new Map(mekanlar.map((m) => [m.id, m])), [mekanlar]);
-  const adiYaDaKategori = (mekanId: string) => {
-    const m = mekanIle.get(mekanId);
-    return m ? mekanAdi(m, bilinen.ad) : '';
-  };
-
   // Şehrin içeriği (bizim veri): rehber, öne çıkan yerler, önerilen gezi.
   const sehirler = useSehirler();
   const sehir = sehirEslestir(sehirler.data, { ad: seyahat.city_label, lat: seyahat.lat, lng: seyahat.lng });
   const sehirYerleri = useSehirYerleri(sehir?.id);
   // #532 KK2: il listesi (#401) de aday kaynağı; seyahat açılışında bir sorgu, kendi veritabanımız.
   const ilYerleri = useIlYerleri(ilEslesmesi(sehir, seyahat.city_label));
+
+  // #243 KK5: çevrimdışıyken ad yalnız bizim içeriğimizden (yoksa kategori), fotoğraf yerine kategori ikonu.
+  // #1256: il listesinden eklenen durağın adı ve türü (kategori) de bizim içeriğimiz; gün satırı "09:00 Mekan" yazmasın.
+  const bilinen = useBilinenMekanlar(useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]), cevrimdisi, ilYerleri.data);
+  const mekanIle = useMemo(() => new Map(mekanlar.map((m) => [m.id, m])), [mekanlar]);
+  const adiYaDaKategori = (mekanId: string) => {
+    const m = mekanIle.get(mekanId);
+    return m ? mekanAdi(m, bilinen.ad, bilinen.tur) : '';
+  };
 
   const uyeListesi = useMemo(() => uyeler.data ?? [], [uyeler.data]);
 
@@ -298,7 +299,10 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   // Uye listesi gelmeden "Davet et" gösterilmez (tek kişi sanılmasın).
   const gorunenAdim = adim?.tur === 'davet' && !uyeler.data ? null : adim;
 
-  const kartlar = useMemo(() => gunKartlari({ gunler, duraklar, mekanlar, tempolar: verisi.tempolar, ad: bilinen.ad }), [gunler, duraklar, mekanlar, verisi.tempolar, bilinen.ad]);
+  const kartlar = useMemo(
+    () => gunKartlari({ gunler, duraklar, mekanlar, tempolar: verisi.tempolar, ad: bilinen.ad, tur: bilinen.tur }),
+    [gunler, duraklar, mekanlar, verisi.tempolar, bilinen.ad, bilinen.tur],
+  );
 
   // ---------------------------------------------------------------- gezi modu: bugünün kartı ve grup
   // #242 KK1: izin sayfa açılınca istenmez; Bugün kartının altındaki satırdan istenir (KK2: reddedildiyse Ayarlar).
@@ -319,7 +323,12 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
       // Kart yalnız adı okur; koordinatı boşalmış mekanın adı da gösterilir (#318).
       if (ad) adlar[m.place_id] = { place_id: m.place_id, ad, lat: m.lat ?? NaN, lng: m.lng ?? NaN, primary_type: m.primary_type, tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: null };
     }
-    return kartListesi({ gunDurak: bugunDuraklari, mekanIle, adlar, satirlar: prog?.canli.satirlar ?? [] }).map((k) => (k.ad === '…' ? { ...k, ad: k.kategori } : k));
+    // #1256: tür il listesindeki kategori ("Doğa"); tipi boş durak "Mekan" yazmasın.
+    return kartListesi({ gunDurak: bugunDuraklari, mekanIle, adlar, satirlar: prog?.canli.satirlar ?? [] }).map((k) => {
+      const m = mekanIle.get(k.mekanId);
+      const kategori = m ? bilinen.tur(m) : k.kategori;
+      return { ...k, kategori, ad: k.ad === '…' ? kategori : k.ad };
+    });
   }, [mekanlar, bilinen, bugunDuraklari, mekanIle, prog]);
   const odak = odakKarti(bugunKartlari, true);
   const sonraki = odak ? sonrakiKart(bugunKartlari, odak.durakId) : null;

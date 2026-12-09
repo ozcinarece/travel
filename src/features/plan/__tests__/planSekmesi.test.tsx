@@ -290,6 +290,29 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(fetchSahte).not.toHaveBeenCalled();
   });
 
+  // #1256: il listesinden (#401) eklenen yerin tipi boş; satır "Mekan · 1 sa" ve Google adı ("ilçe" öneki ve son harf düşmüş)
+  // yazıyordu. Ad ve tür listedeki gibi: "Mudurnu Yıldırım Bayezid Camii" / "Tarih · 1 sa".
+  it('#1256: il listesinden eklenen durak — ad il listesindeki ad (Google adı değil), alt satır "listedeki kategori · süre"', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    const f = fikstur(bas);
+    f.places = [{ ...mekan('m1', 'ChIJ-il-1', 'museum'), primary_type: null }, ...f.places.slice(1)];
+    f.il_oneriler = [
+      { id: 'i1', sira: 1, ad: 'Mudurnu Yıldırım Bayezid Camii', kategori: 'tarih', ilce: 'Mudurnu', merkeze_km: 45, neden: null, place_id: 'ChIJ-il-1', primary_type: null, lat: 39.771, lng: 30.52 },
+    ];
+    sahteSifirla(f);
+    // Oturumda başka ekranın aldığı Google adı (places-light önbelleği) farklı.
+    hafifOnbellek.yaz([{ place_id: 'ChIJ-il-1', ad: 'Yıldırım Bayezid Cami', lat: 39.771, lng: 30.52, primary_type: null, tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' } as never], 'pro');
+    mockParametreler = { gun: '1' };
+    const { getByText, queryByText, qc } = ciz();
+    await waitFor(() => getByText(t('planV13.duzenle')));
+    await sakinles(qc);
+    await waitFor(() => getByText('Mudurnu Yıldırım Bayezid Camii'));
+    expect(queryByText('Yıldırım Bayezid Cami')).toBeNull();
+    expect(getByText(/^Tarih · \d+ (dk|sa)/)).toBeTruthy();
+    expect(queryByText(/^Mekan · /)).toBeNull();
+    expect(fetchSahte).not.toHaveBeenCalled();
+  });
+
   it('boş gün detayı (gun parametresi): "{gün} henüz boş" ve açıklama, + Durak ekle; ⋯ Günü sil → seçili boş günün menüsü', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });

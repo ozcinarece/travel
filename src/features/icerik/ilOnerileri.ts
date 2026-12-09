@@ -128,6 +128,14 @@ export function kategoriAdi(k: IlKategori): string {
   return t(`ilOneri.kategori.${k}`);
 }
 
+/**
+ * #1256: durağın türü — yer il listesindeyse listede görünen kategori ("Doğa"), değilse birincil tipin etiketi. İl listesinden
+ * eklenen yerin `primary_type`'ı boştur; yalnız tipten okununca "Mekan" yazıyordu.
+ */
+export function durakTuru(primaryType: string | null | undefined, ilKategori: string | null | undefined): string {
+  return ilKategori && (SUZGEC_SIRASI as readonly string[]).includes(ilKategori) ? kategoriAdi(ilKategori as IlKategori) : kategoriEtiketi(primaryType);
+}
+
 /** Satırın alt satırı: "Doğa · Mudurnu · 31 km"; 5 km ve altında km yazmaz; ilçe yoksa atlanır. */
 export function ilYeriAltSatiri(y: Pick<IlYeri, 'kategori' | 'ilce' | 'merkeze_km'>): string {
   const km = y.merkeze_km !== null && y.merkeze_km > KM_ESIGI ? t('ilOneri.km', { km: Math.round(y.merkeze_km) }) : null;

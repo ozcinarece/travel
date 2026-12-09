@@ -5217,6 +5217,28 @@ begin
 end $$;
 reset role;
 do $$ begin assert (select acilma_sayisi from public.gezi_paylasim where token = current_setting('test.paylasim_token')) = 1, '#432 KK8: girişsiz açılış sayacı +1'; end $$;
+-- #1256: durak il listesindeyse özet il kategorisini (`kategori`) döndürür; yalnız yayındaki listenin görünür satırı. Listede
+-- olmayan ya da gizli / yayında olmayan satırdaki durakta null. place_id ve il listesindeki ad dönmez.
+insert into public.il_listeleri (il_slug, il, yayinda) values ('test-1256-yayin', 'Test', true), ('test-1256-taslak', 'Test', false);
+insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id) values
+  ('test-1256-yayin', 1, 'Havuz İl Adı', 'doga', 'ChIJ-havuz-432'),
+  ('test-1256-yayin', 2, 'Gizli Müze', 'tarih', 'ChIJ-muze-432'),
+  ('test-1256-taslak', 1, 'Taslak Müze', 'muze', 'ChIJ-muze-432');
+update public.il_oneriler set gorunur = false where il_slug = 'test-1256-yayin' and sira = 2;
+set role anon;
+select pg_temp.as_user(null);
+do $$
+declare o jsonb := public.paylasim_ozeti(current_setting('test.paylasim_token'));
+begin
+  assert o #>> '{gunler,1,duraklar,0,kategori}' = 'doga', '#1256: il listesindeki durakta kategori döner: ' || o::text;
+  assert o #>> '{gunler,0,duraklar,0,kategori}' is null, '#1256: gizli ya da yayında olmayan il satırının kategorisi dönmez: ' || o::text;
+  assert (o #> '{gunler,0,duraklar,1}') ? 'kategori' and o #>> '{gunler,0,duraklar,1,kategori}' is null, '#1256: listede olmayan durakta null';
+  assert position('ChIJ' in o::text) = 0 and position('İl Adı' in o::text) = 0, '#1256: place_id ve il listesi adı dönmez: ' || o::text;
+end $$;
+reset role;
+delete from public.il_oneriler where il_slug like 'test-1256-%';
+delete from public.il_listeleri where il_slug like 'test-1256-%';
+update public.gezi_paylasim set acilma_sayisi = 1 where token = current_setting('test.paylasim_token');
 -- #519 KK5: girişsiz çağrıda hiçbir durakta `place_id` anahtarı yok; girişli (hesaplı) çağrıda yalnız adsız duraklarda var.
 -- Misafir (anonim oturum) girişsiz sayılır: alıcı ekranı ona "Giriş yapınca…" satırını gösterir, ad çözmez.
 set role anon;
