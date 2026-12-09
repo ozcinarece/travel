@@ -11,6 +11,8 @@ import type { IlYeri } from '@/features/icerik/ilOnerileri';
 import { t } from '@/i18n';
 
 // #895: şehir kapakları (RPC) testte boş; kapak kuralı gerçek.
+// #1267: Plan kartı süreleri ayrı veri kancasından (kendi sorguları); burada boş.
+jest.mock('@/features/plan/useGunSureleri', () => ({ useGunSureleri: () => new Map() }));
 jest.mock('@/features/icerik/sehirKapaklari', () => ({ ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'), useSehirKapaklari: () => ({ data: [] }) }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));

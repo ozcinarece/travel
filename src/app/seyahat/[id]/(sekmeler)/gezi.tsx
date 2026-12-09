@@ -71,7 +71,8 @@ import { geriKalmaHesapla, kaydirmaYazimi } from '@/features/program/geriKalma';
 import { useDurakGuncelle, useGunGuncelle } from '@/features/program/sorgular';
 import { gunDuraklari, saatKisa, useGunProgrami, useSimdi } from '@/features/program/useProgram';
 import { useProgramVerisi } from '@/features/program/useProgramVerisi';
-import { useGunSureleri } from '@/features/plan/useGunSureleri';
+import { gunKartSureleri } from '@/features/plan/genelBakis';
+import { onbellekSaatleri } from '@/features/plan/useGunSureleri';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { usePlaniUygula } from '@/features/sihirbaz/planUygula';
@@ -301,8 +302,12 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   const gorunenAdim = adim?.tur === 'davet' && !uyeler.data ? null : adim;
 
   // #1267 KK3: gün kartlarının saat aralığı Plan gün kartıyla aynı kaynaktan (günün programı, Plan'ın bacakları ve açılış
-  // saatleri); aynı gün iki sekmede iki ayrı bitiş göstermez.
-  const gunSureleri = useGunSureleri(seyahat.id);
+  // saatleri); aynı gün iki sekmede iki ayrı bitiş göstermez. Ekranın kendi bacak kaynağı (`kartYuruyus`: birikmiş rota
+  // önbelleği) ve canlı `an` (program.tsx'teki `kartSureleri` kalıbı); ayrı bir veri kancası açılmaz.
+  const gunSureleri = useMemo(
+    () => gunKartSureleri({ seyahat, gunler, duraklar, mekanlar, yuruyus: verisi.kartYuruyus, an, gunUclari: verisi.gunUclari, saatler: onbellekSaatleri(mekanlar) }).canli,
+    [seyahat, gunler, duraklar, mekanlar, verisi.kartYuruyus, verisi.gunUclari, an],
+  );
   const kartlar = useMemo(
     () => gunKartlari({ gunler, duraklar, mekanlar, sureler: gunSureleri, ad: bilinen.ad, tur: bilinen.tur }),
     [gunler, duraklar, mekanlar, gunSureleri, bilinen.ad, bilinen.tur],

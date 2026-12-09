@@ -182,7 +182,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     setTimeout(() => setBildirim(null), 2500);
   };
   // #903 KK1: listeye eklenen yer için "Hangi güne koyalım?" (#927 KK4: mekan kartının gün önerisi de aynı `dengeliGun`).
-  const yerlestir = useGuneYerlestir(seyahat.id, bildir);
+  const yerlestir = useGuneYerlestir(seyahat.id, bildir, { sureHerZaman: true });
 
   // #227 KK1: seçilen fotoğraf önce önizlemede; KK3: gönderilen fotoğrafın 5 sn "Geri al"ı; KK4: bir kezlik basılı tut ipucu.
   const [secilenFoto, setSecilenFoto] = useState<SecilenFoto | null>(null);

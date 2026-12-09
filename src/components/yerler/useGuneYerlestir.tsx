@@ -17,7 +17,11 @@ import type { Gun } from '@/lib/tipler';
 
 type Yer = { place_id: string; ad: string; lat: number | null; lng: number | null };
 /** #927 KK6: ekranın kendi atama yolu (ör. Yer ekle'nin "+" ile ortak kuyruğu); verilmezse hook'un kendi kuyruğu kullanılır. */
-type Secenekler = { ata?: (placeId: string, ad: string, g: Gun) => Promise<unknown> };
+type Secenekler = {
+  ata?: (placeId: string, ad: string, g: Gun) => Promise<unknown>;
+  /** #1267: günlerin süresi bildirim kapalıyken de hesaplansın (sohbetteki mekan kartının gün önerisi). */
+  sureHerZaman?: boolean;
+};
 type Durum = { placeId: string; ad: string; konum: { lat: number; lng: number } | null; sayac: number; eklenenGun: number | null; mesgul: boolean };
 
 export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: string) => void, secenekler: Secenekler = {}) {
@@ -26,9 +30,10 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
   const mekanlar = useMekanlar(seyahatId);
   const ata = useDuragaAta(seyahatId ?? '');
   const mekanSil = useMekanSil(seyahatId ?? '');
-  // #1267 KK2: günün "dolu" sayılması Plan gün kartının süresinden (aynı hesap; istek yok).
-  const sureler = useGunSureleri(seyahatId);
   const [durum, setDurum] = useState<Durum | null>(null);
+  // #1267 KK2: günün "dolu" sayılması Plan gün kartının süresinden (aynı hesap; istek yok). Bildirim kapalıyken hesaplanmaz
+  // (sohbet, mekan kartının gün önerisi için her zaman ister).
+  const sureler = useGunSureleri(seyahatId, !!durum || !!secenekler.sureHerZaman);
   const acik = useRef(true);
   useEffect(() => {
     acik.current = true;

@@ -29,8 +29,11 @@ export function onbellekSaatleri(mekanlar: readonly Pick<Mekan, 'place_id'>[]): 
 
 const BOS: never[] = [];
 
-/** Gün kimliği → Plan gün kartının süresi (`gunKartSureleri(...).canli`). Seyahat ya da gün verisi henüz yoksa boş. */
-export function useGunSureleri(seyahatId: string | undefined): ReadonlyMap<string, KartSuresi> {
+/**
+ * Gün kimliği → Plan gün kartının süresi (`gunKartSureleri(...).canli`). Seyahat ya da gün verisi henüz yoksa boş. `etkin`
+ * false iken (ör. Güne yerleştir bildirimi kapalı) hesaplanmaz, boş döner.
+ */
+export function useGunSureleri(seyahatId: string | undefined, etkin = true): ReadonlyMap<string, KartSuresi> {
   const seyahat = useSeyahat(seyahatId).data;
   const gunler = useGunler(seyahatId).data ?? BOS;
   const duraklar = useDuraklar(seyahatId).data ?? BOS;
@@ -39,12 +42,12 @@ export function useGunSureleri(seyahatId: string | undefined): ReadonlyMap<strin
   const modlar = useBacakModlari(seyahatId).data;
   const yedek = useMemo(() => ({ id: seyahatId ?? '', day_start: null, day_end: null }) as unknown as Seyahat, [seyahatId]);
   const verisi = useProgramVerisi({ seyahat: seyahat ?? yedek, gunler, duraklar, mekanlar, seciliGun: undefined, konaklamalar, modlar, ag: false });
-  const an = useSimdi(false);
+  const an = useSimdi(etkin);
   const saatSurumu = useSaatOnbellegi();
   return useMemo(() => {
-    if (!seyahat) return new Map<string, KartSuresi>();
+    if (!seyahat || !etkin) return new Map<string, KartSuresi>();
     return gunKartSureleri({ seyahat, gunler, duraklar, mekanlar, yuruyus: verisi.kartYuruyus, an, gunUclari: verisi.gunUclari, saatler: onbellekSaatleri(mekanlar) }).canli;
     // `saatSurumu`: oturum önbelleğine açılış saati girince yeniden kurulur.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seyahat, gunler, duraklar, mekanlar, verisi.kartYuruyus, verisi.gunUclari, an, saatSurumu]);
+  }, [etkin, seyahat, gunler, duraklar, mekanlar, verisi.kartYuruyus, verisi.gunUclari, an, saatSurumu]);
 }
