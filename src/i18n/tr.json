@@ -710,6 +710,7 @@
       "cipler": "Kategoriler",
       "secici": {
         "tum": "Tüm {il}",
+        "merkez": "{il} Merkez",
         "tumAlt": "{n} öneri · {b} bölge",
         "bolgeAlt": "{n} öneri",
         "bolgeAltListede": "{n} öneri · {listede} listende"

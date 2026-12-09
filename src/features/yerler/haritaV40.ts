@@ -317,9 +317,18 @@ export function bolgeSeciciSatirlari(p: {
       const b = adlar.get(h.id)!;
       const listedeki = b.yerler.filter((id) => p.listede(id)).length;
       const alt = listedeki > 0 ? t('kesfet.v40.secici.bolgeAltListede', { n: h.sayi, listede: iyelikEkli(listedeki) }) : t('kesfet.v40.secici.bolgeAlt', { n: h.sayi });
-      return { id: h.id, ad: b.ad, alt, noktalar: h.noktalar };
+      return { id: h.id, ad: v40BolgeAdi(b.ad, p.ilAdi), alt, noktalar: h.noktalar };
     });
   return { tum, bolgeler };
+}
+
+/**
+ * KK8 · not `nHarita40b` ("Ad: satırda ve hapta aynı"): seçicide ve hapta merkez bölge "{il} Merkez" (Bolu Merkez), diğerleri
+ * yalnız bölge adı (Abant). Haritadaki bölge adları (KK5) bu işten etkilenmez.
+ */
+export function v40BolgeAdi(ad: string, ilAdi: string): string {
+  const merkez = t('kesfet.v24.merkez');
+  return ad.toLocaleLowerCase('tr') === merkez.toLocaleLowerCase('tr') && ilAdi ? t('kesfet.v40.secici.merkez', { il: ilAdi }) : ad;
 }
 
 /** KK8 · KK8d: arama kutusunun metni — "Bolu Merkez'de ara", "Abant'ta ara"; ek kurulamazsa (harfle bitmeyen ad) eksiz. */

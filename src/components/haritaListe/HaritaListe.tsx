@@ -51,7 +51,7 @@ import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from
 import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
-import { bolgeAdiPinleri, bolgeSeciciSatirlari, enSevilenler, v40AramaMetni, v40CipSirasi, v40eCevir, v40Gorunumu, v40OneriPini, v40Yerlesim, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
+import { bolgeAdiPinleri, bolgeSeciciSatirlari, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40eCevir, v40Gorunumu, v40OneriPini, v40Yerlesim, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
 import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
@@ -962,7 +962,8 @@ export function HaritaListe(p: Props) {
     hapBas(b.id, b.noktalar);
   };
   // KK8 · KK8c: hap ve arama metni seçili bölgeden ("Bolu Merkez", "Bolu Merkez'de ara"); "Tüm {il}"de hap "Tüm Bolu", arama "Bolu'da ara".
-  const hapBolgeAdi = seciliBolge === 'tum' ? null : (bolgeler.find((b) => b.id === seciliBolge)?.ad ?? null);
+  const hapBolgeHam = seciliBolge === 'tum' ? null : (bolgeler.find((b) => b.id === seciliBolge)?.ad ?? null);
+  const hapBolgeAdi = hapBolgeHam ? v40BolgeAdi(hapBolgeHam, ilAdi ?? '') : null;
   const v40UstAlan: V40UstAlan = {
     aramaMetni: v40AramaMetni(hapBolgeAdi ?? ilAdi ?? ''),
     bolgeHapi: v40Ust ? <BolgeHapi ad={hapBolgeAdi ?? t('kesfet.v40.secici.tum', { il: ilAdi ?? '' })} acik={seciciAcik} onPress={() => setSeciciAcik((a) => !a)} /> : null,

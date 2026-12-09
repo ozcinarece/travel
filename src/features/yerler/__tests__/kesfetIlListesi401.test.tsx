@@ -369,7 +369,8 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     await olc('pin-o:ChIJ-il-1');
     await hapBekle();
     seciciAc();
-    expect(seciciSatiri('Merkez')?.props.accessibilityLabel).toBe('Merkez, 2 öneri');
+    // not `nHarita40b`: merkez bölge seçicide "{il} Merkez".
+    expect(seciciSatiri('Eskişehir Merkez')?.props.accessibilityLabel).toBe('Eskişehir Merkez, 2 öneri');
     expect(seciciSatiri('Tepebaşı')?.props.accessibilityLabel).toBe('Tepebaşı, 1 öneri');
     fireEvent.press(seciciSatiri('Tepebaşı')!);
     expect(screen.getByTestId('sigdir')).toHaveTextContent('1');

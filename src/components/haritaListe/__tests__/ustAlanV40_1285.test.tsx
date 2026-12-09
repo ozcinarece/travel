@@ -8,7 +8,7 @@ import { Text, View } from 'react-native';
 
 import { HaritaListe, type HaritaListeYeri, type V40UstAlan } from '@/components/haritaListe/HaritaListe';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
-import { bolgeSeciciSatirlari, v40AramaMetni, v40CipSirasi } from '@/features/yerler/haritaV40';
+import { bolgeSeciciSatirlari, v40AramaMetni, v40BolgeAdi, v40CipSirasi } from '@/features/yerler/haritaV40';
 import { t } from '@/i18n';
 import { bulunmaEkli } from '@/lib/ek';
 
@@ -100,6 +100,18 @@ describe('#1285 KK8b bölge seçici satırları', () => {
     ]);
   });
 
+  it('not nHarita40b: merkez bölge "{il} Merkez", diğerleri yalnız adıyla', () => {
+    const r = bolgeSeciciSatirlari({
+      haplar: [{ id: 'tum', sayi: 9, noktalar: [] }, { id: 'm', sayi: 5, noktalar: [] }, { id: 'a', sayi: 4, noktalar: [] }],
+      bolgeler: [{ id: 'm', ad: 'Merkez', yerler: [] }, { id: 'a', ad: 'Abant', yerler: [] }],
+      ilAdi: 'Bolu',
+      listede: () => false,
+    });
+    expect(r.bolgeler.map((b) => b.ad)).toEqual(['Bolu Merkez', 'Abant']);
+    expect(v40BolgeAdi('Merkez', 'Bolu')).toBe('Bolu Merkez');
+    expect(v40BolgeAdi('Abant', 'Bolu')).toBe('Abant');
+  });
+
   it('KK8 çip sırası kanvastaki gibi (Yemek, Kahve, Tarih, Doğa, Çarşı), yalnız dolu kategoriler', () => {
     expect(v40CipSirasi(['doga', 'yemek', 'tarih', 'carsi', 'tatli_kahve'])).toEqual(['yemek', 'tatli_kahve', 'tarih', 'doga', 'carsi']);
     // Ürün kararı 3: çipi olmayan kategori (Manzara) çip olmaz; yalnız "Hepsi"de görünür.
@@ -126,7 +138,7 @@ describe('#1285 KK8 · KK8a · KK8c HaritaListe üst alanı', () => {
     expect(screen.getByText(t('kesfet.v40.bolgeSec'))).toBeTruthy();
     const satirlar = screen.getAllByTestId(/^v40-secici-(tum|[^pk].*)$/).filter((n) => n.props.accessibilityRole === 'button');
     // "Tüm Bolu" ilk; çoktan aza: Mudurnu (6) Merkez'den (5: p1 listede) önce.
-    expect(satirlar.map((n) => n.props.accessibilityLabel)).toEqual(['Tüm Bolu, 11 öneri · 2 bölge', 'Mudurnu, 6 öneri', expect.stringMatching(/, 5 öneri · 1'i listende$/)]);
+    expect(satirlar.map((n) => n.props.accessibilityLabel)).toEqual(['Tüm Bolu, 11 öneri · 2 bölge', 'Mudurnu, 6 öneri', "Bolu Merkez, 5 öneri · 1'i listende"]);
     // Seçili satır (Tüm Bolu) tikli.
     expect(within(screen.getByTestId('v40-secici-tum')).getByTestId('v40-secici-tik')).toBeTruthy();
 
@@ -154,6 +166,16 @@ describe('#1285 KK8 · KK8a · KK8c HaritaListe üst alanı', () => {
     expect(screen.queryByTestId('v40-bolge-secici')).toBeNull();
     expect(hapMetni()).toBe('Tüm Bolu');
     expect(screen.getByTestId('v40-bolge-hapi').props.accessibilityState).toEqual({ expanded: false });
+  });
+});
+
+describe('#1285 KK8c merkez bölge', () => {
+  it('Merkez seçilince hap "Bolu Merkez", arama "Bolu Merkez\'de ara"', () => {
+    render(<Ekran />);
+    fireEvent.press(screen.getByTestId('v40-bolge-hapi'));
+    fireEvent.press(screen.getByText('Bolu Merkez'));
+    expect(hapMetni()).toBe('Bolu Merkez');
+    expect(screen.getByTestId('arama-ipucu').props.children).toBe("Bolu Merkez'de ara");
   });
 });
 
