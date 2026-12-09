@@ -187,6 +187,7 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
       {ustunde ? (
         // Sayfanın kardeşi (Android'de ebeveyn sınırı dışındaki görünüm dokunma almaz); sayfayla aynı ötelemeyle kalkar.
         <Animated.View
+          testID="v33-ustunde"
           style={[s.ustunde, ustundeStili]}
           pointerEvents={hal === 'tam' && !kartAcik ? 'none' : 'box-none'}
           accessibilityElementsHidden={hal === 'tam' && !kartAcik}
