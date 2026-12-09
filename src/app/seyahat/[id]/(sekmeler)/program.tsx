@@ -553,8 +553,9 @@ function ProgramSekmesi({
     return { hedef, imza: `${gun.id}:${hedef.join(',')}` };
   };
 
-  // #1246 KK1 · KK2: bant açıkken yalnız bandın kalkması yeniden değerlendirilir; sıra yazımı burada tetiklenmez (iki cihaz
+  // #1246 KK1 · KK2: bant açıkken bu efekt yalnız bandın kalkmasını yeniden değerlendirir; sıra yazımını tetiklemez (iki cihaz
   // birbirinin sırasını ezmesin, #1245). Sıra (`order_key`), koordinat ve görünüm değişimine de bakılır; gün değiştirmek gerekmez.
+  // Yazımın yeniden denenmesi yalnız ön plana dönüş ve bağlantı gelişinde, aşağıdaki `siraYenidenDene` ile olur (#1261).
   const bantAcik = !!gun && siraHataGunleri.has(gun.id);
   const bantSiraImzasi = gunDurak.map((d) => `${d.id}:${d.skipped}:${d.order_key}`).join(',');
   const bantKonumImzasi = gunMekanlari.map((m) => `${m.id}:${m.lat ?? ''},${m.lng ?? ''}`).join(',');
