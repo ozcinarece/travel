@@ -8504,6 +8504,7 @@ delete from public.sehirler where id in ('89500000-0000-4000-8000-000000000001',
 -- kapaklı (atıflı) şehrin yalnız kimliği döner (`kapak_sehir`). Taslak şehir dahil; atıfsız kapak ve 25 km dışı null.
 \set K1 '''89510000-0000-4000-8000-0000000000a1'''
 \set K2 '''89510000-0000-4000-8000-0000000000b2'''
+\set K3 '''89510000-0000-4000-8000-0000000000d3'''
 reset role;
 insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_atif) values
   ('89510000-0000-4000-8000-0000000000c1', 'Bolu8951', 'bolu-8951', 40.735, 31.607, false, 'https://upload.wikimedia.org/wikipedia/commons/bolu8951.jpg', '{"yazar": "Tripmate"}'),
@@ -8516,8 +8517,8 @@ insert into public.sehirler (id, ad, slug, lat, lng, yayin, kapak_url, kapak_ati
 alter table public.sehirler drop constraint sehirler_kapak_url_izinli;
 update public.sehirler set kapak_url = 'https://lh3.googleusercontent.com/p/eski8951', kapak_atif = '{"yazar": "Tripmate"}'
  where id = '89510000-0000-4000-8000-0000000000c5';
-insert into auth.users (id, is_anonymous) values (:K1, false), (:K2, false);
-insert into public.profiles (id, name, username) values (:K1, 'Kerem', 'kerem8951'), (:K2, 'Lale', 'lale8951');
+insert into auth.users (id, is_anonymous) values (:K1, false), (:K2, false), (:K3, false);
+insert into public.profiles (id, name, username) values (:K1, 'Kerem', 'kerem8951'), (:K2, 'Lale', 'lale8951'), (:K3, 'Nur', 'nur8951');
 -- 1: birlikte gidilen (arkadaşlık için). 2: K1'in tek başına "Abant" gezisi. 25 km içinde: Akçakoca8951 (≈ 20 km), Bolu8951
 -- (≈ 14 km), atıfsız şehir (≈ 2 km), Google adresli eski kapak (≈ 1 km). Uzak8951 ≈ 26 km, dışarıda. Sonuç ad sırasında ilk
 -- geçerli şehir, Akçakoca8951 (istemcinin `sehirEslestir`'i ve `seyahat_sehir_kapagi` ile aynı; en yakın değil).
@@ -8561,8 +8562,30 @@ begin
   assert abant ->> 'kapak_sehir' = '89510000-0000-4000-8000-0000000000c4', '#1207 KK2: başkasının profilinde de 25 km yedeği: ' || coalesce(abant::text, 'Abant yok');
   assert position('40.74' in o::text) = 0 and position('31.44' in o::text) = 0, '#1207 KK2: başkasının profilinde koordinat dönmez';
 end $$;
--- Harita "yalnız ben" olunca gezi listesi boş, `kapak_sehir` hiçbir yerde dönmez.
+-- #1234 KK3: K1 ile ortak gezisi olmayan K3, harita herkese açıkken (`everyone`) bile profil özetini alamaz; ne `kapak_sehir`
+-- ne de şehir kimliği döner. #1234 KK4: harita ayarı sabit bir değerle değil, testten önceki değeriyle geri yazılır.
 reset role;
+select map_visibility as k1_harita from public.profiles where id = :K1 \gset
+update public.profiles set map_visibility = 'everyone' where id = :K1;
+set role authenticated;
+select pg_temp.as_user(:K3);
+do $$
+declare o jsonb := public.profil_ozeti('89510000-0000-4000-8000-0000000000a1');
+begin
+  assert o is null, '#1234 KK3: ortak gezisi olmayan kullanıcı açık haritada da profil özeti almaz: ' || o::text;
+  assert position('kapak_sehir' in coalesce(o::text, '')) = 0
+    and position('89510000-0000-4000-8000-0000000000c4' in coalesce(o::text, '')) = 0,
+    '#1234 KK3: yabancıya kapak şehri ve şehir kimliği dönmez: ' || coalesce(o::text, 'null');
+end $$;
+-- Aynı ayarda ortak gezisi olan K2 şehir kimliğini alır: yukarıdaki null harita ayarından değil, ortak gezi kuralından.
+select pg_temp.as_user(:K2);
+do $$ begin
+  assert (select g ->> 'kapak_sehir' from jsonb_array_elements(public.profil_ozeti('89510000-0000-4000-8000-0000000000a1') -> 'geziler') g
+           where g ->> 'sehir' = 'Abant') = '89510000-0000-4000-8000-0000000000c4', '#1234 KK3: ortak gezisi olan aynı ayarda kapak şehrini alır';
+end $$;
+reset role;
+update public.profiles set map_visibility = :'k1_harita' where id = :K1;
+-- Harita "yalnız ben" olunca gezi listesi boş, `kapak_sehir` hiçbir yerde dönmez.
 update public.profiles set map_visibility = 'me' where id = :K1;
 set role authenticated;
 select pg_temp.as_user(:K2);
@@ -8574,7 +8597,7 @@ begin
     '#1207 KK2: gizli haritada kapak şehri de yok: ' || o::text;
 end $$;
 reset role;
-update public.profiles set map_visibility = 'friends' where id = :K1;
+update public.profiles set map_visibility = :'k1_harita' where id = :K1;
 update public.sehirler set kapak_url = null, kapak_atif = null where id = '89510000-0000-4000-8000-0000000000c5';
 alter table public.sehirler add constraint sehirler_kapak_url_izinli
   check (kapak_url is null or public.banner_gorsel_adresi_gecerli(kapak_url)) not valid;
@@ -8610,7 +8633,7 @@ end $$;
 reset role;
 delete from public.trips where id::text like '89510000-0000-4000-8000-00000000000%';
 delete from public.sehirler where id::text like '89510000-0000-4000-8000-0000000000c%';
-delete from auth.users where id in (:K1, :K2);
+delete from auth.users where id in (:K1, :K2, :K3);
 
 -- #928 KK1/KK2: `sehirler`, `geziler`, `yerler` kapak adresi banner kuralıyla (Commons ya da projenin `icerik` kovası).
 -- Google fotoğraf adresi (googleusercontent, maps/places.googleapis.com) ve başka sunucu reddedilir; admin ve hat için de.
