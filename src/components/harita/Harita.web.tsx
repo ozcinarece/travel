@@ -72,65 +72,62 @@ function OdakGit({ odak }: { odak?: HaritaOdagi }) {
   return null;
 }
 
-/** Kameranın şu anki merkezi ve zoom'u (sığdırmadan sonra kullanıcı haritayı oynattı mı diye bakmak için). */
-function kameraOku(harita: NonNullable<ReturnType<typeof useMap>>): { lat: number; lng: number; zoom: number } | null {
-  const c = harita.getCenter();
-  const z = harita.getZoom();
-  return c && z !== undefined ? { lat: c.lat(), lng: c.lng(), zoom: z } : null;
-}
+/** #1255: sığdırma alanı en az bu kadar yüksek kalır (alt sayfa çok yüksekse alt pay kısılır). */
+const EN_AZ_SIGDIRMA_ALANI = 80;
 
 /**
  * #55 §A5: noktaları sığdır (fitBounds, kenar boşluklarıyla).
  * #1255: `alt` (alt sayfanın / panelin yüksekliği, `altBosluk`) alt kenar payına eklenir. Native'de bu pay harita dolgusudur
  * (`mapPadding`, `fitToCoordinates` onun üstüne sığdırır); web haritasında dolgu yok, pay verilmezse noktalar haritanın tamamına
- * sığar ve alttakiler sayfanın (Plan gün haritasında durak listesinin) altında kalırdı. Pay ölçülünce değişirse (sayfa ilk
- * çizimde tahmini yükseklikle gelir) aynı istek yeniden sığdırılır; kullanıcı sığdırmadan sonra haritayı oynattıysa sığdırılmaz.
+ * sığar ve alttakiler sayfanın (Plan gün haritasında durak listesinin) altında kalırdı.
+ * Aynı istek yalnız ilk ölçümde yeniden sığdırılır: sayfa ilk çizimde tahmini yükseklikle gelir, ölçülünce pay değişir. Bu ancak
+ * kamera sığdırmadan sonra henüz oturmadıysa (`idle` gelmediyse) ve arada başka kamera isteği (`odak`: pine dokunuş, kart kamerası)
+ * gelmediyse olur. Sonraki pay değişimleri (kart açılıp kapanınca, sayfa hali) kamerayı oynatmaz; yeni sığdırma ekran yeni istek
+ * nesnesiyle ister (Plan'da gün ya da panel hali değişince).
  */
-function SigdirGit({ sigdir, alt }: { sigdir?: HaritaSigdirma; alt: number }) {
+function SigdirGit({ sigdir, alt, odak }: { sigdir?: HaritaSigdirma; alt: number; odak?: HaritaOdagi }) {
   const harita = useMap();
-  const son = useRef<{ sigdir: HaritaSigdirma; kamera: { lat: number; lng: number; zoom: number } | null } | null>(null);
+  const son = useRef<{ sigdir: HaritaSigdirma; odak: HaritaOdagi | undefined; oturdu: boolean } | null>(null);
   useEffect(() => {
     if (!sigdir || !harita || sigdir.noktalar.length === 0) return;
     const onceki = son.current;
-    if (onceki?.sigdir === sigdir && onceki.kamera) {
-      // Yalnız pay değişti: kamera sığdırmanın bıraktığı yerde değilse kullanıcı oynatmıştır, kamera kalır.
-      const simdi = kameraOku(harita);
-      const yerinde = !!simdi && Math.abs(simdi.lat - onceki.kamera.lat) < 1e-9 && Math.abs(simdi.lng - onceki.kamera.lng) < 1e-9 && Math.abs(simdi.zoom - onceki.kamera.zoom) < 1e-9;
-      if (!yerinde) return;
-    }
-    const kayit: { sigdir: HaritaSigdirma; kamera: { lat: number; lng: number; zoom: number } | null } = { sigdir, kamera: null };
+    if (onceki?.sigdir === sigdir && (onceki.oturdu || onceki.odak !== odak)) return;
+    const kayit = { sigdir, odak, oturdu: false };
     son.current = kayit;
+    const kap = harita.getDiv();
+    const h = kap.clientHeight;
     const altPay = Math.max(0, Math.round(alt));
+    // Alt pay haritanın yüksekliğini yemesin: noktalar için en az `EN_AZ_SIGDIRMA_ALANI` px kalır (ölçü yoksa sınır yok).
+    const altKenar = h > 0 ? Math.min(sigdir.alt + altPay, Math.max(sigdir.alt, h - sigdir.ust - EN_AZ_SIGDIRMA_ALANI)) : sigdir.alt + altPay;
     // #955 KK4: "Hareketi azalt" açıkken kamera animasyonsuz (OdakGit gibi) — `fitBounds` kendi animasyonunu oynatır.
     const azalt = hareketiAzaltMi();
     if (sigdir.noktalar.length === 1) {
       // Native'deki gibi tek nokta dolgulu alanın (sayfanın üstü) ortasında; pay yoksa noktanın kendisi.
-      const kap = harita.getDiv();
-      const merkez = altPay > 0 ? sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: kap.clientHeight }, { top: 0, bottom: altPay, left: 0, right: 0 }).merkez : sigdir.noktalar[0];
+      const tekPay = h > 0 ? Math.min(altPay, Math.max(0, h - EN_AZ_SIGDIRMA_ALANI)) : altPay;
+      const merkez = tekPay > 0 ? sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: h }, { top: 0, bottom: tekPay, left: 0, right: 0 }).merkez : sigdir.noktalar[0];
       if (azalt) harita.moveCamera({ center: merkez, zoom: TEK_NOKTA_ZOOM });
       else {
         harita.panTo(merkez);
         harita.setZoom(TEK_NOKTA_ZOOM);
       }
     } else if (azalt) {
-      const kap = harita.getDiv();
-      const k = sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: kap.clientHeight }, { top: sigdir.ust, bottom: sigdir.alt + altPay, left: 48, right: 48 }, { kesirli: KESIRLI_ZOOM });
+      const k = sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: h }, { top: sigdir.ust, bottom: altKenar, left: 48, right: 48 }, { kesirli: KESIRLI_ZOOM });
       harita.moveCamera({ center: k.merkez, zoom: k.zoom });
     } else {
       const lat = sigdir.noktalar.map((n) => n.lat);
       const lng = sigdir.noktalar.map((n) => n.lng);
       harita.fitBounds(
         { south: Math.min(...lat), north: Math.max(...lat), west: Math.min(...lng), east: Math.max(...lng) },
-        { top: sigdir.ust, bottom: sigdir.alt + altPay, left: 48, right: 48 },
+        { top: sigdir.ust, bottom: altKenar, left: 48, right: 48 },
       );
     }
-    // Kamera yerine oturunca (animasyon bitti) sığdırmanın bıraktığı kamera saklanır.
+    // Kamera yerine oturunca (animasyon bitti) bu istek tamamlanmış sayılır; sonraki pay değişimleri yeniden sığdırmaz.
     const dinleyici = harita.addListener('idle', () => {
-      if (son.current === kayit) kayit.kamera = kameraOku(harita);
+      kayit.oturdu = true;
       dinleyici.remove();
     });
     return () => dinleyici.remove();
-  }, [harita, sigdir, alt]);
+  }, [harita, sigdir, alt, odak]);
   return null;
 }
 
@@ -275,7 +272,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
               onBolgeDegisti?.(yeni);
             }}>
             <OdakGit odak={odak} />
-            <SigdirGit sigdir={sigdir} alt={altBosluk} />
+            <SigdirGit sigdir={sigdir} alt={altBosluk} odak={odak} />
             {cizgiler.map((c) => (
               <Cizgi key={c.id} cizgi={c} />
             ))}

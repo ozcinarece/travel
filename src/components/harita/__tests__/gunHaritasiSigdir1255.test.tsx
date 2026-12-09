@@ -134,23 +134,47 @@ describe('#1255 web sığdırması alt sayfanın üstüne', () => {
     expect((mockHarita.fitBounds.mock.calls[0] as unknown[])[1]).toEqual({ top: UST, bottom: ALT, left: 48, right: 48 });
   });
 
-  it('sayfa ölçülünce pay değişirse aynı kadraj yeniden sığdırılır; kullanıcı haritayı oynattıysa sığdırılmaz', () => {
+  it('sayfa ilk ölçülünce (kamera oturmadan) aynı kadraj yeniden sığdırılır; yeni istek her zaman uygulanır', () => {
     azaltMi.mockReturnValue(true);
     const { rerender } = render(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={GUN} altBosluk={222} />);
     expect(mockHarita.moveCamera).toHaveBeenCalledTimes(1);
-    // Sayfa ölçüldü (tahmini 222 → 380): kamera henüz sığdırmanın yerinde → yeniden sığdırılır.
+    // Sayfa ölçüldü (tahmini 222 → 380), kamera henüz oturmadı → yeniden sığdırılır.
     rerender(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={GUN} altBosluk={SAYFA} />);
     expect(mockHarita.moveCamera).toHaveBeenCalledTimes(2);
     const k = sigdirmaKamerasi(GUN.noktalar, EKRAN, { top: UST, bottom: ALT + SAYFA, left: 48, right: 48 }, { kesirli: true });
     expect(mockHarita.moveCamera).toHaveBeenLastCalledWith({ center: k.merkez, zoom: k.zoom });
-    // Kamera oturdu, sonra kullanıcı haritayı kaydırdı; sayfa yüksekliği değişse de kamera kullanıcının bıraktığı yerde kalır.
+    // Yeni bir sığdırma isteği (gün ya da panel hali değişti) uygulanır.
     act(() => mockIdle.slice().forEach((f) => f()));
-    mockKamera.lat += 0.01;
-    rerender(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={GUN} altBosluk={300} />);
-    expect(mockHarita.moveCamera).toHaveBeenCalledTimes(2);
-    // Yeni bir sığdırma isteği (gün ya da panel hali değişti) her zaman uygulanır.
-    rerender(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={{ ...GUN }} altBosluk={300} />);
+    rerender(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={{ ...GUN }} altBosluk={SAYFA} />);
     expect(mockHarita.moveCamera).toHaveBeenCalledTimes(3);
+  });
+
+  it('kamera oturduktan sonra pay değişimi (sayfa hali, kart açılıp kapanması) yeniden sığdırmaz — kamera yerinde olsa da', () => {
+    const { rerender } = render(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={GUN} altBosluk={SAYFA} />);
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(1);
+    act(() => mockIdle.slice().forEach((f) => f()));
+    rerender(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={GUN} altBosluk={110} />);
+    rerender(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={GUN} altBosluk={SAYFA} />);
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it('pine dokununca: aynı kadrajla odak (kart kamerası) ve pay birlikte değişirse sığdırma odağı ezmez (kamera oturmadan da)', () => {
+    const { rerender } = render(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={GUN} altBosluk={SAYFA} />);
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(1);
+    const odak = { konum: DURAKLAR[1], zoom: 15, sayac: 1 };
+    // Kart açıldı: kamera pine gider, alt sayfa gizlenir (pay değişir). Sığdırmanın `idle`'ı henüz gelmedi.
+    rerender(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={GUN} odak={odak} altBosluk={222} />);
+    expect(mockHarita.panTo).toHaveBeenLastCalledWith(DURAKLAR[1]);
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(1);
+    // Kart kapandı: pay eski haline döner; kamera yine yerinde kalır.
+    rerender(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={GUN} odak={odak} altBosluk={SAYFA} />);
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(1);
+    expect(mockHarita.moveCamera).not.toHaveBeenCalled();
+  });
+
+  it('alt sayfa çok yüksekse alt pay kısılır: noktalar için en az 80 px kalır', () => {
+    render(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={GUN} altBosluk={800} />);
+    expect(((mockHarita.fitBounds.mock.calls[0] as unknown[])[1] as { bottom: number }).bottom).toBe(EKRAN.yukseklik - UST - 80);
   });
 });
 
