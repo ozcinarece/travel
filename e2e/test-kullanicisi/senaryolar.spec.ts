@@ -538,8 +538,13 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
         els.flatMap((el) => {
           const r = el.getBoundingClientRect();
           if (r.width === 0 || r.height === 0) return [];
-          // Kendisi ya da içindeki bir öğe yarı saydamsa başka günün (soluk) pini.
-          const soluk = [el, ...Array.from(el.querySelectorAll('*'))].some((n) => Number(getComputedStyle(n).opacity) < 0.99);
+          // Başka günün (soluk) pini: opaklık sarmalayıcısı (`Harita.web` `isaretciOpakligi`, işaretçinin ilk alt öğe zinciri)
+          // ya da gün pininde `gun-daire` yarı saydam. İçteki başka yarı saydam öğeler (ör. kuyruk çizgisi 0,6) günün pinini
+          // soluk saydırmaz.
+          const zincir: Element[] = [el];
+          for (let n = el.firstElementChild, i = 0; n && i < 4; n = n.firstElementChild, i += 1) zincir.push(n);
+          const gunDaire = el.querySelector('[data-testid="gun-daire"]');
+          const soluk = [...zincir, ...(gunDaire ? [gunDaire] : [])].some((n) => Number(getComputedStyle(n).opacity) < 0.99);
           return soluk ? [] : [{ ust: r.top, alt: r.top + r.height }];
         }),
       );
