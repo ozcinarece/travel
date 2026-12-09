@@ -14,18 +14,47 @@ jest.mock('@/ui/hareketTemel', () => ({ ...jest.requireActual<object>('@/ui/hare
 
 const mockKamera = { lat: 0, lng: 0, zoom: 13 };
 const mockMapProps: { son: { onDragstart?: () => void; onIdle?: (e: unknown) => void } | null } = { son: null };
-const mockKap: { dinleyiciler: Map<string, (e: unknown) => void>; kamera: Map<string, () => void> } = { dinleyiciler: new Map(), kamera: new Map() };
+const mockKap: { dinleyiciler: Map<string, (e: unknown) => void>; yakalama: Map<string, boolean>; kamera: Map<string, () => void> } = {
+  dinleyiciler: new Map(),
+  yakalama: new Map(),
+  kamera: new Map(),
+};
+/** DOM gibi: `capture` boolean ya da `{ capture }` seçeneğinden; yoksa false. */
+function mockYakalamaMi(secenek: unknown) {
+  return typeof secenek === 'boolean' ? secenek : !!(secenek as { capture?: boolean } | undefined)?.capture;
+}
+/** #1301 KK1: gerçek Maps JS gibi programlı kamera çağrıları kamera olaylarını eşzamanlı atar (sıra: önce bırak, sonra kamera). */
+function mockMerkezOlayi() {
+  mockKap.kamera.get('center_changed')?.();
+}
+function mockZoomOlayi() {
+  mockKap.kamera.get('zoom_changed')?.();
+}
 const mockHarita = {
-  fitBounds: jest.fn(),
-  moveCamera: jest.fn(),
-  panTo: jest.fn(),
-  setZoom: jest.fn(),
-  setCenter: jest.fn(),
+  fitBounds: jest.fn(() => {
+    mockMerkezOlayi();
+    mockZoomOlayi();
+  }),
+  moveCamera: jest.fn(() => {
+    mockMerkezOlayi();
+    mockZoomOlayi();
+  }),
+  panTo: jest.fn(() => mockMerkezOlayi()),
+  setZoom: jest.fn(() => mockZoomOlayi()),
+  setCenter: jest.fn(() => mockMerkezOlayi()),
   getDiv: () => ({
     clientWidth: 390,
     clientHeight: 844,
-    addEventListener: (ad: string, f: (e: unknown) => void) => mockKap.dinleyiciler.set(ad, f),
-    removeEventListener: (ad: string) => mockKap.dinleyiciler.delete(ad),
+    addEventListener: (ad: string, f: (e: unknown) => void, secenek?: unknown) => {
+      mockKap.dinleyiciler.set(ad, f);
+      mockKap.yakalama.set(ad, mockYakalamaMi(secenek));
+    },
+    // #1301 KK2: DOM gibi yalnız aynı işlev ve aynı `capture` ile kaldırılır; yanlış seçenekle kaldırma dinleyiciyi bırakır.
+    removeEventListener: (ad: string, f: (e: unknown) => void, secenek?: unknown) => {
+      if (mockKap.dinleyiciler.get(ad) !== f || mockKap.yakalama.get(ad) !== mockYakalamaMi(secenek)) return;
+      mockKap.dinleyiciler.delete(ad);
+      mockKap.yakalama.delete(ad);
+    },
   }),
   addListener: jest.fn((ad: string, f: () => void) => {
     mockKap.kamera.set(ad, f);
@@ -83,6 +112,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockMapProps.son = null;
   mockKap.dinleyiciler.clear();
+  mockKap.yakalama.clear();
   mockKap.kamera.clear();
   jest.useRealTimers();
   Object.assign(mockKamera, { lat: 40.73, lng: 31.6, zoom: 13 });
@@ -163,6 +193,84 @@ describe('#1296 KK1 · e2e ölçümü için yalnız durak ve otel pinleri işare
     const hap = { konum: DURAKLAR[1], pinId: 'd1', etiket: '1. gün', renk: '#123456' } as unknown as HaritaProps['hap'];
     const { getAllByTestId } = render(<Harita merkez={DURAKLAR[0]} zoom={14} pinler={pinler} hap={hap} />);
     expect(getAllByTestId('harita-pin')).toHaveLength(2);
+  });
+});
+
+/** #1301: kımıldamayan tekerlekten sonra programlı hareket; dinleyici temizliği (#1298 incelemesinin küçükleri). */
+describe('#1301 KK1 · süre dolmadan gelen programlı hareket elle sayılmaz', () => {
+  /** En büyük zoomda tekerlek (kamera kımıldamaz); 300 ms sonra programlı kamera hareketi; o hareketin olayları ve idle'ı. */
+  function tekerlekSonraProgramli(programli: () => void) {
+    act(() => mockMapProps.son?.onIdle?.(idleOlayi()));
+    act(() => mockKap.dinleyiciler.get('wheel')?.({}));
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    programli();
+    mockKamera.lat += 0.05;
+    mockKamera.zoom += 2;
+    act(() => mockMapProps.son?.onIdle?.(idleOlayi()));
+  }
+
+  it('300 ms sonra programlı odak (OdakGit) → onElle çağrılmaz, süre dolunca da', () => {
+    jest.useFakeTimers();
+    const onElle = jest.fn();
+    const props = { merkez: DURAKLAR[0], zoom: 13, sigdir: GUN, onElle };
+    const { rerender } = render(<Harita {...props} altBosluk={222} altOlculdu={false} />);
+    tekerlekSonraProgramli(() => rerender(<Harita {...props} altBosluk={222} altOlculdu={false} odak={{ konum: DURAKLAR[2], zoom: 15, sayac: 1 }} />));
+    expect(mockHarita.panTo).toHaveBeenCalledWith(DURAKLAR[2]);
+    expect(onElle).not.toHaveBeenCalled();
+    // Süre dolar: geç gelen zamanlayıcı da bir şey değiştirmez.
+    act(() => {
+      jest.advanceTimersByTime(1_000);
+    });
+    expect(onElle).not.toHaveBeenCalled();
+  });
+
+  it('300 ms sonra programlı sığdırma (yeni istek) → onElle çağrılmaz, elle sayaç artmaz: ölçüm yeniden sığdırır', () => {
+    jest.useFakeTimers();
+    const onElle = jest.fn();
+    const props = { merkez: DURAKLAR[0], zoom: 13, onElle };
+    const yeni: HaritaSigdirma = { ...GUN, noktalar: [...GUN.noktalar] };
+    const { rerender } = render(<Harita {...props} sigdir={GUN} altBosluk={222} altOlculdu={false} />);
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(1);
+    tekerlekSonraProgramli(() => rerender(<Harita {...props} sigdir={yeni} altBosluk={222} altOlculdu={false} />));
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(2);
+    expect(onElle).not.toHaveBeenCalled();
+    rerender(<Harita {...props} sigdir={yeni} altBosluk={SAYFA} altOlculdu />);
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(3);
+  });
+
+  it('tekerlek kamerayı oynattıysa sonra gelen programlı hareket başlangıcı bırakmaz: elle sayılır', () => {
+    jest.useFakeTimers();
+    const onElle = jest.fn();
+    const props = { merkez: DURAKLAR[0], zoom: 13, sigdir: GUN, onElle };
+    const { rerender } = render(<Harita {...props} />);
+    act(() => mockMapProps.son?.onIdle?.(idleOlayi()));
+    act(() => mockKap.dinleyiciler.get('wheel')?.({}));
+    kameraKimildadi();
+    rerender(<Harita {...props} odak={{ konum: DURAKLAR[2], zoom: 15, sayac: 1 }} />);
+    mockKamera.zoom += 1;
+    act(() => mockMapProps.son?.onIdle?.(idleOlayi()));
+    expect(onElle).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('#1301 KK2 · kaldırılınca temizlik', () => {
+  it('DOM dinleyicileri aynı `capture: true` ile kaldırılır, kamera dinleyicileri ve zamanlayıcı temizlenir', () => {
+    jest.useFakeTimers();
+    const onElle = jest.fn();
+    const { unmount } = render(<Harita merkez={DURAKLAR[0]} zoom={13} sigdir={GUN} onElle={onElle} />);
+    expect(mockKap.yakalama.get('wheel')).toBe(true);
+    expect(mockKap.yakalama.get('touchstart')).toBe(true);
+    act(() => mockMapProps.son?.onIdle?.(idleOlayi()));
+    const onceki = jest.getTimerCount();
+    act(() => mockKap.dinleyiciler.get('wheel')?.({}));
+    expect(jest.getTimerCount()).toBe(onceki + 1);
+    unmount();
+    expect(mockKap.dinleyiciler.size).toBe(0);
+    expect(mockKap.kamera.has('zoom_changed')).toBe(false);
+    expect(mockKap.kamera.has('center_changed')).toBe(false);
+    expect(jest.getTimerCount()).toBe(0);
   });
 });
 
