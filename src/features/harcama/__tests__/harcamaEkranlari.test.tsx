@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { AccessibilityInfo, ScrollView, Share, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, ScrollView, Share, StyleSheet } from 'react-native';
 import type { ReactElement, ReactNode } from 'react';
 
 import { paraMetni } from '@/features/harcama/hesap';
@@ -914,6 +914,41 @@ describe('#1250 Harcama formu: seçim satırları ve açılış (#1247 · #1248 
     } finally {
       duyur.mockRestore();
     }
+  });
+});
+
+describe('#1259 Ödeyen listesinde ad web\'de bir kez okunur', () => {
+  const ilkOS = Platform.OS;
+  afterEach(() => {
+    Platform.OS = ilkOS;
+  });
+  const listeyiAc = async () => {
+    mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    const r = ciz(<HarcamaSekmesi />);
+    await waitFor(() => r.getByText('Toplam · 3 kişi'));
+    await sakinles(r.qc);
+    fireEvent.press(r.getByLabelText('Harcama ekle'));
+    await waitFor(() => r.getByLabelText('Tutar'));
+    fireEvent.press(r.getByTestId('harcama-odeyen-dugme'));
+    await waitFor(() => r.getByTestId('odeyen-secim-ayse'));
+    return r;
+  };
+  /** Satırdaki avatar: `accessibilityLabel`'ı kişinin adı olan öğe (görünen ad Text'inde etiket yok). */
+  const avatar = (r: Awaited<ReturnType<typeof listeyiAc>>, id: string, ad: string) => within(r.getByTestId(`odeyen-secim-${id}`)).getByLabelText(ad, GIZLI);
+
+  it('KK1: web\'de satırdaki avatar aria-hidden; satırın adı yalnız görünen addan gelir', async () => {
+    Platform.OS = 'web';
+    const r = await listeyiAc();
+    expect(avatar(r, 'ayse', 'Ayşe').props['aria-hidden']).toBe(true);
+    expect(avatar(r, 'mert', 'Mert').props['aria-hidden']).toBe(true);
+    // Görünen ad gizli değil: satırın tek okunuşu.
+    expect(within(r.getByTestId('odeyen-secim-ayse')).getByText('Ayşe').props['aria-hidden']).toBeUndefined();
+  });
+
+  it('KK1: native okunuş değişmez (avatar gizlenmez)', async () => {
+    const r = await listeyiAc();
+    expect(avatar(r, 'ayse', 'Ayşe').props['aria-hidden']).toBeUndefined();
+    expect(avatar(r, 'mert', 'Mert').props['aria-hidden']).toBeUndefined();
   });
 });
 

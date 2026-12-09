@@ -597,7 +597,9 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
           <View style={s.secimListesi}>
             {uyeler.map((u) => (
               <Pressable key={u.user_id} accessibilityRole="button" accessibilityState={{ selected: u.user_id === odeyen }} aria-pressed={u.user_id === odeyen} testID={`odeyen-secim-${u.user_id}`} onPress={() => odeyenSec(u.user_id)} style={s.secimSatiri}>
-                <Avatar ad={u.display_name} url={u.photo_url} boyut={26} arkaPlan={k.renk(u.user_id)} />
+                {/* #1259 KK1: web'de satırın adı görünen addan gelir; avatarın etiketi ikinci kez okunmasın diye gizli (salt-okunur daldaki gibi).
+                    Native okunuş değişmez: gizli yalnız web'de (Platform çizimde okunur, testte web de denenir). */}
+                <Avatar ad={u.display_name} url={u.photo_url} boyut={26} arkaPlan={k.renk(u.user_id)} gizli={Platform.OS === 'web'} />
                 <Text style={[s.secimMetin, u.user_id === odeyen && { color: renk.ana }]} numberOfLines={1}>
                   {u.user_id === benId ? t('harcama.form.sen') : u.display_name}
                 </Text>
