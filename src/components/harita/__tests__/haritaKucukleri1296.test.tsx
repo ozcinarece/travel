@@ -165,3 +165,22 @@ describe('#1296 KK1 · e2e ölçümü için yalnız durak ve otel pinleri işare
     expect(getAllByTestId('harita-pin')).toHaveLength(2);
   });
 });
+
+describe('#1285 (#1299 senaryo 3): v40 öneri işaretleri e2e sayımı için işaretli', () => {
+  it('pin, nokta ve listende öneri `harita-oneri-{biçim}-{place_id}`; otel, bölge adı ve öneri olmayan v40 pini işaretsiz', () => {
+    const pinler: HaritaPini[] = [
+      { id: 'o:p1', tur: 'v40', v40Bicim: 'pin', konum: DURAKLAR[0], renk: '#123456' },
+      { id: 'o:p2', tur: 'v40', v40Bicim: 'nokta', konum: DURAKLAR[1], renk: '#123456' },
+      { id: 'o:p3', tur: 'v40', v40Bicim: 'listende', konum: DURAKLAR[2], renk: '#123456' },
+      { id: 'otel', tur: 'v40', v40Bicim: 'otel', konum: OTEL, renk: '#123456' },
+      { id: 'ba:merkez', tur: 'v40', v40Bicim: 'bolgeAdi', konum: OTEL, renk: '#123456' },
+      { id: 'a:p4', tur: 'v40', v40Bicim: 'pin', konum: OTEL, renk: '#123456' },
+    ];
+    const { getByTestId, queryAllByTestId } = render(<Harita merkez={DURAKLAR[0]} zoom={14} pinler={pinler} />);
+    expect(getByTestId('harita-oneri-pin-p1')).toBeTruthy();
+    expect(getByTestId('harita-oneri-nokta-p2')).toBeTruthy();
+    expect(getByTestId('harita-oneri-listende-p3')).toBeTruthy();
+    expect(queryAllByTestId(/^harita-oneri-/)).toHaveLength(3);
+    expect(queryAllByTestId('harita-pin')).toHaveLength(0);
+  });
+});
