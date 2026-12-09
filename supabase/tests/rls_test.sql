@@ -8572,11 +8572,46 @@ select pg_temp.as_user(:K3);
 do $$
 declare o jsonb := public.profil_ozeti('89510000-0000-4000-8000-0000000000a1');
 begin
+  -- Null özet kapak şehrini de taşımaz; ayrı bir "kapak_sehir yok" assert'i burada her zaman geçerdi (#1244 KK1).
   assert o is null, '#1234 KK3: ortak gezisi olmayan kullanıcı açık haritada da profil özeti almaz: ' || o::text;
-  assert position('kapak_sehir' in coalesce(o::text, '')) = 0
-    and position('89510000-0000-4000-8000-0000000000c4' in coalesce(o::text, '')) = 0,
-    '#1234 KK3: yabancıya kapak şehri ve şehir kimliği dönmez: ' || coalesce(o::text, 'null');
 end $$;
+-- #1244 KK1: yabancının boş olmayan yanıtlarda da K1'in kapak şehrini görmediği ayrı durum. K3, K2 ile (K1 olmadan) bir
+-- gezi yapar; böylece K2'nin profil özetini (null değil) ve K2'nin paylaşımıyla dolu bir Arkadaşlar akışını alır. K1'in
+-- paylaşımları açık ve akışta, K2'nin Ankara gezisinde K1 de var; yine de K3 ikisinde de K1'in Abant gezisini, kapak şehrini
+-- ve şehir kimliğini görmez, K1'in kendi paylaşımı akışa düşmez.
+reset role;
+select map_visibility as k2_harita from public.profiles where id = :K2 \gset
+update public.profiles set map_visibility = 'everyone' where id = :K2;
+insert into public.trips (id, owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date) values
+  ('89510000-0000-4000-8000-000000000004', :K3, 'ChIJ-8951-izmir', 'İzmir', 'TR', 38.42, 27.14, 'Europe/Istanbul', current_date - 15, current_date - 14);
+insert into public.members (trip_id, user_id, display_name) values ('89510000-0000-4000-8000-000000000004', :K2, 'Lale');
+set role authenticated;
+select pg_temp.as_user(:K2);
+insert into public.gezi_paylasim (trip_id) values ('89510000-0000-4000-8000-000000000001');
+select pg_temp.as_user(:K3);
+do $$
+declare
+  o jsonb := public.profil_ozeti('89510000-0000-4000-8000-0000000000b2');
+  a text := (select coalesce(json_agg(x)::text, '[]') from public.arkadas_paylasimlari() x);
+begin
+  assert o is not null and not (o ->> 'kendi')::boolean and (o ->> 'harita_acik')::boolean
+         and exists (select 1 from jsonb_array_elements(o -> 'geziler') g where g ->> 'sehir' = 'Ankara'),
+    '#1244 KK1: yol arkadaşı K2''nin özeti dolu (K1''li Ankara gezisi var): ' || coalesce(o::text, 'null');
+  assert position('89510000-0000-4000-8000-0000000000c4' in o::text) = 0 and position('Abant' in o::text) = 0,
+    '#1244 KK1: dolu özette K1''in Abant gezisi ve kapak şehri yok: ' || o::text;
+  assert exists (select 1 from public.arkadas_paylasimlari() x
+                  where x.paylasan = '89510000-0000-4000-8000-0000000000b2' and x.sehir = 'Ankara'),
+    '#1244 KK1: K3''ün akışı dolu (K2''nin paylaşımı): ' || a;
+  assert not exists (select 1 from public.arkadas_paylasimlari() x
+                      where x.paylasan = '89510000-0000-4000-8000-0000000000a1'
+                         or x.kapak_sehir = '89510000-0000-4000-8000-0000000000c4'),
+    '#1244 KK1: dolu akışta K1''in paylaşımı ve kapak şehri yok: ' || a;
+end $$;
+reset role;
+delete from public.gezi_paylasim where trip_id = '89510000-0000-4000-8000-000000000001';
+delete from public.trips where id = '89510000-0000-4000-8000-000000000004';
+update public.profiles set map_visibility = :'k2_harita' where id = :K2;
+set role authenticated;
 -- Aynı ayarda ortak gezisi olan K2 şehir kimliğini alır: yukarıdaki null harita ayarından değil, ortak gezi kuralından.
 select pg_temp.as_user(:K2);
 do $$ begin
