@@ -40,6 +40,7 @@ import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
 import { Foto } from '@/components/ui/Foto';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
+import { SolanPerde, useSekmePerdesi } from '@/components/ui/sekmePerdesi';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import { googleYazarBaglantisi } from '@/features/icerik/kapakAtfi';
 import { useKonum } from '@/features/konum/useKonum';
@@ -63,7 +64,8 @@ import { erisimOdagi } from '@/lib/erisimOdagi';
 import { yolTarifiHedefi } from '@/lib/konum';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { saatEkli, saatNoktali } from '@/lib/zaman';
-import { anaV5, haritaV32, haritaV37, haritaV39, haritaV40, renk, yazi, yerEkleV18 } from '@/theme';
+import { SURE } from '@/ui/hareket';
+import { anaV5, haritaV32, haritaV37, haritaV39, haritaV40, renk, ustAlanV40, yazi, yerEkleV18 } from '@/theme';
 
 import { DigerYerlerBolumu, type DigerDurumu } from './DigerYerler';
 import { useKayanKonum } from './kayanKonum';
@@ -957,6 +959,23 @@ export function HaritaListe(p: Props) {
   // açılış kadrajına) gider — hapa dokunmakla aynı yol (`hapBas`).
   const seciciSatirlari = useMemo(() => (v40Ust && ilAdi ? bolgeSeciciSatirlari({ haplar, bolgeler, ilAdi, listede }) : null), [v40Ust, ilAdi, haplar, bolgeler, listede]);
   const seciciKapat = useCallback(() => setSeciciAcik(false), [setSeciciAcik]);
+  // #1307 KK3: seçici kapanınca (✕, perde, geri / Esc, satır seçimi) ekran okuyucu odağı bölge hapına döner — Modal'ın kapanış
+  // solması bittikten sonra (web'de Modal odağı açan öğeye kendisi de döndürür; hap kurulu kaldığı için aynı öğe).
+  const hapRef = useRef<View>(null);
+  const seciciAcildi = useRef(false);
+  useEffect(() => {
+    if (seciciAcik) {
+      seciciAcildi.current = true;
+      return;
+    }
+    if (!seciciAcildi.current) return;
+    seciciAcildi.current = false;
+    const zaman = setTimeout(() => {
+      if (Platform.OS === 'web') (hapRef.current as unknown as { focus?: () => void } | null)?.focus?.();
+      else erisimOdagi(hapRef.current);
+    }, SURE.kapanis + 50);
+    return () => clearTimeout(zaman);
+  }, [seciciAcik]);
   const bolgeSec = (b: BolgeSeciciSatiri) => {
     setSeciciAcik(false);
     hapBas(b.id, b.noktalar);
@@ -967,11 +986,14 @@ export function HaritaListe(p: Props) {
   const hapBolgeAdi = hapBolgeHam ? v40BolgeAdi(hapBolgeHam, ilAdi ?? '') : null;
   const v40UstAlan: V40UstAlan = {
     aramaMetni: v40AramaMetni(hapBolgeAdi ?? ilAdi ?? ''),
-    bolgeHapi: v40Ust ? <BolgeHapi ad={hapBolgeAdi ?? t('kesfet.v40.secici.tum', { il: ilAdi ?? '' })} acik={seciciAcik} onPress={() => setSeciciAcik((a) => !a)} /> : null,
+    bolgeHapi: v40Ust ? <BolgeHapi ref={hapRef} ad={hapBolgeAdi ?? t('kesfet.v40.secici.tum', { il: ilAdi ?? '' })} acik={seciciAcik} onPress={() => setSeciciAcik((a) => !a)} /> : null,
     cipler: v40Ust && kategoriler ? <KategoriCipleri kategoriler={v40CipSirasi(kategoriler)} secili={kategori} onSec={onKategori} /> : null,
   };
   // #1300 KK3: seçici açıkken perdenin örttüğü katmanlar (harita, liste sayfası) Android ekran okuyucusundan gizlenir.
   const arkaGizli = v40Ust && seciciAcik && !!seciciSatirlari;
+  // #1307 KK1: seçici açıkken Gece %32 perdesi sekme çubuğunu da örter (sekme düzeni çizer; düzen dışında bir şey yapmaz).
+  const seciciPerdesi = arkaGizli ? ustAlanV40.perde : null;
+  useSekmePerdesi(seciciPerdesi);
   // Kadraj yüzen üst alanın (arama + bölge hapları) altına: ölçülen yükseklik üst paya eklenir (ölçü yoksa istek olduğu gibi).
   const haritaSigdirme = useMemo(() => (sigdirme && ustH > 0 ? { ...sigdirme, ust: sigdirme.ust + ustH } : sigdirme), [sigdirme, ustH]);
 
@@ -1079,8 +1101,11 @@ export function HaritaListe(p: Props) {
         govde={govde}
         erisimGizli={arkaGizli}
       />
-      {v40Ust && seciciAcik && seciciSatirlari ? (
-        <BolgeSeciciSayfa tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={elle ? null : seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
+      {/* #1307 KK1: perde kanvastaki sırayla — haritanın ve liste sayfasının üstünde, üst alanın (`yuzenSecici`) altında. Sayfa
+          ve dokunma katmanı ekran düzeyindeki Modal'da (`BolgeSeciciSayfa`); sekme çubuğundaki perde `useSekmePerdesi` ile. */}
+      {v40Ust ? <SolanPerde renk={seciciPerdesi} style={s.seciciPerdesi} testID="v40-secici-ekran-perdesi" /> : null}
+      {v40Ust && seciciSatirlari ? (
+        <BolgeSeciciSayfa acik={seciciAcik} tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={elle ? null : seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
       ) : null}
     </View>
   );
@@ -1566,6 +1591,8 @@ const s = StyleSheet.create({
   yuzen: { position: 'absolute', left: 0, right: 0, top: 0, zIndex: 5, elevation: 5 },
   // #1285 KK8a: seçici açıkken üst alan perdenin üstünde (hap Lacivert görünür).
   yuzenSecici: { zIndex: 17, elevation: 17 },
+  // #1307: seçicinin ekrandaki perdesi (Gece %32) — harita ve liste sayfasının üstünde, üst alanın altında.
+  seciciPerdesi: { zIndex: 16, elevation: 16 },
   hapKaydir: { flexGrow: 0, flexShrink: 0 },
   // Gölge kesilmesin diye satırın altında 6 pt pay.
   hapSatir: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6, gap: 8 },
