@@ -101,6 +101,14 @@ describe('#181 KK6 gün kartları', () => {
     ]);
   });
 
+  it('#1256: tür kaynağı verilirse adı bilinmeyen günün teması ondan (il listesindeki kategori; tipi boş yer "Mekan" değil)', () => {
+    const bos = [mekan('m1', 'museum'), { ...mekan('m2', 'restaurant'), primary_type: null }];
+    const d = [durak('d1', 'g1', 'm2', 'a0'), durak('d2', 'g1', 'm1', 'a1')];
+    const tur = (m: { place_id: string; primary_type: string | null }) => (m.place_id === 'p-m2' ? 'Doğa' : 'Müze');
+    expect(gunKartlari({ gunler: [gun(1, '2026-10-16')], duraklar: d, mekanlar: bos, tempolar, ad: () => null, tur })[0].tema).toBe('Doğa · Müze');
+    expect(mekanAdi(bos[1], () => null, tur)).toBe('Doğa');
+  });
+
   it('adı bilinmeyen mekan kategoriyle anılır', () => {
     expect(mekanAdi(mekan('m1', 'museum'), () => null)).toBe('Müze');
     expect(mekanAdi(mekan('m1', 'museum'), () => 'Eti Müzesi')).toBe('Eti Müzesi');

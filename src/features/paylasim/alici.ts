@@ -7,16 +7,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
+import { durakTuru } from '@/features/icerik/ilOnerileri';
 import { hafifOnbellek } from '@/features/yerler/api';
 import { HAFIF_OMUR_MS } from '@/features/yerler/hafifOnbellek';
 import { t } from '@/i18n';
 import { erkenOzetiAl } from '@/lib/erkenOzet';
-import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
+import { sureMetni } from '@/lib/kategori';
 import { supabase } from '@/lib/supabase';
 
 export type PaylasimDuragi = {
   ad: string | null;
   tur: string | null;
+  /** #1256: durak il listesindeyse (#401) listedeki kategori ('doga'); tür adı önce bundan. */
+  kategori?: string | null;
   dakika: number | null;
   lat: number | null;
   lng: number | null;
@@ -113,7 +116,8 @@ export { aliciBasligi } from './baslik';
  * alıcıda places-light'tan, yalnız bellekte) adlı satırla aynı biçimde gösterilir; yoksa (KK4) "Durak 3" / "Kafe" kalır.
  */
 export function durakSatiri(d: PaylasimDuragi, sira: number, canliAd?: string | null): { ust: string; alt: string } {
-  const tur = kategoriEtiketi(d.tur);
+  // #1256: il listesinden eklenen durağın tipi boş; listedeki kategori ("Doğa") yoksa "Mekan" yazıyordu.
+  const tur = durakTuru(d.tur, d.kategori);
   const ad = d.ad || canliAd;
   if (ad) return { ust: ad, alt: d.dakika ? `${tur} · ${sureMetni(d.dakika)}` : tur };
   return { ust: t('paylasim.durakNo', { n: sira }), alt: tur };

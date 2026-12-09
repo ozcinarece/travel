@@ -248,4 +248,11 @@ describe('durakSatiri', () => {
     expect(durakSatiri({ ad: 'Kurşunlu', tur: 'museum', dakika: 45, lat: null, lng: null }, 1)).toEqual({ ust: 'Kurşunlu', alt: 'Müze · 45 dk' });
     expect(durakSatiri({ ad: null, tur: 'cafe', dakika: 60, lat: null, lng: null }, 3)).toEqual({ ust: 'Durak 3', alt: 'Kafe' });
   });
+
+  it('#1256: il listesinden eklenen durak (tipi boş) listedeki kategoriyle anılır, "Mekan" değil', () => {
+    expect(durakSatiri({ ad: null, tur: null, kategori: 'doga', dakika: 45, lat: null, lng: null }, 2)).toEqual({ ust: 'Durak 2', alt: 'Doğa' });
+    expect(durakSatiri({ ad: 'Abant Gölü', tur: null, kategori: 'doga', dakika: 45, lat: null, lng: null }, 1)).toEqual({ ust: 'Abant Gölü', alt: 'Doğa · 45 dk' });
+    // Listede değilse (eski özet: anahtar yok) birincil tipin etiketi.
+    expect(durakSatiri({ ad: null, tur: 'museum', kategori: null, dakika: 45, lat: null, lng: null }, 1).alt).toBe('Müze');
+  });
 });

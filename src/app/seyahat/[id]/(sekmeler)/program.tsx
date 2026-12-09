@@ -463,8 +463,14 @@ function ProgramSekmesi({
   useSaatOnbellegi(!harita);
   const periyotlari = (m: Mekan) => (yerler.data?.[m.place_id] ?? hafifOnbellek.oku(m.place_id, ['saat']))?.periyotlar;
   // #182 KK7: listede ad kaynağı (istek yok): harita açıldıysa places-light cevabı, değilse DB / oturum önbelleği, yoksa kategori.
-  const bilinen = useBilinenMekanlar(useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]));
-  const adGoster = (m: Mekan) => yerler.data?.[m.place_id]?.ad ?? bilinen.ad(m) ?? kategoriEtiketi(m.primary_type);
+  const sehirler = useSehirler();
+  const sehir = sehirEslestir(sehirler.data, { ad: seyahat.city_label, lat: seyahat.lat, lng: seyahat.lng });
+  // #532 KK3: "Akşam için yakında" — il listesi (#401) de aday kaynağı (kendi veritabanımız). #1256: listeden eklenen durağın adı
+  // ve türü de buradan (Yer ekle kartındaki ad ve kategori).
+  const ilYerleri = useIlYerleri(ilEslesmesi(sehir, seyahat.city_label));
+  const bilinen = useBilinenMekanlar(useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]), false, ilYerleri.data);
+  // #1256: bizim içeriğimizdeki ad (rehber yeri, il listesi) Google adından önce; kartta ve listede görülen adla aynı.
+  const adGoster = (m: Mekan) => bilinen.icerikAdi(m.place_id) ?? yerler.data?.[m.place_id]?.ad ?? bilinen.ad(m) ?? bilinen.tur(m);
   const adi = (durakId: string) => {
     const d = duraklar.find((x) => x.id === durakId);
     const m = d ? mekanIle.get(d.place_ref) : undefined;
@@ -895,9 +901,15 @@ function ProgramSekmesi({
   // #99 KK1: seçili günün durak kartları (otel yok); açık kart durak silinince/taşınınca kendiliğinden kapanır (türetilmiş).
   // #168 KK3: Açık / Kapalı varış anında, o günün hafta günüyle (tarihsiz günde gösterilmez).
   const kartHaftaGunu = gun?.date ? googleGunu(haftaGunu(gun.date)) : null;
+  // #1256: kartta da bizim içeriğimizdeki ad (il listesi, rehber) Google adından önce; tür il listesindeki kategori.
+  const { icerikAdi, tur: durakTuruAdi } = bilinen;
   const kartlar = useMemo(
-    () => kartListesi({ gunDurak, mekanIle, adlar: yerler.data, satirlar, haftaGunu: kartHaftaGunu }),
-    [gunDurak, mekanIle, yerler.data, satirlar, kartHaftaGunu],
+    () =>
+      kartListesi({ gunDurak, mekanIle, adlar: yerler.data, satirlar, haftaGunu: kartHaftaGunu }).map((k) => {
+        const m = mekanIle.get(k.mekanId);
+        return m ? { ...k, ad: icerikAdi(k.placeId) ?? k.ad, kategori: durakTuruAdi(m, yerler.data?.[k.placeId]?.primary_type ?? m.primary_type) } : k;
+      }),
+    [gunDurak, mekanIle, yerler.data, satirlar, kartHaftaGunu, icerikAdi, durakTuruAdi],
   );
   const acikKart = kartDurakId ? kartlar.find((k) => k.durakId === kartDurakId) : undefined;
   // #310 (kanvas `Harita_GeziGunu`): gezi gününde (seçili gün bugün) alt kart hep SIRADAKİ (ya da buradasın) durağı gösterir —
@@ -1115,13 +1127,14 @@ function ProgramSekmesi({
     // Bacak kimliği = çift (önceki nokta → bu durak); geçilen bacakta seçici açılmaz (KK5).
     const oncekiKey = oncekiAnahtarlar[i];
     const bacakId = !atlandi && m && oncekiKey && !(prog?.bugun && x.durum === 'gecildi') ? bacakAnahtari(oncekiKey, m.place_id) : undefined;
-    const kategori = kategoriEtiketi(yerler.data?.[m?.place_id ?? '']?.primary_type ?? m?.primary_type ?? null);
+    // #1256: il listesindeki yerde listedeki kategori ("Doğa"); değilse birincil tipin etiketi.
+    const kategori = m ? bilinen.tur(m, yerler.data?.[m.place_id]?.primary_type ?? m.primary_type) : kategoriEtiketi(null);
     const y = x.yuruyus;
     // #140 KK2: yeni çiftin süresi henüz yoksa hapta "hesaplanıyor…" (saatler o arada kuş uçuşu kestirimiyle akar).
     const hesaplaniyor = !!y && y.kestirim && (y.mod === 'taksi' ? verisi.matrisYukleniyor || verisi.rotaYukleniyor : verisi.matrisYukleniyor);
     return {
       id: x.durak.id,
-      ad: (m && yerler.data?.[m.place_id]?.ad) || '…',
+      ad: (m && (bilinen.icerikAdi(m.place_id) ?? yerler.data?.[m.place_id]?.ad)) || '…',
       saat: atlandi ? null : dakikaSaat(x.varisDk),
       alt: atlandi ? t('program.atlandi') : t('program.liste.satirAlt', { kategori, sure: sureMetni(d?.minutes ?? 0), saat: saatEkli(dakikaSaat(x.ayrilisDk), 'yonelme') }),
       // #1088 KK4: uyarılı satırda önce tür kısalır.
@@ -1434,13 +1447,9 @@ function ProgramSekmesi({
   }
 
   // ---------------------------------------------------------------- #182 Plan listesi (kanvas 24)
-  const sehirler = useSehirler();
-  const sehir = sehirEslestir(sehirler.data, { ad: seyahat.city_label, lat: seyahat.lat, lng: seyahat.lng });
   const sehirYerleri = useSehirYerleri(sehir?.id);
   // #895 KK2: Plan hazır kapağı kartlarla aynı kuraldan (taslak şehrin BO kapağı dahil).
   const sehirKapaklari = useSehirKapaklari();
-  // #532 KK3: "Akşam için yakında" — il listesi (#401) de aday kaynağı (kendi veritabanımız).
-  const ilYerleri = useIlYerleri(ilEslesmesi(sehir, seyahat.city_label));
   const guneEkleKanca = useGuneEkle(seyahat.id);
   const [aksamEklenenler, setAksamEklenenler] = useState<Set<string>>(() => new Set());
   // #536 inceleme 5: çevrimdışıyken akşam satırlarının + düğmesi pasif.
@@ -1450,7 +1459,7 @@ function ProgramSekmesi({
   const nedenSurumu = useNedenBuGunSurumu();
   const bilinenAd = (mekanId: string) => {
     const m = mekanIle.get(mekanId);
-    return m ? (yerler.data?.[m.place_id]?.ad ?? bilinen.ad(m) ?? null) : null;
+    return m ? (bilinen.icerikAdi(m.place_id) ?? yerler.data?.[m.place_id]?.ad ?? bilinen.ad(m) ?? null) : null;
   };
   // #534 KK5: durak satırı — saat sütunu (varış), gün renginde numara (gezildiyse yeşil ✓), alt satır "tür · süre" (gezildiyse
   // "· gezildi"). KK6: bacak "süre · mesafe", yürüme ya da araç ikonu.
@@ -1465,7 +1474,8 @@ function ProgramSekmesi({
     const gecildi = !!prog?.bugun && r.durum === 'gecildi';
     const atlandi = r.numara === null;
     // #554 KK2: atlanan durakta "· atlandı" yok; sağdaki "Atlandı" hapı söyler.
-    const altTur = adBilinen ? kategoriEtiketi(r.mekan.primary_type) : null;
+    // #1256: il listesinden eklenen yerde listedeki kategori ("Doğa"); tipi boş olduğu için "Mekan" yazıyordu.
+    const altTur = adBilinen ? bilinen.tur(r.mekan) : null;
     const alt = [altTur, sureMetni(r.durak.minutes), gecildi ? t('plan.gezildi') : null]
       .filter(Boolean)
       .join(' · ');

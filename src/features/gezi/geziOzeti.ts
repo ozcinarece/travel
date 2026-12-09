@@ -52,10 +52,13 @@ export function gunTarihi(g: Pick<Gun, 'date' | 'index'>): string {
 
 /** Ad kaynağı: DB (bizim içerik) ya da oturumdaki önbellek; bilinmiyorsa null (istek atılmaz). */
 export type AdKaynagi = (mekan: Pick<Mekan, 'place_id'>) => string | null;
+/** #1256: durağın tür adı; verilmezse birincil tipin etiketi (il listesindeki kategori için `useBilinenMekanlar().tur`). */
+export type TurKaynagi = (mekan: Pick<Mekan, 'place_id' | 'primary_type'>) => string;
+const tipEtiketi: TurKaynagi = (m) => kategoriEtiketi(m.primary_type);
 
 /** Adı bilinmeyen mekanda ad yerine kategori ("Müze"). */
-export function mekanAdi(m: Pick<Mekan, 'place_id' | 'primary_type'>, ad: AdKaynagi): string {
-  return ad(m) ?? kategoriEtiketi(m.primary_type);
+export function mekanAdi(m: Pick<Mekan, 'place_id' | 'primary_type'>, ad: AdKaynagi, tur: TurKaynagi = tipEtiketi): string {
+  return ad(m) ?? tur(m);
 }
 
 export type GunKarti = {
@@ -72,7 +75,8 @@ export type GunKarti = {
 const sirayla = (a: Durak, b: Durak) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0);
 
 /** KK6: yatay gün kartları — gün rengi, gün adı, tema, durak sayısı, saat aralığı (tempo hesabından; istek yok). */
-export function gunKartlari(p: { gunler: Gun[]; duraklar: Durak[]; mekanlar: Mekan[]; tempolar: Map<string, TempoSonucu>; ad: AdKaynagi }): GunKarti[] {
+export function gunKartlari(p: { gunler: Gun[]; duraklar: Durak[]; mekanlar: Mekan[]; tempolar: Map<string, TempoSonucu>; ad: AdKaynagi; tur?: TurKaynagi }): GunKarti[] {
+  const tur = p.tur ?? tipEtiketi;
   const mekanIle = new Map(p.mekanlar.map((m) => [m.id, m]));
   return [...p.gunler]
     .sort((a, b) => a.index - b.index)
@@ -84,7 +88,7 @@ export function gunKartlari(p: { gunler: Gun[]; duraklar: Durak[]; mekanlar: Mek
         .filter((m): m is Mekan => !!m);
       const tp = p.tempolar.get(g.id);
       const ilkAd = gunun.map((m) => p.ad(m)).find((x): x is string => !!x);
-      const kategoriler = [...new Set(gunun.map((m) => kategoriEtiketi(m.primary_type)))].slice(0, 2);
+      const kategoriler = [...new Set(gunun.map((m) => tur(m)))].slice(0, 2);
       return {
         gun: g,
         renk: gunRengi(g.index),
