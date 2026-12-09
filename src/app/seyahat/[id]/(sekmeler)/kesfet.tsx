@@ -104,13 +104,13 @@ function Kesfet({
 }) {
   const mekanlar = useMekanlar(seyahat.id);
   // #1285 KK10: yer kartındaki "Gruba sor" — sohbete yer kartı (mevcut `mekan` mesajı, yalnız `place_id`) ve sohbete geçiş.
-  const mesajGonder = useMesajGonder(seyahat.id);
-  // Gruba sor gönderilemezse mevcut kısa bildirim (gün bildirimi; aşağıda tanımlı — ref ile).
-  const setGunBildirimiRef = useRef<(m: string | null) => void>(() => undefined);
+  // #1291 KK1: gönderilemezse hata sohbette görünür (balon "Gönderilemedi · Tekrar dene" olur); Keşfet'te bildirim yok (kullanıcı
+  // sohbete geçmiştir, döndüğünde bayat bildirim görmez).
+  const mesajGonder = useMesajGonder(seyahat.id, { hatadaBalonKalir: true });
   const { mutate: mesajGonderMutate } = mesajGonder;
   const grubaSor = useCallback(
     (placeId: string) => {
-      mesajGonderMutate({ tur: 'mekan', place_id: placeId }, { onError: () => setGunBildirimiRef.current(t('sohbet.gonderilemedi')) });
+      mesajGonderMutate({ tur: 'mekan', place_id: placeId });
       router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/sohbet', params: { id: seyahat.id } });
     },
     [mesajGonderMutate, seyahat.id],
@@ -194,13 +194,9 @@ function Kesfet({
   const [gunBildirimi, setGunBildirimiDurum] = useState<{ metin: string; sayac: number } | null>(null);
   const gunBildirimiSayaci = useRef(0);
   const setGunBildirimi = useCallback((metin: string | null) => {
-    // (Gruba sor hata bildirimi bu işlevi ref'ten çağırır.)
     if (metin) gunBildirimiSayaci.current += 1;
     setGunBildirimiDurum(metin ? { metin, sayac: gunBildirimiSayaci.current } : null);
   }, []);
-  useEffect(() => {
-    setGunBildirimiRef.current = setGunBildirimi;
-  }, [setGunBildirimi]);
   const gunBildirimiMetni = gunBildirimi?.metin ?? null;
   const gunBildirimiOlayi = gunBildirimi?.sayac ?? 0;
   useEffect(() => {

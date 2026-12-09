@@ -197,17 +197,23 @@ describe('#1285 KK4: ad önceliği, hiçbir şey üst üste binmez, yakınlaşt�
           // Zorunlu adlılar (seçili, otel, listende) birbirine binebilir; başka hiçbir şeye bir şey binmez.
           if (zorunlu(a.p) && zorunlu(b.p)) continue;
           const binen = a.k.some((x) => b.k.some((y) => cakisir(x, y)));
-          // Aşırı kalabalıkta (ölçek 1600: ~130 yer ~50 pt içinde) 36 pt içinde boş yer kalmayan nokta zorunlu adın altında kalabilir;
-          // bunlar sayılır ve noktaların %5'ini geçemez. Diğer ölçeklerde hiç olmaz.
+          // Kalabalıkta 20 pt içinde boş yer kalmayan nokta zorunlu adın (seçili, otel, listende) altında kalabilir (#1291 KK4: kayma
+          // en çok 20 pt; yer yoksa nokta yerinde, altta çizilir; önceden 36 pt'ye kadar kayıyordu). Öneri adlarına hiç binmez.
           const nokta = a.p.v40Bicim === 'nokta' ? a : b.p.v40Bicim === 'nokta' ? b : null;
-          if (binen && olcek === 1600 && nokta && zorunlu((nokta === a ? b : a).p)) {
+          if (binen && nokta && zorunlu((nokta === a ? b : a).p)) {
             kalabalik.add(nokta.p.id);
             continue;
           }
           if (binen) throw new Error(`ölçek ${olcek}: ${a.p.id} (${a.p.v40Bicim}) ile ${b.p.id} (${b.p.v40Bicim}) üst üste`);
         }
       }
-      expect(kalabalik.size).toBeLessThanOrEqual(Math.ceil(0.05 * sonuc.filter((p) => p.v40Bicim === 'nokta').length));
+      // #1291 KK4: zorunlu adın altında kalan nokta kaydırılmamıştır (gerçek konumunda) ve ad / pinlerin altında çizilir.
+      const ilk = new Map(pinler.map((p) => [p.id, p.konum] as const));
+      for (const id of kalabalik) {
+        const n = bul(sonuc, id);
+        expect(n.konum).toEqual(ilk.get(id));
+        expect(pinZ(n)).toBeLessThan(pinZ(bul(sonuc, 'otel:1')));
+      }
     }
   });
 

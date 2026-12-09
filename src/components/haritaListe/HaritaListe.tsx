@@ -51,7 +51,7 @@ import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from
 import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
-import { bolgeAdiPinleri, bolgeSeciciSatirlari, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40eCevir, v40Gorunumu, v40OneriPini, v40Yerlesim, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
+import { bolgeAdiPinleri, bolgeSeciciSatirlari, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40eCevir, v40Gorunumu, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
 import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
@@ -877,7 +877,7 @@ export function HaritaListe(p: Props) {
   const sayfaKarti = useMemo(
     () =>
       kartYer && kartAcik
-        ? { icerik: <YerKarti33 yer={kartYer} kategori={kartYer.kategoriAdi} uzaklik={satirAltMetni(null, kartYer, otel, merkez)} enSevilen={enSevilenIdleri.has(kartYer.place_id)} onGrubaSor={grubaSor ? () => grubaSor(kartYer.place_id) : null} tz={tz} listede={listede(kartYer.place_id)} mesgul={kartMesgul} ekleEtiketi={kartEkleEtiketi} onEkle={() => {
+        ? { icerik: <YerKarti33 yer={kartYer} kategori={kartYer.kategoriAdi} uzaklik={satirAltMetni(null, kartYer, otel, merkez)} yolReferansi={otel ?? merkez} enSevilen={enSevilenIdleri.has(kartYer.place_id)} onGrubaSor={grubaSor ? () => grubaSor(kartYer.place_id) : null} tz={tz} listede={listede(kartYer.place_id)} mesgul={kartMesgul} ekleEtiketi={kartEkleEtiketi} onEkle={() => {
           const ekleniyor = !listede(kartYer.place_id);
           satirDegistir(kartYer);
           // #909 KK5 ile aynı: "+ Ekle" sonrası kart kapanır, yer tikli pin olur ("Hangi güne koyalım?" bildirimi görünür kalır).
@@ -886,7 +886,7 @@ export function HaritaListe(p: Props) {
         : googleYer && googleVeri && haritadan
           ? // #909 KK3–KK5: Google yerinin kartı — v33 kartıyla aynı bileşen; listedeyse "✓ Eklendi" (KK4); "+ Ekle" sonrası kapanır.
             // #985 KK-ek2: cevabın geldiği karede bekleyen eylem henüz yapılmadı (efektte yapılır) — o karede de Ekle / Ayrıntı meşgul.
-            { icerik: <YerKarti33 yer={googleYer} kategori={googleYer.kategoriAdi} uzaklik={satirAltMetni(null, googleYer, otel, merkez)} onGrubaSor={grubaSor ? () => grubaSor(googleYer.place_id) : null} tz={tz} listede={listede(googleYer.place_id)} mesgul={googleMesgul || googleBekleyenEylem === 'ekle'} ayrintiMesgul={googleBekleyenEylem === 'ayrinti'} ekleEtiketi={null} onEkle={() => googleEkle(googleVeri)} onAyrinti={() => haritadan.onAc(googleVeri)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => haritadan.onAc(googleVeri), tahmin: tahmin(googleYer) }
+            { icerik: <YerKarti33 yer={googleYer} kategori={googleYer.kategoriAdi} uzaklik={satirAltMetni(null, googleYer, otel, merkez)} yolReferansi={otel ?? merkez} onGrubaSor={grubaSor ? () => grubaSor(googleYer.place_id) : null} tz={tz} listede={listede(googleYer.place_id)} mesgul={googleMesgul || googleBekleyenEylem === 'ekle'} ayrintiMesgul={googleBekleyenEylem === 'ayrinti'} ekleEtiketi={null} onEkle={() => googleEkle(googleVeri)} onAyrinti={() => haritadan.onAc(googleVeri)} onKapat={kartiKapat} />, onKapat: kartiKapat, onYukari: () => haritadan.onAc(googleVeri), tahmin: tahmin(googleYer) }
           : googleBekleyen && haritadan
             ? // #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): cevap gelmeden aynı kart — alt satırlar gri çizgi (gelmezse
               // mevcut hata metni); Ekle ve Ayrıntı hemen basılır, cevap gelince yapılır.
@@ -1243,10 +1243,13 @@ function KonumumDugmesi33({ onPress, izinYok, yukleniyor }: { onPress: () => voi
  * fotoğrafı — kanvastaki 4 fotoğraf ek Place Photo isteği ister, Ece kararı bekliyor). Kanvasta "Ayrıntı" düğmesi yok: büyük
  * sayfa kartı yukarı çekince ya da ada dokununca açılır. KK9 (v33): açılınca odak ada.
  */
-function YerKarti33({ yer, kategori, uzaklik, enSevilen = false, tz, listede, mesgul, ekleEtiketi, bekliyor = false, hataMetni = null, ayrintiMesgul = false, onEkle, onAyrinti, onKapat, onGrubaSor }: { yer: HaritaListeYeri; kategori: string; uzaklik: string; enSevilen?: boolean; tz?: string; listede: boolean; mesgul: boolean; ekleEtiketi: string | null; bekliyor?: boolean; hataMetni?: string | null; ayrintiMesgul?: boolean; onEkle: () => void; onAyrinti: () => void; onKapat: () => void; onGrubaSor?: (() => void) | null }) {
+function YerKarti33({ yer, kategori, uzaklik, yolReferansi = null, enSevilen = false, tz, listede, mesgul, ekleEtiketi, bekliyor = false, hataMetni = null, ayrintiMesgul = false, onEkle, onAyrinti, onKapat, onGrubaSor }: { yer: HaritaListeYeri; kategori: string; uzaklik: string; /** #1291 KK2: uzaklık metnindeki nokta (otel, yoksa merkez); yol tarifi modu buradan. */ yolReferansi?: Konum | null; enSevilen?: boolean; tz?: string; listede: boolean; mesgul: boolean; ekleEtiketi: string | null; bekliyor?: boolean; hataMetni?: string | null; ayrintiMesgul?: boolean; onEkle: () => void; onAyrinti: () => void; onKapat: () => void; onGrubaSor?: (() => void) | null }) {
   const tam = useTamYer(yer.place_id, tz);
   const acik = acikDurumu(tam.data);
-  const adRef = useRef<Text>(null);
+  // #1291 KK3: ad düğmesi (ekran okuyucuda tek öğe) odaklanır.
+  const adRef = useRef<View>(null);
+  // #1291 KK5: "+ Ekle" çipinin normal genişliği; meşgulken (çark) çip daralmasın diye `minWidth`.
+  const [ekleGenisligi, setEkleGenisligi] = useState<number | null>(null);
   useEffect(() => {
     // Kart sayfası oturunca odak ada (KK9); her yeni yerde yeniden.
     const zaman = setTimeout(() => erisimOdagi(adRef.current as never), 350);
@@ -1276,10 +1279,12 @@ function YerKarti33({ yer, kategori, uzaklik, enSevilen = false, tz, listede, me
   const gezme = gezmeSuresiMetni(tam.data?.primary_type ?? yer.primary_type ?? null);
   const neden = yer.neden?.trim() || null;
   const konumlu = typeof yer.lat === 'number' && typeof yer.lng === 'number';
-  // Yol tarifi: uygulamanın diğer ekranlarındaki Google Haritalar derin linki (yürüyüş; yeni istek yok).
+  // Yol tarifi: uygulamanın diğer ekranlarındaki Google Haritalar derin linki (yeni istek yok). #1291 KK2: mod Plan ve Gezi'deki
+  // bacak kuralıyla (yürüme 40 dk'yı aşarsa araba).
   const yolTarifi = () => {
     if (typeof yer.lat !== 'number' || typeof yer.lng !== 'number') return;
-    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${yolTarifiHedefi({ lat: yer.lat, lng: yer.lng }, yer.ad)}&destination_place_id=${encodeURIComponent(yer.place_id)}&travelmode=walking`).catch(() => {});
+    const hedef = { lat: yer.lat, lng: yer.lng };
+    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${yolTarifiHedefi(hedef, yer.ad)}&destination_place_id=${encodeURIComponent(yer.place_id)}&travelmode=${yolTarifiModu(yolReferansi, hedef)}`).catch(() => {});
   };
   // Paylaş: sistem paylaşım sayfası — ad + Google Haritalar bağlantısı (yalnız kimlik ve konum; bir yere yazılmaz).
   const paylas = () => {
@@ -1292,20 +1297,16 @@ function YerKarti33({ yer, kategori, uzaklik, enSevilen = false, tz, listede, me
       <View style={s.kartGovde}>
         <View style={s.kartUst}>
           <View style={s.kartMetin}>
-            {/* Ad kendi başlığı (KK9 odağı); ada dokunmak ayrıntıyı açar. Sarmalayıcı ekran okuyucuda öğe değil — ayrıntı başlığın
-                "Ayrıntı" eylemiyle (kanvasta Ayrıntı düğmesi yok). */}
-            <Pressable testID="v33-kart-ayrinti" accessible={false} accessibilityState={{ busy: ayrintiMesgul }} onPress={onAyrinti}>
-              <Text
-                ref={adRef}
-                testID="v33-kart-ad"
-                accessibilityRole="header"
-                accessibilityHint={t('kesfet.v33.ayrintiEtiket', { ad: yer.ad })}
-                accessibilityActions={[{ name: 'ayrinti', label: t('kesfet.v33.ayrinti') }]}
-                onAccessibilityAction={(e) => {
-                  if (e.nativeEvent.actionName === 'ayrinti') onAyrinti();
-                }}
-                style={s.kartAd}
-                numberOfLines={2}>
+            {/* Ada dokunmak ayrıntıyı açar (kanvasta Ayrıntı düğmesi yok). #1291 KK3: ad ekran okuyucuda düğme ("{ad}, ayrıntı");
+                TalkBack / VoiceOver'da çift dokunuş ayrıntıyı açar. KK9 odağı bu düğmede. */}
+            <Pressable
+              ref={adRef}
+              testID="v33-kart-ayrinti"
+              accessibilityRole="button"
+              accessibilityLabel={t('kesfet.v40.ayrintiDugmesi', { ad: yer.ad })}
+              accessibilityState={{ busy: ayrintiMesgul }}
+              onPress={onAyrinti}>
+              <Text testID="v33-kart-ad" style={s.kartAd} numberOfLines={2}>
                 {yer.ad}
               </Text>
             </Pressable>
@@ -1356,7 +1357,11 @@ function YerKarti33({ yer, kategori, uzaklik, enSevilen = false, tz, listede, me
             disabled={mesgul}
             onPress={onEkle}
             hitSlop={{ top: 3, bottom: 3 }}
-            style={({ pressed }) => [s.kartCip, s.kartEkle, listede && s.kartEklendi, pressed && { opacity: 0.85 }]}>
+            onLayout={(e) => {
+              // #1291 KK5: yalnız normal haldeki genişlik saklanır (çarkla daralmış ölçü sınır olmaz).
+              if (!mesgul) setEkleGenisligi(e.nativeEvent.layout.width);
+            }}
+            style={({ pressed }) => [s.kartCip, s.kartEkle, listede && s.kartEklendi, mesgul && ekleGenisligi ? { minWidth: ekleGenisligi, justifyContent: 'center' } : null, pressed && { opacity: 0.85 }]}>
             {mesgul ? (
               <ActivityIndicator size="small" color={renk.metin} />
             ) : (
