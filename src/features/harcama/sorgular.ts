@@ -26,7 +26,7 @@ export function useHarcamalar(seyahatId: string | undefined, secenek: SorguSecen
         .from('harcamalar')
         .select('*, harcama_paylari(user_id, pay_kurus, pay_sayisi)')
         .eq('trip_id', seyahatId!)
-        // #737: `taslak` sütunu (20261228210000) canlıda: veri silen eşi supabase/ertelenen'e taşındıktan sonra (#1163)
+        // #737: `taslak` sütunu (20261228210000) canlıda: veri silen eşi supabase/ertelenen'e taşındıktan sonra (#1167)
         // supabase-migrate'le uygulandı (#1226 KK4). Sütuna süzgeç yok, taslaklar da listede: taslak ayrımı istemcide
         // `taslak?: boolean` alanıyla (alan yoksa kesin: hesap.ts › kesinler); listede "Taslak" etiketi (HarcamaSatiri).
         .order('created_at', { ascending: false });

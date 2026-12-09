@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { ScrollView, Share, StyleSheet } from 'react-native';
+import { AccessibilityInfo, ScrollView, Share, StyleSheet } from 'react-native';
 import type { ReactElement, ReactNode } from 'react';
 
 import { paraMetni } from '@/features/harcama/hesap';
@@ -915,7 +915,7 @@ describe('#1199 Bölüşüm modu ve pay sayıları saklanır (kanvas 25f-B)', ()
 
   it('#1226 KK1: payı "−" ile 0\'a inen kişi seçimden çıkar; kaydet → aç → yine seçili değil', async () => {
     const a = await yeniKaydet('300', 'Pay', (r) => {
-      fireEvent.press(r.getByLabelText('Ayşe payını azalt'));
+      fireEvent.press(r.getByLabelText('Ayşe bölüşümden çıkar'));
       expect(r.getByRole('checkbox', { name: 'Ayşe' }).props.accessibilityState).toMatchObject({ checked: false });
       expect(r.queryByTestId('pay-sayisi-ayse')).toBeNull();
       expect(r.getByTestId('kisi-pay-ayse').props.children).toBe('—');
@@ -932,6 +932,56 @@ describe('#1199 Bölüşüm modu ve pay sayıları saklanır (kanvas 25f-B)', ()
     // Yeniden seçilince 1 paydan başlar.
     fireEvent.press(r.getByRole('checkbox', { name: 'Ayşe' }));
     expect(r.getByTestId('pay-sayisi-ayse').props.children).toBe(1);
+  });
+
+  it('#1239 KK2: pay 1\'de "−" etiketi sonucu söyler ("{ad} bölüşümden çıkar"), pay 2+\'da "{ad} payını azalt"', async () => {
+    await yeniKaydet('300', 'Pay', (r) => {
+      expect(r.getByLabelText('Ayşe bölüşümden çıkar')).toBeTruthy();
+      expect(r.queryByLabelText('Ayşe payını azalt')).toBeNull();
+      fireEvent.press(r.getByLabelText('Ayşe payını artır'));
+      expect(r.getByLabelText('Ayşe payını azalt')).toBeTruthy();
+      expect(r.queryByLabelText('Ayşe bölüşümden çıkar')).toBeNull();
+      fireEvent.press(r.getByLabelText('Ayşe payını azalt'));
+      expect(r.getByTestId('pay-sayisi-ayse').props.children).toBe(1);
+      expect(r.getByLabelText('Ayşe bölüşümden çıkar')).toBeTruthy();
+    });
+  });
+
+  it('#1239 KK1: "−" kişiyi bölüşümden çıkarınca "{ad} bölüşümden çıkarıldı" bir kez duyurulur; pay azaltınca duyuru yok', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    try {
+      await yeniKaydet('300', 'Pay', (r) => {
+        fireEvent.press(r.getByLabelText('Mert payını artır'));
+        duyur.mockClear();
+        fireEvent.press(r.getByLabelText('Mert payını azalt'));
+        expect(duyur).not.toHaveBeenCalledWith(expect.stringContaining('bölüşümden'));
+        fireEvent.press(r.getByLabelText('Ayşe bölüşümden çıkar'));
+        expect(duyur.mock.calls.filter(([m]) => m === 'Ayşe bölüşümden çıkarıldı')).toHaveLength(1);
+        // Yeniden seçip ikinci kez çıkarınca yine duyurulur (olaya bağlı).
+        fireEvent.press(r.getByRole('checkbox', { name: 'Ayşe' }));
+        fireEvent.press(r.getByLabelText('Ayşe bölüşümden çıkar'));
+        expect(duyur.mock.calls.filter(([m]) => m === 'Ayşe bölüşümden çıkarıldı')).toHaveLength(2);
+      });
+    } finally {
+      duyur.mockRestore();
+    }
+  });
+
+  it('#1239 KK3: pay 2\'den aynı karede iki "−" → kişi bölüşümden çıkar (fonksiyonel güncelleme)', async () => {
+    const a = await yeniKaydet('300', 'Pay', (r) => {
+      fireEvent.press(r.getByLabelText('Ayşe payını artır'));
+      const eksi = r.getByLabelText('Ayşe payını azalt');
+      act(() => {
+        fireEvent.press(eksi);
+        fireEvent.press(eksi);
+      });
+      expect(r.getByRole('checkbox', { name: 'Ayşe' }).props.accessibilityState).toMatchObject({ checked: false });
+      expect(r.queryByTestId('pay-sayisi-ayse')).toBeNull();
+    });
+    expect(a.p_paylar).toEqual([
+      { user_id: 'ben', pay_kurus: 15000, pay_sayisi: 1 },
+      { user_id: 'mert', pay_kurus: 15000, pay_sayisi: 1 },
+    ]);
   });
 
   it('KK6: Tutar (eşit tutarlarla bile) kaydedilir → yine "Tutara göre" ve kişi tutarları dolu', async () => {
