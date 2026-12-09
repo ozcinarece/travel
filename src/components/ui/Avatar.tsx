@@ -14,6 +14,8 @@ type Props = {
   harfBoyutu?: number;
   /** #578 (`Profil_v12_*`): baş harf rengi (verilmezse zemine göre Gece ya da beyaz). */
   harfRengi?: string;
+  /** #1234 KK2: tek öğe okunan bir satırın içinde ekran okuyucudan gizli (web dahil: `aria-hidden`). */
+  gizli?: boolean;
 };
 
 /** Açık zeminlerde (Mandalina, Buz, açık mavi) baş harf Gece; koyularda beyaz. */
@@ -36,17 +38,17 @@ export function avatarHarfi(ad: string): string {
 }
 
 /** #136 (kanvas): köşeli yuvarlak kare avatar (köşe ≈ %32), Figtree 800 baş harf; fotoğraf varsa o. Varsayılan zemin Gece. */
-export function Avatar({ ad, url, boyut = 30, arkaPlan = renk.ana, yuvarlak = false, harfBoyutu, harfRengi }: Props) {
+export function Avatar({ ad, url, boyut = 30, arkaPlan = renk.ana, yuvarlak = false, harfBoyutu, harfRengi, gizli }: Props) {
   const kutu = { width: boyut, height: boyut, borderRadius: yuvarlak ? boyut / 2 : Math.round(boyut * 0.32) };
   if (url) {
-    return <Foto source={{ uri: url }} style={kutu} contentFit="cover" accessibilityLabel={ad} />;
+    return <Foto source={{ uri: url }} style={kutu} contentFit="cover" accessibilityLabel={ad} aria-hidden={gizli || undefined} />;
   }
   const harf = avatarHarfi(ad);
   const zemin = arkaPlan.toLowerCase();
   // #290 KK8 (25c · 29c): açık mavi (#C9D2F2) zeminde harf Lacivert (#152A6B).
   const metin = harfRengi ?? (zemin === renk.anaAcik ? renk.ana : ACIK_ZEMINLER.has(zemin) ? renk.metin : renk.zemin);
   return (
-    <View style={[s.kap, kutu, { backgroundColor: arkaPlan }]} accessibilityLabel={ad}>
+    <View style={[s.kap, kutu, { backgroundColor: arkaPlan }]} accessibilityLabel={ad} aria-hidden={gizli || undefined}>
       {/* #298 KK3: kutu sabit boyda; büyük yazı ayarı harfi büyütüp kutudan taşırmasın. Etiket (`ad`) aynı kalır. */}
       <Text maxFontSizeMultiplier={1} style={[s.harf, { fontSize: harfBoyutu ?? harfBoyu(boyut), color: metin }]}>
         {harf}

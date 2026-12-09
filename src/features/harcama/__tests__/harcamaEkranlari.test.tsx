@@ -93,6 +93,8 @@ jest.mock('@/lib/supabase', () => ({
 }));
 
 const IST = 'Europe/Istanbul';
+/** #1234 KK2: tek öğe okunan satırların içindekiler `aria-hidden`; sorgular gizlileri de arar. */
+const GIZLI = { includeHiddenElements: true } as const;
 const pay = (user_id: string, pay_kurus: number) => ({ user_id, pay_kurus });
 const harcama = (id: string, aciklama: string, tl: number, odeyen: string, paylar: { user_id: string; pay_kurus: number }[], created_at: string, kategori = 'yemek') => ({
   id,
@@ -526,10 +528,12 @@ describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
     // KK5: ödeyen düğmesi yok; ad 14/800.
     expect(g.queryByTestId('harcama-odeyen-dugme')).toBeNull();
     expect(g.queryByLabelText(/^Ödeyen: .*, değiştir$/)).toBeNull();
-    const odeyen = g.getByTestId('harcama-odeyen-salt');
+    const odeyen = g.getByTestId('harcama-odeyen-salt', GIZLI);
     expect(stil(odeyen)).not.toHaveProperty('backgroundColor');
-    expect(stil(within(odeyen).getByText('Ayşe'))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold', color: '#0e1430' });
-    expect(stil(within(odeyen).getByText('A'))).toMatchObject({ fontSize: 11 });
+    // #1234 KK2: satır tek öğe okunur; içindekiler (web dahil) aria-hidden, bu yüzden gizliler de aranır.
+    expect(odeyen.props['aria-hidden']).toBe(true);
+    expect(stil(within(odeyen).getByText('Ayşe', GIZLI))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold', color: '#0e1430' });
+    expect(stil(within(odeyen).getByText('A', GIZLI))).toMatchObject({ fontSize: 11 });
     expect(g.getByLabelText('Ödeyen, Ayşe')).toBeTruthy();
     // Alt çubuk yok.
     expect(r.queryByTestId('harcama-alt-cubuk')).toBeNull();
@@ -546,17 +550,19 @@ describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
     const bolusum = g.getByTestId('harcama-bolusum-salt');
     expect(bolusum.props.accessible).toBe(true);
     expect(bolusum.props.accessibilityLabel).toBe('Bölüşüm, Eşit');
-    expect(stil(within(bolusum).getByText('Eşit'))).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_800ExtraBold', color: '#4a5274' });
+    expect(within(bolusum).queryByText('Eşit')).toBeNull();
+    expect(within(bolusum).getByText('Eşit', GIZLI).props['aria-hidden']).toBe(true);
+    expect(stil(within(bolusum).getByText('Eşit', GIZLI))).toMatchObject({ fontSize: 13, fontFamily: 'Figtree_800ExtraBold', color: '#4a5274' });
     expect(g.getByTestId('kisi-salt-ayse').props.accessibilityLabel).toBe('Ayşe, 275 ₺');
     expect(g.getByTestId('kisi-salt-ben').props.accessibilityLabel).toBe('Sen, 275 ₺');
     // #1189: 25b'deki form stilleri salt-okunura sızmaz (ad 15/700, tutar 14/800 Lacivert).
     const ayse = g.getByTestId('kisi-salt-ayse');
-    expect(stil(within(ayse).getByText('Ayşe'))).toMatchObject({ fontSize: 15, fontFamily: 'Figtree_700Bold', color: '#0e1430' });
-    expect(stil(within(ayse).getByText('275 ₺'))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold', color: '#0e1430' });
+    expect(stil(within(ayse).getByText('Ayşe', GIZLI))).toMatchObject({ fontSize: 15, fontFamily: 'Figtree_700Bold', color: '#0e1430' });
+    expect(stil(within(ayse).getByText('275 ₺', GIZLI))).toMatchObject({ fontSize: 14, fontFamily: 'Figtree_800ExtraBold', color: '#0e1430' });
     const mert = g.getByTestId('kisi-salt-mert');
     expect(mert.props.accessibilityLabel).toBe('Mert, dahil değil');
-    expect(stil(within(mert).getByText('Mert'))).toMatchObject({ color: '#6a7290', fontSize: 15, fontFamily: 'Figtree_700Bold' });
-    expect(stil(within(mert).getByText('—'))).toMatchObject({ color: '#6a7290', fontSize: 14, fontFamily: 'Figtree_800ExtraBold' });
+    expect(stil(within(mert).getByText('Mert', GIZLI))).toMatchObject({ color: '#6a7290', fontSize: 15, fontFamily: 'Figtree_700Bold' });
+    expect(stil(within(mert).getByText('—', GIZLI))).toMatchObject({ color: '#6a7290', fontSize: 14, fontFamily: 'Figtree_800ExtraBold' });
     expect(g.queryByTestId('kisi-kutu-mert')).toBeNull();
   });
 
@@ -689,7 +695,7 @@ describe('#1200 Salt-okunur harcamada kur satırı düz metin (kanvas 25f-C)', (
   it('KK4: kişi satırlarındaki tutarlar harcamanın parasında (20 €); ₺ notu salt-okunurda yok', async () => {
     mockTablolar = eur();
     const r = await ac();
-    for (const id of ['ben', 'ayse', 'mert']) expect(within(r.getByTestId(`kisi-salt-${id}`)).getByText('20 €')).toBeTruthy();
+    for (const id of ['ben', 'ayse', 'mert']) expect(within(r.getByTestId(`kisi-salt-${id}`)).getByText('20 €', GIZLI)).toBeTruthy();
     expect(r.getByTestId('kisi-salt-ayse').props.accessibilityLabel).toBe('Ayşe, 20 €');
     // Kanvas 25f-C: ₺ karşılığı kur satırında; kişi listesinin altındaki ₺ notu salt-okunurda yok.
     expect(r.queryByText(/paylar ₺ üzerinden/)).toBeNull();
@@ -703,8 +709,41 @@ describe('#1200 Salt-okunur harcamada kur satırı düz metin (kanvas 25f-C)', (
     expect(kutu.props.accessibilityLabel).toBe('Tutar: 60 euro');
     expect(r.queryByLabelText('Tutar')).toBeNull();
     const girdi = r.getByLabelText('Tutar', { includeHiddenElements: true });
-    expect(girdi.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
-    expect(r.getByText('€ EUR', { includeHiddenElements: true }).props).toMatchObject({ accessibilityElementsHidden: true });
+    // #1234 KK2: `aria-hidden` da (react-native-web öbür ikisini yok sayar).
+    expect(girdi.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants', 'aria-hidden': true });
+    expect(r.getByText('€ EUR', { includeHiddenElements: true }).props).toMatchObject({ accessibilityElementsHidden: true, 'aria-hidden': true });
+  });
+
+  it('#1234 KK2: tek öğe okunan satırların (ödeyen, Bölüşüm, kişi) görünen parçaları aria-hidden; ekran okuyucu yalnız satırın adını bulur', async () => {
+    mockTablolar = eur();
+    const r = await ac();
+    const g = within(r.getByTestId('harcama-form-govde'));
+    for (const id of ['ben', 'ayse', 'mert']) {
+      const satir = r.getByTestId(`kisi-salt-${id}`);
+      // Avatar, ad ve tutar gizli: satırın içinde erişilebilir metin kalmaz.
+      expect(within(satir).queryAllByText(/./)).toHaveLength(0);
+      expect(within(satir).getByText('20 €', GIZLI).props['aria-hidden']).toBe(true);
+    }
+    expect(r.getByTestId('kisi-salt-ayse').props.accessibilityLabel).toBe('Ayşe, 20 €');
+    expect(within(r.getByTestId('harcama-bolusum-salt')).queryAllByText(/./)).toHaveLength(0);
+    expect(g.queryByText('Ödeyen')).toBeNull();
+    expect(g.getByLabelText('Ödeyen, Ayşe')).toBeTruthy();
+    // Tutar kutusunda yalnız kutunun adı; içteki alan ve "€ EUR" bulunmaz.
+    expect(within(r.getByTestId('harcama-tutar-kutu')).queryAllByText(/./)).toHaveLength(0);
+    expect(g.queryByText('€ EUR')).toBeNull();
+  });
+
+  it('#1234 KK1: salt-okunur TRY harcamada kur satırı çizilmez (tutar yine tek öğe, "Tutar: 550 lira")', async () => {
+    const f = eur();
+    f.harcamalar = [...(f.harcamalar as unknown[]), harcama('h8', 'Öğle yemeği', 55000, 'ayse', [pay('ben', 27500), pay('ayse', 27500)], '2026-10-17T13:00:00Z')];
+    mockTablolar = f;
+    const r = await listeyiAc();
+    fireEvent.press(r.getByText('Öğle yemeği'));
+    await waitFor(() => r.getByText('Bu harcamayı yalnız ekleyen ya da seyahatin sahibi değiştirebilir.'));
+    expect(r.getByTestId('harcama-tutar-kutu').props.accessibilityLabel).toBe('Tutar: 550 lira');
+    expect(r.queryByTestId('harcama-kur-salt', { includeHiddenElements: true })).toBeNull();
+    expect(r.queryByText(/^1 TRY = /, { includeHiddenElements: true })).toBeNull();
+    expect(r.queryByLabelText(/^Kur: /, { includeHiddenElements: true })).toBeNull();
   });
 
   it('KK2: düzenlenebilir formda kur kutusu bugünkü gibi; düz kur satırı ve tek öğe tutar yok', async () => {
@@ -760,6 +799,27 @@ describe('#1189 Harcama ekle: Ödeyen düğmesi ve kişi satırı (kanvas 25b)',
     fireEvent.press(ayse!);
     await waitFor(() => expect(r.getByTestId('harcama-odeyen-dugme').props.accessibilityLabel).toBe('Ödeyen: Ayşe, değiştir'));
     expect(r.getByLabelText('Ödeyen: Ayşe, değiştir')).toBeTruthy();
+  });
+
+  it('#1234 KK5: Ödeyen düğmesi seçim listesinin açık olup olmadığını söyler (expanded); açılıp kapanınca değişir', async () => {
+    const r = await formuAc();
+    const durum = () => r.getByTestId('harcama-odeyen-dugme').props.accessibilityState;
+    const liste = () => r.queryAllByRole('button', { name: 'Ayşe' }).filter((x) => x.props.accessibilityState?.selected === false);
+    expect(durum()).toMatchObject({ expanded: false });
+    expect(liste()).toHaveLength(0);
+    fireEvent.press(r.getByTestId('harcama-odeyen-dugme'));
+    await waitFor(() => expect(durum()).toMatchObject({ expanded: true }));
+    expect(liste()).toHaveLength(1);
+    // Düğmeye yeniden basınca kapanır.
+    fireEvent.press(r.getByTestId('harcama-odeyen-dugme'));
+    await waitFor(() => expect(durum()).toMatchObject({ expanded: false }));
+    expect(liste()).toHaveLength(0);
+    // Listeden seçim yapınca da kapanır.
+    fireEvent.press(r.getByTestId('harcama-odeyen-dugme'));
+    await waitFor(() => expect(durum()).toMatchObject({ expanded: true }));
+    fireEvent.press(liste()[0]);
+    await waitFor(() => expect(durum()).toMatchObject({ expanded: false }));
+    expect(r.getByTestId('harcama-odeyen-dugme').props.accessibilityLabel).toBe('Ödeyen: Ayşe, değiştir');
   });
 
   it('KK2 · KK3: kişi satırında ad 14/800, pay 13/800 ikincil; dahil olmayan kişi soluk kalır', async () => {
@@ -836,7 +896,7 @@ describe('#1199 Bölüşüm modu ve pay sayıları saklanır (kanvas 25f-B)', ()
     expect(r.getByTestId('harcama-bolusum-salt').props.accessibilityLabel).toBe('Bölüşüm, Paya göre');
     expect(r.getByTestId('kisi-salt-ben').props.accessibilityLabel).toBe('Sen, 2 pay, 220 ₺');
     expect(r.getByTestId('kisi-salt-ayse').props.accessibilityLabel).toBe('Ayşe, 1 pay, 110 ₺');
-    expect(within(r.getByTestId('kisi-salt-mert')).getByText('2 pay')).toBeTruthy();
+    expect(within(r.getByTestId('kisi-salt-mert')).getByText('2 pay', GIZLI)).toBeTruthy();
     r.unmount();
 
     // Düzenlenebilir (ben ekledim): Pay seçili, sayılar 2 · 1 · 2; dokunmadan kaydet → aynı mod ve paylar.
