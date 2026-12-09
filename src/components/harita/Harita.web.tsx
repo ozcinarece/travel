@@ -72,6 +72,19 @@ function OdakGit({ odak }: { odak?: HaritaOdagi }) {
   return null;
 }
 
+/** #1287 KK2: sınır kutusu lat ve lng'de bundan darsa (~11 m) noktalar aynı yer sayılır (tek nokta yolu, zoom 15). */
+const AYNI_YER_DERECE = 1e-4;
+
+/** #1287 KK2: noktalar (neredeyse) aynı yerdeyse sınır kutusunun ortası; değilse null. Tam eşitlikte noktanın kendisi. */
+function ayniYerMerkezi(noktalar: { lat: number; lng: number }[]): { lat: number; lng: number } | null {
+  if (noktalar.length === 0) return null;
+  const lat = noktalar.map((n) => n.lat);
+  const lng = noktalar.map((n) => n.lng);
+  const [g, k, b, d] = [Math.min(...lat), Math.max(...lat), Math.min(...lng), Math.max(...lng)];
+  if (!(k - g < AYNI_YER_DERECE && d - b < AYNI_YER_DERECE)) return null;
+  return { lat: (g + k) / 2, lng: (b + d) / 2 };
+}
+
 /** #1255: sığdırma alanı en az bu kadar yüksek kalır (alt sayfa çok yüksekse alt pay kısılır). */
 const EN_AZ_SIGDIRMA_ALANI = 80;
 
@@ -85,14 +98,15 @@ const EN_AZ_SIGDIRMA_ALANI = 80;
  * gelmediyse olur. Sonraki pay değişimleri (kart açılıp kapanınca, sayfa hali) kamerayı oynatmaz; yeni sığdırma ekran yeni istek
  * nesnesiyle ister (Plan'da gün ya da panel hali değişince).
  */
-function SigdirGit({ sigdir, alt, olculdu, odak }: { sigdir?: HaritaSigdirma; alt: number; olculdu: boolean; odak?: HaritaOdagi }) {
+function SigdirGit({ sigdir, alt, olculdu, odak, elle }: { sigdir?: HaritaSigdirma; alt: number; olculdu: boolean; odak?: HaritaOdagi; elle: number }) {
   const harita = useMap();
-  const son = useRef<{ sigdir: HaritaSigdirma; odak: HaritaOdagi | undefined; oturdu: boolean } | null>(null);
+  const son = useRef<{ sigdir: HaritaSigdirma; odak: HaritaOdagi | undefined; elle: number; oturdu: boolean } | null>(null);
   useEffect(() => {
     if (!sigdir || !harita || sigdir.noktalar.length === 0) return;
     const onceki = son.current;
-    if (onceki?.sigdir === sigdir && (onceki.oturdu || onceki.odak !== odak)) return;
-    const kayit = { sigdir, odak, oturdu: false };
+    // #1287 KK3: arada kullanıcı haritayı elle kaydırdıysa (`elle` sayacı arttı) ölçüm kamerayı geri sığdırmaz; odak gibi.
+    if (onceki?.sigdir === sigdir && (onceki.oturdu || onceki.odak !== odak || onceki.elle !== elle)) return;
+    const kayit = { sigdir, odak, elle, oturdu: false };
     son.current = kayit;
     const kap = harita.getDiv();
     const h = kap.clientHeight;
@@ -103,12 +117,13 @@ function SigdirGit({ sigdir, alt, olculdu, odak }: { sigdir?: HaritaSigdirma; al
     // #955 KK4: "Hareketi azalt" açıkken kamera animasyonsuz (OdakGit gibi) — `fitBounds` kendi animasyonunu oynatır.
     const azalt = hareketiAzaltMi();
     // #1269 KK4: bütün noktalar aynı yerdeyse (otel ile durak aynı bina) tek nokta yolu: zoom 15 ("Hareketi azalt" kapalıyken de;
-    // `fitBounds` sıfır genişlikli sınırda en yakın zooma atlardı).
-    const ilk = sigdir.noktalar[0];
-    if (sigdir.noktalar.every((n) => n.lat === ilk.lat && n.lng === ilk.lng)) {
+    // `fitBounds` sıfır genişlikli sınırda en yakın zooma atlardı). #1287 KK2: birkaç metre farkla (sınır kutusu lat ve lng'de
+    // `AYNI_YER_DERECE`'den dar) da aynı yol; yoksa `fitBounds` ~20-21 zooma atlar. Merkez sınır kutusunun ortası.
+    const tekNokta = ayniYerMerkezi(sigdir.noktalar);
+    if (tekNokta) {
       // Native'deki gibi tek nokta dolgulu alanın (sayfanın üstü) ortasında; pay yoksa noktanın kendisi.
       const tekPay = h > 0 ? Math.min(altPay, Math.max(0, h - EN_AZ_SIGDIRMA_ALANI)) : altPay;
-      const merkez = tekPay > 0 ? sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: h }, { top: 0, bottom: tekPay, left: 0, right: 0 }).merkez : ilk;
+      const merkez = tekPay > 0 ? sigdirmaKamerasi([tekNokta], { genislik: kap.clientWidth, yukseklik: h }, { top: 0, bottom: tekPay, left: 0, right: 0 }).merkez : tekNokta;
       if (azalt) harita.moveCamera({ center: merkez, zoom: TEK_NOKTA_ZOOM });
       else {
         harita.panTo(merkez);
@@ -133,7 +148,7 @@ function SigdirGit({ sigdir, alt, olculdu, odak }: { sigdir?: HaritaSigdirma; al
       dinleyici.remove();
     });
     return () => dinleyici.remove();
-  }, [harita, sigdir, alt, olculdu, odak]);
+  }, [harita, sigdir, alt, olculdu, odak, elle]);
   return null;
 }
 
@@ -202,6 +217,9 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
   const elleOlcu = useMemo(() => ({ genislik: kapGenisligi || ekran.width, yukseklik: haritaYuksekligi ?? ekran.height }), [kapGenisligi, ekran.width, ekran.height, haritaYuksekligi]);
   // #758 KK10: sürüklemenin başladığı bölge (son idle bölgesi).
   const kaydirmaBasi = useRef<HaritaBolgesi | null>(null);
+  // #1287 KK3: kullanıcının haritayı elle gezdirme sayısı (`elleMi`, `onElle` ile aynı eşik); `SigdirGit` bekleyen ölçüm
+  // sığdırmasını bununla bırakır. `sigdir` yoksa sayılmaz (çizim olmasın).
+  const [elleSayac, setElleSayac] = useState(0);
   // #91 B: gün hapı — genişlik ölçülür, kenardan taşmaz (hap.ts); tıklama = "Güne git" (onPinBas(nokta)).
   const [hapGenisligi, setHapGenisligi] = useState(0);
   const hapYer = hap ? hapYerlesimi(noktaEkranX(hap.konum, bolge, ekran.width), ekran.width, hapGenisligi || 200) : null;
@@ -256,7 +274,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
             // #758 KK10: kullanıcı haritayı sürüklemeye başladı — bittiğinde (idle) merkez anlamlı kaydıysa ve zoom değişmediyse
             // (`kaydirmaMi`) `onKaydir`.
             onDragstart={
-              onKaydir || onElle
+              onKaydir || onElle || sigdir
                 ? () => {
                     if (!kaydirmaBasi.current) kaydirmaBasi.current = bolge;
                   }
@@ -272,13 +290,16 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
               const bas = kaydirmaBasi.current;
               kaydirmaBasi.current = null;
               if (bas && onKaydir && kaydirmaMi(bas, yeni, olcu)) onKaydir();
-              if (bas && onElle && elleMi(bas, yeni, elleOlcu)) onElle();
+              if (bas && (onElle || sigdir) && elleMi(bas, yeni, elleOlcu)) {
+                onElle?.();
+                if (sigdir) setElleSayac((n) => n + 1);
+              }
               setBolge(yeni);
               setEtiketBolge((onceki) => etiketBolgesi(onceki, yeni));
               onBolgeDegisti?.(yeni);
             }}>
             <OdakGit odak={odak} />
-            <SigdirGit sigdir={sigdir} alt={altBosluk} olculdu={altOlculdu} odak={odak} />
+            <SigdirGit sigdir={sigdir} alt={altBosluk} olculdu={altOlculdu} odak={odak} elle={elleSayac} />
             {cizgiler.map((c) => (
               <Cizgi key={c.id} cizgi={c} />
             ))}
