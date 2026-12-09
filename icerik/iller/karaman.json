@@ -1,7 +1,7 @@
 {
   "il": "Karaman",
   "slug": "karaman",
-  "guncelleme": "2026-11-27",
+  "guncelleme": "2026-12-09",
   "oneriler": [
     {
       "sira": 1,
@@ -348,7 +348,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 1,
-      "neden": "İstasyon Caddesi'nde ev yemeği; fırında kuru fasulye ve patlıcan musakka"
+      "neden": "İstasyon Caddesi'nde ev yemeği; fırında kuru fasulye ve patlıcan musakka",
+      "place_id": "ChIJC8hYK1-N2RQRXzmuT6EdNxo"
     },
     {
       "sira": 28,
@@ -387,6 +388,20 @@
       "merkeze_km": 135,
       "neden": "Zeyve Pazarı'nda köy kahvaltısı, taş fırın börek ve keş salatası",
       "place_id": "ChIJPwJ9kFP62xQRUk_6_R_xzUs"
+    },
+    {
+      "sira": 31,
+      "ad": "Ali Beke Piknik Alanı",
+      "kategori": "doga",
+      "amaclar": [
+        "doga",
+        "yavas",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 6,
+      "neden": "Şehre yakın piknik ve dinlenme yeri; içinde Ali Beke'nin türbesi bulunur",
+      "place_id": "ChIJwbr1zLOH2RQRCVuTAkQq5iw"
     }
   ]
 }

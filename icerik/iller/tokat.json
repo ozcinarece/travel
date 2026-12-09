@@ -1,7 +1,7 @@
 {
   "il": "Tokat",
   "slug": "tokat",
-  "guncelleme": "2026-11-21",
+  "guncelleme": "2026-12-09",
   "oneriler": [
     {
       "sira": 1,
@@ -378,6 +378,69 @@
       "ilce": "Reşadiye",
       "merkeze_km": 100,
       "neden": "Reşadiye'de Kelkit Çayı'nın vadisinde rafting parkuru; ilkbahar–yaz sezonu"
+    },
+    {
+      "sira": 32,
+      "ad": "Sulu Sokak",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Kalenin eteğinde cami, medrese, han ve hamamların dizildiği eski ticaret yolu",
+      "place_id": "ChIJX3YN0hK3fUARfVLFnIEMHws"
+    },
+    {
+      "sira": 33,
+      "ad": "Tokat Saat Kulesi",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "II. Abdülhamit'in tahta çıkışının 25. yılı için yapılan 33 m'lik kule",
+      "place_id": "ChIJzXMyMw63fUAR3Jga1lyCol8"
+    },
+    {
+      "sira": 34,
+      "ad": "Yazmacılar Hanı",
+      "kategori": "tarih",
+      "amaclar": [
+        "kultur_tarih",
+        "yavas"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "1800'lerden kalma handa Tokat yazması, ipek ve sofra bezi satan dükkânlar",
+      "place_id": "ChIJP3fOgHu3fUARNmf8mqWusUE"
+    },
+    {
+      "sira": 35,
+      "ad": "Atatürk Evi ve Etnografya Müzesi",
+      "kategori": "muze",
+      "amaclar": [
+        "kultur_tarih",
+        "cocuklu"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Atatürk'ün Tokat'ta kaldığı konak; bugün yöresel eşyaların sergilendiği müze",
+      "place_id": "ChIJa9AjYwS3fUARnQCzgtFPqpI"
+    },
+    {
+      "sira": 36,
+      "ad": "Mollaoğlu",
+      "kategori": "yemek",
+      "amaclar": [
+        "lezzet"
+      ],
+      "ilce": "Merkez",
+      "merkeze_km": 0,
+      "neden": "Kuzu, patlıcan ve sarımsağın şişte birlikte piştiği Tokat kebabı için",
+      "place_id": "ChIJT8y-zRS3fUAR3pTU-qyVpTU"
     }
   ]
 }
