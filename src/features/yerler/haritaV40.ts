@@ -8,6 +8,7 @@ import { V40, v40AdKutusu, v40GovdeKutusu } from '@/components/harita/geo';
 import type { HaritaPini, Konum } from '@/components/harita/tipler';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
+import { bulunmaEkli, iyelikEkli } from '@/lib/ek';
 import { haritaV37, haritaV40 } from '@/theme';
 
 import type { Bolge, V24Yer } from './haritaV24';
@@ -287,3 +288,61 @@ export function enSevilenEtiketi(): string {
 
 /** v40 sabitleri dışa (testler ve görünüm aynı sayıları kullanır). */
 export { V40 };
+
+// ---------------------------------------------------------------- KK8 üst alan: bölge seçici · kategori çipleri
+
+/**
+ * KK8 · KK8b (kanvas `Harita_v40_BolgeSecici`, not `nHarita40b`): bölge seçicinin satırları — bugünkü bölge haplarıyla aynı kaynak
+ * (`bolgeHapSatiri`, #1049): sayılar hapınkiyle aynı. İlk satır "Tüm {il}" ("N öneri · N bölge"), sonra bölgeler öneri sayısına
+ * göre çoktan aza (eşitlikte hap sırası). Bölgede listede yer varsa "· 2'si listende". "Bu alanda" (elle gezinme) bilgisi satır değil.
+ */
+export type BolgeSeciciSatiri = { id: string; ad: string; alt: string; noktalar: Konum[] };
+
+export function bolgeSeciciSatirlari(p: {
+  haplar: readonly { id: string; sayi: number; noktalar: Konum[] }[];
+  bolgeler: readonly Bolge[];
+  ilAdi: string;
+  listede: (placeId: string) => boolean;
+}): { tum: BolgeSeciciSatiri | null; bolgeler: BolgeSeciciSatiri[] } {
+  const adlar = new Map(p.bolgeler.map((b) => [b.id, b] as const));
+  const bolgeHaplari = p.haplar.filter((h) => adlar.has(h.id));
+  const tumHap = p.haplar.find((h) => h.id === 'tum');
+  const tum = tumHap
+    ? { id: 'tum', ad: t('kesfet.v40.secici.tum', { il: p.ilAdi }), alt: t('kesfet.v40.secici.tumAlt', { n: tumHap.sayi, b: bolgeHaplari.length }), noktalar: tumHap.noktalar }
+    : null;
+  const bolgeler = bolgeHaplari
+    .map((h, i) => ({ h, i }))
+    .sort((a, b) => b.h.sayi - a.h.sayi || a.i - b.i)
+    .map(({ h }) => {
+      const b = adlar.get(h.id)!;
+      const listedeki = b.yerler.filter((id) => p.listede(id)).length;
+      const alt = listedeki > 0 ? t('kesfet.v40.secici.bolgeAltListede', { n: h.sayi, listede: iyelikEkli(listedeki) }) : t('kesfet.v40.secici.bolgeAlt', { n: h.sayi });
+      return { id: h.id, ad: v40BolgeAdi(b.ad, p.ilAdi), alt, noktalar: h.noktalar };
+    });
+  return { tum, bolgeler };
+}
+
+/**
+ * KK8 · not `nHarita40b` ("Ad: satırda ve hapta aynı"): seçicide ve hapta merkez bölge "{il} Merkez" (Bolu Merkez), diğerleri
+ * yalnız bölge adı (Abant). Haritadaki bölge adları (KK5) bu işten etkilenmez.
+ */
+export function v40BolgeAdi(ad: string, ilAdi: string): string {
+  const merkez = t('kesfet.v24.merkez');
+  return ad.toLocaleLowerCase('tr') === merkez.toLocaleLowerCase('tr') && ilAdi ? t('kesfet.v40.secici.merkez', { il: ilAdi }) : ad;
+}
+
+/** KK8 · KK8d: arama kutusunun metni — "Bolu Merkez'de ara", "Abant'ta ara"; ek kurulamazsa (harfle bitmeyen ad) eksiz. */
+export function v40AramaMetni(bolgeAdi: string): string {
+  return t('kesfet.v40.ara', { yer: bulunmaEkli(bolgeAdi) ?? bolgeAdi });
+}
+
+/**
+ * KK8 (kanvas `Harita_v40_Genel`): üst alandaki kategori çiplerinin sırası — Hepsi, Yemek, Kahve, Tarih, Doğa, Çarşı. Yalnız dolu
+ * kategoriler (bugünkü sekmelerle aynı kural). Ürün kararı 3: çipi olmayan kategoriler (Müze, Aktivite, Manzara) yalnız "Hepsi"de
+ * görünür; yeni çip eklenmez (tasarım bekliyor).
+ */
+export type V40CipKategori = 'yemek' | 'tatli_kahve' | 'tarih' | 'doga' | 'carsi';
+const CIP_SIRASI: readonly V40CipKategori[] = ['yemek', 'tatli_kahve', 'tarih', 'doga', 'carsi'];
+export function v40CipSirasi(dolu: readonly IlKategori[]): V40CipKategori[] {
+  return CIP_SIRASI.filter((k) => dolu.includes(k));
+}

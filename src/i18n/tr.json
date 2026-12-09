@@ -700,7 +700,28 @@
       "grubaSor": "Gruba sor",
       "grubaSorEtiket": "{ad}: gruba sor, sohbete yer kartı gönderir",
       "paylas": "Paylaş",
-      "paylasEtiket": "{ad}: paylaş"
+      "paylasEtiket": "{ad}: paylaş",
+      "ara": "{yer} ara",
+      "bolgeSec": "Bölge seç",
+      "bolgeSecEtiket": "Bölge: {ad}. Bölge seçmek için dokun.",
+      "kapat": "Kapat",
+      "perdeKapat": "Bölge seçiciyi kapat",
+      "secili": "Seçili",
+      "cipler": "Kategoriler",
+      "secici": {
+        "tum": "Tüm {il}",
+        "merkez": "{il} Merkez",
+        "tumAlt": "{n} öneri · {b} bölge",
+        "bolgeAlt": "{n} öneri",
+        "bolgeAltListede": "{n} öneri · {listede} listende"
+      },
+      "cip": {
+        "yemek": "Yemek",
+        "tatli_kahve": "Kahve",
+        "tarih": "Tarih",
+        "doga": "Doğa",
+        "carsi": "Çarşı"
+      }
     },
     "v32": {
       "kumeEtiket": "{ad}, {n} yer, yakınlaştırmak için dokun"
