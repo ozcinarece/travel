@@ -9393,7 +9393,9 @@ insert into public.il_oneriler (il_slug, sira, ad, kategori, ilce, gorunur) valu
   ('mugla', 1, 'Kale', 'tarih', 'Bodrum', true), ('antalya', 1, 'Plaj', 'doga', 'Kemer', true),
   ('nevsehir', 1, 'Vadi', 'doga', 'Merkez', true), ('rize', 1, 'Çay', 'manzara', 'Merkez', true),
   ('trabzon', 1, 'Yayla', 'doga', 'Ortahisar', true), ('rize', 2, 'Gizli', 'doga', 'Fındıklı', false),
-  ('artvin', 1, 'Taslak', 'doga', 'Hopa', true);
+  ('artvin', 1, 'Taslak', 'doga', 'Hopa', true),
+  -- #1147 KK2: tek harfli ilçe adı (kısa parça süzgeci olmasa "A" Trabzon'u bulurdu).
+  ('trabzon', 2, 'Tek harf', 'doga', 'A', true);
 insert into public.trips (id, owner_id, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date)
 select ('60200000-0000-4000-8000-0000000000' || lpad(x.n::text, 2, '0'))::uuid, :K1, 'ChIJ-602-' || x.n, x.etiket, 'TR', x.lat, x.lng,
   'Europe/Istanbul', current_date - 10 * x.n, current_date - 10 * x.n
@@ -9409,15 +9411,21 @@ begin
     and public.il_etiketten(null) is null, '#602 KK8: il_etiketten';
   -- #1137 KK2: parça sırası uygulamadaki `ilEslesmesi` gibi; iki ili gösteren etikette ilk parçanın ili (bölge önce değil).
   -- İl adı yine her parçadan önce gelir.
+  -- #1147 KK1: "Bodrum, Göreme" (ilçe önde, belde arkada) eski sırada (önce bütün parçalarda bölge/belde) Nevşehir'di.
   assert public.il_etiketten('Bodrum, Kapadokya') = 48 and public.il_etiketten('Kapadokya, Bodrum') = 50
-    and public.il_etiketten('Bilinmeyen, Kapadokya') = 50 and public.il_etiketten('Bodrum, Nevşehir') = 50,
+    and public.il_etiketten('Bodrum, Göreme') = 48 and public.il_etiketten('Bodrum, Nevşehir') = 50,
     '#1137 KK2: parça sırası: ' || concat_ws(' ', public.il_etiketten('Bodrum, Kapadokya'), public.il_etiketten('Kapadokya, Bodrum'),
-      public.il_etiketten('Bilinmeyen, Kapadokya'), public.il_etiketten('Bodrum, Nevşehir'));
-  -- #1137 KK1: `gidilen_iller` planında `il_etiketten` bir kez geçer (seçimde ve süzgeçte ayrı ayrı hesaplanmaz).
+      public.il_etiketten('Bodrum, Göreme'), public.il_etiketten('Bodrum, Nevşehir'));
+  -- #1147 KK2: 2 karakterden kısa parça uygulamadaki gibi atılır; tek harfli "A" ilçesi (Trabzon) sayılmaz.
+  assert public.il_etiketten('A, Kapadokya') = 50 and public.il_etiketten(' A ') is null and public.il_etiketten('A') is null,
+    '#1147 KK2: kısa parça: ' || concat_ws(' ', public.il_etiketten('A, Kapadokya'), public.il_etiketten('A'));
+  -- #1137 KK1, #1147 KK4: `gidilen_iller` planında `il_etiketten` bir kez, `il_bul` kol başına bir kez (şehir ve durak) geçer
+  -- (seçimde ve süzgeçte ayrı ayrı hesaplanmaz).
   for satir in execute 'explain verbose select * from public.gidilen_iller' loop
     plan := plan || satir || E'\n';
   end loop;
   assert (length(plan) - length(replace(plan, 'il_etiketten(', ''))) / length('il_etiketten(') = 1, '#1137 KK1: tek çağrı: ' || plan;
+  assert (length(plan) - length(replace(plan, 'il_bul(', ''))) / length('il_bul(') = 2, '#1147 KK4: kol başına tek il_bul: ' || plan;
   plan := '';
   -- 48 Bodrum, 50 Kapadokya ve Ortahisar, Nevşehir; 34 koordinatlı "Kapadokya" seyahati (İstanbul koordinatı) etiketten önce.
   assert (select array_agg(plaka order by plaka) from public.gidilen_iller where user_id = '60200000-0000-4000-8000-0000000000a1')
