@@ -689,6 +689,19 @@
       "gezilir": "~{sure} gezilir",
       "yiginAdsiz": "yer"
     },
+    "v40": {
+      "otelin": "Otelin",
+      "enSevilen": "● En sevilen",
+      "enSevilenEtiket": "en sevilen",
+      "enSevilenler": "En sevilenler",
+      "listende": "Listende",
+      "yolTarifi": "Yol tarifi",
+      "yolTarifiEtiket": "Yol tarifi: {ad}",
+      "grubaSor": "Gruba sor",
+      "grubaSorEtiket": "{ad}: gruba sor, sohbete yer kartı gönderir",
+      "paylas": "Paylaş",
+      "paylasEtiket": "{ad}: paylaş"
+    },
     "v32": {
       "kumeEtiket": "{ad}, {n} yer, yakınlaştırmak için dokun"
     },

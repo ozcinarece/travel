@@ -1,13 +1,13 @@
 import { Image, StyleSheet, Text, View, type ImageRequireSource, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { yorumKisa } from '@/lib/pinIkonu';
 import { puanMetni } from '@/lib/puan';
 import { V37_GLIFLER } from '@/features/yerler/haritaV37';
-import { anaV5, haritaV32, haritaV37, haritaV39, renk, yazi, yerEkleV18 } from '@/theme';
+import { anaV5, haritaV32, haritaV37, haritaV39, haritaV40, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliHapVar, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_HALKA, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, type IgneOlcusu } from './geo';
+import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliHapVar, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_HALKA, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, V40, v40BolgeAdGenisligi, v40DamlaAdGenisligi, v40DamlaAdi, v40Yaricap, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -183,6 +183,7 @@ export function PinIcerigi({
   if (pin.tur === 'daire') return <V24Daire pin={pin} etiketGizli={!!etiketGizli} />;
   if (pin.tur === 'google') return <GoogleYeriPini pin={pin} />;
   if (pin.tur === 'kategori') return <KategoriPini pin={pin} etiketGizli={!!etiketGizli} />;
+  if (pin.tur === 'v40') return <V40Pini pin={pin} etiketGizli={!!etiketGizli} />;
   if (pin.tur === 'kuyruk') return <Kuyruk pin={pin} />;
   if (pin.tur === 'aday') {
     const puan = puanMetni(pin.puan);
@@ -600,6 +601,118 @@ function KategoriPini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: bool
 }
 
 
+/** Kanvas `Harita_v40_PinDili`: otelin yatak ikonu (24 × 24, 2 çizgi). */
+const V40_YATAK = 'M3 18V8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5';
+const V40_TIK = 'M5 12.5l4.5 4.5L19 7.5';
+
+/**
+ * #1285 Harita v40 (UX önerileri kanvası r52 `Harita_v40_PinDili` · `_Genel` · `_Uzak` · `_Secili`): Google tarzı pin dili.
+ * - `pin`: 24 pt kategori dairesi (2 pt beyaz kenar, gölge 0 1 3 %35), 12 pt beyaz glif (2,3 çizgi); en sevilende sağ üstte 11 pt
+ *   turuncu nokta (1,5 beyaz kenar, 3 pt taşar); ad 4 pt ötede, AYNI RENKTE 12/700, beyaz hale;
+ * - `nokta`: 12 pt kategori noktası, 2 pt beyaz kenar, gölge 0 1 2 %30;
+ * - `listende`: 26 pt turuncu daire + 13 pt Gece tik (3,2 çizgi); ad Gece 12/800;
+ * - `otel`: 28 pt Lacivert kare (köşe 8, 2 beyaz kenar) + 15 pt yatak; ad "Otelin" Lacivert 12/800;
+ * - `bolgeAdi`: 13/800 BÜYÜK harf, harf aralığı 0,06 em, #5F6368, beyaz hale;
+ * - seçili (her biçimde): 38 × 50 kırmızı damla (#E5483B, 1 pt #B3261E kenar, başta r 8 #B3261E çember), 16 pt beyaz glif (2,4
+ *   çizgi); ad 13/800 #B3261E, damlanın ortasından 22 pt sağda, başın hizasında. Çapa damlanın ucu (`v40Capasi`).
+ */
+function V40Pini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: boolean }) {
+  const pay = V40.pay;
+  if (pin.secili) {
+    const d = V40.damla;
+    const ad = v40DamlaAdi(pin);
+    const adEn = v40DamlaAdGenisligi(pin);
+    return (
+      <View testID="v40-damla" style={{ padding: pay, width: 2 * pay + d.en + (adEn ? d.adX - d.en / 2 + adEn : 0), height: 2 * pay + d.boy }} collapsable={false}>
+        <Svg width={d.en} height={d.boy} viewBox="0 0 38 50">
+          <Path d="M19 49C19 49 3 30 3 18A16 16 0 0 1 35 18C35 30 19 49 19 49Z" fill={haritaV40.secili} stroke={haritaV40.seciliKenar} strokeWidth={1} />
+          <Circle cx={19} cy={18} r={8} fill={haritaV40.seciliKenar} />
+        </Svg>
+        <View style={[s.v40DamlaGlif, { left: pay + (d.en - d.glif) / 2, top: pay + d.glifUst }]}>
+          <V40Glif pin={pin} boyut={d.glif} kalinlik={2.4} />
+        </View>
+        {ad ? (
+          <HaleliAd testID="v40-damla-ad" kutuStili={[s.v40DamlaAd, { left: pay + d.en / 2 + d.adX, top: pay + d.basY - d.adSatir / 2 }]} metinStili={[s.v40DamlaAdMetin, { width: adEn }]}>
+            {ad}
+          </HaleliAd>
+        ) : null}
+      </View>
+    );
+  }
+  if (pin.v40Bicim === 'bolgeAdi') {
+    const ad = pin.hapMetin ?? '';
+    return (
+      <View style={{ padding: pay }} collapsable={false} pointerEvents="none">
+        <HaleliAd testID="v40-bolge-adi" metinStili={[s.v40BolgeAdi, { width: v40BolgeAdGenisligi(ad) }]}>
+          {ad}
+        </HaleliAd>
+      </View>
+    );
+  }
+  if (pin.v40Bicim === 'nokta') {
+    return (
+      <View style={{ padding: pay }} collapsable={false}>
+        <View testID="v40-nokta" style={[s.v40Nokta, { backgroundColor: pin.renk }]} />
+      </View>
+    );
+  }
+  const ad = pin.ad && !etiketGizli ? kisaAd(pin.ad) : null;
+  const listende = pin.v40Bicim === 'listende';
+  const otel = pin.v40Bicim === 'otel';
+  const adRengi = listende ? renk.metin : otel ? haritaV40.otel : pin.renk;
+  const adMetni = ad ? (
+    <HaleliAd testID={pin.adSolda ? 'v40-ad-sol' : 'v40-ad'} metinStili={[listende || otel ? s.v40AdKalin : s.v40Ad, { color: adRengi, width: daireAdGenisligi(ad), textAlign: pin.adSolda ? 'right' : 'left' }]}>
+      {ad}
+    </HaleliAd>
+  ) : null;
+  const r = v40Yaricap(pin);
+  const govde = otel ? (
+    <View testID="v40-otel" style={[s.v40Otel, s.v40Golge]}>
+      <Svg width={V40.otelGlif} height={V40.otelGlif} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <Path d={V40_YATAK} />
+        <Circle cx={7} cy={11} r={1.6} />
+      </Svg>
+    </View>
+  ) : listende ? (
+    <View testID="v40-listende" style={[s.v40Daire, s.v40Golge, { width: 2 * r, height: 2 * r, borderRadius: r, backgroundColor: renk.vurgu }]}>
+      <Svg width={V40.listendeGlif} height={V40.listendeGlif} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+        <Path d={V40_TIK} />
+      </Svg>
+    </View>
+  ) : (
+    <View testID="v40-pin" style={[s.v40Daire, s.v40Golge, { width: 2 * r, height: 2 * r, borderRadius: r, backgroundColor: pin.renk }]}>
+      <V40Glif pin={pin} boyut={V40.pinGlif} kalinlik={2.3} />
+      {pin.enSevilen ? <View testID="v40-en-sevilen" style={s.v40Rozet} /> : null}
+    </View>
+  );
+  return (
+    <View style={[s.v40Satir, { padding: pay }]} collapsable={false}>
+      {pin.adSolda ? adMetni : null}
+      {govde}
+      {pin.adSolda ? null : adMetni}
+    </View>
+  );
+}
+
+function V40Glif({ pin, boyut, kalinlik }: { pin: HaritaPini; boyut: number; kalinlik: number }) {
+  const otel = pin.v40Bicim === 'otel';
+  const listende = pin.v40Bicim === 'listende';
+  return (
+    <Svg width={boyut} height={boyut} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={kalinlik} strokeLinecap="round" strokeLinejoin="round">
+      {otel ? (
+        <>
+          <Path d={V40_YATAK} />
+          <Circle cx={7} cy={11} r={1.6} />
+        </>
+      ) : listende && !pin.glif ? (
+        <Path d={V40_TIK} />
+      ) : (
+        V37_GLIFLER[pin.glif ?? 'diger'].map((d) => <Path key={d} d={d} />)
+      )}
+    </Svg>
+  );
+}
+
 /**
  * #1057 KK1 (UX önerileri kanvası r50 `Harita_v39_Kart`, not `nKur39`): yana ayrılan pinin gerçek konumu — 6 pt koyu nokta
  * (#2B3245) ve pinin dairesinin merkezine uzanan 1,5 pt çizgi (aynı renk, %60). Çizgi pinin altında kalır (pinZ 0).
@@ -629,25 +742,27 @@ function Kuyruk({ pin }: { pin: HaritaPini }) {
  * 12/800 Gece, beyaz hale, daireden 5 pt sağda, dairenin ortasıyla aynı hizada.
  */
 function GoogleYeriPini({ pin }: { pin: HaritaPini }) {
-  const ad = pin.hapMetin ? kisaAd(pin.hapMetin) : null;
+  // #1285 KK7 (kanvas r52 `Harita_v40_Secili`): dokunulan Google yeri de seçili kırmızı damla + kırmızı ad; tür bilinmiyorsa
+  // (cevap gelmeden) konum ikonu. Aynı anda tek seçili (önerinin seçimi Google dokunuşunda kalkar).
+  const pay = V40.pay;
+  const d = V40.damla;
+  const ad = v40DamlaAdi(pin);
+  const adEn = v40DamlaAdGenisligi(pin);
   return (
-    <View testID="google-yeri-pini" style={[s.googlePay, ad ? s.googleSatir : null]} collapsable={false}>
-      <View style={s.googleSutun}>
-        <View style={[s.googleDaire, s.googleGolge]}>
-          {pin.ikon ? (
-            <Ikon ad={pin.ikon as IkonAdi} boyut={17} renk={renk.zemin} kalinlik={2.2} />
-          ) : (
-            <Svg testID="google-yeri-konum" width={17} height={17} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-              {V37_GLIFLER.diger.map((d) => (
-                <Path key={d} d={d} />
-              ))}
-            </Svg>
-          )}
-        </View>
-        <View style={s.googleSap} />
+    <View testID="google-yeri-pini" style={{ padding: pay, width: 2 * pay + d.en + (adEn ? d.adX - d.en / 2 + adEn : 0), height: 2 * pay + d.boy }} collapsable={false}>
+      <Svg width={d.en} height={d.boy} viewBox="0 0 38 50">
+        <Path d="M19 49C19 49 3 30 3 18A16 16 0 0 1 35 18C35 30 19 49 19 49Z" fill={haritaV40.secili} stroke={haritaV40.seciliKenar} strokeWidth={1} />
+        <Circle cx={19} cy={18} r={8} fill={haritaV40.seciliKenar} />
+      </Svg>
+      <View testID={pin.glif ? 'google-yeri-glif' : 'google-yeri-konum'} style={[s.v40DamlaGlif, { left: pay + (d.en - d.glif) / 2, top: pay + d.glifUst }]}>
+        <Svg width={d.glif} height={d.glif} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+          {V37_GLIFLER[pin.glif ?? 'diger'].map((y) => (
+            <Path key={y} d={y} />
+          ))}
+        </Svg>
       </View>
       {ad ? (
-        <HaleliAd testID="google-yeri-ad" kutuStili={s.googleAd} metinStili={[s.kategoriAd, { width: daireAdGenisligi(pin.hapMetin!) }]}>
+        <HaleliAd testID="google-yeri-ad" kutuStili={[s.v40DamlaAd, { left: pay + d.en / 2 + d.adX, top: pay + d.basY - d.adSatir / 2 }]} metinStili={[s.v40DamlaAdMetin, { width: adEn }]}>
           {ad}
         </HaleliAd>
       ) : null}
@@ -655,7 +770,21 @@ function GoogleYeriPini({ pin }: { pin: HaritaPini }) {
   );
 }
 
+
 const s = StyleSheet.create({
+  // #1285 (kanvas r52 `Harita_v40_PinDili`).
+  v40Satir: { flexDirection: 'row', alignItems: 'center', gap: V40.adBosluk },
+  v40Daire: { borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  v40Golge: { shadowColor: haritaV40.golge, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.35, shadowRadius: 3, elevation: 3 },
+  v40Rozet: { position: 'absolute', right: -V40.rozetTasma, top: -V40.rozetTasma, width: V40.rozet, height: V40.rozet, borderRadius: V40.rozet / 2, backgroundColor: haritaV40.enSevilen, borderWidth: 1.5, borderColor: renk.zemin },
+  v40Nokta: { width: V40.nokta, height: V40.nokta, borderRadius: V40.nokta / 2, borderWidth: 2, borderColor: renk.zemin, shadowColor: haritaV40.golge, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 2, elevation: 2 },
+  v40Otel: { width: V40.otel, height: V40.otel, borderRadius: 8, backgroundColor: haritaV40.otel, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
+  v40Ad: { fontFamily: yazi.kalin, fontSize: 12, lineHeight: V40.adSatir, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
+  v40AdKalin: { fontFamily: yazi.ekstra, fontSize: 12, lineHeight: V40.adSatir, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
+  v40DamlaGlif: { position: 'absolute' },
+  v40DamlaAd: { position: 'absolute' },
+  v40DamlaAdMetin: { fontFamily: yazi.ekstra, fontSize: 13, lineHeight: V40.damla.adSatir, color: haritaV40.seciliKenar, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
+  v40BolgeAdi: { fontFamily: yazi.ekstra, fontSize: 13, lineHeight: V40.bolgeAdiSatir, letterSpacing: 0.78, textAlign: 'center', color: haritaV40.bolgeAdi, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
   // #964 (kanvas `Harita_v37_Isimli`).
   kategoriSatir: { flexDirection: 'row', alignItems: 'center', gap: KATEGORI_PIN.bosluk },
   kategoriDaire: { width: KATEGORI_PIN.cap, height: KATEGORI_PIN.cap, borderRadius: KATEGORI_PIN.cap / 2, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },

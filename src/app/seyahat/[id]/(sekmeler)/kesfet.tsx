@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -55,6 +55,7 @@ import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
 import { anaV5, bosluk, gunRengi, renk, yazi } from '@/theme';
 import { haritaMerkezi, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
+import { useMesajGonder } from '@/features/sohbet/sorgular';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import { ilListesiYerleri, konumluYer, numaraAta, oneriSekmesiSec, oneriYerleri, otelPini } from '@/features/yerler/haritaV24';
 
@@ -102,6 +103,18 @@ function Kesfet({
   gunIstegi: string | null;
 }) {
   const mekanlar = useMekanlar(seyahat.id);
+  // #1285 KK10: yer kartındaki "Gruba sor" — sohbete yer kartı (mevcut `mekan` mesajı, yalnız `place_id`) ve sohbete geçiş.
+  const mesajGonder = useMesajGonder(seyahat.id);
+  // Gruba sor gönderilemezse mevcut kısa bildirim (gün bildirimi; aşağıda tanımlı — ref ile).
+  const setGunBildirimiRef = useRef<(m: string | null) => void>(() => undefined);
+  const { mutate: mesajGonderMutate } = mesajGonder;
+  const grubaSor = useCallback(
+    (placeId: string) => {
+      mesajGonderMutate({ tur: 'mekan', place_id: placeId }, { onError: () => setGunBildirimiRef.current(t('sohbet.gonderilemedi')) });
+      router.navigate({ pathname: '/seyahat/[id]/(sekmeler)/sohbet', params: { id: seyahat.id } });
+    },
+    [mesajGonderMutate, seyahat.id],
+  );
   // #532 KK4 (kanvas `YerEkle_Gunle`): gün bağlamı — "{n}. güne ekliyorsun ✕" hapı; + listeye ekler ve o günün sonuna koyar.
   const gunler = useGunler(seyahat.id);
   const duraklar = useDuraklar(seyahat.id);
@@ -181,9 +194,13 @@ function Kesfet({
   const [gunBildirimi, setGunBildirimiDurum] = useState<{ metin: string; sayac: number } | null>(null);
   const gunBildirimiSayaci = useRef(0);
   const setGunBildirimi = useCallback((metin: string | null) => {
+    // (Gruba sor hata bildirimi bu işlevi ref'ten çağırır.)
     if (metin) gunBildirimiSayaci.current += 1;
     setGunBildirimiDurum(metin ? { metin, sayac: gunBildirimiSayaci.current } : null);
   }, []);
+  useEffect(() => {
+    setGunBildirimiRef.current = setGunBildirimi;
+  }, [setGunBildirimi]);
   const gunBildirimiMetni = gunBildirimi?.metin ?? null;
   const gunBildirimiOlayi = gunBildirimi?.sayac ?? 0;
   useEffect(() => {
@@ -1255,6 +1272,7 @@ function Kesfet({
           setSecim({ place_id: y.place_id, kaynak: rehberAcik ? 'rehber' : 'oneri' });
         }}
         ekPinler={v24EkPinler}
+        onGrubaSor={grubaSor}
         // #1065 KK1: listedeki yerler haritada turuncu tikli (sihirbazla aynı kural).
         listedekiler={listedekiler}
         onEkPinBas={ekPinBas}

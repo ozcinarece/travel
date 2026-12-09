@@ -90,8 +90,19 @@ describe('#1020 KK1–KK2: Yer ekle ve sihirbaz haritasında Google\'ın bütün
     for (const k of HARITADAN_HARITA_STILI) for (const s of k.stylers) if ('color' in s) expect(s.color).toMatch(/^#[0-9a-f]{6}$/i);
   });
 
-  it('park yeşili ve sokak / semt adları açık stildekiyle aynı; işletme alanı geometrisi kapalı kalır', () => {
-    expect(son('poi.park', 'geometry')).toEqual([{ visibility: 'on' }, { color: '#d3e6c8' }]);
+  it('#1285 KK1: Google\'a yakın zemin — açık gri kara, beyaz yol + gri kenar, yeşil park, mavi su, sarı anayol (kanvas `Harita_v40_Genel`)', () => {
+    expect(son('', 'geometry') ?? [...HARITADAN_HARITA_STILI].reverse().find((k) => !('featureType' in k) && 'elementType' in k && k.elementType === 'geometry')?.stylers).toEqual([{ color: '#f1f3f4' }]);
+    expect(son('landscape.natural', 'geometry')).toEqual([{ color: '#f1f3f4' }]);
+    expect(son('road', 'geometry.fill')).toEqual([{ color: '#ffffff' }]);
+    expect(son('road', 'geometry.stroke')).toEqual([{ visibility: 'on' }, { color: '#dadce0' }]);
+    expect(son('road.highway', 'geometry.fill')).toEqual([{ color: '#fde293' }]);
+    expect(son('water', 'geometry')).toEqual([{ color: '#aadaff' }]);
+    // Plan günü ve Gezi günü zemini değişmez.
+    expect(ACIK_HARITA_STILI.find((k) => !('featureType' in k) && 'elementType' in k && k.elementType === 'geometry')?.stylers).toEqual([{ color: '#eef0ea' }]);
+  });
+
+  it('park yeşili (#1285: Google yeşili) ve sokak / semt adları açık stildekiyle aynı; işletme alanı geometrisi kapalı kalır', () => {
+    expect(son('poi.park', 'geometry')).toEqual([{ visibility: 'on' }, { color: '#cde8c5' }]);
     expect(son('road', 'labels.text.fill')).toEqual([{ color: '#8a8f9c' }]);
     expect(son('administrative.neighborhood', 'labels')).toEqual([{ visibility: 'on' }]);
     expect(HARITADAN_HARITA_STILI.some((k) => 'featureType' in k && k.featureType === 'poi' && 'elementType' in k && k.elementType === 'geometry')).toBe(false);

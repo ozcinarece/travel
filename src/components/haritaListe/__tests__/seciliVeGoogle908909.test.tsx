@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, render, screen } from '@testing-library/react-native';
 
-import { GOOGLE_PIN, IKI_SATIR_PAY, ikiSatirHapOlcusu, pinZ, v18Capasi } from '@/components/harita/geo';
+import { IKI_SATIR_PAY, V40, ikiSatirHapOlcusu, pinZ, v18Capasi } from '@/components/harita/geo';
 import type { HaritaPini } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 
@@ -93,11 +93,11 @@ describe('#908 seçili pin × #909 Google yeri', () => {
   });
 
   it('çapalar: Google işareti sapın ucunda, seçili iki satırlı hap alt ortasında (gölge payları hariç)', () => {
+    // #1285 KK7: Google yeri de seçili kırmızı damla; uç (çapa), görünümün altından tam gölge payı kadar yukarıda.
     const g = v18Capasi({ tur: 'google' })!;
-    const gBoy = 2 * GOOGLE_PIN.pay + GOOGLE_PIN.cap + GOOGLE_PIN.sap;
+    const gBoy = 2 * V40.pay + V40.damla.boy;
     expect(g.x).toBe(0.5);
-    // Uç, görünümün altından tam gölge payı kadar yukarıda.
-    expect(gBoy * (1 - g.y)).toBeCloseTo(GOOGLE_PIN.pay);
+    expect(gBoy * (1 - g.y)).toBeCloseTo(V40.pay);
 
     const hap = { tur: 'hap' as const, ad: 'Örnek Çarşı', hapAlt: 'Çarşı · ~4 dk', secili: true };
     const h = v18Capasi(hap)!;
@@ -108,7 +108,7 @@ describe('#908 seçili pin × #909 Google yeri', () => {
 });
 
 describe('#908 uzak seviye × #909 KK4', () => {
-  it('uzakta (satır bölge kümesinde) listedeki satırın Google yerine dokununca Google kartı değil o satırın kartı açılır', () => {
+  it('uzakta (#1285: satır noktada) listedeki satırın Google yerine dokununca Google kartı değil o satırın kartı açılır', () => {
     mockTamYer.mockImplementation((id) => ({ data: id === YER.place_id ? { ...GOOGLE, place_id: YER.place_id, ad: 'Google Adı' } : id === GOOGLE.place_id ? GOOGLE : undefined }));
     render(
       <HaritaListe
@@ -131,10 +131,10 @@ describe('#908 uzak seviye × #909 KK4', () => {
         haritadan={{ onEkle: jest.fn(), onCikar: jest.fn(), onAc: jest.fn(), onHata: jest.fn() }}
       />,
     );
-    // Uzak seviye (#1057 ek (b): kümeler yalnız elle uzaklaşınca): satırlar bölge kümelerinde, kendi `o:` pinleri yok.
+    // #1285 KK5: uzakta küme yok — satırın kendi `o:` pini (nokta) haritada.
     act(() => mockHarita.son.onElle?.());
-    expect(mockHarita.son.pinler?.some((p) => p.tur === 'bolge')).toBe(true);
-    expect(mockHarita.son.pinler?.some((p) => p.id === `o:${YER.place_id}`)).toBe(false);
+    expect(mockHarita.son.pinler?.some((p) => p.tur === 'bolge')).toBe(false);
+    expect(mockHarita.son.pinler?.find((p) => p.id === `o:${YER.place_id}`)?.tur).toBe('v40');
     act(() => mockHarita.son.onYerBas?.(YER.place_id));
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Örnek Çarşı');
     expect(mockHarita.son.pinler?.some((p) => p.tur === 'google')).toBe(false);

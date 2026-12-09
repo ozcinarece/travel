@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { BackHandler } from 'react-native';
 
-import { kategoriSeciliKutusu, zoomDelta, SECILI_AD_EN_FAZLA, seciliHapAdi, seciliHapMerkezi, seciliHapOrtaKaymasi } from '@/components/harita/geo';
+import { SECILI_AD_EN_FAZLA, V40, v40DamlaAdi, v40SeciliKutusu, v40SeciliMerkezi, zoomDelta } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 
@@ -87,36 +87,39 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-/** Kamera `merkez`deyken hapın ekrandaki sol ve sağ kenarı (px). */
+/** Kamera `merkez`deyken seçili damla + adının ekrandaki sol ve sağ kenarı (px). */
 function hapKenarlari(pin: HaritaPini, merkez: Konum, en: number) {
   const derecePx = LNG_DELTA / en;
   const x = en / 2 + (pin.konum.lng - merkez.lng) / derecePx;
-  const { sol, sag } = kategoriSeciliKutusu(pin);
+  const { sol, sag } = v40SeciliKutusu(pin);
   return { sol: x - sol, sag: x + sag };
 }
+/** #1285 KK7: damla + adın ortası konumdan bu kadar doğuda (px). */
+const ortaKaymasi = (p: { hapMetin?: string }) => {
+  const k = v40SeciliKutusu(p);
+  return (k.sag - k.sol) / 2;
+};
 
-describe('#1006 KK1: seçili hap ekrana sığar', () => {
-  it('geometri: hapın ortası dairenin sağında; ortalanınca 32 harflik ad 360 ve 390 pt\'de iki yanda 16 pt içinde', () => {
-    // #1057 KK2: v39 seçili pin (34 pt daire + 6 + ad hapı, büyüme yok) 35 harfe kadar tam yazar.
+describe('#1006 KK1 → #1285 KK7: seçili damla ve adı ekrana sığar', () => {
+  it('geometri: damla + adın ortası konumun doğusunda, damlanın yarısı kadar kuzeyde; 32 harflik ad 360 ve 390 pt\'de iki yanda 16 pt içinde', () => {
     expect(SECILI_AD_EN_FAZLA).toBe(35);
-    expect(seciliHapAdi(UZUN_AD)).toBe(UZUN_AD);
-    const p = { hapMetin: UZUN_AD, hapAlt: 'Çarşı · ~4 dk' };
-    const { sol, sag } = kategoriSeciliKutusu(p);
-    expect(seciliHapOrtaKaymasi(p)).toBeCloseTo((sag - sol) / 2);
+    expect(v40DamlaAdi({ hapMetin: UZUN_AD })).toBe(UZUN_AD);
+    const p = { hapMetin: UZUN_AD };
+    const { sol, sag, ust } = v40SeciliKutusu(p);
+    expect(ust).toBe(V40.damla.boy);
     for (const en of [360, 390]) {
-      // Pin ortalansaydı (eski) hap sağdan taşardı; hap ortalanınca sığar.
+      // Konum ortalansaydı ad sağdan taşardı; damla + ad ortalanınca sığar.
       expect(en / 2 + sag).toBeGreaterThan(en - KENAR);
-      const kayma = seciliHapOrtaKaymasi(p);
+      const kayma = ortaKaymasi(p);
       expect(en / 2 - kayma + sag).toBeLessThanOrEqual(en - KENAR);
       expect(en / 2 - kayma - sol).toBeGreaterThanOrEqual(KENAR);
     }
-    // Boylam pikselden: yalnız doğuya kayar.
-    const m = seciliHapMerkezi(OTEL, p, 1e-5);
-    expect(m.lat).toBe(OTEL.lat);
-    expect(m.lng).toBeCloseTo(OTEL.lng + seciliHapOrtaKaymasi(p) * 1e-5, 10);
+    const m = v40SeciliMerkezi(OTEL, p, 1e-5);
+    expect(m.lng).toBeCloseTo(OTEL.lng + ortaKaymasi(p) * 1e-5, 10);
+    expect(m.lat).toBeCloseTo(OTEL.lat + (V40.damla.boy / 2) * 1e-5 * Math.cos((OTEL.lat * Math.PI) / 180), 10);
   });
 
-  it.each([360, 390])('Yer ekle %i pt: pine dokununca kamera hapın ortasını ortalar, hap sağ kenardan taşmaz', (en) => {
+  it.each([360, 390])('Yer ekle %i pt: pine dokununca kamera damla + adın ortasını ortalar, ad sağ kenardan taşmaz', (en) => {
     kur(en);
     bolgeVer();
     act(() => mockHarita.son.onPinBas?.(`o:${YER.place_id}`));
@@ -124,27 +127,24 @@ describe('#1006 KK1: seçili hap ekrana sığar', () => {
     const pin = seciliPin()!;
     expect(pin.id).toBe(`o:${YER.place_id}`);
     expect(odak.yalnizKaydir).toBe(true);
-    // Kuzey-güney pin kadar; doğu-batı hapın ortası kadar.
-    expect(odak.konum.lat).toBe(YER.lat);
-    expect(odak.konum.lng).toBeCloseTo(YER.lng! + seciliHapOrtaKaymasi(pin) * (LNG_DELTA / en), 10);
+    expect(odak.konum.lat).toBeGreaterThan(YER.lat!);
+    expect(odak.konum.lng).toBeCloseTo(YER.lng! + ortaKaymasi(pin) * (LNG_DELTA / en), 10);
     const k = hapKenarlari(pin, odak.konum, en);
     expect(k.sag).toBeLessThanOrEqual(en - KENAR);
     expect(k.sol).toBeGreaterThanOrEqual(KENAR);
-    // Ekranın ortası hapın ortası.
     expect((k.sol + k.sag) / 2).toBeCloseTo(en / 2, 6);
   });
 });
 
 describe('#1006 KK1: satırdan seçim ve bölge gelmeden', () => {
-  it('listede satıra dokununca da kamera hapın ortasını ortalar', () => {
+  it('listede satıra dokununca da kamera damla + adın ortasını ortalar', () => {
     kur(360);
     bolgeVer();
     fireEvent.press(screen.getByTestId(`satir-${YER.place_id}`));
     const odak = mockHarita.son.odak!;
     const pin = seciliPin()!;
     expect(pin.id).toBe(`o:${YER.place_id}`);
-    expect(odak.konum.lat).toBe(YER.lat);
-    expect(odak.konum.lng).toBeCloseTo(YER.lng! + seciliHapOrtaKaymasi(pin) * (LNG_DELTA / 360), 10);
+    expect(odak.konum.lng).toBeCloseTo(YER.lng! + ortaKaymasi(pin) * (LNG_DELTA / 360), 10);
     const k = hapKenarlari(pin, odak.konum, 360);
     expect(k.sag).toBeLessThanOrEqual(360 - KENAR);
     expect(k.sol).toBeGreaterThanOrEqual(KENAR);
@@ -155,10 +155,8 @@ describe('#1006 KK1: satırdan seçim ve bölge gelmeden', () => {
     act(() => mockHarita.son.onPinBas?.(`o:${YER.place_id}`));
     const odak = mockHarita.son.odak!;
     const pin = seciliPin()!;
-    expect(odak.konum.lng).toBeCloseTo(YER.lng! + seciliHapOrtaKaymasi(pin) * (zoomDelta(14) / 360), 10);
-    // Kayma hapın yarısından az: ölçek 256'ya bölünseydi native'de ~1,4 kat fazla kayardı.
     const kaymaPx = (odak.konum.lng - YER.lng!) / (zoomDelta(14) / 360);
-    expect(kaymaPx).toBeCloseTo(seciliHapOrtaKaymasi(pin), 6);
+    expect(kaymaPx).toBeCloseTo(ortaKaymasi(pin), 6);
   });
 });
 

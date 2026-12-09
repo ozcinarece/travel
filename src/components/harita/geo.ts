@@ -86,6 +86,8 @@ export function etiketOnceligi(p: HaritaPini): number {
   // #95: haplar en sonda; kendi aralarında uzun bacak önce (çakışırsa kısa bacağın hapı gizlenir).
   if (p.tur === 'etiket') return Math.min(0.9, (p.bacakM ?? 0) / 1e6);
   if (p.secili) return 100;
+  // #1285: v40 adı yerleşimde (`v40Yerlesim`) kararlaştırılmış; diğer adlar ondan sonra yerleşir.
+  if (p.tur === 'v40') return 95;
   if (p.tur === 'durak') {
     if ((p.opaklik ?? 1) < 1) return 50;
     const sira = Number(p.etiket);
@@ -149,7 +151,16 @@ export const KUCUK_PIN = 20;
 export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; y1: number; x2: number; y2: number } {
   // #909 KK2: Google yeri işareti konumun üstünde (sapın ucu konumda).
   // #964 KK6–KK7: yanındaki ad da engel.
-  if (p.tur === 'google') return { x1: cx - GOOGLE_PIN.cap / 2, y1: cy - GOOGLE_PIN.cap - GOOGLE_PIN.sap, x2: cx + GOOGLE_PIN.cap / 2 + googleAdGenisligi(p), y2: cy };
+  // #1285 KK7: dokunulan Google yeri de seçili kırmızı damla (ad sağda, başın hizasında).
+  if (p.tur === 'google') {
+    const g = { secili: true, hapMetin: p.hapMetin };
+    const d = v40GovdeKutusu(g, cx, cy);
+    if (!p.hapMetin) return d;
+    const a = v40AdKutusu(g, cx, cy, false);
+    return { x1: d.x1, y1: d.y1, x2: Math.max(d.x2, a.x2), y2: d.y2 };
+  }
+  // #1285: v40 gövdesi (ad ayrı kutu); bölge adı da engel.
+  if (p.tur === 'v40') return v40GovdeKutusu(p, cx, cy);
   // #758: hap konumun üstünde (ucu konumda), nokta 14 pt, küme 34 pt.
   if (p.tur === 'hap' && p.hapAlt !== undefined) {
     const o = ikiSatirHapOlcusu(p);
@@ -318,6 +329,17 @@ export function gizliEtiketler(
       continue;
     }
     const adEn = Math.min(kisaAd(p.ad!).length, ETIKET_EN_FAZLA);
+    if (p.tur === 'v40') {
+      // #1285 KK4: ad (sağda ya da solda) ve gizlenecek adlar `v40Yerlesim`'de kararlaştırıldı (adı sığmayan noktaya indi, adsız);
+      // burada yalnız kutu engel olarak yerleşir. Üst katmanın (arama + çipler) altında kalan ad çizilmez.
+      const kutu = v40AdKutusu(p, cx, cy, !!p.adSolda);
+      if (kutu.y1 + ekran.yukseklik / 2 < ustBosluk) gizli.etiket.add(p.id);
+      else {
+        if (p.adSolda) gizli.sol!.add(p.id);
+        yerlesen.push(kutu);
+      }
+      continue;
+    }
     if (p.tur === 'kategori') {
       // #964 KK2 (kanvas `Harita_v37_Isimli`): ad dairenin SAĞINDA; sağda sığmazsa (başka pin / ad ya da ekran kenarı) SOLUNDA;
       // ikisinde de sığmazsa ad gizlenir, pin kalır. Seçili pinin adı hiç gizlenmez (lacivert hap sağa uzanır).
@@ -389,6 +411,7 @@ export function pinZ(p: HaritaPini): number {
   // #909 KK2: dokunulan Google yeri seçili gibi en önde.
   if (p.tur === 'google') return 4000;
   if (p.secili) return 4000;
+  if (p.tur === 'v40') return v40Z(p);
   if (p.tur === 'otel') return 3000;
   // #835 KK4: ev dairesi otel gibi; numaralı daire / hap sıra numarasına göre (`z`, küçük numara üstte).
   if (p.tur === 'daire' && p.hapRozet === 'ev') return 3000;
@@ -468,12 +491,11 @@ export function poiAdi(ham: string | null | undefined): string | null {
  */
 export function v18Capasi(p: Pick<HaritaPini, 'tur'> & Partial<Pick<HaritaPini, 'hapAlt' | 'hapMetin' | 'secili' | 'ad' | 'arkadas' | 'adSolda' | 'kuyruk'>>, adGorunur = false): { x: number; y: number } | null {
   if (p.tur === 'kategori') return kategoriCapasi(p, adGorunur);
+  if (p.tur === 'v40') return v40Capasi(p, adGorunur);
   // #909 KK2: çapa sapın ucu (görünümün altındaki gölge payının üstü).
   // #964 KK6–KK7: yanında ad varsa görünüm sağa uzar; çapa yine dairenin altındaki sapın ucu.
-  if (p.tur === 'google') {
-    const en = 2 * GOOGLE_PIN.pay + GOOGLE_PIN.cap + googleAdGenisligi(p);
-    return { x: (GOOGLE_PIN.pay + GOOGLE_PIN.cap / 2) / en, y: (GOOGLE_PIN.pay + GOOGLE_PIN.cap + GOOGLE_PIN.sap) / (2 * GOOGLE_PIN.pay + GOOGLE_PIN.cap + GOOGLE_PIN.sap) };
-  }
+  // #1285 KK7: Google yeri seçili damla — çapa damlanın ucu.
+  if (p.tur === 'google') return v40Capasi({ secili: true, hapMetin: p.hapMetin }, true);
   if (p.tur === 'daire' && p.ad && adGorunur) {
     // #908 KK6: kısa ad dairenin sağında, sabit genişlikte kutuda — çapa dairenin merkezi (soldan pay + yarıçap).
     const pay = p.arkadas ? V24_AVATAR_PAY : V24_DAIRE_PAY;
@@ -626,6 +648,140 @@ export function kategoriCapasi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad' | '
   return { x: (p.adSolda ? en - pay - r : pay + r) / en, y: 0.5 };
 }
 
+// ---------------------------------------------------------------- #1285 Harita v40 (Google tarzı pin dili)
+
+/**
+ * #1285 (UX önerileri kanvası r52 `Harita_v40_PinDili` · `Harita_v40_Genel` · `Harita_v40_Secili`): v40 ölçüleri (pt).
+ * - öneri pini 24 daire, 2 beyaz kenar, 12 glif (2,3 çizgi); ad daireden 4 ötede, 12/700, satır 14;
+ * - küçük nokta 12 (2 beyaz kenar);
+ * - listende 26 turuncu daire + 13 Gece tik (3,2 çizgi); ad 12/800 Gece;
+ * - otel 28 Lacivert kare (köşe 8, 2 beyaz kenar) + 15 yatak; ad "Otelin" 12/800 Lacivert;
+ * - en sevilen rozeti 11 (1,5 beyaz kenar), dairenin sağ üstünden 3 taşar;
+ * - seçili damla 38 × 50 (baş çemberi merkezi uçtan 32 yukarıda), 16 beyaz glif; ad 13/800 kırmızı, damlanın ortasından 22 sağda,
+ *   başın hizasında; çapa damlanın ucu.
+ * `pay`: görünümün her yandaki gölge payı (Android bitmap'i görünüm sınırında keser).
+ */
+export const V40 = {
+  pin: 24,
+  pinGlif: 12,
+  nokta: 12,
+  listende: 26,
+  listendeGlif: 13,
+  otel: 28,
+  otelGlif: 15,
+  rozet: 11,
+  rozetTasma: 3,
+  adBosluk: 4,
+  adSatir: 14,
+  damla: { en: 38, boy: 50, basY: 18, glif: 16, glifUst: 9, adX: 22, adSatir: 16 },
+  bolgeAdiSatir: 16,
+  pay: 4,
+} as const;
+
+const V40_DAMLA_AD_HARF = 7.4;
+const V40_BOLGE_HARF = 8.6;
+
+/** v40 pininin gövde yarıçapı (pt): öneri 12, nokta 6, listende 13, otel 14; bölge adının gövdesi yok. */
+export function v40Yaricap(p: Pick<HaritaPini, 'v40Bicim'>): number {
+  switch (p.v40Bicim) {
+    case 'nokta':
+      return V40.nokta / 2;
+    case 'listende':
+      return V40.listende / 2;
+    case 'otel':
+      return V40.otel / 2;
+    case 'bolgeAdi':
+      return 0;
+    default:
+      return V40.pin / 2;
+  }
+}
+
+/** Seçili damlanın adı (13/800): seçili kategori pininin kısaltma kuralı (en dar telefona sığsın). */
+export function v40DamlaAdi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad'>>): string {
+  return kisaAd(p.hapMetin ?? p.ad ?? '', SECILI_AD_EN_FAZLA);
+}
+export function v40DamlaAdGenisligi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad'>>): number {
+  const ad = v40DamlaAdi(p);
+  return ad ? Math.round(ad.length * V40_DAMLA_AD_HARF + 4) : 0;
+}
+/** Uzakta bölge adının (BÜYÜK HARF, 13/800, harf aralığı 0,06 em) kutu genişliği. */
+export function v40BolgeAdGenisligi(ad: string): number {
+  return Math.round(ad.length * V40_BOLGE_HARF + 4);
+}
+
+/** v40 pininin gövde kutusu (adsız), konumun ekran noktasına göre. Damlada baş + gövde ucun üstünde. */
+export function v40GovdeKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMetin'>, cx: number, cy: number): { x1: number; y1: number; x2: number; y2: number } {
+  if (p.secili) return { x1: cx - V40.damla.en / 2, y1: cy - V40.damla.boy, x2: cx + V40.damla.en / 2, y2: cy };
+  if (p.v40Bicim === 'bolgeAdi') {
+    const en = v40BolgeAdGenisligi(p.hapMetin ?? '');
+    return { x1: cx - en / 2, y1: cy - V40.bolgeAdiSatir / 2, x2: cx + en / 2, y2: cy + V40.bolgeAdiSatir / 2 };
+  }
+  const r = v40Yaricap(p);
+  return { x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r };
+}
+
+/** v40 pininin ad kutusu: dairenin sağında (ya da solunda) 4 pt ötede; seçili damlada başın hizasında, 22 pt sağda. */
+export function v40AdKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMetin' | 'ad'>, cx: number, cy: number, solda: boolean): { x1: number; y1: number; x2: number; y2: number } {
+  if (p.secili) {
+    const y = cy - (V40.damla.boy - V40.damla.basY);
+    const x1 = cx + V40.damla.adX;
+    return { x1, y1: y - V40.damla.adSatir / 2, x2: x1 + v40DamlaAdGenisligi(p), y2: y + V40.damla.adSatir / 2 };
+  }
+  const w = daireAdGenisligi(p.ad ?? '');
+  const r = v40Yaricap(p);
+  const y1 = cy - V40.adSatir / 2;
+  const y2 = cy + V40.adSatir / 2;
+  return solda ? { x1: cx - r - V40.adBosluk - w, y1, x2: cx - r - V40.adBosluk, y2 } : { x1: cx + r + V40.adBosluk, y1, x2: cx + r + V40.adBosluk + w, y2 };
+}
+
+/** v40 işaretçisinin çapası: daire merkezi (ad sağda, solda ya da yok); seçili damlada ucu; bölge adında orta. */
+export function v40Capasi(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMetin' | 'ad' | 'adSolda'>, adGorunur: boolean): { x: number; y: number } {
+  const pay = V40.pay;
+  if (p.secili) {
+    const adEn = v40DamlaAdGenisligi(p);
+    const en = 2 * pay + V40.damla.en + (adEn ? V40.damla.adX - V40.damla.en / 2 + adEn : 0);
+    return { x: (pay + V40.damla.en / 2) / en, y: (pay + V40.damla.boy) / (2 * pay + V40.damla.boy) };
+  }
+  if (p.v40Bicim === 'bolgeAdi' || p.v40Bicim === 'nokta' || !p.ad || !adGorunur) return { x: 0.5, y: 0.5 };
+  const r = v40Yaricap(p);
+  const w = daireAdGenisligi(p.ad);
+  const en = 2 * pay + 2 * r + V40.adBosluk + w;
+  return { x: (p.adSolda ? en - pay - r : pay + r) / en, y: 0.5 };
+}
+
+/**
+ * #1285 KK7 (#1006 KK1 kuralı): seçili damla + adının kutusu, konuma (damlanın ucuna) göre — solda damlanın yarısı, sağda adın
+ * sonu, üstte damlanın boyu. Ortalanınca 35 harflik ad 360 pt'de de iki yanda 16 pt içinde kalır.
+ */
+export function v40SeciliKutusu(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad'>>): { sol: number; sag: number; ust: number } {
+  const adEn = v40DamlaAdGenisligi(p);
+  return { sol: V40.damla.en / 2, sag: adEn ? V40.damla.adX + adEn : V40.damla.en / 2, ust: V40.damla.boy };
+}
+
+/** Seçili damlanın kamera merkezi: kutunun ortası (doğuya adın yarısı, kuzeye damlanın yarısı). `derecePx`: 1 px'in boylamı. */
+export function v40SeciliMerkezi(konum: Konum, p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad'>>, derecePx: number): Konum {
+  const k = v40SeciliKutusu(p);
+  // Mercator: enlemin pikseli boylamınkinin cos(enlem) katı.
+  return { lat: konum.lat + (k.ust / 2) * derecePx * Math.cos((konum.lat * Math.PI) / 180), lng: konum.lng + ((k.sag - k.sol) / 2) * derecePx };
+}
+
+/** v40 pininin çizim sırası (seçili ve konum çekirdekte): otel > listende > en sevilen > öneri > nokta > bölge adı. */
+export function v40Z(p: Pick<HaritaPini, 'v40Bicim' | 'enSevilen'>): number {
+  switch (p.v40Bicim) {
+    case 'otel':
+      return 3000;
+    case 'listende':
+      return 1000;
+    case 'nokta':
+      return 100;
+    case 'bolgeAdi':
+      return 50;
+    default:
+      return p.enSevilen ? 600 : 500;
+  }
+}
+
 /** v24 dairesinin işaretçi payı (px; `PinIcerigi` `v18Pay` 3, avatarlıda 10). */
 export const V24_DAIRE_PAY = 3;
 export const V24_AVATAR_PAY = 10;
@@ -690,7 +846,7 @@ export function izlemeGerekli(imza: string, yakalanan: string | null, beklenenPn
  * KURULMAZ; anahtar yalnız pin kimliğidir). Konum, opaklık ve z-sırası native özelliktir, imzaya girmez.
  */
 export function isaretciImzasi(p: HaritaPini, etiketGizli: boolean, detay: boolean): string {
-  return [p.tur ?? '', p.renk, p.etiket ?? '', p.hapRozet ?? '', p.hapMetin ?? '', p.hapAlt ?? '', p.arkadas ? `a${p.arkadas.harf ?? ''}` : '', p.ikon ?? '', p.kategoriRenk ?? '', p.etiketIkon ?? '', p.secili ? 1 : 0, p.kucuk ? 1 : 0, p.oneCikan ? 1 : 0, p.tamam ? 1 : 0, p.ad && !etiketGizli ? p.ad : '', detay ? 1 : 0, p.puan ?? '', p.yorumSayisi ?? '', p.glif ?? '', p.adSolda ? 'L' : '', p.kuyruk ? `${p.kuyruk.dx},${p.kuyruk.dy}` : ''].join('|');
+  return [p.tur ?? '', p.renk, p.etiket ?? '', p.hapRozet ?? '', p.hapMetin ?? '', p.hapAlt ?? '', p.arkadas ? `a${p.arkadas.harf ?? ''}` : '', p.ikon ?? '', p.kategoriRenk ?? '', p.etiketIkon ?? '', p.secili ? 1 : 0, p.kucuk ? 1 : 0, p.oneCikan ? 1 : 0, p.tamam ? 1 : 0, p.ad && !etiketGizli ? p.ad : '', detay ? 1 : 0, p.puan ?? '', p.yorumSayisi ?? '', p.glif ?? '', p.adSolda ? 'L' : '', p.kuyruk ? `${p.kuyruk.dx},${p.kuyruk.dy}` : '', p.v40Bicim ?? '', p.enSevilen ? 'E' : ''].join('|');
 }
 
 /**
@@ -785,7 +941,8 @@ export function enYakinPin(
   haric: (p: HaritaPini) => boolean = (p) => p.tur === 'etiket' || p.tur === 'konum',
 ): string | null {
   // #1057 KK1: ayrılan pinin kuyruğu hiçbir zaman dokunuş hedefi değildir (dokunuş ayrılmış pine düşer).
-  const disla = (p: HaritaPini) => p.tur === 'kuyruk' || haric(p);
+  // #1285 KK5: uzaktaki bölge adı yalnız yazı (dokunulmaz).
+  const disla = (p: HaritaPini) => p.tur === 'kuyruk' || p.v40Bicim === 'bolgeAdi' || haric(p);
   if (!bolge || bolge.latDelta <= 0 || bolge.lngDelta <= 0) return null;
   const pxLat = ekran.yukseklik / bolge.latDelta;
   const pxLng = ekran.genislik / bolge.lngDelta;
@@ -793,7 +950,7 @@ export function enYakinPin(
   for (const p of pinler) {
     if (disla(p)) continue;
     // #909 KK2: Google yeri işaretinin dairesi de ucun üstünde.
-    const basY = p.tur === 'google' ? GOOGLE_PIN_MERKEZ : p.secili && !v18Capasi(p) ? (() => { const o = igneOlcusu(p); return o.boy - o.en / 2; })() : 0;
+    const basY = p.tur === 'google' || (p.tur === 'v40' && p.secili) ? V40.damla.boy - V40.damla.basY : p.secili && !v18Capasi(p) ? (() => { const o = igneOlcusu(p); return o.boy - o.en / 2; })() : 0;
     const d = Math.hypot((p.konum.lng - konum.lng) * pxLng, (p.konum.lat - konum.lat) * pxLat + basY);
     if (d > esikPx) continue;
     const z = pinZ(p);

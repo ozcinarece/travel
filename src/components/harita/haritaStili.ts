@@ -88,8 +88,33 @@ export const HARITADAN_RENKLERI = {
 
 const h = HARITADAN_RENKLERI;
 
+/**
+ * #1285 KK1 (UX önerileri kanvası r52 `Harita_v40_Genel`, not `nHarita40`): Google'a yakın sade zemin — açık gri kara #F1F3F4,
+ * beyaz yollar (#DADCE0 kenar), yeşil park #CDE8C5, mavi su #AADAFF, anayol sarı #FDE293 (#F2C55C kenar). Yalnız Yer ekle ve
+ * sihirbaz haritası (`haritadan`); Plan günü ve Gezi günü haritaları açık stilde kalır. Web'de stil `mapId`'den (aynı renkler
+ * Cloud Console'da `EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER` haritasına girilmeli).
+ */
+export const V40_ZEMIN = {
+  zemin: '#f1f3f4',
+  yesil: '#cde8c5',
+  su: '#aadaff',
+  yolKenar: '#dadce0',
+  anayol: '#fde293',
+  anayolKenar: '#f2c55c',
+};
+
+const z = V40_ZEMIN;
+
 export const HARITADAN_HARITA_STILI = [
   ...ACIK_HARITA_STILI,
+  { elementType: 'geometry', stylers: [{ color: z.zemin }] },
+  { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: z.zemin }] },
+  { featureType: 'landscape.natural.landcover', elementType: 'geometry', stylers: [{ color: z.yesil }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ visibility: 'on' }, { color: z.yesil }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ visibility: 'on' }, { color: z.yolKenar }] },
+  { featureType: 'road.highway', elementType: 'geometry.fill', stylers: [{ color: z.anayol }] },
+  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: z.anayolKenar }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: z.su }] },
   { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'on' }] },
   { featureType: 'poi', elementType: 'labels.icon', stylers: [{ visibility: 'on' }, { saturation: -100 }] },
   { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: h.yerAdi }] },

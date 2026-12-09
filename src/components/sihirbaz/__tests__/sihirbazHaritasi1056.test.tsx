@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 
 import type { HaritaPini, HaritaSigdirma } from '@/components/harita/tipler';
+import { pinZ } from '@/components/harita/geo';
 import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
 import { AdimOnerilenler } from '@/components/sihirbaz/AdimOnerilenler';
 import type { IlYeri } from '@/features/icerik/ilOnerileri';
@@ -193,21 +194,22 @@ describe('#1056 KK3: geziyle ilgili her yer haritada', () => {
     olc();
     expect(listeVerisi().some((y) => y.place_id === 'bolu-1')).toBe(false);
     const abant = pinler().find((p) => p.id === 'o:bolu-1')!;
-    expect(abant.hapRozet).toBe('tik');
+    expect(abant.v40Bicim).toBe('listende');
     expect(abant.hapMetin).toBe('Abant Gölü');
     const google = pinler().find((p) => p.id === 'm:test-google-2')!;
-    expect(google.hapRozet).toBe('tik');
+    expect(google.v40Bicim).toBe('listende');
     // Konumsuz listedeki yer çizilemez (pin yok), başka bir şey kırılmaz.
     expect(pinler().some((p) => p.id.endsWith('test-konumsuz'))).toBe(false);
     // Önem sırası: otel > listedekiler > öneriler.
-    const otel = pinler().find((p) => p.hapRozet === 'ev')!;
-    const oneriZ = Math.max(...pinler().filter((p) => p.id.startsWith('o:') && p.hapRozet !== 'tik').map((p) => p.z ?? 0));
-    expect(abant.z!).toBeGreaterThan(oneriZ);
-    expect(otel.tur === 'daire' || otel.tur === 'hap').toBe(true);
-    // Uzak seviyede de (bölge kümeleri varken) listedekiler kendi pininde.
+    // #1285 KK4 · KK6: çizim sırası otel > listende > öneriler (`pinZ`); otel "Otelin" karesi.
+    const otel = pinler().find((p) => p.v40Bicim === 'otel')!;
+    const oneriZ = Math.max(...pinler().filter((p) => p.id.startsWith('o:') && p.v40Bicim !== 'listende').map((p) => pinZ(p)));
+    expect(pinZ(abant)).toBeGreaterThan(oneriZ);
+    expect(pinZ(otel)).toBeGreaterThan(pinZ(abant));
+    // Uzak seviyede de listedekiler kendi pininde, adlı.
     act(() => mockHarita.son.onBolgeDegisti?.(IL_BOLGESI));
-    expect(pinler().find((p) => p.id === 'o:bolu-1')?.hapRozet).toBe('tik');
-    expect(pinler().find((p) => p.id === 'm:test-google-2')?.hapRozet).toBe('tik');
+    expect(pinler().find((p) => p.id === 'o:bolu-1')).toEqual(expect.objectContaining({ v40Bicim: 'listende', ad: 'Abant Gölü' }));
+    expect(pinler().find((p) => p.id === 'm:test-google-2')?.v40Bicim).toBe('listende');
   });
 
   it('önerideki listedeki yerin pini o satırın yer kartını "Eklendi" ile açar; önerilerde olmayanınki Google yer kartını', () => {
@@ -262,10 +264,10 @@ describe('#1065: sihirbaz haritasında listedekiler (KK4 · KK5 · KK8)', () => 
     const havuz = [{ id: 'm9', place_id: 'test-google-9', primary_type: 'museum', lat: 40.742, lng: 31.612, default_minutes: 60 }] as never;
     const istek = jest.spyOn(hafifOnbellek, 'getirHepsi');
     ciz({ havuz });
-    expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: '', hapRozet: 'tik', glif: 'muze', erisim: t('kesfet.v39.listedeAdsiz') }));
+    expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: '', v40Bicim: 'listende', glif: 'muze', erisim: t('kesfet.v39.listedeAdsiz') }));
     // Başka bir ekranın (ör. mekan paneli) cevabı önbelleğe yazılır.
     act(() => hafifOnbellek.yaz([{ place_id: 'test-google-9', ad: 'Örnek Müze', lat: 40.742, lng: 31.612, primary_type: 'museum', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' } as never], 'pro'));
-    expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: 'Örnek Müze', hapRozet: 'tik' }));
+    expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: 'Örnek Müze', v40Bicim: 'listende' }));
     // KK6: adı almak için istek yok (yalnız önbellekteki).
     expect(istek.mock.calls.some((c) => c[0].includes('test-google-9'))).toBe(false);
     expect(mockTamYer.mock.calls.some((c) => c[0] === 'test-google-9')).toBe(false);
@@ -278,7 +280,7 @@ describe('#1065: sihirbaz haritasında listedekiler (KK4 · KK5 · KK8)', () => 
     const yerYaz = (place_id: string, ad: string) =>
       act(() => hafifOnbellek.yaz([{ place_id, ad, lat: 40.742, lng: 31.612, primary_type: 'museum', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' } as never], 'pro'));
     yerYaz('test-google-9', 'Örnek Müze');
-    expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: 'Örnek Müze', hapRozet: 'tik' }));
+    expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: 'Örnek Müze', v40Bicim: 'listende' }));
   });
 
   it('inceleme 4: `useOnbellekAdlari` başka yerin adı önbelleğe girince aynı nesneyi döner; ilgili ad gelince yenisini', () => {
@@ -304,7 +306,7 @@ describe('#1065: sihirbaz haritasında listedekiler (KK4 · KK5 · KK8)', () => 
     expect(pinler().some((p) => p.id === 'm:test-google-2')).toBe(true);
     fireEvent.press(screen.getByRole('tab', { name: 'Yemek' }));
     expect(pinler().some((p) => p.id === 'm:test-google-2')).toBe(false);
-    expect(pinler().find((p) => p.id === 'm:test-google-4')?.hapRozet).toBe('tik');
+    expect(pinler().find((p) => p.id === 'm:test-google-4')?.v40Bicim).toBe('listende');
     fireEvent.press(screen.getByRole('tab', { name: t('ilOneri.hepsi') }));
     expect(pinler().some((p) => p.id === 'm:test-google-2')).toBe(true);
   });

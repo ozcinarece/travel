@@ -5,7 +5,7 @@
 import type { V37Glif } from '@/features/yerler/haritaV37';
 import { t } from '@/i18n';
 import { pinIkonu } from '@/lib/pinIkonu';
-import { gunRengi, haritaV39, renk } from '@/theme';
+import { gunRengi, haritaV39, haritaV40, renk } from '@/theme';
 
 import { KONUM_RENGI, KUYRUK_NOKTA_PIN_ON, KUYRUK_PIN_ON } from '../geo';
 import type { HaritaPini, Konum } from '../tipler';
@@ -114,6 +114,31 @@ export function v37KategoriPini(p: { id: string; konum: Konum; ad: string; renk:
 }
 
 /**
+ * #1285 Harita v40 (UX önerileri kanvası r52 `Harita_v40_PinDili`): Yer ekle ve sihirbazda bir öneri — kategori renginde 24 pt
+ * daire + beyaz glif + aynı renkte ad (`pin`), ya da listende (`listende`: turuncu daire + tik + Gece ad). Ad mı nokta mı
+ * `haritaV40.v40Yerlesim` karar verir; `hapMetin` adı noktada da taşır (seçilince damlanın adı). `enSevilen`: sağ üstte turuncu
+ * nokta. `z`: aynı öncelikte liste sırası.
+ */
+export function v40Pini(p: { id: string; konum: Konum; renk: string; glif: V37Glif; ad: string; bicim: 'pin' | 'listende'; erisim?: string; enSevilen?: boolean; z?: number }): HaritaPini {
+  const pin: HaritaPini = { id: p.id, tur: 'v40', v40Bicim: p.bicim, konum: p.konum, renk: p.renk, glif: p.glif, hapMetin: p.ad };
+  if (p.ad) pin.ad = p.ad;
+  if (p.erisim !== undefined) pin.erisim = p.erisim;
+  if (p.enSevilen && p.bicim === 'pin') pin.enSevilen = true;
+  if (p.z !== undefined) pin.z = p.z;
+  return pin;
+}
+
+/** #1285 KK6: otelin — 28 pt Lacivert kare + yatak + "Otelin" (her zoomda adlı, en üstte). */
+export function v40OtelPini(id: string, konum: Konum, ad: string): HaritaPini {
+  return { id, tur: 'v40', v40Bicim: 'otel', konum, renk: haritaV40.otel, ad, hapMetin: ad, erisim: ad };
+}
+
+/** #1285 KK5: uzakta bölge adı — büyük gri harf (`hapMetin`), dokunulmaz, ekran okuyucuda yok. */
+export function v40BolgeAdiPini(id: string, konum: Konum, ad: string): HaritaPini {
+  return { id, tur: 'v40', v40Bicim: 'bolgeAdi', konum, renk: haritaV40.bolgeAdi, hapMetin: ad };
+}
+
+/**
  * #908 KK5 (kanvas `Harita_v32_Zoom` uzak): bölge kümesi — lacivert hap, beyaz dairede sayı + bölge adı. Kimlik `b:<bölge>`;
  * dokununca ekran o bölgeye yakınlaşır ve bölge hapını seçer. `erisim`: "Merkez, 8 yer, yakınlaştırmak için dokun" (KK10).
  */
@@ -193,8 +218,9 @@ export function kumePini(id: string, konum: Konum, sayi: number): HaritaPini {
  * #964 KK6–KK7 (kanvas r48 `Harita_v37_GoogleDokunus`): yanında ad 12/800 beyaz haleli (`hapMetin`; ad etiketi değil, çakışma
  * hesabına girmez).
  */
-export function googleYeriPini(id: string, konum: Konum, primaryType: string | null | undefined, ad: string): HaritaPini {
-  return { id, konum, renk: renk.ana, tur: 'google', ikon: pinIkonu(primaryType), erisim: ad, hapMetin: ad };
+export function googleYeriPini(id: string, konum: Konum, primaryType: string | null | undefined, ad: string, glif?: V37Glif): HaritaPini {
+  // #1285 KK7: seçili kırmızı damlanın beyaz kategori glifi (`glif`; yoksa konum ikonu).
+  return { id, konum, renk: haritaV40.secili, tur: 'google', ikon: pinIkonu(primaryType), erisim: ad, hapMetin: ad, ...(glif ? { glif } : {}) };
 }
 
 /**
@@ -203,7 +229,7 @@ export function googleYeriPini(id: string, konum: Konum, primaryType: string | n
  * olayındaki ad. Ad yalnız ekranda (PRD §7). Cevap gelince yerini `googleYeriPini` alır (ikon kategoriye döner).
  */
 export function googleDokunusPini(id: string, konum: Konum, ad: string): HaritaPini {
-  return { id, konum, renk: renk.ana, tur: 'google', erisim: ad, hapMetin: ad };
+  return { id, konum, renk: haritaV40.secili, tur: 'google', erisim: ad, hapMetin: ad };
 }
 
 /** 3.3 Otel seçimi: seçilen otel (Gece kare + ev, sürüklenebilir). */

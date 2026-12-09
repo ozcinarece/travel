@@ -279,6 +279,8 @@ function kaydir(n: number, elle = false) {
   }
 }
 
+/** #1285: haritadaki öneri işaretleri — adlı pin ya da (adı sığmayan) nokta. */
+const oneriIsaretleri = () => [...screen.queryAllByTestId('v40-pin'), ...screen.queryAllByTestId('v40-nokta')];
 const tablo: Record<string, Record<string, number>> = {};
 /** Sayaçlar + commit sayısı + React Profiler'ın çizim süresi (ms, jest ortamı; yalnız göreli karşılaştırma için). */
 const kaydet = (ad: string) => {
@@ -302,7 +304,7 @@ describe('#965 Yer ekle haritası: vekil ölçüm', () => {
   it('açılış: her pin bir kez kurulur, bitmap izlemesi zamanlayıcıyla kapanır (işaretçi başına en çok 2 çizim)', () => {
     const { acilis } = kur();
     tablo['açılış'] = acilis;
-    expect(screen.getAllByTestId('kategori-daire').length).toBe(YERLER.length);
+    expect(oneriIsaretleri().length).toBe(YERLER.length);
     // Kurulum + izleme kapanışı (tracksViewChanges true → false): pin başına 2 çizim.
     expect(acilis.isaretci).toBeLessThanOrEqual(YERLER.length * 2);
   });
@@ -341,10 +343,11 @@ describe('#965 Yer ekle haritası: vekil ölçüm', () => {
     act(() => mockNative.son.onMarkerPress?.({ nativeEvent: { coordinate: { latitude: y.lat!, longitude: y.lng! } } }));
     const dokunus = { ...mockSayac, commit: commitler.n, ms: Math.round(commitler.ms * 10) / 10 };
     // Seçili görünüm (Lacivert hap) ve kart (ad) aynı act içinde çizildi.
-    expect(screen.getByTestId('pin-secili')).toBeTruthy();
+    expect(screen.getByTestId('v40-damla')).toBeTruthy();
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent(y.ad);
     tablo['pine dokunuş'] = dokunus;
-    expect(dokunus.isaretci).toBeLessThanOrEqual(2);
+    // #1285: seçili damla ve adı yer kaplar; komşu birkaç ad noktaya inebilir (v39 D3'ten bilinçli sapma, Google gibi) — yine az.
+    expect(dokunus.isaretci).toBeLessThanOrEqual(6);
     // Listede yalnız seçilen satırın vurgusu değişir (kart kapanınca da aynı satır vurgulu, #908 KK3).
     expect(dokunus.satir).toBeLessThanOrEqual(1);
   });
@@ -353,12 +356,12 @@ describe('#965 Yer ekle haritası: vekil ölçüm', () => {
     const { r } = kur();
     r.rerender(<Sarmal kategori="carsi" />);
     kaydet('sekme: Hepsi → Çarşı');
-    expect(screen.getAllByTestId('kategori-daire').length).toBe(10);
+    expect(oneriIsaretleri().length).toBe(10);
     expect(mockSayac.isaretci).toBe(0);
     sifirla();
     r.rerender(<Sarmal kategori={null} />);
     kaydet('sekme: Çarşı → Hepsi');
-    expect(screen.getAllByTestId('kategori-daire').length).toBe(30);
+    expect(oneriIsaretleri().length).toBe(30);
     // Yalnız geri gelen 20 pin kurulur.
     expect(mockSayac.isaretci).toBeLessThanOrEqual(20);
   });
@@ -396,10 +399,10 @@ describe('#965 memo bayat durum bırakmaz', () => {
 
   it('Harita.native: yer listeye girince memo\'lu işaretçi turuncu tikli (eklendi) görünüme döner; diğerleri aynı', () => {
     const { r } = kur();
-    expect(screen.queryAllByTestId('kategori-daire-tik')).toHaveLength(0);
+    expect(screen.queryAllByTestId('v40-listende')).toHaveLength(0);
     r.rerender(<Sarmal kategori={null} listede={(id) => id === y.place_id} />);
-    expect(screen.getAllByTestId('kategori-daire-tik')).toHaveLength(1);
-    expect(screen.getAllByTestId('kategori-daire')).toHaveLength(YERLER.length - 1);
+    expect(screen.getAllByTestId('v40-listende')).toHaveLength(1);
+    expect(oneriIsaretleri()).toHaveLength(YERLER.length - 1);
     // Eklendi pini ekran okuyucuda da listede diye okunur (eski etiket kalmaz).
     expect(screen.getByLabelText(v37ErisimMetni(y.ad, true))).toBeTruthy();
   });
@@ -507,8 +510,9 @@ describe('#997 Keşfet: HaritaListe prop\'ları sabit', () => {
     await waitFor(() => expect(screen.queryByTestId('satir-ChIJ-il-5')).toBeNull());
     kaydet('Keşfet: il sekmesi Hepsi → Çarşı');
     expect(screen.getByTestId('satir-ChIJ-il-1')).toBeTruthy();
-    // Kalan çarşı pinleri yeniden çizilmez; sayılan 2 işaretçi çizimi #997 öncesiyle aynı (sekmeye bağlı harita işaretçileri).
-    expect(mockSayac).toMatchObject({ sayfa: 1, sekmeler: 1, liste: 1, satir: 0, isaretci: 2, edge: 0 });
+    // Kalan çarşı pinleri yeniden çizilmez; en çok 2 işaretçi çizimi (#997 öncesiyle aynı; #1285 v40'ta sekmeye bağlı işaretçi yok).
+    expect(mockSayac).toMatchObject({ sayfa: 1, sekmeler: 1, liste: 1, satir: 0, edge: 0 });
+    expect(mockSayac.isaretci).toBeLessThanOrEqual(2);
     // Sonra Keşfet kendi durumuyla yeniden çizilince (arama yazısı) sayfa, liste, satırlar ve işaretçiler çizilmez
     // (#997 öncesi `ekleDurumu` / `haritadan` her çizimde yeniydi: sayfa ve liste yeniden çiziliyordu).
     sifirla();

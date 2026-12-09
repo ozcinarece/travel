@@ -17,12 +17,12 @@ const mockSigdirKaydi = jest.fn((_: unknown) => null);
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    Harita: ({ pinler, onPinBas, seciliId, sigdir }: { pinler: { id: string; tur: string; hapRozet?: string; etiket?: string; hapMetin?: string }[]; onPinBas: (id: string) => void; seciliId?: string | null; sigdir?: unknown }) => (
+    Harita: ({ pinler, onPinBas, seciliId, sigdir }: { pinler: { id: string; tur: string; hapRozet?: string; v40Bicim?: string; etiket?: string; hapMetin?: string }[]; onPinBas: (id: string) => void; seciliId?: string | null; sigdir?: unknown }) => (
       <View>
         {mockSigdirKaydi(sigdir)}
         {pinler.map((p) => (
           <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
-            <Text>{`${p.tur}:${p.hapRozet ?? ''}:${p.etiket ?? ''}:${p.hapMetin ?? ''}`}</Text>
+            <Text>{`${p.tur}:${p.v40Bicim ?? p.hapRozet ?? ''}:${p.etiket ?? ''}:${p.hapMetin ?? ''}`}</Text>
           </Pressable>
         ))}
         {seciliId ? <Text testID="secili">{seciliId}</Text> : null}
@@ -100,11 +100,11 @@ describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde'
 
   it('satır ↔ pin: numarasız kategori pini; #1056 KK3: listedeki yerler (bu çipte olsun olmasın) turuncu tikli pinle haritada; satır ve pin yer kartını açar', () => {
     ciz();
-    expect(screen.getByTestId('pin-o:g1')).toHaveTextContent(/^kategori:::Kurşunlu Külliyesi$/);
+    expect(screen.getByTestId('pin-o:g1')).toHaveTextContent(/^v40:(pin|nokta)::Kurşunlu Külliyesi$/);
     // #964 KK4: listedeki yer satırda yok; #1056 KK3: haritada sessizce gizlenmez — tikli pin (önerideyse o satırın kimliği).
     expect(screen.queryByTestId('satir-g2')).toBeNull();
-    expect(screen.getByTestId('pin-o:g2')).toHaveTextContent(/^kategori:tik:/);
-    expect(screen.getByTestId('pin-m:baska')).toHaveTextContent(/^kategori:tik::$/);
+    expect(screen.getByTestId('pin-o:g2')).toHaveTextContent(/^v40:listende:/);
+    expect(screen.getByTestId('pin-m:baska')).toHaveTextContent(/^v40:listende::$/);
     fireEvent.press(screen.getByTestId('satir-g1'));
     expect(screen.getByTestId('secili')).toHaveTextContent('o:g1');
     expect(screen.getByTestId('v33-kart-ad')).toHaveTextContent('Kurşunlu Külliyesi');
@@ -122,7 +122,7 @@ describe('#835 KK10 sihirbaz: il listesi yoksa Google önerileri v24 düzeninde'
     expect(mockOnerilenler.mock.calls.at(-1)?.[2]).toBe('yemek');
     // #964 KK8: numara görünmez ve okunmaz.
     expect(screen.getByTestId('satir-y1').props.accessibilityLabel).toMatch(/^Çibörekçi, Restoran/);
-    expect(screen.getByTestId('pin-o:y1')).toHaveTextContent(/^kategori:::Çibörekçi$/);
+    expect(screen.getByTestId('pin-o:y1')).toHaveTextContent(/^v40:(pin|nokta)::Çibörekçi$/);
     expect(screen.queryByTestId('satir-g1')).toBeNull();
     expect(screen.getByTestId('bolge-alan')).toHaveTextContent('Bu alanda · 1');
     fireEvent.press(screen.getByRole('tab', { name: t('sihirbaz.onerilenler.cip.kafe') }));

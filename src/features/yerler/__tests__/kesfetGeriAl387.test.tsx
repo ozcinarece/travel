@@ -34,11 +34,11 @@ jest.mock('expo-router', () => ({
 jest.mock('@/components/harita/Harita', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    Harita: ({ pinler, onPinBas }: { pinler: { id: string; tur: string; hapRozet?: string }[]; onPinBas: (id: string) => void }) => (
+    Harita: ({ pinler, onPinBas }: { pinler: { id: string; tur: string; v40Bicim?: string; hapRozet?: string }[]; onPinBas: (id: string) => void }) => (
       <View>
         {pinler.map((p) => (
           <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
-            <Text>{`${p.tur}:${p.hapRozet ?? ''}`}</Text>
+            <Text>{`${p.tur}:${p.v40Bicim === 'listende' ? 'listende' : (p.hapRozet ?? '')}`}</Text>
           </Pressable>
         ))}
       </View>
@@ -218,13 +218,13 @@ describe('#387 Keşfet: ✓ geri alınabilir', () => {
     const bant = within(await screen.findByTestId('geri-al-bandi'));
     expect(bant.getByText(`${ONERI.ad} 1. günden de çıktı`)).toBeTruthy();
     // Bant açıkken yer öneri olarak geri gelir (listede sayılmaz; #964: tiksiz kategori pini).
-    expect(pinRozeti(ONERI.place_id)).toBe('kategori:');
+    expect(pinRozeti(ONERI.place_id)).toBe('v40:');
     fireEvent.press(bant.getByRole('button', { name: t('listem.geriAl') }));
     act(() => jest.advanceTimersByTime(6000));
     jest.useRealTimers();
     expect(screen.queryByTestId('geri-al-bandi')).toBeNull();
     // #964 KK4: ekrana girerken listede olan yer, geri alınınca yine önerilerden düşer; #1065 KK1: haritada turuncu tikli pinle.
-    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toBe('kategori:tik'));
+    await waitFor(() => expect(pinRozeti(ONERI.place_id)).toBe('v40:listende'));
     expect(mockSilinen).toEqual([]);
   });
 
