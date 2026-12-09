@@ -1,7 +1,7 @@
 {
   "il": "Kırşehir",
   "slug": "kirsehir",
-  "guncelleme": "2026-11-27",
+  "guncelleme": "2026-12-09",
   "oneriler": [
     {
       "sira": 1,
@@ -306,7 +306,8 @@
       ],
       "ilce": "Merkez",
       "merkeze_km": 1,
-      "neden": "Aşıkpaşa Mahallesi'nde çorbacı; öğlen tencere ve ev yemekleri"
+      "neden": "Aşıkpaşa Mahallesi'nde çorbacı; öğlen tencere ve ev yemekleri",
+      "place_id": "ChIJB-dh2Ldy1RQR0gpvouaPbQI"
     },
     {
       "sira": 25,
