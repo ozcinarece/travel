@@ -142,7 +142,9 @@ export type YedekIlYeri = IlYeri & { il_slug?: string | null };
 /**
  * #1273 KK3: durağın il listesi satırı (place_id → satır). Önce seyahatin ilinin listesi (`birincil`, liste sırasıyla ilk);
  * orada olmayan yer için diğer yayındaki listeler (`yedek`), il anahtarına göre alfabetik ilk, sonra `sira`. Sunucudaki
- * `paylasim_ozeti_govde` aynı sırayla seçer; paylaşım önizlemesi ile Plan aynı türü ve adı gösterir.
+ * `paylasim_ozeti_govde` aynı sırayla seçer; paylaşım önizlemesi ile Plan aynı il satırını ve türü gösterir. Ad önceliği
+ * farklı: Plan'da il listesi adı önce (KK4), paylaşımda rehber adı önce (KK1). Seyahatin ili sunucuda koordinattan,
+ * istemcide rehber şehrinden bulunur; ikisi farklı ili gösterirse seçim ayrışabilir (bilinen sınır).
  */
 export function ilYeriHaritasi(birincil: readonly IlYeri[] | undefined, yedek: readonly YedekIlYeri[] | undefined): ReadonlyMap<string, IlYeri> {
   const harita = new Map<string, IlYeri>();
@@ -276,6 +278,8 @@ export function useYedekIlYerleri(placeIdleri: readonly string[], etkin: boolean
   return useQuery({
     queryKey: ['il-yerleri-yedek', ids.join(',')],
     enabled: etkin && ids.length > 0,
+    // Durak eklenince anahtar değişir; yanıt gelene kadar önceki yedek kalsın (tür bir kez Google etiketine dönmesin).
+    placeholderData: (onceki) => onceki,
     staleTime: 60 * 60 * 1000,
     retry: birKezDene,
     queryFn: async () => {
