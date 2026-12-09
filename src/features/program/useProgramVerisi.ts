@@ -1,6 +1,7 @@
 // #39: Program sekmesinin iki görünümünün (Harita / Çizelge) paylaştığı veri — tek yürüyüş matrisi, seçili günün gerçek
 // rota bacakları (#33), gün bazlı tempo (§5.3) ve gün kartları için tempo etiketleri.
-import { useMemo } from 'react';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
 
 import type { Konum } from '@/components/harita/tipler';
 import { gunUclari as gununOtelleri, ucNoktalari, type GunUclari, type GunUcNoktalari, type Konaklama } from '@/features/konaklama/plan';
@@ -9,7 +10,7 @@ import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
 import type { YuruyusKaynagi } from '@/schedule/program';
 import { kestirimYuruyusSn, tempoHesapla, type BacakKaynagi, type TempoEtiketi, type TempoSonucu } from '@/schedule/tempo';
 
-import { bacakKaynagi, bacakListesi, matrisNoktalari, useRotaBacaklari, useYuruyusMatrisi, type BacakModlari, type MatrisNoktasi, type RotaHaritasi } from './sorgular';
+import { bacakKaynagi, bacakListesi, matrisNoktalari, useRotaBacaklari, useYuruyusMatrisi, type BacakModlari, type MatrisNoktasi, type RotaHaritasi, type RotaVerisi } from './sorgular';
 
 /** Postgres time "09:00:00" → "09:00". */
 const saat = (tm: string | null | undefined, varsayilan: string) => (tm ? tm.slice(0, 5) : varsayilan);
@@ -25,6 +26,12 @@ export type ProgramVerisi = {
   gunUclari: Map<string, GunUcNoktalari>;
   /** Yürüyüş matrisi + gerçek bacaklar (anahtar: place_id | stay:<id>). */
   yuruyus: YuruyusKaynagi;
+  /**
+   * #1254: Plan gün kartlarının bacak kaynağı — yürüyüş matrisi + rota önbelleğindeki BÜTÜN günlerin bacakları (yalnız seçili
+   * gün değil). Bu oturumda istemci önbelleğine düşmüş route-legs / walk_cache cevapları ve ekranda görülen her gün birikir;
+   * seçili gün değişince önceki günün gerçek yolu kaybolmaz. Yeni istek yok.
+   */
+  kartYuruyus: YuruyusKaynagi;
   matrisYukleniyor: boolean;
   matrisHata: boolean;
   /** #246 KK2: matris hatası günlük sınırdan (429). */
@@ -140,6 +147,8 @@ export function useProgramVerisi(secenek: {
   }, [rota.rotalar, arac.rotalar]);
 
   const yuruyus = useMemo(() => bacakKaynagi(matris.yuruyus, rotalar, modlar), [matris.yuruyus, rotalar, modlar]);
+  const kartRotalari = useBirikmisRotalar(seyahat.id, rotalar);
+  const kartYuruyus = useMemo(() => bacakKaynagi(matris.yuruyus, kartRotalari, modlar), [matris.yuruyus, kartRotalari, modlar]);
   const bacak: BacakKaynagi = useMemo(
     () => (a, b) => {
       const c = yuruyus(konumKey.get(`${a.lat},${a.lng}`) ?? '', konumKey.get(`${b.lat},${b.lng}`) ?? '');
@@ -190,6 +199,7 @@ export function useProgramVerisi(secenek: {
     seciliOteller,
     gunUclari,
     yuruyus,
+    kartYuruyus,
     matrisYukleniyor: matris.yukleniyor,
     matrisHata: matris.hata,
     matrisSiniri: matris.sinir,
@@ -207,3 +217,31 @@ export function useProgramVerisi(secenek: {
 }
 
 const BOS_UCLAR: GunUcNoktalari = { baslangic: null, bitis: null };
+
+/**
+ * #1254: istemci önbelleğindeki (react-query) rota cevaplarının birleşimi — route-legs (`['rota', id, …]`, araç dahil) ve
+ * walk_cache okuması (`['rota-onbellek', id, …]`). Yalnız önbellek okunur; istek yok.
+ */
+export function onbellektekiRotalar(qc: Pick<QueryClient, 'getQueriesData'>, seyahatId: string): RotaHaritasi {
+  const harita: RotaHaritasi = {};
+  for (const [, v] of qc.getQueriesData<RotaHaritasi>({ queryKey: ['rota-onbellek', seyahatId] })) Object.assign(harita, v ?? {});
+  for (const [, v] of qc.getQueriesData<RotaVerisi>({ queryKey: ['rota', seyahatId] })) Object.assign(harita, v?.harita ?? {});
+  return harita;
+}
+
+/**
+ * #1254: seçili günün rotaları + daha önce görülen (ya da önbellekte duran) bütün bacaklar. Seçili günün güncel cevabı en
+ * üstte (sıra değişince ya da yeniden alınınca eski değer onu ezmez).
+ */
+function useBirikmisRotalar(seyahatId: string, rotalar: RotaHaritasi): RotaHaritasi {
+  const qc = useQueryClient();
+  const [birikmis, setBirikmis] = useState(() => ({ id: seyahatId, son: rotalar, harita: { ...onbellektekiRotalar(qc, seyahatId), ...rotalar } }));
+  // Girdi değişince birikime eklenir (render sırasında durum ayarı; efekt + ikinci çizim yok).
+  if (birikmis.id !== seyahatId || birikmis.son !== rotalar) {
+    const taban = birikmis.id === seyahatId ? birikmis.harita : onbellektekiRotalar(qc, seyahatId);
+    const yeni = { id: seyahatId, son: rotalar, harita: { ...taban, ...rotalar } };
+    setBirikmis(yeni);
+    return yeni.harita;
+  }
+  return birikmis.harita;
+}

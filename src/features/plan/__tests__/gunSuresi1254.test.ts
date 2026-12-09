@@ -7,7 +7,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { GunUcNoktalari, Konaklama } from '@/features/konaklama/plan';
-import { gunBitisiHesaplaniyor, gunKartiAlt, gunKartiOzeti, gunKartSureleri, gunSaatCipi } from '@/features/plan/genelBakis';
+import { gunBitisiHesaplaniyor, gunKartiAlt, gunKartiOzeti, gunKartSureleri, gunSaatCipi, programKartSuresi } from '@/features/plan/genelBakis';
 import { gunProgramiHesapla } from '@/features/program/useProgram';
 import { t } from '@/i18n';
 import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
@@ -90,7 +90,7 @@ describe('#1254: Plan gün kartı ile gün ekranının üst satırı aynı hesap
       const baslik = program(yuruyus, saatler).canli;
       const kart = gunKartSureleri({ seyahat, gunler: [gun], duraklar, mekanlar, yuruyus, an, gunUclari: new Map([[gun.id, uclar]]), saatler });
       const k = kart.canli.get(gun.id)!;
-      expect(k).toEqual({ durakSayisi: 3, baslangic: dakikaSaat(baslik.baslangicDk), bitis: dakikaSaat(baslik.bitisDk) });
+      expect(k).toEqual({ durakSayisi: 3, baslangic: dakikaSaat(baslik.baslangicDk), bitis: dakikaSaat(baslik.bitisDk), sureDk: baslik.bitisDk - baslik.baslangicDk, kestirim: baslik.kestirimVar });
       expect(gunKartiOzeti(gun, k).saat).toBe(Math.round(sure(baslik) * 2) / 2);
       expect(kart.plan.get(gun.id)).toEqual(k);
     }
@@ -154,5 +154,45 @@ describe('#1254: gün ekranı yol hesaplanırken tahmini bitişi göstermez', ()
     expect(gunKartSureleri({ ...ortak, saatler: {} }).plan.get(gun.id)).toEqual(saatsiz);
     // Saatli (Plan kartı) bekleme boşluğunu sayar; davetiye saatsiz hesaplandığı için kararlı.
     expect(gunKartSureleri({ ...ortak, saatler }).plan.get(gun.id)).not.toEqual(saatsiz);
+  });
+});
+
+describe('#1254 (Ürün değişiklik 1): yolu gelmemiş günün kartı "~" önekli tahmin', () => {
+  const kart = (yuruyus: YuruyusKaynagi) =>
+    gunKartiOzeti(gun, gunKartSureleri({ seyahat, gunler: [gun], duraklar, mekanlar, yuruyus, an, gunUclari: new Map([[gun.id, uclar]]) }).canli.get(gun.id));
+
+  it('araç bacaklı günde gerçek yol yoksa "3 durak · ~X / 8 sa" (sayı tahminin kendisi, "hesaplanıyor" değil); çubuk aynı dolgu', () => {
+    const k = kart(bos);
+    expect(k.tahmini).toBe(true);
+    const saat = Math.round(sure(program(bos).canli) * 2) / 2;
+    expect(gunKartiAlt(k)).toBe(`3 durak · ~${String(saat).replace('.', ',')} / 8 sa`);
+    expect(gunKartiAlt(k)).not.toContain(t('program.liste.hesaplaniyor'));
+    expect(k.oran).toBe(Math.min(1, saat / 8));
+  });
+
+  it('bütün bacakların gerçek yolu varsa "~" yok', () => {
+    const k = kart(gercek);
+    expect(k.tahmini).toBeUndefined();
+    expect(gunKartiAlt(k)).not.toContain('~');
+    expect(t('planV13.kartAltTahmini', { n: 3, saat: '5', kapasite: 8 })).toBe('3 durak · ~5 / 8 sa');
+  });
+});
+
+describe('#1254 (Ürün değişiklik 2): gece yarısını geçen gün kartta sıfıra düşmez', () => {
+  it('20:00 → 01:00 (1500. dakika): süre dakika olarak taşınır, kart "5 / 8 sa"', () => {
+    const s = programKartSuresi({ toplam: 2, baslangicDk: 20 * 60, bitisDk: 25 * 60, kestirimVar: false });
+    expect(s.sureDk).toBe(300);
+    const o = gunKartiOzeti(gun, s);
+    expect(o.saat).toBe(5);
+    expect(gunKartiAlt(o)).toBe('2 durak · 5 / 8 sa');
+  });
+
+  it("gerçek program: 22:00'de başlayan gün gece yarısını geçince kart süresi gün ekranıyla aynı", () => {
+    const gec = { ...gun, start_time: '22:00:00', end_time: '23:59:00' } as Gun;
+    const p = gunProgramiHesapla({ seyahat, gun: gec, duraklar, mekanlar, yuruyus: gercek, an, uclar })!.canli;
+    expect(p.bitisDk).toBeGreaterThan(1440);
+    const k = gunKartSureleri({ seyahat, gunler: [gec], duraklar, mekanlar, yuruyus: gercek, an, gunUclari: new Map([[gec.id, uclar]]) }).canli.get(gec.id)!;
+    expect(gunKartiOzeti(gec, k).saat).toBe(Math.round(sure(p) * 2) / 2);
+    expect(gunKartiOzeti(gec, k).saat).toBeGreaterThan(0);
   });
 });

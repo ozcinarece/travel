@@ -1657,16 +1657,18 @@ function ProgramSekmesi({
   // KK3: her günün rotası kendi renginde (kuş uçuşu, Google'a istek yok); lejant yalnız durağı olan günler.
   const genelHarita = useMemo(() => genelHaritaVerisi({ gunler, duraklar, mekanlar }), [gunler, duraklar, mekanlar]);
   // #1254: gün kartları (ve "Planın hazır" çubukları) gün ekranının üst satırıyla aynı hesaptan: her günün programı, aynı
-  // bacaklar ve aynı açılış saatleri (`gunSaatleri`). Aynı gün iki ekranda iki ayrı saat göstermez.
+  // bacaklar ve aynı açılış saatleri (`gunSaatleri`). Aynı gün iki ekranda iki ayrı saat göstermez. Bacaklar rota önbelleğindeki
+  // bütün günlerden (`kartYuruyus`; yalnız seçili gün değil): gerçek yolu görülmüş gün başka güne geçince tahmine dönmez; yolu
+  // henüz olmayan gün "~" önekli tahmin gösterir.
   const kartSureleri = useMemo(
-    () => gunKartSureleri({ seyahat, gunler, duraklar, mekanlar, yuruyus: verisi.yuruyus, an, gunUclari: verisi.gunUclari, saatler: gunSaatleri }),
-    [seyahat, gunler, duraklar, mekanlar, verisi.yuruyus, verisi.gunUclari, an, gunSaatleri],
+    () => gunKartSureleri({ seyahat, gunler, duraklar, mekanlar, yuruyus: verisi.kartYuruyus, an, gunUclari: verisi.gunUclari, saatler: gunSaatleri }),
+    [seyahat, gunler, duraklar, mekanlar, verisi.kartYuruyus, verisi.gunUclari, an, gunSaatleri],
   );
   // #1254 (öz-inceleme 2): davetiye kartı sunucuya yazılır; açılış saatleri oturum önbelleğine (üyeden üyeye farklı) bağlı
   // olmasın diye saatsiz hesaplanır (eskisi gibi kararlı). Aynı program hesabı, aynı bacaklar.
   const davetiyeSureleri = useMemo(
-    () => gunKartSureleri({ seyahat, gunler, duraklar, mekanlar, yuruyus: verisi.yuruyus, an, gunUclari: verisi.gunUclari }).plan,
-    [seyahat, gunler, duraklar, mekanlar, verisi.yuruyus, verisi.gunUclari, an],
+    () => gunKartSureleri({ seyahat, gunler, duraklar, mekanlar, yuruyus: verisi.kartYuruyus, an, gunUclari: verisi.gunUclari }).plan,
+    [seyahat, gunler, duraklar, mekanlar, verisi.kartYuruyus, verisi.gunUclari, an],
   );
   const genelKartlar = siraliGunler.map((g) => {
     const o = gunKartiOzeti(g, kartSureleri.canli.get(g.id), gundekiDurakSayisi(duraklar, mekanlar, g.id));

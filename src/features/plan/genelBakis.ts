@@ -32,7 +32,12 @@ export type GunKartiOzeti = {
   bos: boolean;
   /** Durak var ama hepsi atlandı: kart dolu biçimde, alt satır "Hepsi atlandı" (gün detayındaki özetle aynı), çubuk boş. */
   hepsiAtlandi: boolean;
+  /** #1254: süre gerçek yol gelmeden tahminle (bir bacak yedek tahminde) — alt satır "~" önekli ("3 durak · ~5 / 8 sa"). */
+  tahmini?: boolean;
 };
+
+/** Kartın girdisi: durak sayısı ve süre. #1254: `sureDk` varsa süre odur (gece yarısını geçen gün "HH:MM"de başa sarar). */
+export type KartGirdisi = { durakSayisi: number; baslangic: string; bitis: string; sureDk?: number; kestirim?: boolean };
 
 /**
  * KK3: gün kartının sayıları. Durak sayısı atlanmamış duraklar (tempo hesabı; gün detayındaki numaralı satırlarla aynı). Süre
@@ -41,15 +46,15 @@ export type GunKartiOzeti = {
  */
 export function gunKartiOzeti(
   gun: Pick<Gun, 'id' | 'index'>,
-  tempo: { durakSayisi: number; baslangic: string; bitis: string } | undefined,
+  tempo: KartGirdisi | undefined,
   toplamDurak: number = tempo?.durakSayisi ?? 0,
 ): GunKartiOzeti {
   const durak = tempo?.durakSayisi ?? 0;
   const temel = { gunId: gun.id, index: gun.index };
   if (!tempo || durak === 0) return { ...temel, durak: 0, saat: 0, oran: 0, bos: toplamDurak === 0, hepsiAtlandi: toplamDurak > 0 };
-  const dk = Math.max(0, saatDakika(tempo.bitis) - saatDakika(tempo.baslangic));
+  const dk = Math.max(0, tempo.sureDk ?? saatDakika(tempo.bitis) - saatDakika(tempo.baslangic));
   const saat = Math.round(dk / 30) / 2;
-  return { ...temel, durak, saat, oran: Math.min(1, saat / GUN_KAPASITE_SA), bos: false, hepsiAtlandi: false };
+  return { ...temel, durak, saat, oran: Math.min(1, saat / GUN_KAPASITE_SA), bos: false, hepsiAtlandi: false, ...(tempo.kestirim ? { tahmini: true } : {}) };
 }
 
 /**
@@ -57,8 +62,9 @@ export function gunKartiOzeti(
  * aynı bacaklar, aynı yedek tahmin, açılışı bekleyen durakta aynı boşluk). Eskiden kart ayrı bir tempo hesabından geliyordu;
  * aynı gün Plan'da bir, gün ekranında başka saat gösterebiliyordu.
  */
-export function programKartSuresi(p: Pick<Program, 'toplam' | 'baslangicDk' | 'bitisDk'>): { durakSayisi: number; baslangic: string; bitis: string } {
-  return { durakSayisi: p.toplam, baslangic: dakikaSaat(p.baslangicDk), bitis: dakikaSaat(p.bitisDk) };
+export function programKartSuresi(p: Pick<Program, 'toplam' | 'baslangicDk' | 'bitisDk' | 'kestirimVar'>): Required<KartGirdisi> {
+  // Süre dakika olarak taşınır: "HH:MM" 24:00'te başa sarar (gece yarısını geçen gün "0 / 8 sa" olurdu).
+  return { durakSayisi: p.toplam, baslangic: dakikaSaat(p.baslangicDk), bitis: dakikaSaat(p.bitisDk), sureDk: p.bitisDk - p.baslangicDk, kestirim: p.kestirimVar };
 }
 
 export type KartSuresi = ReturnType<typeof programKartSuresi>;
@@ -114,9 +120,9 @@ export function saatSayisi(saat: number): string {
   return String(saat).replace('.', ',');
 }
 
-/** KK3: "4 durak · 5 / 8 sa". */
-export function gunKartiAlt(o: Pick<GunKartiOzeti, 'durak' | 'saat'>): string {
-  return t('planV13.kartAlt', { n: o.durak, saat: saatSayisi(o.saat), kapasite: GUN_KAPASITE_SA });
+/** KK3: "4 durak · 5 / 8 sa"; #1254: süre tahminse "4 durak · ~5 / 8 sa" (bacak hapının tahmin işareti, kanvas `nDoluluk1038`). */
+export function gunKartiAlt(o: Pick<GunKartiOzeti, 'durak' | 'saat' | 'tahmini'>): string {
+  return t(o.tahmini ? 'planV13.kartAltTahmini' : 'planV13.kartAlt', { n: o.durak, saat: saatSayisi(o.saat), kapasite: GUN_KAPASITE_SA });
 }
 
 /** KK3 · KK4: "1. gün · Per 7 Ocak"; tarihsiz günde "1. gün". */

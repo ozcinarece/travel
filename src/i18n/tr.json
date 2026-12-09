@@ -1491,6 +1491,7 @@
     "gunNo": "{n}. gün",
     "gunBaslik": "{n}. gün · {tarih}",
     "kartAlt": "{n} durak · {saat} / {kapasite} sa",
+    "kartAltTahmini": "{n} durak · ~{saat} / {kapasite} sa",
     "kartEtiket": "{baslik}, {alt}. Gün detayını açar",
     "bosGun": "Boş gün",
     "doldur": "Doldur",
