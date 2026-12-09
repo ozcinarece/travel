@@ -219,7 +219,7 @@ function SeyahatSatiri({ hedef, acik, onPress }: { hedef: SeyahatOzet | null; ac
 
 /**
  * Kanvas 19e: gri, ikonlu tek satır (16 px bilgi ikonu, 13 px #4A5274; adlar kalın Lacivert). #1112 KK3: "Yeni seyahat’i seç."
- * aynı görünür ama dokunulabilir (rol `link`); 18 px satıra dikey 13'er px `hitSlop` → 44 pt.
+ * aynı görünür ama dokunulabilir (rol `link`); 18 px satıra `hitSlop` üst 8 + alt 18 → 44 pt.
  */
 function MevcutSeyahatNotu({ not, onYeniSec }: { not: { on: string; eylem: string; etiket: string }; onYeniSec: () => void }) {
   return (
@@ -235,8 +235,8 @@ function MevcutSeyahatNotu({ not, onYeniSec }: { not: { on: string; eylem: strin
   );
 }
 
-/** #1112 KK3: 18 px satır + 13 + 13 = 44 pt dokunma alanı. */
-const NOT_BAGLANTI_PAYI = { top: 13, bottom: 13, left: 4, right: 4 };
+/** #1112 KK3: 18 px satır + 8 + 18 = 44 pt dokunma alanı; üstte 8 (seyahat satırı 8 px yukarıda, ona binmez). */
+const NOT_BAGLANTI_PAYI = { top: 8, bottom: 18, left: 4, right: 4 };
 
 /** `**kalın**` işaretli metin (bilgi kutusu, not). */
 function KalinMetin({ metin, stil, kalin }: { metin: string; stil: object; kalin: object }) {

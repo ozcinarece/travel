@@ -57,9 +57,9 @@ jest.mock('@/features/yerler/api', () => ({
 }));
 // #1058: birlikte gezilen arkadaşlar (davet yalnız misafir olmayan bu kişilere).
 let mockArkadaslar: { user_id: string; ad: string; foto: null; misafir: boolean }[] | undefined = [];
-// #1112 KK2: `mockArkadaslarYukleniyor` → sorgu sürüyor (`isPending`).
+// #1112 KK2: `mockArkadaslarYukleniyor` → sorgu sürüyor (`isLoading`).
 let mockArkadaslarYukleniyor = false;
-jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: mockArkadaslar, isPending: mockArkadaslarYukleniyor }) }));
+jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: mockArkadaslar, isLoading: mockArkadaslarYukleniyor }) }));
 jest.mock('@/features/seyahatler/sorgular', () => ({
   useSeyahatler: () => ({ data: mockDb.seyahatYukleniyor ? undefined : (mockDb.tablolar.ozet ?? []), isLoading: mockDb.seyahatYukleniyor }),
   // #1095: "{Gezi} hazır" çekmecesinin "Linki de paylaş"ı yeni seyahatin davet linkini okur.
@@ -238,9 +238,9 @@ describe('#193 Yeni seyahat akışın içinde (KK2–KK4)', () => {
     // #277 KK4: seyahati yoksa "Hangi seyahate?" adımı atlanır; yalnız tarih sorulur.
     expect(screen.queryByText('HANGİ SEYAHATE?')).toBeNull();
     expect(screen.queryByText('Yeni seyahat')).toBeNull();
-    // #408 KK6: sekme ve açıklama paragrafı yok.
+    // #408 KK6: sekme yok. #1112 KK1: 19b bilgi kutusu arkadaşsız gelişte de var.
     expect(screen.queryByText('Yalnız mekanlar')).toBeNull();
-    expect(screen.queryByText(/adıyla yeni seyahat açılır/)).toBeNull();
+    expect(screen.getByTestId('yeni-bilgi')).toBeTruthy();
     // Tarih seçilmeden düğme pasif; başlangıç gününe dokununca 3 gün.
     // #670 KK4: "bugün" gezinin şehrinin saatiyle (Eskişehir → İstanbul), cihaz saatiyle değil.
     const bugun = yerelTarih(new Date(), 'Europe/Istanbul');
@@ -857,7 +857,7 @@ describe('#1112 Seyahatime al küçükleri (#1110 takibi; kanvas 19b · 19d · 1
     mevcutSeyahat();
     ac('t1', { arkadas: 'u1' });
     const baglanti = await screen.findByRole('link', { name: 'Yeni seyahat’i seç' });
-    expect(baglanti.props.hitSlop).toEqual({ top: 13, bottom: 13, left: 4, right: 4 });
+    expect(baglanti.props.hitSlop).toEqual({ top: 8, bottom: 18, left: 4, right: 4 });
     // Görünüm: bağlantı metni notun geri kalanıyla aynı stil.
     const stil = (metin: string) => StyleSheet.flatten(screen.getByText(metin).props.style);
     expect(stil('Yeni seyahat’i seç.')).toEqual(expect.objectContaining({ fontSize: 13, lineHeight: 18 }));
