@@ -13,6 +13,7 @@
 // tek çip, kişi satırında onay kutusu ve giriş yok (pay modunda "{n} pay"). Ekran okuyucu Bölüşüm'ü ve kişi satırını tek öğe okur.
 // #1200 (kanvas 25f-C): salt-okunurda kur kutusu yok; tutarın 8 px altında tek satır düz metin ("1 EUR = 50,00 ₺ · ≈ 3.000 ₺").
 // Ekran okuyucu tutarı ("Tutar: 60 euro") ve kur satırını tek öğe okur.
+// #1234: web'de de tek öğe (görünen parçalar aria-hidden, okunuş görünmez metin); Ödeyen düğmesi listenin açık olduğunu söyler.
 import { HareketliModal } from '@/components/ui/HareketliModal';
 import { Foto } from '@/components/ui/Foto';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -211,6 +212,12 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   const bolusumKisileri = kisiIdleri.map((id) => ({ id, secili: secili.has(id), tutar: tutarAyristir(tutarlar[id] ?? '') ?? 0, pay: agirliklar[id] ?? 1 }));
   // #1210: görünen ad ve ekran okuyucu etiketi aynı kaynaktan.
   const odeyenAdi = odeyen === benId ? t('harcama.form.sen') : k.ad(odeyen);
+  // #1200 KK5 · #1178 KK9: salt-okunur satırların tek öğe okunuşları.
+  const tutarOkunus = t('harcama.form.tutarOkunus', { tutar: tutar ? `${sayiBicimi(tutar)} ${paraAdi(para)}` : '' });
+  const kurOkunus = (kur: number) => t('harcama.form.kurOkunus', { para: paraAdi(para), kur: kurMetni(kur, true), tl: sayiBicimi(harcama?.tl_kurus ?? 0) });
+  const kurGorunen = (kur: number) => `${t('harcama.form.kur', { para })} ${kurMetni(kur)} ₺ · ≈ ${paraMetni(harcama?.tl_kurus ?? 0)}`;
+  const odeyenOkunus = `${t('harcama.form.odeyen')}, ${odeyenAdi}`;
+  const bolusumOkunus = `${t('harcama.form.bolusum')}, ${t(`harcama.form.modMetni.${mod}`)}`;
   const paylar = tutar ? paylariHesapla(tutar, mod, bolusumKisileri, odeyen) : null;
   const tlPaylar = paylar && tutar && tl && tl > 0 ? tlyeCevir(paylar, tutar, tl, odeyen) : null;
   const girilenToplam = bolusumKisileri.filter((x) => x.secili).reduce((a, x) => a + (x.tutar ?? 0), 0);
@@ -358,9 +365,8 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         <View testID="harcama-tutar-grubu" style={s.tutarGrubu}>
           <View
             testID="harcama-tutar-kutu"
-            // #1200 KK5: salt-okunurda kutu tek öğe okunur ("Tutar: 60 euro"); içteki alan ve metin ayrıca okunmaz.
-            accessible={salt || undefined}
-            accessibilityLabel={salt ? t('harcama.form.tutarOkunus', { tutar: tutar ? `${sayiBicimi(tutar)} ${paraAdi(para)}` : '' }) : undefined}
+            // #1200 KK5: salt-okunurda kutu tek öğe okunur ("Tutar: 60 euro"); içteki alan ve metin ayrıca okunmaz (#1234 KK2: web dahil).
+            {...(salt ? tekOge(tutarOkunus) : {})}
             style={[s.tutarKutu, salt && s.tutarKutuSalt, tutarOdakta && s.tutarOdak]}
           >
             <SayfaMetinAlani
@@ -383,7 +389,8 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               <Text style={s.paraSalt} {...SALT_GIZLI}>
                 {paraSimgesi(para)} {para}
               </Text>
-            ) : (
+            ) : null}
+            {salt ? <WebOkunus metin={tutarOkunus} /> : (
               <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.paraBirimi')} onPress={() => ac('para')} style={({ pressed }) => [s.paraDugme, pressed && { opacity: 0.8 }]}>
                 <Text style={s.paraMetin}>
                   {paraSimgesi(para)} {para}
@@ -393,13 +400,16 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
           </View>
           {saltKur ? (
             // #1200 KK1 · KK3 (kanvas 25f-C): kur kutusu yok; düz metin 13/600 ikincil, yan boşluk 2, tek öğe okunur.
-            <Text
-              testID="harcama-kur-salt"
-              accessible
-              accessibilityLabel={t('harcama.form.kurOkunus', { para: paraAdi(para), kur: kurMetni(saltKur, true), tl: sayiBicimi(harcama?.tl_kurus ?? 0) })}
-              style={s.kurSalt}
-            >
-              {`${t('harcama.form.kur', { para })} ${kurMetni(saltKur)} ₺ · ≈ ${paraMetni(harcama?.tl_kurus ?? 0)}`}
+            <Text testID="harcama-kur-salt" {...tekOge(kurOkunus(saltKur))} style={s.kurSalt}>
+              {WEB ? (
+                // #1234 KK2: web'de görünen satır gizli, okunuş görünmez metinde.
+                <>
+                  <Text aria-hidden>{kurGorunen(saltKur)}</Text>
+                  <WebOkunus metin={kurOkunus(saltKur)} />
+                </>
+              ) : (
+                kurGorunen(saltKur)
+              )}
             </Text>
           ) : null}
         </View>
@@ -517,16 +527,14 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         ) : null}
 
         {/* Ödeyen */}
-        <View
-          style={[s.satir, salt && s.satirSalt]}
-          accessible={salt}
-          accessibilityLabel={salt ? `${t('harcama.form.odeyen')}, ${odeyenAdi}` : undefined}
-        >
-          <Text style={s.etiket}>{t('harcama.form.odeyen')}</Text>
+        <View style={[s.satir, salt && s.satirSalt]} {...(salt ? tekOge(odeyenOkunus) : { accessible: false })}>
+          <Text style={s.etiket} aria-hidden={salt || undefined}>
+            {t('harcama.form.odeyen')}
+          </Text>
           {salt ? (
-            <View testID="harcama-odeyen-salt" style={s.odeyenSalt}>
+            <View testID="harcama-odeyen-salt" style={s.odeyenSalt} aria-hidden>
               {/* Kanvas 25f: 22 px avatarda harf 11 px. */}
-              <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={22} harfBoyutu={11} arkaPlan={k.renk(odeyen)} />
+              <Avatar ad={k.ad(odeyen)} url={k.foto(odeyen)} boyut={22} harfBoyutu={11} arkaPlan={k.renk(odeyen)} gizli />
               <Text style={s.odeyenSaltAd} numberOfLines={1}>
                 {odeyenAdi}
               </Text>
@@ -537,6 +545,9 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               accessibilityRole="button"
               // #1210 KK1: ekran okuyucu seçili kişiyi duyar (kanvas 25b).
               accessibilityLabel={t('harcama.form.odeyenDegistir', { ad: odeyenAdi })}
+              // #1234 KK5: seçim listesi açık mı. react-native-web `accessibilityState`'i yok sayar; web'e `aria-expanded` gider.
+              accessibilityState={{ expanded: acilan === 'odeyen' }}
+              aria-expanded={acilan === 'odeyen'}
               onPress={() => ac('odeyen')}
               style={({ pressed }) => [s.odeyenDugme, pressed && { opacity: 0.8 }]}
             >
@@ -547,6 +558,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               <Ikon ad="asagi" boyut={12} renk={renk.ana} kalinlik={3} />
             </Pressable>
           )}
+          {salt ? <WebOkunus metin={odeyenOkunus} /> : null}
         </View>
         {acilan === 'odeyen' ? (
           <View style={s.secimListesi}>
@@ -566,9 +578,14 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         <View style={{ gap: salt ? 6 : 10 }}>
           {salt ? (
             // #1178 KK6 · KK9: seçici yok; mod düz metin, ekran okuyucu "Bölüşüm, Paya göre" diye tek öğe okur.
-            <View testID="harcama-bolusum-salt" accessible accessibilityLabel={`${t('harcama.form.bolusum')}, ${t(`harcama.form.modMetni.${mod}`)}`} style={[s.satir, s.satirSalt]}>
-              <Text style={s.etiket}>{t('harcama.form.bolusum')}</Text>
-              <Text style={s.saltDeger}>{t(`harcama.form.modMetni.${mod}`)}</Text>
+            <View testID="harcama-bolusum-salt" {...tekOge(bolusumOkunus)} style={[s.satir, s.satirSalt]}>
+              <Text style={s.etiket} aria-hidden>
+                {t('harcama.form.bolusum')}
+              </Text>
+              <Text style={s.saltDeger} aria-hidden>
+                {t(`harcama.form.modMetni.${mod}`)}
+              </Text>
+              <WebOkunus metin={bolusumOkunus} />
             </View>
           ) : (
             <View style={s.satir}>
@@ -595,13 +612,20 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
               const payAdedi = mod === 'pay' && dahil ? t('harcama.form.payAdedi', { n: agirliklar[id] ?? 1 }) : null;
               const okunus = [ad, payAdedi, tutarMetin ?? t('harcama.form.dahilDegil')].filter(Boolean).join(', ');
               return (
-                <View key={id} testID={`kisi-salt-${id}`} accessible accessibilityLabel={okunus} style={s.kisi}>
-                  <Avatar ad={k.ad(id)} url={k.foto(id)} boyut={32} arkaPlan={k.renk(id)} />
-                  <Text style={[s.kisiAd, !dahil && { color: renk.soluk }]} numberOfLines={1}>
+                <View key={id} testID={`kisi-salt-${id}`} {...tekOge(okunus)} style={s.kisi}>
+                  <Avatar ad={k.ad(id)} url={k.foto(id)} boyut={32} arkaPlan={k.renk(id)} gizli />
+                  <Text style={[s.kisiAd, !dahil && { color: renk.soluk }]} numberOfLines={1} aria-hidden>
                     {ad}
                   </Text>
-                  {payAdedi ? <Text style={s.payAdedi}>{payAdedi}</Text> : null}
-                  <Text style={[s.kisiPay, !tutarMetin && { color: renk.soluk }]}>{tutarMetin ?? '—'}</Text>
+                  {payAdedi ? (
+                    <Text style={s.payAdedi} aria-hidden>
+                      {payAdedi}
+                    </Text>
+                  ) : null}
+                  <Text style={[s.kisiPay, !tutarMetin && { color: renk.soluk }]} aria-hidden>
+                    {tutarMetin ?? '—'}
+                  </Text>
+                  <WebOkunus metin={okunus} />
                 </View>
               );
             }
@@ -716,8 +740,23 @@ const PAY_PAYI = 7;
 const KUTU_PAYI = { top: 11, bottom: 11, left: 8, right: 11 };
 
 const WEB = Platform.OS === 'web';
-/** #1200 KK5: tek öğe okunan kutunun içindekiler ekran okuyucudan gizlenir (iOS · Android). */
-const SALT_GIZLI = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
+/** #1200 KK5: tek öğe okunan kutunun içindekiler ekran okuyucudan gizlenir; #1234 KK2: `aria-hidden` web'de de (RNW öbür ikisini yok sayar). */
+const SALT_GIZLI = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants', 'aria-hidden': true } as const;
+
+/**
+ * #1234 KK2: bir satırın tek öğe okunuşu. iOS · Android'de kap `accessible` ve etiketli (içindekiler birleşir). Web'de rolsüz
+ * bir `div`'in `aria-label`'ını ekran okuyucular çoğu zaman okumaz; orada kapta etiket yok, görünen parçalar `aria-hidden`,
+ * okunuş da görünmez bir metin (`WebOkunus`).
+ */
+function tekOge(okunus: string) {
+  return WEB ? {} : { accessible: true, accessibilityLabel: okunus };
+}
+/** Yalnız web: ekran okuyucunun okuduğu, görünmeyen metin (1 px, saydam, yerleşimin dışında). */
+function WebOkunus({ metin }: { metin: string }) {
+  return WEB ? <Text style={[s.webOkunus, tekSatir]}>{metin}</Text> : null;
+}
+/** 1 px kutuda metin harf harf satıra bölünmesin (ekran okuyucu satır satır gezerken tek parça okusun). */
+const tekSatir = WEB ? ({ whiteSpace: 'nowrap' } as unknown as TextStyle) : null;
 
 /** Okunuşu sözlükte olan para birimleri (öbürleri kodla okunur: "CHF"). */
 const OKUNAN_PARALAR = ['TRY', 'EUR', 'USD', 'GBP'] as const;
@@ -800,6 +839,7 @@ const s = StyleSheet.create({
   saltDeger: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ikincil },
   // #1200 KK1 (kanvas 25f-C): salt-okunurda tutar kutusu ile kur satırı arası 8 (formda grupta yalnız kutu var).
   tutarGrubu: { gap: 8 },
+  webOkunus: { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden', opacity: 0 },
   kurSalt: { fontFamily: yazi.yari, fontSize: 13, color: renk.ikincil, paddingHorizontal: 2 },
   kurSatiri: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kurEtiket: { fontFamily: yazi.kalin, fontSize: 14, color: renk.metin },
