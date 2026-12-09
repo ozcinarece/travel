@@ -69,6 +69,8 @@ export type SeyahatimeAlKimlerle = Pick<Kimlerle, 'kisiler' | 'secili' | 'degist
   /** Kanvas 19d: kesikli "+" (davet linki) seçili mi. */
   davet?: boolean;
   onDavet?: () => void;
+  /** #1112 KK2: arkadaş listesi yükleniyor; "Seyahati aç" meşgul durur (davet sessizce düşmesin). */
+  yukleniyor?: boolean;
 };
 
 /** Yeni seyahat formu (seyahat seçici açılıp kapanınca korunur). */
@@ -147,7 +149,16 @@ export function SeyahatimeAl({ acik = true, gezi, seyahatler, ilkHedefId, kimlik
                         }}
                       />
                     ) : null}
-                    {mevcutNotu ? <MevcutSeyahatNotu metin={mevcutNotu} /> : null}
+                    {mevcutNotu ? (
+                      <MevcutSeyahatNotu
+                        not={mevcutNotu}
+                        onYeniSec={() => {
+                          // #1112 KK3: notun "Yeni seyahat’i seç"i seçimi Yeni seyahat'e geçirir; "Kimlerle?" satırı açılır.
+                          setHedefId(YENI);
+                          setSeciciAcik(false);
+                        }}
+                      />
+                    ) : null}
                   </>
                 ) : null}
                 {onSeyahatSec ? null : !hedef ? (
@@ -206,15 +217,26 @@ function SeyahatSatiri({ hedef, acik, onPress }: { hedef: SeyahatOzet | null; ac
   );
 }
 
-/** Kanvas 19e: gri, ikonlu tek satır (16 px bilgi ikonu, 13 px #4A5274; adlar kalın Lacivert). */
-function MevcutSeyahatNotu({ metin }: { metin: string }) {
+/**
+ * Kanvas 19e: gri, ikonlu tek satır (16 px bilgi ikonu, 13 px #4A5274; adlar kalın Lacivert). #1112 KK3: "Yeni seyahat’i seç."
+ * aynı görünür ama dokunulabilir (rol `link`); 18 px satıra dikey 13'er px `hitSlop` → 44 pt.
+ */
+function MevcutSeyahatNotu({ not, onYeniSec }: { not: { on: string; eylem: string; etiket: string }; onYeniSec: () => void }) {
   return (
     <View style={s.not19e} testID="mevcut-davet-notu">
       <Ikon ad="bilgi" boyut={16} renk={renk.ikincil} kalinlik={2.2} />
-      <KalinMetin metin={metin} stil={s.not19eMetin} kalin={s.not19eKalin} />
+      <View style={s.not19eSatir}>
+        <KalinMetin metin={not.on} stil={s.not19eMetin} kalin={s.not19eKalin} />
+        <Pressable accessibilityRole="link" accessibilityLabel={not.etiket} onPress={onYeniSec} hitSlop={NOT_BAGLANTI_PAYI} testID="mevcut-davet-yeni">
+          <Text style={s.not19eMetin}>{not.eylem}</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
+
+/** #1112 KK3: 18 px satır + 13 + 13 = 44 pt dokunma alanı. */
+const NOT_BAGLANTI_PAYI = { top: 13, bottom: 13, left: 4, right: 4 };
 
 /** `**kalın**` işaretli metin (bilgi kutusu, not). */
 function KalinMetin({ metin, stil, kalin }: { metin: string; stil: object; kalin: object }) {
@@ -339,7 +361,8 @@ function YeniSeyahat({ gezi, form, setForm, onYeni, hata, kimlerle }: { gezi: Ge
   const tarihHazir = form.tarihsiz || !!form.baslangic;
   const kilit = useRef(false);
   const ac = async () => {
-    if (!sehir.data || kilit.current) return;
+    // #1112 KK2: "Tekrar dene" de liste gelmeden açmaz.
+    if (!sehir.data || kilit.current || kimlerle?.yukleniyor) return;
     kilit.current = true;
     setMesgul(true);
     try {
@@ -351,19 +374,21 @@ function YeniSeyahat({ gezi, form, setForm, onYeni, hata, kimlerle }: { gezi: Ge
   };
   const durum = gorunenDurum(hata, cevrimdisi);
   // #1095 KK1 (kanvas 19d): arkadaşla gelişte bilgi kutusu; davet gidecek kişi varsa son cümlesi "{ad}’e davet gider.".
+  // #1112 KK1 (kanvas 19b): kutu her gelişte; arkadaşsız ya da kimse seçili değilse son cümle "Otel ve davet sonra.".
   const davetliler = kimlerle?.secilenler.map((k) => k.ad) ?? [];
-  const arkadasla = !!kimlerle;
-  const ozet = useMemo(() => (arkadasla ? yeniSeyahatPlani(gezi, form.gunSayisi, baslangic).ozet : null), [arkadasla, gezi, form.gunSayisi, baslangic]);
+  const ozet = useMemo(() => yeniSeyahatPlani(gezi, form.gunSayisi, baslangic).ozet, [gezi, form.gunSayisi, baslangic]);
+  // #1112 KK2: arkadaşla gelişte liste gelene kadar düğme meşgul (kişiler bilinmeden "{Gezi} hazır" kurulamaz).
+  const kisilerBekleniyor = !!kimlerle?.yukleniyor;
+  // #1112 KK4: kimse seçili değil ama "+" seçili → link paylaşımı söylenir.
+  const dipnot = davetliler.length > 0 ? t('gezi.yeniDipnotDavet', { gezi: gezi.baslik }) : kimlerle?.davet ? t('gezi.yeniDipnotLink') : t('gezi.yeniDipnotPlan');
   return (
     <>
       <SayfaKaydirici style={s.kaydirma} contentContainerStyle={{ gap: 12 }}>
         <YeniSeyahatFormu sehirAdi={sehirAdi} form={form} setForm={setForm} tz={sehir.data?.tz ?? sehirKaydi?.tz} />
         {kimlerle ? <KimlerleSatiri kimlerle={kimlerle} davet={kimlerle.davet} onDavet={kimlerle.onDavet} stil={s.kimlerle} /> : null}
-        {ozet ? (
-          <View style={s.bilgi} testID="yeni-bilgi">
-            <KalinMetin metin={yeniSeyahatBilgisi(gezi.baslik, ozet, undefined, davetliler)} stil={s.bilgiMetin} kalin={s.bilgiKalin} />
-          </View>
-        ) : null}
+        <View style={s.bilgi} testID="yeni-bilgi">
+          <KalinMetin metin={yeniSeyahatBilgisi(gezi.baslik, ozet, undefined, davetliler)} stil={s.bilgiMetin} kalin={s.bilgiKalin} />
+        </View>
         {sehirHatasi ? (
           <View style={s.sehirHata}>
             <Text style={[s.hata, { flex: 1 }]}>{t('gezi.yeniSehirHata')}</Text>
@@ -381,12 +406,12 @@ function YeniSeyahat({ gezi, form, setForm, onYeni, hata, kimlerle }: { gezi: Ge
         tur="vurgu"
         stil={s.alDugmesi}
         onPress={() => void ac()}
-        pasif={!sehir.data || !tarihHazir || mesgul || cevrimdisi}
-        yukleniyor={mesgul}
+        pasif={!sehir.data || !tarihHazir || mesgul || kisilerBekleniyor || cevrimdisi}
+        yukleniyor={mesgul || kisilerBekleniyor}
         ipucu={cevrimdisi ? t('ekleme.baglantiYokIpucu') : undefined}
       />
       {/* #1095 KK3: davet gidecekse bitince "{Gezi} hazır" çekmecesi açılır (kanvas 19d). */}
-      <Text style={s.dipnot}>{davetliler.length > 0 ? t('gezi.yeniDipnotDavet', { gezi: gezi.baslik }) : t('gezi.yeniDipnotPlan')}</Text>
+      <Text style={s.dipnot}>{dipnot}</Text>
     </>
   );
 }
@@ -512,6 +537,7 @@ const s = StyleSheet.create({
   bilgiKalin: { fontFamily: yazi.kalin },
   // Kanvas 19e: seyahat satırının 8 px altında (sayfa aralığı 14 − 6).
   not19e: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20, marginTop: -6 },
+  not19eSatir: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 4 },
   not19eMetin: { fontFamily: yazi.normal, fontSize: 13, lineHeight: 18, color: renk.ikincil },
   not19eKalin: { fontFamily: yazi.kalin, color: renk.metin },
 });

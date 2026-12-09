@@ -1299,7 +1299,10 @@
     "yeniAcPlan": "Seyahati aç ve planı al",
     "yeniDipnotPlan": "Sihirbaza gitmez; bitince yeni seyahatin Plan'ı açılır.",
     "yeniDipnotDavet": "Bitince “{gezi} hazır” açılır.",
-    "mevcutDavetNotu": "{adlar} {de} çağırmak için Yeni seyahat’i seç.",
+    "yeniDipnotLink": "Seyahat açılınca davet linkini paylaşırsın.",
+    "mevcutDavetNotu": "{adlar} {de} çağırmak için",
+    "mevcutDavetNotuEylem": "Yeni seyahat’i seç.",
+    "mevcutDavetNotuEtiket": "Yeni seyahat’i seç",
     "yeniSehirHata": "Şehir bilgisi alınamadı.",
     "yeniSehirTekrar": "Tekrar dene",
     "v6": {
