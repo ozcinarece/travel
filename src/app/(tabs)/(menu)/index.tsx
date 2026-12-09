@@ -14,7 +14,7 @@ import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { Avatar } from '@/components/ui/Avatar';
 import { Buton } from '@/components/ui/Buton';
 import { Ikon } from '@/components/ui/Ikon';
-import { KisaBildirim, useGelenBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
+import { KisaBildirim, useBantVarkenBeklet, useGelenBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
 import { LogoYazi } from '@/components/ui/Logo';
 import { kesfetRaflari, type Raf as RafVerisi } from '@/features/anasayfa/raflar';
 import { karsilamaKapaklari, useKarsilamaKapagi } from '@/features/anasayfa/karsilama';
@@ -85,6 +85,8 @@ export default function AnaSayfa() {
   // "Güncellenemedi".
   const bildirim = useKisaBildirim();
   const davet = useDavetEylemleri(bildirim.goster);
+  // #607 KK5: "Geri al" bandı sürerken gelen bildirim (ör. önceki reddin düşmesi) bant kapanınca gösterilir.
+  useBantVarkenBeklet(bildirim.askida, !!davet.bekleyen);
   const yenile = () =>
     Promise.all([
       seyahatler.refetch(),
