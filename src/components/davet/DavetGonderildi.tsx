@@ -35,7 +35,7 @@ type Props = {
 
 export function DavetGonderildi({ acik, gezi, kisiler, onGeziyeGit, onLinkiPaylas, onKapat, linkMesgul = false }: Props) {
   return (
-    <AltPencere acik={acik} onKapat={onKapat} kapatEtiketi={t('davet.gonderildi.geziyeGit')} gorunus="davet">
+    <AltPencere acik={acik} onKapat={onKapat} kapatEtiketi={t('davet.gonderildi.kapat')} gorunus="davet">
       <Text accessibilityRole="header" style={s.baslik}>
         {t('davet.gonderildi.baslik', { gezi })}
       </Text>

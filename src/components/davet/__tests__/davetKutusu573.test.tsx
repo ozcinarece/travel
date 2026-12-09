@@ -165,6 +165,20 @@ describe('KK5 · DavetGonderildi (Davet_v1_Gonderildi) — #574 bağlayacak', ()
   });
 });
 
+describe('#607 KK7 · DavetGonderildi perdesi', () => {
+  it('perdenin ekran okuyucu etiketi "Kapat"; dokunuş çekmeceyi kapatır, geziye gitmez', () => {
+    const onKapat = jest.fn();
+    const onGeziyeGit = jest.fn();
+    const ekran = render(
+      <DavetGonderildi acik gezi="Urla" kisiler={[{ id: 'm', ad: 'Mert', durum: 'bekliyor' }]} onGeziyeGit={onGeziyeGit} onLinkiPaylas={() => {}} onKapat={onKapat} />,
+    );
+    expect(ekran.queryAllByLabelText('Geziye git', { includeHiddenElements: true })).toHaveLength(0);
+    fireEvent.press(ekran.getByLabelText('Kapat', { includeHiddenElements: true }));
+    expect(onKapat).toHaveBeenCalledTimes(1);
+    expect(onGeziyeGit).not.toHaveBeenCalled();
+  });
+});
+
 describe('#573 inceleme 2 · KatilimSayfasi: davet edenin adı', () => {
   const uyeler = [
     { trip_id: 't1', user_id: 'o', display_name: 'Okan', role: 'owner', guest: false, joined_at: '', photo_url: null },
