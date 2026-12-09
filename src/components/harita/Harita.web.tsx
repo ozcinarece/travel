@@ -85,7 +85,7 @@ const EN_AZ_SIGDIRMA_ALANI = 80;
  * gelmediyse olur. Sonraki pay değişimleri (kart açılıp kapanınca, sayfa hali) kamerayı oynatmaz; yeni sığdırma ekran yeni istek
  * nesnesiyle ister (Plan'da gün ya da panel hali değişince).
  */
-function SigdirGit({ sigdir, alt, odak }: { sigdir?: HaritaSigdirma; alt: number; odak?: HaritaOdagi }) {
+function SigdirGit({ sigdir, alt, olculdu, odak }: { sigdir?: HaritaSigdirma; alt: number; olculdu: boolean; odak?: HaritaOdagi }) {
   const harita = useMap();
   const son = useRef<{ sigdir: HaritaSigdirma; odak: HaritaOdagi | undefined; oturdu: boolean } | null>(null);
   useEffect(() => {
@@ -96,15 +96,19 @@ function SigdirGit({ sigdir, alt, odak }: { sigdir?: HaritaSigdirma; alt: number
     son.current = kayit;
     const kap = harita.getDiv();
     const h = kap.clientHeight;
-    const altPay = Math.max(0, Math.round(alt));
+    // #1269 KK1: NaN ya da sonsuz pay sığdırmaya gitmez (native `haritaDolgusu` gibi).
+    const altPay = Number.isFinite(alt) ? Math.max(0, Math.round(alt)) : 0;
     // Alt pay haritanın yüksekliğini yemesin: noktalar için en az `EN_AZ_SIGDIRMA_ALANI` px kalır (ölçü yoksa sınır yok).
     const altKenar = h > 0 ? Math.min(sigdir.alt + altPay, Math.max(sigdir.alt, h - sigdir.ust - EN_AZ_SIGDIRMA_ALANI)) : sigdir.alt + altPay;
     // #955 KK4: "Hareketi azalt" açıkken kamera animasyonsuz (OdakGit gibi) — `fitBounds` kendi animasyonunu oynatır.
     const azalt = hareketiAzaltMi();
-    if (sigdir.noktalar.length === 1) {
+    // #1269 KK4: bütün noktalar aynı yerdeyse (otel ile durak aynı bina) tek nokta yolu: zoom 15 ("Hareketi azalt" kapalıyken de;
+    // `fitBounds` sıfır genişlikli sınırda en yakın zooma atlardı).
+    const ilk = sigdir.noktalar[0];
+    if (sigdir.noktalar.every((n) => n.lat === ilk.lat && n.lng === ilk.lng)) {
       // Native'deki gibi tek nokta dolgulu alanın (sayfanın üstü) ortasında; pay yoksa noktanın kendisi.
       const tekPay = h > 0 ? Math.min(altPay, Math.max(0, h - EN_AZ_SIGDIRMA_ALANI)) : altPay;
-      const merkez = tekPay > 0 ? sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: h }, { top: 0, bottom: tekPay, left: 0, right: 0 }).merkez : sigdir.noktalar[0];
+      const merkez = tekPay > 0 ? sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: h }, { top: 0, bottom: tekPay, left: 0, right: 0 }).merkez : ilk;
       if (azalt) harita.moveCamera({ center: merkez, zoom: TEK_NOKTA_ZOOM });
       else {
         harita.panTo(merkez);
@@ -122,12 +126,14 @@ function SigdirGit({ sigdir, alt, odak }: { sigdir?: HaritaSigdirma; alt: number
       );
     }
     // Kamera yerine oturunca (animasyon bitti) bu istek tamamlanmış sayılır; sonraki pay değişimleri yeniden sığdırmaz.
+    // #1269 KK2: pay henüz ölçülmediyse (tahmini) gelen `idle` (ilk karo yüklemesi) sayılmaz; ölçüm gelince bir kez yeniden sığdırılır.
+    if (!olculdu) return;
     const dinleyici = harita.addListener('idle', () => {
       kayit.oturdu = true;
       dinleyici.remove();
     });
     return () => dinleyici.remove();
-  }, [harita, sigdir, alt, odak]);
+  }, [harita, sigdir, alt, olculdu, odak]);
   return null;
 }
 
@@ -186,7 +192,7 @@ function Cizgi({ cizgi }: { cizgi: HaritaCizgisi }) {
 
 // Web'de `altBosluk` harita dolgusu değildir (Maps JS logosu konumlanmaz; panel web'de ikincil); yalnız sığdırmanın alt payına
 // eklenir (#1255, `SigdirGit`). Uzun basma yok.
-export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, onElle, haritaYuksekligi, altBosluk = 0, ustBosluk = 0, sigdir, seciliId = null, hap = null, onYerBas, stil }: HaritaProps) {
+export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler = [], odak, onPinBas, onHaritaBas, onPinSuruklendi, onBolgeDegisti, onKaydir, onElle, haritaYuksekligi, altBosluk = 0, altOlculdu = true, ustBosluk = 0, sigdir, seciliId = null, hap = null, onYerBas, stil }: HaritaProps) {
   const ekran = useWindowDimensions();
   const [bolge, setBolge] = useState<HaritaBolgesi>(() => bolgeHesapla(merkez, zoomDelta(zoom), zoomDelta(zoom)));
   const olcu = useMemo(() => ({ genislik: ekran.width, yukseklik: ekran.height }), [ekran.width, ekran.height]);
@@ -272,7 +278,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
               onBolgeDegisti?.(yeni);
             }}>
             <OdakGit odak={odak} />
-            <SigdirGit sigdir={sigdir} alt={altBosluk} odak={odak} />
+            <SigdirGit sigdir={sigdir} alt={altBosluk} olculdu={altOlculdu} odak={odak} />
             {cizgiler.map((c) => (
               <Cizgi key={c.id} cizgi={c} />
             ))}

@@ -187,6 +187,11 @@ export type HaritaProps = {
   haritaYuksekligi?: number;
   /** #47 A1: alt paneli kadar harita dolgusu (Google logosu panelin üstünde kalır). */
   altBosluk?: number;
+  /**
+   * #1269 KK2: `altBosluk` ölçülmüş yükseklik mi (`false`: kabuk henüz ölçülmedi, tahmini değer). Web sığdırması ölçülmemiş payla
+   * gelen ilk `idle`'ı "kamera oturdu" saymaz; ölçüm gelince aynı kadrajı bir kez yeniden sığdırır. Verilmezse ölçülmüş sayılır.
+   */
+  altOlculdu?: boolean;
   /** #55 §A6: ekranın üstünden bu kadar px (başlık alanı) içine düşen rota hapları gizlenir. */
   ustBosluk?: number;
   /** #55 §A5: verilince kamera bu noktaları sığdırır. */

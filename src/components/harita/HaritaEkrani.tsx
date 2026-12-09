@@ -109,11 +109,13 @@ export function HaritaEkrani({ baslik, geri, baslikHapi, sagUst, arama, aramaSag
   // #164 KK6: gizli sayfa kendi halini (yarım / tam) ve kaydırmasını korur; harita onu katlı sayar (beyaz zemin yok).
   const gorunenHal: SayfaHali | null = sayfaAcik ? (altSayfaGizli ? 'katli' : altSayfa!.hal) : null;
   const haritaAlt = gorunenHal ? (gorunenHal === 'tam' ? 0 : yukseklik[gorunenHal]) : altPanel && !panelTam ? panelY : 0;
+  const altOlculdu = harita.altBosluk !== undefined || (gorunenHal ? gorunenHal !== 'yari' || ekranH > 0 : altPanel && !panelTam ? panelY > 0 : true);
   return (
     <View style={s.ekran} onLayout={(e) => setEkranH(e.nativeEvent.layout.height)}>
       {/* #71 KK5: ekran kendi üst katman yüksekliğini vermezse ölçülen üst katman (başlık + arama + çipler) kullanılır. */}
       {/* #871: ekran kendi alt dolgusunu verirse (gezi günü kartı açıkken) o kullanılır. */}
-      <HaritaCekirdegi {...harita} altBosluk={harita.altBosluk ?? haritaAlt} ustBosluk={harita.ustBosluk ?? ustY} />
+      {/* #1269 KK2: sayfa yüksekliği ekran ölçülünce (yarım / tam), panel yüksekliği panel ölçülünce gerçektir. */}
+      <HaritaCekirdegi {...harita} altBosluk={harita.altBosluk ?? haritaAlt} altOlculdu={harita.altOlculdu ?? altOlculdu} ustBosluk={harita.ustBosluk ?? ustY} />
       {/* #47 A2: tam ekranda harita şeridi görünmez (beyaz arka plan). */}
       {panelTam || gorunenHal === 'tam' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: renk.zemin }]} /> : null}
       {altBaslik !== undefined && !panelTam ? (
