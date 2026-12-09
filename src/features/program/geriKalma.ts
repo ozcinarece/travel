@@ -2,7 +2,7 @@
 // kullanır. Saf: veri eldekinden, zaman `trips.tz` ile.
 import type { Konum } from '@/components/harita/tipler';
 import { gecikme, type Gecikme } from '@/schedule/kaydir';
-import { dakikaSaat, kestirimTaksiSn, kestirimYuruyusSn } from '@/schedule/tempo';
+import { dakikaSaat, kestirimAracSn, kestirimYuruyusSn } from '@/schedule/tempo';
 import type { Durak, Gun } from '@/lib/tipler';
 import { yerelAn, yerelSaatDk } from '@/lib/zaman';
 
@@ -21,7 +21,8 @@ export function geriKalmaHesapla(p: { prog: GunProgrami | null; konum: Konum | n
   const d = gunDurak.find((x) => x.id === hedef.durak.id);
   const varisDk = d?.arrived_at ? yerelSaatDk(new Date(d.arrived_at), tz) : null;
   const hedefKonum = hedef.durak.konum;
-  const kalanSn = hedef.yuruyus?.mod === 'taksi' ? kestirimTaksiSn(konum, hedefKonum) : kestirimYuruyusSn(konum, hedefKonum);
+  // #1267 KK1: araç bacağında gün programıyla aynı tahmin (`kestirimAracSn`).
+  const kalanSn = hedef.yuruyus?.mod === 'taksi' ? kestirimAracSn(konum, hedefKonum) : kestirimYuruyusSn(konum, hedefKonum);
   const g = gecikme(prog.canli, {
     simdiDk: prog.simdiDk,
     buradaId,

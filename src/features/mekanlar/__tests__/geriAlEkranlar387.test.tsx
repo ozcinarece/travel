@@ -12,6 +12,8 @@ import YerlerEkrani from '../../../app/yerler';
 
 const mockGezinme = { getState: jest.fn((): unknown => undefined), dispatch: jest.fn() };
 // #895: şehir kapakları (RPC) testte `useSehirler` verisinden; kapak kuralı gerçek.
+// #1267: Plan kartı süreleri ayrı veri kancasından (kendi sorguları); burada boş.
+jest.mock('@/features/plan/useGunSureleri', () => ({ useGunSureleri: () => new Map() }));
 jest.mock('@/features/icerik/sehirKapaklari', () => ({
   ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
   useSehirKapaklari: () => ({ data: jest.requireMock<{ useSehirler: () => { data?: unknown } }>('@/features/icerik/sorgular').useSehirler().data }),

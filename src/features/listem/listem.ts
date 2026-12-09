@@ -145,6 +145,8 @@ export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; dur
   const yeni = programDuragi(p.mekan, `yeni:${p.mekan.id}`, p.mekan.default_minutes);
   const sirali = [...p.gunler].sort((a, b) => a.index - b.index);
   const sonIndex = sirali.length ? sirali[sirali.length - 1].index : 0;
+  // #1267 KK2: günün doluluğu Plan gün kartıyla aynı hesaptan (günün programı: otel bacakları, açılış boşluğu dahil).
+  const sureler = new Map<string, number>();
   const secenekler = sirali.map((g): GunSecenegi => {
     const duraklar = gunDuraklari(g, p.duraklar.filter((d) => d.place_ref !== p.mekan.id), p.mekanIle);
     const aktif = duraklar.filter((d) => !d.skipped);
@@ -162,12 +164,14 @@ export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; dur
     const once = aktif[ekleIndeksi - 1];
     const yer = once ? duraklar.indexOf(once) + 1 : 0;
     const eklenmis = [...duraklar.slice(0, yer), yeni, ...duraklar.slice(yer)];
+    const simdiki = aktif.length ? gunProgrami(g, duraklar, p) : null;
+    if (simdiki) sureler.set(g.id, simdiki.bitisDk - simdiki.baslangicDk);
     return {
       gun: g,
       durakSayisi: aktif.length,
       enYakinM: mesafeler.length ? Math.min(...mesafeler) : null,
       yakindaki: mesafeler.filter((m) => m <= YAKIN_M).length,
-      bitisDk: aktif.length ? gunProgrami(g, duraklar, p).bitisDk : null,
+      bitisDk: simdiki ? simdiki.bitisDk : null,
       yeniBitisDk: gunProgrami(g, eklenmis, p).bitisDk,
       ekleIndeksi,
       onerilen: false,
@@ -179,7 +183,7 @@ export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; dur
     konum,
     sirali.map((g): OneriGunu => {
       const duraklar = gunDuraklari(g, p.duraklar.filter((d) => d.place_ref !== p.mekan.id), p.mekanIle).filter((d) => !d.skipped);
-      return { id: g.id, index: g.index, duraklar: duraklar.flatMap((d) => (d.konum ? [d.konum] : [])), durakSayisi: duraklar.length, planliDk: planliDk(duraklar) };
+      return { id: g.id, index: g.index, duraklar: duraklar.flatMap((d) => (d.konum ? [d.konum] : [])), durakSayisi: duraklar.length, planliDk: sureler.get(g.id) ?? planliDk(duraklar) };
     }),
   );
   const aday = secenekler.find((x) => x.gun.id === oneri);

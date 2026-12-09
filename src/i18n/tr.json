@@ -1456,7 +1456,7 @@
     "bugun": "Bugün",
     "durakSayisi": "{n} durak",
     "saatAraligi": "{bas}–{bit}",
-    "saatAraligiHesaplaniyor": "{bas}–hesaplanıyor…",
+    "saatAraligiHesaplaniyor": "{bas} – hesaplanıyor…",
     "otelEkle": "Otel ekle",
     "otelEkleAlt": "Gün otelden başlasın, saatler ona göre",
     "gezildi": "gezildi",

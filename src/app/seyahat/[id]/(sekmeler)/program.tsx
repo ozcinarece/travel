@@ -61,7 +61,7 @@ import { aksamBoslugu, kapaliGunKisa, kmMetni, planSatirlari, REHBER_YAKIN_M, ta
 import { useModalKapaninca } from '@/features/plan/modalKapaninca';
 import { nedenBuGun, otomatikSiraYaz, useNedenBuGunSurumu } from '@/features/plan/nedenBuGun';
 import { GUN_GERI_AL_MS, gunGeriAlMetni, gunMenusuAciklamasi, gunMenusuBasligi } from '@/features/plan/gunMenusu';
-import { bosGunMetni, cagiriyorMetni, davetiyeKartGunleri, hazirCubuklari, hazirTarihSatiri } from '@/features/plan/planHazir';
+import { bosGunMetni, cagiriyorMetni, hazirTarihSatiri, planHazirCubuklari } from '@/features/plan/planHazir';
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { gerekceMetni } from '@/features/sihirbaz/planKur';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
@@ -1790,9 +1790,15 @@ function ProgramSekmesi({
 
   // ---------------------------------------------------------------- #667 KK1: "Planın hazır" tam ekranı
   const hazirAcik = planHazirAcik && gunler.length > 0;
-  const hazirGunleri = hazirCubuklari(gunler, davetiyeSureleri, (gunId) => gundekiDurakSayisi(duraklar, mekanlar, gunId));
+  // #1267 KK5: ekrandaki çubuklar Plan gün kartıyla aynı kaynaktan (`kartSureleri`); sunucuya yazılan davetiye saatsiz kalır.
+  const { cubuklar: hazirGunleri, davetiye: davetiyeGunleri } = planHazirCubuklari({
+    gunler,
+    ekran: kartSureleri.canli,
+    davetiye: davetiyeSureleri,
+    toplamDurak: (gunId) => gundekiDurakSayisi(duraklar, mekanlar, gunId),
+  });
   // KK2: linki açan kişide (web davet sayfası, önizleme görseli) aynı kart: çubukların sayıları sunucuya (yalnız değişince).
-  useDavetiyeKartiniYaz(seyahat.id, davetiyeKartGunleri(hazirGunleri), !verisi.matrisYukleniyor && !verisi.rotaYukleniyor);
+  useDavetiyeKartiniYaz(seyahat.id, davetiyeGunleri, !verisi.matrisYukleniyor && !verisi.rotaYukleniyor);
   // Davet eden: oturumdaki üye (yüz rengi üye sırasından, genel bakıştaki yüzlerle aynı); adı yoksa satır yok.
   const benSira = uyeListesi.findIndex((u) => u.user_id === session?.user.id);
   const ben = benSira >= 0 ? uyeListesi[benSira] : undefined;

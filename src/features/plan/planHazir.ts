@@ -6,7 +6,7 @@ import { tarihAraligi } from '@/lib/takvim';
 import type { Gun } from '@/lib/tipler';
 import { gunRengi } from '@/theme';
 
-import { GUN_KAPASITE_SA, gunKartiOzeti, saatSayisi } from './genelBakis';
+import { GUN_KAPASITE_SA, gunKartiOzeti, saatSayisi, type KartGirdisi } from './genelBakis';
 
 export type HazirCubugu = {
   id: string;
@@ -22,7 +22,7 @@ export type HazirCubugu = {
   hepsiAtlandi: boolean;
 };
 
-type Tempo = { durakSayisi: number; baslangic: string; bitis: string };
+type Tempo = KartGirdisi;
 
 /** Kart çubukları: gün sırasıyla "1. gün", dolgu oranı, "4 durak · 5 sa"; durağı hiç olmayan gün `bos` ("Boş"). */
 export function hazirCubuklari(gunler: Pick<Gun, 'id' | 'index'>[], tempolar: Map<string, Tempo>, toplamDurak: (gunId: string) => number): HazirCubugu[] {
@@ -33,6 +33,20 @@ export function hazirCubuklari(gunler: Pick<Gun, 'id' | 'index'>[], tempolar: Ma
       const alt = o.bos ? t('planV13.hazir.bos') : o.hepsiAtlandi ? t('plan.hepsiAtlandi') : t('planV13.hazir.cubukAlt', { n: o.durak, saat: saatSayisi(o.saat) });
       return { id: g.id, index: g.index, etiket: t('planV13.gunNo', { n: g.index }), alt, oran: o.oran, renk: gunRengi(g.index), bos: o.bos, durak: o.durak, saat: o.saat, hepsiAtlandi: o.hepsiAtlandi };
     });
+}
+
+/**
+ * #1267 KK5: "Planın hazır" ekranındaki çubuklar Plan gün kartıyla aynı kaynaktan (`ekran`: Plan kartının süreleri, açılış
+ * saatleri dahil); sunucuya yazılan davetiye satırları ayrı ve saatsiz (`davetiye`; üyeden üyeye değişen oturum önbelleğine bağlı
+ * olmasın, #1254 öz-inceleme 2).
+ */
+export function planHazirCubuklari(p: {
+  gunler: Pick<Gun, 'id' | 'index'>[];
+  ekran: Map<string, Tempo>;
+  davetiye: Map<string, Tempo>;
+  toplamDurak: (gunId: string) => number;
+}): { cubuklar: HazirCubugu[]; davetiye: DavetiyeKartGunu[] } {
+  return { cubuklar: hazirCubuklari(p.gunler, p.ekran, p.toplamDurak), davetiye: davetiyeKartGunleri(hazirCubuklari(p.gunler, p.davetiye, p.toplamDurak)) };
 }
 
 /** Çubuğun görünen kısmı sayılardan: "Boş" · "Hepsi atlandı" · "4 durak · 5 sa". */

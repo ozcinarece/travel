@@ -1,7 +1,7 @@
 // #903 KK2 · KK4: dengeli gün önerisi senaryoları (boş gün, dolu gün, uzak yer, yakın yer).
 import { describe, expect, it } from '@jest/globals';
 
-import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, dengeliGun, gunPuani, kestirimTaksiSn, kestirimYuruyusSn, planliDk, UZAK_GUN_M, type OneriGunu } from '../tempo';
+import { BOS_GUN_VARKEN_M, DOLU_GUN_DK, dengeliGun, gunPuani, kestirimAracSn, kestirimYuruyusSn, planliDk, UZAK_GUN_M, type OneriGunu } from '../tempo';
 
 // 1 km ≈ 1/111,2 derece enlem.
 const merkez = { lat: 40.73, lng: 31.6 };
@@ -57,7 +57,8 @@ describe('#903 dengeliGun', () => {
     expect(yakin).toBeGreaterThan(120);
     expect(yakin).toBeCloseTo(120 + kestirimYuruyusSn(merkez, kuzeye(1)) / 60);
     const uzak = planliDk([{ dakika: 60, konum: merkez }, { dakika: 60, konum: kuzeye(30) }]);
-    expect(uzak).toBeCloseTo(120 + kestirimTaksiSn(merkez, kuzeye(30)) / 60);
+    // #1267 KK1: araç bacağı gün programıyla aynı tahmin (`kestirimAracSn`).
+    expect(uzak).toBeCloseTo(120 + kestirimAracSn(merkez, kuzeye(30)) / 60);
   });
 
   it('durağı olmayan gezide ilk boş gün; konumsuz yerde boş gün', () => {

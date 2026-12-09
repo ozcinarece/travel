@@ -35,11 +35,11 @@ export function useKonaklamalar(seyahatId: string | undefined) {
 }
 
 /** Yalnız satırlar (ad doldurulmaz, places-light çağrılmaz): ana ekrandaki şerit "otel var mı" diye bakar (#276 2b). */
-export function useKonaklamaSatirlari(seyahatId: string | undefined) {
+export function useKonaklamaSatirlari(seyahatId: string | undefined, etkin = true) {
   const { session } = useOturum();
   return useQuery({
     queryKey: ['konaklamalar', seyahatId],
-    enabled: !!session && !!seyahatId,
+    enabled: etkin && !!session && !!seyahatId,
     queryFn: async () => {
       const { data, error } = await supabase.from('stays').select(KONAKLAMA_ALANLARI).eq('trip_id', seyahatId!).order('created_at');
       if (error) throw error;

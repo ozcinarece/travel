@@ -181,7 +181,7 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
     setTimeout(() => setBildirim(null), 2500);
   };
   // #903 KK1: listeye eklenen yer için "Hangi güne koyalım?" (#927 KK4: mekan kartının gün önerisi de aynı `dengeliGun`).
-  const yerlestir = useGuneYerlestir(seyahat.id, bildir);
+  const yerlestir = useGuneYerlestir(seyahat.id, bildir, { sureHerZaman: true });
 
   // #227 KK1: seçilen fotoğraf önce önizlemede; KK3: gönderilen fotoğrafın 5 sn "Geri al"ı; KK4: bir kezlik basılı tut ipucu.
   const [secilenFoto, setSecilenFoto] = useState<SecilenFoto | null>(null);
@@ -266,7 +266,9 @@ function Sohbet({ seyahat, uyeler, mesajlar, oylamalar, seyahatGuncellendi }: { 
   const fotoIle = useMemo(() => (mekanlarQ.data ? new Set(listedeOlmayan) : null), [mekanlarQ.data, listedeOlmayan]);
   const oylamaAdlari = useOylamaAdlari(oylamalar, (p) => yerIle.get(p)?.primary_type, fotoIle, cevrimdisi);
   // #927 KK4: gün verisi bir kez kurulur (her kartta ve her tuşta değil).
-  const gunOnerisi = useMemo(() => gunOnerici(gunler, duraklar, mekanlar, kestirimYuruyusSn), [gunler, duraklar, mekanlar]);
+  // #1267 KK2: gün önerisi Güne yerleştir bildirimiyle aynı süreden (Plan gün kartı).
+  const gunSureleri = yerlestir.sureler;
+  const gunOnerisi = useMemo(() => gunOnerici(gunler, duraklar, mekanlar, kestirimYuruyusSn, gunSureleri), [gunler, duraklar, mekanlar, gunSureleri]);
 
   const yerBilgisi = (placeId: string) => {
     const liste = yerIle.get(placeId);

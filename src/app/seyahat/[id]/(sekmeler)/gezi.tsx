@@ -70,7 +70,9 @@ import { kartListesi, odakKarti, sonrakiKart, type DurakKarti } from '@/features
 import { geriKalmaHesapla, kaydirmaYazimi } from '@/features/program/geriKalma';
 import { useDurakGuncelle, useGunGuncelle } from '@/features/program/sorgular';
 import { gunDuraklari, saatKisa, useGunProgrami, useSimdi } from '@/features/program/useProgram';
-import { useProgramVerisi } from '@/features/program/useProgramVerisi';
+import { useGeziProgramVerisi } from '@/features/gezi/useGeziProgramVerisi';
+import { gunKartSureleri } from '@/features/plan/genelBakis';
+import { onbellekSaatleri } from '@/features/plan/useGunSureleri';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { usePlaniUygula } from '@/features/sihirbaz/planUygula';
@@ -86,7 +88,7 @@ import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
 import { useOlayDuyurusu } from '@/lib/duyuru';
 import { kacinciGun, saatEkli, yerelSaatDk, yerelTarih } from '@/lib/zaman';
 import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
-import { dakikaSaat, kestirimTaksiSn, kestirimYuruyusSn } from '@/schedule/tempo';
+import { dakikaSaat, kestirimAracSn, kestirimYuruyusSn } from '@/schedule/tempo';
 import { gunRengi, renk, yazi } from '@/theme';
 import { konumu, yolTarifiHedefi } from '@/lib/konum';
 
@@ -235,7 +237,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   // yolu (route-legs) istenir; sunucu yalnız eksik bacakları Google'a sorar (24 sa istemci / 30 gün sunucu önbelleği). #926 KK3:
   // yalnız ekran 'gezi' halindeyken ve gezilmemiş durak kaldıysa; gün bitmişken istek gitmez (çizgi önbellekten).
   const rotaAg = hal === 'gezi' && bugunAktif.some((d) => !d.completed_at);
-  const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: bugunGun, konaklamalar, ag: false, rotaAg });
+  // #1267 KK3: elle seçilen bacak modları dahil (Plan'daki gibi); gün kartı Plan'la aynı bitişi yazar.
+  const verisi = useGeziProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: bugunGun, konaklamalar, ag: false, rotaAg });
   // Şehrin içeriği (bizim veri): rehber, öne çıkan yerler, önerilen gezi.
   const sehirler = useSehirler();
   const sehir = sehirEslestir(sehirler.data, { ad: seyahat.city_label, lat: seyahat.lat, lng: seyahat.lng });
@@ -302,9 +305,16 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   // Uye listesi gelmeden "Davet et" gösterilmez (tek kişi sanılmasın).
   const gorunenAdim = adim?.tur === 'davet' && !uyeler.data ? null : adim;
 
+  // #1267 KK3: gün kartlarının saat aralığı Plan gün kartıyla aynı kaynaktan (günün programı, Plan'ın bacakları ve açılış
+  // saatleri); aynı gün iki sekmede iki ayrı bitiş göstermez. Ekranın kendi bacak kaynağı (`kartYuruyus`: birikmiş rota
+  // önbelleği) ve canlı `an` (program.tsx'teki `kartSureleri` kalıbı); ayrı bir veri kancası açılmaz.
+  const gunSureleri = useMemo(
+    () => gunKartSureleri({ seyahat, gunler, duraklar, mekanlar, yuruyus: verisi.kartYuruyus, an, gunUclari: verisi.gunUclari, saatler: onbellekSaatleri(mekanlar) }).canli,
+    [seyahat, gunler, duraklar, mekanlar, verisi.kartYuruyus, verisi.gunUclari, an],
+  );
   const kartlar = useMemo(
-    () => gunKartlari({ gunler, duraklar, mekanlar, tempolar: verisi.tempolar, ad: bilinen.ad, tur: bilinen.tur }),
-    [gunler, duraklar, mekanlar, verisi.tempolar, bilinen.ad, bilinen.tur],
+    () => gunKartlari({ gunler, duraklar, mekanlar, sureler: gunSureleri, ad: bilinen.ad, tur: bilinen.tur }),
+    [gunler, duraklar, mekanlar, gunSureleri, bilinen.ad, bilinen.tur],
   );
 
   // ---------------------------------------------------------------- gezi modu: bugünün kartı ve grup
@@ -537,7 +547,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   })();
   const simdiDk = (() => {
     if (!konum || !simdiKart?.konum) return simdiKart?.gelis?.dk ?? null;
-    const sn = simdiKart.gelis?.mod === 'taksi' ? kestirimTaksiSn(konum, simdiKart.konum) : kestirimYuruyusSn(konum, simdiKart.konum);
+    // #1267 KK1: araç bacağında gün programıyla aynı tahmin.
+    const sn = simdiKart.gelis?.mod === 'taksi' ? kestirimAracSn(konum, simdiKart.konum) : kestirimYuruyusSn(konum, simdiKart.konum);
     return Math.max(1, Math.ceil(sn / 60));
   })();
   // #580 KK4 · KK5: gecikme Plan'daki hesapla (#140 KK10, yalnız konum açıkken); 15 dk'yı geçince Şimdi'nin üstünde bant ve

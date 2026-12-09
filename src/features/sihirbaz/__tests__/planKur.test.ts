@@ -30,14 +30,16 @@ describe('planKur (#139 KK5)', () => {
 
   it('#665: gezme sırası günlere ardışık ve dengeli bölünür (5 mekan / 3 gün → 2-2-1); en kalabalık bölge önce', () => {
     // Kapasite 200 dk: Odunpazarı önce (en kalabalık bölge), kotası dolan gün atlanır. Sazova 90 + 120 tek güne sığmadığı
-    // için gün sınırı bölge sınırına kaydırılmaz (kaydırılsa s1 atanmamış kalırdı); o3 ile s2 aynı gün.
+    // için gün sınırı bölge sınırına kaydırılmaz (kaydırılsa bir Sazova yeri atanmamış kalırdı); o3 ile s1 aynı gün.
+    // #1267 KK1: araç bacağı Plan'ın tahminiyle (o3 → s1 kuş uçuşu ~5,9 km, yol ×1,4 ≈ 15 dk; eski taksi tahmini ~2 katıydı ve 60 + bacak + 120
+    // 200'ü aşıyordu, o yüzden eskiden s2 seçilirdi).
     const p = planKur([...sazova, ...odunpazari], gunler, { kapasiteDk: 200 });
     expect(p.bolgeSayisi).toBe(2);
     expect(p.gunler.map((g) => g.mekanlar.length)).toEqual([2, 2, 1]);
     expect(p.gunler[0].mekanlar.map((x) => x.id).sort()).toEqual(['o1', 'o2']);
     // #1059 KK3: gün içi sıra en kısa yol (sıra kesin değil, içerik aynı).
-    expect(p.gunler[1].mekanlar.map((x) => x.id).sort()).toEqual(['o3', 's2']);
-    expect(p.gunler[2].mekanlar.map((x) => x.id)).toEqual(['s1']);
+    expect(p.gunler[1].mekanlar.map((x) => x.id).sort()).toEqual(['o3', 's1']);
+    expect(p.gunler[2].mekanlar.map((x) => x.id)).toEqual(['s2']);
     expect(p.atanmamis).toEqual([]);
   });
 
