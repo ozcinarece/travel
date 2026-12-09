@@ -588,6 +588,12 @@ describe('#1178 Harcama salt-okunur (kanvas 25f)', () => {
     expect(g.getAllByRole('tab')).toHaveLength(3);
     expect(g.getAllByRole('checkbox')).toHaveLength(3);
     for (const kat of ['yemek', 'ulasim', 'konaklama', 'bilet', 'diger']) expect(g.getByTestId(`kategori-cip-${kat}`).props.accessibilityState).toEqual({ selected: kat === 'ulasim' });
+    // #1244 KK2: web'de seçili hal `aria-pressed` ile duyurulur; seçim değişince o da değişir.
+    for (const kat of ['yemek', 'ulasim', 'konaklama', 'bilet', 'diger']) expect(g.getByTestId(`kategori-cip-${kat}`).props['aria-pressed']).toBe(kat === 'ulasim');
+    fireEvent.press(g.getByTestId('kategori-cip-yemek'));
+    expect(g.getByTestId('kategori-cip-yemek').props['aria-pressed']).toBe(true);
+    expect(g.getByTestId('kategori-cip-ulasim').props['aria-pressed']).toBe(false);
+    expect(g.getByTestId('kategori-cip-yemek').props.accessibilityState).toEqual({ selected: true });
     expect(g.getByLabelText('Para birimi')).toBeTruthy();
     expect(g.getByLabelText(/^Ödeyen: .+, değiştir$/)).toBeTruthy();
     expect(g.queryByTestId('harcama-bolusum-salt')).toBeNull();

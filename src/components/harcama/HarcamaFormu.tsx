@@ -817,7 +817,10 @@ function KategoriCipi({ kategori, secili, onPress, onLayout }: { kategori: Harca
   return (
     <Pressable
       accessibilityRole="button"
+      // #1244 KK2: react-native-web `accessibilityState`'i yok sayar; seçili hal web'de `aria-pressed` ile duyurulur.
+      // Native okuyucu `accessibilityState` ile okur (aria-pressed native'de tanınmaz, etkisiz).
       accessibilityState={{ selected: secili }}
+      aria-pressed={secili}
       onPress={onPress}
       onLayout={onLayout}
       testID={`kategori-cip-${kategori}`}
