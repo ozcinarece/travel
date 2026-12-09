@@ -53,6 +53,7 @@ import { kisiler as kisiKaynagi } from '@/features/harcama/metin';
 import { fisSecVeYukle, fisSil, useFisAdresi, useHarcamaKaydet, useHarcamalar, useHarcamaSil } from '@/features/harcama/sorgular';
 import { useMekanlar } from '@/features/mekanlar/sorgular';
 import { t } from '@/i18n';
+import { useOlayDuyurusu } from '@/lib/duyuru';
 import { onayIste } from '@/lib/onay';
 import { useOturum } from '@/lib/oturum';
 import type { Seyahat, Uye } from '@/lib/tipler';
@@ -202,6 +203,22 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   const [secili, setSecili] = useState<Set<string>>(ilk.secili);
   const [tutarlar, setTutarlar] = useState<Record<string, string>>(ilk.tutarlar);
   const [agirliklar, setAgirliklar] = useState<Record<string, number>>(ilk.agirliklar);
+  // #1226 KK1 · #1239 KK3: pay "−" ile 0'a inen kişi (aynı karede iki "−" dahil) çizimden önce seçimden çıkar, payı 1'e
+  // döner (yeniden seçilince 1 paydan başlar; 0 paylı kişi kaydedilmez). #1239 KK1: çıkış ekran okuyucuya duyurulur.
+  const [cikis, setCikis] = useState<{ idler: string[]; n: number } | null>(null);
+  const sifirlanan = Object.keys(agirliklar).filter((id) => agirliklar[id] <= 0);
+  if (sifirlanan.length > 0) {
+    setAgirliklar((e) => ({ ...e, ...Object.fromEntries(sifirlanan.map((id) => [id, 1])) }));
+    setSecili((e) => {
+      const kalan = new Set(e);
+      for (const id of sifirlanan) kalan.delete(id);
+      return kalan;
+    });
+    setCikis((e) => ({ idler: sifirlanan, n: (e?.n ?? 0) + 1 }));
+  }
+  const cikisDuyurusu = cikis ? cikis.idler.map((id) => t('harcama.form.bolusumdenCikarildi', { ad: k.ad(id) })).join('. ') : null;
+  // iOS/Android: `announceForAccessibility` (#403 tek duyuru kalıbı); web'de o boş, aşağıdaki görünmez canlı alan okur.
+  useOlayDuyurusu(WEB ? null : cikisDuyurusu, cikis?.n);
 
   // ---------------------------------------------------------------- hesap
   const tutar = tutarAyristir(tutarYazi);
@@ -301,21 +318,9 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
       else yeni.add(id);
       return yeni;
     });
-  // #1226 KK1: pay "−" ile 0'a inince kişi seçimden çıkar (0 paylı kişi kaydedilmez; açılınca da seçili gelmesin). Yeniden
-  // seçilince 1 paydan başlar.
-  const payAzalt = (id: string) => {
-    const yeni = (agirliklar[id] ?? 1) - 1;
-    if (yeni > 0) {
-      setAgirliklar((e) => ({ ...e, [id]: yeni }));
-      return;
-    }
-    setAgirliklar((e) => ({ ...e, [id]: 1 }));
-    setSecili((e) => {
-      const kalan = new Set(e);
-      kalan.delete(id);
-      return kalan;
-    });
-  };
+  // #1239 KK3: "+" gibi fonksiyonel güncelleyiciyle (aynı karede iki "−" render anındaki değeri iki kez okumasın). 0'a inen
+  // kişinin seçimden çıkışı yukarıda, çizimden önce.
+  const payAzalt = (id: string) => setAgirliklar((e) => ({ ...e, [id]: Math.max(0, (e[id] ?? 1) - 1) }));
   const ac = (a: Acilan) => setAcilan((e) => (e === a ? null : a));
   const durakSec = (id: string | null) => {
     setDurak(id);
@@ -366,6 +371,14 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
 
   return (
     <>
+      {/* #1239 KK1 (web): `announceForAccessibility` react-native-web'de boş; çıkış görünmez canlı alana yazılır (Iskelet kalıbı).
+          Alan ilk çizimden beri yerinde, metni sonradan yazılınca okunur. Görsel yok. */}
+      {WEB && !salt ? (
+        <View role="status" aria-live="polite" style={s.gorunmez} testID="harcama-cikis-duyurusu">
+          {/* Olaya bağlı anahtar: aynı kişi ikinci kez çıkarılınca metin yeni düğümle yeniden okunur. */}
+          <Text key={cikis?.n ?? 0}>{cikisDuyurusu ?? ''}</Text>
+        </View>
+      ) : null}
       <SayfaKaydirici testID="harcama-form-govde" style={s.govde} contentContainerStyle={s.icerik} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={s.ustSatir}>
           <Text accessibilityRole="header" style={s.baslik}>
@@ -672,7 +685,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
                   />
                 ) : mod === 'pay' && dahil ? (
                   <View style={s.agirlik}>
-                    <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.form.payAzalt', { ad: k.ad(id) })} hitSlop={PAY_PAYI} onPress={() => payAzalt(id)} style={s.agirlikDugme}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t((agirliklar[id] ?? 1) <= 1 ? 'harcama.form.payAzaltCikar' : 'harcama.form.payAzalt', { ad: k.ad(id) })} hitSlop={PAY_PAYI} onPress={() => payAzalt(id)} style={s.agirlikDugme}>
                       <Text style={s.agirlikIsaret}>−</Text>
                     </Pressable>
                     <Text testID={`pay-sayisi-${id}`} style={s.agirlikSayi}>{agirliklar[id] ?? 1}</Text>
@@ -835,6 +848,8 @@ function SeciliKategori({ kategori }: { kategori: HarcamaKategorisi }) {
 const PERDE = 'rgba(14,20,48,0.45)';
 
 const s = StyleSheet.create({
+  /** Web'de görünmez ama ekran okuyucunun okuduğu alan (yalnız duyuru için). */
+  gorunmez: { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, borderWidth: 0, overflow: 'hidden' },
   perde: { flex: 1, justifyContent: 'flex-end' },
   sayfa: { backgroundColor: renk.zemin, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 12, maxHeight: '92%' },
   tutamac: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: renk.ayrac },
