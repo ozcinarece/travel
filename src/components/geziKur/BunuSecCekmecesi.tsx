@@ -48,8 +48,7 @@ type Props = {
   kimlerle: Kimlerle;
 };
 
-/** Kanvasta karşılığı olmayan davet hatası: genel hata metni (yeni metin yok). */
-// #1268 KK1: davet gönderilemediyse ret beklemesi kendi metniyle söylenir (hata nesnesi yoksa genel metin).
+/** Davet hatası: genel metin; #1268 KK1: ret beklemesi (P0002) kendi metniyle (hata nesnesi yoksa genel metin). */
 const davetHatasi = (e?: unknown) => Alert.alert(t('genel.hataBaslik'), davetHataMetni(e));
 /** #649 KK2: tarih kurulamadı (seyahat yine açılır); sihirbazdaki tarih uyarısının metni. */
 // #662 KK1: uyarıdan sonra Gezi sayfası açılır; "tekrar dene" yerine tarihin nereden değiştirileceği söylenir.
