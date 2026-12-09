@@ -2,6 +2,7 @@
 // not, "Her gezi" + 8 pt ayraç + `ETIKETLER` sırasıyla 8 tür (uzun ad), satır 48, onay kutusu 22, Gece dolu "Tamam"; seçim kuralı.
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import type { ReactTestInstance } from 'react-test-renderer';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -100,3 +101,95 @@ describe('#1197 KK3 · KK4 büyük yazı boyutu', () => {
   });
 });
 
+// #822 KK-ek: Jest'te yerleşim motoru yok. Büyük yazı ölçeğini (375 × 667 ekran, fontScale 1 ve 2) çizilen ağacın kendi
+// stilleriyle canlandıran küçük bir sütun yerleşimi: sabit `height` olduğu gibi, metin satırı `fontSize × 1,3 × ölçek`
+// (sığmayan metin alt satıra kayar), dolgu, kenar boşluğu ve `gap` toplanır. Taşma yalnız `flexShrink > 0` çocuklardan
+// düşülür (Yoga'da `flexShrink` varsayılanı 0); çekmece en çok `maxHeight` kadar, ekranın altına yaslı. Sınırlar: `minHeight`,
+// `flexBasis` ve mutlak konumlu çocuklar modellenmez; bunlar çekmeceye eklenirse model güncellenmeli.
+const EKRAN = { genislik: 375, yukseklik: 667 };
+type Dugum = ReactTestInstance;
+type Stil = Record<string, unknown>;
+const stil = (d: Dugum): Stil => (StyleSheet.flatten(d.props.style) ?? {}) as Stil;
+const sayi = (v: unknown) => (typeof v === 'number' ? v : 0);
+const ustDolgu = (st: Stil) => sayi(st.paddingTop ?? st.paddingVertical ?? st.padding);
+const dikeyDolgu = (st: Stil) => ustDolgu(st) + sayi(st.paddingBottom ?? st.paddingVertical ?? st.padding);
+const dikeyBosluk = (st: Stil) => sayi(st.marginTop ?? st.marginVertical ?? st.margin) + sayi(st.marginBottom ?? st.marginVertical ?? st.margin);
+const yatayDolgu = (st: Stil) => sayi(st.paddingLeft ?? st.paddingHorizontal ?? st.padding) + sayi(st.paddingRight ?? st.paddingHorizontal ?? st.padding);
+
+/** Bileşen sarmalayıcılarını atlayarak doğrudan yerel (host) çocuklar. */
+function yerelCocuklar(d: Dugum): Dugum[] {
+  return d.children.flatMap((c) => (typeof c === 'string' ? [] : typeof c.type === 'string' ? [c] : yerelCocuklar(c)));
+}
+function metin(d: Dugum): string {
+  return d.children.map((c) => (typeof c === 'string' ? c : metin(c))).join('');
+}
+/** Kendi doğal yüksekliği (dış boşluk hariç); kaydırıcı için içerik yüksekliği. */
+function dogal(d: Dugum, en: number, olcek: number): number {
+  const st = stil(d);
+  if (typeof st.height === 'number') return st.height;
+  if ((d.type as unknown) === 'Text') {
+    const boy = sayi(st.fontSize ?? 14) * olcek;
+    const satir = Math.max(1, Math.ceil((metin(d).length * boy * 0.55) / en));
+    return satir * boy * 1.3;
+  }
+  const ic = en - yatayDolgu(st);
+  const cocuklar = yerelCocuklar(d);
+  const boylar = cocuklar.map((c) => dogal(c, ic, olcek) + dikeyBosluk(stil(c)));
+  if (st.flexDirection === 'row') return dikeyDolgu(st) + Math.max(0, ...boylar);
+  return dikeyDolgu(st) + boylar.reduce((a, b) => a + b, 0) + sayi(st.gap) * Math.max(0, cocuklar.length - 1);
+}
+
+describe('#822 KK-ek · büyük yazı ölçeğinde çekmece', () => {
+  it('fontScale 2\'de başlık büyür, çekmece %85\'te kalır; liste küçülüp kayar ama en az iki satır görünür; "Tamam" kayan alanın dışında, ekranda', () => {
+    render(<Sarici ilk={['kamp']} />);
+    const liste = screen.getByTestId('gezi-turu-liste');
+    const tamam = screen.getByTestId('gezi-turu-tamam');
+    let bulunan: Dugum | null = liste.parent;
+    while (bulunan && stil(bulunan).maxHeight === undefined) bulunan = bulunan.parent;
+    expect(bulunan).not.toBeNull();
+    const kutu = bulunan as Dugum;
+    const kst = stil(kutu);
+    const sinir = (parseFloat(String(kst.maxHeight)) / 100) * EKRAN.yukseklik;
+    const ic = EKRAN.genislik - yatayDolgu(kst);
+
+    // Çekmece ekranın altına yaslı (perde `justifyContent: flex-end`).
+    let perde: Dugum | null = kutu.parent;
+    while (perde && (typeof perde.type !== 'string' || stil(perde).justifyContent === undefined)) perde = perde.parent;
+    expect(perde).not.toBeNull();
+    expect(stil(perde as Dugum).justifyContent).toBe('flex-end');
+
+    // Çekmecenin yerel çocukları: tutamaç, başlık bloğu, liste, en sonda "Tamam". Yalnız liste küçülebilir.
+    const cocuklar = yerelCocuklar(kutu);
+    const listeSira = cocuklar.indexOf(liste);
+    expect(listeSira).toBeGreaterThan(-1);
+    expect(cocuklar.indexOf(tamam)).toBe(cocuklar.length - 1);
+    expect(cocuklar.filter((c) => sayi(stil(c).flexShrink) > 0).map((c) => c.props.testID)).toEqual(['gezi-turu-liste']);
+
+    // Yoga gibi: doğal toplam sınırı aşarsa taşma yalnız listeden düşülür.
+    const yerlesim = (olcek: number) => {
+      const boylar = cocuklar.map((c) => dogal(c, ic, olcek) + dikeyBosluk(stil(c)));
+      const toplam = dikeyDolgu(kst) + boylar.reduce((a, b) => a + b, 0);
+      const listeIcerik = dogal(liste, ic, olcek);
+      return {
+        ustBlok: boylar.slice(0, listeSira).reduce((a, b) => a + b, 0),
+        toplam,
+        listeIcerik,
+        listeGorunen: listeIcerik - Math.max(0, toplam - sinir),
+      };
+    };
+    const normal = yerlesim(1);
+    const buyuk = yerlesim(2);
+
+    // Ölçek gerçekten etkili: başlık bloğu belirgin büyür, liste için kalan yer azalır.
+    expect(buyuk.ustBlok).toBeGreaterThan(normal.ustBlok * 1.4);
+    expect(buyuk.listeGorunen).toBeLessThan(normal.listeGorunen);
+    // Büyük yazıda çekmece %85'e sığmaz; liste kayar ama en az iki satır (2 × 48) görünür kalır.
+    expect(buyuk.toplam).toBeGreaterThan(sinir);
+    expect(buyuk.listeGorunen).toBeLessThan(buyuk.listeIcerik);
+    expect(buyuk.listeGorunen).toBeGreaterThanOrEqual(48 * 2);
+    // "Tamam" son çocuk, küçülmez ve liste görünür yüksekliği pozitif: çekmece %85 sınırında ve ekranın altına yaslı
+    // olduğundan "Tamam"ın tamamı çekmecenin iç alanında, yani ekranda kalır.
+    const tamamUst = ustDolgu(kst) + buyuk.ustBlok + buyuk.listeGorunen + sayi(stil(tamam).marginTop);
+    expect(EKRAN.yukseklik - sinir + tamamUst).toBeGreaterThanOrEqual(EKRAN.yukseklik * 0.15);
+  });
+});
