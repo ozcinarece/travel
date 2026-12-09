@@ -1,14 +1,21 @@
 // #1267: süre tahmini tek kaynakta. Sihirbaz ("Planı kur"), Güne yerleştir, Gezi sekmesinin gün kartları ve gezi modu, Plan'ın
 // gün kartıyla (#1254) aynı araç tahminini (`kestirimAracSn`) ve aynı gün süresini kullanır. Bolu senaryosu (koşu 14).
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react-native';
+import { createElement, type ReactNode } from 'react';
 
 import { mesafeM } from '@/components/harita/geo';
 import type { GunUcNoktalari, Konaklama } from '@/features/konaklama/plan';
 import { gunKartlari } from '@/features/gezi/geziOzeti';
+import { useGeziProgramVerisi } from '@/features/gezi/useGeziProgramVerisi';
 import { gunKartiAlt, gunKartiOzeti, gunKartSureleri } from '@/features/plan/genelBakis';
 import { planHazirCubuklari } from '@/features/plan/planHazir';
+import { useGunSureleri } from '@/features/plan/useGunSureleri';
 import { kartSekmesi, type DurakKarti } from '@/features/program/durakKarti';
 import { geziKartiYolu } from '@/features/program/geziKarti';
+import { useBacakModlari, type BacakModlari, type RotaBacagi } from '@/features/program/sorgular';
+import { useProgramVerisi } from '@/features/program/useProgramVerisi';
 import { bacakDk } from '@/features/sihirbaz/planKur';
 import { yerlestirmeGunleri } from '@/features/yerler/gunBaglami';
 import { t } from '@/i18n';
@@ -17,6 +24,38 @@ import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
 import type { Periyot } from '@/schedule/acilis';
 import type { YuruyusKaynagi } from '@/schedule/program';
 import { DOLU_GUN_DK, kestirimAracSn, kestirimTaksiSn, planliDk, tempoHesapla } from '@/schedule/tempo';
+
+// Sunucu çağrıları: hangi tabloya istek gittiği kaydedilir; her sorgu boş cevap alır.
+const mockTablolar: string[] = [];
+jest.mock('@/lib/supabase', () => {
+  const zincir = (): Record<string, unknown> => {
+    const z: Record<string, unknown> = {};
+    for (const m of ['select', 'eq', 'order', 'in', 'is', 'limit']) z[m] = () => z;
+    z.single = z.maybeSingle = () => Promise.resolve({ data: null, error: null });
+    z.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok);
+    return z;
+  };
+  return {
+    supabase: {
+      from: (tablo: string) => {
+        mockTablolar.push(tablo);
+        return zincir();
+      },
+    },
+  };
+});
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } } }) }));
+jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
+// Ekranlar `ag: false`: matris ve route-legs istenmez (#1254 testindeki gibi); bacaklar rota önbelleğinden.
+jest.mock('@/features/program/sorgular', () => {
+  const gercek = jest.requireActual<typeof import('@/features/program/sorgular')>('@/features/program/sorgular');
+  const bos = { rotalar: {}, yukleniyor: false, hata: false };
+  return {
+    ...gercek,
+    useYuruyusMatrisi: () => ({ yuruyus: () => null, yukleniyor: false, hata: false, sinir: false, eksik: false }),
+    useRotaBacaklari: () => bos,
+  };
+});
 
 const seyahat = { id: 't', tz: 'Europe/Istanbul', day_start: '09:00:00', day_end: '20:00:00' } as Seyahat;
 const gun = (id: string, index: number, ek: Partial<Gun> = {}): Gun =>
@@ -126,6 +165,66 @@ describe('#1267 KK3: Gezi sekmesinin gün kartları Plan kartının kaynağında
       sira: ['merkez', 'golcuk', 'abant'],
     });
     expect(eski.bitis).not.toBe(p.bitis);
+  });
+
+  it('elle "yürüme" seçilen bacakta da Gezi kartının bitişi Plan kartınınkiyle aynı (ekranların hook\'larıyla)', () => {
+    // Merkez → Gölcük: yürüyüş 150 dk, araç 20 dk. Otomatik araç sayar; kullanıcı Plan'da "yürüme" seçti.
+    const bacak = (from_key: string, to_key: string, sn: number, aracSn: number | null): RotaBacagi => ({
+      from_key,
+      to_key,
+      seconds: sn,
+      meters: sn,
+      mode: aracSn ? 'DRIVE' : 'WALK',
+      polyline: 'x',
+      drive_seconds: aracSn,
+      drive_meters: aracSn ? aracSn * 10 : null,
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity, staleTime: Infinity } } });
+    qc.setQueryData(['rota-onbellek', 't', 'eski'], {
+      'stay:s1>p-merkez': bacak('stay:s1', 'p-merkez', 6 * 60, null),
+      'p-merkez>p-golcuk': bacak('p-merkez', 'p-golcuk', 150 * 60, 20 * 60),
+      'p-golcuk>p-abant': bacak('p-golcuk', 'p-abant', 30 * 60, null),
+      'p-abant>stay:s1': bacak('p-abant', 'stay:s1', 30 * 60, null),
+    });
+    const modlar: BacakModlari = new Map([['p-merkez>p-golcuk', 'yurume']]);
+    qc.setQueryData(['bacak-modlari', 't'], modlar);
+    const sarmal = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children);
+    const konaklamalar = [{ id: 's1', trip_id: 't', place_id: null, lat: OTEL.lat, lng: OTEL.lng, label: 'Otel' } as Konaklama];
+    const ortak = { seyahat, gunler: [g1], duraklar, mekanlar, seciliGun: undefined, konaklamalar, ag: false };
+    // Plan sekmesi (`program.tsx`): modlar `useBacakModlari`ndan. Gezi sekmesi (`gezi.tsx`): `useGeziProgramVerisi`.
+    const plan = renderHook(() => useProgramVerisi({ ...ortak, modlar: useBacakModlari('t').data }), { wrapper: sarmal }).result.current;
+    const gezi = renderHook(() => useGeziProgramVerisi({ ...ortak, rotaAg: false }), { wrapper: sarmal }).result.current;
+    const bitis = (v: typeof plan) => gunKartSureleri({ seyahat, gunler: [g1], duraklar, mekanlar, yuruyus: v.kartYuruyus, an, gunUclari: v.gunUclari }).canli.get('g1')!.bitis;
+    // Ayırt edicilik: yürüme seçimi bitişi gerçekten değiştiriyor (modsuz hesap araç sayar).
+    const modsuz = renderHook(() => useProgramVerisi(ortak), { wrapper: sarmal }).result.current;
+    expect(bitis(modsuz)).not.toBe(bitis(plan));
+    expect(gunKartlari({ gunler: [g1], duraklar, mekanlar, sureler: gunKartSureleri({ seyahat, gunler: [g1], duraklar, mekanlar, yuruyus: gezi.kartYuruyus, an, gunUclari: gezi.gunUclari }).canli, ad: () => null })[0].saat).toMatch(
+      new RegExp(`–${bitis(plan)}$`),
+    );
+    expect(bitis(gezi)).toBe(bitis(plan));
+  });
+});
+
+describe('#1267 öz-inceleme: kapalı `useGunSureleri` konaklama ve bacak modu istemez', () => {
+  const kur = async (etkin: boolean) => {
+    mockTablolar.length = 0;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    const sarmal = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children);
+    const ekran = renderHook(() => useGunSureleri('t', etkin), { wrapper: sarmal });
+    // İstekler gidene kadar bekle (kapalıda da: seyahat, gün ve durak sorguları yine istenir).
+    await waitFor(() => expect(mockTablolar).toEqual(expect.arrayContaining(['days'])));
+    ekran.unmount();
+    qc.clear();
+    return new Set(mockTablolar);
+  };
+
+  it('etkin=false: stays ve bacak_modlari istenmez; etkin=true: istenir', async () => {
+    const kapali = await kur(false);
+    expect(kapali.has('stays')).toBe(false);
+    expect(kapali.has('bacak_modlari')).toBe(false);
+    const acik = await kur(true);
+    expect(acik.has('stays')).toBe(true);
+    expect(acik.has('bacak_modlari')).toBe(true);
   });
 });
 

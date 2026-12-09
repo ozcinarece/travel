@@ -70,7 +70,7 @@ import { kartListesi, odakKarti, sonrakiKart, type DurakKarti } from '@/features
 import { geriKalmaHesapla, kaydirmaYazimi } from '@/features/program/geriKalma';
 import { useDurakGuncelle, useGunGuncelle } from '@/features/program/sorgular';
 import { gunDuraklari, saatKisa, useGunProgrami, useSimdi } from '@/features/program/useProgram';
-import { useProgramVerisi } from '@/features/program/useProgramVerisi';
+import { useGeziProgramVerisi } from '@/features/gezi/useGeziProgramVerisi';
 import { gunKartSureleri } from '@/features/plan/genelBakis';
 import { onbellekSaatleri } from '@/features/plan/useGunSureleri';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
@@ -237,7 +237,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   // yolu (route-legs) istenir; sunucu yalnız eksik bacakları Google'a sorar (24 sa istemci / 30 gün sunucu önbelleği). #926 KK3:
   // yalnız ekran 'gezi' halindeyken ve gezilmemiş durak kaldıysa; gün bitmişken istek gitmez (çizgi önbellekten).
   const rotaAg = hal === 'gezi' && bugunAktif.some((d) => !d.completed_at);
-  const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: bugunGun, konaklamalar, ag: false, rotaAg });
+  // #1267 KK3: elle seçilen bacak modları dahil (Plan'daki gibi); gün kartı Plan'la aynı bitişi yazar.
+  const verisi = useGeziProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: bugunGun, konaklamalar, ag: false, rotaAg });
   // Şehrin içeriği (bizim veri): rehber, öne çıkan yerler, önerilen gezi.
   const sehirler = useSehirler();
   const sehir = sehirEslestir(sehirler.data, { ad: seyahat.city_label, lat: seyahat.lat, lng: seyahat.lng });

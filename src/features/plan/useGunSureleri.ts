@@ -38,8 +38,9 @@ export function useGunSureleri(seyahatId: string | undefined, etkin = true): Rea
   const gunler = useGunler(seyahatId).data ?? BOS;
   const duraklar = useDuraklar(seyahatId).data ?? BOS;
   const mekanlar = useMekanlar(seyahatId).data ?? BOS;
-  const konaklamalar = useKonaklamaSatirlari(seyahatId).data ?? BOS;
-  const modlar = useBacakModlari(seyahatId).data;
+  // Kapalıyken (Keşfet, Gezilecek yerler, Şehir rehberi) konaklama ve bacak modu sorguları istek atmaz.
+  const konaklamalar = useKonaklamaSatirlari(seyahatId, etkin).data ?? BOS;
+  const modlar = useBacakModlari(seyahatId, etkin).data;
   const yedek = useMemo(() => ({ id: seyahatId ?? '', day_start: null, day_end: null }) as unknown as Seyahat, [seyahatId]);
   const verisi = useProgramVerisi({ seyahat: seyahat ?? yedek, gunler, duraklar, mekanlar, seciliGun: undefined, konaklamalar, modlar, ag: false });
   const an = useSimdi(etkin);
