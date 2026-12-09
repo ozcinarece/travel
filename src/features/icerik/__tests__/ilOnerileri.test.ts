@@ -4,7 +4,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { doluKategoriler, durakTuru, eklenebilir, googleAltSatiri, ilceOnde, ilEslesmesi, ilSlugu, ilYeriAltSatiri, ilYeriMekani, REHBER_ILI, sekmeyeGore, YAKIN_CIP, yakindakiDigerleri, type IlYeri } from '../ilOnerileri';
+import { doluKategoriler, durakTuru, eklenebilir, googleAltSatiri, ilceOnde, ilEslesmesi, ilSlugu, ilYeriAltSatiri, ilYeriHaritasi, ilYeriMekani, REHBER_ILI, sekmeyeGore, YAKIN_CIP, yakindakiDigerleri, type IlYeri } from '../ilOnerileri';
 import { ILCE_ILI, ILLER } from '../ilTablosu';
 import { slugUret } from '@/features/yonetim/gezi';
 
@@ -247,5 +247,24 @@ describe('#1256 durakTuru', () => {
     expect(durakTuru('museum', null)).toBe('Müze');
     expect(durakTuru(null, undefined)).toBe('Mekan');
     expect(durakTuru('park', 'bilinmeyen')).toBe('Park');
+  });
+});
+
+describe('#1273 KK3 ilYeriHaritasi', () => {
+  it('önce seyahatin ilinin listesi; orada olmayan yer için diğer illerden alfabetik ilk il, sonra sira', () => {
+    const birincil = [yer(1, 'doga', { place_id: 'ortak', ad: 'Bolu adı' }), yer(2, 'tarih', { place_id: 'bolu-2' }), yer(3, 'muze', { place_id: null })];
+    const yedek = [
+      { ...yer(1, 'muze', { place_id: 'ortak', ad: 'Amasya adı' }), il_slug: 'amasya' },
+      { ...yer(5, 'manzara', { place_id: 'yalniz-yedek', ad: 'Zonguldak adı' }), il_slug: 'zonguldak' },
+      { ...yer(9, 'yemek', { place_id: 'yalniz-yedek', ad: 'Aksaray 9' }), il_slug: 'aksaray' },
+      { ...yer(2, 'carsi', { place_id: 'yalniz-yedek', ad: 'Aksaray 2' }), il_slug: 'aksaray' },
+    ];
+    const h = ilYeriHaritasi(birincil, yedek);
+    expect(h.get('ortak')?.ad).toBe('Bolu adı');
+    expect(h.get('bolu-2')?.kategori).toBe('tarih');
+    expect(h.get('yalniz-yedek')).toMatchObject({ ad: 'Aksaray 2', kategori: 'carsi' });
+    expect(h.size).toBe(3);
+    // Seyahatin ili yoksa (birincil boş) yedeklerin alfabetik ilki.
+    expect(ilYeriHaritasi(undefined, yedek).get('ortak')?.ad).toBe('Amasya adı');
   });
 });

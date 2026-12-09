@@ -27,7 +27,7 @@ import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
 import { SegmentSecici } from '@/components/ui/SegmentSecici';
 import { CekilenSayfa, modalKokuStili, SayfaKaydirici, SayfaMetinAlani } from '@/components/ui/sayfaCekme';
 import { mekanAdi, gunEtiketi } from '@/features/gezi/geziOzeti';
-import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
+import { useBilinenMekanlar, useDurakIlYerleri, useSeyahatIlYerleri } from '@/features/gezi/bilinenMekanlar';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import {
   ilkBolusum,
@@ -64,7 +64,7 @@ import { durakKategorisi, KATEGORI_GORUNUMU } from './kategori';
 type Props = {
   acik: boolean;
   onKapat: () => void;
-  seyahat: Pick<Seyahat, 'id' | 'country_code'>;
+  seyahat: Pick<Seyahat, 'id' | 'country_code' | 'city_label' | 'lat' | 'lng'>;
   uyeler: Uye[];
   /** Açılan harcama (yoksa yeni). */
   harcama?: Harcama | null;
@@ -150,7 +150,10 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   const duraklar = useDuraklar(seyahat.id);
   const gunler = useGunler(seyahat.id);
   const mekanlar = useMekanlar(seyahat.id);
-  const bilinen = useBilinenMekanlar(useMemo(() => (mekanlar.data ?? []).map((m) => m.place_id), [mekanlar.data]));
+  const mekanYerleri = useMemo(() => (mekanlar.data ?? []).map((m) => m.place_id), [mekanlar.data]);
+  // #1273 KK2: Durak çipinde adı bilinmeyen durağın türü il listesindeki kategori (seyahatin ili, yoksa diğer iller).
+  const ilHaritasi = useDurakIlYerleri(useSeyahatIlYerleri(seyahat), mekanYerleri);
+  const bilinen = useBilinenMekanlar(mekanYerleri, false, ilHaritasi);
   const kaydet = useHarcamaKaydet(seyahat.id);
   const sil = useHarcamaSil(seyahat.id);
 
@@ -348,7 +351,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   const durakEtiketi = (id: string) => {
     const x = siraliDuraklar.find((y) => y.d.id === id);
     const m = durakMekani(id);
-    const ad = m ? mekanAdi(m, bilinen.ad) : t('harcama.form.durak');
+    const ad = m ? mekanAdi(m, bilinen.ad, bilinen.tur) : t('harcama.form.durak');
     return x?.g ? `${ad} · ${gunEtiketi(x.g)}` : ad;
   };
 

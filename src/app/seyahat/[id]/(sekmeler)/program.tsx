@@ -81,7 +81,7 @@ import { bacakAnahtari, useBacakModlari, useBacakModuKaydet, useDurakGuncelle, u
 import { gunDuraklari, saatKisa, useGunProgrami, useSimdi } from '@/features/program/useProgram';
 import { useProgramVerisi } from '@/features/program/useProgramVerisi';
 import { HATA_SATIRI_MIN, IZIN_UYARISI_MIN, UYARI_SATIRI_MIN, haritaUyarisiAnahtari, ustUyariPayi, useOlculenYukseklik } from '@/features/program/uyariSatiri';
-import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
+import { useBilinenMekanlar, useDurakIlYerleri } from '@/features/gezi/bilinenMekanlar';
 import { geziyeGit } from '@/features/gezi/gezinti';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
@@ -480,7 +480,10 @@ function ProgramSekmesi({
   // #532 KK3: "Akşam için yakında" — il listesi (#401) de aday kaynağı (kendi veritabanımız). #1256: listeden eklenen durağın adı
   // ve türü de buradan (Yer ekle kartındaki ad ve kategori).
   const ilYerleri = useIlYerleri(ilEslesmesi(sehir, seyahat.city_label));
-  const bilinen = useBilinenMekanlar(useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]), false, ilYerleri.data);
+  const mekanYerleri = useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]);
+  // #1273 KK3: seyahatin ilinin listesinde olmayan yer için diğer illerin listesi yedek (paylaşım özetiyle aynı seçim).
+  const ilHaritasi = useDurakIlYerleri(ilYerleri, mekanYerleri);
+  const bilinen = useBilinenMekanlar(mekanYerleri, false, ilHaritasi);
   // #1256: bizim içeriğimizdeki ad (rehber yeri, il listesi) Google adından önce; kartta ve listede görülen adla aynı.
   const adGoster = (m: Mekan) => bilinen.icerikAdi(m.place_id) ?? yerler.data?.[m.place_id]?.ad ?? bilinen.ad(m) ?? bilinen.tur(m);
   const adi = (durakId: string) => {

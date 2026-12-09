@@ -18,10 +18,12 @@ import { Avatar } from '@/components/ui/Avatar';
 import { useKapanisTutucu } from '@/components/ui/HareketliModal';
 import { Ikon } from '@/components/ui/Ikon';
 import { SegmentSecici } from '@/components/ui/SegmentSecici';
+import { useDurakIlYerleri, useSeyahatIlYerleri } from '@/features/gezi/bilinenMekanlar';
 import { geriYaDaGezi } from '@/features/gezi/gezinti';
 import { useDuragaAta, useDuraklar, useDurakKaldir, useGunler } from '@/features/gunler/sorgular';
 import type { GunUcNoktalari, Konaklama } from '@/features/konaklama/plan';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
+import { durakTuru } from '@/features/icerik/ilOnerileri';
 import { bugunDurumu, gunProgramlari, gunSecenekleri, listemGruplari, type GunSecenegi, type ListemSatiri, type ListemSiralama } from '@/features/listem/listem';
 import { dagitimSecenekleri, type DagitimHesabi, type DagitimSecenegi } from '@/features/listem/sigmayanlar';
 import { useGunlereDagit, useOylar, useOyVer } from '@/features/listem/sorgular';
@@ -37,7 +39,7 @@ import { useHafifYerler } from '@/features/yerler/api';
 import { t } from '@/i18n';
 import { GUNLER, haftaGunu } from '@/lib/takvim';
 import { kacinciGun } from '@/lib/zaman';
-import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
+import { sureMetni } from '@/lib/kategori';
 import { useOturum } from '@/lib/oturum';
 import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
 import { dakikaSaat } from '@/schedule/tempo';
@@ -112,6 +114,9 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
     { puan: true, saatler: true, foto: true },
   );
   const verisi = useProgramVerisi({ seyahat, gunler, duraklar, mekanlar, seciliGun: undefined, konaklamalar });
+  // #1273 KK2 · KK3: durak türü için il listesi (seyahatin ili, yoksa diğer iller; kendi veritabanımız, Google'a istek yok).
+  const mekanYerleri = useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]);
+  const ilHaritasi = useDurakIlYerleri(useSeyahatIlYerleri(seyahat), mekanYerleri);
   const mekanIle = useMemo(() => new Map(mekanlar.map((m) => [m.id, m])), [mekanlar]);
   const durakIle = useMemo(() => new Map(duraklar.map((d) => [d.place_ref, d])), [duraklar]);
   const programlar = useMemo(
@@ -133,7 +138,8 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
   );
 
   const adi = (m: Mekan) => yerler.data?.[m.place_id]?.ad ?? '…';
-  const kategori = (m: Mekan) => kategoriEtiketi(yerler.data?.[m.place_id]?.primary_type ?? m.primary_type);
+  // #1273 KK2: il listesinden eklenen yerde listedeki kategori ("Doğa"); tipi boş olduğu için "Mekan" yazıyordu.
+  const kategori = (m: Mekan) => durakTuru(yerler.data?.[m.place_id]?.primary_type ?? m.primary_type, ilHaritasi.get(m.place_id)?.kategori);
   const ekleyen = (m: Mekan) => (!m.added_by ? null : m.added_by === ben ? t('listem.sen') : uyeler.data?.find((u) => u.user_id === m.added_by) ? t('listem.ekledi', { ad: uyeler.data.find((u) => u.user_id === m.added_by)!.display_name }) : null);
   const ilkAd = (gunId: string) => {
     const ilk = duraklar

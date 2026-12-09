@@ -21,8 +21,9 @@ begin
   execute sorgu;
   raise exception 'HATA BEKLENİYORDU (%): %', kod, sorgu;
 exception when others then
-  if sqlstate = kod then return; end if;
+  -- #1268: önce kendi "hata gelmedi" iletimiz (varsayılan kodu P0001); yoksa P0001 bekleyen sınama hiç düşmezdi.
   if sqlerrm like 'HATA BEKLENİYORDU%' then raise; end if;
+  if sqlstate = kod then return; end if;
   raise exception 'beklenen %, gelen % (%): %', kod, sqlstate, sqlerrm, sorgu;
 end;
 $$;
@@ -5218,12 +5219,27 @@ end $$;
 reset role;
 do $$ begin assert (select acilma_sayisi from public.gezi_paylasim where token = current_setting('test.paylasim_token')) = 1, '#432 KK8: girişsiz açılış sayacı +1'; end $$;
 -- #1256: durak il listesindeyse özet il kategorisini (`kategori`) döndürür; yalnız yayındaki listenin görünür satırı. Listede
--- olmayan ya da gizli / yayında olmayan satırdaki durakta null. place_id ve il listesindeki ad dönmez.
-insert into public.il_listeleri (il_slug, il, yayinda) values ('test-1256-yayin', 'Test', true), ('test-1256-taslak', 'Test', false);
+-- olmayan ya da gizli / yayında olmayan satırdaki durakta null. place_id dönmez.
+-- #1273 KK1: il listesindeki ad, ad `coalesce`'inin üçüncü kaynağı (yayındaki rehber yeri ve gezi durağı önce); taslak listeden ve
+-- gizli satırdan ad da dönmez. KK5: gizli satır ve taslak liste AYRI place_id'lerde (muze: gizli satır; taslak: yalnız taslak
+-- listede), biri sızarsa hangisi olduğu belli olsun. Taslak durak geçici olarak 1. güne eklenir, blok sonunda çıkarılır.
+-- KK3: aynı place_id birden çok yayındaki listedeyse seyahatin ilinin satırı, seyahatin ili yoksa (Roma) il anahtarına göre
+-- alfabetik ilk.
+insert into public.places (id, trip_id, place_id, primary_type, lat, lng, added_by) values
+  ('43200000-0000-4000-8000-000000000014', '43200000-0000-4000-8000-000000000001', 'ChIJ-taslak-1273', null, 41.92, 12.47, :PA),
+  ('43200000-0000-4000-8000-000000000015', '43200000-0000-4000-8000-000000000001', 'ChIJ-iki-il-1273', null, 41.93, 12.46, :PA);
+insert into public.stops (trip_id, day_id, place_ref, order_key, minutes)
+select '43200000-0000-4000-8000-000000000001', d.id, x.p::uuid, x.k, 60
+from (values ('43200000-0000-4000-8000-000000000014', 'c'), ('43200000-0000-4000-8000-000000000015', 'd')) x(p, k)
+join public.days d on d.trip_id = '43200000-0000-4000-8000-000000000001' and d.index = 1;
+insert into public.il_listeleri (il_slug, il, yayinda) values
+  ('test-1256-yayin', 'Test', true), ('test-1256-taslak', 'Test', false), ('bolu', 'Bolu', true), ('amasya', 'Amasya', true);
 insert into public.il_oneriler (il_slug, sira, ad, kategori, place_id) values
   ('test-1256-yayin', 1, 'Havuz İl Adı', 'doga', 'ChIJ-havuz-432'),
   ('test-1256-yayin', 2, 'Gizli Müze', 'tarih', 'ChIJ-muze-432'),
-  ('test-1256-taslak', 1, 'Taslak Müze', 'muze', 'ChIJ-muze-432');
+  ('test-1256-taslak', 1, 'Taslak Yer', 'muze', 'ChIJ-taslak-1273'),
+  ('bolu', 1, 'Bolu Adı', 'doga', 'ChIJ-iki-il-1273'),
+  ('amasya', 1, 'Amasya Adı', 'tarih', 'ChIJ-iki-il-1273');
 update public.il_oneriler set gorunur = false where il_slug = 'test-1256-yayin' and sira = 2;
 set role anon;
 select pg_temp.as_user(null);
@@ -5231,13 +5247,56 @@ do $$
 declare o jsonb := public.paylasim_ozeti(current_setting('test.paylasim_token'));
 begin
   assert o #>> '{gunler,1,duraklar,0,kategori}' = 'doga', '#1256: il listesindeki durakta kategori döner: ' || o::text;
-  assert o #>> '{gunler,0,duraklar,0,kategori}' is null, '#1256: gizli ya da yayında olmayan il satırının kategorisi dönmez: ' || o::text;
-  assert (o #> '{gunler,0,duraklar,1}') ? 'kategori' and o #>> '{gunler,0,duraklar,1,kategori}' is null, '#1256: listede olmayan durakta null';
-  assert position('ChIJ' in o::text) = 0 and position('İl Adı' in o::text) = 0, '#1256: place_id ve il listesi adı dönmez: ' || o::text;
+  assert o #>> '{gunler,1,duraklar,0,ad}' = 'Havuz İl Adı', '#1273 KK1: rehberde yayında ad yoksa il listesindeki ad: ' || o::text;
+  assert o #>> '{gunler,0,duraklar,0,kategori}' is null and o #>> '{gunler,0,duraklar,0,ad}' is null,
+    '#1273 KK1 · KK5: gizli il satırının adı ve kategorisi dönmez: ' || o::text;
+  assert o #>> '{gunler,0,duraklar,2,kategori}' is null and o #>> '{gunler,0,duraklar,2,ad}' is null,
+    '#1273 KK1 · KK5: taslak listenin adı ve kategorisi dönmez: ' || o::text;
+  assert position('Gizli Müze' in o::text) = 0 and position('Taslak Yer' in o::text) = 0, '#1273 KK1: gizli ve taslak ad hiçbir yerde yok';
+  assert o #>> '{gunler,0,duraklar,1,ad}' = 'Kolezyum' and o #>> '{gunler,0,duraklar,1,kategori}' is null,
+    '#1256: listede olmayan durakta kategori null; rehber adı önce: ' || o::text;
+  assert (o #> '{gunler,0,duraklar,1}') ? 'kategori', '#1256: kategori anahtarı listede olmayan durakta da var';
+  assert o #>> '{gunler,0,duraklar,3,ad}' = 'Amasya Adı' and o #>> '{gunler,0,duraklar,3,kategori}' = 'tarih',
+    '#1273 KK3: seyahatin ili yoksa alfabetik ilk il (amasya < bolu), ad ve kategori aynı satırdan: ' || o::text;
+  assert position('ChIJ' in o::text) = 0, '#1256: place_id dönmez: ' || o::text;
 end $$;
 reset role;
-delete from public.il_oneriler where il_slug like 'test-1256-%';
-delete from public.il_listeleri where il_slug like 'test-1256-%';
+-- #1273 KK1: rehberde yayındaki ad il listesindeki addan önce gelir (üçüncü kaynak).
+update public.yerler set yayin = true where place_id = 'ChIJ-havuz-432';
+set role anon;
+do $$ begin
+  assert public.paylasim_ozeti(current_setting('test.paylasim_token')) #>> '{gunler,1,duraklar,0,ad}' = 'Yayında olmayan ad',
+    '#1273 KK1: yayındaki rehber adı il listesi adından önce';
+end $$;
+reset role;
+update public.yerler set yayin = false where place_id = 'ChIJ-havuz-432';
+-- #1273 KK3: seyahatin ili Bolu (koordinat yok, şehir etiketinden) → Bolu'nun satırı, alfabetik ilk (Amasya) değil.
+update public.trips set lat = null, lng = null, city_label = 'Bolu, Türkiye' where id = '43200000-0000-4000-8000-000000000001';
+set role anon;
+do $$
+declare o jsonb := public.paylasim_ozeti(current_setting('test.paylasim_token'));
+begin
+  assert o #>> '{gunler,0,duraklar,3,ad}' = 'Bolu Adı' and o #>> '{gunler,0,duraklar,3,kategori}' = 'doga',
+    '#1273 KK3: seyahatin ilinin satırı seçilir (etiketten): ' || o::text;
+end $$;
+reset role;
+-- Koordinat etiketten önce gelir: Bolu merkezinin koordinatı, etiket Amasya olsa da Bolu.
+update public.trips set lat = 40.735, lng = 31.607, city_label = 'Amasya' where id = '43200000-0000-4000-8000-000000000001';
+set role anon;
+do $$ begin
+  assert public.paylasim_ozeti(current_setting('test.paylasim_token')) #>> '{gunler,0,duraklar,3,ad}' = 'Bolu Adı',
+    '#1273 KK3: seyahatin ili koordinattan (Bolu)';
+end $$;
+reset role;
+update public.trips set lat = 41.9, lng = 12.49, city_label = 'Roma' where id = '43200000-0000-4000-8000-000000000001';
+delete from public.stops where place_ref in ('43200000-0000-4000-8000-000000000014', '43200000-0000-4000-8000-000000000015');
+delete from public.places where id in ('43200000-0000-4000-8000-000000000014', '43200000-0000-4000-8000-000000000015');
+delete from public.il_oneriler where il_slug like 'test-1256-%' or il_slug in ('bolu', 'amasya');
+delete from public.il_listeleri where il_slug like 'test-1256-%' or il_slug in ('bolu', 'amasya');
+-- #1273 KK5: `paylasim_ozeti` her girişsiz ya da girişli çağrıda açılış sayacını (`acilma_sayisi`, #432 KK8) bir artırır; bu
+-- bloğun çağrıları da sayıldı. Sayaç, yukarıda "#432 KK8: girişsiz açılış sayacı +1" ile doğrulanan değere (1) geri alınır:
+-- bu blok sonraki paylaşım testlerine durum sızdırmasın, sayaç bu blok hiç yokmuş gibi ilerlesin (#517 KK-ek2 kendi değerini
+-- yazar, ama araya giren testler sayaca bakabilir).
 update public.gezi_paylasim set acilma_sayisi = 1 where token = current_setting('test.paylasim_token');
 -- #519 KK5: girişsiz çağrıda hiçbir durakta `place_id` anahtarı yok; girişli (hesaplı) çağrıda yalnız adsız duraklarda var.
 -- Misafir (anonim oturum) girişsiz sayılır: alıcı ekranı ona "Giriş yapınca…" satırını gösterir, ad çözmez.
@@ -6087,10 +6146,11 @@ select pg_temp.hata_bekle($$select public.davete_katil(current_setting('test.d1'
 do $$ begin assert not exists (select 1 from public.members where trip_id = current_setting('test.urla')::uuid and user_id = auth.uid()), '#573 inceleme 7: reddedilen davetle üye olunmaz'; end $$;
 select pg_temp.as_user(:SA);
 do $$ begin assert (select durum from public.seyahat_davetleri where id = current_setting('test.d1')::uuid) = 'reddetti', '#573 KK5: davet eden durumu görür'; end $$;
--- #607 KK1: geri çevrilen davet 7 gün yenilenmez; çağrı hata verir, hiç satır yazılmaz.
+-- #607 KK1: geri çevrilen davet 7 gün yenilenmez; çağrı hata verir, hiç satır yazılmaz. #1268 KK1: kendi kodu P0002
+-- ("birlikte gezdiğin kişi" 42501'den ayrı; istemci bu koda bakar).
 select set_config('test.davet_once', (select count(*)::text from public.seyahat_davetleri), false);
-select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000b2']::uuid[])$$, '42501');
-select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000d4', '57300000-0000-4000-8000-0000000000b2']::uuid[])$$, '42501');
+select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000b2']::uuid[])$$, 'P0002');
+select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000d4', '57300000-0000-4000-8000-0000000000b2']::uuid[])$$, 'P0002');
 do $$ begin assert (select count(*) from public.seyahat_davetleri) = current_setting('test.davet_once')::integer, '#607 KK1: 7 gün içindeki çağrı hiç satır yazmaz'; end $$;
 -- Kural yalnız aynı seyahate: A, B'yi başka seyahatine (Şile) hemen davet edebilir.
 do $$ begin assert public.davet_gonder('57300000-0000-4000-8000-000000000005'::uuid, array['57300000-0000-4000-8000-0000000000b2']::uuid[]) = 1, '#607 KK1: başka seyahate davet serbest'; end $$;
@@ -6104,7 +6164,7 @@ reset role;
 update public.seyahat_davetleri set yanitlandi = now() - interval '6 days 23 hours' where id = current_setting('test.d1')::uuid;
 set role authenticated;
 select pg_temp.as_user(:SA);
-select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000b2']::uuid[])$$, '42501');
+select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000b2']::uuid[])$$, 'P0002');
 reset role;
 update public.seyahat_davetleri set yanitlandi = now() - interval '7 days 1 minute' where id = current_setting('test.d1')::uuid;
 set role authenticated;
@@ -6285,6 +6345,32 @@ insert into public.seyahat_davetleri (trip_id, davet_eden, davet_edilen, durum) 
 set role authenticated;
 select pg_temp.as_user(:SA);
 do $$ begin assert public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000d4']::uuid[]) = 0, '#607 KK1: yazmayan çağrı sınırda hata vermez'; end $$;
+-- #1268 KK3 · Bilinen sınır, #607 (Ürün kararı: kod değişmez, test bugünkü davranışı gösterir): davet satırları seyahatle
+-- birlikte silinir (`on delete cascade`), o yüzden seyahat açıp silmek günlük 50 sınırını sıfırlar. A'nın son 24 saatteki
+-- `iptal` satırları A'nın açtığı bir seyahate (T2) taşınır; sınırdayken yeni seyahate (T3) davet yazılmaz; T2 silinince yazılır.
+reset role;
+insert into public.trips (id, owner_id, name, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date) values
+  ('57300000-0000-4000-8000-000000000006', :SA, null, 'ChIJ-sinir-t2-573', 'Kilyos', 'TR', 41.24, 29.02, 'Europe/Istanbul', null, null),
+  ('57300000-0000-4000-8000-000000000007', :SA, null, 'ChIJ-sinir-t3-573', 'Ağva', 'TR', 41.13, 29.85, 'Europe/Istanbul', null, null);
+update public.seyahat_davetleri set trip_id = '57300000-0000-4000-8000-000000000006'
+where davet_eden = :SA and durum = 'iptal' and created_at > now() - interval '24 hours';
+set role authenticated;
+select pg_temp.as_user(:SA);
+select pg_temp.hata_bekle($$select public.davet_gonder('57300000-0000-4000-8000-000000000007'::uuid, array['57300000-0000-4000-8000-0000000000d4']::uuid[])$$, 'P0001');
+delete from public.trips where id = '57300000-0000-4000-8000-000000000006';
+do $$ begin assert public.davet_gonder('57300000-0000-4000-8000-000000000007'::uuid, array['57300000-0000-4000-8000-0000000000d4']::uuid[]) = 1, '#1268 KK3: bilinen sınır, #607: seyahat silinince günlük sınır sıfırlanır'; end $$;
+-- #1268 KK2 · Ret beklemesi gönderen başına: D, A'nın Şile davetini az önce geri çevirdi; A yeniden davet edemez (P0002),
+-- Şile'nin diğer üyesi B (Bursa'da D ile gezdi) D'yi aynı seyahate hemen davet edebilir, satır yazılır.
+reset role;
+insert into public.members (trip_id, user_id, display_name, guest) values ('57300000-0000-4000-8000-000000000005', :SB, 'Berk', false);
+insert into public.seyahat_davetleri (trip_id, davet_eden, davet_edilen, durum, yanitlandi)
+values ('57300000-0000-4000-8000-000000000005', :SA, :SD, 'reddetti', now());
+set role authenticated;
+select pg_temp.as_user(:SA);
+select pg_temp.hata_bekle($$select public.davet_gonder('57300000-0000-4000-8000-000000000005'::uuid, array['57300000-0000-4000-8000-0000000000d4']::uuid[])$$, 'P0002');
+select pg_temp.as_user(:SB);
+do $$ begin assert public.davet_gonder('57300000-0000-4000-8000-000000000005'::uuid, array['57300000-0000-4000-8000-0000000000d4']::uuid[]) = 1, '#1268 KK2: başka gönderen hemen davet eder'; end $$;
+do $$ begin assert exists (select 1 from public.seyahat_davetleri where trip_id = '57300000-0000-4000-8000-000000000005' and davet_eden = auth.uid() and davet_edilen = '57300000-0000-4000-8000-0000000000d4' and durum = 'bekliyor'), '#1268 KK2: satır yazıldı'; end $$;
 select pg_temp.as_user(:SD);
 -- Yardımcı fonksiyon istemciye açık değil; anon rolü hiçbir davet fonksiyonunu ve tabloyu kullanamaz.
 select pg_temp.hata_bekle($$select public.davet_gecerli(current_setting('test.d3')::uuid)$$, '42501');

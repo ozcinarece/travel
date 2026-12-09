@@ -894,6 +894,27 @@ describe('#1250 Harcama formu: seçim satırları ve açılış (#1247 · #1248 
     expect(r.getByTestId('durak-secim-d2').props.accessibilityRole).toBe('button');
   });
 
+  // #1273 KK2: Durak seçiminde il listesinden (#401) eklenen durak (tipi boş) "Mekan" değil, listedeki adla anılır.
+  it('#1273 KK2: il listesindeki durak Durak listesinde listedeki adla; "Mekan" yok', async () => {
+    const yerSatiri = (id: string, place_id: string) => ({ id, trip_id: 't1', place_id, primary_type: null, lat: 39.77, lng: 30.52, google_fetched_at: '', default_minutes: 60, added_by: 'ben', note: null, created_at: '2026-10-01T00:00:00Z' });
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    f.places = [yerSatiri('m1', 'ChIJ-il-1273')];
+    f.stops = [{ id: 'd1', trip_id: 't1', day_id: 'g1', place_ref: 'm1', order_key: 'a', skipped: false }];
+    f.il_oneriler = [{ id: 'i1', sira: 1, ad: 'Sazova Parkı', kategori: 'doga', ilce: null, merkeze_km: null, neden: null, place_id: 'ChIJ-il-1273', primary_type: null, lat: 39.77, lng: 30.52 }];
+    mockTablolar = f;
+    const r = ciz(<HarcamaSekmesi />);
+    await waitFor(() => r.getByText('Toplam · 3 kişi'));
+    await sakinles(r.qc);
+    fireEvent.press(r.getByLabelText('Harcama ekle'));
+    await waitFor(() => r.getByLabelText('Tutar'));
+    await waitFor(() => r.getByText('Seç'));
+    fireEvent.press(r.getByText('Seç'));
+    await waitFor(() => r.getByTestId('durak-secim-d1'));
+    await waitFor(() => expect(within(r.getByTestId('durak-secim-d1')).getByText(/^Sazova Parkı · /)).toBeTruthy());
+    expect(r.queryByText(/^Mekan · /)).toBeNull();
+    googleYok();
+  });
+
   it('KK2: native\'de kategori şeridine rol ve etiket verilmez (grup yalnız web\'de; e2e/harcamaSecim1250.spec.ts)', async () => {
     const r = await formuAc();
     const serit = r.getByTestId('harcama-kategori-seridi');

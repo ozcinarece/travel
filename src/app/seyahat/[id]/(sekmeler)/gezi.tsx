@@ -23,7 +23,7 @@ import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { SeyahatYukleme } from '@/components/seyahatler/SeyahatYukleme';
 import { YolGirisSatiri } from '@/components/yol/YolGirisi';
 import { useDavetPaylas } from '@/features/davet/paylas';
-import { useBilinenMekanlar } from '@/features/gezi/bilinenMekanlar';
+import { useBilinenMekanlar, useDurakIlYerleri } from '@/features/gezi/bilinenMekanlar';
 import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
 import { GuneEklenemedi, useGuneEkle, useGunEklemesiniGeriAl, type GunEklemesi } from '@/features/gezi/bugunEkle';
 import { GUN_BILDIRIMI_MS } from '@/features/yerler/gunBaglami';
@@ -247,7 +247,10 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
 
   // #243 KK5: çevrimdışıyken ad yalnız bizim içeriğimizden (yoksa kategori), fotoğraf yerine kategori ikonu.
   // #1256: il listesinden eklenen durağın adı ve türü (kategori) de bizim içeriğimiz; gün satırı "09:00 Mekan" yazmasın.
-  const bilinen = useBilinenMekanlar(useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]), cevrimdisi, ilYerleri.data);
+  const mekanYerleri = useMemo(() => mekanlar.map((m) => m.place_id), [mekanlar]);
+  // #1273 KK3: seyahatin ilinin listesinde olmayan yer için diğer illerin listesi yedek (paylaşım özetiyle aynı seçim).
+  const ilHaritasi = useDurakIlYerleri(ilYerleri, mekanYerleri);
+  const bilinen = useBilinenMekanlar(mekanYerleri, cevrimdisi, ilHaritasi);
   const mekanIle = useMemo(() => new Map(mekanlar.map((m) => [m.id, m])), [mekanlar]);
   const adiYaDaKategori = (mekanId: string) => {
     const m = mekanIle.get(mekanId);

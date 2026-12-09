@@ -53,7 +53,7 @@ describe('#869 madde 4 çekmece', () => {
     ]);
     expect(ETIKETLER).toHaveLength(8);
     expect(screen.getByTestId('gezi-turu-ayrac')).toHaveStyle({ height: 8, marginHorizontal: -16, backgroundColor: '#f1f3f8' });
-    expect(kutu('Şehir')).toHaveStyle({ height: 48, borderBottomWidth: 1, borderBottomColor: '#E4E7EE' });
+    expect(kutu('Şehir')).toHaveStyle({ minHeight: 48, borderBottomWidth: 1, borderBottomColor: '#E4E7EE' });
     expect(StyleSheet.flatten(kutu('Araba yolculuğu').props.style).borderBottomWidth).toBeUndefined();
     expect(screen.getByTestId('gezi-turu-sehir-kutu')).toHaveStyle({ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#C3C8D4' });
     expect(screen.getByTestId('gezi-turu-kamp-kutu')).toHaveStyle({ width: 22, height: 22, backgroundColor: '#152a6b' });
@@ -104,8 +104,9 @@ describe('#1197 KK3 · KK4 büyük yazı boyutu', () => {
 // #822 KK-ek: Jest'te yerleşim motoru yok. Büyük yazı ölçeğini (375 × 667 ekran, fontScale 1 ve 2) çizilen ağacın kendi
 // stilleriyle canlandıran küçük bir sütun yerleşimi: sabit `height` olduğu gibi, metin satırı `fontSize × 1,3 × ölçek`
 // (sığmayan metin alt satıra kayar), dolgu, kenar boşluğu ve `gap` toplanır. Taşma yalnız `flexShrink > 0` çocuklardan
-// düşülür (Yoga'da `flexShrink` varsayılanı 0); çekmece en çok `maxHeight` kadar, ekranın altına yaslı. Sınırlar: `minHeight`,
-// `flexBasis` ve mutlak konumlu çocuklar modellenmez; bunlar çekmeceye eklenirse model güncellenmeli.
+// düşülür (Yoga'da `flexShrink` varsayılanı 0); çekmece en çok `maxHeight` kadar, ekranın altına yaslı. `minHeight` alt sınırdır
+// (#1262); satır (`row`) içindeki metin, sabit genişlikli kardeşleri ve `gap` düşülmüş genişlikte kırılır. Sınırlar: `flexBasis`
+// ve mutlak konumlu çocuklar modellenmez; bunlar çekmeceye eklenirse model güncellenmeli.
 const EKRAN = { genislik: 375, yukseklik: 667 };
 type Dugum = ReactTestInstance;
 type Stil = Record<string, unknown>;
@@ -134,9 +135,14 @@ function dogal(d: Dugum, en: number, olcek: number): number {
   }
   const ic = en - yatayDolgu(st);
   const cocuklar = yerelCocuklar(d);
+  const enAz = sayi(st.minHeight);
+  if (st.flexDirection === 'row') {
+    const sabit = cocuklar.reduce((a, c) => a + sayi(stil(c).width), 0) + sayi(st.gap) * Math.max(0, cocuklar.length - 1);
+    const boylar = cocuklar.map((c) => dogal(c, typeof stil(c).width === 'number' ? sayi(stil(c).width) : ic - sabit, olcek) + dikeyBosluk(stil(c)));
+    return Math.max(enAz, dikeyDolgu(st) + Math.max(0, ...boylar));
+  }
   const boylar = cocuklar.map((c) => dogal(c, ic, olcek) + dikeyBosluk(stil(c)));
-  if (st.flexDirection === 'row') return dikeyDolgu(st) + Math.max(0, ...boylar);
-  return dikeyDolgu(st) + boylar.reduce((a, b) => a + b, 0) + sayi(st.gap) * Math.max(0, cocuklar.length - 1);
+  return Math.max(enAz, dikeyDolgu(st) + boylar.reduce((a, b) => a + b, 0) + sayi(st.gap) * Math.max(0, cocuklar.length - 1));
 }
 
 describe('#822 KK-ek · büyük yazı ölçeğinde çekmece', () => {
@@ -191,5 +197,50 @@ describe('#822 KK-ek · büyük yazı ölçeğinde çekmece', () => {
     // olduğundan "Tamam"ın tamamı çekmecenin iç alanında, yani ekranda kalır.
     const tamamUst = ustDolgu(kst) + buyuk.ustBlok + buyuk.listeGorunen + sayi(stil(tamam).marginTop);
     expect(EKRAN.yukseklik - sinir + tamamUst).toBeGreaterThanOrEqual(EKRAN.yukseklik * 0.15);
+  });
+});
+
+describe('#1262 satır metinle büyür', () => {
+  const satirlar = () => [screen.getByTestId('gezi-turu-her'), ...ETIKETLER.map((e) => screen.getByTestId(`gezi-turu-${e}`))];
+  // Satırın iç genişliği: ekran eksi çekmece kutusunun yatay dolgusu.
+  const icGenislik = () => {
+    let kutu: Dugum | null = screen.getByTestId('gezi-turu-liste').parent;
+    while (kutu && stil(kutu).maxHeight === undefined) kutu = kutu.parent;
+    return EKRAN.genislik - yatayDolgu(stil(kutu as Dugum));
+  };
+
+  it('KK1: sabit yükseklik yok, en az 48; ad kesilmiyor (numberOfLines yok), onay kutusu satır ortasında', () => {
+    render(<Sarici ilk={['kamp']} />);
+    for (const satir of satirlar()) {
+      const st = stil(satir);
+      expect(st.height).toBeUndefined();
+      expect(st.minHeight).toBe(48);
+      expect(st.alignItems).toBe('center');
+      const ad = within(satir).getByText(metin(satir));
+      expect(ad.props.numberOfLines).toBeUndefined();
+      expect(stil(ad).flex).toBe(1);
+    }
+  });
+
+  it('KK2: fontScale 1\'de satır 48; fontScale 2\'de 48\'den uzun ve metnin tamamını taşıyor', () => {
+    render(<Sarici ilk={['kamp']} />);
+    const en = icGenislik();
+    for (const satir of satirlar()) {
+      expect(dogal(satir, en, 1)).toBe(48);
+      const buyuk = dogal(satir, en, 2);
+      expect(buyuk).toBeGreaterThan(48);
+      // Satır, metnin model yüksekliği + dikey dolgudan kısa değil: ad kırpılmaz.
+      const ad = yerelCocuklar(satir).find((c) => (c.type as unknown) === 'Text') as Dugum;
+      const kutuEn = sayi(stil(yerelCocuklar(satir)[0]).width);
+      expect(buyuk).toBeGreaterThanOrEqual(dogal(ad, en - kutuEn - sayi(stil(satir).gap), 2) + dikeyDolgu(stil(satir)));
+    }
+  });
+
+  it('KK2: sığmayan uzun ad alt satıra geçer, satır onunla uzar', () => {
+    render(<Sarici ilk={['kamp']} />);
+    const satir = screen.getByTestId('gezi-turu-araba');
+    const en = icGenislik();
+    // Dar ekranda (genişliğin yarısı) "Araba yolculuğu" fontScale 2'de iki satıra kırılır; satır tek satırlıktan uzun.
+    expect(dogal(satir, en / 2, 2)).toBeGreaterThan(dogal(satir, en, 2));
   });
 });
