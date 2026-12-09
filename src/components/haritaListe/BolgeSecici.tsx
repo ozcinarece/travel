@@ -20,6 +20,7 @@ export function BolgeHapi({ ad, acik, onPress }: { ad: string; acik: boolean; on
       testID="v40-bolge-hapi"
       accessibilityRole="button"
       accessibilityLabel={t('kesfet.v40.bolgeSecEtiket', { ad })}
+      accessibilityHint={t('kesfet.v40.bolgeSecIpucu')}
       accessibilityState={{ expanded: acik }}
       hitSlop={{ top: 5, bottom: 5 }}
       onPress={onPress}
@@ -85,7 +86,8 @@ function Cip({ id, kategori, baslik, secili, onPress }: { id: string; kategori?:
 export function BolgeSeciciSayfa({ tum, bolgeler, secili, onSec, onKapat }: { tum: BolgeSeciciSatiri | null; bolgeler: readonly BolgeSeciciSatiri[]; secili: string | null; onSec: (s: BolgeSeciciSatiri) => void; onKapat: () => void }) {
   return (
     <View style={s.kok} testID="v40-bolge-secici">
-      <Pressable testID="v40-secici-perde" style={s.perde} onPress={onKapat} accessibilityLabel={t('kesfet.v40.perdeKapat')} />
+      {/* #1300 KK3: perde TalkBack'te "Kapat" düğmesi (arka katmanlar `HaritaListe`'de gizli). */}
+      <Pressable testID="v40-secici-perde" style={s.perde} onPress={onKapat} accessibilityRole="button" accessibilityLabel={t('kesfet.v40.kapat')} />
       <CekilenSayfa onKapat={onKapat} style={s.sayfa} accessibilityViewIsModal>
         <View style={s.tutamak} />
         <View style={s.baslikSatir}>

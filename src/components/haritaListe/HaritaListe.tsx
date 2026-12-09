@@ -962,13 +962,16 @@ export function HaritaListe(p: Props) {
     hapBas(b.id, b.noktalar);
   };
   // KK8 · KK8c: hap ve arama metni seçili bölgeden ("Bolu Merkez", "Bolu Merkez'de ara"); "Tüm {il}"de hap "Tüm Bolu", arama "Bolu'da ara".
-  const hapBolgeHam = seciliBolge === 'tum' ? null : (bolgeler.find((b) => b.id === seciliBolge)?.ad ?? null);
+  // #1300 KK2: elle gezinmede (liste "Bu alanda · N") hiçbir bölge seçili değil: hap "Tüm {il}", arama "{il}'de ara".
+  const hapBolgeHam = elle || seciliBolge === 'tum' ? null : (bolgeler.find((b) => b.id === seciliBolge)?.ad ?? null);
   const hapBolgeAdi = hapBolgeHam ? v40BolgeAdi(hapBolgeHam, ilAdi ?? '') : null;
   const v40UstAlan: V40UstAlan = {
     aramaMetni: v40AramaMetni(hapBolgeAdi ?? ilAdi ?? ''),
     bolgeHapi: v40Ust ? <BolgeHapi ad={hapBolgeAdi ?? t('kesfet.v40.secici.tum', { il: ilAdi ?? '' })} acik={seciciAcik} onPress={() => setSeciciAcik((a) => !a)} /> : null,
     cipler: v40Ust && kategoriler ? <KategoriCipleri kategoriler={v40CipSirasi(kategoriler)} secili={kategori} onSec={onKategori} /> : null,
   };
+  // #1300 KK3: seçici açıkken perdenin örttüğü katmanlar (harita, liste sayfası) Android ekran okuyucusundan gizlenir.
+  const arkaGizli = v40Ust && seciciAcik && !!seciciSatirlari;
   // Kadraj yüzen üst alanın (arama + bölge hapları) altına: ölçülen yükseklik üst paya eklenir (ölçü yoksa istek olduğu gibi).
   const haritaSigdirme = useMemo(() => (sigdirme && ustH > 0 ? { ...sigdirme, ust: sigdirme.ust + ustH } : sigdirme), [sigdirme, ustH]);
 
@@ -983,7 +986,11 @@ export function HaritaListe(p: Props) {
         if (h > 0 && (!klavyeRef.current || h > alanH)) setAlanH(h);
       }}>
       {/* KK1: harita tam ekran; alt dolgusu kısa sayfa kadar (Google logosu sayfanın üstünde). Yükseklik klavyesiz alandan. */}
-      <View style={[s.harita, { height: alan }]} accessibilityLabel={t('kesfet.v24.harita')}>
+      <View
+        style={[s.harita, { height: alan }]}
+        accessibilityLabel={t('kesfet.v24.harita')}
+        // #1300 KK3: seçici açıkken perdenin altındaki harita TalkBack'te gizli (iOS'ta sayfanın `accessibilityViewIsModal`'ı).
+        importantForAccessibility={arkaGizli ? 'no-hide-descendants' : 'auto'}>
         <HaritaCekirdegi
           merkez={p.ilkMerkez}
           zoom={p.ilkZoom}
@@ -1070,6 +1077,7 @@ export function HaritaListe(p: Props) {
         kart={sayfaKarti}
         ustunde={ustunde}
         govde={govde}
+        erisimGizli={arkaGizli}
       />
       {v40Ust && seciciAcik && seciciSatirlari ? (
         <BolgeSeciciSayfa tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={elle ? null : seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
