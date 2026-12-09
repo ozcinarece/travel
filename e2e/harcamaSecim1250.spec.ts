@@ -62,9 +62,9 @@ test('Ödeyen listesinde seçili satır web ekran okuyucuda duyurulur; seçim de
   await ac();
   await expect(satir(BEN)).toHaveAttribute('aria-pressed', 'true');
   await expect(satir(ARKADAS)).toHaveAttribute('aria-pressed', 'false');
-  // Chromium'un erişilebilirlik ağacında da (satırın adı avatar etiketi + görünen ad).
-  await expect(page.getByRole('button', { name: /Deneme Arkadaş$/, pressed: false })).toHaveCount(1);
-  await expect(page.getByRole('button', { name: new RegExp(`${tr.harcama.form.sen}$`), pressed: true })).toHaveCount(1);
+  // Chromium'un erişilebilirlik ağacında da. #1259 KK2: satırın adı yalnız görünen ad (avatar gizli); ad iki kez okunursa düşer.
+  await expect(page.getByRole('button', { name: 'Deneme Arkadaş', exact: true, pressed: false })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: tr.harcama.form.sen, exact: true, pressed: true })).toHaveCount(1);
 
   // Sonra: arkadaş seçilir, liste kapanır; yeniden açılınca arkadaş basılı, ben değil.
   await satir(ARKADAS).tap();
@@ -72,8 +72,8 @@ test('Ödeyen listesinde seçili satır web ekran okuyucuda duyurulur; seçim de
   await ac();
   await expect(satir(ARKADAS)).toHaveAttribute('aria-pressed', 'true');
   await expect(satir(BEN)).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByRole('button', { name: /Deneme Arkadaş$/, pressed: true })).toHaveCount(1);
-  await expect(page.getByRole('button', { name: new RegExp(`${tr.harcama.form.sen}$`), pressed: false })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Deneme Arkadaş', exact: true, pressed: true })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: tr.harcama.form.sen, exact: true, pressed: false })).toHaveCount(1);
 });
 
 test('kategori şeridi web\'de adlı bir grup; çipler grubun içinde (#1250 KK2)', async ({ page }) => {
