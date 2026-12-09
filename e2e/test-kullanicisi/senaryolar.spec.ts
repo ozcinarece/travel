@@ -367,7 +367,11 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     // sayılar yazılır.
     await k.adim('3-harita', 'Bölge seçici: bölgeye git', async () => {
       const hap = page.getByTestId('v40-bolge-hapi').filter({ visible: true }).first();
-      if (!(await hap.isVisible().catch(() => false))) throw new Atla('bölge seçici hapı yok (il listesi yok)');
+      if (!(await hap.isVisible().catch(() => false))) {
+        // v40 üst alanı varsa (çipler görünür) hapın yokluğu gerilemedir; üst alan hiç yoksa (il listesi yok) adım atlanır.
+        if ((await page.locator('[data-testid^="v40-cip-"]').filter({ visible: true }).count()) > 0) throw new Error('kategori çipleri var ama bölge seçici hapı yok');
+        throw new Atla('bölge seçici hapı yok (il listesi yok)');
+      }
       const secici = page.getByTestId('v40-bolge-secici');
       const etiketOnce = await hap.getAttribute('aria-label');
       await k.olc(() => ortayaDokun(hap), () => expect(secici).toBeVisible({ timeout: 5_000 }));
@@ -391,17 +395,28 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     // #1289 B · #1299: liste = nokta + pin — listedeki her önerinin haritada bir işareti var (pin, nokta ya da listende; seçili
     // bölgenin kadrajında). İşaretler `Harita.web` `e2eIsareti`: `harita-oneri-{biçim}-{place_id}`. Kimlikler kayda yazılmaz.
     await k.adim('3-harita', 'Liste = nokta + pin', async () => {
-      const kimlikler = await listeKimlikleri(sayfa.getByTestId('v33-liste').first());
+      const kimlikler = await listeKimlikleri(sayfa.getByTestId('v33-liste').filter({ visible: true }).first());
       if (kimlikler.length === 0) throw new Error('alt sayfanın listesinde satır yok');
       const isaretler = await page
         .locator('[data-testid="harita-liste"] [data-testid^="harita-oneri-"]')
-        .evaluateAll((ogeler) => ogeler.map((o) => o.getAttribute('data-testid') ?? ''));
+        .evaluateAll((ogeler) =>
+          ogeler.map((o) => {
+            const r = o.getBoundingClientRect();
+            return { t: o.getAttribute('data-testid') ?? '', x: r.x + r.width / 2, y: r.y + r.height / 2, en: r.width };
+          }),
+        );
+      // İşaret haritanın kutusunun içinde (çizilmiş) olmalı: kutu dışındaki ya da boyutsuz işaret sayılmaz.
+      const kutu = await harita.boundingBox();
+      const icinde = (i: { x: number; y: number; en: number }) => !!kutu && i.en > 0 && i.x >= kutu.x && i.x <= kutu.x + kutu.width && i.y >= kutu.y && i.y <= kutu.y + kutu.height;
       const bicimi = new Map<string, string>();
-      for (const t of isaretler) {
-        const m = /^harita-oneri-(pin|nokta|listende)-(.+)$/.exec(t);
-        if (m) bicimi.set(m[2], m[1]);
+      let disarida = 0;
+      for (const i of isaretler) {
+        const m = /^harita-oneri-(pin|nokta|listende)-(.+)$/.exec(i.t);
+        if (!m) continue;
+        if (icinde(i)) bicimi.set(m[2], m[1]);
+        else disarida += 1;
       }
-      if (bicimi.size === 0) throw new Error(`haritada öneri işareti yok (${kimlikler.length} satır; yayındaki sürümde harita-oneri işareti var mı)`);
+      if (bicimi.size === 0) throw new Error(`haritada öneri işareti yok (${kimlikler.length} satır, kutu dışında ${disarida}; yayındaki sürümde harita-oneri işareti var mı)`);
       const say = { pin: 0, nokta: 0, listende: 0 } as Record<string, number>;
       let eksik = 0;
       for (const id of kimlikler) {
@@ -410,7 +425,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
         else eksik += 1;
       }
       const dokum = `pin ${say.pin}, nokta ${say.nokta}, listende ${say.listende}`;
-      if (eksik > 0) throw new Error(`listedeki ${kimlikler.length} önerinin ${eksik} tanesinin haritada işareti yok (${dokum})`);
+      if (eksik > 0) throw new Error(`listedeki ${kimlikler.length} önerinin ${eksik} tanesinin haritada işareti yok (${dokum}; kutu dışında ${disarida})`);
       return `liste ${kimlikler.length} öneri = haritada ${kimlikler.length} işaret (${dokum}); haritadaki öneri işareti ${bicimi.size}`;
     });
     await k.adim('3-harita', 'Pine dokun → küçük kart', async () => {
@@ -565,7 +580,9 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('3-harita', 'Kategori çipi değiştir', async () => {
       const cipler = page.locator('[data-testid^="v40-cip-"]').filter({ visible: true });
       const durum = await cipDurumlari(cipler);
-      if (durum.length < 2) throw new Atla('kategori çipi yok');
+      // v40'ta Hepsi çipi her zaman var: çip hiç yoksa üst alan yok (atlanır); tek çip varsa kategori çipleri kayıp (hata).
+      if (durum.length === 0) throw new Atla('kategori çipi yok');
+      if (durum.length < 2) throw new Error(`yalnız ${durum.length} kategori çipi var`);
       // İki çipte (Hepsi + tek kategori) seçili olan görünümden ayrılamaz: açılışta Hepsi (ilk çip) seçilidir.
       const eski = durum.length === 2 ? (seciliSekme(durum) ?? 0) : seciliSekme(durum);
       if (eski == null) throw new Error(`seçili kategori çipi okunamadı (${durum.length} çip)`);
@@ -579,8 +596,10 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       const neden = (await sekmeyiSec(cipler, hedef, eski, cipDurumlari)).replace('yazı ve alt çizgi', 'zemin');
       await bekle(500);
       const nSonra = await sayi();
-      const sayilar = nOnce != null && nSonra != null ? `; öneri ${nOnce} → ${nSonra}` : '';
-      return `${durum.length} çip; ${eski + 1}. çipten ${hedef + 1}. çipe geçildi (${neden})${sayilar}`;
+      // KK9: sayı okunmalı; Hepsi'nden bir kategoriye geçince öneri sayısı artamaz.
+      if (nOnce == null || nSonra == null) throw new Error(`alt sayfanın öneri sayısı okunamadı (önce ${nOnce ?? '-'}, sonra ${nSonra ?? '-'})`);
+      if (eski === 0 && hedef > 0 && nSonra > nOnce) throw new Error(`Hepsi çipinden kategoriye geçince öneri sayısı arttı (${nOnce} → ${nSonra})`);
+      return `${durum.length} çip; ${eski + 1}. çipten ${hedef + 1}. çipe geçildi (${neden}); öneri ${nOnce} → ${nSonra}`;
     });
   }
 
