@@ -485,13 +485,26 @@ function ProgramSekmesi({
   const siraYaziliyor = useRef('');
   useEffect(() => {
     // #182: listede matris istenmez — kuş uçuşu kestirimiyle sıra yazılmasın (harita açılınca gerçek yürüyüşle yazılır).
-    if (!harita || !gun || gun.order_manual || verisi.matrisYukleniyor || gunMekanlari.length < 2) return;
+    if (!harita || !gun) return;
+    // #1241 KK1: o günde kaydedilecek otomatik sıra kalmadıysa (elle sıralı, 2'den az durak, sıra zaten hedefte) günün sıra
+    // bandı da kalkar; yoksa yazım bir daha çalışmadığından bant uygulama yeniden açılana kadar dururdu.
+    if (gun.order_manual || gunMekanlari.length < 2) {
+      // Sunucu verisine (gün/durak) tepki; bant o günde yoksa aynı küme döner, yeniden çizim olmaz.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      siraHatasiKaldir(gun.id);
+      return;
+    }
+    if (verisi.matrisYukleniyor) return;
     const aktifler = gunDurak.filter((d) => !d.skipped);
     const noktalar = aktifler.map((d) => mekanIle.get(d.place_ref)).filter((m): m is Mekan => !!m);
     if (noktalar.length !== aktifler.length) return;
     // #329 KK5 (#318'in yerine): koordinatı boşalmış durak yerinde kalır; konumlular kendi aralarında sıralanır.
     const konumlular = noktalar.filter(konumVar);
-    if (konumlular.length < 2) return;
+    if (konumlular.length < 2) {
+      // #1241 KK1: sıralanacak iki konumlu durak yok; kaydedilmemiş sıra da yok.
+      siraHatasiKaldir(gun.id);
+      return;
+    }
     // #56: -1 günün başlangıç oteli, -2 (taşınma günü) bitiş oteli.
     const { baslangic: bas, bitis: bit } = seciliUclar;
     const key = (i: number) => (i === -2 ? bit!.key : i < 0 ? bas!.key : konumlular[i].place_id);
@@ -504,7 +517,12 @@ function ProgramSekmesi({
     const hedef = sira.map((i) => aktifler[i].id);
     const mevcut = aktifler.map((d) => d.id);
     const imza = `${gun.id}:${hedef.join(',')}`;
-    if (hedef.join(',') === mevcut.join(',') || sonYazilan.current === imza || siraYaziliyor.current === imza) return;
+    if (hedef.join(',') === mevcut.join(',')) {
+      // #1241 KK1: sıra zaten hedefte (ör. başka bir üye yazdı); kaydedilmemiş sıra yok.
+      siraHatasiKaldir(gun.id);
+      return;
+    }
+    if (sonYazilan.current === imza || siraYaziliyor.current === imza) return;
     siraYaziliyor.current = imza;
     let onceki: string | undefined;
     const guncellemeler = [...hedef, ...gunDurak.filter((d) => d.skipped).map((d) => d.id)].map((id) => {
@@ -1295,7 +1313,8 @@ function ProgramSekmesi({
           </View>
         ) : null}
         {hata ? (
-          <Text style={s.hata} onLayout={hataSatiriOlc}>
+          // #1241 KK2: bant ekran okuyucuya duyurulur ("Kaydedildi" satırı gibi); react-native-web bunu `aria-live="polite"` yapar.
+          <Text style={s.hata} onLayout={hataSatiriOlc} accessibilityLiveRegion="polite">
             {hata}
           </Text>
         ) : null}
