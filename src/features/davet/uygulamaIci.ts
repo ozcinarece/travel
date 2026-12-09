@@ -195,6 +195,17 @@ export function useDavetGonder() {
   });
 }
 
+/**
+ * #1268 KK1: `davet_gonder` 7 gün ret beklemesinde kendi kodunu verir (P0002; "birlikte gezdiğin kişi" ve yetki 42501).
+ * Ayrım yalnız koddan; sunucunun mesaj metnine bakılmaz.
+ */
+export const RET_BEKLEMESI_KODU = 'P0002';
+
+/** Davet gönderilemediğinde gösterilecek metin: ret beklemesiyse kendi metni, değilse genel hata. */
+export function davetHataMetni(e: unknown): string {
+  return (e as { code?: unknown } | null)?.code === RET_BEKLEMESI_KODU ? t('davet.retBeklemesi') : t('genel.hataMetin');
+}
+
 /** KK5: davet edenin gönderdiği davetlerin durumu (kişi → durum; en yeni satır). RLS: yalnız kendi gönderdiklerim. */
 export function useGonderilenDavetler(tripId: string | undefined) {
   const { session } = useOturum();

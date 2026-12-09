@@ -13,7 +13,7 @@ import { AdimOnerilenler } from '@/components/sihirbaz/AdimOnerilenler';
 import { PlanCubugu } from '@/components/sihirbaz/PlanCubugu';
 import { SehirDegisimSayfasi } from '@/components/sihirbaz/SehirDegisimSayfasi';
 import { Buton } from '@/components/ui/Buton';
-import { useDavetGonder } from '@/features/davet/uygulamaIci';
+import { davetHataMetni, useDavetGonder } from '@/features/davet/uygulamaIci';
 import { aramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
 import { useDuraklar, useGunler } from '@/features/gunler/sorgular';
@@ -460,7 +460,8 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
       setTripId(id);
       // KK6: seçilenlere uygulama içi davet; düşerse seyahat yine kurulur, genel hata söylenir (sihirbaz sürer).
       const davetliler = kimlerle.secilenler.map((k) => k.id);
-      if (davetliler.length > 0) davetGonder.mutateAsync({ tripId: id, kisiler: davetliler }).catch(() => Alert.alert(t('genel.hataBaslik'), t('genel.hataMetin')));
+      // #1268 KK1: ret beklemesi kendi metniyle.
+      if (davetliler.length > 0) davetGonder.mutateAsync({ tripId: id, kisiler: davetliler }).catch((e) => Alert.alert(t('genel.hataBaslik'), davetHataMetni(e)));
       // KK2: tetikleyici tarihsiz seyahate 1 gün açar; sayaçtaki gün sayısına tamamlanır.
       // #603 KK1: seyahat oluştu ama günler kurulamadıysa "Seyahat oluşturulamadı" değil, tarih uyarısı (Devam aynı taslağı dener).
       if (secim.tur === 'tarihsiz' && secim.gun > 1) {

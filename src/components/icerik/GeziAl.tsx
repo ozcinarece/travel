@@ -18,7 +18,7 @@ import type { AktarmaPlani } from '@/features/icerik/aktar';
 import { useGeziAktar, useGezidenSeyahatAc } from '@/features/icerik/aktarSorgu';
 import { useIcerikCanli } from '@/features/icerik/fotolar';
 import { useDavetPaylas } from '@/features/davet/paylas';
-import { kisiDurumu, useDavetGonder, useGonderilenDavetler } from '@/features/davet/uygulamaIci';
+import { davetHataMetni, kisiDurumu, useDavetGonder, useGonderilenDavetler } from '@/features/davet/uygulamaIci';
 import { eklemeHatasi, hepsiListedeBilgisi, type EklemeDurumu } from '@/features/ekleme/eklemeDurumu';
 import { giristekiler, useKimlerle, type KimlerleKisi } from '@/features/geziKur/kimlerle';
 import { useGezi } from '@/features/icerik/sorgular';
@@ -97,8 +97,9 @@ export function GeziAl({ acik = true, gezi, kimlik, ilkHedefId, onKapat, gecis =
     try {
       await davetGonder.mutateAsync({ tripId: seyahatId, kisiler: idler });
       return kisiler;
-    } catch {
-      Alert.alert(t('genel.hataBaslik'), t('genel.hataMetin'));
+    } catch (e) {
+      // #1268 KK1: ret beklemesi kendi metniyle.
+      Alert.alert(t('genel.hataBaslik'), davetHataMetni(e));
       return [];
     }
   };

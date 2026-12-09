@@ -21,8 +21,9 @@ begin
   execute sorgu;
   raise exception 'HATA BEKLENİYORDU (%): %', kod, sorgu;
 exception when others then
-  if sqlstate = kod then return; end if;
+  -- #1268: önce kendi "hata gelmedi" iletimiz (varsayılan kodu P0001); yoksa P0001 bekleyen sınama hiç düşmezdi.
   if sqlerrm like 'HATA BEKLENİYORDU%' then raise; end if;
+  if sqlstate = kod then return; end if;
   raise exception 'beklenen %, gelen % (%): %', kod, sqlstate, sqlerrm, sorgu;
 end;
 $$;
@@ -6087,10 +6088,11 @@ select pg_temp.hata_bekle($$select public.davete_katil(current_setting('test.d1'
 do $$ begin assert not exists (select 1 from public.members where trip_id = current_setting('test.urla')::uuid and user_id = auth.uid()), '#573 inceleme 7: reddedilen davetle üye olunmaz'; end $$;
 select pg_temp.as_user(:SA);
 do $$ begin assert (select durum from public.seyahat_davetleri where id = current_setting('test.d1')::uuid) = 'reddetti', '#573 KK5: davet eden durumu görür'; end $$;
--- #607 KK1: geri çevrilen davet 7 gün yenilenmez; çağrı hata verir, hiç satır yazılmaz.
+-- #607 KK1: geri çevrilen davet 7 gün yenilenmez; çağrı hata verir, hiç satır yazılmaz. #1268 KK1: kendi kodu P0002
+-- ("birlikte gezdiğin kişi" 42501'den ayrı; istemci bu koda bakar).
 select set_config('test.davet_once', (select count(*)::text from public.seyahat_davetleri), false);
-select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000b2']::uuid[])$$, '42501');
-select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000d4', '57300000-0000-4000-8000-0000000000b2']::uuid[])$$, '42501');
+select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000b2']::uuid[])$$, 'P0002');
+select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000d4', '57300000-0000-4000-8000-0000000000b2']::uuid[])$$, 'P0002');
 do $$ begin assert (select count(*) from public.seyahat_davetleri) = current_setting('test.davet_once')::integer, '#607 KK1: 7 gün içindeki çağrı hiç satır yazmaz'; end $$;
 -- Kural yalnız aynı seyahate: A, B'yi başka seyahatine (Şile) hemen davet edebilir.
 do $$ begin assert public.davet_gonder('57300000-0000-4000-8000-000000000005'::uuid, array['57300000-0000-4000-8000-0000000000b2']::uuid[]) = 1, '#607 KK1: başka seyahate davet serbest'; end $$;
@@ -6104,7 +6106,7 @@ reset role;
 update public.seyahat_davetleri set yanitlandi = now() - interval '6 days 23 hours' where id = current_setting('test.d1')::uuid;
 set role authenticated;
 select pg_temp.as_user(:SA);
-select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000b2']::uuid[])$$, '42501');
+select pg_temp.hata_bekle($$select public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000b2']::uuid[])$$, 'P0002');
 reset role;
 update public.seyahat_davetleri set yanitlandi = now() - interval '7 days 1 minute' where id = current_setting('test.d1')::uuid;
 set role authenticated;
@@ -6285,6 +6287,32 @@ insert into public.seyahat_davetleri (trip_id, davet_eden, davet_edilen, durum) 
 set role authenticated;
 select pg_temp.as_user(:SA);
 do $$ begin assert public.davet_gonder(current_setting('test.urla')::uuid, array['57300000-0000-4000-8000-0000000000d4']::uuid[]) = 0, '#607 KK1: yazmayan çağrı sınırda hata vermez'; end $$;
+-- #1268 KK3 · Bilinen sınır, #607 (Ürün kararı: kod değişmez, test bugünkü davranışı gösterir): davet satırları seyahatle
+-- birlikte silinir (`on delete cascade`), o yüzden seyahat açıp silmek günlük 50 sınırını sıfırlar. A'nın son 24 saatteki
+-- `iptal` satırları A'nın açtığı bir seyahate (T2) taşınır; sınırdayken yeni seyahate (T3) davet yazılmaz; T2 silinince yazılır.
+reset role;
+insert into public.trips (id, owner_id, name, city_place_id, city_label, country_code, lat, lng, tz, start_date, end_date) values
+  ('57300000-0000-4000-8000-000000000006', :SA, null, 'ChIJ-sinir-t2-573', 'Kilyos', 'TR', 41.24, 29.02, 'Europe/Istanbul', null, null),
+  ('57300000-0000-4000-8000-000000000007', :SA, null, 'ChIJ-sinir-t3-573', 'Ağva', 'TR', 41.13, 29.85, 'Europe/Istanbul', null, null);
+update public.seyahat_davetleri set trip_id = '57300000-0000-4000-8000-000000000006'
+where davet_eden = :SA and durum = 'iptal' and created_at > now() - interval '24 hours';
+set role authenticated;
+select pg_temp.as_user(:SA);
+select pg_temp.hata_bekle($$select public.davet_gonder('57300000-0000-4000-8000-000000000007'::uuid, array['57300000-0000-4000-8000-0000000000d4']::uuid[])$$, 'P0001');
+delete from public.trips where id = '57300000-0000-4000-8000-000000000006';
+do $$ begin assert public.davet_gonder('57300000-0000-4000-8000-000000000007'::uuid, array['57300000-0000-4000-8000-0000000000d4']::uuid[]) = 1, '#1268 KK3: bilinen sınır, #607: seyahat silinince günlük sınır sıfırlanır'; end $$;
+-- #1268 KK2 · Ret beklemesi gönderen başına: D, A'nın Şile davetini az önce geri çevirdi; A yeniden davet edemez (P0002),
+-- Şile'nin diğer üyesi B (Bursa'da D ile gezdi) D'yi aynı seyahate hemen davet edebilir, satır yazılır.
+reset role;
+insert into public.members (trip_id, user_id, display_name, guest) values ('57300000-0000-4000-8000-000000000005', :SB, 'Berk', false);
+insert into public.seyahat_davetleri (trip_id, davet_eden, davet_edilen, durum, yanitlandi)
+values ('57300000-0000-4000-8000-000000000005', :SA, :SD, 'reddetti', now());
+set role authenticated;
+select pg_temp.as_user(:SA);
+select pg_temp.hata_bekle($$select public.davet_gonder('57300000-0000-4000-8000-000000000005'::uuid, array['57300000-0000-4000-8000-0000000000d4']::uuid[])$$, 'P0002');
+select pg_temp.as_user(:SB);
+do $$ begin assert public.davet_gonder('57300000-0000-4000-8000-000000000005'::uuid, array['57300000-0000-4000-8000-0000000000d4']::uuid[]) = 1, '#1268 KK2: başka gönderen hemen davet eder'; end $$;
+do $$ begin assert exists (select 1 from public.seyahat_davetleri where trip_id = '57300000-0000-4000-8000-000000000005' and davet_eden = auth.uid() and davet_edilen = '57300000-0000-4000-8000-0000000000d4' and durum = 'bekliyor'), '#1268 KK2: satır yazıldı'; end $$;
 select pg_temp.as_user(:SD);
 -- Yardımcı fonksiyon istemciye açık değil; anon rolü hiçbir davet fonksiyonunu ve tabloyu kullanamaz.
 select pg_temp.hata_bekle($$select public.davet_gecerli(current_setting('test.d3')::uuid)$$, '42501');
