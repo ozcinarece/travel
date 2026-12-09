@@ -1,6 +1,6 @@
 // #184 KK1 · KK4 (kanvas 26): sohbetin parçaları — tarih ayracı, balon (benim mesajım sağda Gece, diğerleri solda beyaz + avatar ve
 // ad; altında saat ve kendi mesajımda "okundu"), gri ortalı sistem satırı ("Mert Kurşunlu Külliyesi'ni 2. güne taşıdı · Geri al").
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/ui/Avatar';
@@ -102,20 +102,20 @@ const duyurulanlar = new Set<string>();
 
 /** #1291 KK1: "Gönderilemedi · Tekrar dene" — görününce ekran okuyucuya duyurulur (Android canlı bölge, iOS duyuru). */
 function GonderilemediSatiri({ mesajId, onTekrarDene }: { mesajId?: string; onTekrarDene: () => void }) {
+  // #1304 KK1: bu mesaj daha önce duyurulmadıysa ilk görünüş; iki platformda da kümeye yazılır (Android'de canlı bölge yalnız ilk
+  // görünüşte "polite", yeniden mount edilen satırda "none"; iOS'ta duyuru yalnız ilk görünüşte).
+  const [ilk] = useState(() => mesajId === undefined || !duyurulanlar.has(mesajId));
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    if (mesajId !== undefined) {
-      if (duyurulanlar.has(mesajId)) return;
-      duyurulanlar.add(mesajId);
-    }
-    AccessibilityInfo.announceForAccessibility(t('sohbet.balonTekrarDeneEtiket'));
-  }, [mesajId]);
+    if (!ilk) return;
+    if (mesajId !== undefined) duyurulanlar.add(mesajId);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('sohbet.balonTekrarDeneEtiket'));
+  }, [ilk, mesajId]);
   const tekrarDene = () => {
     if (mesajId !== undefined) duyurulanlar.delete(mesajId);
     onTekrarDene();
   };
   return (
-    <View testID="sohbet-gonderilemedi" style={s.hataSatir} accessibilityLiveRegion="polite">
+    <View testID="sohbet-gonderilemedi" style={s.hataSatir} accessibilityLiveRegion={ilk ? 'polite' : 'none'}>
       <Text style={s.saat}>{`${t('sohbet.balonGonderilemedi')} · `}</Text>
       <Pressable testID="sohbet-tekrar-dene" accessibilityRole="button" accessibilityLabel={t('sohbet.balonTekrarDeneEtiket')} onPress={tekrarDene} hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }}>
         <Text style={[s.saat, s.geriAl]}>{t('sohbet.balonTekrarDene')}</Text>
