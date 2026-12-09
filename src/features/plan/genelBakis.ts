@@ -92,6 +92,14 @@ export function gunBitisiHesaplaniyor(p: Pick<Program, 'kestirimVar'>, v: { matr
 }
 
 /**
+ * #1254 (öz-inceleme 1): harita modunda sağ üstteki saat çipi ("09:45 – 13:00", #140 KK5). Üst şeritle aynı kural: bitiş
+ * hesaplanırken "09:00 – hesaplanıyor…" (çipin kendi aralık biçimi, boşluklu tire).
+ */
+export function gunSaatCipi(p: Pick<Program, 'baslangicDk' | 'bitisDk'>, bitisBekleniyor: boolean): string {
+  return `${dakikaSaat(p.baslangicDk)} – ${bitisBekleniyor ? t('program.liste.hesaplaniyor') : dakikaSaat(p.bitisDk)}`;
+}
+
+/**
  * #1142: gün kartının `toplamDurak`ı — günün durakları (atlananlar dahil), ama yalnız yeri hâlâ gezide olanlar. Yer geziden
  * çıkınca durağı veritabanında da silinir; durak önbelleği o an eski kalsa bile durağı kalmayan gün "Hepsi atlandı" değil
  * boş gün sayılır.

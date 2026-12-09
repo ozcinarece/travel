@@ -65,7 +65,7 @@ import { bosGunMetni, cagiriyorMetni, davetiyeKartGunleri, hazirCubuklari, hazir
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { gerekceMetni } from '@/features/sihirbaz/planKur';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
-import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, gunBitisiHesaplaniyor, gundekiDurakSayisi, gunKartSureleri, yuzRengiV13 } from '@/features/plan/genelBakis';
+import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, gunBitisiHesaplaniyor, gundekiDurakSayisi, gunKartSureleri, gunSaatCipi, yuzRengiV13 } from '@/features/plan/genelBakis';
 import { cekmeceAltSatiri, gezdimEylemi, yarinAltSatiri, yarinHedefi, yolAltSatiri } from '@/features/gezi/durakCekmecesi';
 import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
 import { useGuneEkle } from '@/features/gezi/bugunEkle';
@@ -502,6 +502,9 @@ function ProgramSekmesi({
   const elleBurada = useMemo(() => (bugun ? elleBuradaId({ gunDurak, mekanIle, benId: benimId, an, tz: seyahat.tz }) : null), [bugun, gunDurak, mekanIle, benimId, an, seyahat.tz]);
   const buradaId = konumBuradaId ?? elleBurada;
   const prog = useGunProgrami({ seyahat, gun, duraklar, mekanlar, yuruyus: verisi.yuruyus, an, buradaId: konum || elleBurada ? buradaId : undefined, uclar: seciliUclar, saatler: gunSaatleri });
+  // #1254: gerçek yol süresi gelene kadar bitiş (üst şerit, saat çipi, gün detayı) yerine "hesaplanıyor…" — önce tahmin, sonra
+  // başka saat görünmez.
+  const bitisBekleniyor = !!prog && gunBitisiHesaplaniyor(prog.canli, verisi);
 
   // T7: elle sıralanmamış günde §5.1 sırası gerçek yürüyüşle hesaplanır ve farklıysa yazılır (herkes aynı sırayı görür).
   const sonYazilan = useRef('');
@@ -1069,7 +1072,7 @@ function ProgramSekmesi({
   // "● Bugün · N. gün"; yanında grup yüzleri (#137 Grup penceresi). #871 (kanvas `Harita_GeziGunu`): gezi modunda üstte
   // yalnız "‹ Gezi" ve gün hapı; grup yüzleri yok.
   const tempo = gun ? verisi.tempolar.get(gun.id) : undefined;
-  const gunAraligi = gun && prog && tempo && tempo.durakSayisi > 0 ? `${dakikaSaat(prog.canli.baslangicDk)} – ${dakikaSaat(prog.canli.bitisDk)}` : null;
+  const gunAraligi = gun && prog && tempo && tempo.durakSayisi > 0 ? gunSaatCipi(prog.canli, bitisBekleniyor) : null;
   const sagUst = (
     <View style={s.sagUst}>
       {prog?.bugun ? (
@@ -1264,8 +1267,6 @@ function ProgramSekmesi({
   // #55 §B7 → #140 (kanvas 11): alt sayfa üst şeridi. Katlı: ilerleme çizgisi + "Sırayı gör ve düzenle ˄". Açık: gün karesi
   // (gün rengi) · "Cuma, 16 Ekim" · "09:45 – 13:00 · 3 durak · 26 dk yol" · ··· · [Haritaya dön] + "Kaydedildi ✓".
   const yolDk = prog ? prog.canli.satirlar.reduce((t0, x) => t0 + (x.yuruyus ? yuruyusDk(x.yuruyus) : 0), 0) + (prog.canli.oteleDonus ? yuruyusDk(prog.canli.oteleDonus) : 0) : 0;
-  // #1254: gerçek yol süresi gelene kadar bitiş (ve yol dakikası) yerine "hesaplanıyor…" — önce tahmin, sonra başka saat görünmez.
-  const bitisBekleniyor = !!prog && gunBitisiHesaplaniyor(prog.canli, verisi);
   const listeOzeti =
     prog && prog.canli.toplam > 0
       ? bitisBekleniyor
@@ -1661,6 +1662,12 @@ function ProgramSekmesi({
     () => gunKartSureleri({ seyahat, gunler, duraklar, mekanlar, yuruyus: verisi.yuruyus, an, gunUclari: verisi.gunUclari, saatler: gunSaatleri }),
     [seyahat, gunler, duraklar, mekanlar, verisi.yuruyus, verisi.gunUclari, an, gunSaatleri],
   );
+  // #1254 (öz-inceleme 2): davetiye kartı sunucuya yazılır; açılış saatleri oturum önbelleğine (üyeden üyeye farklı) bağlı
+  // olmasın diye saatsiz hesaplanır (eskisi gibi kararlı). Aynı program hesabı, aynı bacaklar.
+  const davetiyeSureleri = useMemo(
+    () => gunKartSureleri({ seyahat, gunler, duraklar, mekanlar, yuruyus: verisi.yuruyus, an, gunUclari: verisi.gunUclari }).plan,
+    [seyahat, gunler, duraklar, mekanlar, verisi.yuruyus, verisi.gunUclari, an],
+  );
   const genelKartlar = siraliGunler.map((g) => {
     const o = gunKartiOzeti(g, kartSureleri.canli.get(g.id), gundekiDurakSayisi(duraklar, mekanlar, g.id));
     return { id: g.id, renk: gunRengi(g.index), baslik: gunBasligiV13(g), alt: o.bos ? '' : o.hepsiAtlandi ? t('plan.hepsiAtlandi') : gunKartiAlt(o), oran: o.oran, bos: o.bos };
@@ -1768,7 +1775,7 @@ function ProgramSekmesi({
 
   // ---------------------------------------------------------------- #667 KK1: "Planın hazır" tam ekranı
   const hazirAcik = planHazirAcik && gunler.length > 0;
-  const hazirGunleri = hazirCubuklari(gunler, kartSureleri.plan, (gunId) => gundekiDurakSayisi(duraklar, mekanlar, gunId));
+  const hazirGunleri = hazirCubuklari(gunler, davetiyeSureleri, (gunId) => gundekiDurakSayisi(duraklar, mekanlar, gunId));
   // KK2: linki açan kişide (web davet sayfası, önizleme görseli) aynı kart: çubukların sayıları sunucuya (yalnız değişince).
   useDavetiyeKartiniYaz(seyahat.id, davetiyeKartGunleri(hazirGunleri), !verisi.matrisYukleniyor && !verisi.rotaYukleniyor);
   // Davet eden: oturumdaki üye (yüz rengi üye sırasından, genel bakıştaki yüzlerle aynı); adı yoksa satır yok.

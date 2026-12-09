@@ -7,7 +7,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { GunUcNoktalari, Konaklama } from '@/features/konaklama/plan';
-import { gunBitisiHesaplaniyor, gunKartiAlt, gunKartiOzeti, gunKartSureleri } from '@/features/plan/genelBakis';
+import { gunBitisiHesaplaniyor, gunKartiAlt, gunKartiOzeti, gunKartSureleri, gunSaatCipi } from '@/features/plan/genelBakis';
 import { gunProgramiHesapla } from '@/features/program/useProgram';
 import { t } from '@/i18n';
 import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
@@ -133,8 +133,26 @@ describe('#1254: gün ekranı yol hesaplanırken tahmini bitişi göstermez', ()
     expect(gunBitisiHesaplaniyor(k, { matrisYukleniyor: false, rotaYukleniyor: false })).toBe(false);
   });
 
-  it('metinler: üst şerit "09:00 – hesaplanıyor… · 3 durak", gün detayı aralığı "09:00 – hesaplanıyor…"', () => {
+  it('metinler: üst şerit "09:00 – hesaplanıyor… · 3 durak", gün detayı aralığı "09:00–hesaplanıyor…"', () => {
     expect(t('program.liste.ozetHesaplaniyor', { bas: '09:00', n: 3 })).toBe('09:00 – hesaplanıyor… · 3 durak');
-    expect(t('plan.saatAraligiHesaplaniyor', { bas: '09:00' })).toBe('09:00 – hesaplanıyor…');
+    // Mevcut aralık biçimleriyle aynı: gün detayı boşluksuz tire ("09:30–14:25"), üst şerit boşluklu ("09:00 – 13:31").
+    expect(t('plan.saatAraligiHesaplaniyor', { bas: '09:00' })).toBe('09:00–hesaplanıyor…');
+    expect(t('plan.saatAraligi', { bas: '09:30', bit: '14:25' })).toBe('09:30–14:25');
+  });
+
+  it('öz-inceleme 1: harita modundaki saat çipi de şeritle aynı kuralla "hesaplanıyor…" der; süre gelince bitiş', () => {
+    const k = program(bos).canli;
+    const g = program(gercek).canli;
+    expect(gunSaatCipi(k, gunBitisiHesaplaniyor(k, { matrisYukleniyor: false, rotaYukleniyor: true }))).toBe('09:00 – hesaplanıyor…');
+    expect(gunSaatCipi(g, gunBitisiHesaplaniyor(g, { matrisYukleniyor: false, rotaYukleniyor: true }))).toBe(`09:00 – ${dakikaSaat(g.bitisDk)}`);
+  });
+
+  it('öz-inceleme 2: davetiye kartı (saatsiz) oturum önbelleğindeki açılış saatlerine göre oynamaz', () => {
+    const saatler = { 'p-merkez': { periyotlar: [0, 1, 2, 3, 4, 5, 6].map((gun) => ({ gun, ac: '09:30', kapaGun: gun, kapa: '18:00' })) } };
+    const ortak = { seyahat, gunler: [gun], duraklar, mekanlar, yuruyus: gercek, an, gunUclari: new Map([[gun.id, uclar]]) };
+    const saatsiz = gunKartSureleri(ortak).plan.get(gun.id);
+    expect(gunKartSureleri({ ...ortak, saatler: {} }).plan.get(gun.id)).toEqual(saatsiz);
+    // Saatli (Plan kartı) bekleme boşluğunu sayar; davetiye saatsiz hesaplandığı için kararlı.
+    expect(gunKartSureleri({ ...ortak, saatler }).plan.get(gun.id)).not.toEqual(saatsiz);
   });
 });
