@@ -10,7 +10,7 @@ import { GezilerimIskeleti } from '@/components/seyahatler/GezilerimIskeleti';
 import { SecimEkrani, secimBildirimAlti } from '@/components/seyahatler/SecimModu';
 import { BolumBasligi, BosHal, DavetKartiV14, GecmisSatiriV14, Izgara, SimdiKarti, TumDavetlerBag, YaklasanKarti, YeniGeziDugmesi } from '@/components/seyahatler/GezilerimV14';
 import { Buton } from '@/components/ui/Buton';
-import { KisaBildirim, useKisaBildirim } from '@/components/ui/KisaBildirim';
+import { KisaBildirim, useBantVarkenBeklet, useKisaBildirim } from '@/components/ui/KisaBildirim';
 import { karsilamaKapaklari, useKarsilamaKapagi } from '@/features/anasayfa/karsilama';
 import { seyahatKapagi, yedekKapak } from '@/features/anasayfa/v9';
 import { useArkadasPaylasimlari } from '@/features/arkadaslar/sorgular';
@@ -85,6 +85,8 @@ export default function GezilerimEkrani() {
   const secilebilir = useMemo(() => [...bolumler.simdi, ...bolumler.yaklasan, ...bolumler.gecmis], [bolumler]);
   const gecmisIdler = useMemo(() => new Set(bolumler.gecmis.map((sy) => sy.id)), [bolumler]);
   const secim = useTopluSecim(secilebilir, bildirim.goster);
+  // #607 KK5: "Geri al" bandı çizildiği sürece (seçim modunda bant yok) gelen bildirim bant kapanınca gösterilir.
+  useBantVarkenBeklet(bildirim.askida, !!davet.bekleyen && !secim.acik);
   const kaydirma = useKaydirmaYeri(secim.acik);
   const alan = useSafeAreaInsets();
   const gezinme = useNavigation();

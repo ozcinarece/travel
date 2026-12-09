@@ -80,9 +80,14 @@ jest.mock('@/features/icerik/sorgular', () => ({
   useKaydet: () => ({ mutate: jest.fn() }),
   olayYaz: (...a: unknown[]) => mockOlayYaz(...a),
 }));
-// #573: uygulama içi davet kutusu bu testte boş.
+// #573: uygulama içi davet kutusu bu testte boş. #607 KK5: bekleyen ret ve ekranın bildirim işlevi testten.
+let mockDavetBekleyen: { id: string } | null = null;
+let mockDavetBildir: (m: string) => void = () => {};
 jest.mock('@/features/davet/uygulamaIci', () => ({
-  useDavetEylemleri: () => ({ davetler: [], yenile: async () => undefined, katil: async () => undefined, katilan: null, reddet: () => undefined, geriAl: () => undefined, bekleyen: null }),
+  useDavetEylemleri: (onBildirim: (m: string) => void) => {
+    mockDavetBildir = onBildirim;
+    return { davetler: [], yenile: async () => undefined, katil: async () => undefined, katilan: null, reddet: () => undefined, geriAl: () => undefined, bekleyen: mockDavetBekleyen };
+  },
 }));
 jest.mock('@/features/davet/sorgular', () => ({
   bekleyenDavetiOku: async () => null,
@@ -157,6 +162,7 @@ beforeEach(async () => {
   mockAkis.isError = false;
   mockPaylasimlar = [];
   mockOkunmamis = 0;
+  mockDavetBekleyen = null;
 });
 
 describe('#569 KK1 üst kısım', () => {
@@ -796,5 +802,20 @@ describe('#1000 Keşfet yükleme iskeleti (ekran düzeyi)', () => {
       mockAkis.isError = false;
       jest.useRealTimers();
     }
+  });
+});
+
+describe('#607 KK5 bant varken bildirim', () => {
+  it('"Geri al" bandı sürerken gelen bildirim kaybolmaz, bant kalkınca görünür', async () => {
+    mockDavetBekleyen = { id: 'd1' };
+    const e = render(<AnaSayfa />);
+    await profil(e);
+    expect(e.getByTestId('geri-al-bandi')).toBeTruthy();
+    act(() => mockDavetBildir('Davet geri çevrilemedi, tekrar dene.'));
+    expect(e.queryByText('Davet geri çevrilemedi, tekrar dene.')).toBeNull();
+    mockDavetBekleyen = null;
+    e.rerender(<AnaSayfa />);
+    expect(e.queryByTestId('geri-al-bandi')).toBeNull();
+    await waitFor(() => expect(e.getByText('Davet geri çevrilemedi, tekrar dene.')).toBeTruthy());
   });
 });

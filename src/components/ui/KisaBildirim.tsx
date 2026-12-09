@@ -27,22 +27,68 @@ export function KisaBildirim({ metin, alt = 24 }: { metin: string | null; alt?: 
   );
 }
 
-/** Ekranın kendi bildirimi: `goster(metin)` 3 sn gösterir. */
+/**
+ * Ekranın kendi bildirimi: `goster(metin)` 3 sn gösterir.
+ *
+ * #607 KK5: bildirimin yerinde geri al bandı varken (`askida(true)`) gelen bildirim kaybolmaz; bant kapanınca (`askida(false)`)
+ * 3 sn gösterilir. Bant açıldığında ekranda olan bildirim de bekler, bant kapanınca baştan 3 sn. Bekleyen birden çoksa sonuncusu.
+ */
 export function useKisaBildirim() {
   const [metin, setMetin] = useState<string | null>(null);
   const zaman = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const goster = useCallback((m: string) => {
-    setMetin(m);
+  const askidaRef = useRef(false);
+  const gorunen = useRef<string | null>(null);
+  const bekleyen = useRef<string | null>(null);
+  const baslat = useCallback((m: string) => {
     if (zaman.current) clearTimeout(zaman.current);
-    zaman.current = setTimeout(() => setMetin(null), 3000);
+    gorunen.current = m;
+    setMetin(m);
+    zaman.current = setTimeout(() => {
+      zaman.current = null;
+      gorunen.current = null;
+      setMetin(null);
+    }, 3000);
   }, []);
+  const goster = useCallback(
+    (m: string) => {
+      if (askidaRef.current) bekleyen.current = m;
+      else baslat(m);
+    },
+    [baslat],
+  );
+  const askida = useCallback(
+    (a: boolean) => {
+      if (askidaRef.current === a) return;
+      askidaRef.current = a;
+      if (a) {
+        // Bant, görünen bildirimin yerine geçer: süresi bant arkasında dolmasın.
+        if (gorunen.current) {
+          bekleyen.current = gorunen.current;
+          if (zaman.current) clearTimeout(zaman.current);
+          zaman.current = null;
+          gorunen.current = null;
+          setMetin(null);
+        }
+        return;
+      }
+      const m = bekleyen.current;
+      bekleyen.current = null;
+      if (m) baslat(m);
+    },
+    [baslat],
+  );
   useEffect(
     () => () => {
       if (zaman.current) clearTimeout(zaman.current);
     },
     [],
   );
-  return { metin, goster };
+  return { metin, goster, askida };
+}
+
+/** #607 KK5: bildirimin yerinde bant çizildiği sürece bildirimi beklet (`useKisaBildirim().askida`). */
+export function useBantVarkenBeklet(askida: (a: boolean) => void, bantGorunur: boolean) {
+  useEffect(() => askida(bantGorunur), [askida, bantGorunur]);
 }
 
 /**
