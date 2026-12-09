@@ -515,11 +515,39 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       if (!(await gunKarti(1).waitFor({ timeout: 10_000 }).then(() => true, () => false))) throw new Error('Plan genel bakışına dönülemedi (gün detayı ya da gün haritasından geri)');
       await bekle(500);
     };
-    await k.adim('4-plan', 'Gün haritası (1. gün, rota çizgisi)', async () => {
+    // #1287 KK1 (#1269 KK3): yalnız ekran görüntüsü değil, sığma ölçülür. 390×844'te günün her işaretçisinin DOM kutusunun alt
+    // kenarı (`top + height`) alt sayfanın (`AltSayfa`, `alt-sayfa`) üstünden yukarıda olmalı. Günün işaretçisi: soluk olmayan
+    // (diğer günlerin pinleri `SOLUK_PIN` opaklığıyla çizilir; program haritaVerisi KK5). Maps JS yüklenmezse (anahtar yok,
+    // "Harita yüklenemedi" kutusu) adım atlanır ve sebebini yazar.
+    await k.adim('4-plan', 'Gün haritası (1. gün, rota çizgisi, işaretçiler sayfanın üstünde)', async () => {
       await genelBakisa();
       const gun1 = gunKarti(1);
       await k.olc(() => gun1.tap(), () => bekle(2_500));
-      return 'rota çizgisi ekran görüntüsünde (Maps JS çizgisi DOM\'da sayılamaz)';
+      const isaretci = page.locator('gmp-advanced-marker');
+      const yuklenemedi = page.getByText(tr.harita.yuklenemedi, { exact: true }).filter({ visible: true });
+      // Gizli sekmelerdeki haritaların (Yer ekle) işaretçileri DOM'da kalır; yalnız görünenler bekleniyor ve ölçülüyor (boyutsuz olan sayılmaz).
+      if (!(await isaretci.filter({ visible: true }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false))) {
+        const sebep = (await yuklenemedi.count()) > 0 ? '"Harita yüklenemedi" kutusu' : '15 sn içinde işaretçi yok';
+        throw new Atla(`harita yüklenmedi (${sebep}); sığma ölçülemedi`);
+      }
+      // Kamera sığdırması ve sayfa yerine otursun.
+      await bekle(1_500);
+      const sayfaUst = (await page.getByTestId('alt-sayfa').filter({ visible: true }).first().boundingBox())?.y;
+      if (sayfaUst === undefined) throw new Error('gün haritasında alt sayfa (durak listesi) yok');
+      const kutular = await isaretci.evaluateAll((els) =>
+        els.flatMap((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) return [];
+          // Kendisi ya da içindeki bir öğe yarı saydamsa başka günün (soluk) pini.
+          const soluk = [el, ...Array.from(el.querySelectorAll('*'))].some((n) => Number(getComputedStyle(n).opacity) < 0.99);
+          return soluk ? [] : [{ ust: r.top, alt: r.top + r.height }];
+        }),
+      );
+      if (kutular.length === 0) throw new Error('günün işaretçisi yok (hepsi soluk ya da boyutsuz)');
+      const tasan = kutular.filter((b) => b.alt >= sayfaUst);
+      const enAlt = Math.round(Math.max(...kutular.map((b) => b.alt)));
+      if (tasan.length > 0) throw new Error(`${kutular.length} işaretçinin ${tasan.length}'i alt sayfanın altında kaldı (en alt ${enAlt} ≥ sayfa üstü ${Math.round(sayfaUst)})`);
+      return `${kutular.length} işaretçi sayfanın üstünde (en alt ${enAlt} < sayfa üstü ${Math.round(sayfaUst)}); rota çizgisi ekran görüntüsünde`;
     });
     // #1021 (koşu 9): #1060'tan beri bugün olmayan günün kartı gün detayını değil, gün haritasını açar; "Gün seçenekleri"
     // (Düzenle) yalnız bugünün gün detayında. Gün haritasında gün menüsü ⋯ (`program.diger`) → "Günü kaldır" (`gunler.gunuSil`)

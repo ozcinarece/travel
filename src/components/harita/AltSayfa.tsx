@@ -195,7 +195,9 @@ export function AltSayfa({
           {ustunde}
         </Animated.View>
       ) : null}
+      {/* #1287 KK1: test kullanıcısı gün haritasında işaretçilerin sayfanın üstünde kaldığını bu kutuyla ölçer. */}
       <Animated.View
+        testID="alt-sayfa"
         style={[
           s.sayfa,
           {
