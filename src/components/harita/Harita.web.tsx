@@ -184,8 +184,6 @@ function SigdirGit({ sigdir, alt, olculdu, odak, elle, programli }: { sigdir?: H
     if (onceki?.sigdir === sigdir && (onceki.oturdu || onceki.odak !== odak || onceki.elle !== elle)) return;
     const kayit = { sigdir, odak, elle, oturdu: false };
     son.current = kayit;
-    // #1301 KK1: bu sığdırma programlı; kımıldamamış tekerlek başlangıcı elle saymasın.
-    programli();
     const kap = harita.getDiv();
     const h = kap.clientHeight;
     // #1269 KK1: NaN ya da sonsuz pay sığdırmaya gitmez (native `haritaDolgusu` gibi).
@@ -198,6 +196,10 @@ function SigdirGit({ sigdir, alt, olculdu, odak, elle, programli }: { sigdir?: H
     // `fitBounds` sıfır genişlikli sınırda en yakın zooma atlardı). #1287 KK2: birkaç metre farkla (sınır kutusu lat ve lng'de
     // `AYNI_YER_DERECE`'den dar) da aynı yol; yoksa `fitBounds` ~20-21 zooma atlar. Merkez sınır kutusunun ortası.
     const tekNokta = ayniYerMerkezi(sigdir.noktalar);
+    // #1301 KK1: bu sığdırma programlı; kımıldamamış tekerlek başlangıcı elle saymasın. #1309 KK3: kamerayı oynatan çağrıdan hemen
+    // önce, bütün erken dönüşlerden (istek yok, nokta yok, aynı istek oturdu / arada odak ya da elle hareket) ve pay hesabından
+    // sonra: kamera oynamayan yolda bekleyen başlangıç bırakılmaz. NaN ya da sonsuz pay erken dönmez (0 sayılır), kamera yine oynar.
+    programli();
     if (tekNokta) {
       // Native'deki gibi tek nokta dolgulu alanın (sayfanın üstü) ortasında; pay yoksa noktanın kendisi.
       const tekPay = h > 0 ? Math.min(altPay, Math.max(0, h - EN_AZ_SIGDIRMA_ALANI)) : altPay;
