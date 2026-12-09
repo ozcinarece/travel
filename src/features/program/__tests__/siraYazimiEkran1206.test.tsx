@@ -1,12 +1,13 @@
 // #1206 (#1202 takibi) ekranda: otomatik sıra yazımı hata verince bant görünür, sıra eski kalır, aynı sıra ikinci kez gönderilmez;
 // sonraki başarılı yazım bandı kaldırır ve "neden bu gün" satırı görünür (KK2). Başarılı sıra yazımı yalnız kendi bandını kaldırır,
-// başka eylemin hatası kalır (KK1). Başka eylemin başarısı sıra bandını kaldırmaz (#1227). Sürükle-bırak kaydedilemezse gün "elle sıralı" kalmaz (KK4). Düzen geziHaritasi873.test.tsx ile aynı.
+// başka eylemin hatası kalır (KK1). Başka eylemin başarısı sıra bandını kaldırmaz (#1227). Sıra bandı güne bağlıdır (#1234 KK6). Sürükle-bırak kaydedilemezse gün "elle sıralı" kalmaz (KK4). Düzen geziHaritasi873.test.tsx ile aynı.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
+import { GunKartlari } from '@/components/program/GunKartlari';
 import { t } from '@/i18n';
 import { gerekceleriKaydet, nedenBuGunTemizle } from '@/features/plan/nedenBuGun';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
@@ -326,6 +327,65 @@ describe('#1206: otomatik sıra yazımı ekranda', () => {
     await act(async () => mockSirala.onTasi!(0, 2));
     await waitFor(() => expect(r.queryAllByText(t('program.hata'))).toHaveLength(0));
     expect(mockSira.cagrilar).toHaveLength(1);
+  });
+
+  it('#1234 KK6: sıra bandı güne bağlı; başka günde görünmez, başka günün sürükle-bırakıyla kalkmaz', async () => {
+    // 2. gün elle sıralı (otomatik yazım yok), iki durağı var: orada sürükle-bırak yapılabilir.
+    const f = fikstur(false);
+    f.days = (f.days as Gun[]).map((g) => (g.id === 'g2' ? { ...g, order_manual: true } : g));
+    f.places = [...f.places, mekan('m4', 'ChIJ-4', 'museum', 39.78), mekan('m5', 'ChIJ-5', 'park', 39.79)];
+    f.stops = [...f.stops, { ...durak('d4', 'm4', 'b0'), day_id: 'g2' }, { ...durak('d5', 'm5', 'b1'), day_id: 'g2' }];
+    sahteSifirla(f, {});
+    mockSira.hata = { code: 'P0002', message: 'durak sırası yazılamadı (1 / 3)' };
+    mockParametreler = DUZENLE;
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(1));
+    await waitFor(() => expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0));
+    // 2. güne geç: 1. günün bandı burada görünmez.
+    const gunSec = (id: string) => act(() => r.UNSAFE_getByType(GunKartlari).props.onSec(id));
+    gunSec('g2');
+    await bekle();
+    expect(r.queryAllByText(t('program.hata'))).toHaveLength(0);
+    // 2. günde sürükle-bırak başarıyla kaydedilir.
+    await waitFor(() => expect(mockSirala.onTasi).not.toBeNull());
+    await act(async () => mockSirala.onTasi!(0, 1));
+    const tasima = () => r.qc.getMutationCache().getAll().find((m) => (m.state.variables as { id?: string } | undefined)?.id === 'd4');
+    await waitFor(() => expect(tasima()?.state.status).toBe('success'));
+    await bekle();
+    expect(r.queryAllByText(t('program.hata'))).toHaveLength(0);
+    // 1. güne dön: yeniden deneme yanıt bekler; bant (kaydedilmemiş sıra) 1. günde durur.
+    mockSira.bekle = new Promise<void>(() => undefined);
+    gunSec('g1');
+    await bekle();
+    expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0);
+  });
+
+  it('#1234 KK6: başka günün başarılı sıra yazımı önceki günün bandını kaldırmaz', async () => {
+    // 2. gün de otomatik sırada ve sırası en kısa değil (1. günle aynı düzen): ona geçince kendi sırası yazılır.
+    const f = fikstur(false);
+    f.places = [...f.places, mekan('m4', 'ChIJ-4', 'museum', 39.77), mekan('m5', 'ChIJ-5', 'park', 39.8), mekan('m6', 'ChIJ-6', 'cafe', 39.771)];
+    f.stops = [...f.stops, { ...durak('d4', 'm4', 'b0'), day_id: 'g2' }, { ...durak('d5', 'm5', 'b1'), day_id: 'g2' }, { ...durak('d6', 'm6', 'b2'), day_id: 'g2' }];
+    sahteSifirla(f, {});
+    mockSira.hata = { code: 'P0002', message: 'durak sırası yazılamadı (1 / 3)' };
+    mockParametreler = DUZENLE;
+    const r = ciz();
+    await waitFor(() => olc(r));
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(1));
+    await waitFor(() => expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0));
+    // 2. günün sıra yazımı başarılı.
+    mockSira.hata = null;
+    const gunSec = (id: string) => act(() => r.UNSAFE_getByType(GunKartlari).props.onSec(id));
+    gunSec('g2');
+    await waitFor(() => expect(mockSira.cagrilar).toHaveLength(2));
+    expect(mockSira.cagrilar[1].map((u) => u.id)).toEqual(['d4', 'd6', 'd5']);
+    await bekle();
+    expect(r.queryAllByText(t('program.hata'))).toHaveLength(0);
+    // 1. güne dön: yeniden deneme yanıt bekler; 1. günün bandı durur.
+    mockSira.bekle = new Promise<void>(() => undefined);
+    gunSec('g1');
+    await bekle();
+    expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0);
   });
 
   it('KK4: taşıma kaydedilemezse iyimser "elle sıralı" işareti geri alınır', async () => {

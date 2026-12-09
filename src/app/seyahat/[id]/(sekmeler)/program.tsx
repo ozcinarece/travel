@@ -361,14 +361,28 @@ function ProgramSekmesi({
   const sonZoom = useRef(15);
   const [menuDurak, setMenuDurak] = useState<Durak | null>(null);
   const [gunSecDurak, setGunSecDurak] = useState<Durak | null>(null);
-  // #1206 KK1: bant kendi kaynağını taşır (`sira`: otomatik sıra yazımının). Aynı metni (`program.hata`) başka eylemler de
-  // yazar; başarılı sıra yazımı yalnız kendi bandını kaldırır, başka eylemin hatası görünür kalır.
-  const [hataDurumu, setHataDurumu] = useState<{ metin: string; sira: boolean } | null>(null);
-  const hata = hataDurumu?.metin ?? null;
-  const setHata = useCallback((metin: string | null) => setHataDurumu(metin ? { metin, sira: false } : null), []);
+  // #1206 KK1: bant kendi kaynağını taşır. Aynı metni (`program.hata`) başka eylemler de yazar; başarılı sıra yazımı yalnız
+  // kendi bandını kaldırır, başka eylemin hatası görünür kalır.
+  // #1234 KK6: otomatik sıra yazımının bandı güne bağlı (`siraHataGunleri`): yalnız o günde görünür, yalnız o günün başarılı
+  // sıra yazımıyla ya da başarılı sürükle-bırakıyla kalkar. Eylem hatası (`eylemHata`) güne bağlı değil, önce o görünür.
+  const [eylemHata, setEylemHata] = useState<string | null>(null);
+  const [siraHataGunleri, setSiraHataGunleri] = useState<ReadonlySet<string>>(() => new Set());
+  const siraHatasiEkle = useCallback((gunId: string) => setSiraHataGunleri((s) => (s.has(gunId) ? s : new Set(s).add(gunId))), []);
+  const siraHatasiKaldir = useCallback(
+    (gunId: string) =>
+      setSiraHataGunleri((s) => {
+        if (!s.has(gunId)) return s;
+        const y = new Set(s);
+        y.delete(gunId);
+        return y;
+      }),
+    [],
+  );
+  // #1234 KK6: gün haritası ve gün detayı seçili günün sıra bandını da gösterir; genel bakış yalnız eylem hatasını.
+  const hata = eylemHata ?? (gun && siraHataGunleri.has(gun.id) ? t('program.hata') : null);
   // KK5 (#667) · #873 KK6: Çıkar'ın 5 sn'lik Geri al süresinde durak listede ve haritada gizli: pin, rota çizgisi, gezi kartı ve
   // konum çizgisi onsuz anlatılır; Geri al'da geri gelir.
-  const geriAlinabilir = useGeriAlinabilirDurakKaldir(seyahat.id, () => setHata(t('listem.hata')));
+  const geriAlinabilir = useGeriAlinabilirDurakKaldir(seyahat.id, () => setEylemHata(t('listem.hata')));
   const gizliDurak = geriAlinabilir.bekleyen?.durakId ?? null;
   // #873 KK1 · KK2: mekan panelinin hali (tam halde panelin üstündeki Konumum gizli) ve Konumum'un alttan uzaklığı (ölçülen).
   // Panel tam ekran açılır (#142); Konumum yalnız yarım halde görünür ve ekran okuyucuya açıktır.
@@ -513,8 +527,8 @@ function ProgramSekmesi({
           sira: guncellemeler,
           yazilinca: () => {
             sonYazilan.current = imza;
-            // #1206 KK1: yalnız önceki başarısız sıra yazımının bandı kalkar; başka eylemin hatası görünür kalır.
-            setHataDurumu((h) => (h?.sira ? null : h));
+            // #1206 KK1 · #1234 KK6: yalnız bu günün başarısız sıra yazımının bandı kalkar; eylem hatası ve başka günün bandı kalır.
+            siraHatasiKaldir(gunId);
           },
         }),
       seyahat.id,
@@ -522,7 +536,7 @@ function ProgramSekmesi({
       oncekiDizi,
       yeniDizi,
     )
-      .catch(() => setHataDurumu({ metin: t('program.hata'), sira: true }))
+      .catch(() => siraHatasiEkle(gunId))
       .finally(() => {
         if (siraYaziliyor.current === imza) siraYaziliyor.current = '';
       });
@@ -572,14 +586,14 @@ function ProgramSekmesi({
   const puanim = (mekanId: string) => puanlar.data?.find((x) => x.place_ref === mekanId && x.user_id === session?.user.id) ?? null;
 
   // ---------------------------------------------------------------- eylemler
-  // #1227 KK1: eylem yalnız kendi (sira: false) bandını temizler; kaydedilmemiş sıranın bandı yalnız başarılı sıra yazımıyla
-  // kalkar. Eylem hata verirse metin aynı (`program.hata`); sıra bandı açıksa kaynağı sıra olarak kalır.
+  // #1227 KK1: eylem yalnız kendi bandını temizler; kaydedilmemiş sıranın bandı (`siraHataGunleri`) yalnız o günün başarılı
+  // sıra yazımıyla ya da sürükle-bırakıyla kalkar.
   const guvenli = async (is: () => Promise<unknown>) => {
-    setHataDurumu((h) => (h?.sira ? h : null));
+    setEylemHata(null);
     try {
       await is();
     } catch {
-      setHataDurumu((h) => (h?.sira ? h : { metin: t('program.hata'), sira: false }));
+      setEylemHata(t('program.hata'));
     }
   };
   const tamamla = (d: Durak, geriAl = false) =>
@@ -645,7 +659,8 @@ function ProgramSekmesi({
         throw e;
       }
       // #1227 (Ürün incelemesi): gün elle sıraya geçti; bekleyen otomatik sıra artık geçersiz, onun bandı da kalkar.
-      setHataDurumu((h) => (h?.sira ? null : h));
+      // #1234 KK6: yalnız taşımanın yapıldığı günün bandı; başka günün bandı kalır.
+      siraHatasiKaldir(gun.id);
       setKaydedildi(Date.now());
     });
   };
@@ -1466,8 +1481,8 @@ function ProgramSekmesi({
             y.delete(placeId);
             return y;
           });
-          // #1227: sıra bandı açıksa kaynağı sıra kalır (metin aynı); yalnız başarılı sıra yazımıyla kalkar.
-          setHataDurumu((h) => (h?.sira ? h : { metin: t('program.hata'), sira: false }));
+          // #1227 · #1234 KK6: eylem hatası; seçili günün sıra bandı ayrı tutulur, yalnız başarılı sıra yazımıyla kalkar.
+          setEylemHata(t('program.hata'));
         },
       },
     );
@@ -1768,7 +1783,8 @@ function ProgramSekmesi({
       kartlar={genelKartlar}
       onKart={gunuAc}
       onDoldur={doldur}
-      uyari={hata}
+      // #1234 KK6: genel bakış güne bağlı değil; sıra bandı yalnız kendi gününde görünür.
+      uyari={eylemHata}
     />
   );
 
