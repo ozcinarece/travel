@@ -23,7 +23,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Foto } from '@/components/ui/Foto';
 import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
 import { useDavetPaylas } from '@/features/davet/paylas';
-import { kisiDurumu, useDavetGonder, useGonderilenDavetler } from '@/features/davet/uygulamaIci';
+import { davetHataMetni, kisiDurumu, useDavetGonder, useGonderilenDavetler } from '@/features/davet/uygulamaIci';
 import { cekmeceEnCokGun, cekmeceSecimi, durakSayisi, secimGunVeBaslangic, tarihSatiri } from '@/features/geziKur/geziKur';
 import type { Kimlerle, KimlerleKisi } from '@/features/geziKur/kimlerle';
 import { useGezidenSeyahatAc } from '@/features/icerik/aktarSorgu';
@@ -49,7 +49,8 @@ type Props = {
 };
 
 /** Kanvasta karşılığı olmayan davet hatası: genel hata metni (yeni metin yok). */
-const davetHatasi = () => Alert.alert(t('genel.hataBaslik'), t('genel.hataMetin'));
+// #1268 KK1: davet gönderilemediyse ret beklemesi kendi metniyle söylenir (hata nesnesi yoksa genel metin).
+const davetHatasi = (e?: unknown) => Alert.alert(t('genel.hataBaslik'), davetHataMetni(e));
 /** #649 KK2: tarih kurulamadı (seyahat yine açılır); sihirbazdaki tarih uyarısının metni. */
 // #662 KK1: uyarıdan sonra Gezi sayfası açılır; "tekrar dene" yerine tarihin nereden değiştirileceği söylenir.
 /** #614 madde 1: "{Gezi} hazır" çekmecesinin kayarak açılması bitsin diye kendiliğinden paylaşım biraz bekler. */
@@ -176,8 +177,8 @@ export function BunuSecCekmecesi({ rota, onKapat, kimlerle }: Props) {
             linkIste();
           }
           return;
-        } catch {
-          davetHatasi();
+        } catch (e) {
+          davetHatasi(e);
         }
       }
       planHazir(id, davet);

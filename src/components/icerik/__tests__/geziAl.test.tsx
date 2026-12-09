@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 
 import { kisaTarih, tarihEkle } from '@/lib/takvim';
 import type { GeziDetay, GeziDuragi } from '@/lib/tipler';
@@ -25,6 +25,8 @@ const mockDb = {
   yazilan: [] as { tablo: string; satir: Satir }[],
   rpc: [] as { ad: string; args: Record<string, unknown> }[],
   rpcHata: null as null | { message: string; code: string },
+  /** #1268: `davet_gonder` hatası. */
+  davetHata: null as null | { message: string; code: string },
   sayac: 0,
   /** #587: `useSeyahatler` daha gelmedi. */
   seyahatYukleniyor: false,
@@ -120,6 +122,7 @@ jest.mock('@/lib/supabase', () => {
       from: (t: string) => sorgu(t),
       rpc: async (ad: string, args: Record<string, unknown>) => {
         mockDb.rpc.push({ ad, args });
+        if (ad === 'davet_gonder' && mockDb.davetHata) return { data: null, error: mockDb.davetHata };
         if (ad === 'geziden_seyahat_ac') return mockDb.rpcHata ? { data: null, error: mockDb.rpcHata } : { data: 'yeni-trip', error: null };
         if (ad === 'seyahat_tarihlerini_degistir') {
           // Sona gün: mevcut günlerden sonraki günler yeni tarihleriyle.
@@ -209,6 +212,7 @@ beforeEach(() => {
   mockDb.yazilan = [];
   mockDb.rpc = [];
   mockDb.rpcHata = null;
+  mockDb.davetHata = null;
   mockDb.seyahatYukleniyor = false;
   mockRouter.replace.mockClear();
   mockRouter.push.mockClear();
@@ -603,6 +607,21 @@ describe('#1058 (#574) arkadaşla geliş: yeni seyahatte seçili yol arkadaşlar
     fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
     expect(davetler()).toEqual([{ p_trip: 'yeni-trip', p_kisiler: ['u1', 'u2'] }]);
+  });
+
+  // #1268 KK1: ret beklemesi (P0002) kendi metniyle; ayrım koddan, sunucu mesajından değil. Diğer hatalar genel metin.
+  it.each([
+    ['P0002', 'herhangi bir sunucu metni', 'Bu kişi daveti geri çevirdi, 7 gün sonra yeniden davet edebilirsin.'],
+    ['42501', 'geri çevrilen davet 7 gün yenilenmez', 'Beklenmedik bir hata oldu. Yeniden deneyebilirsin; sorun sürerse uygulamayı kapatıp aç.'],
+  ])('#1268 KK1: davet %s ile düşerse uyarı metni koddan seçilir', async (code, message, metin) => {
+    const uyari = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockDb.davetHata = { code, message };
+    ac(null, { arkadas: 'u1' });
+    await sehirHazir();
+    fireEvent.press(screen.getByText('Tarih sonra'));
+    fireEvent.press(screen.getByText('Seyahati aç ve planı al'));
+    await waitFor(() => expect(uyari).toHaveBeenCalledWith('Bir şeyler ters gitti', metin));
+    uyari.mockRestore();
   });
 
   it('arkadaşsız gelişte davet yok', async () => {
