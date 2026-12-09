@@ -52,7 +52,9 @@ export function gunKartiOzeti(
   const durak = tempo?.durakSayisi ?? 0;
   const temel = { gunId: gun.id, index: gun.index };
   if (!tempo || durak === 0) return { ...temel, durak: 0, saat: 0, oran: 0, bos: toplamDurak === 0, hepsiAtlandi: toplamDurak > 0 };
-  const dk = Math.max(0, tempo.sureDk ?? saatDakika(tempo.bitis) - saatDakika(tempo.baslangic));
+  // #1267 KK4: süre dakika üzerinden; "HH:MM" farkı eksiye düşerse (gece yarısını aşan gün, 23:00 – 01:00) ertesi gün sayılır.
+  const fark = saatDakika(tempo.bitis) - saatDakika(tempo.baslangic);
+  const dk = Math.max(0, tempo.sureDk ?? (fark < 0 ? fark + 1440 : fark));
   const saat = Math.round(dk / 30) / 2;
   return { ...temel, durak, saat, oran: Math.min(1, saat / GUN_KAPASITE_SA), bos: false, hepsiAtlandi: false, ...(tempo.kestirim ? { tahmini: true } : {}) };
 }

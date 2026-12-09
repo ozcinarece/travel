@@ -4,7 +4,7 @@ import type { Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
 import { iyelikEkli } from '@/lib/ek';
 import { mesafeMetni } from '@/lib/mesafe';
-import { dakikaSaat, kestirimTaksiSn, kestirimYuruyusSn, yolTaksiSn, yolYuruyusSn } from '@/schedule/tempo';
+import { dakikaSaat, kestirimAracSn, kestirimYuruyusSn, yolAracSn, yolYuruyusSn } from '@/schedule/tempo';
 
 import type { DurakDurumu } from '@/schedule/program';
 
@@ -41,7 +41,8 @@ export function geziKartiYolu(kart: Pick<DurakKarti, 'konum' | 'gelis' | 'durum'
   if (konum && kart.konum) {
     const yoldan = kalanYolM !== null && Number.isFinite(kalanYolM) && kalanYolM > 0;
     const m = yoldan ? kalanYolM : mesafeM(konum, kart.konum);
-    const sn = yoldan ? (araba ? yolTaksiSn(m) : yolYuruyusSn(m)) : araba ? kestirimTaksiSn(konum, kart.konum) : kestirimYuruyusSn(konum, kart.konum);
+    // #1267 KK1: araçta gün programıyla aynı hız (ilk 5 km şehir içi, kalanı şehir dışı).
+    const sn = yoldan ? (araba ? yolAracSn(m) : yolYuruyusSn(m)) : araba ? kestirimAracSn(konum, kart.konum) : kestirimYuruyusSn(konum, kart.konum);
     return t(anahtar, { dk: Math.max(1, Math.ceil(sn / 60)), mesafe: mesafeMetni(Math.round(m / 10) * 10) });
   }
   if (kart.gelis) return t(anahtar, { dk: kart.gelis.dk, mesafe: mesafeMetni(Math.round(kart.gelis.m / 10) * 10) });

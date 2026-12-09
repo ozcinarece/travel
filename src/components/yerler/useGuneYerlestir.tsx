@@ -9,6 +9,7 @@ import { GuneYerlestirBildirimi } from '@/components/yerler/GuneYerlestirBildiri
 import { listedekiMekan } from '@/features/gezi/bugunEkle';
 import { useDuragaAta, useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import { useMekanlar, useMekanSil } from '@/features/mekanlar/sorgular';
+import { useGunSureleri } from '@/features/plan/useGunSureleri';
 import { yerlestirmeGunleri } from '@/features/yerler/gunBaglami';
 import { t } from '@/i18n';
 import { konumu } from '@/lib/konum';
@@ -25,6 +26,8 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
   const mekanlar = useMekanlar(seyahatId);
   const ata = useDuragaAta(seyahatId ?? '');
   const mekanSil = useMekanSil(seyahatId ?? '');
+  // #1267 KK2: günün "dolu" sayılması Plan gün kartının süresinden (aynı hesap; istek yok).
+  const sureler = useGunSureleri(seyahatId);
   const [durum, setDurum] = useState<Durum | null>(null);
   const acik = useRef(true);
   useEffect(() => {
@@ -48,8 +51,8 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
   );
   const kapat = useCallback(() => setDurum(null), []);
   const veri = useMemo(
-    () => (durum ? yerlestirmeGunleri(gunler.data ?? [], duraklar.data ?? [], mekanlar.data ?? [], durum.konum) : null),
-    [durum, gunler.data, duraklar.data, mekanlar.data],
+    () => (durum ? yerlestirmeGunleri(gunler.data ?? [], duraklar.data ?? [], mekanlar.data ?? [], durum.konum, sureler) : null),
+    [durum, gunler.data, duraklar.data, mekanlar.data, sureler],
   );
 
   const sec = async (g: Gun) => {
@@ -108,5 +111,5 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
       />
     ) : null;
 
-  return { acik: !!durum, goster, kapat, bildirim };
+  return { acik: !!durum, goster, kapat, bildirim, sureler };
 }

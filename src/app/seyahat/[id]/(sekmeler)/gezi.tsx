@@ -71,6 +71,7 @@ import { geriKalmaHesapla, kaydirmaYazimi } from '@/features/program/geriKalma';
 import { useDurakGuncelle, useGunGuncelle } from '@/features/program/sorgular';
 import { gunDuraklari, saatKisa, useGunProgrami, useSimdi } from '@/features/program/useProgram';
 import { useProgramVerisi } from '@/features/program/useProgramVerisi';
+import { useGunSureleri } from '@/features/plan/useGunSureleri';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { usePlaniUygula } from '@/features/sihirbaz/planUygula';
@@ -86,7 +87,7 @@ import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
 import { useOlayDuyurusu } from '@/lib/duyuru';
 import { kacinciGun, saatEkli, yerelSaatDk, yerelTarih } from '@/lib/zaman';
 import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
-import { dakikaSaat, kestirimTaksiSn, kestirimYuruyusSn } from '@/schedule/tempo';
+import { dakikaSaat, kestirimAracSn, kestirimYuruyusSn } from '@/schedule/tempo';
 import { gunRengi, renk, yazi } from '@/theme';
 import { konumu, yolTarifiHedefi } from '@/lib/konum';
 
@@ -299,9 +300,12 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   // Uye listesi gelmeden "Davet et" gösterilmez (tek kişi sanılmasın).
   const gorunenAdim = adim?.tur === 'davet' && !uyeler.data ? null : adim;
 
+  // #1267 KK3: gün kartlarının saat aralığı Plan gün kartıyla aynı kaynaktan (günün programı, Plan'ın bacakları ve açılış
+  // saatleri); aynı gün iki sekmede iki ayrı bitiş göstermez.
+  const gunSureleri = useGunSureleri(seyahat.id);
   const kartlar = useMemo(
-    () => gunKartlari({ gunler, duraklar, mekanlar, tempolar: verisi.tempolar, ad: bilinen.ad, tur: bilinen.tur }),
-    [gunler, duraklar, mekanlar, verisi.tempolar, bilinen.ad, bilinen.tur],
+    () => gunKartlari({ gunler, duraklar, mekanlar, sureler: gunSureleri, ad: bilinen.ad, tur: bilinen.tur }),
+    [gunler, duraklar, mekanlar, gunSureleri, bilinen.ad, bilinen.tur],
   );
 
   // ---------------------------------------------------------------- gezi modu: bugünün kartı ve grup
@@ -534,7 +538,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   })();
   const simdiDk = (() => {
     if (!konum || !simdiKart?.konum) return simdiKart?.gelis?.dk ?? null;
-    const sn = simdiKart.gelis?.mod === 'taksi' ? kestirimTaksiSn(konum, simdiKart.konum) : kestirimYuruyusSn(konum, simdiKart.konum);
+    // #1267 KK1: araç bacağında gün programıyla aynı tahmin.
+    const sn = simdiKart.gelis?.mod === 'taksi' ? kestirimAracSn(konum, simdiKart.konum) : kestirimYuruyusSn(konum, simdiKart.konum);
     return Math.max(1, Math.ceil(sn / 60));
   })();
   // #580 KK4 · KK5: gecikme Plan'daki hesapla (#140 KK10, yalnız konum açıkken); 15 dk'yı geçince Şimdi'nin üstünde bant ve
