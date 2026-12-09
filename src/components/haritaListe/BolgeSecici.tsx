@@ -8,8 +8,7 @@ import Svg, { Path } from 'react-native-svg';
 import { CekilenSayfa, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import { V37_GLIFLER } from '@/features/yerler/haritaV37';
-import { v40Gorunumu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
-import type { IlKategori } from '@/features/yonetim/ilOneri';
+import { v40Gorunumu, type BolgeSeciciSatiri, type V40CipKategori } from '@/features/yerler/haritaV40';
 import { t } from '@/i18n';
 import { haritaV40, ustAlanV40 as u } from '@/theme';
 
@@ -36,7 +35,7 @@ export function BolgeHapi({ ad, acik, onPress }: { ad: string; acik: boolean; on
 }
 
 /** KK8 (kanvas `Harita_v40_Genel` · `_Kategori`): ikonlu kategori çipleri — 34 pt, köşe 17, beyaz + gölge; seçili Lacivert. */
-export function KategoriCipleri({ kategoriler, secili, onSec }: { kategoriler: readonly IlKategori[]; secili: IlSekmesi; onSec: (k: IlSekmesi) => void }) {
+export function KategoriCipleri({ kategoriler, secili, onSec }: { kategoriler: readonly V40CipKategori[]; secili: IlSekmesi; onSec: (k: IlSekmesi) => void }) {
   return (
     <ScrollView
       horizontal
@@ -53,7 +52,7 @@ export function KategoriCipleri({ kategoriler, secili, onSec }: { kategoriler: r
   );
 }
 
-function Cip({ id, kategori, baslik, secili, onPress }: { id: string; kategori?: IlKategori; baslik: string; secili: boolean; onPress: () => void }) {
+function Cip({ id, kategori, baslik, secili, onPress }: { id: string; kategori?: V40CipKategori; baslik: string; secili: boolean; onPress: () => void }) {
   const g = kategori ? v40Gorunumu(kategori) : null;
   const ikonlu = !!g;
   return (

@@ -332,7 +332,8 @@ export function v40AramaMetni(bolgeAdi: string): string {
  * kategoriler (bugünkü sekmelerle aynı kural). Ürün kararı 3: çipi olmayan kategoriler (Müze, Aktivite, Manzara) yalnız "Hepsi"de
  * görünür; yeni çip eklenmez (tasarım bekliyor).
  */
-const CIP_SIRASI: readonly IlKategori[] = ['yemek', 'tatli_kahve', 'tarih', 'doga', 'carsi'];
-export function v40CipSirasi(dolu: readonly IlKategori[]): IlKategori[] {
+export type V40CipKategori = 'yemek' | 'tatli_kahve' | 'tarih' | 'doga' | 'carsi';
+const CIP_SIRASI: readonly V40CipKategori[] = ['yemek', 'tatli_kahve', 'tarih', 'doga', 'carsi'];
+export function v40CipSirasi(dolu: readonly IlKategori[]): V40CipKategori[] {
   return CIP_SIRASI.filter((k) => dolu.includes(k));
 }
