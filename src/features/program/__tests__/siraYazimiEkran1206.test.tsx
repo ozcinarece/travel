@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
 import { GunKartlari } from '@/components/program/GunKartlari';
@@ -467,10 +468,15 @@ describe('#1241: kaydedilmemiş sıra kalmayınca bant kalkar, bant duyurulur', 
     expect(mockSira.cagrilar).toHaveLength(1);
   });
 
-  it('KK2: hata bandı canlı bölge (ekran okuyucuya duyurulur)', async () => {
-    const r = await bantli();
-    const bant = r.getAllByText(t('program.hata'));
-    expect(bant.length).toBeGreaterThan(0);
-    for (const b of bant) expect(b.props.accessibilityLiveRegion).toBe('polite');
+  it('KK2: hata bandı çıkınca ekran okuyucuya duyurulur (native: announceForAccessibility; web: aria-live)', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    duyur.mockClear();
+    try {
+      const r = await bantli();
+      expect(r.getAllByText(t('program.hata')).length).toBeGreaterThan(0);
+      expect(duyur).toHaveBeenCalledWith(t('program.hata'));
+    } finally {
+      duyur.mockRestore();
+    }
   });
 });

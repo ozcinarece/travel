@@ -88,6 +88,7 @@ import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { usePuanKaydet, usePuanlar } from '@/features/puanlar/sorgular';
 import { hafifOnbellek, useHafifYerler, useOnizleme, useSaatOnbellegi } from '@/features/yerler/api';
 import { t } from '@/i18n';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { kategoriEtiketi, sureMetni } from '@/lib/kategori';
 import { mesafeMetni } from '@/lib/mesafe';
 import { izBirak } from '@/lib/hataRaporu';
@@ -380,6 +381,8 @@ function ProgramSekmesi({
   );
   // #1234 KK6: gün haritası ve gün detayı seçili günün sıra bandını da gösterir; genel bakış yalnız eylem hatasını.
   const hata = eylemHata ?? (gun && siraHataGunleri.has(gun.id) ? t('program.hata') : null);
+  // #1241 KK2: bant çıkınca (ya da metni değişince) ekran okuyucuya bir kez duyurulur.
+  useOlayDuyurusu(hata);
   // KK5 (#667) · #873 KK6: Çıkar'ın 5 sn'lik Geri al süresinde durak listede ve haritada gizli: pin, rota çizgisi, gezi kartı ve
   // konum çizgisi onsuz anlatılır; Geri al'da geri gelir.
   const geriAlinabilir = useGeriAlinabilirDurakKaldir(seyahat.id, () => setEylemHata(t('listem.hata')));
@@ -1313,8 +1316,9 @@ function ProgramSekmesi({
           </View>
         ) : null}
         {hata ? (
-          // #1241 KK2: bant ekran okuyucuya duyurulur ("Kaydedildi" satırı gibi); react-native-web bunu `aria-live="polite"` yapar.
-          <Text style={s.hata} onLayout={hataSatiriOlc} accessibilityLiveRegion="polite">
+          // #1241 KK2: bant ekran okuyucuya duyurulur. #403 kalıbı: native'de `useOlayDuyurusu` (iOS'ta canlı bölge yok, Android'de
+          // yeni açılan görünümün canlı bölgesi okunmuyor, #387), web'de `aria-live="polite"`.
+          <Text style={s.hata} onLayout={hataSatiriOlc} {...webCanliBolge}>
             {hata}
           </Text>
         ) : null}
