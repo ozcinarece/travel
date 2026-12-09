@@ -229,7 +229,8 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
 
     // Gün kartları: "1. gün · Per 7 Ocak", "2 durak · X / 8 sa" ve dolgu çubuğu (gün renginde).
     expect(getByText(gunBasligiV13({ index: 1, date: bas }))).toBeTruthy();
-    expect(getByText(/^2 durak · [\d,]+ \/ 8 sa$/)).toBeTruthy();
+    // #1254: yolu henüz görülmemiş 2 duraklı gün tahmin ("~"); tek duraklı günde araç bacağı yok, değer kesin.
+    expect(getByText(/^2 durak · ~[\d,]+ \/ 8 sa$/)).toBeTruthy();
     expect(getByText(/^1 durak · [\d,]+ \/ 8 sa$/)).toBeTruthy();
     const dolgu = StyleSheet.flatten(getByTestId('dolgu:g1').props.style);
     expect(dolgu.backgroundColor).toBe(gunRengi(1));
