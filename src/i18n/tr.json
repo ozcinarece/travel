@@ -831,6 +831,7 @@
     "menuCikarMetin": "Durak bu günden çıkar; mekan listede kalır (ikonlu pin).",
     "surukle": "Sürükle",
     "hata": "Kaydedilemedi. Tekrar dene.",
+    "siraHata": "Sıra kaydedilemedi. Bağlantı gelince yeniden denenecek.",
     "yuruyusHata": "Yürüyüş süreleri alınamadı; tahmini gösteriliyor.",
     "yolCizgisiHata": "Yol çizgisi alınamadı; tahmini gösteriliyor.",
     "yuruyusYolHata": "Süreler ve yol çizgisi alınamadı; tahmini gösteriliyor.",
