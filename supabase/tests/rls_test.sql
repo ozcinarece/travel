@@ -5222,7 +5222,8 @@ do $$ begin assert (select acilma_sayisi from public.gezi_paylasim where token =
 -- olmayan ya da gizli / yayında olmayan satırdaki durakta null. place_id dönmez.
 -- #1273 KK1 · #1284 KK1: il listesindeki ad, ad `coalesce`'inin ilk kaynağı (sonra yayındaki rehber yeri ve gezi durağı; Plan
 -- ile aynı sıra); taslak listeden ve gizli satırdan ad da dönmez. KK5: gizli satır ve taslak liste AYRI place_id'lerde (muze:
--- gizli satır; taslak: yalnız taslak listede), biri sızarsa hangisi olduğu belli olsun. Taslak durak geçici olarak 1. güne eklenir, blok sonunda çıkarılır.
+-- gizli satır; taslak: yalnız taslak listede), biri sızarsa hangisi olduğu belli olsun. Taslak durak geçici olarak 1. güne
+-- eklenir, blok sonunda çıkarılır.
 -- KK3: aynı place_id birden çok yayındaki listedeyse seyahatin ilinin satırı, seyahatin ili yoksa (Roma) il anahtarına göre
 -- alfabetik ilk.
 insert into public.places (id, trip_id, place_id, primary_type, lat, lng, added_by) values
@@ -5251,7 +5252,7 @@ do $$
 declare o jsonb := public.paylasim_ozeti(current_setting('test.paylasim_token'));
 begin
   assert o #>> '{gunler,1,duraklar,0,kategori}' = 'doga', '#1256: il listesindeki durakta kategori döner: ' || o::text;
-  assert o #>> '{gunler,1,duraklar,0,ad}' = 'Havuz İl Adı', '#1273 KK1: rehberde yayında ad yoksa il listesindeki ad: ' || o::text;
+  assert o #>> '{gunler,1,duraklar,0,ad}' = 'Havuz İl Adı', '#1273 KK1 · #1284: il listesindeki ad: ' || o::text;
   assert o #>> '{gunler,0,duraklar,0,kategori}' is null and o #>> '{gunler,0,duraklar,0,ad}' is null,
     '#1273 KK1 · KK5: gizli il satırının adı ve kategorisi dönmez: ' || o::text;
   assert o #>> '{gunler,0,duraklar,2,kategori}' is null and o #>> '{gunler,0,duraklar,2,ad}' is null,
