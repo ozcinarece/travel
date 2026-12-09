@@ -9418,7 +9418,8 @@ begin
       public.il_etiketten('Bodrum, Göreme'), public.il_etiketten('Bodrum, Nevşehir'));
   -- #1147 KK2: 2 karakterden kısa parça uygulamadaki gibi atılır; tek harfli "A" ilçesi (Trabzon) sayılmaz.
   assert public.il_etiketten('A, Kapadokya') = 50 and public.il_etiketten(' A ') is null and public.il_etiketten('A') is null,
-    '#1147 KK2: kısa parça: ' || concat_ws(' ', public.il_etiketten('A, Kapadokya'), public.il_etiketten('A'));
+    '#1147 KK2: kısa parça: ' || concat_ws(' ', public.il_etiketten('A, Kapadokya'), coalesce(public.il_etiketten(' A ')::text, 'null'),
+      coalesce(public.il_etiketten('A')::text, 'null'));
   -- #1137 KK1, #1147 KK4: `gidilen_iller` planında `il_etiketten` bir kez, `il_bul` kol başına bir kez (şehir ve durak) geçer
   -- (seçimde ve süzgeçte ayrı ayrı hesaplanmaz).
   for satir in execute 'explain verbose select * from public.gidilen_iller' loop
