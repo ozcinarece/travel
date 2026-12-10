@@ -119,16 +119,19 @@ describe('#1300 KK2 elle gezinince hap ve arama', () => {
   });
 });
 
-describe('#1300 KK3 TalkBack', () => {
+describe('#1300 KK3 TalkBack · #1338 KK5 iOS', () => {
   it('seçici açıkken harita ve liste sayfası gizli; perdeye dokununca kapanır, geri görünür', () => {
     render(<Ekran />);
     const harita = () => screen.getByLabelText(t('kesfet.v24.harita'), gizli);
     const sayfa = () => screen.getByTestId('v33-sayfa', gizli);
     expect(harita().props.importantForAccessibility).toBe('auto');
     expect(sayfa().props.importantForAccessibility).toBe('auto');
+    // #1338 KK5: iOS'ta sayfa sarmalayıcısı da `accessibilityElementsHidden` ile gizlenir (Android'deki gibi).
+    expect(sayfa().props.accessibilityElementsHidden).toBe(false);
     seciciAc();
     expect(harita().props.importantForAccessibility).toBe('no-hide-descendants');
     expect(sayfa().props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(sayfa().props.accessibilityElementsHidden).toBe(true);
     // #1312 KK1: perde artık ekran okuyucuda düğme değil (`bolgeKucukleri1312`); dokunma kapatır.
     const perde = screen.getByTestId('v40-secici-perde', gizli);
     // iOS: sayfa modal kalır.
@@ -136,6 +139,7 @@ describe('#1300 KK3 TalkBack', () => {
     fireEvent.press(perde);
     expect(harita().props.importantForAccessibility).toBe('auto');
     expect(sayfa().props.importantForAccessibility).toBe('auto');
+    expect(sayfa().props.accessibilityElementsHidden).toBe(false);
   });
 });
 

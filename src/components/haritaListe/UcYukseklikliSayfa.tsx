@@ -199,6 +199,8 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
       <Animated.View
         testID="v33-sayfa"
         style={[s.sayfa, { height: Math.max(yukseklik.tam, hedef) }, sayfaStili]}
+        // #1338 KK5: iOS'ta da `erisimGizli`'ye bakar (Android'deki `importantForAccessibility` gibi; #1324 KK4 Konumum ile aynı).
+        accessibilityElementsHidden={erisimGizli}
         importantForAccessibility={erisimGizli ? 'no-hide-descendants' : 'auto'}>
         {/* Kart açıkken liste kurulu kalır (kaydırma yeri kaybolmaz), yalnız gizlenir. */}
         <View

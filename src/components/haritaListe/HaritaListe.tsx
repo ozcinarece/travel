@@ -516,8 +516,9 @@ export function HaritaListe(p: Props) {
   );
   // #1285 KK3 · KK4 (kanvas r52 `Harita_v40_Genel` · `_PinDili`): v39'un yana ayrışması ve yığın hapı yerine Google tarzı —
   // öncelik sırasıyla (seçili > otel > listende > en sevilen > öneri) ad yerleşir; adı sığmayan öneri 12 pt noktaya iner. Hiçbir
-  // öneri gizlenmez (ya ad + pin ya nokta). Ölçek yalnız zoom değişince değişir: kaydırmada yeniden hesap yok, pinler titremez
-  // (KK12). Dokunulan Google yerinin işareti yerleşime girmez.
+  // öneri gizlenmez (ya ad + pin ya nokta). Ölçek yalnız zoom değişince değişir; aynı ölçek ve kenarda sonuç aynı, pinler titremez
+  // (KK12). #1323: ekranın kenarı (`ekranKenari`) her kaydırma sonunda değişir ve yerleşimi yeniden hesaplatır (aşağıda).
+  // Dokunulan Google yerinin işareti yerleşime girmez.
   const olcek = ayrismaOlcegi(bolge, pencere.width);
   // #1285 KK9b (kanvas `Harita_v40_Kategori`): kategori seçiliyken zeminin Google yer etiketleri kapalı (`v40HaritaStili`); o
   // kategorinin "Yakındaki diğer yerler" satırları (listede zaten çekilen; yeni istek yok) haritada gri pin, aynı sırada (liste =
