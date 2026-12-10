@@ -7,7 +7,7 @@ import { describe, expect, it } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { v24OtelPini, v37KategoriPini } from '@/components/harita/cekirdek/pinler';
+import { v24OtelPini, v37KategoriPini, v40GooglePini } from '@/components/harita/cekirdek/pinler';
 import { bolgeHesapla, enYakinPin, gizliEtiketler, isaretciImzasi, pinZ, v18Capasi, V40, v40AdKutusu, v40GovdeKutusu } from '@/components/harita/geo';
 import { PinIcerigi } from '@/components/harita/PinIcerigi';
 import type { HaritaPini, Konum } from '@/components/harita/tipler';
@@ -220,6 +220,7 @@ describe('#1285 KK4: ad önceliği, hiçbir şey üst üste binmez, yakınlaşt�
       let genis = 0;
       let igneli = 0;
       let enCok = 0;
+      let enCokIgneli = 0;
       // Zorunlu kutuyla çakışan ya da gerçek konumunda onun altında olan nokta, zorunlu öğelerin (seçili, otel, listende) altında
       // çizilir (#1291 KK4).
       const enAltZorunluZ = Math.min(...ogeler.filter((o) => zorunlu(o.p)).map((o) => pinZ(o.p.id === 'o:p11' ? { ...o.p, secili: true } : o.p)));
@@ -242,6 +243,7 @@ describe('#1285 KK4: ad önceliği, hiçbir şey üst üste binmez, yakınlaşt�
           continue;
         }
         igneli += 1;
+        enCokIgneli = Math.max(enCokIgneli, kayma);
         const k = v40GovdeKutusu(n, simdi.x, simdi.y);
         const yapisik = altindaydi.some((z) => !cakisir(k, z) && Math.min(Math.abs(k.y2 - z.y1), Math.abs(k.y1 - z.y2), Math.abs(k.x2 - z.x1), Math.abs(k.x1 - z.x2)) <= 2 + PAY);
         expect(yapisik).toBe(true);
@@ -250,10 +252,15 @@ describe('#1285 KK4: ad önceliği, hiçbir şey üst üste binmez, yakınlaşt�
       // (%34); #1326 kuralıyla (32 pt + kenara iğneleme) 1600 ve 6400'de ≤ %5, 25 600 ve üstünde 0. Kural kalkarsa test düşer.
       const noktaSayisi = sonuc.filter((p) => p.v40Bicim === 'nokta').length;
       const oran = noktaSayisi === 0 ? 0 : kalabalik.size / noktaSayisi;
-      gizliOranlar.push(`ölçek ${olcek}: ${kalabalik.size}/${noktaSayisi} = %${(oran * 100).toFixed(1)} · 20–32 pt kayan ${genis}, kenara iğnelenen ${igneli}, en çok ${enCok.toFixed(1)} pt`);
+      gizliOranlar.push(`ölçek ${olcek}: ${kalabalik.size}/${noktaSayisi} = %${(oran * 100).toFixed(1)} · 20–32 pt kayan ${genis}, kenara iğnelenen ${igneli} (en çok ${enCokIgneli.toFixed(1)} pt), en çok ${enCok.toFixed(1)} pt`);
       expect(oran).toBeLessThanOrEqual(GIZLI_NOKTA_SINIRI[olcek]);
+      // #1338 KK3: kenara iğnelenen nokta gerçek konumundan en çok 50 pt uzakta (Bolu 1600'de bugün 49,2 pt). Uzun adın altındaki
+      // nokta adın ucuna iğnelenip yerinden kopmasın; sınır aşılırsa test düşer.
+      expect(enCokIgneli).toBeLessThanOrEqual(50);
       // Kalabalık ölçekte z sırası denetimi gerçekten bir şeye bakar.
       if (olcek === 1600) expect(altta).toBeGreaterThan(0);
+      // #1338 KK3: kalabalık ölçekte kayma sınırı gerçekten iğnelenen noktalara bakar.
+      if (olcek === 1600) expect(igneli).toBeGreaterThan(0);
     }
     // Oran her koşuda yazdırılır (gerilerse PR'da görünsün).
     console.log(`#1326 KK3 · zorunlu adın altında kalan noktalar\n${gizliOranlar.join('\n')}`);
@@ -384,5 +391,49 @@ describe('#1285 KK12: başarım', () => {
     const bas = Date.now();
     for (let i = 0; i < 5; i += 1) v40Yerlesim({ pinler, olcek: 6400 * (1 + i / 10), uzak: false, seciliId: 'o:p3' });
     expect((Date.now() - bas) / 5).toBeLessThan(250);
+  });
+
+  // #1338 KK4: #1323'ten beri ekranın kenarı (`ekran`) her kaydırma sonunda değişir ve `v40Yerlesim`'i yeniden çalıştırır (ölçek
+  // aynı). Ölçüm: en çok önerisi olan il (`icerik/iller`: Antalya, İzmir, Mersin, Nevşehir — 50 öneri), aynısı + kategori
+  // seçiliyken en çok 20 gri Google pini (70) ve 1000 yerlik yoğun örnek; her biri 1600 ve 6400 pt/° ölçekte, 390 pt ekranın
+  // 20 farklı kaydırma sonunda. Jest vekil ölçümü (cihaz değil); süreler her koşuda yazdırılır. Sınır CI'da oynamasın diye geniş.
+  it('kaydırma sonu (ekran kenarı değişir, ölçek aynı): 50 · 70 · 1000 yerde süre', () => {
+    const EN = 390;
+    const satirlar: string[] = [];
+    const ortanca: Record<number, number> = {};
+    for (const n of [50, 70, 1000]) {
+      // 70: 50 öneri + 20 gri Google pini (Yakındaki diğer yerler; uydurma ad ve konum).
+      const yerler = ilYerleri(n === 70 ? 50 : n);
+      const pinler = [
+        ...yerler.map((y) => oneri(y, { enSevilen: y.no <= Math.ceil(yerler.length / 5), listende: y.no % 37 === 0 })),
+        ...(n === 70 ? ilYerleri(70).slice(50).map((y) => v40GooglePini(`d:${y.place_id}`, { lat: y.lat, lng: y.lng }, y.ad, y.ad)) : []),
+      ];
+      expect(pinler).toHaveLength(n);
+      for (const olcek of [1600, 6400]) {
+        const genislik = EN / olcek;
+        const ekran = (i: number) => {
+          const bati = 31.6 - genislik / 2 + ((i % 10) - 5) * (genislik / 8);
+          return { bati, dogu: bati + genislik, en: EN };
+        };
+        // Isınma (JIT).
+        for (let i = 0; i < 3; i += 1) v40Yerlesim({ pinler, olcek, uzak: false, seciliId: 'o:p3', ekran: ekran(i) });
+        const sureler: number[] = [];
+        for (let i = 0; i < 20; i += 1) {
+          // hrtime: jest ortamında performance.now() 1 ms'ye yuvarlı.
+          const bas = process.hrtime.bigint();
+          v40Yerlesim({ pinler, olcek, uzak: false, seciliId: 'o:p3', ekran: ekran(i) });
+          sureler.push(Number(process.hrtime.bigint() - bas) / 1e6);
+        }
+        sureler.sort((a, b) => a - b);
+        const med = sureler[10];
+        ortanca[n] = Math.max(ortanca[n] ?? 0, med);
+        satirlar.push(`N ${n}, ölçek ${olcek}: ortanca ${med.toFixed(2)} ms, en çok ${sureler[sureler.length - 1].toFixed(2)} ms`);
+      }
+    }
+    console.log(`#1338 KK4 · v40Yerlesim kaydırma sonu süresi\n${satirlar.join('\n')}`);
+    // Gerçekçi N (≤ 70) için geniş vekil sınır; 1000 yalnız gözlem için daha da geniş (sonsuz döngü / üstel büyüme yakalanır).
+    expect(ortanca[50]).toBeLessThan(100);
+    expect(ortanca[70]).toBeLessThan(100);
+    expect(ortanca[1000]).toBeLessThan(5000);
   });
 });

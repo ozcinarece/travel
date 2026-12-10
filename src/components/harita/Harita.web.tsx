@@ -207,8 +207,8 @@ function SigdirGit({ sigdir, alt, olculdu, odak, elle, programli }: { sigdir?: H
     // `fitBounds` sıfır genişlikli sınırda en yakın zooma atlardı). #1287 KK2: birkaç metre farkla (sınır kutusu lat ve lng'de
     // `AYNI_YER_DERECE`'den dar) da aynı yol; yoksa `fitBounds` ~20-21 zooma atlar. Merkez sınır kutusunun ortası.
     const tekNokta = ayniYerMerkezi(sigdir.noktalar);
-    // #1323: yan paylar istekten (Yer ekle bölge kadrajında pin adlarına yer); verilmezse 48. Dar kapta kısılır (`yanPaylari`,
-    // native ile aynı kural).
+    // #1323: yan paylar istekten (Yer ekle bölge kadrajında `bolgeKadrajYanPayi`: en büyük daire + 16, ada bağlı değil); verilmezse
+    // 48. Dar kapta kısılır (`yanPaylari`, native ile aynı kural).
     const { sol, sag } = yanPaylari(sigdir, kap.clientWidth);
     // #1301 KK1: bu sığdırma programlı; kımıldamamış tekerlek başlangıcı elle saymasın. #1309 KK3: kamerayı oynatan çağrıdan hemen
     // önce, bütün erken dönüşlerden (istek yok, nokta yok, aynı istek oturdu / arada odak ya da elle hareket) ve pay hesabından

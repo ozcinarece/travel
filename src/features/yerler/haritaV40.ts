@@ -224,8 +224,9 @@ export function v40Ekrani(bolge: Pick<HaritaBolgesi, 'merkez' | 'lngDelta'> | nu
 
 /**
  * KK3 · KK4 · KK5 (kanvas `Harita_v40_Genel` · `_Uzak` · `_PinDili`): v40 pinlerinin ad ya da nokta kararı. Ekran koordinatı
- * yalnız ölçekten (pt / boylam derecesi; `ayrismaOlcegi`, oktavın 1/16'sına yuvarlı) — kaydırmada yeniden hesap yok, pinler
- * titremez; yakınlaşınca yeniden hesaplanır ve daha çok ad çıkar.
+ * yalnız ölçekten (pt / boylam derecesi; `ayrismaOlcegi`, oktavın 1/16'sına yuvarlı) — aynı ölçek ve aynı `ekran` kenarıyla
+ * sonuç aynı, pinler titremez; yakınlaşınca yeniden hesaplanır ve daha çok ad çıkar. #1323'ten beri `ekran` kenarı her kaydırma
+ * sonunda değişir ve yerleşimi yeniden hesaplatır (ekran: `HaritaListe`; değişmeyen pin aynı nesne kalır, `useKararliPinler`).
  * - Öncelik sırasıyla (`v40Onceligi`) yerleşir. Seçili damla + adı, otel ve listende her zoomda adlıdır (ad sağda, sığmazsa solda;
  *   ikisi de doluysa yine sağda: bunlar hiç gizlenmez).
  * - Öneri: dairesi ve adı (sağda, olmazsa solda) yerleşmiş hiçbir şeye ve henüz yerleşmemiş başka bir yerin noktasına binmiyorsa
