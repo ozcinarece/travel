@@ -1,8 +1,8 @@
 // #1131 KK1: çevrimiçine dönüş penceresi — cihaz çevrimdışı sayılırken ağdan bir başarı geldi; `baglanti.ts` dönüşü (2. başarı ya
 // da 3 sn) bekliyor. Bu pencerede sürmekte olan sorgu gelecek gibi davranılır (yer kartı iskeleti). Pencere yalnız haritada
 // gerekiyor; `baglanti.ts` davet girişi paketinde olduğu için ayrı dosyada (#550 KK2 bütçesi).
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useSyncExternalStore } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useContext, useEffect, useSyncExternalStore } from 'react';
 
 import { agHatasi, useCevrimdisi } from '@/lib/baglanti';
 
@@ -19,9 +19,10 @@ function ayarla(deger: boolean) {
 /** Bağlantı yokken true; dönüş penceresi çevrimiçi sayılır (şerit hâlâ çevrimdışı der). */
 export function useDonusteCevrimdisi(): boolean {
   const cevrimdisi = useCevrimdisi();
-  const qc = useQueryClient();
+  // İstemci yoksa (sağlayıcısız kurulum) pencere izlenmez: düz çevrimdışı.
+  const qc = useContext(QueryClientContext);
   useEffect(() => {
-    if (!cevrimdisi) {
+    if (!cevrimdisi || !qc) {
       ayarla(false);
       return;
     }
