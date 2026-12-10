@@ -78,6 +78,7 @@ describe('#1159 KK1 Plan haritası gereksiz yeniden kurulmaz', () => {
 const durak = (id: string, day_id: string, place_ref: string, order_key: string): Durak => ({ id, day_id, place_ref, order_key, skipped: false }) as Durak;
 const mekan = (id: string) => ({ id }) as Mekan;
 
+// Yardımcının birim testi; ekranda kart ve detayın aynı sayıyı verdiği #1355 KK3 testi `planSekmesi.test.tsx`'te.
 describe('#1159 KK2 gün kartı ile gün detayı aynı süzgeç', () => {
   it('yeri geziden çıkmış durak gün detayı listesinde de yok; sayı karttakiyle aynı', () => {
     // Durak önbelleği eski: m2 geziden çıktı, durağı listede duruyor.

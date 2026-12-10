@@ -10,34 +10,16 @@ import { bacakModu, type BacakKaynagi, type TempoSonucu } from '@/schedule/tempo
 import { seciciSecenekleri } from '../bacakSecimi';
 import { programCizgileri } from '../haritaVerisi';
 import { bacakKaynagi, type MatrisNoktasi, type RotaBacagi } from '../sorgular';
+import type * as RotaYok from '../../../../supabase/functions/_shared/rotaYok';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({}) }));
 
-type Parca = { seconds: number; meters: number; polyline: string };
-type Mod = 'WALK' | 'DRIVE';
-type Satir = {
-  from_key: string;
-  to_key: string;
-  seconds: number;
-  meters: number;
-  mode: Mod;
-  polyline: string;
-  drive_seconds: number | null;
-  drive_meters: number | null;
-  drive_polyline: string | null;
-};
-type YeniBacakYolu = (o: {
-  from_key: string;
-  to_key: string;
-  iste: (mod: Mod) => Promise<Parca | null>;
-  arabaHemen: boolean;
-  aracGerekli: (yuruyusSn: number) => boolean;
-  arabaSayildi: () => Promise<boolean>;
-}) => Promise<{ satir: Satir } | { satir: null; arac: Parca | null | undefined }>;
-type Modul = { TAKSI_ESIGI_SN: number; yeniBacakYolu: YeniBacakYolu };
-// rotaYok.ts bir Deno modülü (uygulamanın tsc denetimine girmesin diye) — tipi burada yazılıp çalışma anında yüklenir.
-const { TAKSI_ESIGI_SN, yeniBacakYolu } = jest.requireActual<Modul>('../../../../supabase/functions/_shared/rotaYok');
+// #1355 KK6: tipler kaynaktan (`import type`); `rotaYok.ts`'teki imza değişirse `npm run typecheck` düşer. Dosyanın Deno'ya
+// özgü bir içe aktarımı yok, uygulamanın tsc'si onu da okur; modül çalışma anında `requireActual` ile yüklenir.
+type Parca = RotaYok.YolParcasi;
+type Mod = Parameters<RotaYok.YolIste>[0];
+const { TAKSI_ESIGI_SN, yeniBacakYolu } = jest.requireActual<typeof RotaYok>('../../../../supabase/functions/_shared/rotaYok');
 
 const YURUYUS_30DK: Parca = { seconds: 30 * 60, meters: 2400, polyline: 'yuruyus' };
 const YURUYUS_50DK: Parca = { seconds: 50 * 60, meters: 4100, polyline: 'yuruyus-uzun' };

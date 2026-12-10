@@ -9,7 +9,7 @@
 // #817 KK8 (kanvas r40 `Canta_v21_Doldur`): 3c — türlere uyan yoksa kutuda yalnız "Bu türlere uyan eşya yok." (15) ve "Eşya listeme
 // git"; 3d — hiç tür seçili değilse kutu yok, "Bu gezi ne tür?"ün altında 13 `#5B6178` "En az bir tür seç", "Çantaya geç" pasif.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ETIKETLER, etiketAdi, hapSirasi, kategoriGruplari, uyanEsyalar, type CantaMaddesi, type Etiket, type Esya, type OzelKategori, type UyanEsya } from '@/features/canta/canta';
@@ -21,7 +21,10 @@ import { AltAlan, cantaStil, GeriDugmesi, GrupBasligi, Hap, OnayDairesi, Turuncu
 const BOS: CantaMaddesi[] = [];
 // #1159 KK6: react-native-web'de basış (`onPressIn`) varsayılan 50 ms gecikir; o arada liste gelip düğme kalkarsa dokunuş hiç
 // başlamamış sayılırdı. `delayPressIn` RN tiplerinde yok (native'de basış zaten gecikmesiz), web onu okur.
-const WEB_GECIKMESIZ_BASIS = { delayPressIn: 0 } as object;
+// #1355 KK5: yalnız web'de verilir (native View'a bilinmeyen prop gitmez); tip atlatması yok.
+const WEB_GECIKMESIZ_BASIS: { delayPressIn?: number } = Platform.OS === 'web' ? { delayPressIn: 0 } : {};
+/** #1355 KK2: liste geldiğinde eşyalar ekleniyorsa (`mesgul`) saklanan dokunuş en çok bu kadar bekler, sonra düşer (ms). */
+export const BOS_BASLA_BEKLEME_MS = 2000;
 
 type Props = {
   geziAdi: string;
@@ -91,11 +94,33 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
   const yukleniyor = esyalar === null;
   const bosBaslaBekliyor = useRef(false);
   useEffect(() => {
-    // Düğmenin `disabled`'ı gibi: eşyalar eklenirken (`mesgul`) uygulanmaz.
-    if (yukleniyor || !altBos || mesgul || !bosBaslaBekliyor.current) return;
+    if (yukleniyor || !bosBaslaBekliyor.current) return;
+    // #1355 KK2: liste dolu (düğme yerinde): saklanan dokunuşa gerek yok, bırakış her zamanki gibi `onPress`le uygulanır. Burada
+    // düşmezse sonradan alt boşalınca (tür değişimi) geç geçiş olurdu.
+    if (!altBos) {
+      bosBaslaBekliyor.current = false;
+      return;
+    }
+    // #1355 KK1 (#817 KK8 3d): hiç tür seçili değilse "Çantaya geç" pasif; bekleyen dokunuş da uygulanmaz, düşer.
+    if (turSecilmedi) {
+      bosBaslaBekliyor.current = false;
+      return;
+    }
+    // Düğmenin `disabled`'ı gibi: eşyalar eklenirken (`mesgul`) uygulanmaz, bekler (KK2: en çok `BOS_BASLA_BEKLEME_MS`).
+    if (mesgul) return;
     bosBaslaBekliyor.current = false;
     onBosBasla(turSirali);
-  }, [yukleniyor, altBos, mesgul, onBosBasla, turSirali]);
+  }, [yukleniyor, altBos, mesgul, turSecilmedi, onBosBasla, turSirali]);
+  // #1355 KK2: `mesgul` uzun sürerse saklanan dokunuş düşer (kullanıcı yeniden basar); geç gelen bir geçiş olmaz. Süre,
+  // bekleme başladığında bir kez kurulur (yeniden çizimler uzatmaz).
+  const mesguldeBekliyor = !yukleniyor && altBos && mesgul;
+  useEffect(() => {
+    if (!mesguldeBekliyor || !bosBaslaBekliyor.current) return;
+    const saat = setTimeout(() => {
+      bosBaslaBekliyor.current = false;
+    }, BOS_BASLA_BEKLEME_MS);
+    return () => clearTimeout(saat);
+  }, [mesguldeBekliyor]);
   const bosBasla = () => {
     bosBaslaBekliyor.current = false;
     onBosBasla(turSirali);
