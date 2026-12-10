@@ -3,7 +3,7 @@
 // seyahat satırı, onay daireli gün satırları, "1'i zaten listende", tek "N durağı al"; "Yalnız mekanlar" sekmesi yok.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Alert, StyleSheet, View } from 'react-native';
 
@@ -910,7 +910,17 @@ describe('#1313 #1311 küçükleri (kanvas 19e; karar A)', () => {
     // Bağlantı ayrı bir kutu (Pressable / View) değil, paragraf `Text`'inin içindeki parça: satır sonunda bütün halde inmez.
     expect(baglanti.type).toBe('Text');
     expect(paragraf.type).toBe('Text');
-    expect(baglanti.parent?.parent).toBe(paragraf);
+    // #1325 KK6: bağlantı paragrafın alt ağacında (derinliğe bağlı değil); aradaki yerel kutuların hepsi `Text`.
+    // Bağlantı bir satır kutusuna (`View`, `Pressable`) sarılırsa ya da paragrafın dışına çıkarsa düşer.
+    expect(within(paragraf).getByRole('link', { name: 'Yeni seyahat’i seç' })).toBe(baglanti);
+    const aradakiKutular: string[] = [];
+    let ata = baglanti.parent;
+    while (ata && ata !== paragraf) {
+      if (typeof ata.type === 'string') aradakiKutular.push(ata.type);
+      ata = ata.parent;
+    }
+    expect(ata).toBe(paragraf);
+    expect(aradakiKutular.filter((tur) => tur !== 'Text')).toEqual([]);
     expect(screen.getByTestId('mevcut-davet-notu').findAll((d) => d.props.accessibilityRole === 'link' && typeof d.type !== 'string')).toHaveLength(1);
     expect(duzMetin(paragraf)).toBe('Ayşe ve Mert’i de çağırmak için Yeni seyahat’i seç.');
     // Paragraf kalan genişliği alır, satır kaydırmalı bir `row` değil.

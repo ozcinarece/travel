@@ -434,7 +434,9 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
         } else if (disarida.has(id)) kadrajDisi += 1;
         else eksik += 1;
       }
-      const domdaYok = kimlikler.filter((id) => !isaretler.some((i) => i.t.endsWith(`-${id}`))).length;
+      // #1325 KK4: kimlik tam eşleşmeyle (place_id içinde "-" olabilir; sonek eşleşmesi başka önerinin işaretini sayardı).
+      const domdakiler = new Set(isaretler.map((i) => /^harita-oneri-(?:pin|nokta|listende)-(.+)$/.exec(i.t)?.[1]).filter((x): x is string => !!x));
+      const domdaYok = kimlikler.filter((id) => !domdakiler.has(id)).length;
       const dokum = `kadrajda ${kadrajda}, kadraj dışı ${kadrajDisi}; pin ${say.pin}, nokta ${say.nokta}, listende ${say.listende}`;
       if (eksik > 0) throw new Error(`listedeki ${kimlikler.length} önerinin ${eksik} tanesinin haritada işareti yok (${dokum}; ${domdaYok} tanesi DOM'da hiç yok)`);
       if (kadrajda === 0) throw new Error(`listedeki ${kimlikler.length} önerinin hiçbiri kadrajda değil (${dokum})`);
