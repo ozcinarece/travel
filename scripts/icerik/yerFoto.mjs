@@ -1,0 +1,221 @@
+// #1318 KK1–KK2: il önerilerine (icerik/iller/<il>.json) lisanslı fotoğraf adayı. Kapak önerisi hattının (#882) yere
+// genişlemesi; aday bulma ajan değil, bu betik (Actions'ta, token harcamaz). Saf kurallar burada, testli.
+// - Arama: Commons geosearch (önerinin OSM konumuna ≤ 300 m, dosya ad alanı) ve ad araması (`<ad> <il>`, dosya ad alanı).
+// - Süzgeç: jpg/png/webp, kısa kenar ≥ 800 px, lisans kapakOneri.mjs beyaz listesi (CC0, PD, CC BY, CC BY-SA; NC/ND ret),
+//   yazar boş değil, indirme adresi yalnız Commons sunucuları (`COMMONS_INDIRME_HOSTLARI`).
+// - Sıra: "Quality images" ya da "Featured pictures" etiketi, sonra daha yeni, sonra daha büyük dosya.
+// - Yer başına HAVUZ kadar aday indirilir; hat (adım c) veritabanında bilinen (reddedilen dahil) dosyaları atlayıp en çok
+//   3'ünü kovaya koyar. Böylece "Hepsini reddet"ten sonraki arama yeni dosya önerir.
+// Konum yalnız OSM'den (Google konumu Commons'a gönderilmez, PRD §7). Loglara yalnız slug, sıra, lisans kısa adı ve sayı.
+import { createHash } from 'node:crypto';
+
+import { COMMONS_API, commonsAdresNormal, commonsIndirmeAdresiDuz, KULLANICI_AJANI, lisansCoz, yazarBul } from './kapak.mjs';
+import { oneriDenetle } from './kapakOneri.mjs';
+import { IL_KATEGORILERI } from './il.mjs';
+
+export const VARSAYILAN_KATEGORI = ['doga', 'manzara'];
+export const GEO_YARICAP_M = 300;
+export const KISA_KENAR_EN_AZ = 800;
+export const EN_COK_ADAY = 3;
+/** İndirilen aday havuzu (yer başına): reddedilenler atlanınca da 3 aday kalabilsin. */
+export const HAVUZ = 6;
+/** WebP uzun kenarı (KK: ≤ 1200 px); Commons'tan 1280 standart basamağı istenir (#916), `gorsel-isle.cjs` küçültür. */
+export const YER_FOTO_KENAR = 1200;
+export const YER_FOTO_COMMONS_GENISLIK = 1280;
+/** İstekler arası bekleme (Commons API hız sınırı; https://www.mediawiki.org/wiki/API:Etiquette): sıralı ve aralıklı. */
+export const ISTEK_ARASI_MS = 250;
+export const KALITE_KATEGORILERI = ['Category:Quality images', 'Category:Featured pictures on Wikimedia Commons'];
+const TURLER = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const EN_UZUN_URL = 500;
+
+/** `kategori` girdisi: virgüllü liste; boşsa varsayılan. Bilinmeyen kategori hata. */
+export function kategorileriAl(metin) {
+  const liste = String(metin ?? '')
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean);
+  if (!liste.length) return { kategoriler: [...VARSAYILAN_KATEGORI], hata: null };
+  const bilinmeyen = liste.filter((k) => !IL_KATEGORILERI.includes(k));
+  if (bilinmeyen.length) return { kategoriler: [], hata: `kategori: ${bilinmeyen.join(', ')} bilinmiyor (${IL_KATEGORILERI.join(', ')})` };
+  return { kategoriler: [...new Set(liste)], hata: null };
+}
+
+/** Aranacak yerler: kategorisi seçili olanlar, dosyadaki sırayla. */
+export function hedefYerler(veri, kategoriler) {
+  return (veri?.oneriler ?? [])
+    .filter((o) => o && kategoriler.includes(o.kategori) && typeof o.ad === 'string' && o.ad.trim())
+    .map((o) => ({ sira: o.sira, ad: o.ad.trim(), osm: typeof o.osm === 'string' ? o.osm : null }));
+}
+
+const adres = (parametreler) => {
+  const u = new URL(COMMONS_API);
+  for (const [k, v] of Object.entries({ action: 'query', format: 'json', formatversion: '2', ...parametreler })) u.searchParams.set(k, String(v));
+  return u.toString();
+};
+
+export const geoAramaAdresi = ({ lat, lng }) =>
+  adres({ list: 'geosearch', gscoord: `${lat}|${lng}`, gsradius: GEO_YARICAP_M, gsnamespace: 6, gslimit: 50 });
+
+export const adAramaAdresi = (ad, il) => adres({ list: 'search', srsearch: `${ad} ${il}`.trim(), srnamespace: 6, srlimit: 20 });
+
+export const bilgiAdresi = (basliklar) =>
+  adres({
+    prop: 'imageinfo|categories',
+    iiprop: 'url|size|mime|timestamp|extmetadata',
+    iiextmetadatafilter: 'LicenseShortName|License|Artist|Credit|Attribution',
+    iiurlwidth: YER_FOTO_COMMONS_GENISLIK,
+    clcategories: KALITE_KATEGORILERI.join('|'),
+    cllimit: 'max',
+    titles: basliklar.join('|'),
+  });
+
+/** Aramadan dönen dosya başlıkları (yalnız `File:` ve resim uzantısı). */
+export function basliklariAl(j) {
+  const ham = [...(j?.query?.geosearch ?? []), ...(j?.query?.search ?? [])].map((s) => s?.title);
+  return ham.filter((t) => typeof t === 'string' && /^File:.+\.(jpe?g|png|webp)$/i.test(t));
+}
+
+/** Kovadaki yol: `yer/<il>/<24 hex>.webp` (aynı dosya aynı ilde hep aynı yere). */
+export function yerFotoYolu(il, kaynakUrl) {
+  return `yer/${il}/${createHash('sha256').update(kaynakUrl).digest('hex').slice(0, 24)}.webp`;
+}
+
+/**
+ * Commons `imageinfo` sayfası → aday ya da null (süzgeçten geçmedi). Aday biçimi kapak önerisiyle aynı (kaynak, kaynak_url,
+ * sayfa_url, lisans, yazar, atif) ve `oneriDenetle` ile ayrıca denetlenir; ek alanlar: baslik, indir, kalite, zaman, piksel.
+ */
+export function adayDegerlendir(sayfa) {
+  const b = sayfa?.imageinfo?.[0];
+  if (!b || sayfa.missing || !TURLER.has(b.mime)) return null;
+  if (!(Math.min(b.width ?? 0, b.height ?? 0) >= KISA_KENAR_EN_AZ)) return null;
+  const { kabul, lisans } = lisansCoz(b.extmetadata);
+  const yazar = yazarBul(b.extmetadata);
+  if (!kabul || !yazar) return null;
+  const indir = commonsAdresNormal(b.thumburl);
+  if (!commonsIndirmeAdresiDuz(indir)) return null;
+  const aday = {
+    kaynak: 'commons',
+    kaynak_url: commonsAdresNormal(b.url),
+    sayfa_url: b.descriptionurl,
+    lisans,
+    yazar,
+    atif: [...`Foto: ${yazar} · ${lisans}`].slice(0, 300).join(''),
+  };
+  if (typeof aday.kaynak_url !== 'string' || aday.kaynak_url.length > EN_UZUN_URL || oneriDenetle(aday, 'aday').length) return null;
+  const kategoriler = (sayfa.categories ?? []).map((c) => c?.title);
+  return {
+    ...aday,
+    baslik: sayfa.title,
+    indir,
+    kalite: KALITE_KATEGORILERI.some((k) => kategoriler.includes(k)),
+    zaman: String(b.timestamp ?? ''),
+    piksel: (b.width ?? 0) * (b.height ?? 0),
+  };
+}
+
+/** Tercih sırası: kalite etiketi, sonra yeni, sonra büyük; eşitlikte başlık (kararlı). */
+export function adaySirala(adaylar) {
+  return [...adaylar].sort(
+    (a, b) => Number(b.kalite) - Number(a.kalite) || b.zaman.localeCompare(a.zaman) || b.piksel - a.piksel || a.baslik.localeCompare(b.baslik),
+  );
+}
+
+const bekleVarsayilan = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Commons API çağrısı: User-Agent'lı, sıralı, aralıklı; 429/503'te bir kez bekleyip yeniden dener. */
+export async function commonsJson(url, { fetchFn = fetch, bekle = bekleVarsayilan } = {}) {
+  for (let deneme = 1; ; deneme++) {
+    await bekle(ISTEK_ARASI_MS);
+    const cevap = await fetchFn(url, { headers: { 'user-agent': KULLANICI_AJANI } });
+    if (cevap.ok) return cevap.json();
+    if (deneme >= 2 || ![429, 503].includes(cevap.status)) throw new Error(`Commons API ${cevap.status}`);
+    await bekle(5000);
+  }
+}
+
+/** Başlıkların bilgisi (50'şerli) → değerlendirilmiş adaylar (Map başlık → aday). */
+export async function adayBilgisi(basliklar, secenek = {}) {
+  const sonuc = new Map();
+  const tekil = [...new Set(basliklar)];
+  for (let i = 0; i < tekil.length; i += 50) {
+    const j = await commonsJson(bilgiAdresi(tekil.slice(i, i + 50)), secenek);
+    for (const sayfa of j?.query?.pages ?? []) {
+      const a = adayDegerlendir(sayfa);
+      if (a) sonuc.set(sayfa.title, a);
+    }
+  }
+  return sonuc;
+}
+
+/**
+ * Yer başına aday havuzu (en çok HAVUZ, sıralı). `konumlar`: OSM kimliği → {lat, lng} (`osmKonumlariOku`). Konumu olmayan
+ * yer yalnız adla aranır. Döner [{sira, ad, osm, adaylar[]}].
+ */
+export async function adaylariBul(yerler, { il, konumlar = new Map(), ...secenek }) {
+  const sonuc = [];
+  for (const yer of yerler) {
+    const basliklar = [];
+    const konum = yer.osm ? konumlar.get(yer.osm) : null;
+    if (konum) basliklar.push(...basliklariAl(await commonsJson(geoAramaAdresi(konum), secenek)));
+    basliklar.push(...basliklariAl(await commonsJson(adAramaAdresi(yer.ad, il), secenek)));
+    const bilgi = basliklar.length ? await adayBilgisi(basliklar, secenek) : new Map();
+    sonuc.push({ ...yer, adaylar: adaySirala([...bilgi.values()]).slice(0, HAVUZ) });
+  }
+  return sonuc;
+}
+
+/** Adım (a) → (c) arası liste: yalnız başlıklar (hat bilgiyi Commons'tan yeniden alır, dosyaya güvenmez). */
+export function manifest(il, bulunan, inenBasliklar) {
+  return {
+    il_slug: il,
+    yerler: bulunan.map((y) => ({ sira: y.sira, ad: y.ad, osm: y.osm, basliklar: y.adaylar.map((a) => a.baslik).filter((t) => inenBasliklar.has(t)) })),
+  };
+}
+
+/** Adım (c): listenin biçimi; bozuksa hata metni. */
+export function manifestDenetle(m, il) {
+  if (!m || typeof m !== 'object' || m.il_slug !== il || !Array.isArray(m.yerler)) return 'aday listesi bu ile ait değil ya da bozuk';
+  for (const y of m.yerler) {
+    if (!y || typeof y.ad !== 'string' || !Array.isArray(y.basliklar) || y.basliklar.length > HAVUZ) return 'aday listesinde bozuk yer';
+    if (y.osm !== null && typeof y.osm !== 'string') return 'aday listesinde bozuk OSM kimliği';
+    if (y.basliklar.some((t) => typeof t !== 'string' || !/^File:.+\.(jpe?g|png|webp)$/i.test(t))) return 'aday listesinde bozuk başlık';
+  }
+  return null;
+}
+
+const adAnahtari = (ad) => String(ad ?? '').trim().toLocaleLowerCase('tr-TR');
+
+/**
+ * Veritabanı durumuyla seçim (`icerik_yer_foto_durumu`): yer OSM'le, yoksa adla eşlenir. Eşleşmeyen, fotoğrafı ya da
+ * bekleyen adayı olan yer atlanır; bilinen (bekleyen, onaylı ya da reddedilmiş) dosya yeniden önerilmez; en çok 3.
+ * Döner [{sira, ad, osm, durum: 'secildi'|'eslesmedi'|'fotolu'|'bekliyor'|'aday-yok', oneriler[]}].
+ */
+export function secim(il, yerAdaylari, durum) {
+  return yerAdaylari.map((y) => {
+    const d = (y.osm && durum.find((x) => x.osm === y.osm)) || durum.find((x) => adAnahtari(x.ad) === adAnahtari(y.ad));
+    const temel = { sira: y.sira, ad: y.ad, osm: y.osm, oneriler: [] };
+    if (!d) return { ...temel, durum: 'eslesmedi' };
+    if (d.fotolu) return { ...temel, durum: 'fotolu' };
+    if (Number(d.bekleyen) > 0) return { ...temel, durum: 'bekliyor' };
+    const bilinen = new Set(d.bilinen ?? []);
+    const oneriler = y.adaylar
+      .filter((a) => !bilinen.has(a.kaynak_url))
+      .slice(0, EN_COK_ADAY)
+      .map((a, i) => ({ ...a, sira: i + 1, yol: yerFotoYolu(il, a.kaynak_url) }));
+    return { ...temel, durum: oneriler.length ? 'secildi' : 'aday-yok', oneriler };
+  });
+}
+
+/** Veritabanına giden veri (`icerik_yer_foto_onerisi_yaz`): yalnız kovaya konan adaylar. */
+export function yazimVerisi(il, yerler) {
+  return {
+    il_slug: il,
+    yerler: yerler
+      .filter((y) => y.oneriler.length)
+      .map((y) => ({
+        osm: y.osm,
+        ad: y.ad,
+        oneriler: y.oneriler.map(({ sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif }) => ({ sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif })),
+      })),
+  };
+}

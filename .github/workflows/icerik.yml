@@ -8,20 +8,24 @@ on:
   workflow_dispatch:
     inputs:
       islem:
-        description: sehirler · il (il önerileri listesi, #401) · osm · osm-esle (#205 KK3, mevcut satırlar OSM'e) · arastir · yukle · kapak-oneri (#882, yalnız kapak önerileri) · kontrol · sil · temizle · kesfet-olc (Keşfet ölçümü, yalnız sayı)
+        description: sehirler · il (il önerileri listesi, #401) · osm · osm-esle (#205 KK3, mevcut satırlar OSM'e) · arastir · yukle · kapak-oneri (#882, yalnız kapak önerileri) · kontrol · sil · temizle · kesfet-olc (Keşfet ölçümü, yalnız sayı) · yer-foto-oneri (#1318, il önerilerine Commons fotoğraf adayı)
         required: true
         type: choice
-        options: [sehirler, il, osm, osm-esle, arastir, yukle, kapak-oneri, kontrol, sil, temizle, kesfet-olc]
+        options: [sehirler, il, osm, osm-esle, arastir, yukle, kapak-oneri, kontrol, sil, temizle, kesfet-olc, yer-foto-oneri]
       dosya:
-        description: 'yukle: plan dosyası (icerik/geziler/<slug>.json) · il: icerik/iller/<il>.json · kapak-oneri: icerik/geziler/<slug>.json ya da icerik/kapaklar/<slug>.json; ref olarak içerik dalını seç'
+        description: 'yukle: plan dosyası (icerik/geziler/<slug>.json) · il ve yer-foto-oneri: icerik/iller/<il>.json · kapak-oneri: icerik/geziler/<slug>.json ya da icerik/kapaklar/<slug>.json; ref olarak içerik dalını seç'
         required: false
         type: string
       istek:
         description: 'osm: JSON (sehir, yaricap_m, acik_anahtar) · arastir: JSON (sehir, kimlik, puan, acik_anahtar) · kontrol/sil: slug · yukle: {"yeniden": true} · temizle: run id ya da hepsi · kesfet-olc: {"yaricaplar": [1000, 3000]}'
         required: false
         type: string
+      kategori:
+        description: 'yer-foto-oneri: virgüllü il kategorileri (boşsa doga,manzara)'
+        required: false
+        type: string
       kuru:
-        description: 'yukle/il/sil/osm-esle/kapak-oneri: her şeyi dener, yazmaz · sehirler: kimliği eksik şehirleri yalnız listeler (doldurmak için false)'
+        description: 'yer-foto-oneri: yalnız aday sayısını yazar · yukle/il/sil/osm-esle/kapak-oneri: her şeyi dener, yazmaz · sehirler: kimliği eksik şehirleri yalnız listeler (doldurmak için false)'
         default: true
         type: boolean
 
@@ -70,10 +74,20 @@ jobs:
           DOSYA: ${{ inputs.dosya }}
           KAPAK_DIZIN: ${{ runner.temp }}/kapak
         run: node scripts/icerik/kapak-indir.mjs
+      # #1318: yer fotoğrafı adayları aynı üç adımla. (a) Commons'ta arar (OSM konumuna ≤ 300 m ve adla), lisansı uygun
+      # olanları indirir; (b) ≤ 1200 px WebP; (c) Hat bilgiyi Commons'tan yeniden alır, yer başına en çok 3'ünü kovaya koyar.
+      - name: Yer fotoğrafı · ara ve indir (secret yok)
+        if: inputs.islem == 'yer-foto-oneri' && !inputs.kuru
+        env:
+          DOSYA: ${{ inputs.dosya }}
+          KATEGORI: ${{ inputs.kategori }}
+          KAPAK_DIZIN: ${{ runner.temp }}/kapak
+        run: node scripts/icerik/yer-foto-indir.mjs
       - name: Kapak önerisi · WebP'ye çevir (secret yok, ayrı kullanıcı)
-        if: (inputs.islem == 'yukle' || inputs.islem == 'kapak-oneri') && !inputs.kuru
+        if: (inputs.islem == 'yukle' || inputs.islem == 'kapak-oneri' || inputs.islem == 'yer-foto-oneri') && !inputs.kuru
         env:
           KAPAK_DIZIN: ${{ runner.temp }}/kapak
+          KENAR: ${{ inputs.islem == 'yer-foto-oneri' && '1200' || '1600' }}
         run: |
           # nobody ev dizinine erişemeyebilir: işlenecek her şey /tmp altında, okunur; çıktı yalnız nobody'nin dizininde.
           ISLE=$(mktemp -d /tmp/kapak-isle.XXXXXX) && chmod 755 "$ISLE"
@@ -81,7 +95,7 @@ jobs:
           (cd "$ISLE" && npm ci --ignore-scripts --omit=dev --no-audit --no-fund > /dev/null)
           mkdir -p "$ISLE/ham" "$ISLE/webp" && cp -r "$KAPAK_DIZIN/ham/." "$ISLE/ham/" 2>/dev/null || true
           chmod -R a+rX "$ISLE" && sudo chown nobody "$ISLE/webp"
-          sudo -u nobody env -i PATH="$PATH" "$(command -v node)" "$ISLE/gorsel-isle.cjs" "$ISLE" "$ISLE/ham" "$ISLE/webp"
+          sudo -u nobody env -i PATH="$PATH" "$(command -v node)" "$ISLE/gorsel-isle.cjs" "$ISLE" "$ISLE/ham" "$ISLE/webp" "$KENAR"
           # #891 KK5: tek pkill, o anda çatallanan bir süreci kaçırabilir; birkaç kez öldürülür, hâlâ süreç varsa adım düşer
           # (sonraki secret'lı adım çalışmasın).
           for i in 1 2 3 4 5; do
@@ -101,6 +115,7 @@ jobs:
           ISLEM: ${{ inputs.islem }}
           DOSYA: ${{ inputs.dosya }}
           ISTEK: ${{ inputs.istek }}
+          KATEGORI: ${{ inputs.kategori }}
           KURU: ${{ inputs.kuru }}
           CIKTI: ${{ runner.temp }}/sonuc.enc
           KAPAK_DIZIN: ${{ runner.temp }}/kapak

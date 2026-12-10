@@ -9795,4 +9795,128 @@ reset role;
 delete from public.trips where id = :'b_trip';
 delete from auth.users where id in (:BS, :BU, :BV, :BN);
 
+-- ---------------------------------------------------------------- #1318 KK2: il önerisi fotoğraf adayları (yalnız admin yazar; uygulama yalnız onaylıyı okur)
+\set U1318 '''13180000-0000-4000-8000-000000000001'''
+insert into auth.users (id, is_anonymous) values (:U1318, false);
+insert into public.il_listeleri (il_slug, il, yayinda) values ('foto-1318', 'Foto İli', true);
+insert into public.il_oneriler (id, il_slug, sira, ad, kategori, osm) values
+  ('13180000-0000-4000-8000-000000000011', 'foto-1318', 1, 'Göl Kıyısı', 'doga', 'way/1318'),
+  ('13180000-0000-4000-8000-000000000012', 'foto-1318', 2, 'Seyir Terası', 'manzara', null);
+-- Hat (postgres) yazar: OSM'le ve adla eşler; eşleşmeyen sayılır; aynı dosya ikinci kez eklenmez; bekleyeni olan yer atlanır.
+do $$
+declare
+  a constant jsonb := '{"sira": 1, "yol": "yer/foto-1318/0123456789abcdef01234567.webp", "kaynak": "commons",
+    "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/G.jpg", "sayfa_url": "https://commons.wikimedia.org/wiki/File:G.jpg",
+    "lisans": "CC BY-SA 4.0", "yazar": "Ayşe Y.", "atif": "Foto: Ayşe Y. · CC BY-SA 4.0"}';
+  b constant jsonb := '{"sira": 2, "yol": "yer/foto-1318/89abcdef0123456789abcdef.webp", "kaynak": "commons",
+    "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/c/cd/H.jpg", "sayfa_url": "https://commons.wikimedia.org/wiki/File:H.jpg",
+    "lisans": "CC0", "yazar": "Can D.", "atif": "Foto: Can D. · CC0"}';
+  r jsonb;
+begin
+  r := public.icerik_yer_foto_onerisi_yaz(jsonb_build_object('il_slug', 'foto-1318', 'yerler', jsonb_build_array(
+    jsonb_build_object('osm', 'way/1318', 'ad', 'Başka ad', 'oneriler', jsonb_build_array(a, b)),
+    jsonb_build_object('ad', '  seyir terası ', 'oneriler', jsonb_build_array(a || '{"yol": "yer/foto-1318/aaaaaaaaaaaaaaaaaaaaaaaa.webp"}')),
+    jsonb_build_object('ad', 'Olmayan Yer', 'oneriler', jsonb_build_array(a)))));
+  assert r = '{"eklenen": 3, "var_olan": 0, "eslesmeyen": 1, "atlanan": 0}', '#1318 KK2: OSM ve adla eşler ' || r::text;
+  r := public.icerik_yer_foto_onerisi_yaz(jsonb_build_object('il_slug', 'foto-1318', 'yerler', jsonb_build_array(
+    jsonb_build_object('osm', 'way/1318', 'ad', 'Göl Kıyısı', 'oneriler', jsonb_build_array(a)))));
+  assert r ->> 'atlanan' = '1' and r ->> 'eklenen' = '0', '#1318 KK2: bekleyeni olan yer yeni aday almaz ' || r::text;
+  assert jsonb_array_length(public.icerik_yer_foto_durumu('foto-1318') -> 0 -> 'bilinen') = 2, '#1318 KK1: hat bilinen dosyaları görür';
+  assert (public.icerik_yer_foto_durumu('foto-1318') -> 0 ->> 'bekleyen') = '2', '#1318 KK1: bekleyen sayısı';
+end $$;
+select pg_temp.hata_bekle($$select public.icerik_yer_foto_onerisi_yaz('{"il_slug": "foto-1318", "yerler": [{"ad": "Göl Kıyısı", "oneriler": [{},{},{},{}]}]}')$$, '22023');
+-- NC/ND lisans, Google adresi, yanlış yol reddedilir (tablo kısıtı); Google ya da başka sunucudan fotoğraf öneri satırına yazılamaz.
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('13180000-0000-4000-8000-000000000012', 1, 'yer/foto-1318/bbbbbbbbbbbbbbbbbbbbbbbb.webp', 'commons',
+  'https://upload.wikimedia.org/x.jpg', 'https://commons.wikimedia.org/wiki/File:X.jpg', 'CC BY-NC 4.0', 'Y', 'Foto: Y')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('13180000-0000-4000-8000-000000000012', 1, 'yer/foto-1318/bbbbbbbbbbbbbbbbbbbbbbbb.webp', 'commons',
+  'https://lh3.googleusercontent.com/p/x', 'https://commons.wikimedia.org/wiki/File:X.jpg', 'CC0', 'Y', 'Foto: Y')$$, '23514');
+select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
+  values ('13180000-0000-4000-8000-000000000012', 1, 'gezi/foto-1318/bbbbbbbbbbbbbbbbbbbbbbbb.webp', 'commons',
+  'https://upload.wikimedia.org/x.jpg', 'https://commons.wikimedia.org/wiki/File:X.jpg', 'CC0', 'Y', 'Foto: Y')$$, '23514');
+select pg_temp.hata_bekle($$update public.il_oneriler set foto_url = 'https://lh3.googleusercontent.com/p/x',
+  foto_atif = '{"yazar": "Y", "lisans": "CC0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:X.jpg"}' where il_slug = 'foto-1318'$$, '23514');
+select pg_temp.hata_bekle($$update public.il_oneriler set foto_url = 'https://upload.wikimedia.org/wikipedia/commons/a/ab/G.jpg'
+  where il_slug = 'foto-1318'$$, '23514');
+-- Anon: aday tablosunu okuyamaz; fonksiyonları çağıramaz; öneri satırında fotoğraf yok.
+set role anon;
+select pg_temp.hata_bekle($$select count(*) from public.yer_foto_onerileri$$, '42501');
+select pg_temp.hata_bekle($$select public.yer_foto_onayla(gen_random_uuid(), 'x')$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_yer_foto_onerisi_yaz('{}')$$, '42501');
+select pg_temp.hata_bekle($$select public.icerik_yer_foto_durumu('foto-1318')$$, '42501');
+do $$ begin
+  assert (select count(*) from public.il_oneriler where il_slug = 'foto-1318' and foto_url is null) = 2, '#1318 KK2: onaysız aday uygulamaya görünmez';
+end $$;
+reset role;
+-- Sıradan hesap: aday görmez, yazamaz, onaylayamaz, öneri satırına fotoğraf yazamaz.
+set role authenticated;
+select pg_temp.as_user(:U1318);
+do $$ declare n integer; begin
+  assert (select count(*) from public.yer_foto_onerileri) = 0, '#1318 KK2: sıradan hesap aday görmez';
+  update public.yer_foto_onerileri set durum = 'onaylandi';
+  update public.il_oneriler set foto_url = 'https://upload.wikimedia.org/wikipedia/commons/a/ab/G.jpg',
+    foto_atif = '{"yazar": "Y", "lisans": "CC0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:G.jpg"}' where il_slug = 'foto-1318';
+  get diagnostics n = row_count;
+  assert n = 0, '#1318 KK2: sıradan hesap öneri satırına fotoğraf yazamaz';
+end $$;
+select pg_temp.hata_bekle(format($$select public.yer_foto_onayla(%L, 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/yer/foto-1318/0123456789abcdef01234567.webp')$$,
+  '00000000-0000-0000-0000-000000000000'), '42501');
+reset role;
+do $$ begin
+  assert (select count(*) from public.yer_foto_onerileri y join public.il_oneriler o on o.id = y.oneri_id
+          where o.il_slug = 'foto-1318' and y.durum = 'bekliyor') = 3, '#1318 KK2: sıradan hesap durumu değiştiremez';
+end $$;
+-- Admin: görür; başka adresle onaylanamaz; onaylayınca fotoğraf + atıf öneri satırına yazılır, aynı yerin diğer adayı reddedilir.
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$ begin
+  assert (select count(*) from public.yer_foto_onerileri y join public.il_oneriler o on o.id = y.oneri_id where o.il_slug = 'foto-1318') = 3,
+    '#1318 KK3: admin adayları görür';
+end $$;
+select pg_temp.hata_bekle($$select public.icerik_yer_foto_onerisi_yaz('{}')$$, '42501');
+select set_config('request.jwt.claims', (current_setting('request.jwt.claims')::jsonb || '{"iss": "https://xwqeobelyeuzoxyuvauw.supabase.co/auth/v1"}')::text, false);
+select pg_temp.hata_bekle($$select public.yer_foto_onayla((select y.id from public.yer_foto_onerileri y where y.yol = 'yer/foto-1318/0123456789abcdef01234567.webp'),
+  'https://baska.supabase.co/storage/v1/object/public/icerik/kapak/oneri/yer/foto-1318/0123456789abcdef01234567.webp')$$, '22023');
+select pg_temp.hata_bekle($$select public.yer_foto_onayla((select y.id from public.yer_foto_onerileri y where y.yol = 'yer/foto-1318/0123456789abcdef01234567.webp'),
+  'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/yer/foto-1318/89abcdef0123456789abcdef.webp')$$, '22023');
+select public.yer_foto_onayla((select y.id from public.yer_foto_onerileri y where y.yol = 'yer/foto-1318/0123456789abcdef01234567.webp'),
+  'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/yer/foto-1318/0123456789abcdef01234567.webp');
+-- KK3 "Hepsini reddet": yerin bekleyen adayları reddedilir.
+update public.yer_foto_onerileri set durum = 'reddedildi' where oneri_id = '13180000-0000-4000-8000-000000000012' and durum = 'bekliyor';
+reset role;
+do $$ declare r jsonb; begin
+  assert (select foto_url like '%/icerik/kapak/oneri/yer/foto-1318/0123456789abcdef01234567.webp'
+            and foto_atif = '{"yazar": "Ayşe Y.", "lisans": "CC BY-SA 4.0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:G.jpg"}'
+          from public.il_oneriler where id = '13180000-0000-4000-8000-000000000011'), '#1318 KK3: onaylanan aday fotoğraf ve atıf olur';
+  assert (select durum = 'reddedildi' and karar_at is not null from public.yer_foto_onerileri where yol = 'yer/foto-1318/89abcdef0123456789abcdef.webp'),
+    '#1318 KK3: aynı yerin diğer adayı reddedilir';
+  assert (select durum = 'reddedildi' from public.yer_foto_onerileri where oneri_id = '13180000-0000-4000-8000-000000000012'), '#1318 KK3: hepsini reddet';
+  -- Fotoğraflı yer yeni aday almaz; reddedilen dosya geri gelmez, yeni dosya gelir (yeni aday ara).
+  r := public.icerik_yer_foto_onerisi_yaz(jsonb_build_object('il_slug', 'foto-1318', 'yerler', jsonb_build_array(
+    jsonb_build_object('osm', 'way/1318', 'ad', 'Göl Kıyısı', 'oneriler', '[{"sira": 1, "yol": "yer/foto-1318/cccccccccccccccccccccccc.webp", "kaynak": "commons",
+      "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/e/ef/Y.jpg", "sayfa_url": "https://commons.wikimedia.org/wiki/File:Y.jpg",
+      "lisans": "CC0", "yazar": "Y", "atif": "Foto: Y · CC0"}]'::jsonb),
+    jsonb_build_object('ad', 'Seyir Terası', 'oneriler', '[{"sira": 1, "yol": "yer/foto-1318/aaaaaaaaaaaaaaaaaaaaaaaa.webp", "kaynak": "commons",
+      "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/G.jpg", "sayfa_url": "https://commons.wikimedia.org/wiki/File:G.jpg",
+      "lisans": "CC BY-SA 4.0", "yazar": "Ayşe Y.", "atif": "Foto: Ayşe Y. · CC BY-SA 4.0"}, {"sira": 2, "yol": "yer/foto-1318/dddddddddddddddddddddddd.webp", "kaynak": "commons",
+      "kaynak_url": "https://upload.wikimedia.org/wikipedia/commons/1/12/Z.jpg", "sayfa_url": "https://commons.wikimedia.org/wiki/File:Z.jpg",
+      "lisans": "CC0", "yazar": "Z", "atif": "Foto: Z · CC0"}]'::jsonb))));
+  assert r = '{"eklenen": 1, "var_olan": 1, "eslesmeyen": 0, "atlanan": 1}', '#1318 KK3: reddedilen geri gelmez, yeni aday gelir ' || r::text;
+end $$;
+-- Uygulama (anon) yayındaki listede yalnız onaylı fotoğrafı okur.
+set role anon;
+do $$ begin
+  assert (select foto_url is not null and foto_atif ->> 'lisans' = 'CC BY-SA 4.0' from public.il_oneriler where id = '13180000-0000-4000-8000-000000000011'),
+    '#1318 KK2: uygulama onaylı fotoğrafı ve atfı okur';
+  assert (select foto_url is null from public.il_oneriler where id = '13180000-0000-4000-8000-000000000012'), '#1318 KK2: onaysız yerde fotoğraf yok';
+end $$;
+reset role;
+-- Öneri silinince adayları da gider.
+delete from public.il_listeleri where il_slug = 'foto-1318';
+delete from auth.users where id = :U1318;
+do $$ begin
+  assert not exists (select 1 from public.yer_foto_onerileri where yol like 'yer/foto-1318/%'), '#1318: öneri silinince adayları gider';
+end $$;
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

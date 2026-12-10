@@ -1,5 +1,5 @@
 // İçerik hattı (docs/07): .github/workflows/icerik.yml'in çalıştırdığı işlemler — sehirler, il (#401 il önerileri), osm, osm-esle (#205 KK3), arastir,
-// yukle, kontrol, sil, kesfet-olc (#190: Keşfet · Turistik isteğinin ölçümü, yalnız sayı). #197: `sehirler` kimliği (Google kimliği, saat dilimi,
+// yukle, kontrol, sil, kesfet-olc (#190: Keşfet · Turistik isteğinin ölçümü, yalnız sayı), yer-foto-oneri (#1318: il önerilerine Commons fotoğraf adayı). #197: `sehirler` kimliği (Google kimliği, saat dilimi,
 // ülke kodu) eksik şehirleri bir kez doldurur (KURU=false); yeni şehirli yükleme kendi şehrini doldurur.
 // Ortam: ISLEM, DOSYA, ISTEK, KURU, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, YONETIM_URL, CIKTI (osm, arastir), GITHUB_RUN_ID;
 // yerel deneme için SUPABASE_API_URL ve SUPABASE_URL.
@@ -46,6 +46,7 @@ import { OsmOkumaHatasi, osmKonumlariOku, yuklemeKonumlari } from './konum.mjs';
 import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs';
 import { sehirKimligiCoz as sehirKimligiCozGoogle } from './sehir.mjs';
 import { derAl, sifrele } from './sifre.mjs';
+import { adayBilgisi, adaylariBul, adaySirala, HAVUZ, hedefYerler, kategorileriAl, manifestDenetle, secim, yazimVerisi } from './yerFoto.mjs';
 
 const ortam = process.env;
 const REF = ortam.SUPABASE_PROJECT_REF ?? '';
@@ -899,7 +900,111 @@ async function ilYukle() {
   await ozet([`### ${KURU ? 'Kuru il yüklemesi' : 'İl yüklemesi'}`, ...satir.map((x) => `- ${x}`), ...uyarilar.map((u) => `- UYARI: ${u}`)]);
 }
 
-const ISLEMLER = { sehirler, osm, 'osm-esle': osmEsle, arastir, yukle, 'kapak-oneri': kapakOneri, il: ilYukle, kontrol: () => kontrol(), sil, 'kesfet-olc': kesfetOlc };
+/**
+ * #1318 KK1 · adım (c): il önerilerinin fotoğraf adayları. Adım (a) `yer-foto-indir.mjs` (secret'sız) adayları bulup
+ * indirdi, (b) `gorsel-isle.cjs` ≤ 1200 px WebP yaptı. Burada aday bilgisi Commons'tan YENİDEN alınır (adım a'nın listesinden
+ * yalnız başlıklar kullanılır), veritabanı durumuyla (`icerik_yer_foto_durumu`) bilinen dosyalar ve fotoğraflı ya da
+ * bekleyen adaylı yerler atlanır, yer başına en çok 3 WebP ÖZEL `kapak-aday` kovasına konur ve satırlar yazılır.
+ * KURU: yalnız aday sayısı (Commons'ta arar; indirmez, kovaya ve veritabanına gitmez). Loga yalnız il slug'ı, sıra, lisans
+ * kısa adı ve sayı yazılır.
+ */
+async function yerFotoOneri() {
+  const dosya = (ortam.DOSYA ?? '').trim();
+  if (!/^icerik\/iller\/[a-z0-9-]{2,60}\.json$/.test(dosya)) throw new HatHatasi('dosya: icerik/iller/<il>.json olmalı');
+  const { kategoriler, hata } = kategorileriAl(ortam.KATEGORI);
+  if (hata) throw new HatHatasi(hata);
+  const veri = JSON.parse(await readFile(dosya, 'utf8'));
+  const il = path.basename(dosya, '.json');
+  if (veri?.slug !== il) throw new HatHatasi('il dosyasının slug alanı dosya adıyla aynı olmalı');
+  const yerler = hedefYerler(veri, kategoriler);
+  const baslik = `${KURU ? 'Kuru yer fotoğrafı' : 'Yer fotoğrafı'} · ${il}`;
+
+  if (KURU) {
+    let konumlar = new Map();
+    try {
+      konumlar = await osmKonumlariOku(ilOsmIdleri({ oneriler: yerler }));
+    } catch {
+      // OSM düşerse yalnız adla aranır.
+    }
+    const bulunan = await adaylariBul(yerler, { il: veri.il, konumlar });
+    const satir = [
+      `KURU: ${yerler.length} yer (${kategoriler.join(', ')}) · ${bulunan.filter((y) => y.adaylar.length).length} yerde aday var · indirilmedi, yazılmadı`,
+      ...bulunan.map((y) => `sıra ${y.sira}: ${Math.min(y.adaylar.length, 3)} aday${y.adaylar.length > 3 ? ` (havuz ${y.adaylar.length})` : ''}`),
+    ];
+    duyuru('notice', baslik, satir);
+    await ozet([`### ${baslik}`, ...satir.map((x) => `- ${x}`)]);
+    return;
+  }
+
+  const dizin = ortam.KAPAK_DIZIN;
+  if (!dizin) throw new HatHatasi('KAPAK_DIZIN yok (indirme ve çevirme adımları çalışmadı)');
+  let liste;
+  try {
+    liste = JSON.parse(await readFile(path.join(dizin, 'yer-foto.json'), 'utf8'));
+  } catch {
+    throw new HatHatasi('aday listesi yok (indirme adımı çalışmadı)');
+  }
+  const bozuk = manifestDenetle(liste, il);
+  if (bozuk) throw new HatHatasi(bozuk);
+  // Yalnız dosyadaki yerler (adım a'nın listesi il dosyasıyla aynı olmalı).
+  const istenen = liste.yerler.filter((y) => yerler.some((h) => h.ad === y.ad && h.osm === y.osm));
+  let bilgi;
+  try {
+    bilgi = await adayBilgisi(istenen.flatMap((y) => y.basliklar));
+  } catch (e) {
+    throw new HatHatasi(`Commons bilgisi alınamadı (${e.message.slice(0, 120)})`);
+  }
+  const yerAdaylari = istenen.map((y) => ({ ...y, adaylar: adaySirala(y.basliklar.map((t) => bilgi.get(t)).filter(Boolean)).slice(0, HAVUZ) }));
+  const durum = jsonAl((await sql(`select public.icerik_yer_foto_durumu('${il}') as r`))[0].r);
+  const secilen = secim(il, yerAdaylari, durum);
+  const anahtar = await servisAnahtari();
+  const sorun = [];
+  for (const y of secilen) {
+    const konan = [];
+    for (const o of y.oneriler) {
+      try {
+        let webp;
+        try {
+          webp = await readFile(path.join(dizin, 'webp', `${dosyaAdi(o.yol)}.webp`));
+        } catch {
+          throw new Error('indirilemedi ya da çevrilemedi');
+        }
+        if (!webpGecerli(webp)) throw new Error("WebP değil ya da 5 MB'tan büyük");
+        const koy = await fetch(`${PROJE_URL}/storage/v1/object/${ADAY_KOVA}/${o.yol}`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${anahtar}`, apikey: anahtar, 'content-type': 'image/webp', 'x-upsert': 'true' },
+          body: webp,
+        });
+        if (!koy.ok) throw new Error(`kova ${koy.status}`);
+        konan.push(o);
+      } catch (e) {
+        sorun.push(`sıra ${y.sira} aday ${o.sira}: ${e.message}`);
+      }
+    }
+    // Kovaya konamayan aday yazılmaz; sıra 1'den ardışık kalır.
+    y.oneriler = konan.map((o, i) => ({ ...o, sira: i + 1 }));
+  }
+  const yazim = yazimVerisi(il, secilen);
+  let r = { eklenen: 0, var_olan: 0, eslesmeyen: 0, atlanan: 0 };
+  if (yazim.yerler.length) {
+    const metin = JSON.stringify(yazim);
+    const e = dolarEtiketi(metin);
+    r = jsonAl((await sql(`select public.icerik_yer_foto_onerisi_yaz(${e}${metin}${e}::jsonb) as r`))[0].r);
+  }
+  const say = (d) => secilen.filter((y) => y.durum === d).length;
+  const adaysiz = secilen.filter((y) => y.durum === 'aday-yok' || (y.durum === 'secildi' && !y.oneriler.length));
+  const satir = [
+    `${yerler.length} yer (${kategoriler.join(', ')}) · ${r.eklenen} yeni aday · ${r.var_olan} zaten vardı`,
+    `atlanan: ${say('fotolu')} fotoğraflı · ${say('bekliyor')} bekleyen adaylı · ${say('eslesmedi') + (r.eslesmeyen ?? 0)} listede eşleşmedi`,
+    ...secilen.filter((y) => y.oneriler.length).map((y) => `sıra ${y.sira}: ${y.oneriler.length} aday (${y.oneriler.map((o) => o.lisans).join(', ')})`),
+    ...(adaysiz.length ? [`adayı çıkmayan: sıra ${adaysiz.map((y) => y.sira).join(', ')}`] : []),
+    `BO: ${YONETIM_URL}/yonetim/il-onerileri?il=${il}`,
+  ];
+  duyuru(sorun.length ? 'warning' : 'notice', baslik, [...satir, ...sorun]);
+  await ozet([`### ${baslik}`, ...satir.map((x) => `- ${x}`), ...sorun.map((x) => `- UYARI: ${x}`)]);
+}
+
+const ISLEMLER = { sehirler, osm, 'osm-esle': osmEsle, arastir, yukle, 'kapak-oneri': kapakOneri, il: ilYukle, kontrol: () => kontrol(), sil, 'kesfet-olc': kesfetOlc, 'yer-foto-oneri': yerFotoOneri };
 
 if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href) {
   const is = ISLEMLER[ortam.ISLEM];

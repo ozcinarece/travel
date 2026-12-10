@@ -17,10 +17,10 @@ const IMZA_SURESI = 60 * 60;
  * Önizleme adresleri imzalı: her sorgu yeni imza (yeni adres) üretir, adres değişince kart önizlemeyi yeniden yükler ve
  * Onayla o sırada kapanır. Bu yüzden pencereye dönünce yenilenmez ve imza süresinden kısa bir süre taze sayılır.
  */
-const IMZALI_SORGU = { staleTime: 50 * 60 * 1000, refetchOnWindowFocus: false } as const;
+export const IMZALI_SORGU = { staleTime: 50 * 60 * 1000, refetchOnWindowFocus: false } as const;
 
 /** Bekleyen önerilerin önizleme adresleri (özel kova, 1 saatlik imzalı adres). Yol → adres. */
-async function imzaliAdresler(yollar: string[]): Promise<Record<string, string>> {
+export async function imzaliAdresler(yollar: string[]): Promise<Record<string, string>> {
   if (!yollar.length) return {};
   const data = await hataVer(supabase.storage.from(ADAY_KOVA).createSignedUrls(yollar, IMZA_SURESI));
   return Object.fromEntries((data ?? []).flatMap((d) => (d.path && d.signedUrl ? [[d.path, d.signedUrl]] : [])));
