@@ -128,6 +128,31 @@ export function gittiMetni(adlar: readonly string[]): string {
   return t('davet.gonderildi.gitti', { adlar: liste });
 }
 
+/** #608 KK4: "Deniz ile Kaan" (kanvas `Davet_v2_Gonderildi`); üç ve daha çok adda "Deniz, Kaan ve Ece". */
+function ileListesi(adlar: readonly string[]): string {
+  if (adlar.length <= 1) return adlar[0] ?? '';
+  if (adlar.length === 2) return `${adlar[0]} ${t('davet.gonderildi.ozet.ile')} ${adlar[1]}`;
+  return `${adlar.slice(0, -1).join(', ')} ${t('davet.gonderildi.ve')} ${adlar[adlar.length - 1]}`;
+}
+
+/**
+ * #608 KK4 (kanvas `Davet_v2_Gonderildi`): özet cümlesi duruma göre kurulur — "Mert geliyor, Ayşe gelemiyor. Deniz ile Kaan
+ * henüz cevap vermedi." Kimse cevap vermediyse (herkes bekliyor) bugünkü "{Adlar}'e davet gitti." kalır.
+ */
+export function gonderildiOzeti(kisiler: readonly { ad: string; durum: GosterilenDurum }[]): string {
+  const grup = (d: GosterilenDurum) => kisiler.filter((k) => k.durum === d).map((k) => k.ad.trim()).filter(Boolean);
+  const gelen = grup('katildi');
+  const gelemeyen = grup('reddetti');
+  const bekleyen = grup('bekliyor');
+  if (gelen.length === 0 && gelemeyen.length === 0) return gittiMetni(bekleyen);
+  const cevaplar = [
+    gelen.length ? t('davet.gonderildi.ozet.geliyor', { adlar: ileListesi(gelen) }) : null,
+    gelemeyen.length ? t('davet.gonderildi.ozet.gelemiyor', { adlar: ileListesi(gelemeyen) }) : null,
+  ].filter(Boolean);
+  const ilk = `${cevaplar.join(', ')}.`;
+  return bekleyen.length ? `${ilk} ${t('davet.gonderildi.ozet.bekliyor', { adlar: ileListesi(bekleyen) })}` : ilk;
+}
+
 /**
  * KK5: kişi durumu. Davet linkiyle katılmış kişi (üye) davet satırı hâlâ `bekliyor` olsa da "Katıldı" sayılır.
  */

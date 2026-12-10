@@ -149,10 +149,11 @@ describe('KK5 · DavetGonderildi (Davet_v1_Gonderildi) — #574 bağlayacak', ()
       />,
     );
     expect(ekran.getByText('Urla bağ rotası hazır')).toBeTruthy();
-    expect(ekran.getByText("Mert, Deniz ve Can'a davet gitti.")).toBeTruthy();
+    // #608 KK4: cevap veren varsa özet duruma göre kurulur.
+    expect(ekran.getByText('Deniz geliyor, Can gelemiyor. Mert henüz cevap vermedi.')).toBeTruthy();
     expect(ekran.getByText('Bekliyor')).toBeTruthy();
     expect(ekran.getByText('Katıldı')).toBeTruthy();
-    expect(ekran.getByText('Geri çevirdi')).toBeTruthy();
+    expect(ekran.getByText('Gelemiyor')).toBeTruthy();
     expect(ekran.getByTestId('gonderilen-d').props.accessibilityLabel).toBe('Deniz, Katıldı');
     const git = dugmeStili(ekran.getByTestId('davet-geziye-git'));
     expect(git.height).toBe(52);
