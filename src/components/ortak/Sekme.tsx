@@ -20,8 +20,9 @@ type Props = {
 };
 
 export function Sekme({ baslik, etiket, secili, onPress, boyut = 14, cizgi }: Props) {
+  // #1159 KK5: react-native-web `accessibilityState`'i DOM'a yazmaz; seçim web'de ekran okuyucuya `aria-selected` ile çıkar.
   return (
-    <Pressable accessibilityRole="tab" accessibilityLabel={etiket ?? baslik} accessibilityState={{ selected: secili }} onPress={onPress} style={[s.sekme, secili && s.sekmeSecili, cizgi !== undefined && { borderBottomWidth: cizgi }]}>
+    <Pressable accessibilityRole="tab" accessibilityLabel={etiket ?? baslik} accessibilityState={{ selected: secili }} aria-selected={secili} onPress={onPress} style={[s.sekme, secili && s.sekmeSecili, cizgi !== undefined && { borderBottomWidth: cizgi }]}>
       <Text style={[s.metin, { fontSize: boyut }, secili && s.metinSecili]} numberOfLines={1}>
         {baslik}
       </Text>

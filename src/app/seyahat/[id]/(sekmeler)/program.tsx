@@ -66,7 +66,7 @@ import { bosGunMetni, cagiriyorMetni, hazirTarihSatiri, planHazirCubuklari } fro
 import { planHazirKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { gerekceMetni } from '@/features/sihirbaz/planKur';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
-import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, gunBitisiHesaplaniyor, gundekiDurakSayisi, gunKartSureleri, gunSaatCipi, yuzRengiV13 } from '@/features/plan/genelBakis';
+import { bacakMetniV13, ekleyenYuzu, genelHaritaVerisi, gunBasligiV13, gunDetayiOlayKarari, type GunDetayiOlayi, gunDetayOzeti, gunHaritasiCizgileri, gunKartiAlt, gunKartiOzeti, gunBitisiHesaplaniyor, gundekiDuraklar, gundekiDurakSayisi, gunKartSureleri, gunSaatCipi, yuzRengiV13 } from '@/features/plan/genelBakis';
 import { cekmeceAltSatiri, gezdimEylemi, yarinAltSatiri, yarinHedefi, yolAltSatiri } from '@/features/gezi/durakCekmecesi';
 import { useGeriAlinabilirDurakKaldir } from '@/features/gezi/durakCikar';
 import { useGuneEkle } from '@/features/gezi/bugunEkle';
@@ -451,7 +451,11 @@ function ProgramSekmesi({
   const bitisOtel = seciliUclar.bitis ? { lat: seciliUclar.bitis.lat, lng: seciliUclar.bitis.lng } : null;
   const mekanIle = useMemo(() => new Map(mekanlar.map((m) => [m.id, m])), [mekanlar]);
   const durakIle = useMemo(() => new Map(duraklar.map((d) => [d.place_ref, d])), [duraklar]);
+  // Sıra mantığı (siraDurumu, sıra yazımı, taşı, güne ekle) süzülmemiş listeyle çalışır: yeri henüz gelmemiş durakta `bekle` der.
   const gunDurak = useMemo(() => (gun ? gunDuraklari(gun, duraklar) : []), [gun, duraklar]);
+  // #1159 KK2: gün detayı listesi gün kartıyla aynı süzgeçten (`gundekiDuraklar`, kartın `gundekiDurakSayisi`'yle aynı): yeri
+  // geziden çıkmış durak listede de yok.
+  const gunDetayDurak = useMemo(() => (gun ? gundekiDuraklar(gunDurak, mekanlar, gun.id) : []), [gun, gunDurak, mekanlar]);
   const gunMekanlari = useMemo(() => gunDurak.map((d) => mekanIle.get(d.place_ref)).filter((m): m is Mekan => !!m), [gunDurak, mekanIle]);
 
   // Adlar canlı (PRD §7); günün durakları için saatler (KK5). Tek sorgu: saatli, tüm mekanlar.
@@ -1577,7 +1581,7 @@ function ProgramSekmesi({
   const guneEkleKanca = useGuneEkle(seyahat.id);
   const [aksamEklenenler, setAksamEklenenler] = useState<Set<string>>(() => new Set());
   // #536 inceleme 5: çevrimdışıyken akşam satırlarının + düğmesi pasif (`cevrimdisi` yukarıda, #1261 sıra yeniden denemesiyle ortak).
-  const planSatir = useMemo(() => planSatirlari(gunDurak, mekanIle, satirlar), [gunDurak, mekanIle, satirlar]);
+  const planSatir = useMemo(() => planSatirlari(gunDetayDurak, mekanIle, satirlar), [gunDetayDurak, mekanIle, satirlar]);
   // #1071: "Planı kur"un kapalılık yüzünden bu güne aldığı yerlerin gerekçesi (bu cihazın belleğinde; gün değişince düşer).
   const nedenSurumu = useNedenBuGunSurumu();
   const bilinenAd = (mekanId: string) => {
