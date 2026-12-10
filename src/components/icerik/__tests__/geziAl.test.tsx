@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Alert, StyleSheet } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { kisaTarih, tarihEkle } from '@/lib/takvim';
 import type { GeziDetay, GeziDuragi } from '@/lib/tipler';
@@ -682,8 +682,8 @@ describe('#1095 Seyahatime al: arkadaşla gelişte kime davet gideceği görün�
   it('KK2 · KK4: mevcut seyahat seçiliyken satır yok, tek satır not; aktarımda davet gitmez', async () => {
     mevcutSeyahat();
     ac('t1', { arkadas: 'u1,u2' });
-    expect(await screen.findByText('Ayşe ve Mert’i de çağırmak için')).toBeTruthy();
-    expect(screen.getByText('Yeni seyahat’i seç.')).toBeTruthy();
+    // #1313 KK2: not tek paragraf; bağlantı metne bitişik.
+    expect(await screen.findByText('Ayşe ve Mert’i de çağırmak için Yeni seyahat’i seç.')).toBeTruthy();
     expect(screen.queryByText('Kimlerle?')).toBeNull();
     fireEvent.press(await screen.findByText('3 durağı al'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
@@ -857,11 +857,12 @@ describe('#1112 Seyahatime al küçükleri (#1110 takibi; kanvas 19b · 19d · 1
     mevcutSeyahat();
     ac('t1', { arkadas: 'u1' });
     const baglanti = await screen.findByRole('link', { name: 'Yeni seyahat’i seç' });
-    expect(baglanti.props.hitSlop).toEqual({ top: 8, bottom: 18, left: 4, right: 4 });
+    // #1313 KK1 (karar A): cümle içi bağlantı, `hitSlop` yok (komşu satırlara binmez).
+    expect(baglanti.props.hitSlop).toBeUndefined();
     // Görünüm: bağlantı metni notun geri kalanıyla aynı stil.
-    const stil = (metin: string) => StyleSheet.flatten(screen.getByText(metin).props.style);
-    expect(stil('Yeni seyahat’i seç.')).toEqual(expect.objectContaining({ fontSize: 13, lineHeight: 18 }));
-    expect(stil('Yeni seyahat’i seç.').color).toBe(stil('Ayşe’yi de çağırmak için').color);
+    // #1313: bağlantı paragrafın içinde, kendi stili yok; boyut ve rengi paragraftan (notla aynı) gelir.
+    expect(baglanti.props.style).toBeUndefined();
+    expect(StyleSheet.flatten(screen.getByTestId('mevcut-davet-paragraf').props.style)).toEqual(expect.objectContaining({ fontSize: 13, lineHeight: 18 }));
     expect(screen.queryByText('Kimlerle?')).toBeNull();
     fireEvent.press(baglanti);
     expect(await screen.findByText('Kimlerle?')).toBeTruthy();
@@ -880,5 +881,71 @@ describe('#1112 Seyahatime al küçükleri (#1110 takibi; kanvas 19b · 19d · 1
     fireEvent.press(screen.getByTestId('kimlerle-u1'));
     expect(screen.getByText("Bitince “Eskişehir'de üç gün hazır” açılır.")).toBeTruthy();
     expect(screen.queryByText('Seyahat açılınca davet linkini paylaşırsın.')).toBeNull();
+  });
+});
+
+describe('#1313 #1311 küçükleri (kanvas 19e; karar A)', () => {
+  const ACMA = 'Seyahati aç ve planı al';
+  const acmalar = () => mockDb.rpc.filter((r) => r.ad === 'geziden_seyahat_ac');
+  /** Bir öğenin metni: iç içe `Text` çocukları düz yazıya. */
+  const duzMetin = (d: unknown): string => {
+    if (typeof d === 'string') return d;
+    if (Array.isArray(d)) return d.map(duzMetin).join('');
+    const c = (d as { props?: { children?: unknown } })?.props?.children;
+    return c === undefined ? '' : duzMetin(c);
+  };
+
+  it('KK2: iki adlı notta bağlantı aynı paragrafın içinde, metne bitişik (tek akış); rol ve etiket aynı', async () => {
+    mevcutSeyahat();
+    render(
+      <QueryClientProvider client={(qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }))}>
+        <View style={{ width: 320 }}>
+          <GeziAl gezi={gezi} kimlik={kimlik} ilkHedefId="t1" onKapat={jest.fn()} arkadas="u1,u2" />
+        </View>
+      </QueryClientProvider>,
+    );
+    // Jest yerleşim hesaplamaz: 320 pt istenen örneğin ortamı; tek akışın kanıtı aşağıdaki yapı kontrolleri.
+    const baglanti = await screen.findByRole('link', { name: 'Yeni seyahat’i seç' });
+    const paragraf = screen.getByTestId('mevcut-davet-paragraf');
+    // Bağlantı ayrı bir kutu (Pressable / View) değil, paragraf `Text`'inin içindeki parça: satır sonunda bütün halde inmez.
+    expect(baglanti.type).toBe('Text');
+    expect(paragraf.type).toBe('Text');
+    expect(baglanti.parent?.parent).toBe(paragraf);
+    expect(screen.getByTestId('mevcut-davet-notu').findAll((d) => d.props.accessibilityRole === 'link' && typeof d.type !== 'string')).toHaveLength(1);
+    expect(duzMetin(paragraf)).toBe('Ayşe ve Mert’i de çağırmak için Yeni seyahat’i seç.');
+    // Paragraf kalan genişliği alır, satır kaydırmalı bir `row` değil.
+    const stil = StyleSheet.flatten(paragraf.props.style);
+    expect(stil).toEqual(expect.objectContaining({ flex: 1, fontSize: 13, lineHeight: 18 }));
+    expect(stil.flexDirection).toBeUndefined();
+    fireEvent.press(baglanti);
+    expect(await screen.findByText('Kimlerle?')).toBeTruthy();
+  });
+
+  it('KK3: "Tekrar dene" de arkadaş listesi gelmeden seyahati açmaz; liste gelince açar', async () => {
+    mockDb.rpcHata = { message: 'TypeError: Network request failed', code: '' };
+    ac(null, { arkadas: 'u1' });
+    await sehirHazir();
+    fireEvent.press(screen.getByText('Tarih sonra'));
+    fireEvent.press(screen.getByText(ACMA));
+    await waitFor(() => expect(screen.getByText('Tekrar dene')).toBeTruthy());
+    const once = acmalar().length;
+    mockDb.rpcHata = null;
+    // Liste yeniden yükleniyor (ör. sorgu sıfırlandı): "Tekrar dene" görünür kalır ama açmaz.
+    mockArkadaslar = undefined;
+    mockArkadaslarYukleniyor = true;
+    // "+"ya iki basış yalnız yeniden çizim içindir (seçim aynı kalır).
+    fireEvent.press(screen.getByTestId('davet-arti'));
+    fireEvent.press(screen.getByTestId('davet-arti'));
+    fireEvent.press(screen.getByText('Tekrar dene'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(acmalar()).toHaveLength(once);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    // Liste gelir: aynı "Tekrar dene" bu kez açar.
+    mockArkadaslar = [{ user_id: 'u1', ad: 'Ayşe', foto: null, misafir: false }];
+    mockArkadaslarYukleniyor = false;
+    fireEvent.press(screen.getByTestId('davet-arti'));
+    fireEvent.press(screen.getByTestId('davet-arti'));
+    fireEvent.press(screen.getByText('Tekrar dene'));
+    await waitFor(() => expect(acmalar()).toHaveLength(once + 1));
   });
 });

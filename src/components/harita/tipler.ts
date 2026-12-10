@@ -160,8 +160,12 @@ export type HaritaOdagi = {
 /**
  * #55 §A5: noktaları görünür alana sığdır (fitToCoordinates). `ust` / `alt`: kenar boşlukları (px) — üstte başlık +
  * gün seçici, altta harita dolgusunun (panel) üstüne ek pay. Yeni nesne = yeni sığdırma.
+ * #1323: `sol` / `sag` yan kenar boşlukları (px); verilmezse `YAN_KENAR` (48). Yer ekle'de bölge kadrajı sağda pin adına yer açar.
  */
-export type HaritaSigdirma = { noktalar: Konum[]; ust: number; alt: number };
+export type HaritaSigdirma = { noktalar: Konum[]; ust: number; alt: number; sol?: number; sag?: number };
+
+/** #55 §A5: sığdırmada yanlardaki varsayılan kenar boşluğu (px). */
+export const YAN_KENAR = 48;
 
 /**
  * #91 B: diğer gün noktasının üstündeki gün hapı — siyah hap: gün rengi 7 px nokta + "Cum 16 · Odunpazarı Evleri" + beyaz

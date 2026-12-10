@@ -29,6 +29,10 @@ type Props = {
   baskasiBaslik?: string;
   /** #933 KK2: bir işlem (Onayla / Hiçbiri) sürerken true; kart kalkınca false. Toplu sayfa "Düzenlemeye git"i kilitler. */
   onMesgul?: (mesgul: boolean) => void;
+  /** #1318: üst etiket (varsayılan "Önerilen kapak"; yer fotoğrafında "Önerilen fotoğraf"). */
+  baslik?: string;
+  /** #1318: önizlemenin ekran okuyucu adı (varsayılan "Önerilen kapak: {atıf}"). */
+  onizlemeEtiketi?: (atif: string) => string;
 };
 
 /**
@@ -37,7 +41,19 @@ type Props = {
  * göster, Geç; en sonda aralıklı kırmızı metin düğmesi Hiçbiri (#933 KK3). Görsel dil BO'nun mevcut parçalarından (IcerikFotolari satır kutusu, Hap, üst etiket); kanvasta
  * bu kartın çizimi yok (tasarım bekliyor).
  */
-export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, gec, simdikiKapak, not, baskasiBaslik = ty('kapakOneri.baskasi'), onMesgul }: Props) {
+export function OnerilenKapak({
+  oneriler,
+  adresler,
+  onOnayla,
+  ikincil,
+  gec,
+  simdikiKapak,
+  not,
+  baskasiBaslik = ty('kapakOneri.baskasi'),
+  onMesgul,
+  baslik = ty('kapakOneri.baslik'),
+  onizlemeEtiketi = (atif) => ty('kapakOneri.onizleme', { atif }),
+}: Props) {
   const [indeks, setIndeks] = useState(0);
   const [mesgul, setMesgul] = useState<'onay' | 'ikincil' | null>(null);
   // #933 KK2: meşguliyet dışarı bildirilir; kart kalkarken (sıradaki hedef) kilit açılır.
@@ -75,7 +91,7 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, gec, simd
   return (
     <View style={s.kap} testID="onerilen-kapak">
       <View style={s.ust}>
-        <Text style={s.etiket}>{ty('kapakOneri.baslik').toLocaleUpperCase('tr-TR')}</Text>
+        <Text style={s.etiket}>{baslik.toLocaleUpperCase('tr-TR')}</Text>
         {oneriler.length > 1 ? (
           <View>
             {/* #891 KK4: "1 / 3" görünür ama ekran okuyucudan gizli; okuyucu görünmez metni okur (web'de rolsüz Text'in aria-label'ı okunmaz). */}
@@ -94,7 +110,7 @@ export function OnerilenKapak({ oneriler, adresler, onOnayla, ikincil, gec, simd
               source={{ uri }}
               style={StyleSheet.absoluteFill}
               contentFit="cover"
-              accessibilityLabel={ty('kapakOneri.onizleme', { atif: o.atif })}
+              accessibilityLabel={onizlemeEtiketi(o.atif)}
               onLoad={() => setYukleme({ uri, durum: 'tamam' })}
               onError={() => setYukleme({ uri, durum: 'hata' })}
             />
