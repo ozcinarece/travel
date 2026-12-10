@@ -67,6 +67,8 @@ describe('#1325 KK1–KK2 metinler', () => {
 // `geziModuUst871` ve `planSekmesi` testlerinde etiketle bulunur). Eski "Grup" ve ölü anahtarlar tr.json'da yok.
 describe('#1343 grup penceresini açan düğmeler tek terim', () => {
   const kok = join(__dirname, '..', '..', '..');
+  // Sınır: düzenli ifade `onPress`'in `accessibilityLabel`'dan hemen sonra gelmesini bekler; sıra değişirse sayı tutmaz, test
+  // sessizce geçmez, kırılır.
   const ACAN = /accessibilityLabel=\{t\('([\w.]+)'(?:, \{ n: [^}]+\})?\)\}\s+onPress=\{(?:\(\) => setGrupAcik\(true\)|p\.onYuzler|\(\) => setAcik\('grup'\))\}/g;
   const dosyalar: [string, number][] = [
     ['app/seyahat/[id]/(sekmeler)/program.tsx', 1],
