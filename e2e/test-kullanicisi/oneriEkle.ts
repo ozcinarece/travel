@@ -37,8 +37,10 @@ export async function onerilerdenEkle(
 ): Promise<EklemeDenemesi> {
   const cubuk = page.getByTestId('plan-cubugu-v24').filter({ visible: true }).first();
   const sayi = async () => yerSayisi(await cubuk.innerText({ timeout: 2_000 }).catch(() => ''), tr.sihirbaz.onerilenler.ozetYer);
-  // Eklenmemiş öneri satırları (eklenen satırda kategori dairesi yerine tik dairesi çizilir).
-  const adaylar = page.locator('[data-testid^="satir-"]:has([data-testid^="kategori-dairesi-"])').filter({ visible: true });
+  // Eklenmemiş öneri satırları: öneri kutusu (`liste-foto-*`; fotoğrafsız kutuda #1285'ten beri rozet yok) var, tik dairesi yok.
+  const adaylar = page
+    .locator('[data-testid^="satir-"]:has([data-testid^="liste-foto-"]):not(:has([data-testid^="eklendi-dairesi-"]))')
+    .filter({ visible: true });
   await adaylar.first().waitFor({ timeout: 30_000 });
   const tutamak = page.getByTestId('v33-tutamak').filter({ visible: true }).first();
   const sayfa = page.getByTestId('v33-sayfa');

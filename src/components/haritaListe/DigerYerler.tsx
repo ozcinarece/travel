@@ -1,16 +1,18 @@
 // #1020 Harita v38 (UX önerileri kanvası r48 `Harita_v38_Liste`, not `nHarita38`): Yer ekle ve sihirbaz listesinde önerilerimizin
 // altındaki "Yakındaki diğer yerler" bölümü — gri ayraç "YAKINDAKİ DİĞER YERLER · Google Maps" (KK5, KK10) ve Google yerlerinin
-// satırları: 28 pt gri daire içinde gri ikon, ad 15/700, "tür · otele km" 13 #5B6178, ince çerçeveli "+ Ekle" (KK5). Satıra dokunmak
+// satırları: #1285 KK14'te 56 pt #F1F3F4 düz kutu + 24 pt #80868B ikon (önceden 28 pt gri daire; kanvas `Harita_v40_FotoAtif` C), ad 15/800, "tür · otele km" 13 #5B6178, ince çerçeveli "+ Ekle" (KK5). Satıra dokunmak
 // küçük yer kartını açar (KK4, #909). Yerler yalnız ekranda (PRD §7); bu bileşen yalnız çizer, istek ve süzgeç HaritaListe'de.
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import type { DigerYer } from '@/features/yerler/api';
+import { v40Gorunumu } from '@/features/yerler/haritaV40';
 import { t } from '@/i18n';
-import { anaV5, haritaV38, renk, yazi } from '@/theme';
+import { anaV5, haritaV38, haritaV40, renk, yazi } from '@/theme';
 
 import { v18EkleEtiketi } from '../kesfet/YerEkleSatiri';
+import { ListeFotoKutusu } from './ListeFotoKutusu';
 
 /** Bölümün hali: `bekliyor` (henüz görünmedi ya da istek yolda) · `hata` (günlük sınır ya da başka hata) · `hazir`. */
 export type DigerDurumu = 'bekliyor' | 'hata' | 'hazir';
@@ -74,12 +76,9 @@ const DigerSatir = memo(function DigerSatir({ yer, mesgul, onPress, onEkle }: { 
       onAccessibilityAction={eylem}
       onPress={() => onPress(yer)}
       style={({ pressed }) => [s.satir, pressed && { opacity: 0.85 }]}>
-      {/* Kanvas: 28 pt #EEF0F4 daire (2 pt yan pay: öneri dairesiyle aynı hizada), 12 pt gri ikon (r 3,5 daire, 2,4 çizgi). */}
-      <View style={s.ikon}>
-        <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={haritaV38.googleAdi} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
-          <Circle cx={12} cy={12} r={3.5} />
-        </Svg>
-      </View>
+      {/* #1285 KK14 (kanvas `Harita_v40_FotoAtif` C): öneri satırıyla aynı 56 pt kutu — #F1F3F4 düz zemin, ortada 24 pt #80868B
+          kategori ikonu, rozet yok. Google fotoğrafı yok (KK15–KK16 ayrı iş; ek istek 0). */}
+      <ListeFotoKutusu id={yer.place_id} onek="google-foto" zemin={haritaV40.googleKutu} ikonRengi={haritaV40.googleKutuIkon} glif={v40Gorunumu(null, yer.primary_type).glif} />
       <View style={s.metin}>
         <Text testID={`diger-ad-${yer.place_id}`} style={s.ad} numberOfLines={1}>
           {yer.ad}
@@ -122,11 +121,11 @@ const s = StyleSheet.create({
   atif: { flexShrink: 0, fontFamily: yazi.normal, fontSize: 11, color: anaV5.ikincil },
   cark: { paddingVertical: 24 },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
-  // Kanvas: 9/16 dolgu, aralık 12, altta 1 pt #E4E7EE.
-  satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, backgroundColor: renk.zemin },
-  ikon: { width: 28, height: 28, borderRadius: 14, marginHorizontal: 2, backgroundColor: haritaV38.googleIkonZemin, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  // Kanvas (#1285 KK14, `Harita_v40_Kategori`): 8/16 dolgu, aralık 12, altta 1 pt #E4E7EE.
+  satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, backgroundColor: renk.zemin },
   metin: { flex: 1, minWidth: 0, gap: 1 },
-  ad: { fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
+  // #1285 KK14 (kanvas `Harita_v40_FotoAtif` C): ad 15/800 (önceden 700), öneri satırıyla aynı.
+  ad: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },
   alt: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
   ekle: { height: 32, minWidth: 44, paddingHorizontal: 11, borderRadius: 16, borderWidth: 1.5, borderColor: haritaV38.inceCerceve, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   ekleMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },
