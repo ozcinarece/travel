@@ -106,9 +106,12 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
   };
   // #1151 KK2: adına dokunuş (mekan paneli). Konumlu satır hemen açılır (istek yok); konumu boş satırın konumu "+ Ekle" ile aynı
   // yoldan (`ilYeriEklemeMekani`, ortak önbellek: satır başına en çok 1 istek) çözülür, sürerken satırda "+ Ekle"nin çarkı.
-  // Çözülemezse eklemedeki hata metni.
+  // Çözülemezse 'Açılamadı' (#1360).
   // Öz-inceleme: her açma isteği (ve panelin açılıp kapanması) sırayı artırır; geç çözülen satır bu arada açılan başka bir
   // paneli ezmez, kapatılan panelin yerine de açılmaz.
+  // #1360 KK1 · KK3: düşerse "Eklenemedi" değil "Açılamadı" (sihirbazda satır hatası yok: adımın hata satırı; yeniden dokunuş
+  // aynı yoldan, önbellekteki yer için istek yok); çözüm sürerken ekran okuyucuya bir kez "Açılıyor" (`HaritaListe` `duyuru`).
+  const [acilan, setAcilan] = useState<string | null>(null);
   const panelIstegi = useRef(0);
   useEffect(() => {
     panelIstegi.current += 1;
@@ -127,16 +130,18 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
     kilit.current.add(y.place_id);
     onHata(null);
     setMesgul((o) => new Set(o).add(y.place_id));
+    setAcilan(y.place_id);
     try {
       const m = await ilYeriEklemeMekani(il);
       if (!acik.current) return;
       if (m) {
         if (panelIstegi.current === istek) onAc(m);
-      } else onHata(t('sihirbaz.onerilenler.ekleHata'));
+      } else onHata(t('sihirbaz.onerilenler.acHata'));
     } catch (e) {
-      if (acik.current) onHata(e instanceof GunlukSinir ? t('kesfet.v24.satirSinir') : t('sihirbaz.onerilenler.ekleHata'));
+      if (acik.current) onHata(e instanceof GunlukSinir ? t('kesfet.v24.satirSinir') : t('sihirbaz.onerilenler.acHata'));
     } finally {
       bitir(y.place_id);
+      if (acik.current) setAcilan((o) => (o === y.place_id ? null : o));
     }
   };
   // Otel ek pin. #964 KK4: listedeki (seçilen) yerler önerilerde (satır) gizli; #1056 KK3: haritada `listedekiler` ile turuncu tikli.
@@ -172,6 +177,7 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
         listede={listede}
         listeHazir={listeHazir}
         ekleDurumu={(id) => ({ mesgul: mesgul.has(id) })}
+        duyuru={acilan ? t('kesfet.v24.satirAciliyor') : null}
         onDegistir={(y) => {
           const il = ilIle.get(y.place_id);
           // #909 KK7: sihirbaz eklemeleri de `yer_eklendi` yazar (il listesi `rehber`, Yer ekle'deki gibi) — haritadan olanlar `harita`.

@@ -57,7 +57,7 @@ import { anaV5, bosluk, gunRengi, haritaV40, renk, ustAlanV40, yazi } from '@/th
 import { haritaMerkezi, konumVar, YEDEK_ZOOM, yedekMerkezMi, yolTarifiHedefi } from '@/lib/konum';
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
 import { useMesajGonder } from '@/features/sohbet/sorgular';
-import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
+import { HaritaListe, type HaritaListeYeri, type SatirEylemi } from '@/components/haritaListe/HaritaListe';
 import { ilListesiYerleri, konumluYer, numaraAta, oneriSekmesiSec, oneriYerleri, otelPini } from '@/features/yerler/haritaV24';
 
 // PRD 3.4 Keşfet (Yer ekle) → #835 Harita v24: arama + süzgeç, bölge hapları, sabit harita, sekmeler, numaralı liste (`HaritaListe`).
@@ -692,19 +692,29 @@ function Kesfet({
     if ([...guneBekleyen.keys()].some((id) => !tumHavuz.some((m) => m.place_id === id))) setGuneBekleyen(new Map([...guneBekleyen].filter(([id]) => tumHavuz.some((m) => m.place_id === id))));
   }
   // #902 KK3: satır hataları (satırın kimliği → kısa metin) ve kimliği/konumu çözülen il satırları (çark).
-  const [satirHatalari, setSatirHatalari] = useState<ReadonlyMap<string, string>>(() => new Map());
-  const satirHatasi = (id: string, metin: string | null) =>
+  // #1360 KK2: hata hangi eylemin düştüğünü de tutar (`ac`: adına dokunuşla panel açma; "Tekrar dene" paneli yeniden açar).
+  const [satirHatalari, setSatirHatalari] = useState<ReadonlyMap<string, { metin: string; eylem: SatirEylemi }>>(() => new Map());
+  const satirHatasi = (id: string, metin: string | null, eylem: SatirEylemi = 'ekle') =>
     setSatirHatalari((o) => {
-      if ((o.get(id) ?? null) === metin) return o;
+      const eski = o.get(id);
+      if ((eski?.metin ?? null) === metin && (!metin || eski?.eylem === eylem)) return o;
       const y = new Map(o);
-      if (metin) y.set(id, metin);
+      if (metin) y.set(id, { metin, eylem });
       else y.delete(id);
       return y;
     });
-  // Ham hata metni yok (#403): bağlantı, günlük sınır ya da genel "Eklenemedi."
-  const satirHataMetni = (e: unknown) =>
-    e instanceof GunlukSinir ? t('kesfet.v24.satirSinir') : cevrimdisi || agHatasi(e) ? t('kesfet.v24.satirBaglanti') : t('kesfet.v24.satirHata');
+  // Ham hata metni yok (#403): bağlantı, günlük sınır ya da genel "Eklenemedi." (#1360 KK1: panel açmada "Açılamadı.").
+  const satirHataMetni = (e: unknown, eylem: SatirEylemi = 'ekle') =>
+    e instanceof GunlukSinir
+      ? t('kesfet.v24.satirSinir')
+      : cevrimdisi || agHatasi(e)
+        ? t('kesfet.v24.satirBaglanti')
+        : eylem === 'ac'
+          ? t('kesfet.v24.satirAcilamadi')
+          : t('kesfet.v24.satirHata');
   const [cozuluyor, setCozuluyor] = useState<ReadonlySet<string>>(() => new Set());
+  // #1360 KK3: adına dokunuşla konumu çözülen (panel açılacak) son il satırı — sürerken "Açılıyor" duyurusu.
+  const [acilan, setAcilan] = useState<string | null>(null);
   // Çift dokunuş kilidi: state bir sonraki çizime kadar eski kalır; kilit ref'te.
   const cozulenKilit = useRef(new Set<string>());
   // #902 KK3: `satir` verilirse (liste satırının + Ekle'si) listeye ekleme hatası satırda kısa metin ve "Tekrar dene" olur
@@ -801,6 +811,8 @@ function Kesfet({
   // #1151 KK2: konumu boş il satırının adına dokunuş — konum "+ Ekle" ile aynı yardımcıdan (`ilYeriKonumu`, satır başına en çok
   // 1 places-light isteği; ikinci dokunuş önbellekten) çözülür, sonra mekan paneli açılır. Sürerken satırda "+ Ekle"nin çarkı;
   // çözülemezse mevcut satır hatası. Aynı kilit: çözüm sürerken ikinci dokunuş (ad ya da + Ekle) yeni iş başlatmaz.
+  // #1360 KK1–KK3: düşerse satırda "Açılamadı." ve "Tekrar dene" paneli yeniden açmayı dener (eklemez); çözüm sürerken ekran
+  // okuyucuya bir kez "Açılıyor" (`HaritaListe` `duyuru`). Tekrar dene aynı yoldan: önbellekteki yer için istek yok (KK5).
   const ilPaneliniAc = async (il: IlYeri) => {
     const anahtar = il.place_id;
     if (!anahtar || cozulenKilit.current.has(anahtar)) return;
@@ -808,18 +820,19 @@ function Kesfet({
     satirHatasi(anahtar, null);
     cozulenKilit.current.add(anahtar);
     setCozuluyor((o) => new Set(o).add(anahtar));
+    setAcilan(anahtar);
     const istek = (panelIstegi.current += 1);
     try {
       const k = await ilYeriKonumu(il, ilHafif);
       if (!ekranAcik.current) return;
       const m = k ? ilYeriMekani({ ...il, lat: k.lat, lng: k.lng, primary_type: k.primary_type }, null) : null;
-      if (!m) return satirHatasi(anahtar, t('kesfet.v24.satirHata'));
+      if (!m) return satirHatasi(anahtar, t('kesfet.v24.satirAcilamadi'), 'ac');
       // Bu arada başka bir panel açıldı ya da kapandı: yeni seçim ezilmez.
       if (panelIstegi.current !== istek) return;
       setAcilanYer(mekanHafifi(m));
       setSecim({ place_id: m.place_id, kaynak: 'rehber' });
     } catch (e) {
-      if (ekranAcik.current) satirHatasi(anahtar, satirHataMetni(e));
+      if (ekranAcik.current) satirHatasi(anahtar, satirHataMetni(e, 'ac'), 'ac');
     } finally {
       cozulenKilit.current.delete(anahtar);
       setCozuluyor((o) => {
@@ -827,6 +840,7 @@ function Kesfet({
         y.delete(anahtar);
         return y;
       });
+      setAcilan((o) => (o === anahtar ? null : o));
     }
   };
   // #598 değişiklik 1–2: gün bağlamında listede olan ama seçili günde olmayan yer — ✓ ve panel düğmesi listeden çıkarmaz, yeri
@@ -1188,8 +1202,9 @@ function Kesfet({
           : !bekliyor && gunNo !== null && seciliGunde(m)
             ? t('ilOneri.listendeGunde', { ad, n: gunNo })
             : null;
-      // #902 KK2–KK3: çözülürken çark; ekleme düştüyse satırda kısa hata ve "Tekrar dene".
-      return { mesgul: cekmeceMesgul === gercek || cozuluyor.has(id) || (!!m && (geciciMi(m) || atanan === gercek)), bekliyor, etiket, hata: m ? null : (satirHatalari.get(id) ?? null) };
+      // #902 KK2–KK3: çözülürken çark; ekleme düştüyse satırda kısa hata ve "Tekrar dene". #1360 KK2: düşen eylemle.
+      const h = m ? null : (satirHatalari.get(id) ?? null);
+      return { mesgul: cekmeceMesgul === gercek || cozuluyor.has(id) || (!!m && (geciciMi(m) || atanan === gercek)), bekliyor, etiket, hata: h?.metin ?? null, hataEylemi: h?.eylem };
     },
     [ilGercek, havuz, gorunenBekleyen, gunBaglami, bugunSirasi, gunNo, guneEklenir, seciliGunde, cekmeceMesgul, cozuluyor, atanan, satirHatalari],
   );
@@ -1301,6 +1316,7 @@ function Kesfet({
         // #964 KK4: liste kaydı (ve il satırlarının ikiz eşlemesi için adlar) gelmeden "listede değil" sayılmaz.
         listeHazir={mekanlar.data !== undefined && (!ilListesi || tumHavuz.length === 0 || havuzAdlari.data !== undefined || havuzAdlari.isError)}
         ekleDurumu={ekleDurumu}
+        duyuru={acilan ? t('kesfet.v24.satirAciliyor') : null}
         onDegistir={(y) => {
           // #401 KK6 · #902 KK2: il satırında + listeye ekler (gerekirse önce kimlik/konum çözülür), ✓ listedeki kaydı
           // Keşfet'in çıkarmasıyla çıkarır. KK4: yalnız birebir ya da oturumda çözülen kimlikte; ad eşleşmesiyle bağlı ikiz
