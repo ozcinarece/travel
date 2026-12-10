@@ -649,6 +649,35 @@ function V40Pini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: boolean }
       </View>
     );
   }
+  if (pin.v40Bicim === 'googleNokta') {
+    // #1285 KK9b (kanvas `Harita_v40_Kategori`): adı sığmayan Google yeri — 12 pt gri nokta, 2 pt beyaz kenar, %80.
+    return (
+      <View style={{ padding: pay }} collapsable={false}>
+        <View testID="v40-google-nokta" style={[s.v40Nokta, s.v40GoogleNokta]} />
+      </View>
+    );
+  }
+  if (pin.v40Bicim === 'google') {
+    // #1285 KK9b (kanvas `Harita_v40_Kategori` · `_PinDili` "Google'ın yeri"): 16 pt gri daire (%85) içinde 9 pt beyaz halka
+    // (r 3,5, 2,4 çizgi); ad 3 pt ötede gri 11/600, beyaz hale. Ad yalnız ekranda (PRD §7).
+    const gAd = pin.ad && !etiketGizli ? kisaAd(pin.ad) : null;
+    const gAdMetni = gAd ? (
+      <HaleliAd testID={pin.adSolda ? 'v40-google-ad-sol' : 'v40-google-ad'} metinStili={[s.v40GoogleAd, { width: daireAdGenisligi(gAd), textAlign: pin.adSolda ? 'right' : 'left' }]}>
+        {gAd}
+      </HaleliAd>
+    ) : null;
+    return (
+      <View style={[s.v40Satir, s.v40GoogleSatir, { padding: pay }]} collapsable={false}>
+        {pin.adSolda ? gAdMetni : null}
+        <View testID="v40-google" style={s.v40Google}>
+          <Svg width={V40.googleGlif} height={V40.googleGlif} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+            <Circle cx={12} cy={12} r={3.5} />
+          </Svg>
+        </View>
+        {pin.adSolda ? null : gAdMetni}
+      </View>
+    );
+  }
   if (pin.v40Bicim === 'nokta') {
     return (
       <View style={{ padding: pay }} collapsable={false}>
@@ -777,6 +806,10 @@ const s = StyleSheet.create({
   v40Daire: { borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   v40Golge: { shadowColor: haritaV40.golge, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.35, shadowRadius: 3, elevation: 3 },
   v40Rozet: { position: 'absolute', right: -V40.rozetTasma, top: -V40.rozetTasma, width: V40.rozet, height: V40.rozet, borderRadius: V40.rozet / 2, backgroundColor: haritaV40.enSevilen, borderWidth: 1.5, borderColor: renk.zemin },
+  v40GoogleNokta: { width: V40.googleNokta, height: V40.googleNokta, borderRadius: V40.googleNokta / 2, backgroundColor: haritaV40.googleNokta, opacity: 0.8 },
+  v40GoogleSatir: { gap: V40.googleAdBosluk },
+  v40Google: { width: V40.google, height: V40.google, borderRadius: V40.google / 2, backgroundColor: haritaV40.googlePin, opacity: 0.85, alignItems: 'center', justifyContent: 'center' },
+  v40GoogleAd: { fontFamily: yazi.yari, fontSize: 11, lineHeight: V40.adSatir, color: haritaV40.googlePin, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
   v40Nokta: { width: V40.nokta, height: V40.nokta, borderRadius: V40.nokta / 2, borderWidth: 2, borderColor: renk.zemin, shadowColor: haritaV40.golge, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 2, elevation: 2 },
   v40Otel: { width: V40.otel, height: V40.otel, borderRadius: 8, backgroundColor: haritaV40.otel, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },
   v40Ad: { fontFamily: yazi.kalin, fontSize: 12, lineHeight: V40.adSatir, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },

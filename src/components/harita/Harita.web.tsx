@@ -64,10 +64,17 @@ function YuklemeKapisi({ children }: { children: ReactNode }) {
 /** #1301 KK1: programlı kamera hareketi başlamadan önce çağrılır; kımıldamamış tekerlek/iki parmak başlangıcını bırakır. */
 type ProgramliBildir = () => void;
 
+/**
+ * Kamera isteği (`odak`) yalnız yeni bir istek nesnesi gelince uygulanır. #1285 KK9b: kategori çipiyle mapId değişince kütüphane
+ * yeni (ya da önbellekteki) harita örneğini verir; harita değişimi tek başına eski odağa geri götürmez (pine dokun → elle kaydır →
+ * çipe bas: kamera eski pine zıplamaz). Son uygulanan istek ref'te.
+ */
 function OdakGit({ odak, programli }: { odak?: HaritaOdagi; programli: ProgramliBildir }) {
   const harita = useMap();
+  const uygulanan = useRef<HaritaOdagi | undefined>(undefined);
   useEffect(() => {
-    if (!odak || !harita) return;
+    if (!odak || !harita || uygulanan.current === odak) return;
+    uygulanan.current = odak;
     programli();
     // #908 KK9: "Hareketi azalt" açıkken kamera anında.
     if (hareketiAzaltMi()) harita.setCenter(odak.konum);
@@ -142,11 +149,14 @@ function ElleHareketDinle({ onBasla, onIptal, kaydet }: { onBasla: () => void; o
 /**
  * e2e işareti (görünmez): durak ve otel pini `harita-pin` (#1296 KK1, gün haritası sığma ölçümü). #1285 (#1299 senaryo 3 "liste =
  * nokta + pin"): v40 öneri işareti `harita-oneri-{pin|nokta|listende}-{place_id}` — test kullanıcısı listedeki her önerinin
- * haritada bir işareti olduğunu sayar. Bölge adı, otel ve arama sonucu işaretlenmez.
+ * haritada bir işareti olduğunu sayar. #1285 KK9b: kategori seçiliyken diğer yerlerin gri işareti `harita-diger-{google|googleNokta}-{place_id}`.
+ * Bölge adı, otel ve arama sonucu işaretlenmez.
  */
 export function e2eIsareti(p: HaritaPini): string | undefined {
   if (p.tur === 'durak' || p.tur === 'otel') return 'harita-pin';
   if (p.tur === 'v40' && p.id.startsWith('o:') && (p.v40Bicim === 'pin' || p.v40Bicim === 'nokta' || p.v40Bicim === 'listende')) return `harita-oneri-${p.v40Bicim}-${p.id.slice(2)}`;
+  // #1285 KK9b: kategori seçiliyken "Yakındaki diğer yerler"in gri pini / noktası (liste = nokta + pin + gri pin).
+  if (p.tur === 'v40' && p.id.startsWith('d:') && (p.v40Bicim === 'google' || p.v40Bicim === 'googleNokta')) return `harita-diger-${p.v40Bicim}-${p.id.slice(2)}`;
   return undefined;
 }
 
@@ -351,6 +361,10 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
             // mapId'yi alır (tanımlı değilse GEZI_ACIK); diğer bütün haritalar GEZI_ACIK.
             colorScheme="LIGHT"
             mapId={webMapId(stil)}
+            // #1285 KK9b: Yer ekle / sihirbazda kategori çipi mapId'yi değiştirir (Google yer etiketleri açık ↔ kapalı); her değişim
+            // yeni bir harita örneği (Dynamic Maps yüklemesi) olmasın diye örnekler kütüphanenin önbelleğinde (mapId başına yığın)
+            // tutulur ve geri dönüşte yeniden kullanılır. Yalnız bu iki stilde: diğer haritaların davranışı değişmez.
+            reuseMaps={stil === 'haritadan' || stil === 'haritadanKategori'}
             disableDefaultUI
             // #1057 ek Karar 3 (Ürün, 4 Aralık 11:10): kesirli zoom — `fitBounds` zoomu tam sayıya (aşağı) yuvarlamaz; web kadrajı
             // native ile aynı ölçekte (Bolu açılışı 7 değil ~7,9: tek "Merkez · 46" hapı yerine native'deki pinler ve haplar).
