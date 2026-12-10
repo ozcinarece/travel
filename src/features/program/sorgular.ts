@@ -268,6 +268,18 @@ export function useDurakGuncelle(seyahatId: string) {
       const { error } = await supabase.from('stops').update(alanlar).eq('id', id);
       if (error) throw error;
     },
+    // #629 KK6: iyimser güncelleme — "Gezdim" (ve öbür alan yazımları) satıra hemen yansır; hata olursa önbellek eski haline döner,
+    // çağıranın `onError`'ı (mevcut "kaydedilemedi" bildirimi) çalışır.
+    onMutate: async ({ id, ...alanlar }) => {
+      const anahtar = ['duraklar', seyahatId];
+      await qc.cancelQueries({ queryKey: anahtar });
+      const onceki = qc.getQueryData<Durak[]>(anahtar);
+      if (onceki) qc.setQueryData<Durak[]>(anahtar, onceki.map((d) => (d.id === id ? { ...d, ...alanlar } : d)));
+      return { onceki };
+    },
+    onError: (_hata, _degisken, baglam) => {
+      if (baglam?.onceki) qc.setQueryData(['duraklar', seyahatId], baglam.onceki);
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: ['duraklar', seyahatId] }),
   });
 }
