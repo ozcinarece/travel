@@ -4,10 +4,13 @@
 // #308 KK7 (kanvas `Sayfa_v7_Seyahat_*`): ana sayfa alt menüsüyle (#405, `AltMenu`) aynı biçim — beyaz, üstte 1 px `#E4E7EE`,
 // üstten 10 px; 23 px çizgi ikon (2 px) ve 11 px yazı, arada 3 px. Seçili sekmede ikon Mandalina, yazı Gece 700; diğerleri
 // `#8A91A3` 500. Rozet ikonun sağ üstünde Mandalina, üstünde Lacivert 11/800.
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+// #1307 KK1 · KK3: ekrandan açılan modal bir sayfanın perdesi (`perde`, `useSekmePerdesi`) çubuğu da örter: çubuk perdenin altında
+// kararır, dokunuş almaz ve ekran okuyucudan gizlenir (sekme değiştirilemez; odak sayfada kalır).
+import { Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
+import { SolanPerde } from '@/components/ui/sekmePerdesi';
 import { t } from '@/i18n';
 import { altMenuRenk, renk, yazi } from '@/theme';
 
@@ -42,10 +45,28 @@ function SekmeIkonu({ sekme, renk: r }: { sekme: SeyahatSekmesi; renk: string })
   );
 }
 
-export function SeyahatMenusu({ aktif, onSec, rozetler }: { aktif: string; onSec: (ad: SeyahatSekmesi) => void; rozetler?: Partial<Record<SeyahatSekmesi, number>> }) {
+export function SeyahatMenusu({
+  aktif,
+  onSec,
+  rozetler,
+  perde = null,
+}: {
+  aktif: string;
+  onSec: (ad: SeyahatSekmesi) => void;
+  rozetler?: Partial<Record<SeyahatSekmesi, number>>;
+  /** #1307: açık modal sayfanın perde rengi; varken çubuk perdenin altında ve kapalı. */
+  perde?: ColorValue | null;
+}) {
   const alt = useSafeAreaInsets().bottom;
+  const kapali = perde != null;
   return (
-    <View style={[s.kap, { paddingBottom: Math.max(alt, 8) }]} accessibilityRole="tablist">
+    <View
+      style={[s.kap, { paddingBottom: Math.max(alt, 8) }]}
+      accessibilityRole="tablist"
+      pointerEvents={kapali ? 'none' : 'auto'}
+      importantForAccessibility={kapali ? 'no-hide-descendants' : 'auto'}
+      accessibilityElementsHidden={kapali}
+      aria-hidden={kapali || undefined}>
       {OGELER.map((ad) => {
         const secili = ad === aktif;
         const rozet = rozetler?.[ad] ?? 0;
@@ -65,12 +86,15 @@ export function SeyahatMenusu({ aktif, onSec, rozetler }: { aktif: string; onSec
           </Pressable>
         );
       })}
+      <SolanPerde renk={perde} style={s.perde} testID="sekme-perdesi" />
     </View>
   );
 }
 
 const s = StyleSheet.create({
   kap: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: altMenuRenk.cizgi, backgroundColor: renk.zemin, paddingTop: 10 },
+  // Perde üstteki 1 px çizgiyi de örter (mutlak konum kenarlığın içinden başlar).
+  perde: { top: -1 },
   oge: { flex: 1, alignItems: 'center', gap: 3, minHeight: 48 },
   metin: { fontFamily: yazi.orta, fontSize: 11, color: altMenuRenk.pasif },
   metinSecili: { fontFamily: yazi.kalin, color: renk.metin },
