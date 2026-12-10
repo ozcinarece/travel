@@ -106,12 +106,10 @@ describe('#1322 gunEklemeIndeksi', () => {
     expect(gunEklemeIndeksi({ gunDuraklari: [durak('d1', GOL, 'a')], mekanIle, yeni: ILCE })).toBe(1);
     expect(gunEklemeIndeksi({ gunDuraklari: [durak('d1', GOL, 'a')], mekanIle, yeni: PARK })).toBe(1);
   });
-  it('#579 KK3: gezi sırasında hangi gün seçiliyse onun sonuna (undefined); gezi dışında en ucuz yere', () => {
+  it('#579 KK3 · #1339: seçilen gün bugünse sona (undefined); değilse en ucuz yere', () => {
     const gunDuraklari = [durak('d1', GOL, 'a'), durak('d2', PARK, 'b')];
-    // Gezi sırasında bugün de, başka bir gün (yarın) de sona.
-    expect(gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: ILCE, geziSirasinda: true })).toBeUndefined();
-    expect(gunEklemeIndeksi({ gunDuraklari: gunDuraklari.map((d) => ({ ...d, day_id: 'g2' })), mekanIle, yeni: ILCE, geziSirasinda: true })).toBeUndefined();
-    expect(gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: ILCE, geziSirasinda: false })).toBe(0);
+    expect(gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: ILCE, bugun: true })).toBeUndefined();
+    expect(gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: ILCE, bugun: false })).toBe(0);
   });
   it('Plan ve Listem yazımı: atlanan durak varken dönen indeksle verilen anahtar doğru iki durağın arasına düşer', () => {
     // Sıra: ilçe (a) · atlanan göl (b) · park (c). Orta, ilçe ile park arasında → ilçe ile atlanan gölün arasına (indeks 1).

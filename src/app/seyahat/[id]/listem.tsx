@@ -164,8 +164,8 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
   const bugunProg = useGunProgrami({ seyahat, gun: guneEkleMekan ? bugunGun : undefined, duraklar, mekanlar, yuruyus: verisi.yuruyus, an, uclar: bugunUclar, saatler: yerler.data });
   const bugun = useMemo(() => (bugunProg?.bugun ? bugunDurumu(bugunProg.canli, bugunProg.simdiDk) : null), [bugunProg]);
   const secenekler = useMemo(
-    () => (guneEkleMekan ? gunSecenekleri({ seyahat, mekan: guneEkleMekan, gunler, duraklar, mekanIle, gunUclari: verisi.gunUclari, yuruyus: verisi.yuruyus, saatler: yerler.data, geziSirasinda: kacinciGun(seyahat) !== null }) : []),
-    [guneEkleMekan, seyahat, gunler, duraklar, mekanIle, verisi.gunUclari, verisi.yuruyus, yerler.data],
+    () => (guneEkleMekan ? gunSecenekleri({ seyahat, mekan: guneEkleMekan, gunler, duraklar, mekanIle, gunUclari: verisi.gunUclari, yuruyus: verisi.yuruyus, saatler: yerler.data, bugunIndex }) : []),
+    [guneEkleMekan, seyahat, gunler, duraklar, mekanIle, verisi.gunUclari, verisi.yuruyus, yerler.data, bugunIndex],
   );
   const guneEkle = async (o: GunSecenegi) => {
     if (!guneEkleMekan) return;
@@ -177,8 +177,9 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
         gunId: o.gun.id,
         mevcut: durakIle.get(m.id),
         gunDuraklari,
-        // T7 · #1322: en ucuz yere (otomatik günde de; otelsiz günde §5.1 ilk durağı başlangıç sayar); gezi sırasında sona (#579 KK3).
-        ekleIndeksi: gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: m, uclar: verisi.gunUclari.get(o.gun.id), yuruyus: verisi.yuruyus, geziSirasinda: kacinciGun(seyahat) !== null }),
+        // T7 · #1322: en ucuz yere (otomatik günde de; otelsiz günde §5.1 ilk durağı başlangıç sayar); seçilen gün bugünse sona
+        // (#579 KK3 · #1339 KK1).
+        ekleIndeksi: gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: m, uclar: verisi.gunUclari.get(o.gun.id), yuruyus: verisi.yuruyus, bugun: bugunIndex === o.gun.index }),
       });
       setGuneEkleId(null);
       setBildirim(t('listem.guneEkle.eklendi', { ad: adi(m), gun: o.gun.index }));
