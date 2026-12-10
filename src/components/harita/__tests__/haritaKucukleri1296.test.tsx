@@ -292,3 +292,70 @@ describe('#1285 (#1299 senaryo 3): v40 öneri işaretleri e2e sayımı için iş
     expect(queryAllByTestId('harita-pin')).toHaveLength(0);
   });
 });
+
+/** #1309 KK2: e2e işareti haritadaki öneri süzgeciyle (`v40OneriIsaretleri`, #1285 KK3 sayımı) aynı kümeyi işaretler. Birleşimler
+ *  bugün iki işlevin baktığı alanlarla (`tur`, kimlik öneki, `v40Bicim`) ve `secili` ile kurulur; başka bir alana bağlı yeni koşul
+ *  eklenirse bu listeye de eklenmeli. */
+describe('#1309 KK2 · e2e öneri işareti ile öneri süzgeci aynı küme', () => {
+  it('bütün tür × kimlik öneki × v40 biçimi × seçili birleşimlerinde `harita-oneri-` işaretliler = `v40OneriIsaretleri`', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { v40OneriIsaretleri } = require('@/features/yerler/haritaV40') as typeof import('@/features/yerler/haritaV40');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { e2eIsareti } = require('../Harita.web') as typeof import('../Harita.web');
+    const turler: (HaritaPini['tur'] | undefined)[] = [undefined, 'durak', 'listede', 'oneri', 'otel', 'aday', 'etiket', 'google', 'kategori', 'v40'];
+    const onekler = ['o:', 'a:', 'ba:', 'g:', ''];
+    const bicimler: (HaritaPini['v40Bicim'] | undefined)[] = [undefined, 'pin', 'nokta', 'listende', 'otel', 'bolgeAdi'];
+    const pinler: HaritaPini[] = [];
+    for (const tur of turler)
+      for (const onek of onekler)
+        for (const v40Bicim of bicimler)
+          for (const secili of [false, true]) pinler.push({ id: `${onek}p${pinler.length}`, tur, v40Bicim, secili, konum: DURAKLAR[0], renk: '#123456' });
+    const suzgec = new Set(v40OneriIsaretleri(pinler).map((p) => p.id));
+    const isaretli = new Set(pinler.filter((p) => e2eIsareti(p)?.startsWith('harita-oneri-')).map((p) => p.id));
+    expect(suzgec.size).toBeGreaterThan(0);
+    expect([...isaretli].sort()).toEqual([...suzgec].sort());
+    // İşaretteki kimlik `o:` önekisiz place_id, biçim pinin biçimi.
+    for (const p of pinler.filter((x) => suzgec.has(x.id))) expect(e2eIsareti(p)).toBe(`harita-oneri-${p.v40Bicim}-${p.id.slice(2)}`);
+  });
+});
+
+/** #1309 KK3: kamerayı oynatmayan yolda bekleyen tekerlek başlangıcı bırakılmaz; NaN/sonsuz pay erken dönmez, kamera oynar. */
+describe('#1309 KK3 · sığdırmada bırakma sırası', () => {
+  it('aynı istek oturduktan sonra pay değişir (kamera oynamaz) → bekleyen tekerlek başlangıcı kalır, kullanıcının zoomu elle sayılır', () => {
+    jest.useFakeTimers();
+    const onElle = jest.fn();
+    const props = { merkez: DURAKLAR[0], zoom: 13, sigdir: GUN, onElle };
+    const { rerender } = render(<Harita {...props} altBosluk={SAYFA} altOlculdu />);
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(1);
+    // Sığdırma oturur (Maps JS `idle`), kullanıcı tekerleği çevirir; 300 ms sonra sayfa yüksekliği değişir: aynı istek, kamera oynamaz.
+    act(() => mockKap.kamera.get('idle')?.());
+    act(() => mockMapProps.son?.onIdle?.(idleOlayi()));
+    act(() => mockKap.dinleyiciler.get('wheel')?.({}));
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    rerender(<Harita {...props} altBosluk={SAYFA + 40} altOlculdu />);
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(1);
+    // Tekerlek kamerayı süre dolmadan oynatır: elle sayılır.
+    kameraKimildadi();
+    mockKamera.zoom += 1;
+    act(() => mockMapProps.son?.onIdle?.(idleOlayi()));
+    expect(onElle).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([NaN, Infinity])('pay %p → erken dönüş yok: kamera sığdırılır ve programlı hareket elle sayılmaz', (pay) => {
+    jest.useFakeTimers();
+    const onElle = jest.fn();
+    const props = { merkez: DURAKLAR[0], zoom: 13, onElle };
+    const { rerender } = render(<Harita {...props} sigdir={GUN} altBosluk={222} altOlculdu={false} />);
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(1);
+    act(() => mockMapProps.son?.onIdle?.(idleOlayi()));
+    act(() => mockKap.dinleyiciler.get('wheel')?.({}));
+    rerender(<Harita {...props} sigdir={{ ...GUN, noktalar: [...GUN.noktalar] }} altBosluk={pay} altOlculdu={false} />);
+    expect(mockHarita.fitBounds).toHaveBeenCalledTimes(2);
+    expect(mockHarita.fitBounds).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ bottom: GUN.alt }));
+    mockKamera.zoom += 1;
+    act(() => mockMapProps.son?.onIdle?.(idleOlayi()));
+    expect(onElle).not.toHaveBeenCalled();
+  });
+});
