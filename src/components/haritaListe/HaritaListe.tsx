@@ -23,6 +23,7 @@
 // seçiliyken ve liste o bölüme kaydırılınca bir kez istenir (Edge Function Nearby, en dar maske; aynı bölge + sekme tek çağrı),
 // sekme iki bölümü de süzer, önerilerde ya da listede olan yer tekrar çıkmaz. Yerler yalnız ekranda (PRD §7).
 import { QueryClientContext } from '@tanstack/react-query';
+import { NavigationContext } from 'expo-router/react-navigation';
 import * as WebBrowser from 'expo-web-browser';
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Keyboard, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions, type AccessibilityActionEvent, type FlatList } from 'react-native';
@@ -40,6 +41,7 @@ import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
 import { Foto } from '@/components/ui/Foto';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
+import { SolanPerde, useSekmePerdesi } from '@/components/ui/sekmePerdesi';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import { googleYazarBaglantisi } from '@/features/icerik/kapakAtfi';
 import { useKonum } from '@/features/konum/useKonum';
@@ -51,7 +53,7 @@ import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from
 import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
-import { bolgeAdiPinleri, bolgeSeciciSatirlari, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40eCevir, v40Gorunumu, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
+import { bolgeAdiPinleri, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Gorunumu, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
 import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
@@ -63,7 +65,8 @@ import { erisimOdagi } from '@/lib/erisimOdagi';
 import { yolTarifiHedefi } from '@/lib/konum';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { saatEkli, saatNoktali } from '@/lib/zaman';
-import { anaV5, haritaV32, haritaV37, haritaV39, haritaV40, renk, yazi, yerEkleV18 } from '@/theme';
+import { SURE } from '@/ui/hareket';
+import { anaV5, haritaV32, haritaV37, haritaV39, haritaV40, renk, ustAlanV40, yazi, yerEkleV18 } from '@/theme';
 
 import { DigerYerlerBolumu, type DigerDurumu } from './DigerYerler';
 import { useKayanKonum } from './kayanKonum';
@@ -507,7 +510,13 @@ export function HaritaListe(p: Props) {
   // öneri gizlenmez (ya ad + pin ya nokta). Ölçek yalnız zoom değişince değişir: kaydırmada yeniden hesap yok, pinler titremez
   // (KK12). Dokunulan Google yerinin işareti yerleşime girmez.
   const olcek = ayrismaOlcegi(bolge, pencere.width);
-  const yerlesim = useMemo(() => v40Yerlesim({ pinler: tumPinler, olcek, uzak: v40Uzak, seciliId }), [tumPinler, olcek, v40Uzak, seciliId]);
+  // #1285 KK9b (kanvas `Harita_v40_Kategori`): kategori seçiliyken zeminin Google yer etiketleri kapalı (`v40HaritaStili`); o
+  // kategorinin "Yakındaki diğer yerler" satırları (listede zaten çekilen; yeni istek yok) haritada gri pin, aynı sırada (liste =
+  // harita). Dokunulup kırmızı damlayla seçilen Google yeri gri pin olarak ikinci kez çizilmez. "Hepsi"de gri pin yok.
+  const digerSecili = googlePin ? (googleDokunus?.id ?? googleYer?.place_id ?? null) : null;
+  const digerPinleri = useMemo(() => v40DigerPinleri(digerSatirlari_, kategori, digerSecili), [digerSatirlari_, kategori, digerSecili]);
+  const yerlesimGirdisi = useMemo(() => (digerPinleri.length ? [...tumPinler, ...digerPinleri] : tumPinler), [tumPinler, digerPinleri]);
+  const yerlesim = useMemo(() => v40Yerlesim({ pinler: yerlesimGirdisi, olcek, uzak: v40Uzak, seciliId }), [yerlesimGirdisi, olcek, v40Uzak, seciliId]);
   const tumPinlerG = useMemo(() => [...yerlesim, ...(googlePin ? [googlePin] : [])], [yerlesim, googlePin]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin (ve #909 Google yeri) hep çizilir.
   // #965: aynı pinler görünür kaldıkça aynı dizi — harita kaydırılınca çakışma hesabı ve işaretçi planı yeniden kurulmaz.
@@ -559,6 +568,13 @@ export function HaritaListe(p: Props) {
   const pinBas = (pinId: string) => {
     // #909: Google yerinin kendi işaretine dokunmak kartı açık bırakır.
     if (googlePiniMi(pinId)) return;
+    // #1285 KK9b: gri Google pini — listedeki "diğer yerler" satırına dokunmakla aynı yol (küçük yer kartı; ad ve konum yalnız ekranda).
+    const digerId = digerPiniYeri(pinId);
+    if (digerId) {
+      const y = digerSatirlari_.find((x) => x.place_id === digerId);
+      if (y) yerBas(y.place_id, { ad: y.ad, konum: { lat: y.lat, lng: y.lng } });
+      return;
+    }
     setGoogleId(null);
     const bolgeId = pinBolgesi(pinId);
     if (bolgeId) {
@@ -957,18 +973,58 @@ export function HaritaListe(p: Props) {
   // açılış kadrajına) gider — hapa dokunmakla aynı yol (`hapBas`).
   const seciciSatirlari = useMemo(() => (v40Ust && ilAdi ? bolgeSeciciSatirlari({ haplar, bolgeler, ilAdi, listede }) : null), [v40Ust, ilAdi, haplar, bolgeler, listede]);
   const seciciKapat = useCallback(() => setSeciciAcik(false), [setSeciciAcik]);
+  // #1307: seçici açıkken ekran odağını kaybederse (bildirim, derin bağlantı, başka ekran) seçici kapanır — yoksa ekran düzeyindeki
+  // Modal ve sekme çubuğunun perdesi yeni ekranın üstünde kalır. Gezinme dışında (testler) bir şey yapmaz.
+  const gezinme = useContext(NavigationContext);
+  useEffect(() => {
+    if (!gezinme) return;
+    return gezinme.addListener('blur', () => setSeciciAcik(false));
+  }, [gezinme, setSeciciAcik]);
+  // #1307 KK1: üst alan (arama, açık hap, çipler) perde görünür kaldığı sürece — kapanış solması bitene kadar — perdenin üstünde
+  // (kanvas: perde z7, üst alan z9); `perdeSoluyor` perdenin `onKapandi`'siyle düşer.
+  const perdeAcik = v40Ust && seciciAcik && !!seciciSatirlari;
+  const [perdeSoluyor, setPerdeSoluyor] = useState(false);
+  const [oncekiPerdeAcik, setOncekiPerdeAcik] = useState(perdeAcik);
+  if (perdeAcik !== oncekiPerdeAcik) {
+    setOncekiPerdeAcik(perdeAcik);
+    setPerdeSoluyor(!perdeAcik);
+  }
+  const perdeKapandi = useCallback(() => setPerdeSoluyor(false), []);
+  // #1307 KK3: seçici kapanınca (✕, perde, geri / Esc, satır seçimi) ekran okuyucu odağı bölge hapına döner — Modal'ın kapanış
+  // solması bittikten sonra (web'de Modal odağı açan öğeye kendisi de döndürür; hap kurulu kaldığı için aynı öğe).
+  const hapRef = useRef<View>(null);
+  const seciciAcildi = useRef(false);
+  useEffect(() => {
+    if (seciciAcik) {
+      seciciAcildi.current = true;
+      return;
+    }
+    if (!seciciAcildi.current) return;
+    seciciAcildi.current = false;
+    const zaman = setTimeout(() => {
+      if (Platform.OS === 'web') (hapRef.current as unknown as { focus?: () => void } | null)?.focus?.();
+      else erisimOdagi(hapRef.current);
+    }, SURE.kapanis + 50);
+    return () => clearTimeout(zaman);
+  }, [seciciAcik]);
   const bolgeSec = (b: BolgeSeciciSatiri) => {
     setSeciciAcik(false);
     hapBas(b.id, b.noktalar);
   };
   // KK8 · KK8c: hap ve arama metni seçili bölgeden ("Bolu Merkez", "Bolu Merkez'de ara"); "Tüm {il}"de hap "Tüm Bolu", arama "Bolu'da ara".
-  const hapBolgeHam = seciliBolge === 'tum' ? null : (bolgeler.find((b) => b.id === seciliBolge)?.ad ?? null);
+  // #1300 KK2: elle gezinmede (liste "Bu alanda · N") hiçbir bölge seçili değil: hap "Tüm {il}", arama "{il}'de ara".
+  const hapBolgeHam = elle || seciliBolge === 'tum' ? null : (bolgeler.find((b) => b.id === seciliBolge)?.ad ?? null);
   const hapBolgeAdi = hapBolgeHam ? v40BolgeAdi(hapBolgeHam, ilAdi ?? '') : null;
   const v40UstAlan: V40UstAlan = {
     aramaMetni: v40AramaMetni(hapBolgeAdi ?? ilAdi ?? ''),
-    bolgeHapi: v40Ust ? <BolgeHapi ad={hapBolgeAdi ?? t('kesfet.v40.secici.tum', { il: ilAdi ?? '' })} acik={seciciAcik} onPress={() => setSeciciAcik((a) => !a)} /> : null,
+    bolgeHapi: v40Ust ? <BolgeHapi ref={hapRef} ad={hapBolgeAdi ?? t('kesfet.v40.secici.tum', { il: ilAdi ?? '' })} acik={seciciAcik} onPress={() => setSeciciAcik((a) => !a)} /> : null,
     cipler: v40Ust && kategoriler ? <KategoriCipleri kategoriler={v40CipSirasi(kategoriler)} secili={kategori} onSec={onKategori} /> : null,
   };
+  // #1300 KK3: seçici açıkken perdenin örttüğü katmanlar (harita, liste sayfası) Android ekran okuyucusundan gizlenir.
+  const arkaGizli = v40Ust && seciciAcik && !!seciciSatirlari;
+  // #1307 KK1: seçici açıkken Gece %32 perdesi sekme çubuğunu da örter (sekme düzeni çizer; düzen dışında bir şey yapmaz).
+  const seciciPerdesi = arkaGizli ? ustAlanV40.perde : null;
+  useSekmePerdesi(seciciPerdesi);
   // Kadraj yüzen üst alanın (arama + bölge hapları) altına: ölçülen yükseklik üst paya eklenir (ölçü yoksa istek olduğu gibi).
   const haritaSigdirme = useMemo(() => (sigdirme && ustH > 0 ? { ...sigdirme, ust: sigdirme.ust + ustH } : sigdirme), [sigdirme, ustH]);
 
@@ -983,7 +1039,11 @@ export function HaritaListe(p: Props) {
         if (h > 0 && (!klavyeRef.current || h > alanH)) setAlanH(h);
       }}>
       {/* KK1: harita tam ekran; alt dolgusu kısa sayfa kadar (Google logosu sayfanın üstünde). Yükseklik klavyesiz alandan. */}
-      <View style={[s.harita, { height: alan }]} accessibilityLabel={t('kesfet.v24.harita')}>
+      <View
+        style={[s.harita, { height: alan }]}
+        accessibilityLabel={t('kesfet.v24.harita')}
+        // #1300 KK3: seçici açıkken perdenin altındaki harita TalkBack'te gizli (iOS'ta sayfanın `accessibilityViewIsModal`'ı).
+        importantForAccessibility={arkaGizli ? 'no-hide-descendants' : 'auto'}>
         <HaritaCekirdegi
           merkez={p.ilkMerkez}
           zoom={p.ilkZoom}
@@ -992,7 +1052,8 @@ export function HaritaListe(p: Props) {
           // Yer ekle'de seçili günün çizgisinin kanvas karşılığı yok (tasarım bekliyor).
           katmanlar={[{ ad: 'yerEkle', pinler }]}
           // #909 KK1: Google'ın yer ikonları ve adları görünür, dokunulabilir (yalnız `place_id` alınır, KK6); #964 KK7 okunur gri.
-          stil={p.haritadan ? 'haritadan' : undefined}
+          // #1285 KK9b: kategori seçiliyken Google'ın yer etiketleri kapalı (o kategorinin Google yerleri gri pin).
+          stil={v40HaritaStili(!!p.haritadan, kategori)}
           onYerBas={p.haritadan ? yerBas : undefined}
           seciliId={seciliId}
           odak={odak}
@@ -1017,7 +1078,7 @@ export function HaritaListe(p: Props) {
         />
       </View>
       {/* KK1: arama + süzgeç (Yer ekle) ve bölge hapları haritanın üstünde yüzer. */}
-      <View style={[s.yuzen, seciciAcik && s.yuzenSecici]} pointerEvents="box-none" onLayout={(e) => setUstH(e.nativeEvent.layout.height)}>
+      <View testID="harita-ust-alan" style={[s.yuzen, (seciciAcik || perdeSoluyor) && s.yuzenSecici]} pointerEvents="box-none" onLayout={(e) => setUstH(e.nativeEvent.layout.height)}>
         {p.ust ? (
           <View pointerEvents="box-none" onLayout={(e) => setAramaH(e.nativeEvent.layout.height)}>
             {ustIslev ? ustIslev(v40UstAlan) : (p.ust as ReactNode)}
@@ -1070,9 +1131,13 @@ export function HaritaListe(p: Props) {
         kart={sayfaKarti}
         ustunde={ustunde}
         govde={govde}
+        erisimGizli={arkaGizli}
       />
-      {v40Ust && seciciAcik && seciciSatirlari ? (
-        <BolgeSeciciSayfa tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={elle ? null : seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
+      {/* #1307 KK1: perde kanvastaki sırayla — haritanın ve liste sayfasının üstünde, üst alanın (`yuzenSecici`) altında. Sayfa
+          ve dokunma katmanı ekran düzeyindeki Modal'da (`BolgeSeciciSayfa`); sekme çubuğundaki perde `useSekmePerdesi` ile. */}
+      {v40Ust ? <SolanPerde renk={seciciPerdesi} style={s.seciciPerdesi} testID="v40-secici-ekran-perdesi" onKapandi={perdeKapandi} /> : null}
+      {v40Ust && seciciSatirlari ? (
+        <BolgeSeciciSayfa acik={seciciAcik} tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={elle ? null : seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
       ) : null}
     </View>
   );
@@ -1574,6 +1639,8 @@ const s = StyleSheet.create({
   yuzen: { position: 'absolute', left: 0, right: 0, top: 0, zIndex: 5, elevation: 5 },
   // #1285 KK8a: seçici açıkken üst alan perdenin üstünde (hap Lacivert görünür).
   yuzenSecici: { zIndex: 17, elevation: 17 },
+  // #1307: seçicinin ekrandaki perdesi (Gece %32) — harita ve liste sayfasının üstünde, üst alanın altında.
+  seciciPerdesi: { zIndex: 16, elevation: 16 },
   hapKaydir: { flexGrow: 0, flexShrink: 0 },
   // Gölge kesilmesin diye satırın altında 6 pt pay.
   hapSatir: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6, gap: 8 },

@@ -182,6 +182,10 @@ export const haritaV40 = {
   kapatZemin: '#F1F3F4',
   /** Liste satırındaki Google yerinin gri daire ikonu (kanvas `Harita_v40_Kategori`). */
   googleIkon: '#5F6368',
+  /** #1285 KK9b: haritada Google yerinin gri pini (16 pt daire, %85) ve adı 11/600 (kanvas `Harita_v40_Kategori` · `_PinDili`). */
+  googlePin: '#5F6B7A',
+  /** #1285 KK9b: adı sığmayan Google yerinin 12 pt gri noktası (%80, 2 pt beyaz kenar; kanvas `Harita_v40_Kategori`). */
+  googleNokta: '#9AA0A6',
   /** Bölge seçici hapının zemini. */
   seciciZemin: '#F1F3F4',
 } as const;

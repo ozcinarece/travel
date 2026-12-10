@@ -78,13 +78,23 @@ function kalinEkMi(kucuk: string): boolean {
   return !!sonUnlu && KALIN.includes(sonUnlu);
 }
 
+// #1300 KK1: bitişik yazılan, iyelik ekiyle biten tek kelimelik yer adlarının son bileşenleri ("Tepebaşı", "Beyoğlu",
+// "Odunpazarı", "Rumelihisarı"). Tek kelimede ünlü uyumu yetmez ("Mudurnu", "Bolu" ek almamış), bu yüzden bilinen bileşenler.
+const BITISIK_IYELIK_SONLARI = ['başı', 'oğlu', 'pazarı', 'hisarı'];
+
+/** #1300 KK1: tek kelimelik ad, bilinen bir iyelikli bileşenle mi bitiyor (bileşenin kendisinden uzun olmalı)? */
+function bitisikTamlamaMi(ad: string): boolean {
+  const kucuk = ad.trim().toLocaleLowerCase('tr');
+  return BITISIK_IYELIK_SONLARI.some((son) => kucuk.length > son.length && kucuk.endsWith(son));
+}
+
 /**
  * #864: çok kelimeli adın son kelimesi Türkçe iyelik ekiyle mi bitiyor ("Ağrı Dağı", "Eskişehir Gezisi", "Roma Tatili")?
  * Son ünlü ı/i/u/ü olmalı ve kelimedeki bir önceki ünlüyle uyumlu olmalı (ince "l"li alıntılar ve "saati" hariç). Uyumsuz ya da
  * tek ünlülü son kelime ("Abu Dabi", "Machu Picchu") yabancı ad sayılır. Okunuşu yazılıştan farklı adlar kapsam dışı.
  */
 function iyelikliTamlamaMi(ad: string): boolean {
-  if (!/\s/.test(ad)) return false;
+  if (!/\s/.test(ad)) return bitisikTamlamaMi(ad);
   const sonKelime = ad.trim().split(/\s+/).pop()!.toLocaleLowerCase('tr');
   if (IYELIKSIZ_SON_KELIMELER.has(sonKelime)) return false;
   const unluler = [...sonKelime].filter((h) => UNLU.includes(h));
@@ -118,7 +128,8 @@ const SERT = 'fstkçşhp';
 /**
  * #191: özel adın bulunma eki — "Eskişehir'de", "Bursa'da", "Kars'ta", "Sultanahmet'te", "Eskişehir Merkezi'nde". Son ünlünün
  * kalınlığına göre -da/-de; sert ünsüzle biten adda -ta/-te; çok kelimeli adın son kelimesi Türkçe iyelik ekiyle bitiyorsa
- * -nda/-nde, yabancı adda değil ("Abu Dabi'de", #890 KK3; kural `yonelmeEkli` ile aynı). Harfle bitmeyen adda karar verilemez → null.
+ * -nda/-nde, yabancı adda değil ("Abu Dabi'de", #890 KK3; kural `yonelmeEkli` ile aynı); #1300 KK1: bitişik iyelikli tek kelimelik
+ * adlarda da ("Tepebaşı'nda", "Beyoğlu'nda", "Odunpazarı'nda"). Harfle bitmeyen adda karar verilemez → null.
  */
 export function bulunmaEkli(ad: string): string | null {
   const temiz = ad.trim();

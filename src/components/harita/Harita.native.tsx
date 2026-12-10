@@ -3,7 +3,7 @@ import { PixelRatio, StyleSheet, View, useWindowDimensions, type ImageRequireSou
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
 import { bolgeHesapla, enYakinPin, kuyrukNoktasiMi, kuyrukSahibi, kuyrukSahibiId, noktaninAltindakiHap, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
-import { haritaStili } from './haritaStili';
+import { googleYerleriAcik, haritaStili } from './haritaStili';
 
 import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
 import { izBirak } from '@/lib/hataRaporu';
@@ -247,7 +247,8 @@ export function Harita({
       onMapReady={haritaHazir}
       // #1020 KK2: Yer ekle ve sihirbaz haritasında (`stil: 'haritadan'`) Google'ın yerleri açık — stil kuralıyla birlikte (iOS ve
       // Android aynı görünsün); diğer haritalarda kapalı.
-      showsPointsOfInterests={stil === 'haritadan'}
+      // #1285 KK9b: kategori seçiliyken (`haritadanKategori`) kapalı; o kategorinin Google yerleri gri pin.
+      showsPointsOfInterests={googleYerleriAcik(stil)}
       // #32: pine dokunmak haritayı kaydırmaz.
       moveOnMarkerPress={false}
       // #75 (ürün kararı): çift dokunmayla yakınlaştırma kapalı — Google Maps tek dokunuşu çift dokunma süresi kadar

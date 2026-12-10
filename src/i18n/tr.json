@@ -369,7 +369,7 @@
       "not": "Kimlerin ne göreceğini Profil'den ayarlarsın."
     },
     "grup": {
-      "baslik": "Seyahattekiler · {n}",
+      "baslik": "Gezidekiler · {n}",
       "sen": "(sen)",
       "kurdu": "Kurdu",
       "mekanEkledi": "{n} mekan ekledi",
@@ -702,11 +702,12 @@
       "ayrintiDugmesi": "{ad}, ayrıntı",
       "ara": "{yer} ara",
       "bolgeSec": "Bölge seç",
-      "bolgeSecEtiket": "Bölge: {ad}. Bölge seçmek için dokun.",
+      "bolgeSecEtiket": "Bölge: {ad}",
+      "bolgeSecIpucu": "Bölge seçmek için dokun",
       "kapat": "Kapat",
-      "perdeKapat": "Bölge seçiciyi kapat",
       "secili": "Seçili",
       "cipler": "Kategoriler",
+      "googleYeriEtiket": "{ad}, yakındaki diğer yer",
       "secici": {
         "tum": "Tüm {il}",
         "merkez": "{il} Merkez",
@@ -1299,7 +1300,10 @@
     "yeniAcPlan": "Seyahati aç ve planı al",
     "yeniDipnotPlan": "Sihirbaza gitmez; bitince yeni seyahatin Plan'ı açılır.",
     "yeniDipnotDavet": "Bitince “{gezi} hazır” açılır.",
-    "mevcutDavetNotu": "{adlar} {de} çağırmak için Yeni seyahat’i seç.",
+    "yeniDipnotLink": "Seyahat açılınca davet linkini paylaşırsın.",
+    "mevcutDavetNotu": "{adlar} {de} çağırmak için",
+    "mevcutDavetNotuEylem": "Yeni seyahat’i seç.",
+    "mevcutDavetNotuEtiket": "Yeni seyahat’i seç",
     "yeniSehirHata": "Şehir bilgisi alınamadı.",
     "yeniSehirTekrar": "Tekrar dene",
     "v6": {

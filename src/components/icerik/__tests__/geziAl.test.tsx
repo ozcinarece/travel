@@ -57,7 +57,9 @@ jest.mock('@/features/yerler/api', () => ({
 }));
 // #1058: birlikte gezilen arkadaşlar (davet yalnız misafir olmayan bu kişilere).
 let mockArkadaslar: { user_id: string; ad: string; foto: null; misafir: boolean }[] | undefined = [];
-jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: mockArkadaslar }) }));
+// #1112 KK2: `mockArkadaslarYukleniyor` → sorgu sürüyor (`isLoading`).
+let mockArkadaslarYukleniyor = false;
+jest.mock('@/features/arkadaslar/sorgular', () => ({ useArkadaslarim: () => ({ data: mockArkadaslar, isLoading: mockArkadaslarYukleniyor }) }));
 jest.mock('@/features/seyahatler/sorgular', () => ({
   useSeyahatler: () => ({ data: mockDb.seyahatYukleniyor ? undefined : (mockDb.tablolar.ozet ?? []), isLoading: mockDb.seyahatYukleniyor }),
   // #1095: "{Gezi} hazır" çekmecesinin "Linki de paylaş"ı yeni seyahatin davet linkini okur.
@@ -221,6 +223,7 @@ beforeEach(() => {
     { user_id: 'u1', ad: 'Ayşe', foto: null, misafir: false },
     { user_id: 'u2', ad: 'Mert', foto: null, misafir: false },
   ];
+  mockArkadaslarYukleniyor = false;
 });
 afterEach(() => {
   qc?.clear();
@@ -235,9 +238,9 @@ describe('#193 Yeni seyahat akışın içinde (KK2–KK4)', () => {
     // #277 KK4: seyahati yoksa "Hangi seyahate?" adımı atlanır; yalnız tarih sorulur.
     expect(screen.queryByText('HANGİ SEYAHATE?')).toBeNull();
     expect(screen.queryByText('Yeni seyahat')).toBeNull();
-    // #408 KK6: sekme ve açıklama paragrafı yok.
+    // #408 KK6: sekme yok. #1112 KK1: 19b bilgi kutusu arkadaşsız gelişte de var.
     expect(screen.queryByText('Yalnız mekanlar')).toBeNull();
-    expect(screen.queryByText(/adıyla yeni seyahat açılır/)).toBeNull();
+    expect(screen.getByTestId('yeni-bilgi')).toBeTruthy();
     // Tarih seçilmeden düğme pasif; başlangıç gününe dokununca 3 gün.
     // #670 KK4: "bugün" gezinin şehrinin saatiyle (Eskişehir → İstanbul), cihaz saatiyle değil.
     const bugun = yerelTarih(new Date(), 'Europe/Istanbul');
@@ -679,7 +682,8 @@ describe('#1095 Seyahatime al: arkadaşla gelişte kime davet gideceği görün�
   it('KK2 · KK4: mevcut seyahat seçiliyken satır yok, tek satır not; aktarımda davet gitmez', async () => {
     mevcutSeyahat();
     ac('t1', { arkadas: 'u1,u2' });
-    expect(await screen.findByText('Ayşe ve Mert’i de çağırmak için Yeni seyahat’i seç.')).toBeTruthy();
+    expect(await screen.findByText('Ayşe ve Mert’i de çağırmak için')).toBeTruthy();
+    expect(screen.getByText('Yeni seyahat’i seç.')).toBeTruthy();
     expect(screen.queryByText('Kimlerle?')).toBeNull();
     fireEvent.press(await screen.findByText('3 durağı al'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
@@ -799,5 +803,82 @@ describe('#1095 öz-inceleme: kesikli "+" (davet linki, kanvas 19d)', () => {
     await screen.findByText('3 durağı al');
     expect(screen.queryByTestId('davet-arti')).toBeNull();
     expect(screen.queryByText('Kimlerle?')).toBeNull();
+  });
+});
+
+describe('#1112 Seyahatime al küçükleri (#1110 takibi; kanvas 19b · 19d · 19e)', () => {
+  const davetler = () => mockDb.rpc.filter((r) => r.ad === 'davet_gonder').map((r) => r.args);
+  const ACMA = 'Seyahati aç ve planı al';
+  const dugme = () => screen.getByRole('button', { name: ACMA });
+  /** Meşgulken düğmede metin yok (gösterge); meşgul düğmeler. */
+  const mesguller = () => screen.getAllByRole('button').filter((b) => b.props.accessibilityState?.busy);
+
+  it('KK1: arkadaşsız gelişte de bilgi kutusu var; son cümle "Otel ve davet sonra."', async () => {
+    ac(null);
+    await sehirHazir();
+    expect(screen.getByTestId('yeni-bilgi')).toBeTruthy();
+    expect(screen.getByText("Eskişehir'de üç gün adıyla yeni seyahat açılır, 3 günün 5 durağı aynı sırayla gelir. Otel ve davet sonra.")).toBeTruthy();
+    expect(screen.queryByText('Kimlerle?')).toBeNull();
+  });
+
+  it('KK2: arkadaş listesi yüklenirken "Seyahati aç" meşgul ve basılamaz; liste gelince davet gider', async () => {
+    mockArkadaslar = undefined;
+    mockArkadaslarYukleniyor = true;
+    ac(null, { arkadas: 'u1' });
+    await sehirHazir();
+    fireEvent.press(screen.getByText('Tarih sonra'));
+    expect(screen.queryByText(ACMA)).toBeNull();
+    expect(mesguller()).toHaveLength(1);
+    expect(mesguller()[0].props.accessibilityState).toEqual(expect.objectContaining({ busy: true, disabled: true }));
+    fireEvent.press(mesguller()[0]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(mockDb.rpc.filter((r) => r.ad === 'geziden_seyahat_ac')).toEqual([]);
+
+    // Liste gelir: düğme etkin, davet seçili kişiye gider ve "{Gezi} hazır" açılır.
+    mockArkadaslar = [{ user_id: 'u1', ad: 'Ayşe', foto: null, misafir: false }];
+    mockArkadaslarYukleniyor = false;
+    fireEvent.press(screen.getByTestId('davet-arti'));
+    fireEvent.press(screen.getByTestId('davet-arti'));
+    await waitFor(() => expect(dugme().props.accessibilityState).toEqual(expect.objectContaining({ busy: false, disabled: false })));
+    fireEvent.press(dugme());
+    expect(await screen.findByText("Eskişehir'de üç gün hazır")).toBeTruthy();
+    expect(davetler()).toEqual([{ p_trip: 'yeni-trip', p_kisiler: ['u1'] }]);
+  });
+
+  it('KK2: arkadaşsız gelişte liste yüklenmesi düğmeyi tutmaz', async () => {
+    mockArkadaslarYukleniyor = true;
+    ac(null);
+    await sehirHazir();
+    fireEvent.press(screen.getByText('Tarih sonra'));
+    expect(dugme().props.accessibilityState).toEqual(expect.objectContaining({ busy: false, disabled: false }));
+  });
+
+  it('KK3: notta "Yeni seyahat’i seç" bağlantı; dokununca Yeni seyahat seçilir ve "Kimlerle?" açılır', async () => {
+    mevcutSeyahat();
+    ac('t1', { arkadas: 'u1' });
+    const baglanti = await screen.findByRole('link', { name: 'Yeni seyahat’i seç' });
+    expect(baglanti.props.hitSlop).toEqual({ top: 8, bottom: 18, left: 4, right: 4 });
+    // Görünüm: bağlantı metni notun geri kalanıyla aynı stil.
+    const stil = (metin: string) => StyleSheet.flatten(screen.getByText(metin).props.style);
+    expect(stil('Yeni seyahat’i seç.')).toEqual(expect.objectContaining({ fontSize: 13, lineHeight: 18 }));
+    expect(stil('Yeni seyahat’i seç.').color).toBe(stil('Ayşe’yi de çağırmak için').color);
+    expect(screen.queryByText('Kimlerle?')).toBeNull();
+    fireEvent.press(baglanti);
+    expect(await screen.findByText('Kimlerle?')).toBeTruthy();
+    expect(screen.getByTestId('kimlerle-u1').props.accessibilityState?.selected).toBe(true);
+    expect(screen.queryByTestId('mevcut-davet-notu')).toBeNull();
+    expect(screen.queryByText('3 durağı al')).toBeNull();
+  });
+
+  it('KK4: kimse seçili değil, "+" seçili → dipnot link paylaşımını söyler; kişi seçilince "{Gezi} hazır" dipnotu', async () => {
+    ac(null, { arkadas: 'u1' });
+    await sehirHazir();
+    fireEvent.press(screen.getByTestId('kimlerle-u1'));
+    expect(screen.getByText("Sihirbaza gitmez; bitince yeni seyahatin Plan'ı açılır.")).toBeTruthy();
+    fireEvent.press(screen.getByTestId('davet-arti'));
+    expect(screen.getByText('Seyahat açılınca davet linkini paylaşırsın.')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('kimlerle-u1'));
+    expect(screen.getByText("Bitince “Eskişehir'de üç gün hazır” açılır.")).toBeTruthy();
+    expect(screen.queryByText('Seyahat açılınca davet linkini paylaşırsın.')).toBeNull();
   });
 });

@@ -2,24 +2,33 @@
 // ekranının üst alanı — arama kutusunun sağındaki bölge seçici hapı, altında ikonlu kategori çipleri ve hapa dokununca açılan
 // "Bölge seç" alt sayfası. Satırlar ve sayılar bugünkü bölge haplarıyla aynı kaynaktan (`bolgeSeciciSatirlari`, #1049).
 // Google isteği yok; hepsi eldeki listeden.
+import { useContext, type Ref } from 'react';
 import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { CekilenSayfa, SayfaKaydirici } from '@/components/ui/sayfaCekme';
+import { HareketliModal } from '@/components/ui/HareketliModal';
+import { CekilenSayfa, modalKokuStili, SayfaKaydirici } from '@/components/ui/sayfaCekme';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import { V37_GLIFLER } from '@/features/yerler/haritaV37';
 import { v40Gorunumu, type BolgeSeciciSatiri, type V40CipKategori } from '@/features/yerler/haritaV40';
 import { t } from '@/i18n';
 import { haritaV40, ustAlanV40 as u } from '@/theme';
 
-/** KK8 · KK8a: bölge hapı — kapalıyken `#F1F3F4` zemin, Lacivert yazı, ok aşağı; açıkken Lacivert zemin, beyaz yazı, ok yukarı. */
-export function BolgeHapi({ ad, acik, onPress }: { ad: string; acik: boolean; onPress: () => void }) {
+/**
+ * KK8 · KK8a: bölge hapı — kapalıyken `#F1F3F4` zemin, Lacivert yazı, ok aşağı; açıkken Lacivert zemin, beyaz yazı, ok yukarı.
+ * #1307 KK3: seçici kapanınca ekran okuyucu odağı `ref` ile hapa döner.
+ */
+export function BolgeHapi({ ad, acik, onPress, ref }: { ad: string; acik: boolean; onPress: () => void; ref?: Ref<View> }) {
   const yazi = acik ? u.hapAcikYazi : u.yazi;
   return (
     <Pressable
+      ref={ref}
       testID="v40-bolge-hapi"
       accessibilityRole="button"
       accessibilityLabel={t('kesfet.v40.bolgeSecEtiket', { ad })}
+      accessibilityHint={t('kesfet.v40.bolgeSecIpucu')}
       accessibilityState={{ expanded: acik }}
       hitSlop={{ top: 5, bottom: 5 }}
       onPress={onPress}
@@ -78,36 +87,70 @@ function Cip({ id, kategori, baslik, secili, onPress }: { id: string; kategori?:
 }
 
 /**
- * KK8a–c (kanvas `Harita_v40_BolgeSecici`): "Bölge seç" alt sayfası ve %32 Gece perdesi. Satıra dokununca seçilir (sayfa kapanır,
- * harita bölgeye yakınlaşır); ✕, perdeye dokunma ya da aşağı çekme kapatır. Perde haritayı ve liste sayfasını örter; üst alan
- * (hap açık hali) perdenin üstünde kalır (`HaritaListe` sırası).
+ * KK8a–c (kanvas `Harita_v40_BolgeSecici`): "Bölge seç" alt sayfası. Satıra dokununca seçilir (sayfa kapanır, harita bölgeye
+ * yakınlaşır); ✕, perdeye dokunma ya da aşağı çekme kapatır (#1312: perde ekran okuyucuda yok, orada ✕ tek "Kapat").
+ * #1307: sayfa ekran düzeyinde bir `Modal`'da (`HareketliModal`, #921 hareketi): sekme çubuğu dahil bütün ekranın üstünde, ekranın
+ * alt kenarına oturur (alt güvenli alan payı sayfanın içinde). Modal saydam; Gece %32 perdesi kanvastaki sırayla çizilir: ekranda
+ * haritanın ve liste sayfasının üstünde, üst alanın (arama, açık hap, çipler) altında (`HaritaListe`), sekme çubuğunun da üstünde
+ * (`useSekmePerdesi`). Modal'ın dokunma katmanı (`v40-secici-perde`) sayfa dışındaki her dokunuşu alır ve seçiciyi kapatır; sekmeye
+ * geçilemez. Android geri ve web Esc (`onRequestClose`) önce seçiciyi kapatır; web'de `aria-modal` ve odak tuzağı Modal'dan.
  */
-export function BolgeSeciciSayfa({ tum, bolgeler, secili, onSec, onKapat }: { tum: BolgeSeciciSatiri | null; bolgeler: readonly BolgeSeciciSatiri[]; secili: string | null; onSec: (s: BolgeSeciciSatiri) => void; onKapat: () => void }) {
+export function BolgeSeciciSayfa({
+  acik,
+  tum,
+  bolgeler,
+  secili,
+  onSec,
+  onKapat,
+}: {
+  acik: boolean;
+  tum: BolgeSeciciSatiri | null;
+  bolgeler: readonly BolgeSeciciSatiri[];
+  secili: string | null;
+  onSec: (s: BolgeSeciciSatiri) => void;
+  onKapat: () => void;
+}) {
+  // Sağlayıcısız (testler) pay 0.
+  const alt = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   return (
-    <View style={s.kok} testID="v40-bolge-secici">
-      <Pressable testID="v40-secici-perde" style={s.perde} onPress={onKapat} accessibilityLabel={t('kesfet.v40.perdeKapat')} />
-      <CekilenSayfa onKapat={onKapat} style={s.sayfa} accessibilityViewIsModal>
-        <View style={s.tutamak} />
-        <View style={s.baslikSatir}>
-          <Text style={s.baslik} accessibilityRole="header">
-            {t('kesfet.v40.bolgeSec')}
-          </Text>
-          <Pressable testID="v40-secici-kapat" accessibilityRole="button" accessibilityLabel={t('kesfet.v40.kapat')} onPress={onKapat} style={s.kapat}>
-            <View style={s.kapatDaire}>
-              <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={u.yazi} strokeWidth={2.6} strokeLinecap="round">
-                <Path d="M6 6l12 12M18 6L6 18" />
-              </Svg>
+    <HareketliModal visible={acik} onRequestClose={onKapat} statusBarTranslucent navigationBarTranslucent>
+      <GestureHandlerRootView style={modalKokuStili}>
+        <View style={s.kok} testID="v40-bolge-secici">
+          {/* #1307: rengi yok; perdenin rengi ekranda ve sekme çubuğunda (üst alan perdenin üstünde kalsın diye). #1312 KK1: perde
+              erişilebilirlik ağacında yok (TalkBack/VoiceOver tek "Kapat" okur: ✕); dokununca kapatma sürer, ekran okuyucuda kapatma
+              ✕, Android geri ve aşağı çekme. */}
+          <Pressable
+            testID="v40-secici-perde"
+            style={s.perde}
+            onPress={onKapat}
+            accessible={false}
+            importantForAccessibility="no"
+            accessibilityElementsHidden
+          />
+          <CekilenSayfa onKapat={onKapat} style={[s.sayfa, { paddingBottom: alt }]} accessibilityViewIsModal>
+            <View style={s.tutamak} />
+            <View style={s.baslikSatir}>
+              <Text style={s.baslik} accessibilityRole="header">
+                {t('kesfet.v40.bolgeSec')}
+              </Text>
+              <Pressable testID="v40-secici-kapat" accessibilityRole="button" accessibilityLabel={t('kesfet.v40.kapat')} onPress={onKapat} style={s.kapat}>
+                <View style={s.kapatDaire}>
+                  <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={u.yazi} strokeWidth={2.6} strokeLinecap="round">
+                    <Path d="M6 6l12 12M18 6L6 18" />
+                  </Svg>
+                </View>
+              </Pressable>
             </View>
-          </Pressable>
+            <SayfaKaydirici showsVerticalScrollIndicator={false} contentContainerStyle={s.liste}>
+              {tum ? <Satir satir={tum} secili={secili === 'tum'} onPress={() => onSec(tum)} tum /> : null}
+              {bolgeler.map((b, i) => (
+                <Satir key={b.id} satir={b} secili={secili === b.id} onPress={() => onSec(b)} cizgi={i === 0 && !!tum} />
+              ))}
+            </SayfaKaydirici>
+          </CekilenSayfa>
         </View>
-        <SayfaKaydirici showsVerticalScrollIndicator={false} contentContainerStyle={s.liste}>
-          {tum ? <Satir satir={tum} secili={secili === 'tum'} onPress={() => onSec(tum)} tum /> : null}
-          {bolgeler.map((b, i) => (
-            <Satir key={b.id} satir={b} secili={secili === b.id} onPress={() => onSec(b)} cizgi={i === 0 && !!tum} />
-          ))}
-        </SayfaKaydirici>
-      </CekilenSayfa>
-    </View>
+      </GestureHandlerRootView>
+    </HareketliModal>
   );
 }
 
@@ -160,9 +203,10 @@ const s = StyleSheet.create({
   cipSecili: { backgroundColor: haritaV40.otel },
   cipMetin: { fontSize: 14, fontWeight: '600', color: u.yazi },
   cipMetinSecili: { fontWeight: '800', color: u.hapAcikYazi },
-  // Seçici: perde Gece %32; sayfa köşe 22, gölge 0 -4 18 %14; tutamak 40 × 5 #D5DAE5 (üstte 8).
-  kok: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'flex-end', zIndex: 16, elevation: 16 },
-  perde: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: u.perde },
+  // Seçici: sayfa köşe 22, gölge 0 -4 18 %14; tutamak 40 × 5 #D5DAE5 (üstte 8). #1307: perde (Gece %32) `HaritaListe`'de ve
+  // sekme çubuğunda; Modal'daki katman yalnız dokunuşu alır.
+  kok: { flex: 1, justifyContent: 'flex-end' },
+  perde: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   sayfa: { backgroundColor: u.zemin, borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: '58%', shadowColor: u.yazi, shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.14, shadowRadius: 18, elevation: 12, overflow: 'hidden' },
   tutamak: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: u.tutamak, marginTop: 8 },
   // Başlık satırı: 8 12 8 16; "Bölge seç" 18/800; ✕ 44 pt dokunma, 32 pt #F1F3F4 daire, 14 pt çarpı (2,6).

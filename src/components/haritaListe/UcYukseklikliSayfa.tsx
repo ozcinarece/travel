@@ -56,13 +56,15 @@ type Props = {
   kart: { icerik: ReactNode; onKapat: () => void; onYukari?: () => void; /** #1077 KK1: açılışta yükseklik tahmini (pt; `kartTahmini`). */ tahmin?: number } | null;
   /** KK7: sayfanın hemen üstünde, sağda (Konumum). Tam yükseklikte gizli. */
   ustunde?: ReactNode;
+  /** #1300 KK3: üstte modal bir katman (bölge seçici) açıkken sayfa Android ekran okuyucusundan gizlenir. */
+  erisimGizli?: boolean;
 };
 
 /**
  * #965: memo'lu — ekran (HaritaListe) harita kaydırıldıkça yeniden çizilir; sayfanın prop'ları (başlık, kart, liste gövdesi)
  * değişmedikçe sayfa, sekmeler ve liste yeniden çizilmez. Sürükleme zaten UI iş parçacığında (KK10).
  */
-export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYukseklik, onKartYukseklik, govde, kart, ustunde }: Props) {
+export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukseklik, hal, onHal, ust, onUstYukseklik, onKartYukseklik, govde, kart, ustunde, erisimGizli = false }: Props) {
   const azalt = useHareketiAzalt();
   const kartAcik = !!kart;
   const [kartH, setKartH] = useKartYuksekligi(kartAcik, kart?.tahmin ?? KART_TAHMINI.fotolu);
@@ -185,14 +187,18 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
       {ustunde ? (
         // Sayfanın kardeşi (Android'de ebeveyn sınırı dışındaki görünüm dokunma almaz); sayfayla aynı ötelemeyle kalkar.
         <Animated.View
+          testID="v33-ustunde"
           style={[s.ustunde, ustundeStili]}
           pointerEvents={hal === 'tam' && !kartAcik ? 'none' : 'box-none'}
           accessibilityElementsHidden={hal === 'tam' && !kartAcik}
-          importantForAccessibility={hal === 'tam' && !kartAcik ? 'no-hide-descendants' : 'auto'}>
+          importantForAccessibility={erisimGizli || (hal === 'tam' && !kartAcik) ? 'no-hide-descendants' : 'auto'}>
           {ustunde}
         </Animated.View>
       ) : null}
-      <Animated.View testID="v33-sayfa" style={[s.sayfa, { height: Math.max(yukseklik.tam, hedef) }, sayfaStili]}>
+      <Animated.View
+        testID="v33-sayfa"
+        style={[s.sayfa, { height: Math.max(yukseklik.tam, hedef) }, sayfaStili]}
+        importantForAccessibility={erisimGizli ? 'no-hide-descendants' : 'auto'}>
         {/* Kart açıkken liste kurulu kalır (kaydırma yeri kaybolmaz), yalnız gizlenir. */}
         <View
           style={[s.dolgu, kartAcik && s.gizli]}

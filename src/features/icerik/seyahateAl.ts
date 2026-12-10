@@ -125,11 +125,18 @@ export function davetliAdlari(adlar: readonly string[], ek: 'yonelme' | 'belirtm
   return `${liste}${sonek}`;
 }
 
-/** #1095 KK2 (kanvas 19e): mevcut seyahat seçiliyken tek satır — "**Deniz**’i de çağırmak için Yeni seyahat’i seç." Kimse yoksa null. */
-export function mevcutSeyahatDavetNotu(adlar: readonly string[]): string | null {
+/**
+ * #1095 KK2 (kanvas 19e): mevcut seyahat seçiliyken tek satır — "**Deniz**’i de çağırmak için Yeni seyahat’i seç." Kimse yoksa null.
+ * #1112 KK3: "Yeni seyahat’i seç." dokunulabilir; `on` düz (kalın adlı) kısım, `eylem` görünen bağlantı, `etiket` ekran okuyucu adı.
+ */
+export function mevcutSeyahatDavetNotu(adlar: readonly string[]): { on: string; eylem: string; etiket: string } | null {
   const liste = davetliAdlari(adlar, 'belirtme');
   if (!liste) return null;
-  return t('gezi.mevcutDavetNotu', { adlar: liste, de: dahiBaglaci(liste.replace(/\*\*/g, '')) });
+  return {
+    on: t('gezi.mevcutDavetNotu', { adlar: liste, de: dahiBaglaci(liste.replace(/\*\*/g, '')) }),
+    eylem: t('gezi.mevcutDavetNotuEylem'),
+    etiket: t('gezi.mevcutDavetNotuEtiket'),
+  };
 }
 
 // ---------------------------------------------------------------- KK8: "Yalnız mekanlar" seçim listesi

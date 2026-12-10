@@ -125,9 +125,30 @@ export const HARITADAN_HARITA_STILI = [
   { featureType: 'poi.park', elementType: 'labels.text.fill', stylers: [{ color: h.yerAdi }] },
 ];
 
-/** `HaritaProps.stil` → stil dizisi: gezi günü haritası `gezi`, Yer ekle ve sihirbaz `haritadan`, diğer bütün haritalar açık. */
-export function haritaStili(stil: 'acik' | 'gezi' | 'haritadan' | undefined) {
-  return stil === 'gezi' ? GEZI_HARITA_STILI : stil === 'haritadan' ? HARITADAN_HARITA_STILI : ACIK_HARITA_STILI;
+/**
+ * #1285 KK9b (kanvas `Harita_v40_Kategori`): kategori seçiliyken Yer ekle ve sihirbaz haritası — `haritadan` zemini (renkler, park
+ * yeşili) aynı, Google'ın yer etiketleri (`poi` ikon + ad, park adı dahil) kapalı. O kategorinin Google yerleri listedeki "Yakındaki
+ * diğer yerler"den gri pin olarak çizilir. Native'de `showsPointsOfInterests` de kapalı (`Harita.native`).
+ */
+export const HARITADAN_KATEGORI_STILI = [
+  ...HARITADAN_HARITA_STILI,
+  { featureType: 'poi', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi.park', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+];
+
+type Stil = 'acik' | 'gezi' | 'haritadan' | 'haritadanKategori' | undefined;
+
+/**
+ * `HaritaProps.stil` → stil dizisi: gezi günü haritası `gezi`, Yer ekle ve sihirbaz `haritadan` (kategori seçiliyken
+ * `haritadanKategori`), diğer bütün haritalar açık.
+ */
+export function haritaStili(stil: Stil) {
+  return stil === 'gezi' ? GEZI_HARITA_STILI : stil === 'haritadan' ? HARITADAN_HARITA_STILI : stil === 'haritadanKategori' ? HARITADAN_KATEGORI_STILI : ACIK_HARITA_STILI;
+}
+
+/** Google'ın yer etiketleri (`poi`) haritada açık mı: yalnız `haritadan` (native `showsPointsOfInterests`). */
+export function googleYerleriAcik(stil: Stil): boolean {
+  return stil === 'haritadan';
 }
 
 /**
@@ -138,8 +159,13 @@ export function haritaStili(stil: 'acik' | 'gezi' | 'haritadan' | undefined) {
  */
 export const GEZI_ACIK = 'GEZI_ACIK';
 
-/** `HaritaProps.stil` → web `mapId`. `GEZI_YERLER` = `EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER` (derlemede gömülür; boşsa yok). */
-export function webMapId(stil: 'acik' | 'gezi' | 'haritadan' | undefined, yerlerId: string = process.env.EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER ?? ''): string {
+/**
+ * `HaritaProps.stil` → web `mapId`. `GEZI_YERLER` = `EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER` (derlemede gömülür; boşsa yok). #1285 KK9b:
+ * kategori seçiliyken (`haritadanKategori`) `poi`'nin kapalı olduğu `GEZI_ACIK` — mapId'li haritada stil JSON'u uygulanmadığı için
+ * yer etiketleri yalnız mapId değişimiyle kapanır. Kütüphane o mapId'nin harita örneğine geçer (önbellekte yoksa yeni örnek kurar,
+ * `Harita.web` `reuseMaps`) ve son kamera durumunu yeni örneğe taşır; eski kamera isteği yeniden uygulanmaz (`OdakGit`).
+ */
+export function webMapId(stil: Stil, yerlerId: string = process.env.EXPO_PUBLIC_GOOGLE_MAP_ID_YERLER ?? ''): string {
   const yerler = yerlerId.trim();
   return stil === 'haritadan' && yerler ? yerler : GEZI_ACIK;
 }

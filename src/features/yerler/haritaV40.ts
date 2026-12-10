@@ -3,15 +3,17 @@
 // yana ayrışma, bölge kümesi, yığın hapı) yerine geçer. Saf hesap: kategori görünümü (KK2), en sevilenler (KK2), ad ya da nokta
 // yerleşimi ve ad önceliği (KK3–KK4), uzakta bölge adları (KK5), listende / otel (KK6). Hepsi eldeki listeden ve kendi konum
 // verimizden; Google isteği yok, saklanan bir şey yok.
-import { v40BolgeAdiPini, v40OtelPini, v40Pini } from '@/components/harita/cekirdek/pinler';
+import { v40BolgeAdiPini, v40GooglePini, v40OtelPini, v40Pini } from '@/components/harita/cekirdek/pinler';
 import { V40, v40AdKutusu, v40GovdeKutusu } from '@/components/harita/geo';
-import type { HaritaPini, Konum } from '@/components/harita/tipler';
+import type { HaritaPini, HaritaProps, Konum } from '@/components/harita/tipler';
+import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
 import { bulunmaEkli, iyelikEkli } from '@/lib/ek';
 import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
 import { haritaV37, haritaV40 } from '@/theme';
 
+import type { DigerYer } from './api';
 import type { Bolge, V24Yer } from './haritaV24';
 import { ilKategorisi, v37ErisimMetni, type V37Glif } from './haritaV37';
 
@@ -90,6 +92,41 @@ export function v40eCevir(p: HaritaPini): HaritaPini {
   return v40Pini({ id: p.id, konum: p.konum, renk: GLIF_RENGI[glif], glif, ad: p.hapMetin ?? p.ad ?? '', bicim: p.hapRozet === 'tik' ? 'listende' : 'pin', erisim: p.erisim, z: p.z });
 }
 
+// ---------------------------------------------------------------- KK9b kategori seçiliyken Google yerleri
+
+/** "Yakındaki diğer yerler"in haritadaki gri pininin kimlik öneki (`d:<place_id>`). */
+export const DIGER_PIN_ONEKI = 'd:';
+export const digerPinKimligi = (placeId: string) => `${DIGER_PIN_ONEKI}${placeId}`;
+/** Gri pinin yeri (`place_id`); gri pin değilse null. */
+export const digerPiniYeri = (pinId: string): string | null => (pinId.startsWith(DIGER_PIN_ONEKI) ? pinId.slice(DIGER_PIN_ONEKI.length) : null);
+
+/**
+ * KK9b (kanvas `Harita_v40_Kategori`): kategori seçiliyken zeminin Google yer etiketleri (`poi`) kapanır — o kategorinin Google
+ * yerleri yalnız listede zaten çekilmiş "Yakındaki diğer yerler"den gri pin olarak çizilir (yeni istek yok). "Hepsi"de (`null`)
+ * zemin bugünkü gibi. Haritadan ekleme olmayan ekranda (`haritadan` yok) açık stil.
+ */
+export function v40HaritaStili(haritadan: boolean, kategori: IlSekmesi): HaritaProps['stil'] {
+  if (!haritadan) return undefined;
+  return kategori === null ? 'haritadan' : 'haritadanKategori';
+}
+
+/**
+ * KK9b: haritadaki gri Google pinleri — listedeki "Yakındaki diğer yerler" satırlarının aynısı, aynı sırada (liste = harita).
+ * Yalnız kategori seçiliyken (`kategori` null değil); "Hepsi"de Google yerleri zeminde, pin yok. `haric`: haritada başka biçimde
+ * gösterilen yer (dokunulup kırmızı damlayla seçilen Google yeri). Ad ve konum yalnız ekranda (PRD §7).
+ */
+export function v40DigerPinleri(satirlar: readonly DigerYer[], kategori: IlSekmesi, haric: string | null = null): HaritaPini[] {
+  if (kategori === null) return [];
+  return satirlar
+    .filter((y) => y.place_id !== haric && Number.isFinite(y.lat) && Number.isFinite(y.lng))
+    .map((y) => v40GooglePini(digerPinKimligi(y.place_id), { lat: y.lat, lng: y.lng }, y.ad, t('kesfet.v40.googleYeriEtiket', { ad: y.ad })));
+}
+
+/** KK9b: haritadaki gri Google işaretleri (ad + gri pin ya da gri nokta) — `d:` kimlikli. */
+export function v40GoogleIsaretleri(pinler: readonly HaritaPini[]): HaritaPini[] {
+  return pinler.filter((p) => p.tur === 'v40' && p.id.startsWith(DIGER_PIN_ONEKI) && (p.v40Bicim === 'google' || p.v40Bicim === 'googleNokta'));
+}
+
 // ---------------------------------------------------------------- KK5 bölge adları
 
 /** Bölge adı pininin kimlik öneki (dokunulmaz). */
@@ -136,7 +173,8 @@ const cakisir = (a: Kutu, b: Kutu) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 
 
 /**
  * KK4: ad önceliği — seçili > otel > listende > (uzakta bölge adı) > en sevilen > öneri. Aynı sınıfta liste sırası (`z` büyük =
- * listede önde), sonra kimlik. Google'ın kendi yerleri taban haritada, hepsinin altında (öncelik en düşük).
+ * listede önde), sonra kimlik. Google'ın kendi yerleri taban haritada, hepsinin altında (öncelik en düşük); KK9b'nin gri Google
+ * pinleri de en sonda.
  */
 export function v40Onceligi(p: HaritaPini, seciliId: string | null): number {
   if (p.id === seciliId) return 100;
@@ -147,6 +185,9 @@ export function v40Onceligi(p: HaritaPini, seciliId: string | null): number {
       return 80;
     case 'bolgeAdi':
       return 70;
+    // KK9b: Google yerleri en sonda (adları önerilerin adını ve noktasını hiç kapatmaz).
+    case 'google':
+      return 20;
     default:
       return p.enSevilen ? 60 : 40;
   }
@@ -171,7 +212,7 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
   if (v40.length === 0) return [...o.pinler];
   const olcek = o.olcek;
   if (!olcek) {
-    return o.pinler.map((p) => (p.tur === 'v40' && p.v40Bicim === 'pin' && p.id !== seciliId ? noktaya(p) : p));
+    return o.pinler.map((p) => (p.tur === 'v40' && (p.v40Bicim === 'pin' || p.v40Bicim === 'google') && p.id !== seciliId ? noktaya(p) : p));
   }
   const pxLng = olcek;
   const pxLat = pxLng / Math.max(0.01, Math.cos((v40[0].konum.lat * Math.PI) / 180));
@@ -182,7 +223,8 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
   // Yerleşmemiş yerlerin noktası (12 pt) da engel: bir ad başka bir yerin üstüne binmez.
   const bekleyenNokta = new Map<string, Kutu>();
   for (const { p } of sirali) {
-    if (p.v40Bicim === 'bolgeAdi') continue;
+    // KK9b: gri Google pinleri önerilerin adına engel değil (öncelik en düşük; öneriler önce yerleşir).
+    if (p.v40Bicim === 'bolgeAdi' || p.v40Bicim === 'google') continue;
     const n = xy(p);
     bekleyenNokta.set(p.id, v40GovdeKutusu({ v40Bicim: 'nokta' }, n.x, n.y));
   }
@@ -275,10 +317,10 @@ function adli(p: HaritaPini, solda: boolean): HaritaPini {
   return solda ? { ...kalan, adSolda: true } : kalan;
 }
 
-/** Öneri noktası: aynı renk, adsız (`hapMetin` kalır: seçilince damlanın adı). */
+/** Öneri noktası: aynı renk, adsız (`hapMetin` kalır: seçilince damlanın adı). KK9b: gri Google pini gri noktaya iner. */
 function noktaya(p: HaritaPini): HaritaPini {
   const { ad: _ad, adSolda: _a, ...kalan } = p;
-  return { ...kalan, v40Bicim: 'nokta' };
+  return p.v40Bicim === 'google' ? { ...kalan, v40Bicim: 'googleNokta', renk: haritaV40.googleNokta } : { ...kalan, v40Bicim: 'nokta' };
 }
 
 // ---------------------------------------------------------------- KK3 sayım

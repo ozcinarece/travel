@@ -376,8 +376,8 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     expect(screen.getByTestId('sigdir')).toHaveTextContent('1');
     expect(screen.queryByTestId('satir-ChIJ-il-1')).toBeNull();
     expect(screen.getByTestId('satir-ChIJ-il-2')).toBeTruthy();
-    // KK8c: arama metni bölgeye döner (tek kelimelik iyelikli ad "Tepebaşı"nın -nda eki `bulunmaEkli` kapsamı dışında).
-    expect(screen.getByPlaceholderText(/^Tepebaşı'n?da ara$/)).toBeTruthy();
+    // KK8c: arama metni bölgeye döner; #1300 KK1: tek kelimelik iyelikli ad -nda alır.
+    expect(screen.getByPlaceholderText("Tepebaşı'nda ara")).toBeTruthy();
     seciciAc();
     fireEvent.press(screen.getByTestId('v40-secici-tum'));
     expect(screen.getByTestId('satir-ChIJ-il-1')).toBeTruthy();
