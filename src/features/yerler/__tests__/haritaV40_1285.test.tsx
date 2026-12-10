@@ -185,7 +185,8 @@ describe('#1285 KK4: ad önceliği, hiçbir şey üst üste binmez, yakınlaşt�
     const latRef = yerler[0].lat;
     const otel = v40eCevir(v24OtelPini('otel:1', { lat: 40.73, lng: 31.6 }, 'daire'));
     const pinler = [otel, ...yerler.map((y) => oneri(y, { enSevilen: y.no <= 40, listende: y.no % 37 === 0 }))];
-    const GIZLI_NOKTA_SINIRI: Record<number, number> = { 1600: 0.4, 6400: 0.05, 25_600: 0, 102_400: 0 };
+    // #1326 KK3: zorunlu kutuyla çakışan nokta oranı — 1600 ve 6400'de ≤ %5, 25 600 ve 102 400'de 0 (#1304'teki ≤ %40 ara sınırı kalktı).
+    const GIZLI_NOKTA_SINIRI: Record<number, number> = { 1600: 0.05, 6400: 0.05, 25_600: 0, 102_400: 0 };
     const gizliOranlar: string[] = [];
     for (const olcek of [1600, 6400, 25_600, 102_400]) {
       const sonuc = v40Yerlesim({ pinler, olcek, uzak: false, seciliId: 'o:p11' });
@@ -199,8 +200,8 @@ describe('#1285 KK4: ad önceliği, hiçbir şey üst üste binmez, yakınlaşt�
           // Zorunlu adlılar (seçili, otel, listende) birbirine binebilir; başka hiçbir şeye bir şey binmez.
           if (zorunlu(a.p) && zorunlu(b.p)) continue;
           const binen = a.k.some((x) => b.k.some((y) => cakisir(x, y)));
-          // Kalabalıkta 20 pt içinde boş yer kalmayan nokta zorunlu adın (seçili, otel, listende) altında kalabilir (#1291 KK4: kayma
-          // en çok 20 pt; yer yoksa nokta yerinde, altta çizilir; önceden 36 pt'ye kadar kayıyordu). Öneri adlarına hiç binmez.
+          // Kalabalıkta boş yer kalmayan nokta zorunlu adın (seçili, otel, listende) altında kalabilir; oranı aşağıda sınırlı
+          // (#1326: 32 pt'ye kadar kayar, yoksa kutunun kenarına iğnelenir). Öneri adlarına hiç binmez.
           const nokta = a.p.v40Bicim === 'nokta' ? a : b.p.v40Bicim === 'nokta' ? b : null;
           if (binen && nokta && zorunlu((nokta === a ? b : a).p)) {
             kalabalik.add(nokta.p.id);
@@ -209,22 +210,43 @@ describe('#1285 KK4: ad önceliği, hiçbir şey üst üste binmez, yakınlaşt�
           if (binen) throw new Error(`ölçek ${olcek}: ${a.p.id} (${a.p.v40Bicim}) ile ${b.p.id} (${b.p.v40Bicim}) üst üste`);
         }
       }
-      // #1291 KK4: zorunlu adın altında kalan nokta kaydırılmamıştır (gerçek konumunda) ve ad / pinlerin altında çizilir.
+      // #1326 KK1 · KK2: 20 pt'den çok kayan nokta yalnız gerçek konumunda zorunlu bir kutuyla (ad ya da gövde) çakışandır; ya
+      // 32 pt içindedir ya da o kutunun kenarına yapışıktır (kutunun dışında, kenardan en çok 2 pt). Kaymış nokta da nokta: ölçüsü
+      // aynı, çizgi yok (KK4).
       const ilk = new Map(pinler.map((p) => [p.id, p.konum] as const));
-      for (const id of kalabalik) {
-        const n = bul(sonuc, id);
-        expect(n.konum).toEqual(ilk.get(id));
-        expect(pinZ(n)).toBeLessThan(pinZ(bul(sonuc, 'otel:1')));
+      const zorunluKutular = ogeler.filter((o) => zorunlu(o.p)).flatMap((o) => o.k);
+      // Pay 0,5 pt: testin izdüşümü ilk yerin enlemiyle, v40Yerlesim'inki ilk v40 pininin (otel) enlemiyle.
+      const PAY = 0.5;
+      let genis = 0;
+      let igneli = 0;
+      let enCok = 0;
+      for (const n of sonuc.filter((p) => p.v40Bicim === 'nokta')) {
+        const gercek = ekranPt({ ...n, konum: ilk.get(n.id)! }, olcek, latRef);
+        const simdi = ekranPt(n, olcek, latRef);
+        const kayma = Math.hypot(simdi.x - gercek.x, simdi.y - gercek.y);
+        enCok = Math.max(enCok, kayma);
+        if (kayma <= 20 + PAY) continue;
+        const ilkKutu = v40GovdeKutusu(n, gercek.x, gercek.y);
+        const altindaydi = zorunluKutular.filter((z) => cakisir(ilkKutu, z));
+        expect(altindaydi.length).toBeGreaterThan(0);
+        if (kayma <= 32 + PAY) {
+          genis += 1;
+          continue;
+        }
+        igneli += 1;
+        const k = v40GovdeKutusu(n, simdi.x, simdi.y);
+        const yapisik = altindaydi.some((z) => !cakisir(k, z) && Math.min(Math.abs(k.y2 - z.y1), Math.abs(k.y1 - z.y2), Math.abs(k.x2 - z.x1), Math.abs(k.x1 - z.x2)) <= 2 + PAY);
+        expect(yapisik).toBe(true);
       }
-      // #1304 KK2: zorunlu adın altında kalan noktaların oranına yeniden sınır. #1291'den (kayma ≤ 20 pt) önce yalnız ölçek 1600'de ve
-      // en çok %5'ti; şimdi ölçülen: 1600 → 53/154 (%34), 6400 → 4/127 (%3), 25 600 ve 102 400 → 0. Sınır = ölçülen + pay.
+      // #1304 KK2 → #1326 KK3: zorunlu adın altında kalan noktaların oranı. #1291'den (kayma ≤ 20 pt) sonra ölçülen 1600 → 53/154
+      // (%34); #1326 kuralıyla (32 pt + kenara iğneleme) 1600 ve 6400'de ≤ %5, 25 600 ve üstünde 0. Kural kalkarsa test düşer.
       const noktaSayisi = sonuc.filter((p) => p.v40Bicim === 'nokta').length;
       const oran = noktaSayisi === 0 ? 0 : kalabalik.size / noktaSayisi;
-      gizliOranlar.push(`ölçek ${olcek}: ${kalabalik.size}/${noktaSayisi} = %${(oran * 100).toFixed(1)}`);
+      gizliOranlar.push(`ölçek ${olcek}: ${kalabalik.size}/${noktaSayisi} = %${(oran * 100).toFixed(1)} · 20–32 pt kayan ${genis}, kenara iğnelenen ${igneli}, en çok ${enCok.toFixed(1)} pt`);
       expect(oran).toBeLessThanOrEqual(GIZLI_NOKTA_SINIRI[olcek]);
     }
     // Oran her koşuda yazdırılır (gerilerse PR'da görünsün).
-    console.log(`#1304 KK2 · zorunlu adın altında kalan noktalar\n${gizliOranlar.join('\n')}`);
+    console.log(`#1326 KK3 · zorunlu adın altında kalan noktalar\n${gizliOranlar.join('\n')}`);
   });
 
   it('yakınlaştıkça daha çok ad çıkar', () => {

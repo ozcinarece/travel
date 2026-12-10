@@ -157,7 +157,8 @@ export const NOKTA_KAYMA_SINIRI = 20;
 /**
  * Noktanın denenecek kaymaları (pt; y aşağı): yerinde, sonra adın / pinin dışına ve aynı konumdaki noktadan ayrı. #1291 KK4:
  * hiçbiri `NOKTA_KAYMA_SINIRI`nı geçmez (14 pt'lik çapraz 19,8 pt; 20 pt'de yalnız dikey / yatay). Yer yoksa nokta yerinde kalır
- * ve adların / pinlerin altında çizilir (`v40Z`: nokta 100, ad + pin 500 ve üstü).
+ * ve adların / pinlerin altında çizilir (`v40Z`: nokta 100, ad + pin 500 ve üstü). #1326: zorunlu adın / gövdenin altındaki
+ * nokta için `zorunluKayma` (32 pt, sonra kutunun kenarı).
  */
 const KAYMA_ADAYLARI: [number, number][] = [
   [0, 0],
@@ -167,6 +168,18 @@ const KAYMA_ADAYLARI: [number, number][] = [
   ...[14, 20].flatMap((r) => [[0, r], [0, -r], [r, 0], [-r, 0], [r, r], [-r, r], [r, -r], [-r, -r]] as [number, number][]),
 ];
 export const NOKTA_KAYMALARI: readonly (readonly [number, number])[] = KAYMA_ADAYLARI.filter(([dx, dy]) => Math.hypot(dx, dy) <= NOKTA_KAYMA_SINIRI);
+/**
+ * #1326 KK1: zorunlu bir öğenin (seçili, otel, listende) adı ya da gövdesiyle çakışan nokta için kayma sınırı (pt). Öteki
+ * noktalar için `NOKTA_KAYMA_SINIRI` (20 pt) aynen kalır.
+ */
+export const ZORUNLU_NOKTA_KAYMA_SINIRI = 32;
+/** #1326 KK1: nokta zorunlu kutunun kenarının bu kadar dışına taşınır (pt). */
+const ZORUNLU_KENAR_PAYI = 2;
+/** #1326 KK1: 20 pt'de yer yoksa denenecek geniş halkalar (pt; hepsi `ZORUNLU_NOKTA_KAYMA_SINIRI` içinde). */
+const ZORUNLU_HALKALAR: [number, number][] = [24, 28, 32].flatMap((r) => {
+  const c = Math.floor(r / Math.SQRT2);
+  return [[0, r], [0, -r], [r, 0], [-r, 0], [c, c], [-c, c], [c, -c], [-c, -c]] as [number, number][];
+});
 /** Bölge adının denenecek dikey kaymaları (pt; y aşağı): ortası, sonra yukarı / aşağı. */
 const BOLGE_ADI_KAYMALARI = [0, -20, 20, -36, 36];
 const cakisir = (a: Kutu, b: Kutu) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
@@ -252,10 +265,16 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
   const yerlesen: Kutu[] = [];
   // Nokta olmayan yerleşmiş kutular (ad, pin, damla, bölge adı) ve yerleşmiş noktaların merkezi.
   const yaziGovde: Kutu[] = [];
+  // #1326: zorunlu öğelerin (seçili, otel, listende) ad ve gövde kutuları; altlarındaki nokta 32 pt'ye kadar kayar.
+  const zorunluKutular: Kutu[] = [];
   const noktalar: { x: number; y: number }[] = [];
   const koy = (...k: Kutu[]) => {
     yerlesen.push(...k);
     yaziGovde.push(...k);
+  };
+  const zorunluKoy = (...k: Kutu[]) => {
+    koy(...k);
+    zorunluKutular.push(...k);
   };
   const binen = (k: Kutu, kendi: string) => [...bekleyenNokta].filter(([id, y]) => id !== kendi && cakisir(k, y)).length + yerlesen.filter((y) => cakisir(k, y)).length;
   const bos = (k: Kutu, kendi: string) => !yerlesen.some((y) => cakisir(k, y)) && ![...bekleyenNokta].some(([id, y]) => id !== kendi && cakisir(k, y));
@@ -267,8 +286,8 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
     if (secili) {
       // KK7: damla ve kırmızı adı her zaman.
       const g = { ...p, secili: true };
-      koy(v40GovdeKutusu(g, n.x, n.y));
-      if (g.hapMetin) koy(v40AdKutusu(g, n.x, n.y, false));
+      zorunluKoy(v40GovdeKutusu(g, n.x, n.y));
+      if (g.hapMetin) zorunluKoy(v40AdKutusu(g, n.x, n.y, false));
       sonuc.set(p.id, p.ad || p.v40Bicim !== 'pin' ? p : { ...p, ad: p.hapMetin });
       continue;
     }
@@ -286,7 +305,7 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
     const govde = v40GovdeKutusu(p, n.x, n.y);
     const ad = p.ad ?? p.hapMetin ?? '';
     if (zorunlu) {
-      koy(govde);
+      zorunluKoy(govde);
       if (!ad) {
         sonuc.set(p.id, p);
         continue;
@@ -300,7 +319,7 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
       const solEkranda = ekranda(g, true);
       const solda =
         sagda !== solEkranda ? solEkranda : bos(sag, p.id) ? false : bos(sol, p.id) ? true : binen(sol, p.id) < binen(sag, p.id);
-      koy(solda ? sol : sag);
+      zorunluKoy(solda ? sol : sag);
       sonuc.set(p.id, adli(g, solda));
       continue;
     }
@@ -319,11 +338,13 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
       }
     }
     // Nokta: bir ada / pine binerse ya da başka bir noktayla aynı yerdeyse biraz kaydırılır (iki yer tek nokta gibi görünmesin).
-    const kayma = NOKTA_KAYMALARI.find(([dx, dy]) => {
-      const k = v40GovdeKutusu({ v40Bicim: 'nokta' }, n.x + dx, n.y + dy);
+    const noktaKutusu = (dx: number, dy: number) => v40GovdeKutusu({ v40Bicim: 'nokta' }, n.x + dx, n.y + dy);
+    const serbest = ([dx, dy]: readonly [number, number]) => {
+      const k = noktaKutusu(dx, dy);
       return !yaziGovde.some((y) => cakisir(k, y)) && !noktalar.some((m) => Math.hypot(m.x - n.x - dx, m.y - n.y - dy) < 3);
-    }) ?? [0, 0];
-    const [dx, dy] = kayma;
+    };
+    // #1326: 20 pt'de yer yoksa yalnız zorunlu kutunun altındaki nokta için 32 pt ve kenara iğneleme.
+    const [dx, dy] = NOKTA_KAYMALARI.find(serbest) ?? zorunluKayma(noktaKutusu, serbest, zorunluKutular, yaziGovde);
     const ham = noktaya(p);
     const nokta = dx || dy ? { ...ham, konum: { lat: ham.konum.lat - dy / pxLat, lng: ham.konum.lng + dx / pxLng } } : ham;
     yerlesen.push(v40GovdeKutusu(nokta, n.x + dx, n.y + dy));
@@ -335,6 +356,53 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
     const s = sonuc.get(p.id);
     return s ? [s] : [];
   });
+}
+
+/**
+ * #1326 KK1 · KK2: 20 pt içinde boş yer bulamayan nokta. Zorunlu bir öğenin (seçili, otel, listende) adı ya da gövdesiyle
+ * çakışmıyorsa yerinde kalır (#1291 kuralı). Çakışıyorsa:
+ * - KK1: 32 pt içinde boş yer aranır — yakındaki zorunlu kutuların kenarlarının 2 pt dışı (gerçek konum hizasında) ve 24 · 28 ·
+ *   32 pt'lik halkalar; en yakın boş aday seçilir.
+ * - KK2: yoksa nokta çakıştığı zorunlu kutunun gerçek konuma en yakın kenarına yapışık çizilir (kutunun dışında, adı örtmeden).
+ *   Öneri adına / pinine binen kenar seçilmez; hiçbiri olmazsa nokta yerinde kalır. Nokta hiçbir zaman gizlenmez.
+ */
+function zorunluKayma(
+  noktaKutusu: (dx: number, dy: number) => Kutu,
+  serbest: (k: readonly [number, number]) => boolean,
+  zorunluKutular: readonly Kutu[],
+  yaziGovde: readonly Kutu[],
+): readonly [number, number] {
+  const ilk = noktaKutusu(0, 0);
+  const altinda = zorunluKutular.filter((z) => cakisir(ilk, z));
+  if (altinda.length === 0) return [0, 0];
+  const cx = (ilk.x1 + ilk.x2) / 2;
+  const cy = (ilk.y1 + ilk.y2) / 2;
+  const r = (ilk.x2 - ilk.x1) / 2 + ZORUNLU_KENAR_PAYI;
+  // Kutunun dört kenarının dışı (noktanın merkezi kenardan yarıçap + 2 pt ötede), gerçek konum hizasında.
+  const kenarlari = (z: Kutu): [number, number][] => [
+    [0, z.y1 - r - cy],
+    [0, z.y2 + r - cy],
+    [z.x1 - r - cx, 0],
+    [z.x2 + r - cx, 0],
+  ];
+  const uzaklik = ([dx, dy]: readonly [number, number]) => Math.hypot(dx, dy);
+  const S = ZORUNLU_NOKTA_KAYMA_SINIRI;
+  const yakin = zorunluKutular.filter((z) => cakisir(ilk, { x1: z.x1 - S, y1: z.y1 - S, x2: z.x2 + S, y2: z.y2 + S }));
+  const adaylar = [...yakin.flatMap(kenarlari), ...ZORUNLU_HALKALAR].filter((k) => uzaklik(k) <= S + 1e-9).sort((a, b) => uzaklik(a) - uzaklik(b));
+  const bulunan = adaylar.find(serbest);
+  if (bulunan) return bulunan;
+  // KK2: kenara iğnele — çakıştığı zorunlu kutuların kenarlarından, hiçbir adı örtmeyen (öneri adına / pinine hiç binmeyen,
+  // en az zorunlu kutuya binen) ve gerçek konuma en yakın olanı. Hiçbiri daha iyi değilse nokta yerinde kalır.
+  const zorunluSet = new Set(zorunluKutular);
+  let enIyi: { k: readonly [number, number]; biner: number; d: number } = { k: [0, 0], biner: altinda.length, d: 0 };
+  for (const k of altinda.flatMap(kenarlari)) {
+    const kutu = noktaKutusu(k[0], k[1]);
+    if (yaziGovde.some((y) => !zorunluSet.has(y) && cakisir(kutu, y))) continue;
+    const biner = zorunluKutular.filter((z) => cakisir(kutu, z)).length;
+    const d = uzaklik(k);
+    if (biner < enIyi.biner || (biner === enIyi.biner && d < enIyi.d)) enIyi = { k, biner, d };
+  }
+  return enIyi.k;
 }
 
 /** Ad + pin hali: adın yanı açıkça yazılır (çekirdek v40 adını gizlemez, yalnız yerleştirir). */
