@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { kaliciOnbellegiSil } from './kaliciOnbellek';
+import { oturumGecisiniBildir } from './oturumGecisi';
 import { supabase } from './supabase';
 
 type Oturum = {
@@ -50,6 +51,8 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
       if (olay !== 'INITIAL_SESSION' && kullanici !== oncekiKullanici.current) {
         qc.clear();
         void kaliciOnbellegiSil();
+        // #1324 KK5: bellekteki kullanıcıya ait modül kayıtları da (ör. sohbetin duyurulan "Gönderilemedi" mesajları).
+        oturumGecisiniBildir();
       }
       oncekiKullanici.current = kullanici;
       anlikKullanici = kullanici;

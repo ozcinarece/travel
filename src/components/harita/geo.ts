@@ -565,9 +565,13 @@ export function bolgeKumeGenisligi(p: Pick<HaritaPini, 'hapMetin'>): number {
 export const DAIRE_AD_BOSLUK = 3;
 export const DAIRE_AD_YUKSEKLIK = 16;
 const DAIRE_AD_HARF_PX = 7;
-/** Kısa ad kutusunun genişliği (px): işaretçi görünümü bu genişlikte çizilir, çapa ve çakışma aynı sayıyla hesaplanır. */
-export function daireAdGenisligi(ad: string): number {
-  return Math.round(Math.min(kisaAd(ad).length, ETIKET_EN_FAZLA) * DAIRE_AD_HARF_PX + 4);
+/**
+ * Kısa ad kutusunun genişliği (px): işaretçi görünümü bu genişlikte çizilir, çapa ve çakışma aynı sayıyla hesaplanır.
+ * #1324 KK2: `yazi` `'gri'` → gri Google pininin adı (11/600; harf genişliği iki satırlı hapın 11/600 alt satırıyla aynı).
+ * Varsayılan 12 pt ad.
+ */
+export function daireAdGenisligi(ad: string, yazi: 'ad' | 'gri' = 'ad'): number {
+  return Math.round(Math.min(kisaAd(ad).length, ETIKET_EN_FAZLA) * (yazi === 'gri' ? IKI_SATIR_ALT_HARF : DAIRE_AD_HARF_PX) + 4);
 }
 // ---------------------------------------------------------------- #964 kategori pini (Harita v37)
 
@@ -745,6 +749,11 @@ export function v40AdBoslugu(p: Pick<HaritaPini, 'v40Bicim'>): number {
   return p.v40Bicim === 'google' ? V40.googleAdBosluk : V40.adBosluk;
 }
 
+/** #1324 KK2: v40 pininin ad kutusu genişliği — gri Google pininde 11/600, diğerlerinde 12 pt ad. */
+export function v40AdGenisligi(p: Pick<HaritaPini, 'v40Bicim'>, ad: string): number {
+  return daireAdGenisligi(ad, p.v40Bicim === 'google' ? 'gri' : 'ad');
+}
+
 /** v40 pininin ad kutusu: dairenin sağında (ya da solunda) 4 pt ötede; seçili damlada başın hizasında, 22 pt sağda. */
 export function v40AdKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMetin' | 'ad'>, cx: number, cy: number, solda: boolean): { x1: number; y1: number; x2: number; y2: number } {
   if (p.secili) {
@@ -752,7 +761,7 @@ export function v40AdKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMeti
     const x1 = cx + V40.damla.adX;
     return { x1, y1: y - V40.damla.adSatir / 2, x2: x1 + v40DamlaAdGenisligi(p), y2: y + V40.damla.adSatir / 2 };
   }
-  const w = daireAdGenisligi(p.ad ?? '');
+  const w = v40AdGenisligi(p, p.ad ?? '');
   const r = v40Yaricap(p);
   const b = v40AdBoslugu(p);
   const y1 = cy - V40.adSatir / 2;
@@ -770,7 +779,7 @@ export function v40Capasi(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMetin'
   }
   if (p.v40Bicim === 'bolgeAdi' || p.v40Bicim === 'nokta' || p.v40Bicim === 'googleNokta' || !p.ad || !adGorunur) return { x: 0.5, y: 0.5 };
   const r = v40Yaricap(p);
-  const w = daireAdGenisligi(p.ad);
+  const w = v40AdGenisligi(p, p.ad);
   const en = 2 * pay + 2 * r + v40AdBoslugu(p) + w;
   return { x: (p.adSolda ? en - pay - r : pay + r) / en, y: 0.5 };
 }

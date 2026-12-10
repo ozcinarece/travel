@@ -5,6 +5,7 @@ import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from '
 
 import { Avatar } from '@/components/ui/Avatar';
 import { t } from '@/i18n';
+import { oturumGecisindeTemizle } from '@/lib/oturumGecisi';
 import { renk, yazi } from '@/theme';
 
 export function TarihAyraci({ metin }: { metin: string }) {
@@ -97,8 +98,10 @@ export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, 
 /**
  * #1304 KK1: duyurusu yapılmış gönderilemeyen mesajlar. Satır kaydırılıp geri gelince (yeniden mount) aynı duyuru tekrarlanmaz;
  * "Tekrar dene"ye basılınca kimlik düşer, yeniden gönderim de başarısız olursa bir kez daha duyurulur.
+ * #1324 KK5: oturum kapanınca (çıkış ya da kullanıcı değişince) küme boşalır.
  */
 const duyurulanlar = new Set<string>();
+oturumGecisindeTemizle(() => duyurulanlar.clear());
 
 /** #1291 KK1: "Gönderilemedi · Tekrar dene" — görününce ekran okuyucuya duyurulur (Android canlı bölge, iOS duyuru). */
 function GonderilemediSatiri({ mesajId, onTekrarDene }: { mesajId?: string; onTekrarDene: () => void }) {
