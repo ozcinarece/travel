@@ -792,14 +792,14 @@ function ProgramSekmesi({
     if (mevcut && mevcut.day_id === hedef.id) return;
     const hedefDuraklar = duraklar.filter((d) => d.day_id === hedef.id).sort((a, b) => (a.order_key < b.order_key ? -1 : 1));
     // T7 · #1322: en ucuz noktaya (o günün başlangıç/bitiş oteliyle, #56); otomatik günde de — otelsiz günde §5.1 ilk durağı
-    // başlangıç sayar, sona eklenen yer ilk durak olamazdı. Gezi sırasında günün sonuna (#579 KK3).
+    // başlangıç sayar, sona eklenen yer ilk durak olamazdı. Seçilen gün bugünse günün sonuna (#579 KK3 · #1339 KK1).
     const ekleIndeksi = gunEklemeIndeksi({
       gunDuraklari: hedefDuraklar,
       mekanIle,
       yeni: mekan,
       uclar: verisi.gunUclari.get(hedef.id),
       yuruyus: verisi.yuruyus,
-      geziSirasinda: kacinciGun(seyahat) !== null,
+      bugun: kacinciGun(seyahat) === hedef.index,
     });
     return guvenli(() => ata.mutateAsync({ mekan, gunId: hedef.id, mevcut, gunDuraklari: hedefDuraklar, ekleIndeksi }));
   };

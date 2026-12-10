@@ -29,7 +29,7 @@ import {
   rotaYokArgumani,
   sorulacaklar,
   TAKSI_ESIGI_SN,
-  yeniYuruyusSatiri,
+  yeniBacakYolu,
   type OnbellekSatiri,
 } from '../_shared/rotaYok.ts';
 import { sayacli } from '../_shared/sayac.ts';
@@ -180,16 +180,21 @@ Deno.serve(sayacli('route-legs', async (istek) => {
           return;
         }
         let satir = bilinen.get(cift);
-        const yeniYuruyus = !satir;
-        // #1321: araba yolu kesin gerekecekse (istendi, seçili ya da `kesinAraba`) yürüyüşle aynı anda istenir; `undefined` = istenmedi.
-        let arac: RotaBacagi | null | undefined;
         if (!satir) {
-          const [yuruyus, erkenArac] = await Promise.all([
-            rotaBacagi(b.from, b.to, 'WALK'),
-            arabaHemen(b) ? rotaBacagi(b.from, b.to, 'DRIVE') : Promise.resolve(undefined),
-          ]);
-          arac = erkenArac;
-          if (!yuruyus) {
+          // #1321: araba yolu kesin gerekecekse (istendi, seçili ya da `kesinAraba`) yürüyüşle aynı anda istenir; `undefined` =
+          // istenmedi. mode = otomatik öneri (40 dk üstü araba). #1330 KK1: aynı anda gelen araba yolu yürüyüş ≤ 40 dk olsa da
+          // satıra yazılır (istek sayıldı, ücretlendi); ek Google isteği yok. #1348 KK1: akış `yeniBacakYolu`nda (Jest sınar).
+          const y = await yeniBacakYolu({
+            from_key: b.from.key,
+            to_key: b.to.key,
+            iste: (mod) => rotaBacagi(b.from, b.to, mod),
+            arabaHemen: arabaHemen(b),
+            aracGerekli: (sn) => aracGerekli(b, sn),
+            // Yeni yürüyüş 40 dk'yı aştıysa ve araba yolu aynı anda istenmediyse bu araba isteği önceden sayılmadı.
+            arabaSayildi: async () => onceSayildi(b) || !(await sinirKontrol(k, 'rota', 1)),
+          });
+          if (!y.satir) {
+            const arac = y.arac;
             yeniRotaYok.push(cift);
             // #1025 KK5: araba seçiliyse araba yolu yine alınır (önceden 1 + 1 sayıldı; seçili bacakta yürüyüşle aynı anda geldi).
             if (arabaSecili.has(cift)) rotasizArabaEkle(b, -1, -1, arac !== undefined ? arac : await rotaBacagi(b.from, b.to, 'DRIVE'));
@@ -200,18 +205,13 @@ Deno.serve(sayacli('route-legs', async (istek) => {
             else if (arac) yeniAraba.push(rotasizBacak(b, -1, -1, arac.seconds, arac.meters, arac.polyline));
             return;
           }
-          // mode = otomatik öneri (40 dk üstü araba). #1330 KK1: aynı anda gelen araba yolu yürüyüş ≤ 40 dk olsa da satıra yazılır
-          // (istek sayıldı, ücretlendi); aşağıdaki dal yalnız eksik araba yolunu ister, ek Google isteği yok.
-          satir = yeniYuruyusSatiri(b.from.key, b.to.key, yuruyus, arac);
-        } else if (!aracGerekli(b, satir.seconds) || satir.drive_polyline) return;
-        if (aracGerekli(b, satir.seconds) && !satir.drive_polyline) {
-          if (arac === undefined) {
-            // Yeni yürüyüş 40 dk'yı aştıysa ve araba yolu aynı anda istenmediyse bu araba isteği önceden sayılmadı.
-            const sayildi = !yeniYuruyus || onceSayildi(b) || !(await sinirKontrol(k, 'rota', 1));
-            arac = sayildi ? await rotaBacagi(b.from, b.to, 'DRIVE') : null;
-          }
-          if (arac) satir = { ...satir, drive_seconds: arac.seconds, drive_meters: arac.meters, drive_polyline: arac.polyline };
+          yeni.push(y.satir);
+          return;
         }
+        // Önbellekteki bacak: araba yolu gerekip eksikse alınır (önceden sayıldı, `rotaIstekPlani`).
+        if (!aracGerekli(b, satir.seconds) || satir.drive_polyline) return;
+        const arac = await rotaBacagi(b.from, b.to, 'DRIVE');
+        if (arac) satir = { ...satir, drive_seconds: arac.seconds, drive_meters: arac.meters, drive_polyline: arac.polyline };
         yeni.push(satir);
       } catch (e) {
         if (e instanceof GoogleHatasi) {

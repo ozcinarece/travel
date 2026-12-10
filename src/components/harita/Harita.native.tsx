@@ -117,9 +117,8 @@ export function Harita({
       return;
     }
     // #1330 KK3: `edgePadding` her platformda dp (pt) verilir, PixelRatio ile çevrilmez. Android'de kütüphane kendisi çevirir
-    // (react-native-maps 1.27.2, android/src/main/java/com/rnmaps/maps/MapView.java:1558-1564 `appendMapPadding`: değer
-    // `getDisplayMetrics().density` ile çarpılır; JS `src/createFabricMap.tsx:205-208` ve `src/MapView.tsx:903-920` değeri aynen
-    // geçirir). Burada çevirmek payı iki kez çarpardı.
+    // (react-native-maps 1.27.2, Android `MapView.java` `appendMapPadding`: değer `getDisplayMetrics().density` ile çarpılır;
+    // JS `createFabricMap.tsx` ve `MapView.tsx` `fitToCoordinates` değeri aynen geçirir). Burada çevirmek payı iki kez çarpardı.
     ref.current?.fitToCoordinates(
       noktalar.map((n) => ({ latitude: n.lat, longitude: n.lng })),
       // #908 KK9: kadraja sığdırma da "Hareketi azalt" açıkken anında (süre Google'ın; animateToRegion gibi ~300 ms değil).

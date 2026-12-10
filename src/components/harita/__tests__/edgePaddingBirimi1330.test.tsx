@@ -1,6 +1,7 @@
 // #1330 KK3: Android `fitToCoordinates` `edgePadding` birimi dp'dir — react-native-maps 1.27.2 Android'de değeri kendisi
 // `density` ile px'e çevirir (`MapView.java` `appendMapPadding`). Bu yüzden Harita.native payı PixelRatio ile çevirmez; çevirse
-// pay iki kez çarpılırdı (3x ekranda 59 dp alt pay 531 px olurdu). Kütüphane yükseltilip bu davranış değişirse ikinci test düşer.
+// pay iki kez çarpılırdı (3x ekranda 59 dp alt pay 531 px olurdu). #1348 KK3: kütüphane sürümü değişirse ikinci test düşer
+// (birim yeniden doğrulanmalı).
 // Koordinatlar uydurmadır.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, render } from '@testing-library/react-native';
@@ -33,6 +34,9 @@ jest.mock('react-native-maps', () => {
 });
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }) }));
 
+/** Android edgePadding biriminin (dp) kaynaktan doğrulandığı react-native-maps sürümü. */
+const DOGRULANAN_SURUM = '1.27.2';
+
 const NOKTALAR: Konum[] = [
   { lat: 40.4636, lng: 31.2072 },
   { lat: 40.4855, lng: 31.2405 },
@@ -56,18 +60,18 @@ describe('#1330 KK3 Android edgePadding birimi (dp)', () => {
     expect(mockNative.sigdir.at(-1)?.edgePadding).toEqual({ top: 83, right: 48, bottom: 59, left: 48 });
   });
 
-  it('react-native-maps Android kaynağı edgePadding\'i density ile kendisi px\'e çevirir; JS aynen geçirir', () => {
+  it('react-native-maps sürümü birimin doğrulandığı sürüm (1.27.2)', () => {
+    // #1348 KK3: Java kaynağı metin olarak okunmaz (biçim değişikliğinde yanlış düşerdi). Birim 1.27.2'de elle doğrulandı
+    // (Android `MapView.java` `appendMapPadding` değeri density ile çarpar; JS `fitToCoordinates` aynen geçirir). Sürüm
+    // değişirse bu test düşer: birimi yeni sürümde yeniden doğrula, sonra buradaki sürümü güncelle.
     const kok = join(__dirname, '../../../../node_modules/react-native-maps');
     const surum = (JSON.parse(readFileSync(join(kok, 'package.json'), 'utf8')) as { version: string }).version;
-    expect(surum.startsWith('1.27.')).toBe(true);
-    const java = readFileSync(join(kok, 'android/src/main/java/com/rnmaps/maps/MapView.java'), 'utf8');
-    const ek = java.slice(java.indexOf('private void appendMapPadding'));
-    expect(ek).toMatch(/double density = getResources\(\)\.getDisplayMetrics\(\)\.density;/);
-    for (const yan of ['Left', 'Top', 'Right', 'Bottom']) expect(ek).toContain(`edge${yan}Padding = (int) (i${yan} * density);`);
-    // fitToCoordinates edgePadding'i appendMapPadding'e verir (eski ve yeni mimari aynı MapView.fitToCoordinates'e iner).
-    const fit = java.slice(java.indexOf('public void fitToCoordinates'), java.indexOf('private void appendMapPadding'));
-    expect(fit).toContain('appendMapPadding(edgePadding.getInt("left"), edgePadding.getInt("top"), edgePadding.getInt("right"), edgePadding.getInt("bottom"));');
-    const fabric = readFileSync(join(kok, 'src/createFabricMap.tsx'), 'utf8');
-    expect(fabric).toContain('JSON.stringify(edgePadding)');
+    if (surum !== DOGRULANAN_SURUM) {
+      throw new Error(
+        `react-native-maps ${surum} (doğrulanan ${DOGRULANAN_SURUM}): Android edgePadding birimini (dp mi px mi) yeniden doğrula, ` +
+          'Harita.native payı buna göre çevir ya da çevirme; sonra bu testteki sürümü güncelle.',
+      );
+    }
+    expect(surum).toBe(DOGRULANAN_SURUM);
   });
 });

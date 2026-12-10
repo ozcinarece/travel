@@ -1,5 +1,5 @@
 // #1322: "Hangi güne koyalım?" ile güne eklenen yer günün yolunu en az uzatan yere girer (otomatik, otelsiz günde de).
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterAll, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react-native';
 
 import { t } from '@/i18n';
@@ -31,6 +31,15 @@ jest.mock('@/features/gunler/sorgular', () => ({
   useDuragaAta: () => ({ mutateAsync: mockAta }),
 }));
 jest.mock('@/features/konaklama/sorgular', () => ({ useKonaklamaSatirlari: () => ({ data: mockOteller }) }));
+// #1348 KK4: saat sabit (UTC öğle) — "bugün" cihaz tarihinden kurulmaz; gece yarısına yakın koşuda modül yüklemesiyle hook
+// arasında gün değişip test kararsızlaşmaz. Yalnız Date sahte: zamanlayıcılar gerçek kalır (waitFor ve async akış bozulmaz).
+jest.useFakeTimers({
+  doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'hrtime', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'],
+});
+jest.setSystemTime(new Date('2026-12-10T12:00:00Z'));
+afterAll(() => {
+  jest.useRealTimers();
+});
 // Gezi 14 gün sonra (test kullanıcısı koşusundaki gibi); `mockSeyahat` değişince gezi sırasında.
 const gunSonra = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 let mockSeyahat = { start_date: gunSonra(14), end_date: gunSonra(15), tz: 'UTC' };
@@ -75,10 +84,16 @@ describe('#1322 useGuneYerlestir: en ucuz ekleme', () => {
     mockDuraklar = [durak('d1', 'gol', 'a', { completed_at: '2026-12-10T08:00:00Z' }), durak('d2', 'park', 'b')];
     expect(await ekle()).toMatchObject({ gunId: 'g1', ekleIndeksi: 1 });
   });
-  it('#579 KK3: gezi sırasında seçilen gün bugün olmasa da yer günün sonuna (ekleIndeksi yok)', async () => {
+  it('#1339 KK1: gezi sırasında seçilen gün bugün değilse en ucuz yere (dün başlayan gezide 1. gün)', async () => {
     mockAta.mockClear();
     mockDuraklar = [durak('d1', 'gol', 'a'), durak('d2', 'park', 'b')];
     mockSeyahat = { start_date: gunSonra(-1), end_date: gunSonra(2), tz: 'UTC' };
+    expect(await ekle()).toMatchObject({ gunId: 'g1', ekleIndeksi: 0 });
+  });
+  it('#579 KK3 · #1339 KK1: seçilen gün bugünse günün sonuna (ekleIndeksi yok)', async () => {
+    mockAta.mockClear();
+    mockDuraklar = [durak('d1', 'gol', 'a'), durak('d2', 'park', 'b')];
+    mockSeyahat = { start_date: gunSonra(0), end_date: gunSonra(2), tz: 'UTC' };
     const arg = await ekle();
     expect(arg.gunId).toBe('g1');
     expect(arg.ekleIndeksi).toBeUndefined();

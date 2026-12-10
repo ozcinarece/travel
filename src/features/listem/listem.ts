@@ -140,7 +140,7 @@ export type GunSecenegi = {
  * KK5: "Hangi güne ekleyelim?" — her gün için yakınlık ve bitiş saatinin nasıl değişeceği. #903 KK2: önerilen gün
  * `dengeliGun` (yakınlık + doluluk + boş gün); önerilen en üstte.
  */
-export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; duraklar: Durak[]; /** #579 KK3: gezi sırasında sona. */ geziSirasinda?: boolean }): GunSecenegi[] {
+export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; duraklar: Durak[]; /** #579 KK3 · #1339 KK1: bugünün gün sırası (`kacinciGun`); o güne ekleme sona. */ bugunIndex?: number | null }): GunSecenegi[] {
   // #318: koordinatı boşalmış mekanda yakınlık yok (mesafe Infinity); gün seçenekleri yine listelenir.
   const konum = konumu(p.mekan);
   const yeni = programDuragi(p.mekan, `yeni:${p.mekan.id}`, p.mekan.default_minutes);
@@ -153,9 +153,9 @@ export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; dur
     const aktif = duraklar.filter((d) => !d.skipped);
     const mesafeler = konum ? aktif.flatMap((d) => (d.konum ? [mesafeM(konum, d.konum)] : [])) : [];
     // #1322: "biter X → Y" önizlemesi yazımla aynı yerden (`gunEklemeIndeksi`: en ucuz ekleme, varılan / tamamlanan durakların
-    // önüne girilmez, gezi sırasında sona). Dönen indeks günün bütün durakları içinde; mekanı olmayan durak programda yok.
+    // önüne girilmez, seçilen gün bugünse sona). Dönen indeks günün bütün durakları içinde; mekanı olmayan durak programda yok.
     const gununDuraklari = p.duraklar.filter((d) => d.day_id === g.id && d.place_ref !== p.mekan.id);
-    const indeks = gunEklemeIndeksi({ gunDuraklari: gununDuraklari, mekanIle: p.mekanIle, yeni: p.mekan, uclar: p.gunUclari.get(g.id), yuruyus: p.yuruyus, geziSirasinda: p.geziSirasinda });
+    const indeks = gunEklemeIndeksi({ gunDuraklari: gununDuraklari, mekanIle: p.mekanIle, yeni: p.mekan, uclar: p.gunUclari.get(g.id), yuruyus: p.yuruyus, bugun: p.bugunIndex != null && g.index === p.bugunIndex });
     const onceki = new Set([...gununDuraklari].sort(siraIle).slice(0, indeks ?? gununDuraklari.length).map((d) => d.id));
     const yer = duraklar.filter((d) => onceki.has(d.id)).length;
     const eklenmis = [...duraklar.slice(0, yer), yeni, ...duraklar.slice(yer)];
