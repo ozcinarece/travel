@@ -36,7 +36,7 @@ import { doluKategoriler, ilEslesmesi, ilHaritaYerleri, ilYeriMekani, kategoriAd
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { useOnerilenler } from '@/features/sihirbaz/onerilenler';
 import { ayniYerEslesmeleri, listedekiBenzerler } from '@/features/yerler/benzerYer';
-import { ilYeriniCoz, type EklenecekYer } from '@/features/yerler/ilYeriCoz';
+import { ilYeriKonumu, ilYeriniCoz, type EklenecekYer } from '@/features/yerler/ilYeriCoz';
 import { aramaSecimi, GunlukSinir, hafifOnbellek, kimlikAra, linkCoz, linkGibiMi, oneriSirala, useHafifYerler, useOneriler, yeniOturumJetonu, placesHatasi, type HafifYer, type TamYer } from '@/features/yerler/api';
 
 import { BOS_FILTRE, filtredenGecer, HIZLI_CIPLER, hizliCipSecili, kategoriyeUyar, type Filtre, type HizliCip } from '@/features/yerler/filtre';
@@ -749,6 +749,8 @@ function Kesfet({
   // #902 KK2: il listesi satırının + Ekle'si. Konumu ya da kimliği eksik satır önce çözülür (`ilYeriniCoz`: Google konumu
   // ortak hafif önbellekten, eskimiş kimlikte IDs Only), sonra bugünkü ekleme. Çözülemeyen hiçbir satır sessizce düşmez:
   // bağlantı / sınır / Google hatası satırda gösterilir (KK3).
+  // #1151 KK1: il satırının konumu için tek kaynak (ekleme ve adına dokunuş aynı önbellek kaydını kullanır: ikinci istek yok).
+  const ilHafif = (id: string) => hafifOnbellek.getirHepsi([id], ['puan']).then((r) => r[id]);
   const ilSatiriniEkle = async (il: IlYeri) => {
     const anahtar = il.place_id;
     if (!anahtar || cozulenKilit.current.has(anahtar)) return;
@@ -763,7 +765,7 @@ function Kesfet({
       let kayit: EklenecekYer | null;
       try {
         kayit = await ilYeriniCoz(il, {
-          hafif: (id) => hafifOnbellek.getirHepsi([id], ['puan']).then((r) => r[id]),
+          hafif: ilHafif,
           kimlik: kimlikAra,
           ilAdi: ilEs?.ad ?? null,
           merkez: sehirMerkezi ?? merkezKonumu,
@@ -777,6 +779,34 @@ function Kesfet({
       const cozulen = kayit.place_id;
       if (cozulen !== anahtar) setCozulenler((o) => new Map(o).set(anahtar, cozulen));
       await listeyeEkle({ place_id: cozulen, ad: il.ad, primary_type: kayit.primary_type, lat: kayit.lat, lng: kayit.lng }, 'rehber', anahtar);
+    } finally {
+      cozulenKilit.current.delete(anahtar);
+      setCozuluyor((o) => {
+        const y = new Set(o);
+        y.delete(anahtar);
+        return y;
+      });
+    }
+  };
+  // #1151 KK2: konumu boş il satırının adına dokunuş — konum "+ Ekle" ile aynı yardımcıdan (`ilYeriKonumu`, satır başına en çok
+  // 1 places-light isteği; ikinci dokunuş önbellekten) çözülür, sonra mekan paneli açılır. Sürerken satırda "+ Ekle"nin çarkı;
+  // çözülemezse mevcut satır hatası. Aynı kilit: çözüm sürerken ikinci dokunuş (ad ya da + Ekle) yeni iş başlatmaz.
+  const ilPaneliniAc = async (il: IlYeri) => {
+    const anahtar = il.place_id;
+    if (!anahtar || cozulenKilit.current.has(anahtar)) return;
+    setHata(null);
+    satirHatasi(anahtar, null);
+    cozulenKilit.current.add(anahtar);
+    setCozuluyor((o) => new Set(o).add(anahtar));
+    try {
+      const k = await ilYeriKonumu(il, ilHafif);
+      if (!ekranAcik.current) return;
+      const m = k ? ilYeriMekani({ ...il, lat: k.lat, lng: k.lng, primary_type: k.primary_type }, null) : null;
+      if (!m) return satirHatasi(anahtar, t('kesfet.v24.satirHata'));
+      setAcilanYer(mekanHafifi(m));
+      setSecim({ place_id: m.place_id, kaynak: 'rehber' });
+    } catch (e) {
+      if (ekranAcik.current) satirHatasi(anahtar, satirHataMetni(e));
     } finally {
       cozulenKilit.current.delete(anahtar);
       setCozuluyor((o) => {
@@ -1278,7 +1308,12 @@ function Kesfet({
         onAc={(y) => {
           if (ilListesi) {
             const m = mekanOf(y);
-            if (!m) return;
+            if (!m) {
+              // #1151 KK2: konumu boş satırda önce konum çözülür (yukarıda `ilPaneliniAc`).
+              const il = ilYeriBul(y.place_id);
+              if (il) void ilPaneliniAc(il);
+              return;
+            }
             setAcilanYer(mekanHafifi(m));
             setSecim({ place_id: m.place_id, kaynak: 'rehber' });
             return;

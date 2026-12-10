@@ -1,0 +1,279 @@
+// #1151 KK1–KK3 (Yer ekle): konumu boş il satırının adına dokununca konum "+ Ekle" ile aynı yardımcıdan (`ilYeriKonumu`) çözülür
+// ve mekan paneli açılır; satır başına en çok 1 places-light isteği, ikinci dokunuş önbellekten; çözülemezse mevcut satır
+// hatası. Düzen #902 testiyle aynı (yerEkle902.test.tsx); kimlikler, adlar ve konumlar uydurma (Google verisi yok).
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
+import { kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
+import { hafifOnbellek } from '@/features/yerler/api';
+import { t } from '@/i18n';
+
+import KesfetEkrani from '../../../app/seyahat/[id]/(sekmeler)/kesfet';
+
+jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
+jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
+jest.mock('@/lib/erisimOdagi', () => ({ erisimOdagi: () => undefined }));
+jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
+jest.mock('@/lib/baglanti', () => ({
+  useCevrimdisi: () => false,
+  agHatasi: (e: unknown) => (e as { message?: string } | null)?.message === 'Network request failed',
+}));
+jest.mock('expo-router', () => ({
+  router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  useLocalSearchParams: () => ({}),
+  useGlobalSearchParams: () => ({}),
+  useFocusEffect: () => undefined,
+}));
+// #965: haritanın bölge bildirimi (onBolgeDegisti) testten çağrılır.
+const mockBolge: { bildir?: (b: unknown) => void } = {};
+jest.mock('@/components/harita/Harita', () => {
+  const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    Harita: ({ pinler, onPinBas, onBolgeDegisti }: { pinler: { id: string; tur: string; v40Bicim?: string; hapRozet?: string; hapMetin?: string }[]; onPinBas: (id: string) => void; onBolgeDegisti?: (b: unknown) => void }) => {
+      mockBolge.bildir = onBolgeDegisti;
+      return (
+        <View>
+          {pinler.map((p) => (
+            <Pressable key={p.id} testID={`pin-${p.id}`} onPress={() => onPinBas(p.id)}>
+              <Text>{`${p.tur}:${p.v40Bicim === 'listende' ? 'listende' : (p.hapRozet ?? '')}:${p.hapMetin ?? ''}`}</Text>
+            </Pressable>
+          ))}
+        </View>
+      );
+    },
+  };
+});
+// #1151: panelin açıldığını ve aldığı konumu görmek için yalnız kimlik ve konum yazan sahte panel.
+jest.mock('@/components/mekan/MekanPaneli', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    MekanPaneli: ({ placeId, hafif }: { placeId: string; hafif?: { lat: number; lng: number; primary_type: string | null } | null }) => (
+      <Text testID="mekan-paneli">{`${placeId}|${hafif?.lat ?? ''}|${hafif?.lng ?? ''}|${hafif?.primary_type ?? ''}`}</Text>
+    ),
+  };
+});
+jest.mock('@/features/sihirbaz/onerilenler', () => ({
+  ...jest.requireActual<object>('@/features/sihirbaz/onerilenler'),
+  useOnerilenler: () => ({ liste: [], yukleniyor: false, hata: false }),
+}));
+jest.mock('@/features/icerik/ilOnerileri', () => ({
+  ...jest.requireActual<object>('@/features/icerik/ilOnerileri'),
+  useIlFotolari: () => ({ data: {} }),
+}));
+jest.mock('@/features/yerler/api', () => ({
+  ...jest.requireActual<typeof import('@/features/yerler/api')>('@/features/yerler/api'),
+  useOneriler: () => ({ data: [], isFetching: false, isError: false, error: null }),
+  useYerFotolari: () => ({ data: undefined }),
+}));
+jest.mock('@/features/yerler/kesfetYukleme', () => ({
+  useKesfetOnerileri: () => ({ yerler: [], yukleniyor: false, hata: false, sinir: false, yenidenDene: () => undefined }),
+  kesfetSayaci: { istek: 0, hata: 0 },
+}));
+
+// Sahte Google uçları: places-light kimlik → konum (+ ad, listedekinin adı için); places-autocomplete `kimlik` → IDs Only.
+const mockGoogle: Record<string, { lat: number; lng: number; ad: string }> = {};
+const mockCagrilar: { ad: string; govde: Record<string, unknown> }[] = [];
+let mockLightHatasi: unknown = null;
+// Verilirse yalnız bu kimlikler hata alır (yoksa hepsi).
+let mockLightHatali: Set<string> | null = null;
+let mockKimlikler: string[] = [];
+const mockTablolar: Record<string, unknown[]> = {};
+const mockEkleme: { hata: unknown } = { hata: null };
+const mockEklenen: Record<string, unknown>[] = [];
+const mockSilinen: unknown[] = [];
+jest.mock('@/lib/supabase', () => {
+  const zincir = (tablo: string): unknown =>
+    new Proxy(
+      {},
+      {
+        get(_h, ad) {
+          if (ad === 'then') return (coz: (v: unknown) => unknown) => Promise.resolve().then(() => coz({ data: mockTablolar[tablo] ?? [], error: null }));
+          if (ad === 'single' || ad === 'maybeSingle')
+            return () => ({ then: (coz: (v: unknown) => unknown) => Promise.resolve({ data: (mockTablolar[tablo] ?? [])[0] ?? null, error: null }).then(coz) });
+          if (ad === 'delete')
+            return () => ({
+              eq: (_k: string, v: unknown) => {
+                mockSilinen.push(v);
+                mockTablolar.places = (mockTablolar.places ?? []).filter((p) => (p as { id: unknown }).id !== v);
+                return Promise.resolve({ error: null });
+              },
+            });
+          if (ad === 'insert')
+            return async (satir: Record<string, unknown>) => {
+              if (tablo !== 'places') return { error: null };
+              if (mockEkleme.hata) return { error: mockEkleme.hata };
+              mockEklenen.push(satir);
+              mockTablolar.places = [...(mockTablolar.places ?? []), { id: `y${mockEklenen.length}`, default_minutes: 60, created_at: '2026-12-01T00:00:00Z', ...satir }];
+              return { error: null };
+            };
+          return () => zincir(tablo);
+        },
+      },
+    );
+  return {
+    supabase: {
+      from: (tablo: string) => zincir(tablo),
+      rpc: async () => ({ data: [], error: null }),
+      functions: {
+        invoke: async (ad: string, { body }: { body: Record<string, unknown> }) => {
+          mockCagrilar.push({ ad, govde: body });
+          if (ad === 'places-light') {
+            const ids = body.ids as string[];
+            if (mockLightHatasi && ids.some((id) => !mockLightHatali || mockLightHatali.has(id))) return { data: null, error: mockLightHatasi };
+            const yerler = ids.map((id) => ({ place_id: id, ad: mockGoogle[id]?.ad ?? '', lat: mockGoogle[id]?.lat ?? 0, lng: mockGoogle[id]?.lng ?? 0, primary_type: 'park', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' }));
+            return { data: { yerler }, error: null };
+          }
+          if (ad === 'places-autocomplete' && body.kimlik === true) return { data: { idler: mockKimlikler }, error: null };
+          return { data: null, error: { message: 'beklenmeyen istek' } };
+        },
+      },
+      channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
+      removeChannel: () => undefined,
+    },
+  };
+});
+
+const il = (sira: number, ad: string, konum: { lat: number; lng: number } | null) => ({
+  id: `il${sira}`,
+  sira,
+  ad,
+  kategori: 'doga',
+  ilce: 'Merkez',
+  merkeze_km: 3,
+  neden: 'Kısa yürüyüş',
+  place_id: `ChIJ-il-${sira}`,
+  primary_type: null,
+  lat: konum?.lat ?? null,
+  lng: konum?.lng ?? null,
+  il_listeleri: { yayinda: true },
+});
+// 1 ve 3: OSM konumlu (eskiden de eklenirdi); 2: kimlik var, konum yok (KK1: Bolu'da 32 satır böyle, + sessizce düşüyordu).
+const IL_LISTESI = [il(1, 'Göl Kıyısı', { lat: 40.6, lng: 31.3 }), il(2, 'Yayla Yolu', null), il(3, 'Çarşı Hamamı', { lat: 40.735, lng: 31.61 })];
+
+beforeEach(() => {
+  for (const k of Object.keys(mockTablolar)) delete mockTablolar[k];
+  for (const k of Object.keys(mockGoogle)) delete mockGoogle[k];
+  Object.assign(mockTablolar, {
+    trips: [{ id: 't1', name: 'Bolu Gezisi', city_label: 'Bolu', country_code: 'TR', lat: 40.73, lng: 31.6, tz: 'Europe/Istanbul', start_date: null, end_date: null, invite_token: 'd' }],
+    stays: [],
+    places: [],
+    days: [],
+    stops: [],
+    members: [{ trip_id: 't1', user_id: 'ben', guest: false, display_name: 'Ece', role: 'owner', joined_at: '2026-10-01T00:00:00Z' }],
+    profiles: [],
+    sehirler: [],
+    il_oneriler: IL_LISTESI,
+  });
+  mockCagrilar.length = 0;
+  mockEklenen.length = 0;
+  mockSilinen.length = 0;
+  mockEkleme.hata = null;
+  mockLightHatasi = null;
+  mockLightHatali = null;
+  mockKimlikler = [];
+  hafifOnbellek.temizle();
+  kesfetDurumunuSifirla();
+});
+const acik: { unmount: () => void; qc: QueryClient }[] = [];
+afterEach(async () => {
+  while (acik.length) {
+    const r = acik.pop()!;
+    r.unmount();
+    await r.qc.cancelQueries();
+    r.qc.clear();
+  }
+});
+
+function ciz() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: 0 } } });
+  const sarmal = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={qc}>
+      <SeyahatIdSaglayici id="t1">{children}</SeyahatIdSaglayici>
+    </QueryClientProvider>
+  );
+  const r = render(<KesfetEkrani />, { wrapper: sarmal });
+  acik.push({ unmount: r.unmount, qc });
+}
+
+const ekleDugmesi = (ad: string) => screen.getByLabelText(t('ilOneri.ekle', { ad }));
+const satir = (n: number) => screen.getByTestId(`satir-ChIJ-il-${n}`);
+
+const adinaDokun = (n: number) => fireEvent(satir(n), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
+const lightIstekleri = (id: string) => mockCagrilar.filter((c) => c.ad === 'places-light' && (c.govde.ids as string[]).includes(id));
+
+describe('#1151 Yer ekle: konumsuz il satırının adına dokunuş', () => {
+  it('KK2 · KK3: konum çözülür ve mekan paneli o konumla açılır; tipi boş satıra Google tipi; tek istek, IDs Only yok', async () => {
+    mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    expect(screen.queryByTestId('mekan-paneli')).toBeNull();
+    adinaDokun(2);
+    expect(await screen.findByTestId('mekan-paneli')).toHaveTextContent('ChIJ-il-2|40.7|31.5|park');
+    expect(lightIstekleri('ChIJ-il-2')).toHaveLength(1);
+    expect(mockCagrilar.some((c) => c.ad === 'places-autocomplete')).toBe(false);
+    expect(mockEklenen).toHaveLength(0);
+  });
+
+  it('KK2: ikinci dokunuş ve ardından "+ Ekle" önbellekten (satır başına tek istek)', async () => {
+    mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    adinaDokun(2);
+    await screen.findByTestId('mekan-paneli');
+    adinaDokun(2);
+    await waitFor(() => expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBeFalsy());
+    fireEvent.press(ekleDugmesi('Yayla Yolu'));
+    await waitFor(() => expect(mockEklenen).toEqual([expect.objectContaining({ place_id: 'ChIJ-il-2', lat: 40.7, lng: 31.5, primary_type: 'park' })]));
+    expect(lightIstekleri('ChIJ-il-2')).toHaveLength(1);
+  });
+
+  it('KK2: çözüm sürerken satırda "+ Ekle"nin çarkı; çift dokunuş tek istek', async () => {
+    mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    act(() => {
+      adinaDokun(2);
+      adinaDokun(2);
+    });
+    expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBe(true);
+    await screen.findByTestId('mekan-paneli');
+    await waitFor(() => expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBeFalsy());
+    expect(lightIstekleri('ChIJ-il-2')).toHaveLength(1);
+  });
+
+  it('KK2: çözülemezse panel açılmaz, mevcut satır hatası ("Eklenemedi." + Tekrar dene)', async () => {
+    mockLightHatasi = { message: 'Edge Function returned a non-2xx status code', context: { status: 502 } };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    adinaDokun(2);
+    expect(await within(satir(2)).findByText(t('kesfet.v24.satirHata'))).toBeTruthy();
+    expect(within(satir(2)).getByText(t('ekleme.tekrarDene'))).toBeTruthy();
+    expect(screen.queryByTestId('mekan-paneli')).toBeNull();
+    // Panel için yalnız tek konum isteği (IDs Only yok).
+    expect(mockCagrilar.some((c) => c.ad === 'places-autocomplete')).toBe(false);
+  });
+
+  it('KK2: bağlantı yoksa satırda "Bağlantı yok."', async () => {
+    mockLightHatasi = { name: 'FunctionsFetchError', message: 'Network request failed' };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    adinaDokun(2);
+    expect(await within(satir(2)).findByText(t('kesfet.v24.satirBaglanti'))).toBeTruthy();
+    expect(screen.queryByTestId('mekan-paneli')).toBeNull();
+  });
+
+  it('KK1: konumlu satırın adına dokunuş Google isteği atmadan paneli açar', async () => {
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-1', {}, { timeout: 8000 });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    const once = lightIstekleri('ChIJ-il-1').length;
+    adinaDokun(1);
+    expect(await screen.findByTestId('mekan-paneli')).toHaveTextContent('ChIJ-il-1|40.6|31.3|');
+    expect(lightIstekleri('ChIJ-il-1').length - once).toBe(0);
+  });
+});
