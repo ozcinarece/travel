@@ -34,7 +34,7 @@ export function useDuraklar(seyahatId: string | undefined) {
 
 /**
  * 3.5 KK2: mekanı güne atar. Zaten başka güne atanmışsa günü değiştirir (place_ref tekil);
- * süre mekanın §6 varsayılanı. Sıra: günün sonuna; `ekleIndeksi` verilirse (T7, elle sıralanmış gün) o noktaya.
+ * süre mekanın §6 varsayılanı. Sıra: günün sonuna; `ekleIndeksi` verilirse (T7 · #1322 en ucuz ekleme, `gunEklemeIndeksi`) o noktaya.
  */
 export function useDuragaAta(seyahatId: string) {
   const qc = useQueryClient();
@@ -56,10 +56,10 @@ export function useDuragaAta(seyahatId: string) {
       sonrasi?: string;
     }) => {
       const sirali = [...gunDuraklari].sort((a, b) => (a.order_key < b.order_key ? -1 : 1));
-      const order_key =
-        ekleIndeksi === undefined
-          ? sonAnahtar([...sirali.map((d) => d.order_key), ...(sonrasi ? [sonrasi] : [])])
-          : arasindaAnahtar(sirali[ekleIndeksi - 1]?.order_key, sirali[ekleIndeksi]?.order_key);
+      const sona = () => sonAnahtar([...sirali.map((d) => d.order_key), ...(sonrasi ? [sonrasi] : [])]);
+      const araya = ekleIndeksi === undefined ? undefined : arasindaAnahtar(sirali[ekleIndeksi - 1]?.order_key, sirali[ekleIndeksi]?.order_key);
+      // #1322: eldeki durak listesi eskiyse (art arda iki ekleme) araya verilen anahtar az önce verilenle aynı olabilir; o zaman sona.
+      const order_key = araya === undefined || araya === sonrasi ? sona() : araya;
       if (mevcut) {
         // Gün değişince varış/tamamlanma sıfırlanır (#43).
         const { error } = await supabase

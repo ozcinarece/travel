@@ -14,7 +14,7 @@ import { secimSuresiKaydet, taniSayaclari } from '@/components/harita/tani';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
 import { Ikon } from '@/components/ui/Ikon';
 import { GoogleAtfi } from '@/components/yerler/GoogleAtfi';
-import type { Konaklama } from '@/features/konaklama/plan';
+import { ucNoktalari, type Konaklama } from '@/features/konaklama/plan';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { GuneEkleSayfasi } from '@/components/listem/GuneEkleSayfasi';
@@ -26,6 +26,7 @@ import { listedekiMekan, useGunEklemesiniGeriAl, type GunEklemesi } from '@/feat
 import { bugunDurumu } from '@/features/listem/listem';
 import { useGunProgrami } from '@/features/program/useProgram';
 import { useProgramVerisi } from '@/features/program/useProgramVerisi';
+import { gunEklemeIndeksi } from '@/features/gunler/eklemeYeri';
 import { useDuragaAta, useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
@@ -616,7 +617,7 @@ function Kesfet({
   // #621 KK2: bu ekranda her güne son verilen `order_key`. `onSettled`'daki durak yenilemesi düşerse eldeki liste eski kalır;
   // sonraki atama yine bu anahtarın ardından gelir (aynı anahtar iki durağa verilmez).
   const sonVerilen = useRef(new Map<string, string>());
-  // #532 KK4 · #579 KK3: listedeki gerçek satır günün sonuna durak olur; gezi günlerinde bildirim "{ad} bugüne eklendi · Geri al"
+  // #532 KK4 · #579 KK3: listedeki gerçek satır güne durak olur (#1322: en ucuz ekleme noktasına; gezi sırasında bugünün sonuna); gezi günlerinde bildirim "{ad} bugüne eklendi · Geri al"
   // (Geri al yalnız bu durağı siler; mekan satırını yalnız bu eylem eklediyse).
   // #903 KK1: `sessiz` — "Hangi güne koyalım?" bildirimi kendi "N. güne eklendi"sini gösterir; burada bildirim açılmaz.
   const guneAta = (kayit: Mekan, ad: string, h: Awaited<ReturnType<typeof hedefGunuBul>> & { hedef: Gun }, yeniMekan: boolean, sessiz = false) => {
@@ -626,14 +627,17 @@ function Kesfet({
     const is = atamaKuyrugu.current
       .catch(() => undefined)
       .then(async () => {
-        const gunDuraklari = sirada ? ((await duraklar.refetch()).data ?? h.durakListesi) : h.durakListesi;
-        const sonuc = await ata.mutateAsync({
-          mekan: kayit,
-          gunId: hedef.id,
-          mevcut: undefined,
-          gunDuraklari: gunDuraklari.filter((d) => d.day_id === hedef.id),
-          sonrasi: sonVerilen.current.get(hedef.id),
+        const tumu = sirada ? ((await duraklar.refetch()).data ?? h.durakListesi) : h.durakListesi;
+        const gunDuraklari = tumu.filter((d) => d.day_id === hedef.id);
+        // #1322: günün yolunu en az uzatan yere (otelsiz günde yeni yer ilk durak da olabilir; varılan / tamamlanan durakların
+        // önüne girmez); kuş uçuşu, istek yok. Gezi sırasında bugüne eklenen yer günün sonuna (#579 KK3).
+        const ekleIndeksi = hedef.index === h.bugunNo ? undefined : gunEklemeIndeksi({
+          gunDuraklari,
+          mekanIle: new Map((mekanlar.data ?? []).map((m) => [m.id, m])),
+          yeni: kayit,
+          uclar: ucNoktalari(hedef, new Map(konaklamalar.map((k) => [k.id, k]))),
         });
+        const sonuc = await ata.mutateAsync({ mekan: kayit, gunId: hedef.id, mevcut: undefined, gunDuraklari, ekleIndeksi, sonrasi: sonVerilen.current.get(hedef.id) });
         sonVerilen.current.set(hedef.id, sonuc.order_key);
         return sonuc;
       })

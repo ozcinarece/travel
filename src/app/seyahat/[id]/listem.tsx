@@ -20,6 +20,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import { SegmentSecici } from '@/components/ui/SegmentSecici';
 import { useDurakIlYerleri, useSeyahatIlYerleri } from '@/features/gezi/bilinenMekanlar';
 import { geriYaDaGezi } from '@/features/gezi/gezinti';
+import { gunEklemeIndeksi } from '@/features/gunler/eklemeYeri';
 import { useDuragaAta, useDuraklar, useDurakKaldir, useGunler } from '@/features/gunler/sorgular';
 import type { GunUcNoktalari, Konaklama } from '@/features/konaklama/plan';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
@@ -170,13 +171,14 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
     if (!guneEkleMekan) return;
     const m = guneEkleMekan;
     try {
+      const gunDuraklari = duraklar.filter((d) => d.day_id === o.gun.id && d.place_ref !== m.id);
       await ata.mutateAsync({
         mekan: m,
         gunId: o.gun.id,
         mevcut: durakIle.get(m.id),
-        gunDuraklari: duraklar.filter((d) => d.day_id === o.gun.id),
-        // T7: elle sıralanmış günde en ucuz yere; otomatik günde §5.1 yeniden dizer.
-        ekleIndeksi: o.gun.order_manual ? o.ekleIndeksi : undefined,
+        gunDuraklari,
+        // T7 · #1322: en ucuz yere (otomatik günde de; otelsiz günde §5.1 ilk durağı başlangıç sayar).
+        ekleIndeksi: gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: m, uclar: verisi.gunUclari.get(o.gun.id), yuruyus: verisi.yuruyus }),
       });
       setGuneEkleId(null);
       setBildirim(t('listem.guneEkle.eklendi', { ad: adi(m), gun: o.gun.index }));

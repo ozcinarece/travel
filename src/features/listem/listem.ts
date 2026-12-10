@@ -128,7 +128,7 @@ export type GunSecenegi = {
   /** Bugünkü bitiş ve eklenince bitiş (dakika); boş günde bitiş null. */
   bitisDk: number | null;
   yeniBitisDk: number;
-  /** Elle sıralanmış günde en ucuz ekleme sırası (otomatik günde §5.1 yeniden dizer). */
+  /** En ucuz ekleme sırası (atlanmayan duraklar arasında; bitiş önizlemesi). Yazımda `gunEklemeIndeksi` kullanılır (#1322). */
   ekleIndeksi: number;
   onerilen: boolean;
   /** Son gün (dönüş) — boş günde "dönüş günü". */

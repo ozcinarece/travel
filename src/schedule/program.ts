@@ -242,17 +242,20 @@ export function enUcuzEklemeIndeksi(
   yuruyus: YuruyusKaynagi,
   /** #56: başlangıç anahtarı ve (varsa) günün bitiş noktası — sona eklemede son bacak da hesaba katılır. */
   uclar?: { otelKey?: string; bitis?: { key: string; konum: Konum } | null },
+  /** #1322: yeni durak bu indeksten önceye giremez (varılmış / tamamlanmış duraklar yerinde kalır). */
+  enAz = 0,
 ): number {
   // #318: koordinatı boşalmış yeni durak sona girer; sıradaki koordinatsız noktaya maliyet 0 (konumu bilinmiyor).
   if (!yeni.konum) return sira.length;
+  const ilk = Math.min(Math.max(0, enAz), sira.length);
   type Nokta = { key: string; konum: Konum | null };
   const maliyet = (a: Nokta, b: Nokta) => yuruyus(a.key, b.key)?.sn ?? (a.konum && b.konum ? kestirimYuruyusSn(a.konum, b.konum) : 0);
   const noktalar = otel ? [{ key: uclar?.otelKey ?? 'hotel', konum: otel }, ...sira] : sira;
   const bitis = uclar?.bitis === undefined ? (otel ? noktalar[0] : null) : uclar.bitis;
   if (noktalar.length === 0) return 0;
-  let enIyi = 0;
+  let enIyi = ilk;
   let enKisa = Infinity;
-  for (let i = 0; i <= sira.length; i++) {
+  for (let i = ilk; i <= sira.length; i++) {
     const once = noktalar[otel ? i : i - 1];
     const sonra = sira[i] ?? (sira.length > 0 || otel ? (bitis ?? undefined) : undefined);
     let ek = 0;

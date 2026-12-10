@@ -18,6 +18,8 @@ jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: 
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
+// #1322: "Güne yerleştir" günün otellerini okur (en ucuz ekleme); burada otel yok.
+jest.mock('@/features/konaklama/sorgular', () => ({ ...jest.requireActual<object>('@/features/konaklama/sorgular'), useKonaklamaSatirlari: () => ({ data: [] }) }));
 jest.mock('@/features/gunler/sorgular', () => ({ useGunler: () => ({ data: [] }), useDuraklar: () => ({ data: [] }), useDuragaAta: () => ({ mutateAsync: jest.fn() }) }));
 const mockEkle = jest.fn(async (_: unknown) => undefined);
 jest.mock('@/features/mekanlar/sorgular', () => ({

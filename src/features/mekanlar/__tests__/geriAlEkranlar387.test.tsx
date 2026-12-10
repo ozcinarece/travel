@@ -40,6 +40,8 @@ jest.mock('@/features/mekanlar/sorgular', () => ({
   useMekanGuncelle: () => ({ mutate: jest.fn() }),
 }));
 let mockDuraklar: { place_ref: string; day_id: string }[] = [];
+// #1322: "Güne yerleştir" günün otellerini okur (en ucuz ekleme); burada otel yok.
+jest.mock('@/features/konaklama/sorgular', () => ({ ...jest.requireActual<object>('@/features/konaklama/sorgular'), useKonaklamaSatirlari: () => ({ data: [] }) }));
 jest.mock('@/features/gunler/sorgular', () => ({
   useGunler: () => ({ data: [{ id: 'g1', index: 1 }, { id: 'g2', index: 2 }] }),
   useDuraklar: () => ({ data: mockDuraklar }),

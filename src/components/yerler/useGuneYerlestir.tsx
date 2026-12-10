@@ -1,13 +1,16 @@
 // #903 KK1: gün bağlamı olmayan ekleme noktaları (Gezilecek yerler, şehir rehberi, sohbet) için "Hangi güne koyalım?" bildirimi —
-// Yer ekle'deki (`kesfet.tsx`) davranışın aynısı: yeni eklenen yerden sonra açılır, kutuya dokununca yer o günün sonuna eklenir
-// ("N. güne eklendi" olur ve kapanır), "Geri al" yeri listeden çıkarır, 6 sn sonra kapanır, arka arkaya eklemede tek bildirim.
+// Yer ekle'deki (`kesfet.tsx`) davranışın aynısı: yeni eklenen yerden sonra açılır, kutuya dokununca yer o güne eklenir
+// (#1322: günün yolunu en az uzatan yere; "N. güne eklendi" olur ve kapanır), "Geri al" yeri listeden çıkarır, 6 sn sonra kapanır, arka arkaya eklemede tek bildirim.
 // Hata olursa bildirim kapanır, sonra `onHata` (hata metni bildirimin altında kaybolmasın).
 // #927 KK6: Yer ekle (`kesfet.tsx`) de bu hook'u kullanır; kendi atama kuyruğunu ("+" ile güne eklemeyle ortak) `ata` ile verir.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { GuneYerlestirBildirimi } from '@/components/yerler/GuneYerlestirBildirimi';
 import { listedekiMekan } from '@/features/gezi/bugunEkle';
+import { gunEklemeIndeksi } from '@/features/gunler/eklemeYeri';
 import { useDuragaAta, useDuraklar, useGunler } from '@/features/gunler/sorgular';
+import { ucNoktalari } from '@/features/konaklama/plan';
+import { useKonaklamaSatirlari } from '@/features/konaklama/sorgular';
 import { useMekanlar, useMekanSil } from '@/features/mekanlar/sorgular';
 import { useGunSureleri } from '@/features/plan/useGunSureleri';
 import { yerlestirmeGunleri } from '@/features/yerler/gunBaglami';
@@ -28,6 +31,8 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
   const gunler = useGunler(seyahatId);
   const duraklar = useDuraklar(seyahatId);
   const mekanlar = useMekanlar(seyahatId);
+  // #1322: günün otelleri (en ucuz ekleme); yalnız satırlar — ad için places-light çağrılmaz.
+  const konaklamalar = useKonaklamaSatirlari(seyahatId);
   const ata = useDuragaAta(seyahatId ?? '');
   const mekanSil = useMekanSil(seyahatId ?? '');
   const [durum, setDurum] = useState<Durum | null>(null);
@@ -73,7 +78,12 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
           .then(async () => {
             const mekan = await listedekiMekan(seyahatId, b.placeId);
             const guncel = (await duraklar.refetch()).data ?? duraklar.data ?? [];
-            const sonuc = await ata.mutateAsync({ mekan, gunId: g.id, mevcut: undefined, gunDuraklari: guncel.filter((d) => d.day_id === g.id), sonrasi: sonVerilen.current.get(g.id) });
+            const gunDuraklari = guncel.filter((d) => d.day_id === g.id);
+            // #1322: günün yolunu en az uzatan yere (otelsiz günde yeni yer ilk durak da olabilir); kuş uçuşu, istek yok.
+            const mekanIle = new Map((mekanlar.data ?? []).map((m) => [m.id, m]));
+            const k = new Map((konaklamalar.data ?? []).map((x) => [x.id, x]));
+            const ekleIndeksi = gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: mekan, uclar: ucNoktalari(g, k) });
+            const sonuc = await ata.mutateAsync({ mekan, gunId: g.id, mevcut: undefined, gunDuraklari, ekleIndeksi, sonrasi: sonVerilen.current.get(g.id) });
             if (sonuc?.order_key) sonVerilen.current.set(g.id, sonuc.order_key);
           });
     if (!disAta) kuyruk.current = is;

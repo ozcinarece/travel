@@ -17,6 +17,8 @@ const GUNLER = [
   { id: 'g2', index: 2, date: null },
 ];
 const DURAKLAR = [{ id: 'd1', day_id: 'g1', place_ref: 'm0', order_key: 'a', minutes: 60, skipped: false }];
+// #1322: "Güne yerleştir" günün otellerini okur (en ucuz ekleme); burada otel yok.
+jest.mock('@/features/konaklama/sorgular', () => ({ ...jest.requireActual<object>('@/features/konaklama/sorgular'), useKonaklamaSatirlari: () => ({ data: [] }) }));
 jest.mock('@/features/gunler/sorgular', () => ({
   useGunler: () => ({ data: GUNLER }),
   useDuraklar: () => ({ data: DURAKLAR, refetch: async () => ({ data: DURAKLAR }) }),
