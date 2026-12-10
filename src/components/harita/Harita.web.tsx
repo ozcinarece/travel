@@ -15,7 +15,7 @@ import { dokunusuIletir } from './isaretciler';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
-import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaPini, HaritaProps, HaritaSigdirma } from './tipler';
+import { YAN_KENAR, type HaritaBolgesi, type HaritaCizgisi, type HaritaOdagi, type HaritaPini, type HaritaProps, type HaritaSigdirma } from './tipler';
 
 const anahtar = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY;
 /** #1057 ek Karar 3: web haritası kesirli zoomla (native gibi); animasyonsuz sığdırma (`sigdirmaKamerasi`) da yuvarlamaz. */
@@ -208,6 +208,11 @@ function SigdirGit({ sigdir, alt, olculdu, odak, elle, programli }: { sigdir?: H
     // `fitBounds` sıfır genişlikli sınırda en yakın zooma atlardı). #1287 KK2: birkaç metre farkla (sınır kutusu lat ve lng'de
     // `AYNI_YER_DERECE`'den dar) da aynı yol; yoksa `fitBounds` ~20-21 zooma atlar. Merkez sınır kutusunun ortası.
     const tekNokta = ayniYerMerkezi(sigdir.noktalar);
+    // #1323: yan paylar istekten (Yer ekle bölge kadrajında sağda pin adına yer); verilmezse 48. Alan en az
+    // `EN_AZ_SIGDIRMA_ALANI` px kalır (dar kapta sağ pay kısılır).
+    const en = kap.clientWidth;
+    const sol = sigdir.sol ?? YAN_KENAR;
+    const sag = en > 0 ? Math.min(sigdir.sag ?? YAN_KENAR, Math.max(YAN_KENAR, en - sol - EN_AZ_SIGDIRMA_ALANI)) : (sigdir.sag ?? YAN_KENAR);
     // #1301 KK1: bu sığdırma programlı; kımıldamamış tekerlek başlangıcı elle saymasın. #1309 KK3: kamerayı oynatan çağrıdan hemen
     // önce, bütün erken dönüşlerden (istek yok, nokta yok, aynı istek oturdu / arada odak ya da elle hareket) ve pay hesabından
     // sonra: kamera oynamayan yolda bekleyen başlangıç bırakılmaz. NaN ya da sonsuz pay erken dönmez (0 sayılır), kamera yine oynar.
@@ -222,14 +227,14 @@ function SigdirGit({ sigdir, alt, olculdu, odak, elle, programli }: { sigdir?: H
         harita.setZoom(TEK_NOKTA_ZOOM);
       }
     } else if (azalt) {
-      const k = sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: h }, { top: sigdir.ust, bottom: altKenar, left: 48, right: 48 }, { kesirli: KESIRLI_ZOOM });
+      const k = sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: h }, { top: sigdir.ust, bottom: altKenar, left: sol, right: sag }, { kesirli: KESIRLI_ZOOM });
       harita.moveCamera({ center: k.merkez, zoom: k.zoom });
     } else {
       const lat = sigdir.noktalar.map((n) => n.lat);
       const lng = sigdir.noktalar.map((n) => n.lng);
       harita.fitBounds(
         { south: Math.min(...lat), north: Math.max(...lat), west: Math.min(...lng), east: Math.max(...lng) },
-        { top: sigdir.ust, bottom: altKenar, left: 48, right: 48 },
+        { top: sigdir.ust, bottom: altKenar, left: sol, right: sag },
       );
     }
     // Kamera yerine oturunca (animasyon bitti) bu istek tamamlanmış sayılır; sonraki pay değişimleri yeniden sığdırmaz.

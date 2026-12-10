@@ -11,14 +11,18 @@ export function odakIstegi(onceki: HaritaOdagi | undefined, konum: Konum, zoom: 
   return { konum, zoom, sayac: (onceki?.sayac ?? 0) + 1, ...ek };
 }
 
-/** Noktaları kadraja sığdırma isteği (üstte / altta kenar payı, px); nokta yoksa istek yok. */
-export function kadraj(noktalar: readonly Konum[], ust: number, alt: number): HaritaSigdirma | undefined {
-  return noktalar.length > 0 ? { noktalar: [...noktalar], ust, alt } : undefined;
+/**
+ * Noktaları kadraja sığdırma isteği (üstte / altta kenar payı, px); nokta yoksa istek yok. #1323: `yan` verilirse sol / sağ
+ * kenar payı (px; verilmeyen yan `YAN_KENAR`).
+ */
+export function kadraj(noktalar: readonly Konum[], ust: number, alt: number, yan?: { sol?: number; sag?: number }): HaritaSigdirma | undefined {
+  if (noktalar.length === 0) return undefined;
+  return { noktalar: [...noktalar], ust, alt, ...(yan?.sol !== undefined ? { sol: yan.sol } : {}), ...(yan?.sag !== undefined ? { sag: yan.sag } : {}) };
 }
 
 /** Kadrajın içerik imzası: aynı noktalar ve paylar aynı imza (ekran yeniden çizilince harita yeniden kadrajlanmasın). */
 export function kadrajImzasi(k: HaritaSigdirma | undefined): string {
-  return k ? `${k.ust}:${k.alt}:${k.noktalar.map((n) => `${n.lat},${n.lng}`).join(';')}` : '';
+  return k ? `${k.ust}:${k.alt}:${k.sol ?? ''}:${k.sag ?? ''}:${k.noktalar.map((n) => `${n.lat},${n.lng}`).join(';')}` : '';
 }
 
 /** #168: kartın yaklaşık yüksekliği — kart açılınca kamera kaydırma payı (ölçü gelmeden). */

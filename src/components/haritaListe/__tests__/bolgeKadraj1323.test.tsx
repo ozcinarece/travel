@@ -1,0 +1,164 @@
+// #1323 (test kullanıcısı koşu 21, web 390×844, Bolu): Yer ekle › bölge seçiciden Mudurnu seçilince yerler kadrajın alt kenarına
+// sıkışıyor, üst üçte ikisi boş kalıyor; 8 önerinin 1'i kadrajın dışında. Kök neden: bölge kadrajı yerlerin sınır kutusuna
+// sığıyordu. Yerlerin çoğu kasabada, biri birkaç km ötedeyse kutunun ortası boş araziye düşer, kasabadakiler kadrajın bir
+// köşesine sıkışır. Yan paylar da 48 pt'ydi: en doğudaki pinin adı (dairenin sağında) ekrandan taşıyordu. Şimdi kamera
+// bölgenin ortasında (yerlerin ortancası), bütün yerler içeride, sağ pay en uzun pin adı kadar.
+// Koordinatlar `ilFiksturu`'nun elle verilmiş yaklaşık noktaları (Google verisi değil).
+import { describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { Text, View } from 'react-native';
+
+import { HaritaListe, type HaritaListeYeri, type V40UstAlan } from '@/components/haritaListe/HaritaListe';
+import { daireAdGenisligi, sigdirmaKamerasi, V40 } from '@/components/harita/geo';
+import { YAN_KENAR, type HaritaSigdirma, type Konum } from '@/components/harita/tipler';
+import { bolgeleriTuret } from '@/features/yerler/haritaV24';
+import { bolgeKadrajNoktalari, bolgeKadrajSagPayi, KADRAJ_AD_KENARI } from '@/features/yerler/haritaV40';
+import { BOLU_MERKEZ, boluYerleri } from '@/testYardim/ilFiksturu';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+type HaritaP = { sigdir?: HaritaSigdirma };
+const mockHarita: { son: HaritaP } = { son: {} };
+jest.mock('@/components/harita/Harita', () => ({
+  Harita: (p: HaritaP) => {
+    mockHarita.son = p;
+    return null;
+  },
+}));
+
+const BOLU = boluYerleri();
+const BOLGELER = bolgeleriTuret(BOLU, BOLU_MERKEZ);
+const MUDURNU = BOLGELER.find((b) => b.ad === 'Mudurnu')!;
+const MUDURNU_YERLERI = BOLU.filter((y) => MUDURNU.yerler.includes(y.place_id));
+const NOKTALAR: Konum[] = MUDURNU_YERLERI.map((y) => ({ lat: y.lat!, lng: y.lng! }));
+const ADLAR = MUDURNU_YERLERI.map((y) => y.ad);
+
+/** Telefon 390 × 844; yüzen üst alan (arama + hap + çipler) ~120, kısa sayfa 96 (kosu7_1057 ile aynı varsayım). */
+const EKRAN = { genislik: 390, yukseklik: 844 };
+const UST = 24 + 120;
+const ALT = 16 + 96;
+const BANT = { ust: UST, alt: EKRAN.yukseklik - ALT };
+
+const dunyaY = (lat: number) => {
+  const s = Math.sin((lat * Math.PI) / 180);
+  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+};
+
+/** Sığdırma kamerası (fitBounds / fitToCoordinates ile aynı hesap) ve bir yerin ekrandaki noktası. */
+function kamera(noktalar: Konum[], sol: number, sag: number) {
+  const { merkez, zoom } = sigdirmaKamerasi(noktalar, EKRAN, { top: UST, bottom: ALT, left: sol, right: sag }, { kesirli: true });
+  const olcek = 256 * 2 ** zoom;
+  return (k: Konum) => ({ x: EKRAN.genislik / 2 + ((k.lng - merkez.lng) / 360) * olcek, y: EKRAN.yukseklik / 2 + (dunyaY(k.lat) - dunyaY(merkez.lat)) * olcek });
+}
+
+const ortanca = (x: number[]) => {
+  const s = [...x].sort((a, b) => a - b);
+  const o = Math.floor(s.length / 2);
+  return s.length % 2 ? s[o] : (s[o - 1] + s[o]) / 2;
+};
+/** Kasaba: yerlerin ortancası (çoğunluk). */
+const KASABA = { lat: ortanca(NOKTALAR.map((n) => n.lat)), lng: ortanca(NOKTALAR.map((n) => n.lng)) };
+
+/** Pin dairesi ve sağındaki ad (v40: ad dairenin 4 pt sağında) görünür alanda mı. */
+function gorunur(ekranda: (k: Konum) => { x: number; y: number }, i: number) {
+  const n = ekranda(NOKTALAR[i]);
+  const r = V40.pin / 2;
+  return n.x - r >= 0 && n.x + r + V40.adBosluk + daireAdGenisligi(ADLAR[i]) <= EKRAN.genislik && n.y - r >= BANT.ust && n.y + r <= BANT.alt;
+}
+
+describe('#1323 bölge kadrajı (saf hesap)', () => {
+  it('fikstür: Mudurnu 8 yer, biri kasabadan km ötede (koşu 21 ile aynı biçim)', () => {
+    expect(NOKTALAR).toHaveLength(8);
+    const uzak = NOKTALAR.filter((n) => Math.abs(n.lat - KASABA.lat) > 0.01 || Math.abs(n.lng - KASABA.lng) > 0.01);
+    expect(uzak).toHaveLength(1);
+  });
+
+  it('eski kadraj (sınır kutusu, yanlar 48): kasaba kadrajın ortasında değil, en doğudaki ad ekrandan taşıyor', () => {
+    const ekranda = kamera(NOKTALAR, YAN_KENAR, YAN_KENAR);
+    const k = ekranda(KASABA);
+    const ortaY = (BANT.ust + BANT.alt) / 2;
+    // Kasaba görünür alanın alt üçte birinde; üstü boş.
+    expect(k.y - ortaY).toBeGreaterThan((BANT.alt - BANT.ust) / 6);
+    expect(NOKTALAR.every((_, i) => gorunur(ekranda, i))).toBe(false);
+  });
+
+  it('yeni kadraj: kasaba görünür alanın ortasında, bütün yerler (pin ve adı) içeride', () => {
+    const sag = bolgeKadrajSagPayi(ADLAR);
+    const ekranda = kamera(bolgeKadrajNoktalari(NOKTALAR), YAN_KENAR, sag);
+    const k = ekranda(KASABA);
+    const ortaX = (YAN_KENAR + EKRAN.genislik - sag) / 2;
+    const ortaY = (BANT.ust + BANT.alt) / 2;
+    expect(Math.abs(k.x - ortaX)).toBeLessThan(1);
+    expect(Math.abs(k.y - ortaY)).toBeLessThan(1);
+    for (let i = 0; i < NOKTALAR.length; i++) expect(gorunur(ekranda, i)).toBe(true);
+  });
+
+  it('ortanca kutunun ortasıysa (tek küme, iki yer) noktalar olduğu gibi; tek yer tek nokta', () => {
+    const iki = [{ lat: 40.1, lng: 31.1 }, { lat: 40.2, lng: 31.3 }];
+    expect(bolgeKadrajNoktalari(iki)).toEqual(iki);
+    const simetrik = [{ lat: 40, lng: 31 }, { lat: 40.1, lng: 31.1 }, { lat: 40.2, lng: 31.2 }];
+    expect(bolgeKadrajNoktalari(simetrik)).toEqual(simetrik);
+    expect(bolgeKadrajNoktalari([{ lat: 40, lng: 31 }])).toEqual([{ lat: 40, lng: 31 }]);
+    // Ortanca kenara yakınsa köşeler ortancaya göre simetrik.
+    const [a, b] = bolgeKadrajNoktalari([{ lat: 40, lng: 31 }, { lat: 40, lng: 31 }, { lat: 40.3, lng: 31.6 }]);
+    expect(a).toEqual({ lat: 40 - 0.3, lng: 31 - 0.6 });
+    expect(b.lat).toBeCloseTo(40.3);
+    expect(b.lng).toBeCloseTo(31.6);
+  });
+
+  it('sağ pay: en uzun adın kutusu + daire yarısı + 4 + 16; adsızsa 48', () => {
+    expect(bolgeKadrajSagPayi([])).toBe(YAN_KENAR);
+    expect(bolgeKadrajSagPayi(['', ' '])).toBe(YAN_KENAR);
+    expect(bolgeKadrajSagPayi(['A'])).toBe(YAN_KENAR);
+    const uzun = 'Mudurnu Yıldırım Bayezid Camii';
+    expect(bolgeKadrajSagPayi(['Ab', uzun])).toBe(KADRAJ_AD_KENARI + V40.pin / 2 + V40.adBosluk + daireAdGenisligi(uzun));
+  });
+});
+
+function Ekran() {
+  return (
+    <HaritaListe
+      yerler={BOLU as HaritaListeYeri[]}
+      kategoriler={['doga', 'yemek', 'tarih', 'carsi']}
+      ipucuAnahtari="test1323"
+      kategori={null}
+      onKategori={() => undefined}
+      ilAdi="Bolu"
+      otel={null}
+      merkez={BOLU_MERKEZ}
+      ilkMerkez={BOLU_MERKEZ}
+      ilkZoom={9}
+      listede={() => false}
+      onDegistir={() => undefined}
+      onAc={() => undefined}
+      ust={(u: V40UstAlan): ReactNode => (
+        <View>
+          <Text>{u.aramaMetni}</Text>
+          {u.bolgeHapi}
+          {u.cipler}
+        </View>
+      )}
+    />
+  );
+}
+
+describe('#1323 bölge seçici › bölgeye git', () => {
+  it('kamera bölgenin ortasına, sağda pin adına yer açarak sığar; "Tüm Bolu" açılış kadrajında kalır', () => {
+    render(<Ekran />);
+    const tum = mockHarita.son.sigdir;
+    expect(tum?.sag).toBeUndefined();
+    fireEvent.press(screen.getByTestId('v40-bolge-hapi'));
+    fireEvent.press(screen.getByTestId(`v40-secici-${MUDURNU.id}`));
+    const k = mockHarita.son.sigdir!;
+    expect(k.noktalar).toEqual(bolgeKadrajNoktalari(NOKTALAR));
+    expect(k.sag).toBe(bolgeKadrajSagPayi(ADLAR));
+    expect(k.sag).toBeGreaterThan(YAN_KENAR);
+    // Kasaba kadrajın ortasında (üst ve alt paylar ekranın; yanlar istekten).
+    const ekranda = kamera(k.noktalar, k.sol ?? YAN_KENAR, k.sag ?? YAN_KENAR);
+    expect(Math.abs(ekranda(KASABA).y - (BANT.ust + BANT.alt) / 2)).toBeLessThan(1);
+
+    fireEvent.press(screen.getByTestId('v40-bolge-hapi'));
+    fireEvent.press(screen.getByTestId('v40-secici-tum'));
+    expect(mockHarita.son.sigdir?.sag).toBeUndefined();
+  });
+});

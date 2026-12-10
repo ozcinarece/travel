@@ -4,8 +4,8 @@
 // yerleşimi ve ad önceliği (KK3–KK4), uzakta bölge adları (KK5), listende / otel (KK6). Hepsi eldeki listeden ve kendi konum
 // verimizden; Google isteği yok, saklanan bir şey yok.
 import { v40BolgeAdiPini, v40GooglePini, v40OtelPini, v40Pini } from '@/components/harita/cekirdek/pinler';
-import { V40, v40AdKutusu, v40GovdeKutusu } from '@/components/harita/geo';
-import type { HaritaPini, HaritaProps, Konum } from '@/components/harita/tipler';
+import { daireAdGenisligi, V40, v40AdKutusu, v40GovdeKutusu } from '@/components/harita/geo';
+import { YAN_KENAR, type HaritaPini, type HaritaProps, type Konum } from '@/components/harita/tipler';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
@@ -352,6 +352,50 @@ export function yolTarifiModu(referans: Konum | null | undefined, yer: Konum): '
 export { V40 };
 
 // ---------------------------------------------------------------- KK8 üst alan: bölge seçici · kategori çipleri
+
+// ---------------------------------------------------------------- #1323 bölge kadrajı
+
+const ortanca = (x: readonly number[]) => {
+  const s = [...x].sort((a, b) => a - b);
+  const o = Math.floor(s.length / 2);
+  return s.length % 2 ? s[o] : (s[o - 1] + s[o]) / 2;
+};
+
+/**
+ * #1323: bölge seçilince kadrajın noktaları. Kamera bölgenin ortasına (yerlerin enlem ve boylam ortancası) gelir, bütün yerler
+ * kadrajın içinde kalır: ortancanın çevresinde her eksende en uzak yere kadar simetrik iki köşe. Sınır kutusunun ortası değil:
+ * bölgenin yerlerinin çoğu bir kasabada, biri birkaç km ötedeyse kutunun ortası boş araziye düşer, kasabadakiler kadrajın bir
+ * köşesine, alt sayfanın hemen üstüne sıkışırdı (koşu 21, Mudurnu). Ortanca kutunun ortasıysa (tek küme, iki yer) noktalar
+ * olduğu gibi döner.
+ */
+export function bolgeKadrajNoktalari(noktalar: readonly Konum[]): Konum[] {
+  if (noktalar.length < 3) return [...noktalar];
+  const lat = noktalar.map((n) => n.lat);
+  const lng = noktalar.map((n) => n.lng);
+  const m = { lat: ortanca(lat), lng: ortanca(lng) };
+  const [g, k, b, d] = [Math.min(...lat), Math.max(...lat), Math.min(...lng), Math.max(...lng)];
+  const ESIK = 1e-9;
+  if (Math.abs(m.lat - (g + k) / 2) < ESIK && Math.abs(m.lng - (b + d) / 2) < ESIK) return [...noktalar];
+  const yLat = Math.max(m.lat - g, k - m.lat);
+  const yLng = Math.max(m.lng - b, d - m.lng);
+  return [
+    { lat: m.lat - yLat, lng: m.lng - yLng },
+    { lat: m.lat + yLat, lng: m.lng + yLng },
+  ];
+}
+
+/** #1323: pin adının ekranın sağ kenarına en az uzaklığı (px). */
+export const KADRAJ_AD_KENARI = 16;
+
+/**
+ * #1323: bölge kadrajının sağ payı (px). Öneri pininin adı dairenin sağında (`v40Capasi`): en doğudaki yerin adı ekrandan
+ * taşmasın diye pay, bölgedeki en uzun adın kutusu kadar (kısa ad ≤ 18 harf) + dairenin yarısı + 4 pt + 16 pt kenar. En az
+ * çekirdeğin 48 pt'si. Adı sığmayıp noktaya inen yer için de aynı pay (hangisinin nokta olacağı zoom'a bağlı).
+ */
+export function bolgeKadrajSagPayi(adlar: readonly string[]): number {
+  const enUzun = adlar.reduce((m, ad) => (ad.trim() ? Math.max(m, daireAdGenisligi(ad)) : m), 0);
+  return enUzun > 0 ? Math.max(YAN_KENAR, KADRAJ_AD_KENARI + V40.pin / 2 + V40.adBosluk + enUzun) : YAN_KENAR;
+}
 
 /**
  * KK8 · KK8b (kanvas `Harita_v40_BolgeSecici`, not `nHarita40b`): bölge seçicinin satırları — bugünkü bölge haplarıyla aynı kaynak
