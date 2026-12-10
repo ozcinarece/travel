@@ -1129,7 +1129,11 @@ export function HaritaListe(p: Props) {
             setGoogleId(null);
             p.onHaritaBas?.();
           }}
-          onElle={() => setElle(true)}
+          onElle={() => {
+            // #1131 KK3: kullanıcı haritayı elle oynattıysa bekleyen kart sığdırması onu eski kadraja zıplatmasın.
+            kartSigdirmasi.current = null;
+            setElle(true);
+          }}
           haritaYuksekligi={alan - haritaAlt}
           altBosluk={haritaAlt}
           ustBosluk={ustH}

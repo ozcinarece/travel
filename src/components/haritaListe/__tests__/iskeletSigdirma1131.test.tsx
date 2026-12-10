@@ -15,7 +15,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 type Sorgu = { data?: unknown; isError?: boolean; fetchStatus?: string; failureCount?: number };
 const mockTamYer = jest.fn((..._a: unknown[]): Sorgu => ({ data: undefined }));
 jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: (...a: unknown[]) => mockTamYer(...a) }));
-type HaritaP = { altBosluk?: number; onPinBas?: (id: string) => void; sigdir?: { noktalar: { lat: number; lng: number }[] } };
+type HaritaP = { altBosluk?: number; onPinBas?: (id: string) => void; onElle?: () => void; sigdir?: { noktalar: { lat: number; lng: number }[] } };
 const mockHarita: { son: HaritaP } = { son: {} };
 jest.mock('@/components/harita/Harita', () => ({
   Harita: (p: HaritaP) => {
@@ -141,6 +141,16 @@ describe('#1131 KK3: liste dışı pine dokunuşun sığdırması kartın ölç�
     pinBas('o:p1');
     const ilk = mockHarita.son.sigdir;
     olc(kartTahmini({ foto: true, neden: true }) - 10);
+    expect(mockHarita.son.sigdir).toBe(ilk);
+  });
+
+  it('kullanıcı haritayı elle oynatınca bekleyen sığdırma silinir; kart sonra büyüse de kadraj zıplamaz', () => {
+    kur(istemci);
+    bolgeSec();
+    pinBas('o:p1');
+    const ilk = mockHarita.son.sigdir;
+    act(() => mockHarita.son.onElle?.());
+    olc(kartTahmini({ foto: true, neden: true }) + 24);
     expect(mockHarita.son.sigdir).toBe(ilk);
   });
 });
