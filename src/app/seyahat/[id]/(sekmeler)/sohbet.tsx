@@ -1,4 +1,4 @@
-// #184 (kanvas 26): Sohbet — üstte "‹ {seyahat}", yüzler ve "Seyahattekiler ve konumlar"; tarih ayraçlı zaman çizelgesi: balonlar
+// #184 (kanvas 26): Sohbet — üstte "‹ {seyahat}", yüzler ve "Gezidekiler ve konumlar"; tarih ayraçlı zaman çizelgesi: balonlar
 // (benim sağda Gece, diğerleri solda beyaz + avatar ve ad; saat, kendi mesajımda "okundu"), mekan kartı, oylama, fotoğraf ve plan /
 // harcama değişikliklerinin gri satırları (changes akışından; aynı kişinin 2 dk içindekiler tek satır, "Geri al"). Altta hızlı ekler
 // (Mekan · Oylama · Fotoğraf · Harcama) ve giriş + Mandalina gönder. Ekran açıkken okundu işaretlenir (rozet sıfırlanır).
@@ -563,7 +563,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
           <GeriHapi baslik={seyahatAdi(seyahat)} onPress={() => geziyeGit(seyahat.id)} duz />
         </View>
         <View style={s.ustSag}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.seyahattekiler')} onPress={() => setAcik('grup')} hitSlop={YUZ_PAYI} style={{ flexDirection: 'row' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.seyahattekiler', { n: uyeler.length })} onPress={() => setAcik('grup')} hitSlop={YUZ_PAYI} style={{ flexDirection: 'row' }}>
             {uyeler.slice(0, 4).map((u, i) => (
               <View key={u.user_id} style={[s.yuz, i > 0 && { marginLeft: -8 }]}>
                 <Avatar ad={u.display_name} url={u.photo_url} boyut={28} arkaPlan={k.renk(u.user_id)} />
@@ -764,7 +764,7 @@ function UzunBasIpucu({ onTamam }: { onTamam: () => void }) {
 
 /**
  * #232 KK1: dokunma alanı ≥ 44 pt, görünüm aynı. Hızlı ekler 30 + 7 + 7 (yanda 3'er; aralık 6, çakışma yok; üstte alt çubuğun
- * 10 px iç boşluğu, altta giriş satırına 8 px). Seyahattekiler (28 px yüzler) 32 + 6 + 6; konumlar 36 + 4'er yön.
+ * 10 px iç boşluğu, altta giriş satırına 8 px). Gezidekiler (28 px yüzler) 32 + 6 + 6; konumlar 36 + 4'er yön.
  */
 const EK_PAYI = { top: 7, bottom: 7, left: 3, right: 3 };
 const YUZ_PAYI = { top: 6, bottom: 6 };

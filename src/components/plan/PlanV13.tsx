@@ -96,7 +96,7 @@ export function PlanGenel(p: {
         </Text>
         <View style={s.sagUst}>
           {p.yuzler.length > 0 ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={t('seyahat.grup.baslik')} onPress={p.onYuzler} style={s.yuzlerDokunma}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.seyahattekiler', { n: p.yuzler.length })} onPress={p.onYuzler} style={s.yuzlerDokunma}>
               {p.yuzler.slice(0, 3).map((y, i) => (
                 <View key={y.id} style={[s.yuzCerceve, i > 0 && { marginLeft: -8 }]}>
                   <Avatar ad={y.ad} url={y.url} boyut={30} yuvarlak arkaPlan={y.zemin} harfRengi={y.harf} harfBoyutu={12} />

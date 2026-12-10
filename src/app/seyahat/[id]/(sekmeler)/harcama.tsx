@@ -102,7 +102,7 @@ function Harcamalar({ seyahat, uyeler, harcamalar, odesmeler, mekanlar }: { seya
           <View style={{ flexShrink: 1 }}>
             <GeriHapi baslik={seyahatAdi(seyahat)} onPress={() => geziyeGit(seyahat.id)} duz />
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('harcama.seyahattekiler')} onPress={() => setGrupAcik(true)} style={s.yuzler}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.seyahattekiler', { n: uyeler.length })} onPress={() => setGrupAcik(true)} style={s.yuzler}>
             {uyeler.slice(0, 4).map((u, i) => (
               <View key={u.user_id} style={[s.yuz, i > 0 && { marginLeft: -8 }]}>
                 <Avatar ad={u.display_name} url={u.photo_url} boyut={28} arkaPlan={k.renk(u.user_id)} />
