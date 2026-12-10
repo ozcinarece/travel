@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ETIKETLER, etiketAdi, hapSirasi, kategoriGruplari, uyanEsyalar, type CantaMaddesi, type Etiket, type Esya, type OzelKategori, type UyanEsya } from '@/features/canta/canta';
 import { t } from '@/i18n';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { cantaV20, renk, yazi } from '@/theme';
 
 import { AltAlan, cantaStil, GeriDugmesi, GrupBasligi, Hap, OnayDairesi, TuruncuDugme, useBantBoslugu } from './CantaParcalari';
@@ -114,15 +115,24 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
   // #1355 KK2: `mesgul` uzun sürerse saklanan dokunuş düşer (kullanıcı yeniden basar); geç gelen bir geçiş olmaz. Süre,
   // bekleme başladığında bir kez kurulur (yeniden çizimler uzatmaz).
   const mesguldeBekliyor = !yukleniyor && altBos && mesgul;
+  // #1361 KK1: düşen dokunuş sessiz kalmaz; alttaki düğmenin üstünde tek bilgi satırı (ipucu biçimi) ve bir kez duyuru. Satır
+  // kullanıcı yeniden basınca ya da alt dolunca kalkar.
+  const [dustu, setDustu] = useState(false);
   useEffect(() => {
     if (!mesguldeBekliyor || !bosBaslaBekliyor.current) return;
     const saat = setTimeout(() => {
       bosBaslaBekliyor.current = false;
+      setDustu(true);
     }, BOS_BASLA_BEKLEME_MS);
     return () => clearTimeout(saat);
   }, [mesguldeBekliyor]);
+  // Alt dolunca bayrak kalkar (sonraki boş altta eski satır geri gelmesin). Tür seçili değilken "En az bir tür seç" geçerli; satır yok.
+  if (dustu && !altBos) setDustu(false);
+  const dustuMetni = dustu && altBos && !turSecilmedi ? t('canta.doldur.gecisDustu') : null;
+  useOlayDuyurusu(dustuMetni);
   const bosBasla = () => {
     bosBaslaBekliyor.current = false;
+    setDustu(false);
     onBosBasla(turSirali);
   };
   const isaretDegistir = (id: string) =>
@@ -215,7 +225,13 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
 
       {altBos ? (
         <AltAlan bant={bant} olcum={olcum}>
-          <TuruncuDugme metin={t('canta.doldur.cantayaGec')} onPress={() => onBosBasla(turSirali)} pasif={turSecilmedi} />
+          {dustuMetni ? (
+            <Text style={s.dustu} {...webCanliBolge}>
+              {dustuMetni}
+            </Text>
+          ) : null}
+          {/* #1361 KK2: eşyalar eklenirken (`mesgul`) "Boş başla" gibi pasif; iki düğme aynı kuralı izler. */}
+          <TuruncuDugme metin={t('canta.doldur.cantayaGec')} onPress={bosBasla} pasif={turSecilmedi || mesgul} />
         </AltAlan>
       ) : (
         <AltAlan alt={26} bant={bant} olcum={olcum}>
@@ -253,6 +269,8 @@ const s = StyleSheet.create({
   // #817 KK8 3d: başlığın alt boşluğu 2, ipucu 13 `#5B6178` (yan 16, alt 8).
   soruIpuculu: { paddingBottom: 2 },
   ipucu: { paddingHorizontal: 16, paddingBottom: 8, fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
+  // #1361 KK1: aynı ipucu biçimi (13 `#5B6178`); alt alanın kendi yan boşluğu var, düğmeyle arası 8.
+  dustu: { paddingBottom: 8, fontFamily: yazi.normal, fontSize: 13, color: cantaV20.ikincil },
   haplar: { gap: 8, paddingHorizontal: 16 },
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: cantaV20.cizgi },
   satirMetin: { flex: 1 },
