@@ -89,6 +89,7 @@ import { yerelTarih } from '@/lib/zaman';
 import { kestirimYuruyusSn } from '@/schedule/tempo';
 import { renk, yazi } from '@/theme';
 import { konumu } from '@/lib/konum';
+import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 
 /** #227 KK3: "Fotoğraf gönderildi · Geri al" bu kadar görünür. */
 export const FOTO_GERI_AL_MS = 5000;
@@ -563,7 +564,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
           <GeriHapi baslik={seyahatAdi(seyahat)} onPress={() => geziyeGit(seyahat.id)} duz />
         </View>
         <View style={s.ustSag}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.seyahattekiler', { n: uyeler.length })} onPress={() => setAcik('grup')} hitSlop={YUZ_PAYI} style={{ flexDirection: 'row' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={gezidekilerEtiketi(uyeler.length)} onPress={() => setAcik('grup')} hitSlop={YUZ_PAYI} style={{ flexDirection: 'row' }}>
             {uyeler.slice(0, 4).map((u, i) => (
               <View key={u.user_id} style={[s.yuz, i > 0 && { marginLeft: -8 }]}>
                 <Avatar ad={u.display_name} url={u.photo_url} boyut={28} arkaPlan={k.renk(u.user_id)} />

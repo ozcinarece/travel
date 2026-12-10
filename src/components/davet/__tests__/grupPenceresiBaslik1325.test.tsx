@@ -69,7 +69,8 @@ describe('#1343 grup penceresini açan düğmeler tek terim', () => {
   const kok = join(__dirname, '..', '..', '..');
   // Sınır: düzenli ifade `onPress`'in `accessibilityLabel`'dan hemen sonra gelmesini bekler; sıra değişirse sayı tutmaz, test
   // sessizce geçmez, kırılır.
-  const ACAN = /accessibilityLabel=\{t\('([\w.]+)'(?:, \{ n: [^}]+\})?\)\}\s+onPress=\{(?:\(\) => setGrupAcik\(true\)|p\.onYuzler|\(\) => setAcik\('grup'\))\}/g;
+  // #1352: kişi sayılı etiket `gezidekilerEtiketi(n)` yardımcısından gelir; eşleşme ortak anahtarın adını döner.
+  const ACAN = /accessibilityLabel=\{(?:t\('([\w.]+)'(?:, \{ n: [^}]+\})?\)|(gezidekilerEtiketi)\([^)]*\))\}\s+onPress=\{(?:\(\) => setGrupAcik\(true\)|p\.onYuzler|\(\) => setAcik\('grup'\))\}/g;
   const dosyalar: [string, number][] = [
     ['app/seyahat/[id]/(sekmeler)/program.tsx', 1],
     ['app/seyahat/[id]/listem.tsx', 1],
@@ -81,7 +82,7 @@ describe('#1343 grup penceresini açan düğmeler tek terim', () => {
 
   it.each(dosyalar)('%s: pencereyi açan düğmenin etiketi "Gezidekiler" ile başlar', (dosya, beklenen) => {
     const kaynak = readFileSync(join(kok, dosya), 'utf8');
-    const anahtarlar = [...kaynak.matchAll(ACAN)].map((m) => m[1]);
+    const anahtarlar = [...kaynak.matchAll(ACAN)].map((m) => m[1] ?? (m[2] ? 'seyahatV7.seyahattekiler' : ''));
     expect(anahtarlar).toHaveLength(beklenen);
     for (const a of anahtarlar) expect(t(a, { n: 3 })).toMatch(/^Gezidekiler/);
     // Kişi sayılı yüz düğmesi ortak anahtardan gelir (Sohbet'teki ikinci düğme "Gezidekiler ve konumlar").
