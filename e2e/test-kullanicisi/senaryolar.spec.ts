@@ -654,11 +654,32 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('4-plan', 'Gün haritası (1. gün, rota çizgisi, işaretçiler sayfanın üstünde)', async () => {
       await genelBakisa();
       const gun1 = gunKarti(1);
-      await k.olc(() => gun1.tap(), () => bekle(2_500));
       const isaretci = page.locator('gmp-advanced-marker').filter({ has: page.getByTestId('harita-pin') });
       const yuklenemedi = page.getByText(tr.harita.yuklenemedi, { exact: true }).filter({ visible: true });
-      // Gizli sekmelerdeki haritaların (Yer ekle) işaretçileri DOM'da kalır; yalnız görünenler bekleniyor ve ölçülüyor (boyutsuz olan sayılmaz).
-      if (!(await isaretci.filter({ visible: true }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false))) {
+      // #1321: süre sabit bir beklemeyle değil, sonuçla ölçülür (önceden `bekle(2_500)`: her koşuda ~2,56 sn yazılıyordu). Sonuç:
+      // günün bir işaretçisi göründü VE saatler geldi (üst şerit, gün başlığı ve bacak hapında "hesaplanıyor…" kalmadı). İkisinden
+      // biri gelmezse `tamam_ms` boş kalır (sonuç yok; süre uydurulmaz). İşaretçi–sayfa ölçümü yine yapılır; saat hatası ve
+      // sığma hatası aynı hata metninde raporlanır.
+      const hesaplaniyor = page.getByText(tr.program.liste.hesaplaniyor).filter({ visible: true });
+      // Kapanış içinde yazılır; tür daraltması `null`a sabitlemesin.
+      let saatHatasi = null as string | null;
+      try {
+        await k.olc(
+          () => gun1.tap(),
+          async () => {
+            // Gizli sekmelerdeki haritaların (Yer ekle) işaretçileri DOM'da kalır; yalnız görünenler bekleniyor (boyutsuz olan sayılmaz).
+            await isaretci.filter({ visible: true }).first().waitFor({ timeout: 15_000 });
+            if (!(await expect(hesaplaniyor).toHaveCount(0, { timeout: 10_000 }).then(() => true, () => false))) {
+              saatHatasi = 'saatler pin göründükten 10 sn sonra hâlâ "hesaplanıyor…"';
+              throw new Error(saatHatasi);
+            }
+          },
+          25_000,
+        );
+      } catch {
+        // Sonuç gelmedi (`tamam_ms` boş): nedeni aşağıda, sığma ölçümüyle birlikte yazılır.
+      }
+      if (!(await isaretci.filter({ visible: true }).first().isVisible().catch(() => false))) {
         if ((await yuklenemedi.count()) > 0) throw new Atla('harita yüklenmedi ("Harita yüklenemedi" kutusu); sığma ölçülemedi');
         const kap = await page.getByTestId('harita-kap').filter({ visible: true }).count();
         throw new Error(`gün haritasında 15 sn içinde hiç durak ya da otel pini yok ("Harita yüklenemedi" kutusu yok; harita kabı ${kap > 0 ? 'var' : 'yok'})`);
@@ -685,8 +706,13 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       if (kutular.length === 0) throw new Error('günün durak ya da otel pini yok (hepsi soluk ya da boyutsuz)');
       const tasan = kutular.filter((b) => b.alt >= sayfaUst);
       const enAlt = Math.round(Math.max(...kutular.map((b) => b.alt)));
-      if (tasan.length > 0) throw new Error(`${kutular.length} işaretçinin ${tasan.length}'i alt sayfanın altında kaldı (en alt ${enAlt} ≥ sayfa üstü ${Math.round(sayfaUst)})`);
-      return `${kutular.length} işaretçi sayfanın üstünde (en alt ${enAlt} < sayfa üstü ${Math.round(sayfaUst)}); rota çizgisi ekran görüntüsünde`;
+      // #1321: sığma ölçümü saat hatasından önce; ikisi de varsa aynı hata metninde.
+      const hatalar = [
+        ...(tasan.length > 0 ? [`${kutular.length} işaretçinin ${tasan.length}'i alt sayfanın altında kaldı (en alt ${enAlt} ≥ sayfa üstü ${Math.round(sayfaUst)})`] : []),
+        ...(saatHatasi ? [saatHatasi] : []),
+      ];
+      if (hatalar.length > 0) throw new Error(hatalar.join('; '));
+      return `${kutular.length} işaretçi sayfanın üstünde (en alt ${enAlt} < sayfa üstü ${Math.round(sayfaUst)}); saatler geldi; rota çizgisi ekran görüntüsünde`;
     });
     // #1021 (koşu 9): #1060'tan beri bugün olmayan günün kartı gün detayını değil, gün haritasını açar; "Gün seçenekleri"
     // (Düzenle) yalnız bugünün gün detayında. Gün haritasında gün menüsü ⋯ (`program.diger`) → "Günü kaldır" (`gunler.gunuSil`)

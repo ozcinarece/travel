@@ -3,8 +3,8 @@
 // çekirdeğin girdisine çevrilir.
 import { CIZGI_OPAKLIK, GECILEN_RENK, gunCizgisi, konumCizgisi as konumCizgisiCekirdek, rotaNoktalari, tahminiCizgiVar, UC_PAYI_M } from '@/components/harita/cekirdek/cizgiler';
 import { gunDuragiPini, konumPini, otelPini, SOLUK } from '@/components/harita/cekirdek/pinler';
-import { mesafeM } from '@/components/harita/geo';
-import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
+import { DURAK_PIN_ALT_TASMA, DURAK_PIN_UST_TASMA, mesafeM } from '@/components/harita/geo';
+import type { HaritaCizgisi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
 import type { GunUcNoktalari } from '@/features/konaklama/plan';
 import type { HafifYer } from '@/features/yerler/api';
 import { konumu } from '@/lib/konum';
@@ -19,6 +19,22 @@ export const SOLUK_PIN = SOLUK;
 export const SOLUK_BACAK = CIZGI_OPAKLIK;
 export { GECILEN_RENK, rotaNoktalari, UC_PAYI_M };
 export { SAPMA_ORANI, SAPMA_PAYI_M } from '@/components/harita/cekirdek/cizgiler';
+
+/** #1321: gün sığdırmasında en alttaki işaretçinin altıyla alt sayfanın üst kenarı arasında kalan boşluk (px). */
+export const GUN_SIGDIRMA_BOSLUK = 8;
+/** #1321: gün sığdırmasının alt payı — en büyük durak pininin konumun altına taşan kısmı + boşluk (eskisi düz 24'tü). */
+export const GUN_SIGDIRMA_ALT = DURAK_PIN_ALT_TASMA + GUN_SIGDIRMA_BOSLUK;
+/** #1321: üst pay başlık alanının altından — seçili karenin yarısı + 4 (eskisi düz 16; seçili kare 19 px taşıyordu). */
+export const GUN_SIGDIRMA_UST = DURAK_PIN_UST_TASMA + 4;
+
+/**
+ * #55 §A5 · #1321: Plan gün haritasının sığdırması — otel + günün durakları. Üstte başlık + `GUN_SIGDIRMA_UST`, altta
+ * `GUN_SIGDIRMA_ALT`; alt sayfanın yüksekliği harita kabuğunda (`altBosluk`) eklenir. Paylar noktaya değil işaretçinin kenarına
+ * göre: nokta payın içinde kalsa da adı ve puanı konumun altına taşan pin sayfanın arkasında kalmasın. Nokta yoksa sığdırma yok.
+ */
+export function gunSigdirmasi(noktalar: Konum[], ustYukseklik: number): HaritaSigdirma | undefined {
+  return noktalar.length ? { noktalar, ust: ustYukseklik + GUN_SIGDIRMA_UST, alt: GUN_SIGDIRMA_ALT } : undefined;
+}
 
 export function programPinleri(secenek: {
   /** #56: her günün başlangıç / bitiş oteli. */
