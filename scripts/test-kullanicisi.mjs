@@ -18,6 +18,9 @@
 //    profil açan tetikleyici yok) ve ardından `test_hesabi = true` (yalnız service_role yazabilir; #995 migration). Zaten var
 //    olan hesap ancak `test_hesabi` zaten true ise kullanılır; değilse oturum kapatılıp durulur (gerçek hesap işaretlenmez).
 // 6. Test hesabının kendi oturumuyla `test_gezilerini_temizle()`: yalnız test hesabının sahibi olduğu geziler silinir.
+// 7. #1159 KK3: senaryonun eşya listesine (profil) bıraktığı eşyalar (`TEST_ESYALARI`, ad birebir) yine test hesabının kendi
+//    oturumuyla silinir (RLS `esyalar_sahip`: yalnız kendi satırları). Senaryo artık "Profilime de kaydet"i kaldırdığı için bir
+//    kez siler (eski koşuların bıraktığı "Test şarj kablosu"); sonra silinecek bir şey kalmaz. Hata koşuyu durdurmaz.
 //
 // Güvenlik (KK5): anahtar, bağlantı ve token'lar alındıkları anda `::add-mask::` ile maskelenir ve hiçbir yere yazılmaz;
 // oturum dosyası yalnız çalıştırıcının geçici klasöründe (RUNNER_TEMP), 0600, artifact'a girmez. Loga yalnız durum ve sayı yazılır.
@@ -214,10 +217,31 @@ async function hazirla() {
 
   // 6. Eski geziler (test hesabının kendi oturumuyla; fonksiyon test olmayan hesapta hiçbir şey yapmaz).
   const silinen = await temizlikCagir(taban, anon, oturum.access_token);
+  // 7. Senaryonun eşya listesine bıraktığı test eşyaları (yalnız adları birebir tutanlar).
+  const esya = await testEsyalariniSil({ taban, anon, token: oturum.access_token }).catch(() => null);
+  console.log(esya === null ? 'test eşyaları silinemedi (koşu sürer)' : `silinen test eşyası: ${esya}`);
 
   await writeFile(dosya, JSON.stringify({ depoAnahtari: depoAnahtari(taban), oturum: { ...oturum, user } }), { mode: 0o600 });
   await chmod(dosya, 0o600);
   console.log(`hazır · silinen eski gezi: ${silinen}`);
+}
+
+/** #1159 KK3: senaryonun eşya listesine eklediği eşyaların adları (senaryolar.spec.ts `esyaEkle`). */
+export const TEST_ESYALARI = ['Test şarj kablosu'];
+
+/**
+ * #1159 KK3: test hesabının eşya listesinden yalnız `TEST_ESYALARI` adlı satırları siler (kullanıcının token'ıyla; RLS başka
+ * hesaba dokundurmaz). Silinen satır sayısı; olmazsa null (koşu sürer).
+ */
+export async function testEsyalariniSil({ taban, anon, token }, f = fetch) {
+  const adlar = TEST_ESYALARI.map((a) => `"${a}"`).join(',');
+  const cevap = await f(`${taban}/rest/v1/esyalar?ad=in.(${encodeURIComponent(adlar)})&select=id`, {
+    method: 'DELETE',
+    headers: { apikey: anon, authorization: `Bearer ${token}`, prefer: 'return=representation' },
+  });
+  if (!cevap.ok) return null;
+  const satirlar = await json(cevap);
+  return Array.isArray(satirlar) ? satirlar.length : null;
 }
 
 async function temizlikCagir(taban, anon, token) {

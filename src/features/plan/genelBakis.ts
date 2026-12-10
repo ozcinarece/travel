@@ -113,8 +113,16 @@ export function gunSaatCipi(p: Pick<Program, 'baslangicDk' | 'bitisDk'>, bitisBe
  * boş gün sayılır.
  */
 export function gundekiDurakSayisi(duraklar: readonly Pick<Durak, 'day_id' | 'place_ref'>[], mekanlar: readonly Pick<Mekan, 'id'>[], gunId: string): number {
+  return gundekiDuraklar(duraklar, mekanlar, gunId).length;
+}
+
+/**
+ * #1159 KK2: günün durakları, gün kartının saydığı süzgeçle (`gundekiDurakSayisi`): yeri geziden çıkmış durak (önbellek henüz
+ * eski) gün detayı listesinde de yok. Sıra korunur.
+ */
+export function gundekiDuraklar<T extends Pick<Durak, 'day_id' | 'place_ref'>>(duraklar: readonly T[], mekanlar: readonly Pick<Mekan, 'id'>[], gunId: string): T[] {
   const idler = new Set(mekanlar.map((m) => m.id));
-  return duraklar.filter((d) => d.day_id === gunId && idler.has(d.place_ref)).length;
+  return duraklar.filter((d) => d.day_id === gunId && idler.has(d.place_ref));
 }
 
 /** "5" · "3,5" (Türkçe ondalık). */

@@ -531,6 +531,9 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('3-harita', 'Güne yerleştir bildirimi', async () => {
       // KK2.3: "+ Ekle" sonrası bildirim beklenir; çıkmazsa hata (atlanmaz). Şehir listesinde ekleme önce Google kimliğini
       // çözer (kesfet.tsx), bu yüzden 8 sn beklenir.
+      // #1159 KK4: koşu 8–10'daki "bildirim çıkmadı" betikteydi: dokunulan pin listedeki yerindi (#1065'ten beri ✓ pin), "+ Ekle"
+      // yeri çıkardı ve bildirim yalnız yeni eklenen yerde açılır (`kesfet.tsx` `listeyeEkle`: `eklenen.yeni`). #1188'den beri
+      // listedeki pinler atlanıyor (yukarıda); koşu 13 ve sonrası geçti.
       const bildirim = page.getByTestId('gune-yerlestir-bildirimi');
       if (!(await bildirim.waitFor({ timeout: 8_000 }).then(() => true, () => false))) throw new Error('+ Ekle sonrası güne yerleştir bildirimi çıkmadı');
       const kutu = page.getByTestId('gune-yerlestir-kutular').getByRole('button').first();
@@ -877,7 +880,20 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     // (`BenimCantam`), boş Ortak listede ortada "+ Ortak eşya ekle" (`OrtakListe`). Bant varsa bant artısıyla satır içi eklenir;
     // yoksa düğme Hızlı ekle'yi açar (`HizliEkle`): yaz, "“ad” ekle" (`hizli-yeni-ekle`), "Az önce eklendi"de görünür, geri,
     // listede görünür. Hiçbiri yoksa ya da eşya listede görünmezse adım hata verir.
-    const esyaEkle = async (ad: string, dugmeler: string[]) => {
+    // #1159 KK3: Hızlı ekle'de "Profilime de kaydet" işaretliyse kaldırılır (uygulamada Benim çantam'da varsayılan işaretli,
+    // `HizliEkle.tsx` `profilime`); eşya test hesabının profil listesine girmez, "Listemden doldur"un boş hali her koşuda denenir.
+    // İşaret `aria-checked`tan okunur (#1159 KK5); öznitelik yoksa (eski yayın) varsayılan işaretli sayılıp bir kez dokunulur.
+    const profilimeKaydetmeyi = async (varsayilanIsaretli: boolean) => {
+      const kutu = page.getByRole('checkbox', { name: tr.canta.hizli.profilime, exact: true }).filter({ visible: true }).first();
+      if (!(await kutu.isVisible().catch(() => false))) return 'kutu yok';
+      const once = await kutu.getAttribute('aria-checked');
+      if (once === 'false' || (once === null && !varsayilanIsaretli)) return 'zaten işaretsiz';
+      await kutu.tap();
+      if (once === null) return 'işaret kaldırıldı (öznitelik yok)';
+      await expect(kutu).toHaveAttribute('aria-checked', 'false', { timeout: 3_000 });
+      return 'işaret kaldırıldı';
+    };
+    const esyaEkle = async (ad: string, dugmeler: string[], profilimeVarsayilan = false) => {
       if ((await kategoriArtisi().count()) > 0) {
         await bantlaEkle(ad);
         return 'bant artısıyla';
@@ -891,11 +907,12 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       const kutu = page.getByLabel(tr.canta.hizli.yerTutucu, { exact: true }).filter({ visible: true });
       await kutu.waitFor({ timeout: 10_000 });
       await kutu.fill(ad);
+      const profilime = await profilimeKaydetmeyi(profilimeVarsayilan);
       const satir = () => page.getByText(ad, { exact: true }).filter({ visible: true }).first();
       await k.olc(() => page.getByTestId('hizli-yeni-ekle').filter({ visible: true }).tap(), () => expect(satir()).toBeVisible({ timeout: 10_000 }));
       await page.getByRole('button', { name: tr.canta.geri, exact: true }).filter({ visible: true }).first().tap();
       await expect(satir()).toBeVisible({ timeout: 10_000 });
-      return 'Hızlı ekle ile (boş liste)';
+      return `Hızlı ekle ile (boş liste; Profilime de kaydet: ${profilime})`;
     };
     // Sıra `CantaSekmeleri`: Benim çantam, Ortak liste. Adlar sayıdan bağımsız ("Ortak liste (0)" de "(3)" de eşleşir).
     const cantaSekmeleri = () =>
@@ -905,7 +922,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('5-canta', 'Benim çantam: eşya ekle', async () => {
       await cantayaGec();
       await benimSekmesi().tap();
-      return `Test şarj kablosu eklendi (${await esyaEkle('Test şarj kablosu', [tr.canta.esyaEkle])})`;
+      return `Test şarj kablosu eklendi (${await esyaEkle('Test şarj kablosu', [tr.canta.esyaEkle], true)})`;
     });
     await k.adim('5-canta', 'Ortak liste', async () => {
       const sekmeler = cantaSekmeleri();

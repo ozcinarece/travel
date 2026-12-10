@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { depoAnahtari, oturumParcasi, profilHazirla, testEpostasiMi } from './test-kullanicisi.mjs';
+import { depoAnahtari, oturumParcasi, profilHazirla, TEST_ESYALARI, testEpostasiMi, testEsyalariniSil } from './test-kullanicisi.mjs';
 import { eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
 
 const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
@@ -283,4 +283,31 @@ test('#1056 KK4: hap okunamazsa ya da başka ilin hapıysa hata; il dosyasında 
   const s = tumIl(ids.length + 2, [...ids, 'yeni-1', 'yeni-2', 'yeni-1']);
   assert.equal(s.tamam, true);
   assert.match(s.metin, /\(2 satırın ilçesi il dosyasında yok\)$/);
+});
+
+test('#1159 KK3: yalnız test eşyası adları, kullanıcının token\'ıyla silinir', async () => {
+  const cagrilar = [];
+  const f = async (url, secenek = {}) => {
+    cagrilar.push({ url: new URL(url), secenek });
+    return { ok: true, status: 200, json: async () => [{ id: 'e1' }] };
+  };
+  const n = await testEsyalariniSil({ taban: 'https://p.supabase.co', anon: 'anon', token: 'kullanici-tokeni' }, f);
+  assert.equal(n, 1);
+  assert.equal(cagrilar.length, 1);
+  const { url, secenek } = cagrilar[0];
+  assert.equal(secenek.method, 'DELETE');
+  assert.equal(url.pathname, '/rest/v1/esyalar');
+  assert.equal(url.searchParams.get('ad'), `in.(${TEST_ESYALARI.map((a) => `"${a}"`).join(',')})`);
+  assert.equal(secenek.headers.authorization, 'Bearer kullanici-tokeni');
+  assert.deepEqual(TEST_ESYALARI, ['Test şarj kablosu']);
+});
+
+test('#1159 KK3: eşya silme düşerse null (koşu sürer)', async () => {
+  const f = async () => ({ ok: false, status: 500, json: async () => ({}) });
+  assert.equal(await testEsyalariniSil({ taban: 'https://p.supabase.co', anon: 'a', token: 't' }, f), null);
+});
+
+test('#1159 KK3: senaryonun eklediği test eşyası silinecekler listesinde', () => {
+  const senaryo = readFileSync(fileURLToPath(new URL('../e2e/test-kullanicisi/senaryolar.spec.ts', import.meta.url)), 'utf8');
+  for (const ad of TEST_ESYALARI) assert.ok(senaryo.includes(`esyaEkle('${ad}'`), ad);
 });

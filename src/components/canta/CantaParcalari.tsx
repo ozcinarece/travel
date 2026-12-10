@@ -297,9 +297,10 @@ export function CantaSekmeleri({ kip, benimSayi, ortakSayi, onSec }: { kip: Cant
     { k: 'ortak', metin: t('canta.v28.sekmeOrtak', { n: ortakSayi }) },
   ];
   return (
+    // #1159 KK5: web'de seçim `aria-selected` ile DOM'a çıkar (`accessibilityState` çıkmaz).
     <View style={s.sekmeler} accessibilityRole="tablist">
       {secenekler.map(({ k, metin }) => (
-        <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: kip === k }} accessibilityLabel={metin} onPress={() => onSec(k)} style={s.sekme}>
+        <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: kip === k }} aria-selected={kip === k} accessibilityLabel={metin} onPress={() => onSec(k)} style={s.sekme}>
           <Text style={[s.sekmeMetin, kip === k && s.sekmeMetinSecili]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
             {metin}
           </Text>
