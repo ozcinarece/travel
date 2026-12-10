@@ -87,6 +87,8 @@ describe('#1343 grup penceresini açan düğmeler tek terim', () => {
     for (const a of anahtarlar) expect(t(a, { n: 3 })).toMatch(/^Gezidekiler/);
     // Kişi sayılı yüz düğmesi ortak anahtardan gelir (Sohbet'teki ikinci düğme "Gezidekiler ve konumlar").
     expect(anahtarlar).toContain('seyahatV7.seyahattekiler');
+    // #1352: ortak anahtar doğrudan `t(...)` ile kullanılmaz; sayısız hali yardımcı seçer ("0 kişi" denmesin).
+    expect(kaynak).not.toContain("t('seyahatV7.seyahattekiler'");
   });
 
   it('ortak anahtar "Gezidekiler, {n} kişi"; eski ve ölü anahtarlar silindi', () => {
