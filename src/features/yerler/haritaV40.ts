@@ -4,8 +4,8 @@
 // yerleşimi ve ad önceliği (KK3–KK4), uzakta bölge adları (KK5), listende / otel (KK6). Hepsi eldeki listeden ve kendi konum
 // verimizden; Google isteği yok, saklanan bir şey yok.
 import { v40BolgeAdiPini, v40GooglePini, v40OtelPini, v40Pini } from '@/components/harita/cekirdek/pinler';
-import { V40, v40AdKutusu, v40GovdeKutusu } from '@/components/harita/geo';
-import type { HaritaPini, HaritaProps, Konum } from '@/components/harita/tipler';
+import { V40, v40AdKutusu, v40GovdeKutusu, v40Yaricap } from '@/components/harita/geo';
+import type { HaritaBolgesi, HaritaPini, HaritaProps, Konum } from '@/components/harita/tipler';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
@@ -193,6 +193,15 @@ export function v40Onceligi(p: HaritaPini, seciliId: string | null): number {
   }
 }
 
+/** #1323: görünen alanın batı ve doğu boylamı ve haritanın eni (px): `v40Yerlesim`'de ad ekranın kenarından taşmasın. */
+export type V40Ekran = { bati: number; dogu: number; en: number };
+
+/** #1323: görünen bölgeden (merkez ± boylam açıklığının yarısı) `V40Ekran`; bölge ya da en bilinmiyorsa yok. */
+export function v40Ekrani(bolge: Pick<HaritaBolgesi, 'merkez' | 'lngDelta'> | null, en: number): V40Ekran | null {
+  if (!bolge || !(bolge.lngDelta > 0) || !(en > 0)) return null;
+  return { bati: bolge.merkez.lng - bolge.lngDelta / 2, dogu: bolge.merkez.lng + bolge.lngDelta / 2, en };
+}
+
 /**
  * KK3 · KK4 · KK5 (kanvas `Harita_v40_Genel` · `_Uzak` · `_PinDili`): v40 pinlerinin ad ya da nokta kararı. Ekran koordinatı
  * yalnız ölçekten (pt / boylam derecesi; `ayrismaOlcegi`, oktavın 1/16'sına yuvarlı) — kaydırmada yeniden hesap yok, pinler
@@ -205,8 +214,11 @@ export function v40Onceligi(p: HaritaPini, seciliId: string | null): number {
  * - HİÇBİR ÖNERİ GİZLENMEZ: her öneri ya ad + pin ya da nokta olarak döner (KK3). Noktalar birbirine binebilir (12 pt, aynı
  *   konumda iki yer), adlara ve pinlere binmez.
  * v40 olmayan pinler (konum, dokunulan Google yeri) olduğu gibi geçer. `olcek` yoksa (bölge henüz bilinmiyor) öneriler nokta.
+ * - #1323 `ekran` (görünen alanın batı / doğu boylamı ve haritanın eni, px): dairesi ekranda olan pinin adı ekranın kenarından
+ *   taşmaz. Öneri: sağa sığmayan ad sola döner, sola da sığmazsa yer noktaya iner. Otel / listende (hiç nokta olmaz): ekrana
+ *   sığan yan seçilir. Dairesi ekranın dışındaki pin (kaydırınca girecek) eski kurala göre. Verilmezse kenar bilinmez.
  */
-export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | null; uzak: boolean; seciliId?: string | null }): HaritaPini[] {
+export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | null; uzak: boolean; seciliId?: string | null; ekran?: V40Ekran | null }): HaritaPini[] {
   const seciliId = o.seciliId ?? null;
   const v40 = o.pinler.filter((p) => p.tur === 'v40');
   if (v40.length === 0) return [...o.pinler];
@@ -217,6 +229,15 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
   const pxLng = olcek;
   const pxLat = pxLng / Math.max(0.01, Math.cos((v40[0].konum.lat * Math.PI) / 180));
   const xy = (p: HaritaPini) => ({ x: p.konum.lng * pxLng, y: -p.konum.lat * pxLat });
+  // #1323: ad ekranın kenarından taşmıyor mu (ekranın gerçek ölçeğiyle; yerleşim ölçeği 1/16 oktava yuvarlı).
+  const ekran = o.ekran && o.ekran.en > 0 && o.ekran.dogu > o.ekran.bati ? o.ekran : null;
+  const ekranda = (g: HaritaPini, solda: boolean) => {
+    if (!ekran) return true;
+    const sx = ((g.konum.lng - ekran.bati) / (ekran.dogu - ekran.bati)) * ekran.en;
+    if (sx < 0 || sx > ekran.en) return true;
+    const k = v40AdKutusu(g, sx, 0, solda);
+    return k.x1 >= 0 && k.x2 <= ekran.en;
+  };
   const sirali = v40
     .map((p, i) => ({ p, i, oncelik: v40Onceligi(p, seciliId) }))
     .sort((a, b) => b.oncelik - a.oncelik || (b.p.z ?? 0) - (a.p.z ?? 0) || a.p.id.localeCompare(b.p.id));
@@ -273,8 +294,12 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
       const g = { ...p, ad };
       const sag = v40AdKutusu(g, n.x, n.y, false);
       const sol = v40AdKutusu(g, n.x, n.y, true);
-      // Her iki yan doluysa (zorunlu ad) daha az yere binen yan; altında kalan nokta sonra adın dışına kaydırılır.
-      const solda = bos(sag, p.id) ? false : bos(sol, p.id) ? true : binen(sol, p.id) < binen(sag, p.id);
+      // Her iki yan doluysa (zorunlu ad) daha az yere binen yan; altında kalan nokta sonra adın dışına kaydırılır. #1323: yalnız
+      // bir yan ekrana sığıyorsa o yan.
+      const sagda = ekranda(g, false);
+      const solEkranda = ekranda(g, true);
+      const solda =
+        sagda !== solEkranda ? solEkranda : bos(sag, p.id) ? false : bos(sol, p.id) ? true : binen(sol, p.id) < binen(sag, p.id);
       koy(solda ? sol : sag);
       sonuc.set(p.id, adli(g, solda));
       continue;
@@ -285,7 +310,8 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
       const g = { ...p, ad };
       const sag = v40AdKutusu(g, n.x, n.y, false);
       const sol = v40AdKutusu(g, n.x, n.y, true);
-      const yer = bos(sag, p.id) ? 'sag' : bos(sol, p.id) ? 'sol' : null;
+      // #1323: ekranın kenarından taşan yan da dolu sayılır (sağa sığmayan ad sola, sola da sığmazsa nokta).
+      const yer = bos(sag, p.id) && ekranda(g, false) ? 'sag' : bos(sol, p.id) && ekranda(g, true) ? 'sol' : null;
       if (yer) {
         koy(govde, yer === 'sag' ? sag : sol);
         sonuc.set(p.id, adli(g, yer === 'sol'));
@@ -352,6 +378,50 @@ export function yolTarifiModu(referans: Konum | null | undefined, yer: Konum): '
 export { V40 };
 
 // ---------------------------------------------------------------- KK8 üst alan: bölge seçici · kategori çipleri
+
+// ---------------------------------------------------------------- #1323 bölge kadrajı
+
+const ortanca = (x: readonly number[]) => {
+  const s = [...x].sort((a, b) => a - b);
+  const o = Math.floor(s.length / 2);
+  return s.length % 2 ? s[o] : (s[o - 1] + s[o]) / 2;
+};
+
+/**
+ * #1323: bölge seçilince kadrajın noktaları. Kamera bölgenin ortasına (yerlerin enlem ve boylam ortancası) gelir, bütün yerler
+ * kadrajın içinde kalır: ortancanın çevresinde her eksende en uzak yere kadar simetrik iki köşe. Sınır kutusunun ortası değil:
+ * bölgenin yerlerinin çoğu bir kasabada, biri birkaç km ötedeyse kutunun ortası boş araziye düşer, kasabadakiler kadrajın bir
+ * köşesine, alt sayfanın hemen üstüne sıkışırdı (koşu 21, Mudurnu). Ortanca kutunun ortasıysa (tek küme, iki yer) noktalar
+ * olduğu gibi döner.
+ */
+export function bolgeKadrajNoktalari(noktalar: readonly Konum[]): Konum[] {
+  if (noktalar.length < 3) return [...noktalar];
+  const lat = noktalar.map((n) => n.lat);
+  const lng = noktalar.map((n) => n.lng);
+  const m = { lat: ortanca(lat), lng: ortanca(lng) };
+  const [g, k, b, d] = [Math.min(...lat), Math.max(...lat), Math.min(...lng), Math.max(...lng)];
+  const ESIK = 1e-9;
+  if (Math.abs(m.lat - (g + k) / 2) < ESIK && Math.abs(m.lng - (b + d) / 2) < ESIK) return [...noktalar];
+  const yLat = Math.max(m.lat - g, k - m.lat);
+  const yLng = Math.max(m.lng - b, d - m.lng);
+  return [
+    { lat: m.lat - yLat, lng: m.lng - yLng },
+    { lat: m.lat + yLat, lng: m.lng + yLng },
+  ];
+}
+
+/** #1323: kenardaki pin dairesinin ekranın kenarına en az uzaklığı (px). */
+export const KADRAJ_KENARI = 16;
+
+/**
+ * #1323: bölge kadrajının yan payı (px; solda ve sağda aynı): bölgedeki pinlerin en büyük dairesinin yarıçapı + 16 pt — ada göre
+ * değil, sabit (öneri pini 28, listende 29). Kenardaki yerin adı payla değil yerleşimle ekranda kalır: sağa sığmayan ad sola
+ * döner, sola da sığmazsa yer noktaya iner (`v40Yerlesim` `ekran`). Ada göre pay (162'ye kadar) dar telefonda yatay sığdırma
+ * alanını 80 px'e indiriyor, bölge il görünümüne düşüyordu. İki yan eşit: bölgenin ortası kadrajın ortasında.
+ */
+export function bolgeKadrajYanPayi(pinler: readonly Pick<HaritaPini, 'v40Bicim'>[]): number {
+  return KADRAJ_KENARI + pinler.reduce((m, p) => Math.max(m, v40Yaricap(p)), V40.pin / 2);
+}
 
 /**
  * KK8 · KK8b (kanvas `Harita_v40_BolgeSecici`, not `nHarita40b`): bölge seçicinin satırları — bugünkü bölge haplarıyla aynı kaynak
