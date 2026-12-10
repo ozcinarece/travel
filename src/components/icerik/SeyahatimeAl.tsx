@@ -218,25 +218,30 @@ function SeyahatSatiri({ hedef, acik, onPress }: { hedef: SeyahatOzet | null; ac
 }
 
 /**
- * Kanvas 19e: gri, ikonlu tek satır (16 px bilgi ikonu, 13 px #4A5274; adlar kalın Lacivert). #1112 KK3: "Yeni seyahat’i seç."
- * aynı görünür ama dokunulabilir (rol `link`); 18 px satıra `hitSlop` üst 8 + alt 18 → 44 pt.
+ * Kanvas 19e: gri, ikonlu not (16 px bilgi ikonu, 13 px #4A5274; adlar kalın Lacivert). #1112 KK3: "Yeni seyahat’i seç."
+ * aynı görünür ama dokunulabilir (rol `link`). #1313 KK2 (karar A): bağlantı paragrafın içinde iç içe `Text`; not tek akış,
+ * bağlantı metne bitişik sürer, bütün halde alt satıra inmez. KK1: cümle içi bağlantı (WCAG 2.5.8 istisnası) — `hitSlop` yok,
+ * dokunma alanı yalnız kendi satırı; seyahat satırına (8 px yukarıda) ve ilk gün satırına (14 px aşağıda) binmez.
+ * İç içe `Text`'te `accessibilityLabel` native'de okunmaz; ekran okuyucu görünen metni okur, bağlantıya VoiceOver rotoru /
+ * TalkBack bağlantılar menüsüyle ulaşılır.
  */
 function MevcutSeyahatNotu({ not, onYeniSec }: { not: { on: string; eylem: string; etiket: string }; onYeniSec: () => void }) {
   return (
     <View style={s.not19e} testID="mevcut-davet-notu">
       <Ikon ad="bilgi" boyut={16} renk={renk.ikincil} kalinlik={2.2} />
-      <View style={s.not19eSatir}>
-        <KalinMetin metin={not.on} stil={s.not19eMetin} kalin={s.not19eKalin} />
-        <Pressable accessibilityRole="link" accessibilityLabel={not.etiket} onPress={onYeniSec} hitSlop={NOT_BAGLANTI_PAYI} testID="mevcut-davet-yeni">
-          <Text style={s.not19eMetin}>{not.eylem}</Text>
-        </Pressable>
-      </View>
+      <Text style={[s.not19eMetin, s.not19eParagraf]} testID="mevcut-davet-paragraf">
+        {kalinParcalar(not.on).map((p, i) => (
+          <Text key={i} style={p.kalin ? s.not19eKalin : undefined}>
+            {p.metin}
+          </Text>
+        ))}{' '}
+        <Text accessibilityRole="link" accessibilityLabel={not.etiket} onPress={onYeniSec} testID="mevcut-davet-yeni">
+          {not.eylem}
+        </Text>
+      </Text>
     </View>
   );
 }
-
-/** #1112 KK3: 18 px satır + 8 + 18 = 44 pt dokunma alanı; üstte 8 (seyahat satırı 8 px yukarıda, ona binmez). */
-const NOT_BAGLANTI_PAYI = { top: 8, bottom: 18, left: 4, right: 4 };
 
 /** `**kalın**` işaretli metin (bilgi kutusu, not). */
 function KalinMetin({ metin, stil, kalin }: { metin: string; stil: object; kalin: object }) {
@@ -537,7 +542,7 @@ const s = StyleSheet.create({
   bilgiKalin: { fontFamily: yazi.kalin },
   // Kanvas 19e: seyahat satırının 8 px altında (sayfa aralığı 14 − 6).
   not19e: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20, marginTop: -6 },
-  not19eSatir: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 4 },
+  not19eParagraf: { flex: 1, minWidth: 0 },
   not19eMetin: { fontFamily: yazi.normal, fontSize: 13, lineHeight: 18, color: renk.ikincil },
   not19eKalin: { fontFamily: yazi.kalin, color: renk.metin },
 });

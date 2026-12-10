@@ -53,7 +53,7 @@ import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from
 import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
-import { bolgeAdiPinleri, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Gorunumu, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
+import { bolgeAdiPinleri, bolgeKadrajNoktalari, bolgeKadrajYanPayi, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Ekrani, v40Gorunumu, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
 import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
@@ -389,8 +389,8 @@ export function HaritaListe(p: Props) {
   const v40Ust = !!ustIslev && !!ilAdi;
   const [seciciAcik, setSeciciAcik] = useState(false);
 
-  const sigdirAt = useCallback((noktalar: Konum[]) => {
-    const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT);
+  const sigdirAt = useCallback((noktalar: Konum[], yan?: { sol: number; sag: number }) => {
+    const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT, yan);
     if (k) setSigdirme(k);
   }, []);
 
@@ -403,7 +403,15 @@ export function HaritaListe(p: Props) {
     setElle(false);
     setSeciliBolge(id);
     // #1057 ek (a): "Tüm {il}"e dönüş açılış kadrajıyla aynı (sınır kutusu + %10, il dışı yer yok).
-    sigdirAt(id === 'tum' ? acilisNoktalari(gecenler, ilMerkezi(yerler, p.merkez)) : noktalar);
+    if (id === 'tum') {
+      sigdirAt(acilisNoktalari(gecenler, ilMerkezi(yerler, p.merkez)));
+      return;
+    }
+    // #1323: bölge kadrajı bölgenin ortasına (yerlerin ortancası), bütün yerler içeride. Yan pay sabit (en büyük daire + 16);
+    // kenardaki adı `v40Yerlesim` ekrana sığdırır (sola döner ya da noktaya iner). Biçim öneri pininin çizdiğiyle aynı
+    // (`v40OneriPini`: listedeyse `listende`).
+    const pay = bolgeKadrajYanPayi(bolgedekiler(gecenler, bolgeler, id).map((y) => ({ v40Bicim: listede(y.place_id) ? ('listende' as const) : ('pin' as const) })));
+    sigdirAt(bolgeKadrajNoktalari(noktalar), { sol: pay, sag: pay });
   };
   // #908 KK5: bölge kümesine dokununca o bölgeye yakınlaşılır ve üstteki bölge hapı seçilir (hapa dokunmakla aynı).
   const kumeBas = (bolgeId: string) => {
@@ -516,7 +524,13 @@ export function HaritaListe(p: Props) {
   const digerSecili = googlePin ? (googleDokunus?.id ?? googleYer?.place_id ?? null) : null;
   const digerPinleri = useMemo(() => v40DigerPinleri(digerSatirlari_, kategori, digerSecili), [digerSatirlari_, kategori, digerSecili]);
   const yerlesimGirdisi = useMemo(() => (digerPinleri.length ? [...tumPinler, ...digerPinleri] : tumPinler), [tumPinler, digerPinleri]);
-  const yerlesim = useMemo(() => v40Yerlesim({ pinler: yerlesimGirdisi, olcek, uzak: v40Uzak, seciliId }), [yerlesimGirdisi, olcek, v40Uzak, seciliId]);
+  // #1323: ekranın kenarı (görünen alan + haritanın eni): kenardaki ad ekrandan taşmaz (sola döner ya da noktaya iner). Kenar her
+  // kaydırmada değişir; yerleşimi değişmeyen pin aynı nesne kalır (`useKararliPinler`), işaretçiler yeniden kurulmaz (#965).
+  const [kapEn, setKapEn] = useState(0);
+  const ekranKenari = useMemo(() => v40Ekrani(bolge, kapEn || pencere.width), [bolge, kapEn, pencere.width]);
+  const yerlesim = useKararliPinler(
+    useMemo(() => v40Yerlesim({ pinler: yerlesimGirdisi, olcek, uzak: v40Uzak, seciliId, ekran: ekranKenari }), [yerlesimGirdisi, olcek, v40Uzak, seciliId, ekranKenari]),
+  );
   const tumPinlerG = useMemo(() => [...yerlesim, ...(googlePin ? [googlePin] : [])], [yerlesim, googlePin]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin (ve #909 Google yeri) hep çizilir.
   // #965: aynı pinler görünür kaldıkça aynı dizi — harita kaydırılınca çakışma hesabı ve işaretçi planı yeniden kurulmaz.
@@ -1034,6 +1048,7 @@ export function HaritaListe(p: Props) {
       testID={p.testID}
       onLayout={(e) => {
         kapEnRef.current = e.nativeEvent.layout.width;
+        if (e.nativeEvent.layout.width !== kapEn) setKapEn(e.nativeEvent.layout.width);
         const h = e.nativeEvent.layout.height;
         // KK8: klavye açıkken gelen küçülme yok sayılır.
         if (h > 0 && (!klavyeRef.current || h > alanH)) setAlanH(h);
@@ -1152,6 +1167,29 @@ type GoogleSonucu = { id: string; veri?: TamYer; hata?: unknown };
  */
 export function digerdenTam(y: DigerYer): TamYer {
   return { place_id: y.place_id, ad: y.ad, lat: y.lat, lng: y.lng, primary_type: y.primary_type, puan: null, puan_sayisi: null, acik: null, kapanis: null, acilis: null, saatler: [], bugun: null, adres: null, ozet: null, foto_uri: null, fotolar: [], google_maps_uri: null };
+}
+
+/**
+ * #1323: yerleşim yeniden hesaplanınca (ekranın kenarı her kaydırmada değişir) değişmeyen pin önceki nesnesiyle döner: harita
+ * işaretçileri ve görünür pin dizisi (`useAyniDizi`) yalnız gerçekten değişen pin için yenilenir. "Önceki render" deseni.
+ */
+function useKararliPinler(dizi: readonly HaritaPini[]): readonly HaritaPini[] {
+  const [onceki, setOnceki] = useState(() => ({ girdi: dizi, cikti: dizi }));
+  if (onceki.girdi === dizi) return onceki.cikti;
+  const eski = new Map(onceki.cikti.map((x) => [x.id, x] as const));
+  const cikti = dizi.map((x) => {
+    const e = eski.get(x.id);
+    return e && ayniPin(e, x) ? e : x;
+  });
+  setOnceki({ girdi: dizi, cikti });
+  return cikti;
+}
+
+/** İki pin aynı mı: alanlar aynı (konum değerce, öbürleri kimlikçe). */
+function ayniPin(a: HaritaPini, b: HaritaPini): boolean {
+  const ka = Object.keys(a) as (keyof HaritaPini)[];
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => (k === 'konum' ? a.konum.lat === b.konum.lat && a.konum.lng === b.konum.lng : a[k] === b[k]));
 }
 
 /**

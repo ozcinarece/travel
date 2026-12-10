@@ -6,6 +6,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 
+import { DURAK_PIN_ALT_TASMA, DURAK_PIN_UST_TASMA } from '@/components/harita/geo';
 import { HaritaEkrani } from '@/components/harita/HaritaEkrani';
 import { GEZI_KARTI_TAHMINI, KONUMUM_BEKLEME_MS } from '@/components/program/GeziKarti';
 import { t } from '@/i18n';
@@ -15,6 +16,7 @@ import { tarihEkle } from '@/lib/takvim';
 import { yerelTarih } from '@/lib/zaman';
 import { sahte, sahteSifirla, type Tablolar } from '@/testYardim/sahteSupabase';
 
+import { GUN_SIGDIRMA_ALT, GUN_SIGDIRMA_UST } from '../haritaVerisi';
 import ProgramEkrani from '../../../app/seyahat/[id]/(sekmeler)/program';
 
 let mockParametreler: Record<string, string> = {};
@@ -312,5 +314,23 @@ describe('#905: gün bandı haritada', () => {
     act(() => harita().onPinBas('m:m1'));
     await r.findByTestId('gezi-karti');
     expect(StyleSheet.flatten(r.getByTestId('geri-al-bandi').props.style).bottom).toBe(12 + GEZI_KARTI_TAHMINI + 8);
+  });
+});
+
+// #1321: Plan gün haritasının sığdırma payı işaretçinin kenarına göre (`gunSigdirmasi`); ekran eski düz paya (üst +16, alt 24)
+// dönerse en alttaki durağın adı ve puanı alt sayfanın arkasında kalır.
+describe('#1321: Plan gün haritası sığdırması', () => {
+  it('gün açılınca alt pay GUN_SIGDIRMA_ALT (pinin alt taşması + boşluk), üst pay seçili karenin yarısı + 4', async () => {
+    sahteSifirla(fikstur(tarihEkle(bugun(), 20)), {});
+    mockParametreler = { gun: '1', harita: '1' };
+    ciz();
+    await waitFor(() => expect((mockHarita.son as { sigdir?: unknown } | null)?.sigdir).toBeTruthy());
+    const sig = (mockHarita.son as { sigdir: { noktalar: unknown[]; ust: number; alt: number } }).sigdir;
+    expect(sig.noktalar.length).toBeGreaterThan(0);
+    expect(sig.alt).toBe(GUN_SIGDIRMA_ALT);
+    expect(sig.alt).toBeGreaterThanOrEqual(DURAK_PIN_ALT_TASMA);
+    // Başlık alanı testte ölçülmez (0): üst pay yalnız GUN_SIGDIRMA_UST.
+    expect(sig.ust).toBe(GUN_SIGDIRMA_UST);
+    expect(sig.ust).toBeGreaterThanOrEqual(DURAK_PIN_UST_TASMA);
   });
 });

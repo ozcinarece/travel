@@ -76,7 +76,7 @@ import { bacakSecimi, bilinenYurumeSn, hapCifti, hapPinId, seciciBasligi, secici
 import { kartListesi, odakKarti, type DurakKarti } from '@/features/program/durakKarti';
 import { geriKalmaHesapla, kaydirmaYazimi } from '@/features/program/geriKalma';
 import { gunHapiVerisi, pinDokunusu } from '@/features/program/gunHapi';
-import { konumCizgisiYolu, konumYolu, programCizgileri, programPinleri, yolCizgisiAlinamadi, yolUzunluguM } from '@/features/program/haritaVerisi';
+import { gunSigdirmasi, konumCizgisiYolu, konumYolu, programCizgileri, programPinleri, yolCizgisiAlinamadi, yolUzunluguM } from '@/features/program/haritaVerisi';
 import { gizliyleSiradakiId, gunIlerlemesi, gunIlerlemesiEtiketi } from '@/features/program/geziKarti';
 import { bacakAnahtari, useBacakModlari, useBacakModuKaydet, useDurakGuncelle, useGunGuncelle, useSiraYaz, varislariTemizle, type MatrisNoktasi } from '@/features/program/sorgular';
 import { gunDuraklari, saatKisa, useGunProgrami, useSimdi } from '@/features/program/useProgram';
@@ -1130,12 +1130,12 @@ function ProgramSekmesi({
   };
 
   // #55 §A5: gün seçilince ve panel hal değiştirince harita otel + günün duraklarını sığdırır; kenar boşluğu üstte
-  // başlık + gün seçici, altta panel (harita dolgusu zaten panel yüksekliği kadar).
+  // başlık + gün seçici, altta panel (harita dolgusu zaten panel yüksekliği kadar). #1321: alt pay işaretçinin alt kenarına göre.
   const sigdirImza = gun && panel !== 'tam' ? `${gun.id}:${panel}:${ustYukseklik}:${gunMekanlari.map((m) => m.id).join(',')}` : '';
   const sigdirma = useMemo((): HaritaSigdirma | undefined => {
     if (!sigdirImza) return undefined;
     const noktalar = [...(otel ? [otel] : []), ...gunMekanlari.filter(konumVar).map((m) => ({ lat: m.lat, lng: m.lng })), ...(bitisOtel ? [bitisOtel] : [])];
-    return noktalar.length ? { noktalar, ust: ustYukseklik + 16, alt: 24 } : undefined;
+    return gunSigdirmasi(noktalar, ustYukseklik);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sigdirImza]);
   // #310 KK4: "Konumum" — konumu ve sıradaki durağı birlikte sığdırır (sıradaki yoksa konuma kayar). İzin sorulmadıysa sistem

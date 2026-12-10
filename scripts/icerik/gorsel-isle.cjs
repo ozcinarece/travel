@@ -2,16 +2,19 @@
 // ayrı bir kullanıcıyla (nobody) çalışır; adım bitince o kullanıcının bütün süreçleri öldürülür. Böylece üçüncü parti kod
 // (sharp) secret'lı adımın ortamını okuyamaz. sharp `scripts/icerik/sharp/` kilit dosyasıyla (integrity) `npm ci
 // --ignore-scripts` ile kurulur; uygulama paketine girmez.
-// Argümanlar: <sharp'ın kurulu olduğu dizin> <ham dizini> <webp dizini>. Loga yalnız dosya adı (slug + özet) yazılır.
+// Argümanlar: <sharp'ın kurulu olduğu dizin> <ham dizini> <webp dizini> [uzun kenar, px]. Loga yalnız dosya adı (slug + özet)
+// yazılır. #1318: yer fotoğrafı adayları 1200 px ile çağrılır; verilmezse kapak için 1600.
 const { createRequire } = require('node:module');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const KENAR = 1600;
+const VARSAYILAN_KENAR = 1600;
 const EN_BUYUK = 5 * 1024 * 1024;
 
 async function main() {
-  const [sharpDizin, ham, webp] = process.argv.slice(2).map((d) => path.resolve(d ?? ''));
+  const [sharpDizin, ham, webp] = process.argv.slice(2, 5).map((d) => path.resolve(d ?? ''));
+  const istenen = Number(process.argv[5]);
+  const KENAR = Number.isInteger(istenen) && istenen >= 320 && istenen <= VARSAYILAN_KENAR ? istenen : VARSAYILAN_KENAR;
   const sharp = createRequire(path.join(sharpDizin, 'x.js'))('sharp');
   fs.mkdirSync(webp, { recursive: true });
   let tamam = 0;

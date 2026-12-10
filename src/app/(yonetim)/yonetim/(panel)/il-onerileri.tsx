@@ -7,6 +7,7 @@ import { MekanArama, type MekanKimligi } from '@/components/yonetim/gezi/MekanAr
 import { MetinKutusu } from '@/components/yonetim/Form';
 import { Hap } from '@/components/yonetim/Hap';
 import { IlOneriTablosu } from '@/components/yonetim/il/IlOneriTablosu';
+import { YerFotoAdaylari } from '@/components/yonetim/il/YerFotoAdaylari';
 import { Aciklama, YonetimSayfasi } from '@/components/yonetim/Kabuk';
 import { yIl, yRenk } from '@/components/yonetim/tema';
 import { useYonetimSehirleri } from '@/features/yonetim/geziSorgulari';
@@ -274,6 +275,8 @@ export default function IlOnerileriSayfasi() {
               {ty('ilOneri.kaydedilemedi')}
             </Text>
           ) : null}
+          {/* #1318 KK3: fotoğraf adayı bekleyen yerler (desen: kapak önerisi kartı). */}
+          {slug ? <YerFotoAdaylari il={slug} /> : null}
           <IlOneriTablosu satirlar={gorunen} onDegis={degis} onTasi={surukle} onSil={sil} />
           <Text style={s.yardim}>{ty('ilOneri.yardim')}</Text>
         </View>
