@@ -53,14 +53,23 @@ export function kapakIstekleri(plan) {
 
 const varliklar = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
 
+/** Geçersiz varlığın hatası (#1331 KK5): yazar alanı okunamaz; çağıran o adayı atlar. */
+export class GecersizVarlik extends Error {}
+
+/** `&#…;` → karakter. Unicode dışı, vekil (U+D800–DFFF) ya da NUL kod noktası `GecersizVarlik` atar (Postgres jsonb de reddeder). */
+function kodNoktasi(n) {
+  if (!Number.isInteger(n) || n <= 0 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff)) throw new GecersizVarlik('geçersiz HTML varlığı');
+  return String.fromCodePoint(n);
+}
+
 /** Commons `Artist` alanı HTML'dir: etiketler ve varlıklar temizlenir, boşluklar sadeleşir, en çok 200 karakter. */
 export function yazarTemizle(html) {
   const duz = String(html ?? '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+|#39);/gi, (m, v) => {
       if (varliklar[v.toLowerCase()] !== undefined) return varliklar[v.toLowerCase()];
-      if (/^#x/i.test(v)) return String.fromCodePoint(parseInt(v.slice(2), 16));
-      if (/^#\d+$/.test(v)) return String.fromCodePoint(Number(v.slice(1)));
+      if (/^#x/i.test(v)) return kodNoktasi(parseInt(v.slice(2), 16));
+      if (/^#\d+$/.test(v)) return kodNoktasi(Number(v.slice(1)));
       return m;
     })
     // Yön ve sıfır genişlikli görünmez karakterler (Commons adlarında sık: U+200E vb.) atıfta yer almaz.
@@ -80,7 +89,14 @@ export function yazarTemizle(html) {
  */
 export function yazarBul(meta) {
   for (const alan of ['Artist', 'Credit', 'Attribution']) {
-    const y = yazarTemizle(meta?.[alan]?.value);
+    let y;
+    try {
+      y = yazarTemizle(meta?.[alan]?.value);
+    } catch (e) {
+      // #1331 KK5: bozuk alan atıfsız sayılır (aday atlanır); yedek alana geçilmez, yanlış kişiye atıf olmasın.
+      if (e instanceof GecersizVarlik) return '';
+      throw e;
+    }
     if (y) return y;
   }
   return '';

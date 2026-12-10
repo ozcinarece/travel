@@ -46,7 +46,20 @@ import { OsmOkumaHatasi, osmKonumlariOku, yuklemeKonumlari } from './konum.mjs';
 import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs';
 import { sehirKimligiCoz as sehirKimligiCozGoogle } from './sehir.mjs';
 import { derAl, sifrele } from './sifre.mjs';
-import { adayBilgisi, adaylariBul, adaySirala, HAVUZ, hedefYerler, kategorileriAl, manifestDenetle, secim, yazimVerisi, yerFotoYolu } from './yerFoto.mjs';
+import {
+  adayBilgisi,
+  adaylariBul,
+  adaySirala,
+  HAVUZ,
+  hedefYerler,
+  ilKovaDosyalariSql,
+  kategorileriAl,
+  manifestDenetle,
+  secim,
+  yazimVerisi,
+  yerFotoYolu,
+  yetimYollari,
+} from './yerFoto.mjs';
 
 const ortam = process.env;
 const REF = ortam.SUPABASE_PROJECT_REF ?? '';
@@ -882,7 +895,11 @@ async function ilYukle() {
   }
   const yukleme = JSON.stringify(ilYuklemeVerisi(veri, osmKonumlari, googleKonumlari));
   const etiket = dolarEtiketi(yukleme);
+  // #1331 KK3: yeniden yükleme taslak listeyi silip yazar; o ilin onaylı fotoğraf kopyaları ve aday dosyaları yetim kalır.
+  // Yüklemeden önce okunur, yükleme başarılı olunca kovalardan silinir (DB satırına dokunulmaz).
+  const yetim = KURU ? null : yetimYollari(jsonAl((await sql(ilKovaDosyalariSql(veri.slug)))[0].r));
   const r = await yazanCagri(`public.icerik_il_taslak_yukle(${etiket}${yukleme}${etiket}::jsonb)`, yukleme);
+  const silinemeyen = yetim ? await yetimleriSil(yetim) : 0;
   // Eski yükleme fonksiyonu yeni alanları dönmez; ön denetim bunu Google'dan önce yakalar, burası yalnız güvence.
   if (googleKonumlari.size && r.google_konum === undefined) throw new HatHatasi("yükleme fonksiyonu Google konumunu tanımıyor (#974 migration'ı yok)");
   const osmKonum = r.osm_konum ?? r.konum;
@@ -894,6 +911,9 @@ async function ilYukle() {
     KURU
       ? `Google: ${googleIdler.length} yer için konum istenecek (Essentials, yalnız konum); kuru çalıştırmada istek atılmadı`
       : `Google: ${googleIdler.length} istek (Essentials, yalnız konum) · ${googleKonumlari.size} konum · ${googleHata} bulunamadı/hata`,
+    ...(yetim && yetim.icerik.length + yetim.aday.length
+      ? [`fotoğraf: ${yetim.icerik.length} onaylı kopya · ${yetim.aday.length} aday dosyası kovadan silindi${silinemeyen ? ` (${silinemeyen} silinemedi)` : ''}`]
+      : []),
     ...(KURU ? [] : [`BO: ${YONETIM_URL}/yonetim/il-onerileri?il=${r.slug}`]),
   ];
   duyuru('notice', `${KURU ? 'Kuru il yüklemesi' : 'İl yüklemesi'} · ${r.slug}`, satir);
@@ -908,6 +928,24 @@ async function ilYukle() {
  * KURU: yalnız aday sayısı (Commons'ta arar; indirmez, kovaya ve veritabanına gitmez). Loga yalnız il slug'ı, sıra, lisans
  * kısa adı ve sayı yazılır.
  */
+/** #1331 KK3: kovadaki dosyaları Storage API'siyle siler (service_role); dönüş: silinemeyen dosya sayısı (iş durmaz). */
+async function yetimleriSil({ icerik, aday }) {
+  const anahtar = icerik.length || aday.length ? await servisAnahtari() : null;
+  let silinemeyen = 0;
+  for (const [kova, yollar] of [['icerik', icerik], [ADAY_KOVA, aday]]) {
+    for (let i = 0; i < yollar.length; i += 100) {
+      const parca = yollar.slice(i, i + 100);
+      const cevap = await fetch(`${PROJE_URL}/storage/v1/object/${kova}`, {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${anahtar}`, apikey: anahtar, 'content-type': 'application/json' },
+        body: JSON.stringify({ prefixes: parca }),
+      }).catch(() => null);
+      if (!cevap?.ok) silinemeyen += parca.length;
+    }
+  }
+  return silinemeyen;
+}
+
 async function yerFotoOneri() {
   const dosya = (ortam.DOSYA ?? '').trim();
   if (!/^icerik\/iller\/[a-z0-9-]{2,60}\.json$/.test(dosya)) throw new HatHatasi('dosya: icerik/iller/<il>.json olmalı');
@@ -999,7 +1037,7 @@ async function yerFotoOneri() {
   const say = (d) => secilen.filter((y) => y.durum === d).length;
   const adaysiz = secilen.filter((y) => y.durum === 'aday-yok' || (y.durum === 'secildi' && !y.oneriler.length));
   const satir = [
-    `${yerler.length} yer (${kategoriler.join(', ')}) · ${r.eklenen} yeni aday · ${r.var_olan} zaten vardı`,
+    `${yerler.length} yer (${kategoriler.join(', ')}) · ${r.eklenen} yeni aday · ${r.var_olan} zaten vardı${r.hatali ? ` · ${r.hatali} aday kısıta takıldı, atlandı` : ''}`,
     `atlanan: ${say('fotolu')} fotoğraflı · ${say('bekliyor')} bekleyen adaylı · ${say('eslesmedi') + (r.eslesmeyen ?? 0)} listede eşleşmedi`,
     ...secilen.filter((y) => y.oneriler.length).map((y) => `sıra ${y.sira}: ${y.oneriler.length} aday (${y.oneriler.map((o) => o.lisans).join(', ')})`),
     ...(adaysiz.length ? [`adayı çıkmayan: sıra ${adaysiz.map((y) => y.sira).join(', ')}`] : []),

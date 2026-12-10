@@ -838,13 +838,21 @@
   },
   "yerFoto": {
     "baslik": "Fotoğraf adayı olan yerler · {n}",
-    "not": "Adaylar Wikimedia Commons'tan, lisansı ticari kullanıma açık. Onaylanan fotoğraf atfıyla birlikte bu yere kaydedilir; uygulamada liste satırında ve yer kartında gösterilmesi #1285 ile gelecek. Reddedilen dosyalar bir daha önerilmez; yeni aday araması GitHub Actions › icerik › yer-foto-oneri ile çalışır.",
+    "not": "Adaylar Wikimedia Commons'tan, lisansı ticari kullanıma açık. Onaylanan fotoğraf atfıyla birlikte bu yere kaydedilir. Reddedilen dosyalar bir daha önerilmez. Yeni aday aramak için Rehber'e ya da masaya yaz.",
     "yer": "{sira}. {ad}",
     "oneri": "Önerilen fotoğraf",
     "onizleme": "{ad} için önerilen fotoğraf: {atif}",
     "hepsiniReddet": "Hepsini reddet",
     "hepsiniReddetErisim": "{ad}: adayların hepsini reddet",
+    "onaylaErisim": "{ad} için bu fotoğrafı onayla",
     "reddetOnay": "{ad} için {n} adayın hepsi reddedilsin mi?",
-    "yuklenemedi": "Fotoğraf adayları yüklenemedi. Sayfayı yenile."
+    "reddetOnayTek": "{ad} için adayı reddet?",
+    "yuklenemedi": "Fotoğraf adayları yüklenemedi. Sayfayı yenile.",
+    "onayliBaslik": "Onaylı fotoğraflar · {n}",
+    "onayli": "Onaylı fotoğraf",
+    "onayliOnizleme": "{ad} için onaylı fotoğraf: {atif}",
+    "kaldir": "Kaldır",
+    "kaldirErisim": "{ad}: onaylı fotoğrafı kaldır",
+    "kaldirOnay": "{ad} için onaylı fotoğraf kaldırılsın mı? Dosya silinir; yer sonraki aramada yeni aday alabilir."
   }
 }

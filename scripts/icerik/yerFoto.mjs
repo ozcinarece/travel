@@ -85,6 +85,15 @@ export function yerFotoYolu(il, kaynakUrl) {
  * sayfa_url, lisans, yazar, atif) ve `oneriDenetle` ile ayrıca denetlenir; ek alanlar: baslik, indir, kalite, zaman, piksel.
  */
 export function adayDegerlendir(sayfa) {
+  // #1331 KK5: bir adayın bozuk alanı (ör. geçersiz `&#…;`) yalnız o adayı atlatır; arama sürer.
+  try {
+    return adayDegerlendirIc(sayfa);
+  } catch {
+    return null;
+  }
+}
+
+function adayDegerlendirIc(sayfa) {
   const b = sayfa?.imageinfo?.[0];
   if (!b || sayfa.missing || !TURLER.has(b.mime)) return null;
   if (!(Math.min(b.width ?? 0, b.height ?? 0) >= KISA_KENAR_EN_AZ)) return null;
@@ -219,4 +228,26 @@ export function yazimVerisi(il, yerler) {
         oneriler: y.oneriler.map(({ sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif }) => ({ sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif })),
       })),
   };
+}
+
+const ONAYLI_YOL = /\/storage\/v1\/object\/public\/icerik\/(kapak\/oneri\/yer\/[a-z0-9-]{2,60}\/[0-9a-f]{24}\.webp)$/;
+const ADAY_YOLU = /^yer\/[a-z0-9-]{2,60}\/[0-9a-f]{24}\.webp$/;
+
+/**
+ * #1331 KK3: il listesi yeniden yüklenmeden önce o ilin kovadaki dosyaları (onaylı kopyalar `icerik`te, adaylar `kapak-aday`da).
+ * Slug çağıran tarafta doğrulanmış olmalı (`ilDenetle`); yine de desen dışıysa hata.
+ */
+export function ilKovaDosyalariSql(slug) {
+  if (!/^[a-z0-9-]{2,60}$/.test(slug ?? '')) throw new Error('slug geçersiz');
+  return `select jsonb_build_object(
+    'foto', coalesce((select jsonb_agg(o.foto_url) from public.il_oneriler o where o.il_slug = '${slug}' and o.foto_url is not null), '[]'::jsonb),
+    'aday', coalesce((select jsonb_agg(y.yol) from public.yer_foto_onerileri y join public.il_oneriler o on o.id = y.oneri_id
+                      where o.il_slug = '${slug}'), '[]'::jsonb)) as r`;
+}
+
+/** Sorgu sonucu → silinecek yollar. Yalnız yer fotoğrafı desenine uyanlar (başka dosyaya dokunulmaz). Saf; testli. */
+export function yetimYollari(r) {
+  const icerik = (Array.isArray(r?.foto) ? r.foto : []).map((u) => ONAYLI_YOL.exec(String(u ?? ''))?.[1]).filter(Boolean);
+  const aday = (Array.isArray(r?.aday) ? r.aday : []).filter((y) => typeof y === 'string' && ADAY_YOLU.test(y));
+  return { icerik: [...new Set(icerik)], aday: [...new Set(aday)] };
 }
