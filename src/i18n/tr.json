@@ -2282,7 +2282,8 @@
       "bosTureUyanYok": "Bu türlere uyan eşya yok.",
       "listemeGit": "Eşya listeme git",
       "cantayaGec": "Çantaya geç",
-      "enAzBirTur": "En az bir tür seç"
+      "enAzBirTur": "En az bir tür seç",
+      "gecisDustu": "Eşyalar eklenince yeniden dokun."
     },
     "benim": {
       "grupSayi": "{n}/{m}",
