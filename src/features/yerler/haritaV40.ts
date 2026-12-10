@@ -180,6 +180,13 @@ const ZORUNLU_HALKALAR: [number, number][] = [24, 28, 32].flatMap((r) => {
   const c = Math.floor(r / Math.SQRT2);
   return [[0, r], [0, -r], [r, 0], [-r, 0], [c, c], [-c, c], [c, -c], [-c, -c]] as [number, number][];
 });
+/** #1326: kenarın en yakın yeri bir noktayla doluysa kenar boyunca denenecek kaymalar (pt). */
+const KENAR_KAYDIRMALARI = [4, -4, 8, -8];
+/**
+ * #1326: kenara iğnelemede başka bir noktaya 3 pt'den yakın aday bu kadar pt daha uzak sayılır: aynı yerde iki nokta yerine biraz
+ * ötedeki boş kenar seçilir, ama nokta gerçek konumundan çok uzağa gitmez.
+ */
+const NOKTA_USTU_CEZASI = 12;
 /** Bölge adının denenecek dikey kaymaları (pt; y aşağı): ortası, sonra yukarı / aşağı. */
 const BOLGE_ADI_KAYMALARI = [0, -20, 20, -36, 36];
 const cakisir = (a: Kutu, b: Kutu) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
@@ -266,15 +273,15 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
   // Nokta olmayan yerleşmiş kutular (ad, pin, damla, bölge adı) ve yerleşmiş noktaların merkezi.
   const yaziGovde: Kutu[] = [];
   // #1326: zorunlu öğelerin (seçili, otel, listende) ad ve gövde kutuları; altlarındaki nokta 32 pt'ye kadar kayar.
-  const zorunluKutular: Kutu[] = [];
-  const noktalar: { x: number; y: number }[] = [];
+  const zorunluKutular = new Set<Kutu>();
+  const noktalar = new NoktaIzgarasi();
   const koy = (...k: Kutu[]) => {
     yerlesen.push(...k);
     yaziGovde.push(...k);
   };
   const zorunluKoy = (...k: Kutu[]) => {
     koy(...k);
-    zorunluKutular.push(...k);
+    for (const z of k) zorunluKutular.add(z);
   };
   const binen = (k: Kutu, kendi: string) => [...bekleyenNokta].filter(([id, y]) => id !== kendi && cakisir(k, y)).length + yerlesen.filter((y) => cakisir(k, y)).length;
   const bos = (k: Kutu, kendi: string) => !yerlesen.some((y) => cakisir(k, y)) && ![...bekleyenNokta].some(([id, y]) => id !== kendi && cakisir(k, y));
@@ -338,17 +345,20 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
       }
     }
     // Nokta: bir ada / pine binerse ya da başka bir noktayla aynı yerdeyse biraz kaydırılır (iki yer tek nokta gibi görünmesin).
-    const noktaKutusu = (dx: number, dy: number) => v40GovdeKutusu({ v40Bicim: 'nokta' }, n.x + dx, n.y + dy);
-    const serbest = ([dx, dy]: readonly [number, number]) => {
-      const k = noktaKutusu(dx, dy);
-      return !yaziGovde.some((y) => cakisir(k, y)) && !noktalar.some((m) => Math.hypot(m.x - n.x - dx, m.y - n.y - dy) < 3);
+    // Başarım (#1326): adaylar gerçek konumun en çok 32 pt ötesinde; yalnız o alandaki kutulara bakılır (noktalar ızgarada).
+    const ilk = v40GovdeKutusu({ v40Bicim: 'nokta' }, n.x, n.y);
+    const alan = genislet(ilk, ZORUNLU_NOKTA_KAYMA_SINIRI);
+    const yerelYazi = yaziGovde.filter((y) => cakisir(alan, y));
+    const serbest = (d: readonly [number, number]) => {
+      const k = kaydir(ilk, d[0], d[1]);
+      return !yerelYazi.some((y) => cakisir(k, y)) && !noktalar.yakinVar(n, d[0], d[1]);
     };
     // #1326: 20 pt'de yer yoksa yalnız zorunlu kutunun altındaki nokta için 32 pt ve kenara iğneleme.
-    const [dx, dy] = NOKTA_KAYMALARI.find(serbest) ?? zorunluKayma(noktaKutusu, serbest, zorunluKutular, yaziGovde);
+    const [dx, dy] = NOKTA_KAYMALARI.find(serbest) ?? zorunluKayma(n, ilk, serbest, yerelYazi, zorunluKutular, yaziGovde, noktalar);
     const ham = noktaya(p);
     const nokta = dx || dy ? { ...ham, konum: { lat: ham.konum.lat - dy / pxLat, lng: ham.konum.lng + dx / pxLng } } : ham;
     yerlesen.push(v40GovdeKutusu(nokta, n.x + dx, n.y + dy));
-    noktalar.push({ x: n.x + dx, y: n.y + dy });
+    noktalar.ekle({ x: n.x + dx, y: n.y + dy });
     sonuc.set(p.id, nokta);
   }
   return o.pinler.flatMap((p) => {
@@ -367,42 +377,206 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
  *   Öneri adına / pinine binen kenar seçilmez; hiçbiri olmazsa nokta yerinde kalır. Nokta hiçbir zaman gizlenmez.
  */
 function zorunluKayma(
-  noktaKutusu: (dx: number, dy: number) => Kutu,
+  n: { x: number; y: number },
+  ilk: Kutu,
   serbest: (k: readonly [number, number]) => boolean,
-  zorunluKutular: readonly Kutu[],
+  yerelYazi: readonly Kutu[],
+  zorunluKutular: ReadonlySet<Kutu>,
   yaziGovde: readonly Kutu[],
+  noktalar: NoktaIzgarasi,
 ): readonly [number, number] {
-  const ilk = noktaKutusu(0, 0);
-  const altinda = zorunluKutular.filter((z) => cakisir(ilk, z));
+  // `yerelYazi`: gerçek konumun 32 pt çevresindeki ad / gövde kutuları (yakındaki zorunlu kutular da bunların içinde).
+  const yakin: Kutu[] = [];
+  const altinda: Kutu[] = [];
+  for (const z of yerelYazi) {
+    if (!zorunluKutular.has(z)) continue;
+    yakin.push(z);
+    if (cakisir(ilk, z)) altinda.push(z);
+  }
   if (altinda.length === 0) return [0, 0];
-  const cx = (ilk.x1 + ilk.x2) / 2;
-  const cy = (ilk.y1 + ilk.y2) / 2;
   const r = (ilk.x2 - ilk.x1) / 2 + ZORUNLU_KENAR_PAYI;
-  // Kutunun dört kenarının dışı (noktanın merkezi kenardan yarıçap + 2 pt ötede), gerçek konum hizasında.
-  const kenarlari = (z: Kutu): [number, number][] => [
-    [0, z.y1 - r - cy],
-    [0, z.y2 + r - cy],
-    [z.x1 - r - cx, 0],
-    [z.x2 + r - cx, 0],
-  ];
-  const uzaklik = ([dx, dy]: readonly [number, number]) => Math.hypot(dx, dy);
-  const S = ZORUNLU_NOKTA_KAYMA_SINIRI;
-  const yakin = zorunluKutular.filter((z) => cakisir(ilk, { x1: z.x1 - S, y1: z.y1 - S, x2: z.x2 + S, y2: z.y2 + S }));
-  const adaylar = [...yakin.flatMap(kenarlari), ...ZORUNLU_HALKALAR].filter((k) => uzaklik(k) <= S + 1e-9).sort((a, b) => uzaklik(a) - uzaklik(b));
-  const bulunan = adaylar.find(serbest);
-  if (bulunan) return bulunan;
+  const S = ZORUNLU_NOKTA_KAYMA_SINIRI + 1e-9;
+  // KK1: en yakın boş aday (eşit uzaklıkta önce gelen). Kenar adayları hep dikey ya da yatay: boşluk, eksen aralıklarında ikili
+  // aramayla bakılır (sıralama yok); halkaların çaprazı kutu kutu denenir.
+  const yerelEksen = eksenAraliklari(ilk, yerelYazi);
+  const bulunan: { k: readonly [number, number] | null; d: number } = { k: null, d: Infinity };
+  const dene = (dx: number, dy: number) => {
+    const d = dx === 0 ? Math.abs(dy) : dy === 0 ? Math.abs(dx) : Math.hypot(dx, dy);
+    if (d > S || d >= bulunan.d) return;
+    const bos = dx === 0 || dy === 0 ? eksendeBiner(yerelEksen, dx, dy) === 0 && !noktalar.yakinVar(n, dx, dy) : serbest([dx, dy]);
+    if (!bos) return;
+    bulunan.k = [dx, dy];
+    bulunan.d = d;
+  };
+  // Kalabalıkta iki eksen de ±32 pt boyunca doluysa hiçbir dikey / yatay aday boş değildir: kenarlar hiç denenmez.
+  const dikeyBos = eksendeBosVar(yerelEksen.dikeyA, yerelEksen.dikeyB, S);
+  const yatayBos = eksendeBosVar(yerelEksen.yatayA, yerelEksen.yatayB, S);
+  if (dikeyBos || yatayBos) {
+    for (const z of yakin) {
+      if (dikeyBos) {
+        dene(0, z.y1 - r - n.y);
+        dene(0, z.y2 + r - n.y);
+      }
+      if (yatayBos) {
+        dene(z.x1 - r - n.x, 0);
+        dene(z.x2 + r - n.x, 0);
+      }
+    }
+  }
+  for (const k of ZORUNLU_HALKALAR) if ((k[0] === 0 ? dikeyBos : k[1] === 0 ? yatayBos : true)) dene(k[0], k[1]);
+  if (bulunan.k) return bulunan.k;
   // KK2: kenara iğnele — çakıştığı zorunlu kutuların kenarlarından, hiçbir adı örtmeyen (öneri adına / pinine hiç binmeyen,
   // en az zorunlu kutuya binen) ve gerçek konuma en yakın olanı. Hiçbiri daha iyi değilse nokta yerinde kalır.
-  const zorunluSet = new Set(zorunluKutular);
-  let enIyi: { k: readonly [number, number]; biner: number; d: number } = { k: [0, 0], biner: altinda.length, d: 0 };
-  for (const k of altinda.flatMap(kenarlari)) {
-    const kutu = noktaKutusu(k[0], k[1]);
-    if (yaziGovde.some((y) => !zorunluSet.has(y) && cakisir(kutu, y))) continue;
-    const biner = zorunluKutular.filter((z) => cakisir(kutu, z)).length;
-    const d = uzaklik(k);
-    if (biner < enIyi.biner || (biner === enIyi.biner && d < enIyi.d)) enIyi = { k, biner, d };
+  // Adaylar hep dikey ya da yatay: yalnız noktanın sütunundaki / satırındaki kutular binebilir (eksen aralıkları).
+  const yedekOneri: Kutu[] = [];
+  const yedekZorunlu: Kutu[] = [];
+  for (const y of yaziGovde) {
+    if ((ilk.x1 < y.x2 && ilk.x2 > y.x1) || (ilk.y1 < y.y2 && ilk.y2 > y.y1)) (zorunluKutular.has(y) ? yedekZorunlu : yedekOneri).push(y);
+  }
+  const oneriEksen = eksenAraliklari(ilk, yedekOneri);
+  const zorunluEksen = eksenAraliklari(ilk, yedekZorunlu);
+  // Sıra: en az zorunlu kutuya binen, sonra gerçek konuma en yakın; başka bir noktaya 3 pt'den yakın aday (aynı konumdaki iki
+  // nokta tek nokta gibi görünür) `NOKTA_USTU_CEZASI` kadar uzak sayılır. Yerinde kalmak da bir aday (uzaklık 0).
+  const enIyi: { k: readonly [number, number]; biner: number; yakin: number; d: number } = { k: [0, 0], biner: altinda.length, yakin: noktalar.yakinVar(n, 0, 0) ? 1 : 0, d: 0 };
+  const iyi = (biner: number, yakin: number, d: number) => biner < enIyi.biner || (biner === enIyi.biner && d + yakin * NOKTA_USTU_CEZASI < enIyi.d + enIyi.yakin * NOKTA_USTU_CEZASI);
+  // Kenar boyunca kaydırılmış aday (yalnız en yakın yeri bir noktayla dolu kenarda): kutu kutu sayılır; öneriye binerse -1.
+  const zorunluSayisi = (dx: number, dy: number) => {
+    const k = kaydir(ilk, dx, dy);
+    let sayi = 0;
+    for (const y of yaziGovde) {
+      if (!cakisir(k, y)) continue;
+      if (!zorunluKutular.has(y)) return -1;
+      sayi += 1;
+    }
+    return sayi;
+  };
+  const igneDene = (dx: number, dy: number) => {
+    const d = Math.abs(dx + dy);
+    const biner = eksendeBiner(zorunluEksen, dx, dy);
+    if (!iyi(biner, 0, d)) return;
+    if (eksendeBiner(oneriEksen, dx, dy) > 0) return;
+    let yakin = noktalar.yakinVar(n, dx, dy) ? 1 : 0;
+    let kx = dx;
+    let ky = dy;
+    let kd = d;
+    let kb = biner;
+    if (yakin) {
+      // Kenarın o yeri bir noktayla dolu: kenar boyunca 4 · 8 pt kayarak boş yer aranır (aynı konumda iki nokta olmasın).
+      for (const s of KENAR_KAYDIRMALARI) {
+        const sx = dx === 0 ? s : dx;
+        const sy = dx === 0 ? dy : s;
+        const sd = Math.hypot(sx, sy);
+        if (!iyi(biner, 0, sd) || noktalar.yakinVar(n, sx, sy)) continue;
+        const sb = zorunluSayisi(sx, sy);
+        if (sb < 0 || !iyi(sb, 0, sd)) continue;
+        kx = sx;
+        ky = sy;
+        kd = sd;
+        kb = sb;
+        yakin = 0;
+        break;
+      }
+    }
+    if (!iyi(kb, yakin, kd)) return;
+    enIyi.k = [kx, ky];
+    enIyi.biner = kb;
+    enIyi.yakin = yakin;
+    enIyi.d = kd;
+  };
+  for (const z of altinda) {
+    igneDene(0, z.y1 - r - n.y);
+    igneDene(0, z.y2 + r - n.y);
+    igneDene(z.x1 - r - n.x, 0);
+    igneDene(z.x2 + r - n.x, 0);
   }
   return enIyi.k;
+}
+
+/**
+ * Noktanın yalnız dikey (dx = 0) ya da yalnız yatay (dy = 0) kaymaları için engel aralıkları: kutu `ilk` ile aynı sütundaysa
+ * dy ∈ (a, b) açık aralığında, aynı satırdaysa dx ∈ (a, b) aralığında noktaya biner. Başlar ve sonlar ayrı sıralı (ikili arama).
+ */
+type EksenAraliklari = { dikeyA: Float64Array; dikeyB: Float64Array; yatayA: Float64Array; yatayB: Float64Array };
+function eksenAraliklari(ilk: Kutu, kutular: readonly Kutu[]): EksenAraliklari {
+  const dA: number[] = [];
+  const dB: number[] = [];
+  const yA: number[] = [];
+  const yB: number[] = [];
+  for (const y of kutular) {
+    if (ilk.x1 < y.x2 && ilk.x2 > y.x1) {
+      dA.push(y.y1 - ilk.y2);
+      dB.push(y.y2 - ilk.y1);
+    }
+    if (ilk.y1 < y.y2 && ilk.y2 > y.y1) {
+      yA.push(y.x1 - ilk.x2);
+      yB.push(y.x2 - ilk.x1);
+    }
+  }
+  return { dikeyA: Float64Array.from(dA).sort(), dikeyB: Float64Array.from(dB).sort(), yatayA: Float64Array.from(yA).sort(), yatayB: Float64Array.from(yB).sort() };
+}
+/** Sıralı dizide `v`'den küçük (`esit`: küçük ya da eşit) öğe sayısı. */
+function kucukSayisi(l: Float64Array, v: number, esit: boolean): number {
+  let alt = 0;
+  let ust = l.length;
+  while (alt < ust) {
+    const o = (alt + ust) >> 1;
+    if (l[o] < v || (esit && l[o] === v)) alt = o + 1;
+    else ust = o;
+  }
+  return alt;
+}
+/**
+ * [−sinir, sinir] içinde hiçbir aralığın örtmediği bir nokta var mı. Örtü yalnız bir aralığın sonunda (ya da −sinir'de) sıfıra
+ * inebilir: o noktalara bakmak yeter.
+ */
+function eksendeBosVar(a: Float64Array, b: Float64Array, sinir: number): boolean {
+  if (kucukSayisi(a, -sinir, false) - kucukSayisi(b, -sinir, true) === 0) return true;
+  for (let i = kucukSayisi(b, -sinir, true); i < b.length && b[i] <= sinir; i += 1) {
+    if (kucukSayisi(a, b[i], false) - kucukSayisi(b, b[i], true) === 0) return true;
+  }
+  return false;
+}
+/** Dikey ya da yatay kayma ile noktanın bindiği kutu sayısı: başı < v olanlar − sonu ≤ v olanlar (açık aralık). */
+function eksendeBiner(e: EksenAraliklari, dx: number, dy: number): number {
+  return dx === 0 ? kucukSayisi(e.dikeyA, dy, false) - kucukSayisi(e.dikeyB, dy, true) : kucukSayisi(e.yatayA, dx, false) - kucukSayisi(e.yatayB, dx, true);
+}
+/**
+ * Yerleşmiş noktaların merkezleri, 3 pt'lik hücrelerde: "başka bir noktaya 3 pt'den yakın mı" sorusu yalnız komşu 9 hücreye
+ * bakar (aynı konumdaki iki nokta tek nokta gibi görünmesin).
+ */
+class NoktaIzgarasi {
+  private readonly hucreler = new Map<number, { x: number; y: number }[]>();
+  /** Hücre anahtarı (sayı). Çok uzak iki hücre aynı anahtara düşse de sonuç değişmez: uzaklık her noktada ayrıca ölçülür. */
+  private static anahtar(i: number, j: number): number {
+    return i * 16_777_216 + j;
+  }
+  ekle(m: { x: number; y: number }) {
+    const a = NoktaIzgarasi.anahtar(Math.floor(m.x / 3), Math.floor(m.y / 3));
+    const h = this.hucreler.get(a);
+    if (h) h.push(m);
+    else this.hucreler.set(a, [m]);
+  }
+  /** `n` + (dx, dy) kaymasındaki nokta yerleşmiş bir noktaya 3 pt'den yakın mı. */
+  yakinVar(n: { x: number; y: number }, dx: number, dy: number): boolean {
+    const hx = Math.floor((n.x + dx) / 3);
+    const hy = Math.floor((n.y + dy) / 3);
+    for (let i = hx - 1; i <= hx + 1; i += 1) {
+      for (let j = hy - 1; j <= hy + 1; j += 1) {
+        const h = this.hucreler.get(NoktaIzgarasi.anahtar(i, j));
+        if (h && h.some((m) => Math.hypot(m.x - n.x - dx, m.y - n.y - dy) < 3)) return true;
+      }
+    }
+    return false;
+  }
+}
+
+/** Kutuyu her yandan `p` pt büyütür. */
+function genislet(k: Kutu, p: number): Kutu {
+  return { x1: k.x1 - p, y1: k.y1 - p, x2: k.x2 + p, y2: k.y2 + p };
+}
+/** Kutuyu (dx, dy) pt kaydırır. */
+function kaydir(k: Kutu, dx: number, dy: number): Kutu {
+  return { x1: k.x1 + dx, y1: k.y1 + dy, x2: k.x2 + dx, y2: k.y2 + dy };
 }
 
 /** Ad + pin hali: adın yanı açıkça yazılır (çekirdek v40 adını gizlemez, yalnız yerleştirir). */

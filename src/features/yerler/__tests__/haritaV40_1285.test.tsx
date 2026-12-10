@@ -220,14 +220,22 @@ describe('#1285 KK4: ad önceliği, hiçbir şey üst üste binmez, yakınlaşt�
       let genis = 0;
       let igneli = 0;
       let enCok = 0;
+      // Zorunlu kutuyla çakışan ya da gerçek konumunda onun altında olan nokta, zorunlu öğelerin (seçili, otel, listende) altında
+      // çizilir (#1291 KK4).
+      const enAltZorunluZ = Math.min(...ogeler.filter((o) => zorunlu(o.p)).map((o) => pinZ(o.p.id === 'o:p11' ? { ...o.p, secili: true } : o.p)));
+      let altta = 0;
       for (const n of sonuc.filter((p) => p.v40Bicim === 'nokta')) {
         const gercek = ekranPt({ ...n, konum: ilk.get(n.id)! }, olcek, latRef);
         const simdi = ekranPt(n, olcek, latRef);
         const kayma = Math.hypot(simdi.x - gercek.x, simdi.y - gercek.y);
         enCok = Math.max(enCok, kayma);
-        if (kayma <= 20 + PAY) continue;
         const ilkKutu = v40GovdeKutusu(n, gercek.x, gercek.y);
         const altindaydi = zorunluKutular.filter((z) => cakisir(ilkKutu, z));
+        if (altindaydi.length > 0 || kalabalik.has(n.id)) {
+          altta += 1;
+          expect(pinZ(n)).toBeLessThan(enAltZorunluZ);
+        }
+        if (kayma <= 20 + PAY) continue;
         expect(altindaydi.length).toBeGreaterThan(0);
         if (kayma <= 32 + PAY) {
           genis += 1;
@@ -244,6 +252,8 @@ describe('#1285 KK4: ad önceliği, hiçbir şey üst üste binmez, yakınlaşt�
       const oran = noktaSayisi === 0 ? 0 : kalabalik.size / noktaSayisi;
       gizliOranlar.push(`ölçek ${olcek}: ${kalabalik.size}/${noktaSayisi} = %${(oran * 100).toFixed(1)} · 20–32 pt kayan ${genis}, kenara iğnelenen ${igneli}, en çok ${enCok.toFixed(1)} pt`);
       expect(oran).toBeLessThanOrEqual(GIZLI_NOKTA_SINIRI[olcek]);
+      // Kalabalık ölçekte z sırası denetimi gerçekten bir şeye bakar.
+      if (olcek === 1600) expect(altta).toBeGreaterThan(0);
     }
     // Oran her koşuda yazdırılır (gerilerse PR'da görünsün).
     console.log(`#1326 KK3 · zorunlu adın altında kalan noktalar\n${gizliOranlar.join('\n')}`);
