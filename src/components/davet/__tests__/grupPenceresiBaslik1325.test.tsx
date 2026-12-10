@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Text } from 'react-native';
 
+import { t } from '@/i18n';
 import type { Mekan, Seyahat, Uye } from '@/lib/tipler';
 
 import { GrupPenceresi } from '../GrupPenceresi';
@@ -48,5 +49,14 @@ describe('#1325 KK3 grup penceresi: tek terim "Gezidekiler"', () => {
     const hepsi = gorunenler();
     expect(hepsi.length).toBeGreaterThan(5);
     expect(hepsi.filter((m) => /seyahat/i.test(m))).toEqual([]);
+  });
+});
+
+describe('#1325 KK1–KK2 metinler', () => {
+  it('pencereyi açan etiketler "Gezidekiler" der; gri pin etiketi listeyle aynı "· Google" dilinde', () => {
+    expect(t('seyahatV7.seyahattekiler', { n: 3 })).toBe('Gezidekiler, 3 kişi');
+    expect(t('harcama.seyahattekiler')).toBe('Gezidekiler');
+    expect(t('sohbet.konumlar')).toBe('Gezidekiler ve konumlar');
+    expect(t('kesfet.v40.googleYeriEtiket', { ad: 'Deneme Pideci' })).toBe('Deneme Pideci, yakındaki diğer yer, Google');
   });
 });
