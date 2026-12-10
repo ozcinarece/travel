@@ -97,13 +97,35 @@ async function adayDosyalariniSil(oneriId: string, yollar: string[]): Promise<vo
 }
 
 /**
+ * #1337 incelemesi: "Kaldır"da DB temizlendi ama herkese açık kopya silinemedi. Yol, Kaldır'dan önce RPC'nin döndürdüğü
+ * adresten okunur; "Yeniden dene" yalnız kova silmesini bu yolla tekrarlar (RPC ikinci kez çağrılmaz, P0002 verirdi).
+ */
+export class KopyaSilinemedi extends Error {
+  constructor(readonly yol: string) {
+    super('onaylı kopya silinemedi');
+    this.name = 'KopyaSilinemedi';
+  }
+}
+
+/** Herkese açık `icerik` kovasından onaylı kopyayı siler; düşerse fırlatır. */
+export async function onayliKopyaSil(yol: string): Promise<void> {
+  await hataVer(supabase.storage.from('icerik').remove([yol]));
+}
+
+/**
  * #1331 KK2 "Kaldır": fotoğraf ve atıf öneri satırından çıkar, onaylanmış aday reddedilir (`yer_foto_kaldir`); sonra
- * herkese açık kovadaki kopya silinir. Yer bir sonraki aday aramasında yeni aday alabilir.
+ * herkese açık kovadaki kopya silinir. Yer bir sonraki aday aramasında yeni aday alabilir. RPC düşerse hata olduğu gibi
+ * fırlar (yer değişmedi); yalnız kova silmesi düşerse `KopyaSilinemedi` (yer artık fotoğrafsız, dosya duruyor).
  */
 export async function yerFotoKaldir(oneriId: string): Promise<void> {
   const url = (await hataVer(supabase.rpc('yer_foto_kaldir', { p_oneri_id: oneriId }))) as unknown as string | null;
   const yol = onayliKopyaYolu(url ?? '');
-  if (yol) await hataVer(supabase.storage.from('icerik').remove([yol]));
+  if (!yol) return;
+  try {
+    await onayliKopyaSil(yol);
+  } catch {
+    throw new KopyaSilinemedi(yol);
+  }
 }
 
 /**

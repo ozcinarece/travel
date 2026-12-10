@@ -91,7 +91,7 @@ describe('#1318 KK3 BO fotoğraf adayları', () => {
       fireEvent.press(screen.getAllByRole('button', { name: 'Onayla' })[0]);
     });
     expect(mockRemove).toHaveBeenCalledWith('icerik', [`kapak/oneri/${mockSatirlar[2].yol}`]);
-    expect(screen.getByText('İşlem yapılamadı, tekrar dene.')).toBeTruthy();
+    expect(screen.getByText('İşlem yapılamadı. Yeniden dene.')).toBeTruthy();
   });
 
   it('Hepsini reddet onay sorar; o yerin bekleyenlerini reddeder', async () => {

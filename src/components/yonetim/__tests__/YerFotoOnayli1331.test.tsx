@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
@@ -15,6 +15,7 @@ let mockAdaylar: unknown[] = [];
 let mockOnaylilar: unknown[] = [];
 let mockBekle = false;
 let mockPaylasilan: string[] = [];
+let mockAdayHata = false;
 
 jest.mock('@/lib/supabase', () => {
   const zincir = (sonuc: () => unknown) => {
@@ -30,7 +31,9 @@ jest.mock('@/lib/supabase', () => {
   return {
     supabase: {
       from: (tablo: string) => ({
-        ...zincir(() => ({ data: tablo === 'il_oneriler' ? mockOnaylilar : mockAdaylar, error: null })),
+        ...zincir(() =>
+          tablo !== 'il_oneriler' && mockAdayHata ? { data: null, error: new Error('ağ') } : { data: tablo === 'il_oneriler' ? mockOnaylilar : mockAdaylar, error: null },
+        ),
         update: () => zincir(() => ({ data: null, error: null })),
       }),
       rpc: (...a: [string, ...unknown[]]) => mockRpc(...a),
@@ -68,6 +71,12 @@ const ciz = () =>
   );
 
 describe('#1331 BO onaylı yer fotoğrafları', () => {
+  afterEach(() => {
+    mockAdayHata = false;
+    mockPaylasilan = [];
+    mockBekle = false;
+  });
+
   it('KK4: veri gelene kadar "Yükleniyor…"', () => {
     mockBekle = true;
     ciz();
@@ -109,7 +118,7 @@ describe('#1331 BO onaylı yer fotoğrafları', () => {
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: 'Abant Gölü: onaylı fotoğrafı kaldır' }));
     });
-    expect(onay).toHaveBeenCalledWith('Abant Gölü için onaylı fotoğraf kaldırılsın mı? Dosya silinir; yer sonraki aramada yeni aday alabilir.');
+    expect(onay).toHaveBeenCalledWith('Abant Gölü için onaylı fotoğraf kaldırılsın mı? Dosya silinir ve bu fotoğraf bir daha önerilmez; yer sonraki aramada yeni aday alabilir.');
     expect(mockRpc).toHaveBeenCalledWith('yer_foto_kaldir', { p_oneri_id: 'o1' });
     expect(mockRemove).toHaveBeenCalledWith('icerik', ['kapak/oneri/yer/bolu/0123456789abcdef01234567.webp']);
   });
@@ -187,6 +196,69 @@ describe('#1331 BO onaylı yer fotoğrafları', () => {
     });
     expect(mockRpc).toHaveBeenCalledWith('yer_foto_kaldir', { p_oneri_id: 'o1' });
     expect(mockRemove).not.toHaveBeenCalled();
+  });
+
+  it('#1337: kopya silinemezse hata bölümde kalır (kart düşse de); Yeniden dene yalnız kova silmesini tekrarlar', async () => {
+    mockAdaylar = [];
+    mockOnaylilar = [onayli];
+    (globalThis as unknown as { window: { confirm: () => boolean } }).window.confirm = () => true;
+    // RPC başarılı: yer artık fotoğrafsız (yenilemede kart düşer); kova silmesi düşer.
+    mockRpc.mockClear();
+    mockRpc.mockImplementationOnce(async () => {
+      mockOnaylilar = [];
+      return { data: URL1, error: null };
+    });
+    mockRemove.mockClear();
+    mockRemove.mockResolvedValueOnce({ error: new Error('503') as unknown as null });
+    ciz();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Onaylı fotoğraflar · 1' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: 'Onaylı fotoğraflar · 1' }));
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Abant Gölü: onaylı fotoğrafı kaldır' }));
+    });
+    // Yenileme sonrası kart ve bölüm gitti, hata satırı duruyor.
+    await waitFor(() => expect(screen.queryByTestId('onayli-foto')).toBeNull());
+    expect(screen.getByText('Abant Gölü: Fotoğraf yerden kaldırıldı ama dosya silinemedi.')).toBeTruthy();
+    expect(screen.queryByText('İşlem yapılamadı. Yeniden dene.')).toBeNull();
+    // İkinci deneme de düşerse satır kalır.
+    mockRemove.mockResolvedValueOnce({ error: new Error('503') as unknown as null });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Abant Gölü: dosyayı silmeyi yeniden dene' }));
+    });
+    expect(screen.getByTestId('yer-foto-kopya-hatasi')).toBeTruthy();
+    // Başarılı deneme satırı kaldırır; RPC yeniden çağrılmaz, aynı yol silinir.
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Abant Gölü: dosyayı silmeyi yeniden dene' }));
+    });
+    expect(screen.queryByTestId('yer-foto-kopya-hatasi')).toBeNull();
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockRemove).toHaveBeenCalledTimes(3);
+    expect(mockRemove).toHaveBeenLastCalledWith('icerik', ['kapak/oneri/yer/bolu/0123456789abcdef01234567.webp']);
+  });
+
+  it('#1337: RPC düşerse hata kartta kalır, bölüm hatası çıkmaz', async () => {
+    mockAdaylar = [];
+    mockOnaylilar = [onayli];
+    (globalThis as unknown as { window: { confirm: () => boolean } }).window.confirm = () => true;
+    mockRpc.mockResolvedValueOnce({ data: null, error: new Error('42501') });
+    mockRemove.mockClear();
+    ciz();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Onaylı fotoğraflar · 1' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: 'Onaylı fotoğraflar · 1' }));
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Abant Gölü: onaylı fotoğrafı kaldır' }));
+    });
+    expect(screen.getByText('İşlem yapılamadı. Yeniden dene.')).toBeTruthy();
+    expect(screen.queryByTestId('yer-foto-kopya-hatasi')).toBeNull();
+    expect(mockRemove).not.toHaveBeenCalled();
+  });
+
+  it('#1337: aday sorgusu düşerse onaylı bölüm yine görünür; hata bölüm başına', async () => {
+    mockAdayHata = true;
+    mockOnaylilar = [onayli];
+    ciz();
+    await waitFor(() => expect(screen.getByText('Fotoğraf adayları yüklenemedi. Sayfayı yenile.')).toBeTruthy());
+    expect(screen.getByRole('button', { name: 'Onaylı fotoğraflar · 1' })).toBeTruthy();
   });
 
   it('onaylı kopya yolu yalnız yer fotoğrafı deseninden', () => {

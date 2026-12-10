@@ -899,7 +899,7 @@ async function ilYukle() {
   // Yüklemeden önce okunur, yükleme başarılı olunca kovalardan silinir (DB satırına dokunulmaz).
   const yetim = KURU ? null : yetimYollari(jsonAl((await sql(ilKovaDosyalariSql(veri.slug)))[0].r));
   const r = await yazanCagri(`public.icerik_il_taslak_yukle(${etiket}${yukleme}${etiket}::jsonb)`, yukleme);
-  const silinemeyen = yetim ? await yetimleriSil(yetim) : 0;
+  const { silinemeyen, sebepler } = yetim ? await yetimleriSil(yetim) : { silinemeyen: 0, sebepler: [] };
   // Eski yükleme fonksiyonu yeni alanları dönmez; ön denetim bunu Google'dan önce yakalar, burası yalnız güvence.
   if (googleKonumlari.size && r.google_konum === undefined) throw new HatHatasi("yükleme fonksiyonu Google konumunu tanımıyor (#974 migration'ı yok)");
   const osmKonum = r.osm_konum ?? r.konum;
@@ -912,7 +912,7 @@ async function ilYukle() {
       ? `Google: ${googleIdler.length} yer için konum istenecek (Essentials, yalnız konum); kuru çalıştırmada istek atılmadı`
       : `Google: ${googleIdler.length} istek (Essentials, yalnız konum) · ${googleKonumlari.size} konum · ${googleHata} bulunamadı/hata`,
     ...(yetim && yetim.icerik.length + yetim.aday.length
-      ? [`fotoğraf: ${yetim.icerik.length} onaylı kopya · ${yetim.aday.length} aday dosyası kovadan silindi${silinemeyen ? ` (${silinemeyen} silinemedi)` : ''}`]
+      ? [`fotoğraf: ${yetim.icerik.length} onaylı kopya · ${yetim.aday.length} aday dosyası kovadan silindi${silinemeyen ? ` (${silinemeyen} silinemedi: ${sebepler.join(', ')})` : ''}`]
       : []),
     ...(KURU ? [] : [`BO: ${YONETIM_URL}/yonetim/il-onerileri?il=${r.slug}`]),
   ];
@@ -928,10 +928,14 @@ async function ilYukle() {
  * KURU: yalnız aday sayısı (Commons'ta arar; indirmez, kovaya ve veritabanına gitmez). Loga yalnız il slug'ı, sıra, lisans
  * kısa adı ve sayı yazılır.
  */
-/** #1331 KK3: kovadaki dosyaları Storage API'siyle siler (service_role); dönüş: silinemeyen dosya sayısı (iş durmaz). */
+/**
+ * #1331 KK3: kovadaki dosyaları Storage API'siyle siler (service_role); dönüş: silinemeyen dosya sayısı ve sebepleri
+ * (HTTP durum kodu ya da "ağ"; anahtar ve yol loga yazılmaz). İş durmaz.
+ */
 async function yetimleriSil({ icerik, aday }) {
   const anahtar = icerik.length || aday.length ? await servisAnahtari() : null;
   let silinemeyen = 0;
+  const sebepler = new Set();
   for (const [kova, yollar] of [['icerik', icerik], [ADAY_KOVA, aday]]) {
     for (let i = 0; i < yollar.length; i += 100) {
       const parca = yollar.slice(i, i + 100);
@@ -940,10 +944,13 @@ async function yetimleriSil({ icerik, aday }) {
         headers: { authorization: `Bearer ${anahtar}`, apikey: anahtar, 'content-type': 'application/json' },
         body: JSON.stringify({ prefixes: parca }),
       }).catch(() => null);
-      if (!cevap?.ok) silinemeyen += parca.length;
+      if (!cevap?.ok) {
+        silinemeyen += parca.length;
+        sebepler.add(`${kova} ${cevap ? `HTTP ${cevap.status}` : 'ağ'}`);
+      }
     }
   }
-  return silinemeyen;
+  return { silinemeyen, sebepler: [...sebepler] };
 }
 
 async function yerFotoOneri() {

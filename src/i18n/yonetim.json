@@ -813,7 +813,7 @@
     "hicbiriOnayTek": "Bu öneri reddedilsin mi?",
     "not": "Onaylayınca kapak olur ve atıf uygulamada kapağın altında görünür.",
     "mevcutKapak": "Mevcut kapağın yerini alır.",
-    "islemHata": "İşlem yapılamadı, tekrar dene.",
+    "islemHata": "İşlem yapılamadı. Yeniden dene.",
     "toplu": {
       "baslik": "Kapak bekleyenler",
       "sayac": "{n} kapak bekliyor",
@@ -853,6 +853,11 @@
     "onayliOnizleme": "{ad} için onaylı fotoğraf: {atif}",
     "kaldir": "Kaldır",
     "kaldirErisim": "{ad}: onaylı fotoğrafı kaldır",
-    "kaldirOnay": "{ad} için onaylı fotoğraf kaldırılsın mı? Dosya silinir; yer sonraki aramada yeni aday alabilir."
+    "kaldirOnay": "{ad} için onaylı fotoğraf kaldırılsın mı? Dosya silinir ve bu fotoğraf bir daha önerilmez; yer sonraki aramada yeni aday alabilir.",
+    "kopyaSilinemedi": "{ad}: Fotoğraf yerden kaldırıldı ama dosya silinemedi.",
+    "kopyaYeniden": "Yeniden dene",
+    "kopyaYenidenErisim": "{ad}: dosyayı silmeyi yeniden dene",
+    "adaylarYuklenemedi": "Fotoğraf adayları yüklenemedi. Sayfayı yenile.",
+    "onaylilarYuklenemedi": "Onaylı fotoğraflar yüklenemedi. Sayfayı yenile."
   }
 }

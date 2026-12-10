@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { KapakAtfi } from '@/features/icerik/kapakAtfi';
 import { ty } from '@/features/yonetim/metin';
 import {
+  KopyaSilinemedi,
+  onayliKopyaSil,
   useYerFotoAdaylari,
   useYerFotoOnaylilar,
   useYerFotoYenile,
@@ -13,6 +15,7 @@ import {
 } from '@/features/yonetim/yerFotoSorgulari';
 import { yazi } from '@/theme';
 
+import { Hap } from '../Hap';
 import { OnayliFoto, OnerilenKapak } from '../OnerilenKapak';
 import { yIl, yRenk } from '../tema';
 
@@ -21,19 +24,26 @@ import { yIl, yRenk } from '../tema';
  * (`KapakAtifSatiri`), Onayla · Başkasını göster · Hepsini reddet. Desen kapak önerisi kartının (`OnerilenKapak`) aynısı;
  * yeni görsel yok. Reddedilen dosyalar sonraki aday aramasında gelmez, yenileri gelir.
  * #1331: iki daraltılabilir bölüm. Adaylı yerler (varsayılan açık) ve "Onaylı fotoğraflar" (varsayılan kapalı; kartın onaylı
- * hali, tek düğme Kaldır). Veri gelene kadar "Yükleniyor…". İkisi de boşsa hiçbir şey çizilmez.
+ * hali, tek düğme Kaldır). Veri gelene kadar "Yükleniyor…". İkisi de boşsa hiçbir şey çizilmez. Sorgu hatası bölüm başına.
+ * #1337 incelemesi: Kaldır'da yer temizlenip herkese açık kopya silinemezse kart listeden düşer; hata bu yüzden kartta değil
+ * bölüm düzeyinde, yenilemeden sonra da görünür kalır ("Yeniden dene" yalnız kova silmesini tekrarlar).
  */
 export function YerFotoAdaylari({ il }: { il: string }) {
   const sorgu = useYerFotoAdaylari(il);
   const onayli = useYerFotoOnaylilar(il);
   const yenile = useYerFotoYenile();
+  const [silinemeyen, setSilinemeyen] = useState<Silinemeyen[]>([]);
   const yerler = sorgu.data?.yerler ?? [];
   const onaylilar = onayli.data ?? [];
-  if (sorgu.isError || onayli.isError) return <Text style={s.hata}>{ty('yerFoto.yuklenemedi')}</Text>;
-  if (sorgu.isPending || onayli.isPending) return <Text style={s.not}>{ty('kapakOneri.toplu.yukleniyor')}</Text>;
-  if (!yerler.length && !onaylilar.length) return null;
+  if ((sorgu.isPending && !sorgu.isError) || (onayli.isPending && !onayli.isError)) return <Text style={s.not}>{ty('kapakOneri.toplu.yukleniyor')}</Text>;
+  if (!yerler.length && !onaylilar.length && !silinemeyen.length && !sorgu.isError && !onayli.isError) return null;
   return (
     <View style={s.kap} testID="yer-foto-adaylari">
+      {silinemeyen.map((k) => (
+        <KopyaHatasi key={k.yol} kayit={k} onSilindi={() => setSilinemeyen((l) => l.filter((x) => x.yol !== k.yol))} />
+      ))}
+      {sorgu.isError && onayli.isError ? <Text style={s.hata}>{ty('yerFoto.yuklenemedi')}</Text> : null}
+      {sorgu.isError && !onayli.isError ? <Text style={s.hata}>{ty('yerFoto.adaylarYuklenemedi')}</Text> : null}
       {yerler.length ? (
         <Bolum baslik={ty('yerFoto.baslik', { n: yerler.length })} acikBasla testID="yer-foto-bekleyen">
           <Text style={s.not}>{ty('yerFoto.not')}</Text>
@@ -72,6 +82,7 @@ export function YerFotoAdaylari({ il }: { il: string }) {
           })}
         </Bolum>
       ) : null}
+      {onayli.isError && !sorgu.isError ? <Text style={s.hata}>{ty('yerFoto.onaylilarYuklenemedi')}</Text> : null}
       {onaylilar.length ? (
         <Bolum baslik={ty('yerFoto.onayliBaslik', { n: onaylilar.length })} testID="yer-foto-onayli">
           {onaylilar.map((o) => (
@@ -91,6 +102,11 @@ export function YerFotoAdaylari({ il }: { il: string }) {
                     if (!window.confirm(ty('yerFoto.kaldirOnay', { ad: o.ad }))) return;
                     try {
                       await yerFotoKaldir(o.oneri_id);
+                    } catch (e) {
+                      // Yer fotoğrafsız kaldı, kart yenilemede düşecek: hata bölüm düzeyine taşınır. Diğer hatalar kartta.
+                      if (!(e instanceof KopyaSilinemedi) && (e as Error | null)?.name !== 'KopyaSilinemedi') throw e;
+                      const { yol } = e as KopyaSilinemedi;
+                      setSilinemeyen((l) => (l.some((x) => x.yol === yol) ? l : [...l, { yol, ad: o.ad }]));
                     } finally {
                       await yenile();
                     }
@@ -101,6 +117,39 @@ export function YerFotoAdaylari({ il }: { il: string }) {
           ))}
         </Bolum>
       ) : null}
+    </View>
+  );
+}
+
+type Silinemeyen = { yol: string; ad: string };
+
+/** #1337: herkese açık kopyası silinemeyen yer için bölüm düzeyinde hata satırı + "Yeniden dene" (yalnız kova silmesi). */
+function KopyaHatasi({ kayit, onSilindi }: { kayit: Silinemeyen; onSilindi: () => void }) {
+  const [mesgul, setMesgul] = useState(false);
+  return (
+    <View style={s.kopyaHata} testID="yer-foto-kopya-hatasi">
+      <Text style={s.hata} accessibilityRole="alert" accessibilityLiveRegion="polite">
+        {ty('yerFoto.kopyaSilinemedi', { ad: kayit.ad })}
+      </Text>
+      <Hap
+        baslik={ty('yerFoto.kopyaYeniden')}
+        erisimEtiketi={ty('yerFoto.kopyaYenidenErisim', { ad: kayit.ad })}
+        yukleniyor={mesgul}
+        devreDisi={mesgul}
+        onPress={() =>
+          void (async () => {
+            setMesgul(true);
+            try {
+              await onayliKopyaSil(kayit.yol);
+              onSilindi();
+            } catch {
+              // Satır kalır; yeniden denenebilir.
+            } finally {
+              setMesgul(false);
+            }
+          })()
+        }
+      />
     </View>
   );
 }
@@ -129,7 +178,8 @@ function Bolum({ baslik, acikBasla = false, testID, children }: { baslik: string
 const s = StyleSheet.create({
   kap: { gap: 16 },
   bolum: { gap: 12 },
-  bolumBaslik: { alignSelf: 'flex-start' },
+  bolumBaslik: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  kopyaHata: { gap: 8, alignItems: 'flex-start' },
   baslik: { fontFamily: yazi.kalin, fontSize: 15, color: yIl.metin },
   not: { fontFamily: yazi.normal, fontSize: 13, color: yIl.ikincil },
   yer: { gap: 6 },
