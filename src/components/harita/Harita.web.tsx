@@ -43,6 +43,7 @@ function yetkiHatasiniDinle(dinle: () => void) {
 if (typeof window !== 'undefined') {
   const pencere = window as unknown as { gm_authFailure?: () => void };
   const onceki = pencere.gm_authFailure;
+  // #1072 KK3: üzerine yazma, zincirle (sayfada başka bir dinleyici varsa o da çağrılsın).
   pencere.gm_authFailure = () => {
     yetkiHatasi = true;
     yetkiDinleyicileri.forEach((d) => d());
@@ -55,6 +56,7 @@ if (typeof window !== 'undefined') {
 function YuklemeKapisi({ children }: { children: ReactNode }) {
   const durum = useApiLoadingStatus();
   const reddedildi = useSyncExternalStore(yetkiHatasiniDinle, () => yetkiHatasi, () => false);
+  // #1072 KK3: vis.gl 1.10.1 `AUTH_FAILURE` durumunu atamıyor (yalnız okuyor); ileride atarsa diye karşılaştırma duruyor.
   if (reddedildi || durum === 'FAILED' || durum === 'AUTH_FAILURE') return <YuklenemediKutusu />;
   return <>{children}</>;
 }
