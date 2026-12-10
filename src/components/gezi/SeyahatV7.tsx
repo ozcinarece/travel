@@ -9,6 +9,7 @@ import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tiple
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
 import { anaV5, durakCekmecesi, konumsuzDurak, renk, seyahatV7, yazi } from '@/theme';
+import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 
 // ---------------------------------------------------------------- KK1 üst harita (260 pt, köşesiz)
 
@@ -107,7 +108,7 @@ export function KisilerSatiri(p: { kisiler: KisiYuzu[]; sag: string; sagYesil: b
   return (
     <View style={s.kisiler}>
       <View style={s.tekKisi}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.seyahattekiler', { n: p.kisiler.length })} onPress={p.onYuzler} style={s.yuzler}>
+        <Pressable accessibilityRole="button" accessibilityLabel={gezidekilerEtiketi(p.kisiler.length)} onPress={p.onYuzler} style={s.yuzler}>
           {p.kisiler.slice(0, 4).map((k, i) => (
             <Yuz key={k.id} k={k} i={i} />
           ))}

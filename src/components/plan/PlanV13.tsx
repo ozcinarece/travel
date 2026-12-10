@@ -20,6 +20,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
 import { webCanliBolge } from '@/lib/duyuru';
 import { anaV5, planV13, renk, yazi } from '@/theme';
+import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 
 /** Kanvas: genel bakış haritası 230 pt, gün detayı haritası 190 pt. */
 export const GENEL_HARITA_BOY = 230;
@@ -109,7 +110,7 @@ export function PlanGenel(p: {
         </Text>
         <View style={s.sagUst}>
           {p.yuzler.length > 0 ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.seyahattekiler', { n: p.yuzler.length })} onPress={p.onYuzler} style={s.yuzlerDokunma}>
+            <Pressable accessibilityRole="button" accessibilityLabel={gezidekilerEtiketi(p.yuzler.length)} onPress={p.onYuzler} style={s.yuzlerDokunma}>
               {p.yuzler.slice(0, 3).map((y, i) => (
                 <View key={y.id} style={[s.yuzCerceve, i > 0 && { marginLeft: -8 }]}>
                   <Avatar ad={y.ad} url={y.url} boyut={30} yuvarlak arkaPlan={y.zemin} harfRengi={y.harf} harfBoyutu={12} />

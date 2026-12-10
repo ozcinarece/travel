@@ -110,6 +110,7 @@ import { haritaMerkezi, konumsuzHal, konumu, konumVar, YEDEK_ZOOM, yedekMerkezMi
 import { useSeyahatMerkezi } from '@/features/seyahatler/merkez';
 import { baslikStili, geziHaritasi, gunRengi, kose, minDokunma, renk, yazi, yuzRenkleri } from '@/theme';
 import { listeDegisimiHazirla } from '@/ui/hareket';
+import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 
 // PRD 3.3 KK3: 20 dk yürüyüş ≈ 1,5 km.
 const YURUME_YARICAPI_M = 1500;
@@ -1216,7 +1217,7 @@ function ProgramSekmesi({
         </Pressable>
       ) : null}
       {geziModu ? null : (
-        <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.seyahattekiler', { n: uyeler.data?.length ?? 0 })} onPress={() => setGrupAcik(true)} style={[s.avatarlar, s.golge]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={gezidekilerEtiketi(uyeler.data?.length)} onPress={() => setGrupAcik(true)} style={[s.avatarlar, s.golge]}>
           {(uyeler.data ?? []).slice(0, 3).map((u, i) => (
             <View key={u.user_id} style={[s.avatarCerceve, i > 0 && { marginLeft: -8 }]}>
               <Avatar ad={u.display_name} url={u.photo_url} boyut={26} arkaPlan={yuzRenkleri[i % yuzRenkleri.length]} />
