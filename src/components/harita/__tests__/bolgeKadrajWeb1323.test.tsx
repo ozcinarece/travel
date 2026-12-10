@@ -1,5 +1,6 @@
 // #1323: web sığdırması kadraj isteğinin yan paylarını (`sol` / `sag`) kullanır; verilmezse 48 (bütün öbür haritalar eskisi gibi).
-// Yer ekle'de bölge kadrajı sağda pin adına yer açar (`bolgeKadrajSagPayi`). Koordinatlar uydurmadır (Google verisi değil).
+// Yer ekle'de bölge kadrajı iki yanda sabit pay verir (`bolgeKadrajYanPayi`); buradaki paylar kuralı sınamak için.
+// Koordinatlar uydurmadır (Google verisi değil).
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 import type { ComponentType } from 'react';
