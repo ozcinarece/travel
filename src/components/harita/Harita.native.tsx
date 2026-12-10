@@ -253,7 +253,7 @@ export function Harita({
       onMapReady={haritaHazir}
       // #1020 KK2: Yer ekle ve sihirbaz haritasında (`stil: 'haritadan'`) Google'ın yerleri açık — stil kuralıyla birlikte (iOS ve
       // Android aynı görünsün); diğer haritalarda kapalı.
-      // #1285 KK9b: kategori seçiliyken (`haritadanKategori`) kapalı; o kategorinin Google yerleri gri pin.
+      // #1285 KK9b · #1332 KK1: kategori ya da bölge seçiliyken (`haritadanKategori`) kapalı; Google yerleri gri pin.
       showsPointsOfInterests={googleYerleriAcik(stil)}
       // #32: pine dokunmak haritayı kaydırmaz.
       moveOnMarkerPress={false}

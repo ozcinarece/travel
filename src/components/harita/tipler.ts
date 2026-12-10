@@ -229,7 +229,8 @@ export type HaritaProps = {
    * #310 KK5: `gezi` = gezi günü stili (ara sokak adları açık); varsayılan açık stil. #909 KK1: `haritadan` = açık stil + Google'ın
    * gezilecek yer, ibadet yeri ve park ikonları ile adları soluk (Yer ekle ve sihirbaz). Web'de stil `mapId` ile: `haritadan` ayrı
    * `mapId` alır (#1020 KK1, `haritaStili.webMapId`). #1285 KK9b: `haritadanKategori` = `haritadan` zemini, Google'ın yer
-   * etiketleri (`poi`) kapalı (kategori seçiliyken; o kategorinin Google yerleri gri pin olarak çizilir).
+   * etiketleri (`poi`) kapalı (kategori seçiliyken; o kategorinin Google yerleri gri pin olarak çizilir). #1332: bir bölge
+   * seçiliyken de (`haritaV40.v40GriKip`).
    */
   stil?: 'acik' | 'gezi' | 'haritadan' | 'haritadanKategori';
   /**

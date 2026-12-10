@@ -13,9 +13,10 @@ import { haritaStili, HARITADAN_HARITA_STILI, HARITADAN_KATEGORI_STILI, googleYe
 import { e2eIsareti } from '@/components/harita/Harita.web';
 import { PinIcerigi } from '@/components/harita/PinIcerigi';
 import type { HaritaPini, HaritaProps } from '@/components/harita/tipler';
+import { GRI_SOLMA_ADIM } from '@/components/haritaListe/griGecisi';
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
 import type { DigerYer } from '@/features/yerler/api';
-import { v40DigerPinleri, v40GoogleIsaretleri, v40HaritaStili, v40OneriIsaretleri, v40OneriPini, v40Yerlesim } from '@/features/yerler/haritaV40';
+import { v40DigerPinleri, v40GoogleIsaretleri, v40GriKip, v40HaritaStili, v40OneriIsaretleri, v40OneriPini, v40Yerlesim } from '@/features/yerler/haritaV40';
 import { t } from '@/i18n';
 import { haritaV40 } from '@/theme';
 
@@ -209,7 +210,9 @@ describe('#1285 KK9b HaritaListe: kategori seçiliyken Google yerleri gri pin', 
     const r = await yemekteHazir();
     expect(v40GoogleIsaretleri(pinler()).length).toBeGreaterThan(0);
     r.yeniden({ kategori: null });
-    await bekle();
+    // #1332 KK3: gri pinler kısa solmayla gider; zemin solma bitince açılır.
+    expect(mockHarita.son.stil).toBe('haritadanKategori');
+    for (let i = 0; i <= GRI_SOLMA_ADIM; i++) await bekle();
     expect(v40GoogleIsaretleri(pinler())).toHaveLength(0);
     expect(mockHarita.son.stil).toBe('haritadan');
   });
@@ -219,9 +222,9 @@ describe('#1285 KK9b saf hesap', () => {
   const satirlar = SEKME_CEVABI.yemek.filter((y) => !y.place_id.startsWith('oneri'));
 
   it('v40HaritaStili: Hepsi `haritadan`, kategori `haritadanKategori`, haritadansız ekran açık', () => {
-    expect(v40HaritaStili(true, null)).toBe('haritadan');
-    expect(v40HaritaStili(true, 'yemek')).toBe('haritadanKategori');
-    expect(v40HaritaStili(false, 'yemek')).toBeUndefined();
+    expect(v40HaritaStili(true, v40GriKip(null, false))).toBe('haritadan');
+    expect(v40HaritaStili(true, v40GriKip('yemek', false))).toBe('haritadanKategori');
+    expect(v40HaritaStili(false, v40GriKip('yemek', false))).toBeUndefined();
   });
 
   it('native stil: kategori stilinde `poi` etiketleri (park adı dahil) kapalı, zemin `haritadan` ile aynı; Hepsi\'de açık', () => {
@@ -248,17 +251,17 @@ describe('#1285 KK9b saf hesap', () => {
   });
 
   it('v40DigerPinleri: Hepsi\'de boş; kategoride satırların aynısı aynı sırada, gri; seçili Google yeri hariç', () => {
-    expect(v40DigerPinleri(satirlar, null)).toEqual([]);
-    const p = v40DigerPinleri(satirlar, 'yemek');
+    expect(v40DigerPinleri(satirlar, v40GriKip(null, false))).toEqual([]);
+    const p = v40DigerPinleri(satirlar, true);
     expect(p.map((x) => x.id)).toEqual(['d:g-lokanta', 'd:g-lokanta-2', 'd:g-lokanta-3']);
     expect(p[0]).toEqual(expect.objectContaining({ tur: 'v40', v40Bicim: 'google', renk: haritaV40.googlePin, ad: 'Deneme Pideci', erisim: t('kesfet.v40.googleYeriEtiket', { ad: 'Deneme Pideci' }) }));
-    expect(v40DigerPinleri(satirlar, 'yemek', 'g-lokanta-2').map((x) => x.id)).toEqual(['d:g-lokanta', 'd:g-lokanta-3']);
+    expect(v40DigerPinleri(satirlar, true, 'g-lokanta-2').map((x) => x.id)).toEqual(['d:g-lokanta', 'd:g-lokanta-3']);
   });
 
   it('yerleşim: gri pin öncelikte en sonda — önerinin adını ve noktasını hiç kapatmaz; gizlenmez (gri noktaya iner)', () => {
     const oneri = v40OneriPini({ place_id: 'o1', ad: 'Örnek Kebapçı', no: 1, lat: 40.7335, lng: 31.6045, ilce: null, kategori: 'yemek' }, { enSevilen: false });
     // Google yeri önerinin tam üstünde ve adının yolunda.
-    const gri = v40DigerPinleri([G('g1', 'Deneme Pideci', 'restaurant', 40.7335, 31.6046)], 'yemek');
+    const gri = v40DigerPinleri([G('g1', 'Deneme Pideci', 'restaurant', 40.7335, 31.6046)], true);
     const sonuc = v40Yerlesim({ pinler: [...gri, oneri], olcek: 20000, uzak: false });
     expect(sonuc.find((p) => p.id === 'o:o1')).toEqual(expect.objectContaining({ v40Bicim: 'pin', ad: 'Örnek Kebapçı' }));
     expect(sonuc.find((p) => p.id === 'd:g1')).toEqual(expect.objectContaining({ v40Bicim: 'googleNokta', renk: haritaV40.googleNokta }));
@@ -271,7 +274,7 @@ describe('#1285 KK9b saf hesap', () => {
   });
 
   it('web e2e işareti: gri pin ve gri nokta `harita-diger-{biçim}-{place_id}` (test kullanıcısı liste = harita sayar)', () => {
-    const [gri] = v40DigerPinleri([G('g1', 'Deneme Pideci', 'restaurant', 40.7, 31.6)], 'yemek');
+    const [gri] = v40DigerPinleri([G('g1', 'Deneme Pideci', 'restaurant', 40.7, 31.6)], true);
     expect(e2eIsareti(gri)).toBe('harita-diger-google-g1');
     expect(e2eIsareti(v40Yerlesim({ pinler: [gri], olcek: null, uzak: false })[0])).toBe('harita-diger-googleNokta-g1');
   });
@@ -282,7 +285,7 @@ describe('#1285 KK9b saf hesap', () => {
   });
 
   it('görünüm (kanvas `Harita_v40_Kategori`): 16 pt gri daire %85 + gri ad 11/600; gri nokta 12 pt %80', () => {
-    const [gri] = v40DigerPinleri([G('g1', 'Deneme Pideci', 'restaurant', 40.7, 31.6)], 'yemek');
+    const [gri] = v40DigerPinleri([G('g1', 'Deneme Pideci', 'restaurant', 40.7, 31.6)], true);
     const r = render(<PinIcerigi pin={gri} />);
     const daire = r.getByTestId('v40-google');
     expect(daire).toHaveStyle({ width: 16, height: 16, borderRadius: 8, backgroundColor: '#5F6B7A', opacity: 0.85 });

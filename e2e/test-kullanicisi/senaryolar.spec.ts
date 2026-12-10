@@ -52,11 +52,11 @@ const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Sanal listenin bütün satır kimlikleri (`satir-<place_id>`): kaydırılabilir kap sonuna kadar kaydırılarak okunur, sonra başa
  * dönülür (yalnız okuma). Kimlikler kayda yazılmaz; yalnız sayılır ve karşılaştırılır.
  */
-function listeKimlikleri(liste: Locator): Promise<string[]> {
-  return liste.evaluate(async (kok) => {
+function listeKimlikleri(liste: Locator, onek = 'satir-'): Promise<string[]> {
+  return liste.evaluate(async (kok, onek) => {
     const kap = [kok, ...Array.from(kok.querySelectorAll('*'))].find((e) => e.scrollHeight > e.clientHeight + 4) ?? kok;
     const ids = new Set<string>();
-    const oku = () => kok.querySelectorAll('[data-testid^="satir-"]').forEach((e) => ids.add(e.getAttribute('data-testid')!.slice('satir-'.length)));
+    const oku = () => kok.querySelectorAll(`[data-testid^="${onek}"]`).forEach((e) => ids.add(e.getAttribute('data-testid')!.slice(onek.length)));
     oku();
     for (let i = 0, onceki = -1; i < 60 && kap.scrollTop !== onceki; i += 1) {
       onceki = kap.scrollTop;
@@ -67,7 +67,7 @@ function listeKimlikleri(liste: Locator): Promise<string[]> {
     kap.scrollTop = 0;
     await new Promise((r) => setTimeout(r, 250));
     return [...ids];
-  });
+  }, onek);
 }
 
 /** İstanbul'a göre bugünden `gun` sonra, `YYYY-MM-DD`. */
@@ -398,11 +398,20 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     // karşılaştırılır. İşareti kadraj dışında olan öneri `eksik` sayılmaz, ayrıca sayılır. Hiç işareti olmayan (ya da kutunun
     // içinde boyutsuz kalan) öneri `eksik`tir. Kadraj = harita kutusu: alt sayfanın örttüğü işaret de kadrajda sayılır. Kayda yalnız
     // sayılar yazılır.
-    await k.adim('3-harita', 'Liste = nokta + pin', async () => {
-      const kimlikler = await listeKimlikleri(sayfa.getByTestId('v33-liste').filter({ visible: true }).first());
+    // #1332 KK4 (KK9b kuralı bölge seçiliyken de): liste = nokta + pin + gri pin. Bölge seçiliyken zeminin Google yer etiketleri
+    // kapalı; "Yakındaki diğer yerler" satırlarının (`diger-ad-{place_id}`, listeyi kaydırınca bölüm görünür ve #1020'nin mevcut
+    // çağrısıyla gelir) her birinin haritada gri işareti var: `harita-diger-{google|googleNokta}-{place_id}`. Öneri satırları gibi
+    // kadraj dışındaki işaret ayrı sayılır; listede olmayan gri işaret `fazla`dır. Bölüm yoksa (sekmede bölüm yok, sonuç boş ya da
+    // haritadan ekleme olmayan ekran) gri kısım 0 sayılır. Kimlikler kayda yazılmaz.
+    await k.adim('3-harita', 'Liste = nokta + pin + gri pin', async () => {
+      const listeKutusu = sayfa.getByTestId('v33-liste').filter({ visible: true }).first();
+      const kimlikler = await listeKimlikleri(listeKutusu);
       if (kimlikler.length === 0) throw new Error('alt sayfanın listesinde satır yok');
+      // İlk kaydırma "diğer yerler" bölümünü gösterdi (tembel çağrı); sonuç ve gri işaretler gelsin, satırlar yeniden okunur.
+      await bekle(1_500);
+      const digerKimlikler = await listeKimlikleri(listeKutusu, 'diger-ad-');
       const isaretler = await page
-        .locator('[data-testid="harita-liste"] [data-testid^="harita-oneri-"]')
+        .locator('[data-testid="harita-liste"] [data-testid^="harita-oneri-"], [data-testid="harita-liste"] [data-testid^="harita-diger-"]')
         .evaluateAll((ogeler) =>
           ogeler.map((o) => {
             const r = o.getBoundingClientRect();
@@ -415,7 +424,15 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       // Önerinin işareti kadrajda mı: içeride ve çizilmiş (boyutlu) → biçimi; dışarıda → kadraj dışı. Aynı öneride kadrajdaki öne geçer.
       const bicimi = new Map<string, string>();
       const disarida = new Set<string>();
+      const griBicimi = new Map<string, string>();
+      const griDisarida = new Set<string>();
       for (const i of isaretler) {
+        const g = /^harita-diger-(google|googleNokta)-(.+)$/.exec(i.t);
+        if (g) {
+          if (i.en > 0 && kutuda(i)) griBicimi.set(g[2], g[1]);
+          else if (!kutuda(i)) griDisarida.add(g[2]);
+          continue;
+        }
         const m = /^harita-oneri-(pin|nokta|listende)-(.+)$/.exec(i.t);
         if (!m) continue;
         if (i.en > 0 && kutuda(i)) bicimi.set(m[2], m[1]);
@@ -440,7 +457,21 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       const dokum = `kadrajda ${kadrajda}, kadraj dışı ${kadrajDisi}; pin ${say.pin}, nokta ${say.nokta}, listende ${say.listende}`;
       if (eksik > 0) throw new Error(`listedeki ${kimlikler.length} önerinin ${eksik} tanesinin haritada işareti yok (${dokum}; ${domdaYok} tanesi DOM'da hiç yok)`);
       if (kadrajda === 0) throw new Error(`listedeki ${kimlikler.length} önerinin hiçbiri kadrajda değil (${dokum})`);
-      return `liste ${kimlikler.length} öneri: ${dokum}; haritada kadrajdaki öneri işareti ${bicimi.size}`;
+      const gri = { kadrajda: 0, kadrajDisi: 0, eksik: 0, google: 0, googleNokta: 0 } as Record<string, number>;
+      for (const id of digerKimlikler) {
+        const b = griBicimi.get(id);
+        if (b) {
+          gri[b] += 1;
+          gri.kadrajda += 1;
+        } else if (griDisarida.has(id)) gri.kadrajDisi += 1;
+        else gri.eksik += 1;
+      }
+      const digerKume = new Set(digerKimlikler);
+      const fazla = [...new Set([...griBicimi.keys(), ...griDisarida])].filter((id) => !digerKume.has(id)).length;
+      const griDokum = `diğer yerler ${digerKimlikler.length}: kadrajda ${gri.kadrajda} (gri pin ${gri.google}, gri nokta ${gri.googleNokta}), kadraj dışı ${gri.kadrajDisi}, fazla ${fazla}`;
+      if (gri.eksik > 0) throw new Error(`listedeki ${digerKimlikler.length} diğer yerin ${gri.eksik} tanesinin haritada gri işareti yok (${griDokum}; ${dokum})`);
+      if (fazla > 0) throw new Error(`haritada listede olmayan ${fazla} gri işaret var (${griDokum})`);
+      return `liste ${kimlikler.length} öneri: ${dokum}; haritada kadrajdaki öneri işareti ${bicimi.size}; ${griDokum}`;
     });
     await k.adim('3-harita', 'Pine dokun → küçük kart', async () => {
       const kutu = await harita.boundingBox();
