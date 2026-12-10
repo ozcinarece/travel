@@ -59,12 +59,12 @@ describe('gunSecenekleri (#141 KK5)', () => {
     expect(s[0].yeniBitisDk).toBeGreaterThan(s[0].bitisDk! + 60);
     expect(s[2]).toMatchObject({ durakSayisi: 0, bitisDk: null, enYakinM: null, sonGun: true });
   });
-  it('#1322: bitiş önizlemesi yazımla aynı yerden (en ucuz ekleme; gezi sırasında sona)', () => {
-    // Gün: g (39.75) → k (39.85); yeni yer güneyde (39.70): başa girer (yeni → g → k), gezi sırasında sona (g → k → yeni, uzun).
+  it('#1322: bitiş önizlemesi yazımla aynı yerden (en ucuz ekleme; bugüne eklemede sona)', () => {
+    // Gün: g (39.75) → k (39.85); yeni yer güneyde (39.70): başa girer (yeni → g → k), bugüne eklemede sona (g → k → yeni, uzun).
     const yerler = [mekan('g', 39.75), mekan('k', 39.85), mekan('guney', 39.7)];
     const tek = { ...ortak, gunler: [gun('g1', 1)], mekanIle: new Map(yerler.map((m) => [m.id, m])), duraklar: [durak('x1', 'g1', 'g', 'a0'), durak('x2', 'g1', 'k', 'a1')] };
     const [bas] = gunSecenekleri({ ...tek, mekan: yerler[2] });
-    const [son] = gunSecenekleri({ ...tek, mekan: yerler[2], geziSirasinda: true });
+    const [son] = gunSecenekleri({ ...tek, mekan: yerler[2], bugunIndex: 1 });
     expect(bas.yeniBitisDk).toBeLessThan(son.yeniBitisDk);
   });
   it('hiç durak yoksa ilk boş gün önerilir', () => {

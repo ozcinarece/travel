@@ -75,10 +75,16 @@ describe('#1322 useGuneYerlestir: en ucuz ekleme', () => {
     mockDuraklar = [durak('d1', 'gol', 'a', { completed_at: '2026-12-10T08:00:00Z' }), durak('d2', 'park', 'b')];
     expect(await ekle()).toMatchObject({ gunId: 'g1', ekleIndeksi: 1 });
   });
-  it('#579 KK3: gezi sırasında seçilen gün bugün olmasa da yer günün sonuna (ekleIndeksi yok)', async () => {
+  it('#1339 KK1: gezi sırasında seçilen gün bugün değilse en ucuz yere (dün başlayan gezide 1. gün)', async () => {
     mockAta.mockClear();
     mockDuraklar = [durak('d1', 'gol', 'a'), durak('d2', 'park', 'b')];
     mockSeyahat = { start_date: gunSonra(-1), end_date: gunSonra(2), tz: 'UTC' };
+    expect(await ekle()).toMatchObject({ gunId: 'g1', ekleIndeksi: 0 });
+  });
+  it('#579 KK3 · #1339 KK1: seçilen gün bugünse günün sonuna (ekleIndeksi yok)', async () => {
+    mockAta.mockClear();
+    mockDuraklar = [durak('d1', 'gol', 'a'), durak('d2', 'park', 'b')];
+    mockSeyahat = { start_date: gunSonra(0), end_date: gunSonra(2), tz: 'UTC' };
     const arg = await ekle();
     expect(arg.gunId).toBe('g1');
     expect(arg.ekleIndeksi).toBeUndefined();
