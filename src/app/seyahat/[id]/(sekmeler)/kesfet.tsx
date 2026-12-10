@@ -238,7 +238,17 @@ function Kesfet({
   }, []);
   // #317 KK2: arama sonucu (pini) seyahat belleğinde: ekran yeniden kurulunca pin geri gelir.
   const [aramaSonucu, setAramaSonucu] = useKesfetDurumu(seyahat.id, 'aramaSonucu');
-  const [secim, setSecim] = useKesfetDurumu(seyahat.id, 'secim');
+  const [secim, setSecimHam] = useKesfetDurumu(seyahat.id, 'secim');
+  // #1151 (öz-inceleme): her panel açma / kapama isteği sırayı artırır. Konumsuz il satırının konumu geç çözülürse, bu arada
+  // başka bir panel açıldıysa ya da panel kapandıysa çözülen satır o paneli ezmez (`ilPaneliniAc`).
+  const panelIstegi = useRef(0);
+  const setSecim = useCallback(
+    (v: Parameters<typeof setSecimHam>[0]) => {
+      panelIstegi.current += 1;
+      setSecimHam(v);
+    },
+    [setSecimHam],
+  );
   // #80 KK12: derin linkle gelen mekan panelde açılır (bir kez).
   useEffect(() => {
     if (ilkMekan) setSecim({ place_id: ilkMekan, kaynak: 'oneri' });
@@ -798,11 +808,14 @@ function Kesfet({
     satirHatasi(anahtar, null);
     cozulenKilit.current.add(anahtar);
     setCozuluyor((o) => new Set(o).add(anahtar));
+    const istek = (panelIstegi.current += 1);
     try {
       const k = await ilYeriKonumu(il, ilHafif);
       if (!ekranAcik.current) return;
       const m = k ? ilYeriMekani({ ...il, lat: k.lat, lng: k.lng, primary_type: k.primary_type }, null) : null;
       if (!m) return satirHatasi(anahtar, t('kesfet.v24.satirHata'));
+      // Bu arada başka bir panel açıldı ya da kapandı: yeni seçim ezilmez.
+      if (panelIstegi.current !== istek) return;
       setAcilanYer(mekanHafifi(m));
       setSecim({ place_id: m.place_id, kaynak: 'rehber' });
     } catch (e) {

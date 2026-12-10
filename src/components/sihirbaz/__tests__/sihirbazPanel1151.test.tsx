@@ -49,7 +49,7 @@ const YERLER = [yer(1, true), yer(4, false), yer(5, false)];
 const SEYAHAT = { id: 't1', name: 'Bolu', city_label: 'Bolu', lat: 40.735, lng: 31.607, tz: 'Europe/Istanbul' } as never;
 
 const yazilan: Yeni[] = [];
-function Kap({ onHata, onAc }: { onHata: (m: string | null) => void; onAc: (m: OnerilenMekan) => void }) {
+function Kap({ onHata, onAc, panelAcik }: { onHata: (m: string | null) => void; onAc: (m: OnerilenMekan) => void; panelAcik?: boolean }) {
   const [havuz, setHavuz] = useState<{ id: string; place_id: string; lat: number; lng: number; primary_type: null; default_minutes: number }[]>([]);
   useEffect(() => {
     mockEkle.fn = async (y) => {
@@ -58,7 +58,7 @@ function Kap({ onHata, onAc }: { onHata: (m: string | null) => void; onAc: (m: O
       setHavuz((h) => [...h, { id: `m-${y.place_id}`, place_id: y.place_id, lat: y.lat, lng: y.lng, primary_type: null, default_minutes: 60 }]);
     };
   }, []);
-  return <AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={havuz as never} ilAdi="Bolu" onHata={onHata} onAc={onAc} listeHazir />;
+  return <AdimIlOnerileri seyahat={SEYAHAT} yerler={YERLER} havuz={havuz as never} ilAdi="Bolu" onHata={onHata} onAc={onAc} panelAcik={panelAcik} listeHazir />;
 }
 
 function olc() {
@@ -181,5 +181,42 @@ describe('#1151 KK4: "+ Ekle" çift dokunuş kilidi', () => {
     await bekle(400);
     expect(yazilan.map((y) => y.place_id)).toEqual(['test-yer-4']);
     expect(istenen('test-yer-4')).toBe(1);
+  });
+});
+
+describe('#1151 öz-inceleme: geç çözülen satır yeni paneli ezmez', () => {
+  it('A çözülürken B açılırsa, A çözülünce A açılmaz (son panel B)', async () => {
+    let coz: (y: HafifYer[]) => void = () => undefined;
+    mockSunucu.mockImplementation((_ids) => new Promise((r) => (coz = r)));
+    const onAc = jest.fn<(m: OnerilenMekan) => void>();
+    render(<Kap onHata={jest.fn()} onAc={onAc} />);
+    olc();
+    adinaDokun(4);
+    await bekle(10);
+    adinaDokun(1);
+    await act(async () => {
+      coz([hafif('test-yer-4', 40.46, 31.2)]);
+      await jest.advanceTimersByTimeAsync(10);
+    });
+    expect(onAc.mock.calls.map((c) => c[0].place_id)).toEqual(['test-yer-1']);
+    expect(mesgulMu(4)).toBe(false);
+  });
+
+  it('A çözülürken açılan panel kapatılırsa, A çözülünce panel açılmaz', async () => {
+    let coz: (y: HafifYer[]) => void = () => undefined;
+    mockSunucu.mockImplementation((_ids) => new Promise((r) => (coz = r)));
+    const onAc = jest.fn<(m: OnerilenMekan) => void>();
+    const r = render(<Kap onHata={jest.fn()} onAc={onAc} panelAcik={false} />);
+    olc();
+    adinaDokun(4);
+    await bekle(10);
+    // Başka bir yol (ör. haritadaki yer) paneli açıp kapattı.
+    r.rerender(<Kap onHata={jest.fn()} onAc={onAc} panelAcik />);
+    r.rerender(<Kap onHata={jest.fn()} onAc={onAc} panelAcik={false} />);
+    await act(async () => {
+      coz([hafif('test-yer-4', 40.46, 31.2)]);
+      await jest.advanceTimersByTimeAsync(10);
+    });
+    expect(onAc).not.toHaveBeenCalled();
   });
 });

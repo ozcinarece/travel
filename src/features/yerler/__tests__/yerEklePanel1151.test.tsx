@@ -50,8 +50,8 @@ jest.mock('@/components/harita/Harita', () => {
 jest.mock('@/components/mekan/MekanPaneli', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    MekanPaneli: ({ placeId, hafif }: { placeId: string; hafif?: { lat: number; lng: number; primary_type: string | null } | null }) => (
-      <Text testID="mekan-paneli">{`${placeId}|${hafif?.lat ?? ''}|${hafif?.lng ?? ''}|${hafif?.primary_type ?? ''}`}</Text>
+    MekanPaneli: ({ placeId, hafif, onKapat }: { placeId: string; hafif?: { lat: number; lng: number; primary_type: string | null } | null; onKapat: () => void }) => (
+      <Text testID="mekan-paneli" onPress={onKapat}>{`${placeId}|${hafif?.lat ?? ''}|${hafif?.lng ?? ''}|${hafif?.primary_type ?? ''}`}</Text>
     ),
   };
 });
@@ -80,6 +80,8 @@ let mockLightHatasi: unknown = null;
 // Verilirse yalnız bu kimlikler hata alır (yoksa hepsi).
 let mockLightHatali: Set<string> | null = null;
 let mockKimlikler: string[] = [];
+// Verilirse bu kimliğin places-light cevabı kapı açılana kadar bekler (geç çözülen satır).
+const mockKapi: { id: string | null; ac: () => void; bekle: Promise<void> } = { id: null, ac: () => undefined, bekle: Promise.resolve() };
 const mockTablolar: Record<string, unknown[]> = {};
 const mockEkleme: { hata: unknown } = { hata: null };
 const mockEklenen: Record<string, unknown>[] = [];
@@ -122,6 +124,7 @@ jest.mock('@/lib/supabase', () => {
           mockCagrilar.push({ ad, govde: body });
           if (ad === 'places-light') {
             const ids = body.ids as string[];
+            if (mockKapi.id && ids.includes(mockKapi.id)) await mockKapi.bekle;
             if (mockLightHatasi && ids.some((id) => !mockLightHatali || mockLightHatali.has(id))) return { data: null, error: mockLightHatasi };
             const yerler = ids.map((id) => ({ place_id: id, ad: mockGoogle[id]?.ad ?? '', lat: mockGoogle[id]?.lat ?? 0, lng: mockGoogle[id]?.lng ?? 0, primary_type: 'park', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' }));
             return { data: { yerler }, error: null };
@@ -174,6 +177,7 @@ beforeEach(() => {
   mockLightHatasi = null;
   mockLightHatali = null;
   mockKimlikler = [];
+  mockKapi.id = null;
   hafifOnbellek.temizle();
   kesfetDurumunuSifirla();
 });
@@ -275,5 +279,45 @@ describe('#1151 Yer ekle: konumsuz il satırının adına dokunuş', () => {
     adinaDokun(1);
     expect(await screen.findByTestId('mekan-paneli')).toHaveTextContent('ChIJ-il-1|40.6|31.3|');
     expect(lightIstekleri('ChIJ-il-1').length - once).toBe(0);
+  });
+});
+
+describe('#1151 öz-inceleme: geç çözülen satır yeni paneli ezmez', () => {
+  const kapiKur = (id: string) => {
+    mockKapi.id = id;
+    mockKapi.bekle = new Promise((r) => (mockKapi.ac = r));
+  };
+
+  it('A çözülürken B açılırsa, A çözülünce panel B kalır', async () => {
+    mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+    kapiKur('ChIJ-il-2');
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    adinaDokun(2);
+    adinaDokun(1);
+    expect(await screen.findByTestId('mekan-paneli')).toHaveTextContent(/^ChIJ-il-1\|/);
+    await act(async () => {
+      mockKapi.ac();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    await waitFor(() => expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBeFalsy());
+    expect(screen.getByTestId('mekan-paneli')).toHaveTextContent(/^ChIJ-il-1\|/);
+  });
+
+  it('A çözülürken açılan panel kapatılırsa, A çözülünce panel açılmaz', async () => {
+    mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+    kapiKur('ChIJ-il-2');
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    adinaDokun(2);
+    adinaDokun(1);
+    fireEvent.press(await screen.findByTestId('mekan-paneli'));
+    expect(screen.queryByTestId('mekan-paneli')).toBeNull();
+    await act(async () => {
+      mockKapi.ac();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    await waitFor(() => expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBeFalsy());
+    expect(screen.queryByTestId('mekan-paneli')).toBeNull();
   });
 });
