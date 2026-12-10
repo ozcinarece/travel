@@ -83,6 +83,7 @@ describe('#1322 useGuneYerlestir: en ucuz ekleme', () => {
   });
   it('#579 KK3 · #1339 KK1: seçilen gün bugünse günün sonuna (ekleIndeksi yok)', async () => {
     mockAta.mockClear();
+    mockDuraklar = [durak('d1', 'gol', 'a'), durak('d2', 'park', 'b')];
     mockSeyahat = { start_date: gunSonra(0), end_date: gunSonra(2), tz: 'UTC' };
     const arg = await ekle();
     expect(arg.gunId).toBe('g1');
