@@ -94,7 +94,13 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
   const yukleniyor = esyalar === null;
   const bosBaslaBekliyor = useRef(false);
   useEffect(() => {
-    if (yukleniyor || !altBos || !bosBaslaBekliyor.current) return;
+    if (yukleniyor || !bosBaslaBekliyor.current) return;
+    // #1355 KK2: liste dolu (düğme yerinde): saklanan dokunuşa gerek yok, bırakış her zamanki gibi `onPress`le uygulanır. Burada
+    // düşmezse sonradan alt boşalınca (tür değişimi) geç geçiş olurdu.
+    if (!altBos) {
+      bosBaslaBekliyor.current = false;
+      return;
+    }
     // #1355 KK1 (#817 KK8 3d): hiç tür seçili değilse "Çantaya geç" pasif; bekleyen dokunuş da uygulanmaz, düşer.
     if (turSecilmedi) {
       bosBaslaBekliyor.current = false;

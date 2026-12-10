@@ -793,6 +793,8 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
   // #1159 KK2 · #1355 KK3: yeri geziden çıkmış durak (durak önbelleği eski: yer silindi, durağı listede duruyor) ne gün kartında
   // ne gün detayında sayılır; ikisi ekranda aynı sayıyı verir. 1. günde eski durak dolu bir günün yanında; 2. günün tek durağının
   // yeri silinmiş: kart "Boş gün" (kart `gundekiDurakSayisi` ile sayar, yoksa "Hepsi atlandı" derdi), detay "henüz boş".
+  // Not: detay tarafında `planSatirlari` de yeri olmayan durağı atlar; `program.tsx`'teki `gunDetayDurak` süzgeci ikinci kat
+  // koruma, bu test yalnız kart tarafının süzgecine bağlı düşer.
   it('#1355 KK3: yeri silinmiş durak varken gün kartı ve gün detayı ekranda aynı durak sayısını verir', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     const f = fikstur(bas);

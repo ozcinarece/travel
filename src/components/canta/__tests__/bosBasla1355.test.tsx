@@ -97,6 +97,27 @@ describe('#1355 KK2 uzun `mesgul` sonrası geç geçiş yok', () => {
   });
 });
 
+describe('#1355 KK2 tür değişiminden sonra geç geçiş yok', () => {
+  it('mesgul sürerken tür seçilip liste dolarsa dokunuş düşer; sonra tür kaldırılınca kendiliğinden geçilmez', () => {
+    jest.useFakeTimers();
+    const onBosBasla = jest.fn<(t: string[]) => void>();
+    const kamp: Esya = { id: 'e1', ad: 'Çadır', kategori: 'kamp', kategori_id: null, etiketler: ['kamp'], created_at: '2026-11-30T10:00:00Z' };
+    const ekran = render(ciz(null, onBosBasla));
+    fireEvent(bosBasla(), 'pressIn');
+    // Liste geldi, şehre uyan eşya yok (alt boş), eşyalar ekleniyor.
+    ekran.rerender(ciz([kamp], onBosBasla, true));
+    // Aynı adla birden çok öğe çıkabiliyor; ilki tür hapı (mutasyonla doğrulandı: düzeltme kaldırılınca test düşüyor).
+    const kampHapi = () => screen.getAllByRole('checkbox', { name: etiketAdi('kamp') })[0];
+    fireEvent.press(kampHapi());
+    ekran.rerender(ciz([kamp], onBosBasla, false));
+    act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+    fireEvent.press(kampHapi());
+    expect(onBosBasla).not.toHaveBeenCalled();
+  });
+});
+
 describe('#1355 KK5 `delayPressIn` yalnız web\'de', () => {
   it('native: "Boş başla" düğmesinde `delayPressIn` yok', () => {
     render(ciz(null, jest.fn()));
@@ -127,6 +148,7 @@ describe('#1355 KK4 `Sekme`ler `tablist` kabında', () => {
     expect(within(liste).getAllByRole('tab')).toHaveLength(2);
   });
 
+  // Metin koruması: yeni bir ekran `Sekme`yi kapsız kullanırsa düşer (kabın gerçekten sardığını yukarıdaki test sınar).
   it('`<Sekme` kullanan her ekran `SekmeSatiri` (ya da kendi `tablist` kabını) kullanır', () => {
     const kok = join(__dirname, '../../..');
     const kullananlar = tsxDosyalari(kok).filter((f) => /<Sekme\s/.test(readFileSync(f, 'utf8')) && !f.endsWith(join('ortak', 'Sekme.tsx')));
