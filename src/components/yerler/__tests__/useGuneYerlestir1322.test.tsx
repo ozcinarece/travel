@@ -1,5 +1,5 @@
 // #1322: "Hangi güne koyalım?" ile güne eklenen yer günün yolunu en az uzatan yere girer (otomatik, otelsiz günde de).
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterAll, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react-native';
 
 import { t } from '@/i18n';
@@ -31,6 +31,15 @@ jest.mock('@/features/gunler/sorgular', () => ({
   useDuragaAta: () => ({ mutateAsync: mockAta }),
 }));
 jest.mock('@/features/konaklama/sorgular', () => ({ useKonaklamaSatirlari: () => ({ data: mockOteller }) }));
+// #1348 KK4: saat sabit (UTC öğle) — "bugün" cihaz tarihinden kurulmaz; gece yarısına yakın koşuda modül yüklemesiyle hook
+// arasında gün değişip test kararsızlaşmaz. Yalnız Date sahte: zamanlayıcılar gerçek kalır (waitFor ve async akış bozulmaz).
+jest.useFakeTimers({
+  doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'hrtime', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback'],
+});
+jest.setSystemTime(new Date('2026-12-10T12:00:00Z'));
+afterAll(() => {
+  jest.useRealTimers();
+});
 // Gezi 14 gün sonra (test kullanıcısı koşusundaki gibi); `mockSeyahat` değişince gezi sırasında.
 const gunSonra = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 let mockSeyahat = { start_date: gunSonra(14), end_date: gunSonra(15), tz: 'UTC' };
