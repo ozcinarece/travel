@@ -40,6 +40,8 @@ jest.mock('@/components/yonetim/gezi/MekanArama', () => {
     ),
   };
 });
+// #1318: fotoğraf adayları kendi testinde (YerFotoAdaylari1318); burada Supabase'e gitmesin.
+jest.mock('@/components/yonetim/il/YerFotoAdaylari', () => ({ YerFotoAdaylari: () => null }));
 jest.mock('@/features/yonetim/geziSorgulari', () => ({ useYonetimSehirleri: () => ({ data: [] }) }));
 jest.mock('@/features/yonetim/ilOneriSorgulari', () => ({
   IL_LISTELERI: ['il-listeleri'],

@@ -9,7 +9,7 @@
 // Konum yalnız OSM'den (Google konumu Commons'a gönderilmez, PRD §7). Loglara yalnız slug, sıra, lisans kısa adı ve sayı.
 import { createHash } from 'node:crypto';
 
-import { COMMONS_API, commonsAdresNormal, commonsIndirmeAdresiDuz, KULLANICI_AJANI, lisansCoz, yazarBul } from './kapak.mjs';
+import { COMMONS_API, COMMONS_DOSYA, commonsAdresNormal, commonsIndirmeAdresiDuz, KULLANICI_AJANI, lisansCoz, yazarBul } from './kapak.mjs';
 import { oneriDenetle } from './kapakOneri.mjs';
 import { IL_KATEGORILERI } from './il.mjs';
 
@@ -17,8 +17,8 @@ export const VARSAYILAN_KATEGORI = ['doga', 'manzara'];
 export const GEO_YARICAP_M = 300;
 export const KISA_KENAR_EN_AZ = 800;
 export const EN_COK_ADAY = 3;
-/** İndirilen aday havuzu (yer başına): reddedilenler atlanınca da 3 aday kalabilsin. */
-export const HAVUZ = 6;
+/** İndirilen aday havuzu (yer başına): "Hepsini reddet"ten sonra da yeni aday kalsın (3 aday × 4 tur; inceleme 1). */
+export const HAVUZ = 12;
 /** WebP uzun kenarı (KK: ≤ 1200 px); Commons'tan 1280 standart basamağı istenir (#916), `gorsel-isle.cjs` küçültür. */
 export const YER_FOTO_KENAR = 1200;
 export const YER_FOTO_COMMONS_GENISLIK = 1280;
@@ -72,7 +72,7 @@ export const bilgiAdresi = (basliklar) =>
 /** Aramadan dönen dosya başlıkları (yalnız `File:` ve resim uzantısı). */
 export function basliklariAl(j) {
   const ham = [...(j?.query?.geosearch ?? []), ...(j?.query?.search ?? [])].map((s) => s?.title);
-  return ham.filter((t) => typeof t === 'string' && /^File:.+\.(jpe?g|png|webp)$/i.test(t));
+  return ham.filter((t) => typeof t === 'string' && COMMONS_DOSYA.test(t));
 }
 
 /** Kovadaki yol: `yer/<il>/<24 hex>.webp` (aynı dosya aynı ilde hep aynı yere). */
@@ -178,7 +178,8 @@ export function manifestDenetle(m, il) {
   for (const y of m.yerler) {
     if (!y || typeof y.ad !== 'string' || !Array.isArray(y.basliklar) || y.basliklar.length > HAVUZ) return 'aday listesinde bozuk yer';
     if (y.osm !== null && typeof y.osm !== 'string') return 'aday listesinde bozuk OSM kimliği';
-    if (y.basliklar.some((t) => typeof t !== 'string' || !/^File:.+\.(jpe?g|png|webp)$/i.test(t))) return 'aday listesinde bozuk başlık';
+    // `|` ve köşeli parantez içeren başlık (titles= içinde ek dosya) reddedilir: kapak.mjs COMMONS_DOSYA.
+    if (y.basliklar.some((t) => typeof t !== 'string' || !COMMONS_DOSYA.test(t))) return 'aday listesinde bozuk başlık';
   }
   return null;
 }

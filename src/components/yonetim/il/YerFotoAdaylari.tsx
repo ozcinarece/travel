@@ -26,7 +26,9 @@ export function YerFotoAdaylari({ il }: { il: string }) {
       <Text style={s.not}>{ty('yerFoto.not')}</Text>
       {yerler.map((y) => (
         <View key={y.oneri_id} style={s.yer}>
-          <Text style={s.yerAdi}>{ty('yerFoto.yer', { sira: y.sira, ad: y.ad })}</Text>
+          <Text style={s.yerAdi} accessibilityRole="header" aria-level={3}>
+            {ty('yerFoto.yer', { sira: y.sira, ad: y.ad })}
+          </Text>
           <OnerilenKapak
             key={y.adaylar.map((a) => a.id).join()}
             oneriler={y.adaylar}

@@ -11,7 +11,7 @@ import { ilOsmIdleri } from './il.mjs';
 import { kapakIndir } from './kapak.mjs';
 import { dosyaAdi } from './kapakOneri.mjs';
 import { osmKonumlariOku } from './konum.mjs';
-import { adaylariBul, hedefYerler, kategorileriAl, manifest, yerFotoYolu } from './yerFoto.mjs';
+import { adaylariBul, hedefYerler, ISTEK_ARASI_MS, kategorileriAl, manifest, yerFotoYolu } from './yerFoto.mjs';
 
 const kacis = (x) => String(x).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 const duyuru = (tur, baslik, satirlar) => satirlar.length && console.log(`::${tur} title=${baslik}::${kacis(satirlar.join('\n'))}`);
@@ -51,6 +51,8 @@ let sorun = 0;
 for (const y of bulunan) {
   for (const a of y.adaylar) {
     try {
+      // Commons hız sınırı (KK7): indirmeler de sıralı ve aralıklı.
+      await new Promise((r) => setTimeout(r, ISTEK_ARASI_MS));
       await writeFile(path.join(dizin, 'ham', `${dosyaAdi(yerFotoYolu(il, a.kaynak_url))}.bin`), await kapakIndir(a.indir));
       inen.add(a.baslik);
     } catch {

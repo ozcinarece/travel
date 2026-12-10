@@ -7,7 +7,7 @@
 // ve kullanıcı verisi yazılmaz. service_role anahtarı çalışma anında Yönetim API'sinden alınır, maskelenir, hiçbir yere
 // yazılmaz. Yazma yalnız icerik_gezi_taslak_yukle / icerik_gezi_taslak_sil / icerik_il_taslak_yukle (ve #197 icerik_sehir_kimligi_yaz) ile; KURU=true iken
 // işlem hatayla geri alınır, `sehirler` Google'a gitmez.
-import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -46,7 +46,7 @@ import { OsmOkumaHatasi, osmKonumlariOku, yuklemeKonumlari } from './konum.mjs';
 import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs';
 import { sehirKimligiCoz as sehirKimligiCozGoogle } from './sehir.mjs';
 import { derAl, sifrele } from './sifre.mjs';
-import { adayBilgisi, adaylariBul, adaySirala, HAVUZ, hedefYerler, kategorileriAl, manifestDenetle, secim, yazimVerisi } from './yerFoto.mjs';
+import { adayBilgisi, adaylariBul, adaySirala, HAVUZ, hedefYerler, kategorileriAl, manifestDenetle, secim, yazimVerisi, yerFotoYolu } from './yerFoto.mjs';
 
 const ortam = process.env;
 const REF = ortam.SUPABASE_PROJECT_REF ?? '';
@@ -954,7 +954,12 @@ async function yerFotoOneri() {
   } catch (e) {
     throw new HatHatasi(`Commons bilgisi alınamadı (${e.message.slice(0, 120)})`);
   }
-  const yerAdaylari = istenen.map((y) => ({ ...y, adaylar: adaySirala(y.basliklar.map((t) => bilgi.get(t)).filter(Boolean)).slice(0, HAVUZ) }));
+  // Yalnız WebP'si hazır adaylar (çevrilemeyenin yerine havuzdaki sıradaki gelsin; inceleme 8).
+  const hazir = new Set((await readdir(path.join(dizin, 'webp')).catch(() => [])).filter((d) => d.endsWith('.webp')));
+  const yerAdaylari = istenen.map((y) => ({
+    ...y,
+    adaylar: adaySirala(y.basliklar.map((t) => bilgi.get(t)).filter((a) => a && hazir.has(`${dosyaAdi(yerFotoYolu(il, a.kaynak_url))}.webp`))).slice(0, HAVUZ),
+  }));
   const durum = jsonAl((await sql(`select public.icerik_yer_foto_durumu('${il}') as r`))[0].r);
   const secilen = secim(il, yerAdaylari, durum);
   const anahtar = await servisAnahtari();

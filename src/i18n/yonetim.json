@@ -837,8 +837,8 @@
     "yuklenemedi": "Kapak önerileri yüklenemedi. Sayfayı yenile."
   },
   "yerFoto": {
-    "baslik": "Fotoğraf bekleyenler · {n} yer",
-    "not": "Adaylar Wikimedia Commons'tan, lisansı ticari kullanıma açık. Onaylayınca fotoğraf ve atıf uygulamada bu yerin liste satırında ve yer kartında görünür. Reddedilen dosyalar bir daha önerilmez; sonraki aday aramasında yenileri gelir.",
+    "baslik": "Fotoğraf adayı olan yerler · {n}",
+    "not": "Adaylar Wikimedia Commons'tan, lisansı ticari kullanıma açık. Onaylanan fotoğraf atfıyla birlikte bu yere kaydedilir; uygulamada liste satırında ve yer kartında gösterilmesi #1285 ile gelecek. Reddedilen dosyalar bir daha önerilmez; yeni aday araması GitHub Actions › icerik › yer-foto-oneri ile çalışır.",
     "yer": "{sira}. {ad}",
     "oneri": "Önerilen fotoğraf",
     "onizleme": "{ad} için önerilen fotoğraf: {atif}",

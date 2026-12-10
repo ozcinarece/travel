@@ -68,7 +68,7 @@ describe('#1318 KK3 BO fotoğraf adayları', () => {
 
   it('her yer için kart: lisans ve yazar görünür; Onayla kopyalar ve yer_foto_onayla çağırır', async () => {
     ciz();
-    await waitFor(() => expect(screen.getByText('Fotoğraf bekleyenler · 2 yer')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Fotoğraf adayı olan yerler · 2')).toBeTruthy());
     expect(screen.getByText('1. Abant Gölü')).toBeTruthy();
     expect(screen.getByText('2. Yedigöller')).toBeTruthy();
     expect(screen.getAllByText('ÖNERİLEN FOTOĞRAF')).toHaveLength(2);

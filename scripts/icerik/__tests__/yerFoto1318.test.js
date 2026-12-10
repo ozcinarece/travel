@@ -142,7 +142,7 @@ describe('adaylariBul (KK1, KK7)', () => {
     const fetchFn = async (url, secenek) => {
       istekler.push({ url: new URL(url), ua: secenek?.headers?.['user-agent'] });
       const u = new URL(url);
-      if (u.searchParams.get('list') === 'geosearch') return { ok: true, json: async () => ({ query: { geosearch: Array.from({ length: 8 }, (_, i) => ({ title: `File:G${i}.jpg` })) } }) };
+      if (u.searchParams.get('list') === 'geosearch') return { ok: true, json: async () => ({ query: { geosearch: Array.from({ length: HAVUZ + 3 }, (_, i) => ({ title: `File:G${i}.jpg` })) } }) };
       if (u.searchParams.get('list') === 'search') return { ok: true, json: async () => ({ query: { search: [{ title: 'File:A0.jpg' }] } }) };
       const basliklar = u.searchParams.get('titles').split('|');
       return { ok: true, json: async () => ({ query: { pages: basliklar.map((t) => sayfa(t.slice(5, -4))) } }) };

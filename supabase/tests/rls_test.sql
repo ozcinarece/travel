@@ -9825,7 +9825,8 @@ begin
   assert (public.icerik_yer_foto_durumu('foto-1318') -> 0 ->> 'bekleyen') = '2', '#1318 KK1: bekleyen sayısı';
 end $$;
 select pg_temp.hata_bekle($$select public.icerik_yer_foto_onerisi_yaz('{"il_slug": "foto-1318", "yerler": [{"ad": "Göl Kıyısı", "oneriler": [{},{},{},{}]}]}')$$, '22023');
--- NC/ND lisans, Google adresi, yanlış yol reddedilir (tablo kısıtı); Google ya da başka sunucudan fotoğraf öneri satırına yazılamaz.
+-- NC/ND lisans, Google adresi, yanlış yol reddedilir (tablo kısıtı). Öneri satırına yalnız onaylı kopyanın adresi yazılır:
+-- Google, Commons'a doğrudan bağlantı ya da kovadaki başka dosya reddedilir.
 select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sira, yol, kaynak, kaynak_url, sayfa_url, lisans, yazar, atif)
   values ('13180000-0000-4000-8000-000000000012', 1, 'yer/foto-1318/bbbbbbbbbbbbbbbbbbbbbbbb.webp', 'commons',
   'https://upload.wikimedia.org/x.jpg', 'https://commons.wikimedia.org/wiki/File:X.jpg', 'CC BY-NC 4.0', 'Y', 'Foto: Y')$$, '23514');
@@ -9837,7 +9838,12 @@ select pg_temp.hata_bekle($$insert into public.yer_foto_onerileri (oneri_id, sir
   'https://upload.wikimedia.org/x.jpg', 'https://commons.wikimedia.org/wiki/File:X.jpg', 'CC0', 'Y', 'Foto: Y')$$, '23514');
 select pg_temp.hata_bekle($$update public.il_oneriler set foto_url = 'https://lh3.googleusercontent.com/p/x',
   foto_atif = '{"yazar": "Y", "lisans": "CC0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:X.jpg"}' where il_slug = 'foto-1318'$$, '23514');
-select pg_temp.hata_bekle($$update public.il_oneriler set foto_url = 'https://upload.wikimedia.org/wikipedia/commons/a/ab/G.jpg'
+select pg_temp.hata_bekle($$update public.il_oneriler set foto_url = 'https://upload.wikimedia.org/wikipedia/commons/a/ab/G.jpg',
+  foto_atif = '{"yazar": "Y", "lisans": "CC0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:G.jpg"}' where il_slug = 'foto-1318'$$, '23514');
+select pg_temp.hata_bekle($$update public.il_oneriler set foto_url = 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/geziler/x.webp',
+  foto_atif = '{"yazar": "Y", "lisans": "CC0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:G.jpg"}' where il_slug = 'foto-1318'$$, '23514');
+-- Atıfsız fotoğraf yazılamaz.
+select pg_temp.hata_bekle($$update public.il_oneriler set foto_url = 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/yer/foto-1318/0123456789abcdef01234567.webp'
   where il_slug = 'foto-1318'$$, '23514');
 -- Anon: aday tablosunu okuyamaz; fonksiyonları çağıramaz; öneri satırında fotoğraf yok.
 set role anon;

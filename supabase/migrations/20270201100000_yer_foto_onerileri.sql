@@ -9,8 +9,10 @@
 -- da gider (yeni tablo, mevcut veriye dokunmaz). Not: `icerik_il_taslak_yukle` taslak listeyi silip yeniden yazar; taslak
 -- bir ilin adayları ve onaylı fotoğrafı o yüklemede gider (yayındaki listeye o fonksiyon zaten dokunmaz).
 
+-- Yalnız onaylanan adayın kopyası (icerik kovası, kapak/oneri/yer/…): Commons'a doğrudan bağlantı ya da başka dosya yazılamaz.
 alter table public.il_oneriler add column foto_url text
-  check (foto_url is null or public.banner_gorsel_adresi_gecerli(foto_url));
+  check (foto_url is null or (public.banner_gorsel_adresi_gecerli(foto_url)
+    and foto_url ~ '^https://[a-z0-9]+\.supabase\.co/storage/v1/object/public/icerik/kapak/oneri/yer/[a-z0-9-]{2,60}/[0-9a-f]{24}\.webp$'));
 alter table public.il_oneriler add column foto_atif jsonb
   check (foto_atif is null or (jsonb_typeof(foto_atif) = 'object'
     and char_length(btrim(foto_atif ->> 'yazar')) between 1 and 200
@@ -102,7 +104,7 @@ $$;
 revoke execute on function public.yer_foto_onayla(uuid, text) from public, anon;
 grant execute on function public.yer_foto_onayla(uuid, text) to authenticated;
 
--- Hattın okuması (KK1): ilin önerileri ve fotoğraf durumu. Fotoğrafı ya da bekleyen adayı olan yer yeni aday almaz;
+-- Hattın okuması (KK1): ilin görünür önerileri ve fotoğraf durumu (gizli yer aday almaz). Fotoğrafı ya da bekleyen adayı olan yer yeni aday almaz;
 -- `bilinen` (bekleyen, onaylanan ya da reddedilen dosyalar) yeniden önerilmez. Yönetim API'sinden (postgres) çağrılır.
 create function public.icerik_yer_foto_durumu(p_il text) returns jsonb
 language sql stable security invoker set search_path = ''
@@ -116,7 +118,7 @@ as $$
       'bilinen', coalesce((select jsonb_agg(y.kaynak_url) from public.yer_foto_onerileri y where y.oneri_id = o.id), '[]'::jsonb)
     ) order by o.sira), '[]'::jsonb)
   from public.il_oneriler o
-  where o.il_slug = p_il
+  where o.il_slug = p_il and o.gorunur
 $$;
 revoke execute on function public.icerik_yer_foto_durumu(text) from public, anon, authenticated, service_role;
 
@@ -142,7 +144,7 @@ begin
     raise exception 'veri {il_slug, yerler[]} olmalı' using errcode = '22023';
   end if;
   for v_yer in select * from jsonb_array_elements(p_veri -> 'yerler') loop
-    if jsonb_typeof(v_yer -> 'oneriler') is distinct from 'array' or jsonb_array_length(v_yer -> 'oneriler') > 3 then
+    if jsonb_typeof(v_yer -> 'oneriler') is distinct from 'array' or jsonb_array_length(v_yer -> 'oneriler') not between 1 and 3 then
       raise exception 'yer başına 1–3 aday' using errcode = '22023';
     end if;
     v_oneri := null;
