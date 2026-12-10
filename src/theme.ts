@@ -188,6 +188,8 @@ export const haritaV40 = {
   googleNokta: '#9AA0A6',
   /** Bölge seçici hapının zemini. */
   seciciZemin: '#F1F3F4',
+  /** #1285 KK14: liste satırında Google yerinin 22 pt gri kategori rozeti; fotoğrafsız kutunun düz zemini (kanvas `Harita_v40_Kategori`). */
+  googleRozet: '#80868B',
 } as const;
 
 /**

@@ -31,6 +31,11 @@ export type IlYeri = {
   primary_type: string | null;
   lat: number | null;
   lng: number | null;
+  /**
+   * #1285 KK14: #1318'de Ece'nin onayladığı lisanslı (Commons) fotoğraf — herkese açık `icerik` kovasında, Google fotoğrafı değil.
+   * Harita listesi satırının 56 pt kutusunda; yoksa kategori renginde düz kutu. Eski önbellek ve fikstürlerde alan olmayabilir.
+   */
+  foto_url?: string | null;
 };
 
 /** Sekme: `null` = Hepsi. */
@@ -236,7 +241,8 @@ export function googleAltSatiri(y: Pick<HafifYer, 'primary_type' | 'puan' | 'lat
 }
 
 const GUN_MS = 24 * 60 * 60 * 1000;
-const ALANLAR = 'id, sira, ad, kategori, ilce, merkeze_km, neden, place_id, primary_type, lat, lng';
+// #1285 KK14: `foto_url` yalnız onaylı kendi fotoğrafımız (#1318); RLS'te tablo düzeyinde okunur (yayındaki görünür satır).
+const ALANLAR = 'id, sira, ad, kategori, ilce, merkeze_km, neden, place_id, primary_type, lat, lng, foto_url';
 
 /**
  * Yayındaki il listesinin görünür satırları, `sira` ile; ilçe/bölge eşleşmesinde önce o ilçeler (#777 KK2, `ilceOnde`). RLS

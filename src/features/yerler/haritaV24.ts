@@ -474,17 +474,18 @@ export const pinAdi = kisaAd;
  * İl listesinin eklenebilir (kimlikli) yerleri düzen yerine: `no` kimlikli yerler arasındaki sıra (`sira` sırasında 1'den; kategori
  * değişse de aynı numara — kanvas `YerEkle_v24_BolgeKategori`: Yemek sekmesinde 9, 12, 14).
  */
-export function ilListesiYerleri<T extends { place_id: string | null; ad: string; sira: number; lat: number | null; lng: number | null; ilce: string | null; kategori: string; primary_type: string | null; neden?: string | null; merkeze_km?: number | null }>(
+export function ilListesiYerleri<T extends { place_id: string | null; ad: string; sira: number; lat: number | null; lng: number | null; ilce: string | null; kategori: string; primary_type: string | null; neden?: string | null; merkeze_km?: number | null; foto_url?: string | null }>(
   liste: readonly T[],
   kategoriAdi: (k: string) => string,
-): (V24Yer & { kategoriAdi: string; primary_type: string | null; neden: string | null; merkeze_km: number | null })[] {
+): (V24Yer & { kategoriAdi: string; primary_type: string | null; neden: string | null; merkeze_km: number | null; foto_url: string | null })[] {
   // #846 KK6: kimliksiz yer numara tüketmez (listede 1, 2, 4 atlaması olmasın).
   return [...liste]
     .sort((a, b) => a.sira - b.sira)
     .flatMap((y) => (y.place_id ? [{ ...y, place_id: y.place_id }] : []))
     // #1057 KK3: il listesinin "neden" cümlesi küçük kartta (yalnız bizim içeriğimiz).
     // #1057 ek (a): içeriğin "merkeze_km"si açılış kadrajında il dışına düşen (yanlış konumlu) yeri ayırmak için.
-    .map((y, i) => ({ place_id: y.place_id, ad: y.ad, no: i + 1, lat: y.lat, lng: y.lng, ilce: y.ilce, kategori: y.kategori, kategoriAdi: kategoriAdi(y.kategori), primary_type: y.primary_type, neden: y.neden ?? null, merkeze_km: y.merkeze_km ?? null }));
+    // #1285 KK14: onaylı kendi fotoğrafımız (#1318) liste satırının kutusuna.
+    .map((y, i) => ({ place_id: y.place_id, ad: y.ad, no: i + 1, lat: y.lat, lng: y.lng, ilce: y.ilce, kategori: y.kategori, kategoriAdi: kategoriAdi(y.kategori), primary_type: y.primary_type, neden: y.neden ?? null, merkeze_km: y.merkeze_km ?? null, foto_url: y.foto_url ?? null }));
 }
 
 // ---------------------------------------------------------------- KK10 il listesi olmayan yer: Google önerileri

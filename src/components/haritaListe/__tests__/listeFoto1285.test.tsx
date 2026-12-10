@@ -1,0 +1,142 @@
+// #1285 KK14 (kanvas `Harita_v40_Kategori`, "listede görseller"): liste satırının 56 pt fotoğraf kutusu ve 22 pt kategori rozeti.
+// Öneri: #1318'de onaylanmış kendi fotoğrafımız (`il_oneriler.foto_url`) ya da yoksa kategori renginde düz zemin + ikon; rozet
+// kategori renginde. Google ("Yakındaki diğer yerler"): fotoğraf yok (KK15–KK16 ayrı iş), düz gri zemin ve gri rozet.
+// Yer adları ve kimlikleri uydurmadır (Google verisi yok).
+import { describe, expect, it, jest } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
+
+import { DigerYerlerBolumu, type DigerSatiri } from '@/components/haritaListe/DigerYerler';
+import { YerSatiri24, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
+import { LISTE_FOTO } from '@/components/haritaListe/ListeFotoKutusu';
+import { useIlYerleri } from '@/features/icerik/ilOnerileri';
+import { ilListesiYerleri } from '@/features/yerler/haritaV24';
+import { haritaV40, renk } from '@/theme';
+
+// İl listesi sorgusunun seçtiği alanlar (yalnız `useIlYerleri` için; satırlar bu taklidi kullanmaz).
+const mockSecilen: string[] = [];
+jest.mock('@/lib/supabase', () => {
+  const zincir: Record<string, unknown> = {};
+  for (const ad of ['eq', 'order']) zincir[ad] = () => zincir;
+  zincir.then = (cozum: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(cozum);
+  return {
+    supabase: {
+      from: () => ({
+        select: (alanlar: string) => {
+          mockSecilen.push(alanlar);
+          return zincir;
+        },
+      }),
+    },
+  };
+});
+jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
+
+const FOTO = 'https://ornekproje.supabase.co/storage/v1/object/public/icerik/kapak/oneri/yer/bolu/0123456789abcdef01234567.webp';
+
+const yer = (o: Partial<HaritaListeYeri> = {}): HaritaListeYeri => ({
+  place_id: 'test-oneri-1',
+  ad: 'Örnek Lokanta',
+  no: 1,
+  lat: 40.73,
+  lng: 31.6,
+  ilce: 'Merkez',
+  kategori: 'yemek',
+  kategoriAdi: 'Yemek',
+  ...o,
+});
+
+const satir = (y: HaritaListeYeri, listede = false) =>
+  render(<YerSatiri24 yer={y} alt="Yemek · otele 1 km" listede={listede} mesgul={false} bekliyor={false} vurgulu={false} enSevilen onPress={jest.fn()} onAc={jest.fn()} onDegistir={jest.fn()} />);
+
+const stil = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
+
+describe('#1285 KK14 öneri satırı', () => {
+  it('onaylı fotoğraflı öneri: 56 pt köşe 10 kutuda fotoğraf, düz zemin yok; 22 pt rozet kategori renginde, sol altta −4', () => {
+    satir(yer({ foto_url: FOTO }));
+    expect(screen.getByTestId('liste-foto-test-oneri-1')).toBeTruthy();
+    expect(screen.queryByTestId('liste-foto-duz-test-oneri-1')).toBeNull();
+    const kutu = stil('liste-foto-test-oneri-1');
+    expect([kutu.width, kutu.height, kutu.borderRadius]).toEqual([56, 56, 10]);
+    // Fotoğraf `Foto` (expo-image) ile, verilen adresten.
+    const gorsel = screen.UNSAFE_root.findAll((n) => (n.props as { source?: { uri?: string } }).source?.uri === FOTO);
+    expect(gorsel.length).toBeGreaterThan(0);
+    const rozet = stil('kategori-dairesi-test-oneri-1');
+    expect(rozet).toMatchObject({ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: renk.zemin, left: -4, bottom: -4, position: 'absolute', backgroundColor: haritaV40.yemek });
+    // Ad, "● En sevilen" ve Ekle yerinde.
+    expect(screen.getByTestId('ad-test-oneri-1')).toBeTruthy();
+    expect(screen.getByTestId('en-sevilen-test-oneri-1')).toBeTruthy();
+  });
+
+  it('fotoğrafsız öneri: kutu kategori renginde düz zemin (fotoğraf yok), rozet de kategori renginde', () => {
+    satir(yer({ kategori: 'doga', kategoriAdi: 'Doğa', foto_url: null }));
+    expect(screen.queryByTestId('liste-foto-test-oneri-1')).toBeNull();
+    expect(stil('liste-foto-duz-test-oneri-1')).toMatchObject({ width: 56, height: 56, borderRadius: 10, backgroundColor: haritaV40.doga });
+    expect(stil('kategori-dairesi-test-oneri-1').backgroundColor).toBe(haritaV40.doga);
+    expect(screen.UNSAFE_root.findAll((n) => !!(n.props as { source?: { uri?: string } }).source?.uri)).toHaveLength(0);
+  });
+
+  it('boşluktan ibaret adres fotoğraf sayılmaz (düz zemin)', () => {
+    satir(yer({ foto_url: '  ' }));
+    expect(screen.getByTestId('liste-foto-duz-test-oneri-1')).toBeTruthy();
+  });
+
+  it('bu ekranda eklenen öneri: fotoğraf kalır, rozet Mandalina tik (#964 eklendi dairesi)', () => {
+    satir(yer({ foto_url: FOTO }), true);
+    expect(screen.getByTestId('liste-foto-test-oneri-1')).toBeTruthy();
+    expect(screen.queryByTestId('kategori-dairesi-test-oneri-1')).toBeNull();
+    expect(stil('eklendi-dairesi-test-oneri-1')).toMatchObject({ width: 22, height: 22, backgroundColor: renk.vurgu });
+  });
+
+  it('kutu ve rozet ayrı ekran okuyucu öğesi değil; satırın etiketi değişmez', () => {
+    satir(yer({ foto_url: FOTO }));
+    const etiket = screen.getByTestId('satir-test-oneri-1').props.accessibilityLabel as string;
+    expect(etiket).toContain('Örnek Lokanta');
+    expect(screen.getByTestId('liste-foto-test-oneri-1').props.accessible).toBeFalsy();
+  });
+});
+
+describe('#1285 KK14 Google satırı (Yakındaki diğer yerler)', () => {
+  const g: DigerSatiri = { place_id: 'test-google-1', ad: 'Örnek Pide', lat: 40.73, lng: 31.6, primary_type: 'restaurant', alt: 'Restoran · 2 km' };
+
+  it('fotoğraf yok: 56 pt düz gri zemin + gri rozet (#80868B); öneri renkleri kullanılmaz', () => {
+    render(<DigerYerlerBolumu durum="hazir" satirlar={[g]} mesgul={new Set()} onYukseklik={jest.fn()} onSatirBas={jest.fn()} onEkle={jest.fn()} />);
+    expect(haritaV40.googleRozet).toBe('#80868B');
+    expect(screen.queryByTestId('google-foto-test-google-1')).toBeNull();
+    expect(stil('google-foto-duz-test-google-1')).toMatchObject({ width: 56, height: 56, borderRadius: 10, backgroundColor: haritaV40.googleRozet });
+    const rozet = stil('kategori-dairesi-test-google-1');
+    expect(rozet.backgroundColor).toBe(haritaV40.googleRozet);
+    expect(rozet.backgroundColor).not.toBe(haritaV40.yemek);
+    expect(screen.UNSAFE_root.findAll((n) => !!(n.props as { source?: { uri?: string } }).source?.uri)).toHaveLength(0);
+    // Satır sayımı (`^diger-`) kutuyla şişmez.
+    expect(screen.getAllByTestId(/^diger-test-google/).map((n) => n.props.testID)).toEqual(['diger-test-google-1']);
+  });
+});
+
+describe('#1285 KK14 veri', () => {
+  it('il listesinin onaylı fotoğrafı düzen yerine geçer; olmayan null', () => {
+    const satirlar = [
+      { place_id: 'a', ad: 'A', sira: 1, lat: 1, lng: 1, ilce: null, kategori: 'yemek', primary_type: null, foto_url: FOTO },
+      { place_id: 'b', ad: 'B', sira: 2, lat: 1, lng: 1, ilce: null, kategori: 'doga', primary_type: null },
+    ];
+    expect(ilListesiYerleri(satirlar, (k) => k).map((y) => y.foto_url)).toEqual([FOTO, null]);
+  });
+
+  it('il listesi sorgusu onaylı fotoğrafı (`foto_url`) da okur; Google alanı istenmez', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    const sarmal = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { unmount } = renderHook(() => useIlYerleri({ slug: 'bolu', ad: 'Bolu', ilceler: null }), { wrapper: sarmal });
+    await waitFor(() => expect(mockSecilen.length).toBeGreaterThan(0));
+    const alanlar = mockSecilen[0].split(',').map((a) => a.trim());
+    expect(alanlar).toContain('foto_url');
+    expect(alanlar).not.toContain('foto_atif');
+    unmount();
+    qc.clear();
+  });
+
+  it('kanvas ölçüleri', () => {
+    expect(LISTE_FOTO).toMatchObject({ kutu: 56, kose: 10, rozet: 22, rozetKenar: 2, rozetTasma: -4, rozetGlif: 11, rozetCizgi: 2.4 });
+  });
+});

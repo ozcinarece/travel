@@ -39,6 +39,7 @@ import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum, Yer
 import { V18EkleDugmesi, v18EkleEtiketi } from '@/components/kesfet/YerEkleSatiri';
 import { KategoriSekmeleri } from '@/components/ortak/KategoriSekmeleri';
 import { EklemeDurumSatiri } from '@/components/ui/EklemeDurumSatiri';
+import { ListeFotoKutusu } from '@/components/haritaListe/ListeFotoKutusu';
 import { Foto } from '@/components/ui/Foto';
 import { Sekme, SekmeSatiri } from '@/components/ortak/Sekme';
 import { SolanPerde, useSekmePerdesi } from '@/components/ui/sekmePerdesi';
@@ -51,7 +52,7 @@ import { placesHatasi, useDigerYerler, useTamYer, type DigerAlani, type DigerYer
 import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge, gorunurPinler, kategoriyeGore, oneriSayisi, pinYeri, satirAltMetni, siraZ, type V24Yer } from '@/features/yerler/haritaV24';
 import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from '@/features/yerler/haritadanEkle';
 import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
-import { onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
+import { onerilerdeKalanlar, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
 import { bolgeAdiPinleri, bolgeKadrajNoktalari, bolgeKadrajYanPayi, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Ekrani, v40Gorunumu, v40GriKip, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
@@ -85,7 +86,13 @@ const TAM_UST_ARA = 8;
 /** #1285 KK8: v40 üst alanının parçaları (ekran arama kutusunu kendi kurar; hap ve çipler buradan). */
 export type V40UstAlan = { aramaMetni: string; bolgeHapi: ReactNode; cipler: ReactNode | null };
 
-export type HaritaListeYeri = V24Yer & { kategoriAdi: string; neden?: string | null; merkeze_km?: number | null };
+export type HaritaListeYeri = V24Yer & {
+  kategoriAdi: string;
+  neden?: string | null;
+  merkeze_km?: number | null;
+  /** #1285 KK14: #1318'de onaylanmış kendi fotoğrafımız (il listesi); Google önerilerinde yok. */
+  foto_url?: string | null;
+};
 
 type Props = {
   /** Bütün yerler (il listesi `sira` sırasıyla ya da KK10'da Google önerileri); `no` liste numarası. */
@@ -1580,7 +1587,9 @@ const EKLENDI_METIN = yerEkleV18.eklendiMetin;
 const V24_SEKME = { boyut: 15, aralik: 20, cizgi: 2.5 };
 
 /**
- * #1285 KK9 (kanvas r52 `Harita_v40_Kategori`): satır — 30 pt kategori dairesi (v40 rengi, 15 pt beyaz glif), 9 / 16 dolgu, ad
+ * #1285 KK14 (kanvas r52 `Harita_v40_Kategori`, "listede görseller"): solda 56 pt köşe 10 fotoğraf kutusu + sol altta 22 pt
+ * kategori rozeti (`ListeFotoKutusu`), 8 / 16 dolgu, aralık 12. Ad, "● En sevilen", alt satır ve Ekle KK9'daki gibi.
+ * #1285 KK9: satır — 30 pt kategori dairesi (v40 rengi, 15 pt beyaz glif), 9 / 16 dolgu, ad
  * 15/800; en sevilende adın yanında "● En sevilen" 11/800 Mandalina (6 pt solda). Öncesi:
  * KK6 · KK9 (kanvas `YerEkle_v24_TumIl`) → #964 (kanvas `Harita_v37_Liste`): satır — 32 pt kategori dairesi (kategori rengi, 16 pt
  * beyaz glif; bu ekranda eklenen: Mandalina dolgu + 15 pt Gece tik), ad 16/800, "kategori · otele X km · ~Y dk" 13 #5B6178,
@@ -1641,22 +1650,9 @@ export const YerSatiri24 = memo(function YerSatiri24({
       onAccessibilityAction={eylem}
       onPress={onPress}
       style={({ pressed }) => [s.satir, vurgulu && s.satirVurgu, pressed && { opacity: 0.85 }]}>
-      {/* #964 (kanvas `Harita_v37_Liste`): kategori dairesi; bu ekranda eklenen yerde Mandalina + Gece tik (pindeki gibi). */}
-      {listede ? (
-        <View testID={`eklendi-dairesi-${yer.place_id}`} style={[s.no, s.noEkli]}>
-          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={renk.metin} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
-            <Path d="M5 12.5l4.5 4.5L19 7.5" />
-          </Svg>
-        </View>
-      ) : (
-        <View testID={`kategori-dairesi-${yer.place_id}`} style={[s.no, { backgroundColor: gorunum.renk }]}>
-          <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={renk.zemin} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-            {V37_GLIFLER[gorunum.glif].map((d) => (
-              <Path key={d} d={d} />
-            ))}
-          </Svg>
-        </View>
-      )}
+      {/* #1285 KK14 (kanvas `Harita_v40_Kategori`): 56 pt fotoğraf kutusu (onaylı kendi fotoğrafımız; yoksa kategori renginde düz
+          zemin + ikon) ve sol altta 22 pt kategori rozeti; bu ekranda eklenen yerde rozet Mandalina + Gece tik (#964, pindeki gibi). */}
+      <ListeFotoKutusu id={yer.place_id} onek="liste-foto" fotoUrl={yer.foto_url} zemin={gorunum.renk} glif={gorunum.glif} listede={listede} />
       <View style={s.metin}>
         <View style={s.adSatir}>
           <Text testID={`ad-${yer.place_id}`} style={s.ad} numberOfLines={1}>
@@ -1713,11 +1709,10 @@ const s = StyleSheet.create({
   aciklamaMetin: { fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   cark: { paddingVertical: 24 },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
-  satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, backgroundColor: renk.zemin },
+  // #1285 KK14 (kanvas `Harita_v40_Kategori`): 8 / 16 dolgu, aralık 12, altta 1 pt #E4E7EE.
+  satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, backgroundColor: renk.zemin },
   // #908 KK2 (kanvas `Harita_v32_Secili`): açık mavi zemin + 3 pt sol çizgi (sol dolgu 16 → 13, içerik yerinde kalır).
   satirVurgu: { backgroundColor: haritaV32.seciliSatir, borderLeftWidth: 3, borderLeftColor: haritaV32.seciliCizgi, paddingLeft: 13 },
-  no: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  noEkli: { backgroundColor: renk.vurgu },
   metin: { flex: 1, minWidth: 0, gap: 2 },
   adSatir: { flexDirection: 'row', alignItems: 'center', minWidth: 0 },
   ad: { flexShrink: 1, fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },
