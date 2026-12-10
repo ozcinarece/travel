@@ -1833,7 +1833,7 @@ function ProgramSekmesi({
   const cekmeceGezdim = () => {
     if (!cekmeceKart) return;
     cekmeceyiKapat();
-    guvenli(() => durakGuncelle.mutateAsync(gezdimEylemi(cekmeceKart, { an: new Date(), benId: session?.user.id ?? null }).yazim));
+    guvenli(() => durakGuncelle.mutateAsync({ ...gezdimEylemi(cekmeceKart, { an: new Date(), benId: session?.user.id ?? null }).yazim, iyimser: true }));
   };
   const cekmeceAtla = () => {
     if (!cekmeceKart) return;

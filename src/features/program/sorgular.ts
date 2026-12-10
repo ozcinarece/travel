@@ -252,9 +252,12 @@ export function useDurakGuncelle(seyahatId: string) {
   return useMutation({
     mutationFn: async ({
       id,
+      iyimser: _iyimser,
       ...alanlar
     }: {
       id: string;
+      /** #629 KK6: true ise yazım önbelleğe hemen yansır (Gezdim); hata olursa yalnız o durağın alanları geri döner. */
+      iyimser?: boolean;
       minutes?: number;
       skipped?: boolean;
       arrived_at?: string | null;
@@ -268,17 +271,22 @@ export function useDurakGuncelle(seyahatId: string) {
       const { error } = await supabase.from('stops').update(alanlar).eq('id', id);
       if (error) throw error;
     },
-    // #629 KK6: iyimser güncelleme — "Gezdim" (ve öbür alan yazımları) satıra hemen yansır; hata olursa önbellek eski haline döner,
-    // çağıranın `onError`'ı (mevcut "kaydedilemedi" bildirimi) çalışır.
-    onMutate: async ({ id, ...alanlar }) => {
+    // #629 KK6: iyimser güncelleme yalnız isteyen çağrıda ("Gezdim"): satır hemen gezildi görünür. Hata olursa yalnız o durağın
+    // yazılan alanları eski değerine döner (öbür yazımlar etkilenmez), çağıranın `onError`'ı (mevcut "kaydedilemedi") çalışır.
+    // Otomatik tamamlama ve varış efektleri iyimser değil: hata sonrası önbellek değişip efekti yeniden tetiklemesin.
+    onMutate: async ({ id, iyimser, ...alanlar }) => {
+      if (!iyimser) return undefined;
       const anahtar = ['duraklar', seyahatId];
       await qc.cancelQueries({ queryKey: anahtar });
-      const onceki = qc.getQueryData<Durak[]>(anahtar);
-      if (onceki) qc.setQueryData<Durak[]>(anahtar, onceki.map((d) => (d.id === id ? { ...d, ...alanlar } : d)));
-      return { onceki };
+      const eski = qc.getQueryData<Durak[]>(anahtar)?.find((d) => d.id === id);
+      if (!eski) return undefined;
+      const geri = Object.fromEntries(Object.keys(alanlar).map((k) => [k, eski[k as keyof Durak]])) as Partial<Durak>;
+      qc.setQueryData<Durak[]>(anahtar, (l) => l?.map((d) => (d.id === id ? { ...d, ...alanlar } : d)));
+      return { id, geri };
     },
     onError: (_hata, _degisken, baglam) => {
-      if (baglam?.onceki) qc.setQueryData(['duraklar', seyahatId], baglam.onceki);
+      if (!baglam) return;
+      qc.setQueryData<Durak[]>(['duraklar', seyahatId], (l) => l?.map((d) => (d.id === baglam.id ? { ...d, ...baglam.geri } : d)));
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['duraklar', seyahatId] }),
   });

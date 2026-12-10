@@ -103,9 +103,10 @@ describe('#629 KK6: Gezdim iyimser', () => {
     mockCevap = () => new Promise((r) => (bitir = r));
     const { result } = renderHook(() => useDurakGuncelle('t1'), { wrapper: kap(qc) });
     act(() => {
-      result.current.mutate({ id: 'd1', completed_at: '2026-12-10T10:00:00.000Z', completed_by: 'ben', auto_completed: false });
+      result.current.mutate({ id: 'd1', completed_at: '2026-12-10T10:00:00.000Z', completed_by: 'ben', auto_completed: false, iyimser: true });
     });
     await waitFor(() => expect(qc.getQueryData<Durak[]>(ANAHTAR)?.[0].completed_at).toBe('2026-12-10T10:00:00.000Z'));
+    expect(mockYazilan[0]).not.toHaveProperty('iyimser');
     await act(async () => bitir({ error: null }));
   });
 
@@ -116,9 +117,23 @@ describe('#629 KK6: Gezdim iyimser', () => {
     const kaydedilemedi = jest.fn();
     const { result } = renderHook(() => useDurakGuncelle('t1'), { wrapper: kap(qc) });
     act(() => {
-      result.current.mutate({ id: 'd1', completed_at: '2026-12-10T10:00:00.000Z', completed_by: 'ben', auto_completed: false }, { onError: kaydedilemedi });
+      result.current.mutate({ id: 'd1', completed_at: '2026-12-10T10:00:00.000Z', completed_by: 'ben', auto_completed: false, iyimser: true }, { onError: kaydedilemedi });
     });
     await waitFor(() => expect(kaydedilemedi).toHaveBeenCalled());
     expect(qc.getQueryData<Durak[]>(ANAHTAR)?.[0].completed_at).toBeNull();
+  });
+
+  it('iyimser istenmeyen yazım (otomatik tamamlama) önbelleği yazım bitmeden değiştirmez', async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(ANAHTAR, [durak]);
+    let bitir: (v: { error: unknown }) => void = () => {};
+    mockCevap = () => new Promise((r) => (bitir = r));
+    const { result } = renderHook(() => useDurakGuncelle('t1'), { wrapper: kap(qc) });
+    act(() => {
+      result.current.mutate({ id: 'd1', completed_at: '2026-12-10T10:00:00.000Z', completed_by: null, auto_completed: true });
+    });
+    await waitFor(() => expect(mockYazilan.length).toBe(1));
+    expect(qc.getQueryData<Durak[]>(ANAHTAR)?.[0].completed_at).toBeNull();
+    await act(async () => bitir({ error: null }));
   });
 });
