@@ -164,7 +164,7 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
   const bugunProg = useGunProgrami({ seyahat, gun: guneEkleMekan ? bugunGun : undefined, duraklar, mekanlar, yuruyus: verisi.yuruyus, an, uclar: bugunUclar, saatler: yerler.data });
   const bugun = useMemo(() => (bugunProg?.bugun ? bugunDurumu(bugunProg.canli, bugunProg.simdiDk) : null), [bugunProg]);
   const secenekler = useMemo(
-    () => (guneEkleMekan ? gunSecenekleri({ seyahat, mekan: guneEkleMekan, gunler, duraklar, mekanIle, gunUclari: verisi.gunUclari, yuruyus: verisi.yuruyus, saatler: yerler.data }) : []),
+    () => (guneEkleMekan ? gunSecenekleri({ seyahat, mekan: guneEkleMekan, gunler, duraklar, mekanIle, gunUclari: verisi.gunUclari, yuruyus: verisi.yuruyus, saatler: yerler.data, geziSirasinda: kacinciGun(seyahat) !== null }) : []),
     [guneEkleMekan, seyahat, gunler, duraklar, mekanIle, verisi.gunUclari, verisi.yuruyus, yerler.data],
   );
   const guneEkle = async (o: GunSecenegi) => {
@@ -177,8 +177,8 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
         gunId: o.gun.id,
         mevcut: durakIle.get(m.id),
         gunDuraklari,
-        // T7 · #1322: en ucuz yere (otomatik günde de; otelsiz günde §5.1 ilk durağı başlangıç sayar).
-        ekleIndeksi: gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: m, uclar: verisi.gunUclari.get(o.gun.id), yuruyus: verisi.yuruyus }),
+        // T7 · #1322: en ucuz yere (otomatik günde de; otelsiz günde §5.1 ilk durağı başlangıç sayar); gezi sırasında sona (#579 KK3).
+        ekleIndeksi: gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: m, uclar: verisi.gunUclari.get(o.gun.id), yuruyus: verisi.yuruyus, geziSirasinda: kacinciGun(seyahat) !== null }),
       });
       setGuneEkleId(null);
       setBildirim(t('listem.guneEkle.eklendi', { ad: adi(m), gun: o.gun.index }));

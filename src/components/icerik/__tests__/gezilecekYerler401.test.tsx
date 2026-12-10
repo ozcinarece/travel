@@ -20,6 +20,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
 // #1322: "Güne yerleştir" günün otellerini okur (en ucuz ekleme); burada otel yok.
 jest.mock('@/features/konaklama/sorgular', () => ({ ...jest.requireActual<object>('@/features/konaklama/sorgular'), useKonaklamaSatirlari: () => ({ data: [] }) }));
+jest.mock('@/features/seyahatler/sorgular', () => ({ ...jest.requireActual<object>('@/features/seyahatler/sorgular'), useSeyahat: () => ({ data: undefined }) }));
 jest.mock('@/features/gunler/sorgular', () => ({ useGunler: () => ({ data: [] }), useDuraklar: () => ({ data: [] }), useDuragaAta: () => ({ mutateAsync: jest.fn() }) }));
 const mockEkle = jest.fn(async (_: unknown) => undefined);
 jest.mock('@/features/mekanlar/sorgular', () => ({

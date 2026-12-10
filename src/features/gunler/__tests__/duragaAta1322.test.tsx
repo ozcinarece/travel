@@ -32,12 +32,30 @@ describe('#1322 useDuragaAta ekleIndeksi', () => {
     const { order_key } = await result.current.mutateAsync({ mekan: MEKAN, gunId: 'g1', mevcut: undefined, gunDuraklari: [durak('d1', 'a'), durak('d2', 'b')], ekleIndeksi: 0 });
     expect(order_key < 'a').toBe(true);
   });
-  it('araya verilecek anahtar az önce verilenle (sonrasi) aynıysa sona eklenir', async () => {
+  it('araya verilecek anahtar az önce verilenle (sonrasi) aynı olmaz: eski listede o anahtarın da önüne girer', async () => {
     const { result } = renderHook(() => useDuragaAta('t1'), { wrapper: kap });
     const gunDuraklari = [durak('d1', 'a'), durak('d2', 'b')];
     const onceki = arasindaAnahtar(undefined, 'a');
     const { order_key } = await result.current.mutateAsync({ mekan: MEKAN, gunId: 'g1', mevcut: undefined, gunDuraklari, ekleIndeksi: 0, sonrasi: onceki });
     expect(order_key).not.toBe(onceki);
-    expect(order_key > 'b').toBe(true);
+    expect(order_key < onceki).toBe(true);
+  });
+  it('üç art arda araya ekleme (eski liste, sonrasi yok) üç farklı anahtar alır; hepsi ilk durağın önünde', async () => {
+    const { result } = renderHook(() => useDuragaAta('t1'), { wrapper: kap });
+    const gunDuraklari = [durak('d1', 'a'), durak('d2', 'b')];
+    const anahtarlar: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const { order_key } = await result.current.mutateAsync({ mekan: MEKAN, gunId: 'g1', mevcut: undefined, gunDuraklari, ekleIndeksi: 0 });
+      anahtarlar.push(order_key);
+    }
+    expect(new Set(anahtarlar).size).toBe(3);
+    expect(anahtarlar.every((k) => k < 'a')).toBe(true);
+  });
+  it('araya eklemeden sonra sona ekleme de verilen anahtarları aşar', async () => {
+    const { result } = renderHook(() => useDuragaAta('t1'), { wrapper: kap });
+    const gunDuraklari = [durak('d1', 'a')];
+    const bir = await result.current.mutateAsync({ mekan: MEKAN, gunId: 'g1', mevcut: undefined, gunDuraklari, ekleIndeksi: 1 });
+    const iki = await result.current.mutateAsync({ mekan: MEKAN, gunId: 'g1', mevcut: undefined, gunDuraklari });
+    expect(iki.order_key > bir.order_key).toBe(true);
   });
 });

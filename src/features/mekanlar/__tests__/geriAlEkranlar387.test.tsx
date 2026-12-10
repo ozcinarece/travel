@@ -50,7 +50,7 @@ jest.mock('@/features/gunler/sorgular', () => ({
 
 // Yerler ekranı verisi.
 const HEDEF = { id: 't1', name: null, city_label: 'Eskişehir', start_date: null, end_date: null, tz: 'Europe/Istanbul', members: [], places: [] };
-jest.mock('@/features/seyahatler/sorgular', () => ({ useSeyahatler: () => ({ data: [HEDEF] }) }));
+jest.mock('@/features/seyahatler/sorgular', () => ({ useSeyahatler: () => ({ data: [HEDEF] }), useSeyahat: () => ({ data: undefined }) }));
 jest.mock('@/features/icerik/yerEkle', () => ({
   hedefSeyahatler: (l: unknown[] | undefined) => l ?? [],
   useYereEkle: () => ({ mutateAsync: mockEkle }),

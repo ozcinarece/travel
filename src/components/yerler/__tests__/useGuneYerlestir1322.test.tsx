@@ -31,6 +31,10 @@ jest.mock('@/features/gunler/sorgular', () => ({
   useDuragaAta: () => ({ mutateAsync: mockAta }),
 }));
 jest.mock('@/features/konaklama/sorgular', () => ({ useKonaklamaSatirlari: () => ({ data: mockOteller }) }));
+// Gezi 14 gün sonra (test kullanıcısı koşusundaki gibi); `mockSeyahat` değişince gezi sırasında.
+const gunSonra = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+let mockSeyahat = { start_date: gunSonra(14), end_date: gunSonra(15), tz: 'UTC' };
+jest.mock('@/features/seyahatler/sorgular', () => ({ useSeyahat: () => ({ data: mockSeyahat }) }));
 jest.mock('@/features/mekanlar/sorgular', () => ({
   useMekanlar: () => ({
     data: [
@@ -70,5 +74,13 @@ describe('#1322 useGuneYerlestir: en ucuz ekleme', () => {
     mockOteller = [];
     mockDuraklar = [durak('d1', 'gol', 'a', { completed_at: '2026-12-10T08:00:00Z' }), durak('d2', 'park', 'b')];
     expect(await ekle()).toMatchObject({ gunId: 'g1', ekleIndeksi: 1 });
+  });
+  it('#579 KK3: gezi sırasında seçilen gün bugün olmasa da yer günün sonuna (ekleIndeksi yok)', async () => {
+    mockAta.mockClear();
+    mockDuraklar = [durak('d1', 'gol', 'a'), durak('d2', 'park', 'b')];
+    mockSeyahat = { start_date: gunSonra(-1), end_date: gunSonra(2), tz: 'UTC' };
+    const arg = await ekle();
+    expect(arg.gunId).toBe('g1');
+    expect(arg.ekleIndeksi).toBeUndefined();
   });
 });

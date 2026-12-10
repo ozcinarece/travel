@@ -2,6 +2,7 @@
 // için gün seçenekleri (önerilen gün). Mesafe koordinattan, süre önbellekteki yürüyüşten ya da kuş uçuşu tahmininden; istek yok.
 import { mesafeM } from '@/components/harita/geo';
 import type { Konum } from '@/components/harita/tipler';
+import { gunEklemeIndeksi } from '@/features/gunler/eklemeYeri';
 import type { GunUcNoktalari } from '@/features/konaklama/plan';
 import { AKSAM_ESIGI_DK } from '@/features/plan/planListesi';
 import { saatKisa } from '@/features/program/useProgram';
@@ -9,7 +10,7 @@ import { haftaGunu } from '@/lib/takvim';
 import { konumu } from '@/lib/konum';
 import type { Durak, Gun, Mekan, Oy, Seyahat } from '@/lib/tipler';
 import { googleGunu, type Periyot } from '@/schedule/acilis';
-import { enUcuzEklemeIndeksi, programHesapla, type Program, type ProgramDuragi, type YuruyusKaynagi } from '@/schedule/program';
+import { programHesapla, type Program, type ProgramDuragi, type YuruyusKaynagi } from '@/schedule/program';
 import { dengeliGun, planliDk, type OneriGunu } from '@/schedule/tempo';
 
 export type ListemSiralama = 'plan' | 'oy';
@@ -99,10 +100,12 @@ function gunProgrami(g: Gun, duraklar: ProgramDuragi[], h: GunHesabi): Program {
   });
 }
 
+const siraIle = (a: Durak, b: Durak) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0);
+
 function gunDuraklari(g: Gun, duraklar: Durak[], mekanIle: Map<string, Mekan>): ProgramDuragi[] {
   return duraklar
     .filter((d) => d.day_id === g.id)
-    .sort((a, b) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0))
+    .sort(siraIle)
     .map((d) => {
       const m = mekanIle.get(d.place_ref);
       return m ? { ...programDuragi(m, d.id, d.minutes), skipped: d.skipped } : null;
@@ -128,8 +131,6 @@ export type GunSecenegi = {
   /** Bugünkü bitiş ve eklenince bitiş (dakika); boş günde bitiş null. */
   bitisDk: number | null;
   yeniBitisDk: number;
-  /** En ucuz ekleme sırası (atlanmayan duraklar arasında; bitiş önizlemesi). Yazımda `gunEklemeIndeksi` kullanılır (#1322). */
-  ekleIndeksi: number;
   onerilen: boolean;
   /** Son gün (dönüş) — boş günde "dönüş günü". */
   sonGun: boolean;
@@ -139,7 +140,7 @@ export type GunSecenegi = {
  * KK5: "Hangi güne ekleyelim?" — her gün için yakınlık ve bitiş saatinin nasıl değişeceği. #903 KK2: önerilen gün
  * `dengeliGun` (yakınlık + doluluk + boş gün); önerilen en üstte.
  */
-export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; duraklar: Durak[] }): GunSecenegi[] {
+export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; duraklar: Durak[]; /** #579 KK3: gezi sırasında sona. */ geziSirasinda?: boolean }): GunSecenegi[] {
   // #318: koordinatı boşalmış mekanda yakınlık yok (mesafe Infinity); gün seçenekleri yine listelenir.
   const konum = konumu(p.mekan);
   const yeni = programDuragi(p.mekan, `yeni:${p.mekan.id}`, p.mekan.default_minutes);
@@ -151,18 +152,12 @@ export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; dur
     const duraklar = gunDuraklari(g, p.duraklar.filter((d) => d.place_ref !== p.mekan.id), p.mekanIle);
     const aktif = duraklar.filter((d) => !d.skipped);
     const mesafeler = konum ? aktif.flatMap((d) => (d.konum ? [mesafeM(konum, d.konum)] : [])) : [];
-    const u = p.gunUclari.get(g.id);
-    const otel = u?.baslangic ? { lat: u.baslangic.lat, lng: u.baslangic.lng } : null;
-    const ekleIndeksi = enUcuzEklemeIndeksi(
-      aktif.map((d) => ({ key: d.key, konum: d.konum })),
-      { key: yeni.key, konum: yeni.konum },
-      otel,
-      p.yuruyus,
-      { otelKey: u?.baslangic?.key, bitis: u?.bitis ? { key: u.bitis.key, konum: { lat: u.bitis.lat, lng: u.bitis.lng } } : null },
-    );
-    // Atlanan duraklar sırada kalır; ekleme indeksi atlanmayanlar arasındaki yere karşılık gelir.
-    const once = aktif[ekleIndeksi - 1];
-    const yer = once ? duraklar.indexOf(once) + 1 : 0;
+    // #1322: "biter X → Y" önizlemesi yazımla aynı yerden (`gunEklemeIndeksi`: en ucuz ekleme, varılan / tamamlanan durakların
+    // önüne girilmez, gezi sırasında sona). Dönen indeks günün bütün durakları içinde; mekanı olmayan durak programda yok.
+    const gununDuraklari = p.duraklar.filter((d) => d.day_id === g.id && d.place_ref !== p.mekan.id);
+    const indeks = gunEklemeIndeksi({ gunDuraklari: gununDuraklari, mekanIle: p.mekanIle, yeni: p.mekan, uclar: p.gunUclari.get(g.id), yuruyus: p.yuruyus, geziSirasinda: p.geziSirasinda });
+    const onceki = new Set([...gununDuraklari].sort(siraIle).slice(0, indeks ?? gununDuraklari.length).map((d) => d.id));
+    const yer = duraklar.filter((d) => onceki.has(d.id)).length;
     const eklenmis = [...duraklar.slice(0, yer), yeni, ...duraklar.slice(yer)];
     const simdiki = aktif.length ? gunProgrami(g, duraklar, p) : null;
     if (simdiki) sureler.set(g.id, simdiki.bitisDk - simdiki.baslangicDk);
@@ -173,7 +168,6 @@ export function gunSecenekleri(p: GunHesabi & { mekan: Mekan; gunler: Gun[]; dur
       yakindaki: mesafeler.filter((m) => m <= YAKIN_M).length,
       bitisDk: simdiki ? simdiki.bitisDk : null,
       yeniBitisDk: gunProgrami(g, eklenmis, p).bitisDk,
-      ekleIndeksi,
       onerilen: false,
       sonGun: g.index === sonIndex && sirali.length > 1,
     };

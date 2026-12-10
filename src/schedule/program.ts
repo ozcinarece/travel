@@ -231,6 +231,9 @@ export function yuruyusDk(y: Yuruyus): number {
   return Math.max(1, Math.round(y.sn / 60));
 }
 
+/** #1322: ekleme maliyetinde eşit sayılan fark (sn). */
+const ESIT_SN = 1;
+
 /**
  * T7: elle sıralanmış günde yeni durak en ucuz ekleme noktasına girer.
  * Dönen değer: yeni durağın gireceği indeks (0 = en başa).
@@ -262,8 +265,9 @@ export function enUcuzEklemeIndeksi(
     if (once) ek += maliyet(once, yeni);
     if (sonra) ek += maliyet(yeni, sonra);
     if (once && sonra) ek -= maliyet(once, sonra);
-    if (ek < enKisa) {
-      enKisa = ek;
+    // #1322: eşitlikte (kuş uçuşunda tek duraklı otelsiz gün: önü ve arkası aynı yol) sonraki yer; günün başlangıcı sessizce değişmez.
+    if (ek <= enKisa + ESIT_SN) {
+      enKisa = Math.min(enKisa, ek);
       enIyi = i;
     }
   }

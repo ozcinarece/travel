@@ -11,6 +11,8 @@ const hicYuruyus: YuruyusKaynagi = () => null;
 /**
  * Dönen değer `useDuragaAta`'nın `ekleIndeksi`'dir: günün order_key'e göre sıralı bütün durakları (atlananlar dahil) içinde
  * yeni durağın gireceği indeks. Atlanan duraklar hesaba girmez; varılmış ya da tamamlanmış durakların önüne girilmez.
+ * `undefined`: günün sonuna (`useDuragaAta` art arda eklemede anahtarı kendisi korur). #579 KK3: gezi sırasında (bugün gezinin
+ * bir günüyse, `trips.tz` ile — `geziSirasinda`) yer hangi gün seçiliyse onun sonuna girer; bütün ekleme noktaları aynı kural.
  */
 export function gunEklemeIndeksi(p: {
   gunDuraklari: Durak[];
@@ -18,7 +20,9 @@ export function gunEklemeIndeksi(p: {
   yeni: Pick<Mekan, 'id' | 'place_id' | 'lat' | 'lng'>;
   uclar?: GunUcNoktalari;
   yuruyus?: YuruyusKaynagi;
-}): number {
+  geziSirasinda?: boolean;
+}): number | undefined {
+  if (p.geziSirasinda) return undefined;
   const sirali = p.gunDuraklari.filter((d) => d.place_ref !== p.yeni.id).sort((a, b) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0));
   const aktif = sirali.filter((d) => !d.skipped && p.mekanIle.has(d.place_ref));
   let enAz = 0;
