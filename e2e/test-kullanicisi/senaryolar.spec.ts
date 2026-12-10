@@ -394,6 +394,10 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     });
     // #1289 B · #1299: liste = nokta + pin — listedeki her önerinin haritada bir işareti var (pin, nokta ya da listende; seçili
     // bölgenin kadrajında). İşaretler `Harita.web` `e2eIsareti`: `harita-oneri-{biçim}-{place_id}`. Kimlikler kayda yazılmaz.
+    // #1309 KK1 (#1285 KK3 "kadrajdaki liste"): yalnız işareti o anki harita kadrajında (kutunun içinde, çizilmiş) olan öneriler
+    // karşılaştırılır. İşareti kadraj dışında olan öneri `eksik` sayılmaz, ayrıca sayılır. Hiç işareti olmayan (ya da kutunun
+    // içinde boyutsuz kalan) öneri `eksik`tir. Kadraj = harita kutusu: alt sayfanın örttüğü işaret de kadrajda sayılır. Kayda yalnız
+    // sayılar yazılır.
     await k.adim('3-harita', 'Liste = nokta + pin', async () => {
       const kimlikler = await listeKimlikleri(sayfa.getByTestId('v33-liste').filter({ visible: true }).first());
       if (kimlikler.length === 0) throw new Error('alt sayfanın listesinde satır yok');
@@ -405,28 +409,36 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
             return { t: o.getAttribute('data-testid') ?? '', x: r.x + r.width / 2, y: r.y + r.height / 2, en: r.width };
           }),
         );
-      // İşaret haritanın kutusunun içinde (çizilmiş) olmalı: kutu dışındaki ya da boyutsuz işaret sayılmaz.
       const kutu = await harita.boundingBox();
-      const icinde = (i: { x: number; y: number; en: number }) => !!kutu && i.en > 0 && i.x >= kutu.x && i.x <= kutu.x + kutu.width && i.y >= kutu.y && i.y <= kutu.y + kutu.height;
+      if (!kutu) throw new Error('harita kutusu ölçülemedi');
+      const kutuda = (i: { x: number; y: number }) => i.x >= kutu.x && i.x <= kutu.x + kutu.width && i.y >= kutu.y && i.y <= kutu.y + kutu.height;
+      // Önerinin işareti kadrajda mı: içeride ve çizilmiş (boyutlu) → biçimi; dışarıda → kadraj dışı. Aynı öneride kadrajdaki öne geçer.
       const bicimi = new Map<string, string>();
-      let disarida = 0;
+      const disarida = new Set<string>();
       for (const i of isaretler) {
         const m = /^harita-oneri-(pin|nokta|listende)-(.+)$/.exec(i.t);
         if (!m) continue;
-        if (icinde(i)) bicimi.set(m[2], m[1]);
-        else disarida += 1;
+        if (i.en > 0 && kutuda(i)) bicimi.set(m[2], m[1]);
+        else if (!kutuda(i)) disarida.add(m[2]);
       }
-      if (bicimi.size === 0) throw new Error(`haritada öneri işareti yok (${kimlikler.length} satır, kutu dışında ${disarida}; yayındaki sürümde harita-oneri işareti var mı)`);
+      if (bicimi.size === 0) throw new Error(`haritada öneri işareti yok (${kimlikler.length} satır, kadraj dışında ${disarida.size}; yayındaki sürümde harita-oneri işareti var mı)`);
       const say = { pin: 0, nokta: 0, listende: 0 } as Record<string, number>;
+      let kadrajda = 0;
+      let kadrajDisi = 0;
       let eksik = 0;
       for (const id of kimlikler) {
         const b = bicimi.get(id);
-        if (b) say[b] += 1;
+        if (b) {
+          say[b] += 1;
+          kadrajda += 1;
+        } else if (disarida.has(id)) kadrajDisi += 1;
         else eksik += 1;
       }
-      const dokum = `pin ${say.pin}, nokta ${say.nokta}, listende ${say.listende}`;
-      if (eksik > 0) throw new Error(`listedeki ${kimlikler.length} önerinin ${eksik} tanesinin haritada işareti yok (${dokum}; kutu dışında ${disarida})`);
-      return `liste ${kimlikler.length} öneri = haritada ${kimlikler.length} işaret (${dokum}); haritadaki öneri işareti ${bicimi.size}`;
+      const domdaYok = kimlikler.filter((id) => !isaretler.some((i) => i.t.endsWith(`-${id}`))).length;
+      const dokum = `kadrajda ${kadrajda}, kadraj dışı ${kadrajDisi}; pin ${say.pin}, nokta ${say.nokta}, listende ${say.listende}`;
+      if (eksik > 0) throw new Error(`listedeki ${kimlikler.length} önerinin ${eksik} tanesinin haritada işareti yok (${dokum}; ${domdaYok} tanesi DOM'da hiç yok)`);
+      if (kadrajda === 0) throw new Error(`listedeki ${kimlikler.length} önerinin hiçbiri kadrajda değil (${dokum})`);
+      return `liste ${kimlikler.length} öneri: ${dokum}; haritada kadrajdaki öneri işareti ${bicimi.size}`;
     });
     await k.adim('3-harita', 'Pine dokun → küçük kart', async () => {
       const kutu = await harita.boundingBox();

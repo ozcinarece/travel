@@ -120,7 +120,7 @@ describe('#1300 KK2 elle gezinince hap ve arama', () => {
 });
 
 describe('#1300 KK3 TalkBack', () => {
-  it('seçici açıkken harita ve liste sayfası gizli; perde "Kapat" düğmesi; kapanınca geri görünür', () => {
+  it('seçici açıkken harita ve liste sayfası gizli; perdeye dokununca kapanır, geri görünür', () => {
     render(<Ekran />);
     const harita = () => screen.getByLabelText(t('kesfet.v24.harita'), gizli);
     const sayfa = () => screen.getByTestId('v33-sayfa', gizli);
@@ -129,9 +129,8 @@ describe('#1300 KK3 TalkBack', () => {
     seciciAc();
     expect(harita().props.importantForAccessibility).toBe('no-hide-descendants');
     expect(sayfa().props.importantForAccessibility).toBe('no-hide-descendants');
+    // #1312 KK1: perde artık ekran okuyucuda düğme değil (`bolgeKucukleri1312`); dokunma kapatır.
     const perde = screen.getByTestId('v40-secici-perde', gizli);
-    expect(perde.props.accessibilityRole).toBe('button');
-    expect(perde.props.accessibilityLabel).toBe('Kapat');
     // iOS: sayfa modal kalır.
     expect(screen.UNSAFE_getByType(CekilenSayfa).props.accessibilityViewIsModal).toBe(true);
     fireEvent.press(perde);

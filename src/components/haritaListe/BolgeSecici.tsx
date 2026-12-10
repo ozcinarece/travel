@@ -88,7 +88,7 @@ function Cip({ id, kategori, baslik, secili, onPress }: { id: string; kategori?:
 
 /**
  * KK8a–c (kanvas `Harita_v40_BolgeSecici`): "Bölge seç" alt sayfası. Satıra dokununca seçilir (sayfa kapanır, harita bölgeye
- * yakınlaşır); ✕, perdeye dokunma ya da aşağı çekme kapatır.
+ * yakınlaşır); ✕, perdeye dokunma ya da aşağı çekme kapatır (#1312: perde ekran okuyucuda yok, orada ✕ tek "Kapat").
  * #1307: sayfa ekran düzeyinde bir `Modal`'da (`HareketliModal`, #921 hareketi): sekme çubuğu dahil bütün ekranın üstünde, ekranın
  * alt kenarına oturur (alt güvenli alan payı sayfanın içinde). Modal saydam; Gece %32 perdesi kanvastaki sırayla çizilir: ekranda
  * haritanın ve liste sayfasının üstünde, üst alanın (arama, açık hap, çipler) altında (`HaritaListe`), sekme çubuğunun da üstünde
@@ -116,9 +116,17 @@ export function BolgeSeciciSayfa({
     <HareketliModal visible={acik} onRequestClose={onKapat} statusBarTranslucent navigationBarTranslucent>
       <GestureHandlerRootView style={modalKokuStili}>
         <View style={s.kok} testID="v40-bolge-secici">
-          {/* #1300 KK3: perde TalkBack'te "Kapat" düğmesi (arka katmanlar `HaritaListe`'de gizli). #1307: rengi yok; perdenin
-              rengi ekranda ve sekme çubuğunda (üst alan perdenin üstünde kalsın diye). */}
-          <Pressable testID="v40-secici-perde" style={s.perde} onPress={onKapat} accessibilityRole="button" accessibilityLabel={t('kesfet.v40.kapat')} />
+          {/* #1307: rengi yok; perdenin rengi ekranda ve sekme çubuğunda (üst alan perdenin üstünde kalsın diye). #1312 KK1: perde
+              erişilebilirlik ağacında yok (TalkBack/VoiceOver tek "Kapat" okur: ✕); dokununca kapatma sürer, ekran okuyucuda kapatma
+              ✕, Android geri ve aşağı çekme. */}
+          <Pressable
+            testID="v40-secici-perde"
+            style={s.perde}
+            onPress={onKapat}
+            accessible={false}
+            importantForAccessibility="no"
+            accessibilityElementsHidden
+          />
           <CekilenSayfa onKapat={onKapat} style={[s.sayfa, { paddingBottom: alt }]} accessibilityViewIsModal>
             <View style={s.tutamak} />
             <View style={s.baslikSatir}>

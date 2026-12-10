@@ -53,7 +53,7 @@ import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from
 import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
-import { bolgeAdiPinleri, bolgeSeciciSatirlari, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40eCevir, v40Gorunumu, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
+import { bolgeAdiPinleri, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Gorunumu, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
 import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
@@ -510,7 +510,13 @@ export function HaritaListe(p: Props) {
   // öneri gizlenmez (ya ad + pin ya nokta). Ölçek yalnız zoom değişince değişir: kaydırmada yeniden hesap yok, pinler titremez
   // (KK12). Dokunulan Google yerinin işareti yerleşime girmez.
   const olcek = ayrismaOlcegi(bolge, pencere.width);
-  const yerlesim = useMemo(() => v40Yerlesim({ pinler: tumPinler, olcek, uzak: v40Uzak, seciliId }), [tumPinler, olcek, v40Uzak, seciliId]);
+  // #1285 KK9b (kanvas `Harita_v40_Kategori`): kategori seçiliyken zeminin Google yer etiketleri kapalı (`v40HaritaStili`); o
+  // kategorinin "Yakındaki diğer yerler" satırları (listede zaten çekilen; yeni istek yok) haritada gri pin, aynı sırada (liste =
+  // harita). Dokunulup kırmızı damlayla seçilen Google yeri gri pin olarak ikinci kez çizilmez. "Hepsi"de gri pin yok.
+  const digerSecili = googlePin ? (googleDokunus?.id ?? googleYer?.place_id ?? null) : null;
+  const digerPinleri = useMemo(() => v40DigerPinleri(digerSatirlari_, kategori, digerSecili), [digerSatirlari_, kategori, digerSecili]);
+  const yerlesimGirdisi = useMemo(() => (digerPinleri.length ? [...tumPinler, ...digerPinleri] : tumPinler), [tumPinler, digerPinleri]);
+  const yerlesim = useMemo(() => v40Yerlesim({ pinler: yerlesimGirdisi, olcek, uzak: v40Uzak, seciliId }), [yerlesimGirdisi, olcek, v40Uzak, seciliId]);
   const tumPinlerG = useMemo(() => [...yerlesim, ...(googlePin ? [googlePin] : [])], [yerlesim, googlePin]);
   // Başarım: görünen alanın dışındaki pinler (yarım ekran payla) çizilmez; seçili pin (ve #909 Google yeri) hep çizilir.
   // #965: aynı pinler görünür kaldıkça aynı dizi — harita kaydırılınca çakışma hesabı ve işaretçi planı yeniden kurulmaz.
@@ -562,6 +568,13 @@ export function HaritaListe(p: Props) {
   const pinBas = (pinId: string) => {
     // #909: Google yerinin kendi işaretine dokunmak kartı açık bırakır.
     if (googlePiniMi(pinId)) return;
+    // #1285 KK9b: gri Google pini — listedeki "diğer yerler" satırına dokunmakla aynı yol (küçük yer kartı; ad ve konum yalnız ekranda).
+    const digerId = digerPiniYeri(pinId);
+    if (digerId) {
+      const y = digerSatirlari_.find((x) => x.place_id === digerId);
+      if (y) yerBas(y.place_id, { ad: y.ad, konum: { lat: y.lat, lng: y.lng } });
+      return;
+    }
     setGoogleId(null);
     const bolgeId = pinBolgesi(pinId);
     if (bolgeId) {
@@ -1039,7 +1052,8 @@ export function HaritaListe(p: Props) {
           // Yer ekle'de seçili günün çizgisinin kanvas karşılığı yok (tasarım bekliyor).
           katmanlar={[{ ad: 'yerEkle', pinler }]}
           // #909 KK1: Google'ın yer ikonları ve adları görünür, dokunulabilir (yalnız `place_id` alınır, KK6); #964 KK7 okunur gri.
-          stil={p.haritadan ? 'haritadan' : undefined}
+          // #1285 KK9b: kategori seçiliyken Google'ın yer etiketleri kapalı (o kategorinin Google yerleri gri pin).
+          stil={v40HaritaStili(!!p.haritadan, kategori)}
           onYerBas={p.haritadan ? yerBas : undefined}
           seciliId={seciliId}
           odak={odak}
@@ -1283,6 +1297,18 @@ function KonumumDugmesi33({ onPress, izinYok, yukleniyor }: { onPress: () => voi
   );
 }
 
+/** "+ Ekle" / "Eklendi" çipinin normal içeriği (#1304 KK3: görünmez ölçüm kopyası da aynısını çizer). */
+function EkleCipIcerigi({ listede }: { listede: boolean }) {
+  return (
+    <>
+      <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={listede ? EKLENDI_METIN : renk.metin} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+        <Path d={listede ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 5v14M5 12h14'} />
+      </Svg>
+      <Text style={[s.kartCipMetin, { color: listede ? EKLENDI_METIN : renk.metin }]}>{t(listede ? 'kesfet.v33.eklendi' : 'kesfet.v33.ekle')}</Text>
+    </>
+  );
+}
+
 /**
  * #1285 KK10 (UX önerileri kanvası r52 `Harita_v40_Secili`, not `nHarita40`; #1057 `Harita_v39_Kart` kartının yerine): Google
  * tarzı yer kartı — tutamak; ad 21/800 + 32 pt ✕ dairesi (#F1F3F4); "kategori · ● En sevilen" 14 #5B6178 (En sevilen 800
@@ -1413,17 +1439,21 @@ function YerKarti33({ yer, kategori, uzaklik, yolReferansi = null, enSevilen = f
               if (!mesgul) setEkleGenisligi(e.nativeEvent.layout.width);
             }}
             style={({ pressed }) => [s.kartCip, s.kartEkle, listede && s.kartEklendi, mesgul && ekleGenisligi ? { minWidth: ekleGenisligi, justifyContent: 'center' } : null, pressed && { opacity: 0.85 }]}>
-            {mesgul ? (
-              <ActivityIndicator size="small" color={renk.metin} />
-            ) : (
-              <>
-                <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={listede ? EKLENDI_METIN : renk.metin} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d={listede ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 5v14M5 12h14'} />
-                </Svg>
-                <Text style={[s.kartCipMetin, { color: listede ? EKLENDI_METIN : renk.metin }]}>{t(listede ? 'kesfet.v33.eklendi' : 'kesfet.v33.ekle')}</Text>
-              </>
-            )}
+            {mesgul ? <ActivityIndicator size="small" color={renk.metin} /> : <EkleCipIcerigi listede={listede} />}
           </Pressable>
+          {mesgul && ekleGenisligi === null ? (
+            // #1304 KK3: çip ilk çizimde zaten meşgulse normal genişliği hiç ölçülmemiştir; normal içerik görünmez bir kopyada
+            // ölçülür (dokunulmaz, ekran okuyucuya kapalı), `minWidth` oradan gelir.
+            <View
+              testID="v33-kart-ekle-olcum"
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[s.kartCip, s.kartEkleOlcum]}
+              onLayout={(e) => setEkleGenisligi(e.nativeEvent.layout.width)}>
+              <EkleCipIcerigi listede={listede} />
+            </View>
+          ) : null}
           {konumlu ? (
             <KartCipi testID="v40-kart-yol" etiket={t('kesfet.v40.yolTarifiEtiket', { ad: yer.ad })} metin={t('kesfet.v40.yolTarifi')} yollar={YOL_TARIFI_IKONU} onPress={yolTarifi} />
           ) : null}
@@ -1682,4 +1712,6 @@ const s = StyleSheet.create({
   kartKapat: { width: 32, height: 32, borderRadius: 16, backgroundColor: haritaV40.kapatZemin, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   kartEkle: { backgroundColor: renk.vurgu },
   kartEklendi: { backgroundColor: renk.vurguZemin },
+  // #1304 KK3: ölçüm kopyası — çip sırasının başında, görünmez; yer kaplamaz.
+  kartEkleOlcum: { position: 'absolute', left: 0, top: 0, opacity: 0 },
 });

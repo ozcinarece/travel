@@ -1,6 +1,6 @@
 // #184 KK1 · KK4 (kanvas 26): sohbetin parçaları — tarih ayracı, balon (benim mesajım sağda Gece, diğerleri solda beyaz + avatar ve
 // ad; altında saat ve kendi mesajımda "okundu"), gri ortalı sistem satırı ("Mert Kurşunlu Külliyesi'ni 2. güne taşıdı · Geri al").
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/ui/Avatar';
@@ -44,9 +44,11 @@ type BalonProps = {
    * "· Geri al" ile aynı dil: 11 pt ikincil metin + kalın Gece eylem). Balonun Pressable'ının dışında, kendi düğmesi.
    */
   onTekrarDene?: () => void;
+  /** #1304 KK1: "Gönderilemedi" duyurusu mesaj başına bir kez (FlatList satırı yeniden mount edilince tekrar okunmaz). */
+  mesajId?: string;
 };
 
-export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, saat, okundu, ek, onUzunBas, onPress, ipucu, etiket, alt, onTekrarDene }: BalonProps) {
+export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, saat, okundu, ek, onUzunBas, onPress, ipucu, etiket, alt, onTekrarDene, mesajId }: BalonProps) {
   const metinVar = silindi || metin.trim().length > 0;
   const govde = (
     <View style={[s.sutun, { alignItems: benim ? 'flex-end' : 'flex-start' }]}>
@@ -81,7 +83,7 @@ export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, 
       )}
     </Pressable>
   );
-  const altIcerik = onTekrarDene ? <GonderilemediSatiri onTekrarDene={onTekrarDene} /> : alt;
+  const altIcerik = onTekrarDene ? <GonderilemediSatiri mesajId={mesajId} onTekrarDene={onTekrarDene} /> : alt;
   if (!altIcerik) return balon;
   // Görünüm aynı: saatin 4 px altında, balonla aynı hizada (diğerlerinde avatar 28 + 8 boşluk kadar içeride).
   return (
@@ -92,15 +94,30 @@ export function MesajBalonu({ benim, ad, avatarRenk, foto, ust, metin, silindi, 
   );
 }
 
+/**
+ * #1304 KK1: duyurusu yapılmış gönderilemeyen mesajlar. Satır kaydırılıp geri gelince (yeniden mount) aynı duyuru tekrarlanmaz;
+ * "Tekrar dene"ye basılınca kimlik düşer, yeniden gönderim de başarısız olursa bir kez daha duyurulur.
+ */
+const duyurulanlar = new Set<string>();
+
 /** #1291 KK1: "Gönderilemedi · Tekrar dene" — görününce ekran okuyucuya duyurulur (Android canlı bölge, iOS duyuru). */
-function GonderilemediSatiri({ onTekrarDene }: { onTekrarDene: () => void }) {
+function GonderilemediSatiri({ mesajId, onTekrarDene }: { mesajId?: string; onTekrarDene: () => void }) {
+  // #1304 KK1: bu mesaj daha önce duyurulmadıysa ilk görünüş; iki platformda da kümeye yazılır (Android'de canlı bölge yalnız ilk
+  // görünüşte "polite", yeniden mount edilen satırda "none"; iOS'ta duyuru yalnız ilk görünüşte).
+  const [ilk] = useState(() => mesajId === undefined || !duyurulanlar.has(mesajId));
   useEffect(() => {
+    if (!ilk) return;
+    if (mesajId !== undefined) duyurulanlar.add(mesajId);
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('sohbet.balonTekrarDeneEtiket'));
-  }, []);
+  }, [ilk, mesajId]);
+  const tekrarDene = () => {
+    if (mesajId !== undefined) duyurulanlar.delete(mesajId);
+    onTekrarDene();
+  };
   return (
-    <View testID="sohbet-gonderilemedi" style={s.hataSatir} accessibilityLiveRegion="polite">
+    <View testID="sohbet-gonderilemedi" style={s.hataSatir} accessibilityLiveRegion={ilk ? 'polite' : 'none'}>
       <Text style={s.saat}>{`${t('sohbet.balonGonderilemedi')} · `}</Text>
-      <Pressable testID="sohbet-tekrar-dene" accessibilityRole="button" accessibilityLabel={t('sohbet.balonTekrarDeneEtiket')} onPress={onTekrarDene} hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }}>
+      <Pressable testID="sohbet-tekrar-dene" accessibilityRole="button" accessibilityLabel={t('sohbet.balonTekrarDeneEtiket')} onPress={tekrarDene} hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }}>
         <Text style={[s.saat, s.geriAl]}>{t('sohbet.balonTekrarDene')}</Text>
       </Pressable>
     </View>

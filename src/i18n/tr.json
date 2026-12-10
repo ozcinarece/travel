@@ -369,7 +369,7 @@
       "not": "Kimlerin ne göreceğini Profil'den ayarlarsın."
     },
     "grup": {
-      "baslik": "Seyahattekiler · {n}",
+      "baslik": "Gezidekiler · {n}",
       "sen": "(sen)",
       "kurdu": "Kurdu",
       "mekanEkledi": "{n} mekan ekledi",
@@ -707,6 +707,7 @@
       "kapat": "Kapat",
       "secili": "Seçili",
       "cipler": "Kategoriler",
+      "googleYeriEtiket": "{ad}, yakındaki diğer yer",
       "secici": {
         "tum": "Tüm {il}",
         "merkez": "{il} Merkez",

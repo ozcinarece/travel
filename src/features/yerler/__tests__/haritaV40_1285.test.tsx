@@ -185,6 +185,8 @@ describe('#1285 KK4: ad önceliği, hiçbir şey üst üste binmez, yakınlaşt�
     const latRef = yerler[0].lat;
     const otel = v40eCevir(v24OtelPini('otel:1', { lat: 40.73, lng: 31.6 }, 'daire'));
     const pinler = [otel, ...yerler.map((y) => oneri(y, { enSevilen: y.no <= 40, listende: y.no % 37 === 0 }))];
+    const GIZLI_NOKTA_SINIRI: Record<number, number> = { 1600: 0.4, 6400: 0.05, 25_600: 0, 102_400: 0 };
+    const gizliOranlar: string[] = [];
     for (const olcek of [1600, 6400, 25_600, 102_400]) {
       const sonuc = v40Yerlesim({ pinler, olcek, uzak: false, seciliId: 'o:p11' });
       const kalabalik = new Set<string>();
@@ -214,7 +216,15 @@ describe('#1285 KK4: ad önceliği, hiçbir şey üst üste binmez, yakınlaşt�
         expect(n.konum).toEqual(ilk.get(id));
         expect(pinZ(n)).toBeLessThan(pinZ(bul(sonuc, 'otel:1')));
       }
+      // #1304 KK2: zorunlu adın altında kalan noktaların oranına yeniden sınır. #1291'den (kayma ≤ 20 pt) önce yalnız ölçek 1600'de ve
+      // en çok %5'ti; şimdi ölçülen: 1600 → 53/154 (%34), 6400 → 4/127 (%3), 25 600 ve 102 400 → 0. Sınır = ölçülen + pay.
+      const noktaSayisi = sonuc.filter((p) => p.v40Bicim === 'nokta').length;
+      const oran = noktaSayisi === 0 ? 0 : kalabalik.size / noktaSayisi;
+      gizliOranlar.push(`ölçek ${olcek}: ${kalabalik.size}/${noktaSayisi} = %${(oran * 100).toFixed(1)}`);
+      expect(oran).toBeLessThanOrEqual(GIZLI_NOKTA_SINIRI[olcek]);
     }
+    // Oran her koşuda yazdırılır (gerilerse PR'da görünsün).
+    console.log(`#1304 KK2 · zorunlu adın altında kalan noktalar\n${gizliOranlar.join('\n')}`);
   });
 
   it('yakınlaştıkça daha çok ad çıkar', () => {

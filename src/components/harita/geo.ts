@@ -685,6 +685,12 @@ export const V40 = {
   damla: { en: 38, boy: 50, basY: 18, glif: 16, glifUst: 9, adX: 22, adSatir: 16 },
   bolgeAdiSatir: 16,
   pay: 4,
+  // #1285 KK9b (kanvas `Harita_v40_Kategori` · `_PinDili` "Google'ın yeri"): gri Google pini 16 pt, 9 pt glif, ad 3 pt ötede
+  // (11/600); adı sığmayanın noktası 12 pt.
+  google: 16,
+  googleGlif: 9,
+  googleAdBosluk: 3,
+  googleNokta: 12,
 } as const;
 
 const V40_DAMLA_AD_HARF = 7.4;
@@ -701,6 +707,10 @@ export function v40Yaricap(p: Pick<HaritaPini, 'v40Bicim'>): number {
       return V40.otel / 2;
     case 'bolgeAdi':
       return 0;
+    case 'google':
+      return V40.google / 2;
+    case 'googleNokta':
+      return V40.googleNokta / 2;
     default:
       return V40.pin / 2;
   }
@@ -730,6 +740,11 @@ export function v40GovdeKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapM
   return { x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r };
 }
 
+/** Gövde ile ad arası (pt): öneri 4, gri Google pini 3 (kanvas). */
+export function v40AdBoslugu(p: Pick<HaritaPini, 'v40Bicim'>): number {
+  return p.v40Bicim === 'google' ? V40.googleAdBosluk : V40.adBosluk;
+}
+
 /** v40 pininin ad kutusu: dairenin sağında (ya da solunda) 4 pt ötede; seçili damlada başın hizasında, 22 pt sağda. */
 export function v40AdKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMetin' | 'ad'>, cx: number, cy: number, solda: boolean): { x1: number; y1: number; x2: number; y2: number } {
   if (p.secili) {
@@ -739,9 +754,10 @@ export function v40AdKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMeti
   }
   const w = daireAdGenisligi(p.ad ?? '');
   const r = v40Yaricap(p);
+  const b = v40AdBoslugu(p);
   const y1 = cy - V40.adSatir / 2;
   const y2 = cy + V40.adSatir / 2;
-  return solda ? { x1: cx - r - V40.adBosluk - w, y1, x2: cx - r - V40.adBosluk, y2 } : { x1: cx + r + V40.adBosluk, y1, x2: cx + r + V40.adBosluk + w, y2 };
+  return solda ? { x1: cx - r - b - w, y1, x2: cx - r - b, y2 } : { x1: cx + r + b, y1, x2: cx + r + b + w, y2 };
 }
 
 /** v40 işaretçisinin çapası: daire merkezi (ad sağda, solda ya da yok); seçili damlada ucu; bölge adında orta. */
@@ -752,10 +768,10 @@ export function v40Capasi(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMetin'
     const en = 2 * pay + V40.damla.en + (adEn ? V40.damla.adX - V40.damla.en / 2 + adEn : 0);
     return { x: (pay + V40.damla.en / 2) / en, y: (pay + V40.damla.boy) / (2 * pay + V40.damla.boy) };
   }
-  if (p.v40Bicim === 'bolgeAdi' || p.v40Bicim === 'nokta' || !p.ad || !adGorunur) return { x: 0.5, y: 0.5 };
+  if (p.v40Bicim === 'bolgeAdi' || p.v40Bicim === 'nokta' || p.v40Bicim === 'googleNokta' || !p.ad || !adGorunur) return { x: 0.5, y: 0.5 };
   const r = v40Yaricap(p);
   const w = daireAdGenisligi(p.ad);
-  const en = 2 * pay + 2 * r + V40.adBosluk + w;
+  const en = 2 * pay + 2 * r + v40AdBoslugu(p) + w;
   return { x: (p.adSolda ? en - pay - r : pay + r) / en, y: 0.5 };
 }
 
@@ -775,7 +791,7 @@ export function v40SeciliMerkezi(konum: Konum, p: Partial<Pick<HaritaPini, 'hapM
   return { lat: konum.lat + (k.ust / 2) * derecePx * Math.cos((konum.lat * Math.PI) / 180), lng: konum.lng + ((k.sag - k.sol) / 2) * derecePx };
 }
 
-/** v40 pininin çizim sırası (seçili ve konum çekirdekte): otel > listende > en sevilen > öneri > nokta > bölge adı. */
+/** v40 pininin çizim sırası (seçili ve konum çekirdekte): otel > listende > en sevilen > öneri > nokta > Google yeri > bölge adı. */
 export function v40Z(p: Pick<HaritaPini, 'v40Bicim' | 'enSevilen'>): number {
   switch (p.v40Bicim) {
     case 'otel':
@@ -784,6 +800,11 @@ export function v40Z(p: Pick<HaritaPini, 'v40Bicim' | 'enSevilen'>): number {
       return 1000;
     case 'nokta':
       return 100;
+    // #1285 KK9b: Google yerleri önerilerin (noktalar dahil) altında (kanvas `Harita_v40_Kategori`).
+    case 'google':
+      return 80;
+    case 'googleNokta':
+      return 70;
     case 'bolgeAdi':
       return 50;
     default:
