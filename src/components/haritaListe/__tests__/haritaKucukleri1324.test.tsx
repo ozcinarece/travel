@@ -73,7 +73,7 @@ describe('#1324 KK1 bölge seçici sayfa yüksekliği', () => {
 describe('#1324 KK2 gri pinin adı 11/600 ile ölçülür', () => {
   const G = (id: string, ad: string, lat: number, lng: number): DigerYer => ({ place_id: id, ad, lat, lng, primary_type: 'restaurant' });
   const AD = 'Deneme Pideci';
-  const [gri] = v40DigerPinleri([G('g1', AD, 40.7, 31.6)], 'yemek');
+  const [gri] = v40DigerPinleri([G('g1', AD, 40.7, 31.6)], true);
 
   it('ad kutusu 11/600 (6 pt/harf) — 12 pt adınkinden dar; görünüm, çapa ve çakışma kutusu aynı sayıyla', () => {
     const w = daireAdGenisligi(AD, 'gri');

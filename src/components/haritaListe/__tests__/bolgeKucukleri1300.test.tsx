@@ -126,10 +126,13 @@ describe('#1300 KK3 TalkBack · #1338 KK5 iOS', () => {
     const sayfa = () => screen.getByTestId('v33-sayfa', gizli);
     expect(harita().props.importantForAccessibility).toBe('auto');
     expect(sayfa().props.importantForAccessibility).toBe('auto');
+    // #1344 KK4: iOS'ta harita sarmalayıcısı da `accessibilityElementsHidden` ile gizlenir.
+    expect(harita().props.accessibilityElementsHidden).toBe(false);
     // #1338 KK5: iOS'ta sayfa sarmalayıcısı da `accessibilityElementsHidden` ile gizlenir (Android'deki gibi).
     expect(sayfa().props.accessibilityElementsHidden).toBe(false);
     seciciAc();
     expect(harita().props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(harita().props.accessibilityElementsHidden).toBe(true);
     expect(sayfa().props.importantForAccessibility).toBe('no-hide-descendants');
     expect(sayfa().props.accessibilityElementsHidden).toBe(true);
     // #1312 KK1: perde artık ekran okuyucuda düğme değil (`bolgeKucukleri1312`); dokunma kapatır.
@@ -138,6 +141,7 @@ describe('#1300 KK3 TalkBack · #1338 KK5 iOS', () => {
     expect(screen.UNSAFE_getByType(CekilenSayfa).props.accessibilityViewIsModal).toBe(true);
     fireEvent.press(perde);
     expect(harita().props.importantForAccessibility).toBe('auto');
+    expect(harita().props.accessibilityElementsHidden).toBe(false);
     expect(sayfa().props.importantForAccessibility).toBe('auto');
     expect(sayfa().props.accessibilityElementsHidden).toBe(false);
   });
