@@ -4,7 +4,7 @@
 // yerleşimi ve ad önceliği (KK3–KK4), uzakta bölge adları (KK5), listende / otel (KK6). Hepsi eldeki listeden ve kendi konum
 // verimizden; Google isteği yok, saklanan bir şey yok.
 import { v40BolgeAdiPini, v40GooglePini, v40OtelPini, v40Pini } from '@/components/harita/cekirdek/pinler';
-import { daireAdGenisligi, V40, v40AdKutusu, v40GovdeKutusu } from '@/components/harita/geo';
+import { daireAdGenisligi, V40, v40AdBoslugu, v40AdKutusu, v40GovdeKutusu, v40Yaricap } from '@/components/harita/geo';
 import { YAN_KENAR, type HaritaPini, type HaritaProps, type Konum } from '@/components/harita/tipler';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
@@ -384,17 +384,20 @@ export function bolgeKadrajNoktalari(noktalar: readonly Konum[]): Konum[] {
   ];
 }
 
-/** #1323: pin adının ekranın sağ kenarına en az uzaklığı (px). */
+/** #1323: pin adının ekranın kenarına en az uzaklığı (px). */
 export const KADRAJ_AD_KENARI = 16;
 
 /**
- * #1323: bölge kadrajının sağ payı (px). Öneri pininin adı dairenin sağında (`v40Capasi`): en doğudaki yerin adı ekrandan
- * taşmasın diye pay, bölgedeki en uzun adın kutusu kadar (kısa ad ≤ 18 harf) + dairenin yarısı + 4 pt + 16 pt kenar. En az
- * çekirdeğin 48 pt'si. Adı sığmayıp noktaya inen yer için de aynı pay (hangisinin nokta olacağı zoom'a bağlı).
+ * #1323: bölge kadrajının yan payı (px; solda ve sağda aynı). Öneri pininin adı dairenin sağında, sağa sığmazsa solunda
+ * (`v40Yerlesim` `adSolda`): kenardaki yerin adı ekrandan taşmasın diye pay, pinlerin çizdiği en uzun adın kutusu (`p.ad ??
+ * p.hapMetin`, kısa ad ≤ 18 harf) + dairenin yarıçapı + ad boşluğu + 16 pt kenar. En az çekirdeğin 48 pt'si. Adı sığmayıp
+ * noktaya inen yer için de aynı pay (hangisinin nokta olacağı zoom'a bağlı). İki yan eşit: bölgenin ortası kadrajın ortasında.
  */
-export function bolgeKadrajSagPayi(adlar: readonly string[]): number {
-  const enUzun = adlar.reduce((m, ad) => (ad.trim() ? Math.max(m, daireAdGenisligi(ad)) : m), 0);
-  return enUzun > 0 ? Math.max(YAN_KENAR, KADRAJ_AD_KENARI + V40.pin / 2 + V40.adBosluk + enUzun) : YAN_KENAR;
+export function bolgeKadrajAdPayi(pinler: readonly Pick<HaritaPini, 'ad' | 'hapMetin' | 'v40Bicim'>[]): number {
+  return pinler.reduce((m, p) => {
+    const ad = (p.ad ?? p.hapMetin ?? '').trim();
+    return ad ? Math.max(m, KADRAJ_AD_KENARI + v40Yaricap(p) + v40AdBoslugu(p) + daireAdGenisligi(ad)) : m;
+  }, YAN_KENAR);
 }
 
 /**

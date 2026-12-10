@@ -1,7 +1,7 @@
 // #907 KK1: tek harita çekirdeğinin kamera kuralları — programla kamera taşıma isteği, kadraja sığdırma ve kart açılınca
 // kameranın kartın üstüne kaydırılması. Ekranlar kamerayı yalnız bunlarla ister (süre ve geçiş `Harita.native`'de; #921).
 import { zoomDelta } from '../geo';
-import type { HaritaOdagi, HaritaSigdirma, Konum } from '../tipler';
+import { YAN_KENAR, type HaritaOdagi, type HaritaSigdirma, type Konum } from '../tipler';
 
 /**
  * Yeni kamera isteği: `sayac` her istekte bir artar (aynı konuma yeniden gidebilmek için). `yalnizKaydir`: zoom değişmez
@@ -18,6 +18,21 @@ export function odakIstegi(onceki: HaritaOdagi | undefined, konum: Konum, zoom: 
 export function kadraj(noktalar: readonly Konum[], ust: number, alt: number, yan?: { sol?: number; sag?: number }): HaritaSigdirma | undefined {
   if (noktalar.length === 0) return undefined;
   return { noktalar: [...noktalar], ust, alt, ...(yan?.sol !== undefined ? { sol: yan.sol } : {}), ...(yan?.sag !== undefined ? { sag: yan.sag } : {}) };
+}
+
+/** #1255: sığdırma alanı her eksende en az bu kadar (px) kalır (paylar çok büyükse kısılır). */
+export const EN_AZ_SIGDIRMA_ALANI = 80;
+
+/**
+ * #1323: sığdırmanın yan payları (px) — istekteki `sol` / `sag`, verilmeyen 48. Web ve native aynı kural: iki pay birlikte
+ * haritanın eninden `EN_AZ_SIGDIRMA_ALANI` px'i yiyorsa her biri `(en − 80) / 2`'ye kısılır (en az 48). En bilinmiyorsa aynen.
+ */
+export function yanPaylari(k: Pick<HaritaSigdirma, 'sol' | 'sag'>, en: number): { sol: number; sag: number } {
+  const sol = k.sol ?? YAN_KENAR;
+  const sag = k.sag ?? YAN_KENAR;
+  if (!(en > 0) || sol + sag <= en - EN_AZ_SIGDIRMA_ALANI) return { sol, sag };
+  const sinir = Math.max(YAN_KENAR, (en - EN_AZ_SIGDIRMA_ALANI) / 2);
+  return { sol: Math.min(sol, sinir), sag: Math.min(sag, sinir) };
 }
 
 /** Kadrajın içerik imzası: aynı noktalar ve paylar aynı imza (ekran yeniden çizilince harita yeniden kadrajlanmasın). */

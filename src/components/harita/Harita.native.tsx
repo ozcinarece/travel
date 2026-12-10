@@ -3,6 +3,7 @@ import { PixelRatio, StyleSheet, View, useWindowDimensions, type ImageRequireSou
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
 import { bolgeHesapla, enYakinPin, kuyrukNoktasiMi, kuyrukSahibi, kuyrukSahibiId, noktaninAltindakiHap, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { yanPaylari } from './cekirdek/kamera';
 import { googleYerleriAcik, haritaStili } from './haritaStili';
 
 import { isaretciErisimi } from '@/features/yerler/yerEkleV18';
@@ -18,7 +19,7 @@ import { IGNE_CAPA, IGNE_CAPA_34, PIN_IKONLARI } from './pinIkonlari';
 import { usePinGorselleri } from './pinOnYukleme';
 import { bacakEtiketPinleri, hapGlifAnahtari, rotaYuvaKatmanlari, yonOklari, yuvaSayisi } from './rota';
 import { dokunmaKaydet, isaretciSayilariniKaydet, secimSuresiKaydet, taniSayaclari } from './tani';
-import { YAN_KENAR, type GunHapi, type HaritaBolgesi, type HaritaCizgisi, type HaritaPini, type HaritaProps, type Konum } from './tipler';
+import type { GunHapi, HaritaBolgesi, HaritaCizgisi, HaritaPini, HaritaProps, Konum } from './tipler';
 import { yenidenKurulsunMu } from './yenidenKurulum';
 
 /** Rotası henüz gelmemiş kuş uçuşu: ince kesikli (10/8 dp; Android'de desen ekran pikseli → PixelRatio). #65: araba bacağı düz. */
@@ -119,8 +120,12 @@ export function Harita({
   // #55 §A5: noktaları sığdır — harita hazır olunca (fitToCoordinates; dolgu panel yüksekliğini zaten içerir).
   useEffect(() => {
     if (!sigdir || !hazir || sigdir.noktalar.length === 0) return;
-    // #1323: yan paylar istekten (Yer ekle bölge kadrajında sağda pin adına yer); verilmezse 48.
-    sigdirKamera(sigdir.noktalar, { top: sigdir.ust, right: sigdir.sag ?? YAN_KENAR, bottom: sigdir.alt, left: sigdir.sol ?? YAN_KENAR });
+    // #1323: yan paylar istekten (Yer ekle bölge kadrajında pin adlarına yer); verilmezse 48. Dar ekranda web ile aynı kuralla
+    // kısılır (`yanPaylari`; native harita ekran genişliğinde).
+    const { sol, sag } = yanPaylari(sigdir, ekran.width);
+    sigdirKamera(sigdir.noktalar, { top: sigdir.ust, right: sag, bottom: sigdir.alt, left: sol });
+    // Yalnız yeni istek ya da harita hazır olunca (ekran döndürülünce yeniden sığdırılmaz).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sigdir, hazir]);
 
   // #33 / #95: bacak süre hapları (her bacak) pin gibi çizilir; çakışma kuralına en düşük öncelikle girer; zoom < 13'te yok.

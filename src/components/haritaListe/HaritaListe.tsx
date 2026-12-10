@@ -53,7 +53,7 @@ import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from
 import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { onerilerdeKalanlar, V37_GLIFLER, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
-import { bolgeAdiPinleri, bolgeKadrajNoktalari, bolgeKadrajSagPayi, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Gorunumu, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
+import { bolgeAdiPinleri, bolgeKadrajAdPayi, bolgeKadrajNoktalari, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Gorunumu, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
 import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
@@ -389,7 +389,7 @@ export function HaritaListe(p: Props) {
   const v40Ust = !!ustIslev && !!ilAdi;
   const [seciciAcik, setSeciciAcik] = useState(false);
 
-  const sigdirAt = useCallback((noktalar: Konum[], yan?: { sag: number }) => {
+  const sigdirAt = useCallback((noktalar: Konum[], yan?: { sol: number; sag: number }) => {
     const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT, yan);
     if (k) setSigdirme(k);
   }, []);
@@ -407,9 +407,11 @@ export function HaritaListe(p: Props) {
       sigdirAt(acilisNoktalari(gecenler, ilMerkezi(yerler, p.merkez)));
       return;
     }
-    // #1323: bölge kadrajı bölgenin ortasına (yerlerin ortancası) ve sağda en uzun pin adına yer açarak; bütün yerler içeride.
-    const adlar = bolgedekiler(gecenler, bolgeler, id).map((y) => y.ad);
-    sigdirAt(bolgeKadrajNoktalari(noktalar), { sag: bolgeKadrajSagPayi(adlar) });
+    // #1323: bölge kadrajı bölgenin ortasına (yerlerin ortancası), iki yanda pinlerin çizdiği en uzun ada yer açarak; bütün
+    // yerler ve adları içeride.
+    // Ad ve biçim öneri pininin çizdiğiyle aynı (`v40OneriPini`: ad = satırın adı; listedeyse `listende`).
+    const pay = bolgeKadrajAdPayi(bolgedekiler(gecenler, bolgeler, id).map((y) => ({ ad: y.ad, v40Bicim: listede(y.place_id) ? ('listende' as const) : ('pin' as const) })));
+    sigdirAt(bolgeKadrajNoktalari(noktalar), { sol: pay, sag: pay });
   };
   // #908 KK5: bölge kümesine dokununca o bölgeye yakınlaşılır ve üstteki bölge hapı seçilir (hapa dokunmakla aynı).
   const kumeBas = (bolgeId: string) => {

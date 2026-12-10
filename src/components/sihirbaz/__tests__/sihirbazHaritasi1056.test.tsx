@@ -165,7 +165,7 @@ describe('#1056 KK2 · KK4: Bolu ile "Tüm Bolu" (gerçek il listesi)', () => {
     expect(new Set(veri.map((id) => ILCE.get(id)))).toEqual(new Set(['Göynük']));
     // #1323: kadraj bölgenin ortasında (yerlerin ortancası) iki köşe; bölgenin bütün yerleri içinde.
     const kose = mockHarita.son.sigdir!.noktalar;
-    const yerler = (listeVerisi() as { lat: number; lng: number }[]).map((y) => ({ lat: y.lat, lng: y.lng }));
+    const yerler = (listeVerisi() as unknown as { lat: number; lng: number }[]).map((y) => ({ lat: y.lat, lng: y.lng }));
     expect(kose).toEqual(bolgeKadrajNoktalari(yerler));
     const [g, k, b, d] = [Math.min(...kose.map((x) => x.lat)), Math.max(...kose.map((x) => x.lat)), Math.min(...kose.map((x) => x.lng)), Math.max(...kose.map((x) => x.lng))];
     for (const y of yerler) expect(y.lat >= g - 1e-9 && y.lat <= k + 1e-9 && y.lng >= b - 1e-9 && y.lng <= d + 1e-9).toBe(true);

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 import type { ComponentType } from 'react';
 
+import { yanPaylari } from '../cekirdek/kamera';
 import { sigdirmaKamerasi } from '../geo';
 import type { HaritaProps, HaritaSigdirma, Konum } from '../tipler';
 
@@ -63,13 +64,20 @@ describe('#1323 web sığdırması: yan paylar istekten', () => {
     expect((mockHarita.fitBounds.mock.calls[0] as unknown[])[1]).toEqual({ top: 144, bottom: 16, left: 48, right: 48 });
   });
 
-  it('dar kapta sağ pay kısılır: noktalar için en az 80 px kalır (en az 48)', () => {
+  it('dar kapta yan paylar kısılır (yanPaylari): ikisi birlikte enden 80 px\'i yemez, her biri en az 48', () => {
     mockGenislik.deger = 260;
-    render(<Harita merkez={NOKTALAR[0]} zoom={13} sigdir={ISTEK} />);
-    expect((mockHarita.fitBounds.mock.calls[0] as unknown[])[1]).toEqual({ top: 144, bottom: 16, left: 48, right: 260 - 48 - 80 });
+    render(<Harita merkez={NOKTALAR[0]} zoom={13} sigdir={{ ...ISTEK, sol: 162 }} />);
+    expect((mockHarita.fitBounds.mock.calls[0] as unknown[])[1]).toEqual({ top: 144, bottom: 16, left: 90, right: 90 });
     jest.clearAllMocks();
     mockGenislik.deger = 150;
     render(<Harita merkez={NOKTALAR[0]} zoom={13} sigdir={{ ...ISTEK }} />);
     expect((mockHarita.fitBounds.mock.calls[0] as unknown[])[1]).toEqual({ top: 144, bottom: 16, left: 48, right: 48 });
+  });
+
+  it('yanPaylari: sığıyorsa aynen; en bilinmiyorsa aynen', () => {
+    expect(yanPaylari({ sol: 100, sag: 120 }, 390)).toEqual({ sol: 100, sag: 120 });
+    expect(yanPaylari({}, 390)).toEqual({ sol: 48, sag: 48 });
+    expect(yanPaylari({ sol: 162, sag: 162 }, 0)).toEqual({ sol: 162, sag: 162 });
+    expect(yanPaylari({ sol: 162, sag: 162 }, 390)).toEqual({ sol: 155, sag: 155 });
   });
 });

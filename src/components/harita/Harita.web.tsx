@@ -15,7 +15,8 @@ import { dokunusuIletir } from './isaretciler';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
-import { YAN_KENAR, type HaritaBolgesi, type HaritaCizgisi, type HaritaOdagi, type HaritaPini, type HaritaProps, type HaritaSigdirma } from './tipler';
+import { EN_AZ_SIGDIRMA_ALANI, yanPaylari } from './cekirdek/kamera';
+import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaPini, HaritaProps, HaritaSigdirma } from './tipler';
 
 const anahtar = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY;
 /** #1057 ek Karar 3: web haritası kesirli zoomla (native gibi); animasyonsuz sığdırma (`sigdirmaKamerasi`) da yuvarlamaz. */
@@ -173,8 +174,6 @@ function ayniYerMerkezi(noktalar: { lat: number; lng: number }[]): { lat: number
   return { lat: (g + k) / 2, lng: (b + d) / 2 };
 }
 
-/** #1255: sığdırma alanı en az bu kadar yüksek kalır (alt sayfa çok yüksekse alt pay kısılır). */
-const EN_AZ_SIGDIRMA_ALANI = 80;
 
 /**
  * #55 §A5: noktaları sığdır (fitBounds, kenar boşluklarıyla).
@@ -208,11 +207,9 @@ function SigdirGit({ sigdir, alt, olculdu, odak, elle, programli }: { sigdir?: H
     // `fitBounds` sıfır genişlikli sınırda en yakın zooma atlardı). #1287 KK2: birkaç metre farkla (sınır kutusu lat ve lng'de
     // `AYNI_YER_DERECE`'den dar) da aynı yol; yoksa `fitBounds` ~20-21 zooma atlar. Merkez sınır kutusunun ortası.
     const tekNokta = ayniYerMerkezi(sigdir.noktalar);
-    // #1323: yan paylar istekten (Yer ekle bölge kadrajında sağda pin adına yer); verilmezse 48. Alan en az
-    // `EN_AZ_SIGDIRMA_ALANI` px kalır (dar kapta sağ pay kısılır).
-    const en = kap.clientWidth;
-    const sol = sigdir.sol ?? YAN_KENAR;
-    const sag = en > 0 ? Math.min(sigdir.sag ?? YAN_KENAR, Math.max(YAN_KENAR, en - sol - EN_AZ_SIGDIRMA_ALANI)) : (sigdir.sag ?? YAN_KENAR);
+    // #1323: yan paylar istekten (Yer ekle bölge kadrajında pin adlarına yer); verilmezse 48. Dar kapta kısılır (`yanPaylari`,
+    // native ile aynı kural).
+    const { sol, sag } = yanPaylari(sigdir, kap.clientWidth);
     // #1301 KK1: bu sığdırma programlı; kımıldamamış tekerlek başlangıcı elle saymasın. #1309 KK3: kamerayı oynatan çağrıdan hemen
     // önce, bütün erken dönüşlerden (istek yok, nokta yok, aynı istek oturdu / arada odak ya da elle hareket) ve pay hesabından
     // sonra: kamera oynamayan yolda bekleyen başlangıç bırakılmaz. NaN ya da sonsuz pay erken dönmez (0 sayılır), kamera yine oynar.
