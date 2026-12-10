@@ -74,7 +74,7 @@ import { eklenenleriSabitle, yakindaAdaylari, type YakinAday } from '@/features/
 import { ilEslesmesi, kategoriAdi, useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { bacakSecimi, bilinenYurumeSn, hapCifti, hapPinId, seciciBasligi, seciciSecenekleri } from '@/features/program/bacakSecimi';
 import { kartListesi, odakKarti, type DurakKarti } from '@/features/program/durakKarti';
-import { geriKalmaHesapla, kaydirmaYazimi } from '@/features/program/geriKalma';
+import { geriKalmaHesapla, kaydirmaYazimi, planGeriBandi } from '@/features/program/geriKalma';
 import { gunHapiVerisi, pinDokunusu } from '@/features/program/gunHapi';
 import { gunSigdirmasi, konumCizgisiYolu, konumYolu, programCizgileri, programPinleri, yolCizgisiAlinamadi, yolUzunluguM } from '@/features/program/haritaVerisi';
 import { gizliyleSiradakiId, gunIlerlemesi, gunIlerlemesiEtiketi } from '@/features/program/geziKarti';
@@ -116,8 +116,6 @@ import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 const YURUME_YARICAPI_M = 1500;
 /** #140 KK2: sürükleme kaydı sonrası başlıkta "Kaydedildi ✓" bu kadar kalır. */
 const KAYDEDILDI_MS = 4000;
-/** #140 KK10: bu kadar ve üstü gecikmede "Saatleri kaydır" önerilir. */
-const GERIDEYIZ_ESIGI_DK = 10;
 /** #1088 KK1: sabit "+ Durak ekle"nin gövdeden aldığı yer — üst 8 + düğme 52 (`TuruncuDugme`) + alt menüyle 12. */
 const DURAK_EKLE_PAYI = 8 + 52 + 12;
 /** #1088 KK1: düğme altta sabitken listenin en az yüksekliği (bir durak satırı + bacak). */
@@ -1543,15 +1541,16 @@ function ProgramSekmesi({
       </>
     );
 
-  // #140 KK10: gezi modunda başlığın altında (#871: gün kartları gezi modunda yok) "Plana göre 15 dk gerideyiz · Saatleri kaydır" (≥ 10 dk); buradayken az
-  // gecikmede yalnız bilgi ("· sorun yok").
+  // #140 KK10: gezi modunda başlığın altında (#871: gün kartları gezi modunda yok) "Plana göre 16 dk gerideyiz · Saatleri kaydır";
+  // #629 KK1: eşik Gezi sayfasıyla aynı (> 15 dk, `gecikmeBandiGorunur`). Buradayken az gecikmede yalnız bilgi ("· sorun yok").
+  const geriBandiTuru = planGeriBandi(geriKalma);
   const geriBandi =
-    geriKalma && (geriKalma.dk >= GERIDEYIZ_ESIGI_DK || geriKalma.burada) ? (
-      <View style={s.geriBant}>
+    geriKalma && geriBandiTuru ? (
+      <View style={s.geriBant} testID="plan-geri-bandi">
         <Text style={s.geriMetin} numberOfLines={1}>
-          {geriKalma.dk >= GERIDEYIZ_ESIGI_DK ? t('program.gerideyiz', { dk: geriKalma.dk }) : t('program.gerideyizSorunYok', { dk: geriKalma.dk })}
+          {geriBandiTuru === 'kaydir' ? t('program.gerideyiz', { dk: geriKalma.dk }) : t('program.gerideyizSorunYok', { dk: geriKalma.dk })}
         </Text>
-        {geriKalma.dk >= GERIDEYIZ_ESIGI_DK ? (
+        {geriBandiTuru === 'kaydir' ? (
           <Pressable accessibilityRole="button" onPress={saatleriKaydir} style={({ pressed }) => [s.geriDugme, pressed && { opacity: 0.85 }]}>
             <Text style={s.geriDugmeMetin}>{t('program.saatleriKaydir')}</Text>
           </Pressable>
@@ -1834,7 +1833,7 @@ function ProgramSekmesi({
   const cekmeceGezdim = () => {
     if (!cekmeceKart) return;
     cekmeceyiKapat();
-    guvenli(() => durakGuncelle.mutateAsync(gezdimEylemi(cekmeceKart, { an: new Date(), benId: session?.user.id ?? null }).yazim));
+    guvenli(() => durakGuncelle.mutateAsync({ ...gezdimEylemi(cekmeceKart, { an: new Date(), benId: session?.user.id ?? null }).yazim, iyimser: true }));
   };
   const cekmeceAtla = () => {
     if (!cekmeceKart) return;

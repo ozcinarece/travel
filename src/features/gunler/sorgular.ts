@@ -75,10 +75,11 @@ export function useDuragaAta(seyahatId: string) {
       gunVerilen.add(order_key);
       verilen.current.set(gunId, gunVerilen);
       if (mevcut) {
-        // Gün değişince varış/tamamlanma sıfırlanır (#43).
+        // Gün değişince varış/tamamlanma sıfırlanır (#43). #629 KK5: atlanmış durak başka güne taşınınca orada atlanmış görünmez.
+        const gunDegisti = mevcut.day_id !== gunId;
         const { error } = await supabase
           .from('stops')
-          .update({ day_id: gunId, order_key, arrived_at: null, arrived_by: null, completed_at: null, completed_by: null, auto_completed: false })
+          .update({ day_id: gunId, order_key, arrived_at: null, arrived_by: null, completed_at: null, completed_by: null, auto_completed: false, ...(gunDegisti ? { skipped: false } : {}) })
           .eq('id', mevcut.id);
         if (error) throw error;
         return { order_key };

@@ -599,7 +599,8 @@ function GeziSayfasi({ seyahat, gunler, duraklar, mekanlar, konaklamalar, katild
   const gezdimKarari = (k: DurakKarti) => gezdimEylemi(k, { an: new Date(), benId });
   const gezdim = (k: DurakKarti) => {
     cekmeceyiKapat();
-    durakGuncelle.mutate(gezdimKarari(k).yazim, { onError: kaydedilemedi });
+    // #629 KK6: iyimser — satır hemen gezildi görünür; hata olursa geri döner ve bildirim çıkar.
+    durakGuncelle.mutate({ ...gezdimKarari(k).yazim, iyimser: true }, { onError: kaydedilemedi });
   };
   const atla = (k: DurakKarti) => {
     cekmeceyiKapat();

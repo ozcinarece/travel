@@ -296,10 +296,13 @@ export function GecikmeBandi({ metin, onKaydir, pasif }: { metin: string; onKayd
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('durakCekmecesi.saatleriKaydir')}
+        // #629 KK4: çevrimdışıyken pasif düğme nedenini söyler.
+        accessibilityHint={pasif ? t('durakCekmecesi.saatleriKaydirCevrimdisi') : undefined}
         accessibilityState={{ disabled: !!pasif }}
         disabled={pasif}
         onPress={onKaydir}
-        style={({ pressed }) => [s.gecikmeDugme, pasif && s.pasif, pressed && { opacity: 0.7 }]}>
+        style={({ pressed }) => [s.gecikmeDugme, pasif && s.pasif, pressed && { opacity: 0.7 }]}
+        testID="gecikme-kaydir">
         <Text style={s.gecikmeDugmeMetin}>{t('durakCekmecesi.saatleriKaydir')}</Text>
       </Pressable>
     </View>

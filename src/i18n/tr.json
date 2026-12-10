@@ -1415,6 +1415,7 @@
     "satirIpucu": "Durak seçeneklerini açar",
     "gerideyiz": "{dk} dk gerideyiz",
     "saatleriKaydir": "Saatleri kaydır",
+    "saatleriKaydirCevrimdisi": "Bağlantı yokken saatler kaydırılamaz",
     "plandaVarirsin": "Planda {plan} · şimdi {simdi} varırsın"
   },
   "konumIzni": {
@@ -1466,9 +1467,6 @@
     "otel": "Otel",
     "bugun": "Bugün",
     "bugunTema": "Bugün · {tema}",
-    "atla": "Atla",
-    "baskaGune": "Başka güne al",
-    "hangiGune": "Hangi güne alalım?",
     "adlandir": "Yeniden adlandır",
     "seyahatAdi": "Seyahatin adı",
     "kaydet": "Kaydet",
