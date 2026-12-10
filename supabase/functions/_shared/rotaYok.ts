@@ -102,3 +102,51 @@ export function kusUcusuM(a: { lat: number; lng: number }, b: { lat: number; lng
 export function arabaKesin(a: { lat: number; lng: number }, b: { lat: number; lng: number }): boolean {
   return kusUcusuM(a, b) > KESIN_ARABA_KUS_UCUSU_M;
 }
+
+/** route-legs PRD §5.1 (#33): bu süreyi aşan yürüyüş bacağının araba yolu da alınır. */
+export const TAKSI_ESIGI_SN = 40 * 60;
+
+export type PlanBacagi = { cift: string; from: { lat: number; lng: number }; to: { lat: number; lng: number } };
+
+export type RotaIstekPlani = {
+  /** #246 KK2: önceden, tek seferde sayılan Google isteği (eksik yürüyüş + gerekeceği belli araba yolu). */
+  onceden: number;
+  /** #1321: yürüyüşle aynı anda istenecek, AYRICA sayılacak araba yolları (yürüyüşü kuş uçuşuyla kesin 40 dk üstü). */
+  kesinAraba: string[];
+  /** Araba yolu `onceden` içinde sayıldı (istendi ya da seçili). */
+  onceSayildi: (cift: string) => boolean;
+};
+
+/**
+ * route-legs istek planı (saf; Jest sınar). Hangi istek önceden sayılır, hangi araba yolu yürüyüşle aynı anda istenir:
+ * - rota yok bacak: yalnız araba seçili ve araba yolu önbellekte yoksa 1 (#1025 KK5);
+ * - bilinmeyen bacak: yürüyüş 1, araba istendi ya da seçiliyse +1 (yürüyüşle aynı anda);
+ * - bilinen bacak: araba gerekip önbellekte yoksa 1;
+ * - #1321: bilinmeyen, araba yolu önceden sayılmamış ve `arabaKesin` bacak `kesinAraba`ya girer (ayrı sayılır; sığarsa
+ *   yürüyüşle aynı anda, sığmazsa eskisi gibi yürüyüşten sonra).
+ */
+export function rotaIstekPlani<S extends OnbellekSatiri>(
+  bacaklar: PlanBacagi[],
+  o: { bilinen: Map<string, S>; rotaYokSatirlari: Map<string, S>; arabaSecili: Set<string>; aracIstendi: boolean },
+): RotaIstekPlani {
+  const onceSayildi = (cift: string) => o.aracIstendi || o.arabaSecili.has(cift);
+  let onceden = 0;
+  const kesinAraba: string[] = [];
+  for (const b of bacaklar) {
+    if (o.rotaYokSatirlari.has(b.cift)) {
+      if (rotaYokArabaSorulacak(o.rotaYokSatirlari.get(b.cift), o.arabaSecili.has(b.cift))) onceden += 1;
+      continue;
+    }
+    const s = o.bilinen.get(b.cift);
+    if (!s) {
+      onceden += 1 + (onceSayildi(b.cift) ? 1 : 0);
+      if (!onceSayildi(b.cift) && arabaKesin(b.from, b.to)) kesinAraba.push(b.cift);
+    } else if ((s.seconds > TAKSI_ESIGI_SN || onceSayildi(b.cift)) && !s.drive_polyline) onceden += 1;
+  }
+  return { onceden, kesinAraba, onceSayildi };
+}
+
+/** #1321: bu bacağın araba yolu yürüyüşle aynı anda istenir mi (`paralel`: `kesinAraba` sayımı sığdı). */
+export function arabaHemenMi(plan: RotaIstekPlani, cift: string, paralel: boolean): boolean {
+  return plan.onceSayildi(cift) || (paralel && plan.kesinAraba.includes(cift));
+}
