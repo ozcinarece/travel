@@ -1,10 +1,13 @@
 // #1151 KK1–KK3 (Yer ekle): konumu boş il satırının adına dokununca konum "+ Ekle" ile aynı yardımcıdan (`ilYeriKonumu`) çözülür
 // ve mekan paneli açılır; satır başına en çok 1 places-light isteği, ikinci dokunuş önbellekten; çözülemezse mevcut satır
 // hatası. Düzen #902 testiyle aynı (yerEkle902.test.tsx); kimlikler, adlar ve konumlar uydurma (Google verisi yok).
+// #1360: panel açma düşerse satırda "Açılamadı." ve "Tekrar dene" paneli yeniden açar (eklemez); ekleme düştüyse bugünkü gibi
+// yeniden ekler; çözüm sürerken bir kez "Açılıyor" duyurusu; Tekrar dene önbellekteki yer için istek atmaz.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { kesfetDurumunuSifirla } from '@/features/yerler/kesfetDurumu';
@@ -248,12 +251,13 @@ describe('#1151 Yer ekle: konumsuz il satırının adına dokunuş', () => {
     expect(lightIstekleri('ChIJ-il-2')).toHaveLength(1);
   });
 
-  it('KK2: çözülemezse panel açılmaz, mevcut satır hatası ("Eklenemedi." + Tekrar dene)', async () => {
+  it('KK2: çözülemezse panel açılmaz, satır hatası (#1360 KK1: "Açılamadı." + Tekrar dene)', async () => {
     mockLightHatasi = { message: 'Edge Function returned a non-2xx status code', context: { status: 502 } };
     ciz();
     await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
     adinaDokun(2);
-    expect(await within(satir(2)).findByText(t('kesfet.v24.satirHata'))).toBeTruthy();
+    expect(await within(satir(2)).findByText(t('kesfet.v24.satirAcilamadi'))).toBeTruthy();
+    expect(within(satir(2)).queryByText(t('kesfet.v24.satirHata'))).toBeNull();
     expect(within(satir(2)).getByText(t('ekleme.tekrarDene'))).toBeTruthy();
     expect(screen.queryByTestId('mekan-paneli')).toBeNull();
     // Panel için yalnız tek konum isteği (IDs Only yok).
@@ -319,5 +323,73 @@ describe('#1151 öz-inceleme: geç çözülen satır yeni paneli ezmez', () => {
     });
     await waitFor(() => expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBeFalsy());
     expect(screen.queryByTestId('mekan-paneli')).toBeNull();
+  });
+});
+
+describe('#1360 Yer ekle: satır hatası düşen eylemi tutar', () => {
+  const tekrarDene = (n: number) => fireEvent.press(within(satir(n)).getByText(t('ekleme.tekrarDene')));
+  const GOOGLE_502 = { message: 'Edge Function returned a non-2xx status code', context: { status: 502 } };
+
+  it('KK1 · KK2 · KK5: panel açma düşerse "Açılamadı."; Tekrar dene paneli açar, listeye eklemez; deneme başına tek istek', async () => {
+    mockLightHatasi = GOOGLE_502;
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    adinaDokun(2);
+    expect(await within(satir(2)).findByText(t('kesfet.v24.satirAcilamadi'))).toBeTruthy();
+    expect(lightIstekleri('ChIJ-il-2')).toHaveLength(1);
+    // Ekran okuyucunun "Tekrar dene" eylemi de ekleme değil (satırın + Ekle eylemi olağan etiketiyle).
+    expect(satir(2).props.accessibilityActions.map((a: { label: string }) => a.label)).not.toContain(t('ekleme.tekrarDene'));
+    mockLightHatasi = null;
+    mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+    tekrarDene(2);
+    expect(await screen.findByTestId('mekan-paneli')).toHaveTextContent('ChIJ-il-2|40.7|31.5|park');
+    await waitFor(() => expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBeFalsy());
+    expect(mockEklenen).toHaveLength(0);
+    expect(within(satir(2)).queryByText(t('kesfet.v24.satirAcilamadi'))).toBeNull();
+    // KK5: deneme başına en çok 1 places-light (ilk düşen + Tekrar dene); IDs Only yok.
+    expect(lightIstekleri('ChIJ-il-2')).toHaveLength(2);
+    expect(mockCagrilar.some((c) => c.ad === 'places-autocomplete')).toBe(false);
+    // Önbellekteki yer: panel kapatılıp yeniden açılınca istek gitmez.
+    fireEvent.press(screen.getByTestId('mekan-paneli'));
+    adinaDokun(2);
+    await screen.findByTestId('mekan-paneli');
+    expect(lightIstekleri('ChIJ-il-2')).toHaveLength(2);
+  });
+
+  it('KK2 · KK5: ekleme düşerse "Eklenemedi."; Tekrar dene bugünkü gibi ekler, panel açmaz; önbellekteki yer için istek yok', async () => {
+    mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+    mockEkleme.hata = { code: 'XX000', message: 'iç hata ayrıntısı' };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    fireEvent.press(ekleDugmesi('Yayla Yolu'));
+    expect(await within(satir(2)).findByText(t('kesfet.v24.satirHata'))).toBeTruthy();
+    expect(lightIstekleri('ChIJ-il-2')).toHaveLength(1);
+    mockEkleme.hata = null;
+    tekrarDene(2);
+    await waitFor(() => expect(mockEklenen).toEqual([expect.objectContaining({ place_id: 'ChIJ-il-2', lat: 40.7, lng: 31.5 })]));
+    expect(screen.queryByTestId('mekan-paneli')).toBeNull();
+    expect(lightIstekleri('ChIJ-il-2')).toHaveLength(1);
+  });
+
+  it('KK3: çözüm sürerken bir kez "Açılıyor" duyurulur; konumlu satırda (çözüm yok) duyuru yok', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    // Kurulumdaki ortak sahte işlev önceki testlerin duyurularını tutabilir.
+    duyur.mockClear();
+    try {
+      mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+      ciz();
+      await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+      const aciliyor = () => duyur.mock.calls.filter((c) => c[0] === t('kesfet.v24.satirAciliyor')).length;
+      adinaDokun(1);
+      await screen.findByTestId('mekan-paneli');
+      expect(aciliyor()).toBe(0);
+      fireEvent.press(screen.getByTestId('mekan-paneli'));
+      adinaDokun(2);
+      await screen.findByTestId('mekan-paneli');
+      await waitFor(() => expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBeFalsy());
+      expect(aciliyor()).toBe(1);
+    } finally {
+      duyur.mockRestore();
+    }
   });
 });

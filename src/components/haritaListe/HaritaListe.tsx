@@ -63,6 +63,7 @@ import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi,
 import { basliktaDokun, geriTusu33, klavyeAcilincaHal, komsuHal, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
+import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { yonelmeEkli } from '@/lib/ek';
 import { erisimOdagi } from '@/lib/erisimOdagi';
 import { yolTarifiHedefi } from '@/lib/konum';
@@ -96,6 +97,9 @@ export type HaritaListeYeri = V24Yer & {
   /** #1285 KK14 (Ürün 1. madde): onaylı fotoğrafın atfı; yer kartı şeridinin altında. Atıfsız fotoğraf gösterilmez. */
   foto_atif?: KapakAtfiTuru | null;
 };
+
+/** #1360 KK2: il satırında düşen eylem — `ekle` (+ Ekle) ya da `ac` (adına dokunuşla mekan paneli). */
+export type SatirEylemi = 'ekle' | 'ac';
 
 type Props = {
   /** Bütün yerler (il listesi `sira` sırasıyla ya da KK10'da Google önerileri); `no` liste numarası. */
@@ -154,9 +158,16 @@ type Props = {
    * seçili günde olmayan yerde "{ad}, listende. {n}. güne eklemek için dokun.").
    * #902 KK3: `hata` — ekleme düştüyse satırda kısa hata ve "Tekrar dene" (mevcut `EklemeDurumSatiri` deseni; dokunuş
    * `onDegistir` ile aynı denemeyi yineler).
+   * #1360 KK2: `hataEylemi` — düşen eylem. `'ac'` (adına dokunuşla panel açma) ise "Tekrar dene" paneli yeniden açmayı dener
+   * (`onAc`; yeri listeye eklemez); verilmezse ya da `'ekle'` ise bugünkü gibi `onDegistir`.
    */
-  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null; hata?: string | null };
+  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null; hata?: string | null; hataEylemi?: SatirEylemi };
   onDegistir: (y: HaritaListeYeri) => void;
+  /**
+   * #1360 KK3: ekran okuyucuya bir kez okunacak kısa durum (ör. konumsuz il satırının adına dokunuştan sonra çözüm sürerken
+   * "Açılıyor"). Native'de `useOlayDuyurusu`, web'de görünmez `aria-live` bölgesi; görsel bir şey çizilmez.
+   */
+  duyuru?: string | null;
   /** Yer kartındaki "Ayrıntı"ya dokununca ya da kart yukarı çekilince mekan paneli (mevcut; #964 KK5). */
   onAc: (y: HaritaListeYeri) => void;
   /** Önerilerin dışındaki pinler (otel, arama sonucu) — pin biçimine göre. #964 KK4: listedeki yerler gizli. */
@@ -804,6 +815,7 @@ export function HaritaListe(p: Props) {
           bekliyor={d?.bekliyor ?? false}
           ekleEtiketi={d?.etiket ?? null}
           hata={d?.hata ?? null}
+          hataEylemi={d?.hataEylemi ?? 'ekle'}
           vurgulu={vurgu === item.place_id}
           enSevilen={enSevilenIdleri.has(item.place_id)}
           onPress={satirBas}
@@ -1086,6 +1098,9 @@ export function HaritaListe(p: Props) {
   useSekmePerdesi(seciciPerdesi);
   // Kadraj yüzen üst alanın (arama + bölge hapları) altına: ölçülen yükseklik üst paya eklenir (ölçü yoksa istek olduğu gibi).
   const haritaSigdirme = useMemo(() => (sigdirme && ustH > 0 ? { ...sigdirme, ust: sigdirme.ust + ustH } : sigdirme), [sigdirme, ustH]);
+  // #1360 KK3: ekranın kısa durumu bir kez duyurulur (native); web'de aşağıdaki görünmez canlı bölge okur (#403 kalıbı).
+  const duyuru = p.duyuru ?? null;
+  useOlayDuyurusu(duyuru);
 
   return (
     <View
@@ -1205,6 +1220,12 @@ export function HaritaListe(p: Props) {
       {v40Ust ? <SolanPerde renk={seciciPerdesi} style={s.seciciPerdesi} testID="v40-secici-ekran-perdesi" onKapandi={perdeKapandi} /> : null}
       {v40Ust && seciciSatirlari ? (
         <BolgeSeciciSayfa acik={seciciAcik} tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={elle ? null : seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
+      ) : null}
+      {/* #1360 KK3: yalnız web — bölge hep yerinde (içerik değişince okunur), görünmez (1 pt, kırpılmış); kanvasa çizim eklemez. */}
+      {Platform.OS === 'web' ? (
+        <Text testID="harita-liste-duyuru" style={s.gizliDuyuru} {...webCanliBolge}>
+          {duyuru ?? ''}
+        </Text>
       ) : null}
     </View>
   );
@@ -1442,15 +1463,15 @@ function YerKarti33({ yer, kategori, uzaklik, yolReferansi = null, enSevilen = f
   const yazarBaglantisi = googleYazarBaglantisi(yazar, tam.data?.fotolar?.[0]?.yazar_uri);
   const atifSatiri = yazar ? (
     <View testID="v39-kart-foto-atif" style={s.kartFotoAtifSatir}>
-      <Text testID="v39-kart-foto-atif-yazar" style={[s.kartFotoAtifMetin, s.kartFotoAtifYazar]} numberOfLines={1} ellipsizeMode="tail">
+      <Text testID="v39-kart-foto-atif-yazar" style={[s.kartFotoAtifMetin, onayli && s.kartFotoAtifMetinOnayli, s.kartFotoAtifYazar]} numberOfLines={1} ellipsizeMode="tail">
         {t('kapak.atif', { yazar })}
       </Text>
-      <Text testID="v39-kart-foto-atif-google" style={s.kartFotoAtifMetin} numberOfLines={1}>
+      <Text testID="v39-kart-foto-atif-google" style={[s.kartFotoAtifMetin, onayli && s.kartFotoAtifMetinOnayli]} numberOfLines={1}>
         {` ${t('kapak.atifGoogle')}`}
       </Text>
     </View>
   ) : (
-    <Text testID="v39-kart-foto-atif" style={s.kartFotoAtifMetin} numberOfLines={1}>
+    <Text testID="v39-kart-foto-atif" style={[s.kartFotoAtifMetin, onayli && s.kartFotoAtifMetinOnayli]} numberOfLines={1}>
       {t('kapak.atifGoogleYazarsiz')}
     </Text>
   );
@@ -1620,10 +1641,10 @@ function YerKarti33({ yer, kategori, uzaklik, yolReferansi = null, enSevilen = f
 
 /**
  * #1285 KK14: iki atıf satırı 2 pt arayla üst üste; dokunma alanları (44 pt) birbirinin üstüne binmesin diye onaylı satırın payı
- * yukarıda (şeridin dokunulmayan karelerine), Google satırınınki aşağıda (dokunulmayan "neden" cümlesine): 23 + 21 (12/16 satır, 2 + 2 dolgu, 1 çizgi) ve 1 + 14 + 29 (11/14 satır).
+ * yukarıda (şeridin dokunulmayan karelerine), Google satırınınki aşağıda (dokunulmayan "neden" cümlesine): 23 + 21 (12/16 satır, 2 + 2 dolgu, 1 çizgi) ve 1 + 16 + 27 (#1360 KK4: 12/16 satır).
  */
 const KART_ONAYLI_ATIF_PAYI_USTTE = { top: 23, bottom: 1 };
-const KART_GOOGLE_ATIF_PAYI_ALTTA = { top: 1, bottom: 29, left: 8, right: 8 };
+const KART_GOOGLE_ATIF_PAYI_ALTTA = { top: 1, bottom: 27, left: 8, right: 8 };
 
 /** Kanvas `Harita_v40_Secili` çip ikonları (24 × 24, 2,6 çizgi). */
 const YOL_TARIFI_IKONU = ['M12 3l8 8-8 8-8-8z', 'M10 13v-2h4l-1.5-1.5M14 11l-1.5 1.5'];
@@ -1668,6 +1689,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
   bekliyor,
   ekleEtiketi,
   hata,
+  hataEylemi = 'ekle',
   vurgulu,
   enSevilen = false,
   onPress: onPressYer,
@@ -1682,6 +1704,8 @@ export const YerSatiri24 = memo(function YerSatiri24({
   ekleEtiketi?: string | null;
   /** #902 KK3: ekleme hatası (kısa metin); varken satırda "Tekrar dene". */
   hata?: string | null;
+  /** #1360 KK2: düşen eylem; `'ac'` ise "Tekrar dene" paneli yeniden açar (`onAc`), eklemez. */
+  hataEylemi?: SatirEylemi;
   vurgulu: boolean;
   /** #1285 KK9: il listesinde en üst sıralarda — adın yanında "● En sevilen". */
   enSevilen?: boolean;
@@ -1694,9 +1718,12 @@ export const YerSatiri24 = memo(function YerSatiri24({
   const onDegistir = () => onDegistirYer(yer);
   const ekle = { listede, mesgul, bekliyor, onPress: onDegistir };
   const gorunum = v40Gorunumu(yer.kategori, yer.primary_type);
+  // #1360 KK2: "Tekrar dene" düşen eylemi yineler — panel açma düştüyse paneli yeniden açar, ekleme düştüyse yeniden ekler.
+  const tekrar = hataEylemi === 'ac' ? onAc : onDegistir;
+  const eklemeHatasi = !!hata && hataEylemi !== 'ac';
   const eylemler = [
     { name: 'ac', label: t('kesfet.v24.adAc', { ad: yer.ad }) },
-    ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : hata ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
+    ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
   ];
   const eylem = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'ac') onAc();
@@ -1736,7 +1763,7 @@ export const YerSatiri24 = memo(function YerSatiri24({
         ) : null}
         {/* #902 KK3: kanvasta satır hatası çizimi yok; uygulamanın mevcut hata satırı (#388 `EklemeDurumSatiri`: 12 uyarı
             rengi + "Tekrar dene" 12/800 Lacivert) kullanılır. */}
-        {hata && !listede ? <EklemeDurumSatiri durum={{ metin: hata, tur: 'hata', tekrar: onDegistir }} pasif={mesgul} /> : null}
+        {hata && !listede ? <EklemeDurumSatiri durum={{ metin: hata, tur: 'hata', tekrar }} pasif={mesgul} /> : null}
       </View>
       <V18EkleDugmesi ekle={ekle} etiket={ekleEtiketi ?? v18EkleEtiketi(yer.ad, ekle)} />
     </Pressable>
@@ -1773,6 +1800,8 @@ const s = StyleSheet.create({
   aciklamaNokta: { width: 10, height: 10, borderRadius: 5, backgroundColor: haritaV40.enSevilen },
   aciklamaMetin: { fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   cark: { paddingVertical: 24 },
+  // #1360 KK3: web'in görünmez canlı bölgesi (ekran okuyucu okur, ekranda yer kaplamaz).
+  gizliDuyuru: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0, pointerEvents: 'none' },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
   // #1285 KK14 (kanvas `Harita_v40_Kategori`): 8 / 16 dolgu, aralık 12, altta 1 pt #E4E7EE.
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, backgroundColor: renk.zemin },
@@ -1800,6 +1829,8 @@ const s = StyleSheet.create({
   // dolgusu −2 ile dengelenir); satırlar arası 2.
   kartAtiflar: { marginTop: -2, gap: 2 },
   kartFotoAtifMetin: { fontFamily: yazi.normal, fontSize: 11, lineHeight: 14, color: haritaV39.fotoAtif },
+  // #1360 KK4 (kanvas `Harita_v40_FotoAtif`): onaylı fotoğraf atfının altındaki Google atıf satırı 12/16 (onaylı satırla aynı boy).
+  kartFotoAtifMetinOnayli: { fontSize: 12, lineHeight: 16 },
   kartFotoAtifSatir: { flexDirection: 'row' },
   kartFotoAtifYazar: { flexShrink: 1 },
   kartMetin: { flex: 1, minWidth: 0, gap: 2 },

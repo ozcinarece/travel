@@ -8,12 +8,8 @@ import { dakikaSaat } from '@/schedule/tempo';
 
 import { gezildiMi, gunAdi } from './seyahatV7';
 
-/** KK4: gecikme bu kadar dakikayı GEÇİNCE (> 15) Gezi sayfasında bant çıkar. */
-export const GECIKME_BANDI_ESIGI_DK = 15;
-
-export function gecikmeBandiGorunur(dk: number | null | undefined): dk is number {
-  return typeof dk === 'number' && dk > GECIKME_BANDI_ESIGI_DK;
-}
+/** KK4 · #629 KK1: eşik Plan ile ortak, `geriKalma.ts`'te tek sabit. */
+export { GECIKME_BANDI_ESIGI_DK, gecikmeBandiGorunur } from '@/features/program/geriKalma';
 
 /** KK1: çekmece başlığının alt satırı — "Şimdi · 14:10 · 45 dk"; şimdiki durak değilse "14:10 · 45 dk". */
 export function cekmeceAltSatiri(k: { varisDk: number | null; dakika: number }, simdi: boolean): string {

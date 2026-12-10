@@ -11,6 +11,26 @@ import type { GunProgrami } from './useProgram';
 export type GeriKalma = Gecikme & { burada: boolean };
 
 /**
+ * #580 KK4 · #629 KK1: gecikme bu kadar dakikayı GEÇİNCE (> 15) gecikme bandı ve "Saatleri kaydır" çıkar. Plan (`program.tsx`) ile
+ * Gezi sayfası aynı sabiti kullanır; aynı gecikmede iki sekme aynı bandı gösterir.
+ */
+export const GECIKME_BANDI_ESIGI_DK = 15;
+
+export function gecikmeBandiGorunur(dk: number | null | undefined): dk is number {
+  return typeof dk === 'number' && dk > GECIKME_BANDI_ESIGI_DK;
+}
+
+/**
+ * #140 KK10 · #629 KK1: Plan'daki gecikme satırı. Eşiği geçince "N dk gerideyiz · Saatleri kaydır" (`kaydir`); eşiğin altında
+ * yalnız buradayken bilgi ("· sorun yok", düğmesiz); aksi halde satır yok.
+ */
+export function planGeriBandi(g: Pick<GeriKalma, 'dk' | 'burada'> | null): 'kaydir' | 'bilgi' | null {
+  if (!g) return null;
+  if (gecikmeBandiGorunur(g.dk)) return 'kaydir';
+  return g.burada ? 'bilgi' : null;
+}
+
+/**
  * Yalnız konum açıkken. Buradaysan gerçek varış (arrived_at), yoldaysan şu an + kalan yol (kuş uçuşu kestirimi, seçilen mod).
  */
 export function geriKalmaHesapla(p: { prog: GunProgrami | null; konum: Konum | null; gunDurak: Pick<Durak, 'id' | 'arrived_at'>[]; buradaId: string | null; tz: string }): GeriKalma | null {
