@@ -20,14 +20,14 @@ jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: 
 const esya = (id: string, ad: string): Esya => ({ id, ad, kategori: 'elektronik', kategori_id: null, etiketler: [], created_at: '2026-11-30T10:00:00Z' });
 
 describe('#1159 KK6 "Boş başla" ilk dokunuşu', () => {
-  const ciz = (esyalar: Esya[] | null, onBosBasla: (t: string[]) => void) => (
+  const ciz = (esyalar: Esya[] | null, onBosBasla: (t: string[]) => void, mesgul = false) => (
     <ListedenDoldur
       geziAdi="Bolu"
       esyalar={esyalar}
       ozelKategoriler={[]}
       maddeler={[]}
       turler={['sehir']}
-      mesgul={false}
+      mesgul={mesgul}
       onGeri={jest.fn()}
       onTurDegistir={jest.fn()}
       onListemeGit={jest.fn()}
@@ -80,6 +80,16 @@ describe('#1159 KK6 "Boş başla" ilk dokunuşu', () => {
     expect(onBosBasla).not.toHaveBeenCalled();
     fireEvent(bosBasla(), 'pressOut');
     fireEvent.press(bosBasla());
+    expect(onBosBasla).toHaveBeenCalledTimes(1);
+  });
+
+  it('liste geldiğinde eşyalar ekleniyorsa (mesgul) bekler, bitince uygulanır', () => {
+    const onBosBasla = jest.fn<(t: string[]) => void>();
+    const ekran = render(ciz(null, onBosBasla));
+    fireEvent(bosBasla(), 'pressIn');
+    ekran.rerender(ciz([], onBosBasla, true));
+    expect(onBosBasla).not.toHaveBeenCalled();
+    ekran.rerender(ciz([], onBosBasla, false));
     expect(onBosBasla).toHaveBeenCalledTimes(1);
   });
 

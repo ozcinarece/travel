@@ -291,12 +291,13 @@ test('#1159 KK3: yalnız test eşyası adları, kullanıcının token\'ıyla sil
     cagrilar.push({ url: new URL(url), secenek });
     return { ok: true, status: 200, json: async () => [{ id: 'e1' }] };
   };
-  const n = await testEsyalariniSil({ taban: 'https://p.supabase.co', anon: 'anon', token: 'kullanici-tokeni' }, f);
+  const n = await testEsyalariniSil({ taban: 'https://p.supabase.co', anon: 'anon', token: 'kullanici-tokeni', userId: 'u1' }, f);
   assert.equal(n, 1);
   assert.equal(cagrilar.length, 1);
   const { url, secenek } = cagrilar[0];
   assert.equal(secenek.method, 'DELETE');
   assert.equal(url.pathname, '/rest/v1/esyalar');
+  assert.equal(url.searchParams.get('user_id'), 'eq.u1');
   assert.equal(url.searchParams.get('ad'), `in.(${TEST_ESYALARI.map((a) => `"${a}"`).join(',')})`);
   assert.equal(secenek.headers.authorization, 'Bearer kullanici-tokeni');
   assert.deepEqual(TEST_ESYALARI, ['Test şarj kablosu']);
@@ -304,7 +305,17 @@ test('#1159 KK3: yalnız test eşyası adları, kullanıcının token\'ıyla sil
 
 test('#1159 KK3: eşya silme düşerse null (koşu sürer)', async () => {
   const f = async () => ({ ok: false, status: 500, json: async () => ({}) });
-  assert.equal(await testEsyalariniSil({ taban: 'https://p.supabase.co', anon: 'a', token: 't' }, f), null);
+  assert.equal(await testEsyalariniSil({ taban: 'https://p.supabase.co', anon: 'a', token: 't', userId: 'u1' }, f), null);
+});
+
+test('#1159 KK3: kullanıcı kimliği yoksa istek atılmaz (süzgeçsiz silme yok)', async () => {
+  let cagri = 0;
+  const f = async () => {
+    cagri += 1;
+    return { ok: true, status: 200, json: async () => [] };
+  };
+  for (const userId of [undefined, '', null]) assert.equal(await testEsyalariniSil({ taban: 'https://p.supabase.co', anon: 'a', token: 't', userId }, f), null);
+  assert.equal(cagri, 0);
 });
 
 test('#1159 KK3: senaryonun eklediği test eşyası silinecekler listesinde', () => {

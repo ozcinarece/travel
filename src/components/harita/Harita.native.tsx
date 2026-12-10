@@ -19,7 +19,7 @@ import { IGNE_CAPA, IGNE_CAPA_34, PIN_IKONLARI } from './pinIkonlari';
 import { usePinGorselleri } from './pinOnYukleme';
 import { bacakEtiketPinleri, hapGlifAnahtari, rotaYuvaKatmanlari, yonOklari, yuvaSayisi } from './rota';
 import { dokunmaKaydet, isaretciSayilariniKaydet, secimSuresiKaydet, taniSayaclari } from './tani';
-import type { GunHapi, HaritaBolgesi, HaritaCizgisi, HaritaPini, HaritaProps, Konum } from './tipler';
+import type { GunHapi, HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaPini, HaritaProps, Konum } from './tipler';
 import { yenidenKurulsunMu } from './yenidenKurulum';
 
 /** Rotası henüz gelmemiş kuş uçuşu: ince kesikli (10/8 dp; Android'de desen ekran pikseli → PixelRatio). #65: araba bacağı düz. */
@@ -93,8 +93,13 @@ export function Harita({
   };
 
   // Odak değişince kamera animasyonla gider; initialRegion yalnız ilk kurulumda okunur.
+  // #1159 öz-inceleme: istek harita hazır olunca uygulanır — react-native-maps 1.27.2 Android `onMapReady`'den önceki
+  // `animateToRegion`'ı düşürür (Plan haritasında geç gelen şehir konumu yedek merkezde kalırdı). Son uygulanan istek ref'te
+  // (web `OdakGit` gibi): yeniden bağlanma sonrası (`nesil`) hazır false → true dönünce eski istek yeniden oynatılmaz.
+  const uygulananOdak = useRef<HaritaOdagi | undefined>(undefined);
   useEffect(() => {
-    if (!odak) return;
+    if (!odak || !hazir || uygulananOdak.current === odak) return;
+    uygulananOdak.current = odak;
     // #758 KK10: yalnız kaydırma — zoom'u olduğu gibi bırakan kamera (merkez dışındaki alanlar korunur).
     if (odak.yalnizKaydir) {
       ref.current?.animateCamera({ center: { latitude: odak.konum.lat, longitude: odak.konum.lng } }, { duration: kameraSuresi(hareketiAzaltMi()) });
@@ -103,7 +108,7 @@ export function Harita({
     // #776 KK1: önceki görünüme dönüşte bölge kaydedilen açıklıkla (kare bölge hafif uzaklaştırırdı).
     const d = zoomDelta(odak.zoom);
     ref.current?.animateToRegion({ latitude: odak.konum.lat, longitude: odak.konum.lng, latitudeDelta: odak.delta?.lat ?? d, longitudeDelta: odak.delta?.lng ?? d }, kameraSuresi(hareketiAzaltMi()));
-  }, [odak]);
+  }, [odak, hazir]);
 
   const sigdirKamera = (noktalar: Konum[], kenar: { top: number; right: number; bottom: number; left: number }) => {
     if (noktalar.length === 1) {

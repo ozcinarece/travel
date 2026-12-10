@@ -91,10 +91,11 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
   const yukleniyor = esyalar === null;
   const bosBaslaBekliyor = useRef(false);
   useEffect(() => {
-    if (yukleniyor || !altBos || !bosBaslaBekliyor.current) return;
+    // Düğmenin `disabled`'ı gibi: eşyalar eklenirken (`mesgul`) uygulanmaz.
+    if (yukleniyor || !altBos || mesgul || !bosBaslaBekliyor.current) return;
     bosBaslaBekliyor.current = false;
     onBosBasla(turSirali);
-  }, [yukleniyor, altBos, onBosBasla, turSirali]);
+  }, [yukleniyor, altBos, mesgul, onBosBasla, turSirali]);
   const bosBasla = () => {
     bosBaslaBekliyor.current = false;
     onBosBasla(turSirali);

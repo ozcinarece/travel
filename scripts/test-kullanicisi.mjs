@@ -218,7 +218,7 @@ async function hazirla() {
   // 6. Eski geziler (test hesabının kendi oturumuyla; fonksiyon test olmayan hesapta hiçbir şey yapmaz).
   const silinen = await temizlikCagir(taban, anon, oturum.access_token);
   // 7. Senaryonun eşya listesine bıraktığı test eşyaları (yalnız adları birebir tutanlar).
-  const esya = await testEsyalariniSil({ taban, anon, token: oturum.access_token }).catch(() => null);
+  const esya = await testEsyalariniSil({ taban, anon, token: oturum.access_token, userId: user.id }).catch(() => null);
   console.log(esya === null ? 'test eşyaları silinemedi (koşu sürer)' : `silinen test eşyası: ${esya}`);
 
   await writeFile(dosya, JSON.stringify({ depoAnahtari: depoAnahtari(taban), oturum: { ...oturum, user } }), { mode: 0o600 });
@@ -231,11 +231,12 @@ export const TEST_ESYALARI = ['Test şarj kablosu'];
 
 /**
  * #1159 KK3: test hesabının eşya listesinden yalnız `TEST_ESYALARI` adlı satırları siler (kullanıcının token'ıyla; RLS başka
- * hesaba dokundurmaz). Silinen satır sayısı; olmazsa null (koşu sürer).
+ * hesaba dokundurmaz, süzgeçte de `user_id` açıkça test kullanıcısı). Silinen satır sayısı; olmazsa null (koşu sürer).
  */
-export async function testEsyalariniSil({ taban, anon, token }, f = fetch) {
+export async function testEsyalariniSil({ taban, anon, token, userId }, f = fetch) {
+  if (typeof userId !== 'string' || !userId) return null;
   const adlar = TEST_ESYALARI.map((a) => `"${a}"`).join(',');
-  const cevap = await f(`${taban}/rest/v1/esyalar?ad=in.(${encodeURIComponent(adlar)})&select=id`, {
+  const cevap = await f(`${taban}/rest/v1/esyalar?user_id=eq.${encodeURIComponent(userId)}&ad=in.(${encodeURIComponent(adlar)})&select=id`, {
     method: 'DELETE',
     headers: { apikey: anon, authorization: `Bearer ${token}`, prefer: 'return=representation' },
   });
