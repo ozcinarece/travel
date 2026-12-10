@@ -86,9 +86,9 @@ export function useGuneYerlestir(seyahatId: string | undefined, onHata: (metin: 
             // #1322: günün yolunu en az uzatan yere (otelsiz günde yeni yer ilk durak da olabilir); kuş uçuşu, istek yok.
             const mekanIle = new Map((mekanlar.data ?? []).map((m) => [m.id, m]));
             const k = new Map((konaklamalar.data ?? []).map((x) => [x.id, x]));
-            // #579 KK3: gezi sırasında (bugün `trips.tz` ile gezinin bir günüyse) günün sonuna — Yer ekle ile aynı kural.
-            const geziSirasinda = !!seyahat.data && kacinciGun(seyahat.data) !== null;
-            const ekleIndeksi = gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: mekan, uclar: ucNoktalari(g, k), geziSirasinda });
+            // #579 KK3 · #1339 KK1: seçilen gün bugünse (`trips.tz` ile) günün sonuna; öbür günler en ucuz yere — Yer ekle ile aynı kural.
+            const bugun = !!seyahat.data && kacinciGun(seyahat.data) === g.index;
+            const ekleIndeksi = gunEklemeIndeksi({ gunDuraklari, mekanIle, yeni: mekan, uclar: ucNoktalari(g, k), bugun });
             const sonuc = await ata.mutateAsync({ mekan, gunId: g.id, mevcut: undefined, gunDuraklari, ekleIndeksi, sonrasi: sonVerilen.current.get(g.id) });
             if (sonuc?.order_key) sonVerilen.current.set(g.id, sonuc.order_key);
           });
