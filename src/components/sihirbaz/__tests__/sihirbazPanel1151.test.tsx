@@ -3,9 +3,12 @@
 // çok 1 places-light isteği (ikinci dokunuş ve sonraki "+ Ekle" ortak önbellekten); çözülemezse eklemedeki hata metni.
 // KK3 satırın tipi boşsa Google'ın birincil tipi. KK4 `degistir` çift dokunuş kilidi: hızlı çift dokunuşta tek `insert`.
 // Önbellek gerçek (`HafifOnbellek`), yalnız sunucu çağrısı sahte. Yerler sentetik (Google verisi değil).
+// #1360: adına dokunuş düşerse "Eklenemedi" değil "Açılamadı" (KK1); çözüm sürerken bir kez "Açılıyor" duyurusu (KK3); yeniden
+// dokunuş önbellekteki yer için istek atmaz (KK5).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 
 import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
 import type { IlYeri } from '@/features/icerik/ilOnerileri';
@@ -133,7 +136,7 @@ describe('#1151 KK2 · KK3: konumsuz satırın adına dokunuş', () => {
     expect(istenen('test-yer-4')).toBe(1);
   });
 
-  it('çözülemezse panel açılmaz; eklemedeki hata metni çıkar, çark durur', async () => {
+  it('çözülemezse panel açılmaz; #1360 KK1: "Açılamadı" metni çıkar, çark durur', async () => {
     mockSunucu.mockImplementation(async () => []);
     const onAc = jest.fn<(m: OnerilenMekan) => void>();
     const onHata = jest.fn();
@@ -142,7 +145,8 @@ describe('#1151 KK2 · KK3: konumsuz satırın adına dokunuş', () => {
     adinaDokun(5);
     await bekle(50);
     expect(onAc).not.toHaveBeenCalled();
-    expect(onHata).toHaveBeenLastCalledWith(t('sihirbaz.onerilenler.ekleHata'));
+    expect(onHata).toHaveBeenLastCalledWith(t('sihirbaz.onerilenler.acHata'));
+    expect(onHata).not.toHaveBeenCalledWith(t('sihirbaz.onerilenler.ekleHata'));
     expect(mesgulMu(5)).toBe(false);
   });
 
@@ -218,5 +222,58 @@ describe('#1151 öz-inceleme: geç çözülen satır yeni paneli ezmez', () => {
       await jest.advanceTimersByTimeAsync(10);
     });
     expect(onAc).not.toHaveBeenCalled();
+  });
+});
+
+describe('#1360: adına dokunuşun hatası, duyurusu ve yeniden denemesi', () => {
+  it('KK1 · KK5: sunucu hatasında "Açılamadı"; yeniden dokunuş paneli açar (eklemez), deneme başına tek istek; sonra önbellekten', async () => {
+    mockSunucu.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('Edge Function returned a non-2xx status code'), { context: { status: 502 } });
+    });
+    const onAc = jest.fn<(m: OnerilenMekan) => void>();
+    const onHata = jest.fn();
+    render(<Kap onHata={onHata} onAc={onAc} />);
+    olc();
+    adinaDokun(4);
+    await bekle(50);
+    expect(onAc).not.toHaveBeenCalled();
+    expect(onHata).toHaveBeenLastCalledWith(t('sihirbaz.onerilenler.acHata'));
+    expect(istenen('test-yer-4')).toBe(1);
+    adinaDokun(4);
+    await bekle(50);
+    expect(onAc).toHaveBeenCalledTimes(1);
+    expect(onHata).toHaveBeenLastCalledWith(null);
+    expect(istenen('test-yer-4')).toBe(2);
+    adinaDokun(4);
+    await bekle(50);
+    expect(onAc).toHaveBeenCalledTimes(2);
+    expect(istenen('test-yer-4')).toBe(2);
+    expect(yazilan).toHaveLength(0);
+  });
+
+  it('KK3: çözüm sürerken bir kez "Açılıyor"; konumlu satırda duyuru yok', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    duyur.mockClear();
+    try {
+      let coz: (y: HafifYer[]) => void = () => undefined;
+      mockSunucu.mockImplementation((_ids) => new Promise((r) => (coz = r)));
+      render(<Kap onHata={jest.fn()} onAc={jest.fn()} />);
+      olc();
+      const aciliyor = () => duyur.mock.calls.filter((c) => c[0] === t('kesfet.v24.satirAciliyor')).length;
+      adinaDokun(1);
+      await bekle(10);
+      expect(aciliyor()).toBe(0);
+      adinaDokun(4);
+      adinaDokun(4);
+      await bekle(10);
+      expect(aciliyor()).toBe(1);
+      await act(async () => {
+        coz([hafif('test-yer-4', 40.46, 31.2)]);
+        await jest.advanceTimersByTimeAsync(10);
+      });
+      expect(aciliyor()).toBe(1);
+    } finally {
+      duyur.mockRestore();
+    }
   });
 });

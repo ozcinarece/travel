@@ -468,9 +468,13 @@ describe('#1057 KK3: dolu küçük kart', () => {
     expect(screen.getByTestId('v39-kart-foto-atif', GIZLI)).toHaveTextContent('Foto: Örnek Yazar · Google Maps');
     const onayliSatir = screen.getByTestId('kapak-atif-satiri');
     const google = screen.getByTestId('v39-kart-foto-atif-baglanti');
-    // 44 pt: onaylı 23 + 21 (payı yukarıda); Google 1 + 14 + 29 (payı aşağıda). Aradaki 2 pt'yi ikiye bölerler.
+    // #1360 KK4 (kanvas `Harita_v40_FotoAtif`): onaylı atfın altındaki Google satırı 12/16 (yazar ve "· Google Maps" parçası).
+    for (const id of ['v39-kart-foto-atif-yazar', 'v39-kart-foto-atif-google']) {
+      expect(StyleSheet.flatten(screen.getByTestId(id, GIZLI).props.style)).toEqual(expect.objectContaining({ fontSize: 12, lineHeight: 16, color: '#5B6178' }));
+    }
+    // 44 pt: onaylı 23 + 21 (payı yukarıda); Google 1 + 16 + 27 (payı aşağıda). Aradaki 2 pt'yi ikiye bölerler.
     expect(onayliSatir.props.hitSlop.top + 21).toBeGreaterThanOrEqual(44);
-    expect(google.props.hitSlop.top + 14 + google.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
+    expect(google.props.hitSlop.top + 16 + google.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
     expect(onayliSatir.props.hitSlop.bottom + google.props.hitSlop.top).toBeLessThanOrEqual(2);
     fireEvent.press(google);
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(uri);
