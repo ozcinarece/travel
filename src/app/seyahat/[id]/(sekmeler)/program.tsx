@@ -1212,7 +1212,7 @@ function ProgramSekmesi({
         </Pressable>
       ) : null}
       {geziModu ? null : (
-        <Pressable accessibilityRole="button" accessibilityLabel={t('seyahat.grup.baslik')} onPress={() => setGrupAcik(true)} style={[s.avatarlar, s.golge]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.seyahattekiler', { n: uyeler.data?.length ?? 0 })} onPress={() => setGrupAcik(true)} style={[s.avatarlar, s.golge]}>
           {(uyeler.data ?? []).slice(0, 3).map((u, i) => (
             <View key={u.user_id} style={[s.avatarCerceve, i > 0 && { marginLeft: -8 }]}>
               <Avatar ad={u.display_name} url={u.photo_url} boyut={26} arkaPlan={yuzRenkleri[i % yuzRenkleri.length]} />

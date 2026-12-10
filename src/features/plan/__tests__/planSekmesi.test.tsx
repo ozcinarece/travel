@@ -214,7 +214,7 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
 
     // KK3 üst: "Plan", yüzler (Grup penceresi) ve ⋯; v7p'nin gün sekmeleri ve harita düğmesi yok.
     expect(getByText('Plan')).toBeTruthy();
-    expect(getByLabelText(t('seyahat.grup.baslik'))).toBeTruthy();
+    expect(getByLabelText(/^Gezidekiler, \d+ kişi$/)).toBeTruthy();
     expect(queryByText(gunEtiketi({ index: 2, date: tarihEkle(bas, 1) }))).toBeNull();
     expect(queryByText('Haritada gör')).toBeNull();
     // Harita: lejantta yalnız durağı olan günler; dokununca tam harita.

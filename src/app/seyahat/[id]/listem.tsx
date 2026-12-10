@@ -258,7 +258,7 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
       <ScrollView contentContainerStyle={[s.icerik, { paddingTop: kenar.top + 12 }]}>
         <View style={s.ustSatir}>
           <GeriHapi baslik={seyahatAdi(seyahat)} onPress={() => geriYaDaGezi(seyahat.id)} duz />
-          <Pressable accessibilityRole="button" accessibilityLabel={t('seyahat.grup.baslik')} onPress={() => setGrupAcik(true)} hitSlop={8} style={s.yuzler}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.seyahattekiler', { n: uyeler.data?.length ?? 0 })} onPress={() => setGrupAcik(true)} hitSlop={8} style={s.yuzler}>
             {(uyeler.data ?? []).slice(0, 2).map((u, i) => (
               <View key={u.user_id} style={[s.yuzCerceve, i > 0 && { marginLeft: -8 }]}>
                 <Avatar ad={u.display_name} boyut={28} arkaPlan={[renk.vurgu, renk.ana][i % 2]} />
