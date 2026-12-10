@@ -46,6 +46,7 @@ import type { Durak, Gun, Mekan, Seyahat } from '@/lib/tipler';
 import { dakikaSaat } from '@/schedule/tempo';
 import { yolTarifiHedefi } from '@/lib/konum';
 import { baslikStili, bosluk, gunRengi, kose, renk, yazi } from '@/theme';
+import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 
 /** Gün başlığı: "Cuma"; tarihsiz günde "1. gün" (#396 çekmecesinden; #667 KK1 ile çekmece kalktı). */
 function gunAdi(g: { index: number; date: string | null }): string {
@@ -258,7 +259,7 @@ function Listem({ seyahat, gunler, duraklar, mekanlar, konaklamalar }: { seyahat
       <ScrollView contentContainerStyle={[s.icerik, { paddingTop: kenar.top + 12 }]}>
         <View style={s.ustSatir}>
           <GeriHapi baslik={seyahatAdi(seyahat)} onPress={() => geriYaDaGezi(seyahat.id)} duz />
-          <Pressable accessibilityRole="button" accessibilityLabel={t('seyahat.grup.baslik')} onPress={() => setGrupAcik(true)} hitSlop={8} style={s.yuzler}>
+          <Pressable accessibilityRole="button" accessibilityLabel={gezidekilerEtiketi(uyeler.data?.length)} onPress={() => setGrupAcik(true)} hitSlop={8} style={s.yuzler}>
             {(uyeler.data ?? []).slice(0, 2).map((u, i) => (
               <View key={u.user_id} style={[s.yuzCerceve, i > 0 && { marginLeft: -8 }]}>
                 <Avatar ad={u.display_name} boyut={28} arkaPlan={[renk.vurgu, renk.ana][i % 2]} />

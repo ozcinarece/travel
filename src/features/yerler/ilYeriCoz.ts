@@ -64,16 +64,31 @@ async function dene<T>(is: () => Promise<T>): Promise<T | undefined> {
   }
 }
 
+/** Konum adımlarının (1–2) sonucu: satırın kendi kimliği ve konumu. */
+export type KonumluIlYeri = Omit<EklenecekYer, 'yol'> & { yol: 'liste' | 'google' };
+
+/**
+ * #1151 KK1: il satırının konum adımları (1–2) — sihirbaz ("+ Ekle" ve adına dokunuş) ile Yer ekle (adına dokunuş; "+ Ekle"
+ * `ilYeriniCoz` içinden) aynı yolu kullanır. Konumlu satırda istek yok; konumsuzda satırın kendi kimliğiyle en çok 1
+ * places-light isteği (`hafif`, ortak önbellek: aynı yerin ikinci dokunuşu istek atmaz). KK3: satırın tipi boşsa Google'ın
+ * birincil tipi. null: kimlik yok ya da Google konum döndürmedi. Bağlantı / günlük sınır hatası çağırana gider.
+ */
+export async function ilYeriKonumu(y: IlSatiri, hafif: Cozucu['hafif']): Promise<KonumluIlYeri | null> {
+  const konum = konumGecerli(y.lat, y.lng) ? { lat: y.lat as number, lng: y.lng as number } : null;
+  if (!y.place_id) return null;
+  if (konum) return { place_id: y.place_id, primary_type: y.primary_type, ...konum, yol: 'liste' };
+  const pid = y.place_id;
+  const h = await dene(() => hafif(pid));
+  if (h && konumGecerli(h.lat, h.lng)) return { place_id: pid, primary_type: y.primary_type ?? h.primary_type, lat: h.lat, lng: h.lng, yol: 'google' };
+  return null;
+}
+
 /** null: çözülemedi (eklenmez; çağıran satırda hata ve "Tekrar dene" gösterir). */
 export async function ilYeriniCoz(y: IlSatiri, c: Cozucu): Promise<EklenecekYer | null> {
   const konum = konumGecerli(y.lat, y.lng) ? { lat: y.lat as number, lng: y.lng as number } : null;
-  if (y.place_id && konum) return { place_id: y.place_id, primary_type: y.primary_type, ...konum, yol: 'liste' };
-
-  if (y.place_id) {
-    const pid = y.place_id;
-    const h = await dene(() => c.hafif(pid));
-    if (h && konumGecerli(h.lat, h.lng)) return { place_id: pid, primary_type: y.primary_type ?? h.primary_type, lat: h.lat, lng: h.lng, yol: 'google' };
-  }
+  // 1–2: kimlikli satırın konumu (ortak yardımcı, #1151 KK1).
+  const kendi = await ilYeriKonumu(y, c.hafif);
+  if (kendi) return kendi;
 
   const merkez = konum ?? c.merkez;
   if (!merkez) return null;

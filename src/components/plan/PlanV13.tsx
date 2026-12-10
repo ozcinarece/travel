@@ -5,7 +5,7 @@
 // #9AA6C8 çerçeve + "+ Doldur"). Karta dokununca gün detayı: geri + "N. gün · …" 20/800 + "Düzenle"; 190 pt numaralı harita;
 // özet satırı; otel satırı, durak ve bacak satırları (`DurakSatirlari`, sağda ekleyenin yüzü); bugünse "Akşam için yakında";
 // altta sabit turuncu "+ Durak ekle".
-import type { ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,13 +13,14 @@ import { KonumIzniUyarisi } from '@/components/gezi/KonumIzniSatiri';
 import { BolumBasligi, BugunBosV7, TuruncuDugme, type BosGunYeri } from '@/components/gezi/SeyahatV7';
 import { kadraj } from '@/components/harita/cekirdek/kamera';
 import { HaritaCekirdegi } from '@/components/harita/HaritaCekirdegi';
-import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
+import type { HaritaCizgisi, HaritaOdagi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { DurakSatirlari, type PlanSatirGorunumu } from '@/components/plan/PlanListesi';
 import { Avatar } from '@/components/ui/Avatar';
 import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
 import { webCanliBolge } from '@/lib/duyuru';
 import { anaV5, planV13, renk, yazi } from '@/theme';
+import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
 
 /** Kanvas: genel bakış haritası 230 pt, gün detayı haritası 190 pt. */
 export const GENEL_HARITA_BOY = 230;
@@ -42,16 +43,29 @@ export function PlanHaritasi(p: {
   /** KK3: sol üstte gün lejantı. */
   lejant?: { id: string; renk: string; etiket: string }[];
 }) {
+  const noktaVar = p.noktalar.length > 0;
+  const zoom = p.zoom ?? 13;
+  const { lat, lng } = p.merkez;
+  const imza = `${lat},${lng}:${zoom}`;
+  // #1159 KK1: harita yalnız "nokta var" ↔ "nokta yok" geçişinde yeniden kurulur. Nokta yokken merkez sonradan değişirse
+  // (şehir konumu geç geldi, otel ya da seçili gün değişti) harita baştan kurulmaz (web'de fazladan yükleme ve titreme);
+  // kamera `odak` ile yeni merkeze gider. Kuruluştaki merkez için istek yok (harita onunla açıldı).
+  const [kurulus, setKurulus] = useState({ noktaVar, imza, kaydi: false });
+  if (kurulus.noktaVar !== noktaVar) setKurulus({ noktaVar, imza, kaydi: false });
+  else if (!noktaVar && !kurulus.kaydi && imza !== kurulus.imza) setKurulus({ ...kurulus, kaydi: true });
+  const kaydi = kurulus.noktaVar === noktaVar && (kurulus.kaydi || (!noktaVar && imza !== kurulus.imza));
+  const odak = useMemo<HaritaOdagi | undefined>(() => (noktaVar || !kaydi ? undefined : { konum: { lat, lng }, zoom, sayac: 0 }), [noktaVar, kaydi, lat, lng, zoom]);
   return (
     <View style={[s.harita, { height: p.boy }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('planV13.haritayiAc')} onPress={p.onPress} style={StyleSheet.absoluteFill}>
         <HaritaCekirdegi
           // #1142: harita `merkez`i yalnız açılışta okur; nokta kalmayınca (son durak çıktı) kamera eski kadrajda kalmasın diye
-          // harita merkezde, zoom 13'te yeniden kurulur.
-          key={p.noktalar.length > 0 ? 'kadraj' : `merkez:${p.merkez.lat},${p.merkez.lng}:${p.zoom ?? 13}`}
+          // harita merkezde, zoom 13'te yeniden kurulur. #1159 KK1: anahtar merkeze bağlı değil (yukarıda).
+          key={noktaVar ? 'kadraj' : 'merkez'}
           statik
           merkez={p.merkez}
-          zoom={p.zoom ?? 13}
+          zoom={zoom}
+          odak={odak}
           katmanlar={[{ ad: 'gunDuraklari', pinler: p.pinler }, { ad: 'gunCizgisi', cizgiler: p.cizgiler }]}
           kadraj={kadraj(p.noktalar, p.lejant?.length ? 48 : 24, 24)}
         />
@@ -96,7 +110,7 @@ export function PlanGenel(p: {
         </Text>
         <View style={s.sagUst}>
           {p.yuzler.length > 0 ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={t('seyahat.grup.baslik')} onPress={p.onYuzler} style={s.yuzlerDokunma}>
+            <Pressable accessibilityRole="button" accessibilityLabel={gezidekilerEtiketi(p.yuzler.length)} onPress={p.onYuzler} style={s.yuzlerDokunma}>
               {p.yuzler.slice(0, 3).map((y, i) => (
                 <View key={y.id} style={[s.yuzCerceve, i > 0 && { marginLeft: -8 }]}>
                   <Avatar ad={y.ad} url={y.url} boyut={30} yuvarlak arkaPlan={y.zemin} harfRengi={y.harf} harfBoyutu={12} />

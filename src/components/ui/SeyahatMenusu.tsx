@@ -69,9 +69,10 @@ export function SeyahatMenusu({
       aria-hidden={kapali || undefined}>
       {OGELER.map((ad) => {
         const secili = ad === aktif;
+        // #1159 KK5: web'de seçim `aria-selected` ile DOM'a çıkar (`accessibilityState` çıkmaz).
         const rozet = rozetler?.[ad] ?? 0;
         return (
-          <Pressable key={ad} accessibilityRole="tab" accessibilityState={{ selected: secili }} onPress={() => onSec(ad)} style={s.oge}>
+          <Pressable key={ad} accessibilityRole="tab" accessibilityState={{ selected: secili }} aria-selected={secili} onPress={() => onSec(ad)} style={s.oge}>
             <View>
               <SekmeIkonu sekme={ad} renk={secili ? altMenuRenk.secili : altMenuRenk.pasif} />
               {rozet > 0 ? (

@@ -182,3 +182,31 @@ export function yeniYuruyusSatiri(from_key: string, to_key: string, yuruyus: Yol
     drive_polyline: arac ? arac.polyline : null,
   };
 }
+
+/** Bir bacağın yolunu Google'a soran işlev (route-legs'te `rotaBacagi(from, to, mod)`; Jest'te sahte). */
+export type YolIste = (mod: 'WALK' | 'DRIVE') => Promise<YolParcasi | null>;
+
+/**
+ * #1348 KK1: önbellekte olmayan bacağın yürüyüşü (route-legs akışı; Google çağrısı `iste` ile verilir, Jest sınar).
+ * - #1321: `arabaHemen` ise araba yolu yürüyüşle aynı anda istenir.
+ * - #1330 KK1: aynı anda gelen araba yolu yürüyüş ≤ 40 dk olsa da satıra yazılır (`yeniYuruyusSatiri`); ikinci araba isteği yok.
+ * - Araba yolu aynı anda istenmediyse ve gerekiyorsa (`aracGerekli`) yürüyüşten sonra, `arabaSayildi` (önceden sayıldı ya da
+ *   günlük sınıra sığdı) ise istenir.
+ * Yürüyüş yolu yoksa `satir: null` döner; aynı anda istenen araba yolu (`arac`; `undefined` = istenmedi) "rota yok" akışına kalır.
+ */
+export async function yeniBacakYolu(o: {
+  from_key: string;
+  to_key: string;
+  iste: YolIste;
+  arabaHemen: boolean;
+  aracGerekli: (yuruyusSn: number) => boolean;
+  arabaSayildi: () => Promise<boolean>;
+}): Promise<{ satir: YeniYolSatiri } | { satir: null; arac: YolParcasi | null | undefined }> {
+  const [yuruyus, arac] = await Promise.all([o.iste('WALK'), o.arabaHemen ? o.iste('DRIVE') : Promise.resolve(undefined)]);
+  if (!yuruyus) return { satir: null, arac };
+  const satir = yeniYuruyusSatiri(o.from_key, o.to_key, yuruyus, arac);
+  // Araba yolu aynı anda istendiyse (gelse de gelmese de) yeniden istenmez.
+  if (arac !== undefined || satir.drive_polyline || !o.aracGerekli(satir.seconds)) return { satir };
+  const sonra = (await o.arabaSayildi()) ? await o.iste('DRIVE') : null;
+  return { satir: sonra ? { ...satir, drive_seconds: sonra.seconds, drive_meters: sonra.meters, drive_polyline: sonra.polyline } : satir };
+}

@@ -213,8 +213,9 @@ export function HizliEkle({ kip, geziAdi, esyalar, ozelKategoriler, mevcutAdlar,
                 <Ikon ad="asagi" boyut={16} renk={renk.metin} kalinlik={2.4} />
               </Pressable>
             </View>
+            {/* #1159 KK5: işaret web'de `aria-checked` ile DOM'a çıkar (`accessibilityState` çıkmaz). */}
             <View style={s.secenekler}>
-              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: profilime }} accessibilityLabel={t('canta.hizli.profilime')} onPress={() => setProfilime((x) => !x)} hitSlop={{ top: 8, bottom: 8 }} style={s.secenek}>
+              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: profilime }} aria-checked={profilime} accessibilityLabel={t('canta.hizli.profilime')} onPress={() => setProfilime((x) => !x)} hitSlop={{ top: 8, bottom: 8 }} style={s.secenek}>
                 <KareOnay isaretli={profilime} boyut={18} />
                 <Text style={s.secenekMetin}>{t('canta.hizli.profilime')}</Text>
               </Pressable>
@@ -222,6 +223,7 @@ export function HizliEkle({ kip, geziAdi, esyalar, ozelKategoriler, mevcutAdlar,
                 <Pressable
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: ortaga }}
+                  aria-checked={ortaga}
                   accessibilityLabel={t('canta.hizli.ortaga')}
                   onPress={() => {
                     setOrtaga((x) => !x);

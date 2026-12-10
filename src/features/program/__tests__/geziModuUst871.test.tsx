@@ -163,7 +163,7 @@ describe('#871: gezi günü haritasının üst bölgesi ve alt dolgusu', () => {
     // Gün kartının etiketi "1. gün · N durak" (#873 KK5'ten beri gün hapı da "1. gün, …" ile başlar).
     expect(r.queryByLabelText(new RegExp(`^${t('program.gunSec', { n: 1 })} · `))).toBeNull();
     expect(r.queryByLabelText(t('gunler.gunEkle'))).toBeNull();
-    expect(r.queryByLabelText(t('seyahat.grup.baslik'))).toBeNull();
+    expect(r.queryByLabelText(/^Gezidekiler, \d+ kişi$/)).toBeNull();
   });
 
   it('gezi kartı açıkken harita alt dolgusu = kartın ölçülen yüksekliği + 12 (ölçülmeden 250 + 12)', async () => {
@@ -183,7 +183,7 @@ describe('#871: gezi günü haritasının üst bölgesi ve alt dolgusu', () => {
     const r = ciz();
     await waitFor(() => r.getByLabelText(new RegExp(`^${t('program.gunSec', { n: 1 })}`)));
     expect(r.getByLabelText(t('gunler.gunEkle'))).toBeTruthy();
-    expect(r.getByLabelText(t('seyahat.grup.baslik'))).toBeTruthy();
+    expect(r.getByLabelText(/^Gezidekiler, \d+ kişi$/)).toBeTruthy();
     expect(r.queryByTestId('gezi-karti')).toBeNull();
     expect(sonAltBosluk()).not.toBe(262);
   });

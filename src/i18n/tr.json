@@ -476,7 +476,6 @@
       "grup": "Grup"
     },
     "grup": {
-      "baslik": "Grup",
       "uyeler": "Üyeler",
       "sahip": "sahip",
       "misafir": "misafir",
@@ -1367,6 +1366,7 @@
     "yalnizSen": "Yalnız sen",
     "arkadasCagir": "Arkadaş çağır",
     "seyahattekiler": "Gezidekiler, {n} kişi",
+    "seyahattekilerSayisiz": "Gezidekiler",
     "sohbetiAc": "Sohbeti açar",
     "oylamaActi": "oylama açtı: {soru}",
     "siradakiAdim": "SIRADAKİ ADIM",
@@ -1432,7 +1432,6 @@
       "alt": "Plan okunur; bağlanınca kendiliğinden yenilenir",
       "baglantiYok": "Bağlantı yok"
     },
-    "seyahattekiler": "Gezidekiler",
     "bugunGun": "Bugün · {n}. gün",
     "gunKaldi": "{n} gün kaldı",
     "tarih": "{aralik} · {gunler} · {n} gün",
@@ -1638,7 +1637,6 @@
   },
   "harcama": {
     "baslik": "Harcamalar",
-    "seyahattekiler": "Gezidekiler",
     "ekle": "Harcama ekle",
     "fab": "Harcama",
     "duraktanEkle": "Harcama ekle",
