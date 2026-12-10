@@ -30,14 +30,14 @@ const mockSatirlar = [satir('b', 'o2', 'Yedigöller', 2, 1), satir('a2', 'o1', '
 jest.mock('@/lib/supabase', () => {
   const zincir = (sonuc: unknown) => {
     const z: Record<string, unknown> = {};
-    for (const k of ['select', 'eq']) z[k] = (...a: unknown[]) => (k === 'eq' && mockEq(...a), z);
+    for (const k of ['select', 'eq', 'not', 'order', 'in', 'neq']) z[k] = (...a: unknown[]) => (k === 'eq' && mockEq(...a), z);
     z.then = (ok: (v: unknown) => unknown) => Promise.resolve(sonuc).then(ok);
     return z;
   };
   return {
     supabase: {
-      from: () => ({
-        ...zincir({ data: mockSatirlar, error: null }),
+      from: (tablo: string) => ({
+        ...zincir({ data: tablo === 'il_oneriler' ? [] : mockSatirlar, error: null }),
         update: (...a: unknown[]) => (mockUpdate(...a), zincir({ data: null, error: null })),
       }),
       rpc: (...a: unknown[]) => mockRpc(...a),
@@ -68,7 +68,7 @@ describe('#1318 KK3 BO fotoğraf adayları', () => {
 
   it('her yer için kart: lisans ve yazar görünür; Onayla kopyalar ve yer_foto_onayla çağırır', async () => {
     ciz();
-    await waitFor(() => expect(screen.getByText('Fotoğraf adayı olan yerler · 2')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Fotoğraf adayı olan yerler · 2 ▾')).toBeTruthy());
     expect(screen.getByText('1. Abant Gölü')).toBeTruthy();
     expect(screen.getByText('2. Yedigöller')).toBeTruthy();
     expect(screen.getAllByText('ÖNERİLEN FOTOĞRAF')).toHaveLength(2);
@@ -91,7 +91,7 @@ describe('#1318 KK3 BO fotoğraf adayları', () => {
       fireEvent.press(screen.getAllByRole('button', { name: 'Onayla' })[0]);
     });
     expect(mockRemove).toHaveBeenCalledWith('icerik', [`kapak/oneri/${mockSatirlar[2].yol}`]);
-    expect(screen.getByText('İşlem yapılamadı, tekrar dene.')).toBeTruthy();
+    expect(screen.getByText('İşlem yapılamadı. Yeniden dene.')).toBeTruthy();
   });
 
   it('Hepsini reddet onay sorar; o yerin bekleyenlerini reddeder', async () => {
@@ -102,7 +102,7 @@ describe('#1318 KK3 BO fotoğraf adayları', () => {
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: 'Yedigöller: adayların hepsini reddet' }));
     });
-    expect(onay).toHaveBeenCalledWith('Yedigöller için 1 adayın hepsi reddedilsin mi?');
+    expect(onay).toHaveBeenCalledWith('Yedigöller için adayı reddet?');
     expect(mockUpdate).toHaveBeenCalledWith({ durum: 'reddedildi' });
     expect(mockEq).toHaveBeenCalledWith('oneri_id', 'o2');
     expect(mockEq).toHaveBeenCalledWith('durum', 'bekliyor');

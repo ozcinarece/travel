@@ -58,7 +58,7 @@ describe('#882 KK3 Önerilen kapak', () => {
     await act(async () => {
       fireEvent.press(screen.getByText('Onayla'));
     });
-    expect(screen.getByText('İşlem yapılamadı, tekrar dene.')).toBeTruthy();
+    expect(screen.getByText('İşlem yapılamadı. Yeniden dene.')).toBeTruthy();
   });
 
   it('önizleme yüklenene kadar Onayla kapalı; yüklenemezse "Önizleme yüklenemedi" ve Onayla kapalı kalır', async () => {

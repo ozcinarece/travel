@@ -33,6 +33,8 @@ type Props = {
   baslik?: string;
   /** #1318: önizlemenin ekran okuyucu adı (varsayılan "Önerilen kapak: {atıf}"). */
   onizlemeEtiketi?: (atif: string) => string;
+  /** #1331 KK4: Onayla'nın ekran okuyucu adı (ör. "Abant Gölü için bu fotoğrafı onayla"); yoksa görünen ad. */
+  onaylaErisimEtiketi?: string;
 };
 
 /**
@@ -53,6 +55,7 @@ export function OnerilenKapak({
   onMesgul,
   baslik = ty('kapakOneri.baslik'),
   onizlemeEtiketi = (atif) => ty('kapakOneri.onizleme', { atif }),
+  onaylaErisimEtiketi,
 }: Props) {
   const [indeks, setIndeks] = useState(0);
   const [mesgul, setMesgul] = useState<'onay' | 'ikincil' | null>(null);
@@ -153,12 +156,76 @@ export function OnerilenKapak({
         <View style={s.anaDugmeler}>
           {/* Bir işlem sürerken diğer düğmeler de basılmaz (çift onay ya da onay sırasında başka öneriye geçme olmasın). */}
           {/* Önizleme yüklenmeden (ya da yüklenemediyse) Onayla kapalı: görülmeyen fotoğraf kapak olmasın. */}
-          <Hap tur="vurgu" baslik={ty('kapakOneri.onayla')} yukleniyor={mesgul === 'onay'} devreDisi={!!mesgul || onizleme !== 'tamam'} onPress={() => void calistir('onay', () => onOnayla(o))} />
+          <Hap tur="vurgu" baslik={ty('kapakOneri.onayla')} erisimEtiketi={onaylaErisimEtiketi} yukleniyor={mesgul === 'onay'} devreDisi={!!mesgul || onizleme !== 'tamam'} onPress={() => void calistir('onay', () => onOnayla(o))} />
           {oneriler.length > 1 ? <Hap baslik={baskasiBaslik} devreDisi={!!mesgul} onPress={() => setIndeks((i) => sonrakiOneri(i, oneriler.length))} /> : null}
           {gec ? <Hap baslik={gec.baslik} devreDisi={!!mesgul} onPress={gec.onPress} /> : null}
         </View>
         {/* #933 KK3: Hiçbiri (geri dönüşsüz ret) en sonda, 12 px aralıklı kırmızı metin düğmesi; Geç ile karışmasın. */}
         <Hap tur="tehlikeMetin" baslik={ikincil.baslik} erisimEtiketi={ikincil.erisimEtiketi} yukleniyor={mesgul === 'ikincil'} devreDisi={!!mesgul} onPress={() => void calistir('ikincil', ikincil.onPress)} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * #1331 KK1–KK2: kartın "onaylı" hali — aynı çerçeve, üst etiket ve önizleme (herkese açık kopya), "Foto: Yazar · Lisans"
+ * satırı ve kaynak bağlantısı (`KapakAtifSatiri`); tek düğme: Kaldır (kırmızı metin düğmesi, Hiçbiri'nin deseni). Onayı
+ * çağıran sorar. Yeni görsel yok.
+ */
+export function OnayliFoto({
+  uri,
+  atif,
+  baslik,
+  onizlemeEtiketi,
+  kaldir,
+}: {
+  uri: string;
+  atif: KapakAtfi | null;
+  baslik: string;
+  onizlemeEtiketi: string;
+  kaldir: { baslik: string; erisimEtiketi?: string; onPress: () => Promise<void> | void };
+}) {
+  const [mesgul, setMesgul] = useState(false);
+  const [hata, setHata] = useState(false);
+  const [onizlemeHata, setOnizlemeHata] = useState<string | null>(null);
+  return (
+    <View style={s.kap} testID="onayli-foto">
+      <View style={s.ust}>
+        <Text style={s.etiket}>{baslik.toLocaleUpperCase('tr-TR')}</Text>
+      </View>
+      <View style={s.gorseller}>
+        <View style={s.onizleme}>
+          <Foto key={uri} source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={onizlemeEtiketi} onLoad={() => setOnizlemeHata(null)} onError={() => setOnizlemeHata(uri)} />
+          {onizlemeHata === uri ? (
+            <View style={s.onizlemeHata}>
+              <Text style={s.hata}>{ty('kapakOneri.onizlemeYuklenemedi')}</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <KapakAtifSatiri atif={atif} />
+      {hata ? <Text style={s.hata}>{ty('kapakOneri.islemHata')}</Text> : null}
+      <View style={s.dugmeler}>
+        <Hap
+          tur="tehlikeMetin"
+          baslik={kaldir.baslik}
+          erisimEtiketi={kaldir.erisimEtiketi}
+          yukleniyor={mesgul}
+          devreDisi={mesgul}
+          onPress={() =>
+            void (async () => {
+              setMesgul(true);
+              setHata(false);
+              try {
+                await kaldir.onPress();
+              } catch {
+                setHata(true);
+              } finally {
+                setMesgul(false);
+              }
+            })()
+          }
+        />
       </View>
     </View>
   );
