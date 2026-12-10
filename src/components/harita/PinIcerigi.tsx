@@ -662,7 +662,7 @@ function V40Pini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: boolean }
     // (r 3,5, 2,4 çizgi); ad 3 pt ötede gri 11/600, beyaz hale. Ad yalnız ekranda (PRD §7).
     const gAd = pin.ad && !etiketGizli ? kisaAd(pin.ad) : null;
     const gAdMetni = gAd ? (
-      <HaleliAd testID={pin.adSolda ? 'v40-google-ad-sol' : 'v40-google-ad'} metinStili={[s.v40GoogleAd, { width: daireAdGenisligi(gAd), textAlign: pin.adSolda ? 'right' : 'left' }]}>
+      <HaleliAd testID={pin.adSolda ? 'v40-google-ad-sol' : 'v40-google-ad'} metinStili={[s.v40GoogleAd, { width: daireAdGenisligi(gAd, 'gri'), textAlign: pin.adSolda ? 'right' : 'left' }]}>
         {gAd}
       </HaleliAd>
     ) : null;

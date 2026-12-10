@@ -203,11 +203,12 @@ const s = StyleSheet.create({
   cipSecili: { backgroundColor: haritaV40.otel },
   cipMetin: { fontSize: 14, fontWeight: '600', color: u.yazi },
   cipMetinSecili: { fontWeight: '800', color: u.hapAcikYazi },
-  // Seçici: sayfa köşe 22, gölge 0 -4 18 %14; tutamak 40 × 5 #D5DAE5 (üstte 8). #1307: perde (Gece %32) `HaritaListe`'de ve
-  // sekme çubuğunda; Modal'daki katman yalnız dokunuşu alır.
+  // Seçici: sayfa köşe 22, gölge 0 -4 18 %14; #1324 KK1: en çok pencerenin %55'i (844 pt'de ≈ 464 pt, kanvas `top: 380`);
+  // tutamak 40 × 5 #D5DAE5 (üstte 8). #1307: perde (Gece %32) `HaritaListe`'de ve sekme çubuğunda; Modal'daki katman yalnız
+  // dokunuşu alır.
   kok: { flex: 1, justifyContent: 'flex-end' },
   perde: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
-  sayfa: { backgroundColor: u.zemin, borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: '58%', shadowColor: u.yazi, shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.14, shadowRadius: 18, elevation: 12, overflow: 'hidden' },
+  sayfa: { backgroundColor: u.zemin, borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: '55%', shadowColor: u.yazi, shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.14, shadowRadius: 18, elevation: 12, overflow: 'hidden' },
   tutamak: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: u.tutamak, marginTop: 8 },
   // Başlık satırı: 8 12 8 16; "Bölge seç" 18/800; ✕ 44 pt dokunma, 32 pt #F1F3F4 daire, 14 pt çarpı (2,6).
   baslikSatir: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, paddingBottom: 8, paddingLeft: 16, paddingRight: 12 },

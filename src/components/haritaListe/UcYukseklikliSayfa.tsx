@@ -190,7 +190,8 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
           testID="v33-ustunde"
           style={[s.ustunde, ustundeStili]}
           pointerEvents={hal === 'tam' && !kartAcik ? 'none' : 'box-none'}
-          accessibilityElementsHidden={hal === 'tam' && !kartAcik}
+          // #1324 KK4: iOS'ta da `erisimGizli`'ye bakar (Android'deki `importantForAccessibility` gibi); Modal dışında da gizli.
+          accessibilityElementsHidden={erisimGizli || (hal === 'tam' && !kartAcik)}
           importantForAccessibility={erisimGizli || (hal === 'tam' && !kartAcik) ? 'no-hide-descendants' : 'auto'}>
           {ustunde}
         </Animated.View>
