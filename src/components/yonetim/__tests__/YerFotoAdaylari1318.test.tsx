@@ -30,7 +30,7 @@ const mockSatirlar = [satir('b', 'o2', 'Yedigöller', 2, 1), satir('a2', 'o1', '
 jest.mock('@/lib/supabase', () => {
   const zincir = (sonuc: unknown) => {
     const z: Record<string, unknown> = {};
-    for (const k of ['select', 'eq', 'not', 'order']) z[k] = (...a: unknown[]) => (k === 'eq' && mockEq(...a), z);
+    for (const k of ['select', 'eq', 'not', 'order', 'in', 'neq']) z[k] = (...a: unknown[]) => (k === 'eq' && mockEq(...a), z);
     z.then = (ok: (v: unknown) => unknown) => Promise.resolve(sonuc).then(ok);
     return z;
   };

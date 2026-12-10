@@ -9952,6 +9952,17 @@ end $$;
 select pg_temp.hata_bekle($$select public.yer_foto_kaldir('13180000-0000-4000-8000-000000000011')$$, 'P0002');
 select pg_temp.hata_bekle($$select public.yer_foto_kaldir('13180000-0000-4000-8000-000000000012')$$, 'P0002');
 reset role;
+-- Aynı kopya iki yerde onaylıysa kaldırma null döner (istemci paylaşılan dosyayı silmez).
+update public.il_oneriler set foto_url = 'https://xwqeobelyeuzoxyuvauw.supabase.co/storage/v1/object/public/icerik/kapak/oneri/yer/foto-1318/0123456789abcdef01234567.webp',
+  foto_atif = '{"yazar": "Y", "lisans": "CC0", "kaynak_url": "https://commons.wikimedia.org/wiki/File:G.jpg"}'
+  where id in ('13180000-0000-4000-8000-000000000011', '13180000-0000-4000-8000-000000000012');
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+do $$ begin
+  assert public.yer_foto_kaldir('13180000-0000-4000-8000-000000000012') is null, '#1331 KK2: paylaşılan kopyanın adresi dönmez';
+  assert public.yer_foto_kaldir('13180000-0000-4000-8000-000000000011') is not null, '#1331 KK2: son kullanan kaldırınca adres döner';
+end $$;
+reset role;
 do $$ declare r jsonb; begin
   assert (select foto_url is null and foto_atif is null from public.il_oneriler where id = '13180000-0000-4000-8000-000000000011'),
     '#1331 KK2: fotoğraf ve atıf boşalır';

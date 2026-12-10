@@ -9,7 +9,7 @@ create policy kapak_aday_admin_yer_sil on storage.objects for delete to authenti
 
 -- KK2 "Kaldır": onaylı fotoğraf ve atıf öneri satırından çıkar; onaylanmış aday `reddedildi` olur (dosyası `bilinen`de kalır,
 -- bir daha önerilmez). Yer bir sonraki `yer-foto-oneri` koşusunda yeni aday alabilir. Döner: kaldırılan adres (istemci
--- herkese açık `icerik` kovasındaki kopyayı bununla siler). security invoker: yazma admin RLS'iyle; ayrıca açık denetim.
+-- herkese açık `icerik` kovasındaki kopyayı bununla siler); kopya başka bir yerde de onaylıysa null. security invoker: yazma admin RLS'iyle; ayrıca açık denetim.
 create function public.yer_foto_kaldir(p_oneri_id uuid) returns text
 language plpgsql volatile security invoker set search_path = ''
 as $$
@@ -25,6 +25,11 @@ begin
   end if;
   update public.il_oneriler o set foto_url = null, foto_atif = null where o.id = p_oneri_id;
   update public.yer_foto_onerileri y set durum = 'reddedildi' where y.oneri_id = p_oneri_id and y.durum = 'onaylandi';
+  -- Aynı Commons dosyası yakın iki yerde onaylanmış olabilir (yol il + dosyadan türer): kopya başka yerde kullanılıyorsa
+  -- null döner, istemci dosyayı silmez.
+  if exists (select 1 from public.il_oneriler o where o.foto_url = v_url) then
+    return null;
+  end if;
   return v_url;
 end;
 $$;

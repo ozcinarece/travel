@@ -14,12 +14,17 @@ const mockRpc = jest.fn(async (ad: string, ..._: unknown[]) => ({ data: (ad === 
 let mockAdaylar: unknown[] = [];
 let mockOnaylilar: unknown[] = [];
 let mockBekle = false;
+let mockPaylasilan: string[] = [];
 
 jest.mock('@/lib/supabase', () => {
   const zincir = (sonuc: () => unknown) => {
     const z: Record<string, unknown> = {};
-    for (const k of ['select', 'eq', 'not', 'order']) z[k] = () => z;
-    z.then = (ok: (v: unknown) => unknown) => (mockBekle ? new Promise(() => {}) : Promise.resolve(sonuc()).then(ok));
+    let paylasim = false;
+    for (const k of ['select', 'eq', 'not', 'order', 'in']) z[k] = () => z;
+    // Paylaşılan dosya sorgusu (`neq('oneri_id', …)`): başka yerde kullanılan yollar.
+    z.neq = () => ((paylasim = true), z);
+    z.then = (ok: (v: unknown) => unknown) =>
+      mockBekle ? new Promise(() => {}) : Promise.resolve(paylasim ? { data: mockPaylasilan.map((yol) => ({ yol })), error: null } : sonuc()).then(ok);
     return z;
   };
   return {
@@ -151,6 +156,37 @@ describe('#1331 BO onaylı yer fotoğrafları', () => {
     });
     expect(onay).toHaveBeenCalledWith('Abant Gölü için 2 adayın hepsi reddedilsin mi?');
     expect(mockRemove).toHaveBeenCalledWith('kapak-aday', [`yer/bolu/${'a1'.padEnd(24, '0')}.webp`, `yer/bolu/${'a2'.padEnd(24, '0')}.webp`]);
+  });
+
+  it('KK3: aynı dosya başka bir yerde bekliyorsa ya da onaylıysa silinmez', async () => {
+    mockAdaylar = [aday('a1', 'o1', 'Abant Gölü', 1), { ...aday('a2', 'o1', 'Abant Gölü', 1), sira: 2 }];
+    mockOnaylilar = [];
+    mockPaylasilan = [`yer/bolu/${'a2'.padEnd(24, '0')}.webp`];
+    (globalThis as unknown as { window: { confirm: () => boolean } }).window.confirm = () => true;
+    mockRemove.mockClear();
+    ciz();
+    await waitFor(() => expect(screen.getByText('1. Abant Gölü')).toBeTruthy());
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Abant Gölü: adayların hepsini reddet' }));
+    });
+    expect(mockRemove).toHaveBeenCalledWith('kapak-aday', [`yer/bolu/${'a1'.padEnd(24, '0')}.webp`]);
+    mockPaylasilan = [];
+  });
+
+  it('KK2: kopya başka yerde onaylıysa (RPC null döner) dosya silinmez', async () => {
+    mockAdaylar = [];
+    mockOnaylilar = [onayli];
+    (globalThis as unknown as { window: { confirm: () => boolean } }).window.confirm = () => true;
+    mockRpc.mockResolvedValueOnce({ data: null, error: null });
+    mockRemove.mockClear();
+    ciz();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Onaylı fotoğraflar · 1' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('button', { name: 'Onaylı fotoğraflar · 1' }));
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Abant Gölü: onaylı fotoğrafı kaldır' }));
+    });
+    expect(mockRpc).toHaveBeenCalledWith('yer_foto_kaldir', { p_oneri_id: 'o1' });
+    expect(mockRemove).not.toHaveBeenCalled();
   });
 
   it('onaylı kopya yolu yalnız yer fotoğrafı deseninden', () => {

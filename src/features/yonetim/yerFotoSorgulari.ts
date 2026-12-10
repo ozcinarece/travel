@@ -75,8 +75,20 @@ export function onayliKopyaYolu(url: string): string | null {
  * #1331 KK3: kararı verilmiş adayların özel kovadaki dosyaları silinir (onaylananın kopyası artık `icerik`te). Satırlar
  * kalır (`bilinen`: reddedilen dosya bir daha önerilmez). Silinemezse iş durmaz; kova düzeni kararı geri almaz.
  */
-async function adayDosyalariniSil(yollar: string[]): Promise<void> {
-  const yer = yollar.filter((y) => y.startsWith('yer/'));
+async function adayDosyalariniSil(oneriId: string, yollar: string[]): Promise<void> {
+  let yer = yollar.filter((y) => y.startsWith('yer/'));
+  if (!yer.length) return;
+  // Aynı Commons dosyası yakın iki yerin adayı olabilir (yol il + dosyadan türer): başka yerde bekleyen ya da onaylı
+  // adayın dosyası silinmez. Okunamazsa hiçbiri silinmez.
+  const { data, error } = await supabase
+    .from('yer_foto_onerileri')
+    .select('yol')
+    .in('yol', yer)
+    .in('durum', ['bekliyor', 'onaylandi'])
+    .neq('oneri_id', oneriId);
+  if (error) return;
+  const kullanilan = new Set(((data ?? []) as { yol: string }[]).map((d) => d.yol));
+  yer = yer.filter((y) => !kullanilan.has(y));
   if (!yer.length) return;
   await supabase.storage
     .from(ADAY_KOVA)
@@ -89,7 +101,7 @@ async function adayDosyalariniSil(yollar: string[]): Promise<void> {
  * herkese açık kovadaki kopya silinir. Yer bir sonraki aday aramasında yeni aday alabilir.
  */
 export async function yerFotoKaldir(oneriId: string): Promise<void> {
-  const url = (await hataVer(supabase.rpc('yer_foto_kaldir', { p_oneri_id: oneriId }))) as unknown as string;
+  const url = (await hataVer(supabase.rpc('yer_foto_kaldir', { p_oneri_id: oneriId }))) as unknown as string | null;
   const yol = onayliKopyaYolu(url ?? '');
   if (yol) await hataVer(supabase.storage.from('icerik').remove([yol]));
 }
@@ -98,7 +110,7 @@ export async function yerFotoKaldir(oneriId: string): Promise<void> {
  * "Onayla": kopya + `yer_foto_onayla` (fotoğraf + atıf öneri satırına; aynı yerin diğer adayları reddedilir). #1331 KK3:
  * onaydan sonra yerin bütün aday dosyaları (`yollar`; onaylananınki dahil, kopyası `icerik`te) özel kovadan silinir.
  */
-export async function yerFotoOnayla(a: KapakOnerisi, yollar: string[] = []): Promise<void> {
+export async function yerFotoOnayla(a: KapakOnerisi, oneriId: string, yollar: string[] = []): Promise<void> {
   const hedefYol = onayYolu(a.yol);
   const { error } = await supabase.storage.from(ADAY_KOVA).copy(a.yol, hedefYol, { destinationBucket: 'icerik' });
   const yeniKopya = !error;
@@ -110,13 +122,13 @@ export async function yerFotoOnayla(a: KapakOnerisi, yollar: string[] = []): Pro
     if (yeniKopya) await supabase.storage.from('icerik').remove([hedefYol]).catch(() => {});
     throw e;
   }
-  await adayDosyalariniSil([...new Set([a.yol, ...yollar])]);
+  await adayDosyalariniSil(oneriId, [...new Set([a.yol, ...yollar])]);
 }
 
 /** "Hepsini reddet": yerin bekleyen bütün adayları. Sonraki aday aramasında bu dosyalar gelmez, yenileri gelir. */
 export async function yerFotoAdaylariniReddet(oneriId: string, yollar: string[] = []): Promise<void> {
   await hataVer(supabase.from('yer_foto_onerileri').update({ durum: 'reddedildi' }).eq('oneri_id', oneriId).eq('durum', 'bekliyor'));
-  await adayDosyalariniSil(yollar);
+  await adayDosyalariniSil(oneriId, yollar);
 }
 
 export function useYerFotoYenile() {

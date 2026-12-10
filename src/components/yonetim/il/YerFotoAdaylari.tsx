@@ -52,7 +52,7 @@ export function YerFotoAdaylari({ il }: { il: string }) {
                   onizlemeEtiketi={(atif) => ty('yerFoto.onizleme', { ad: y.ad, atif })}
                   onaylaErisimEtiketi={ty('yerFoto.onaylaErisim', { ad: y.ad })}
                   onOnayla={async (a) => {
-                    await yerFotoOnayla(a, yollar);
+                    await yerFotoOnayla(a, y.oneri_id, yollar);
                     await yenile();
                   }}
                   ikincil={{
