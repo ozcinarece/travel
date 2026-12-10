@@ -1303,6 +1303,18 @@ function KonumumDugmesi33({ onPress, izinYok, yukleniyor }: { onPress: () => voi
   );
 }
 
+/** "+ Ekle" / "Eklendi" çipinin normal içeriği (#1304 KK3: görünmez ölçüm kopyası da aynısını çizer). */
+function EkleCipIcerigi({ listede }: { listede: boolean }) {
+  return (
+    <>
+      <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={listede ? EKLENDI_METIN : renk.metin} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+        <Path d={listede ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 5v14M5 12h14'} />
+      </Svg>
+      <Text style={[s.kartCipMetin, { color: listede ? EKLENDI_METIN : renk.metin }]}>{t(listede ? 'kesfet.v33.eklendi' : 'kesfet.v33.ekle')}</Text>
+    </>
+  );
+}
+
 /**
  * #1285 KK10 (UX önerileri kanvası r52 `Harita_v40_Secili`, not `nHarita40`; #1057 `Harita_v39_Kart` kartının yerine): Google
  * tarzı yer kartı — tutamak; ad 21/800 + 32 pt ✕ dairesi (#F1F3F4); "kategori · ● En sevilen" 14 #5B6178 (En sevilen 800
@@ -1433,17 +1445,21 @@ function YerKarti33({ yer, kategori, uzaklik, yolReferansi = null, enSevilen = f
               if (!mesgul) setEkleGenisligi(e.nativeEvent.layout.width);
             }}
             style={({ pressed }) => [s.kartCip, s.kartEkle, listede && s.kartEklendi, mesgul && ekleGenisligi ? { minWidth: ekleGenisligi, justifyContent: 'center' } : null, pressed && { opacity: 0.85 }]}>
-            {mesgul ? (
-              <ActivityIndicator size="small" color={renk.metin} />
-            ) : (
-              <>
-                <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={listede ? EKLENDI_METIN : renk.metin} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d={listede ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 5v14M5 12h14'} />
-                </Svg>
-                <Text style={[s.kartCipMetin, { color: listede ? EKLENDI_METIN : renk.metin }]}>{t(listede ? 'kesfet.v33.eklendi' : 'kesfet.v33.ekle')}</Text>
-              </>
-            )}
+            {mesgul ? <ActivityIndicator size="small" color={renk.metin} /> : <EkleCipIcerigi listede={listede} />}
           </Pressable>
+          {mesgul && ekleGenisligi === null ? (
+            // #1304 KK3: çip ilk çizimde zaten meşgulse normal genişliği hiç ölçülmemiştir; normal içerik görünmez bir kopyada
+            // ölçülür (dokunulmaz, ekran okuyucuya kapalı), `minWidth` oradan gelir.
+            <View
+              testID="v33-kart-ekle-olcum"
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[s.kartCip, s.kartEkleOlcum]}
+              onLayout={(e) => setEkleGenisligi(e.nativeEvent.layout.width)}>
+              <EkleCipIcerigi listede={listede} />
+            </View>
+          ) : null}
           {konumlu ? (
             <KartCipi testID="v40-kart-yol" etiket={t('kesfet.v40.yolTarifiEtiket', { ad: yer.ad })} metin={t('kesfet.v40.yolTarifi')} yollar={YOL_TARIFI_IKONU} onPress={yolTarifi} />
           ) : null}
@@ -1702,4 +1718,6 @@ const s = StyleSheet.create({
   kartKapat: { width: 32, height: 32, borderRadius: 16, backgroundColor: haritaV40.kapatZemin, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   kartEkle: { backgroundColor: renk.vurgu },
   kartEklendi: { backgroundColor: renk.vurguZemin },
+  // #1304 KK3: ölçüm kopyası — çip sırasının başında, görünmez; yer kaplamaz.
+  kartEkleOlcum: { position: 'absolute', left: 0, top: 0, opacity: 0 },
 });

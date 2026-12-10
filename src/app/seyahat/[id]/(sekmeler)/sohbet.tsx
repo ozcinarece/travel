@@ -446,6 +446,7 @@ function Sohbet({ seyahat, uyeler, mesajlar: sunucuMesajlari, oylamalar, seyahat
           saat={saatMetni(m.created_at, seyahat.tz)}
           okundu={benim && !silindi && !gonderilemedi && okunduMu(m, okumalar.data ?? [], uyeIdleri, benId)}
           onTekrarDene={gonderilemedi ? () => tekrarGonder(m.id) : undefined}
+          mesajId={m.id}
           ek={ek}
           onUzunBas={benim && !silindi && !m.id.startsWith('gecici-') ? () => setMenuMesaj(m) : undefined}
           // #737 KK10 · #780 KK4: kartın tamamına dokununca yol ekranı; ekran okuyucu kartın özetini okur.
