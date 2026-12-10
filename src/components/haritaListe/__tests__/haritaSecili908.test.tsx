@@ -98,8 +98,8 @@ describe('#908 seçili durum', () => {
     expect(satir.props.accessibilityState).toEqual(expect.objectContaining({ selected: true }));
     const stil = StyleSheet.flatten(satir.props.style);
     expect(stil).toEqual(expect.objectContaining({ backgroundColor: haritaV32.seciliSatir, borderLeftWidth: 3, borderLeftColor: haritaV32.seciliCizgi, paddingLeft: 13 }));
-    // #964: satırın dairesi kategori renginde kalır (numara yok).
-    expect(StyleSheet.flatten(screen.getByTestId('kategori-dairesi-p2', { includeHiddenElements: true }).props.style).backgroundColor).toBe(haritaV40.carsi);
+    // #964 → #1285 KK14 (kanvas `Harita_v40_FotoAtif` B): fotoğrafsız satırın kutusu kategori renginde kalır (numara, rozet yok).
+    expect(StyleSheet.flatten(screen.getByTestId('liste-foto-duz-p2', { includeHiddenElements: true }).props.style).backgroundColor).toBe(haritaV40.carsi);
     // Seçili olmayan satır beyaz.
     expect(StyleSheet.flatten(screen.getByTestId('satir-p1', { includeHiddenElements: true }).props.style).backgroundColor).toBe(renk.zemin);
     // KK6: seçili pine yeniden dokunmak kartı açık tutar.

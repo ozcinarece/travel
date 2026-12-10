@@ -1,6 +1,6 @@
 // #1020 Harita v38 (UX önerileri kanvası r48 `Harita_v38_Liste`, not `nHarita38`): Yer ekle ve sihirbaz listesinde önerilerimizin
 // altındaki "Yakındaki diğer yerler" bölümü — gri ayraç "YAKINDAKİ DİĞER YERLER · Google Maps" (KK5, KK10) ve Google yerlerinin
-// satırları: #1285 KK14'te 56 pt gri düz kutu + gri kategori rozeti (önceden 28 pt gri daire), ad 15/700, "tür · otele km" 13 #5B6178, ince çerçeveli "+ Ekle" (KK5). Satıra dokunmak
+// satırları: #1285 KK14'te 56 pt #F1F3F4 düz kutu + 24 pt #80868B ikon (önceden 28 pt gri daire; kanvas `Harita_v40_FotoAtif` C), ad 15/800, "tür · otele km" 13 #5B6178, ince çerçeveli "+ Ekle" (KK5). Satıra dokunmak
 // küçük yer kartını açar (KK4, #909). Yerler yalnız ekranda (PRD §7); bu bileşen yalnız çizer, istek ve süzgeç HaritaListe'de.
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
@@ -76,9 +76,9 @@ const DigerSatir = memo(function DigerSatir({ yer, mesgul, onPress, onEkle }: { 
       onAccessibilityAction={eylem}
       onPress={() => onPress(yer)}
       style={({ pressed }) => [s.satir, pressed && { opacity: 0.85 }]}>
-      {/* #1285 KK14 (kanvas `Harita_v40_Kategori`): öneri satırıyla aynı 56 pt kutu; rozet ve düz zemin gri (#80868B). Google
-          fotoğrafı yok (KK15–KK16 ayrı iş; ek istek 0): her Google satırı düz gri zemin + kategori ikonu. */}
-      <ListeFotoKutusu id={yer.place_id} onek="google-foto" zemin={haritaV40.googleRozet} glif={v40Gorunumu(null, yer.primary_type).glif} />
+      {/* #1285 KK14 (kanvas `Harita_v40_FotoAtif` C): öneri satırıyla aynı 56 pt kutu — #F1F3F4 düz zemin, ortada 24 pt #80868B
+          kategori ikonu, rozet yok. Google fotoğrafı yok (KK15–KK16 ayrı iş; ek istek 0). */}
+      <ListeFotoKutusu id={yer.place_id} onek="google-foto" zemin={haritaV40.googleKutu} ikonRengi={haritaV40.googleKutuIkon} glif={v40Gorunumu(null, yer.primary_type).glif} />
       <View style={s.metin}>
         <Text testID={`diger-ad-${yer.place_id}`} style={s.ad} numberOfLines={1}>
           {yer.ad}
@@ -124,7 +124,8 @@ const s = StyleSheet.create({
   // Kanvas (#1285 KK14, `Harita_v40_Kategori`): 8/16 dolgu, aralık 12, altta 1 pt #E4E7EE.
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, backgroundColor: renk.zemin },
   metin: { flex: 1, minWidth: 0, gap: 1 },
-  ad: { fontFamily: yazi.kalin, fontSize: 15, color: renk.metin },
+  // #1285 KK14 (kanvas `Harita_v40_FotoAtif` C): ad 15/800 (önceden 700), öneri satırıyla aynı.
+  ad: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.metin },
   alt: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil },
   ekle: { height: 32, minWidth: 44, paddingHorizontal: 11, borderRadius: 16, borderWidth: 1.5, borderColor: haritaV38.inceCerceve, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   ekleMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.ana },

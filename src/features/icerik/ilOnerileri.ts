@@ -36,6 +36,8 @@ export type IlYeri = {
    * Harita listesi satırının 56 pt kutusunda; yoksa kategori renginde düz kutu. Eski önbellek ve fikstürlerde alan olmayabilir.
    */
   foto_url?: string | null;
+  /** #1285 KK14 (Ürün 1. madde): onaylı fotoğrafın atfı {yazar, lisans, kaynak_url}; yer kartında şeridin altında. Atıfsız fotoğraf gösterilmez. */
+  foto_atif?: unknown;
 };
 
 /** Sekme: `null` = Hepsi. */
@@ -241,8 +243,8 @@ export function googleAltSatiri(y: Pick<HafifYer, 'primary_type' | 'puan' | 'lat
 }
 
 const GUN_MS = 24 * 60 * 60 * 1000;
-// #1285 KK14: `foto_url` yalnız onaylı kendi fotoğrafımız (#1318); RLS'te tablo düzeyinde okunur (yayındaki görünür satır).
-const ALANLAR = 'id, sira, ad, kategori, ilce, merkeze_km, neden, place_id, primary_type, lat, lng, foto_url';
+// #1285 KK14: `foto_url` / `foto_atif` yalnız onaylı kendi fotoğrafımız ve atfı (#1318); RLS'te tablo düzeyinde okunur (yayındaki görünür satır).
+const ALANLAR = 'id, sira, ad, kategori, ilce, merkeze_km, neden, place_id, primary_type, lat, lng, foto_url, foto_atif';
 
 /**
  * Yayındaki il listesinin görünür satırları, `sira` ile; ilçe/bölge eşleşmesinde önce o ilçeler (#777 KK2, `ilceOnde`). RLS

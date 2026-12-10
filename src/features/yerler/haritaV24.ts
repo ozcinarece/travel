@@ -4,6 +4,7 @@
 // eldeki Google önerilerinden (KK10) ve kendi konum verimizden; Google / Routes isteği yok.
 import { ETIKET_EN_FAZLA, kisaAd, mesafeM } from '@/components/harita/geo';
 import type { HaritaBolgesi, Konum } from '@/components/harita/tipler';
+import { kapakAtfiOku, type KapakAtfi } from '@/features/icerik/kapakAtfi';
 import { t } from '@/i18n';
 import { mesafeMetni } from '@/lib/mesafe';
 import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
@@ -474,18 +475,29 @@ export const pinAdi = kisaAd;
  * İl listesinin eklenebilir (kimlikli) yerleri düzen yerine: `no` kimlikli yerler arasındaki sıra (`sira` sırasında 1'den; kategori
  * değişse de aynı numara — kanvas `YerEkle_v24_BolgeKategori`: Yemek sekmesinde 9, 12, 14).
  */
-export function ilListesiYerleri<T extends { place_id: string | null; ad: string; sira: number; lat: number | null; lng: number | null; ilce: string | null; kategori: string; primary_type: string | null; neden?: string | null; merkeze_km?: number | null; foto_url?: string | null }>(
+export function ilListesiYerleri<T extends { place_id: string | null; ad: string; sira: number; lat: number | null; lng: number | null; ilce: string | null; kategori: string; primary_type: string | null; neden?: string | null; merkeze_km?: number | null; foto_url?: string | null; foto_atif?: unknown }>(
   liste: readonly T[],
   kategoriAdi: (k: string) => string,
-): (V24Yer & { kategoriAdi: string; primary_type: string | null; neden: string | null; merkeze_km: number | null; foto_url: string | null })[] {
+): (V24Yer & { kategoriAdi: string; primary_type: string | null; neden: string | null; merkeze_km: number | null; foto_url: string | null; foto_atif: KapakAtfi | null })[] {
   // #846 KK6: kimliksiz yer numara tüketmez (listede 1, 2, 4 atlaması olmasın).
   return [...liste]
     .sort((a, b) => a.sira - b.sira)
     .flatMap((y) => (y.place_id ? [{ ...y, place_id: y.place_id }] : []))
     // #1057 KK3: il listesinin "neden" cümlesi küçük kartta (yalnız bizim içeriğimiz).
     // #1057 ek (a): içeriğin "merkeze_km"si açılış kadrajında il dışına düşen (yanlış konumlu) yeri ayırmak için.
-    // #1285 KK14: onaylı kendi fotoğrafımız (#1318) liste satırının kutusuna.
-    .map((y, i) => ({ place_id: y.place_id, ad: y.ad, no: i + 1, lat: y.lat, lng: y.lng, ilce: y.ilce, kategori: y.kategori, kategoriAdi: kategoriAdi(y.kategori), primary_type: y.primary_type, neden: y.neden ?? null, merkeze_km: y.merkeze_km ?? null, foto_url: y.foto_url ?? null }));
+    // #1285 KK14: onaylı kendi fotoğrafımız (#1318) liste satırının kutusuna ve yer kartı şeridinin ilk karesine; atfı kartta.
+    // Ürün 1. madde: fotoğraf atıfsız hiçbir yerde görünmez — atıf okunamıyorsa (ya da adres boşsa) ikisi de null.
+    .map((y, i) => {
+      const foto = fotoVeAtif(y.foto_url, y.foto_atif);
+      return { place_id: y.place_id, ad: y.ad, no: i + 1, lat: y.lat, lng: y.lng, ilce: y.ilce, kategori: y.kategori, kategoriAdi: kategoriAdi(y.kategori), primary_type: y.primary_type, neden: y.neden ?? null, merkeze_km: y.merkeze_km ?? null, foto_url: foto.url, foto_atif: foto.atif };
+    });
+}
+
+/** #1285 KK14: onaylı fotoğraf yalnız atfıyla birlikte; biri eksikse ikisi de yok. */
+export function fotoVeAtif(url: string | null | undefined, ham: unknown): { url: string | null; atif: KapakAtfi | null } {
+  const u = url?.trim() || null;
+  const atif = u ? kapakAtfiOku(ham) : null;
+  return u && atif ? { url: u, atif } : { url: null, atif: null };
 }
 
 // ---------------------------------------------------------------- KK10 il listesi olmayan yer: Google önerileri

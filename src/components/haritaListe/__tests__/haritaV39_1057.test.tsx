@@ -424,4 +424,65 @@ describe('#1057 KK3: dolu küçük kart', () => {
     // Mengen: restoran, 75 dk.
     expect(screen.getByTestId('v40-kart-gezilir')).toHaveTextContent('~1 sa 15 dk gezilir');
   });
+  // #1285 KK14 Ürün maddeleri 1–2 (kanvas `Harita_v40_FotoAtif`): listedeki onaylı fotoğraf şeridin ilk karesi; atfı şeridin altında.
+  const ONAYLI = 'https://ornekproje.supabase.co/storage/v1/object/public/icerik/kapak/oneri/yer/bolu/0123456789abcdef01234567.webp';
+  const ATIF = { yazar: 'Örnek Fotoğrafçı', lisans: 'CC BY-SA 4.0', kaynak_url: 'https://commons.wikimedia.org/wiki/File:Ornek.jpg' };
+  const KOKEZ_FOTO = { ...KOKEZ, foto_url: ONAYLI, foto_atif: ATIF };
+  const seritKareleri = () => (screen.getByTestId('v40-kart-serit').props.children as unknown[]).flat().filter(Boolean).map((c) => (c as { props: { testID: string } }).props.testID);
+
+  it('#1285 KK14: yalnız onaylı fotoğraf — şeridin ilk (tek) karesi 110 × 72; altında "Foto: {yazar} · CC BY-SA" 12 px #5B6178, #C3C9D6 alt çizgi, 44 pt; dokununca "Fotoğraf hakkında"', () => {
+    mockTamYer.mockImplementation((id) => (id === 'p1' ? { data: { ...TAM, foto_uri: null, fotolar: [] } } : { data: undefined }));
+    kur({ yerler: [KOKEZ_FOTO, MENGEN, UZAK] });
+    markerBas(koordinat('Kökez Çarşısı'));
+    expect(seritKareleri()).toEqual(['v40-kart-onayli-foto']);
+    const kare = screen.getByTestId('v40-kart-onayli-foto', GIZLI);
+    expect(StyleSheet.flatten(kare.props.style)).toEqual(expect.objectContaining({ width: 110, height: 72, borderRadius: 12 }));
+    expect(kare.findAll((n) => (n.props as { source?: { uri?: string } }).source?.uri === ONAYLI).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('v39-kart-foto')).toBeNull();
+    expect(screen.queryByTestId('v39-kart-foto-atif', GIZLI)).toBeNull();
+    const satir = screen.getByTestId('kapak-atif-satiri');
+    expect(satir).toHaveTextContent('Foto: Örnek Fotoğrafçı · CC BY-SA');
+    expect(satir.props.accessibilityRole).toBe('button');
+    // Tek satırda varsayılan pay (14 + 14): 2 + 16 + 2 + 1 + 28 ≥ 44.
+    expect(satir.props.hitSlop).toEqual({ top: 14, bottom: 14 });
+    const kap = screen.getByTestId('kapak-atif-satir-kap');
+    expect(StyleSheet.flatten(kap.props.style)).toEqual(expect.objectContaining({ borderBottomWidth: 1, borderBottomColor: '#C3C9D6' }));
+    const yazarMetni = kap.findAll((n) => (n.props as { numberOfLines?: number }).numberOfLines === 1)[0];
+    expect(StyleSheet.flatten(yazarMetni.props.style)).toEqual(expect.objectContaining({ fontSize: 12, color: '#5B6178', flexShrink: 1 }));
+    expect(yazarMetni.props.ellipsizeMode).toBe('tail');
+    fireEvent.press(satir);
+    expect(screen.getByText(t('kapak.pencereBaslik'))).toBeTruthy();
+  });
+
+  it('#1285 KK14: onaylı + Google — önce onaylı kare, sonra Google karesi (kare sayısı aynı: 1 Google); iki satır, önce onaylı atıf; dokunma payları çakışmaz', () => {
+    const uri = 'https://ornek.test/yazar-1';
+    mockTamYer.mockImplementation((id) => ({ data: id === 'p1' ? { ...TAM, fotolar: [{ ad: 'places/x/photos/y', yazar: 'Örnek Yazar', yazar_uri: uri }] } : undefined }));
+    kur({ yerler: [KOKEZ_FOTO, MENGEN, UZAK] });
+    markerBas(koordinat('Kökez Çarşısı'));
+    expect(seritKareleri()).toEqual(['v40-kart-onayli-foto', 'v39-kart-foto']);
+    const atiflar = screen.getByTestId('v40-kart-atiflar');
+    expect(StyleSheet.flatten(atiflar.props.style)).toEqual(expect.objectContaining({ gap: 2 }));
+    const sira = atiflar.findAll((n) => ['kapak-atif-satiri', 'v39-kart-foto-atif-baglanti'].includes(n.props.testID as string) && typeof n.type !== 'string').map((n) => n.props.testID);
+    expect([...new Set(sira)]).toEqual(['kapak-atif-satiri', 'v39-kart-foto-atif-baglanti']);
+    // Google satırı bugünkü gibi (metin, bağlantı).
+    expect(screen.getByTestId('v39-kart-foto-atif', GIZLI)).toHaveTextContent('Foto: Örnek Yazar · Google Maps');
+    const onayliSatir = screen.getByTestId('kapak-atif-satiri');
+    const google = screen.getByTestId('v39-kart-foto-atif-baglanti');
+    // 44 pt: onaylı 23 + 21 (payı yukarıda); Google 1 + 14 + 29 (payı aşağıda). Aradaki 2 pt'yi ikiye bölerler.
+    expect(onayliSatir.props.hitSlop.top + 21).toBeGreaterThanOrEqual(44);
+    expect(google.props.hitSlop.top + 14 + google.props.hitSlop.bottom).toBeGreaterThanOrEqual(44);
+    expect(onayliSatir.props.hitSlop.bottom + google.props.hitSlop.top).toBeLessThanOrEqual(2);
+    fireEvent.press(google);
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(uri);
+  });
+
+  it('#1285 KK14: onaylı foto yoksa şerit ve tek Google satırı bugünkü gibi (−4); atıfsız onaylı foto hiçbir yerde görünmez', () => {
+    mockTamYer.mockImplementation((id) => ({ data: id === 'p1' ? TAM : undefined }));
+    kur({ yerler: [{ ...KOKEZ, foto_url: ONAYLI, foto_atif: null }, MENGEN, UZAK] });
+    markerBas(koordinat('Kökez Çarşısı'));
+    expect(seritKareleri()).toEqual(['v39-kart-foto']);
+    expect(screen.queryByTestId('v40-kart-onayli-foto', GIZLI)).toBeNull();
+    expect(screen.queryByTestId('kapak-atif-satiri')).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId('v40-kart-atiflar', GIZLI).props.style)).toEqual({ marginTop: -4 });
+  });
 });

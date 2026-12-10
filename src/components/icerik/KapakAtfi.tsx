@@ -1,6 +1,6 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type Insets, type StyleProp, type ViewStyle } from 'react-native';
 
 import { googleYazarBaglantisi, lisansKisaAdi, tripmateMi, type KapakAtfi as Atif } from '@/features/icerik/kapakAtfi';
 import { t } from '@/i18n';
@@ -18,9 +18,9 @@ export const ATIF_BASLIK_BOSLUGU = 44;
  * en çok 220 px, yazar "…" ile kısalır, lisans kesilmez. Commons fotoğrafında dokununca "Fotoğraf hakkında" (E) açılır;
  * "Foto: Tripmate" dokunulmaz. Dokunma alanı 44 pt (görünmez dolgu).
  */
-export function KapakAtfi({ atif, stil, sade = false, satir = false }: { atif: Atif; stil?: StyleProp<ViewStyle>; sade?: boolean; satir?: boolean }) {
+export function KapakAtfi({ atif, stil, sade = false, satir = false, dokunmaPayi }: { atif: Atif; stil?: StyleProp<ViewStyle>; sade?: boolean; satir?: boolean; /** Yalnız `satir`: dokunma payı (varsayılan üst/alt 14; 44 pt). */ dokunmaPayi?: Insets }) {
   const [acik, setAcik] = useState(false);
-  if (satir) return <AtifSatiri atif={atif} stil={stil} />;
+  if (satir) return <AtifSatiri atif={atif} stil={stil} dokunmaPayi={dokunmaPayi} />;
   const konum = [s.konum, sade && s.sadeKonum, stil];
   if (tripmateMi(atif)) {
     return (
@@ -96,7 +96,7 @@ export function GoogleFotoAtfi({ yazar, uri, stil }: { yazar: string | null | un
  * çizgi (`#C3C9D6`, kabın alt kenarı). Metin ve ekran okuyucu etiketi kutuyla aynı; yazar "…" ile kısalır, lisans kesilmez. Dokununca
  * "Fotoğraf hakkında" açılır; kaynak yoksa (ör. "Foto: Tripmate") dokunulmaz ve alt çizgi yok. Dokunma alanı 44 pt.
  */
-function AtifSatiri({ atif, stil }: { atif: Atif; stil?: StyleProp<ViewStyle> }) {
+function AtifSatiri({ atif, stil, dokunmaPayi = SATIR_PAYI }: { atif: Atif; stil?: StyleProp<ViewStyle>; dokunmaPayi?: Insets }) {
   const [acik, setAcik] = useState(false);
   const tripmate = tripmateMi(atif);
   const kisa = tripmate ? null : lisansKisaAdi(atif.lisans);
@@ -121,13 +121,15 @@ function AtifSatiri({ atif, stil }: { atif: Atif; stil?: StyleProp<ViewStyle> })
   }
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('kapak.erisimKaynak', { atif: etiket })} onPress={() => setAcik(true)} hitSlop={{ top: 14, bottom: 14 }} style={[s.satir, stil]} testID="kapak-atif-satiri">
+      <Pressable accessibilityRole="button" accessibilityLabel={t('kapak.erisimKaynak', { atif: etiket })} onPress={() => setAcik(true)} hitSlop={dokunmaPayi} style={[s.satir, stil]} testID="kapak-atif-satiri">
         {icerik}
       </Pressable>
       <KapakAtfiPenceresi atif={atif} acik={acik} onKapat={() => setAcik(false)} />
     </>
   );
 }
+
+const SATIR_PAYI: Insets = { top: 14, bottom: 14 };
 
 function AtifKutusu({ yazar, ek, sade = false }: { yazar: string; ek: string | null; sade?: boolean }) {
   const metin = sade ? s.sadeMetin : s.metin;
