@@ -1,5 +1,5 @@
 // #1291 (#1289 küçükleri) yer kartı: KK2 yol tarifi modu Plan / Gezi kuralıyla, KK3 ad ekran okuyucuda "{ad}, ayrıntı" düğmesi,
-// KK5 "+ Ekle" çipi meşgulken daralmaz.
+// KK5 "+ Ekle" çipi meşgulken daralmaz (#1304 KK3: ilk çizimde meşgul başlasa da).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { BackHandler, Linking, StyleSheet } from 'react-native';
@@ -139,5 +139,25 @@ describe('#1291 KK5 · Ekle çipi yüklenirken daralmaz', () => {
     });
     expect(cip().props.accessibilityState).toEqual(expect.objectContaining({ busy: true }));
     expect(stil().minWidth).toBe(92);
+  });
+
+  it('#1304 KK3: ilk çizimde zaten meşgul çip de normal genişliği korur (gizli ölçüm → minWidth)', () => {
+    kur({ ekleDurumu: () => ({ mesgul: true }) });
+    pinBas('o:p1');
+    const cip = () => screen.getByTestId('v33-kart-ekle');
+    const stil = () => StyleSheet.flatten(typeof cip().props.style === 'function' ? cip().props.style({ pressed: false }) : cip().props.style) as { minWidth?: number };
+    // Çark çizilirken normal içerik görünmez bir kopyada ölçülür; ekran okuyucuya kapalı, dokunulmaz.
+    const olcum = screen.getByTestId('v33-kart-ekle-olcum', { includeHiddenElements: true });
+    expect(olcum.props.pointerEvents).toBe('none');
+    expect(olcum.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(StyleSheet.flatten(olcum.props.style)).toMatchObject({ position: 'absolute', opacity: 0 });
+    act(() => {
+      cip().props.onLayout({ nativeEvent: { layout: { width: 48, height: 38, x: 0, y: 0 } } });
+      olcum.props.onLayout({ nativeEvent: { layout: { width: 92, height: 38, x: 0, y: 0 } } });
+    });
+    expect(cip().props.accessibilityState).toEqual(expect.objectContaining({ busy: true }));
+    expect(stil().minWidth).toBe(92);
+    // Ölçüldükten sonra kopya kalkar.
+    expect(screen.queryByTestId('v33-kart-ekle-olcum', { includeHiddenElements: true })).toBeNull();
   });
 });
