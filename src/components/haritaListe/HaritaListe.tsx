@@ -25,7 +25,7 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { NavigationContext } from 'expo-router/react-navigation';
 import * as WebBrowser from 'expo-web-browser';
-import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Keyboard, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions, type AccessibilityActionEvent, type FlatList } from 'react-native';
 import { GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedScrollHandler, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -400,9 +400,15 @@ export function HaritaListe(p: Props) {
   const v40Ust = !!ustIslev && !!ilAdi;
   const [seciciAcik, setSeciciAcik] = useState(false);
 
+  // #1131 KK3: kart açılırken yapılan sığdırma. Harita alt dolgusu o sırada kartın tahmininden (`KART_TAHMINI`); kartın ilk ölçüsü
+  // bundan büyük gelirse kadraj bir kez yeniden sığar (alt kenardaki pinler kartın altında kalmasın). Her yeni sığdırma, pin
+  // dokunuşu ve kartın kapanması bekleyeni siler.
+  const kartSigdirmasi = useRef<HaritaSigdirma | null>(null);
   const sigdirAt = useCallback((noktalar: Konum[], yan?: { sol: number; sag: number }) => {
+    kartSigdirmasi.current = null;
     const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT, yan);
     if (k) setSigdirme(k);
+    return k;
   }, []);
 
   const hapBas = (id: string, noktalar: Konum[]) => {
@@ -598,6 +604,7 @@ export function HaritaListe(p: Props) {
   // yok; seçili pine yeniden dokunmak kartı açık tutar); kamera pini kartın üstüne kaydırır (zoom aynı). Satır seçili bölgede
   // değilse (komşu bölgenin pini) "Tüm {il}"e geçilir.
   const pinBas = (pinId: string) => {
+    kartSigdirmasi.current = null;
     // #909: Google yerinin kendi işaretine dokunmak kartı açık bırakır.
     if (googlePiniMi(pinId)) return;
     // #1285 KK9b: gri Google pini — listedeki "diğer yerler" satırına dokunmakla aynı yol (küçük yer kartı; ad ve konum yalnız ekranda).
@@ -631,7 +638,7 @@ export function HaritaListe(p: Props) {
     // liste ayrışmaz. Sığdırma pine kaydırmanın yerine geçer (iki kamera isteği üst üste gönderilmez).
     if (!satirlar.some((x) => x.place_id === id) && !elle && !listede(id)) {
       setSeciliBolge('tum');
-      sigdirAt(haplar.find((h) => h.id === 'tum')?.noktalar ?? []);
+      kartSigdirmasi.current = sigdirAt(haplar.find((h) => h.id === 'tum')?.noktalar ?? []) ?? null;
       return;
     }
     if (typeof y.lat === 'number' && typeof y.lng === 'number') {
@@ -642,6 +649,7 @@ export function HaritaListe(p: Props) {
 
   // Kart kapanınca seçim de kalkar (pin seçili kalıp listede karşılığı görünmesin, KK3).
   const kartiKapat = useCallback(() => {
+    kartSigdirmasi.current = null;
     setKart(null);
     setVurgu(null);
     setGoogleId(null);
@@ -912,7 +920,8 @@ export function HaritaListe(p: Props) {
   // kendisinden. Yeni istek yok, yalnız önbelleğe bakılır. Bağlantı `baglanti.ts`'ten: uygulamada `onlineManager` bağlı değil
   // (RN'de hep çevrimiçi der; `MekanPaneli`), çevrimdışını sorgu hatalarından çıkaran tek kaynak orası (PR #1126 Ürün 1. madde).
   const sorguIstemcisi = useContext(QueryClientContext);
-  const cevrimdisi = useCevrimdisi();
+  // #1131 KK1: dönüş penceresi çevrimiçi sayılır — sorgu ağa gidecek; kart iskeletli (fotoğraflı) tahminle açılır.
+  const cevrimdisi = useCevrimdisi({ donusteCevrimici: true });
   const tahmin = useCallback(
     (y: HaritaListeYeri) => {
       const durum = sorguIstemcisi?.getQueryState<TamYer>(['tam-yer', y.place_id, tz ?? null]);
@@ -951,6 +960,23 @@ export function HaritaListe(p: Props) {
     setDolguKartAcik(!!dolguKartYeri);
     if (dolguKartYeri) setKartH(tahmin(dolguKartYeri));
   }
+  // #1131 KK3: kartın ölçüsü — bekleyen sığdırma varsa ve ölçü dolgunun dayandığı yükseklikten (kart yeni açıldıysa tahmin, açıksa
+  // son ölçü; dolgu en çok yarım sayfa) büyükse kadraj bir kez yeniden sığar.
+  const kartHRef = useRef(kartH);
+  // Ölçü olayından önce güncel olsun diye işlemede (commit), efekt beklenmez.
+  useLayoutEffect(() => {
+    kartHRef.current = kartH;
+  }, [kartH]);
+  const yarim = yukseklik.yarim;
+  const kartYuksekligi = useCallback(
+    (h: number) => {
+      setKartH(h);
+      const k = kartSigdirmasi.current;
+      kartSigdirmasi.current = null;
+      if (k && Math.min(yarim, h) > Math.min(yarim, kartHRef.current)) setSigdirme({ ...k });
+    },
+    [yarim],
+  );
   const izinYok = izin === 'reddedildi';
   const konumYukleniyor = konumIstek && izin === 'verildi' && !konum;
   const ustunde = useMemo(() => (klavye ? null : <KonumumDugmesi33 onPress={konumumaGit} izinYok={izinYok} yukleniyor={konumYukleniyor} />), [klavye, konumumaGit, izinYok, konumYukleniyor]);
@@ -1164,7 +1190,7 @@ export function HaritaListe(p: Props) {
         onHal={setHal}
         ust={ustIcerik}
         onUstYukseklik={setKisaH}
-        onKartYukseklik={setKartH}
+        onKartYukseklik={kartYuksekligi}
         kart={sayfaKarti}
         ustunde={ustunde}
         govde={govde}
@@ -1398,9 +1424,16 @@ function YerKarti33({ yer, kategori, uzaklik, yolReferansi = null, enSevilen = f
   const onayliUri = yer.foto_url?.trim() || null;
   const onayli = onayliUri && yer.foto_atif ? { uri: onayliUri, atif: yer.foto_atif } : null;
   const fotoUri = tam.data?.foto_uri ?? null;
-  const cevrimdisi = useCevrimdisi();
+  const cevrimdisi = useCevrimdisi({ donusteCevrimici: true });
   // #1057 K1 · #1077 KK2: gri kutu yalnız sorgu sürerken; çevrimdışı, duraklatılmış, durmuş ya da hatalı sorguda fotoğraf yeri kapanır.
-  const fotoYukleniyor = !tam.data && !tam.isError && !cevrimdisi && tam.fetchStatus !== 'paused' && tam.fetchStatus !== 'idle';
+  // #1131 KK1: çevrimiçine dönüş penceresinde (ağ cevap veriyor) sürmekte olan sorgu çevrimiçindeki gibi iskeletle açılır.
+  // #1131 KK2: açılmış iskelet, sorgu sürdükçe kalır — çevrimiçiyken tek ağ hatası `cevrimdisi` yapsa da yeniden deneme bitene dek
+  // (ilk denemede kapanıp ikinci deneme fotoğrafı getirince kart büyümesin). Çevrimdışı açılan kartta iskelet hiç açılmaz.
+  const sorguSuruyor = !tam.data && !tam.isError && tam.fetchStatus !== 'paused' && tam.fetchStatus !== 'idle';
+  const iskeletAcilir = sorguSuruyor && !cevrimdisi;
+  const [iskeletYeri, setIskeletYeri] = useState<string | null>(null);
+  if (iskeletAcilir && iskeletYeri !== yer.place_id) setIskeletYeri(yer.place_id);
+  const fotoYukleniyor = iskeletAcilir || (sorguSuruyor && iskeletYeri === yer.place_id);
   const yazar = tam.data?.fotolar?.[0]?.yazar?.trim() || null;
   const yazarBaglantisi = googleYazarBaglantisi(yazar, tam.data?.fotolar?.[0]?.yazar_uri);
   const atifSatiri = yazar ? (
