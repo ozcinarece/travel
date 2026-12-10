@@ -274,6 +274,15 @@ export function etiketYuksekligi(detay: boolean): number {
   return detay ? DETAY_YUKSEKLIK : ETIKET_YUKSEKLIK;
 }
 
+/**
+ * #1321: durak pininin konumun ALTINA taşan kısmı (px). Çapa dairenin / karenin ortasında (`pinCapasi`); altında yarım kare,
+ * 2 px ve ad + puan satırı kalır. En büyük hal alınır: seçili kare (38) ve iki satırlı etiket (zoom ≥ 15). Sığdırmanın alt payı
+ * bundan küçükse nokta payın içinde kalsa da işaretçinin alt kenarı alt sayfanın arkasına düşer.
+ */
+export const DURAK_PIN_ALT_TASMA = SECILI_DURAK / 2 + 2 + DETAY_YUKSEKLIK;
+/** #1321: durak pininin konumun ÜSTÜNE taşan kısmı (px): en büyük hal, seçili karenin yarısı. */
+export const DURAK_PIN_UST_TASMA = SECILI_DURAK / 2;
+
 export type GizliEtiketler = {
   /** Etiketi (ad + puan) tamamen gizlenen pinler; `etiket` türünde hapın kendisi. */
   etiket: Set<string>;
