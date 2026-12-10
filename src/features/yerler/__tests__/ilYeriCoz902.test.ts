@@ -4,7 +4,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import { GunlukSinir } from '../api';
 import { ayniYerEslesmeleri } from '../benzerYer';
-import { adDogrula, ilYeriniCoz, type Cozucu, type IlSatiri } from '../ilYeriCoz';
+import { adDogrula, ilYeriKonumu, ilYeriniCoz, type Cozucu, type IlSatiri } from '../ilYeriCoz';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
@@ -105,5 +105,26 @@ describe('#902 KK4: aynı yer iki kimlikle', () => {
     expect(ayniYerEslesmeleri([kayit('ChIJ-il-1', 'Göl Kıyısı', 40.6, 31.3), kayit('ChIJ-il-2', 'Göl Kıyısı', 40.6, 31.3)], [kayit('ChIJ-g-1', 'Göl Kıyısı')]).size).toBe(0);
     expect(ayniYerEslesmeleri([kayit('ChIJ-g-1', 'Göl Kıyısı')], [kayit('ChIJ-g-1', 'Göl Kıyısı')]).size).toBe(0);
     expect(ayniYerEslesmeleri([kayit('ChIJ-il-1', 'Göl Kıyısı', 40.6, 31.3)], [{ place_id: 'ChIJ-g-1', lat: 40.6, lng: 31.3, ad: undefined }]).size).toBe(0);
+  });
+});
+
+describe('#1151 KK1 · KK3: ortak konum yardımcısı (ilYeriKonumu)', () => {
+  it('konumlu satır olduğu gibi (istek yok); konumsuzda tek hafif istek, tipi boşsa Google tipi, satırın tipi varsa o', async () => {
+    const { c, hafif } = cozucu({ hafif: { 'ChIJ-il-1': { lat: 40.61, lng: 31.31, primary_type: 'park' } } });
+    await expect(ilYeriKonumu(satir({ lat: 40.6, lng: 31.3 }), c.hafif)).resolves.toEqual({ place_id: 'ChIJ-il-1', primary_type: null, lat: 40.6, lng: 31.3, yol: 'liste' });
+    expect(hafif).not.toHaveBeenCalled();
+    await expect(ilYeriKonumu(satir(), c.hafif)).resolves.toEqual({ place_id: 'ChIJ-il-1', primary_type: 'park', lat: 40.61, lng: 31.31, yol: 'google' });
+    await expect(ilYeriKonumu(satir({ primary_type: 'museum' }), c.hafif)).resolves.toMatchObject({ primary_type: 'museum' });
+    expect(hafif).toHaveBeenCalledTimes(2);
+  });
+
+  it("kimliksiz satır, (0, 0) ya da 502: null (IDs Only'ye geçmez); bağlantı / sınır hatası çağırana gider", async () => {
+    const { c, hafif } = cozucu({ hafif: { 'ChIJ-il-1': { lat: 0, lng: 0 } } });
+    await expect(ilYeriKonumu(satir({ place_id: null, lat: 40.6, lng: 31.3 }), c.hafif)).resolves.toBeNull();
+    expect(hafif).not.toHaveBeenCalled();
+    await expect(ilYeriKonumu(satir(), c.hafif)).resolves.toBeNull();
+    await expect(ilYeriKonumu(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502 } }).c.hafif)).resolves.toBeNull();
+    await expect(ilYeriKonumu(satir(), cozucu({ hafif: { 'ChIJ-il-1': AG } }).c.hafif)).rejects.toBe(AG);
+    await expect(ilYeriKonumu(satir(), cozucu({ hafif: { 'ChIJ-il-1': new GunlukSinir() } }).c.hafif)).rejects.toBeInstanceOf(GunlukSinir);
   });
 });

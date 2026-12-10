@@ -5,7 +5,7 @@
 // #920 (Harita v33): sabit 300 pt harita yerine tam ekran harita + üç yükseklikli alt sayfa (`HaritaListe`); pine dokunma yer kartı.
 // #1056: Yer ekle ile aynı kurallar — `haritadan` (Google yerleri, küçük kart, bölge seçiliyken "Yakındaki diğer yerler");
 // KK3: listedeki yerler satırda gizli ama haritada turuncu tikli (`listedekiler`), otel en üstte.
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { HaritaPini } from '@/components/harita/tipler';
@@ -39,9 +39,11 @@ type Props = {
    * (listedeki yer "Eklendi" diye kalmasın). Verilmezse yüklü.
    */
   listeHazir?: boolean;
+  /** #1151: mekan paneli açık mı — açılıp kapanınca geç çözülen konumsuz satır paneli açmaz. Verilmezse izlenmez. */
+  panelAcik?: boolean;
 };
 
-export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, altPay, geriRef, listeHazir }: Props) {
+export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, altPay, geriRef, listeHazir, panelAcik }: Props) {
   const [sekme, setSekme] = useState<IlSekmesi>(null);
   const kategoriler = useMemo(() => doluKategoriler(yerler), [yerler]);
   const duzen = useMemo(() => ilListesiYerleri(yerler, (k) => kategoriAdi(k as IlKategori)), [yerler]);
@@ -63,7 +65,27 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
   // #909 KK7: eklemede `yer_eklendi` olayı kaynağıyla yazılır (çıkarmada olay yok).
   // #1144: `mekan` eklenecek kayıt ya da onu hazırlayan iş (konumu boş il satırı: konum önce alınır). Hazırlık da düğmenin
   // çarkında; kayıt hazırlanamazsa sessiz kalınmaz, eklemedeki hata metni çıkar.
+  // #1151 KK4: çift dokunuş kilidi (Yer ekle `cozulenKilit` deseni): `mesgul` bir sonraki çizime kadar eski kalır, kilit ref'te.
+  // Hızlı çift dokunuşta tek `insert`; adına dokunuşun konum çözümü de aynı kilitle (satır başına tek iş).
+  const kilit = useRef(new Set<string>());
+  const acik = useRef(true);
+  useEffect(() => {
+    acik.current = true;
+    return () => {
+      acik.current = false;
+    };
+  }, []);
+  const bitir = (placeId: string) => {
+    kilit.current.delete(placeId);
+    setMesgul((o) => {
+      const y = new Set(o);
+      y.delete(placeId);
+      return y;
+    });
+  };
   const degistir = async (placeId: string, mekan: OnerilenMekan | (() => Promise<OnerilenMekan | null>), kaynak?: EklemeKaynagi) => {
+    if (kilit.current.has(placeId)) return;
+    kilit.current.add(placeId);
     onHata(null);
     setMesgul((o) => new Set(o).add(placeId));
     try {
@@ -79,16 +101,43 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
       // places-light günlük sınırı (429): Keşfet satırındaki mevcut sınır metni; diğer hatalar genel "Eklenemedi".
       onHata(e instanceof GunlukSinir ? t('kesfet.v24.satirSinir') : t('sihirbaz.onerilenler.ekleHata'));
     } finally {
-      setMesgul((o) => {
-        const y = new Set(o);
-        y.delete(placeId);
-        return y;
-      });
+      bitir(placeId);
     }
   };
-  const mekani = (y: HaritaListeYeri) => {
+  // #1151 KK2: adına dokunuş (mekan paneli). Konumlu satır hemen açılır (istek yok); konumu boş satırın konumu "+ Ekle" ile aynı
+  // yoldan (`ilYeriEklemeMekani`, ortak önbellek: satır başına en çok 1 istek) çözülür, sürerken satırda "+ Ekle"nin çarkı.
+  // Çözülemezse eklemedeki hata metni.
+  // Öz-inceleme: her açma isteği (ve panelin açılıp kapanması) sırayı artırır; geç çözülen satır bu arada açılan başka bir
+  // paneli ezmez, kapatılan panelin yerine de açılmaz.
+  const panelIstegi = useRef(0);
+  useEffect(() => {
+    panelIstegi.current += 1;
+  }, [panelAcik]);
+  const panelAc = async (y: HaritaListeYeri) => {
     const il = ilIle.get(y.place_id);
-    return il ? ilYeriMekani(il, null) : null;
+    if (!il) return;
+    const hazir = ilYeriMekani(il, null);
+    if (hazir) {
+      panelIstegi.current += 1;
+      return onAc(hazir);
+    }
+    // Aynı satırın çözümü sürerken ikinci dokunuş yok sayılır (sırayı da artırmaz: ilk dokunuşun paneli açılır).
+    if (!il.place_id || kilit.current.has(y.place_id)) return;
+    const istek = (panelIstegi.current += 1);
+    kilit.current.add(y.place_id);
+    onHata(null);
+    setMesgul((o) => new Set(o).add(y.place_id));
+    try {
+      const m = await ilYeriEklemeMekani(il);
+      if (!acik.current) return;
+      if (m) {
+        if (panelIstegi.current === istek) onAc(m);
+      } else onHata(t('sihirbaz.onerilenler.ekleHata'));
+    } catch (e) {
+      if (acik.current) onHata(e instanceof GunlukSinir ? t('kesfet.v24.satirSinir') : t('sihirbaz.onerilenler.ekleHata'));
+    } finally {
+      bitir(y.place_id);
+    }
   };
   // Otel ek pin. #964 KK4: listedeki (seçilen) yerler önerilerde (satır) gizli; #1056 KK3: haritada `listedekiler` ile turuncu tikli.
   const ekPinler = useCallback(
@@ -129,10 +178,7 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
           // #1144: konumu boş satır da eklenir (konum `ilYeriEklemeMekani` ile); önceden "+ Ekle" sessizce hiçbir şey yapmıyordu.
           if (il) void degistir(y.place_id, () => ilYeriEklemeMekani(il), 'rehber');
         }}
-        onAc={(y) => {
-          const m = mekani(y);
-          if (m) onAc(m);
-        }}
+        onAc={(y) => void panelAc(y)}
         ekPinler={ekPinler}
         listedekiler={listedekiler}
         tz={seyahat.tz}
@@ -142,7 +188,10 @@ export function AdimIlOnerileri({ seyahat, yerler, havuz, ilAdi, onHata, onAc, a
         haritadan={{
           onEkle: (y) => void degistir(y.place_id, tamdanOnerilen(y), 'harita'),
           onCikar: (y) => void degistir(y.place_id, tamdanOnerilen(y)),
-          onAc: (y) => onAc(tamdanOnerilen(y)),
+          onAc: (y) => {
+            panelIstegi.current += 1;
+            onAc(tamdanOnerilen(y));
+          },
           mesgul: (id) => mesgul.has(id),
           onHata: (m) => onHata(m),
         }}
