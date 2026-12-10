@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { HaritaListe, type HaritaListeYeri } from '@/components/haritaListe/HaritaListe';
+import { donusPenceresiniSifirla } from '@/components/haritaListe/donusPenceresi';
 import { kartTahmini } from '@/components/haritaListe/UcYukseklikliSayfa';
 import { t } from '@/i18n';
 import { baglantiyiIzle, baglantiyiSifirla, cevrimdisiMi } from '@/lib/baglanti';
@@ -79,7 +80,10 @@ beforeEach(() => {
 });
 afterEach(() => {
   birak();
-  act(() => baglantiyiSifirla());
+  act(() => {
+    baglantiyiSifirla();
+    donusPenceresiniSifirla();
+  });
   istemci.clear();
 });
 

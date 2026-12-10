@@ -62,7 +62,6 @@ import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
 import { basliktaDokun, geriTusu33, klavyeAcilincaHal, komsuHal, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
 import { t } from '@/i18n';
-import { useCevrimdisi } from '@/lib/baglanti';
 import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { yonelmeEkli } from '@/lib/ek';
 import { erisimOdagi } from '@/lib/erisimOdagi';
@@ -74,6 +73,7 @@ import { anaV5, haritaV32, haritaV37, haritaV39, haritaV40, renk, ustAlanV40, ya
 
 import { DigerYerlerBolumu, type DigerDurumu } from './DigerYerler';
 import { useKayanKonum } from './kayanKonum';
+import { useDonusteCevrimdisi } from './donusPenceresi';
 import { KART_TAHMINI, kartTahmini, UcYukseklikliSayfa } from './UcYukseklikliSayfa';
 
 /** KK2: bölge / il kadrajının kenar payları (px) — yüzen üst alanın ve kısa sayfanın üstünde. */
@@ -933,7 +933,7 @@ export function HaritaListe(p: Props) {
   // (RN'de hep çevrimiçi der; `MekanPaneli`), çevrimdışını sorgu hatalarından çıkaran tek kaynak orası (PR #1126 Ürün 1. madde).
   const sorguIstemcisi = useContext(QueryClientContext);
   // #1131 KK1: dönüş penceresi çevrimiçi sayılır — sorgu ağa gidecek; kart iskeletli (fotoğraflı) tahminle açılır.
-  const cevrimdisi = useCevrimdisi({ donusteCevrimici: true });
+  const cevrimdisi = useDonusteCevrimdisi();
   const tahmin = useCallback(
     (y: HaritaListeYeri) => {
       const durum = sorguIstemcisi?.getQueryState<TamYer>(['tam-yer', y.place_id, tz ?? null]);
@@ -1449,7 +1449,7 @@ function YerKarti33({ yer, kategori, uzaklik, yolReferansi = null, enSevilen = f
   const onayliUri = yer.foto_url?.trim() || null;
   const onayli = onayliUri && yer.foto_atif ? { uri: onayliUri, atif: yer.foto_atif } : null;
   const fotoUri = tam.data?.foto_uri ?? null;
-  const cevrimdisi = useCevrimdisi({ donusteCevrimici: true });
+  const cevrimdisi = useDonusteCevrimdisi();
   // #1057 K1 · #1077 KK2: gri kutu yalnız sorgu sürerken; çevrimdışı, duraklatılmış, durmuş ya da hatalı sorguda fotoğraf yeri kapanır.
   // #1131 KK1: çevrimiçine dönüş penceresinde (ağ cevap veriyor) sürmekte olan sorgu çevrimiçindeki gibi iskeletle açılır.
   // #1131 KK2: açılmış iskelet, sorgu sürdükçe kalır — çevrimiçiyken tek ağ hatası `cevrimdisi` yapsa da yeniden deneme bitene dek

@@ -72,27 +72,14 @@ export function cevrimdisiMi(): boolean {
   return cevrimdisi;
 }
 
-/** #1131 KK1: çevrimiçine dönüş penceresi — çevrimdışıyken ağdan ilk başarı geldi, dönüş (2. başarı ya da 3 sn) bekleniyor. */
-let donuyor = false;
-
-function donusAyarla(deger: boolean) {
-  if (donuyor === deger) return;
-  donuyor = deger;
-  dinleyiciler.forEach((d) => d());
-}
-
-/**
- * Bileşenler için: bağlantı yokken true. #1131 KK1: `donusteCevrimici` verilirse dönüş penceresi çevrimiçi sayılır — şerit hâlâ
- * çevrimdışı der, ama ağ cevap veriyor (sürmekte olan sorgu gelecek gibi davranılır; yer kartı iskeleti).
- */
-export function useCevrimdisi(secenek: { donusteCevrimici?: boolean } = {}): boolean {
-  const donusteCevrimici = !!secenek.donusteCevrimici;
+/** Bileşenler için: bağlantı yokken true. */
+export function useCevrimdisi(): boolean {
   return useSyncExternalStore(
     (d) => {
       dinleyiciler.add(d);
       return () => dinleyiciler.delete(d);
     },
-    () => cevrimdisi && !(donusteCevrimici && donuyor),
+    () => cevrimdisi,
   );
 }
 
@@ -144,7 +131,6 @@ export function baglantiyiIzle(qc: QueryClient, secenek: { yoklamaMs?: number; d
     basari = 0;
     if (donus) clearTimeout(donus);
     donus = null;
-    donusAyarla(false);
   };
   const cevrimiciOl = () => {
     donusuBirak();
@@ -163,7 +149,6 @@ export function baglantiyiIzle(qc: QueryClient, secenek: { yoklamaMs?: number; d
       yoklamayiAyarla();
     } else if (a.type === 'success' && !a.manual && cevrimdisi) {
       basari += 1;
-      donusAyarla(true);
       if (basari >= DONUS_BASARI) cevrimiciOl();
       else if (!donus) donus = setTimeout(cevrimiciOl, donusMs);
     }
@@ -185,6 +170,5 @@ export function baglantiyiIzle(qc: QueryClient, secenek: { yoklamaMs?: number; d
 
 /** Testler için: durumu sıfırla. */
 export function baglantiyiSifirla(): void {
-  donusAyarla(false);
   ayarla(false);
 }
