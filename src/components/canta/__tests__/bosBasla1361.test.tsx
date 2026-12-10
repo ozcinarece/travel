@@ -131,11 +131,12 @@ describe('#1361 KK2 "Çantaya geç" meşgulde "Boş başla" ile aynı kuralı iz
   it('mesgul sürerken "Çantaya geç" pasif ve basış geçmez; bitince geçer', () => {
     const onBosBasla = jest.fn<(t: string[]) => void>();
     const ekran = render(ciz([], onBosBasla, true));
-    expect(cantayaGec().props.accessibilityState).toMatchObject({ disabled: true });
+    // #1367 KK2: basılamaz; görünümü "Ekle"nin yükleniyor hali (meşgul).
+    expect(cantayaGec().props.accessibilityState).toMatchObject({ busy: true });
     fireEvent.press(cantayaGec());
     expect(onBosBasla).not.toHaveBeenCalled();
     ekran.rerender(ciz([], onBosBasla, false));
-    expect(cantayaGec().props.accessibilityState).toMatchObject({ disabled: false });
+    expect(cantayaGec().props.accessibilityState).toMatchObject({ disabled: false, busy: false });
     fireEvent.press(cantayaGec());
     expect(onBosBasla).toHaveBeenCalledTimes(1);
   });
