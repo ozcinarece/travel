@@ -1065,8 +1065,10 @@ export function HaritaListe(p: Props) {
       <View
         style={[s.harita, { height: alan }]}
         accessibilityLabel={t('kesfet.v24.harita')}
-        // #1300 KK3: seçici açıkken perdenin altındaki harita TalkBack'te gizli (iOS'ta sayfanın `accessibilityViewIsModal`'ı).
-        importantForAccessibility={arkaGizli ? 'no-hide-descendants' : 'auto'}>
+        // #1300 KK3: seçici açıkken perdenin altındaki harita TalkBack'te gizli; #1344 KK4: iOS'ta da (sayfanın
+        // `accessibilityViewIsModal`'ına ek olarak `accessibilityElementsHidden`, #1338 KK5 `v33-sayfa` ile aynı).
+        importantForAccessibility={arkaGizli ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={arkaGizli}>
         <HaritaCekirdegi
           merkez={p.ilkMerkez}
           zoom={p.ilkZoom}

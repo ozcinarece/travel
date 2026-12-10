@@ -431,9 +431,9 @@ describe('#1285 KK12: başarım', () => {
       }
     }
     console.log(`#1338 KK4 · v40Yerlesim kaydırma sonu süresi\n${satirlar.join('\n')}`);
-    // Gerçekçi N (≤ 70) için KK4 hedefi 16 ms (ölçülen < 1 ms, CI için bol pay); 1000 yalnız gözlem için daha da geniş (sonsuz döngü / üstel büyüme yakalanır).
+    // Gerçekçi N (≤ 70) için KK4 hedefi 16 ms (ölçülen < 1 ms, CI için bol pay); 1000 yalnız gözlem için daha geniş: #1344 KK3 500 ms (sonsuz döngü / üstel büyüme yakalanır).
     expect(ortanca[50]).toBeLessThan(16);
     expect(ortanca[70]).toBeLessThan(16);
-    expect(ortanca[1000]).toBeLessThan(5000);
+    expect(ortanca[1000]).toBeLessThan(500);
   });
 });
