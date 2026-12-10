@@ -29,6 +29,7 @@ import {
   rotaYokArgumani,
   sorulacaklar,
   TAKSI_ESIGI_SN,
+  yeniYuruyusSatiri,
   type OnbellekSatiri,
 } from '../_shared/rotaYok.ts';
 import { sayacli } from '../_shared/sayac.ts';
@@ -80,6 +81,7 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   const simdiMs = Date.now();
   // #1321: üyelik, noktalar, önbellek ve araba seçimleri birbirini beklemez — dört okuma aynı anda (sırayla dört tur yerine bir
   // tur). Sonuçlar yalnız üyelik doğrulandıktan sonra kullanılır; üye olmayana hiçbir satır dönmez, Google'a gidilmez.
+  // #1330 KK4: üye olmayan istekte de ~4 DB okuması yapılır (sonuçları kullanılmadan atılır) — gecikme kazancı için bilinçli kabul.
   const [uyelik, dbOkuma, onbellek, secimler] = await Promise.all([
     kullanici.from('trips').select('id').eq('id', tripId).maybeSingle(),
     // #246 KK1: koordinat DB'den; seyahatte olmayan anahtar varsa Google'a gidilmez.
@@ -198,18 +200,9 @@ Deno.serve(sayacli('route-legs', async (istek) => {
             else if (arac) yeniAraba.push(rotasizBacak(b, -1, -1, arac.seconds, arac.meters, arac.polyline));
             return;
           }
-          satir = {
-            from_key: b.from.key,
-            to_key: b.to.key,
-            seconds: yuruyus.seconds,
-            meters: yuruyus.meters,
-            // mode = otomatik öneri: 40 dk üstü araba.
-            mode: yuruyus.seconds > TAKSI_ESIGI_SN ? 'DRIVE' : 'WALK',
-            polyline: yuruyus.polyline,
-            drive_seconds: null,
-            drive_meters: null,
-            drive_polyline: null,
-          };
+          // mode = otomatik öneri (40 dk üstü araba). #1330 KK1: aynı anda gelen araba yolu yürüyüş ≤ 40 dk olsa da satıra yazılır
+          // (istek sayıldı, ücretlendi); aşağıdaki dal yalnız eksik araba yolunu ister, ek Google isteği yok.
+          satir = yeniYuruyusSatiri(b.from.key, b.to.key, yuruyus, arac);
         } else if (!aracGerekli(b, satir.seconds) || satir.drive_polyline) return;
         if (aracGerekli(b, satir.seconds) && !satir.drive_polyline) {
           if (arac === undefined) {

@@ -160,7 +160,8 @@ export type HaritaOdagi = {
 /**
  * #55 §A5: noktaları görünür alana sığdır (fitToCoordinates). `ust` / `alt`: kenar boşlukları (px) — üstte başlık +
  * gün seçici, altta harita dolgusunun (panel) üstüne ek pay. Yeni nesne = yeni sığdırma.
- * #1323: `sol` / `sag` yan kenar boşlukları (px); verilmezse `YAN_KENAR` (48). Yer ekle'de bölge kadrajı sağda pin adına yer açar.
+ * #1323: `sol` / `sag` yan kenar boşlukları (px); verilmezse `YAN_KENAR` (48). Yer ekle'de bölge kadrajı iki yana da sabit pay verir
+ * (`bolgeKadrajYanPayi`: en büyük daire + 16; ada bağlı değil). Kenardaki adı yerleşim ekrana sığdırır (`v40Yerlesim` `ekran`).
  */
 export type HaritaSigdirma = { noktalar: Konum[]; ust: number; alt: number; sol?: number; sag?: number };
 
@@ -229,7 +230,8 @@ export type HaritaProps = {
    * #310 KK5: `gezi` = gezi günü stili (ara sokak adları açık); varsayılan açık stil. #909 KK1: `haritadan` = açık stil + Google'ın
    * gezilecek yer, ibadet yeri ve park ikonları ile adları soluk (Yer ekle ve sihirbaz). Web'de stil `mapId` ile: `haritadan` ayrı
    * `mapId` alır (#1020 KK1, `haritaStili.webMapId`). #1285 KK9b: `haritadanKategori` = `haritadan` zemini, Google'ın yer
-   * etiketleri (`poi`) kapalı (kategori seçiliyken; o kategorinin Google yerleri gri pin olarak çizilir).
+   * etiketleri (`poi`) kapalı (kategori seçiliyken; o kategorinin Google yerleri gri pin olarak çizilir). #1332: bir bölge
+   * seçiliyken de (`haritaV40.v40GriKip`).
    */
   stil?: 'acik' | 'gezi' | 'haritadan' | 'haritadanKategori';
   /**

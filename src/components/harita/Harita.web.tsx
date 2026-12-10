@@ -15,7 +15,7 @@ import { dokunusuIletir } from './isaretciler';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
-import { EN_AZ_SIGDIRMA_ALANI, yanPaylari } from './cekirdek/kamera';
+import { altSigdirmaPayi, EN_AZ_SIGDIRMA_ALANI, yanPaylari } from './cekirdek/kamera';
 import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaPini, HaritaProps, HaritaSigdirma } from './tipler';
 
 const anahtar = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY;
@@ -199,16 +199,17 @@ function SigdirGit({ sigdir, alt, olculdu, odak, elle, programli }: { sigdir?: H
     const h = kap.clientHeight;
     // #1269 KK1: NaN ya da sonsuz pay sığdırmaya gitmez (native `haritaDolgusu` gibi).
     const altPay = Number.isFinite(alt) ? Math.max(0, Math.round(alt)) : 0;
-    // Alt pay haritanın yüksekliğini yemesin: noktalar için en az `EN_AZ_SIGDIRMA_ALANI` px kalır (ölçü yoksa sınır yok).
-    const altKenar = h > 0 ? Math.min(sigdir.alt + altPay, Math.max(sigdir.alt, h - sigdir.ust - EN_AZ_SIGDIRMA_ALANI)) : sigdir.alt + altPay;
+    // Alt pay haritanın yüksekliğini yemesin: kısa haritada yalnız sayfa payı kırpılır, işaretçinin alt payı (`sigdir.alt`,
+    // gün haritasında `GUN_SIGDIRMA_ALT`) korunur; noktalara en az `EN_AZ_SIGDIRMA_ALANI` px kalır (#1330 KK2, `altSigdirmaPayi`).
+    const altKenar = altSigdirmaPayi(h, sigdir.ust, sigdir.alt, altPay);
     // #955 KK4: "Hareketi azalt" açıkken kamera animasyonsuz (OdakGit gibi) — `fitBounds` kendi animasyonunu oynatır.
     const azalt = hareketiAzaltMi();
     // #1269 KK4: bütün noktalar aynı yerdeyse (otel ile durak aynı bina) tek nokta yolu: zoom 15 ("Hareketi azalt" kapalıyken de;
     // `fitBounds` sıfır genişlikli sınırda en yakın zooma atlardı). #1287 KK2: birkaç metre farkla (sınır kutusu lat ve lng'de
     // `AYNI_YER_DERECE`'den dar) da aynı yol; yoksa `fitBounds` ~20-21 zooma atlar. Merkez sınır kutusunun ortası.
     const tekNokta = ayniYerMerkezi(sigdir.noktalar);
-    // #1323: yan paylar istekten (Yer ekle bölge kadrajında pin adlarına yer); verilmezse 48. Dar kapta kısılır (`yanPaylari`,
-    // native ile aynı kural).
+    // #1323: yan paylar istekten (Yer ekle bölge kadrajında `bolgeKadrajYanPayi`: en büyük daire + 16, ada bağlı değil); verilmezse
+    // 48. Dar kapta kısılır (`yanPaylari`, native ile aynı kural).
     const { sol, sag } = yanPaylari(sigdir, kap.clientWidth);
     // #1301 KK1: bu sığdırma programlı; kımıldamamış tekerlek başlangıcı elle saymasın. #1309 KK3: kamerayı oynatan çağrıdan hemen
     // önce, bütün erken dönüşlerden (istek yok, nokta yok, aynı istek oturdu / arada odak ya da elle hareket) ve pay hesabından

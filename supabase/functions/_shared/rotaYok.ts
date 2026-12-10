@@ -150,3 +150,35 @@ export function rotaIstekPlani<S extends OnbellekSatiri>(
 export function arabaHemenMi(plan: RotaIstekPlani, cift: string, paralel: boolean): boolean {
   return plan.onceSayildi(cift) || (paralel && plan.kesinAraba.includes(cift));
 }
+
+export type YolParcasi = { seconds: number; meters: number; polyline: string };
+export type YeniYolSatiri = {
+  from_key: string;
+  to_key: string;
+  seconds: number;
+  meters: number;
+  mode: 'WALK' | 'DRIVE';
+  polyline: string;
+  drive_seconds: number | null;
+  drive_meters: number | null;
+  drive_polyline: string | null;
+};
+
+/**
+ * Google'dan yeni gelen yürüyüşün walk_cache satırı (saf; Jest sınar). `mode` otomatik öneridir: 40 dk üstü araba.
+ * #1330 KK1: yürüyüşle aynı anda alınan araba yolu (`arac`) yürüyüş 40 dk'nın altında dönse de satıra yazılır — istek zaten
+ * sayıldı ve ücretlendi; bacakta sonra araba seçilirse Google'a yeniden gidilmez. `arac` yoksa (istenmedi ya da yol yok) drive_* boş.
+ */
+export function yeniYuruyusSatiri(from_key: string, to_key: string, yuruyus: YolParcasi, arac: YolParcasi | null | undefined): YeniYolSatiri {
+  return {
+    from_key,
+    to_key,
+    seconds: yuruyus.seconds,
+    meters: yuruyus.meters,
+    mode: yuruyus.seconds > TAKSI_ESIGI_SN ? 'DRIVE' : 'WALK',
+    polyline: yuruyus.polyline,
+    drive_seconds: arac ? arac.seconds : null,
+    drive_meters: arac ? arac.meters : null,
+    drive_polyline: arac ? arac.polyline : null,
+  };
+}

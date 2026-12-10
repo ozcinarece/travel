@@ -24,6 +24,19 @@ export function kadraj(noktalar: readonly Konum[], ust: number, alt: number, yan
 export const EN_AZ_SIGDIRMA_ALANI = 80;
 
 /**
+ * #1255 · #1330 KK2: web sığdırmasının alt kenar payı (px) — kadrajın alt payı (`alt`; gün haritasında işaretçinin konum altı
+ * taşması + boşluk, `GUN_SIGDIRMA_ALT` = 59) + alt sayfa (`sayfa`). Harita kısa olunca yalnız SAYFA payı kırpılır; `alt` hiç
+ * kırpılmaz. Başlık payının (`ust`) altında en az `alt + EN_AZ_SIGDIRMA_ALANI` (gün haritasında 59 + 80) kalana kadar sayfa payı
+ * tam verilir; böylece en alttaki nokta sayfanın `alt` kadar üstünde, işaretçisi sayfanın üstünde kalır. Yer yoksa noktalara
+ * 80 px kalır, işaretçinin alt payı yine korunur. `h` ölçülmediyse (0) kırpma yok. NaN / sonsuz sayfa payı 0 sayılır.
+ */
+export function altSigdirmaPayi(h: number, ust: number, alt: number, sayfa: number): number {
+  const sayfaPayi = Number.isFinite(sayfa) ? Math.max(0, Math.round(sayfa)) : 0;
+  if (!(h > 0)) return alt + sayfaPayi;
+  return alt + Math.min(sayfaPayi, Math.max(0, h - ust - (alt + EN_AZ_SIGDIRMA_ALANI)));
+}
+
+/**
  * #1323: sığdırmanın yan payları (px) — istekteki `sol` / `sag`, verilmeyen 48. Web ve native aynı kural: iki pay birlikte
  * haritanın eninden `EN_AZ_SIGDIRMA_ALANI` px'i yiyorsa her biri `(en − 80) / 2`'ye kısılır (en az 48). En bilinmiyorsa aynen.
  */

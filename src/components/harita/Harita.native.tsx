@@ -111,6 +111,10 @@ export function Harita({
       ref.current?.animateToRegion({ latitude: noktalar[0].lat, longitude: noktalar[0].lng, latitudeDelta: d, longitudeDelta: d }, kameraSuresi(hareketiAzaltMi()));
       return;
     }
+    // #1330 KK3: `edgePadding` her platformda dp (pt) verilir, PixelRatio ile çevrilmez. Android'de kütüphane kendisi çevirir
+    // (react-native-maps 1.27.2, android/src/main/java/com/rnmaps/maps/MapView.java:1558-1564 `appendMapPadding`: değer
+    // `getDisplayMetrics().density` ile çarpılır; JS `src/createFabricMap.tsx:205-208` ve `src/MapView.tsx:903-920` değeri aynen
+    // geçirir). Burada çevirmek payı iki kez çarpardı.
     ref.current?.fitToCoordinates(
       noktalar.map((n) => ({ latitude: n.lat, longitude: n.lng })),
       // #908 KK9: kadraja sığdırma da "Hareketi azalt" açıkken anında (süre Google'ın; animateToRegion gibi ~300 ms değil).
@@ -120,8 +124,8 @@ export function Harita({
   // #55 §A5: noktaları sığdır — harita hazır olunca (fitToCoordinates; dolgu panel yüksekliğini zaten içerir).
   useEffect(() => {
     if (!sigdir || !hazir || sigdir.noktalar.length === 0) return;
-    // #1323: yan paylar istekten (Yer ekle bölge kadrajında pin adlarına yer); verilmezse 48. Dar ekranda web ile aynı kuralla
-    // kısılır (`yanPaylari`; native harita ekran genişliğinde).
+    // #1323: yan paylar istekten (Yer ekle bölge kadrajında `bolgeKadrajYanPayi`: en büyük daire + 16, ada bağlı değil); verilmezse
+    // 48. Dar ekranda web ile aynı kuralla kısılır (`yanPaylari`; native harita ekran genişliğinde).
     const { sol, sag } = yanPaylari(sigdir, ekran.width);
     sigdirKamera(sigdir.noktalar, { top: sigdir.ust, right: sag, bottom: sigdir.alt, left: sol });
     // Yalnız yeni istek ya da harita hazır olunca (ekran döndürülünce yeniden sığdırılmaz).
@@ -253,7 +257,7 @@ export function Harita({
       onMapReady={haritaHazir}
       // #1020 KK2: Yer ekle ve sihirbaz haritasında (`stil: 'haritadan'`) Google'ın yerleri açık — stil kuralıyla birlikte (iOS ve
       // Android aynı görünsün); diğer haritalarda kapalı.
-      // #1285 KK9b: kategori seçiliyken (`haritadanKategori`) kapalı; o kategorinin Google yerleri gri pin.
+      // #1285 KK9b · #1332 KK1: kategori ya da bölge seçiliyken (`haritadanKategori`) kapalı; Google yerleri gri pin.
       showsPointsOfInterests={googleYerleriAcik(stil)}
       // #32: pine dokunmak haritayı kaydırmaz.
       moveOnMarkerPress={false}

@@ -101,22 +101,33 @@ export const digerPinKimligi = (placeId: string) => `${DIGER_PIN_ONEKI}${placeId
 export const digerPiniYeri = (pinId: string): string | null => (pinId.startsWith(DIGER_PIN_ONEKI) ? pinId.slice(DIGER_PIN_ONEKI.length) : null);
 
 /**
- * KK9b (kanvas `Harita_v40_Kategori`): kategori seçiliyken zeminin Google yer etiketleri (`poi`) kapanır — o kategorinin Google
- * yerleri yalnız listede zaten çekilmiş "Yakındaki diğer yerler"den gri pin olarak çizilir (yeni istek yok). "Hepsi"de (`null`)
- * zemin bugünkü gibi. Haritadan ekleme olmayan ekranda (`haritadan` yok) açık stil.
+ * KK9b · #1332: zeminin Google yer etiketleri (`poi`) kapalı mı — bir kategori seçiliyken (KK9b, kanvas `Harita_v40_Kategori`) ya
+ * da bir bölge seçiliyken (#1332 KK1: bölge seçici satırı, bölge hapı ya da bölge kümesi; "Tüm {il}" ve elle gezinme seçim
+ * değildir). O sırada Google yerleri yalnız listede zaten çekilmiş "Yakındaki diğer yerler"den gri pin olarak çizilir (yeni istek
+ * yok); taban haritada tek bir Google yerini gizlemenin yolu olmadığı için aynı yer iki kez görünmesin diye zemin kapanır.
  */
-export function v40HaritaStili(haritadan: boolean, kategori: IlSekmesi): HaritaProps['stil'] {
-  if (!haritadan) return undefined;
-  return kategori === null ? 'haritadan' : 'haritadanKategori';
+export function v40GriKip(kategori: IlSekmesi, bolgeSecili: boolean): boolean {
+  return kategori !== null || bolgeSecili;
 }
 
 /**
- * KK9b: haritadaki gri Google pinleri — listedeki "Yakındaki diğer yerler" satırlarının aynısı, aynı sırada (liste = harita).
- * Yalnız kategori seçiliyken (`kategori` null değil); "Hepsi"de Google yerleri zeminde, pin yok. `haric`: haritada başka biçimde
- * gösterilen yer (dokunulup kırmızı damlayla seçilen Google yeri). Ad ve konum yalnız ekranda (PRD §7).
+ * KK9b · #1332 KK1 · KK3: gri kipte (`v40GriKip`) zeminin Google yer etiketleri kapalı (`haritadanKategori`); değilse ("Hepsi" ve
+ * "Tüm {il}" ya da elle gezinme) bugünkü `haritadan` (#909 haritadan dokunup ekleme). Haritadan ekleme olmayan ekranda (`haritadan`
+ * yok) açık stil.
  */
-export function v40DigerPinleri(satirlar: readonly DigerYer[], kategori: IlSekmesi, haric: string | null = null): HaritaPini[] {
-  if (kategori === null) return [];
+export function v40HaritaStili(haritadan: boolean, griKip: boolean): HaritaProps['stil'] {
+  if (!haritadan) return undefined;
+  return griKip ? 'haritadanKategori' : 'haritadan';
+}
+
+/**
+ * KK9b · #1332 KK2: haritadaki gri Google pinleri — listedeki "Yakındaki diğer yerler" satırlarının aynısı, aynı sırada (liste =
+ * harita). Satırlar önerilerimizle aynı `place_id`'yi zaten içermez (`haritaV38.digerSatirlari`, `oneriIdleri`). Yalnız gri kipte;
+ * değilse Google yerleri zeminde, pin yok. `haric`: haritada başka biçimde gösterilen yer (dokunulup kırmızı damlayla seçilen
+ * Google yeri). Ad ve konum yalnız ekranda (PRD §7).
+ */
+export function v40DigerPinleri(satirlar: readonly DigerYer[], griKip: boolean, haric: string | null = null): HaritaPini[] {
+  if (!griKip) return [];
   return satirlar
     .filter((y) => y.place_id !== haric && Number.isFinite(y.lat) && Number.isFinite(y.lng))
     .map((y) => v40GooglePini(digerPinKimligi(y.place_id), { lat: y.lat, lng: y.lng }, y.ad, t('kesfet.v40.googleYeriEtiket', { ad: y.ad })));
@@ -224,8 +235,9 @@ export function v40Ekrani(bolge: Pick<HaritaBolgesi, 'merkez' | 'lngDelta'> | nu
 
 /**
  * KK3 · KK4 · KK5 (kanvas `Harita_v40_Genel` · `_Uzak` · `_PinDili`): v40 pinlerinin ad ya da nokta kararı. Ekran koordinatı
- * yalnız ölçekten (pt / boylam derecesi; `ayrismaOlcegi`, oktavın 1/16'sına yuvarlı) — kaydırmada yeniden hesap yok, pinler
- * titremez; yakınlaşınca yeniden hesaplanır ve daha çok ad çıkar.
+ * yalnız ölçekten (pt / boylam derecesi; `ayrismaOlcegi`, oktavın 1/16'sına yuvarlı) — aynı ölçek ve aynı `ekran` kenarıyla
+ * sonuç aynı, pinler titremez; yakınlaşınca yeniden hesaplanır ve daha çok ad çıkar. #1323'ten beri `ekran` kenarı her kaydırma
+ * sonunda değişir ve yerleşimi yeniden hesaplatır (ekran: `HaritaListe`; değişmeyen pin aynı nesne kalır, `useKararliPinler`).
  * - Öncelik sırasıyla (`v40Onceligi`) yerleşir. Seçili damla + adı, otel ve listende her zoomda adlıdır (ad sağda, sığmazsa solda;
  *   ikisi de doluysa yine sağda: bunlar hiç gizlenmez).
  * - Öneri: dairesi ve adı (sağda, olmazsa solda) yerleşmiş hiçbir şeye ve henüz yerleşmemiş başka bir yerin noktasına binmiyorsa
