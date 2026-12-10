@@ -14,7 +14,7 @@ import { secimSuresiKaydet, taniSayaclari } from '@/components/harita/tani';
 import type { HaritaBolgesi, HaritaOdagi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
 import { Ikon } from '@/components/ui/Ikon';
 import { GoogleAtfi } from '@/components/yerler/GoogleAtfi';
-import type { Konaklama } from '@/features/konaklama/plan';
+import { ucNoktalari, type Konaklama } from '@/features/konaklama/plan';
 import { useKonaklamalar } from '@/features/konaklama/sorgular';
 import { GeriAlBandi } from '@/components/listem/GeriAlBandi';
 import { GuneEkleSayfasi } from '@/components/listem/GuneEkleSayfasi';
@@ -26,6 +26,7 @@ import { listedekiMekan, useGunEklemesiniGeriAl, type GunEklemesi } from '@/feat
 import { bugunDurumu } from '@/features/listem/listem';
 import { useGunProgrami } from '@/features/program/useProgram';
 import { useProgramVerisi } from '@/features/program/useProgramVerisi';
+import { gunEklemeIndeksi } from '@/features/gunler/eklemeYeri';
 import { useDuragaAta, useDuraklar, useGunler } from '@/features/gunler/sorgular';
 import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
@@ -115,7 +116,7 @@ function Kesfet({
     },
     [mesajGonderMutate, seyahat.id],
   );
-  // #532 KK4 (kanvas `YerEkle_Gunle`): gün bağlamı — "{n}. güne ekliyorsun ✕" hapı; + listeye ekler ve o günün sonuna koyar.
+  // #532 KK4 (kanvas `YerEkle_Gunle`): gün bağlamı — "{n}. güne ekliyorsun ✕" hapı; + listeye ekler ve o güne koyar (#1322: en ucuz ekleme noktasına).
   const gunler = useGunler(seyahat.id);
   const duraklar = useDuraklar(seyahat.id);
   const ata = useDuragaAta(seyahat.id);
@@ -616,8 +617,9 @@ function Kesfet({
   // #621 KK2: bu ekranda her güne son verilen `order_key`. `onSettled`'daki durak yenilemesi düşerse eldeki liste eski kalır;
   // sonraki atama yine bu anahtarın ardından gelir (aynı anahtar iki durağa verilmez).
   const sonVerilen = useRef(new Map<string, string>());
-  // #532 KK4 · #579 KK3: listedeki gerçek satır günün sonuna durak olur; gezi günlerinde bildirim "{ad} bugüne eklendi · Geri al"
-  // (Geri al yalnız bu durağı siler; mekan satırını yalnız bu eylem eklediyse).
+  // #532 KK4 · #579 KK3: listedeki gerçek satır güne durak olur (#1322: en ucuz ekleme noktasına, `gunEklemeIndeksi`; gezi
+  // sırasında seçili günün sonuna); gezi günlerinde bildirim "{ad} bugüne eklendi · Geri al" (Geri al yalnız bu durağı siler;
+  // mekan satırını yalnız bu eylem eklediyse).
   // #903 KK1: `sessiz` — "Hangi güne koyalım?" bildirimi kendi "N. güne eklendi"sini gösterir; burada bildirim açılmaz.
   const guneAta = (kayit: Mekan, ad: string, h: Awaited<ReturnType<typeof hedefGunuBul>> & { hedef: Gun }, yeniMekan: boolean, sessiz = false) => {
     const hedef = h.hedef;
@@ -626,14 +628,18 @@ function Kesfet({
     const is = atamaKuyrugu.current
       .catch(() => undefined)
       .then(async () => {
-        const gunDuraklari = sirada ? ((await duraklar.refetch()).data ?? h.durakListesi) : h.durakListesi;
-        const sonuc = await ata.mutateAsync({
-          mekan: kayit,
-          gunId: hedef.id,
-          mevcut: undefined,
-          gunDuraklari: gunDuraklari.filter((d) => d.day_id === hedef.id),
-          sonrasi: sonVerilen.current.get(hedef.id),
+        const tumu = sirada ? ((await duraklar.refetch()).data ?? h.durakListesi) : h.durakListesi;
+        const gunDuraklari = tumu.filter((d) => d.day_id === hedef.id);
+        // #1322: günün yolunu en az uzatan yere (otelsiz günde yeni yer ilk durak da olabilir; varılan / tamamlanan durakların
+        // önüne girmez); kuş uçuşu, istek yok. Gezi sırasında seçili günün sonuna (#579 KK3).
+        const ekleIndeksi = gunEklemeIndeksi({
+          gunDuraklari,
+          mekanIle: new Map((mekanlar.data ?? []).map((m) => [m.id, m])),
+          yeni: kayit,
+          uclar: ucNoktalari(hedef, new Map(konaklamalar.map((k) => [k.id, k]))),
+          geziSirasinda: h.bugunNo !== null,
         });
+        const sonuc = await ata.mutateAsync({ mekan: kayit, gunId: hedef.id, mevcut: undefined, gunDuraklari, ekleIndeksi, sonrasi: sonVerilen.current.get(hedef.id) });
         sonVerilen.current.set(hedef.id, sonuc.order_key);
         return sonuc;
       })
@@ -716,8 +722,8 @@ function Kesfet({
       });
       listede = true;
       yeni = eklenen.yeni;
-      // #532 KK4: gün bağlamı varsa yer o günün sonuna da eklenir (listedeki gerçek satırla).
-      // #579 KK3: gezi günlerinde de (bugün ya da "Değiştir"le seçilen gün) sonuna.
+      // #532 KK4: gün bağlamı varsa yer o güne de eklenir (listedeki gerçek satırla; #1322 en ucuz ekleme noktasına).
+      // #579 KK3: gezi günlerinde (bugün ya da "Değiştir"le seçilen gün) günün sonuna.
       if (h.hedef) {
         await guneAta(await listedekiMekan(seyahat.id, y.place_id), y.ad, { ...h, hedef: h.hedef }, eklenen.yeni);
         bekleyeniDegistir(y.place_id, null);
@@ -781,7 +787,7 @@ function Kesfet({
     }
   };
   // #598 değişiklik 1–2: gün bağlamında listede olan ama seçili günde olmayan yer — ✓ ve panel düğmesi listeden çıkarmaz, yeri
-  // seçili günün sonuna atar (yeni `ekle` yok). Bildirim KK3'teki gibi; Geri al yalnız bu durağı siler (yer zaten listedeydi).
+  // seçili güne atar (yeni `ekle` yok; #1322 en ucuz ekleme noktasına, gezi sırasında sona). Bildirim KK3'teki gibi; Geri al yalnız bu durağı siler (yer zaten listedeydi).
   // Yer zaten seçili gündeyse bir şey yapmaz.
   const [atanan, setAtanan] = useState<string | null>(null);
   // #997 KK1: sabit (Keşfet'in `ekleDurumu`'na girer; yalnız gün ya da duraklar değişince yenilenir).
@@ -815,7 +821,7 @@ function Kesfet({
     // #599 KK1: geri alma hatası kendi metniyle (ekleme hatası değil).
     eklemeyiGeriAlMut.mutate(b.ekleme, { onError: () => setHata(t('kesfet.geriAlinamadi')) });
   };
-  // #903 KK1: kutuya dokununca yer o günün sonuna eklenir ("+" ile aynı kuyruk); bildirim kendi "N. güne eklendi"sini gösterir.
+  // #903 KK1: kutuya dokununca yer o güne eklenir ("+" ile aynı kuyruk ve aynı sıra kuralı, #1322); bildirim kendi "N. güne eklendi"sini gösterir.
   const yerlestirAta = async (placeId: string, ad: string, g: Gun) => {
     const h = await hedefGunuBul(biten.current);
     await guneAta(await listedekiMekan(seyahat.id, placeId), ad, { ...h, hedef: g }, false, true);

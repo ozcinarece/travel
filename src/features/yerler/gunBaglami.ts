@@ -165,7 +165,6 @@ export function baglamGunSecenekleri(gunler: Gun[], duraklar: Pick<Durak, 'day_i
     yakindaki: 0,
     bitisDk: null,
     yeniBitisDk: 0,
-    ekleIndeksi: 0,
     onerilen: false,
     sonGun: g.index === sonIndex && sirali.length > 1,
   }));

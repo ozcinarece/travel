@@ -1,5 +1,6 @@
 // PRD 3.5 Günlere dağıt: days + stops sorgu ve mutasyonları. Yazmalar satır bazlı, son yazan kazanır (§5.5).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
@@ -34,10 +35,12 @@ export function useDuraklar(seyahatId: string | undefined) {
 
 /**
  * 3.5 KK2: mekanı güne atar. Zaten başka güne atanmışsa günü değiştirir (place_ref tekil);
- * süre mekanın §6 varsayılanı. Sıra: günün sonuna; `ekleIndeksi` verilirse (T7, elle sıralanmış gün) o noktaya.
+ * süre mekanın §6 varsayılanı. Sıra: günün sonuna; `ekleIndeksi` verilirse (T7 · #1322 en ucuz ekleme, `gunEklemeIndeksi`) o noktaya.
  */
 export function useDuragaAta(seyahatId: string) {
   const qc = useQueryClient();
+  /** #1322: gün kimliği → bu oturumda verilen sıra anahtarları. */
+  const verilen = useRef(new Map<string, Set<string>>());
   return useMutation({
     mutationFn: async ({
       mekan,
@@ -52,14 +55,25 @@ export function useDuragaAta(seyahatId: string) {
       mevcut: Durak | undefined;
       gunDuraklari: Durak[];
       ekleIndeksi?: number;
-      /** #621 KK2: sona eklerken anahtar bundan da sonra gelir (eldeki durak listesi eski kalmış olabilir). */
+      /** #621 KK2: sona eklerken anahtar bundan da sonra gelir (eldeki durak listesi eski kalmış olabilir; başka kancanın verdiği). */
       sonrasi?: string;
     }) => {
       const sirali = [...gunDuraklari].sort((a, b) => (a.order_key < b.order_key ? -1 : 1));
-      const order_key =
-        ekleIndeksi === undefined
-          ? sonAnahtar([...sirali.map((d) => d.order_key), ...(sonrasi ? [sonrasi] : [])])
-          : arasindaAnahtar(sirali[ekleIndeksi - 1]?.order_key, sirali[ekleIndeksi]?.order_key);
+      // #1322: bu kancanın o güne verdiği anahtarlar da hesaba girer — eldeki durak listesi eskiyse (art arda ekleme) aynı anahtar
+      // iki durağa verilmez. Araya eklemede yeni anahtar soldaki komşuyla, aradaki verilmiş en küçük anahtar arasına girer.
+      const gunVerilen = verilen.current.get(gunId) ?? new Set<string>();
+      if (sonrasi) gunVerilen.add(sonrasi);
+      let order_key: string;
+      if (ekleIndeksi === undefined) {
+        order_key = sonAnahtar([...sirali.map((d) => d.order_key), ...gunVerilen]);
+      } else {
+        const sol = sirali[ekleIndeksi - 1]?.order_key;
+        let sag = sirali[ekleIndeksi]?.order_key;
+        for (const k of gunVerilen) if ((sol === undefined || k > sol) && (sag === undefined || k < sag)) sag = k;
+        order_key = arasindaAnahtar(sol, sag);
+      }
+      gunVerilen.add(order_key);
+      verilen.current.set(gunId, gunVerilen);
       if (mevcut) {
         // Gün değişince varış/tamamlanma sıfırlanır (#43).
         const { error } = await supabase

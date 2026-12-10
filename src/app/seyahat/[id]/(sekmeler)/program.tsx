@@ -53,6 +53,7 @@ import { useDavetPaylas } from '@/features/davet/paylas';
 import { useDavetiyeKartiniYaz } from '@/features/davet/sorgular';
 import { OTEL_SERIT_ONEKI } from '@/features/konaklama/otelSeridi';
 import { useGunOteliKaydet, useKonaklamalar, useTumGunlereOtel } from '@/features/konaklama/sorgular';
+import { gunEklemeIndeksi } from '@/features/gunler/eklemeYeri';
 import { useDuragaAta, useDuraklar, useDuraklariTasi, useDurakKaldir, useGunEkle, useGunEklemeyiGeriAl, useGunKaldirmayiGeriAl, useGunler, useGunuKaldir } from '@/features/gunler/sorgular';
 import { olayYaz, sehirEslestir, useSehirler, useSehirYerleri } from '@/features/icerik/sorgular';
 import { useKonum, yakinDurakId } from '@/features/konum/useKonum';
@@ -100,7 +101,7 @@ import { useCevrimdisi } from '@/lib/baglanti';
 import { kacinciGun, saatEkli, yerelAn, yerelTarih } from '@/lib/zaman';
 import { cizgiOrtasi } from '@/lib/polyline';
 import { googleGunu, type Periyot } from '@/schedule/acilis';
-import { enUcuzEklemeIndeksi, yuruyusDk } from '@/schedule/program';
+import { yuruyusDk } from '@/schedule/program';
 import { arasindaAnahtar } from '@/schedule/sira';
 import { konumsuzSabitSira, varsayilanSira } from '@/schedule/siralama';
 import { bacakModu, dakikaSaat, kestirimAracSn, kestirimYuruyusSn, saatDakika, type BacakSecimi } from '@/schedule/tempo';
@@ -786,17 +787,16 @@ function ProgramSekmesi({
     const mevcut = durakIle.get(mekan.id);
     if (mevcut && mevcut.day_id === hedef.id) return;
     const hedefDuraklar = duraklar.filter((d) => d.day_id === hedef.id).sort((a, b) => (a.order_key < b.order_key ? -1 : 1));
-    // T7: elle sıralanmış günde en ucuz noktaya (o günün başlangıç/bitiş oteliyle, #56); otomatik günde sıra 3.7 akışında.
-    const hu = verisi.gunUclari.get(hedef.id);
-    const ekleIndeksi = hedef.order_manual
-      ? enUcuzEklemeIndeksi(
-          hedefDuraklar.filter((d) => !d.skipped).map((d) => mekanIle.get(d.place_ref)).filter((m): m is Mekan => !!m).map((m) => ({ key: m.place_id, konum: konumu(m) })),
-          { key: mekan.place_id, konum: konumu(mekan) },
-          hu?.baslangic ? { lat: hu.baslangic.lat, lng: hu.baslangic.lng } : null,
-          verisi.yuruyus,
-          { otelKey: hu?.baslangic?.key, bitis: hu?.bitis ? { key: hu.bitis.key, konum: { lat: hu.bitis.lat, lng: hu.bitis.lng } } : null },
-        )
-      : undefined;
+    // T7 · #1322: en ucuz noktaya (o günün başlangıç/bitiş oteliyle, #56); otomatik günde de — otelsiz günde §5.1 ilk durağı
+    // başlangıç sayar, sona eklenen yer ilk durak olamazdı. Gezi sırasında günün sonuna (#579 KK3).
+    const ekleIndeksi = gunEklemeIndeksi({
+      gunDuraklari: hedefDuraklar,
+      mekanIle,
+      yeni: mekan,
+      uclar: verisi.gunUclari.get(hedef.id),
+      yuruyus: verisi.yuruyus,
+      geziSirasinda: kacinciGun(seyahat) !== null,
+    });
     return guvenli(() => ata.mutateAsync({ mekan, gunId: hedef.id, mevcut, gunDuraklari: hedefDuraklar, ekleIndeksi }));
   };
   const baskaGuneAl = (d: Durak, hedef: Gun) => {

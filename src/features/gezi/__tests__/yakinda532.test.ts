@@ -125,7 +125,7 @@ describe('üst harita kadrajı (KK1)', () => {
 });
 
 describe('Hangi güne sırası (#532 KK4, #534 KK8)', () => {
-  const sec = (id: string, index: number, onerilen = false, enYakinM: number | null = 100) => ({ gun: { id, index } as Gun, durakSayisi: enYakinM === null ? 0 : 1, enYakinM, yakindaki: 0, bitisDk: 900, yeniBitisDk: 960, ekleIndeksi: 1, onerilen, sonGun: false });
+  const sec = (id: string, index: number, onerilen = false, enYakinM: number | null = 100) => ({ gun: { id, index } as Gun, durakSayisi: enYakinM === null ? 0 : 1, enYakinM, yakindaki: 0, bitisDk: 900, yeniBitisDk: 960, onerilen, sonGun: false });
   const ozet = (x: ReturnType<typeof hangiGuneSirasi>) => x.map((v) => [v.secenek.gun.id, v.gecti, v.onerilen]);
   it('bağlam ve bugün yoksa gün sırası; en yakın gün rozetli', () => {
     const liste = [sec('g2', 2, true), sec('g1', 1), sec('g3', 3)];
