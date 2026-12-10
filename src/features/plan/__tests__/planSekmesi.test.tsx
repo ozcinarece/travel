@@ -789,6 +789,52 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(queryByText(t('planV13.duzenle'))).toBeNull();
     expect(queryByLabelText(t('planV13.duzenleEtiket'))).toBeNull();
   });
+
+  // #1159 KK2 · #1355 KK3: yeri geziden çıkmış durak (durak önbelleği eski: yer silindi, durağı listede duruyor) ne gün kartında
+  // ne gün detayında sayılır; ikisi ekranda aynı sayıyı verir. 1. günde eski durak dolu bir günün yanında; 2. günün tek durağının
+  // yeri silinmiş: kart "Boş gün" (kart `gundekiDurakSayisi` ile sayar, yoksa "Hepsi atlandı" derdi), detay "henüz boş".
+  it('#1355 KK3: yeri silinmiş durak varken gün kartı ve gün detayı ekranda aynı durak sayısını verir', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    const f = fikstur(bas);
+    f.stops = [...f.stops, durak('d9', 'g1', 'm-silindi', 'a2')];
+    f.places = f.places.filter((m) => (m as { id: string }).id !== 'm333');
+    sahteSifirla(f, { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+
+    // Genel bakış: 1. gün 2 durak (3 değil); 2. ve 3. gün boş (2. gün "Hepsi atlandı" değil).
+    const genel = ciz();
+    await waitFor(() => genel.getByLabelText(t('plan.diger')));
+    await sakinles(genel.qc);
+    const kartlar = genel.getAllByText(/^\d+ durak · ~?[\d,]+ \/ 8 sa$/).map((n) => String(n.props.children));
+    expect(kartlar).toHaveLength(1);
+    expect(kartlar[0]).toMatch(/^2 durak · /);
+    expect(genel.getAllByText(t('planV13.bosGun'))).toHaveLength(2);
+    expect(genel.queryByText(t('plan.hepsiAtlandi'))).toBeNull();
+    const r = acik.pop()!;
+    r.unmount();
+    r.qc.clear();
+
+    // 1. günün detayı: özet "2 durak" ve listede iki satır.
+    mockParametreler = { gun: '1' };
+    const detay = ciz();
+    await waitFor(() => detay.getByText(t('planV13.duzenle')));
+    await sakinles(detay.qc);
+    expect(detay.getByText(/^2 durak · 09:30–\d\d:\d\d · [\d,]+ (m|km)$/)).toBeTruthy();
+    const satirlar = detay.getAllByRole('button').filter((b) => {
+      const e = String(b.props.accessibilityLabel ?? '');
+      return e.endsWith(t('planV13.sen')) || e.endsWith('ekledi');
+    });
+    expect(satirlar).toHaveLength(2);
+    const r2 = acik.pop()!;
+    r2.unmount();
+    r2.qc.clear();
+
+    // 2. günün detayı: kart gibi boş.
+    mockParametreler = { gun: '2' };
+    const bos = ciz();
+    await waitFor(() => bos.getByText(/ henüz boş$/));
+    await sakinles(bos.qc);
+    expect(bos.queryByText(/^\d+ durak · /)).toBeNull();
+  });
 });
 
 // #667 KK1 (`Plan_v13_Hazir`): sihirbazın / Gezi sayfasının "Planı kur"u ve gezi oluşturma (#574) Plan sekmesini `planKuruldu`
