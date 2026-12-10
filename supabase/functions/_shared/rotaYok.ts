@@ -81,3 +81,24 @@ export function rotaYokArgumani(ciftler: string[]): { from_key: string; to_key: 
     return { from_key: c.slice(0, i), to_key: c.slice(i + 1) };
   });
 }
+
+/**
+ * #1321: kuş uçuşu bu mesafeyi (m) aşan bacağın yürüyüşü kesin 40 dk'yı aşar — yürüme yolu kuş uçuşundan kısa olamaz; 5 km
+ * 6 km/sa'te bile 50 dk. Böyle bir bacağın araba yolu zaten istenecektir (`TAKSI_ESIGI_SN`); yürüyüşün cevabı beklenmeden
+ * onunla aynı anda istenir. Google'a giden istek sayısı değişmez, bekleme bir tur kısalır.
+ */
+export const KESIN_ARABA_KUS_UCUSU_M = 5000;
+
+/** İki nokta arası kuş uçuşu (m, haversine). */
+export function kusUcusuM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const r = (x: number) => (x * Math.PI) / 180;
+  const dLat = r(b.lat - a.lat);
+  const dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** #1321: yürüyüşü kesin 40 dk'nın üstünde olan (araba yolu kesin gerekecek) bacak. */
+export function arabaKesin(a: { lat: number; lng: number }, b: { lat: number; lng: number }): boolean {
+  return kusUcusuM(a, b) > KESIN_ARABA_KUS_UCUSU_M;
+}

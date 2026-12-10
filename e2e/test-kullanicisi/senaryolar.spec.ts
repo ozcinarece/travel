@@ -642,9 +642,22 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.adim('4-plan', 'Gün haritası (1. gün, rota çizgisi, işaretçiler sayfanın üstünde)', async () => {
       await genelBakisa();
       const gun1 = gunKarti(1);
-      await k.olc(() => gun1.tap(), () => bekle(2_500));
       const isaretci = page.locator('gmp-advanced-marker').filter({ has: page.getByTestId('harita-pin') });
       const yuklenemedi = page.getByText(tr.harita.yuklenemedi, { exact: true }).filter({ visible: true });
+      // #1321: süre sabit bir beklemeyle değil, sonuçla ölçülür (önceden `bekle(2_500)`: her koşuda ~2,56 sn yazılıyordu). Sonuç:
+      // günün bir işaretçisi (ya da "Harita yüklenemedi" kutusu) göründü ve saatler geldi — üst şerit, gün başlığı ve bacak
+      // hapında "hesaplanıyor…" kalmadı. Saatler 10 sn'de gelmezse adım hata verir.
+      const hesaplaniyor = page.getByText(tr.program.liste.hesaplaniyor).filter({ visible: true });
+      let saatlerGelmedi = false;
+      await k.olc(
+        () => gun1.tap(),
+        async () => {
+          await isaretci.filter({ visible: true }).or(yuklenemedi).first().waitFor({ timeout: 15_000 }).catch(() => undefined);
+          saatlerGelmedi = !(await expect(hesaplaniyor).toHaveCount(0, { timeout: 10_000 }).then(() => true, () => false));
+        },
+        25_000,
+      );
+      if (saatlerGelmedi) throw new Error('gün haritası açıldıktan 10 sn sonra saatler hâlâ "hesaplanıyor…"');
       // Gizli sekmelerdeki haritaların (Yer ekle) işaretçileri DOM'da kalır; yalnız görünenler bekleniyor ve ölçülüyor (boyutsuz olan sayılmaz).
       if (!(await isaretci.filter({ visible: true }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false))) {
         if ((await yuklenemedi.count()) > 0) throw new Atla('harita yüklenmedi ("Harita yüklenemedi" kutusu); sığma ölçülemedi');

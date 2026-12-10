@@ -20,8 +20,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { GoogleHatasi } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula, type Kullanici } from '../_shared/http.ts';
 import { anahtarAl, noktalariCoz, noktalariOku } from '../_shared/rotaNoktalari.ts';
-import { rotaBacagi, sehirlerArasiYol, type Nokta, type RotaModu } from '../_shared/routes.ts';
-import { onbellekSuzgeci, rotaYokArabaSorulacak, rotaYokArgumani, sorulacaklar, type OnbellekSatiri } from '../_shared/rotaYok.ts';
+import { rotaBacagi, sehirlerArasiYol, type Nokta, type RotaBacagi, type RotaModu } from '../_shared/routes.ts';
+import { arabaKesin, onbellekSuzgeci, rotaYokArabaSorulacak, rotaYokArgumani, sorulacaklar, type OnbellekSatiri } from '../_shared/rotaYok.ts';
 import { sayacli } from '../_shared/sayac.ts';
 import { sinirKontrol } from '../_shared/sinir.ts';
 import { ciftAnahtari, placeIdGecerli, tazeMi, yolCevabi, type YolSatiri } from '../_shared/yolMesafesi.ts';
@@ -68,32 +68,37 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   const kullanici = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
     global: { headers: { Authorization: istek.headers.get('authorization')! } },
   });
-  const { data: seyahat, error: uyelikHatasi } = await kullanici.from('trips').select('id').eq('id', tripId).maybeSingle();
-  if (uyelikHatasi) return hata('seyahat okunamadı', 500);
-  if (!seyahat) return hata('seyahat bulunamadı', 404);
-
   const servis = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const anahtarlar = [...new Set(ciftler.flatMap((b) => [b.from, b.to]))];
-  // #246 KK1: koordinat DB'den; seyahatte olmayan anahtar varsa Google'a gidilmez.
-  let db: Awaited<ReturnType<typeof noktalariOku>>;
-  try {
-    db = await noktalariOku(servis, tripId, anahtarlar);
-  } catch {
-    return hata('seyahat noktaları okunamadı', 500);
-  }
-  const cozum = noktalariCoz(anahtarlar, db);
+  const simdiMs = Date.now();
+  // #1321: üyelik, noktalar, önbellek ve araba seçimleri birbirini beklemez — dört okuma aynı anda (sırayla dört tur yerine bir
+  // tur). Sonuçlar yalnız üyelik doğrulandıktan sonra kullanılır; üye olmayana hiçbir satır dönmez, Google'a gidilmez.
+  const [uyelik, dbOkuma, onbellek, secimler] = await Promise.all([
+    kullanici.from('trips').select('id').eq('id', tripId).maybeSingle(),
+    // #246 KK1: koordinat DB'den; seyahatte olmayan anahtar varsa Google'a gidilmez.
+    noktalariOku(servis, tripId, anahtarlar).then(
+      (db) => ({ db }),
+      () => null,
+    ),
+    servis
+      .from('walk_cache')
+      .select('from_key, to_key, seconds, meters, mode, polyline, drive_seconds, drive_meters, drive_polyline, fetched_at, yol_fetched_at, rota_yok_at')
+      .eq('trip_id', tripId)
+      .in('from_key', anahtarlar)
+      .in('to_key', anahtarlar)
+      .or(onbellekSuzgeci(simdiMs)),
+    // #101: araba seçili bacaklar (bacak_modlari) — araba yolu bunlar için de alınır.
+    servis.from('bacak_modlari').select('from_key, to_key, mod').eq('trip_id', tripId).eq('mod', 'araba'),
+  ]);
+  if (uyelik.error) return hata('seyahat okunamadı', 500);
+  if (!uyelik.data) return hata('seyahat bulunamadı', 404);
+  if (!dbOkuma) return hata('seyahat noktaları okunamadı', 500);
+  const cozum = noktalariCoz(anahtarlar, dbOkuma.db);
   if ('bilinmeyen' in cozum) return hata('nokta bu seyahatte yok');
   const dbNoktalari = cozum.noktalar;
   const bacaklar: IstekBacagi[] = ciftler.map((b) => ({ from: dbNoktalari.get(b.from)!, to: dbNoktalari.get(b.to)! }));
 
-  const simdiMs = Date.now();
-  const { data: eski, error: onbellekHatasi } = await servis
-    .from('walk_cache')
-    .select('from_key, to_key, seconds, meters, mode, polyline, drive_seconds, drive_meters, drive_polyline, fetched_at, yol_fetched_at, rota_yok_at')
-    .eq('trip_id', tripId)
-    .in('from_key', anahtarlar)
-    .in('to_key', anahtarlar)
-    .or(onbellekSuzgeci(simdiMs));
+  const { data: eski, error: onbellekHatasi } = onbellek;
   if (onbellekHatasi) return hata('önbellek okunamadı', 500);
 
   // #926 KK1: ≤ 30 günlük gerçek yol bilinir; "rota yok" bayraklı bacaklar (≤ 7 gün) Google'a sorulmaz, cevapta da yer almaz
@@ -116,9 +121,7 @@ Deno.serve(sayacli('route-legs', async (istek) => {
     });
   }
 
-  // #101: araba seçili bacaklar (bacak_modlari) — araba yolu bunlar için de alınır.
-  const { data: secimler } = await servis.from('bacak_modlari').select('from_key, to_key, mod').eq('trip_id', tripId).eq('mod', 'araba');
-  const arabaSecili = new Set((secimler ?? []).map((x: { from_key: string; to_key: string }) => `${x.from_key}>${x.to_key}`));
+  const arabaSecili = new Set((secimler.data ?? []).map((x: { from_key: string; to_key: string }) => `${x.from_key}>${x.to_key}`));
   const aracGerekli = (b: IstekBacagi, yuruyusSn: number) => yuruyusSn > TAKSI_ESIGI_SN || aracIstendi || arabaSecili.has(`${b.from.key}>${b.to.key}`);
 
   // #246 KK2: önceden bilinen istekler (eksik yürüyüş + gerekeceği belli araba yolu) tek seferde sayılır; yürüyüş 40 dk'yı
@@ -140,6 +143,15 @@ Deno.serve(sayacli('route-legs', async (istek) => {
     if (sinir) return sinir;
   }
   const onceSayildi = (b: IstekBacagi) => aracIstendi || arabaSecili.has(`${b.from.key}>${b.to.key}`);
+  // #1321: yürüyüşü Google'a sorulacak ve kuş uçuşu yürüyüşü zaten 40 dk'nın üstüne çıkaran bacakların araba yolu kesin
+  // istenecek (`aracGerekli`): yürüyüşün cevabını beklemeden onunla aynı anda istenir. Bu istekler eskiden yürüyüş geldikten sonra
+  // tek tek sayılırdı; şimdi önceden, ayrı sayılır (aynı sayı). Sığmazsa eskisi gibi: araba yolu yürüyüşten sonra, sayılırsa alınır.
+  const kesinAraba = bacaklar.filter((b) => {
+    const cift = `${b.from.key}>${b.to.key}`;
+    return !rotaYok.has(cift) && !bilinen.has(cift) && !onceSayildi(b) && arabaKesin(b.from, b.to);
+  });
+  const paralelAraba = kesinAraba.length > 0 && !(await sinirKontrol(k, 'rota', kesinAraba.length));
+  const arabaHemen = (b: IstekBacagi) => onceSayildi(b) || (paralelAraba && kesinAraba.includes(b));
 
   // #926 KK2: Google hatası veren bacaklar (`eksikler`); "rota yok" bacakları eksik sayılmaz.
   const eksikler: string[] = [];
@@ -148,13 +160,13 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   // #1025 KK5: rotasız (yürüyüşü yok) bacakların araba yolu — cevaba girer; `yeniAraba` drive_* olarak walk_cache'e yazılır.
   const rotasizAraba = new Map<string, CevapBacagi>();
   const yeniAraba: CevapBacagi[] = [];
-  const rotasizArabaAl = async (b: IstekBacagi, seconds: number, meters: number) => {
-    const arac = await rotaBacagi(b.from, b.to, 'DRIVE');
+  const rotasizArabaEkle = (b: IstekBacagi, seconds: number, meters: number, arac: RotaBacagi | null) => {
     if (!arac) return;
     const bacak = rotasizBacak(b, seconds, meters, arac.seconds, arac.meters, arac.polyline);
     rotasizAraba.set(`${b.from.key}>${b.to.key}`, bacak);
     yeniAraba.push(bacak);
   };
+  const rotasizArabaAl = async (b: IstekBacagi, seconds: number, meters: number) => rotasizArabaEkle(b, seconds, meters, await rotaBacagi(b.from, b.to, 'DRIVE'));
   await Promise.all(
     bacaklar.map(async (b) => {
       const cift = `${b.from.key}>${b.to.key}`;
@@ -172,12 +184,21 @@ Deno.serve(sayacli('route-legs', async (istek) => {
         }
         let satir = bilinen.get(cift);
         const yeniYuruyus = !satir;
+        // #1321: araba yolu kesin gerekecekse (istendi, seçili ya da `kesinAraba`) yürüyüşle aynı anda istenir; `undefined` = istenmedi.
+        let arac: RotaBacagi | null | undefined;
         if (!satir) {
-          const yuruyus = await rotaBacagi(b.from, b.to, 'WALK');
+          const [yuruyus, erkenArac] = await Promise.all([
+            rotaBacagi(b.from, b.to, 'WALK'),
+            arabaHemen(b) ? rotaBacagi(b.from, b.to, 'DRIVE') : Promise.resolve(undefined),
+          ]);
+          arac = erkenArac;
           if (!yuruyus) {
             yeniRotaYok.push(cift);
-            // #1025 KK5: araba seçiliyse araba yolu yine alınır (önceden 1 + 1 sayıldı).
-            if (arabaSecili.has(cift)) await rotasizArabaAl(b, -1, -1);
+            // #1025 KK5: araba seçiliyse araba yolu yine alınır (önceden 1 + 1 sayıldı; seçili bacakta yürüyüşle aynı anda geldi).
+            if (arabaSecili.has(cift)) rotasizArabaEkle(b, -1, -1, arac !== undefined ? arac : await rotaBacagi(b.from, b.to, 'DRIVE'));
+            // #1321: yürüyüşle aynı anda alınan araba yolu boşa gitmez — cevaba girmez (araba seçili değil) ama bayraklı satırın
+            // araba yolu önbelleğine yazılır; bacakta sonra araba seçilirse Google'a yeniden gidilmez.
+            else if (arac) yeniAraba.push(rotasizBacak(b, -1, -1, arac.seconds, arac.meters, arac.polyline));
             return;
           }
           satir = {
@@ -194,9 +215,11 @@ Deno.serve(sayacli('route-legs', async (istek) => {
           };
         } else if (!aracGerekli(b, satir.seconds) || satir.drive_polyline) return;
         if (aracGerekli(b, satir.seconds) && !satir.drive_polyline) {
-          // Yeni yürüyüş 40 dk'yı aştıysa bu araba isteği önceden sayılmadı.
-          const sayildi = !yeniYuruyus || onceSayildi(b) || !(await sinirKontrol(k, 'rota', 1));
-          const arac = sayildi ? await rotaBacagi(b.from, b.to, 'DRIVE') : null;
+          if (arac === undefined) {
+            // Yeni yürüyüş 40 dk'yı aştıysa ve araba yolu aynı anda istenmediyse bu araba isteği önceden sayılmadı.
+            const sayildi = !yeniYuruyus || onceSayildi(b) || !(await sinirKontrol(k, 'rota', 1));
+            arac = sayildi ? await rotaBacagi(b.from, b.to, 'DRIVE') : null;
+          }
           if (arac) satir = { ...satir, drive_seconds: arac.seconds, drive_meters: arac.meters, drive_polyline: arac.polyline };
         }
         yeni.push(satir);
