@@ -21,7 +21,7 @@ import { useIcerikMekanlari, type BilinenMekanlar } from '@/features/icerik/meka
 import { hafifOnbellek, type HafifYer, type Merkez } from '@/features/yerler/api';
 import { bilinenKategori } from '@/lib/kategori';
 import { icerikFotoUrl } from '@/lib/markdown';
-import { baslikStili, renk, yazi } from '@/theme';
+import { baslikStili, yazi } from '@/theme';
 
 import { dosyaSec } from '../surukle';
 import { yRenk } from '../tema';
@@ -678,7 +678,7 @@ function SlashIkonu({ secenek, vurgulu }: { secenek: SlashSecenek; vurgulu: bool
   }
 }
 
-const METIN = renk.govde;
+const METIN = yRenk.govde;
 
 const c: Record<string, CSSProperties> = {
   kap: { position: 'relative', display: 'flex', flexDirection: 'column', gap: 16 },

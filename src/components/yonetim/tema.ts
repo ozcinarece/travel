@@ -6,6 +6,8 @@ export const yRenk = {
   zemin: renk.zemin,
   /** Lacivert — metin. */
   metin: renk.metin,
+  /** Gövde metni — rehber paragrafı, liste, özet. */
+  govde: renk.govde,
   /** Gri mavi — ikincil metin. */
   ikincil: renk.ikincil,
   /** Üst etiket, pasif sekme. */
