@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, waitFor } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AppState, StyleSheet, type AppStateStatus } from 'react-native';
 
 import { GezilerSekmesi } from '@/components/profil/GezilerSekmesi';
 import type { SehirKapagi } from '@/features/icerik/sehirKapaklari';
@@ -146,5 +146,52 @@ describe('#1050 KK3 çizelge karosu liste yüklenirken', () => {
     });
     await waitFor(() => expect(istemci?.getQueryState(['icerik', 'sehir-kapaklari'])?.status).toBe('success'));
     expect(sira(e, 'hazir')).toEqual(['gezi-karo-hazir-kapak', 'gezi-karo-hazir-bos', 'gezi-karo-hazir-bos']);
+  });
+});
+
+// #1433 KK1: bekleme yalnız ilk yükleme (`isLoading`). Uygulama öne gelince liste yeniden çekilir (`isFetching`); veri
+// elindeyken kapaksız şehrin karosu ton yer tutucuda kalır, iskelete dönüp yanıp sönmez.
+describe('#1433 KK1 çizelge karosu yeniden çekmede', () => {
+  it('liste elindeyken öne gelip yeniden çekilirken kapaksız şehrin karosu tonda kalır, iskelete dönmez', async () => {
+    let dinleyici: ((d: AppStateStatus) => void)[] = [];
+    const ekle = jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, f) => {
+      dinleyici.push(f as (d: AppStateStatus) => void);
+      return { remove: () => (dinleyici = dinleyici.filter((x) => x !== f)) } as ReturnType<typeof AppState.addEventListener>;
+    });
+    try {
+      const e = ciz([gezi({ id: 'bolu', sehir: 'Bolu' }), gezi({ id: 'van', sehir: 'Van', start_date: '2026-09-01', end_date: '2026-09-02' })]);
+      await e.findByTestId('gezi-karo-bolu-kapak');
+      const ton = ['gezi-karo-van-bos', 'gezi-karo-van-bos', 'gezi-karo-van-bos'];
+      expect(sira(e, 'van')).toEqual(ton);
+      expect(mockRpc).toEqual(['sehir_kapaklari']);
+
+      // Arka plandan dönüş: yeniden çekme başlar ve kapıda bekler (veri var, isFetching=true, isLoading=false).
+      const ac = kapiKur();
+      act(() => dinleyici.forEach((f) => f('background')));
+      act(() => dinleyici.forEach((f) => f('active')));
+      await waitFor(() => expect(mockRpc).toEqual(['sehir_kapaklari', 'sehir_kapaklari']));
+      const durum = istemci?.getQueryState(['icerik', 'sehir-kapaklari']);
+      expect(durum?.fetchStatus).toBe('fetching');
+      expect(durum?.status).toBe('success');
+      // React Query bileşene bildirimi bir sonraki tikte yollar; yeniden çizim bitsin ki karo yeni durumu yansıtsın.
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0));
+      });
+
+      expect(sira(e, 'van')).toEqual(ton);
+      expect(sira(e, 'bolu')).toEqual(['gezi-karo-bolu-kapak', 'gezi-karo-bolu-bos', 'gezi-karo-bolu-bos']);
+      expect(e.queryByTestId(/-bekliyor$/)).toBeNull();
+      const karo = StyleSheet.flatten(e.getAllByTestId('gezi-karo-van-bos')[0].props.style);
+      expect(karo.backgroundColor).not.toBe(iskelet.zemin);
+
+      await act(async () => {
+        ac();
+      });
+      await waitFor(() => expect(istemci?.getQueryState(['icerik', 'sehir-kapaklari'])?.fetchStatus).toBe('idle'));
+      expect(sira(e, 'van')).toEqual(ton);
+      expect(e.queryByTestId(/-bekliyor$/)).toBeNull();
+    } finally {
+      ekle.mockRestore();
+    }
   });
 });

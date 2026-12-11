@@ -125,13 +125,7 @@ describe('#367 kaydırmalı panelde atıf kutusu sayfanın içinde', () => {
 
 // #1425 KK1: kutu galeriyi açan `imagebutton`'ın kardeşi, torunu değil; içine girerse bağlantı ekran okuyucudan gizlenebilir.
 describe('#1425 atıf kutusu fotoğraf düğmesinin kardeşi', () => {
-  type Dugum = { parent: Dugum | null; props: { accessibilityRole?: string } };
-  const imagebuttonAtasiVar = (d: Dugum) => {
-    for (let p = d.parent; p; p = p.parent) if (p.props.accessibilityRole === 'imagebutton') return true;
-    return false;
-  };
-
-  it('bağlantılı ve bağlantısız kutu imagebutton içinde değil, aynı sayfada onun yanında', () => {
+  it('bağlantılı ve bağlantısız kutu hiçbir imagebutton\'ın torunu değil ve kendi düğmesiyle aynı sayfada', () => {
     render(
       <FotoKaydirma
         yer={yer([{ ad: 'a', yazar: 'Ali', yazar_uri: URI }, { ad: 'b', yazar: 'Veli', yazar_uri: null }])}
@@ -139,17 +133,17 @@ describe('#1425 atıf kutusu fotoğraf düğmesinin kardeşi', () => {
         onAc={jest.fn()}
       />,
     );
-    const kutular = [
-      within(screen.getByTestId('foto-sayfa-kap-0')).getByTestId('google-foto-atfi'),
-      within(screen.getByTestId('foto-sayfa-kap-1')).getByLabelText('Fotoğraf: Veli, Google Maps'),
-    ];
+    const sayfalar = [0, 1].map((i) => screen.getByTestId(`foto-sayfa-kap-${i}`));
     const dugmeler = screen.getAllByRole('imagebutton');
     expect(dugmeler).toHaveLength(2);
-    kutular.forEach((kutu, i) => {
-      expect(within(screen.getByTestId(`foto-sayfa-kap-${i}`)).getByRole('imagebutton')).toBe(dugmeler[i]);
-      expect(within(dugmeler[i]).queryByTestId('google-foto-atfi')).toBeNull();
-      expect(within(dugmeler[i]).queryByLabelText(/Google Maps/)).toBeNull();
-      expect(imagebuttonAtasiVar(kutu as unknown as Dugum)).toBe(false);
+    // Aynı sayfada: her sayfa kabında kendi düğmesi ve kendi kutusu.
+    sayfalar.forEach((sayfa, i) => expect(within(sayfa).getByRole('imagebutton')).toBe(dugmeler[i]));
+    expect(within(sayfalar[0]).getByTestId('google-foto-atfi')).toBeTruthy();
+    expect(within(sayfalar[1]).getByLabelText('Fotoğraf: Veli, Google Maps')).toBeTruthy();
+    // Torun değil: hiçbir düğmenin altında atıf kutusu yok (bağlantılı kutu testID'siyle, bağlantısız kutu etiketiyle).
+    dugmeler.forEach((dugme) => {
+      expect(within(dugme).queryByTestId('google-foto-atfi')).toBeNull();
+      expect(within(dugme).queryByLabelText(/Google Maps/)).toBeNull();
     });
   });
 });
