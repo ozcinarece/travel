@@ -3,7 +3,7 @@
 // çekirdeğin girdisine çevrilir.
 import { CIZGI_OPAKLIK, GECILEN_RENK, gunCizgisi, konumCizgisi as konumCizgisiCekirdek, rotaNoktalari, tahminiCizgiVar, UC_PAYI_M } from '@/components/harita/cekirdek/cizgiler';
 import { gunDuragiPini, konumPini, otelPini, SOLUK } from '@/components/harita/cekirdek/pinler';
-import { DURAK_PIN_ALT_TASMA, DURAK_PIN_UST_TASMA, mesafeM } from '@/components/harita/geo';
+import { DURAK_PIN_ALT_TASMA, GUN_SIGDIRMA_UST, mesafeM } from '@/components/harita/geo';
 import type { HaritaCizgisi, HaritaPini, HaritaSigdirma, Konum } from '@/components/harita/tipler';
 import type { GunUcNoktalari } from '@/features/konaklama/plan';
 import type { HafifYer } from '@/features/yerler/api';
@@ -24,8 +24,8 @@ export { SAPMA_ORANI, SAPMA_PAYI_M } from '@/components/harita/cekirdek/cizgiler
 export const GUN_SIGDIRMA_BOSLUK = 8;
 /** #1321: gün sığdırmasının alt payı — en büyük durak pininin konumun altına taşan kısmı + boşluk (eskisi düz 24'tü). */
 export const GUN_SIGDIRMA_ALT = DURAK_PIN_ALT_TASMA + GUN_SIGDIRMA_BOSLUK;
-/** #1321: üst pay başlık alanının altından — seçili karenin yarısı + 4 (eskisi düz 16; seçili kare 19 px taşıyordu). */
-export const GUN_SIGDIRMA_UST = DURAK_PIN_UST_TASMA + 4;
+/** #1321: üst pay başlık alanının altından (#1373 KK3: tanımı `geo.ts`'te, Gezi sayfası üst haritasıyla tek kaynak). */
+export { GUN_SIGDIRMA_UST };
 
 /**
  * #55 §A5 · #1321: Plan gün haritasının sığdırması — otel + günün durakları. Üstte başlık + `GUN_SIGDIRMA_UST`, altta

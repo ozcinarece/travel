@@ -3,7 +3,7 @@
 // satırı ve bacak metni, harita pinleri / çizgileri ve gün lejantı. Google'a istek yok: konumlar DB'den, çizgiler kuş uçuşu
 // (genel bakış) ya da önbellekteki rota (gün detayı, `programCizgileri`).
 import { genelBakisCizgisi } from '@/components/harita/cekirdek/cizgiler';
-import { gunDuragiPini } from '@/components/harita/cekirdek/pinler';
+import { genelDurakPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { gunProgramiHesapla, type GunProgramiSecenegi } from '@/features/program/useProgram';
 import { t } from '@/i18n';
@@ -161,7 +161,8 @@ const sirayla = (a: Durak, b: Durak) => (a.order_key < b.order_key ? -1 : a.orde
 export type GunLejanti = { gunId: string; index: number; renk: string; etiket: string };
 
 /**
- * KK3: genel bakış haritası (kanvas `Plan_v13_Genel`, 230 pt). Her günün atlanmamış durakları gün renginde numarasız nokta;
+ * KK3: genel bakış haritası (kanvas `Plan_v13_Genel`, 230 pt). Her günün atlanmamış durakları gün renginde numarasız nokta
+ * (#1373: 24 pt daire, `genelDurakPini`; eskisi 30 pt numarasız kareydi);
  * ikiden çok noktalı günde aralarında kuş uçuşu çizgi rota tonunda (`rotaRenkleri`). Lejant yalnız haritada noktası olan
  * günler (boş gün lejantta yok). Koordinatı boşalmış mekan çizilmez (#318).
  */
@@ -181,7 +182,7 @@ export function genelHaritaVerisi(p: { gunler: Gun[]; duraklar: Durak[]; mekanla
       const k = konumu(mekanIle.get(d.place_ref));
       if (!k) continue;
       noktalar.push(k);
-      pinler.push(gunDuragiPini({ id: `genel:${d.id}`, konum: k, gunNo: g.index }));
+      pinler.push(genelDurakPini(`genel:${d.id}`, k, g.index));
     }
     if (noktalar.length === 0) continue;
     lejant.push({ gunId: g.id, index: g.index, renk: gunRengi(g.index), etiket: t('planV13.gunNo', { n: g.index }) });

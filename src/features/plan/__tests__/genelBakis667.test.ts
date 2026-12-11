@@ -106,7 +106,8 @@ describe('#667 KK3: genel bakış haritası', () => {
   it('her günün atlanmamış durakları gün renginde numarasız; çizgi sırayla, rota tonunda; atlanan ve koordinatsız yok', () => {
     const v = genelHaritaVerisi({ gunler, duraklar, mekanlar });
     expect(v.pinler.map((p) => p.id)).toEqual(['genel:d0', 'genel:d1', 'genel:d3']);
-    expect(v.pinler.every((p) => p.etiket === '' && p.tur === 'durak')).toBe(true);
+    // #1373 KK1: numarasız 24 pt daire (`genelDurak`), numaralı kare değil.
+    expect(v.pinler.every((p) => p.etiket === undefined && p.tur === 'genelDurak')).toBe(true);
     expect(v.pinler[0].renk).toBe(gunRengi(1));
     expect(v.pinler[2].renk).toBe(gunRengi(2));
     // 1. gün iki nokta → çizgi (order_key sırası: b, a); 2. günde tek nokta → çizgi yok.

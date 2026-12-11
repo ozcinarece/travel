@@ -184,8 +184,8 @@ export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; 
     const en = bolgeKumeGenisligi(p);
     return { x1: cx - en / 2, y1: cy - BOLGE_KUME_YUKSEKLIK / 2, x2: cx + en / 2, y2: cy + BOLGE_KUME_YUKSEKLIK / 2 };
   }
-  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire') {
-    const r = p.tur === 'nokta' ? 7 : p.tur === 'gun' ? GUN_PIN_CAP / 2 : p.tur === 'daire' ? V24_DAIRE / 2 : 17;
+  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire' || p.tur === 'genelDurak') {
+    const r = p.tur === 'nokta' ? 7 : p.tur === 'gun' ? GUN_PIN_CAP / 2 : p.tur === 'genelDurak' ? GENEL_DURAK.cap / 2 : p.tur === 'daire' ? V24_DAIRE / 2 : 17;
     return { x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r };
   }
   if (p.secili && p.tur !== 'etiket' && p.tur !== 'konum' && p.tur !== 'aday' && !seciliKareMi(p)) {
@@ -282,6 +282,12 @@ export function etiketYuksekligi(detay: boolean): number {
 export const DURAK_PIN_ALT_TASMA = SECILI_DURAK / 2 + 2 + DETAY_YUKSEKLIK;
 /** #1321: durak pininin konumun ÜSTÜNE taşan kısmı (px): en büyük hal, seçili karenin yarısı. */
 export const DURAK_PIN_UST_TASMA = SECILI_DURAK / 2;
+/**
+ * #1321: haritanın üst payı (başlık / düğme satırının altından) — seçili karenin yarısı + 4 (eskisi düz 16; seçili kare 19 px
+ * taşıyordu). #1373 KK3: tek kaynak; Plan gün haritası (`gunSigdirmasi`) ve Gezi sayfası üst haritası (`ustHaritaUstPayi`) bunu
+ * kullanır. Burada (saf geometri) durur ki Gezi sayfası Program sorgularını içe aktarmasın; `haritaVerisi` yeniden dışa verir.
+ */
+export const GUN_SIGDIRMA_UST = DURAK_PIN_UST_TASMA + 4;
 
 export type GizliEtiketler = {
   /** Etiketi (ad + puan) tamamen gizlenen pinler; `etiket` türünde hapın kendisi. */
@@ -472,6 +478,8 @@ export const V18_AVATAR_TASMA = V18_AVATAR_CAP - 4;
 export const V24_DAIRE = 30;
 /** #758 KK8 → #835 (kanvas `YerEkle_v24_TumIl`): gün durağı dairesi 24 pt (yalnız Yer ekle v24 haritası kullanır). */
 export const GUN_PIN_CAP = 24;
+/** #1373 KK1 (kanvas `Plan_v13_Genel`): Plan genel bakış durağı 24 pt daire; görünüm her yanda `pay` kadar gölge payı taşır. */
+export const GENEL_DURAK = { cap: 24, pay: 4 } as const;
 /**
  * #909 KK2 (kanvas `Harita_v32_Haritadan`): Google yeri işareti — 34 pt lacivert daire (3 pt beyaz kenar), altında 3 × 8 sap; görünüm
  * her yanda `pay` kadar gölge payı taşır (Android bitmap'i görünüm sınırında keser).
@@ -522,7 +530,8 @@ export function v18Capasi(p: Pick<HaritaPini, 'tur'> & Partial<Pick<HaritaPini, 
     const g = kuyrukGeometrisi(p.kuyruk);
     return { x: g.nokta.x / g.en, y: g.nokta.y / g.boy };
   }
-  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire' || p.tur === 'bolge') return { x: 0.5, y: 0.5 };
+  // #1373: genel bakış durağı merkezde (gölge payı her yanda eşit).
+  if (p.tur === 'nokta' || p.tur === 'kume' || p.tur === 'gun' || p.tur === 'daire' || p.tur === 'bolge' || p.tur === 'genelDurak') return { x: 0.5, y: 0.5 };
   return null;
 }
 

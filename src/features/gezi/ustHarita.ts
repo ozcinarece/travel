@@ -3,7 +3,7 @@
 // modunda her günün durakları gün renginde, aralarında kuş uçuşu çizgi (rota tonu).
 import { genelBakisCizgisi } from '@/components/harita/cekirdek/cizgiler';
 import { gunDuragiPini, konumPini, oneriPini, otelPini } from '@/components/harita/cekirdek/pinler';
-import { DURAK_PIN_UST_TASMA } from '@/components/harita/geo';
+import { GUN_SIGDIRMA_UST } from '@/components/harita/geo';
 import type { HaritaCizgisi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { konumu } from '@/lib/konum';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
@@ -17,11 +17,12 @@ export const UST_DUGME_BOY = 40;
 export const ustDugmeUstu = (ust: number) => Math.max(ust, 12) + 8;
 
 /**
- * #1373: kadrajın üst payı — düğme satırının alt kenarı + durak pininin konumun üstüne taşan kısmı + 4 pt. En üstteki durak
- * (numarası dahil) Paylaş ve ⋯ düğmelerinin altında kalmaz (eskisi `ust + 56`; web'de pin merkezi düğmelerin içine düşüyordu).
+ * #1373: kadrajın üst payı — düğme satırının alt kenarı + Plan gün haritasıyla aynı üst pay (`GUN_SIGDIRMA_UST`: durak pininin
+ * konumun üstüne taşan kısmı + 4 pt, tek kaynak). En üstteki durak (numarası dahil) Paylaş ve ⋯ düğmelerinin altında kalmaz
+ * (eskisi `ust + 56`; web'de pin merkezi düğmelerin içine düşüyordu).
  */
 export function ustHaritaUstPayi(ust: number): number {
-  return ustDugmeUstu(ust) + UST_DUGME_BOY + DURAK_PIN_UST_TASMA + 4;
+  return ustDugmeUstu(ust) + UST_DUGME_BOY + GUN_SIGDIRMA_UST;
 }
 
 const sirayla = (a: Durak, b: Durak) => (a.order_key < b.order_key ? -1 : a.order_key > b.order_key ? 1 : 0);
