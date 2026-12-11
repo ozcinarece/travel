@@ -107,6 +107,33 @@ describe('#1376 KK5: web\'de görünmez canlı bölge', () => {
   });
 });
 
+describe('#1385 KK3: hatalı satır yeniden kurulunca web\'de yeniden okunmaz', () => {
+  const metin = () => {
+    const c = screen.getByTestId('harita-liste-duyuru').props.children as unknown;
+    return Array.isArray(c) ? c.join('') : String(c ?? '');
+  };
+
+  it('satır listeden çıkıp (başka bölge) geri gelince "{ad} eklenemedi." yeniden yazılmaz; hata kalkınca bölgeden silinir', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    const hatali = (hata: string | null) => ({ ekleDurumu: (id: string) => ({ mesgul: false, hata: id === 'p1' ? hata : null }) });
+    const r = kur(hatali(t('kesfet.v24.satirBaglanti')));
+    const duyuru = t('kesfet.v24.satirEklenemediDuyuru', { ad: 'Merkez 1' });
+    await waitFor(() => expect(metin()).toBe(duyuru));
+    // Sanallaştırmadaki gibi satır sökülür ve yeniden kurulur: önce başka bölge (Merkez 1 listeden çıkar), sonra Tüm Bolu.
+    fireEvent.press(screen.getByTestId('bolge-bolge:p7'));
+    expect(screen.queryByTestId('satir-p1')).toBeNull();
+    fireEvent.press(screen.getByTestId('bolge-tum'));
+    expect(screen.getByTestId('satir-p1')).toBeTruthy();
+    // Bölge boşaltılıp yeniden yazılmaz (yeniden okunmaz).
+    expect(metin()).toBe(duyuru);
+    await act(() => new Promise((son) => setTimeout(son, 150)));
+    expect(metin()).toBe(duyuru);
+    // Hata kalkınca metin bölgeden silinir.
+    r.yeniden(hatali(null));
+    expect(metin()).toBe('');
+  });
+});
+
 describe('#1376 KK6: kart başka yere geçince bekleyen sığdırma silinir', () => {
   const pinBas = (id: string) => act(() => mockHarita.son.onPinBas?.(id));
   const olc = (h: number) =>
