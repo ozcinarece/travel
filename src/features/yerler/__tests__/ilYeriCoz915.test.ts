@@ -2,7 +2,7 @@
 // aşımı. Google uçları sahte; kimlikler, adlar ve konumlar uydurma (Google verisi yok).
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
-import { CozumZamanAsimi, COZUM_SURESI_MS, ilYeriniCoz, sureyleSinirla, type Cozucu, type IlSatiri } from '../ilYeriCoz';
+import { CozumZamanAsimi, COZUM_SURESI_MS, GeciciCozumHatasi, ilYeriniCoz, sureyleSinirla, type Cozucu, type IlSatiri } from '../ilYeriCoz';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
@@ -36,9 +36,9 @@ describe('#915 KK5: IDs Only adayı hafif (puansız) çağrıyla doğrulanır', 
 });
 
 describe('#915 KK6: çözülemeyen satır oturumda not edilir', () => {
-  it('null dönen satır kümeye yazılır; ikinci çağrı hiç istek atmadan null', async () => {
+  it('Google bulamadı (kendi kimliği dönmedi, aday ad doğrulamasından geçmedi): kümeye yazılır; ikinci çağrı istek atmadan null', async () => {
     const bulunamayan = new Set<string>();
-    const { c, hafif, aday, kimlik } = cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, aday: { 'ChIJ-x': { lat: 40.6, lng: 31.3, ad: 'Yeşil Türbe' } }, kimlik: ['ChIJ-x'], bulunamayan });
+    const { c, hafif, aday, kimlik } = cozucu({ aday: { 'ChIJ-x': { lat: 40.6, lng: 31.3, ad: 'Yeşil Türbe' } }, kimlik: ['ChIJ-x'], bulunamayan });
     await expect(ilYeriniCoz(satir(), c)).resolves.toBeNull();
     expect(bulunamayan.has('ChIJ-il-1')).toBe(true);
     const istekler = hafif.mock.calls.length + aday.mock.calls.length + kimlik.mock.calls.length;
@@ -46,10 +46,26 @@ describe('#915 KK6: çözülemeyen satır oturumda not edilir', () => {
     expect(hafif.mock.calls.length + aday.mock.calls.length + kimlik.mock.calls.length).toBe(istekler);
   });
 
+  it('IDs Only boş cevap verdiyse ve kendi kimliği konumsuz (0, 0) döndüyse de bulunamadı', async () => {
+    const bulunamayan = new Set<string>();
+    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': { lat: 0, lng: 0, ad: 'Göl Kıyısı' } }, kimlik: [], bulunamayan }).c)).resolves.toBeNull();
+    expect([...bulunamayan]).toEqual(['ChIJ-il-1']);
+  });
+
+  it('geçici Google hatası (502: kendi kimliği, aday ya da kimlik araması) bulunamadı sayılmaz: GeciciCozumHatasi, not edilmez', async () => {
+    const bulunamayan = new Set<string>();
+    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, kimlik: [], bulunamayan }).c)).rejects.toBeInstanceOf(GeciciCozumHatasi);
+    await expect(ilYeriniCoz(satir(), cozucu({ aday: { 'ChIJ-x': HATA_502 }, kimlik: ['ChIJ-x'], bulunamayan }).c)).rejects.toBeInstanceOf(GeciciCozumHatasi);
+    const { c, kimlik } = cozucu({ bulunamayan });
+    kimlik.mockRejectedValueOnce(HATA_502);
+    await expect(ilYeriniCoz(satir(), c)).rejects.toBeInstanceOf(GeciciCozumHatasi);
+    expect(bulunamayan.size).toBe(0);
+  });
+
   it('bağlantı hatası ve merkez yokken (Google’a sorulmadı) not edilmez; çözülen satır da not edilmez', async () => {
     const bulunamayan = new Set<string>();
     await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': AG }, bulunamayan }).c)).rejects.toBe(AG);
-    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, merkez: null, bulunamayan }).c)).resolves.toBeNull();
+    await expect(ilYeriniCoz(satir(), cozucu({ merkez: null, bulunamayan }).c)).rejects.toBeInstanceOf(GeciciCozumHatasi);
     await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': { lat: 40.6, lng: 31.3, ad: 'Göl Kıyısı' } }, bulunamayan }).c)).resolves.toEqual(expect.objectContaining({ place_id: 'ChIJ-il-1' }));
     expect(bulunamayan.size).toBe(0);
   });

@@ -1698,11 +1698,11 @@ export const YerSatiri24 = memo(function YerSatiri24({
   // #1360 KK2: "Tekrar dene" düşen eylemi yineler — panel açma düştüyse paneli yeniden açar, ekleme düştüyse yeniden ekler.
   const tekrar = hataEylemi === 'ac' ? onAc : onDegistir;
   const eklemeHatasi = !!hata && hataEylemi !== 'ac' && !tekrarsiz;
-  // #915 KK3: ekleme hatası ekran okuyucuya yerin adıyla ("{ad} eklenemedi." ve varsa nedeni).
-  const hataDuyurusu = hata && hataEylemi !== 'ac' ? [t('kesfet.v24.satirEklenemediDuyuru', { ad: yer.ad }), hata === t('kesfet.v24.satirHata') ? null : hata].filter(Boolean).join(' ') : undefined;
+  // #915 KK3: ekleme hatası ekran okuyucuya yerin adıyla ("{ad} eklenemedi."); nedeni satırın etiketinde (`hata`).
+  const hataDuyurusu = hata && hataEylemi !== 'ac' ? t('kesfet.v24.satirEklenemediDuyuru', { ad: yer.ad }) : undefined;
   const eylemler = [
     { name: 'ac', label: t('kesfet.v24.adAc', { ad: yer.ad }) },
-    ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : cikarilamaz ? t('ilOneri.eylemIkizListende') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
+    ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (cikarilamaz ? t('ilOneri.eylemIkizListende') : ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
   ];
   const eylem = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'ac') onAc();

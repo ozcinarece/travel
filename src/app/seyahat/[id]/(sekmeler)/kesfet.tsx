@@ -693,13 +693,14 @@ function Kesfet({
   }
   // #902 KK3: satır hataları (satırın kimliği → kısa metin) ve kimliği/konumu çözülen il satırları (çark).
   // #1360 KK2: hata hangi eylemin düştüğünü de tutar (`ac`: adına dokunuşla panel açma; "Tekrar dene" paneli yeniden açar).
-  const [satirHatalari, setSatirHatalari] = useState<ReadonlyMap<string, { metin: string; eylem: SatirEylemi }>>(() => new Map());
-  const satirHatasi = (id: string, metin: string | null, eylem: SatirEylemi = 'ekle') =>
+  // #915 KK2: `kalici` — yer bulunamadı ("Tekrar dene" yok).
+  const [satirHatalari, setSatirHatalari] = useState<ReadonlyMap<string, { metin: string; eylem: SatirEylemi; kalici?: boolean }>>(() => new Map());
+  const satirHatasi = (id: string, metin: string | null, eylem: SatirEylemi = 'ekle', kalici = false) =>
     setSatirHatalari((o) => {
       const eski = o.get(id);
-      if ((eski?.metin ?? null) === metin && (!metin || eski?.eylem === eylem)) return o;
+      if ((eski?.metin ?? null) === metin && (!metin || (eski?.eylem === eylem && !!eski?.kalici === kalici))) return o;
       const y = new Map(o);
-      if (metin) y.set(id, { metin, eylem });
+      if (metin) y.set(id, { metin, eylem, kalici });
       else y.delete(id);
       return y;
     });
@@ -806,7 +807,7 @@ function Kesfet({
       }
       if (!ekranAcik.current) return;
       // #915 KK2: kalıcı çözülemeyen yer (bağlantı ya da sınır değil): "Tekrar dene" yok, arama kutusuna yönlendirir.
-      if (!kayit) return satirHatasi(anahtar, t('kesfet.v24.satirBulunamadi'));
+      if (!kayit) return satirHatasi(anahtar, t('kesfet.v24.satirBulunamadi'), 'ekle', true);
       const cozulen = kayit.place_id;
       if (cozulen !== anahtar) setCozulenler((o) => new Map(o).set(anahtar, cozulen));
       await listeyeEkle({ place_id: cozulen, ad: il.ad, primary_type: kayit.primary_type, lat: kayit.lat, lng: kayit.lng }, 'rehber', anahtar);
@@ -1225,7 +1226,7 @@ function Kesfet({
         hata: h?.metin ?? null,
         hataEylemi: h?.eylem,
         // #915 KK2: "Bu yer bulunamadı." satırında "Tekrar dene" yok. KK1: ikizin ✓'ine dokununca bilgi metni.
-        tekrarsiz: h?.metin === t('kesfet.v24.satirBulunamadi'),
+        tekrarsiz: !!h?.kalici,
         cikarilamaz: adIkizi,
         bilgi: adIkizi && ikizBilgisi.has(id) ? t('kesfet.v24.ikizBilgi') : null,
       };

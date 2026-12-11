@@ -234,18 +234,18 @@ describe('#915 KK2 · KK3 · KK6: kalıcı çözülemeyen yer', () => {
     const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
     duyur.mockClear();
     try {
-      mockLightHatasi = GOOGLE_502;
+      // Google bulamadı: satırın kendi kimliği konumsuz döner, IDs Only'nin tek adayı ad doğrulamasından geçmez.
       mockKimlikler = ['ChIJ-baska'];
       mockGoogle['ChIJ-baska'] = { lat: 40.9, lng: 31.9, ad: 'Başka Yer' };
-      mockLightHatali = new Set(['ChIJ-il-2']);
       ciz();
       await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
       fireEvent.press(ekleDugmesi('Yayla Yolu'));
       expect(await within(satir(2)).findByText('Bu yer bulunamadı. Arama kutusundan ekleyebilirsin.')).toBeTruthy();
       expect(within(satir(2)).queryByText(t('ekleme.tekrarDene'))).toBeNull();
       expect(eylemEtiketleri(2)).not.toContain(t('ekleme.tekrarDene'));
-      // KK3: "{ad} eklenemedi." ve nedeni.
-      expect(duyur).toHaveBeenCalledWith(`Yayla Yolu eklenemedi. ${t('kesfet.v24.satirBulunamadi')}`);
+      // KK3: "{ad} eklenemedi." (nedeni satırın etiketinde).
+      expect(duyur).toHaveBeenCalledWith('Yayla Yolu eklenemedi.');
+      expect(satir(2).props.accessibilityLabel).toContain(t('kesfet.v24.satirBulunamadi'));
       expect(mockEklenen).toHaveLength(0);
       const once = mockCagrilar.length;
       expect(lightIstekleri('ChIJ-il-2')).toHaveLength(1);
@@ -272,6 +272,22 @@ describe('#915 KK2 · KK3 · KK6: kalıcı çözülemeyen yer', () => {
     expect(lightIstekleri('ChIJ-yeni-2')[0]?.govde).toEqual(expect.objectContaining({ ids: ['ChIJ-yeni-2'], puansiz: true }));
     // Satırın kendi kimliği (panelle ortak önbellek) bugünkü gibi puanlı maskeyle.
     expect(lightIstekleri('ChIJ-il-2')[0]?.govde.puansiz).toBeUndefined();
+  });
+
+  it('geçici Google hatası (502) bulunamadı sayılmaz: "Eklenemedi." + Tekrar dene; not edilmez, Tekrar dene yeniden ister', async () => {
+    mockLightHatasi = GOOGLE_502;
+    mockLightHatali = new Set(['ChIJ-il-2']);
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    fireEvent.press(ekleDugmesi('Yayla Yolu'));
+    expect(await within(satir(2)).findByText(t('kesfet.v24.satirHata'))).toBeTruthy();
+    expect(within(satir(2)).queryByText(t('kesfet.v24.satirBulunamadi'))).toBeNull();
+    expect(lightIstekleri('ChIJ-il-2')).toHaveLength(1);
+    mockLightHatasi = null;
+    mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+    fireEvent.press(within(satir(2)).getByText(t('ekleme.tekrarDene')));
+    await waitFor(() => expect(mockEklenen).toEqual([expect.objectContaining({ place_id: 'ChIJ-il-2', lat: 40.7, lng: 31.5 })]));
+    expect(lightIstekleri('ChIJ-il-2')).toHaveLength(2);
   });
 
   it('bağlantı hatası not edilmez: Tekrar dene yeniden ister ve ekler', async () => {

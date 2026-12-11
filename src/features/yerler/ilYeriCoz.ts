@@ -8,9 +8,10 @@
 //      kimliği varsa başka kimlik alınmaz. Farklı kimlik yalnız doğrulanırsa alınır: satırın OSM konumu varsa Google konumu
 //      ona en çok 60 m; yoksa ad birebir (sözcüklerden biri ötekini kapsar, genel ekler atılmadan: "Yeşil Camii" ≠ "Yeşil Türbe").
 //   4. Yine çözülemezse null: konumsuz kayıt eklenmez (koordinat yenileme işi konumu boş satırı görmez); çağıran satırda
-//      "Bu yer bulunamadı." gösterir (#915 KK2: "Tekrar dene" yok).
+//      "Bu yer bulunamadı." gösterir (#915 KK2: "Tekrar dene" yok). Bir adım geçici hata aldıysa (502) ya da merkez yoksa
+//      null değil `GeciciCozumHatasi`: "Eklenemedi." ve "Tekrar dene".
 // Bağlantı yoksa ya da günlük sınır dolduysa zincir durur ve hata çağırana gider (KK3). Google'ın başka hataları (502)
-// zinciri durdurmaz, sonraki adıma geçilir.
+// zinciri durdurmaz, sonraki adıma geçilir (zincir sonuçsuz biterse `GeciciCozumHatasi`, #915).
 // PRD §7: dönen kayıtta Google'dan yalnız place_id, konum ve birincil tip var; ad yalnız doğrulamada bellekte kullanılır.
 import { mesafeM } from '@/components/harita/geo';
 import { agHatasi } from '@/lib/baglanti';
@@ -44,8 +45,8 @@ export type Cozucu = {
    */
   aday?: Cozucu['hafif'];
   /**
-   * #915 KK6: bu oturumda çözülemeyen (null dönen) satır kimlikleri. Verilirse kümedeki satır için Google'a yeniden
-   * gidilmez (null), çözülemeyen satır kümeye yazılır. Bağlantı / günlük sınır hatası yazılmaz (yeniden denenebilir).
+   * #915 KK6: bu oturumda Google'ın bulamadığı (null dönen) satır kimlikleri. Verilirse kümedeki satır için Google'a yeniden
+   * gidilmez (null), bulunamayan satır kümeye yazılır. Hata (bağlantı, sınır, geçici Google hatası) yazılmaz.
    */
   bulunamayan?: Set<string>;
 };
@@ -112,32 +113,57 @@ export async function ilYeriKonumu(y: IlSatiri, hafif: Cozucu['hafif']): Promise
   return null;
 }
 
-/** null: çözülemedi (eklenmez; çağıran satırda "Bu yer bulunamadı." gösterir). #915 KK6: sonuç `c.bulunamayan`a yazılır. */
+/**
+ * #915: çözüm kesin sonuçsuz kaldı — bir adım geçici bir Google hatası (502 / 500; bağlantı ve sınır dışında) aldı ya da
+ * kimlik aramasının merkezi henüz yok. "Bulunamadı" sayılmaz, not edilmez; çağıran "Eklenemedi." ve "Tekrar dene" gösterir.
+ */
+export class GeciciCozumHatasi extends Error {
+  constructor() {
+    super('il yeri gecici cozulemedi');
+    this.name = 'GeciciCozumHatasi';
+  }
+}
+
+/**
+ * null: Google bulamadı — kimlik araması cevap verdi (boş da olabilir) ve hiçbir adım hata almadı (eklenmez; çağıran
+ * "Bu yer bulunamadı." gösterir). #915 KK6: yalnız bu sonuç `c.bulunamayan`a yazılır. Geçici hata ya da merkez yoksa
+ * `GeciciCozumHatasi`.
+ */
 export async function ilYeriniCoz(y: IlSatiri, c: Cozucu): Promise<EklenecekYer | null> {
   if (y.place_id && c.bulunamayan?.has(y.place_id)) return null;
   const sonuc = await zincir(y, c);
-  // Merkez yokken (henüz gelmedi) Google'a sorulmadı: kalıcı sayılmaz.
-  if (!sonuc && y.place_id && c.bulunamayan && (konumGecerli(y.lat, y.lng) || c.merkez)) c.bulunamayan.add(y.place_id);
+  if (!sonuc && y.place_id) c.bulunamayan?.add(y.place_id);
   return sonuc;
 }
 
 async function zincir(y: IlSatiri, c: Cozucu): Promise<EklenecekYer | null> {
   const konum = konumGecerli(y.lat, y.lng) ? { lat: y.lat as number, lng: y.lng as number } : null;
+  // Durdurmayan (geçici) bir hata görüldü mü: görüldüyse sonuçsuz zincir "bulunamadı" sayılmaz.
+  let gecici = false;
+  const izle = <A extends unknown[], T>(is: (...a: A) => Promise<T>) => (...a: A) =>
+    is(...a).catch((e: unknown) => {
+      if (!durduranHata(e)) gecici = true;
+      throw e;
+    });
+  const sonucsuz = () => {
+    if (gecici) throw new GeciciCozumHatasi();
+    return null;
+  };
   // 1–2: kimlikli satırın konumu (ortak yardımcı, #1151 KK1).
-  const kendi = await ilYeriKonumu(y, c.hafif);
+  const kendi = await ilYeriKonumu(y, izle(c.hafif));
   if (kendi) return kendi;
 
   const merkez = konum ?? c.merkez;
-  if (!merkez) return null;
+  if (!merkez) throw new GeciciCozumHatasi();
   const metin = c.ilAdi ? `${y.ad.trim()}, ${c.ilAdi}` : y.ad.trim();
-  const idler = (await dene(() => c.kimlik(metin, merkez))) ?? [];
+  const idler = (await dene(() => izle(c.kimlik)(metin, merkez))) ?? [];
   // Google satırın kendi kimliğini döndürdüyse başka bir yer alınmaz (konumu yukarıda alınamadı: çözülemedi).
-  if (y.place_id && idler.includes(y.place_id)) return null;
+  if (y.place_id && idler.includes(y.place_id)) return sonucsuz();
   for (const yeni of idler) {
-    const h = await dene(() => (c.aday ?? c.hafif)(yeni));
+    const h = await dene(() => izle(c.aday ?? c.hafif)(yeni));
     if (!h || !konumGecerli(h.lat, h.lng)) continue;
     const dogru = konum ? mesafeM(konum, { lat: h.lat, lng: h.lng }) <= BENZER_YER_M : adDogrula(y.ad, h.ad);
     if (dogru) return { place_id: yeni, primary_type: y.primary_type ?? h.primary_type, lat: h.lat, lng: h.lng, yol: 'kimlik' };
   }
-  return null;
+  return sonucsuz();
 }
