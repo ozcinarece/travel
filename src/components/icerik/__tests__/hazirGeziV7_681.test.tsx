@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
+import { GeziKarti } from '@/components/icerik/GeziKarti';
 import { InceEkle } from '@/components/ortak/YerSatiri';
+import { hazirGeziKapagi, type SehirKapagi } from '@/features/icerik/sehirKapaklari';
+import type { Gezi } from '@/lib/tipler';
 import { t } from '@/i18n';
 import { anaV5 } from '@/theme';
 
@@ -18,6 +21,12 @@ jest.mock('expo-router', () => ({
   useRoute: () => ({ key: 'gezi', name: 'gezi/[slug]' }),
   router: { navigate: jest.fn(), push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
   useLocalSearchParams: () => ({ slug: 'eskisehirde-bir-gun' }),
+}));
+// #1050: şehir kapakları (kartların da okuduğu liste); testte değiştirilebilir.
+let mockSehirKapaklari: { data?: unknown[] } = { data: [] };
+jest.mock('@/features/icerik/sehirKapaklari', () => ({
+  ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
+  useSehirKapaklari: () => mockSehirKapaklari,
 }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
@@ -151,6 +160,7 @@ beforeEach(() => {
   mockOnbellek.bayat = false;
   mockAlProps.son = null;
   mockGezi = geziKur();
+  mockSehirKapaklari = { data: [] };
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -289,6 +299,64 @@ describe('#681 KK2: kapak atfı satırı', () => {
     expect(StyleSheet.flatten(yazi.props.style).textDecorationLine).toBeUndefined();
     fireEvent.press(satir);
     expect(screen.getByText(t('kapak.pencereBaslik'))).toBeTruthy();
+  });
+});
+
+/** Ağaçtaki fotoğrafların adresleri (Foto → expo-image `source`). */
+const fotoAdresleri = (kok: { root: { findAll: (f: (n: { props: object }) => boolean) => { props: object }[] } }): string[] => [
+  ...new Set(kok.root.findAll((n) => typeof (n.props as { source?: { uri?: unknown } }).source?.uri === 'string').map((n) => (n.props as { source: { uri: string } }).source.uri)),
+];
+
+describe('#1050 KK1 · KK2: sayfa kapağı kartla aynı yardımcıdan', () => {
+  // Bolu gibi: rehberi taslakta, gömülü şehir satırı gelmez (yalnız yayındaki şehir gömülür); kapağı `sehir_kapaklari()`nden.
+  const BOLU: SehirKapagi = {
+    id: 's-bolu',
+    ad: 'Bolu',
+    slug: 'bolu',
+    lat: 40.735,
+    lng: 31.607,
+    kapak_url: 'https://ornek.test/bolu.jpg',
+    kapak_atif: { yazar: 'Ayşe Yılmaz', lisans: 'CC BY-SA 4.0', kaynak_url: 'https://commons.wikimedia.org/wiki/File:Bolu.jpg' },
+  };
+  const boluGezisi = () => geziKur({ sehir_id: 's-bolu', kapak_url: null, kapak_atif: null, sehirler: null });
+
+  it('taslak şehirdeki kapaksız gezide kart ve sayfa aynı fotoğrafı gösterir (şehir kapağı)', () => {
+    mockGezi = boluGezisi();
+    mockSehirKapaklari = { data: [BOLU] };
+    const sayfa = render(<GeziEkrani />);
+    const sayfaAdresleri = fotoAdresleri(sayfa);
+    sayfa.unmount();
+    const kart = render(<GeziKarti gezi={mockGezi as unknown as Gezi} onPress={() => undefined} sehirKapaklari={[BOLU]} />);
+    const kartAdresleri = fotoAdresleri(kart);
+    expect(kartAdresleri).toEqual([BOLU.kapak_url]);
+    // Sayfadaki tek fotoğraf kapak (64 px kare): kartınkiyle aynı.
+    expect(sayfaAdresleri).toEqual(kartAdresleri);
+    expect(hazirGeziKapagi(mockGezi as unknown as Gezi, [BOLU])?.url).toBe(BOLU.kapak_url);
+  });
+
+  it('şehir kapağı gösterilince atıf satırı o kapağın yazarını ve lisansını yazar', () => {
+    mockGezi = boluGezisi();
+    mockSehirKapaklari = { data: [BOLU] };
+    render(<GeziEkrani />);
+    const satir = screen.getByTestId('kapak-atif-satiri');
+    expect(within(satir).getByText('Foto: Ayşe Yılmaz')).toBeTruthy();
+    expect(within(satir).getByText(' · CC BY-SA')).toBeTruthy();
+  });
+
+  it('gezinin kendi kapağı şehirden önce (atıf da onun); liste yokken ve şehir kapaksızken amaç kapağı, atıf yok', () => {
+    mockGezi = geziKur({ sehir_id: 's-bolu', kapak_url: 'https://ornek.test/gezi.jpg', kapak_atif: { yazar: 'Tripmate' }, sehirler: null });
+    mockSehirKapaklari = { data: [BOLU] };
+    const kendi = render(<GeziEkrani />);
+    expect(fotoAdresleri(kendi)).toContain('https://ornek.test/gezi.jpg');
+    expect(fotoAdresleri(kendi)).not.toContain(BOLU.kapak_url);
+    expect(within(screen.getByTestId('kapak-atif-satiri')).getByText(t('kapak.atifTripmate'))).toBeTruthy();
+    kendi.unmount();
+
+    mockGezi = boluGezisi();
+    mockSehirKapaklari = { data: undefined };
+    const bos = render(<GeziEkrani />);
+    expect(fotoAdresleri(bos)).not.toContain(BOLU.kapak_url);
+    expect(screen.queryByTestId('kapak-atif-satiri')).toBeNull();
   });
 });
 

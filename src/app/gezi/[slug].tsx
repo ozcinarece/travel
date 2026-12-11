@@ -36,7 +36,7 @@ import { useSeyahatler } from '@/features/seyahatler/sorgular';
 import { yeniGirisNo } from '@/features/sihirbaz/girisler';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { yolTarifiHedefi } from '@/lib/konum';
-import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
+import { hazirGeziKapagi, useSehirKapaklari } from '@/features/icerik/sehirKapaklari';
 import { t } from '@/i18n';
 import { useCevrimdisi } from '@/lib/baglanti';
 import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
@@ -99,6 +99,8 @@ export default function GeziEkrani() {
   const kaydirma = useRef({ planAcik: true, ustOrtu: 0, icerikH: 0, gorunurH: 0 });
   // #388 KK5 (kanvas 23c): bağlantı yokken + düğmeleri pasif.
   const cevrimdisi = useCevrimdisi();
+  // #1050 KK1: kapak kartla aynı kuraldan (`hazirGeziKapagi`); şehir kapakları kartların önbelleğe aldığı aynı sorgu.
+  const sehirKapaklari = useSehirKapaklari();
 
   // KK3: hedef seyahat — kullanıcı seçtiyse o, değilse aynı şehirdeki en yakın tarihli seyahat.
   const seyahatler = useSeyahatler();
@@ -218,8 +220,11 @@ export default function GeziEkrani() {
   const yaziVar = !!g.yazi_md?.trim();
   const aktifSekme: Sekme = yaziVar ? sekme : 'plan';
   // #408 KK2: kapak yalnız kendi kapağımız (gezi, yoksa şehir); yoksa amacın kapağı. Google fotoğrafı kapağa gerilmez (#390).
-  // #345 KK4: kapağın atfı (Commons / Tripmate) kapağın geldiği satırdan; başlık bloğunun altında gösterilir.
-  const { uri: kapakUri, atif: kapakAtif } = kapakVeAtif([g, g.sehirler ?? {}]);
+  // #1050 KK1: şehir kapağı kartla aynı yardımcıdan (`hazirGeziKapagi`; taslak şehir dahil, ör. Bolu), kart ve sayfa aynı fotoğraf.
+  // #345 KK4 · #1050 KK2: atıf kapağın geldiği satırdan (gezi ya da şehir); başlık bloğunun altında gösterilir.
+  const kapak = hazirGeziKapagi(g, sehirKapaklari.data);
+  const kapakUri = kapak?.url ?? null;
+  const kapakAtif = kapak?.atif ?? null;
   const ton = kapakTonu(g.amaclar, null);
   const gunDuraklari = g.gezi_gunleri.map((x) => x.gezi_duraklari.length);
   const altSatir = kartAltSatiri({ ...g, gunDuraklari });
