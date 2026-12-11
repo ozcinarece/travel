@@ -44,18 +44,26 @@ describe('#1409 KK1 · rakamla biten ad tutara yapışmaz', () => {
 
 describe('#1409 KK2 · ünlüsüz kısaltma ve tek harf', () => {
   it.each([
-    ['TK', "TK'ya"],
+    ['TK', "TK'ye"],
     ['B', "B'ye"],
     ['C', "C'ye"],
     ['D', "D'ye"],
-    ['K', "K'ya"],
-    ['BL', "BL'e"],
+    ['K', "K'ye"],
+    ['BL', "BL'ye"],
     ['MS', "MS'ye"],
     ['Ç', "Ç'ye"],
-    ['Ahmet K', "Ahmet K'ya"],
+    ['Ahmet K', "Ahmet K'ye"],
     ['Okan Ş', "Okan Ş'ye"],
   ])('%s → %s', (ad, beklenen) => {
     expect(kisiYonelmeEkli(ad)).toBe(beklenen);
+  });
+
+  it('harf kuralı yalnız büyük harfli ya da tek harfli son kelimede: "Lynn\'e", "Ayşe Wynn\'e", "TK\'ye" yan yana', () => {
+    expect(kisiYonelmeEkli('Lynn')).toBe("Lynn'e");
+    expect(kisiYonelmeEkli('Flynn')).toBe("Flynn'e");
+    expect(kisiYonelmeEkli('Ayşe Wynn')).toBe("Ayşe Wynn'e");
+    expect(kisiYonelmeEkli('TK')).toBe("TK'ye");
+    expect(kisiYonelmeEkli('Okan W')).toBe("Okan W'ye");
   });
 
   it('ünlüsü olan ve başka alfabedeki adlar eski kuralda', () => {
@@ -80,10 +88,10 @@ describe('#1409 KK4 · kart eki bütün addan kurar', () => {
     return render(<HarcamaKapatKarti sehir="Roma" borc={borc} onBakiyeler={() => {}} />);
   };
 
-  it('iki kelimeli, son kelimesi ünlüsüz ad: "Okan TK’ya 250 ₺"', () => {
+  it('iki kelimeli, son kelimesi ünlüsüz ad: "Okan TK’ye 250 ₺"', () => {
     const { getByText } = kart('Okan TK');
     // Ad kalın ayrı Text içinde; satırın tamamı iç içe Text'lerden birleşir.
-    expect(getByText(/Okan TK’ya 250/)).toBeTruthy();
+    expect(getByText(/Okan TK’ye 250/)).toBeTruthy();
   });
 
   it('son kelimesi Latin dışı iki kelimeli ad: kart da önceki kelimenin ünlüsünü almaz ("Okan Иван’e")', () => {

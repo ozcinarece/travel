@@ -127,9 +127,9 @@ export function yonelmeEkli(ad: string): string | null {
 // #1409 KK3: listede olmayan yaygın ince "l"li adlar ("Hayal'e", "İkbal'e", "Resul'e").
 const INCE_L_KISI_ADLARI = new Set(['kemal', 'cemal', 'celal', 'bilal', 'hilal', 'nihal', 'meral', 'hayal', 'ikbal', 'resul', 'iclal']);
 
-// #1409 KK2: ünlüsüz kısaltma ve tek harfte ek, son harfin okunuşuna göre ("TK'ya", "B'ye"). Harf adları Ürün'ün listesinden
-// (be, ce, de, ka, el, se…); listede olmayan ünsüzler "-e" ile okunur (fe, ge, he…).
-const HARF_OKUNUSU: Record<string, string> = { k: 'ka', l: 'el', q: 'kü', x: 'iks', w: 've' };
+// #1409 KK2: kısaltma ve tek harfte ek, son harfin okunuşuna göre ("TK'ye", "BL'ye", "B'ye"). TDK'deki gibi Türkçe ünsüzler
+// "-e" ile okunur (be, ce, ke, le, se…); tabloda yalnız Türkçede olmayan harfler var.
+const HARF_OKUNUSU: Record<string, string> = { q: 'kü', x: 'iks', w: 've' };
 const UNSUZ_HARFLER = 'bcçdfgğhjklmnprsştvyzqwx';
 
 /**
@@ -144,8 +144,11 @@ export function kisiYonelmeEkli(ad: string): string | null {
   const son = kucuk.slice(-1);
   if (!/\p{L}/u.test(son)) return null;
   const sonKelime = kucuk.split(/\s+/).pop()!;
-  // #1409 KK2: Türkçe/Latin ünsüzle biten ve ünlüsü (şapkalılar dahil) olmayan son kelime; başka alfabedeki adlar eski kurala düşer.
-  if (UNSUZ_HARFLER.includes(son) && ![...sonKelime].some((h) => UNLU.includes(h) || 'âîû'.includes(h))) {
+  // #1409 KK2: harf kuralı yalnız kısaltmada — özgün yazımda tamamı büyük harf ya da tek harf olan, Türkçe/Latin ünsüzle biten ve
+  // ünlüsü (şapkalılar dahil) olmayan son kelime. "Lynn", "Wynn" gibi ünlüsüz yabancı adlar ve başka alfabedeki adlar eski kurala düşer.
+  const ozgunSon = temiz.split(/\s+/).pop()!;
+  const kisaltma = [...ozgunSon].length === 1 || ozgunSon === ozgunSon.toLocaleUpperCase('tr');
+  if (kisaltma && UNSUZ_HARFLER.includes(son) && ![...sonKelime].some((h) => UNLU.includes(h) || 'âîû'.includes(h))) {
     const okunus = HARF_OKUNUSU[son] ?? `${son}e`;
     return `${temiz}'${kisiYonelmeEkli(okunus)!.slice(okunus.length + 1)}`;
   }
