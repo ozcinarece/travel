@@ -1,5 +1,5 @@
 // #1050 KK3: Profil › Geziler çizelgesinde şehir kapakları listesi (`useSehirKapaklari`) yüklenirken kapağın gireceği karo gün
-// tonu yerine nötr zeminde (karonun bugünkü fotoğraf yok zemini, `anaV5.fotoYok`) bekler; liste gelince bir kez kapağa geçer.
+// tonu yerine nötr zeminde (İskelet v49 iskelet rengi, `iskelet.zemin` #EEF2FF) bekler; liste gelince bir kez kapağa geçer.
 // Liste boşsa ya da gezinin şehrinde kapak yoksa ton yer tutucu kalır. Google isteği yok.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -10,7 +10,7 @@ import { GezilerSekmesi } from '@/components/profil/GezilerSekmesi';
 import type { SehirKapagi } from '@/features/icerik/sehirKapaklari';
 import { karolar } from '@/features/profil/geziCizelgesi';
 import type { ProfilGezisi } from '@/features/profil/profilV12';
-import { anaV5, gunRengi } from '@/theme';
+import { gunRengi, iskelet } from '@/theme';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual<{ default: object }>('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
@@ -109,7 +109,7 @@ describe('#1050 KK3 çizelge karosu liste yüklenirken', () => {
     // Liste yükleniyor: ilk karo nötr zeminde (tonun rengi ve saydamlığı yok), kalan iki karo gün tonu.
     expect(sira(e, 'bolu')).toEqual(['gezi-karo-bolu-bekliyor', 'gezi-karo-bolu-bos', 'gezi-karo-bolu-bos']);
     const bekleyen = StyleSheet.flatten(e.getByTestId('gezi-karo-bolu-bekliyor').props.style);
-    expect(bekleyen.backgroundColor).toBe(anaV5.fotoYok);
+    expect(bekleyen.backgroundColor).toBe(iskelet.zemin);
     expect(bekleyen.opacity).toBeUndefined();
     expect(sira(e, 'van')).toEqual(['gezi-karo-van-bekliyor', 'gezi-karo-van-bos', 'gezi-karo-van-bos']);
 

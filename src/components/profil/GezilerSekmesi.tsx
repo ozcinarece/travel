@@ -33,7 +33,7 @@ import {
 } from '@/features/profil/geziCizelgesi';
 import type { ProfilGezisi } from '@/features/profil/profilV12';
 import { t } from '@/i18n';
-import { anaV5, cantaV20, renk, yazi } from '@/theme';
+import { anaV5, cantaV20, iskelet, renk, yazi } from '@/theme';
 
 /** Sol sütun: kenar 16 + rozet 34 + 8. */
 const SOL = 58;
@@ -230,7 +230,7 @@ function GeziGirisi({
       ) : null}
       <View style={s.karolar}>
         {karolar(fotolar, kapak, kapakBekleniyor).map((k, i) => (
-          <View key={i} style={[s.karo, { width: karo, height: Math.round(karo * 0.62) }, k.tur === 'bos' && { backgroundColor: k.renk, opacity: 0.16 }]} testID={`gezi-karo-${g.id}-${k.tur}`}>
+          <View key={i} style={[s.karo, { width: karo, height: Math.round(karo * 0.62) }, k.tur === 'bos' && { backgroundColor: k.renk, opacity: 0.16 }, k.tur === 'bekliyor' && { backgroundColor: iskelet.zemin }]} testID={`gezi-karo-${g.id}-${k.tur}`}>
             {k.tur === 'bos' || k.tur === 'bekliyor' ? null : <Foto source={{ uri: k.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />}
           </View>
         ))}
