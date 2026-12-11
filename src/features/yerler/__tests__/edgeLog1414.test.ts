@@ -270,15 +270,19 @@ describe('#1426 KK1: gezi-rota DRIVE dalının logu', () => {
 });
 
 describe('#1426 KK2: Google dışı hata loglarında yalnız etiket, kod ya da tür', () => {
-  it('gezi-rota: önbellek yazımı düşerse yalnız PostgREST kodu', async () => {
+  it('gezi-rota: önbellek upsert\'ü düşerse (silme başarılı) yalnız PostgREST kodu', async () => {
+    let yazimSirasi = 0;
     mockSenaryo.tablo = (t, yazim) => {
       if (t === 'gezi_gunleri') return geziGunu(null);
-      return yazim ? { data: null, error: GIZLI_YAZIM } : { data: [], error: null };
+      if (!yazim) return { data: [], error: null };
+      // İlk yazım günün eski satırlarını silen `delete`, ikincisi `upsert`.
+      return yazimSirasi++ === 0 ? { data: null, error: null } : { data: null, error: GIZLI_YAZIM };
     };
     mockSenaryo.rpc = (ad) => ({ data: ad === 'gezi_yayinda', error: null });
     google = yuruyusRotasi;
     const c = await isleyiciYukle('gezi-rota')(istek('gezi-rota', { gezi_gun_id: GUN }));
     expect(c.status).toBe(200);
+    expect(yazimSirasi).toBe(2);
     expect(hata).toHaveBeenCalledWith('gezi-rota yazım', '22P02');
     gizliMetinYok();
   });
