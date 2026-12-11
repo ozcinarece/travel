@@ -26,6 +26,12 @@ export type KesfetDurumu = {
 
 const durumlar = new Map<string, KesfetDurumu>();
 
+/**
+ * #915 KK6: bu oturumda "+ Ekle" ile çözülemeyen il satırlarının kimlikleri (`ilYeriniCoz` `bulunamayan`). Yalnız bellekte;
+ * tekrar dokunuşta aynı Google isteği yeniden gitmez.
+ */
+export const cozulemeyenIlSatirlari = new Set<string>();
+
 export function kesfetDurumunuAl(seyahatId: string): KesfetDurumu {
   let d = durumlar.get(seyahatId);
   if (!d) {
@@ -39,6 +45,7 @@ export function kesfetDurumunuAl(seyahatId: string): KesfetDurumu {
 /** Testler için. */
 export function kesfetDurumunuSifirla() {
   durumlar.clear();
+  cozulemeyenIlSatirlari.clear();
 }
 
 type Guncelleme<T> = T | ((onceki: T) => T);

@@ -160,8 +160,10 @@ type Props = {
    * `onDegistir` ile aynı denemeyi yineler).
    * #1360 KK2: `hataEylemi` — düşen eylem. `'ac'` (adına dokunuşla panel açma) ise "Tekrar dene" paneli yeniden açmayı dener
    * (`onAc`; yeri listeye eklemez); verilmezse ya da `'ekle'` ise bugünkü gibi `onDegistir`.
+   * #915: `tekrarsiz` — hata kalıcı ("Bu yer bulunamadı."), "Tekrar dene" yok · `cikarilamaz` — listede ama buradan
+   * çıkarılmaz (ad eşleşmeli ikiz; eylem etiketinde "çıkar" yok) · `bilgi` — satırın altında bilgi metni.
    */
-  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null; hata?: string | null; hataEylemi?: SatirEylemi };
+  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null; hata?: string | null; hataEylemi?: SatirEylemi; tekrarsiz?: boolean; cikarilamaz?: boolean; bilgi?: string | null };
   onDegistir: (y: HaritaListeYeri) => void;
   /**
    * #1360 KK3: ekran okuyucuya bir kez okunacak kısa durum (ör. konumsuz il satırının adına dokunuştan sonra çözüm sürerken
@@ -808,6 +810,9 @@ export function HaritaListe(p: Props) {
           ekleEtiketi={d?.etiket ?? null}
           hata={d?.hata ?? null}
           hataEylemi={d?.hataEylemi ?? 'ekle'}
+          tekrarsiz={d?.tekrarsiz ?? false}
+          cikarilamaz={d?.cikarilamaz ?? false}
+          bilgi={d?.bilgi ?? null}
           vurgulu={vurgu === item.place_id}
           enSevilen={enSevilenIdleri.has(item.place_id)}
           onPress={satirBas}
@@ -1653,6 +1658,9 @@ export const YerSatiri24 = memo(function YerSatiri24({
   ekleEtiketi,
   hata,
   hataEylemi = 'ekle',
+  tekrarsiz = false,
+  cikarilamaz = false,
+  bilgi = null,
   vurgulu,
   enSevilen = false,
   onPress: onPressYer,
@@ -1669,6 +1677,12 @@ export const YerSatiri24 = memo(function YerSatiri24({
   hata?: string | null;
   /** #1360 KK2: düşen eylem; `'ac'` ise "Tekrar dene" paneli yeniden açar (`onAc`), eklemez. */
   hataEylemi?: SatirEylemi;
+  /** #915 KK2: kalıcı hata ("Bu yer bulunamadı."); "Tekrar dene" yok. */
+  tekrarsiz?: boolean;
+  /** #915 KK1: listede ama buradan çıkarılmaz (ad eşleşmeli ikiz); eylem etiketinde "çıkar" yok. */
+  cikarilamaz?: boolean;
+  /** #915 KK1: satırın altında bilgi metni (#388 `EklemeDurumSatiri` bilgi hali). */
+  bilgi?: string | null;
   vurgulu: boolean;
   /** #1285 KK9: il listesinde en üst sıralarda — adın yanında "● En sevilen". */
   enSevilen?: boolean;
@@ -1683,10 +1697,12 @@ export const YerSatiri24 = memo(function YerSatiri24({
   const gorunum = v40Gorunumu(yer.kategori, yer.primary_type);
   // #1360 KK2: "Tekrar dene" düşen eylemi yineler — panel açma düştüyse paneli yeniden açar, ekleme düştüyse yeniden ekler.
   const tekrar = hataEylemi === 'ac' ? onAc : onDegistir;
-  const eklemeHatasi = !!hata && hataEylemi !== 'ac';
+  const eklemeHatasi = !!hata && hataEylemi !== 'ac' && !tekrarsiz;
+  // #915 KK3: ekleme hatası ekran okuyucuya yerin adıyla ("{ad} eklenemedi." ve varsa nedeni).
+  const hataDuyurusu = hata && hataEylemi !== 'ac' ? [t('kesfet.v24.satirEklenemediDuyuru', { ad: yer.ad }), hata === t('kesfet.v24.satirHata') ? null : hata].filter(Boolean).join(' ') : undefined;
   const eylemler = [
     { name: 'ac', label: t('kesfet.v24.adAc', { ad: yer.ad }) },
-    ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
+    ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : cikarilamaz ? t('ilOneri.eylemIkizListende') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
   ];
   const eylem = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'ac') onAc();
@@ -1726,7 +1742,8 @@ export const YerSatiri24 = memo(function YerSatiri24({
         ) : null}
         {/* #902 KK3: kanvasta satır hatası çizimi yok; uygulamanın mevcut hata satırı (#388 `EklemeDurumSatiri`: 12 uyarı
             rengi + "Tekrar dene" 12/800 Lacivert) kullanılır. */}
-        {hata && !listede ? <EklemeDurumSatiri durum={{ metin: hata, tur: 'hata', tekrar }} pasif={mesgul} /> : null}
+        {hata && !listede ? <EklemeDurumSatiri durum={{ metin: hata, tur: 'hata', tekrar: tekrarsiz ? undefined : tekrar, duyuru: hataDuyurusu }} pasif={mesgul} /> : null}
+        {bilgi && listede ? <EklemeDurumSatiri durum={{ metin: bilgi, tur: 'bilgi' }} /> : null}
       </View>
       <V18EkleDugmesi ekle={ekle} etiket={ekleEtiketi ?? v18EkleEtiketi(yer.ad, ekle)} />
     </Pressable>

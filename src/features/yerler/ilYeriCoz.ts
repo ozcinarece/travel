@@ -7,8 +7,8 @@
 //   3. place_id yok ya da Google o kimliği çözemedi: ad + il konumuyla Text Search IDs Only (ücretsiz). Sonuçta satırın kendi
 //      kimliği varsa başka kimlik alınmaz. Farklı kimlik yalnız doğrulanırsa alınır: satırın OSM konumu varsa Google konumu
 //      ona en çok 60 m; yoksa ad birebir (sözcüklerden biri ötekini kapsar, genel ekler atılmadan: "Yeşil Camii" ≠ "Yeşil Türbe").
-//   4. Yine çözülemezse null: konumsuz kayıt eklenmez (koordinat yenileme işi konumu boş satırı görmez); çağıran satırda hata
-//      ve "Tekrar dene" gösterir.
+//   4. Yine çözülemezse null: konumsuz kayıt eklenmez (koordinat yenileme işi konumu boş satırı görmez); çağıran satırda
+//      "Bu yer bulunamadı." gösterir (#915 KK2: "Tekrar dene" yok).
 // Bağlantı yoksa ya da günlük sınır dolduysa zincir durur ve hata çağırana gider (KK3). Google'ın başka hataları (502)
 // zinciri durdurmaz, sonraki adıma geçilir.
 // PRD §7: dönen kayıtta Google'dan yalnız place_id, konum ve birincil tip var; ad yalnız doğrulamada bellekte kullanılır.
@@ -38,7 +38,36 @@ export type Cozucu = {
   ilAdi: string | null;
   /** Satırın konumu yoksa kimlik aramasının merkezi (il / seyahat merkezi). */
   merkez: { lat: number; lng: number } | null;
+  /**
+   * #915 KK5: IDs Only'nin farklı kimliğini doğrulamak için place_id → ad + konum. Puan istemez (places-light Pro maskesi,
+   * Enterprise değil). Verilmezse `hafif`.
+   */
+  aday?: Cozucu['hafif'];
+  /**
+   * #915 KK6: bu oturumda çözülemeyen (null dönen) satır kimlikleri. Verilirse kümedeki satır için Google'a yeniden
+   * gidilmez (null), çözülemeyen satır kümeye yazılır. Bağlantı / günlük sınır hatası yazılmaz (yeniden denenebilir).
+   */
+  bulunamayan?: Set<string>;
 };
+
+/** #915 KK7: çözme zincirinin üst süresi; aşılırsa bağlantı hatası gibi ("Bağlantı yok." + "Tekrar dene"). */
+export const COZUM_SURESI_MS = 8000;
+
+export class CozumZamanAsimi extends Error {
+  constructor() {
+    super('cozum zaman asimi');
+    this.name = 'CozumZamanAsimi';
+  }
+}
+
+/** #915 KK7: `is` `ms` içinde bitmezse `CozumZamanAsimi` ile düşer (geç gelen sonuç yok sayılır). */
+export function sureyleSinirla<T>(is: Promise<T>, ms = COZUM_SURESI_MS): Promise<T> {
+  let zamanlayici: ReturnType<typeof setTimeout> | undefined;
+  const sure = new Promise<never>((_, red) => {
+    zamanlayici = setTimeout(() => red(new CozumZamanAsimi()), ms);
+  });
+  return Promise.race([is, sure]).finally(() => clearTimeout(zamanlayici));
+}
 
 /** Bağlantı yok ya da günlük sınır: yeniden denenebilir, zincir burada durur (başka Google isteği gönderilmez). */
 export const durduranHata = (e: unknown) => e instanceof GunlukSinir || agHatasi(e);
@@ -83,8 +112,16 @@ export async function ilYeriKonumu(y: IlSatiri, hafif: Cozucu['hafif']): Promise
   return null;
 }
 
-/** null: çözülemedi (eklenmez; çağıran satırda hata ve "Tekrar dene" gösterir). */
+/** null: çözülemedi (eklenmez; çağıran satırda "Bu yer bulunamadı." gösterir). #915 KK6: sonuç `c.bulunamayan`a yazılır. */
 export async function ilYeriniCoz(y: IlSatiri, c: Cozucu): Promise<EklenecekYer | null> {
+  if (y.place_id && c.bulunamayan?.has(y.place_id)) return null;
+  const sonuc = await zincir(y, c);
+  // Merkez yokken (henüz gelmedi) Google'a sorulmadı: kalıcı sayılmaz.
+  if (!sonuc && y.place_id && c.bulunamayan && (konumGecerli(y.lat, y.lng) || c.merkez)) c.bulunamayan.add(y.place_id);
+  return sonuc;
+}
+
+async function zincir(y: IlSatiri, c: Cozucu): Promise<EklenecekYer | null> {
   const konum = konumGecerli(y.lat, y.lng) ? { lat: y.lat as number, lng: y.lng as number } : null;
   // 1–2: kimlikli satırın konumu (ortak yardımcı, #1151 KK1).
   const kendi = await ilYeriKonumu(y, c.hafif);
@@ -97,7 +134,7 @@ export async function ilYeriniCoz(y: IlSatiri, c: Cozucu): Promise<EklenecekYer 
   // Google satırın kendi kimliğini döndürdüyse başka bir yer alınmaz (konumu yukarıda alınamadı: çözülemedi).
   if (y.place_id && idler.includes(y.place_id)) return null;
   for (const yeni of idler) {
-    const h = await dene(() => c.hafif(yeni));
+    const h = await dene(() => (c.aday ?? c.hafif)(yeni));
     if (!h || !konumGecerli(h.lat, h.lng)) continue;
     const dogru = konum ? mesafeM(konum, { lat: h.lat, lng: h.lng }) <= BENZER_YER_M : adDogrula(y.ad, h.ad);
     if (dogru) return { place_id: yeni, primary_type: y.primary_type ?? h.primary_type, lat: h.lat, lng: h.lng, yol: 'kimlik' };
