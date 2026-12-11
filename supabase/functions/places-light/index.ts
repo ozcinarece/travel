@@ -4,11 +4,12 @@
 // tutar (`src/features/yerler/hafifOnbellek.ts`). Her tekil kimlik bir Google isteğidir. Şehir modunda (sehir: true) puan yerine saat dilimi + ülke kodu döner.
 // #172 KK3: `puansiz: true` — puan / "şu an açık" göstermeyen çağrılar Pro maskeyle (Enterprise alanları yok); saatli
 // istekte yok sayılır (açılış saatleri zaten Enterprise). `saatler` + `foto`: saat ve fotoğraf tek istekte (≤ 12 kimlik).
-import { GoogleHatasi, hafifDetay } from '../_shared/google.ts';
+import { GoogleHatasi } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
-import { oturumAnahtari, topluOku } from '../_shared/oturum.ts';
+import { oturumAnahtari } from '../_shared/oturum.ts';
 import { sayacli } from '../_shared/sayac.ts';
 import { sinirKontrol } from '../_shared/sinir.ts';
+import { lightOku } from './oku.ts';
 
 type Istek = { ids: string[]; sehir?: boolean; saatler?: boolean; foto?: boolean; ozet?: boolean; puansiz?: boolean; sessionToken?: string };
 
@@ -43,9 +44,11 @@ Deno.serve(sayacli('places-light', async (istek) => {
   const sinir = await sinirKontrol(k, 'details', tekil.length);
   if (sinir) return sinir;
   try {
-    // Oturum token'ı yalnızca ilk (seçilen) kayda bağlanır; oturumu kapatır.
-    const yerler = await topluOku(tekil, oturum, (id, o) => hafifDetay(id, { sehir, saatler, foto, ozet, puansiz, oturum: o }));
-    return json({ yerler });
+    // #1379 KK1: Google'ın tanımadığı (404) kimlik bütün isteği düşürmez: yeri null, kimliği `bulunamayan`da.
+    const { yerler, bulunamayan } = await lightOku(tekil, oturum, { sehir, saatler, foto, ozet, puansiz });
+    // KK3: log'a yalnız sayı (kimlik, ad ya da Google içeriği yazılmaz).
+    if (bulunamayan.length > 0) console.warn('places-light bulunamayan', bulunamayan.length, '/', tekil.length);
+    return json({ yerler, bulunamayan });
   } catch (e) {
     if (e instanceof GoogleHatasi) {
       console.error('places-light google', e.durum, e.message);

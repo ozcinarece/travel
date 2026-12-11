@@ -23,6 +23,9 @@ export class GoogleHatasi extends Error {
   }
 }
 
+/** #1379 KK1: Google kimliği tanımıyor (404 / NOT_FOUND) — kalıcı "bulunamadı"; 5xx ve kota (429) bu değil. */
+export const googleBulunamadi = (e: unknown): boolean => e instanceof GoogleHatasi && e.durum === 404;
+
 async function istek<T>(yol: string, secenek: { govde?: unknown; maske?: string; say?: boolean }): Promise<T> {
   const basliklar: Record<string, string> = {
     'content-type': 'application/json',

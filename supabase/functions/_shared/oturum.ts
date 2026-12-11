@@ -30,6 +30,28 @@ export async function topluOku<T>(tekil: string[], oturum: string | undefined, d
 }
 
 /**
+ * #1379 KK1: `topluOku` gibi; ama `bulunamadi(e)` doğru olan hata (Google 404 / NOT_FOUND) bütün isteği düşürmez: o kimliğin
+ * yeri null olur (sıra kimliklerle aynı kalır) ve kimlik `bulunamayan`a yazılır. Başka hatalar fırlatılır (çağıran 502 döner).
+ * İstek sayısı `topluOku` ile aynı: her tekil kimlik bir istek, yeniden deneme yok.
+ */
+export async function topluOkuAyir<T>(
+  tekil: string[],
+  oturum: string | undefined,
+  detay: (id: string, oturum: string | undefined) => Promise<T>,
+  bulunamadi: (e: unknown) => boolean,
+): Promise<{ yerler: (T | null)[]; bulunamayan: string[] }> {
+  const yerler = await topluOku(tekil, oturum, async (id, o): Promise<T | null> => {
+    try {
+      return await detay(id, o);
+    } catch (e) {
+      if (!bulunamadi(e)) throw e;
+      return null;
+    }
+  });
+  return { yerler, bulunamayan: tekil.filter((_, i) => yerler[i] === null) };
+}
+
+/**
  * #353 → #321: tek kayıtlık okuma (places-full). Önce sınır denetimi (`sinir`; bir sonuç dönerse istek reddedilir, Google'a
  * gidilmez), sonra token'lı `detay` gider. Önbellek yok: her çağrı bir Google isteğidir ve öyle sayılır.
  */
