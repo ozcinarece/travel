@@ -149,7 +149,8 @@ export function kisiYonelmeEkli(ad: string): string | null {
     const okunus = HARF_OKUNUSU[son] ?? `${son}e`;
     return `${temiz}'${kisiYonelmeEkli(okunus)!.slice(okunus.length + 1)}`;
   }
-  const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h));
+  // #1409 KK4: kalınlık belgedeki gibi son kelimeden ("Okan Иван" önceki kelimenin "a"sından kalın ek almaz).
+  const sonUnlu = [...sonKelime].reverse().find((h) => UNLU.includes(h));
   const kalin = !INCE_L_KISI_ADLARI.has(sonKelime) && !!sonUnlu && KALIN.includes(sonUnlu);
   return `${temiz}'${UNLU.includes(son) ? 'y' : ''}${kalin ? 'a' : 'e'}`;
 }

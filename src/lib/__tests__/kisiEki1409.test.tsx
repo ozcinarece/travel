@@ -63,6 +63,8 @@ describe('#1409 KK2 · ünlüsüz kısaltma ve tek harf', () => {
     expect(kisiYonelmeEkli('Deniz')).toBe("Deniz'e");
     expect(kisiYonelmeEkli('Elif Su')).toBe("Elif Su'ya");
     expect(kisiYonelmeEkli('Иван')).toBe("Иван'e");
+    // KK4: kalınlık son kelimeden; önceki kelimenin ünlüsü karışmaz.
+    expect(kisiYonelmeEkli('Okan Иван')).toBe("Okan Иван'e");
   });
 });
 
@@ -82,6 +84,11 @@ describe('#1409 KK4 · kart eki bütün addan kurar', () => {
     const { getByText } = kart('Okan TK');
     // Ad kalın ayrı Text içinde; satırın tamamı iç içe Text'lerden birleşir.
     expect(getByText(/Okan TK’ya 250/)).toBeTruthy();
+  });
+
+  it('son kelimesi Latin dışı iki kelimeli ad: kart da önceki kelimenin ünlüsünü almaz ("Okan Иван’e")', () => {
+    const { getByText } = kart('Okan Иван');
+    expect(getByText(/Okan Иван’e 250/)).toBeTruthy();
   });
 
   it('iki kelimeli ünlülü ad: "Ali Demirci’ye 250 ₺"', () => {
