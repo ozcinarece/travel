@@ -3,7 +3,9 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
 
-import { ustHaritaVerisi } from '../ustHarita';
+import { DURAK_PIN_UST_TASMA } from '@/components/harita/geo';
+
+import { ustHaritaUstPayi, ustHaritaVerisi } from '../ustHarita';
 
 const gun = (id: string, index: number) => ({ id, index, trip_id: 't', date: null, start_time: null, end_time: null, order_manual: false, start_stay_id: null, end_stay_id: null }) as Gun;
 const mekan = (id: string, lat: number | null) => ({ id, place_id: `p${id}`, lat, lng: lat === null ? null : 30.5, primary_type: 'museum' }) as unknown as Mekan;
@@ -32,5 +34,17 @@ describe('ustHaritaVerisi (#308 KK1)', () => {
   it('boş gün: otel, öneri ve konum; konum izni yoksa konum noktası çizilmez', () => {
     expect(ustHaritaVerisi({ ...ortak, hal: 'bos' }).pinler.map((p) => p.tur)).toEqual(['otel', 'oneri', 'konum']);
     expect(ustHaritaVerisi({ ...ortak, hal: 'bos', konum: null }).pinler.map((p) => p.tur)).toEqual(['otel', 'oneri']);
+  });
+});
+
+describe('#1373: Gezi sayfası üst haritasının kadraj payı', () => {
+  it('kadrajın üst payı düğme satırının altından: en üstteki durak Paylaş / ⋯ düğmelerinin altında kalmaz', () => {
+    for (const ust of [0, 20, 47, 59]) {
+      // Düğmeler güvenli alanın (en az 12) 8 pt altında, 40 pt; pinin konumun üstüne taşan kısmı da payın içinde.
+      const dugmeAlti = Math.max(ust, 12) + 8 + 40;
+      expect(ustHaritaUstPayi(ust)).toBeGreaterThanOrEqual(dugmeAlti + DURAK_PIN_UST_TASMA);
+    }
+    // Web (güvenli alan 0): eskisi 56'ydı — pin merkezi düğmelerin içine (20–60) düşüyordu.
+    expect(ustHaritaUstPayi(0)).toBe(83);
   });
 });

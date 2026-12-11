@@ -10,6 +10,7 @@ import { Ikon } from '@/components/ui/Ikon';
 import { t } from '@/i18n';
 import { anaV5, durakCekmecesi, konumsuzDurak, renk, seyahatV7, yazi } from '@/theme';
 import { gezidekilerEtiketi } from '@/features/davet/gezidekiler';
+import { UST_DUGME_BOY, ustDugmeUstu, ustHaritaUstPayi } from '@/features/gezi/ustHarita';
 
 // ---------------------------------------------------------------- KK1 üst harita (260 pt, köşesiz)
 
@@ -32,9 +33,9 @@ export function UstHarita(p: {
   return (
     <View style={s.harita}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.haritayiAc')} onPress={p.onHarita} style={StyleSheet.absoluteFill}>
-        <HaritaCekirdegi statik merkez={p.merkez} zoom={13} katmanlar={[{ ad: 'gun', pinler: p.pinler, cizgiler: p.cizgiler }]} kadraj={kadraj(noktalar, ust + 56, 24)} />
+        <HaritaCekirdegi statik merkez={p.merkez} zoom={13} katmanlar={[{ ad: 'gun', pinler: p.pinler, cizgiler: p.cizgiler }]} kadraj={kadraj(noktalar, ustHaritaUstPayi(ust), 24)} />
       </Pressable>
-      <View style={[s.haritaUst, { paddingTop: Math.max(ust, 12) + 8 }]} pointerEvents="box-none">
+      <View style={[s.haritaUst, { paddingTop: ustDugmeUstu(ust) }]} pointerEvents="box-none">
         <Pressable accessibilityRole="button" accessibilityLabel={t('seyahatV7.geri')} onPress={p.onGeri} style={s.yuvarlak} hitSlop={2}>
           <Ikon ad="geri" boyut={20} renk={renk.metin} kalinlik={2.4} />
         </Pressable>
@@ -459,9 +460,9 @@ const s = StyleSheet.create({
   haritaUst: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between' },
   sagDugmeler: { flexDirection: 'row', gap: 10 },
   yuvarlak: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: UST_DUGME_BOY,
+    height: UST_DUGME_BOY,
+    borderRadius: UST_DUGME_BOY / 2,
     backgroundColor: renk.zemin,
     alignItems: 'center',
     justifyContent: 'center',
