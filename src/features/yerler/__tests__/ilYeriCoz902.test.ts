@@ -4,7 +4,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import { GunlukSinir } from '../api';
 import { ayniYerEslesmeleri } from '../benzerYer';
-import { adDogrula, GeciciCozumHatasi, ilYeriKonumu, ilYeriniCoz, type Cozucu, type IlSatiri } from '../ilYeriCoz';
+import { adDogrula, GeciciCozumHatasi, ilYeriKonumu, ilYeriniCoz, type Cozucu, type IlSatiri } from '../ilYeriniCoz';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 

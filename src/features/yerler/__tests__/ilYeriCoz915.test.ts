@@ -2,7 +2,7 @@
 // aşımı. Google uçları sahte; kimlikler, adlar ve konumlar uydurma (Google verisi yok).
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
-import { CozumZamanAsimi, COZUM_SURESI_MS, GeciciCozumHatasi, ilYeriniCoz, sureyleSinirla, type Cozucu, type IlSatiri } from '../ilYeriCoz';
+import { CozumZamanAsimi, COZUM_SURESI_MS, GeciciCozumHatasi, ilYeriniCoz, sureyleSinirla, type Cozucu, type IlSatiri } from '../ilYeriniCoz';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 

@@ -36,7 +36,7 @@ import { doluKategoriler, ilEslesmesi, ilHaritaYerleri, ilYeriMekani, kategoriAd
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { useOnerilenler } from '@/features/sihirbaz/onerilenler';
 import { ayniYerEslesmeleri, listedekiBenzerler } from '@/features/yerler/benzerYer';
-import { CozumZamanAsimi, ilYeriKonumu, ilYeriniCoz, sureyleSinirla, type EklenecekYer } from '@/features/yerler/ilYeriCoz';
+import { CozumZamanAsimi, ilYeriKonumu, ilYeriniCoz, sureyleSinirla, type EklenecekYer } from '@/features/yerler/ilYeriniCoz';
 import { aramaSecimi, GunlukSinir, hafifOnbellek, kimlikAra, linkCoz, linkGibiMi, oneriSirala, useHafifYerler, useOneriler, yeniOturumJetonu, placesHatasi, type HafifYer, type TamYer } from '@/features/yerler/api';
 
 import { BOS_FILTRE, filtredenGecer, HIZLI_CIPLER, hizliCipSecili, kategoriyeUyar, type Filtre, type HizliCip } from '@/features/yerler/filtre';
