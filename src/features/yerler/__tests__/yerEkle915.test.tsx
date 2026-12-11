@@ -1,6 +1,7 @@
 // #915 (#911 incelemesinden kalanlar): il listesi satırının "+ Ekle"si. KK1: ad + 30 m ile bağlı ikizin ✓'i sessiz kalmaz ·
 // KK2: kalıcı çözülemeyen yerde "Bu yer bulunamadı.", Tekrar dene yok · KK3: hata yerin adıyla duyurulur · KK5 düştü: aday
-// doğrulaması satırla aynı (puanlı) maskeyle · KK6: çözülemeyen satır oturumda not edilir · KK7: 8 sn zaman aşımı. Düzen #902 testiyle aynı
+// doğrulaması satırla aynı (puanlı) maskeyle · KK6: çözülemeyen satır oturumda not edilir · KK7: 8 sn zaman aşımı. #1379: Google
+// 404'ü (places-light'ın kendi ayırma kuralıyla) kalıcı bulunamadı, 5xx geçici. Düzen #902 testiyle aynı
 // (yerEkle902.test.tsx); kimlikler ve adlar uydurma (Google verisi yok).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -76,6 +77,9 @@ let mockKimlikler: string[] = [];
 let mockAsili: Set<string> | null = null;
 // #1376 KK4: verilirse IDs Only cevabı bu kapı açılana kadar bekler.
 let mockKimlikKapi: { bekle: Promise<void>; ac: () => void } | null = null;
+// #1379: verilirse places-light sunucunun kendi ayırma kuralından geçer (`topluOkuAyir` + `googleBulunamadi`): kimlik → Google
+// durumu (404 ya da 5xx); listede olmayan 200. Sunucu fırlatırsa (5xx) bütün istek 502.
+let mockGoogleDurumu: Record<string, number> | null = null;
 const mockTablolar: Record<string, unknown[]> = {};
 const mockEkleme: { hata: unknown } = { hata: null };
 const mockEklenen: Record<string, unknown>[] = [];
@@ -120,8 +124,30 @@ jest.mock('@/lib/supabase', () => {
             const ids = body.ids as string[];
             if (mockAsili && ids.some((id) => mockAsili!.has(id))) return new Promise(() => undefined);
             if (mockLightHatasi && ids.some((id) => !mockLightHatali || mockLightHatali.has(id))) return { data: null, error: mockLightHatasi };
-            const yerler = ids.map((id) => ({ place_id: id, ad: mockGoogle[id]?.ad ?? '', lat: mockGoogle[id]?.lat ?? 0, lng: mockGoogle[id]?.lng ?? 0, primary_type: 'park', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' }));
-            return { data: { yerler }, error: null };
+            const kayit = (id: string) => ({ place_id: id, ad: mockGoogle[id]?.ad ?? '', lat: mockGoogle[id]?.lat ?? 0, lng: mockGoogle[id]?.lng ?? 0, primary_type: 'park', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' });
+            if (mockGoogleDurumu) {
+              const durumlar = mockGoogleDurumu;
+              const { topluOkuAyir } = jest.requireActual<typeof import('../../../../supabase/functions/_shared/oturum')>('../../../../supabase/functions/_shared/oturum');
+              // Deno modülü: tip elle (uygulama tsc'si supabase/'u görmez; diğer testlerdeki `GoogleModulu` gibi).
+              const { GoogleHatasi, googleBulunamadi } = jest.requireActual<{ GoogleHatasi: new (durum: number, mesaj: string) => Error; googleBulunamadi: (e: unknown) => boolean }>(
+                '../../../../supabase/functions/_shared/google',
+              );
+              try {
+                const cevap = await topluOkuAyir(
+                  [...new Set(ids)],
+                  undefined,
+                  async (id) => {
+                    if (durumlar[id]) throw new GoogleHatasi(durumlar[id], '');
+                    return kayit(id);
+                  },
+                  googleBulunamadi,
+                );
+                return { data: cevap, error: null };
+              } catch {
+                return { data: null, error: { message: 'Edge Function returned a non-2xx status code', context: { status: 502 } } };
+              }
+            }
+            return { data: { yerler: ids.map(kayit) }, error: null };
           }
           if (ad === 'places-autocomplete' && body.kimlik === true) {
             if (mockKimlikKapi) await mockKimlikKapi.bekle;
@@ -177,6 +203,7 @@ beforeEach(() => {
   mockAsili = null;
   mockKimlikKapi?.ac();
   mockKimlikKapi = null;
+  mockGoogleDurumu = null;
   mockParametre = {};
   hafifOnbellek.temizle();
   kesfetDurumunuSifirla();
@@ -310,6 +337,47 @@ describe('#915 KK2 · KK3 · KK6: kalıcı çözülemeyen yer', () => {
     mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
     fireEvent.press(within(satir(2)).getByText(t('ekleme.tekrarDene')));
     await waitFor(() => expect(mockEklenen).toEqual([expect.objectContaining({ place_id: 'ChIJ-il-2' })]));
+  });
+});
+
+describe('#1379 KK1 · KK2: Google kimliği tanımıyor (404)', () => {
+  it('404 kalıcı bulunamadı: "Bu yer bulunamadı.", Tekrar dene yok; KK6 notu (tekrar dokunuş Google\'a gitmez)', async () => {
+    // Satır 2'nin kimliği bayat: Google 404 (NOT_FOUND). IDs Only aday döndürmez.
+    mockGoogleDurumu = { 'ChIJ-il-2': 404 };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    fireEvent.press(ekleDugmesi('Yayla Yolu'));
+    expect(await within(satir(2)).findByText('Bu yer bulunamadı. Arama kutusundan ekleyebilirsin.')).toBeTruthy();
+    expect(within(satir(2)).queryByText(t('kesfet.v24.satirHata'))).toBeNull();
+    expect(within(satir(2)).queryByText(t('ekleme.tekrarDene'))).toBeNull();
+    expect(eylemEtiketleri(2)).not.toContain(t('ekleme.tekrarDene'));
+    expect(mockEklenen).toHaveLength(0);
+    const once = mockCagrilar.length;
+    fireEvent.press(ekleDugmesi('Yayla Yolu'));
+    await waitFor(() => expect(within(satir(2)).getByText(t('kesfet.v24.satirBulunamadi'))).toBeTruthy());
+    await waitFor(() => expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBeFalsy());
+    expect(mockCagrilar.length).toBe(once);
+  });
+
+  it('404 alan kimlik aynı istekteki diğer kimlikleri düşürmez (önbellek: biri yok, öteki var)', async () => {
+    mockGoogleDurumu = { 'ChIJ-bayat': 404 };
+    mockGoogle['ChIJ-saglam'] = { lat: 40.7, lng: 31.5, ad: 'Sağlam Yer' };
+    const r = await hafifOnbellek.getirHepsi(['ChIJ-bayat', 'ChIJ-saglam']);
+    expect(Object.keys(r)).toEqual(['ChIJ-saglam']);
+    expect(r['ChIJ-saglam']).toEqual(expect.objectContaining({ place_id: 'ChIJ-saglam', lat: 40.7, lng: 31.5 }));
+    const istekler = mockCagrilar.filter((c) => c.ad === 'places-light');
+    expect(istekler).toHaveLength(1);
+    expect(istekler[0]?.govde.ids).toEqual(['ChIJ-bayat', 'ChIJ-saglam']);
+  });
+
+  it('5xx bulunamadı sayılmaz: bütün istek 502 → "Eklenemedi." + Tekrar dene', async () => {
+    mockGoogleDurumu = { 'ChIJ-il-2': 503 };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    fireEvent.press(ekleDugmesi('Yayla Yolu'));
+    expect(await within(satir(2)).findByText(t('kesfet.v24.satirHata'))).toBeTruthy();
+    expect(within(satir(2)).queryByText(t('kesfet.v24.satirBulunamadi'))).toBeNull();
+    expect(within(satir(2)).getByText(t('ekleme.tekrarDene'))).toBeTruthy();
   });
 });
 

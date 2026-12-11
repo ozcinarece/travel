@@ -73,7 +73,8 @@ export class HafifOnbellek {
   private adDinleyicileri = new Set<() => void>();
 
   constructor(
-    private readonly getir: (ids: string[], seviye: Seviye) => Promise<HafifYer[]>,
+    /** #1379: sıra `ids` ile aynı; Google'ın tanımadığı (404) kimliğin yeri null (kayıt yazılmaz, `getirHepsi`'nde yer almaz). */
+    private readonly getir: (ids: string[], seviye: Seviye) => Promise<(HafifYer | null)[]>,
     private readonly simdi: () => number = () => Date.now(),
     /**
      * #316 KK1: fotoğraf adı → adres (adlarla aynı sırada; en çok FOTO_PARCA). Verilmişse ve kayıtta Nearby'nin fotoğraf adı
@@ -128,7 +129,7 @@ export class HafifOnbellek {
   }
 
   /** Dışarıdan gelen cevabı (ör. otomatik tamamlama seçimi, pin paneli) önbelleğe yazar. */
-  yaz(yerler: HafifYer[], seviye: Seviye, idler?: string[]) {
+  yaz(yerler: (HafifYer | null)[], seviye: Seviye, idler?: string[]) {
     const gruplar = SEVIYE_GRUPLARI[seviye];
     const an = this.simdi();
     let yeniAd = false;
