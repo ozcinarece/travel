@@ -1,5 +1,6 @@
 // #1378 KK1: profil fotoğrafı seçme ve yükleme ayrı dosyada. `profil/sorgular.ts` uygulama kabuğundan davet girişi paketine de
-// giriyor; `expo-image-picker` yalnız profil düzenleme ekranında gerekiyor.
+// giriyor; ayırmanın sebebi davet paketinin `expo-image-picker`'ı almaması. Paket uygulamanın başka yerlerinde de statik
+// alınıyor (`sohbet/sorgular.ts`, `harcama/sorgular.ts`); bu dosya yalnız profil tarafını davet yolundan uzak tutar.
 import * as ImagePicker from 'expo-image-picker';
 
 import { supabase } from '@/lib/supabase';

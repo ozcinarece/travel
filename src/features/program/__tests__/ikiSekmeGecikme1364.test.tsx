@@ -2,14 +2,18 @@
 // #1364 KK3: bağlantı yokken Plan'daki "Saatleri kaydır" Gezi bandındaki gibi pasif ve aynı ipucunu verir.
 // Gecikmenin kendisi (konum, kalan yol) `geriKalma.test`'te; burada iki ekran aynı değeri çiziyor mu, ona bakılır.
 // #1384: Plan'daki düğme kanvas ölçüsünde (32 pt, dokunma 44 pt), açık etiketli; buradayken 12 dk'da yalnız "· sorun yok".
+// #1399: düğme yazısı 800; görünen metin ve açık etiket tek anahtardan (`durakCekmecesi.saatleriKaydir`).
 // Düzen geziModuUst871.test.tsx ile aynı.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react-native';
+import { render, waitFor, within } from '@testing-library/react-native';
 import type { ComponentType, ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { t } from '@/i18n';
+import { yazi } from '@/theme';
 import { SeyahatIdSaglayici } from '@/features/seyahatler/baglam';
 import { hafifOnbellek } from '@/features/yerler/api';
 import { tarihEkle } from '@/lib/takvim';
@@ -257,8 +261,10 @@ describe('#1384: Plan\'daki "Saatleri kaydır" kanvas ölçüsü, etiket ve "sor
     // Bandın içinde kalır (48 pt bant, 1,5 pt kenar: taraf başına en çok 6), komşu öğelere binmez; yatayda gerekmez.
     expect(hs?.top ?? 0).toBeLessThanOrEqual(6);
     expect(hs?.bottom ?? 0).toBeLessThanOrEqual(6);
-    const metin = StyleSheet.flatten(p.getByText(t('program.saatleriKaydir')).props.style);
+    const metin = StyleSheet.flatten(p.getByText(t('durakCekmecesi.saatleriKaydir')).props.style);
     expect(metin.fontSize).toBe(12);
+    // #1399 KK1: yazı 800 (kanvas 12/800); `yazi.kalin` (700) yapılınca düşer.
+    expect(metin.fontFamily).toBe(yazi.ekstra);
   }, 20000);
 
   it('KK2: düğmenin açık etiketi Gezi bandındakiyle aynı', async () => {
@@ -269,5 +275,17 @@ describe('#1384: Plan\'daki "Saatleri kaydır" kanvas ölçüsü, etiket ve "sor
     const g = await gezi();
     await waitFor(() => expect(geziKaydir(g)).not.toBeNull());
     expect(geziKaydir(g)!.props.accessibilityLabel).toBe(planKaydir(p)!.props.accessibilityLabel);
+  }, 20000);
+
+  it('#1399 KK2: Plan düğmesinde görünen metin ile açık etiket aynı anahtardan (Gezi\'deki gibi)', async () => {
+    mockDk = 16;
+    const p = await plan();
+    await waitFor(() => expect(planKaydir(p)).not.toBeNull());
+    const d = planKaydir(p)!;
+    expect(within(d).getByText(d.props.accessibilityLabel as string)).toBeTruthy();
+    expect(d.props.accessibilityLabel).toBe(t('durakCekmecesi.saatleriKaydir'));
+    // İki anahtarın metni aynı olduğu için ekran bunu ayırt edemez; kaynakta ikinci bir anahtar kalmasın.
+    const kaynak = readFileSync(join(__dirname, '../../../app/seyahat/[id]/(sekmeler)/program.tsx'), 'utf8');
+    expect(kaynak).not.toContain('program.saatleriKaydir');
   }, 20000);
 });

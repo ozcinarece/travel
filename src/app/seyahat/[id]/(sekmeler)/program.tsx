@@ -1564,7 +1564,7 @@ function ProgramSekmesi({
             hitSlop={GERI_DUGME_HIT_SLOP}
             style={({ pressed }) => [s.geriDugme, cevrimdisi && s.geriDugmePasif, pressed && { opacity: 0.85 }]}
             testID="plan-saatleri-kaydir">
-            <Text style={s.geriDugmeMetin}>{t('program.saatleriKaydir')}</Text>
+            <Text style={s.geriDugmeMetin}>{t('durakCekmecesi.saatleriKaydir')}</Text>
           </Pressable>
         ) : null}
       </View>
