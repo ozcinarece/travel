@@ -46,5 +46,6 @@ describe('#1373: Gezi sayfası üst haritasının kadraj payı', () => {
     }
     // Web (güvenli alan 0): eskisi 56'ydı — pin merkezi düğmelerin içine (20–60) düşüyordu.
     expect(ustHaritaUstPayi(0)).toBe(83);
+    expect(ustHaritaUstPayi(59)).toBe(130);
   });
 });

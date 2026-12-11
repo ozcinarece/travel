@@ -12,7 +12,7 @@ import { geziKadraji } from './yakinda';
 
 export type UstHaritaHali = 'plan' | 'gezi' | 'bos';
 
-/** Haritanın üstündeki geri / Paylaş / ⋯ düğmeleri: 40 pt daire, güvenli alanın (en az 12) 8 pt altında (kanvas: 52 pt). */
+/** Haritanın üstündeki geri / Paylaş / ⋯ düğmeleri: 40 pt daire, güvenli alanın (en az 12) 8 pt altında (kanvas: üstten 52 pt = 44 + 8, 40 pt daire). */
 export const UST_DUGME_BOY = 40;
 export const ustDugmeUstu = (ust: number) => Math.max(ust, 12) + 8;
 
