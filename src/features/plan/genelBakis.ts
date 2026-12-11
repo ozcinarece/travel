@@ -161,8 +161,9 @@ const sirayla = (a: Durak, b: Durak) => (a.order_key < b.order_key ? -1 : a.orde
 export type GunLejanti = { gunId: string; index: number; renk: string; etiket: string };
 
 /**
- * KK3: genel bakış haritası (kanvas `Plan_v13_Genel`, 230 pt). Her günün atlanmamış durakları gün renginde numarasız nokta;
- * ikiden çok noktalı günde aralarında kuş uçuşu çizgi rota tonunda (`rotaRenkleri`). Lejant yalnız haritada noktası olan
+ * KK3: genel bakış haritası (kanvas `Plan_v13_Genel`, 230 pt). Her günün atlanmamış durakları gün renginde kare; #1373: içinde
+ * günün sıra numarası (docs/05 §2 "Durak (seçili gün)"; Gezi sayfası üst haritasıyla aynı numara: günün atlanmamış durakları
+ * arasındaki sıra, her gün 1'den başlar). İkiden çok noktalı günde aralarında kuş uçuşu çizgi rota tonunda (`rotaRenkleri`). Lejant yalnız haritada noktası olan
  * günler (boş gün lejantta yok). Koordinatı boşalmış mekan çizilmez (#318).
  */
 export function genelHaritaVerisi(p: { gunler: Gun[]; duraklar: Durak[]; mekanlar: Mekan[] }): {
@@ -177,12 +178,15 @@ export function genelHaritaVerisi(p: { gunler: Gun[]; duraklar: Durak[]; mekanla
   const lejant: GunLejanti[] = [];
   for (const g of [...p.gunler].sort((a, b) => a.index - b.index)) {
     const noktalar: Konum[] = [];
-    for (const d of p.duraklar.filter((x) => x.day_id === g.id && !x.skipped).sort(sirayla)) {
-      const k = konumu(mekanIle.get(d.place_ref));
-      if (!k) continue;
-      noktalar.push(k);
-      pinler.push(gunDuragiPini({ id: `genel:${d.id}`, konum: k, gunNo: g.index }));
-    }
+    p.duraklar
+      .filter((x) => x.day_id === g.id && !x.skipped)
+      .sort(sirayla)
+      .forEach((d, i) => {
+        const k = konumu(mekanIle.get(d.place_ref));
+        if (!k) return;
+        noktalar.push(k);
+        pinler.push(gunDuragiPini({ id: `genel:${d.id}`, konum: k, gunNo: g.index, sira: i + 1 }));
+      });
     if (noktalar.length === 0) continue;
     lejant.push({ gunId: g.id, index: g.index, renk: gunRengi(g.index), etiket: t('planV13.gunNo', { n: g.index }) });
     if (noktalar.length > 1) cizgiler.push(genelBakisCizgisi(`genel:${g.id}`, g.index, noktalar, 'genel'));

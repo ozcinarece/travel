@@ -103,10 +103,12 @@ describe('#667 KK3: genel bakış haritası', () => {
   const mekanlar = [mekan('a'), mekan('b', 38.41), mekan('c', 38.42), mekan('d', null, null), mekan('e', 38.43)];
   const duraklar = [durak('d1', 'g1', 'a', 'a1'), durak('d0', 'g1', 'b', 'a0'), durak('d2', 'g1', 'e', 'a2', true), durak('d3', 'g2', 'c', 'a0'), durak('d4', 'g2', 'd', 'a1')];
 
-  it('her günün atlanmamış durakları gün renginde numarasız; çizgi sırayla, rota tonunda; atlanan ve koordinatsız yok', () => {
+  it('her günün atlanmamış durakları gün renginde, #1373: günün sıra numarasıyla; çizgi sırayla, rota tonunda; atlanan ve koordinatsız yok', () => {
     const v = genelHaritaVerisi({ gunler, duraklar, mekanlar });
     expect(v.pinler.map((p) => p.id)).toEqual(['genel:d0', 'genel:d1', 'genel:d3']);
-    expect(v.pinler.every((p) => p.etiket === '' && p.tur === 'durak')).toBe(true);
+    expect(v.pinler.every((p) => p.tur === 'durak')).toBe(true);
+    // #1373: numara her gün 1'den başlar (1. gün: b = 1, a = 2; 2. gün: c = 1).
+    expect(v.pinler.map((p) => p.etiket)).toEqual(['1', '2', '1']);
     expect(v.pinler[0].renk).toBe(gunRengi(1));
     expect(v.pinler[2].renk).toBe(gunRengi(2));
     // 1. gün iki nokta → çizgi (order_key sırası: b, a); 2. günde tek nokta → çizgi yok.

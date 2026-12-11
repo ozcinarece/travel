@@ -52,6 +52,31 @@ let mockCevrimdisi = false;
 jest.mock('@/lib/baglanti', () => ({ ...jest.requireActual<object>('@/lib/baglanti'), useCevrimdisi: () => mockCevrimdisi }));
 // Liste görünümünde harita çizilmez; yerel harita modülü jest'te yok.
 jest.mock('react-native-maps', () => ({ __esModule: true, default: () => null, Marker: () => null, Polyline: () => null, Circle: () => null, PROVIDER_GOOGLE: 'google' }));
+// #1373: haritanın kendisi jest'te çizilmez (yerel modül yok); `mockPinleriGoster` açıkken çekirdek, Plan genel bakış katmanının
+// (`gunDuraklari`) pinlerini gerçek pin görünümüyle (`PinIcerigi`) ayrıca çizer — numaralar ekranda aranabilsin.
+let mockPinleriGoster = false;
+jest.mock('@/components/harita/HaritaCekirdegi', () => {
+  const gercek = jest.requireActual<typeof import('@/components/harita/HaritaCekirdegi')>('@/components/harita/HaritaCekirdegi');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { createElement, Fragment } = require('react') as typeof import('react');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View } = require('react-native') as typeof import('react-native');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { PinIcerigi } = require('@/components/harita/PinIcerigi') as typeof import('@/components/harita/PinIcerigi');
+  return {
+    ...gercek,
+    HaritaCekirdegi: (p: import('@/components/harita/HaritaCekirdegi').HaritaCekirdegiProps) => {
+      const katman = p.katmanlar.find((k) => !!k && k.ad === 'gunDuraklari');
+      const pinler = mockPinleriGoster && katman ? (katman.pinler ?? []) : [];
+      return createElement(
+        Fragment,
+        null,
+        createElement(gercek.HaritaCekirdegi, p),
+        pinler.length > 0 ? createElement(View, { testID: 'haritaPinleri' }, ...pinler.map((pin) => createElement(View, { key: pin.id, testID: `pin:${pin.id}` }, createElement(PinIcerigi, { pin, etiketGizli: true })))) : null,
+      );
+    },
+  };
+});
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
 jest.mock('@/features/konum/useKonum', () => ({ useKonum: () => ({ konum: null, izin: 'yok' }), yakinDurakId: () => null }));
 jest.mock('expo-router', () => ({
@@ -161,6 +186,7 @@ const acik: { unmount: () => void; qc: QueryClient }[] = [];
 beforeEach(() => {
   fetchSahte.mockClear();
   mockParametreler = {};
+  mockPinleriGoster = false;
   globalThis.fetch = fetchSahte as unknown as typeof fetch;
   hafifOnbellek.temizle();
 });
@@ -245,6 +271,31 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
   });
 
   // #1060 · #1089: Plan'daki ve Gezi'deki gün kartı düzenleme görünümünü açar; gün detayı `gun` parametresiyle (duzenle'siz) açılır.
+  it('#1373: genel bakış haritasında duraklar gün renginde kare ve içinde günün sıra numarası (her gün 1\'den)', async () => {
+    mockPinleriGoster = true;
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 12));
+    sahteSifirla(f, { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByLabelText, getByTestId, getByText, qc } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    // Haritada üç durak: 1. gün müze (1) ve restoran (2), 2. gün park (1) — numara günün sırası, gün renginde dolgu.
+    expect(within(getByTestId('haritaPinleri')).getAllByText(/^\d+$/).map((n) => n.props.children)).toEqual(['1', '2', '1']);
+    const beklenen: [string, string, number][] = [
+      ['d1', '1', 1],
+      ['d2', '2', 1],
+      ['d3', '1', 2],
+    ];
+    for (const [id, no, gunNo] of beklenen) {
+      const pin = getByTestId(`pin:genel:${id}`);
+      expect(within(pin).getByText(no)).toBeTruthy();
+      const kare = pin.findAll((n) => StyleSheet.flatten(n.props.style)?.backgroundColor === gunRengi(gunNo));
+      expect(kare.length).toBeGreaterThan(0);
+    }
+    // Lejant da duruyor: hangi rengin hangi gün olduğu.
+    expect(getByText('1. gün')).toBeTruthy();
+    expect(getByText('2. gün')).toBeTruthy();
+  });
+
   it('gün detayı (gun parametresi): geri, başlık, Düzenle, özet satırı, otel satırı, saatli satırlar, ekleyenin yüzü, + Durak ekle', async () => {
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
