@@ -1359,14 +1359,14 @@ function Kesfet({
         onDegistir={(y) => {
           // #401 KK6 · #902 KK2: il satırında + listeye ekler (gerekirse önce kimlik/konum çözülür), ✓ listedeki kaydı
           // Keşfet'in çıkarmasıyla çıkarır. KK4: yalnız birebir ya da oturumda çözülen kimlikte; ad eşleşmesiyle bağlı ikiz
-          // "Eklendi" görünür ama buradan çıkarılmaz (Listendekiler'den çıkarılır), ikinci kez de eklenmez.
+          // "Eklendi" görünür ama buradan çıkarılmaz (Listem'den çıkarılır), ikinci kez de eklenmez.
           if (ilListesi) {
             ikizBilgisiniKaldir(y.place_id);
             if (havuzIdleri.has(y.place_id)) return void cekmecedenCikar(y.place_id);
             const ikiz = ilIkizleri.get(y.place_id);
             if (ikiz && havuzIdleri.has(ikiz.gercek)) {
               if (ikiz.kesin) return void cekmecedenCikar(ikiz.gercek);
-              // #915 KK1: dokunuş sessiz kalmaz; satırın altında "Listende. Çıkarmak için Listendekiler'e git." #1376 KK1: her
+              // #915 KK1: dokunuş sessiz kalmaz; satırın altında "Listende. Çıkarmak için Listem'e git." #1376 KK1: her
               // dokunuşta yeniden duyurulur.
               return void setIkizBilgisi((o) => ({ id: y.place_id, n: (o?.n ?? 0) + 1 }));
             }
@@ -1379,6 +1379,8 @@ function Kesfet({
           const h = oneriBul(y.place_id);
           if (h) void listeyeEkle(h, rehberAcik ? 'rehber' : 'oneri', y.place_id);
         }}
+        // #1385 KK2: satırın gövdesine dokunup kart açmak da başka satırın "Listende…" bilgisini kaldırır (ad, + Ekle, ✓ gibi).
+        onSatirBas={(y) => ikizBilgisiniKaldir(y.place_id)}
         onAc={(y) => {
           if (ilListesi) {
             ikizBilgisiniKaldir(y.place_id);

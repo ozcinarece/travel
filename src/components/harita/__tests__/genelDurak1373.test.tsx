@@ -1,17 +1,20 @@
 // #1373 KK1 · KK2 · KK4 (kanvas `Plan_v13_Genel`): Plan genel bakış haritasında durak 24 pt numarasız daire — gün renginde
 // dolgu, 2 pt beyaz kenar, gölge `0 1 3 rgba(14,20,48,.25)`, çapa merkez. Gün detayı ve diğer haritalar numaralı kareyi korur.
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 
 import { genelHaritaVerisi } from '@/features/plan/genelBakis';
 import { ustHaritaVerisi } from '@/features/gezi/ustHarita';
+import { programPinleri } from '@/features/program/haritaVerisi';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
 import { gunRengi, renk } from '@/theme';
 
-import { genelDurakPini, gunDuragiPini, pinTuru } from '../cekirdek/pinler';
+import { genelDurakPini, pinTuru } from '../cekirdek/pinler';
 import { GENEL_DURAK, pinCapasi, pinCapi, pinKutusu, v18Capasi } from '../geo';
 import { PinIcerigi } from '../PinIcerigi';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
 const gun = (id: string, index: number) => ({ id, index, trip_id: 't', date: null, start_time: null, end_time: null, order_manual: false, start_stay_id: null, end_stay_id: null }) as Gun;
 const mekan = (id: string, lat: number) => ({ id, place_id: `p${id}`, lat, lng: 30.5, primary_type: 'museum' }) as unknown as Mekan;
@@ -62,9 +65,17 @@ describe('#1373 KK1: genel bakış durağı', () => {
 });
 
 describe('#1373 KK2 · KK4: diğer haritalar numaralı kare', () => {
-  it('gün detayı (`gunDuragiPini` + sıra) numaralı 30 pt kare kalır', () => {
-    const pin = gunDuragiPini({ id: 'gd:1', konum: { lat: 39.7, lng: 30.5 }, gunNo: 1, sira: 2 });
-    expect(pin).toMatchObject({ tur: 'durak', etiket: '2' });
+  it('gün detayı (Program haritasının `programPinleri` yolu, seçili gün) numaralı 30 pt kare kalır (#1385 KK5)', () => {
+    // #1385 KK5: pin çekirdeği değil, ekranın kullandığı yol (`program.tsx` → `programPinleri`) sınanır.
+    const tempolar = new Map([['g1', { sira: ['a', 'b'] }]]) as never;
+    const pinler = programPinleri({ gunUclari: new Map(), mekanlar, duraklar, gunler, tempolar, adlar: undefined, seciliGunId: 'g1', seciliMekanId: null, tamamlananMekanIds: new Set(), konum: null });
+    const gunun = pinler.filter((p) => p.opaklik === undefined || p.opaklik === 1);
+    expect(gunun.map((p) => [p.tur, p.renk, p.etiket])).toEqual([
+      ['durak', gunRengi(1), '1'],
+      ['durak', gunRengi(1), '2'],
+    ]);
+    expect(pinler.some((p) => p.tur === 'genelDurak')).toBe(false);
+    const pin = gunun[1]!;
     expect(pinCapi(pin)).toBe(30);
     expect(pinCapasi(pin).x).toBe(0.5);
     const { getByText } = render(<PinIcerigi pin={pin} />);
