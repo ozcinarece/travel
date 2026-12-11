@@ -52,6 +52,14 @@ export function gunDuragiPini(d: GunDuragiGirdisi): HaritaPini {
   return pin;
 }
 
+/**
+ * #1373 KK1 (kanvas `Plan_v13_Genel`): Plan genel bakış haritasında bir durak — 24 pt gün renginde daire, 2 pt beyaz kenar,
+ * numarasız (sıra numarası gün detayında). Yalnız genel bakış kullanır; diğer haritalar numaralı kareyi (`gunDuragiPini`) korur.
+ */
+export function genelDurakPini(id: string, konum: Konum, gunNo: number): HaritaPini {
+  return { id, tur: 'genelDurak', konum, renk: gunRengi(gunNo) };
+}
+
 /** docs/05 §2 "Otel": Gece kare + beyaz ev. Seçili güne ait değilse soluk. */
 export function otelPini(id: string, konum: Konum, secenek: { soluk?: boolean } = {}): HaritaPini {
   return { id, tur: 'otel', konum, renk: renk.ana, ...(secenek.soluk !== undefined ? { opaklik: secenek.soluk ? SOLUK : 1 } : {}) };
@@ -266,7 +274,7 @@ export function oneriPini(id: string, konum: Konum): HaritaPini {
 
 /**
  * KK4: pinin anlam türü — kullanıcının haritada ayırt ettiği şey. Biçim (kare, daire, hap) değil anlam sayılır: gün durağı
- * (seçili, tamamlanan, soluk ve v24 gün dairesi dahil), öneri (Yer ekle'nin numaralı daire / hap / tikli hap, Keşfet önerisi,
+ * (seçili, tamamlanan, soluk, v24 gün dairesi ve genel bakış noktası dahil), öneri (Yer ekle'nin numaralı daire / hap / tikli hap, Keşfet önerisi,
  * otel adayı), otel, konum. Bacak süre hapı (`etiket`) pin değil, çizginin parçasıdır.
  */
 export type PinTuru = 'durak' | 'oneri' | 'otel' | 'konum';
@@ -278,6 +286,7 @@ export function pinTuru(p: HaritaPini): PinTuru | null {
       return null;
     case 'durak':
     case 'gun':
+    case 'genelDurak':
       return 'durak';
     case 'otel':
       return 'otel';

@@ -36,9 +36,10 @@ export type HaritaPini = {
    * ev, `hapMetin`), nokta = 14 pt lacivert nokta, kume = sayılı lacivert balon (`etiket` = sayı), gun = gün renginde 22 pt
    * numaralı daire (KK8, `opaklik` 0,9, önerilerin altında) · #909 google = haritada dokunulan Google yeri (kanvas
    * `Harita_v32_Haritadan`: 34 pt lacivert daire, 3 pt beyaz kenar, 17 pt beyaz kategori glifi, altında 3 × 8 lacivert sap; çapa
-   * sapın ucu) · varsayılan: standart iğne.
+   * sapın ucu) · #1373 genelDurak = Plan genel bakış durağı (kanvas `Plan_v13_Genel`: 24 pt gün renginde daire, 2 pt beyaz
+   * kenar, numarasız, gölge `0 1 3 rgba(14,20,48,.25)`; çapa merkez) · varsayılan: standart iğne.
    */
-  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge' | 'google' | 'kategori' | 'kuyruk' | 'v40';
+  tur?: 'durak' | 'listede' | 'oneri' | 'otel' | 'aday' | 'bos' | 'etiket' | 'konum' | 'hap' | 'nokta' | 'kume' | 'gun' | 'daire' | 'bolge' | 'google' | 'kategori' | 'kuyruk' | 'v40' | 'genelDurak';
   /**
    * #1285 Harita v40 (UX önerileri kanvası r52 `Harita_v40_PinDili`): `v40` türünün biçimi — `pin` 24 pt kategori dairesi + aynı
    * renkte ad (`ad`), `nokta` 12 pt kategori noktası (adsız; adı sığmayan ya da uzaktaki öneri), `listende` 26 pt turuncu daire

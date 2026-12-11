@@ -156,7 +156,9 @@ describe('#907 KK2: pin üreticileri ve gün rengi tek kaynaktan', () => {
     const gezi = ustHaritaVerisi({ hal: 'plan', gunler, duraklar, mekanlar, bugunGunId: null, konum: null, otel: null, oneriler: [], bugunCizgileri: [] }).pinler[0];
     const plan = genelHaritaVerisi({ gunler, duraklar, mekanlar }).pinler[0];
     const tam = programPinleri({ gunUclari: new Map(), mekanlar, duraklar, gunler, tempolar: new Map([['g1', { sira: ['m0'] }]]) as never, adlar: undefined, seciliGunId: 'g1', seciliMekanId: null, tamamlananMekanIds: new Set(), konum: null })[0];
-    for (const p of [hazir, gezi, plan, tam]) expect(p).toMatchObject({ tur: 'durak', renk: gunRengi(2) });
+    for (const p of [hazir, gezi, tam]) expect(p).toMatchObject({ tur: 'durak', renk: gunRengi(2) });
+    // #1373 KK1: Plan genel bakış aynı gün renginde ama numarasız 24 pt daire (`genelDurak`, kanvas `Plan_v13_Genel`).
+    expect(plan).toMatchObject({ tur: 'genelDurak', renk: gunRengi(2) });
   });
 
   it('v24 gün dairesi ve otel Yer ekle dilinde', () => {

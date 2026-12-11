@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
 
-import { DURAK_PIN_UST_TASMA } from '@/components/harita/geo';
+import { DURAK_PIN_UST_TASMA, GUN_SIGDIRMA_UST } from '@/components/harita/geo';
 
 import { ustHaritaUstPayi, ustHaritaVerisi } from '../ustHarita';
 
@@ -47,5 +47,7 @@ describe('#1373: Gezi sayfası üst haritasının kadraj payı', () => {
     // Web (güvenli alan 0): eskisi 56'ydı — pin merkezi düğmelerin içine (20–60) düşüyordu.
     expect(ustHaritaUstPayi(0)).toBe(83);
     expect(ustHaritaUstPayi(59)).toBe(130);
+    // #1373 KK3: pin payı Plan gün haritasıyla tek kaynaktan (`GUN_SIGDIRMA_UST`).
+    expect(ustHaritaUstPayi(0) - (12 + 8 + 40)).toBe(GUN_SIGDIRMA_UST);
   });
 });

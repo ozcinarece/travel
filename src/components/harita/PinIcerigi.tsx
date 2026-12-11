@@ -7,7 +7,7 @@ import { puanMetni } from '@/lib/puan';
 import { V37_GLIFLER } from '@/features/yerler/haritaV37';
 import { anaV5, haritaV32, haritaV37, haritaV39, haritaV40, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { BOLGE_KUME_PAY, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliHapVar, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_HALKA, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, V40, v40BolgeAdGenisligi, v40DamlaAdGenisligi, v40DamlaAdi, v40Yaricap, type IgneOlcusu } from './geo';
+import { BOLGE_KUME_PAY, GENEL_DURAK, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliHapVar, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_HALKA, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, V40, v40BolgeAdGenisligi, v40DamlaAdGenisligi, v40DamlaAdi, v40Yaricap, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -185,6 +185,7 @@ export function PinIcerigi({
   if (pin.tur === 'kategori') return <KategoriPini pin={pin} etiketGizli={!!etiketGizli} />;
   if (pin.tur === 'v40') return <V40Pini pin={pin} etiketGizli={!!etiketGizli} />;
   if (pin.tur === 'kuyruk') return <Kuyruk pin={pin} />;
+  if (pin.tur === 'genelDurak') return <GenelDurak pin={pin} />;
   if (pin.tur === 'aday') {
     const puan = puanMetni(pin.puan);
     return (
@@ -413,6 +414,19 @@ function IkiSatirHap({ pin }: { pin: HaritaPini }) {
           ) : null}
         </View>
       </View>
+    </View>
+  );
+}
+
+/**
+ * #1373 KK1 (kanvas `Plan_v13_Genel`): Plan genel bakış durağı — 24 pt gün renginde daire, 2 pt beyaz kenar, numarasız; gölge
+ * `0 1 3 rgba(14,20,48,.25)`. Görünümlü işaretçi (PNG yok), web ve native aynı bileşen; gölge pay içinde (Android bitmap'i görünüm
+ * sınırında keser). Çapa merkez.
+ */
+function GenelDurak({ pin }: { pin: HaritaPini }) {
+  return (
+    <View style={s.genelDurakPay} collapsable={false}>
+      <View testID="genel-durak" style={[s.genelDurak, { backgroundColor: pin.renk }]} />
     </View>
   );
 }
@@ -845,6 +859,8 @@ const s = StyleSheet.create({
   googleGolge: { shadowColor: renk.metin, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 4, elevation: 4 },
   googleSap: { width: 3, height: GOOGLE_PIN.sap, backgroundColor: renk.ana },
   v18Pay: { padding: 3 },
+  genelDurakPay: { padding: GENEL_DURAK.pay },
+  genelDurak: { width: GENEL_DURAK.cap, height: GENEL_DURAK.cap, borderRadius: GENEL_DURAK.cap / 2, borderWidth: 2, borderColor: renk.zemin, shadowColor: renk.metin, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.25, shadowRadius: 3, elevation: 2 },
   // #908 KK6: kısa adlı daire (ad sağda; solda görünmez eşi).
   daireAdSatir: { flexDirection: 'row', alignItems: 'center', gap: DAIRE_AD_BOSLUK },
   daireAd: { fontFamily: yazi.ekstra, fontSize: 12, lineHeight: DAIRE_AD_YUKSEKLIK, color: haritaV32.pinAdi, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
