@@ -1742,6 +1742,16 @@ describe('#800 Parça 2 · ortak liste', () => {
     expect(screen.getByText('Çöp poşeti → Ayşe 2 getirecek')).toBeTruthy();
   });
 
+  it('#1387 KK1: kişi adı tamlama kuralına girmez; bantta "Ali Demirci\'ye verildi" ("Demirci\'ne" değil)', async () => {
+    mockDb.tablolar.members = UYELER.map((u) => (u.user_id === 'ayse' ? { ...u, display_name: 'Ali Demirci' } : u));
+    render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Ortak liste (3)' })).toBeTruthy());
+    fireEvent.press(screen.getByRole('tab', { name: 'Ortak liste (3)' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Çöp poşeti, sen getiriyorsun' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'Ali Demirci, Henüz yok' }));
+    expect(screen.getByText("Ali Demirci'ye verildi")).toBeTruthy();
+  });
+
   it('#968 KK5 · Ürün kararı (#992 madde 2): yönetici değilsem başkasının hapı sayfa açmaz; alttaki bantta 5 sn kimin getirdiği', async () => {
     mockDb.tablolar.members = UYELER.map((u) => (u.user_id === 'ben' ? { ...u, role: 'member' } : u.user_id === 'mert' ? { ...u, role: 'owner' } : u));
     render(sar(<SeyahatIdSaglayici id="t1"><CantaEkrani /></SeyahatIdSaglayici>));

@@ -123,6 +123,25 @@ export function yonelmeEkli(ad: string): string | null {
   return `${temiz}'${iyelikliTamlamaMi(temiz) ? 'n' : 'y'}${ek}`;
 }
 
+// #1387 KK3: kalın ünlüden sonra ince "l" ile okunan kişi adları; ek ince ünlü alır ("Kemal'e", "Hilal'e").
+const INCE_L_KISI_ADLARI = new Set(['kemal', 'cemal', 'celal', 'bilal', 'hilal', 'nihal', 'meral']);
+
+/**
+ * #1387 KK2: kişi adının yönelme eki — "Ali Demirci'ye", "Elif Su'ya", "Kaan'a", "Deniz'e", "Kemal'e". Kişi adı iyelik ya da
+ * tamlama kuralına girmez (#1377 KK2): ünlüyle biten her ad -y- alır. Kalınlık son kelimenin son ünlüsünden; ince "l"li adlarda
+ * (KK3) ince. Harfle bitmeyen adda ("Ayşe 2", "Mert.") karar verilemez → null (KK4).
+ */
+export function kisiYonelmeEkli(ad: string): string | null {
+  const temiz = ad.trim();
+  const kucuk = temiz.toLocaleLowerCase('tr');
+  const son = kucuk.slice(-1);
+  if (!/\p{L}/u.test(son)) return null;
+  const sonKelime = kucuk.split(/\s+/).pop()!;
+  const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h));
+  const kalin = !INCE_L_KISI_ADLARI.has(sonKelime) && !!sonUnlu && KALIN.includes(sonUnlu);
+  return `${temiz}'${UNLU.includes(son) ? 'y' : ''}${kalin ? 'a' : 'e'}`;
+}
+
 const SERT = 'fstkçşhp';
 
 /**

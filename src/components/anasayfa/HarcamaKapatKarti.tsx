@@ -6,7 +6,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import type { AcikBorc } from '@/features/anasayfa/serit';
 import { paraMetni } from '@/features/harcama/hesap';
 import { t } from '@/i18n';
-import { yonelmeEkli } from '@/lib/ek';
+import { kisiYonelmeEkli } from '@/lib/ek';
 import { baslikStili, renk, yazi } from '@/theme';
 
 type Props = { sehir: string; borc: AcikBorc; onBakiyeler: () => void };
@@ -16,11 +16,11 @@ const EN_COK_YUZ = 2;
 /** #290 KK1 (29g · A): borçlu satırında en çok bu kadar ad; fazlası "+N kişi". */
 const EN_COK_AD = 2;
 
-/** "Ayşe" → "’ye", "Mert" → "’e" (çok kelimeli adda son kelimeye göre); karar verilemezse ek yok. */
+/** "Ayşe" → "’ye", "Mert" → "’e", "Kemal" → "’e"; kişi kuralı `lib/ek.ts` `kisiYonelmeEkli`'den (#1387 KK2). Karar verilemezse ek yok. */
 export function yonelmeEki(ad: string): string {
-  const son = ad.trim().split(/\s+/).pop() ?? '';
-  const ekli = yonelmeEkli(son);
-  return ekli ? ekli.slice(son.length).replace("'", '’') : '';
+  const temiz = ad.trim();
+  const ekli = kisiYonelmeEkli(temiz);
+  return ekli ? ekli.slice(temiz.length).replace("'", '’') : '';
 }
 
 export function HarcamaKapatKarti({ sehir, borc, onBakiyeler }: Props) {

@@ -1,4 +1,5 @@
 // #137 Davetle katılma — saf kurallar (test edilir): /r/{token} ekranının adımı, Türkçe yönelme eki, özet metinleri.
+import { kisiYonelmeEkli } from '@/lib/ek';
 import type { DavetOzeti } from '@/lib/tipler';
 
 export type DavetAdimi = 'yukleniyor' | 'ag' | 'gecersiz' | 'giris' | 'profil' | 'uye' | 'katil';
@@ -24,11 +25,11 @@ const INCE = 'eiöü';
 const DORTLU: Record<string, string> = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' };
 
 /**
- * "{Ad}'e / 'a / 'ne / 'na / 'ye / 'ya": ünlü uyumu + kaynaştırma. Son ünlü ince → e, kalın → a. Ünlüyle bitiyorsa
- * iyelik ekiyle bitenler n ("Gezisi'ne", "Kuşadası'na", "Roma Turu'na"), diğerleri y ("Ankara'ya", "Denizli'ye", "Baku'ya")
- * alır. Son ünlü yoksa "'e". Kişi adlarında (`tur = 'kisi'`) iyelik kuralı yok, ünlüyle biten her ad y alır (#1377 KK2).
+ * Gezi ve yer adının yönelme eki — "{Ad}'e / 'a / 'ne / 'na / 'ye / 'ya": ünlü uyumu + kaynaştırma. Son ünlü ince → e, kalın → a.
+ * Ünlüyle bitiyorsa iyelik ekiyle bitenler n ("Gezisi'ne", "Kuşadası'na", "Roma Turu'na"), diğerleri y ("Ankara'ya",
+ * "Denizli'ye", "Baku'ya") alır. Son ünlü yoksa "'e". Kişi adları için `kisiYonelmeEki` (#1387 KK2).
  */
-export function yonelmeEki(ad: string, tur: 'yer' | 'kisi' = 'yer'): string {
+export function yonelmeEki(ad: string): string {
   const temiz = ad.trim();
   if (!temiz) return '';
   const kucuk = temiz.toLocaleLowerCase('tr');
@@ -41,14 +42,16 @@ export function yonelmeEki(ad: string, tur: 'yer' | 'kisi' = 'yer'): string {
   }
   const unlu = sonUnlu && !INCE.includes(sonUnlu) ? 'a' : 'e';
   const son = kucuk[kucuk.length - 1];
-  // #1377 KK2: kişi adı iyelik kuralına girmez ("Ali Demirci'ye", "Kaan'a"); tamlama ve iyelik yalnız gezi ve yer adlarında.
-  const kaynastirma = ON.includes(son) ? (tur === 'yer' && iyelikliMi(kucuk) ? 'n' : 'y') : '';
+  const kaynastirma = ON.includes(son) ? (iyelikliMi(kucuk) ? 'n' : 'y') : '';
   return `${temiz}'${kaynastirma}${unlu}`;
 }
 
-/** #1377 KK2: kişi adına yönelme eki ("Ali Demirci'ye", "Deniz'e", "Kaan'a"). */
+/**
+ * #1377 KK2, #1387 KK2: kişi adına yönelme eki ("Ali Demirci'ye", "Deniz'e", "Kaan'a", "Kemal'e"); tek kaynak `lib/ek.ts`
+ * `kisiYonelmeEkli`. Harfle bitmeyen adda ek kurulmaz, ad eksiz döner (#1387 KK4: "Ayşe 2").
+ */
 export function kisiYonelmeEki(ad: string): string {
-  return yonelmeEki(ad, 'kisi');
+  return kisiYonelmeEkli(ad) ?? ad.trim();
 }
 
 /**
