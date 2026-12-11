@@ -725,14 +725,14 @@
         "merkez": "{il} Merkez",
         "tumAlt": "{n} öneri · {b} bölge",
         "bolgeAlt": "{n} öneri",
-        "bolgeAltListede": "{n} öneri · {listede} listende"
+        "bolgeAltListede": "{n} öneri · {listede} yer listende"
       },
       "baslik": {
         "kategori": "{kategori} · {n} öneri",
         "yakindaki": "+ yakındaki {n} yer",
         "yakindakiEtiket": "aşağıda yakındaki {n} yer daha var",
         "bolge": "{b} bölge",
-        "listede": "{listede} listende",
+        "listede": "{listede} yer listende",
         "uzakAciklama": "Uzakta her öneri küçük bir nokta; yaklaştıkça adları çıkar."
       },
       "cip": {

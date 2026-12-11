@@ -9,7 +9,7 @@ import type { HaritaBolgesi, HaritaPini, HaritaProps, Konum } from '@/components
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { t } from '@/i18n';
-import { bulunmaEkli, iyelikEkli } from '@/lib/ek';
+import { bulunmaEkli } from '@/lib/ek';
 import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
 import { haritaV37, haritaV40 } from '@/theme';
 
@@ -728,7 +728,7 @@ export function bolgeKadrajYanPayi(pinler: readonly Pick<HaritaPini, 'v40Bicim'>
 /**
  * KK8 · KK8b (kanvas `Harita_v40_BolgeSecici`, not `nHarita40b`): bölge seçicinin satırları — bugünkü bölge haplarıyla aynı kaynak
  * (`bolgeHapSatiri`, #1049): sayılar hapınkiyle aynı. İlk satır "Tüm {il}" ("N öneri · N bölge"), sonra bölgeler öneri sayısına
- * göre çoktan aza (eşitlikte hap sırası). Bölgede listede yer varsa "· 2'si listende". "Bu alanda" (elle gezinme) bilgisi satır değil.
+ * göre çoktan aza (eşitlikte hap sırası). Bölgede listede yer varsa "· 2 yer listende" (#1410). "Bu alanda" (elle gezinme) bilgisi satır değil.
  */
 export type BolgeSeciciSatiri = { id: string; ad: string; alt: string; noktalar: Konum[] };
 
@@ -750,7 +750,7 @@ export function bolgeSeciciSatirlari(p: {
     .map(({ h }) => {
       const b = adlar.get(h.id)!;
       const listedeki = b.yerler.filter((id) => p.listede(id)).length;
-      const alt = listedeki > 0 ? t('kesfet.v40.secici.bolgeAltListede', { n: h.sayi, listede: iyelikEkli(listedeki) }) : t('kesfet.v40.secici.bolgeAlt', { n: h.sayi });
+      const alt = listedeki > 0 ? t('kesfet.v40.secici.bolgeAltListede', { n: h.sayi, listede: listedeki }) : t('kesfet.v40.secici.bolgeAlt', { n: h.sayi });
       return { id: h.id, ad: v40BolgeAdi(b.ad, p.ilAdi), alt, noktalar: h.noktalar };
     });
   return { tum, bolgeler };
