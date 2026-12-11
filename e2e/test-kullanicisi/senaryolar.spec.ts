@@ -693,27 +693,31 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       const isaretci = page.locator('gmp-advanced-marker').filter({ has: page.getByTestId('harita-pin') });
       const yuklenemedi = page.getByText(tr.harita.yuklenemedi, { exact: true }).filter({ visible: true });
       // #1321: süre sabit bir beklemeyle değil, sonuçla ölçülür (önceden `bekle(2_500)`: her koşuda ~2,56 sn yazılıyordu). Sonuç:
-      // günün bir işaretçisi göründü VE saatler geldi (üst şerit, gün başlığı ve bacak hapında "hesaplanıyor…" kalmadı). İkisinden
-      // biri gelmezse `tamam_ms` boş kalır (sonuç yok; süre uydurulmaz). İşaretçi–sayfa ölçümü yine yapılır; saat hatası ve
-      // sığma hatası aynı hata metninde raporlanır.
+      // günün bir işaretçisi göründü VE saatler geldi (üst şerit, gün başlığı ve bacak hapında "hesaplanıyor…" kalmadı).
+      // #1375 KK1: iki aşama ayrı yazılır (`tamam_ms` yerine): `harita_ms` = harita hazır, ilk pin göründü; `bacak_ms` =
+      // `route-legs` cevabı geldi, "hesaplanıyor…" kalktı. Gelmeyen aşamanın süresi boş kalır (süre uydurulmaz). İşaretçi–sayfa
+      // ölçümü yine yapılır; saat hatası ve sığma hatası aynı hata metninde raporlanır.
       const hesaplaniyor = page.getByText(tr.program.liste.hesaplaniyor).filter({ visible: true });
       // Kapanış içinde yazılır; tür daraltması `null`a sabitlemesin.
       let saatHatasi = null as string | null;
       try {
         await k.olc(
           () => gun1.tap(),
-          async () => {
+          async (isaretle) => {
             // Gizli sekmelerdeki haritaların (Yer ekle) işaretçileri DOM'da kalır; yalnız görünenler bekleniyor (boyutsuz olan sayılmaz).
             await isaretci.filter({ visible: true }).first().waitFor({ timeout: 15_000 });
+            isaretle('harita_ms');
             if (!(await expect(hesaplaniyor).toHaveCount(0, { timeout: 10_000 }).then(() => true, () => false))) {
               saatHatasi = 'saatler pin göründükten 10 sn sonra hâlâ "hesaplanıyor…"';
               throw new Error(saatHatasi);
             }
+            isaretle('bacak_ms');
           },
           25_000,
+          ['harita_ms', 'bacak_ms'],
         );
       } catch {
-        // Sonuç gelmedi (`tamam_ms` boş): nedeni aşağıda, sığma ölçümüyle birlikte yazılır.
+        // Aşama gelmedi (`harita_ms` ya da `bacak_ms` boş): nedeni aşağıda, sığma ölçümüyle birlikte yazılır.
       }
       if (!(await isaretci.filter({ visible: true }).first().isVisible().catch(() => false))) {
         if ((await yuklenemedi.count()) > 0) throw new Atla('harita yüklenmedi ("Harita yüklenemedi" kutusu); sığma ölçülemedi');
