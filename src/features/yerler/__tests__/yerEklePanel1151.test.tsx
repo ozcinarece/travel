@@ -3,6 +3,7 @@
 // hatası. Düzen #902 testiyle aynı (yerEkle902.test.tsx); kimlikler, adlar ve konumlar uydurma (Google verisi yok).
 // #1360: panel açma düşerse satırda "Açılamadı." ve "Tekrar dene" paneli yeniden açar (eklemez); ekleme düştüyse bugünkü gibi
 // yeniden ekler; çözüm sürerken bir kez "Açılıyor" duyurusu; Tekrar dene önbellekteki yer için istek atmaz.
+// #1366: "Açılıyor" yalnız istek giderken ve her satır için ayrı; panel açma hatasında ekran okuyucu eylemi "Tekrar dene".
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
@@ -391,5 +392,73 @@ describe('#1360 Yer ekle: satır hatası düşen eylemi tutar', () => {
     } finally {
       duyur.mockRestore();
     }
+  });
+});
+
+describe('#1366 Yer ekle: "Açılıyor" duyurusu ve hata eylemi', () => {
+  // Düşen test kapıyı kapalı bırakmasın (bekleyen istek sonraki testlere sızmaz).
+  afterEach(() => mockKapi.ac());
+  const duyuruSay = (f: (aciliyor: () => number) => Promise<void>) => async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    duyur.mockClear();
+    try {
+      await f(() => duyur.mock.calls.filter((c) => c[0] === t('kesfet.v24.satirAciliyor')).length);
+    } finally {
+      duyur.mockRestore();
+    }
+  };
+
+  it(
+    'KK1: konumu önbellekteki satırın adına dokunuşta "Açılıyor" duyurulmaz (istek yok)',
+    duyuruSay(async (aciliyor) => {
+      mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+      ciz();
+      await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+      adinaDokun(2);
+      await screen.findByTestId('mekan-paneli');
+      await waitFor(() => expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBeFalsy());
+      expect(aciliyor()).toBe(1);
+      fireEvent.press(screen.getByTestId('mekan-paneli'));
+      adinaDokun(2);
+      await screen.findByTestId('mekan-paneli');
+      await waitFor(() => expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBeFalsy());
+      expect(lightIstekleri('ChIJ-il-2')).toHaveLength(1);
+      expect(aciliyor()).toBe(1);
+    }),
+  );
+
+  it(
+    'KK2: bir satır çözülürken başka satırın adına dokunulursa ikinci "Açılıyor" da duyurulur',
+    duyuruSay(async (aciliyor) => {
+      mockTablolar.il_oneriler = [...IL_LISTESI, il(4, 'Orman Yolu', null)];
+      mockGoogle['ChIJ-il-2'] = { lat: 40.7, lng: 31.5, ad: 'Yayla Yolu' };
+      mockGoogle['ChIJ-il-4'] = { lat: 40.71, lng: 31.52, ad: 'Orman Yolu' };
+      mockKapi.id = 'ChIJ-il-2';
+      mockKapi.bekle = new Promise((r) => (mockKapi.ac = r));
+      ciz();
+      await screen.findByTestId('satir-ChIJ-il-4', {}, { timeout: 8000 });
+      adinaDokun(2);
+      expect(aciliyor()).toBe(1);
+      adinaDokun(4);
+      expect(aciliyor()).toBe(2);
+      await act(async () => {
+        mockKapi.ac();
+        await new Promise((r) => setTimeout(r, 50));
+      });
+      await waitFor(() => expect(ekleDugmesi('Yayla Yolu').props.accessibilityState?.busy).toBeFalsy());
+      expect(aciliyor()).toBe(2);
+    }),
+  );
+
+  it('KK3: panel açma hatasında satırın "ayrıntıları aç" eylemi "Tekrar dene, {ad} ayrıntıları"', async () => {
+    mockLightHatasi = { message: 'Edge Function returned a non-2xx status code', context: { status: 502 } };
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
+    const acEtiketi = () => satir(2).props.accessibilityActions.find((a: { name: string }) => a.name === 'ac')?.label;
+    expect(acEtiketi()).toBe(t('kesfet.v24.adAc', { ad: 'Yayla Yolu' }));
+    adinaDokun(2);
+    expect(await within(satir(2)).findByText(t('kesfet.v24.satirAcilamadi'))).toBeTruthy();
+    expect(acEtiketi()).toBe(t('kesfet.v24.adAcTekrar', { ad: 'Yayla Yolu' }));
+    expect(acEtiketi()).toBe('Tekrar dene, Yayla Yolu ayrıntıları');
   });
 });
