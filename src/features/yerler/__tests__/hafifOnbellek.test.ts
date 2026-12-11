@@ -169,3 +169,74 @@ describe('#172 KK3: puan göstermeyen çağrı Pro maskeyle', () => {
     expect(cagrilar).toHaveLength(1);
   });
 });
+
+describe('#1390 KK2: bulunamayan kimlik oturum boyunca yeniden istenmez', () => {
+  /** Sahte places-light: `yok` kümesindeki kimliğin yeri null (Google 404 + NOT_FOUND). */
+  function kurYok(yok: Set<string>) {
+    const cagrilar: string[][] = [];
+    const getir = jest.fn(async (ids: string[], seviye: Seviye) => {
+      cagrilar.push(ids);
+      return ids.map((id) => (yok.has(id) ? null : yer(id, seviye)));
+    });
+    return { o: new HafifOnbellek(getir, () => 0), cagrilar };
+  }
+
+  it('ikinci getirHepsi çağrısında bulunamayan kimlik için istek gitmez; diğerleri normal', async () => {
+    const { o, cagrilar } = kurYok(new Set(['yok1']));
+    expect(Object.keys(await o.getirHepsi(['p1', 'yok1']))).toEqual(['p1']);
+    expect(cagrilar).toEqual([['p1', 'yok1']]);
+    // Ad çözme (temel) ve başka alan grubu isteyen yol: bulunamayan kimlik yine istenmez.
+    expect(await o.getirHepsi(['yok1'])).toEqual({});
+    expect(await o.getirHepsi(['yok1', 'p2'], ['foto'])).toEqual({ p2: expect.objectContaining({ place_id: 'p2' }) });
+    expect(cagrilar).toEqual([['p1', 'yok1'], ['p2']]);
+  });
+
+  it('aynı anda bekleyen ikinci parti de istemez (uçuştaki istek bulunamadı dediyse)', async () => {
+    const cagrilar: string[][] = [];
+    let ac: () => void = () => undefined;
+    const kapi = new Promise<void>((r) => (ac = r));
+    const o = new HafifOnbellek(async (ids) => {
+      cagrilar.push(ids);
+      await kapi;
+      return ids.map(() => null);
+    });
+    const ilk = o.getirHepsi(['yok1']);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(cagrilar).toEqual([['yok1']]);
+    // İlk istek hâlâ uçuşta: ikinci parti onu bekler, sonra "bulunamadı" görüp istemez.
+    const ikinci = o.getirHepsi(['yok1'], ['puan']);
+    await new Promise((r) => setTimeout(r, 0));
+    ac();
+    expect(await ilk).toEqual({});
+    expect(await ikinci).toEqual({});
+    expect(cagrilar).toEqual([['yok1']]);
+  });
+
+  it('dışarıdan yazılan null (kimlikle) hatırlanır; kimliksiz null yazılmaz; sonra gelen kayıt kimliği geri açar; temizle sıfırlar', async () => {
+    const { o, cagrilar } = kurYok(new Set());
+    o.yaz([null], 'foto', ['yok2']);
+    o.yaz([null], 'foto');
+    expect(await o.getirHepsi(['yok2'])).toEqual({});
+    expect(cagrilar).toEqual([]);
+    o.yaz([yer('yok2', 'pro')], 'pro', ['yok2']);
+    expect(Object.keys(await o.getirHepsi(['yok2']))).toEqual(['yok2']);
+    o.yaz([null], 'pro', ['yok3']);
+    o.temizle();
+    await o.getirHepsi(['yok3']);
+    expect(cagrilar).toEqual([['yok3']]);
+  });
+
+  it('hata (ağ, 502) bulunamadı sayılmaz: sonraki çağrı yeniden ister', async () => {
+    let dus = true;
+    const cagrilar: string[][] = [];
+    const o = new HafifOnbellek(async (ids, s) => {
+      cagrilar.push(ids);
+      if (dus) throw new Error('502');
+      return ids.map((id) => yer(id, s));
+    });
+    await expect(o.getirHepsi(['p1'])).rejects.toThrow('502');
+    dus = false;
+    expect(Object.keys(await o.getirHepsi(['p1']))).toEqual(['p1']);
+    expect(cagrilar).toEqual([['p1'], ['p1']]);
+  });
+});

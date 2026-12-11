@@ -44,11 +44,12 @@ Deno.serve(sayacli('places-light', async (istek) => {
   const sinir = await sinirKontrol(k, 'details', tekil.length);
   if (sinir) return sinir;
   try {
-    // #1379 KK1: Google'ın tanımadığı (404) kimlik bütün isteği düşürmez: yeri null, kimliği `bulunamayan`da.
+    // #1379 KK1: Google'ın tanımadığı (404 + NOT_FOUND) kimlik bütün isteği düşürmez: yeri null.
     const { yerler, bulunamayan } = await lightOku(tekil, oturum, { sehir, saatler, foto, ozet, puansiz });
     // KK3: log'a yalnız sayı (kimlik, ad ya da Google içeriği yazılmaz).
     if (bulunamayan.length > 0) console.warn('places-light bulunamayan', bulunamayan.length, '/', tekil.length);
-    return json({ yerler, bulunamayan });
+    // #1390 KK3: cevapta yalnız `yerler`; istemci bulunamayanı null yerden anlar (ayrı `bulunamayan` alanı kullanılmıyordu).
+    return json({ yerler });
   } catch (e) {
     if (e instanceof GoogleHatasi) {
       console.error('places-light google', e.durum, e.message);

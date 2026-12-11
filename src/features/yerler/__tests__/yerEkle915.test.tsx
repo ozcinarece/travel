@@ -129,7 +129,10 @@ jest.mock('@/lib/supabase', () => {
               const durumlar = mockGoogleDurumu;
               const { topluOkuAyir } = jest.requireActual<typeof import('../../../../supabase/functions/_shared/oturum')>('../../../../supabase/functions/_shared/oturum');
               // Deno modülü: tip elle (uygulama tsc'si supabase/'u görmez; diğer testlerdeki `GoogleModulu` gibi).
-              const { GoogleHatasi, googleBulunamadi } = jest.requireActual<{ GoogleHatasi: new (durum: number, mesaj: string) => Error; googleBulunamadi: (e: unknown) => boolean }>(
+              const { GoogleHatasi, googleBulunamadi } = jest.requireActual<{
+                GoogleHatasi: new (durum: number, mesaj: string, googleDurumu?: string) => Error;
+                googleBulunamadi: (e: unknown) => boolean;
+              }>(
                 '../../../../supabase/functions/_shared/google',
               );
               try {
@@ -137,7 +140,8 @@ jest.mock('@/lib/supabase', () => {
                   [...new Set(ids)],
                   undefined,
                   async (id) => {
-                    if (durumlar[id]) throw new GoogleHatasi(durumlar[id], '');
+                    // #1390 KK1: Google'ın bilinmeyen kimlik cevabı 404 + gövdede NOT_FOUND.
+                    if (durumlar[id]) throw new GoogleHatasi(durumlar[id], '', durumlar[id] === 404 ? 'NOT_FOUND' : undefined);
                     return kayit(id);
                   },
                   googleBulunamadi,
