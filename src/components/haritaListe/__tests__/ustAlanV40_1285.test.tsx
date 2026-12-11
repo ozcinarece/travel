@@ -138,7 +138,10 @@ describe('#1285 KK8 · KK8a · KK8c HaritaListe üst alanı', () => {
     expect(screen.getByText(t('kesfet.v40.bolgeSec'))).toBeTruthy();
     const satirlar = screen.getAllByTestId(/^v40-secici-(tum|[^pk].*)$/).filter((n) => n.props.accessibilityRole === 'button');
     // "Tüm Bolu" ilk; çoktan aza: Mudurnu (6) Merkez'den (5: p1 listede) önce.
-    expect(satirlar.map((n) => n.props.accessibilityLabel)).toEqual(['Tüm Bolu, 11 öneri · 2 bölge', 'Mudurnu, 6 öneri', 'Bolu Merkez, 5 öneri · 1 yer listende']);
+    expect(satirlar.map((n) => n.props.accessibilityLabel)).toEqual(['Tüm Bolu, 11 öneri, 2 bölge', 'Mudurnu, 6 öneri', 'Bolu Merkez, 5 öneri, 1 yer listende']);
+    // #1416 KK2: ekran okuyucu etiketinde "·" yerine virgül; görünen metin aynı ("·" ile).
+    expect(screen.getByText('5 öneri · 1 yer listende')).toBeTruthy();
+    expect(screen.getByText('11 öneri · 2 bölge')).toBeTruthy();
     // Seçili satır (Tüm Bolu) tikli.
     expect(within(screen.getByTestId('v40-secici-tum')).getByTestId('v40-secici-tik')).toBeTruthy();
 

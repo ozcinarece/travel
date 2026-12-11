@@ -914,6 +914,8 @@ export function HaritaListe(p: Props) {
   // yeniden çizilmez).
   const { kategoriler, ipucuAnahtari, onKategori, sekmeler } = p;
   const enSevilenVar = enSevilenIdleri.size > 0 && !v40Aciklamasiz;
+  // #1416 KK1 (kanvas `Harita_v40_Genel`): Genel'de açıklama satırı başlığın 6 pt altında (başlık 10 16 6, açıklama 0 16).
+  const v40Genel = v40Baslikli && enSevilenVar;
   const ustIcerik = useMemo(
     () => (
       <View>
@@ -928,7 +930,7 @@ export function HaritaListe(p: Props) {
           onPress={() => setHal(basliktaDokun)}
           style={s.tutamakAlan}>
           <View style={s.tutamak} />
-          <View testID="v33-baslik-satir" style={[s.baslikSatir, v40TumIl && s.baslikSatirUzak]}>
+          <View testID="v33-baslik-satir" style={[s.baslikSatir, (v40TumIl || v40Genel) && s.baslikSatirUzak]}>
             <Text style={s.baslik} numberOfLines={1}>
               {baslik}
             </Text>
@@ -943,7 +945,7 @@ export function HaritaListe(p: Props) {
         </Pressable>
         {/* #1285 (kanvas `Harita_v40_Genel`): "● En sevilenler" (10 pt Mandalina nokta) · "✓ Listende" — 13 #5B6178. */}
         {enSevilenVar ? (
-          <View testID="v40-aciklama" style={s.aciklamaSatir} accessible accessibilityLabel={`${t('kesfet.v40.enSevilenler')}, ${t('kesfet.v40.listende')}`}>
+          <View testID="v40-aciklama" style={[s.aciklamaSatir, v40Genel && s.aciklamaSatirV40]} accessible accessibilityLabel={`${t('kesfet.v40.enSevilenler')}, ${t('kesfet.v40.listende')}`}>
             <View style={s.aciklamaOge}>
               <View style={s.aciklamaNokta} />
               <Text style={s.aciklamaMetin}>{t('kesfet.v40.enSevilenler')}</Text>
@@ -974,7 +976,7 @@ export function HaritaListe(p: Props) {
         ) : null}
       </View>
     ),
-    [tutamakEtiketi, tutamakDegeri, tutamakIpucu, tutamakEylemi, baslik, gizliYazisi, enSevilenVar, v40TumIl, kategoriler, v40Ust, ipucuAnahtari, kategori, onKategori, sekmeler],
+    [tutamakEtiketi, tutamakDegeri, tutamakIpucu, tutamakEylemi, baslik, gizliYazisi, enSevilenVar, v40Genel, v40TumIl, kategoriler, v40Ust, ipucuAnahtari, kategori, onKategori, sekmeler],
   );
 
   // Harita alt dolgusu görünen sayfa / kart kadar (en çok yarım): Google logosu her halde sayfanın üstünde görünür kalır,
@@ -1907,6 +1909,7 @@ const s = StyleSheet.create({
   // #964 (kanvas `Harita_v37_Liste`): başlık 18/800 solda, bilgi yazısı (#1065 KK2: "Listendekiler haritada ✓ ile") 13 #5B6178 sağda (aynı satır, ortalı).
   baslikSatir: { paddingTop: 10, paddingHorizontal: 16, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   // #1410 KK2 (kanvas `Harita_v40_Uzak`): "Tüm {il}"de başlık dolgusu 10 16 6 — açıklama cümlesi başlığın 6 pt altında başlar.
+  // #1416 KK1 (kanvas `Harita_v40_Genel`): Genel'de de aynı; açıklama satırı (`aciklamaSatirV40`, dolgu 0 16) 6 pt altta.
   baslikSatirUzak: { paddingBottom: 6 },
   // #1123: başlıktaki sayı kesilmez. Başlık küçülmez (yalnız satırdan uzunsa `maxWidth` ile kesilir); dar ekranda bilgi yazısı
   // küçülür ve sağa hizalı en çok 2 satıra iner. Geniş ekranda ikisi de tek satır, görünüm aynı.
@@ -1914,6 +1917,8 @@ const s = StyleSheet.create({
   gizliBilgi: { flexShrink: 1, textAlign: 'right', fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   liste: { flex: 1 },
   aciklamaSatir: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 4 },
+  // #1416 KK1: v40 Genel'de üst dolgu 0; 6 pt boşluk başlık satırının alt dolgusundan (`baslikSatirUzak`).
+  aciklamaSatirV40: { paddingTop: 0 },
   aciklamaOge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   aciklamaNokta: { width: 10, height: 10, borderRadius: 5, backgroundColor: haritaV40.enSevilen },
   aciklamaMetin: { fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
