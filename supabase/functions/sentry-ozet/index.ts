@@ -1,6 +1,7 @@
 // sentry-ozet — #110 KK4: backoffice "Günün özeti" için Sentry'deki son 24 saatlik hata sayısı. Yalnız admin çağırır
 // (is_admin() kullanıcının kendi JWT'siyle sorulur). Secret'lar SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT (isteğe bağlı
 // SENTRY_HOST, varsayılan sentry.io); tanımlı değilse { bagli: false } döner. Sonuç izolatta 10 dk önbelleklenir.
+import { hataTuru } from '../_shared/arkaPlan.ts';
 import { govde, hata, json, onKontrol } from '../_shared/http.ts';
 
 const TTL_MS = 10 * 60 * 1000;
@@ -36,7 +37,9 @@ Deno.serve(async (istek) => {
       headers: { authorization: `Bearer ${token}` },
     });
     if (!cevap.ok) {
-      console.error('sentry-ozet', cevap.status, (await cevap.text()).slice(0, 200));
+      // #1426 KK2: Sentry'nin cevap gövdesi loga girmez; yalnız HTTP durumu.
+      await cevap.body?.cancel();
+      console.error('sentry-ozet', cevap.status);
       return hata('Sentry şu an yanıt vermiyor', 502);
     }
     // [[zaman, adet], …] saatlik
@@ -45,7 +48,7 @@ Deno.serve(async (istek) => {
     onbellek = { zaman: Date.now(), hata: toplam };
     return json({ bagli: true, hata: toplam });
   } catch (e) {
-    console.error('sentry-ozet', e);
+    console.error('sentry-ozet', hataTuru(e));
     return hata('sunucu hatası', 500);
   }
 });

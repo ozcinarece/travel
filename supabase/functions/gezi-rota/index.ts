@@ -115,7 +115,8 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
     const { error: silHata } = await servis.from('gezi_rota_onbellek').delete().eq('gezi_gun_id', gunId);
     const { error: yazHata } =
       silHata || satirlar.length === 0 ? { error: silHata } : await servis.from('gezi_rota_onbellek').upsert(satirlar, { onConflict: 'gezi_gun_id,kimden_durak_id,kime_durak_id' });
-    if (yazHata) console.error('gezi-rota yazım', yazHata.message);
+    // #1426 KK2: PostgREST metni girilen değeri taşıyabilir; loga yalnız kod.
+    if (yazHata) console.error('gezi-rota yazım', yazHata.code ?? 'kodsuz');
     return json({ bacaklar: satirlar, onbellek: false, ...(satirlar.length < ciftler.length ? { eksik: true } : {}) });
   } catch (e) {
     if (e instanceof GoogleHatasi) {

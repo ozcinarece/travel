@@ -10,6 +10,7 @@
 //            ücretsiz, `icerik-kimlik` sayacı), sonra 1 Details (şehir maskesi, Pro).
 // puan, detay ve sehir Google'a gitmeden önce günlük bütçeyi (yonetim_ayarlari.google_gunluk_butce) bu isteğin tahmini maliyetiyle
 // denetler; okunamazsa istek yapılmaz. Cevap yalnız çağırana döner; gövde ve Google verisi loga, DB'ye yazılmaz (PRD §7).
+import { hataTuru } from '../_shared/arkaPlan.ts';
 import { GoogleHatasi, icerikDetay, icerikKimlik, icerikPuan, icerikSehir, type IcerikDetay, type IcerikPuan } from '../_shared/google.ts';
 import { govde, hata, json, onKontrol } from '../_shared/http.ts';
 import { sehirIstegiAl, sehirYeriBul } from '../_shared/icerikSehir.ts';
@@ -94,10 +95,15 @@ async function butceVar(istekSayisi: number): Promise<{ yeterli: boolean; harcan
       headers: { 'content-type': 'application/json', apikey: anahtar, authorization: `Bearer ${anahtar}` },
       body: JSON.stringify({ p_istek: istekSayisi }),
     });
-    if (!cevap.ok) throw new Error(`${cevap.status}`);
+    // #1426 KK2: loga yalnız HTTP durumu ya da hata türü; RPC'nin hata metni yazılmaz.
+    if (!cevap.ok) {
+      await cevap.body?.cancel();
+      console.error('icerik-google bütçe okunamadı', cevap.status);
+      return null;
+    }
     return (await cevap.json()) as { yeterli: boolean; harcanan: number; butce: number | null };
   } catch (e) {
-    console.error('icerik-google bütçe okunamadı', e instanceof Error ? e.message : 'bilinmeyen');
+    console.error('icerik-google bütçe okunamadı', hataTuru(e));
     return null;
   }
 }
