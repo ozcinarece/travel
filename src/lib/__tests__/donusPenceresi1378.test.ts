@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient } from '@tanstack/react-query';
 
 import { baglantiyiIzle, baglantiyiSifirla, cevrimdisiMi } from '../baglanti';
-import { donuyorMu as donustaMi } from '../donusDurumu';
+import { donuyorMu } from '../donusDurumu';
 
 const AG = { message: 'TypeError: Network request failed', details: '', hint: '', code: '' };
 
@@ -29,25 +29,25 @@ describe('dönüş penceresi (#1378 KK3)', () => {
   it('çevrimiçiyken başarı pencere açmaz; çevrimdışıyken ilk başarı açar, ağ hatası kapatır', async () => {
     kur();
     await gel('a');
-    expect(donustaMi()).toBe(false);
+    expect(donuyorMu()).toBe(false);
     await dus('b');
     expect(cevrimdisiMi()).toBe(true);
-    expect(donustaMi()).toBe(false);
+    expect(donuyorMu()).toBe(false);
     await gel('c');
-    expect(donustaMi()).toBe(true);
+    expect(donuyorMu()).toBe(true);
     await dus('d');
     expect(cevrimdisiMi()).toBe(true);
-    expect(donustaMi()).toBe(false);
+    expect(donuyorMu()).toBe(false);
   });
 
   it('ikinci başarıda çevrimiçi olunca pencere kapanır', async () => {
     kur();
     await dus('a');
     await gel('b');
-    expect(donustaMi()).toBe(true);
+    expect(donuyorMu()).toBe(true);
     await gel('c');
     expect(cevrimdisiMi()).toBe(false);
-    expect(donustaMi()).toBe(false);
+    expect(donuyorMu()).toBe(false);
   });
 
   it('dönüş süresi dolunca (çevrimiçi) pencere kapanır', async () => {
@@ -55,27 +55,30 @@ describe('dönüş penceresi (#1378 KK3)', () => {
     await dus('a');
     jest.useFakeTimers();
     await gel('b');
-    expect(donustaMi()).toBe(true);
-    jest.advanceTimersByTime(3_000);
+    expect(donuyorMu()).toBe(true);
+    jest.advanceTimersByTime(2_999);
+    expect(cevrimdisiMi()).toBe(true);
+    expect(donuyorMu()).toBe(true);
+    jest.advanceTimersByTime(1);
     expect(cevrimdisiMi()).toBe(false);
-    expect(donustaMi()).toBe(false);
+    expect(donuyorMu()).toBe(false);
   });
 
   it('dinlemeyi bırakınca ve sıfırlayınca pencere kapanır', async () => {
     kur();
     await dus('a');
     await gel('b');
-    expect(donustaMi()).toBe(true);
+    expect(donuyorMu()).toBe(true);
     birak?.();
     birak = null;
-    expect(donustaMi()).toBe(false);
+    expect(donuyorMu()).toBe(false);
     qc.clear();
 
     kur();
     await dus('c');
     await gel('d');
-    expect(donustaMi()).toBe(true);
+    expect(donuyorMu()).toBe(true);
     baglantiyiSifirla();
-    expect(donustaMi()).toBe(false);
+    expect(donuyorMu()).toBe(false);
   });
 });
