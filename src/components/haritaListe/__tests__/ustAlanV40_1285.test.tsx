@@ -186,13 +186,13 @@ describe('#1285 KK9 kategori seçiliyken', () => {
     fireEvent.press(screen.getByTestId('v40-cip-yemek'));
     expect(screen.getByTestId('v40-cip-yemek').props.accessibilityState).toEqual({ selected: true });
     expect(oneriPinleri().sort()).toEqual(['o:p1', 'o:p2', 'o:p3']);
-    const baslik = t('kesfet.v37.baslik', { yer: "Bolu'da", n: 3 });
-    expect(screen.getAllByText(baslik, { includeHiddenElements: true }).length).toBeGreaterThan(0);
+    // Başlık kanvas `Harita_v40_Kategori`'deki gibi "Yemek · 3 öneri" (`sayfaBasligiV40_1285`).
+    expect(screen.getAllByText('Yemek · 3 öneri', { includeHiddenElements: true }).length).toBeGreaterThan(0);
     // Doğa + Mudurnu: haritada yalnız Doğa önerileri (Yemek gizli); liste Mudurnu'nun 6 Doğa önerisi (kadraj bölgede).
     fireEvent.press(screen.getByTestId('v40-cip-doga'));
     fireEvent.press(screen.getByTestId('v40-bolge-hapi'));
     fireEvent.press(screen.getByText('Mudurnu'));
     expect(oneriPinleri().sort()).toEqual(['o:p10', 'o:p11', 'o:p12', 'o:p4', 'o:p5', 'o:p6', 'o:p7', 'o:p8', 'o:p9']);
-    expect(screen.getAllByText(t('kesfet.v37.baslik', { yer: "Mudurnu'da", n: 6 }), { includeHiddenElements: true }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Doğa · 6 öneri', { includeHiddenElements: true }).length).toBeGreaterThan(0);
   });
 });
