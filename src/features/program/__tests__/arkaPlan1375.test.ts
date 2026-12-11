@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
@@ -100,14 +100,254 @@ describe('arkaPlandaYaz (#1375)', () => {
   });
 });
 
-describe('route-legs (#1375 KK2)', () => {
-  const kaynak = readFileSync(join(__dirname, '../../../../supabase/functions/route-legs/index.ts'), 'utf8');
+// #1396 KK2: route-legs işleyicisi Jest'te gerçekten çalıştırılır (kaynağa regex yerine davranış). `Deno.serve` işleyiciyi yakalar,
+// `npm:@supabase/supabase-js@2` taklit istemciyle değiştirilir; Google ve sayaç RPC'leri sahte `fetch` (ağ yok). Kimlikler,
+// koordinatlar ve polyline uydurma; gerçek Google içeriği yok.
+type Sonuc = { data?: unknown; error: { code?: string; message?: string } | null };
+type Isleyici = (istek: Request) => Promise<Response>;
 
-  it('walk_cache upsert arkaPlandaYaz ile yapılır, beklenmez', () => {
-    expect(kaynak).toMatch(/arkaPlandaYaz\('walk_cache upsert \(route-legs\)', \(\) => servis\.from\('walk_cache'\)\.upsert\(/);
-    expect(kaynak).not.toMatch(/await\s+servis\s*\.from\('walk_cache'\)\s*\.upsert/);
-    expect(kaynak).not.toMatch(/(await|return)\s+arkaPlandaYaz\(/);
+const TRIP = '11111111-2222-3333-4444-555555555555';
+const KALKIS_SEHRI = 'ChIJsahteKalkisSehri01';
+const ORTAM: Record<string, string> = {
+  SUPABASE_URL: 'https://sahte.supabase.test',
+  SUPABASE_ANON_KEY: 'sahte-anon',
+  SUPABASE_SERVICE_ROLE_KEY: 'sahte-servis',
+  GOOGLE_SERVER_KEY: 'sahte-google',
+};
+
+/** Senaryo: tablo/işlem → sonuç (ya da söz). İşlemler kaydedilir. */
+type Senaryo = {
+  sonuc: (tablo: string, islem: string) => Sonuc | Promise<Sonuc>;
+  rpc?: (ad: string) => Sonuc;
+  islemler: string[];
+};
+let mockSenaryo: Senaryo;
+
+/** Zincirlenebilir, `then`li sahte sorgu kurucusu (Supabase gibi: `await` edilince sonuç). */
+function mockSorgu(tablo: string) {
+  let islem = 'select';
+  const k: Record<string, unknown> = {};
+  for (const ad of ['select', 'eq', 'in', 'or', 'not', 'maybeSingle']) k[ad] = () => k;
+  for (const ad of ['upsert', 'update']) {
+    k[ad] = () => {
+      islem = ad;
+      return k;
+    };
+  }
+  k.then = (tamam: (s: Sonuc) => unknown, red?: (e: unknown) => unknown) => {
+    mockSenaryo.islemler.push(`${tablo}.${islem}`);
+    return Promise.resolve(mockSenaryo.sonuc(tablo, islem)).then(tamam, red);
+  };
+  return k;
+}
+
+jest.mock(
+  'npm:@supabase/supabase-js@2',
+  () => ({
+    createClient: () => ({
+      auth: { getClaims: async () => ({ data: { claims: { sub: 'sahte-kullanici', role: 'authenticated' } }, error: null }) },
+      from: (tablo: string) => mockSorgu(tablo),
+      rpc: async (ad: string) => {
+        mockSenaryo.islemler.push(`rpc.${ad}`);
+        return mockSenaryo.rpc?.(ad) ?? { error: null };
+      },
+    }),
+  }),
+  { virtual: true },
+);
+
+/** Sahte Google: computeRoutes'un gövdesindeki moda göre cevap; sayaç RPC'leri (sınır, api_sayac) her zaman sığar. */
+type GoogleCevabi = (mod: string, govde: Record<string, unknown>) => Response | Promise<Response>;
+let google: GoogleCevabi;
+const rota = (sn: number, poly: string) => Response.json({ routes: [{ duration: `${sn}s`, distanceMeters: sn, polyline: { encodedPolyline: poly } }] });
+
+async function isleyiciYukle(): Promise<Isleyici> {
+  let yakalanan: Isleyici | undefined;
+  (globalThis as { Deno?: unknown }).Deno = {
+    serve: (h: Isleyici) => {
+      yakalanan = h;
+    },
+    env: { get: (ad: string) => ORTAM[ad] },
+  };
+  jest.isolateModules(() => {
+    jest.requireActual('../../../../supabase/functions/route-legs/index.ts');
   });
+  if (!yakalanan) throw new Error('Deno.serve çağrılmadı');
+  return yakalanan;
+}
+
+const istek = (govde: unknown) =>
+  new Request('https://sahte.supabase.test/functions/v1/route-legs', {
+    method: 'POST',
+    headers: { authorization: 'Bearer sahte-jeton', 'content-type': 'application/json' },
+    body: JSON.stringify(govde),
+  });
+
+/**
+ * Sözün `ms` içinde bitip bitmediği (bitmediyse 'bekledi'). Yazım hiç bitmediği için yazımı bekleyen işleyici hiç dönmez; süre
+ * yalnız testi bitirmek için (yük altında yanlış alarm vermesin diye cömert).
+ */
+async function bitti<T>(soz: Promise<T>, ms = 3000): Promise<T | 'bekledi'> {
+  let zamanlayici: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([soz, new Promise<'bekledi'>((r) => (zamanlayici = setTimeout(() => r('bekledi'), ms)))]);
+  } finally {
+    clearTimeout(zamanlayici);
+  }
+}
+
+describe('route-legs işleyicisi (#1375 KK2, #1396)', () => {
+  let isleyici: Isleyici;
+  let asilFetch: typeof fetch;
+  let hata: jest.SpiedFunction<typeof console.error>;
+  const loglar = () => hata.mock.calls.map((c: unknown[]) => c.map(String).join(' ')).join('\n');
+
+  beforeAll(async () => {
+    isleyici = await isleyiciYukle();
+  });
+  afterAll(() => {
+    delete (globalThis as { Deno?: unknown }).Deno;
+  });
+  beforeEach(() => {
+    hata = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    asilFetch = globalThis.fetch;
+    globalThis.fetch = (async (girdi: string | URL | Request, secenek?: RequestInit) => {
+      const url = typeof girdi === 'string' ? girdi : girdi instanceof URL ? girdi.href : girdi.url;
+      if (url.includes('/rest/v1/rpc/')) return Response.json(null);
+      if (url.startsWith('https://routes.googleapis.com/')) {
+        const govde = JSON.parse(String(secenek?.body ?? '{}')) as Record<string, unknown>;
+        return google(String(govde.travelMode), govde);
+      }
+      throw new Error(`beklenmeyen istek ${url}`);
+    }) as typeof fetch;
+  });
+  afterEach(() => {
+    globalThis.fetch = asilFetch;
+    hata.mockRestore();
+  });
+
+  /** Seyahatte iki nokta (a, b); önbellek boş; araba seçimi `araba` listesinde. */
+  function gezi(o: { yaz?: () => Promise<Sonuc>; araba?: string[]; rpc?: Sonuc; guncelle?: Sonuc } = {}) {
+    mockSenaryo = {
+      islemler: [],
+      rpc: () => o.rpc ?? { error: null },
+      sonuc: (tablo, islem) => {
+        if (tablo === 'trips') return { data: { id: TRIP }, error: null };
+        if (tablo === 'places') {
+          return {
+            data: [
+              { place_id: 'yerA', lat: 41.01, lng: 28.97 },
+              { place_id: 'yerB', lat: 41.02, lng: 28.98 },
+              { place_id: 'yerC', lat: 41.03, lng: 28.99 },
+            ],
+            error: null,
+          };
+        }
+        if (tablo === 'bacak_modlari') return { data: (o.araba ?? []).map((c) => ({ from_key: c.split('>')[0], to_key: c.split('>')[1], mod: 'araba' })), error: null };
+        if (tablo === 'walk_cache' && islem === 'select') return { data: [], error: null };
+        if (tablo === 'walk_cache' && islem === 'upsert') return o.yaz ? o.yaz() : { error: null };
+        if (tablo === 'walk_cache' && islem === 'update') return o.guncelle ?? { error: null };
+        throw new Error(`beklenmeyen sorgu ${tablo}.${islem}`);
+      },
+    };
+  }
+
+  it('cevap walk_cache yazımı bitmeden döner; yazım başlamıştır', async () => {
+    let yazimBitir: (s: Sonuc) => void = () => undefined;
+    gezi({ yaz: () => new Promise<Sonuc>((r) => (yazimBitir = r)) });
+    google = () => rota(300, 'sahte_poly');
+    const cevap = await bitti(isleyici(istek({ trip_id: TRIP, bacaklar: [{ from: { key: 'yerA' }, to: { key: 'yerB' } }] })));
+    // Mutasyon: `await arkaPlandaYaz(...)` olursa işleyici yazımı bekler, burada 'bekledi' döner.
+    expect(cevap).not.toBe('bekledi');
+    const r = cevap as Response;
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({
+      bacaklar: [expect.objectContaining({ from_key: 'yerA', to_key: 'yerB', seconds: 300, polyline: 'sahte_poly' })],
+    });
+    expect(mockSenaryo.islemler).toContain('walk_cache.upsert');
+    yazimBitir({ error: null });
+  }, 10_000);
+
+  it('yazım düşerse cevap yine döner; loga yalnız hata kodu girer', async () => {
+    gezi({ yaz: async () => ({ error: { code: '23505', message: GIZLI } }) });
+    google = () => rota(300, 'sahte_poly');
+    const r = await isleyici(istek({ trip_id: TRIP, bacaklar: [{ from: { key: 'yerA' }, to: { key: 'yerB' } }] }));
+    expect(r.status).toBe(200);
+    await new Promise((s) => setTimeout(s, 0));
+    expect(hata).toHaveBeenCalledWith('walk_cache upsert (route-legs)', 'yazılamadı', '23505');
+    expect(loglar()).not.toContain('ChIJ');
+  });
+
+  it('#1396 KK1: Google hatası, rota yok RPC hatası ve araba yolu yazım hatası loglarına GIZLI girmez', async () => {
+    // a>b: Google 500 (gövdesi GIZLI) → eksik. b>c: yürüyüş rotası yok, araba seçili → RPC ve drive_* güncellemesi düşer.
+    gezi({ araba: ['yerB>yerC'], rpc: { error: { code: 'P0001', message: GIZLI } }, guncelle: { error: { code: '42501', message: GIZLI } } });
+    google = (mod, govde) => {
+      const lat = (govde.origin as { location: { latLng: { latitude: number } } }).location.latLng.latitude;
+      if (lat === 41.01) return new Response(GIZLI, { status: 500 });
+      return mod === 'WALK' ? Response.json({ routes: [] }) : rota(900, 'sahte_araba');
+    };
+    const r = await isleyici(
+      istek({ trip_id: TRIP, bacaklar: [{ from: { key: 'yerA' }, to: { key: 'yerB' } }, { from: { key: 'yerB' }, to: { key: 'yerC' } }] }),
+    );
+    expect(r.status).toBe(200);
+    const g = (await r.json()) as { eksik?: boolean; eksikler?: string[] };
+    expect(g.eksikler).toEqual(['yerA>yerB']);
+    expect(mockSenaryo.islemler).toEqual(expect.arrayContaining(['rpc.walk_cache_rota_yok', 'walk_cache.update']));
+    expect(hata).toHaveBeenCalledWith('route-legs google', 500);
+    expect(hata).toHaveBeenCalledWith('walk_cache_rota_yok (route-legs)', 'P0001');
+    expect(hata).toHaveBeenCalledWith('walk_cache araba (route-legs, rota yok)', '42501');
+    expect(loglar()).not.toContain('ChIJ');
+    expect(loglar()).not.toContain('eyJ');
+  });
+
+  describe('yol işlemi (#737)', () => {
+    function yolGezisi(yaz: Sonuc = { error: null }) {
+      mockSenaryo = {
+        islemler: [],
+        sonuc: (tablo, islem) => {
+          if (tablo === 'trips') return { data: { id: TRIP, city_place_id: 'ChIJsahteVarisSehri02' }, error: null };
+          if (tablo === 'yol_mesafeleri' && islem === 'select') return { data: null, error: null };
+          if (tablo === 'yol_mesafeleri' && islem === 'upsert') return yaz;
+          throw new Error(`beklenmeyen sorgu ${tablo}.${islem}`);
+        },
+      };
+    }
+    const yolIstegi = () => istek({ trip_id: TRIP, yol: { kalkis_place_id: KALKIS_SEHRI } });
+
+    it('Google hatası: loga yalnız durum', async () => {
+      yolGezisi();
+      google = () => new Response(GIZLI, { status: 403 });
+      const r = await isleyici(yolIstegi());
+      expect(await r.json()).toEqual({ yol: null, onbellek: false, eksik: true });
+      expect(hata).toHaveBeenCalledWith('route-legs yol google', 403);
+      expect(loglar()).not.toContain('ChIJ');
+    });
+
+    it('beklenmeyen hata: ham hata değil, yalnız türü', async () => {
+      yolGezisi();
+      google = () => {
+        throw new TypeError(GIZLI);
+      };
+      const r = await isleyici(yolIstegi());
+      expect(r.status).toBe(500);
+      expect(hata).toHaveBeenCalledWith('route-legs yol', 'TypeError');
+      expect(loglar()).not.toContain('ChIJ');
+      expect(loglar()).not.toContain('eyJ');
+    });
+
+    it('yol_mesafeleri yazılamazsa cevap döner; loga yalnız kod', async () => {
+      yolGezisi({ error: { code: '23514', message: GIZLI } });
+      google = () => Response.json({ routes: [{ duration: '3600s', distanceMeters: 90000 }] });
+      const r = await isleyici(yolIstegi());
+      expect(await r.json()).toEqual({ yol: { metre: 90000, saniye: 3600 }, onbellek: false });
+      expect(hata).toHaveBeenCalledWith('yol_mesafeleri upsert', '23514');
+      expect(loglar()).not.toContain('ChIJ');
+    });
+  });
+});
+
+describe('route-legs kaynak (#1375 KK3)', () => {
+  const kaynak = readFileSync(join(__dirname, '../../../../supabase/functions/route-legs/index.ts'), 'utf8');
 
   it('KK3: ikinci sayaç denetimi yerinde', () => {
     expect(kaynak).toContain("const paralelAraba = plan.kesinAraba.length > 0 && !(await sinirKontrol(k, 'rota', plan.kesinAraba.length));");

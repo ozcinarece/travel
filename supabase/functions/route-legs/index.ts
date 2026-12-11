@@ -15,9 +15,11 @@
 // #737 KK3 `yol` işlemi: { trip_id, yol: { kalkis_place_id } } → kalkış şehri ile seyahatin şehri (trips.city_place_id, DB'den)
 // arasındaki araç yolu: { yol: { metre, saniye } | null, onbellek }. Şehir çifti (yönsüz) başına Google'a bir kez gidilir
 // (computeRoutes DRIVE, `rota` sayacında 1 eleman); yalnız metre ve saniye `yol_mesafeleri`ne yazılır (≤ 30 gün).
+// #1396 KK1: loglara yalnız etiket + hata kodu / HTTP durumu / hata türü girer (`arkaPlan.ts` gibi); hata metni, Google cevabı,
+// ham hata nesnesi yazılmaz.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { arkaPlandaYaz } from '../_shared/arkaPlan.ts';
+import { arkaPlandaYaz, hataTuru } from '../_shared/arkaPlan.ts';
 import { GoogleHatasi } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula, type Kullanici } from '../_shared/http.ts';
 import { anahtarAl, noktalariCoz, noktalariOku } from '../_shared/rotaNoktalari.ts';
@@ -216,7 +218,8 @@ Deno.serve(sayacli('route-legs', async (istek) => {
         yeni.push(satir);
       } catch (e) {
         if (e instanceof GoogleHatasi) {
-          console.error('route-legs google', e.durum, e.message);
+          // #1396 KK1: loga yalnız HTTP durumu; Google'ın hata metni (istek gövdesi, kimlik) yazılmaz.
+          console.error('route-legs google', e.durum);
           eksikler.push(cift);
         } else throw e;
       }
@@ -238,7 +241,7 @@ Deno.serve(sayacli('route-legs', async (istek) => {
   if (yeniRotaYok.length > 0) {
     // Satır yoksa yalnız anahtar + bayrak; varsa yalnız bayrak (route-matrix'in süresi ve yaşı korunur).
     const { error } = await servis.rpc('walk_cache_rota_yok', { p_trip: tripId, p_ciftler: rotaYokArgumani(yeniRotaYok) });
-    if (error) console.error('walk_cache_rota_yok (route-legs)', error.message);
+    if (error) console.error('walk_cache_rota_yok (route-legs)', error.code ?? 'kodsuz');
   }
   if (yeniAraba.length > 0) {
     // #1025 KK5: bayrak yazıldıktan SONRA (RPC bayrağı tazelerken drive_*'ı boşaltır): yalnız araba sütunları; seconds, meters,
@@ -254,7 +257,7 @@ Deno.serve(sayacli('route-legs', async (istek) => {
           .eq('to_key', a.to_key)
           // RPC düştüyse bayraksız satıra araba yolu yazılmaz (7 günlük temizlik yalnız bayraklı satırı görür).
           .not('rota_yok_at', 'is', null);
-        if (error) console.error('walk_cache araba (route-legs, rota yok)', error.message);
+        if (error) console.error('walk_cache araba (route-legs, rota yok)', error.code ?? 'kodsuz');
       }),
     );
   }
@@ -313,18 +316,19 @@ async function yolIslemi(istek: Request, k: Kullanici, tripId: string, kalkis: u
   try {
     const yol = await sehirlerArasiYol(cift.yer_a, cift.yer_b);
     const satir = { ...cift, metre: yol?.meters ?? null, saniye: yol?.seconds ?? null, fetched_at: new Date().toISOString() };
-    // Yazılamazsa cevap yine döner (Google faturalandı); hata kodu loglanır (içerik değil). Sıra kuralı CHECK'le aynı: ciftAnahtari
-    // JS `<` (kod birimi), sütunlar collate "C".
+    // Yazılamazsa cevap yine döner (Google faturalandı); yalnız hata kodu loglanır (#1396 KK1: mesaj değil). Sıra kuralı CHECK'le
+    // aynı: ciftAnahtari JS `<` (kod birimi), sütunlar collate "C".
     const { error } = await servis.from('yol_mesafeleri').upsert(satir, { onConflict: 'yer_a,yer_b' });
-    if (error) console.error('yol_mesafeleri upsert', error.code ?? '', error.message);
+    if (error) console.error('yol_mesafeleri upsert', error.code ?? 'kodsuz');
     return json({ yol: yolCevabi(satir), onbellek: false });
   } catch (e) {
     if (e instanceof GoogleHatasi) {
-      console.error('route-legs yol google', e.durum, e.message);
+      console.error('route-legs yol google', e.durum);
       // Süresi geçmiş satır sunulmaz (Ö2); istemci yolu bilemez, kart "yüklenemedi" gösterir (Parça 2).
       return json({ yol: null, onbellek: false, eksik: true });
     }
-    console.error('route-legs yol', e);
+    // #1396 KK1: ham hata değil, yalnız türü (`TypeError` gibi).
+    console.error('route-legs yol', hataTuru(e));
     return hata('sunucu hatası', 500);
   }
 }

@@ -1,7 +1,8 @@
 // #1021 Test kullanıcısı sonuç dalı: push öncesi denetim (iş akışı `test-kullanicisi`, `sonuc-dali` işi).
 //
 //   node scripts/test-kullanicisi-sonuc.mjs denetle <klasör>   → sorun varsa çıkış 1 (dal push edilmez)
-//   node scripts/test-kullanicisi-sonuc.mjs ozet <ozet.json>    → iş özeti (markdown; `test-kullanicisi` "Özet" adımı)
+//   node scripts/test-kullanicisi-sonuc.mjs ozet <ozet.json>    → iş özeti (markdown; `test-kullanicisi` "Özet" adımı); #1396 KK3:
+//                                                                önce `ozetDenetle`, sorun varsa hiçbir şey basılmaz, çıkış 1
 //
 // `test-kullanicisi-sonuc` dalı herkese açık depodadır. Dala yalnız şunlar girer (KK3):
 // - `ozet.json`: Google içeriği olmayan adım özeti. Alanları sabit listededir; bilinmeyen alan, gizli değer biçimi (JWT, anahtar,
@@ -12,6 +13,7 @@
 // Başka hiçbir dosya ya da klasör (düz ekran görüntüsü, video, log) kabul edilmez.
 //
 // Sorun iletileri yalnız dosya adı, alan yolu ve kural adı içerir; değerin kendisi loga yazılmaz.
+import { Buffer } from 'node:buffer';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -206,11 +208,37 @@ export function ozetMetni(o) {
   ].join('\n');
 }
 
+/**
+ * #1396 KK3: `ozet` komutu — herkese açık iş özetine (GITHUB_STEP_SUMMARY) basmadan önce `ozetDenetle`. Ham dosya içeriği
+ * (Buffer ya da metin) → `{ metin }` (temiz) ya da `{ sorunlar }` (bozuk, çok büyük ya da denetimden geçmedi; hiçbir şey
+ * basılmaz). Saf; test edilir.
+ */
+export function ozetCiktisi(ham) {
+  const metin = Buffer.isBuffer(ham) ? ham.toString('utf8') : String(ham);
+  if (Buffer.byteLength(metin) > 1_000_000) return { sorunlar: ['ozet.json çok büyük'] };
+  let ozet;
+  try {
+    ozet = JSON.parse(metin);
+  } catch {
+    // JSON.parse iletisi içerikten parça taşır; loga yalnız kural adı.
+    return { sorunlar: ['ozet.json okunamadı'] };
+  }
+  const sorunlar = ozetDenetle(ozet);
+  return sorunlar.length > 0 ? { sorunlar } : { metin: ozetMetni(ozet) };
+}
+
 // Yalnız doğrudan çalıştırılınca (testler saf yardımcıları içe aktarır).
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [komut, klasor] = process.argv.slice(2);
   if (komut === 'ozet' && klasor) {
-    console.log(ozetMetni(JSON.parse(readFileSync(klasor, 'utf8'))));
+    const c = ozetCiktisi(readFileSync(klasor));
+    if (c.sorunlar) {
+      // stdout iş özetine yönlenir: sorunlar yalnız stderr'e (kural adı; değer yazılmaz), özete hiçbir şey basılmaz.
+      for (const s of c.sorunlar.slice(0, 50)) console.error(`::error::özet denetimi: ${s}`);
+      console.error(`${c.sorunlar.length} sorun; özet basılmadı`);
+      process.exit(1);
+    }
+    console.log(c.metin);
     process.exit(0);
   }
   if (komut !== 'denetle' || !klasor) {
