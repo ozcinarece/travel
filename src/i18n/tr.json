@@ -730,7 +730,7 @@
       "baslik": {
         "kategori": "{kategori} · {n} öneri",
         "yakindaki": "+ yakındaki {n} yer",
-        "yakindakiEtiket": "yakındaki {n} diğer yer de listede",
+        "yakindakiEtiket": "aşağıda yakındaki {n} yer daha var",
         "bolge": "{b} bölge",
         "listede": "{listede} listende",
         "uzakAciklama": "Uzakta her öneri küçük bir nokta; yaklaştıkça adları çıkar."

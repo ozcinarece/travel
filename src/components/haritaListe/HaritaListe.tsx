@@ -68,6 +68,7 @@ import { yonelmeEkli } from '@/lib/ek';
 import { erisimOdagi } from '@/lib/erisimOdagi';
 import { yolTarifiHedefi } from '@/lib/konum';
 import { kategoriEtiketi } from '@/lib/kategori';
+import { okunurAyrac } from '@/lib/okunur';
 import { saatEkli, saatNoktali } from '@/lib/zaman';
 import { SURE } from '@/ui/hareket';
 import { GORUNMEZ } from '@/ui/Iskelet';
@@ -897,7 +898,8 @@ export function HaritaListe(p: Props) {
         : listedeYazisi
           ? t('kesfet.v37.listendekilerHaritadaEtiket')
           : null;
-  const tutamak = tutamakErisimi(hal, gizliErisim ? `${baslik}, ${gizliErisim}` : baslik);
+  // #562 KK2: ekran okuyucu görünen " · " ayıracını okumaz ("Yemek · 2 öneri" → "Yemek, 2 öneri").
+  const tutamak = tutamakErisimi(hal, okunurAyrac(gizliErisim ? `${baslik}, ${gizliErisim}` : baslik));
   const { etiket: tutamakEtiketi, deger: tutamakDegeri, ipucu: tutamakIpucu } = tutamak;
   const tutamakEylemi = useCallback((e: AccessibilityActionEvent) => {
     const ad = e.nativeEvent.actionName;

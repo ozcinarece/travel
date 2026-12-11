@@ -130,7 +130,7 @@ describe('#1285 v40 başlık satırı · işlevler', () => {
     expect(b({ listedeSayisi: 6 })).toBe("6'sı listende");
     expect(b({ diger: 7 })).toBe('+ yakındaki 7 yer');
     expect(b({})).toBeNull();
-    expect(v40SayfaBilgisi({ kategoriSecili: true, diger: 3, tumIl: false, bolgeSayisi: 0, listedeSayisi: 0 })?.etiket).toBe('yakındaki 3 diğer yer de listede');
+    expect(v40SayfaBilgisi({ kategoriSecili: true, diger: 3, tumIl: false, bolgeSayisi: 0, listedeSayisi: 0 })?.etiket).toBe('aşağıda yakındaki 3 yer daha var');
   });
 
   it('sayımlar: bölge sayısı yalnız hapı olan bölgeler; listende sayısı seçili bölgede, kategori seçiliyse o kategoriden', () => {
@@ -182,7 +182,7 @@ describe('#1285 v40 başlık satırı · HaritaListe', () => {
     expect(digerCagrilari()).toHaveLength(1);
     expect(digerCagrilari()[0][1].body.diger).toBe('yemek');
     expect(bilgi()).toBe('+ yakındaki 3 yer');
-    expect(tutamak().props.accessibilityLabel).toContain('Yemek · 2 öneri, yakındaki 3 diğer yer de listede');
+    expect(tutamak().props.accessibilityLabel).toContain('Yemek, 2 öneri, aşağıda yakındaki 3 yer daha var');
     // Başlık sayısı satır sayısı kadar (Yemek: p2, p3), bilgi sayısı "Yakındaki diğer yerler" satırları kadar.
     expect(screen.getAllByTestId(/^diger-g\d$/).filter((n) => !/-(ad|ekle)-/.test(n.props.testID as string))).toHaveLength(3);
     expect(digerCagrilari()).toHaveLength(1);
