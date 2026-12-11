@@ -243,8 +243,9 @@ export function v40Ekrani(bolge: Pick<HaritaBolgesi, 'merkez' | 'lngDelta'> | nu
  * - Öneri: dairesi ve adı (sağda, olmazsa solda) yerleşmiş hiçbir şeye ve henüz yerleşmemiş başka bir yerin noktasına binmiyorsa
  *   ad + pin; binmiyor yeri yoksa 12 pt nokta (adsız). Uzakta (`uzak`) yalnız en sevilenler ad dener; diğer her öneri nokta.
  * - Bölge adı (uzakta) yerleşmiş bir şeye binerse düşer (öneri değil).
- * - HİÇBİR ÖNERİ GİZLENMEZ: her öneri ya ad + pin ya da nokta olarak döner (KK3). Noktalar birbirine binebilir (12 pt, aynı
- *   konumda iki yer), adlara ve pinlere binmez.
+ * - HİÇBİR ÖNERİ GİZLENMEZ: her öneri ya ad + pin ya da nokta olarak döner (KK3). Noktalar adlara ve pinlere binmez; #1391:
+ *   uzakta değilken 20 pt içinde yer varsa başka bir noktaya da binmez (Mudurnu). Yer yoksa ya da uzaktaysa noktalar birbirine
+ *   binebilir (aynı konumda değil).
  * v40 olmayan pinler (konum, dokunulan Google yeri) olduğu gibi geçer. `olcek` yoksa (bölge henüz bilinmiyor) öneriler nokta.
  * - #1323 `ekran` (görünen alanın batı / doğu boylamı ve haritanın eni, px): dairesi ekranda olan pinin adı ekranın kenarından
  *   taşmaz. Öneri: sağa sığmayan ad sola döner, sola da sığmazsa yer noktaya iner. Otel / listende (hiç nokta olmaz): ekrana
@@ -365,8 +366,11 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
       const k = kaydir(ilk, d[0], d[1]);
       return !yerelYazi.some((y) => cakisir(k, y)) && !noktalar.yakinVar(n, d[0], d[1]);
     };
+    // #1391: uzakta değilken (bölge, şehir) önce başka bir noktaya da binmeyen kayma (kanvas `Harita_v39`: "hiçbir zoomda üst
+    // üste binmez"; Mudurnu). 20 pt içinde yoksa ya da uzaktaysa (il görünümü, her öneri nokta) eski kural: aynı konumda değil (3 pt).
+    const ayrik = (d: readonly [number, number]) => serbest(d) && !noktalar.yakinVar(n, d[0], d[1], V40.nokta);
     // #1326: 20 pt'de yer yoksa yalnız zorunlu kutunun altındaki nokta için 32 pt ve kenara iğneleme.
-    const [dx, dy] = NOKTA_KAYMALARI.find(serbest) ?? zorunluKayma(n, ilk, serbest, yerelYazi, zorunluKutular, yaziGovde, noktalar);
+    const [dx, dy] = (o.uzak ? undefined : NOKTA_KAYMALARI.find(ayrik)) ?? NOKTA_KAYMALARI.find(serbest) ?? zorunluKayma(n, ilk, serbest, yerelYazi, zorunluKutular, yaziGovde, noktalar);
     const ham = noktaya(p);
     const nokta = dx || dy ? { ...ham, konum: { lat: ham.konum.lat - dy / pxLat, lng: ham.konum.lng + dx / pxLng } } : ham;
     yerlesen.push(v40GovdeKutusu(nokta, n.x + dx, n.y + dy));
@@ -568,14 +572,15 @@ class NoktaIzgarasi {
     if (h) h.push(m);
     else this.hucreler.set(a, [m]);
   }
-  /** `n` + (dx, dy) kaymasındaki nokta yerleşmiş bir noktaya 3 pt'den yakın mı. */
-  yakinVar(n: { x: number; y: number }, dx: number, dy: number): boolean {
+  /** `n` + (dx, dy) kaymasındaki nokta yerleşmiş bir noktaya `esik` pt'den (varsayılan 3) yakın mı. */
+  yakinVar(n: { x: number; y: number }, dx: number, dy: number, esik = 3): boolean {
     const hx = Math.floor((n.x + dx) / 3);
     const hy = Math.floor((n.y + dy) / 3);
-    for (let i = hx - 1; i <= hx + 1; i += 1) {
-      for (let j = hy - 1; j <= hy + 1; j += 1) {
+    const r = Math.ceil(esik / 3);
+    for (let i = hx - r; i <= hx + r; i += 1) {
+      for (let j = hy - r; j <= hy + r; j += 1) {
         const h = this.hucreler.get(NoktaIzgarasi.anahtar(i, j));
-        if (h && h.some((m) => Math.hypot(m.x - n.x - dx, m.y - n.y - dy) < 3)) return true;
+        if (h && h.some((m) => Math.hypot(m.x - n.x - dx, m.y - n.y - dy) < esik)) return true;
       }
     }
     return false;
