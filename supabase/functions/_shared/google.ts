@@ -486,8 +486,8 @@ export async function yakinAra(secenek: YakinSecenek): Promise<YakinYer[]> {
       return await yakinAraBir(secenek, d.birincil, d.haric);
     } catch (e) {
       if (i === denemeler.length - 1 || !(e instanceof GoogleHatasi) || e.durum !== 400 || !/type/i.test(e.message)) throw e;
-      // #1400 / #1390 KK-ek: loga yalnız etiket ve hata türü; Google'ın hata metni girmez.
-      console.error('places-nearby tip listesi reddedildi', d.birincil ? 'includedPrimaryTypes' : 'excludedPrimaryTypes', hataTuru(e));
+      // #1400 / #1390 KK-ek: loga yalnız etiket, hata türü ve HTTP durumu; Google'ın hata metni girmez.
+      console.error('places-nearby tip listesi reddedildi', d.birincil ? 'includedPrimaryTypes' : 'excludedPrimaryTypes', hataTuru(e), e.durum);
       if (secenek.yenidenDenemeIzni && !(await secenek.yenidenDenemeIzni())) throw e;
     }
   }

@@ -220,10 +220,13 @@ describe('#1390 KK2: bulunamayan kimlik oturum boyunca yeniden istenmez', () => 
     expect(cagrilar).toEqual([]);
     o.yaz([yer('yok2', 'pro')], 'pro', ['yok2']);
     expect(Object.keys(await o.getirHepsi(['yok2']))).toEqual(['yok2']);
+    // Kimlik kümeden çıktı: eksik grup (saat) yeniden istenir.
+    await o.getirHepsi(['yok2'], ['saat']);
+    expect(cagrilar).toEqual([['yok2']]);
     o.yaz([null], 'pro', ['yok3']);
     o.temizle();
     await o.getirHepsi(['yok3']);
-    expect(cagrilar).toEqual([['yok3']]);
+    expect(cagrilar).toEqual([['yok2'], ['yok3']]);
   });
 
   it('hata (ağ, 502) bulunamadı sayılmaz: sonraki çağrı yeniden ister', async () => {
