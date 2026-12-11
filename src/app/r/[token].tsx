@@ -13,7 +13,7 @@ import { appleIleGiris, appleKullanilabilir, girisHataAnahtari, googleIleGiris, 
 import { davetAdimi } from '@/features/davet/katilim';
 import { davetiyeKartiModeli } from '@/features/davet/davetiyeKarti';
 import { DAVET_KANALI, bekleyenDavetiSil, bekleyenDavetiYaz, useDavetKarsilandi, useDavetOzeti, useDavetleKatil } from '@/features/davet/sorgular';
-import { olayYaz } from '@/features/icerik/sorgular';
+import { olayYaz } from '@/features/icerik/olay';
 import { useProfil } from '@/features/profil/sorgular';
 import { t } from '@/i18n';
 import { acilisKarariniKapat } from '@/lib/acilis';

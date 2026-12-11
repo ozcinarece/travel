@@ -40,6 +40,8 @@ const mockHataBildir = jest.fn();
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined, hataBildir: (...a: unknown[]) => mockHataBildir(...a) }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben', is_anonymous: false } }, hazir: true, hesapli: true }) }));
 jest.mock('@/features/icerik/geziRota', () => ({ GEZI_ROTA_TAZE_MS: 1000, geziRotaAnahtari: (g: { id: string }) => ['gezi-rota', g.id], gunRotasiniGetir: async () => [] }));
+// #1378: davet girişi `olayYaz`'ı `icerik/olay.ts`'ten alır.
+jest.mock('@/features/icerik/olay', () => ({ olayYaz: (...a: unknown[]) => mockOlay(...a) }));
 jest.mock('@/features/icerik/sorgular', () => ({
   useSehirler: () => ({ data: [mockDb.sehir] }),
   useGezi: () => ({ data: undefined }),

@@ -4,6 +4,8 @@
 // `rotayiHesapla()` ile aynı olduğunu doğrular. Kare başına çalışan tek iş `pencereDizileri` (UI iş parçacığında, worklet) ve o
 // da yalnız birkaç toplama yapar.
 
+import { ACILIS_SURE } from './acilisSuresi';
+
 /** Logo koordinatları (viewBox `0 0 80 48`); son kare bugünkü `Logo` ile birebir. */
 export const LOGO_KUTUSU = { genislik: 80, yukseklik: 48 } as const;
 
@@ -19,8 +21,8 @@ export const ROTA_YOLU = GIRIS_YOLU + GULUCUK_YOLU;
 
 /** V1 parametreleri (issue #931 "Parametreler (V1)"). Süreler ms, uzunluklar viewBox birimi. */
 export const ACILIS = {
-  /** Çizimin süresi; doğrusal. */
-  sure: 2050,
+  /** Çizimin süresi; doğrusal (`acilisSuresi.ts`). */
+  sure: ACILIS_SURE,
   /** Maske penceresinin uzunluğu. */
   pencere: 75,
   /** Kesik deseni: 7 dolu, 4,5 boş (bugünkü `Logo`). */

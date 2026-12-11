@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import { durakTuru } from '@/features/icerik/ilOnerileri';
+import { durakTuru } from '@/features/icerik/durakTuru';
 import { hafifOnbellek } from '@/features/yerler/api';
 import { HAFIF_OMUR_MS } from '@/features/yerler/hafifOnbellek';
 import { t } from '@/i18n';

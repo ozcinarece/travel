@@ -11,6 +11,7 @@ import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, AppState } from 'react-native';
 
 import { t } from '@/i18n';
+import { donustaAyarla } from '@/lib/donusPenceresi';
 
 /** Çevrimdışıyken yeniden deneme aralığı. */
 export const YOKLAMA_MS = 20_000;
@@ -129,6 +130,7 @@ export function baglantiyiIzle(qc: QueryClient, secenek: { yoklamaMs?: number; d
   let donus: ReturnType<typeof setTimeout> | null = null;
   const donusuBirak = () => {
     basari = 0;
+    donustaAyarla(false);
     if (donus) clearTimeout(donus);
     donus = null;
   };
@@ -149,6 +151,7 @@ export function baglantiyiIzle(qc: QueryClient, secenek: { yoklamaMs?: number; d
       yoklamayiAyarla();
     } else if (a.type === 'success' && !a.manual && cevrimdisi) {
       basari += 1;
+      donustaAyarla(true);
       if (basari >= DONUS_BASARI) cevrimiciOl();
       else if (!donus) donus = setTimeout(cevrimiciOl, donusMs);
     }
@@ -171,4 +174,5 @@ export function baglantiyiIzle(qc: QueryClient, secenek: { yoklamaMs?: number; d
 /** Testler için: durumu sıfırla. */
 export function baglantiyiSifirla(): void {
   ayarla(false);
+  donustaAyarla(false);
 }

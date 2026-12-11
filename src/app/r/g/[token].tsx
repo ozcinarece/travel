@@ -8,7 +8,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { AgHatasi, AliciGovdesi, AliciYukleniyor, KapaliEkran } from '@/components/paylasim/AliciEkrani';
-import { olayYaz } from '@/features/icerik/sorgular';
+import { olayYaz } from '@/features/icerik/olay';
 import {
   bekleyenPaylasimiSil,
   bekleyenPaylasimiYaz,

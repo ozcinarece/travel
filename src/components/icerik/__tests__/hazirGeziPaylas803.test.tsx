@@ -55,6 +55,8 @@ const GEZI = {
   gezi_gunleri: [{ id: 'G1', sira: 1, baslik: null, gezi_duraklari: [{ id: 'd1', sira: 1, place_id: 'p1', ad: 'Atlıhan', kategori: 'museum', sure_dk: 45, lat: 39.7, lng: 30.5 }] }],
 };
 const mockOlay = jest.fn();
+// #1378: davet girişi `olayYaz`'ı `icerik/olay.ts`'ten alır.
+jest.mock('@/features/icerik/olay', () => ({ olayYaz: (...a: unknown[]) => mockOlay(...a) }));
 jest.mock('@/features/icerik/sorgular', () => ({
   useGezi: () => ({ data: GEZI, isPending: false, isError: false }),
   useGeziAlinma: () => ({ data: 0 }),

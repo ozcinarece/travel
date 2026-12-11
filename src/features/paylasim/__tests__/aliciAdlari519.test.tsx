@@ -44,6 +44,8 @@ jest.mock('@/lib/oturum', () => ({ useOturum: () => mockOturum }));
 jest.mock('@/lib/acilis', () => ({ acilisKarariniKapat: jest.fn() }));
 jest.mock('@/components/seyahatler/SeyahatKapagi', () => ({ SeyahatKapagi: () => null }));
 jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
+// #1378: davet girişi `olayYaz`'ı `icerik/olay.ts`'ten alır.
+jest.mock('@/features/icerik/olay', () => ({ olayYaz: jest.fn() }));
 jest.mock('@/features/icerik/sorgular', () => ({ olayYaz: jest.fn() }));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },

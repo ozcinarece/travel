@@ -18,6 +18,8 @@ const mockRpc = jest.fn((ad: string) => {
   });
 });
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: (ad: string) => mockRpc(ad) } }));
+// #1378: davet girişi `olayYaz`'ı `icerik/olay.ts`'ten alır.
+jest.mock('@/features/icerik/olay', () => ({ olayYaz: () => undefined }));
 jest.mock('@/features/icerik/sorgular', () => ({ olayYaz: () => undefined }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } } }) }));
 // Profil onayı daha önce verildi: "Davetiyeyi gönder" doğrudan paylaşıma gider.

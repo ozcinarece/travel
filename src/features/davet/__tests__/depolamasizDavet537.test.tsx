@@ -40,6 +40,8 @@ const mockGetSession = jest.fn();
 jest.mock('@/lib/supabase', () => ({ supabase: { auth: { getSession: () => mockGetSession() } }, oturumKalici: false }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ hazir: true, hesapli: false }) }));
 jest.mock('@/lib/acilis', () => ({ acilisKarariniKapat: jest.fn() }));
+// #1378: davet girişi `olayYaz`'ı `icerik/olay.ts`'ten alır.
+jest.mock('@/features/icerik/olay', () => ({ olayYaz: jest.fn() }));
 jest.mock('@/features/icerik/sorgular', () => ({ olayYaz: jest.fn() }));
 jest.mock('@/features/profil/sorgular', () => ({ useProfil: () => ({ data: null, isPending: false }) }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({ token: 'B'.repeat(24) }) }));

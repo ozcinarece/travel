@@ -5,9 +5,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { aramaMerkezi } from '@/lib/konum';
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
-import type { Gezi, GeziDetay, Kaydedilen, KaydedilenTuru, OlayTuru, Sehir, SehirRehberi, Yer } from '@/lib/tipler';
+import type { Gezi, GeziDetay, Kaydedilen, KaydedilenTuru, Sehir, SehirRehberi, Yer } from '@/lib/tipler';
 
-import { ilkPlanEki } from '../olcum/ilkAcilis';
 import { fonksiyonHatasi, otomatikTamamla, yeniOturumJetonu } from '../yerler/api';
 import { GEZI_GUNLERI_GOMME } from './gommeler';
 import { geziYayinda, sehirGommesi, sehirYayinda, useYayinSuzgeci, yayinAnahtari, yerYayinda } from './yayin';
@@ -239,18 +238,8 @@ export function useKaydet() {
   });
 }
 
-/**
- * Analitik olayı (sessiz; hata yutulur). #795 KK1: kullanıcının ilk `plan_kuruldu` olayına cihazın ilk açılışından geçen süre
- * (`meta.ilk_acilistan_sn`) eklenir; sonrakilere eklenmez (`ilkPlanEki`).
- */
-export async function olayYaz(tur: OlayTuru, hedef_id: string | null, meta?: Record<string, unknown>) {
-  try {
-    const ek = tur === 'plan_kuruldu' ? await ilkPlanEki() : null;
-    await supabase.from('olaylar').insert({ tur, hedef_id, meta: ek ? { ...meta, ...ek } : (meta ?? null) });
-  } catch {
-    // analitik akışı kullanıcıyı durdurmaz
-  }
-}
+// #1378: davet paketi için ayrı modülde; mevcut içe aktarmalar buradan sürer.
+export { olayYaz } from './olay';
 
 /** #100 A: kalp bırakılan geziler (kimlik listesiyle; yayınlı olmayan düşer). */
 export function useGezilerIle(ids: string[], { oncekiniTut = false }: { oncekiniTut?: boolean } = {}) {

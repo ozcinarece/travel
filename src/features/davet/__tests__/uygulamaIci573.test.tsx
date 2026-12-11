@@ -28,6 +28,8 @@ const mockRpc = jest.fn<(ad: string, args?: unknown) => Promise<{ data: unknown;
 const mockOlay = jest.fn();
 const mockPush = jest.fn();
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: (ad: string, args?: unknown) => mockRpc(ad, args), from: () => ({}) } }));
+// #1378: davet girişi `olayYaz`'ı `icerik/olay.ts`'ten alır.
+jest.mock('@/features/icerik/olay', () => ({ olayYaz: (...a: unknown[]) => mockOlay(...a) }));
 jest.mock('@/features/icerik/sorgular', () => ({ olayYaz: (...a: unknown[]) => mockOlay(...a) }));
 // #607 KK8: oturumdaki kullanıcı testte değiştirilebilir.
 let mockKullanici = 'ben';

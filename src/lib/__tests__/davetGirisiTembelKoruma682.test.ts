@@ -150,9 +150,9 @@ function davetAgaci(girisler: string[] = dosyalar(GIRIS)): { dosyalar: Set<strin
  */
 const INCELENMIS: Record<string, { gerekce: string; adet: Record<string, number> }> = {
   'src/features/profil/sorgular.ts': {
-    // `avatarYukle`: önce `upload` (Promise, modülü indirir), sonra `getPublicUrl` (modül inmiş). `hesabiSil`: `remove` (Promise).
-    gerekce: 'profil fotoğrafı yükleme ve hesap silme; yalnız Promise dönen yöntemler, getPublicUrl yüklemeden sonra',
-    adet: { '.storage kullanımı': 3, 'getPublicUrl kullanımı': 1 },
+    // `hesabiSil`: `remove` (Promise). #1378: fotoğraf yükleme (`upload`, `getPublicUrl`) `profil/foto.ts`'e taşındı, davet ağacında değil.
+    gerekce: 'hesap silme; yalnız Promise dönen yöntem',
+    adet: { '.storage kullanımı': 1 },
   },
 };
 

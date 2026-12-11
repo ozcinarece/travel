@@ -109,6 +109,8 @@ jest.mock('@/components/icerik/GeziAl', () => {
   };
 });
 jest.mock('@/components/icerik/HazirGeziHaritasi', () => ({ HazirGeziHaritasi: () => null, KalpDugmesi: () => null }));
+// #1378: davet girişi `olayYaz`'ı `icerik/olay.ts`'ten alır.
+jest.mock('@/features/icerik/olay', () => ({ olayYaz: () => undefined }));
 jest.mock('@/features/icerik/sorgular', () => ({
   useGezi: () => ({ data: mockGezi, isPending: false, isError: false }),
   useGeziAlinma: () => ({ data: 0 }),

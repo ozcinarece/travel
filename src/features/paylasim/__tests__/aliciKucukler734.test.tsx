@@ -32,6 +32,8 @@ jest.mock('@/lib/erkenOzet', () => ({ erkenOzetiAl: async () => mockErken }));
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(), setItem: jest.fn(), removeItem: jest.fn() }));
 jest.mock('@/components/seyahatler/SeyahatKapagi', () => ({ SeyahatKapagi: () => null }));
 jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
+// #1378: davet girişi `olayYaz`'ı `icerik/olay.ts`'ten alır.
+jest.mock('@/features/icerik/olay', () => ({ olayYaz: jest.fn() }));
 jest.mock('@/features/icerik/sorgular', () => ({ olayYaz: jest.fn() }));
 
 const TOKEN = 'A'.repeat(24);
