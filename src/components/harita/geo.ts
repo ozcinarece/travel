@@ -1020,6 +1020,29 @@ const dunyaY = (lat: number) => {
 const enlem = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 
 /**
+ * #1374: sığdırma `enCokZoom`'u aşacaksa noktaların sınır kutusu, ortası yerinde, o zoomda sığdırma alanını dolduracak kadar
+ * büyütülür (iki köşe döner); aşmayacaksa noktalar aynen. Web ve native aynı kutuyu `fitBounds` / `fitToCoordinates`'e verir.
+ * `olcu` ve `kenar` sığdırmanın ölçüsü ve payları (px); haritanın gerçek alanı bundan dar olursa (native dolgusu) zoom yalnız
+ * daha düşük çıkar, tavanı yine aşmaz. Bütün noktalar aynı yerdeyse de kutu büyür (sıfır genişlikli kutu en yakın zooma atlardı).
+ */
+export function zoomTavaniNoktalari(noktalar: readonly Konum[], olcu: { genislik: number; yukseklik: number }, kenar: { top: number; bottom: number; left: number; right: number }, enCokZoom: number): Konum[] {
+  if (noktalar.length === 0) return [];
+  const xs = noktalar.map((n) => dunyaX(n.lng));
+  const ys = noktalar.map((n) => dunyaY(n.lat));
+  const [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const olcek = 256 * 2 ** enCokZoom;
+  const en = Math.max(1, olcu.genislik - kenar.left - kenar.right) / olcek;
+  const boy = Math.max(1, olcu.yukseklik - kenar.top - kenar.bottom) / olcek;
+  // Bir eksen bile tavandaki alanı dolduruyorsa sığdırma zoomu tavanı aşmaz.
+  if (x2 - x1 >= en || y2 - y1 >= boy) return [...noktalar];
+  const [mx, my] = [(x1 + x2) / 2, (y1 + y2) / 2];
+  return [
+    { lat: enlem(my + boy / 2), lng: (mx - en / 2) * 360 - 180 },
+    { lat: enlem(my - boy / 2), lng: (mx + en / 2) * 360 - 180 },
+  ];
+}
+
+/**
  * #955 KK4: `fitBounds`'un hesapladığı kamera (Web Mercator, 256 px karo), animasyonsuz `moveCamera` için. Kenar boşlukları (px)
  * noktaların sığacağı alanı daraltır; üst/alt farklıysa merkez o kadar kayar.
  * Zoom: varsayılan tam sayı (kesirli zoomu kapalı Maps JS'in `fitBounds`'u gibi, aşağı yuvarlanır). `kesirli`: yuvarlanmaz —

@@ -163,8 +163,9 @@ export type HaritaOdagi = {
  * gün seçici, altta harita dolgusunun (panel) üstüne ek pay. Yeni nesne = yeni sığdırma.
  * #1323: `sol` / `sag` yan kenar boşlukları (px); verilmezse `YAN_KENAR` (48). Yer ekle'de bölge kadrajı iki yana da sabit pay verir
  * (`bolgeKadrajYanPayi`: en büyük daire + 16; ada bağlı değil). Kenardaki adı yerleşim ekrana sığdırır (`v40Yerlesim` `ekran`).
+ * #1374: `enCokZoom` verilirse sığdırma bu zoomu aşmaz (web ve native; `zoomTavaniNoktalari`). Yer ekle'nin bölge kadrajı 15 verir.
  */
-export type HaritaSigdirma = { noktalar: Konum[]; ust: number; alt: number; sol?: number; sag?: number };
+export type HaritaSigdirma = { noktalar: Konum[]; ust: number; alt: number; sol?: number; sag?: number; enCokZoom?: number };
 
 /** #55 §A5: sığdırmada yanlardaki varsayılan kenar boşluğu (px). */
 export const YAN_KENAR = 48;

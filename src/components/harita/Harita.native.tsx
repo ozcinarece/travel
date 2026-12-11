@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PixelRatio, StyleSheet, View, useWindowDimensions, type ImageRequireSource } from 'react-native';
 import MapView, { Circle, Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
-import { bolgeHesapla, enYakinPin, kuyrukNoktasiMi, kuyrukSahibi, kuyrukSahibiId, noktaninAltindakiHap, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, enYakinPin, kuyrukNoktasiMi, kuyrukSahibi, kuyrukSahibiId, noktaninAltindakiHap, etiketBolgesi, bacakHapCapasi, gizliEtiketler, haritaDolgusu, isaretciImzasi, izlemeGerekli, kaydirmaMi, elleMi, pinCapasi, pinZ, poiAdi, seciliKareMi, v18Capasi, zoomaGorePinler, zoomDelta, zoomTavaniNoktalari } from './geo';
 import { yanPaylari } from './cekirdek/kamera';
 import { googleYerleriAcik, haritaStili } from './haritaStili';
 
@@ -110,7 +110,7 @@ export function Harita({
     ref.current?.animateToRegion({ latitude: odak.konum.lat, longitude: odak.konum.lng, latitudeDelta: odak.delta?.lat ?? d, longitudeDelta: odak.delta?.lng ?? d }, kameraSuresi(hareketiAzaltMi()));
   }, [odak, hazir]);
 
-  const sigdirKamera = (noktalar: Konum[], kenar: { top: number; right: number; bottom: number; left: number }) => {
+  const sigdirKamera = (noktalar: Konum[], kenar: { top: number; right: number; bottom: number; left: number }, enCokZoom?: number) => {
     if (noktalar.length === 1) {
       const d = zoomDelta(15);
       ref.current?.animateToRegion({ latitude: noktalar[0].lat, longitude: noktalar[0].lng, latitudeDelta: d, longitudeDelta: d }, kameraSuresi(hareketiAzaltMi()));
@@ -119,8 +119,11 @@ export function Harita({
     // #1330 KK3: `edgePadding` her platformda dp (pt) verilir, PixelRatio ile çevrilmez. Android'de kütüphane kendisi çevirir
     // (react-native-maps 1.27.2, Android `MapView.java` `appendMapPadding`: değer `getDisplayMetrics().density` ile çarpılır;
     // JS `createFabricMap.tsx` ve `MapView.tsx` `fitToCoordinates` değeri aynen geçirir). Burada çevirmek payı iki kez çarpardı.
+    // #1374: zoom tavanı (bölge kadrajında 15; web ile aynı kutu). Ölçü ekranın tamamı: harita dolgusu alanı yalnız daraltır,
+    // `fitToCoordinates` o zaman daha düşük zooma sığar (tavan aşılmaz).
+    const kutu = enCokZoom === undefined ? noktalar : zoomTavaniNoktalari(noktalar, { genislik: ekran.width, yukseklik: ekran.height }, kenar, enCokZoom);
     ref.current?.fitToCoordinates(
-      noktalar.map((n) => ({ latitude: n.lat, longitude: n.lng })),
+      kutu.map((n) => ({ latitude: n.lat, longitude: n.lng })),
       // #908 KK9: kadraja sığdırma da "Hareketi azalt" açıkken anında (süre Google'ın; animateToRegion gibi ~300 ms değil).
       { edgePadding: kenar, animated: !hareketiAzaltMi() },
     );
@@ -131,7 +134,7 @@ export function Harita({
     // #1323: yan paylar istekten (Yer ekle bölge kadrajında `bolgeKadrajYanPayi`: en büyük daire + 16, ada bağlı değil); verilmezse
     // 48. Dar ekranda web ile aynı kuralla kısılır (`yanPaylari`; native harita ekran genişliğinde).
     const { sol, sag } = yanPaylari(sigdir, ekran.width);
-    sigdirKamera(sigdir.noktalar, { top: sigdir.ust, right: sag, bottom: sigdir.alt, left: sol });
+    sigdirKamera(sigdir.noktalar, { top: sigdir.ust, right: sag, bottom: sigdir.alt, left: sol }, sigdir.enCokZoom);
     // Yalnız yeni istek ya da harita hazır olunca (ekran döndürülünce yeniden sığdırılmaz).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sigdir, hazir]);

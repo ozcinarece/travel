@@ -7,7 +7,7 @@ import { renk } from '@/theme';
 import { hareketiAzaltMi } from '@/ui/hareketTemel';
 
 import { seciliGorunum } from './cekirdek/pinler';
-import { bolgeHesapla, kuyrukSahibiId, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, elleMi, pinCapasi, pinZ, sigdirmaKamerasi, TEK_NOKTA_ZOOM, v18Capasi, zoomaGorePinler, zoomDelta } from './geo';
+import { bolgeHesapla, kuyrukSahibiId, detayGoster, etiketBolgesi, bacakHapCapasi, gizliEtiketler, kaydirmaMi, elleMi, pinCapasi, pinZ, sigdirmaKamerasi, TEK_NOKTA_ZOOM, v18Capasi, zoomaGorePinler, zoomDelta, zoomTavaniNoktalari } from './geo';
 import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { webMapId } from './haritaStili';
@@ -224,16 +224,18 @@ function SigdirGit({ sigdir, alt, olculdu, odak, elle, programli }: { sigdir?: H
         harita.panTo(merkez);
         harita.setZoom(TEK_NOKTA_ZOOM);
       }
-    } else if (azalt) {
-      const k = sigdirmaKamerasi(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: h }, { top: sigdir.ust, bottom: altKenar, left: sol, right: sag }, { kesirli: KESIRLI_ZOOM });
-      harita.moveCamera({ center: k.merkez, zoom: k.zoom });
     } else {
-      const lat = sigdir.noktalar.map((n) => n.lat);
-      const lng = sigdir.noktalar.map((n) => n.lng);
-      harita.fitBounds(
-        { south: Math.min(...lat), north: Math.max(...lat), west: Math.min(...lng), east: Math.max(...lng) },
-        { top: sigdir.ust, bottom: altKenar, left: sol, right: sag },
-      );
+      const kenar = { top: sigdir.ust, bottom: altKenar, left: sol, right: sag };
+      // #1374: zoom tavanı (bölge kadrajında 15): kutu tavandaki alana büyütülür, iki yol da aynı kutuya sığar.
+      const noktalar = sigdir.enCokZoom === undefined ? sigdir.noktalar : zoomTavaniNoktalari(sigdir.noktalar, { genislik: kap.clientWidth, yukseklik: h }, kenar, sigdir.enCokZoom);
+      if (azalt) {
+        const k = sigdirmaKamerasi(noktalar, { genislik: kap.clientWidth, yukseklik: h }, kenar, { kesirli: KESIRLI_ZOOM });
+        harita.moveCamera({ center: k.merkez, zoom: k.zoom });
+      } else {
+        const lat = noktalar.map((n) => n.lat);
+        const lng = noktalar.map((n) => n.lng);
+        harita.fitBounds({ south: Math.min(...lat), north: Math.max(...lat), west: Math.min(...lng), east: Math.max(...lng) }, kenar);
+      }
     }
     // Kamera yerine oturunca (animasyon bitti) bu istek tamamlanmış sayılır; sonraki pay değişimleri yeniden sığdırmaz.
     // #1269 KK2: pay henüz ölçülmediyse (tahmini) gelen `idle` (ilk karo yüklemesi) sayılmaz; ölçüm gelince bir kez yeniden sığdırılır.

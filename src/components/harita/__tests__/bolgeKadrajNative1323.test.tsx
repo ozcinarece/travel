@@ -4,12 +4,13 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, render } from '@testing-library/react-native';
 
 import { Harita } from '../Harita.native';
+import { sigdirmaKamerasi } from '../geo';
 import type { HaritaSigdirma, Konum } from '../tipler';
 
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('../pinOnYukleme', () => ({ usePinGorselleri: () => true }));
-const mockNative: { hazir?: () => void; sigdir: { edgePadding: Record<string, number> }[] } = { sigdir: [] };
+const mockNative: { hazir?: () => void; sigdir: { edgePadding: Record<string, number> }[]; koordinatlar: { latitude: number; longitude: number }[][] } = { sigdir: [], koordinatlar: [] };
 jest.mock('react-native-maps', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   const react = jest.requireActual<typeof import('react')>('react');
@@ -17,7 +18,10 @@ jest.mock('react-native-maps', () => {
     react.useImperativeHandle(ref, () => ({
       animateToRegion: () => undefined,
       animateCamera: () => undefined,
-      fitToCoordinates: (_c: unknown, o: { edgePadding: Record<string, number> }) => mockNative.sigdir.push(o),
+      fitToCoordinates: (c: { latitude: number; longitude: number }[], o: { edgePadding: Record<string, number> }) => {
+        mockNative.koordinatlar.push(c);
+        mockNative.sigdir.push(o);
+      },
       pointForCoordinate: async () => ({ x: 0, y: 0 }),
     }));
     mockNative.hazir = p.onMapReady;
@@ -42,6 +46,7 @@ function sigdir(k: HaritaSigdirma) {
 
 beforeEach(() => {
   mockNative.sigdir.length = 0;
+  mockNative.koordinatlar.length = 0;
   mockEn.deger = 390;
 });
 
@@ -57,5 +62,24 @@ describe('#1323 native sığdırma: yan paylar istekten', () => {
   it('dar ekranda web ile aynı kısma: ikisi birlikte enden 80 px yemez', () => {
     mockEn.deger = 260;
     expect(sigdir({ noktalar: NOKTALAR, ust: 144, alt: 16, sol: 162, sag: 162 })).toEqual({ top: 144, right: 90, bottom: 16, left: 90 });
+  });
+});
+
+describe('#1374 native sığdırma: zoom tavanı (`enCokZoom`)', () => {
+  const YAKIN: Konum[] = [
+    { lat: 40.4636, lng: 31.2072 },
+    { lat: 40.4638, lng: 31.2075 },
+  ];
+  const zoomu = (c: { latitude: number; longitude: number }[], p: Record<string, number>) =>
+    sigdirmaKamerasi(c.map((n) => ({ lat: n.latitude, lng: n.longitude })), { genislik: 390, yukseklik: 844 }, { top: p.top, bottom: p.bottom, left: p.left, right: p.right }, { kesirli: true }).zoom;
+
+  it('iki yakın yer: fitToCoordinates kutusu tavandaki alana büyür, zoom en çok 15', () => {
+    const p = sigdir({ noktalar: YAKIN, ust: 144, alt: 16, enCokZoom: 15 })!;
+    expect(zoomu(mockNative.koordinatlar.at(-1)!, p)).toBeLessThanOrEqual(15 + 1e-9);
+  });
+
+  it('tavan verilmezse noktalar aynen (öbür haritalar eskisi gibi)', () => {
+    sigdir({ noktalar: YAKIN, ust: 144, alt: 16 });
+    expect(mockNative.koordinatlar.at(-1)).toEqual(YAKIN.map((n) => ({ latitude: n.lat, longitude: n.lng })));
   });
 });
