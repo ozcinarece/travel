@@ -305,7 +305,8 @@ export function useMekanOzeti(placeId: string | undefined) {
     queryFn: async () => {
       const y = (await hafifYerler([placeId!], { foto: true, ozet: true }))[0] ?? null;
       // #172: aynı cevap ad, puan ve fotoğrafı da taşır — ortak önbelleğe yazılır (aynı kimlik ayrıca istenmez).
-      if (y) hafifOnbellek.yaz([y], 'foto', [placeId!]);
+      // #1414 KK3: null (Google kimliği tanımıyor) da yazılır; kimlik oturum boyunca "bulunamadı" kümesine girer (#1390 KK2).
+      hafifOnbellek.yaz([y], 'foto', [placeId!]);
       return y;
     },
   });

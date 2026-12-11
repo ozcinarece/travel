@@ -110,8 +110,8 @@ Deno.test('KK4: hata logu yalnız etiket, tür ve durum; place_id ve Google metn
   const r1 = await sahte(durumlu404, () => yenilemeAdimi(sahteRpc().rpc, GIZLI, bosSonuc()));
   const r2 = await sahte(sunucu, () => icerikKonumu(GIZLI));
   const r3 = await sahte('ag', () => yenilemeAdimi(sahteRpc().rpc, GIZLI, bosSonuc()));
-  esit(r1.loglar, [['places-yenile: google', 'Error', 404]], 'places-yenile logu');
-  esit(r2.loglar, [['icerik-google konum', 'Error', 503]], 'icerik-google logu');
+  esit(r1.loglar, [['places-yenile: google', 'GoogleHatasi', 404]], 'places-yenile logu');
+  esit(r2.loglar, [['icerik-google konum', 'GoogleHatasi', 503]], 'icerik-google logu');
   esit(r3.loglar, [['places-yenile: google', 'TypeError', 'ag']], 'ağ logu');
   for (const l of [r1, r2, r3].flatMap((r) => r.loglar)) if (JSON.stringify(l).includes('ChIJ')) throw new Error('logda gizli metin');
 });

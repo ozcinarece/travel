@@ -74,14 +74,22 @@ Deno.serve(
     let artArda = 0;
     let googleHatasi = 0;
     if (sigma.il_atlanan) console.log(`places-yenile: aylık sınıra yakın, ${sigma.il_atlanan} il önerisi bu tur atlandı`);
-    for (const placeId of sigma.idler) {
-      if (artArda >= ART_ARDA_HATA) break;
-      // #1407 KK2: koordinat yalnız 404 + NOT_FOUND'da boşaltılır; başka her hata sonraki koşuda yeniden denenir.
-      const adim = await yenilemeAdimi((ad, arg) => servis.rpc(ad, arg), placeId, sonuc);
-      artArda = adim.artArda === 'sifirla' ? 0 : artArda + 1;
-      if (adim.google) googleHatasi += 1;
+    // #1414 KK-ek1: adımdaki bir RPC fırlatsa (reddedilen söz) da tur `bitir`e bağlı: 30 gün boşaltması atlanmaz. Hata
+    // `sayacli`ya gider (500, loga yalnız tür).
+    let tamamlandi = false;
+    try {
+      for (const placeId of sigma.idler) {
+        if (artArda >= ART_ARDA_HATA) break;
+        // #1407 KK2: koordinat yalnız 404 + NOT_FOUND'da boşaltılır; başka her hata sonraki koşuda yeniden denenir.
+        const adim = await yenilemeAdimi((ad, arg) => servis.rpc(ad, arg), placeId, sonuc);
+        artArda = adim.artArda === 'sifirla' ? 0 : artArda + 1;
+        if (adim.google) googleHatasi += 1;
+      }
+      tamamlandi = true;
+    } finally {
+      sonuc.kesildi = turKesildi({ artArda, googleHatasi, yenilenen: sonuc.yenilenen, bulunamadi: sonuc.bulunamadi });
+      if (!tamamlandi) await bitir(sonuc);
     }
-    sonuc.kesildi = turKesildi({ artArda, googleHatasi, yenilenen: sonuc.yenilenen, bulunamadi: sonuc.bulunamadi });
     return bitir(sonuc);
   }),
 );

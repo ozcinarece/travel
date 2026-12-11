@@ -23,7 +23,23 @@ export class GoogleHatasi extends Error {
     public googleDurumu?: string,
   ) {
     super(mesaj);
+    // #1414 KK-ek2: loglarda tür `Error` değil `GoogleHatasi` görünsün (`hataTuru`).
+    this.name = 'GoogleHatasi';
   }
+}
+
+/**
+ * #1414 KK1–KK2: Edge Function'ların `catch` logu. Loga yalnız etiket ve hata türü (`hataTuru`); `GoogleHatasi` ise ayrıca HTTP
+ * durumu ve varsa Google'ın kısa durum kodu (`NOT_FOUND` gibi). Hata metni (`e.message`: Google gövdesinin ilk 300 karakteri ya
+ * da JSON ayrıştırma hatasındaki cevap parçası) yazılmaz.
+ */
+export function hataLogu(etiket: string, e: unknown): void {
+  if (!(e instanceof GoogleHatasi)) {
+    console.error(etiket, hataTuru(e));
+    return;
+  }
+  if (e.googleDurumu) console.error(etiket, hataTuru(e), e.durum, e.googleDurumu);
+  else console.error(etiket, hataTuru(e), e.durum);
 }
 
 /** #1390 KK1: hata gövdesinden yalnız `error.status` (kısa sabit kod; Google içeriği değil). Okunamazsa undefined. */

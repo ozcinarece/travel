@@ -4,7 +4,7 @@
 // tutar (`src/features/yerler/hafifOnbellek.ts`). Her tekil kimlik bir Google isteğidir. Şehir modunda (sehir: true) puan yerine saat dilimi + ülke kodu döner.
 // #172 KK3: `puansiz: true` — puan / "şu an açık" göstermeyen çağrılar Pro maskeyle (Enterprise alanları yok); saatli
 // istekte yok sayılır (açılış saatleri zaten Enterprise). `saatler` + `foto`: saat ve fotoğraf tek istekte (≤ 12 kimlik).
-import { GoogleHatasi } from '../_shared/google.ts';
+import { GoogleHatasi, hataLogu } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { oturumAnahtari } from '../_shared/oturum.ts';
 import { sayacli } from '../_shared/sayac.ts';
@@ -52,10 +52,10 @@ Deno.serve(sayacli('places-light', async (istek) => {
     return json({ yerler });
   } catch (e) {
     if (e instanceof GoogleHatasi) {
-      console.error('places-light google', e.durum, e.message);
+      hataLogu('places-light google', e);
       return hata('mekan bilgisi şu an alınamıyor', 502);
     }
-    console.error('places-light', e);
+    hataLogu('places-light', e);
     return hata('sunucu hatası', 500);
   }
 }));

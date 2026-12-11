@@ -7,7 +7,7 @@
 // Üyelik: çağıranın JWT'siyle is_member(trip_id) RLS üzerinden doğrulanır.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { GoogleHatasi } from '../_shared/google.ts';
+import { GoogleHatasi, hataLogu } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { matrisPlani } from '../_shared/matrisPlani.ts';
 import { matrisSatirlari } from '../_shared/matrisSatirlari.ts';
@@ -104,12 +104,12 @@ Deno.serve(sayacli('route-matrix', async (istek) => {
     return json({ bacaklar: [...bilinen.values()] });
   } catch (e) {
     if (e instanceof GoogleHatasi) {
-      console.error('route-matrix google', e.durum, e.message);
+      hataLogu('route-matrix google', e);
       // Gelen (faturalanan) istek önbelleğe yazıldı. Kısmi veri varsa onu döndür; istemci eksik bacaklar için kestirim kullanır (KK10 iskelet).
       await onbellegeYaz();
       return json({ bacaklar: [...bilinen.values()], eksik: true });
     }
-    console.error('route-matrix', e);
+    hataLogu('route-matrix', e);
     // #255: ağ hatası ya da bozuk yanıt ikinci istekte olsa bile ilk isteğin faturalanmış sonucu kaybolmasın; tekrar denemede
     // Google'a yeniden gidilmez.
     await onbellegeYaz();

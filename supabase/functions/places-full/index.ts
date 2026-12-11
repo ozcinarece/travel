@@ -2,7 +2,7 @@
 // (places-reviews; yalnız Yorumlar sekmesinde). #321 KK1: cevap sunucuda tutulmaz (ne izolat belleğinde ne DB'de; PRD §7);
 // istemci yalnız bellekte tutar. Her çağrı bir Google isteğidir.
 // #316 KK2: arama seçimi `sessionToken` ile gelir — Google'a giden bu istek Autocomplete oturumunu kapatır (ayrı hafif Details yok).
-import { GoogleHatasi, tamDetay } from '../_shared/google.ts';
+import { GoogleHatasi, hataLogu, tamDetay } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { oturumAnahtari, tekOku } from '../_shared/oturum.ts';
 import { sayacli } from '../_shared/sayac.ts';
@@ -32,10 +32,10 @@ Deno.serve(sayacli('places-full', async (istek) => {
     return json({ yer: sonuc.deger });
   } catch (e) {
     if (e instanceof GoogleHatasi) {
-      console.error('places-full google', e.durum, e.message);
+      hataLogu('places-full google', e);
       return hata('mekan bilgisi şu an alınamıyor', 502);
     }
-    console.error('places-full', e);
+    hataLogu('places-full', e);
     return hata('sunucu hatası', 500);
   }
 }));

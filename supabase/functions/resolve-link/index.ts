@@ -2,7 +2,7 @@
 // Kısa link sunucuda takip edilir (istemciye yönlendirme zinciri gelmez), ardından
 // place_id → hafif Details; ad+koordinat → Text Search; yalnız koordinat → koordinat döner.
 // Booking / Instagram linkleri v2 (T8): 'desteklenmeyen_link'.
-import { GoogleHatasi, hafifDetay, metinAra, type HafifYer } from '../_shared/google.ts';
+import { GoogleHatasi, hafifDetay, hataLogu, metinAra, type HafifYer } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { googleMapsLinkiMi, haritaLinkiAyristir, kisaLinkMi } from '../_shared/mapsLink.ts';
 import { sayacli } from '../_shared/sayac.ts';
@@ -69,10 +69,10 @@ Deno.serve(sayacli('resolve-link', async (istek) => {
     return json({ hata: 'cozulemedi' }, 422);
   } catch (e) {
     if (e instanceof GoogleHatasi) {
-      console.error('resolve-link google', e.durum, e.message);
+      hataLogu('resolve-link google', e);
       return hata('mekan bilgisi şu an alınamıyor', 502);
     }
-    console.error('resolve-link', e);
+    hataLogu('resolve-link', e);
     return hata('sunucu hatası', 500);
   }
 }));
