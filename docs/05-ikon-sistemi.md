@@ -35,7 +35,7 @@ Diğer glifler: `tik` (`M5 12.5l4.5 4.5L19 7.5`, kalınlık +0,6) · `ev` · `ar
 | **Seçili / sıradaki durak** (#136) | 38 px | **köşeli kare (köşe 11), Mandalina dolgu, 3 px Gece kenar, Lacivert 15 px numara**; çapa merkez; tamamlandıysa Başarı dolgu + beyaz ✓. **#310:** gezi gününde sıradaki durak kart açık olsun olmasın bu görünümde, adı hiç gizlenmez |
 | Durak (seçili gün) | 30 px | **#136: köşeli kare (köşe 9)**, gün renginde dolu, 3 px beyaz kenar, sıra numarası 13 px / 800, beyaz (#310: her gün renginde ≥ 6:1) |
 | Diğer gün durağı | 20 px | gün renginde nokta, numarasız, %45 opak. **Dokununca** siyah hap: gün rengi nokta + "Cum 16 · Odunpazarı Evleri" + beyaz "Güne git" düğmesi; haritaya dokununca kapanır (kanvas `OtherDayRoute10`) |
-| Plan genel bakış durak noktası (#1373) | 24 pt | daire, gün rengi, 2 pt beyaz kenar, numarasız, gölge `0 1 3 rgba(14,20,48,.25)`, çapa merkez (`Plan_v13_Genel`) |
+| Plan genel bakış durak noktası (#1373) | 24 pt | daire, gün rengi, 2 pt beyaz kenar, numarasız, gölge `0 1px 3px rgba(14,20,48,.25)`, çapa merkez (`Plan_v13_Genel`) |
 | Tamamlandı | 28 px | `#16a06e` dolu + beyaz ✓ |
 | Otel | 28 px | Gece `#152a6b` yuvarlatılmış kare (r 8) + beyaz ev 16 px |
 | Ben (konum) | 22 px | **#310 (kanvas `Harita_GeziGunu`): Gece `#0e1430`** nokta 22 px, 3,5 px beyaz kenar; çevresinde 44 px Gece %14 hale (hale etiket engeli değil) |
