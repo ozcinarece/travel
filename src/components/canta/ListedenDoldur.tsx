@@ -74,6 +74,8 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
   const turDegistir = (e: string) => {
     const yeni = secilenTurler.includes(e) ? secilenTurler.filter((y) => y !== e) : [...secilenTurler, e];
     setSecilenTurler(yeni);
+    // #1367 KK1: tür değişince düşen dokunuş satırı kalkar; yalnız yeni bir düşen dokunuşta yeniden çıkar ve yeniden duyurulur.
+    setDustu(false);
     onTurDegistir(ETIKETLER.filter((x) => yeni.includes(x)));
   };
   const bos = esyalar !== null && uyanlar.length === 0;
@@ -230,8 +232,9 @@ export function ListedenDoldur({ geziAdi, esyalar, esyaHatasi, onTekrar, ozelKat
               {dustuMetni}
             </Text>
           ) : null}
-          {/* #1361 KK2: eşyalar eklenirken (`mesgul`) "Boş başla" gibi pasif; iki düğme aynı kuralı izler. */}
-          <TuruncuDugme metin={t('canta.doldur.cantayaGec')} onPress={bosBasla} pasif={turSecilmedi || mesgul} />
+          {/* #1361 KK2: eşyalar eklenirken (`mesgul`) "Boş başla" gibi basılamaz. #1367 KK2: bu bekleme görünür; "Ekle" düğmesi
+              gibi mevcut yükleniyor hali (ekran okuyucu "meşgul"). Tür seçili değilken pasif kalır, yükleniyor hali yok. */}
+          <TuruncuDugme metin={t('canta.doldur.cantayaGec')} onPress={bosBasla} pasif={turSecilmedi} mesgul={mesgul && !turSecilmedi} />
         </AltAlan>
       ) : (
         <AltAlan alt={26} bant={bant} olcum={olcum}>
