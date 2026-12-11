@@ -25,7 +25,7 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { NavigationContext } from 'expo-router/react-navigation';
 import * as WebBrowser from 'expo-web-browser';
-import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Keyboard, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions, type AccessibilityActionEvent, type FlatList } from 'react-native';
 import { GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedScrollHandler, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -62,7 +62,6 @@ import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
 import { digerAlani, digerAltMetni, digerAyracY, digerBaslikGorunur, digerEsigi, digerSatirlari, digerSekmesi } from '@/features/yerler/haritaV38';
 import { basliktaDokun, geriTusu33, klavyeAcilincaHal, komsuHal, tutamakErisimi, yukseklikler33, type SayfaHali33 } from '@/features/yerler/haritaV33';
 import { t } from '@/i18n';
-import { useCevrimdisi } from '@/lib/baglanti';
 import { useOlayDuyurusu, webCanliBolge } from '@/lib/duyuru';
 import { yonelmeEkli } from '@/lib/ek';
 import { erisimOdagi } from '@/lib/erisimOdagi';
@@ -70,10 +69,12 @@ import { yolTarifiHedefi } from '@/lib/konum';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { saatEkli, saatNoktali } from '@/lib/zaman';
 import { SURE } from '@/ui/hareket';
+import { GORUNMEZ } from '@/ui/Iskelet';
 import { anaV5, haritaV32, haritaV37, haritaV39, haritaV40, renk, ustAlanV40, yazi, yerEkleV18 } from '@/theme';
 
 import { DigerYerlerBolumu, type DigerDurumu } from './DigerYerler';
 import { useKayanKonum } from './kayanKonum';
+import { useDonusteCevrimdisi } from './donusPenceresi';
 import { KART_TAHMINI, kartTahmini, UcYukseklikliSayfa } from './UcYukseklikliSayfa';
 
 /** KK2: bölge / il kadrajının kenar payları (px) — yüzen üst alanın ve kısa sayfanın üstünde. */
@@ -170,6 +171,11 @@ type Props = {
    * "Açılıyor"). Native'de `useOlayDuyurusu`, web'de görünmez `aria-live` bölgesi; görsel bir şey çizilmez.
    */
   duyuru?: string | null;
+  /**
+   * #1366 KK2: verilirse duyuru metne değil bu olaya bağlı (ör. çözülen satırın kimliği): aynı metin başka satır için yeniden
+   * gelirse de duyurulur. Verilmezse metin değişimi olaydır.
+   */
+  duyuruOlayi?: unknown;
   /** Yer kartındaki "Ayrıntı"ya dokununca ya da kart yukarı çekilince mekan paneli (mevcut; #964 KK5). */
   onAc: (y: HaritaListeYeri) => void;
   /** Önerilerin dışındaki pinler (otel, arama sonucu) — pin biçimine göre. #964 KK4: listedeki yerler gizli. */
@@ -413,9 +419,15 @@ export function HaritaListe(p: Props) {
   const v40Ust = !!ustIslev && !!ilAdi;
   const [seciciAcik, setSeciciAcik] = useState(false);
 
+  // #1131 KK3: kart açılırken yapılan sığdırma. Harita alt dolgusu o sırada kartın tahmininden (`KART_TAHMINI`); kartın ilk ölçüsü
+  // bundan büyük gelirse kadraj bir kez yeniden sığar (alt kenardaki pinler kartın altında kalmasın). Her yeni sığdırma, pin
+  // dokunuşu ve kartın kapanması bekleyeni siler.
+  const kartSigdirmasi = useRef<HaritaSigdirma | null>(null);
   const sigdirAt = useCallback((noktalar: Konum[], yan?: { sol: number; sag: number }) => {
+    kartSigdirmasi.current = null;
     const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT, yan);
     if (k) setSigdirme(k);
+    return k;
   }, []);
 
   const hapBas = (id: string, noktalar: Konum[]) => {
@@ -611,6 +623,7 @@ export function HaritaListe(p: Props) {
   // yok; seçili pine yeniden dokunmak kartı açık tutar); kamera pini kartın üstüne kaydırır (zoom aynı). Satır seçili bölgede
   // değilse (komşu bölgenin pini) "Tüm {il}"e geçilir.
   const pinBas = (pinId: string) => {
+    kartSigdirmasi.current = null;
     // #909: Google yerinin kendi işaretine dokunmak kartı açık bırakır.
     if (googlePiniMi(pinId)) return;
     // #1285 KK9b: gri Google pini — listedeki "diğer yerler" satırına dokunmakla aynı yol (küçük yer kartı; ad ve konum yalnız ekranda).
@@ -644,7 +657,7 @@ export function HaritaListe(p: Props) {
     // liste ayrışmaz. Sığdırma pine kaydırmanın yerine geçer (iki kamera isteği üst üste gönderilmez).
     if (!satirlar.some((x) => x.place_id === id) && !elle && !listede(id)) {
       setSeciliBolge('tum');
-      sigdirAt(haplar.find((h) => h.id === 'tum')?.noktalar ?? []);
+      kartSigdirmasi.current = sigdirAt(haplar.find((h) => h.id === 'tum')?.noktalar ?? []) ?? null;
       return;
     }
     if (typeof y.lat === 'number' && typeof y.lng === 'number') {
@@ -655,6 +668,7 @@ export function HaritaListe(p: Props) {
 
   // Kart kapanınca seçim de kalkar (pin seçili kalıp listede karşılığı görünmesin, KK3).
   const kartiKapat = useCallback(() => {
+    kartSigdirmasi.current = null;
     setKart(null);
     setVurgu(null);
     setGoogleId(null);
@@ -929,7 +943,8 @@ export function HaritaListe(p: Props) {
   // kendisinden. Yeni istek yok, yalnız önbelleğe bakılır. Bağlantı `baglanti.ts`'ten: uygulamada `onlineManager` bağlı değil
   // (RN'de hep çevrimiçi der; `MekanPaneli`), çevrimdışını sorgu hatalarından çıkaran tek kaynak orası (PR #1126 Ürün 1. madde).
   const sorguIstemcisi = useContext(QueryClientContext);
-  const cevrimdisi = useCevrimdisi();
+  // #1131 KK1: dönüş penceresi çevrimiçi sayılır — sorgu ağa gidecek; kart iskeletli (fotoğraflı) tahminle açılır.
+  const cevrimdisi = useDonusteCevrimdisi();
   const tahmin = useCallback(
     (y: HaritaListeYeri) => {
       const durum = sorguIstemcisi?.getQueryState<TamYer>(['tam-yer', y.place_id, tz ?? null]);
@@ -968,6 +983,23 @@ export function HaritaListe(p: Props) {
     setDolguKartAcik(!!dolguKartYeri);
     if (dolguKartYeri) setKartH(tahmin(dolguKartYeri));
   }
+  // #1131 KK3: kartın ölçüsü — bekleyen sığdırma varsa ve ölçü dolgunun dayandığı yükseklikten (kart yeni açıldıysa tahmin, açıksa
+  // son ölçü; dolgu en çok yarım sayfa) büyükse kadraj bir kez yeniden sığar.
+  const kartHRef = useRef(kartH);
+  // Ölçü olayından önce güncel olsun diye işlemede (commit), efekt beklenmez.
+  useLayoutEffect(() => {
+    kartHRef.current = kartH;
+  }, [kartH]);
+  const yarim = yukseklik.yarim;
+  const kartYuksekligi = useCallback(
+    (h: number) => {
+      setKartH(h);
+      const k = kartSigdirmasi.current;
+      kartSigdirmasi.current = null;
+      if (k && Math.min(yarim, h) > Math.min(yarim, kartHRef.current)) setSigdirme({ ...k });
+    },
+    [yarim],
+  );
   const izinYok = izin === 'reddedildi';
   const konumYukleniyor = konumIstek && izin === 'verildi' && !konum;
   const ustunde = useMemo(() => (klavye ? null : <KonumumDugmesi33 onPress={konumumaGit} izinYok={izinYok} yukleniyor={konumYukleniyor} />), [klavye, konumumaGit, izinYok, konumYukleniyor]);
@@ -1079,7 +1111,7 @@ export function HaritaListe(p: Props) {
   const haritaSigdirme = useMemo(() => (sigdirme && ustH > 0 ? { ...sigdirme, ust: sigdirme.ust + ustH } : sigdirme), [sigdirme, ustH]);
   // #1360 KK3: ekranın kısa durumu bir kez duyurulur (native); web'de aşağıdaki görünmez canlı bölge okur (#403 kalıbı).
   const duyuru = p.duyuru ?? null;
-  useOlayDuyurusu(duyuru);
+  useOlayDuyurusu(duyuru, p.duyuruOlayi);
 
   return (
     <View
@@ -1123,7 +1155,11 @@ export function HaritaListe(p: Props) {
             setGoogleId(null);
             p.onHaritaBas?.();
           }}
-          onElle={() => setElle(true)}
+          onElle={() => {
+            // #1131 KK3: kullanıcı haritayı elle oynattıysa bekleyen kart sığdırması onu eski kadraja zıplatmasın.
+            kartSigdirmasi.current = null;
+            setElle(true);
+          }}
           haritaYuksekligi={alan - haritaAlt}
           altBosluk={haritaAlt}
           ustBosluk={ustH}
@@ -1184,7 +1220,7 @@ export function HaritaListe(p: Props) {
         onHal={setHal}
         ust={ustIcerik}
         onUstYukseklik={setKisaH}
-        onKartYukseklik={setKartH}
+        onKartYukseklik={kartYuksekligi}
         kart={sayfaKarti}
         ustunde={ustunde}
         govde={govde}
@@ -1196,9 +1232,9 @@ export function HaritaListe(p: Props) {
       {v40Ust && seciciSatirlari ? (
         <BolgeSeciciSayfa acik={seciciAcik} tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={elle ? null : seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
       ) : null}
-      {/* #1360 KK3: yalnız web — bölge hep yerinde (içerik değişince okunur), görünmez (1 pt, kırpılmış); kanvasa çizim eklemez. */}
+      {/* #1360 KK3: yalnız web — bölge hep yerinde (içerik değişince okunur), görünmez (1 pt, kırpılmış; #1366 KK4 ortak `GORUNMEZ`); kanvasa çizim eklemez. */}
       {Platform.OS === 'web' ? (
-        <Text testID="harita-liste-duyuru" style={s.gizliDuyuru} {...webCanliBolge}>
+        <Text testID="harita-liste-duyuru" style={GORUNMEZ} {...webCanliBolge}>
           {duyuru ?? ''}
         </Text>
       ) : null}
@@ -1424,9 +1460,16 @@ function YerKarti33({ yer, kategori, uzaklik, yolReferansi = null, enSevilen = f
   const onayliUri = yer.foto_url?.trim() || null;
   const onayli = onayliUri && yer.foto_atif ? { uri: onayliUri, atif: yer.foto_atif } : null;
   const fotoUri = tam.data?.foto_uri ?? null;
-  const cevrimdisi = useCevrimdisi();
+  const cevrimdisi = useDonusteCevrimdisi();
   // #1057 K1 · #1077 KK2: gri kutu yalnız sorgu sürerken; çevrimdışı, duraklatılmış, durmuş ya da hatalı sorguda fotoğraf yeri kapanır.
-  const fotoYukleniyor = !tam.data && !tam.isError && !cevrimdisi && tam.fetchStatus !== 'paused' && tam.fetchStatus !== 'idle';
+  // #1131 KK1: çevrimiçine dönüş penceresinde (ağ cevap veriyor) sürmekte olan sorgu çevrimiçindeki gibi iskeletle açılır.
+  // #1131 KK2: açılmış iskelet, sorgu sürdükçe kalır — çevrimiçiyken tek ağ hatası `cevrimdisi` yapsa da yeniden deneme bitene dek
+  // (ilk denemede kapanıp ikinci deneme fotoğrafı getirince kart büyümesin). Çevrimdışı açılan kartta iskelet hiç açılmaz.
+  const sorguSuruyor = !tam.data && !tam.isError && tam.fetchStatus !== 'paused' && tam.fetchStatus !== 'idle';
+  const iskeletAcilir = sorguSuruyor && !cevrimdisi;
+  const [iskeletYeri, setIskeletYeri] = useState<string | null>(null);
+  if (iskeletAcilir && iskeletYeri !== yer.place_id) setIskeletYeri(yer.place_id);
+  const fotoYukleniyor = iskeletAcilir || (sorguSuruyor && iskeletYeri === yer.place_id);
   const yazar = tam.data?.fotolar?.[0]?.yazar?.trim() || null;
   const yazarBaglantisi = googleYazarBaglantisi(yazar, tam.data?.fotolar?.[0]?.yazar_uri);
   const atifSatiri = yazar ? (
@@ -1701,7 +1744,8 @@ export const YerSatiri24 = memo(function YerSatiri24({
   // #915 KK3: ekleme hatası ekran okuyucuya yerin adıyla ("{ad} eklenemedi."); nedeni satırın etiketinde (`hata`).
   const hataDuyurusu = hata && hataEylemi !== 'ac' ? t('kesfet.v24.satirEklenemediDuyuru', { ad: yer.ad }) : undefined;
   const eylemler = [
-    { name: 'ac', label: t('kesfet.v24.adAc', { ad: yer.ad }) },
+    // #1366 KK3: panel açma düştüyse ekran okuyucu eylemi de görünen "Tekrar dene" ile aynı işi söyler.
+    { name: 'ac', label: hata && hataEylemi === 'ac' ? t('kesfet.v24.adAcTekrar', { ad: yer.ad }) : t('kesfet.v24.adAc', { ad: yer.ad }) },
     ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (cikarilamaz ? t('ilOneri.eylemIkizListende') : ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
   ];
   const eylem = (e: AccessibilityActionEvent) => {
@@ -1780,8 +1824,6 @@ const s = StyleSheet.create({
   aciklamaNokta: { width: 10, height: 10, borderRadius: 5, backgroundColor: haritaV40.enSevilen },
   aciklamaMetin: { fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   cark: { paddingVertical: 24 },
-  // #1360 KK3: web'in görünmez canlı bölgesi (ekran okuyucu okur, ekranda yer kaplamaz).
-  gizliDuyuru: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0, pointerEvents: 'none' },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
   // #1285 KK14 (kanvas `Harita_v40_Kategori`): 8 / 16 dolgu, aralık 12, altta 1 pt #E4E7EE.
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, backgroundColor: renk.zemin },

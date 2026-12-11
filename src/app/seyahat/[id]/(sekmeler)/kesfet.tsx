@@ -38,6 +38,7 @@ import { useOnerilenler } from '@/features/sihirbaz/onerilenler';
 import { ayniYerEslesmeleri, listedekiBenzerler } from '@/features/yerler/benzerYer';
 import { CozumZamanAsimi, ilYeriKonumu, ilYeriniCoz, sureyleSinirla, type EklenecekYer } from '@/features/yerler/ilYeriniCoz';
 import { aramaSecimi, GunlukSinir, hafifOnbellek, kimlikAra, linkCoz, linkGibiMi, oneriSirala, useHafifYerler, useOneriler, yeniOturumJetonu, placesHatasi, type HafifYer, type TamYer } from '@/features/yerler/api';
+import type { AlanGrubu } from '@/features/yerler/hafifOnbellek';
 
 import { BOS_FILTRE, filtredenGecer, HIZLI_CIPLER, hizliCipSecili, kategoriyeUyar, type Filtre, type HizliCip } from '@/features/yerler/filtre';
 import { useOneCikanlar } from '@/features/yerler/oneCikan';
@@ -84,6 +85,8 @@ const BOS_DURAKLAR: Durak[] = [];
 const BOS_MEKANLAR: Mekan[] = [];
 const BOS_YERLER: HafifYer[] = [];
 const BOS_KUME: Set<string> = new Set();
+// #1151 KK1 · #1366 KK1: il satırının konumu için istenen önbellek grubu (istek gidecek mi sorusu da aynı grupla).
+const IL_HAFIF_GEREK: AlanGrubu[] = ['puan'];
 /** KK10: Keşfet'in hızlı çipleri v24 sekmesi olarak — Hepsi (= Tümü) ilk. */
 const SEKME_SIRASI: HizliCip[] = ['tumu', ...HIZLI_CIPLER.filter((c) => c !== 'tumu')];
 
@@ -773,7 +776,7 @@ function Kesfet({
   // ortak hafif önbellekten, eskimiş kimlikte IDs Only), sonra bugünkü ekleme. Çözülemeyen hiçbir satır sessizce düşmez:
   // bağlantı / sınır / Google hatası satırda gösterilir (KK3).
   // #1151 KK1: il satırının konumu için tek kaynak (ekleme ve adına dokunuş aynı önbellek kaydını kullanır: ikinci istek yok).
-  const ilHafif = (id: string) => hafifOnbellek.getirHepsi([id], ['puan']).then((r) => r[id]);
+  const ilHafif = (id: string) => hafifOnbellek.getirHepsi([id], IL_HAFIF_GEREK).then((r) => r[id]);
   const ilSatiriniEkle = async (il: IlYeri) => {
     const anahtar = il.place_id;
     if (!anahtar || cozulenKilit.current.has(anahtar)) return;
@@ -829,10 +832,13 @@ function Kesfet({
     satirHatasi(anahtar, null);
     cozulenKilit.current.add(anahtar);
     setCozuluyor((o) => new Set(o).add(anahtar));
-    setAcilan(anahtar);
     const istek = (panelIstegi.current += 1);
     try {
-      const k = await ilYeriKonumu(il, ilHafif);
+      // #1366 KK1: "Açılıyor" yalnız gerçekten places-light isteği gidecekse (konumu önbellekteki yer anında açılır).
+      const k = await ilYeriKonumu(il, (id) => {
+        if (!hafifOnbellek.oku(id, IL_HAFIF_GEREK)) setAcilan(anahtar);
+        return ilHafif(id);
+      });
       if (!ekranAcik.current) return;
       const m = k ? ilYeriMekani({ ...il, lat: k.lat, lng: k.lng, primary_type: k.primary_type }, null) : null;
       if (!m) return satirHatasi(anahtar, t('kesfet.v24.satirAcilamadi'), 'ac');
@@ -1339,6 +1345,8 @@ function Kesfet({
         listeHazir={mekanlar.data !== undefined && (!ilListesi || tumHavuz.length === 0 || havuzAdlari.data !== undefined || havuzAdlari.isError)}
         ekleDurumu={ekleDurumu}
         duyuru={acilan ? t('kesfet.v24.satirAciliyor') : null}
+        // #1366 KK2: duyuru satıra bağlı — bir satır çözülürken başka satır açılırsa ikinci "Açılıyor" da okunur.
+        duyuruOlayi={acilan}
         onDegistir={(y) => {
           // #401 KK6 · #902 KK2: il satırında + listeye ekler (gerekirse önce kimlik/konum çözülür), ✓ listedeki kaydı
           // Keşfet'in çıkarmasıyla çıkarır. KK4: yalnız birebir ya da oturumda çözülen kimlikte; ad eşleşmesiyle bağlı ikiz

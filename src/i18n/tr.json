@@ -641,6 +641,7 @@
       "bosListe": "Bu kategoride yer yok.",
       "pinListedeNumarasiz": "{ad}, listende",
       "adAc": "{ad}, ayrıntıları aç",
+      "adAcTekrar": "Tekrar dene, {ad} ayrıntıları",
       "harita": "Harita",
       "satirHata": "Eklenemedi.",
       "satirBulunamadi": "Bu yer bulunamadı. Arama kutusundan ekleyebilirsin.",
