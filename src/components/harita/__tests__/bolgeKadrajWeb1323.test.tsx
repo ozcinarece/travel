@@ -6,7 +6,7 @@ import { render } from '@testing-library/react-native';
 import type { ComponentType } from 'react';
 
 import { yanPaylari } from '../cekirdek/kamera';
-import { sigdirmaKamerasi } from '../geo';
+import { sigdirmaKamerasi, zoomTavaniNoktalari } from '../geo';
 import type { HaritaProps, HaritaSigdirma, Konum } from '../tipler';
 
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
@@ -80,5 +80,32 @@ describe('#1323 web sığdırması: yan paylar istekten', () => {
     expect(yanPaylari({}, 390)).toEqual({ sol: 48, sag: 48 });
     expect(yanPaylari({ sol: 162, sag: 162 }, 0)).toEqual({ sol: 162, sag: 162 });
     expect(yanPaylari({ sol: 162, sag: 162 }, 390)).toEqual({ sol: 155, sag: 155 });
+  });
+});
+
+describe('#1374 web sığdırması: zoom tavanı (`enCokZoom`)', () => {
+  const YAKIN: Konum[] = [
+    { lat: 40.4636, lng: 31.2072 },
+    { lat: 40.4638, lng: 31.2075 },
+  ];
+  const kenar = { top: 144, bottom: 112, left: 48, right: 48 };
+
+  it('fitBounds kutusu tavandaki alana büyür: o kutuya sığan zoom en çok 15', () => {
+    render(<Harita merkez={YAKIN[0]} zoom={13} sigdir={{ noktalar: YAKIN, ust: 144, alt: 16, enCokZoom: 15 }} altBosluk={96} />);
+    const [kutu, pay] = mockHarita.fitBounds.mock.calls[0] as [{ south: number; north: number; west: number; east: number }, typeof kenar];
+    expect(pay).toEqual(kenar);
+    const z = sigdirmaKamerasi([{ lat: kutu.south, lng: kutu.west }, { lat: kutu.north, lng: kutu.east }], { genislik: 390, yukseklik: 844 }, kenar, { kesirli: true }).zoom;
+    expect(z).toBeLessThanOrEqual(15 + 1e-9);
+  });
+
+  it('"Hareketi azalt"ta moveCamera zoomu en çok 15; tavan verilmezse eskisi gibi (sokak seviyesi)', () => {
+    azaltMi.mockReturnValue(true);
+    render(<Harita merkez={YAKIN[0]} zoom={13} sigdir={{ noktalar: YAKIN, ust: 144, alt: 16, enCokZoom: 15 }} altBosluk={96} />);
+    const beklenen = sigdirmaKamerasi(zoomTavaniNoktalari(YAKIN, { genislik: 390, yukseklik: 844 }, kenar, 15), { genislik: 390, yukseklik: 844 }, kenar, { kesirli: true });
+    expect(mockHarita.moveCamera).toHaveBeenCalledWith({ center: beklenen.merkez, zoom: beklenen.zoom });
+    expect(beklenen.zoom).toBeCloseTo(15, 6);
+    jest.clearAllMocks();
+    render(<Harita merkez={YAKIN[0]} zoom={13} sigdir={{ noktalar: YAKIN, ust: 144, alt: 16 }} altBosluk={96} />);
+    expect((mockHarita.moveCamera.mock.calls[0] as [{ zoom: number }])[0].zoom).toBeGreaterThan(18);
   });
 });

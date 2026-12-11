@@ -13,11 +13,18 @@ export function odakIstegi(onceki: HaritaOdagi | undefined, konum: Konum, zoom: 
 
 /**
  * Noktaları kadraja sığdırma isteği (üstte / altta kenar payı, px); nokta yoksa istek yok. #1323: `yan` verilirse sol / sağ
- * kenar payı (px; verilmeyen yan `YAN_KENAR`).
+ * kenar payı (px; verilmeyen yan `YAN_KENAR`). #1374: `enCokZoom` verilirse sığdırma bu zoomu aşmaz.
  */
-export function kadraj(noktalar: readonly Konum[], ust: number, alt: number, yan?: { sol?: number; sag?: number }): HaritaSigdirma | undefined {
+export function kadraj(noktalar: readonly Konum[], ust: number, alt: number, yan?: { sol?: number; sag?: number }, enCokZoom?: number): HaritaSigdirma | undefined {
   if (noktalar.length === 0) return undefined;
-  return { noktalar: [...noktalar], ust, alt, ...(yan?.sol !== undefined ? { sol: yan.sol } : {}), ...(yan?.sag !== undefined ? { sag: yan.sag } : {}) };
+  return {
+    noktalar: [...noktalar],
+    ust,
+    alt,
+    ...(yan?.sol !== undefined ? { sol: yan.sol } : {}),
+    ...(yan?.sag !== undefined ? { sag: yan.sag } : {}),
+    ...(enCokZoom !== undefined ? { enCokZoom } : {}),
+  };
 }
 
 /** #1255: sığdırma alanı her eksende en az bu kadar (px) kalır (paylar çok büyükse kısılır). */
@@ -50,7 +57,7 @@ export function yanPaylari(k: Pick<HaritaSigdirma, 'sol' | 'sag'>, en: number): 
 
 /** Kadrajın içerik imzası: aynı noktalar ve paylar aynı imza (ekran yeniden çizilince harita yeniden kadrajlanmasın). */
 export function kadrajImzasi(k: HaritaSigdirma | undefined): string {
-  return k ? `${k.ust}:${k.alt}:${k.sol ?? ''}:${k.sag ?? ''}:${k.noktalar.map((n) => `${n.lat},${n.lng}`).join(';')}` : '';
+  return k ? `${k.ust}:${k.alt}:${k.sol ?? ''}:${k.sag ?? ''}:${k.enCokZoom ?? ''}:${k.noktalar.map((n) => `${n.lat},${n.lng}`).join(';')}` : '';
 }
 
 /** #168: kartın yaklaşık yüksekliği — kart açılınca kamera kaydırma payı (ölçü gelmeden). */

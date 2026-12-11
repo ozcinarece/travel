@@ -55,7 +55,7 @@ import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from
 import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { onerilerdeKalanlar, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
-import { bolgeAdiPinleri, bolgeKadrajNoktalari, bolgeKadrajYanPayi, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Ekrani, v40Gorunumu, v40GriKip, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
+import { BOLGE_KADRAJ_EN_COK_ZOOM, bolgeAdiPinleri, bolgeKadrajNoktalari, bolgeKadrajYanPayi, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Ekrani, v40Gorunumu, v40GriKip, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
 import { useGriGecisi } from '@/components/haritaListe/griGecisi';
 import { acilisNoktalari, ilMerkezi } from '@/features/yerler/acilisKadraji';
@@ -427,9 +427,9 @@ export function HaritaListe(p: Props) {
   const kartSigdirmasi = useRef<{ k: HaritaSigdirma; id: string } | null>(null);
   // #1376 KK5: web'in görünmez canlı bölgesi (her duyuruda önce boşaltılır, sonra yazılır).
   const [webDuyuru, webDuyur, webDuyuruSil] = useWebCanliBolge();
-  const sigdirAt = useCallback((noktalar: Konum[], yan?: { sol: number; sag: number }) => {
+  const sigdirAt = useCallback((noktalar: Konum[], yan?: { sol: number; sag: number }, enCokZoom?: number) => {
     kartSigdirmasi.current = null;
-    const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT, yan);
+    const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT, yan, enCokZoom);
     if (k) setSigdirme(k);
     return k;
   }, []);
@@ -447,11 +447,12 @@ export function HaritaListe(p: Props) {
       sigdirAt(acilisNoktalari(gecenler, ilMerkezi(yerler, p.merkez)));
       return;
     }
-    // #1323: bölge kadrajı bölgenin ortasına (yerlerin ortancası), bütün yerler içeride. Yan pay sabit (en büyük daire + 16);
-    // kenardaki adı `v40Yerlesim` ekrana sığdırır (sola döner ya da noktaya iner). Biçim öneri pininin çizdiğiyle aynı
-    // (`v40OneriPini`: listedeyse `listende`).
+    // #1323: bölge kadrajı bölgenin ortasına (yerlerin ortancası). #1374: çekirdekten uzak en çok 2 yer (ve bölgenin en çok
+    // dörtte biri) kadraj dışında kalabilir (`bolgeCekirdegi`; listede ve pin olarak dururlar); zoom en çok 15
+    // (`BOLGE_KADRAJ_EN_COK_ZOOM`). Yan pay sabit (en büyük daire + 16); kenardaki adı `v40Yerlesim` ekrana sığdırır (sola döner
+    // ya da noktaya iner). Biçim öneri pininin çizdiğiyle aynı (`v40OneriPini`: listedeyse `listende`).
     const pay = bolgeKadrajYanPayi(bolgedekiler(gecenler, bolgeler, id).map((y) => ({ v40Bicim: listede(y.place_id) ? ('listende' as const) : ('pin' as const) })));
-    sigdirAt(bolgeKadrajNoktalari(noktalar), { sol: pay, sag: pay });
+    sigdirAt(bolgeKadrajNoktalari(noktalar), { sol: pay, sag: pay }, BOLGE_KADRAJ_EN_COK_ZOOM);
   };
   // #908 KK5: bölge kümesine dokununca o bölgeye yakınlaşılır ve üstteki bölge hapı seçilir (hapa dokunmakla aynı).
   const kumeBas = (bolgeId: string) => {

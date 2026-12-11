@@ -164,7 +164,7 @@ describe('#1056 KK2 · KK4: Bolu ile "Tüm Bolu" (gerçek il listesi)', () => {
     expect(veri).toHaveLength(n);
     expect(new Set(veri.map((id) => ILCE.get(id)))).toEqual(new Set(['Göynük']));
     // #1323: kadraj bölgenin ortasında (yerlerin ortancası) iki köşe. #1374: Göynük'ün iki gölü bölgenin ortancasından 7 km'den
-    // uzak (8 yerin 2'si, üçte birinden az): kadrajı genişletmez, kasabadaki bütün yerler içeride. Göller listede kalır.
+    // uzak (8 yerin 2'si: en çok 2 ve dörtte bir): kadrajı genişletmez, kasabadaki bütün yerler içeride. Göller listede kalır.
     const kose = mockHarita.son.sigdir!.noktalar;
     const satirlar = listeVerisi() as unknown as { ad: string; lat: number; lng: number }[];
     const yerler = satirlar.map((y) => ({ lat: y.lat, lng: y.lng }));
