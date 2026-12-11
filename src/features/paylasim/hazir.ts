@@ -8,7 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
-import { olayYaz } from '@/features/icerik/sorgular';
+import { olayYaz } from '@/features/icerik/olay';
 import { geziYayinda, sehirGommesi } from '@/features/icerik/yayin';
 import { davetLinki } from '@/lib/davetLinki';
 import { supabase } from '@/lib/supabase';

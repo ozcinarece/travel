@@ -11,53 +11,15 @@ import { konumu } from '@/lib/konum';
 import { AYLAR, GUNLER_KISA, haftaGunu, parcala } from '@/lib/takvim';
 import type { Durak, Gun, Mekan } from '@/lib/tipler';
 import type { Program } from '@/schedule/program';
-import { dakikaSaat, GUN_KAPASITE_SA, saatDakika } from '@/schedule/tempo';
-import { gunRengi, planV13 } from '@/theme';
+import { dakikaSaat, GUN_KAPASITE_SA } from '@/schedule/tempo';
+import { gunRengi } from '@/theme';
 
+import { saatSayisi, type GunKartiOzeti, type KartGirdisi } from './gunKarti';
 import { kmMetni } from './planListesi';
 
-/** KK3: gün kartındaki dolgu çubuğunun ölçüsü — günün süresi / 8 saat (kanvas notu "dolgu = süre / 8 sa"). */
-export { GUN_KAPASITE_SA };
-
-export type GunKartiOzeti = {
-  gunId: string;
-  index: number;
-  /** Atlanmamış durak sayısı. */
-  durak: number;
-  /** Günün süresi (ilk çıkıştan son durağın bitişine), yarım saate yuvarlı. */
-  saat: number;
-  /** 0–1: `saat / GUN_KAPASITE_SA` (8 saati aşan gün dolu). */
-  oran: number;
-  /** Günde hiç durak yok: kesik çerçeve + "Boş gün" + "Doldur". */
-  bos: boolean;
-  /** Durak var ama hepsi atlandı: kart dolu biçimde, alt satır "Hepsi atlandı" (gün detayındaki özetle aynı), çubuk boş. */
-  hepsiAtlandi: boolean;
-  /** #1254: süre gerçek yol gelmeden tahminle (bir bacak yedek tahminde) — alt satır "~" önekli ("3 durak · ~5 / 8 sa"). */
-  tahmini?: boolean;
-};
-
-/** Kartın girdisi: durak sayısı ve süre. #1254: `sureDk` varsa süre odur (gece yarısını geçen gün "HH:MM"de başa sarar). */
-export type KartGirdisi = { durakSayisi: number; baslangic: string; bitis: string; sureDk?: number; kestirim?: boolean };
-
-/**
- * KK3: gün kartının sayıları. Durak sayısı atlanmamış duraklar (tempo hesabı; gün detayındaki numaralı satırlarla aynı). Süre
- * tempo hesabının başlangıç–bitiş aralığı (yürüyüş ve araç dahil; kanvasta 09:30–14:25 → "5 / 8 sa", çubuk %62). `toplamDurak`
- * atlananlar dahil günün bütün durakları: hiç yoksa boş gün; var ama hepsi atlandıysa "Hepsi atlandı" (boş gün değil).
- */
-export function gunKartiOzeti(
-  gun: Pick<Gun, 'id' | 'index'>,
-  tempo: KartGirdisi | undefined,
-  toplamDurak: number = tempo?.durakSayisi ?? 0,
-): GunKartiOzeti {
-  const durak = tempo?.durakSayisi ?? 0;
-  const temel = { gunId: gun.id, index: gun.index };
-  if (!tempo || durak === 0) return { ...temel, durak: 0, saat: 0, oran: 0, bos: toplamDurak === 0, hepsiAtlandi: toplamDurak > 0 };
-  // #1267 KK4: süre dakika üzerinden; "HH:MM" farkı eksiye düşerse (gece yarısını aşan gün, 23:00 – 01:00) ertesi gün sayılır.
-  const fark = saatDakika(tempo.bitis) - saatDakika(tempo.baslangic);
-  const dk = Math.max(0, tempo.sureDk ?? (fark < 0 ? fark + 1440 : fark));
-  const saat = Math.round(dk / 30) / 2;
-  return { ...temel, durak, saat, oran: Math.min(1, saat / GUN_KAPASITE_SA), bos: false, hepsiAtlandi: false, ...(tempo.kestirim ? { tahmini: true } : {}) };
-}
+// #1378 KK1: gün kartı sayıları ve üye yüzü rengi davet girişinde de (davetiye kartı) kullanılıyor; davet paketine bu modülün
+// harita, program ve liste bağımlılıkları girmesin diye ayrı küçük dosyalarda. Buradan da okunmaya devam eder.
+export { GUN_KAPASITE_SA, gunKartiOzeti, saatSayisi, type GunKartiOzeti, type KartGirdisi } from './gunKarti';
 
 /**
  * #1254: gün kartının süresi gün ekranının üst satırıyla ("09:00 – 13:31") aynı hesaptan — günün programı (`programHesapla`:
@@ -123,11 +85,6 @@ export function gundekiDurakSayisi(duraklar: readonly Pick<Durak, 'day_id' | 'pl
 export function gundekiDuraklar<T extends Pick<Durak, 'day_id' | 'place_ref'>>(duraklar: readonly T[], mekanlar: readonly Pick<Mekan, 'id'>[], gunId: string): T[] {
   const idler = new Set(mekanlar.map((m) => m.id));
   return duraklar.filter((d) => d.day_id === gunId && idler.has(d.place_ref));
-}
-
-/** "5" · "3,5" (Türkçe ondalık). */
-export function saatSayisi(saat: number): string {
-  return String(saat).replace('.', ',');
 }
 
 /** KK3: "4 durak · 5 / 8 sa"; #1254: süre tahminse "4 durak · ~5 / 8 sa" (bacak hapının tahmin işareti, kanvas `nDoluluk1038`). */
@@ -206,11 +163,7 @@ export function ekleyenYuzu<U extends { user_id: string }>(addedBy: string | nul
   return sira < 0 ? null : { uye: uyeler[sira], sira };
 }
 
-/** KK3 · KK4: kanvas sırası (E · M · A) — üyenin listedeki sırasına göre yüz zemini ve baş harf rengi; 4. üyeden sonra döner. */
-export function yuzRengiV13(sira: number): { zemin: string; harf: string } {
-  const n = planV13.yuzler.length;
-  return planV13.yuzler[((sira % n) + n) % n];
-}
+export { yuzRengiV13 } from './yuzRengi';
 
 /**
  * #672 (inceleme 2): Plan sekmesindeki gün detayının gezinme olaylarına kararı. `bayrak`: detaydaki "+ Durak ekle" (ya da

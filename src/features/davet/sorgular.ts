@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import { Platform } from 'react-native';
 
-import { olayYaz } from '@/features/icerik/sorgular';
+import { olayYaz } from '@/features/icerik/olay';
 import type { DavetiyeKartGunu } from '@/features/plan/planHazir';
 import { erkenOzetiAl } from '@/lib/erkenOzet';
 import { useOturum } from '@/lib/oturum';

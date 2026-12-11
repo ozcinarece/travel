@@ -61,6 +61,8 @@ jest.mock('@/features/icerik/sorgular', () => ({
   cozumSebebi: () => null,
   olayYaz: (...a: unknown[]) => mockOlay(...a),
 }));
+// #1378: davet ve paylaşım yolu olayı `icerik/olay`'dan yazar.
+jest.mock('@/features/icerik/olay', () => ({ olayYaz: (...a: unknown[]) => mockOlay(...a) }));
 jest.mock('@/features/icerik/fotolar', () => ({
   ...jest.requireActual<object>('@/features/icerik/fotolar'),
   useIcerikCanli: () => ({ data: new Map([['d1', { place_id: 'p1', foto_uri: null }]]) }),

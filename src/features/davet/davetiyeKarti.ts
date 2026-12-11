@@ -4,7 +4,7 @@
 // fotoğrafımız); Google verisi yok. Davet eden seyahatin sahibi (özetteki ad ve fotoğraf; #137'den beri sayfada görünüyor).
 import type { DavetiyeKartiProps } from '@/components/plan/DavetiyeKarti';
 import { kapakVeAtif } from '@/features/icerik/kapakAtfi';
-import { yuzRengiV13 } from '@/features/plan/genelBakis';
+import { yuzRengiV13 } from '@/features/plan/yuzRengi';
 import { bosGunMetni, cagiriyorMetni, hazirTarihSatiri, ozetCubuklari } from '@/features/plan/planHazir';
 import type { DavetOzeti } from '@/lib/tipler';
 

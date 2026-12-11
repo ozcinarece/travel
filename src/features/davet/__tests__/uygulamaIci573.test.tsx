@@ -29,6 +29,8 @@ const mockOlay = jest.fn();
 const mockPush = jest.fn();
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: (ad: string, args?: unknown) => mockRpc(ad, args), from: () => ({}) } }));
 jest.mock('@/features/icerik/sorgular', () => ({ olayYaz: (...a: unknown[]) => mockOlay(...a) }));
+// #1378: davet ve paylaşım yolu olayı `icerik/olay`'dan yazar.
+jest.mock('@/features/icerik/olay', () => ({ olayYaz: (...a: unknown[]) => mockOlay(...a) }));
 // #607 KK8: oturumdaki kullanıcı testte değiştirilebilir.
 let mockKullanici = 'ben';
 // #1260 KK1: oturum sağlayıcısının anlık değeri (çıkış olayıyla, yeniden çizimden önce değişir). `undefined`: `mockKullanici`.

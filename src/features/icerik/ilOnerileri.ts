@@ -11,6 +11,7 @@ import type { OnerilenMekan } from '@/features/sihirbaz/onerilenler';
 import { birKezDene, hafifOnbellek, oneriSirala, type HafifYer, type OneriCipi } from '@/features/yerler/api';
 import { ilYeriKonumu } from '@/features/yerler/ilYeriCoz';
 import { SUZGEC_SIRASI, type IlKategori } from '@/features/yonetim/ilOneri';
+import { durakTuru, kategoriAdi } from '@/features/icerik/durakTuru';
 import { IL_BAGLAMLI_ILCE, ILCE_ILI, ILLER } from '@/features/icerik/ilTablosu';
 import { slugUret } from '@/features/yonetim/gezi';
 import { t } from '@/i18n';
@@ -132,17 +133,8 @@ export function sekmeyeGore<T extends Pick<IlYeri, 'kategori' | 'sira'>>(liste: 
   return liste.filter((y) => !sekme || y.kategori === sekme).sort((a, b) => a.sira - b.sira);
 }
 
-export function kategoriAdi(k: IlKategori): string {
-  return t(`ilOneri.kategori.${k}`);
-}
-
-/**
- * #1256: durağın türü — yer il listesindeyse listede görünen kategori ("Doğa"), değilse birincil tipin etiketi. İl listesinden
- * eklenen yerin `primary_type`'ı boştur; yalnız tipten okununca "Mekan" yazıyordu.
- */
-export function durakTuru(primaryType: string | null | undefined, ilKategori: string | null | undefined): string {
-  return ilKategori && (SUZGEC_SIRASI as readonly string[]).includes(ilKategori) ? kategoriAdi(ilKategori as IlKategori) : kategoriEtiketi(primaryType);
-}
+// #1378: davet girişi bunları ilOnerileri'nin bağımlılıkları olmadan alır; buradan da okunmaya devam eder.
+export { durakTuru, kategoriAdi };
 
 /** #1273 KK3: başka ilin listesinden gelen satır (yedek); il anahtarı alfabetik seçim için. */
 export type YedekIlYeri = IlYeri & { il_slug?: string | null };
