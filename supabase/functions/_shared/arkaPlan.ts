@@ -14,8 +14,8 @@ function varsayilanBekletici(is: Promise<unknown>) {
   if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime && typeof EdgeRuntime.waitUntil === 'function') EdgeRuntime.waitUntil(is);
 }
 
-/** Hatanın loga girecek kısmı: yalnız tür (içerik değil). */
-function hataTuru(e: unknown): string {
+/** Hatanın loga girecek kısmı: yalnız tür (içerik değil). #1396: route-legs'in diğer logları da kullanır. */
+export function hataTuru(e: unknown): string {
   return e instanceof Error ? e.name : typeof e;
 }
 

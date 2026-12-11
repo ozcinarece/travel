@@ -1,11 +1,13 @@
 // node --test scripts/test-kullanicisi-sonuc.test.mjs (CI `uygulama` işinde çalışır) — #1021 sonuç dalı push öncesi denetimi.
 import { Buffer } from 'node:buffer';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { enYavasSatiri, klasorDenetle, ozetDenetle, ozetMetni, sifreliMi, tirnakliDegerVar } from './test-kullanicisi-sonuc.mjs';
+import { fileURLToPath } from 'node:url';
+import { enYavasSatiri, klasorDenetle, ozetCiktisi, ozetDenetle, ozetMetni, sifreliMi, tirnakliDegerVar } from './test-kullanicisi-sonuc.mjs';
 
 const adim = (ek = {}) => ({
   no: 1,
@@ -166,4 +168,44 @@ test('özet tablosunda ara süreli adımın sonuç sütunu iki süre gösterir',
   assert.match(m, /^- en yavaş: sonuç 300 ms .* · harita 820 ms /m);
   assert.match(m, /\| 30 \| 4-plan \| Gün haritası \(1\. gün\) \| tamam \| 139 ms \| harita 820 ms · bacak - \|/);
   assert.match(m, /\| 1 \| 2-kur \| .* \| hata \| 120 ms \| 300 ms \|/);
+});
+
+// #1396 KK3: `ozet` komutu herkese açık iş özetine basmadan önce denetler; sorun varsa hiçbir şey basılmaz, çıkış 1.
+const BETIK = fileURLToPath(new URL('./test-kullanicisi-sonuc.mjs', import.meta.url));
+const ozetKomutu = (icerik) => {
+  const k = mkdtempSync(path.join(tmpdir(), 'tk-ozet-'));
+  const f = path.join(k, 'ozet.json');
+  writeFileSync(f, icerik);
+  return spawnSync(process.execPath, [BETIK, 'ozet', f], { encoding: 'utf8' });
+};
+// Uydurma gizli değerler (gerçek değil): e-posta ve tırnaklı yer adı.
+const SIZINTI = ['gizli-kisi@ornek.test', 'Örnek Gizli Yer'];
+
+test('ozet: temiz özet basılır (çıkış 0)', () => {
+  const r = ozetKomutu(JSON.stringify(ozet()));
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout, `${ozetMetni(ozet())}\n`);
+  assert.deepEqual(ozetCiktisi(JSON.stringify(ozet())), { metin: ozetMetni(ozet()) });
+});
+
+test('ozet: denetimden geçmeyen özet basılmaz, iş hata verir; değer loga da girmez', () => {
+  const kirli = ozet({ adimlar: [adim({ hata: `giriş: ${SIZINTI[0]}`, not: `"${SIZINTI[1]}" bulunamadı` })] });
+  assert.deepEqual(ozetCiktisi(JSON.stringify(kirli)), { sorunlar: ozetDenetle(kirli) });
+  const r = ozetKomutu(JSON.stringify(kirli));
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /::error::özet denetimi: ozet\.json adimlar\[0\]\.hata: eposta/);
+  for (const d of SIZINTI) assert.ok(!r.stderr.includes(d), d);
+  // Bilinmeyen alan (yeni içerik) da özete girmez.
+  const r2 = ozetKomutu(JSON.stringify(ozet({ yerler: [SIZINTI[1]] })));
+  assert.equal(r2.status, 1);
+  assert.equal(r2.stdout, '');
+});
+
+test('ozet: bozuk JSON basılmaz, ham içerik loga girmez', () => {
+  const r = ozetKomutu(`{"sehir": "${SIZINTI[1]}", bozuk`);
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /ozet\.json okunamadı/);
+  assert.ok(!r.stderr.includes(SIZINTI[1]));
 });

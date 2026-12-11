@@ -129,6 +129,7 @@ jobs:
           f="$TK_CIKTI/ozet.json"
           [ -f "$f" ] || { echo "ozet.json yok" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           # #1375 KK1: özet ve "en yavaş" satırı (sonuç / harita / bacak ayrı) betikte; node --test sınar.
+          # #1396 KK3: betik önce ozetDenetle çalıştırır; denetim düşerse özete hiçbir şey basmaz, adım hata verir.
           node scripts/test-kullanicisi-sonuc.mjs ozet "$f" >> "$GITHUB_STEP_SUMMARY"
       # KK6: 7 gün. İçerik: ozet.json + (secret varsa) şifreli goruntuler.tar.gz.enc. Repoya ya da issue'ya eklenmez.
       - name: Artifact
