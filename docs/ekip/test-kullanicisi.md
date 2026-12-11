@@ -56,6 +56,7 @@ Commit mesajı da aynı bilgiyi taşır: `[skip ci] test-kullanicisi koşu N (<s
   - `ozet.json`: her adım için senaryo, adım adı, durum (`tamam` / `hata` / `atlandi`), `sure_ms`, `tamam_ms`, hata, konsol hataları, ekran görüntüsünün adı. En üstte koşu numarası ve commit SHA'sı, toplamlar ve Google istek sayıları.
     - `sure_ms`: son dokunuştan ya da son tuştan ekrandaki ilk görünür değişikliğe kadar (basılı hal dahil, imleç yanıp sönmesi hariç).
     - `tamam_ms`: aynı andan beklenen sonucun göründüğü ana kadar.
+    - Gün haritası adımında `tamam_ms` yerine iki süre (#1375): `harita_ms` (harita hazır, ilk pin görünür) ve `bacak_ms` (`route-legs` cevabı geldi, "hesaplanıyor…" kalktı). İş özetindeki "en yavaş" satırı sonuç, harita ve bacak sürelerini ayrı yazar.
   - `ekran/`: adım başına adlandırılmış ekran görüntüsü (`08-2-kur-plani-kur.png` gibi).
   - `video/…/video.webm`: bütün koşunun videosu.
   - `video-onizleme/`: davet ve paylaşım önizlemesi; oturumsuz, davet edilenin gördüğü gibi.

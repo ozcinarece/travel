@@ -17,6 +17,7 @@
 // (computeRoutes DRIVE, `rota` sayacında 1 eleman); yalnız metre ve saniye `yol_mesafeleri`ne yazılır (≤ 30 gün).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { arkaPlandaYaz } from '../_shared/arkaPlan.ts';
 import { GoogleHatasi } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula, type Kullanici } from '../_shared/http.ts';
 import { anahtarAl, noktalariCoz, noktalariOku } from '../_shared/rotaNoktalari.ts';
@@ -226,14 +227,13 @@ Deno.serve(sayacli('route-legs', async (istek) => {
     const simdi = new Date().toISOString();
     // Gerçek yol gelince "rota yok" bayrağı kalkar. #1046 KK1: önbellekten gelen bacağa (yalnız araba yolu eklendi) damgalar
     // korunur: süre/mesafe matrisin yaşında, yol en eski parçasının (yürüme yolu) yaşında kalır; araba yolu en geç onunla boşalır.
-    const { error } = await servis.from('walk_cache').upsert(
-      yeni.map((s) => {
-        const eski = karar.bilinen.get(`${s.from_key}>${s.to_key}`);
-        return { trip_id: tripId, ...s, fetched_at: eski?.fetched_at ?? simdi, yol_fetched_at: eski?.yol_fetched_at ?? simdi, rota_yok_at: null };
-      }),
-      { onConflict: 'trip_id,from_key,to_key' },
-    );
-    if (error) console.error('walk_cache upsert (route-legs)', error.message);
+    // #1375 KK2: yazım cevabı bekletmez (`arkaPlandaYaz`, Edge Runtime `waitUntil`); düşerse cevap aynı döner, loga yalnız hata
+    // kodu girer. Satırlar cevaptan önce hazırlanır; bu çiftler bu istekte "rota yok" ya da araba güncellemesine girmez.
+    const satirlar = yeni.map((s) => {
+      const eski = karar.bilinen.get(`${s.from_key}>${s.to_key}`);
+      return { trip_id: tripId, ...s, fetched_at: eski?.fetched_at ?? simdi, yol_fetched_at: eski?.yol_fetched_at ?? simdi, rota_yok_at: null };
+    });
+    arkaPlandaYaz('walk_cache upsert (route-legs)', () => servis.from('walk_cache').upsert(satirlar, { onConflict: 'trip_id,from_key,to_key' }));
   }
   if (yeniRotaYok.length > 0) {
     // Satır yoksa yalnız anahtar + bayrak; varsa yalnız bayrak (route-matrix'in süresi ve yaşı korunur).

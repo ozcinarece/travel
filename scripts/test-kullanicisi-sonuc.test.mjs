@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { klasorDenetle, ozetDenetle, sifreliMi, tirnakliDegerVar } from './test-kullanicisi-sonuc.mjs';
+import { enYavasSatiri, klasorDenetle, ozetDenetle, ozetMetni, sifreliMi, tirnakliDegerVar } from './test-kullanicisi-sonuc.mjs';
 
 const adim = (ek = {}) => ({
   no: 1,
@@ -141,4 +141,29 @@ test('ozet.json yoksa ya da bozuksa reddedilir', () => {
   assert.deepEqual(klasorDenetle(k), ['ozet.json yok']);
   writeFileSync(path.join(k, 'ozet.json'), '{');
   assert.deepEqual(klasorDenetle(k), ['ozet.json okunamadı']);
+});
+
+// #1375 KK1: gün haritası adımı `tamam_ms` yerine `harita_ms` ve `bacak_ms` yazar; özet "en yavaş"ta ikisini ayrı gösterir.
+const gunHaritasi = (ek = {}) =>
+  adim({ no: 30, senaryo: '4-plan', adim: 'Gün haritası (1. gün)', durum: 'tamam', sure_ms: 139, tamam_ms: null, hata: null, harita_ms: 820, bacak_ms: 2504, ...ek });
+
+test('ara süreler (harita_ms, bacak_ms) denetimden geçer; boş da olabilir, sayı dışı reddedilir', () => {
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [gunHaritasi()] })), []);
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [gunHaritasi({ bacak_ms: null })] })), []);
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [gunHaritasi({ harita_ms: '820' })] })), ['ozet.json adimlar[0].harita_ms: tür']);
+});
+
+test('en yavaş satırı sonuç, harita ve bacak sürelerini ayrı yazar', () => {
+  const adimlar = [adim({ no: 29, adim: 'Plan sekmesi', durum: 'tamam', hata: null, tamam_ms: 1200 }), gunHaritasi()];
+  assert.equal(enYavasSatiri(adimlar), '- en yavaş: sonuç 1200 ms (29. Plan sekmesi) · harita 820 ms (30. Gün haritası (1. gün)) · bacak 2504 ms (30. Gün haritası (1. gün))');
+  // Bacak gelmediyse (boş) yalnız gelenler yazılır; hiç ölçüm yoksa satır yok.
+  assert.equal(enYavasSatiri([gunHaritasi({ bacak_ms: null })]), '- en yavaş: harita 820 ms (30. Gün haritası (1. gün))');
+  assert.equal(enYavasSatiri([adim()]), null);
+});
+
+test('özet tablosunda ara süreli adımın sonuç sütunu iki süre gösterir', () => {
+  const m = ozetMetni(ozet({ adimlar: [adim({ tamam_ms: 300 }), gunHaritasi({ bacak_ms: null })] }));
+  assert.match(m, /^- en yavaş: sonuç 300 ms .* · harita 820 ms /m);
+  assert.match(m, /\| 30 \| 4-plan \| Gün haritası \(1\. gün\) \| tamam \| 139 ms \| harita 820 ms · bacak - \|/);
+  assert.match(m, /\| 1 \| 2-kur \| .* \| hata \| 120 ms \| 300 ms \|/);
 });

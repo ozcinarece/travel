@@ -4,6 +4,9 @@
 // - `sure_ms`: dokunuştan ekranda ilk görünür değişikliğe kadar. Dokunuştan hemen önce sayfanın küçük bir görüntüsü alınır;
 //   dokunuştan sonra görüntü değişene kadar (~her 60–120 ms) yeniden alınır. Ölçüm çözünürlüğü bu aralık kadardır.
 // - `tamam_ms`: dokunuştan beklenen sonucun (öğe, metin, adres) göründüğü ana kadar (adımda bekleme varsa).
+// - #1375 KK1: sonucu iki aşamalı adımda `tamam_ms` yerine ara süreler (`AraSure`): gün haritasında `harita_ms` (harita hazır,
+//   ilk pin görünür) ve `bacak_ms` (`route-legs` cevabı geldi, "hesaplanıyor…" kalktı). İkisi de dokunuştan ölçülür; gelmeyen
+//   aşama boş kalır (süre uydurulmaz). Bu adımda `tamam_ms` boştur.
 //
 // Gizlilik (KK5): konsol hataları ve hata metinleri yazılmadan önce `gizle` ile temizlenir (JWT, anahtar, token parametresi,
 // davet / paylaşım bağlantısı). Adres (URL) kaydedilmez.
@@ -25,6 +28,9 @@ export type Adim = {
   durum: Durum;
   sure_ms: number | null;
   tamam_ms: number | null;
+  /** #1375 KK1: yalnız ara süreli adımda (gün haritası). */
+  harita_ms?: number | null;
+  bacak_ms?: number | null;
   hata: string | null;
   not: string | null;
   konsol_hatalari: string[];
@@ -78,7 +84,10 @@ async function goruntuIzi(page: Page): Promise<string> {
   return createHash('sha1').update(b).digest('hex');
 }
 
-export type Olcum = { sure_ms: number | null; tamam_ms: number | null };
+/** #1375 KK1: bir adımın ara süreleri (dokunuştan aşamanın göründüğü ana kadar). */
+export type AraSure = 'harita_ms' | 'bacak_ms';
+
+export type Olcum = { sure_ms: number | null; tamam_ms: number | null } & Partial<Record<AraSure, number | null>>;
 
 export class Kayit {
   readonly adimlar: Adim[] = [];
@@ -177,8 +186,14 @@ export class Kayit {
   /**
    * Dokunuş → ekranda değişiklik. `eylem` dokunuşu yapar; `sonuc` verilirse beklenen sonucu bekler (zaman aşımında hata).
    * Görünür değişiklik `sinirMs` içinde gelmezse `sure_ms` null kalır (adım yine `sonuc`a göre geçer ya da düşer).
+   * #1375 KK1: `araSureler` verilirse `sonuc` her aşama gelince `isaretle(ad)` çağırır; adıma `tamam_ms` yerine bu süreler yazılır.
    */
-  async olc(eylem: () => Promise<unknown>, sonuc?: () => Promise<unknown>, sinirMs = 10_000): Promise<Olcum> {
+  async olc(
+    eylem: () => Promise<unknown>,
+    sonuc?: (isaretle: (ad: AraSure) => void) => Promise<unknown>,
+    sinirMs = 10_000,
+    araSureler: AraSure[] = [],
+  ): Promise<Olcum> {
     const once = await goruntuIzi(this.page);
     const t0 = Date.now();
     await eylem();
@@ -193,21 +208,24 @@ export class Kayit {
       }
     })();
     let tamam: number | null = null;
+    const ara: Partial<Record<AraSure, number | null>> = Object.fromEntries(araSureler.map((ad) => [ad, null]));
+    const isaretle = (ad: AraSure) => {
+      if (araSureler.includes(ad) && ara[ad] == null) ara[ad] = Date.now() - t0;
+    };
     try {
       if (sonuc) {
-        await sonuc();
+        await sonuc(isaretle);
         tamam = Date.now() - t0;
       }
     } finally {
       // Sonuç gelmezse (hata) görüntü yoklaması durur; sonraki adımın ölçümüne karışmaz.
       if (tamam === null && sonuc) dur = true;
       await gorsel;
+      // #1375: sonraki aşama gelmese (hata) de gelen aşamanın süresi adıma yazılır (ör. pin geldi, saatler gelmedi).
+      if (this.gecerli && araSureler.length > 0) Object.assign(this.gecerli, { tamam_ms: null, ...ara });
     }
-    const o = { sure_ms: sure, tamam_ms: tamam };
-    if (this.gecerli) {
-      this.gecerli.sure_ms = o.sure_ms;
-      this.gecerli.tamam_ms = o.tamam_ms;
-    }
+    const o: Olcum = { sure_ms: sure, tamam_ms: araSureler.length > 0 ? null : tamam, ...ara };
+    if (this.gecerli) Object.assign(this.gecerli, o);
     return o;
   }
 
