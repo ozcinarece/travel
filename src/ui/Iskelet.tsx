@@ -152,8 +152,11 @@ export function nabizAtar(evre: IskeletEvresi, azalt: boolean, bolumBekliyor = f
   return (evre === 'iskelet' || bolumBekliyor) && !azalt;
 }
 
-/** Web'de görünmez ama ekran okuyucunun okuduğu alan (yalnız duyuru için). */
-const GORUNMEZ: ViewStyle = { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, borderWidth: 0, overflow: 'hidden' };
+/**
+ * Web'de görünmez ama ekran okuyucunun okuduğu alan (yalnız duyuru için). #1366 KK4: `HaritaListe`'nin duyuru bölgesi de
+ * bu tek stili kullanır.
+ */
+export const GORUNMEZ: ViewStyle = { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, borderWidth: 0, overflow: 'hidden', opacity: 0, pointerEvents: 'none' };
 
 /**
  * Ekranın kapsayıcısı. KK6: beklerken `aria-busy`; iskelet görününce "{Ekran} yükleniyor" bir kez okunur (iOS/Android

@@ -70,6 +70,7 @@ import { yolTarifiHedefi } from '@/lib/konum';
 import { kategoriEtiketi } from '@/lib/kategori';
 import { saatEkli, saatNoktali } from '@/lib/zaman';
 import { SURE } from '@/ui/hareket';
+import { GORUNMEZ } from '@/ui/Iskelet';
 import { anaV5, haritaV32, haritaV37, haritaV39, haritaV40, renk, ustAlanV40, yazi, yerEkleV18 } from '@/theme';
 
 import { DigerYerlerBolumu, type DigerDurumu } from './DigerYerler';
@@ -168,6 +169,11 @@ type Props = {
    * "Açılıyor"). Native'de `useOlayDuyurusu`, web'de görünmez `aria-live` bölgesi; görsel bir şey çizilmez.
    */
   duyuru?: string | null;
+  /**
+   * #1366 KK2: verilirse duyuru metne değil bu olaya bağlı (ör. çözülen satırın kimliği): aynı metin başka satır için yeniden
+   * gelirse de duyurulur. Verilmezse metin değişimi olaydır.
+   */
+  duyuruOlayi?: unknown;
   /** Yer kartındaki "Ayrıntı"ya dokununca ya da kart yukarı çekilince mekan paneli (mevcut; #964 KK5). */
   onAc: (y: HaritaListeYeri) => void;
   /** Önerilerin dışındaki pinler (otel, arama sonucu) — pin biçimine göre. #964 KK4: listedeki yerler gizli. */
@@ -1074,7 +1080,7 @@ export function HaritaListe(p: Props) {
   const haritaSigdirme = useMemo(() => (sigdirme && ustH > 0 ? { ...sigdirme, ust: sigdirme.ust + ustH } : sigdirme), [sigdirme, ustH]);
   // #1360 KK3: ekranın kısa durumu bir kez duyurulur (native); web'de aşağıdaki görünmez canlı bölge okur (#403 kalıbı).
   const duyuru = p.duyuru ?? null;
-  useOlayDuyurusu(duyuru);
+  useOlayDuyurusu(duyuru, p.duyuruOlayi);
 
   return (
     <View
@@ -1193,7 +1199,7 @@ export function HaritaListe(p: Props) {
       ) : null}
       {/* #1360 KK3: yalnız web — bölge hep yerinde (içerik değişince okunur), görünmez (1 pt, kırpılmış); kanvasa çizim eklemez. */}
       {Platform.OS === 'web' ? (
-        <Text testID="harita-liste-duyuru" style={s.gizliDuyuru} {...webCanliBolge}>
+        <Text testID="harita-liste-duyuru" style={GORUNMEZ} {...webCanliBolge}>
           {duyuru ?? ''}
         </Text>
       ) : null}
@@ -1685,7 +1691,8 @@ export const YerSatiri24 = memo(function YerSatiri24({
   const tekrar = hataEylemi === 'ac' ? onAc : onDegistir;
   const eklemeHatasi = !!hata && hataEylemi !== 'ac';
   const eylemler = [
-    { name: 'ac', label: t('kesfet.v24.adAc', { ad: yer.ad }) },
+    // #1366 KK3: panel açma düştüyse ekran okuyucu eylemi de görünen "Tekrar dene" ile aynı işi söyler.
+    { name: 'ac', label: hata && hataEylemi === 'ac' ? t('kesfet.v24.adAcTekrar', { ad: yer.ad }) : t('kesfet.v24.adAc', { ad: yer.ad }) },
     ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
   ];
   const eylem = (e: AccessibilityActionEvent) => {
@@ -1764,7 +1771,6 @@ const s = StyleSheet.create({
   aciklamaMetin: { fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   cark: { paddingVertical: 24 },
   // #1360 KK3: web'in görünmez canlı bölgesi (ekran okuyucu okur, ekranda yer kaplamaz).
-  gizliDuyuru: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0, pointerEvents: 'none' },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
   // #1285 KK14 (kanvas `Harita_v40_Kategori`): 8 / 16 dolgu, aralık 12, altta 1 pt #E4E7EE.
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, backgroundColor: renk.zemin },
