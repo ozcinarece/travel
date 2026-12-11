@@ -3,7 +3,7 @@
 // (#1323) bölgenin BÜTÜN yerlerine, ortancanın çevresinde simetrik sığıyordu. Merkez'e küçük grup birleşimiyle katılan ~10 km
 // ötedeki Akkaya kadrajı ~20 km'nin üstüne çıkarıyor, görünüm il (uzak) seviyesine düşüyor: hiçbir öneri adlı değil, şehirdeki
 // noktalar birbirinin üstünde. Şimdi ortancadan `BOLGE_CEKIRDEK_M`'den (7 km, bölge grubunun yarıçapı) uzak yerler, bölgenin en
-// çok dörtte biriyse kadrajı genişletmez (kanvas `Harita_v40_BolgeSecici`: "Seçince … harita o bölgeye yakınlaşır").
+// çok üçte biriyse kadrajı genişletmez (kanvas `Harita_v40_BolgeSecici`: "Seçince … harita o bölgeye yakınlaşır").
 // Koordinatlar `ilFiksturu`'nun elle verilmiş yaklaşık noktaları (Google verisi değil).
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -66,7 +66,10 @@ function kamera(noktalar: Konum[], pay: number) {
   return { zoom, bolge, ekranda };
 }
 
-/** Bölgenin haritadaki yerleşimi ve birbirine binen gövde çiftleri (ekranda, pt). */
+/** İki gövde kenarlarıyla en çok bu kadar (pt) iç içe girerse yine ayrı görünür (değen iki nokta). */
+const KENAR_DEGMESI = 2;
+
+/** Bölgenin haritadaki yerleşimi (kaymış konumlarla) ve birbirine binen gövde çiftleri (ekranda, pt). */
 function gorunum(noktalar: Konum[]) {
   const pay = bolgeKadrajYanPayi(MERKEZ.yerler.map(() => ({ v40Bicim: 'pin' as const })));
   const k = kamera(noktalar, pay);
@@ -79,19 +82,20 @@ function gorunum(noktalar: Konum[]) {
     for (let j = i + 1; j < sehirde.length; j++) {
       const a = k.ekranda(sehirde[i].konum);
       const b = k.ekranda(sehirde[j].konum);
-      if (Math.hypot(a.x - b.x, a.y - b.y) < v40Yaricap(sehirde[i]) + v40Yaricap(sehirde[j])) binen++;
+      if (Math.hypot(a.x - b.x, a.y - b.y) < v40Yaricap(sehirde[i]) + v40Yaricap(sehirde[j]) - KENAR_DEGMESI) binen++;
     }
   }
   return { ...k, seviye, adli: sehirde.filter((p) => !!p.ad).length, binen };
 }
 
+const ortanca = (x: number[]) => {
+  const s = [...x].sort((a, b) => a - b);
+  const o = Math.floor(s.length / 2);
+  return s.length % 2 ? s[o] : (s[o - 1] + s[o]) / 2;
+};
+
 /** #1323 kadrajı (çekirdek yokken): bütün yerler, ortancanın çevresinde en uzak yere kadar simetrik. */
 function eskiKadraj(noktalar: Konum[]): Konum[] {
-  const ortanca = (x: number[]) => {
-    const s = [...x].sort((a, b) => a - b);
-    const o = Math.floor(s.length / 2);
-    return s.length % 2 ? s[o] : (s[o - 1] + s[o]) / 2;
-  };
   const lat = noktalar.map((n) => n.lat);
   const lng = noktalar.map((n) => n.lng);
   const m = { lat: ortanca(lat), lng: ortanca(lng) };
@@ -104,10 +108,11 @@ function eskiKadraj(noktalar: Konum[]): Konum[] {
 }
 
 describe('#1374 bölge çekirdeği (saf hesap)', () => {
-  it('fikstür: Merkez 12 yer; Akkaya şehirden 7 km ötede, kalan 11 şehirde (koşu 27 ile aynı biçim)', () => {
+  it('fikstür: Merkez 12 yer; Akkaya bölgenin ortancasından 7 km\'den uzak, kalan 11 şehirde (koşu 27 ile aynı biçim)', () => {
     expect(MERKEZ.yerler).toHaveLength(12);
-    expect(mesafeM(BOLU_MERKEZ, AKKAYA as Konum)).toBeGreaterThan(BOLGE_CEKIRDEK_M);
-    expect(SEHIRDEKILER.every((y) => mesafeM(BOLU_MERKEZ, y as Konum) < 2_000)).toBe(true);
+    const m = { lat: ortanca(MERKEZ_NOKTALARI.map((n) => n.lat)), lng: ortanca(MERKEZ_NOKTALARI.map((n) => n.lng)) };
+    expect(mesafeM(m, AKKAYA as Konum)).toBeGreaterThan(BOLGE_CEKIRDEK_M);
+    expect(SEHIRDEKILER.every((y) => mesafeM(m, y as Konum) < 2_000)).toBe(true);
   });
 
   it('Merkez: çekirdek şehirdeki 11 yer; Akkaya kadrajı genişletmez', () => {
@@ -123,12 +128,24 @@ describe('#1374 bölge çekirdeği (saf hesap)', () => {
     expect(bolgeCekirdegi([...kasaba, kuzey(7.1)])).toEqual(kasaba);
   });
 
-  it('uzak yer bölgenin dörtte birinden çoksa (tek çekirdek yok) bütün yerler kadrajda kalır (#1323)', () => {
+  it('koşu 27 biçimi: 11 yerin 2\'si uzak (iki ayrı yönde) — çekirdek şehirdeki 9 yer', () => {
+    const m = { lat: 40, lng: 31 };
+    const sehir = Array.from({ length: 9 }, (_, i) => ({ lat: m.lat + i * 0.0005, lng: m.lng + (i % 3) * 0.0007 }));
+    const uzaklar = [
+      { lat: 40.09, lng: 31 },
+      { lat: 40, lng: 30.88 },
+    ];
+    expect(bolgeCekirdegi([...sehir, ...uzaklar])).toEqual(sehir);
+  });
+
+  it('uzak yer bölgenin üçte birinden çoksa (tek çekirdek yok) bütün yerler kadrajda kalır (#1323)', () => {
     const m = { lat: 40, lng: 31 };
     const uzak = { lat: 40.2, lng: 31 };
-    // 8 yerin 2'si (dörtte biri) uzak: çekirdeğe sığar. 7 yerin 2'si: hepsi kalır.
-    expect(bolgeCekirdegi([m, m, m, m, m, m, uzak, uzak])).toHaveLength(6);
-    expect(bolgeCekirdegi([m, m, m, m, m, uzak, uzak])).toHaveLength(7);
+    const tekrar = (n: number, k: Konum) => Array.from({ length: n }, () => k);
+    // 9 yerin 3'ü (üçte biri) uzak: çekirdeğe sığar. 8 yerin 3'ü: hepsi kalır. İki kasaba (4 + 3): hepsi kalır.
+    expect(bolgeCekirdegi([...tekrar(6, m), ...tekrar(3, uzak)])).toHaveLength(6);
+    expect(bolgeCekirdegi([...tekrar(5, m), ...tekrar(3, uzak)])).toHaveLength(8);
+    expect(bolgeCekirdegi([...tekrar(4, m), ...tekrar(3, uzak)])).toHaveLength(7);
     // Gölcük: 4 yerin ikisi ortancadan 7 km'den uzak — hepsi kalır.
     const golcuk = konumlar(bolgeYerleri('Gölcük').yerler);
     expect(bolgeCekirdegi(golcuk)).toEqual(golcuk);
@@ -161,8 +178,9 @@ describe('#1374 Bolu Merkez kadrajı (390 × 844)', () => {
       expect(n.y).toBeGreaterThanOrEqual(UST);
       expect(n.y).toBeLessThanOrEqual(YUKSEKLIK - ALT);
     }
+    // Şehrin 11 önerisinin 4'ü adlı, kalanı ayrı nokta (#1291 nokta kuralı); hiçbir iki gövde üst üste değil.
     expect(yeni.adli).toBeGreaterThanOrEqual(4);
-    expect(yeni.binen).toBeLessThanOrEqual(2);
+    expect(yeni.binen).toBe(0);
   });
 });
 

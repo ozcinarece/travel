@@ -659,16 +659,17 @@ export function bolgeKadrajNoktalari(noktalar: readonly Konum[]): Konum[] {
 export const BOLGE_CEKIRDEK_M = ILCE_GRUP_M;
 
 /**
- * #1374: kadrajın dışında bırakılabilecek uzak yerlerin en çok payı (bölgenin yerlerinin dörtte biri, aşağı yuvarlı). Daha çok
- * yer uzaktaysa bölgenin tek bir çekirdeği yoktur; bütün yerler kadraja girer (#1323).
+ * #1374: kadrajın dışında bırakılabilecek uzak yerlerin en çok payı (bölgenin yerlerinin üçte biri, aşağı yuvarlı; koşu 27: 11
+ * önerinin 2'si). Daha çok yer uzaktaysa bölgenin tek bir çekirdeği yoktur (ör. iki kasaba: 4 + 3 yer); bütün yerler kadraja
+ * girer (#1323).
  */
-const CEKIRDEK_DISI_EN_COK_PAY = 1 / 4;
+const CEKIRDEK_DISI_EN_COK_PAY = 1 / 3;
 
 /**
  * #1374 (koşu 27, Bolu Merkez): bölgenin çekirdeği — kadrajın sığacağı yerler. Merkez'in yerlerinin çoğu şehirde, biri ~10 km
  * ötede (Akkaya). Hepsine sığan kadraj ortancanın çevresinde simetrik olduğundan 20 km'yi aşıyor, görünüm il (uzak) seviyesine
  * düşüyor; şehirdeki yerler ekranın ortasında birkaç pt'lik bir yumak oluyordu (kanvas `Harita_v40_BolgeSecici`: "Seçince …
- * harita o bölgeye yakınlaşır"). Ortancadan `BOLGE_CEKIRDEK_M`'den uzak yerler, bölgenin en çok dörtte biriyse kadraja girmez;
+ * harita o bölgeye yakınlaşır"). Ortancadan `BOLGE_CEKIRDEK_M`'den uzak yerler, bölgenin en çok üçte biriyse kadraja girmez;
  * listede ve haritada kalırlar (satıra dokununca harita oraya kayar). Uzak yer yoksa ya da çoksa noktalar olduğu gibi döner.
  */
 export function bolgeCekirdegi(noktalar: readonly Konum[]): Konum[] {

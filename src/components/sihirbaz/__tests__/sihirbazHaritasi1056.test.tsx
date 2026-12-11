@@ -14,7 +14,7 @@ import { AdimOnerilenler } from '@/components/sihirbaz/AdimOnerilenler';
 import type { IlYeri } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
 import { hafifOnbellek, useOnbellekAdlari } from '@/features/yerler/api';
-import { bolgeCekirdegi, bolgeKadrajNoktalari } from '@/features/yerler/haritaV40';
+import { bolgeKadrajNoktalari } from '@/features/yerler/haritaV40';
 import { t } from '@/i18n';
 import { BOLU_NOKTA, BOLU_SATIRLARI } from '@/testYardim/ilFiksturu';
 
@@ -163,15 +163,15 @@ describe('#1056 KK2 · KK4: Bolu ile "Tüm Bolu" (gerçek il listesi)', () => {
     const veri = listeVerisi().map((y) => y.place_id);
     expect(veri).toHaveLength(n);
     expect(new Set(veri.map((id) => ILCE.get(id)))).toEqual(new Set(['Göynük']));
-    // #1323: kadraj bölgenin ortasında (yerlerin ortancası) iki köşe; #1374: bölgenin çekirdeğindeki bütün yerler içinde (Göynük'ün
-    // iki gölü kasabadan 7 km'den uzak, 8 yerin dörtte biri: kadrajı genişletmez).
+    // #1323: kadraj bölgenin ortasında (yerlerin ortancası) iki köşe. #1374: Göynük'ün iki gölü bölgenin ortancasından 7 km'den
+    // uzak (8 yerin 2'si, üçte birinden az): kadrajı genişletmez, kasabadaki bütün yerler içeride. Göller listede kalır.
     const kose = mockHarita.son.sigdir!.noktalar;
-    const yerler = (listeVerisi() as unknown as { lat: number; lng: number }[]).map((y) => ({ lat: y.lat, lng: y.lng }));
+    const satirlar = listeVerisi() as unknown as { ad: string; lat: number; lng: number }[];
+    const yerler = satirlar.map((y) => ({ lat: y.lat, lng: y.lng }));
     expect(kose).toEqual(bolgeKadrajNoktalari(yerler));
-    const cekirdek = bolgeCekirdegi(yerler);
-    expect(cekirdek.length).toBeGreaterThanOrEqual(yerler.length - Math.floor(yerler.length / 4));
     const [g, k, b, d] = [Math.min(...kose.map((x) => x.lat)), Math.max(...kose.map((x) => x.lat)), Math.min(...kose.map((x) => x.lng)), Math.max(...kose.map((x) => x.lng))];
-    for (const y of cekirdek) expect(y.lat >= g - 1e-9 && y.lat <= k + 1e-9 && y.lng >= b - 1e-9 && y.lng <= d + 1e-9).toBe(true);
+    const icerde = (y: { lat: number; lng: number }) => y.lat >= g - 1e-9 && y.lat <= k + 1e-9 && y.lng >= b - 1e-9 && y.lng <= d + 1e-9;
+    expect(satirlar.filter((y) => !icerde(y)).map((y) => y.ad).sort()).toEqual(['Sünnet Gölü Tabiat Parkı', 'Çubuk Gölü'].sort());
     expect(screen.getByText(`Göynük'te ${n} öneri`)).toBeTruthy();
   });
 
