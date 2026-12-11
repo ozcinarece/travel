@@ -71,7 +71,7 @@ export function MekanArama({
         tip: o.tipler[0],
         alt: o.ikincil,
         // #172 KK3: ad, tip ve konum içerik satırına yazılır; puan gösterilmez — Pro maske.
-        al: async () => (await hafifYerler([o.place_id], { oturum, puansiz: true }))[0],
+        al: async () => (await hafifYerler([o.place_id], { oturum, puansiz: true }))[0] ?? undefined,
       }));
   const acik = odak && girdi.trim().length >= 2;
   // #401: seçim Kaydet ya da Vazgeç ile bitince (seciliKimlik boşalınca) arama temizlenir, yeni oturum açılır.

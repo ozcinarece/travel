@@ -182,6 +182,7 @@ async function akis(sicak: boolean) {
     // MekanEkleKutusu: otomatik tamamlama + seçim (Pro maske, oturumu kapatır); taslağın bildiği mekanlara girer.
     await otomatikTamamla({ girdi: id, oturum: 'oturum-jetonu-123' });
     const [yer] = await hafifYerler([id], { oturum: 'oturum-jetonu-123', puansiz: true });
+    if (!yer) throw new Error('yer yok');
     hafifOnbellek.yaz([yer], 'pro');
     bilinen[id] = { ad: yer.ad, kategori: yer.primary_type, lat: yer.lat, lng: yer.lng };
     const yeniKartlar = [...BO_KARTLAR, ...BO_YENI.slice(0, i)];

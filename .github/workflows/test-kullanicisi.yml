@@ -128,14 +128,8 @@ jobs:
         run: |
           f="$TK_CIKTI/ozet.json"
           [ -f "$f" ] || { echo "ozet.json yok" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
-          node -e '
-            const o = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-            const s = [`### Test kullanıcısı (#995)`, `- tamam ${o.sonuc.tamam} · hata ${o.sonuc.hata} · atlandı ${o.sonuc.atlandi} · ${Math.round(o.toplam_ms / 1000)} sn`,
-              `- Google: Maps JS ${o.google.maps_js} · yer ${o.google.places} · otomatik tamamlama ${o.google.otomatik_tamamlama} · rota ${o.google.rota}`, "",
-              "| # | senaryo | adım | durum | dokunuş → değişiklik | sonuç |", "|---|---|---|---|---|---|",
-              ...o.adimlar.map((a) => `| ${a.no} | ${a.senaryo} | ${a.adim.replace(/\|/g, "/")} | ${a.durum} | ${a.sure_ms ?? "-"} ms | ${a.tamam_ms ?? "-"} ms |`)];
-            console.log(s.join("\n"));
-          ' "$f" >> "$GITHUB_STEP_SUMMARY"
+          # #1375 KK1: özet ve "en yavaş" satırı (sonuç / harita / bacak ayrı) betikte; node --test sınar.
+          node scripts/test-kullanicisi-sonuc.mjs ozet "$f" >> "$GITHUB_STEP_SUMMARY"
       # KK6: 7 gün. İçerik: ozet.json + (secret varsa) şifreli goruntuler.tar.gz.enc. Repoya ya da issue'ya eklenmez.
       - name: Artifact
         if: always()

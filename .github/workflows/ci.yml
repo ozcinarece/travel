@@ -47,6 +47,10 @@ jobs:
       - name: deno check (supabase/functions)
         working-directory: supabase/functions
         run: deno check --no-lock */index.ts
+      # #1379 KK4: Edge Function Deno testleri (`*_test.ts`; Google sahte fetch ile, ağ yok).
+      - name: deno test (supabase/functions)
+        working-directory: supabase/functions
+        run: deno test --no-lock --allow-env
 
   # #106 KK1: yönetim paneli mobil pakete girmez — android paketinde (yonetim) rotası ya da panel kodu olmamalı.
   mobil-paket:

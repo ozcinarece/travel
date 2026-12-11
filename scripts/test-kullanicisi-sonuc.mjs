@@ -1,6 +1,7 @@
 // #1021 Test kullanıcısı sonuç dalı: push öncesi denetim (iş akışı `test-kullanicisi`, `sonuc-dali` işi).
 //
 //   node scripts/test-kullanicisi-sonuc.mjs denetle <klasör>   → sorun varsa çıkış 1 (dal push edilmez)
+//   node scripts/test-kullanicisi-sonuc.mjs ozet <ozet.json>    → iş özeti (markdown; `test-kullanicisi` "Özet" adımı)
 //
 // `test-kullanicisi-sonuc` dalı herkese açık depodadır. Dala yalnız şunlar girer (KK3):
 // - `ozet.json`: Google içeriği olmayan adım özeti. Alanları sabit listededir; bilinmeyen alan, gizli değer biçimi (JWT, anahtar,
@@ -38,6 +39,9 @@ const ADIM_ALANLARI = {
   durum: 'metin',
   sure_ms: 'sayi?',
   tamam_ms: 'sayi?',
+  // #1375 KK1: gün haritası adımının ara süreleri (`tamam_ms` yerine).
+  harita_ms: 'sayi?',
+  bacak_ms: 'sayi?',
   hata: 'metin?',
   not: 'metin?',
   konsol_hatalari: 'dizi',
@@ -163,11 +167,54 @@ export function klasorDenetle(klasor) {
   return sorunlar;
 }
 
+const ms = (n) => (n == null ? '-' : `${n} ms`);
+const adimAdi = (a) => `${a.no}. ${String(a.adim).replace(/\|/g, '/')}`;
+
+/**
+ * #1375 KK1: "en yavaş" satırı — sonuç (`tamam_ms`), harita (`harita_ms`) ve bacak (`bacak_ms`) ayrı ayrı; her biri en
+ * yüksek değerli adımıyla. Ölçümü olmayan tür yazılmaz; hiçbiri yoksa null. Saf; test edilir.
+ */
+export function enYavasSatiri(adimlar) {
+  const parcalar = [
+    ['sonuç', 'tamam_ms'],
+    ['harita', 'harita_ms'],
+    ['bacak', 'bacak_ms'],
+  ].flatMap(([ad, alan]) => {
+    const enBuyuk = adimlar
+      .filter((a) => typeof a[alan] === 'number')
+      .reduce((b, a) => (b === null || a[alan] > b[alan] ? a : b), null);
+    return enBuyuk ? [`${ad} ${ms(enBuyuk[alan])} (${adimAdi(enBuyuk)})`] : [];
+  });
+  return parcalar.length > 0 ? `- en yavaş: ${parcalar.join(' · ')}` : null;
+}
+
+/** İş özeti (GITHUB_STEP_SUMMARY markdown'ı). Saf; test edilir. */
+export function ozetMetni(o) {
+  const adimlar = Array.isArray(o.adimlar) ? o.adimlar : [];
+  // Ara süreli adımda (#1375) sonuç sütununda iki süre.
+  const sonuc = (a) => ('harita_ms' in a || 'bacak_ms' in a ? `harita ${ms(a.harita_ms)} · bacak ${ms(a.bacak_ms)}` : ms(a.tamam_ms));
+  const yavas = enYavasSatiri(adimlar);
+  return [
+    '### Test kullanıcısı (#995)',
+    `- tamam ${o.sonuc.tamam} · hata ${o.sonuc.hata} · atlandı ${o.sonuc.atlandi} · ${Math.round(o.toplam_ms / 1000)} sn`,
+    `- Google: Maps JS ${o.google.maps_js} · yer ${o.google.places} · otomatik tamamlama ${o.google.otomatik_tamamlama} · rota ${o.google.rota}`,
+    ...(yavas ? [yavas] : []),
+    '',
+    '| # | senaryo | adım | durum | dokunuş → değişiklik | sonuç |',
+    '|---|---|---|---|---|---|',
+    ...adimlar.map((a) => `| ${a.no} | ${a.senaryo} | ${String(a.adim).replace(/\|/g, '/')} | ${a.durum} | ${ms(a.sure_ms)} | ${sonuc(a)} |`),
+  ].join('\n');
+}
+
 // Yalnız doğrudan çalıştırılınca (testler saf yardımcıları içe aktarır).
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [komut, klasor] = process.argv.slice(2);
+  if (komut === 'ozet' && klasor) {
+    console.log(ozetMetni(JSON.parse(readFileSync(klasor, 'utf8'))));
+    process.exit(0);
+  }
   if (komut !== 'denetle' || !klasor) {
-    console.error('kullanım: node scripts/test-kullanicisi-sonuc.mjs denetle <klasör>');
+    console.error('kullanım: node scripts/test-kullanicisi-sonuc.mjs denetle <klasör> | ozet <ozet.json>');
     process.exit(1);
   }
   const sorunlar = klasorDenetle(klasor);
