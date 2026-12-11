@@ -4,7 +4,7 @@
 // yerleşimi ve ad önceliği (KK3–KK4), uzakta bölge adları (KK5), listende / otel (KK6). Hepsi eldeki listeden ve kendi konum
 // verimizden; Google isteği yok, saklanan bir şey yok.
 import { v40BolgeAdiPini, v40GooglePini, v40OtelPini, v40Pini } from '@/components/harita/cekirdek/pinler';
-import { V40, v40AdKutusu, v40GovdeKutusu, v40Yaricap } from '@/components/harita/geo';
+import { mesafeM, V40, v40AdKutusu, v40GovdeKutusu, v40Yaricap } from '@/components/harita/geo';
 import type { HaritaBolgesi, HaritaPini, HaritaProps, Konum } from '@/components/harita/tipler';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { IlKategori } from '@/features/yonetim/ilOneri';
@@ -14,7 +14,7 @@ import { bacakModu, kestirimYuruyusSn } from '@/schedule/tempo';
 import { haritaV37, haritaV40 } from '@/theme';
 
 import type { DigerYer } from './api';
-import type { Bolge, V24Yer } from './haritaV24';
+import { ILCE_GRUP_M, type Bolge, type V24Yer } from './haritaV24';
 import { ilKategorisi, v37ErisimMetni, type V37Glif } from './haritaV37';
 
 // ---------------------------------------------------------------- KK2 kategori görünümü
@@ -646,9 +646,42 @@ const ortanca = (x: readonly number[]) => {
  * kadrajın içinde kalır: ortancanın çevresinde her eksende en uzak yere kadar simetrik iki köşe. Sınır kutusunun ortası değil:
  * bölgenin yerlerinin çoğu bir kasabada, biri birkaç km ötedeyse kutunun ortası boş araziye düşer, kasabadakiler kadrajın bir
  * köşesine, alt sayfanın hemen üstüne sıkışırdı (koşu 21, Mudurnu). Ortanca kutunun ortasıysa (tek küme, iki yer) noktalar
- * olduğu gibi döner.
+ * olduğu gibi döner. #1374: bölgenin çekirdeğinden çok uzaktaki az sayıdaki yer kadrajı genişletmez (`bolgeCekirdegi`).
  */
 export function bolgeKadrajNoktalari(noktalar: readonly Konum[]): Konum[] {
+  return ortancaKadraji(bolgeCekirdegi(noktalar));
+}
+
+/**
+ * #1374: bölgenin çekirdeğinden (yerlerin ortancası) bundan (m) uzak yer kadrajı genişletmez. Bölge gruplarının yarıçapıyla aynı
+ * (`ILCE_GRUP_M`): bu kadar uzaktaki yer bölgeye kendi grubundan değil, küçük grup birleşimiyle (#1057 ek c) katılmıştır.
+ */
+export const BOLGE_CEKIRDEK_M = ILCE_GRUP_M;
+
+/**
+ * #1374: kadrajın dışında bırakılabilecek uzak yerlerin en çok payı (bölgenin yerlerinin dörtte biri, aşağı yuvarlı). Daha çok
+ * yer uzaktaysa bölgenin tek bir çekirdeği yoktur; bütün yerler kadraja girer (#1323).
+ */
+const CEKIRDEK_DISI_EN_COK_PAY = 1 / 4;
+
+/**
+ * #1374 (koşu 27, Bolu Merkez): bölgenin çekirdeği — kadrajın sığacağı yerler. Merkez'in yerlerinin çoğu şehirde, biri ~10 km
+ * ötede (Akkaya). Hepsine sığan kadraj ortancanın çevresinde simetrik olduğundan 20 km'yi aşıyor, görünüm il (uzak) seviyesine
+ * düşüyor; şehirdeki yerler ekranın ortasında birkaç pt'lik bir yumak oluyordu (kanvas `Harita_v40_BolgeSecici`: "Seçince …
+ * harita o bölgeye yakınlaşır"). Ortancadan `BOLGE_CEKIRDEK_M`'den uzak yerler, bölgenin en çok dörtte biriyse kadraja girmez;
+ * listede ve haritada kalırlar (satıra dokununca harita oraya kayar). Uzak yer yoksa ya da çoksa noktalar olduğu gibi döner.
+ */
+export function bolgeCekirdegi(noktalar: readonly Konum[]): Konum[] {
+  if (noktalar.length < 3) return [...noktalar];
+  const m = { lat: ortanca(noktalar.map((n) => n.lat)), lng: ortanca(noktalar.map((n) => n.lng)) };
+  const cekirdek = noktalar.filter((n) => mesafeM(m, n) <= BOLGE_CEKIRDEK_M);
+  const disari = noktalar.length - cekirdek.length;
+  if (disari === 0 || disari > Math.floor(noktalar.length * CEKIRDEK_DISI_EN_COK_PAY)) return [...noktalar];
+  return cekirdek;
+}
+
+/** #1323: ortancanın çevresinde, en uzak yere kadar simetrik iki köşe (açıklama `bolgeKadrajNoktalari`'nda). */
+function ortancaKadraji(noktalar: readonly Konum[]): Konum[] {
   if (noktalar.length < 3) return [...noktalar];
   const lat = noktalar.map((n) => n.lat);
   const lng = noktalar.map((n) => n.lng);
