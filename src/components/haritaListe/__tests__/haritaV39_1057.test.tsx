@@ -182,8 +182,8 @@ afterEach(() => {
 });
 
 // #1285 Harita v40: v39'un yana ayrışması, kuyrukları ve yığın hapı kalktı (kanvas r52 `Harita_v40_Genel`): çakışan yerler gerçek
-// konumunda kalır; adı sığmayan 12 pt noktaya iner, hiçbir öneri gizlenmez. Kural testleri `haritaV40_1285`.
-describe('#1057 KK1 → #1285 KK3 · KK4: çakışan pinler yerinde (yana ayrışma yok), adı sığmayan noktaya iner', () => {
+// konumunun yakınında kalır (#1391: üst üste binen nokta #1291 sınırı içinde, ≤ 20 pt yana kayar); adı sığmayan 12 pt noktaya iner, hiçbir öneri gizlenmez. Kural testleri `haritaV40_1285`.
+describe('#1057 KK1 → #1285 KK3 · KK4: çakışan pinler yerinin yakınında (kuyruk yok, nokta ≤ 20 pt kayar), adı sığmayan noktaya iner', () => {
   it('çakışan iki yer gerçek konumunun yakınında (kuyruk, yığın hapı yok); çakışmayan adlı pin', () => {
     kur();
     expect(koordinat('Kökez Çarşısı')).toEqual({ latitude: KOKEZ.lat, longitude: KOKEZ.lng });
