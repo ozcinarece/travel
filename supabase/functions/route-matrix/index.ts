@@ -87,7 +87,8 @@ Deno.serve(sayacli('route-matrix', async (istek) => {
       .from('walk_cache')
       // #1046 KK1 / #1220: yalnız matrisin sütunları yazılır; yol (polyline, drive_*) ve `yol_fetched_at` değişmez.
       .upsert(matrisSatirlari(tripId, yazilacak, new Date().toISOString()), { onConflict: 'trip_id,from_key,to_key' });
-    if (error) console.error('walk_cache upsert', error.message);
+    // #1426 KK2: PostgREST metni girilen değeri taşıyabilir; loga yalnız kod.
+    if (error) console.error('walk_cache upsert', error.code ?? 'kodsuz');
   };
 
   try {

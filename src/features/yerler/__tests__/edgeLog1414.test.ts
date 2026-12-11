@@ -20,13 +20,20 @@ const TRIP = '11111111-2222-3333-4444-555555555555';
 const GUN = '66666666-7777-8888-9999-000000000000';
 
 /** Senaryo: tablo → sonuç, RPC → sonuç (ya da fırlatan söz). Çağrılan RPC adları kaydedilir. */
-type Senaryo = { tablo: (ad: string) => Sonuc; rpc: (ad: string) => Sonuc | Promise<Sonuc>; rpcler: string[] };
+/** `tablo`'nun ikinci değeri: sorgu bir yazım mı (`upsert`, `update`, `delete`; #1426 yazım hatası testleri). */
+type Senaryo = { tablo: (ad: string, yazim: boolean) => Sonuc; rpc: (ad: string) => Sonuc | Promise<Sonuc>; rpcler: string[] };
 let mockSenaryo: Senaryo;
 
 function mockSorgu(tablo: string) {
   const k: Record<string, unknown> = {};
-  for (const ad of ['select', 'eq', 'in', 'gte', 'or', 'not', 'order', 'limit', 'maybeSingle', 'upsert', 'update']) k[ad] = () => k;
-  k.then = (tamam: (s: Sonuc) => unknown, red?: (e: unknown) => unknown) => Promise.resolve(mockSenaryo.tablo(tablo)).then(tamam, red);
+  let yazim = false;
+  for (const ad of ['select', 'eq', 'in', 'gte', 'or', 'not', 'order', 'limit', 'maybeSingle']) k[ad] = () => k;
+  for (const ad of ['upsert', 'update', 'delete'])
+    k[ad] = () => {
+      yazim = true;
+      return k;
+    };
+  k.then = (tamam: (s: Sonuc) => unknown, red?: (e: unknown) => unknown) => Promise.resolve(mockSenaryo.tablo(tablo, yazim)).then(tamam, red);
   return k;
 }
 
@@ -227,5 +234,168 @@ describe('#1414 KK-ek1: places-yenile adımı fırlatsa da tur boşaltmayla bite
     const c = await isleyiciYukle('places-yenile')(istek('places-yenile', {}, ORTAM.SUPABASE_SERVICE_ROLE_KEY));
     expect(c.status).toBe(200);
     expect(mockSenaryo.rpcler.filter((r) => r === 'places_koordinat_bosalt')).toHaveLength(1);
+  });
+});
+
+/** #1426: Google dışı hata yolları. Hata metni (PostgREST `message`, Sentry gövdesi, RPC gövdesi) gizli değer taşır; loga girmemeli. */
+const GIZLI_YAZIM = { code: '22P02', message: `invalid input syntax for type uuid: "${GIZLI}"` };
+const gizliMetinYok = () => {
+  const l = loglar();
+  expect(l).not.toContain('ChIJgizli');
+  expect(l).not.toContain('eyJ');
+  expect(l).not.toContain('invalid input');
+};
+const geziGunu = (gelis: string | null) => ({
+  data: {
+    id: GUN,
+    gezi_id: 'g1',
+    gezi_duraklari: [1, 2].map((sira) => ({ id: `d${sira}`, sira, lat: 40.7 + sira / 100, lng: 31.6, gelis: sira === 2 ? gelis : null })),
+  },
+  error: null,
+});
+const yuruyusRotasi = () => Response.json({ routes: [{ legs: [{ duration: '600s', distanceMeters: 700, polyline: { encodedPolyline: 'abc' } }] }] });
+
+describe('#1426 KK1: gezi-rota DRIVE dalının logu', () => {
+  it('araç rotası Google hatası verirse log yalnız etiket, tür ve durum; yürüyüş yolu yine yazılır', async () => {
+    mockSenaryo.tablo = (t) => (t === 'gezi_gunleri' ? geziGunu('arac') : { data: [], error: null });
+    mockSenaryo.rpc = (ad) => ({ data: ad === 'gezi_yayinda', error: null });
+    let sira = 0;
+    google = () => (sira++ === 0 ? yuruyusRotasi() : googleHatasi());
+    const c = await isleyiciYukle('gezi-rota')(istek('gezi-rota', { gezi_gun_id: GUN }));
+    expect(c.status).toBe(200);
+    expect(sira).toBe(2);
+    expect(((await c.json()) as { bacaklar: { mod: string }[] }).bacaklar).toEqual([expect.objectContaining({ mod: 'DRIVE', saniye: 600 })]);
+    gizliYok('gezi-rota google (DRIVE)', 'GoogleHatasi', 503);
+  });
+});
+
+describe('#1426 KK2: Google dışı hata loglarında yalnız etiket, kod ya da tür', () => {
+  it('gezi-rota: önbellek upsert\'ü düşerse (silme başarılı) yalnız PostgREST kodu', async () => {
+    let yazimSirasi = 0;
+    mockSenaryo.tablo = (t, yazim) => {
+      if (t === 'gezi_gunleri') return geziGunu(null);
+      if (!yazim) return { data: [], error: null };
+      // İlk yazım günün eski satırlarını silen `delete`, ikincisi `upsert`.
+      return yazimSirasi++ === 0 ? { data: null, error: null } : { data: null, error: GIZLI_YAZIM };
+    };
+    mockSenaryo.rpc = (ad) => ({ data: ad === 'gezi_yayinda', error: null });
+    google = yuruyusRotasi;
+    const c = await isleyiciYukle('gezi-rota')(istek('gezi-rota', { gezi_gun_id: GUN }));
+    expect(c.status).toBe(200);
+    expect(yazimSirasi).toBe(2);
+    expect(hata).toHaveBeenCalledWith('gezi-rota yazım', '22P02');
+    gizliMetinYok();
+  });
+
+  it('route-matrix: walk_cache yazımı düşerse yalnız PostgREST kodu', async () => {
+    mockSenaryo.tablo = (t, yazim) => {
+      if (t === 'trips') return { data: { id: TRIP }, error: null };
+      if (t === 'places') return { data: [{ place_id: 'pA', lat: 40.7, lng: 31.6 }, { place_id: 'pB', lat: 40.71, lng: 31.61 }], error: null };
+      return yazim ? { data: null, error: GIZLI_YAZIM } : { data: [], error: null };
+    };
+    google = () =>
+      Response.json([
+        { originIndex: 0, destinationIndex: 1, duration: '120s', distanceMeters: 150, condition: 'ROUTE_EXISTS' },
+        { originIndex: 1, destinationIndex: 0, duration: '125s', distanceMeters: 150, condition: 'ROUTE_EXISTS' },
+      ]);
+    const c = await isleyiciYukle('route-matrix')(istek('route-matrix', { trip_id: TRIP, noktalar: ['pA', 'pB'] }));
+    expect(c.status).toBe(200);
+    expect(hata).toHaveBeenCalledWith('walk_cache upsert', '22P02');
+    gizliMetinYok();
+  });
+
+  describe('sentry-ozet', () => {
+    const SENTRY = { SENTRY_AUTH_TOKEN: 'sahte-sentry', SENTRY_ORG: 'org', SENTRY_PROJECT: 'proje' };
+    let sentry: () => Response | Promise<Response>;
+    beforeEach(() => {
+      Object.assign(ORTAM, SENTRY);
+      const onceki = globalThis.fetch;
+      globalThis.fetch = (async (girdi: string | URL | Request, secenek?: RequestInit) => {
+        const url = typeof girdi === 'string' ? girdi : girdi instanceof URL ? girdi.href : girdi.url;
+        if (url.endsWith('/rest/v1/rpc/is_admin')) return Response.json(true);
+        if (url.startsWith('https://sentry.io/')) return sentry();
+        return onceki(girdi, secenek);
+      }) as typeof fetch;
+    });
+    afterEach(() => {
+      for (const ad of Object.keys(SENTRY)) delete ORTAM[ad];
+    });
+
+    it('Sentry hata cevabı verirse gövde değil yalnız HTTP durumu', async () => {
+      sentry = () => new Response(`{"detail":"${GIZLI}"}`, { status: 401 });
+      const c = await isleyiciYukle('sentry-ozet')(istek('sentry-ozet', {}));
+      expect(c.status).toBe(502);
+      expect(hata).toHaveBeenCalledWith('sentry-ozet', 401);
+      gizliMetinYok();
+    });
+
+    it('istek fırlatırsa yalnız hata türü', async () => {
+      sentry = () => Promise.reject(new TypeError(GIZLI));
+      const c = await isleyiciYukle('sentry-ozet')(istek('sentry-ozet', {}));
+      expect(c.status).toBe(500);
+      expect(hata).toHaveBeenCalledWith('sentry-ozet', 'TypeError');
+      gizliMetinYok();
+    });
+  });
+
+  describe('icerik-google bütçe', () => {
+    let butce: () => Response | Promise<Response>;
+    beforeEach(() => {
+      const onceki = globalThis.fetch;
+      globalThis.fetch = (async (girdi: string | URL | Request, secenek?: RequestInit) => {
+        const url = typeof girdi === 'string' ? girdi : girdi instanceof URL ? girdi.href : girdi.url;
+        if (url.endsWith('/rest/v1/rpc/icerik_google_butcesi')) return butce();
+        return onceki(girdi, secenek);
+      }) as typeof fetch;
+    });
+    const puanIstegi = () =>
+      isleyiciYukle('icerik-google')(istek('icerik-google', { islem: 'puan', idler: ['ChIJsahteA1234'] }, ORTAM.SUPABASE_SERVICE_ROLE_KEY));
+
+    it('RPC hata cevabı verirse gövde değil yalnız HTTP durumu; Google çağrılmaz', async () => {
+      butce = () => new Response(JSON.stringify(GIZLI_YAZIM), { status: 400 });
+      let googleCagri = 0;
+      google = () => {
+        googleCagri += 1;
+        return googleHatasi();
+      };
+      const c = await puanIstegi();
+      expect(c.status).toBe(503);
+      expect(googleCagri).toBe(0);
+      expect(hata).toHaveBeenCalledWith('icerik-google bütçe okunamadı', 400);
+      gizliMetinYok();
+    });
+
+    it('RPC isteği fırlatırsa yalnız hata türü', async () => {
+      butce = () => Promise.reject(new TypeError(GIZLI));
+      const c = await puanIstegi();
+      expect(c.status).toBe(503);
+      expect(hata).toHaveBeenCalledWith('icerik-google bütçe okunamadı', 'TypeError');
+      gizliMetinYok();
+    });
+  });
+});
+
+describe('#1426 KK3: googleDurumu loga yalnız kısa sabit kod biçimindeyse girer', () => {
+  const durumlu = (status: string) => () => new Response(JSON.stringify({ error: { code: 503, message: 'x', status } }), { status: 503 });
+
+  it.each([
+    ['küçük harfli ve gizli metinli', `gizli ${GIZLI}`],
+    ['41 karakter', 'A'.repeat(41)],
+    ['boşluklu büyük harf', 'NOT FOUND'],
+  ])('%s durum BILINMIYOR yazılır', async (_ad, status) => {
+    google = durumlu(status);
+    const c = await isleyiciYukle('places-full')(istek('places-full', { id: 'ChIJsahteA' }));
+    expect(c.status).toBe(502);
+    gizliYok('places-full google', 'GoogleHatasi', 503, 'BILINMIYOR');
+    expect(loglar()).not.toContain(status);
+  });
+
+  it('uyan durum (40 karaktere kadar büyük harf ve alt çizgi) olduğu gibi yazılır', async () => {
+    google = durumlu('RESOURCE_EXHAUSTED');
+    await isleyiciYukle('places-full')(istek('places-full', { id: 'ChIJsahteA' }));
+    gizliYok('places-full google', 'GoogleHatasi', 503, 'RESOURCE_EXHAUSTED');
+    google = durumlu('A'.repeat(40));
+    await isleyiciYukle('places-full')(istek('places-full', { id: 'ChIJsahteA' }));
+    expect(hata).toHaveBeenCalledWith('places-full google', 'GoogleHatasi', 503, 'A'.repeat(40));
   });
 });

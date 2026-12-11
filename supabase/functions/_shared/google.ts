@@ -38,9 +38,15 @@ export function hataLogu(etiket: string, e: unknown): void {
     console.error(etiket, hataTuru(e));
     return;
   }
-  if (e.googleDurumu) console.error(etiket, hataTuru(e), e.durum, e.googleDurumu);
+  if (e.googleDurumu) console.error(etiket, hataTuru(e), e.durum, logDurumu(e.googleDurumu));
   else console.error(etiket, hataTuru(e), e.durum);
 }
+
+/**
+ * #1426 KK3: `googleDurumu` gövdeden doğrulanmadan gelir; loga yalnız kısa sabit kod biçimindeyse (`NOT_FOUND` gibi) girer.
+ * Uymayan değer (uzun, küçük harfli, boşluklu) yerine `BILINMIYOR` yazılır.
+ */
+export const logDurumu = (d: string): string => (/^[A-Z_]{1,40}$/.test(d) ? d : 'BILINMIYOR');
 
 /** #1390 KK1: hata gövdesinden yalnız `error.status` (kısa sabit kod; Google içeriği değil). Okunamazsa undefined. */
 export function govdeDurumu(metin: string): string | undefined {
