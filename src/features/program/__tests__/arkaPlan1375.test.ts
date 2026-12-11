@@ -483,6 +483,35 @@ describe('ortak Edge modülleri log (#1400 KK2)', () => {
       expect(hata).toHaveBeenCalledWith('deneme işlenmeyen', 'string');
       gizliYok();
     });
+    it('#1415 KK1: işleyici fırlatırsa çağrı yine sayılır; api_sayac_artir p_cagri: 1 ile tam bir kez', async () => {
+      const govdeler: unknown[] = [];
+      const { sayacli } = yukle<M>('sayac.ts', () => Response.json(null));
+      globalThis.fetch = (async (girdi: string | URL | Request, secenek?: RequestInit) => {
+        if (String(girdi).endsWith('/rest/v1/rpc/api_sayac_artir')) govdeler.push(JSON.parse(String(secenek?.body)));
+        return Response.json(null);
+      }) as typeof fetch;
+      // Mutasyon: hata yoluna `cagri -= 1` eklenirse p_cagri 0 olur (ya da RPC hiç gitmez), test düşer.
+      const r = await sayacli('deneme', async () => {
+        throw new TypeError(GIZLI);
+      })(new Request('https://sahte.test/', { method: 'POST' }));
+      await new Promise((s) => setTimeout(s, 0));
+      expect(r.status).toBe(500);
+      expect(govdeler).toEqual([{ p_fonksiyon: 'deneme', p_cagri: 1, p_google: 0 }]);
+    });
+    it('#1415 KK2: 500 cevabı hata() ile; CORS başlıkları diğer cevaplarla aynı', async () => {
+      const { sayacli } = yukle<M>('sayac.ts', () => Response.json(null));
+      let http: { hata: (m: string, d?: number) => Response } | undefined;
+      jest.isolateModules(() => {
+        http = jest.requireActual('../../../../supabase/functions/_shared/http.ts');
+      });
+      const r = await sayacli('deneme', () => Promise.reject(GIZLI))(new Request('https://sahte.test/', { method: 'POST' }));
+      const beklenen = http!.hata('sunucu hatası', 500);
+      expect(r.status).toBe(500);
+      expect(await r.text()).toBe(await beklenen.text());
+      expect(Object.fromEntries(r.headers)).toEqual(Object.fromEntries(beklenen.headers));
+      expect(r.headers.get('access-control-allow-headers')).toBe('authorization, x-client-info, apikey, content-type');
+      expect(r.headers.get('access-control-allow-methods')).toBe('POST, OPTIONS');
+    });
   });
 
   describe('sinir.ts', () => {

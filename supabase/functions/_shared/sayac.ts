@@ -3,6 +3,7 @@
 // yeniden denenir. Kullanıcı, yer ya da istek içeriği saklanmaz — yalnız gün × fonksiyon sayıları.
 
 import { hataTuru } from './arkaPlan.ts';
+import { hata } from './cevap.ts';
 
 declare const EdgeRuntime: { waitUntil(is: Promise<unknown>): void } | undefined;
 
@@ -50,12 +51,10 @@ export function sayacli(ad: string, isleyici: (istek: Request) => Promise<Respon
       return await isleyici(istek);
     } catch (e) {
       // #1411 KK2: işleyicinin yakalamadığı hata Deno'nun varsayılan işleyicisine (ham metinle loga) bırakılmaz; loga yalnız
-      // etiket + hata türü, cevap sabit metinli 500. `http.ts` burada içe alınmaz (npm bağımlılığı); gövde `hata()` ile aynı.
+      // etiket + hata türü, cevap sabit metinli 500. #1415 KK2: CORS başlıkları diğer cevaplarla aynı olsun diye `hata()`;
+      // `http.ts` npm'e bağlı olduğundan (google.ts/routes.ts bu dosyayı alır) aynı işlev bağımlılıksız `cevap.ts`'ten gelir.
       console.error(`${ad} işlenmeyen`, hataTuru(e));
-      return new Response(JSON.stringify({ hata: 'sunucu hatası' }), {
-        status: 500,
-        headers: { 'Access-Control-Allow-Origin': '*', 'content-type': 'application/json; charset=utf-8' },
-      });
+      return hata('sunucu hatası', 500);
     } finally {
       const is = bosalt();
       if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(is);
