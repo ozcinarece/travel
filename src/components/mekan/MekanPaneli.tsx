@@ -373,15 +373,19 @@ export function FotoKaydirma({ yer, genislik, onAc }: { yer: TamYer; genislik: n
     const yeni = fotoSayfasi(e.nativeEvent.contentOffset.x, genislik, sayi);
     setSayfa(yeni);
   };
-  const yazar = yer.fotolar[sayfa]?.yazar;
-  const yazarUri = yer.fotolar[sayfa]?.yazar_uri;
   return (
     <View style={StyleSheet.absoluteFill}>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={kaydirildi} onScroll={kaydirildi} scrollEventThrottle={64} testID="foto-kaydirma">
         {yer.fotolar.map((f, i) => (
-          <Pressable key={f.ad} accessibilityRole="imagebutton" accessibilityLabel={t('mekan.panel.fotoAc')} onPress={onAc} style={{ width: genislik, height: FOTO_YUKSEKLIK }}>
-            <BuyukFoto ad={f.ad} hazirUri={i === 0 ? yer.foto_uri : null} yukle={fotoYuklensin(i, sayfa)} testID={`foto-sayfa-${i}`} />
-          </Pressable>
+          // #367 KK1: atıf kutusu her sayfanın içinde (galerideki gibi) ve sayfayla kayar; kutunun üstünde başlayan yatay kaydırmayı
+          // ScrollView alır (KK2). Kutu fotoğraf düğmesinin kardeşi: iç içe erişilebilir öğe ekran okuyucuda bağlantıyı gizlemez.
+          <View key={f.ad} style={{ width: genislik, height: FOTO_YUKSEKLIK }} testID={`foto-sayfa-kap-${i}`}>
+            <Pressable accessibilityRole="imagebutton" accessibilityLabel={t('mekan.panel.fotoAc')} onPress={onAc} style={StyleSheet.absoluteFill}>
+              <BuyukFoto ad={f.ad} hazirUri={i === 0 ? yer.foto_uri : null} yukle={fotoYuklensin(i, sayfa)} testID={`foto-sayfa-${i}`} />
+            </Pressable>
+            {/* #359 KK2–KK3: kutunun içi yazarın Google sayfasını açar; bağlantısız kutu dokunulmaz, dışı galeriyi açar. */}
+            <GoogleFotoAtfi yazar={f.yazar} uri={f.yazar_uri} />
+          </View>
         ))}
       </ScrollView>
       {sayi > 1 ? (
@@ -389,8 +393,6 @@ export function FotoKaydirma({ yer, genislik, onAc }: { yer: TamYer; genislik: n
           <Text style={s.fotoSayacMetin}>{t('mekan.panel.fotoSayac', { n: sayfa + 1, toplam: sayi })}</Text>
         </View>
       ) : null}
-      {/* #359 KK2–KK3: kutunun içi yazarın Google sayfasını açar; kutunun dışı (fotoğraf) galeriyi açmaya devam eder. */}
-      <GoogleFotoAtfi yazar={yazar} uri={yazarUri} />
     </View>
   );
 }
