@@ -83,7 +83,7 @@ import { useSeyahatId } from '@/features/seyahatler/baglam';
 import { useSeyahat } from '@/features/seyahatler/sorgular';
 import { seyahatAdi } from '@/features/sihirbaz/sihirbaz';
 import { t } from '@/i18n';
-import { yonelmeEkli } from '@/lib/ek';
+import { kisiYonelmeEkli } from '@/lib/ek';
 import { useOturum } from '@/lib/oturum';
 import type { Seyahat, Uye } from '@/lib/tipler';
 import { cantaV20 } from '@/theme';
@@ -480,7 +480,7 @@ function Canta({ seyahat, maddeler: sunucuMaddeler, ortak: sunucuOrtak, uyeler, 
     setKimGetirecek(null);
     const ad = kisiId ? kisiAdi(kisiId) : '';
     // Ad harfle bitmiyorsa (yönelme eki kurulamaz) ekten bağımsız "{eşya} → {kişi} getirecek".
-    const kisiye = kisiId ? yonelmeEkli(ad) : null;
+    const kisiye = kisiId ? kisiYonelmeEkli(ad) : null;
     const metin = !kisiId
       ? t('canta.v37.birakildi', { ad: m.ad })
       : kisiId === benId
