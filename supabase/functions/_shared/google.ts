@@ -125,7 +125,8 @@ export async function konumYenile(placeId: string, maske: string): Promise<unkno
   try {
     return await istek<unknown>(`places/${encodeURIComponent(placeId)}`, { maske });
   } catch (e) {
-    if (e instanceof GoogleHatasi && e.durum === 404) return null;
+    // #1407 KK1: yalnız 404 + gövdede NOT_FOUND kalıcı "yer yok" (null); gövdesiz ya da başka durumlu 404 fırlatılır.
+    if (googleBulunamadi(e)) return null;
     throw e;
   }
 }

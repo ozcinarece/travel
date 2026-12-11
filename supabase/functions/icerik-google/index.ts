@@ -10,10 +10,10 @@
 //            ücretsiz, `icerik-kimlik` sayacı), sonra 1 Details (şehir maskesi, Pro).
 // puan, detay ve sehir Google'a gitmeden önce günlük bütçeyi (yonetim_ayarlari.google_gunluk_butce) bu isteğin tahmini maliyetiyle
 // denetler; okunamazsa istek yapılmaz. Cevap yalnız çağırana döner; gövde ve Google verisi loga, DB'ye yazılmaz (PRD §7).
-import { GoogleHatasi, icerikDetay, icerikKimlik, icerikPuan, icerikSehir, konumYenile, type IcerikDetay, type IcerikPuan } from '../_shared/google.ts';
+import { GoogleHatasi, icerikDetay, icerikKimlik, icerikPuan, icerikSehir, type IcerikDetay, type IcerikPuan } from '../_shared/google.ts';
 import { govde, hata, json, onKontrol } from '../_shared/http.ts';
 import { sehirIstegiAl, sehirYeriBul } from '../_shared/icerikSehir.ts';
-import { KONUM_MASKESI, konumAyikla } from '../_shared/placesYenile.ts';
+import { icerikKonumu } from '../_shared/konumDenemesi.ts';
 import { sayacli } from '../_shared/sayac.ts';
 
 const EN_COK_KIMLIK = 80;
@@ -205,17 +205,8 @@ Deno.serve(sayacli('icerik-google', async (istek) => {
     const butce = await butceVar(idler.length);
     if (!butce) return hata('bütçe denetlenemedi; Google çağrısı yapılmadı', 503);
     if (!butce.yeterli) return json({ hata: 'günlük Google bütçesi dolu', harcanan: butce.harcanan, butce: butce.butce }, 429);
-    const yerler = await sirayla(idler, 8, async (id): Promise<{ place_id: string; lat: number; lng: number } | { place_id: string; hata: number }> => {
-      try {
-        const cevap = await konumYenile(id, KONUM_MASKESI);
-        if (cevap === null) return { place_id: id, hata: 404 };
-        const konum = konumAyikla(cevap);
-        return konum ? { place_id: id, ...konum } : { place_id: id, hata: 502 };
-      } catch (e) {
-        console.error('icerik-google konum', googleDurumu(e));
-        return { place_id: id, hata: googleDurumu(e) };
-      }
-    });
+    // #1407 KK3: `hata: 404` yalnız NOT_FOUND; başka 404 → 502 (geçici, içerik hattı satırı silmez).
+    const yerler = await sirayla(idler, 8, icerikKonumu);
     return json({ islem: 'konum', yerler });
   }
 
