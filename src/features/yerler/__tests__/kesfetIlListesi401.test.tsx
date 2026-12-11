@@ -479,8 +479,8 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     await olc('pin-o:ChIJ-il-1');
     await hapBekle();
     expect(screen.getByText("Eskişehir'de 3 öneri")).toBeTruthy();
-    // #1020 (kanvas r48 `Harita_v38_TumYerler`): bölge seçiliyken sağdaki bilgi "+ yakındaki her yer" ("Listendekiler haritada ✓ ile" yazısının yerinde).
-    expect(screen.getByText(t('kesfet.v38.yakindakiHerYer'))).toBeTruthy();
+    // #1285 (kanvas `Harita_v40_Uzak`): "Tüm {il}"de sağdaki bilgi "N bölge" ("Listendekiler haritada ✓ ile" yazısının yerinde).
+    expect(screen.getByTestId('v37-gizli')).toHaveTextContent(/^\d+ bölge$/);
     expect(screen.queryByText(t('kesfet.v37.listendekilerHaritada'))).toBeNull();
     expect(screen.queryByText(/^Listende \d+ ›$/)).toBeNull();
     expect(screen.queryByTestId('suzgec-dugmesi')).toBeNull();

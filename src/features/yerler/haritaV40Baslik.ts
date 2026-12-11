@@ -8,12 +8,12 @@ import { t } from '@/i18n';
 import { iyelikEkli } from '@/lib/ek';
 
 /** Çipi olan kategoriler (`kesfet.v40.cip`); çipi olmayan kategori (Ürün kararı 3) başlıkta adlanmaz. */
-const CIP_ADI: Partial<Record<string, string>> = {
-  yemek: 'kesfet.v40.cip.yemek',
-  tatli_kahve: 'kesfet.v40.cip.tatli_kahve',
-  tarih: 'kesfet.v40.cip.tarih',
-  doga: 'kesfet.v40.cip.doga',
-  carsi: 'kesfet.v40.cip.carsi',
+const CIP_ADI: Partial<Record<string, () => string>> = {
+  yemek: () => t('kesfet.v40.cip.yemek'),
+  tatli_kahve: () => t('kesfet.v40.cip.tatli_kahve'),
+  tarih: () => t('kesfet.v40.cip.tarih'),
+  doga: () => t('kesfet.v40.cip.doga'),
+  carsi: () => t('kesfet.v40.cip.carsi'),
 };
 
 /**
@@ -21,8 +21,8 @@ const CIP_ADI: Partial<Record<string, string>> = {
  * aynen ("Merkezde 18 öneri", "Bolu'da 43 öneri"; `v37Baslik`). Sayı aynı: listedeki öneri satırları (= haritadaki öneriler).
  */
 export function v40SayfaBasligi(o: { bolgeBasligi: string; kategori: IlSekmesi; sayi: number }): string {
-  const anahtar = o.kategori ? CIP_ADI[o.kategori] : undefined;
-  return anahtar ? t('kesfet.v40.baslik.kategori', { kategori: t(anahtar), n: o.sayi }) : o.bolgeBasligi;
+  const ad = o.kategori ? CIP_ADI[o.kategori] : undefined;
+  return ad ? t('kesfet.v40.baslik.kategori', { kategori: ad(), n: o.sayi }) : o.bolgeBasligi;
 }
 
 export type V40SayfaBilgisi = { metin: string; etiket: string } | null;
