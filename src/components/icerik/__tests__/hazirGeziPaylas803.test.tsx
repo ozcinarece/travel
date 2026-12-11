@@ -27,6 +27,10 @@ jest.mock('expo-router', () => ({
   },
   useLocalSearchParams: () => mockParam,
 }));
+jest.mock('@/features/icerik/sehirKapaklari', () => ({
+  ...jest.requireActual<object>('@/features/icerik/sehirKapaklari'),
+  useSehirKapaklari: () => ({ data: [] }),
+}));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/oturum', () => ({ useOturum: () => ({ session: { user: { id: 'ben' } }, hazir: true, hesapli: true }) }));
 jest.mock('@/features/mekanlar/sorgular', () => ({

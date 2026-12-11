@@ -120,15 +120,18 @@ export function fotoBekleniyor(yollar: readonly string[] | undefined, adres: (yo
   return (yollar ?? []).some((y) => adres(y) === undefined);
 }
 
-export type Karo = { tur: 'foto'; uri: string } | { tur: 'kapak'; uri: string } | { tur: 'bos'; renk: string };
+export type Karo = { tur: 'foto'; uri: string } | { tur: 'kapak'; uri: string } | { tur: 'bekliyor' } | { tur: 'bos'; renk: string };
 
 /**
  * 3 karo: önce gezinin sohbet fotoğrafları (imzalı adresi gelenler), boş kalan ilk yere kapak (`cizelgeKapagi`), kalanlar gün
  * renkli boş karo (1., 2., 3. günün rengi). Google fotoğrafı yok.
+ * #1050 KK3: kapak yokken şehir kapakları listesi hâlâ yükleniyorsa (`kapakBekleniyor`) kapağın gireceği karo `bekliyor`
+ * (nötr zemin, tonsuz); liste gelince bir kez kapağa ya da (kapak yoksa) gün tonuna geçer. Diğer boş karolar hep tonlu.
  */
-export function karolar(fotoAdresleri: readonly string[], kapak: string | null | undefined): Karo[] {
+export function karolar(fotoAdresleri: readonly string[], kapak: string | null | undefined, kapakBekleniyor = false): Karo[] {
   const sonuc: Karo[] = fotoAdresleri.slice(0, KARO_SAYISI).map((uri) => ({ tur: 'foto', uri }));
   if (kapak && sonuc.length < KARO_SAYISI) sonuc.push({ tur: 'kapak', uri: kapak });
+  else if (!kapak && kapakBekleniyor && sonuc.length < KARO_SAYISI) sonuc.push({ tur: 'bekliyor' });
   while (sonuc.length < KARO_SAYISI) sonuc.push({ tur: 'bos', renk: gunRengi(sonuc.length + 1) });
   return sonuc;
 }
