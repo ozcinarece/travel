@@ -51,7 +51,7 @@ export default function KapakAtfiPenceresiIcerik({ atif, acik, onKapat }: KapakA
 
 const s = StyleSheet.create({
   pencereBaslik: { fontFamily: yazi.ekstra, fontSize: 18, color: renk.metin },
-  pencereMetin: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 21, color: '#232b48' },
+  pencereMetin: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 21, color: renk.govde },
   kaynak: { height: 48, borderRadius: 14, backgroundColor: renk.yuzey, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   kaynakMetin: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.ana },
   kapat: { height: 44, alignItems: 'center', justifyContent: 'center' },

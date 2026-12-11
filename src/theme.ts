@@ -5,6 +5,8 @@ export const renk = {
   zemin: '#ffffff',
   /** Lacivert — metin. */
   metin: '#0e1430',
+  /** Gövde metni: kart gövdesi, bilgi kutusu, paragraf (#336, kanvas 29a · 29h-A · 29e). */
+  govde: '#232b48',
   /** Gri mavi — ikincil metin, açıklama. */
   ikincil: '#4a5274',
   /** Yer tutucu, pasif sekme ikonu. */
@@ -67,7 +69,7 @@ export const anaV5 = {
   /** #397: mekan satırındaki ince "+" dairesinin kenarı. */
   inceKenar: '#C3C9D6',
   /** #401 (`Ekran07cIlOnerileri`): yer satırındaki `neden` cümlesi. */
-  nedenMetin: '#232B48',
+  nedenMetin: renk.govde,
   /** #445 (`Ekran07dDolulukTasma`): "K yer sığmıyor" metni ve gün çubuklarının arkasındaki taşma parçası (beyazda 4,6:1). */
   tasma: '#D93A2B',
   /** #432 (`Sos_v6_PaylasAcik`): "Paylaşımı kapat" kırmızı metin düğmesi. */

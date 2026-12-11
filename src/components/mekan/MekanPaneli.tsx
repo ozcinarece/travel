@@ -629,7 +629,7 @@ const s = StyleSheet.create({
   alt: { fontFamily: yazi.normal, fontSize: 12, color: renk.ikincil },
   bilgi: { gap: 6 },
   bilgiBaslik: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.metin },
-  ozet: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 21, color: '#232b48' },
+  ozet: { fontFamily: yazi.normal, fontSize: 14, lineHeight: 21, color: renk.govde },
   devami: { fontFamily: yazi.ekstra, fontSize: 12, color: renk.ana, marginTop: 2 },
   satir: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: renk.ayrac, minHeight: 44 },
   etiket: { fontFamily: yazi.normal, fontSize: 13, color: renk.ikincil },
