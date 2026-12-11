@@ -82,7 +82,7 @@ describe('#1409 KK3 · listede olmayan ince "l"li adlar', () => {
   });
 });
 
-describe('#1409 KK4 · kart eki bütün addan kurar', () => {
+describe('#1409 KK4 · kart, satırla aynı kişi ekini gösterir', () => {
   const kart = (ad: string) => {
     const borc = { transfer: 1, benimNet: -25000, karsilar: [{ id: 'x', tutar: -25000 }], kisiler: kisilerDen({ x: ad }) } as AcikBorc;
     return render(<HarcamaKapatKarti sehir="Roma" borc={borc} onBakiyeler={() => {}} />);

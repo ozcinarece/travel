@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/ui/Avatar';
 import type { AcikBorc } from '@/features/anasayfa/serit';
 import { paraMetni } from '@/features/harcama/hesap';
+import { kisiTutarMetni } from '@/features/harcama/metin';
 import { t } from '@/i18n';
 import { kisiYonelmeEkli } from '@/lib/ek';
 import { baslikStili, renk, yazi } from '@/theme';
@@ -21,6 +22,15 @@ export function yonelmeEki(ad: string): string {
   const temiz = ad.trim();
   const ekli = kisiYonelmeEkli(temiz);
   return ekli ? ekli.slice(temiz.length).replace("'", '’') : '';
+}
+
+/**
+ * #1431 KK1: kişi satırında kalın addan sonraki kısım, harcama satırıyla aynı kalıptan (`kisiTutarMetni`): "’ye 250 ₺" (borçlu),
+ * " 250 ₺" (alacaklı); ek kurulamayan adda ("Ayşe 2") ad tutara yapışmasın diye " · 250 ₺".
+ */
+export function kisiKuyrugu(ad: string, tutar: string, yonelme: boolean): string {
+  const temiz = ad.trim();
+  return kisiTutarMetni(temiz, tutar, yonelme).slice(temiz.length).replace("'", '’');
 }
 
 export function HarcamaKapatKarti({ sehir, borc, onBakiyeler }: Props) {
@@ -60,7 +70,8 @@ export function HarcamaKapatKarti({ sehir, borc, onBakiyeler }: Props) {
               {borc.karsilar.map((k, i) => (
                 <Text key={k.id}>
                   {i > 0 ? ' · ' : ''}
-                  <Text style={s.kalin}>{borc.kisiler.ad(k.id)}</Text> {paraMetni(k.tutar)}
+                  <Text style={s.kalin}>{borc.kisiler.ad(k.id).trim()}</Text>
+                  {kisiKuyrugu(borc.kisiler.ad(k.id), paraMetni(k.tutar), false)}
                 </Text>
               ))}{' '}
               <Text style={s.soluk}>{t('serit.odenmedi')}</Text>
@@ -73,8 +84,8 @@ export function HarcamaKapatKarti({ sehir, borc, onBakiyeler }: Props) {
                 return (
                   <Text key={k.id}>
                     {i > 0 ? ' · ' : ''}
-                    <Text style={s.kalin}>{ad}</Text>
-                    {yonelmeEki(ad)} {paraMetni(Math.abs(k.tutar))}
+                    <Text style={s.kalin}>{ad.trim()}</Text>
+                    {kisiKuyrugu(ad, paraMetni(Math.abs(k.tutar)), true)}
                   </Text>
                 );
               })}
