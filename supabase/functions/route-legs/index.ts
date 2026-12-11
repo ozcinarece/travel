@@ -167,7 +167,8 @@ Deno.serve(sayacli('route-legs', async (istek) => {
     yeniAraba.push(bacak);
   };
   const rotasizArabaAl = async (b: IstekBacagi, seconds: number, meters: number) => rotasizArabaEkle(b, seconds, meters, await rotaBacagi(b.from, b.to, 'DRIVE'));
-  // #1400 KK3: Google dışı hata çalışma ortamına (ham mesajla) fırlatılmaz; türü loglanır, bütün bacaklar bitince 500 döner.
+  // #1400 KK3: Google dışı hata çalışma ortamına (ham mesajla) fırlatılmaz; türü loglanır, bütün bacaklar bitince (ve başarılı
+  // bacaklar önbelleğe yazılınca, #1411 KK1) 500 döner.
   let beklenmeyenHata = false;
   await Promise.all(
     bacaklar.map(async (b) => {
@@ -230,7 +231,8 @@ Deno.serve(sayacli('route-legs', async (istek) => {
       }
     }),
   );
-  if (beklenmeyenHata) return hata('sunucu hatası', 500);
+  // #1411 KK1: beklenmeyen hatada da bu istekte Google'dan başarıyla gelen bacaklar (`yeni`, `yeniAraba`, "rota yok") aşağıda
+  // önbelleğe yazılır (istemci yeniden denerse Google'a tekrar gidilmez); cevap yine sabit metinli 500 (en sonda).
   for (const s of yeni) bilinen.set(`${s.from_key}>${s.to_key}`, s);
   if (yeni.length > 0) {
     const simdi = new Date().toISOString();
@@ -267,6 +269,7 @@ Deno.serve(sayacli('route-legs', async (istek) => {
       }),
     );
   }
+  if (beklenmeyenHata) return hata('sunucu hatası', 500);
   return json({
     bacaklar: bacaklar.map((b) => bilinen.get(`${b.from.key}>${b.to.key}`) ?? rotasizAraba.get(`${b.from.key}>${b.to.key}`)).filter(Boolean),
     ...(eksikler.length > 0 ? { eksik: true, eksikler } : {}),

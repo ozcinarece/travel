@@ -5,7 +5,6 @@ import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { Bolge } from '@/features/yerler/haritaV24';
 import { kategoriyeGore } from '@/features/yerler/haritaV24';
 import { t } from '@/i18n';
-import { iyelikEkli } from '@/lib/ek';
 
 /** Çipi olan kategoriler (`kesfet.v40.cip`); çipi olmayan kategori (Ürün kararı 3) başlıkta adlanmaz. */
 const CIP_ADI: Partial<Record<string, () => string>> = {
@@ -31,8 +30,8 @@ export type V40SayfaBilgisi = { metin: string; etiket: string } | null;
  * Sağdaki bilgi — üç panonun her biri bir hal:
  * - Kategori çipi seçiliyken (`Harita_v40_Kategori`): "+ yakındaki 12 yer" (#1020 bölümü yüklendiyse sayısı; bölüm tembel olduğu
  *   için (#1020 KK7) sayı henüz yoksa bugünkü "+ yakındaki her yer"; sayı için yeni istek yapılmaz). Bölüm yoksa listende sayısı.
- * - "Hepsi" ve "Tüm {il}" (`Harita_v40_Uzak`): "6 bölge" (bölge seçicinin "Tüm {il}" satırıyla aynı sayı).
- * - "Hepsi" ve bir bölge (`Harita_v40_Genel`): bölgede listende yer varsa "2'si listende" (seçicinin bölge satırıyla aynı sayım);
+ * - "Hepsi" ve "Tüm {il}" (`Harita_v40_Uzak`): "5 bölge" (bölge seçicinin "Tüm {il}" satırıyla aynı sayı).
+ * - "Hepsi" ve bir bölge (`Harita_v40_Genel`): bölgede listende yer varsa "2 yer listende" (#1410; seçicinin bölge satırıyla aynı sayım);
  *   yoksa bölüm varken "+ yakındaki …".
  * Hiçbiri yoksa bilgi yok.
  */
@@ -44,7 +43,7 @@ export function v40SayfaBilgisi(o: {
   listedeSayisi: number;
 }): V40SayfaBilgisi {
   const diger = digerBilgisi(o.diger);
-  const listede = o.listedeSayisi > 0 ? t('kesfet.v40.baslik.listede', { listede: iyelikEkli(o.listedeSayisi) }) : null;
+  const listede = o.listedeSayisi > 0 ? t('kesfet.v40.baslik.listede', { listede: o.listedeSayisi }) : null;
   const listedeBilgi = listede ? { metin: listede, etiket: listede } : null;
   if (o.kategoriSecili) return diger ?? listedeBilgi;
   if (o.tumIl) {
@@ -66,7 +65,7 @@ export function v40BolgeSayisi(haplar: readonly { id: string }[], bolgeler: read
   return haplar.filter((h) => idler.has(h.id)).length;
 }
 
-/** Seçili bölgede (kategori seçiliyse o kategoriden) listende olan öneri sayısı — seçicinin "· 2'si listende" sayımı. */
+/** Seçili bölgede (kategori seçiliyse o kategoriden) listende olan öneri sayısı — seçicinin "· 2 yer listende" sayımı. */
 export function v40ListedeSayisi<T extends { place_id: string; kategori: string | null }>(o: {
   yerler: readonly T[];
   bolge: Pick<Bolge, 'yerler'> | undefined;

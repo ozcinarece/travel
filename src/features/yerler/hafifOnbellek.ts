@@ -71,6 +71,11 @@ export class HafifOnbellek {
   /** #1065 KK8: bir kimliğin adı önbelleğe ilk girdiğinde ya da değiştiğinde artar (`adAbone` ile dinlenir). */
   private adSurumu = 0;
   private adDinleyicileri = new Set<() => void>();
+  /**
+   * #1390 KK2: Google'ın tanımadığı (places-light'ta null dönen) kimlikler. Oturum boyunca yalnız bellekte (yalnız `place_id`;
+   * cihaza ya da DB'ye yazılmaz, PRD §7); `getirHepsi` bu kimlikleri yeniden istemez. `temizle` ile sıfırlanır.
+   */
+  private bulunamayan = new Set<string>();
 
   constructor(
     /** #1379: sıra `ids` ile aynı; Google'ın tanımadığı (404) kimliğin yeri null (kayıt yazılmaz, `getirHepsi`'nde yer almaz). */
@@ -123,6 +128,7 @@ export class HafifOnbellek {
   /** Tüm kayıtları atar (oturum değişince ya da testte başka bir cihazı taklit ederken). */
   temizle() {
     this.kayitlar.clear();
+    this.bulunamayan.clear();
     this.saatSurumu += 1;
     for (const d of [...this.dinleyiciler]) d();
     this.adHaberVer();
@@ -134,8 +140,13 @@ export class HafifOnbellek {
     const an = this.simdi();
     let yeniAd = false;
     yerler.forEach((y, i) => {
-      if (!y) return;
+      if (!y) {
+        // #1390 KK2: hangi kimliğe ait olduğu biliniyorsa (`idler`) oturum boyunca "bulunamadı" olarak hatırlanır.
+        if (idler?.[i]) this.bulunamayan.add(idler[i]);
+        return;
+      }
       for (const id of new Set([idler?.[i] ?? y.place_id, y.place_id])) {
+        this.bulunamayan.delete(id);
         const eski = this.kayitlar.get(id);
         const gecerliEski = eski && this.taze(eski, 'temel') ? eski : undefined;
         if (y.ad && gecerliEski?.yer.ad !== y.ad) yeniAd = true;
@@ -225,6 +236,8 @@ export class HafifOnbellek {
     const seviyeIdleri = new Map<Seviye, string[]>();
     const fotoAdli: { id: string; ad: string }[] = [];
     for (const [id, gerek] of ihtiyac) {
+      // #1390 KK2: bu oturumda bulunamadığı öğrenilen kimlik (uçuştaki bir istekle olsa da) yeniden istenmez; sonuçta yer almaz.
+      if (this.bulunamayan.has(id)) continue;
       const { eksik, kayitVar } = this.eksik(id, gerek);
       // #316 KK1: fotoğraf adı eldeyse fotoğraf grubu Details'tan değil Place Photo'dan (ad yoksa hiç istenmeden null).
       const foto_ad = kayitVar && eksik.has('foto') && this.fotoGetir ? this.kayitlar.get(id)!.yer.foto_ad : undefined;

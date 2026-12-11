@@ -1,6 +1,7 @@
 // Google Places API (New) çağrıları. Anahtar YALNIZCA burada okunur
 // (Supabase secret GOOGLE_SERVER_KEY); istemci paketine asla girmez (PRD §7, teknik not §3).
 
+import { hataTuru } from './arkaPlan.ts';
 import type { DigerYer } from './digerYerler.ts';
 import { fotoAtfi, fotoListesi } from './fotoAtfi.ts';
 import { googleSay } from './sayac.ts';
@@ -18,13 +19,28 @@ export class GoogleHatasi extends Error {
   constructor(
     public durum: number,
     mesaj: string,
+    /** #1390 KK1: Google hata gövdesindeki `error.status` (ör. `NOT_FOUND`); gövde yoksa ya da JSON değilse yok. */
+    public googleDurumu?: string,
   ) {
     super(mesaj);
   }
 }
 
-/** #1379 KK1: Google kimliği tanımıyor (404 / NOT_FOUND) — kalıcı "bulunamadı"; 5xx ve kota (429) bu değil. */
-export const googleBulunamadi = (e: unknown): boolean => e instanceof GoogleHatasi && e.durum === 404;
+/** #1390 KK1: hata gövdesinden yalnız `error.status` (kısa sabit kod; Google içeriği değil). Okunamazsa undefined. */
+export function govdeDurumu(metin: string): string | undefined {
+  try {
+    const d = (JSON.parse(metin) as { error?: { status?: unknown } } | null)?.error?.status;
+    return typeof d === 'string' ? d : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * #1379 KK1 + #1390 KK1: Google kimliği tanımıyor — kalıcı "bulunamadı". Yalnız HTTP 404 ile gövdedeki `status: "NOT_FOUND"`
+ * birlikteyse; gövdesiz ya da başka durumlu 404 (ör. yanlış yol, ara sunucu) ve 5xx / kota (429) bu değil (çağıran 502 döner).
+ */
+export const googleBulunamadi = (e: unknown): boolean => e instanceof GoogleHatasi && e.durum === 404 && e.googleDurumu === 'NOT_FOUND';
 
 async function istek<T>(yol: string, secenek: { govde?: unknown; maske?: string; say?: boolean }): Promise<T> {
   const basliklar: Record<string, string> = {
@@ -41,7 +57,7 @@ async function istek<T>(yol: string, secenek: { govde?: unknown; maske?: string;
   });
   if (!cevap.ok) {
     const metin = await cevap.text();
-    throw new GoogleHatasi(cevap.status, metin.slice(0, 300));
+    throw new GoogleHatasi(cevap.status, metin.slice(0, 300), govdeDurumu(metin));
   }
   return (await cevap.json()) as T;
 }
@@ -470,7 +486,8 @@ export async function yakinAra(secenek: YakinSecenek): Promise<YakinYer[]> {
       return await yakinAraBir(secenek, d.birincil, d.haric);
     } catch (e) {
       if (i === denemeler.length - 1 || !(e instanceof GoogleHatasi) || e.durum !== 400 || !/type/i.test(e.message)) throw e;
-      console.error('places-nearby tip listesi reddedildi', d.birincil ? 'includedPrimaryTypes' : 'excludedPrimaryTypes', e.message);
+      // #1400 / #1390 KK-ek: loga yalnız etiket, hata türü ve HTTP durumu; Google'ın hata metni girmez.
+      console.error('places-nearby tip listesi reddedildi', d.birincil ? 'includedPrimaryTypes' : 'excludedPrimaryTypes', hataTuru(e), e.durum);
       if (secenek.yenidenDenemeIzni && !(await secenek.yenidenDenemeIzni())) throw e;
     }
   }

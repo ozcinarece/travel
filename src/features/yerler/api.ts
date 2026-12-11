@@ -141,15 +141,16 @@ export function linkGibiMi(metin: string): boolean {
  * places-light ham çağrısı. #172 KK3: `puansiz` — puan / "şu an açık" göstermeyen çağrılar Pro maskeyle (Enterprise alanları
  * istenmez). Ekranlar bunu doğrudan değil `useHafifYerler` / `hafifOnbellek` üzerinden kullanır; doğrudan çağrı yalnız
  * otomatik tamamlama seçimi (oturum token'ını kapatır) ve şehir seçimi içindir.
- * #1379 KK1: sıra istenen (tekil) kimliklerle aynı; Google'ın tanımadığı (404) kimliğin yeri null — kalıcı "bulunamadı"
- * (hata değil; önbellek kayıt yazmaz, çağıran "yok" gibi ele alır). Başka Google hataları bütün isteği 502 ile düşürür.
+ * #1379 KK1: sıra istenen (tekil) kimliklerle aynı; Google'ın tanımadığı (404 + NOT_FOUND) kimliğin yeri null — kalıcı
+ * "bulunamadı" (hata değil; önbellek kayıt yazmaz, #1390 KK2: kimliği oturum boyunca bellekte hatırlar ve yeniden istemez;
+ * çağıran "yok" gibi ele alır). Başka Google hataları bütün isteği 502 ile düşürür.
  */
 export async function hafifYerler(
   ids: string[],
   secenek: { sehir?: boolean; oturum?: string; saatler?: boolean; foto?: boolean; ozet?: boolean; puansiz?: boolean } = {},
 ): Promise<(HafifYer | null)[]> {
   if (ids.length === 0) return [];
-  const cevap = await cagir<{ yerler: (HafifYer | null)[]; bulunamayan?: string[] }>('places-light', {
+  const cevap = await cagir<{ yerler: (HafifYer | null)[] }>('places-light', {
     ids,
     sehir: secenek.sehir,
     saatler: secenek.saatler,

@@ -79,7 +79,7 @@ describe('#1285 KK8d bulunmaEkli', () => {
 });
 
 describe('#1285 KK8b bölge seçici satırları', () => {
-  it('ilk satır "Tüm {il}" (N öneri · N bölge); bölgeler çoktan aza; listede olanlar "· 2\'si listende"', () => {
+  it('ilk satır "Tüm {il}" (N öneri · N bölge); bölgeler çoktan aza; listede olanlar "· 2 yer listende" (#1410 KK1)', () => {
     const haplar = [
       { id: 'tum', sayi: 43, noktalar: [] },
       { id: 'a', sayi: 7, noktalar: [] },
@@ -94,7 +94,7 @@ describe('#1285 KK8b bölge seçici satırları', () => {
     const r = bolgeSeciciSatirlari({ haplar, bolgeler, ilAdi: 'Bolu', listede: (id) => id === 'y1' || id === 'y2' });
     expect(r.tum).toMatchObject({ id: 'tum', ad: 'Tüm Bolu', alt: '43 öneri · 3 bölge' });
     expect(r.bolgeler.map((b) => [b.ad, b.alt])).toEqual([
-      ['Bolu Merkez', "18 öneri · 2'si listende"],
+      ['Bolu Merkez', '18 öneri · 2 yer listende'],
       ['Abant', '7 öneri'],
       ['Mudurnu', '6 öneri'],
     ]);
@@ -138,7 +138,7 @@ describe('#1285 KK8 · KK8a · KK8c HaritaListe üst alanı', () => {
     expect(screen.getByText(t('kesfet.v40.bolgeSec'))).toBeTruthy();
     const satirlar = screen.getAllByTestId(/^v40-secici-(tum|[^pk].*)$/).filter((n) => n.props.accessibilityRole === 'button');
     // "Tüm Bolu" ilk; çoktan aza: Mudurnu (6) Merkez'den (5: p1 listede) önce.
-    expect(satirlar.map((n) => n.props.accessibilityLabel)).toEqual(['Tüm Bolu, 11 öneri · 2 bölge', 'Mudurnu, 6 öneri', "Bolu Merkez, 5 öneri · 1'i listende"]);
+    expect(satirlar.map((n) => n.props.accessibilityLabel)).toEqual(['Tüm Bolu, 11 öneri · 2 bölge', 'Mudurnu, 6 öneri', 'Bolu Merkez, 5 öneri · 1 yer listende']);
     // Seçili satır (Tüm Bolu) tikli.
     expect(within(screen.getByTestId('v40-secici-tum')).getByTestId('v40-secici-tik')).toBeTruthy();
 

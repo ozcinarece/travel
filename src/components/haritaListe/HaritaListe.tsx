@@ -872,6 +872,7 @@ export function HaritaListe(p: Props) {
   // `Harita_v40_Kategori`'de açıklama satırı yok (satırlar "● En sevilen" etiketli); `Harita_v40_Uzak`'ta yerine açıklama cümlesi.
   const v40Aciklamasiz = v40Baslikli && (v40TumIl || kategori !== null);
   // #1065 KK2 "Listendekiler haritada ✓ ile": listede yer varsa ve listedekiler gerçekten gizliyse (gün bağlamında değil); ekran okuyucu da okur.
+  // v40 başlığında (#1410 KK3) "N yer listende" gün bağlamında, listedekiler görünürken de yazar.
   const listedeYerVar = p.listeBos !== undefined ? !p.listeBos : yerler.some((y) => listede(y.place_id));
   // #1020 (kanvas r48 `Harita_v38_TumYerler`): bölüm varken sağda "+ yakındaki her yer".
   // Bölüm boş ya da hatalıyken yazmaz (kanvasta yalnız dolu hali çizili; Ürün'e soru).
@@ -927,7 +928,7 @@ export function HaritaListe(p: Props) {
           onPress={() => setHal(basliktaDokun)}
           style={s.tutamakAlan}>
           <View style={s.tutamak} />
-          <View style={s.baslikSatir}>
+          <View testID="v33-baslik-satir" style={[s.baslikSatir, v40TumIl && s.baslikSatirUzak]}>
             <Text style={s.baslik} numberOfLines={1}>
               {baslik}
             </Text>
@@ -1905,6 +1906,8 @@ const s = StyleSheet.create({
   tutamak: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: yerEkleV18.tutamak },
   // #964 (kanvas `Harita_v37_Liste`): başlık 18/800 solda, bilgi yazısı (#1065 KK2: "Listendekiler haritada ✓ ile") 13 #5B6178 sağda (aynı satır, ortalı).
   baslikSatir: { paddingTop: 10, paddingHorizontal: 16, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  // #1410 KK2 (kanvas `Harita_v40_Uzak`): "Tüm {il}"de başlık dolgusu 10 16 6 — açıklama cümlesi başlığın 6 pt altında başlar.
+  baslikSatirUzak: { paddingBottom: 6 },
   // #1123: başlıktaki sayı kesilmez. Başlık küçülmez (yalnız satırdan uzunsa `maxWidth` ile kesilir); dar ekranda bilgi yazısı
   // küçülür ve sağa hizalı en çok 2 satıra iner. Geniş ekranda ikisi de tek satır, görünüm aynı.
   baslik: { flexShrink: 0, maxWidth: '100%', fontFamily: yazi.ekstra, fontSize: 18, lineHeight: 22, color: renk.metin },
@@ -1914,8 +1917,9 @@ const s = StyleSheet.create({
   aciklamaOge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   aciklamaNokta: { width: 10, height: 10, borderRadius: 5, backgroundColor: haritaV40.enSevilen },
   aciklamaMetin: { fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
-  // #1285 KK5 (kanvas `Harita_v40_Uzak`): açıklama satırıyla aynı yer ve yazı (dolgu 0 16, 13 #5B6178).
-  uzakAciklama: { paddingHorizontal: 16, paddingTop: 4, fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
+  // #1285 KK5 (kanvas `Harita_v40_Uzak`): açıklama satırıyla aynı yazı (dolgu 0 16, 13 #5B6178). #1410 KK2: üst dolgu 0; 6 pt
+  // boşluk başlık satırının alt dolgusundan (`baslikSatirUzak`).
+  uzakAciklama: { paddingHorizontal: 16, fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   cark: { paddingVertical: 24 },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
   // #1285 KK14 (kanvas `Harita_v40_Kategori`): 8 / 16 dolgu, aralık 12, altta 1 pt #E4E7EE.
