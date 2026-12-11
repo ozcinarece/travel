@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 
 import { GecikmeBandi } from '@/components/gezi/SeyahatV7';
 import { gecikmeBandiGorunur as geziBandi } from '@/features/gezi/durakCekmecesi';
-import { useDuragaAta } from '@/features/gunler/sorgular';
+import { useDuragaAta, useDuraklariTasi } from '@/features/gunler/sorgular';
 import tr from '@/i18n/tr.json';
 import type { Durak, Mekan } from '@/lib/tipler';
 
@@ -88,6 +88,23 @@ describe('#629 KK5: atlanmış durak başka güne taşınınca atlanmış görü
   it('aynı gün içinde yazımda atlanma bilgisine dokunulmaz', async () => {
     const { result } = renderHook(() => useDuragaAta('t1'), { wrapper: kap(new QueryClient()) });
     await result.current.mutateAsync({ mekan: MEKAN, gunId: 'g1', mevcut: atlanmis, gunDuraklari: [atlanmis] });
+    expect(mockYazilan[0]).not.toHaveProperty('skipped');
+  });
+});
+
+describe('#1364 KK1: gün menüsünün "Durakları başka güne taşı"sı atlanma bilgisini tek durak taşımayla aynı kuralla yazar', () => {
+  const atlanmis = { id: 'd1', day_id: 'g1', order_key: 'a', skipped: true, place_ref: 'm1' } as Durak;
+  const olagan = { id: 'd2', day_id: 'g1', order_key: 'b', skipped: false, place_ref: 'm2' } as Durak;
+  it('başka güne taşınan her durağa skipped=false yazılır', async () => {
+    const { result } = renderHook(() => useDuraklariTasi('t1'), { wrapper: kap(new QueryClient()) });
+    await result.current.mutateAsync({ duraklar: [olagan, atlanmis], hedefGunId: 'g2', hedefDuraklar: [] });
+    expect(mockYazilan).toHaveLength(2);
+    for (const y of mockYazilan) expect(y).toMatchObject({ day_id: 'g2', skipped: false });
+  });
+  it('aynı güne yazımda atlanma bilgisine dokunulmaz', async () => {
+    const { result } = renderHook(() => useDuraklariTasi('t1'), { wrapper: kap(new QueryClient()) });
+    await result.current.mutateAsync({ duraklar: [atlanmis], hedefGunId: 'g1', hedefDuraklar: [olagan] });
+    expect(mockYazilan[0]).toMatchObject({ day_id: 'g1' });
     expect(mockYazilan[0]).not.toHaveProperty('skipped');
   });
 });
