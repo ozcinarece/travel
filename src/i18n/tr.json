@@ -413,7 +413,13 @@
       "durum": {
         "bekliyor": "Bekliyor",
         "katildi": "Katıldı",
-        "reddetti": "Geri çevirdi"
+        "reddetti": "Gelemiyor"
+      },
+      "ozet": {
+        "ile": "ile",
+        "geliyor": "{adlar} geliyor",
+        "gelemiyor": "{adlar} gelemiyor",
+        "bekliyor": "{adlar} henüz cevap vermedi."
       },
       "geziyeGit": "Geziye git",
       "kapat": "Kapat",

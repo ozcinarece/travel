@@ -1,7 +1,9 @@
 // #573 KK5 (UX önerileri kanvası `Davet_v1_Gonderildi`): davet eden taraf, "Geziyi oluştur"dan sonra açılan çekmece.
 // "{Gezi} hazır" (24/800), "{Adlar}'e davet gitti." (15, ikincil, satır 1,45), kişi listesi (satır en az 48, 40 pt yuvarlak yüz,
-// 16/700 ad, sağda 14/600 durum: Bekliyor / Katıldı / Geri çevirdi), birincil "Geziye git" (Mandalina, 52 pt, köşe 26, 16/700)
+// 16/700 ad, sağda 14/600 durum: Bekliyor / Katıldı / Gelemiyor), birincil "Geziye git" (Mandalina, 52 pt, köşe 26, 16/700)
 // ve ikincil "Linki de paylaş" (48 pt, Gece yazı 15/700, 18 px bağlantı ikonu). Çekmece: perde Lacivert %38, köşe 22.
+// #608 KK4 (kanvas `Davet_v2_Gonderildi`): Katıldı Yeşil 14/700 önünde 16 px tik; Bekliyor 14/600 `#5B6178`; geri çeviren
+// "Gelemiyor" (kırmızı yok): ad ve durum `#5B6178`, yüz %50 soluk. Özet cümlesi duruma göre (`gonderildiOzeti`).
 // Bileşen yalnız görünüş; #574 "Geziyi oluştur" sonrası bağlar: kişiler `arkadaslarim()` adları + `useGonderilenDavetler`
 // durumları (`kisiDurumu`), "Linki de paylaş" mevcut davet linkiyle sistem paylaşım menüsü (`useDavetPaylas`).
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,7 +11,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { AltPencere } from '@/components/ui/AltPencere';
 import { Avatar } from '@/components/ui/Avatar';
-import { durumMetni, gittiMetni, type GosterilenDurum } from '@/features/davet/uygulamaIci';
+import { durumMetni, gonderildiOzeti, type GosterilenDurum } from '@/features/davet/uygulamaIci';
 import { t } from '@/i18n';
 import { anaV5, renk, yazi } from '@/theme';
 
@@ -39,23 +41,35 @@ export function DavetGonderildi({ acik, gezi, kisiler, onGeziyeGit, onLinkiPayla
       <Text accessibilityRole="header" style={s.baslik}>
         {t('davet.gonderildi.baslik', { gezi })}
       </Text>
-      <Text style={s.metin}>{gittiMetni(kisiler.map((k) => k.ad))}</Text>
+      <Text style={s.metin}>{gonderildiOzeti(kisiler)}</Text>
       <View style={s.liste}>
         {kisiler.map((k, i) => {
           const y = YUZLER[i % YUZLER.length];
+          const gelemiyor = k.durum === 'reddetti';
           return (
             <View key={k.id} style={s.satir} accessible accessibilityLabel={`${k.ad}, ${durumMetni(k.durum)}`} testID={`gonderilen-${k.id}`}>
               {k.foto ? (
-                <Avatar ad={k.ad} url={k.foto} boyut={40} yuvarlak />
+                <View style={gelemiyor && s.soluk} testID={`gonderilen-yuz-${k.id}`}>
+                  <Avatar ad={k.ad} url={k.foto} boyut={40} yuvarlak />
+                </View>
               ) : (
-                <View style={[s.yuz, { backgroundColor: y.zemin }]}>
+                <View style={[s.yuz, { backgroundColor: y.zemin }, gelemiyor && s.soluk]} testID={`gonderilen-yuz-${k.id}`}>
                   <Text style={[s.yuzHarf, { color: y.harf }]}>{k.ad.trim().charAt(0).toLocaleUpperCase('tr') || '?'}</Text>
                 </View>
               )}
-              <Text style={s.ad} numberOfLines={1}>
+              <Text style={[s.ad, gelemiyor && s.adSoluk]} numberOfLines={1}>
                 {k.ad}
               </Text>
-              <Text style={s.durum}>{durumMetni(k.durum)}</Text>
+              {k.durum === 'katildi' ? (
+                <View style={s.katildi} testID={`gonderilen-katildi-${k.id}`}>
+                  <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={renk.basariMetin} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <Path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </Svg>
+                  <Text style={s.katildiMetin}>{durumMetni(k.durum)}</Text>
+                </View>
+              ) : (
+                <Text style={s.durum}>{durumMetni(k.durum)}</Text>
+              )}
             </View>
           );
         })}
@@ -95,7 +109,11 @@ const s = StyleSheet.create({
   yuz: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   yuzHarf: { fontFamily: yazi.ekstra, fontSize: 14 },
   ad: { flex: 1, fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
+  adSoluk: { color: anaV5.ikincil },
+  soluk: { opacity: 0.5 },
   durum: { fontFamily: yazi.yari, fontSize: 14, color: anaV5.ikincil },
+  katildi: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  katildiMetin: { fontFamily: yazi.kalin, fontSize: 14, color: renk.basariMetin },
   basili: { opacity: 0.85 },
   birincil: { marginTop: 20, height: 52, borderRadius: 26, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' },
   birincilMetin: { fontFamily: yazi.kalin, fontSize: 16, color: renk.metin },
