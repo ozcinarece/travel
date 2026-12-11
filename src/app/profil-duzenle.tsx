@@ -12,7 +12,8 @@ import { ibanBicimle, ibanGecerli, ibanTemizle } from '@/features/harcama/hesap'
 import { useIbanKaydet, useIbanlar } from '@/features/harcama/sorgular';
 import { kullaniciAdiDurumu } from '@/features/profil/kullaniciAdiDurumu';
 import { GIZLILIK_SECENEKLERI, gorunenGizlilik } from '@/features/profil/profilV12';
-import { fotografSecVeYukle, useKullaniciAdiMusait, useProfil, useProfilGuncelle } from '@/features/profil/sorgular';
+import { fotografSecVeYukle } from '@/features/profil/foto';
+import { useKullaniciAdiMusait, useProfil, useProfilGuncelle } from '@/features/profil/sorgular';
 import { t } from '@/i18n';
 import { temizle } from '@/lib/kullaniciAdi';
 import { useOturum } from '@/lib/oturum';

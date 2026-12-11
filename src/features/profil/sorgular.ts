@@ -114,29 +114,6 @@ export function useProfilGuncelle() {
   });
 }
 
-/** PRD 0.2 KK3: fotoğraf isteğe bağlı. Galeriden seçilir, avatars/{uid}/avatar.jpg olarak yüklenir. */
-export async function fotografSecVeYukle(uid: string): Promise<string | null> {
-  // #1378 KK1: seçici yalnız foto seçilince yüklenir; profil sorguları davet girişinde de var (`KokKabugu`), seçici orada gerekmez.
-  const ImagePicker = await import('expo-image-picker');
-  const secim = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    allowsEditing: true,
-    aspect: [1, 1],
-    quality: 0.8,
-  });
-  if (secim.canceled) return null;
-  const dosya = secim.assets[0];
-  const govde = await fetch(dosya.uri).then((y) => y.arrayBuffer());
-  const yol = `${uid}/avatar.jpg`;
-  const { error } = await supabase.storage
-    .from('avatars')
-    .upload(yol, govde, { contentType: dosya.mimeType ?? 'image/jpeg', upsert: true });
-  if (error) throw error;
-  const { data } = supabase.storage.from('avatars').getPublicUrl(yol);
-  // Aynı yol yeniden yüklenince önbellek kırılsın.
-  return `${data.publicUrl}?v=${Date.now()}`;
-}
-
 /** Hesap silme ekranı: sahibi olunan seyahatlerin akıbeti, silmeden önce gösterilir. */
 export function useHesapSilmeOnizleme() {
   return useQuery({

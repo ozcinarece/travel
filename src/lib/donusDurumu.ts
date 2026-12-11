@@ -19,6 +19,11 @@ export function donusuAyarla(deger: boolean): void {
   dinleyiciler.forEach((d) => d());
 }
 
+/** Hook dışı okuma (testler için). */
+export function donuyorMu(): boolean {
+  return donuyor;
+}
+
 /** Dönüş penceresi açık mı (çevrimdışıyken ağdan başarı geldi, dönüş bekleniyor)? */
 export function useDonuyor(): boolean {
   return useSyncExternalStore(abone, () => donuyor);
