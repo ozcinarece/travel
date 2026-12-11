@@ -139,6 +139,20 @@ describe('#1385 KK3: hatalı satır yeniden kurulunca web\'de yeniden okunmaz', 
   });
 });
 
+describe('#1398 KK3: satır gövdesi dokunuşu en son `onSatirBas`\'a gider', () => {
+  it('ikinci render\'da geri çağırma değişince satıra dokunuş yeni fonksiyonu çağırır, eskisini çağırmaz', () => {
+    const ilk = jest.fn();
+    const ikinci = jest.fn();
+    const r = kur({ onSatirBas: ilk });
+    // `satirBas` sabit (memo'lu satırlar yeniden çizilmez); yeni prop yalnız ref güncellemesiyle ulaşır (HaritaListe #1385 KK2).
+    r.yeniden({ onSatirBas: ikinci });
+    fireEvent.press(screen.getByTestId('satir-p1'));
+    expect(ikinci).toHaveBeenCalledTimes(1);
+    expect((ikinci.mock.calls[0][0] as HaritaListeYeri).place_id).toBe('p1');
+    expect(ilk).not.toHaveBeenCalled();
+  });
+});
+
 describe('#1376 KK6: kart başka yere geçince bekleyen sığdırma silinir', () => {
   const pinBas = (id: string) => act(() => mockHarita.son.onPinBas?.(id));
   const olc = (h: number) =>

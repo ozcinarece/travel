@@ -163,11 +163,13 @@ describe('#1374 bölge çekirdeği (saf hesap)', () => {
     expect(bolgeCekirdegi(golcuk)).toEqual(golcuk);
   });
 
-  it('Mudurnu (#1323: biri ~4 km ötede) değişmez; üçten az yer aynen döner', () => {
+  it('Mudurnu (#1323: biri ~4 km ötede) değişmez; 4\'ten az yer aynen döner (dörtte biri aşağı yuvarlı 0: dışarıda yer kalamaz)', () => {
     const mudurnu = konumlar(bolgeYerleri('Mudurnu').yerler);
     expect(bolgeCekirdegi(mudurnu)).toEqual(mudurnu);
     const iki = [{ lat: 40, lng: 31 }, { lat: 41, lng: 31 }];
     expect(bolgeCekirdegi(iki)).toEqual(iki);
+    const uc = [{ lat: 40, lng: 31 }, { lat: 40, lng: 31 }, { lat: 41, lng: 31 }];
+    expect(bolgeCekirdegi(uc)).toEqual(uc);
   });
 });
 
@@ -221,12 +223,14 @@ describe('#1374 Ürün kararı (11 Aralık): en çok 2 yer dışarıda, zoom en 
     expect(kamera(bolgeKadrajNoktalari(goynuk), PAY, BOLGE_KADRAJ_EN_COK_ZOOM).zoom).toBeLessThanOrEqual(15);
   });
 
-  it('3 yer (yan yana iki yer, 9 km ötede bir yer): hepsi kadrajda, zoom en çok 15 (üçte bir sınırıyla 20,3)', () => {
+  it('3 yakın yer (yan yana iki yer, 150 m ötede bir yer): tavan kadrajı belirler — zoom 15 (tavansız 16\'nın üstü), hepsi kadrajda', () => {
     const a = { lat: 40.4, lng: 31.6 };
-    const uc = [a, { lat: 40.4002, lng: 31.6003 }, { lat: 40.4 + 9 / 111.2, lng: 31.6 }];
+    const uc = [a, { lat: 40.4002, lng: 31.6003 }, { lat: 40.4 + 0.15 / 111.2, lng: 31.6 }];
     expect(bolgeCekirdegi(uc)).toEqual(uc);
+    // Tavan fiilen zorlanır: tavansız sığdırma 16'yı aşar; tavanla tam 15'e iner (tavan 16 olsaydı 16 kalırdı).
+    expect(kamera(bolgeKadrajNoktalari(uc), PAY).zoom).toBeGreaterThan(16);
     const k = kamera(bolgeKadrajNoktalari(uc), PAY, BOLGE_KADRAJ_EN_COK_ZOOM);
-    expect(k.zoom).toBeLessThanOrEqual(15);
+    expect(k.zoom).toBeCloseTo(15, 6);
     for (const y of uc) {
       const n = k.ekranda(y);
       expect(n.x).toBeGreaterThanOrEqual(0);
