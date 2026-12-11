@@ -48,6 +48,14 @@ export function sayacli(ad: string, isleyici: (istek: Request) => Promise<Respon
     if (istek.method === 'POST') cagri += 1;
     try {
       return await isleyici(istek);
+    } catch (e) {
+      // #1411 KK2: işleyicinin yakalamadığı hata Deno'nun varsayılan işleyicisine (ham metinle loga) bırakılmaz; loga yalnız
+      // etiket + hata türü, cevap sabit metinli 500. `http.ts` burada içe alınmaz (npm bağımlılığı); gövde `hata()` ile aynı.
+      console.error(`${ad} işlenmeyen`, hataTuru(e));
+      return new Response(JSON.stringify({ hata: 'sunucu hatası' }), {
+        status: 500,
+        headers: { 'Access-Control-Allow-Origin': '*', 'content-type': 'application/json; charset=utf-8' },
+      });
     } finally {
       const is = bosalt();
       if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(is);
