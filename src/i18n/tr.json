@@ -727,6 +727,14 @@
         "bolgeAlt": "{n} öneri",
         "bolgeAltListede": "{n} öneri · {listede} listende"
       },
+      "baslik": {
+        "kategori": "{kategori} · {n} öneri",
+        "yakindaki": "+ yakındaki {n} yer",
+        "yakindakiEtiket": "aşağıda yakındaki {n} yer daha var",
+        "bolge": "{b} bölge",
+        "listede": "{listede} listende",
+        "uzakAciklama": "Uzakta her öneri küçük bir nokta; yaklaştıkça adları çıkar."
+      },
       "cip": {
         "yemek": "Yemek",
         "tatli_kahve": "Kahve",

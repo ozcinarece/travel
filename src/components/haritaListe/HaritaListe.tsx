@@ -54,6 +54,7 @@ import { alandakiler, bolgedekiler, bolgeHapSatiri, bolgeleriTuret, gecerliBolge
 import { googlePiniMi, googlePinKimligi, haritadakiPin, haritadanKartYeri } from '@/features/yerler/haritadanEkle';
 import { haritaSeviyesi, listedekiPinleri, pinAltMetni, type HaritaSeviyesi, type ListedekiYer } from '@/features/yerler/haritaV32';
 import { onerilerdeKalanlar, v37Baslik, v37ErisimMetni } from '@/features/yerler/haritaV37';
+import { v40BolgeSayisi, v40ListedeSayisi, v40SayfaBasligi, v40SayfaBilgisi } from '@/features/yerler/haritaV40Baslik';
 import { ayrismaOlcegi, gezmeSuresiMetni } from '@/features/yerler/haritaV39';
 import { BOLGE_KADRAJ_EN_COK_ZOOM, bolgeAdiPinleri, bolgeKadrajNoktalari, bolgeKadrajYanPayi, bolgeSeciciSatirlari, digerPiniYeri, enSevilenler, v40AramaMetni, v40BolgeAdi, v40CipSirasi, v40DigerPinleri, v40eCevir, v40Ekrani, v40Gorunumu, v40GriKip, v40HaritaStili, v40OneriPini, v40Yerlesim, yolTarifiModu, type BolgeSeciciSatiri } from '@/features/yerler/haritaV40';
 import { BolgeHapi, BolgeSeciciSayfa, KategoriCipleri } from '@/components/haritaListe/BolgeSecici';
@@ -67,6 +68,7 @@ import { yonelmeEkli } from '@/lib/ek';
 import { erisimOdagi } from '@/lib/erisimOdagi';
 import { yolTarifiHedefi } from '@/lib/konum';
 import { kategoriEtiketi } from '@/lib/kategori';
+import { okunurAyrac } from '@/lib/okunur';
 import { saatEkli, saatNoktali } from '@/lib/zaman';
 import { SURE } from '@/ui/hareket';
 import { GORUNMEZ } from '@/ui/Iskelet';
@@ -861,7 +863,14 @@ export function HaritaListe(p: Props) {
   const seciliBolgeAdi = elle || !ilAdi ? null : seciliBolge === 'tum' ? ilAdi : (bolgeler.find((b) => b.id === seciliBolge)?.ad ?? ilAdi);
   // #964 KK3: sayı yalnız öneriler — "Eklendi" (listedeki) satırlar sayılmaz. #1038 KK3: hap sayılarıyla aynı fonksiyon.
   const listeOneriSayisi = useMemo(() => oneriSayisi(satirlar, listede), [satirlar, listede]);
-  const baslik = v37Baslik({ bolgeAdi: seciliBolgeAdi, merkez: !elle && seciliBolge !== 'tum' && seciliBolgeAdi === t('kesfet.v24.merkez'), sayi: listeOneriSayisi });
+  const bolgeBasligi = v37Baslik({ bolgeAdi: seciliBolgeAdi, merkez: !elle && seciliBolge !== 'tum' && seciliBolgeAdi === t('kesfet.v24.merkez'), sayi: listeOneriSayisi });
+  // #1285 KK5 · KK9 (kanvas `Harita_v40_Genel` · `_Kategori` · `_Uzak`): v40 üst alanı varken ve bir bölge ("Tüm {il}" dahil)
+  // seçiliyken başlık satırı panolardaki gibi; elle gezinmede ("Bu alanda") ve sihirbazda bugünkü başlık.
+  const v40Baslikli = v40Ust && !elle;
+  const baslik = v40Baslikli ? v40SayfaBasligi({ bolgeBasligi, kategori, sayi: listeOneriSayisi }) : bolgeBasligi;
+  const v40TumIl = v40Baslikli && seciliBolge === 'tum';
+  // `Harita_v40_Kategori`'de açıklama satırı yok (satırlar "● En sevilen" etiketli); `Harita_v40_Uzak`'ta yerine açıklama cümlesi.
+  const v40Aciklamasiz = v40Baslikli && (v40TumIl || kategori !== null);
   // #1065 KK2 "Listendekiler haritada ✓ ile": listede yer varsa ve listedekiler gerçekten gizliyse (gün bağlamında değil); ekran okuyucu da okur.
   const listedeYerVar = p.listeBos !== undefined ? !p.listeBos : yerler.some((y) => listede(y.place_id));
   // #1020 (kanvas r48 `Harita_v38_TumYerler`): bölüm varken sağda "+ yakındaki her yer".
@@ -870,9 +879,27 @@ export function HaritaListe(p: Props) {
   // #1065 KK2 · KK9: listedekiler listede gizli ama haritada tikli pinle — "Listendekiler haritada ✓ ile"; ekran okuyucu "… tikle
   // işaretli" okur (simge okunmaz).
   const listedeYazisi = listedeYerVar && !listedeGorunur;
-  const gizliYazisi = digerBaslikta ? t('kesfet.v38.yakindakiHerYer') : listedeYazisi ? t('kesfet.v37.listendekilerHaritada') : null;
-  const gizliErisim = digerBaslikta ? t('kesfet.v38.yakindakiHerYerEtiket') : listedeYazisi ? t('kesfet.v37.listendekilerHaritadaEtiket') : null;
-  const tutamak = tutamakErisimi(hal, gizliErisim ? `${baslik}, ${gizliErisim}` : baslik);
+  const v40Bilgi = v40Baslikli
+    ? v40SayfaBilgisi({
+        kategoriSecili: kategori !== null,
+        diger: !digerBaslikta ? 'yok' : digerDurum === 'hazir' ? digerSatirlari_.length : 'bekliyor',
+        tumIl: v40TumIl,
+        bolgeSayisi: v40BolgeSayisi(haplar, bolgeler),
+        listedeSayisi: v40ListedeSayisi({ yerler, bolge: bolgeler.find((b) => b.id === seciliBolge), kategori, listede }),
+      })
+    : undefined;
+  const gizliYazisi =
+    v40Bilgi !== undefined ? (v40Bilgi?.metin ?? null) : digerBaslikta ? t('kesfet.v38.yakindakiHerYer') : listedeYazisi ? t('kesfet.v37.listendekilerHaritada') : null;
+  const gizliErisim =
+    v40Bilgi !== undefined
+      ? (v40Bilgi?.etiket ?? null)
+      : digerBaslikta
+        ? t('kesfet.v38.yakindakiHerYerEtiket')
+        : listedeYazisi
+          ? t('kesfet.v37.listendekilerHaritadaEtiket')
+          : null;
+  // #562 KK2: ekran okuyucu görünen " · " ayıracını okumaz ("Yemek · 2 öneri" → "Yemek, 2 öneri").
+  const tutamak = tutamakErisimi(hal, okunurAyrac(gizliErisim ? `${baslik}, ${gizliErisim}` : baslik));
   const { etiket: tutamakEtiketi, deger: tutamakDegeri, ipucu: tutamakIpucu } = tutamak;
   const tutamakEylemi = useCallback((e: AccessibilityActionEvent) => {
     const ad = e.nativeEvent.actionName;
@@ -885,7 +912,7 @@ export function HaritaListe(p: Props) {
   // sekmeleri (#964 KK3, kanvas `Harita_v37_Liste`). #965: içeriği değişmedikçe aynı öğe (alt sayfa harita kaydırılınca
   // yeniden çizilmez).
   const { kategoriler, ipucuAnahtari, onKategori, sekmeler } = p;
-  const enSevilenVar = enSevilenIdleri.size > 0;
+  const enSevilenVar = enSevilenIdleri.size > 0 && !v40Aciklamasiz;
   const ustIcerik = useMemo(
     () => (
       <View>
@@ -928,6 +955,12 @@ export function HaritaListe(p: Props) {
             </View>
           </View>
         ) : null}
+        {/* #1285 KK5 (kanvas `Harita_v40_Uzak`): "Tüm {il}"de 13 #5B6178 açıklama cümlesi, açıklama satırının yerinde. */}
+        {v40TumIl ? (
+          <Text testID="v40-uzak-aciklama" style={s.uzakAciklama}>
+            {t('kesfet.v40.baslik.uzakAciklama')}
+          </Text>
+        ) : null}
         {kategoriler && !v40Ust ? (
           <KategoriSekmeleri ipucuAnahtari={ipucuAnahtari} kategoriler={kategoriler} secili={kategori} onSec={onKategori} olcu={V24_SEKME} />
         ) : sekmeler ? (
@@ -940,7 +973,7 @@ export function HaritaListe(p: Props) {
         ) : null}
       </View>
     ),
-    [tutamakEtiketi, tutamakDegeri, tutamakIpucu, tutamakEylemi, baslik, gizliYazisi, enSevilenVar, kategoriler, v40Ust, ipucuAnahtari, kategori, onKategori, sekmeler],
+    [tutamakEtiketi, tutamakDegeri, tutamakIpucu, tutamakEylemi, baslik, gizliYazisi, enSevilenVar, v40TumIl, kategoriler, v40Ust, ipucuAnahtari, kategori, onKategori, sekmeler],
   );
 
   // Harita alt dolgusu görünen sayfa / kart kadar (en çok yarım): Google logosu her halde sayfanın üstünde görünür kalır,
@@ -1881,6 +1914,8 @@ const s = StyleSheet.create({
   aciklamaOge: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   aciklamaNokta: { width: 10, height: 10, borderRadius: 5, backgroundColor: haritaV40.enSevilen },
   aciklamaMetin: { fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
+  // #1285 KK5 (kanvas `Harita_v40_Uzak`): açıklama satırıyla aynı yer ve yazı (dolgu 0 16, 13 #5B6178).
+  uzakAciklama: { paddingHorizontal: 16, paddingTop: 4, fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   cark: { paddingVertical: 24 },
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
   // #1285 KK14 (kanvas `Harita_v40_Kategori`): 8 / 16 dolgu, aralık 12, altta 1 pt #E4E7EE.
