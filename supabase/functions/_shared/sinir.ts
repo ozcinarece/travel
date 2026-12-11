@@ -6,6 +6,7 @@
 // Misafir (anonim oturum) ayrıca bütün misafirlerin ortak günlük tavanından geçer (MISAFIR_TOPLAM; yeni anonim oturum yeni
 // kota demek olduğu için). Sayaç okunamazsa: kayıtlı kullanıcı geçer (fail-open), misafir 503 alır (fail-closed).
 // Log'a yalnız kategori ve hata kodu yazılır.
+import { hataTuru } from './arkaPlan.ts';
 import { hata, type Kullanici } from './http.ts';
 
 /** `metin`: Autocomplete boş dönünce denenen Text Search yedeği (#118). `rota`: Routes elemanı (#246). */
@@ -86,7 +87,11 @@ export async function sinirKontrol(k: Kullanici, kategori: SinirKategorisi, adet
         p_toplam_sinir: k.misafir ? MISAFIR_TOPLAM[kategori] : null,
       }),
     });
-    if (!cevap.ok) throw new Error(String(cevap.status));
+    if (!cevap.ok) {
+      // #1400 KK2: loga yalnız kategori + HTTP durumu (gövde okunmaz).
+      console.error('places_sinir_artir', kategori, cevap.status);
+      return sayacYok(k);
+    }
     if ((await cevap.json()) === false) {
       // Tek isteklik çağrı sığmıyorsa sayaç dolu; toplu istek sığmadıysa daha küçüğü sığabilir, işaretlenmez.
       if (adet <= 1) dolu.add(anahtar);
@@ -94,7 +99,8 @@ export async function sinirKontrol(k: Kullanici, kategori: SinirKategorisi, adet
     }
     return null;
   } catch (e) {
-    console.error('places_sinir_artir', kategori, e instanceof Error ? e.message : 'bilinmeyen');
+    // #1400 KK2: hata metni değil, yalnız türü (`TypeError`, `SyntaxError` gibi).
+    console.error('places_sinir_artir', kategori, hataTuru(e));
     return sayacYok(k);
   }
 }

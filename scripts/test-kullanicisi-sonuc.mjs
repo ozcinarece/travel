@@ -2,7 +2,8 @@
 //
 //   node scripts/test-kullanicisi-sonuc.mjs denetle <klasör>   → sorun varsa çıkış 1 (dal push edilmez)
 //   node scripts/test-kullanicisi-sonuc.mjs ozet <ozet.json>    → iş özeti (markdown; `test-kullanicisi` "Özet" adımı); #1396 KK3:
-//                                                                önce `ozetDenetle`, sorun varsa hiçbir şey basılmaz, çıkış 1
+//                                                                önce `ozetDenetle`, sorun varsa hiçbir şey basılmaz, çıkış 1;
+//                                                                #1400 KK1: o zaman ozet.json da silinir (artifact'a girmez)
 //
 // `test-kullanicisi-sonuc` dalı herkese açık depodadır. Dala yalnız şunlar girer (KK3):
 // - `ozet.json`: Google içeriği olmayan adım özeti. Alanları sabit listededir; bilinmeyen alan, gizli değer biçimi (JWT, anahtar,
@@ -14,7 +15,7 @@
 //
 // Sorun iletileri yalnız dosya adı, alan yolu ve kural adı içerir; değerin kendisi loga yazılmaz.
 import { Buffer } from 'node:buffer';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -235,7 +236,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (c.sorunlar) {
       // stdout iş özetine yönlenir: sorunlar yalnız stderr'e (kural adı; değer yazılmaz), özete hiçbir şey basılmaz.
       for (const s of c.sorunlar.slice(0, 50)) console.error(`::error::özet denetimi: ${s}`);
-      console.error(`${c.sorunlar.length} sorun; özet basılmadı`);
+      // #1400 KK1: "Artifact" adımı (`if: always()`) bu adım düşse de çalışır; denetimden geçmeyen özet yüklenmesin diye silinir.
+      // Ekran görüntüleri (şifreli arşiv) eskisi gibi yüklenir.
+      rmSync(klasor, { force: true });
+      console.error(`${c.sorunlar.length} sorun; özet basılmadı, ozet.json silindi (artifact'a girmez)`);
       process.exit(1);
     }
     console.log(c.metin);

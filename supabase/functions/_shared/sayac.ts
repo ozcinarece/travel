@@ -2,6 +2,8 @@
 // İzolat başına bellekte birikir, cevap gittikten sonra (waitUntil) tek RPC ile yazılır; yazılamazsa sonraki çağrıda
 // yeniden denenir. Kullanıcı, yer ya da istek içeriği saklanmaz — yalnız gün × fonksiyon sayıları.
 
+import { hataTuru } from './arkaPlan.ts';
+
 declare const EdgeRuntime: { waitUntil(is: Promise<unknown>): void } | undefined;
 
 let fonksiyon = '';
@@ -20,18 +22,23 @@ async function bosalt() {
   const govde = { p_fonksiyon: fonksiyon, p_cagri: cagri, p_google: google };
   cagri = 0;
   google = 0;
+  // #1400 KK2: loga yalnız HTTP durumu ya da hata türü; cevap gövdesi ve hata metni yazılmaz.
+  let sorun: number | string | undefined;
   try {
     const cevap = await fetch(`${url}/rest/v1/rpc/api_sayac_artir`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', apikey: anahtar, authorization: `Bearer ${anahtar}` },
       body: JSON.stringify(govde),
     });
-    if (!cevap.ok) throw new Error(`${cevap.status} ${(await cevap.text()).slice(0, 200)}`);
+    if (cevap.ok) return;
+    sorun = cevap.status;
+    await cevap.body?.cancel();
   } catch (e) {
-    cagri += govde.p_cagri;
-    google += govde.p_google;
-    console.error('api_sayac', e);
+    sorun ??= hataTuru(e);
   }
+  cagri += govde.p_cagri;
+  google += govde.p_google;
+  console.error('api_sayac', sorun);
 }
 
 /** `Deno.serve(sayacli('places-full', async (istek) => …))`: POST çağrılarını sayar, cevaptan sonra yazar. */
