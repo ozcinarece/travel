@@ -38,7 +38,8 @@ Deno.serve(async (istek) => {
     });
     if (!cevap.ok) {
       // #1426 KK2: Sentry'nin cevap gövdesi loga girmez; yalnız HTTP durumu.
-      await cevap.body?.cancel();
+      // #1432 KK2: iptal reddedilirse yutulur; cevap yine 502.
+      await cevap.body?.cancel().catch(() => {});
       console.error('sentry-ozet', cevap.status);
       return hata('Sentry şu an yanıt vermiyor', 502);
     }

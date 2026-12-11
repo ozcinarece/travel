@@ -329,6 +329,19 @@ describe('#1426 KK2: Google dışı hata loglarında yalnız etiket, kod ya da t
       gizliMetinYok();
     });
 
+    it('gövde iptali reddedilse de cevap 502 (#1432 KK2)', async () => {
+      sentry = () => {
+        const c = new Response(`{"detail":"${GIZLI}"}`, { status: 503 });
+        Object.defineProperty(c, 'body', { value: { cancel: () => Promise.reject(new TypeError(GIZLI)) } });
+        return c;
+      };
+      const c = await isleyiciYukle('sentry-ozet')(istek('sentry-ozet', {}));
+      expect(c.status).toBe(502);
+      expect(hata).toHaveBeenCalledWith('sentry-ozet', 503);
+      expect(hata).toHaveBeenCalledTimes(1);
+      gizliMetinYok();
+    });
+
     it('istek fırlatırsa yalnız hata türü', async () => {
       sentry = () => Promise.reject(new TypeError(GIZLI));
       const c = await isleyiciYukle('sentry-ozet')(istek('sentry-ozet', {}));
@@ -382,6 +395,8 @@ describe('#1426 KK3: googleDurumu loga yalnız kısa sabit kod biçimindeyse gir
     ['küçük harfli ve gizli metinli', `gizli ${GIZLI}`],
     ['41 karakter', 'A'.repeat(41)],
     ['boşluklu büyük harf', 'NOT FOUND'],
+    // #1432 KK1: boşluksuz küçük harf; süzgeç `[A-Za-z_]` olursa düşer.
+    ['boşluksuz küçük harf', 'not_found'],
   ])('%s durum BILINMIYOR yazılır', async (_ad, status) => {
     google = durumlu(status);
     const c = await isleyiciYukle('places-full')(istek('places-full', { id: 'ChIJsahteA' }));
