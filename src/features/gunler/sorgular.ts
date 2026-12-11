@@ -185,7 +185,7 @@ export function useGunKaldirmayiGeriAl(seyahatId: string) {
 
 /**
  * #905 KK1: gün menüsünün "Durakları başka güne taşı"sı — günün durakları aynı sırayla hedef günün sonuna. Gün değişince
- * varış / tamamlanma sıfırlanır (#43, `useDuragaAta` ile aynı).
+ * varış / tamamlanma sıfırlanır (#43, `useDuragaAta` ile aynı); atlanma bilgisi de (#1364 KK1).
  */
 export function useDuraklariTasi(seyahatId: string) {
   const qc = useQueryClient();
@@ -195,9 +195,11 @@ export function useDuraklariTasi(seyahatId: string) {
       for (const d of [...duraklar].sort((a, b) => (a.order_key < b.order_key ? -1 : 1))) {
         const order_key = sonAnahtar(anahtarlar);
         anahtarlar.push(order_key);
+        // #1364 KK1: tek durak taşımadaki (#629 KK5) kural — başka güne giden durak orada atlanmış görünmez; aynı günde dokunulmaz.
+        const gunDegisti = d.day_id !== hedefGunId;
         const { error } = await supabase
           .from('stops')
-          .update({ day_id: hedefGunId, order_key, arrived_at: null, arrived_by: null, completed_at: null, completed_by: null, auto_completed: false })
+          .update({ day_id: hedefGunId, order_key, arrived_at: null, arrived_by: null, completed_at: null, completed_by: null, auto_completed: false, ...(gunDegisti ? { skipped: false } : {}) })
           .eq('id', d.id);
         if (error) throw error;
       }

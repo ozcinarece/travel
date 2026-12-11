@@ -1551,7 +1551,15 @@ function ProgramSekmesi({
           {geriBandiTuru === 'kaydir' ? t('program.gerideyiz', { dk: geriKalma.dk }) : t('program.gerideyizSorunYok', { dk: geriKalma.dk })}
         </Text>
         {geriBandiTuru === 'kaydir' ? (
-          <Pressable accessibilityRole="button" onPress={saatleriKaydir} style={({ pressed }) => [s.geriDugme, pressed && { opacity: 0.85 }]}>
+          <Pressable
+            accessibilityRole="button"
+            // #1364 KK3: bağlantı yokken Gezi bandındaki gibi pasif ve aynı ipucu (`GecikmeBandi`, opaklık 0,4).
+            accessibilityHint={cevrimdisi ? t('durakCekmecesi.saatleriKaydirCevrimdisi') : undefined}
+            accessibilityState={{ disabled: cevrimdisi }}
+            disabled={cevrimdisi}
+            onPress={saatleriKaydir}
+            style={({ pressed }) => [s.geriDugme, cevrimdisi && s.geriDugmePasif, pressed && { opacity: 0.85 }]}
+            testID="plan-saatleri-kaydir">
             <Text style={s.geriDugmeMetin}>{t('program.saatleriKaydir')}</Text>
           </Pressable>
         ) : null}
@@ -2389,6 +2397,7 @@ const s = StyleSheet.create({
   geriMetin: { flex: 1, fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin },
   geriDugme: { height: 36, paddingHorizontal: 12, borderRadius: 10, backgroundColor: renk.ana, justifyContent: 'center' },
   geriDugmeMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.zemin },
+  geriDugmePasif: { opacity: 0.4 },
   tutamakCizgi: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: renk.ayrac, marginTop: -6 },
   puanlaHap: { alignSelf: 'flex-start', height: 30, paddingHorizontal: 12, borderRadius: 999, backgroundColor: renk.yuzey, justifyContent: 'center' },
   puanlaHapMetin: { fontFamily: yazi.kalin, fontSize: 12, color: renk.ana },
