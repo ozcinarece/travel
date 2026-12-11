@@ -7,7 +7,7 @@ import { cakismaMi, KAPAK_OZET, useRehberYazari } from '@/features/yonetim/rehbe
 import type { SehirAlanlari } from '@/features/yonetim/sehir';
 import type { Merkez } from '@/features/yerler/api';
 import { icerikFotoUrl } from '@/lib/markdown';
-import { yazi } from '@/theme';
+import { renk, yazi } from '@/theme';
 
 import { DurumRozeti } from '../Form';
 import { Hap } from '../Hap';
@@ -194,5 +194,5 @@ const c: Record<string, CSSProperties> = {
   kapakGorsel: { width: '100%', height: '100%', objectFit: 'cover' },
   kapakYok: { fontFamily: yazi.yari, fontSize: 13, color: yRenk.ikincil },
   kapakDugme: { position: 'absolute', right: 12, top: 12, height: 28, padding: '0 10px', border: 0, borderRadius: 8, background: yRenk.zemin, color: yRenk.metin, fontFamily: yazi.ekstra, fontSize: 12, cursor: 'pointer' },
-  ozet: { border: 0, outline: 'none', resize: 'vertical', padding: 0, fontFamily: yazi.normal, fontSize: 17, lineHeight: 1.65, color: '#232b48', background: 'transparent' },
+  ozet: { border: 0, outline: 'none', resize: 'vertical', padding: 0, fontFamily: yazi.normal, fontSize: 17, lineHeight: 1.65, color: renk.govde, background: 'transparent' },
 };

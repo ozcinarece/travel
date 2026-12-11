@@ -119,7 +119,7 @@ const s = StyleSheet.create({
   baslik: { ...baslikStili(18), color: renk.metin, paddingTop: 6 },
   baslik1: baslikStili(22),
   baslikBuyuk: { ...baslikStili(21), lineHeight: 25, paddingTop: 4 },
-  paragraf: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 24, color: '#232b48' },
+  paragraf: { fontFamily: yazi.normal, fontSize: 15, lineHeight: 24, color: renk.govde },
   paragrafBuyuk: { fontSize: 16, lineHeight: 25.6 },
   kalin: { fontFamily: yazi.ekstra },
   italik: { fontStyle: 'italic' },
