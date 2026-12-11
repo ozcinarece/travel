@@ -124,12 +124,19 @@ export function yonelmeEkli(ad: string): string | null {
 }
 
 // #1387 KK3: kalın ünlüden sonra ince "l" ile okunan kişi adları; ek ince ünlü alır ("Kemal'e", "Hilal'e").
-const INCE_L_KISI_ADLARI = new Set(['kemal', 'cemal', 'celal', 'bilal', 'hilal', 'nihal', 'meral']);
+// #1409 KK3: listede olmayan yaygın ince "l"li adlar ("Hayal'e", "İkbal'e", "Resul'e").
+const INCE_L_KISI_ADLARI = new Set(['kemal', 'cemal', 'celal', 'bilal', 'hilal', 'nihal', 'meral', 'hayal', 'ikbal', 'resul', 'iclal']);
+
+// #1409 KK2: ünlüsüz kısaltma ve tek harfte ek, son harfin okunuşuna göre ("TK'ya", "B'ye"). Harf adları Ürün'ün listesinden
+// (be, ce, de, ka, el, se…); listede olmayan ünsüzler "-e" ile okunur (fe, ge, he…).
+const HARF_OKUNUSU: Record<string, string> = { k: 'ka', l: 'el', q: 'kü', x: 'iks', w: 've' };
+const UNSUZ_HARFLER = 'bcçdfgğhjklmnprsştvyzqwx';
 
 /**
  * #1387 KK2: kişi adının yönelme eki — "Ali Demirci'ye", "Elif Su'ya", "Kaan'a", "Deniz'e", "Kemal'e". Kişi adı iyelik ya da
  * tamlama kuralına girmez (#1377 KK2): ünlüyle biten her ad -y- alır. Kalınlık son kelimenin son ünlüsünden; ince "l"li adlarda
- * (KK3) ince. Harfle bitmeyen adda ("Ayşe 2", "Mert.") karar verilemez → null (KK4).
+ * (KK3) ince. Son kelimede ünlü yoksa (kısaltma, tek harf: "TK", "B") son harfin okunuşundan (#1409 KK2). Harfle bitmeyen adda
+ * ("Ayşe 2", "Mert.") karar verilemez → null (KK4).
  */
 export function kisiYonelmeEkli(ad: string): string | null {
   const temiz = ad.trim();
@@ -137,6 +144,11 @@ export function kisiYonelmeEkli(ad: string): string | null {
   const son = kucuk.slice(-1);
   if (!/\p{L}/u.test(son)) return null;
   const sonKelime = kucuk.split(/\s+/).pop()!;
+  // #1409 KK2: Türkçe/Latin ünsüzle biten ve ünlüsü (şapkalılar dahil) olmayan son kelime; başka alfabedeki adlar eski kurala düşer.
+  if (UNSUZ_HARFLER.includes(son) && ![...sonKelime].some((h) => UNLU.includes(h) || 'âîû'.includes(h))) {
+    const okunus = HARF_OKUNUSU[son] ?? `${son}e`;
+    return `${temiz}'${kisiYonelmeEkli(okunus)!.slice(okunus.length + 1)}`;
+  }
   const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h));
   const kalin = !INCE_L_KISI_ADLARI.has(sonKelime) && !!sonUnlu && KALIN.includes(sonUnlu);
   return `${temiz}'${UNLU.includes(son) ? 'y' : ''}${kalin ? 'a' : 'e'}`;

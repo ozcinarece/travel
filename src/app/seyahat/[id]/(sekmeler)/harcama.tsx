@@ -19,10 +19,9 @@ import { Cip } from '@/components/ui/Cip';
 import { Ikon } from '@/components/ui/Ikon';
 import { BildirimKatmani } from '@/components/ui/KisaBildirim';
 import { SegmentSecici } from '@/components/ui/SegmentSecici';
-import { kisiYonelmeEki } from '@/features/davet/katilim';
 import { geziyeGit } from '@/features/gezi/gezinti';
 import { gunGruplari, harcamaOzeti, hatirlatmaVakti, kesinler, KATEGORILER, paraMetni, sayiBicimi, yaklasikPara, type Harcama, type HarcamaKategorisi, type Odesme } from '@/features/harcama/hesap';
-import { kisiler as kisiKaynagi } from '@/features/harcama/metin';
+import { kisiler as kisiKaynagi, kisiTutarMetni } from '@/features/harcama/metin';
 import { useHarcamalar, useIbanlar, useOdesmeler } from '@/features/harcama/sorgular';
 import { useMekanlar, useUyeler } from '@/features/mekanlar/sorgular';
 import { useSimdi } from '@/features/program/useProgram';
@@ -92,9 +91,8 @@ function Harcamalar({ seyahat, uyeler, harcamalar, odesmeler, mekanlar }: { seya
       ? harcamalar.length > 0
         ? t('harcama.odesmissin')
         : ''
-      : ozet.benimNet > 0
-        ? ozet.karsilar.map((x) => `${k.ad(x.id)} ${sayiBicimi(x.tutar)}`).join(' · ')
-        : ozet.karsilar.map((x) => `${kisiYonelmeEki(k.ad(x.id))} ${sayiBicimi(x.tutar)}`).join(' · ');
+      : // #1409 KK1: ek kurulamayan adda "Ayşe 2 · 300".
+        ozet.karsilar.map((x) => kisiTutarMetni(k.ad(x.id), sayiBicimi(x.tutar), ozet.benimNet <= 0)).join(' · ');
 
   return (
     <View style={s.ekran}>

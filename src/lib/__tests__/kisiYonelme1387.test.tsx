@@ -77,4 +77,10 @@ describe('#1387 KK5 · HatirlatmaSatiri kişi kuralıyla', () => {
     );
     expect(getByText("Borcun: Ali Demirci'ye 160 ₺ · Kemal'e 50 ₺")).toBeTruthy();
   });
+
+  it('#1409 KK1: ek kurulamayan ad tutara yapışmaz: "Borcun: Ayşe 2 · 160 ₺"', () => {
+    const k2 = { ...k, ad: (id: string) => (id === 'ayse' ? 'Ayşe 2' : k.ad(id)) } as Kisiler;
+    const { getByText } = render(<HatirlatmaSatiri ozet={ozet([{ id: 'ayse', tutar: 16000 }])} k={k2} ibanlar={undefined} onBakiyeler={() => {}} seyahatId="t1" />);
+    expect(getByText('Borcun: Ayşe 2 · 160 ₺')).toBeTruthy();
+  });
 });

@@ -6,8 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { IbanKutusu } from '@/components/harcama/IbanKutusu';
 import { sayiBicimi, type HarcamaOzeti } from '@/features/harcama/hesap';
-import type { Kisiler } from '@/features/harcama/metin';
-import { kisiYonelmeEki } from '@/features/davet/katilim';
+import { kisiTutarMetni, type Kisiler } from '@/features/harcama/metin';
 import { t } from '@/i18n';
 import { renk, yazi } from '@/theme';
 
@@ -29,7 +28,8 @@ export function HatirlatmaSatiri({
 }) {
   if (ozet.karsilar.length === 0) return null;
   const borclu = ozet.benimNet < 0;
-  const satir = ozet.karsilar.map((x) => (borclu ? `${kisiYonelmeEki(k.ad(x.id))} ${sayiBicimi(x.tutar)} ₺` : `${k.ad(x.id)} ${sayiBicimi(x.tutar)} ₺`)).join(' · ');
+  // #1409 KK1: ek kurulamayan adda "Ayşe 2 · 160 ₺".
+  const satir = ozet.karsilar.map((x) => kisiTutarMetni(k.ad(x.id), `${sayiBicimi(x.tutar)} ₺`, borclu)).join(' · ');
   // Tek alacaklı varsa onun kutusu; IBAN sorgusu yanıt vermeden "eklemedi" gösterilmez.
   const alacakli = borclu && ozet.karsilar.length === 1 && ibanlar ? ozet.karsilar[0] : null;
   return (
