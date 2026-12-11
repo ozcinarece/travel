@@ -3,7 +3,7 @@
 // Anahtar istemciye gitmez (PRD §7).
 // #316 KK1: `adlar` (en çok 12) ile toplu — Yer ekle çekmecesi Nearby'nin verdiği fotoğraf adlarını tek çağrıda çevirir
 // (ayrıca Details yok). Cevap `uriler`, adlarla aynı sırada; alınamayan fotoğraf null.
-import { fotoUri } from '../_shared/google.ts';
+import { fotoUri, hataLogu } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula, type Kullanici } from '../_shared/http.ts';
 import { sayacli } from '../_shared/sayac.ts';
 import { sinirKontrol } from '../_shared/sinir.ts';
@@ -25,7 +25,7 @@ Deno.serve(sayacli('places-photo', async (istek) => {
   try {
     return json({ uri: await fotoUri(ad, genislik) });
   } catch (e) {
-    console.error('places-photo', e);
+    hataLogu('places-photo', e);
     return hata('fotoğraf alınamadı', 502);
   }
 }));
@@ -45,7 +45,7 @@ async function toplu(k: Kullanici, adlar: unknown[], genislik: number): Promise<
     sozler.set(
       a,
       fotoUri(a, genislik).catch((e) => {
-        console.error('places-photo toplu', e);
+        hataLogu('places-photo toplu', e);
         return null;
       }),
     );

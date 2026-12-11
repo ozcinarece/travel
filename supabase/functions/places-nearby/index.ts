@@ -11,7 +11,7 @@
 // en dar (id, ad, konum, birincil tip; Nearby Search Pro), sekme eşlemesi `_shared/digerYerler.ts`'te. Aynı günlük `nearby`
 // sınırına sayılır (429 → istemcide "Şu an gösterilemiyor"); yeniden deneme yok, süzgeç yalnız birincil tip.
 import { digerEslemesi, digerSuz } from '../_shared/digerYerler.ts';
-import { cipTipleri, digerYerAra, GoogleHatasi, hafifYer, istekBirincilTipleri, kesfetSuzgeci, KONAKLAMA_TIPLERI, yakinAra, type YakinYer } from '../_shared/google.ts';
+import { cipTipleri, digerYerAra, GoogleHatasi, hafifYer, hataLogu, istekBirincilTipleri, kesfetSuzgeci, KONAKLAMA_TIPLERI, yakinAra, type YakinYer } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { kesfetAyari } from '../_shared/kesfetAyari.ts';
 import { sayacli } from '../_shared/sayac.ts';
@@ -40,10 +40,10 @@ Deno.serve(sayacli('places-nearby', async (istek) => {
     } catch (e) {
       // Log'a yalnız durum kodu (Google cevabı ya da yer adı yazılmaz).
       if (e instanceof GoogleHatasi) {
-        console.error('places-nearby diger google', e.durum);
+        hataLogu('places-nearby diger google', e);
         return hata('yerler şu an alınamıyor', 502);
       }
-      console.error('places-nearby diger', e instanceof Error ? e.name : 'bilinmeyen');
+      hataLogu('places-nearby diger', e);
       return hata('sunucu hatası', 500);
     }
   }
@@ -82,10 +82,10 @@ Deno.serve(sayacli('places-nearby', async (istek) => {
     const reddedildi = denemeSiniri as Response | null;
     if (reddedildi) return reddedildi;
     if (e instanceof GoogleHatasi) {
-      console.error('places-nearby google', e.durum, e.message);
+      hataLogu('places-nearby google', e);
       return hata('öneriler şu an alınamıyor', 502);
     }
-    console.error('places-nearby', e);
+    hataLogu('places-nearby', e);
     return hata('sunucu hatası', 500);
   }
 }));

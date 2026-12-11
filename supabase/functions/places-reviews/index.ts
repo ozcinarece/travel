@@ -4,7 +4,7 @@
 // boş bir yorum özeti + `sinir: true` döner (eski uygulama sürümleri de çökmeden boş sekme gösterir; yenisi "Google'da aç").
 // Kota cevabı izolatta 60 sn tutulur. Bilinçli olarak gevşek (fail-open): kota okunamazsa ya da ayar tamsayı değilse istek
 // engellenmez; birden çok izolat aynı anda çalışırsa sınır birkaç istek aşılabilir.
-import { GoogleHatasi, yorumDetay } from '../_shared/google.ts';
+import { GoogleHatasi, hataLogu, yorumDetay } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { sayacli } from '../_shared/sayac.ts';
 import { sinirKontrol } from '../_shared/sinir.ts';
@@ -37,7 +37,7 @@ async function kotaVar(): Promise<boolean> {
     return kotaSonucu();
   } catch (e) {
     // Kota okunamazsa yorumlar engellenmez (sayaç yine yazılır).
-    console.error('yorum_kotasi', e);
+    hataLogu('yorum_kotasi', e);
     return true;
   }
 }
@@ -55,10 +55,10 @@ Deno.serve(sayacli('places-reviews', async (istek) => {
     return json(await yorumDetay(g.id));
   } catch (e) {
     if (e instanceof GoogleHatasi) {
-      console.error('places-reviews google', e.durum, e.message);
+      hataLogu('places-reviews google', e);
       return hata('yorumlar şu an alınamıyor', 502);
     }
-    console.error('places-reviews', e);
+    hataLogu('places-reviews', e);
     return hata('sunucu hatası', 500);
   }
 }));

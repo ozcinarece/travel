@@ -6,7 +6,7 @@
 // #902 KK2: `kimlik` istenirse Autocomplete yerine yalnız place_id döner: Text Search IDs Only (`places.id` maskesi, ücretsiz
 // SKU). İl listesindeki bir yerin kimliği çözülemediğinde (Yer ekle "+ Ekle") ad + il konumuyla aranır. Ad, konum ya da başka
 // alan dönmez; oturum token'ı gerekmez. Kötüye kullanıma karşı autocomplete kovasında sayılır.
-import { GoogleHatasi, icerikKimlik, metinAra, otomatikTamamla } from '../_shared/google.ts';
+import { GoogleHatasi, hataLogu, icerikKimlik, metinAra, otomatikTamamla } from '../_shared/google.ts';
 import { govde, hata, json, kullaniciDogrula } from '../_shared/http.ts';
 import { sayacli } from '../_shared/sayac.ts';
 import { sinirKontrol } from '../_shared/sinir.ts';
@@ -48,7 +48,7 @@ Deno.serve(sayacli('places-autocomplete', async (istek) => {
       const idler = await icerikKimlik({ metin: girdi, merkez: { lat: g.merkez.lat, lng: g.merkez.lng }, yaricapM: KIMLIK_YARICAP_M });
       return json({ idler });
     } catch (e) {
-      console.error('places-autocomplete kimlik', e instanceof GoogleHatasi ? e.durum : 500);
+      hataLogu('places-autocomplete kimlik', e);
       return hata('kimlik şu an aranamıyor', 502);
     }
   }
@@ -72,10 +72,10 @@ Deno.serve(sayacli('places-autocomplete', async (istek) => {
     return json({ oneriler: oneriler.slice(0, limit) });
   } catch (e) {
     if (e instanceof GoogleHatasi) {
-      console.error('places-autocomplete google', e.durum, e.message);
+      hataLogu('places-autocomplete google', e);
       return hata('arama şu an yapılamıyor', 502);
     }
-    console.error('places-autocomplete', e);
+    hataLogu('places-autocomplete', e);
     return hata('sunucu hatası', 500);
   }
 }));

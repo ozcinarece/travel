@@ -35,7 +35,7 @@ describe('#1390 KK-ek: places-nearby tip reddi logu', () => {
   it('loga yalnız etiket, hangi liste, hata türü ve HTTP durumu girer; Google metni girmez', async () => {
     await expect(yakinAra({ merkez: { lat: 40.8, lng: 31.1 }, yaricapM: 3000, tipler: ['museum'], birincilTipler: ['museum'] })).resolves.toEqual([]);
     expect(hata).toHaveBeenCalledTimes(1);
-    expect(hata).toHaveBeenCalledWith('places-nearby tip listesi reddedildi', 'includedPrimaryTypes', 'Error', 400);
+    expect(hata).toHaveBeenCalledWith('places-nearby tip listesi reddedildi', 'includedPrimaryTypes', 'GoogleHatasi', 400);
     const loglar = JSON.stringify(hata.mock.calls);
     expect(loglar).not.toContain('ChIJ');
     expect(loglar).not.toContain('eyJ');

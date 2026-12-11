@@ -6,7 +6,7 @@
 // çağırabilir; yayınlanmamış gezide (BO önizleme) yalnız admin. Cevap yalnız çağırana döner.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { GoogleHatasi } from '../_shared/google.ts';
+import { GoogleHatasi, hataLogu } from '../_shared/google.ts';
 import { govde, hata, json, onKontrol } from '../_shared/http.ts';
 import { GEZI_ROTA_DURAK_SUTUNLARI, gelisleCelisir, geziBacakModu, geziRotaCiftleri, rotaSatiriAlanlari, type GeziDuraklari } from '../_shared/geziRotaCiftleri.ts';
 import { gunRotasi, rotaBacagi, type Nokta } from '../_shared/routes.ts';
@@ -100,7 +100,7 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
               arac = await rotaBacagi(nokta(a), nokta(b), 'DRIVE');
             } catch (e) {
               if (!(e instanceof GoogleHatasi)) throw e;
-              console.error('gezi-rota google (DRIVE)', e.durum, e.message);
+              hataLogu('gezi-rota google (DRIVE)', e);
             }
           }
           // route-legs ile aynı anlam: mode öneridir (gelis ya da 40 dk kuralı); araç yolu ayrı sütunlarda.
@@ -119,11 +119,11 @@ Deno.serve(sayacli('gezi-rota', async (istek) => {
     return json({ bacaklar: satirlar, onbellek: false, ...(satirlar.length < ciftler.length ? { eksik: true } : {}) });
   } catch (e) {
     if (e instanceof GoogleHatasi) {
-      console.error('gezi-rota google', e.durum, e.message);
+      hataLogu('gezi-rota google', e);
       // Kısmi önbellek varsa onu döndür; istemci eksik bacakları düz çizgiyle gösterir.
       return json({ bacaklar: hazir.filter(Boolean), onbellek: true, eksik: true });
     }
-    console.error('gezi-rota', e);
+    hataLogu('gezi-rota', e);
     return hata('sunucu hatası', 500);
   }
 }));
