@@ -136,8 +136,6 @@ export function sekmeyeGore<T extends Pick<IlYeri, 'kategori' | 'sira'>>(liste: 
   return liste.filter((y) => !sekme || y.kategori === sekme).sort((a, b) => a.sira - b.sira);
 }
 
-
-
 /** #1273 KK3: başka ilin listesinden gelen satır (yedek); il anahtarı alfabetik seçim için. */
 export type YedekIlYeri = IlYeri & { il_slug?: string | null };
 
