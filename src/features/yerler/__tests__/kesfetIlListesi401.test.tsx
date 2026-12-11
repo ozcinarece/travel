@@ -439,7 +439,7 @@ describe('#401 KK6 · #835 Yer ekle il listesiyle (v24)', () => {
     expect(screen.getByTestId('pin-o:ChIJ-il-3')).toBeTruthy();
     expect(screen.queryByTestId('pin-o:ChIJ-il-2')).toBeNull();
     seciciAc();
-    expect(seciciSatiri(TUM)?.props.accessibilityLabel).toMatch(/^Tüm Eskişehir, 1 öneri · /);
+    expect(seciciSatiri(TUM)?.props.accessibilityLabel).toMatch(/^Tüm Eskişehir, 1 öneri, /);
     expect(seciciSatiri('Tepebaşı')).toBeUndefined();
   });
 

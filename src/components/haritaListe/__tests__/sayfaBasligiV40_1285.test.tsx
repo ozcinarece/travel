@@ -181,9 +181,16 @@ describe('#1285 v40 başlık satırı · HaritaListe', () => {
     expect(bilgi()).toBe('2 yer listende');
     expect(screen.getByTestId('v40-aciklama')).toBeTruthy();
     expect(screen.queryByTestId('v40-uzak-aciklama')).toBeNull();
-    // #1410 KK1: ekran okuyucu görünen metni okur. KK2'nin 6 pt'si yalnız "Tüm {il}"de.
+    // #1410 KK1: ekran okuyucu görünen metni okur.
     expect(tutamak().props.accessibilityLabel).toContain('Merkezde 4 öneri, 2 yer listende');
-    expect(StyleSheet.flatten(screen.getByTestId('v33-baslik-satir').props.style).paddingBottom).toBeUndefined();
+    // #1416 KK1 (pano `Harita_v40_Genel`: başlık 10 16 6, açıklama 0 16): açıklama satırı başlığın 6 pt altında başlar.
+    expect(screen.getByTestId('v33-baslik-satir')).toHaveStyle({ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 6 });
+    const aciklama = StyleSheet.flatten(screen.getByTestId('v40-aciklama').props.style);
+    expect(aciklama.paddingHorizontal).toBe(16);
+    expect(aciklama.paddingTop ?? 0).toBe(0);
+    expect(aciklama.paddingVertical ?? 0).toBe(0);
+    expect(aciklama.padding ?? 0).toBe(0);
+    expect(aciklama.marginTop ?? 0).toBe(0);
   });
 
   it('#1410 KK3 · gün bağlamı: listedekiler satır olarak görünürken de "2 yer listende" yazar ("Listendekiler haritada ✓ ile" değil)', () => {

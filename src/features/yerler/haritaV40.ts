@@ -750,7 +750,9 @@ export function bolgeSeciciSatirlari(p: {
     .map(({ h }) => {
       const b = adlar.get(h.id)!;
       const listedeki = b.yerler.filter((id) => p.listede(id)).length;
-      const alt = listedeki > 0 ? t('kesfet.v40.secici.bolgeAltListede', { n: h.sayi, listede: listedeki }) : t('kesfet.v40.secici.bolgeAlt', { n: h.sayi });
+      // #1416 KK3: `{n}` listedeki yer sayısı; `{oneri}` "N öneri" (`bolgeAlt`).
+      const oneri = t('kesfet.v40.secici.bolgeAlt', { n: h.sayi });
+      const alt = listedeki > 0 ? t('kesfet.v40.secici.bolgeAltListede', { oneri, n: listedeki }) : oneri;
       return { id: h.id, ad: v40BolgeAdi(b.ad, p.ilAdi), alt, noktalar: h.noktalar };
     });
   return { tum, bolgeler };

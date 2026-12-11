@@ -43,7 +43,7 @@ export function v40SayfaBilgisi(o: {
   listedeSayisi: number;
 }): V40SayfaBilgisi {
   const diger = digerBilgisi(o.diger);
-  const listede = o.listedeSayisi > 0 ? t('kesfet.v40.baslik.listede', { listede: o.listedeSayisi }) : null;
+  const listede = o.listedeSayisi > 0 ? t('kesfet.v40.baslik.listede', { n: o.listedeSayisi }) : null;
   const listedeBilgi = listede ? { metin: listede, etiket: listede } : null;
   if (o.kategoriSecili) return diger ?? listedeBilgi;
   if (o.tumIl) {
