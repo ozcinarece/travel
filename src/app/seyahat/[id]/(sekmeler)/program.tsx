@@ -1553,11 +1553,15 @@ function ProgramSekmesi({
         {geriBandiTuru === 'kaydir' ? (
           <Pressable
             accessibilityRole="button"
+            // #1384 KK2: Gezi bandındaki (`GecikmeBandi`) gibi açık etiket.
+            accessibilityLabel={t('durakCekmecesi.saatleriKaydir')}
             // #1364 KK3: bağlantı yokken Gezi bandındaki gibi pasif ve aynı ipucu (`GecikmeBandi`, opaklık 0,4).
             accessibilityHint={cevrimdisi ? t('durakCekmecesi.saatleriKaydirCevrimdisi') : undefined}
             accessibilityState={{ disabled: cevrimdisi }}
             disabled={cevrimdisi}
             onPress={saatleriKaydir}
+            // #1384 KK1: 32 pt düğme, dokunma alanı 44 pt (bant en az 48 pt, dikeyde 6+6 bandın içinde kalır).
+            hitSlop={GERI_DUGME_HIT_SLOP}
             style={({ pressed }) => [s.geriDugme, cevrimdisi && s.geriDugmePasif, pressed && { opacity: 0.85 }]}
             testID="plan-saatleri-kaydir">
             <Text style={s.geriDugmeMetin}>{t('program.saatleriKaydir')}</Text>
@@ -2375,6 +2379,10 @@ function ProgramSekmesi({
   );
 }
 
+// #1384 KK1: "Saatleri kaydır" kanvasta 32 pt; dokunma alanı hitSlop ile 44 pt'ye tamamlanır.
+const GERI_DUGME_Y = 32;
+const GERI_DUGME_HIT_SLOP = { top: (44 - GERI_DUGME_Y) / 2, bottom: (44 - GERI_DUGME_Y) / 2 };
+
 const s = StyleSheet.create({
   sagUst: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // #1088 KK1: sabit "+ Durak ekle" — yanlarda 16, listeyle arası 8, alt menüyle 12 (kanvas 84 + 12, `PlanV13` `altDugme`). KK5: boş
@@ -2392,11 +2400,11 @@ const s = StyleSheet.create({
   gunIlerlemeMetin: { fontFamily: yazi.ekstra, fontSize: 15, color: renk.zemin },
   // #140 KK10: Gerideyiz bandı.
   // #310 (kanvas `Harita_GeziGunu`): en az 48 pt, köşe 14, #FFF4EB zemin, 1,5 pt #FFB067 kenar, gölge 0 4 14 %10; metin 14/800;
-  // "Saatleri kaydır" 36 pt Lacivert (köşe 10, 13/800 beyaz).
+  // "Saatleri kaydır" (#1384, kanvas `Ekran12GeziSirasinda`): 32 pt Gece, iç boşluk 0 10, köşe 10, 12/800 beyaz.
   geriBant: { minHeight: 48, marginBottom: 8, paddingLeft: 14, paddingRight: 6, borderRadius: 14, backgroundColor: geziHaritasi.bantZemin, borderWidth: 1.5, borderColor: geziHaritasi.bantKenar, flexDirection: 'row', alignItems: 'center', gap: 8, shadowColor: renk.metin, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 14, elevation: 3 },
   geriMetin: { flex: 1, fontFamily: yazi.ekstra, fontSize: 14, color: renk.metin },
-  geriDugme: { height: 36, paddingHorizontal: 12, borderRadius: 10, backgroundColor: renk.ana, justifyContent: 'center' },
-  geriDugmeMetin: { fontFamily: yazi.ekstra, fontSize: 13, color: renk.zemin },
+  geriDugme: { height: GERI_DUGME_Y, paddingHorizontal: 10, borderRadius: 10, backgroundColor: renk.ana, justifyContent: 'center' },
+  geriDugmeMetin: { fontFamily: yazi.ekstra, fontSize: 12, color: renk.zemin },
   geriDugmePasif: { opacity: 0.4 },
   tutamakCizgi: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: renk.ayrac, marginTop: -6 },
   puanlaHap: { alignSelf: 'flex-start', height: 30, paddingHorizontal: 12, borderRadius: 999, backgroundColor: renk.yuzey, justifyContent: 'center' },
