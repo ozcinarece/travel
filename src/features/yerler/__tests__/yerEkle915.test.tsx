@@ -4,7 +4,7 @@
 // (yerEkle902.test.tsx); kimlikler ve adlar uydurma (Google verisi yok).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
@@ -74,6 +74,8 @@ let mockLightHatali: Set<string> | null = null;
 let mockKimlikler: string[] = [];
 // KK7: verilirse bu kimliklerin places-light isteği hiç dönmez.
 let mockAsili: Set<string> | null = null;
+// #1376 KK4: verilirse IDs Only cevabı bu kapı açılana kadar bekler.
+let mockKimlikKapi: { bekle: Promise<void>; ac: () => void } | null = null;
 const mockTablolar: Record<string, unknown[]> = {};
 const mockEkleme: { hata: unknown } = { hata: null };
 const mockEklenen: Record<string, unknown>[] = [];
@@ -121,7 +123,10 @@ jest.mock('@/lib/supabase', () => {
             const yerler = ids.map((id) => ({ place_id: id, ad: mockGoogle[id]?.ad ?? '', lat: mockGoogle[id]?.lat ?? 0, lng: mockGoogle[id]?.lng ?? 0, primary_type: 'park', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' }));
             return { data: { yerler }, error: null };
           }
-          if (ad === 'places-autocomplete' && body.kimlik === true) return { data: { idler: mockKimlikler }, error: null };
+          if (ad === 'places-autocomplete' && body.kimlik === true) {
+            if (mockKimlikKapi) await mockKimlikKapi.bekle;
+            return { data: { idler: mockKimlikler }, error: null };
+          }
           return { data: null, error: { message: 'beklenmeyen istek' } };
         },
       },
@@ -170,6 +175,8 @@ beforeEach(() => {
   mockLightHatali = null;
   mockKimlikler = [];
   mockAsili = null;
+  mockKimlikKapi?.ac();
+  mockKimlikKapi = null;
   mockParametre = {};
   hafifOnbellek.temizle();
   kesfetDurumunuSifirla();
@@ -204,7 +211,7 @@ const lightIstekleri = (id: string) => mockCagrilar.filter((c) => c.ad === 'plac
 const eylemEtiketleri = (n: number) => (satir(n).props.accessibilityActions as { label: string }[]).map((a) => a.label);
 
 describe('#915 KK1: ad eşleşmeli ikizin ✓\'i', () => {
-  it('dokununca satırın altında "Listende. Çıkarmak için Listendekiler\'e git."; kayıt silinmez; eylem ve ✓ etiketinde "çıkar" yok', async () => {
+  it('dokununca satırın altında bilgi (gün bağlamında "Listende. Güne eklemek için Listendekiler\'e git."); kayıt silinmez; eylem ve ✓ etiketinde "çıkar" yok', async () => {
     // Gün bağlamında listedekiler önerilerde kalır (#964): il satırı 1 listedeki Google kaydına ad + 30 m ile bağlı.
     mockTablolar.days = [{ id: 'g1', trip_id: 't1', index: 1 }];
     mockParametre = { gun: '1', n: '1' };
@@ -215,13 +222,15 @@ describe('#915 KK1: ad eşleşmeli ikizin ✓\'i', () => {
     const dugme = await screen.findByLabelText(t('ilOneri.ikizListende', { ad: 'Göl Kıyısı' }));
     expect(within(satir(1)).getByText(t('kesfet.v18.eklendi'))).toBeTruthy();
     expect(eylemEtiketleri(1).some((e) => /çıkar/i.test(e))).toBe(false);
-    expect(eylemEtiketleri(1)).toContain(t('ilOneri.eylemIkizListende'));
-    expect(within(satir(1)).queryByText(t('kesfet.v24.ikizBilgi'))).toBeNull();
+    // #1376 KK2: bir şey yapmayan "Listende" eylemi yok (✓ etiketi bilgiyi verir).
+    expect((satir(1).props.accessibilityActions as { name: string }[]).map((a) => a.name)).toEqual(['ac']);
+    expect(within(satir(1)).queryByText(t('kesfet.v24.ikizBilgiGun'))).toBeNull();
     fireEvent.press(dugme);
-    expect(await within(satir(1)).findByText(t('kesfet.v24.ikizBilgi'))).toBeTruthy();
-    expect(t('kesfet.v24.ikizBilgi')).toBe("Listende. Çıkarmak için Listendekiler'e git.");
-    // Ekran okuyucu eylemi de aynı bilgiyi verir; çıkarma ya da ikinci ekleme yok.
-    fireEvent(satir(1), 'accessibilityAction', { nativeEvent: { actionName: 'ekle' } });
+    // #1376 KK3: gün bağlamında bilgi güne eklemeyi söyler.
+    expect(await within(satir(1)).findByText(t('kesfet.v24.ikizBilgiGun'))).toBeTruthy();
+    expect(t('kesfet.v24.ikizBilgiGun')).toBe("Listende. Güne eklemek için Listendekiler'e git.");
+    expect(within(satir(1)).queryByText(t('kesfet.v24.ikizBilgi'))).toBeNull();
+    // Çıkarma ya da ikinci ekleme yok.
     await new Promise((r) => setTimeout(r, 20));
     expect(mockSilinen).toHaveLength(0);
     expect(mockEklenen).toHaveLength(0);
@@ -316,4 +325,84 @@ describe('#915 KK7: çözme zinciri 8 sn\'yi geçerse', () => {
     expect(within(satir(2)).getByText(t('ekleme.tekrarDene'))).toBeTruthy();
     expect(mockEklenen).toHaveLength(0);
   }, 20000);
+});
+
+// #1376 (#1368 · #1371 · #1372 küçükleri).
+const ikizKur = () => {
+  mockTablolar.places = [{ id: 'm1', trip_id: 't1', place_id: 'ChIJ-google-1', primary_type: 'park', lat: 40.6001, lng: 31.3001, default_minutes: 60, added_by: 'ben', created_at: '2026-10-01T00:00:00Z' }];
+  mockGoogle['ChIJ-google-1'] = { lat: 40.6001, lng: 31.3001, ad: 'Göl Kıyısı' };
+};
+const kimlikIstekleri = () => mockCagrilar.filter((c) => c.ad === 'places-autocomplete' && c.govde.kimlik === true);
+
+describe('#1376 KK1: ikiz satırın bilgisi', () => {
+  it('aynı ✓\'e her dokunuşta yeniden duyurulur; başka satıra dokununca önceki satırın bilgisi kalkar', async () => {
+    const duyur = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+    duyur.mockClear();
+    try {
+      mockTablolar.days = [{ id: 'g1', trip_id: 't1', index: 1 }];
+      mockParametre = { gun: '1', n: '1' };
+      ikizKur();
+      ciz();
+      await screen.findByTestId('satir-ChIJ-il-1', {}, { timeout: 8000 });
+      const dugme = await screen.findByLabelText(t('ilOneri.ikizListende', { ad: 'Göl Kıyısı' }));
+      const bilgi = t('kesfet.v24.ikizBilgiGun');
+      const duyurulan = () => duyur.mock.calls.filter((c) => c[0] === bilgi).length;
+      fireEvent.press(dugme);
+      await within(satir(1)).findByText(bilgi);
+      await waitFor(() => expect(duyurulan()).toBe(1));
+      fireEvent.press(screen.getByLabelText(t('ilOneri.ikizListende', { ad: 'Göl Kıyısı' })));
+      await waitFor(() => expect(duyurulan()).toBe(2));
+      fireEvent.press(screen.getByLabelText(t('ilOneri.ikizListende', { ad: 'Göl Kıyısı' })));
+      await waitFor(() => expect(duyurulan()).toBe(3));
+      // Başka satır (adına dokunuş, konumlu satır: panel açılır): ikizin bilgisi kalkar.
+      fireEvent(satir(3), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
+      await waitFor(() => expect(within(satir(1)).queryByText(bilgi)).toBeNull());
+      expect(mockSilinen).toHaveLength(0);
+    } finally {
+      duyur.mockRestore();
+    }
+  });
+});
+
+describe('#1376 KK3: gün bağlamı dışında ikizin bilgisi', () => {
+  it('"Listende. Çıkarmak için Listendekiler\'e git." kalır', async () => {
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-1', {}, { timeout: 8000 });
+    // Satır listede değilken görüldü (#964 KK4: önerilerde kalır); sonra aynı yer başka yoldan listeye girdi (ad + 30 m ikiz).
+    ikizKur();
+    const { qc } = acik[acik.length - 1]!;
+    await act(() => qc.invalidateQueries());
+    const dugme = await screen.findByLabelText(t('ilOneri.ikizListende', { ad: 'Göl Kıyısı' }), {}, { timeout: 8000 });
+    fireEvent.press(dugme);
+    expect(await within(satir(1)).findByText("Listende. Çıkarmak için Listendekiler'e git.")).toBeTruthy();
+    expect(within(satir(1)).queryByText(t('kesfet.v24.ikizBilgiGun'))).toBeNull();
+  });
+});
+
+describe('#1376 KK4: zaman aşımından sonra Tekrar dene', () => {
+  it('süren zincir varken yeni zincir başlamaz (IDs Only bir kez); sürenin sonucu eklenir', async () => {
+    // Satırın kendi kimliği konumsuz döner; IDs Only cevabı kapıda bekler (zincir 8 sn'yi geçer ama sürer).
+    let ac = () => undefined as void;
+    mockKimlikKapi = { bekle: new Promise<void>((r) => (ac = r)), ac: () => ac() };
+    // Ayrı satır: #915 KK7 testinin hiç dönmeyen places-light isteği (ChIJ-il-2) önbellekte uçuşta kalır.
+    mockTablolar.il_oneriler = [...IL_LISTESI, il(4, 'Orman Yolu', null)];
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-4', {}, { timeout: 8000 });
+    fireEvent.press(ekleDugmesi('Orman Yolu'));
+    await waitFor(() => expect(kimlikIstekleri()).toHaveLength(1));
+    expect(await within(satir(4)).findByText(t('kesfet.v24.satirBaglanti'), {}, { timeout: 10000 })).toBeTruthy();
+    const light = mockCagrilar.filter((c) => c.ad === 'places-light').length;
+    fireEvent.press(within(satir(4)).getByText(t('ekleme.tekrarDene')));
+    await waitFor(() => expect(ekleDugmesi('Orman Yolu').props.accessibilityState?.busy).toBe(true));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(kimlikIstekleri()).toHaveLength(1);
+    // Süren zincir şimdi biter: sonucu kullanılır.
+    mockKimlikler = ['ChIJ-yeni-4'];
+    mockGoogle['ChIJ-yeni-4'] = { lat: 40.7, lng: 31.5, ad: 'Orman Yolu' };
+    mockKimlikKapi.ac();
+    await waitFor(() => expect(mockEklenen).toEqual([expect.objectContaining({ place_id: 'ChIJ-yeni-4' })]));
+    expect(kimlikIstekleri()).toHaveLength(1);
+    // Zincirin kalanı (adayın konumu) bir kez; ikinci zincirin istekleri yok.
+    expect(mockCagrilar.filter((c) => c.ad === 'places-light').length).toBe(light + 1);
+  }, 25000);
 });
