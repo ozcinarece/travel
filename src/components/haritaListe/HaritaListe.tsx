@@ -1197,7 +1197,7 @@ export function HaritaListe(p: Props) {
       {v40Ust && seciciSatirlari ? (
         <BolgeSeciciSayfa acik={seciciAcik} tum={seciciSatirlari.tum} bolgeler={seciciSatirlari.bolgeler} secili={elle ? null : seciliBolge} onSec={bolgeSec} onKapat={seciciKapat} />
       ) : null}
-      {/* #1360 KK3: yalnız web — bölge hep yerinde (içerik değişince okunur), görünmez (1 pt, kırpılmış); kanvasa çizim eklemez. */}
+      {/* #1360 KK3: yalnız web — bölge hep yerinde (içerik değişince okunur), görünmez (1 pt, kırpılmış; #1366 KK4 ortak `GORUNMEZ`); kanvasa çizim eklemez. */}
       {Platform.OS === 'web' ? (
         <Text testID="harita-liste-duyuru" style={GORUNMEZ} {...webCanliBolge}>
           {duyuru ?? ''}
@@ -1770,7 +1770,6 @@ const s = StyleSheet.create({
   aciklamaNokta: { width: 10, height: 10, borderRadius: 5, backgroundColor: haritaV40.enSevilen },
   aciklamaMetin: { fontFamily: yazi.normal, fontSize: 13, color: haritaV37.ikincil },
   cark: { paddingVertical: 24 },
-  // #1360 KK3: web'in görünmez canlı bölgesi (ekran okuyucu okur, ekranda yer kaplamaz).
   bos: { fontFamily: yazi.normal, fontSize: 13, color: anaV5.ikincil, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
   // #1285 KK14 (kanvas `Harita_v40_Kategori`): 8 / 16 dolgu, aralık 12, altta 1 pt #E4E7EE.
   satir: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: anaV5.cizgi, backgroundColor: renk.zemin },
