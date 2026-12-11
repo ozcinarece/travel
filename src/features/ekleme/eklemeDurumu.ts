@@ -15,6 +15,8 @@ export type EklemeDurumu = {
    * zaten bir kez duyurulur; bu satır ikinci kez duyurulmaz.
    */
   durumSatiri?: boolean;
+  /** #915 KK3: ekran okuyucuya okunacak metin (ör. yerin adıyla "{ad} eklenemedi."); verilmezse `metin`. */
+  duyuru?: string;
 };
 
 /** KK1 · KK2: yakalanan hata → kullanıcı metni. Ham hata `baglam` etiketiyle Sentry'ye bildirilir. */

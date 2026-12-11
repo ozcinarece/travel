@@ -24,7 +24,7 @@ const satirTekrarAlani = { ...tekrarAlani, marginVertical: -(minDokunma - 16) / 
 export function EklemeDurumSatiri({ durum, metinStili, yeniden, pasif }: { durum: EklemeDurumu; metinStili?: TextStyle; yeniden?: () => void; pasif?: boolean }) {
   // #403 tek duyuru kalıbı: iki platformda da `announceForAccessibility` (#410); Android'de çift okunmasın diye canlı bölge yok.
   // Çevrimdışı hal satırı (`durumSatiri`) duyurulmaz: geçiş `baglanti.ts`'te zaten bir kez duyurulur (çapraz çift duyuru yok).
-  useOlayDuyurusu(durum.durumSatiri ? null : durum.metin);
+  useOlayDuyurusu(durum.durumSatiri ? null : (durum.duyuru ?? durum.metin));
   const metin = (
     <Text style={[durum.tur === 'bilgi' ? s.bilgi : s.hata, metinStili, durum.tur === 'bilgi' && { color: anaV5.ikincil }, durum.tekrar && { flex: 1 }]} {...webCanliBolge}>
       {durum.metin}

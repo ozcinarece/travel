@@ -4,7 +4,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import { GunlukSinir } from '../api';
 import { ayniYerEslesmeleri } from '../benzerYer';
-import { adDogrula, ilYeriKonumu, ilYeriniCoz, type Cozucu, type IlSatiri } from '../ilYeriCoz';
+import { adDogrula, GeciciCozumHatasi, ilYeriKonumu, ilYeriniCoz, type Cozucu, type IlSatiri } from '../ilYeriniCoz';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
@@ -59,20 +59,21 @@ describe('#902 KK2: il satırı çözümü', () => {
   });
 
   it('IDs Only satırın kendi kimliğini döndürürse başka kimlik alınmaz; konum yoksa çözülemedi', async () => {
-    const { c, hafif } = cozucu({ hafif: { 'ChIJ-il-1': HATA_502, 'ChIJ-yeni': { lat: 40.63, lng: 31.33, ad: 'Göl Kıyısı' } }, kimlik: ['ChIJ-yeni', 'ChIJ-il-1'] });
+    const { c, hafif } = cozucu({ hafif: { 'ChIJ-il-1': { lat: 0, lng: 0 }, 'ChIJ-yeni': { lat: 40.63, lng: 31.33, ad: 'Göl Kıyısı' } }, kimlik: ['ChIJ-yeni', 'ChIJ-il-1'] });
     await expect(ilYeriniCoz(satir(), c)).resolves.toBeNull();
     expect(hafif).toHaveBeenCalledTimes(1);
   });
 
   it('çözülemeyen satır (Google bulamadı, IDs Only boş ya da doğrulanamadı): null, konumsuz kayıt eklenmez', async () => {
-    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, kimlik: [] }).c)).resolves.toBeNull();
+    await expect(ilYeriniCoz(satir(), cozucu({ kimlik: [] }).c)).resolves.toBeNull();
     await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': { lat: 0, lng: 0 } }, kimlik: [] }).c)).resolves.toBeNull();
-    await expect(ilYeriniCoz(satir({ ad: 'Yeşil Camii' }), cozucu({ hafif: { 'ChIJ-il-1': HATA_502, 'ChIJ-x': { lat: 40.6, lng: 31.3, ad: 'Yeşil Türbe' } }, kimlik: ['ChIJ-x'] }).c)).resolves.toBeNull();
+    await expect(ilYeriniCoz(satir({ ad: 'Yeşil Camii' }), cozucu({ hafif: { 'ChIJ-x': { lat: 40.6, lng: 31.3, ad: 'Yeşil Türbe' } }, kimlik: ['ChIJ-x'] }).c)).resolves.toBeNull();
   });
 
-  it('IDs Only ya da yeni kimliğin hafif isteği 502 dönerse son çareye iner (null), hata fırlatmaz', async () => {
-    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, kimlik: HATA_502 }).c)).resolves.toBeNull();
-    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502, 'ChIJ-yeni': HATA_502 }, kimlik: ['ChIJ-yeni'] }).c)).resolves.toBeNull();
+  it('IDs Only ya da yeni kimliğin hafif isteği 502 dönerse zincir son adıma iner; sonuçsuzsa #915: GeciciCozumHatasi (null değil)', async () => {
+    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, kimlik: HATA_502 }).c)).rejects.toBeInstanceOf(GeciciCozumHatasi);
+    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502, 'ChIJ-yeni': HATA_502 }, kimlik: ['ChIJ-yeni'] }).c)).rejects.toBeInstanceOf(GeciciCozumHatasi);
+    await expect(ilYeriniCoz(satir(), cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, kimlik: [] }).c)).rejects.toBeInstanceOf(GeciciCozumHatasi);
   });
 
   it('bağlantı yoksa ya da günlük sınır dolduysa zincir durur ve hata çağırana gider (KK3: Tekrar dene)', async () => {

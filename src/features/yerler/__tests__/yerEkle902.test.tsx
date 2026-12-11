@@ -221,7 +221,7 @@ describe('#902 Yer ekle: il listesinin her satırı eklenebilir', () => {
     expect(mockCagrilar.filter((c) => c.ad !== 'places-light' || !(c.govde.ids as string[]).includes('ChIJ-il-1'))).toHaveLength(0);
   });
 
-  it('KK2 · KK3: çözülemeyen satır (Google kimliği çözemedi, IDs Only boş) eklenmez; satırda hata + Tekrar dene', async () => {
+  it('KK2 · KK3: çözülemeyen satır (Google kimliği çözemedi, IDs Only boş) eklenmez; satırda hata + Tekrar dene (#915: 502 geçici, bulunamadı sayılmaz)', async () => {
     mockLightHatasi = { message: 'Edge Function returned a non-2xx status code', context: { status: 502 } };
     ciz();
     await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
