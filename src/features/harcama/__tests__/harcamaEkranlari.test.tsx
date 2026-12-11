@@ -239,6 +239,17 @@ describe('#183 Harcamalar sekmesi', () => {
     expect(getByText("Ali Demirci'ye 300")).toBeTruthy();
   });
 
+  it('#1409 KK1: ek kurulamayan (rakamla biten) adda durum satırı ad ile tutarı " · " ile ayırır ("Ayşe 2 · 300")', async () => {
+    const f = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
+    f.members = (f.members as { user_id: string }[]).map((u) => (u.user_id === 'mert' ? { ...u, display_name: 'Ayşe 2' } : u));
+    f.harcamalar = [harcama('h1', 'Otel', 90000, 'mert', [pay('ben', 30000), pay('ayse', 30000), pay('mert', 30000)], '2026-10-17T11:00:00Z', 'konaklama')];
+    mockTablolar = f;
+    const { getByText, qc } = ciz(<HarcamaSekmesi />);
+    await waitFor(() => getByText('Toplam · 3 kişi'));
+    await sakinles(qc);
+    expect(getByText('Ayşe 2 · 300')).toBeTruthy();
+  });
+
   it('KK4: "+ Harcama" → 100 ₺ üçe eşit; kuruş farkı ödeyene; harcama_kaydet payları ₺ toplamına eşit', async () => {
     mockTablolar = fikstur(tarihEkle(yerelTarih(new Date(), IST), 10));
     const { getByText, getByLabelText, getByRole, getAllByText, qc } = ciz(<HarcamaSekmesi />);

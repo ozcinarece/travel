@@ -124,12 +124,19 @@ export function yonelmeEkli(ad: string): string | null {
 }
 
 // #1387 KK3: kalın ünlüden sonra ince "l" ile okunan kişi adları; ek ince ünlü alır ("Kemal'e", "Hilal'e").
-const INCE_L_KISI_ADLARI = new Set(['kemal', 'cemal', 'celal', 'bilal', 'hilal', 'nihal', 'meral']);
+// #1409 KK3: listede olmayan yaygın ince "l"li adlar ("Hayal'e", "İkbal'e", "Resul'e").
+const INCE_L_KISI_ADLARI = new Set(['kemal', 'cemal', 'celal', 'bilal', 'hilal', 'nihal', 'meral', 'hayal', 'ikbal', 'resul', 'iclal']);
+
+// #1409 KK2: kısaltma ve tek harfte ek, son harfin okunuşuna göre ("TK'ye", "BL'ye", "B'ye"). TDK'deki gibi Türkçe ünsüzler
+// "-e" ile okunur (be, ce, ke, le, se…); tabloda yalnız Türkçede olmayan harfler var.
+const HARF_OKUNUSU: Record<string, string> = { q: 'kü', x: 'iks', w: 've' };
+const UNSUZ_HARFLER = 'bcçdfgğhjklmnprsştvyzqwx';
 
 /**
  * #1387 KK2: kişi adının yönelme eki — "Ali Demirci'ye", "Elif Su'ya", "Kaan'a", "Deniz'e", "Kemal'e". Kişi adı iyelik ya da
  * tamlama kuralına girmez (#1377 KK2): ünlüyle biten her ad -y- alır. Kalınlık son kelimenin son ünlüsünden; ince "l"li adlarda
- * (KK3) ince. Harfle bitmeyen adda ("Ayşe 2", "Mert.") karar verilemez → null (KK4).
+ * (KK3) ince. Son kelimede ünlü yoksa (kısaltma, tek harf: "TK", "B") son harfin okunuşundan (#1409 KK2). Harfle bitmeyen adda
+ * ("Ayşe 2", "Mert.") karar verilemez → null (KK4).
  */
 export function kisiYonelmeEkli(ad: string): string | null {
   const temiz = ad.trim();
@@ -137,7 +144,16 @@ export function kisiYonelmeEkli(ad: string): string | null {
   const son = kucuk.slice(-1);
   if (!/\p{L}/u.test(son)) return null;
   const sonKelime = kucuk.split(/\s+/).pop()!;
-  const sonUnlu = [...kucuk].reverse().find((h) => UNLU.includes(h));
+  // #1409 KK2: harf kuralı yalnız kısaltmada — özgün yazımda tamamı büyük harf ya da tek harf olan, Türkçe/Latin ünsüzle biten ve
+  // ünlüsü (şapkalılar dahil) olmayan son kelime. "Lynn", "Wynn" gibi ünlüsüz yabancı adlar ve başka alfabedeki adlar eski kurala düşer.
+  const ozgunSon = temiz.split(/\s+/).pop()!;
+  const kisaltma = [...ozgunSon].length === 1 || ozgunSon === ozgunSon.toLocaleUpperCase('tr');
+  if (kisaltma && UNSUZ_HARFLER.includes(son) && ![...sonKelime].some((h) => UNLU.includes(h) || 'âîû'.includes(h))) {
+    const okunus = HARF_OKUNUSU[son] ?? `${son}e`;
+    return `${temiz}'${kisiYonelmeEkli(okunus)!.slice(okunus.length + 1)}`;
+  }
+  // #1409 KK4: kalınlık belgedeki gibi son kelimeden ("Okan Иван" önceki kelimenin "a"sından kalın ek almaz).
+  const sonUnlu = [...sonKelime].reverse().find((h) => UNLU.includes(h));
   const kalin = !INCE_L_KISI_ADLARI.has(sonKelime) && !!sonUnlu && KALIN.includes(sonUnlu);
   return `${temiz}'${UNLU.includes(son) ? 'y' : ''}${kalin ? 'a' : 'e'}`;
 }

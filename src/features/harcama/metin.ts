@@ -1,5 +1,6 @@
 // #183: harcama satırlarının ve bakiyelerin kişi adlı metinleri — "Mert ödedi · 3'e eşit · durağa bağlı", "Ayşe → sana".
 import { t } from '@/i18n';
+import { kisiYonelmeEkli } from '@/lib/ek';
 import type { Uye } from '@/lib/tipler';
 import { yuzRenkleri } from '@/theme';
 
@@ -21,6 +22,16 @@ export function kisiler(uyeler: Uye[]): Kisiler {
     foto: (id) => ile.get(id)?.u.photo_url ?? null,
     uyeIdleri: uyeler.map((u) => u.user_id),
   };
+}
+
+/**
+ * #1409 KK1: borç satırında kişi ve tutar: "Ali Demirci'ye 160" (borçlu), "Mert 160" (alacaklı). Ek kurulamayan adda (rakamla
+ * ya da harf dışıyla biten: "Ayşe 2") ad tutara yapışmasın diye araya " · " girer: "Ayşe 2 · 160".
+ */
+export function kisiTutarMetni(ad: string, tutar: string, yonelme: boolean): string {
+  const ekli = kisiYonelmeEkli(ad);
+  if (ekli === null) return t('harcama.kisiTutarYedek', { ad: ad.trim(), tutar });
+  return `${yonelme ? ekli : ad} ${tutar}`;
 }
 
 export function odeyenMetni(odeyen: string, benId: string | null, k: Kisiler): string {
