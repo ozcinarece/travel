@@ -87,6 +87,9 @@ describe('#1376 KK5: web\'de görünmez canlı bölge', () => {
     r.yeniden({ duyuru: aciliyor, duyuruOlayi: 'p2' });
     expect(metin()).toBe('');
     await waitFor(() => expect(metin()).toBe(aciliyor));
+    // Duyuru kalkınca bölge boşalır (#1360 KK3 davranışı).
+    r.yeniden({ duyuru: null, duyuruOlayi: null });
+    expect(metin()).toBe('');
   });
 
   it('"{ad} eklenemedi." yerin adıyla bölgede okunur; aynı hata yeniden gelince yine boşaltılıp yazılır', async () => {

@@ -354,6 +354,12 @@ describe('#1376 KK1: ikiz satırın bilgisi', () => {
       await waitFor(() => expect(duyurulan()).toBe(2));
       fireEvent.press(screen.getByLabelText(t('ilOneri.ikizListende', { ad: 'Göl Kıyısı' })));
       await waitFor(() => expect(duyurulan()).toBe(3));
+      // Başka satırın + Ekle'si: ikizin bilgisi kalkar.
+      fireEvent(satir(3), 'accessibilityAction', { nativeEvent: { actionName: 'ekle' } });
+      await waitFor(() => expect(within(satir(1)).queryByText(bilgi)).toBeNull());
+      await waitFor(() => expect(mockEklenen).toEqual([expect.objectContaining({ place_id: 'ChIJ-il-3' })]));
+      fireEvent.press(screen.getByLabelText(t('ilOneri.ikizListende', { ad: 'Göl Kıyısı' })));
+      await within(satir(1)).findByText(bilgi);
       // Başka satır (adına dokunuş, konumlu satır: panel açılır): ikizin bilgisi kalkar.
       fireEvent(satir(3), 'accessibilityAction', { nativeEvent: { actionName: 'ac' } });
       await waitFor(() => expect(within(satir(1)).queryByText(bilgi)).toBeNull());

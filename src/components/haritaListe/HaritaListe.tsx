@@ -426,7 +426,7 @@ export function HaritaListe(p: Props) {
   // dokunuşu ve kartın kapanması bekleyeni siler. #1376 KK6: bekleyen, açıldığı kartın yerine bağlı; kart değişince silinir.
   const kartSigdirmasi = useRef<{ k: HaritaSigdirma; id: string } | null>(null);
   // #1376 KK5: web'in görünmez canlı bölgesi (her duyuruda önce boşaltılır, sonra yazılır).
-  const [webDuyuru, webDuyur] = useWebCanliBolge();
+  const [webDuyuru, webDuyur, webDuyuruSil] = useWebCanliBolge();
   const sigdirAt = useCallback((noktalar: Konum[], yan?: { sol: number; sag: number }) => {
     kartSigdirmasi.current = null;
     const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT, yan);
@@ -1124,9 +1124,14 @@ export function HaritaListe(p: Props) {
   // #1360 KK3: ekranın kısa durumu bir kez duyurulur (native); web'de aşağıdaki görünmez canlı bölge okur (#403 kalıbı).
   const duyuru = p.duyuru ?? null;
   useOlayDuyurusu(duyuru, p.duyuruOlayi);
-  // #1376 KK5: web'de de olaya bağlı — aynı metin ("Açılıyor") başka satır için yeniden gelirse bölge yeniden okur.
+  // #1376 KK5: web'de de olaya bağlı — aynı metin ("Açılıyor") başka satır için yeniden gelirse bölge yeniden okur. Duyuru
+  // kalkınca (null) bölge eskisi gibi boşalır (yalnız bu duyuruyu siler; satırın "{ad} eklenemedi."si kalır).
+  const sonWebDuyuru = useRef<string | null>(null);
   const webDuyuruYaz = useEffectEvent(() => {
-    if (duyuru && Platform.OS === 'web') webDuyur(duyuru);
+    if (Platform.OS !== 'web') return;
+    if (duyuru) webDuyur(duyuru);
+    else if (sonWebDuyuru.current) webDuyuruSil(sonWebDuyuru.current);
+    sonWebDuyuru.current = duyuru;
   });
   const duyuruAnahtari = p.duyuruOlayi === undefined ? duyuru : p.duyuruOlayi;
   useEffect(() => webDuyuruYaz(), [duyuruAnahtari]);
