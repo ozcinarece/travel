@@ -774,8 +774,6 @@ function Kesfet({
   // bağlantı / sınır / Google hatası satırda gösterilir (KK3).
   // #1151 KK1: il satırının konumu için tek kaynak (ekleme ve adına dokunuş aynı önbellek kaydını kullanır: ikinci istek yok).
   const ilHafif = (id: string) => hafifOnbellek.getirHepsi([id], ['puan']).then((r) => r[id]);
-  // #915 KK5: IDs Only adayının doğrulaması yalnız ad + konum ister (places-light Pro maskesi; puan yok, Enterprise değil).
-  const ilAday = (id: string) => hafifOnbellek.getirHepsi([id]).then((r) => r[id]);
   const ilSatiriniEkle = async (il: IlYeri) => {
     const anahtar = il.place_id;
     if (!anahtar || cozulenKilit.current.has(anahtar)) return;
@@ -794,7 +792,6 @@ function Kesfet({
         kayit = await sureyleSinirla(
           ilYeriniCoz(il, {
             hafif: ilHafif,
-            aday: ilAday,
             kimlik: kimlikAra,
             ilAdi: ilEs?.ad ?? null,
             merkez: sehirMerkezi ?? merkezKonumu,

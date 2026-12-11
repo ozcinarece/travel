@@ -1,6 +1,6 @@
 // #915 (#911 incelemesinden kalanlar): il listesi satırının "+ Ekle"si. KK1: ad + 30 m ile bağlı ikizin ✓'i sessiz kalmaz ·
-// KK2: kalıcı çözülemeyen yerde "Bu yer bulunamadı.", Tekrar dene yok · KK3: hata yerin adıyla duyurulur · KK5: aday doğrulaması
-// Pro maskesiyle · KK6: çözülemeyen satır oturumda not edilir · KK7: 8 sn zaman aşımı. Düzen #902 testiyle aynı
+// KK2: kalıcı çözülemeyen yerde "Bu yer bulunamadı.", Tekrar dene yok · KK3: hata yerin adıyla duyurulur · KK5 düştü: aday
+// doğrulaması satırla aynı (puanlı) maskeyle · KK6: çözülemeyen satır oturumda not edilir · KK7: 8 sn zaman aşımı. Düzen #902 testiyle aynı
 // (yerEkle902.test.tsx); kimlikler ve adlar uydurma (Google verisi yok).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -260,7 +260,7 @@ describe('#915 KK2 · KK3 · KK6: kalıcı çözülemeyen yer', () => {
     }
   });
 
-  it('KK5: IDs Only adayının doğrulaması puansız (Pro maskesi) places-light ile', async () => {
+  it('KK5 düştü: IDs Only adayı da satırla aynı puanlı maskeyle doğrulanır (yaygın yolda tek Enterprise)', async () => {
     mockLightHatasi = GOOGLE_502;
     mockLightHatali = new Set(['ChIJ-il-2']);
     mockKimlikler = ['ChIJ-yeni-2'];
@@ -269,8 +269,9 @@ describe('#915 KK2 · KK3 · KK6: kalıcı çözülemeyen yer', () => {
     await screen.findByTestId('satir-ChIJ-il-2', {}, { timeout: 8000 });
     fireEvent.press(ekleDugmesi('Yayla Yolu'));
     await waitFor(() => expect(mockEklenen).toEqual([expect.objectContaining({ place_id: 'ChIJ-yeni-2' })]));
-    expect(lightIstekleri('ChIJ-yeni-2')[0]?.govde).toEqual(expect.objectContaining({ ids: ['ChIJ-yeni-2'], puansiz: true }));
-    // Satırın kendi kimliği (panelle ortak önbellek) bugünkü gibi puanlı maskeyle.
+    expect(lightIstekleri('ChIJ-yeni-2')).toHaveLength(1);
+    expect(lightIstekleri('ChIJ-yeni-2')[0]?.govde).toEqual(expect.objectContaining({ ids: ['ChIJ-yeni-2'] }));
+    expect(lightIstekleri('ChIJ-yeni-2')[0]?.govde.puansiz).toBeUndefined();
     expect(lightIstekleri('ChIJ-il-2')[0]?.govde.puansiz).toBeUndefined();
   });
 

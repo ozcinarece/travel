@@ -1,4 +1,4 @@
-// #915 KK5 · KK6 · KK7: il satırı çözümünün aday doğrulaması (puansız maske), oturumda çözülemeyen satır kümesi ve zaman
+// #915 KK6 · KK7 (KK5 düştü): il satırı çözümünün aday doğrulaması (satırla aynı `hafif`), oturumda çözülemeyen satır kümesi ve zaman
 // aşımı. Google uçları sahte; kimlikler, adlar ve konumlar uydurma (Google verisi yok).
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
@@ -19,31 +19,30 @@ function cozucu(p: { hafif?: Record<string, Yanit>; aday?: Record<string, Yanit>
       if (h instanceof Error) throw h;
       return h ? { ...h, primary_type: null } : undefined;
     });
-  const hafif = sahte(p.hafif);
-  const aday = sahte(p.aday);
+  // #915 KK5 düştü: aday da satırın kendi kimliği gibi `hafif` ile (aynı maske) doğrulanır.
+  const hafif = sahte({ ...p.aday, ...p.hafif });
   const kimlik = jest.fn(async () => p.kimlik ?? []);
-  const c: Cozucu = { hafif, aday, kimlik, ilAdi: 'Bolu', merkez: p.merkez === undefined ? MERKEZ : p.merkez, bulunamayan: p.bulunamayan };
-  return { c, hafif, aday, kimlik };
+  const c: Cozucu = { hafif, kimlik, ilAdi: 'Bolu', merkez: p.merkez === undefined ? MERKEZ : p.merkez, bulunamayan: p.bulunamayan };
+  return { c, hafif, kimlik };
 }
 
-describe('#915 KK5: IDs Only adayı hafif (puansız) çağrıyla doğrulanır', () => {
-  it('satırın kendi kimliği `hafif` ile, farklı aday `aday` ile', async () => {
-    const { c, hafif, aday } = cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, aday: { 'ChIJ-yeni': { lat: 40.63, lng: 31.33, ad: 'Göl Kıyısı' } }, kimlik: ['ChIJ-yeni'] });
+describe('#915: IDs Only adayı satırla aynı `hafif` çağrısıyla doğrulanır (KK5 düştü)', () => {
+  it('satırın kendi kimliği, sonra farklı aday; ikisi de `hafif` ile', async () => {
+    const { c, hafif } = cozucu({ hafif: { 'ChIJ-il-1': HATA_502 }, aday: { 'ChIJ-yeni': { lat: 40.63, lng: 31.33, ad: 'Göl Kıyısı' } }, kimlik: ['ChIJ-yeni'] });
     await expect(ilYeriniCoz(satir(), c)).resolves.toEqual(expect.objectContaining({ place_id: 'ChIJ-yeni', yol: 'kimlik' }));
-    expect(hafif.mock.calls.map((a) => a[0])).toEqual(['ChIJ-il-1']);
-    expect(aday.mock.calls.map((a) => a[0])).toEqual(['ChIJ-yeni']);
+    expect(hafif.mock.calls.map((a) => a[0])).toEqual(['ChIJ-il-1', 'ChIJ-yeni']);
   });
 });
 
 describe('#915 KK6: çözülemeyen satır oturumda not edilir', () => {
   it('Google bulamadı (kendi kimliği dönmedi, aday ad doğrulamasından geçmedi): kümeye yazılır; ikinci çağrı istek atmadan null', async () => {
     const bulunamayan = new Set<string>();
-    const { c, hafif, aday, kimlik } = cozucu({ aday: { 'ChIJ-x': { lat: 40.6, lng: 31.3, ad: 'Yeşil Türbe' } }, kimlik: ['ChIJ-x'], bulunamayan });
+    const { c, hafif, kimlik } = cozucu({ aday: { 'ChIJ-x': { lat: 40.6, lng: 31.3, ad: 'Yeşil Türbe' } }, kimlik: ['ChIJ-x'], bulunamayan });
     await expect(ilYeriniCoz(satir(), c)).resolves.toBeNull();
     expect(bulunamayan.has('ChIJ-il-1')).toBe(true);
-    const istekler = hafif.mock.calls.length + aday.mock.calls.length + kimlik.mock.calls.length;
+    const istekler = hafif.mock.calls.length + kimlik.mock.calls.length;
     await expect(ilYeriniCoz(satir(), c)).resolves.toBeNull();
-    expect(hafif.mock.calls.length + aday.mock.calls.length + kimlik.mock.calls.length).toBe(istekler);
+    expect(hafif.mock.calls.length + kimlik.mock.calls.length).toBe(istekler);
   });
 
   it('IDs Only boş cevap verdiyse ve kendi kimliği konumsuz (0, 0) döndüyse de bulunamadı', async () => {

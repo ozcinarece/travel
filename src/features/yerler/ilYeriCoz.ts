@@ -40,11 +40,6 @@ export type Cozucu = {
   /** Satırın konumu yoksa kimlik aramasının merkezi (il / seyahat merkezi). */
   merkez: { lat: number; lng: number } | null;
   /**
-   * #915 KK5: IDs Only'nin farklı kimliğini doğrulamak için place_id → ad + konum. Puan istemez (places-light Pro maskesi,
-   * Enterprise değil). Verilmezse `hafif`.
-   */
-  aday?: Cozucu['hafif'];
-  /**
    * #915 KK6: bu oturumda Google'ın bulamadığı (null dönen) satır kimlikleri. Verilirse kümedeki satır için Google'a yeniden
    * gidilmez (null), bulunamayan satır kümeye yazılır. Hata (bağlantı, sınır, geçici Google hatası) yazılmaz.
    */

@@ -81,7 +81,7 @@ async function zincir(y: IlSatiri, c: Cozucu): Promise<EklenecekYer | null> {
   // Google satırın kendi kimliğini döndürdüyse başka bir yer alınmaz (konumu yukarıda alınamadı: çözülemedi).
   if (y.place_id && idler.includes(y.place_id)) return sonucsuz();
   for (const yeni of idler) {
-    const h = await dene(() => izle(c.aday ?? c.hafif)(yeni));
+    const h = await dene(() => izle(c.hafif)(yeni));
     if (!h || !konumGecerli(h.lat, h.lng)) continue;
     const dogru = konum ? mesafeM(konum, { lat: h.lat, lng: h.lng }) <= BENZER_YER_M : adDogrula(y.ad, h.ad);
     if (dogru) return { place_id: yeni, primary_type: y.primary_type ?? h.primary_type, lat: h.lat, lng: h.lng, yol: 'kimlik' };
