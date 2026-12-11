@@ -120,6 +120,8 @@ type Senaryo = {
   sonuc: (tablo: string, islem: string) => Sonuc | Promise<Sonuc>;
   rpc?: (ad: string) => Sonuc;
   islemler: string[];
+  /** #1411 KK1: `upsert`e verilen satırlar (çağrı başına bir dizi). */
+  yazilan?: unknown[];
 };
 let mockSenaryo: Senaryo;
 
@@ -129,8 +131,9 @@ function mockSorgu(tablo: string) {
   const k: Record<string, unknown> = {};
   for (const ad of ['select', 'eq', 'in', 'or', 'not', 'maybeSingle']) k[ad] = () => k;
   for (const ad of ['upsert', 'update']) {
-    k[ad] = () => {
+    k[ad] = (satirlar?: unknown) => {
       islem = ad;
+      if (ad === 'upsert') (mockSenaryo.yazilan ??= []).push(satirlar);
       return k;
     };
   }
@@ -300,9 +303,9 @@ describe('route-legs işleyicisi (#1375 KK2, #1396)', () => {
     expect(loglar()).not.toContain('eyJ');
   });
 
-  it('#1400 KK3: Google dışı hata fırlatılmaz; loga yalnız türü, cevap 500, gövdede ham metin yok', async () => {
+  it('#1400 KK3 · #1411 KK1: Google dışı hata fırlatılmaz; loga yalnız türü, cevap 500; başarılı bacak yine önbelleğe yazılır', async () => {
     gezi();
-    // a>b: Google isteği ağ hatasıyla (GoogleHatasi değil) düşer. b>c: başarılı; yine de önbelleğe yazılmaz.
+    // a>b: Google isteği ağ hatasıyla (GoogleHatasi değil) düşer. b>c: başarılı → #1411 KK1: walk_cache'e yazılır.
     google = (_mod, govde) => {
       const lat = (govde.origin as { location: { latLng: { latitude: number } } }).location.latLng.latitude;
       if (lat === 41.01) throw new TypeError(GIZLI);
@@ -322,7 +325,29 @@ describe('route-legs işleyicisi (#1375 KK2, #1396)', () => {
     expect(hata).toHaveBeenCalledWith('route-legs', 'TypeError');
     expect(loglar()).not.toContain('ChIJ');
     expect(loglar()).not.toContain('eyJ');
-    expect(mockSenaryo.islemler).not.toContain('walk_cache.upsert');
+    // #1411 KK1. Mutasyon: 500 dönüşü yazımdan önceye alınırsa upsert hiç çağrılmaz.
+    expect(mockSenaryo.yazilan).toEqual([
+      [expect.objectContaining({ trip_id: TRIP, from_key: 'yerB', to_key: 'yerC', seconds: 300, polyline: 'sahte_poly', rota_yok_at: null })],
+    ]);
+  });
+
+  it('#1411 KK1: beklenmeyen hatada rotasız bacağın araba yolu (yeniAraba) da yazılır; "rota yok" bayrağından sonra', async () => {
+    // a>b: ağ hatası (GoogleHatasi değil). b>c: yürüyüş rotası yok, araba seçili → bayrak RPC'si + drive_* güncellemesi.
+    gezi({ araba: ['yerB>yerC'] });
+    google = (mod, govde) => {
+      const lat = (govde.origin as { location: { latLng: { latitude: number } } }).location.latLng.latitude;
+      if (lat === 41.01) throw new TypeError(GIZLI);
+      return mod === 'WALK' ? Response.json({ routes: [] }) : rota(900, 'sahte_araba');
+    };
+    const r = await isleyici(
+      istek({ trip_id: TRIP, bacaklar: [{ from: { key: 'yerA' }, to: { key: 'yerB' } }, { from: { key: 'yerB' }, to: { key: 'yerC' } }] }),
+    );
+    expect(r.status).toBe(500);
+    expect(await r.json()).toEqual({ hata: 'sunucu hatası' });
+    const i = mockSenaryo.islemler;
+    expect(i).toEqual(expect.arrayContaining(['rpc.walk_cache_rota_yok', 'walk_cache.update']));
+    expect(i.indexOf('rpc.walk_cache_rota_yok')).toBeLessThan(i.indexOf('walk_cache.update'));
+    expect(loglar()).not.toContain('ChIJ');
   });
 
   describe('yol işlemi (#737)', () => {
@@ -434,6 +459,28 @@ describe('ortak Edge modülleri log (#1400 KK2)', () => {
     it('fetch fırlatırsa: yalnız hata türü', async () => {
       await cagir(atar);
       expect(hata).toHaveBeenCalledWith('api_sayac', 'TypeError');
+      gizliYok();
+    });
+    it('#1411 KK2: işleyici fırlatırsa yakalanır; loga yalnız etiket + hata türü, cevap sabit metinli 500', async () => {
+      const { sayacli } = yukle<M>('sayac.ts', () => Response.json(null));
+      const sar = sayacli('deneme', async () => {
+        throw new TypeError(GIZLI);
+      });
+      // Mutasyon: `catch` kaldırılırsa söz reddedilir (Deno'nun varsayılan işleyicisi ham metni loglar).
+      const r = await sar(new Request('https://sahte.test/', { method: 'POST' }));
+      expect(r.status).toBe(500);
+      const metin = await r.text();
+      expect(JSON.parse(metin)).toEqual({ hata: 'sunucu hatası' });
+      expect(metin).not.toContain('ChIJ');
+      expect(r.headers.get('access-control-allow-origin')).toBe('*');
+      expect(hata).toHaveBeenCalledWith('deneme işlenmeyen', 'TypeError');
+      gizliYok();
+    });
+    it('#1411 KK2: Error olmayan değer fırlatılırsa da yalnız türü', async () => {
+      const { sayacli } = yukle<M>('sayac.ts', () => Response.json(null));
+      const r = await sayacli('deneme', () => Promise.reject(GIZLI))(new Request('https://sahte.test/', { method: 'POST' }));
+      expect(r.status).toBe(500);
+      expect(hata).toHaveBeenCalledWith('deneme işlenmeyen', 'string');
       gizliYok();
     });
   });
