@@ -1,12 +1,12 @@
 // #1285 KK5 · KK9 (kanvas r52 `Harita_v40_Genel` · `_Kategori` · `_Uzak`): v40 alt sayfasının başlık satırı.
-// Genel: "Merkezde 4 öneri" · "2'si listende" + açıklama satırı · Kategori: "Yemek · 1 öneri" · "+ yakındaki 3 yer", açıklama satırı
+// Genel: "Merkezde 4 öneri" · "2 yer listende" (#1410 KK1) + açıklama satırı · Kategori: "Yemek · 1 öneri" · "+ yakındaki 3 yer", açıklama satırı
 // yok · Uzak: "Bolu'da 12 öneri" · "2 bölge" + açıklama cümlesi. Sihirbaz (v40 üst alanı yok) bugünkü başlıkla kalır.
 // Google'a ek istek yok: "+ yakındaki N yer" #1020'nin tembel bölümünün zaten çektiği satırlardan. Ad ve kimlikler uydurmadır.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useState, type ReactNode } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 
 import { HaritaListe, type HaritaListeYeri, type V40UstAlan } from '@/components/haritaListe/HaritaListe';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
@@ -33,7 +33,17 @@ const MERKEZ = { lat: 40.735, lng: 31.607 };
 
 let qc: QueryClient;
 
-function Ekran({ listede = () => false, v40 = true, haritadan = true }: { listede?: (id: string) => boolean; v40?: boolean; haritadan?: boolean }) {
+function Ekran({
+  listede = () => false,
+  v40 = true,
+  haritadan = true,
+  listedeGorunur,
+}: {
+  listede?: (id: string) => boolean;
+  v40?: boolean;
+  haritadan?: boolean;
+  listedeGorunur?: (id: string) => boolean;
+}) {
   const [kategori, setKategori] = useState<IlSekmesi>(null);
   return (
     <QueryClientProvider client={qc}>
@@ -51,6 +61,7 @@ function Ekran({ listede = () => false, v40 = true, haritadan = true }: { listed
         ilkZoom={9}
         tz="Europe/Istanbul"
         listede={listede}
+        listedeGorunur={listedeGorunur}
         onDegistir={() => undefined}
         onAc={() => undefined}
         haritadan={haritadan ? { onEkle: jest.fn(), onCikar: jest.fn(), onAc: jest.fn(), onHata: jest.fn() } : undefined}
@@ -117,17 +128,20 @@ describe('#1285 v40 başlık satırı · işlevler', () => {
     expect(v40SayfaBasligi({ bolgeBasligi: 'Merkezde 3 öneri', kategori: 'manzara', sayi: 3 })).toBe('Merkezde 3 öneri');
   });
 
-  it('bilgi: Kategori panosu "+ yakındaki 12 yer" (sayı yoksa "her yer", bölüm yoksa listende); Uzak "6 bölge"; Genel "2\'si listende"', () => {
+  it('bilgi: Kategori panosu "+ yakındaki 12 yer" (sayı yoksa "her yer", bölüm yoksa listende); Uzak "5 bölge"; Genel "2 yer listende" (#1410 KK1)', () => {
     const b = (o: Partial<Parameters<typeof v40SayfaBilgisi>[0]>) =>
-      v40SayfaBilgisi({ kategoriSecili: false, diger: 'yok', tumIl: false, bolgeSayisi: 6, listedeSayisi: 0, ...o })?.metin ?? null;
+      v40SayfaBilgisi({ kategoriSecili: false, diger: 'yok', tumIl: false, bolgeSayisi: 5, listedeSayisi: 0, ...o })?.metin ?? null;
     expect(b({ kategoriSecili: true, diger: 12, listedeSayisi: 2 })).toBe('+ yakındaki 12 yer');
     expect(b({ kategoriSecili: true, diger: 'bekliyor' })).toBe(t('kesfet.v38.yakindakiHerYer'));
-    expect(b({ kategoriSecili: true, listedeSayisi: 2 })).toBe("2'si listende");
+    expect(b({ kategoriSecili: true, listedeSayisi: 2 })).toBe('2 yer listende');
     expect(b({ kategoriSecili: true })).toBeNull();
-    expect(b({ tumIl: true, diger: 'bekliyor', listedeSayisi: 3 })).toBe('6 bölge');
+    expect(b({ tumIl: true, diger: 'bekliyor', listedeSayisi: 3 })).toBe('5 bölge');
     expect(b({ tumIl: true, bolgeSayisi: 0, diger: 'bekliyor' })).toBe(t('kesfet.v38.yakindakiHerYer'));
-    expect(b({ listedeSayisi: 2, diger: 7 })).toBe("2'si listende");
-    expect(b({ listedeSayisi: 6 })).toBe("6'sı listende");
+    expect(b({ listedeSayisi: 2, diger: 7 })).toBe('2 yer listende');
+    expect(b({ listedeSayisi: 6 })).toBe('6 yer listende');
+    expect(b({ listedeSayisi: 1 })).toBe('1 yer listende');
+    // Ekran okuyucu görünen metni okur.
+    expect(v40SayfaBilgisi({ kategoriSecili: false, diger: 'yok', tumIl: false, bolgeSayisi: 5, listedeSayisi: 2 })?.etiket).toBe('2 yer listende');
     expect(b({ diger: 7 })).toBe('+ yakındaki 7 yer');
     expect(b({})).toBeNull();
     expect(v40SayfaBilgisi({ kategoriSecili: true, diger: 3, tumIl: false, bolgeSayisi: 0, listedeSayisi: 0 })?.etiket).toBe('aşağıda yakındaki 3 yer daha var');
@@ -149,18 +163,39 @@ describe('#1285 v40 başlık satırı · HaritaListe', () => {
     baslikVar("Bolu'da 11 öneri");
     expect(bilgi()).toBe('2 bölge');
     expect(screen.getByTestId('v40-uzak-aciklama')).toHaveTextContent(t('kesfet.v40.baslik.uzakAciklama'));
+    // #1410 KK2 (pano: başlık dolgusu 10 16 6, cümlenin üst dolgusu 0): cümle başlık satırının 6 pt altında başlar.
+    expect(screen.getByTestId('v33-baslik-satir')).toHaveStyle({ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 6 });
+    const cumle = StyleSheet.flatten(screen.getByTestId('v40-uzak-aciklama').props.style);
+    expect(cumle.paddingTop ?? 0).toBe(0);
+    expect(cumle.paddingVertical ?? 0).toBe(0);
+    expect(cumle.padding ?? 0).toBe(0);
+    expect(cumle.marginTop ?? 0).toBe(0);
     expect(screen.queryByTestId('v40-aciklama')).toBeNull();
     expect(tutamak().props.accessibilityLabel).toContain("Bolu'da 11 öneri, 2 bölge");
   });
 
-  it('Genel panosu: bölge seçiliyken "Merkezde 4 öneri" · "2\'si listende" ve açıklama satırı; açıklama cümlesi yok', () => {
+  it('Genel panosu: bölge seçiliyken "Merkezde 4 öneri" · "2 yer listende" ve açıklama satırı; açıklama cümlesi yok', () => {
     kur({ listede: (id) => id === 'p1' || id === 'p4' });
     bolgeSec('Bolu Merkez');
     baslikVar('Merkezde 4 öneri');
-    expect(bilgi()).toBe("2'si listende");
+    expect(bilgi()).toBe('2 yer listende');
     expect(screen.getByTestId('v40-aciklama')).toBeTruthy();
     expect(screen.queryByTestId('v40-uzak-aciklama')).toBeNull();
-    expect(tutamak().props.accessibilityLabel).toContain("Merkezde 4 öneri, 2'si listende");
+    // #1410 KK1: ekran okuyucu görünen metni okur. KK2'nin 6 pt'si yalnız "Tüm {il}"de.
+    expect(tutamak().props.accessibilityLabel).toContain('Merkezde 4 öneri, 2 yer listende');
+    expect(StyleSheet.flatten(screen.getByTestId('v33-baslik-satir').props.style).paddingBottom).toBeUndefined();
+  });
+
+  it('#1410 KK3 · gün bağlamı: listedekiler satır olarak görünürken de "2 yer listende" yazar ("Listendekiler haritada ✓ ile" değil)', () => {
+    kur({ listede: (id) => id === 'p1' || id === 'p4', listedeGorunur: () => true });
+    bolgeSec('Bolu Merkez');
+    // Listedekiler listede görünür ("Eklendi" satırı) ve başlık sayısına girmez (#964 KK8).
+    expect(screen.getByTestId('satir-p1')).toBeTruthy();
+    expect(screen.getByTestId('satir-p4')).toBeTruthy();
+    baslikVar('Merkezde 4 öneri');
+    expect(bilgi()).toBe('2 yer listende');
+    expect(tutamak().props.accessibilityLabel).toContain('Merkezde 4 öneri, 2 yer listende');
+    expect(screen.queryByText(t('kesfet.v37.listendekilerHaritada'))).toBeNull();
   });
 
   it('Kategori panosu: "Yemek · 2 öneri" · "+ yakındaki her yer", bölüm gelince "+ yakındaki 3 yer"; açıklama satırı yok; tek istek', async () => {
