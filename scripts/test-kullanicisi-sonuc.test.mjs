@@ -1,7 +1,7 @@
 // node --test scripts/test-kullanicisi-sonuc.test.mjs (CI `uygulama` işinde çalışır) — #1021 sonuç dalı push öncesi denetimi.
 import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -176,7 +176,10 @@ const ozetKomutu = (icerik) => {
   const k = mkdtempSync(path.join(tmpdir(), 'tk-ozet-'));
   const f = path.join(k, 'ozet.json');
   writeFileSync(f, icerik);
-  return spawnSync(process.execPath, [BETIK, 'ozet', f], { encoding: 'utf8' });
+  // #1400 KK1: artifact klasöründe ozet.json'un yanında şifreli görüntü arşivi de var; o hep kalır.
+  writeFileSync(path.join(k, 'goruntuler.tar.gz.enc'), Buffer.concat([Buffer.from('Salted__'), Buffer.alloc(16)]));
+  const r = spawnSync(process.execPath, [BETIK, 'ozet', f], { encoding: 'utf8' });
+  return { ...r, ozetKaldi: existsSync(f), arsivKaldi: existsSync(path.join(k, 'goruntuler.tar.gz.enc')) };
 };
 // Uydurma gizli değerler (gerçek değil): e-posta ve tırnaklı yer adı.
 const SIZINTI = ['gizli-kisi@ornek.test', 'Örnek Gizli Yer'];
@@ -185,6 +188,8 @@ test('ozet: temiz özet basılır (çıkış 0)', () => {
   const r = ozetKomutu(JSON.stringify(ozet()));
   assert.equal(r.status, 0);
   assert.equal(r.stdout, `${ozetMetni(ozet())}\n`);
+  assert.ok(r.ozetKaldi, 'temiz ozet.json artifact için yerinde kalır');
+  assert.ok(r.arsivKaldi);
   assert.deepEqual(ozetCiktisi(JSON.stringify(ozet())), { metin: ozetMetni(ozet()) });
 });
 
@@ -196,10 +201,14 @@ test('ozet: denetimden geçmeyen özet basılmaz, iş hata verir; değer loga da
   assert.equal(r.stdout, '');
   assert.match(r.stderr, /::error::özet denetimi: ozet\.json adimlar\[0\]\.hata: eposta/);
   for (const d of SIZINTI) assert.ok(!r.stderr.includes(d), d);
+  // #1400 KK1: kirli ozet.json silinir ("Artifact" adımı yüklemez); şifreli arşiv yerinde.
+  assert.equal(r.ozetKaldi, false);
+  assert.ok(r.arsivKaldi);
   // Bilinmeyen alan (yeni içerik) da özete girmez.
   const r2 = ozetKomutu(JSON.stringify(ozet({ yerler: [SIZINTI[1]] })));
   assert.equal(r2.status, 1);
   assert.equal(r2.stdout, '');
+  assert.equal(r2.ozetKaldi, false);
 });
 
 test('ozet: bozuk JSON basılmaz, ham içerik loga girmez', () => {
@@ -208,4 +217,26 @@ test('ozet: bozuk JSON basılmaz, ham içerik loga girmez', () => {
   assert.equal(r.stdout, '');
   assert.match(r.stderr, /ozet\.json okunamadı/);
   assert.ok(!r.stderr.includes(SIZINTI[1]));
+  assert.equal(r.ozetKaldi, false);
+  assert.ok(r.arsivKaldi);
+});
+
+// #1400 KK1: iş akışında "Özet" adımı (silen betik) "Artifact" adımından önce, ikisi de `if: always()`, aynı klasör.
+test('iş akışı: Özet adımı Artifact adımından önce aynı ozet.json üzerinde çalışır', () => {
+  const yml = readFileSync(fileURLToPath(new URL('../.github/workflows/test-kullanicisi.yml', import.meta.url)), 'utf8');
+  const adim = (ad) => {
+    const i = yml.indexOf(`      - name: ${ad}\n`);
+    assert.ok(i >= 0, ad);
+    const son = yml.indexOf('\n      - ', i + 1);
+    return { i, metin: yml.slice(i, son < 0 ? undefined : son) };
+  };
+  const o = adim('Özet');
+  const a = adim('Artifact');
+  assert.ok(o.i < a.i);
+  assert.match(o.metin, /if: always\(\)/);
+  assert.match(o.metin, /f="\$TK_CIKTI\/ozet\.json"/);
+  assert.match(o.metin, /node scripts\/test-kullanicisi-sonuc\.mjs ozet "\$f"/);
+  assert.match(a.metin, /if: always\(\)/);
+  assert.match(yml, /TK_CIKTI: test-kullanicisi-cikti\n/);
+  assert.match(a.metin, /path: test-kullanicisi-cikti\/\n/);
 });

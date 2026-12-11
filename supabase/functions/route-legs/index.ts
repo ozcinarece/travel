@@ -167,6 +167,8 @@ Deno.serve(sayacli('route-legs', async (istek) => {
     yeniAraba.push(bacak);
   };
   const rotasizArabaAl = async (b: IstekBacagi, seconds: number, meters: number) => rotasizArabaEkle(b, seconds, meters, await rotaBacagi(b.from, b.to, 'DRIVE'));
+  // #1400 KK3: Google dışı hata çalışma ortamına (ham mesajla) fırlatılmaz; türü loglanır, bütün bacaklar bitince 500 döner.
+  let beklenmeyenHata = false;
   await Promise.all(
     bacaklar.map(async (b) => {
       const cift = `${b.from.key}>${b.to.key}`;
@@ -221,10 +223,14 @@ Deno.serve(sayacli('route-legs', async (istek) => {
           // #1396 KK1: loga yalnız HTTP durumu; Google'ın hata metni (istek gövdesi, kimlik) yazılmaz.
           console.error('route-legs google', e.durum);
           eksikler.push(cift);
-        } else throw e;
+        } else {
+          console.error('route-legs', hataTuru(e));
+          beklenmeyenHata = true;
+        }
       }
     }),
   );
+  if (beklenmeyenHata) return hata('sunucu hatası', 500);
   for (const s of yeni) bilinen.set(`${s.from_key}>${s.to_key}`, s);
   if (yeni.length > 0) {
     const simdi = new Date().toISOString();

@@ -300,6 +300,31 @@ describe('route-legs işleyicisi (#1375 KK2, #1396)', () => {
     expect(loglar()).not.toContain('eyJ');
   });
 
+  it('#1400 KK3: Google dışı hata fırlatılmaz; loga yalnız türü, cevap 500, gövdede ham metin yok', async () => {
+    gezi();
+    // a>b: Google isteği ağ hatasıyla (GoogleHatasi değil) düşer. b>c: başarılı; yine de önbelleğe yazılmaz.
+    google = (_mod, govde) => {
+      const lat = (govde.origin as { location: { latLng: { latitude: number } } }).location.latLng.latitude;
+      if (lat === 41.01) throw new TypeError(GIZLI);
+      return rota(300, 'sahte_poly');
+    };
+    const r = await bitti(
+      isleyici(istek({ trip_id: TRIP, bacaklar: [{ from: { key: 'yerA' }, to: { key: 'yerB' } }, { from: { key: 'yerB' }, to: { key: 'yerC' } }] })),
+    );
+    // Mutasyon: `else throw e` geri gelirse işleyici reddedilir (Deno'nun varsayılan işleyicisi ham mesajı loglar).
+    expect(r).not.toBe('bekledi');
+    const c = r as Response;
+    expect(c.status).toBe(500);
+    const metin = await c.text();
+    expect(metin).not.toContain('ChIJ');
+    expect(metin).not.toContain('eyJ');
+    expect(JSON.parse(metin)).toEqual({ hata: 'sunucu hatası' });
+    expect(hata).toHaveBeenCalledWith('route-legs', 'TypeError');
+    expect(loglar()).not.toContain('ChIJ');
+    expect(loglar()).not.toContain('eyJ');
+    expect(mockSenaryo.islemler).not.toContain('walk_cache.upsert');
+  });
+
   describe('yol işlemi (#737)', () => {
     function yolGezisi(yaz: Sonuc = { error: null }) {
       mockSenaryo = {
@@ -351,5 +376,112 @@ describe('route-legs kaynak (#1375 KK3)', () => {
 
   it('KK3: ikinci sayaç denetimi yerinde', () => {
     expect(kaynak).toContain("const paralelAraba = plan.kesinAraba.length > 0 && !(await sinirKontrol(k, 'rota', plan.kesinAraba.length));");
+  });
+});
+
+// #1400 KK2: ortak Edge modülleri (`sayac.ts`, `sinir.ts`, `kesfetAyari.ts`) hata logunda yalnız etiket + HTTP durumu ya da hata
+// türü yazar; cevap gövdesi (GIZLI) ve hata metni loga girmez. Her durum taze modülle (izolat belleği sıfır) çalışır.
+describe('ortak Edge modülleri log (#1400 KK2)', () => {
+  type FetchSahte = () => Response | Promise<Response>;
+  let asilFetch: typeof fetch;
+  let hata: jest.SpiedFunction<typeof console.error>;
+  const loglar = () => hata.mock.calls.map((c: unknown[]) => c.map(String).join(' ')).join('\n');
+  const gizliYok = () => {
+    for (const parca of ['ChIJ', 'eyJ', 'polyline_abc', 'Bearer', 'sahte-servis']) expect(loglar()).not.toContain(parca);
+  };
+
+  beforeEach(() => {
+    hata = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    asilFetch = globalThis.fetch;
+    (globalThis as { Deno?: unknown }).Deno = {
+      env: { get: (ad: string) => ({ SUPABASE_URL: 'https://sahte.supabase.test', SUPABASE_SERVICE_ROLE_KEY: 'sahte-servis' })[ad] },
+    };
+  });
+  afterEach(() => {
+    globalThis.fetch = asilFetch;
+    hata.mockRestore();
+    delete (globalThis as { Deno?: unknown }).Deno;
+  });
+
+  function yukle<T>(dosya: string, sahte: FetchSahte): T {
+    globalThis.fetch = (async () => sahte()) as typeof fetch;
+    let m: T | undefined;
+    jest.isolateModules(() => {
+      m = jest.requireActual<T>(`../../../../supabase/functions/_shared/${dosya}`);
+    });
+    return m as T;
+  }
+  const govdeli = () => new Response(GIZLI, { status: 500 });
+  const atar = () => {
+    throw new TypeError(GIZLI);
+  };
+  // 200 ama gövde JSON değil: ayrıştırıcının iletisi gövdeden parça taşır. Hata bu (test) bağlamda üretilir; Jest'te undici'nin
+  // `Response.json()` hatası başka bir realm'den gelir (`instanceof Error` düşer), Deno'da tek realm var.
+  const bozukJson = () => ({ ok: true, status: 200, json: async () => JSON.parse(GIZLI), body: null }) as unknown as Response;
+
+  describe('sayac.ts', () => {
+    type M = { sayacli: (ad: string, h: (i: Request) => Promise<Response>) => (i: Request) => Promise<Response> };
+    async function cagir(sahte: FetchSahte) {
+      const { sayacli } = yukle<M>('sayac.ts', sahte);
+      await sayacli('deneme', async () => new Response('{}'))(new Request('https://sahte.test/', { method: 'POST' }));
+      await new Promise((s) => setTimeout(s, 0));
+    }
+    it('RPC 500: yalnız HTTP durumu', async () => {
+      await cagir(govdeli);
+      expect(hata).toHaveBeenCalledWith('api_sayac', 500);
+      gizliYok();
+    });
+    it('fetch fırlatırsa: yalnız hata türü', async () => {
+      await cagir(atar);
+      expect(hata).toHaveBeenCalledWith('api_sayac', 'TypeError');
+      gizliYok();
+    });
+  });
+
+  describe('sinir.ts', () => {
+    type M = { sinirKontrol: (k: { ozet: string; misafir: boolean }, kategori: string, adet?: number) => Promise<Response | null> };
+    const kontrol = (sahte: FetchSahte) => yukle<M>('sinir.ts', sahte).sinirKontrol({ ozet: 'sahte-ozet', misafir: false }, 'rota', 1);
+    it('RPC 500: yalnız kategori + HTTP durumu, kayıtlı kullanıcı geçer', async () => {
+      expect(await kontrol(govdeli)).toBeNull();
+      expect(hata).toHaveBeenCalledWith('places_sinir_artir', 'rota', 500);
+      gizliYok();
+    });
+    it('fetch fırlatırsa: yalnız hata türü', async () => {
+      expect(await kontrol(atar)).toBeNull();
+      expect(hata).toHaveBeenCalledWith('places_sinir_artir', 'rota', 'TypeError');
+      gizliYok();
+    });
+    it('bozuk JSON: yalnız hata türü (ayrıştırıcı iletisi gövdeden parça taşır)', async () => {
+      expect(await kontrol(bozukJson)).toBeNull();
+      expect(hata).toHaveBeenCalledWith('places_sinir_artir', 'rota', 'SyntaxError');
+      gizliYok();
+    });
+  });
+
+  describe('kesfetAyari.ts', () => {
+    type M = { kesfetAyari: () => Promise<{ gizli: ReadonlySet<string> }> };
+    const oku = (sahte: FetchSahte) => yukle<M>('kesfetAyari.ts', sahte).kesfetAyari();
+    it('RPC 500: yalnız HTTP durumu, varsayılan ayar döner', async () => {
+      expect((await oku(govdeli)).gizli.size).toBe(0);
+      expect(hata).toHaveBeenCalledWith('kesfet_suzgec_ayarlari', 500);
+      gizliYok();
+    });
+    it('fetch fırlatırsa: yalnız hata türü', async () => {
+      await oku(atar);
+      expect(hata).toHaveBeenCalledWith('kesfet_suzgec_ayarlari', 'TypeError');
+      gizliYok();
+    });
+    it('bozuk JSON: yalnız hata türü', async () => {
+      await oku(bozukJson);
+      expect(hata).toHaveBeenCalledWith('kesfet_suzgec_ayarlari', 'SyntaxError');
+      gizliYok();
+    });
+    it('ortam değişkeni yoksa sabit etiket; istek gitmez', async () => {
+      (globalThis as { Deno?: unknown }).Deno = { env: { get: () => undefined } };
+      const sahte = jest.fn(govdeli);
+      await oku(sahte);
+      expect(sahte).not.toHaveBeenCalled();
+      expect(hata).toHaveBeenCalledWith('kesfet_suzgec_ayarlari', 'ortam degiskeni eksik');
+    });
   });
 });
