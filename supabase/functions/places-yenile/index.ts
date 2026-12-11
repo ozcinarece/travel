@@ -1,20 +1,17 @@
 // places-yenile — #262 (#205 KK3, Ece'nin kararı A): kullanıcı tablolarının (places, trips şehri ve oteli, stays) Google
-// koordinatı 30 günü geçmeden yenilenir; Google 404 dönen place_id'nin koordinatı hemen, 30 günü geçen her koordinat turun
+// koordinatı 30 günü geçmeden yenilenir; Google 404 + NOT_FOUND dönen (#1407) place_id'nin koordinatı hemen, 30 günü geçen her koordinat turun
 // sonunda boşaltılır (satır silinmez; place_id ve kullanıcının yazdıkları kalır). Yalnız service_role çağırır (günlük GitHub Actions işi, places-yenile.yml); kullanıcı oturumu ve anon anahtar
 // 403 alır. İstek gövdesi okunmaz: place_id'ler yalnız veritabanından (`places_yenilenecekler`, 25 günü geçen, en eski önce;
 // #329 KK6: sonra koordinatı boşalmış satırlar, 404 alan hariç; #974: en sonda il önerilerinin Google konumlu satırları) gelir; o gün denenen place_id ikinci kez verilmez (son_deneme). Her place_id için tek Place Details Essentials isteği (yalnız `location`); koordinat o place_id'nin bütün satırlarına
 // yazılır. Sayaç kullanıcıların günlük Places sınırından ayrı ve aylık (`places_yenileme_artir`); 8.000'de durur.
 // Log ve cevapta yalnız sayı vardır: place_id ya da koordinat yazılmaz.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { GoogleHatasi, konumYenile } from '../_shared/google.ts';
 import { hata, json, onKontrol } from '../_shared/http.ts';
+import { yenilemeAdimi } from '../_shared/konumDenemesi.ts';
 import {
   ART_ARDA_HATA,
   AYLIK_SINIR,
-  bosaltilanToplami,
   bosSonuc,
-  KONUM_MASKESI,
-  konumAyikla,
   type Aday,
   ozetSatiri,
   placeIdGecerli,
@@ -79,45 +76,10 @@ Deno.serve(
     if (sigma.il_atlanan) console.log(`places-yenile: aylık sınıra yakın, ${sigma.il_atlanan} il önerisi bu tur atlandı`);
     for (const placeId of sigma.idler) {
       if (artArda >= ART_ARDA_HATA) break;
-      try {
-        const cevap = await konumYenile(placeId, KONUM_MASKESI);
-        if (cevap === null) {
-          // 404: place_id artık yok → koordinatı hemen boşalt (satır kalır); listeden de çıkar.
-          sonuc.bulunamadi += 1;
-          artArda = 0;
-          const { data: bos, error: bosHatasi } = await servis.rpc('places_koordinat_bosalt', { p_place_id: placeId });
-          if (bosHatasi) sonuc.hatali += 1;
-          else sonuc.bosaltilan += bosaltilanToplami(bos);
-          // #329 KK6: koordinatı boş satırlar da denendiği için 404 işaretlenir; bir daha denenmez, listede "Konum bulunamadı".
-          const { error: isaretHatasi } = await servis.rpc('places_bulunamadi', { p_place_id: placeId });
-          if (isaretHatasi) sonuc.hatali += 1;
-          continue;
-        }
-        const konum = konumAyikla(cevap);
-        if (!konum) {
-          sonuc.hatali += 1;
-          artArda += 1;
-          continue;
-        }
-        const { data: yazilan, error: yazmaHatasi } = await servis.rpc('places_koordinat_yenile', {
-          p_place_id: placeId,
-          p_lat: konum.lat,
-          p_lng: konum.lng,
-        });
-        if (yazmaHatasi) {
-          sonuc.hatali += 1;
-          artArda += 1;
-          continue;
-        }
-        sonuc.yenilenen += 1;
-        sonuc.satir += typeof yazilan === 'number' ? yazilan : 0;
-        artArda = 0;
-      } catch (e) {
-        sonuc.hatali += 1;
-        artArda += 1;
-        googleHatasi += 1;
-        console.error('places-yenile: google', e instanceof GoogleHatasi ? e.durum : 'ag');
-      }
+      // #1407 KK2: koordinat yalnız 404 + NOT_FOUND'da boşaltılır; başka her hata sonraki koşuda yeniden denenir.
+      const adim = await yenilemeAdimi((ad, arg) => servis.rpc(ad, arg), placeId, sonuc);
+      artArda = adim.artArda === 'sifirla' ? 0 : artArda + 1;
+      if (adim.google) googleHatasi += 1;
     }
     sonuc.kesildi = turKesildi({ artArda, googleHatasi, yenilenen: sonuc.yenilenen, bulunamadi: sonuc.bulunamadi });
     return bitir(sonuc);
