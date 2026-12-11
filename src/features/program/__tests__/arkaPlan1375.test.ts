@@ -106,6 +106,7 @@ describe('route-legs (#1375 KK2)', () => {
   it('walk_cache upsert arkaPlandaYaz ile yapılır, beklenmez', () => {
     expect(kaynak).toMatch(/arkaPlandaYaz\('walk_cache upsert \(route-legs\)', \(\) => servis\.from\('walk_cache'\)\.upsert\(/);
     expect(kaynak).not.toMatch(/await\s+servis\s*\.from\('walk_cache'\)\s*\.upsert/);
+    expect(kaynak).not.toMatch(/(await|return)\s+arkaPlandaYaz\(/);
   });
 
   it('KK3: ikinci sayaç denetimi yerinde', () => {
