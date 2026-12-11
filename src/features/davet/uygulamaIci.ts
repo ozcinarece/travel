@@ -15,7 +15,7 @@ import { supabase } from '@/lib/supabase';
 import { tarihAraligi } from '@/lib/takvim';
 import type { DavetKatilim } from '@/lib/tipler';
 
-import { davetSeyahatAdi, yonelmeEki } from './katilim';
+import { davetSeyahatAdi, kisiYonelmeEki, yonelmeEki } from './katilim';
 
 /** Seyahatin bir üyesi; kullanıcı kimliği yerine sıra numarası (yalnız liste anahtarı). */
 export type DavetKisi = { sira: number; ad: string | null; foto: string | null };
@@ -122,7 +122,7 @@ export function gezilerimAlt(d: Pick<GelenDavet, 'start_date' | 'end_date' | 'gu
 export function gittiMetni(adlar: readonly string[]): string {
   const temiz = adlar.map((a) => a.trim()).filter(Boolean);
   if (temiz.length === 0) return '';
-  const son = yonelmeEki(temiz[temiz.length - 1]);
+  const son = kisiYonelmeEki(temiz[temiz.length - 1]);
   const bas = temiz.slice(0, -1);
   const liste = bas.length === 0 ? son : `${bas.join(', ')} ${t('davet.gonderildi.ve')} ${son}`;
   return t('davet.gonderildi.gitti', { adlar: liste });

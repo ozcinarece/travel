@@ -26,9 +26,9 @@ const DORTLU: Record<string, string> = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: '
 /**
  * "{Ad}'e / 'a / 'ne / 'na / 'ye / 'ya": ünlü uyumu + kaynaştırma. Son ünlü ince → e, kalın → a. Ünlüyle bitiyorsa
  * iyelik ekiyle bitenler n ("Gezisi'ne", "Kuşadası'na", "Roma Turu'na"), diğerleri y ("Ankara'ya", "Denizli'ye", "Baku'ya")
- * alır. Son ünlü yoksa "'e".
+ * alır. Son ünlü yoksa "'e". Kişi adlarında (`tur = 'kisi'`) iyelik kuralı yok, ünlüyle biten her ad y alır (#1377 KK2).
  */
-export function yonelmeEki(ad: string): string {
+export function yonelmeEki(ad: string, tur: 'yer' | 'kisi' = 'yer'): string {
   const temiz = ad.trim();
   if (!temiz) return '';
   const kucuk = temiz.toLocaleLowerCase('tr');
@@ -41,8 +41,14 @@ export function yonelmeEki(ad: string): string {
   }
   const unlu = sonUnlu && !INCE.includes(sonUnlu) ? 'a' : 'e';
   const son = kucuk[kucuk.length - 1];
-  const kaynastirma = ON.includes(son) ? (iyelikliMi(kucuk) ? 'n' : 'y') : '';
+  // #1377 KK2: kişi adı iyelik kuralına girmez ("Ali Demirci'ye", "Kaan'a"); tamlama ve iyelik yalnız gezi ve yer adlarında.
+  const kaynastirma = ON.includes(son) ? (tur === 'yer' && iyelikliMi(kucuk) ? 'n' : 'y') : '';
   return `${temiz}'${kaynastirma}${unlu}`;
+}
+
+/** #1377 KK2: kişi adına yönelme eki ("Ali Demirci'ye", "Deniz'e", "Kaan'a"). */
+export function kisiYonelmeEki(ad: string): string {
+  return yonelmeEki(ad, 'kisi');
 }
 
 /**
