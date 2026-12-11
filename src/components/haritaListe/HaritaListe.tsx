@@ -180,6 +180,8 @@ type Props = {
   duyuruOlayi?: unknown;
   /** Yer kartındaki "Ayrıntı"ya dokununca ya da kart yukarı çekilince mekan paneli (mevcut; #964 KK5). */
   onAc: (y: HaritaListeYeri) => void;
+  /** #1385 KK2: satırın gövdesine dokunuş (yer kartı açılır) — ekran, başka satırın bilgisini (`bilgi`) kaldırsın diye. */
+  onSatirBas?: (y: HaritaListeYeri) => void;
   /** Önerilerin dışındaki pinler (otel, arama sonucu) — pin biçimine göre. #964 KK4: listedeki yerler gizli. */
   ekPinler?: (bicim: 'daire' | 'hap') => HaritaPini[];
   /** Ek pine dokunma (öneri pini dışında). */
@@ -612,8 +614,14 @@ export function HaritaListe(p: Props) {
     },
     [genislik, ilkZoom],
   );
+  // #1385 KK2: satır gövdesi dokunuşu ekrana da bildirilir (en son prop ref'ten; `satirBas` sabit kalır, memo'lu satırlar çizilmez).
+  const satirBasCagrisi = useRef(p.onSatirBas);
+  useEffect(() => {
+    satirBasCagrisi.current = p.onSatirBas;
+  });
   const satirBas = useCallback(
     (y: HaritaListeYeri) => {
+      satirBasCagrisi.current?.(y);
       setVurgu(y.place_id);
       setKart(y.place_id);
       setGoogleId(null);
@@ -839,11 +847,10 @@ export function HaritaListe(p: Props) {
           onPress={satirBas}
           onAc={satirAc}
           onDegistir={satirDegistir}
-          onWebDuyuru={Platform.OS === 'web' ? webDuyur : undefined}
         />
       );
     },
-    [altMetinler, listede, ekleDurumu, vurgu, enSevilenIdleri, satirBas, satirAc, satirDegistir, webDuyur],
+    [altMetinler, listede, ekleDurumu, vurgu, enSevilenIdleri, satirBas, satirAc, satirDegistir],
   );
 
   // #846 KK1: "Tüm Bolu'ya dön" — ünlü uyumlu yönelme eki; ek kurulamazsa (harfle bitmeyen ad) eksiz metin.
@@ -1136,6 +1143,22 @@ export function HaritaListe(p: Props) {
   });
   const duyuruAnahtari = p.duyuruOlayi === undefined ? duyuru : p.duyuruOlayi;
   useEffect(() => webDuyuruYaz(), [duyuruAnahtari]);
+  // #1376 KK5 → #1385 KK3: web'de satırın "{ad} eklenemedi."si satırın kuruluşuna değil hatanın kendisine bağlı — sanallaştırmayla
+  // yeniden kurulan hatalı satır yeniden okunmaz; yalnız yeni (ya da kalkıp yeniden düşen) hata okunur. Hata kalkınca (ya da yer
+  // listeden çıkınca) metin bölgeden silinir (yalnız bu duyuru; başka kaynağın sonradan gelen duyurusu kalır).
+  const okunanHatalar = useRef(new Map<string, string>());
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const simdiki = new Map<string, string>();
+    for (const y of yerler) {
+      const d = ekleDurumu?.(y.place_id, y.ad);
+      const metin = satirHataDuyurusu(y.ad, d?.hata, d?.hataEylemi);
+      if (metin) simdiki.set(y.place_id, metin);
+    }
+    for (const [id, eski] of okunanHatalar.current) if (simdiki.get(id) !== eski) webDuyuruSil(eski);
+    for (const [id, metin] of simdiki) if (okunanHatalar.current.get(id) !== metin) webDuyur(metin);
+    okunanHatalar.current = simdiki;
+  }, [yerler, ekleDurumu, webDuyur, webDuyuruSil]);
 
   return (
     <View
@@ -1706,6 +1729,11 @@ const EKLENDI_METIN = yerEkleV18.eklendiMetin;
 /** Kanvas: sekmeler 15 px, aralık 20, alt çizgi 2,5. */
 const V24_SEKME = { boyut: 15, aralik: 20, cizgi: 2.5 };
 
+/** #915 KK3: satırın ekleme hatasının ekran okuyucu metni ("{ad} eklenemedi."); panel açma hatasında yok. */
+function satirHataDuyurusu(ad: string, hata: string | null | undefined, hataEylemi: SatirEylemi | undefined): string | undefined {
+  return hata && hataEylemi !== 'ac' ? t('kesfet.v24.satirEklenemediDuyuru', { ad }) : undefined;
+}
+
 /**
  * #1285 KK14 (kanvas r52 `Harita_v40_Kategori`, "listede görseller"): solda 56 pt köşe 10 fotoğraf kutusu + sol altta 22 pt
  * kategori rozeti (`ListeFotoKutusu`), 8 / 16 dolgu, aralık 12. Ad, "● En sevilen", alt satır ve Ekle KK9'daki gibi.
@@ -1734,7 +1762,6 @@ export const YerSatiri24 = memo(function YerSatiri24({
   onPress: onPressYer,
   onAc: onAcYer,
   onDegistir: onDegistirYer,
-  onWebDuyuru,
 }: {
   yer: HaritaListeYeri;
   alt: string;
@@ -1760,8 +1787,6 @@ export const YerSatiri24 = memo(function YerSatiri24({
   onPress: (y: HaritaListeYeri) => void;
   onAc: (y: HaritaListeYeri) => void;
   onDegistir: (y: HaritaListeYeri) => void;
-  /** #1376 KK5: yalnız web — ekleme hatası listenin görünmez canlı bölgesinde de okunur ("{ad} eklenemedi."). */
-  onWebDuyuru?: (metin: string) => void;
 }) {
   const onPress = () => onPressYer(yer);
   const onAc = () => onAcYer(yer);
@@ -1771,12 +1796,9 @@ export const YerSatiri24 = memo(function YerSatiri24({
   // #1360 KK2: "Tekrar dene" düşen eylemi yineler — panel açma düştüyse paneli yeniden açar, ekleme düştüyse yeniden ekler.
   const tekrar = hataEylemi === 'ac' ? onAc : onDegistir;
   const eklemeHatasi = !!hata && hataEylemi !== 'ac' && !tekrarsiz;
-  // #915 KK3: ekleme hatası ekran okuyucuya yerin adıyla ("{ad} eklenemedi."); nedeni satırın etiketinde (`hata`).
-  const hataDuyurusu = hata && hataEylemi !== 'ac' ? t('kesfet.v24.satirEklenemediDuyuru', { ad: yer.ad }) : undefined;
-  // #1376 KK5: web'de `announceForAccessibility` boş; ad listenin canlı bölgesinden okunur (her yeni hatada yeniden).
-  useEffect(() => {
-    if (hataDuyurusu) onWebDuyuru?.(hataDuyurusu);
-  }, [hataDuyurusu, onWebDuyuru]);
+  // #915 KK3: ekleme hatası ekran okuyucuya yerin adıyla ("{ad} eklenemedi."); nedeni satırın etiketinde (`hata`). Web'deki
+  // canlı bölgeye listenin kendisi yazar (#1385 KK3: satırın kuruluşuna bağlı değil).
+  const hataDuyurusu = satirHataDuyurusu(yer.ad, hata, hataEylemi);
   const eylemler = [
     // #1366 KK3: panel açma düştüyse ekran okuyucu eylemi de görünen "Tekrar dene" ile aynı işi söyler.
     { name: 'ac', label: hata && hataEylemi === 'ac' ? t('kesfet.v24.adAcTekrar', { ad: yer.ad }) : t('kesfet.v24.adAc', { ad: yer.ad }) },

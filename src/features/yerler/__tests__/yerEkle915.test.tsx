@@ -238,7 +238,7 @@ const lightIstekleri = (id: string) => mockCagrilar.filter((c) => c.ad === 'plac
 const eylemEtiketleri = (n: number) => (satir(n).props.accessibilityActions as { label: string }[]).map((a) => a.label);
 
 describe('#915 KK1: ad eşleşmeli ikizin ✓\'i', () => {
-  it('dokununca satırın altında bilgi (gün bağlamında "Listende. Güne eklemek için Listendekiler\'e git."); kayıt silinmez; eylem ve ✓ etiketinde "çıkar" yok', async () => {
+  it('dokununca satırın altında bilgi (gün bağlamında "Listende. Güne eklemek için Listem\'e git."); kayıt silinmez; eylem ve ✓ etiketinde "çıkar" yok', async () => {
     // Gün bağlamında listedekiler önerilerde kalır (#964): il satırı 1 listedeki Google kaydına ad + 30 m ile bağlı.
     mockTablolar.days = [{ id: 'g1', trip_id: 't1', index: 1 }];
     mockParametre = { gun: '1', n: '1' };
@@ -255,7 +255,8 @@ describe('#915 KK1: ad eşleşmeli ikizin ✓\'i', () => {
     fireEvent.press(dugme);
     // #1376 KK3: gün bağlamında bilgi güne eklemeyi söyler.
     expect(await within(satir(1)).findByText(t('kesfet.v24.ikizBilgiGun'))).toBeTruthy();
-    expect(t('kesfet.v24.ikizBilgiGun')).toBe("Listende. Güne eklemek için Listendekiler'e git.");
+    // #1385 KK1: "Listendekiler" adlı bir yer yok (#964); Listem'den güne eklenir (#1339).
+    expect(t('kesfet.v24.ikizBilgiGun')).toBe("Listende. Güne eklemek için Listem'e git.");
     expect(within(satir(1)).queryByText(t('kesfet.v24.ikizBilgi'))).toBeNull();
     // Çıkarma ya da ikinci ekleme yok.
     await new Promise((r) => setTimeout(r, 20));
@@ -438,8 +439,32 @@ describe('#1376 KK1: ikiz satırın bilgisi', () => {
   });
 });
 
+describe('#1385 KK2: satırın gövdesine dokunuş', () => {
+  it('başka satırın gövdesine dokunup kartı açmak ikizin bilgisini kaldırır; ikizin kendi gövdesi kaldırmaz', async () => {
+    mockTablolar.days = [{ id: 'g1', trip_id: 't1', index: 1 }];
+    mockParametre = { gun: '1', n: '1' };
+    ikizKur();
+    ciz();
+    await screen.findByTestId('satir-ChIJ-il-1', {}, { timeout: 8000 });
+    const bilgi = t('kesfet.v24.ikizBilgiGun');
+    fireEvent.press(await screen.findByLabelText(t('ilOneri.ikizListende', { ad: 'Göl Kıyısı' })));
+    await within(satir(1)).findByText(bilgi);
+    // Aynı satırın gövdesi (kart açılır, kapatılır): bilgi kalır (ad ve + Ekle'deki kural: yalnız başka satır kaldırır).
+    fireEvent.press(satir(1));
+    fireEvent.press(await screen.findByTestId('v33-kart-kapat'));
+    expect(await within(await screen.findByTestId('satir-ChIJ-il-1')).findByText(bilgi)).toBeTruthy();
+    // Başka satırın gövdesi (kart açılır): kart kapanıp liste dönünce ikizin bilgisi yok.
+    fireEvent.press(satir(3));
+    fireEvent.press(await screen.findByTestId('v33-kart-kapat'));
+    await screen.findByTestId('satir-ChIJ-il-1');
+    await waitFor(() => expect(within(satir(1)).queryByText(bilgi)).toBeNull());
+    expect(mockSilinen).toHaveLength(0);
+    expect(mockEklenen).toHaveLength(0);
+  });
+});
+
 describe('#1376 KK3: gün bağlamı dışında ikizin bilgisi', () => {
-  it('"Listende. Çıkarmak için Listendekiler\'e git." kalır', async () => {
+  it('"Listende. Çıkarmak için Listem\'e git." kalır (#1385 KK1)', async () => {
     ciz();
     await screen.findByTestId('satir-ChIJ-il-1', {}, { timeout: 8000 });
     // Satır listede değilken görüldü (#964 KK4: önerilerde kalır); sonra aynı yer başka yoldan listeye girdi (ad + 30 m ikiz).
@@ -448,7 +473,7 @@ describe('#1376 KK3: gün bağlamı dışında ikizin bilgisi', () => {
     await act(() => qc.invalidateQueries());
     const dugme = await screen.findByLabelText(t('ilOneri.ikizListende', { ad: 'Göl Kıyısı' }), {}, { timeout: 8000 });
     fireEvent.press(dugme);
-    expect(await within(satir(1)).findByText("Listende. Çıkarmak için Listendekiler'e git.")).toBeTruthy();
+    expect(await within(satir(1)).findByText("Listende. Çıkarmak için Listem'e git.")).toBeTruthy();
     expect(within(satir(1)).queryByText(t('kesfet.v24.ikizBilgiGun'))).toBeNull();
   });
 });
