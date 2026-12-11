@@ -26,6 +26,22 @@ export function sureyleSinirla<T>(is: Promise<T>, ms = COZUM_SURESI_MS): Promise
   return Promise.race([is, sure]).finally(() => clearTimeout(zamanlayici));
 }
 
+/**
+ * #1376 KK4: zaman aşımı zinciri durdurmaz (`sureyleSinirla` yalnız beklemeyi keser). Aynı anahtarın zinciri hâlâ sürüyorsa
+ * yenisi başlamaz, sürenin sonucu beklenir (Google'a ikinci istek dizisi gitmez); zincir bitince (başarı ya da hata) silinir.
+ */
+export function surenZincir<T>(suren: Map<string, Promise<T>>, anahtar: string, baslat: () => Promise<T>): Promise<T> {
+  const eski = suren.get(anahtar);
+  if (eski) return eski;
+  const is = baslat();
+  suren.set(anahtar, is);
+  const sil = () => {
+    if (suren.get(anahtar) === is) suren.delete(anahtar);
+  };
+  is.then(sil, sil);
+  return is;
+}
+
 /** IDs Only'nin farklı kimliği için ad doğrulaması: genel ekler atılmadan sözcüklerden biri ötekini kapsar. */
 export function adDogrula(a: string, b: string): boolean {
   const x = new Set(adHamSozcukleri(a));

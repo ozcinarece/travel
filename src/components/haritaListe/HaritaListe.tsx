@@ -25,7 +25,7 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { NavigationContext } from 'expo-router/react-navigation';
 import * as WebBrowser from 'expo-web-browser';
-import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
+import { memo, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Keyboard, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions, type AccessibilityActionEvent, type FlatList } from 'react-native';
 import { GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedScrollHandler, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -76,6 +76,7 @@ import { DigerYerlerBolumu, type DigerDurumu } from './DigerYerler';
 import { useKayanKonum } from './kayanKonum';
 import { useDonusteCevrimdisi } from './donusPenceresi';
 import { KART_TAHMINI, kartTahmini, UcYukseklikliSayfa } from './UcYukseklikliSayfa';
+import { useWebCanliBolge } from './webDuyuru';
 
 /** KK2: bölge / il kadrajının kenar payları (px) — yüzen üst alanın ve kısa sayfanın üstünde. */
 const KADRAJ_UST = 24;
@@ -162,9 +163,10 @@ type Props = {
    * #1360 KK2: `hataEylemi` — düşen eylem. `'ac'` (adına dokunuşla panel açma) ise "Tekrar dene" paneli yeniden açmayı dener
    * (`onAc`; yeri listeye eklemez); verilmezse ya da `'ekle'` ise bugünkü gibi `onDegistir`.
    * #915: `tekrarsiz` — hata kalıcı ("Bu yer bulunamadı."), "Tekrar dene" yok · `cikarilamaz` — listede ama buradan
-   * çıkarılmaz (ad eşleşmeli ikiz; eylem etiketinde "çıkar" yok) · `bilgi` — satırın altında bilgi metni.
+   * çıkarılmaz (ad eşleşmeli ikiz; eylem etiketinde "çıkar" yok) · `bilgi` — satırın altında bilgi metni. #1376 KK1: `bilgiOlayi`
+   * değişince aynı bilgi yeniden duyurulur.
    */
-  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null; hata?: string | null; hataEylemi?: SatirEylemi; tekrarsiz?: boolean; cikarilamaz?: boolean; bilgi?: string | null };
+  ekleDurumu?: (placeId: string, ad: string) => { mesgul: boolean; bekliyor?: boolean; etiket?: string | null; hata?: string | null; hataEylemi?: SatirEylemi; tekrarsiz?: boolean; cikarilamaz?: boolean; bilgi?: string | null; bilgiOlayi?: number };
   onDegistir: (y: HaritaListeYeri) => void;
   /**
    * #1360 KK3: ekran okuyucuya bir kez okunacak kısa durum (ör. konumsuz il satırının adına dokunuştan sonra çözüm sürerken
@@ -421,8 +423,10 @@ export function HaritaListe(p: Props) {
 
   // #1131 KK3: kart açılırken yapılan sığdırma. Harita alt dolgusu o sırada kartın tahmininden (`KART_TAHMINI`); kartın ilk ölçüsü
   // bundan büyük gelirse kadraj bir kez yeniden sığar (alt kenardaki pinler kartın altında kalmasın). Her yeni sığdırma, pin
-  // dokunuşu ve kartın kapanması bekleyeni siler.
-  const kartSigdirmasi = useRef<HaritaSigdirma | null>(null);
+  // dokunuşu ve kartın kapanması bekleyeni siler. #1376 KK6: bekleyen, açıldığı kartın yerine bağlı; kart değişince silinir.
+  const kartSigdirmasi = useRef<{ k: HaritaSigdirma; id: string } | null>(null);
+  // #1376 KK5: web'in görünmez canlı bölgesi (her duyuruda önce boşaltılır, sonra yazılır).
+  const [webDuyuru, webDuyur, webDuyuruSil] = useWebCanliBolge();
   const sigdirAt = useCallback((noktalar: Konum[], yan?: { sol: number; sag: number }) => {
     kartSigdirmasi.current = null;
     const k = kadraj(noktalar, KADRAJ_UST, KADRAJ_ALT, yan);
@@ -657,7 +661,8 @@ export function HaritaListe(p: Props) {
     // liste ayrışmaz. Sığdırma pine kaydırmanın yerine geçer (iki kamera isteği üst üste gönderilmez).
     if (!satirlar.some((x) => x.place_id === id) && !elle && !listede(id)) {
       setSeciliBolge('tum');
-      kartSigdirmasi.current = sigdirAt(haplar.find((h) => h.id === 'tum')?.noktalar ?? []) ?? null;
+      const k = sigdirAt(haplar.find((h) => h.id === 'tum')?.noktalar ?? []);
+      kartSigdirmasi.current = k ? { k, id } : null;
       return;
     }
     if (typeof y.lat === 'number' && typeof y.lng === 'number') {
@@ -827,15 +832,17 @@ export function HaritaListe(p: Props) {
           tekrarsiz={d?.tekrarsiz ?? false}
           cikarilamaz={d?.cikarilamaz ?? false}
           bilgi={d?.bilgi ?? null}
+          bilgiOlayi={d?.bilgiOlayi}
           vurgulu={vurgu === item.place_id}
           enSevilen={enSevilenIdleri.has(item.place_id)}
           onPress={satirBas}
           onAc={satirAc}
           onDegistir={satirDegistir}
+          onWebDuyuru={Platform.OS === 'web' ? webDuyur : undefined}
         />
       );
     },
-    [altMetinler, listede, ekleDurumu, vurgu, enSevilenIdleri, satirBas, satirAc, satirDegistir],
+    [altMetinler, listede, ekleDurumu, vurgu, enSevilenIdleri, satirBas, satirAc, satirDegistir, webDuyur],
   );
 
   // #846 KK1: "Tüm Bolu'ya dön" — ünlü uyumlu yönelme eki; ek kurulamazsa (harfle bitmeyen ad) eksiz metin.
@@ -983,6 +990,11 @@ export function HaritaListe(p: Props) {
     setDolguKartAcik(!!dolguKartYeri);
     if (dolguKartYeri) setKartH(tahmin(dolguKartYeri));
   }
+  // #1376 KK6: kart başka bir yere geçti (Google yeri, satır): önceki kartın bekleyen sığdırması yeni kartın ölçüsüyle yapılmaz.
+  const dolguKartId = dolguKartYeri?.place_id ?? null;
+  useLayoutEffect(() => {
+    if (kartSigdirmasi.current && kartSigdirmasi.current.id !== dolguKartId) kartSigdirmasi.current = null;
+  }, [dolguKartId]);
   // #1131 KK3: kartın ölçüsü — bekleyen sığdırma varsa ve ölçü dolgunun dayandığı yükseklikten (kart yeni açıldıysa tahmin, açıksa
   // son ölçü; dolgu en çok yarım sayfa) büyükse kadraj bir kez yeniden sığar.
   const kartHRef = useRef(kartH);
@@ -994,7 +1006,7 @@ export function HaritaListe(p: Props) {
   const kartYuksekligi = useCallback(
     (h: number) => {
       setKartH(h);
-      const k = kartSigdirmasi.current;
+      const k = kartSigdirmasi.current?.k;
       kartSigdirmasi.current = null;
       if (k && Math.min(yarim, h) > Math.min(yarim, kartHRef.current)) setSigdirme({ ...k });
     },
@@ -1112,6 +1124,17 @@ export function HaritaListe(p: Props) {
   // #1360 KK3: ekranın kısa durumu bir kez duyurulur (native); web'de aşağıdaki görünmez canlı bölge okur (#403 kalıbı).
   const duyuru = p.duyuru ?? null;
   useOlayDuyurusu(duyuru, p.duyuruOlayi);
+  // #1376 KK5: web'de de olaya bağlı — aynı metin ("Açılıyor") başka satır için yeniden gelirse bölge yeniden okur. Duyuru
+  // kalkınca (null) bölge eskisi gibi boşalır (yalnız bu duyuruyu siler; satırın "{ad} eklenemedi."si kalır).
+  const sonWebDuyuru = useRef<string | null>(null);
+  const webDuyuruYaz = useEffectEvent(() => {
+    if (Platform.OS !== 'web') return;
+    if (duyuru) webDuyur(duyuru);
+    else if (sonWebDuyuru.current) webDuyuruSil(sonWebDuyuru.current);
+    sonWebDuyuru.current = duyuru;
+  });
+  const duyuruAnahtari = p.duyuruOlayi === undefined ? duyuru : p.duyuruOlayi;
+  useEffect(() => webDuyuruYaz(), [duyuruAnahtari]);
 
   return (
     <View
@@ -1235,7 +1258,7 @@ export function HaritaListe(p: Props) {
       {/* #1360 KK3: yalnız web — bölge hep yerinde (içerik değişince okunur), görünmez (1 pt, kırpılmış; #1366 KK4 ortak `GORUNMEZ`); kanvasa çizim eklemez. */}
       {Platform.OS === 'web' ? (
         <Text testID="harita-liste-duyuru" style={GORUNMEZ} {...webCanliBolge}>
-          {duyuru ?? ''}
+          {webDuyuru}
         </Text>
       ) : null}
     </View>
@@ -1704,11 +1727,13 @@ export const YerSatiri24 = memo(function YerSatiri24({
   tekrarsiz = false,
   cikarilamaz = false,
   bilgi = null,
+  bilgiOlayi,
   vurgulu,
   enSevilen = false,
   onPress: onPressYer,
   onAc: onAcYer,
   onDegistir: onDegistirYer,
+  onWebDuyuru,
 }: {
   yer: HaritaListeYeri;
   alt: string;
@@ -1726,12 +1751,16 @@ export const YerSatiri24 = memo(function YerSatiri24({
   cikarilamaz?: boolean;
   /** #915 KK1: satırın altında bilgi metni (#388 `EklemeDurumSatiri` bilgi hali). */
   bilgi?: string | null;
+  /** #1376 KK1: değişince bilgi yeniden duyurulur (aynı ikiz satıra her dokunuş). */
+  bilgiOlayi?: number;
   vurgulu: boolean;
   /** #1285 KK9: il listesinde en üst sıralarda — adın yanında "● En sevilen". */
   enSevilen?: boolean;
   onPress: (y: HaritaListeYeri) => void;
   onAc: (y: HaritaListeYeri) => void;
   onDegistir: (y: HaritaListeYeri) => void;
+  /** #1376 KK5: yalnız web — ekleme hatası listenin görünmez canlı bölgesinde de okunur ("{ad} eklenemedi."). */
+  onWebDuyuru?: (metin: string) => void;
 }) {
   const onPress = () => onPressYer(yer);
   const onAc = () => onAcYer(yer);
@@ -1743,10 +1772,15 @@ export const YerSatiri24 = memo(function YerSatiri24({
   const eklemeHatasi = !!hata && hataEylemi !== 'ac' && !tekrarsiz;
   // #915 KK3: ekleme hatası ekran okuyucuya yerin adıyla ("{ad} eklenemedi."); nedeni satırın etiketinde (`hata`).
   const hataDuyurusu = hata && hataEylemi !== 'ac' ? t('kesfet.v24.satirEklenemediDuyuru', { ad: yer.ad }) : undefined;
+  // #1376 KK5: web'de `announceForAccessibility` boş; ad listenin canlı bölgesinden okunur (her yeni hatada yeniden).
+  useEffect(() => {
+    if (hataDuyurusu) onWebDuyuru?.(hataDuyurusu);
+  }, [hataDuyurusu, onWebDuyuru]);
   const eylemler = [
     // #1366 KK3: panel açma düştüyse ekran okuyucu eylemi de görünen "Tekrar dene" ile aynı işi söyler.
     { name: 'ac', label: hata && hataEylemi === 'ac' ? t('kesfet.v24.adAcTekrar', { ad: yer.ad }) : t('kesfet.v24.adAc', { ad: yer.ad }) },
-    ...(ekle.mesgul ? [] : [{ name: 'ekle', label: listede ? (cikarilamaz ? t('ilOneri.eylemIkizListende') : ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
+    // #1376 KK2: çıkarılamayan ikizde bir şey yapmayan eylem sunulmaz (✓ etiketi "{ad} listende." bilgiyi verir).
+    ...(ekle.mesgul || (listede && cikarilamaz) ? [] : [{ name: 'ekle', label: listede ? (ekle.bekliyor ? t('ilOneri.eylemGuneTekrar') : t('ilOneri.eylemCikar')) : eklemeHatasi ? t('ekleme.tekrarDene') : t('ilOneri.eylemEkle') }]),
   ];
   const eylem = (e: AccessibilityActionEvent) => {
     if (e.nativeEvent.actionName === 'ac') onAc();
@@ -1787,7 +1821,8 @@ export const YerSatiri24 = memo(function YerSatiri24({
         {/* #902 KK3: kanvasta satır hatası çizimi yok; uygulamanın mevcut hata satırı (#388 `EklemeDurumSatiri`: 12 uyarı
             rengi + "Tekrar dene" 12/800 Lacivert) kullanılır. */}
         {hata && !listede ? <EklemeDurumSatiri durum={{ metin: hata, tur: 'hata', tekrar: tekrarsiz ? undefined : tekrar, duyuru: hataDuyurusu }} pasif={mesgul} /> : null}
-        {bilgi && listede ? <EklemeDurumSatiri durum={{ metin: bilgi, tur: 'bilgi' }} /> : null}
+        {/* #1376 KK1: her dokunuşta yeni anahtar — satır yeniden kurulur, bilgi yeniden duyurulur. */}
+        {bilgi && listede ? <EklemeDurumSatiri key={bilgiOlayi} durum={{ metin: bilgi, tur: 'bilgi' }} /> : null}
       </View>
       <V18EkleDugmesi ekle={ekle} etiket={ekleEtiketi ?? v18EkleEtiketi(yer.ad, ekle)} />
     </Pressable>

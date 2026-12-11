@@ -36,7 +36,7 @@ import { doluKategoriler, ilEslesmesi, ilHaritaYerleri, ilYeriMekani, kategoriAd
 import { sehirEslestir, useSehirler } from '@/features/icerik/sorgular';
 import { useOnerilenler } from '@/features/sihirbaz/onerilenler';
 import { ayniYerEslesmeleri, listedekiBenzerler } from '@/features/yerler/benzerYer';
-import { CozumZamanAsimi, ilYeriKonumu, ilYeriniCoz, sureyleSinirla, type EklenecekYer } from '@/features/yerler/ilYeriniCoz';
+import { CozumZamanAsimi, ilYeriKonumu, ilYeriniCoz, surenZincir, sureyleSinirla, type EklenecekYer } from '@/features/yerler/ilYeriniCoz';
 import { aramaSecimi, GunlukSinir, hafifOnbellek, kimlikAra, linkCoz, linkGibiMi, oneriSirala, useHafifYerler, useOneriler, yeniOturumJetonu, placesHatasi, type HafifYer, type TamYer } from '@/features/yerler/api';
 import type { AlanGrubu } from '@/features/yerler/hafifOnbellek';
 
@@ -717,8 +717,12 @@ function Kesfet({
           ? t('kesfet.v24.satirAcilamadi')
           : t('kesfet.v24.satirHata');
   const [cozuluyor, setCozuluyor] = useState<ReadonlySet<string>>(() => new Set());
-  // #915 KK1: ✓'ine dokunulan ad eşleşmeli ikiz il satırları (altında bilgi metni).
-  const [ikizBilgisi, setIkizBilgisi] = useState<ReadonlySet<string>>(() => new Set());
+  // #915 KK1: ✓'ine dokunulan ad eşleşmeli ikiz il satırı (altında bilgi metni). #1376 KK1: yalnız son dokunulan satır; `n` her
+  // dokunuşta artar (bilgi yeniden duyurulur), başka satıra dokununca kalkar.
+  const [ikizBilgisi, setIkizBilgisi] = useState<{ id: string; n: number } | null>(null);
+  const ikizBilgisiniKaldir = (id: string) => setIkizBilgisi((o) => (o && o.id !== id ? null : o));
+  // #1376 KK4: satırın süren çözme zinciri (zaman aşımından sonra da sürebilir).
+  const surenCozumler = useRef(new Map<string, Promise<EklenecekYer | null>>());
   // #1360 KK3: adına dokunuşla konumu çözülen (panel açılacak) son il satırı — sürerken "Açılıyor" duyurusu.
   const [acilan, setAcilan] = useState<string | null>(null);
   // Çift dokunuş kilidi: state bir sonraki çizime kadar eski kalır; kilit ref'te.
@@ -792,14 +796,17 @@ function Kesfet({
       try {
         // #915 KK6: çözülemeyen satır oturumda not edilir (tekrar dokunuş Google'a gitmez); KK7: zincir 8 sn'yi geçerse
         // bağlantı hatası gibi düşer (çark durur, "Bağlantı yok." + "Tekrar dene").
+        // #1376 KK4: zaman aşımından sonra "Tekrar dene"de önceki zincir hâlâ sürüyorsa yenisi başlamaz, onun sonucu beklenir.
         kayit = await sureyleSinirla(
-          ilYeriniCoz(il, {
-            hafif: ilHafif,
-            kimlik: kimlikAra,
-            ilAdi: ilEs?.ad ?? null,
-            merkez: sehirMerkezi ?? merkezKonumu,
-            bulunamayan: cozulemeyenIlSatirlari,
-          }),
+          surenZincir(surenCozumler.current, anahtar, () =>
+            ilYeriniCoz(il, {
+              hafif: ilHafif,
+              kimlik: kimlikAra,
+              ilAdi: ilEs?.ad ?? null,
+              merkez: sehirMerkezi ?? merkezKonumu,
+              bulunamayan: cozulemeyenIlSatirlari,
+            }),
+          ),
         );
       } catch (e) {
         if (ekranAcik.current) satirHatasi(anahtar, satirHataMetni(e));
@@ -1231,7 +1238,9 @@ function Kesfet({
         // #915 KK2: "Bu yer bulunamadı." satırında "Tekrar dene" yok. KK1: ikizin ✓'ine dokununca bilgi metni.
         tekrarsiz: !!h?.kalici,
         cikarilamaz: adIkizi,
-        bilgi: adIkizi && ikizBilgisi.has(id) ? t('kesfet.v24.ikizBilgi') : null,
+        // #1376 KK3: gün bağlamında bilgi güne eklemeyi söyler.
+        bilgi: adIkizi && ikizBilgisi?.id === id ? t(gunBaglami ? 'kesfet.v24.ikizBilgiGun' : 'kesfet.v24.ikizBilgi') : null,
+        bilgiOlayi: ikizBilgisi?.id === id ? ikizBilgisi.n : undefined,
       };
     },
     [ilIkizleri, ikizBilgisi, ilGercek, havuz, gorunenBekleyen, gunBaglami, bugunSirasi, gunNo, guneEklenir, seciliGunde, cekmeceMesgul, cozuluyor, atanan, satirHatalari],
@@ -1352,12 +1361,14 @@ function Kesfet({
           // Keşfet'in çıkarmasıyla çıkarır. KK4: yalnız birebir ya da oturumda çözülen kimlikte; ad eşleşmesiyle bağlı ikiz
           // "Eklendi" görünür ama buradan çıkarılmaz (Listendekiler'den çıkarılır), ikinci kez de eklenmez.
           if (ilListesi) {
+            ikizBilgisiniKaldir(y.place_id);
             if (havuzIdleri.has(y.place_id)) return void cekmecedenCikar(y.place_id);
             const ikiz = ilIkizleri.get(y.place_id);
             if (ikiz && havuzIdleri.has(ikiz.gercek)) {
               if (ikiz.kesin) return void cekmecedenCikar(ikiz.gercek);
-              // #915 KK1: dokunuş sessiz kalmaz; satırın altında "Listende. Çıkarmak için Listendekiler'e git."
-              return void setIkizBilgisi((o) => (o.has(y.place_id) ? o : new Set(o).add(y.place_id)));
+              // #915 KK1: dokunuş sessiz kalmaz; satırın altında "Listende. Çıkarmak için Listendekiler'e git." #1376 KK1: her
+              // dokunuşta yeniden duyurulur.
+              return void setIkizBilgisi((o) => ({ id: y.place_id, n: (o?.n ?? 0) + 1 }));
             }
             const il = ilYeriBul(y.place_id);
             if (il) void ilSatiriniEkle(il);
@@ -1370,6 +1381,7 @@ function Kesfet({
         }}
         onAc={(y) => {
           if (ilListesi) {
+            ikizBilgisiniKaldir(y.place_id);
             const m = mekanOf(y);
             if (!m) {
               // #1151 KK2: konumu boş satırda önce konum çözülür (yukarıda `ilPaneliniAc`).
