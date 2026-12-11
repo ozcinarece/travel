@@ -128,6 +128,11 @@ describe('#1385 KK3: hatalı satır yeniden kurulunca web\'de yeniden okunmaz', 
     expect(metin()).toBe(duyuru);
     await act(() => new Promise((son) => setTimeout(son, 150)));
     expect(metin()).toBe(duyuru);
+    // Aynı hata sürerken ekran yeni bir `ekleDurumu` verir (başka satır meşgul ya da yeniden çizim): yine yeniden okunmaz.
+    r.yeniden({ ekleDurumu: (id: string) => ({ mesgul: id === 'p2', hata: id === 'p1' ? t('kesfet.v24.satirBaglanti') : null }) });
+    expect(metin()).toBe(duyuru);
+    await act(() => new Promise((son) => setTimeout(son, 150)));
+    expect(metin()).toBe(duyuru);
     // Hata kalkınca metin bölgeden silinir.
     r.yeniden(hatali(null));
     expect(metin()).toBe('');
