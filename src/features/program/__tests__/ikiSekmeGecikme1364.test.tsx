@@ -254,8 +254,9 @@ describe('#1384: Plan\'daki "Saatleri kaydır" kanvas ölçüsü, etiket ve "sor
     expect(st.borderRadius).toBe(10);
     const hs = d.props.hitSlop as { top?: number; bottom?: number };
     expect(32 + (hs?.top ?? 0) + (hs?.bottom ?? 0)).toBeGreaterThanOrEqual(44);
-    // Bandın en az 48 pt'lik yüksekliğinden taşmaz (komşu öğelere binmez).
-    expect(32 + (hs?.top ?? 0) + (hs?.bottom ?? 0)).toBeLessThanOrEqual(48);
+    // Bandın içinde kalır (48 pt bant, 1,5 pt kenar: taraf başına en çok 6), komşu öğelere binmez; yatayda gerekmez.
+    expect(hs?.top ?? 0).toBeLessThanOrEqual(6);
+    expect(hs?.bottom ?? 0).toBeLessThanOrEqual(6);
     const metin = StyleSheet.flatten(p.getByText(t('program.saatleriKaydir')).props.style);
     expect(metin.fontSize).toBe(12);
   }, 20000);
