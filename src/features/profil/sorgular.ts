@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as ImagePicker from 'expo-image-picker';
 
 import { profilOzetiAnahtari } from './anahtarlar';
 import { gecerliKullaniciAdi } from '@/lib/kullaniciAdi';
@@ -117,6 +116,8 @@ export function useProfilGuncelle() {
 
 /** PRD 0.2 KK3: fotoğraf isteğe bağlı. Galeriden seçilir, avatars/{uid}/avatar.jpg olarak yüklenir. */
 export async function fotografSecVeYukle(uid: string): Promise<string | null> {
+  // #1378 KK1: seçici yalnız foto seçilince yüklenir; profil sorguları davet girişinde de var (`KokKabugu`), seçici orada gerekmez.
+  const ImagePicker = await import('expo-image-picker');
   const secim = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsEditing: true,

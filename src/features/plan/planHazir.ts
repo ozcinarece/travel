@@ -6,7 +6,7 @@ import { tarihAraligi } from '@/lib/takvim';
 import type { Gun } from '@/lib/tipler';
 import { gunRengi } from '@/theme';
 
-import { GUN_KAPASITE_SA, gunKartiOzeti, saatSayisi, type KartGirdisi } from './genelBakis';
+import { GUN_KAPASITE_SA, gunKartiOzeti, saatSayisi, type KartGirdisi } from './gunKarti';
 
 export type HazirCubugu = {
   id: string;

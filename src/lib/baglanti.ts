@@ -11,6 +11,7 @@ import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, AppState } from 'react-native';
 
 import { t } from '@/i18n';
+import { donusuAyarla } from '@/lib/donusDurumu';
 
 /** Çevrimdışıyken yeniden deneme aralığı. */
 export const YOKLAMA_MS = 20_000;
@@ -60,6 +61,7 @@ let cevrimdisi = false;
 const dinleyiciler = new Set<() => void>();
 
 function ayarla(deger: boolean) {
+  if (!deger) donusuAyarla(false);
   if (cevrimdisi === deger) return;
   cevrimdisi = deger;
   // #293 KK7: çevrimdışına geçildiği anda tek yerden, bir kez duyurulur (açık ekran sayısından bağımsız). #403 tek duyuru
@@ -129,6 +131,7 @@ export function baglantiyiIzle(qc: QueryClient, secenek: { yoklamaMs?: number; d
   let donus: ReturnType<typeof setTimeout> | null = null;
   const donusuBirak = () => {
     basari = 0;
+    donusuAyarla(false);
     if (donus) clearTimeout(donus);
     donus = null;
   };
@@ -149,6 +152,7 @@ export function baglantiyiIzle(qc: QueryClient, secenek: { yoklamaMs?: number; d
       yoklamayiAyarla();
     } else if (a.type === 'success' && !a.manual && cevrimdisi) {
       basari += 1;
+      donusuAyarla(true);
       if (basari >= DONUS_BASARI) cevrimiciOl();
       else if (!donus) donus = setTimeout(cevrimiciOl, donusMs);
     }

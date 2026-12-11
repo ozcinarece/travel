@@ -27,6 +27,8 @@ jest.mock('@/lib/acilis', () => ({ acilisKarariniKapat: jest.fn() }));
 jest.mock('@/components/seyahatler/SeyahatKapagi', () => ({ SeyahatKapagi: () => null }));
 jest.mock('@/components/harita/Harita', () => ({ Harita: () => null }));
 jest.mock('@/features/icerik/sorgular', () => ({ olayYaz: (...a: unknown[]) => mockOlay(...a) }));
+// #1378: davet ve paylaşım yolu olayı `icerik/olay`'dan yazar.
+jest.mock('@/features/icerik/olay', () => ({ olayYaz: (...a: unknown[]) => mockOlay(...a) }));
 jest.mock('expo-router', () => ({
   router: {
     push: (...a: unknown[]) => mockRouter.push(...a),
