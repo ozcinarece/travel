@@ -1,6 +1,7 @@
 // #1364 KK4: Plan ve Gezi sekmesi aynı gecikmede aynı düğmeli bandı gösterir (12 dk yok, 16 dk var; eşik #629 KK1).
 // #1364 KK3: bağlantı yokken Plan'daki "Saatleri kaydır" Gezi bandındaki gibi pasif ve aynı ipucunu verir.
 // Gecikmenin kendisi (konum, kalan yol) `geriKalma.test`'te; burada iki ekran aynı değeri çiziyor mu, ona bakılır.
+// #1384: Plan'daki düğme kanvas ölçüsünde (32 pt, dokunma 44 pt), açık etiketli; buradayken 12 dk'da yalnız "· sorun yok".
 // Düzen geziModuUst871.test.tsx ile aynı.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -33,11 +34,12 @@ let mockCevrimdisi = false;
 jest.mock('@/lib/baglanti', () => ({ useCevrimdisi: () => mockCevrimdisi }));
 // İki ekranın ortak gecikme hesabı testte verilir; eşik ve bant kuralı (`gecikmeBandiGorunur`, `planGeriBandi`) gerçek kalır.
 let mockDk: number | null = null;
+let mockBurada = false;
 jest.mock('@/features/program/geriKalma', () => {
   const gercek = jest.requireActual<typeof import('@/features/program/geriKalma')>('@/features/program/geriKalma');
   return {
     ...gercek,
-    geriKalmaHesapla: () => (mockDk === null ? null : { dk: mockDk, hedefId: 'd1', oncekiId: null, yeniAyrilisDk: 9 * 60, burada: false }),
+    geriKalmaHesapla: () => (mockDk === null ? null : { dk: mockDk, hedefId: 'd1', oncekiId: null, yeniAyrilisDk: 9 * 60, burada: mockBurada }),
   };
 });
 jest.mock('expo-router', () => ({
@@ -139,6 +141,7 @@ beforeEach(() => {
   hafifOnbellek.temizle();
   mockCevrimdisi = false;
   mockDk = null;
+  mockBurada = false;
   sahteSifirla(geziGunu(), {});
 });
 afterEach(async () => {
@@ -227,5 +230,43 @@ describe('#1364 KK3: Plan\'da çevrimdışı "Saatleri kaydır" Gezi bandındaki
     expect(d.props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
     expect(d.props.accessibilityHint).toBeUndefined();
     expect(StyleSheet.flatten(d.props.style).opacity).toBeUndefined();
+  }, 20000);
+});
+
+describe('#1384: Plan\'daki "Saatleri kaydır" kanvas ölçüsü, etiket ve "sorun yok" bandı', () => {
+  it('KK3: buradayken 12 dk — "· sorun yok" bilgi bandı var, düğme yok', async () => {
+    mockDk = 12;
+    mockBurada = true;
+    const p = await plan();
+    await waitFor(() => expect(p.getByText(t('program.gerideyizSorunYok', { dk: 12 }))).toBeTruthy());
+    expect(p.getByTestId('plan-geri-bandi')).toBeTruthy();
+    expect(planKaydir(p)).toBeNull();
+  }, 20000);
+
+  it('KK1: düğme 32 pt, iç boşluk 10, yazı 12; hitSlop ile dokunma alanı en az 44 pt', async () => {
+    mockDk = 16;
+    const p = await plan();
+    await waitFor(() => expect(planKaydir(p)).not.toBeNull());
+    const d = planKaydir(p)!;
+    const st = StyleSheet.flatten(d.props.style);
+    expect(st.height).toBe(32);
+    expect(st.paddingHorizontal).toBe(10);
+    expect(st.borderRadius).toBe(10);
+    const hs = d.props.hitSlop as { top?: number; bottom?: number };
+    expect(32 + (hs?.top ?? 0) + (hs?.bottom ?? 0)).toBeGreaterThanOrEqual(44);
+    // Bandın en az 48 pt'lik yüksekliğinden taşmaz (komşu öğelere binmez).
+    expect(32 + (hs?.top ?? 0) + (hs?.bottom ?? 0)).toBeLessThanOrEqual(48);
+    const metin = StyleSheet.flatten(p.getByText(t('program.saatleriKaydir')).props.style);
+    expect(metin.fontSize).toBe(12);
+  }, 20000);
+
+  it('KK2: düğmenin açık etiketi Gezi bandındakiyle aynı', async () => {
+    mockDk = 16;
+    const p = await plan();
+    await waitFor(() => expect(planKaydir(p)).not.toBeNull());
+    expect(planKaydir(p)!.props.accessibilityLabel).toBe(t('durakCekmecesi.saatleriKaydir'));
+    const g = await gezi();
+    await waitFor(() => expect(geziKaydir(g)).not.toBeNull());
+    expect(geziKaydir(g)!.props.accessibilityLabel).toBe(planKaydir(p)!.props.accessibilityLabel);
   }, 20000);
 });
