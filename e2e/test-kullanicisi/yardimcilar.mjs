@@ -93,6 +93,26 @@ export function hedefUst(hal, { alanUst, alanBoy }) {
   return Math.round(alanUst + alanBoy * (1 - YARIM_ORAN));
 }
 
+/** #1440: bırakma noktasının hedef yükseklikten, geldiği yöne doğru payı (alanın oranı). */
+export const BIRAKMA_PAYI = 0.06;
+
+/**
+ * #1440 KK1 · KK2 (adım 25–27): sürüklemede sayfanın üst kenarının bırakılacağı y — hedef yüksekliğe varmadan, geldiği yönde biraz
+ * önce. Sayfa bırakılınca en yakın yüksekliğe kendisi oturur (KK1), ölçüm de bu oturmayı görür (KK2: bırakmadan görünür
+ * değişikliğe). Tam: alanın %80'i (tam ≥ %85, yarım %46); kısa: %10 (kısa ≤ %20); yarım: %46 ± 6, geldiği yöne. Hepsi en yakın
+ * yüksekliği hedefte tutar.
+ * @param {'kisa' | 'yarim' | 'tam'} hedef
+ * @param {'kisa' | 'yarim' | 'tam' | null} once sürüklemeden önceki yükseklik
+ * @param {{ alanUst: number; alanBoy: number }} alan
+ * @returns {number}
+ */
+export function birakmaUst(hedef, once, { alanUst, alanBoy }) {
+  if (hedef === 'tam') return Math.round(alanUst + alanBoy * 0.2);
+  if (hedef === 'kisa') return Math.round(alanUst + alanBoy * 0.9);
+  const yon = once === 'tam' ? -1 : 1;
+  return Math.round(alanUst + alanBoy * (1 - YARIM_ORAN + yon * BIRAKMA_PAYI));
+}
+
 /**
  * Adım 25–26: Plan genel bakışındaki n. gün kartının erişilebilir adı (`planV13.kartEtiket`: "{baslik}, {alt}. Gün detayını
  * açar"; başlık tarihli "2. gün · Per 17 Aralık", tarihsiz "2. gün"). Dolu ve boş ("Boş gün") kartı eşler; gün çipi

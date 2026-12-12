@@ -5,7 +5,8 @@
 // hızlı fırlatma bir üst / alt yüksekliğe götürür; liste yalnız tam yükseklikte kayar, en üstteyken aşağı çekmek sayfayı
 // küçültür. "Hareketi azalt" açıkken yay yok, anında. KK7: sayfanın hemen üstündeki içerik (Konumum) sayfayla birlikte kalkar.
 // KK8: sayfa ekranın altına değil, kabın ilk (klavyesiz) yüksekliğine göre yerleşir — Android'de klavye pencereyi küçültse de
-// sayfa ve harita zıplamaz.
+// sayfa ve harita zıplamaz. #1440 KK1: web'de sürükleyip bırakınca tarayıcının gönderdiği `click` sayfanın içindeki düğmeye
+// (tutamak, satır, kart) ulaşmaz (`surukleTiklamasi`): sürüklemenin oturttuğu yükseklik dokunma eylemiyle bozulmaz.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
@@ -14,6 +15,8 @@ import Animated, { cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, w
 import { halSirasi, kartAcilirMi, kartKapanirMi, KART_ACMA_ESNEME, KART_ACMA_YOLU, oturmaHali33, sinirla33, type SayfaHali33, type Yukseklikler33 } from '@/features/yerler/haritaV33';
 import { renk } from '@/theme';
 import { YAY, useHareketiAzalt } from '@/ui/hareket';
+
+import { useSurukleTiklamasiniYut } from './surukleTiklamasi';
 
 /**
  * #1077 KK1 (kanvas r50 `Harita_v39_Kart`): dolu küçük kartın yüksekliği (pt) — ölçü gelene kadar; kart açılırken sayfa bir kez bu
@@ -80,6 +83,10 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
   const tasiyor = useSharedValue(false);
   const kaydirma = useSharedValue(0);
   const kartSV = useSharedValue(kartAcik);
+  /** #1440: son işaretçi basışında sürükleme etkinleşti mi (web'de ardından gelen `click` yutulur). */
+  const suruklendi = useSharedValue(false);
+  const sayfaRef = useRef<View>(null);
+  useSurukleTiklamasiniYut(sayfaRef, suruklendi);
   useEffect(() => {
     y.set(yukseklik);
     halSV.set(halSirasi(hal));
@@ -120,7 +127,11 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
     const ustPan = Gesture.Pan()
       .activeOffsetY([-8, 8])
       .failOffsetX([-20, 20])
+      .onBegin(() => {
+        suruklendi.set(false);
+      })
       .onStart(() => {
+        suruklendi.set(true);
         cancelAnimation(gorunur);
       })
       .onChange((e) => {
@@ -134,14 +145,19 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
       .activeOffsetY([-8, 8])
       .failOffsetX([-20, 20])
       .simultaneousWithExternalGesture(liste)
+      .onBegin(() => {
+        suruklendi.set(false);
+      })
       .onStart(() => {
         tasiyor.set(halSV.get() !== 2);
+        suruklendi.set(tasiyor.get());
         if (tasiyor.get()) cancelAnimation(gorunur);
       })
       .onChange((e) => {
         if (!tasiyor.get()) {
           if (!(halSV.get() === 2 && kaydirma.get() <= 0 && e.changeY > 0)) return;
           tasiyor.set(true);
+          suruklendi.set(true);
           cancelAnimation(gorunur);
         }
         gorunur.set(sinirla33(gorunur.get() - e.changeY, y.get()));
@@ -153,7 +169,11 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
     const kartPan = Gesture.Pan()
       .activeOffsetY([-8, 8])
       .failOffsetX([-20, 20])
+      .onBegin(() => {
+        suruklendi.set(false);
+      })
       .onStart(() => {
+        suruklendi.set(true);
         cancelAnimation(gorunur);
         kartBas.set(sonHedef.get());
       })
@@ -173,7 +193,7 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
         gorunur.set(azaltSV.get() ? kartBas.get() : withSpring(kartBas.get(), YAY));
       });
     return { liste, ustPan, govdePan, kartPan };
-  }, [halBildir, kartiKapat, kartiAc, gorunur, sonHedef, y, halSV, azaltSV, kartBas, tasiyor, kaydirma]);
+  }, [halBildir, kartiKapat, kartiAc, gorunur, sonHedef, y, halSV, azaltSV, kartBas, tasiyor, kaydirma, suruklendi]);
   /* eslint-enable react-hooks/refs */
 
   const sayfaStili = useAnimatedStyle(() => ({ transform: [{ translateY: alan - gorunur.get() }] }));
@@ -197,6 +217,7 @@ export const UcYukseklikliSayfa = memo(function UcYukseklikliSayfa({ alan, yukse
         </Animated.View>
       ) : null}
       <Animated.View
+        ref={sayfaRef}
         testID="v33-sayfa"
         style={[s.sayfa, { height: Math.max(yukseklik.tam, hedef) }, sayfaStili]}
         // #1338 KK5: iOS'ta da `erisimGizli`'ye bakar (Android'deki `importantForAccessibility` gibi; #1324 KK4 Konumum ile aynı).
