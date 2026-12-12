@@ -15,7 +15,7 @@ import type { HaritaOdagi, HaritaSigdirma, Konum } from '@/components/harita/tip
 import { BacakSecici, BacakSegmenti, SECICI_GENISLIK } from '@/components/program/BacakSecici';
 import { DurakKartlari } from '@/components/program/DurakKartlari';
 import { GEZI_KARTI_TAHMINI, GeziKarti, geziKartiAltBoslugu, KONUMUM_BEKLEME_MS, KonumumDugmesi, konumumPanelUstuAlt, PanelUstuKonumum } from '@/components/program/GeziKarti';
-import { GunBasligi } from '@/components/program/GunBasligi';
+import { GunBasligi, gunOzetAdaylari } from '@/components/program/GunBasligi';
 import { GunKartlari, gunEtiketKisa, gunHucresi } from '@/components/program/GunKartlari';
 import { GunOteliSayfasi } from '@/components/program/GunOteliSayfasi';
 import { HaritaUyariSatiri } from '@/components/program/HaritaUyariSatiri';
@@ -1398,12 +1398,8 @@ function ProgramSekmesi({
   // #1439 KK3: alt satır uzundan kısaya; sütuna sığmayan parça sondan düşer: önce "· {yol} dk yol", sonra "· {n} durak".
   // Saat aralığı her zaman kalır (`GunBasligi` ölçer). #1463 KK2: boş gün ve hesaplanıyor metni sığmazsa kısa hali.
   const ozetP = prog ? { bas: dakikaSaat(prog.canli.baslangicDk), bit: dakikaSaat(prog.canli.bitisDk), n: prog.canli.toplam, yol: yolDk } : null;
-  const listeOzetleri: string[] =
-    ozetP && ozetP.n > 0
-      ? bitisBekleniyor
-        ? [t('program.liste.ozetHesaplaniyor', ozetP), t('program.liste.ozetHesaplaniyorKisa')]
-        : [t('program.liste.ozet', ozetP), t('program.liste.ozetKisa', ozetP), t('program.liste.ozetSaat', ozetP)]
-      : [t('program.liste.ozetBos'), t('program.liste.ozetBosKisa')];
+  // #1480 KK2: `prog` yokken boş gün metni değil, "Hesaplanıyor…".
+  const listeOzetleri = gunOzetAdaylari(ozetP, bitisBekleniyor);
   const ustSerit = (
     <View style={s.serit}>
       <Pressable

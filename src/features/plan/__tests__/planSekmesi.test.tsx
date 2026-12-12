@@ -20,7 +20,7 @@ import { tarihAraligi, tarihEkle } from '@/lib/takvim';
 import { yerelTarih } from '@/lib/zaman';
 import { gunRengi } from '@/theme';
 import { LISTE_BASLIK_DUZENI } from '@/testYardim/gunBasligiDuzeni';
-import { sahte, sahteSifirla, type Tablolar } from '@/testYardim/sahteSupabase';
+import { sahte, sahteSifirla, supabase as sahteSupabase, type Tablolar } from '@/testYardim/sahteSupabase';
 
 import ProgramEkrani from '../../../app/seyahat/[id]/(sekmeler)/program';
 
@@ -177,7 +177,9 @@ afterEach(() => {
 });
 
 function ciz() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  // #1480 KK3: mutasyonların da gcTime'ı sonsuz. Varsayılan 5 dk; `qc.clear()` mutasyon önbelleğini boşaltır ama gc zamanlayıcısını
+  // durdurmaz (query-core `MutationCache.clear`), jest süreci 5 dk asılı kalıyordu.
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   const sarmal = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>
       <SeyahatIdSaglayici id="t1">{children}</SeyahatIdSaglayici>
@@ -444,6 +446,47 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await waitFor(() => getByText(t('program.liste.haritayaDon')));
     expect(UNSAFE_getByType(GunBasligi).props.ozetler).toEqual([t('program.liste.ozetBos'), t('program.liste.ozetBosKisa')]);
     await sakinles(qc);
+  });
+
+  // #1480 KK1: bitiş hesaplanırken (route-legs cevabı gelmeden) alt satır "09:30 – hesaplanıyor… · 2 durak"; sütun dar olunca
+  // (ölçüm kopyası ikinci satıra kayınca) kısa aday "Hesaplanıyor…" çizilir.
+  it('#1480 KK1: hesaplanıyor dalında dar sütunda kısa aday "Hesaplanıyor…" görünür', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    // route-legs testin sonuna kadar cevapsız: yol süresi bekleniyor (`rotaYukleniyor`).
+    let rotaCevapla: () => void = () => undefined;
+    const asil = sahteSupabase.functions.invoke;
+    const casus = jest.spyOn(sahteSupabase.functions, 'invoke').mockImplementation((ad: string) =>
+      ad === 'route-legs' ? new Promise((coz) => (rotaCevapla = () => coz(asil(ad)))) : asil(ad),
+    );
+    try {
+      const { getByText, queryByText, getByTestId, queryByTestId, getByLabelText, qc, UNSAFE_root, UNSAFE_getByType } = ciz();
+      await waitFor(() => getByLabelText(t('plan.diger')));
+      fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 1, date: bas })}, 2 durak`)));
+      await ekraniOlc(getByLabelText, UNSAFE_root);
+      await waitFor(() => getByText(t('program.liste.haritayaDon')));
+      const uzun = t('program.liste.ozetHesaplaniyor', { bas: '09:30', n: 2 });
+      const kisa = t('program.liste.ozetHesaplaniyorKisa');
+      await waitFor(() => expect(UNSAFE_getByType(GunBasligi).props.ozetler).toEqual([uzun, kisa]));
+      // Ölçülmeden önce uzun aday çizilir; ölçüm kopyası (erişilebilirlikten gizli) yalnız uzun adayı tutar.
+      const gorunen = getByText(uzun);
+      const gizliDahil = { includeHiddenElements: true };
+      const kopya = getByTestId('gunBasligiOlcumOzet0', gizliDahil);
+      expect(kopya.props.children).toBe(uzun);
+      expect(queryByTestId('gunBasligiOlcumOzet1', gizliDahil)).toBeNull();
+      // Dar sütun: görünen satır 17 pt, uzun adayın kopyası iki satır (34 pt) → sığmıyor, kısa aday çizilir.
+      act(() => {
+        fireEvent(gorunen, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 140, height: 17 } } });
+        fireEvent(kopya, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 140, height: 34 } } });
+      });
+      expect(getByText(kisa)).toBeTruthy();
+      expect(queryByText(uzun)).toBeNull();
+      act(() => rotaCevapla());
+      await sakinles(qc);
+    } finally {
+      rotaCevapla();
+      casus.mockRestore();
+    }
   });
 
   it('gezi modu (#1089 KK4: Gezi\'nin bugün kartından): bugünün detayında geçilen durak ✓, sıradaki vurgulu; durağa dokununca durak çekmecesi — Google için yalnız route-legs (#904)', async () => {
