@@ -281,11 +281,54 @@ export function ilOnDenetimSql(slug) {
   );
 }
 
-/** Ön denetim satırı → durma iletisi (yalnız slug ve sayı) ya da null. `n`: Google'a gidecek istek sayısı. */
-export function ilOnDenetimHatasi(satir, slug, n) {
-  if (satir?.yayinda === true) return `il listesi yayında (${slug}); yüklenmez, Google'a gidilmedi (${n} istek atılmadı)`;
+/**
+ * Ön denetim satırı → durma iletisi (yalnız slug ve sayı) ya da null. `n`: Google'a gidecek istek sayısı.
+ * #1442 KK3a: yayındaki liste yalnız gerçek yüklemede (`kuru=false`) durdurulur; kuru çalıştırmada yalnız kimlik denetimi
+ * yapılır (`ilKimlikAdimi`, hiçbir şey yazılmaz).
+ */
+export function ilOnDenetimHatasi(satir, slug, n, { kuru = false } = {}) {
+  if (satir?.yayinda === true && !kuru) return `il listesi yayında (${slug}); yüklenmez, Google'a gidilmedi (${n} istek atılmadı)`;
   if (satir?.kaynak !== true) return `veritabanında #974 migration'ı yok (il_oneriler.konum_kaynagi); Google'a gidilmedi (${n} istek atılmadı)`;
   return null;
+}
+
+/** `ilKimlikAdimi` durma hatası: iletide yalnız slug, sayı ve eşik var (hat bunu `HatHatasi` olarak yazar). */
+export class IlKapiHatasi extends Error {}
+
+/**
+ * #1442 KK-ek1 · KK3a: `il` adımının kapı bölümü; bağımlılıklar dışarıdan verilir (testte sahte, hat'ta gerçek):
+ * - `onDenetimOku(slug)`: `ilOnDenetimSql` satırı (yayında mı, #974 migration'ı var mı);
+ * - `googleFn(govde)`: `icerik-google` çağrısı (`googleKonumlariAl` ile ≤ 60'lık parçalar);
+ * - `bildir(tur, baslik, satirlar)`: log (yalnız `ilLogSuzgeci`'nden geçmiş satırlar gelir).
+ * Sıra: ön denetim → Google (kuru dahil kimlik id'leri, OSM'siz satırlarınki yalnız kuru=false) → kimlik denetimi → kapı.
+ * Yayındaki liste: kuru=false Google'dan önce durur; kuru=true yalnız kimlik denetimi (`yalnizKimlik`, çağıran hiçbir şey
+ * yazmaz). Şüpheli satır varsa (kuru ve gerçekte aynı) `IlKapiHatasi` atılır.
+ * Döner `{ yalnizKimlik, istenen, googleIdler, googleKonumlari, googleHata, kimlik, kimlikUyarilari }`.
+ */
+export async function ilKimlikAdimi({ veri, osmKonumlari, kuru, onDenetimOku, googleFn, bildir = () => {} }) {
+  const googleIdler = ilGoogleIdleri(veri);
+  const kimlikIdler = ilKimlikIdleri(veri, osmKonumlari);
+  const istenen = ilKonumIdleri({ kimlikIdler, googleIdler, kuru });
+  // İnceleme 2, 4: yayındaki liste (gerçek yüklemede) ve eski şema Google'dan ÖNCE durdurulur (istek harcanmaz).
+  const satir = await onDenetimOku(veri.slug);
+  const durma = ilOnDenetimHatasi(satir, veri.slug, istenen.length, { kuru });
+  if (durma) throw new IlKapiHatasi(durma);
+  const yalnizKimlik = kuru && satir?.yayinda === true;
+  let tumKonumlar = new Map();
+  if (istenen.length) tumKonumlar = (await googleKonumlariAl(googleFn, istenen)).konumlar;
+  // Yalnız OSM'siz satırların konumu yazılır (OSM'li satır konumunu OSM'den alır; `ilYuklemeVerisi` de öyle).
+  const googleKonumlari = kuru ? new Map() : new Map(googleIdler.filter((id) => tumKonumlar.has(id)).map((id) => [id, tumKonumlar.get(id)]));
+  const googleHata = kuru ? 0 : googleIdler.length - googleKonumlari.size;
+  // #1442 KK2: kimliği şüpheli satır olan liste yüklenmez (kuru=false'ta da); logda yalnız sıra kodu, place_id ve ~metre.
+  const kimlik = ilKimlikDenetle(veri, osmKonumlari, tumKonumlar);
+  const kimlikUyarilari = ilLogSuzgeci(kimlik.uyarilar, veri);
+  bildir('warning', `UYARI (${kimlik.uyarilar.length}) · il ${veri.slug} · kimlik`, kimlikUyarilari);
+  const kimlikDurma = ilKimlikKapisi(kimlik);
+  if (kimlikDurma) {
+    bildir('error', `HATA (${kimlik.supheli.length}) · il ${veri.slug} · kimlik şüpheli`, ilLogSuzgeci(kimlik.supheli, veri));
+    throw new IlKapiHatasi(kimlikDurma);
+  }
+  return { yalnizKimlik, istenen, googleIdler, googleKonumlari, googleHata, kimlik, kimlikUyarilari };
 }
 
 /** Özet satırı için kategori dağılımı ("doga 11 · yemek 8 …"), kategori listesi sırasıyla. */

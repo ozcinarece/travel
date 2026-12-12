@@ -197,6 +197,10 @@ describe('ilYuklemeVerisi', () => {
     expect(ilOnDenetimHatasi({ yayinda: null, kaynak: true }, 'bolu', 26)).toBeNull(); // yeni liste
     expect(ilOnDenetimHatasi({ yayinda: false, kaynak: true }, 'bolu', 26)).toBeNull();
     expect(ilOnDenetimHatasi(undefined, 'bolu', 1)).not.toBeNull();
+    // #1442 KK3a: kuru çalıştırmada yayındaki liste durdurulmaz (yalnız kimlik denetimi); migration denetimi kalır.
+    expect(ilOnDenetimHatasi({ yayinda: true, kaynak: true }, 'bolu', 21, { kuru: true })).toBeNull();
+    expect(ilOnDenetimHatasi({ yayinda: true, kaynak: true }, 'bolu', 21, { kuru: false })).toMatch(/yayında/);
+    expect(ilOnDenetimHatasi({ yayinda: true, kaynak: false }, 'bolu', 21, { kuru: true })).toMatch(/migration'ı yok/);
   });
 
   it('kategori dağılımı kategori sırasıyla', () => {

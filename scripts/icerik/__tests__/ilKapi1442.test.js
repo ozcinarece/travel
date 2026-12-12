@@ -1,9 +1,7 @@
-// #1442 KK-ek1: `il` adımının iki kapısı saf fonksiyonda ve testte: (1) kimlik denetimi kuru çalıştırmada da yapılır,
-// (2) şüpheli satır varsa liste yüklenmez (kuru ve gerçek yüklemede aynı).
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
-import { IL_KIMLIK_M, ilKimlikDenetle, ilKimlikIdleri, ilKimlikKapisi, ilKonumIdleri } from '../il.mjs';
+// #1442 KK-ek1 · KK3a: `il` adımının kapı bölümü (`ilKimlikAdimi`) davranışla sınanır; bağımlılıklar (ön denetim, Google,
+// log) sahtedir. Kapılar: (1) kimlik denetimi kuru çalıştırmada da yapılır, (2) şüpheli satır varsa liste yüklenmez (kuru ve
+// gerçekte aynı), (3) yayındaki liste: kuru=true yalnız kimlik denetimi, kuru=false Google'dan önce reddedilir.
+import { IL_KIMLIK_M, IlKapiHatasi, ilKimlikAdimi, ilKimlikDenetle, ilKimlikKapisi, ilKonumIdleri } from '../il.mjs';
 
 const METRE_DERECE = (6371000 * Math.PI) / 180;
 const OSM = { lat: 40.7356123, lng: 31.6061456 };
@@ -18,69 +16,121 @@ const veri = {
     { sira: 3, ad: 'OSMsiz Lokanta', kategori: 'yemek', place_id: 'ChIJ_osmsuz_3' },
   ],
 };
-const osmKonumlari = new Map([
-  ['node/1', OSM],
-  ['node/2', OSM],
-]);
+const osmKonumlari = () =>
+  new Map([
+    ['node/1', OSM],
+    ['node/2', OSM],
+  ]);
+
+/** Sahte bağımlılıklar: Google `konum` cevabı verilen haritadan; çağrılar ve loglar kaydedilir. */
+function sahte({ yayinda = false, kaynak = true, google = {} } = {}) {
+  const cagrilar = [];
+  const loglar = [];
+  return {
+    cagrilar,
+    loglar,
+    onDenetimOku: async () => ({ yayinda, kaynak }),
+    googleFn: async (govde) => {
+      cagrilar.push(govde);
+      return { yerler: govde.idler.filter((id) => google[id]).map((id) => ({ place_id: id, ...google[id] })) };
+    },
+    bildir: (tur, baslik, satirlar) => loglar.push({ tur, baslik, satirlar }),
+  };
+}
+const sorulan = (d) => d.cagrilar.flatMap((c) => c.idler);
+const temiz = { ChIJ_kimlik_1: kuzey(OSM, 10), ChIJ_kimlik_2: kuzey(OSM, IL_KIMLIK_M - 1), ChIJ_osmsuz_3: kuzey(OSM, 5000) };
+const supheli = { ...temiz, ChIJ_kimlik_2: kuzey(OSM, 395) };
+const calistir = (d, kuru) => ilKimlikAdimi({ veri, osmKonumlari: osmKonumlari(), kuru, onDenetimOku: d.onDenetimOku, googleFn: d.googleFn, bildir: d.bildir });
 
 describe('#1442 KK-ek1 kapı 1: kimlik denetimi kuru çalıştırmada da yapılır', () => {
-  const kimlikIdler = ['ChIJ_kimlik_1', 'ChIJ_kimlik_2'];
-  const googleIdler = ['ChIJ_osmsuz_3'];
-
-  it('kuru=true: OSM\'li satırların id\'leri Google\'a sorulur, OSM\'siz satırınki sorulmaz', () => {
-    expect(ilKonumIdleri({ kimlikIdler, googleIdler, kuru: true })).toEqual(kimlikIdler);
+  it('kuru=true: OSM\'li satırların id\'leri Google\'a sorulur, OSM\'siz satırınki sorulmaz; hiçbir konum yazılmaz', async () => {
+    const d = sahte({ google: temiz });
+    const r = await calistir(d, true);
+    expect(sorulan(d)).toEqual(['ChIJ_kimlik_1', 'ChIJ_kimlik_2']);
+    expect(r.kimlik.denetlenen).toBe(2);
+    expect(r.googleKonumlari.size).toBe(0);
+    expect(r.yalnizKimlik).toBe(false);
   });
 
-  it('kuru=false: ikisi birden, tekrarsız', () => {
-    expect(ilKonumIdleri({ kimlikIdler: [...kimlikIdler, 'ChIJ_kimlik_1'], googleIdler, kuru: false })).toEqual([...kimlikIdler, ...googleIdler]);
+  it('kuru=false: OSM\'siz satırın konumu da sorulur ve yazılacak konumlara girer', async () => {
+    const d = sahte({ google: temiz });
+    const r = await calistir(d, false);
+    expect(sorulan(d)).toEqual(['ChIJ_kimlik_1', 'ChIJ_kimlik_2', 'ChIJ_osmsuz_3']);
+    expect([...r.googleKonumlari.keys()]).toEqual(['ChIJ_osmsuz_3']);
+    expect(r.kimlik.denetlenen).toBe(2);
   });
 
-  it('kuru=true\'da istek boş kalmaz: denetlenecek satır varsa Google\'a gidilir', () => {
-    const idler = ilKimlikIdleri(veri, osmKonumlari);
-    expect(idler.length).toBe(2);
-    expect(ilKonumIdleri({ kimlikIdler: idler, googleIdler, kuru: true }).length).toBeGreaterThan(0);
+  it('ilKonumIdleri: tekrarsız; kuru\'da OSM\'siz id yok', () => {
+    expect(ilKonumIdleri({ kimlikIdler: ['a', 'b', 'a'], googleIdler: ['c'], kuru: false })).toEqual(['a', 'b', 'c']);
+    expect(ilKonumIdleri({ kimlikIdler: ['a', 'b'], googleIdler: ['c'], kuru: true })).toEqual(['a', 'b']);
   });
 });
 
 describe('#1442 KK-ek1 kapı 2: şüpheli satır varsa liste yüklenmez', () => {
-  it('şüpheli satır yoksa kapı açık (null)', () => {
-    const g = new Map([
-      ['ChIJ_kimlik_1', kuzey(OSM, 10)],
-      ['ChIJ_kimlik_2', kuzey(OSM, IL_KIMLIK_M - 1)],
-    ]);
-    expect(ilKimlikKapisi(ilKimlikDenetle(veri, osmKonumlari, g))).toBeNull();
+  it.each([true, false])('kuru=%s: Google konumu ~395 m uzak satır listeyi durdurur; logda yalnız kod, place_id, ~metre', async (kuru) => {
+    const d = sahte({ google: supheli });
+    await expect(calistir(d, kuru)).rejects.toThrow(IlKapiHatasi);
+    const hata = d.loglar.find((l) => l.tur === 'error');
+    expect(hata.satirlar).toEqual([`o2: kimlik şüpheli, Google konumu OSM'den ~400 m uzak (en çok ${IL_KIMLIK_M} m; ChIJ_kimlik_2)`]);
   });
 
-  it('tek şüpheli satır bütün listeyi durdurur; iletide yalnız sayı ve eşik', () => {
-    const g = new Map([
-      ['ChIJ_kimlik_1', kuzey(OSM, 10)],
-      ['ChIJ_kimlik_2', kuzey(OSM, 400)],
-    ]);
-    const ileti = ilKimlikKapisi(ilKimlikDenetle(veri, osmKonumlari, g));
-    expect(ileti).toEqual(expect.stringContaining('1 satırda kimlik şüpheli'));
-    expect(ileti).toEqual(expect.stringContaining('yüklenmedi'));
-    expect(ileti).not.toMatch(/Uzak Bina|ChIJ_|\d+[.,]\d{3,}/);
+  it('eşik: 149 m geçer, 151 m düşer', async () => {
+    await expect(calistir(sahte({ google: { ...temiz, ChIJ_kimlik_2: kuzey(OSM, 149) } }), true)).resolves.toBeDefined();
+    await expect(calistir(sahte({ google: { ...temiz, ChIJ_kimlik_2: kuzey(OSM, 151) } }), true)).rejects.toThrow(/1 satırda kimlik şüpheli/);
   });
 
-  it('Google konumu gelmeyen satır (uyarı) kapıyı kapatmaz', () => {
-    expect(ilKimlikKapisi(ilKimlikDenetle(veri, osmKonumlari, new Map()))).toBeNull();
+  it('durma iletisinde ad, place_id ve koordinat yok', async () => {
+    const e = await calistir(sahte({ google: supheli }), false).catch((x) => x);
+    expect(e).toBeInstanceOf(IlKapiHatasi);
+    expect(e.message).toEqual(expect.stringContaining('yüklenmedi'));
+    expect(e.message).not.toMatch(/Uzak Bina|ChIJ_|\d+[.,]\d{3,}/);
+  });
+
+  it('Google konumu gelmeyen satır uyarıdır, kapıyı kapatmaz', async () => {
+    const d = sahte({ google: { ChIJ_kimlik_1: kuzey(OSM, 10) } });
+    const r = await calistir(d, false);
+    expect(r.kimlik.denetlenen).toBe(1);
+    expect(r.kimlikUyarilari).toEqual(['o2: Google konumu gelmedi; kimlik denetlenmedi (ChIJ_kimlik_2)']);
+    expect(r.googleHata).toBe(1); // OSM'siz satırın konumu da gelmedi
+  });
+
+  it('ilKimlikKapisi: şüphesiz sonuç null', () => {
+    expect(ilKimlikKapisi(ilKimlikDenetle(veri, osmKonumlari(), new Map()))).toBeNull();
+  });
+
+  it('loglarda ad ve koordinat yok (ad içeren satırlar süzülür)', async () => {
+    const d = sahte({ google: supheli });
+    await calistir(d, true).catch(() => {});
+    const metin = JSON.stringify(d.loglar);
+    expect(metin).not.toMatch(/Eski Çarşı|Uzak Bina|OSMsiz Lokanta|\d+[.,]\d{3,}/);
   });
 });
 
-// hat.mjs ağ ve secret ister; jest'te çalıştırılmaz. İki kapının hat'ta kullanıldığı kaynaktan denetlenir: çağrı silinir ya da
-// sonucu yok sayılırsa (ör. kuru'ya sabit `false`, durma iletisi atılmazsa) bu test düşer.
-describe('#1442 KK-ek1: kapılar hat.mjs ilYukle\'de bağlı', () => {
-  const kaynak = readFileSync(path.join(__dirname, '..', 'hat.mjs'), 'utf8');
-  const ilYukle = kaynak.slice(kaynak.indexOf('async function ilYukle('), kaynak.indexOf('async function yetimleriSil('));
-
-  it('Google\'a sorulan id\'ler kapı 1\'den, gerçek KURU ile', () => {
-    expect(ilYukle).toMatch(/const istenen = ilKonumIdleri\(\{ kimlikIdler, googleIdler, kuru: KURU \}\);/);
-    expect(ilYukle).toMatch(/if \(istenen\.length\) \{/);
+describe('#1442 KK3a: yayındaki liste', () => {
+  it('kuru=true: yalnız kimlik denetimi çalışır (Google\'a kimlik id\'leri gider, yazılacak konum yok)', async () => {
+    const d = sahte({ yayinda: true, google: temiz });
+    const r = await calistir(d, true);
+    expect(r.yalnizKimlik).toBe(true);
+    expect(sorulan(d)).toEqual(['ChIJ_kimlik_1', 'ChIJ_kimlik_2']);
+    expect(r.kimlik.denetlenen).toBe(2);
+    expect(r.googleKonumlari.size).toBe(0);
   });
 
-  it('kapı 2 kapalıysa yüklemeden önce durur', () => {
-    const kapi = ilYukle.search(/const kimlikDurma = ilKimlikKapisi\(kimlik\);\s*if \(kimlikDurma\) \{[^;]*;\s*throw new HatHatasi\(kimlikDurma\);\s*\}/);
-    expect(kapi).toBeGreaterThan(-1);
-    expect(kapi).toBeLessThan(ilYukle.indexOf('icerik_il_taslak_yukle'));
+  it('kuru=true: şüpheli satır yayındaki listede de raporlanır', async () => {
+    const d = sahte({ yayinda: true, google: supheli });
+    await expect(calistir(d, true)).rejects.toThrow(/1 satırda kimlik şüpheli/);
+    expect(d.loglar.find((l) => l.tur === 'error').satirlar[0]).toMatch(/^o2: .*~400 m/);
+  });
+
+  it('kuru=false: bugünkü gibi Google\'dan önce reddedilir', async () => {
+    const d = sahte({ yayinda: true, google: temiz });
+    await expect(calistir(d, false)).rejects.toThrow("il listesi yayında (deneme); yüklenmez, Google'a gidilmedi (3 istek atılmadı)");
+    expect(d.cagrilar).toHaveLength(0);
+  });
+
+  it('#974 migration\'ı yoksa kuru dahil Google\'a gidilmez', async () => {
+    const d = sahte({ kaynak: false, google: temiz });
+    await expect(calistir(d, true)).rejects.toThrow(/migration'ı yok/);
+    expect(d.cagrilar).toHaveLength(0);
   });
 });
