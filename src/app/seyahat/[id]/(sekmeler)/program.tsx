@@ -974,7 +974,7 @@ function ProgramSekmesi({
     setUzunBasilan(m);
   };
   const listedenSil = async (m: Mekan) => {
-    const onay = await onayIste(t('program.listedenSil'), t('program.listedenSilMetin', { ad: yerler.data?.[m.place_id]?.ad ?? '…' }), t('program.listedenSil'), t('genel.vazgec'));
+    const onay = await onayIste(t('program.listedenSil'), t('program.listedenSilMetin', { ad: bilinen.icerikAdi(m.place_id) ?? yerler.data?.[m.place_id]?.ad ?? '…' }), t('program.listedenSil'), t('genel.vazgec'));
     if (!onay) return;
     if (seciliMekanId === m.id) setSeciliMekanId(null);
     guvenli(() => mekanSil.mutateAsync(m.id));
@@ -2226,7 +2226,7 @@ function ProgramSekmesi({
       <SecimMenusu acik={!!menuDurak} baslik={menuDurak ? adi(menuDurak.id) : undefined} secenekler={menuSecenekleri} onKapat={() => setMenuDurak(null)} />
       <SecimMenusu
         acik={!!uzunBasilan}
-        baslik={uzunBasilan ? (yerler.data?.[uzunBasilan.place_id]?.ad ?? undefined) : undefined}
+        baslik={uzunBasilan ? (bilinen.icerikAdi(uzunBasilan.place_id) ?? yerler.data?.[uzunBasilan.place_id]?.ad ?? undefined) : undefined}
         secenekler={uzunBasMenusu}
         onKapat={() => setUzunBasilan(null)}
       />
@@ -2294,7 +2294,7 @@ function ProgramSekmesi({
         <PuanSayfasi
           key={puanDurak.id}
           acik
-          ad={yerler.data?.[puanMekan.place_id]?.ad ?? '…'}
+          ad={bilinen.icerikAdi(puanMekan.place_id) ?? yerler.data?.[puanMekan.place_id]?.ad ?? '…'}
           placeId={puanMekan.place_id}
           foto={puanFoto.data?.foto_uri}
           bas={dakikaSaat(puanSatir.varisDk)}
