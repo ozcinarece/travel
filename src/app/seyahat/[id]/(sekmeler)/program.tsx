@@ -15,7 +15,8 @@ import type { HaritaOdagi, HaritaSigdirma, Konum } from '@/components/harita/tip
 import { BacakSecici, BacakSegmenti, SECICI_GENISLIK } from '@/components/program/BacakSecici';
 import { DurakKartlari } from '@/components/program/DurakKartlari';
 import { GEZI_KARTI_TAHMINI, GeziKarti, geziKartiAltBoslugu, KONUMUM_BEKLEME_MS, KonumumDugmesi, konumumPanelUstuAlt, PanelUstuKonumum } from '@/components/program/GeziKarti';
-import { GunKartlari, gunEtiketKisa, gunEtiketUzun, gunHucresi } from '@/components/program/GunKartlari';
+import { GunBasligi } from '@/components/program/GunBasligi';
+import { GunKartlari, gunEtiketKisa, gunHucresi } from '@/components/program/GunKartlari';
 import { GunOteliSayfasi } from '@/components/program/GunOteliSayfasi';
 import { HaritaUyariSatiri } from '@/components/program/HaritaUyariSatiri';
 import { OtelSayfasi, OtelSeridi } from '@/components/program/OtelSayfasi';
@@ -1392,7 +1393,7 @@ function ProgramSekmesi({
   );
 
   // #55 §B7 → #140 (kanvas 11): alt sayfa üst şeridi. Katlı: ilerleme çizgisi + "Sırayı gör ve düzenle ˄". Açık: gün karesi
-  // (gün rengi) · "Cuma, 16 Ekim" · "09:45 – 13:00 · 3 durak · 26 dk yol" · ··· · [Haritaya dön] + "Kaydedildi ✓".
+  // (gün rengi) · "Cmt 26 Aralık" (#1439) · "09:45 – 13:00 · 3 durak · 26 dk yol" · ··· · [Haritaya dön] + "Kaydedildi ✓".
   const yolDk = prog ? prog.canli.satirlar.reduce((t0, x) => t0 + (x.yuruyus ? yuruyusDk(x.yuruyus) : 0), 0) + (prog.canli.oteleDonus ? yuruyusDk(prog.canli.oteleDonus) : 0) : 0;
   const listeOzeti =
     prog && prog.canli.toplam > 0
@@ -1400,6 +1401,11 @@ function ProgramSekmesi({
         ? t('program.liste.ozetHesaplaniyor', { bas: dakikaSaat(prog.canli.baslangicDk), n: prog.canli.toplam })
         : t('program.liste.ozet', { bas: dakikaSaat(prog.canli.baslangicDk), bit: dakikaSaat(prog.canli.bitisDk), n: prog.canli.toplam, yol: yolDk })
       : t('program.liste.ozetBos');
+  // #1439 KK3: tam alt satır sığmazsa "· {yol} dk yol" düşer (saat aralığı ve durak sayısı kalır).
+  const listeOzetiKisa =
+    prog && prog.canli.toplam > 0 && !bitisBekleniyor
+      ? t('program.liste.ozetKisa', { bas: dakikaSaat(prog.canli.baslangicDk), bit: dakikaSaat(prog.canli.bitisDk), n: prog.canli.toplam })
+      : null;
   const ustSerit = (
     <View style={s.serit}>
       <Pressable
@@ -1429,14 +1435,7 @@ function ProgramSekmesi({
               <Text style={[s.gunKareMetin, { color: renk.zemin }]}>{gun.index}</Text>
             </View>
           ) : null}
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.listeGun} numberOfLines={1}>
-              {gun ? gunEtiketUzun(gun) : ''}
-            </Text>
-            <Text style={s.listeOzet} numberOfLines={1}>
-              {listeOzeti}
-            </Text>
-          </View>
+          <GunBasligi gun={gun} ozet={listeOzeti} ozetKisa={listeOzetiKisa} />
           <Pressable accessibilityRole="button" accessibilityLabel={t('program.diger')} onPress={() => setListeMenuAcik(true)} style={s.ikonDugme}>
             <Ikon ad="daha" boyut={20} renk={renk.ana} kalinlik={2.4} />
           </Pressable>
@@ -2433,8 +2432,6 @@ const s = StyleSheet.create({
   listeBaslik: { minHeight: LISTE_BASLIK_YUKSEKLIK, flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: LISTE_BASLIK_UST_BOSLUK, paddingBottom: 4 },
   gunKare: { width: 40, height: 40, borderRadius: kose.alan, alignItems: 'center', justifyContent: 'center' },
   gunKareMetin: { ...baslikStili(16) },
-  listeGun: { ...baslikStili(19), color: renk.metin },
-  listeOzet: { fontFamily: yazi.normal, fontSize: 13, color: renk.ikincil },
   // #562 KK3 (kanvas 11): 44 pt dokunma alanı ve hizası `haritayaDonYerlesimi`'nde. "Kaydedildi" varken hap üstte:
   // 2 + 40 + 13 = 55 ≤ 58, başlık satırından taşmaz; yokken hap ortalı.
   haritayaDon: { height: HARITAYA_DON_HAP, paddingHorizontal: 12, borderRadius: kose.alan, backgroundColor: renk.yuzey, justifyContent: 'center' },

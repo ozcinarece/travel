@@ -968,6 +968,7 @@
       "haritayaDon": "Haritaya dön",
       "kaydedildi": "Kaydedildi ✓",
       "ozet": "{bas} – {bit} · {n} durak · {yol} dk yol",
+      "ozetKisa": "{bas} – {bit} · {n} durak",
       "ozetHesaplaniyor": "{bas} – hesaplanıyor… · {n} durak",
       "ozetBos": "Bu güne henüz durak eklenmedi",
       "satirAlt": "{kategori} · {sure} · {saat} kadar",
