@@ -729,8 +729,9 @@ export function bolgeKadrajYanPayi(pinler: readonly Pick<HaritaPini, 'v40Bicim'>
  * KK8 · KK8b (kanvas `Harita_v40_BolgeSecici`, not `nHarita40b`): bölge seçicinin satırları — bugünkü bölge haplarıyla aynı kaynak
  * (`bolgeHapSatiri`, #1049): sayılar hapınkiyle aynı. İlk satır "Tüm {il}" ("N öneri · N bölge"), sonra bölgeler öneri sayısına
  * göre çoktan aza (eşitlikte hap sırası). Bölgede listede yer varsa "· 2 yer listende" (#1410). "Bu alanda" (elle gezinme) bilgisi satır değil.
+ * #1421 KK1: `etiket` ekran okuyucu metni; görünen `alt`tan bölünerek değil, kendi anahtarından ve sayılardan kurulur.
  */
-export type BolgeSeciciSatiri = { id: string; ad: string; alt: string; noktalar: Konum[] };
+export type BolgeSeciciSatiri = { id: string; ad: string; alt: string; etiket: string; noktalar: Konum[] };
 
 export function bolgeSeciciSatirlari(p: {
   haplar: readonly { id: string; sayi: number; noktalar: Konum[] }[];
@@ -741,8 +742,15 @@ export function bolgeSeciciSatirlari(p: {
   const adlar = new Map(p.bolgeler.map((b) => [b.id, b] as const));
   const bolgeHaplari = p.haplar.filter((h) => adlar.has(h.id));
   const tumHap = p.haplar.find((h) => h.id === 'tum');
+  const tumAdi = t('kesfet.v40.secici.tum', { il: p.ilAdi });
   const tum = tumHap
-    ? { id: 'tum', ad: t('kesfet.v40.secici.tum', { il: p.ilAdi }), alt: t('kesfet.v40.secici.tumAlt', { n: tumHap.sayi, b: bolgeHaplari.length }), noktalar: tumHap.noktalar }
+    ? {
+        id: 'tum',
+        ad: tumAdi,
+        alt: t('kesfet.v40.secici.tumAlt', { n: tumHap.sayi, b: bolgeHaplari.length }),
+        etiket: t('kesfet.v40.secici.tumEtiket', { ad: tumAdi, n: tumHap.sayi, b: bolgeHaplari.length }),
+        noktalar: tumHap.noktalar,
+      }
     : null;
   const bolgeler = bolgeHaplari
     .map((h, i) => ({ h, i }))
@@ -753,7 +761,10 @@ export function bolgeSeciciSatirlari(p: {
       // #1416 KK3: `{n}` listedeki yer sayısı; `{oneri}` "N öneri" (`bolgeAlt`).
       const oneri = t('kesfet.v40.secici.bolgeAlt', { n: h.sayi });
       const alt = listedeki > 0 ? t('kesfet.v40.secici.bolgeAltListede', { oneri, n: listedeki }) : oneri;
-      return { id: h.id, ad: v40BolgeAdi(b.ad, p.ilAdi), alt, noktalar: h.noktalar };
+      const ad = v40BolgeAdi(b.ad, p.ilAdi);
+      const etiket =
+        listedeki > 0 ? t('kesfet.v40.secici.bolgeEtiketListede', { ad, n: h.sayi, listede: listedeki }) : t('kesfet.v40.secici.bolgeEtiket', { ad, n: h.sayi });
+      return { id: h.id, ad, alt, etiket, noktalar: h.noktalar };
     });
   return { tum, bolgeler };
 }

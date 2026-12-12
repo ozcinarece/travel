@@ -159,7 +159,7 @@ function Satir({ satir, secili, onPress, tum = false, cizgi = false }: { satir: 
     <Pressable
       testID={`v40-secici-${satir.id}`}
       accessibilityRole="button"
-      accessibilityLabel={`${satir.ad}, ${satir.alt.split(' · ').join(', ')}`}
+      accessibilityLabel={satir.etiket}
       accessibilityState={{ selected: secili }}
       onPress={onPress}
       style={({ pressed }) => [s.satir, cizgi && s.satirCizgi, pressed && { opacity: 0.85 }]}>

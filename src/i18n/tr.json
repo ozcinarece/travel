@@ -725,7 +725,10 @@
         "merkez": "{il} Merkez",
         "tumAlt": "{n} öneri · {b} bölge",
         "bolgeAlt": "{n} öneri",
-        "bolgeAltListede": "{oneri} · {n} yer listende"
+        "bolgeAltListede": "{oneri} · {n} yer listende",
+        "tumEtiket": "{ad}, {n} öneri, {b} bölge",
+        "bolgeEtiket": "{ad}, {n} öneri",
+        "bolgeEtiketListede": "{ad}, {n} öneri, {listede} yer listende"
       },
       "baslik": {
         "kategori": "{kategori} · {n} öneri",
