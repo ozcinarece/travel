@@ -318,3 +318,40 @@ describe('osm aday listesi: adla yol araması (#1073 KK5)', () => {
     for (const ad of ['a', '.*', ' ', 'x'.repeat(61), 42, {}]) expect(() => overpassSorgusu(merkez, 3000, { ad })).toThrow(RangeError);
   });
 });
+
+describe('osm aday listesi: adla bulunan yaya yolu ve NFD ad (#1470)', () => {
+  const yaya = (id, name) => ({
+    type: 'way',
+    id,
+    bounds: { minlat: 40.46, minlon: 31.2, maxlat: 40.461, maxlon: 31.202 },
+    geometry: [{ lat: 40.46, lon: 31.2 }, { lat: 40.46, lon: 31.202 }],
+    tags: { name, highway: 'pedestrian' },
+  });
+
+  it('KK2: ad: "Arasta" → yaya yolu "Arasta" açıkça kategori carsi alır; adı eşleşmeyen yaya yolu almaz', () => {
+    const veri = { elements: [yaya(41, 'Arasta'), yaya(45, 'Bedesten Önü')] };
+    const adaylar = adaylariAyikla(veri, { ad: 'Arasta' });
+    expect(adaylar.map((a) => [a.osm, a.kategori])).toEqual([
+      ['way/41', 'carsi'],
+      ['way/45', undefined],
+    ]);
+  });
+
+  it('KK2: ad yokken yaya yolu kategori almaz (çarşı sayısı yine dolaylı)', () => {
+    const [a] = adaylariAyikla({ elements: [yaya(41, 'Arasta')] });
+    expect(a.kategori).toBeUndefined();
+    expect(carsiAdayi(a)).toBe(true);
+  });
+
+  it('KK3: NFD yazılmış "Çarşı" (C + U+0327) NFC ad ile eşleşir; tersi de', () => {
+    const nfd = 'Çarşı';
+    expect(nfd).not.toBe('Çarşı');
+    expect(nfd.normalize('NFC')).toBe('Çarşı');
+    expect(adEslesir({ name: `${nfd} Sokağı` }, 'Çarşı')).toBe(true);
+    expect(adEslesir({ 'name:tr': nfd }, 'çarşı')).toBe(true);
+    expect(adEslesir({ name: 'Çarşı' }, nfd)).toBe(true);
+    expect(adEslesir({ name: 'Carsi' }, 'Çarşı')).toBe(false);
+    const [a] = adaylariAyikla({ elements: [yaya(46, nfd)] }, { ad: 'Çarşı' });
+    expect(a).toMatchObject({ osm: 'way/46', kategori: 'carsi' });
+  });
+});

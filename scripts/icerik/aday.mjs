@@ -52,7 +52,10 @@ export function adKalibi(ad) {
     .join('');
 }
 
-/** KK5: OSM adı (`name` ya da `name:tr`) `ad`'ı içeriyor mu (katlanmış; harf ve rakam dışı karakter herhangi bir karakter). */
+/**
+ * KK5: OSM adı (`name` ya da `name:tr`) `ad`'ı içeriyor mu (katlanmış; harf ve rakam dışı karakter herhangi bir karakter).
+ * #1470 KK3: iki taraf da `adKatla`'dan geçer, yani OSM adı da karşılaştırmadan önce NFC'ye çevrilir (NFD "Çarşı" eşleşir).
+ */
 export function adEslesir(etiketler, ad) {
   if (!adGecerli(ad)) return false;
   const kalip = [...adKatla(ad.trim())].map((c) => (HARF_RAKAM.test(c) ? c : '.')).join('');
@@ -61,8 +64,8 @@ export function adEslesir(etiketler, ad) {
 }
 
 /**
- * KK5: `osm` özetindeki "adla bulunan yol" sayısı: adı `ad`'ı içeren her yol (yaya yolu da; o KK1 çıktısından gelir ve
- * `kategori` almaz, ama aranan yer odur).
+ * KK5: `osm` özetindeki "adla bulunan yol" sayısı: adı `ad`'ı içeren her yol (yaya yolu da; o KK1 çıktısından gelir,
+ * #1470 KK2'den beri o da `kategori: 'carsi'` alır).
  */
 export const adlaBulunanYol = (a, ad) => typeof a?.etiketler?.highway === 'string' && adEslesir(a.etiketler, ad);
 
@@ -141,7 +144,8 @@ export function adaylariAyikla(veri, { ad } = {}) {
         lat: orta?.lat ?? konum?.lat,
         lng: orta?.lng ?? konum?.lng,
         ...(konum?.sinir ? { sinir: konum.sinir } : {}),
-        ...(adYolu(e) ? { kategori: 'carsi' } : {}),
+        // #1470 KK2: adı `ad` ile eşleşen yaya yolu da açıkça `carsi` (adla bulunan öteki yollar gibi).
+        ...(adYolu(e) || (e.tags?.highway === 'pedestrian' && adEslesir(e.tags, ad)) ? { kategori: 'carsi' } : {}),
         etiketler,
       };
     })
