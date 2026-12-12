@@ -251,7 +251,9 @@ export function v40Ekrani(bolge: Pick<HaritaBolgesi, 'merkez' | 'lngDelta'> | nu
  *   taşmaz. Öneri: sağa sığmayan ad sola döner, sola da sığmazsa yer noktaya iner. Otel / listende (hiç nokta olmaz): ekrana
  *   sığan yan seçilir. Dairesi ekranın dışındaki pin (kaydırınca girecek) eski kurala göre. Verilmezse kenar bilinmez.
  */
-export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | null; uzak: boolean; seciliId?: string | null; ekran?: V40Ekran | null }): HaritaPini[] {
+export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | null; uzak: boolean; seciliId?: string | null; ekran?: V40Ekran | null; fontScale?: number }): HaritaPini[] {
+  // #1469 KK2: sistem yazı büyütmesi; bölge adının kutusu çizilen yazıyla birlikte büyür.
+  const fontScale = o.fontScale ?? 1;
   const seciliId = o.seciliId ?? null;
   const v40 = o.pinler.filter((p) => p.tur === 'v40');
   if (v40.length === 0) return [...o.pinler];
@@ -313,10 +315,10 @@ export function v40Yerlesim(o: { pinler: readonly HaritaPini[]; olcek: number | 
     }
     if (p.v40Bicim === 'bolgeAdi') {
       // Bölgenin ortası çoğu zaman kendi yerlerinin üstünde: önce ortası, sonra biraz yukarısı / aşağısı (yazı bir yere binmesin).
-      const dy = BOLGE_ADI_KAYMALARI.find((d) => bos(v40GovdeKutusu(p, n.x, n.y + d), p.id));
+      const dy = BOLGE_ADI_KAYMALARI.find((d) => bos(v40GovdeKutusu(p, n.x, n.y + d, fontScale), p.id));
       if (dy === undefined) sonuc.set(p.id, null);
       else {
-        koy(v40GovdeKutusu(p, n.x, n.y + dy));
+        koy(v40GovdeKutusu(p, n.x, n.y + dy, fontScale));
         sonuc.set(p.id, dy === 0 ? p : { ...p, konum: { lat: p.konum.lat - dy / pxLat, lng: p.konum.lng } });
       }
       continue;

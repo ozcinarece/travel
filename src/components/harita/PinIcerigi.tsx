@@ -1,4 +1,4 @@
-import { Image, StyleSheet, Text, View, type ImageRequireSource, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View, type ImageRequireSource, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
@@ -558,17 +558,21 @@ function KategoriDairesi({ pin, buyuk = false }: { pin: HaritaPini; buyuk?: bool
  * 16:1; hale zemini açtıkça kontrast 4,5:1'in üstünde kalır.
  */
 export const HALE_KATMANI = 2;
+/** #1469 KK1: web'de (react-native-web) satır kırmayan, taşanı kesmeyen yazı; native'de gerek yok. */
+const WEB_TEK_SATIR = Platform.OS === 'web' ? ({ whiteSpace: 'nowrap', overflow: 'visible' } as unknown as TextStyle) : null;
 function HaleliAd({ testID, kutuStili, metinStili, children, kesme = true }: { testID: string; kutuStili?: StyleProp<ViewStyle>; metinStili: StyleProp<TextStyle>; children: string; kesme?: boolean }) {
   // #1285 KK5b: bölge adı (`kesme={false}`) tek satıra kesilmez; genişliği ölçülen genişlik, sığmayan ad "…" olmaz.
   const satir = kesme ? 1 : undefined;
+  // #1469 KK1: web'de `numberOfLines` olmadan da tek satır (iki kelimeli ad "KARA GÖL" kırılmaz); kesme ve "…" yok.
+  const tekSatir = kesme ? null : WEB_TEK_SATIR;
   return (
     <View style={kutuStili}>
       {Array.from({ length: HALE_KATMANI - 1 }, (_, i) => (
-        <Text key={i} testID={`${testID}-hale`} style={[metinStili, s.haleKopya]} numberOfLines={satir} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+        <Text key={i} testID={`${testID}-hale`} style={[metinStili, tekSatir, s.haleKopya]} numberOfLines={satir} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
           {children}
         </Text>
       ))}
-      <Text testID={testID} style={metinStili} numberOfLines={satir}>
+      <Text testID={testID} style={[metinStili, tekSatir]} numberOfLines={satir}>
         {children}
       </Text>
     </View>

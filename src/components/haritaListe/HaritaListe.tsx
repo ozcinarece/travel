@@ -578,10 +578,14 @@ export function HaritaListe(p: Props) {
   const yerlesimGirdisi = useMemo(() => (digerPinleri.length ? [...tumPinler, ...digerPinleri] : tumPinler), [tumPinler, digerPinleri]);
   // #1323: ekranın kenarı (görünen alan + haritanın eni): kenardaki ad ekrandan taşmaz (sola döner ya da noktaya iner). Kenar her
   // kaydırmada değişir; yerleşimi değişmeyen pin aynı nesne kalır (`useKararliPinler`), işaretçiler yeniden kurulmaz (#965).
+  // #1469 KK2: sistem yazı büyütmesi (`fontScale`) bölge adının çakışma kutusuna girer (çizilen ad da onunla büyür).
   const [kapEn, setKapEn] = useState(0);
   const ekranKenari = useMemo(() => v40Ekrani(bolge, kapEn || pencere.width), [bolge, kapEn, pencere.width]);
   const yerlesim = useKararliPinler(
-    useMemo(() => v40Yerlesim({ pinler: yerlesimGirdisi, olcek, uzak: v40Uzak, seciliId, ekran: ekranKenari }), [yerlesimGirdisi, olcek, v40Uzak, seciliId, ekranKenari]),
+    useMemo(
+      () => v40Yerlesim({ pinler: yerlesimGirdisi, olcek, uzak: v40Uzak, seciliId, ekran: ekranKenari, fontScale: pencere.fontScale }),
+      [yerlesimGirdisi, olcek, v40Uzak, seciliId, ekranKenari, pencere.fontScale],
+    ),
   );
   // #1332 KK3: gri kipe giriş / çıkış kısa solmayla (hareketi azaltta anında); çıkışta zemin solma bitince açılır.
   const griGecisi = useGriGecisi(griKip, yerlesim);

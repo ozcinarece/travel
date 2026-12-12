@@ -4,7 +4,7 @@
 // - 14 pt'de de sığmayan kelime varsa başlık ondan önceki kelime sınırında "…" ile biter (KK2).
 // Ölçü fontun harf genişlik tablosundan; iOS, Android ve web'de aynı sonuç (KK1). Sistem yazı büyütmesi (`fontScale`)
 // ölçüye girer ama başlığın kendi sınırında (`rafBasligiYaziCarpani`) durur; başlık `Text`'i de aynı sınırla büyür (#1465).
-import { ekstraGenislik } from './figtreeEkstraGenislik';
+import { ekstraGenislik } from '@/lib/figtreeEkstraGenislik';
 
 /** 150 pt kart − 2 × 12 pt iç boşluk. */
 export const RAF_BASLIK_ALANI = 126;
