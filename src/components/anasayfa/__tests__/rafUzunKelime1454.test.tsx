@@ -84,7 +84,7 @@ describe('#1454 KK2 · KK3 · KK4 kart başlığı', () => {
   it('KK1: sistem yazı büyütmesi ölçüye girer, sınırda (≈1,13×) gerçek başlık kesilmez', () => {
     expect(rafBasligiDuzeni("Safranbolu'nun Konakları", 1).boyut).toBe(16);
     expect(rafBasligiDuzeni("Safranbolu'nun Konakları", 1.13).boyut).toBe(14);
-    expect(rafBasligiDuzeni(GERCEK, rafBasligiYaziCarpani(GERCEK))).toEqual({ metin: GERCEK, boyut: 14, satirYuksekligi: 17 });
+    expect(rafBasligiDuzeni(GERCEK, rafBasligiYaziCarpani(GERCEK))).toMatchObject({ metin: GERCEK, boyut: 14, satirYuksekligi: 17 });
   });
 
   it('#1462: sınırın üstündeki büyütmede ölçü sınırda kalır; başlık Text\'i de sınırla büyür', () => {

@@ -30,29 +30,55 @@ export function rafBasligiYaziCarpani(baslik: string): number {
   return Math.max(1, Math.min(RAF_BASLIK_EN_BUYUK_CARPAN, sigan));
 }
 
-export type RafBasligiDuzeni = { metin: string; boyut: number; satirYuksekligi: number };
+/** #1473: kartın başlık `Text`'i en çok bu kadar satır çizer (`RafV9` `numberOfLines`). */
+export const RAF_BASLIK_SATIR = 3;
+const BOSLUK = ' ';
 
-function duzen(metin: string, boyut: number): RafBasligiDuzeni {
-  // Kanvas: 16/19, 14/17 (oran tam piksele yuvarlanır).
-  return { metin, boyut, satirYuksekligi: Math.round(boyut * SATIR_ORANI) };
+export type RafBasligiDuzeni = { metin: string; boyut: number; satirYuksekligi: number; satirSayisi: number };
+
+/**
+ * #1473: kelimeleri soldan sağa satıra dizer (kelime sığmazsa yeni satır; boşluk satır sonunda sayılmaz).
+ * Tek başına satırdan geniş kelime de kendi satırını alır; onu kesme kuralı `rafBasligiDuzeni`'nde.
+ */
+export function rafBasligiSatirlari(metin: string, pt: number): string[] {
+  const satirlar: string[] = [];
+  for (const k of metin.trim().split(/\s+/).filter(Boolean)) {
+    const son = satirlar.length - 1;
+    if (son >= 0 && ekstraGenislik(satirlar[son] + BOSLUK + k, pt) <= RAF_BASLIK_ALANI) satirlar[son] += BOSLUK + k;
+    else satirlar.push(k);
+  }
+  return satirlar;
 }
 
+function duzen(metin: string, boyut: number, pt: number): RafBasligiDuzeni {
+  // Kanvas: 16/19, 14/17 (oran tam piksele yuvarlanır).
+  return { metin, boyut, satirYuksekligi: Math.round(boyut * SATIR_ORANI), satirSayisi: rafBasligiSatirlari(metin, pt).length };
+}
+
+/**
+ * #1454 · #1473 (kanvas `RafV9_UzunKelime`): her kelime satıra ve başlık 3 satıra sığıyorsa 16 pt; değilse bir kez 14 pt;
+ * 14 pt'de de sığmazsa en çok kelimeyle, kelime sınırında "…" ile biter ("…" son kelimeye yapışık, o da satıra ve 3 satıra sığar).
+ */
 export function rafBasligiDuzeni(baslik: string, fontScale = 1): RafBasligiDuzeni {
   const olcek = Math.min(fontScale, rafBasligiYaziCarpani(baslik));
-  const sigar = (kelime: string, boyut: number) => ekstraGenislik(kelime, boyut * olcek) <= RAF_BASLIK_ALANI;
+  const pt = (boyut: number) => boyut * olcek;
   const kelimeler = baslik.trim().split(/\s+/).filter(Boolean);
-  if (kelimeler.every((k) => sigar(k, RAF_BASLIK_BOYUT))) return duzen(baslik, RAF_BASLIK_BOYUT);
-  const boyut = RAF_BASLIK_KUCUK;
-  if (kelimeler.every((k) => sigar(k, boyut))) return duzen(baslik, boyut);
+  const sigar = (k: readonly string[], boyut: number) =>
+    k.every((w) => ekstraGenislik(w, pt(boyut)) <= RAF_BASLIK_ALANI) && rafBasligiSatirlari(k.join(BOSLUK), pt(boyut)).length <= RAF_BASLIK_SATIR;
 
-  // İlk sığmayan kelimeden önce kes; "…" son kelimeye yapışık, o da satıra sığmalı.
-  const ilkSigmayan = kelimeler.findIndex((k) => !sigar(k, boyut));
-  const kalan = kelimeler.slice(0, ilkSigmayan);
-  while (kalan.length > 0 && !sigar(kalan[kalan.length - 1] + UC_NOKTA, boyut)) kalan.pop();
-  if (kalan.length > 0) return duzen(kalan.join(' ') + UC_NOKTA, boyut);
+  if (sigar(kelimeler, RAF_BASLIK_BOYUT)) return duzen(baslik, RAF_BASLIK_BOYUT, pt(RAF_BASLIK_BOYUT));
+  const boyut = RAF_BASLIK_KUCUK;
+  if (sigar(kelimeler, boyut)) return duzen(baslik, boyut, pt(boyut));
+
+  // Kelime sınırında kes: sığan en uzun baş kısım + "…".
+  for (let n = kelimeler.length - 1; n > 0; n--) {
+    const bas = kelimeler.slice(0, n);
+    bas[n - 1] += UC_NOKTA;
+    if (sigar(bas, boyut)) return duzen(bas.join(BOSLUK), boyut, pt(boyut));
+  }
 
   // İlk kelime tek başına sığmıyor: kelime sınırı yok, sığan harflerde "…".
-  const harfler = Array.from(kelimeler[0]);
-  while (harfler.length > 1 && !sigar(harfler.join('') + UC_NOKTA, boyut)) harfler.pop();
-  return duzen(harfler.join('') + UC_NOKTA, boyut);
+  const harfler = Array.from(kelimeler[0] ?? '');
+  while (harfler.length > 1 && ekstraGenislik(harfler.join('') + UC_NOKTA, pt(boyut)) > RAF_BASLIK_ALANI) harfler.pop();
+  return duzen(harfler.join('') + UC_NOKTA, boyut, pt(boyut));
 }
