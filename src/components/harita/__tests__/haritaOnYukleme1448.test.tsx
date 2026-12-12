@@ -41,8 +41,10 @@ describe('#1448 web Maps JS ön yüklemesi', () => {
     render(<Harita merkez={{ lat: 40.7, lng: 31.6 }} zoom={13} stil="haritadan" />);
     expect(mockYukleyiciler).toHaveLength(2);
     // #1466 KK1: ön yükleme ek olarak hatasını bildirir (`onError`, yükleme ayarı değil).
-    expect(mockYukleyiciler[0]).toEqual({ apiKey: 'test-anahtari', language: 'tr', onError: expect.any(Function) });
-    expect(mockYukleyiciler[1]).toEqual({ apiKey: 'test-anahtari', language: 'tr' });
+    // #1478 KK1: ikisinde de aynı sabit kütüphane listesi (aynı dizi); #1478 KK3: harita sonradan gelen yüklemeyi dinler (`onLoad`).
+    expect(mockYukleyiciler[0]).toEqual({ apiKey: 'test-anahtari', language: 'tr', libraries: [], onError: expect.any(Function) });
+    expect(mockYukleyiciler[1]).toEqual({ apiKey: 'test-anahtari', language: 'tr', libraries: [], onLoad: expect.any(Function) });
+    expect(mockYukleyiciler[1].libraries).toBe(mockYukleyiciler[0].libraries);
   });
 });
 

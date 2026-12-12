@@ -1,0 +1,224 @@
+// #1442 KK3d: yayındaki il listesinde kimlik düzeltmesi (`ilKimlikYaz.mjs`). Bağımlılıklar (DB okuma, yazan çağrı, Google,
+// log) sahtedir. KK3d-3: dar yazım yalnız place_id yazar (BO alanları girdiye girmez), kuru çalıştırma yazan çağrıyı hiç
+// yapmaz, fark satırı `oN · eski → yeni/null`. KK3d-1: yeniden bulma 100 m kuralı, `koru`, satır başına en çok 1 konum isteği.
+import { IlKapiHatasi } from '../il.mjs';
+import {
+  IL_YENIDEN_BUL_M,
+  bulIstegiHatasi,
+  darYazimCagrisi,
+  darYazimFarki,
+  darYazimOkumaSql,
+  farkSatiri,
+  ilDarYazimAdimi,
+  ilKimlikYenidenBul,
+} from '../ilKimlikYaz.mjs';
+
+const METRE_DERECE = (6371000 * Math.PI) / 180;
+const OSM = { lat: 40.7356123, lng: 31.6061456 };
+const kuzey = (p, m) => ({ lat: p.lat + m / METRE_DERECE, lng: p.lng });
+
+const BO_ALANLARI = ['ad', 'kategori', 'amaclar', 'neden', 'gorunur', 'sira', 'ilce', 'merkeze_km', 'lat', 'lng', 'google_fetched_at'];
+
+const veri = {
+  il: 'Deneme',
+  slug: 'deneme',
+  oneriler: [
+    { sira: 1, ad: 'Büyük Göl', kategori: 'doga', amaclar: ['doga'], neden: 'Göl kıyısı', osm: 'node/1', place_id: 'ChIJ_yeni_00001' },
+    { sira: 2, ad: 'Seyir Tepesi', kategori: 'manzara', neden: 'Manzara', osm: 'node/2', place_id: null },
+    { sira: 3, ad: 'Eski Türbe', kategori: 'tarih', neden: 'Türbe', osm: 'way/3', place_id: 'ChIJ_ayni_00003', gorunur: false },
+    { sira: 4, ad: 'OSMsiz Çarşı', kategori: 'carsi', neden: 'Çarşı', place_id: null, gorunur: false },
+  ],
+};
+const db = [
+  { osm: 'node/1', place_id: 'ChIJ_eski_00001' },
+  { osm: 'node/2', place_id: 'ChIJ_eski_00002' },
+  { osm: 'way/3', place_id: 'ChIJ_ayni_00003' },
+];
+
+function sahte({ yayinda = true, satirlar = db } = {}) {
+  const yazilan = [];
+  const loglar = [];
+  return {
+    yazilan,
+    loglar,
+    oku: async () => ({ yayinda, satirlar }),
+    yaz: async (farklar) => {
+      yazilan.push(farklar);
+      return { yazilan: farklar.length };
+    },
+    bildir: (tur, baslik, s) => loglar.push({ tur, baslik, satirlar: s }),
+  };
+}
+
+describe('#1442 KK3d-3 dar yazım: fark biçimi', () => {
+  it('fark satırı `oN · eski → yeni` ve `→ null`; ad ve koordinat yok', () => {
+    expect(farkSatiri({ kod: 'o1', eski: 'ChIJ_eski_00001', yeni: 'ChIJ_yeni_00001' })).toBe('o1 · ChIJ_eski_00001 → ChIJ_yeni_00001');
+    expect(farkSatiri({ kod: 'o2', eski: 'ChIJ_eski_00002', yeni: null })).toBe('o2 · ChIJ_eski_00002 → null');
+    expect(farkSatiri({ kod: 'o9', eski: null, yeni: 'ChIJ_yeni_00009' })).toBe('o9 · null → ChIJ_yeni_00009');
+  });
+
+  it('farklar OSM kimliğiyle eşlenir; aynı id ve OSM\'siz satır farka girmez', () => {
+    const { farklar, uyarilar, osmsuz } = darYazimFarki(veri, db);
+    expect(farklar).toEqual([
+      { kod: 'o1', osm: 'node/1', eski: 'ChIJ_eski_00001', yeni: 'ChIJ_yeni_00001' },
+      { kod: 'o2', osm: 'node/2', eski: 'ChIJ_eski_00002', yeni: null },
+    ]);
+    expect(uyarilar).toEqual([]);
+    expect(osmsuz).toBe(1);
+  });
+
+  it('BO sırayı değiştirse de (DB sırası farklı) eşleme OSM kimliğiyle; listede olmayan ya da iki kez geçen OSM kimliğine dokunulmaz', () => {
+    const { farklar, uyarilar } = darYazimFarki(veri, [db[2], { osm: 'node/2', place_id: 'a' }, { osm: 'node/2', place_id: 'b' }]);
+    expect(farklar).toEqual([]);
+    expect(uyarilar).toEqual(['o1: node/1 yayındaki listede yok; dokunulmadı', 'o2: node/2 yayındaki listede birden çok satırda; dokunulmadı']);
+  });
+
+  it('okuma sorgusu yalnız osm ve place_id okur; BO alanları okunmaz', () => {
+    const q = darYazimOkumaSql('bolu');
+    expect(q).toContain("jsonb_build_object('osm', osm, 'place_id', place_id)");
+    for (const a of ['ad', 'neden', 'gorunur', 'kategori', 'amaclar', 'lat', 'lng']) expect(q).not.toMatch(new RegExp(`'${a}'|\\b${a},`));
+    expect(() => darYazimOkumaSql("bolu'; drop")).toThrow();
+  });
+});
+
+describe('#1442 KK3d-3 dar yazım: BO alanlarına dokunmaz', () => {
+  it('yazan çağrının girdisinde yalnız osm, eski, yeni var (dosyada ad, neden, gorunur farklı olsa da)', async () => {
+    const d = sahte();
+    await ilDarYazimAdimi({ veri, kuru: false, oku: d.oku, yaz: d.yaz, bildir: d.bildir });
+    expect(d.yazilan).toHaveLength(1);
+    for (const f of d.yazilan[0]) for (const a of BO_ALANLARI) expect(f).not.toHaveProperty(a);
+    const cagri = darYazimCagrisi('deneme', d.yazilan[0]);
+    const girdi = JSON.parse(/(\[.*\])/.exec(cagri)[1]);
+    expect(girdi).toEqual([
+      { osm: 'node/1', eski: 'ChIJ_eski_00001', yeni: 'ChIJ_yeni_00001' },
+      { osm: 'node/2', eski: 'ChIJ_eski_00002', yeni: null },
+    ]);
+    for (const a of BO_ALANLARI) expect(cagri).not.toContain(`"${a}"`);
+    expect(cagri).toMatch(/^public\.icerik_il_place_id_yaz\('deneme', \$i[a-z0-9]+\$\[/);
+  });
+
+  it('gerçek yazım farkları yazar, satırlarda fark listesi', async () => {
+    const d = sahte();
+    const r = await ilDarYazimAdimi({ veri, kuru: false, oku: d.oku, yaz: d.yaz, bildir: d.bildir });
+    expect(r.yazildi).toBe(true);
+    expect(r.satir).toEqual(expect.arrayContaining(['o1 · ChIJ_eski_00001 → ChIJ_yeni_00001', 'o2 · ChIJ_eski_00002 → null']));
+  });
+});
+
+describe('#1442 KK3d-3 dar yazım: kuru çalıştırma yazmaz', () => {
+  it('kuru=true: yazan çağrı HİÇ yapılmaz; fark listesi basılır', async () => {
+    const d = sahte();
+    const r = await ilDarYazimAdimi({ veri, kuru: true, oku: d.oku, yaz: d.yaz, bildir: d.bildir });
+    expect(d.yazilan).toHaveLength(0);
+    expect(r.yazildi).toBe(false);
+    const notice = d.loglar.find((l) => l.tur === 'notice');
+    expect(notice.satirlar[0]).toBe('KURU: il deneme · hiçbir şey yazılmadı');
+    expect(notice.satirlar.slice(2)).toEqual(['o1 · ChIJ_eski_00001 → ChIJ_yeni_00001', 'o2 · ChIJ_eski_00002 → null']);
+    // Log herkese açık: ad yok.
+    for (const s of d.loglar.flatMap((l) => l.satirlar)) for (const o of veri.oneriler) expect(s).not.toContain(o.ad);
+  });
+
+  it('fark yoksa gerçek çalıştırmada da yazılmaz (KK3d-5: yazımdan sonra kuru → 0 fark)', async () => {
+    const d = sahte({ satirlar: [{ osm: 'node/1', place_id: 'ChIJ_yeni_00001' }, { osm: 'node/2', place_id: null }, db[2]] });
+    const r = await ilDarYazimAdimi({ veri, kuru: false, oku: d.oku, yaz: d.yaz, bildir: d.bildir });
+    expect(d.yazilan).toHaveLength(0);
+    expect(r.farklar).toEqual([]);
+  });
+
+  it('liste yayında değilse ya da yoksa durur, yazmaz', async () => {
+    for (const yayinda of [false, null]) {
+      const d = sahte({ yayinda });
+      await expect(ilDarYazimAdimi({ veri, kuru: false, oku: d.oku, yaz: d.yaz, bildir: d.bildir })).rejects.toBeInstanceOf(IlKapiHatasi);
+      expect(d.yazilan).toHaveLength(0);
+    }
+  });
+
+  it('yazan çağrı eksik satır yazarsa hata', async () => {
+    const d = sahte();
+    await expect(ilDarYazimAdimi({ veri, kuru: false, oku: d.oku, yaz: async () => ({ yazilan: 1 }), bildir: d.bildir })).rejects.toThrow('beklenmedik');
+  });
+});
+
+describe('#1442 KK3d-1 yeniden bulma', () => {
+  const bulVeri = {
+    il: 'Deneme',
+    slug: 'deneme',
+    oneriler: [
+      { sira: 1, ad: 'Büyük Göl', osm: 'node/1', place_id: 'ChIJ_eski_00001' },
+      { sira: 2, ad: 'Seyir Tepesi', osm: 'node/2', place_id: 'ChIJ_eski_00002' },
+      { sira: 3, ad: 'Eski Türbe', osm: 'node/3', place_id: 'ChIJ_eski_00003' },
+      { sira: 4, ad: 'Lokanta', osm: 'node/4', place_id: 'ChIJ_eski_00004' },
+      { sira: 5, ad: 'Silinmiş', osm: 'node/5', place_id: 'ChIJ_eski_00005' },
+      { sira: 6, ad: 'Park', osm: 'node/6', place_id: 'ChIJ_eski_00006' },
+    ],
+  };
+  const osmKonumlari = new Map([1, 2, 3, 4, 6].map((n) => [`node/${n}`, OSM]));
+  const kimlik = {
+    'Büyük Göl': ['ChIJ_yeni_00001', 'ChIJ_baska_0001'],
+    'Seyir Tepesi': ['ChIJ_eski_00002', 'ChIJ_uzak_00002'],
+    'Eski Türbe': ['ChIJ_eski_00003'],
+    Lokanta: [],
+    Park: ['ChIJ_eski_00006', 'ChIJ_uzak_00006'],
+  };
+  const konum = {
+    ChIJ_yeni_00001: kuzey(OSM, IL_YENIDEN_BUL_M - 1),
+    ChIJ_uzak_00002: kuzey(OSM, IL_YENIDEN_BUL_M + 1),
+    ChIJ_uzak_00006: kuzey(OSM, 400),
+  };
+  function google() {
+    const cagrilar = [];
+    return {
+      cagrilar,
+      fn: async (g) => {
+        cagrilar.push(g);
+        if (g.islem === 'kimlik') return { sonuclar: g.sorgular.map((s) => ({ sorgu: s.metin, idler: kimlik[s.metin] ?? [] })) };
+        return { yerler: g.idler.filter((id) => konum[id]).map((id) => ({ place_id: id, ...konum[id] })) };
+      },
+    };
+  }
+
+  it('100 m sınırının iki yanı, koru, aday yok, OSM konumu okunamayan satır; ad ve koordinat basılmaz', async () => {
+    const g = google();
+    const r = await ilKimlikYenidenBul({ veri: bulVeri, osmKonumlari, bul: [1, 2, 3, 4, 5, 6], koru: [3, 6], googleFn: g.fn });
+    expect(r.sonuclar.map((s) => [s.kod, s.durum, s.yeni ?? null])).toEqual([
+      ['o1', 'yeni', 'ChIJ_yeni_00001'],
+      ['o2', 'null', null],
+      ['o3', 'ayni', null],
+      ['o4', 'null', null],
+      ['o5', 'denetlenemedi', null],
+      ['o6', 'ayni', null],
+    ]);
+    expect(r.satirlar[0]).toBe('o1 · ChIJ_eski_00001 → ChIJ_yeni_00001 (~100 m)');
+    expect(r.satirlar[1]).toBe('o2 · ChIJ_eski_00002 → null (100 m içinde aday yok; ilk yeni aday ChIJ_uzak_00002 ~110 m)');
+    expect(r.satirlar[2]).toBe('o3 · ChIJ_eski_00003 · aynı id döndü, dokunulmaz');
+    expect(r.satirlar[4]).toBe("o5 · OSM konumu okunamadı; aranmadı");
+    for (const s of r.satirlar) {
+      for (const o of bulVeri.oneriler) expect(s).not.toContain(o.ad);
+      expect(s).not.toMatch(/\d{1,3}\.\d{3,}/);
+    }
+    // Kimlik: OSM konumu merkezli, 100 m; okunamayan satır sorulmaz.
+    const k = g.cagrilar.find((c) => c.islem === 'kimlik');
+    expect(k.sorgular).toHaveLength(5);
+    expect(k.sorgular.every((s) => s.yaricap_m === IL_YENIDEN_BUL_M && s.lat === OSM.lat && s.lng === OSM.lng)).toBe(true);
+    // Konum: satır başına en çok 1 aday (o1 ve o2), koru satırında aynı id dönünce sorulmaz.
+    expect(g.cagrilar.filter((c) => c.islem === 'konum').flatMap((c) => c.idler)).toEqual(['ChIJ_yeni_00001', 'ChIJ_uzak_00002']);
+    expect(r.konumIstek).toBe(2);
+  });
+
+  it('koru satırında aynı id dönmez ve uyan aday yoksa karar (dosyadaki id kalır)', async () => {
+    const g = google();
+    const r = await ilKimlikYenidenBul({ veri: bulVeri, osmKonumlari, bul: [2], koru: [2], googleFn: g.fn });
+    expect(r.sonuclar[0].durum).toBe('ayni');
+    const v = { ...bulVeri, oneriler: [{ sira: 2, ad: 'Lokanta', osm: 'node/2', place_id: 'ChIJ_eski_00002' }] };
+    const r2 = await ilKimlikYenidenBul({ veri: v, osmKonumlari, bul: [2], koru: [2], googleFn: g.fn });
+    expect(r2.sonuclar[0].durum).toBe('karar');
+  });
+
+  it('istek denetimi', () => {
+    expect(bulIstegiHatasi({ bul: [1, 2], koru: [2] })).toBeNull();
+    expect(bulIstegiHatasi({ bul: [] })).toMatch('istek.bul');
+    expect(bulIstegiHatasi({ bul: [1, 1] })).toMatch('istek.bul');
+    expect(bulIstegiHatasi({ bul: [1], koru: [2] })).toMatch('istek.koru');
+    expect(bulIstegiHatasi({ bul: [1], yaz: true })).toMatch('bilinmiyor');
+  });
+});

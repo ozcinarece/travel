@@ -99,8 +99,13 @@ function tasanlar(k: Kamera, pinler: HaritaPini[]) {
 }
 
 describe('#1323 bölge kadrajı (saf hesap)', () => {
-  it('fikstür: Mudurnu 8 yer, biri kasabadan km ötede (koşu 21 ile aynı biçim)', () => {
-    expect(NOKTALAR).toHaveLength(8);
+  // #1442 (Ürün kararı a, https://github.com/ozcinarece/travel/issues/1442#issuecomment-7656670249): Bolu 46 → 45, Mudurnu 8 → 7
+  // YALNIZ o37 (Mudurnu Demirciler Caddesi) yüzünden. o37'nin place_id'si başka bir yere çıkıyordu (KK3b, null); caddesi OSM'de
+  // bu adla bulunamadı (`osm` koşuları 48993129860, 48993461763, 48993139785, 48993473536). Konumu doğrulanmayan satır ne listede
+  // ne haritada (liste = harita, #1056): `icerik/iller/bolu.json` o37 `gorunur: false`. OSM'de cadde düzeltilirse `osm` yeniden
+  // koşar, o37'ye `osm` yazılıp `gorunur` kaldırılır ve bu sayılar 46 / 8'e döner.
+  it('fikstür: Mudurnu 7 yer, biri kasabadan km ötede (koşu 21 ile aynı biçim)', () => {
+    expect(NOKTALAR).toHaveLength(7);
     const uzak = NOKTALAR.filter((n) => Math.abs(n.lat - KASABA.lat) > 0.01 || Math.abs(n.lng - KASABA.lng) > 0.01);
     expect(uzak).toHaveLength(1);
   });

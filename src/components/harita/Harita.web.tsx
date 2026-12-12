@@ -12,7 +12,7 @@ import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { webMapId } from './haritaStili';
 import { dokunusuIletir } from './isaretciler';
-import { MAPS_JS_ANAHTARI, MAPS_JS_DILI, yenidenDenemeVar, yenidenDenemeyiKullan } from './mapsJs';
+import { MAPS_JS_ANAHTARI, MAPS_JS_DILI, MAPS_JS_KUTUPHANELERI, yenidenDenemeVar, yenidenDenemeyiKullan } from './mapsJs';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
@@ -72,16 +72,22 @@ if (typeof window !== 'undefined') {
 /** #1061 KK4: anahtar tanımlıyken Maps JS yüklenemezse (ağ, `FAILED`) ya da anahtar reddedilirse (`gm_authFailure`;
  *  Google'ın kendi hata kutusu yerine) haritanın yerine `YuklenemediKutusu`.
  *  #1466 KK1: `FAILED` sihirbazın ön yüklemesinden geldiyse (`mapsJs` `yenidenDenemeVar`) kutu yerine bir kez `yenidenYukle`;
- *  deneme sürerken kutu çıkmaz (yükleniyor gibi). İkinci deneme de düşerse kutu. */
-function YuklemeKapisi({ children, yenidenYukle }: { children: ReactNode; yenidenYukle: () => void }) {
+ *  deneme sürerken kutu çıkmaz (yükleniyor gibi). İkinci deneme de düşerse kutu.
+ *  #1478 KK3: yükleme hatası kutusunun ekranda olup olmadığı `kutuBildir`'le bildirilir; sonradan gelen başarılı yükleme (`useYenidenYukleme` `yuklendi`)
+ *  buna bakar. Yetki hatası kutusu sayılmaz (yükleme başarılı, kutu kalır). */
+function YuklemeKapisi({ children, yenidenYukle, kutuBildir }: { children: ReactNode; yenidenYukle: () => void; kutuBildir: (kutuda: boolean) => void }) {
   const durum = useApiLoadingStatus();
   const reddedildi = useSyncExternalStore(yetkiHatasiniDinle, () => yetkiHatasi, () => false);
   const yeniden = durum === 'FAILED' && !reddedildi && yenidenDenemeVar();
+  const yuklemeKutusu = durum === 'FAILED' && !reddedildi && !yeniden;
   useEffect(() => {
     if (yeniden && yenidenDenemeyiKullan()) yenidenYukle();
   }, [yeniden, yenidenYukle]);
+  useEffect(() => {
+    kutuBildir(yuklemeKutusu);
+  }, [kutuBildir, yuklemeKutusu]);
   // #1072 KK3: vis.gl 1.10.1 `AUTH_FAILURE` durumunu atamıyor (yalnız okuyor); ileride atarsa diye karşılaştırma duruyor.
-  if (reddedildi || (durum === 'FAILED' && !yeniden) || durum === 'AUTH_FAILURE') return <YuklenemediKutusu />;
+  if (reddedildi || yuklemeKutusu || durum === 'AUTH_FAILURE') return <YuklenemediKutusu />;
   return <>{children}</>;
 }
 
@@ -90,14 +96,28 @@ function YuklemeKapisi({ children, yenidenYukle }: { children: ReactNode; yenide
  * Durum sıfırlanır (`__resetModuleState`: modül düzeyi durum, ayar, dinleyiciler) ve yükleyici yeniden kurulur (`key`). Yeni
  * yükleyici Google'ın yükleme işlevini sayfada bulur ve onu çağırır; işlev betik hatasından sonra betiği yeniden ekler
  * (aynı ayar, aynı anahtar). Yalnız `YuklemeKapisi` çağırır, sayfa başına en çok bir kez (`mapsJs` `yenidenDenemeyiKullan`).
+ * #1478 KK3: durum `FAILED` kaldıktan sonra yeni bir harita açılışı betiği bir kez daha ister (vis.gl, KK1'den sonra yalnız
+ * açılışta). Bu yükleme başarılı olursa vis.gl `onLoad`'u çağırır ama durumu `FAILED`'da bırakır; harita (`Map`) yalnız
+ * `LOADED`'da kurulur. `yuklendi` (`APIProvider` `onLoad`) kutu ekrandaysa durumu aynı yolla sıfırlar ve yükleyiciyi yeniden
+ * kurar: yeni yükleyici yüklenmiş API'yi bulur, ek betik istemeden `LOADED` der, kutu yerine harita. Kutu yoksa (olağan
+ * yükleme) hiçbir şey yapmaz. Yeniden deneme hakkını (`mapsJs`) kullanmaz: Google'a yeni istek gitmez.
  */
 function useYenidenYukleme() {
   const [no, setNo] = useState(0);
-  const yenidenYukle = useCallback(() => {
+  const kutuda = useRef(false);
+  const kutuBildir = useCallback((k: boolean) => {
+    kutuda.current = k;
+  }, []);
+  const kur = useCallback(() => {
     __resetModuleState();
     setNo((n) => n + 1);
   }, []);
-  return { no, yenidenYukle };
+  const yuklendi = useCallback(() => {
+    if (!kutuda.current) return;
+    kutuda.current = false;
+    kur();
+  }, [kur]);
+  return { no, yenidenYukle: kur, yuklendi, kutuBildir };
 }
 
 /** #1301 KK1: programlı kamera hareketi başlamadan önce çağrılır; kımıldamamış tekerlek/iki parmak başlangıcını bırakır. */
@@ -394,8 +414,8 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
   if (!anahtar) return <YuklenemediKutusu />;
 
   return (
-    <APIProvider key={yukleme.no} apiKey={anahtar} language={MAPS_JS_DILI}>
-      <YuklemeKapisi yenidenYukle={yukleme.yenidenYukle}>
+    <APIProvider key={yukleme.no} apiKey={anahtar} language={MAPS_JS_DILI} libraries={MAPS_JS_KUTUPHANELERI} onLoad={yukleme.yuklendi}>
+      <YuklemeKapisi yenidenYukle={yukleme.yenidenYukle} kutuBildir={yukleme.kutuBildir}>
         <View testID="harita-kap" style={{ width: '100%', height: '100%' }} onLayout={(e) => setKapGenisligi(Math.round(e.nativeEvent.layout.width))}>
           <Map
             style={{ width: '100%', height: '100%' }}

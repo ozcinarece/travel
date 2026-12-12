@@ -56,7 +56,8 @@ describe('#1285 KK5b: bölge adının çakışma kutusu ölçülen genişlikle',
   });
 });
 
-// #1469 KK2: bölge adının `Text`'i sistem yazı büyütmesiyle (`fontScale`) büyür (`maxFontSizeMultiplier` yok); kutu da büyür.
+// #1469 KK2: bölge adının `Text`'i sistem yazı büyütmesiyle (`fontScale`) büyür; kutu da büyür. #1479 KK4: 1,3'te durur
+// (`bolgeAdiFontScale1479.test.tsx`); buradaki ölçüler 1,3'te.
 describe('#1469 KK2: büyük yazıda bölge adının çakışma kutusu çizimle aynı', () => {
   /** `fontScale`'de çizilen kutu: punto, harf aralığı ve satır yüksekliği aynı çarpanla büyür. */
   const buyukCizim = (ad: string, x: number, y: number, f: number): Kutu => ({ x1: x - (cizilen(ad) * f) / 2, y1: y - (V40.bolgeAdiSatir * f) / 2, x2: x + (cizilen(ad) * f) / 2, y2: y + (V40.bolgeAdiSatir * f) / 2 });

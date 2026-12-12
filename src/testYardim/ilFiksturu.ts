@@ -13,7 +13,7 @@ import vanIl from '../../icerik/iller/van.json';
 
 type Konum = { lat: number; lng: number };
 /** İçerik dosyasının bir satırı (testin kullandığı alanlar). */
-export type IlSatiri = { sira: number; ad: string; kategori: string; ilce: string | null; merkeze_km: number | null; neden?: string | null; osm?: string | null; place_id?: string | null };
+export type IlSatiri = { sira: number; ad: string; kategori: string; ilce: string | null; merkeze_km: number | null; neden?: string | null; osm?: string | null; place_id?: string | null; gorunur?: boolean };
 export type IlDosyasi = { oneriler: IlSatiri[] };
 
 /** Bolu merkezi (seyahat merkezi). */
@@ -34,9 +34,12 @@ export const BOLU_NOKTA: Readonly<Record<number, readonly [number, number]>> = {
 /** Bolu il listesinin satırları (gerçek dosya). */
 export const BOLU_SATIRLARI = (boluIl as IlDosyasi).oneriler;
 
-/** Düzen yerleri (`ilListesiYerleri` gibi): kimlikli satırlar, `no` kimlikliler arasındaki sıra; kimlik `bolu-<sira>`. */
+/**
+ * Düzen yerleri (`ilListesiYerleri` gibi): görünür (uygulama sorgusu `gorunur = true`) ve kimlikli satırlar, `no` kimlikliler
+ * arasındaki sıra; kimlik `bolu-<sira>`. #1442: o37 `gorunur: false` (konumu doğrulanamadı), 46 → 45.
+ */
 export function boluYerleri(): (V24Yer & { merkeze_km: number | null })[] {
-  return BOLU_SATIRLARI.filter((y) => y.place_id).map((y, i) => ({ place_id: `bolu-${y.sira}`, ad: y.ad, no: i + 1, lat: BOLU_NOKTA[y.sira][0], lng: BOLU_NOKTA[y.sira][1], ilce: y.ilce, kategori: y.kategori, merkeze_km: y.merkeze_km }));
+  return BOLU_SATIRLARI.filter((y) => y.place_id && y.gorunur !== false).map((y, i) => ({ place_id: `bolu-${y.sira}`, ad: y.ad, no: i + 1, lat: BOLU_NOKTA[y.sira][0], lng: BOLU_NOKTA[y.sira][1], ilce: y.ilce, kategori: y.kategori, merkeze_km: y.merkeze_km }));
 }
 
 /** Merkezden `kmYol` × 0,85 kuş uçuşu, `aci` yönünde (derece, kuzeyden saat yönünde) nokta. */
@@ -53,7 +56,7 @@ export function dosyaYerleri(dosya: IlDosyasi, m: Konum, yon: Readonly<Record<st
 
 /** Uygulamadaki yol: `ilListesiYerleri` (yalnız kimlikli satırlar, `no` kimlikliler arasındaki sıra); kimlik `<slug>-<sira>`. */
 export function uygulamaYerleri(slug: string, dosya: IlDosyasi, m: Konum, yon: Readonly<Record<string, number>>, ozel: Readonly<Record<number, number>> = {}) {
-  const satirlar = dosya.oneriler.map((o) => ({
+  const satirlar = dosya.oneriler.filter((o) => o.gorunur !== false).map((o) => ({
     ...o,
     ilce: o.ilce ?? null,
     neden: o.neden ?? null,

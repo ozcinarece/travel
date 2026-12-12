@@ -95,8 +95,13 @@ function binenler(k: Kamera, pinler: readonly HaritaPini[]): string[] {
 }
 
 describe('#1391 Mudurnu: bölge seçilince işaretler üst üste binmez', () => {
-  it('fikstür: 8 yer; 7\'si kasabada, Babas ~4 km ötede, hepsi 7 km çekirdeğin içinde (KK2: çekirdek dışı yer yok)', () => {
-    expect(NOKTALAR).toHaveLength(8);
+  // #1442 (Ürün kararı a, https://github.com/ozcinarece/travel/issues/1442#issuecomment-7656670249): Bolu 46 → 45, Mudurnu 8 → 7
+  // YALNIZ o37 (Mudurnu Demirciler Caddesi) yüzünden. o37'nin place_id'si başka bir yere çıkıyordu (KK3b, null); caddesi OSM'de
+  // bu adla bulunamadı (`osm` koşuları 48993129860, 48993461763, 48993139785, 48993473536). Konumu doğrulanmayan satır ne listede
+  // ne haritada (liste = harita, #1056): `icerik/iller/bolu.json` o37 `gorunur: false`. OSM'de cadde düzeltilirse `osm` yeniden
+  // koşar, o37'ye `osm` yazılıp `gorunur` kaldırılır ve bu sayılar 46 / 8'e döner.
+  it('fikstür: 7 yer; 6\'sı kasabada, Babas ~4 km ötede, hepsi 7 km çekirdeğin içinde (KK2: çekirdek dışı yer yok)', () => {
+    expect(NOKTALAR).toHaveLength(7);
     const babas = MUDURNU.find((y) => y.ad.startsWith('Babas'))!;
     const kasaba = MUDURNU.filter((y) => y !== babas);
     const km = mesafeM(kasaba[0] as Konum, babas as Konum);
