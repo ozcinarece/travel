@@ -32,15 +32,12 @@ import { adGecerli, adlaBulunanYol, carsiAdayi, eslemeSorgusu, osmAdaylariOku } 
 import { commonsBilgisi, kapakDenetimi, kapakIndir, kapakIstekleri, kapakVerisi } from './kapak.mjs';
 import { ADAY_KOVA, dosyaAdi, kapakOnerileriDenetle, onerileriHazirla, oneriVerisi, webpGecerli } from './kapakOneri.mjs';
 import {
-  googleKonumlariAl,
   IL_KIMLIK_M,
+  IlKapiHatasi,
   ilDenetle,
-  ilGoogleIdleri,
-  ilKimlikDenetle,
-  ilKimlikIdleri,
-  ilLogSuzgeci,
+  ilKimlikAdimi,
+  ilYazimAdimi,
   ilListesiOku,
-  ilOnDenetimHatasi,
   ilOnDenetimSql,
   ilOsmIdleri,
   ilYuklemeVerisi,
@@ -870,13 +867,14 @@ async function kesfetOlc() {
  * ve place_id'li satırın konumu `kuru=false` iken `icerik-google` `konum` ile alınır (Place Details Essentials, yalnız
  * `location`; satır başına tek istek) ve `google_30g` yazılır; kuru çalıştırmada bunlar için Google'a gidilmez. #1442: OSM'li
  * ve place_id'li satırın Google konumu (aynı istek) kuru dahil alınır; OSM konumuna 150 m'den uzaksa liste yüklenmez.
+ * #1442 KK3a: liste yayındaysa `kuru=true` yalnız kimlik denetimini yapar (yükleme fonksiyonu çağrılmaz); `kuru=false` reddedilir.
  * Log ve özette sayı; kimlik satırlarında yalnız sıra kodu, place_id ve yuvarlanmış metre (ad ve koordinat basılmaz).
  */
 async function ilYukle() {
   const dosya = (ortam.DOSYA ?? '').trim();
   if (!/^icerik\/iller\/[a-z0-9-]{2,60}\.json$/.test(dosya)) throw new HatHatasi('dosya: icerik/iller/<il>.json olmalı');
   const veri = JSON.parse(await readFile(dosya, 'utf8'));
-  const { hatalar, uyarilar } = ilDenetle(veri, { dosyaSlug: path.basename(dosya, '.json') });
+  const { hatalar, uyarilar } = ilDenetle(veri, { dosyaSlug: path.basename(dosya, '.json'), kuru: KURU });
   if (hatalar.length) {
     duyuru('error', `HATA (${hatalar.length}) · il ${veri?.slug ?? ''}`, hatalar);
     throw new HatHatasi(`il dosyasında ${hatalar.length} hata; yüklenmedi`);
@@ -890,39 +888,45 @@ async function ilYukle() {
     throw e;
   }
   // #974 KK1: OSM'den sonra; Overpass düşerse Google'a istek gitmez. Bütçe doluysa (429) iş durur, liste yazılmaz.
-  // #1442 KK1: OSM'li ve place_id'li satırların Google konumu (kimlik denetimi) kuru çalıştırmada da istenir; OSM'siz
-  // satırların konumu yalnız `kuru=false`'ta. İkisi aynı `konum` isteğinde (tekrarsız, ≤ 60'lık parçalar).
-  const googleIdler = ilGoogleIdleri(veri);
-  const kimlikIdler = ilKimlikIdleri(veri, osmKonumlari);
-  const istenen = [...new Set([...kimlikIdler, ...(KURU ? [] : googleIdler)])];
-  let googleKonumlari = new Map();
-  let googleHata = 0;
-  let tumKonumlar = new Map();
-  if (istenen.length) {
-    // İnceleme 2, 4: yayındaki liste ve eski şema Google'dan ÖNCE durdurulur (istek harcanmaz, damgasız konum yazılmaz).
-    const durma = ilOnDenetimHatasi((await sql(ilOnDenetimSql(veri.slug)))[0], veri.slug, istenen.length);
-    if (durma) throw new HatHatasi(durma);
-    const g = await googleKonumlariAl(google, istenen);
-    tumKonumlar = g.konumlar;
-    // Yalnız OSM'siz satırların konumu yazılır (OSM'li satır konumunu OSM'den alır; `ilYuklemeVerisi` de öyle).
-    if (!KURU) {
-      googleKonumlari = new Map(googleIdler.filter((id) => tumKonumlar.has(id)).map((id) => [id, tumKonumlar.get(id)]));
-      googleHata = googleIdler.length - googleKonumlari.size;
-    }
+  // #1442 KK-ek1 · KK3a: ön denetim, Google konumu, kimlik denetimi ve iki kapı `ilKimlikAdimi`'nda (saf, testli).
+  let adim;
+  try {
+    adim = await ilKimlikAdimi({
+      veri,
+      osmKonumlari,
+      kuru: KURU,
+      onDenetimOku: async (slug) => (await sql(ilOnDenetimSql(slug)))[0],
+      googleFn: google,
+      bildir: duyuru,
+    });
+  } catch (e) {
+    if (e instanceof IlKapiHatasi) throw new HatHatasi(e.message);
+    throw e;
   }
-  // #1442 KK2: kimliği şüpheli satır olan liste yüklenmez (kuru=false'ta da); logda yalnız sıra kodu, place_id ve ~metre.
-  const kimlik = ilKimlikDenetle(veri, osmKonumlari, tumKonumlar);
-  duyuru('warning', `UYARI (${kimlik.uyarilar.length}) · il ${veri.slug} · kimlik`, ilLogSuzgeci(kimlik.uyarilar, veri));
-  if (kimlik.supheli.length) {
-    duyuru('error', `HATA (${kimlik.supheli.length}) · il ${veri.slug} · kimlik şüpheli`, ilLogSuzgeci(kimlik.supheli, veri));
-    throw new HatHatasi(`${kimlik.supheli.length} satırda kimlik şüpheli (Google konumu OSM'den ${IL_KIMLIK_M} m'den uzak); yüklenmedi. Bu satırların place_id'si yeniden bulunmalı ya da null yapılmalı`);
+  const { istenen, googleIdler, googleKonumlari, googleHata, kimlik, kimlikUyarilari } = adim;
+  const kimlikSatiri = `kimlik: ${kimlik.denetlenen} yer denetlendi (Google konumu OSM'ye ≤ ${IL_KIMLIK_M} m) · ${kimlik.uyarilar.length} yer denetlenemedi`;
+  // #1442 KK3a · #1460 inceleme 2: yayındaki liste, kuru: yalnız kimlik denetimi; yazan çağrı `ilYazimAdimi`'nda (saf, testli)
+  // hiç yapılmaz, hiçbir şey yazılmaz.
+  const yazim = await ilYazimAdimi({
+    adim,
+    slug: veri.slug,
+    kimlikSatiri,
+    bildir: duyuru,
+    yukle: async () => {
+      const yukleme = JSON.stringify(ilYuklemeVerisi(veri, osmKonumlari, googleKonumlari));
+      const etiket = dolarEtiketi(yukleme);
+      // #1331 KK3: yeniden yükleme taslak listeyi silip yazar; o ilin onaylı fotoğraf kopyaları ve aday dosyaları yetim kalır.
+      // Yüklemeden önce okunur, yükleme başarılı olunca kovalardan silinir (DB satırına dokunulmaz).
+      const yetim = KURU ? null : yetimYollari(jsonAl((await sql(ilKovaDosyalariSql(veri.slug)))[0].r));
+      const r = await yazanCagri(`public.icerik_il_taslak_yukle(${etiket}${yukleme}${etiket}::jsonb)`, yukleme);
+      return { r, yetim };
+    },
+  });
+  if (!yazim.yazildi) {
+    await ozet(['### Kuru kimlik denetimi (yayındaki liste)', ...yazim.satir.map((x) => `- ${x}`), ...kimlikUyarilari.map((u) => `- UYARI: ${u}`)]);
+    return;
   }
-  const yukleme = JSON.stringify(ilYuklemeVerisi(veri, osmKonumlari, googleKonumlari));
-  const etiket = dolarEtiketi(yukleme);
-  // #1331 KK3: yeniden yükleme taslak listeyi silip yazar; o ilin onaylı fotoğraf kopyaları ve aday dosyaları yetim kalır.
-  // Yüklemeden önce okunur, yükleme başarılı olunca kovalardan silinir (DB satırına dokunulmaz).
-  const yetim = KURU ? null : yetimYollari(jsonAl((await sql(ilKovaDosyalariSql(veri.slug)))[0].r));
-  const r = await yazanCagri(`public.icerik_il_taslak_yukle(${etiket}${yukleme}${etiket}::jsonb)`, yukleme);
+  const { r, yetim } = yazim.sonuc;
   const { silinemeyen, sebepler } = yetim ? await yetimleriSil(yetim) : { silinemeyen: 0, sebepler: [] };
   // Eski yükleme fonksiyonu yeni alanları dönmez; ön denetim bunu Google'dan önce yakalar, burası yalnız güvence.
   if (googleKonumlari.size && r.google_konum === undefined) throw new HatHatasi("yükleme fonksiyonu Google konumunu tanımıyor (#974 migration'ı yok)");
@@ -932,7 +936,7 @@ async function ilYukle() {
     `${KURU ? 'KURU: denetimler geçti, hiçbir şey yazılmadı' : 'YÜKLENDİ (taslak)'} · il ${r.slug} · ${r.yer} yer · ${r.yeni ? 'yeni' : 'yeniden yazıldı'}`,
     `kategori: ${kategoriDagilimi(veri)}`,
     `konum: ${osmKonum} yer OSM · ${googleKonum} yer Google (30 gün) · ${r.yer - osmKonum - googleKonum} yer konumsuz`,
-    `kimlik: ${kimlik.denetlenen} yer denetlendi (Google konumu OSM'ye ≤ ${IL_KIMLIK_M} m) · ${kimlik.uyarilar.length} yer denetlenemedi`,
+    kimlikSatiri,
     KURU
       ? `Google: ${istenen.length} istek (Essentials, yalnız konum; kimlik denetimi) · OSM'siz ${googleIdler.length} yerin konumu kuru çalıştırmada istenmedi`
       : `Google: ${istenen.length} istek (Essentials, yalnız konum) · OSM'siz ${googleIdler.length} yerden ${googleKonumlari.size} konum · ${googleHata} bulunamadı/hata`,
@@ -942,7 +946,7 @@ async function ilYukle() {
     ...(KURU ? [] : [`BO: ${YONETIM_URL}/yonetim/il-onerileri?il=${r.slug}`]),
   ];
   duyuru('notice', `${KURU ? 'Kuru il yüklemesi' : 'İl yüklemesi'} · ${r.slug}`, satir);
-  await ozet([`### ${KURU ? 'Kuru il yüklemesi' : 'İl yüklemesi'}`, ...satir.map((x) => `- ${x}`), ...uyarilar.map((u) => `- UYARI: ${u}`), ...ilLogSuzgeci(kimlik.uyarilar, veri).map((u) => `- UYARI: ${u}`)]);
+  await ozet([`### ${KURU ? 'Kuru il yüklemesi' : 'İl yüklemesi'}`, ...satir.map((x) => `- ${x}`), ...uyarilar.map((u) => `- UYARI: ${u}`), ...kimlikUyarilari.map((u) => `- UYARI: ${u}`)]);
 }
 
 /**
