@@ -17,7 +17,7 @@ on:
         required: false
         type: string
       istek:
-        description: 'osm: JSON (sehir, yaricap_m, acik_anahtar) · arastir: JSON (sehir, kimlik, puan, acik_anahtar) · kontrol/sil: slug · yukle: {"yeniden": true} · temizle: run id ya da hepsi · kesfet-olc: {"yaricaplar": [1000, 3000]}'
+        description: 'osm: JSON (sehir, yaricap_m, acik_anahtar; isteğe bağlı ad: adı bu metni içeren bütün yollar da aday olur, büyük-küçük ve Türkçe harf duyarsız, kategori carsi, konum yolun ortası; ör. "ad": "Demirciler") · arastir: JSON (sehir, kimlik, puan, acik_anahtar) · kontrol/sil: slug · yukle: {"yeniden": true} · temizle: run id ya da hepsi · kesfet-olc: {"yaricaplar": [1000, 3000]}'
         required: false
         type: string
       kategori:

@@ -1,5 +1,5 @@
 // #328 KK1–KK4: `osm` aday listesi Overpass'ı yeniden denemeyle ve süre bütçesiyle sorar; düşerse tek satırlık hata.
-import { adaylariAyikla, carsiAdayi, eslemeSorgusu, OSM_ADAY_BUTCE_MS, osmAdaylariOku, overpassSorgusu, yolOrtaNoktasi } from '../aday.mjs';
+import { adEslesir, adKalibi, adaylariAyikla, carsiAdayi, eslemeSorgusu, OSM_ADAY_BUTCE_MS, osmAdaylariOku, overpassSorgusu, yolOrtaNoktasi } from '../aday.mjs';
 import { osmEslestir } from '../dogrula.mjs';
 import { OsmOkumaHatasi } from '../konum.mjs';
 
@@ -217,5 +217,88 @@ describe('osm aday listesi: pazar ve yaya sokağı (#1073)', () => {
     expect(yolOrtaNoktasi([])).toBeNull();
     expect(yolOrtaNoktasi(undefined)).toBeNull();
     expect(yolOrtaNoktasi([{ lat: 1, lon: 2 }])).toEqual({ lat: 1, lng: 2 });
+  });
+});
+
+// #1073 KK5: `ad` verilince adı bu metni içeren bütün `highway` way'leri aday olur. Örnekler SENTETİK (kimlik ve koordinat
+// uydurma); Google verisi değil.
+describe('osm aday listesi: adla yol araması (#1073 KK5)', () => {
+  const yol = (id, name, highway = 'tertiary') => ({
+    type: 'way',
+    id,
+    bounds: { minlat: 40.46, minlon: 31.2, maxlat: 40.461, maxlon: 31.202 },
+    geometry: [{ lat: 40.46, lon: 31.2 }, { lat: 40.46, lon: 31.202 }],
+    tags: { name, highway },
+  });
+  const cevap = {
+    elements: [
+      { type: 'node', id: 1, lat: 40.46, lon: 31.21, tags: { name: 'Müze', tourism: 'museum' } },
+      yol(37, 'Demirciler Caddesi'),
+      yol(38, 'Bakırcılar Sokağı', 'residential'),
+      yol(39, 'DEMİRCİLER ÇIKMAZI', 'service'),
+      yol(40, 'demırcıler yolu', 'unclassified'),
+    ],
+  };
+
+  it('KK5: ad: "Demirciler" → tertiary "Demirciler Caddesi" girer (orta nokta, kategori carsi), adı eşleşmeyen yol girmez', async () => {
+    const fetchFn = sahteFetch(yanit(200, cevap));
+    const adaylar = await osmAdaylariOku(merkez, 3000, { fetchFn, bekle, ad: 'Demirciler' });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(adaylar.map((a) => a.osm)).toEqual(['node/1', 'way/37', 'way/39', 'way/40']);
+    const d = adaylar[1];
+    expect(d).toMatchObject({ ad: 'Demirciler Caddesi', kategori: 'carsi', etiketler: { name: 'Demirciler Caddesi', highway: 'tertiary' } });
+    expect(d.lat).toBeCloseTo(40.46, 6);
+    expect(d.lng).toBeCloseTo(31.201, 6);
+    expect(carsiAdayi(d)).toBe(true);
+    expect(adaylar.find((a) => a.osm === 'way/38')).toBeUndefined();
+    // Müze `kategori` almaz, çarşı sayılmaz.
+    expect(adaylar[0].kategori).toBeUndefined();
+    expect(carsiAdayi(adaylar[0])).toBe(false);
+  });
+
+  it('KK5: ad yokken aynı yol girmez; sorgu bugünkü gibi', async () => {
+    const fetchFn = sahteFetch(yanit(200, cevap));
+    const adaylar = await osmAdaylariOku(merkez, 3000, { fetchFn, bekle });
+    expect(adaylar.map((a) => a.osm)).toEqual(['node/1']);
+    expect(overpassSorgusu(merkez, 3000, {})).toBe(overpassSorgusu(merkez, 3000));
+    expect(overpassSorgusu(merkez, 3000, { ad: '' })).toBe(overpassSorgusu(merkez, 3000));
+    expect(overpassSorgusu(merkez, 3000)).not.toContain('"name"~');
+  });
+
+  it('KK5: ad verilince sorgu üçüncü çıktıda adı içeren bütün highway way\'lerini çizgisiyle sorar; tek istek', () => {
+    const q = overpassSorgusu(merkez, 3000, { ad: 'Arasta' });
+    expect(q.startsWith(overpassSorgusu(merkez, 3000))).toBe(true);
+    expect(q).toContain('way(around:3000,38.42,27.14)["highway"]["name"~"(a|A)(r|R)(a|A)(s|S)(t|T)(a|A)"];\nout geom;');
+    expect(q.match(/\[out:json\]/g)).toHaveLength(1);
+  });
+
+  it('KK5: Türkçe harf duyarsız: İ/i/I/ı aynı; büyük-küçük farkı yok', () => {
+    expect(adKalibi('Demirciler')).toBe('(d|D)(e|E)(m|M)(i|I|İ|ı)(r|R)(c|C)(i|I|İ|ı)(l|L)(e|E)(r|R)');
+    expect(adKalibi('çİ')).toBe('(ç|Ç)(i|I|İ|ı)');
+    for (const name of ['Demirciler Caddesi', 'DEMİRCİLER', 'DEMIRCILER', 'demırcıler', 'Eski Demirciler Sk.']) {
+      expect(adEslesir({ name }, 'demİrcİler')).toBe(true);
+    }
+    expect(adEslesir({ name: 'Arasta Sokağı' }, 'ARASTA')).toBe(true);
+    expect(adEslesir({ name: 'Bakırcılar Sokağı' }, 'Demirciler')).toBe(false);
+    expect(adEslesir({ name: 'Demirci Sokağı' }, 'Demirciler')).toBe(false);
+    expect(adEslesir({ name: 'Demirciler' }, undefined)).toBe(false);
+  });
+
+  it('KK5: girdi kaçırılır: tırnak, ters bölü ve regex işaretleri sorgudan ya da ifadeden çıkamaz', () => {
+    const kotu = 'a"];out;way["x\\.*(|)[]{}+?^$b';
+    const k = adKalibi(kotu);
+    expect(k).toMatch(/^[\p{L}\p{N}().|]+$/u);
+    expect(k).not.toMatch(/["\\[\]{}*+?^$;]/);
+    const q = overpassSorgusu(merkez, 3000, { ad: kotu });
+    // Üçüncü çıktının ad satırında tek tırnak çifti var: girdi dizgiyi kapatamaz.
+    const satir = q.split('\n').find((x) => x.includes('"name"~'));
+    expect(satir.match(/"/g)).toHaveLength(6);
+    // Harf ve rakam dışı karakter istemcide de tek karakter sayılır; düzenli ifade olarak yorumlanmaz.
+    expect(adEslesir({ name: 'Demirciler.Caddesi' }, 'Demirciler Caddesi')).toBe(true);
+    expect(adEslesir({ name: 'Herhangi' }, '.*')).toBe(false);
+  });
+
+  it('KK5: geçersiz ad (tek harf, yalnız işaret, 60 karakterden uzun, metin değil) reddedilir', () => {
+    for (const ad of ['a', '.*', ' ', 'x'.repeat(61), 42, {}]) expect(() => overpassSorgusu(merkez, 3000, { ad })).toThrow(RangeError);
   });
 });
