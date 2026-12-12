@@ -114,6 +114,8 @@ Hata kodları: `22023` geçersiz veri · `23505` slug ya da şehir zaten var · 
    bina olarak çizilmiş (way) bir lokanta da alan sayılır. Sınır kutusu aynı Overpass sorgusundan gelir (`out bb`, ek istek yok);
    yazılan konum alanın merkezidir (kutunun ortası).
 
+   **İl listesi kimlik denetimi** (#1442, `il.mjs` `ilKimlikDenetle`): `way` ve `relation` satırlarında denetim OSM sınır kutusuna 150 m'dir; kutunun içindeki yanlış kimliği (ör. büyük bir alanın içindeki başka bir işletme) yakalamaz.
+
 ### Maliyet (liste fiyatı, ücretsiz kota düşülmeden)
 
 | Adım | İstek | Tahmin |

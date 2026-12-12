@@ -38,6 +38,8 @@ import {
   ilGoogleIdleri,
   ilKimlikDenetle,
   ilKimlikIdleri,
+  ilKimlikKapisi,
+  ilKonumIdleri,
   ilLogSuzgeci,
   ilListesiOku,
   ilOnDenetimHatasi,
@@ -891,7 +893,7 @@ async function ilYukle() {
   // satırların konumu yalnız `kuru=false`'ta. İkisi aynı `konum` isteğinde (tekrarsız, ≤ 60'lık parçalar).
   const googleIdler = ilGoogleIdleri(veri);
   const kimlikIdler = ilKimlikIdleri(veri, osmKonumlari);
-  const istenen = [...new Set([...kimlikIdler, ...(KURU ? [] : googleIdler)])];
+  const istenen = ilKonumIdleri({ kimlikIdler, googleIdler, kuru: KURU });
   let googleKonumlari = new Map();
   let googleHata = 0;
   let tumKonumlar = new Map();
@@ -910,9 +912,10 @@ async function ilYukle() {
   // #1442 KK2: kimliği şüpheli satır olan liste yüklenmez (kuru=false'ta da); logda yalnız sıra kodu, place_id ve ~metre.
   const kimlik = ilKimlikDenetle(veri, osmKonumlari, tumKonumlar);
   duyuru('warning', `UYARI (${kimlik.uyarilar.length}) · il ${veri.slug} · kimlik`, ilLogSuzgeci(kimlik.uyarilar, veri));
-  if (kimlik.supheli.length) {
+  const kimlikDurma = ilKimlikKapisi(kimlik);
+  if (kimlikDurma) {
     duyuru('error', `HATA (${kimlik.supheli.length}) · il ${veri.slug} · kimlik şüpheli`, ilLogSuzgeci(kimlik.supheli, veri));
-    throw new HatHatasi(`${kimlik.supheli.length} satırda kimlik şüpheli (Google konumu OSM'den ${IL_KIMLIK_M} m'den uzak); yüklenmedi. Bu satırların place_id'si yeniden bulunmalı ya da null yapılmalı`);
+    throw new HatHatasi(kimlikDurma);
   }
   const yukleme = JSON.stringify(ilYuklemeVerisi(veri, osmKonumlari, googleKonumlari));
   const etiket = dolarEtiketi(yukleme);

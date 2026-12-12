@@ -232,6 +232,23 @@ export function ilKimlikDenetle(veri, osmKonumlari, googleKonumlari) {
   return { supheli, uyarilar, denetlenen };
 }
 
+/**
+ * #1442 KK-ek1 · kapı 1 (kuru dahil denetim): `il` adımında konumu Google'a sorulacak place_id'ler (tekrarsız). Kimlik denetimi
+ * için OSM'li satırların id'leri (`ilKimlikIdleri`) kuru çalıştırmada da istenir; OSM'siz satırların konumu (`ilGoogleIdleri`,
+ * #974) yalnız gerçek yüklemede (`kuru=false`).
+ */
+export const ilKonumIdleri = ({ kimlikIdler, googleIdler, kuru }) => [...new Set([...kimlikIdler, ...(kuru ? [] : googleIdler)])];
+
+/**
+ * #1442 KK-ek1 · kapı 2 (şüpheli satır varsa yüklenmez): `ilKimlikDenetle` sonucu → durma iletisi ya da null. Kuru ve gerçek
+ * yüklemede aynı: tek bir şüpheli satır bütün listeyi durdurur. İletide yalnız sayı ve eşik var.
+ */
+export function ilKimlikKapisi(kimlik) {
+  const n = kimlik?.supheli?.length ?? 0;
+  if (n === 0) return null;
+  return `${n} satırda kimlik şüpheli (Google konumu OSM'den ${IL_KIMLIK_M} m'den uzak); yüklenmedi. Bu satırların place_id'si yeniden bulunmalı ya da null yapılmalı`;
+}
+
 /** Koordinata benzeyen ondalık sayı (en az 3 ondalık basamak); loglanan metre ve sayılar ondalıksızdır. */
 const KOORDINAT = /-?\d{1,3}[.,]\d{3,}/g;
 
