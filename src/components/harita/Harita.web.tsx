@@ -1,4 +1,4 @@
-import { AdvancedMarker, APIProvider, Circle, Map, Marker, useApiLoadingStatus, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
+import { __resetModuleState, AdvancedMarker, APIProvider, Circle, Map, Marker, useApiLoadingStatus, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 
@@ -12,7 +12,7 @@ import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { webMapId } from './haritaStili';
 import { dokunusuIletir } from './isaretciler';
-import { MAPS_JS_ANAHTARI, MAPS_JS_DILI } from './mapsJs';
+import { MAPS_JS_ANAHTARI, MAPS_JS_DILI, yenidenDenemeVar, yenidenDenemeyiKullan } from './mapsJs';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
@@ -26,12 +26,17 @@ const KESIRLI_ZOOM = true;
 
 /**
  * #1448 KK1 · KK4: haritanın zemin karoları yüklendi (`tilesloaded`). Yalnız gözlem işareti, görünür değişiklik yok: test
- * kullanıcısının "Kur" adımı (e2e/test-kullanicisi/kayit.ts `zeminBekle`) sayıyı ve son anı (`performance.now()`) okur.
+ * kullanıcısının "Kur" adımı (e2e/test-kullanicisi/kayit.ts `zeminBekle`) sayıyı ve anları (`performance.now()`) okur.
+ * #1466 KK3: son anın yanında ilk an (`ilk`) da tutulur; ölçüm ilk andan yapılır (sığdırmadan sonra gelen ikinci `tilesloaded`
+ * süreyi uzatmasın). `ilk` yoksa (`null`: test kullanıcısı dokunuştan önce sıfırlar, `zeminHazirla`) bu olayın anı yazılır.
  */
 export const ZEMIN_ISARETI = '__haritaZemin';
+export type ZeminIsareti = { sayi: number; ilk: number | null; son: number };
 export function zeminIsaretle() {
-  const w = window as unknown as Record<string, { sayi: number; son: number } | undefined>;
-  w[ZEMIN_ISARETI] = { sayi: (w[ZEMIN_ISARETI]?.sayi ?? 0) + 1, son: performance.now() };
+  const w = window as unknown as Record<string, ZeminIsareti | undefined>;
+  const onceki = w[ZEMIN_ISARETI];
+  const simdi = performance.now();
+  w[ZEMIN_ISARETI] = { sayi: (onceki?.sayi ?? 0) + 1, ilk: onceki?.ilk ?? simdi, son: simdi };
 }
 
 /** #1039 KK5 · #1061 KK4: harita gösterilemezse (anahtar yok, Maps JS yüklenemedi ya da yetki hatası) aynı kullanıcı metni. */
@@ -65,13 +70,34 @@ if (typeof window !== 'undefined') {
 }
 
 /** #1061 KK4: anahtar tanımlıyken Maps JS yüklenemezse (ağ, `FAILED`) ya da anahtar reddedilirse (`gm_authFailure`;
- *  Google'ın kendi hata kutusu yerine) haritanın yerine `YuklenemediKutusu`. */
-function YuklemeKapisi({ children }: { children: ReactNode }) {
+ *  Google'ın kendi hata kutusu yerine) haritanın yerine `YuklenemediKutusu`.
+ *  #1466 KK1: `FAILED` sihirbazın ön yüklemesinden geldiyse (`mapsJs` `yenidenDenemeVar`) kutu yerine bir kez `yenidenYukle`;
+ *  deneme sürerken kutu çıkmaz (yükleniyor gibi). İkinci deneme de düşerse kutu. */
+function YuklemeKapisi({ children, yenidenYukle }: { children: ReactNode; yenidenYukle: () => void }) {
   const durum = useApiLoadingStatus();
   const reddedildi = useSyncExternalStore(yetkiHatasiniDinle, () => yetkiHatasi, () => false);
+  const yeniden = durum === 'FAILED' && !reddedildi && yenidenDenemeVar();
+  useEffect(() => {
+    if (yeniden && yenidenDenemeyiKullan()) yenidenYukle();
+  }, [yeniden, yenidenYukle]);
   // #1072 KK3: vis.gl 1.10.1 `AUTH_FAILURE` durumunu atamıyor (yalnız okuyor); ileride atarsa diye karşılaştırma duruyor.
-  if (reddedildi || durum === 'FAILED' || durum === 'AUTH_FAILURE') return <YuklenemediKutusu />;
+  if (reddedildi || (durum === 'FAILED' && !yeniden) || durum === 'AUTH_FAILURE') return <YuklenemediKutusu />;
   return <>{children}</>;
+}
+
+/**
+ * #1466 KK1: kütüphane Maps JS yükleme durumunu sayfa düzeyinde tutar; `FAILED` olunca yeni bir `APIProvider` yeniden denemez.
+ * Durum sıfırlanır (`__resetModuleState`: modül düzeyi durum, ayar, dinleyiciler) ve yükleyici yeniden kurulur (`key`). Yeni
+ * yükleyici Google'ın yükleme işlevini sayfada bulur ve onu çağırır; işlev betik hatasından sonra betiği yeniden ekler
+ * (aynı ayar, aynı anahtar). Yalnız `YuklemeKapisi` çağırır, sayfa başına en çok bir kez (`mapsJs` `yenidenDenemeyiKullan`).
+ */
+function useYenidenYukleme() {
+  const [no, setNo] = useState(0);
+  const yenidenYukle = useCallback(() => {
+    __resetModuleState();
+    setNo((n) => n + 1);
+  }, []);
+  return { no, yenidenYukle };
 }
 
 /** #1301 KK1: programlı kamera hareketi başlamadan önce çağrılır; kımıldamamış tekerlek/iki parmak başlangıcını bırakır. */
@@ -363,11 +389,13 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
     [tumPinler, gizli, seciliId],
   );
 
+  const yukleme = useYenidenYukleme();
+
   if (!anahtar) return <YuklenemediKutusu />;
 
   return (
-    <APIProvider apiKey={anahtar} language={MAPS_JS_DILI}>
-      <YuklemeKapisi>
+    <APIProvider key={yukleme.no} apiKey={anahtar} language={MAPS_JS_DILI}>
+      <YuklemeKapisi yenidenYukle={yukleme.yenidenYukle}>
         <View testID="harita-kap" style={{ width: '100%', height: '100%' }} onLayout={(e) => setKapGenisligi(Math.round(e.nativeEvent.layout.width))}>
           <Map
             style={{ width: '100%', height: '100%' }}

@@ -350,3 +350,12 @@ test('zemin süresi başlıktan ölçülür; sınırı aşan ya da gelmeyen zemi
   assert.deepEqual(zeminSonucu({ once: 3, baslik: 1000, isaret: { sayi: 3, son: 1100 } }), { zemin_ms: null, zemin: 'gec' });
   assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: null }), { zemin_ms: null, zemin: 'gec' });
 });
+
+// #1466 KK3: sığdırmadan sonra gelen ikinci `tilesloaded` süreyi uzatmaz; süre ilk olaydan.
+test('iki olaylı zeminde süre ilk olaydan hesaplanır', () => {
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 2, ilk: 1400, son: 2900 } }), { zemin_ms: 400, zemin: 'zamaninda' });
+  // Önceki haritanın olayları sayılmaz (`once`); ilk an dokunuştan sonraki ilk olay.
+  assert.deepEqual(zeminSonucu({ once: 3, baslik: 1000, isaret: { sayi: 5, ilk: 1200, son: 2600 } }), { zemin_ms: 200, zemin: 'zamaninda' });
+  // İlk olay da geçse geç.
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 2, ilk: 2600, son: 3000 } }), { zemin_ms: 1600, zemin: 'gec' });
+});

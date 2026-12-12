@@ -7,12 +7,13 @@
  * Bu bileşen yüklemeyi "Devam"a dokunulunca başlatır: kütüphanenin sayfa düzeyindeki yükleyicisi haritayla aynı ayarla
  * (`mapsJs`) çağrılır, harita açılınca yükleme ya bitmiş ya sürüyordur; ikinci bir Maps JS yüklemesi ve harita örneği yok.
  * Görünür bir şey çizmez. Anahtar yoksa hiçbir şey yapmaz (harita da "yüklenemedi" kutusunu gösterir). Native: `haritaOnYukleme.tsx`.
+ * #1466 KK1: yükleme düşerse (`onYuklemeHatasi`) harita adımı açılınca bir kez yeniden denenir (`Harita.web` `YuklemeKapisi`).
  */
 import { APIProvider } from '@vis.gl/react-google-maps';
 
-import { MAPS_JS_ANAHTARI, MAPS_JS_DILI } from './mapsJs';
+import { MAPS_JS_ANAHTARI, MAPS_JS_DILI, onYuklemeHatasi } from './mapsJs';
 
 export function HaritaOnYukleme() {
   if (!MAPS_JS_ANAHTARI) return null;
-  return <APIProvider apiKey={MAPS_JS_ANAHTARI} language={MAPS_JS_DILI}>{null}</APIProvider>;
+  return <APIProvider apiKey={MAPS_JS_ANAHTARI} language={MAPS_JS_DILI} onError={onYuklemeHatasi}>{null}</APIProvider>;
 }
