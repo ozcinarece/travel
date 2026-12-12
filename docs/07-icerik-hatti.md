@@ -36,6 +36,7 @@ oturum ◀── adım durumları ve duyurular (yalnız sayı, slug, id) · şif
 | `kontrol` | Slug için: durum, gün ve durak sayısı, place_id'si eksik durak, yazıdaki mekanlar, updated_at, BO linki | Hayır |
 | `sil` | `icerik_gezi_taslak_sil` (yalnız taslak) | `kuru=false` ise |
 | `temizle` | Geçici `icerik-sonuc/*` dallarını siler | Dal siler |
+| `il-kimlik` | #1442 KK3d: yayındaki il listesinde şüpheli kimlik. `istek` `{"bul": [...], "koru": [...]}`: satırların `place_id`'si OSM konumu çevresinde 100 m ile yeniden aranır (`kimlik`, ücretsiz; satır başına en çok 1 aday `konum` ile denetlenir, OSM'ye ≤ 100 m ise öneri), sonuç `oN · eski → yeni/null`; `koru`daki satırda Google aynı id'yi ilk döndürürse dokunulmaz. `istek` boş: **dar yazım**, il dosyasındaki `place_id`'ler yayındaki listeye (`icerik_il_place_id_yaz`); yalnız `place_id`, yalnız OSM'li satır (OSM kimliğiyle eşlenir), Google'a gidilmez, BO alanlarına (`ad`, `kategori`, `amaclar`, `neden`, `gorunur`, sıra) dokunulmaz. Kuru: fark listesi `oN · eski id → yeni id/null` | Yeniden bulma: hayır · dar yazım: `kuru=false` ise (yalnız `place_id`) |
 
 **Kuru çalıştırma** (`kuru`, varsayılan `true`): yükle ve sil her şeyi yapar — doğrulayıcı, Google detayı, veritabanı
 denetimleri — ama yazmaz. Çağrı bir `DO` bloğunda çalışır ve sonucunu bir hatayla taşıyarak biter; işlem her durumda geri
@@ -50,6 +51,11 @@ alınır, yazma kalıcı olamaz. Gerçek yazma için `kuru=false`.
   (OSM konumu bulunamasa da). Dönüşte yalnız sayılar: `yer`, `konum`, `osm_konum`, `google_konum`.
   #1442: il dosyasında `"gorunur": false` olan satır (konumu doğrulanamayan; liste = harita, #1056) girdiye konmaz;
   konumu bulununca alan kaldırılıp yeniden yüklenir. Yayındaki listede aynı satır BO › İl önerileri'nden gizlenir.
+- `icerik_il_place_id_yaz(p_slug, p_degisim jsonb)` (#1442 KK3d-3, `il-kimlik` dar yazım): yalnız YAYINDAKİ listede
+  (taslak `55000`, yok `P0002`), `[{osm, eski, yeni}]` (1–50): OSM kimliği ve şu anki `place_id`'si `eski` olan tek satırın
+  yalnız `place_id`'si `yeni` olur. Uymayan öğe bütün çağrıyı geri alır (`P0002`). BO alanları, sıra, konum,
+  `konum_kaynagi` ve `google_fetched_at` değişmez (OSM'li satırın Google damgası yoktur; Google konumlu OSM'siz satır bu yolla
+  değişmez); BO "son değişiklik" satırı değişmez. Döner `{slug, yazilan}`.
 - `icerik_gezi_taslak_yukle(p_veri jsonb, p_yeniden boolean default false)` — tek işlem; hata olursa hiçbir şey yazılmaz.
   `yayin=false`, `yayin_at=null` işlevin kendisinden gelir; girdide `yayin`/`yayin_at` varsa reddeder. Slug varsa reddeder;
   `p_yeniden=true` yalnız taslağın günlerini, duraklarını ve yazısını yeniden yazar (kimlik, kapak, sıra, fotoğraflar
@@ -129,6 +135,7 @@ Hata kodları: `22023` geçersiz veri · `23505` slug ya da şehir zaten var · 
 | `yukle` kuru + gerçek | 2 × 12 durak × Place Details Pro (17 $/1000) | 0,41 $ |
 | `il` (#974, yalnız `kuru=false`) | OSM'siz ve place_id'li satır başına 1 × Place Details Essentials (5 $/1000), yalnız `location`; il başına 0–50 (Bolu 26) | il başına ≤ 0,25 $; 81 il ≈ 1.000 istek ≈ 5 $ |
 | `il` kimlik denetimi (#1442, kuru dahil) | OSM'li ve place_id'li satır başına 1 × Place Details Essentials, yalnız `location` (aynı `konum` isteği, ≤ 60'lık parçalar); Bolu 22 | her çalıştırmada il başına ≤ 0,25 $ |
+| `il-kimlik` yeniden bulma (#1442 KK3d-1) | satır başına 1 × Text Search IDs Only (ücretsiz) + en çok 1 × Place Details Essentials (yalnız `location`); dar yazım Google'a gitmez | Bolu 6 satır ≤ 0,03 $ |
 | **Gezi başına** | | **≈ 0,91 $** (30 kısa liste + 14 durakla en çok 1,08 $) |
 
 Ücretsiz aylık kota (Google Maps Platform, SKU başına; uygulamayla ortak): Pro 5.000, Enterprise 1.000 istek. Bu kotalar
@@ -343,6 +350,13 @@ gh api -X POST repos/ozcinarece/travel/actions/workflows/icerik.yml/dispatches -
 # denetimini yapar (hiçbir şey yazmaz; yalnız dosyası verilen il; yazım kapısı `ilYazimAdimi`), kuru=false reddedilir.
 # Kuru çalıştırmada iletiler: "N yerin konumu denetlenecek (kuru, yazım yok)", şüphelide "Kuru denetim: N şüpheli satır, yazım yok"
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=il' -f 'inputs[dosya]=icerik/iller/<il>.json' -F 'inputs[kuru]=true'
+
+# #1442 KK3d: yayındaki il listesinde kimlik düzeltmesi (yalnız main'den). 1) yeniden bulma: hiçbir şey yazmaz, öneri satırları
+# `oN · eski → yeni/null`; öneriler il dosyasına PR ile yazılır. 2) dar yazım: önce kuru (fark listesi), birleşmeden sonra
+# kuru=false. 3) doğrulama: dar yazım kuru → 0 fark ve `il` kuru → 0 şüpheli satır.
+gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=il-kimlik' -f 'inputs[dosya]=icerik/iller/<il>.json' \
+  -f 'inputs[istek]={"bul":[1,2,3],"koru":[3]}'
+gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=il-kimlik' -f 'inputs[dosya]=icerik/iller/<il>.json' -F 'inputs[kuru]=true'
 
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=kontrol' -f 'inputs[istek]=<slug>'
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=sil' -f 'inputs[istek]=<slug>' -F 'inputs[kuru]=false'

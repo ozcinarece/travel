@@ -5,7 +5,7 @@
 // yerel deneme için SUPABASE_API_URL ve SUPABASE_URL.
 // Loglar ve duyurular HERKESE AÇIK: yalnız sayı, slug, id ve sonuç yazılır. Google verisi (ad, puan, adres, saat, koordinat)
 // ve kullanıcı verisi yazılmaz. service_role anahtarı çalışma anında Yönetim API'sinden alınır, maskelenir, hiçbir yere
-// yazılmaz. Yazma yalnız icerik_gezi_taslak_yukle / icerik_gezi_taslak_sil / icerik_il_taslak_yukle (ve #197 icerik_sehir_kimligi_yaz) ile; KURU=true iken
+// yazılmaz. Yazma yalnız icerik_gezi_taslak_yukle / icerik_gezi_taslak_sil / icerik_il_taslak_yukle (ve #197 icerik_sehir_kimligi_yaz, #1442 icerik_il_place_id_yaz) ile; KURU=true iken
 // işlem hatayla geri alınır, `sehirler` Google'a gitmez.
 import { appendFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -38,11 +38,13 @@ import {
   ilKimlikAdimi,
   ilYazimAdimi,
   ilListesiOku,
+  ilLogSuzgeci,
   ilOnDenetimSql,
   ilOsmIdleri,
   ilYuklemeVerisi,
   kategoriDagilimi,
 } from './il.mjs';
+import { bulIstegiHatasi, darYazimCagrisi, darYazimOkumaSql, ilDarYazimAdimi, ilKimlikYenidenBul, IL_YENIDEN_BUL_M } from './ilKimlikYaz.mjs';
 import { OsmOkumaHatasi, osmKonumlariOku, yuklemeKonumlari } from './konum.mjs';
 import { OverpassHatasi, overpassYeniden, SureBittiHatasi } from './overpass.mjs';
 import { sehirKimligiCoz as sehirKimligiCozGoogle } from './sehir.mjs';
@@ -950,6 +952,63 @@ async function ilYukle() {
 }
 
 /**
+ * #1442 KK3d: `il-kimlik` — yayındaki il listesinde şüpheli kimliklerin düzeltilmesi (`ilKimlikYaz.mjs`).
+ * - `istek` = `{"bul": [1, 2], "koru": [2]}`: KK3d-1 yeniden bulma. Satırların OSM konumu okunur, `kimlik` 100 m ile aranır
+ *   (IDs Only, ücretsiz), satır başına en çok 1 aday `konum` ile denetlenir (Essentials, yalnız `location`). Hiçbir şey yazılmaz
+ *   (`kuru` fark etmez); öneri satırları `oN · eski → yeni/null`.
+ * - `istek` boş: KK3d-3 dar yazım. Dosyadaki `place_id`'ler yayındaki listeye; yalnız `place_id`, yalnız OSM'li satır (OSM
+ *   kimliğiyle eşlenir). Google'a gidilmez. `kuru=true` fark listesini yazar, yazan çağrı yapılmaz; `kuru=false`
+ *   `icerik_il_place_id_yaz` (tek işlem, eski id uymazsa hiçbir şey yazılmaz).
+ */
+async function ilKimlik() {
+  const dosya = (ortam.DOSYA ?? '').trim();
+  if (!/^icerik\/iller\/[a-z0-9-]{2,60}\.json$/.test(dosya)) throw new HatHatasi('dosya: icerik/iller/<il>.json olmalı');
+  const veri = JSON.parse(await readFile(dosya, 'utf8'));
+  const { hatalar } = ilDenetle(veri, { dosyaSlug: path.basename(dosya, '.json'), kuru: true });
+  if (hatalar.length) {
+    duyuru('error', `HATA (${hatalar.length}) · il ${veri?.slug ?? ''}`, hatalar);
+    throw new HatHatasi(`il dosyasında ${hatalar.length} hata; işlem yapılmadı`);
+  }
+  const istek = istekAl();
+  if (istek.bul !== undefined || istek.koru !== undefined) {
+    const hata = bulIstegiHatasi(istek);
+    if (hata) throw new HatHatasi(hata);
+    const secilen = veri.oneriler.filter((o) => istek.bul.includes(o.sira));
+    let osmKonumlari;
+    try {
+      osmKonumlari = await osmKonumlariOku(ilOsmIdleri({ oneriler: secilen }));
+    } catch (e) {
+      if (e instanceof OsmOkumaHatasi) throw new HatHatasi(e.message);
+      throw e;
+    }
+    const r = await ilKimlikYenidenBul({ veri, osmKonumlari, bul: istek.bul, koru: istek.koru ?? [], googleFn: google });
+    const satir = [
+      `il ${veri.slug} · ${istek.bul.length} satır · hiçbir şey yazılmadı (öneri; dosya elle düzeltilir, sonra il-kimlik dar yazım)`,
+      ...ilLogSuzgeci(r.satirlar, veri),
+      `Google: kimlik ${r.kimlikSorgu} sorgu (Text Search IDs Only, ücretsiz, ${IL_YENIDEN_BUL_M} m) · konum ${r.konumIstek} istek (Essentials, yalnız konum)`,
+    ];
+    duyuru('notice', `Kimlik yeniden bulma · ${veri.slug}`, satir);
+    await ozet([`### Kimlik yeniden bulma · ${veri.slug}`, ...satir.map((x) => `- ${x}`)]);
+    return;
+  }
+  if (Object.keys(istek).length) throw new HatHatasi('istek: boş (dar yazım) ya da {"bul": [...], "koru": [...]} (yeniden bulma)');
+  let r;
+  try {
+    r = await ilDarYazimAdimi({
+      veri,
+      kuru: KURU,
+      oku: async (slug) => (await sql(darYazimOkumaSql(slug)))[0],
+      yaz: async (farklar) => jsonAl((await sql(`select ${darYazimCagrisi(veri.slug, farklar)} as r`))[0].r),
+      bildir: (tur, baslik, satirlar) => duyuru(tur, baslik, ilLogSuzgeci(satirlar, veri)),
+    });
+  } catch (e) {
+    if (e instanceof IlKapiHatasi) throw new HatHatasi(e.message);
+    throw e;
+  }
+  await ozet([`### ${KURU ? 'Kuru dar yazım' : 'Dar yazım'} · ${veri.slug}`, ...ilLogSuzgeci(r.satir, veri).map((x) => `- ${x}`)]);
+}
+
+/**
  * #1318 KK1 · adım (c): il önerilerinin fotoğraf adayları. Adım (a) `yer-foto-indir.mjs` (secret'sız) adayları bulup
  * indirdi, (b) `gorsel-isle.cjs` ≤ 1200 px WebP yaptı. Burada aday bilgisi Commons'tan YENİDEN alınır (adım a'nın listesinden
  * yalnız başlıklar kullanılır), veritabanı durumuyla (`icerik_yer_foto_durumu`) bilinen dosyalar ve fotoğraflı ya da
@@ -1083,7 +1142,7 @@ async function yerFotoOneri() {
   await ozet([`### ${baslik}`, ...satir.map((x) => `- ${x}`), ...sorun.map((x) => `- UYARI: ${x}`)]);
 }
 
-const ISLEMLER = { sehirler, osm, 'osm-esle': osmEsle, arastir, yukle, 'kapak-oneri': kapakOneri, il: ilYukle, kontrol: () => kontrol(), sil, 'kesfet-olc': kesfetOlc, 'yer-foto-oneri': yerFotoOneri };
+const ISLEMLER = { sehirler, osm, 'osm-esle': osmEsle, arastir, yukle, 'kapak-oneri': kapakOneri, il: ilYukle, 'il-kimlik': ilKimlik, kontrol: () => kontrol(), sil, 'kesfet-olc': kesfetOlc, 'yer-foto-oneri': yerFotoOneri };
 
 if (process.argv[1] && import.meta.url === new URL(`file://${path.resolve(process.argv[1])}`).href) {
   const is = ISLEMLER[ortam.ISLEM];
