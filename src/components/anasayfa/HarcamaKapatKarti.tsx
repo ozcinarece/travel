@@ -7,7 +7,6 @@ import type { AcikBorc } from '@/features/anasayfa/serit';
 import { paraMetni } from '@/features/harcama/hesap';
 import { kisiTutarMetni } from '@/features/harcama/metin';
 import { t } from '@/i18n';
-import { kisiYonelmeEkli } from '@/lib/ek';
 import { baslikStili, renk, yazi } from '@/theme';
 
 type Props = { sehir: string; borc: AcikBorc; onBakiyeler: () => void };
@@ -16,13 +15,6 @@ type Props = { sehir: string; borc: AcikBorc; onBakiyeler: () => void };
 const EN_COK_YUZ = 2;
 /** #290 KK1 (29g · A): borçlu satırında en çok bu kadar ad; fazlası "+N kişi". */
 const EN_COK_AD = 2;
-
-/** "Ayşe" → "’ye", "Mert" → "’e", "Kemal" → "’e"; kişi kuralı `lib/ek.ts` `kisiYonelmeEkli`'den (#1387 KK2). Karar verilemezse ek yok. */
-export function yonelmeEki(ad: string): string {
-  const temiz = ad.trim();
-  const ekli = kisiYonelmeEkli(temiz);
-  return ekli ? ekli.slice(temiz.length).replace("'", '’') : '';
-}
 
 /**
  * #1431 KK1: kişi satırında kalın addan sonraki kısım, harcama satırıyla aynı kalıptan (`kisiTutarMetni`): "’ye 250 ₺" (borçlu),

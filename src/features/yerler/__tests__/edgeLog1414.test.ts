@@ -342,6 +342,15 @@ describe('#1426 KK2: Google dışı hata loglarında yalnız etiket, kod ya da t
       gizliMetinYok();
     });
 
+    it('gövdesiz 503 de 502 döner, log yalnız durum (#1438 KK2)', async () => {
+      sentry = () => new Response(null, { status: 503 });
+      const c = await isleyiciYukle('sentry-ozet')(istek('sentry-ozet', {}));
+      expect(c.status).toBe(502);
+      expect(hata).toHaveBeenCalledWith('sentry-ozet', 503);
+      expect(hata).toHaveBeenCalledTimes(1);
+      gizliMetinYok();
+    });
+
     it('istek fırlatırsa yalnız hata türü', async () => {
       sentry = () => Promise.reject(new TypeError(GIZLI));
       const c = await isleyiciYukle('sentry-ozet')(istek('sentry-ozet', {}));
