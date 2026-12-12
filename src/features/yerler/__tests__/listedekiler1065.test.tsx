@@ -33,10 +33,10 @@ describe('#1065 KK2 · KK9: başlıktaki bilgi metni', () => {
 });
 
 describe('#1065 KK3 · KK7: adı bellekte olmayan listedeki yer v37 tikli kategori pini', () => {
-  it('kategori glifi ve tik (`hapRozet: "tik"`), kategori rengi; ad yok (saklanmaz), ekran okuyucu "Listendeki yer"; boş daire değil', () => {
+  it('kategori glifi ve tik (`hapRozet: "tik"`), kategori rengi; ad yok (saklanmaz), ekran okuyucu "Listendeki yer, Müze" (#1125 KK3); boş daire değil', () => {
     const [p] = pinler([MUZE]);
     const g = kategoriGorunumu(null, 'museum');
-    expect(p).toEqual(expect.objectContaining({ id: 'm:g-muze', tur: 'kategori', glif: 'muze', renk: g.renk, hapRozet: 'tik', hapMetin: '', erisim: t('kesfet.v39.listedeAdsiz') }));
+    expect(p).toEqual(expect.objectContaining({ id: 'm:g-muze', tur: 'kategori', glif: 'muze', renk: g.renk, hapRozet: 'tik', hapMetin: '', erisim: 'Listendeki yer, Müze' }));
     expect(g.glif).toBe('muze');
     expect(p.ad).toBeUndefined();
     // Boş daire değil: v37 kategori dairesi turuncu ve tikli çizilir.
@@ -45,9 +45,18 @@ describe('#1065 KK3 · KK7: adı bellekte olmayan listedeki yer v37 tikli katego
     expect(r.queryByTestId('kategori-ad')).toBeNull();
   });
 
-  it('tipi bilinmeyen adsız yer de tikli kategori pini ("Diğer" glifi)', () => {
+  it('tipi bilinmeyen adsız yer de tikli kategori pini ("Diğer" glifi); ekran okuyucu yalnız "Listendeki yer" (#1125 KK3)', () => {
     const [p] = pinler([TIPSIZ]);
     expect(p).toEqual(expect.objectContaining({ tur: 'kategori', glif: 'diger', hapRozet: 'tik', erisim: t('kesfet.v39.listedeAdsiz') }));
+    // Tanınmayan tip ("Mekan") kategori diye okunmaz.
+    const [q] = pinler([{ ...TIPSIZ, primary_type: 'bilinmeyen_tip' }]);
+    expect(q.erisim).toBe(t('kesfet.v39.listedeAdsiz'));
+  });
+
+  it('#1125 KK3: adsız tikli pinin ekran okuyucu etiketi kategoriyi de okur; adı bellekteyse ad okunur (kategori değil)', () => {
+    expect(t('kesfet.v39.listedeAdsizKategori', { kategori: 'Müze' })).toBe('Listendeki yer, Müze');
+    expect(pinler([{ ...MUZE, place_id: 'g-kafe', primary_type: 'cafe' }])[0].erisim).toBe('Listendeki yer, Kafe');
+    expect(pinler([LOKANTA])[0].erisim).toBe(t('kesfet.v24.pinListedeNumarasiz', { ad: 'Mengen Aşçısı' }));
   });
 });
 

@@ -454,6 +454,27 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await sakinles(qc);
   });
 
+  it('#1125 KK1 (#1129 KK1): 22.30 UTC\'de (İstanbul\'da ertesi gün 01.30) "bugün" gezinin saat diliminden — bugüne dokununca gün detayı', async () => {
+    // UTC ile İstanbul tarihinin ayrıştığı saat: cihaz (UTC) tarihi dün, gezinin tarihi (trips.tz) bugün. Gezi bugün başlıyor;
+    // ekran cihaz tarihine baksaydı gezi henüz başlamamış sayılır, bugüne dokununca düzenleme görünümü açılırdı (#1089 KK1).
+    // Yalnız gece yarısı tarih geçişi sınanır; sabah saatlerindeki harita davranışı #1088'de Ürün sorusu.
+    jest.useFakeTimers({ doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'hrtime'] });
+    const bas = yerelTarih(new Date(), IST);
+    jest.setSystemTime(new Date(`${tarihEkle(bas, -1)}T22:30:00Z`));
+    expect(yerelTarih(new Date(), IST)).toBe(bas);
+    expect(new Date().toISOString().slice(0, 10)).toBe(tarihEkle(bas, -1));
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, queryByText, queryAllByLabelText, qc } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 1, date: bas })}, `)));
+    await waitFor(() => getByText(t('planV13.duzenle')));
+    expect(queryByText(t('program.liste.haritayaDon'))).toBeNull();
+    expect(queryAllByLabelText(t('planV13.durakEkleEtiket'))).toHaveLength(1);
+    await waitFor(() => expect(qc.isFetching()).toBe(0), { timeout: 5000 });
+    await sakinles(qc);
+  });
+
   it('#1089 KK2: Gezi sayfasının bugün kartından (gun + duzenle) bugünün gün detayı açılır, düzenleme görünümü değil', async () => {
     const bas = yerelTarih(new Date(), IST);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });

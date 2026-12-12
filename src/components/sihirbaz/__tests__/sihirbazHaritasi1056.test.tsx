@@ -260,7 +260,7 @@ describe('#1056 KK3: geziyle ilgili her yer haritada', () => {
     ciz({ havuz });
     expect(pinler().find((p) => p.id === 'm:test-google-2')?.hapMetin).toBe('Örnek Müze');
     expect(pinler().find((p) => p.id === 'm:test-google-3')?.hapMetin).toBe('');
-    expect(pinler().find((p) => p.id === 'm:test-google-3')?.erisim).toBe(t('kesfet.v39.listedeAdsiz'));
+    expect(pinler().find((p) => p.id === 'm:test-google-3')?.erisim).toBe(t('kesfet.v39.listedeAdsizKategori', { kategori: 'Kafe' }));
   });
 });
 
@@ -273,7 +273,7 @@ describe('#1065: sihirbaz haritasında listedekiler (KK4 · KK5 · KK8)', () => 
     const havuz = [{ id: 'm9', place_id: 'test-google-9', primary_type: 'museum', lat: 40.742, lng: 31.612, default_minutes: 60 }] as never;
     const istek = jest.spyOn(hafifOnbellek, 'getirHepsi');
     ciz({ havuz });
-    expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: '', v40Bicim: 'listende', glif: 'muze', erisim: t('kesfet.v39.listedeAdsiz') }));
+    expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: '', v40Bicim: 'listende', glif: 'muze', erisim: t('kesfet.v39.listedeAdsizKategori', { kategori: 'Müze' }) }));
     // Başka bir ekranın (ör. mekan paneli) cevabı önbelleğe yazılır.
     act(() => hafifOnbellek.yaz([{ place_id: 'test-google-9', ad: 'Örnek Müze', lat: 40.742, lng: 31.612, primary_type: 'museum', tz: null, puan: null, puan_sayisi: null, acik: null, ulke_kodu: 'TR' } as never], 'pro'));
     expect(pinler().find((p) => p.id === 'm:test-google-9')).toEqual(expect.objectContaining({ hapMetin: 'Örnek Müze', v40Bicim: 'listende' }));

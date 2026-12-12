@@ -11,6 +11,7 @@ import { BackHandler, StyleSheet, View } from 'react-native';
 import { HaritaListe, type HaritaListeYeri, type V40UstAlan } from '@/components/haritaListe/HaritaListe';
 import type { IlSekmesi } from '@/features/icerik/ilOnerileri';
 import type { DigerYer } from '@/features/yerler/api';
+import type { ListedekiYer } from '@/features/yerler/haritaV32';
 import { v40BolgeSayisi, v40ListedeSayisi, v40SayfaBasligi, v40SayfaBilgisi } from '@/features/yerler/haritaV40Baslik';
 import { t } from '@/i18n';
 
@@ -38,7 +39,9 @@ function Ekran({
   v40 = true,
   haritadan = true,
   listedeGorunur,
+  listedekiler,
 }: {
+  listedekiler?: readonly ListedekiYer[];
   listede?: (id: string) => boolean;
   v40?: boolean;
   haritadan?: boolean;
@@ -62,6 +65,7 @@ function Ekran({
         tz="Europe/Istanbul"
         listede={listede}
         listedeGorunur={listedeGorunur}
+        listedekiler={listedekiler}
         onDegistir={() => undefined}
         onAc={() => undefined}
         haritadan={haritadan ? { onEkle: jest.fn(), onCikar: jest.fn(), onAc: jest.fn(), onHata: jest.fn() } : undefined}
@@ -231,7 +235,8 @@ describe('#1285 v40 başlık satırı · HaritaListe', () => {
   });
 
   it('sihirbaz (v40 üst alanı yok): bugünkü başlık ve "Listendekiler haritada ✓ ile"; açıklama cümlesi yok', () => {
-    kur({ v40: false, haritadan: false, listede: (id) => id === 'p1' });
+    // #1125 KK2: listedeki p1 haritada tikli pinle çizili.
+    kur({ v40: false, haritadan: false, listede: (id) => id === 'p1', listedekiler: [{ place_id: 'p1', ad: 'Yer 1', lat: 40.735, lng: 31.607, primary_type: null }] });
     baslikVar("Bolu'da 11 öneri");
     expect(bilgi()).toBe(t('kesfet.v37.listendekilerHaritada'));
     expect(screen.queryByTestId('v40-uzak-aciklama')).toBeNull();
