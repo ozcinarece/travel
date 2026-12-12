@@ -52,7 +52,7 @@ describe('#1465 KK1 · KK4 başlık başına sınır', () => {
     expect(ekstraGenislik("Odunpazarı'ndan", RAF_BASLIK_KUCUK * o)).toBeLessThanOrEqual(RAF_BASLIK_ALANI);
     expect(ekstraGenislik("Odunpazarı'ndan", RAF_BASLIK_KUCUK * (o + 0.01))).toBeGreaterThan(RAF_BASLIK_ALANI);
     // 1,2 büyütmede ölçü başlığın sınırında kalır, başlık kesilmez.
-    expect(rafBasligiDuzeni(ODUNPAZARI, 1.2)).toEqual({ metin: ODUNPAZARI, boyut: 14, satirYuksekligi: 17 });
+    expect(rafBasligiDuzeni(ODUNPAZARI, 1.2)).toMatchObject({ metin: ODUNPAZARI, boyut: 14, satirYuksekligi: 17 });
     expect(rafBasligiDuzeni(ODUNPAZARI, 1.2)).toEqual(rafBasligiDuzeni(ODUNPAZARI, o));
     // Kısa başlık 1,2'de ölçülür (sınır başlık başına, tek sabit değil).
     expect(rafBasligiDuzeni(KISA, 1.2)).toEqual(rafBasligiDuzeni(KISA, 1.2 + 0.5));
@@ -102,5 +102,65 @@ describe('#1465 KK2 içerik koruması (icerik/geziler)', () => {
       return kelimeler(b).some((k) => ekstraGenislik(k, RAF_BASLIK_KUCUK * c) > RAF_BASLIK_ALANI);
     });
     expect(tasan).toEqual([]);
+  });
+});
+
+// #1473: başlık en çok 3 satır; sığmazsa önce 14 pt, yine sığmazsa 3. satır kelime sınırında "…" ile biter.
+// Satırlar burada modülden bağımsız dizilir (kelime sığmazsa yeni satır), böylece modüldeki satır sınırı kalkarsa test düşer.
+function satirlar(metin: string, pt: number): string[] {
+  const s: string[] = [];
+  for (const k of kelimeler(metin)) {
+    if (s.length > 0 && ekstraGenislik(`${s[s.length - 1]} ${k}`, pt) <= RAF_BASLIK_ALANI) s[s.length - 1] += ` ${k}`;
+    else s.push(k);
+  }
+  return s;
+}
+const EDIRNE = "Edirne'de ikinci gün: Kaleiçi'nden Karaağaç'a";
+const KONYA = "Konya'da iki gün: Çatalhöyük'ten Sille'ye";
+
+describe('#1473 satır sınırı', () => {
+  it('KK1: Edirne ve Konya 1,0\'da 16 pt\'de 4 satıra çıkıyor; 14 pt\'ye inip tam başlıkla 3 satıra sığar', () => {
+    for (const b of [EDIRNE, KONYA]) {
+      expect(satirlar(b, 16).length).toBeGreaterThan(3);
+      expect(rafBasligiDuzeni(b, 1)).toMatchObject({ metin: b, boyut: 14, satirYuksekligi: 17 });
+      expect(satirlar(b, 14).length).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('KK1: 1,2\'de 14 pt\'de de 3 satıra sığmayan Edirne başlığı 3. satırda kelime sınırında "…" ile biter', () => {
+    const d = rafBasligiDuzeni(EDIRNE, 1.2);
+    expect(d.boyut).toBe(14);
+    expect(d.metin).toBe("Edirne'de ikinci gün: Kaleiçi'nden…");
+    expect(satirlar(d.metin, 14 * Math.min(1.2, rafBasligiYaziCarpani(EDIRNE)))).toHaveLength(3);
+    expect(d.satirSayisi).toBe(3);
+  });
+
+  it('KK1: kart en çok 3 satır çizer, çizdiği metin ölçününkiyle aynı', () => {
+    mockOlcek.deger = 1.2;
+    try {
+      const e = render(<RafV9 raf={{ id: 'r', baslik: 'Hafta sonu', tur: 'gezi', geziler: [gezi('g', EDIRNE)] } as never} onKart={() => undefined} />);
+      const t = e.getByTestId('raf-kart-baslik');
+      expect(t.props.numberOfLines).toBe(3);
+      expect(t.props.children).toBe(rafBasligiDuzeni(EDIRNE, 1.2).metin);
+    } finally {
+      mockOlcek.deger = 1;
+    }
+  });
+
+  it.each([1, 1.2])('KK2: %s çarpanda bütün gezi başlıkları ≤ 3 satır; "…" varsa kelime sınırında', (olcek) => {
+    const bozuk = geziBasliklari.flatMap((b) => {
+      const d = rafBasligiDuzeni(b, olcek);
+      const pt = d.boyut * Math.min(olcek, rafBasligiYaziCarpani(b));
+      const n = satirlar(d.metin, pt).length;
+      const hatalar: string[] = [];
+      if (n > 3) hatalar.push(`${b} @${olcek}: ${n} satır`);
+      if (d.satirSayisi !== n) hatalar.push(`${b} @${olcek}: satirSayisi ${d.satirSayisi} ≠ ${n}`);
+      if (d.metin.endsWith('…')) {
+        const kalan = kelimeler(d.metin.slice(0, -1));
+        if (!kalan.every((k, i) => k === kelimeler(b)[i])) hatalar.push(`${b} @${olcek}: kelime ortasında "…"`);
+      } else if (d.metin !== b) hatalar.push(`${b} @${olcek}: metin değişti`);
+      return hatalar;
+    });
+    expect(bozuk).toEqual([]);
   });
 });
