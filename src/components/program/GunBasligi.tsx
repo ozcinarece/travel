@@ -4,54 +4,89 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Gun } from '@/lib/tipler';
 import { baslikStili, renk, yazi } from '@/theme';
 
-import { gunEtiketBaslik, gunEtiketOkunur } from './GunKartlari';
+import { gunEtiketBaslik, gunEtiketKisa, gunEtiketOkunur } from './GunKartlari';
 
 type Props = {
   gun: Gun | undefined;
-  /** Alt satırın tam hali ("09:00 – 13:28 · 3 durak · 25 dk yol"). */
-  ozet: string;
-  /** #1439 KK3: tam hali tek satıra sığmazsa gösterilen kısa hali ("09:00 – 13:28 · 3 durak"); yoksa hep tam hali. */
-  ozetKisa?: string | null;
+  /**
+   * #1439 KK3: alt satırın uzundan kısaya halleri, ör. ["09:00 – 13:28 · 3 durak · 25 dk yol", "09:00 – 13:28 · 3 durak",
+   * "09:00 – 13:28"]. Sütuna tek satırda sığan ilki gösterilir; hiçbiri sığmazsa sonuncusu.
+   */
+  ozetler: readonly string[];
 };
 
-/** #1439 KK3: tam alt satır, tek satırlık yüksekliğin belirgin üstüne çıkıyorsa (ikinci satıra kayıyorsa) sığmıyor. */
-export function ozetSigiyor(tekSatirH: number, tamH: number): boolean {
-  return !(tekSatirH > 0 && tamH > tekSatirH * 1.5);
+/** #1439: ölçüm kopyası tek satırlık yüksekliğin belirgin üstüne çıkıyorsa (ikinci satıra kayıyorsa) metin sığmıyor. */
+export function tekSatiraSigiyor(tekSatirH: number, olcumH: number | undefined): boolean {
+  return !(tekSatirH > 0 && (olcumH ?? 0) > tekSatirH * 1.5);
+}
+
+/** #1439: adaylardan (uzundan kısaya) sütuna sığan ilkinin sırası; ölçülmemiş aday sığıyor sayılır, hiçbiri sığmazsa sonuncusu. */
+export function siganAday(adaySayisi: number, tekSatirH: number, olcumH: readonly (number | undefined)[]): number {
+  for (let i = 0; i < adaySayisi - 1; i++) if (tekSatiraSigiyor(tekSatirH, olcumH[i])) return i;
+  return Math.max(0, adaySayisi - 1);
 }
 
 /**
  * #140 (kanvas 11) → #1439: Program gün haritası alt sayfasının başlık sütunu (gün karesi ile ⋯ arası).
- * Üst satır kısa gün adıyla "Cmt 26 Aralık" (KK1), ekran okuyucu "Cumartesi 26 Aralık" okur (KK4). Alt satır tek satır; tam
- * hali sütuna sığmıyorsa son "· {yol} dk yol" parçası düşer (KK3). Sığma, görünmez bir kopyanın sütun genişliğinde kaç satır
- * tuttuğuyla ölçülür (web ve native'de aynı: `onLayout`).
+ * Üst satır kısa gün adıyla "Cmt 26 Aralık" (KK1); sütuna sığmazsa üç harfli ay "Cmt 26 Ara" (KK2). Ekran okuyucu her durumda
+ * "Cumartesi 26 Aralık" okur (KK4). Alt satır tek satır; sığmayan parçalar sondan düşer (KK3). Sığma ekran genişliğine göre
+ * değil, görünmez kopyaların bu sütunun genişliğinde kaç satır tuttuğuyla ölçülür (web ve native'de aynı: `onLayout`).
  */
-export function GunBasligi({ gun, ozet, ozetKisa }: Props) {
-  const [tekSatirH, setTekSatirH] = useState(0);
-  const [tamH, setTamH] = useState(0);
-  const kisa = !!ozetKisa && !ozetSigiyor(tekSatirH, tamH);
+export function GunBasligi({ gun, ozetler }: Props) {
+  const [baslikH, setBaslikH] = useState(0);
+  const [baslikOlcumH, setBaslikOlcumH] = useState<number>();
+  const [ozetH, setOzetH] = useState(0);
+  const [ozetOlcumH, setOzetOlcumH] = useState<(number | undefined)[]>([]);
+
+  const baslikTam = gun ? gunEtiketBaslik(gun) : '';
+  const baslikKisa = gun?.date ? gunEtiketKisa(gun) : null;
+  const baslik = baslikKisa && !tekSatiraSigiyor(baslikH, baslikOlcumH) ? baslikKisa : baslikTam;
+  const olculecekOzetler = ozetler.slice(0, -1);
+  const ozet = ozetler[siganAday(ozetler.length, ozetH, ozetOlcumH)] ?? '';
+  const olcum = !!baslikKisa || olculecekOzetler.length > 0;
+
   return (
     <View style={s.kolon}>
       <Text
         style={s.gun}
         numberOfLines={1}
         accessibilityRole="header"
-        accessibilityLabel={gun ? gunEtiketOkunur(gun) : undefined}>
-        {gun ? gunEtiketBaslik(gun) : ''}
+        accessibilityLabel={gun ? gunEtiketOkunur(gun) : undefined}
+        onLayout={(e) => setBaslikH(e.nativeEvent.layout.height)}>
+        {baslik}
       </Text>
-      <Text style={s.ozet} numberOfLines={1} onLayout={(e) => setTekSatirH(e.nativeEvent.layout.height)}>
-        {kisa ? ozetKisa : ozet}
+      <Text style={s.ozet} numberOfLines={1} onLayout={(e) => setOzetH(e.nativeEvent.layout.height)}>
+        {ozet}
       </Text>
-      {ozetKisa ? (
+      {olcum ? (
         <View
-          testID="gunBasligiOzetOlcum"
+          testID="gunBasligiOlcum"
           pointerEvents="none"
           style={s.olcum}
           aria-hidden
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants">
-          <Text style={s.ozet} onLayout={(e) => setTamH(e.nativeEvent.layout.height)}>
-            {ozet}
-          </Text>
+          {baslikKisa ? (
+            <Text testID="gunBasligiOlcumBaslik" style={s.gun} onLayout={(e) => setBaslikOlcumH(e.nativeEvent.layout.height)}>
+              {baslikTam}
+            </Text>
+          ) : null}
+          {olculecekOzetler.map((metin, i) => (
+            <Text
+              key={i}
+              testID={`gunBasligiOlcumOzet${i}`}
+              style={s.ozet}
+              onLayout={(e) => {
+                const h = e.nativeEvent.layout.height;
+                setOzetOlcumH((onceki) => {
+                  const yeni = [...onceki];
+                  yeni[i] = h;
+                  return yeni;
+                });
+              }}>
+              {metin}
+            </Text>
+          ))}
         </View>
       ) : null}
     </View>

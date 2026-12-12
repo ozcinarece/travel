@@ -1395,17 +1395,15 @@ function ProgramSekmesi({
   // #55 §B7 → #140 (kanvas 11): alt sayfa üst şeridi. Katlı: ilerleme çizgisi + "Sırayı gör ve düzenle ˄". Açık: gün karesi
   // (gün rengi) · "Cmt 26 Aralık" (#1439) · "09:45 – 13:00 · 3 durak · 26 dk yol" · ··· · [Haritaya dön] + "Kaydedildi ✓".
   const yolDk = prog ? prog.canli.satirlar.reduce((t0, x) => t0 + (x.yuruyus ? yuruyusDk(x.yuruyus) : 0), 0) + (prog.canli.oteleDonus ? yuruyusDk(prog.canli.oteleDonus) : 0) : 0;
-  const listeOzeti =
-    prog && prog.canli.toplam > 0
+  // #1439 KK3: alt satır uzundan kısaya; sütuna sığmayan parça sondan düşer: önce "· {yol} dk yol", sonra "· {n} durak".
+  // Saat aralığı her zaman kalır (`GunBasligi` ölçer).
+  const ozetP = prog ? { bas: dakikaSaat(prog.canli.baslangicDk), bit: dakikaSaat(prog.canli.bitisDk), n: prog.canli.toplam, yol: yolDk } : null;
+  const listeOzetleri: string[] =
+    ozetP && ozetP.n > 0
       ? bitisBekleniyor
-        ? t('program.liste.ozetHesaplaniyor', { bas: dakikaSaat(prog.canli.baslangicDk), n: prog.canli.toplam })
-        : t('program.liste.ozet', { bas: dakikaSaat(prog.canli.baslangicDk), bit: dakikaSaat(prog.canli.bitisDk), n: prog.canli.toplam, yol: yolDk })
-      : t('program.liste.ozetBos');
-  // #1439 KK3: tam alt satır sığmazsa "· {yol} dk yol" düşer (saat aralığı ve durak sayısı kalır).
-  const listeOzetiKisa =
-    prog && prog.canli.toplam > 0 && !bitisBekleniyor
-      ? t('program.liste.ozetKisa', { bas: dakikaSaat(prog.canli.baslangicDk), bit: dakikaSaat(prog.canli.bitisDk), n: prog.canli.toplam })
-      : null;
+        ? [t('program.liste.ozetHesaplaniyor', ozetP)]
+        : [t('program.liste.ozet', ozetP), t('program.liste.ozetKisa', ozetP), t('program.liste.ozetSaat', ozetP)]
+      : [t('program.liste.ozetBos')];
   const ustSerit = (
     <View style={s.serit}>
       <Pressable
@@ -1435,7 +1433,7 @@ function ProgramSekmesi({
               <Text style={[s.gunKareMetin, { color: renk.zemin }]}>{gun.index}</Text>
             </View>
           ) : null}
-          <GunBasligi gun={gun} ozet={listeOzeti} ozetKisa={listeOzetiKisa} />
+          <GunBasligi gun={gun} ozetler={listeOzetleri} />
           <Pressable accessibilityRole="button" accessibilityLabel={t('program.diger')} onPress={() => setListeMenuAcik(true)} style={s.ikonDugme}>
             <Ikon ad="daha" boyut={20} renk={renk.ana} kalinlik={2.4} />
           </Pressable>
