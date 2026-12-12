@@ -482,7 +482,8 @@
       "ilce": "Mudurnu",
       "merkeze_km": 45,
       "neden": "Demircilerin hâlâ çalıştığı sokak; Ahilik geleneği dükkânlarda sürüyor",
-      "place_id": null
+      "place_id": null,
+      "gorunur": false
     },
     {
       "sira": 38,

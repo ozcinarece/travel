@@ -116,6 +116,15 @@ describe('ilDenetle', () => {
     expect(hatalar).toContain('slug: dosya adıyla aynı olmalı');
   });
 
+  it('#1442: gorunur yalnız true/false', () => {
+    const v = liste();
+    v.oneriler[0].gorunur = false;
+    v.oneriler[1].gorunur = 'hayir';
+    const { hatalar } = ilDenetle(v);
+    expect(hatalar).toContain('oneriler[1].gorunur: true ya da false');
+    expect(hatalar.some((h) => h.startsWith('oneriler[0].'))).toBe(false);
+  });
+
   it('repodaki il dosyaları kurallara uyar', () => {
     const klasor = path.join(__dirname, '../../../icerik/iller');
     for (const ad of readdirSync(klasor).filter((d) => d.endsWith('.json'))) {
@@ -126,6 +135,28 @@ describe('ilDenetle', () => {
 });
 
 describe('ilYuklemeVerisi', () => {
+  it('#1442: gorunur:false satır girdiye konmaz; gorunur:true ve alansız satır kalır', () => {
+    const v = liste();
+    v.oneriler[0].gorunur = false;
+    v.oneriler[1].gorunur = true;
+    const r = ilYuklemeVerisi(v);
+    expect(r.oneriler.map((o) => o.sira)).toEqual(v.oneriler.slice(1).map((o) => o.sira));
+    expect(r.oneriler.every((o) => !('gorunur' in o))).toBe(true);
+  });
+
+  it('#1442: Bolu dosyasında o37 (Mudurnu Demirciler Caddesi) gizli, girdiye konmaz; o4 görünür ve place_id\'si duruyor', () => {
+    const bolu = JSON.parse(readFileSync(path.join(__dirname, '../../../icerik/iller/bolu.json'), 'utf8'));
+    const o = (n) => bolu.oneriler.find((y) => y.sira === n);
+    expect(o(37)).toMatchObject({ gorunur: false, place_id: null });
+    expect(o(37).osm).toBeUndefined();
+    expect(o(4).gorunur).toBeUndefined();
+    expect(o(4).place_id).toBeTruthy();
+    expect(bolu.oneriler.filter((y) => y.gorunur === false).map((y) => y.sira)).toEqual([37]);
+    const siralar = ilYuklemeVerisi(bolu).oneriler.map((y) => y.sira);
+    expect(siralar).not.toContain(37);
+    expect(siralar).toHaveLength(bolu.oneriler.length - 1);
+  });
+
   it('konum yalnız OSM\'den; place_id ve boş alanlar korunur', () => {
     const v = liste();
     const r = ilYuklemeVerisi(v, new Map([['node/1', { lat: 40.1, lng: 31.2 }]]));

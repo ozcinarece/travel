@@ -48,6 +48,8 @@ alınır, yazma kalıcı olamaz. Gerçek yazma için `kuru=false`.
   (`konum_kaynagi = osm`, süresiz). #974: OSM kimliği olmayan ve `place_id`'li satırın konumu Google'dan gelir
   (`konum_kaynagi = google_30g`, damga `google_fetched_at` = yükleme anı; en çok 30 gün). OSM'li satır Google konumu almaz
   (OSM konumu bulunamasa da). Dönüşte yalnız sayılar: `yer`, `konum`, `osm_konum`, `google_konum`.
+  #1442: il dosyasında `"gorunur": false` olan satır (konumu doğrulanamayan; liste = harita, #1056) girdiye konmaz;
+  konumu bulununca alan kaldırılıp yeniden yüklenir. Yayındaki listede aynı satır BO › İl önerileri'nden gizlenir.
 - `icerik_gezi_taslak_yukle(p_veri jsonb, p_yeniden boolean default false)` — tek işlem; hata olursa hiçbir şey yazılmaz.
   `yayin=false`, `yayin_at=null` işlevin kendisinden gelir; girdide `yayin`/`yayin_at` varsa reddeder. Slug varsa reddeder;
   `p_yeniden=true` yalnız taslağın günlerini, duraklarını ve yazısını yeniden yazar (kimlik, kapak, sıra, fotoğraflar

@@ -22,7 +22,7 @@ export const NEDEN_EN_COK = 90;
 const GOOGLE_PLACE_ID = /^[A-Za-z0-9_-]{10,255}$/;
 
 const UST_ALANLAR = new Set(['il', 'slug', 'guncelleme', 'oneriler']);
-const YER_ALANLARI = new Set(['sira', 'ad', 'kategori', 'amaclar', 'ilce', 'merkeze_km', 'neden', 'osm', 'place_id']);
+const YER_ALANLARI = new Set(['sira', 'ad', 'kategori', 'amaclar', 'ilce', 'merkeze_km', 'neden', 'osm', 'place_id', 'gorunur']);
 /** Google'dan gelebilecek alanlar: hata metni ayrıca söyler (PRD §7; konum yükleme anında OSM'den, yoksa Google'dan; dosyaya yazılmaz). */
 const GOOGLE_ALANLARI = new Set(['lat', 'lng', 'konum', 'location', 'puan', 'rating', 'puan_sayisi', 'userRatingCount', 'yorum', 'yorumlar', 'reviews', 'adres', 'address', 'saatler', 'periyotlar', 'openingHours', 'foto', 'fotograf', 'photos', 'primary_type']);
 
@@ -68,6 +68,8 @@ export function ilDenetle(veri, { dosyaSlug, kuru = false } = {}) {
     if (o.ilce !== undefined && o.ilce !== null && (typeof o.ilce !== 'string' || !o.ilce.trim() || o.ilce.length > 60)) hatalar.push(`${yer}ilce: 1–60 karakter`);
     if (o.merkeze_km !== undefined && o.merkeze_km !== null && (typeof o.merkeze_km !== 'number' || !(o.merkeze_km >= 0) || o.merkeze_km > 99999)) hatalar.push(`${yer}merkeze_km: 0 ya da pozitif sayı`);
     if (o.osm !== undefined && o.osm !== null && (typeof o.osm !== 'string' || !OSM_ID.test(o.osm))) hatalar.push(`${yer}osm: node/…, way/… ya da relation/…`);
+    // #1442 (Ürün kararı a): konumu doğrulanamayan satır `gorunur: false` ile saklanır (liste = harita, #1056).
+    if (o.gorunur !== undefined && typeof o.gorunur !== 'boolean') hatalar.push(`${yer}gorunur: true ya da false`);
     if (o.place_id !== undefined && o.place_id !== null) {
       if (typeof o.place_id !== 'string' || !o.place_id.trim() || o.place_id.length > 300) hatalar.push(`${yer}place_id: metin ya da null`);
       else if (placeIdler.has(o.place_id)) uyarilar.push(`${yer}place_id: aynı yer listede iki kez`);
@@ -103,12 +105,14 @@ export function ilDenetle(veri, { dosyaSlug, kuru = false } = {}) {
  * KK3: `icerik_il_taslak_yukle` girdisi. Konum önce OSM'den (`osmKonumlari`: 'node/1' → {lat, lng}; `konum_kaynagi = osm`).
  * #974: OSM kimliği olmayan ve place_id'li satırın konumu Google'dan (`googleKonumlari`: place_id → {lat, lng};
  * `konum_kaynagi = google_30g`, damgayı veritabanı yazar). OSM'li satır, OSM konumu bulunamasa da Google konumu almaz.
+ * `gorunur: false` satır girdiye konmaz (`sira`sı boş kalır; uygulama numarayı kimlikli satırlar arasında verir, #846 KK6).
  */
 export function ilYuklemeVerisi(veri, osmKonumlari = new Map(), googleKonumlari = new Map()) {
   return {
     il: veri.il.trim(),
     slug: veri.slug,
-    oneriler: veri.oneriler.map((o) => {
+    // #1442 (Ürün kararı a): `gorunur: false` satır yüklenmez; ne listede ne haritada olur. Konumu bulununca alan kaldırılır.
+    oneriler: veri.oneriler.filter((o) => o.gorunur !== false).map((o) => {
       const osmKonum = o.osm ? osmKonumlari.get(o.osm) : undefined;
       const googleKonum = !o.osm && o.place_id ? googleKonumlari.get(o.place_id) : undefined;
       const konum = osmKonum ? { ...osmKonum, kaynak: 'osm' } : googleKonum ? { ...googleKonum, kaynak: 'google_30g' } : undefined;
