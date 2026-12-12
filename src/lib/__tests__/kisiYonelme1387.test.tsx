@@ -5,7 +5,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 
-import { yonelmeEki as kartYonelmeEki } from '@/components/anasayfa/HarcamaKapatKarti';
+import { kisiKuyrugu } from '@/components/anasayfa/HarcamaKapatKarti';
 import { HatirlatmaSatiri } from '@/components/harcama/HatirlatmaSatiri';
 import { kisiYonelmeEki, yonelmeEki } from '@/features/davet/katilim';
 import { gittiMetni } from '@/features/davet/uygulamaIci';
@@ -29,8 +29,11 @@ describe('#1387 KK2 · kişi adına tek işlev', () => {
     for (const ad of ['Ali Demirci', 'Ömür Gülü', 'Kemal', 'Kaan', 'Deniz']) {
       const ekli = kisiYonelmeEkli(ad)!;
       expect(kisiYonelmeEki(ad)).toBe(ekli);
-      expect(`${ad}${kartYonelmeEki(ad)}`).toBe(ekli.replace("'", '’'));
+      // #1438 KK1: kart, borçlu satırında kuyruğu `kisiKuyrugu`'ndan alır; ek aynı işlevden gelir.
+      expect(`${ad}${kisiKuyrugu(ad, '50 ₺', true)}`).toBe(`${ekli.replace("'", '’')} 50 ₺`);
     }
+    expect(`Kemal${kisiKuyrugu('Kemal', '50 ₺', true)}`).toBe('Kemal’e 50 ₺');
+    expect(`Ali Demirci${kisiKuyrugu('Ali Demirci', '50 ₺', true)}`).toBe('Ali Demirci’ye 50 ₺');
     expect(gittiMetni(['Mert', 'Kemal'])).toBe("Mert ve Kemal'e davet gitti.");
   });
 
@@ -61,7 +64,7 @@ describe('#1387 KK4 · harfle bitmeyen ad', () => {
     expect(kisiYonelmeEkli('Ayşe 2')).toBeNull();
     expect(kisiYonelmeEkli('Mert.')).toBeNull();
     expect(kisiYonelmeEki('Ayşe 2')).toBe('Ayşe 2');
-    expect(kartYonelmeEki('Mert.')).toBe('');
+    expect(kisiKuyrugu('Mert.', '50 ₺', true)).toBe(' · 50 ₺');
     expect(gittiMetni(['Ayşe 2'])).toBe('Ayşe 2 davet gitti.');
   });
 });
