@@ -232,11 +232,14 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     await k.olc(() => kisi.first().tap());
   });
   await k.adim('2-kur', 'Kur (Devam: gezi oluşur)', async () => {
+    // #1448 KK1 · KK4: görüntü haritanın zemini (tilesloaded) gelince ya da en çok 1,5 sn sonra; süre `zemin_ms`, geç ise `zemin: gec`.
+    const zeminOnce = await k.zeminHazirla(tr.sihirbaz.onerilenler.baslik);
     await k.olc(
       () => dugme(tr.sihirbaz.devam).tap(),
       () => expect(page.getByText(tr.sihirbaz.onerilenler.baslik, { exact: true })).toBeVisible({ timeout: 30_000 }),
       30_000,
     );
+    await k.zeminBekle(zeminOnce);
   });
   // #1056 KK4 · KK5 (kapanış kanıtı): sihirbazın "Neleri görmek istersin?" haritası. "Tüm Bolu"da ≥ 20 yer ve en az 4 ilçeden
   // yer; ilçeler listede okunan satırların kimliğinden, il listesi dosyasıyla (kendi içeriğimiz; yer adı ya da kimlik nota

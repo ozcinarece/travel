@@ -2,12 +2,15 @@
 // başına ilk ayarla bir kez yükler; ayar farklı olsaydı ikinci yükleme uyarısı / yok sayılan ayar olurdu). Görünür bir şey
 // çizmez.
 import { describe, expect, it, jest } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { render } from '@testing-library/react-native';
 import type { ComponentType } from 'react';
 
 import type { HaritaProps } from '../tipler';
 
 const mockYukleyiciler: Record<string, unknown>[] = [];
+const mockHaritalar: { onTilesLoaded?: () => void }[] = [];
 jest.mock('@/lib/hataRaporu', () => ({ izBirak: () => undefined }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@vis.gl/react-google-maps', () => {
@@ -16,14 +19,18 @@ jest.mock('@vis.gl/react-google-maps', () => {
     return <>{children as never}</>;
   };
   const Bos = () => null;
-  return { __esModule: true, APIProvider, Map: Bos, AdvancedMarker: Bos, Marker: Bos, Circle: Bos, useMap: () => null, useMapsLibrary: () => null, useApiLoadingStatus: () => 'LOADED' };
+  const Map = (p: { onTilesLoaded?: () => void }) => {
+    mockHaritalar.push(p);
+    return null;
+  };
+  return { __esModule: true, APIProvider, Map, AdvancedMarker: Bos, Marker: Bos, Circle: Bos, useMap: () => null, useMapsLibrary: () => null, useApiLoadingStatus: () => 'LOADED' };
 });
 
 // Anahtar modül yüklenirken okunur; ortam ayarından sonra require ile.
 process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY = 'test-anahtari';
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { HaritaOnYukleme } = require('../haritaOnYukleme.web') as { HaritaOnYukleme: ComponentType };
-const { Harita } = require('../Harita.web') as { Harita: ComponentType<HaritaProps> };
+const { Harita, ZEMIN_ISARETI } = require('../Harita.web') as { Harita: ComponentType<HaritaProps>; ZEMIN_ISARETI: string };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 describe('#1448 web Maps JS ön yüklemesi', () => {
@@ -35,5 +42,22 @@ describe('#1448 web Maps JS ön yüklemesi', () => {
     expect(mockYukleyiciler).toHaveLength(2);
     expect(mockYukleyiciler[0]).toEqual({ apiKey: 'test-anahtari', language: 'tr' });
     expect(mockYukleyiciler[0]).toEqual(mockYukleyiciler[1]);
+  });
+});
+
+// #1448 KK1 · KK4: test kullanıcısının "Kur" adımı zemin karolarının yüklendiği anı (`tilesloaded`) bu işaretten okur.
+describe('#1448 web haritasının zemin işareti', () => {
+  it('tilesloaded sayıyı artırır ve anı yazar; ad e2e yardımcısıyla aynı', () => {
+    const w = window as unknown as Record<string, { sayi: number; son: number } | undefined>;
+    delete w[ZEMIN_ISARETI];
+    render(<Harita merkez={{ lat: 40.7, lng: 31.6 }} zoom={13} stil="haritadan" />);
+    const p = mockHaritalar[mockHaritalar.length - 1];
+    p.onTilesLoaded?.();
+    expect(w[ZEMIN_ISARETI]?.sayi).toBe(1);
+    p.onTilesLoaded?.();
+    expect(w[ZEMIN_ISARETI]).toEqual({ sayi: 2, son: expect.any(Number) });
+    // e2e/test-kullanicisi/yardimcilar.mjs aynı adı okur (Jest .mjs yüklemez; metinden).
+    const yardimci = readFileSync(path.join(__dirname, '../../../../e2e/test-kullanicisi/yardimcilar.mjs'), 'utf8');
+    expect(yardimci).toContain(`export const ZEMIN_ISARETI = '${ZEMIN_ISARETI}';`);
   });
 });

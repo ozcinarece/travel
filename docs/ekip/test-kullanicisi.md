@@ -57,6 +57,7 @@ Commit mesajı da aynı bilgiyi taşır: `[skip ci] test-kullanicisi koşu N (<s
     - `sure_ms`: son dokunuştan ya da son tuştan ekrandaki ilk görünür değişikliğe kadar (basılı hal dahil, imleç yanıp sönmesi hariç).
     - `tamam_ms`: aynı andan beklenen sonucun göründüğü ana kadar.
     - Gün haritası adımında `tamam_ms` yerine iki süre (#1375): `harita_ms` (harita hazır, ilk pin görünür) ve `bacak_ms` (`route-legs` cevabı geldi, "hesaplanıyor…" kalktı). İş özetindeki "en yavaş" satırı sonuç, harita ve bacak sürelerini ayrı yazar.
+    - "Kur (Devam)" adımında ek iki alan (#1448): `zemin_ms` (başlık göründükten haritanın zemin karolarının yüklendiği `tilesloaded` olayına kadar) ve `zemin` (`zamaninda` ya da 1,5 sn'yi aşınca `gec`). Görüntü zemin gelince ya da en çok 1,5 sn beklendikten sonra alınır; geç gelen zeminin süresi yine yazılır (en çok 10 sn), hiç gelmezse boş.
   - `ekran/`: adım başına adlandırılmış ekran görüntüsü (`08-2-kur-plani-kur.png` gibi).
   - `video/…/video.webm`: bütün koşunun videosu.
   - `video-onizleme/`: davet ve paylaşım önizlemesi; oturumsuz, davet edilenin gördüğü gibi.

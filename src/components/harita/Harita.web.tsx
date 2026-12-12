@@ -24,6 +24,16 @@ const anahtar = MAPS_JS_ANAHTARI;
 /** #1057 ek Karar 3: web haritası kesirli zoomla (native gibi); animasyonsuz sığdırma (`sigdirmaKamerasi`) da yuvarlamaz. */
 const KESIRLI_ZOOM = true;
 
+/**
+ * #1448 KK1 · KK4: haritanın zemin karoları yüklendi (`tilesloaded`). Yalnız gözlem işareti, görünür değişiklik yok: test
+ * kullanıcısının "Kur" adımı (e2e/test-kullanicisi/kayit.ts `zeminBekle`) sayıyı ve son anı (`performance.now()`) okur.
+ */
+export const ZEMIN_ISARETI = '__haritaZemin';
+export function zeminIsaretle() {
+  const w = window as unknown as Record<string, { sayi: number; son: number } | undefined>;
+  w[ZEMIN_ISARETI] = { sayi: (w[ZEMIN_ISARETI]?.sayi ?? 0) + 1, son: performance.now() };
+}
+
 /** #1039 KK5 · #1061 KK4: harita gösterilemezse (anahtar yok, Maps JS yüklenemedi ya da yetki hatası) aynı kullanıcı metni. */
 function YuklenemediKutusu() {
   return (
@@ -377,6 +387,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
             // native ile aynı ölçekte (Bolu açılışı 7 değil ~7,9: tek "Merkez · 46" hapı yerine native'deki pinler ve haplar).
             isFractionalZoomEnabled={KESIRLI_ZOOM}
             gestureHandling="greedy"
+            onTilesLoaded={zeminIsaretle}
             onClick={(e) => {
               // #909 KK1 · KK6: Google yerine (POI) tıklama — yalnız `placeId` iletilir; Google'ın kendi bilgi penceresi açılmaz.
               const placeId = onYerBas ? e.detail.placeId : null;

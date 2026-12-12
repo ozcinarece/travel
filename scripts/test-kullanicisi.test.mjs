@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { depoAnahtari, oturumParcasi, profilHazirla, TEST_ESYALARI, testEpostasiMi, testEsyalariniSil } from './test-kullanicisi.mjs';
-import { eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
+import { eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi, zeminSonucu } from '../e2e/test-kullanicisi/yardimcilar.mjs';
 
 const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 
@@ -321,4 +321,16 @@ test('#1159 KK3: kullanıcı kimliği yoksa istek atılmaz (süzgeçsiz silme yo
 test('#1159 KK3: senaryonun eklediği test eşyası silinecekler listesinde', () => {
   const senaryo = readFileSync(fileURLToPath(new URL('../e2e/test-kullanicisi/senaryolar.spec.ts', import.meta.url)), 'utf8');
   for (const ad of TEST_ESYALARI) assert.ok(senaryo.includes(`esyaEkle('${ad}'`), ad);
+});
+
+// #1448 KK1 · KK4: "Kur" adımının zemin süresi başlıktan `tilesloaded`a; 1,5 sn'yi aşan ya da hiç gelmeyen zemin "geç".
+test('zemin süresi başlıktan ölçülür; sınırı aşan ya da gelmeyen zemin geçtir', () => {
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 1, son: 1420.4 } }), { zemin_ms: 420, zemin: 'zamaninda' });
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 1, son: 2500 } }), { zemin_ms: 1500, zemin: 'zamaninda' });
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 2, son: 3300 } }), { zemin_ms: 2300, zemin: 'gec' });
+  // Başlıktan önce gelen zemin 0 ms (ön yükleme ve karolar başlıktan önce bitti).
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 1, son: 900 } }), { zemin_ms: 0, zemin: 'zamaninda' });
+  // Dokunuştan sonra yeni işaret yok (önceki haritanın zemini sayılmaz) ya da işaret hiç yok.
+  assert.deepEqual(zeminSonucu({ once: 3, baslik: 1000, isaret: { sayi: 3, son: 1100 } }), { zemin_ms: null, zemin: 'gec' });
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: null }), { zemin_ms: null, zemin: 'gec' });
 });

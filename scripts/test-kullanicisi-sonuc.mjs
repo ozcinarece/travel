@@ -45,6 +45,9 @@ const ADIM_ALANLARI = {
   // #1375 KK1: gün haritası adımının ara süreleri (`tamam_ms` yerine).
   harita_ms: 'sayi?',
   bacak_ms: 'sayi?',
+  // #1448 KK1: "Kur" adımında başlıktan harita zeminine (tilesloaded) kadar; `zemin`: zamaninda / gec.
+  zemin_ms: 'sayi?',
+  zemin: 'metin?',
   hata: 'metin?',
   not: 'metin?',
   konsol_hatalari: 'dizi',
@@ -129,6 +132,7 @@ export function ozetDenetle(ozet) {
       else if (typeof deger === 'string') metinDenetle(deger, `${yer}.${alan}`, sorunlar, { tirnak: alan === 'hata' || alan === 'not' });
     }
     if (a.durum !== undefined && !['tamam', 'hata', 'atlandi'].includes(a.durum)) sorunlar.push(`${yer}.durum: değer`);
+    if (a.zemin !== undefined && !['zamaninda', 'gec'].includes(a.zemin)) sorunlar.push(`${yer}.zemin: değer`);
     if (typeof a.ekran_goruntusu === 'string' && !/^[\w.-]+\.png$/.test(a.ekran_goruntusu)) sorunlar.push(`${yer}.ekran_goruntusu: ad`);
     (Array.isArray(a.konsol_hatalari) ? a.konsol_hatalari : []).forEach((m, j) => {
       if (typeof m !== 'string') sorunlar.push(`${yer}.konsol_hatalari[${j}]: tür`);
@@ -195,7 +199,9 @@ export function enYavasSatiri(adimlar) {
 export function ozetMetni(o) {
   const adimlar = Array.isArray(o.adimlar) ? o.adimlar : [];
   // Ara süreli adımda (#1375) sonuç sütununda iki süre.
-  const sonuc = (a) => ('harita_ms' in a || 'bacak_ms' in a ? `harita ${ms(a.harita_ms)} · bacak ${ms(a.bacak_ms)}` : ms(a.tamam_ms));
+  // #1448: zemin beklenen adımda sonucun yanında zemin süresi (geç ise "geç").
+  const zemin = (a) => ('zemin' in a ? ` · zemin ${ms(a.zemin_ms)}${a.zemin === 'gec' ? ' (geç)' : ''}` : '');
+  const sonuc = (a) => ('harita_ms' in a || 'bacak_ms' in a ? `harita ${ms(a.harita_ms)} · bacak ${ms(a.bacak_ms)}` : ms(a.tamam_ms)) + zemin(a);
   const yavas = enYavasSatiri(adimlar);
   return [
     '### Test kullanıcısı (#995)',
