@@ -12,13 +12,15 @@ import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { webMapId } from './haritaStili';
 import { dokunusuIletir } from './isaretciler';
+import { MAPS_JS_ANAHTARI, MAPS_JS_DILI } from './mapsJs';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 import { altSigdirmaPayi, EN_AZ_SIGDIRMA_ALANI, yanPaylari } from './cekirdek/kamera';
 import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaPini, HaritaProps, HaritaSigdirma } from './tipler';
 
-const anahtar = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY;
+// #1448: yükleme ayarı sihirbazın ön yüklemesiyle ortak (`mapsJs`); aynı ayar → tek Maps JS yüklemesi.
+const anahtar = MAPS_JS_ANAHTARI;
 /** #1057 ek Karar 3: web haritası kesirli zoomla (native gibi); animasyonsuz sığdırma (`sigdirmaKamerasi`) da yuvarlamaz. */
 const KESIRLI_ZOOM = true;
 
@@ -354,7 +356,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
   if (!anahtar) return <YuklenemediKutusu />;
 
   return (
-    <APIProvider apiKey={anahtar} language="tr">
+    <APIProvider apiKey={anahtar} language={MAPS_JS_DILI}>
       <YuklemeKapisi>
         <View testID="harita-kap" style={{ width: '100%', height: '100%' }} onLayout={(e) => setKapGenisligi(Math.round(e.nativeEvent.layout.width))}>
           <Map
