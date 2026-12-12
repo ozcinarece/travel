@@ -5,6 +5,13 @@
  */
 export const MAPS_JS_ANAHTARI = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY;
 export const MAPS_JS_DILI = 'tr';
+/**
+ * #1478 KK1: `APIProvider`'ın `libraries`'i modül düzeyinde sabit. vis.gl'in varsayılanı (`libraries = []`) her çizimde yeni dizi;
+ * yükleyicinin etkisi bu diziye bağlı olduğu için her çizimde yeniden çalışır. Yükleme düştükten sonra (`FAILED`) her yeniden
+ * çalışma Google'ın yükleme işlevini çağırır, o da betiği yeniden ekler: hata kutusu ekrandayken her çizimde yeni bir Maps JS
+ * betik isteği. Ek kütüphane yok (`core`/`maps` kütüphane kendisi ekler); boş liste bugünkü ayarla aynı.
+ */
+export const MAPS_JS_KUTUPHANELERI: string[] = [];
 
 /**
  * #1466 KK1: ön yükleme ("Devam" anı) ağ hatasıyla düşerse kütüphanenin sayfa düzeyindeki durumu `FAILED` kalır; harita adımı
