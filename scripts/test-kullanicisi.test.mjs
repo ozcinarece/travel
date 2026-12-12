@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { depoAnahtari, oturumParcasi, profilHazirla, TEST_ESYALARI, testEpostasiMi, testEsyalariniSil } from './test-kullanicisi.mjs';
-import { eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
+import { birakmaUst, eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi, zeminSonucu } from '../e2e/test-kullanicisi/yardimcilar.mjs';
 
 const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 
@@ -167,6 +167,22 @@ test('adım 20–22: sürükleme hedefi adındaki yüksekliğe düşer', () => {
   assert.ok(hedefUst('tam', alan) < hedefUst('yarim', alan) && hedefUst('yarim', alan) < hedefUst('kisa', alan));
 });
 
+test('#1440 adım 25–27: bırakma noktası hedefe varmadan, en yakın yükseklik hedef (sayfa bırakınca kendisi oturur)', () => {
+  // Koşu 28 ölçüleri (alan 0–777 px gibi): kısa üst kenar 711 → görünen 66, yarım 357 (%46), tam 112 → 665. Uygulama bırakınca en
+  // yakın yüksekliğe oturur (haritaV33 `oturmaHali33`, yavaş bırakış).
+  const alan = { alanUst: 0, alanBoy: 777 };
+  const gorunen = { kisa: 777 - 711, yarim: Math.round(777 * 0.46), tam: 777 - 112 };
+  const enYakin = (/** @type {number} */ g) => /** @type {const} */ (['kisa', 'yarim', 'tam']).reduce((a, b) => (Math.abs(gorunen[b] - g) < Math.abs(gorunen[a] - g) ? b : a));
+  const yollar = /** @type {const} */ ([['kisa', 'tam'], ['tam', 'yarim'], ['yarim', 'kisa'], ['kisa', 'yarim'], ['yarim', 'tam'], ['tam', 'kisa']]);
+  for (const [once, hedef] of yollar) {
+    const g = alan.alanUst + alan.alanBoy - birakmaUst(hedef, once, alan);
+    assert.equal(enYakin(g), hedef, `${once} → ${hedef}`);
+    // Hedefe varılmadan bırakılır: bırakınca sayfa hedefe doğru hareket eder (ölçülecek görünür değişiklik var).
+    assert.notEqual(g, gorunen[hedef], `${once} → ${hedef}`);
+    assert.ok(Math.sign(gorunen[hedef] - g) === Math.sign(gorunen[hedef] - gorunen[once]), `${once} → ${hedef}: geldiği yönde önce`);
+  }
+});
+
 test('adım 25–26: gün kartı seçicisi boş günü de bulur; gün çipini ve Doldur düğmesini almaz', () => {
   const v = tr.planV13;
   const gun2 = gunKartiDeseni(2, v);
@@ -321,4 +337,25 @@ test('#1159 KK3: kullanıcı kimliği yoksa istek atılmaz (süzgeçsiz silme yo
 test('#1159 KK3: senaryonun eklediği test eşyası silinecekler listesinde', () => {
   const senaryo = readFileSync(fileURLToPath(new URL('../e2e/test-kullanicisi/senaryolar.spec.ts', import.meta.url)), 'utf8');
   for (const ad of TEST_ESYALARI) assert.ok(senaryo.includes(`esyaEkle('${ad}'`), ad);
+});
+
+// #1448 KK1 · KK4: "Kur" adımının zemin süresi başlıktan `tilesloaded`a; 1,5 sn'yi aşan ya da hiç gelmeyen zemin "geç".
+test('zemin süresi başlıktan ölçülür; sınırı aşan ya da gelmeyen zemin geçtir', () => {
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 1, son: 1420.4 } }), { zemin_ms: 420, zemin: 'zamaninda' });
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 1, son: 2500 } }), { zemin_ms: 1500, zemin: 'zamaninda' });
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 2, son: 3300 } }), { zemin_ms: 2300, zemin: 'gec' });
+  // Başlıktan önce gelen zemin 0 ms (ön yükleme ve karolar başlıktan önce bitti).
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 1, son: 900 } }), { zemin_ms: 0, zemin: 'zamaninda' });
+  // Dokunuştan sonra yeni işaret yok (önceki haritanın zemini sayılmaz) ya da işaret hiç yok.
+  assert.deepEqual(zeminSonucu({ once: 3, baslik: 1000, isaret: { sayi: 3, son: 1100 } }), { zemin_ms: null, zemin: 'gec' });
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: null }), { zemin_ms: null, zemin: 'gec' });
+});
+
+// #1466 KK3: sığdırmadan sonra gelen ikinci `tilesloaded` süreyi uzatmaz; süre ilk olaydan.
+test('iki olaylı zeminde süre ilk olaydan hesaplanır', () => {
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 2, ilk: 1400, son: 2900 } }), { zemin_ms: 400, zemin: 'zamaninda' });
+  // Önceki haritanın olayları sayılmaz (`once`); ilk an dokunuştan sonraki ilk olay.
+  assert.deepEqual(zeminSonucu({ once: 3, baslik: 1000, isaret: { sayi: 5, ilk: 1200, son: 2600 } }), { zemin_ms: 200, zemin: 'zamaninda' });
+  // İlk olay da geçse geç.
+  assert.deepEqual(zeminSonucu({ once: 0, baslik: 1000, isaret: { sayi: 2, ilk: 2600, son: 3000 } }), { zemin_ms: 1600, zemin: 'gec' });
 });

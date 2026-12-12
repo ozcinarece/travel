@@ -7,6 +7,9 @@
 // - #1375 KK1: sonucu iki aşamalı adımda `tamam_ms` yerine ara süreler (`AraSure`): gün haritasında `harita_ms` (harita hazır,
 //   ilk pin görünür) ve `bacak_ms` (`route-legs` cevabı geldi, "hesaplanıyor…" kalktı). İkisi de dokunuştan ölçülür; gelmeyen
 //   aşama boş kalır (süre uydurulmaz). Bu adımda `tamam_ms` boştur.
+// - #1448 KK1 · KK4: "Kur" adımında `zemin_ms` (başlık göründükten haritanın ilk `tilesloaded` olayına kadar, #1466 KK3; `zeminBekle`) ve
+//   `zemin` (`zamaninda` / `gec`). Görüntü zeminden sonra ya da en çok 1,5 sn beklendikten sonra alınır; zemin geç gelirse süre
+//   görüntüden sonra (en çok 10 sn'ye kadar) yine yazılır, gelmezse boş kalır.
 //
 // Gizlilik (KK5): konsol hataları ve hata metinleri yazılmadan önce `gizle` ile temizlenir (JWT, anahtar, token parametresi,
 // davet / paylaşım bağlantısı). Adres (URL) kaydedilmez.
@@ -17,7 +20,7 @@ import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 
 import tr from '../../src/i18n/tr.json';
-import { hataSiniriHatasi } from './yardimcilar.mjs';
+import { hataSiniriHatasi, ZEMIN_ISARETI, ZEMIN_SINIRI_MS, zeminSonucu } from './yardimcilar.mjs';
 
 export type Durum = 'tamam' | 'hata' | 'atlandi';
 
@@ -31,6 +34,9 @@ export type Adim = {
   /** #1375 KK1: yalnız ara süreli adımda (gün haritası). */
   harita_ms?: number | null;
   bacak_ms?: number | null;
+  /** #1448 KK1: yalnız zemin beklenen adımda ("Kur"). */
+  zemin_ms?: number | null;
+  zemin?: 'zamaninda' | 'gec';
   hata: string | null;
   not: string | null;
   konsol_hatalari: string[];
@@ -93,6 +99,8 @@ export class Kayit {
   readonly adimlar: Adim[] = [];
   private konsol: string[] = [];
   private gecerli: Adim | null = null;
+  /** #1448: zemin sınırda gelmediyse görüntüden sonra geç süresini yazan iş. */
+  private gecZemin: (() => Promise<void>) | null = null;
   readonly google = { maps_js: 0, places: 0, rota: 0, otomatik_tamamlama: 0, diger_fonksiyon: 0 };
   private readonly baslangic = Date.now();
 
@@ -143,6 +151,7 @@ export class Kayit {
     this.adimlar.push(a);
     this.gecerli = a;
     this.konsol = [];
+    this.gecZemin = null;
     try {
       const not = await fn();
       if (not) a.not = gizle(not, true);
@@ -178,6 +187,10 @@ export class Kayit {
     } catch {
       a.ekran_goruntusu = null;
     }
+    // `fn` içinde `zeminBekle` atar; TS akış daraltması bunu görmez.
+    const gecZemin = this.gecZemin as (() => Promise<void>) | null;
+    if (gecZemin) await gecZemin().catch(() => undefined);
+    this.gecZemin = null;
     this.gecerli = null;
     this.yaz();
     return a.durum === 'tamam';
@@ -227,6 +240,93 @@ export class Kayit {
     const o: Olcum = { sure_ms: sure, tamam_ms: araSureler.length > 0 ? null : tamam, ...ara };
     if (this.gecerli) Object.assign(this.gecerli, o);
     return o;
+  }
+
+  /**
+   * #1448: dokunuştan önce çağrılır. Haritanın zemin işaretinin şimdiki sayısını döner (`zeminBekle`ye verilir) ve sayfada
+   * başlığın (`baslikMetni`, tam metin, görünür) ilk çizildiği anı sayfa saatiyle yazan bir gözcü kurar: Playwright'ın `expect`
+   * yoklaması başlığı 1 sn'ye kadar geç görebilir; zemin süresi başlığın gerçek anından sayılır.
+   */
+  async zeminHazirla(baslikMetni: string): Promise<number> {
+    return this.page
+      .evaluate(
+        ([ad, metin]) => {
+          const w = window as unknown as Record<string, unknown>;
+          const g: { baslik: number | null } = { baslik: null };
+          w[`${ad}Baslik`] = g;
+          const bitis = performance.now() + 60_000;
+          const bak = () => {
+            const y = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            for (let n = y.nextNode(); n; n = y.nextNode()) {
+              if (n.textContent?.trim() === metin && (n.parentElement?.getClientRects().length ?? 0) > 0) {
+                g.baslik = performance.now();
+                return;
+              }
+            }
+            if (performance.now() < bitis) requestAnimationFrame(bak);
+          };
+          requestAnimationFrame(bak);
+          // #1466 KK3: ilk an dokunuştan sonraki ilk `tilesloaded`ın anı olsun; önceki haritaların ilk anı sıfırlanır.
+          const isaret = w[ad] as { sayi: number; ilk: number | null } | undefined;
+          if (isaret) isaret.ilk = null;
+          return isaret?.sayi ?? 0;
+        },
+        [ZEMIN_ISARETI, baslikMetni] as const,
+      )
+      .catch(() => 0);
+  }
+
+  /**
+   * #1448 KK1 · KK4: başlık çizildikten sonra haritanın zemini (`tilesloaded`, `Harita.web.tsx` `zeminIsaretle`) en çok `sinirMs`
+   * beklenir; süre ve `zamaninda` / `gec` adıma yazılır. Adımın görüntüsü bundan sonra alınır. Geç kalan zeminin süresi
+   * görüntüden sonra (başlıktan en çok 10 sn) yine yazılır; ön yükleme kaldırılınca uzadığı böyle görülür.
+   */
+  async zeminBekle(once: number, sinirMs = ZEMIN_SINIRI_MS): Promise<void> {
+    const a = this.gecerli;
+    if (!a) return;
+    type Hal = { baslik: number | null; isaret: { sayi: number; ilk: number | null; son: number } | null; simdi: number };
+    const oku = () =>
+      this.page
+        .evaluate((ad) => {
+          const w = window as unknown as Record<string, unknown>;
+          return {
+            baslik: (w[`${ad}Baslik`] as { baslik: number | null } | undefined)?.baslik ?? null,
+            isaret: (w[ad] as Hal['isaret'] | undefined) ?? null,
+            simdi: performance.now(),
+          };
+        }, ZEMIN_ISARETI)
+        .catch((): Hal | null => null);
+    const ilk = await oku();
+    if (!ilk) return;
+    // Gözcü başlığı görmediyse (beklenmez) yedek an: başlığın Playwright'ta görüldüğü an.
+    const yedek = ilk.simdi;
+    const bekle = (ms: number, sinir: number | null) =>
+      this.page
+        .waitForFunction(
+          ([ad, n, y, s]) => {
+            const w = window as unknown as Record<string, unknown>;
+            if (((w[ad] as { sayi: number } | undefined)?.sayi ?? 0) > n) return true;
+            const b = (w[`${ad}Baslik`] as { baslik: number | null } | undefined)?.baslik ?? y;
+            return s !== null && performance.now() - b > s;
+          },
+          [ZEMIN_ISARETI, once, yedek, sinir] as const,
+          { timeout: Math.max(1, ms), polling: 'raf' },
+        )
+        .then(
+          () => true,
+          () => false,
+        );
+    await bekle(sinirMs + 1_000, sinirMs);
+    const hal = await oku();
+    const baslik = hal?.baslik ?? ilk.baslik ?? yedek;
+    const sonuc = zeminSonucu({ once, baslik, isaret: hal?.isaret, sinirMs });
+    Object.assign(a, sonuc);
+    if (sonuc.zemin_ms === null && hal) {
+      this.gecZemin = async () => {
+        const simdi = (await oku())?.simdi ?? baslik;
+        if (await bekle(10_000 - (simdi - baslik), null)) a.zemin_ms = zeminSonucu({ once, baslik, isaret: (await oku())?.isaret, sinirMs }).zemin_ms;
+      };
+    }
   }
 
   /** Ölçüm başka bir sayfada yapıldıysa (ör. oturumsuz önizleme) süreyi adıma elle yazar. */

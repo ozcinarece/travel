@@ -28,7 +28,7 @@ oturum ◀── adım durumları ve duyurular (yalnız sayı, slug, id) · şif
 | İşlem | Ne yapar | Yazar mı? |
 |---|---|---|
 | `sehirler` | Şehirler: slug, ad, yayında mı, geziler (slug, durum, gün, durak). #197: Google kimliği ve saat dilimi eksik şehirleri listeler; `kuru=false` ise bir kez doldurur (Autocomplete `cities` + hafif yer, şehir başına ≤ 2 istek; Google'ın şehri bizimkinden 50 km'den uzaksa yazmaz). Mevcut şehirlerin tek seferlik doldurması budur | `kuru=false` ise (yalnız boş kimlik) |
-| `osm` | Şehrin OSM aday listesi (Overpass): ad, konum, tür, opening_hours, wikipedia/wikidata; #424: adlı doğa nesneleri de (`natural` = water, peak, beach, cave_entrance, waterfall, spring, valley, gorge; `waterway=waterfall`), alan adayında sınır kutusu (`sinir`); #1073: pazarlar (`amenity=marketplace`) ve adlı yaya sokakları (`highway=pedestrian`; konum yolun orta noktası, meydanda kutunun ortası), özette "çarşı N"; sonuç şifreli geçici dalda | Hayır |
+| `osm` | Şehrin OSM aday listesi (Overpass): ad, konum, tür, opening_hours, wikipedia/wikidata; #424: adlı doğa nesneleri de (`natural` = water, peak, beach, cave_entrance, waterfall, spring, valley, gorge; `waterway=waterfall`), alan adayında sınır kutusu (`sinir`); #1073: pazarlar (`amenity=marketplace`) ve adlı yaya sokakları (`highway=pedestrian`; konum yolun orta noktası, meydanda kutunun ortası), özette "çarşı N"; #1073 KK5: istekte `ad` verilince adı bu metni içeren bütün `highway` yolları da (büyük-küçük ve Türkçe harf duyarsız; kategori `carsi`, konum yolun orta noktası; özette "adla bulunan yol N"); sonuç şifreli geçici dalda | Hayır |
 | `osm-esle` | #205 KK3: konumu Google'dan (`google_30g`) olan mevcut şehir, yer ve durak satırlarını OSM'le eşleştirir (şehir başına tek Overpass sorgusu, şehir merkezi çevresinde, eşleştirme yerelde). #424: adaylar OSM eşleşme kuralıyla (aşağıda) seçilir. Eşleşen satır `osm` olur (`icerik_konum_osm_esle` kuralı yeniden denetler: node'da OSM merkezi satıra en çok 150 m; #733: way/relation'da hat sınır kutusunu da gönderir, satır kutunun içindeyse 0 m, değilse kutuya en çok 500 m; kutusuz ya da köşegeni 5 km'den büyük istek reddedilir; kutu saklanmaz). Yalnız bu kuralı geçemeyen alan eşleşmesi (kutu yok ya da 5 km'den büyük) gönderilmez, "BO'da elle işaretle" diye satır kimliği ve OSM kimliğiyle (koordinatsız) raporlanır. Rapor yalnız sayı; eşleşmeyenler özette satır kimliğiyle | `kuru=false` ise |
 | `arastir` | `kimlik` (OSM adayının place_id'si, ücretsiz) ve/veya `puan` (kısa liste ≤ 30); sonuç şifreli geçici dalda | Hayır (DB'ye) |
 | `yukle` | Plan dosyasını ve mekan rehberlerini denetler, duraklar için detay alır (kapalı mı, konum, kategori), `icerik_gezi_taslak_yukle`. Yeni şehir açtıysa şehrin kimliğini de yazar (place_id plandan, saat dilimi ve ülke kodu tek hafif yer isteğiyle; olmazsa uyarı, `sehirler` sonra doldurur) | `kuru=false` ise |
@@ -311,6 +311,9 @@ gh api -X POST repos/ozcinarece/travel/actions/workflows/icerik.yml/dispatches \
 # OSM aday listesi (Google'a gidilmez)
 gh api -X POST repos/ozcinarece/travel/actions/workflows/icerik.yml/dispatches -f ref=main \
   -f 'inputs[islem]=osm' -f 'inputs[istek]={"sehir":"eskisehir","yaricap_m":8000,"acik_anahtar":"<base64>"}'
+# Adla yol araması (#1073 KK5): "ad" verilince adı bu metni içeren bütün yollar da aday olur
+gh api -X POST …/dispatches -f ref=main \
+  -f 'inputs[islem]=osm' -f 'inputs[istek]={"sehir":"<slug>","yaricap_m":3000,"ad":"Demirciler","acik_anahtar":"<base64>"}'
 
 # Mevcut satırları OSM'e taşı (#205 KK3; Google'a gidilmez). Önce kuru, sayılara bakılınca kuru=false
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=osm-esle' -F 'inputs[kuru]=true'

@@ -5,6 +5,7 @@
 import { bolgeKumePini, v37KategoriPini } from '@/components/harita/cekirdek/pinler';
 import type { HaritaBolgesi, HaritaPini, Konum } from '@/components/harita/tipler';
 import { t } from '@/i18n';
+import { kategoriEtiketi } from '@/lib/kategori';
 
 import { bolgedekiler, gorunumKm, oneriSayisi, siraZ, sureMetni, type Bolge, type V24Yer } from './haritaV24';
 import { ilKategorisi, kategoriGorunumu, v37ErisimMetni } from './haritaV37';
@@ -159,13 +160,22 @@ export function listedekiPinKimligi(placeId: string, duzen: { has: (id: string) 
 }
 
 /**
+ * #1125 KK3: adı bellekte olmayan listedeki yerin ekran okuyucu metni kategoriyi de okur ("Listendeki yer, Müze"); seçili
+ * adsız pinde hap yok (#1065 KK10), kategoriyi duyan tek yol bu. Tipi yoksa ya da tanınmıyorsa ("Mekan") yalnız "Listendeki yer".
+ */
+export function listedeAdsizErisim(primaryType: string | null | undefined): string {
+  const kategori = primaryType ? kategoriEtiketi(primaryType) : null;
+  return kategori && kategori !== kategoriEtiketi(null) ? t('kesfet.v39.listedeAdsizKategori', { kategori }) : t('kesfet.v39.listedeAdsiz');
+}
+
+/**
  * #1056 KK3 (Ece: "Geziyle ilgili her yer haritada gözükmeli"): listedeki yerler (plandaki duraklar da listedeki yerlerdir,
  * `place_ref`) önerilerde gizlense de (#964 KK4) haritada her seviyede turuncu tikli kategori pininde (v37 `Harita_v37_Isimli`
  * "ekli yerde turuncu tik her seviyede") çizilir; sessizce gizlenmez. Önem sırası otel > listedekiler > öneriler > Google
  * yerleri (`LISTEDE_Z`). Öneri düzeninde (`yerler`) olan yer o satırın kimliğiyle (`o:`; dokununca o satırın yer kartı "Eklendi"),
  * olmayan `m:` kimliğiyle; zaten çizilen pin (`cizilen`, ör. bu ekranda eklenen öneri) tekrar çizilmez. Konumsuz yer çizilmez.
  * #1065 KK3: adı bellekte olmayan yer de aynı v37 tikli kategori pini (kategori glifi + `hapRozet: 'tik'`), boş daire değil;
- * ad saklanmaz (PRD §7), ekran okuyucu "Listendeki yer". #1065 KK5: `kategori` (seçili il kategorisi sekmesi) verilirse yalnız
+ * ad saklanmaz (PRD §7), ekran okuyucu "Listendeki yer" (#1125 KK3: kategorisiyle, `listedeAdsizErisim`). #1065 KK5: `kategori` (seçili il kategorisi sekmesi) verilirse yalnız
  * o kategorideki listedeki yerler (öneri satırının kategorisi, yoksa birincil tipten tahmin; "Diğer" hiçbir sekmede yok).
  */
 export function listedekiPinleri(o: {
@@ -196,7 +206,7 @@ export function listedekiPinleri(o: {
       renk: g.renk,
       glif: g.glif,
       eklendi: true,
-      erisim: ad ? v37ErisimMetni(ad, true) : t('kesfet.v39.listedeAdsiz'),
+      erisim: ad ? v37ErisimMetni(ad, true) : listedeAdsizErisim(tip),
       alt: o.altMetin({ place_id: m.place_id, lat: m.lat, lng: m.lng, primary_type: m.primary_type, oneri }),
     });
     return [{ ...pin, z: LISTEDE_Z }];

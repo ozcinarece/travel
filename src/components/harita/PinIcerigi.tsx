@@ -1,4 +1,4 @@
-import { Image, StyleSheet, Text, View, type ImageRequireSource, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View, type ImageRequireSource, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Ikon, type IkonAdi } from '@/components/ui/Ikon';
@@ -558,15 +558,21 @@ function KategoriDairesi({ pin, buyuk = false }: { pin: HaritaPini; buyuk?: bool
  * 16:1; hale zemini açtıkça kontrast 4,5:1'in üstünde kalır.
  */
 export const HALE_KATMANI = 2;
-function HaleliAd({ testID, kutuStili, metinStili, children }: { testID: string; kutuStili?: StyleProp<ViewStyle>; metinStili: StyleProp<TextStyle>; children: string }) {
+/** #1469 KK1: web'de (react-native-web) satır kırmayan, taşanı kesmeyen yazı; native'de gerek yok. */
+const WEB_TEK_SATIR = Platform.OS === 'web' ? ({ whiteSpace: 'nowrap', overflow: 'visible' } as unknown as TextStyle) : null;
+function HaleliAd({ testID, kutuStili, metinStili, children, kesme = true }: { testID: string; kutuStili?: StyleProp<ViewStyle>; metinStili: StyleProp<TextStyle>; children: string; kesme?: boolean }) {
+  // #1285 KK5b: bölge adı (`kesme={false}`) tek satıra kesilmez; genişliği ölçülen genişlik, sığmayan ad "…" olmaz.
+  const satir = kesme ? 1 : undefined;
+  // #1469 KK1: web'de `numberOfLines` olmadan da tek satır (iki kelimeli ad "KARA GÖL" kırılmaz); kesme ve "…" yok.
+  const tekSatir = kesme ? null : WEB_TEK_SATIR;
   return (
     <View style={kutuStili}>
       {Array.from({ length: HALE_KATMANI - 1 }, (_, i) => (
-        <Text key={i} testID={`${testID}-hale`} style={[metinStili, s.haleKopya]} numberOfLines={1} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+        <Text key={i} testID={`${testID}-hale`} style={[metinStili, tekSatir, s.haleKopya]} numberOfLines={satir} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
           {children}
         </Text>
       ))}
-      <Text testID={testID} style={metinStili} numberOfLines={1}>
+      <Text testID={testID} style={[metinStili, tekSatir]} numberOfLines={satir}>
         {children}
       </Text>
     </View>
@@ -657,7 +663,7 @@ function V40Pini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: boolean }
     const ad = pin.hapMetin ?? '';
     return (
       <View style={{ padding: pay }} collapsable={false} pointerEvents="none">
-        <HaleliAd testID="v40-bolge-adi" metinStili={[s.v40BolgeAdi, { width: v40BolgeAdGenisligi(ad) }]}>
+        <HaleliAd testID="v40-bolge-adi" kesme={false} metinStili={[s.v40BolgeAdi, { minWidth: v40BolgeAdGenisligi(ad) }]}>
           {ad}
         </HaleliAd>
       </View>
@@ -831,7 +837,7 @@ const s = StyleSheet.create({
   v40DamlaGlif: { position: 'absolute' },
   v40DamlaAd: { position: 'absolute' },
   v40DamlaAdMetin: { fontFamily: yazi.ekstra, fontSize: 13, lineHeight: V40.damla.adSatir, color: haritaV40.seciliKenar, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
-  v40BolgeAdi: { fontFamily: yazi.ekstra, fontSize: 13, lineHeight: V40.bolgeAdiSatir, letterSpacing: 0.78, textAlign: 'center', color: haritaV40.bolgeAdi, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
+  v40BolgeAdi: { fontFamily: yazi.ekstra, fontSize: V40.bolgeAdiPunto, lineHeight: V40.bolgeAdiSatir, letterSpacing: V40.bolgeAdiAralik, textAlign: 'center', color: haritaV40.bolgeAdi, textShadowColor: '#ffffff', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
   // #964 (kanvas `Harita_v37_Isimli`).
   kategoriSatir: { flexDirection: 'row', alignItems: 'center', gap: KATEGORI_PIN.bosluk },
   kategoriDaire: { width: KATEGORI_PIN.cap, height: KATEGORI_PIN.cap, borderRadius: KATEGORI_PIN.cap / 2, borderWidth: 2, borderColor: renk.zemin, alignItems: 'center', justifyContent: 'center' },

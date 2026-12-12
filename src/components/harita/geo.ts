@@ -1,3 +1,5 @@
+import { ekstraGenislik } from '@/lib/figtreeEkstraGenislik';
+
 import type { HaritaBolgesi, HaritaPini, Konum } from './tipler';
 
 const DUNYA_YARICAPI_M = 6_371_000;
@@ -696,6 +698,9 @@ export const V40 = {
   adBosluk: 4,
   adSatir: 14,
   damla: { en: 38, boy: 50, basY: 18, glif: 16, glifUst: 9, adX: 22, adSatir: 16 },
+  // KK5 (kanvas `Harita_v40_Uzak`): bölge adı büyük gri harf 13/800, harf aralığı 0,06 em (0,78 pt).
+  bolgeAdiPunto: 13,
+  bolgeAdiAralik: 0.78,
   bolgeAdiSatir: 16,
   pay: 4,
   // #1285 KK9b (kanvas `Harita_v40_Kategori` · `_PinDili` "Google'ın yeri"): gri Google pini 16 pt, 9 pt glif, ad 3 pt ötede
@@ -707,7 +712,6 @@ export const V40 = {
 } as const;
 
 const V40_DAMLA_AD_HARF = 7.4;
-const V40_BOLGE_HARF = 8.6;
 
 /** v40 pininin gövde yarıçapı (pt): öneri 12, nokta 6, listende 13, otel 14; bölge adının gövdesi yok. */
 export function v40Yaricap(p: Pick<HaritaPini, 'v40Bicim'>): number {
@@ -737,17 +741,30 @@ export function v40DamlaAdGenisligi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad
   const ad = v40DamlaAdi(p);
   return ad ? Math.round(ad.length * V40_DAMLA_AD_HARF + 4) : 0;
 }
-/** Uzakta bölge adının (BÜYÜK HARF, 13/800, harf aralığı 0,06 em) kutu genişliği. */
-export function v40BolgeAdGenisligi(ad: string): number {
-  return Math.round(ad.length * V40_BOLGE_HARF + 4);
+/**
+ * #1285 KK5b: uzakta bölge adının (BÜYÜK HARF, 13/800, harf aralığı 0,06 em) ölçülen genişliği: Figtree 800'ün harf genişlik
+ * tablosu (fontun `hmtx`'i) + her harfin ardındaki aralık (iOS, Android ve web aralığı son harften sonra da ekler). Kerning
+ * eklenmez; bu adlarda kerning yalnız daraltır, ölçü sığmayacak tarafta yanılmaz. Hem çakışma kutusu hem de çizilen yazının en
+ * küçük genişliği bu değer: ad kesilmez, kutu çizimle aynı.
+ * #1469 KK2: bölge adının `Text`'i sistem yazı büyütmesiyle sınırsız büyür (`allowFontScaling` açık, `maxFontSizeMultiplier`
+ * yok; punto, harf aralığı ve satır yüksekliği aynı çarpanla). Çakışma kutusu da `fontScale` ile büyür (#1462'deki gibi); web'de
+ * `fontScale` 1. Çizilen yazının en küçük genişliği (`minWidth`) 1'deki ölçü kalır: büyüyen yazı kendi genişliğini alır.
+ */
+export function v40BolgeAdGenisligi(ad: string, fontScale = 1): number {
+  if (!ad) return 0;
+  return Math.ceil((ekstraGenislik(ad, V40.bolgeAdiPunto) + Array.from(ad).length * V40.bolgeAdiAralik) * fontScale);
 }
 
-/** v40 pininin gövde kutusu (adsız), konumun ekran noktasına göre. Damlada baş + gövde ucun üstünde. */
-export function v40GovdeKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMetin'>, cx: number, cy: number): { x1: number; y1: number; x2: number; y2: number } {
+/**
+ * v40 pininin gövde kutusu (adsız), konumun ekran noktasına göre. Damlada baş + gövde ucun üstünde. #1469 KK2: bölge adının
+ * kutusu sistem yazı büyütmesiyle (`fontScale`) büyür; diğer gövdeler (daire, nokta, damla) yazı değil, büyümez.
+ */
+export function v40GovdeKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMetin'>, cx: number, cy: number, fontScale = 1): { x1: number; y1: number; x2: number; y2: number } {
   if (p.secili) return { x1: cx - V40.damla.en / 2, y1: cy - V40.damla.boy, x2: cx + V40.damla.en / 2, y2: cy };
   if (p.v40Bicim === 'bolgeAdi') {
-    const en = v40BolgeAdGenisligi(p.hapMetin ?? '');
-    return { x1: cx - en / 2, y1: cy - V40.bolgeAdiSatir / 2, x2: cx + en / 2, y2: cy + V40.bolgeAdiSatir / 2 };
+    const en = v40BolgeAdGenisligi(p.hapMetin ?? '', fontScale);
+    const boy = V40.bolgeAdiSatir * fontScale;
+    return { x1: cx - en / 2, y1: cy - boy / 2, x2: cx + en / 2, y2: cy + boy / 2 };
   }
   const r = v40Yaricap(p);
   return { x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r };

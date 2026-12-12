@@ -93,6 +93,26 @@ export function hedefUst(hal, { alanUst, alanBoy }) {
   return Math.round(alanUst + alanBoy * (1 - YARIM_ORAN));
 }
 
+/** #1440: bırakma noktasının hedef yükseklikten, geldiği yöne doğru payı (alanın oranı). */
+export const BIRAKMA_PAYI = 0.06;
+
+/**
+ * #1440 KK1 · KK2 (adım 25–27): sürüklemede sayfanın üst kenarının bırakılacağı y — hedef yüksekliğe varmadan, geldiği yönde biraz
+ * önce. Sayfa bırakılınca en yakın yüksekliğe kendisi oturur (KK1), ölçüm de bu oturmayı görür (KK2: bırakmadan görünür
+ * değişikliğe). Tam: alanın %80'i (tam ≥ %85, yarım %46); kısa: %10 (kısa ≤ %20); yarım: %46 ± 6, geldiği yöne. Hepsi en yakın
+ * yüksekliği hedefte tutar.
+ * @param {'kisa' | 'yarim' | 'tam'} hedef
+ * @param {'kisa' | 'yarim' | 'tam' | null} once sürüklemeden önceki yükseklik
+ * @param {{ alanUst: number; alanBoy: number }} alan
+ * @returns {number}
+ */
+export function birakmaUst(hedef, once, { alanUst, alanBoy }) {
+  if (hedef === 'tam') return Math.round(alanUst + alanBoy * 0.2);
+  if (hedef === 'kisa') return Math.round(alanUst + alanBoy * 0.9);
+  const yon = once === 'tam' ? -1 : 1;
+  return Math.round(alanUst + alanBoy * (1 - YARIM_ORAN + yon * BIRAKMA_PAYI));
+}
+
 /**
  * Adım 25–26: Plan genel bakışındaki n. gün kartının erişilebilir adı (`planV13.kartEtiket`: "{baslik}, {alt}. Gün detayını
  * açar"; başlık tarihli "2. gün · Per 17 Aralık", tarihsiz "2. gün"). Dolu ve boş ("Boş gün") kartı eşler; gün çipi
@@ -198,4 +218,26 @@ export function tumIlKaniti({ hapMetni, sablon, il, satirlar, ilceler, enAzYer =
   const ozet = `Tüm ${il} · ${sayi}: ${ilce} ilçeden yer${bilinmez}${eksik}`;
   const sorun = [sayi < enAzYer ? `${enAzYer} yerden az` : null, ilce < enAzIlce ? `${enAzIlce} ilçeden az` : null].filter(Boolean);
   return { tamam: sorun.length === 0, metin: sorun.length ? `KK4: ${sorun.join(', ')} · ${ozet}` : ozet, sayi, ilce };
+}
+
+/** #1448: haritanın zemin işaretinin `window` adı; `src/components/harita/Harita.web.tsx` `ZEMIN_ISARETI` ile aynı. */
+export const ZEMIN_ISARETI = '__haritaZemin';
+
+/** #1448 KK1: "Kur" adımında haritanın zemini (tilesloaded) başlık göründükten en çok bu kadar sonra gelmeli. */
+export const ZEMIN_SINIRI_MS = 1500;
+
+/**
+ * #1448 KK1 · KK4: haritanın zemin işaretinden (`Harita.web.tsx` `zeminIsaretle`: `{ sayi, ilk, son }`, sayfa saati) adımın zemin
+ * süresi. `once`: dokunuştan önceki işaret sayısı; `baslik`: başlığın göründüğü an (sayfa saati, `performance.now()`).
+ * Dokunuştan sonra yeni işaret yoksa süre yok. Başlıktan önce gelen zemin 0 ms. Süre sınırı aşarsa `gec`.
+ * #1466 KK3: süre dokunuştan sonraki ilk `tilesloaded`dan (`ilk`; `zeminHazirla` dokunuştan önce sıfırlar); sığdırmadan sonra
+ * gelen ikinci olay (`son`) süreyi uzatmaz. `ilk` yoksa (eski işaret) `son`.
+ * @param {{ once: number; baslik: number; isaret: { sayi: number; ilk?: number | null; son: number } | null | undefined; sinirMs?: number }} o
+ * @returns {{ zemin_ms: number | null; zemin: 'zamaninda' | 'gec' }}
+ */
+export function zeminSonucu({ once, baslik, isaret, sinirMs = ZEMIN_SINIRI_MS }) {
+  if (!isaret || isaret.sayi <= once) return { zemin_ms: null, zemin: 'gec' };
+  const an = isaret.ilk ?? isaret.son;
+  const zemin_ms = Math.max(0, Math.round(an - baslik));
+  return { zemin_ms, zemin: zemin_ms <= sinirMs ? 'zamaninda' : 'gec' };
 }

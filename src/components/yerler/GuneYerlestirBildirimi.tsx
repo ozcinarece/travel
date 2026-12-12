@@ -149,7 +149,9 @@ export function GuneYerlestirBildirimi({ ad, kutular, onerilenId, eklenenGun, ol
     );
   });
   return (
-    <BildirimKatmani style={[s.kap, altStil]} testID="gune-yerlestir-bildirimi">
+    // #1440: "N. güne eklendi" halinde düğme yok; bildirim dokunmayı geçirir (`KisaBildirim` gibi) — altındaki alt sayfa tutamağı
+    // bu 2,5 sn içinde de sürüklenir. Soru halinde (Geri al, gün kutuları) dokunuşu kendisi alır.
+    <BildirimKatmani style={[s.kap, altStil]} testID="gune-yerlestir-bildirimi" pointerEvents={eklenenGun === null ? 'auto' : 'none'}>
       <View style={s.ust}>
         <View style={s.tik}>
           <Ikon ad="tik" boyut={13} renk={r.tik} kalinlik={2.6} />

@@ -170,6 +170,22 @@ test('özet tablosunda ara süreli adımın sonuç sütunu iki süre gösterir',
   assert.match(m, /\| 1 \| 2-kur \| .* \| hata \| 120 ms \| 300 ms \|/);
 });
 
+// #1448 KK1: "Kur" adımı zemin süresini (`zemin_ms`) ve `zamaninda` / `gec` işaretini yazar; özet sonuç sütununda gösterir.
+const kur = (ek = {}) => adim({ no: 9, adim: 'Kur (Devam: gezi oluşur)', durum: 'tamam', hata: null, tamam_ms: 900, zemin_ms: 420, zemin: 'zamaninda', ...ek });
+
+test('zemin alanları denetimden geçer; bilinmeyen zemin değeri reddedilir', () => {
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [kur()] })), []);
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [kur({ zemin_ms: null, zemin: 'gec' })] })), []);
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [kur({ zemin: 'yavas' })] })), ['ozet.json adimlar[0].zemin: değer']);
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [kur({ zemin_ms: '420' })] })), ['ozet.json adimlar[0].zemin_ms: tür']);
+});
+
+test('özet tablosunda zemin süresi ve geç işareti görünür', () => {
+  assert.match(ozetMetni(ozet({ adimlar: [kur()] })), /\| 9 \| 2-kur \| .* \| tamam \| 120 ms \| 900 ms · zemin 420 ms \|/);
+  assert.match(ozetMetni(ozet({ adimlar: [kur({ zemin_ms: 2300, zemin: 'gec' })] })), /\| 900 ms · zemin 2300 ms \(geç\) \|/);
+  assert.match(ozetMetni(ozet({ adimlar: [kur({ zemin_ms: null, zemin: 'gec' })] })), /\| 900 ms · zemin - \(geç\) \|/);
+});
+
 // #1396 KK3: `ozet` komutu herkese açık iş özetine basmadan önce denetler; sorun varsa hiçbir şey basılmaz, çıkış 1.
 const BETIK = fileURLToPath(new URL('./test-kullanicisi-sonuc.mjs', import.meta.url));
 const ozetKomutu = (icerik) => {

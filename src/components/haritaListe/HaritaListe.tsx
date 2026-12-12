@@ -539,6 +539,8 @@ export function HaritaListe(p: Props) {
     const bolgeAdlari = v40Uzak ? bolgeAdiPinleri(bolgeler, gecenler) : [];
     return [...bolgeAdlari, ...ekler, ...yerPinleri, ...listePinleri, ...konumP];
   }, [ekPinler, v40Uzak, enSevilenIdleri, bolgeler, gecenler, listede, pinAltlari, konum, listedekiler, yerler, otelKonumu, kategori]);
+  // #1125 KK2: haritada turuncu tikli (listedeki) pin var mı — "Listendekiler haritada ✓ ile" yalnız o zaman yazar.
+  const tikliPinVar = useMemo(() => tumPinler.some((x) => x.v40Bicim === 'listende'), [tumPinler]);
   // #909 KK2: dokunulan Google yeri lacivert daire içinde beyaz kategori glifiyle (kart açıkken).
   // #964 KK6–KK7: cevap gelmeden dokunuşun koordinatında konum ikonlu işaret + ad; cevap gelince ikon kategoriye döner.
   // #985 KK-ek1: cevap gelince işaret dokunuşun koordinatından Google'ın konumuna sıçramaz, kamera süresinde kayar (aynı kimlik).
@@ -576,10 +578,14 @@ export function HaritaListe(p: Props) {
   const yerlesimGirdisi = useMemo(() => (digerPinleri.length ? [...tumPinler, ...digerPinleri] : tumPinler), [tumPinler, digerPinleri]);
   // #1323: ekranın kenarı (görünen alan + haritanın eni): kenardaki ad ekrandan taşmaz (sola döner ya da noktaya iner). Kenar her
   // kaydırmada değişir; yerleşimi değişmeyen pin aynı nesne kalır (`useKararliPinler`), işaretçiler yeniden kurulmaz (#965).
+  // #1469 KK2: sistem yazı büyütmesi (`fontScale`) bölge adının çakışma kutusuna girer (çizilen ad da onunla büyür).
   const [kapEn, setKapEn] = useState(0);
   const ekranKenari = useMemo(() => v40Ekrani(bolge, kapEn || pencere.width), [bolge, kapEn, pencere.width]);
   const yerlesim = useKararliPinler(
-    useMemo(() => v40Yerlesim({ pinler: yerlesimGirdisi, olcek, uzak: v40Uzak, seciliId, ekran: ekranKenari }), [yerlesimGirdisi, olcek, v40Uzak, seciliId, ekranKenari]),
+    useMemo(
+      () => v40Yerlesim({ pinler: yerlesimGirdisi, olcek, uzak: v40Uzak, seciliId, ekran: ekranKenari, fontScale: pencere.fontScale }),
+      [yerlesimGirdisi, olcek, v40Uzak, seciliId, ekranKenari, pencere.fontScale],
+    ),
   );
   // #1332 KK3: gri kipe giriş / çıkış kısa solmayla (hareketi azaltta anında); çıkışta zemin solma bitince açılır.
   const griGecisi = useGriGecisi(griKip, yerlesim);
@@ -879,7 +885,8 @@ export function HaritaListe(p: Props) {
   const digerBaslikta = !!digerAnahtar && digerBaslikGorunur(digerDurum, digerSatirlari_.length);
   // #1065 KK2 · KK9: listedekiler listede gizli ama haritada tikli pinle — "Listendekiler haritada ✓ ile"; ekran okuyucu "… tikle
   // işaretli" okur (simge okunmaz).
-  const listedeYazisi = listedeYerVar && !listedeGorunur;
+  // #1125 KK2: yazı yalnız haritada en az bir tik çiziliyken — seçili sekmede tik yoksa ya da listedekiler konumsuzsa yazmaz.
+  const listedeYazisi = listedeYerVar && !listedeGorunur && tikliPinVar;
   const v40Bilgi = v40Baslikli
     ? v40SayfaBilgisi({
         kategoriSecili: kategori !== null,
