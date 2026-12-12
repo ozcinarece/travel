@@ -1398,7 +1398,6 @@ function ProgramSekmesi({
   // #1439 KK3: alt satır uzundan kısaya; sütuna sığmayan parça sondan düşer: önce "· {yol} dk yol", sonra "· {n} durak".
   // Saat aralığı her zaman kalır (`GunBasligi` ölçer). #1463 KK2: boş gün ve hesaplanıyor metni sığmazsa kısa hali.
   const ozetP = prog ? { bas: dakikaSaat(prog.canli.baslangicDk), bit: dakikaSaat(prog.canli.bitisDk), n: prog.canli.toplam, yol: yolDk } : null;
-  // #1480 KK2: `prog` yokken boş gün metni değil, "Hesaplanıyor…".
   const listeOzetleri = gunOzetAdaylari(ozetP, bitisBekleniyor);
   const ustSerit = (
     <View style={s.serit}>

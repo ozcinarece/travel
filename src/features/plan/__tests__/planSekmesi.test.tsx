@@ -454,13 +454,16 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
     sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
     // route-legs testin sonuna kadar cevapsız: yol süresi bekleniyor (`rotaYukleniyor`).
-    let rotaCevapla: () => void = () => undefined;
-    const asil = sahteSupabase.functions.invoke;
-    const casus = jest.spyOn(sahteSupabase.functions, 'invoke').mockImplementation((ad: string) =>
-      ad === 'route-legs' ? new Promise((coz) => (rotaCevapla = () => coz(asil(ad)))) : asil(ad),
-    );
+    // Bekleyen her route-legs isteği burada; test sonunda (düşse de) hepsi cevaplanır.
+    const bekleyenler: (() => void)[] = [];
+    const hepsiniCevapla = () => {
+      while (bekleyenler.length) bekleyenler.shift()!();
+    };
+    const asil = sahteSupabase.functions.invoke as (...a: unknown[]) => ReturnType<typeof sahteSupabase.functions.invoke>;
+    const casus = jest.spyOn(sahteSupabase.functions, 'invoke').mockImplementation(((...a: unknown[]) =>
+      a[0] === 'route-legs' ? new Promise((coz) => bekleyenler.push(() => coz(asil(...a)))) : asil(...a)) as typeof sahteSupabase.functions.invoke);
     try {
-      const { getByText, queryByText, getByTestId, queryByTestId, getByLabelText, qc, UNSAFE_root, UNSAFE_getByType } = ciz();
+      const { getByText, queryByText, getByTestId, queryByTestId, getByLabelText, UNSAFE_root, UNSAFE_getByType } = ciz();
       await waitFor(() => getByLabelText(t('plan.diger')));
       fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 1, date: bas })}, 2 durak`)));
       await ekraniOlc(getByLabelText, UNSAFE_root);
@@ -481,10 +484,15 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
       });
       expect(getByText(kisa)).toBeTruthy();
       expect(queryByText(uzun)).toBeNull();
-      act(() => rotaCevapla());
-      await sakinles(qc);
     } finally {
-      rotaCevapla();
+      // Beklenti düşse de: bekleyen istekler cevaplanır ve sorgular durulur; açık istek kalmaz (#1480 KK3).
+      const qc = acik[acik.length - 1]?.qc;
+      if (qc)
+        await waitFor(() => {
+          hepsiniCevapla();
+          expect(qc.isFetching()).toBe(0);
+        }).catch(() => undefined);
+      hepsiniCevapla();
       casus.mockRestore();
     }
   });

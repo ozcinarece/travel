@@ -37,13 +37,12 @@ const WEB_GIZLI = { visibility: 'hidden', userSelect: 'none' } as unknown as Vie
 export type GunOzetiDegerleri = { bas: string; bit: string; n: number; yol: number };
 
 /**
- * #1439 KK3 · #1463 KK2 · #1480 KK2: başlığın alt satır adayları, uzundan kısaya. Program (`prog`) henüz yokken boş gün metni
- * ("Henüz durak yok") yazılmaz, kısa hesaplanıyor metni gösterilir ("Hesaplanıyor…"; uzun hali saate dayandığı için yok). Bitiş
- * hesaplanırken "09:00 – hesaplanıyor… · 3 durak" / "Hesaplanıyor…"; duraklı günde saatli üç aday; duraksız günde boş gün metni.
+ * #1439 KK3 · #1463 KK2: başlığın alt satır adayları, uzundan kısaya. Duraklı günde saatli üç aday; bitiş hesaplanırken
+ * "09:00 – hesaplanıyor… · 3 durak" / "Hesaplanıyor…"; duraksız günde (ve `prog` yokken) boş gün metni. #1480 KK2: `prog` yalnız
+ * gün seçilemediğinde null (veri gelmeden ekran çizilmez); o halin metni Ürün kararını bekliyor.
  */
 export function gunOzetAdaylari(degerler: GunOzetiDegerleri | null, bitisBekleniyor: boolean): string[] {
-  if (!degerler) return [t('program.liste.ozetHesaplaniyorKisa')];
-  if (degerler.n === 0) return [t('program.liste.ozetBos'), t('program.liste.ozetBosKisa')];
+  if (!degerler || degerler.n === 0) return [t('program.liste.ozetBos'), t('program.liste.ozetBosKisa')];
   if (bitisBekleniyor) return [t('program.liste.ozetHesaplaniyor', degerler), t('program.liste.ozetHesaplaniyorKisa')];
   return [t('program.liste.ozet', degerler), t('program.liste.ozetKisa', degerler), t('program.liste.ozetSaat', degerler)];
 }
