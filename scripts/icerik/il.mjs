@@ -4,7 +4,7 @@
 // yazılır (loglar herkese açık).
 import { readFile } from 'node:fs/promises';
 
-import { AMACLAR, amacHatasi, OSM_ID, SEHIR_SLUG } from './dogrula.mjs';
+import { AMACLAR, amacHatasi, OSM_ID, osmUzaklik, SEHIR_SLUG } from './dogrula.mjs';
 
 /** Veritabanındaki `public.il_kategori_listesi()` ile aynı olmalı. */
 export const IL_KATEGORILERI = ['doga', 'yemek', 'tatli_kahve', 'muze', 'tarih', 'carsi', 'aktivite', 'manzara'];
@@ -147,6 +147,107 @@ export function googleKonumlariAyikla(cevap, istenen) {
   }
   // Konumu gelmeyen her istenen id (Google 404, hata, eksik cevap) bir hata.
   return { konumlar, hata: izinli.size - konumlar.size };
+}
+
+// ---------------------------------------------------------------- #1442: konumla kimlik denetimi
+
+/** #1442 KK1: Google konumu OSM konumundan bundan uzaksa satırın `place_id`'si "kimlik şüpheli" sayılır. */
+export const IL_KIMLIK_M = 150;
+/** `icerik-google` `konum` işleminin istek başına sınırı (Edge Function `EN_COK_KONUM`). */
+export const KONUM_PARCA = 60;
+
+/** Listeyi en çok `n` öğelik parçalara böler (`konum` sınırı aşılırsa birden çok istek). */
+export function parcala(liste, n = KONUM_PARCA) {
+  const parcalar = [];
+  for (let i = 0; i < liste.length; i += n) parcalar.push(liste.slice(i, i + n));
+  return parcalar;
+}
+
+/**
+ * `icerik-google` `konum` ile place_id'lerin konumu, `KONUM_PARCA`'lık parçalarla (her parça tek istek, bütçe her parçada
+ * Edge Function'da denetlenir). `googleFn`: hat.mjs'teki `google`. Döner `{ konumlar, hata, cagri }` (`cagri`: Edge Function çağrısı; Google isteği = id sayısı); yalnız sayı loglanır.
+ */
+export async function googleKonumlariAl(googleFn, idler) {
+  const konumlar = new Map();
+  let hata = 0;
+  let cagri = 0;
+  for (const parca of parcala([...new Set(idler)])) {
+    const g = googleKonumlariAyikla(await googleFn({ islem: 'konum', idler: parca }), parca);
+    for (const [k, v] of g.konumlar) konumlar.set(k, v);
+    hata += g.hata;
+    cagri += 1;
+  }
+  return { konumlar, hata, cagri };
+}
+
+/** Satırın loglardaki kodu: sıra numarası (`o12`). Ad yazılmaz. */
+export const oneriKodu = (o) => `o${o.sira}`;
+
+/** Loglanan metre: 1 km'ye kadar 10 m'ye, sonra 100 m'ye yukarı yuvarlanır ("~400 m"). */
+export function metreYuvarla(m) {
+  const adim = m < 1000 ? 10 : 100;
+  return `~${Math.max(adim, Math.ceil(m / adim) * adim)} m`;
+}
+
+const kimlikliOsmSatiri = (o) =>
+  !!o && typeof o.osm === 'string' && OSM_ID.test(o.osm) && typeof o.place_id === 'string' && GOOGLE_PLACE_ID.test(o.place_id);
+
+/** #1442 KK1: kimlik denetimi için Google'a konumu sorulacak place_id'ler: OSM'li, OSM konumu okunmuş, place_id'li (tekrarsız). */
+export const ilKimlikIdleri = (veri, osmKonumlari) => [
+  ...new Set((veri.oneriler ?? []).filter((o) => kimlikliOsmSatiri(o) && osmKonumlari.has(o.osm)).map((o) => o.place_id)),
+];
+
+/**
+ * Google noktası ile OSM konumu arasındaki uzaklık (m), `osmUzaklik` geometrisiyle: node'da (ya da sınırı okunamamış alanda)
+ * noktaya; alanda (way/relation, `sinir`) sınır kutusuna, içindeyse 0 (göl, ören yeri gibi büyük alanın merkezi doğru Google
+ * noktasından da uzak düşer, #424). Eşik her ikisinde `IL_KIMLIK_M`.
+ */
+export const ilKimlikUzakligi = (google, osm, osmId) => osmUzaklik(google, { ...osm, osm: osmId }).m;
+
+/**
+ * #1442 KK1–KK2: OSM'li ve place_id'li satırların kimlik denetimi. `googleKonumlari`: place_id → {lat, lng} (`googleKonumlariAyikla`).
+ * Döner `{ supheli, uyarilar, denetlenen }`; satırlarda yalnız sıra kodu, place_id ve yuvarlanmış metre var (ad, koordinat,
+ * Google verisi yok). Google konumu gelmeyen ya da OSM konumu okunamamış satır uyarıdır (denetlenmedi, yükleme durmaz).
+ */
+export function ilKimlikDenetle(veri, osmKonumlari, googleKonumlari) {
+  const supheli = [];
+  const uyarilar = [];
+  let denetlenen = 0;
+  for (const o of veri.oneriler ?? []) {
+    if (!kimlikliOsmSatiri(o)) continue;
+    const osm = osmKonumlari.get(o.osm);
+    if (!osm) {
+      uyarilar.push(`${oneriKodu(o)}: OSM konumu okunamadı; kimlik denetlenmedi`);
+      continue;
+    }
+    const g = googleKonumlari.get(o.place_id);
+    if (!g) {
+      uyarilar.push(`${oneriKodu(o)}: Google konumu gelmedi; kimlik denetlenmedi (${o.place_id})`);
+      continue;
+    }
+    denetlenen += 1;
+    const m = ilKimlikUzakligi(g, osm, o.osm);
+    if (!(m <= IL_KIMLIK_M)) supheli.push(`${oneriKodu(o)}: kimlik şüpheli, Google konumu OSM'den ${metreYuvarla(m)} uzak (en çok ${IL_KIMLIK_M} m; ${o.place_id})`);
+  }
+  return { supheli, uyarilar, denetlenen };
+}
+
+/** Koordinata benzeyen ondalık sayı (en az 3 ondalık basamak); loglanan metre ve sayılar ondalıksızdır. */
+const KOORDINAT = /-?\d{1,3}[.,]\d{3,}/g;
+
+/**
+ * #1442 KK2: log süzgeci. Loga gidecek satırlarda listedeki bir yerin adı ya da koordinata benzeyen sayı varsa o kısım
+ * `[süzüldü]` olur (Actions çıktısı herkese açık). Denetim satırları zaten yalnız kod, place_id ve metre taşır; bu son güvence.
+ */
+export function ilLogSuzgeci(satirlar, veri) {
+  const adlar = [...new Set((veri?.oneriler ?? []).map((o) => (typeof o?.ad === 'string' ? o.ad.trim() : '')).filter((a) => a.length >= 3))].sort(
+    (a, b) => b.length - a.length,
+  );
+  return satirlar.map((s) => {
+    let t = String(s).replace(KOORDINAT, '[süzüldü]');
+    for (const a of adlar) t = t.split(a).join('[süzüldü]');
+    return t;
+  });
 }
 
 /**

@@ -124,6 +124,7 @@ Hata kodları: `22023` geçersiz veri · `23505` slug ya da şehir zaten var · 
 | `puan` | kısa liste: tipik 25, en çok 30 × Place Details Enterprise (20 $/1000) | 0,50 $ (en çok 0,60 $) |
 | `yukle` kuru + gerçek | 2 × 12 durak × Place Details Pro (17 $/1000) | 0,41 $ |
 | `il` (#974, yalnız `kuru=false`) | OSM'siz ve place_id'li satır başına 1 × Place Details Essentials (5 $/1000), yalnız `location`; il başına 0–50 (Bolu 26) | il başına ≤ 0,25 $; 81 il ≈ 1.000 istek ≈ 5 $ |
+| `il` kimlik denetimi (#1442, kuru dahil) | OSM'li ve place_id'li satır başına 1 × Place Details Essentials, yalnız `location` (aynı `konum` isteği, ≤ 60'lık parçalar); Bolu 22 | her çalıştırmada il başına ≤ 0,25 $ |
 | **Gezi başına** | | **≈ 0,91 $** (30 kısa liste + 14 durakla en çok 1,08 $) |
 
 Ücretsiz aylık kota (Google Maps Platform, SKU başına; uygulamayla ortak): Pro 5.000, Enterprise 1.000 istek. Bu kotalar
@@ -329,7 +330,9 @@ gh api -X POST repos/ozcinarece/travel/actions/workflows/icerik.yml/dispatches -
   -f 'inputs[islem]=yukle' -f 'inputs[dosya]=icerik/geziler/<slug>.json' -F 'inputs[kuru]=true'
 
 # il önerileri (#401): icerik/iller/<il>.json doğrulanır, konum OSM'den, BO'ya taslak. #974: kuru=false iken OSM'siz ve
-# place_id'li satırın konumu Google'dan (Essentials, yalnız konum; satır başına 1 istek); kuru çalıştırma Google'a gitmez
+# place_id'li satırın konumu Google'dan (Essentials, yalnız konum; satır başına 1 istek). #1442: OSM'li ve place_id'li satırın
+# Google konumu kuru dahil alınır (kimlik denetimi); OSM konumuna 150 m'den uzaksa (alanda sınır kutusuna) "kimlik şüpheli":
+# HATA, liste yüklenmez. Logda yalnız sıra kodu (o12), place_id ve ~metre
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=il' -f 'inputs[dosya]=icerik/iller/<il>.json' -F 'inputs[kuru]=true'
 
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=kontrol' -f 'inputs[istek]=<slug>'
