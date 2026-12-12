@@ -48,6 +48,8 @@ alınır, yazma kalıcı olamaz. Gerçek yazma için `kuru=false`.
   (`konum_kaynagi = osm`, süresiz). #974: OSM kimliği olmayan ve `place_id`'li satırın konumu Google'dan gelir
   (`konum_kaynagi = google_30g`, damga `google_fetched_at` = yükleme anı; en çok 30 gün). OSM'li satır Google konumu almaz
   (OSM konumu bulunamasa da). Dönüşte yalnız sayılar: `yer`, `konum`, `osm_konum`, `google_konum`.
+  #1442: il dosyasında `"gorunur": false` olan satır (konumu doğrulanamayan; liste = harita, #1056) girdiye konmaz;
+  konumu bulununca alan kaldırılıp yeniden yüklenir. Yayındaki listede aynı satır BO › İl önerileri'nden gizlenir.
 - `icerik_gezi_taslak_yukle(p_veri jsonb, p_yeniden boolean default false)` — tek işlem; hata olursa hiçbir şey yazılmaz.
   `yayin=false`, `yayin_at=null` işlevin kendisinden gelir; girdide `yayin`/`yayin_at` varsa reddeder. Slug varsa reddeder;
   `p_yeniden=true` yalnız taslağın günlerini, duraklarını ve yazısını yeniden yazar (kimlik, kapak, sıra, fotoğraflar
@@ -113,6 +115,8 @@ Hata kodları: `22023` geçersiz veri · `23505` slug ya da şehir zaten var · 
    sınır kutusunun içinde ya da kutuya en çok 500 m. Merkez kuralıyla uyan node, aynı adlı alandan önce seçilir. Kural türe değil geometriye bakar:
    bina olarak çizilmiş (way) bir lokanta da alan sayılır. Sınır kutusu aynı Overpass sorgusundan gelir (`out bb`, ek istek yok);
    yazılan konum alanın merkezidir (kutunun ortası).
+
+   **İl listesi kimlik denetimi** (#1442, `il.mjs` `ilKimlikDenetle`): `way` ve `relation` satırlarında denetim OSM sınır kutusuna 150 m'dir; kutunun içindeki yanlış kimliği (ör. büyük bir alanın içindeki başka bir işletme) yakalamaz.
 
 ### Maliyet (liste fiyatı, ücretsiz kota düşülmeden)
 
@@ -335,7 +339,9 @@ gh api -X POST repos/ozcinarece/travel/actions/workflows/icerik.yml/dispatches -
 # il önerileri (#401): icerik/iller/<il>.json doğrulanır, konum OSM'den, BO'ya taslak. #974: kuru=false iken OSM'siz ve
 # place_id'li satırın konumu Google'dan (Essentials, yalnız konum; satır başına 1 istek). #1442: OSM'li ve place_id'li satırın
 # Google konumu kuru dahil alınır (kimlik denetimi); OSM konumuna 150 m'den uzaksa (alanda sınır kutusuna) "kimlik şüpheli":
-# HATA, liste yüklenmez. Logda yalnız sıra kodu (o12), place_id ve ~metre
+# HATA, liste yüklenmez. Logda yalnız sıra kodu (o12), place_id ve ~metre. Liste yayındaysa kuru=true yalnız kimlik
+# denetimini yapar (hiçbir şey yazmaz; yalnız dosyası verilen il; yazım kapısı `ilYazimAdimi`), kuru=false reddedilir.
+# Kuru çalıştırmada iletiler: "N yerin konumu denetlenecek (kuru, yazım yok)", şüphelide "Kuru denetim: N şüpheli satır, yazım yok"
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=il' -f 'inputs[dosya]=icerik/iller/<il>.json' -F 'inputs[kuru]=true'
 
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=kontrol' -f 'inputs[istek]=<slug>'

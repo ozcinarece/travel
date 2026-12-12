@@ -65,11 +65,16 @@ describe('#1057 ek (c): bölge hapları — ayrı sabitler', () => {
     expect(ILCE_HAP_EN_AZ_KONUMLU).toBe(6);
   });
 
+  // #1442 (Ürün kararı a, https://github.com/ozcinarece/travel/issues/1442#issuecomment-7656670249): Bolu 46 → 45, Mudurnu 8 → 7
+  // YALNIZ o37 (Mudurnu Demirciler Caddesi) yüzünden. o37'nin place_id'si başka bir yere çıkıyordu (KK3b, null); caddesi OSM'de
+  // bu adla bulunamadı (`osm` koşuları 48993129860, 48993461763, 48993139785, 48993473536). Konumu doğrulanmayan satır ne listede
+  // ne haritada (liste = harita, #1056): `icerik/iller/bolu.json` o37 `gorunur: false`. OSM'de cadde düzeltilirse `osm` yeniden
+  // koşar, o37'ye `osm` yazılıp `gorunur` kaldırılır ve bu sayılar 46 / 8'e döner.
   it('Bolu: Merkez, Abant, Gölcük, Mudurnu, Göynük (Merkez önde); her hap ≥ 3 yer', () => {
     const bolgeler = bolgeleriTuret(BOLU, MERKEZ);
     expect(bolgeler.map((b) => b.ad)).toEqual(['Merkez', 'Abant', 'Gölcük', 'Mudurnu', 'Göynük']);
     // Karar 1 (Ürün, 4 Aralık 11:10): şehir (12) Gölcük'ten (4) büyük; Gölcük ayrı kalır.
-    expect(bolgeler.map((b) => [b.ad, b.yerler.length])).toEqual([['Merkez', 12], ['Abant', 3], ['Gölcük', 4], ['Mudurnu', 8], ['Göynük', 8]]);
+    expect(bolgeler.map((b) => [b.ad, b.yerler.length])).toEqual([['Merkez', 12], ['Abant', 3], ['Gölcük', 4], ['Mudurnu', 7], ['Göynük', 8]]);
     for (const b of bolgeler) expect(b.yerler.length).toBeGreaterThanOrEqual(ILCE_EN_AZ_YERI);
     const haplar = bolgeHapSatiri({ bolgeler, gecenler: BOLU, ilAdi: 'Bolu', elle: false, alanSayisi: 0 });
     expect(haplar[0].metin).toBe(`Tüm Bolu · ${BOLU.length}`);
@@ -237,12 +242,13 @@ describe('#1057 ek (b): "Tüm {il}" açılışında hiçbir öneri gizlenmez (se
     expect(a.pinler.some((p) => p.id.startsWith('b:'))).toBe(false);
   });
 
-  it('Bolu: görünür pin + hap sayıları toplamı = öneri sayısı (46); her pin ve hap görünür alanda', () => {
+  // #1442: 46 → 45 yalnız o37 `gorunur: false` yüzünden (gerekçe yukarıda, "Bolu: Merkez, Abant…" testinin üstünde).
+  it('Bolu: görünür pin + hap sayıları toplamı = öneri sayısı (45); her pin ve hap görünür alanda', () => {
     const tekil = a.pinler.filter((p) => p.tur === 'kategori');
     const haplar = a.pinler.filter((p) => p.tur === 'bolge');
     const hapta = haplar.reduce((n, p) => n + Number(p.etiket), 0);
     expect(tekil.length + hapta).toBe(BOLU.length);
-    expect(BOLU.length).toBe(46);
+    expect(BOLU.length).toBe(45);
     // Hap sayısı = hapın üyeleri (pin kaybı yok).
     for (const h of haplar) expect(a.uyeler.get(h.id)).toHaveLength(Number(h.etiket));
     const kimlikler = new Set([...tekil.map((p) => p.id), ...[...a.uyeler.values()].flat().map((p) => p.id)]);
