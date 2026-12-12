@@ -60,6 +60,12 @@ export function adEslesir(etiketler, ad) {
   return [etiketler?.name, etiketler?.['name:tr']].some((x) => typeof x === 'string' && re.test(adKatla(x)));
 }
 
+/**
+ * KK5: `osm` özetindeki "adla bulunan yol" sayısı: adı `ad`'ı içeren her yol (yaya yolu da; o KK1 çıktısından gelir ve
+ * `kategori` almaz, ama aranan yer odur).
+ */
+export const adlaBulunanYol = (a, ad) => typeof a?.etiketler?.highway === 'string' && adEslesir(a.etiketler, ad);
+
 /** KK5: adla aranan yol: `highway` etiketli, çizgisiyle gelen, yaya yolu olmayan way (yaya yolu KK1'den zaten gelir). */
 const adYolu = (e) => e?.type === 'way' && Array.isArray(e.geometry) && typeof e.tags?.highway === 'string' && e.tags.highway !== 'pedestrian';
 

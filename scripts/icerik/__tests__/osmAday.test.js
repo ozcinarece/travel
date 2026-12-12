@@ -1,5 +1,5 @@
 // #328 KK1–KK4: `osm` aday listesi Overpass'ı yeniden denemeyle ve süre bütçesiyle sorar; düşerse tek satırlık hata.
-import { adEslesir, adKalibi, adaylariAyikla, carsiAdayi, eslemeSorgusu, OSM_ADAY_BUTCE_MS, osmAdaylariOku, overpassSorgusu, yolOrtaNoktasi } from '../aday.mjs';
+import { adEslesir, adKalibi, adaylariAyikla, adlaBulunanYol, carsiAdayi, eslemeSorgusu, OSM_ADAY_BUTCE_MS, osmAdaylariOku, overpassSorgusu, yolOrtaNoktasi } from '../aday.mjs';
 import { osmEslestir } from '../dogrula.mjs';
 import { OsmOkumaHatasi } from '../konum.mjs';
 
@@ -296,6 +296,22 @@ describe('osm aday listesi: adla yol araması (#1073 KK5)', () => {
     // Harf ve rakam dışı karakter istemcide de tek karakter sayılır; düzenli ifade olarak yorumlanmaz.
     expect(adEslesir({ name: 'Demirciler.Caddesi' }, 'Demirciler Caddesi')).toBe(true);
     expect(adEslesir({ name: 'Herhangi' }, '.*')).toBe(false);
+  });
+
+  it('KK5: özetteki "adla bulunan yol" sayısı adı eşleşen yaya yolunu da sayar; yol olmayanı ve adı eşleşmeyeni saymaz', () => {
+    const adaylar = adaylariAyikla(
+      {
+        elements: [
+          { ...yol(41, 'Arasta', 'pedestrian') },
+          yol(42, 'Arasta Sokağı', 'residential'),
+          yol(43, 'Çarşı Sokağı', 'residential'),
+          { type: 'node', id: 44, lat: 40.46, lon: 31.2, tags: { name: 'Arasta Kafe', amenity: 'cafe' } },
+        ],
+      },
+      { ad: 'arasta' },
+    );
+    expect(adaylar.map((a) => a.osm)).toEqual(['way/41', 'way/42', 'node/44']);
+    expect(adaylar.filter((a) => adlaBulunanYol(a, 'arasta')).map((a) => a.osm)).toEqual(['way/41', 'way/42']);
   });
 
   it('KK5: geçersiz ad (tek harf, yalnız işaret, 60 karakterden uzun, metin değil) reddedilir', () => {
