@@ -34,7 +34,7 @@ function alanDenetle(nesne, izinli, yer, hatalar) {
 }
 
 /** KK1: { hatalar, uyarilar }. `dosyaSlug` verilirse dosya adıyla `slug` aynı olmalı. */
-export function ilDenetle(veri, { dosyaSlug } = {}) {
+export function ilDenetle(veri, { dosyaSlug, kuru = false } = {}) {
   const hatalar = [];
   const uyarilar = [];
   if (!veri || typeof veri !== 'object' || Array.isArray(veri)) return { hatalar: ['dosya bir JSON nesnesi olmalı'], uyarilar };
@@ -83,8 +83,13 @@ export function ilDenetle(veri, { dosyaSlug } = {}) {
     // #974: OSM'siz ve place_id'li satırın konumu yüklemede Google'dan (Essentials, yalnız konum, 30 gün) alınır.
     const googleli = osmsuz.filter((o) => typeof o.place_id === 'string' && GOOGLE_PLACE_ID.test(o.place_id)).length;
     const bos = osmsuz.length - googleli;
+    // #1460 inceleme 3: kuru çalıştırmada OSM'siz satırların konumu istenmez, hiçbir şey yazılmaz; Google'a yalnız kimlik
+    // denetimi için OSM'li ve place_id'li satırlar gider.
+    const denetlenecek = liste.filter(kimlikliOsmSatiri).length;
     uyarilar.push(
-      `${osmsuz.length} yerde OSM kimliği yok; ${googleli} yerin konumu Google'dan alınır (30 gün)${bos ? `, ${bos} yer konumsuz kalır` : ''}`,
+      kuru
+        ? `${osmsuz.length} yerde OSM kimliği yok; ${denetlenecek} yerin konumu denetlenecek (kuru, yazım yok)`
+        : `${osmsuz.length} yerde OSM kimliği yok; ${googleli} yerin konumu Google'dan alınır (30 gün)${bos ? `, ${bos} yer konumsuz kalır` : ''}`,
     );
   }
   for (const [k, n] of kategoriler) {
@@ -241,11 +246,14 @@ export const ilKonumIdleri = ({ kimlikIdler, googleIdler, kuru }) => [...new Set
 
 /**
  * #1442 KK-ek1 · kapı 2 (şüpheli satır varsa yüklenmez): `ilKimlikDenetle` sonucu → durma iletisi ya da null. Kuru ve gerçek
- * yüklemede aynı: tek bir şüpheli satır bütün listeyi durdurur. İletide yalnız sayı ve eşik var.
+ * yüklemede aynı: tek bir şüpheli satır bütün listeyi durdurur. İletide yalnız sayı ve eşik var (kuru: "Kuru denetim: N şüpheli
+ * satır, yazım yok").
  */
-export function ilKimlikKapisi(kimlik) {
+export function ilKimlikKapisi(kimlik, { kuru = false } = {}) {
   const n = kimlik?.supheli?.length ?? 0;
   if (n === 0) return null;
+  // #1460 inceleme 3: kuru çalıştırma (yayındaki liste dahil) zaten yazmaz; ileti olanı söyler.
+  if (kuru) return `Kuru denetim: ${n} şüpheli satır, yazım yok`;
   return `${n} satırda kimlik şüpheli (Google konumu OSM'den ${IL_KIMLIK_M} m'den uzak); yüklenmedi. Bu satırların place_id'si yeniden bulunmalı ya da null yapılmalı`;
 }
 
@@ -323,12 +331,31 @@ export async function ilKimlikAdimi({ veri, osmKonumlari, kuru, onDenetimOku, go
   const kimlik = ilKimlikDenetle(veri, osmKonumlari, tumKonumlar);
   const kimlikUyarilari = ilLogSuzgeci(kimlik.uyarilar, veri);
   bildir('warning', `UYARI (${kimlik.uyarilar.length}) · il ${veri.slug} · kimlik`, kimlikUyarilari);
-  const kimlikDurma = ilKimlikKapisi(kimlik);
+  const kimlikDurma = ilKimlikKapisi(kimlik, { kuru });
   if (kimlikDurma) {
     bildir('error', `HATA (${kimlik.supheli.length}) · il ${veri.slug} · kimlik şüpheli`, ilLogSuzgeci(kimlik.supheli, veri));
     throw new IlKapiHatasi(kimlikDurma);
   }
   return { yalnizKimlik, istenen, googleIdler, googleKonumlari, googleHata, kimlik, kimlikUyarilari };
+}
+
+/**
+ * #1460 inceleme 2: `il` adımının yazım kapısı. `ilKimlikAdimi` sonucu `yalnizKimlik` ise (yayındaki liste, kuru) yazan çağrı
+ * (`yukle`: yetim okuma + `icerik_il_taslak_yukle`) HİÇ yapılmaz; kuru kimlik denetiminin satırları bildirilir. Değilse `yukle`
+ * bir kez çağrılır. Bağımlılıklar dışarıdan verilir (testte sahte, hat'ta gerçek).
+ * Döner `{ yazildi: false, satir }` ya da `{ yazildi: true, sonuc }`.
+ */
+export async function ilYazimAdimi({ adim, slug, kimlikSatiri, yukle, bildir = () => {} }) {
+  if (adim.yalnizKimlik) {
+    const satir = [
+      `KURU (yalnız kimlik): il listesi yayında · il ${slug} · hiçbir şey yazılmadı`,
+      kimlikSatiri,
+      `Google: ${adim.istenen.length} istek (Essentials, yalnız konum; kimlik denetimi)`,
+    ];
+    bildir('notice', `Kuru kimlik denetimi · ${slug}`, satir);
+    return { yazildi: false, satir };
+  }
+  return { yazildi: true, sonuc: await yukle() };
 }
 
 /** Özet satırı için kategori dağılımı ("doga 11 · yemek 8 …"), kategori listesi sırasıyla. */

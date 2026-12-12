@@ -335,7 +335,8 @@ gh api -X POST repos/ozcinarece/travel/actions/workflows/icerik.yml/dispatches -
 # place_id'li satırın konumu Google'dan (Essentials, yalnız konum; satır başına 1 istek). #1442: OSM'li ve place_id'li satırın
 # Google konumu kuru dahil alınır (kimlik denetimi); OSM konumuna 150 m'den uzaksa (alanda sınır kutusuna) "kimlik şüpheli":
 # HATA, liste yüklenmez. Logda yalnız sıra kodu (o12), place_id ve ~metre. Liste yayındaysa kuru=true yalnız kimlik
-# denetimini yapar (hiçbir şey yazmaz; yalnız dosyası verilen il), kuru=false reddedilir
+# denetimini yapar (hiçbir şey yazmaz; yalnız dosyası verilen il; yazım kapısı `ilYazimAdimi`), kuru=false reddedilir.
+# Kuru çalıştırmada iletiler: "N yerin konumu denetlenecek (kuru, yazım yok)", şüphelide "Kuru denetim: N şüpheli satır, yazım yok"
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=il' -f 'inputs[dosya]=icerik/iller/<il>.json' -F 'inputs[kuru]=true'
 
 gh api -X POST …/dispatches -f ref=main -f 'inputs[islem]=kontrol' -f 'inputs[istek]=<slug>'

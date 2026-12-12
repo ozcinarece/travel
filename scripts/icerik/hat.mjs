@@ -36,6 +36,7 @@ import {
   IlKapiHatasi,
   ilDenetle,
   ilKimlikAdimi,
+  ilYazimAdimi,
   ilListesiOku,
   ilOnDenetimSql,
   ilOsmIdleri,
@@ -870,7 +871,7 @@ async function ilYukle() {
   const dosya = (ortam.DOSYA ?? '').trim();
   if (!/^icerik\/iller\/[a-z0-9-]{2,60}\.json$/.test(dosya)) throw new HatHatasi('dosya: icerik/iller/<il>.json olmalı');
   const veri = JSON.parse(await readFile(dosya, 'utf8'));
-  const { hatalar, uyarilar } = ilDenetle(veri, { dosyaSlug: path.basename(dosya, '.json') });
+  const { hatalar, uyarilar } = ilDenetle(veri, { dosyaSlug: path.basename(dosya, '.json'), kuru: KURU });
   if (hatalar.length) {
     duyuru('error', `HATA (${hatalar.length}) · il ${veri?.slug ?? ''}`, hatalar);
     throw new HatHatasi(`il dosyasında ${hatalar.length} hata; yüklenmedi`);
@@ -901,23 +902,28 @@ async function ilYukle() {
   }
   const { istenen, googleIdler, googleKonumlari, googleHata, kimlik, kimlikUyarilari } = adim;
   const kimlikSatiri = `kimlik: ${kimlik.denetlenen} yer denetlendi (Google konumu OSM'ye ≤ ${IL_KIMLIK_M} m) · ${kimlik.uyarilar.length} yer denetlenemedi`;
-  // #1442 KK3a: yayındaki liste, kuru: yalnız kimlik denetimi; yükleme fonksiyonu çağrılmaz, hiçbir şey yazılmaz.
-  if (adim.yalnizKimlik) {
-    const satir = [
-      `KURU (yalnız kimlik): il listesi yayında · il ${veri.slug} · hiçbir şey yazılmadı`,
-      kimlikSatiri,
-      `Google: ${istenen.length} istek (Essentials, yalnız konum; kimlik denetimi)`,
-    ];
-    duyuru('notice', `Kuru kimlik denetimi · ${veri.slug}`, satir);
-    await ozet(['### Kuru kimlik denetimi (yayındaki liste)', ...satir.map((x) => `- ${x}`), ...kimlikUyarilari.map((u) => `- UYARI: ${u}`)]);
+  // #1442 KK3a · #1460 inceleme 2: yayındaki liste, kuru: yalnız kimlik denetimi; yazan çağrı `ilYazimAdimi`'nda (saf, testli)
+  // hiç yapılmaz, hiçbir şey yazılmaz.
+  const yazim = await ilYazimAdimi({
+    adim,
+    slug: veri.slug,
+    kimlikSatiri,
+    bildir: duyuru,
+    yukle: async () => {
+      const yukleme = JSON.stringify(ilYuklemeVerisi(veri, osmKonumlari, googleKonumlari));
+      const etiket = dolarEtiketi(yukleme);
+      // #1331 KK3: yeniden yükleme taslak listeyi silip yazar; o ilin onaylı fotoğraf kopyaları ve aday dosyaları yetim kalır.
+      // Yüklemeden önce okunur, yükleme başarılı olunca kovalardan silinir (DB satırına dokunulmaz).
+      const yetim = KURU ? null : yetimYollari(jsonAl((await sql(ilKovaDosyalariSql(veri.slug)))[0].r));
+      const r = await yazanCagri(`public.icerik_il_taslak_yukle(${etiket}${yukleme}${etiket}::jsonb)`, yukleme);
+      return { r, yetim };
+    },
+  });
+  if (!yazim.yazildi) {
+    await ozet(['### Kuru kimlik denetimi (yayındaki liste)', ...yazim.satir.map((x) => `- ${x}`), ...kimlikUyarilari.map((u) => `- UYARI: ${u}`)]);
     return;
   }
-  const yukleme = JSON.stringify(ilYuklemeVerisi(veri, osmKonumlari, googleKonumlari));
-  const etiket = dolarEtiketi(yukleme);
-  // #1331 KK3: yeniden yükleme taslak listeyi silip yazar; o ilin onaylı fotoğraf kopyaları ve aday dosyaları yetim kalır.
-  // Yüklemeden önce okunur, yükleme başarılı olunca kovalardan silinir (DB satırına dokunulmaz).
-  const yetim = KURU ? null : yetimYollari(jsonAl((await sql(ilKovaDosyalariSql(veri.slug)))[0].r));
-  const r = await yazanCagri(`public.icerik_il_taslak_yukle(${etiket}${yukleme}${etiket}::jsonb)`, yukleme);
+  const { r, yetim } = yazim.sonuc;
   const { silinemeyen, sebepler } = yetim ? await yetimleriSil(yetim) : { silinemeyen: 0, sebepler: [] };
   // Eski yükleme fonksiyonu yeni alanları dönmez; ön denetim bunu Google'dan önce yakalar, burası yalnız güvence.
   if (googleKonumlari.size && r.google_konum === undefined) throw new HatHatasi("yükleme fonksiyonu Google konumunu tanımıyor (#974 migration'ı yok)");
