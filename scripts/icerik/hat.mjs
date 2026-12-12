@@ -912,7 +912,7 @@ async function ilYukle() {
   duyuru('warning', `UYARI (${kimlik.uyarilar.length}) · il ${veri.slug} · kimlik`, ilLogSuzgeci(kimlik.uyarilar, veri));
   if (kimlik.supheli.length) {
     duyuru('error', `HATA (${kimlik.supheli.length}) · il ${veri.slug} · kimlik şüpheli`, ilLogSuzgeci(kimlik.supheli, veri));
-    throw new HatHatasi(`${kimlik.supheli.length} satırda kimlik şüpheli (Google konumu OSM'den ${IL_KIMLIK_M} m'den uzak); yüklenmedi`);
+    throw new HatHatasi(`${kimlik.supheli.length} satırda kimlik şüpheli (Google konumu OSM'den ${IL_KIMLIK_M} m'den uzak); yüklenmedi. Bu satırların place_id'si yeniden bulunmalı ya da null yapılmalı`);
   }
   const yukleme = JSON.stringify(ilYuklemeVerisi(veri, osmKonumlari, googleKonumlari));
   const etiket = dolarEtiketi(yukleme);
