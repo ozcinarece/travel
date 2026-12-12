@@ -30,6 +30,8 @@ jest.mock('@/components/harita/Harita', () => ({
 const yer = (no: number, ad: string, lat: number, lng: number, ilce: string, kategoriAdi = 'Çarşı'): HaritaListeYeri => ({ place_id: `p${no}`, ad, no, lat, lng, ilce, kategori: 'carsi', kategoriAdi });
 const YERLER = [yer(1, 'Kökez Çarşısı', 40.742, 31.611, 'Merkez'), yer(2, 'Abant Gölü', 40.61, 31.28, 'Mudurnu', 'Doğa')];
 const OTEL = { lat: 40.735, lng: 31.607 };
+// #1125 KK2: "Listendekiler haritada ✓ ile" yalnız haritada tik çiziliyken; p2 listede ve konumlu (tikli pin).
+const LISTEDE_P2 = [{ place_id: 'p2', ad: null, lat: 40.61, lng: 31.28, primary_type: null }];
 
 function kur(ek: Partial<Parameters<typeof HaritaListe>[0]> = {}) {
   const onDegistir = jest.fn();
@@ -78,7 +80,7 @@ afterEach(() => {
 
 describe('#920 Harita v33', () => {
   it('KK1–KK2 → #964 KK3: bölge hapları yüzer; sayfa kısa açılır, başlık "Bolu\'da 1 öneri" + #1065 KK2 "Listendekiler haritada ✓ ile" ("Listende N ›" yok)', () => {
-    kur();
+    kur({ listedekiler: LISTEDE_P2 });
     expect(screen.getByTestId('bolge-tum').props.accessibilityState).toEqual({ selected: true });
     // p2 listede: önerilerde yok (#964 KK4).
     expect(screen.getByText("Bolu'da 1 öneri")).toBeTruthy();
@@ -97,8 +99,28 @@ describe('#920 Harita v33', () => {
   });
 
   it('#964 KK3: listeBos prop\'u listede yer olmadığını söylerse yazmaz; listede yer varsa (yerlerde olmasa da) yazar', () => {
-    kur({ listede: () => false, listeBos: false });
+    kur({ listede: () => false, listeBos: false, listedekiler: [{ place_id: 'g-disari', ad: null, lat: 40.7, lng: 31.5, primary_type: 'museum' }] });
     expect(screen.getByTestId('v37-gizli')).toBeTruthy();
+  });
+
+  it('#1125 KK2: listede yer olsa da haritada tik yoksa yazmaz — listedekiler verilmemiş, konumsuz ya da seçili sekmede değil', () => {
+    // Tikli pin hiç çizilmiyor (listedekiler yok): yazı da ekran okuyucu metni de yok.
+    kur();
+    expect(mockHarita.son.pinler?.some((x) => (x as { v40Bicim?: string }).v40Bicim === 'listende')).toBe(false);
+    expect(screen.queryByTestId('v37-gizli')).toBeNull();
+    expect(tutamak().props.accessibilityLabel).toBe("Bolu'da 1 öneri, liste");
+    screen.unmount();
+    // Listedeki yer konumsuz: pin çizilmez, yazı çıkmaz.
+    kur({ listedekiler: [{ place_id: 'p2', ad: null, lat: null, lng: null, primary_type: null }] });
+    expect(screen.queryByTestId('v37-gizli')).toBeNull();
+    screen.unmount();
+    // Seçili "Yemek" sekmesinde müze tiki çizilmez: yazı çıkmaz; "Müze" sekmesinde çıkar.
+    const muze = [{ place_id: 'g-muze', ad: null, lat: 40.7, lng: 31.5, primary_type: 'museum' }];
+    kur({ listedekiler: muze, kategori: 'yemek' as never });
+    expect(screen.queryByTestId('v37-gizli')).toBeNull();
+    screen.unmount();
+    kur({ listedekiler: muze, kategori: 'muze' as never });
+    expect(screen.getByTestId('v37-gizli')).toHaveTextContent(t('kesfet.v37.listendekilerHaritada'));
   });
 
   it('#964 KK8 · gün bağlamı (#598): listedekiler görünür kalırsa "Eklendi" satırı olur, başlık sayısına girmez, "Listendekiler haritada ✓ ile" yazmaz', () => {
@@ -110,7 +132,7 @@ describe('#920 Harita v33', () => {
   });
 
   it('#1123 inceleme 1: dar ekranda (360 pt) başlıktaki sayı kesilmez; bilgi yazısı küçülür, sağa hizalı en çok 2 satıra iner', () => {
-    kur({ ilAdi: 'Eskişehir' });
+    kur({ ilAdi: 'Eskişehir', listedekiler: LISTEDE_P2 });
     // Yerleşim ölçülemez; sözleşme stil üzerinden sınanır: başlık küçülmez, küçülen bilgi yazısıdır.
     const baslik = screen.getByText("Eskişehir'de 1 öneri");
     const b = StyleSheet.flatten(baslik.props.style) as { flexShrink?: number };
@@ -130,7 +152,7 @@ describe('#920 Harita v33', () => {
   });
 
   it('KK3 · KK9: başlığa dokunma kısa → yarım → tam; ekran okuyucu "Liste, yarım açık, açmak için iki kez dokun"', () => {
-    kur();
+    kur({ listedekiler: LISTEDE_P2 });
     fireEvent.press(tutamak());
     // Başlık ve sağdaki bilgi de okunur (#964; #1065 KK9: simge yerine "tikle işaretli"): "Bolu'da 1 öneri, Listendekiler
     // haritada tikle işaretli, liste, yarım açık, …".
