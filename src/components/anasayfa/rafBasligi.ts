@@ -12,6 +12,8 @@ export const RAF_BASLIK_BOYUT = 16;
 export const RAF_BASLIK_KUCUK = 14;
 const SATIR_ORANI = 19 / 16;
 const UC_NOKTA = '…';
+/** #1487: "…"dan önce kesilen metnin sonundan atılan noktalama (ve önündeki boşluk). */
+const KESIM_SONU_NOKTALAMA = /[\s:,;—–]+$/u;
 /**
  * #1465: başlığın en çok büyüdüğü sistem yazı çarpanı, en geniş durumda. Başlık başına sınır `rafBasligiYaziCarpani`'dır:
  * en uzun kelime 14 pt'de satıra sığdığı sürece büyür. İçerik koruması testi `icerik/geziler`deki bütün gezi başlıklarını
@@ -70,14 +72,17 @@ export function rafBasligiDuzeni(baslik: string, fontScale = 1): RafBasligiDuzen
   const boyut = RAF_BASLIK_KUCUK;
   if (sigar(kelimeler, boyut)) return duzen(baslik, boyut, pt(boyut));
 
-  // Kelime sınırında kes: sığan en uzun baş kısım + "…".
+  // Kelime sınırında kes: sığan en uzun baş kısım + "…". #1487: "…"dan önce sondaki `: , ; — –` (ve önündeki boşluk)
+  // atılır ("gün:…" değil "gün…"); ölçü atılmış hâliyle yapılır. Atınca bir şey kalmıyorsa o kesim denenmez.
   for (let n = kelimeler.length - 1; n > 0; n--) {
-    const bas = kelimeler.slice(0, n);
-    bas[n - 1] += UC_NOKTA;
-    if (sigar(bas, boyut)) return duzen(bas.join(BOSLUK), boyut, pt(boyut));
+    const bas = kelimeler.slice(0, n).join(BOSLUK).replace(KESIM_SONU_NOKTALAMA, '');
+    if (!bas) continue;
+    const kesik = bas + UC_NOKTA;
+    if (sigar(kesik.split(BOSLUK), boyut)) return duzen(kesik, boyut, pt(boyut));
   }
 
-  // İlk kelime tek başına sığmıyor: kelime sınırı yok, sığan harflerde "…".
+  // Kelime sınırında kesim yok: ilk kelime tek başına satırdan geniş ya da (#1487 KK3) tek başına sığıyor ama "…" ile
+  // sığmıyor. İkinci durumda da harf yedeğine düşülür ("Çatalhöyük'te…"): gerçek başlıklarda yok, bilerek değiştirilmedi.
   const harfler = Array.from(kelimeler[0] ?? '');
   while (harfler.length > 1 && ekstraGenislik(harfler.join('') + UC_NOKTA, pt(boyut)) > RAF_BASLIK_ALANI) harfler.pop();
   return duzen(harfler.join('') + UC_NOKTA, boyut, pt(boyut));
