@@ -40,22 +40,23 @@ describe('#1448 web Maps JS ön yüklemesi', () => {
     expect(on.toJSON()).toBeNull();
     render(<Harita merkez={{ lat: 40.7, lng: 31.6 }} zoom={13} stil="haritadan" />);
     expect(mockYukleyiciler).toHaveLength(2);
-    expect(mockYukleyiciler[0]).toEqual({ apiKey: 'test-anahtari', language: 'tr' });
-    expect(mockYukleyiciler[0]).toEqual(mockYukleyiciler[1]);
+    // #1466 KK1: ön yükleme ek olarak hatasını bildirir (`onError`, yükleme ayarı değil).
+    expect(mockYukleyiciler[0]).toEqual({ apiKey: 'test-anahtari', language: 'tr', onError: expect.any(Function) });
+    expect(mockYukleyiciler[1]).toEqual({ apiKey: 'test-anahtari', language: 'tr' });
   });
 });
 
 // #1448 KK1 · KK4: test kullanıcısının "Kur" adımı zemin karolarının yüklendiği anı (`tilesloaded`) bu işaretten okur.
 describe('#1448 web haritasının zemin işareti', () => {
   it('tilesloaded sayıyı artırır ve anı yazar; ad e2e yardımcısıyla aynı', () => {
-    const w = window as unknown as Record<string, { sayi: number; son: number } | undefined>;
+    const w = window as unknown as Record<string, { sayi: number; ilk: number | null; son: number } | undefined>;
     delete w[ZEMIN_ISARETI];
     render(<Harita merkez={{ lat: 40.7, lng: 31.6 }} zoom={13} stil="haritadan" />);
     const p = mockHaritalar[mockHaritalar.length - 1];
     p.onTilesLoaded?.();
     expect(w[ZEMIN_ISARETI]?.sayi).toBe(1);
     p.onTilesLoaded?.();
-    expect(w[ZEMIN_ISARETI]).toEqual({ sayi: 2, son: expect.any(Number) });
+    expect(w[ZEMIN_ISARETI]).toEqual({ sayi: 2, ilk: expect.any(Number), son: expect.any(Number) });
     // e2e/test-kullanicisi/yardimcilar.mjs aynı adı okur (Jest .mjs yüklemez; metinden).
     const yardimci = readFileSync(path.join(__dirname, '../../../../e2e/test-kullanicisi/yardimcilar.mjs'), 'utf8');
     expect(yardimci).toContain(`export const ZEMIN_ISARETI = '${ZEMIN_ISARETI}';`);

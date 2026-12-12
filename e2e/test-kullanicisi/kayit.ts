@@ -7,7 +7,7 @@
 // - #1375 KK1: sonucu iki aşamalı adımda `tamam_ms` yerine ara süreler (`AraSure`): gün haritasında `harita_ms` (harita hazır,
 //   ilk pin görünür) ve `bacak_ms` (`route-legs` cevabı geldi, "hesaplanıyor…" kalktı). İkisi de dokunuştan ölçülür; gelmeyen
 //   aşama boş kalır (süre uydurulmaz). Bu adımda `tamam_ms` boştur.
-// - #1448 KK1 · KK4: "Kur" adımında `zemin_ms` (başlık göründükten haritanın `tilesloaded` olayına kadar, `zeminBekle`) ve
+// - #1448 KK1 · KK4: "Kur" adımında `zemin_ms` (başlık göründükten haritanın ilk `tilesloaded` olayına kadar, #1466 KK3; `zeminBekle`) ve
 //   `zemin` (`zamaninda` / `gec`). Görüntü zeminden sonra ya da en çok 1,5 sn beklendikten sonra alınır; zemin geç gelirse süre
 //   görüntüden sonra (en çok 10 sn'ye kadar) yine yazılır, gelmezse boş kalır.
 //
@@ -266,7 +266,10 @@ export class Kayit {
             if (performance.now() < bitis) requestAnimationFrame(bak);
           };
           requestAnimationFrame(bak);
-          return (w[ad] as { sayi: number } | undefined)?.sayi ?? 0;
+          // #1466 KK3: ilk an dokunuştan sonraki ilk `tilesloaded`ın anı olsun; önceki haritaların ilk anı sıfırlanır.
+          const isaret = w[ad] as { sayi: number; ilk: number | null } | undefined;
+          if (isaret) isaret.ilk = null;
+          return isaret?.sayi ?? 0;
         },
         [ZEMIN_ISARETI, baslikMetni] as const,
       )
@@ -281,7 +284,7 @@ export class Kayit {
   async zeminBekle(once: number, sinirMs = ZEMIN_SINIRI_MS): Promise<void> {
     const a = this.gecerli;
     if (!a) return;
-    type Hal = { baslik: number | null; isaret: { sayi: number; son: number } | null; simdi: number };
+    type Hal = { baslik: number | null; isaret: { sayi: number; ilk: number | null; son: number } | null; simdi: number };
     const oku = () =>
       this.page
         .evaluate((ad) => {
