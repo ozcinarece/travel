@@ -12,15 +12,27 @@ import { GunHapiIcerigi } from './GunHapi';
 import { hapCapasi, hapYerlesimi, noktaEkranX } from './hap';
 import { webMapId } from './haritaStili';
 import { dokunusuIletir } from './isaretciler';
+import { MAPS_JS_ANAHTARI, MAPS_JS_DILI } from './mapsJs';
 import { isaretciOpakligi, PinIcerigi } from './PinIcerigi';
 import { bacakEtiketPinleri } from './rota';
 import { pinErisimEtiketi } from '@/features/yerler/yerEkleV18';
 import { altSigdirmaPayi, EN_AZ_SIGDIRMA_ALANI, yanPaylari } from './cekirdek/kamera';
 import type { HaritaBolgesi, HaritaCizgisi, HaritaOdagi, HaritaPini, HaritaProps, HaritaSigdirma } from './tipler';
 
-const anahtar = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY;
+// #1448: yükleme ayarı sihirbazın ön yüklemesiyle ortak (`mapsJs`); aynı ayar → tek Maps JS yüklemesi.
+const anahtar = MAPS_JS_ANAHTARI;
 /** #1057 ek Karar 3: web haritası kesirli zoomla (native gibi); animasyonsuz sığdırma (`sigdirmaKamerasi`) da yuvarlamaz. */
 const KESIRLI_ZOOM = true;
+
+/**
+ * #1448 KK1 · KK4: haritanın zemin karoları yüklendi (`tilesloaded`). Yalnız gözlem işareti, görünür değişiklik yok: test
+ * kullanıcısının "Kur" adımı (e2e/test-kullanicisi/kayit.ts `zeminBekle`) sayıyı ve son anı (`performance.now()`) okur.
+ */
+export const ZEMIN_ISARETI = '__haritaZemin';
+export function zeminIsaretle() {
+  const w = window as unknown as Record<string, { sayi: number; son: number } | undefined>;
+  w[ZEMIN_ISARETI] = { sayi: (w[ZEMIN_ISARETI]?.sayi ?? 0) + 1, son: performance.now() };
+}
 
 /** #1039 KK5 · #1061 KK4: harita gösterilemezse (anahtar yok, Maps JS yüklenemedi ya da yetki hatası) aynı kullanıcı metni. */
 function YuklenemediKutusu() {
@@ -354,7 +366,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
   if (!anahtar) return <YuklenemediKutusu />;
 
   return (
-    <APIProvider apiKey={anahtar} language="tr">
+    <APIProvider apiKey={anahtar} language={MAPS_JS_DILI}>
       <YuklemeKapisi>
         <View testID="harita-kap" style={{ width: '100%', height: '100%' }} onLayout={(e) => setKapGenisligi(Math.round(e.nativeEvent.layout.width))}>
           <Map
@@ -375,6 +387,7 @@ export function Harita({ merkez, zoom = 14, pinler = [], daireler = [], cizgiler
             // native ile aynı ölçekte (Bolu açılışı 7 değil ~7,9: tek "Merkez · 46" hapı yerine native'deki pinler ve haplar).
             isFractionalZoomEnabled={KESIRLI_ZOOM}
             gestureHandling="greedy"
+            onTilesLoaded={zeminIsaretle}
             onClick={(e) => {
               // #909 KK1 · KK6: Google yerine (POI) tıklama — yalnız `placeId` iletilir; Google'ın kendi bilgi penceresi açılmaz.
               const placeId = onYerBas ? e.detail.placeId : null;

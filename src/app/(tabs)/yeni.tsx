@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, BackHandler, Linking, StyleSheet, Text, View 
 
 import { KimlerleSatiri } from '@/components/geziKur/BunuSecCekmecesi';
 import { GeziKurEkrani, type KendiRotaGirisi } from '@/components/geziKur/GeziKurEkrani';
+import { HaritaOnYukleme } from '@/components/harita/haritaOnYukleme';
 import { MekanPaneli } from '@/components/mekan/MekanPaneli';
 import { AdimIlOnerileri } from '@/components/sihirbaz/AdimIlOnerileri';
 import { AdimKabugu } from '@/components/sihirbaz/AdimKabugu';
@@ -595,6 +596,9 @@ export function Sihirbaz({ giris, onCik }: { giris: SihirbazGirisi; /** #574: 1.
           // #648 KK2: "bugün" seyahatin, seyahat yokken seçilen şehrin diliminde.
           tz={seyahat.data?.tz ?? sehir?.tz}
         />
+        {/* #1448: "Devam"la seyahat kurulurken web'de Maps JS yüklenmeye başlar (sonraki adım haritalı); harita açılınca zemin
+            yalnız karoları bekler. Görünür bir şey çizmez; native'de ve anahtarsız web'de boş. */}
+        {kuruluyor ? <HaritaOnYukleme /> : null}
       </AdimKabugu>
     );
   }

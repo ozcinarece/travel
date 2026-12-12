@@ -219,3 +219,22 @@ export function tumIlKaniti({ hapMetni, sablon, il, satirlar, ilceler, enAzYer =
   const sorun = [sayi < enAzYer ? `${enAzYer} yerden az` : null, ilce < enAzIlce ? `${enAzIlce} ilçeden az` : null].filter(Boolean);
   return { tamam: sorun.length === 0, metin: sorun.length ? `KK4: ${sorun.join(', ')} · ${ozet}` : ozet, sayi, ilce };
 }
+
+/** #1448: haritanın zemin işaretinin `window` adı; `src/components/harita/Harita.web.tsx` `ZEMIN_ISARETI` ile aynı. */
+export const ZEMIN_ISARETI = '__haritaZemin';
+
+/** #1448 KK1: "Kur" adımında haritanın zemini (tilesloaded) başlık göründükten en çok bu kadar sonra gelmeli. */
+export const ZEMIN_SINIRI_MS = 1500;
+
+/**
+ * #1448 KK1 · KK4: haritanın zemin işaretinden (`Harita.web.tsx` `zeminIsaretle`: `{ sayi, son }`, sayfa saati) adımın zemin
+ * süresi. `once`: dokunuştan önceki işaret sayısı; `baslik`: başlığın göründüğü an (sayfa saati, `performance.now()`).
+ * Dokunuştan sonra yeni işaret yoksa süre yok. Başlıktan önce gelen zemin 0 ms. Süre sınırı aşarsa `gec`.
+ * @param {{ once: number; baslik: number; isaret: { sayi: number; son: number } | null | undefined; sinirMs?: number }} o
+ * @returns {{ zemin_ms: number | null; zemin: 'zamaninda' | 'gec' }}
+ */
+export function zeminSonucu({ once, baslik, isaret, sinirMs = ZEMIN_SINIRI_MS }) {
+  if (!isaret || isaret.sayi <= once) return { zemin_ms: null, zemin: 'gec' };
+  const zemin_ms = Math.max(0, Math.round(isaret.son - baslik));
+  return { zemin_ms, zemin: zemin_ms <= sinirMs ? 'zamaninda' : 'gec' };
+}
