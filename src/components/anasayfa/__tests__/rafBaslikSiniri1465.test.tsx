@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { StyleSheet } from 'react-native';
 
-import { ekstraGenislik } from '@/components/anasayfa/figtreeEkstraGenislik';
+import { ekstraGenislik } from '@/lib/figtreeEkstraGenislik';
 import {
   RAF_BASLIK_ALANI,
   RAF_BASLIK_EN_BUYUK_CARPAN,

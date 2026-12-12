@@ -3,10 +3,10 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { render } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { ekstraGenislik } from '@/components/anasayfa/figtreeEkstraGenislik';
 import { RAF_BASLIK_ALANI, rafBasligiDuzeni, rafBasligiYaziCarpani } from '@/components/anasayfa/rafBasligi';
 import { RafV9 } from '@/components/anasayfa/RafV9';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
+import { ekstraGenislik } from '@/lib/figtreeEkstraGenislik';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));

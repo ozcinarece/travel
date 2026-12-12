@@ -56,6 +56,47 @@ describe('#1285 KK5b: bölge adının çakışma kutusu ölçülen genişlikle',
   });
 });
 
+// #1469 KK2: bölge adının `Text`'i sistem yazı büyütmesiyle (`fontScale`) büyür (`maxFontSizeMultiplier` yok); kutu da büyür.
+describe('#1469 KK2: büyük yazıda bölge adının çakışma kutusu çizimle aynı', () => {
+  /** `fontScale`'de çizilen kutu: punto, harf aralığı ve satır yüksekliği aynı çarpanla büyür. */
+  const buyukCizim = (ad: string, x: number, y: number, f: number): Kutu => ({ x1: x - (cizilen(ad) * f) / 2, y1: y - (V40.bolgeAdiSatir * f) / 2, x2: x + (cizilen(ad) * f) / 2, y2: y + (V40.bolgeAdiSatir * f) / 2 });
+
+  it('fontScale 1,3\'te genişlik 1,0\'dakinin 1,3 katı (±1 pt) ve çizilen genişliği kapsar; varsayılan 1', () => {
+    for (const ad of Object.keys(FONT_BIRIMI)) {
+      const bir = v40BolgeAdGenisligi(ad, 1);
+      const buyuk = v40BolgeAdGenisligi(ad, 1.3);
+      expect(Math.abs(buyuk - bir * 1.3)).toBeLessThanOrEqual(1);
+      expect(buyuk).toBeGreaterThanOrEqual(cizilen(ad) * 1.3);
+      expect(buyuk - cizilen(ad) * 1.3).toBeLessThan(1);
+      expect(v40BolgeAdGenisligi(ad)).toBe(bir);
+    }
+    expect(v40BolgeAdGenisligi('', 1.3)).toBe(0);
+  });
+
+  it('gövde kutusu fontScale ile büyür, ortası aynı; bölge adı olmayan gövde büyümez', () => {
+    const k = v40GovdeKutusu(bolgeAdi('YEDİGÖLLER', pt(0)), 100, 50, 1.3);
+    expect(k.x2 - k.x1).toBe(v40BolgeAdGenisligi('YEDİGÖLLER', 1.3));
+    expect(k.y2 - k.y1).toBeCloseTo(V40.bolgeAdiSatir * 1.3);
+    expect([(k.x1 + k.x2) / 2, (k.y1 + k.y2) / 2]).toEqual([100, 50]);
+    expect(v40GovdeKutusu({ v40Bicim: 'nokta' }, 100, 50, 1.3)).toEqual(v40GovdeKutusu({ v40Bicim: 'nokta' }, 100, 50));
+  });
+
+  it('1,0\'da yan yana sığan iki ad 1,3\'te üst üste binmez (yerleşim fontScale\'i kullanır)', () => {
+    // MUDURNU ile GÖYNÜK merkezleri 70 pt arada: 1,0'da (72 + 62) / 2 = 67 sığar; 1,3'te (94 + 80) / 2 = 87 binerdi.
+    const pinler = [bolgeAdi('MUDURNU', pt(0)), bolgeAdi('GÖYNÜK', pt(70))];
+    const yer = (p: HaritaPini) => ({ x: p.konum.lng * OLCEK, y: -p.konum.lat * OLCEK });
+    const cizimler = (f: number) =>
+      v40Yerlesim({ pinler, olcek: OLCEK, uzak: true, fontScale: f }).map((p) => buyukCizim(p.hapMetin!, yer(p).x, yer(p).y, f));
+    const bir = cizimler(1);
+    expect(bir).toHaveLength(2);
+    expect(cakisir(bir[0], bir[1])).toBe(false);
+    const buyuk = cizimler(1.3);
+    buyuk.forEach((a, i) => buyuk.slice(i + 1).forEach((b) => expect(cakisir(a, b)).toBe(false)));
+    // Aynı yerleşim 1,0'ın kutusuyla yapılsaydı büyük yazılar binerdi (test gerçekten büyümeyi sınıyor).
+    expect(cakisir(buyukCizim('MUDURNU', 0, 0, 1.3), buyukCizim('GÖYNÜK', 70, 0, 1.3))).toBe(true);
+  });
+});
+
 describe.each([360, 390])('#1285 KK5a: %i dp, uzak zoom (Bolu)', (en) => {
   // Kanvas `Harita_v40_Uzak` dizilişi: altı bölge ekrana yayılmış, kenarlardan 16 pt içeride.
   const bolgeler = [
@@ -102,6 +143,8 @@ describe.each([360, 390])('#1285 KK5a: %i dp, uzak zoom (Bolu)', (en) => {
       expect(stil.width).toBeUndefined();
       expect(stil.maxWidth).toBeUndefined();
       expect(stil.minWidth).toBe(v40BolgeAdGenisligi(ad));
+      // #1469 KK1: web'e özgü tek satır stili native'de yok.
+      expect(stil).not.toHaveProperty('whiteSpace');
       expect(stil.minWidth as number).toBeGreaterThanOrEqual(cizilen(ad));
       expect(stil.minWidth as number).toBeLessThanOrEqual(en - 32);
       // Görünen stil değişmedi: 13/800, aralık 0,78, ortalı.

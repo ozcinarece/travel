@@ -1,4 +1,4 @@
-import { ekstraGenislik } from '@/components/anasayfa/figtreeEkstraGenislik';
+import { ekstraGenislik } from '@/lib/figtreeEkstraGenislik';
 
 import type { HaritaBolgesi, HaritaPini, Konum } from './tipler';
 
@@ -746,18 +746,25 @@ export function v40DamlaAdGenisligi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad
  * tablosu (fontun `hmtx`'i) + her harfin ardındaki aralık (iOS, Android ve web aralığı son harften sonra da ekler). Kerning
  * eklenmez; bu adlarda kerning yalnız daraltır, ölçü sığmayacak tarafta yanılmaz. Hem çakışma kutusu hem de çizilen yazının en
  * küçük genişliği bu değer: ad kesilmez, kutu çizimle aynı.
+ * #1469 KK2: bölge adının `Text`'i sistem yazı büyütmesiyle sınırsız büyür (`allowFontScaling` açık, `maxFontSizeMultiplier`
+ * yok; punto, harf aralığı ve satır yüksekliği aynı çarpanla). Çakışma kutusu da `fontScale` ile büyür (#1462'deki gibi); web'de
+ * `fontScale` 1. Çizilen yazının en küçük genişliği (`minWidth`) 1'deki ölçü kalır: büyüyen yazı kendi genişliğini alır.
  */
-export function v40BolgeAdGenisligi(ad: string): number {
+export function v40BolgeAdGenisligi(ad: string, fontScale = 1): number {
   if (!ad) return 0;
-  return Math.ceil(ekstraGenislik(ad, V40.bolgeAdiPunto) + Array.from(ad).length * V40.bolgeAdiAralik);
+  return Math.ceil((ekstraGenislik(ad, V40.bolgeAdiPunto) + Array.from(ad).length * V40.bolgeAdiAralik) * fontScale);
 }
 
-/** v40 pininin gövde kutusu (adsız), konumun ekran noktasına göre. Damlada baş + gövde ucun üstünde. */
-export function v40GovdeKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMetin'>, cx: number, cy: number): { x1: number; y1: number; x2: number; y2: number } {
+/**
+ * v40 pininin gövde kutusu (adsız), konumun ekran noktasına göre. Damlada baş + gövde ucun üstünde. #1469 KK2: bölge adının
+ * kutusu sistem yazı büyütmesiyle (`fontScale`) büyür; diğer gövdeler (daire, nokta, damla) yazı değil, büyümez.
+ */
+export function v40GovdeKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapMetin'>, cx: number, cy: number, fontScale = 1): { x1: number; y1: number; x2: number; y2: number } {
   if (p.secili) return { x1: cx - V40.damla.en / 2, y1: cy - V40.damla.boy, x2: cx + V40.damla.en / 2, y2: cy };
   if (p.v40Bicim === 'bolgeAdi') {
-    const en = v40BolgeAdGenisligi(p.hapMetin ?? '');
-    return { x1: cx - en / 2, y1: cy - V40.bolgeAdiSatir / 2, x2: cx + en / 2, y2: cy + V40.bolgeAdiSatir / 2 };
+    const en = v40BolgeAdGenisligi(p.hapMetin ?? '', fontScale);
+    const boy = V40.bolgeAdiSatir * fontScale;
+    return { x1: cx - en / 2, y1: cy - boy / 2, x2: cx + en / 2, y2: cy + boy / 2 };
   }
   const r = v40Yaricap(p);
   return { x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r };

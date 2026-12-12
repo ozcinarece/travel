@@ -3,6 +3,8 @@
 // koyar; sabit `width` ile birlikte "MUDUR…" çıkıyordu (test kullanıcısı koşu 26–28, 390×844). Burada yazı 360 ve 390 px
 // genişliğinde bir harita alanında, web haritasının işaretçi içeriği gibi kendi başına çizilir. Native karşılığı
 // `bolgeAdiTam1285.test.tsx`.
+// #1469 KK1: `numberOfLines` olmadan da tek satır: iki kelimeli ad ("KARA GÖL") kırılmaz — yazıda ve hale kopyasında
+// `white-space: nowrap`, `overflow: visible`; `hidden`, "…" ve sabit `width` yok.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -16,7 +18,7 @@ const { createRoot } = jest.requireActual<{ createRoot: (el: Element) => Kok }>(
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Figtree 800 ilerleme genişliği toplamı (1000 birim em; fontun `hmtx`'inden, fontTools) — testin bağımsız kaynağı. */
-const FONT_BIRIMI: Record<string, number> = { 'YEDİGÖLLER': 6113, MUDURNU: 5101 };
+const FONT_BIRIMI: Record<string, number> = { 'YEDİGÖLLER': 6113, MUDURNU: 5101, 'KARA GÖL': 5116 };
 const cizilen = (ad: string) => (FONT_BIRIMI[ad] * 13) / 1000 + Array.from(ad).length * 0.78;
 
 let kok: Kok | null = null;
@@ -46,7 +48,7 @@ function ciz(ad: string, en: number) {
 }
 
 describe.each([360, 390])('#1285 KK5c web: %i px', (en) => {
-  it.each(['YEDİGÖLLER', 'MUDURNU'])('%s tam görünür: kesme yok, genişlik en az ölçülen', (ad) => {
+  it.each(['YEDİGÖLLER', 'MUDURNU', 'KARA GÖL'])('%s tam görünür, tek satır: kesme yok, genişlik en az ölçülen', (ad) => {
     const dom = ciz(ad, en);
     const metinler = [dom.querySelector<HTMLElement>('[data-testid="v40-bolge-adi"]'), ...Array.from(dom.querySelectorAll<HTMLElement>('[data-testid="v40-bolge-adi-hale"]'))];
     expect(metinler).toHaveLength(2);
@@ -56,7 +58,10 @@ describe.each([360, 390])('#1285 KK5c web: %i px', (en) => {
       const s = window.getComputedStyle(m!);
       expect(s.textOverflow).not.toBe('ellipsis');
       expect(s.overflow).not.toBe('hidden');
-      expect(s.whiteSpace).not.toBe('nowrap');
+      // react-native-web `overflow`'u iki eksene açar.
+      expect([s.overflowX, s.overflowY]).toEqual(['visible', 'visible']);
+      // #1469 KK1: satır kırılmaz (react-native-web'in `numberOfLines` olmadan verdiği `pre-wrap` yerine).
+      expect(s.whiteSpace).toBe('nowrap');
       expect(s.getPropertyValue('-webkit-line-clamp')).toBe('');
       // Sabit genişlik yok; en küçük genişlik ölçülen genişlik (çizilen yazıyı kapsar, satır kırılmaz).
       expect(m!.style.width).toBe('');
