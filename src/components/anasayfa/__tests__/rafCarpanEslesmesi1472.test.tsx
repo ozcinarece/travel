@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { StyleSheet } from 'react-native';
 
-import { ekstraGenislik } from '@/components/anasayfa/figtreeEkstraGenislik';
+import { ekstraGenislik } from '@/lib/figtreeEkstraGenislik';
 import { RAF_BASLIK_ALANI, rafBasligiDuzeni, rafBasligiYaziCarpani } from '@/components/anasayfa/rafBasligi';
 import { RafV9 } from '@/components/anasayfa/RafV9';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
