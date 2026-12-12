@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { BackHandler, Modal, Platform, ScrollView, StyleSheet } from 'react-native';
 import type { ReactNode } from 'react';
 
+import { GunBasligi } from '@/components/program/GunBasligi';
 import { gunEtiketi } from '@/features/gezi/geziOzeti';
 import { gunBasligiV13 } from '@/features/plan/genelBakis';
 import { GUN_GERI_AL_MS, gunMenusuBasligi } from '@/features/plan/gunMenusu';
@@ -18,6 +19,7 @@ import { hafifOnbellek } from '@/features/yerler/api';
 import { tarihAraligi, tarihEkle } from '@/lib/takvim';
 import { yerelTarih } from '@/lib/zaman';
 import { gunRengi } from '@/theme';
+import { LISTE_BASLIK_DUZENI } from '@/testYardim/gunBasligiDuzeni';
 import { sahte, sahteSifirla, type Tablolar } from '@/testYardim/sahteSupabase';
 
 import ProgramEkrani from '../../../app/seyahat/[id]/(sekmeler)/program';
@@ -389,6 +391,47 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     await ekraniOlc(getByLabelText, UNSAFE_root);
     await waitFor(() => getByText(t('program.liste.haritayaDon')));
     expect(getByLabelText(t('planV13.durakEkleEtiket'))).toBeTruthy();
+    await sakinles(qc);
+  });
+
+  it('#1463 KK4 (#1439): gün başlığı satırı `gunBasligi1439` testinin sütun hesabındaki ölçülerle çizilir; alt satır adayları', async () => {
+    const bas = tarihEkle(yerelTarih(new Date(), IST), 12);
+    sahteSifirla(fikstur(bas), { 'ChIJ-db-1': { ad: 'Eti Arkeoloji Müzesi', kategori: 'museum' } });
+    const { getByText, getByLabelText, qc, UNSAFE_root, UNSAFE_getByType } = ciz();
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    await sakinles(qc);
+    fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 2, date: tarihEkle(bas, 1) })}, 1 durak`)));
+    await ekraniOlc(getByLabelText, UNSAFE_root);
+    await waitFor(() => getByText(t('program.liste.haritayaDon')));
+    const d = LISTE_BASLIK_DUZENI;
+    const duz = (n: { props: { style?: unknown } }): Record<string, unknown> => StyleSheet.flatten(n.props.style as never) ?? {};
+    const baslik = UNSAFE_getByType(GunBasligi);
+    // Satır: GunBasligi'nin ebeveyni; sırayla gün karesi · başlık sütunu · ⋯ · "Haritaya dön" kabı, aralarında gap.
+    const satir = baslik.parent!;
+    expect(duz(satir)).toMatchObject({ flexDirection: 'row', gap: d.bosluk });
+    const kardesler = satir.children.filter((c): c is typeof baslik => typeof c !== 'string');
+    expect(kardesler).toHaveLength(4);
+    expect(kardesler[1]).toBe(baslik);
+    expect(duz(kardesler[0])).toMatchObject({ width: d.gunKare });
+    expect(duz(kardesler[2])).toMatchObject({ width: d.ikonDugme });
+    expect(within(kardesler[3]).getByText(t('program.liste.haritayaDon'))).toBeTruthy();
+    // "Haritaya dön" hapı: yatay iç boşluk ve metin stili.
+    const hapMetin = within(kardesler[3]).getByText(t('program.liste.haritayaDon'));
+    expect(duz(hapMetin)).toMatchObject(d.hapMetin);
+    // Metnin üstündeki ilk yatay boşluklu düğüm hap (kabın içinde), satırın üstündeki ilki şerit.
+    const ilkBosluklu = (n: typeof baslik | null, dur: typeof baslik | null) => {
+      for (let x = n; x && x !== dur; x = x.parent) if (duz(x).paddingHorizontal !== undefined) return x;
+      return null;
+    };
+    expect(duz(ilkBosluklu(hapMetin, kardesler[3])!)).toMatchObject({ paddingHorizontal: d.hapYatay });
+    // Şerit: satırın sarmalayıcısı yatayda 16 boşluk bırakır.
+    expect(duz(ilkBosluklu(satir.parent, null)!)).toMatchObject({ paddingHorizontal: d.seritYatay });
+    // Alt satır adayları uzundan kısaya, saat aralığı en sonda.
+    const ozetler = baslik.props.ozetler as string[];
+    expect(ozetler).toHaveLength(3);
+    expect(ozetler[2]).toMatch(/^\d{2}:\d{2} – \d{2}:\d{2}$/);
+    expect(ozetler[1]).toBe(`${ozetler[2]} · 1 durak`);
+    expect(ozetler[0].startsWith(`${ozetler[1]} · `)).toBe(true);
     await sakinles(qc);
   });
 
