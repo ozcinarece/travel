@@ -3,7 +3,7 @@
 // - Bir kelime sığmıyorsa yazı bir kez 14 pt'ye iner; satır yüksekliği oranı (19/16) korunur (KK2).
 // - 14 pt'de de sığmayan kelime varsa başlık ondan önceki kelime sınırında "…" ile biter (KK2).
 // Ölçü fontun harf genişlik tablosundan; iOS, Android ve web'de aynı sonuç (KK1). Sistem yazı büyütmesi (`fontScale`)
-// ölçüye girer: büyük yazıda da kelime bölünmez.
+// ölçüye girer ama `RAF_BASLIK_YAZI_CARPANI`'nda durur; başlık `Text`'i de aynı sınırla büyür (#1462 Ürün kararı a).
 import { ekstraGenislik } from './figtreeEkstraGenislik';
 
 /** 150 pt kart − 2 × 12 pt iç boşluk. */
@@ -12,6 +12,11 @@ export const RAF_BASLIK_BOYUT = 16;
 export const RAF_BASLIK_KUCUK = 14;
 const SATIR_ORANI = 19 / 16;
 const UC_NOKTA = '…';
+/**
+ * Başlığın en çok büyüdüğü sistem yazı çarpanı. İçerikteki gerçek başlıkların (`icerik/geziler`deki 106 farklı `baslik`:
+ * 46 gezi başlığı ve gün başlıkları) hiçbirinin "…" ile kesilmediği en büyük değer: 1,14'te "Odunpazarı'ndan" 14 pt'de de satıra sığmıyor.
+ */
+export const RAF_BASLIK_YAZI_CARPANI = 1.13;
 
 export type RafBasligiDuzeni = { metin: string; boyut: number; satirYuksekligi: number };
 
@@ -21,7 +26,8 @@ function duzen(metin: string, boyut: number): RafBasligiDuzeni {
 }
 
 export function rafBasligiDuzeni(baslik: string, fontScale = 1): RafBasligiDuzeni {
-  const sigar = (kelime: string, boyut: number) => ekstraGenislik(kelime, boyut * fontScale) <= RAF_BASLIK_ALANI;
+  const olcek = Math.min(fontScale, RAF_BASLIK_YAZI_CARPANI);
+  const sigar = (kelime: string, boyut: number) => ekstraGenislik(kelime, boyut * olcek) <= RAF_BASLIK_ALANI;
   const kelimeler = baslik.trim().split(/\s+/).filter(Boolean);
   if (kelimeler.every((k) => sigar(k, RAF_BASLIK_BOYUT))) return duzen(baslik, RAF_BASLIK_BOYUT);
   const boyut = RAF_BASLIK_KUCUK;

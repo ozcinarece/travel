@@ -10,7 +10,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { Avatar } from '@/components/ui/Avatar';
-import { rafBasligiDuzeni } from '@/components/anasayfa/rafBasligi';
+import { RAF_BASLIK_YAZI_CARPANI, rafBasligiDuzeni } from '@/components/anasayfa/rafBasligi';
 import { RAF_EN_COK, type Raf as RafVerisi } from '@/features/anasayfa/raflar';
 import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
@@ -126,7 +126,12 @@ function RafKartBasligi({ baslik }: { baslik: string }) {
   const { fontScale } = useWindowDimensions();
   const d = rafBasligiDuzeni(baslik, fontScale);
   return (
-    <Text style={[s.boKartBaslik, { fontSize: d.boyut, lineHeight: d.satirYuksekligi }]} numberOfLines={3} testID="raf-kart-baslik">
+    <Text
+      style={[s.boKartBaslik, { fontSize: d.boyut, lineHeight: d.satirYuksekligi }]}
+      numberOfLines={3}
+      maxFontSizeMultiplier={RAF_BASLIK_YAZI_CARPANI}
+      testID="raf-kart-baslik"
+    >
       {d.metin}
     </Text>
   );
