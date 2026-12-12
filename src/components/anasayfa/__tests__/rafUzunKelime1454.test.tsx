@@ -4,7 +4,7 @@ import { render } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { ekstraGenislik } from '@/components/anasayfa/figtreeEkstraGenislik';
-import { RAF_BASLIK_ALANI, RAF_BASLIK_YAZI_CARPANI, rafBasligiDuzeni } from '@/components/anasayfa/rafBasligi';
+import { RAF_BASLIK_ALANI, rafBasligiDuzeni, rafBasligiYaziCarpani } from '@/components/anasayfa/rafBasligi';
 import { RafV9 } from '@/components/anasayfa/RafV9';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
 
@@ -81,16 +81,16 @@ describe('#1454 KK2 · KK3 · KK4 kart başlığı', () => {
     expect(rafBasligiDuzeni(`Ege ${SINIRDA} ${COK_UZUN}`).metin).toBe('Ege…');
   });
 
-  it('KK1: sistem yazı büyütmesi ölçüye girer, sınırda (1,13×) gerçek başlık kesilmez', () => {
+  it('KK1: sistem yazı büyütmesi ölçüye girer, sınırda (≈1,13×) gerçek başlık kesilmez', () => {
     expect(rafBasligiDuzeni("Safranbolu'nun Konakları", 1).boyut).toBe(16);
-    expect(rafBasligiDuzeni("Safranbolu'nun Konakları", RAF_BASLIK_YAZI_CARPANI).boyut).toBe(14);
-    expect(rafBasligiDuzeni(GERCEK, RAF_BASLIK_YAZI_CARPANI)).toEqual({ metin: GERCEK, boyut: 14, satirYuksekligi: 17 });
+    expect(rafBasligiDuzeni("Safranbolu'nun Konakları", 1.13).boyut).toBe(14);
+    expect(rafBasligiDuzeni(GERCEK, rafBasligiYaziCarpani(GERCEK))).toEqual({ metin: GERCEK, boyut: 14, satirYuksekligi: 17 });
   });
 
   it('#1462: sınırın üstündeki büyütmede ölçü sınırda kalır; başlık Text\'i de sınırla büyür', () => {
     for (const baslik of [GERCEK, "Safranbolu'nun Konakları", `Ege ${COK_UZUN} Sofrası`]) {
-      expect(rafBasligiDuzeni(baslik, 1.3)).toEqual(rafBasligiDuzeni(baslik, RAF_BASLIK_YAZI_CARPANI));
-      expect(rafBasligiDuzeni(baslik, 2)).toEqual(rafBasligiDuzeni(baslik, RAF_BASLIK_YAZI_CARPANI));
+      expect(rafBasligiDuzeni(baslik, 1.3)).toEqual(rafBasligiDuzeni(baslik, rafBasligiYaziCarpani(baslik)));
+      expect(rafBasligiDuzeni(baslik, 2)).toEqual(rafBasligiDuzeni(baslik, rafBasligiYaziCarpani(baslik)));
     }
     mockOlcek.deger = 1.3;
     try {
@@ -101,6 +101,6 @@ describe('#1454 KK2 · KK3 · KK4 kart başlığı', () => {
       mockOlcek.deger = 1;
     }
     const e = render(<RafV9 raf={{ id: 'r', baslik: 'Hafta sonu', tur: 'gezi', geziler: [gezi('g', GERCEK)] } as never} onKart={() => undefined} />);
-    expect(e.getByTestId('raf-kart-baslik').props.maxFontSizeMultiplier).toBe(RAF_BASLIK_YAZI_CARPANI);
+    expect(e.getByTestId('raf-kart-baslik').props.maxFontSizeMultiplier).toBe(rafBasligiYaziCarpani(GERCEK));
   });
 });
