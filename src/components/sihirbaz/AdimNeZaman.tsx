@@ -79,6 +79,8 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
   const arada = (g: string) => !!aralik?.donus && aralik.gidis <= g && g <= aralik.donus;
   const son = aralik ? (aralik.donus ?? aralik.gidis) : null;
   const gunSayisi = aralik && son ? gunFarki(aralik.gidis, son) + 1 : 0;
+  // #1453 KK1: dönüş beklenirken süre rozeti yok ("1 gün" ile "Dönüş günü?" çelişmesin); koşul ipucununkiyle aynı.
+  const donusBekle = donusBekleniyor ?? (!!aralik && !aralik.donus);
   const hucreler = ayIzgarasi(ay.yil, ay.ay);
   return (
     <View style={s.kap}>
@@ -89,7 +91,7 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
           {ipucu}
         </Text>
         <Text style={[s.ipucu, s.ipucuUst]} testID="donus-ipucu" accessibilityLiveRegion="polite">
-          {(donusBekleniyor ?? (!!aralik && !aralik.donus)) ? ipucu : ''}
+          {donusBekle ? ipucu : ''}
         </Text>
       </View>
       <View style={s.kart}>
@@ -177,9 +179,11 @@ export function AdimNeZaman({ aralik, onAralik, tarihsizGun, onTarihsizGun, ozet
             <Text style={s.ozetBaslik}>{aralikBasligi(aralik)}</Text>
             <Text style={s.ozetAlt}>{son === aralik.gidis ? GUNLER[haftaGunu(aralik.gidis)] : `${GUNLER[haftaGunu(aralik.gidis)]} – ${GUNLER[haftaGunu(son)]}`}</Text>
           </View>
-          <View style={s.rozet}>
-            <Text style={s.rozetMetin}>{gunSayisi === 1 ? t('sihirbaz.nezaman.tekGun') : t('sihirbaz.nezaman.gunGece', { gun: gunSayisi, gece: gunSayisi - 1 })}</Text>
-          </View>
+          {donusBekle ? null : (
+            <View style={s.rozet} testID="sure-rozeti">
+              <Text style={s.rozetMetin}>{gunSayisi === 1 ? t('sihirbaz.nezaman.tekGun') : t('sihirbaz.nezaman.gunGece', { gun: gunSayisi, gece: gunSayisi - 1 })}</Text>
+            </View>
+          )}
         </View>
       ) : (
         <Text style={s.not}>{t('sihirbaz.nezaman.ozetYok')}</Text>
