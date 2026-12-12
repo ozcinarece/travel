@@ -1335,6 +1335,7 @@ function ProgramSekmesi({
       placeId={seciliMekan.place_id}
       tz={seyahat.tz}
       hafif={yerler.data?.[seciliMekan.place_id]}
+      icerikAdi={bilinen.icerikAdi(seciliMekan.place_id)}
       ekleyenAd={uyeAdi(seciliMekan.added_by)}
       dakika={seciliDurak?.minutes ?? seciliMekan.default_minutes}
       onSure={(fark) => mekanSuresi(seciliMekan, fark)}

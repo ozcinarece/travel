@@ -47,6 +47,8 @@ export type MekanPaneliProps = {
   tz?: string;
   /** Tam veri gelene kadar başlık için eldeki hafif veri (ad, puan, kategori). */
   hafif?: Omit<HafifYer, 'lat' | 'lng'> | null;
+  /** #1437: listede ve haritada görünen ad (bizim içerikteki ad). Varsa başlık ve paylaşım bunu yazar, Google adını değil. */
+  icerikAdi?: string | null;
   oneCikan?: boolean;
   /** "{ad} ekledi" — listedeyse. */
   ekleyenAd?: string;
@@ -133,7 +135,7 @@ export function MekanPaneli(p: MekanPaneliProps) {
   const yukseklik = panelYukseklikleri(alanH || ekran.height, kenar.top);
   const tam = useTamYer(p.placeId, p.tz);
   const yer = tam.data ?? null;
-  const ad = yer?.ad ?? p.hafif?.ad ?? '';
+  const ad = p.icerikAdi?.trim() || (yer?.ad ?? p.hafif?.ad ?? '');
   const puan = puanMetni(yer?.puan ?? p.hafif?.puan);
   const yorumSayisi = yer?.puan_sayisi ?? p.hafif?.puan_sayisi ?? null;
   const tip = yer?.primary_type ?? p.hafif?.primary_type ?? null;
