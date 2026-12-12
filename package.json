@@ -72,24 +72,31 @@
   },
   "private": true,
   "jest": {
-    "preset": "jest-expo",
-    "testPathIgnorePatterns": [
-      "/node_modules/",
-      "/supabase/",
-      "/e2e/"
-    ],
-    "setupFiles": [
-      "<rootDir>/jest.setup.js"
-    ],
-    "transform": {
-      "\\.mjs$": [
-        "babel-jest",
-        {
-          "presets": [
-            "babel-preset-expo"
+    "projects": [
+      {
+        "displayName": "uygulama",
+        "preset": "jest-expo",
+        "testPathIgnorePatterns": [
+          "/node_modules/",
+          "/supabase/",
+          "/e2e/",
+          "\\.web\\.test\\.[jt]sx?$"
+        ],
+        "setupFiles": [
+          "<rootDir>/jest.setup.js"
+        ],
+        "transform": {
+          "\\.mjs$": [
+            "babel-jest",
+            {
+              "presets": [
+                "babel-preset-expo"
+              ]
+            }
           ]
         }
-      ]
-    }
+      },
+      "<rootDir>/jest.web.config.js"
+    ]
   }
 }

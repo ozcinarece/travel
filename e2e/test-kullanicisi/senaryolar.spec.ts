@@ -19,7 +19,7 @@ import { Atla, Kayit, varsaDokun } from './kayit';
 import { TELEFON } from './cihaz';
 import { onerilerdenEkle } from './oneriEkle';
 import { betikleriKur } from './tarayici';
-import { eklemeSonucu, gunKartiDeseni, hedefUst, sablonDeseni, sayfaHali, secimGecti, seciliSekme, tumIlKaniti } from './yardimcilar.mjs';
+import { birakmaUst, eklemeSonucu, gunKartiDeseni, sablonDeseni, sayfaHali, secimGecti, seciliSekme, tumIlKaniti } from './yardimcilar.mjs';
 
 const ADRES = process.env.TK_ADRES ?? '';
 const CIKTI = path.resolve(process.env.TK_CIKTI ?? 'test-kullanicisi-cikti');
@@ -550,13 +550,19 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     // adım adındaki yüksekliği hedefler, sonucu sayfanın ölçülen üst kenarından okur (küçük y = uzun sayfa) ve hedefe
     // varılmadıysa hata verir. Sıra: parmakla sürükleme (dokunmatik olaylar, yavaş bırakış), fare sürüklemesi, tutamağa
     // dokunma (yalnız yarım / tam: dokunuş kısa → yarım → tam → yarım döner, kısaya inmez).
+    // #1440 KK2: süre yalnız bırakmadan ölçülür (`sure_ms`: bırakış → ilk görünür değişiklik, `tamam_ms`: sayfa yerine oturdu);
+    // koşu 28'deki 3.937 ms'nin neredeyse tamamı betiğin kendi parmak hareketiydi (~70 adım × 25 ms + CDP gidiş-dönüşü). Parmak
+    // hedefe varmadan bırakılır (`birakmaUst`): sayfa en yakın yüksekliğe kendisi oturur (KK1). "+ Ekle"den sonraki güne yerleştir
+    // bildirimi sekme çubuğunun 12 pt üstünde, kısa sayfanın başlığının üstündedir; açıkken dokunuş sayfaya değil bildirime gider.
+    // Önce kapanması beklenir, beklenen süre adımın notuna yazılır.
     const alanKutusu = () => page.getByTestId('harita-liste').boundingBox();
     const halOku = async () => {
       const a = await alanKutusu();
       return sayfaHali({ ust: (await sayfa.boundingBox())?.y, alanUst: a?.y, alanBoy: a?.height });
     };
     const HAL_ADI = tr.kesfet.v33.hal;
-    const parmakla = async (x: number, y0: number, y1: number) => {
+    type Birak = (f: () => Promise<unknown>) => Promise<unknown>;
+    const parmakla = async (x: number, y0: number, y1: number, birak: Birak) => {
       const cdp: CDPSession | null = await context.newCDPSession(page).catch(() => null);
       if (!cdp) return false;
       try {
@@ -571,37 +577,51 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
           await bekle(25);
         }
         await bekle(150);
-        await dokun('touchEnd');
+        await birak(() => dokun('touchEnd'));
         return true;
       } finally {
         await cdp.detach().catch(() => undefined);
       }
     };
-    const fareyle = async (x: number, y0: number, y1: number) => {
+    const fareyle = async (x: number, y0: number, y1: number, birak: Birak) => {
       await page.mouse.move(x, y0);
       await page.mouse.down();
       await page.mouse.move(x, y1, { steps: 30 });
       await bekle(150);
-      await page.mouse.up();
+      await birak(() => page.mouse.up());
       return true;
     };
+    // Bırakıştan sonra sayfanın üst kenarı iki yoklamada aynı kalınca yerine oturmuş sayılır (en çok 2 sn; hata vermez, hal
+    // ayrıca denetlenir).
+    const oturdu = async () => {
+      let once = (await sayfa.boundingBox())?.y;
+      for (let t0 = Date.now(); Date.now() - t0 < 2_000; ) {
+        await bekle(50);
+        const simdi = (await sayfa.boundingBox())?.y;
+        if (simdi !== undefined && once !== undefined && Math.abs(simdi - once) < 0.5) return;
+        once = simdi;
+      }
+    };
     const sayfayiGetir = async (hedef: 'kisa' | 'yarim' | 'tam') => {
+      const bildirimT0 = Date.now();
+      await page.getByTestId('gune-yerlestir-bildirimi').waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => undefined);
+      const bildirimMs = Date.now() - bildirimT0;
       const ilk = await sayfa.boundingBox();
       const once = await halOku();
       const yollar: string[] = [];
-      const surukle = async (ad: string, yap: (x: number, y0: number, y1: number) => Promise<boolean>) => {
+      const surukle = async (ad: string, yap: (x: number, y0: number, y1: number, birak: Birak) => Promise<boolean>) => {
         const b = await tutamak.boundingBox();
         const s = await sayfa.boundingBox();
         const a = await alanKutusu();
         if (!b || !s || !a) throw new Error('alt sayfa tutamağı yok');
-        // Tutamaktan tutulur; sayfanın üst kenarı hedef yüksekliğe gelecek kadar çekilir.
+        // Tutamaktan tutulur; sayfanın üst kenarı hedef yüksekliğe varmadan bırakılır (`birakmaUst`).
         const y0 = b.y + 6;
-        const y1 = Math.min(843, Math.max(1, hedefUst(hedef, { alanUst: a.y, alanBoy: a.height }) + (y0 - s.y)));
-        const olcum = yollar.length === 0 ? (f: () => Promise<unknown>) => k.olc(f) : (f: () => Promise<unknown>) => f();
-        let yapildi = false;
-        await olcum(async () => {
-          yapildi = await yap(b.x + b.width / 2, y0, y1);
-        });
+        const y1 = Math.min(843, Math.max(1, birakmaUst(hedef, once, { alanUst: a.y, alanBoy: a.height }) + (y0 - s.y)));
+        const birak: Birak = yollar.length === 0 ? (f) => k.olc(f, oturdu, 2_000) : async (f) => {
+          await f();
+          await oturdu();
+        };
+        const yapildi = await yap(b.x + b.width / 2, y0, y1, birak);
         if (yapildi) {
           yollar.push(ad);
           await bekle(800);
@@ -618,7 +638,8 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       const sonra = await sayfa.boundingBox();
       // Tutamağın erişilebilir metni bölge adı içerebilir; kayda yalnız yükseklik adı ve üst kenar (px) yazılır.
       const kayma = await kapKaydirmasi();
-      const metin = `${once ? HAL_ADI[once] : '?'} → ${son ? HAL_ADI[son] : '?'}; üst kenar ${Math.round(ilk?.y ?? 0)} → ${Math.round(sonra?.y ?? 0)} px; ${yollar.length ? yollar.join(', ') : 'zaten bu yükseklikte'}${kayma ? `; kap kaydırması ${kayma} px` : ''}`;
+      const bildirimNotu = bildirimMs > 100 ? `; güne yerleştir bildiriminin kapanması ${bildirimMs} ms beklendi` : '';
+      const metin = `${once ? HAL_ADI[once] : '?'} → ${son ? HAL_ADI[son] : '?'}; üst kenar ${Math.round(ilk?.y ?? 0)} → ${Math.round(sonra?.y ?? 0)} px; ${yollar.length ? yollar.join(', ') : 'zaten bu yükseklikte'}${bildirimNotu}${kayma ? `; kap kaydırması ${kayma} px` : ''}`;
       if (son !== hedef) throw new Error(`sayfa ${HAL_ADI[hedef]} olmadı (${metin})`);
       return metin;
     };
