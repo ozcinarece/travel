@@ -1,3 +1,5 @@
+import { ekstraGenislik } from '@/components/anasayfa/figtreeEkstraGenislik';
+
 import type { HaritaBolgesi, HaritaPini, Konum } from './tipler';
 
 const DUNYA_YARICAPI_M = 6_371_000;
@@ -696,6 +698,9 @@ export const V40 = {
   adBosluk: 4,
   adSatir: 14,
   damla: { en: 38, boy: 50, basY: 18, glif: 16, glifUst: 9, adX: 22, adSatir: 16 },
+  // KK5 (kanvas `Harita_v40_Uzak`): bölge adı büyük gri harf 13/800, harf aralığı 0,06 em (0,78 pt).
+  bolgeAdiPunto: 13,
+  bolgeAdiAralik: 0.78,
   bolgeAdiSatir: 16,
   pay: 4,
   // #1285 KK9b (kanvas `Harita_v40_Kategori` · `_PinDili` "Google'ın yeri"): gri Google pini 16 pt, 9 pt glif, ad 3 pt ötede
@@ -707,7 +712,6 @@ export const V40 = {
 } as const;
 
 const V40_DAMLA_AD_HARF = 7.4;
-const V40_BOLGE_HARF = 8.6;
 
 /** v40 pininin gövde yarıçapı (pt): öneri 12, nokta 6, listende 13, otel 14; bölge adının gövdesi yok. */
 export function v40Yaricap(p: Pick<HaritaPini, 'v40Bicim'>): number {
@@ -737,9 +741,15 @@ export function v40DamlaAdGenisligi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad
   const ad = v40DamlaAdi(p);
   return ad ? Math.round(ad.length * V40_DAMLA_AD_HARF + 4) : 0;
 }
-/** Uzakta bölge adının (BÜYÜK HARF, 13/800, harf aralığı 0,06 em) kutu genişliği. */
+/**
+ * #1285 KK5b: uzakta bölge adının (BÜYÜK HARF, 13/800, harf aralığı 0,06 em) ölçülen genişliği: Figtree 800'ün harf genişlik
+ * tablosu (fontun `hmtx`'i) + her harfin ardındaki aralık (iOS, Android ve web aralığı son harften sonra da ekler). Kerning
+ * eklenmez; bu adlarda kerning yalnız daraltır, ölçü sığmayacak tarafta yanılmaz. Hem çakışma kutusu hem de çizilen yazının en
+ * küçük genişliği bu değer: ad kesilmez, kutu çizimle aynı.
+ */
 export function v40BolgeAdGenisligi(ad: string): number {
-  return Math.round(ad.length * V40_BOLGE_HARF + 4);
+  if (!ad) return 0;
+  return Math.ceil(ekstraGenislik(ad, V40.bolgeAdiPunto) + Array.from(ad).length * V40.bolgeAdiAralik);
 }
 
 /** v40 pininin gövde kutusu (adsız), konumun ekran noktasına göre. Damlada baş + gövde ucun üstünde. */
