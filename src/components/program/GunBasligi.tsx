@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import type { Gun } from '@/lib/tipler';
 import { baslikStili, renk, yazi } from '@/theme';
@@ -10,7 +10,8 @@ type Props = {
   gun: Gun | undefined;
   /**
    * #1439 KK3: alt satırın uzundan kısaya halleri, ör. ["09:00 – 13:28 · 3 durak · 25 dk yol", "09:00 – 13:28 · 3 durak",
-   * "09:00 – 13:28"]. Sütuna tek satırda sığan ilki gösterilir; hiçbiri sığmazsa sonuncusu.
+   * "09:00 – 13:28"]. Sütuna tek satırda sığan ilki gösterilir; hiçbiri sığmazsa sonuncusu. #1463 KK2: boş gün ve hesaplanıyor
+   * metninin de kısa adayı var ("Henüz durak yok", "Hesaplanıyor…").
    */
   ozetler: readonly string[];
 };
@@ -19,6 +20,17 @@ type Props = {
 export function tekSatiraSigiyor(tekSatirH: number, olcumH: number | undefined): boolean {
   return !(tekSatirH > 0 && (olcumH ?? 0) > tekSatirH * 1.5);
 }
+
+/**
+ * #1463 KK3: ölçüm kopyasının kabı. Sütun genişliğinde (left/right 0; ölçüm buna dayanır) ama yüksekliği 0 ve taşanı kırpılır:
+ * iki satıra kayan kopya başlık satırının dışına taşmaz. Web'de ayrıca `visibility: hidden` (yerleşim ve `onLayout` sürer, tarayıcının
+ * sayfada bul'u ve erişilebilirlik ağacı görmez) ve seçilemez. Görsel değişiklik yok.
+ */
+export function olcumStili(os: string = Platform.OS): ViewStyle[] {
+  return os === 'web' ? [s.olcum, WEB_GIZLI] : [s.olcum];
+}
+// `visibility` RN tiplerinde yok; react-native-web CSS'e olduğu gibi geçirir.
+const WEB_GIZLI = { visibility: 'hidden', userSelect: 'none' } as unknown as ViewStyle;
 
 /** #1439: adaylardan (uzundan kısaya) sütuna sığan ilkinin sırası; ölçülmemiş aday sığıyor sayılır, hiçbiri sığmazsa sonuncusu. */
 export function siganAday(adaySayisi: number, tekSatirH: number, olcumH: readonly (number | undefined)[]): number {
@@ -62,7 +74,7 @@ export function GunBasligi({ gun, ozetler }: Props) {
         <View
           testID="gunBasligiOlcum"
           pointerEvents="none"
-          style={s.olcum}
+          style={olcumStili()}
           aria-hidden
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants">
@@ -97,5 +109,5 @@ const s = StyleSheet.create({
   kolon: { flex: 1, minWidth: 0 },
   gun: { ...baslikStili(19), color: renk.metin },
   ozet: { fontFamily: yazi.normal, fontSize: 13, color: renk.ikincil },
-  olcum: { position: 'absolute', left: 0, right: 0, top: 0, opacity: 0 },
+  olcum: { position: 'absolute', left: 0, right: 0, top: 0, height: 0, overflow: 'hidden', opacity: 0 },
 });

@@ -1396,14 +1396,14 @@ function ProgramSekmesi({
   // (gün rengi) · "Cmt 26 Aralık" (#1439) · "09:45 – 13:00 · 3 durak · 26 dk yol" · ··· · [Haritaya dön] + "Kaydedildi ✓".
   const yolDk = prog ? prog.canli.satirlar.reduce((t0, x) => t0 + (x.yuruyus ? yuruyusDk(x.yuruyus) : 0), 0) + (prog.canli.oteleDonus ? yuruyusDk(prog.canli.oteleDonus) : 0) : 0;
   // #1439 KK3: alt satır uzundan kısaya; sütuna sığmayan parça sondan düşer: önce "· {yol} dk yol", sonra "· {n} durak".
-  // Saat aralığı her zaman kalır (`GunBasligi` ölçer).
+  // Saat aralığı her zaman kalır (`GunBasligi` ölçer). #1463 KK2: boş gün ve hesaplanıyor metni sığmazsa kısa hali.
   const ozetP = prog ? { bas: dakikaSaat(prog.canli.baslangicDk), bit: dakikaSaat(prog.canli.bitisDk), n: prog.canli.toplam, yol: yolDk } : null;
   const listeOzetleri: string[] =
     ozetP && ozetP.n > 0
       ? bitisBekleniyor
-        ? [t('program.liste.ozetHesaplaniyor', ozetP)]
+        ? [t('program.liste.ozetHesaplaniyor', ozetP), t('program.liste.ozetHesaplaniyorKisa')]
         : [t('program.liste.ozet', ozetP), t('program.liste.ozetKisa', ozetP), t('program.liste.ozetSaat', ozetP)]
-      : [t('program.liste.ozetBos')];
+      : [t('program.liste.ozetBos'), t('program.liste.ozetBosKisa')];
   const ustSerit = (
     <View style={s.serit}>
       <Pressable

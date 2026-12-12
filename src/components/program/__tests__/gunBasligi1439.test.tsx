@@ -2,19 +2,18 @@
 // kesilmeden sığma (dar sütunda üç harfli ay), alt satırda sondan "· {yol} dk yol" ve "· {n} durak" düşmesi, ekran okuyucuda
 // tam gün adı.
 // Genişlikler uygulamanın Figtree TTF'lerinden ölçülür (`testYardim/yaziOlcumu`); sütun genişliği program.tsx'teki başlık
-// satırının stillerinden (aşağıda kaynaktan okunup doğrulanır).
+// satırının ölçülerinden (`testYardim/gunBasligiDuzeni`; #1463 KK4: gerçek ekranda çizilip `planSekmesi.test.tsx`'te doğrulanır).
 import { describe, expect, it } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { StyleSheet } from 'react-native';
 
 import { t } from '@/i18n';
 import type { Gun } from '@/lib/tipler';
+import { gunBasligiSutunu } from '@/testYardim/gunBasligiDuzeni';
 import { metinGenisligi } from '@/testYardim/yaziOlcumu';
 import { baslikStili, yazi } from '@/theme';
 
-import { GunBasligi, siganAday, tekSatiraSigiyor } from '../GunBasligi';
+import { GunBasligi, olcumStili, siganAday, tekSatiraSigiyor } from '../GunBasligi';
 import { gunEtiketBaslik, gunEtiketKisa, gunEtiketOkunur, gunEtiketUzun } from '../GunKartlari';
 
 const gun = (date: string | null, index = 1): Gun =>
@@ -27,11 +26,7 @@ const EN_UZUNLAR: [string, string, string, string][] = [
   ['2029-08-30', 'Per 30 Ağustos', 'Perşembe 30 Ağustos', 'Per 30 Ağu'],
 ];
 
-// program.tsx başlık satırı: serit iç boşluğu 16 + 16 · gün karesi 40 · gap 10 · [başlık sütunu] · gap 10 · ⋯ 40 · gap 10 ·
-// "Haritaya dön" hapı (metin 13/800 + 12 + 12). Alt sayfa ekran genişliğinde.
-const KAYNAK = readFileSync(join(__dirname, '../../../app/seyahat/[id]/(sekmeler)/program.tsx'), 'utf8');
-const HAP = 12 * 2 + metinGenisligi(t('program.liste.haritayaDon'), { fontFamily: yazi.ekstra, fontSize: 13 });
-const sutun = (ekran: number) => ekran - 16 * 2 - 40 - 10 - 10 - 40 - 10 - HAP;
+const sutun = gunBasligiSutunu;
 const BASLIK = baslikStili(19);
 const OZET = { fontFamily: yazi.normal, fontSize: 13 };
 // Kerning yok sayıldığı için 2 pt pay.
@@ -45,19 +40,6 @@ const yerles = (dugum: Parameters<typeof fireEvent>[0], ekran: number, h: number
   fireEvent(dugum, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: sutun(ekran), height: h } } });
 const gizli = (id: string) => screen.getByTestId(id, { includeHiddenElements: true });
 const gorunen = { includeHiddenElements: false } as const;
-
-describe('#1439 düzen varsayımları program.tsx ile aynı', () => {
-  it('serit, gün karesi, ⋯ ve hap ölçüleri', () => {
-    expect(KAYNAK).toContain('serit: { paddingHorizontal: 16 }');
-    expect(KAYNAK).toMatch(/listeBaslik: \{[^}]*flexDirection: 'row'[^}]*gap: 10/);
-    expect(KAYNAK).toMatch(/gunKare: \{ width: 40,/);
-    expect(KAYNAK).toMatch(/ikonDugme: \{ width: 40,/);
-    expect(KAYNAK).toMatch(/haritayaDon: \{[^}]*paddingHorizontal: 12/);
-    expect(KAYNAK).toContain("haritayaDonMetin: { fontFamily: yazi.ekstra, fontSize: 13");
-    expect(KAYNAK).toContain('<GunBasligi gun={gun} ozetler={listeOzetleri} />');
-    expect(KAYNAK).toContain("[t('program.liste.ozet', ozetP), t('program.liste.ozetKisa', ozetP), t('program.liste.ozetSaat', ozetP)]");
-  });
-});
 
 describe('#1439 KK1 · başlık kısa gün adıyla', () => {
   it.each(EN_UZUNLAR)('%s → "%s" (virgülsüz, tam ay)', (tarih, kisa) => {
@@ -160,7 +142,7 @@ describe('#1439 KK3 · alt satır; sığmazsa önce "· {yol} dk yol", sonra "·
     expect(siganAday(3, 15.6, [31.2, 31.2])).toBe(2);
     expect(siganAday(1, 15.6, [])).toBe(0);
   });
-  it('tek aday (boş gün, hesaplanıyor) ölçülmez, hep gösterilir', () => {
+  it('tek aday ölçülmez, hep gösterilir', () => {
     render(<GunBasligi gun={gun(null, 1)} ozetler={[saat]} />);
     expect(screen.queryByTestId('gunBasligiOlcum', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByText(saat)).toBeTruthy();
@@ -191,5 +173,62 @@ describe('#1439 KK4 · ekran okuyucu tam gün adını okur', () => {
   });
   it('tarihsiz günde okunan da görünenle aynı', () => {
     expect(gunEtiketOkunur(gun(null, 2))).toBe('2. gün');
+  });
+});
+
+// #1463 KK2: boş gün ("Bu güne henüz durak eklenmedi") ve hesaplanıyor metni ("09:00 – hesaplanıyor… · 3 durak") 145 pt'lik
+// sütuna sığmıyordu ("…" ile kesiliyordu). Başlıktaki aday düzeniyle kısa ikinci aday: "Henüz durak yok", "Hesaplanıyor…".
+describe('#1463 KK2 · boş gün ve hesaplanıyor metni 360 ve 390 pt\'de kesilmeden sığar', () => {
+  const bos = [t('program.liste.ozetBos'), t('program.liste.ozetBosKisa')];
+  const hesap = [t('program.liste.ozetHesaplaniyor', { bas: '09:00', n: 3 }), t('program.liste.ozetHesaplaniyorKisa')];
+
+  const gorunenOzet = (ozetler: string[], ekran: number) => {
+    render(<GunBasligi gun={gun('2026-12-26')} ozetler={ozetler} />);
+    act(() => {
+      yerles(screen.getByText(ozetler[0], gorunen), ekran, OZET_SATIR);
+      yerles(gizli('gunBasligiOlcumOzet0'), ekran, satirSayisi(ozetler[0], OZET, ekran) * OZET_SATIR);
+    });
+    const metin = ozetler.find((m) => screen.queryByText(m, gorunen));
+    expect(metin).toBeDefined();
+    return metin!;
+  };
+
+  it('metinler tr.json\'dan', () => {
+    expect(bos).toEqual(['Bu güne henüz durak eklenmedi', 'Henüz durak yok']);
+    expect(hesap).toEqual(['09:00 – hesaplanıyor… · 3 durak', 'Hesaplanıyor…']);
+  });
+  it.each([390, 360])('%i pt: uzun haller sığmıyor (hata yeniden üretilir), kısa haller gösterilir ve sığar', (ekran) => {
+    for (const [uzun, kisa] of [bos, hesap]) {
+      expect(metinGenisligi(uzun, OZET) + PAY).toBeGreaterThan(sutun(ekran));
+      expect(gorunenOzet([uzun, kisa], ekran)).toBe(kisa);
+      expect(metinGenisligi(kisa, OZET) + PAY).toBeLessThanOrEqual(sutun(ekran));
+    }
+  });
+  it('geniş sütunda uzun hal kalır', () => {
+    expect(gorunenOzet(bos, 600)).toBe(bos[0]);
+    expect(gorunenOzet(hesap, 600)).toBe(hesap[0]);
+  });
+});
+
+// #1463 KK1 · KK3: ölçüm kopyası sütun genişliğinde (left/right 0; yoksa kopya sütundan geniş yerleşir ve kısaltma cihazda hiç
+// devreye girmez), yüksekliği 0 ve kırpılı (başlık satırından taşmaz); web'de sayfada bul'da çıkmaz ve seçilemez.
+describe('#1463 KK1 · KK3 · ölçüm kopyasının kabı', () => {
+  const kap = () => StyleSheet.flatten(gizli('gunBasligiOlcum').props.style);
+  it('sütun genişliğinde: mutlak, left 0, right 0, top 0', () => {
+    render(<GunBasligi gun={gun('2026-12-26')} ozetler={['a', 'b']} />);
+    expect(kap()).toMatchObject({ position: 'absolute', left: 0, right: 0, top: 0 });
+    expect(kap().width).toBeUndefined();
+  });
+  it('başlık satırının dışına taşmaz: yükseklik 0, taşan kırpılır, görünmez', () => {
+    render(<GunBasligi gun={gun('2026-12-26')} ozetler={['a', 'b']} />);
+    expect(kap()).toMatchObject({ height: 0, overflow: 'hidden', opacity: 0 });
+  });
+  it('web\'de `visibility: hidden` ve seçilemez (sayfada bul görmez); native\'de bu stil yok', () => {
+    expect(StyleSheet.flatten(olcumStili('web'))).toMatchObject({ visibility: 'hidden', userSelect: 'none', left: 0, right: 0, height: 0 });
+    for (const os of ['ios', 'android']) {
+      const st = StyleSheet.flatten(olcumStili(os)) as Record<string, unknown>;
+      expect(st.visibility).toBeUndefined();
+      expect(st).toMatchObject({ left: 0, right: 0, height: 0, overflow: 'hidden' });
+    }
   });
 });
