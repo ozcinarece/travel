@@ -37,6 +37,21 @@ export function gunEtiketUzun(gun: Gun): string {
   return `${GUNLER[haftaGunu(gun.date)]}, ${g} ${AYLAR[ay - 1]}`;
 }
 
+/** #1439 KK1 (kanvas `Plan_v13_Gun` / `Plan_v13_Genel`): gün haritası başlığı — tarihli "Cmt 26 Aralık" (kısa gün, virgülsüz),
+ * tarihsiz "1. gün". */
+export function gunEtiketBaslik(gun: Gun): string {
+  if (!gun.date) return t('program.gunSec', { n: gun.index });
+  const { ay, gun: g } = parcala(gun.date);
+  return `${GUNLER_KISA[haftaGunu(gun.date)]} ${g} ${AYLAR[ay - 1]}`;
+}
+
+/** #1439 KK4: başlığın ekran okuyucu metni — tam gün adıyla "Cumartesi 26 Aralık"; tarihsiz "1. gün". */
+export function gunEtiketOkunur(gun: Gun): string {
+  if (!gun.date) return t('program.gunSec', { n: gun.index });
+  const { ay, gun: g } = parcala(gun.date);
+  return `${GUNLER[haftaGunu(gun.date)]} ${g} ${AYLAR[ay - 1]}`;
+}
+
 /** #55 §D12: hücre — tarihli üstte "Cum 16", altta "Eki"; tarihsiz üstte "1. gün", altta "5 durak" / "boş". */
 export function gunHucresi(gun: Gun, durakSayisi: number): { ust: string; alt: string } {
   if (gun.date) {

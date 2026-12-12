@@ -2,13 +2,16 @@
 // verilir (`lib/zaman`, CLAUDE.md: seyahat zamanı `trips.tz`).
 // v1 yalnızca Türkçe; ay/gün adları burada (Intl'e bağımlı olmadan aynı sonuç her platformda).
 
+import { t } from '@/i18n';
+
 import { yerelTarih } from './zaman';
 
 export const AYLAR = [
   'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
   'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
 ] as const;
-export const AYLAR_KISA = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'] as const;
+/** #1439: üç harfli ay adları `tr.json` `takvim.aylarKisa`'dan ("Oca" … "Ara"). */
+export const AYLAR_KISA: readonly string[] = ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const).map((ay) => t(`takvim.aylarKisa.${ay}`));
 /** Pazartesi'den başlar (Türkiye takvimi). */
 export const GUNLER_KISA = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] as const;
 export const GUNLER = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] as const;
