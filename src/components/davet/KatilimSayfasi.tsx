@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Buton } from '@/components/ui/Buton';
 import { Rozet } from '@/components/ui/Rozet';
 import { davetSeyahatAdi, yonelmeEki } from '@/features/davet/katilim';
+import { ilkAd } from '@/features/paylasim/baslik';
 import { t } from '@/i18n';
 import type { Uye } from '@/lib/tipler';
 import { baslikStili, olcek, renk, yazi, yuzRenkleri } from '@/theme';
@@ -15,7 +16,7 @@ type Props = {
   acik: boolean;
   seyahat: { name: string | null; city_label: string };
   uyeler: Uye[];
-  /** #573: uygulama içi davette davet edenin adı; yoksa seyahatin sahibi (davet linki). */
+  /** #573: uygulama içi davette davet edenin adı; yoksa seyahatin sahibi (davet linki). #1455: başlıkta yalnız ilk ad. */
   davetEden?: string;
   gunSayisi: number;
   mekanSayisi: number;
@@ -25,7 +26,8 @@ type Props = {
 
 
 export function KatilimSayfasi({ acik, seyahat, uyeler, davetEden: davetEdenAdi, gunSayisi, mekanSayisi, onProgram, onMekanEkle }: Props) {
-  const davetEden = davetEdenAdi?.trim() || uyeler.find((u) => u.role === 'owner')?.display_name || t('davet.biri');
+  // #1455 KK1–KK2: davet önizlemesiyle (#1449) aynı, yalnız ilk ad; boş ya da yalnız boşluksa sıradaki yedek.
+  const davetEden = ilkAd(davetEdenAdi) || ilkAd(uyeler.find((u) => u.role === 'owner')?.display_name) || t('davet.biri');
   const gorunen = uyeler.slice(0, 2);
   const kalan = uyeler.length - gorunen.length;
   return (
