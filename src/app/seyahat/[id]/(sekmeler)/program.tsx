@@ -974,7 +974,7 @@ function ProgramSekmesi({
     setUzunBasilan(m);
   };
   const listedenSil = async (m: Mekan) => {
-    const onay = await onayIste(t('program.listedenSil'), t('program.listedenSilMetin', { ad: yerler.data?.[m.place_id]?.ad ?? '…' }), t('program.listedenSil'), t('genel.vazgec'));
+    const onay = await onayIste(t('program.listedenSil'), t('program.listedenSilMetin', { ad: bilinen.icerikAdi(m.place_id) ?? yerler.data?.[m.place_id]?.ad ?? '…' }), t('program.listedenSil'), t('genel.vazgec'));
     if (!onay) return;
     if (seciliMekanId === m.id) setSeciliMekanId(null);
     guvenli(() => mekanSil.mutateAsync(m.id));
@@ -1071,13 +1071,15 @@ function ProgramSekmesi({
         gunler,
         tempolar: verisi.tempolar,
         adlar: yerler.data,
+        // #1437: pinin altındaki ad alt sayfadaki listeyle aynı kaynaktan (bizim içeriğimiz önce).
+        icerikAdi: bilinen.icerikAdi,
         seciliGunId: gun?.id,
         seciliMekanId: pinSeciliMekanId,
         siradakiMekanId,
         tamamlananMekanIds,
         konum,
       }),
-    [verisi.gunUclari, mekanlar, pinDuraklari, gunler, verisi.tempolar, yerler.data, gun?.id, pinSeciliMekanId, siradakiMekanId, tamamlananMekanIds, konum],
+    [verisi.gunUclari, mekanlar, pinDuraklari, gunler, verisi.tempolar, yerler.data, bilinen.icerikAdi, gun?.id, pinSeciliMekanId, siradakiMekanId, tamamlananMekanIds, konum],
   );
   // #873 KK6: Geri al süresinde çıkarılan durağın noktası çizgiden de düşer (komşu iki durak arası önbellekte yoksa kuş uçuşu;
   // yeni istek yok — matris ve rota sorguları süzülmemiş listeyle kalır).
@@ -1123,6 +1125,7 @@ function ProgramSekmesi({
     gunler,
     seciliGunId: gun?.id,
     hafif: hapMekan ? yerler.data?.[hapMekan.place_id] : undefined,
+    icerikAdi: hapMekan ? bilinen.icerikAdi(hapMekan.place_id) : null,
     dugme: t('program.guneGit'),
   });
   // KK2: "Güne git" — o günün sekmesine geç (rotası çizilir), dokunulan durak seçili pin (iğne) olur.
@@ -1332,6 +1335,7 @@ function ProgramSekmesi({
       placeId={seciliMekan.place_id}
       tz={seyahat.tz}
       hafif={yerler.data?.[seciliMekan.place_id]}
+      icerikAdi={bilinen.icerikAdi(seciliMekan.place_id)}
       ekleyenAd={uyeAdi(seciliMekan.added_by)}
       dakika={seciliDurak?.minutes ?? seciliMekan.default_minutes}
       onSure={(fark) => mekanSuresi(seciliMekan, fark)}
@@ -2223,7 +2227,7 @@ function ProgramSekmesi({
       <SecimMenusu acik={!!menuDurak} baslik={menuDurak ? adi(menuDurak.id) : undefined} secenekler={menuSecenekleri} onKapat={() => setMenuDurak(null)} />
       <SecimMenusu
         acik={!!uzunBasilan}
-        baslik={uzunBasilan ? (yerler.data?.[uzunBasilan.place_id]?.ad ?? undefined) : undefined}
+        baslik={uzunBasilan ? (bilinen.icerikAdi(uzunBasilan.place_id) ?? yerler.data?.[uzunBasilan.place_id]?.ad ?? undefined) : undefined}
         secenekler={uzunBasMenusu}
         onKapat={() => setUzunBasilan(null)}
       />
@@ -2291,7 +2295,7 @@ function ProgramSekmesi({
         <PuanSayfasi
           key={puanDurak.id}
           acik
-          ad={yerler.data?.[puanMekan.place_id]?.ad ?? '…'}
+          ad={bilinen.icerikAdi(puanMekan.place_id) ?? yerler.data?.[puanMekan.place_id]?.ad ?? '…'}
           placeId={puanMekan.place_id}
           foto={puanFoto.data?.foto_uri}
           bas={dakikaSaat(puanSatir.varisDk)}

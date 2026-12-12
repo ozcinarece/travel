@@ -44,6 +44,11 @@ export function programPinleri(secenek: {
   gunler: Gun[];
   tempolar: Map<string, TempoSonucu>;
   adlar: Record<string, HafifYer> | undefined;
+  /**
+   * #1437: bizim içeriğimizdeki ad (il listesi, rehber; `useBilinenMekanlar().icerikAdi`). Verilirse pinin altındaki ad önce
+   * buradan — alt sayfadaki liste (#1256) ile aynı kaynak; yoksa Google adı (`adlar`).
+   */
+  icerikAdi?: (placeId: string) => string | null;
   seciliGunId: string | undefined;
   /** Pin paneli açık olan mekan (places.id). */
   seciliMekanId: string | null;
@@ -57,7 +62,7 @@ export function programPinleri(secenek: {
   /** Kullanıcı konumu (yalnız seyahat gününde). */
   konum: Konum | null;
 }): HaritaPini[] {
-  const { gunUclari, mekanlar, duraklar, gunler, tempolar, adlar, seciliGunId, seciliMekanId, siradakiMekanId = null, tamamlananMekanIds, konum } = secenek;
+  const { gunUclari, mekanlar, duraklar, gunler, tempolar, adlar, icerikAdi, seciliGunId, seciliMekanId, siradakiMekanId = null, tamamlananMekanIds, konum } = secenek;
   const durakIle = new Map(duraklar.map((d) => [d.place_ref, d]));
   const gunIndex = new Map(gunler.map((g) => [g.id, g.index]));
   // #30: pin numarası = gün içi sıra (§5.1 ya da elle); rota çizgisiyle okunur.
@@ -85,7 +90,8 @@ export function programPinleri(secenek: {
         konum: mekanKonumu,
         gunNo: idx,
         sira,
-        ad: hafif?.ad ?? '…',
+        // #1437: listeyle aynı ad (bizim içeriğimiz önce, sonra Google adı).
+        ad: icerikAdi?.(m.place_id) ?? hafif?.ad ?? '…',
         puan: hafif?.puan ?? null,
         yorumSayisi: hafif?.puan_sayisi ?? null,
         secili,
