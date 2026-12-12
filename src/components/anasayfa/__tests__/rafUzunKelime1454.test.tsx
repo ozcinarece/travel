@@ -10,6 +10,8 @@ import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
+const mockOlcek = { deger: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockOlcek.deger }) }));
 
 const gezi = (id: string, baslik: string): AkisGezisi =>
   ({ id, sehir_id: 's', baslik, slug: id, kapak_url: null, ozet: null, yazi_md: null, yazar_ad: null, gun_sayisi: 2, mekan_sayisi: 5, sira: null, created_at: '2026-12-01', gunDuraklari: [] }) as AkisGezisi;
@@ -47,12 +49,11 @@ describe('#1454 KK2 · KK3 · KK4 kart başlığı', () => {
     expect(b.satir).toBe(3);
   });
 
-  it('KK2 · KK4: sığmayan kelimede yazı bir kez 14 pt\'ye iner, oran korunur, kelime bölünmez', () => {
+  it('KK2 · KK4: sığmayan kelimede yazı bir kez 14 pt\'ye iner, satır 17, metin kesilmez', () => {
     const b = kartBasligi(`${UZUN} Konakları`);
     expect(b.stil.fontSize).toBe(14);
-    expect(b.stil.lineHeight).toBeCloseTo((14 * 19) / 16, 5);
+    expect(b.stil.lineHeight).toBe(17); // kanvas YAP kartı: 14/17
     expect(b.metin).toBe(`${UZUN} Konakları`);
-    expect(b.metin).not.toContain('-');
     expect(b.satir).toBe(3);
   });
 
@@ -68,5 +69,18 @@ describe('#1454 KK2 · KK3 · KK4 kart başlığı', () => {
     expect(d.boyut).toBe(14);
     expect(d.metin.endsWith('…')).toBe(true);
     expect(ekstraGenislik(d.metin, 14)).toBeLessThanOrEqual(RAF_BASLIK_ALANI);
+  });
+
+  it('KK1: sistem yazı büyütmesi ölçüye girer (1,3×): sığan kelime de 14 pt\'ye iner, sığmayan kelime sınırında kesilir', () => {
+    expect(rafBasligiDuzeni("Safranbolu'nun Konakları", 1).boyut).toBe(16);
+    expect(rafBasligiDuzeni("Safranbolu'nun Konakları", 1.3).boyut).toBe(14);
+    // 14 × 1,3'te Kastamonu'ndaki ≈ 146 pt > 126 pt.
+    expect(rafBasligiDuzeni(`Ege ${UZUN} Konakları`, 1.3).metin).toBe('Ege…');
+    mockOlcek.deger = 1.3;
+    try {
+      expect(kartBasligi("Safranbolu'nun Konakları").stil.fontSize).toBe(14);
+    } finally {
+      mockOlcek.deger = 1;
+    }
   });
 });

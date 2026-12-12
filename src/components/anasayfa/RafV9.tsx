@@ -5,7 +5,7 @@
 //   sonra #0E1430 %60), başlık kapağın üstünde 16/800 beyaz (12 içeride); uzun kelimede 14 pt ya da "…" (#1454).
 // Kapaksız kartta kanvastaki yer tutucu (`SeyahatKapagi`). Google fotoğrafı yok.
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
@@ -123,7 +123,8 @@ export function RafV9({
 
 /** #1454: kelime ortadan bölünmez; sığmayan kelimede bir kez 14 pt, yine sığmazsa kelime sınırında "…". */
 function RafKartBasligi({ baslik }: { baslik: string }) {
-  const d = rafBasligiDuzeni(baslik);
+  const { fontScale } = useWindowDimensions();
+  const d = rafBasligiDuzeni(baslik, fontScale);
   return (
     <Text style={[s.boKartBaslik, { fontSize: d.boyut, lineHeight: d.satirYuksekligi }]} numberOfLines={3} testID="raf-kart-baslik">
       {d.metin}
