@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { depoAnahtari, oturumParcasi, profilHazirla, TEST_ESYALARI, testEpostasiMi, testEsyalariniSil } from './test-kullanicisi.mjs';
-import { eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
+import { birakmaUst, eklemeSonucu, gunKartiDeseni, hataSiniriHatasi, hedefUst, sayfaHali, sablonDeseni, secimGecti, seciliSekme, tumIlKaniti, yerSayisi } from '../e2e/test-kullanicisi/yardimcilar.mjs';
 
 const tr = JSON.parse(readFileSync(new URL('../src/i18n/tr.json', import.meta.url), 'utf8'));
 
@@ -165,6 +165,22 @@ test('adım 20–22: sürükleme hedefi adındaki yüksekliğe düşer', () => {
   for (const hal of ['kisa', 'yarim', 'tam']) assert.equal(sayfaHali({ ust: hedefUst(hal, alan), ...alan }), hal);
   assert.equal(hedefUst('yarim', alan), 420);
   assert.ok(hedefUst('tam', alan) < hedefUst('yarim', alan) && hedefUst('yarim', alan) < hedefUst('kisa', alan));
+});
+
+test('#1440 adım 25–27: bırakma noktası hedefe varmadan, en yakın yükseklik hedef (sayfa bırakınca kendisi oturur)', () => {
+  // Koşu 28 ölçüleri (alan 0–777 px gibi): kısa üst kenar 711 → görünen 66, yarım 357 (%46), tam 112 → 665. Uygulama bırakınca en
+  // yakın yüksekliğe oturur (haritaV33 `oturmaHali33`, yavaş bırakış).
+  const alan = { alanUst: 0, alanBoy: 777 };
+  const gorunen = { kisa: 777 - 711, yarim: Math.round(777 * 0.46), tam: 777 - 112 };
+  const enYakin = (/** @type {number} */ g) => /** @type {const} */ (['kisa', 'yarim', 'tam']).reduce((a, b) => (Math.abs(gorunen[b] - g) < Math.abs(gorunen[a] - g) ? b : a));
+  const yollar = /** @type {const} */ ([['kisa', 'tam'], ['tam', 'yarim'], ['yarim', 'kisa'], ['kisa', 'yarim'], ['yarim', 'tam'], ['tam', 'kisa']]);
+  for (const [once, hedef] of yollar) {
+    const g = alan.alanUst + alan.alanBoy - birakmaUst(hedef, once, alan);
+    assert.equal(enYakin(g), hedef, `${once} → ${hedef}`);
+    // Hedefe varılmadan bırakılır: bırakınca sayfa hedefe doğru hareket eder (ölçülecek görünür değişiklik var).
+    assert.notEqual(g, gorunen[hedef], `${once} → ${hedef}`);
+    assert.ok(Math.sign(gorunen[hedef] - g) === Math.sign(gorunen[hedef] - gorunen[once]), `${once} → ${hedef}: geldiği yönde önce`);
+  }
 });
 
 test('adım 25–26: gün kartı seçicisi boş günü de bulur; gün çipini ve Doldur düğmesini almaz', () => {
