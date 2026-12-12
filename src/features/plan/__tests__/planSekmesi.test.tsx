@@ -432,6 +432,17 @@ describe('#182 KK7 · #667: Plan sekmesi (genel bakış → gün detayı) Google
     expect(ozetler[2]).toMatch(/^\d{2}:\d{2} – \d{2}:\d{2}$/);
     expect(ozetler[1]).toBe(`${ozetler[2]} · 1 durak`);
     expect(ozetler[0].startsWith(`${ozetler[1]} · `)).toBe(true);
+    // Hap kabı hapın genişliğinde (sütun hesabı buna dayanır).
+    expect(duz(kardesler[3])).not.toHaveProperty('width');
+    expect(duz(kardesler[3])).not.toHaveProperty('minWidth');
+    expect(duz(kardesler[3])).not.toHaveProperty('paddingHorizontal');
+    // #1463 KK2: boş günde uzun ve kısa aday ("Henüz durak yok").
+    fireEvent.press(getByLabelText(t('genel.geri')));
+    await waitFor(() => getByLabelText(t('plan.diger')));
+    fireEvent.press(getByLabelText(new RegExp(`^${gunBasligiV13({ index: 3, date: tarihEkle(bas, 2) })}, Boş gün`)));
+    await ekraniOlc(getByLabelText, UNSAFE_root);
+    await waitFor(() => getByText(t('program.liste.haritayaDon')));
+    expect(UNSAFE_getByType(GunBasligi).props.ozetler).toEqual([t('program.liste.ozetBos'), t('program.liste.ozetBosKisa')]);
     await sakinles(qc);
   });
 
