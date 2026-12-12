@@ -2,7 +2,7 @@
 // - "Arkadaşlarının rotaları": başlık 19/800 + "Tümü" (14/700 Gece); 200 pt kartlar (aralık 12): 130 pt kapak (köşe 14), altında
 //   26 pt yüz, şehir (14/700) ve "Ad · N gün" (12, ikincil). Veri #533'ün açık paylaşım akışı; boşsa raf yok.
 // - BO rafları: kategori başlığı 21/800; 150×186 kartlar (köşe 16, aralık 10), tam kapak, alttan koyulaşan geçiş (%45'ten
-//   sonra #0E1430 %60), başlık kapağın üstünde 16/800 beyaz (12 içeride).
+//   sonra #0E1430 %60), başlık kapağın üstünde 16/800 beyaz (12 içeride); uzun kelimede 14 pt ya da "…" (#1454).
 // Kapaksız kartta kanvastaki yer tutucu (`SeyahatKapagi`). Google fotoğrafı yok.
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -10,6 +10,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { Avatar } from '@/components/ui/Avatar';
+import { rafBasligiDuzeni } from '@/components/anasayfa/rafBasligi';
 import { RAF_EN_COK, type Raf as RafVerisi } from '@/features/anasayfa/raflar';
 import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
@@ -112,13 +113,21 @@ export function RafV9({
               </Defs>
               <Rect x="0" y="0" width="1" height="1" fill="url(#v9RafGecis)" />
             </Svg>
-            <Text style={s.boKartBaslik} numberOfLines={3}>
-              {g.baslik}
-            </Text>
+            <RafKartBasligi baslik={g.baslik} />
           </Pressable>
         ))}
       </ScrollView>
     </View>
+  );
+}
+
+/** #1454: kelime ortadan bölünmez; sığmayan kelimede bir kez 14 pt, yine sığmazsa kelime sınırında "…". */
+function RafKartBasligi({ baslik }: { baslik: string }) {
+  const d = rafBasligiDuzeni(baslik);
+  return (
+    <Text style={[s.boKartBaslik, { fontSize: d.boyut, lineHeight: d.satirYuksekligi }]} numberOfLines={3} testID="raf-kart-baslik">
+      {d.metin}
+    </Text>
   );
 }
 
