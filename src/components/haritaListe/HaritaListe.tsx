@@ -578,7 +578,7 @@ export function HaritaListe(p: Props) {
   const yerlesimGirdisi = useMemo(() => (digerPinleri.length ? [...tumPinler, ...digerPinleri] : tumPinler), [tumPinler, digerPinleri]);
   // #1323: ekranın kenarı (görünen alan + haritanın eni): kenardaki ad ekrandan taşmaz (sola döner ya da noktaya iner). Kenar her
   // kaydırmada değişir; yerleşimi değişmeyen pin aynı nesne kalır (`useKararliPinler`), işaretçiler yeniden kurulmaz (#965).
-  // #1469 KK2: sistem yazı büyütmesi (`fontScale`) bölge adının çakışma kutusuna girer (çizilen ad da onunla büyür).
+  // #1469 KK2: sistem yazı büyütmesi (`fontScale`) bölge adının çakışma kutusuna girer (çizilen ad da onunla büyür; #1479 KK4: 1,3'e kadar).
   const [kapEn, setKapEn] = useState(0);
   const ekranKenari = useMemo(() => v40Ekrani(bolge, kapEn || pencere.width), [bolge, kapEn, pencere.width]);
   const yerlesim = useKararliPinler(

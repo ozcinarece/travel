@@ -147,7 +147,7 @@ export function Harita({
   const elleOlcu = useMemo(() => ({ genislik: ekran.width, yukseklik: haritaYuksekligi ?? ekran.height }), [ekran.width, ekran.height, haritaYuksekligi]);
   // #59 §A: kümeleme yok; yakın pinler üst üste biner (beyaz kenar ayırır, z-sırası pinZ). #66 KK1: pin hiç düşmez,
   // yalnız adı / puanı gizlenir. Gizlenen hap hiç çizilmez (opaklıkla saklamak bitmap yakalaması isterdi).
-  const gizli = useMemo(() => gizliEtiketler(tumPinler, etiketBolge, olcu, ustBosluk), [tumPinler, etiketBolge, olcu, ustBosluk]);
+  const gizli = useMemo(() => gizliEtiketler(tumPinler, etiketBolge, olcu, ustBosluk, ekran.fontScale), [tumPinler, etiketBolge, olcu, ustBosluk, ekran.fontScale]);
   const gorunen = useMemo(() => tumPinler.filter((p) => !(p.tur === 'etiket' && gizli.etiket.has(p.id))), [tumPinler, gizli]);
   // #71: işaretçi planı — anahtar görünüm durumunu içerir (PNG adı, seçili); her pin en fazla bir pin + bir ad işaretçisi.
   // #75: seçim (`seciliId`) yalnız burada işlenir — `tumPinler` / `gizli` seçimle değişmez, diğer işaretçiler aynı anahtarla kalır.
