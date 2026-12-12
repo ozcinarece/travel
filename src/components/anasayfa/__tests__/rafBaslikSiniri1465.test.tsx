@@ -151,9 +151,11 @@ describe('#1473 satır sınırı', () => {
     const bozuk = geziBasliklari.flatMap((b) => {
       const d = rafBasligiDuzeni(b, olcek);
       const pt = d.boyut * Math.min(olcek, rafBasligiYaziCarpani(b));
-      const n = satirlar(d.metin, pt).length;
+      const dizi = satirlar(d.metin, pt);
+      const n = dizi.length;
       const hatalar: string[] = [];
       if (n > 3) hatalar.push(`${b} @${olcek}: ${n} satır`);
+      for (const satir of dizi) if (ekstraGenislik(satir, pt) > RAF_BASLIK_ALANI) hatalar.push(`${b} @${olcek}: "${satir}" satırdan geniş`);
       if (d.satirSayisi !== n) hatalar.push(`${b} @${olcek}: satirSayisi ${d.satirSayisi} ≠ ${n}`);
       if (d.metin.endsWith('…')) {
         const kalan = kelimeler(d.metin.slice(0, -1));
