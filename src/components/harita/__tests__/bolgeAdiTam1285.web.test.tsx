@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { v40BolgeAdGenisligi } from '@/components/harita/geo';
+import { v40BolgeAdGenisligi, v40DamlaAdGenisligi } from '@/components/harita/geo';
 import { PinIcerigi } from '@/components/harita/PinIcerigi';
 import type { HaritaPini } from '@/components/harita/tipler';
 
@@ -74,5 +74,29 @@ describe.each([360, 390])('#1285 KK5c web: %i px', (en) => {
       expect(s.letterSpacing).toBe('0.78px');
     }
     expect(dom.textContent).not.toContain('…');
+  });
+});
+
+// #1479 KK1: web tek satırı (`overflow: visible`) yalnız bölge adında (`kesme={false}`). Seçili damlanın adı (`kesme={true}`,
+// `numberOfLines={1}`, sabit `width`) taşanı keser ve "…" ile biter; yazıda ve hale kopyasında `overflow: hidden`,
+// `text-overflow: ellipsis`.
+describe('#1479 KK1 web: seçili damlanın adı kesilir', () => {
+  it('v40-damla-ad ve halesi: overflow hidden, text-overflow ellipsis, sabit genişlik', () => {
+    kap = document.createElement('div');
+    document.body.appendChild(kap);
+    kok = createRoot(kap);
+    const pin: HaritaPini = { id: 'p1', tur: 'v40', v40Bicim: 'pin', secili: true, konum: { lat: 40.7, lng: 31.6 }, renk: '#E5483B', hapMetin: 'Yedigöller Milli Parkı Kamp Alanı' };
+    act(() => kok!.render(<PinIcerigi pin={pin} />));
+    const metinler = [kap.querySelector<HTMLElement>('[data-testid="v40-damla-ad"]'), ...Array.from(kap.querySelectorAll<HTMLElement>('[data-testid="v40-damla-ad-hale"]'))];
+    expect(metinler).toHaveLength(2);
+    for (const m of metinler) {
+      expect(m).not.toBeNull();
+      const s = window.getComputedStyle(m!);
+      // react-native-web `numberOfLines={1}` için `overflow`'u iki eksende `hidden` yazar.
+      expect([s.overflowX, s.overflowY]).toEqual(['hidden', 'hidden']);
+      expect(s.textOverflow).toBe('ellipsis');
+      expect(s.whiteSpace).toBe('nowrap');
+      expect(parseFloat(s.width)).toBe(v40DamlaAdGenisligi(pin));
+    }
   });
 });

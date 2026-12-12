@@ -150,7 +150,8 @@ export const IGNE_GORUNEN_BOY = igneGorunenBoy(IGNE);
 /** #66: küçük öneri pini (zoom < 13): 20 px, 1,5 px kategori kenarı, 11 px glif, adsız. */
 export const KUCUK_PIN = 20;
 /** Pinin ekran kutusu (engel): daire konumun ortasında; seçili iğne konumun üstünde. */
-export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; y1: number; x2: number; y2: number } {
+/** #1479 KK3: `fontScale` (sistem yazı büyütmesi) bölge adının kutusuna girer (`v40GovdeKutusu`, 1,3'te durur); öteki kutular yazıyla büyümez. */
+export function pinKutusu(p: HaritaPini, cx: number, cy: number, fontScale = 1): { x1: number; y1: number; x2: number; y2: number } {
   // #909 KK2: Google yeri işareti konumun üstünde (sapın ucu konumda).
   // #964 KK6–KK7: yanındaki ad da engel.
   // #1285 KK7: dokunulan Google yeri de seçili kırmızı damla (ad sağda, başın hizasında).
@@ -162,7 +163,7 @@ export function pinKutusu(p: HaritaPini, cx: number, cy: number): { x1: number; 
     return { x1: d.x1, y1: d.y1, x2: Math.max(d.x2, a.x2), y2: d.y2 };
   }
   // #1285: v40 gövdesi (ad ayrı kutu); bölge adı da engel.
-  if (p.tur === 'v40') return v40GovdeKutusu(p, cx, cy);
+  if (p.tur === 'v40') return v40GovdeKutusu(p, cx, cy, fontScale);
   // #758: hap konumun üstünde (ucu konumda), nokta 14 pt, küme 34 pt.
   if (p.tur === 'hap' && p.hapAlt !== undefined) {
     const o = ikiSatirHapOlcusu(p);
@@ -313,6 +314,8 @@ export function gizliEtiketler(
   ekran: { genislik: number; yukseklik: number },
   /** #55 §A6 / #71 KK5: ekranın üstünden bu kadar px (başlık, arama, çipler) içine düşen rota hapları VE ad etiketleri gizlenir. */
   ustBosluk = 0,
+  /** #1479 KK3: sistem yazı büyütmesi; bölge adının engel kutusu onunla büyür (`pinKutusu`). Web'de 1. */
+  fontScale = 1,
 ): GizliEtiketler {
   const gizli: GizliEtiketler = { etiket: new Set(), detay: new Set(), sol: new Set() };
   if (!bolge || bolge.latDelta <= 0 || bolge.lngDelta <= 0) return gizli;
@@ -326,7 +329,7 @@ export function gizliEtiketler(
     .map((p) => {
       const cx = (p.konum.lng - bolge.merkez.lng) * pxLng;
       const cy = -(p.konum.lat - bolge.merkez.lat) * pxLat;
-      return { ...pinKutusu(p, cx, cy), pin: p.id };
+      return { ...pinKutusu(p, cx, cy, fontScale), pin: p.id };
     });
   const cakisiyor = (kutu: Kutu, sahip?: string) => yerlesen.some((k) => k.pin !== sahip && kutu.x1 < k.x2 && kutu.x2 > k.x1 && kutu.y1 < k.y2 && kutu.y2 > k.y1);
   const sirali = pinler
@@ -746,13 +749,21 @@ export function v40DamlaAdGenisligi(p: Partial<Pick<HaritaPini, 'hapMetin' | 'ad
  * tablosu (fontun `hmtx`'i) + her harfin ardındaki aralık (iOS, Android ve web aralığı son harften sonra da ekler). Kerning
  * eklenmez; bu adlarda kerning yalnız daraltır, ölçü sığmayacak tarafta yanılmaz. Hem çakışma kutusu hem de çizilen yazının en
  * küçük genişliği bu değer: ad kesilmez, kutu çizimle aynı.
- * #1469 KK2: bölge adının `Text`'i sistem yazı büyütmesiyle sınırsız büyür (`allowFontScaling` açık, `maxFontSizeMultiplier`
- * yok; punto, harf aralığı ve satır yüksekliği aynı çarpanla). Çakışma kutusu da `fontScale` ile büyür (#1462'deki gibi); web'de
- * `fontScale` 1. Çizilen yazının en küçük genişliği (`minWidth`) 1'deki ölçü kalır: büyüyen yazı kendi genişliğini alır.
+ * #1469 KK2: bölge adının `Text`'i sistem yazı büyütmesiyle büyür (punto, harf aralığı ve satır yüksekliği aynı çarpanla).
+ * Çakışma kutusu da `fontScale` ile büyür (#1462'deki gibi); web'de `fontScale` 1. Çizilen yazının en küçük genişliği
+ * (`minWidth`) 1'deki ölçü kalır: büyüyen yazı kendi genişliğini alır.
+ * #1479 KK4: büyüme raf başlığındaki gibi sınırlı: `Text` `maxFontSizeMultiplier={V40_BOLGE_ADI_YAZI_CARPANI}` (1,3) ile
+ * durur, kutu da aynı çarpanda (`v40BolgeAdiOlcegi`); 1,3'ün üstünde kutu 1,3'teki kutudur.
  */
 export function v40BolgeAdGenisligi(ad: string, fontScale = 1): number {
   if (!ad) return 0;
-  return Math.ceil((ekstraGenislik(ad, V40.bolgeAdiPunto) + Array.from(ad).length * V40.bolgeAdiAralik) * fontScale);
+  return Math.ceil((ekstraGenislik(ad, V40.bolgeAdiPunto) + Array.from(ad).length * V40.bolgeAdiAralik) * v40BolgeAdiOlcegi(fontScale));
+}
+/** #1479 KK4: haritadaki bölge adının en çok büyüdüğü sistem yazı çarpanı (raf başlığındaki kural: `Text` ve kutu aynı sınırda). */
+export const V40_BOLGE_ADI_YAZI_CARPANI = 1.3;
+/** #1479 KK4: bölge adının ekranda çizildiği çarpan: `min(fontScale, 1,3)` (Text `maxFontSizeMultiplier`'da durur). */
+export function v40BolgeAdiOlcegi(fontScale = 1): number {
+  return Math.min(fontScale, V40_BOLGE_ADI_YAZI_CARPANI);
 }
 
 /**
@@ -763,7 +774,7 @@ export function v40GovdeKutusu(p: Pick<HaritaPini, 'v40Bicim' | 'secili' | 'hapM
   if (p.secili) return { x1: cx - V40.damla.en / 2, y1: cy - V40.damla.boy, x2: cx + V40.damla.en / 2, y2: cy };
   if (p.v40Bicim === 'bolgeAdi') {
     const en = v40BolgeAdGenisligi(p.hapMetin ?? '', fontScale);
-    const boy = V40.bolgeAdiSatir * fontScale;
+    const boy = V40.bolgeAdiSatir * v40BolgeAdiOlcegi(fontScale);
     return { x1: cx - en / 2, y1: cy - boy / 2, x2: cx + en / 2, y2: cy + boy / 2 };
   }
   const r = v40Yaricap(p);
