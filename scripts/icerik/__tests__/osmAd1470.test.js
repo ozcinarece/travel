@@ -10,6 +10,8 @@ import path from 'node:path';
 import { coz } from '../sifre.mjs';
 
 const HAT = path.resolve(__dirname, '..', 'hat.mjs');
+// Her test ayrı bir node süreci başlatır (yoğun tam koşuda yavaşlayabilir).
+const SURE = 60000;
 
 const SAHTE_FETCH = `
 import { appendFileSync } from 'node:fs';
@@ -63,7 +65,7 @@ function osmCalistir(istekEk) {
       SAHTE_OVERPASS: JSON.stringify(overpass),
     },
     encoding: 'utf8',
-    timeout: 30000,
+    timeout: SURE - 5000,
   });
   const oku = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
   return {
@@ -86,7 +88,7 @@ describe('hat osm: ad doğrulaması ve özet (#1470 KK1)', () => {
     const satirlar = r.stdout.split('\n').filter(Boolean);
     expect(satirlar).toEqual(['::error title=osm başarısız::istek.ad: 2–60 karakterlik metin, en az iki harf ya da rakam']);
     expect(r.stderr).toBe('');
-  });
+  }, SURE);
 
   it('geçerli ad → tek Overpass isteği; özet "adla bulunan yol N" yazar; yaya yolu sonuçta carsi', async () => {
     const r = osmCalistir({ ad: 'Arasta' });
@@ -106,7 +108,7 @@ describe('hat osm: ad doğrulaması ve özet (#1470 KK1)', () => {
       ['way/41', 'carsi'],
       ['way/42', 'carsi'],
     ]);
-  });
+  }, SURE);
 
   it('ad yokken özet "adla bulunan yol" parçasını yazmaz', () => {
     const r = osmCalistir({});
@@ -116,5 +118,5 @@ describe('hat osm: ad doğrulaması ve özet (#1470 KK1)', () => {
     expect(r.ozet).toMatch(/^- wikidata 0 · opening_hours 0$/m);
     expect(r.ozet).not.toContain('adla bulunan yol');
     expect(r.stdout).not.toContain('adla bulunan yol');
-  });
+  }, SURE);
 });
