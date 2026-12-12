@@ -7,7 +7,7 @@ import { puanMetni } from '@/lib/puan';
 import { V37_GLIFLER } from '@/features/yerler/haritaV37';
 import { anaV5, haritaV32, haritaV37, haritaV39, haritaV40, renk, yazi, yerEkleV18 } from '@/theme';
 
-import { BOLGE_KUME_PAY, GENEL_DURAK, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliHapVar, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_HALKA, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, V40, v40BolgeAdGenisligi, v40DamlaAdGenisligi, v40DamlaAdi, v40Yaricap, type IgneOlcusu } from './geo';
+import { BOLGE_KUME_PAY, GENEL_DURAK, GOOGLE_PIN, KATEGORI_PIN, KATEGORI_SECILI, kategoriSeciliHapVar, kategoriSeciliMetinGenisligi, kategoriSeciliPaylari, kuyrukGeometrisi, KUYRUK_HALKA, KUYRUK_NOKTA, BOLGE_KUME_YUKSEKLIK, DAIRE_AD_BOSLUK, daireAdGenisligi, DAIRE_AD_YUKSEKLIK, IKI_SATIR, IKI_SATIR_PAY, ikiSatirHapOlcusu, GUN_PIN_CAP, V18_AVATAR_CAP, V18_AVATAR_TASMA, V18_HAP_PAY, V18_HAP_YUKSEKLIK, etiketYuksekligi, HAP_DOLGU_PX, HAP_GLIF_BOSLUK_PX, HAP_GLIF_PX, HAP_YUKSEKLIK, hapGenisligi, IGNE, igneGorunenBoy, igneOlcusu, kisaAd, KONUM_HALE, seciliHapAdi, KONUM_HALKA, KONUM_RENGI, OTEL_KARE, pinCapi, seciliKareMi, V40, V40_BOLGE_ADI_YAZI_CARPANI, v40BolgeAdGenisligi, v40DamlaAdGenisligi, v40DamlaAdi, v40Yaricap, type IgneOlcusu } from './geo';
 import { PIN_IKONLARI, pinIkonuAnahtari, pinIkonuPng } from './pinIkonlari';
 import type { HaritaPini } from './tipler';
 
@@ -560,7 +560,8 @@ function KategoriDairesi({ pin, buyuk = false }: { pin: HaritaPini; buyuk?: bool
 export const HALE_KATMANI = 2;
 /** #1469 KK1: web'de (react-native-web) satır kırmayan, taşanı kesmeyen yazı; native'de gerek yok. */
 const WEB_TEK_SATIR = Platform.OS === 'web' ? ({ whiteSpace: 'nowrap', overflow: 'visible' } as unknown as TextStyle) : null;
-function HaleliAd({ testID, kutuStili, metinStili, children, kesme = true }: { testID: string; kutuStili?: StyleProp<ViewStyle>; metinStili: StyleProp<TextStyle>; children: string; kesme?: boolean }) {
+/** #1479 KK4: `enBuyukCarpan` sistem yazı büyütmesinin sınırı (`maxFontSizeMultiplier`); yazı ve hale kopyası aynı sınırda. */
+function HaleliAd({ testID, kutuStili, metinStili, children, kesme = true, enBuyukCarpan }: { testID: string; kutuStili?: StyleProp<ViewStyle>; metinStili: StyleProp<TextStyle>; children: string; kesme?: boolean; enBuyukCarpan?: number }) {
   // #1285 KK5b: bölge adı (`kesme={false}`) tek satıra kesilmez; genişliği ölçülen genişlik, sığmayan ad "…" olmaz.
   const satir = kesme ? 1 : undefined;
   // #1469 KK1: web'de `numberOfLines` olmadan da tek satır (iki kelimeli ad "KARA GÖL" kırılmaz); kesme ve "…" yok.
@@ -568,11 +569,11 @@ function HaleliAd({ testID, kutuStili, metinStili, children, kesme = true }: { t
   return (
     <View style={kutuStili}>
       {Array.from({ length: HALE_KATMANI - 1 }, (_, i) => (
-        <Text key={i} testID={`${testID}-hale`} style={[metinStili, tekSatir, s.haleKopya]} numberOfLines={satir} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+        <Text key={i} testID={`${testID}-hale`} style={[metinStili, tekSatir, s.haleKopya]} numberOfLines={satir} maxFontSizeMultiplier={enBuyukCarpan} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
           {children}
         </Text>
       ))}
-      <Text testID={testID} style={[metinStili, tekSatir]} numberOfLines={satir}>
+      <Text testID={testID} style={[metinStili, tekSatir]} numberOfLines={satir} maxFontSizeMultiplier={enBuyukCarpan}>
         {children}
       </Text>
     </View>
@@ -663,7 +664,7 @@ function V40Pini({ pin, etiketGizli }: { pin: HaritaPini; etiketGizli: boolean }
     const ad = pin.hapMetin ?? '';
     return (
       <View style={{ padding: pay }} collapsable={false} pointerEvents="none">
-        <HaleliAd testID="v40-bolge-adi" kesme={false} metinStili={[s.v40BolgeAdi, { minWidth: v40BolgeAdGenisligi(ad) }]}>
+        <HaleliAd testID="v40-bolge-adi" kesme={false} enBuyukCarpan={V40_BOLGE_ADI_YAZI_CARPANI} metinStili={[s.v40BolgeAdi, { minWidth: v40BolgeAdGenisligi(ad) }]}>
           {ad}
         </HaleliAd>
       </View>
