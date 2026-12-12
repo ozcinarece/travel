@@ -3,7 +3,7 @@
 // - Bir kelime sığmıyorsa yazı bir kez 14 pt'ye iner; satır yüksekliği oranı (19/16) korunur (KK2).
 // - 14 pt'de de sığmayan kelime varsa başlık ondan önceki kelime sınırında "…" ile biter (KK2).
 // Ölçü fontun harf genişlik tablosundan; iOS, Android ve web'de aynı sonuç (KK1). Sistem yazı büyütmesi (`fontScale`)
-// ölçüye girer ama `RAF_BASLIK_YAZI_CARPANI`'nda durur; başlık `Text`'i de aynı sınırla büyür (#1462 Ürün kararı a).
+// ölçüye girer ama başlığın kendi sınırında (`rafBasligiYaziCarpani`) durur; başlık `Text`'i de aynı sınırla büyür (#1465).
 import { ekstraGenislik } from './figtreeEkstraGenislik';
 
 /** 150 pt kart − 2 × 12 pt iç boşluk. */
@@ -13,10 +13,22 @@ export const RAF_BASLIK_KUCUK = 14;
 const SATIR_ORANI = 19 / 16;
 const UC_NOKTA = '…';
 /**
- * Başlığın en çok büyüdüğü sistem yazı çarpanı. İçerikteki gerçek başlıkların (`icerik/geziler`deki 106 farklı `baslik`:
- * 46 gezi başlığı ve gün başlıkları) hiçbirinin "…" ile kesilmediği en büyük değer: 1,14'te "Odunpazarı'ndan" 14 pt'de de satıra sığmıyor.
+ * #1465: başlığın en çok büyüdüğü sistem yazı çarpanı, en geniş durumda. Başlık başına sınır `rafBasligiYaziCarpani`'dır:
+ * en uzun kelime 14 pt'de satıra sığdığı sürece büyür. İçerik koruması testi `icerik/geziler`deki bütün gezi başlıklarını
+ * (`gezi.baslik`; gün başlıkları raf kartında görünmez) 1,0 ve 1,2'de tarar.
  */
-export const RAF_BASLIK_YAZI_CARPANI = 1.13;
+export const RAF_BASLIK_EN_BUYUK_CARPAN = 1.2;
+
+/**
+ * KK1: 1,2 ile başlığın en uzun kelimesinin 14 pt'de tek satıra sığdığı en büyük çarpanın küçüğü (0,01'e aşağı yuvarlanır,
+ * sınırda da sığar). Kelime 1,0'da bile sığmıyorsa 1: büyümez, başlık bugünkü gibi kelime sınırında "…" ile biter.
+ */
+export function rafBasligiYaziCarpani(baslik: string): number {
+  const enGenis = Math.max(0, ...baslik.trim().split(/\s+/).filter(Boolean).map((k) => ekstraGenislik(k, RAF_BASLIK_KUCUK)));
+  if (enGenis === 0) return RAF_BASLIK_EN_BUYUK_CARPAN;
+  const sigan = Math.floor((RAF_BASLIK_ALANI / enGenis) * 100) / 100;
+  return Math.max(1, Math.min(RAF_BASLIK_EN_BUYUK_CARPAN, sigan));
+}
 
 export type RafBasligiDuzeni = { metin: string; boyut: number; satirYuksekligi: number };
 
@@ -26,7 +38,7 @@ function duzen(metin: string, boyut: number): RafBasligiDuzeni {
 }
 
 export function rafBasligiDuzeni(baslik: string, fontScale = 1): RafBasligiDuzeni {
-  const olcek = Math.min(fontScale, RAF_BASLIK_YAZI_CARPANI);
+  const olcek = Math.min(fontScale, rafBasligiYaziCarpani(baslik));
   const sigar = (kelime: string, boyut: number) => ekstraGenislik(kelime, boyut * olcek) <= RAF_BASLIK_ALANI;
   const kelimeler = baslik.trim().split(/\s+/).filter(Boolean);
   if (kelimeler.every((k) => sigar(k, RAF_BASLIK_BOYUT))) return duzen(baslik, RAF_BASLIK_BOYUT);
