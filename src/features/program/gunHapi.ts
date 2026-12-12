@@ -37,12 +37,14 @@ export function gunHapiVerisi(secenek: {
   gunler: Gun[];
   seciliGunId: string | undefined;
   hafif: HafifYer | undefined;
+  /** #1437: bizim içeriğimizdeki ad (il listesi, rehber); verilirse Google adından önce — listedeki adla aynı. */
+  icerikAdi?: string | null;
   dugme: string;
 }): GunHapi | null {
-  const { mekanId, durak, konum, gunler, seciliGunId, hafif, dugme } = secenek;
+  const { mekanId, durak, konum, gunler, seciliGunId, hafif, icerikAdi, dugme } = secenek;
   if (!mekanId || !durak || !konum || durak.day_id === seciliGunId) return null;
   const g = gunler.find((x) => x.id === durak.day_id);
   if (!g) return null;
-  const ad = hafif?.ad?.trim();
+  const ad = (icerikAdi ?? hafif?.ad)?.trim();
   return { pinId: `m:${mekanId}`, konum, renk: gunRengi(g.index), metin: ad ? `${gunHucresi(g, 0).ust} · ${ad}` : gunHucresi(g, 0).ust, dugme };
 }

@@ -1071,13 +1071,15 @@ function ProgramSekmesi({
         gunler,
         tempolar: verisi.tempolar,
         adlar: yerler.data,
+        // #1437: pinin altındaki ad alt sayfadaki listeyle aynı kaynaktan (bizim içeriğimiz önce).
+        icerikAdi: bilinen.icerikAdi,
         seciliGunId: gun?.id,
         seciliMekanId: pinSeciliMekanId,
         siradakiMekanId,
         tamamlananMekanIds,
         konum,
       }),
-    [verisi.gunUclari, mekanlar, pinDuraklari, gunler, verisi.tempolar, yerler.data, gun?.id, pinSeciliMekanId, siradakiMekanId, tamamlananMekanIds, konum],
+    [verisi.gunUclari, mekanlar, pinDuraklari, gunler, verisi.tempolar, yerler.data, bilinen.icerikAdi, gun?.id, pinSeciliMekanId, siradakiMekanId, tamamlananMekanIds, konum],
   );
   // #873 KK6: Geri al süresinde çıkarılan durağın noktası çizgiden de düşer (komşu iki durak arası önbellekte yoksa kuş uçuşu;
   // yeni istek yok — matris ve rota sorguları süzülmemiş listeyle kalır).
@@ -1123,6 +1125,7 @@ function ProgramSekmesi({
     gunler,
     seciliGunId: gun?.id,
     hafif: hapMekan ? yerler.data?.[hapMekan.place_id] : undefined,
+    icerikAdi: hapMekan ? bilinen.icerikAdi(hapMekan.place_id) : null,
     dugme: t('program.guneGit'),
   });
   // KK2: "Güne git" — o günün sekmesine geç (rotası çizilir), dokunulan durak seçili pin (iğne) olur.
