@@ -10,7 +10,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { SeyahatKapagi } from '@/components/seyahatler/SeyahatKapagi';
 import { Avatar } from '@/components/ui/Avatar';
-import { rafBasligiDuzeni, rafBasligiYaziCarpani } from '@/components/anasayfa/rafBasligi';
+import { RAF_BASLIK_SATIR, rafBasligiDuzeni, rafBasligiYaziCarpani } from '@/components/anasayfa/rafBasligi';
 import { RAF_EN_COK, type Raf as RafVerisi } from '@/features/anasayfa/raflar';
 import type { ArkadasPaylasimi } from '@/features/arkadaslar/sorgular';
 import type { AkisGezisi } from '@/features/icerik/kesfetAkisi';
@@ -121,14 +121,14 @@ export function RafV9({
   );
 }
 
-/** #1454: kelime ortadan bölünmez; sığmayan kelimede bir kez 14 pt, yine sığmazsa kelime sınırında "…". */
+/** #1454 · #1473: kelime ortadan bölünmez, en çok 3 satır; sığmazsa bir kez 14 pt, yine sığmazsa kelime sınırında "…". */
 function RafKartBasligi({ baslik }: { baslik: string }) {
   const { fontScale } = useWindowDimensions();
   const d = rafBasligiDuzeni(baslik, fontScale);
   return (
     <Text
       style={[s.boKartBaslik, { fontSize: d.boyut, lineHeight: d.satirYuksekligi }]}
-      numberOfLines={3}
+      numberOfLines={RAF_BASLIK_SATIR}
       maxFontSizeMultiplier={rafBasligiYaziCarpani(baslik)}
       testID="raf-kart-baslik"
     >
