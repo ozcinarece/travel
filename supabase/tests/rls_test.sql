@@ -10025,4 +10025,85 @@ do $$ begin
   assert not exists (select 1 from public.yer_foto_onerileri where yol like 'yer/foto-1318/%'), '#1318: öneri silinince adayları gider';
 end $$;
 
+-- ---------------------------------------------------------------- #1442 KK3d-3: yayındaki il listesinde dar place_id yazımı
+-- `icerik_il_place_id_yaz` yalnız postgres (içerik hattı): yalnız yayındaki listede, OSM kimliği ve eski place_id'ye tam uyan
+-- satırın yalnız `place_id`'si yazılır. BO alanları (ad, kategori, amaçlar, neden, gorunur, sıra), konum ve damga değişmez;
+-- uymayan bir öğe bütün çağrıyı geri alır; BO "son değişiklik" satırı değişmez.
+insert into public.il_listeleri (il_slug, il, yayinda, yayinlandi_at) values ('il-1442', 'Kimlik', true, now());
+insert into public.il_listeleri (il_slug, il) values ('il-1442t', 'Taslak');
+insert into public.il_oneriler (il_slug, sira, ad, kategori, amaclar, neden, osm, place_id, lat, lng, konum_kaynagi, google_fetched_at, gorunur) values
+  ('il-1442', 1, 'Göl', 'doga', '{doga}', 'Göl kıyısı', 'node/14421', 'ChIJ_1442_eski1', 40.1, 31.1, 'osm', null, true),
+  ('il-1442', 2, 'Tepe', 'manzara', '{}', 'Manzara', 'way/14422', 'ChIJ_1442_eski2', 40.2, 31.2, 'osm', null, true),
+  ('il-1442', 3, 'Lokanta', 'yemek', '{lezzet}', 'Yemek', null, 'ChIJ_1442_google', 40.3, 31.3, 'google_30g', now() - interval '2 days', true),
+  ('il-1442', 4, 'Gizli', 'carsi', '{}', 'Gizli', 'node/14424', 'ChIJ_1442_gizli', 40.4, 31.4, 'osm', null, false),
+  ('il-1442t', 1, 'Taslakta', 'doga', '{}', null, 'node/14425', 'ChIJ_1442_taslak', null, null, null, null, true);
+update public.il_listeleri set degistiren = 'rehber', degisti_at = now() - interval '1 day' where il_slug in ('il-1442', 'il-1442t');
+create temp table il_1442_once as select id, to_jsonb(o) - 'place_id' as satir, place_id from public.il_oneriler o where il_slug like 'il-1442%';
+do $$ begin
+  assert not has_function_privilege('anon', 'public.icerik_il_place_id_yaz(text, jsonb)', 'execute')
+     and not has_function_privilege('authenticated', 'public.icerik_il_place_id_yaz(text, jsonb)', 'execute')
+     and not has_function_privilege('service_role', 'public.icerik_il_place_id_yaz(text, jsonb)', 'execute'),
+    '#1442 KK3d-3: yalnız postgres çağırır';
+  assert (select p.prosecdef and p.proconfig @> array['search_path=""'] from pg_proc p
+           where p.oid = 'public.icerik_il_place_id_yaz(text, jsonb)'::regprocedure), '#1442 KK3d-3: security definer, search_path boş';
+end $$;
+set role anon;
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":null}]')$$, '42501');
+reset role;
+set role authenticated;
+select pg_temp.as_email(:E, 'ozcinar.ece@gmail.com');
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":null}]')$$, '42501');
+reset role;
+set role service_role;
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":null}]')$$, '42501');
+reset role;
+-- Liste yok / taslak / bozuk girdi.
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442-yok', '[{"osm":"node/14421","eski":null,"yeni":null}]')$$, 'P0002');
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442t', '[{"osm":"node/14425","eski":"ChIJ_1442_taslak","yeni":null}]')$$, '55000');
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[]')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '{"osm":"node/14421"}')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":null,"ad":"Başka"}]')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":null,"gorunur":false}]')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1"}]')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"nokta/1","eski":"ChIJ_1442_eski1","yeni":null}]')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":"kısa"}]')$$, '22023');
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":null},{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":null}]')$$, '22023');
+-- Eski id uymayan öğe ya da Google konumlu (OSM'siz) satır: bütün çağrı geri alınır.
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":"ChIJ_1442_yeni1"},{"osm":"way/14422","eski":"ChIJ_1442_baska","yeni":null}]')$$, 'P0002');
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/99999","eski":"ChIJ_1442_google","yeni":null}]')$$, 'P0002');
+do $$ begin
+  assert not exists (select 1 from public.il_oneriler o join il_1442_once b using (id) where o.place_id is distinct from b.place_id),
+    '#1442 KK3d-3: reddedilen çağrı hiçbir şey yazmaz (tek işlem)';
+end $$;
+do $$
+declare
+  r jsonb;
+  v_toplam bigint := (select count(*) from public.il_oneriler);
+begin
+  r := public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":"ChIJ_1442_yeni1"},{"osm":"node/14424","eski":"ChIJ_1442_gizli","yeni":null}]');
+  assert r = '{"slug": "il-1442", "yazilan": 2}'::jsonb, '#1442 KK3d-3: yazılan satır sayısı döner';
+  assert (select place_id = 'ChIJ_1442_yeni1' from public.il_oneriler where il_slug = 'il-1442' and osm = 'node/14421'), '#1442 KK3d-3: yeni id yazılır';
+  assert (select place_id is null from public.il_oneriler where il_slug = 'il-1442' and osm = 'node/14424'), '#1442 KK3d-3: null yazılır';
+  assert not exists (select 1 from public.il_oneriler o join il_1442_once b using (id) where (to_jsonb(o) - 'place_id') is distinct from b.satir),
+    '#1442 KK3d-3: ad, kategori, amaçlar, neden, gorunur, sıra, konum, kaynak ve damga değişmez';
+  assert (select gorunur = false from public.il_oneriler where il_slug = 'il-1442' and osm = 'node/14424'), '#1442 KK3d-3: gizli satır gizli kalır';
+  assert not exists (select 1 from public.il_oneriler o join il_1442_once b using (id)
+                      where o.osm not in ('node/14421', 'node/14424') and o.place_id is distinct from b.place_id),
+    '#1442 KK3d-3: girdide olmayan satırın place_id''si değişmez';
+  assert (select count(*) from public.il_oneriler) = v_toplam, '#1442 KK3d-3: satır silinmez, eklenmez';
+  assert (select degistiren = 'rehber' and degisti_at < now() - interval '1 hour' from public.il_listeleri where il_slug = 'il-1442'),
+    '#1442 KK3d-3: BO son değişiklik satırı değişmez';
+  assert (select yayinda from public.il_listeleri where il_slug = 'il-1442'), '#1442 KK3d-3: liste yayında kalır';
+end $$;
+-- Aynı çağrı ikinci kez: eski id artık uymaz, hiçbir şey yazılmaz.
+select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":"ChIJ_1442_yeni1"}]')$$, 'P0002');
+set role anon;
+do $$ begin
+  assert (select place_id = 'ChIJ_1442_yeni1' from public.il_oneriler where il_slug = 'il-1442' and osm = 'node/14421'), '#1442 KK3d-3: yeni id anon''a döner';
+  assert not exists (select 1 from public.il_oneriler where il_slug = 'il-1442' and osm = 'node/14424'), '#1442 KK3d-3: gizli satır anon''a görünmez';
+end $$;
+reset role;
+drop table il_1442_once;
+delete from public.il_listeleri where il_slug in ('il-1442', 'il-1442t');
+
 \echo 'rls_test: TÜM TESTLER GEÇTİ'

@@ -19,7 +19,7 @@ export const KATEGORI_EN_AZ_OZEL = { yemek: 2, muze: 1 };
 export const NEDEN_EN_COK = 90;
 
 /** `icerik-google` place_id biçimi (Edge Function aynısını ister; biçim dışı id isteği bütünüyle düşürürdü). */
-const GOOGLE_PLACE_ID = /^[A-Za-z0-9_-]{10,255}$/;
+export const GOOGLE_PLACE_ID = /^[A-Za-z0-9_-]{10,255}$/;
 
 const UST_ALANLAR = new Set(['il', 'slug', 'guncelleme', 'oneriler']);
 const YER_ALANLARI = new Set(['sira', 'ad', 'kategori', 'amaclar', 'ilce', 'merkeze_km', 'neden', 'osm', 'place_id', 'gorunur']);
