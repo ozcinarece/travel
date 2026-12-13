@@ -130,7 +130,7 @@ describe('#1285 KK6a · KK6b: gri kipte "Yakındaki diğer yerler" hemen kurulur
     expect(gri().map((p) => p.id.slice(2)).sort()).toEqual(['g-carsi', 'g-kaplica', 'g-konak']);
   });
 
-  it('kategori seçilince ("Tüm Bolu"da olsa da) gri kip: o sekmenin anahtarıyla hemen; "Hepsi"ye dönünce yeni istek yok', async () => {
+  it('bölge seçiliyken kategori seçilince o sekmenin anahtarıyla hemen bir çağrı; "Hepsi"ye dönüp yeniden seçince yeni istek yok', async () => {
     const r = kur();
     fireEvent.press(hapBul('Mudurnu'));
     await bekle();
@@ -163,7 +163,7 @@ describe('#1285 KK6a · KK6b: gri kipte "Yakındaki diğer yerler" hemen kurulur
 });
 
 describe('#1285 KK6c: uzakta bölge adı noktaların üstünde', () => {
-  it('bölge adı işaretinin zIndex\'i (native ve web `pinZ`) öneri noktalarından ve pinlerinden büyük; nokta gizlenmez', async () => {
+  it('bölge adı işaretinin zIndex\'i (native ve web `pinZ`) öneri noktalarından büyük, pinlerinden küçük (kanvas); nokta gizlenmez', async () => {
     kur();
     // Uzak (il) görünümü: her öneri nokta, bölge adları büyük gri harf.
     act(() => mockHarita.son.onBolgeDegisti?.(bolgeHesapla({ lat: 40.6, lng: 31.4 }, 1.2, 1.2)));
@@ -175,11 +175,16 @@ describe('#1285 KK6c: uzakta bölge adı noktaların üstünde', () => {
     // KK3: hiçbir öneri gizlenmez.
     expect(oneriler).toHaveLength(YERLER.length);
     const enAz = Math.min(...adlar.map(pinZ));
-    for (const p of oneriler) expect(pinZ(p)).toBeLessThan(enAz);
-    expect(enAz).toBeGreaterThan(pinZ({ id: 'x', tur: 'v40', v40Bicim: 'pin', enSevilen: true, konum: MERKEZ, renk: '#000' }));
-    expect(enAz).toBeGreaterThan(pinZ({ id: 'x', tur: 'v40', v40Bicim: 'google', konum: MERKEZ, renk: '#000' }));
-    // Otel ve listendeki yer yerleşimde adın önünde: çizimde de üstte kalır.
-    expect(enAz).toBeLessThan(pinZ({ id: 'x', tur: 'v40', v40Bicim: 'listende', konum: MERKEZ, renk: '#000' }));
+    const enCok = Math.max(...adlar.map(pinZ));
+    for (const p of oneriler.filter((o) => o.v40Bicim === 'nokta')) expect(pinZ(p)).toBeLessThan(enAz);
+    for (const p of oneriler.filter((o) => o.v40Bicim !== 'nokta')) expect(pinZ(p)).toBeGreaterThan(enCok);
+    const z = (ek: Partial<HaritaPini>) => pinZ({ id: 'x', tur: 'v40', konum: MERKEZ, renk: '#000', ...ek });
+    // Kanvas `Harita_v40_Uzak`: adlar pinlerin altında, noktaların (ve gri Google yerlerinin) üstünde.
+    expect(enAz).toBeGreaterThan(z({ v40Bicim: 'nokta' }));
+    expect(enAz).toBeGreaterThan(z({ v40Bicim: 'google' }));
+    expect(enCok).toBeLessThan(z({ v40Bicim: 'pin' }));
+    expect(enCok).toBeLessThan(z({ v40Bicim: 'pin', enSevilen: true }));
+    expect(enCok).toBeLessThan(z({ v40Bicim: 'listende' }));
     // Üstteki ad dokunuşu alttaki noktaya bırakır (web `clickable`, iOS `tappable` kapalı).
     for (const a of adlar) expect(dokunusuIletir(a)).toBe(false);
     for (const p of oneriler) expect(dokunusuIletir(p)).toBe(true);

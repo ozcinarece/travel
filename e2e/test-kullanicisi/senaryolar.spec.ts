@@ -498,6 +498,8 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       const digerKume = new Set(digerKimlikler);
       const fazla = [...new Set([...griBicimi.keys(), ...griDisarida])].filter((id) => !digerKume.has(id)).length;
       const griDokum = `diğer yerler ${digerKimlikler.length} (kaydırmadan gri işaret ${griOnce}): kadrajda ${gri.kadrajda} (gri pin ${gri.google}, gri nokta ${gri.googleNokta}), kadraj dışı ${gri.kadrajDisi}, fazla ${fazla}`;
+      // #1285 KK6a: gri kipte "diğer yerler" liste kaydırılmadan gelmeli; satır varken kaydırmadan önce haritada gri işaret yoksa hata.
+      if (digerKimlikler.length > 0 && griOnce === 0) throw new Error(`diğer yerler kaydırmadan gelmedi: haritada gri işaret 0, kaydırınca ${digerKimlikler.length} satır (${griDokum})`);
       if (gri.eksik > 0) throw new Error(`listedeki ${digerKimlikler.length} diğer yerin ${gri.eksik} tanesinin haritada gri işareti yok (${griDokum}; ${dokum})`);
       if (fazla > 0) throw new Error(`haritada listede olmayan ${fazla} gri işaret var (${griDokum})`);
       return `liste ${kimlikler.length} öneri: ${dokum}; haritada kadrajdaki öneri işareti ${bicimi.size}; ${griDokum}`;
