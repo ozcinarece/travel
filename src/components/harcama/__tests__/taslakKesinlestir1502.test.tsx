@@ -253,7 +253,8 @@ describe('#1502 KK2 Sil, Kesinleştir ile yarışmaz', () => {
     fireEvent.press(r.getByText(t('harcama.taslak.kesinlestir')));
     await act(async () => evet(true));
     await act(async () => birak());
-    await waitFor(() => expect(onBildirim).toHaveBeenCalledWith(t('harcama.taslak.kesinlesti')));
+    // #1508 KK2: yok sayılan Sil kesinleşme bildiriminde söylenir.
+    await waitFor(() => expect(onBildirim).toHaveBeenCalledWith(t('harcama.taslak.kesinlestiSilinmedi')));
     expect(onBildirim).not.toHaveBeenCalledWith(t('harcama.taslak.silindi'));
     expect(onBildirim).not.toHaveBeenCalledWith(t('harcama.taslak.silinemedi'));
   });
