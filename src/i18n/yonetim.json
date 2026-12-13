@@ -693,6 +693,7 @@
   "ilOneri": {
     "il": "İl",
     "ozet": "{yer} yer · {gorunur} görünür · {durum}, son değişiklik {kim} · {zaman}",
+    "inceEk": " · ince (Merkez {n}/{esik})",
     "durum": {
       "yayinda": "yayında",
       "taslak": "taslak"

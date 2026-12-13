@@ -48,6 +48,7 @@ jest.mock('@/features/yonetim/ilOneriSorgulari', () => ({
   ilOnerileriAnahtari: (s: string) => ['il-oneriler', s],
   useIlListeleri: () => ({ data: [{ il_slug: 'bolu', il: 'Bolu', yayinda: false, degistiren: 'rehber', degisti_at: null }] }),
   useIlOnerileri: () => ({ data: [] }),
+  useIlMerkezSatirlari: () => ({ data: undefined }),
   ilOneriEkle: (...a: unknown[]) => mockEkle(...a),
   ilListesiYayinla: jest.fn(),
   ilListeleriniYayinla: jest.fn(),
