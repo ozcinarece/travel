@@ -1832,6 +1832,7 @@
       "tutarHatali": "Geçerli bir tutar yaz",
       "sil": "Taslağı sil",
       "silBaslik": "Taslak silinsin mi?",
+      "silMetin": "Taslak bakiyelere girmemişti. Ekleyen ya da gezinin sahibi Son değişiklikler'den geri alabilir.",
       "silPasif": "Taslak kesinleşirken silinemez",
       "silindi": "Taslak silindi",
       "silinemedi": "Taslak silinemedi. Tekrar dene.",
@@ -2004,7 +2005,11 @@
     "gunKaldirdi": "{n}. günü kaldırdı",
     "gunKaldirmaGeri": "{n}. günü geri koydu",
     "paylasimAcildi": "geziyi linkle paylaştı",
-    "paylasimKapandi": "paylaşım linkini kapattı"
+    "paylasimKapandi": "paylaşım linkini kapattı",
+    "taslakEkledi": "\"{ad}\" taslağını ekledi",
+    "taslakEklediAdsiz": "bir taslak ekledi",
+    "taslakSildi": "\"{ad}\" taslağını sildi",
+    "taslakSildiAdsiz": "bir taslağı sildi"
   },
   "paylasim": {
     "menu": "Geziyi paylaş",
