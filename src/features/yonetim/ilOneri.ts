@@ -19,6 +19,8 @@ export type IlOneri = {
   neden: string | null;
   place_id: string | null;
   gorunur: boolean;
+  /** OSM kimliği (`node/…`); #966 KK4 Merkez sayımında "konumlu" ölçütü. */
+  osm?: string | null;
 };
 
 export type IlListesi = {
@@ -85,6 +87,47 @@ export function kategoriTahmini(tip: string | null | undefined, secili: IlKatego
   if (/observation|scenic|viewpoint/.test(t)) return 'manzara';
   if (/park|beach|lake|natural|garden|national|nature|campground|island/.test(t)) return 'doga';
   return 'tarih';
+}
+
+/** #966 KK1/KK4: il merkezi bölgesinde en az bu kadar öneri. */
+export const MERKEZ_ESIGI = 15;
+/** #966 (#1011 kuralı, Rehber'in sayımı): merkeze bu kadar (km) içindeki yer il merkezi bölgesindedir (`BOLGE_AYRIM_M`). */
+export const MERKEZ_KM = 15;
+/**
+ * #966 onaylı Merkez eşikleri (her değerin kaynağı yanında):
+ * - Kırıkkale 11, Rize 14: Ürün 13 Aralık 15:18 (iki kaynaklı yeni yer yok).
+ * - Muğla 8, Aydın 8: "#966 A", Ürün 3 Aralık (asıl yerleri ilçede).
+ * - Ağrı 3: #1082 (Ürün 3 Aralık "Ağrı için Merkez eşiği 3 olsun"), #1091 ("Merkez 3, eşik tamam").
+ * - Düzce 6: #1085 ("Düzce: Merkez 6 kabul").
+ * - Bingöl 5: #1091 ("Bingöl: Merkez 5" onaylandı); #1085 kuralı: eşik = kaynaklı yer sayısı, en az 3.
+ * - Şırnak 2: #1091.
+ */
+export const MERKEZ_ISTISNALARI: Readonly<Record<string, number>> = {
+  kirikkale: 11,
+  rize: 14,
+  mugla: 8,
+  aydin: 8,
+  agri: 3,
+  duzce: 6,
+  bingol: 5,
+  sirnak: 2,
+};
+
+export type MerkezSatiri = Pick<IlOneri, 'merkeze_km' | 'place_id' | 'gorunur'> & { osm?: string | null };
+
+/**
+ * #966 KK4: il merkezi bölgesindeki öneri sayısı — Rehber'in #1011 sayımıyla aynı: görünür, konumlu (`osm` ya da `place_id`
+ * var) ve `merkeze_km` ≤ 15. Bölge sayısına bakılmaz (Ürün 9 Aralık).
+ */
+export function merkezSayisi(satirlar: readonly MerkezSatiri[]): number {
+  return satirlar.filter((o) => o.gorunur && (!!o.osm || !!o.place_id) && o.merkeze_km !== null && Number(o.merkeze_km) <= MERKEZ_KM).length;
+}
+
+/** #966 KK4: Merkez sayısı ilin eşiğinin (15; istisnalar `MERKEZ_ISTISNALARI`) altındaysa uyarı değerleri, değilse null. */
+export function merkezUyarisi(slug: string, satirlar: readonly MerkezSatiri[]): { n: number; esik: number } | null {
+  const esik = MERKEZ_ISTISNALARI[slug] ?? MERKEZ_ESIGI;
+  const n = merkezSayisi(satirlar);
+  return n < esik ? { n, esik } : null;
 }
 
 export function yeniSira(liste: readonly IlOneri[]): number {

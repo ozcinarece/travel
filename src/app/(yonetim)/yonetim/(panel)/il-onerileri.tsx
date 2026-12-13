@@ -11,7 +11,19 @@ import { YerFotoAdaylari } from '@/components/yonetim/il/YerFotoAdaylari';
 import { Aciklama, YonetimSayfasi } from '@/components/yonetim/Kabuk';
 import { yIl, yRenk } from '@/components/yonetim/tema';
 import { useYonetimSehirleri } from '@/features/yonetim/geziSorgulari';
-import { ilceler, kategoriSayilari, kategoriTahmini, silindiSirasi, suz, tasi, yeniSira, zamanEtiketi, type IlKategori, type IlOneri } from '@/features/yonetim/ilOneri';
+import {
+  ilceler,
+  kategoriSayilari,
+  kategoriTahmini,
+  merkezUyarisi,
+  silindiSirasi,
+  suz,
+  tasi,
+  yeniSira,
+  zamanEtiketi,
+  type IlKategori,
+  type IlOneri,
+} from '@/features/yonetim/ilOneri';
 import {
   IL_LISTELERI,
   ilListeleriniYayinla,
@@ -22,6 +34,7 @@ import {
   ilOneriSirala,
   ilOnerileriAnahtari,
   useIlListeleri,
+  useIlMerkezSatirlari,
   useIlOnerileri,
   useYayinlanabilirIller,
   type IlOneriAlanlari,
@@ -41,6 +54,7 @@ export default function IlOnerileriSayfasi() {
   const oneriler = useIlOnerileri(slug);
   const sehirler = useYonetimSehirleri();
   const yayinlanabilir = useYayinlanabilirIller();
+  const merkezSatirlari = useIlMerkezSatirlari();
   const [kategori, setKategori] = useState<IlKategori | null>(null);
   const [ilce, setIlce] = useState<string | null>(null);
   const [aramaAcik, setAramaAcik] = useState(false);
@@ -152,6 +166,14 @@ export default function IlOnerileriSayfasi() {
     setTopluMesgul(false);
   };
 
+  // #966 KK4: il merkezi bölgesi eşiğin altındaysa " · ince (Merkez 11/15)". Açık ilde kendi satırlarından (iyimser
+  // güncellemeyle hemen değişir), diğer illerde toplu sorgudan; satırlar gelmeden uyarı yazılmaz.
+  const inceEki = (s: string) => {
+    const satirlar = s === slug && oneriler.data ? oneriler.data : merkezSatirlari.data?.get(s);
+    const uyari = satirlar ? merkezUyarisi(s, satirlar) : null;
+    return uyari ? ty('ilOneri.inceEk', uyari) : '';
+  };
+
   const ozet = liste
     ? ty('ilOneri.ozet', {
         yer: tum.length,
@@ -159,7 +181,7 @@ export default function IlOnerileriSayfasi() {
         durum: ty(`ilOneri.durum.${liste.yayinda ? 'yayinda' : 'taslak'}`),
         kim: ty(`ilOneri.kim.${liste.degistiren}`),
         zaman: zamanEtiketi(liste.degisti_at, new Date(), ty('ilOneri.bugun')),
-      })
+      }) + inceEki(liste.il_slug)
     : '';
 
   return (
@@ -181,7 +203,7 @@ export default function IlOnerileriSayfasi() {
                 style={ilDom}>
                 {listeler.data.map((l) => (
                   <option key={l.il_slug} value={l.il_slug}>
-                    {l.il}
+                    {l.il + inceEki(l.il_slug)}
                   </option>
                 ))}
               </select>
