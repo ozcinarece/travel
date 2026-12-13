@@ -10098,7 +10098,10 @@ select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"
 select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"nokta/1","eski":"ChIJ_1442_eski1","yeni":null}]')$$, '22023');
 select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":"kısa"}]')$$, '22023');
 select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":null},{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":null}]')$$, '22023');
--- Eski id uymayan öğe ya da Google konumlu (OSM'siz) satır: bütün çağrı geri alınır.
+-- Eski id uymayan öğe ya da OSM uyuşmazlığı (Google konumlu satırın place_id'si listede olmayan bir OSM kimliğiyle):
+-- bütün çağrı geri alınır. #1488 KK2: ikinci çağrı (`node/99999`) `osm` eşleşmesinde düşer; fonksiyondaki `konum_kaynagi is distinct
+-- from 'google_30g'` koşulu sınanmaz ve hiç devreye girmez, çünkü `il_oneriler_google_kimlik` kısıtı Google konumlu satırı
+-- OSM'siz tutar (o satır `osm = …` eşleşmesine zaten giremez).
 select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/14421","eski":"ChIJ_1442_eski1","yeni":"ChIJ_1442_yeni1"},{"osm":"way/14422","eski":"ChIJ_1442_baska","yeni":null}]')$$, 'P0002');
 select pg_temp.hata_bekle($$select public.icerik_il_place_id_yaz('il-1442', '[{"osm":"node/99999","eski":"ChIJ_1442_google","yeni":null}]')$$, 'P0002');
 do $$ begin

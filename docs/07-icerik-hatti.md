@@ -36,7 +36,7 @@ oturum ◀── adım durumları ve duyurular (yalnız sayı, slug, id) · şif
 | `kontrol` | Slug için: durum, gün ve durak sayısı, place_id'si eksik durak, yazıdaki mekanlar, updated_at, BO linki | Hayır |
 | `sil` | `icerik_gezi_taslak_sil` (yalnız taslak) | `kuru=false` ise |
 | `temizle` | Geçici `icerik-sonuc/*` dallarını siler | Dal siler |
-| `il-kimlik` | #1442 KK3d: yayındaki il listesinde şüpheli kimlik. `istek` `{"bul": [...], "koru": [...]}`: satırların `place_id`'si OSM konumu çevresinde 100 m ile yeniden aranır (`kimlik`, ücretsiz; satır başına en çok 1 aday `konum` ile denetlenir, OSM'ye ≤ 100 m ise öneri), sonuç `oN · eski → yeni/null`; `koru`daki satırda Google aynı id'yi ilk döndürürse dokunulmaz. `istek` boş: **dar yazım**, il dosyasındaki `place_id`'ler yayındaki listeye (`icerik_il_place_id_yaz`); yalnız `place_id`, yalnız OSM'li satır (OSM kimliğiyle eşlenir), Google'a gidilmez, BO alanlarına (`ad`, `kategori`, `amaclar`, `neden`, `gorunur`, sıra) dokunulmaz. Kuru: fark listesi `oN · eski id → yeni id/null` | Yeniden bulma: hayır · dar yazım: `kuru=false` ise (yalnız `place_id`) |
+| `il-kimlik` | #1442 KK3d: yayındaki il listesinde şüpheli kimlik. `istek` `{"bul": [...], "koru": [...]}`: satırların `place_id`'si OSM konumu çevresinde 100 m ile yeniden aranır (`kimlik`, ücretsiz; satır başına en çok 3 aday sırayla `konum` ile denetlenir, OSM'ye ≤ 100 m olan ilk aday öneri), sonuç `oN · eski → yeni/null`; `koru`daki satırda Google aynı id'yi ilk döndürürse dokunulmaz. `istek` boş: **dar yazım**, il dosyasındaki `place_id`'ler yayındaki listeye (`icerik_il_place_id_yaz`); yalnız `place_id`, yalnız OSM'li satır (OSM kimliğiyle eşlenir), Google'a gidilmez, BO alanlarına (`ad`, `kategori`, `amaclar`, `neden`, `gorunur`, sıra) dokunulmaz. Kuru: fark listesi `oN · eski id → yeni id/null` | Yeniden bulma: hayır · dar yazım: `kuru=false` ise (yalnız `place_id`) |
 
 **Kuru çalıştırma** (`kuru`, varsayılan `true`): yükle ve sil her şeyi yapar — doğrulayıcı, Google detayı, veritabanı
 denetimleri — ama yazmaz. Çağrı bir `DO` bloğunda çalışır ve sonucunu bir hatayla taşıyarak biter; işlem her durumda geri
@@ -135,7 +135,7 @@ Hata kodları: `22023` geçersiz veri · `23505` slug ya da şehir zaten var · 
 | `yukle` kuru + gerçek | 2 × 12 durak × Place Details Pro (17 $/1000) | 0,41 $ |
 | `il` (#974, yalnız `kuru=false`) | OSM'siz ve place_id'li satır başına 1 × Place Details Essentials (5 $/1000), yalnız `location`; il başına 0–50 (Bolu 26) | il başına ≤ 0,25 $; 81 il ≈ 1.000 istek ≈ 5 $ |
 | `il` kimlik denetimi (#1442, kuru dahil) | OSM'li ve place_id'li satır başına 1 × Place Details Essentials, yalnız `location` (aynı `konum` isteği, ≤ 60'lık parçalar); Bolu 22 | her çalıştırmada il başına ≤ 0,25 $ |
-| `il-kimlik` yeniden bulma (#1442 KK3d-1) | satır başına 1 × Text Search IDs Only (ücretsiz) + en çok 1 × Place Details Essentials (yalnız `location`); dar yazım Google'a gitmez | Bolu 6 satır ≤ 0,03 $ |
+| `il-kimlik` yeniden bulma (#1442 KK3d-1) | satır başına 1 × Text Search IDs Only (ücretsiz) + en çok 3 × Place Details Essentials (yalnız `location`, #1488); dar yazım Google'a gitmez | Bolu 6 satır ≤ 0,09 $ |
 | **Gezi başına** | | **≈ 0,91 $** (30 kısa liste + 14 durakla en çok 1,08 $) |
 
 Ücretsiz aylık kota (Google Maps Platform, SKU başına; uygulamayla ortak): Pro 5.000, Enterprise 1.000 istek. Bu kotalar
