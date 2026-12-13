@@ -806,8 +806,9 @@ function ProgramSekmesi({
     const onay = await onayIste(t('program.menuCikar'), t('program.menuCikarMetin'), t('program.menuCikar'), t('genel.vazgec'));
     if (onay) guvenli(() => durakKaldir.mutateAsync(d.id));
   };
-  const tasi = async (from: number, to: number) => {
-    if (!gun || from === to) return;
+  // #1519 KK1: sıra değişmeyecekse `false` döner; `SiralaListesi` bırakılan satırı beklemeden yerine koyar.
+  const tasi = (from: number, to: number): boolean => {
+    if (!gun || from === to) return false;
     const liste = gunDurak.slice();
     const [eleman] = liste.splice(from, 1);
     liste.splice(to, 0, eleman);
@@ -833,6 +834,7 @@ function ProgramSekmesi({
       siraHatasiKaldir(gun.id);
       setKaydedildi(Date.now());
     });
+    return true;
   };
   const enKisaRotayaDiz = () => {
     if (!gun) return;
@@ -1314,7 +1316,7 @@ function ProgramSekmesi({
   const siralaTasi = (from: number, to: number) => {
     const a = gunDurak.findIndex((d) => d.id === siralaSatirlari[from]?.id);
     const b = gunDurak.findIndex((d) => d.id === siralaSatirlari[to]?.id);
-    if (a >= 0 && b >= 0) tasi(a, b);
+    return a >= 0 && b >= 0 ? tasi(a, b) : false;
   };
   const baslangicSaati = gun ? saatKisa(gun.start_time, saatKisa(seyahat.day_start, '09:00')) : '09:00';
 
