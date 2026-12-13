@@ -4,7 +4,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { googleYeriPini } from '@/components/harita/cekirdek/pinler';
-import { enYakinPin, GOOGLE_PIN_MERKEZ, pinKutusu, pinZ, V40, v18Capasi, v40DamlaAdGenisligi } from '@/components/harita/geo';
+import { enYakinPin, GOOGLE_PIN_MERKEZ, isaretciImzasi, pinKutusu, pinZ, V40, v18Capasi, v40DamlaAdGenisligi } from '@/components/harita/geo';
 import { haritaV40 } from '@/theme';
 import { ACIK_HARITA_STILI, HARITADAN_HARITA_STILI, haritaStili } from '@/components/harita/haritaStili';
 import type { HaritaPini } from '@/components/harita/tipler';
@@ -61,10 +61,16 @@ describe('#909 KK1 → #1020 KK1: haritadan stili', () => {
 });
 
 describe('#909 KK2: Google yeri işareti', () => {
-  const pin = googleYeriPini(googlePinKimligi('test-yer-1'), { lat: 40.74, lng: 31.61 }, 'museum', 'Örnek Müze');
+  const pin = googleYeriPini(googlePinKimligi('test-yer-1'), { lat: 40.74, lng: 31.61 }, 'Örnek Müze');
 
   it('#1285 KK7: kırmızı seçili damla, kategori glifi, ekran okuyucuda adı; kimliği öneri / listedeki pinlerden ayrı', () => {
-    expect(pin).toEqual(expect.objectContaining({ id: 'gy:test-yer-1', tur: 'google', renk: haritaV40.secili, ikon: 'muze' }));
+    expect(pin).toEqual(expect.objectContaining({ id: 'gy:test-yer-1', tur: 'google', renk: haritaV40.secili }));
+    // #1520: damla `ikon` okumuyordu; alan kalktı, imzaya da girmez.
+    expect(pin.ikon).toBeUndefined();
+    // İmza yalnız ekranda çizilenle değişir: aynı ad ve glif → aynı imza; glif değişince imza da değişir.
+    const muze = googleYeriPini(googlePinKimligi('test-yer-1'), { lat: 40.74, lng: 31.61 }, 'Örnek Müze', 'muze');
+    expect(isaretciImzasi(muze, false, false)).toBe(isaretciImzasi({ ...muze }, false, false));
+    expect(isaretciImzasi(muze, false, false)).not.toBe(isaretciImzasi({ ...muze, glif: undefined }, false, false));
     expect(pinErisimEtiketi(pin)).toBe('Örnek Müze');
     expect(googlePiniMi(pin.id)).toBe(true);
     expect(googlePiniMi('o:test-yer-1')).toBe(false);

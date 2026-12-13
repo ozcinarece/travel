@@ -174,8 +174,8 @@ describe('#985 KK-ek1: işaret dokunuştan Google konumuna kayar', () => {
     expect(googlePini()).toEqual(expect.objectContaining({ id: 'gy:test-google-1', konum: DOKUNUS.konum }));
     hazir = true;
     yeniden();
-    // Cevabın karesinde ikon kategoriye döner, konum sıçramaz.
-    expect(googlePini()).toEqual(expect.objectContaining({ id: 'gy:test-google-1', konum: DOKUNUS.konum, ikon: 'muze' }));
+    // Cevabın karesinde glif kategoriye döner, konum sıçramaz.
+    expect(googlePini()).toEqual(expect.objectContaining({ id: 'gy:test-google-1', konum: DOKUNUS.konum, glif: 'muze' }));
     ilerlet(150);
     const ara = googlePini()!.konum;
     expect(ara).not.toEqual(DOKUNUS.konum);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { bilinenKategori, kategoriEtiketi, sureMetni, varsayilanDakika } from '@/lib/kategori';
-import { pinIkonu, pinKategorisi } from '@/lib/pinIkonu';
+import { KATEGORI_PIN, pinKategorisi } from '@/lib/pinIkonu';
 
 describe('kategori ve süre (PRD §6)', () => {
   it('varsayılan dakika tabloya göre, bilinmeyen 45', () => {
@@ -50,7 +50,7 @@ describe('kategori ve süre (PRD §6)', () => {
     expect(kategoriEtiketi('cafeteria')).toBe('Lokanta');
     expect(varsayilanDakika('cafeteria')).toBe(75);
     expect(pinKategorisi('cafeteria')).toBe(pinKategorisi('restaurant'));
-    expect(pinIkonu('cafeteria')).toBe(pinIkonu('restaurant'));
+    expect(KATEGORI_PIN[pinKategorisi('cafeteria')].ikon).toBe(KATEGORI_PIN[pinKategorisi('restaurant')].ikon);
     expect(pinKategorisi('cafe')).toBe('kafe');
   });
 
