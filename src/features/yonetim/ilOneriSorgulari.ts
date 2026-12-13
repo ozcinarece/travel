@@ -69,6 +69,7 @@ export async function ilOneriSil(slug: string, id: string, kalanSira: string[]):
 /**
  * "+ Yer ekle": arama önerisinden yalnız `place_id` ve `primary_type` yazılır (Place Details isteği yok). PRD §7: Google'ın
  * adı saklanmaz; `ad` Ece'nin BO'da kendi yazdığı içerik metnidir. Konum boş kalır; içerik hattı OSM'den doldurur.
+ * #1526: `merkeze_km` (Merkez n/15 sayımı) konum yazıldığında veritabanında dolar (tetikleyici `il_oneri_merkeze_km`).
  */
 export async function ilOneriEkle(slug: string, yer: { place_id: string; ad: string; tip: string | null }, kategori: IlKategori, sira: number): Promise<void> {
   await hataVer(
