@@ -1146,10 +1146,7 @@ export function HaritaListe(p: Props) {
     }
     if (!seciciAcildi.current) return;
     seciciAcildi.current = false;
-    const zaman = setTimeout(() => {
-      if (Platform.OS === 'web') (hapRef.current as unknown as { focus?: () => void } | null)?.focus?.();
-      else erisimOdagi(hapRef.current);
-    }, SURE.kapanis + 50);
+    const zaman = setTimeout(() => erisimOdagi(hapRef.current), SURE.kapanis + 50);
     return () => clearTimeout(zaman);
   }, [seciciAcik]);
   const bolgeSec = (b: BolgeSeciciSatiri) => {
