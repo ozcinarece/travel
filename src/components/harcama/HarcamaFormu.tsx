@@ -190,6 +190,8 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   // kaydedilen harcamanın fişi silinmez; kayıt başarısızsa eski davranış (yüklenenler silinir).
   const kayitSonucu = useRef<Promise<string | null | undefined> | null>(null);
   const bagli = useRef(true);
+  // #1496 KK2: Kaydet'e yeniden giriş koruması (kayıt sürerken true).
+  const kaydediliyor = useRef(false);
   useEffect(
     () => () => {
       bagli.current = false;
@@ -255,7 +257,10 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
   const engel = salt || kaydet.isPending || fisYukleniyor ? null : kaydetEngeli({ tutar, kur, mod, kalan, seciliKisi: secili.size, payliKisi: tlPaylar?.size ?? 0 });
 
   const kaydetBas = () => {
+    // #1496 KK2: isPending çizilmeden gelen ikinci dokunuş (aynı kare) ikinci kayıt başlatmaz.
+    if (kaydediliyor.current) return;
     if (!hazir || !tutar || !tl || !tlPaylar) return;
+    kaydediliyor.current = true;
     setHata(null);
     // #1494: mutateAsync — sonucu form kapanmış (gözlemci gitmiş) olsa da gelir; çağrı başına onSuccess'e bağlı değil.
     const kayitFisi = fis;
@@ -281,6 +286,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
     );
     soz.then(
       () => {
+        kaydediliyor.current = false;
         kaydedilen.current = kayitFisi;
         // Fiş değiştiyse ya da kaldırıldıysa eski dosya silinir.
         if (harcama?.fis_yolu && harcama.fis_yolu !== kayitFisi) void fisSil(harcama.fis_yolu);
@@ -288,6 +294,7 @@ function FormIcerigi({ onKapat, seyahat, uyeler, harcama, durakId, onBildirim }:
         if (bagli.current) onKapat();
       },
       () => {
+        kaydediliyor.current = false;
         if (bagli.current) setHata(t('harcama.form.kaydedilemedi'));
       },
     );

@@ -8,7 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 
-import { harcamaAnahtari } from '@/features/harcama/sorgular';
+import { harcamaAnahtari, harcamaListesiniBekle } from '@/features/harcama/sorgular';
 import { YOL_CIFTI_ALANLARI, type YolAyarlari, type YolCifti } from '@/features/yonetim/yolFiyat';
 import { useOturum } from '@/lib/oturum';
 import { supabase } from '@/lib/supabase';
@@ -214,12 +214,17 @@ export function useTaslakEkle(seyahatId: string) {
 export function useTaslakKesinlestir(seyahatId: string) {
   const qc = useQueryClient();
   return useMutation({
+    // #1496 KK3: çevrimdışında duraklayıp süresiz dönmesin; istek denenir, düşerse mevcut "Kesinleştirilemedi" çıkar.
+    networkMode: 'always',
     mutationFn: async (g: { id: string; tl_kurus: number }) => {
       const { error } = await supabase.rpc('harcama_kesinlestir', { p_id: g.id, p_tl_kurus: g.tl_kurus });
       if (error) throw error;
     },
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: harcamaAnahtari(seyahatId) });
+    // #1496 KK1 (#1494 deseni): liste yeniden çekilmeden (en çok 3 sn) mutasyon bitmez; "Harcama kesinleşti" ve kapanma
+    // yeni tutar önbellekteyken ("Senin durumun", Toplam güncel). Bu sırada isPending sürer, Kesinleştir kapalı kalır.
+    onSuccess: () => harcamaListesiniBekle(qc, seyahatId),
+    onSettled: (_veri, hata) => {
+      if (hata) void qc.invalidateQueries({ queryKey: harcamaAnahtari(seyahatId) });
       void qc.invalidateQueries({ queryKey: ['degisiklikler', seyahatId] });
     },
   });
