@@ -35,6 +35,7 @@ describe('#943 · erisimOdagi', () => {
     const focus = jest.fn();
     expect(() => erisimOdagi({ focus } as unknown as View)).not.toThrow();
     expect(focus).toHaveBeenCalledTimes(1);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(mockFnh).not.toHaveBeenCalled();
     expect(odak).not.toHaveBeenCalled();
   });
