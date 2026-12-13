@@ -48,6 +48,8 @@ const ADIM_ALANLARI = {
   // #1448 KK1: "Kur" adımında başlıktan harita zeminine (tilesloaded) kadar; `zemin`: zamaninda / gec.
   zemin_ms: 'sayi?',
   zemin: 'metin?',
+  // #1504 KK1: "Şehri seç" adımında dokunuştan sihirbazın açılma çağrısına (`tamam_ms` yanında).
+  cozum_ms: 'sayi?',
   hata: 'metin?',
   not: 'metin?',
   konsol_hatalari: 'dizi',
@@ -201,7 +203,9 @@ export function ozetMetni(o) {
   // Ara süreli adımda (#1375) sonuç sütununda iki süre.
   // #1448: zemin beklenen adımda sonucun yanında zemin süresi (geç ise "geç").
   const zemin = (a) => ('zemin' in a ? ` · zemin ${ms(a.zemin_ms)}${a.zemin === 'gec' ? ' (geç)' : ''}` : '');
-  const sonuc = (a) => ('harita_ms' in a || 'bacak_ms' in a ? `harita ${ms(a.harita_ms)} · bacak ${ms(a.bacak_ms)}` : ms(a.tamam_ms)) + zemin(a);
+  // #1504: sihirbaz adımında sonucun yanında çözüm süresi.
+  const cozum = (a) => ('cozum_ms' in a ? ` · çözüm ${ms(a.cozum_ms)}` : '');
+  const sonuc = (a) => ('harita_ms' in a || 'bacak_ms' in a ? `harita ${ms(a.harita_ms)} · bacak ${ms(a.bacak_ms)}` : ms(a.tamam_ms)) + cozum(a) + zemin(a);
   const yavas = enYavasSatiri(adimlar);
   return [
     '### Test kullanıcısı (#995)',

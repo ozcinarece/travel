@@ -19,7 +19,7 @@ import { Atla, Kayit, varsaDokun } from './kayit';
 import { TELEFON } from './cihaz';
 import { onerilerdenEkle } from './oneriEkle';
 import { betikleriKur } from './tarayici';
-import { birakmaUst, eklemeSonucu, gunKartiDeseni, sablonDeseni, sayfaHali, secimGecti, seciliSekme, tumIlKaniti } from './yardimcilar.mjs';
+import { birakmaUst, cozumSuresi, eklemeSonucu, googleFarki, gunKartiDeseni, SIHIRBAZ_ISARETI, sablonDeseni, sayfaHali, secimGecti, seciliSekme, tumIlKaniti } from './yardimcilar.mjs';
 
 const ADRES = process.env.TK_ADRES ?? '';
 const CIKTI = path.resolve(process.env.TK_CIKTI ?? 'test-kullanicisi-cikti');
@@ -189,15 +189,39 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
   });
   // #1058 KK2: ara satır kalktı; listedeki ilk şehre dokunmak doğrudan tarih adımını açar. Nereye adımı açılırsa KK2 bozuk
   // sayılır (adım düşer); senaryonun kalanı için şehir bir sonraki adımda Nereye'den seçilir.
+  // #1504 KK1: `tamam_ms` (dokunuştan "Ne zaman?"a) yanında `cozum_ms` (dokunuştan sihirbazın açılma çağrısına; uygulamanın
+  // `__sihirbazAcilis` işareti, sayfa saati). Fark sihirbazın ilk çizimidir. Not: adımdaki Google isteği sayısı (KK3; yalnız sayı).
   await k.adim('2-kur', 'Şehri seç: doğrudan tarih', async () => {
     const neZaman = page.getByText(tr.sihirbaz.nezaman.baslik, { exact: true });
     const nereye = page.getByText(tr.sihirbaz.nereye.baslik, { exact: true });
+    const googleOnce = { ...k.google };
+    // Dokunuşun sayfa saatindeki anı: yakalama aşamasında ilk `touchstart`/`pointerdown` (ölçümün kendi süresine girmez).
+    const once = await page
+      .evaluate((ad) => {
+        const w = window as unknown as Record<string, unknown>;
+        const g: { t0: number | null } = { t0: null };
+        w[`${ad}Dokunus`] = g;
+        const yaz = () => {
+          if (g.t0 === null) g.t0 = performance.now();
+        };
+        for (const olay of ['touchstart', 'pointerdown']) window.addEventListener(olay, yaz, { capture: true, once: true });
+        return (w[ad] as { sayi: number } | undefined)?.sayi ?? 0;
+      }, SIHIRBAZ_ISARETI)
+      .catch(() => null);
     await k.olc(
       () => page.getByTestId('nereye-satir-0').tap(),
       () => expect(neZaman.or(nereye)).toBeVisible({ timeout: 20_000 }),
     );
+    const sonra = await page
+      .evaluate((ad) => {
+        const w = window as unknown as Record<string, unknown>;
+        return { t0: (w[`${ad}Dokunus`] as { t0: number | null } | undefined)?.t0 ?? null, isaret: (w[ad] as { sayi: number; son: number } | undefined) ?? null };
+      }, SIHIRBAZ_ISARETI)
+      .catch(() => null);
+    k.ekSure({ cozum_ms: once !== null && sonra?.t0 != null ? cozumSuresi({ once, t0: sonra.t0, isaret: sonra.isaret }) : null });
     if (await nereye.isVisible()) throw new Error('KK2: şehre dokununca tarih adımı yerine Nereye adımı açıldı');
     await expect(neZaman).toBeVisible();
+    return googleFarki(googleOnce, k.google);
   });
   await k.adim('2-kur', 'Nereye yedeği (varsa)', async () => {
     const nereye = page.getByText(tr.sihirbaz.nereye.baslik, { exact: true });

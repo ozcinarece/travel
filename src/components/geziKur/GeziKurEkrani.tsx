@@ -33,6 +33,7 @@ import {
 import { COZUM_SURESI_MS, durakAdlari, nereyeEslesmeleri, oneriAdlari, satirSehirleri, zamanAsimiyla, type NereyeSatiri } from '@/features/geziKur/nereye';
 import { ALT_GECIKME_MS, ALT_KAYMA, ALT_MS, kutuBaslangicFarki, KUTU_MS, yatayBaslangicFarki, type AramaGecisi } from '@/features/geziKur/gecis';
 import { useKimlerle } from '@/features/geziKur/kimlerle';
+import { sihirbazAcilisIsaretle } from '@/features/geziKur/olcum';
 import { useIlYerleri } from '@/features/icerik/ilOnerileri';
 import { ILLER } from '@/features/icerik/ilTablosu';
 import { useKesfetAkisi, type AkisGezisi } from '@/features/icerik/kesfetAkisi';
@@ -147,6 +148,7 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
       giris = { metin: ad };
     }
     if (cozumNo.current !== no) return;
+    sihirbazAcilisIsaretle();
     onKendiRota(giris, a);
     setMesgul(null);
   };
@@ -160,7 +162,13 @@ export function GeziKurEkrani({ sehirId, ilkMetin, arkadas, onKendiRota, gecis }
   };
   const satirSec = (x: NereyeSatiri) => {
     if (mesgul || sehirlerBekleniyor) return;
-    if (x.sehir) return onKendiRota({ sehirId: x.sehir.id }, yolArkadaslari());
+    // #1504: rehberli şehir (yayındaki `sehirler` satırı) burada Google'a gitmez; sihirbaz hemen açılır ve kimliği orada
+    // `icerikSehirSecimi` çözer (tabloda place_id ve tz yoksa o da Google'a gider). Satırında `sehir` olmayan il ya da ilçe (yalnız
+    // `ilTablosu`ndan; il listesi yayında olsa da) burada adıyla Google'da çözülür (Autocomplete + hafif yer, çözülürken satırda çark).
+    if (x.sehir) {
+      sihirbazAcilisIsaretle();
+      return onKendiRota({ sehirId: x.sehir.id }, yolArkadaslari());
+    }
     void coz(x.anahtar, x.ad, () => adlaSehirSecimi(x.ad, x.arama));
   };
   const googleSec = (o: Oneri) =>

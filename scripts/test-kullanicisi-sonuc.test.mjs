@@ -186,6 +186,23 @@ test('özet tablosunda zemin süresi ve geç işareti görünür', () => {
   assert.match(ozetMetni(ozet({ adimlar: [kur({ zemin_ms: null, zemin: 'gec' })] })), /\| 900 ms · zemin - \(geç\) \|/);
 });
 
+// #1504 KK1: "Şehri seç" adımı `tamam_ms` yanında `cozum_ms` yazar; özet sonuç sütununda gösterir.
+const sehirSec = (ek = {}) => adim({ no: 5, adim: 'Şehri seç', durum: 'tamam', hata: null, tamam_ms: 640, cozum_ms: 210, not: '2', ...ek });
+
+test('cozum_ms denetimden geçer; boş da olabilir, sayı dışı reddedilir', () => {
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [sehirSec()] })), []);
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [sehirSec({ cozum_ms: null })] })), []);
+  assert.deepEqual(ozetDenetle(ozet({ adimlar: [sehirSec({ cozum_ms: '210' })] })), ['ozet.json adimlar[0].cozum_ms: tür']);
+  assert.ok('metin' in ozetCiktisi(JSON.stringify(ozet({ adimlar: [sehirSec()] }))));
+});
+
+test('özet tablosunda çözüm süresi sonucun yanında görünür', () => {
+  assert.match(ozetMetni(ozet({ adimlar: [sehirSec()] })), /\| 5 \| 2-kur \| Şehri seç \| tamam \| 120 ms \| 640 ms · çözüm 210 ms \|/);
+  assert.match(ozetMetni(ozet({ adimlar: [sehirSec({ cozum_ms: null })] })), /\| 640 ms · çözüm - \|/);
+  // Alanı olmayan adımda çözüm yazılmaz.
+  assert.match(ozetMetni(ozet({ adimlar: [kur()] })), /\| 900 ms · zemin 420 ms \|/);
+});
+
 // #1396 KK3: `ozet` komutu herkese açık iş özetine basmadan önce denetler; sorun varsa hiçbir şey basılmaz, çıkış 1.
 const BETIK = fileURLToPath(new URL('./test-kullanicisi-sonuc.mjs', import.meta.url));
 const ozetKomutu = (icerik) => {
