@@ -210,9 +210,11 @@ describe('#1508 KK1 silme sürerken Kesinleştir pasif', () => {
     await waitFor(() => expect(mockSil).toBe(1));
     await waitFor(() => expect(kesinlestirDugmesi(r)).toBeDisabled());
     expect(kesinlestirDugmesi(r).props.accessibilityState).toEqual(expect.objectContaining({ disabled: true }));
+    expect(kesinlestirDugmesi(r).props.accessibilityHint).toBe(t('harcama.taslak.kesinlestirPasif'));
     await act(async () => birak());
     await waitFor(() => expect(onBildirim).toHaveBeenCalledWith(t('harcama.taslak.silinemedi')));
     await waitFor(() => expect(kesinlestirDugmesi(r)).toBeEnabled());
+    expect(kesinlestirDugmesi(r).props.accessibilityHint).toBeUndefined();
   });
 
   it('Sil onaylandığı karede basılan Kesinleştir RPC çağırmaz; "Silindi" ile "Kesinleştirilemedi" art arda çıkmaz', async () => {
@@ -250,7 +252,7 @@ describe('#1508 KK2 onay açıkken kesinleştirme başlarsa Sil sessiz kalmaz', 
     expect(mockSil).toBe(0);
   });
 
-  it('kesinleştirme onay cevaplanmadan bittiyse onaydaki Sil: silinmez, "kesinleşti, silinmedi" der', async () => {
+  it('kesinleştirme onay cevaplanmadan bittiyse onaydaki Sil: silinmez, "kesinleştiği için silinmedi" der', async () => {
     const { r, onBildirim } = ciz();
     let evet: (v: boolean) => void = () => undefined;
     mockOnayCevabi = () => new Promise<boolean>((coz) => (evet = coz));
@@ -258,9 +260,27 @@ describe('#1508 KK2 onay açıkken kesinleştirme başlarsa Sil sessiz kalmaz', 
     fireEvent.press(r.getByText(t('harcama.taslak.kesinlestir')));
     await waitFor(() => expect(onBildirim).toHaveBeenCalledWith(t('harcama.taslak.kesinlesti')));
     await act(async () => evet(true));
-    await waitFor(() => expect(onBildirim).toHaveBeenCalledWith(t('harcama.taslak.kesinlestiSilinmedi')));
+    await waitFor(() => expect(onBildirim).toHaveBeenCalledWith(t('harcama.taslak.kesinlestigiIcinSilinmedi')));
     expect(mockSil).toBe(0);
     expect(onBildirim).not.toHaveBeenCalledWith(t('harcama.taslak.silindi'));
+  });
+
+  it('kesinleştirme sürerken onaydaki Sil, kesinleştirme hatayla biterse: silinmez, tek bildirim ikisini söyler', async () => {
+    const { r, onBildirim } = ciz();
+    let evet: (v: boolean) => void = () => undefined;
+    mockOnayCevabi = () => new Promise<boolean>((coz) => (evet = coz));
+    fireEvent.press(silDugmesi(r));
+    const birak = kapiKur();
+    mockCevrimdisi = true;
+    await act(async () => {
+      fireEvent.press(r.getByText(t('harcama.taslak.kesinlestir')));
+    });
+    await waitFor(() => expect(mockRpc).toBe(1));
+    await act(async () => evet(true));
+    await act(async () => birak());
+    await waitFor(() => expect(onBildirim).toHaveBeenCalledWith(t('harcama.taslak.kesinlesmediSilinmedi')));
+    expect(onBildirim).toHaveBeenCalledTimes(1);
+    expect(mockSil).toBe(0);
   });
 
   it('Vazgeç denirse bildirim değişmez: yalnız "Harcama kesinleşti"', async () => {

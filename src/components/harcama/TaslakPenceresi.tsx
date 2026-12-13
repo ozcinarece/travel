@@ -72,13 +72,16 @@ function TaslakIcerik({ harcama, seyahatId, benId, k, onKapat, onBildirim }: Pro
       () => {
         kesinlesiyor.current = false;
         kesinlesmeSonucu.current = 'hata';
+        const yokSayildi = silYokSayildi.current;
         silYokSayildi.current = false;
-        onBildirim(t('harcama.taslak.kesinlesmedi'));
+        // #1508 KK2: onaylanan Sil de yok sayıldıysa tek bildirim ikisini birden söyler (silme burada başlatılmaz: KK1).
+        onBildirim(t(yokSayildi ? 'harcama.taslak.kesinlesmediSilinmedi' : 'harcama.taslak.kesinlesmedi'));
       },
     );
   };
   const silBas = async () => {
     // #1502 KK2: Sil, Kesinleştir ile aynı karede basılırsa (pasif henüz yansımadan) ya da onay sürerken kesinleştirme başlarsa silinmez.
+    // #1508 KK2: o durumda onaydaki Sil sessiz kalmaz; aşağıdaki bildirimler.
     if (!harcama || kesinlesiyor.current || siliniyor.current) return;
     const sayac = kesinlesmeSayaci.current;
     const onay = await onayIste(t('harcama.form.silBaslik'), t('harcama.form.silMetin'), t('harcama.taslak.sil'), t('genel.vazgec'));
@@ -86,13 +89,14 @@ function TaslakIcerik({ harcama, seyahatId, benId, k, onKapat, onBildirim }: Pro
     if (kesinlesmeSayaci.current !== sayac) {
       // #1508 KK2: onay açıkken kesinleştirme başladı; Sil sessizce kaybolmasın.
       // Sürüyorsa kesinleşme bildirimi "silinmedi" der (tek bildirim); kesinleştiyse onu şimdi söyle.
-      // Hatayla bittiyse harcama hâlâ taslak: kullanıcı onayladı, silme aşağıda sürer.
+      // Onay cevaplanmadan hatayla bittiyse harcama hâlâ taslak ve kullanıcı hatayı görüp onayladı: silme aşağıda sürer.
       if (kesinlesmeSonucu.current === 'suruyor') {
         silYokSayildi.current = true;
         return;
       }
       if (kesinlesmeSonucu.current === 'basarili') {
-        onBildirim(t('harcama.taslak.kesinlestiSilinmedi'));
+        // "Harcama kesinleşti" zaten çıktı; bu yalnız Sil'in neden olmadığını söyler.
+        onBildirim(t('harcama.taslak.kesinlestigiIcinSilinmedi'));
         return;
       }
     }
@@ -135,7 +139,14 @@ function TaslakIcerik({ harcama, seyahatId, benId, k, onKapat, onBildirim }: Pro
                 altRenk={renk.uyari}
               />
               {/* #1508 KK1: silme sürerken Kesinleştir pasif. */}
-              <Buton baslik={t('harcama.taslak.kesinlestir')} tur="vurgu" pasif={!kurus || sil.isPending} yukleniyor={kesinlestir.isPending} onPress={kesinlestirBas} />
+              <Buton
+                baslik={t('harcama.taslak.kesinlestir')}
+                tur="vurgu"
+                pasif={!kurus || sil.isPending}
+                yukleniyor={kesinlestir.isPending}
+                ipucu={sil.isPending ? t('harcama.taslak.kesinlestirPasif') : undefined}
+                onPress={kesinlestirBas}
+              />
             </>
           ) : (
             <Text style={s.alt}>{t('harcama.taslak.surucuYazar', { ad: k.ad(harcama.odeyen_id) })}</Text>
