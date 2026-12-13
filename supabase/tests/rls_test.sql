@@ -2643,7 +2643,7 @@ reset role;
 
 -- #192 Önerilen gezi rotası önbelleği: yayınlı gezide herkes okur, yayınlanmamışta yalnız admin; yazma yalnız service_role; durak
 -- değişince o günün bacakları silinir (süre değişikliği silmez); "Seyahatime al" bacakları fetched_at korunarak walk_cache'e
--- kopyalar (≤ 30 gün, üye, yayınlı gezi); günlük temizlik 31 günü aşanları siler.
+-- kopyalar (≤ 30 gün, üye, yayınlı gezi); günlük temizlik 30 günü aşanları siler.
 reset role;
 \set RU '''aaaaaaaa-1920-0000-0000-000000000001'''
 \set RN '''aaaaaaaa-1920-0000-0000-000000000002'''
@@ -2744,7 +2744,7 @@ select pg_temp.as_user(:RN);
 select pg_temp.hata_bekle($$select public.gezi_rotasini_seyahate_kopyala('19201920-0000-4000-8000-0000000000f1', '[]'::jsonb)$$, '42501');
 select pg_temp.hata_bekle($$select public.rota_onbellegi_temizle()$$, '42501');
 
--- KK6: günlük temizlik (oturumsuz, cron) 31 günü aşan satırları siler: rota önbelleği ve walk_cache.
+-- KK6: günlük temizlik (oturumsuz, cron) 30 günü aşan satırları siler: rota önbelleği ve walk_cache.
 reset role;
 update public.walk_cache set fetched_at = now() - interval '32 days' where trip_id = '19201920-0000-4000-8000-0000000000f1' and from_key = 'ChIJ-durak-T1xx';
 select public.rota_onbellegi_temizle();
@@ -2764,6 +2764,10 @@ insert into public.gezi_rota_onbellek (gezi_gun_id, kimden_durak_id, kime_durak_
 insert into public.walk_cache (trip_id, from_key, to_key, seconds, meters, fetched_at) values
   ('19201920-0000-4000-8000-0000000000f1', 'ChIJ-312-otuz', 'ChIJ-312-hedef', 300, 400, now() - interval '30 days 1 hour'),
   ('19201920-0000-4000-8000-0000000000f1', 'ChIJ-312-yirmidokuz', 'ChIJ-312-hedef', 300, 400, now() - interval '29 days');
+-- #737 Ö2 · #312: `yol_mesafeleri` de aynı 30 günlük eşikle silinir (ertelenen 20261228220000).
+insert into public.yol_mesafeleri (yer_a, yer_b, metre, saniye, fetched_at) values
+  ('ChIJ-312-yol-a', 'ChIJ-312-yol-otuz', 1000, 60, now() - interval '30 days 1 hour'),
+  ('ChIJ-312-yol-a', 'ChIJ-312-yol-yirmidokuz', 1000, 60, now() - interval '29 days');
 select public.rota_onbellegi_temizle();
 do $$
 begin
@@ -2771,9 +2775,12 @@ begin
   assert exists (select 1 from public.gezi_rota_onbellek where polyline = 'ydk'), '#312 KK6: 29 günlük rota satırı kalır';
   assert not exists (select 1 from public.walk_cache where from_key = 'ChIJ-312-otuz'), '#312 KK6: 30 günü aşan walk_cache satırı silinir';
   assert exists (select 1 from public.walk_cache where from_key = 'ChIJ-312-yirmidokuz'), '#312 KK6: 29 günlük walk_cache satırı kalır';
+  assert not exists (select 1 from public.yol_mesafeleri where yer_b = 'ChIJ-312-yol-otuz'), '#312 KK6: 30 gün 1 saat önceki yol_mesafeleri satırı gece temizliğinde silinir';
+  assert exists (select 1 from public.yol_mesafeleri where yer_b = 'ChIJ-312-yol-yirmidokuz'), '#312 KK6: 29 gün önceki yol_mesafeleri satırı kalır';
 end $$;
 delete from public.gezi_rota_onbellek where polyline = 'ydk';
 delete from public.walk_cache where from_key = 'ChIJ-312-yirmidokuz';
+delete from public.yol_mesafeleri where yer_a = 'ChIJ-312-yol-a';
 
 -- #926 KK1: route-legs "rota yok" bayrağı (walk_cache_rota_yok, yalnız service_role). Matris satırı varken seconds / meters /
 -- fetched_at korunur, yalnız bayrak; satır yoksa yalnız anahtar + bayrak (seconds -1, polyline null). Üye çağıramaz.
