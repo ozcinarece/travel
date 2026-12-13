@@ -426,15 +426,17 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
     // içinde boyutsuz kalan) öneri `eksik`tir. Kadraj = harita kutusu: alt sayfanın örttüğü işaret de kadrajda sayılır. Kayda yalnız
     // sayılar yazılır.
     // #1332 KK4 (KK9b kuralı bölge seçiliyken de): liste = nokta + pin + gri pin. Bölge seçiliyken zeminin Google yer etiketleri
-    // kapalı; "Yakındaki diğer yerler" satırlarının (`diger-ad-{place_id}`, listeyi kaydırınca bölüm görünür ve #1020'nin mevcut
-    // çağrısıyla gelir) her birinin haritada gri işareti var: `harita-diger-{google|googleNokta}-{place_id}`. Öneri satırları gibi
+    // kapalı; "Yakındaki diğer yerler" satırlarının (`diger-ad-{place_id}`, #1020'nin mevcut çağrısıyla gelir; #1285 KK6a: bölge
+    // seçilince hemen, liste kaydırılmadan) her birinin haritada gri işareti var: `harita-diger-{google|googleNokta}-{place_id}`. Öneri satırları gibi
     // kadraj dışındaki işaret ayrı sayılır; listede olmayan gri işaret `fazla`dır. Bölüm yoksa (sekmede bölüm yok, sonuç boş ya da
     // haritadan ekleme olmayan ekran) gri kısım 0 sayılır. Kimlikler kayda yazılmaz.
     await k.adim('3-harita', 'Liste = nokta + pin + gri pin', async () => {
       const listeKutusu = sayfa.getByTestId('v33-liste').filter({ visible: true }).first();
+      // #1285 KK6a · KK6d: gri işaretler liste kaydırılmadan (alt sayfa sürüklenmeden) gelir; sayı kaydırmadan önce okunur.
+      const griOnce = await page.locator('[data-testid="harita-liste"] [data-testid^="harita-diger-"]').count();
       const kimlikler = await listeKimlikleri(listeKutusu);
       if (kimlikler.length === 0) throw new Error('alt sayfanın listesinde satır yok');
-      // İlk kaydırma "diğer yerler" bölümünü gösterdi (tembel çağrı); sonuç ve gri işaretler gelsin, satırlar yeniden okunur.
+      // Kaydırma bölümün satırlarını çizdirdi; satırlar yeniden okunur.
       await bekle(1_500);
       const digerKimlikler = await listeKimlikleri(listeKutusu, 'diger-ad-');
       const isaretler = await page
@@ -495,7 +497,7 @@ test('test kullanıcısı senaryoları', async ({ page, context, browser }) => {
       }
       const digerKume = new Set(digerKimlikler);
       const fazla = [...new Set([...griBicimi.keys(), ...griDisarida])].filter((id) => !digerKume.has(id)).length;
-      const griDokum = `diğer yerler ${digerKimlikler.length}: kadrajda ${gri.kadrajda} (gri pin ${gri.google}, gri nokta ${gri.googleNokta}), kadraj dışı ${gri.kadrajDisi}, fazla ${fazla}`;
+      const griDokum = `diğer yerler ${digerKimlikler.length} (kaydırmadan gri işaret ${griOnce}): kadrajda ${gri.kadrajda} (gri pin ${gri.google}, gri nokta ${gri.googleNokta}), kadraj dışı ${gri.kadrajDisi}, fazla ${fazla}`;
       if (gri.eksik > 0) throw new Error(`listedeki ${digerKimlikler.length} diğer yerin ${gri.eksik} tanesinin haritada gri işareti yok (${griDokum}; ${dokum})`);
       if (fazla > 0) throw new Error(`haritada listede olmayan ${fazla} gri işaret var (${griDokum})`);
       return `liste ${kimlikler.length} öneri: ${dokum}; haritada kadrajdaki öneri işareti ${bicimi.size}; ${griDokum}`;

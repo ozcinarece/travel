@@ -182,7 +182,7 @@ describe('#1020 Yakındaki diğer yerler', () => {
     expect(haritadan.onEkle).toHaveBeenCalledWith(expect.objectContaining({ place_id: 'g-kafe', ad: 'Deneme Kafe', lat: 40.745, lng: 31.62, primary_type: 'cafe', puan: null, saatler: [], fotolar: [], foto_uri: null }));
   });
 
-  it('KK7 (inceleme): bölümün kendi layout.y\'si 0 olsa da (gerçek FlatList) içerik uzunsa kaydırmadan istek yok; sekme ve hap değişimi de istemez', async () => {
+  it('KK7 (inceleme): bölümün kendi layout.y\'si 0 olsa da (gerçek FlatList) içerik uzunsa kaydırmadan istek yok; #1285 KK6a: kategori seçilince (gri kip) hemen bir kez', async () => {
     const r = kur();
     fireEvent.press(tutamak());
     act(() => screen.getByTestId('diger-bolum').props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: BOLUM_H } } }));
@@ -190,11 +190,13 @@ describe('#1020 Yakındaki diğer yerler', () => {
     expect(digerCagrilari()).toHaveLength(0);
     act(() => fireEvent(screen.getByTestId('v33-liste'), 'contentSizeChange', 390, 5000));
     await bekle();
+    // "Hepsi" ve bölge yok (gri kip kapalı): tembel, görünmeden istek yok.
+    expect(digerCagrilari()).toHaveLength(0);
+    // #1285 KK6a: kategori seçilince (gri kip) sorgu bölüm görünmeden kurulur.
     r.yeniden({ kategori: 'yemek' });
     await bekle();
-    expect(digerCagrilari()).toHaveLength(0);
-    // Ayraç görünen alana girince (içerik kısalınca; kaydırma eşiği UI iş parçacığında, web görüntüsünde gerçek FlatList'le
-    // denendi) bir kez istenir.
+    expect(digerCagrilari().map(([, o]) => o.body.diger)).toEqual(['yemek']);
+    // KK6b: ayraç görünen alana girince (içerik kısalınca) ikinci istek yok.
     act(() => fireEvent(screen.getByTestId('v33-liste'), 'contentSizeChange', 390, 200 + BOLUM_H + 16));
     await bekle();
     expect(digerCagrilari()).toHaveLength(1);

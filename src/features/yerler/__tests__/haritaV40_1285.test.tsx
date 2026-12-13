@@ -346,15 +346,15 @@ describe('#1285 KK6: listende ve otel', () => {
     expect(StyleSheet.flatten(getByTestId('v40-otel').props.style)).toMatchObject({ width: 28, borderRadius: 8, backgroundColor: haritaV40.otel });
   });
 
-  it('çizim sırası: konum > seçili > otel > listende > en sevilen > öneri > nokta > bölge adı', () => {
+  it('çizim sırası: konum > seçili > otel > listende > bölge adı (#1285 KK6c) > en sevilen > öneri > nokta', () => {
     const p = oneri(yer('p1', pt(0)));
     const z = (ek: Partial<HaritaPini>) => pinZ({ ...p, ...ek });
     expect(z({ secili: true })).toBeGreaterThan(z({ v40Bicim: 'otel' }));
     expect(z({ v40Bicim: 'otel' })).toBeGreaterThan(z({ v40Bicim: 'listende' }));
-    expect(z({ v40Bicim: 'listende' })).toBeGreaterThan(z({ enSevilen: true }));
+    expect(z({ v40Bicim: 'listende' })).toBeGreaterThan(z({ v40Bicim: 'bolgeAdi' }));
+    expect(z({ v40Bicim: 'bolgeAdi' })).toBeGreaterThan(z({ enSevilen: true }));
     expect(z({ enSevilen: true })).toBeGreaterThan(z({}));
     expect(z({})).toBeGreaterThan(z({ v40Bicim: 'nokta' }));
-    expect(z({ v40Bicim: 'nokta' })).toBeGreaterThan(z({ v40Bicim: 'bolgeAdi' }));
   });
 });
 

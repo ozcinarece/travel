@@ -390,9 +390,15 @@ export function HaritaListe(p: Props) {
   // KK6 · KK9 (Ürün değişiklik isteği 2): bölge + sekme başına bir çağrı — her sekme o bölgede ilk açıldığında kendi `istek`
   // tipleriyle; Hepsi birleşik çağrı. Bölüm yalnız eşlemesi olan sekmede (Manzara, Aktivite yok). Anahtar bölge + sekme.
   const digerAnahtar = digerAlan && digerSekme ? `${digerAlan.anahtar}|${digerSekme}` : null;
+  // #1285 KK9b · #1332 KK1: gri kip (bir bölge ya da kategori seçili): zemin kapalı, "Yakındaki diğer yerler" haritada gri pin.
+  // "Tüm {il}" ve elle gezinme seçim değil (KK3: zemin açık, #909 dokunup ekleme).
+  const bolgeSecili = !!ilAdi && !elle && seciliBolge !== 'tum';
+  const griKip = v40GriKip(kategori, bolgeSecili);
   // KK7 tembel: bölüm göründüğünde anahtarı istenenlere girer; bir kez istenen anahtar ekran açıkken istenmiş kalır.
+  // #1285 KK6a · KK6b: gri kipte sorgu bölümün görünmesini beklemeden hemen kurulur (gri pinler bölgeye girince gelir). Anahtar
+  // ve önbellek aynı (bölge + sekme başına en çok bir çağrı); gri kip kapalıyken bugünkü gibi tembel.
   const [digerIstenen, setDigerIstenen] = useState<ReadonlySet<string>>(() => new Set());
-  const digerIstendi = !!digerAnahtar && digerIstenen.has(digerAnahtar);
+  const digerIstendi = !!digerAnahtar && (griKip || digerIstenen.has(digerAnahtar));
   const digerGoster = useCallback(() => {
     if (digerAnahtar) setDigerIstenen((o) => (o.has(digerAnahtar) ? o : new Set([...o, digerAnahtar])));
   }, [digerAnahtar]);
@@ -567,12 +573,10 @@ export function HaritaListe(p: Props) {
   // Dokunulan Google yerinin işareti yerleşime girmez.
   const olcek = ayrismaOlcegi(bolge, pencere.width);
   // #1285 KK9b (kanvas `Harita_v40_Kategori`): kategori seçiliyken zeminin Google yer etiketleri kapalı (`v40HaritaStili`); o
-  // kategorinin "Yakındaki diğer yerler" satırları (listede zaten çekilen; yeni istek yok) haritada gri pin, aynı sırada (liste =
+  // kategorinin "Yakındaki diğer yerler" satırları (listedekiyle aynı sorgu; yeni istek yok) haritada gri pin, aynı sırada (liste =
   // harita). Dokunulup kırmızı damlayla seçilen Google yeri gri pin olarak ikinci kez çizilmez. "Hepsi"de gri pin yok.
   // #1332 KK1 · KK2: bir bölge seçiliyken de (seçici satırı, bölge hapı, bölge kümesi; hepsi `hapBas`) aynı kip: zemin kapalı,
-  // bölgenin "Yakındaki diğer yerler"i gri pin. "Tüm {il}" ve elle gezinme seçim değil (KK3: zemin açık, #909 dokunup ekleme).
-  const bolgeSecili = !!ilAdi && !elle && seciliBolge !== 'tum';
-  const griKip = v40GriKip(kategori, bolgeSecili);
+  // bölgenin "Yakındaki diğer yerler"i gri pin (`griKip` yukarıda; KK6a: sorgu gri kipte hemen kurulur).
   const digerSecili = googlePin ? (googleDokunus?.id ?? googleYer?.place_id ?? null) : null;
   const digerPinleri = useMemo(() => v40DigerPinleri(digerSatirlari_, griKip, digerSecili), [digerSatirlari_, griKip, digerSecili]);
   const yerlesimGirdisi = useMemo(() => (digerPinleri.length ? [...tumPinler, ...digerPinleri] : tumPinler), [tumPinler, digerPinleri]);
@@ -1391,7 +1395,7 @@ function GoogleYerSorgusu({ placeId, tz, onSonuc }: { placeId: string; tz?: stri
 type DigerSonucu = { anahtar: string; veri?: DigerYer[]; hata?: boolean };
 
 /**
- * #1020 KK7 · KK9: "Yakındaki diğer yerler" sorgusu — yalnız bölüm görününce kurulur (tembel); aynı bölge + sekme ekran açıkken
+ * #1020 KK7 · KK9: "Yakındaki diğer yerler" sorgusu — yalnız bölüm görününce kurulur (tembel; #1285 KK6a: gri kipte hemen); aynı bölge + sekme ekran açıkken
  * yeniden istenmez (`useDigerYerler`). Sonucu üst bileşene bildirir. Yeniden deneme sürerken hata bildirilmez.
  */
 function DigerSorgusu({ alan, sekme, anahtar, onSonuc }: { alan: DigerAlani; sekme: string; anahtar: string; onSonuc: (s: DigerSonucu) => void }) {

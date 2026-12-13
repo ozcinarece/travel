@@ -209,18 +209,20 @@ describe('#1332 KK2 · KK4 bölgenin Google yerleri gri pin, liste = nokta + pin
     expect(gri().map((p) => p.id.slice(2)).sort()).toEqual(digerler.sort());
   });
 
-  it('Places\'e 0 ek istek: bölge seçmek istek yapmaz, gri pin yalnız bölümün mevcut (#1020) tek çağrısından', async () => {
+  it('Places\'e 0 ek istek: gri pin bölümün mevcut (#1020) tek çağrısından; #1285 KK6a: bölge seçilince hemen, sürüklemeden', async () => {
     kur();
     fireEvent.press(hapBul('Mudurnu'));
     mudurnuyaSigdi();
     await bekle();
-    expect(placesCagrilari()).toHaveLength(0);
-    expect(gri()).toHaveLength(0);
+    // KK6a: gri kipte sorgu bölüm görünmeden kurulur; gri pinler bölgeye girince gelir.
+    expect(placesCagrilari()).toHaveLength(1);
+    expect(gri()).toHaveLength(3);
     fireEvent.press(screen.getByTestId('v33-tutamak'));
     ayracOlc();
     await bekle();
     mudurnuyaSigdi();
     await bekle();
+    // KK6b: bölümün görünmesi ikinci çağrı yapmaz.
     expect(gri()).toHaveLength(3);
     expect(placesCagrilari()).toHaveLength(1);
     // Tüm'e dönüp yeniden bölgeye: Mudurnu'nun sonucu önbellekten; Mudurnu için ikinci çağrı yok. ("Tüm Bolu"da bölüm açık

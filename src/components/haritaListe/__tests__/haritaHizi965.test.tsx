@@ -512,7 +512,8 @@ describe('#997 Keşfet: HaritaListe prop\'ları sabit', () => {
     expect(screen.getByTestId('satir-ChIJ-il-1')).toBeTruthy();
     // Kalan çarşı pinleri yeniden çizilmez; en çok 2 işaretçi çizimi (#997 öncesiyle aynı; #1285 v40'ta sekmeye bağlı işaretçi yok).
     // #1285 KK8: il listesinde kategori sekmeleri sayfada değil, üst alanda çip (sayfanın sekme satırı çizilmez).
-    expect(mockSayac).toMatchObject({ sayfa: 1, sekmeler: 0, liste: 1, satir: 0, edge: 0 });
+    // #1285 KK6a: kategori seçili (gri kip): "Yakındaki diğer yerler" sorgusu bölüm görünmeden bir kez (bölge + sekme başına bir).
+    expect(mockSayac).toMatchObject({ sayfa: 1, sekmeler: 0, liste: 1, satir: 0, edge: 1 });
     expect(mockSayac.isaretci).toBeLessThanOrEqual(2);
     // Sonra Keşfet kendi durumuyla yeniden çizilince (arama yazısı) sayfa, liste, satırlar ve işaretçiler çizilmez
     // (#997 öncesi `ekleDurumu` / `haritadan` her çizimde yeniydi: sayfa ve liste yeniden çiziliyordu).

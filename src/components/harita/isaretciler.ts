@@ -55,7 +55,9 @@ export function isaretciPlani(gorunen: HaritaPini[], gizli: GizliEtiketler, zoom
 export function dokunusuIletir(p: HaritaPini): boolean {
   // #1057 D1: kuyruğa dokunuş da iletilir; harita onu sahibi pine çevirir (`kuyrukSahibi` / `kuyrukSahibiId`).
   // #1118 KK3: seçili pinin gerçek konum noktası (`kn:`) dokunulmaz — yığın hapının üstünde, hapa dokunuşu yutmasın.
-  return p.tur !== 'etiket' && p.tur !== 'konum' && !p.id.startsWith(KUYRUK_NOKTA_PIN_ON);
+  // #1285 KK6c: uzaktaki bölge adı yalnız yazı (dokunulmaz) ve artık noktaların üstünde: dokunuşu alttaki noktaya bıraksın (web
+  // `clickable`, iOS `tappable`).
+  return p.tur !== 'etiket' && p.tur !== 'konum' && p.v40Bicim !== 'bolgeAdi' && !p.id.startsWith(KUYRUK_NOKTA_PIN_ON);
 }
 
 /**

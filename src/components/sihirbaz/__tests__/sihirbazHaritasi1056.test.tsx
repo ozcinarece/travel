@@ -22,7 +22,12 @@ import { BOLU_NOKTA, BOLU_SATIRLARI } from '@/testYardim/ilFiksturu';
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 type Sorgu = { data?: unknown };
 const mockTamYer = jest.fn((..._a: unknown[]): Sorgu => ({ data: undefined }));
-jest.mock('@/features/yerler/api', () => ({ ...jest.requireActual<object>('@/features/yerler/api'), useTamYer: (...a: unknown[]) => mockTamYer(...a) }));
+// #1285 KK6a: bölge ya da kategori seçiliyken "Yakındaki diğer yerler" sorgusu hemen kurulur; burada QueryClient yok, sonuç boş.
+jest.mock('@/features/yerler/api', () => ({
+  ...jest.requireActual<object>('@/features/yerler/api'),
+  useTamYer: (...a: unknown[]) => mockTamYer(...a),
+  useDigerYerler: () => ({ data: undefined, isError: false, isFetching: false }),
+}));
 type HaritaP = { stil?: string; onYerBas?: (id: string) => void; onPinBas?: (id: string) => void; onBolgeDegisti?: (b: { merkez: { lat: number; lng: number }; latDelta: number; lngDelta: number; zoom: number }) => void; pinler?: HaritaPini[]; sigdir?: HaritaSigdirma };
 const mockHarita: { son: HaritaP } = { son: {} };
 jest.mock('@/components/harita/Harita', () => ({

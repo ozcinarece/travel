@@ -837,7 +837,11 @@ export function v40SeciliMerkezi(konum: Konum, p: Partial<Pick<HaritaPini, 'hapM
   return { lat: konum.lat + (k.ust / 2) * derecePx * Math.cos((konum.lat * Math.PI) / 180), lng: konum.lng + ((k.sag - k.sol) / 2) * derecePx };
 }
 
-/** v40 pininin çizim sırası (seçili ve konum çekirdekte): otel > listende > en sevilen > öneri > nokta > Google yeri > bölge adı. */
+/**
+ * v40 pininin çizim sırası (seçili ve konum çekirdekte): otel > listende > bölge adı > en sevilen > öneri > nokta > Google yeri.
+ * #1285 KK6c (kanvas `Harita_v40_Uzak`): uzakta bölge adı (beyaz haleli) noktaların ve öneri pinlerinin üstünde; ada değen nokta
+ * gizlenmez, altında kalır. Otel ve listendeki yerler yerleşimde adın önünde (ad onlara binmez), çizimde de üstte.
+ */
 export function v40Z(p: Pick<HaritaPini, 'v40Bicim' | 'enSevilen'>): number {
   switch (p.v40Bicim) {
     case 'otel':
@@ -852,7 +856,7 @@ export function v40Z(p: Pick<HaritaPini, 'v40Bicim' | 'enSevilen'>): number {
     case 'googleNokta':
       return 70;
     case 'bolgeAdi':
-      return 50;
+      return 700;
     default:
       return p.enSevilen ? 600 : 500;
   }
